@@ -77,7 +77,6 @@ constexpr int64_t MapFreshSeconds=5,MapWaitMinMs=2000,MapWaitMaxMs=30000;constex
 // remembered (an older version reads everything again), and how many objects one full read lists.
 constexpr int64_t BuiltWaitMs=3000;constexpr size_t BuiltGoneMax=4096,BuiltFullMax=2000;
 constexpr int64_t SignsWaitMs=3000;constexpr size_t SignsFullMax=1000;   // signs (signs): how often, how many one full read lists
-// Cargo set down for the others (cargoRead, cargoSay; deprecated since v0.3.5, replaced by the case ledger in cases.h, kept one more release for older mods): how often to read, how many a world and one player keep, how long.
 constexpr int64_t EventWaitMs=2000,EventKeepSeconds=3600,LevelKeepSeconds=30*24*3600,RainKeepSeconds=60,ReplayKeepSeconds=300;constexpr size_t EventsMax=20000;   // world events (eventSay, eventRead)
 // Orders taken together (README, "Orders taken together"): kinds `order` and `unit` are kept per party (a run of one
 // order that its leader started), a day; a party is a number 1..MaxParty; `place` and `data` hold at most 3 numbers.
@@ -94,7 +93,6 @@ constexpr int64_t WearFreshSeconds=60,WearKeepSeconds=120;constexpr size_t WearP
 constexpr int64_t FootpathWaitMs=10000;   // how often a mod reads footpathRead
 // Vehicles left for the others (vehicleRead, vehicleSay): how often to read, how many a world and one player keep, how long.
 constexpr int64_t VehicleWaitMs=3000,VehicleKeepSeconds=7*24*3600;constexpr size_t VehiclesMax=1000,VehiclesPerPlayer=4,VehicleGoneMax=4096;
-constexpr int64_t CargoWaitMs=3000,CargoKeepSeconds=7*24*3600;constexpr size_t CargoMax=4000,CargoPerPlayer=200,CargoGoneMax=4096;   // who counts as there for the map, how many it lists, how often to ask
 constexpr int64_t SpotFreshSeconds=600,MaxNearMetres=2000,AreaSearchMetres=1500;
 // What may travel between two servers. Text form: "all", "none", or terms separated by ';':
 //   types=l,rope,e   owners=NAME,zygo_...   areas=226,227   max-age=30d (s, m, h, d)   likes=no   imported=yes
@@ -300,11 +298,6 @@ public:
     // Signs other players put up here (README "Signs, at once"): as built, for signs only (`t`, which built leaves out),
     // each as findQpidObjects answers it with its kind (`st`) and its comment (`cm`, whose `lp` is the sign's likes).
     Reply signs(const std::string& token,const std::string& since,int64_t now);
-    // Cargo set down for the others (policy `cargo`): a game says what its porter set down ({"op":"place","hash",
-    // "x","y","z","yaw","area"}: the crate's id back) and what he took ({"op":"take","id"}: 409 when someone was first),
-    // and reads, as built does, the crates of others and the ids of those taken since a version.
-    Reply cargoSay(const std::string& token,const std::string& body,int64_t now);
-    Reply cargoRead(const std::string& token,const std::string& since,int64_t now);
     Reply casesSay(const std::string& token,const std::string& body,int64_t now);
     Reply casesRead(const std::string& token,const std::string& since,const std::string& area,const std::string& x,const std::string& z,const std::string& radius,int64_t now);
     // Cargo handed from one player to another (policy `cargo`; handover.h, README "Cargo handed over"): a game says one
@@ -497,11 +490,7 @@ private:
     uint64_t stamps_=0;void touch(Object& o){o.stamp=++stamps_;}   // an object's state changed (what notices reads)
     // An object removed (what built reads): its id with a stamp, the oldest forgotten past BuiltGoneMax.
     std::deque<std::pair<std::string,uint64_t>> gone_;uint64_t goneFloor_=0;
-    struct Crate { std::string id,creator;uint64_t hash=0;double x=0,y=0,z=0,yaw=0;int64_t area=0,placed=0;uint64_t stamp=0; };
     board::Store board_;
-    std::map<std::string,Crate> crates_;std::deque<std::pair<std::string,uint64_t>> cargoGone_;uint64_t cargoFloor_=0;
-    void crateGone(const std::string& id){cargoGone_.emplace_back(id,++stamps_);if(cargoGone_.size()>CargoGoneMax){cargoFloor_=cargoGone_.front().second;cargoGone_.pop_front();}}
-    void cargoPrune(int64_t now);
     handover::Store handovers_;   // cargo handed over (handoverSay); saved with the world
     cases::Store cases_;
     std::map<std::string,cases::Place> casePlaces_;

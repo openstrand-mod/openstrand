@@ -1,6 +1,6 @@
 // Lost cargo (README "Lost cargo", lostcargo.h): what a player's game sends as lost (addMissions) is kept with an id of
 // the server's and answered in order; the other players' games are handed it in the pots they ask for (findMissions),
-// never their own, never what is taken, delivered or ended, never a crate already shared as cargo set down, within the
+// never their own, never what is taken, delivered or ended, never a case already lying in the world in the case ledger, within the
 // game's caps and as the policy shares it; one porter at a time takes and delivers it (setMissionProgress), its owner
 // hears of it (getOrderedMissions, a like, the mod's read) and gets likes once; only the owner deletes; a body in the
 // wrong form changes nothing; old ones go; the world file keeps them; a withdrawal and the owner's removal take them back.
@@ -140,17 +140,20 @@ static void policy(){
     {Server s("public");s.signIn("ann","Ann");s.signIn("bob","Bob");s.w.setPlayer(Ann,"member=yes");CHECK(s.add("ann",{mission("Private",100,bag(1,0,0,0))}).size()==1&&s.find("bob").size()==1);}
 }
 static void once(){
-    // A crate Ann set down for the others is not handed again as her lost cargo; one far from it is.
+    // A case Ann has lying in the world for the others (the case ledger) is not handed again as her lost cargo; one far from it is.
+    // A case she carries is not lying anywhere: lost cargo of it is handed.
+    auto make=[](const char* hash,const char* where){return std::string("{\"op\":\"make\",\"ref\":")+hash+",\"hash\":"+hash+",\"item\":5,\"life\":[1,1],\"x\":100.0,\"y\":5.0,\"z\":200.0,\"yaw\":0,\"area\":2,\"where\":\""+where+"\"}";};
     Server s;s.signIn("ann","Ann");s.signIn("bob","Bob");
     auto t=s.notice("ann");
-    CHECK(s.w.cargoSay(t,"{\"op\":\"place\",\"hash\":777,\"x\":100.0,\"y\":5.0,\"z\":200.0,\"yaw\":0,\"area\":2}",T0).status==200);
-    auto ms=s.add("ann",{mission("Private",100,bag(777,100.5,5,200)),mission("Private",100,bag(777,140,5,200)),mission("Private",100,bag(778,100,5,200))});
-    CHECK(ms.size()==3);if(ms.size()!=3)return;
-    auto got=s.find("bob");std::sort(got.begin(),got.end());Ids want{ms[1].get("id").string(),ms[2].get("id").string()};std::sort(want.begin(),want.end());
+    CHECK(s.w.casesSay(t,make("777","ground"),T0).status==200);
+    CHECK(s.w.casesSay(t,make("779","porter"),T0).status==200);
+    auto ms=s.add("ann",{mission("Private",100,bag(777,100.5,5,200)),mission("Private",100,bag(777,140,5,200)),mission("Private",100,bag(778,100,5,200)),mission("Private",100,bag(779,100,5,200))});
+    CHECK(ms.size()==4);if(ms.size()!=4)return;
+    auto got=s.find("bob");std::sort(got.begin(),got.end());Ids want{ms[1].get("id").string(),ms[2].get("id").string(),ms[3].get("id").string()};std::sort(want.begin(),want.end());
     CHECK(got==want);
-    // Bob's crate is not Ann's.
+    // Bob's case is not Ann's.
     Server o;o.signIn("ann","Ann");o.signIn("bob","Bob");
-    CHECK(o.w.cargoSay(o.notice("bob"),"{\"op\":\"place\",\"hash\":777,\"x\":100.0,\"y\":5.0,\"z\":200.0,\"yaw\":0,\"area\":2}",T0).status==200);
+    CHECK(o.w.casesSay(o.notice("bob"),make("777","ground"),T0).status==200);
     CHECK(o.add("ann",{mission("Private",100,bag(777,100,5,200))}).size()==1&&o.find("bob").size()==1);
 }
 static void bounded(){

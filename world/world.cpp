@@ -1022,13 +1022,6 @@ json::Value World::snapshot() const {
 #ifndef MUTANT_HANDOVER_SAVE_LOST
     if(handovers_.size())out.set("handovers",handovers_.save());   // cargo handed over; a world without any is written as before
 #endif
-    // Cargo set down for the others; a world without any is written as before.
-#ifndef MUTANT_CARGO_SAVE_LOST
-    Value cargo=Value::array();
-    for(auto& k:crates_){const Crate& c=k.second;Value v=Value::object();v.set("id",c.id);v.set("creator",c.creator);v.set("hash",int64_t(c.hash));
-        v.set("x",c.x);v.set("y",c.y);v.set("z",c.z);v.set("yaw",c.yaw);v.set("area",c.area);v.set("placed",c.placed);cargo.push(v);}
-    if(!cargo.items().empty())out.set("cargo",cargo);
-#endif
     // Shared lockers; a world without any is written as before.
 #ifndef MUTANT_LOCKERS_SAVE_LOST
     if(!lockers_.empty())out.set("lockers",lockers_.save());
@@ -1168,10 +1161,7 @@ void World::restore(const json::Value& v){
                ||!byOrigin_.emplace(std::make_pair(ob.originServer,ob.originId),ob.id).second)
                 throw std::runtime_error("world file: bad imported object");}
         objects_[ob.id]=ob;}
-    crates_.clear();
-    for(auto& k:v.get("cargo").items()){Crate c;c.id=k.get("id").string();c.creator=k.get("creator").string();c.hash=uint64_t(k.get("hash").integer());
-        c.x=k.get("x").real();c.y=k.get("y").real();c.z=k.get("z").real();c.yaw=k.get("yaw").real();c.area=k.get("area").integer();c.placed=k.get("placed").integer();
-        if(!objectIdText(c.id)||c.creator.empty()||!c.hash||!crates_.emplace(c.id,c).second)throw std::runtime_error("world file: bad cargo");}
+    // An older world file may carry a "cargo" section (the retired /coop/cargo crates): it is ignored.
     events_.clear();
     if(v.has("voidouts")&&(!v.get("voidouts").isArray()||v.get("voidouts").items().size()>EventsMax))throw std::runtime_error("world file: bad voidouts");
     for(auto& k:v.get("voidouts").items()){
@@ -2080,9 +2070,9 @@ Reply World::missionCall(const Player& me,const std::string& name,const Value& i
 #ifndef MUTANT_LOST_UNLIMITED
         if(mine+fresh.size()>lost::MaxPerPlayer||missions_.size()+fresh.size()>lost::MaxMissions){note("refused addMissions: "+me.name+" has too many missions here");return refuse(403,"too-many","too many missions");}
 #endif
-        // His crates set down for the others, to tell a crate that is shared already from cargo really lost.
+        // His cases lying in the world for the others (the case ledger), to tell a case that is shared already from cargo really lost.
         std::vector<lost::Crate> crates;
-        for(auto& k:crates_)if(k.second.creator==me.id)crates.push_back({k.second.creator,k.second.hash,k.second.x,k.second.y,k.second.z});
+        cases_.eachLying(me.id,[&](const cases::Case& c){crates.push_back({c.owner,c.hash,c.at.x,c.at.y,c.at.z});});
         Value ms=Value::array();
         for(auto& m:fresh){
             do{m.id=freshId("m",me.id);}while(missions_.count(m.id));

@@ -24,7 +24,6 @@ void checkAllWorldEndpoints(world::World& w,const std::string& token,const std::
     assert(waitMs(w.built(token,"",now))==expect.builtWaitMs);
     assert(waitMs(w.signs(token,"",now))==expect.signsWaitMs);
     assert(waitMs(w.eventRead(token,"",now))==expect.eventWaitMs);
-    assert(waitMs(w.cargoRead(token,"",now))==expect.cargoWaitMs);
     assert(waitMs(w.vehicleRead(token,"",now))==expect.vehicleWaitMs);
     assert(waitMs(w.footpathRead(token,"",now))==expect.footpathWaitMs);
     assert(waitMs(w.togetherRead(token,"","",now))==expect.togetherWaitMs);
@@ -75,7 +74,6 @@ int main(){
     strictlyFaster(f.eventWaitMs,n.eventWaitMs);
     strictlyFaster(f.footpathWaitMs,n.footpathWaitMs);
     strictlyFaster(f.vehicleWaitMs,n.vehicleWaitMs);
-    strictlyFaster(f.cargoWaitMs,n.cargoWaitMs);
     strictlyFaster(f.togetherWaitMs,n.togetherWaitMs);
     strictlyFaster(f.pinsWaitMs,n.pinsWaitMs);
     strictlyFaster(f.boardWaitMs,n.boardWaitMs);

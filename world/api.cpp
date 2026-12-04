@@ -392,48 +392,6 @@ Reply World::signs(const std::string& token,const std::string& since,int64_t now
     out.set("wait_ms",timers().signsWaitMs);out.set("signs",list);out.set("removed",removed);out.set("more",more);
     return ok(out);
 }
-void World::cargoPrune(int64_t now){
-    // Cargo nobody took in a week goes (an item delivered or destroyed far from every player is never told).
-    for(auto it=crates_.begin();it!=crates_.end();){
-#ifndef MUTANT_CARGO_FOREVER
-        if(now-it->second.placed>CargoKeepSeconds){crateGone(it->first);it=crates_.erase(it);dirty_=true;continue;}
-#endif
-        ++it;}
-}
-Reply World::cargoSay(const std::string& token,const std::string& body,int64_t now){
-    std::lock_guard<std::mutex> g(lock_);
-    auto* me=chatPlayer(token,now);
-    if(!me)return noticeTokenRefused();
-#ifndef MUTANT_CARGO_OFF
-    if(policy_.cargo!="on")return refuse(403,"cargo-off","cargo is not shared on this server");
-#endif
-    Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"cargo","not JSON");}
-    const std::string op=d.get("op").string();
-    cargoPrune(now);
-    if(op=="take"){
-        auto found=crates_.find(d.get("id").string());
-        if(found==crates_.end())return refuse(409,"cargo-taken","someone took it first, or it is gone");
-        players_.at(me->key).stats.add(stats::CargoTaken);
-        note("cargo "+found->first+" taken by "+me->name);crateGone(found->first);crates_.erase(found);dirty_=true;++changes_;
-        Value out=Value::object();out.set("format",1);return ok(out);}
-    if(op!="place")return refuse(400,"cargo","op is place or take");
-    auto finite=[&](const char* k,double& out){const Value& v=d.get(k);if(v.isInt()||v.kind()==json::Value::Real)out=v.real();else return false;return std::isfinite(out)&&std::fabs(out)<1e7;};
-    Crate c;c.creator=me->id;c.placed=now;
-    const Value& h=d.get("hash");
-    if(!h.isInt()||h.integer()==0||!finite("x",c.x)||!finite("y",c.y)||!finite("z",c.z))return refuse(400,"cargo","hash and a place (x, y, z) are needed");
-    c.hash=uint64_t(h.integer());finite("yaw",c.yaw);c.area=std::clamp<int64_t>(d.get("area").integer(),0,65535);
-    size_t mine=0;for(auto& k:crates_)if(k.second.creator==me->id)++mine;
-#ifndef MUTANT_CARGO_UNLIMITED
-    if(mine>=CargoPerPlayer)return refuse(429,"cargo-limit","you have 200 crates lying here: take some back first");
-    if(crates_.size()>=CargoMax){   // the oldest goes
-        auto oldest=std::min_element(crates_.begin(),crates_.end(),[](auto& a,auto& b){return a.second.placed!=b.second.placed?a.second.placed<b.second.placed:a.first<b.first;});
-        crateGone(oldest->first);crates_.erase(oldest);}
-#endif
-    c.id=freshId("k",me->id);c.stamp=++stamps_;crates_[c.id]=c;dirty_=true;++changes_;
-    players_.at(me->key).stats.add(stats::CargoPlaced);
-    note("cargo "+c.id+" set down by "+me->name);
-    Value out=Value::object();out.set("format",1);out.set("id",c.id);return ok(out);
-}
 Reply World::eventSay(const std::string& token,const std::string& body,int64_t now){
     std::lock_guard<std::mutex> g(lock_);
     auto* me=chatPlayer(token,now);
@@ -835,35 +793,6 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
     more=false;
 #endif
     Value out=Value::object();out.set("format",1);out.set("on",on);out.set("orders",orders);out.set("version",epoch_+"-"+std::to_string(more?cursor:stamps_));out.set("full",full);out.set("wait_ms",timers().eventWaitMs);out.set("events",list);
-    return ok(out);
-}
-Reply World::cargoRead(const std::string& token,const std::string& since,int64_t now){
-    std::lock_guard<std::mutex> g(lock_);
-    auto* me=chatPlayer(token,now);
-#ifndef MUTANT_CARGO_TOKEN
-    if(!me)return noticeTokenRefused();
-#endif
-    const std::string myId=me?me->id:std::string();
-    cargoPrune(now);
-    uint64_t after=0;bool full=true;const std::string mark=epoch_+"-";
-    if(since.size()>mark.size()&&since.size()<=mark.size()+19&&since.compare(0,mark.size(),mark)==0){
-        uint64_t n=0;bool digits=true;for(size_t i=mark.size();i<since.size();++i){digits=digits&&since[i]>='0'&&since[i]<='9';if(digits)n=n*10+uint64_t(since[i]-'0');}
-        if(digits&&n<=stamps_&&n>=cargoFloor_){after=n;full=false;}}
-    Value list=Value::array(),removed=Value::array();bool more=false;
-    const bool on=policy_.cargo=="on";
-    for(auto& k:crates_){
-        const Crate& c=k.second;
-        if(!on)break;
-#ifndef MUTANT_CARGO_OWN
-        if(c.creator==myId)continue;   // his game has it
-#endif
-        if(!full&&c.stamp<=after)continue;
-        if(list.items().size()>=BuiltFullMax){more=true;continue;}
-        Value v=Value::object();v.set("id",c.id);v.set("hash",int64_t(c.hash));v.set("x",c.x);v.set("y",c.y);v.set("z",c.z);v.set("yaw",c.yaw);v.set("area",c.area);
-        list.push(v);}
-    if(!full)for(auto& d:cargoGone_)if(d.second>after)removed.push(d.first);
-    Value out=Value::object();out.set("format",1);out.set("on",on);out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);
-    out.set("wait_ms",timers().cargoWaitMs);out.set("crates",list);out.set("removed",removed);out.set("more",more);
     return ok(out);
 }
 Reply World::mapRead(const std::string& token,int64_t now,const std::string& xText,const std::string& yText,const std::string& areaText){
@@ -1399,6 +1328,10 @@ Reply World::casesSay(const std::string& token,const std::string& body,int64_t n
         d.set("to",account);}
     auto before=cases_.version();auto a=cases_.say(me->id,d,now,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,now);},policy_.caseAbsentSeconds);
     if(cases_.version()!=before){dirty_=true;++changes_;}
+    // The cargo statistics count what a porter set down in the world and what he took from it.
+    if(a.status==200&&d.isObject()){const std::string op=d.get("op").string();
+        if(op=="put"&&d.get("where").string()=="ground")players_.at(me->key).stats.add(stats::CargoPlaced);
+        else if(op=="take")players_.at(me->key).stats.add(stats::CargoTaken);}
 #ifndef MUTANT_CASES_NO_HOLDER_NAME
     nameHolders(a.body,[&](const std::string& id){for(const auto& kv:players_)if(kv.second.id==id)return kv.second.name;return std::string();});
 #endif

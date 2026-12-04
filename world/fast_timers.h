@@ -17,7 +17,6 @@ struct Timers {
     int64_t eventWaitMs=2000;
     int64_t footpathWaitMs=10000;
     int64_t vehicleWaitMs=3000;
-    int64_t cargoWaitMs=3000;
     int64_t togetherWaitMs=5000;
     int64_t pinsWaitMs=3000;
     int64_t boardWaitMs=10000;
@@ -70,7 +69,6 @@ inline const Timers& fastTimers(){
         /*eventWaitMs*/ 200,
         /*footpathWaitMs*/ 200,
         /*vehicleWaitMs*/ 200,
-        /*cargoWaitMs*/ 200,
         /*togetherWaitMs*/ 200,
         /*pinsWaitMs*/ 200,
         /*boardWaitMs*/ 200,

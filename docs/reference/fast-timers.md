@@ -44,7 +44,6 @@ Central definitions live in [`world/fast_timers.h`](../../world/fast_timers.h) (
 | `world.eventWaitMs` | 2000 ms | 200 ms | `world/api.cpp:648` |
 | `world.footpathWaitMs` | 10000 ms | 200 ms | `world/footpaths_world.h:110` |
 | `world.vehicleWaitMs` | 3000 ms | 200 ms | `world/api.cpp:1095` |
-| `world.cargoWaitMs` | 3000 ms | 200 ms | `world/api.cpp:677` |
 | `world.togetherWaitMs` | 5000 ms | 200 ms | `world/api.cpp:572` |
 | `world.pinsWaitMs` | 3000 ms | 200 ms | `world/api.cpp:760` |
 | `world.boardWaitMs` | 10000 ms | 200 ms | `world/world.cpp:325` |
