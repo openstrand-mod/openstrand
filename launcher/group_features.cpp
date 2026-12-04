@@ -142,7 +142,7 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
     if(!vote.empty()&&vote.size()<=3&&vote.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(vote));if(n>=CutsceneVoteMin&&n<=CutsceneVoteMax)c.cutsceneVote=n;}
     c.spectate=strand::iniGet(ini,"launcher","spectate")!="0";c.storyBosses=strand::iniGet(ini,"launcher","group_bosses")!="0";   // on unless turned off
     c.hostFights=flag("host_fights");c.joinFights=flag("join_fights");
-    c.enemyPositions=flag("group_enemy_positions");
+    c.enemyPositions=strand::iniGet(ini,"launcher","group_enemy_positions")!="0";   // on by default: absent is on
     c.enemyAuthority=strand::iniGet(ini,"launcher","group_enemy_authority")!="0";   // on by default: absent is on
     c.bodyDetail=metres(strand::iniGet(ini,"launcher","body_detail_metres"),c.bodyDetail);
     c.bodyHide=metres(strand::iniGet(ini,"launcher","body_hide_metres"),c.bodyHide);

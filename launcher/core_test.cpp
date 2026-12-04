@@ -787,6 +787,7 @@ int main(int argc,char** argv) {
          std::string kept;for(auto& kv:launcher::groupChoicesPairs(s2.choices))kept=launcher::strand::iniSet(kept,"launcher",kv.first,kv.second);
          check(launcher::groupChoicesFromIni(kept).storyEarly==mode,"the early-finish choice is kept");}
         check(launcher::groupChoicesFromIni("").enemyAuthority&&launcher::groupChoicesFromIni("[launcher]\ngroup_enemy_authority=1\n").enemyAuthority&&!launcher::groupChoicesFromIni("[launcher]\ngroup_enemy_authority=0\n").enemyAuthority,"MULEs that react to every Sam: on unless the settings say 0");
+        check(launcher::groupChoicesFromIni("").enemyPositions&&launcher::groupChoicesFromIni("[launcher]\nplayer_id=3\n").enemyPositions&&!launcher::groupChoicesFromIni("[launcher]\ngroup_enemy_positions=0\n").enemyPositions,"MULEs in the same place is on unless the player turned it off: absent is on");
         check(launcher::groupChoicesFromIni("[launcher]\nstory_early_finish=never\n").storyEarly=="allow","an unknown early-finish choice is the default");
         auto taken=launcher::groupChoicesFromIni("[launcher]\nstory_take_cases=share\nstory_finish=host\n");check(taken.storyFinish=="host","the story choices are read (a retired key in an old launcher.ini is ignored)");
         auto defaulted=launcher::groupChoicesFromIni("[launcher]\nstory_finish=unknown\nstory_last_case=sometimes\nstory_delivered_cargo=\nbody_detail_metres=99999\nbody_hide_metres=abc\nspectate=2\n");
