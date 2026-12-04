@@ -1739,7 +1739,7 @@ verified = "2026-11-22"
 record = "docs/VERIFICATION.md#mules-in-the-same-place-in-group-play"
 next = "live-test"
 task = "Run two games at one MULE camp again and measure how far apart the two games' MULEs are after the latest changes (6 m walking teleport, a new destination every 1 m or 1 s; not yet run live), including an alarmed MULE's walking speed (unknown)."
-test = "Developer test: a hand-written `mod.json` with `group_enemies` and `group_enemy_positions` on in both games (the launcher does not write this key). Do: both players stand at one MULE camp, then one alarms it. Expect: each MULE stands and walks in about the same place in both games."
+test = "Setup: two games on one group server with the default settings (the launcher writes `group_enemies` and `group_enemy_positions`). Do: both players stand at one MULE camp, then one alarms it. Expect: each MULE stands and walks in about the same place in both games."
 needs = "two-pcs"
 
 [[feature]]

@@ -20,7 +20,8 @@ verification status is in [STATUS.md](STATUS.md).
   older `launcher.ini` had off (once, recorded as `defaults_version`) and tells you which; after that your choices are
   kept, except for a player on **Own pace**, which stays a way to play with the lighter set. **Split story cargo** has no
   switch any more: with the case ledger the cases are shared in every style (`share_story_cases` stays a mod key for a
-  hand-written config). Story bosses together also turns on the human bosses (Higgs and Cliff). Modes in development stay off.
+  hand-written config). Story bosses together also turns on the human bosses (Higgs and Cliff). **MULEs in the same place** and **MULEs react to every Sam**
+  (the multi-Sam enemy AI, with shared enemies) are New and on by default. Modes in development stay off.
 - **The status page and the task list are grouped by how far a feature is:** **New — please test** (story co-op, this
   release's testing focus, most important first), **Working**, **In development — not ready for testing** (Strandbox, jobs,
   challenges and routes, hostile mode, convoys, boss replays, public servers, voice) and **Legacy (kept, not developed)**
