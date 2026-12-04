@@ -44,6 +44,8 @@ SRC += btprobe.cpp
 HEADERS += btprobe.h
 SRC += promptlab.cpp hudrow.cpp handprompt.cpp
 HEADERS += promptlab.h hudrow.h handprompt.h
+SRC += uiprobe.cpp
+HEADERS += uiprobe.h
 EARLY_SRC = earlyfinish_test.cpp earlyfinish.cpp handin_gate.cpp
 EARLY_MUTANTS = EARLY_CAPTION EARLY_SUBSET EARLY_STORED EARLY_ARRIVED EARLY_UNKNOWN EARLY_STALE EARLY_REFUSED EARLY_NEEDED EARLY_WITHDRAW EARLY_SPAM EARLY_NONCE EARLY_PARTIAL EARLY_SCOPE EARLY_ALONE EARLY_TOKEN_EXPIRES EARLY_CONSUME EARLY_EPOCH EARLY_OWN EARLY_MALFORMED EARLY_REORDER_ASK EARLY_LONGER EARLY_REORDER_VOTE EARLY_ASK_LEASE EARLY_STRANGER EARLY_ONE_ANSWER EARLY_HOLD_EDGE EARLY_HOLD EARLY_VOTE_TARGET EARLY_VOTE_NONCE EARLY_RULE_CHANGE EARLY_ENDED EARLY_TOKEN_ENDED EARLY_TIMEOUT EARLY_SETTLE EARLY_IDLE EARLY_AGREE EARLY_REPEAT
 build/earlyfinish-test: $(EARLY_SRC) earlyfinish.h handin_gate.h groupevents.h orders.h ../world/storycases.h | build
@@ -1835,6 +1837,18 @@ promptlab-test: build/promptlab-test
 	./build/promptlab-test
 	python3 -B mutants.py --sources "$(PROMPTLAB_SRC)" --prefix build/mutant-promptlab- $(PROMPTLAB_MUTANTS) && echo KILLED $(words $(PROMPTLAB_MUTANTS)) promptlab mutants
 test: promptlab-test
+
+# The native-UI lab verb (uiprobe.h; lab only): the parser, the text conversion, the pins, the operation-guide resource image,
+# the readers, the timer's life against a fake TimerHUD, the tracker set's element check, the bit diff and the scan.
+UIPROBE_SRC = uiprobe_test.cpp uiprobe.cpp discovery.cpp ../core/core.cpp
+UIPROBE_MUTANTS = UIPROBE_GATE UIPROBE_PINS UIPROBE_TEXT UIPROBE_REFCOUNT UIPROBE_TEXTLEN UIPROBE_LISTED UIPROBE_WORLD UIPROBE_TRACKER_VTABLE UIPROBE_DS_CHECK UIPROBE_NODES UIPROBE_DIFF UIPROBE_SCAN_ALIGN UIPROBE_CANVAS UIPROBE_STOCK UIPROBE_HUDCYCLE UIPROBE_HUDREMOVE UIPROBE_BRIDGE_RESTORE UIPROBE_DIALOG_RESTORE UIPROBE_LOCK_END
+build/uiprobe-test: $(UIPROBE_SRC) uiprobe.h discovery.h | build
+	$(CXX) $(FLAGS) $(UIPROBE_SRC) -o $@
+.PHONY: uiprobe-test
+uiprobe-test: build/uiprobe-test
+	./build/uiprobe-test
+	python3 -B mutants.py --sources "$(UIPROBE_SRC)" --prefix build/mutant-uiprobe- $(UIPROBE_MUTANTS) && echo KILLED $(words $(UIPROBE_MUTANTS)) uiprobe mutants
+test: uiprobe-test
 
 HANDPROMPT_SRC = handprompt_test.cpp handprompt.cpp hudrow.cpp handover.cpp nametag.cpp carry_visual.cpp discovery.cpp ../core/core.cpp config.cpp
 HANDPROMPT_MUTANTS = HANDPROMPT_INPUT HANDPROMPT_OWNER HANDPROMPT_HEADING HANDPROMPT_STOP HANDPROMPT_WORLD HANDPROMPT_REMIND HANDPROMPT_SOURCE HANDPROMPT_PAIR HANDPROMPT_ATOMIC HANDPROMPT_PRIORITY HANDPROMPT_WAIT HANDPROMPT_CONFIG

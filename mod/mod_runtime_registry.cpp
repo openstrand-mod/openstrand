@@ -981,6 +981,36 @@ namespace mod_runtime {
         bool ok=false;const auto f=promptFrame(ok);if(!ok)return;
         if(promptLab.active())for(const auto& line:promptLab.frame(f))note((line+"\n").c_str());
         if(promptRow.active())for(const auto& line:promptRow.frame(f))note((line+"\n").c_str());}
+    // ---- The native-UI lab (uiprobe.h) ---------------------------------------------------------------------------------------
+    // The frame as the probe sees it: the porter entity as the world's identity, and the input device byte the action HUD's
+    // producer reads (*(*(P+0x1158)+0x3d10)+5, P the porter's pad operator), when it reads.
+    mod::uiprobe::Frame Runtime::uiProbeFrame(){
+        mod::uiprobe::Frame f;if(!sampler)return f;
+        const auto a=anchorNow();f.s=sampler.get();f.base=sampler->base;f.inWorld=inWorldNow()&&a.pose.available;f.world=a.pose.available?a.entity:0;
+        if(a.pose.available)f.position=std::array<double,3>{double(a.pose.position[0]),double(a.pose.position[1]),double(a.pose.position[2])};
+        f.now=double(mod::nowMs())/1000.0;
+        if(a.entity){std::string why;
+            if(const auto A=mod::promptlab::actionObject(*sampler,sampler->base,a.entity,why)){
+                uint64_t P=0,D=0,dev=0;uint8_t src=0;namespace hr=mod::hudrow;
+                if(sampler->read(*A+mod::promptlab::ActPad,&P,8)&&P&&sampler->read(P+hr::PadInput,&D,8)&&D&&sampler->read(D+hr::InputDevice,&dev,8)&&dev&&
+                   sampler->read(dev+hr::InputSourceAt,&src,1))f.device=src;}}
+        return f;}
+    void Runtime::runUiProbe(const mod::uiprobe::Command& c,bool gameContext){
+        namespace up=mod::uiprobe;
+        up::Gate g;g.lab=config.puppetProbe&&!cargoCommand.empty();
+#ifdef COOP_RELEASE
+        g.release=true;
+#endif
+        if(const char* why=up::refusal(g);*why){note((std::string("UIPROBE refused: ")+why+"\n").c_str());return;}
+        if(!gameContext||!sampler){note("UIPROBE refused: not on the game thread\n");return;}
+        if(!uiProbe.bound()){
+            try{uiProbe.bind(up::native(*sampler));}
+            catch(const std::exception& e){note((std::string("UIPROBE refused: ")+e.what()+"\n").c_str());return;}}
+        for(const auto& line:uiProbe.run(c,uiProbeFrame()))note((line+"\n").c_str());}
+    // Every tick on the game thread: the timer's seconds, the watches and the scan.
+    void Runtime::tickUiProbe(bool gameContext){
+        if(!gameContext||!sampler||!config.puppetProbe||!uiProbe.active())return;
+        for(const auto& line:uiProbe.frame(uiProbeFrame()))note((line+"\n").c_str());}
     // A member this game stops following: its entity is live (the caller checked), so the pose handlers get their originals back.
     void Runtime::poseRelease(uint64_t key){
         auto it=poseAttached.find(key);if(it==poseAttached.end())return;
