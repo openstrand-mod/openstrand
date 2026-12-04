@@ -387,7 +387,7 @@ void Core::matchGenerated(uint64_t slot,Local& l){
         Request q;q.op=Op::Make;q.id=l.genId;q.hash=l.hash;q.item=l.item;q.life[0]=l.life[0];q.life[1]=l.life[1];q.amount=l.amount;
         q.where="porter";q.at=porter_;q.area=area_;
         Pending p;p.slot=slot;send(q,p);l.announced=true;
-        out_.log.push_back("world cargo "+l.genId+(l.genId[0]=='w'?" taken from the map: claimed (record ":" taken from its generator: claimed (record ")+std::to_string(l.index)+", item "+std::to_string(l.hash)+")");
+        out_.log.push_back("world cargo "+l.genId+(l.genId[0]=='w'?" taken from the map: claimed (record ":l.genId[0]=='m'?" taken from its MULE: claimed (record ":" taken from its generator: claimed (record ")+std::to_string(l.index)+", item "+std::to_string(l.hash)+")");
         return;}
     if(l.announced)return;   // this game's own claim is in flight: its answer decides
     Entry& en=e->second;const Case& c=en.c;
