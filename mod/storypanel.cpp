@@ -40,6 +40,17 @@ void seconds(Line& l,const Value& v){
     if(!v.isInt())return;
     l.text(", ").colour(Attention,num(v.integer())+" s");}
 const char* kindName(const std::string& k){return k=="main"?"Main order":k=="sub"?"Side order":"Order";}
+// The order as the game's own menus title it, "[Order No. 1] Smart Drug Delivery", when the mod read its number and name
+// (ordernames.h); otherwise its kind. The name is cut at 40 characters (one row holds 150).
+std::string orderTitle(const Value& o){
+    const std::string name=o.get("name").isString()?o.get("name").string():std::string();
+#ifndef MUTANT_STORYPANEL_TITLE
+    if(!name.empty()){
+        size_t chars=0,i=0;while(i<name.size()&&chars<40){const unsigned char c=static_cast<unsigned char>(name[i]);i+=c<0x80?1:c<0xe0?2:c<0xf0?3:4;++chars;}
+        const std::string cut=i<name.size()?name.substr(0,i)+"..":name;
+        return o.get("number").isInt()&&o.get("number").integer()>0?"[Order No. "+std::to_string(o.get("number").integer())+"] "+cut:cut;}
+#endif
+    return kindName(o.get("kind").string());}
 
 // The decisions of one kind for a mission.
 const Value* decisionFor(const Value& doc,const std::string& type,int64_t mission){
@@ -187,7 +198,7 @@ std::vector<std::u16string> stripRows(const Value& doc,int index){
     std::vector<std::u16string> out;
     {Line l(StripVisible);
      const int64_t total=o.get("units").get("total").isInt()?o.get("units").get("total").integer():int64_t(o.get("cases").items().size());
-     l.text(kindName(o.get("kind").string())).text(": "+plural(total,"case","cases"));
+     l.text(orderTitle(o)).text(": "+plural(total,"case","cases"));
      const int64_t done=int64_t(o.get("units").get("delivered_group").items().size());if(done)l.text(", "+num(done)+" delivered");
      if(orders.size()>1){int n=0;for(auto& x:orders)if(x.get("here").boolean()&&x.get("shared").boolean())++n;if(n>1)l.text(" (1 of "+num(n)+" orders)");}
      out.push_back(l.str());}
@@ -224,7 +235,8 @@ std::vector<std::u16string> panelRows(const Value& doc){
         text("Friends on the same order as you share its cases.");}
     for(size_t k=0;k<orders.size();++k){
         const Value& o=*orders[k];const int64_t m=o.get("mission").integer();
-        {Line l(PanelVisible);l.text(std::string(kindName(o.get("kind").string()))+(orders.size()>1?" "+num(int64_t(k+1)):std::string()));
+        {Line l(PanelVisible);const bool named=o.get("name").isString()&&!o.get("name").string().empty();
+         l.text(orderTitle(o)+(orders.size()>1&&!named?" "+num(int64_t(k+1)):std::string()));
          const auto& dest=o.get("destination");
          l.text(dest.get("multiple").boolean()?", several destinations":dest.get("known").boolean()?", destination known":", destination not known");
          const int64_t total=o.get("units").get("total").isInt()?o.get("units").get("total").integer():int64_t(o.get("cases").items().size());

@@ -24,6 +24,9 @@ int main(){
     // The strip for each scenario.
     {auto d=golden("solo_no_order");CHECK(pendingOrder(d)==-1&&rows(d,play()).strip.empty()&&rows(d,play()).panel.empty());}
     {auto d=golden("not_shared");CHECK(pendingOrder(d)==-1);}
+    // A named order is titled as the game titles it (live sa4: the panel said only "Main order").
+    {auto d=golden("named_order");const int i=pendingOrder(d);CHECK(i==0);
+     if(i==0){CHECK(has({stripRows(d,i).at(0)},"[Order No. 414] Smart Drug Delivery: "));CHECK(has(panelRows(d),"[Order No. 414] Smart Drug Delivery, destination"));}}   // MUTANT_STORYPANEL_TITLE
     {auto d=golden("shared_order_each");const int i=pendingOrder(d);CHECK(i==0);auto s=stripRows(d,i);
      CHECK(s.size()==3&&has({s[0]},"Main order: 4 cases, 1 delivered"));
      CHECK(has({s[1]},"[Y][B][g][+]")&&has({s[1]},"You 1, Bob 1, on the ground 1, delivered 1"));      // letters first: the holder of each case
