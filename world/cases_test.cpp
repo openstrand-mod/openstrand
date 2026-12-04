@@ -273,6 +273,53 @@ static void units(){
     CHECK(m.say("ann",unitBody("u201.0",201,0)).status==429&&m.say("ann",unitBody("u1.0",1,0)).status==200);   // an old one still answers
     CHECK(m.move("ann","u1.0","deliver").status==200&&m.say("ann",unitBody("u201.0",201,0)).status==200);
 }
+// Generated lost cargo: one case g<generator>.<round> for the whole group, made by the first game whose porter takes the item.
+static Value genBody(const std::string& id,const std::string& where="porter"){
+    auto v=makeBody(1,where);v.erase("ref");v.erase("mission");v.set("id",id);return v;}
+static void generated(){
+    const std::string id="g3037179189.3702145337";
+    Lab l;auto first=l.say("ann",genBody(id));
+    CHECK(first.status==200&&first.body.get("case").get("id").string()==id&&first.body.get("case").get("where").string()=="porter"&&first.body.get("case").get("holder").string()=="ann"&&!first.body.has("existing"));
+    // The second game's claim is answered with the first game's case, and nothing is made twice.
+    auto second=l.say("bob",genBody(id));
+    CHECK(second.status==200&&second.body.get("existing").boolean()&&second.body.get("case").get("holder").string()=="ann"&&l.s.size()==1);
+    // The form is checked: prefix, generator, round, no leading zeros, nothing else.
+    for(const std::string& bad:std::vector<std::string>{"g","g1","g.5","g0.5","g01.5","g1.","g1.05","g1.4294967296","g4294967296.1","g1.x","gx.1","g1.2.3","g-1.2","g1 .2","g1.2"+std::string(20,'0')})
+        CHECK(l.say("ann",genBody(bad)).status==400);
+    CHECK(l.say("ann",genBody("g4294967295.4294967295")).status==200&&l.say("ann",genBody("g1.0","ground")).status==200);
+    // A set-down at the port is a case on the ground; the other game's claim shows it there.
+    CHECK(l.say("cee",genBody("g1.0","porter")).body.get("case").get("where").string()=="ground");
+    // The ordinary flow: the holder sets it down, another takes it; delivered, it is final for the group.
+    CHECK(l.move("ann",id,"take").status==403);   // not on the ground: his already
+    auto put=l.step(id,"put");put.set("where","ground");put.set("x",0);put.set("y",0);put.set("z",0);put.set("area",1);CHECK(l.say("ann",put).status==200&&l.s.find(id)->where=="ground");
+    CHECK(l.move("bob",id,"take").status==200&&l.s.find(id)->holder=="bob");
+    CHECK(l.move("bob",id,"deliver").status==200&&l.s.find(id)->where=="delivered");
+    // An ended generated case outlives the feed's ten minutes (a game that never heard must still be told), and a claim of its round
+    // is answered with it, delivered, so that game removes its copy.
+    l.now+=cases::EndedSeconds+1;l.s.say("ann",parse("{\"op\":\"nothing\"}"),l.now,l.lookup(),l.absent);
+    CHECK(l.s.find(id)&&l.s.find(id)->where=="delivered");
+    auto late=l.say("cee",genBody(id));CHECK(late.status==200&&late.body.get("existing").boolean()&&late.body.get("case").get("where").string()=="delivered");
+    auto used=l.say("bob",genBody("g77.7"));CHECK(used.status==200);auto gone=l.step("g77.7","gone");gone.set("x",0);gone.set("y",0);gone.set("z",0);gone.set("area",1);CHECK(l.say("bob",gone).status==200);
+    l.now+=cases::EndedSeconds+1;l.s.say("ann",parse("{\"op\":\"nothing\"}"),l.now,l.lookup(),l.absent);CHECK(l.s.find("g77.7")&&l.s.find("g77.7")->where=="gone");
+    // A made ordinary case ends and goes after ten minutes as before.
+    auto plain=l.make("ann",5,"porter");CHECK(l.move("ann",plain,"gone").status==200);l.now+=cases::EndedSeconds+1;l.s.say("ann",parse("{\"op\":\"nothing\"}"),l.now,l.lookup(),l.absent);CHECK(!l.s.find(plain));
+    // Saved and loaded with its place; a bad id or a unit on a generated case refuses the file.
+    cases::Store back;back.load(json::parse(l.s.save().dump()));
+    CHECK(back.save().dump()==l.s.save().dump()&&back.find(id)&&back.find(id)->where=="delivered"&&back.find("g1.0")->where=="ground");
+    for(int change:{0,1}){auto file=l.s.save();auto records=Value::array();
+        for(auto r:file.get("records").items()){if(r.get("id").string()=="g1.0"){if(change==0)r.set("id","g01.0");else r.set("unit",3);}records.push(r);}
+        file.set("records",records);bool threw=false;try{back.load(file);}catch(const std::exception&){threw=true;}CHECK(threw);}
+    // They are not the porter's own bringing-in: three hundred generated claims by one porter are all answered, and his own cases still count.
+    Lab m;for(int i=1;i<=300;++i)CHECK(m.say("ann",genBody("g"+std::to_string(i)+".1")).status==200);
+    for(int i=0;i<200;++i)CHECK(m.say("ann",makeBody(1000+i)).status==200);
+    CHECK(m.say("ann",makeBody(5000)).status==429);
+    cases::Store full;bool loaded=true;try{full.load(json::parse(m.s.save().dump()));}catch(const std::exception&){loaded=false;}CHECK(loaded&&full.size()==500);   // the file with 500 cases of one porter loads: only 200 are his own
+    // hello: a carried item named by its generator is kept for its holder, removed when another has it or it ended; unknown, adopted.
+    Lab h;h.say("ann",genBody("g5.1"));h.say("bob",genBody("g6.1"));h.say("ann",genBody("g7.1"));h.move("ann","g7.1","deliver");
+    auto d=parse("{\"op\":\"hello\",\"held\":[{\"tag\":\"g5.1\",\"hash\":123,\"life\":[1,2]},{\"tag\":\"g6.1\",\"hash\":123,\"life\":[1,2]},{\"tag\":\"g7.1\",\"hash\":123,\"life\":[1,2]},{\"tag\":\"g8.1\",\"hash\":123,\"life\":[1,2]}]}");
+    auto answers=h.say("ann",d).body.get("answers").items();
+    CHECK(answers.size()==4&&answers[0].get("do").string()=="keep"&&answers[1].get("do").string()=="remove"&&answers[2].get("do").string()=="remove"&&answers[3].get("do").string()=="adopt");
+}
 static void http(){
     unsigned n=0;World w([&]{return "token"+std::to_string(++n);});Front front(w,"secret");auto policy=presetPolicy("friends");w.setPolicy(policy);
     auto request=[&](const std::string& method,const std::string& path,const std::string& token,const std::string& body="",int64_t now=1000){Request r;r.method=method;r.target="/secret/coop/"+path;r.body=body;if(!token.empty())r.headers["x-coop-token"]=token;return front.handle(r,now);};
@@ -371,4 +418,4 @@ static void groundLife(){
     auto d=l.step(g,"take");CHECK(l.say("ann",d).status==200);l.now+=6;
     CHECK(l.say("bob",batch({{g,1,77}})).status==403&&l.s.find(g)->life[0]==8);
 }
-int main(){storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
+int main(){storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
