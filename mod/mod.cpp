@@ -722,7 +722,7 @@ unsigned mod_status(char* out,unsigned cap) {
          <<",\"played\":"<<r.gesturesPlayed<<",\"not_played\":"<<r.gesturesMissed<<",\"last_type\":"<<r.gestureLastType<<",\"seen\":"<<r.gesturesSeen<<"}";
         o<<",\"group_together\":{\"on\":"<<(r.config.groupTogether&&r.deliveryCourier?"true":"false")<<",\"said\":"<<r.deliverySaid<<",\"credited\":"<<r.deliveryCredited
          <<",\"heard\":"<<r.deliveryHeard<<",\"near\":"<<r.deliveryWatch.near()<<"}";
-        {o<<",\"story_panel\":{\"on\":"<<(r.config.storyPanel?"true":"false")<<",\"up\":"<<(r.storyPanelUp?"true":"false")<<",\"key\":"<<r.config.storyPanelKey<<",\"taps\":"<<r.storyTaps.load()<<",\"updates\":"<<r.storyPanelSets;
+        {o<<",\"story_panel\":{\"on\":"<<(r.config.storyPanel?"true":"false")<<",\"up\":"<<(r.storyPanelUp?"true":"false")<<",\"key\":"<<r.config.storyPanelKey<<",\"facts\":{\"held\":"<<r.storyFacts.held<<",\"paused\":"<<r.storyFacts.paused<<",\"in_world\":"<<r.storyFacts.inWorld<<",\"cutscene\":"<<r.storyFacts.cutscene<<"}"<<",\"taps\":"<<r.storyTaps.load()<<",\"updates\":"<<r.storyPanelSets;
          auto ascii=[](const std::u16string& n){std::string t;for(auto ch:n)t+=(ch>=0x20&&ch<0x7f&&ch!='"'&&ch!='\\')?char(ch):'?';return t;};
          auto panel=[&](const char* name,const mod::hudtext::Panel* p){
              o<<",\""<<name<<"\":{";if(!p){o<<"\"rows\":[]}";return;}

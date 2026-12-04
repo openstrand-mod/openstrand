@@ -15,8 +15,8 @@ namespace {
 // name, so the strip starts lower). Board: the same corner, taller; the strip is not shown while it is.
 constexpr float StripX=128,StripY=232,BoardX=128,BoardY=212;
 // The text size and the line height (canvas pixels): the game's own HUD text is 11-16 (the order tracker's lines about 13); a line
-// of the game's font is about 2.1 times its size (measured live at 26: 36 of 720 screen pixels = 54 of 1080). Tune FontSize here.
-constexpr int FontSize=14;constexpr float LineHeight=30;
+// of lines joined with <br> is about 1.7 times the size (measured live at 14: 16 of 720 screen pixels = 24 of 1080). Tune FontSize here.
+constexpr int FontSize=14;constexpr float LineHeight=24;
 constexpr mod::hudtext::Place StripPlace{mod::hudtext::Anchor::TopLeft,StripX,StripY,1300,LineHeight,FontSize,0,1,3};
 constexpr mod::hudtext::Place BoardPlace{mod::hudtext::Anchor::TopLeft,BoardX,BoardY,1300,LineHeight,FontSize,1,8,3};
 }
@@ -42,6 +42,10 @@ mod::hudtext::Backend Runtime::storyBackend(){
         uint64_t plate=0,pvt=0;
         if(!sp->read(res+up::InfoLogPlateElement,&plate,8)||!plate||!sp->read(plate,&pvt,8)||pvt!=sp->base+up::TextResVtable)plate=0;
         up::setPlateStock(plate);
+        if(!storyPlateNoted){storyPlateNoted=true;
+            // Which styles the text and its plate borrow (the String's characters, read as the game keeps them).
+            auto styleOf=[&](uint64_t rs){uint64_t p=0;char b[33]{};if(rs&&sp->read(rs+up::TrStyle,&p,8)&&p)sp->read(p,b,32);for(auto& c:b)if(c&&(c<0x20||c>0x7e))c='?';return std::string(b);};
+            note(("STORYPANEL plate "+std::string(plate?"found":"none")+" text_style=\""+styleOf(stock)+"\" plate_style=\""+styleOf(plate)+"\"\n").c_str());}
         const uint64_t el=n->makeText(H,stock,mod::hudtext::textWrites(it));if(!el)return 0;
         n->addRoot(H,it.layer,el);
         // A draw root's fade is constructed 0 and only a visibility change sets it: hide, then show (uiprobe.h).
@@ -105,6 +109,9 @@ void Runtime::tickStoryPanel(uint64_t now){
         storyStrip->apply(1);storyBoard->apply(1);
 #endif
         return;}
+    if(f.held!=storyFacts.held||f.paused!=storyFacts.paused)
+        note(("STORYPANEL facts held="+std::to_string(f.held)+" paused="+std::to_string(f.paused)+" in_world="+std::to_string(f.inWorld)+" cutscene="+std::to_string(f.cutscene)
+              +" loading="+std::to_string(f.loading)+" taps="+std::to_string(storyTaps.load())+"\n").c_str());
     storyFacts=f;storyPanelAt=now;
     mod::storypanel::Rows r;
     if(anything)r=mod::storypanel::rows(storyStateDocument(),f);

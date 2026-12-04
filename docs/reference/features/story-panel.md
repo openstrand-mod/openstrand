@@ -56,9 +56,11 @@ one block: as many whole rows as fit, the rest left out. Once it is placed, the 
 block b at y + b*3*LineHeight. The strip is one block.
 
 **Size, spacing and plate.** The text is 14 (the game's HUD text is 11 to 16; the first live run at 26 was about twice the
-order tracker's), the line height 30 canvas pixels (the font's line is about 2.1 times its size, measured live), both constants at the top of
+order tracker's), the line height 24 canvas pixels (lines joined with `<br>` are about 1.7 times the size, measured live), both constants at the top of
 `mod_runtime_hudtext.cpp`. Behind the text the layer holds a second text element in the style of the info log's background
-text (the game's own dark plate), given the same text without its colour tags; without such a resource there is no plate.
+text (the game's own dark plate), given the same text without its colour tags; without such a resource there is no plate. The first live run with the plate showed no dark plate; the log line `STORYPANEL plate found text_style=".." plate_style=".."` names the two styles, to find the style that draws it.
+
+**Over the pause menu.** The panel is on the HUD's second draw layer and is not hidden by the pause facts, but the first live run showed nothing with the pause menu open. The log notes `STORYPANEL facts held= paused= in_world= cutscene= loading= taps=` whenever the key or the pause changes, and `mod_status story_panel.facts` has them: `held=0` means the key is not read there, `in_world=0` or `cutscene=1` that the mod treats the pause menu as a gate, and `taps` not growing that the HUD update does not run. Until that is settled the panel is documented as shown in play only.
 
 The game thread decides the rows (`mod_runtime_hudtext.cpp`, at most five times a second, at once when a fact changes) and
 hands them over; the elements are only touched inside the HUD update, through the probe's hook on the info log's pre-update
