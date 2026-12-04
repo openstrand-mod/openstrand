@@ -83,11 +83,11 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-owner-') as d:
         def plays(name):
             ini=os.path.join(d,name+'-style.ini');open(ini,'w').write('[launcher]\nname=%s\n'%name)
             return one(run('--keyed-join','127.0.0.1',str(port),secret,ini,annKey),'play')
-        check(plays('Ann')=='0 each allow each 0 0','before: her own settings: %r'%plays('Ann'))
+        check(plays('Ann')=='1 each allow each 1 0','before: her own settings (split story cargo and story bosses together are on by default): %r'%plays('Ann'))
         r=owner('policy','-','play_style=together+group_bosses=1');check(r['ok'],'the owner sets the play style: %r'%r)
         check(plays('Ann')=='1 together all all 1 0','a joiner plays the host\'s style: %r'%plays('Ann'))
         r=owner('policy','-','play_style=nonsense');check(not r['ok'] and r['message'].startswith('Refused'),'not a style: %r'%r['message'])
-        r=owner('policy','-','play_style=players');check(r['ok'] and plays('Ann')=='0 each allow each 0 0','taken back: her own again')
+        r=owner('policy','-','play_style=players');check(r['ok'] and plays('Ann')=='1 each allow each 1 0','taken back: her own again')
         r=owner('policy','-','limit=-1');check(not r['ok'] and r['message'].startswith('Refused'),'a value that is none: refused, nothing changed: %r'%r['message'])
         # Removing all of a player's objects: gone for everyone, his account stays.
         r=owner('remove',ids['Ann'][0]);rows={x['id']:x for x in r['players']}
