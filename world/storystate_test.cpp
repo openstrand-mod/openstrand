@@ -108,6 +108,11 @@ static std::vector<Scenario> scenarios(){
     all.push_back({"early_answered",[]{auto in=base();in.rules.early="ask";in.orders={order(3)};in.heard={heard(Bob,1)};
             Ask a;a.mission=M;a.party=Bob;a.nonce=9;a.units={0};a.at=Now;a.ageMs=10000;a.name="Bob";in.asks={a};in.votes={{M,Ann,9,Bob}};return withIds(in);},
         [](const State& s,const json::Value&){CHECK(!option(s,"answer_yes"));CHECK(s.decisions.at(0).mine=="answered");}});   // MUTANT_STORYSTATE_ANSWERED
+    all.push_back({"early_declined",[]{auto in=base();in.rules.early="ask";in.orders={order(3)};in.heard={heard(Bob,1)};
+            Ask a;a.mission=M;a.party=Bob;a.nonce=9;a.units={0};a.at=Now;a.ageMs=10000;a.name="Bob";in.asks={a};in.votes={{M,Ann,9,Bob,true}};return withIds(in);},
+        [](const State& s,const json::Value& d){CHECK(s.decisions.at(0).mine=="answered"&&s.decisions.at(0).declined==std::vector<int64_t>{P(Ann)});   // MUTANT_STORYSTATE_DECLINE
+            CHECK(!option(s,"answer_yes"));bool no=false;for(auto& v:d.get("decisions").items().at(0).get("votes").items())no=no||v.get("answer").string()=="no";CHECK(no);
+            CHECK(d.get("decisions").items().at(0).get("agreed").integer()==0);}});
     all.push_back({"early_permit",[]{auto in=base();in.rules.early="ask";in.orders={order(3)};in.heard={heard(Bob,1)};in.permits={{M,Now+100000}};return withIds(in);},
         [](const State& s,const json::Value& d){CHECK(option(s,"confirm_again")&&!option(s,"finish_early_ask"));
             CHECK(d.get("decisions").items().at(0).get("deadline_s").integer()==100);}});

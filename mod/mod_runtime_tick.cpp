@@ -1196,6 +1196,7 @@ namespace mod_runtime {
         running=false;if(ticker.joinable())ticker.join();if(worker.joinable())worker.join();
         stopHandPrompt("shutdown",mod::nowMs());
         try{for(const auto& line:mod::hudrow::rowShutdown())note((line+"\n").c_str());}catch(...){}   // restore HUD hooks and glyph opacity before unload
+        try{shutdownStoryDialogs();}catch(...){}   // a dialogue of ours closed, its two handler slots back
         try{for(const auto& line:uiProbe.shutdown())note((line+"\n").c_str());mod::uiprobe::shutdown();}catch(...){}   // the UI probe's input lock and its hook slots
         {std::string why;try{if(!restoreHooks(why))note(("shutdown: hooks left in place: "+why+"\n").c_str());}catch(...){}}   // the slots the game's workers call into this module go back first
         mod::cutscene::native::shutdown();

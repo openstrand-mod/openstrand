@@ -180,6 +180,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `group_orders` | bool | false | Standard orders taken together at one terminal | [doc](features/group-orders.md) |
 | `share_story_cases` | bool | true with `case_ledger` and `group_orders`, else false | Split cases of main/sub orders already under way here (the ledger's story units); `false` opts out; `true` requires `group_orders` | [doc](features/group-orders.md#shared-story-cases) |
 | `story_take_cases`, `story_last_case`, `story_delivered_cargo` | string | none | Retired in 0.3.5 (the story cargo choices of the old transport); accepted with any text and ignored, with or without `share_story_cases`. The ledger keeps each case as one object | [doc](features/group-orders.md#shared-story-cases) |
+| `story_dialogs` | bool | true with `share_story_cases` | The early-finish questions as dialogs of the game's own: a friend's question (Agree, Decline, Later) and your own wait (Withdraw, Keep waiting). Written by the launcher in group play (`story_dialogs=0` in `launcher.ini` turns it off). Requires `share_story_cases`. |
 | `story_early_finish` | string `allow`, `ask`, `all` | `allow` | Hand in a shared story order with cases missing: as the game allows, only when the friends who have the order agree, or only with every case; requires `share_story_cases`; the server's rule `story_early_finish` may override it | [doc](features/group-orders.md#finishing-early) |
 | `cutscene_skip` | string `each`, `majority`, `all`, `host` | `each` | How the players in one cutscene skip it; the server's rule `cutscene_skip` may override it | [doc](features/cutscene-vote.md) |
 | `cutscene_vote_seconds` | int 10..120 | 60 | How long a vote waits for the others, and the longest the ready phase waits | [doc](features/cutscene-vote.md) |
@@ -334,6 +335,7 @@ Values and combinations:
 - `share_story_cases requires group_orders`
 - `story_early_finish must be allow, ask or all`
 - `story_early_finish requires share_story_cases`
+- `story_dialogs requires share_story_cases`
 - `cutscene_skip must be each, majority, all or host`
 - `cutscene_vote_seconds must be 10 to 120`
 - `cutscene_window_seconds must be 10 to 600`

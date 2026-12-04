@@ -74,6 +74,7 @@ void Finish::drop(uint64_t now){
 void Finish::request(uint64_t mission,const std::set<uint8_t>& units,uint64_t now){
     auto old=asks_.find(mission);
     if(old!=asks_.end()&&within(units,old->second.units)){   // the question stands: the same one, not another
+        waited_.erase({mission,old->second.nonce});   // asking again shows the waiting dialog again
         info_.push_back("Asking your group to finish early: "+cases(old->second.units.size())+" missing.");return;}
     auto last=lastAsk_.find(mission);
 #ifndef MUTANT_EARLY_SPAM
@@ -187,6 +188,11 @@ void Finish::hear(const groupevents::Answer& a,uint64_t now){
             if(v.stamp&&v.stamp>=e.stamp)continue;
 #endif
             v.stamp=e.stamp;v.nonce=e.value;v.to=e.data.empty()?0:int64_t(e.data[0]);
+#ifndef MUTANT_EARLY_DECLINE_PARSE
+            v.no=e.data.size()>1&&e.data[1]==1;
+#else
+            v.no=false;
+#endif
         }
     }
 }
@@ -219,8 +225,13 @@ std::optional<Finish::Who> Finish::prompt(uint64_t now) const {
     return best;
 }
 void Finish::hold(bool down,bool blocked,uint64_t now){
-    const bool edge=down&&!down_;down_=down;blocked_=blocked;
+    const bool edge=down&&!down_,released=!down&&down_;down_=down;blocked_=blocked;
+    if(edge)pressAt_=now;
     auto p=blocked?std::nullopt:prompt(now);
+    // A tap (a press shorter than the hold) brings a question put off with Later back.
+#ifndef MUTANT_EARLY_TAP
+    if(released&&p&&now-pressAt_<HoldMs)later_.erase({*p,others_.at(*p).nonce});
+#endif
     if(!down||!p){holding_.reset();return;}
     const auto target=std::make_pair(*p,others_.at(*p).nonce);
 #ifdef MUTANT_EARLY_HOLD_EDGE
@@ -232,9 +243,12 @@ void Finish::hold(bool down,bool blocked,uint64_t now){
     if(now-holdSince_<HoldMs)return;
 #endif
     holding_.reset();
-    Vote v;v.nonce=target.second;votes_[*p]=v;
-    info_.push_back("You agreed to finish the order early.");
-    log_.push_back("EARLYFINISH order "+std::to_string(p->first)+" agreed to player "+std::to_string(p->second));
+    cast(*p,target.second,false);
+}
+void Finish::cast(const Who& who,int64_t nonce,bool no){
+    Vote v;v.nonce=nonce;v.no=no;votes_[who]=v;later_.erase({who,nonce});
+    info_.push_back(no?"You declined to finish the order early.":"You agreed to finish the order early.");
+    log_.push_back("EARLYFINISH order "+std::to_string(who.first)+(no?" declined for player ":" agreed to player ")+std::to_string(who.second));
 }
 unsigned Finish::agreed(uint64_t mission,const Ask& a) const {
     unsigned n=0;
@@ -247,7 +261,16 @@ unsigned Finish::agreed(uint64_t mission,const Ask& a) const {
 #ifndef MUTANT_EARLY_VOTE_NONCE
             v->second.nonce==a.nonce&&
 #endif
+            !v->second.no&&
             true)++n;
+    }
+    return n;
+}
+unsigned Finish::declined(uint64_t mission,const Ask& a) const {
+    unsigned n=0;
+    for(auto party:view_.orders.at(mission)){
+        auto v=answers_.find({mission,party});
+        if(v!=answers_.end()&&self_&&v->second.to==self_&&v->second.nonce==a.nonce&&v->second.no)++n;
     }
     return n;
 }
@@ -256,8 +279,8 @@ Finish::Picture Finish::picture(uint64_t now) const {
     for(auto& [m,a]:asks_)if(now<a.started+AskMs){Picture::Asked x;x.mission=m;x.party=self_;x.nonce=a.nonce;x.units.assign(a.units.begin(),a.units.end());x.started=a.started;x.own=true;p.asks.push_back(x);}
     for(auto& [who,o]:others_)if(o.nonce&&now<o.expires){Picture::Asked x;x.mission=who.first;x.party=who.second;x.nonce=o.nonce;x.started=o.expires>AskMs?o.expires-AskMs:0;x.name=o.name;
         x.units=o.units;p.asks.push_back(x);}
-    for(auto& [who,v]:answers_)p.answers.push_back({who.first,who.second,v.nonce,v.to});
-    for(auto& [who,v]:votes_)p.answers.push_back({who.first,self_,v.nonce,who.second});
+    for(auto& [who,v]:answers_)p.answers.push_back({who.first,who.second,v.nonce,v.to,v.no});
+    for(auto& [who,v]:votes_)p.answers.push_back({who.first,self_,v.nonce,who.second,v.no});
     for(auto& [m,t]:tokens_)if(now<t.expires&&!t.passed)p.permits.push_back({m,t.expires});
     return p;
 }
@@ -297,6 +320,13 @@ Step Finish::step(uint64_t now){
 #ifndef MUTANT_EARLY_SETTLE
         if(now<settle_)continue;   // a restarted server has not heard everybody yet
 #endif
+        // The group's rule is everyone who has the order: one no and it cannot be reached, so the question ends now.
+#ifndef MUTANT_EARLY_DECLINE_ENDS
+        if(const unsigned no=declined(m,a)){
+            withdraw(m,now);waited_.erase({m,a.nonce});
+            info_.push_back(no==1?"A friend declined: your group did not agree to finish early.":"Friends declined: your group did not agree to finish early.");
+            log_.push_back("EARLYFINISH order "+std::to_string(m)+" declined by "+std::to_string(no)+" of "+std::to_string(total));continue;}
+#endif
         if(!total){   // the last of the others left the order: alone
             withdraw(m,now);info_.push_back("Nobody else has this order any more: confirm again to finish.");continue;}
 #ifdef MUTANT_EARLY_IDLE
@@ -326,11 +356,12 @@ Step Finish::step(uint64_t now){
     for(auto it=votes_.begin();it!=votes_.end();){
         auto o=others_.find(it->first);
         if(o==others_.end()||!open(it->first,o->second,now)||o->second.nonce!=it->second.nonce){it=votes_.erase(it);continue;}
-        if(due(it->second.said,it->second.quick))out.say.push_back(event("finishvote",it->first.first,it->second.nonce,{double(it->first.second)}));
+        if(due(it->second.said,it->second.quick))out.say.push_back(event("finishvote",it->first.first,it->second.nonce,it->second.no?std::vector<double>{double(it->first.second),1}:std::vector<double>{double(it->first.second)}));
         ++it;}
     if(auto p=blocked_?std::nullopt:prompt(now)){
         auto& o=others_.at(*p);
         out.hud=o.name+" wants to finish the order with "+cases(o.cases)+" missing. Hold F10 to agree.";
+        if(later_.count({*p,o.nonce}))out.hud=o.name+" wants to finish the order with "+cases(o.cases)+" missing. Hold F10 to agree, tap it to see the question.";
     }else if(!blocked_&&!asks_.empty()){
         auto& [m,a]=*asks_.begin();
         if(view_.orders.count(m))out.hud="Asking your group to finish early: "+std::to_string(agreed(m,a))+" of "+std::to_string(view_.orders.at(m).size())+" agreed, "+std::to_string((a.started+AskMs-now+999)/1000)+" s";
@@ -344,8 +375,75 @@ Step Finish::step(uint64_t now){
     }
     if(now>=toldUntil_)told_.clear();
 #endif
+    dialogs(out,now);
     out.info.swap(info_);out.log.swap(log_);
     if(refused_)out.say.clear();
     return out;
+}
+}
+namespace mod::earlyfinish {
+namespace {
+std::string secs(uint64_t left){return std::to_string((left+999)/1000)+" s";}
+}
+void Finish::dialogs(Step& out,uint64_t now){
+    askIds_.clear();waitIds_.clear();
+    // Put-off questions that are over are forgotten.
+    for(auto it=later_.begin();it!=later_.end();){auto o=others_.find(it->first);if(o==others_.end()||o->second.nonce!=it->second)it=later_.erase(it);else ++it;}
+    for(auto it=waited_.begin();it!=waited_.end();){auto a=asks_.find(it->first);if(a==asks_.end()||a->second.nonce!=it->second)it=waited_.erase(it);else ++it;}
+#ifndef MUTANT_EARLY_DIALOG_BLOCKED
+    if(!view_.dialogs||refused_||blocked_)return;
+#else
+    if(!view_.dialogs)return;
+#endif
+    auto name=[&](uint64_t m){auto n=view_.names.find(m);return n==view_.names.end()||n->second.empty()?std::string("the order"):n->second;};
+    if(auto p=prompt(now)){
+        auto& o=others_.at(*p);
+        if(!later_.count({*p,o.nonce})){
+            storydialog::Want w;w.id="early:ask:"+std::to_string(p->first)+":"+std::to_string(p->second)+":"+std::to_string(o.nonce);
+            auto where=view_.places.find(p->first);
+            w.title=o.name+" wants to finish "+name(p->first)+" early: "+cases(o.cases)+" not delivered"+(where!=view_.places.end()&&!where->second.empty()?" ("+where->second+")":std::string())+
+                ". Agree? ("+secs(o.expires>now?o.expires-now:0)+")";
+            w.rows={"Agree","Decline","Later"};w.deadline=o.expires;w.priority=1;
+            askIds_[w.id]={*p,o.nonce};out.dialogs.push_back(std::move(w));}}
+    for(auto& [m,a]:asks_){
+        if(!view_.orders.count(m)||waited_.count({m,a.nonce}))continue;
+        storydialog::Want w;w.id="early:wait:"+std::to_string(m)+":"+std::to_string(a.nonce);
+        const unsigned total=unsigned(view_.orders.at(m).size());
+        w.title="Waiting for your friends: "+std::to_string(agreed(m,a))+" of "+std::to_string(total)+" agreed ("+secs(a.started+AskMs>now?a.started+AskMs-now:0)+")";
+        w.rows={"Withdraw","Keep waiting"};w.deadline=a.started+AskMs;w.priority=2;w.overMenu=true;   // asked at a terminal: the menu is up
+        waitIds_[w.id]={m,a.nonce};out.dialogs.push_back(std::move(w));}
+}
+void Finish::answered(const std::string& id,storydialog::Outcome outcome,int row,uint64_t now){
+    using storydialog::Outcome;
+    if(auto a=askIds_.find(id);a!=askIds_.end()){
+        const auto [who,nonce]=a->second;auto o=others_.find(who);
+#ifndef MUTANT_EARLY_ANSWER_STALE
+        if(o==others_.end()||o->second.nonce!=nonce||!open(who,o->second,now))return;   // the question is over already
+#else
+        if(o==others_.end())return;
+#endif
+        if(outcome==Outcome::Row&&row==0)cast(who,nonce,false);
+        else if(outcome==Outcome::Row&&row==1)
+#ifndef MUTANT_EARLY_DECLINE_ROW
+            cast(who,nonce,true);
+#else
+            cast(who,nonce,false);
+#endif
+#ifndef MUTANT_EARLY_LATER
+        else if(outcome==Outcome::Later||(outcome==Outcome::Row&&row==2))later_.insert({who,nonce});
+#endif
+        return;}
+    if(auto w=waitIds_.find(id);w!=waitIds_.end()){
+        const auto [m,nonce]=w->second;auto a=asks_.find(m);
+        if(a==asks_.end()||a->second.nonce!=nonce)return;
+#ifdef MUTANT_EARLY_WITHDRAW_ROW
+        if(false){
+#else
+        if(outcome==Outcome::Row&&row==0){
+#endif
+            withdraw(m,now);waited_.erase({m,nonce});
+            info_.push_back("You withdrew your question: your group is not asked any more.");
+            log_.push_back("EARLYFINISH order "+std::to_string(m)+" withdrawn by the asker");}
+        else if(outcome!=Outcome::Timeout)waited_.insert({m,nonce});}
 }
 }

@@ -182,6 +182,7 @@ Opened by **Change...** on **Play**.
 | Show every setting | `show_all_settings` | Shows each group setting with what your present choice means. Off shows only the style. | now | me | none |
 | Finish story orders | `story_finish` | Finish alone, meet at your destinations first, or let the story host hand in and be offered their save at your next start (this part is not ready yet). Needs Split story cargo. The host may have set this. | next game start | everyone in the group | New — please test |
 | Finishing early | `story_early_finish` | Handing in a story order with cases missing: as the game allows, only when every friend with the order agrees (hold F10), or only with every case. Needs Split story cargo. The host may have set this. | next game start | everyone in the group | New — please test |
+| Questions as dialogs | `story_dialogs` | When a friend asks to finish a story order early, the question opens as a dialog of the game's own (Agree, Decline, Later); your own question shows who agreed, with a way to withdraw it. Needs Finishing early to ask. | next game start | me | New — please test |
 | Skipping cutscenes | `cutscene_skip` | Players in the same cutscene vote to skip it, or each skips alone. Holding F10 for 3 seconds always skips it for you alone. The host may have set this. | next game start | everyone in the group | New — please test |
 | Waiting for votes | `cutscene_vote_seconds` | How many seconds, from 10 to 120, you wait for the others to vote before you can skip alone. Does nothing while everyone skips alone. | next game start | everyone in the group | New — please test |
 | Players in a cutscene together | `cutscene_window_seconds` | How many seconds apart, from 10 to 600, players can enter the same cutscene and still vote together. Does nothing while everyone skips alone. | next game start | everyone in the group | New — please test |
@@ -321,6 +322,7 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `share_story_cases` | true with the notice token (the mod: on with the ledger and orders) | Always written in group play; the launcher has no switch for it (2026-12-04) | Experimental | everyone |
 | `story_finish` | 'each' | Group settings: Finish story orders | In development | everyone |
 | `story_early_finish` | 'allow' | Group settings: Finish a story order early | In development | everyone |
+| `story_dialogs` | on (the mod: on with the split story cargo) | launcher.ini only (no box): `story_dialogs=0` turns the dialogs off | Experimental | me |
 | `cutscene_skip` | 'each' | Group settings: Skipping cutscenes | Experimental | everyone |
 | `cutscene_vote_seconds` | 60 | Group settings: Waiting for votes | In development | everyone |
 | `group_signals` | false | Group settings: its own box under New — please test | In development | everyone |

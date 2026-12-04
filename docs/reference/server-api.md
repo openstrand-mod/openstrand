@@ -530,7 +530,8 @@ The mod carries no private key; the launcher fetches a notice token (`POST .../c
   - Payload: `key` a mission id (`1..2^32-1`), `serial` (positive sequence), no `place`. `caseready`: `value` 0 withdrawn,
     1 under way, 2 at the destination, no `data`. `finishask`: `value` a question's number (`1..2^53-1`; 0 takes it back,
     without `data`), `data` 1 to 64 different unit numbers (`0..63`). `finishvote`: `value` that number (0 takes it back,
-    without `data`), `data: [party]` of the asking player. The server ignores a `party` and sets the sender's.
+    without `data`), `data: [party]` of the asking player, or `[party, 1]` for a decline (a no; any other second number is
+    refused). The server ignores a `party` and sets the sender's.
   - Rule: `cargo` (`403` if off)
   - Expiry / persistence: 1 day (memory); a reader counts a `caseready` for 120 s and a `finishask` for 60 s
   - Special rules: One entry per `(kind, key, player)`; an older or equal `serial` is refused (`409`). The caller's own

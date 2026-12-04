@@ -30,6 +30,8 @@ constexpr int INVALID_SOCKET=-1;
 #include "cutscene_game.h"
 #include "handin_gate.h"
 #include "earlyfinish.h"
+#include "storydialog.h"
+#include "storydialog_native.h"
 #include "providers.h"
 #include "timing.h"
 #include "identity.h"
@@ -2495,6 +2497,10 @@ struct Runtime final:ds::Transport {
     std::mutex earlyLock;mod::earlyfinish::Finish earlyFinish{uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count())};mod::jobrunner::Caption earlyCaption;
     std::map<uint64_t,bool> earlyGoals;   // an order's destination as last read: one place (true) or several
     void tickEarlyFinish(uint64_t now);
+    // story_dialogs (storydialog.h): the decision dialogs, from the game's own common dialogue; game thread only.
+    mod::storydialog::Dialogs storyDialogs;std::unique_ptr<mod::storydialog::Port> storyDialogPort;bool storyDialogsRefused=false;uint64_t storyDialogsRetry=0;
+    void driveStoryDialogs(const std::vector<mod::storydialog::Want>&,uint64_t now);
+    void shutdownStoryDialogs();
     void lookEarlyFinish(const mod::storycases::View&,const mod::storycases::Settings&,uint64_t now);
     // One line per change, so an outside driver can wait for gameplay by reading the log.
     void notePose();

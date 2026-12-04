@@ -155,7 +155,7 @@ Reply World::storyStateRead(const std::string& token,const std::string& signer,i
         const uint64_t at=uint64_t(e.at)*1000;
         if(kind=="caseready")in.heard.push_back({uint64_t(key),party,int(e.value),at,0,party==viewer});
         else if(kind=="finishask"&&e.value>0){ss::Ask a;a.mission=uint64_t(key);a.party=party;a.nonce=e.value;for(double x:e.data)a.units.push_back(int(x));a.at=at;a.name=by->name;in.asks.push_back(a);}
-        else if(kind=="finishvote"&&e.value>0&&e.data.size()==1)in.votes.push_back({uint64_t(key),party,e.value,int64_t(e.data[0])});
+        else if(kind=="finishvote"&&e.value>0&&(e.data.size()==1||(e.data.size()==2&&e.data[1]==1)))in.votes.push_back({uint64_t(key),party,e.value,int64_t(e.data[0]),e.data.size()==2});
         else if(kind=="cutscene"&&e.data.size()==4&&!cutscene::left(int(e.value))&&now-e.at<=45){   // a player silent 45 s leaves the count (cutscenevote.h)
             auto& c=cuts[key];const int flags=int(e.data[1]);
             if(c.rule.empty())c.rule=cutscene::Rules[(flags>>3)&3];

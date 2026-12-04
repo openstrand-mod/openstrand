@@ -134,7 +134,7 @@ int main(int argc,char** argv){
     for(auto key:{"story_finish","story_early_finish"}){auto o=op::forIni(key);check(o&&std::string(o->what).find("Split story cargo")==std::string::npos,std::string("a story choice does not ask for a switch that is gone: ")+key);}
     for(auto key:{"cutscene_vote_seconds","cutscene_window_seconds"}){auto o=op::forIni(key);check(o&&std::string(o->what).find("Does nothing while everyone skips alone.")!=std::string::npos,std::string("a vote setting says when it does nothing: ")+key);}
     {std::vector<std::string> order;for(auto& o:op::all())if(std::string(o.ini).rfind("story_",0)==0)order.push_back(o.ini);
-     check(order==std::vector<std::string>({"story_finish","story_early_finish"}),"the story choices are listed in the order the page shows them");}
+     check(order==std::vector<std::string>({"story_finish","story_early_finish","story_dialogs"}),"the story choices are listed in the order the page shows them");}
     for(auto key:{"spectate","host_fights","join_fights","group_bosses","group_enemy_positions","group_enemy_authority"}){
         auto o=op::forIni(key);check(o&&o->status!=op::Status::Unfinished,std::string("a built group option has no label: ")+key);}
     check(op::forIni("body_detail_metres")&&op::forIni("body_hide_metres"),"the far-character distances are explained");

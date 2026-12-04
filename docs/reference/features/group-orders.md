@@ -116,6 +116,9 @@ deliveries, other orders and everything unknown (rows, page, destination, partic
   The next early confirm within 120 s passes when it misses no other unit than the ones asked for. The permission is
   used up by it; a second confirm of the same hand-in (the page may show one) passes for 15 s. After 60 s: "Your group
   did not agree in time." A new attempt asks again, at most once per 10 s for an order.
+  The group's rule is everyone who takes part: **a friend who declines ends the question at once** ("A friend declined:
+  your group did not agree to finish early."), because the agreement can no longer be reached; nothing is permitted,
+  and a new attempt asks again after the 10 s gap. Declining is possible on the dialog below; the key only agrees.
 
 Who takes part is counted all the time: a player who leaves, finishes or whose announcement ends stops counting, one
 who joins counts. When the last of the others leaves, the player is told to confirm again and is alone. Taken back: at
@@ -124,17 +127,40 @@ at once. A player whose own choice is `"allow"` is asked too; with the server's 
 per order is answered at a time: a second player's question appears when the first is over. After a server restart
 nothing is counted for 15 s, until the others have announced themselves again.
 
-The events `finishask` (value a number that is never used twice, data the missing unit numbers, value 0 takes it back)
-and `finishvote` (value that number, data the asking player's party) use the mission id as the key; the server sets the
+The events `finishask` (value a number that is never used twice, data the missing unit numbers, value 0 takes it back; this
+is also how the asker withdraws, which closes the friends' dialogs) and `finishvote` (value that number, data the asking
+player's party, and a second number `1` when the answer is no) use the mission id as the key; the server sets the
 sender's party, keeps one entry per order and player and refuses older sequences
 ([World events](../server-api.md#world-events)). Both are repeated (after 2 s twice, then every 5 s; a withdrawal three
 times). An older server refuses them: logged once, then `"ask"` behaves as `"allow"` in that session. A player with an
 older mod takes part in the order but cannot answer, so a question waits for them until it times out. Log lines start
 with `EARLYFINISH`.
 
+#### Dialogs (`story_dialogs`)
+
+With `story_dialogs` (on by default with the split story cargo; `"story_dialogs":false` or `story_dialogs=0` in
+`launcher.ini` turns it off) the two sides of a question are dialogs of the game's own common dialogue
+(`storydialog.h`), opened without a pause, with the buttons in one row (LEFT and RIGHT to choose, ENTER to confirm):
+
+- A friend asks: "NAME wants to finish ORDER early: N cases not delivered. Agree? (41 s)" with **Agree**, **Decline** and
+  **Later**. Later (or backing out) closes it and keeps the question pending; a tap of F10 (shorter than the 1 s hold)
+  opens it again, and holding F10 still agrees. The seconds in the title are rewritten once a second where the game takes
+  it. Where the order is called by name or its missing cases are placed, the line says so (the mod has no catalogue of
+  either yet, so it says "the order" and leaves the place out).
+- The asker confirms at the terminal: instead of returning to the menu with nothing to see, "Waiting for your friends: 1
+  of 2 agreed (41 s)" with **Withdraw** (takes the question back: the friends' dialogs close and nothing is
+  permitted) and **Keep waiting** (closes it; confirming again at the terminal opens it again).
+
+A dialog never opens over a cutscene, a loading screen, Game Over, the pause menu or another menu: it waits, in order,
+and one is up at a time. The asker's wait is the one that may open over the terminal's menu; if the game does not show
+it there, it waits for the menu to close. While a dialog is up its caption is not shown. The two handler slots the
+dialogue needs are put back as soon as it closes and when the mod unloads. If a pinned function differs, the questions
+stay captions and the key.
+
 `mod/earlyfinish_test.cpp` covers the gate's answer, the question, the votes and the permission;
-`world/storycases_test.cpp` runs two and three players over the real event server with loss, duplicates and reordering.
-Not run in a game yet.
+`world/storycases_test.cpp` runs two and three players over the real event server with loss, duplicates and reordering,
+and three fake games with dialogs (ask, two dialogs, one agree and one decline, the question ends for all; a withdrawal
+closes the friends' dialogs); `mod/storydialog_test.cpp` covers the dialog layer. Not run in a game yet.
 
 ### Finishing through the story host
 

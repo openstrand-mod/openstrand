@@ -42,7 +42,7 @@ struct Local {uint64_t mission=0;int kind=0;unsigned units=0;std::set<int> deliv
 struct Heard {uint64_t mission=0;int64_t party=0;int value=0;uint64_t at=0,ageMs=0;bool own=false;};
 // An early-finish question (event finishask, nonce > 0) and an answer to one (finishvote: voter agrees to `to`'s question `nonce`).
 struct Ask {uint64_t mission=0;int64_t party=0,nonce=0;std::vector<int> units;uint64_t at=0,ageMs=0;std::string name;bool own=false;};
-struct Vote {uint64_t mission=0;int64_t voter=0,nonce=0,to=0;};
+struct Vote {uint64_t mission=0;int64_t voter=0,nonce=0,to=0;bool no=false;};   // no: a decline (finishvote data [asker, 1])
 struct Permit {uint64_t mission=0,expires=0;};   // the group agreed: this game may confirm again until expires
 // A cutscene with a vote to skip. voters: parties (this player's own is `me`); deadline 0: unknown.
 struct Cutscene {int64_t key=0;std::string rule;unsigned total=0,required=0;std::vector<int64_t> voters;bool hostIn=false,decided=false,mineIn=false,mineVoted=false;uint64_t deadline=0;};
@@ -68,7 +68,7 @@ struct Order {
 };
 struct Decision {
     std::string type;uint64_t mission=0;int64_t asker=0,nonce=0,key=0;std::vector<int> units;uint64_t started=0,deadline=0;
-    std::vector<std::pair<int64_t,bool>> votes;std::string mine,rule,state;unsigned total=0,required=0;std::vector<int64_t> voters;bool hostIn=false,decided=false;
+    std::vector<std::pair<int64_t,bool>> votes;std::vector<int64_t> declined;std::string mine,rule,state;unsigned total=0,required=0;std::vector<int64_t> voters;bool hostIn=false,decided=false;
 };
 struct Blocker {std::string code;uint64_t mission=0;std::vector<int> units;std::vector<int64_t> players;int ready=-1,of=-1;std::string reason;};
 struct Option {std::string id;uint64_t mission=0;bool enabled=true;std::string input,why;int decision=-1,missing=-1;uint64_t expires=0;};
@@ -155,7 +155,12 @@ inline State build(const Inputs& in){
         if(auto* o=find(a.mission))for(auto& p:o->participants){
             if(p.you)meIn=true;
             if(p.party==a.party)continue;   // the asker does not answer his own question
-            bool yes=false;for(auto& v:in.votes)if(v.mission==a.mission&&v.voter==p.party&&v.nonce==a.nonce&&v.to==a.party)yes=true;
+            bool yes=false,no=false;
+            for(auto& v:in.votes)if(v.mission==a.mission&&v.voter==p.party&&v.nonce==a.nonce&&v.to==a.party){(v.no?no:yes)=true;}
+#ifdef MUTANT_STORYSTATE_DECLINE
+            if(no)yes=true;
+#endif
+            if(no&&!yes)d.declined.push_back(p.party);
             d.votes.push_back({p.party,yes});
         }
         bool answered=false;for(auto& v:in.votes)if(v.mission==a.mission&&v.voter==in.me&&v.nonce==a.nonce&&v.to==a.party)answered=true;
@@ -305,7 +310,7 @@ inline json::Value document(const State& s,uint64_t now,int64_t at,uint64_t revi
             v.set("asker",party(x.asker));v.set("asker_name",nameOf(x.asker));v.set("nonce",x.nonce);
             Value u=Value::array();for(int n:x.units)u.push(int64_t(n));v.set("missing_units",u);
             Value votes=Value::array();unsigned yes=0;
-            for(auto& [p,agreed]:x.votes){Value w=Value::object();w.set("party",party(p));w.set("name",nameOf(p));w.set("answer",agreed?"yes":"pending");votes.push(w);if(agreed)++yes;}
+            for(auto& [p,agreed]:x.votes){Value w=Value::object();w.set("party",party(p));w.set("name",nameOf(p));const bool no=std::find(x.declined.begin(),x.declined.end(),p)!=x.declined.end();w.set("answer",agreed?"yes":no?"no":"pending");votes.push(w);if(agreed)++yes;}
             v.set("votes",votes);v.set("agreed",int64_t(yes));v.set("of",int64_t(x.votes.size()));v.set("mine",x.mine);
         }
         if(x.type=="cutscene_skip"){

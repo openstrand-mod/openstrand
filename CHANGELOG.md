@@ -14,6 +14,13 @@ verification status is in [STATUS.md](STATUS.md).
   and replays them for building a display without a game. Nothing in the game shows it yet.
   ([design](docs/design/group-story-state.md))
 
+- **Early finish asks in dialogs of the game's own (`story_dialogs`, on by default in group play):** when a friend asks to
+  finish a story order early, a dialog says who, how many cases are not delivered and the seconds left, with Agree,
+  Decline and Later (a tap of F10 brings it back; holding F10 still agrees). The one who asked sees "Waiting for your
+  friends: 1 of 2 agreed" with Withdraw and Keep waiting instead of an unexplained return to the terminal's menu.
+  **Decline** is new: one friend's no ends the question at once, and withdrawing closes the friends' dialogs. Needs a
+  server of this version for the no; an older server or mod does not see declines.
+
 ### Changed
 
 - Story and group-decision messages wait through cutscenes and loading, appear before ordinary notices, and stay

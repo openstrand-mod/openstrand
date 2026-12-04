@@ -35,7 +35,7 @@ void Runtime::publishStoryState(const mod::storycases::View& v,const mod::storyc
     for(auto& a:early.asks){
         ss::Ask x;x.mission=a.mission;x.party=a.own?in.me:a.party;x.nonce=a.nonce;x.units=a.units;x.at=a.started;x.name=a.name;x.own=a.own;in.asks.push_back(x);
         if(!a.name.empty())in.players.push_back({a.party,a.name,false});}
-    for(auto& a:early.answers)in.votes.push_back({a.mission,a.voter?a.voter:in.me,a.nonce,a.to});
+    for(auto& a:early.answers)in.votes.push_back({a.mission,a.voter?a.voter:in.me,a.nonce,a.to,a.no});
     for(auto& [m,expires]:early.permits)in.permits.push_back({m,expires});
     // The cutscene this game is in, while a group rule decides its skip.
     if(cutvoteScene.active&&cutvoteRule!=mod::cutscene::Rule::Each){

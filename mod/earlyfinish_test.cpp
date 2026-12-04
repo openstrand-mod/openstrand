@@ -22,7 +22,7 @@ static View view(Rule rule,std::set<int64_t> others,uint64_t at=1000,unsigned n=
 static bool told(const std::vector<std::string>& lines,const std::string& text){return std::find(lines.begin(),lines.end(),text)!=lines.end();}
 // Players over a server that keeps the newest entry per (kind, order, player); party of player i is i+1.
 struct Net {
-    struct Player {std::unique_ptr<Finish> f;View v;bool on=true,key=false,blocked=false;std::vector<std::string> info,log;std::string hud;uint64_t serial=0;};
+    struct Player {std::unique_ptr<Finish> f;View v;bool on=true,key=false,blocked=false;std::vector<std::string> info,log;std::string hud;uint64_t serial=0;std::vector<storydialog::Want> dialogs;};
     std::vector<Player> p;std::map<std::tuple<std::string,int64_t,int64_t>,groupevents::Event> kept;uint64_t now=1000,stamp=0;std::string epoch="server";
     bool old=false;unsigned posts=0;
     explicit Net(unsigned n,Rule rule=Rule::Ask):p(n){for(unsigned i=0;i<n;++i){p[i].f=std::make_unique<Finish>(5000+i);p[i].v=view(rule,{});}members();}
@@ -36,7 +36,7 @@ struct Net {
         members();look();
         for(unsigned i=0;i<p.size();++i){auto& x=p[i];if(!x.on)continue;
             x.f->hear(answer(i),now);x.f->hold(x.key,x.blocked,now);auto st=x.f->step(now);
-            x.info.insert(x.info.end(),st.info.begin(),st.info.end());x.log.insert(x.log.end(),st.log.begin(),st.log.end());x.hud=st.hud;
+            x.info.insert(x.info.end(),st.info.begin(),st.info.end());x.log.insert(x.log.end(),st.log.begin(),st.log.end());x.hud=st.hud;x.dialogs=st.dialogs;
             for(auto e:st.say){++posts;CHECK(e.serial>x.serial);x.serial=e.serial;
                 if(old){groupevents::Answer a;a.finishRefused=true;x.f->hear(a,now);continue;}
                 CHECK(world::storycases::finishValid(e.kind,e.key,e.value,e.place,e.data));
@@ -48,6 +48,11 @@ struct Net {
     void vote(unsigned i){p[i].key=true;run(3);p[i].key=false;}   // down, held 1 s, up
     int64_t nonce(unsigned i){auto it=kept.find({"finishask",int64_t(M),int64_t(i+1)});return it==kept.end()?0:it->second.value;}
     bool said(unsigned i,const std::string& t){return told(p[i].info,t);}
+    // The dialog of player i whose id starts with `kind` ("early:ask" or "early:wait"), or null.
+    const storydialog::Want* dialog(unsigned i,const std::string& kind){for(auto& w:p[i].dialogs)if(w.id.rfind(kind,0)==0)return &w;return nullptr;}
+    void choose(unsigned i,const std::string& kind,int row,storydialog::Outcome o=storydialog::Outcome::Row){
+        if(auto* w=dialog(i,kind)){auto id=w->id;p[i].f->answered(id,o,row,now);}}
+    void dialogsOn(){for(auto& x:p)x.v.dialogs=true;}
 };
 static const char* Agreed="Your group agreed: confirm again to finish.";
 static const char* Late="Your group did not agree in time.";
@@ -242,8 +247,77 @@ static void wire(){
     // Until this player's own number is known nothing can be counted as an answer to him.
     {Finish f(100);f.look(view(Rule::Ask,{2}));f.decide(batch({0}),1000);auto n=f.step(1000).say.at(0).value;f.hear(answer({vote(n,5)}),1500);CHECK(!agreed(f,1500));f.hear(answer({me}),1600);CHECK(agreed(f,1600));}
 }
+static bool has(const std::string& s,const std::string& part){return s.find(part)!=std::string::npos;}
+static void dialogs(){
+    using storydialog::Outcome;
+    // Off by default: no dialog, the caption as before.
+    {Net s(2);s.run(1);s.hand(0,batch({0,1,2}));s.run(3);CHECK(!s.dialog(0,"early")&&!s.dialog(1,"early")&&asking(s.p[1].hud));}
+    // A question: the friends' dialog and the asker's wait, with their texts, rows and deadlines.
+    {Net s(3);s.dialogsOn();s.run(1);CHECK(s.hand(0,batch({0,1,2}))==Verdict::Back);s.run(2);
+     for(unsigned i=1;i<3;++i){auto* w=s.dialog(i,"early:ask");CHECK(w&&w->rows==std::vector<std::string>{"Agree","Decline","Later"}&&w->title.find("Porter0 wants to finish the order early: 3 cases not delivered. Agree? (")==0&&w->title.back()==')');
+        CHECK(w&&w->deadline>s.now-3000&&w->deadline<=s.now+AskMs&&!w->overMenu);}
+     auto* w=s.dialog(0,"early:wait");CHECK(w&&w->rows==std::vector<std::string>{"Withdraw","Keep waiting"}&&w->title.find("Waiting for your friends: 0 of 2 agreed (")==0&&w->overMenu&&!s.dialog(0,"early:ask"));
+     auto t1=w->title;s.run(5);CHECK(s.dialog(0,"early:wait")->title!=t1);   // the countdown runs
+     // names and where, when the mod knows them
+     for(unsigned i=1;i<3;++i){s.p[i].v.names[M]="Order 4";s.p[i].v.places[M]="Capital Knot City terminal";}s.run(1);
+     CHECK(has(s.dialog(1,"early:ask")->title,"wants to finish Order 4 early: 3 cases not delivered (Capital Knot City terminal). Agree?"));
+     // the question is no dialog while something else has the screen (a cutscene vote, typing)
+     s.p[1].blocked=true;s.run(1);CHECK(!s.dialog(1,"early:ask"));s.p[1].blocked=false;s.run(1);CHECK(s.dialog(1,"early:ask"));
+     // one agrees: the asker's wait says 1 of 2, his dialog is gone; the other declines: the question ends for all
+     s.choose(1,"early:ask",0);s.run(2);CHECK(s.said(1,"You agreed to finish the order early.")&&!s.dialog(1,"early:ask"));
+     CHECK(has(s.dialog(0,"early:wait")->title,"1 of 2 agreed")&&s.nonce(0)>0);
+     s.choose(2,"early:ask",1);s.run(1);
+     CHECK(s.said(2,"You declined to finish the order early.")&&!s.dialog(2,"early:ask"));
+     s.run(3);CHECK(s.said(0,"A friend declined: your group did not agree to finish early.")&&!s.said(0,Agreed)&&s.nonce(0)==0&&!s.dialog(0,"early:wait")&&!s.dialog(1,"early:ask")&&!s.dialog(2,"early:ask"));
+     CHECK(s.hand(0,batch({0,1,2}))==Verdict::Back);   // no permission: a new question can be asked once the gap is over
+     s.run(12);CHECK(s.hand(0,batch({0,1,2}))==Verdict::Back);s.run(2);CHECK(s.dialog(1,"early:ask")&&s.dialog(0,"early:wait"));}
+    // The decline travels as a finishvote [asker, 1]: the server keeps it, everybody sees it.
+    {Net s(2);s.dialogsOn();s.run(1);s.hand(0,batch({0}));s.run(2);auto nonce=s.nonce(0);s.choose(1,"early:ask",1);s.run(2);
+     auto it=s.kept.find({"finishvote",int64_t(M),2});CHECK(it!=s.kept.end()&&it->second.data==(std::vector<double>{1,1})&&it->second.value==nonce);}
+    // Agree on the dialog is the same as the key; nobody is asked twice.
+    {Net s(2);s.dialogsOn();s.run(1);s.hand(0,batch({0}));s.run(2);s.choose(1,"early:ask",0);s.run(3);CHECK(s.said(0,Agreed)&&!s.dialog(1,"early:ask")&&!s.dialog(0,"early:wait"));}
+    // Later: no dialog, the caption says how to bring it back; a tap brings it back; holding still agrees.
+    {Net s(2);s.dialogsOn();s.run(1);s.hand(0,batch({0}));s.run(2);s.choose(1,"early:ask",2);s.run(1);CHECK(!s.dialog(1,"early:ask"));
+     CHECK(has(s.p[1].hud,"tap it to see the question")&&s.nonce(0)>0&&!s.said(1,"You agreed to finish the order early."));
+     s.run(5);CHECK(!s.dialog(1,"early:ask"));
+     s.p[1].key=true;s.tick(300);s.p[1].key=false;s.tick(100);s.run(1);CHECK(s.dialog(1,"early:ask")&&!s.said(1,"You agreed to finish the order early."));   // the tap
+     s.choose(1,"early:ask",0,Outcome::Later);s.run(1);CHECK(!s.dialog(1,"early:ask"));   // backing out is Later too
+     s.vote(1);s.run(3);CHECK(s.said(0,Agreed));}
+    // Time running out answers nothing; the question's own end closes the dialog.
+    {Net s(2);s.dialogsOn();s.run(1);s.hand(0,batch({0}));s.run(2);s.choose(1,"early:ask",-1,Outcome::Timeout);s.run(1);CHECK(s.dialog(1,"early:ask")&&!s.said(1,"You agreed to finish the order early."));
+     s.run(62);CHECK(!s.dialog(1,"early:ask")&&!s.dialog(0,"early:wait")&&s.said(0,Late));}
+    // Withdraw on the asker's wait: the question is taken back, the others' dialogs close.
+    {Net s(3);s.dialogsOn();s.run(1);s.hand(0,batch({0,1}));s.run(2);CHECK(s.dialog(1,"early:ask")&&s.dialog(2,"early:ask"));
+     s.choose(0,"early:wait",0);s.run(3);
+     CHECK(s.said(0,"You withdrew your question: your group is not asked any more.")&&s.nonce(0)==0&&!s.dialog(0,"early:wait")&&!s.dialog(1,"early:ask")&&!s.dialog(2,"early:ask"));
+     CHECK(!s.said(0,Late)&&!s.said(0,Agreed)&&s.hand(0,batch({0,1}))==Verdict::Back);}   // withdrawing is no permission
+    // Keep waiting: the dialog goes, the question stands; asking again (the confirm) shows it again.
+    {Net s(2);s.dialogsOn();s.run(1);s.hand(0,batch({0}));s.run(2);s.choose(0,"early:wait",1);s.run(2);
+     CHECK(!s.dialog(0,"early:wait")&&s.nonce(0)>0&&asking(s.p[0].hud)&&s.dialog(1,"early:ask"));
+     CHECK(s.hand(0,batch({0}))==Verdict::Back);s.run(1);CHECK(s.dialog(0,"early:wait"));
+     s.choose(0,"early:wait",-1,Outcome::Later);s.run(1);CHECK(!s.dialog(0,"early:wait")&&s.nonce(0)>0);}
+    // A decline that is another question's, another player's, or old is not this one's end.
+    {Net s(2);s.dialogsOn();s.run(1);s.hand(0,batch({0}));s.run(2);auto nonce=s.nonce(0);
+     groupevents::Event e{"finishvote",int64_t(M),nonce+1,2,{},{1,1}};e.stamp=++s.stamp;s.kept[{"finishvote",int64_t(M),2}]=e;s.run(3);CHECK(s.nonce(0)==nonce&&!s.said(0,"A friend declined: your group did not agree to finish early."));
+     e.value=nonce;e.data={7,1};e.stamp=++s.stamp;s.kept[{"finishvote",int64_t(M),2}]=e;s.run(3);CHECK(s.nonce(0)==nonce);
+     e.data={1,1};e.stamp=++s.stamp;s.kept[{"finishvote",int64_t(M),2}]=e;s.run(3);CHECK(s.nonce(0)==0&&s.said(0,"A friend declined: your group did not agree to finish early."));}
+    // The question was taken back between the dialog's last look and the player's choice: the choice answers nothing.
+    {Net s(2);s.dialogsOn();s.run(1);s.hand(0,batch({0}));s.run(2);auto id=s.dialog(1,"early:ask")->id;
+     auto k=s.kept.find({"finishask",int64_t(M),1});groupevents::Event off=k->second;off.value=0;off.data.clear();off.stamp=++s.stamp;k->second=off;
+     s.p[1].f->hear(s.answer(1),s.now);s.p[1].f->answered(id,Outcome::Row,0,s.now);s.run(3);CHECK(!s.said(1,"You agreed to finish the order early.")&&!s.said(0,Agreed));}
+    // A decline is not an agreement, even when the friend later has the same number of answers as players.
+    {Net s(3);s.dialogsOn();s.run(1);s.hand(0,batch({0}));s.run(2);s.choose(1,"early:ask",1);s.choose(2,"early:ask",0);s.run(4);CHECK(!s.said(0,Agreed)&&s.said(0,"A friend declined: your group did not agree to finish early."));
+     CHECK(s.hand(0,batch({0}))==Verdict::Back);}
+    // The old wire form of a vote is still an agreement; the new one is valid, others are not.
+    CHECK(world::storycases::finishValid("finishvote",10,9,{},{4})&&world::storycases::finishValid("finishvote",10,9,{},{4,1}));
+    CHECK(!world::storycases::finishValid("finishvote",10,9,{},{4,0})&&!world::storycases::finishValid("finishvote",10,9,{},{4,2})&&!world::storycases::finishValid("finishvote",10,9,{},{4,1,1}));
+    // This player's own decline is in the picture as an answer that is a no.
+    {Net s(2);s.dialogsOn();s.run(1);s.hand(0,batch({0}));s.run(2);s.choose(1,"early:ask",1);auto pic=s.p[1].f->picture(s.now);
+     CHECK(pic.answers.size()==1&&pic.answers[0].no&&pic.answers[0].to==1);
+     s.run(2);auto asker=s.p[0].f->picture(s.now);bool any=false;for(auto& a:asker.answers)any=any||a.no;CHECK(any||asker.asks.empty());}
+}
 int main(){
-    gate();agree(2);agree(3);timing();voters();members();wire();
+    gate();agree(2);agree(3);timing();voters();members();wire();dialogs();
     if(failures){std::fprintf(stderr,"%u earlyfinish oracle failures\n",failures);return 1;}
     std::puts("earlyfinish: gate, question, votes, permission, lifetime and wire passed");return 0;
 }

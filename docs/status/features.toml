@@ -1861,6 +1861,22 @@ test = "Setup: three players on one group server with **Finishing early** set to
 needs = "two-pcs"
 
 [[feature]]
+id = "story-decision-dialogs"
+name = "Early-finish questions as dialogs of the game's own"
+pillar = "story"
+variant = ["shared"]
+area = "orders"
+priority = 3
+keys = ["story_dialogs"]
+status = "Experimental"
+verified = "undated"
+record = "docs/reference/features/group-orders.md#dialogs-story_dialogs"
+next = "live-test"
+task = "Verify the dialogs live: the common dialogue opens unpaused with our title, a non-default button (LEFT/RIGHT then ENTER) reaches the mod, the title's countdown is rewritten, and the asker's wait opens over the terminal's menu. Decline and withdraw are proven in the fake world only."
+test = "Setup: two or three players on one group server at the same story order's terminal with **Finishing early** set to ask. Do: one player confirms a hand-in with cases missing; the others press RIGHT then ENTER on Decline; repeat and press ENTER on Agree; repeat and choose Withdraw on the asker's dialog. Expect: the friends' dialogs show the name, the cases and the seconds; the asker sees Waiting for your friends; a decline ends the question for everybody; Withdraw closes the friends' dialogs; Later closes one and a short F10 tap opens it again."
+needs = "two-pcs"
+
+[[feature]]
 id = "story-host-continuation"
 name = "Continue from the story host's finished save"
 pillar = "story"

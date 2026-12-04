@@ -3,6 +3,7 @@
 #include "storycases.h"
 #include "../mod/storycases.h"
 #include "../mod/earlyfinish.h"
+#include "../mod/storydialog.h"
 #include <algorithm>
 #include <cstdio>
 #include <cmath>
@@ -173,6 +174,10 @@ static void earlyProtocol(){
     CHECK(voters.size()==2&&own==1&&!voters.count(asker));
     // The largest player number survives the trip.
     CHECK(s.say(1,answering(5,2,{4503599627370496.0})).status==200);for(auto& e:s.read(0).events)if(e.kind=="finishvote"&&e.value==5)CHECK(e.data[0]==4503599627370496.0);
+    // A decline is a finishvote with a second number 1; the server keeps it as sent and the asker reads it.
+    CHECK(s.say(1,answering(8,3,{double(asker),1})).status==200);
+    {bool seen=false;for(auto& e:s.read(0).events)if(e.kind=="finishvote"&&e.value==8){seen=true;CHECK(e.data==(std::vector<double>{double(asker),1}));}CHECK(seen);}
+    CHECK(s.say(1,answering(8,4,{double(asker),0})).status==400&&s.say(1,answering(8,4,{double(asker),2})).status==400&&s.say(1,answering(8,4,{double(asker),1,1})).status==400);   // MUTANT_STORYCASES_DECLINE
     auto off=asking(0,3,{});CHECK(s.say(0,off).status==200&&s.say(0,asking(7,2)).status==409&&s.say(0,off).status==409);
     for(auto& e:s.read(1).events)if(e.kind=="finishask")CHECK(e.value==0&&e.data.empty());
     // A player cannot speak for another: the server sets who it is.
@@ -198,7 +203,17 @@ static void earlyProtocol(){
         CHECK(n==1);}
     bool rejected=false;try{setPolicy(p,"story_early_finish=each");}catch(const std::exception&){rejected=true;}CHECK(rejected);
 }
-struct EarlyGame {Share core;View v=initial();std::set<uint64_t> arrived;   // what the case ledger says other porters delivered (Core::deliveredByOthers)
+// The game's common dialogue, as far as the decision dialogs see it.
+struct DlgPort:mod::storydialog::Port {
+    bool up=false,current=false;int chosen=-1;unsigned opens=0;std::u16string title;
+    std::string open(const std::vector<std::u16string>&,const std::u16string& t,bool) override {++opens;up=current=true;chosen=-1;title=t;return "";}
+    bool retitle(const std::u16string& t) override {title=t;return true;}
+    void close() override {up=current=false;}
+    void restore() override {}
+    mod::storydialog::Seen seen() override {return {up,current,chosen,false};}
+    void pick(int row){chosen=row;up=current=false;}
+};
+struct EarlyGame {mod::storydialog::Dialogs dlg;DlgPort port;bool dialogs=false,inMenu=false;Share core;View v=initial();std::set<uint64_t> arrived;   // what the case ledger says other porters delivered (Core::deliveredByOthers)
     std::unique_ptr<mod::earlyfinish::Finish> f;bool online=true,key=false;std::vector<std::string> info;std::string hud;mod::earlyfinish::Rule rule=mod::earlyfinish::Rule::Ask;};
 struct EarlyScenario {
     Server server;std::vector<EarlyGame> games;std::vector<Up> up;std::vector<Down> down;std::mt19937 rng;uint64_t now=1000;std::string era;
@@ -206,12 +221,14 @@ struct EarlyScenario {
     void look(EarlyGame& g){
         mod::earlyfinish::View e;e.rule=g.rule;e.at=now;e.sharing=g.v.sharing;e.connected=g.v.connected;e.loading=g.v.loading;e.announced=!g.core.announcementsRefused();
         for(auto m:g.core.underWay())e.orders[m]=g.core.others(m,now);
-        e.units=g.v.units;e.arrived=g.arrived;g.f->look(std::move(e));}
+        e.units=g.v.units;e.arrived=g.arrived;e.dialogs=g.dialogs;g.f->look(std::move(e));}
     void tick(bool chaos=false){
         for(unsigned i=0;i<games.size();++i){auto& g=games[i];if(!g.online)continue;
             auto st=g.core.step(g.v,now);for(auto& e:st.say)if(e.kind=="caseready")up.push_back({i,e});
             look(g);g.f->hold(g.key,false,now);auto early=g.f->step(now);g.info.insert(g.info.end(),early.info.begin(),early.info.end());g.hud=early.hud;
-            for(auto& e:early.say)up.push_back({i,e});}
+            for(auto& e:early.say)up.push_back({i,e});
+            if(g.dialogs){mod::storydialog::Env env;env.known=true;env.menu=g.inMenu;
+                for(auto& r:g.dlg.step(now,early.dialogs,env,g.port))g.f->answered(r.id,r.outcome,r.row,now);}}
         if(chaos)std::shuffle(up.begin(),up.end(),rng);
         std::vector<Up> delayed;
         for(auto& p:up){if(chaos&&rng()%4==0)continue;if(chaos&&rng()%3==0){delayed.push_back(p);continue;}
@@ -271,6 +288,38 @@ static void earlyFinish(unsigned players){
      s.games[0].rule=mod::earlyfinish::Rule::Ask;CHECK(s.hand(0,{0,1,2})==Verdict::Back);s.run(2);s.games[0].rule=mod::earlyfinish::Rule::Allow;CHECK(s.hand(0,{0})==Verdict::Pass);
      s.run(6);for(unsigned i=1;i<players;++i)CHECK(s.games[i].hud.empty());}
 }
-int main(){earlyProtocol();earlyFinish(2);earlyFinish(3);finishProtocol();finishTogether(2);finishTogether(3);policyAnswer();protocol();
+// Three games over the real server and the lossy link: the question becomes two dialogs and the asker's wait; one friend
+// agrees and one declines, and the question ends for all; a withdrawal closes the friends' dialogs.
+static void earlyDialogs(){
+    const std::string declined="A friend declined: your group did not agree to finish early.";
+    for(unsigned seed:{0u,7u,41u}){const bool chaos=seed!=0;
+        auto make=[&](unsigned n){auto s=std::make_unique<EarlyScenario>(3,n);for(auto& g:s->games)g.dialogs=true;s->games[0].inMenu=true;s->run(chaos?25:4,chaos);return s;};
+        auto up=[&](EarlyScenario& s,unsigned i){return s.games[i].dlg.up()?s.games[i].dlg.activeId().substr(0,9):std::string();};
+        {auto sp=make(seed+1);auto& s=*sp;CHECK(s.hand(0,{0})==mod::handin::Verdict::Back);
+         for(unsigned t=0;t<30&&!(up(s,0)=="early:wai"&&up(s,1)=="early:ask"&&up(s,2)=="early:ask");++t)s.tick(chaos);
+         CHECK(up(s,0)=="early:wai"&&up(s,1)=="early:ask"&&up(s,2)=="early:ask");
+         s.games[1].port.pick(0);s.games[2].port.pick(1);   // Agree, Decline
+         for(unsigned t=0;t<30&&!s.said(0,declined);++t)s.tick(chaos);
+         s.run(chaos?12:4,chaos);
+         CHECK(s.said(0,declined)&&!s.said(0,"Your group agreed: confirm again to finish."));
+         for(unsigned i=0;i<3;++i)CHECK(!s.games[i].dlg.up()&&up(s,i).empty());
+         CHECK(s.hand(0,{0})==mod::handin::Verdict::Back);}   // no permission came of it
+        // Withdraw: the friends' dialogs close without an answer.
+        {auto sp=make(seed+2);auto& s=*sp;CHECK(s.hand(0,{0})==mod::handin::Verdict::Back);
+         for(unsigned t=0;t<30&&!(up(s,0)=="early:wai"&&up(s,1)=="early:ask"&&up(s,2)=="early:ask");++t)s.tick(chaos);
+         CHECK(up(s,1)=="early:ask"&&up(s,2)=="early:ask");
+         s.games[0].port.pick(0);   // Withdraw
+         for(unsigned t=0;t<40&&(s.games[1].dlg.up()||s.games[2].dlg.up());++t)s.tick(chaos);
+         CHECK(!s.games[0].dlg.up()&&!s.games[1].dlg.up()&&!s.games[2].dlg.up());
+         CHECK(s.said(0,"You withdrew your question: your group is not asked any more.")&&!s.said(1,"You agreed to finish the order early.")&&!s.said(2,"You agreed to finish the order early."));}
+        // Both friends agree on their dialogs: the permission.
+        {auto sp=make(seed+3);auto& s=*sp;CHECK(s.hand(0,{0})==mod::handin::Verdict::Back);
+         for(unsigned t=0;t<30&&!(up(s,1)=="early:ask"&&up(s,2)=="early:ask");++t)s.tick(chaos);
+         s.games[1].port.pick(0);s.games[2].port.pick(0);
+         for(unsigned t=0;t<40&&!s.said(0,"Your group agreed: confirm again to finish.");++t)s.tick(chaos);
+         s.run(3,chaos);CHECK(s.said(0,"Your group agreed: confirm again to finish.")&&!s.games[1].dlg.up()&&!s.games[0].dlg.up());}
+    }
+}
+int main(){earlyDialogs();earlyProtocol();earlyFinish(2);earlyFinish(3);finishProtocol();finishTogether(2);finishTogether(3);policyAnswer();protocol();
     if(failures)return 1;
     std::puts("storycases server and lossy-link oracles passed");}

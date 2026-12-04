@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 50 | 0 | 0 | 0 | 0 | 50 |
+| [New — please test](#new--please-test) | 51 | 0 | 0 | 0 | 0 | 51 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 48 | 2 | 13 | 6 | 1 | 70 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 0 | 1 |
-| All | 111 | 2 | 13 | 6 | 2 | 134 |
+| All | 112 | 2 | 13 | 6 | 2 | 135 |
 
 ## New — please test
 
@@ -46,6 +46,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Finishing a story order early (`story_early_finish`)** (id `story-early-finish`) (shared): Experimental; needs two PCs. [status](../STATUS.md#story-early-finish) · [record](VERIFICATION.md#shared-story-cases)
   - Task: Verify the early finish with the ledger: the units others delivered are read from the ledger. Passed with the earlier transport (2026-12-01); the ledger path has not run live. Also with a controller, in other menus and on orders other than No. 1.
   - Test: Setup: three players on one group server with **Finishing early** set to ask, the same story order of six cases under way. Do: one player hands in two cases at the destination; the others hold F10; the player confirms again. Then the same with one player who does not answer, and with all. Expect: the first confirm returns to the terminal's menu with nothing handed in, the others are asked, the second confirm finishes the order; without every answer, and under all, it does not, and a partial delivery still works.
+- **Early-finish questions as dialogs of the game's own (`story_dialogs`)** (id `story-decision-dialogs`) (shared): Experimental; needs two PCs. [status](../STATUS.md#story-decision-dialogs) · [reference](reference/features/group-orders.md#dialogs-story_dialogs)
+  - Task: Verify the dialogs live: the common dialogue opens unpaused with our title, a non-default button (LEFT/RIGHT then ENTER) reaches the mod, the title's countdown is rewritten, and the asker's wait opens over the terminal's menu. Decline and withdraw are proven in the fake world only.
+  - Test: Setup: two or three players on one group server at the same story order's terminal with **Finishing early** set to ask. Do: one player confirms a hand-in with cases missing; the others press RIGHT then ENTER on Decline; repeat and press ENTER on Agree; repeat and choose Withdraw on the asker's dialog. Expect: the friends' dialogs show the name, the cases and the seconds; the asker sees Waiting for your friends; a decline ends the question for everybody; Withdraw closes the friends' dialogs; Later closes one and a short F10 tap opens it again.
 - **Handing cargo to another player, H (`group_handover`; rule `cargo`)** (id `group-handover`): Experimental; needs two PCs. [status](../STATUS.md#group-handover) · [record](VERIFICATION.md#cargo-handed-to-another-player)
   - Task: Hand over gear (a weapon, a PCC, a ladder or a climbing anchor) and hand a case to a player whose load is full; both are built and unrun, and what the game does with a full load is unknown.
   - Test: Setup: both players join one group server whose rules have `cargo` on, with the launcher's group play (hand-over is on). Do: A holds a case within 4 m of B and presses **H**; B presses **H** to take it. Repeat with a ladder, and with B carrying a full load. Expect: the case leaves A and B gets exactly one (on his back or at his feet); the ladder arrives as a new one; with a full load, report what happens.

@@ -371,6 +371,9 @@ int main() {
       assert(refused(withKeys(token,"\"group_orders\":true,\"share_story_cases\":false,\"story_finish\":\"host\"")));
       {auto cases=withKeys(token,"\"group_orders\":true,\"share_story_cases\":true");
        auto defaults=mod::parseConfig(cases);assert(defaults.storyFinish=="each"&&defaults.storyEarlyFinish=="allow");
+       // Dialogs for the questions to the group: on with the split story cargo, off by "story_dialogs":false, never alone.
+       assert(defaults.storyDialogs&&!mod::parseConfig(withKeys(cases,"\"story_dialogs\":false")).storyDialogs&&mod::parseConfig(withKeys(cases,"\"story_dialogs\":true")).storyDialogs);
+       assert(refused(withKeys(cases,"\"story_dialogs\":\"true\""))&&refused(withKeys(token,"\"story_dialogs\":true"))&&!mod::parseConfig(token).storyDialogs);
        for(auto mode:{"each","together","host"})assert(mod::parseConfig(withKeys(cases,std::string("\"story_finish\":\"")+mode+"\"")).storyFinish==mode);
        assert(refused(withKeys(cases,"\"story_finish\":\"unknown\"")));
        for(auto mode:{"allow","ask","all"})assert(mod::parseConfig(withKeys(cases,std::string("\"story_early_finish\":\"")+mode+"\"")).storyEarlyFinish==mode);

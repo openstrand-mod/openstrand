@@ -739,7 +739,7 @@ int main(int argc,char** argv) {
             auto s=base(group,token);s.choices=none;auto before=launcher::config(s);
             {auto d=base(group,token);   // split story cargo is always on in group play: nothing is ever written as false
              check(launcher::groupChoicesConfig(d).find("\"share_story_cases\":false")==std::string::npos&&mod::parseConfig(launcher::config(d)).shareStoryCases==token,"split story cargo is on with the token, whatever the choices");}
-            check(launcher::config(s)==before&&launcher::groupChoicesConfig(s)==(token?",\"share_story_cases\":true,\"story_finish\":\"each\",\"story_early_finish\":\"allow\",\"group_enemy_authority\":true":""),"with every choice off the config has the story cargo and the MULEs that react to every Sam, with the token");
+            check(launcher::config(s)==before&&launcher::groupChoicesConfig(s)==(token?",\"share_story_cases\":true,\"story_dialogs\":true,\"story_finish\":\"each\",\"story_early_finish\":\"allow\",\"group_enemy_authority\":true":""),"with every choice off the config has the story cargo and the MULEs that react to every Sam, with the token");
             check(mod::parseConfig(before).groupEnemyAuthority==token&&!mod::parseConfig(before).groupGazerAuthority,"on by default where the mod takes it, the gazers' key never");check(mod::parseConfig(before).shareStoryCases==token&&mod::parseConfig(before).groupOrders==token&&mod::parseConfig(before).caseLedger==token,"split story cargo is written with the token; the case ledger is on with the token");
             s.choices.enemyAuthority=false;check(!mod::parseConfig(launcher::config(s)).groupEnemyAuthority&&launcher::groupChoicesConfig(s).find("group_enemy_authority")==std::string::npos,"off when the player turned it off");s.choices=none;
             {auto alone=s;alone.othersDrawn=0;check(launcher::groupChoicesConfig(alone).find("group_enemy_authority")==std::string::npos,"not written with no other players drawn");}
@@ -786,6 +786,13 @@ int main(int argc,char** argv) {
          check(launcher::groupChoicesConfig(s2).find("\"story_early_finish\":\""+mode+"\"")!=std::string::npos,"the early-finish choice reaches the mod");
          std::string kept;for(auto& kv:launcher::groupChoicesPairs(s2.choices))kept=launcher::strand::iniSet(kept,"launcher",kv.first,kv.second);
          check(launcher::groupChoicesFromIni(kept).storyEarly==mode,"the early-finish choice is kept");}
+        {launcher::Session d;d.group=launcher::Group::Join;d.server="100.70.1.2";d.playerId=77;d.noticeToken="Ab12cd34";   // the dialogs: on unless turned off, kept in the settings, never without the token
+         check(launcher::groupChoicesConfig(d).find("\"story_dialogs\":true")!=std::string::npos&&mod::parseConfig(launcher::config(d)).storyDialogs,"the dialogs for the questions are on by default in group play");
+         d.choices=launcher::groupChoicesFromIni("[launcher]\nstory_dialogs=0\n");
+         check(!d.choices.storyDialogs&&launcher::groupChoicesConfig(d).find("\"story_dialogs\":false")!=std::string::npos&&!mod::parseConfig(launcher::config(d)).storyDialogs,"story_dialogs=0 turns them off");
+         std::string kept;for(auto& kv:launcher::groupChoicesPairs(d.choices))kept=launcher::strand::iniSet(kept,"launcher",kv.first,kv.second);
+         check(!launcher::groupChoicesFromIni(kept).storyDialogs&&launcher::groupChoicesFromIni("").storyDialogs,"the dialogs choice is kept, and absent is on");
+         d.noticeToken.clear();check(launcher::groupChoicesConfig(d).find("story_dialogs")==std::string::npos,"not written without the notice token");}
         check(launcher::groupChoicesFromIni("").enemyAuthority&&launcher::groupChoicesFromIni("[launcher]\ngroup_enemy_authority=1\n").enemyAuthority&&!launcher::groupChoicesFromIni("[launcher]\ngroup_enemy_authority=0\n").enemyAuthority,"MULEs that react to every Sam: on unless the settings say 0");
         check(launcher::groupChoicesFromIni("").enemyPositions&&launcher::groupChoicesFromIni("[launcher]\nplayer_id=3\n").enemyPositions&&!launcher::groupChoicesFromIni("[launcher]\ngroup_enemy_positions=0\n").enemyPositions,"MULEs in the same place is on unless the player turned it off: absent is on");
         check(launcher::groupChoicesFromIni("[launcher]\nstory_early_finish=never\n").storyEarly=="allow","an unknown early-finish choice is the default");

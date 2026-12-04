@@ -144,6 +144,7 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
     c.hostFights=flag("host_fights");c.joinFights=flag("join_fights");
     c.enemyPositions=strand::iniGet(ini,"launcher","group_enemy_positions")!="0";   // on by default: absent is on
     c.enemyAuthority=strand::iniGet(ini,"launcher","group_enemy_authority")!="0";   // on by default: absent is on
+    c.storyDialogs=strand::iniGet(ini,"launcher","story_dialogs")!="0";   // on by default: absent is on
     c.bodyDetail=metres(strand::iniGet(ini,"launcher","body_detail_metres"),c.bodyDetail);
     c.bodyHide=metres(strand::iniGet(ini,"launcher","body_hide_metres"),c.bodyHide);
     for(auto& e:extras()){   // the extras: their own key, else their default (the old umbrella new_group_features no longer matters: they are on)
@@ -163,6 +164,7 @@ std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupCho
             {"cutscene_skip",c.cutsceneSkip},{"cutscene_vote_seconds",std::to_string(c.cutsceneVote)},
             {"spectate",b(c.spectate)},{"group_bosses",b(c.storyBosses)},{"host_fights",b(c.hostFights)},{"join_fights",b(c.joinFights)},
             {"group_enemy_positions",b(c.enemyPositions)},{"group_enemy_authority",b(c.enemyAuthority)},
+            {"story_dialogs",b(c.storyDialogs)},
             {"body_detail_metres",std::to_string(c.bodyDetail)},{"body_hide_metres",std::to_string(c.bodyHide)}};
     for(auto& e:extras())pairs.push_back({e.key,b(c.*e.field)});
     pairs.push_back({"story_early_finish",c.storyEarly});
@@ -183,6 +185,9 @@ std::string groupChoicesConfig(const Session& s) {
 #ifndef MUTANT_CHOICES_STORY_CASES
     if(token) {
         json+=",\"share_story_cases\":true";
+#ifndef MUTANT_CHOICES_STORY_DIALOGS
+        json+=std::string(",\"story_dialogs\":")+(c.storyDialogs?"true":"false");   // the questions to the group as the game's own dialogs
+#endif
 #ifndef MUTANT_CHOICES_STORY_OPTIONS
 #ifndef MUTANT_CHOICES_STORY_FINISH
         json+=",\"story_finish\":\""+std::string(c.storyFinish=="host"?"host":c.storyFinish=="together"?"together":"each")+"\"";

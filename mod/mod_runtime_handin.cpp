@@ -28,6 +28,7 @@ void Runtime::lookEarlyFinish(const mod::storycases::View& v,const mod::storycas
     e.rule=mod::handin::native::healthy()?mod::earlyfinish::ruleFrom(settings.earlyFinish):mod::earlyfinish::Rule::Allow;
     e.listen=!(settings.earlyByServer&&settings.earlyFinish=="allow");
     e.sharing=v.sharing;e.connected=v.connected;e.loading=v.loading;e.announced=!storyCases.announcementsRefused();
+    e.dialogs=config.storyDialogs&&!storyDialogsRefused;
     for(auto m:storyCases.underWay()){
         // An order with several destinations, or one whose destination was never read, is not known well enough to hold back.
         auto goal=earlyGoals.find(m);if(goal!=earlyGoals.end()&&goal->second)e.orders[m]=storyCases.others(m,now);}
@@ -42,9 +43,12 @@ void Runtime::tickEarlyFinish(uint64_t now){
     const bool blocked=cutvoteHudUp||!cutvoteStep.hud.empty()||(cutvoteScene.active&&cutvoteRule!=mod::cutscene::Rule::Each)||(chatBox&&chatBox->typing());
     mod::earlyfinish::Step step;
     {std::lock_guard<std::mutex> guard(earlyLock);
-     if(earlyFinish.idle()&&!earlyCaption.up())return;
+     if(earlyFinish.idle()&&!earlyCaption.up()&&!storyDialogs.up())return;
      earlyFinish.hold(keyFree(0x79)&&modKey(0x79),blocked,now);   // F10, as the cutscene vote
      step=earlyFinish.step(now);}
+    if(config.storyDialogs||storyDialogs.up())driveStoryDialogs(step.dialogs,now);
+    // The dialog says the same as the caption: while one is up the caption stays down.
+    if(storyDialogs.up())step.hud.clear();
     for(auto& line:step.log)note((line+"\n").c_str());
     for(auto& line:step.info)storyLines.push_back(mod::debugmenu::wide(line));
     if(!step.say.empty())if(auto* courier=groupCourier())courier->send(std::move(step.say));
@@ -57,5 +61,36 @@ void Runtime::tickEarlyFinish(uint64_t now){
         mod::help::Place place;place.y=800;
         if(!jobHud->show(u"Story order",mod::debugmenu::wide(step.hud),place))earlyCaption.tick(std::string(),false,now);}
     else if(show.hide&&telopOwner.hide(W::Early))jobHud->hide();
+}
+void Runtime::driveStoryDialogs(const std::vector<mod::storydialog::Want>& wants,uint64_t now){
+    namespace sd=mod::storydialog;
+    if(!sampler||!config.gameThread||!dispatchVerified)return;
+    if(!storyDialogPort){
+        if(wants.empty()||storyDialogsRefused||now<storyDialogsRetry)return;
+        std::string why;storyDialogPort=sd::makePort(*sampler,why);
+        if(!storyDialogPort){storyDialogsRefused=true;note(("STORYDIALOG unavailable, the questions stay captions: "+why+"\n").c_str());return;}
+    }
+    // What the game shows: from its own state flags (ui.h); nothing opens over a load, a cutscene, Game Over, a pause or another page.
+    namespace ui=mod::ui;
+    const auto st=ui::read(*sampler,sampler->base,false);
+    sd::Env env;env.known=st.flagsKnown;
+    if(st.flagsKnown){
+        const uint64_t f=st.flags|st.next;
+        env.loading=f&ui::LoadingMask;env.paused=f&ui::PausedMask;env.menu=f&ui::MenuMask;env.cutscene=f&ui::CutsceneMask;
+        env.gameOver=f&(ui::bit(13)|ui::bit(14)|ui::bit(31+11)|ui::bit(31+12));   // GameOver, Faint, PlayerDied, PlayerFainted
+        env.busy=(f&ui::StoppingMask)&&!(f&(ui::LoadingMask|ui::PausedMask|ui::MenuMask|ui::CutsceneMask));
+    }
+    // Another page is up (a menu the game opened, not ours).
+    env.pageUp=st.menuKnown&&st.page!=0&&!storyDialogs.up();
+    auto results=storyDialogs.step(now,wants,env,*storyDialogPort);
+    for(const auto& line:storyDialogs.takeLog())note((line+"\n").c_str());
+    if(!results.empty()){
+        std::lock_guard<std::mutex> guard(earlyLock);
+        for(const auto& r:results)earlyFinish.answered(r.id,r.outcome,r.row,now);
+    }
+}
+void Runtime::shutdownStoryDialogs(){
+    if(storyDialogPort){storyDialogs.shutdown(*storyDialogPort);storyDialogPort.reset();}
+    mod::storydialog::restoreSlots();
 }
 }
