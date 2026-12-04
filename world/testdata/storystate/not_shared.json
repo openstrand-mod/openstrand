@@ -39,6 +39,8 @@
     {
       "mission": 2000,
       "kind": "main",
+      "number": null,
+      "category": "unknown",
       "name": null,
       "here": true,
       "shared": false,
@@ -64,6 +66,8 @@
     {
       "mission": 3000,
       "kind": "main",
+      "number": null,
+      "category": "unknown",
       "name": null,
       "here": true,
       "shared": false,

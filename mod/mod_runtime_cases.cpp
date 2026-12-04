@@ -359,8 +359,21 @@ namespace mod_runtime {
             if(!fakeMissions.count(m))return 0;
             if(what=="deliver"){int u=-1;in>>u;if(u<0||u>63)return 0;fakeMissions[m].delivered.insert(uint8_t(u));return 1;}
             if(what=="dest"){std::array<double,3> at{};in>>at[0]>>at[1]>>at[2];if(in.fail())return 0;fakeMissions[m].hasDestination=true;fakeMissions[m].destination=at;return 1;}
-            // "order M story N": the story look reads it too, a main order of N units (story co-op: storycases.h, ../world/storystate.h).
-            if(what=="story"){int n=0;in>>n;if(n<1||n>64)return 0;fakeStoryUnits[m]=n;return 1;}
+            // "order M story N [no NUMBER cat CATEGORY name TEXT]": the story look reads it too, a main order of N units
+            // (story co-op: storycases.h, ../world/storystate.h). The optional words are the order text the real reader
+            // would report (ordernames.h), so the fake world exercises the wire to the server's document.
+            if(what=="story"){
+                int n=0;in>>n;if(n<1||n>64)return 0;fakeStoryUnits[m]=n;
+                mod::storycases::OrderText text;std::string word;
+                while(in>>word){
+                    if(word=="no"){long long v=0;in>>v;if(in.fail()||v<0||v>1000000000)return 0;text.number=uint32_t(v);}
+                    else if(word=="cat"){std::string c;in>>c;
+                        if(c=="main")text.category=0;else if(c=="sub")text.category=1;else if(c=="standard_delivery")text.category=2;
+                        else if(c=="standard_collection")text.category=3;else if(c=="race")text.category=8;else if(c=="firing_range")text.category=9;
+                        else return 0;}
+                    else if(word=="name"){if(!(in>>text.name))return 0;if(text.name.size()>128)return 0;}
+                    else return 0;}
+                fakeStoryTexts[m]=std::move(text);return 1;}
             return 0;}
         // "remove HASH": the game takes the record (a hand-in at its terminal).
         if(verb=="remove"){uint32_t hash=0;in>>hash;size_t before=fakeLedger.size();

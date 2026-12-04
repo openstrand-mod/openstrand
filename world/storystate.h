@@ -37,9 +37,10 @@ struct Rules {std::string cases="players",finish="each",early="allow",save="off"
 struct Player {int64_t party=0;std::string name;bool host=false;};
 // A story order under way in this game (the mod's own order table). saying: what this game announces (0 nothing, 1 under
 // way, 2 at the destination); latched: `together` saw everybody at the destination.
-struct Local {uint64_t mission=0;int kind=0;unsigned units=0;std::set<int> delivered;bool shared=false,destKnown=false,destMultiple=false,latched=false;int saying=0;};
+struct Local {uint64_t mission=0;int kind=0;uint32_t number=0;int category=-1;std::string name;unsigned units=0;std::set<int> delivered;bool shared=false,destKnown=false,destMultiple=false,latched=false;int saying=0;};
 // A readiness announcement (event caseready) as read: at the producer's time it was read, ageMs how old the server said it was.
-struct Heard {uint64_t mission=0;int64_t party=0;int value=0;uint64_t at=0,ageMs=0;bool own=false;};
+// number, category and name are the order text the announcing mod reported (0, "" and "" when it has none).
+struct Heard {uint64_t mission=0;int64_t party=0;int value=0;uint64_t at=0,ageMs=0;bool own=false;uint32_t number=0;std::string category,name;};
 // An early-finish question (event finishask, nonce > 0) and an answer to one (finishvote: voter agrees to `to`'s question `nonce`).
 struct Ask {uint64_t mission=0;int64_t party=0,nonce=0;std::vector<int> units;uint64_t at=0,ageMs=0;std::string name;bool own=false;};
 struct Vote {uint64_t mission=0;int64_t voter=0,nonce=0,to=0;bool no=false;};   // no: a decline (finishvote data [asker, 1])
@@ -61,7 +62,7 @@ struct Inputs {
 struct Participant {int64_t party=0;bool you=false;int value=1;uint64_t said=0;bool local=false;};
 struct Case {std::string id;int unit=-1;std::string where;int64_t holder=0,by=0;bool mine=false;uint64_t changed=0;};
 struct Order {
-    uint64_t mission=0;std::string kind="unknown";bool here=false,shared=false,destKnown=false,destMultiple=false,latched=false;
+    uint64_t mission=0;int64_t number=-1;std::string category="unknown",name;std::string kind="unknown";bool here=false,shared=false,destKnown=false,destMultiple=false,latched=false;
     int total=-1;std::set<int> deliveredHere,deliveredGroup;std::vector<int> missing;std::vector<Participant> participants;std::vector<Case> cases;
     unsigned ready() const {unsigned n=0;for(auto& p:participants)if(p.value==2)++n;return n;}
     const Participant* you() const {for(auto& p:participants)if(p.you)return &p;return nullptr;}
@@ -94,6 +95,9 @@ inline State build(const Inputs& in){
     std::map<uint64_t,Order> orders;
     for(auto& l:in.orders){
         auto& o=orders[l.mission];o.mission=l.mission;o.here=true;o.kind=l.kind==0?"main":l.kind==1?"sub":"unknown";
+        if(l.number)o.number=int64_t(l.number);
+        if(l.category>=0)o.category=storycases::categoryName(l.category);
+        if(!l.name.empty())o.name=l.name;
         o.shared=l.shared;o.destKnown=l.destKnown;o.destMultiple=l.destMultiple;o.latched=l.latched;o.total=int(std::min(l.units,unsigned(UnitsMax)));o.deliveredHere=l.delivered;
         if(l.saying==1||l.saying==2)o.participants.push_back({in.me,true,l.saying,now,true});
     }
@@ -108,6 +112,11 @@ inline State build(const Inputs& in){
         if(mine&&in.local)continue;     // this game says its own state from its own order table
 #endif
         auto& o=orders[h.mission];o.mission=h.mission;
+#ifndef MUTANT_STORYSTATE_REPORTED
+        if(h.number&&o.number<0)o.number=int64_t(h.number);
+        if(!h.category.empty()&&o.category=="unknown")o.category=h.category;
+        if(!h.name.empty()&&o.name.empty())o.name=h.name;
+#endif
         bool seen=false;for(auto& p:o.participants)if(p.party==h.party&&!p.local){seen=true;if(said>p.said){p.value=h.value;p.said=said;}}
         if(!seen)o.participants.push_back({h.party,mine,h.value,said,false});
     }
@@ -280,7 +289,9 @@ inline json::Value document(const State& s,uint64_t now,int64_t at,uint64_t revi
     d.set("players",players);
     Value orders=Value::array();
     for(auto& o:s.orders){
-        Value v=Value::object();v.set("mission",int64_t(o.mission));v.set("kind",o.kind);v.set("name",Value());v.set("here",o.here);v.set("shared",o.shared);
+        Value v=Value::object();v.set("mission",int64_t(o.mission));v.set("kind",o.kind);
+        v.set("number",o.number>=0?Value(o.number):Value());v.set("category",o.category.empty()?Value():Value(o.category));
+        v.set("name",o.name.empty()?Value():Value(o.name));v.set("here",o.here);v.set("shared",o.shared);
         Value dest=Value::object();dest.set("known",o.destKnown);dest.set("multiple",o.destMultiple);v.set("destination",dest);
         Value units=Value::object();units.set("total",o.total>=0?Value(int64_t(o.total)):Value());
         auto list=[](const auto& xs){Value a=Value::array();for(int x:xs)a.push(int64_t(x));return a;};

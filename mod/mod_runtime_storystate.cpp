@@ -3,6 +3,7 @@
 // rules) built into one State at the end of each story look, and the lab's puppet.storyview verbs.
 #include "runtime.h"
 #include <fstream>
+#include <sstream>
 namespace mod_runtime {
 namespace ss=world::storystate;
 void Runtime::publishStoryState(const mod::storycases::View& v,const mod::storycases::Settings& settings,uint64_t now){
@@ -22,6 +23,7 @@ void Runtime::publishStoryState(const mod::storycases::View& v,const mod::storyc
     for(auto& o:v.orders){
         if(!mod::orders::story(o)||o.state!=mod::orders::Progress||o.result)continue;
         ss::Local l;l.mission=o.id;l.kind=o.detail;
+        const auto text=v.texts.find(o.id);if(text!=v.texts.end()){l.number=text->second.number;l.category=text->second.category;l.name=text->second.name;}
         for(auto& u:v.units)if(u.mission==o.id){++l.units;if(u.state==mod::orders::Delivered)l.delivered.insert(u.unit);}
         l.shared=storyCases.underWay().count(o.id)>0;l.destKnown=v.goals.count(o.id)>0;l.destMultiple=v.multipleGoals.count(o.id)>0;
         l.latched=storyCases.latched(o.id);
@@ -30,7 +32,8 @@ void Runtime::publishStoryState(const mod::storycases::View& v,const mod::storyc
         if(in.orders.size()>=ss::OrdersMax)break;
     }
     for(auto& h:storyCases.heard(now)){
-        in.heard.push_back({h.mission,h.party,h.value,h.said,0,h.own});
+        ss::Heard heard;heard.mission=h.mission;heard.party=h.party;heard.value=h.value;heard.at=h.said;heard.own=h.own;
+        in.heard.push_back(std::move(heard));
         if(!h.name.empty())in.players.push_back({h.party,h.name,false});}
     for(auto& a:early.asks){
         ss::Ask x;x.mission=a.mission;x.party=a.own?in.me:a.party;x.nonce=a.nonce;x.units=a.units;x.at=a.started;x.name=a.name;x.own=a.own;in.asks.push_back(x);
@@ -79,6 +82,37 @@ void Runtime::tickStoryView(){
     if(!config.puppetProbe||!commandWaiting(storyViewCommand))return;
     const auto text=takeCommand(storyViewCommand,"storyview");const auto stamp=mod::runStamp();
     if(mod::commands::arguments(text,"print",stamp)){note(("STORYSTATE "+storyStateDocument().dump()+"\n").c_str());return;}
+    // "orders": the one live run that fixes NAME_OFF. Every order under way with its number, category and state, then
+    // every LocalizedTextResource candidate on its resource: the offset (NAME_OFF), target, length, encoding and text.
+    if(mod::commands::arguments(text,"orders",stamp)){
+#ifdef COOP_RELEASE
+        note("STORYORDER refused in a release build (lab only)\n");
+#else
+        if(!sampler){note("STORYORDER no game memory reader\n");return;}
+        const auto all=mod::orders::readOrders(*sampler,sampler->base,orderDetails);
+        std::vector<uint64_t> underWay;for(auto& o:all)if(o.state==mod::orders::Progress)underWay.push_back(o.id);
+        if(underWay.empty()){note("STORYORDER no order under way\n");return;}
+        for(auto& o:orderNames.read(*sampler,sampler->base,underWay)){
+            std::ostringstream line;
+            line<<"STORYORDER id "<<std::hex<<o.mission<<std::dec<<" no "<<o.number<<" category "<<mod::ordernames::categoryName(o.category)
+                <<" state "<<o.state<<" result "<<unsigned(o.result)<<" name ";
+            if(o.named)line<<(o.nameUtf16?"utf16":"utf8")<<" \""<<o.name<<"\" off 0x"<<std::hex<<o.nameOffset<<std::dec;
+            else line<<"none ("<<o.why<<")";
+            note((line.str()+"\n").c_str());
+            std::string why;
+            for(auto& c:orderNames.candidates(*sampler,sampler->base,o.mission,&why)){
+                std::ostringstream cline;
+                cline<<"STORYORDER candidate id "<<std::hex<<o.mission<<std::dec<<" off 0x"<<std::hex<<c.offset<<std::dec
+                     <<" target 0x"<<std::hex<<c.target<<std::dec<<" len "<<c.length;
+                if(c.valid)cline<<" "<<(c.utf16?"utf16":"utf8")<<" \""<<c.text<<"\"";
+                else cline<<" rejected ("<<c.why<<")";
+                note((cline.str()+"\n").c_str());
+            }
+            if(!why.empty())note(("STORYORDER candidate read: "+why+"\n").c_str());
+        }
+#endif
+        return;
+    }
     if(mod::commands::arguments(text,"live",stamp)){{std::lock_guard<std::mutex> guard(storyViewLock);storyReplay.clear();}note("STORYSTATE live\n");return;}
     if(auto file=mod::commands::arguments(text,"replay",stamp)){
         std::filesystem::path p(*file);if(p.is_relative())p=storyViewCommand.parent_path()/p;
@@ -91,6 +125,6 @@ void Runtime::tickStoryView(){
             note(("STORYSTATE replay of "+std::to_string(n)+" frame(s)\n").c_str());
         }catch(const std::exception& e){note((std::string("STORYSTATE replay refused: ")+e.what()+"\n").c_str());}
         return;}
-    note("STORYSTATE command refused (print 1, replay FILE, live 1)\n");
+    note("STORYSTATE command refused (print 1, orders, replay FILE, live 1)\n");
 }
 }

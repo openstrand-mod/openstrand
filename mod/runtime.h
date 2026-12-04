@@ -74,6 +74,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "multitarget.h"
 #include "writewatch.h"
 #include "orders.h"
+#include "ordernames.h"
 #include "orderload.h"
 #include "story.h"
 #include "guard_win.h"
@@ -1764,6 +1765,7 @@ struct Runtime final:ds::Transport {
     std::vector<mod::cargo::Record> fakeLedger;uint32_t fakeLedgerNext=3000;uint64_t fakeLedgerSlot=0x5000;   // the fake porter's load and the world's cargo near him
     std::map<uint64_t,mod::caseledger::Mission> fakeMissions;                                                 // the fake game's orders under way (game axes)
     std::map<uint64_t,int> fakeStoryUnits;                                                                    // of those, the story orders its story look reads: their unit count
+    std::map<uint64_t,mod::storycases::OrderText> fakeStoryTexts;                                             // of those, the order text the fake report carries ("order M story N no X cat C name S")
     int fakeLedgerCommand(const std::string& text);                       // mod_test_cases
 #endif
     // --- Cargo handed to another player in group play (handover.h): with group_handover. The key (H) takes an offer
@@ -2424,6 +2426,7 @@ struct Runtime final:ds::Transport {
     std::vector<std::u16string> orderLines;
     void tickGroupOrders(uint64_t now);
     mod::storycases::Share storyCases;uint64_t storyCasesAt=0,storyCasesPorter=0;bool storyCasesOn=true;
+    mod::ordernames::Reader orderNames;   // number, category and name of this game's story orders (mod/ordernames.h)
     mod::storycases::Policy storyPolicy;std::future<mod::strand::Fetched> storyPolicyRead;uint64_t storyPolicyNext=0;
     void tickStoryCases(uint64_t now);
     // The group story state (../world/storystate.h, docs/design/group-story-state.md): built at the end of each story look

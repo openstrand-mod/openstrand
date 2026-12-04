@@ -128,4 +128,13 @@ static void earlyRule(){
     CHECK(s.others(M,1000)==std::set<int64_t>({6,7})&&s.others(M,2001)==std::set<int64_t>{6}&&s.others(M,121001).empty()&&s.others(11,1000).empty());
     CHECK(s.underWay().count(M)&&!s.announcementsRefused());
 }
-int main(){earlyRule();finishTogether();restarts();serverRules();scope();if(failures)return 1;std::puts("storycases oracles passed");}
+// The order text the announcing mod reports (ordernames.h): the number, category and name ride on every caseready, so a
+// server's story document has them without reading a game.
+static void orderText(){
+    {Share s;auto v=view();v.goals[M]=*v.porter;OrderText t;t.number=414;t.category=0;t.name="Smart Drug Delivery";v.texts[M]=t;
+     size_t n=0;for(auto& e:s.step(v,1000).say)if(e.kind=="caseready"){++n;CHECK(e.number==414&&e.category=="main"&&e.name=="Smart Drug Delivery");}
+     CHECK(n==1);}
+    {Share s;auto v=view();v.goals[M]=*v.porter;   // no order text: empty fields, as an older reader leaves them
+     for(auto& e:s.step(v,1000).say)if(e.kind=="caseready")CHECK(e.number==0&&e.category.empty()&&e.name.empty());}
+}
+int main(){earlyRule();finishTogether();orderText();restarts();serverRules();scope();if(failures)return 1;std::puts("storycases oracles passed");}

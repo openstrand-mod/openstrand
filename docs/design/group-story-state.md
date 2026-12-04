@@ -10,6 +10,7 @@ with game-free and fake-world checks; no display reads it yet and it was never c
 - [Where it is built](#where-it-is-built)
 - [Players](#players)
 - [The document](#the-document)
+- [Order names](#order-names)
 - [Blockers](#blockers)
 - [Options](#options)
 - [Decisions](#decisions)
@@ -35,7 +36,7 @@ differently from the next display. The group story state derives it once, in one
 
 | Producer | Facts | When |
 |---|---|---|
-| Mod (`mod/mod_runtime_storystate.cpp`) | its own order table (story orders under way, units, delivered rows, destination known or several), what it announces, the announcements heard, its own and the others' early-finish questions, answers and permissions, the cutscene it is in with the tally, the host's save in progress, the ledger's story units, its effective rules, the server connection | at the end of each story look: 1 Hz on the game thread, published whole (copy on write) for any other thread |
+| Mod (`mod/mod_runtime_storystate.cpp`) | its own order table (story orders under way, their number, category and localized name from `mod/ordernames.h`, units, delivered rows, destination known or several), what it announces, the announcements heard, its own and the others' early-finish questions, answers and permissions, the cutscene it is in with the tally, the host's save in progress, the ledger's story units, its effective rules, the server connection | at the end of each story look: 1 Hz on the game thread, published whole (copy on write) for any other thread |
 | Server (`world/dashboard.cpp`, `World::storyStateRead`) | the events `caseready`, `finishask`, `finishvote` and `cutscene` it keeps, the ledger's story units, the player list, its policy | at each read |
 
 The server sees every player's announcements but no game's order table: its orders have no unit count, no destination
@@ -71,12 +72,27 @@ Format 1. Top level:
 
 ### Orders
 
-`mission`, `kind` (`main`, `sub`, `unknown`), `name` (always null: there is no order name catalogue), `here` (this game
-has it under way), `shared`, `destination` {`known`, `multiple`}, `units` {`total` (null when unknown), `delivered_here`,
-`delivered_group`, `missing`}, `participants[]` {`party`, `name`, `you`, `status` (`under_way`, `ready`), `stale`,
-`heard_age_s`}, `ready` {`count`, `of`, `latched`}, `finish` (the rule) and `cases[]` (the ledger's story units: `id`,
-`unit`, `where`, `holder`, `holder_name`, `mine`, `delivered_by`, `delivered_by_name`, `changed_age_s`). Caps: 32 orders,
-64 units and cases an order, 64 players, 16 decisions; a document is meant to stay under 8 KiB.
+`mission`, `kind` (`main`, `sub`, `unknown`), `number` (the order's DisplayNo, null when unknown), `category` (`main`,
+`sub`, `standard_delivery`, `standard_collection`, `race`, `firing_range`, `unknown`) and `name` (the localized order name
+when it was found, null otherwise), `here` (this game has it under way), `shared`, `destination` {`known`, `multiple`},
+`units` {`total` (null when unknown), `delivered_here`, `delivered_group`, `missing`}, `participants[]` {`party`, `name`,
+`you`, `status` (`under_way`, `ready`), `stale`, `heard_age_s`}, `ready` {`count`, `of`, `latched`}, `finish` (the rule)
+and `cases[]` (the ledger's story units: `id`, `unit`, `where`, `holder`, `holder_name`, `mine`, `delivered_by`,
+`delivered_by_name`, `changed_age_s`). Caps: 32 orders, 64 units and cases an order, 64 players, 16 decisions; a document
+is meant to stay under 8 KiB.
+
+### Order names
+
+The number is the order resource's DisplayNo (`+0x40`) and the category its `+0x46` byte (game_offsets.md, "Orders").
+The name is a `LocalizedTextResource` (`vtable` image`+0x3c1e730`, text at `+0x20` and its length at `+0x28`) on the same
+resource, but its member offset (`NAME_OFF`) is not established. `mod/ordernames.h` searches the resource's first 0x200
+bytes for 8-byte pointer members whose target has that vtable, reads each text (at most 1024 bytes, UTF-8 or UTF-16,
+detected) and takes the **first** candidate that yields a text as the name (`mod/ordernames.h`'s `NameOffset`, 0 for
+"scan", pins the established member); every candidate with its offset, length,
+encoding and text is logged by the lab verb `puppet.storyview orders` (with `puppet_probe`, refused in a release build).
+One live run fixes `NAME_OFF`. Numbers, categories and names are cached per mission id and mission-system generation and
+are read again after a load. A game reports the text on its readiness announcement (`caseready`), and the server keeps
+what the mod reports: its document then has the same number, category and name without reading a game.
 
 ## Blockers
 
@@ -162,13 +178,18 @@ changed document of a server. The mod shows the same files in the game (`replay 
   alone, an early-finish question asked, to answer, answered, the permission, the rule `all`, a cutscene vote, the host
   saving, the server offline, stale and older server, not shared, the server's view), revisions, replay frames, and the
   server's endpoint through its HTTP front (who may read it, what it shows, `since`); 11 mutants.
-- `mod/test_story_state_group.py`: three fake games on one order through the real server; the documents on both sides,
-  replay, live and print; 2 fake mutants.
+- `mod/test_story_state_group.py`: three fake games on one order through the real server; the documents on both sides
+  (including the number, category and name the fake game reports and the server keeps), replay, live and print; 2 fake
+  mutants.
+- `mod/ordernames_test.cpp` (`make -C mod ordernames-test`, mutants with the same target): the number, category and
+  state/result fields, the name scan (UTF-8 and UTF-16, the first member, a wrong vtable, the 0x200 bound, an oversized
+  length, a null text), the per-(mission, generation) cache and fail-closed reads; 8 mutants.
 - `tools/test_story_state.py`: the replay server and the recorder.
 
 ## Not yet
 
-- Order names: there is no catalogue; `name` is null.
+- The name member offset is not established yet; the reader's first-candidate rule is a hypothesis until
+  `puppet.storyview orders` confirms it in one live run (a wrong pick shows as the wrong text, never as a crash).
 - Player names in the mod's document come only from early-finish questions and the ledger; the readiness announcements
   carry none.
 - Orders a game has not shared (a single case, sharing off) appear only in that game's document.

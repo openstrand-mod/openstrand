@@ -39,6 +39,8 @@
     {
       "mission": 1000,
       "kind": "main",
+      "number": null,
+      "category": "unknown",
       "name": null,
       "here": true,
       "shared": true,
