@@ -28,7 +28,7 @@ struct World {
 struct Rig {
     World w;mod::discovery::Sampler s{[this](uint64_t a,void* o,size_t n){return w.read(a,o,n);},Image};
     Lab lab;int adds=0,shows=0,hides=0,removes=0,writes=0,texts=0,guideShows=0;
-    int hooks=0,made=0,childRemoves=0,roots=0,unroots=0,shownEls=0,hiddenEls=0,restores=0,locks=0,unlocks=0,quits=0,pauseMenus=0;bool busyNow=false;uint64_t nextEl=0x31000000ULL;uint64_t nextAlloc=0x30000000ULL;std::vector<std::pair<uint64_t,float>> written;
+    int freed=0,hooks=0,made=0,childRemoves=0,roots=0,unroots=0,shownEls=0,hiddenEls=0,restores=0,locks=0,unlocks=0,quits=0,pauseMenus=0;bool busyNow=false;uint64_t nextEl=0x31000000ULL;uint64_t nextAlloc=0x30000000ULL;std::vector<std::pair<uint64_t,float>> written;
     Rig(){
         w.put<uint64_t>(Image+HubGlobal,Hub);w.put<uint64_t>(Hub+HubTimer,TimerObj);
         for(auto off:TimerLists){w.put<int32_t>(TimerObj+off,0);w.put<uint64_t>(TimerObj+off+8,TimerArr+off*8);}
@@ -36,11 +36,15 @@ struct Rig {
         n.caption=[](const std::u16string&,const std::u16string&){return true;};n.captionHide=[]{};
         n.info=[](const std::u16string&,uint8_t){return true;};
         n.timerAdd=[this](uint64_t T,uint32_t kind)->uint64_t{++adds;const uint64_t off=TimerLists[kind];const int32_t c=w.get<int32_t>(T+off);
-            w.put<uint64_t>(TimerArr+off*8+8*uint64_t(c),Entry);w.put<int32_t>(T+off,c+1);w.put<uint8_t>(Entry+EntryKind,uint8_t(kind));return Entry;};
+            w.put<uint64_t>(TimerArr+off*8+8*uint64_t(c),Entry);w.put<int32_t>(T+off,c+1);w.put<uint8_t>(Entry+EntryKind,uint8_t(kind));w.put<int32_t>(Entry,1);return Entry;};
         n.timerText=[this](uint64_t,const std::u16string&){++texts;};
         n.timerShow=[this](uint64_t,bool on){on?++shows:++hides;};
+        // 0x30c7650: out of the list, the list's reference dropped; at 0 the entry is freed (freedLive counts a free while
+        // the probe still had it).
         n.timerRemove=[this](uint64_t e){++removes;for(auto off:TimerLists){const int32_t c=w.get<int32_t>(TimerObj+off);
-            for(int32_t i=0;i<c;++i)if(w.get<uint64_t>(TimerArr+off*8+8*uint64_t(i))==e){w.put<int32_t>(TimerObj+off,c-1);}}};
+            for(int32_t i=0;i<c;++i)if(w.get<uint64_t>(TimerArr+off*8+8*uint64_t(i))==e){w.put<int32_t>(TimerObj+off,c-1);
+                const int32_t refs=w.get<int32_t>(e)-1;w.put<int32_t>(e,refs);if(refs<=0)++freed;}}};
+        n.timerHold=[this](uint64_t e){w.put<int32_t>(e,w.get<int32_t>(e)+1);};
         n.writeF32=[this](uint64_t a,float v){++writes;written.push_back({a,v});w.put<float>(a,v);return true;};
         n.allocate=[this](size_t b){const uint64_t a=nextAlloc;nextAlloc+=(b+0xfff)&~0xfffULL;return a;};
         n.writeBytes=[this](uint64_t a,const std::vector<uint8_t>& v){for(size_t i=0;i<v.size();++i)w.put<uint8_t>(a+i,v[i]);return true;};
@@ -209,7 +213,12 @@ static void testTimer(){
     {Rig r;r.say("uiprobe timer show 0 30",r.frame(0,7));const auto out=r.lab.frame(r.frame(1,8));
         CHECK(r.removes==1&&r.lab.timerEntry()==0&&has(out,"world changed"));}
     // off hides and removes.
-    {Rig r;r.say("uiprobe timer show 0 30",r.frame(0));r.say("uiprobe timer off",r.frame(1));CHECK(r.hides==1&&r.removes==1&&r.lab.timerEntry()==0);}
+    // ui2: the list's reference was the only one and removing it freed the entry under the HUD; the probe holds its own.
+    {Rig r;r.say("uiprobe timer show 0 30",r.frame(0));r.say("uiprobe timer off",r.frame(1));CHECK(r.hides==1&&r.removes==1&&r.lab.timerEntry()==0);
+        CHECK(r.freed==0&&r.w.get<int32_t>(Entry)==1);}
+    // At most MaxTimers entries a process (each kept alive).
+    {Rig r;for(size_t i=0;i<MaxTimers;++i){r.say("uiprobe timer show 0 30",r.frame(double(i)));r.say("uiprobe timer off",r.frame(double(i)+0.5));}
+        CHECK(r.lab.timersMade()==MaxTimers&&has(r.say("uiprobe timer show 0 30",r.frame(100)),"entries made in this process"));}
     {Rig r;CHECK(timerListed(r.s,TimerObj,Entry)==false);r.w.put<int32_t>(TimerObj+0x40,1);r.w.put<uint64_t>(TimerArr+0x40*8,Entry2);
         CHECK(timerListed(r.s,TimerObj,Entry2));}
 }

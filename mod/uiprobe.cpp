@@ -855,9 +855,14 @@ std::vector<std::string> Lab::run(const Command& c,const Frame& f){
         if(c.mode==Mode::Off){if(!timer_.entry){say("UIPROBE timer off: none");return out;}for(auto& l:stopTimer(f,"asked off"))say(l);return out;}
         if(!needWorld("timer"))return out;
         if(timer_.entry){say("UIPROBE timer refused: one is running ("+hex(timer_.entry)+"); timer off first");return out;}
+        if(timersMade_>=MaxTimers){say("UIPROBE timer refused: "+std::to_string(MaxTimers)+" entries made in this process (each kept alive)");return out;}
         const auto T=obj(HubTimer);if(!T){say("UIPROBE timer refused: no TimerHUD data object (hub+0x70)");return out;}
         const uint64_t e=n_.timerAdd(T,c.kind);
         if(!e){say("UIPROBE timer refused: the allocator gave no entry");return out;}
+        ++timersMade_;
+#ifndef MUTANT_UIPROBE_TIMER_HOLD
+        n_.timerHold(e);   // the list's reference is the only one: removing it would free the entry under the HUD
+#endif
         n_.writeF32(e+EntryTotal,float(c.seconds));n_.writeF32(e+EntryLeft,float(c.seconds));
         const std::u16string text=c.textGiven?c.text:u"Finish early: 1/3";
         n_.timerText(e,text);n_.timerShow(e,true);
@@ -1217,6 +1222,7 @@ Native native(const discovery::Sampler& s){
     n.timerText=[b,make](uint64_t e,const std::u16string& t){alignas(16) unsigned char str[16]{};make(str,t.c_str());reinterpret_cast<PurposeFn>(b+TimerPurpose)(e,str);};   // consumed by the callee
     n.timerShow=[b](uint64_t e,bool on){reinterpret_cast<ShowFn>(b+TimerShow)(e,on?1:0,0);};
     n.timerRemove=[b](uint64_t e){uint64_t holder=e;reinterpret_cast<RemoveFn>(b+TimerRemove)(&holder);};
+    n.timerHold=[](uint64_t e){InterlockedIncrement(reinterpret_cast<volatile LONG*>(e));};
     n.writeF32=[](uint64_t at,float v){
         MEMORY_BASIC_INFORMATION m{};
         if(!at||(at&3)||!VirtualQuery(reinterpret_cast<void*>(at),&m,sizeof m)||m.State!=MEM_COMMIT||!(m.Protect&(PAGE_READWRITE|PAGE_EXECUTE_READWRITE)))return false;

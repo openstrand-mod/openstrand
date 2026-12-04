@@ -17,6 +17,9 @@
 //                                     H2: one TimerHUD entry (data object hub+0x70): KIND 0 (allocator 0x30bbc40, list
 //                                     T+0x20) or 1 (0x30bbd40, list T+0x30); purpose text set by 0x30ccd70; seconds
 //                                     written at +0x14 (total) and +0x10 (left, each tick, as the mission timers do);
+//                                     the probe holds a reference of its own (+0 count, as the game's owners do: the list's
+//                                     is the only one otherwise, so 0x30c7650 freed the entry at once; ui2 crashed in the
+//                                     next HUD frame's allocator); never released, at most MaxTimers a process;
 //                                     shown by 0x30cce70(e,1,0). It ends after SECONDS or on `off`: hidden, then removed
 //                                     by 0x30d4a40 (0x30c7650 takes it off T's lists and releases it). Each tick the entry
 //                                     must still be in one of T's lists, or the mod forgets it without a write.
@@ -132,7 +135,7 @@ constexpr uint64_t GuideShowRva=0x3055140,GuideHideRva=0x3054ac0;
 constexpr uint64_t GroupVtable=0x3e56e30,ItemVtable=0x3e56dc8,TextVtable=0x3c1e730;
 constexpr uint64_t GuideCurrent=0x30,GuideHideAsked=0x122,GuideShownFlag=0x240;
 constexpr uint32_t RefCount=0x10000;   // RTTIRefObject +0x18 (the game masks 0x3fffff): never reaches zero
-constexpr uint32_t MaxFunction=0x14a,MaxStyle=2,PriorityCommon=2;constexpr size_t MaxGuides=16;
+constexpr uint32_t MaxFunction=0x14a,MaxStyle=2,PriorityCommon=2;constexpr size_t MaxGuides=16,MaxTimers=16;
 // Mission telop (the order tracker).
 constexpr uint64_t PlayerManager=0x7bc7568,ManagerCount=0x38,ManagerList=0x40,PlayerNumber=0x88,PlayerView=0xd0,ViewHud=0x610,HudLogicCount=0x1a8,HudLogics=0x1b0;
 constexpr uint64_t TrackerVtable=0x3e56d58,HudTextVtable=0x3f1bc10,TextString=0x150,SetTextRva=0x3646c40;
@@ -295,6 +298,7 @@ struct Native {
     std::function<void(uint64_t entry,const std::u16string& text)> timerText;
     std::function<void(uint64_t entry,bool shown)> timerShow;
     std::function<void(uint64_t entry)> timerRemove;
+    std::function<void(uint64_t entry)> timerHold;                                         // +1 on its count, never released
     std::function<bool(uint64_t at,float v)> writeF32;                                     // one float of an entry
     std::function<uint64_t(size_t bytes)> allocate;                                        // 16-aligned, never freed; 0: none
     std::function<bool(uint64_t at,const std::vector<uint8_t>&)> writeBytes;
@@ -392,9 +396,10 @@ public:
     Hud& hud(){return hud_;}
     uint64_t timerEntry() const {return timer_.entry;}
     size_t guides() const {return guides_.size();}
+    size_t timersMade() const {return timersMade_;}
     uint64_t lastDataSource() const {return ds_;}
 private:
-    struct Timer {uint64_t T=0,entry=0,world=0;double until=0,total=0;};
+    struct Timer {uint64_t T=0,entry=0,world=0;double until=0,total=0;};size_t timersMade_=0;
     std::vector<std::string> stopTimer(const Frame&,const char* why);
     uint64_t hub(const Frame&) const;
     Native n_;bool bound_=false;Timer timer_;
