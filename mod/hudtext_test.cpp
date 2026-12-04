@@ -125,11 +125,6 @@ int main(){
      pn.want({u("1"),u("2"),u("3"),u("4"),u("5"),u("6")});for(int i=0;i<6;++i)pn.apply(7);
      std::u16string all;for(auto& [e,s]:r.text)all+=s;CHECK(pn.stats().multi==1&&all.find(u'5')==std::u16string::npos&&all.find(u'4')!=std::u16string::npos);
      pn.apply(8);CHECK(pn.stats().rebuilds==1);}
-    // replace(y): the elements go out of the list and come back at the new y (the proven placement is kept).
-    {Rig r;Place p;p.x=10;p.y=20;p.blocks=2;p.linesPerBlock=2;Backend b=r.backend();b.placed=[](uint64_t){return true;};Panel pn(p,4,b);
-     pn.want({u("a"),u("b"),u("c"),u("d")});for(int i=0;i<6;++i)pn.apply(7);CHECK(r.made==2&&pn.stats().multi==1);
-     pn.replace(500);pn.apply(7);int dead=0;for(auto& [e,on]:r.listed)if(!on)++dead;CHECK(dead==2&&r.made==4);
-     float lo=1e9;for(auto& [e,i]:r.items)if(r.listed[e])lo=std::min(lo,i.y);CHECK(lo==500&&pn.stats().multi==1);}
     // A single row over the block limit is cut plain, a trailing empty row is nothing.
     {Rig r;Place p;p.blocks=1;Panel pn(p,2,r.backend());pn.want({std::u16string(200,u'z'),u("")});pn.apply(7);CHECK(r.made==1&&r.text.begin()->second.size()<=MaxBlockChars&&r.text.begin()->second.find(u"<br>")==std::u16string::npos);}
     if(failures){std::fprintf(stderr,"hudtext: %d failure(s)\n",failures);return 1;}

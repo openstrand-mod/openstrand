@@ -157,17 +157,9 @@ std::vector<std::u16string> Panel::blocksLocked() const {
         while(to>from+1&&join(wanted_,from,to).size()>MaxBlockChars)--to;
         out[b]=join(wanted_,from,to);}
     return out;}
-void Panel::replace(float y){
-    std::lock_guard<std::mutex> g(m_);
-#ifndef MUTANT_HUDTEXT_RELOCATE
-    place_.y=y;
-#endif
-    rebuild_=true;}
 void Panel::apply(uint64_t canvas){
     std::lock_guard<std::mutex> g(m_);++stats_.applies;
     if(!canvas)return;
-    if(rebuild_){rebuild_=false;
-        for(auto& r:rows_){if(r.el&&be_.alive(r.el,place_.layer))be_.destroy(r.el,place_.layer);r=Row{};}}
 #ifndef MUTANT_HUDTEXT_REBUILD
     if(canvas!=canvas_){
         // A new HUD canvas: the old elements went with the old one. Dropped without a call, made again when wanted.

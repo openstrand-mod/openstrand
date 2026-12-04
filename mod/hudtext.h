@@ -81,9 +81,6 @@ public:
     void want(std::vector<std::u16string> rows);
     // Inside the HUD update, with that update's canvas (0: none yet).
     void apply(uint64_t canvas);
-    // Any thread: the panel moves to y and its elements are taken out and made again at the next apply() (a new add to the draw list;
-    // the pause menu draws over elements that were added before it opened). The proven placement (multi-block) is kept.
-    void replace(float y);
     // Inside the HUD update (module unload, a new world): every element hidden and out of its list.
     void clear();
     Stats stats() const;
@@ -94,6 +91,6 @@ public:
 private:
     struct Row {uint64_t el=0;std::u16string text;bool shown=false;unsigned age=0;};
     std::vector<std::u16string> blocksLocked() const;
-    Place place_;Backend be_;mutable std::mutex m_;std::vector<Row> rows_;std::vector<std::u16string> wanted_;uint64_t canvas_=0;Stats stats_;bool multi_=false,rebuild_=false;size_t maxRows_=0;
+    Place place_;Backend be_;mutable std::mutex m_;std::vector<Row> rows_;std::vector<std::u16string> wanted_;uint64_t canvas_=0;Stats stats_;bool multi_=false;size_t maxRows_=0;
 };
 }

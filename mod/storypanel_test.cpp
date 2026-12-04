@@ -101,7 +101,7 @@ int main(){
     // When each is shown.
     {Facts f=play();CHECK(stripShown(f)&&!panelShown(f));
      f.held=true;CHECK(panelShown(f)&&!stripShown(f));                                                    // the panel replaces the strip
-     f.paused=true;CHECK(panelShown(f));                                                                  // over the pause menu
+     f.paused=true;CHECK(!panelShown(f));                                                                 // in play only
      Facts g=play();g.paused=true;CHECK(!stripShown(g));
      for(int k=0;k<5;++k){Facts h=play();h.held=true;(k==0?h.cutscene:k==1?h.loading:k==2?h.photoMode:k==3?h.dead:h.inWorld)=(k==4?false:true);
          CHECK(!panelShown(h));Facts s=h;s.held=false;CHECK(!stripShown(s));}}
@@ -111,8 +111,5 @@ int main(){
     // The colour is one named colour and every tag is closed.
     {for(const char* name:{"shared_order_each","early_question_to_me","early_permit","together_waiting"}){auto d=golden(name);
          for(auto& r:panelRows(d)){size_t open=0,close=0;for(size_t i=0;i<r.size();++i){if(r.compare(i,7,u"<color ")==0){++open;CHECK(r.compare(i,19,u"<color name=yellow>")==0);}if(r.compare(i,8,u"</color>")==0)++close;}CHECK(open==close);}}}
-    // The pause menu is no cutscene (the panel is held over it); a real stopping event is.
-    CHECK(!cutsceneFact(true,true)&&cutsceneFact(true,false)&&!cutsceneFact(false,false)&&!cutsceneFact(false,true));
-    {Facts f;f.inWorld=true;f.paused=true;f.held=true;f.cutscene=cutsceneFact(true,true);CHECK(panelShown(f)&&!stripShown(f));}
     if(failures){std::fprintf(stderr,"storypanel: %d failure(s)\n",failures);return 1;}
     std::puts("storypanel: ok");return 0;}

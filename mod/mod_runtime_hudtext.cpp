@@ -14,13 +14,10 @@ namespace {
 // Strip: under the game's order tracker (about x 128-840, y 120-200 on a 1920x1080 canvas; up to three to-dos below the mission
 // name, so the strip starts lower). Board: the same corner, taller; the strip is not shown while it is.
 constexpr float StripX=128,StripY=232,BoardX=128,BoardY=212;
-// The text size and the line height (canvas pixels): the game's own HUD text is 11-16 (the order tracker's lines about 13); a line
-// of lines joined with <br> is about 1.7 times the size (measured live at 14: 16 of 720 screen pixels = 24 of 1080). Tune FontSize here.
-constexpr int FontSize=14;constexpr float LineHeight=24;
-// Held over the pause menu the panel moves below the menu's entries (the menu list ends near y 560 of the 1080 canvas).
-constexpr float BoardPausedY=580;
-// false: the panel and the strip are not shown while the pause menu is open (the panel drew dimmed and sliced under its backdrop).
-constexpr bool PanelOverMenu=true;
+// The text size and the block step per line (canvas pixels): the game's own HUD text is 11-16 (the tracker's lines about 13). A block of three
+// lines is 3*LineHeight tall in the layout; the lines inside it are about 24 apart at size 14, so 30 leaves a little air between blocks and
+// never overlaps them (24 did, live). Tune FontSize and LineHeight here.
+constexpr int FontSize=14;constexpr float LineHeight=30;
 constexpr mod::hudtext::Place StripPlace{mod::hudtext::Anchor::TopLeft,StripX,StripY,1300,LineHeight,FontSize,0,1,3};
 constexpr mod::hudtext::Place BoardPlace{mod::hudtext::Anchor::TopLeft,BoardX,BoardY,1300,LineHeight,FontSize,1,8,3};
 }
@@ -51,9 +48,7 @@ mod::hudtext::Backend Runtime::storyBackend(){
             note(("STORYPANEL text look: "+std::string(look?"dropshadow (the tracker's)":"the info log's (no dropshadow text found; styles in the canvas: "+l+")")+"\n").c_str());}
         if(look){uint64_t lvt=0;if(sp->read(look,&lvt,8)&&lvt==sp->base+up::TextResVtable)stock=look;}
         const uint64_t el=n->makeText(H,stock,mod::hudtext::textWrites(it));if(!el)return 0;
-        // As the probe's PostMenu step drew bright over the pause menu: made and listed on layer 0, shown, then moved to the layer it is for.
-        n->addRoot(H,0,el);
-        if(it.layer!=0){n->showElement(el,false,0.f);n->showElement(el,true,0.f);n->removeRoot(H,0,el);n->addRoot(H,it.layer,el);}
+        n->addRoot(H,it.layer,el);
         // A draw root's fade is constructed 0 and only a visibility change sets it: hide, then show (uiprobe.h).
         n->showElement(el,false,0.f);n->showElement(el,true,0.f);return el;};
     b.setText=[n,sp](uint64_t el,const std::u16string& t){
@@ -71,12 +66,6 @@ void Runtime::storyTap(uint64_t logic){
 #ifndef MOD_FAKE_NETWORK
     uint64_t H=0;if(!sampler||!sampler->read(logic+mod::uiprobe::LogicCanvas,&H,8)||!H)return;
     storyLogic.store(logic);storyCanvas.store(H);++storyTaps;
-    // The pause menu is seen here, in the HUD update (the mod's tick does not run while it is open): when it opens or closes the panel
-    // is added to the draw list again, lower while paused, inside this very update.
-    {const bool paused=mod::photomode::pausedOnly(mod::ui::read(*sampler,sampler->base,true));
-     if(paused!=storyTapPaused.exchange(paused)&&storyBoard&&PanelOverMenu){
-         storyBoard->replace(paused?BoardPausedY:BoardY);
-         note(("STORYPANEL pause seen in the HUD update: paused="+std::to_string(paused)+" taps="+std::to_string(storyTaps.load())+"\n").c_str());}}
     if(storyStrip)storyStrip->apply(H);
     if(storyBoard)storyBoard->apply(H);
 #else
@@ -107,11 +96,11 @@ void Runtime::tickStoryPanel(uint64_t now){
     // The facts, every tick (a cutscene or a load hides at once); the rows at most 5 times a second unless a fact changed.
     mod::storypanel::Facts f;
     f.inWorld=cache.available&&!cache.gated;
-    f.cutscene=mod::storypanel::cutsceneFact(gameEvent?gameEvent():inEvent,pauseOnlyNow);
+    f.cutscene=gameEvent?gameEvent():inEvent;
     f.loading=!f.inWorld;
     f.paused=pauseOnlyNow;f.photoMode=photoModeNow&&!pauseOnlyNow;
     f.dead=vitalsSeen.dead||vitalsSeen.caught;
-    f.held=f.inWorld&&modKey(config.storyPanelKey)&&(PanelOverMenu||!pauseOnlyNow);
+    f.held=f.inWorld&&modKey(config.storyPanelKey);
     const bool same=f.inWorld==storyFacts.inWorld&&f.cutscene==storyFacts.cutscene&&f.loading==storyFacts.loading&&f.paused==storyFacts.paused
                     &&f.photoMode==storyFacts.photoMode&&f.dead==storyFacts.dead&&f.held==storyFacts.held;
     const bool anything=mod::storypanel::stripShown(f)||mod::storypanel::panelShown(f)||storyStripWanted||storyBoardWanted;

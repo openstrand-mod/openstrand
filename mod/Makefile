@@ -1883,7 +1883,7 @@ test: uiprobe-test
 # The group story display (hudtext.h, storypanel.h): the HUD text layer against a recording backend (layout, escaping, diffing,
 # rebuild on a new canvas) and the rows of the order strip and the group panel from the golden group story states.
 HUDTEXT_SRC = hudtext_test.cpp hudtext.cpp
-HUDTEXT_MUTANTS = HUDTEXT_RELOCATE HUDTEXT_PLACED HUDTEXT_ROWPOS HUDTEXT_ESCAPE HUDTEXT_CUT HUDTEXT_REBUILD HUDTEXT_GONE HUDTEXT_HIDE HUDTEXT_CAP HUDTEXT_DIFF HUDTEXT_ORDER HUDTEXT_ALIGN
+HUDTEXT_MUTANTS = HUDTEXT_PLACED HUDTEXT_ROWPOS HUDTEXT_ESCAPE HUDTEXT_CUT HUDTEXT_REBUILD HUDTEXT_GONE HUDTEXT_HIDE HUDTEXT_CAP HUDTEXT_DIFF HUDTEXT_ORDER HUDTEXT_ALIGN
 build/hudtext-test: $(HUDTEXT_SRC) hudtext.h uiprobe.h discovery.h | build
 	$(CXX) $(FLAGS) $(HUDTEXT_SRC) -o $@
 .PHONY: hudtext-test
@@ -1892,7 +1892,7 @@ hudtext-test: build/hudtext-test
 	python3 -B mutants.py --sources "$(HUDTEXT_SRC)" --prefix build/mutant-hudtext- $(HUDTEXT_MUTANTS) && echo KILLED $(words $(HUDTEXT_MUTANTS)) hudtext mutants
 test: hudtext-test
 STORYPANEL_SRC = storypanel_test.cpp storypanel.cpp hudtext.cpp
-STORYPANEL_MUTANTS = STORYPANEL_FACTS STORYPANEL_COUNTDOWN STORYPANEL_YOU STORYPANEL_ORDER STORYPANEL_OPTIONS STORYPANEL_STRIP_HELD STORYPANEL_PAUSE STORYPANEL_CUTSCENE STORYPANEL_QUESTION STORYPANEL_PERMIT HUDTEXT_ESCAPE
+STORYPANEL_MUTANTS = STORYPANEL_FACTS STORYPANEL_COUNTDOWN STORYPANEL_YOU STORYPANEL_ORDER STORYPANEL_OPTIONS STORYPANEL_STRIP_HELD STORYPANEL_PAUSE STORYPANEL_QUESTION STORYPANEL_PERMIT HUDTEXT_ESCAPE
 build/storypanel-test: $(STORYPANEL_SRC) storypanel.h hudtext.h uiprobe.h ../world/json.h ../world/testdata/storystate/shared_order_each.json | build
 	$(CXX) $(FLAGS) $(STORYPANEL_SRC) -o $@
 .PHONY: storypanel-test

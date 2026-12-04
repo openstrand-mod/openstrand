@@ -26,13 +26,12 @@ binding and device) and one named colour. There is no overlay and no window of i
   every case (up to eight) with who has it, the players on the order and whether each is at the destination, the open
   question with who agreed and who is still to answer, what is blocking; then the rules in force, and "You can:" with what
   the group can do to proceed, each with the confirm glyph where the game's confirm at the terminal applies. It is drawn
-  over the pause menu (the HUD's second draw layer) so it can be read there.
+  in play only (see below for the pause menu).
 - **Where a case is** comes from the case ledger (who holds it, or ground, delivered, stored). A distance is not shown:
   the story state holds no positions yet.
 - **Colour** is one named style (`yellow`), used on the words that need attention and never alone; every state also has its
   letters or words.
-- **Hidden** in cutscenes, while loading, in photo mode and when the porter is down or caught; the panel is not hidden by
-  the pause menu, the strip is. Player-typed names are escaped (`<` becomes `&lt;`), cut to 16 characters.
+- **Hidden** in cutscenes, while loading, in photo mode, in the pause menu and when the porter is down or caught. Player-typed names are escaped (`<` becomes `&lt;`), cut to 16 characters.
 
 ## How it is drawn
 
@@ -56,12 +55,12 @@ one block: as many whole rows as fit, the rest left out. Once it is placed, the 
 block b at y + b*3*LineHeight. The strip is one block.
 
 **Size, spacing and look.** The text is 14 (the game's HUD text is 11 to 16; the first live run at 26 was about twice the
-order tracker's), the line height 24 canvas pixels (lines joined with `<br>` are about 1.7 times the size, measured live), both constants at the top of
+order tracker's), the block step 30 canvas pixels per line (lines inside a block are about 24 apart at that size, so blocks of three lines never overlap; 24 overlapped live), both constants at the top of
 `mod_runtime_hudtext.cpp`. The text borrows the typeface and style of the order tracker's text (style `dropshadow`, found in the canvas; the info log's text is
 `normal`, and its background element has the same style, so it is no plate); the log says which look it got
 (`STORYPANEL text look`, with the styles the canvas has when no `dropshadow` text is found). There is no plate element.
 
-**Over the pause menu.** The panel is on the HUD's second draw layer (drawn after the menus) and the HUD update runs in the pause menu. The game's stopping-event test is true there too, which the mod's cutscene fact took for a cutscene; `storypanel::cutsceneFact` now excludes a plain pause (`photomode::pausedOnly`: no cutscene, loading, knot space, private room or death), so the held panel shows over the pause menu and the strip is hidden. The first live run with it showed the panel dimmed and under the menu's entries, so when the pause starts or ends, seen inside the HUD update (the mod's tick does not run while the menu is open; the log line is `STORYPANEL pause seen in the HUD update`), the panel is taken out of the draw list and added again (`Panel::replace`: a new add while the menu is open is what the probe's PostMenu step did), and held over the pause menu it sits lower (y 580) so it does not cover the menu's list. Each element is now made on layer 0 and moved to layer 1 (what the probe's PostMenu step did). If a live run still shows the panel dimmed under the menu, set `PanelOverMenu` to false in `mod/mod_runtime_hudtext.cpp`: the panel and the strip are then shown in play only. A log line `STORYPANEL facts ...` is written when the key or the pause changes.
+**Not over the pause menu.** Drawn on the HUD's second draw layer, the panel still came out dimmed and sliced under the pause menu's backdrop in every live try (added early, added again when the pause starts, made on layer 0 and moved to layer 1). So the strip and the panel are shown in play only: `storypanel::panelShown` is false while the pause menu is open (`Facts::paused`), as the strip's is. The log line `STORYPANEL facts ...` is written when the key or the pause changes.
 
 The game thread decides the rows (`mod_runtime_hudtext.cpp`, at most five times a second, at once when a fact changes) and
 hands them over; the elements are only touched inside the HUD update, through the probe's hook on the info log's pre-update
@@ -101,7 +100,7 @@ One copy of the game is enough: the display reads the mod's group story state, a
      one and does not run in a replay).
    - 60 to 80 s (`early_permit`): `The group agreed: confirm at the terminal again`, the button glyph, `100 s`.
    - after 80 s (`solo_no_order`): no strip; held F4 shows `No shared story order.`
-4. Also check: F4 held with the pause menu open (the panel stays), a cutscene or loading screen (nothing drawn), photo mode,
+4. Also check: F4 held with the pause menu open (nothing drawn), a cutscene or loading screen (nothing drawn), photo mode,
    the strip's position against the order tracker with three to-dos, and a name with `<` in it (shown as typed).
    `mod_status` `story_panel` lists the rows the mod set and `taps` (HUD updates seen); a screenshot should show the same
    text in the game's font.
