@@ -13,7 +13,7 @@ namespace mod_runtime {
 #ifdef COOP_RELEASE
         release=true;
 #endif
-        if(const char* why=wl::refusal(config.puppetProbe&&!cargoCommand.empty(),release)){note((std::string("WCARGO refused: ")+why+"\n").c_str());return;}
+        if(const char* why=wl::refusal(config.puppetProbe&&!cargoCommand.empty(),release);*why){note((std::string("WCARGO refused: ")+why+"\n").c_str());return;}
         if(!sampler){note("WCARGO refused: no game memory\n");return;}
         const wl::Log log=[this](const std::string& line){note(line.c_str());};
         uint64_t manager=0;if(cargoManagerSlot)sampler->read(cargoManagerSlot,&manager,8);
