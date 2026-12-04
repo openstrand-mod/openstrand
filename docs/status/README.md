@@ -16,7 +16,7 @@ them; never edit those four by hand.
 
 | File | Renders | Holds |
 |---|---|---|
-| `features.toml` | STATUS.md, docs/TASKS.md | Every feature: part, area, status, last live check, record, next step, task, test |
+| `features.toml` | STATUS.md, docs/TASKS.md | Every feature: part, area, status, group, last live check, record, next step, task, test |
 | `entities.toml` | `entities.md` | The Strandbox entity grid: what Strandbox can do with each kind of thing |
 | `story.toml` | `story.md` | The story grid: each piece of the story in the shared and side-by-side variants |
 | `STATUS.head.md.in`, `STATUS.tail.md.in` | STATUS.md | The prose before the tables (target, status terms, parts) and after them (known gaps) |
@@ -45,7 +45,8 @@ The validator refuses, and writes nothing, when:
 - a date is not ISO (`YYYY-MM-DD`) or not a real date;
 - a `record` or `ref` names a file that does not exist, or a Markdown anchor that is not a heading or `<a id>` of
   that file (the link check of [STYLE.md](../STYLE.md#checklist));
-- a feature's status, `verified` and `next` contradict each other (below);
+- a feature's status, `verified` and `next` contradict each other (below), or `legacy`, `focus` or `priority` are
+  misused;
 - a generated file would have a broken link or two anchors alike.
 
 ## features.toml
@@ -63,9 +64,9 @@ id = "meeting"
 title = "Meeting other players"
 
 [[anchor]]              # an anchor of an earlier STATUS.md section, kept so old links still land
-id = "two-player-link-legacy"
-part = "story"
-area = "session"        # optional: the area section it lands on, else the part
+id = "orders-races-and-jobs"
+part = "post-story"
+area = "jobs"           # optional: the area it lands on, else the part
 
 [[feature]]
 id = "others"                    # unique kebab-case slug; also the anchor of the feature's STATUS.md row
@@ -83,6 +84,9 @@ next = "live-test"               # live-test | build | research | design | polis
 task = "One sentence: what exactly a contributor or tester does next."
 test = "Setup: ... Do: ... Expect: ..."   # tester steps in player terms
 needs = "two-pcs"                # game | two-pcs | none
+legacy = true                    # optional, only ever true: the two-player direct lobby and what only it uses
+focus = false                    # optional, only ever false: outside this release's testing focus (story co-op)
+priority = 3                     # optional: orders the New - please test group, lowest first
 ```
 
 | Field | Rule |
@@ -96,7 +100,22 @@ needs = "two-pcs"                # game | two-pcs | none
 | `test` | Required for `live-test`. Steps a tester can follow: launcher settings and keys in bold as shown. |
 | `needs` | Required unless `next = "none"`. **game**: one copy of the game; **two-pcs**: two players, each in their own game; **none**: no game. |
 
-Inside a part, features appear by area, then in file order.
+| `legacy` | `true` for a kept, not developed feature (the two-player lobby). Any status; `next` is `none` or `live-test`. Not with `focus`. |
+| `focus` | `false` for a feature outside the testing focus (Strandbox, jobs, routes, hostile mode, convoys, boss replays, public servers, voice, lab tools). Leave it out for a story co-op feature. |
+| `priority` | A positive integer; only for features of the New group. Lowest first; features without one follow. |
+
+**Groups.** STATUS.md and docs/TASKS.md show four groups, in this order; each feature is in exactly one:
+
+| Group | Which features |
+|---|---|
+| New — please test | not legacy, not `focus = false`, status Experimental or In development, `next = "live-test"` |
+| Working | not legacy, status Supported (any `focus`), or Experimental with nothing to test |
+| In development — not ready for testing | status Planned, or `focus = false`, or In development without a live test next |
+| Legacy (kept, not developed) | `legacy = true` |
+
+Inside a group, features appear by part, then area, then in file order; New appears by `priority` first. Each row
+keeps an anchor of its id, and the first row of a part or area carries the anchor of the old section
+(`#both-world`, `#story-mode`).
 
 ## entities.toml
 

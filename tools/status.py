@@ -46,7 +46,21 @@ KINDS = ['order', 'mission', 'boss', 'cutscene', 'area', 'system']
 STORY_COLUMNS = [('shared', 'Shared story'), ('side_by_side', 'Side by side')]
 
 FEATURE_FIELDS = {'id', 'name', 'pillar', 'variant', 'area', 'keys', 'rules', 'status', 'status_note', 'verified',
-                  'record', 'next', 'task', 'test', 'needs'}
+                  'record', 'next', 'task', 'test', 'needs', 'legacy', 'focus', 'priority'}
+# The groups STATUS.md and TASKS.md show, in order: key, title, one line under the heading.
+GROUPS = [
+    ('new', 'New — please test',
+     'Story co-op features built and not yet verified, or verified once and wanting more runs: this release\'s testing '
+     'focus. Most important first.'),
+    ('working', 'Working',
+     'Verified in the real game and part of the normal setup, or verified and needing no further test.'),
+    ('dev', 'In development — not ready for testing',
+     'Built or planned, outside this release\'s testing focus (story co-op). Kept; do not report these as bugs yet.'),
+    ('legacy', 'Legacy (kept, not developed)',
+     'The two-player direct lobby and what only it uses. Kept working; no new work.'),
+]
+GROUP_TITLES = {k: t for k, t, _ in GROUPS}
+PART_SHORT = {'story': 'Story', 'post-story': 'Post-story', 'both': 'Both', 'foundation': 'Foundation'}
 ENTITY_FIELDS = {'id', 'name', 'category', 'verified', 'record', 'notes', 'task', 'cells'}
 PIECE_FIELDS = {'id', 'episode', 'kind', 'name', 'shared', 'side_by_side', 'notes', 'record', 'task'}
 CELL_FIELDS = {'state', 'ref', 'note'}
@@ -437,6 +451,22 @@ def validate_features(data, links):
             if 'needs' in f and f['needs'] not in NEEDS:
                 errors.append(f'{w}: needs must be one of {list(NEEDS)}')
         _str(errors, w, f, 'test', required=nxt == 'live-test')
+        for key in ('legacy', 'focus'):
+            if key in f and not isinstance(f[key], bool):
+                errors.append(f'{w}: {key} must be true or false')
+        if f.get('legacy') is False:
+            errors.append(f'{w}: legacy is only ever true; leave it out')
+        if f.get('focus') is True:
+            errors.append(f'{w}: focus is only ever false (not ready for testing); leave it out')
+        if f.get('legacy') is True and f.get('focus') is False:
+            errors.append(f'{w}: a legacy feature is already out of the testing focus; drop focus')
+        if f.get('legacy') is True and nxt not in (None, 'none', 'live-test'):
+            errors.append(f'{w}: a legacy feature is not developed, so next is none or live-test, not {nxt}')
+        if 'priority' in f:
+            if isinstance(f['priority'], bool) or not isinstance(f['priority'], int) or f['priority'] < 1:
+                errors.append(f'{w}: priority must be a positive integer')
+            elif group_of(f) != 'new':
+                errors.append(f'{w}: priority only orders the New — please test group')
     return errors
 
 
@@ -537,6 +567,37 @@ def validate_story(data, links):
 
 # --------------------------------------------------------------------------------------------------- rendering
 
+def group_of(f):
+    """new | working | dev | legacy. Legacy is the field; Planned and focus = false are not ready for testing;
+    Supported is working; Experimental and In development with a live test next want testers; the rest is dev."""
+    if f.get('legacy'):
+        return 'legacy'
+    if f['status'] == 'Planned':
+        return 'dev'
+    if f['status'] == 'Supported':
+        return 'working'
+    if f.get('focus') is False:
+        return 'dev'
+    if f.get('next') == 'live-test':
+        return 'new'
+    return 'working' if f['status'] == 'Experimental' else 'dev'
+
+
+def grouped(data):
+    """[(key, title, intro, features)] in GROUPS order. A group lists features by part, then area, then file order;
+    New lists them by priority (lowest first, none last), then that order."""
+    part_index = {p['id']: i for i, p in enumerate(data['part'])}
+    area_index = {a['id']: i for i, a in enumerate(data['area'])}
+    out = []
+    for key, title, intro in GROUPS:
+        fs = [f for f in data['feature'] if group_of(f) == key]
+        fs.sort(key=lambda f: (part_index[f['pillar']], area_index[f['area']]))  # stable: file order inside
+        if key == 'new':
+            fs.sort(key=lambda f: f.get('priority', 10**6))
+        out.append((key, title, intro, fs))
+    return out
+
+
 def template(root, name):
     return (Path(root)/DATA/name).read_text(encoding='utf-8').rstrip('\n') + '\n'
 
@@ -601,19 +662,6 @@ def variant_text(f):
     return ', '.join(v) if v else '—'
 
 
-def ordered(data):
-    """Features grouped by part, then area, in the order the parts and areas are declared."""
-    out = []
-    for part in data['part']:
-        groups = []
-        for area in data['area']:
-            fs = [f for f in data['feature'] if f['pillar'] == part['id'] and f['area'] == area['id']]
-            if fs:
-                groups.append((area, fs))
-        out.append((part, groups))
-    return out
-
-
 def count_table(rows, columns, first, total_label='All'):
     """rows: [(label, {column: n})]."""
     head = f'| {first} | ' + ' | '.join(columns) + ' | All |'
@@ -630,47 +678,48 @@ def count_table(rows, columns, first, total_label='All'):
 
 def render_status(root, data):
     out = STATUS_MD
-    groups = ordered(data)
-    legacy = {}
+    groups = grouped(data)
     parts = {p['id']: p for p in data['part']}
+    old = {}
     for a in data.get('anchor', []):
-        legacy.setdefault(section_id(parts[a['part']], a.get('area')), []).append(a['id'])
+        old.setdefault(section_id(parts[a['part']], a.get('area')), []).append(a['id'])
     lines = [GENERATED_MARK, '', template(root, 'STATUS.head.md.in').rstrip('\n'), '', '## Summary', '']
     rows = []
-    for part, gs in groups:
+    for key, title, _, fs in groups:
         counts = {}
-        for _, fs in gs:
-            for f in fs:
-                counts[f['status']] = counts.get(f['status'], 0) + 1
-        rows.append((f'[{part["title"]}](#{section_id(part)})', counts))
-    lines += count_table(rows, STATUSES, 'Part')
+        for f in fs:
+            counts[f['status']] = counts.get(f['status'], 0) + 1
+        rows.append((f'[{title}](#{slug(title)})', counts))
+    lines += count_table(rows, STATUSES, 'Group')
     lines += ['', f'Open work for contributors and testers: [docs/TASKS.md]({rel_link(TASKS_MD, out)}).',
               f'Grids: [Strandbox entities]({rel_link(ENTITIES_MD, out)}), [story]({rel_link(STORY_MD, out)}).', '']
-    for part, gs in groups:
-        lines.append(f'- [{part["title"]}](#{section_id(part)})')
-        for area, _ in gs:
-            lines.append(f'  - [{area["title"]}](#{section_id(part, area["id"])})')
+    for _, title, _, _ in groups:
+        lines.append(f'- [{title}](#{slug(title)})')
+    lines.append('- [Removed in 0.3.5](#removed-in-035)')
     lines.append('- [Known gaps](#known-gaps)')
-    for part, gs in groups:
-        lines += ['', *[f'<a id="{a}"></a>' for a in legacy.get(section_id(part), [])],
-                  f'## {part["title"]}', '', part['intro']]
-        story = part['id'] == 'story'
-        for area, fs in gs:
-            sid = section_id(part, area['id'])
-            lines += ['', *[f'<a id="{a}"></a>' for a in legacy.get(sid, [])], f'<a id="{sid}"></a>',
-                      f'### {area["title"]}', '']
-            if story:
-                lines += ['| Feature | Variant | Status | Verified live | Record |', '|---|---|---|---|---|']
-            else:
-                lines += ['| Feature | Status | Verified live | Record |', '|---|---|---|---|']
-            for f in fs:
-                cells = [f'<a id="{f["id"]}"></a>{feature_title(f)}']
-                if story:
-                    cells.append(variant_text(f))
-                cells += [status_text(f), verified_text(f.get('verified')), record_cell(f.get('record'), out)]
-                lines.append('| ' + ' | '.join(cells) + ' |')
+    seen = set()   # the part and area anchors of earlier versions of this page land on the first row that has them
+    for key, title, intro, fs in groups:
+        lines += ['', f'## {title}', '', intro, '']
+        if not fs:
+            lines.append('None.')
+            continue
+        lines += ['| Feature | Part | Status | Verified live | Record |', '|---|---|---|---|---|']
+        for f in fs:
+            part = parts[f['pillar']]
+            tags = []
+            for sid in (section_id(part), section_id(part, f['area'])):
+                if sid not in seen:
+                    seen.add(sid)
+                    tags += [f'<a id="{sid}"></a>'] + [f'<a id="{x}"></a>' for x in old.get(sid, [])]
+            variant = f' ({variant_text(f)})' if f.get('variant') and part['id'] == 'story' else ''
+            cells = [f'<a id="{f["id"]}"></a>{feature_title(f)}', ''.join(tags) + PART_SHORT[part['id']] + variant,
+                     status_text(f), verified_text(f.get('verified')), record_cell(f.get('record'), out)]
+            lines.append('| ' + ' | '.join(cells) + ' |')
     lines += ['', template(root, 'STATUS.tail.md.in').rstrip('\n')]
     return '\n'.join(lines) + '\n'
+
+
+DEV_NEXT_TITLES = dict(NEXT_TITLES, **{'live-test': 'Live checks later'})
 
 
 def render_tasks(root, data):
@@ -682,27 +731,28 @@ def render_tasks(root, data):
         contributing = 'CONTRIBUTING.md (not written yet)'
     head = head.replace('@CONTRIBUTING@', contributing)
     lines = [GENERATED_MARK, '', head.rstrip('\n'), '']
-    groups = ordered(data)
+    groups = grouped(data)
     nexts = [n for n in NEXTS if n != 'none']
+    titles = {key: (DEV_NEXT_TITLES if key == 'dev' else NEXT_TITLES) for key, _, _, _ in groups}
     rows = []
-    for part, gs in groups:
+    for key, title, _, fs in groups:
         counts = {}
-        for _, fs in gs:
-            for f in fs:
-                if f['next'] != 'none':
-                    counts[NEXT_TITLES[f['next']]] = counts.get(NEXT_TITLES[f['next']], 0) + 1
-        rows.append((f'[{part["title"]}](#{section_id(part)})', counts))
-    lines += count_table(rows, [NEXT_TITLES[n] for n in nexts], 'Part')
-    for part, gs in groups:
-        fs = [f for _, group in gs for f in group]
-        lines += ['', f'## {part["title"]}']
+        for f in fs:
+            if f['next'] != 'none':
+                counts[NEXT_TITLES[f['next']]] = counts.get(NEXT_TITLES[f['next']], 0) + 1
+        rows.append((f'[{title}](#{slug(title)})', counts))
+    lines += count_table(rows, [NEXT_TITLES[n] for n in nexts], 'Group')
+    for key, title, _, fs in groups:
+        lines += ['', f'## {title}']
+        if key == 'dev':
+            lines += ['', 'Not ready for testing: contributors only. The tests are listed in features.toml, not here.']
         if not any(f['next'] != 'none' for f in fs):
             lines += ['', 'No open tasks.']
         for n in nexts:
             todo = [f for f in fs if f['next'] == n]
             if not todo:
                 continue
-            lines += ['', f'<a id="{section_id(part, n)}"></a>', f'### {NEXT_TITLES[n]}', '']
+            lines += ['', f'<a id="{key}-{n}"></a>', f'### {titles[key][n]}', '']
             for f in todo:
                 links = [f'[status]({rel_link(STATUS_MD + "#" + f["id"], out)})']
                 if f.get('record'):
@@ -711,7 +761,7 @@ def render_tasks(root, data):
                 lines.append(f'- **{feature_title(f)}** (id `{f["id"]}`){variant}: {status_text(f)}; needs {NEEDS[f["needs"]]}. '
                              + ' · '.join(links))
                 lines.append(f'  - Task: {f["task"]}')
-                if f.get('test'):
+                if f.get('test') and key != 'dev':
                     lines.append(f'  - Test: {f["test"]}')
     return '\n'.join(lines) + '\n'
 

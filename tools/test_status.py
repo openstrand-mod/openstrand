@@ -64,6 +64,7 @@ pillar = "story"
 variant = ["shared"]
 area = "meeting"
 keys = ["partner_gear"]
+legacy = true
 status = "Supported"
 verified = "2026-11-08"
 record = "docs/VERIFICATION.md#a-section"
@@ -84,6 +85,29 @@ next = "live-test"
 task = "Meet a player from another home."
 test = "Setup: two PCs. Do: **Join group**. Expect: you see each other."
 needs = "two-pcs"
+''',
+    'chat': '''
+[[feature]]
+id = "chat"
+name = "Text chat"
+pillar = "both"
+area = "meeting"
+status = "Supported"
+verified = "2026-11-19"
+next = "none"
+''',
+    'second': '''
+[[feature]]
+id = "second"
+name = "A second feature to test"
+pillar = "both"
+area = "meeting"
+priority = 1
+status = "In development"
+next = "live-test"
+task = "Try it."
+test = "Setup: x. Do: y. Expect: z."
+needs = "game"
 ''',
     'job-cargo': '''
 [[feature]]
@@ -218,7 +242,9 @@ class StatusTest(unittest.TestCase):
     def test_real_data_covers_every_part(self):
         data = status.load_toml(ROOT/'docs/status/features.toml')
         self.assertEqual({f['pillar'] for f in data['feature']}, {'story', 'post-story', 'both', 'foundation'})
-        self.assertNotIn('Legacy', {f['status'] for f in data['feature']})
+        self.assertNotIn('Legacy', {f['status'] for f in data['feature']})  # legacy is a field, not a status
+        groups = {status.group_of(f) for f in data['feature']}
+        self.assertEqual(groups, {'new', 'working', 'dev', 'legacy'})
 
     # ------------------------------------------------------------------------------------------------- rendering
 
@@ -227,21 +253,32 @@ class StatusTest(unittest.TestCase):
         self.assertEqual(errors, [])
         st = outputs['STATUS.md']
         self.assertTrue(st.startswith(status.GENERATED_MARK))
-        self.assertIn('| [Story mode](#story-mode) | 1 | 0 | 0 | 0 | 1 |', st)
-        self.assertIn('| All | 1 | 1 | 1 | 1 | 4 |', st)
-        self.assertIn('<a id="two-player-link-legacy"></a>\n## Story mode', st)
-        self.assertIn("| <a id=\"partner-gear\"></a>The partner's gear (`partner_gear`) | shared | Supported | "
-                      '2026-11-08 | [record](docs/VERIFICATION.md#a-section) |', st)
-        self.assertIn('Other players near you (`others`; rule `map`) | Experimental | Partly, 2026-11-18 |', st)
+        self.assertIn('| [New — please test](#new--please-test) | 0 | 1 | 1 | 0 | 2 |', st)
+        self.assertIn('| [Working](#working) | 1 | 0 | 0 | 0 | 1 |', st)
+        self.assertIn('| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 0 | 1 | 1 | 2 |', st)
+        self.assertIn('| [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |', st)
+        self.assertIn('| All | 2 | 1 | 2 | 1 | 6 |', st)
+        self.assertLess(st.index('## New — please test'), st.index('## Working'))
+        self.assertLess(st.index('## Working'), st.index('## In development'))
+        self.assertLess(st.index('## In development'), st.index('## Legacy'))
+        self.assertLess(st.index('A second feature'), st.index('Other players near you'))  # priority first
+        self.assertIn('<a id="two-player-link-legacy"></a>', st)
+        self.assertIn("| <a id=\"partner-gear\"></a>The partner's gear (`partner_gear`) | ", st)
+        self.assertIn('Other players near you (`others`; rule `map`) | ', st)
+        self.assertIn('| Experimental | Partly, 2026-11-18 |', st)
         self.assertIn('[record](docs/VERIFICATION.md#anchored)', st)
-        self.assertIn('| <a id="setup"></a>Setup | In development | — | — |', st)
+        self.assertIn('| <a id="setup"></a>Setup | ', st)
+        self.assertIn('Foundation | In development | — | — |', st)
         self.assertIn('## Known gaps', st)
         tasks = outputs['docs/TASKS.md']
         self.assertIn('needs two PCs. [status](../STATUS.md#others) · [record](VERIFICATION.md#a-section)', tasks)
         self.assertIn('  - Test: Setup: two PCs.', tasks)
         self.assertIn('  - Task: Find the "wording".', tasks)
         self.assertNotIn('partner-gear', tasks)  # next = none: no task
-        self.assertLess(tasks.index('### Live tests wanted'), tasks.index('## Foundation'))
+        self.assertLess(tasks.index('### Live tests wanted'), tasks.index('## Working'))
+        self.assertLess(tasks.index('id `others`'), tasks.index('## In development'))
+        self.assertIn('### Research', tasks.split('## In development')[1])
+        self.assertNotIn('  - Test: Setup: two PCs.', tasks.split('## In development')[1])
         self.assertIn('[CONTRIBUTING.md](../CONTRIBUTING.md)', tasks)
         (self.tree.root/'CONTRIBUTING.md').unlink()
         outputs, errors = self.tree.build()
@@ -312,13 +349,21 @@ class StatusTest(unittest.TestCase):
             (FEATURES['partner-gear'].replace('pillar = "story"', 'pillar = "lobby"'), 'pillar must be one of'),
             (FEATURES['others'].replace('id = "others"', 'id = "Others"'), 'kebab-case'),
             (FEATURES['others'].replace('next = ', 'colour = "red"\nnext = '), 'unknown fields'),
+            (FEATURES['partner-gear'].replace('legacy = true', 'legacy = false'), 'legacy is only ever true'),
+            (FEATURES['partner-gear'].replace('legacy = true', 'legacy = "yes"'), 'legacy must be true or false'),
+            (FEATURES['others'].replace('area = "meeting"', 'area = "meeting"\nfocus = true'), 'focus is only ever false'),
+            (FEATURES['partner-gear'].replace('legacy = true', 'legacy = true\nfocus = false'), 'already out of the testing focus'),
+            (FEATURES['partner-gear'].replace('next = "none"', 'next = "build"\ntask = "x"\nneeds = "game"'),
+             'a legacy feature is not developed'),
+            (FEATURES['chat'].replace('area = "meeting"', 'area = "meeting"\npriority = 2'), 'priority only orders'),
+            (FEATURES['second'].replace('priority = 1', 'priority = 0'), 'priority must be a positive integer'),
         ]
         for text, fragment in cases:
             with self.subTest(fragment=fragment):
                 self.assertFails('docs/status/features.toml', features_text(**{text.split('"')[1]: text}), fragment)
 
     def test_feature_id_equal_to_a_heading(self):
-        bad = FEATURES['job-cargo'].replace('id = "job-cargo"', 'id = "jobs"')
+        bad = FEATURES['job-cargo'].replace('id = "job-cargo"', 'id = "working"')
         self.assertFails('docs/status/features.toml', features_text(**{'job-cargo': bad}), 'also a heading')
 
     def test_broken_link_in_a_template(self):
