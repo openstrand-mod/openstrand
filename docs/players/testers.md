@@ -104,7 +104,8 @@ under **Live tests wanted** the steps and the expected result.
   features that already pass; a run on another PC or in another home is still useful. **In development — not ready for
   testing** (Strandbox, jobs, challenges and routes, hostile mode, convoys, boss replays, voice, public servers and the
   directory) is not for testers yet: do not report these as bugs. **Legacy** is the two-player lobby. Terms:
-  [GLOSSARY.md](../GLOSSARY.md#the-two-parts).
+  [GLOSSARY.md](../GLOSSARY.md#the-two-parts). The features of **New — please test** are on by default; the first start of a
+  new version turns on any your launcher had off and says which, so there is nothing to switch on before a test.
 - **By what you have.** **One copy of the game:** you alone. **Two PCs:** two players, each in their own game, on
   one home network or in different homes. **No game:** reading, research and design, and the tasks of
   [CONTRIBUTING.md](../../CONTRIBUTING.md).
