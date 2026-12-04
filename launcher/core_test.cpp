@@ -693,6 +693,7 @@ int main(int argc,char** argv) {
             {"lost_cargo_notices",&mod::Config::lostCargoNotices,true,false,&GroupChoices_::lostCargoNotices},
             {"group_materials",&mod::Config::groupMaterials,true,false,&GroupChoices_::groupMaterials},
             {"group_signs",&mod::Config::groupSigns,true,false,&GroupChoices_::groupSigns},
+            {"story_panel",&mod::Config::storyPanel,false,false,&GroupChoices_::storyPanel},
             {"group_rescue",&mod::Config::groupRescue,false,true,&GroupChoices_::groupRescue},
             {"group_signals",&mod::Config::groupSignals,false,true,&GroupChoices_::groupSignals},
             {"group_shout",&mod::Config::groupShout,false,true,&GroupChoices_::groupShout}};
@@ -816,7 +817,7 @@ int main(int argc,char** argv) {
              check(c.spectate&&c.storyBosses&&c.groupSignals&&!c.groupScan&&!c.groupReplays&&c.storyFinish=="host"&&c.cutsceneSkip=="all","the file now has them on; the choices between ways stay as they were");
              check(launcher::strand::iniGet(up.ini,"launcher",launcher::advice::DefaultsKey)==launcher::advice::DefaultsVersion&&launcher::strand::iniGet(up.ini,"launcher","quick_chat")=="1","the upgrade is recorded and quick chat is on");
              {auto ownIni=std::string("[launcher]\nplayer_id=12\nstory_finish=each\nspectate=0\ngroup_bosses=0\nquick_chat=0\ngroup_signals=0\ngroup_load=0\ngroup_enemy_positions=0\n");
-              for(auto& e:launcher::extras()){std::string k=e.key;if(k!="group_materials"&&k!="group_signs")ownIni=launcher::strand::iniSet(ownIni,"launcher",k,"0");}
+              for(auto& e:launcher::extras()){std::string k=e.key;if(k!="group_materials"&&k!="group_signs"&&k!="story_panel")ownIni=launcher::strand::iniSet(ownIni,"launcher",k,"0");}
               auto kept=launcher::advice::upgradeDefaults(ownIni);
               check(kept.turnedOn.empty()&&!launcher::groupChoicesFromIni(kept.ini).groupSignals&&launcher::strand::iniGet(kept.ini,"launcher",launcher::advice::DefaultsKey)==launcher::advice::DefaultsVersion,"a player on Own pace keeps the features off, and the upgrade is recorded");}
              auto again=launcher::advice::upgradeDefaults(up.ini);check(again.turnedOn.empty()&&again.ini==up.ini,"a second start changes nothing");
@@ -833,7 +834,7 @@ int main(int argc,char** argv) {
         // written only where the mod's own parser accepts it, so a session never fails to start because of a choice.
         using launcher::Group;using launcher::GroupChoices;
         auto cfgOk=[&](const launcher::Session& x){try{return launcher::config(x);}catch(const std::exception& e){check(false,std::string("a key choice never makes a config the mod refuses: ")+e.what());}return std::string();};
-        check(launcher::extras().size()==24,"twenty-four features have a box");
+        check(launcher::extras().size()==25,"twenty-five features have a box");
         {std::set<std::string> seen;for(auto& e:launcher::extras())check(seen.insert(e.key).second&&(GroupChoices{}.*e.field)==e.on,std::string("one entry each, at its default: ")+e.key);}
         // what each feature needs, written out here independently of the code under test
         auto expected=[&](const std::string& key,bool token,bool handover,bool buildReceived,const GroupChoices& c){
@@ -845,7 +846,7 @@ int main(int argc,char** argv) {
             if(key=="fight_handoff")return c.hostFights||c.joinFights;
             return true;};   // the others need only other players shown (set), gestures nothing
         auto mod_has=[&](const mod::Config& m,const std::string& key){
-            const std::map<std::string,bool> fields={{"group_markers",m.groupMarkers},{"rider_pose",m.riderPose},{"vehicle_push",m.vehiclePush},{"group_signals",m.groupSignals},{"group_shout",m.groupShout},{"group_rescue",m.groupRescue},{"lost_cargo_notices",m.lostCargoNotices},{"group_materials",m.groupMaterials},{"group_signs",m.groupSigns},{"gestures",m.gestures},
+            const std::map<std::string,bool> fields={{"group_markers",m.groupMarkers},{"rider_pose",m.riderPose},{"vehicle_push",m.vehiclePush},{"group_signals",m.groupSignals},{"group_shout",m.groupShout},{"group_rescue",m.groupRescue},{"lost_cargo_notices",m.lostCargoNotices},{"group_materials",m.groupMaterials},{"group_signs",m.groupSigns},{"story_panel",m.storyPanel},{"gestures",m.gestures},
                 {"group_load",m.groupLoad},{"parked_vehicles",m.parkedVehicles},{"group_voidouts",m.groupVoidouts},{"group_replays",m.groupReplays},{"group_boss_replays",m.groupBossReplays},
                 {"group_footpaths",m.groupFootpaths},{"group_wear",m.groupWear},{"group_ziplines",m.groupZiplines},{"group_board",m.groupBoard},{"group_pull_free",m.groupPullFree},{"group_scan",m.groupScan},
                 {"group_roster",m.groupRoster},{"group_carry",m.groupCarry},{"fight_handoff",m.fightHandoff}};

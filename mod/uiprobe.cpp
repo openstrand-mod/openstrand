@@ -1116,14 +1116,19 @@ namespace {
 namespace hk {
 std::mutex code;const discovery::Sampler* s=nullptr;uint64_t base=0;
 std::atomic<Hud*> hud{nullptr};bool hudIn=false;
+std::atomic<HudTap> tap{nullptr};std::atomic<void*> tapCtx{nullptr};
 std::atomic<Dialog*> dialog{nullptr};bool decideIn=false,fillIn=false;
 }
 void writeCode(uint64_t at,const void* p,size_t n){
     DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(at),n,PAGE_READWRITE,&old))throw std::runtime_error("the slot cannot be written");
     std::memcpy(reinterpret_cast<void*>(at),p,n);VirtualProtect(reinterpret_cast<void*>(at),n,old,&ignored);}
 uint64_t slotValue(uint64_t at){uint64_t v=0;std::memcpy(&v,reinterpret_cast<const void*>(at),8);return v;}
+void tapUpdate(uint64_t logic);
 void preUpdate(uint64_t logic,uint64_t){
+    tapUpdate(logic);
     try{if(auto* h=hk::hud.load(std::memory_order_acquire))h->hook(*hk::s,hk::base,logic,double(GetTickCount64())/1000.0,uint32_t(GetCurrentThreadId()));}catch(...){}}
+void tapUpdate(uint64_t logic){
+    try{if(const HudTap t=hk::tap.load(std::memory_order_acquire))t(hk::tapCtx.load(std::memory_order_acquire),logic);}catch(...){}}
 using TextHolder=uint64_t;
 void dsFill(uint64_t ds){
     const uint64_t b=hk::base;
@@ -1184,11 +1189,31 @@ bool shutdown(){
         if(hk::hudIn&&hk::base){const uint64_t slot=hk::base+InfoLogVtable+PreUpdateSlot;
             if(slotValue(slot)==reinterpret_cast<uint64_t>(&preUpdate)){const uint64_t v=hk::base+PreUpdateOriginal;writeCode(slot,&v,8);}
             hk::hudIn=false;any=true;}
-        hk::hud.store(nullptr);
+        hk::tap.store(nullptr);hk::hud.store(nullptr);
         any=restoreDialogSlots()||any;
     }catch(...){}
     if(any)Sleep(50);   // a HUD job or menu update still inside a hook returns through this module
     return any;
+#endif
+}
+std::string hudTapOn(const discovery::Sampler& s,HudTap fn,void* ctx){
+#ifndef _WIN32
+    (void)s;(void)fn;(void)ctx;return "the HUD tap needs Windows";
+#else
+    std::lock_guard<std::mutex> g(hk::code);
+    const uint64_t b=s.base;const uint64_t slot=b+InfoLogVtable+PreUpdateSlot,mine=reinterpret_cast<uint64_t>(&preUpdate);
+    uint64_t cur=0,update=0;if(!s.read(slot,&cur,8)||!s.read(b+InfoLogVtable+0x58,&update,8))return "the info log's vtable does not read";
+    if(update!=b+0x307a920)return "the info log's vtable is not the expected one";
+    hk::s=&s;hk::base=b;
+    if(cur!=mine){
+        if(cur!=b+PreUpdateOriginal)return "the pre-update slot holds "+hex(cur)+", not the game's";
+        try{writeCode(slot,&mine,8);}catch(const std::exception& e){return e.what();}}
+    hk::hudIn=true;hk::tapCtx.store(ctx,std::memory_order_release);hk::tap.store(fn,std::memory_order_release);return "";
+#endif
+}
+void hudTapOff(){
+#ifdef _WIN32
+    hk::tap.store(nullptr,std::memory_order_release);
 #endif
 }
 Native native(const discovery::Sampler& s){

@@ -420,4 +420,10 @@ private:
 };
 // Puts the HUD update hook's slot and the dialogue's slots back (module unload); true when one was in.
 bool shutdown();
+// The production tap on the same HUD update (hudtext's glue, mod_runtime_hudtext.cpp): fn(ctx, logic) runs inside every HUD update
+// (the info log's pre-update, logic is its DSUIInfoLogHUDLogic: +0x18 the canvas, +0x08 its resource). The slot is put in once, by
+// this call or by the probe, whichever is first; hudTapOff stops the calls (the slot stays until shutdown()). "" or why not.
+using HudTap=void(*)(void* ctx,uint64_t logic);
+std::string hudTapOn(const discovery::Sampler&,HudTap fn,void* ctx);
+void hudTapOff();
 }

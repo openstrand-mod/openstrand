@@ -48,6 +48,8 @@ SRC += promptlab.cpp hudrow.cpp handprompt.cpp
 HEADERS += promptlab.h hudrow.h handprompt.h
 SRC += uiprobe.cpp
 HEADERS += uiprobe.h
+SRC += hudtext.cpp storypanel.cpp mod_runtime_hudtext.cpp
+HEADERS += hudtext.h storypanel.h
 EARLY_SRC = earlyfinish_test.cpp earlyfinish.cpp handin_gate.cpp
 EARLY_MUTANTS = EARLY_CAPTION EARLY_SUBSET EARLY_STORED EARLY_ARRIVED EARLY_UNKNOWN EARLY_STALE EARLY_REFUSED EARLY_NEEDED EARLY_WITHDRAW EARLY_SPAM EARLY_NONCE EARLY_PARTIAL EARLY_SCOPE EARLY_ALONE EARLY_TOKEN_EXPIRES EARLY_CONSUME EARLY_EPOCH EARLY_OWN EARLY_MALFORMED EARLY_REORDER_ASK EARLY_LONGER EARLY_REORDER_VOTE EARLY_ASK_LEASE EARLY_STRANGER EARLY_ONE_ANSWER EARLY_HOLD_EDGE EARLY_HOLD EARLY_VOTE_TARGET EARLY_VOTE_NONCE EARLY_RULE_CHANGE EARLY_ENDED EARLY_TOKEN_ENDED EARLY_TIMEOUT EARLY_SETTLE EARLY_IDLE EARLY_AGREE EARLY_REPEAT
 build/earlyfinish-test: $(EARLY_SRC) earlyfinish.h handin_gate.h groupevents.h orders.h ../world/storycases.h | build
@@ -287,6 +289,17 @@ build/fake-storystate-frozen.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYSTATE_FROZEN -fPIC -shared $(SRC) -o $@
 build/fake-storystate-own-twice.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYSTATE_OWN_TWICE -fPIC -shared $(SRC) -o $@
+# The group story display (test_storypanel_group.py must fail on each): text set at every HUD update, hidden rows never hidden, the
+# panel shown in a cutscene, the strip shown under the held panel.
+STORYPANEL_FAKES = $(addprefix build/fake-storypanel-,diff.so hide.so facts.so strip-held.so)
+build/fake-storypanel-diff.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_HUDTEXT_DIFF -fPIC -shared $(SRC) -o $@
+build/fake-storypanel-hide.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_HUDTEXT_HIDE -fPIC -shared $(SRC) -o $@
+build/fake-storypanel-facts.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYPANEL_FACTS -fPIC -shared $(SRC) -o $@
+build/fake-storypanel-strip-held.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYPANEL_STRIP_HELD -fPIC -shared $(SRC) -o $@
 # The case ledger's Delete actions dropped: the loser's and the giver's copies stay (test_cases_group.py must fail on it).
 build/fake-cases-no-delete.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_CASES_WIRE_NO_DELETE -fPIC -shared $(SRC) -o $@
@@ -441,6 +454,7 @@ host: identity build/mod.so build/mod-no-build.so build/mod-no-interpolation.so 
 TEST_INPUTS = build/fake-cases-truck-porter.so board-test build/fake-board-base.so footpaths-test route-test environment-test join-test vehicle-test game-thread-test discovery-test pose-test timing-test host build/fake.so build/fake-no-build.so build/fake-no-interpolation.so build/fake-group-sends.so build/fake-others-undressed.so build/fake-mark-group.so build/fake-pings-group.so build/fake-gestures-event.so build/fake-groupmarkers-stamped.so build/fake-signals-group.so build/fake-carry-group.so build/fake-carry-route.so build/fake-colours-lookup.so build/fake-roster-group.so build/fake-together-group.so build/fake-scan-group.so build/fake-handover-group.so build/fake-cases-no-delete.so build/fake-cases-reserve-near.so build/fake-cases-no-move.so build/fake-cases-no-life.so build/fake-cases-no-amount.so build/fake-vehicleload-group.so build/fake-vehicleload-precedence.so build/fake-signs-token.so build/fake-rescue-group.so build/fake-pull-free-group.so build/fake-route-axes.so build/fake-route-together.so build/fake-strand-once.so build/fake-strand-partner.so build/fake-strand-off.so build/fake-offer-lines.so build/fake-lost-first.so build/fake-supply-adds.so build/fake-death-pose-off.so build/fake-photo-hides.so build/fake-pause-flag.so build/fake-pause-cutscene.so build/fake-spectate-gone.so build/fake-spectate-keys.so build/fake-wear-threshold.so build/fake-groupmules-keep.so build/fake-worldmules-forget.so $(FIGHT_FAKES) $(STORYBOSS_FAKES) $(TESTMODE_FAKES) $(VEHICLE_FAKES) build/coop-swarm ../world/build/openstrand-server build/fake-cases-no-give.so build/fake-cases-no-lose.so build/fake-cases-no-arrive.so build/fake-cases-ground-life-up.so build/fake-cases-poke-ignored.so build/fake-cases-poke-not-sent.so
 TEST_INPUTS += $(PARTNER_EVENT_FAKES)
 TEST_INPUTS += $(STORYSTATE_FAKES)
+TEST_INPUTS += $(STORYPANEL_FAKES)
 .PHONY: unit-test
 unit-test: $(TEST_INPUTS)
 	./build/unit
@@ -452,7 +466,7 @@ unit-test: $(TEST_INPUTS)
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_OTHERS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-others && if ./build/unit-config-others >/dev/null 2>&1; then echo SURVIVED CONFIG_OTHERS; exit 1; else echo KILLED MUTANT_CONFIG_OTHERS; fi
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_RELAY_ADDRESS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-relay-address && if ./build/unit-config-relay-address >/dev/null 2>&1; then echo SURVIVED CONFIG_RELAY_ADDRESS; exit 1; else echo KILLED MUTANT_CONFIG_RELAY_ADDRESS; fi
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_RELAY_NEEDS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-relay-needs && if ./build/unit-config-relay-needs >/dev/null 2>&1; then echo SURVIVED CONFIG_RELAY_NEEDS; exit 1; else echo KILLED MUTANT_CONFIG_RELAY_NEEDS; fi
-	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_OTHERS_DEATH_POSE CONFIG_QUICK_CHAT CONFIG_GROUP_BOARD CONFIG_GROUP_CARRY CONFIG_PLAYER_COLOURS CONFIG_GROUP_VOIDOUTS CONFIG_TRAVEL CONFIG_SPECTATE CONFIG_GROUP_REPLAYS CONFIG_GROUP CONFIG_SERVER_ANY CONFIG_OTHERS_SHOW CONFIG_OTHERS_WEAPON CONFIG_RELAY_MODE CONFIG_SHOW_OTHERS CONFIG_STRAND CONFIG_FIGHTS CONFIG_FIGHT_HANDOFF CONFIG_GROUP_BOSSES CONFIG_GROUP_BOSS_REPLAYS CONFIG_RECEIVED CONFIG_OFFER CONFIG_ROUTE CONFIG_TEST_KEYS CONFIG_TEST_DEFAULTS CONFIG_TEST_NEEDS CONFIG_CASE_LEDGER_OFF CONFIG_CASE_LEDGER_KILL CONFIG_CASE_LEDGER_ANYWHERE CONFIG_CASE_LEDGER_REFUSE CONFIG_STORY_CASES_DEFAULT CONFIG_OTHERS_VEHICLES CONFIG_RIDER_POSE CONFIG_VEHICLE_PUSH CONFIG_OTHERS_CARTS CONFIG_GROUP_ENEMIES CONFIG_GROUP_ENEMY_POSITIONS CONFIG_GROUP_ENEMY_AUTHORITY CONFIG_GROUP_GAZER_AUTHORITY CONFIG_GROUP_ROADS CONFIG_GROUP_PINGS CONFIG_GESTURES CONFIG_GROUP_ZIPLINES CONFIG_PLAYER_STATS CONFIG_BUILD_SOCIAL CONFIG_GROUP_MARKERS CONFIG_GROUP_FOOTPATHS CONFIG_GROUP_SIGNALS CONFIG_GROUP_HANDOVER CONFIG_LOST_CARGO CONFIG_GROUP_MATERIALS CONFIG_GROUP_WEAR CONFIG_GROUP_ORDERS CONFIG_STORY_CASES $(STORYCASES_CONFIG_MUTANTS) CONFIG_SIGNS CONFIG_GROUP_RESCUE CONFIG_GROUP_PULL_FREE CONFIG_HANDOVER_KEY_SHARED CONFIG_ROUTE_TOGETHER CONFIG_GROUP_LOAD CONFIG_GROUP_SCAN CONFIG_PARKED_VEHICLES CONFIG_GROUP_TOGETHER CONFIG_GROUP_ROSTER CONFIG_FAST_TIMERS CONFIG_JOBS_DEFAULT_ON CONFIG_STRANDBOX_DEFAULT_ON CONFIG_STRANDBOX_KEY_DEFAULT CONFIG_HOSTILE_DEFAULT_ON CONFIG_LAB_GODMODE CONFIG_UDP_PORT && echo KILLED MUTANT_CONFIG_GROUP_ZIPLINES the config mutants
+	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_OTHERS_DEATH_POSE CONFIG_QUICK_CHAT CONFIG_GROUP_BOARD CONFIG_GROUP_CARRY CONFIG_PLAYER_COLOURS CONFIG_GROUP_VOIDOUTS CONFIG_TRAVEL CONFIG_SPECTATE CONFIG_GROUP_REPLAYS CONFIG_GROUP CONFIG_SERVER_ANY CONFIG_OTHERS_SHOW CONFIG_OTHERS_WEAPON CONFIG_RELAY_MODE CONFIG_SHOW_OTHERS CONFIG_STRAND CONFIG_FIGHTS CONFIG_FIGHT_HANDOFF CONFIG_GROUP_BOSSES CONFIG_GROUP_BOSS_REPLAYS CONFIG_RECEIVED CONFIG_OFFER CONFIG_ROUTE CONFIG_TEST_KEYS CONFIG_TEST_DEFAULTS CONFIG_TEST_NEEDS CONFIG_CASE_LEDGER_OFF CONFIG_CASE_LEDGER_KILL CONFIG_CASE_LEDGER_ANYWHERE CONFIG_CASE_LEDGER_REFUSE CONFIG_STORY_CASES_DEFAULT CONFIG_OTHERS_VEHICLES CONFIG_RIDER_POSE CONFIG_VEHICLE_PUSH CONFIG_OTHERS_CARTS CONFIG_GROUP_ENEMIES CONFIG_GROUP_ENEMY_POSITIONS CONFIG_GROUP_ENEMY_AUTHORITY CONFIG_GROUP_GAZER_AUTHORITY CONFIG_GROUP_ROADS CONFIG_GROUP_PINGS CONFIG_GESTURES CONFIG_GROUP_ZIPLINES CONFIG_PLAYER_STATS CONFIG_BUILD_SOCIAL CONFIG_GROUP_MARKERS CONFIG_GROUP_FOOTPATHS CONFIG_GROUP_SIGNALS CONFIG_GROUP_HANDOVER CONFIG_LOST_CARGO CONFIG_GROUP_MATERIALS CONFIG_GROUP_WEAR CONFIG_GROUP_ORDERS CONFIG_STORY_CASES $(STORYCASES_CONFIG_MUTANTS) CONFIG_SIGNS CONFIG_GROUP_RESCUE CONFIG_GROUP_PULL_FREE CONFIG_HANDOVER_KEY_SHARED CONFIG_ROUTE_TOGETHER CONFIG_GROUP_LOAD CONFIG_GROUP_SCAN CONFIG_PARKED_VEHICLES CONFIG_GROUP_TOGETHER CONFIG_GROUP_ROSTER CONFIG_FAST_TIMERS CONFIG_JOBS_DEFAULT_ON CONFIG_STRANDBOX_DEFAULT_ON CONFIG_STRANDBOX_KEY_DEFAULT CONFIG_HOSTILE_DEFAULT_ON CONFIG_LAB_GODMODE CONFIG_UDP_PORT CONFIG_STORY_PANEL CONFIG_STORY_PANEL_KEY && echo KILLED MUTANT_CONFIG_GROUP_ZIPLINES the config mutants
 test: unit-test
 .PHONY: all identity host test FORCE
 
@@ -1794,6 +1808,7 @@ $(eval $(call world_test,signals_group,test_signals_group.py ../world/build/open
 $(eval $(call world_test,handover_group,test_handover_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,cases_group,test_cases_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,story_state_group,test_story_state_group.py ../world/build/openstrand-server))
+$(eval $(call world_test,storypanel_group,test_storypanel_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,vehicleload_group,test_vehicleload_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,signs_group,test_signs_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,rescue_group,test_rescue_group.py ../world/build/openstrand-server))
@@ -1864,6 +1879,27 @@ uiprobe-test: build/uiprobe-test
 	./build/uiprobe-test
 	python3 -B mutants.py --sources "$(UIPROBE_SRC)" --prefix build/mutant-uiprobe- $(UIPROBE_MUTANTS) && echo KILLED $(words $(UIPROBE_MUTANTS)) uiprobe mutants
 test: uiprobe-test
+
+# The group story display (hudtext.h, storypanel.h): the HUD text layer against a recording backend (layout, escaping, diffing,
+# rebuild on a new canvas) and the rows of the order strip and the group panel from the golden group story states.
+HUDTEXT_SRC = hudtext_test.cpp hudtext.cpp
+HUDTEXT_MUTANTS = HUDTEXT_ROWPOS HUDTEXT_ESCAPE HUDTEXT_CUT HUDTEXT_REBUILD HUDTEXT_GONE HUDTEXT_HIDE HUDTEXT_CAP HUDTEXT_DIFF HUDTEXT_ORDER HUDTEXT_ALIGN
+build/hudtext-test: $(HUDTEXT_SRC) hudtext.h uiprobe.h discovery.h | build
+	$(CXX) $(FLAGS) $(HUDTEXT_SRC) -o $@
+.PHONY: hudtext-test
+hudtext-test: build/hudtext-test
+	./build/hudtext-test
+	python3 -B mutants.py --sources "$(HUDTEXT_SRC)" --prefix build/mutant-hudtext- $(HUDTEXT_MUTANTS) && echo KILLED $(words $(HUDTEXT_MUTANTS)) hudtext mutants
+test: hudtext-test
+STORYPANEL_SRC = storypanel_test.cpp storypanel.cpp hudtext.cpp
+STORYPANEL_MUTANTS = STORYPANEL_FACTS STORYPANEL_COUNTDOWN STORYPANEL_YOU STORYPANEL_ORDER STORYPANEL_OPTIONS STORYPANEL_STRIP_HELD STORYPANEL_PAUSE STORYPANEL_QUESTION STORYPANEL_PERMIT HUDTEXT_ESCAPE
+build/storypanel-test: $(STORYPANEL_SRC) storypanel.h hudtext.h uiprobe.h ../world/json.h ../world/testdata/storystate/shared_order_each.json | build
+	$(CXX) $(FLAGS) $(STORYPANEL_SRC) -o $@
+.PHONY: storypanel-test
+storypanel-test: build/storypanel-test
+	./build/storypanel-test
+	python3 -B mutants.py --sources "$(STORYPANEL_SRC)" --prefix build/mutant-storypanel- $(STORYPANEL_MUTANTS) && echo KILLED $(words $(STORYPANEL_MUTANTS)) storypanel mutants
+test: storypanel-test
 
 HANDPROMPT_SRC = handprompt_test.cpp handprompt.cpp hudrow.cpp handover.cpp nametag.cpp carry_visual.cpp discovery.cpp ../core/core.cpp config.cpp
 HANDPROMPT_MUTANTS = HANDPROMPT_INPUT HANDPROMPT_OWNER HANDPROMPT_HEADING HANDPROMPT_STOP HANDPROMPT_WORLD HANDPROMPT_REMIND HANDPROMPT_SOURCE HANDPROMPT_PAIR HANDPROMPT_ATOMIC HANDPROMPT_PRIORITY HANDPROMPT_WAIT HANDPROMPT_CONFIG

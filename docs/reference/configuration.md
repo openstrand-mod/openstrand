@@ -193,6 +193,8 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `group_pull_free` | bool | false | N assists an active BT struggle before giving blood | [doc](features/rescue.md#helping-a-caught-player-struggle-free) |
 | `group_scan` | bool | false | Odradek scans sent to the players near, theirs told and shown | [doc](features/odradek-scan.md) |
 | `group_roster` | bool | false | Hold O for the player list | [doc](features/roster.md) |
+| `story_panel` | bool | false (launcher: on in group play) | Story order strip and held group panel, drawn with the game's own text | [doc](features/story-panel.md) |
+| `story_panel_key` | int | 115 (F4) | Virtual-key code of the held group panel; needs `story_panel` | [doc](features/story-panel.md) |
 | `group_carry` | bool | false | H carries a player near who is down or caught | [doc](features/carrying-players.md) |
 | `host_fights` | bool | false | A catcher fight in this game is offered to the players near | [doc](features/fights.md#fights-with-visitors) |
 | `join_fights` | bool | false | This game joins a fight it is offered, as a visitor | [doc](features/fights.md#fights-with-visitors) |
@@ -376,6 +378,10 @@ Values and combinations:
 - `group_scan requires others, game_thread and puppet_probe, and no peer (group play)`
 - `group_together requires others, game_thread, puppet_probe, online_server and strand_token, and no peer (group play)`
 - `group_roster requires others, game_thread and puppet_probe, and no peer (group play)`
+- `story_panel requires game_thread and no peer (group play)`
+- `story_panel_key requires story_panel`
+- `story_panel_key must be a virtual-key code 1..254`
+- `story_panel_key is a key co-op or the game already uses`
 - `group_carry requires others, game_thread and puppet_probe, and no peer (group play)`
 - `host_fights and join_fights require the game provider and game_thread`
 - `group_bosses requires others, game_thread and puppet_probe, and no peer (group play)`
@@ -601,6 +607,11 @@ config names the server instead:
   play](features/deliveries-together.md)); requires `others`, `game_thread`, `puppet_probe`,
   `online_server` and `strand_token`, no `peer`. Off by default; the launcher writes it in group play with the notice
   token
+- `story_panel`: the order strip (under the game's order tracker, while a shared story order has something pending) and,
+  while `story_panel_key` is held, the group panel, drawn with the game's own HUD text ([Story orders on
+  screen](features/story-panel.md)); requires `game_thread` and no `peer`. `story_panel_key` is a virtual-key code
+  (default 115, F4); it refuses the keys this game and co-op use (the player list's O, PgUp, PgDn, [ and ] when
+  `group_roster` is on, H, J, K, B, F1, F10, F11). Off by default; the launcher writes `story_panel` in group play
 - `group_roster`: hold O for the players on this server (near and far, distance, direction, state) and, while it is
   held, ] and [ to watch one ([The player list in group play](features/roster.md)); the rule of `group_pings`. Off by
   default; the launcher writes it when it is chosen on Group settings
@@ -645,6 +656,7 @@ Every option is listed with its audience and status in [launcher-options.md](lau
 | `cutscene_window_seconds` (120) | `cutscene_window_seconds` | 10 to 600 and not 120, with the notice token |
 | `quick_chat` (0) | `quick_chat` | on, with `chat` |
 | `spectate` (0), `group_bosses` (0) | the same names | on, with other players drawn |
+| `story_panel` (1) | the same name | on in group play (the launcher's default) |
 | `group_enemy_positions` (0) | the same name | on, with other players drawn and the notice token |
 | `group_enemy_authority` (1) | the same name | on, with other players drawn and the notice token |
 | `host_fights` (0), `join_fights` (0) | the same names | on |

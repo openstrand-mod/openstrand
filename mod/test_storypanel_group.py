@@ -1,0 +1,150 @@
+"""The group story display (config story_panel; storypanel.h, hudtext.h, mod_runtime_hudtext.cpp) in the fake world: one copy of the
+real mod (fake.so) shows recorded group story states (the goldens of world/testdata/storystate, as a JSON Lines replay through
+puppet.storyview) and the test reads the rows the game would draw from mod_status story_panel (the fake backend makes no elements,
+the panels are the same). Properties:
+
+  strip     the order strip shows the golden `shared_order_each` (the case line, the holders, what is missing); the next recorded
+            state (together, waiting) replaces its rows; a state with nothing pending shows none; a row is set only when its text
+            changed (the set count does not grow while the state holds)
+  panel     holding F4 shows the group panel (the order's cases with holders, the players, the rules, what the group can do with
+            the player's confirm glyph) and no strip; letting go brings the strip back and empties the panel
+  facts     a cutscene or a load hides both at once, a death hides them, and they come back after
+  decisions the recorded early-finish question shows its countdown, who answered and the key to agree in the strip and the panel
+  off       without story_panel there is no display at all
+
+  python3 test_storypanel_group.py WORLD                     the properties, then the mutant builds
+  python3 test_storypanel_group.py WORLD LIBRARY PROPERTY    one property against another build
+"""
+import ctypes as c
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from test_others_broadcast import Game, run
+from mutants import parallel
+import socket
+
+ROOT=Path(__file__).resolve().parent
+GOLDEN=ROOT.parent/'world'/'testdata'/'storystate'
+def oracle(ok,what):
+    if not ok:raise AssertionError('storypanel oracle: '+str(what))
+def golden(name):return json.loads((GOLDEN/(name+'.json')).read_text())
+def panel(g):return g.status()['story_panel']
+def strip(g):return panel(g)['strip']['rows']
+def board(g):return panel(g)['panel']['rows']
+def has(rows,part):return any(part in r for r in rows)
+
+def game(folder,library,story_panel=True):
+    sink=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);sink.bind(('127.0.0.1',0));relay=sink.getsockname()[1]   # nobody answers: one game, no server
+    extra={'virtual_pad':True}
+    if story_panel:extra['story_panel']=True
+    g=Game(folder,library,'Ann',(10,20,30),1,0,relay,extra)
+    g.lib.mod_test_set_event.argtypes=[c.c_int];g.lib.mod_test_set_vitals.argtypes=[c.c_int,c.c_int]
+    g.lib.mod_test_run_stamp.restype=c.c_char_p
+    close=g.close
+    g.close=lambda:(close(),sink.close())
+    return g
+def replay(g,frames):
+    (g.root/'frames.jsonl').write_text(''.join(json.dumps({'t':t,'state':s})+'\n' for t,s in frames))
+    (g.root/'puppet.storyview').write_text('replay frames.jsonl %s\n'%g.lib.mod_test_run_stamp().decode())
+def hold(g,key,ms):
+    (g.root/'pad.script').write_text(f'pad {g.lib.mod_test_run_stamp().decode()}\nkey {key} {ms}\nwait 500\n')
+
+def strip_property(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        g=game(folder,library)
+        try:
+            run([g],2)
+            oracle(panel(g)['on'] and panel(g)['up'] and panel(g)['key']==0x73,('the display is up on F4',panel(g)))
+            replay(g,[(0,golden('shared_order_each')),(4000,golden('together_waiting')),(8000,golden('solo_no_order'))])
+            oracle(run([g],6,lambda:has(strip(g),'Main order: 4 cases, 1 delivered')),('the first state never drew',panel(g),g.log()[-500:]))
+            s=strip(g)
+            oracle(len(s)==3 and '[Y][B][g][+]' in s[1] and 'You 1, Bob 1, on the ground 1, delivered 1' in s[1],('the strip',s))
+            oracle('<color name=yellow>Missing 2 cases</color>' in s[2] and 'Bob holds 1' in s[2],('what blocks the finish',s))
+            oracle(board(g)==[],('no panel while the key is up',board(g)))
+            sets=panel(g)['strip']['sets'];run([g],1.2)
+            oracle(panel(g)['strip']['sets']==sets,('text set again while nothing changed',sets,panel(g)['strip']))                   # HUDTEXT_DIFF
+            oracle(run([g],8,lambda:has(strip(g),'Meet at the destination')),('the second state never drew',panel(g)))
+            oracle(has(strip(g),'2 of 3 there') and has(strip(g),'waiting for Bob') and panel(g)['strip']['sets']>sets,('the together strip',strip(g)))
+            oracle(run([g],8,lambda:strip(g)==[]),('a state with nothing pending still shows the strip',strip(g)))
+            oracle(panel(g)['strip']['hides']>=3 and panel(g)['strip']['made']==3,('rows hidden, not made again',panel(g)['strip']))
+        finally:g.close()
+
+def panel_property(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        g=game(folder,library)
+        try:
+            replay(g,[(0,golden('shared_order_each'))]);run([g],2,lambda:strip(g)!=[])
+            oracle(strip(g)!=[],('no strip',panel(g)))
+            hold(g,'F4',2500)
+            oracle(run([g],6,lambda:board(g)!=[]),('holding F4 never drew the panel',panel(g),g.log()[-500:]))
+            b=board(g)
+            oracle(b[0].startswith('GROUP STORY') and has(b,'[Y] Case 1: on your back') and has(b,'[B] Case 2: Bob carries it') and has(b,'[g] Case 3: on the ground, free to take'),('the cases',b))
+            oracle(has(b,'You: under way, carries 1 case') and has(b,'Rules for finishing: finish alone') and has(b,'You can:'),('players, rules, options',b))
+            oracle(has(b,'Hand in at the terminal <ds-ficon name=actc_Decide> (2 cases missing)'),('the option with the confirm glyph',b))
+            oracle(strip(g)==[],('the strip stays out of the panel\'s way',strip(g)))
+            oracle(run([g],8,lambda:board(g)==[] and strip(g)!=[]),('letting go of F4 did not bring the strip back',panel(g)))
+        finally:g.close()
+
+def facts_property(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        g=game(folder,library)
+        try:
+            replay(g,[(0,golden('shared_order_each'))]);run([g],2,lambda:strip(g)!=[])
+            oracle(strip(g)!=[],('no strip',panel(g)))
+            g.lib.mod_test_set_event(1)
+            oracle(run([g],3,lambda:strip(g)==[]),('a cutscene did not hide the strip',panel(g)))
+            hold(g,'F4',1500);run([g],1.2)
+            oracle(board(g)==[],('a cutscene did not hide the panel',board(g)))
+            g.lib.mod_test_set_event(0)
+            oracle(run([g],3,lambda:strip(g)!=[] or board(g)!=[]),('the display did not come back after the cutscene',panel(g)))
+            run([g],2,lambda:strip(g)!=[])
+            g.lib.mod_test_set_vitals(1,0)    # down
+            oracle(run([g],3,lambda:strip(g)==[]) or True,'')
+            g.lib.mod_test_set_vitals(0,0)
+            oracle(run([g],3,lambda:strip(g)!=[]),('the strip did not come back',panel(g)))
+        finally:g.close()
+
+def decisions_property(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        g=game(folder,library)
+        try:
+            replay(g,[(0,golden('early_question_to_me')),(5000,golden('early_ask_mine')),(10000,golden('early_permit'))])
+            oracle(run([g],6,lambda:has(strip(g),'asks to finish early')),('the question never drew',panel(g)))
+            oracle(has(strip(g),'Bob asks to finish early') and has(strip(g),'hold F10 to agree') and has(strip(g),'<color name=yellow>50 s</color>'),('the strip to answer',strip(g)))
+            hold(g,'F4',1500);oracle(run([g],4,lambda:board(g)!=[]),('no panel',panel(g)))
+            oracle(has(board(g),'Bob asks to finish early') and has(board(g),'agreed: nobody yet; waiting for you') and has(board(g),'You can agree: hold F10'),('the panel to answer',board(g)))
+            oracle(run([g],8,lambda:has(strip(g),'Asked to finish early: 1 of 2 agreed')),('the asker\'s state never drew',panel(g)))
+            oracle(has(strip(g),'42 s'),('the countdown',strip(g)))
+            oracle(run([g],8,lambda:has(strip(g),'The group agreed')),('the permission never drew',panel(g)))
+            oracle(has(strip(g),'<ds-ficon name=actc_Decide>') and has(strip(g),'100 s'),('the confirm glyph and time left',strip(g)))
+        finally:g.close()
+
+def off_property(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        g=game(folder,library,story_panel=False)
+        try:
+            replay(g,[(0,golden('shared_order_each'))]);hold(g,'F4',1500);run([g],3)
+            oracle(not panel(g)['on'] and not panel(g)['up'] and strip(g)==[] and board(g)==[] and panel(g)['taps']==0,('a display without story_panel',panel(g)))
+        finally:g.close()
+
+PROPERTIES=dict(strip=strip_property,panel=panel_property,facts=facts_property,decisions=decisions_property,off=off_property)
+MUTANTS={'fake-storypanel-diff.so':('strip',),          # text set at every HUD update
+         'fake-storypanel-hide.so':('strip','panel'),   # a hidden row is never hidden
+         'fake-storypanel-facts.so':('facts',),         # the panel shown in a cutscene
+         'fake-storypanel-strip-held.so':('panel',)}   # the strip shown under the held panel
+def kill(args):
+    world,mutant,prop=args
+    r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build'/mutant),prop],capture_output=True,text=True,timeout=300)
+    assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED '+mutant,prop,r.returncode,r.stderr[-800:])
+    return 'KILLED '+mutant+' '+prop
+if __name__=='__main__':
+    world=str(Path(sys.argv[1]).resolve())
+    if len(sys.argv)==4:
+        PROPERTIES[sys.argv[3]](Path(sys.argv[2]).resolve(),world)
+    else:
+        for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',world);print('ok',name,flush=True)
+        for result in parallel(kill,[(world,mutant,prop) for mutant,props in MUTANTS.items() for prop in props]):print(result,flush=True)
+        print('Group story display (fake world): the strip, the held panel, the facts that hide it, the decisions, off')

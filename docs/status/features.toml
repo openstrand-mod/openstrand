@@ -1294,6 +1294,21 @@ test = "Setup: both games with `group_roster` on in a hand-written `mod.json` (n
 needs = "two-pcs"
 
 [[feature]]
+id = "story-panel"
+name = "Story orders on screen: the order strip and the group panel, hold F4"
+pillar = "story"
+variant = ["shared"]
+area = "together"
+keys = ["story_panel"]
+status = "In development"
+record = "docs/VERIFICATION.md#the-group-story-display-story_panel"
+next = "live-test"
+task = "Run the strip and the panel in the real game and check they read at 1080p and 1440p, do not overlap the order tracker, hide in cutscenes and loading, and draw over the pause menu (all unknown)."
+test = "Setup: two players on one shared story order with the default settings (play style **Story with friends**), one holding a case. Do: look top-left under the order tracker; hold **F4**; open the pause menu while holding **F4**; start a cutscene. Expect: a strip of up to three lines saying who has which case and what the order waits for; the whole panel while **F4** is held, also over the pause menu, with your confirm button shown at the terminal options; nothing drawn in the cutscene."
+needs = "two-pcs"
+priority = 1
+
+[[feature]]
 id = "group-carry"
 name = "Carrying a downed player, H"
 pillar = "both"
