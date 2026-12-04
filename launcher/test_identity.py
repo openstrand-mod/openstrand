@@ -24,7 +24,8 @@ slot=_testports.take_slot(49100,15)
 port,secret=49100+slot,'305419896';prefix='w'+secret
 TICKET='14000000aabbccddeeff00117856341201001001'+'0'*40
 def hello(player,key,sequence=1):
-    return struct.pack('<4sHBBQ32sIIIIB3xiii32s',b'DSR1',1,1,0,player,key,sequence,0,0,0,1,0,0,0,b'py')
+    # The broadcast envelope (version 2, 140 bytes): the version 1 hello, then game build, mod build[16] and the clock.
+    return struct.pack('<4sHBBQ32sIIIIB3xiii32sI16sQ',b'DSR1',2,1,0,player,key,sequence,0,0,0,1,0,0,0,b'py',1,b'test',1)
 with tempfile.TemporaryDirectory(prefix='ds-launcher-identity-') as d:
     hostKey,joinKey,otherKey=(os.path.join(d,n+'.key') for n in ('host','join','other'))
     host,joiner,other=(run('--keyed-keys',k) for k in (hostKey,joinKey,otherKey))
@@ -99,7 +100,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-identity-') as d:
         jid,jkey,hid=int(one(j,'player')),one(j,'key').encode(),int(one(h,'player'))
         check(answer(hello(jid,prefix.encode()))==b'','the group\'s key is not answered (an older mod refuses cleanly: no answer)')
         check(answer(hello(hid,jkey))==b'','his token does not speak for another id')
-        w=answer(hello(jid,jkey,sequence=2));check(len(w)==32 and struct.unpack_from('<Q',w,8)[0]==jid,'his token for his id: WELCOME')
+        w=answer(hello(jid,jkey,sequence=2));check(len(w)==76 and struct.unpack_from('<Q',w,8)[0]==jid,'his token for his id: WELCOME')
     finally:
         p.kill();p.wait()
 print('identity socket test passed (port %d)'%port)

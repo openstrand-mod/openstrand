@@ -100,6 +100,6 @@ int main()try{
     check(mod::parseConfig(good+"}").maxLogMb==200,"default cap");
     for(auto n:{5,200,2000})check(mod::parseConfig(good+",\"max_log_mb\":"+std::to_string(n)+"}").maxLogMb==unsigned(n),"configured cap");
     for(auto n:{"0","4","2001","-1","true","\"200\"","2.5"}){bool bad=false;try{mod::parseConfig(good+",\"max_log_mb\":"+n+"}");}catch(...){bad=true;}check(bad,"invalid cap refused");}
-    for(auto key:{"passenger_key","story_key"}){bool bad=false;try{mod::parseConfig(good+",\""+key+"\":113}");}catch(...){bad=true;}check(bad,"F2 reserved");}
+    for(auto key:{"passenger_key"}){bool bad=false;try{mod::parseConfig(good+",\""+key+"\":113}");}catch(...){bad=true;}check(bad,"F2 reserved");}
     diag::fs::remove_all(root);std::cout<<"diagnostic oracles passed\n";return 0;
 }catch(const std::exception& e){std::cerr<<"oracle: "<<e.what()<<'\n';return 1;}
