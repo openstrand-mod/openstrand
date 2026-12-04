@@ -2,8 +2,9 @@
 
 Design for group play through the OpenStrand server: cargo the game itself puts in the world (cargo placed with the map,
 lost cargo it generates, what MULEs carry, drop and store) becomes one object for the whole group, on top of the
-[case ledger](case-ledger.md). Engineering reference, for contributors. Status: Planned (2026-12-04). Static research
-only; no part of it has run in a game. Game addresses are RVAs in `ds.exe` build 13300582.
+[case ledger](case-ledger.md). Engineering reference, for contributors. Status: Planned (2026-12-04), with phase 3
+(generated lost cargo) built first and not yet run live (see [Built: generated lost cargo](#built-generated-lost-cargo)).
+Static research otherwise; the rest has not run in a game. Game addresses are RVAs in `ds.exe` build 13300582.
 
 - [The problem](#the-problem)
 - [The rule](#the-rule)
@@ -177,6 +178,22 @@ orders, which stay each porter's own.
 **Not cargo records.** Chiral crystals dropped by BTs are `DSCrystalEntity` objects with a drop probability (the game's
 random numbers, not a seed): a later, separate family. The BT catcher's carried item (`0x29ab360`) is a cargo record of
 category 0 with no GUID: unknown identity, left per game.
+
+### Built: generated lost cargo
+
+Phase 3 was built before phase 1 (two live copies of the prologue showed that its loose lost cargo is generated: records of
+kind 0, category 7, no GUID, handles from the dynamic-order counter, linked from a generator slot, identical in both copies).
+It differs from the design above in two ways, both because the game does not say whether a generator makes its item again:
+
+- The ledger id is `g<UniqueId>.<seed>` (both decimal; the seed is the slot's `+0x8` while its item exists), not `g<UniqueId>`
+  with a server retirement time. A later round is another id, so no id is ever reused; the server keeps an ended `g` case for
+  good (oldest first beyond the same bound as delivered story units) and a late game is told to remove its copy. A game whose
+  draws differ gets another seed and simply keeps its copy (not shared, nothing refused).
+- The claim is read from the record alone: the core names a record at first sight through its generator link, so it works
+  whether the game unlinks the node on pick-up or not, and a record linked to a claimed round is deleted each time it appears
+  (the same round made again, or streamed in late). The `WCARGO` log lines report what the game does (G2, G3).
+
+Reference: [group-cargo.md](../reference/features/group-cargo.md#generated-lost-cargo-share_world_cargo). Key: `share_world_cargo`.
 
 ## Persistence: load, streaming, area change
 

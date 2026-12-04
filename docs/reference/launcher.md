@@ -146,7 +146,7 @@ Every group start writes `mod.json` without `peer`:
 | `others`, `others_gear`, `others_carry`, `others_vehicles`, `others_carts`, `partner_tag`, `help_page`, `server_info` | Always |
 | `group_pings`, `route_together` | Always |
 | `strand_token`, `strand_notices`, `offer_strand`, `chat`, `player_map`, `player_hud`, `player_stats`, `travel`, `player_colours` | With a notice token |
-| `group_roads`, `group_enemies`, `group_orders`, `group_together`, `case_ledger` | With a notice token |
+| `group_roads`, `group_enemies`, `group_orders`, `group_together`, `case_ledger`, `share_world_cargo` | With a notice token |
 | `server_world` | With a notice token, when the server names a world |
 | `build_received`, `build_social` | Per the player's `build_received` setting |
 | `group_handover`, `handover_key` | With a notice token and other players drawn; no setting |

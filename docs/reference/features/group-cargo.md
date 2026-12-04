@@ -6,7 +6,7 @@ others](../server-api.md#cargo-vehicles-hand-overs-and-deliveries). Configuratio
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
-Configuration: `case_ledger` (on by default in group play); the server's rule `cargo`.
+Configuration: `case_ledger` (on by default in group play), `share_world_cargo` (on with it); the server's rule `cargo`.
 
 Two-player cargo goes over the partner link; in group play it goes through the server's case ledger ([Cargo set
 down for the others](../server-api.md#cargo-vehicles-hand-overs-and-deliveries)). The ledger is the one way cargo and story
@@ -42,3 +42,39 @@ whenever the ledger and `group_orders` are on (`"share_story_cases":false` opts 
 overrides). `story_finish` and `story_early_finish` apply on top. Config mutants `CONFIG_CASE_LEDGER_OFF`, `CONFIG_CASE_LEDGER_KILL`,
 `CONFIG_CASE_LEDGER_ANYWHERE`, `CONFIG_CASE_LEDGER_REFUSE`, `CONFIG_STORY_CASES_DEFAULT`; launcher mutant `GROUP_NO_CASE_LEDGER`;
 the property `default_on` of `test_cases_group.py` runs the default path, the ignored retired `group_cargo` key and the kill switch.
+
+### Generated lost cargo (`share_world_cargo`)
+
+The loose lost cargo the game makes in the open world (the prologue's, and any lost cargo with or without a destination) comes
+from lost-cargo generators, one slot each in the generator manager, and each game makes its own copy. With `share_world_cargo`
+(on by default with `case_ledger`; `"share_world_cargo":false` keeps each game's own; true without the ledger is refused) such
+an item is one case for the group: `g<generator UniqueId>.<seed>`, both decimal. The seed is the generator's random seed while
+its item exists, so a later round (the generator drew again) is another id, and a game that has not drawn like the others
+simply does not match (its copy stays its own: nothing is lost, only not shared). The round is the id because the game does
+not tell whether and when a generator makes its item again; the ended case stays on the server for good, so a game that
+hears late is still told to remove its copy.
+
+- **Untouched it is never sent.** Every game has its copy; the ledger knows nothing of it.
+- **The first porter to take it makes the case** (`make` by id, where `porter`; the frame the record reaches his back, the
+  cargo menu's staging carrier does not count). The answer to any later claim is that case, and the game that made it
+  second deletes its copy and tells the porter who has it.
+- **Every other game deletes its copy of that round and keeps it deleted:** a record linked to that generator with the
+  same seed is deleted each tick it appears (the log counts them, and says when it keeps coming back), whether the game
+  makes the same item again or it streams in late. The next round (another seed) is untouched again.
+- **Set down, given, stored, delivered, used up, lost:** as any case. A set-down item is a case on the ground for the
+  others; delivered or used up it ends for good.
+- The generator of each record is read from the game's history nodes (`worldgen.cpp`; manager `*(image+0x7c0e468)`).
+  The core names a record at first sight, so the claim still works if the game lets go of the node when the item is picked
+  up (not known yet).
+- A server needs nothing but its `cargo` rule: generated cases are made by id, never refused for a count and do not count
+  toward a porter's 200 cases.
+
+Log lines for a live check: `WCARGO generated record I handle H item X uid U seed S loc L [first|new (...)]`, `... moved: loc A
+-> B`, `... unlinked: the generator let go of it`, `... freed`, `generator U seed A -> B while its record exists` (what the
+generator and the record do on pick-up, and whether the same round comes again), and `CASES world cargo g... taken from its
+generator: claimed`, `... copy deleted (record I ...): the ledger has it ...`, `... claim lost`. Code: `worldgen.*` (reader and
+the watch), `caseledger.cpp` (`matchGenerated`), `world/cases.h` (`makeGenerated`), `mod_runtime_cases.cpp` (`worldCargoMark`).
+Tests: `worldgen_test.cpp` (5 mutants), `caseledger_test.cpp` (6 `CASELEDGER_WORLD_*` mutants), `world/cases_test.cpp`
+(`CASES_WORLD_*`), `test_cases_group.py` properties `world_take`, `world_unlink`, `world_race`, `world_off`; config mutants
+`CONFIG_WORLD_CARGO_OFF`, `CONFIG_WORLD_CARGO_ANYWHERE`; launcher mutant `GROUP_NO_WORLD_CARGO`. Design:
+[world-cargo.md](../../design/world-cargo.md).

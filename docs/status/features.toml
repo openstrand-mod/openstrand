@@ -1453,6 +1453,20 @@ test = "Setup: two players on one group server, the launcher's group play with i
 needs = "two-pcs"
 
 [[feature]]
+id = "group-world-cargo"
+name = "Lost cargo the game generates in the open world: one item for the whole group"
+pillar = "both"
+area = "world"
+keys = ["share_world_cargo"]
+rules = ["cargo"]
+status = "In development"
+record = "docs/reference/features/group-cargo.md#generated-lost-cargo-share_world_cargo"
+next = "live-test"
+task = "Run it in the real game: what the game's generator and the cargo record do when the item is picked up (`WCARGO` lines), and whether the generator makes the item again; built and tested without the game."
+test = "Setup: two players on one group server, the launcher's group play with its defaults, both on the same save at the start of the prologue (nothing to set). Do: both walk to the loose lost cargo outside the first cave; player A picks it up. Expect: B's copy of that cargo is gone, and stays gone when B walks away and comes back; the other lost cargo nobody touched is still in both games; when A sets it down, B can pick it up. With `\"share_world_cargo\":false` in the game's config each player has his own."
+needs = "two-pcs"
+
+[[feature]]
 id = "case-absent"
 name = "A porter who leaves: his cases lie on the ground again"
 pillar = "both"

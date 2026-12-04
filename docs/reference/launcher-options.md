@@ -393,6 +393,7 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `others_carry` | 0 | on in group play | Supported 2026-11-18 | me |
 | `others_vehicles` | false | on in group play | Supported 2026-11-20 | me |
 | `others_carts` | false | on in group play | Supported 2026-11-20 | me |
+| `share_world_cargo` | false (on with `case_ledger`) | Always written in group play beside `case_ledger`; the launcher has no switch for it (2026-12-04) | New — please test | everyone |
 | `case_ledger` | false (on in group play) | on with the notice token; the server rules cargo, enemies, together decide; replaced `group_cargo` (still accepted, ignored) | In development 2026-12-02 | everyone |
 | `handover_key` | 72 (H) | Group settings: Key to hand cargo over (written with group_handover) | not tracked | me |
 | `group_enemies` | false | on with the notice token (group_pings: always); the server rules cargo, enemies, together decide | Supported 2026-11-20 | everyone |
