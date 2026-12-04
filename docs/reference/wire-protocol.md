@@ -244,7 +244,8 @@ All `t`-fields must stay below 2^53 or the receiver rejects the frame as an inva
 
 - Bytes `96..99`: little-endian `u32` episode resource index (`0xffffffff` = unknown).
 - Bytes `100..103`: little-endian `u32` progress ID (`0xffffffff` = unknown).
-- Byte `104`: sender's `progress_mismatch` policy (`0` warn, `1` refuse).
+- Byte `104`: sender's progress policy (`0` warn, `1` refuse). The mod always sends `0` (warn); the `progress_mismatch`
+  key that chose it was removed in 0.3.5.
 - Bytes `105..119`: reserved zero.
 
 These fields are descriptive observations; they never replicate or modify story state. A known difference in either
@@ -328,8 +329,9 @@ its age, or nothing once older than 1 s or after reconnect. Enemy samples do not
 
 ## Several peers
 
-Multi-player pairs mode runs one unchanged `Core` per other player (`mod/others.h`) without changing `core.h`,
-`core.cpp` or protocol 1. The adapter chooses per-pair parameters:
+The core can run one unchanged `Core` per other player without changing `core.h`, `core.cpp` or protocol 1 (the mod's
+pairs mode did, until it was removed in 0.3.5; the mod now uses the [broadcast envelope](#broadcast-envelope)). The
+adapter chose per-pair parameters:
 
 - **Role:** each player has a 64-bit relay ID. In any pair, the lower ID is `Host` and the higher is `Client`
   (`pairRole`). Host-only packets (`ENVIRONMENT`, `ENEMIES`) are never sent between peers and are dropped before the
@@ -371,8 +373,7 @@ Every datagram begins with an 8-byte little-endian header; reserved bytes must b
 | `WELCOME` 2 | Server to player | 32 | Answer to a `HELLO` |
 | `REFUSED` 3 | Server to player | 24 | Refusal of a `HELLO` |
 | `ROSTER` 4 | Server to player | 20 + events | Players entering and leaving |
-| `DATA` 5 | Player to server | 16 + payload | A protocol 1 datagram for another player |
-| `RELAYED` 6 | Server to player | 16 + payload | A protocol 1 datagram from another player |
+| 5, 6 | | | Retired (`DATA` and `RELAYED` of the pairs mode, removed in 0.3.5): refused as an unknown type |
 | `BYE` 7 | Player to server | 48 | Leaving |
 
 Bodies after the 8-byte header:
@@ -385,8 +386,6 @@ Bodies after the 8-byte header:
   address); `reserved[3]`.
 - `ROSTER`: `u32` roster stream; `u32` first event sequence; `u8` count (`1..24`); `reserved[3]`; `count` x (`u8`
   event `1=enter, 2=leave`, `u64` player id, `u8 n` `0..32`, `nickname[n]`).
-- `DATA`: `u64` destination player id; opaque payload `1..1252` bytes (one protocol 1 datagram).
-- `RELAYED`: `u64` source player id; opaque payload `1..1252` bytes.
 - `BYE`: `u64` player id; `token[32]`.
 
 ### Field rules and validation
@@ -401,10 +400,8 @@ Bodies after the 8-byte header:
 - **Player ID:** nonzero 64-bit ID chosen by the adapter and stable for a session.
 - **Refusal rules:** `parse` rejects whole datagrams shorter than 8 or longer than 1,268 bytes, wrong
   magic/version/type, nonzero reserved bytes, wrong fixed size, player ID `0`, position out of envelope or nonzero
-  without flag, invalid text bytes or nonzero trailing padding, empty/oversized payload, or `ROSTER` events not filling
+  without flag, invalid text bytes or nonzero trailing padding, or `ROSTER` events not filling
   the exact length. Encoders throw on the same violations.
-- **MTU note:** the 16-byte relay wrapper brings a maximum 1,252-byte `ANIMATION` datagram to 1,268 bytes (1,296 bytes
-  with IPv4/UDP headers), 16 bytes over a 1,280-byte path MTU.
 
 ### Reliable roster stream
 
@@ -414,21 +411,6 @@ expected sequence and echoes the last applied sequence (`ack`) and stream number
 different stream number means the server reset state for this player (timeout or restart): the client emits `LEAVE` for
 everyone and restarts at `0`. Sending `HELLO` with stream `0` requests a fresh stream. `WELCOME` and `REFUSED` carry
 the `HELLO` sequence they answer; the client accepts them in order, once, and only for a `HELLO` it sent.
-
-### Player client (`ds::relay::Client`)
-
-Socket-free and clock-free; the caller supplies a send callback, filters incoming packets to the relay address, and
-drives `tick(now)`:
-
-- `setPosition(position, area)` / `clearPosition()`: updates the next `HELLO`. `HELLO` sends every 500 ms and
-  immediately after a `ROSTER` (to acknowledge).
-- `takeEvents()`: returns ordered `ENTER` and `LEAVE` events.
-- `sendTo(player, datagram)`: wraps one core datagram; refused if `player` is not in the roster.
-- `receive(...)`: returns `true` with source ID and payload for a `RELAYED` packet from a rostered player; handles or
-  drops all other packets internally.
-- **Timeout:** 5 s without `WELCOME` clears the roster and starts a new stream on the next `HELLO`. Out-of-order `tick`
-  timestamps earlier than the last `WELCOME` do not count as silence.
-- `bye()`: sends `BYE` once and clears the roster.
 
 ## Broadcast envelope
 
@@ -754,10 +736,9 @@ headers expose no protection-disabling API.
   rates, joints, carts, 100 lossy sessions; mutants `animationRange`, `animationOrder`, `animationRose`.
 - **Enemies:** layout, role, ordering, freshness, staleness, rate, 200 lossy sessions; mutants `enemiesRange`,
   `enemiesRole`, `enemiesOrder`, `enemiesFresh`, `enemiesStale`, `enemiesRate`.
-- **Relay v1:** byte-for-byte layout, truncation/extension, bad fields, 40,000 damaged datagrams, `Client` state
-  machine; mutants `RELAY_WIRE_VERSION`, `RELAY_WIRE_LENGTH`, `RELAY_WIRE_RANGE`, `RELAY_WIRE_TEXT`,
-  `RELAY_WIRE_PAYLOAD`, `RELAY_CLIENT_SILENT`, `RELAY_CLIENT_STREAM`, `RELAY_CLIENT_ORDER`, `RELAY_CLIENT_STRANGER`,
-  `RELAY_CLIENT_CLOCK`.
+- **Relay v1 (the shared base of the broadcast envelope):** byte-for-byte layout, truncation/extension, bad fields,
+  40,000 damaged datagrams, the retired types 5 and 6; mutants `RELAY_WIRE_VERSION`, `RELAY_WIRE_LENGTH`,
+  `RELAY_WIRE_RANGE`, `RELAY_WIRE_TEXT`.
 - **Broadcast v2:** byte-for-byte layout, 40,000 damaged datagrams, `Client`
   clock/roster/state/interpolation/fights/marks/signals/scans/steers; mutants `BCAST_WIRE_*`, `BCAST_CLIENT_*`,
   `BCAST_STATS_ALONE`.

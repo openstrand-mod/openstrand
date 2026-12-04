@@ -17,7 +17,7 @@ Configuration: `host_fights`, `join_fights`.
 The owner's decision: each player plays his own save and story, and in a boss fight **one game owns the fight** while
 other players join it as **visitors**. This is the first step, for the catcher fight of a BT area, over the relay's
 broadcast mode: the fight channel ([Fight channel](../wire-protocol.md#fight-channel); [The fight channel](../server-api.md#fight-channel)) and
-`fights.h`. Config (both off by default; they need `relay_mode` "broadcast", the game provider and `game_thread`):
+`fights.h`. Config (both off by default; they need the game provider and `game_thread`):
 `"host_fights": true` offers a catcher fight that starts in this game to the players near; `"join_fights": true` joins
 a fight this game is offered (always, for now; a prompt later). The two-player sharing below is not changed by either.
 
@@ -103,7 +103,7 @@ carries kind and place, so a story boss could be recognised as "the same" once i
 ### Why the channel carries states and cumulative reports
 
 The two-player sharing uses the core's reliable ordered event stream (CARGO type 13). The broadcast mode has no core
-session per pair, and building one per owner and visitor would bring back the pairs mode's cost. The fight channel
+session per pair, and building one per owner and visitor would be costly. The fight channel
 instead carries versioned latest-wins data, like the shown state: the owner's posts are whole states (a lost one is
 replaced 250 ms later, a visitor who joins late gets the latest at once), and a visitor's reports are cumulative counts
 (applied as differences, so a lost, repeated or late report changes nothing, and the next one repairs a loss). The

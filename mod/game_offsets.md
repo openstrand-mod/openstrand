@@ -1462,6 +1462,8 @@ live at that place (units of 256 and 1, none live): BTs are not mapped beyond th
 
 ### Moving a MULE, and whom its AI notices
 
+The mod feature (`share_enemy_positions`) was removed in 0.3.5; the notes stay as research.
+
 **Evidence:** Static only, nothing called (2026-11-15).
 
 Read from the pinned image for `share_enemy_positions` (`enemy_poses.h`). Nothing here has run in a game yet.
@@ -1524,6 +1526,8 @@ Whom a MULE notices (research for "the partner's body as a target"; nothing impl
   experiment would be read-only: the two factions and `IsHostileTowards` both ways.
 
 ### What gives a MULE its goal, and how the goal could follow the host
+
+The mod feature (`enemy_position_goal`, `enemy_position_pull`) was removed in 0.3.5; the notes stay as research. The `mulegoal` and `mulegoto` lab commands stay.
 
 **Evidence:** Static; the chain and the forced destination confirmed live the same day, at the end (2026-11-15).
 
@@ -1770,6 +1774,8 @@ cargo records with `+0xb0` = the id. Success: state 16, result 4, no instance. F
 The same three requests in the partner's game gave the same states there.
 
 ### Order cargo: how a cargo record becomes an order's
+
+The mod feature (`share_order_load`) was removed in 0.3.5; the notes stay as research. The story cases still use the cargo creator.
 
 **Evidence:** Static; the creator run live 2026-11-15 and 16 (2026-11-14).
 
@@ -2431,6 +2437,8 @@ made body have none, so these cannot dress them. Remaining candidate: the double
 
 ## Story progress and join-at-host research
 
+The mod feature (`join_at_host`, `join_move`, `progress_mismatch`) was removed in 0.3.5; the notes stay as research.
+
 **Evidence:** Static only (2026-11-07).
 
 Pinned build 13300582, hash as above; opened `<game dir>/ds.exe` read-only. This
@@ -2498,6 +2506,8 @@ established.** Join-at-host therefore produces a game-thread decision and a
 (Superseded for the move itself by "Moving the porter" below.)
 
 ### Moving the porter: the game's own player teleport
+
+The mod feature (`join_move`) was removed in 0.3.5; the notes stay as research.
 
 **Evidence:** Static, 2026-11-08, nothing called.
 
@@ -8084,6 +8094,8 @@ open page. The world is not paused. After an answer the next dialogue takes inpu
 
 ## Saving and loading on request
 
+The in-session catch-up built on this (`story_resync`, `story_key`) was removed in 0.3.5; the story save and load lab commands stay. The notes stay as research.
+
 **Evidence:** Static only, nothing called (2026-11-14).
 
 Build 13300582, read with objdump from the pinned executable; no game ran. The mod's calls built on this are behind
@@ -8268,6 +8280,8 @@ Unknown: whether substituting Back restores a usable page across all animation/i
 input produces exactly one native gesture; and correspondence of special unit flags to all delivery modes.
 
 ## Delivery rewards: likes, porter grade and facility connection levels
+
+The mod feature (`share_rewards`) was removed in 0.3.5; the notes stay as research.
 
 **Evidence:** Static only, nothing called (2026-11-15).
 

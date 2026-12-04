@@ -61,7 +61,7 @@ moved, no game state), and that the other game's body plays it (its `Is_InGameGe
 back). Not in the launcher's group config until a live run has named them.
 
 For the live check, deploy the same rebuilt mod and proxy to both copies; enable `gestures`, `game_thread`,
-`puppet_probe` and `partner_animation` in both, with `relay_mode` `broadcast` and `others` on. Stand outdoors within
+`puppet_probe` and `partner_animation` in both, with `others` on. Stand outdoors within
 10 m of each other, with no vehicle, weapon or other action active. Drive the sender through its stamped `pad.script`:
 `key x61 250` (NumPad 1); repeat separately for `x62` through `x65` after the porter has finished the previous gesture
 and at least 2 s have passed. Read the sender's `GESTURE N asked` and watch result, and the receiver's `GESTURE seen

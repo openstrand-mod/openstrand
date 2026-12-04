@@ -126,9 +126,10 @@ their [gear](#gear). It is the mod's own entity, made and removed by the mod.
 In `peer` mode the mod borrows the [resident double](#resident-double) instead. *Where:* `mod/body.h`,
 `mod/double.h`, `mod/puppet.h`.
 
-<a id="broadcast"></a>**Broadcast mode** (aka `relay_mode: "broadcast"`): the [relay](#relay)'s mode for many players:
+<a id="broadcast"></a>**Broadcast mode** (`relay_mode: "broadcast"`, the only mode): the [relay](#relay)'s way of carrying many players:
 each game sends one update a tick to the server, and the server copies it to every player near. The launcher uses it
-for group play. Compare [pairs mode](#pairs). *Where:* `core/broadcast.h`, `world/relay.h`, `mod/crowd.h`.
+for group play. The earlier pairs mode, where every two players near each other ran a [core](#core) session of their own,
+was removed in 0.3.5. *Where:* `core/broadcast.h`, `world/relay.h`, `mod/crowd.h`.
 
 <a id="bugmark"></a>**BUGMARK** (aka F2 marker): pressing F2 in the game writes a numbered `BUGMARK
 <n>` line into the game's [log](#logs) and keeps the last 60 seconds in a flight file beside it. The partner's game
@@ -241,7 +242,7 @@ save" the guest's game starts from the host's newest [checkpoint](#checkpoint). 
 
 <a id="host"></a>**Host**: in a two-player [lobby](#lobby), the player who opens it; in [group](#group) play, the
 player whose launcher runs the [OpenStrand server](#openstrand-server). In two-player play some things follow the host only,
-such as rain and story catch-up.
+such as rain.
 
 <a id="identity-keys"></a>**Identity keys** (aka player keys, `identity keys`): a server rule (the Public preset)
 under which each player is known by their [player key](#player-key) instead of a name: the launcher's calls are
@@ -328,10 +329,6 @@ gamepad steps the mod feeds to the game itself, so tests can drive a game copy w
 window focus. It needs `virtual_pad` in `mod.json` and `COOP_VIRTUAL_PAD=1`; it is off for players. *Where:*
 `mod/pad.h`, `redirect/virtual_pad.h`, `redirect/virtual_kbm.h`.
 
-<a id="pairs"></a>**Pairs mode** (`relay_mode: "pairs"`): the [relay](#relay)'s original mode, where every two
-players near each other run a [core](#core) session of their own through the server. It costs more with many players
-than [broadcast mode](#broadcast).
-
 <a id="partner"></a>**Partner**: the one other player in a two-player session (a `mod.json` with `peer`). Most
 `partner_*` settings act on the partner only: their [body](#body), name, map pin, vehicle, cargo, likes. The
 two-player link is the starting point of the shared variant of story mode ([STATUS.md](../STATUS.md#story-mode)). Compare
@@ -371,7 +368,7 @@ or written. Also the name of the folder holding the proxy source. *Where:* `redi
 
 <a id="relay"></a>**Relay**: the UDP part of the [OpenStrand server](#openstrand-server) that carries the real-time layer for
 group play: every game says where its player is, the relay works out who is near whom (by default 150 m to become
-near, 200 m to stop) and passes on their updates, to nobody else. It runs in [pairs](#pairs) or [broadcast](#broadcast) mode.
+near, 200 m to stop) and passes on their updates, to nobody else. It runs in [broadcast](#broadcast) mode.
 *Where:* `world/relay.h`, `core/relay.h`.
 
 <a id="resident-double"></a>**Resident double** (the game's `DSPlayerAKukanEntity`): a second Sam the game itself keeps,
@@ -545,7 +542,7 @@ or picked up. *Where:* `mod/cargo.h`, `mod/carry_visual.h`.
 the one the [fight channel](#fight-channel) shares.
 
 <a id="checkpoint"></a>**Checkpoint**: one save point the game writes and loads from (an autosave or a manual save).
-The launcher can hand the host's newest checkpoint to the guest, and story catch-up (`story_resync`) loads the host's.
+The launcher can hand the host's newest checkpoint to the guest, and the guest starts from it.
 Compare [saves](#saves).
 
 <a id="chiral-network"></a>**Chiral Network**: the game's network that the player extends by connecting facilities.
@@ -557,8 +554,7 @@ Building structures and seeing other players' online objects need a connected re
 players when they are in different ones. Test saves are named by episode (Episode 1, Episode 3).
 
 <a id="facility"></a>**Facility** (knots, preppers, distribution centres): places with a terminal where orders are
-taken and delivered. Each has a connection level (stars) that rises with deliveries; `share_rewards` shares it
-between two players. *Where:* `mod/rewards.h`.
+taken and delivered. Each has a connection level (stars) that rises with deliveries.
 
 <a id="gazer"></a>**Gazer**: the floating BTs that search a BT area and catch a porter they find. Destroying gazers is
 shared in two-player play; in a visited fight a visitor's destroyed gazers are reported to the owner.
@@ -575,8 +571,8 @@ the partner (`partner_likes`, key L) are real saved likes, so they are off by de
 given to objects and names a builder's likes over a structure.
 
 <a id="mule"></a>**MULE**: the human enemies who steal cargo, in [camps](#camp). With `share_enemies` a MULE put down in
-one game is put down in the partner's; where MULEs walk is not shared (an experiment, `share_enemy_positions`, is
-parked).
+one game is put down in the partner's; where MULEs walk is not shared in a two-player lobby (group play shares it with
+`group_enemy_positions`).
 
 <a id="odradek"></a>**Odradek**: Sam's scanner on his shoulder. A scan can be shown to the partner (`partner_scan`).
 

@@ -13,7 +13,7 @@ keys: [configuration.md](../configuration.md). Status: [STATUS.md](../../../STAT
 
 Configuration: `group_bosses`.
 
-With `"group_bosses": true` (needs `relay_mode` `"broadcast"`, `others`, `game_thread`, `puppet_probe` and no `peer`;
+With `"group_bosses": true` (needs `others`, `game_thread`, `puppet_probe` and no `peer`;
 off by default), players near each other on the broadcast relay who are in the same campaign story boss fight
 (`BossBattle` bit 15 set, not a private-room replay where fact 12 is set) share one authoritative boss health bar while
 seeing each other fight through normal presence (`others`). Each player fights the boss in his own save: the mod never

@@ -1,7 +1,7 @@
 # Other players
 
 The bodies of other players: presence, the broadcast relay mode, gear, carried cases and distance. Engineering
-reference. Paths are relative to the repository root; a file name without a folder is in `mod/`. The server side: [The
+reference. Other players reach this game only through the server's broadcast relay mode. Paths are relative to the repository root; a file name without a folder is in `mod/`. The server side: [The
 relay (`--relay-port`)](../server-api.md#relay-udp-protocol), [Broadcast mode
 (`--broadcast-*`)](../server-api.md#broadcast-mode), [How many players one player
 sees](../server-api.md#near-cap-selection-and-viewer-choice), [Presence across linked servers
@@ -20,18 +20,16 @@ The transport is the relay of the players' own server (`core/relay.h`, [The rela
 play" above), `"relay_key"` (the group's key,
 letters, digits, `-` and `_`) and `"player_id"` (this player's number on the relay, not 0); they require `others`.
 The mod opens a second UDP socket connected to that address, reports this porter's position (none while loading or
-in a cutscene), and feeds who is near and their datagrams to the sessions below. The log says `RELAY online`,
-`RELAY offline: everybody near has left`, and every 10 s `RELAY online near N in .. out .. accepted .. refused ..`.
-That is the relay's pairs mode (`"relay_mode": "pairs"`, the default); the broadcast mode is the next section but one.
+in a cutscene), and feeds the server's updates to `Crowd` ([The broadcast mode](#the-broadcast-mode)). The relay's
+only mode is the broadcast mode (the pairs mode was removed in 0.3.5). The log says `RELAY online (broadcast)` and the
+lines listed there.
 
-
-Besides the one partner the mod can hold up to `"others": N` more remote players (0..32, default 0; requires
+Besides the partner (if any) the mod can hold up to `"others": N` more remote players (0..32, default 0; requires
 `puppet_probe`), **presence only**. Each one has
 
-- a 64-bit id, given by whatever carries the datagrams;
-- a presence-core session of its own ([Several peers](../wire-protocol.md#several-peers)): handshake, clock mapping, the interpolated
-  pose with speed and flags, the adaptive presentation delay, and the animation samples (kind 10) when they arrive;
-- the name it sends (its `nickname`, as the core's name events), kept with the session and logged; with
+- a 64-bit id, given by the server;
+- the interpolated pose with speed and flags, and the animation samples (kind 10) when they arrive;
+- the name it sends (its `nickname`, as the core's name events), kept and logged; with
   `partner_tag` it is drawn over that player's body (the section on the partner's name, above);
 - a body of its own, made like the partner's own body (`OwnBody`) and driven every game-thread tick by its own
   `Double` to that player's pose with that player's animation sample.
@@ -45,43 +43,41 @@ in the air (live 2026-11-18, a tester's report), so they are hidden and put to s
 riding pose without a vehicle (as the partner does without `partner_vehicle`).
 
 Nothing that changes the world exists for others: no cargo put down or picked up, structures, enemies, orders,
-story, time or rain, vehicles or carts, no map pin and no notices. The one exception, opt-in and in broadcast mode
-only, is a catcher fight one game owns and others visit ([Fights with visitors](fights.md#fights-with-visitors)). What is only shown can be turned on: the gear each
+story, time or rain, vehicles or carts, no map pin and no notices. The one exception, opt-in, is a catcher fight one game owns and others visit ([Fights with visitors](fights.md#fights-with-visitors)). What is only shown can be turned on: the gear each
 player wears and the cases each player carries (`others_gear`, `others_carry`, the next section). Otherwise what this
 porter sends them is his pose, his name and his animation controls (not what he holds, his wheels or his carts). The
-partner path is not touched by any of it: with `others` at 0, or with no relay configured, no session exists and
+partner path is not touched by any of it: with `others` at 0, or with no relay configured, no body exists and
 nothing is sent.
 
 ## The broadcast mode
 
-Configuration: `relay_mode`.
+Configuration: `relay_mode` (optional; accepted only with the value `"broadcast"`).
 
-With `"relay_mode": "broadcast"` the same players reach each other through the server's broadcast mode (envelope
-version 2: `core/broadcast.h` and `core/broadcast_client.h`; the server's side is `world/relay.h`). The mod then runs no session
+The players reach each other through the server's broadcast mode (envelope
+version 2: `core/broadcast.h` and `core/broadcast_client.h`; the server's side is `world/relay.h`). The mod runs no session
 per player: `Crowd` (`crowd.h`) holds one `ds::broadcast::Client`, which publishes this porter's pose and animation
 controls once a tick to the server, and the server copies every update to each player near (every update within its
 full distance, fewer beyond it, animation only within its animation distance), several players' updates to one
 datagram, on the server's clock. What a player only shows of himself is state the server keeps, one blob per kind:
 the name, the worn set, the carry summary and the carried cases' places, each blob one complete output of the same
-senders the pairs mode uses (`nametag.h`, `gear.h` WornSender, `carry_visual.h` Sender, `carry_place.h` Sender), its
+senders (`nametag.h`, `gear.h` WornSender, `carry_visual.h` Sender, `carry_place.h` Sender), its
 events written as the core's CARGO fields (`crowd.h` has the layout). The server hands it to a player who comes
 near, to everybody near when it changes, and again to one who sees he missed a version.
 
-`Crowd` and `Others` are both `others::Players`, so bodies, poses, name labels, gear and cases are the same code in
-both modes. What is the same: the most players (`others`), who is taken when that many are near and who waits, the
+`Crowd` is an `others::Players` (`others.h` holds the bodies, labels, wearers and carriers). It handles: the most players (`others`), who is taken when that many are near and who waits, the
 accepted kinds (the name always, gear with `others_gear`, carried cases and places with `others_carry`; blobs of a kind
 that is off are dropped and counted in `dropped_events`), what this porter sends (nothing of gear or cases without the
 setting; the controls only), a blob shown only on its own player's body, a hidden body for a player who is stale, in a
-private room or cutscene, or while this game is in a game event or loading. What differs:
+private room or cutscene, or while this game is in a game event or loading. Further:
 
 - a player is connected while his presence arrives (a sample taken within the last 3 s; standing still he is sent
-  twice a second) instead of while a core session is up; there is no handshake and no pair session number;
+  twice a second); there is no handshake and no session number;
 - what a player carried is forgotten when he goes quiet and taken again from the server's copy when he is heard again
   (nothing is resent: the server holds it); worn gear and the name stay;
 - a blob is taken only whole: every event of its kind's type, and the kind's receiver completing its set exactly
   at the last event; anything else is refused and counted as malformed;
-- the game's datagrams to the server do not grow with the players near it (pairs: a session's worth for each);
-- every other check of a session's presence (the core's decoder for every value, order, freshness, impossible motion,
+- the game's datagrams to the server do not grow with the players near it;
+- every check of a player's presence (the core's decoder for every value, order, freshness, impossible motion,
   one teleport in five seconds) is made per source by the client, and the source of every update is the server's own
   record of who sent it.
 
@@ -113,8 +109,9 @@ _MIX, _CAP, _LEFT, _CARRY_LOST, _CARRY_BACK, _ROSE, _GATED); `test_others_broadc
 world in group configs, each with a UDP socket to the real `openstrand-server`, and three `coop-swarm --mode broadcast`
 stand-ins: bodies made and shown, the names over them, the stand-ins' too, gear and cases with the settings and none
 without, a player leaving and coming back, the stand-ins leaving, this game's traffic) and its mutant
-`fake-relay-mode.so` (the setting ignored); `unit.cpp` for the config keys with the mutants CONFIG_RELAY_MODE and
-CONFIG_SHOW_OTHERS (`show_others`: its three values, four that are none, refused in pairs and without a relay).
+`fake-others-undressed.so` (a body removed while it still wears gear copies); `unit.cpp` for the config keys with the
+mutants CONFIG_RELAY_MODE (`relay_mode`: broadcast accepted, pairs and any other value refused) and CONFIG_SHOW_OTHERS
+(`show_others`: its three values, four that are none, refused without a relay).
 
 The launcher's group configs use the broadcast mode.
 
@@ -127,14 +124,14 @@ the gear that player wears, as the partner's gear is copied onto the partner's b
 `"others_carry": N` (0..32, default 0; requires `others_gear`, since the cases hang on the copy of the backpack) also
 draws the carried cases of the N nearest other players, as `carry_visual` draws the partner's.
 
-- **What travels.** Each pair's own presence-core session carries the same reliable events the partner path uses: type
+- **What travels.** The server's blobs carry the same reliable events the partner path uses: type
   7 (the worn set, `gear.h` WornSender: once it has held for 5 s, on every new connection), type 6 (the carry summary,
-  `carry_visual.h`) and type 16 (where each case sits, `carry_place.h`). `Others` keeps them per player: a set from
+  `carry_visual.h`) and type 16 (where each case sits, `carry_place.h`). `Crowd` keeps them per player: a set from
   one player is only ever shown on that player's body. With the setting off they are not sent and, arriving, are
-  acknowledged and dropped like every other type ([Several peers](../wire-protocol.md#several-peers)). Accepted from others, exactly:
+  dropped and counted in `dropped_events`. Accepted from others, exactly:
   10 always; 7 with `others_gear`; 6 and 16 with `others_carry`. Never: cargo put down or picked up, structures,
   enemies, orders, vehicles, story, the cart's cases (18), the outfit, likes, or any other type. What a player
-  carried is forgotten when that session drops (it is sent again on connecting); what a player wears stays until a
+  carried is forgotten when he goes quiet (it is taken again from the server's copy when he is heard again); what a player wears stays until a
   new set arrives.
 - **Gear (`gear.h`, `Mirrors`).** One `Mirror` per body in a keyed set, key 0 the partner and a player's id another
   player, sharing one injected `Api` as the name labels share `nametag::Tags`. Per body it does exactly what the
@@ -205,64 +202,30 @@ no-local rule; mutants GEAR_SET_BUDGET, SET_KEEP, SET_MIX, SET_SITE, SET_READS, 
 (OTHERS_EVENTS_OFF, OTHERS_EVENTS_MIX, OTHERS_WEAR_BODY, OTHERS_WEAR_MIX, OTHERS_CARRY_LOST, OTHERS_CARRY_LIMIT,
 OTHERS_CARRY_NEAREST, OTHERS_CARRY_FLAP, OTHERS_CARRY_HIDDEN, OTHERS_CARRY_PACK, OTHERS_CARRY_MIX, OTHERS_UNDRESS,
 OTHERS_PLACE_FRESH), the config in `unit.cpp` (CONFIG_OTHERS_SHOW), and the fake world (`test_others_partner.py`
-`dressed`: the partner and three other players, each body with its own gear, the nearest carrier's cases, a player
+`test_others_broadcast.py` (dressed stand-ins: each body with its own gear, the nearest carrier's cases, a player
 without the settings taking nothing, a game event, players leaving and coming back; mutant library
 `fake-others-undressed.so`).
-
-**The seam to the transport.** `others.h` talks to a `Link`:
-
-```cpp
-struct Link {std::function<void(uint64_t to,const uint8_t* data,size_t size)> send;};
-class Others {
-    bool entered(uint64_t id,uint64_t nowMs);          // that player is near
-    void left(uint64_t id,uint64_t nowMs);             // no longer
-    ds::Error received(uint64_t from,const uint8_t* data,size_t size,uint64_t nowMs);
-    void local(const Local&);                          // this porter, once per game-thread tick
-    void tick(uint64_t nowMs);                         // handshakes, pings, presence, names
-    bool animation(const ds::Animation&,uint64_t nowMs);
-    std::vector<Shown> frame(uint64_t nowMs);          // everybody as shown now
-    void clear(uint64_t nowMs);                        // everybody leaves
-};
-```
-
-Times are the mod's monotonic milliseconds, the clock the core uses. Every call must come from one thread at a time.
-In `mod.cpp` the seam is marked `SEAM`: `othersStart(self, link)`, `othersEntered`, `othersLeft`, `othersReceived`
-and `othersStop`, called under the runtime lock: by the relay code from the network thread, where the partner's
-socket is polled, and in the fake world by the test. Without `relay` nothing calls them, so `others` alone starts
-nothing. `MemoryHub` in `others.h` is a link in memory for tests.
 
 Limits to know before running it live:
 
 - A player over the limit is not shown; it is remembered and taken when somebody leaves.
-- Every pair has its own session, so this porter's upstream grows with the number of others (CORE.md).
-- Bodies exist only in the Windows build; on other builds the sessions run without bodies.
-- Whether many bodies each with a different animation hold as well as the crowd's 80 with one animation, how they
-  behave on uneven ground, and the cost of N sessions on the network thread are unknown until it runs.
+- Bodies exist only in the Windows build; on other builds the players run without bodies.
+- Whether many bodies each with a different animation hold as well as the crowd's 80 with one animation, and how they
+  behave on uneven ground, are unknown until it runs.
 
-Tests: `others_test.cpp` with a fake world of bodies and several players on independent clocks over a link with
-delay and loss: several enter, walk, go stale, drop out and come back, leave and return; the limit; a datagram of one
-player given as another's; an unknown id; another build; a jump; animation samples and one-frame pulses per receiver;
-a new world; a plain core as the peer. Mutants (`mutants.py`, 15): OTHERS_CAP, OTHERS_UNKNOWN, OTHERS_BUILD,
-OTHERS_SELF, OTHERS_LEFT, OTHERS_ROLE, OTHERS_PAIR, OTHERS_STICKY, OTHERS_KINDS, OTHERS_STALE, BODIES_HIDE,
-BODIES_REMOVE, BODIES_ONCE, BODIES_RATE, BODIES_MIX, and for the labels OTHERS_LABEL_BODY and OTHERS_LABEL_NAME; and
-CONFIG_OTHERS in the unit test.
+Tests: `others_test.cpp` with a fake world of bodies and several players' Crowds on independent clocks, through the
+real server (`world/relay.cpp`) in memory: several enter, walk, go stale, drop out and come back, leave and return; the
+limit; animation samples and one-frame pulses per receiver; a new world. Mutants (`mutants.py`): OTHERS_STALE,
+BODIES_HIDE, BODIES_REMOVE, BODIES_ONCE, BODIES_RATE, BODIES_MIX, and for the labels OTHERS_LABEL_BODY and
+OTHERS_LABEL_NAME; and CONFIG_OTHERS in the unit test.
 
-**The partner and others at once (fake world).** `test_others_partner.py` runs the real mod four times in one
-process (`build/fake.so`: fake game memory with a partner body and up to eight other bodies, a fake label list, and
-datagrams handed over by the test): A and B are partners over the two-player link, and the test is the relay between
-A and the other players C and D (`mod_test_others_roster`, `mod_test_others_deliver`, `mod_test_others_drain`, test
-exports of the fake build only). It shows: the partner connects and gets his body and name first; C and D come near
-and each gets a session, a body and a label over that body; the partner link refuses nothing and loses nothing while
-they are there, leave and come back; a game event hides every label; A's partner socket saw exactly the datagrams B
-sent and A's sessions exactly the ones the relay carried; one of C's datagrams given to the partner's socket is
-refused as another session, and one of B's given to the others as C's, D's or a stranger's is refused or dropped;
-and with `others` set but no `relay` there is no session, no body, no datagram and no log line (the gear and cases
-are the `dressed` property, above). Three mutant builds must fail it (`test_others_partner_mutants.py`):
-`fake-others-to-partner.so` (a datagram of another player also handed to the partner's core),
-`fake-others-no-relay.so` (sessions started without a relay) and `fake-others-undressed.so` (a body removed while it
-still wears gear copies). `mod_status` now has
-`"others": {on, near, connected, bodies, shown, sent, received, accepted, refused, unknown, malformed}` and
-`"labels_shown"` in every build.
+**The partner link (fake world).** `test_others_partner.py` runs the real mod in one process (`build/fake.so`: fake
+game memory with a partner body, a fake label list, and datagrams handed over by the test) with A and B as partners
+over the two-player link, and checks the `partner_event` property: the partner's body is kept, remade and removed in
+the right order around gear and driver (the mutant builds `fake-partner-event-*.so` are run by
+`test_others_partner_mutants.py`). `mod_status` has
+`"others": {on, near, connected, bodies, shown, sent, received, accepted, refused, unknown, malformed, mode}`
+(`"mode"` prints `"broadcast"`) and `"labels_shown"` in every build.
 
 ## Bodies far away
 
@@ -281,7 +244,7 @@ and its children) and `SkinnedModel_ExportedSetPBDMaxDistanceMultiplier` (0x239f
 entity+0xb8; the value at +0x384), used only after their first bytes matched once per image; otherwise the log says
 `PERF body rate, shadow and cloth calls unavailable` and far bodies keep both. A body hidden for its distance is a far
 player on the HUD (`player_hud`): only the bodies that are drawn keep the HUD's marker away. Hiding is off by default
-because the HUD markers already show far players and a hidden body's player still costs his session. 0 turns either
+because the HUD markers already show far players and a hidden body's player still sends his updates. 0 turns either
 off; both are 0..10000. The log says `BODIES N, beyond 30 m without shadow and cloth R, hidden beyond 0 m H` when the
 numbers change (at most every 10 s).
 

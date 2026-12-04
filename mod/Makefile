@@ -235,15 +235,10 @@ build/fake-no-build.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DDS_TESTING -DMOD_MUTANT_BUILD -fPIC -shared $(SRC) -o $@
 build/fake-no-interpolation.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DDS_TESTING -DMOD_MUTANT_INTERPOLATION -fPIC -shared $(SRC) -o $@
-# The fake world with one protection of the others' seam taken out (test_others_partner_mutants.py).
-build/fake-others-to-partner.so: $(SRC) $(HEADERS) | build
-	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_OTHERS_TO_PARTNER -fPIC -shared $(SRC) -o $@
-build/fake-others-no-relay.so: $(SRC) $(HEADERS) | build
-	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_OTHERS_NO_RELAY -fPIC -shared $(SRC) -o $@
-build/fake-group-sends.so: $(SRC) $(HEADERS) | build
-	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_GROUP_SENDS -fPIC -shared $(SRC) -o $@
 build/fake-others-undressed.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_OTHERS_UNDRESSED -fPIC -shared $(SRC) -o $@
+build/fake-group-sends.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_GROUP_SENDS -fPIC -shared $(SRC) -o $@
 # The partner's event lifetime (copies and driver off before removal, then settled play before a remake).
 PARTNER_EVENT_FAKES = $(addprefix build/fake-partner-event-,$(addsuffix .so,body settle gear release standin))
 $(PARTNER_EVENT_FAKES): build/fake-partner-event-%.so: $(SRC) $(HEADERS) | build
@@ -343,9 +338,6 @@ build/fake-carry-route.so: $(SRC) $(HEADERS) | build
 # Every player looked up as the roster's first: a ping drawn in another player's colour (test_colours_group.py must fail on it).
 build/fake-colours-lookup.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_COLOURS_LOOKUP -fPIC -shared $(SRC) -o $@
-# relay_mode "broadcast" ignored (test_others_broadcast.py must fail on it).
-build/fake-relay-mode.so: $(SRC) $(HEADERS) | build
-	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_RELAY_MODE -fPIC -shared $(SRC) -o $@
 # Strand notices with one protection taken out (test_strand_notices.py): told again for every answer, lines only beside
 # the partner's notices, and reads by a game whose config does not ask for them.
 build/fake-strand-once.so: $(SRC) $(HEADERS) | build
@@ -432,7 +424,7 @@ build/unit: unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp $(HEADERS) 
 	$(CXX) $(FLAGS) unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o $@
 host: identity build/mod.so build/mod-no-build.so build/mod-no-interpolation.so build/mod_probe build/unit
 # What the recipe below and the tool and fake-world tests at the end of this file need.
-TEST_INPUTS = build/fake-cases-truck-porter.so board-test build/fake-board-base.so footpaths-test route-test environment-test join-test vehicle-test game-thread-test discovery-test pose-test timing-test host build/fake.so build/fake-no-build.so build/fake-no-interpolation.so build/fake-others-to-partner.so build/fake-others-no-relay.so build/fake-group-sends.so build/fake-others-undressed.so build/fake-relay-mode.so build/fake-mark-group.so build/fake-pings-group.so build/fake-gestures-event.so build/fake-groupmarkers-stamped.so build/fake-signals-group.so build/fake-carry-group.so build/fake-carry-route.so build/fake-colours-lookup.so build/fake-roster-group.so build/fake-together-group.so build/fake-scan-group.so build/fake-handover-group.so build/fake-cases-no-delete.so build/fake-cases-reserve-near.so build/fake-cases-no-move.so build/fake-cases-no-life.so build/fake-cases-no-amount.so build/fake-vehicleload-group.so build/fake-vehicleload-precedence.so build/fake-signs-token.so build/fake-rescue-group.so build/fake-pull-free-group.so build/fake-route-axes.so build/fake-route-together.so build/fake-strand-once.so build/fake-strand-partner.so build/fake-strand-off.so build/fake-offer-lines.so build/fake-lost-first.so build/fake-supply-adds.so build/fake-death-pose-off.so build/fake-photo-hides.so build/fake-spectate-gone.so build/fake-spectate-keys.so build/fake-wear-threshold.so build/fake-groupmules-keep.so build/fake-worldmules-forget.so $(FIGHT_FAKES) $(STORYBOSS_FAKES) $(TESTMODE_FAKES) $(VEHICLE_FAKES) build/coop-swarm ../world/build/openstrand-server build/fake-cases-no-give.so build/fake-cases-no-lose.so build/fake-cases-no-arrive.so build/fake-cases-ground-life-up.so build/fake-cases-poke-ignored.so build/fake-cases-poke-not-sent.so
+TEST_INPUTS = build/fake-cases-truck-porter.so board-test build/fake-board-base.so footpaths-test route-test environment-test join-test vehicle-test game-thread-test discovery-test pose-test timing-test host build/fake.so build/fake-no-build.so build/fake-no-interpolation.so build/fake-group-sends.so build/fake-others-undressed.so build/fake-mark-group.so build/fake-pings-group.so build/fake-gestures-event.so build/fake-groupmarkers-stamped.so build/fake-signals-group.so build/fake-carry-group.so build/fake-carry-route.so build/fake-colours-lookup.so build/fake-roster-group.so build/fake-together-group.so build/fake-scan-group.so build/fake-handover-group.so build/fake-cases-no-delete.so build/fake-cases-reserve-near.so build/fake-cases-no-move.so build/fake-cases-no-life.so build/fake-cases-no-amount.so build/fake-vehicleload-group.so build/fake-vehicleload-precedence.so build/fake-signs-token.so build/fake-rescue-group.so build/fake-pull-free-group.so build/fake-route-axes.so build/fake-route-together.so build/fake-strand-once.so build/fake-strand-partner.so build/fake-strand-off.so build/fake-offer-lines.so build/fake-lost-first.so build/fake-supply-adds.so build/fake-death-pose-off.so build/fake-photo-hides.so build/fake-spectate-gone.so build/fake-spectate-keys.so build/fake-wear-threshold.so build/fake-groupmules-keep.so build/fake-worldmules-forget.so $(FIGHT_FAKES) $(STORYBOSS_FAKES) $(TESTMODE_FAKES) $(VEHICLE_FAKES) build/coop-swarm ../world/build/openstrand-server build/fake-cases-no-give.so build/fake-cases-no-lose.so build/fake-cases-no-arrive.so build/fake-cases-ground-life-up.so build/fake-cases-poke-ignored.so build/fake-cases-poke-not-sent.so
 TEST_INPUTS += $(PARTNER_EVENT_FAKES)
 .PHONY: unit-test
 unit-test: $(TEST_INPUTS)
@@ -794,8 +786,8 @@ storyboss-test: build/storyboss-test
 CROWD_SRC = crowd_test.cpp crowd.cpp others.cpp double.cpp puppet.cpp pose.cpp providers.cpp controls.cpp nametag.cpp gear.cpp carry_visual.cpp carry_place.cpp cargo_stack.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
 build/crowd-test: $(CROWD_SRC) crowd.h others.h double.h puppet.h nametag.h gear.h carry_visual.h carry_place.h cargo_stack.h controls.h providers.h ../core/core.h ../core/broadcast.h ../core/broadcast_client.h ../world/relay.h | build
 	$(CXX) $(FLAGS) $(CROWD_SRC) -o $@
-OTHERS_SRC = others_test.cpp others.cpp double.cpp puppet.cpp pose.cpp providers.cpp controls.cpp nametag.cpp gear.cpp carry_visual.cpp carry_place.cpp cargo_stack.cpp discovery.cpp ../core/core.cpp
-build/others-test: $(OTHERS_SRC) others.h double.h puppet.h nametag.h gear.h carry_visual.h carry_place.h cargo_stack.h controls.h providers.h ../core/core.h | build
+OTHERS_SRC = others_test.cpp crowd.cpp others.cpp double.cpp puppet.cpp pose.cpp providers.cpp controls.cpp nametag.cpp gear.cpp carry_visual.cpp carry_place.cpp cargo_stack.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
+build/others-test: $(OTHERS_SRC) crowd.h ../core/broadcast.h ../core/broadcast_client.h ../world/relay.h others.h double.h puppet.h nametag.h gear.h carry_visual.h carry_place.h cargo_stack.h controls.h providers.h ../core/core.h | build
 	$(CXX) $(FLAGS) $(OTHERS_SRC) -o $@
 others-test: build/others-test
 	./build/others-test
@@ -986,7 +978,7 @@ game-thread-test: build/pickuptarget-test build/commands-test build/groupmules-t
 	./build/mule-goal-test
 	python3 -B mutants.py --sources "$(MULEGOAL_SRC)" --prefix build/mutant-mulegoal- MULEGOAL_COMPONENT MULEGOAL_CAPACITY MULEGOAL_KEY MULEGOAL_INDEX MULEGOAL_OFFSET MULEGOAL_NEAR MULEGOAL_DSCOMPONENT MULEGOAL_AGREE MULEGOAL_AI_VTABLE MULEGOAL_WALKING MULEGOAL_D_VTABLE MULEGOAL_WRITABLE MULEGOAL_SAME MULEGOAL_REACH MULEGOAL_RUNNING MULEGOAL_PENDING MULEGOAL_SPEED && echo KILLED 17 mule goal mutants
 	./build/others-test
-	python3 -B mutants.py --sources "$(OTHERS_SRC)" --prefix build/mutant-others- OTHERS_CAP OTHERS_UNKNOWN OTHERS_BUILD OTHERS_SELF OTHERS_LEFT OTHERS_ROLE OTHERS_PAIR BODIES_ONE_NEW BODIES_EVENT_QUIET OTHERS_STICKY OTHERS_KINDS OTHERS_STALE BODIES_HIDE BODIES_REMOVE BODIES_WORLD_REMOVE BODIES_EVENT BODIES_CROWD_EVENT BODIES_ONCE BODIES_RATE BODIES_MIX OTHERS_LABEL_BODY OTHERS_LABEL_NAME OTHERS_EVENTS_OFF OTHERS_EVENTS_MIX OTHERS_WEAR_BODY OTHERS_WEAR_MIX OTHERS_CARRY_LOST OTHERS_CARRY_LIMIT OTHERS_CARRY_NEAREST OTHERS_CARRY_FLAP OTHERS_CARRY_HIDDEN OTHERS_CARRY_PACK OTHERS_CARRY_MIX OTHERS_UNDRESS OTHERS_PLACE_FRESH && echo KILLED 34 others mutants
+	python3 -B mutants.py --sources "$(OTHERS_SRC)" --prefix build/mutant-others- BODIES_ONE_NEW BODIES_EVENT_QUIET OTHERS_STALE BODIES_HIDE BODIES_REMOVE BODIES_WORLD_REMOVE BODIES_EVENT BODIES_CROWD_EVENT BODIES_ONCE BODIES_RATE BODIES_MIX OTHERS_LABEL_BODY OTHERS_LABEL_NAME OTHERS_WEAR_BODY OTHERS_WEAR_MIX OTHERS_CARRY_LIMIT OTHERS_CARRY_NEAREST OTHERS_CARRY_FLAP OTHERS_CARRY_HIDDEN OTHERS_CARRY_PACK OTHERS_CARRY_MIX OTHERS_UNDRESS && echo KILLED 22 others mutants
 	./build/crowd-test
 	$(MAKE) storyboss-test
 	python3 -B mutants.py --sources "$(CROWD_SRC)" --prefix build/mutant-crowd- CROWD_NO_CARTS CROWD_BLOB_LENGTH CROWD_BLOB_TYPE CROWD_BLOB_RANGE CROWD_WHOLE CROWD_EVENTS_OFF CROWD_SEND_OFF CROWD_MIX CROWD_CAP CROWD_LEFT CROWD_CARRY_LOST CROWD_CARRY_BACK CROWD_ROSE CROWD_GATED && echo KILLED 13 crowd mutants

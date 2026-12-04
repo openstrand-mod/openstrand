@@ -22,6 +22,23 @@ verification status is in [STATUS.md](STATUS.md).
   shows the real reason and the text report to send instead; the launcher's log records it. The zip adds the game's
   graphics settings, the launcher's version and whether it ran as administrator.
 
+### Removed
+
+Abandoned experiments. Group play on a server is the way to play; the two-player direct lobby stays. An older config
+that still carries a removed key loads: the key is accepted and ignored.
+
+- **Story catch-up inside a session:** `story_resync`, `story_key` (F9) and `share_story_orders`. Saved checkpoints,
+  the launcher's hand-over of the host's newest checkpoint and story cargo are unchanged.
+- **`share_order_load`** (one shared load per order) and **`share_rewards`** (connection levels rising together).
+- **MULE position sync in the two-player lobby:** `share_enemy_positions`, `enemy_position_pull`,
+  `enemy_position_goal`. Group play's MULEs in the same place (`group_enemy_positions`) is unchanged.
+- **Session progress check and join at the host:** `join_at_host`, `join_move` and `progress_mismatch` (the handshake
+  now always only warns).
+- **`body_update_link`** (bodies joined to the porter's update group; it cost about half the frame rate).
+- **The relay's pairs mode.** Broadcast is the only mode. `relay_mode` is accepted only with `"broadcast"`; `"pairs"` is
+  refused with a message that says it was removed. The server no longer answers version 1 players, and coop-swarm's
+  `--mode pairs` (with `--session`, `--only` and `--role`) is gone.
+
 ### Fixed
 
 - The proxy refused a DLL the game or a driver asked for with a doubled backslash in its path, as the Intel driver asks

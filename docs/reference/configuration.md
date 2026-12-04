@@ -7,6 +7,7 @@ reads the same file (`redirect/README.md`).
 
 - [Keys](#keys)
 - [Rules checked when the config is read](#rules-checked-when-the-config-is-read)
+- [Retired keys](#retired-keys)
 - [The config file](#the-config-file)
 - [Logs and diagnostics](#logs-and-diagnostics)
 - [A group config (no partner)](#a-group-config-no-partner)
@@ -130,8 +131,8 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 |---|---|---|---|---|
 | `relay` | string `ADDRESS:PORT` | absent | The relay other players are reached through | [doc](features/others.md) |
 | `relay_key` | string, letters, digits, `-`, `_`, at most 32 | absent | The group's key, or this player's relay token on a server with player keys | [doc](#a-group-config-no-partner) |
-| `relay_mode` | string `pairs`, `broadcast` | `pairs` | How other players travel through the relay | [doc](features/others.md#the-broadcast-mode) |
-| `show_others` | string `everyone`, `friends`, `nobody` | `everyone` | Who of the players near this player is shown (broadcast only) | [doc](#a-group-config-no-partner) |
+| `relay_mode` | string `broadcast` | `broadcast` | Accepted only with the value `broadcast` (the only mode) | [doc](features/others.md#the-broadcast-mode) |
+| `show_others` | string `everyone`, `friends`, `nobody` | `everyone` | Who of the players near this player is shown | [doc](#a-group-config-no-partner) |
 | `others` | integer 0..32 | 0 | The most other players shown besides the partner; 0: off | [doc](features/others.md) |
 | `others_gear` | bool | false | Each other player's gear copied onto his body | [doc](features/others.md#other-players-gear-and-carried-cases) |
 | `others_carry` | integer 0..32 | 0 | Carried cases of the nearest N other players; 0: off | [doc](features/others.md#other-players-gear-and-carried-cases) |
@@ -139,7 +140,6 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `body_detail_metres` | integer 0..10000 | 30 | Beyond this distance bodies cast no shadow and run no cloth simulation; 0: never | [doc](features/others.md#bodies-far-away) |
 | `body_hide_metres` | integer 0..10000 | 0 | Beyond this distance bodies are hidden and shown as far players on the HUD; 0: never | [doc](features/others.md#bodies-far-away) |
 | `body_rep_guard` | bool | true | The mod's bodies never run the inventory display for this porter's cargo; false only to compare | [doc](features/others.md) |
-| `body_update_link` | bool | `true` only without `body_rep_guard` | Bodies joined to this porter's update group; for comparison | [doc](features/others.md) |
 | `others_vehicles` | bool | false | Other players' trucks and bikes shown, and ridden along | [doc](features/vehicles.md#vehicles-in-group-play) |
 | `others_carts` | bool | false | The floating carriers other players tow, shown | [doc](features/vehicles.md#floating-carriers-in-group-play) |
 | `rider_pose` | bool | false | A porter riding along sits in the cab in the game's riding pose | [doc](features/vehicles.md) |
@@ -220,22 +220,11 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `partner_scan` | string `off`, `notice`, `pulse` | `off` | The partner's Odradek scan: an info-log line, or also the scanner pulse | [doc](features/two-player-link.md#shout-scan-and-vitals-for-the-partner) |
 | `partner_vitals` | bool | false | Blood, stamina and load state after the name on the partner's tag | [doc](features/two-player-link.md#shout-scan-and-vitals-for-the-partner) |
 | `share_enemies` | bool | false | A MULE one player puts down is down in the partner's game too | [doc](features/two-player-link.md#shared-mules-bts-orders-and-roads) |
-| `share_enemy_positions` | bool | false | The guest's MULEs are put where the host's are | [doc](features/two-player-link.md#mules-in-the-same-place) |
-| `enemy_position_pull` | bool | false | Small MULE position errors corrected too, in short steps | [doc](features/two-player-link.md#mules-in-the-same-place) |
-| `enemy_position_goal` | bool | false | A walking MULE sent to the host's place with the game's forced destination | [doc](features/two-player-link.md#mules-in-the-same-place) |
 | `share_orders` | bool | false | A standard order taken on, completed or given up does the same for the partner | [doc](features/two-player-link.md#shared-mules-bts-orders-and-roads) |
 | `share_order_units` | bool | false | A cargo unit one player hands in is delivered for the partner too | [doc](features/two-player-link.md#shared-mules-bts-orders-and-roads) |
-| `share_order_load` | bool | false | One shared load per order | [doc](features/two-player-link.md#shared-mules-bts-orders-and-roads) |
-| `share_rewards` | bool | false | A facility's connection points topped up in the partner's game | [doc](features/two-player-link.md#delivery-rewards-and-connection-levels) |
 | `share_roads` | bool | false | Auto-paver deliveries and roads count in the partner's game too | [doc](features/two-player-link.md#shared-mules-bts-orders-and-roads) |
 | `share_saved_structures` | bool | false | On joining, the save's structures are built in the partner's world too | [doc](features/two-player-link.md) |
-| `share_story_orders` | bool | false | The host's main and sub orders reach the guest's game | [doc](features/two-player-link.md#story-within-a-session) |
-| `story_resync` | string `off`, `key`, `auto` | `off` | The guest loads the host's fresh checkpoint without leaving the game | [doc](features/two-player-link.md#story-within-a-session) |
-| `story_key` | integer 0..254 | 120 (F9) | The guest's catch-up key; 0: none | [doc](features/two-player-link.md#story-within-a-session) |
 | `share_environment` | string `off`, `host`, `rain` | `off` | The host's time and rain, or its rain only | [doc](features/two-player-link.md#shared-time-rain-and-environment) |
-| `join_at_host` | bool | false | Session progress check and join at the host | [doc](features/two-player-link.md#session-progress-and-join-at-host) |
-| `join_move` | string `log`, `native` | `log` | Whether the join-at-host move is only logged or made | [doc](features/two-player-link.md#session-progress-and-join-at-host) |
-| `progress_mismatch` | string `warn`, `refuse` | `warn` | What a progress mismatch with the partner does | [doc](features/two-player-link.md#session-progress-and-join-at-host) |
 
 ## Rules checked when the config is read
 
@@ -287,26 +276,13 @@ Values and combinations:
 - `puppet_probe requires game_thread and required true`
 - `share_environment must be off, host or rain`
 - `share_environment host/rain requires game_thread, puppet_probe, required and explicit role`
-- `progress_mismatch must be warn or refuse`
-- `join_at_host requires game_thread`
-- `join_move must be log or native`
-- `join_move native requires join_at_host`
 - `auto_continue requires game_thread`
 - `partner must be off, peer or own`
 - `partner peer/own requires puppet_probe and an explicit role`
-- `share_enemy_positions requires share_enemies and an explicit role`
-- `enemy_position_pull requires share_enemy_positions`
-- `enemy_position_goal requires share_enemy_positions`
-- `share_order_load requires share_orders`
-- `share_rewards requires share_orders`
-- `share_story_orders requires share_orders and an explicit role`
-- `story_resync must be off, key or auto`
-- `story_resync requires the game provider, game_thread and an explicit role`
-- `story_key must be a virtual-key code 0..254 (0: off)`
 - `KEY must be 0..10000`
 - `passenger_key must be a virtual-key code 0..254 (0: off)`
 - `route_record_key must be a virtual-key code 0..254 (0: off)`
-- `route_record_key is another co-op key (passenger_key or story_key)`
+- `route_record_key is another co-op key (passenger_key)`
 - `route must be a challenge string (DSR1-...)`
 - `route requires the game provider`
 - `help_page requires the game provider and game_thread`
@@ -383,35 +359,35 @@ Values and combinations:
 - `relay requires others`
 - `relay requires a nonzero player_id`
 - `relay requires relay_key (letters, digits, - and _, at most 32)`
-- `relay_mode must be pairs or broadcast`
+- `relay_mode must be broadcast`
+- `relay_mode pairs was removed in 0.3.5: use broadcast (or leave relay_mode out)`
 - `show_others must be everyone, friends or nobody`
-- `show_others requires relay_mode broadcast`
 - `relay_key, relay_mode, show_others and player_id require relay`
 - `fight_handoff requires host_fights or join_fights`
 - `travel requires group play, game_thread, game provider and online_server`
-- `group_enemy_positions requires group_enemies, relay_mode broadcast and others (group play)`
-- `group_enemy_authority requires group_enemies, relay_mode broadcast and others (group play)`
+- `group_enemy_positions requires group_enemies and others (group play)`
+- `group_enemy_authority requires group_enemies and others (group play)`
 - `group_gazer_authority requires group_enemy_authority`
 - `spectate requires others, relay, game_thread and puppet_probe, and no peer (group play)`
-- `group_pings requires relay_mode broadcast, others, game_thread and puppet_probe, and no peer (group play)`
-- `group_signals requires relay_mode broadcast, others, game_thread and puppet_probe, and no peer (group play)`
+- `group_pings requires others, game_thread and puppet_probe, and no peer (group play)`
+- `group_signals requires others, game_thread and puppet_probe, and no peer (group play)`
 - `group_shout requires group_signals`
-- `group_handover requires relay_mode broadcast, others, online_server, strand_token, game_thread and puppet_probe, and no peer (group play)`
+- `group_handover requires others, online_server, strand_token, game_thread and puppet_probe, and no peer (group play)`
 - `handover_key requires group_handover`
 - `handover_key must be a virtual-key code 1..254`
-- `handover_key is another co-op key (passenger_key, story_key or route_record_key)`
+- `handover_key is another co-op key (passenger_key or route_record_key)`
 - `handover_key is a key co-op or the game already uses`
 - `group_load requires group_handover and others_vehicles or others_carts`
-- `route_together requires relay_mode broadcast, others, no peer (group play) and route_record_key`
-- `group_pull_free requires relay_mode broadcast, others, game_thread and puppet_probe, and no peer (group play)`
-- `group_rescue requires relay_mode broadcast, others, game_thread and puppet_probe, and no peer (group play)`
+- `route_together requires others, no peer (group play) and route_record_key`
+- `group_pull_free requires others, game_thread and puppet_probe, and no peer (group play)`
+- `group_rescue requires others, game_thread and puppet_probe, and no peer (group play)`
 - `gestures requires game_thread, puppet_probe and partner_animation (the others see a gesture through it)`
-- `group_scan requires relay_mode broadcast, others, game_thread and puppet_probe, and no peer (group play)`
-- `group_together requires relay_mode broadcast, others, game_thread, puppet_probe, online_server and strand_token, and no peer (group play)`
-- `group_roster requires relay_mode broadcast, others, game_thread and puppet_probe, and no peer (group play)`
-- `group_carry requires relay_mode broadcast, others, game_thread and puppet_probe, and no peer (group play)`
-- `host_fights and join_fights require relay_mode broadcast, the game provider and game_thread`
-- `group_bosses requires relay_mode broadcast, others, game_thread and puppet_probe, and no peer (group play)`
+- `group_scan requires others, game_thread and puppet_probe, and no peer (group play)`
+- `group_together requires others, game_thread, puppet_probe, online_server and strand_token, and no peer (group play)`
+- `group_roster requires others, game_thread and puppet_probe, and no peer (group play)`
+- `group_carry requires others, game_thread and puppet_probe, and no peer (group play)`
+- `host_fights and join_fights require the game provider and game_thread`
+- `group_bosses requires others, game_thread and puppet_probe, and no peer (group play)`
 - `group_boss_replays requires group_bosses`
 - `group_boss_higgs and group_boss_cliff require group_bosses`
 - `KEY must be an aligned 32-bit RVA (0 = unknown)`
@@ -429,7 +405,7 @@ Values and combinations:
 - `discovery budget bounds`
 - `test_mode KEY must be true or false`
 - `test_mode materials must be a virtual-key code 0..254 (0: none)`
-- `test_mode materials: that key is the co-op mod's own (F1, F2, F3, F7, P, Y, Tab, B, L, N, the passenger or catch-up key) or a mouse button or modifier`
+- `test_mode materials: that key is the co-op mod's own (F1, F2, F3, F7, P, Y, Tab, B, L, N or the passenger key) or a mouse button or modifier`
 - `test_mode requires the game provider and game_thread`
 - `test_mode materials requires puppet_probe (the game's cargo calls)`
 - `player_colours requires group broadcast, game_thread, online_server and strand_token`
@@ -450,12 +426,20 @@ Values and combinations:
 - `job_board_key must be a virtual-key code 0..254 (0: off)`
 - `job_board_key requires jobs`
 
-`travel` is checked for more than its message names: it requires `server_info`, `puppet_probe`, the relay in
-`relay_mode` `broadcast`, group play (no `peer`), `game_thread`, the game provider and an `online_server` address with
+`travel` is checked for more than its message names: it requires `server_info`, `puppet_probe`, the relay,
+group play (no `peer`), `game_thread`, the game provider and an `online_server` address with
 the server's API path, and `strand_token`.
 
 Keys that test mode's `materials` and `handover_key` may not take (`testKeyRefused`): the mouse buttons, Tab, Enter,
 Escape, Shift, Ctrl, Alt, F1, F2, F3, F7, B, L, P, X, Y and N.
+
+## Retired keys
+
+`story_resync`, `story_key`, `share_story_orders`, `share_order_load`, `share_rewards`, `share_enemy_positions`,
+`enemy_position_pull`, `enemy_position_goal`, `join_at_host`, `join_move`, `progress_mismatch` and `body_update_link`
+are accepted and ignored since 0.3.5, so an old config still loads. In a group config every `share_*` key that is not
+`false` is still refused. `relay_mode` is accepted only with the value `broadcast`.
+
 ## The config file
 
 Place an exclusively copied (never linked) mod in
@@ -558,16 +542,15 @@ config names the server instead:
   The launcher sets it from the server's rule `world`
 - `test_mode`: the launcher writes `{}` when the server's rules say `test_mode` on ([Test mode](features/test-mode.md)):
   material crates on U; blood, stamina and battery kept full, switched with F3
-- `relay_mode`: `"pairs"` (default) or `"broadcast"`: how other players travel through the relay ([Other
-  players](features/others.md)); requires `relay`. Every player of a group uses the same mode: the server never puts
-  players of different modes near each other
+- `relay_mode`: `"broadcast"` is the only mode ([Other players](features/others.md)); an old config that says it
+  loads, `"pairs"` is refused (the pairs mode was removed in 0.3.5), and the key may be left out; requires `relay`
 - `show_others`: `"everyone"` (default), `"friends"` or `"nobody"`: who of the players near this player the server shows
   him (broadcast only, sent in every HELLO; [How many players one player
   sees](server-api.md#near-cap-selection-and-viewer-choice)). The server's own record of his choice, set from the
-  launcher, comes first; `friends` needs a server with player keys. Requires `relay_mode` `"broadcast"`. A server from
+  launcher, comes first; `friends` needs a server with player keys. A server from
   before this refuses a HELLO with anything but everyone
 - `group_pings`: B pings where this porter stands, L likes the nearest other player within 25 m, through the broadcast
-  relay ([Pings and likes in group play](features/pings.md)); requires `relay_mode` `"broadcast"`, `others`,
+  relay ([Pings and likes in group play](features/pings.md)); requires `others`,
   `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet
 - `group_signals`, `group_shout`: the players near who are down, caught by BTs or calling out, told in the info log by
   name, and their blood and stamina on their tags; with `group_shout` a call within 80 m voiced on the caller's body
@@ -575,7 +558,7 @@ config names the server instead:
   `group_shout` needs it. Off by default; the launcher does not write them yet
 - `group_handover`, `handover_key`: H hands the cargo this porter holds to the nearest other player within 4 m, and
   takes what one offers him, the server deciding each step ([Handing cargo over in group
-  play](features/cargo-handover.md#handing-cargo-over-in-group-play)); requires `relay_mode` `"broadcast"`, `others`,
+  play](features/cargo-handover.md#handing-cargo-over-in-group-play)); requires `others`,
   `online_server`, `strand_token`, `game_thread` and `puppet_probe`. `handover_key`: another virtual-key code than H
   (not another co-op key). Off by default; the launcher does not write it yet
 - `group_load`: The hand-over key next to another player's truck, bike or floating carrier loads the cargo held onto it,
@@ -590,12 +573,12 @@ config names the server instead:
   `last_refusal` (the most recent HUD refusal; empty after successful display).
 - `group_rescue`: N gives a downed or caught player within 3 m a quarter of this porter's maximum blood, through the
   broadcast relay ([Blood for a downed or caught player](features/rescue.md#blood-for-a-downed-or-caught-player));
-  requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`. Off by default; the launcher does not
+  requires `others`, `game_thread` and `puppet_probe`. Off by default; the launcher does not
   write it yet
 - `group_bosses`: story bosses fought together in group play ([Story bosses
   together](features/story-bosses.md#story-bosses-together)): players near each other in the same `BossBattle` share one
   authoritative boss health bar over the broadcast relay's fight channel (kinds 110–114), with nearest-player ownership,
-  hand-off, and safe refusal for unrecognised boss types; requires `relay_mode` `"broadcast"`, `others`, `game_thread`
+  hand-off, and safe refusal for unrecognised boss types; requires `others`, `game_thread`
   and `puppet_probe`, and no `peer`. Off by default; the launcher writes it when it is chosen on Group settings
 - `group_boss_replays`: with `group_bosses`: a private-room Boss Battle replay (fact 12) is shared as a story boss too,
   so a BT boss (whale, titan) can be fought together on demand, without a save at that point of the story ("Story bosses
@@ -624,7 +607,7 @@ config names the server instead:
   and `puppet_probe`. Off by default; the launcher writes it when it is chosen on Group settings
 - `group_together`: a standard order this porter completes with other players near is said to the server, which credits
   them with likes; each game tells its own credits in the info log ([Deliveries made together in group
-  play](features/deliveries-together.md)); requires `relay_mode` `"broadcast"`, `others`, `game_thread`, `puppet_probe`,
+  play](features/deliveries-together.md)); requires `others`, `game_thread`, `puppet_probe`,
   `online_server` and `strand_token`, no `peer`. Off by default; the launcher writes it in group play with the notice
   token
 - `group_roster`: hold O for the players on this server (near and far, distance, direction, state) and, while it is
@@ -638,7 +621,7 @@ config names the server instead:
   for other players](features/death-animation.md)); requires `puppet_probe`, `others`, and no `peer`. Off by default;
   the launcher writes it when it is chosen on Group settings
 - `slot`: still required (0..15), but no port is bound from it
-- refused without `peer`: `role` other than `none`, `peer_slot`, `bind`, `partner` other than `off`, `join_at_host` and
+- refused without `peer`: `role` other than `none`, `peer_slot`, `bind`, `partner` other than `off` and
   every `share_*` setting that is on: they need the partner and would silently do nothing
 
 What the mod does differently: the direct socket is never opened (the log says `NET no partner (group play): the

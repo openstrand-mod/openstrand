@@ -65,9 +65,8 @@ section), and campaign story bosses with `group_bosses` ([Story bosses together]
 Configuration: `group_enemy_positions` (off by default).
 
 `group_enemies` shares who is down and which camp is alarmed; each game still walks its own MULEs, so two players raiding
-one camp saw its MULEs in different places. With `group_enemy_positions` (needs `group_enemies`, `relay_mode`
-`broadcast` and `others`) the two-player experiment "MULEs in the same place" (`share_enemy_positions` with
-`enemy_position_goal`, below) is carried over to group play through the relay (`groupmules.h`):
+one camp saw its MULEs in different places. With `group_enemy_positions` (needs `group_enemies` and `others`) the MULEs of a camp stand in the same places for the players near it, through the
+relay (`groupmules.h`; the earlier two-player experiment of the same name was removed in 0.3.5):
 
 - **Enemy groups.** The MULEs are grouped by the cell of a 128 m grid they stand in (the game's flat axes). Every 200 ms
   the mod samples its standing MULEs within 80 m of its porter (100 m for one already sampled; at most 12, the nearest;
@@ -87,7 +86,7 @@ one camp saw its MULEs in different places. With `group_enemy_positions` (needs 
   their group's cell), and a MULE that two holders say is the better claim's (one said from the group it stands in
   first, then the distance of the group it is said in, then the lower id): the other game follows it like any other.
 - **The others follow.** For each group held elsewhere, the MULEs with the same key walk to the holder's places with the
-  game's own forced destination (`mule_goal.h` steer, the write `enemy_position_goal` makes), and are teleported with the
+  game's own forced destination (`mule_goal.h` steer), and are teleported with the
   MULE actor's own teleport from 6 m off while they take the walk (`groupmules::SteerSnapM`; 10 m in an earlier live run left the
   followers 4 to 6.6 m off in median, so accuracy was put before fewer jumps) and from 4 m off when
   they do not (`groupmules::SnapM`: a MULE that stands in a wait step refuses the forced destination; live, one stood
@@ -138,7 +137,7 @@ a second of standing).
 
 ## MULEs that react to every Sam (group_enemy_authority)
 
-Configuration: `group_enemy_authority` (needs `group_enemies`, `relay_mode` `broadcast` and `others`). The mod's own default is off; the
+Configuration: `group_enemy_authority` (needs `group_enemies` and `others`). The mod's own default is off; the
 launcher writes it in group play unless **MULEs react to every Sam** is switched off. Status: Experimental, run live with two copies on one PC
 ([STATUS.md](../../../STATUS.md#group-enemy-authority)).
 

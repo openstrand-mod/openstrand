@@ -190,9 +190,7 @@ place; the old links to this file's sections still arrive here.
 | <a id="orders-taken-together-in-group-play-group_orders-off-by-default-the-servers-rule-cargo-not-run-in-a-game"></a>Orders taken together in group play | [Orders taken together in group play](../docs/reference/features/group-orders.md) |
 | <a id="strand-notices-strand_notices-off-by-default-live-once-2026-11-17"></a>Strand notices | [Strand notices](../docs/reference/features/strand-notices.md) |
 | <a id="shared-mules-bts-orders-and-roads-share_enemies-share_orders-share_order_units-share_roads-off-by-default"></a>Shared MULEs, BTs, orders and roads | [Shared MULEs, BTs, orders and roads](../docs/reference/features/two-player-link.md#shared-mules-bts-orders-and-roads) |
-| <a id="delivery-rewards-and-connection-levels-share_rewards-with-share_orders-off-by-default"></a>Delivery rewards and connection levels | [Delivery rewards and connection levels](../docs/reference/features/two-player-link.md#delivery-rewards-and-connection-levels) |
-| <a id="mules-in-the-same-place-share_enemy_positions-experiment-off-by-default"></a>MULEs in the same place | [MULEs in the same place](../docs/reference/features/two-player-link.md#mules-in-the-same-place) |
-| <a id="live-checklist-nothing-of-this-has-run"></a>Live checklist | [Live checklist](../docs/reference/features/two-player-link.md#live-checklist) |
+| <a id="mule-test-commands"></a>MULE test commands | [MULE test commands](../docs/reference/features/two-player-link.md#mule-test-commands) |
 | <a id="story-within-a-session-share_story_orders-story_resync-experiments-off-by-default"></a>Story within a session | [Story within a session](../docs/reference/features/two-player-link.md#story-within-a-session) |
 | <a id="the-partners-name-over-his-body-partner_tag-off-by-default"></a>The partner's name over his body | [The partner's name over his body](../docs/reference/features/two-player-link.md#the-partners-name-over-his-body) |
 | <a id="riding-along-on-the-partners-truck-passenger_key-with-partner_vehicle"></a>Riding along on the partner's truck | [Riding along on the partner's truck](../docs/reference/features/two-player-link.md#riding-along-on-the-partners-truck) |
@@ -223,7 +221,6 @@ place; the old links to this file's sections still arrive here.
 | <a id="the-partner-from-the-start-partner"></a>The partner from the start | [The partner from the start](../docs/reference/features/two-player-link.md#the-partner-from-the-start) |
 | <a id="the-partners-gear-partner_gear-off-by-default"></a>The partner's gear | [The partner's gear](../docs/reference/features/two-player-link.md#the-partners-gear) |
 | <a id="live-test-commands-per-process-stamp-guarded"></a>Live test commands | [Live test commands (per process, stamp-guarded)](../docs/contributing/testing.md#live-test-commands-per-process-stamp-guarded) |
-| <a id="session-progress-and-join-at-host-experimental-the-move-is-opt-in"></a>Session progress and join-at-host | [Session progress and join-at-host](../docs/reference/features/two-player-link.md#session-progress-and-join-at-host) |
 | <a id="shared-time-rain-and-environment-opt-in-rain-live-verified-2026-11-09"></a>Shared time, rain and environment | [Shared time, rain and environment](../docs/reference/features/two-player-link.md#shared-time-rain-and-environment) |
 | <a id="time-and-environment-research"></a>Time and environment research | [Time and environment research](../docs/reference/features/two-player-link.md#time-and-environment-research) |
 | <a id="a-private-online-server-online_server-off-by-default"></a>A private online server | [A private online server](../docs/reference/features/strand-server-client.md) |

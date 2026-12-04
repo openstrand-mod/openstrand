@@ -152,7 +152,7 @@ openstrand-server --port 8089 --relay-port 8090 [--relay-key TEXT]
 | `--relay-enter M` / `--relay-leave M` | `150` / `200` | Straight-line metres in the same area to become near and to stop being near. |
 | `--relay-timeout S` | `10` | Seconds without a `HELLO` before a player times out. |
 | `--relay-players N` | `1024` | Maximum concurrent players on the relay (up to 1024). |
-| `--relay-rate N` | `200` | Maximum datagrams per second per nearby peer in pairs mode (1 s burst). |
+| `--relay-rate N` | `200` | Ignored (the pairs relay was removed in 0.3.5); `--broadcast-rate` is the rate. |
 | `--broadcast-full M` | `30` | Distance (0–65535 m) within which every broadcast update is forwarded. |
 | `--broadcast-interval MS` | `200` | Minimum interval (0–5000 ms) between updates beyond `--broadcast-full`. |
 | `--broadcast-animation M` | `50` | Distance (0–65535 m) within which animation samples are forwarded. |

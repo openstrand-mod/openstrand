@@ -7,7 +7,7 @@ without a folder is in `mod/`. The server side: [Players on the map](../server-a
 Configuration: `group_roster` (off by default).
 
 The co-op standard's player list and spectating, as far as this game allows (`roster.h`). With `"group_roster": true`
-in a group config over the broadcast relay (the rule of `group_pings`: `relay_mode` broadcast, `others`, `game_thread`,
+in a group config over the broadcast relay (the rule of `group_pings`: `others`, `game_thread`,
 `puppet_probe`, no `peer`):
 
 - **Hold O** (not the standard's Tab: the game binds Tab to its cuff links, and the mod cannot keep a key from the

@@ -287,7 +287,7 @@ Not in the launcher, and not meant to be: the server program's command-line opti
 
 ## Mod configuration keys
 
-Every key of [configuration.md](configuration.md) except `discovery_*_rva`, the eight research addresses of the discovery worker (developer; never exposed). The first two tables are player-facing, the last three developer-facing. "Status" is the status of the feature the key belongs to.
+Every key of [configuration.md](configuration.md) except the [retired keys](configuration.md#retired-keys) (accepted and ignored since 0.3.5) and `discovery_*_rva`, the eight research addresses of the discovery worker (developer; never exposed). The first two tables are player-facing, the last three developer-facing. "Status" is the status of the feature the key belongs to.
 
 ### Keys with a control of their own
 
@@ -387,7 +387,7 @@ Every key of [configuration.md](configuration.md) except `discovery_*_rva`, the 
 | `player_colours` | false | on in group play; Settings: Your colour chooses | In development | me |
 | `relay` | absent | the launcher writes it in group play | Supported 2026-11-18 | me |
 | `relay_key` | absent | the launcher writes it in group play | not tracked | me |
-| `relay_mode` | 'pairs' | the launcher writes it in group play | not tracked | me |
+| `relay_mode` | 'broadcast' | the launcher writes it in group play | not tracked | me |
 | `others_gear` | false | on in group play | Supported 2026-11-18 | me |
 | `others_carry` | 0 | on in group play | Supported 2026-11-18 | me |
 | `others_vehicles` | false | on in group play | Supported 2026-11-20 | me |
@@ -428,7 +428,6 @@ Every key of [configuration.md](configuration.md) except `discovery_*_rva`, the 
 | `job_arena_preload_metres` | 500 | Strandbox boss arenas; test mode turns them on | not tracked | n/a |
 | `others_weapon` | "" | research or comparison switch | not tracked | n/a |
 | `body_rep_guard` | true | research or comparison switch | not tracked | n/a |
-| `body_update_link` | 'true' only without 'body_rep_guard' | research or comparison switch | not tracked | n/a |
 | `group_boss_higgs` | false | research readers with game addresses | Experimental 2026-11-23 | n/a |
 | `group_boss_cliff` | false | research readers with game addresses | Experimental 2026-11-23 | n/a |
 | `group_boss_higgs_unit_rva` | 65190008 ('0x3e2b878') | research readers with game addresses | not tracked | n/a |
@@ -461,22 +460,11 @@ Every key of [configuration.md](configuration.md) except `discovery_*_rva`, the 
 | `partner_scan` | 'off' | two-player link experiment (frozen); not exposed | Experimental partly 2026-11-15 | n/a |
 | `partner_vitals` | false | two-player link experiment (frozen); not exposed | Experimental partly 2026-11-15 | n/a |
 | `share_enemies` | false | written by the launcher for a two-player lobby; not an option | Supported 2026-11-12 | n/a |
-| `share_enemy_positions` | false | two-player link experiment (frozen); not exposed | Experimental 2026-11-16 | n/a |
-| `enemy_position_pull` | false | two-player link experiment (frozen); not exposed | not tracked | n/a |
-| `enemy_position_goal` | false | two-player link experiment (frozen); not exposed | not tracked | n/a |
 | `share_orders` | false | written by the launcher for a two-player lobby; not an option | Supported 2026-11-12 | n/a |
 | `share_order_units` | false | written by the launcher for a two-player lobby; not an option | Supported 2026-11-12 | n/a |
-| `share_order_load` | false | two-player link experiment (frozen); not exposed | Experimental 2026-11-15 | n/a |
-| `share_rewards` | false | two-player link experiment (frozen); not exposed | Experimental 2026-11-16 | n/a |
 | `share_roads` | false | written by the launcher for a two-player lobby; not an option | Supported 2026-11-13 | n/a |
 | `share_saved_structures` | false | written by the launcher for a two-player lobby; not an option | Supported 2026-11-14 | n/a |
-| `share_story_orders` | false | two-player link experiment (frozen); not exposed | not tracked | n/a |
-| `story_resync` | 'off' | two-player link experiment (frozen); not exposed | Experimental 2026-11-15 | n/a |
-| `story_key` | 120 (F9) | two-player link experiment (frozen); not exposed | not tracked | n/a |
 | `share_environment` | 'off' | written by the launcher for a two-player lobby; not an option | Supported 2026-11-12 | n/a |
-| `join_at_host` | false | two-player link experiment (frozen); not exposed | Experimental undated | n/a |
-| `join_move` | 'log' | two-player link experiment (frozen); not exposed | not tracked | n/a |
-| `progress_mismatch` | 'warn' | two-player link experiment (frozen); not exposed | not tracked | n/a |
 
 ## The four lists
 
@@ -514,15 +502,14 @@ A key the mod does not act on must not look as if it works, so it has no control
 | Key | Why it is left out |
 |---|---|
 | `cutscene_together` | The mod parses it and hands it to the cutscene vote, but nothing acts on it ([cutscene-vote.md](features/cutscene-vote.md)); the launcher never writes it |
-| `share_story_orders` | Only the frozen two-player link reads it, with an explicit role and `share_orders`; group play has no use for it |
 
 ### Must not be exposed
 
 | What | Why |
 |---|---|
 | Lab and research switches (`self_tick`, `lab_godmode`, `mule_actor_pool`, `virtual_pad`, `auto_continue`, `impairment`, `link`, `fault`, `record_animation`, `test_fast_timers`, `discovery*`, `presence_log_max_mib`) | They break or bypass the player build's protections or only serve a test; some are refused in release builds |
-| `group_boss_higgs`, `group_boss_cliff` and their `*_unit_rva` addresses, `others_weapon`, `body_rep_guard`, `body_update_link`, `job_arena_bosses`, `job_arena_preload_metres`, `debug_menu`, `test_mode.*` | Research readers with game addresses, comparison switches and developer tools; a wrong value crashes or corrupts a game |
-| The two-player link keys (`partner*`, `share_*` except story cases, `story_resync`, `story_key`, `join_at_host`, `join_move`, `progress_mismatch`, `enemy_position_*`, `passenger_key`) | Frozen experiments of the two-player link; the product direction is group play on a server. The launcher writes the working ones for a lobby and offers none as an option |
+| `group_boss_higgs`, `group_boss_cliff` and their `*_unit_rva` addresses, `others_weapon`, `body_rep_guard`, `job_arena_bosses`, `job_arena_preload_metres`, `debug_menu`, `test_mode.*` | Research readers with game addresses, comparison switches and developer tools; a wrong value crashes or corrupts a game |
+| The two-player link keys (`partner*`, `share_*` except story cases, `passenger_key`) | Frozen experiments of the two-player link; the product direction is group play on a server. The launcher writes the working ones for a lobby and offers none as an option |
 | `provider`, `required`, `logging`, `discovery_sha256`, `game_thread`, `puppet_probe`, `server`, `session`, `player_id`, `relay*`, `online_server`, `strand_token` | The launcher's own plumbing: a wrong value is a broken or unsafe session, not a preference |
 | The network policy (`enforce`) and every key that would let a game reach the publisher's service | Rule 3 of AGENTS.md: never weakened by a setting |
 

@@ -77,16 +77,15 @@ What every suite of `make -C world test` checks, and its mutants by area:
 each with its own UDP socket and the mod's wire identity, to load a relay or surround a game copy without extra games:
 
 ```sh
-coop-swarm --relay 127.0.0.1:8090 --count 20 --centre X Y Z --radius 15 [--mode pairs|broadcast] [--key TEXT]
-           [--session N] [--speed 1.6] [--area N] [--first-id 1001] [--only ID] [--role auto|host|client]
+coop-swarm --relay 127.0.0.1:8090 --count 20 --centre X Y Z --radius 15 [--mode broadcast] [--key TEXT]
+           [--speed 1.6] [--area N] [--first-id 1001]
            [--seconds N] [--stop FILE] [--require-connected] [--replay FILE [--with-animation]]
            [--names] [--signals] [--pings] [--gear [--weapon] [--cases N|MIN-MAX|varied [--case-items ID,...]]]
 ```
 
-- `--centre` uses core axes (metres: `x`, `y` up, `z`). `--session` defaults to `1` (pairs only; lower ID is host
-  unless `--role` overrides). `--only ID` restricts pairs sessions to one player (avoiding `K*(K-1)` sessions).
-- `--mode broadcast` uses `core/broadcast_client.h`, posts names, refuses `--session`/`--only`/`--role`, and prints
-  `live` instead of `connected` (for example `SWARM done mode=broadcast online=8/8 near=56 live=56 accepted=4368`).
+- `--centre` uses core axes (metres: `x`, `y` up, `z`).
+- Broadcast is the only mode (`--mode broadcast` is accepted; `--mode pairs` is refused: it was removed in 0.3.5). The
+  tool uses `core/broadcast_client.h`, posts names, and prints `live` (for example `SWARM done mode=broadcast online=8/8 near=56 live=56 accepted=4368`).
 - Every 1 s line prints per-stand-in average traffic (`in`, `in_bytes`, `out`, `out_bytes`, `heard`), followed by a
   run-wide `SWARM traffic` summary. `--require-connected` exits `1` if any stand-in failed to connect.
 - `--replay FILE` replays a `presence-*.jsonl` recording around the circle at recorded speeds (`walked=N` on final line;
