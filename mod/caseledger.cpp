@@ -1,5 +1,6 @@
 // The case ledger's mod-side core (caseledger.h), without a game. See docs/design/case-ledger.md.
 #include "caseledger.h"
+#include "mulecargo.h"
 #include "orderload.h"
 #include "worldpost.h"
 #include "../world/json.h"
@@ -99,8 +100,12 @@ Feed parseFeed(const std::string& text){
         for(auto& v:d.get("removed").items())if(v.isString()&&!v.string().empty()&&v.string().size()<=64)f.removed.push_back(v.string());
         for(auto& e:d.get("mules").items()){
             const auto uuid=e.get("uuid").string();const auto n=e.get("round").integer(-1),wait=e.get("restock_in").integer(-1);
-            if(uuid.size()!=32||uuid.find_first_not_of("0123456789abcdef")!=std::string::npos||n<1||n>0xffffffffll||wait<0||wait>2592000)continue;
-            f.mules.push_back({uuid,uint32_t(n),uint64_t(wait)*1000});}
+            if(uuid.size()!=32||uuid.find_first_not_of("0123456789abcdef")!=std::string::npos||uuid==std::string(32,'0')||n<0||n>0xffffffffll||wait<0||wait>2592000)continue;
+            MuleRound r{uuid,uint32_t(n),uint64_t(wait)*1000};
+            if(e.has("item")){auto item=e.get("item").integer(-1);const auto& a=e.get("amount");auto amount=a.real();
+                if(!e.get("item").isInt()||item<1||item>0xffffffffll||(!a.isInt()&&a.kind()!=json::Value::Real)||!std::isfinite(amount)||amount<0||amount>1e6)continue;
+                r.item=uint32_t(item);r.amount=float(amount);}
+            f.mules.push_back(r);}
         f.read=true;
     }catch(const std::exception&){f=Feed{};}
     return f;
@@ -133,7 +138,7 @@ HelloReply parseHello(int status,const std::string& text){
 const char* opName(Op o){
     switch(o){case Op::Hello:return "hello";case Op::Make:return "make";case Op::Reserve:return "reserve";case Op::Release:return "release";
               case Op::Take:return "take";case Op::Put:return "put";case Op::Give:return "give";case Op::Deliver:return "deliver";
-              case Op::Lose:return "lose";case Op::Gone:return "gone";case Op::Life:return "life";}
+              case Op::Lose:return "lose";case Op::Gone:return "gone";case Op::Life:return "life";case Op::Fix:return "fix";}
     return "";
 }
 std::string body(const Request& q){
@@ -151,6 +156,7 @@ std::string body(const Request& q){
     if(!q.fromWhere.empty()){json::Value f=json::Value::object();f.set("where",q.fromWhere);f.set("holder",q.fromHolder);v.set("from",f);}
     auto place=[&]{v.set("x",q.at[0]);v.set("y",q.at[1]);v.set("z",q.at[2]);v.set("area",q.area);};
     switch(q.op){
+    case Op::Fix:v.set("item",int64_t(q.hash));v.set("amount",double(q.amount));break;
     case Op::Make:   // the server wants both hash and item, item 0 when none
         if(q.unit<0&&q.id.empty())v.set("ref",q.ref);   // a story unit or generated cargo is made by its id (idempotent), not by a number of the caller
         v.set("hash",int64_t(q.hash));v.set("item",int64_t(q.item));v.set("life",lifeArray(q.life));
@@ -242,7 +248,7 @@ void Core::deleteLocal(uint64_t slot,Local& l){
 void Core::feed(int status,const std::string& text,uint64_t now){if(status==200)feed(parseFeed(text),now);}
 void Core::feed(const Feed& f,uint64_t now){
     if(f.read)muleFeedKnown_=true;
-    if(f.read)for(auto& r:f.mules){auto& old=muleRounds_[r.uuid];if(r.next>=old.next)old={r.next,now+r.waitMs};}
+    if(f.read)for(auto& r:f.mules){auto& old=muleRounds_[r.uuid];if(r.next>=old.next)old={r.next,now+r.waitMs,r.item,r.amount};}
     now_=now;if(!f.read)return;
     on_=f.on;worldOn_=f.worldOn;if(!f.on)return;
     if(f.worldSetKnown){
@@ -360,6 +366,23 @@ void Core::matchGenerated(uint64_t slot,Local& l){
 #else
     if(!cfg_.worldCargo||!worldOn_||l.genId.empty()||l.dead||!l.id.empty()||l.story||l.arrived)return;
     auto e=cases_.find(l.genId);
+    if(l.genId[0]=='m'){
+        auto i=muleRounds_.find(l.mule);const Round r=i==muleRounds_.end()?Round{}:i->second;
+        auto round=uint32_t(std::stoul(l.genId.substr(34)));
+        const bool claimed=e!=cases_.end()||blocked_.count(l.genId)||round!=r.next||now_<r.opens;
+        const auto fix=mulecargo::fixAction(claimed,l.where==OnMule&&(l.type==4||l.type==5),l.muleAuthority,l.hash,r.item);
+        if(fix==mulecargo::FixAction::Report&&!l.fixPending&&now_>=l.fixRetryAt){
+#ifndef MUTANT_CASELEDGER_MULE_FIX_REPORT
+            Request q;q.op=Op::Fix;q.id=l.genId;q.hash=l.hash;q.amount=l.amount;Pending p;p.slot=slot;send(q,p);l.fixPending=true;
+            out_.log.push_back("MULECARGO fix report "+l.genId+" item "+std::to_string(l.hash)+" amount "+std::to_string(l.amount));
+#endif
+        }else if(fix==mulecargo::FixAction::Replace&&now_>=l.fixReplaceAt){
+#ifndef MUTANT_CASELEDGER_MULE_FIX_REPLACE
+            Action a;a.kind=Action::ReplaceMule;a.id=l.genId;a.index=l.index;a.slot=slot;a.hash=r.item;a.amount=r.amount;a.carrierId=l.carrierId;a.type=l.type;
+            out_.actions.push_back(a);l.fixReplaceAt=now_+cfg_.retryMs;
+#endif
+        }
+    }
 #ifndef MUTANT_CASELEDGER_MULE_RESTOCK_KEPT
     if(l.genId[0]=='m'&&e==cases_.end()){
         const auto i=muleRounds_.find(l.mule);
@@ -377,8 +400,8 @@ void Core::matchGenerated(uint64_t slot,Local& l){
 #ifndef MUTANT_CASELEDGER_MAP_RETIRED
         if(blocked_.count(l.genId)){out_.log.push_back("world cargo "+l.genId+" reappeared: deleted while claimed or retired");deleteLocal(slot,l);return;}
 #endif
-        // Untouched here and the group has no case of it: nothing is sent, ever. Taken: the first game to report it makes the
-        // case (idempotent by its id: when another game was first the answer is its case, and this copy goes, see reply).
+        // Untouched here: no claim is sent (a MULE fix above does not make a case). Taken: the first game to report it
+        // makes the case (idempotent by id: when another game was first this copy goes, see reply).
 #ifndef MUTANT_CASELEDGER_WORLD_UNTOUCHED_SENT
         if(!taken||l.where!=OnPorter||l.announced||now_<l.retryAt)return;
 #else
@@ -503,6 +526,13 @@ void Core::reply(uint64_t tag,int status,const std::string& text,uint64_t now){
     auto find=[&]()->Entry*{if(pd.id.empty())return nullptr;auto e=cases_.find(pd.id);return e==cases_.end()?nullptr:&e->second;};
     if(Entry* en=find()){if(en->opTag==tag)en->opTag=0;if(en->reserveTag==tag)en->reserveTag=0;}
     bool transient=status==0||status>=500;
+    if(pd.op==Op::Fix){
+        auto l=locals_.find(pd.slot);if(l!=locals_.end()){l->second.fixPending=false;l->second.fixRetryAt=now+cfg_.retryMs;}
+        if(status==200||status==409)try{auto d=json::parse(text);if(d.get("format").integer()==1&&d.get("mule").isObject()){
+            auto f=json::Value::object(),ms=json::Value::array();f.set("format",1);f.set("version",0);f.set("on",on_);f.set("world_on",worldOn_);ms.push(d.get("mule"));f.set("mules",ms);feed(parseFeed(f.dump()),now);}}
+        catch(const std::exception&){}
+        return;
+    }
     if(pd.op==Op::Hello){
         if(transient){helloSent_=false;helloAt_=now;return;}
         applyHello(pd,parseHello(status,text));return;   // a refusal (cargo off) ends the wait with nothing applied
@@ -863,7 +893,7 @@ Output Core::tick(const Tick& in){
         auto it=locals_.find(r.slot);
         if(it!=locals_.end()&&it->second.hash!=r.hash){vanished(it->first,it->second);locals_.erase(it);it=locals_.end();}
         if(it==locals_.end()){
-            Local l;l.index=r.index;l.hash=r.hash;l.where=loc;l.carrier=r.carrier;l.storage=storageOf(r);if(!r.mule.empty()){l.mule=r.mule;l.muleAuthority=r.muleAuthority;}l.kind=cargo::kind(r);l.position=r.position;l.mission=r.mission;l.item=r.item;
+            Local l;l.index=r.index;l.hash=r.hash;l.where=loc;l.carrier=r.carrier;l.carrierId=r.carrierId;l.storage=storageOf(r);if(!r.mule.empty()){l.mule=r.mule;l.muleAuthority=r.muleAuthority;}l.kind=cargo::kind(r);l.position=r.position;l.mission=r.mission;l.item=r.item;
             l.life[0]=r.life[0];l.life[1]=r.life[1];l.amount=r.amount;l.fresh=!start;l.stillSince=now_;
             l.unit=r.unit;l.type=r.type;l.story=r.mission&&r.unit<64&&r.hash&&missions_.count(r.mission);
             if(cfg_.worldCargo&&worldOn_&&!l.story)l.genId=worldId(r);
@@ -873,7 +903,7 @@ Output Core::tick(const Tick& in){
             claimExpect(r.slot,ref,r);
             continue;}
         Local& l=it->second;uint8_t was=l.where;
-        l.index=r.index;l.where=loc;l.carrier=r.carrier;l.storage=storageOf(r);if(!r.mule.empty()){l.mule=r.mule;l.muleAuthority=r.muleAuthority;}l.kind=cargo::kind(r);l.mission=r.mission;l.item=r.item;l.life[0]=r.life[0];l.life[1]=r.life[1];l.amount=r.amount;
+        l.index=r.index;l.where=loc;l.carrier=r.carrier;l.carrierId=r.carrierId;l.storage=storageOf(r);if(!r.mule.empty()){l.mule=r.mule;l.muleAuthority=r.muleAuthority;}l.kind=cargo::kind(r);l.mission=r.mission;l.item=r.item;l.life[0]=r.life[0];l.life[1]=r.life[1];l.amount=r.amount;
         l.unit=r.unit;l.type=r.type;l.story=r.mission&&r.unit<64&&r.hash&&missions_.count(r.mission);
         if(cfg_.worldCargo&&worldOn_&&!l.story&&l.genId.empty()&&l.id.empty())l.genId=worldId(r);   // named when the generator's history or the MULE's round shows it (the game may unlink it later)
         if(l.story)l.flags=orderload::FlagStory|((r.flags2&2)?orderload::FlagResourceA:0)|((r.flags2&(1u<<12))?orderload::FlagResourceB:0);

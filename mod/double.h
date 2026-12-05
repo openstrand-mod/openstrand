@@ -1,4 +1,5 @@
 #pragma once
+#include "mulecargo.h"
 // The game keeps a second Sam, DSPlayerAKukanEntity, parked asleep and hidden at the world origin as a child
 // of the local player's CameraEntity (game_offsets.md, "The resident Sam double"). This backend borrows that
 // entity as the partner's body instead of creating one. It never creates or removes anything. On the game
@@ -123,6 +124,8 @@ std::function<void(uint32_t)> nativeCargoGive(discovery::Sampler&);
 // DSBaggage2Manager_sExportedDeleteBaggage (2cd6d40): queues a kind-2 request whose +8 is the argument; the create
 // request keeps 0x1fffff there, so the argument is probably a 21-bit cargo id (record +20 & 0x1fffff). Unverified live.
 std::function<void(uint32_t)> nativeCargoDelete(discovery::Sampler&);
+// Callable MULE replacement boundary. Currently logs a stub and returns false without deleting or creating cargo.
+bool nativeMuleCargoReplace(const mulecargo::Replacement&,const std::function<void(const char*)>& note);
 // DSBaggage2 record (+0x38 place, +0x50 rotation) moved and its entity told (MsgDSBaggage2SetWorldTransform): 2cb2e00(record, transform, 1).
 std::function<void(uint64_t,const Transform&)> nativeCargoPlace(discovery::Sampler&);
 // DSConstructionPointManager_sExportedCreateConstruction (2cd1870 -> 2cd6c00): (EDSConstructionPointType as u8, 60-byte

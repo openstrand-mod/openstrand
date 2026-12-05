@@ -1312,7 +1312,7 @@ Reply World::casesSay(const std::string& token,const std::string& body,int64_t n
     Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"cases","not JSON");}
     const auto id=d.get("id").string();
 #ifndef MUTANT_CASES_MAP_RULE
-    if(policy_.worldCargo!="on"&&!id.empty()&&(id[0]=='w'||id[0]=='g'))return refuse(403,"world-cargo-off","world cargo is not shared on this server");
+    if(policy_.worldCargo!="on"&&!id.empty()&&(id[0]=='w'||id[0]=='g'||(id[0]=='m'&&d.get("op").string()=="fix")))return refuse(403,"world-cargo-off","world cargo is not shared on this server");
 #endif
     // A give names its receiver by account, which a game does not know of another player: `to_relay` (his relay id, 16 hex
     // digits, as the games see each other) is resolved here the way the relay's places are (noteTravel). Never by name.

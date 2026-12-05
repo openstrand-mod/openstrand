@@ -16,7 +16,7 @@ namespace mod_runtime {
         std::array<double,3> swapAxes(const std::array<double,3>& a){return {a[0],a[2],a[1]};}
         const char* kindName(mod::caseledger::Action::Kind k){
             using K=mod::caseledger::Action;
-            switch(k){case K::Create:return "create";case K::AddToPorter:return "add";case K::Delete:return "delete";case K::Move:return "move";case K::SetLife:return "setlife";case K::SetAmount:return "setamount";case K::Veto:return "veto";case K::Arrive:return "arrive";case K::Tag:return "tag";}
+            switch(k){case K::Create:return "create";case K::AddToPorter:return "add";case K::Delete:return "delete";case K::Move:return "move";case K::SetLife:return "setlife";case K::SetAmount:return "setamount";case K::Veto:return "veto";case K::Arrive:return "arrive";case K::Tag:return "tag";case K::ReplaceMule:return "replace-mule";}
             return "?";}
         constexpr uint64_t AddWaitMs=8000;
     }
@@ -83,7 +83,7 @@ namespace mod_runtime {
     // pending; tickCasePoke sends it, at most one in CasePokeEveryMs. A refused or failed request changed nothing.
     void Runtime::casePokeWanted(mod::caseledger::Op op){
         using mod::caseledger::Op;
-        switch(op){case Op::Reserve:case Op::Release:case Op::Take:case Op::Put:case Op::Give:case Op::Deliver:case Op::Lose:case Op::Gone:case Op::Make:casePokePending=true;break;default:break;}
+        switch(op){case Op::Reserve:case Op::Release:case Op::Take:case Op::Put:case Op::Give:case Op::Deliver:case Op::Lose:case Op::Gone:case Op::Make:case Op::Fix:casePokePending=true;break;default:break;}
     }
     void Runtime::tickCasePoke(uint64_t now){
         if(!caseCourier)return;
@@ -324,6 +324,9 @@ namespace mod_runtime {
         for(auto& a:out.actions){
             std::ostringstream o;
             switch(a.kind){
+            case Action::ReplaceMule:{
+                mod::mulecargo::Replacement r;r.id=a.id;r.index=a.index;r.handle=a.slot;r.carrier=a.carrierId;r.hash=a.hash;r.amount=a.amount;r.friendly=a.type==5;
+                mod::puppet::nativeMuleCargoReplace(r,[this](const char* s){note(s);});break;}
             case Action::Create:{
                 const auto at=a.atFeet?swapAxes(in.porter):swapAxes(a.at);
                 if(a.unit>=0){if(!caseMakeUnit||!caseMakeUnit(a,at)){++caseCount.failed;note(("CASES create "+a.id+" refused by the game's order cargo creator\n").c_str());break;}}

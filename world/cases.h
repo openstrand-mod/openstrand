@@ -121,6 +121,7 @@ public:
         if(!d.isObject())return error(400,"case");
         const auto op=d.get("op").string();
         if(op=="make")return make(me,d,now,muleRestockMinutes);
+        if(op=="fix")return fixMule(me,d,now);
         if(op=="hello")return hello(me,d,now);
         if(op=="life")return life(me,d,now);
         if(op=="release"){   // drops the caller's own lease; never another's, never an error when he holds none
@@ -234,7 +235,11 @@ public:
         }
         if(!full)for(auto& r:removed_)if(r.second>after&&r.second<=cursor)removed.push(r.first);
         auto out=json::Value::object();out.set("retired",retired);out.set("world_set",worldSet);out.set("format",1);out.set("on",true);out.set("me",me);out.set("version",cursor);out.set("full",full);out.set("more",more);out.set("wait_ms",live?500:3000);out.set("cases",list);out.set("removed",removed);
-        auto mules=json::Value::array();for(auto& [uuid,r]:mules_){auto e=json::Value::object();e.set("uuid",uuid);e.set("round",r.next);e.set("restock_in",std::max<int64_t>(0,r.restock-now));mules.push(e);}out.set("mules",mules);return out;
+        auto mules=json::Value::array();for(auto& [uuid,r]:mules_){auto e=muleEntry(uuid,r,now);
+#ifdef MUTANT_CASES_MULE_FIX_FEED
+            e.erase("item");e.erase("amount");
+#endif
+            mules.push(e);}out.set("mules",mules);return out;
     }
     json::Value save() const {
         auto v=json::Value::object(),list=json::Value::array(),refs=json::Value::array(),seen=json::Value::object();v.set("counter",counter_);v.set("version",version_);
@@ -250,7 +255,11 @@ public:
 #ifndef MUTANT_CASES_MAP_SAVE
         for(auto& kv:retired_)retired.push(entry(kv.second));
 #endif
-        auto mules=json::Value::array();for(auto& [uuid,r]:mules_){auto e=json::Value::object();e.set("uuid",uuid);e.set("round",r.next);e.set("restock",r.restock);mules.push(e);}v.set("mules",mules);
+        auto mules=json::Value::array();for(auto& [uuid,r]:mules_){auto e=muleEntry(uuid,r,0);e.erase("restock_in");e.set("restock",r.restock);
+#ifdef MUTANT_CASES_MULE_FIX_SAVE
+            e.erase("item");e.erase("amount");
+#endif
+            mules.push(e);}v.set("mules",mules);
         v.set("retired",retired);v.set("records",list);v.set("refs",refs);v.set("seen",seen);v.set("removed",removed);v.set("floor",floor_);return v;
     }
     void load(const json::Value& v){
@@ -259,7 +268,11 @@ public:
         s.counter_=uint64_t(v.get("counter").integer());s.version_=uint64_t(v.get("version").integer());s.floor_=uint64_t(v.get("floor").integer());
         if(s.floor_>s.version_)bad();
         for(auto& e:v.get("removed").items()){auto stamp=e.get("stamp").integer();if(e.get("id").string().empty()||stamp<=0||uint64_t(stamp)>s.version_||(!s.removed_.empty()&&uint64_t(stamp)<=s.removed_.back().second))bad();s.removed_.push_back({e.get("id").string(),uint64_t(stamp)});}if(s.removed_.size()>GoneMax)bad();
-        for(auto& e:v.get("mules").items()){const auto uuid=e.get("uuid").string();auto n=e.get("round").integer(-1),t=e.get("restock").integer(-1);if(!muleUuid(uuid)||n<1||n>0xffffffffll||t<0||!s.mules_.emplace(uuid,MuleRound{uint32_t(n),t}).second)bad();}
+        for(auto& e:v.get("mules").items()){const auto uuid=e.get("uuid").string();auto n=e.get("round").integer(-1),t=e.get("restock").integer(-1);
+            MuleRound r;if(!muleUuid(uuid)||n<0||n>0xffffffffll||t<0)bad();r.next=uint32_t(n);r.restock=t;
+            if(e.has("item")){if(!e.get("item").isInt()||e.get("item").integer()<1||e.get("item").integer()>0xffffffffll||!quantity(e.get("amount")))bad();r.item=uint32_t(e.get("item").integer());r.amount=e.get("amount").real();}
+            else if(e.has("amount")||n==0)bad();
+            if(!s.mules_.emplace(uuid,r).second)bad();}
         std::set<uint64_t> stamps;
         for(auto& e:v.get("records").items()){
             Case c;c.id=e.get("id").string();c.creator=e.get("creator").string();c.ref=e.get("ref").dump();c.owner=e.get("owner").string();c.where=e.get("where").string();c.holder=e.get("holder").string();c.carrier=e.get("carrier").string();c.custodian=e.get("custodian").string();
@@ -290,7 +303,13 @@ public:
         *this=std::move(s);
     }
 private:
-    struct MuleRound {uint32_t next=0;int64_t restock=0;};
+    struct MuleRound {uint32_t next=0;int64_t restock=0;uint32_t item=0;double amount=0;};
+    static json::Value muleEntry(const std::string& uuid,const MuleRound& r,int64_t now){
+        auto e=json::Value::object();e.set("uuid",uuid);e.set("round",r.next);e.set("restock_in",std::max<int64_t>(0,r.restock-now));
+        if(r.item){e.set("item",r.item);e.set("amount",r.amount);}
+        return e;}
+    static Answer muleAnswer(int status,const char* code,const std::string& uuid,const MuleRound& r,int64_t now){
+        auto a=error(status,code);a.body.set("mule",muleEntry(uuid,r,now));return a;}
     std::map<std::string,MuleRound> mules_;
     std::map<std::string,Case> cases_,retired_;
     std::map<std::pair<std::string,std::string>,std::string> refs_;
@@ -374,6 +393,20 @@ private:
         if(id.size()<35||id.size()>44||id[0]!='m'||id[33]!='.')return false;
         uuid=id.substr(1,32);auto k=id.substr(34);if(!muleUuid(uuid)||k.empty()||k.size()>10||(k.size()>1&&k[0]=='0'))return false;
         uint64_t n=0;for(char c:k){if(c<'0'||c>'9')return false;n=n*10+unsigned(c-'0');}if(n>=0xffffffffull)return false;round=uint32_t(n);return true;}
+    // fix names an untouched MULE round, not a case. item is its catalogue name hash (a make's hash).
+    Answer fixMule(const std::string& me,const json::Value& d,int64_t now){
+        std::string uuid;uint32_t round=0;if(me.empty()||!muleId(d.get("id").string(),uuid,round))return error(400,"id");
+        if(!d.get("item").isInt()||d.get("item").integer()<1||d.get("item").integer()>0xffffffffll||!quantity(d.get("amount")))return error(400,"item");
+        auto it=mules_.find(uuid);MuleRound r=it==mules_.end()?MuleRound{}:it->second;
+#ifndef MUTANT_CASES_MULE_FIX_ROUND
+        if(round!=r.next||now<r.restock||find(d.get("id").string()))return muleAnswer(409,"mule-round",uuid,r,now);
+#endif
+#ifndef MUTANT_CASES_MULE_FIX_OVERWRITE
+        if(r.item)return muleAnswer(r.item==uint32_t(d.get("item").integer())&&r.amount==d.get("amount").real()?200:409,"mule-fixed",uuid,r,now);
+#endif
+        r.item=uint32_t(d.get("item").integer());r.amount=d.get("amount").real();mules_[uuid]=r;++version_;
+        return muleAnswer(200,"mule-fixed",uuid,r,now);
+    }
     Answer makeMule(const std::string& me,const json::Value& d,int64_t now,int64_t minutes){
         std::string uuid;uint32_t round=0;const auto id=d.get("id").string();
         if(me.empty()||!muleId(id,uuid,round))return error(400,"id");
@@ -387,7 +420,11 @@ private:
         if(d.has("amount")){if(!quantity(d.get("amount")))return error(400,"amount");c.amount=d.get("amount").real();}
         c.holder=me;seen_[me]=now;c.made=now;touch(c,now);cases_[id]=c;
 #ifndef MUTANT_CASES_MULE_NO_ADVANCE
+#ifdef MUTANT_CASES_MULE_FIX_RESTOCK
+        mules_[uuid]={round+1,now+minutes*60,current.item,current.amount};
+#else
         mules_[uuid]={round+1,now+minutes*60};
+#endif
 #endif
         return done(c);
     }

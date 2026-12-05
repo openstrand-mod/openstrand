@@ -59,6 +59,11 @@ struct Game {
         for(auto& a:o.actions){
             actions.push_back(a);if(!applyActions)continue;
             switch(a.kind){
+            case Action::ReplaceMule:{
+                // A working replacement adapter removes the old handle and makes the chosen item on the same carrier.
+                for(size_t i=0;i<rs.size();++i)if(rs[i].index==a.index&&rs[i].slot==a.slot){
+                    auto r=rs[i];rs.erase(rs.begin()+long(i));r.slot=nextSlot++;r.index=nextIndex++;r.hash=a.hash;r.amount=a.amount;rs.push_back(r);break;}
+                break;}
             case Action::Create:{auto slot=add(a.hash,a.unit>=0?5:7,1,a.at[0],a.at[1],a.at[2]);story(slot,a);break;}
             case Action::Arrive:{auto slot=add(a.hash,5,1,a.at[0],a.at[1],a.at[2]);story(slot,a);break;}
             case Action::AddToPorter:if(!refuseAdd)add(a.hash,7,2,100,100,20);break;
@@ -1028,6 +1033,47 @@ static void mapCargo(){
 }
 
 // Two fake games, one fake MULE, the actual server store: different local rolls, first take wins, stream/re-init stays empty.
+static void muleFix(){
+    const std::string uuid="0123456789abcdef0123456789abcdef",id="m"+uuid+".0";
+    world::cases::Store server;Game a("ann"),b("bob");boot(a);boot(b);
+    auto feed=[&](Game& g){g.core.feed(200,server.read(g.me,0,226,0,0,3000,int64_t(g.now/1000)).dump(),g.now);};
+    feed(a);feed(b);
+    auto spawn=[&](Game& g,uint32_t hash,bool authority){auto h=g.add(hash,0,2,1,0,0);auto r=g.rec(h);r->type=4;r->mule=uuid;r->muleAuthority=authority;r->carrier=8;r->carrierId=42;r->amount=125.5f;return h;};
+    auto x=spawn(a,Crate,true),y=spawn(b,Other,false);
+    auto o=b.tick();CHECK(o.requests.empty()&&!has(o,Action::ReplaceMule)&&b.rec(y));
+    o=a.tick();auto q=find(o,Op::Fix);CHECK(q&&q->id==id&&q->hash==Crate&&q->amount==125.5f&&!find(o,Op::Make));
+    if(!q)return;
+    auto d=json::parse(body(*q));CHECK(d.get("op").string()=="fix"&&d.get("item").integer()==Crate&&d.get("amount").real()==125.5&&!d.has("ref"));
+    auto ans=server.say(a.me,d,int64_t(a.now/1000));CHECK(ans.status==200&&!server.find(id));
+    CHECK(!find(a.tick(),Op::Fix));a.core.reply(q->tag,ans.status,ans.body.dump(),a.now);
+    CHECK(!find(a.tick(),Op::Fix)&&!has(a.tick(),Action::ReplaceMule)&&a.rec(x));
+    feed(b);o=b.tick();auto replace=act(o.actions,Action::ReplaceMule);
+    CHECK(replace&&replace->hash==Crate&&replace->slot==y&&replace->carrierId==42&&replace->amount==125.5f&&!b.rec(y));
+    CHECK(b.count(Crate)==1&&!find(o,Op::Make)&&!find(o,Op::Fix));
+    o=b.tick();CHECK(!has(o,Action::ReplaceMule)&&!find(o,Op::Fix));
+    // A racing authority gets the first writer's choice from a 409, before another feed arrives.
+    Game race("race");boot(race);Feed known;known.read=true;race.core.feed(known,race.now);auto z=spawn(race,Other,true);
+    o=race.tick();q=find(o,Op::Fix);CHECK(q);if(q){ans=server.say(race.me,json::parse(body(*q)),int64_t(race.now/1000));CHECK(ans.status==409);
+        race.core.reply(q->tag,ans.status,ans.body.dump(),race.now);o=race.tick();CHECK(has(o,Action::ReplaceMule)&&!race.rec(z)&&race.count(Crate)==1);}
+    // A network failure retries, and a newly assigned authority reports without waiting for a new cargo record.
+    Game retry("retry");boot(retry);retry.core.feed(known,retry.now);z=spawn(retry,Other,false);CHECK(!find(retry.tick(),Op::Fix));
+    retry.rec(z)->muleAuthority=true;o=retry.tick();q=find(o,Op::Fix);CHECK(q);if(q){retry.core.reply(q->tag,0,"",retry.now);
+        CHECK(!find(retry.tick(),Op::Fix));CHECK(find(retry.tick(3001),Op::Fix));}
+    // Claimed rounds are deleted, never fixed or replaced, even when the case is outside the feed's radius.
+    auto claim=json::parse(R"({"op":"make","hash":77,"item":0,"amount":125.5,"life":[1,1],"where":"porter","x":0,"y":0,"z":0,"area":226})");claim.set("id",id);
+    CHECK(server.say("ann",claim,int64_t(a.now/1000)).status==200);feed(b);o=b.tick();CHECK(b.count(Crate)==0&&!find(o,Op::Fix)&&!has(o,Action::ReplaceMule));
+    y=spawn(b,Other,true);o=b.tick();CHECK(!b.rec(y)&&!find(o,Op::Fix)&&!has(o,Action::ReplaceMule));
+    // Metadata advancing the round alone wins over even a stale fix for the spent round.
+    Game spent("spent");boot(spent);known.mules={{uuid,1,30000,Crate,125.5f}};spent.core.feed(known,spent.now);z=spawn(spent,Other,true);
+    o=spent.tick();CHECK(!spent.rec(z)&&!find(o,Op::Fix)&&!has(o,Action::ReplaceMule));
+    // A failed/stub adapter keeps the record and retries at a bounded rate; same hash and detached loot stay alone.
+    Game stub("stub");boot(stub);known.mules={{uuid,0,0,Crate,125.5f}};stub.core.feed(known,stub.now);z=spawn(stub,Other,false);stub.applyActions=false;
+    CHECK(has(stub.tick(),Action::ReplaceMule)&&stub.rec(z));CHECK(!has(stub.tick(),Action::ReplaceMule));CHECK(has(stub.tick(3001),Action::ReplaceMule));
+    stub.rec(z)->hash=Crate;CHECK(!has(stub.tick(),Action::ReplaceMule));stub.rec(z)->hash=Other;stub.rec(z)->state=1u<<8;
+    o=stub.tick(3001);CHECK(!has(o,Action::ReplaceMule)&&!find(o,Op::Fix));
+    Config off;off.worldCargo=false;Game disabled("off",off);boot(disabled);disabled.core.feed(known,disabled.now);spawn(disabled,Other,true);o=disabled.tick();
+    CHECK(!find(o,Op::Fix)&&!has(o,Action::ReplaceMule));
+}
 static void muleCargo(){
     const std::string uuid="0123456789abcdef0123456789abcdef",id="m"+uuid+".0";
     world::cases::Store server;Game a("ann"),b("bob");boot(a);boot(b);a.core.feed(200,feedOf({}),a.now);b.core.feed(200,feedOf({}),b.now);
@@ -1103,7 +1149,7 @@ static void postCarrier(){
     auto o2=k.tick();const Request* p2=find(o2,Op::Put);
     CHECK(p2&&p2->where=="shelf"&&p2->carrier=="locker");
 }
-int main(){mapCargo();muleCargo();muleGround();postCarrier();storagePlaces();makeRefs();
+int main(){muleFix();mapCargo();muleCargo();muleGround();postCarrier();storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();

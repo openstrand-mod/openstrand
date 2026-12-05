@@ -803,6 +803,16 @@ std::function<void(uint32_t)> nativeCargoDelete(discovery::Sampler& s){
     return [erase](uint32_t id){erase(id);};
 #endif
 }
+bool nativeMuleCargoReplace(const mulecargo::Replacement& r,const std::function<void(const char*)>& note){
+    // STUB: the repository establishes 2c47290's role, but not the item argument's representation, how to resolve it,
+    // the slot argument's type, or verified entry bytes. Never guess a function signature or delete before a usable
+    // creator exists. A real binding must check its bytes like nativeCargoDelete, validate the handle/carrier, resolve
+    // the catalogue item, then queue DeleteBaggage and recreate on that same carrier on the game thread.
+    if(note)note(("MULECARGO fix would replace "+r.id+" record "+std::to_string(r.index)+" handle "+std::to_string(r.handle)+
+        " carrier "+std::to_string(r.carrier)+" with item "+std::to_string(r.hash)+" amount "+std::to_string(r.amount)+
+        (r.friendly?" friendly":"")+": native creation stub; record kept\n").c_str());
+    return false;
+}
 std::function<void(uint64_t,const Transform&)> nativeCargoPlace(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native cargo API requires Windows");

@@ -441,6 +441,29 @@ static void mapCargo(){
     auto hello=l.hello(id,"bob");CHECK(hello.get("do").string()=="remove");CHECK(l.s.unretire(2)==0&&l.s.unretire(1)==1);CHECK(l.say("bob",d).body.get("case").get("holder").string()=="bob");
 }
 
+static void muleFix(){
+    const std::string uuid="0123456789abcdef0123456789abcdef",id="m"+uuid+".0";
+    Lab l;l.absent=0;auto fix=parse("{\"op\":\"fix\",\"item\":123,\"amount\":125.5}");fix.set("id",id);
+    auto first=l.say("ann",fix);CHECK(first.status==200&&l.s.size()==0&&l.s.version()>0&&!l.s.find(id));
+    auto row=first.body.get("mule");CHECK(row.get("round").integer(-1)==0&&row.get("item").integer()==123&&row.get("amount").real()==125.5);
+    auto version=l.s.version();CHECK(l.say("ann",fix).status==200&&l.s.version()==version);
+    auto different=fix;different.set("item",789);auto refused=l.say("bob",different);
+    CHECK(refused.status==409&&refused.body.get("mule").dump()==row.dump()&&l.s.version()==version);
+    different=fix;different.set("amount",1);CHECK(l.say("bob",different).status==409);
+    auto rows=l.feed("bob",version,99,100000,100000,0).get("mules");CHECK(rows.items().size()==1&&rows.items()[0].dump()==row.dump());
+    cases::Store loaded;bool kept=true;try{loaded.load(l.s.save());}catch(const std::exception&){kept=false;}CHECK(kept);
+    if(kept){CHECK(loaded.read("bob",0,1,0,0,0,l.now).get("mules").dump()==rows.dump());CHECK(loaded.say("bob",different,l.now).status==409);}
+    auto bad=fix;bad.set("id","m"+uuid+".1");CHECK(l.say("ann",bad).status==409);
+    for(auto badId:{"c1","m0.0"}){bad=fix;bad.set("id",badId);CHECK(l.say("ann",bad).status==400);}
+    for(auto item:{0ll,-1ll,4294967296ll}){bad=fix;bad.set("item",int64_t(item));CHECK(l.say("ann",bad).status==400);}
+    bad=fix;bad.erase("amount");CHECK(l.say("ann",bad).status==400);bad.set("amount",-1);CHECK(l.say("ann",bad).status==400);
+    auto claim=makeBody(1,"porter");claim.set("id",id);claim.set("amount",125.5);CHECK(l.say("ann",claim).status==200);
+    row=l.feed().get("mules").items()[0];CHECK(row.get("round").integer()==1&&!row.has("item")&&!row.has("amount"));
+    CHECK(l.say("bob",fix).status==409);fix.set("id","m"+uuid+".1");CHECK(l.say("bob",fix).status==409);
+    l.now+=7200;fix.set("item",789);CHECK(l.say("bob",fix).status==200&&l.s.find(id)->holder=="ann");
+    row=l.feed().get("mules").items()[0];CHECK(row.get("round").integer()==1&&row.get("item").integer()==789);
+    loaded.load(l.s.save());CHECK(loaded.read("ann",0,1,0,0,3000,l.now).get("mules").dump()==l.feed().get("mules").dump());
+}
 static void muleRounds(){
     const std::string uuid="0123456789abcdef0123456789abcdef",id="m"+uuid+".0";
     Lab l;auto d=makeBody(1,"porter");d.set("id",id);d.erase("mission");auto ans=l.say("ann",d);
@@ -478,4 +501,4 @@ static void muleGround(){
         }else CHECK(answer.status==403&&l.s.save().dump()==before);
     }
 }
-int main(){mapCargo();muleRounds();muleGround();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
+int main(){muleFix();mapCargo();muleRounds();muleGround();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}

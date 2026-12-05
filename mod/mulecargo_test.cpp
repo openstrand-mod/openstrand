@@ -6,6 +6,13 @@ using namespace mod::mulecargo;
 static unsigned failures=0;
 #define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"mulecargo oracle line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
 int main(){
+    CHECK(fixAction(false,true,true,77,0)==FixAction::Report);
+    CHECK(fixAction(false,true,false,77,0)==FixAction::None);
+    CHECK(fixAction(false,true,false,88,77)==FixAction::Replace);
+    CHECK(fixAction(false,true,true,77,77)==FixAction::None);
+    for(bool authority:{false,true})for(uint32_t fixed:{0u,77u}){
+        CHECK(fixAction(true,true,authority,88,fixed)==FixAction::None);
+        CHECK(fixAction(false,false,authority,88,fixed)==FixAction::None);}
     std::vector<uint8_t> bytes(0x2000);uint32_t name=0xabc,carrier=42;
     std::memcpy(bytes.data()+0xc,&name,4);std::memcpy(bytes.data()+0xe58,&carrier,4);
     mod::discovery::Sampler s{[&](uint64_t a,void* p,size_t n){if(a<0x1000||a-0x1000+n>bytes.size())return false;std::memcpy(p,bytes.data()+a-0x1000,n);return true;},0};

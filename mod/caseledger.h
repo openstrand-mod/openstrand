@@ -4,7 +4,7 @@
 // ledger every tick and says what to ask the server (Request) and what to do in the game (Action). It makes no game
 // call and no network call: the game thread feeds it the records and the server's answers, and carries out its output.
 //
-// What it does: parses the ledger's answers and builds the bodies of every operation (make, reserve, release, take,
+// What it does: parses the ledger's answers and builds the bodies of every operation (make, fix, reserve, release, take,
 // put, give, deliver, lose, gone, life, hello); keeps the map local record (slot handle +18) <-> case id; reserves a
 // case when the porter comes within 4 m; reports a pick-up at once (not after a walk) except while the cargo menu stages
 // items; takes the loser's copy away on a 409 and says who has the case; shows the ledger's cases in this game (the
@@ -30,12 +30,13 @@ struct Case {
     int unit=-1; uint8_t flags=0, type=0; std::string by;   // a story unit (id u<mission>.<unit>): its tag, who delivered it and when
 };
 // The read feed (GET /coop/cases): the cases changed since the last version, and the ids that left it.
-struct MuleRound {std::string uuid;uint32_t next=0;uint64_t waitMs=0;};
+struct MuleRound {std::string uuid;uint32_t next=0;uint64_t waitMs=0;uint32_t item=0;float amount=0;};
 struct Feed { bool read=false, on=true, full=false, more=false; std::string version, me; uint64_t waitMs=3000;   // me: the caller's own account (the server says it in every read)
               bool worldOn=true, worldSetKnown=false; std::set<std::string> worldSet, retired;
               std::vector<Case> cases; std::vector<std::string> removed; std::vector<MuleRound> mules; };
 Feed parseFeed(const std::string& body);
-// The answer to one POST: 200 with the case after the operation, 409 {"code":"moved"} with the case as it is.
+// Case-operation POSTs: 200 with the case after the operation, 409 {"code":"moved"} with the case as it is.
+// Fix replies carry round metadata in `mule` instead of a case; Core::reply applies them separately.
 struct Reply { int status=0; bool ok=false; std::string code; bool hasCase=false; Case c; bool existing=false; };   // existing: a make that found its case already there
 Reply parseReply(int status,const std::string& body);
 // The answer to hello: per held item (its index in the request) keep, remove or adopt.
@@ -44,7 +45,7 @@ struct HelloReply { bool ok=false; std::vector<HelloAnswer> answers; };
 HelloReply parseHello(int status,const std::string& body);
 
 // ---- the requests ---------------------------------------------------------------------------------------------------
-enum class Op { Hello, Make, Reserve, Release, Take, Put, Give, Deliver, Lose, Gone, Life };
+enum class Op { Hello, Make, Reserve, Release, Take, Put, Give, Deliver, Lose, Gone, Life, Fix };
 struct Held { uint32_t hash=0; float life[2]{}; std::string tag, where="porter", carrier; };
 struct LifeOf { std::string id; float life[2]{}, amount=0; };
 // One message to the server. `tag` is the core's number for it: the answer comes back with it (Core::reply).
@@ -76,9 +77,10 @@ struct Action {
                 SetAmount,     // initialise +100 once a Create/AddToPorter record has been matched
                 Veto,          // `on`: make the record `index` not take-able (true) or take-able again (false)
                 Tag,          // write a map case origin GUID; retry until readback agrees
+                ReplaceMule,  // replace an untouched carried MULE roll through the game-thread interface (native stub)
                 Arrive } kind=Create;   // story unit: make this game's arrived copy at the destination `at` (never reported to the ledger)
     std::string id; uint32_t hash=0, item=0; std::array<double,3> at{}; double yaw=0; int64_t area=0;
-    uint32_t index=0; uint64_t slot=0; float life[2]{}, amount=0; bool on=false, atFeet=false;
+    uint32_t index=0,carrierId=0; uint64_t slot=0; float life[2]{}, amount=0; bool on=false, atFeet=false;
     // Create/Arrive of a story unit (unit >= 0): the order's own tag, for the maker that fills the creation record.
     uint64_t mission=0; int unit=-1; uint8_t type=0, flags=0;
     // Create/AddToPorter: write amount to record +100 after creation; 0 keeps the item's default.
@@ -109,7 +111,8 @@ struct Config {
     // Shared map-placed and generated lost cargo (docs/design/world-cargo.md): a nonzero Record.origin names w<GUID>; a record that a lost-cargo generator made
     // (Record.generator, Record.round) is the case `g<generator>.<round>`. Untouched it is never sent; the first game whose
     // porter takes it makes the case, and every other game deletes its copy of that round and keeps it deleted while the case
-    // stands. false (`share_world_cargo`: false) leaves each game its own, as before.
+    // stands. Untouched carried MULE rolls are fixed by their authority before a take, separately from the case claim.
+    // false (`share_world_cargo`: false) leaves each game its own, as before.
     bool worldCargo=true;
     // The first make ref of this game process. The server keeps (player, ref) for good, so every run needs its own range:
     // a run that started again at 1 had its first new crate answered with that player's old case (live 2026-12-03).
@@ -170,7 +173,7 @@ private:
         uint32_t index=0, hash=0, item=0; uint8_t where=0, kind=0; std::array<double,3> position{}, carriedAt{}, stagedPorter{};
         uint64_t mission=0; float life[2]{}, amount=0; uint8_t carrier=0; std::string storage;
         int unit=-1; bool story=false, arrived=false; uint8_t type=0, flags=0;   // story: a unit of an order under way in this game
-        std::string mule;bool muleAuthority=false;
+        std::string mule;bool muleAuthority=false,fixPending=false;uint32_t carrierId=0;uint64_t fixRetryAt=0,fixReplaceAt=0;
         std::string genId;                               // w<GUID>, g<generator>.<round> or m<MULE>.<round>: the record is world cargo (named at first sight, kept when the game unlinks it on pick-up)
         std::string id;                                  // the case it is ("" when none)
         bool mirror=false, fresh=false, announced=false, putDown=false, dead=false, vetoed=false, delivered=false, lost=false;
@@ -185,7 +188,7 @@ private:
     };
     struct Expect { std::string id; uint32_t hash=0; bool carried=false; std::array<double,3> at{}; uint64_t issued=0; float amount=0; };
     struct Pending { Op op=Op::Take; std::string id; uint64_t slot=0; std::vector<uint64_t> held; };
-    struct Round {uint32_t next=0;uint64_t opens=0;};
+    struct Round {uint32_t next=0;uint64_t opens=0;uint32_t item=0;float amount=0;};
     std::map<std::string,Round> muleRounds_;bool muleFeedKnown_=false;
     std::string worldId(const cargo::Record&) const;
     Config cfg_;
