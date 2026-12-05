@@ -3,7 +3,7 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
-## Unreleased
+## v0.3.6 (2026-12-05, alpha)
 
 ### Added
 
@@ -57,6 +57,9 @@ verification status is in [STATUS.md](STATUS.md).
 - Other players no longer vanish while your pause menu is open (or while you switch to another window and the game
   pauses): their bodies, gear and tags stay, frozen, and nothing is rebuilt afterwards; you also stay in view for them,
   where you used to disappear for about two seconds. Cutscenes, loading screens and other real events still hide them.
+- Loading the same save again (for example after dying) no longer makes shared cargo vanish: the case ledger missed a
+  reload of the same save and reported the cargo gone, which ended the case for the whole group. The game's loading screen
+  now marks every load.
 
 ## v0.3.5 (2026-12-04, alpha)
 
