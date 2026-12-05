@@ -70,7 +70,8 @@ Both are built by `storycards.h` from the same document and a few facts, and dra
 the 1920 canvas, 56 characters wide, layer 1).
 
 - **The hand-in card** is drawn while the terminal's menu is open (`ui::terminalOpen`: the game's `TerminalOperation` flags, not
-  while paused or loading) and a shared order of this game has something pending, at y 200. Rows: the order's title; what is
+  while paused, loading or in a cutscene) and a shared order of this game is under way (the one with something pending first), at y 200.
+  The game's "an event stops the game" test is true at the terminal's menu and is not asked. Rows: the order's title; what is
   on your back (case numbers); what friends delivered and who delivered it; what is missing and where each case is (a
   friend's name, the ground, stored, lost); the group's rule in one line; and what Confirm will do, with your own confirm
   glyph: `allow` finishes for you and friends keep theirs, `ask` asks the others (their names and 60 s) and then confirm
@@ -102,10 +103,10 @@ You voted . Hold F10 3 s = skip just for you
 
 Everything else stays hidden in cutscenes. Whether the HUD draws over the terminal's menu and over a cutscene movie is not
 known: `story_card_terminal` and `story_card_cutscene` turn each card off, the log line `STORYPANEL cards terminal=...` is
-written when the terminal or vote fact changes (with `hand_shown` and `vote_shown`), and `mod_status` `story_panel` has
+written when the terminal or vote fact or the reason changes (`hand=shown` or why it is not: `no-terminal`, `paused`, `no-shared-order`, `switch-off` ...; the same for `vote=`), and `mod_status` `story_panel` has
 `facts.terminal`, `facts.vote_scene`, `cards` and the rows of `hand` and `vote`. The terminal fact does not tell a delivery
 terminal from another one, and it does not know which order the terminal shows: the card is about the first shared order with
-something pending.
+something pending, else the first one under way.
 
 ## Lab and status
 
