@@ -3,17 +3,29 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
-## v0.3.6 (2026-12-05, alpha)
+## Unreleased
 
 ### Added
 
+- **Mod status screen (`status_screen`, F5; New — please test):** what OpenStrand is doing in this game. The first
+  page has the build, the server (kind of address and ping), players online and near, the play mode and the number of
+  problems; then every feature that is asked for but not working, with why and what still works; then the features that
+  run, grouped as in the launcher, each with what it is doing now. **F5** turns the page, **Esc** closes it; it is a
+  play-time screen (hidden in cutscenes, loading and the pause menu). When a feature stops working, a short notice says so
+  once: "OpenStrand: … not working fully - F5 for details". `status_key` changes the key.
+  ([doc](docs/reference/features/status-screen.md))
+- **Story cases on the map (`case_markers`, on with the case ledger; New — please test):** a case of a shared story order
+  lying on the ground within 300 m gets a HUD marker ("Case 2 . dropped by NAME"), a friend's marker says which cases they
+  carry, and the map has a pin per case. ([doc](docs/reference/features/story-case-markers.md))
 - **Map-placed cargo is one item for the group (New — please test):** the first porter to take it claims it for the
   group; every other copy is removed, also after loading or returning to an area. Set down, another porter can take
   it. Delivered or used up, it stays retired. On with `share_world_cargo` and `case_ledger`; the server rule
   `world_cargo` follows `cargo`. A cached creation veto keeps known claimed items from appearing again.
 - **MULE cargo (New — please test):** taking a MULE's back cargo or knock-out item spends its loot round for the whole
   group. Other copies stay empty until the server's restock time (`mule_restock_minutes`, default 120 minutes).
-  Stolen ledger cases stay with the MULE until its authority reports the drop or shelf. On with `share_world_cargo`
+  An untouched MULE carries the same item for the group: the game that runs the MULE reports its round's item and
+  amount, and the other games swap their own roll for it once per round. Stolen ledger cases stay with the MULE until
+  its authority reports the drop or shelf. On with `share_world_cargo`
   and `case_ledger` in group play; untouched MULEs keep each game's own item rolls.
 - **MULE posts and lockers are shared holders (New — please test):** a world item sitting in a MULE post or camp locker
   keeps its own case (map, generated or MULE) and is claimed like any take when a porter picks it up. A case that lands
@@ -29,7 +41,8 @@ verification status is in [STATUS.md](STATUS.md).
   tracker says what a shared story order waits for (cases by holder, who is missing, a question with its countdown),
   and holding **F4** shows the group panel: every case and who has it, the players on the order, the rules, open
   questions with who answered and the time left, and what you can do, with your own confirm button where the terminal
-  applies. Drawn with the game's own text, also over the pause menu. `story_panel_key` changes the key.
+  applies. Drawn with the game's own text; hidden during cutscenes, loading and the pause menu. `story_panel_key`
+  changes the key.
   Two cards come with it: at the terminal's menu a hand-in card (what is on your back, what friends delivered, what is
   missing and where, the group's rule, and what Confirm will do), and during a group cutscene vote a card with the count,
   who voted, the time left and the keys. ([doc](docs/reference/features/story-panel.md))
@@ -51,6 +64,8 @@ verification status is in [STATUS.md](STATUS.md).
 
 - Story and group-decision messages wait through cutscenes and loading, appear before ordinary notices, and stay
   queued until shown. Consecutive identical messages share one line with a repeat count.
+
+## v0.3.6 (2026-12-05, alpha)
 
 ### Fixed
 

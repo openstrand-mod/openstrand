@@ -109,8 +109,9 @@ See [the design](../../design/world-cargo.md) for the remaining cargo families a
 On by default with `case_ledger` in group play. A MULE's cargo is one loot round for the group. The first porter to
 take its back cargo or knock-out item keeps it. Other games delete their own roll and keep new rolls out until the
 server's restock time (`mule_restock_minutes`, default 120 minutes). The next game-created roll can then be taken.
-Untouched MULEs still show each game's own item; the mod does not replace the roll. Ambiguous knock-out drops stay
-per game.
+An untouched MULE carries the same item in every game: the game that runs the MULE reports its round's item and amount
+(`MULECARGO fix report`), and the other games replace their own roll with it once per round (`MULECARGO fix replaced`).
+Ambiguous knock-out drops stay per game.
 
 A MULE that steals a ledger case carries it without a second copy in other games. Its authority reports where it
 lands, on the ground or in a shelf. `"share_world_cargo":false` keeps native MULE loot per game; `case_ledger` controls
