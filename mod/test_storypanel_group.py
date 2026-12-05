@@ -172,14 +172,69 @@ def cards_property(library,world):
 
 def off_property(library,world):
     with tempfile.TemporaryDirectory() as folder:
-        g=game(folder,library,story_panel=False)
+        g=game(folder,library,story_panel=False,extra_config={'status_screen':False})
         try:
             replay(g,[(0,golden('shared_order_each'))]);hold(g,'F4',1500);run([g],3)
             oracle(not panel(g)['on'] and not panel(g)['up'] and strip(g)==[] and board(g)==[] and panel(g)['taps']==0,('a display without story_panel',panel(g)))
         finally:g.close()
 
-PROPERTIES=dict(strip=strip_property,panel=panel_property,facts=facts_property,decisions=decisions_property,cards=cards_property,off=off_property)
-MUTANTS={'fake-storypanel-cards.so':('cards',),   # the hand-in card drawn with no terminal menu
+def status(g):return g.status()['status_screen']
+def press(g,key='F5'):hold(g,key,150);run([g],1.3)    # the script (press, wait) finishes before the next one is written
+def status_property(library,world):
+    """The mod status screen (modstatus.h): the key opens page 1 and turns the page, the last page closes, Escape closes, a cutscene closes,
+    the story strip waits while it is open, a feature forced unavailable shows on the Problems page, in health and as one notice, key 0 never opens."""
+    g=None
+    with tempfile.TemporaryDirectory() as folder:
+        g=game(folder,library)
+        g.lib.mod_test_health_unavailable.argtypes=[c.c_char_p,c.c_char_p]
+        try:
+            replay(g,[(0,golden('shared_order_each'))]);run([g],2,lambda:strip(g)!=[])
+            oracle(strip(g)!=[] and status(g)['on'] and status(g)['key']==0x74 and not status(g)['open'] and status(g)['rows']==[],('closed at the start',status(g)))
+            press(g);oracle(run([g],4,lambda:status(g)['open']),('F5 did not open it',status(g),g.log()[-400:]))
+            r=status(g)['rows']
+            oracle(status(g)['page']==0 and r[0]=='OPENSTRAND STATUS 1/3: OpenStrand' and has(r,'Server:') and has(r,'Mode:') and has(r,'No problems.') and has(r,'Press F5 for the next page'),('the summary page',status(g)))
+            oracle(run([g],3,lambda:strip(g)==[]),('the strip stayed under the status screen',strip(g)))
+            press(g);oracle(run([g],4,lambda:status(g)['page']==1),('the second press did not turn the page',status(g)))
+            oracle(status(g)['rows'][0]=='OPENSTRAND STATUS 2/3: Problems' and has(status(g)['rows'],'No problems.'),('the problems page',status(g)))
+            press(g);oracle(run([g],4,lambda:status(g)['page']==2),('the third press did not turn the page',status(g)))
+            r=status(g)['rows']
+            oracle(r[0]=='OPENSTRAND STATUS 3/3: On in this game' and has(r,'Story orders on screen') and has(r,'Status screen: open with F5') and has(r,'Press F5 or Esc to close'),('the on page',r))
+            press(g);oracle(run([g],4,lambda:not status(g)['open']),('the press after the last page did not close it',status(g)))
+            oracle(status(g)['rows']==[] and run([g],4,lambda:strip(g)!=[]),('the strip did not come back',strip(g),status(g)))
+            press(g);run([g],3,lambda:status(g)['open']);press(g,'ESC');oracle(run([g],4,lambda:not status(g)['open']),('Escape did not close it',status(g)))
+            press(g);run([g],3,lambda:status(g)['open']);g.lib.mod_test_set_event(1)
+            oracle(run([g],4,lambda:not status(g)['open']),('a cutscene did not close it',status(g)))
+            g.lib.mod_test_set_event(0);run([g],2)
+            oracle(not status(g)['open'],('it came back by itself after the cutscene',status(g)))
+            # a feature that refused to start: the Problems page, health and one notice
+            g.lib.mod_test_health_unavailable(b'story_panel',b'cannot draw the strip here (a test); orders and cases still work')
+            oracle(run([g],4,lambda:g.status()['health']['features']['story_panel']['state']=='unavailable'),('health does not say unavailable',g.status()['health']))
+            oracle(g.status()['health']['problems']>=1,('the problem count',g.status()['health']))
+            oracle(run([g],4,lambda:any('not working fully - F5 for details' in n for n in g.status()['notices_shown'])),('no notice',g.status()['notices_shown']))
+            g.lib.mod_test_health_unavailable(b'story_panel',b'');g.lib.mod_test_health_unavailable(b'story_panel',b'cannot draw the strip here (a test); orders and cases still work');run([g],2)
+            oracle(len([n for n in g.status()['notices_shown'] if 'not working fully' in n])==1,('the notice came twice for one reason',g.status()['notices_shown']))
+            press(g);run([g],3,lambda:status(g)['open']);press(g);oracle(run([g],4,lambda:status(g)['page']==1),('page 2',status(g)))
+            r=status(g)['rows']
+            oracle(has(r,'NOT WORKING') and has(r,'<color name=yellow>Story orders on screen: cannot draw the strip here (a test)'),('the problem row',r))
+            oracle(has(status(g)['rows'],'Press F5 for the next page') and True,'')
+        finally:g.close()
+    with tempfile.TemporaryDirectory() as folder:
+        g=game(folder,library,extra_config={'status_key':0})
+        try:
+            replay(g,[(0,golden('shared_order_each'))]);run([g],2);press(g);run([g],3)
+            oracle(status(g)['on'] and status(g)['key']==0 and not status(g)['open'],('key 0 opened it',status(g)))
+        finally:g.close()
+    with tempfile.TemporaryDirectory() as folder:
+        g=game(folder,library,story_panel=False)    # the status screen alone, with no story display
+        try:
+            replay(g,[(0,golden('shared_order_each'))]);run([g],2);press(g)
+            oracle(run([g],4,lambda:status(g)['open']),('no status screen without story_panel',status(g)))
+            oracle(strip(g)==[] and not panel(g)['on'],('the story display is off',panel(g)))
+        finally:g.close()
+
+PROPERTIES=dict(strip=strip_property,status=status_property,panel=panel_property,facts=facts_property,decisions=decisions_property,cards=cards_property,off=off_property)
+MUTANTS={'fake-status-strip.so':('status',),'fake-status-noclose.so':('status',),'fake-status-escape.so':('status',),'fake-status-yellow.so':('status',),
+         'fake-storypanel-cards.so':('cards',),   # the hand-in card drawn with no terminal menu
          'fake-storypanel-diff.so':('strip',),          # text set at every HUD update
          'fake-storypanel-hide.so':('strip','panel'),   # a hidden row is never hidden
          'fake-storypanel-facts.so':('facts',),         # the panel shown in a cutscene

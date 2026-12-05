@@ -1,5 +1,6 @@
 #include "modstatus.h"
 #include "featuretext.h"
+#include "hudtext.h"
 #include <algorithm>
 #include <cstring>
 
@@ -15,6 +16,7 @@ const std::vector<Feature>& registry(){
         {"order_cargo","case_ledger","Story","A friend's dropped case"},
         {"case_markers","case_ledger","Story","Case markers"},
         {"story_panel","","Story","Story panel"},
+        {"status_screen","","Status","Status screen"},
         {"share_world_cargo","case_ledger","Cargo","Shared lost cargo"},
         {"world_cargo_veto","share_world_cargo","Cargo","Lost cargo made once"},
         {"mule_cargo","case_ledger","Cargo","MULE loot"},
@@ -50,7 +52,12 @@ std::string notice(std::set<std::string>& told,const std::string& key,const std:
 #else
     (void)told;
 #endif
-    return "OpenStrand: "+title+" not working fully - "+keyName+" for details";}
+    return "OpenStrand: "+title+" not working fully"+(keyName.empty()?std::string(" - see the log"):" - "+keyName+" for details");}
+std::string keyLabel(unsigned vk){
+    if(!vk)return "";
+    if(vk>=0x70&&vk<=0x87)return "F"+std::to_string(vk-0x6f);
+    if((vk>='A'&&vk<='Z')||(vk>='0'&&vk<='9'))return std::string(1,char(vk));
+    return "key "+std::to_string(vk);}
 
 Health::Slot& Health::slot(const std::string& key){
     if(slots.empty())for(auto& f:registry()){slots.emplace_back(f.key,Slot{});}   // declared features first, so a parent is evaluated before its children
@@ -221,5 +228,65 @@ std::vector<Page> pages(const std::vector<Entry>& entries,const Summary& summary
             out.push_back(std::move(p));}};
     add("Problems",std::move(problemRows),"No problems.");
     add("On in this game",std::move(onRows),"Nothing is on.");
+    return out;}
+
+bool allowedNow(bool inWorld,bool cutscene,bool loading,bool paused,bool photoMode){
+#ifdef MUTANT_MODSTATUS_PAUSED_OK
+    paused=false;
+#endif
+    return inWorld&&!cutscene&&!loading&&!paused&&!photoMode;}
+Screen step(Screen s,const Input& in,size_t pageCount){
+    if(!pageCount)pageCount=1;
+    if(!in.allowed)return {};
+    if(!s.open){
+#ifndef MUTANT_MODSTATUS_OPEN_LAST
+        return in.pressed?Screen{true,0}:Screen{};
+#else
+        return in.pressed?Screen{true,pageCount-1}:Screen{};
+#endif
+    }
+#ifndef MUTANT_MODSTATUS_ESCAPE_IGNORED
+    if(in.escape)return {};
+#endif
+    if(in.pressed){
+#ifndef MUTANT_MODSTATUS_NO_CLOSE
+        if(s.page+1>=pageCount)return {};
+#else
+        if(s.page+1>=pageCount)return s;
+#endif
+        return {true,s.page+1};}
+    if(s.page>=pageCount)s.page=pageCount-1;   // pages came and went (a problem cleared): stay on the last
+    return s;}
+std::vector<std::u16string> render(const Page& page,size_t index,size_t count,const std::string& key){
+    std::vector<std::u16string> out;
+    const size_t visible=84;
+    {hudtext::Line l(visible);l.text("OPENSTRAND STATUS "+std::to_string(index+1)+"/"+std::to_string(count)+": "+page.title);out.push_back(l.str());}
+    constexpr size_t Wrap=78,BodyLines=MaxPanelRows-2;
+    size_t used=0;
+    for(size_t i=0;i<page.rows.size();++i){
+        const Row& r=page.rows[i];
+        std::string first=r.text,second;
+        // A long row goes on to a second line (cut at a space) while the lines still fit the panel, else it is cut by the line itself.
+        const size_t rowsLeft=page.rows.size()-i;
+        if(first.size()>Wrap&&r.tone!=Tone::Heading&&used+rowsLeft+1<=BodyLines){
+            size_t cut=first.rfind(' ',Wrap);if(cut==std::string::npos||cut<Wrap/2)cut=Wrap;
+            second="  "+first.substr(cut==Wrap&&first[cut]!=' '?cut:cut+1);first=first.substr(0,cut);}
+        for(const std::string* t:{&first,&second}){
+            if(t->empty())continue;
+            hudtext::Line l(visible);
+            switch(r.tone){
+            case Tone::Heading:{std::string up=*t;for(auto& c:up)if(c>='a'&&c<='z')c=char(c-32);l.text(up);break;}
+#ifndef MUTANT_MODSTATUS_NO_YELLOW
+            case Tone::Yellow:l.colour("yellow",*t);break;
+#else
+            case Tone::Yellow:l.text(*t);break;
+#endif
+            default:l.text(*t);}
+            out.push_back(l.str());++used;}}
+    {hudtext::Line l(visible);
+     const bool last=index+1>=count;
+     if(key.empty())l.text("Esc closes");
+     else l.text(last?"Press "+key+" or Esc to close":"Press "+key+" for the next page, Esc to close");
+     out.push_back(l.str());}
     return out;}
 }

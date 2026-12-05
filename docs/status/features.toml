@@ -1309,6 +1309,20 @@ needs = "two-pcs"
 priority = 1
 
 [[feature]]
+id = "status-screen"
+name = "Mod status screen, F5: what runs and what does not work"
+pillar = "both"
+area = "together"
+keys = ["status_screen"]
+status = "In development"
+record = "docs/reference/features/status-screen.md"
+next = "live-test"
+task = "Open the screen in the real game and check it reads at 1080p and 1440p, sits in the group panel's corner without the order tracker, turns pages and closes on the last page, Escape, a cutscene and the pause menu; and that the notice shows once when a feature stops working."
+test = "Setup: one game with the default settings. Do: press **F5**, press it again twice, press it a fourth time; press **F5** and then **Escape**; press **F5** and open the pause menu. Expect: three pages (Summary, Problems, On in this game) in the corner under the order tracker, the fourth press and Escape and the pause menu close it, \"No problems.\" on a clean game."
+needs = "game"
+priority = 1
+
+[[feature]]
 id = "group-carry"
 name = "Carrying a downed player, H"
 pillar = "both"

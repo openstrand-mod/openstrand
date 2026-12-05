@@ -153,6 +153,8 @@ struct Config {
     bool groupRoster=false;      // group_roster: hold O for the player list, [ and ] watch a player (roster.h)
     bool storyPanel=false;       // story_panel: the order strip and the group panel (held key) drawn with the game's HUD text (storypanel.h)
     unsigned storyPanelKey=0x73; // story_panel_key: the held key of the group panel (F4 by default)
+    bool statusScreen=true;      // status_screen: the mod status screen (modstatus.h; on in every mode): what runs, what each feature changes, what is not working and why
+    unsigned statusKey=0x74;     // status_key: opens it and turns its pages (F5 by default; 0: no key, the one-time notice still shows)
     bool storyCardTerminal=true,storyCardCutscene=true;   // story_card_terminal, story_card_cutscene: the hand-in card at the terminal and the vote card in a cutscene (storycards.h); both need story_panel
     bool groupBoard=false;       // group_board: read-only delivery summaries on the server/player page (board.h)
     bool groupCarry=false;       // group_carry: H carries a player near who is down or caught; his game holds him at the carrier's back (carryplayer.h)

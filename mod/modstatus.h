@@ -38,6 +38,8 @@ struct Entry {std::string key,title,group,parent;State state=State::Off;std::str
 // from a state that was not one of them, and once per feature and `reasonId` (the reason, or for failing the kind of failure,
 // not its count) in `told`. `keyName` is the status screen's key as the player knows it.
 std::string notice(std::set<std::string>& told,const std::string& key,const std::string& title,State from,State to,const std::string& reasonId,const std::string& keyName);
+// The key as the player knows it: "F5", "K", "key 200"; "" for 0 (no key). With no key name the notice says "see the log" instead of naming one.
+std::string keyLabel(unsigned vk);
 
 class Health {
 public:
@@ -71,4 +73,16 @@ struct Summary {std::string version,server,mode;};   // "OpenStrand 0.3.5 (build
 size_t problemCount(const std::vector<Entry>& entries);   // unavailable and failing
 // Summary (1 page), Problems (at least 1: "No problems."), On in this game (at least 1), titles numbered "(2/3)" when a section has several.
 std::vector<Page> pages(const std::vector<Entry>& entries,const Summary& summary);
+
+// The screen itself: closed, or open on a page. A press of the key opens page 1 and turns the page; after the last page it closes;
+// Escape closes; anything that hides the HUD (a cutscene, loading, the pause menu, photo mode) closes it. Pure: the runtime reads
+// the key (a press is an edge, not a held key) and the facts of the game.
+struct Screen {bool open=false;size_t page=0;};
+struct Input {bool pressed=false,escape=false,allowed=false;};
+bool allowedNow(bool inWorld,bool cutscene,bool loading,bool paused,bool photoMode);
+Screen step(Screen s,const Input& in,size_t pageCount);
+// What the panel draws for page `index` of `count` pages: a header row, the page's rows (a heading in capitals, a warning in the
+// yellow markup, the rest plain; a row longer than a line goes on to a second one) and a last row that says which key turns the page or closes (`key` as keyLabel gives it).
+constexpr size_t MaxPanelRows=20;   // header, up to 18 lines (a long row goes on to a second line while there is room), the key hint
+std::vector<std::u16string> render(const Page& page,size_t index,size_t count,const std::string& key);
 }

@@ -5,6 +5,7 @@
 // backend that makes nothing, so a test reads the rows the game would draw.
 #include "runtime.h"
 #include "storycards.h"
+#include "../core/build_id.h"
 #include <chrono>
 #include <thread>
 namespace mod_runtime {
@@ -25,6 +26,8 @@ constexpr mod::hudtext::Place BoardPlace{mod::hudtext::Anchor::TopLeft,BoardX,Bo
 // the delivery page, and the card at y 200 was drawn over it), the vote card at the top. The hand card over the terminal's menu is
 // proven (cd5); the vote card over a movie is not yet (it needs two players in one cutscene).
 constexpr float CardX=1340;
+// The status screen (modstatus.h): where the group panel draws, on the same layer; the strip and the panel are hidden while it is open.
+constexpr mod::hudtext::Place StatusPlace{mod::hudtext::Anchor::TopLeft,BoardX,BoardY,1300,RowStep,FontSize,1};
 constexpr mod::hudtext::Place HandPlace{mod::hudtext::Anchor::TopLeft,CardX,360,520,RowStep,FontSize,1};
 constexpr mod::hudtext::Place VotePlace{mod::hudtext::Anchor::TopLeft,CardX,60,520,RowStep,FontSize,1};
 }
@@ -72,12 +75,13 @@ void Runtime::storyTap(uint64_t logic){
     if(storyBoard)storyBoard->apply(H);
     if(storyHand)storyHand->apply(H);
     if(storyVote)storyVote->apply(H);
+    if(statusPanel)statusPanel->apply(H);
 #else
     (void)logic;
 #endif
 }
 void Runtime::tickStoryPanel(uint64_t now){
-    if(!config.storyPanel)return;
+    if(!config.storyPanel&&!config.statusScreen)return;
     if(!storyPanelTried){
         storyPanelTried=true;
         try{
@@ -89,6 +93,7 @@ void Runtime::tickStoryPanel(uint64_t now){
             storyBoard=std::make_unique<mod::hudtext::Panel>(BoardPlace,mod::storypanel::PanelRows,storyBackend());
             storyHand=std::make_unique<mod::hudtext::Panel>(HandPlace,mod::storycards::HandRows,storyBackend());
             storyVote=std::make_unique<mod::hudtext::Panel>(VotePlace,mod::storycards::VoteRows,storyBackend());
+            statusPanel=std::make_unique<mod::hudtext::Panel>(StatusPlace,mod::modstatus::MaxPanelRows,storyBackend());
 #ifndef MOD_FAKE_NETWORK
             const std::string why=mod::uiprobe::hudTapOn(*sampler,[](void* self,uint64_t logic){static_cast<Runtime*>(self)->storyTap(logic);},this);
             if(!why.empty())throw std::runtime_error(why);
@@ -96,9 +101,10 @@ void Runtime::tickStoryPanel(uint64_t now){
             storyPanelUp=true;
             note(("STORYPANEL on: hold key "+std::to_string(config.storyPanelKey)+" for the group panel\n").c_str());
         }catch(const std::exception& e){
-            storyPanelWhy=e.what();storyStrip.reset();storyBoard.reset();storyHand.reset();storyVote.reset();
+            storyPanelWhy=e.what();storyStrip.reset();storyBoard.reset();storyHand.reset();storyVote.reset();statusPanel.reset();
             note(("STORYPANEL unavailable: "+storyPanelWhy+"\n").c_str());
-            health.unavailable("story_panel","cannot draw the story strip, the group panel and the hand-in cards here (the game's HUD differs); orders and cases still work",mod::nowMs());}}
+            if(config.storyPanel)health.unavailable("story_panel","cannot draw the story strip, the group panel and the hand-in cards here (the game's HUD differs); orders and cases still work",mod::nowMs());
+            if(config.statusScreen)health.unavailable("status_screen","cannot draw the status screen here (the game's HUD differs); you still get a short message when something stops working",mod::nowMs());}}
     if(!storyPanelUp)return;
     // The facts, every tick (a cutscene or a load hides at once); the rows at most 5 times a second unless a fact changed.
     mod::storypanel::Facts f;
@@ -107,7 +113,7 @@ void Runtime::tickStoryPanel(uint64_t now){
     f.loading=!f.inWorld;
     f.paused=pauseOnlyNow;f.photoMode=photoModeNow&&!pauseOnlyNow;
     f.dead=vitalsSeen.dead||vitalsSeen.caught;
-    f.held=f.inWorld&&modKey(config.storyPanelKey);
+    f.held=config.storyPanel&&f.inWorld&&modKey(config.storyPanelKey);
     // The cards: the terminal's menu (the game's flags), the group vote's own scene (a vote the planner counts), when this game's vote
     // was decided (the card says so for a moment), and their switches.
     f.terminal=terminalNow;f.cardTerminal=config.storyCardTerminal;f.cardCutscene=config.storyCardCutscene;
@@ -119,23 +125,28 @@ void Runtime::tickStoryPanel(uint64_t now){
      if(decided&&!voteDecidedSeen){voteDecidedSeen=true;voteDecidedAt=now;}else if(!decided)voteDecidedSeen=false;
      // Only whether it is still fresh matters to the rows (0: fresh, over DecidedMs: not), so a change of it is a change of the facts.
      f.voteDecidedMs=!decided?-1:now-voteDecidedAt>uint64_t(mod::storycards::DecidedMs)?mod::storycards::DecidedMs+1:0;}
-    const bool same=f.inWorld==storyFacts.inWorld&&f.cutscene==storyFacts.cutscene&&f.loading==storyFacts.loading&&f.paused==storyFacts.paused
+    tickStatusScreen(now,f);
+    const bool same=statusOpen==statusShown&&f.inWorld==storyFacts.inWorld&&f.cutscene==storyFacts.cutscene&&f.loading==storyFacts.loading&&f.paused==storyFacts.paused
                     &&f.photoMode==storyFacts.photoMode&&f.dead==storyFacts.dead&&f.held==storyFacts.held
                     &&f.terminal==storyFacts.terminal&&f.voteScene==storyFacts.voteScene&&f.voteDecidedMs==storyFacts.voteDecidedMs;
-    const bool anything=mod::storypanel::stripShown(f)||mod::storypanel::panelShown(f)||mod::storycards::handCardShown(f)||mod::storycards::voteCardShown(f)
-                        ||storyStripWanted||storyBoardWanted||storyHandWanted||storyVoteWanted;
+    const bool anything=config.storyPanel&&(mod::storypanel::stripShown(f)||mod::storypanel::panelShown(f)||mod::storycards::handCardShown(f)||mod::storycards::voteCardShown(f)
+                        ||storyStripWanted||storyBoardWanted||storyHandWanted||storyVoteWanted);
     if(same&&now<storyPanelAt+(f.held?200:500)){
 #ifdef MOD_FAKE_NETWORK
-        storyStrip->apply(1);storyBoard->apply(1);storyHand->apply(1);storyVote->apply(1);
+        storyStrip->apply(1);storyBoard->apply(1);storyHand->apply(1);storyVote->apply(1);statusPanel->apply(1);
 #endif
         return;}
     if(f.held!=storyFacts.held||f.paused!=storyFacts.paused)
         note(("STORYPANEL facts held="+std::to_string(f.held)+" paused="+std::to_string(f.paused)+" in_world="+std::to_string(f.inWorld)+" cutscene="+std::to_string(f.cutscene)
               +" loading="+std::to_string(f.loading)+" taps="+std::to_string(storyTaps.load())+"\n").c_str());
-    storyFacts=f;storyPanelAt=now;
+    storyFacts=f;storyPanelAt=now;statusShown=statusOpen;
     mod::storypanel::Rows r;
     const json::Value doc=anything?storyStateDocument():json::Value();
     if(anything)r=mod::storypanel::rows(doc,f);
+#ifndef MUTANT_STATUS_STRIP_SHOWN
+    if(statusOpen){r.strip.clear();r.panel.clear();}
+#endif
+      // the status screen has the corner: the strip and the group panel wait
     storyStripWanted=!r.strip.empty();storyBoardWanted=!r.panel.empty();
     mod::storycards::Cards cards;
     if(anything)cards=mod::storycards::cards(doc,f);
@@ -148,13 +159,38 @@ void Runtime::tickStoryPanel(uint64_t now){
     storyHandWanted=!cards.hand.empty();storyVoteWanted=!cards.vote.empty();
     storyStrip->want(std::move(r.strip));storyBoard->want(std::move(r.panel));storyHand->want(std::move(cards.hand));storyVote->want(std::move(cards.vote));++storyPanelSets;
 #ifdef MOD_FAKE_NETWORK
-    storyStrip->apply(1);storyBoard->apply(1);storyHand->apply(1);storyVote->apply(1);
+    storyStrip->apply(1);storyBoard->apply(1);storyHand->apply(1);storyVote->apply(1);statusPanel->apply(1);
 #endif
+}
+// The status screen (modstatus.h): the key's press (an edge) opens page 1 and turns the page, Escape closes, a cutscene, a load, the pause menu
+// or photo mode close it. The rows come from the health table; the panel only draws them.
+void Runtime::tickStatusScreen(uint64_t now,const mod::storypanel::Facts& f){
+    if(!config.statusScreen||!statusPanel)return;
+    const bool down=config.statusKey&&f.inWorld&&modKey(config.statusKey);
+    const bool pressed=down&&!statusKeyDown;statusKeyDown=down;
+    const bool escDown=f.inWorld&&modKey(0x1b);
+    const bool escape=escDown&&!statusEscDown;statusEscDown=escDown;
+    bool refreshed=false;
+    if(pressed||statusScreen.open){
+        if(pressed||now>=statusPagesAt+250){
+            statusPagesAt=now;refreshed=true;
+            mod::modstatus::Summary s;
+            {char b[16];std::snprintf(b,sizeof b,"%02x%02x%02x%02x",ds::ModBuild[0],ds::ModBuild[1],ds::ModBuild[2],ds::ModBuild[3]);s.version=std::string("OpenStrand (build ")+b+")";}
+            s.server=config.onlineServer.empty()?"":(crowd&&crowd->client().online()?"connected":"not connected");
+            s.mode=!config.peer.empty()?"two-player lobby":config.onlineServer.empty()?"solo":"group play";
+            statusPages=mod::modstatus::pages(health.entries(now),s);}}
+    const auto next=mod::modstatus::step(statusScreen,{pressed,escape,mod::modstatus::allowedNow(f.inWorld,f.cutscene,f.loading,f.paused,f.photoMode)},statusPages.size());
+    const bool changed=next.open!=statusScreen.open||next.page!=statusScreen.page||(next.open&&refreshed);
+    statusScreen=next;statusOpen=next.open;
+    if(changed){
+        if(!next.open||statusPages.empty())statusPanel->want({});
+        else statusPanel->want(mod::modstatus::render(statusPages[std::min(next.page,statusPages.size()-1)],std::min(next.page,statusPages.size()-1),statusPages.size(),mod::modstatus::keyLabel(config.statusKey)));
+        if(next.open!=statusShown)note(next.open?"STATUS opened\n":"STATUS closed\n");}
 }
 void Runtime::shutdownStoryPanel(){
     if(!storyPanelUp)return;
     // Hidden by the next HUD update, then the tap is taken out; the HUD update is not left calling into this module.
-    storyStrip->want({});storyBoard->want({});storyHand->want({});storyVote->want({});
+    storyStrip->want({});storyBoard->want({});storyHand->want({});storyVote->want({});if(statusPanel)statusPanel->want({});
 #ifndef MOD_FAKE_NETWORK
     std::this_thread::sleep_for(std::chrono::milliseconds(120));
     mod::uiprobe::hudTapOff();

@@ -824,7 +824,7 @@ int main(int argc,char** argv) {
              check(c.spectate&&c.storyBosses&&c.groupSignals&&!c.groupScan&&!c.groupReplays&&c.storyFinish=="host"&&c.cutsceneSkip=="all","the file now has them on; the choices between ways stay as they were");
              check(launcher::strand::iniGet(up.ini,"launcher",launcher::advice::DefaultsKey)==launcher::advice::DefaultsVersion&&launcher::strand::iniGet(up.ini,"launcher","quick_chat")=="1","the upgrade is recorded and quick chat is on");
              {auto ownIni=std::string("[launcher]\nplayer_id=12\nstory_finish=each\nspectate=0\ngroup_bosses=0\nquick_chat=0\ngroup_signals=0\ngroup_load=0\ngroup_enemy_positions=0\n");
-              for(auto& e:launcher::extras()){std::string k=e.key;if(k!="group_materials"&&k!="group_signs"&&k!="story_panel")ownIni=launcher::strand::iniSet(ownIni,"launcher",k,"0");}
+              for(auto& e:launcher::extras()){std::string k=e.key;if(k!="group_materials"&&k!="group_signs"&&k!="story_panel"&&k!="status_screen")ownIni=launcher::strand::iniSet(ownIni,"launcher",k,"0");}
               auto kept=launcher::advice::upgradeDefaults(ownIni);
               check(kept.turnedOn.empty()&&!launcher::groupChoicesFromIni(kept.ini).groupSignals&&launcher::strand::iniGet(kept.ini,"launcher",launcher::advice::DefaultsKey)==launcher::advice::DefaultsVersion,"a player on Own pace keeps the features off, and the upgrade is recorded");}
              auto again=launcher::advice::upgradeDefaults(up.ini);check(again.turnedOn.empty()&&again.ini==up.ini,"a second start changes nothing");
@@ -841,7 +841,7 @@ int main(int argc,char** argv) {
         // written only where the mod's own parser accepts it, so a session never fails to start because of a choice.
         using launcher::Group;using launcher::GroupChoices;
         auto cfgOk=[&](const launcher::Session& x){try{return launcher::config(x);}catch(const std::exception& e){check(false,std::string("a key choice never makes a config the mod refuses: ")+e.what());}return std::string();};
-        check(launcher::extras().size()==26,"twenty-six features have a box");
+        check(launcher::extras().size()==27,"twenty-seven features have a box");
         {std::set<std::string> seen;for(auto& e:launcher::extras())check(seen.insert(e.key).second&&(GroupChoices{}.*e.field)==e.on,std::string("one entry each, at its default: ")+e.key);}
         // what each feature needs, written out here independently of the code under test
         auto expected=[&](const std::string& key,bool token,bool handover,bool buildReceived,const GroupChoices& c){
@@ -860,6 +860,7 @@ int main(int argc,char** argv) {
                 {"group_roster",m.groupRoster},{"group_carry",m.groupCarry},{"fight_handoff",m.fightHandoff},{"case_markers",m.caseMarkers}};
             auto it=fields.find(key);check(it!=fields.end(),"known feature: "+key);return it!=fields.end()&&it->second;};
         for(auto group:{Group::Host,Group::Join})for(bool token:{false,true})for(bool build:{true,false})for(int fights=0;fights<3;++fights)for(auto& e:launcher::extras()){
+            if(std::string(e.key)=="status_screen")continue;   // on in the mod unless written false: its own check below
             launcher::Session s;s.group=group;s.server="100.70.1.2";s.playerId=77;s.noticeToken=token?"Ab12cd34":"";s.buildReceived=build;
             {for(auto& x:launcher::extras())s.choices.*x.field=false;s.choices.spectate=false;}   // one feature at a time
             s.choices.*e.field=true;s.choices.hostFights=fights==1;s.choices.joinFights=fights==2;s.choices.storyBosses=std::string(e.key)=="group_boss_replays";
@@ -881,7 +882,15 @@ int main(int argc,char** argv) {
             for(auto& e:launcher::extras())all.choices.*e.field=true;
             all.choices.storyBosses=all.choices.hostFights=all.choices.joinFights=true;
             auto parsed=mod::parseConfig(launcher::config(all));
-            bool every=true;for(auto& e:launcher::extras())every=every&&mod_has(parsed,e.key);check(every,"every feature at once reaches the mod");}
+            bool every=true;for(auto& e:launcher::extras())every=every&&(std::string(e.key)=="status_screen"||mod_has(parsed,e.key));check(every,"every feature at once reaches the mod");}
+        {   // The mod status screen is on in the mod unless written false, in every session: solo, two players and group play alike.
+            for(auto mode:{0,1,2,3}){
+                launcher::Session s;s.server="100.70.1.2";s.playerId=77;s.noticeToken="Ab12cd34";
+                if(mode==1)s.sharedWorld=true;else if(mode>=2)s.group=mode==2?Group::Host:Group::Join;
+                check(mod::parseConfig(launcher::config(s)).statusScreen&&launcher::config(s).find("status_screen")==std::string::npos,"the status screen is on by default and not written");
+                s.choices.statusScreen=false;
+                const std::string text=launcher::config(s);
+                check(text.find("\"status_screen\":false")!=std::string::npos&&!mod::parseConfig(text).statusScreen,"turned off, it reaches the mod in every kind of session");}}
         {   // solo and two-player configs never get them
             launcher::Session solo;for(auto& e:launcher::extras())solo.choices.*e.field=true;launcher::Session plain;
             check(launcher::config(solo)==launcher::config(plain),"the group features leave a solo config unchanged");

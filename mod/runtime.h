@@ -1623,6 +1623,10 @@ struct Runtime final:ds::Transport {
     mod::storypanel::Facts storyFacts;bool storyStripWanted=false,storyBoardWanted=false,storyHandWanted=false,storyVoteWanted=false;uint64_t voteDecidedAt=0;bool voteDecidedSeen=false;bool terminalNow=false;std::string storyCardsWhy;uint64_t storyPanelSets=0;int storyLookNotes=0;std::atomic<bool> storyLookFound{false};
     std::atomic<uint64_t> storyLogic{0},storyCanvas{0},storyTaps{0};
     std::shared_ptr<mod::uiprobe::Native> storyNative;
+    // The mod status screen (modstatus.h, config status_screen): a panel on the same HUD tap as the story display, opened by the key.
+    std::unique_ptr<mod::hudtext::Panel> statusPanel;mod::modstatus::Screen statusScreen;std::vector<mod::modstatus::Page> statusPages;
+    bool statusOpen=false,statusShown=false,statusKeyDown=false,statusEscDown=false;uint64_t statusPagesAt=0;
+    void tickStatusScreen(uint64_t now,const mod::storypanel::Facts& f);
     void tickStoryPanel(uint64_t now);
     void shutdownStoryPanel();
     void storyTap(uint64_t logic);

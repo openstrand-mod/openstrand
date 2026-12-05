@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 57 | 0 | 0 | 0 | 0 | 57 |
+| [New — please test](#new--please-test) | 58 | 0 | 0 | 0 | 0 | 58 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 48 | 2 | 13 | 6 | 1 | 70 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 0 | 1 |
-| All | 118 | 2 | 13 | 6 | 2 | 141 |
+| All | 119 | 2 | 13 | 6 | 2 | 142 |
 
 ## New — please test
 
@@ -40,6 +40,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Story orders on screen: the order strip and the group panel, hold F4 (`story_panel`)** (id `story-panel`) (shared): In development; needs two PCs. [status](../STATUS.md#story-panel) · [record](VERIFICATION.md#the-group-story-display-story_panel)
   - Task: Run the strip and the panel in the real game and check they read at 1080p and 1440p, do not overlap the order tracker, hide in cutscenes and loading, and draw over the pause menu (all unknown).
   - Test: Setup: two players on one shared story order with the default settings (play style **Story with friends**), one holding a case. Do: look top-left under the order tracker; hold **F4**; open the pause menu while holding **F4**; start a cutscene. Expect: a strip of up to three lines saying who has which case and what the order waits for; the whole panel while **F4** is held, also over the pause menu, with your confirm button shown at the terminal options; nothing drawn in the cutscene.
+- **Mod status screen, F5: what runs and what does not work (`status_screen`)** (id `status-screen`): In development; needs the game. [status](../STATUS.md#status-screen) · [reference](reference/features/status-screen.md)
+  - Task: Open the screen in the real game and check it reads at 1080p and 1440p, sits in the group panel's corner without the order tracker, turns pages and closes on the last page, Escape, a cutscene and the pause menu; and that the notice shows once when a feature stops working.
+  - Test: Setup: one game with the default settings. Do: press **F5**, press it again twice, press it a fourth time; press **F5** and then **Escape**; press **F5** and open the pause menu. Expect: three pages (Summary, Problems, On in this game) in the corner under the order tracker, the fourth press and Escape and the pause menu close it, "No problems." on a clean game.
 - **Cargo through the case ledger: set down, picked up, handed over, story cargo (`case_ledger`; rule `cargo`)** (id `group-cargo`): Experimental; needs two PCs. [status](../STATUS.md#group-cargo) · [record](VERIFICATION.md#cargo-set-down-for-the-others)
   - Task: Repeat with three or more players, and with a porter who leaves while cases are in his hands (rule `case_absent_seconds`).
   - Test: Setup: two players on one group server, the launcher's group play with its defaults (the ledger is on; nothing to set). Do: player A sets a crate down and walks away; player B walks to it and picks it up; then both go for the same crate at the same moment. Expect: B has the crate once and A's copy is gone; in the race one porter gets it, the other's copy is removed with a notice, and standing beside a crate keeps it from nobody. With `"case_ledger":false` in the game's config no cargo is shared.

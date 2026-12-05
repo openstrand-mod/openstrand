@@ -119,6 +119,8 @@ MOD_API uint32_t mod_test_thread_id() {return currentThread();}
 MOD_API uint64_t mod_test_frame_caller() {return mod::dispatch::FixtureSites.framePattern+16;}
 MOD_API const char* mod_test_run_stamp() {static std::string stamp=mod::runStamp();return stamp.c_str();}
 MOD_API void mod_test_set_event(int on) {std::lock_guard<std::mutex> lock(lifecycle);if(runtime)runtime->fakeEvent=on!=0;}
+// A feature refused to start (the health table, modstatus.h): the status screen and the notice show it. why "" takes the refusal back.
+MOD_API void mod_test_health_unavailable(const char* key,const char* why) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;if(why&&*why)runtime->health.unavailable(key,why,mod::nowMs());else runtime->health.available(key,mod::nowMs());}
 MOD_API void mod_test_set_ui_flags(uint64_t flags) {std::lock_guard<std::mutex> lock(lifecycle);if(runtime)runtime->fakeUiFlags=flags;}
 MOD_API void mod_test_set_photo(int on) {std::lock_guard<std::mutex> lock(lifecycle);if(runtime)runtime->fakePhotoMode=on!=0;}
 // Fake construction state, read back by test_ziplines_world.py; production exports none of these.
@@ -691,6 +693,11 @@ unsigned mod_status(char* out,unsigned cap) {
          o<<"]";
 #endif
          o<<"}";}
+        {auto ascii=[](const std::u16string& n){std::string t;for(auto ch:n)t+=(ch>=0x20&&ch<0x7f&&ch!='"'&&ch!='\\')?char(ch):'?';return t;};
+         o<<",\"status_screen\":{\"on\":"<<(r.config.statusScreen?"true":"false")<<",\"key\":"<<r.config.statusKey<<",\"open\":"<<(r.statusScreen.open?"true":"false")<<",\"page\":"<<r.statusScreen.page
+          <<",\"pages\":"<<r.statusPages.size()<<",\"rows\":[";
+         bool first=true;if(r.statusPanel)for(auto& t:r.statusPanel->shown())if(!t.empty()){o<<(first?"":",")<<"\""<<ascii(t)<<"\"";first=false;}
+         o<<"]}";}
         o<<",\"health\":"<<r.health.json(mod::nowMs());   // the feature health table (modstatus.h): state, reason, since, failures, what it does now
         {   // The story cases' markers and pins (casemarkers.h, config case_markers): what is drawn, with its label.
             auto text=[](const std::u16string& w){std::string s;for(char16_t c:w)s.push_back(c>=0x20&&c<0x7f&&c!='"'&&c!='\\'?char(c):'?');return s;};

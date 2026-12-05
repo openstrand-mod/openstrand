@@ -89,6 +89,7 @@ namespace mod_runtime {
         health.ask("order_cargo",config.caseLedger,now);
         health.ask("case_markers",config.caseMarkers,now);
         health.ask("story_panel",config.storyPanel,now);
+        health.ask("status_screen",config.statusScreen,now);
         health.ask("share_world_cargo",config.shareWorldCargo,now);
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
         health.ask("world_cargo_veto",config.shareWorldCargo,now);   // the veto is only installed in the real game
@@ -104,6 +105,11 @@ namespace mod_runtime {
         health.nowText("order_cargo",orderCaseCreate?"ready":"ready when a friend drops a case");
         health.nowText("case_markers",std::to_string(caseMarksNow.size())+(caseMarksNow.size()==1?" case marked, ":" cases marked, ")+std::to_string(casePinsNow.size())+(casePinsNow.size()==1?" map pin":" map pins"));
         health.nowText("story_panel",storyPanelUp?"strip, group panel and cards on":"");
+        health.nowText("status_screen",config.statusKey?"open with "+mod::modstatus::keyLabel(config.statusKey):"no key");
+        health.waiting("status_screen",config.statusScreen&&!storyPanelUp&&storyPanelWhy.empty()?"waiting for the game world":"",now);
+        // The one-time notice (modstatus.h): a feature that stops working says so once through the game's own notice line.
+        health.setKeyName(mod::modstatus::keyLabel(config.statusKey));
+        for(auto& n:health.takeNotices())if(config.statusScreen)storyLines.push_back(mod::debugmenu::wide(n));
         health.nowText("share_world_cargo",worldCargoSet.empty()?"no lost cargo known yet":std::to_string(worldCargoSet.size())+" lost cargo shared");
         health.nowText("mule_cargo","MULE loot kept the same for the group");
     }

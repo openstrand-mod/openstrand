@@ -196,6 +196,15 @@ int main() {
       assert(refused(withKeys(relayed,"\"group_roster\":1")));
       assert(mod::parseConfig(withKeys(relayed,"\"group_roster\":true,\"online_server\":\"http://10.1.2.3:49100/w1/auth/ds\",\"strand_token\":\"t0ken\"")).groupRoster);   // its far players: the server's map list with the token
       assert(refused(withKeys(o,"\"group_roster\":true")));}                                                                   // no relay
+     // The mod status screen (modstatus.h): on in every mode, F5 unless another key is chosen, 0 for no key, never a key co-op or the game uses.
+     {assert(mod::parseConfig(o).statusScreen&&mod::parseConfig(o).statusKey==0x74);                                             // on by default, solo too
+      assert(!mod::parseConfig(withKeys(o,"\"status_screen\":false")).statusScreen);
+      assert(mod::parseConfig(withKeys(o,"\"status_key\":119")).statusKey==119);
+      assert(mod::parseConfig(withKeys(o,"\"status_key\":0")).statusKey==0);                                                     // no key
+      assert(refused(withKeys(o,"\"status_screen\":1")));assert(refused(withKeys(o,"\"status_key\":255")));
+      assert(refused(withKeys(o,"\"status_screen\":false,\"status_key\":119")));                                               // a key without the screen
+      for(unsigned key:{0x70u,0x72u,0x76u,0x1bu,0x48u,0x4au,0x4bu,0x79u})assert(refused(withKeys(o,"\"status_key\":"+std::to_string(key))));
+      assert(refused(withKeys(relayed,"\"story_panel\":true,\"status_key\":115")));}                                           // the group panel's key
      // The group story display (storypanel.h): off by default; group play; F4 held unless another key is chosen, never one this game or co-op uses.
      {assert(!mod::parseConfig(relayed).storyPanel&&mod::parseConfig(withKeys(relayed,"\"story_panel\":true")).storyPanel);
       assert(mod::parseConfig(withKeys(relayed,"\"story_panel\":true")).storyPanelKey==0x73);

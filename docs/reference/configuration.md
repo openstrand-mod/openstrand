@@ -197,6 +197,8 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `group_scan` | bool | false | Odradek scans sent to the players near, theirs told and shown | [doc](features/odradek-scan.md) |
 | `group_roster` | bool | false | Hold O for the player list | [doc](features/roster.md) |
 | `story_panel` | bool | false (launcher: on in group play) | Story order strip and held group panel, drawn with the game's own text | [doc](features/story-panel.md) |
+| `status_screen` | bool | true | The mod status screen: what runs, what is not working and why; a short notice when a feature stops working | [doc](features/status-screen.md) |
+| `status_key` | int | 116 (F5) | Virtual-key code that opens the status screen and turns its pages; 0: no key; needs `status_screen` | [doc](features/status-screen.md) |
 | `story_panel_key` | int | 115 (F4) | Virtual-key code of the held group panel; needs `story_panel` | [doc](features/story-panel.md) |
 | `story_card_terminal` | bool | true | The hand-in card at the terminal's menu; needs `story_panel` | [doc](features/story-panel.md#the-two-cards) |
 | `story_card_cutscene` | bool | true | The vote card during a group cutscene vote; needs `story_panel` | [doc](features/story-panel.md#the-two-cards) |
@@ -387,6 +389,9 @@ Values and combinations:
 - `group_together requires others, game_thread, puppet_probe, online_server and strand_token, and no peer (group play)`
 - `group_roster requires others, game_thread and puppet_probe, and no peer (group play)`
 - `story_panel requires game_thread and no peer (group play)`
+- `status_key requires status_screen`
+- `status_key must be a virtual-key code 0..254 (0: off)`
+- `status_key is a key co-op or the game already uses`
 - `story_panel_key requires story_panel`
 - `story_panel_key must be a virtual-key code 1..254`
 - `story_panel_key is a key co-op or the game already uses`

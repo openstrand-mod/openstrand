@@ -26,6 +26,7 @@ struct GroupChoices {
          parkedVehicles=true,groupVoidouts=true,groupReplays=false,groupBossReplays=false,groupFootpaths=true,groupWear=true,
          groupZiplines=true,groupBoard=true,groupPullFree=true,groupScan=false,groupRoster=true,groupCarry=true,fightHandoff=false,
          groupSignals=true,groupShout=true,groupRescue=true,lostCargoNotices=true,groupMaterials=true,groupSigns=true,storyPanel=true,
+         statusScreen=true,   // status_screen: the mod status screen (F5), on in every mode; written only when turned off (the mod defaults to on)
          caseMarkers=true;   // case_markers: the shared story orders' cases on the HUD and the map (needs the case ledger)
     // Key choices (virtual-key codes): route_record_key (K by default, never off here: the group's race start needs it),
     // job_board_key and hostile_key (0: off, the mod's default), handover_key (H by default, never off: the mod needs a key)
@@ -68,6 +69,8 @@ GroupChoices groupChoicesFromIni(const std::string& ini);
 std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupChoices&);
 // The config keys of the choices for a group session ("" outside group play).
 std::string groupChoicesConfig(const Session&);
+// "status_screen":false when the player turned the mod status screen off, in any session (the mod's default is on); else nothing.
+std::string statusScreenConfig(const Session&);
 // The chosen route key as a config key (",\"route_record_key\":75"), "" for the default or a key the mod would refuse.
 std::string routeKeyConfig(const Session&);
 // job_board_key and hostile_key, written only when the config built so far (`soFar`) has what they need: the job board key

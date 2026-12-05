@@ -193,7 +193,52 @@ static void pageBuilding(){
         CHECK(bs[0].rows.back().text=="14 problems: see the next page");
     }
 }
+static void screen(){
+    const Input idle{false,false,true},press{true,false,true},esc{false,true,true},blocked{true,false,false};
+    CHECK(!step({},idle,3).open);
+    {Screen s=step({},press,3);CHECK(s.open&&s.page==0);                                // the first press opens page 1
+     s=step(s,idle,3);CHECK(s.open&&s.page==0);                                          // nothing pressed: stays
+     s=step(s,press,3);CHECK(s.open&&s.page==1);s=step(s,press,3);CHECK(s.open&&s.page==2);
+     s=step(s,press,3);CHECK(!s.open&&s.page==0);                                        // after the last page it closes
+     s=step(s,press,3);CHECK(s.open&&s.page==0);}                                        // and opens again at the first
+    {Screen s=step(step({},press,3),press,3);CHECK(!step(s,esc,3).open);}               // Escape closes from any page
+    CHECK(!step({},esc,3).open);                                                         // Escape alone opens nothing
+    {Screen s=step({},press,3);CHECK(!step(s,Input{false,false,false},3).open);CHECK(!step(s,blocked,3).open);}   // a cutscene, a load, the pause menu: closed
+    CHECK(!step({},blocked,3).open);                                                     // a press while hidden does not open it
+    {Screen s{true,2};s=step(s,idle,2);CHECK(s.open&&s.page==1);}                        // fewer pages than before: the last one
+    {Screen s{true,0};s=step(s,press,1);CHECK(!s.open);}                                 // one page: a press closes it
+    CHECK(step({},press,0).open);                                                        // no pages counted: still one
+    CHECK(allowedNow(true,false,false,false,false));
+    CHECK(!allowedNow(false,false,false,false,false)&&!allowedNow(true,true,false,false,false)&&!allowedNow(true,false,true,false,false)
+          &&!allowedNow(true,false,false,true,false)&&!allowedNow(true,false,false,false,true));
+    CHECK(keyLabel(0x74)=="F5"&&keyLabel(0x70)=="F1"&&keyLabel(0x87)=="F24"&&keyLabel(0x4b)=="K"&&keyLabel(0xdb)=="key 219"&&keyLabel(0).empty());
+    std::set<std::string> told;
+    CHECK(notice(told,"k","Story cases",State::On,State::Unavailable,"w","")=="OpenStrand: Story cases not working fully - see the log");
+}
+static void rendering(){
+    Page p;p.title="Problems";p.rows={{"Not working",Tone::Heading},{"Story cases: cannot <find> it",Tone::Yellow},{"Waiting",Tone::Heading},{"MULE loot: waiting",Tone::White}};
+    auto rows=render(p,1,3,"F5");
+    CHECK(rows.size()==p.rows.size()+2);
+    CHECK(rows[0]==u"OPENSTRAND STATUS 2/3: Problems");
+    CHECK(rows[1]==u"NOT WORKING");
+    CHECK(rows[2]==u"<color name=yellow>Story cases: cannot &lt;find> it</color>");   // yellow markup, player text escaped
+    CHECK(rows[4]==u"MULE loot: waiting");
+    CHECK(rows.back()==u"Press F5 for the next page, Esc to close");
+    CHECK(render(p,2,3,"F5").back()==u"Press F5 or Esc to close");
+    CHECK(render(p,0,1,"").back()==u"Esc closes");
+    Page full;for(size_t i=0;i<MaxRowsPerPage;++i)full.rows.push_back({"row",Tone::White});
+    CHECK(render(full,0,1,"F5").size()==MaxRowsPerPage+2);
+    {   // a long row goes on to a second line, both yellow; a row that fits stays one line; a page full of long rows still fits the panel
+        Page l;const std::string longText="Story cases: cannot make a friend's dropped case here (the game's cargo function differs); cases still reach you when you take them";
+        l.rows={{longText,Tone::Yellow},{"Short",Tone::White}};
+        auto r=render(l,0,1,"F5");
+        CHECK(r.size()==5&&r[1].rfind(u"<color name=yellow>Story cases: cannot make",0)==0&&r[2].rfind(u"<color name=yellow>  ",0)==0&&r[3]==u"Short");
+        std::u16string joined=r[1]+r[2];CHECK(joined.find(u"take them")!=std::u16string::npos);   // nothing lost
+        Page many;for(size_t i=0;i<MaxRowsPerPage;++i)many.rows.push_back({longText,Tone::Yellow});
+        CHECK(render(many,0,1,"F5").size()<=MaxPanelRows);
+    }
+}
 int main(){
-    registryRules();states();dependencies();failuresWindow();notices();jsonShape();pageBuilding();
+    registryRules();states();dependencies();failuresWindow();notices();jsonShape();pageBuilding();screen();rendering();
     if(failures){std::fprintf(stderr,"%u modstatus failures\n",failures);return 1;}
     std::puts("modstatus passed");return 0;}
