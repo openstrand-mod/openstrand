@@ -155,6 +155,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `group_cargo` | bool | false | Retired in 0.3.5 (the crate sharing); accepted and ignored so that an older config loads | [doc](features/group-cargo.md) |
 | `case_ledger` | bool | true in group play | Cargo and story cargo set down, picked up and delivered through the server's case ledger (one real object per case); on whenever `online_server`, `strand_token`, `game_thread` and `puppet_probe` are set and there is no `peer`; `false` switches it off (cargo and story cargo are then not shared, each game keeps its own), `true` without those is refused; with `group_handover` H on a ledger case is the ledger's `give` (no offer); a carried case freed by the game while its porter is down is `lose`, a used one `gone`; needs the server's rule `cargo` | [doc](features/group-cargo.md#the-case-ledger-case_ledger) |
 | `share_world_cargo` | bool | true with `case_ledger` | Map-placed cargo (`w<GUID>`) and generated lost cargo (`g<generator>.<seed>`) are one case for the group: the first porter to take it claims it, every other game deletes its copy of that round and keeps it deleted; `false` keeps each game's own; `true` requires `case_ledger` | [doc](features/group-cargo.md#generated-lost-cargo-share_world_cargo) |
+| `case_markers` | bool | true with `case_ledger` | The cases of this game's shared story orders: on the HUD where they lie on the ground near the porter, and a pin on the map for each; a friend's marker gains the cases he holds; `player_hud` and `player_map` each gate their half; `true` requires `case_ledger` | [doc](features/story-case-markers.md) |
 | `group_handover` | bool | false | H hands held cargo to the nearest other player, the server deciding each step | [doc](features/cargo-handover.md#handing-cargo-over-in-group-play) |
 | `handover_prompt` | bool | `group_handover` | The next H hand-over action in the native action HUD, keyboard/mouse only | [doc](features/cargo-handover.md#handing-cargo-over-in-group-play) |
 | `handover_key` | integer 1..254 | 72 (H) | The hand-over key | [doc](features/cargo-handover.md#handing-cargo-over-in-group-play) |
@@ -335,6 +336,7 @@ Values and combinations:
 - `group_ziplines requires build_received, strand_token, game_thread and puppet_probe, and no peer (group play)`
 - `case_ledger requires online_server, strand_token, game_thread and puppet_probe, and no peer (group play)`
 - `share_world_cargo requires case_ledger`
+- `case_markers requires case_ledger`
 - `parked_vehicles requires online_server, strand_token, game_thread and puppet_probe, and no peer (group play)`
 - `group_board requires online_server, strand_token, game_thread and puppet_probe, and no peer (group play)`
 - `group_orders requires online_server, strand_token, game_thread and puppet_probe, and no peer (group play)`
@@ -541,6 +543,9 @@ config names the server instead:
 - `group_markers`: the pins each player puts on his map shown on the others' maps ([Map markers
   shared](features/map-markers.md)); requires `online_server`, `strand_token`, the game provider, `game_thread` and no
   `peer`. Off by default; the launcher writes it when it is chosen on Group settings
+- `case_markers`: the cases of this game's shared story orders marked on the HUD where they lie on the ground and pinned
+  on the map ([Story cases on the map](features/story-case-markers.md)); on with `case_ledger`; `player_hud` and
+  `player_map` each gate their half. The launcher writes the choice on Group settings with the case ledger
 - `server_world`: the server's id: only that server's structures stand in the world ([A world that is the
   server's](features/server-world.md)); requires `online_server`, `strand_token`, the game provider and `game_thread`.
   The launcher sets it from the server's rule `world`

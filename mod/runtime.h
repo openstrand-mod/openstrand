@@ -102,6 +102,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "mapicons.h"
 #include "groupmarkers.h"
 #include "hudmarkers.h"
+#include "casemarkers.h"
 #include "bodylod.h"
 #include "grouppings.h"
 #include "groupsignals.h"
@@ -2198,7 +2199,16 @@ struct Runtime final:ds::Transport {
     uint32_t fakeArea=0;
 #endif
     static mod::mapicons::Board& pinsBoard();   // the map's update reads it for as long as the game runs
+    static mod::mapicons::Board& rawPinsBoard();   // the group pins before the story cases' are added
     void tickGroupMarkers(uint64_t now);
+    // Story case markers (casemarkers.h, config case_markers; needs case_ledger): the cases of this game's shared story
+    // orders lying on the ground marked on the HUD, and a pin for each on the map. With player_hud/player_map off the
+    // corresponding half draws nothing. The labels are nametag records of their own (player 0), never markers of a player.
+    mod::casemarkers::Tracker caseTracker;std::vector<mod::casemarkers::Marker> caseMarksNow;std::vector<mod::casemarkers::Pin> casePinsNow;
+    std::vector<mod::hudmarkers::FarName> caseNamesNow,caseFriendNames;std::map<uint64_t,uint64_t> caseOrderNumbers;
+    uint64_t casePinsSignature=0,caseMarkersAt=0;bool casePinsAttached=false;
+    static mod::hudmarkers::Board& caseBoard();   // the HUD's job reads it for as long as the game runs
+    void tickCaseMarkers(uint64_t now);
     std::unique_ptr<mod::board::Link> deliveryBoard;uint64_t boardAt=0;
     void tickBoard(uint64_t now);
     void tickServerInfo(uint64_t now);

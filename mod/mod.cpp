@@ -691,6 +691,15 @@ unsigned mod_status(char* out,unsigned cap) {
          o<<"]";
 #endif
          o<<"}";}
+        {   // The story cases' markers and pins (casemarkers.h, config case_markers): what is drawn, with its label.
+            auto text=[](const std::u16string& w){std::string s;for(char16_t c:w)s.push_back(c>=0x20&&c<0x7f&&c!='"'&&c!='\\'?char(c):'?');return s;};
+            o<<",\"case_markers\":{\"on\":"<<(r.config.caseMarkers&&r.caseCore?"true":"false")<<",\"marks\":[";
+            for(size_t i=0;i<r.caseMarksNow.size();++i)o<<(i?",":"")<<"{\"key\":"<<r.caseMarksNow[i].key<<",\"at\":["<<r.caseMarksNow[i].at[0]<<","<<r.caseMarksNow[i].at[1]<<","<<r.caseMarksNow[i].at[2]<<"],\"label\":\""<<text(r.caseMarksNow[i].label)<<"\"}";
+            o<<"],\"pins\":[";
+            for(size_t i=0;i<r.casePinsNow.size();++i)o<<(i?",":"")<<"{\"key\":"<<r.casePinsNow[i].key<<",\"at\":["<<r.casePinsNow[i].at[0]<<","<<r.casePinsNow[i].at[1]<<","<<r.casePinsNow[i].at[2]<<"],\"area\":"<<r.casePinsNow[i].area<<",\"label\":\""<<text(r.casePinsNow[i].label)<<"\"}";
+            o<<"],\"friends\":[";
+            for(size_t i=0;i<r.caseFriendNames.size();++i)o<<(i?",":"")<<"{\"key\":"<<r.caseFriendNames[i].key<<",\"label\":\""<<text(r.caseFriendNames[i].name)<<"\"}";
+            o<<"]}";}
         {auto& k=r.wearCount;
          o<<",\"group_wear\":{\"on\":"<<(r.config.groupWear&&r.wearApi?"true":"false")<<",\"said\":"<<k.said<<",\"heard\":"<<k.heard<<",\"set\":"<<k.set<<",\"held\":"<<k.held<<"}";}
         {mod::vehicleload::Desk::Counts k;if(r.loadDesk)k=r.loadDesk->counts();

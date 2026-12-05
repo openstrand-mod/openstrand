@@ -426,6 +426,9 @@ namespace mod_runtime {
                 auto goal=v.goals.find(m);if(goal!=v.goals.end()){x.hasDestination=true;x.destination=goal->second;}
                 caseMissions[m]=x;}
         }
+        // The numbers the story document shows for this game's orders (casemarkers.h: a case pin's label).
+        caseOrderNumbers.clear();
+        for(auto& [m,text]:v.texts)if(text.number)caseOrderNumbers[m]=text.number;
         lookEarlyFinish(v,settings,now);
         publishStoryState(v,settings,now);
         for(auto& line:step.info)storyLines.push_back(mod::debugmenu::wide(line));

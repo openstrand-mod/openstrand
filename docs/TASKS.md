@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 56 | 0 | 0 | 0 | 0 | 56 |
+| [New — please test](#new--please-test) | 57 | 0 | 0 | 0 | 0 | 57 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 48 | 2 | 13 | 6 | 1 | 70 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 0 | 1 |
-| All | 117 | 2 | 13 | 6 | 2 | 140 |
+| All | 118 | 2 | 13 | 6 | 2 | 141 |
 
 ## New — please test
 
@@ -52,6 +52,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Early-finish questions as dialogs of the game's own (`story_dialogs`)** (id `story-decision-dialogs`) (shared): Experimental; needs two PCs. [status](../STATUS.md#story-decision-dialogs) · [reference](reference/features/group-orders.md#dialogs-story_dialogs)
   - Task: Verify the dialogs live: the common dialogue opens unpaused with our title, a non-default button (LEFT then ENTER) reaches the mod, the title's countdown is rewritten, and the asker's wait opens once the terminal's menu has closed. Decline and withdraw are proven in the fake world only.
   - Test: Setup: two or three players on one group server at the same story order's terminal with **Finishing early** set to ask. Do: one player confirms a hand-in with cases missing; the others press LEFT then ENTER on Decline; repeat and press LEFT twice then ENTER on Agree; repeat, leave the terminal's menu and choose Withdraw on the asker's dialog (or hold F10 in the menu). Expect: the friends' dialogs show the name, the cases and the seconds; the asker sees Waiting for your friends; a decline ends the question for everybody; Withdraw closes the friends' dialogs; Later closes one and a short F10 tap opens it again.
+- **Story cases on the map (`case_markers`)** (id `story-case-markers`) (shared): In development; needs two PCs. [status](../STATUS.md#story-case-markers) · [reference](reference/features/story-case-markers.md)
+  - Task: Run two real games on a shared story order with the default group settings: put a case on the ground near the other porter and look at his HUD, then at his map; a friend carrying a case should show it on his marker. Check the 300 m range, the labels and that a taken case's pin goes (not run in a game).
+  - Test: Setup: two players on one group server with the same story order under way and a case per unit in the ledger. Do: one puts a case on the ground within 300 m of the other; look at the other's HUD and map; take the case. Expect: `Case K . dropped by NAME` at the case and `Order N case K (ground)` on the map; a friend holding a case has it on his own marker; the pin goes when the case is taken.
 - **Handing cargo to another player, H (`group_handover`; rule `cargo`)** (id `group-handover`): Experimental; needs two PCs. [status](../STATUS.md#group-handover) · [record](VERIFICATION.md#cargo-handed-to-another-player)
   - Task: Hand over gear (a weapon, a PCC, a ladder or a climbing anchor) and hand a case to a player whose load is full; both are built and unrun, and what the game does with a full load is unknown.
   - Test: Setup: both players join one group server whose rules have `cargo` on, with the launcher's group play (hand-over is on). Do: A holds a case within 4 m of B and presses **H**; B presses **H** to take it. Repeat with a ladder, and with B carrying a full load. Expect: the case leaves A and B gets exactly one (on his back or at his feet); the ladder arrives as a new one; with a full load, report what happens.

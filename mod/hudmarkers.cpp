@@ -159,7 +159,7 @@ constexpr uint64_t ListInLogic=0x1a3c0,IconsInLogic=0x1a358,FirstSlot=0x80,SlotS
                    SlotKind=0xac,SlotId=0xb0,SlotIndex=0xbc,SlotStateAt=0xca,LayerTexture=0x158;
 using SortFn=void(*)(void*);using AddFn=void(*)(void*,uint8_t,const float*,void*,uint64_t,uint8_t);
 using AssignFn=void(*)(void*,void*,uint8_t);using ShownFn=void*(*)(void*);using CameraFn=bool(*)(void*,void*);
-std::atomic<const Board*> board{nullptr},pings{nullptr},help{nullptr};std::atomic<uint8_t> kind{DefaultKind};SortFn sort=nullptr;AddFn add=nullptr;
+std::atomic<const Board*> board{nullptr},pings{nullptr},help{nullptr},cases{nullptr};std::atomic<uint8_t> kind{DefaultKind};SortFn sort=nullptr;AddFn add=nullptr;
 AssignFn assign=nullptr;ShownFn shown=nullptr;CameraFn cameraOf=nullptr;uint64_t imageBase=0;
 constexpr uint64_t CameraGetter=0x3703ab0,MenuInLogic=0x18;
 std::atomic<bool> cameraWanted{false};std::array<Camera,8> cameras{};std::atomic<unsigned> cameraCurrent{0};std::atomic<bool> cameraRead{false};
@@ -230,6 +230,7 @@ void hook(void* list){
         if(auto* q=pings.load(std::memory_order_acquire))addAll(list,q,k);
         const Board* h=help.load(std::memory_order_acquire);
         if(h)addAll(list,h,k);
+        if(auto* c=cases.load(std::memory_order_acquire))addAll(list,c,k);
         const uint64_t frame=frames.fetch_add(1,std::memory_order_relaxed);
         auto* logic=static_cast<uint8_t*>(list)-ListInLogic;
         if(at<uint64_t>(logic,0)==imageBase+LogicVtable){
@@ -272,6 +273,7 @@ void install(discovery::Sampler& s,const Board& b){
 }
 void attach(const Board& b){pings.store(&b,std::memory_order_release);}
 void attachHelp(const Board& b){help.store(&b,std::memory_order_release);}
+void attachCases(const Board& b){cases.store(&b,std::memory_order_release);}
 void wantCamera(bool on){if(on&&!cameraWanted.load(std::memory_order_relaxed))cameraRead.store(false,std::memory_order_release);cameraWanted.store(on,std::memory_order_relaxed);}
 bool camera(Camera& out){if(!cameraRead.load(std::memory_order_acquire))return false;out=cameras[cameraCurrent.load(std::memory_order_acquire)];return true;}
 void setKind(uint8_t k){if(safeKind(k))kind.store(k,std::memory_order_relaxed);}
@@ -286,6 +288,7 @@ Stats stats(){return {frames.load(std::memory_order_relaxed),added.load(std::mem
 void install(discovery::Sampler&,const Board&){throw std::runtime_error("the HUD needs the game");}
 void attach(const Board&){}
 void attachHelp(const Board&){}
+void attachCases(const Board&){}
 void wantCamera(bool){}
 bool camera(Camera&){return false;}
 void setKind(uint8_t){}

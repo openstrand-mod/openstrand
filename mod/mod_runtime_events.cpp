@@ -372,6 +372,8 @@ namespace mod_runtime {
              <<" icon "<<unsigned(mod::hudmarkers::iconSource())<<" restyled "<<seen.restyled<<" names "<<farNamesNow.size()<<"\n";note(o.str().c_str());}
     }
     mod::mapicons::Board& Runtime::pinsBoard(){static mod::mapicons::Board b;return b;}
+    mod::mapicons::Board& Runtime::rawPinsBoard(){static mod::mapicons::Board b;return b;}
+    mod::hudmarkers::Board& Runtime::caseBoard(){static mod::hudmarkers::Board b;return b;}
     void Runtime::tickGroupMarkers(uint64_t now){
         if(!config.groupMarkers||!sampler)return;
 #ifdef MOD_FAKE_NETWORK
@@ -395,7 +397,7 @@ namespace mod_runtime {
                     if(where->known.load(std::memory_order_relaxed)){std::ostringstream o;o<<"?x="<<where->x.load(std::memory_order_relaxed)<<"&y="<<where->y.load(std::memory_order_relaxed);if(auto a=where->area.load(std::memory_order_relaxed))o<<"&area="<<a;q=o.str();}
                     auto r=mod::strand::get(address,port,target+q,token,mod::strand::ConnectMs);return mod::groupmarkers::Result{r.status,r.body};},
                 [=](const std::string& body){auto r=mod::strand::post(address,port,target,token,body,mod::strand::ConnectMs);return mod::groupmarkers::Result{r.status,r.body};},
-                pinsBoard());
+                config.caseMarkers&&config.playerMap?rawPinsBoard():pinsBoard());   // the story cases' pins are added to it each tick
         }
         if(cache.available){pinsWhere->x.store(float(cache.local.position[0]),std::memory_order_relaxed);pinsWhere->y.store(float(cache.local.position[2]),std::memory_order_relaxed);pinsWhere->area.store(gameArea,std::memory_order_relaxed);pinsWhere->known.store(true,std::memory_order_relaxed);}
         // Lab: "place X Y Z GROUP POINT" puts a pin of this player's own with the game's own set (the call the map menu makes,
@@ -442,6 +444,84 @@ namespace mod_runtime {
         const auto k=pinsLink->counters();
         if(k.shown!=pinsNotedShown&&now>=pinsNotedAt+5000){pinsNotedShown=k.shown;pinsNotedAt=now;std::ostringstream o;
             o<<"PINS shown: "<<k.shown<<" of "<<k.players<<" players (server on "<<k.on<<", reads "<<k.reads<<", said "<<k.posts<<", refused "<<k.refused<<", last "<<k.lastStatus<<")\n";note(o.str().c_str());}
+    }
+    // The cases of this game's shared story orders: a mark over each one on the ground near the porter, a pin for each
+    // ground case on the map, and what each friend carries written on his own HUD marker (casemarkers.h). Nothing is made
+    // in the game; with player_hud or player_map off the corresponding half draws nothing.
+    void Runtime::tickCaseMarkers(uint64_t now){
+        if(!config.caseMarkers){
+            caseMarksNow.clear();casePinsNow.clear();caseNamesNow.clear();caseFriendNames.clear();
+            if(config.playerHud)caseBoard().publish(std::vector<mod::hudmarkers::Mark>{});
+            return;}
+        if(now<caseMarkersAt+250)return;   // four looks a second: the ledger changes no faster
+        caseMarkersAt=now;
+        const bool on=caseCore!=nullptr;
+        const bool hud=on&&config.playerHud,map=on&&config.playerMap;
+        // The map's second icon set: the group's pins (when group_markers is on) and one for each ground case. The group's
+        // link writes to a board of its own while the story cases' pins are on, so this must run even before the ledger
+        // has anything: the group's pins still reach the map. Published only when the set changes.
+        auto publishPins=[&](const std::vector<mod::casemarkers::Pin>& pins){
+            if(!config.groupMarkers&&!casePinsAttached){mod::mapicons::attach(pinsBoard(),mod::groupmarkers::DefaultKind);casePinsAttached=true;}
+            std::vector<mod::mapicons::Icon> icons;
+            if(config.groupMarkers){mod::mapicons::Board::Picture p;rawPinsBoard().read(p);icons.assign(p.icons.begin(),p.icons.begin()+p.count);}
+            for(auto& pin:pins){mod::mapicons::Icon n;n.x=float(pin.at[0]);n.y=float(pin.at[1]);n.z=float(pin.at[2]);n.area=pin.area;n.id=pin.key;
+                const size_t k=std::min(pin.label.size(),mod::mapicons::NameChars);std::memcpy(n.name,pin.label.data(),k*sizeof(char16_t));n.name[k]=0;icons.push_back(n);}
+            uint64_t sig=1469598103934665603ull;
+            auto mix=[&](const void* v,size_t n){auto* b=static_cast<const unsigned char*>(v);for(size_t i=0;i<n;++i){sig^=b[i];sig*=1099511628211ull;}};
+            for(auto& n:icons){mix(&n.id,8);mix(&n.x,4);mix(&n.y,4);mix(&n.z,4);mix(&n.area,4);mix(n.name,sizeof n.name);}
+            if(sig!=casePinsSignature){casePinsSignature=sig;pinsBoard().publish(icons);}};
+        if(!on){
+            caseMarksNow.clear();casePinsNow.clear();caseNamesNow.clear();caseFriendNames.clear();
+            if(config.playerHud)caseBoard().publish(std::vector<mod::hudmarkers::Mark>{});
+            if(config.caseMarkers&&config.playerMap)publishPins({});
+            return;}
+        auto swapAxes=[](const std::array<double,3>& a){return std::array<double,3>{a[0],a[2],a[1]};};
+        mod::casemarkers::Input in;
+        for(auto m:storyCases.underWay())in.orders.insert(m);
+        in.numbers=caseOrderNumbers;
+        if(cache.available){in.porter=swapAxes({cache.local.position[0],cache.local.position[1],cache.local.position[2]});   // the cache keeps adapter axes (y up); the cases and the HUD use the game's (z up)
+            in.porterKnown=true;}
+        // The name of a case's holder or owner: the story state names players by party, the ledger gives a holder's name.
+        {std::shared_ptr<const StorySnapshot> view;
+         {std::lock_guard<std::mutex> guard(storyViewLock);view=storyView;}
+         for(auto& c:caseCore->units()){
+             if(!c.holder.empty()&&!c.holderName.empty())in.names[c.holder]=mod::serverinfo::wide(c.holderName);
+             if(view&&!c.owner.empty()){
+                 auto it=view->state.players.find(int64_t(world::storystate::partyOf(c.owner)));
+                 if(it!=view->state.players.end()&&!it->second.name.empty())in.names[c.owner]=mod::serverinfo::wide(it->second.name);}}}
+        for(auto& c:caseCore->units()){
+            mod::casemarkers::Case x;x.id=c.id;x.where=c.where;x.holder=c.holder;x.holderName=c.holderName;x.owner=c.owner;
+            x.mission=c.mission;x.unit=c.unit;x.area=c.area;x.at=swapAxes(c.at);   // the ledger's wire place -> the game's axes
+            in.cases.push_back(std::move(x));}
+        // The other players' HUD markers that exist now (far players on the map, not those drawn as bodies): their names
+        // and places, so a case one of them carries is written on his marker, never given a marker of its own.
+        std::map<uint64_t,std::array<double,3>> friendAt;std::map<uint64_t,uint64_t> friendPlayer;std::map<uint64_t,std::u16string> friendName;
+        if(map&&mapBoard){
+            mod::mapicons::Board::Picture p;mapBoard->read(p);
+            std::set<uint64_t> drawn;
+            if(otherBodies){std::vector<std::pair<uint64_t,uint64_t>> bodies;for(auto& s:othersShown)bodies.push_back({s.id,otherBodies->entity(s.id)});
+                for(auto id:mod::bodylod::drawn(bodies,bodyLod))drawn.insert(mod::hudmarkers::iconId(id));}
+            for(uint32_t i=0;i<p.count&&i<mod::mapicons::MaxIcons;++i){const auto& n=p.icons[i];
+                if(gameArea&&n.area&&n.area!=gameArea)continue;
+                if(drawn.count(n.id))continue;   // shown as a body: his tag is there already
+                mod::casemarkers::Friend f;f.key=(n.id&0xffffffffffffull)|0x4855000000000000ull;f.id=std::to_string(n.relayId);f.name=std::u16string(n.name);
+                in.friends.push_back(f);friendAt[f.key]={n.x,n.y,n.z};friendPlayer[f.key]=n.relayId;friendName[f.key]=f.name;}}
+        auto r=caseTracker.update(in);
+        if(hud)caseMarksNow=std::move(r.ground);else caseMarksNow.clear();
+        if(map)casePinsNow=std::move(r.pins);else casePinsNow.clear();
+        caseNamesNow.clear();caseFriendNames.clear();
+        if(hud){
+            std::vector<mod::hudmarkers::Mark> marks;
+            for(auto& m:caseMarksNow){mod::hudmarkers::Mark k;k.x=float(m.at[0]);k.y=float(m.at[1]);k.z=float(m.at[2]);k.id=m.key;marks.push_back(k);
+                mod::hudmarkers::FarName f;f.key=m.key;f.at={m.at[0],m.at[1],m.at[2]+mod::hudmarkers::NameHeight};f.name=m.label;caseNamesNow.push_back(std::move(f));}
+            caseBoard().publish(marks);mod::hudmarkers::attachCases(caseBoard());}
+        if(!hud)caseBoard().publish(std::vector<mod::hudmarkers::Mark>{});
+        if(hud)for(auto& t:r.friends){
+            auto at=friendAt.find(t.key);if(at==friendAt.end())continue;
+            mod::hudmarkers::FarName f;f.key=t.key;f.at={at->second[0],at->second[1],at->second[2]+mod::hudmarkers::NameHeight};
+            auto n=friendName.find(t.key);f.name=n!=friendName.end()&&!n->second.empty()?n->second+u" "+t.text:t.text;
+            auto pl=friendPlayer.find(t.key);f.player=pl==friendPlayer.end()?0:pl->second;caseFriendNames.push_back(std::move(f));}
+        if(map)publishPins(casePinsNow);
     }
     void Runtime::tickBoard(uint64_t now){
         if(!config.groupBoard||!sampler)return;
@@ -513,7 +593,7 @@ namespace mod_runtime {
         // This player's name goes to the partner on every connection (both ends send; each shows the other's).
         if(core)for(auto& e:nameTx.tick(config.nickname,core->connected()&&partnerMode()))core->queueCargo(e);
         const bool bodyTags=tagTest||config.partnerTag;   // far players' names (farNamesNow) are a lab test of their own
-        if(!bodyTags&&farNamesNow.empty()){if(nameTags)nameTags->tick(false,{});return;}
+        if(!bodyTags&&farNamesNow.empty()&&caseNamesNow.empty()&&caseFriendNames.empty()){if(nameTags)nameTags->tick(false,{});return;}
 #ifndef MOD_FAKE_NETWORK
         if(!nameTags&&!tagTried){auto* sp=&*sampler;if(!tagJob.ready([sp]{return mod::nametag::nativeApi(*sp);}))return;
             tagTried=true;
@@ -555,6 +635,10 @@ namespace mod_runtime {
         // The nearest far players (not drawn here) at their place on the map, after the bodies in the limit's choice
         // since they are farther (hudmarkers::farNames; key: the mark's id).
         for(auto& f:farNamesNow)named.push_back({f.key,0,f.name,f.at,playerColour(f.player)});
+        // The cases of this game's shared story orders on the ground (casemarkers.h), and what a friend on the HUD carries
+        // written on his own marker: labels of their own, never a marker of a player.
+        for(auto& f:caseNamesNow)named.push_back({f.key,0,f.name,f.at,0});
+        for(auto& f:caseFriendNames)named.push_back({f.key,0,f.name,f.at,playerColour(f.player)});
         for(auto& n:named)if(n.body)n.colour=playerColour(n.key);
         nameTags->limit(tagLimit);
         nameTags->tick(!(inEvent&&!photoGuard.paused()),named,anchor.pose.available&&anchor.pose.coherent?&anchor.pose.position:nullptr);
