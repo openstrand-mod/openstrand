@@ -59,7 +59,11 @@ static void parsing(){
     CHECK(parse("wcargo counter t1",t)&&parse("wcargo counter t1",t)->verb==Command::Verb::Counter);
     c=parse(std::string("wcargo tag 7 ")+G1+" t1",t);CHECK(c&&c->verb==Command::Verb::Tag&&c->index==7);
     c=parse("wcargo untag 7 t1",t);CHECK(c&&c->verb==Command::Verb::Untag&&c->index==7);
-    for(const char* bad:{"wcargo census guid t2","wcargo census guid","wcargo census t1","wcargo census all t1","wcargo census guid near t1",
+    c=parse(std::string("wcargo gather ")+G1+" 7 t1",t);CHECK(c&&c->verb==Command::Verb::Gather&&c->index==7&&c->guid[0]==0x01&&c->guid[15]==0xef);
+    for(const char* bad:{"wcargo gather 0123456789abcdef0123456789abcdef 7 t2","wcargo gather 0123456789abcdef0123456789abcdef 7","wcargo gather 0123456789abcdef0123456789abcdef t1",
+        "wcargo gather 0123456789abcdef0123456789abcdef 7832 t1","wcargo gather 0123456789abcdef0123456789abcdef -1 t1","wcargo gather 0123456789abcdef0123456789abcdef 7 8 t1",
+        "wcargo gather 00000000000000000000000000000000 7 t1","wcargo gather 0123 7 t1","wcargo gather zz23456789abcdef0123456789abcdef 7 t1","wcargo gather 7 t1",
+        "wcargo census guid t2","wcargo census guid","wcargo census t1","wcargo census all t1","wcargo census guid near t1",
         "wcargo census guid near -1 t1","wcargo census guid near nan t1","wcargo census guid at 5 1 2 t1","wcargo census guid near 5 extra t1",
         "wcargo census find 0123 t1","wcargo census find zz23456789abcdef0123456789abcdef t1","wcargo gen none t1","wcargo gen all extra t1",
         "wcargo counter 1 t1","wcargo tag 7 t1","wcargo tag 7832 0123456789abcdef0123456789abcdef t1","wcargo tag -1 0123456789abcdef0123456789abcdef t1",
@@ -215,10 +219,20 @@ static void muleCensus(){
     Memory mem;auto cmd=parse("wcargo mule near 30 t","t");CHECK(cmd&&cmd->verb==Command::Verb::Mule&&cmd->radius==30);
     CHECK(parse("wcargo mule t","t")&&!parse("wcargo mule near -1 t","t")&&!parse("wcargo mule near 5 wrong","t"));
     mod::mulecargo::Mule mule;mule.actor.uuid[0]=0x12;mule.actor.position={10,0,0};mule.carrier=42;mule.name=0xabc;
-    mem.crate(1,77,10,0,0);mem.put(Memory::rec(1)+0x21,uint8_t(2));mem.put(Memory::rec(1)+0x104,uint8_t(4));mem.put(Memory::rec(1)+0x80,uint8_t(8));mem.put(Memory::rec(1)+0x84,uint32_t(42));mem.put(Memory::rec(1)+0xfc,uint32_t(0xabc));
+    mem.crate(1,77,10,0,0);mem.put(Memory::rec(1)+0x104,uint8_t(4));mem.put(Memory::rec(1)+0x21,uint8_t(2));mem.put(Memory::rec(1)+0x80,uint8_t(8));mem.put(Memory::rec(1)+0x84,uint32_t(42));mem.put(Memory::rec(1)+0xfc,uint32_t(0xabc));
     mem.crate(2,88,11,0,0);mem.put(Memory::rec(2)+0x104,uint8_t(16));
     mules(mem.s,Memory::Manager,Memory::Vtable,*cmd,std::array<double,3>{0,0,0},{mule},mem.log());
     std::string text;for(auto& l:mem.lines)text+=l;CHECK(has(text,"uuid=12000000000000000000000000000000")&&has(text,"id=0x2a")&&has(text,"cat=4")&&has(text,"fc=0xabc")&&has(text,"cat=16"));
+    // A gathered case: foreign origin name, its +0x90 slot leads (+0x28) to the MULE's carrier pointer. It shows under that MULE only.
+    {Memory m2;mod::mulecargo::Mule a,b;a.actor.uuid[0]=0x12;a.actor.address=Memory::Base+0x6000;a.actor.state=1;a.actor.position={10,0,0};a.carrierPtr=0x7e81064800;a.name=0xabc;
+     b.actor.uuid[0]=0x34;b.actor.state=1;b.actor.position={12,0,0};b.carrierPtr=0x7e81065000;b.name=0xdef;
+     m2.crate(5,77,10,0,0);m2.put(Memory::rec(5)+0x104,uint8_t(0));m2.put(Memory::rec(5)+0x21,uint8_t(2));m2.put(Memory::rec(5)+0x80,uint8_t(8));
+     m2.put(Memory::rec(5)+0x84,uint32_t(0x204d));m2.put(Memory::rec(5)+0x90,Memory::Base+0x9000);m2.put(Memory::Base+0x9000+0x28,uint64_t(0x7e81064800));m2.put(a.actor.address+0xe58,uint64_t(0x7e81064800));m2.put(Memory::rec(5)+0xfc,uint32_t(0x1234));
+     mules(m2.s,Memory::Manager,Memory::Vtable,*cmd,std::array<double,3>{0,0,0},{a,b},m2.log());
+     std::string t2;for(auto& l:m2.lines)t2+=l;
+     const auto p1=t2.find("row=mulecargo uuid=12000000000000000000000000000000 i=5");CHECK(p1!=std::string::npos);
+     CHECK(has(t2,"e58=0x7e81064800 carrierPtr=0x7e81064800"));
+     CHECK(t2.find("row=mulecargo uuid=34000000000000000000000000000000")==std::string::npos);}
 }
 static void postsCensus(){
     Memory m;
@@ -257,8 +271,37 @@ void mulefixVerb(){
     std::vector<std::string> lines;muleFixRows({a,b,c3},u,"later",[&](const std::string& l){lines.push_back(l);});
     CHECK(lines.size()==2&&has(lines[0],"when=later")&&has(lines[0],"i=3 handle=0x99 hash=7 loc=2 carrier=8 amount=2")&&has(lines[1],"records=1"));
 }
+// C8: the verb's checks and its log, against a fake take call. The native itself is the game's (mod_runtime_worldlab.cpp).
+static void gathering(){
+    Memory m;mod::mulecargo::Mule mule;mule.actor.address=Memory::Base+0x5000;mule.actor.uuid=*rp::parseGuid(G1);mule.actor.state=1;mule.actor.flags=0;
+    m.put(mule.actor.address+0xea4,uint32_t(0x10));
+    const auto cmd=*parse(std::string("wcargo gather ")+G1+" 3 t",std::string("t"));
+    m.crate(3,77,10,0,0);m.put(Memory::rec(3)+0x104,uint8_t(4));
+    uint64_t gotActor=0,gotRecord=0;unsigned calls=0;
+    const Take ok=[&](uint64_t a,uint64_t r)->std::optional<bool>{++calls;gotActor=a;gotRecord=r;
+        m.put(r+0x21,uint8_t(2));m.put(r+0x80,uint8_t(8));m.put(r+0x84,uint32_t(0x2049));m.put(a+0xea4,uint32_t(0x12));return true;};
+    auto run=[&](const Take& t,const std::vector<mod::mulecargo::Mule>& ms){m.lines.clear();gather(m.s,Memory::Manager,Memory::Vtable,cmd,ms,t,m.log());std::string all;for(auto& l:m.lines)all+=l;return all;};
+    auto text=run(ok,{mule});
+    CHECK(calls==1&&gotActor==mule.actor.address&&gotRecord==Memory::rec(3)&&m.lines.size()==2);
+    CHECK(has(text,"before:")&&has(text,"loc=1 carrier=0")&&has(text,"after:")&&has(text,"loc=2 carrier=8 cid=0x2049")&&has(text,"mule_flags=0x10")&&has(text,"mule_flags=0x12")&&has(text,"result=on the MULE"));
+    // The record now rides a MULE (location 2): refused, the native is not called again.
+    calls=0;text=run(ok,{mule});CHECK(calls==0&&has(text,"refused: not lying in the world (location 2")&&m.lines.size()==1);
+    // A record that is not in use, an unknown or downed MULE, a bad manager and an unavailable native: refused, nothing called.
+    m.put(Memory::rec(3)+0x21,uint8_t(1));
+    auto other=mule;other.actor.uuid=*rp::parseGuid(G2);
+    calls=0;CHECK(has(run(ok,{other}),"no live MULE has that locator UUID")&&has(run(ok,{}),"no live MULE"));
+    auto down=mule;down.actor.state=4;down.actor.flags=0;CHECK(has(run(ok,{down}),"the MULE is not standing")&&calls==0);
+    {auto far=*parse(std::string("wcargo gather ")+G1+" 5 t",std::string("t"));m.lines.clear();gather(m.s,Memory::Manager,Memory::Vtable,far,{mule},ok,m.log());CHECK(m.lines.size()==1&&has(m.end(),"the record is not in use")&&calls==0);}
+    CHECK(has(run(nullptr,{mule}),"the game's take call is unavailable"));
+    CHECK(has(run([](uint64_t,uint64_t)->std::optional<bool>{return std::nullopt;},{mule}),"the game's take call is unavailable"));
+    // The native answers false and nothing moves: said plainly.
+    text=run([](uint64_t,uint64_t)->std::optional<bool>{return false;},{mule});CHECK(has(text,"native=false")&&has(text,"result=not taken"));
+    // The native answers true but the record did not move: not reported as taken.
+    text=run([](uint64_t,uint64_t)->std::optional<bool>{return true;},{mule});CHECK(has(text,"native said true but the record is not on a MULE carrier"));
+    Memory n;n.put(Memory::Manager,uint64_t(0));calls=0;m.lines.clear();gather(n.s,Memory::Manager,Memory::Vtable,cmd,{mule},ok,n.log());CHECK(has(n.end(),"cargo manager unreadable")&&calls==0);
+}
 int main(){
-    mulefixVerb();muleCensus();postsCensus();parsing();recDump();census();censusRefusals();generatorsAndCounter();tagging();
+    mulefixVerb();muleCensus();postsCensus();parsing();recDump();census();censusRefusals();generatorsAndCounter();tagging();gathering();
     if(failures){std::fprintf(stderr,"%u worldlab oracle failures\n",failures);return 1;}
     std::puts("worldlab tests passed");return 0;
 }

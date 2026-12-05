@@ -45,6 +45,13 @@
 //   wcargo counter STAMP
 //        `WCARGO row=counter ...` the mission system's allocator (*(image+0x7c0aff8)): counter (+a8), timebase (+ac), and the
 //        next dynamic order id the counter gives. C1: read before and after a save and load.
+//   wcargo gather UUID32 INDEX STAMP
+//        C8 only, game thread only. Makes the standing MULE with that locator UUID (the `uuid=` of `wcargo mule`) take the ground
+//        record INDEX through the game's own pickup: the MULE actor's take-baggage method (0x2acc050, the call the MULE manager's
+//        update 0x2b57f90 makes; it picks the carrier slot, links the record to the MULE's carrier and sets the actor's carrying flag).
+//        Refused unless the record is in use and lying in the world (location 1), the MULE is standing and the native's bytes match
+//        the pinned image. `WCARGO row=gather ...` logs the record before and after (location, carrier type +80, carrier id +84,
+//        carrier +90, handle) and the result.
 //   wcargo tag INDEX GUID32 STAMP / wcargo untag INDEX STAMP
 //        W4 only. tag writes a GUID into +de of a record in use (16 bytes: +de and +e6), untag puts zeros back. Refused unless
 //        the record is an ordinary item (kind 7) lying in the world with no mission and no GUID of its own; untag only for a
@@ -65,13 +72,13 @@ constexpr uint64_t GeneratorManagerRva=0x7c0e468,GeneratorArrayRva=0x7c0dd58,Mis
 const char* refusal(bool puppetProbe,bool release);
 
 struct Command {
-    enum class Verb { Census, Gen, Mule, Posts, Counter, Tag, Untag, MuleFix } verb=Verb::Census;
+    enum class Verb { Census, Gen, Mule, Posts, Counter, Tag, Untag, MuleFix, Gather } verb=Verb::Census;
     enum class Mode { Guid, Used, Find } mode=Mode::Guid;
-    std::array<uint8_t,16> guid{};                    // Find, Tag
+    std::array<uint8_t,16> guid{};                    // Find, Tag; Gather: the MULE's locator UUID
     std::optional<double> radius;                     // Census: metres
     std::optional<std::array<double,3>> centre;       // Census: `at`; absent with a radius: the porter
     bool all=false;                                   // Gen
-    unsigned index=0;                                 // Tag, Untag
+    unsigned index=0;                                 // Tag, Untag, Gather
     std::string uuid;uint32_t hash=0;                 // MuleFix: the MULE's locator UUID (32 lowercase hex) and the item name hash
 };
 // nullopt: not one of these lines, a wrong stamp, or arguments out of range.
@@ -85,6 +92,14 @@ void posts(const discovery::Sampler&,uint64_t manager,uint64_t vtable,const Comm
 void counter(const discovery::Sampler&,const Log&);
 // The `WCARGO row=mulefix` lines: the category 4/5 records of that MULE (already annotated with its uuid), `when` now or later.
 void muleFixRows(const std::vector<cargo::Record>&,const std::string& uuid,const char* when,const Log&);
+
+// C8: the game's take-baggage method (MULE actor, record) -> its bool; nullopt when the native cannot be used (a signature that
+// does not match the pinned image, not the game thread). Called once, with the actor and the record's addresses.
+using Take=std::function<std::optional<bool>(uint64_t actor,uint64_t record)>;
+constexpr uint64_t MuleTakeRva=0x2acc050;
+// "" when the record may be taken by a MULE, else why not. record: the 0x240 bytes.
+std::string gatherRefusal(const uint8_t* record);
+void gather(const discovery::Sampler&,uint64_t manager,uint64_t vtable,const Command&,const std::vector<mulecargo::Mule>&,const Take&,const Log&);
 
 // W4: the records this command tagged (index -> handle), the decision and the write. write(address, bytes, size) is the game's
 // memory write; it returns false when it cannot.

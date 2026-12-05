@@ -74,6 +74,9 @@ std::memcpy(&r.state,block+0x20,4);std::memcpy(&r.hash,block+0xc8,4);
         r.carrier=block[0x80];
         std::memcpy(&r.carrierId,block+0x84,4);
         std::memcpy(&r.carrierSlot,block+0x90,8);
+        // +0x90 is a slot object, not the carrier: the carrier component is *(slot+0x28) (RE of the carrier add 0x2c2b530), the
+        // same object as *(actor+0xe58) of the MULE that holds it.
+        if(r.carrierSlot&&r.carrier==8&&block[0x21]==2&&r.carrierSlot<=UINT64_MAX-0x28&&!s.read(r.carrierSlot+0x28,&r.slotCarrier,8))r.slotCarrier=0;
 #ifndef MUTANT_CARGO_MULE_FIELDS
         std::memcpy(&r.originActor,block+0xf8,4);std::memcpy(&r.originName,block+0xfc,4);
         r.type=block[0x104];

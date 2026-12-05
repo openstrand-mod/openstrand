@@ -115,6 +115,11 @@ std::optional<Command> parse(const std::string& text,const std::string& stamp){
 #endif
         )return std::nullopt;   // an all-zero GUID is untag's
         c.guid=*g;return c;}
+    if(w[1]=="gather"&&w.size()==5){
+        c.verb=Command::Verb::Gather;
+        const auto g=rp::parseGuid(w[2]);
+        if(!g||rp::guidNull(g->data())||!whole(w[3],Max,c.index))return std::nullopt;
+        c.guid=*g;return c;}
     if(w[1]=="untag"&&w.size()==4){c.verb=Command::Verb::Untag;if(!whole(w[2],Max,c.index))return std::nullopt;return c;}
     return std::nullopt;}
 
@@ -126,9 +131,11 @@ void mules(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const Co
     unsigned shown=0;
     for(auto& m:ms){double d=0;for(int k=0;k<3;++k)d+=std::pow(m.actor.position[k]-(*porter)[k],2);
         if(d>std::pow(c.radius.value_or(150),2))continue;
-        auto o=stream();o<<"WCARGO row=mule uuid="<<mulecargo::uuid(m.actor.uuid)<<std::hex<<" actor=0x"<<m.actor.address<<" id=0x"<<m.carrier<<" name=0x"<<m.name<<std::dec
+        uint64_t e58=0;const bool haveE58=s.readOnce(m.actor.address+0xe58,&e58,8);
+        auto o=stream();o<<"WCARGO row=mule uuid="<<mulecargo::uuid(m.actor.uuid)<<std::hex<<" actor=0x"<<m.actor.address<<" id=0x"<<m.carrier<<" name=0x"<<m.name
+            <<" e58="<<(haveE58?"0x":"unreadable")<<(haveE58?e58:0)<<" carrierPtr=0x"<<m.carrierPtr<<std::dec
             <<" at="<<m.actor.position[0]<<","<<m.actor.position[1]<<","<<m.actor.position[2];log(o.str()+"\n");++shown;
-        for(auto& r:rs){bool carried=r.carrier==8&&cargo::location(r)==2&&(m.carrier?r.carrierId==m.carrier:(r.originName&&r.originName==m.name));double n=0;for(int k=0;k<3;++k)n+=std::pow(r.position[k]-m.actor.position[k],2);
+        for(auto& r:rs){bool carried=r.carrier==8&&cargo::location(r)==2&&mulecargo::carriedBy(r,m,ms);double n=0;for(int k=0;k<3;++k)n+=std::pow(r.position[k]-m.actor.position[k],2);
             if(!carried&&!(r.type==16&&cargo::location(r)==1&&n<=9))continue;
             auto l=stream();l<<"WCARGO row=mulecargo uuid="<<mulecargo::uuid(m.actor.uuid)<<" i="<<r.index<<" cat="<<unsigned(r.type)<<" carrier="<<unsigned(r.carrier)<<std::hex
                 <<" handle=0x"<<r.slot<<" hash=0x"<<r.hash<<" fc=0x"<<r.originName<<std::dec<<" nearby="<<(!carried);log(l.str()+"\n");}}
@@ -355,4 +362,37 @@ void muleFixRows(const std::vector<cargo::Record>& rs,const std::string& uuid,co
         log(o.str());}
     auto o=stream();o<<"WCARGO row=mulefix when="<<when<<" uuid="<<uuid<<" records="<<n<<"\n";log(o.str());
 }
+
+// ---- gather (C8) ----
+std::string gatherRefusal(const uint8_t* r){
+    if(!inUse(r))return "the record is not in use";
+#ifndef MUTANT_WORLDLAB_GATHER_ANYLOC
+    if(r[0x21]!=1)return "not lying in the world (location "+std::to_string(unsigned(r[0x21]))+", not 1)";
+#endif
+    return "";}
+void gather(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const Command& c,const std::vector<mulecargo::Mule>& ms,const Take& take,const Log& log){
+    const std::string head="WCARGO row=gather i="+std::to_string(c.index)+" uuid="+rp::guidText(c.guid.data());
+    if(!managerOk(s,manager,vtable)||c.index>=Max){log(head+" refused: cargo manager unreadable or different\n");return;}
+    const uint64_t addr=manager+Records+uint64_t(Stride)*c.index;uint8_t r[Stride];
+    if(!s.readOnce(addr,r,Stride)){log(head+" refused: the record is unreadable\n");return;}
+    const std::string why=gatherRefusal(r);
+    if(!why.empty()){log(head+" refused: "+why+"\n");return;}
+    const mulecargo::Mule* mule=nullptr;
+    for(const auto& m:ms)if(m.actor.uuid==c.guid){mule=&m;break;}
+    if(!mule){log(head+" refused: no live MULE has that locator UUID\n");return;}
+    if(enemies::condition(mule->actor.state,mule->actor.flags)!=enemies::Up){log(head+" refused: the MULE is not standing\n");return;}
+    const auto slotCarrier=[&](const uint8_t* b){uint64_t sl=at<uint64_t>(b,0x90),c=0;return sl&&sl<=UINT64_MAX-0x28&&s.readOnce(sl+0x28,&c,8)?c:0;};
+    const auto state=[&](const uint8_t* b,const char* tag){
+        auto o=stream();o<<" "<<tag<<": handle=0x"<<std::hex<<at<uint64_t>(b,0x18)<<std::dec<<" loc="<<unsigned(b[0x21])<<" carrier="<<unsigned(b[0x80])<<" cid=0x"<<std::hex<<at<uint32_t>(b,0x84)
+         <<" slot90=0x"<<at<uint64_t>(b,0x90)<<" slot_carrier=0x"<<slotCarrier(b)<<" hash=0x"<<at<uint32_t>(b,0xc8)<<std::dec<<" cat="<<unsigned(b[0x104]);return o.str();};
+    uint32_t flagsBefore=0,flagsAfter=0;const bool haveBefore=s.readOnce(mule->actor.address+0xea4,&flagsBefore,4);
+    {auto o=stream();o<<head<<std::hex<<" actor=0x"<<mule->actor.address<<std::dec<<state(r,"before")<<std::hex<<" mule_flags=0x"<<(haveBefore?flagsBefore:0)<<"\n";log(o.str());}
+    const auto taken=take?take(mule->actor.address,addr):std::nullopt;
+    if(!taken){log(head+" refused: the game's take call is unavailable\n");return;}
+    uint8_t after[Stride];const bool read=s.readOnce(addr,after,Stride);
+    const bool haveAfter=s.readOnce(mule->actor.address+0xea4,&flagsAfter,4);
+    const bool moved=read&&at<uint64_t>(after,0x18)==at<uint64_t>(r,0x18)&&after[0x21]==2&&after[0x80]==8;
+    auto o=stream();o<<head<<(read?state(after,"after"):std::string(" after: unreadable"))<<std::hex<<" mule_flags=0x"<<(haveAfter?flagsAfter:0)<<" mule_carrier=0x"<<mule->carrierPtr<<std::dec
+        <<" native="<<(*taken?"true":"false")<<" result="<<(moved?"on the MULE (location 2, carrier 8)":*taken?"native said true but the record is not on a MULE carrier":"not taken")<<"\n";
+    log(o.str());}
 }

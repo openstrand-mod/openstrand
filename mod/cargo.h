@@ -29,7 +29,7 @@ namespace mod::cargo {
 constexpr uint8_t NoCase=0xff;
 struct Record { uint64_t slot=0; uint32_t state=0, hash=0; std::array<double,3> position{}; uint32_t holder=0, index=0; uint64_t mission=0; uint8_t unit=0;
                 uint32_t item=0; uint8_t type=0; uint32_t flags=0, flags2=0; float life[2]{}; uint64_t def=0; uint8_t caseType=NoCase;
-                int32_t point=-1; float amount=0; uint8_t carrier=0; uint32_t carrierId=0x1fffff; uint64_t carrierSlot=0;
+                int32_t point=-1; float amount=0; uint8_t carrier=0; uint32_t carrierId=0x1fffff; uint64_t carrierSlot=0,slotCarrier=0;
                 uint32_t postConstruction=0; uint8_t postSlot=0;   // a MULE post's construction id and slot kind (worldpost.h), 0 when not on one
                 std::array<uint8_t,16> origin{}; uint32_t source=0, actorName=0, carrierName=0;
                 uint32_t generator=0, round=0;
