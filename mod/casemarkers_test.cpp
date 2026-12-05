@@ -54,6 +54,21 @@ int main(){
         // A marker whose name matches the holder's, without the account id (the map names players, the ledger an account).
         Input byName=in;byName.friends[0].id.clear();CHECK(Tracker{}.update(byName).friends.size()==1);
     }
+    {   // The log lines: a pin added once with its label and place, the marks line once per change, the removal.
+        Tracker t;Input in=base();in.names["acctA"]=u"Ann";in.cases.push_back(groundCase("u1000.1",1,200.4,0,0,"acctA"));
+        std::string last;auto r=t.update(in);auto lines=changeLines(r,last);
+        CHECK(lines.size()==2);
+        CHECK(lines.size()==2&&lines[0].rfind("CASEMARK pin added ",0)==0&&lines[0].find("\"Order 7 case 2 (ground)\" at 200,0,0")!=std::string::npos);
+        CHECK(lines.size()==2&&lines[1]=="CASEMARK marks 1: \"Case 2 . dropped by Ann\" at 200,0,0");
+        auto quiet=changeLines(t.update(in),last);CHECK(quiet.empty());   // the same tick: nothing
+        Input taken=in;taken.cases[0].where="porter";taken.cases[0].holder="acctB";
+        auto gone=changeLines(t.update(taken),last);
+        CHECK(gone.size()==2&&gone[0].rfind("CASEMARK pin removed ",0)==0&&gone[1]=="CASEMARK marks 0");
+        // A name with a quote or a control character stays on one line.
+        Input odd=base();odd.names["x"]=u"A\"b\nc";odd.cases.push_back(groundCase("u1000.4",0,1,2,3,"x"));
+        std::string l2;auto ol=changeLines(Tracker{}.update(odd),l2);
+        CHECK(ol.size()==2&&ol[1]=="CASEMARK marks 1: \"Case 1 . dropped by A?b?c\" at 1,2,3");
+    }
     if(failures){std::fprintf(stderr,"%u case markers oracle failures\n",failures);return 1;}
     std::puts("case markers oracles passed");return 0;
 }

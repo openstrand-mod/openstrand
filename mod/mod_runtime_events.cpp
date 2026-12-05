@@ -507,6 +507,7 @@ namespace mod_runtime {
                 mod::casemarkers::Friend f;f.key=(n.id&0xffffffffffffull)|0x4855000000000000ull;f.id=std::to_string(n.relayId);f.name=std::u16string(n.name);
                 in.friends.push_back(f);friendAt[f.key]={n.x,n.y,n.z};friendPlayer[f.key]=n.relayId;friendName[f.key]=f.name;}}
         auto r=caseTracker.update(in);
+        for(auto& line:mod::casemarkers::changeLines(r,caseMarksLogged))note((line+"\n").c_str());
         if(hud)caseMarksNow=std::move(r.ground);else caseMarksNow.clear();
         if(map)casePinsNow=std::move(r.pins);else casePinsNow.clear();
         caseNamesNow.clear();caseFriendNames.clear();

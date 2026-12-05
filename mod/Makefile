@@ -735,7 +735,7 @@ build/groupmarkers-test: groupmarkers_test.cpp groupmarkers.cpp groupmarkers.h m
 	$(CXX) $(FLAGS) -pthread groupmarkers_test.cpp groupmarkers.cpp mapicons.cpp marker.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp -o $@
 # Story case markers (casemarkers.h, config case_markers): the ground cases on the HUD and their pins on the map, game-free.
 CASEMARKERS_SRC = casemarkers_test.cpp casemarkers.cpp
-CASEMARKERS_MUTANTS = CASEMARKERS_RANGE CASEMARKERS_PIN_KEEP
+CASEMARKERS_MUTANTS = CASEMARKERS_RANGE CASEMARKERS_PIN_KEEP CASEMARKERS_LOG_EVERY
 build/casemarkers-test: $(CASEMARKERS_SRC) casemarkers.h | build
 	$(CXX) $(FLAGS) $(CASEMARKERS_SRC) -o $@
 casemarkers-test: build/casemarkers-test

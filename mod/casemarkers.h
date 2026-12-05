@@ -54,6 +54,10 @@ std::u16string groundLabel(int unit,const std::u16string& name);
 std::u16string friendLabel(const std::vector<int>& units);
 // "Order N case K (ground)"; the number when known, else the mission id's short form (its low 16 bits, hexadecimal).
 std::u16string pinLabel(uint64_t mission,int unit,const std::map<uint64_t,uint64_t>& numbers);
+// The log lines of a change, for the mod log (a live check and a tester's report read them): "CASEMARK pin added KEY \"label\"
+// at x,y,z" and "CASEMARK pin removed KEY" for the pins added/removed by this update, and "CASEMARK marks N: \"label\" at x,y,z; ..."
+// when the HUD marks or their labels changed (places to the metre; `last` keeps the previous marks' text, start it empty).
+std::vector<std::string> changeLines(const Result& r,std::string& last);
 // Keeps the pin set of the last update so a tick with the same cases reports no change (pins are added and removed, not
 // rebuilt each tick).
 class Tracker {

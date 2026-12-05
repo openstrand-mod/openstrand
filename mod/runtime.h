@@ -2207,6 +2207,7 @@ struct Runtime final:ds::Transport {
     mod::casemarkers::Tracker caseTracker;std::vector<mod::casemarkers::Marker> caseMarksNow;std::vector<mod::casemarkers::Pin> casePinsNow;
     std::vector<mod::hudmarkers::FarName> caseNamesNow,caseFriendNames;std::map<uint64_t,uint64_t> caseOrderNumbers;
     uint64_t casePinsSignature=0,caseMarkersAt=0;bool casePinsAttached=false;
+    std::string caseMarksLogged;   // the HUD marks last written to the log (CASEMARK marks)
     static mod::hudmarkers::Board& caseBoard();   // the HUD's job reads it for as long as the game runs
     void tickCaseMarkers(uint64_t now);
     std::unique_ptr<mod::board::Link> deliveryBoard;uint64_t boardAt=0;

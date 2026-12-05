@@ -113,4 +113,31 @@ Result Tracker::update(const Input& in){
     std::sort(r.friends.begin(),r.friends.end(),[](const FriendTag& a,const FriendTag& b){return a.key<b.key;});
     return r;
 }
+namespace {
+std::string utf8(const std::u16string& w){
+    std::string o;
+    for(size_t i=0;i<w.size();++i){uint32_t c=w[i];
+        if(c>=0xd800&&c<0xdc00&&i+1<w.size()&&w[i+1]>=0xdc00&&w[i+1]<0xe000){c=0x10000+((c-0xd800)<<10)+(w[i+1]-0xdc00);++i;}
+        if(c<0x20||c=='"'){o+='?';continue;}
+        if(c<0x80)o+=char(c);
+        else if(c<0x800){o+=char(0xc0|(c>>6));o+=char(0x80|(c&0x3f));}
+        else if(c<0x10000){o+=char(0xe0|(c>>12));o+=char(0x80|((c>>6)&0x3f));o+=char(0x80|(c&0x3f));}
+        else{o+=char(0xf0|(c>>18));o+=char(0x80|((c>>12)&0x3f));o+=char(0x80|((c>>6)&0x3f));o+=char(0x80|(c&0x3f));}}
+    return o;}
+std::string place(const std::array<double,3>& a){
+    char b[96];std::snprintf(b,sizeof b,"%.0f,%.0f,%.0f",a[0],a[1],a[2]);return b;}
+std::string hex(uint64_t v){char b[24];std::snprintf(b,sizeof b,"%016llx",static_cast<unsigned long long>(v));return b;}
+}
+std::vector<std::string> changeLines(const Result& r,std::string& last){
+    std::vector<std::string> out;
+    for(auto k:r.added)for(auto& p:r.pins)if(p.key==k){out.push_back("CASEMARK pin added "+hex(k)+" \""+utf8(p.label)+"\" at "+place(p.at));break;}
+    for(auto k:r.removed)out.push_back("CASEMARK pin removed "+hex(k));
+    std::string marks;
+    for(auto& m:r.ground){if(!marks.empty())marks+="; ";marks+="\""+utf8(m.label)+"\" at "+place(m.at);}
+#ifndef MUTANT_CASEMARKERS_LOG_EVERY
+    if(marks!=last)
+#endif
+    {last=marks;out.push_back("CASEMARK marks "+std::to_string(r.ground.size())+(marks.empty()?std::string():": "+marks));}
+    return out;
+}
 }
