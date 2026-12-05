@@ -303,8 +303,60 @@ static void gathering(){
     text=run([](uint64_t,uint64_t)->std::optional<bool>{return true;},{mule});CHECK(has(text,"native said true but the record is not on a MULE carrier"));
     Memory n;n.put(Memory::Manager,uint64_t(0));calls=0;m.lines.clear();gather(n.s,Memory::Manager,Memory::Vtable,cmd,{mule},ok,n.log());CHECK(has(n.end(),"cargo manager unreadable")&&calls==0);
 }
+// C10: taking a record off a MULE post onto the porter's back, against fake game calls that change the fake memory as the game's do.
+static void taking(){
+    constexpr uint64_t Entity=Memory::Base+0x9000,Comp=Memory::Base+0x9100,Carrier=Memory::Base+0x9200,SlotArr=Memory::Base+0x9300,BackSlot=Memory::Base+0x9400,
+        OtherSlot=Memory::Base+0x9500,PostCarrier=Memory::Base+0xa000,PostSlot=Memory::Base+0xa100;
+    Memory m;
+    m.put(Entity+PorterComponent,Comp);m.put(Comp,Memory::Base+PorterComponentVtable);m.put(Comp+ComponentCarrier,Carrier);
+    m.put(Carrier+0x10,int32_t(2));m.put(Carrier+0x18,SlotArr);m.put(SlotArr,OtherSlot);m.put(SlotArr+8,BackSlot);
+    m.put(OtherSlot,uint8_t(1));m.put(OtherSlot+1,uint8_t(6));m.put(OtherSlot+0x28,Carrier);m.put(BackSlot,uint8_t(1));m.put(BackSlot+1,uint8_t(1));
+    m.put(PostSlot,uint8_t(9));m.put(PostSlot+1,uint8_t(20));m.put(PostSlot+0x28,PostCarrier);
+    const auto port=porterBack(m.s,Entity);CHECK(port&&port->carrier==Carrier&&port->slot==BackSlot);
+    CHECK(!porterBack(m.s,0)&&!porterBack(m.s,Entity+8));
+    {Memory bad;bad.put(Entity+PorterComponent,Comp);bad.put(Comp,uint64_t(1));CHECK(!porterBack(bad.s,Entity));}   // not the carrier component's vtable
+    m.put(BackSlot,uint8_t(9));CHECK(!porterBack(m.s,Entity));m.put(BackSlot,uint8_t(1));   // a slot of another carrier type is not the back
+    m.crate(3,77,10,0,0);auto a=Memory::rec(3);m.put(a+0x104,uint8_t(4));
+    m.put(a+0x21,uint8_t(2));m.put(a+0x80,uint8_t(9));m.put(a+0x84,uint32_t(0x105));m.put(a+0x90,PostSlot);
+    const auto cmd=*parse("wcargo take 3 t",std::string("t"));
+    struct Calls{unsigned fit=0,rem=0,add=0;uint64_t remCarrier=0,addCarrier=0;uint8_t remType=0,addType=0;bool fitAnswer=true,addAnswer=true;} k;
+    const Move mv{[&](uint64_t r,uint64_t slot){++k.fit;CHECK(r==a&&slot==BackSlot);return k.fitAnswer;},
+        [&](uint64_t c,uint64_t r,uint8_t t){++k.rem;k.remCarrier=c;k.remType=t;CHECK(r==a);},
+        [&](uint64_t c,uint8_t t,uint64_t r){++k.add;k.addCarrier=c;k.addType=t;
+            if(k.addAnswer){m.put(r+0x21,uint8_t(2));m.put(r+0x80,uint8_t(c==Carrier?1:9));m.put(r+0x84,uint32_t(c==Carrier?0:0x105));m.put(r+0x90,c==Carrier?BackSlot:PostSlot);}
+            return k.addAnswer;}};
+    auto run=[&](const Command& cm,const std::optional<Port>& p,const Move& mm){m.lines.clear();take(m.s,Memory::Manager,Memory::Vtable,cm,p,mm,m.log());std::string all;for(auto& l:m.lines)all+=l;return all;};
+    auto text=run(cmd,port,mv);
+    CHECK(k.fit==1&&k.rem==1&&k.add==1&&k.remCarrier==PostCarrier&&k.remType==20&&k.addCarrier==Carrier&&k.addType==1&&m.lines.size()==2);
+    CHECK(has(text,"before:")&&has(text,"loc=2 carrier=9 cid=0x105")&&has(text,"post_slot_type=20")&&has(text,"after:")&&has(text,"loc=2 carrier=1 cid=0x0")&&has(text,"native=true")&&has(text,"result=on the porter"));
+    // It is on the porter now (carrier 1): refused, nothing called.
+    k=Calls();text=run(cmd,port,mv);CHECK(k.fit==0&&k.rem==0&&k.add==0&&m.lines.size()==1&&has(text,"refused: not on a MULE post carrier (location 2, carrier 1"));
+    // A ground record, a record not in use, an ordinary carrier, an unreadable or non-post slot: refused before any call.
+    m.put(a+0x80,uint8_t(9));m.put(a+0x90,PostSlot);
+    m.put(a+0x21,uint8_t(1));CHECK(has(run(cmd,port,mv),"not on a MULE post carrier (location 1")&&k.rem==0);m.put(a+0x21,uint8_t(2));
+    {auto far=*parse("wcargo take 5 t",std::string("t"));CHECK(has(run(far,port,mv),"the record is not in use")&&k.rem==0);}
+    m.put(a+0x90,uint64_t(0));CHECK(has(run(cmd,port,mv),"the post's slot is unreadable")&&k.rem==0);
+    m.put(a+0x90,OtherSlot);CHECK(has(run(cmd,port,mv),"not a MULE post slot (carrier type 1)")&&k.rem==0);m.put(a+0x90,PostSlot);
+    // No porter back, no natives: refused. Does not fit: refused after the fit test with nothing removed.
+    CHECK(has(run(cmd,std::nullopt,mv),"the porter's back slot was not found")&&k.rem==0);
+    CHECK(has(run(cmd,port,Move{}),"the game's calls are unavailable")&&k.rem==0);
+    k.fitAnswer=false;text=run(cmd,port,mv);CHECK(k.fit==1&&k.rem==0&&k.add==0&&has(text,"does not fit the porter's back")&&m.lines.size()==2);k.fitAnswer=true;
+    {Memory n;n.put(Memory::Manager,uint64_t(0));n.lines.clear();take(n.s,Memory::Manager,Memory::Vtable,cmd,port,mv,n.log());CHECK(has(n.end(),"cargo manager unreadable"));}
+    // The add refused after the removal (the record's fields untouched by the fake: still on the post): not taken, nothing to restore.
+    k=Calls();k.addAnswer=false;text=run(cmd,port,mv);
+    CHECK(k.rem==1&&k.add==1&&has(text,"native=false")&&has(text,"restored=not needed")&&has(text,"result=not taken"));
+    // The add refused and the record left on no carrier: put back on the slot it came from.
+    k=Calls();const Move lost{mv.fits,[&](uint64_t,uint64_t r,uint8_t){++k.rem;m.put(r+0x80,uint8_t(0));m.put(r+0x90,uint64_t(0));},
+        [&](uint64_t c,uint8_t t,uint64_t r){++k.add;k.addCarrier=c;k.addType=t;if(c==PostCarrier){m.put(r+0x80,uint8_t(9));m.put(r+0x90,PostSlot);return true;}return false;}};
+    text=run(cmd,port,lost);CHECK(k.rem==1&&k.add==2&&k.addCarrier==PostCarrier&&k.addType==20&&has(text,"restore_add=true")&&has(text,"restored=yes")&&has(text,"result=not taken"));
+    // The native says true but the record is not on the porter: not reported as taken.
+    m.put(a+0x80,uint8_t(9));m.put(a+0x90,PostSlot);k=Calls();
+    text=run(cmd,port,Move{mv.fits,mv.remove,[&](uint64_t,uint8_t,uint64_t){return true;}});CHECK(has(text,"native=true")&&has(text,"result=not taken"));
+    CHECK(!parse("wcargo take t",std::string("t"))&&!parse("wcargo take 3",std::string("t"))&&!parse("wcargo take 3 u",std::string("t"))&&!parse("wcargo take 7832 t",std::string("t"))
+          &&!parse("wcargo take -1 t",std::string("t"))&&!parse("wcargo take x t",std::string("t"))&&!parse("wcargo take 3 4 t",std::string("t")));
+}
 int main(){
-    mulefixVerb();muleCensus();postsCensus();parsing();recDump();census();censusRefusals();generatorsAndCounter();tagging();gathering();
+    mulefixVerb();muleCensus();postsCensus();parsing();recDump();census();censusRefusals();generatorsAndCounter();tagging();gathering();taking();
     if(failures){std::fprintf(stderr,"%u worldlab oracle failures\n",failures);return 1;}
     std::puts("worldlab tests passed");return 0;
 }
