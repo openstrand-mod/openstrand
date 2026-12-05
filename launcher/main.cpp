@@ -117,10 +117,10 @@ void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.wha
 // position and keeps each field inside the frame the window paints for it (theme_win.h). Controls are created by
 // control(page,id,...) and shown by render().
 // The Group settings page's built features and key choices (group_features.h extras(), the three key pickers), beside the first set.
-enum {GroupPullFree=400,GroupCarry,GroupLoad,GestureBox,GroupRoster,GroupScan,GroupMarkers,GroupSignals,GroupShout,GroupRescue,LostCargoNotices,GroupMaterials,GroupSigns,StoryPanel,RiderPose,VehiclePush,ParkedVehicles,GroupVoidouts,GroupFootpaths,GroupWear,GroupZiplines,GroupBoard,GroupReplays,BossReplays,FightHandoff,
+enum {GroupPullFree=400,GroupCarry,GroupLoad,GestureBox,GroupRoster,GroupScan,GroupMarkers,GroupSignals,GroupShout,GroupRescue,LostCargoNotices,GroupMaterials,GroupSigns,StoryPanel,CaseMarkers,RiderPose,VehiclePush,ParkedVehicles,GroupVoidouts,GroupFootpaths,GroupWear,GroupZiplines,GroupBoard,GroupReplays,BossReplays,FightHandoff,
       RouteKey,BoardKey,HostileKey,CutsceneWindow,HandoverKey,StrandboxKey,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
 const std::pair<int,const char*> ExtraControls[]={{GroupPullFree,"group_pull_free"},{GroupCarry,"group_carry"},{GroupLoad,"group_load"},{GestureBox,"gestures"},{GroupRoster,"group_roster"},{GroupScan,"group_scan"},{GroupMarkers,"group_markers"},
-      {GroupSignals,"group_signals"},{GroupShout,"group_shout"},{GroupRescue,"group_rescue"},{LostCargoNotices,"lost_cargo_notices"},{GroupMaterials,"group_materials"},{GroupSigns,"group_signs"},{StoryPanel,"story_panel"},{RiderPose,"rider_pose"},{VehiclePush,"vehicle_push"},{ParkedVehicles,"parked_vehicles"},{GroupVoidouts,"group_voidouts"},{GroupFootpaths,"group_footpaths"},{GroupWear,"group_wear"},
+      {GroupSignals,"group_signals"},{GroupShout,"group_shout"},{GroupRescue,"group_rescue"},{LostCargoNotices,"lost_cargo_notices"},{GroupMaterials,"group_materials"},{GroupSigns,"group_signs"},{StoryPanel,"story_panel"},{CaseMarkers,"case_markers"},{RiderPose,"rider_pose"},{VehiclePush,"vehicle_push"},{ParkedVehicles,"parked_vehicles"},{GroupVoidouts,"group_voidouts"},{GroupFootpaths,"group_footpaths"},{GroupWear,"group_wear"},
       {GroupZiplines,"group_ziplines"},{GroupBoard,"group_board"},{GroupReplays,"group_replays"},{BossReplays,"group_boss_replays"},{FightHandoff,"fight_handoff"}};
 enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HLegacy,HLegacyPlay,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes};
 int scrollY[Pages]={},contentBottom=0,viewportH=0,contentTop=0,logicalW=0,logicalH=0,maxScroll=0;
@@ -1928,7 +1928,7 @@ void layoutGroup(int W){
         head(HSeeing);box(GroupMarkers,"group_markers");box(GroupBoard,"group_board");box(GroupScan,"group_scan");box(RiderPose,"rider_pose");
         head(HWorld);box(ParkedVehicles,"parked_vehicles");box(VehiclePush,"vehicle_push");box(GroupZiplines,"group_ziplines");box(GroupFootpaths,"group_footpaths");box(GroupWear,"group_wear");box(GroupVoidouts,"group_voidouts");
         head(HFights);box(EnemyPos,"group_enemy_positions");box(EnemyAuth,"group_enemy_authority");box(StoryBosses,"group_bosses");box(FightsHost,"host_fights");box(FightsJoin,"join_fights");box(FightHandoff,"fight_handoff");box(GroupReplays,"group_replays");box(BossReplays,"group_boss_replays");
-        head(HNewTest);box(GroupSignals,"group_signals");box(GroupShout,"group_shout");box(GroupRescue,"group_rescue");box(LostCargoNotices,"lost_cargo_notices");box(GroupMaterials,"group_materials");box(GroupSigns,"group_signs");box(StoryPanel,"story_panel");
+        head(HNewTest);box(GroupSignals,"group_signals");box(GroupShout,"group_shout");box(GroupRescue,"group_rescue");box(LostCargoNotices,"lost_cargo_notices");box(GroupMaterials,"group_materials");box(GroupSigns,"group_signs");box(StoryPanel,"story_panel");box(CaseMarkers,"case_markers");
         head(HOthers);line(264,0,8);row(265,BodyDetail,100);row(266,BodyHide,100);
         head(HKeys);
         row(273,RouteKey,160);row(294,HandoverKey,160);row(295,StrandboxKey,160);row(274,BoardKey,160);row(275,HostileKey,160);
@@ -2674,6 +2674,7 @@ void buildControls(){
     control(PageGroup,GroupMaterials,L"BUTTON",L"Materials and repairs together (everyone)",BS_AUTOCHECKBOX);
     control(PageGroup,GroupSigns,L"BUTTON",L"Signs at once (everyone)",BS_AUTOCHECKBOX);
     control(PageGroup,StoryPanel,L"BUTTON",L"Story orders on screen: strip and group panel",BS_AUTOCHECKBOX);
+    control(PageGroup,CaseMarkers,L"BUTTON",L"Story cases on the map",BS_AUTOCHECKBOX);
     control(PageGroup,RiderPose,L"BUTTON",L"Seated riders",BS_AUTOCHECKBOX);
     control(PageGroup,VehiclePush,L"BUTTON",L"Solid vehicles",BS_AUTOCHECKBOX);
     control(PageGroup,ParkedVehicles,L"BUTTON",L"Vehicles left for the others (everyone)",BS_AUTOCHECKBOX);

@@ -326,7 +326,7 @@ namespace mod_runtime {
             stage="server page";stages.enter("server page",mod::nowUs());
             if(gameContext){tickServerInfo(now);tickTravel(now);}
             stage="map";stages.enter("map",mod::nowUs());
-            if(gameContext){tickArea();tickPlayerMap(now);tickGroupMarkers(now);tickGroupRoster(now);tickStoryPanel(now);tickHudMarkers(now);tickServerWorld(now);tickTow(now);tickReplayWatch(now);}
+            if(gameContext){tickArea();tickPlayerMap(now);tickGroupMarkers(now);tickGroupRoster(now);tickStoryPanel(now);tickHudMarkers(now);tickCaseMarkers(now);tickServerWorld(now);tickTow(now);tickReplayWatch(now);}
             tickPlayerColours();tickServerFailures(now);
             stage="chat";stages.enter("chat",mod::nowUs());
             if(gameContext){tickChat(now);tickQuickChat(now);}

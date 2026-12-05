@@ -113,6 +113,7 @@ struct Config {
     // within seconds (`…/coop/signs`), with their kind, comment and likes, and go when taken down (groupsigns.h).
     bool groupSigns=false;
     bool caseLedger=false;       // case_ledger: cargo and story cargo through the server's case ledger (caseledger.h); on by default in group play, "case_ledger":false is the kill switch: cargo and story cargo are not shared then (each game keeps its own)
+    bool caseMarkers=false;      // case_markers: the cases of this game's shared story orders on the HUD and as pins on the map (casemarkers.h); on with case_ledger, needs it; player_hud and player_map each gate their half
     bool parkedVehicles=false;   // parked_vehicles: vehicles left for the others through the server, real and drivable there (parked.h)
     bool othersVehicles=false;
     // rider_pose: a porter riding along (J) gets the game's own riding pose (Is_Vehicle and Vehicle_Type on his own

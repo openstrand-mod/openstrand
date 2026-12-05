@@ -24,12 +24,21 @@ class Server(strand.Server):
 import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
 def free_port(): return _testports.free_port()
 LIBRARY=Path(__file__).resolve().parent/'build/fake.so'
-def game(folder,server,name):
+def game(folder,server,name,extra=None):
     server.sign_in(name);t=server.notice_token(name);f=Path(folder)/name;f.mkdir()
-    g=Game(f,LIBRARY,dict(nickname=name,group_markers=True,strand_token=t,online_server='http://127.0.0.1:%d/%s/auth/ds'%(server.port,strand.PREFIX)))
+    conf=dict(nickname=name,group_markers=True,strand_token=t,online_server='http://127.0.0.1:%d/%s/auth/ds'%(server.port,strand.PREFIX))
+    conf.update(extra or {})
+    g=Game(f,LIBRARY,conf)
     g.lib.mod_test_pins.argtypes=[c.c_char_p,c.c_uint];g.lib.mod_test_pins.restype=c.c_uint
     g.lib.mod_test_set_user_markers.argtypes=[c.c_char_p];g.lib.mod_test_set_user_markers.restype=c.c_int;g.lib.mod_test_set_area.argtypes=[c.c_uint]
+    g.lib.mod_test_cases.argtypes=[c.c_char_p];g.lib.mod_test_cases.restype=c.c_int
     return g
+def cases(g):
+    """The fake game's ledger records, as its status shows them."""
+    return g.status()['group_cases']['records']
+def command(g,text):oracle(g.lib.mod_test_cases(text.encode())==1,('fake cargo command',text))
+def markers(g):
+    m=g.status()['case_markers'];return m
 def pins(g):
     b=c.create_string_buffer(8000);g.lib.mod_test_pins(b,8000)
     out=[]
@@ -78,7 +87,29 @@ def main(world):
             oracle(not state(bob)['on'] and pins(bob)==[],('rule off',state(bob),pins(bob)))
         finally:
             ann.close();bob.close();server.stop()
-    print('map markers shared (fake world): pins reach the others with place, map and name, the mod\'s own never; a removed pin goes; a menu keeps them; map=off says and shows nothing')
+    # A story case on the ground: its marker on the HUD and its pin on the map (case_markers), at the ledger's place; the
+    # pin goes when the case is taken. The games need player_map for the map half (its hook is what the map's icons attach to).
+    with tempfile.TemporaryDirectory() as folder:
+        server=Server(world,folder,free_port());extra=dict(player_map=True,player_hud=True,group_markers=False)
+        ann=game(folder,server,'Ann',extra);bob=game(folder,server,'Bob',extra)
+        try:
+            for g in (ann,bob):
+                g.lib.mod_test_set_area(200)
+                command(g,'order 1000 open');command(g,'order 1000 story 3 no 7 cat main name CaseOrder')
+            pump([ann,bob],3,lambda:False)
+            command(ann,'add 1026 carried 1000 1')   # the order's unit 1 on Ann's back
+            oracle(pump([ann,bob],25,lambda:any(r['case']=='u1000.1' for r in cases(ann))),('the unit never reached the ledger',ann.status()['group_cases']))
+            command(ann,'drop 1026')
+            oracle(pump([ann,bob],25,lambda:any(r['case']=='u1000.1' and not r['carried'] for r in cases(bob))),('the unit never lay on the ground for Bob',bob.status()['group_cases']))
+            oracle(pump([ann,bob],20,lambda:len(markers(bob)['pins'])==1),('no case pin on Bob\'s map',markers(bob),pins(bob)))
+            m=markers(bob);pin=m['pins'][0]
+            oracle(pin['label']=='Order 7 case 2 (ground)',('the pin label',pin))
+            oracle(abs(pin['at'][0]-10)<2 and abs(pin['at'][1]-20)<2 and abs(pin['at'][2]-30)<2,('the pin place',pin))
+            oracle(len(m['marks'])==1 and m['marks'][0]['label'].startswith('Case 2') and abs(m['marks'][0]['at'][0]-10)<2,('the HUD marker',m))
+            oracle(any(p[4]=='Order 7 case 2 (ground)' for p in pins(bob)),('the pin the map draws',pins(bob)))
+        finally:
+            ann.close();bob.close();server.stop()
+    print('map markers shared (fake world): pins reach the others with place, map and name, the mod\'s own never; a removed pin goes; a menu keeps them; map=off says and shows nothing; a story case on the ground is marked on the HUD and pinned on the map')
 if __name__=='__main__':
     world=str(Path(sys.argv[1]).resolve())
     if len(sys.argv)>2:

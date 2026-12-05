@@ -67,6 +67,8 @@ constexpr size_t HudSlots=256,MaxLayers=16;constexpr uint8_t SlotAssigned=2;
 // (+0x4d0) while BTs hold him (game_offsets.md, "Markers on a player who is down or caught"). Ids: a tag per state
 // ("HD", "HC") and 48 bits of the player id, so a state change is a new record and the game assigns its slot again.
 constexpr uint64_t HelpDownTag=0x4844,HelpCaughtTag=0x4843;
+// A story case's ground marker (casemarkers.h): its own tag, so the HUD's restyle leaves a game marker of the same kind alone.
+constexpr uint64_t CaseTag=0x434d;
 constexpr uint8_t DownIcon=0x95,CaughtIcon=0x96;
 inline uint64_t helpId(uint64_t player,bool caught){
     uint64_t h=1469598103934665603ull;for(unsigned i=0;i<8;++i){h^=uint8_t(player>>(8*i));h*=1099511628211ull;}
@@ -75,7 +77,7 @@ inline uint64_t helpId(uint64_t player,bool caught){
 // A record of the mod's: a far player's mark (marks() ids, 0x4855...), a ping (grouppings::markId, 0x5047...), a job's
 // place (0x4a42...) or a player who needs help (helpId). All use the same kind; far players and pings share one look (the icon source), each
 // help mark has its state's.
-inline bool ownId(uint64_t id){const uint64_t tag=id>>48;return tag==0x4855||tag==0x5047||tag==0x4a42||tag==HelpDownTag||tag==HelpCaughtTag;}   // 0x4a42: a job's places (jobrunner.h)
+inline bool ownId(uint64_t id){const uint64_t tag=id>>48;return tag==0x4855||tag==0x5047||tag==0x4a42||tag==HelpDownTag||tag==HelpCaughtTag||tag==CaseTag;}   // 0x4a42: a job's places (jobrunner.h); CaseTag: a story case's ground marker
 // The kind whose icon a slot of the mod's shows: a help mark its state's, the others the source (NoIcon: the mark's own).
 inline uint8_t lookOf(uint64_t id,uint8_t mark,uint8_t source){
 #ifndef MUTANT_HUDMARKERS_HELP_LOOK
@@ -133,6 +135,9 @@ void attach(const Board& pings);
 // A third set (groupsignals::helpMarks: the players near who are down or caught), added after the pings with the same
 // kind and restyled with their states' icons from the first frame. May be given before or after install.
 void attachHelp(const Board& help);
+// A fourth set (casemarkers.h: the ground cases of this game's shared story orders), added after the help marks with the
+// same kind. May be given before or after install.
+void attachCases(const Board& cases);
 void setKind(uint8_t);   // only a safe kind is taken
 bool setIconSource(uint8_t);   // NoIcon or a safe source; anything else is refused (false)
 uint8_t iconSource();

@@ -166,6 +166,7 @@ place; the old links to this file's sections still arrive here.
 | <a id="quick-chat-in-group-play-quick_chat-off-by-default-built-2026-11-21-not-run-in-a-game"></a>Quick chat in group play | [Quick chat in group play](../docs/reference/features/chat.md#quick-chat-in-group-play) |
 | <a id="players-on-the-map-player_map-off-by-default-the-launcher-turns-it-on-for-group-play"></a>Players on the map | [Players on the map](../docs/reference/features/player-map.md#players-on-the-map) |
 | <a id="map-markers-shared-group_markers-off-by-default-the-servers-rule-map-built-2026-11-20-not-run-in-a-game"></a>Map markers shared | [Map markers shared](../docs/reference/features/map-markers.md) |
+| <a id="story-cases-on-the-map-case_markers-on-with-case_ledger"></a>Story cases on the map | [Story cases on the map](../docs/reference/features/story-case-markers.md) |
 | <a id="far-players-on-the-hud-player_hud-off-by-default-needs-player_map-the-launcher-turns-it-on-for-group-play"></a>Far players on the HUD | [Far players on the HUD](../docs/reference/features/player-map.md#far-players-on-the-hud) |
 | <a id="a-world-that-is-the-servers-server_world-off-by-default-the-servers-rule-world-sets-it"></a>A world that is the server's | [A world that is the server's](../docs/reference/features/server-world.md) |
 | <a id="what-others-build-at-once-with-build_received-live-once-2026-11-19"></a>What others build, at once | [What others build, at once](../docs/reference/features/live-build.md#what-others-build-at-once) |
