@@ -420,12 +420,23 @@ static void fuzz(){
     }
 }
 
+// What the story display's vote card reads from the tally (storycards.h): the host, the names the others gave, the clock of this
+// player's own vote, and that the group decided.
+static void card(){
+    {Vote v;uint64_t t=100000;v.enter(ID,Kind::Movie,true,t);
+     auto named=pe(7,ID,In_,1,1,Rule::Majority,true);named.name="Bob";hear(v,{named},t);
+     auto s=v.step(V(Rule::Majority),t);CHECK(s.tally.leftMs==-1&&!s.tally.decided&&s.tally.host==7&&s.tally.names.count(7)&&s.tally.names.at(7)=="Bob");   // no vote, no clock
+     v.vote(ID,true,t+1000);s=look(v,V(Rule::Majority,60),t+21000);CHECK(s.tally.leftMs==40000&&!s.tally.decided);
+     hear(v,{pe(7,ID,Voted_,1,2,Rule::Majority,true)},t+22000);s=v.step(V(Rule::Majority,60),t+22000);CHECK(s.tally.decided&&s.tally.leftMs==-1);}
+    {Vote v;uint64_t t=100000;v.enter(ID,Kind::Movie,true,t);hear(v,{pe(7,ID,In_)},t);v.vote(ID,true,t);
+     auto s=look(v,V(Rule::Majority,10),t+11000);CHECK(s.tally.leftMs==-1&&!s.tally.decided);}   // the vote ran out: no clock
+}
 int main(){
     {Vote own;View group;group.settings.rule=Rule::All;CHECK(own.step(group,1000).allowLocalSkip);
      own.enter(123,Kind::Realtime,true,1100);own.leave(123,Why::Ended,1200);
      auto st=own.step(group,1200);CHECK(st.allowLocalSkip&&!st.skip&&!st.inCutscene);}
 
-    rules();leaving();groups();guarantees();hostile();policy();readyPhase();policyAndSettings();simulation();fuzz();
+    rules();card();leaving();groups();guarantees();hostile();policy();readyPhase();policyAndSettings();simulation();fuzz();
     if(failures){std::fprintf(stderr,"cutscene oracle: %u failures\n",failures);return 1;}
     std::puts("cutscene vote: ok");return 0;
 }

@@ -13,7 +13,7 @@ void Runtime::publishStoryState(const mod::storycases::View& v,const mod::storyc
     // This player's party: the ledger's account (a player id, as the server names him) or, before it answered, the party
     // the server put on his own events.
     in.me=caseAccount.empty()?early.self:ss::partyOf(caseAccount);
-    if(in.me&&!config.nickname.empty())in.players.push_back({in.me,config.nickname,false});   // his own name, even with nothing on his back
+    if(in.me&&!config.nickname.empty())in.players.push_back({in.me,config.nickname,cutvoteGroup.host});   // his own name, even with nothing on his back
     in.rules.cases=settings.sharing?"on":"off";in.rules.finish=settings.finish;in.rules.early=settings.earlyFinish;
     in.rules.save=settings.storySave?"on":"off";in.rules.cutscene=world::cutscene::Rules[unsigned(cutvoteRule)&3];
     in.rules.cargo=!groupOrderOffTold;in.rules.readAt=storyPolicy.readAt();in.rules.known=in.rules.readAt!=0;
@@ -49,8 +49,10 @@ void Runtime::publishStoryState(const mod::storycases::View& v,const mod::storyc
     // The cutscene this game is in, while a group rule decides its skip.
     if(cutvoteScene.active&&cutvoteRule!=mod::cutscene::Rule::Each){
         ss::Cutscene c;c.key=int64_t(cutvoteScene.id&((uint64_t(1)<<52)-1));c.rule=in.rules.cutscene;
-        const auto& t=cutvoteStep.tally;c.total=t.total;c.required=t.required;c.hostIn=t.hostIn;c.mineIn=true;
+        const auto& t=cutvoteStep.tally;c.total=t.total;c.required=t.required;c.hostIn=t.hostIn;c.mineIn=true;c.decided=t.decided;
+        c.deadline=t.leftMs>=0?now+uint64_t(t.leftMs):0;   // runs from this player's own vote only
         for(auto p:t.voters){if(!p)c.mineVoted=true;c.voters.push_back(p?p:in.me);}
+        for(auto& [party,name]:t.names)in.players.push_back({party,name,party==t.host});   // who voted and who is the host, by the names they gave
         in.cutscenes.push_back(c);
     }
     // The ledger's story units (case_ledger); its times are the server's seconds, made ages on this clock.

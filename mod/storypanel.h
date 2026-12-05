@@ -27,6 +27,10 @@ struct Facts {
     bool inWorld=false,cutscene=false,loading=false,photoMode=false,dead=false;
     bool held=false;       // the panel's key is down
     bool paused=false;     // the pause menu is open (the panel still draws, over it; the strip is not shown)
+    // For the two cards (storycards.h): the terminal's menu is open (the game's TerminalOperation flags), a group cutscene vote runs
+    // (the vote's own scene, not the game's cutscene flag), how long ago this game's vote was decided (-1: it is not), and the two
+    // switches that decide whether each card is drawn at all (config story_card_terminal, story_card_cutscene).
+    bool terminal=false,voteScene=false;int64_t voteDecidedMs=-1;bool cardTerminal=true,cardCutscene=true;
 };
 // Which of the two is shown now.
 bool stripShown(const Facts&);
@@ -41,6 +45,8 @@ std::vector<std::u16string> panelRows(const json::Value& doc);
 struct Rows {std::vector<std::u16string> strip,panel;};
 Rows rows(const json::Value& doc,const Facts&);
 
+// The order as the game's own menus title it ("[Order No. 1] Smart Drug Delivery", else its kind), for the cards.
+std::string orderTitle(const json::Value& order);
 // A name for display: cut to 16 characters, "a friend" when unknown.
 std::string shortName(const std::string& name);
 }

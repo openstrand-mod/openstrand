@@ -137,12 +137,12 @@ namespace mod_runtime {
                 bool nextPhoto=false;
 #ifdef MOD_FAKE_NETWORK
                 nextPhoto=fakePhotoMode.load();
-                {mod::ui::State fake;fake.flagsKnown=true;fake.flags=fakeUiFlags.load();pauseOnlyNow=mod::photomode::pausedOnly(fake);}
+                {mod::ui::State fake;fake.flagsKnown=true;fake.flags=fakeUiFlags.load();pauseOnlyNow=mod::photomode::pausedOnly(fake);terminalNow=mod::ui::terminalOpen(fake);}
 #else
                 // Photo Mode, or a pause menu with nothing else going on (photo_mode.h): the others stay, frozen.
-                pauseOnlyNow=false;
+                pauseOnlyNow=false;terminalNow=false;
                 if(sampler){auto ui=mod::ui::read(*sampler,sampler->base,cache.available);
-                    nextPhoto=mod::photomode::active(ui);pauseOnlyNow=mod::photomode::pausedOnly(ui);}
+                    nextPhoto=mod::photomode::active(ui);pauseOnlyNow=mod::photomode::pausedOnly(ui);terminalNow=mod::ui::terminalOpen(ui);}
 #endif
                 nextPhoto=nextPhoto||pauseOnlyNow;
                 if(nextPhoto!=photoModeNow){

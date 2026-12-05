@@ -30,6 +30,7 @@ constexpr uint64_t bit(unsigned n){return uint64_t(1)<<n;}
 constexpr uint64_t LoadingMask=bit(22)|bit(29)|bit(12)|bit(31+10);            // Loading AreaChanging FastTravel WaitCloseLoadingScreen
 constexpr uint64_t PausedMask=bit(2)|bit(28);                                 // PauseMenu SystemPause
 constexpr uint64_t MenuMask=bit(0)|bit(1)|bit(4)|bit(5)|bit(7)|bit(11)|bit(31+15);   // terminals, cargo, cuff links, wheel, result, signboard
+constexpr uint64_t TerminalMask=bit(0)|bit(1);                                // TerminalOperation TerminalOperationSimple
 constexpr uint64_t CutsceneMask=bit(6)|bit(18)|bit(19)|bit(20)|bit(31+21)|bit(31+22);
 // The private room is settled for the game's exit request (0x3411950 with 0x303767f9): in the room, and no load, setup,
 // pause, cutscene, Game Over or direct entry still running (live bd4: the exit asked while the room's load waited on its
@@ -71,6 +72,8 @@ struct State {
     bool inWorld=false;                                   // the porter is in the world (the caller's pose reader)
     Kind kind=Kind::Unknown;
 };
+// The terminal's menu is open (a delivery terminal, the shelter and others: the flags do not say which page), and nothing else holds the screen.
+inline bool terminalOpen(const State& s){return s.flagsKnown&&((s.flags|s.next)&TerminalMask)&&!((s.flags|s.next)&(PausedMask|LoadingMask));}
 // From the flags alone (the open page is reported, not judged): loading, then paused, menu, cutscene, any other state
 // of the game's own stopping mask (busy); with none of them, gameplay when the porter is in the world, else frontend.
 inline Kind classify(bool flagsKnown,uint64_t flags,bool inWorld){
