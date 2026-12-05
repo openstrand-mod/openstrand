@@ -18,6 +18,7 @@ int main(){
     auto none=read(s,base,true);
     CHECK(!none.flagsKnown&&!none.menuKnown&&none.kind==Kind::Unknown);
     CHECK(describe(none)=="unknown flags=unknown page=unknown world=1 item=unknown");
+    CHECK(describe(read(s,base,true,true))=="unknown flags=unknown page=unknown world=1 item=unknown menu=unknown focus=unknown dialog=unknown");
     CHECK(!matches(none,"gameplay")&&!matches(none,"!paused")&&!matches(none,"!PauseMenu")&&!matches(none,"page:none")&&!matches(none,"!page:any"));
     // The state object.
     q(base+GameState,state);q(state,base+GameStateVtable);q(state+FlagsNow,0);q(state+FlagsNext,0);
@@ -55,6 +56,7 @@ int main(){
     auto closed=read(s,base,true);
     CHECK(closed.menuKnown&&!closed.page&&closed.pageId==-1);
     CHECK(describe(closed)=="gameplay flags=- page=none phase=0 layers=0/0 world=1 item=unknown");
+    CHECK(describe(read(s,base,true,true))=="gameplay flags=- page=none phase=0 layers=0/0 world=1 item=unknown menu=- focus=none dialog=none");
     CHECK(matches(closed,"gameplay+page:none")&&!matches(closed,"page:any")&&matches(closed,"!page:3"));
     // The pause menu's page: slot 3, with its own name and identity.
     q(resource+PageTable+8*3,page);q(pages+PagesCurrent,page);q(state+FlagsNow,bit(2));q(state+FlagsNext,bit(2));d(layers+LayerCountA,1);
@@ -64,6 +66,8 @@ int main(){
     auto paused=read(s,base,true);
     CHECK(paused.pageId==3&&paused.pageName==name&&paused.pageIdentity[15]==0xaf&&paused.layerA==1);
     CHECK(describe(paused)=="paused flags=PauseMenu page=3:InGamePauseMenuPage phase=0 layers=1/0 world=1 item=unknown");
+    // Asked with the focus: a path of one entry and no list is not read.
+    CHECK(describe(read(s,base,true,true))=="paused flags=PauseMenu page=3:InGamePauseMenuPage phase=0 layers=1/0 world=1 item=unknown menu=- focus=unknown dialog=unknown");
     CHECK(matches(paused,"page:3")&&matches(paused,"page:InGamePauseMenu")&&matches(paused,"page:InGamePauseMenuPage")&&matches(paused,"paused+page:any")&&!matches(paused,"page:DeviceMenu")&&!matches(paused,"page:none"));
     // A page that is in no slot keeps its name; an unreadable or absurd name is left out.
     q(pages+PagesCurrent,page+0x800);
@@ -93,6 +97,95 @@ int main(){
     auto rows=dump(s,base);CHECK(rows.size()>8&&rows[0].find("UI dump state: paused")==0);
     bool sawIdentity=false;for(auto& r:rows)sawIdentity=sawIdentity||r=="UI dump page identity a0a1a2a3a4a5a6a7a8a9aaabacadaeaf";CHECK(sawIdentity);
     q(base+Menu,0);{auto none=dump(s,base,true);CHECK(none.size()==3&&none[0].find("world=1")!=std::string::npos&&none[1].find("UI dump chain: menu 0 ")==0);}
+    // The terminal's screens (page 0 for all of them): the device menu's sub-page, the focus path and the in-page dialog.
+    {   q(base+Menu,menu);
+        const uint64_t device0=heap+0x20000,hub=heap+0x21000,device=heap+0x22000,tags=heap+0x30000,res=heap+0x60000,blocks=heap+0x80000,path=heap+0x90000,modal=heap+0x91000;
+        const uint64_t itemVtable=base+0x3bc8db8;
+        zero(device0,0x40);const char dname[]="ui_device_menu_view";q(device0+PageName,device0+0x30);d(device0+0x28,sizeof dname-1);put(device0+0x30,dname,sizeof dname-1);
+        q(resource+PageTable,device0);q(pages+PagesCurrent,device0);q(state+FlagsNow,bit(0));q(state+FlagsNext,bit(0));
+        // Element resources (named like pages), tags (children counted at +0x20, array +0x28, parent +0x30, resource +0x50)
+        // and wide strings (length at +8, UTF-16 from +0x10).
+        auto resource_=[&](unsigned i,const std::string& n){uint64_t r=res+0x100*i;q(r+ElementName,r+0x40);d(r+0x38,uint32_t(n.size()));put(r+0x40,n.data(),n.size());return r;};
+        auto wide=[&](unsigned i,const std::u16string& t,int32_t length=-1){uint64_t b=blocks+0x400*i;d(b+WideLength,uint32_t(length<0?int32_t(t.size()):length));put(b+WideChars,t.data(),2*t.size());return b;};
+        auto tagAt=[&](unsigned i){return tags+0x400*i;};
+        auto tag=[&](unsigned i,uint64_t vtable,uint64_t parent,uint64_t element,std::vector<uint64_t> kids,uint64_t text=0){
+            uint64_t t=tagAt(i);zero(t,0x110);q(t,vtable);q(t+TagParent,parent);q(t+TagResource,element);d(t+TagChildCount,uint32_t(kids.size()));q(t+TagChildren,t+0x200);
+            for(size_t k=0;k<kids.size();++k)q(t+0x200+8*k,kids[k]);
+            if(text)q(t+TextTagText,text);
+            return t;};
+        const uint64_t textVtable=base+TextTagVtable;
+        // root > list > three rows; row 2 holds a text, a panel with a text, and a non-text tag with a string at +0x100.
+        uint64_t root=tagAt(0),list_=tagAt(1),row0=tagAt(2),row1=tagAt(3),row2=tagAt(4);
+        tag(0,itemVtable,0,resource_(0,"ui_device_menu_view"),{list_});
+        tag(1,itemVtable,root,resource_(1,"lst_mission"),{row0,row1,row2});
+        tag(2,itemVtable,list_,resource_(2,"lst_item"),{});tag(3,itemVtable,list_,resource_(2,"lst_item"),{});
+        tag(4,itemVtable,list_,resource_(2,"lst_item"),{tagAt(5),tagAt(6),tagAt(8)});
+        tag(5,textVtable,row2,resource_(3,"txt_name"),{},wide(0,u"  Order No. 12 "));
+        tag(6,itemVtable,row2,resource_(4,"pnl"),{tagAt(7)});
+        tag(7,textVtable,tagAt(6),resource_(5,"txt_dest"),{},wide(1,u"Lake \"Knot\"|City é\U0001F600"));
+        tag(8,itemVtable,row2,resource_(6,"img"),{},wide(2,u"not a text"));
+        auto entry=[&](uint64_t at,int i,uint64_t t){q(at+PathStride*uint64_t(i),t?t+TagEmbedded:0);};
+        entry(path,0,row2);entry(path,1,list_);entry(path,2,root);
+        q(layers+LayerArrayA,path);d(layers+LayerCountA,3);d(layers+LayerCountB,0);q(layers+LayerArrayB,0);q(layers+ModalDialog,0);
+        // Without the focus asked for, nothing more is read and the line is as before.
+        CHECK(read(s,base,true).subPage==-1&&!read(s,base,true).focusKnown&&describe(read(s,base,true)).find(" menu=")==std::string::npos);
+        // No hub yet: the sub-page is unknown, the focus is read.
+        auto noHub=read(s,base,true,true);
+        CHECK(noHub.pageId==0&&noHub.subPage==-1&&noHub.focusKnown&&noHub.focusTag==row2&&noHub.focusIndex==2&&noHub.focusName=="lst_item");
+        const std::string shown="text=\"Order No. 12|Lake 'Knot'/City \xc3\xa9\xf0\x9f\x98\x80\"";
+        CHECK(describe(noHub)=="menu flags=TerminalOperation page=0:ui_device_menu_view phase=0 layers=3/0 world=1 item=unknown menu=unknown focus=lst_item#2 "+shown+" dialog=none");
+        CHECK(!matches(noHub,"menu:Mission")&&!matches(noHub,"!menu:Mission")&&matches(noHub,"focus:lst_item+dialog:none")&&!matches(noHub,"dialog:any"));
+        // The hub's device menu: sub-page 3 (Mission).
+        zero(device,0x80);q(base+Hub,hub);q(hub,base+HubVtable);q(hub+HubDevice,device);q(device,base+DeviceVtable);mem[device+DeviceSubPage]=3;
+        auto orders=read(s,base,true,true);
+        CHECK(orders.subPage==3&&describe(orders).find(" menu=Mission focus=lst_item#2 ")!=std::string::npos);
+        CHECK(matches(orders,"menu+menu:Mission+focus:lst_item")&&!matches(orders,"menu:Top")&&matches(orders,"!menu:Top")&&matches(orders,"focus:any+!focus:none"));
+        mem[device+DeviceSubPage]=9;CHECK(describe(read(s,base,true,true)).find(" menu=Preparation ")!=std::string::npos);
+        mem[device+DeviceSubPage]=0x25;CHECK(describe(read(s,base,true,true)).find(" menu=sub37 ")!=std::string::npos&&!matches(read(s,base,true,true),"menu:None"));
+        mem[device+DeviceSubPage]=3;
+        q(device,base+DeviceVtable+8);CHECK(read(s,base,true,true).subPage==-1);q(device,base+DeviceVtable);
+        q(hub,base+HubVtable+8);CHECK(read(s,base,true,true).subPage==-1);q(hub,base+HubVtable);
+        // Another page: the device menu's byte is not its screen.
+        q(pages+PagesCurrent,page);{auto p=read(s,base,true,true);CHECK(p.pageId==3&&p.subPage==-1&&describe(p).find(" menu=- focus=lst_item#2 ")!=std::string::npos&&!matches(p,"menu:Mission"));}
+        q(pages+PagesCurrent,device0);
+        // A path that does not hold together (the next entry is not the focused tag's parent) is not read.
+        entry(path,1,row0);{auto broken=read(s,base,true,true);CHECK(!broken.focusKnown&&describe(broken).find(" menu=Mission focus=unknown dialog=unknown")!=std::string::npos);
+            CHECK(!matches(broken,"focus:none")&&!matches(broken,"!focus:none")&&!matches(broken,"dialog:none"));}
+        entry(path,1,list_);
+        entry(path,0,0);CHECK(!read(s,base,true,true).focusKnown);entry(path,0,row2);
+        // An empty path: no focus.
+        d(layers+LayerCountA,0);{auto empty=read(s,base,true,true);CHECK(empty.focusKnown&&!empty.focusTag&&describe(empty).find(" focus=none dialog=none")!=std::string::npos&&matches(empty,"focus:none"));}
+        d(layers+LayerCountA,3);
+        // A parent with absurdly many children: no index. A name with a space, one with a quote.
+        d(list_+TagChildCount,5000);CHECK(read(s,base,true,true).focusIndex==-1&&describe(read(s,base,true,true)).find(" focus=lst_item text=")!=std::string::npos);d(list_+TagChildCount,3);
+        resource_(2,"lst item");CHECK(read(s,base,true,true).focusName=="lst_item");resource_(2,"lst\"item");CHECK(read(s,base,true,true).focusName.empty()&&describe(read(s,base,true,true)).find(" focus=?#2 ")!=std::string::npos);
+        resource_(2,"lst_item");
+        // A long text is cut, not dropped (its stated length runs past the readable characters).
+        wide(0,std::u16string(MaxTextChars,u'x'),100000);CHECK(read(s,base,true,true).focusText.substr(0,10)=="xxxxxxxxxx"&&read(s,base,true,true).focusText.size()==MaxShownText);
+        wide(0,u"  Order No. 12 ");
+        // The "Head out?" dialog: the modal path holds the focused button and the dialog; it wins over the normal path.
+        uint64_t dlg=tagAt(10),ok=tagAt(11),cancel=tagAt(12);
+        tag(10,itemVtable,root,resource_(10,"dlg_head_out"),{tagAt(13),ok,cancel});
+        tag(13,textVtable,dlg,resource_(11,"txt_msg"),{},wide(10,u"Head out?"));
+        tag(11,textVtable,dlg,resource_(12,"btn_ok"),{},wide(11,u"OK"));
+        tag(12,textVtable,dlg,resource_(13,"btn_cancel"),{},wide(12,u"Cancel"));
+        entry(modal,0,ok);entry(modal,1,dlg);q(layers+LayerArrayB,modal);d(layers+LayerCountB,2);q(layers+ModalDialog,dlg);
+        auto head=read(s,base,true,true);
+        CHECK(head.focusTag==ok&&head.dialogTag==dlg&&head.focusIndex==1);
+        CHECK(describe(head).find(" menu=Mission focus=btn_ok#1 text=\"OK\" dialog=dlg_head_out dialogtext=\"Head out?|OK|Cancel\"")!=std::string::npos);
+        CHECK(matches(head,"dialog:dlg_head_out+focus:btn_ok")&&matches(head,"dialog:any")&&!matches(head,"focus:lst_item"));
+        entry(modal,0,cancel);CHECK(describe(read(s,base,true,true)).find(" focus=btn_cancel#2 text=\"Cancel\" ")!=std::string::npos);
+        // The dump lists both paths by name and the dialog.
+        auto rows=dump(s,base,true);bool sawPath=false,sawModal=false,sawDialog=false;
+        for(auto& r:rows){sawPath=sawPath||(r.find("UI dump layerA path[1] tag ")==0&&r.find(" lst_mission")!=std::string::npos);
+            sawModal=sawModal||(r.find("UI dump layerB path[0] ")==0&&r.find(" btn_cancel")!=std::string::npos);
+            sawDialog=sawDialog||(r.find("UI dump dialog tag ")==0&&r.find("dlg_head_out \"Head out?|OK|Cancel\"")!=std::string::npos);}
+        CHECK(sawPath&&sawModal&&sawDialog);
+        // The dialog closed: back to the list.
+        d(layers+LayerCountB,0);q(layers+ModalDialog,0);CHECK(read(s,base,true,true).focusTag==row2&&matches(read(s,base,true,true),"dialog:none"));
+        for(const char* good:{"menu:Mission","focus:lst_item","dialog:none","!dialog:any+menu:Top"})CHECK(validExpression(good));
+        for(const char* bad:{"menu:","focus:a b","dialog:x-y","menu:Mission!"})CHECK(!validExpression(bad));
+    }
     // The room exit only in a settled room (bd4: asked during the room's load, the game faulted and hung).
     {   const uint64_t room=bit(3),loadingInRoom=room|bit(26)|bit(28)|bit(30)|bit(31+10);
         CHECK(privateRoomSettled(true,room)&&privateRoomSettled(true,room|bit(31+8)));   // + StayPrivateRoom

@@ -1068,8 +1068,13 @@ gear-test: build/gear-test
 .PHONY: gear-test
 build/carry-visual-test: carry_visual_test.cpp carry_visual.cpp carry_visual.h discovery.cpp ../core/core.cpp ../core/core.h | build
 	$(CXX) $(FLAGS) carry_visual_test.cpp carry_visual.cpp discovery.cpp ../core/core.cpp -o $@
+UI_MUTANTS = UI_ROOM_EXIT UI_TERMINAL_CUTSCENE UI_TEXT_BOUND UI_TEXT_CLASS UI_MODAL_FIRST UI_FOCUS_PARENT UI_DEVICE_PAGE
 build/ui-test: ui_test.cpp ui.cpp ui.h discovery.cpp | build
 	$(CXX) $(FLAGS) ui_test.cpp ui.cpp discovery.cpp -o $@
+ui-test: build/ui-test
+	./build/ui-test
+	python3 -B mutants.py --sources "ui_test.cpp ui.cpp discovery.cpp" --prefix build/mutant-ui- $(UI_MUTANTS) && echo KILLED 7 ui mutants
+.PHONY: ui-test
 build/pad-test: pad_test.cpp pad.cpp pad.h ui.h | build
 	$(CXX) $(FLAGS) pad_test.cpp pad.cpp -o $@
 build/body-test: body_test.cpp body.cpp body.h discovery.cpp | build
@@ -1112,7 +1117,7 @@ game-thread-test: build/pickuptarget-test build/commands-test build/groupmules-t
 	./build/double-test
 	./build/pad-test
 	./build/ui-test
-	python3 -B mutants.py --sources "ui_test.cpp ui.cpp discovery.cpp" --prefix build/mutant-ui- UI_ROOM_EXIT UI_TERMINAL_CUTSCENE && echo KILLED 2 ui mutants
+	python3 -B mutants.py --sources "ui_test.cpp ui.cpp discovery.cpp" --prefix build/mutant-ui- $(UI_MUTANTS) && echo KILLED 7 ui mutants
 	./build/cargo-test
 	./build/carry-visual-test
 	python3 -B mutants.py --sources "carry_visual_test.cpp carry_visual.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-carry- CARRY_ITEM CARRY_ITEM_OWN && echo KILLED 2 carry item mutants

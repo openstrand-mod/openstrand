@@ -745,7 +745,7 @@ namespace mod_runtime {
         if(padRunning){std::lock_guard<std::mutex> l(padShared.lock);if(auto w=padShared.player.waiting(now))wanted=*w;}
         if(!sampler){if(force||dump)note("UI state: unknown (no reader in this mode)\n");return;}
         if(!force&&!dump&&wanted.empty()&&(!(uiOn||config.virtualPad)||!uiWatch.due(now)))return;
-        auto state=mod::ui::read(*sampler,sampler->base,cache.available);
+        auto state=mod::ui::read(*sampler,sampler->base,cache.available,true);
         if(uiWatch.changed(state,now)||force)note(("UI state: "+uiWatch.text()+"\n").c_str());
         if(dump)for(auto& row:mod::ui::dump(*sampler,sampler->base,cache.available))note((row+"\n").c_str());
         if(!wanted.empty()&&mod::ui::matches(state,wanted)){

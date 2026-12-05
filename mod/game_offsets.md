@@ -7717,11 +7717,43 @@ Materials, the quantity and confirm steps) are: one device page with state insid
 (`*(image+0x7c00128)`, reached through `0x30125a0`; `+0x2a8` and `+0x3a0` are touched when the pause menu opens), or
 entries of the layer lists.
 
-### The highlighted entry
+### The focused element
 
-**Unknown.** No selected-index member was established statically. Candidates are the objects in the layer manager's two
-lists (the top dialog or panel) and what they point to; `puppet.ui dump` writes the menu, both managers and the first
-four entries of each list (0x200 bytes each, from 0x40 before the entry) to the mod log.
+**Evidence:** Static only (2026-12-05); the mod's reader is `mod/ui.h` (`menu=`, `focus=`, `text=`, `dialog=`).
+
+**Established — the layer manager is the focus manager.** Its two counted lists are focus paths, not open windows:
+`+0x10/+0x18` the normal path, `+0x20/+0x28` the modal one, `+0x38` the open in-page dialog (a tag). `0x1b3f6c0`
+(focus change) rebuilds a path by walking from the new tag up its parents (`tag+0x30`), one 0x18-byte entry each whose
+first qword is the tag's embedded weak-pointer target `tag+0x40`, and stops at the dialog tag. `0x1b1df00(menu)`
+returns the focused tag: the first entry of the modal path when it is not empty, else of the normal one, minus 0x40.
+`0x1b3ed10` opens a dialog: `+0x38 = tag`, then the focus change to it.
+
+**Established — runtime tags** (`Tag : MenuNode`, vtable `0x3bc9990`; base constructor `0x1b4d4d0`): children counted
+at `+0x20` with the array at `+0x28` (`Tag::vfunc_5/6`, `0x1b4dee0`, `0x1b4df80`), parent `+0x30`, the element resource
+at `+0x50` (`Tag::vfunc_6` finds the child whose `+0x50` is a given resource; `0x1b1de10` uses it). Element resources
+are `MenuElementResource : ResourceWithName`: the name String at `+0x20`. `TextTag` (vtable `0x3bc9aa0`, size 0x128,
+no derived class) keeps its shown text at `+0x100` as the engine's wide string: a pointer to a counted block (reference
+count `+0`, length in UTF-16 units `+8`, the characters from `+0x10`; builder `0x191d260`, empty block
+`0x4563f10`). Both of its setters write there: `TextTag::vfunc_10` (`0x1b500f0`, from a data binding's String through
+`0x191cb40`) and the reflected `SetValue` (`0x1b50470` → `0x1b51a40`, UTF-8 to UTF-16 by `0x1918e40`).
+
+**Established — the cuff and terminal menu's sub-page:** the UI hub `*(image+0x7c00128)` (vtable `0x3e37280`) holds the
+device menu object at `+0x150` (constructor `0x3106950` names it "DeviceMenu", vtable `0x3e6aaa8`). `0x3112ac0(device,
+sub)` switches its sub-page: `+0x62` requested (0x25 none), `+0x63` current, `+0x64` previous. The values follow
+`DSUIDeviceMenuFunctionResource`'s `PageElementResource_*` members: 0 None, 1 Top, 2 Baggage, 3 Mission, 4
+Construction, 5 Wish, 6 Radio, 7 System, 8 Delivery, 9 Preparation, 0xa HandOver, ... 0xd BridgesID, ... 0x24 Load.
+
+**Inferred:** the focused tag of a list is its row; the row's index among its parent's children is the list index; the
+texts of the text tags under the row (depth first) are what the row shows, and those under the dialog tag are its
+message and buttons. **Unknown:** whether hidden text tags keep stale text (the reader does not test visibility);
+whether the terminal's top list ("Delivery Terminal") is sub-page Top or another; the element names (data, not code);
+whether the order summary, "Accept Order(s)" and the cargo "Command" popup are dialogs (`+0x38`) or focus moves inside
+the sub-page. `puppet.ui dump` writes both focus paths by element name, the dialog and the device menu's sub-page bytes.
+
+**Live check:** at a terminal with `virtual_pad` on, open the top list, Orders, one order, Accept, the Delivery
+Preparation's Command popup and Confirm's "Head out?"; after each step the `UI state:` line should end with
+`menu=<sub-page> focus=<name>#<index> text="<the highlighted row's words>" dialog=<none or name> ...`, the text changing
+with each DOWN. If `text=""` stays empty, `dump` shows the path's tags: look for a vtable `+3bc9aa0` under the row.
 
 ### Live checklist
 
@@ -7745,7 +7777,8 @@ Each step: do it with a pad script, then read the newest `UI state:` line (`pupp
    (expect `PAD script FAILED: waitui paused not there after 1500 ms`).
 
 Then correct the masks in `mod/ui.h` (`LoadingMask`, `PausedMask`, `MenuMask`, `CutsceneMask`) for anything that
-differed, and replace `item=unknown` once step 3 found the index.
+differed. The highlighted entry is now read from the focus path ("The focused element"); `item=unknown` stays for the
+line's readers.
 
 ### Menus and the mouse: the pointer decides
 

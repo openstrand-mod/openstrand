@@ -321,10 +321,15 @@ Each command is a file in the mod folder. The mod consumes it and accepts it onl
   the log says `PAD script FAILED: waitui STATE not there after MS ms (UI state: ...)`.
 - `puppet.ui` (which screen the game shows, `ui.h`, read-only): with `virtual_pad` on the mod logs `UI state: ...` on
   every change (looked at four times a second): a kind (`gameplay paused menu cutscene loading busy frontend unknown`),
-  the game's own state flags by name, the open menu page (`slot:name`, `none`, `unknown`) and `item=unknown` (the
-  highlighted entry is not found yet). `state <stamp>` writes the line now, `on <stamp>` / `off <stamp>` switch the
-  change log without `virtual_pad`, `dump <stamp>` writes the menu objects for research (game_offsets.md, "Which
-  screen is up", with the live checklist; nothing there is confirmed in a running game yet).
+  the game's own state flags by name, the open menu page (`slot:name`, `none`, `unknown`) and `item=unknown`, then
+  which screen and element: `menu=` the cuff and terminal menu's sub-page (`Top`, `Mission`, `Preparation`...; `-` on
+  other pages), `focus=` the focused element's resource name with its list index (`lst_item#2`) and `text="..."` the
+  texts shown in it, `dialog=` the open in-page dialog's name with `dialogtext="..."` (`none` without one); texts are
+  joined by `|`, each field is `unknown` when it could not be read. `waitui` takes `menu:NAME`, `focus:NAME` and
+  `dialog:NAME` (also `none` and `any`) as terms. `state <stamp>` writes the line now, `on <stamp>` / `off <stamp>`
+  switch the change log without `virtual_pad`, `dump <stamp>` writes the menu objects and both focus paths by name for
+  research (game_offsets.md, "Which screen is up" and "The focused element", with the live checklist; the menu, focus
+  and dialog fields are not confirmed in a running game yet).
 - `puppet.handin` (hand-in command gate, `handin_gate.h`, off by default; requires `puppet_probe` and verified
   game-thread dispatch): `trace on <stamp>` / `trace off <stamp>` trace page lifetime, consumed commands, batch
   choices and unit indexes/flags, and changes to `H+0x22`. Turning trace on clears pending blocks and passes every
