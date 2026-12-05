@@ -1305,6 +1305,12 @@ static void nameHolders(Value& v,const std::function<std::string(const std::stri
     for(const char* k:{"case","cases","answers"})if(v.has(k)){Value c=v.get(k);nameHolders(c,nameOf);v.set(k,std::move(c));}
 }
 size_t World::resetWorldCargo(int64_t area){std::lock_guard<std::mutex> g(lock_);const auto n=cases_.unretire(area);if(n){dirty_=true;++changes_;}return n;}
+// What the server's world_cargo rule covers: map items (w), generated items (g) and MULE loot (m); a story or ledger case (u, c) is not.
+static bool worldCaseId(const std::string& id){return !id.empty()&&(id[0]=='w'||id[0]=='g'
+#ifndef MUTANT_CASES_MULE_RULE
+    ||id[0]=='m'
+#endif
+    );}
 Reply World::casesSay(const std::string& token,const std::string& body,int64_t now){
     std::lock_guard<std::mutex> g(lock_);auto* me=chatPlayer(token,now);
     if(!me)return noticeTokenRefused();
@@ -1312,7 +1318,7 @@ Reply World::casesSay(const std::string& token,const std::string& body,int64_t n
     Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"cases","not JSON");}
     const auto id=d.get("id").string();
 #ifndef MUTANT_CASES_MAP_RULE
-    if(policy_.worldCargo!="on"&&!id.empty()&&(id[0]=='w'||id[0]=='g'))return refuse(403,"world-cargo-off","world cargo is not shared on this server");
+    if(policy_.worldCargo!="on"&&worldCaseId(id))return refuse(403,"world-cargo-off","world cargo is not shared on this server");
 #endif
     // A give names its receiver by account, which a game does not know of another player: `to_relay` (his relay id, 16 hex
     // digits, as the games see each other) is resolved here the way the relay's places are (noteTravel). Never by name.
@@ -1351,7 +1357,7 @@ Reply World::casesRead(const std::string& token,const std::string& since,const s
     const auto before=cases_.version();auto out=cases_.read(me->id,version,a,px,pz,r,now,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,now);},policy_.caseAbsentSeconds);
     if(cases_.version()!=before){dirty_=true;++changes_;}
     out.set("world_on",policy_.worldCargo=="on");out.set("server",serverId_);
-    if(policy_.worldCargo!="on"){auto list=Value::array();for(auto& c:out.get("cases").items()){const auto id=c.get("id").string();if(id.empty()||(id[0]!='w'&&id[0]!='g'))list.push(c);}out.set("cases",list);out.set("retired",Value::array());out.set("world_set",Value::array());}
+    if(policy_.worldCargo!="on"){auto list=Value::array();for(auto& c:out.get("cases").items()){const auto id=c.get("id").string();if(!worldCaseId(id))list.push(c);}out.set("cases",list);out.set("retired",Value::array());out.set("world_set",Value::array());out.set("mules",Value::array());}
     nameHolders(out,[&](const std::string& id){for(const auto& kv:players_)if(kv.second.id==id)return kv.second.name;return std::string();});
     return ok(out);
 }

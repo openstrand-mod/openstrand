@@ -341,6 +341,12 @@ static void http(){
     CHECK(request("POST","cases",ta,worldItem.dump()).status==200);
     setPolicy(policy,"world_cargo=off");w.setPolicy(policy);CHECK(request("POST","cases",tb,worldItem.dump()).status==403);
     auto off=json::parse(request("GET","cases?since=0&area=1&x=0&z=0",ta).body);CHECK(!off.get("world_on").boolean()&&off.get("world_set").items().empty()&&!has(off.get("cases"),"w00112233445566778899aabbccddeeff")&&has(off.get("cases"),id));
+    // The rule covers MULE loot too: an m make is refused, the MULE rows and an m case already there leave the feed (a story or ledger case stays).
+    auto muleItem=makeBody(101,"porter");muleItem.erase("ref");muleItem.erase("mission");muleItem.set("id","m0123456789abcdef0123456789abcdef.0");
+    CHECK(request("POST","cases",ta,muleItem.dump()).status==403);
+    setPolicy(policy,"world_cargo=on");w.setPolicy(policy);CHECK(request("POST","cases",ta,muleItem.dump()).status==200&&!json::parse(request("GET","cases?since=0&area=1&x=0&z=0",ta).body).get("mules").items().empty());
+    setPolicy(policy,"world_cargo=off");w.setPolicy(policy);
+    off=json::parse(request("GET","cases?since=0&area=1&x=0&z=0",ta).body);CHECK(!has(off.get("cases"),"m0123456789abcdef0123456789abcdef.0")&&off.get("mules").items().empty()&&has(off.get("cases"),id));
     setPolicy(policy,"world_cargo=on");w.setPolicy(policy);CHECK(json::parse(request("GET","cases?since=0&area=1&x=0&z=0",ta).body).get("world_on").boolean());
     CHECK(launcherApi(w,"POST","owner/reset-world-cargo","","{\"area\":1}","untrusted").status==403);
     policy.cargo="off";w.setPolicy(policy);CHECK(request("POST","cases",ta,makeBody(5).dump()).status==403&&request("GET","cases?area=1&x=0&z=0",ta).status==403);

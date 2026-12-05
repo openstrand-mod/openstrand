@@ -994,6 +994,11 @@ static void worldCargo(){
     // The kill switch: nothing of generated cargo is shared, whatever the ledger holds.
     Config off;off.worldCargo=false;Game z("bob",off);boot(z);z.core.feed(200,feedOf({cj(GenId,"porter","ann",0,0,0,GenHash)}),z.now);
     uint64_t zs=genRec(z,GenHash,1,5,0,0);z.set(zs,2,100,100,20);reqs=z.collect(5000);CHECK(reqs.empty()&&z.actions.empty()&&z.hashed(GenHash,2));
+    // The server's world_cargo rule off covers MULE loot as well: an m case that is still in the feed is never drawn here.
+    {const std::string mid="m0123456789abcdef0123456789abcdef.0";auto theFeed=[&](bool worldOn){auto f=feedOf({cj(mid,"ground","",1,0,0,Other)});
+        if(!worldOn){f.replace(f.find("\"on\":true")+9,0,",\"world_on\":false");}return f;};
+     Game mo("bob");boot(mo);mo.core.feed(200,theFeed(false),mo.now);mo.tick();mo.tick();CHECK(!mo.hashed(Other));
+     Game mn("bob");boot(mn);mn.core.feed(200,theFeed(true),mn.now);mn.tick();mn.tick();CHECK(mn.hashed(Other));}
     // Order cargo is never generated cargo, and a record no generator made keeps today's rules (his own until set down).
     Game u("ann");u.missions[M];boot(u);uint64_t us=unitRec(u,0,2,100,100,20);u.rec(us)->generator=GenUid;u.rec(us)->round=GenSeed;o=u.tick();
     CHECK(countOf(o,Op::Make)==1&&find(o,Op::Make)->id==uid(0));

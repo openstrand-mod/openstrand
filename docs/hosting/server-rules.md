@@ -461,7 +461,7 @@ encryption as anonymity from them.
 ## World cargo
 
 `world_cargo=on` shares map-placed and generated cargo through the ledger when `cargo=on`; it defaults to on.
-`world_cargo=off` leaves those items per game while ordinary ledger cargo stays shared. Map cargo that was delivered
+`world_cargo=off` leaves those items, and the loot MULEs carry, per game while ordinary ledger cargo stays shared. Map cargo that was delivered
 or used up remains retired in `world.json`. The server page warns above 20000 live world cases or 200000 retired
 map ids; these are warnings and do not refuse claims.
 

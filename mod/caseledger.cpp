@@ -15,6 +15,12 @@ bool finite(const std::array<double,3>& a){return std::isfinite(a[0])&&std::isfi
 // H7a: location 2 means on a carrier, including hands, beds and storage. Unknown/menu carriers retain
 // the staged-pickup path; unsupported known carriers never become a porter case.
 constexpr uint8_t OnVehicle=20,OnCart=21,OnShelf=22,InRoom=23,OnMule=24;
+// The server's world_cargo rule covers map items (w), generated items (g) and MULE loot (m); with it off none of them is shared.
+static bool worldKindId(const std::string& id){return !id.empty()&&(id[0]=='w'||id[0]=='g'
+#ifndef MUTANT_CASELEDGER_MULE_RULE
+    ||id[0]=='m'
+#endif
+    );}
 bool stored(uint8_t where){return where>=OnVehicle&&where<=InRoom;}
 bool stored(const std::string& where){return where=="vehicle"||where=="cart"||where=="shelf";}
 uint8_t placeOf(const cargo::Record& r){
@@ -252,7 +258,7 @@ void Core::feed(const Feed& f,uint64_t now){
     }
     blocked_.insert(f.retired.begin(),f.retired.end());
     auto drop=[&](const std::string& id){
-        if(!worldOn_&&!id.empty()&&(id[0]=='w'||id[0]=='g'))return;
+        if(!worldOn_&&worldKindId(id))return;
         auto e=cases_.find(id);if(e==cases_.end()||e->second.opTag)return;
         if((e->second.c.where=="porter"||stored(e->second.c.where))&&e->second.c.holder==me_)return;   // what he carries never leaves the feed
         if(e->second.slot){auto l=locals_.find(e->second.slot);if(l!=locals_.end()&&!l->second.dead)deleteLocal(l->first,l->second);}
@@ -302,7 +308,7 @@ void Core::matchLedger(uint64_t slot,Local& l){
     std::string best;double bd=1e18;
     for(auto& [id,e]:cases_){
 #ifndef MUTANT_CASELEDGER_UNIT_BY_HASH
-        if((!id.empty()&&id[0]=='w')||e.c.unit>=0||((!cfg_.worldCargo||!worldOn_)&&!id.empty()&&(id[0]=='w'||id[0]=='g')))continue;
+        if((!id.empty()&&id[0]=='w')||e.c.unit>=0||((!cfg_.worldCargo||!worldOn_)&&worldKindId(id)))continue;
 #endif
         if(e.slot||e.opTag||e.c.hash!=l.hash)continue;
         bool stolen=l.where==OnMule&&l.muleAuthority&&e.c.where=="mule"&&e.c.holder==l.mule;
@@ -412,7 +418,7 @@ void Core::matchGenerated(uint64_t slot,Local& l){
 
 void Core::vanished(uint64_t slot,Local& l){
     (void)slot;
-    if(l.dead||l.id.empty()||((!cfg_.worldCargo||!worldOn_)&&(l.id[0]=='w'||l.id[0]=='g')))return;
+    if(l.dead||l.id.empty()||((!cfg_.worldCargo||!worldOn_)&&worldKindId(l.id)))return;
     auto e=cases_.find(l.id);if(e==cases_.end())return;
     Entry& en=e->second;en.slot=0;
     if(en.opTag||helloPending_||!on_)return;
@@ -559,7 +565,7 @@ void Core::reply(uint64_t tag,int status,const std::string& text,uint64_t now){
 }
 
 void Core::convergeLocal(uint64_t slot,Local& l){
-    if((!cfg_.worldCargo||!worldOn_)&&!l.id.empty()&&(l.id[0]=='w'||l.id[0]=='g'))return;
+    if((!cfg_.worldCargo||!worldOn_)&&worldKindId(l.id))return;
     if(l.dead){
         if(now_-l.deadAt>=cfg_.deadResendMs){Action a;a.kind=Action::Delete;a.index=l.index;a.slot=slot;a.hash=l.hash;out_.actions.push_back(a);l.deadAt=now_;}
         return;}
@@ -732,7 +738,7 @@ void Core::convergeCases(){
         bool expecting=false;for(auto& x:expects_)if(x.id==id&&now_-x.issued<=cfg_.expectForMs)expecting=true;
         if(expecting||(en.createdAt&&now_-en.createdAt<cfg_.createCooldownMs))continue;
         const Case& c=en.c;
-        if((!cfg_.worldCargo||!worldOn_)&&!id.empty()&&(id[0]=='w'||id[0]=='g'))continue;
+        if((!cfg_.worldCargo||!worldOn_)&&worldKindId(id))continue;
         // A unit is shown only in a game that has its order under way, and not once its row is handed in here.
         if(c.unit>=0&&(!missions_.count(c.mission)||rowDelivered(c.mission,c.unit)))continue;
         if(c.where=="ground"){
@@ -798,7 +804,7 @@ void Core::storyUnits(){
 void Core::lifeBatch(){
     Request q;q.op=Op::Life;
     for(auto& [slot,l]:locals_){
-        if(l.dead||l.id.empty()||((!cfg_.worldCargo||!worldOn_)&&(l.id[0]=='w'||l.id[0]=='g')))continue;
+        if(l.dead||l.id.empty()||((!cfg_.worldCargo||!worldOn_)&&worldKindId(l.id)))continue;
         auto e=cases_.find(l.id);if(e==cases_.end())continue;Entry& en=e->second;
         if(l.where==InWorld&&en.c.where=="ground"){
             // A case on the ground that is worn down here: anyone near it may report the lower condition (the first value
