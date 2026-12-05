@@ -95,6 +95,15 @@ public:
             if(ended(c)&&now-c.changed>=EndedSeconds&&!unitDone(c)){
                 removed_.push_back({c.id,++version_});it=cases_.erase(it);
                 if(removed_.size()>GoneMax){floor_=removed_.front().second;removed_.pop_front();}continue;}
+            // A stolen case whose custodian (the game that reported the MULE) has been absent as long as a porter's cases are:
+            // nobody is its custodian, so the next game that reports the MULE's position takes it over (say, op put to mule).
+            if(c.where=="mule"&&!c.custodian.empty()){
+                Place p=lookup?lookup(c.custodian,"porter",""):Place{};
+                if(p.known&&p.seen>seen_[c.custodian]){seen_[c.custodian]=p.seen;++version_;}
+#ifndef MUTANT_CASES_MULE_CUSTODY_KEPT
+                if(absent>0&&now-std::max({c.made,c.changed,seen_[c.custodian]})>=absent){c.custodian.clear();++version_;}
+#endif
+            }
             if(!c.lease.empty()&&now>=c.until){c.lease.clear();c.until=0;touch(c,now);}
             if(c.where=="porter"||storage(c.where)){
                 Place p=lookup&&(c.where=="porter"||(c.where=="vehicle"&&!localCarrier(c.carrier)))?lookup(c.holder,c.where,c.carrier):Place{};
@@ -165,7 +174,11 @@ public:
 #endif
             )
 #ifndef MUTANT_CASES_MULE_RELEASE_ANYWHERE
-            ||(c.where=="mule"&&(c.custodian==me||near(here,c.at,15)))
+            ||(c.where=="mule"&&(c.custodian==me||
+#ifndef MUTANT_CASES_MULE_EMPTY_NEEDS_NEAR
+                (c.custodian.empty()&&d.get("where").string()=="mule")||   // nobody has it: the next game to report the MULE takes it over
+#endif
+                near(here,c.at,15)))
 #else
             ||c.where=="mule"
 #endif
@@ -201,7 +214,7 @@ public:
             c.where=dest;c.holder=to;c.owner=to;c.carrier=dest=="porter"?std::string():carrier;c.at=target;seen_[to]=now;
             giving_[me]=giving_[to]=now+LeaseSeconds;
         }else{
-            c.where=op=="deliver"?"delivered":"gone";c.holder.clear();c.carrier.clear();
+            c.where=op=="deliver"?"delivered":"gone";c.holder.clear();c.carrier.clear();c.custodian.clear();
             if(op=="deliver"){c.by=me;c.delivered=now;}
             if(unitDone(c))++unitsDone_;}
         clearLease(c);c.destroyed.clear();c.dropped=false;touch(c,now);
@@ -274,7 +287,7 @@ public:
             else{if(c.unit!=-1)bad();
                 uint64_t n=0;for(size_t i=1;i<c.id.size();++i){char ch=c.id[i];int digit=ch>='0'&&ch<='9'?ch-'0':ch>='a'&&ch<='z'?ch-'a'+10:-1;if(digit<0||n>(uint64_t(INT64_MAX)-unsigned(digit))/36)bad();n=n*36+unsigned(digit);}if(!n||n>s.counter_)bad();}
             const bool held=c.where=="porter"||c.where=="mule"||storage(c.where);
-            if(c.where=="mule"&&(!muleUuid(c.holder)||c.custodian.empty()))bad();
+            if(c.where=="mule"&&!muleUuid(c.holder))bad();
             if(held==c.holder.empty()||((storage(c.where)||c.where=="locker")&&!carrierOk(c.carrier))||((!storage(c.where)&&c.where!="locker")&&!c.carrier.empty()))bad();
             c.mission=e.get("mission").integer();c.dropped=e.get("dropped").boolean();c.made=e.get("made").integer(-1);c.changed=e.get("changed").integer(-1);c.lastLife=e.get("last_life").integer(-1);c.stamp=uint64_t(e.get("stamp").integer());
             if(c.made<0||c.changed<c.made||!c.stamp||c.stamp>s.version_||!stamps.insert(c.stamp).second||!s.cases_.emplace(c.id,c).second)bad();

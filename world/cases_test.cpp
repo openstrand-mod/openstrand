@@ -471,6 +471,24 @@ static void muleRounds(){
     CHECK(l.say("ann",put).status==200&&l.s.find(held)->where=="shelf");
     Policy policy;setPolicy(policy,"mule_restock_minutes=1");CHECK(policy.muleRestockMinutes==1);World w;w.setPolicy(policy);World back;back.restore(w.snapshot());CHECK(back.policy().muleRestockMinutes==1);
 }
+// A stolen case whose custodian has gone silent: the next game that reports the MULE takes it over and can land it.
+static void muleCustody(){
+    const std::string uuid="0123456789abcdef0123456789abcdef";
+    Lab l;auto id=l.make("ann");auto put=l.step(id,"put");put.set("where","mule");put.set("carrier",uuid);put.set("x",0);put.set("y",0);put.set("z",0);put.set("area",1);
+    CHECK(l.say("ann",put).status==200&&l.s.find(id)->custodian=="ann");
+    l.places["cee"].x=5000;l.places["cee"].z=0;
+    auto report=l.step(id,"put");report.set("where","mule");report.set("carrier",uuid);report.set("x",5000);report.set("y",0);report.set("z",0);report.set("area",1);
+    CHECK(l.say("cee",report).status==403&&l.s.find(id)->custodian=="ann");   // the custodian is here and well: nobody far takes it over
+    l.now+=700;for(auto& who:{"bob","cee"})l.places[who].seen=l.now;   // ann has not been seen for longer than case_absent_seconds
+    l.s.maintain(l.now,l.absent,l.lookup());CHECK(l.s.find(id)->custodian.empty()&&l.s.find(id)->where=="mule");
+    auto land=l.step(id,"put");land.set("where","ground");land.set("x",5000);land.set("y",0);land.set("z",0);land.set("area",1);
+    CHECK(l.say("cee",land).status==403);   // without custody a landing is not accepted: the first report must name the MULE
+    CHECK(l.say("cee",report).status==200&&l.s.find(id)->custodian=="cee");   // no 15 m check against the stale place
+    CHECK(l.say("cee",land).status==200&&l.s.find(id)->where=="ground"&&l.s.find(id)->at.x==5000);
+    cases::Store loaded;l.now=1000;Lab k;auto kid=k.make("ann");auto kp=k.step(kid,"put");kp.set("where","mule");kp.set("carrier",uuid);kp.set("x",0);kp.set("y",0);kp.set("z",0);kp.set("area",1);
+    CHECK(k.say("ann",kp).status==200);k.now+=700;for(auto& who:{"bob","cee"})k.places[who].seen=k.now;k.s.maintain(k.now,k.absent,k.lookup());
+    loaded.load(k.s.save());CHECK(loaded.find(kid)&&loaded.find(kid)->where=="mule"&&loaded.find(kid)->custodian.empty());   // a file saved without a custodian loads
+}
 static void muleGround(){
     const std::string uuid="0123456789abcdef0123456789abcdef";
     for(double distance:{150.,400.}){
@@ -484,4 +502,4 @@ static void muleGround(){
         }else CHECK(answer.status==403&&l.s.save().dump()==before);
     }
 }
-int main(){mapCargo();muleRounds();muleGround();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
+int main(){mapCargo();muleRounds();muleGround();muleCustody();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}

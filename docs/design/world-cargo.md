@@ -172,7 +172,9 @@ reports `put` with `where: mule`, `carrier: <UUID>`; carrier 8 never counts as t
 The MULE's authority also reports a case gathered from `ground` this way when its porter is within 150 m of the case.
 The case's position follows the MULE. The server remembers the reporting account as custodian so it can report a distant
 landing; a nearby game may take over reports on an authority change. Other games create no case until a `put` to
-`ground` or `shelf`. Unknown: custody recovery after the authority disconnects while a MULE still carries the case.
+`ground` or `shelf`. A custodian absent for `case_absent_seconds` (the rule porter cases use) is cleared; while a stolen case
+has no custodian, the next game that reports the MULE (`put` to `mule`) becomes custodian, with no distance check against the
+stale place.
 
 ### Plan: one item on untouched MULEs
 
