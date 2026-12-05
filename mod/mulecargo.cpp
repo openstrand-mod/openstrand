@@ -13,10 +13,11 @@ std::vector<Mule> read(const discovery::Sampler& s,const std::vector<enemies::Mu
         // carrier id on the actor the enemy list gives (it read pointer-like values live), so it is kept only when it is
         // plausible, and the name decides when it is not.
         if(!uuid(a.uuid).empty()&&s.read(a.address+0xc,&m.name,4)&&m.name){
-            if(!s.read(a.address+0xe58,&m.carrier,4)||m.carrier>=0x1fffff)m.carrier=0;
-            // +0xe58 is the MULE's baggage carrier component pointer (8 bytes); a carried record keeps the same pointer at +0x90.
+            // +0xe58 is the carrier component pointer (8 bytes); its +0x38 is the carrier id the records hold at +0x84.
+            m.carrier=0;
 #ifndef MUTANT_MULECARGO_CARRIER_PTR_IGNORED
             if(!s.read(a.address+0xe58,&m.carrierPtr,8))m.carrierPtr=0;
+            uint32_t id=0;if(m.carrierPtr&&m.carrierPtr<=UINT64_MAX-0x38&&s.read(m.carrierPtr+0x38,&id,4)&&id&&id<0x1fffff)m.carrier=id;
 #endif
 #ifdef MUTANT_MULECARGO_LOCAL_ID
             m.carrier=a.id;
@@ -26,11 +27,21 @@ std::vector<Mule> read(const discovery::Sampler& s,const std::vector<enemies::Mu
     return out;
 }
 bool carriedBy(const cargo::Record& r,const Mule& m,const std::vector<Mule>& all){
-    // A record a MULE picked up carries the MULE's carrier component pointer at +0x90 and a foreign origin name: when that
-    // pointer is one of the MULEs', it decides alone. Otherwise the carrier id, then the saved origin name.
-    if(r.carrierSlot){bool known=false;for(auto& o:all)if(o.carrierPtr&&o.carrierPtr==r.carrierSlot)known=true;
-        if(known)return m.carrierPtr==r.carrierSlot;}
-    return m.carrier?r.carrierId==m.carrier:(r.originName&&r.originName==m.name);
+    // By the carrier component: the record's slot (+0x90) leads to it, the MULE holds it at +0xe58. When it is one of the
+    // MULEs', it decides alone. Otherwise the carrier id, then the saved origin name, then (a MULE the other rules do not
+    // name) the one standing MULE within 3 m of the record.
+    if(r.slotCarrier){bool known=false;for(auto& o:all)if(o.carrierPtr&&o.carrierPtr==r.slotCarrier)known=true;
+        if(known)return m.carrierPtr==r.slotCarrier;}
+    const auto byName=[&](const Mule& x){return x.carrier?r.carrierId==x.carrier:(r.originName&&r.originName==x.name);};
+    for(auto& o:all)if(byName(o))return byName(m);
+#ifndef MUTANT_MULECARGO_POSITION_FALLBACK_IGNORED
+    const Mule* only=nullptr;unsigned n=0;
+    for(auto& o:all){if(enemies::condition(o.actor.state,o.actor.flags)!=enemies::Up)continue;
+        double d=0;for(int k=0;k<3;++k)d+=std::pow(r.position[k]-o.actor.position[k],2);if(d<=9){only=&o;++n;}}
+    return n==1&&only==&m;
+#else
+    return false;
+#endif
 }
 void Tracker::annotate(std::vector<cargo::Record>& rs,const std::vector<Mule>& mules,
                        const std::function<bool(const enemies::Mule&)>& authority){
