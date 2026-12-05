@@ -195,5 +195,7 @@ changed document of a server. The mod shows the same files in the game (`replay 
 - Orders a game has not shared (a single case, sharing off) appear only in that game's document.
 - Guests' progress beyond what they announce: the server knows no game's order table.
 - Boss fights and their participants are not in the document.
-- The cutscene vote's deadline is not given to the builder yet (`deadline_s` null in the mod's and the server's
-  documents).
+- The cutscene vote's deadline is given by the mod only: it counts down this player's own vote, or, before he has voted,
+  the first vote the others cast (`deadline_s` null while nobody voted, and in the server's documents). `voters` and
+  `me` are the same server parties as `players[].party`; the mod learns its own from the event answer's `you`, and the
+  voters' names from the `name` the server puts on each cutscene event.

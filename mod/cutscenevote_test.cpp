@@ -430,6 +430,13 @@ static void card(){
      hear(v,{pe(7,ID,Voted_,1,2,Rule::Majority,true)},t+22000);s=v.step(V(Rule::Majority,60),t+22000);CHECK(s.tally.decided&&s.tally.leftMs==-1);}
     {Vote v;uint64_t t=100000;v.enter(ID,Kind::Movie,true,t);hear(v,{pe(7,ID,In_)},t);v.vote(ID,true,t);
      auto s=look(v,V(Rule::Majority,10),t+11000);CHECK(s.tally.leftMs==-1&&!s.tally.decided);}   // the vote ran out: no clock
+    // The player who has not voted sees the clock of the vote the others cast (live 2026-12-05: only the voter had a countdown), and
+    // his own party comes from the server's answer (his own events are never sent back), so the card can say "you".
+    {Vote v;uint64_t t=100000;v.enter(ID,Kind::Movie,true,t);
+     groupevents::Answer a;a.read=true;a.version="s1-1";a.you=42;a.events={pe(7,ID,In_,1,1),pe(8,ID,In_,1,1),pe(9,ID,In_,1,1)};v.hear(a,t);
+     auto s=v.step(V(Rule::Majority,60),t);CHECK(s.tally.self==42&&s.tally.leftMs==-1);                      // nobody voted: no clock
+     hear(v,{pe(7,ID,Voted_,1,2)},t+5000);s=look(v,V(Rule::Majority,60),t+15000);CHECK(s.tally.voters.size()==1&&s.tally.voters[0]==7&&s.tally.leftMs==50000);   // MUTANT_CUTSCENE_CLOCK, MUTANT_CUTSCENE_VOTEDAT
+     v.vote(ID,true,t+20000);s=look(v,V(Rule::Majority,60),t+30000);CHECK(s.tally.leftMs==50000);}              // his own vote's clock takes over
 }
 int main(){
     {Vote own;View group;group.settings.rule=Rule::All;CHECK(own.step(group,1000).allowLocalSkip);

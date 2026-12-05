@@ -12,7 +12,7 @@ void Runtime::publishStoryState(const mod::storycases::View& v,const mod::storyc
     {std::lock_guard<std::mutex> guard(earlyLock);early=earlyFinish.picture(now);earlyRefused=earlyFinish.refused();}
     // This player's party: the ledger's account (a player id, as the server names him) or, before it answered, the party
     // the server put on his own events.
-    in.me=caseAccount.empty()?early.self:ss::partyOf(caseAccount);
+    in.me=!caseAccount.empty()?ss::partyOf(caseAccount):early.self?early.self:cutvoteStep.tally.self;   // the ledger's account, or the party the server put on his events, or the one it said on its answer to the vote
     if(in.me&&!config.nickname.empty())in.players.push_back({in.me,config.nickname,cutvoteGroup.host});   // his own name, even with nothing on his back
     in.rules.cases=settings.sharing?"on":"off";in.rules.finish=settings.finish;in.rules.early=settings.earlyFinish;
     in.rules.save=settings.storySave?"on":"off";in.rules.cutscene=world::cutscene::Rules[unsigned(cutvoteRule)&3];

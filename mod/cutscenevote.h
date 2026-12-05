@@ -51,7 +51,7 @@ struct Tally {
     // For the story display's vote card (storycards.h): the group has decided (this player's game skips), the milliseconds this
     // player's own vote has left before it runs out (-1: he has not voted, so no clock runs), the host's party (0: none known or
     // this player), and the names the others gave.
-    bool decided=false;int64_t leftMs=-1;int64_t host=0;std::map<int64_t,std::string> names;
+    bool decided=false;int64_t leftMs=-1;int64_t host=0,self=0;std::map<int64_t,std::string> names;
 };
 struct Step {
     std::vector<groupevents::Event> say;   // for the Courier
@@ -86,7 +86,7 @@ public:
 private:
     struct Mine {uint64_t id=0;int64_t key=0;uint64_t gen=0,seq=0;int state=world::cutscene::Left;Kind kind=Kind::Movie;bool skippable=true;
         int64_t entered=0,votedAt=0,finishedAt=0,lastSay=0,asked=0;unsigned quick=0;Rule rule=Rule::Each;bool dirty=true;};
-    struct Peer {std::string name;int64_t party=0,key=0;uint64_t gen=0,seq=0;int state=0,flags=0;int64_t entered=0,said=0,decided=0;};
+    struct Peer {std::string name;int64_t party=0,key=0;uint64_t gen=0,seq=0;int state=0,flags=0;int64_t entered=0,said=0,decided=0,votedAt=0;};
     struct Local {bool decided=false,joined=false,expired=false,held=false,gaveUp=false,refused=false,lostTold=false;
         unsigned attempts=0;int64_t lastAttempt=0,voteSince=0;};
     Mine* current();
@@ -97,6 +97,7 @@ private:
     void leaveNow(Mine&,int64_t now);
     bool lost(const View&,const Mine*,int64_t now) const;
     std::map<int64_t,Mine> mine_;int64_t currentKey_=0;Local local_;
+    int64_t self_=0;   // this player's own party, as the server said it
     std::map<std::pair<int64_t,int64_t>,Peer> peers_;   // (party, key)
     std::map<int64_t,std::vector<int64_t>> changes_;     // per party: when a state change was accepted
     std::vector<int64_t> said_;int64_t lastRead_=0;bool readSeen_=false;

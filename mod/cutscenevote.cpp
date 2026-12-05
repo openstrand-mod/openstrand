@@ -185,6 +185,7 @@ void Vote::hear(const groupevents::Answer& a,uint64_t at){
         epoch_=epoch;   // the players say their state again within a heartbeat: what is known stays until it times out
     }
     lastRead_=now;readSeen_=true;
+    if(a.you>0)self_=a.you;
     for(auto& e:a.events){
         if(e.kind!="cutscene")continue;
 #ifndef MUTANT_CUTSCENE_OWN
@@ -204,6 +205,7 @@ void Vote::hear(const groupevents::Answer& a,uint64_t at){
             if(!flood(e.party,now))continue;
             Peer p;p.party=e.party;p.key=e.key;p.gen=gen;p.seq=seq;p.state=state;p.flags=flags;p.entered=entered;p.said=said;p.name=e.name.substr(0,64);
             if(state==Decided||state==LeftDecided)p.decided=said;
+            if(voter(state))p.votedAt=said;
             peers_[id]=p;continue;
         }
         Peer& p=f->second;
@@ -214,6 +216,7 @@ void Vote::hear(const groupevents::Answer& a,uint64_t at){
             if(!flood(e.party,now))continue;
             p=Peer{};p.party=e.party;p.key=e.key;p.gen=gen;p.seq=seq;p.state=state;p.flags=flags;p.entered=entered;p.said=said;p.name=e.name.substr(0,64);
             if(state==Decided||state==LeftDecided)p.decided=said;
+            if(voter(state))p.votedAt=said;
             continue;
         }
 #ifndef MUTANT_CUTSCENE_REORDER
@@ -229,6 +232,9 @@ void Vote::hear(const groupevents::Answer& a,uint64_t at){
         }
         if(!flood(e.party,now))continue;
         const bool wasDecided=p.state==Decided||p.state==LeftDecided;
+#ifndef MUTANT_CUTSCENE_VOTEDAT
+        if(voter(state)&&!voter(p.state))p.votedAt=said;
+#endif
         p.seq=seq;p.state=state;p.flags=flags;p.said=std::max(p.said,said);if(!e.name.empty())p.name=e.name.substr(0,64);
         if((state==Decided||state==LeftDecided)&&!wasDecided)p.decided=said;
     }
@@ -342,8 +348,15 @@ Step Vote::step(const View& v,uint64_t at){
             local_.decided=true;c->state=Decided;++c->seq;c->dirty=true;
             log_.push_back("CUTSCENE "+idText(c->id)+" skipped by vote: "+std::to_string(t.votes)+" of "+std::to_string(t.total));
         }
+        t.self=self_;
         t.decided=local_.decided;   // after the decision above: the card says so in the step that decided
         if(c->state==Voted&&!local_.decided&&!local_.expired)t.leftMs=std::max<int64_t>(0,int64_t(v.settings.voteSeconds)*1000-(now-local_.voteSince));
+        // Not voted yet: the clock of the vote the others cast first (it ends their vote, and with it the group's count).
+#ifndef MUTANT_CUTSCENE_CLOCK
+        else if(c->state==In&&!local_.decided&&!t.voters.empty()){
+            int64_t first=0;for(size_t i=from;i<=to;++i){const Peer* p=all[i].peer;if(p&&voter(p->state)&&p->state==Voted&&(first==0||p->votedAt<first))first=p->votedAt;}
+            if(first)t.leftMs=std::max<int64_t>(0,int64_t(v.settings.voteSeconds)*1000-(now-first));}
+#endif
         // Holding skip for 3 s always skips alone.
         const bool holding=holdDown_&&now-holdSince_>=int64_t(HoldSkipMs);
 #ifdef MUTANT_CUTSCENE_HOLD_RULE

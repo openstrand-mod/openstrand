@@ -769,6 +769,9 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
             if(!e.second.data.empty()){Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}}
         if(kind=="cutscene"){
             v.set("party",std::get<2>(e.first));v.set("age",std::max<int64_t>(0,now-e.second.at));v.set("stamp",int64_t(e.second.stamp));
+#ifndef MUTANT_CUTSCENE_NAME
+            if(auto* player=playerById(e.second.by))v.set("name",player->name);   // whose vote: the story display names the voters
+#endif
             Value p=Value::array();for(size_t i=0;i<e.second.data.size();++i){
                 int64_t x=int64_t(e.second.data[i]);
 #ifndef MUTANT_CUTSCENE_HOST
@@ -782,7 +785,7 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
 #ifdef MUTANT_VOIDOUT_PAGE
     more=false;
 #endif
-    Value out=Value::object();out.set("format",1);out.set("on",on);out.set("orders",orders);out.set("version",epoch_+"-"+std::to_string(more?cursor:stamps_));out.set("full",full);out.set("wait_ms",timers().eventWaitMs);out.set("events",list);
+    Value out=Value::object();out.set("format",1);out.set("on",on);out.set("orders",orders);out.set("version",epoch_+"-"+std::to_string(more?cursor:stamps_));out.set("full",full);out.set("wait_ms",timers().eventWaitMs);out.set("events",list);out.set("you",supplyParty(myId));   // the reader's own party: his own cutscene events are never sent back to him
     return ok(out);
 }
 Reply World::mapRead(const std::string& token,int64_t now,const std::string& xText,const std::string& yText,const std::string& areaText){

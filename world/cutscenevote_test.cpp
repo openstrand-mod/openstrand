@@ -50,6 +50,7 @@ static void protocol(){
     CHECK(s.say(1,cs(ID,1)).status==200);
     auto a=s.read(0);CHECK(a.events.size()==1&&a.events[0].kind=="cutscene"&&a.events[0].key==mod::cutscene::keyOf(ID)&&a.events[0].value==1&&a.events[0].data.size()==4);
     CHECK(a.events[0].party>0&&a.events[0].age==0&&a.events[0].data[1]==12);   // not the host
+    CHECK(!a.events[0].name.empty()&&a.events[0].name=="Porter"&&a.you==supplyParty(s.playerOf(0)));   // MUTANT_CUTSCENE_NAME: the voter's name rides on his event, and each reader is told his own party
     CHECK(s.cutscenes(1)==0);   // never his own
     CHECK(s.say(0,cs(ID,1)).status==200);auto b=s.read(1);CHECK(b.events.size()==1&&int(b.events[0].data[1])==(12|world::cutscene::FlagHost));   // the owner is the host: the server says so
     // The party is the server's, not the sender's.

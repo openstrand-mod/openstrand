@@ -18,7 +18,7 @@ Answer parse(const std::string& text){
     try{
         auto d=json::parse(text);
         if(d.get("format").integer()!=1||!d.get("version").isString())return a;
-        a.version=d.get("version").string();a.on=d.get("on").boolean(true);a.orders=d.get("orders").boolean(true);a.full=d.get("full").boolean();
+        a.version=d.get("version").string();a.on=d.get("on").boolean(true);a.orders=d.get("orders").boolean(true);a.full=d.get("full").boolean();a.you=d.get("you").integer();   // the reader's own party (optional: an older server sends none)
         const auto& t=mod::activeTimers();
         a.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(),int64_t(t.groupEventsWaitMinMs),int64_t(t.groupEventsWaitMaxMs)));
         for(auto& e:d.get("events").items()){
