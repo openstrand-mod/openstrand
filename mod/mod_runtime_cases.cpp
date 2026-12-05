@@ -325,8 +325,8 @@ namespace mod_runtime {
             std::ostringstream o;
             switch(a.kind){
             case Action::ReplaceMule:{
-                mod::mulecargo::Replacement r;r.id=a.id;r.index=a.index;r.handle=a.slot;r.carrier=a.carrierId;r.hash=a.hash;r.amount=a.amount;r.friendly=a.type==5;
-                mod::puppet::nativeMuleCargoReplace(r,[this](const char* s){note(s);});break;}
+                mod::mulecargo::Replacement r;r.id=a.id;r.index=a.index;r.handle=a.slot;r.carrier=a.carrierId;r.hash=a.hash;r.amount=a.amount;r.friendly=a.type==5;for(auto& x:in.records)if(x.slot==a.slot){r.oldHash=x.hash;break;}
+                mod::puppet::nativeMuleCargoReplace(*sampler,cargoManagerSlot,cargoManagerVtable,r,[this](const char* s){note(s);});break;}
             case Action::Create:{
                 const auto at=a.atFeet?swapAxes(in.porter):swapAxes(a.at);
                 if(a.unit>=0){if(!caseMakeUnit||!caseMakeUnit(a,at)){++caseCount.failed;note(("CASES create "+a.id+" refused by the game's order cargo creator\n").c_str());break;}}

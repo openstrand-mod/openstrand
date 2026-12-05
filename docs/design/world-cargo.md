@@ -128,8 +128,9 @@ authority). So the ledger names **the MULE's loot round**: `m<locator uuid>.<k>`
   for that carrier (second; the game treats it as "no cargo" and sets no flag).
 - One item for the group: the MULE's authority reports an untouched carried roll with `fix`, fixing that round's
   item hash and amount without claiming it. The first writer wins. Other games request replacement when their
-  carried roll has a different item hash; a claimed round always follows keep-out instead. The native replacement
-  remains a logging stub: see [Untouched MULE item agreement](#untouched-mule-item-agreement).
+  carried roll has a different item hash; a claimed round always follows keep-out instead. The replacement uses the
+  game's own MULE fill call; see [Untouched MULE item agreement](#untouched-mule-item-agreement) for what the live
+  check must still confirm.
 - Stolen cargo: a ledger case a MULE takes from a porter moves to carrier 8. Today the core reads that as the case
   leaving his back. New place `mule` (holder: the MULE's uuid): the authority game of that MULE reports `put` to
   `mule` and, at the drop or the postbox delivery, `put` to `ground` or `shelf`; the other games show nothing on
@@ -176,7 +177,7 @@ landing; a nearby game may take over reports on an authority change. Other games
 
 ### Untouched MULE item agreement
 
-Status: In development (2026-12-05). The server protocol and mod decisions are implemented; native replacement is a stub.
+Status: In development (2026-12-05). The server protocol, the mod decisions and the native replacement are implemented; the replacement awaits its live check.
 
 `POST /coop/cases` accepts `{"op":"fix","id":"m<uuid>.<round>","item":123,"amount":125.5}`. Here `item` is the
 catalogue name hash (`Record.hash`, the `hash` of a case's `make`), not a case's numeric `item` type. It must be a
@@ -198,14 +199,25 @@ alone. A fix reply, including a competing writer's 409, updates the local round 
 replacement attempts are spaced by the existing ledger retry interval. Claimed or spent rounds always keep out their
 local rolls, including when only the round metadata or `world_set` reveals the claim.
 
-`nativeMuleCargoReplace` is the callable game-thread boundary. It currently logs `MULECARGO fix would replace ...`
-and returns false, keeping the local record. The repository's static notes establish `0x2c47290`'s role but do not
-establish the item argument's representation, its catalogue resolution, the slot argument's type or a verified byte
-signature. No address is called and no roll is deleted for a replacement until those are established. A completed
-binding must check its signature like `nativeCargoDelete`, validate the record handle/carrier, resolve the chosen
-item before deletion, delete through `DeleteBaggage`, then create it on the same MULE. Catalogue availability,
-per-category quotas, init flags and failed creation still need live checks. Games can therefore still show different
-untouched rolls with the stub; taking a roll uses the existing shared claim path.
+`nativeMuleCargoReplace` runs on the game thread. It checks the bytes of three game functions once (a mismatch logs
+`MULECARGO fix replacement unavailable` once and keeps the record), then `mulecargo::replace` runs this order: look the
+item up by hash (`0x33c8ce0`; it must carry that name hash and no mission), find the MULE's carrier (the actor's pointer
+at `+0xe58`) and the local record (index still holding the handle); only then delete the record (`0x2ca00d0(manager,
+record)`, as the game's own restock does) and call `0x2c47290(carrier, item, slot type, friendly)`, which queues the
+item and returns a non-zero handle. The slot type is 3 for an item whose `+0x3e` is 0, else 0x18. The call sets no
+amount: the new record carries the item's default, and the log says so. The decision code is tested through a fake
+native interface, including that a missing item, carrier or record deletes nothing.
+
+Still to confirm live (a MULE at a camp, two games):
+
+- The record is detached cleanly from the carrier and the new record appears within a tick or two: one record on that
+  carrier, the chosen hash, in the carried state (the post-attach location and flags are not verified).
+- The attach works while the old record is still draining, and running it twice makes no duplicate or second roll.
+- A fixed item outside the MULE's usual candidates (the creator skips the catalogue unlock filter) is accepted by the
+  UI and the save; the cargo quota (category 4) is not full (a full quota gives no cargo).
+- The catalogue lookup is safe once a save is loaded and the item pointer stays valid across loads.
+- A friendly MULE's extra delivery item is not disturbed. Dropping the MULE and saving/loading keeps the chosen item.
+- The ledger's amount: set the new record's amount afterwards if it differs from the item default.
 
 ## Generated lost cargo
 
@@ -517,7 +529,7 @@ Estimates in engineer-agent days, tests and mutants included; each phase ends wi
 | 1 | **Map-placed cargo** (`w`): server world make, retired list, feed, rule `world_cargo`, server-page warnings; mod: origin GUID in the record, claim on take, the world set with delete, the tag on ledger copies, `hello` by id, kill switch; fake-world locator model; socket tests | 4 | W1, W3, W4 |
 | 2 | Creation veto on `0x2c470e0` (GUID and generator keys) and the local cache: no flicker, no window after a load | 1.5 | phase 1 |
 | 3 | **Generated lost cargo** (`g`): handle -> generator map, claim, retirement for the period, delete (then slot disable) | 2 | G0-G2, G4; live session 2 |
-| 4 | **MULE cargo** (`m`): rounds, the `mule` place for stolen cases, keep-out after a take, the knock-out item; untouched-round item fixes and replacement decisions, with native replacement still a stub | 3.5 | M1-M7; world MULE authority |
+| 4 | **MULE cargo** (`m`): rounds, the `mule` place for stolen cases, keep-out after a take, the knock-out item; untouched-round item fixes and replacement decisions, with native replacement through the game's MULE fill call | 3.5 | M1-M7; world MULE authority |
 | 5 | MULE posts and post generators, from M11's answer | 1-2 | phase 3 |
 | 6 | Chiral crystals (`DSCrystalEntity`): research and design of their own | 2 (research) | — |
 

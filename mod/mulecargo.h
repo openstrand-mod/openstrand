@@ -32,11 +32,22 @@ inline FixAction fixAction(bool claimed,bool carried,bool authority,uint32_t loc
 #endif
     return FixAction::Replace;
 }
-// The game-thread replacement interface: validate the record handle and resolve the catalogue item before deleting
-// through DeleteBaggage. The native binding is a stub until 2c47290's item/slot arguments and signature are known.
+// The game-thread replacement: look the chosen item up, find the carrier and the local record, and only then delete the
+// local record and make the chosen item on the same carrier (the game's own MULE fill call, 0x2c47290).
 struct Replacement {
-    std::string id;uint32_t index=0,carrier=0,hash=0;uint64_t handle=0;float amount=0;bool friendly=false;
+    std::string id;uint32_t index=0,carrier=0,hash=0,oldHash=0;uint64_t handle=0;float amount=0;bool friendly=false;
 };
+// The game calls behind the replacement; the pointers are opaque to the decision code (0 = absent). Faked in tests.
+struct Native {
+    std::function<uint64_t(uint32_t)> item;                       // catalogue item by name hash; 0 when absent or not ordinary cargo
+    std::function<uint64_t(const Replacement&)> carrier;          // the MULE's baggage carrier; 0 when the MULE is not found
+    std::function<uint64_t(const Replacement&)> record;           // the local record, only if its index still holds that handle
+    std::function<uint8_t(uint64_t)> slotType;                    // the carrier slot type the item belongs in
+    std::function<void(uint64_t)> erase;                          // delete that record (0x2ca00d0)
+    std::function<uint64_t(uint64_t,uint64_t,uint8_t,bool)> create;   // (carrier, item, slot type, friendly) -> handle, 0 = nothing queued
+};
+// True when the item was queued on the MULE. Nothing is deleted unless the item, carrier and record were all found first.
+bool replace(const Replacement&,const Native&,const std::function<void(const char*)>& note);
 struct Mule {
     enemies::Mule actor;
     uint32_t carrier=0x1fffff,name=0;
