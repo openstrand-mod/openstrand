@@ -1,0 +1,225 @@
+#include "modstatus.h"
+#include "featuretext.h"
+#include <algorithm>
+#include <cstring>
+
+namespace mod::modstatus {
+const char* stateName(State s){
+    switch(s){case State::Off:return "off";case State::On:return "on";case State::Waiting:return "waiting";case State::Unavailable:return "unavailable";case State::Failing:return "failing";}
+    return "off";}
+
+// Parents come before their children. The first group wired: the story and cargo features.
+const std::vector<Feature>& registry(){
+    static const std::vector<Feature> r{
+        {"case_ledger","","Story","Story cases"},
+        {"order_cargo","case_ledger","Story","A friend's dropped case"},
+        {"case_markers","case_ledger","Story","Case markers"},
+        {"story_panel","","Story","Story panel"},
+        {"share_world_cargo","case_ledger","Cargo","Shared lost cargo"},
+        {"world_cargo_veto","share_world_cargo","Cargo","Lost cargo made once"},
+        {"mule_cargo","case_ledger","Cargo","MULE loot"},
+    };
+    return r;}
+static const Feature* declared(const std::string& key){
+    for(auto& f:registry())if(key==f.key)return &f;
+    return nullptr;}
+std::string titleOf(const std::string& key){
+#ifndef MUTANT_MODSTATUS_TITLE_FALLBACK
+    for(auto& t:featuretext::Table)if(key==t.key)return t.title;
+#endif
+    if(auto* f=declared(key))return f->title;
+    return key;}
+std::string groupOf(const std::string& key){
+    if(auto* f=declared(key))return f->group;
+    for(auto& t:featuretext::Table)if(key==t.key)return t.group;
+    return "Other";}
+
+bool noticeWorthy(State from,State to){
+    const bool bad=to==State::Unavailable||to==State::Failing;
+    const bool wasBad=from==State::Unavailable||from==State::Failing;
+#ifdef MUTANT_MODSTATUS_NOTICE_ANY_CHANGE
+    return bad;
+#else
+    return bad&&!wasBad;
+#endif
+}
+std::string notice(std::set<std::string>& told,const std::string& key,const std::string& title,State from,State to,const std::string& reasonId,const std::string& keyName){
+    if(!noticeWorthy(from,to))return "";
+#ifndef MUTANT_MODSTATUS_NOTICE_REPEATS
+    if(!told.insert(key+"\n"+reasonId).second)return "";
+#else
+    (void)told;
+#endif
+    return "OpenStrand: "+title+" not working fully - "+keyName+" for details";}
+
+Health::Slot& Health::slot(const std::string& key){
+    if(slots.empty())for(auto& f:registry()){slots.emplace_back(f.key,Slot{});}   // declared features first, so a parent is evaluated before its children
+    for(auto& s:slots)if(s.first==key)return s.second;
+    slots.emplace_back(key,Slot{});return slots.back().second;}
+static std::string join(unsigned n,const std::string& what){
+    return what+" ("+std::to_string(n)+(n==1?" time":" times")+" in the last 10 minutes)";}
+void Health::setKeyName(const std::string& name){std::lock_guard<std::mutex> g(lock);keyName=name;}
+void Health::evaluate(uint64_t now){
+    // The declared features first, in order, then any other key that was reported.
+    for(auto& f:registry())slot(f.key);
+    for(auto& kv:slots){
+        Slot& s=kv.second;const std::string& key=kv.first;
+        // The window slides: a failure older than WindowMs no longer counts (exactly WindowMs old: gone).
+        s.failed.erase(std::remove_if(s.failed.begin(),s.failed.end(),[&](uint64_t t){
+#ifdef MUTANT_MODSTATUS_WINDOW_FOREVER
+            (void)t;return false;
+#else
+#ifdef MUTANT_MODSTATUS_WINDOW_EDGE
+            return now>=t&&now-t>WindowMs;
+#else
+            return now>=t&&now-t>=WindowMs;
+#endif
+#endif
+        }),s.failed.end());
+        State state=State::On;std::string reason,reasonId;
+        const Feature* f=declared(key);
+        const Slot* parent=nullptr;
+        if(f&&f->parent[0])for(auto& o:slots)if(o.first==f->parent)parent=&o.second;
+#ifdef MUTANT_MODSTATUS_PARENT_FAILING_WAITS
+        const bool parentWaits=parent&&parent->state!=State::On;
+#else
+        const bool parentWaits=parent&&parent->state!=State::On&&parent->state!=State::Failing;
+#endif
+#ifdef MUTANT_MODSTATUS_PARENT_IGNORED
+        const bool parentNeeded=false;
+#else
+        const bool parentNeeded=parentWaits;
+#endif
+#ifdef MUTANT_MODSTATUS_OFF_LAST
+        const bool off=!s.asked&&s.unavailableWhy.empty();
+#else
+        const bool off=!s.asked;
+#endif
+#ifdef MUTANT_MODSTATUS_FAILING_ONE
+        const size_t failingAt=1;
+#else
+        const size_t failingAt=FailingAt;
+#endif
+        auto becomeWaiting=[&]{
+            if(parentNeeded){
+                state=State::Waiting;const std::string t=titleOf(f->parent);
+                reason="needs "+t;
+                if(parent->state==State::Waiting)reason+=", which is waiting";
+                else if(parent->state==State::Unavailable)reason+=", which is not working";
+                reasonId=reason;return true;}
+            if(!s.waitingWhy.empty()){state=State::Waiting;reason=reasonId=s.waitingWhy;return true;}
+            return false;};
+        auto becomeUnavailable=[&]{
+            if(s.unavailableWhy.empty())return false;
+            state=State::Unavailable;reason=reasonId=s.unavailableWhy;return true;};
+        if(off){state=State::Off;}
+#ifdef MUTANT_MODSTATUS_WAITING_FIRST
+        else if(becomeWaiting()){}
+        else if(becomeUnavailable()){}
+#else
+        else if(becomeUnavailable()){}
+        else if(becomeWaiting()){}
+#endif
+        else if(s.failed.size()>=failingAt){state=State::Failing;reason=join(unsigned(s.failed.size()),s.failKind);reasonId="failing:"+s.failKind;}
+        #ifdef MUTANT_MODSTATUS_SINCE_ALWAYS
+        if(true){
+#else
+        if(!s.seen||state!=s.state||reasonId!=s.reasonId){
+#endif
+            const State from=s.seen?s.state:State::Off;
+            const std::string n=notice(told,key,titleOf(key),from,state,reasonId,keyName);
+            if(!n.empty())pending.push_back(n);
+            s.state=state;s.reasonId=reasonId;s.since=now;s.seen=true;}
+        s.reason=reason;
+    }
+}
+void Health::ask(const std::string& key,bool asked,uint64_t now){std::lock_guard<std::mutex> g(lock);slot(key).asked=asked;evaluate(now);}
+void Health::unavailable(const std::string& key,const std::string& why,uint64_t now){std::lock_guard<std::mutex> g(lock);slot(key).unavailableWhy=why;evaluate(now);}
+void Health::available(const std::string& key,uint64_t now){std::lock_guard<std::mutex> g(lock);slot(key).unavailableWhy.clear();evaluate(now);}
+void Health::waiting(const std::string& key,const std::string& why,uint64_t now){std::lock_guard<std::mutex> g(lock);slot(key).waitingWhy=why;evaluate(now);}
+void Health::fail(const std::string& key,const std::string& what,uint64_t now){
+    std::lock_guard<std::mutex> g(lock);auto& s=slot(key);s.failKind=what;s.failed.push_back(now);
+    if(s.failed.size()>1000)s.failed.erase(s.failed.begin());
+    evaluate(now);}
+void Health::nowText(const std::string& key,const std::string& text){std::lock_guard<std::mutex> g(lock);slot(key).now=text;}
+void Health::tick(uint64_t now){std::lock_guard<std::mutex> g(lock);evaluate(now);}
+std::vector<Entry> Health::entries(uint64_t now){
+    std::lock_guard<std::mutex> g(lock);evaluate(now);
+    std::vector<Entry> out;
+    for(auto& kv:slots){
+        const Slot& s=kv.second;Entry e;e.key=kv.first;e.title=titleOf(kv.first);e.group=groupOf(kv.first);
+        if(auto* f=declared(kv.first))e.parent=f->parent;
+        e.state=s.state;e.reason=s.reason;e.now=s.now;e.since=s.since;e.failures=unsigned(s.failed.size());
+        out.push_back(std::move(e));}
+    return out;}
+std::vector<std::string> Health::takeNotices(){std::lock_guard<std::mutex> g(lock);auto out=std::move(pending);pending.clear();return out;}
+
+static std::string escape(const std::string& t){
+    std::string o;for(unsigned char c:t){if(c=='"'||c=='\\'){o+='\\';o+=char(c);}else if(c<0x20||c>=0x7f)o+='?';else o+=char(c);}return o;}
+std::string Health::json(uint64_t now){
+    const auto es=entries(now);
+    std::string o="{\"problems\":"+std::to_string(problemCount(es))+",\"features\":{";
+    for(size_t i=0;i<es.size();++i){const auto& e=es[i];
+        o+=(i?",":"");o+="\""+escape(e.key)+"\":{\"state\":\""+stateName(e.state)+"\",\"reason\":\""+escape(e.reason)+"\",\"since\":"+std::to_string(e.since)
+          +",\"failures\":"+std::to_string(e.failures)+",\"now\":\""+escape(e.now)+"\"}";}
+    return o+"}}";}
+
+size_t problemCount(const std::vector<Entry>& entries){
+    size_t n=0;for(auto& e:entries)if(e.state==State::Unavailable||e.state==State::Failing)++n;return n;}
+
+namespace {
+// Rows filled into pages of MaxRowsPerPage: `items` are (group, row); a group starts with its heading, which stays with the
+// group's first row on the page, and a group that goes on to the next page repeats it as "<group> (continued)".
+std::vector<std::vector<Row>> paginate(const std::vector<std::pair<std::string,Row>>& items){
+    std::vector<std::vector<Row>> pages(1);std::string current;
+    for(auto& it:items){
+        const bool same=it.first==current;
+        bool heading=!it.first.empty()&&!same;
+#ifndef MUTANT_MODSTATUS_HEADING_ORPHAN
+        const size_t need=heading?2:1;
+#else
+        const size_t need=1;
+#endif
+#ifndef MUTANT_MODSTATUS_ROW_LIMIT
+        const size_t limit=MaxRowsPerPage;
+#else
+        const size_t limit=MaxRowsPerPage+1;
+#endif
+        if(limit<pages.back().size()+need){pages.emplace_back();heading=!it.first.empty();}
+        if(heading)pages.back().push_back({
+#ifndef MUTANT_MODSTATUS_NO_CONTINUED
+            same?it.first+" (continued)":
+#endif
+            it.first,Tone::Heading});
+        pages.back().push_back(it.second);current=it.first;}
+    return pages;}
+}
+
+std::vector<Page> pages(const std::vector<Entry>& entries,const Summary& summary){
+    std::vector<Page> out;
+    const size_t problems=problemCount(entries);
+    {Page p;p.title="OpenStrand";
+     p.rows.push_back({summary.version.empty()?"OpenStrand":summary.version,Tone::White});
+     p.rows.push_back({"Server: "+(summary.server.empty()?std::string("none"):summary.server),Tone::White});
+     p.rows.push_back({"Mode: "+(summary.mode.empty()?std::string("not in group play"):summary.mode),Tone::White});
+     if(problems)p.rows.push_back({std::to_string(problems)+(problems==1?" problem":" problems")+": see the next page",Tone::Yellow});
+     else p.rows.push_back({"No problems.",Tone::White});
+     out.push_back(std::move(p));}
+    // Problems: what is asked for and not working (yellow), then what waits for something (white).
+    std::vector<std::pair<std::string,Row>> problemRows;
+    for(auto& e:entries)if(e.state==State::Unavailable||e.state==State::Failing)problemRows.push_back({"Not working",{e.title+": "+e.reason,Tone::Yellow}});
+    for(auto& e:entries)if(e.state==State::Waiting)problemRows.push_back({"Waiting",{e.title+": "+e.reason,Tone::White}});
+    std::vector<std::pair<std::string,Row>> onRows;
+    // The groups in the order of their first feature, so the page reads Story, Cargo, ... like the registry.
+    std::vector<std::string> groups;
+    for(auto& e:entries)if(e.state==State::On&&std::find(groups.begin(),groups.end(),e.group)==groups.end())groups.push_back(e.group);
+    for(auto& g:groups)for(auto& e:entries)if(e.state==State::On&&e.group==g)onRows.push_back({g,{e.now.empty()?e.title:e.title+": "+e.now,Tone::White}});
+    auto add=[&](const std::string& title,std::vector<std::pair<std::string,Row>> rows,const std::string& empty){
+        if(rows.empty())rows.push_back({"",{empty,Tone::White}});
+        const auto ps=paginate(rows);
+        for(size_t i=0;i<ps.size();++i){Page p;p.title=ps.size()>1?title+" ("+std::to_string(i+1)+"/"+std::to_string(ps.size())+")":title;p.rows=ps[i];
+            out.push_back(std::move(p));}};
+    add("Problems",std::move(problemRows),"No problems.");
+    add("On in this game",std::move(onRows),"Nothing is on.");
+    return out;}
+}

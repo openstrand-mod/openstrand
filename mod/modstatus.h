@@ -1,0 +1,74 @@
+#pragma once
+// The mod status screen's feature health (docs/design/mod-status-screen.md "Feature health"): per config key a state, a
+// reason in one sentence for the player, the time it changed, a "now" text, the failures of the last ten minutes and the
+// declared dependency; the one-time notice rule; and the pages built from it (Summary, Problems, On), so the panel only
+// draws rows. Portable: no game, no clock of its own (every call that depends on time takes it in milliseconds).
+//
+//   off          not asked for (config or launcher option)
+//   waiting      asked for, needs something first (no server, a parent feature that is off, no story order under way)
+//   unavailable  asked for, refused to start (a game function differs, a hook could not be installed)
+//   failing      running, but its recent actions fail (FailingAt or more in the last WindowMs)
+//   on           asked for and running
+// Precedence: off beats everything (nothing was asked for); then unavailable (its own refusal); then waiting (a parent that
+// does not run, or its own reason); then failing; else on. A parent that is not on makes its children wait: "needs <title>".
+#include <cstdint>
+#include <set>
+#include <mutex>
+#include <string>
+#include <vector>
+
+namespace mod::modstatus {
+enum class State {Off,On,Waiting,Unavailable,Failing};
+const char* stateName(State s);
+inline constexpr uint64_t WindowMs=10*60*1000;   // the sliding window of the failure count
+inline constexpr unsigned FailingAt=3;           // failures in the window that make a running feature "failing"
+inline constexpr size_t MaxRowsPerPage=12;       // rows of a page, headings included
+
+// A declared feature: its config key, the feature it needs (the key of another, or ""), its group on the pages and the
+// title used when the launcher's table (featuretext.h) has none for the key.
+struct Feature {const char* key;const char* parent;const char* group;const char* title;};
+const std::vector<Feature>& registry();
+// The title the launcher shows for `key` (featuretext.h), else the registry's, else the key itself.
+std::string titleOf(const std::string& key);
+std::string groupOf(const std::string& key);   // the registry's group, else the launcher's, else "Other"
+
+struct Entry {std::string key,title,group,parent;State state=State::Off;std::string reason,now;uint64_t since=0;unsigned failures=0;};
+
+// The notice for a feature that has just changed state, or "" when none is due: only on a change to unavailable or failing
+// from a state that was not one of them, and once per feature and `reasonId` (the reason, or for failing the kind of failure,
+// not its count) in `told`. `keyName` is the status screen's key as the player knows it.
+std::string notice(std::set<std::string>& told,const std::string& key,const std::string& title,State from,State to,const std::string& reasonId,const std::string& keyName);
+
+class Health {
+public:
+    void setKeyName(const std::string& name);                              // the key the notices name (F5)
+    void ask(const std::string& key,bool asked,uint64_t now);              // from the config; false: off
+    void unavailable(const std::string& key,const std::string& why,uint64_t now);   // refused to start; same reason again changes nothing
+    void available(const std::string& key,uint64_t now);                   // the refusal is gone
+    void waiting(const std::string& key,const std::string& why,uint64_t now);       // "" clears
+    void fail(const std::string& key,const std::string& what,uint64_t now);         // one failed action ("a friend's case could not be made")
+    void nowText(const std::string& key,const std::string& text);          // what it is doing now, from its own counters
+    void tick(uint64_t now);                                               // re-evaluates (the failure window moves with time)
+    std::vector<Entry> entries(uint64_t now);                              // every declared feature, in registry order
+    std::vector<std::string> takeNotices();                                // notices due since the last call, each once
+    std::string json(uint64_t now);                                        // {"problems":N,"features":{"key":{...}}}
+private:
+    struct Slot {bool asked=false;std::string unavailableWhy,waitingWhy,now;std::vector<uint64_t> failed;std::string failKind;
+                 State state=State::Off;std::string reasonId,reason;uint64_t since=0;bool seen=false;};
+    Slot& slot(const std::string& key);
+    void evaluate(uint64_t now);
+    std::mutex lock;
+    std::vector<std::pair<std::string,Slot>> slots;
+    std::set<std::string> told;std::vector<std::string> pending;std::string keyName="F5";
+};
+
+// Pages. Rows are what the panel draws, one HUD line each; a heading is never the last row of a page, and a group that
+// goes on to the next page repeats its heading with "(continued)".
+enum class Tone {White,Yellow,Heading};
+struct Row {std::string text;Tone tone=Tone::White;};
+struct Page {std::string title;std::vector<Row> rows;};
+struct Summary {std::string version,server,mode;};   // "OpenStrand 0.3.5 (build ab12)", "name, ping, players" or "" (none), "shared story"
+size_t problemCount(const std::vector<Entry>& entries);   // unavailable and failing
+// Summary (1 page), Problems (at least 1: "No problems."), On in this game (at least 1), titles numbered "(2/3)" when a section has several.
+std::vector<Page> pages(const std::vector<Entry>& entries,const Summary& summary);
+}

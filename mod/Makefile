@@ -74,6 +74,17 @@ orderload-test: build/orderload-test
 	python3 -B mutants.py --sources "orderload_test.cpp" --prefix build/mutant-orderload- $(ORDERLOAD_MUTANTS) && echo KILLED $(words $(ORDERLOAD_MUTANTS)) order cargo entry mutants
 .PHONY: orderload-test
 test: orderload-test
+SRC += modstatus.cpp
+HEADERS += modstatus.h featuretext.h
+MODSTATUS_SRC = modstatus_test.cpp modstatus.cpp
+MODSTATUS_MUTANTS = MODSTATUS_TITLE_FALLBACK MODSTATUS_NOTICE_ANY_CHANGE MODSTATUS_NOTICE_REPEATS MODSTATUS_WINDOW_FOREVER MODSTATUS_WINDOW_EDGE MODSTATUS_PARENT_IGNORED MODSTATUS_PARENT_FAILING_WAITS MODSTATUS_OFF_LAST MODSTATUS_FAILING_ONE MODSTATUS_WAITING_FIRST MODSTATUS_SINCE_ALWAYS MODSTATUS_HEADING_ORPHAN MODSTATUS_ROW_LIMIT MODSTATUS_NO_CONTINUED
+build/modstatus-test: $(MODSTATUS_SRC) modstatus.h featuretext.h | build
+	$(CXX) $(FLAGS) $(MODSTATUS_SRC) -o $@
+modstatus-test: build/modstatus-test
+	./build/modstatus-test
+	python3 -B mutants.py --sources "$(MODSTATUS_SRC)" --prefix build/mutant-modstatus- $(MODSTATUS_MUTANTS) && echo KILLED $(words $(MODSTATUS_MUTANTS)) status screen health mutants
+.PHONY: modstatus-test
+test: modstatus-test
 SRC += promptlab.cpp hudrow.cpp handprompt.cpp
 HEADERS += promptlab.h hudrow.h handprompt.h
 SRC += uiprobe.cpp

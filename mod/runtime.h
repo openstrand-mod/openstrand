@@ -157,6 +157,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "cargo.h"
 #include "worldgen.h"
 #include "mulecargo.h"
+#include "modstatus.h"
 #include "marker.h"
 #include "carry_visual.h"
 #include "gear.h"
@@ -1738,6 +1739,10 @@ struct Runtime final:ds::Transport {
     // way cargo and story cargo are shared in group play. Every 250 ms the records are read and handed to the core with the porter's place (wire axes: the core
     // and the server share them, the records' game axes are swapped on the way in and out); its requests go to `…/coop/cases`
     // through the courier, its actions are done with the game's cargo calls (or the fake world's).
+    // The feature health table (modstatus.h, docs/design/mod-status-screen.md): the story and cargo features report here next to their
+    // log lines; tickHealth sets what is asked for and what each is doing; the status document carries it as `health`.
+    mod::modstatus::Health health;uint64_t healthAt=0;bool worldCargoVetoUp=false;
+    void tickHealth(uint64_t now);
     std::unique_ptr<mod::caseledger::Core> caseCore;std::unique_ptr<mod::caseledger::Courier> caseCourier;
     uint64_t caseLoads=0;bool caseLoadingNow=false;uint64_t caseReadAt=0,caseFullAt=0;unsigned caseLimit=mod::cargo::FirstRecords;bool caseUnavailableNoted=false,caseFeedNoted=false;
     std::string caseAccount;   // this porter's account on the server, learned from an answer (a make's owner, a hello's kept case)

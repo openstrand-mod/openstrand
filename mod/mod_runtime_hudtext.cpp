@@ -97,7 +97,8 @@ void Runtime::tickStoryPanel(uint64_t now){
             note(("STORYPANEL on: hold key "+std::to_string(config.storyPanelKey)+" for the group panel\n").c_str());
         }catch(const std::exception& e){
             storyPanelWhy=e.what();storyStrip.reset();storyBoard.reset();storyHand.reset();storyVote.reset();
-            note(("STORYPANEL unavailable: "+storyPanelWhy+"\n").c_str());}}
+            note(("STORYPANEL unavailable: "+storyPanelWhy+"\n").c_str());
+            health.unavailable("story_panel","cannot draw the story strip, the group panel and the hand-in cards here (the game's HUD differs); orders and cases still work",mod::nowMs());}}
     if(!storyPanelUp)return;
     // The facts, every tick (a cutscene or a load hides at once); the rows at most 5 times a second unless a fact changed.
     mod::storypanel::Facts f;

@@ -107,6 +107,12 @@ def main(world):
             oracle(abs(pin['at'][0]-10)<2 and abs(pin['at'][1]-20)<2 and abs(pin['at'][2]-30)<2,('the pin place',pin))
             oracle(len(m['marks'])==1 and m['marks'][0]['label'].startswith('Case 2') and abs(m['marks'][0]['at'][0]-10)<2,('the HUD marker',m))
             oracle(any(p[4]=='Order 7 case 2 (ground)' for p in pins(bob)),('the pin the map draws',pins(bob)))
+            # The feature health (modstatus.h) in the status document: the ledger and the markers run, nothing is refused or failing.
+            oracle(pump([ann,bob],20,lambda:'1 case marked' in bob.status()['health']['features']['case_markers']['now']),('the markers\' own count',bob.status()['health']))   # the "now" texts are set once a second
+            h=bob.status()['health'];fs=h['features']
+            oracle(fs['case_ledger']['state']=='on' and fs['case_markers']['state']=='on' and h['problems']==0,('the health of the story features',h))
+            oracle('1 case marked' in fs['case_markers']['now'] and all(set(f)>={'state','reason','since','failures','now'} for f in fs.values()),('the health shape',h))
+            oracle(not [k for k,f in fs.items() if f['state'] in ('unavailable','failing')],('a feature is not working',h))
         finally:
             ann.close();bob.close();server.stop()
     print('map markers shared (fake world): pins reach the others with place, map and name, the mod\'s own never; a removed pin goes; a menu keeps them; map=off says and shows nothing; a story case on the ground is marked on the HUD and pinned on the map')

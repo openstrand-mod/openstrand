@@ -27,7 +27,8 @@ namespace mod_runtime {
         catch(const std::exception& e){note((std::string("WCARGO cache unavailable: ")+e.what()+"\n").c_str());}
         mod::worldcargo::set(true,worldCargoSet);
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
-        if(sampler)try{mod::worldcargo::install(*sampler);note("WCARGO creation veto installed before world load\n");}catch(const std::exception& e){note((std::string("WCARGO creation veto unavailable: ")+e.what()+"; census reconciliation remains on\n").c_str());}
+        if(sampler)try{mod::worldcargo::install(*sampler);worldCargoVetoUp=true;note("WCARGO creation veto installed before world load\n");}catch(const std::exception& e){note((std::string("WCARGO creation veto unavailable: ")+e.what()+"; census reconciliation remains on\n").c_str());
+            health.unavailable("world_cargo_veto","cannot stop the game making its own copy of shared lost cargo here; extra copies are removed afterwards instead",mod::nowMs());}
 #endif
     }
     void Runtime::worldCargoSave(){
@@ -69,12 +70,42 @@ namespace mod_runtime {
         // A record in a MULE post is named by the post's construction and slot, not its local carrier id (worldpost.h).
         // This is needed for stolen ledger cases whatever `share_world_cargo` says, so it runs before the gate.
         {std::string why;mod::worldpost::annotate(*sampler,records,&why);
-         if(!why.empty())noteLimited("postread",60000,"WCARGO posts unavailable: "+why+" (a shelf case says `locker` for its carrier)\n");}
+         if(!why.empty()){noteLimited("postread",60000,"WCARGO posts unavailable: "+why+" (a shelf case says `locker` for its carrier)\n");
+             health.unavailable("mule_cargo","cannot read the MULE posts here, so a case on a MULE's shelf is shown as being in a locker; cases still reach you when you take them",mod::nowMs());}
+         else health.available("mule_cargo",mod::nowMs());}
         if(!config.shareWorldCargo)return; // MULE identities above are also needed for stolen ledger cases.
         std::string why;auto origins=mod::worldgen::read(*sampler,&why);
-        if(origins.empty()&&!why.empty()){if(!worldGenNoted){worldGenNoted=true;note(("WCARGO generators unavailable: "+why+" (generated lost cargo stays per game)\n").c_str());}return;}
+        if(origins.empty()&&!why.empty()){if(!worldGenNoted){worldGenNoted=true;note(("WCARGO generators unavailable: "+why+" (generated lost cargo stays per game)\n").c_str());}
+            health.unavailable("share_world_cargo","cannot read the game's lost cargo spots, so lost cargo made in the open world stays per game; story cases are shared as usual",mod::nowMs());return;}
+        health.available("share_world_cargo",mod::nowMs());
         mod::worldgen::annotate(records,origins);
         for(auto& line:worldWatch.update(records,origins,full))note((line+"\n").c_str());
+    }
+    // The health table's asked-for states and "now" texts for the story and cargo features (modstatus.h). The refusals and the
+    // failures are reported at their own sites; this says what is asked for and what each is doing, once a second.
+    void Runtime::tickHealth(uint64_t now){
+        if(now<healthAt+1000)return;healthAt=now;
+        health.ask("case_ledger",config.caseLedger,now);
+        health.ask("order_cargo",config.caseLedger,now);
+        health.ask("case_markers",config.caseMarkers,now);
+        health.ask("story_panel",config.storyPanel,now);
+        health.ask("share_world_cargo",config.shareWorldCargo,now);
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+        health.ask("world_cargo_veto",config.shareWorldCargo,now);   // the veto is only installed in the real game
+#else
+        health.ask("world_cargo_veto",false,now);
+#endif
+        health.ask("mule_cargo",config.caseLedger,now);
+        health.waiting("case_ledger",config.caseLedger&&!caseCore?"waiting for the server":"",now);
+        health.waiting("world_cargo_veto",config.shareWorldCargo&&!worldCargoVetoUp?"waiting for the server":"",now);
+        health.waiting("story_panel",config.storyPanel&&!storyPanelUp&&storyPanelWhy.empty()?"waiting for the game world":"",now);
+        health.waiting("share_world_cargo",config.shareWorldCargo&&caseCore&&!worldCargoOn?"this server does not share lost cargo":"",now);
+        if(caseCore)health.nowText("case_ledger",std::to_string(caseCore->mapped())+" cases shared");
+        health.nowText("order_cargo",orderCaseCreate?"ready":"ready when a friend drops a case");
+        health.nowText("case_markers",std::to_string(caseMarksNow.size())+(caseMarksNow.size()==1?" case marked, ":" cases marked, ")+std::to_string(casePinsNow.size())+(casePinsNow.size()==1?" map pin":" map pins"));
+        health.nowText("story_panel",storyPanelUp?"strip, group panel and cards on":"");
+        health.nowText("share_world_cargo",worldCargoSet.empty()?"no lost cargo known yet":std::to_string(worldCargoSet.size())+" lost cargo shared");
+        health.nowText("mule_cargo","MULE loot kept the same for the group");
     }
     void Runtime::tickServerFailures(uint64_t now){
         if(now<serverFailuresAt+5000)return;serverFailuresAt=now;
@@ -108,7 +139,8 @@ namespace mod_runtime {
         if(!caseCourier){
 #ifndef MOD_FAKE_NETWORK
             if(!cargoCreate||!cargoGive||!cargoDelete||!cargoManagerSlot){
-                if(!caseUnavailableNoted){caseUnavailableNoted=true;note("CASES unavailable: the game's cargo calls were not found\n");}
+                if(!caseUnavailableNoted){caseUnavailableNoted=true;note("CASES unavailable: the game's cargo calls were not found\n");
+                    health.unavailable("case_ledger","cannot find the game's cargo functions, so story cases and cargo are not shared; your own cargo works as usual",mod::nowMs());}
                 return;}
             caseRecords=[this](bool full){
                 uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager)return std::vector<mod::cargo::Record>{};
@@ -313,7 +345,7 @@ namespace mod_runtime {
         for(auto it=caseGives.begin();it!=caseGives.end();){
             bool seen=false;for(auto& r:in.records)if(caseCore->caseOf(r.slot)==it->id)seen=true;
             if(seen){it=caseGives.erase(it);continue;}
-            if(now-it->at>=AddWaitMs){++caseCount.failed;note(("CASES no record of "+it->id+" appeared after 8 s: set down at his feet\n").c_str());caseCore->addFailed(it->id,now);it=caseGives.erase(it);continue;}
+            if(now-it->at>=AddWaitMs){++caseCount.failed;health.fail("case_ledger","a case given to you did not appear in the game",mod::nowMs());note(("CASES no record of "+it->id+" appeared after 8 s: set down at his feet\n").c_str());caseCore->addFailed(it->id,now);it=caseGives.erase(it);continue;}
             ++it;}
         caseLoseWatch(in.records,now);
         auto out=caseCore->tick(in);
@@ -326,17 +358,17 @@ namespace mod_runtime {
             switch(a.kind){
             case Action::ReplaceMule:{
                 mod::mulecargo::Replacement r;r.id=a.id;r.index=a.index;r.handle=a.slot;r.carrier=a.carrierId;r.hash=a.hash;r.amount=a.amount;r.friendly=a.type==5;for(auto& x:in.records)if(x.slot==a.slot){r.oldHash=x.hash;break;}
-                mod::puppet::nativeMuleCargoReplace(*sampler,cargoManagerSlot,cargoManagerVtable,r,[this](const char* s){note(s);});break;}
+                if(!mod::puppet::nativeMuleCargoReplace(*sampler,cargoManagerSlot,cargoManagerVtable,r,[this](const char* s){note(s);}))health.fail("mule_cargo","a MULE's cargo could not be replaced",mod::nowMs());break;}
             case Action::Create:{
                 const auto at=a.atFeet?swapAxes(in.porter):swapAxes(a.at);
-                if(a.unit>=0){if(!caseMakeUnit||!caseMakeUnit(a,at)){++caseCount.failed;note(("CASES create "+a.id+" refused by the game's order cargo creator\n").c_str());break;}}
+                if(a.unit>=0){if(!caseMakeUnit||!caseMakeUnit(a,at)){++caseCount.failed;health.fail("order_cargo","the game refused to make a friend's case",mod::nowMs());note(("CASES create "+a.id+" refused by the game's order cargo creator\n").c_str());break;}}
                 else caseMake(a.hash,at);
                 ++caseCount.created;
                 o<<"CASES create "<<a.id<<" item "<<a.hash<<" at "<<at[0]<<","<<at[1]<<","<<at[2]<<(a.atFeet?" (his feet)":"")<<(a.unit>=0?" (unit of its order)":"")<<"\n";note(o.str().c_str());break;}
             case Action::Arrive:{
                 const auto at=swapAxes(a.at);
 #ifndef MOD_MUTANT_CASES_WIRE_NO_ARRIVE
-                if(!caseMakeUnit||!caseMakeUnit(a,at)){++caseCount.failed;note(("CASES arrive "+a.id+" refused by the game's order cargo creator\n").c_str());break;}
+                if(!caseMakeUnit||!caseMakeUnit(a,at)){++caseCount.failed;health.fail("order_cargo","the game refused to make a friend's case",mod::nowMs());note(("CASES arrive "+a.id+" refused by the game's order cargo creator\n").c_str());break;}
 #endif
                 ++caseCount.arrived;
                 o<<"CASES arrive "<<a.id<<" at "<<at[0]<<","<<at[1]<<","<<at[2]<<": the group delivered it, this game's copy waits at the destination\n";note(o.str().c_str());break;}

@@ -22,6 +22,8 @@ python3 -B tools/test_make_test_saves.py # test-save pack builder and mutants (a
 python3 -B tools/test_release.py         # end-to-end release.sh check on stand-in binaries
 python3 -B tools/test_split_mod.py       # runtime extraction and branch-edit reapplication
 python3 -B tools/test_story_state.py     # story state replay server and recorder (also in make test)
+python3 -B tools/test_featuretext.py     # mod/featuretext.h is in step with the launcher's option table (also in make test)
+python3 tools/featuretext.py             # regenerate mod/featuretext.h after a change to launcher/options_text.cpp
 ```
 
 On Windows (game-free): `python tools/test_diag.py --powershell` and `tools/test_setup_windows.ps1`.

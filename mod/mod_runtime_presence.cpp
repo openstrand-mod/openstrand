@@ -242,7 +242,8 @@ namespace mod_runtime {
     }
     void Runtime::needOrderCaseCreate(){
         if(orderCaseTried||!sampler)return;
-        orderCaseTried=true;try{orderCaseCreate=mod::orderload::nativeCreate(*sampler);}catch(const std::exception& e){note((std::string("ORDERLOAD unavailable: ")+e.what()+"\n").c_str());}}
+        orderCaseTried=true;try{orderCaseCreate=mod::orderload::nativeCreate(*sampler);}catch(const std::exception& e){note((std::string("ORDERLOAD unavailable: ")+e.what()+"\n").c_str());
+            health.unavailable("order_cargo","cannot make a friend's dropped case here (the game's cargo function differs); cases still reach you when you take them",mod::nowMs());}}
     void Runtime::tickCargo(uint64_t now) {
         // Watch the world even while the partner is away: what is placed or taken meanwhile is queued by the core and
         // sent when the partner connects (the core keeps undelivered events across reconnects).
