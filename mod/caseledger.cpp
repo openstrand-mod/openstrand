@@ -370,16 +370,41 @@ void Core::matchGenerated(uint64_t slot,Local& l){
         auto i=muleRounds_.find(l.mule);const Round r=i==muleRounds_.end()?Round{}:i->second;
         auto round=uint32_t(std::stoul(l.genId.substr(34)));
         const bool claimed=e!=cases_.end()||blocked_.count(l.genId)||round!=r.next||now_<r.opens;
-        const auto fix=mulecargo::fixAction(claimed,l.where==OnMule&&(l.type==4||l.type==5),l.muleAuthority,l.hash,r.item);
+        // The round's loot roll is the MULE's single carried category 4 record: never category 5, 16 or a second record.
+#ifndef MUTANT_CASELEDGER_MULE_FIX_CATEGORY
+        const bool roll=l.type==4;
+#else
+        const bool roll=l.type==4||l.type==5;
+#endif
+        auto fix=mulecargo::fixAction(claimed,l.where==OnMule&&roll,l.muleAuthority,l.hash,r.item);
+        if(fix!=mulecargo::FixAction::None){
+            unsigned carried=0;for(auto& o:locals_)if(o.second.mule==l.mule&&o.second.type==4&&o.second.where==OnMule)++carried;
+#ifndef MUTANT_CASELEDGER_MULE_FIX_MANY
+            if(carried!=1){
+                if(fixSkipped_.insert(l.mule).second)out_.log.push_back("MULECARGO fix skipped "+l.mule+": "+std::to_string(carried)+" carried category 4 records (the round names one)");
+                fix=mulecargo::FixAction::None;}
+#endif
+        }
         if(fix==mulecargo::FixAction::Report&&!l.fixPending&&now_>=l.fixRetryAt){
 #ifndef MUTANT_CASELEDGER_MULE_FIX_REPORT
             Request q;q.op=Op::Fix;q.id=l.genId;q.hash=l.hash;q.amount=l.amount;Pending p;p.slot=slot;send(q,p);l.fixPending=true;
             out_.log.push_back("MULECARGO fix report "+l.genId+" item "+std::to_string(l.hash)+" amount "+std::to_string(l.amount));
 #endif
         }else if(fix==mulecargo::FixAction::Replace&&now_>=l.fixReplaceAt){
+            // One replacement per round: the same record may be retried, but a different record of the round (the game rolled
+            // again after the replacement) is left alone, noted once.
+            const auto done=fixDone_.find(l.genId);(void)done;
+#ifndef MUTANT_CASELEDGER_MULE_FIX_AGAIN
+            if(done!=fixDone_.end()&&done->second!=slot){
+                if(fixAgain_.insert(l.genId).second)out_.log.push_back("MULECARGO fix: the game rolled again "+l.genId+" (item "+std::to_string(l.hash)+"); not replaced again");
+            }else
+#endif
 #ifndef MUTANT_CASELEDGER_MULE_FIX_REPLACE
+            {fixDone_[l.genId]=slot;
             Action a;a.kind=Action::ReplaceMule;a.id=l.genId;a.index=l.index;a.slot=slot;a.hash=r.item;a.amount=r.amount;a.carrierId=l.carrierId;a.type=l.type;
-            out_.actions.push_back(a);l.fixReplaceAt=now_+cfg_.retryMs;
+            out_.actions.push_back(a);l.fixReplaceAt=now_+cfg_.retryMs;}
+#else
+            ;
 #endif
         }
     }

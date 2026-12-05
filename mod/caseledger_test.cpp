@@ -1074,6 +1074,30 @@ static void muleFix(){
     Config off;off.worldCargo=false;Game disabled("off",off);boot(disabled);disabled.core.feed(known,disabled.now);spawn(disabled,Other,true);o=disabled.tick();
     CHECK(!find(o,Op::Fix)&&!has(o,Action::ReplaceMule));
 }
+// One item per MULE round: only the single carried category 4 record is reported or replaced, once.
+static void muleFixOne(){
+    const std::string uuid="0123456789abcdef0123456789abcdef";
+    Feed known;known.read=true;known.mules={{uuid,0,0,Crate,125.5f}};
+    auto spawn=[&](Game& g,uint32_t hash,uint8_t type){auto h=g.add(hash,0,2,1,0,0);auto r=g.rec(h);r->type=type;r->mule=uuid;r->carrier=8;r->carrierId=42;r->amount=1;return h;};
+    auto logged=[&](Game& g,const std::string& what){unsigned n=0;for(auto& l:g.logs)if(l.find(what)!=std::string::npos)++n;return n;};
+    {Game g("bob");boot(g);g.core.feed(known,g.now);auto four=spawn(g,Other,4),five=spawn(g,Other,5),sixteen=spawn(g,Other,16);
+     g.rec(sixteen)->state=1u<<8;
+     auto o=g.tick();size_t n=0;for(auto& a:o.actions)if(a.kind==Action::ReplaceMule){++n;CHECK(a.slot==four&&a.type==4);}
+     CHECK(n==1&&g.rec(five)&&g.rec(sixteen)&&!g.rec(four)&&g.count(Crate)==1);
+     o=g.tick();CHECK(!has(o,Action::ReplaceMule)&&g.rec(five)&&g.count(Crate)==1);
+     o=g.tick(3001);CHECK(!has(o,Action::ReplaceMule));}
+    // An authority with a category 5 record only reports nothing; with both it reports the category 4 hash.
+    {Game g("ann");boot(g);Feed open;open.read=true;g.core.feed(open,g.now);auto five=spawn(g,Other,5);g.rec(five)->muleAuthority=true;
+     CHECK(!find(g.tick(),Op::Fix));auto four=spawn(g,Crate,4);g.rec(four)->muleAuthority=true;auto q=find(g.tick(),Op::Fix);CHECK(q&&q->hash==Crate);}
+    // Two carried category 4 records: left alone, noted once.
+    {Game g("bob");boot(g);g.core.feed(known,g.now);auto a=spawn(g,Other,4),b=spawn(g,Other+1,4);
+     CHECK(!has(g.tick(),Action::ReplaceMule)&&!has(g.tick(3001),Action::ReplaceMule)&&g.rec(a)&&g.rec(b)&&logged(g,"fix skipped")==1);}
+    // The game rolls again after the replacement: not replaced in a loop, noted once.
+    {Game g("bob");boot(g);g.core.feed(known,g.now);spawn(g,Other,4);
+     CHECK(has(g.tick(),Action::ReplaceMule)&&g.count(Crate)==1);
+     auto* again=g.hashed(Crate,2);CHECK(again);if(again)again->hash=Other+2;
+     CHECK(!has(g.tick(3001),Action::ReplaceMule)&&!has(g.tick(3001),Action::ReplaceMule)&&logged(g,"rolled again")==1&&g.count(Other+2)==1);}
+}
 static void muleCargo(){
     const std::string uuid="0123456789abcdef0123456789abcdef",id="m"+uuid+".0";
     world::cases::Store server;Game a("ann"),b("bob");boot(a);boot(b);a.core.feed(200,feedOf({}),a.now);b.core.feed(200,feedOf({}),b.now);
@@ -1149,7 +1173,7 @@ static void postCarrier(){
     auto o2=k.tick();const Request* p2=find(o2,Op::Put);
     CHECK(p2&&p2->where=="shelf"&&p2->carrier=="locker");
 }
-int main(){muleFix();mapCargo();muleCargo();muleGround();postCarrier();storagePlaces();makeRefs();
+int main(){muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();

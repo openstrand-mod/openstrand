@@ -189,7 +189,8 @@ private:
     struct Expect { std::string id; uint32_t hash=0; bool carried=false; std::array<double,3> at{}; uint64_t issued=0; float amount=0; };
     struct Pending { Op op=Op::Take; std::string id; uint64_t slot=0; std::vector<uint64_t> held; };
     struct Round {uint32_t next=0;uint64_t opens=0;uint32_t item=0;float amount=0;};
-    std::map<std::string,Round> muleRounds_;bool muleFeedKnown_=false;
+    std::map<std::string,Round> muleRounds_;std::map<std::string,uint64_t> fixDone_;std::set<std::string> fixSkipped_,fixAgain_;   // fix replacement: round -> the record replaced; MULEs and rounds already noted
+    bool muleFeedKnown_=false;
     std::string worldId(const cargo::Record&) const;
     Config cfg_;
     std::set<std::string> blocked_,worldSnapshot_,caseSnapshot_;bool worldOn_=true,worldSnapshotPending_=false,caseSnapshotPending_=false;

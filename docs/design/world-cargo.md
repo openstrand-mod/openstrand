@@ -126,7 +126,7 @@ authority). So the ledger names **the MULE's loot round**: `m<locator uuid>.<k>`
 - Every other game deletes its own item of that MULE's round `k`, wherever it is (on the MULE, on the ground), and
   until the restock time keeps the MULE without cargo: delete after its init (first), or return 0 from `0x2c47290`
   for that carrier (second; the game treats it as "no cargo" and sets no flag).
-- One item for the group: the MULE's authority reports an untouched carried roll with `fix`, fixing that round's
+- One item for the group: the MULE's authority reports an untouched carried roll (its single carried category 4 record; never category 5, 16 or a second record) with `fix`, fixing that round's
   item hash and amount without claiming it. The first writer wins. Other games request replacement when their
   carried roll has a different item hash; a claimed round always follows keep-out instead. The replacement uses the
   game's own MULE fill call; see [Untouched MULE item agreement](#untouched-mule-item-agreement) for what the live
@@ -193,7 +193,7 @@ ordinary restock wait; the next open round can choose a new item. The fix never 
 
 With `case_ledger` and `share_world_cargo` enabled, the mod reports only category 4/5 records still carried by their
 MULE, and only in that MULE's authority game (`Local.muleAuthority`). It waits for the first feed and for `hello`
-reconciliation. A fixed different hash requests `ReplaceMule` with the local record index, handle and carrier, the
+reconciliation. A fixed different hash requests `ReplaceMule` (once per round per session, for that one category 4 record; a MULE with zero or several carried category 4 records is skipped and logged once) with the local record index, handle and carrier, the
 chosen hash and amount, and the friendly category. Equal hashes, detached loot and category 16 records are left
 alone. A fix reply, including a competing writer's 409, updates the local round metadata. Failed reports retry;
 replacement attempts are spaced by the existing ledger retry interval. Claimed or spent rounds always keep out their

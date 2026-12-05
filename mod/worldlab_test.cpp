@@ -215,7 +215,7 @@ static void muleCensus(){
     Memory mem;auto cmd=parse("wcargo mule near 30 t","t");CHECK(cmd&&cmd->verb==Command::Verb::Mule&&cmd->radius==30);
     CHECK(parse("wcargo mule t","t")&&!parse("wcargo mule near -1 t","t")&&!parse("wcargo mule near 5 wrong","t"));
     mod::mulecargo::Mule mule;mule.actor.uuid[0]=0x12;mule.actor.position={10,0,0};mule.carrier=42;mule.name=0xabc;
-    mem.crate(1,77,10,0,0);mem.put(Memory::rec(1)+0x104,uint8_t(4));mem.put(Memory::rec(1)+0x80,uint8_t(8));mem.put(Memory::rec(1)+0x84,uint32_t(42));mem.put(Memory::rec(1)+0xfc,uint32_t(0xabc));
+    mem.crate(1,77,10,0,0);mem.put(Memory::rec(1)+0x21,uint8_t(2));mem.put(Memory::rec(1)+0x104,uint8_t(4));mem.put(Memory::rec(1)+0x80,uint8_t(8));mem.put(Memory::rec(1)+0x84,uint32_t(42));mem.put(Memory::rec(1)+0xfc,uint32_t(0xabc));
     mem.crate(2,88,11,0,0);mem.put(Memory::rec(2)+0x104,uint8_t(16));
     mules(mem.s,Memory::Manager,Memory::Vtable,*cmd,std::array<double,3>{0,0,0},{mule},mem.log());
     std::string text;for(auto& l:mem.lines)text+=l;CHECK(has(text,"uuid=12000000000000000000000000000000")&&has(text,"id=0x2a")&&has(text,"cat=4")&&has(text,"fc=0xabc")&&has(text,"cat=16"));
