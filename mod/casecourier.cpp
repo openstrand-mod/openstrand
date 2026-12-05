@@ -32,7 +32,7 @@ void Courier::readNow(){
 std::vector<Answered> Courier::answers(){std::lock_guard<std::mutex> g(lock_);std::vector<Answered> out;out.swap(answered_);return out;}
 std::vector<FeedRead> Courier::feeds(){std::lock_guard<std::mutex> g(lock_);std::vector<FeedRead> out;out.swap(feeds_);return out;}
 void Courier::run(){
-    unsigned failures=0;std::string since;int64_t readArea=-1;
+    unsigned failures=0;std::string since;int64_t readArea=-1;double readX=0,readZ=0;
     auto next=std::chrono::steady_clock::now(),lastRead=next-std::chrono::milliseconds(ReadNowGapMs);
     std::unique_lock<std::mutex> g(lock_);
     while(!stop_){
@@ -55,6 +55,13 @@ void Courier::run(){
             poked_=false;const int64_t area=area_;const double x=x_,z=z_;
             g.unlock();
             if(area!=readArea){since.clear();readArea=area;}   // another area: read it whole
+            // Far from the centre of the last whole read: read it whole again. The feed sends a change outside the radius as
+            // `removed` and never again, so a case that changed while this porter was far (a friend's hand-in at the
+            // destination he is walking to, a case set down there) would stay unknown when he gets there (live st9:
+            // the host reached Port Knot City with no arrived copies of the units his friends had delivered).
+#ifndef MUTANT_CASECOURIER_RECENTRE_NONE
+            if(since.empty()||std::hypot(x-readX,z-readZ)>RecentreDistance){since.clear();readX=x;readZ=z;}
+#endif
             std::ostringstream query;query.precision(9);
             query<<"?since="<<(since.empty()?"0":since)<<"&area="<<area<<"&x="<<x<<"&z="<<z<<"&r="<<FeedRadius;
             Result r;try{r=get_(query.str());}catch(const std::exception&){r=Result{};}

@@ -61,6 +61,21 @@ static void requestsFirst(){
     CHECK(until([&]{return c.read()==2&&c.sent()==1;},1500));
     std::lock_guard<std::mutex> g(m);CHECK(order.size()==3&&order[1]=="post"&&order[2]=="get");
 }
+// Moving far within one area reads the feed whole again (since=0) from the new place; small moves keep the cursor.
+static void farMoveReadsWhole(){
+    std::vector<std::string> qs;std::mutex m;
+    Courier c([&](const std::string& q){std::lock_guard<std::mutex> g(m);qs.push_back(q);return Result{200,Feed3000};},
+              [](const std::string&){return Result{200,"{}"};},[](const std::string&){});
+    c.place(100,1441,709);CHECK(until([&]{return c.read()==1;},1000));
+    c.place(100,1500,760);c.readNow();CHECK(until([&]{return c.read()==2;},1000));       // 78 m: the cursor stays
+    c.place(100,-1986,-477);c.readNow();CHECK(until([&]{return c.read()==3;},1000));     // 3.4 km: whole again
+    c.place(100,-1900,-470);c.readNow();CHECK(until([&]{return c.read()==4;},1000));     // 86 m from the new centre
+    std::lock_guard<std::mutex> g(m);CHECK(qs.size()==4);
+    CHECK(qs[0].rfind("?since=0&",0)==0);
+    CHECK(qs[1].rfind("?since=v1&",0)==0);
+    CHECK(qs[2].rfind("?since=0&",0)==0&&qs[2].find("x=-1986")!=std::string::npos);
+    CHECK(qs[3].rfind("?since=v1&",0)==0);
+}
 static void policyOff(){
     Courier c([](const std::string&){return Result{403,"{}"};},[](const std::string&){return Result{};},[](const std::string&){});
     c.place(1,0,0);std::vector<FeedRead> feeds;
@@ -68,7 +83,7 @@ static void policyOff(){
     CHECK(feeds.size()==1&&feeds[0].status==403&&feeds[0].feed.read&&!feeds[0].feed.on&&!feeds[0].feed.worldOn);
 }
 int main(){policyOff();
-    pokeReadsAtOnce();pokesAreSpaced();neverBlocks();requestsFirst();
+    pokeReadsAtOnce();pokesAreSpaced();neverBlocks();requestsFirst();farMoveReadsWhole();
     if(failures)return 1;
     std::puts("casecourier tests passed");return 0;
 }

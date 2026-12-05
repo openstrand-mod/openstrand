@@ -666,7 +666,7 @@ caseledger-test: build/caseledger-test
 .PHONY: caseledger-test
 # The case ledger's courier (casecourier.h): readNow, the poke's read at once.
 CASECOURIER_SRC = casecourier_test.cpp casecourier.cpp caseledger.cpp worldpost.cpp discovery.cpp
-CASECOURIER_MUTANTS = CASECOURIER_READNOW_NOOP CASECOURIER_READNOW_BLOCKS CASECOURIER_OFF_IGNORED
+CASECOURIER_MUTANTS = CASECOURIER_READNOW_NOOP CASECOURIER_READNOW_BLOCKS CASECOURIER_OFF_IGNORED CASECOURIER_RECENTRE_NONE
 build/casecourier-test: $(CASECOURIER_SRC) casecourier.h caseledger.h mulecargo.h cargo.h worldpost.h ../world/json.h | build
 	$(CXX) $(FLAGS) -pthread $(CASECOURIER_SRC) -o $@
 casecourier-test: build/casecourier-test

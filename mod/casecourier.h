@@ -16,6 +16,7 @@
 namespace mod::caseledger {
 constexpr uint64_t FailWaitMs=10000,WaitMaxMs=60000;
 constexpr double FeedRadius=1500;
+constexpr double RecentreDistance=500;   // moved this far (wire x/z) from the last whole read's centre: read whole again
 constexpr uint64_t ReadNowGapMs=100;   // the least time between two reads that readNow() asked for
 struct Result { int status=0; std::string body; };
 struct Answered { uint64_t tag=0; int status=0; std::string body; };

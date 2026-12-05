@@ -291,7 +291,10 @@ Requires `X-Coop-Token` and the rule `cargo`. JSON as the other `/coop` endpoint
 - `GET` `.../coop/cases?since=V&area=N&x=X&z=Z&r=R` -> `{"format":1,"on","me","version","full","more","wait_ms","cases":[...],"removed":[...]}`:
   the cases changed since `V` within `R` metres (default 1500, at most 3000) of the point in that area, plus every case
   `porter`, `vehicle`, `cart` or `shelf` of the caller wherever it is. Long-poll (`wait_ms` 500 while a lease or
-  give involves the caller, else 3000).
+  give involves the caller, else 3000). A change outside the radius reaches a reader only as `removed`, so the mod reads
+  the feed whole again (`since=0`) whenever its porter is more than 500 m from the centre of its last whole read, as it
+  does in another area: a unit a friend delivered, or a case set down, while he was far is there when he arrives. What a
+  whole read does not list is dropped only after its last page (`more` false).
 - `/coop/cargo` was removed in v0.3.5 (404). `/coop/handover` answers as before.
 
 ## What becomes of today's features
