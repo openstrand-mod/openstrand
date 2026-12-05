@@ -759,6 +759,19 @@ static void storyDeliver(){
     Game h("ann");h.missions[M];boot(h);unitRec(h,0,2,100,100,20);o=h.tick();h.core.reply(unitMake(o,0)->tag,200,okOf(uj(0,"porter","ann",0,0,0)),h.now);h.tick();
     h.rs.pop_back();h.missions.erase(M);h.completed.insert(M);o=h.tick();const Request* hd=find(o,Op::Deliver);CHECK(hd&&hd->id==uid(0)&&!find(o,Op::Gone)&&!find(o,Op::Lose));
     h.core.reply(hd->tag,200,okOf(uj(0,"delivered","",0,0,0,"ann",9)),h.now);CHECK(h.collect(9000).empty());
+    // The last hand-in while the ledger is not ticking (live st11: the terminal menu, the order's scenes and the private room
+    // gate it), then a load: the first ticks after it see the order completed and the units gone. They are delivered; never
+    // made again at his feet (put), never lost or gone.
+    {Game L("ann");L.missions[M];boot(L);unitRec(L,0,2,100,100,20);unitRec(L,3,2,100,100,20);o=L.tick();
+     L.core.reply(unitMake(o,0)->tag,200,okOf(uj(0,"porter","ann",0,0,0)),L.now);L.core.reply(unitMake(o,3)->tag,200,okOf(uj(3,"porter","ann",0,0,0)),L.now);L.tick();
+     L.rs.pop_back();L.rs.pop_back();L.missions.erase(M);L.completed.insert(M);L.loads=1;L.now+=600000;
+     std::vector<Request> all;auto tickAll=[&](int n){for(int i=0;i<n;++i){auto q=L.tick();for(auto& r:q.requests){all.push_back(r);
+         if(r.op==Op::Hello)L.core.reply(r.tag,200,noAnswers(),L.now);
+         else if(r.op==Op::Deliver)L.core.reply(r.tag,200,okOf(uj(r.id==uid(0)?0:3,"delivered","",0,0,0,"ann",9)),L.now);}}};
+     tickAll(60);
+     int delivers=0,bad=0;for(auto& r:all){if(r.op==Op::Deliver)++delivers;if(r.op==Op::Put||r.op==Op::Gone||r.op==Op::Lose)++bad;}
+     CHECK(delivers==2&&bad==0);
+     int made=0;for(auto& a:L.actions)if(a.kind==Action::Create||a.kind==Action::AddToPorter)++made;CHECK(made==0);}
     // Left without completing (abandoned, failed): nothing is said about its units.
     Game k("ann");k.missions[M];boot(k);unitRec(k,0,2,100,100,20);o=k.tick();k.core.reply(unitMake(o,0)->tag,200,okOf(uj(0,"porter","ann",0,0,0)),k.now);k.tick();
     k.rs.pop_back();k.missions.erase(M);CHECK(k.collect(9000).empty());
