@@ -126,6 +126,8 @@ std::function<void(uint32_t)> nativeCargoGive(discovery::Sampler&);
 std::function<void(uint32_t)> nativeCargoDelete(discovery::Sampler&);
 // MULE item replacement on the game thread (mulecargo::replace over the game's lookup 33c8ce0, delete 2ca00d0 and MULE fill 2c47290).
 // Binds on first use; a signature mismatch is logged once and the local record is kept. Takes the cargo manager's slot and vtable.
+// Each game-thread tick after a MULE replacement: finds the new record by its handle (a few ticks at most) and writes the ledger's amount at +0x100.
+void nativeMuleAmountTick(discovery::Sampler&,uint64_t managerSlot,uint64_t managerVtable,const std::function<void(const char*)>& note);
 bool nativeMuleCargoReplace(discovery::Sampler&,uint64_t managerSlot,uint64_t managerVtable,const mulecargo::Replacement&,const std::function<void(const char*)>& note);
 // DSBaggage2 record (+0x38 place, +0x50 rotation) moved and its entity told (MsgDSBaggage2SetWorldTransform): 2cb2e00(record, transform, 1).
 std::function<void(uint64_t,const Transform&)> nativeCargoPlace(discovery::Sampler&);

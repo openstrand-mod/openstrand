@@ -181,7 +181,7 @@ position (150 m for the custodian, 15 m for anyone else near the MULE), never at
 
 ### Untouched MULE item agreement
 
-Status: In development (2026-12-05). The server protocol, the mod decisions and the native replacement are implemented; the replacement awaits its live check.
+Status: In development (2026-12-05). The server protocol, the mod decisions, the native replacement and the amount write are implemented; the replacement and the amount await their live check.
 
 `POST /coop/cases` accepts `{"op":"fix","id":"m<uuid>.<round>","item":123,"amount":125.5}`. Here `item` is the
 catalogue name hash (`Record.hash`, the `hash` of a case's `make`), not a case's numeric `item` type. It must be a
@@ -209,8 +209,12 @@ item up by hash (`0x33c8ce0`; it must carry that name hash and no mission), find
 at `+0xe58`) and the local record (index still holding the handle); only then delete the record (`0x2ca00d0(manager,
 record)`, as the game's own restock does) and call `0x2c47290(carrier, item, slot type, friendly)`, which queues the
 item and returns a non-zero handle. The slot type is 3 for an item whose `+0x3e` is 0, else 0x18. The call sets no
-amount: the new record carries the item's default, and the log says so. The decision code is tested through a fake
-native interface, including that a missing item, carrier or record deletes nothing.
+amount: the new record first carries the item's default. The returned handle arms a short watch: on each following
+tick (at most 8) the record is found by that handle; only if its item hash, category (4) and carrier are those just created,
+and the ledger's amount is finite, above 0 and different from the record's, the f32 at record `+0x100` is written (never the
+catalogue's `item+0x48`) on the game thread and read back. No game setter exists after creation. A record that does not
+show in time, or does not match, is left alone and logged. The decision code is tested through fake native interfaces,
+including that a missing item, carrier or record deletes nothing and that nothing is written to an unvalidated record.
 
 Still to confirm live (a MULE at a camp, two games):
 
@@ -221,7 +225,7 @@ Still to confirm live (a MULE at a camp, two games):
   UI and the save; the cargo quota (category 4) is not full (a full quota gives no cargo).
 - The catalogue lookup is safe once a save is loaded and the item pointer stays valid across loads.
 - A friendly MULE's extra delivery item is not disturbed. Dropping the MULE and saving/loading keeps the chosen item.
-- The ledger's amount: set the new record's amount afterwards if it differs from the item default.
+- The ledger's amount (now applied by the watch above; the live check is pending): the `MULECARGO fix amount set ...` line shows the written value read back, and the cargo menu shows that amount on the MULE's item in both games.
 
 ## Generated lost cargo
 

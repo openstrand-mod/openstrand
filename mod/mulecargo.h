@@ -3,6 +3,8 @@
 #include "cargo.h"
 #include "enemies.h"
 #include <functional>
+#include <optional>
+#include <vector>
 #include <string>
 namespace mod::mulecargo {
 enum class FixAction { None, Report, Replace };
@@ -45,9 +47,30 @@ struct Native {
     std::function<uint8_t(uint64_t)> slotType;                    // the carrier slot type the item belongs in
     std::function<void(uint64_t)> erase;                          // delete that record (0x2ca00d0)
     std::function<uint64_t(uint64_t,uint64_t,uint8_t,bool)> create;   // (carrier, item, slot type, friendly) -> handle, 0 = nothing queued
+    std::function<void(const Replacement&,uint64_t)> created;     // optional: called with the non-zero handle, so the ledger's amount can follow
 };
 // True when the item was queued on the MULE. Nothing is deleted unless the item, carrier and record were all found first.
 bool replace(const Replacement&,const Native&,const std::function<void(const char*)>& note);
+// The ledger's amount for a record the creator just made. The creator sets no amount (the record carries the item's default), so
+// once the new record shows in the cargo manager it is checked against the round and, only then, the f32 at +0x100 is written.
+constexpr unsigned AmountTicks=8;   // how many ticks the new record may take to show up; then the write is given up
+struct AmountWatch {
+    std::string id;uint64_t handle=0;uint32_t hash=0,carrier=0;uint8_t type=4;float amount=0;unsigned ticksLeft=AmountTicks;
+};
+struct AmountSeen {   // the record found under the handle
+    uint32_t index=0;uint64_t handle=0;uint32_t hash=0,carrier=0;uint8_t type=0;float amount=0;
+};
+enum class AmountStep { Wait, Write, Equal, NoAmount, Mismatch, GiveUp };
+// One tick of the watch. Write only for a seen record whose handle, item hash, category and carrier are the ones created, and
+// only when the ledger amount is usable (finite, > 0, <= 1e6) and differs from the record's. Wait counts down to GiveUp.
+AmountStep amountStep(AmountWatch&,const AmountSeen*);
+std::string amountLine(const AmountWatch&,AmountStep,const AmountSeen*);
+struct AmountNative {
+    std::function<std::optional<AmountSeen>(uint64_t)> find;    // the record that holds this handle now
+    std::function<bool(const AmountSeen&,float,float*)> write;  // validated write on the game thread; the value read back
+};
+// Runs one tick over all watches; a watch that is settled or given up is removed. Logs one line per outcome.
+void amountTick(std::vector<AmountWatch>&,const AmountNative&,const std::function<void(const char*)>& note);
 struct Mule {
     enemies::Mule actor;
     uint32_t carrier=0x1fffff,name=0;

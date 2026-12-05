@@ -804,6 +804,33 @@ std::function<void(uint32_t)> nativeCargoDelete(discovery::Sampler& s){
     return [erase](uint32_t id){erase(id);};
 #endif
 }
+static std::vector<mulecargo::AmountWatch>& muleAmountWatches(){static std::vector<mulecargo::AmountWatch> w;return w;}
+void nativeMuleAmountTick(discovery::Sampler& s,uint64_t managerSlot,uint64_t managerVtable,const std::function<void(const char*)>& note){
+    auto& watches=muleAmountWatches();
+    if(watches.empty())return;
+#ifndef _WIN32
+    (void)s;(void)managerSlot;(void)managerVtable;(void)note;watches.clear();
+#else
+    // The creator 0x2c47290 sets no amount; the fill 0x2c843a0 wrote the item's default at record +0x100 (f32). No game setter exists, so the
+    // value is written in place, on the game thread, only into the record that still has the created handle, item hash, category and carrier.
+    auto manager=[&]()->uint64_t{uint64_t m=0,v=0;return managerSlot&&s.read(managerSlot,&m,8)&&m&&s.read(m,&v,8)&&v==managerVtable?m:0;};
+    mulecargo::AmountNative n;
+    n.find=[&](uint64_t handle)->std::optional<mulecargo::AmountSeen>{
+        const auto m=manager();if(!m||!handle)return std::nullopt;
+        for(auto& r:cargo::readRecords(s,m,managerVtable,cargo::MaxRecords))if(r.slot==handle){
+            mulecargo::AmountSeen seen;seen.index=r.index;seen.handle=r.slot;seen.hash=r.hash;seen.carrier=r.carrierId;seen.type=r.type;seen.amount=r.amount;return seen;}
+        return std::nullopt;};
+    n.write=[&](const mulecargo::AmountSeen& seen,float value,float* back)->bool{
+        const auto m=manager();uint64_t handle=0,item=0;uint32_t hash=0,carrier=0;uint8_t type=0;
+        if(!m||seen.index>=cargo::MaxRecords||!std::isfinite(value)||value<=0||value>1e6f||
+           !cargo::readRecordField(s,m,seen.index,0x18,&handle,8)||handle!=seen.handle||!cargo::readRecordField(s,m,seen.index,0x28,&item,8)||!item||
+           !cargo::readRecordField(s,m,seen.index,0xc8,&hash,4)||hash!=seen.hash||!cargo::readRecordField(s,m,seen.index,0x104,&type,1)||type!=seen.type||
+           !cargo::readRecordField(s,m,seen.index,0x84,&carrier,4)||carrier!=seen.carrier)return false;
+        std::memcpy(reinterpret_cast<void*>(m+0x20+uint64_t(0x240)*seen.index+0x100),&value,4);
+        return cargo::readRecordField(s,m,seen.index,0x100,back,4);};
+    mulecargo::amountTick(watches,n,note);
+#endif
+}
 bool nativeMuleCargoReplace(discovery::Sampler& s,uint64_t managerSlot,uint64_t managerVtable,const mulecargo::Replacement& r,const std::function<void(const char*)>& note){
 #ifndef _WIN32
     (void)s;(void)managerSlot;(void)managerVtable;(void)r;
@@ -857,6 +884,9 @@ bool nativeMuleCargoReplace(discovery::Sampler& s,uint64_t managerSlot,uint64_t 
             n.erase=[manager,erase](uint64_t record){if(const auto m=manager())erase(m,record);};
             n.create=[create](uint64_t carrier,uint64_t item,uint8_t slot,bool friendly)->uint64_t{
                 return uint64_t(create(carrier,item,slot,friendly?1:0));};
+            n.created=[](const mulecargo::Replacement& r,uint64_t handle){
+                auto& w=muleAmountWatches();if(w.size()>=8)w.erase(w.begin());   // bounded: the oldest is dropped
+                mulecargo::AmountWatch a;a.id=r.id;a.handle=handle;a.hash=r.hash;a.carrier=r.carrier;a.type=r.friendly?5:4;a.amount=r.amount;w.push_back(a);};
             bound=n;
         }catch(const std::exception& e){
             refused=true;if(note)note((std::string("MULECARGO fix replacement unavailable: ")+e.what()+"; record kept\n").c_str());return false;}

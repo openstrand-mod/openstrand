@@ -97,7 +97,59 @@ bool replace(const Replacement& r,const Native& n,const std::function<void(const
     const auto handle=n.create(carrier,item,n.slotType(item),r.friendly);
     if(!handle){say(head+"item "+std::to_string(r.oldHash)+" deleted but the game queued no "+std::to_string(r.hash)+" (quota or load gate); the game's restock will roll again");return false;}
     std::ostringstream o;o<<"MULECARGO fix replaced "<<who<<" round "<<round<<": item "<<r.oldHash<<" -> "<<r.hash<<" (handle 0x"<<std::hex<<handle<<std::dec
-        <<"); amount is the item's default, the ledger's "<<r.amount<<" is not applied";
-    say(o.str());return true;
+        <<"); the ledger's amount "<<r.amount<<" follows once the new record shows";
+    say(o.str());
+#ifndef MUTANT_MULECARGO_AMOUNT_NOT_ARMED
+    if(n.created)n.created(r,handle);
+#endif
+    return true;
+}
+AmountStep amountStep(AmountWatch& w,const AmountSeen* s){
+#ifndef MUTANT_MULECARGO_AMOUNT_UNKNOWN
+    if(!std::isfinite(w.amount)||w.amount<=0||w.amount>1e6f)return AmountStep::NoAmount;
+#endif
+    if(!s||!w.handle||s->handle!=w.handle){
+        if(w.ticksLeft>0)--w.ticksLeft;
+#ifndef MUTANT_MULECARGO_AMOUNT_UNBOUNDED
+        return w.ticksLeft?AmountStep::Wait:AmountStep::GiveUp;
+#else
+        return AmountStep::Wait;
+#endif
+    }
+#ifndef MUTANT_MULECARGO_AMOUNT_UNVALIDATED
+    if(s->hash!=w.hash||s->type!=w.type||s->carrier!=w.carrier)return AmountStep::Mismatch;
+#endif
+#ifndef MUTANT_MULECARGO_AMOUNT_ALWAYS
+    if(std::fabs(s->amount-w.amount)<1e-3f)return AmountStep::Equal;
+#endif
+    return AmountStep::Write;
+}
+std::string amountLine(const AmountWatch& w,AmountStep step,const AmountSeen* s){
+    const auto dot=w.id.find('.');
+    const std::string who=w.id.size()>1&&dot!=std::string::npos?w.id.substr(1,dot-1):w.id,round=dot!=std::string::npos?w.id.substr(dot+1):"?";
+    std::ostringstream o;o<<"MULECARGO fix amount "<<who<<" round "<<round<<": ";
+    switch(step){
+    case AmountStep::Equal:o<<"record already holds "<<w.amount<<"; left alone";break;
+    case AmountStep::NoAmount:o<<"the ledger gave no usable amount ("<<w.amount<<"); the item's default stays";break;
+    case AmountStep::Mismatch:o<<"the record under handle 0x"<<std::hex<<w.handle<<std::dec<<" is not the one created (item "<<(s?s->hash:0)<<" want "<<w.hash
+        <<", category "<<(s?unsigned(s->type):0u)<<" want "<<unsigned(w.type)<<", carrier "<<(s?s->carrier:0u)<<" want "<<w.carrier<<"); nothing written";break;
+    case AmountStep::GiveUp:o<<"no record under handle 0x"<<std::hex<<w.handle<<std::dec<<" after "<<AmountTicks<<" ticks; nothing written, the item's default stays";break;
+    default:break;}
+    return o.str();
+}
+void amountTick(std::vector<AmountWatch>& watches,const AmountNative& n,const std::function<void(const char*)>& note){
+    auto say=[&](const std::string& t){if(note)note((t+"\n").c_str());};
+    for(auto it=watches.begin();it!=watches.end();){
+        std::optional<AmountSeen> seen;if(n.find)seen=n.find(it->handle);
+        const auto step=amountStep(*it,seen?&*seen:nullptr);
+        if(step==AmountStep::Wait){++it;continue;}
+        if(step==AmountStep::Write){
+            float back=0;const bool ok=n.write&&n.write(*seen,it->amount,&back);
+            std::ostringstream o;o<<"MULECARGO fix amount set "<<it->id<<": record "<<seen->index<<" "<<seen->amount<<" -> ";
+            if(ok&&std::fabs(back-it->amount)<1e-3f)o<<back<<" (read back, handle 0x"<<std::hex<<it->handle<<std::dec<<")";
+            else o<<it->amount<<" not confirmed ("<<(ok?"read back "+std::to_string(back):std::string("write refused"))<<"); the item's default may stay";
+            say(o.str());
+        }else say(amountLine(*it,step,seen?&*seen:nullptr));
+        it=watches.erase(it);}
 }
 }
