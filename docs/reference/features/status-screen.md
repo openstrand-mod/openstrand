@@ -32,8 +32,9 @@ box "Mod status screen" under Group settings; it writes `"status_screen":false` 
   gives the rows to a `hudtext::Panel` made beside the story panels; one HUD tap serves all. `tickHealth` (`mod_runtime_cases.cpp`) sets
   what is asked for and each feature's "now" text once a second and passes the notices to the game's notice line.
 - Features report where they refuse or fail: `health.unavailable(key,why)` next to the log line, `health.fail(key,what)` for a failed action.
-  Wired so far: case ledger, order cargo creator, shared world cargo and its creation veto, MULE cargo, story panel and cards, case markers
-  (through their parent), the status screen itself. The log lines are unchanged; the player-facing reason says what does not happen and what
+  About 50 group-play features are declared with their group and parent (Server, Players, Map, Cargo, World, Story, Enemies), and their
+  start-up refusals report through `health.refuse(key,why)` (unavailable even when start-up switched the key off). Lab and Strandbox verbs,
+  the debug menu and test tools are not listed. The log lines are unchanged; the player-facing reason says what does not happen and what
   still works.
 - The status document has a `status_screen` object (`open`, `page`, `pages`, `rows`) and a `health` object
   (`{"problems":N,"features":{"<key>":{"state","reason","since","failures","now"}}}`).

@@ -1767,6 +1767,7 @@ struct Runtime final:ds::Transport {
     struct CaseRepeat {uint64_t start=0;unsigned count=0;bool told=false;};
     std::map<std::string,CaseRepeat> caseRepeats;                      // actions repeating for one case (log only)
     void caseRepeated(const char* what,const std::string& id,uint64_t now);   // counts an action; says when it repeats for the same case
+    std::map<std::string,uint32_t> caseRefusals;   // refused creations per case id: logged at the 1st, 2nd, 4th, 8th... (a refusal repeats every planner pass)
     struct CaseCounts {uint64_t sent=0,fed=0,created=0,added=0,deleted=0,unapplied=0,notices=0,failed=0,vetoes=0,moves=0,setlife=0,setamount=0,arrived=0;} caseCount;
     std::function<std::vector<mod::cargo::Record>(bool)> caseRecords;
     std::function<void(uint32_t,const std::array<double,3>&)> caseMake;     // CreateBaggage(hash, game axes)

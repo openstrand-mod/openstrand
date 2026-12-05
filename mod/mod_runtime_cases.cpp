@@ -380,14 +380,14 @@ namespace mod_runtime {
                 if(!mod::puppet::nativeMuleCargoReplace(*sampler,cargoManagerSlot,cargoManagerVtable,r,[this](const char* s){note(s);}))health.fail("mule_cargo","a MULE's cargo could not be replaced",mod::nowMs());break;}
             case Action::Create:{
                 const auto at=a.atFeet?swapAxes(in.porter):swapAxes(a.at);
-                if(a.unit>=0){if(!caseMakeUnit||!caseMakeUnit(a,at)){++caseCount.failed;health.fail("order_cargo","the game refused to make a friend's case",mod::nowMs());note(("CASES create "+a.id+" refused by the game's order cargo creator\n").c_str());break;}}
+                if(a.unit>=0){if(!caseMakeUnit||!caseMakeUnit(a,at)){++caseCount.failed;health.fail("order_cargo","the game refused to make a friend's case",mod::nowMs());{const auto n=++caseRefusals[a.id];if(!(n&(n-1)))note(("CASES create "+a.id+" refused by the game's order cargo creator"+(n>1?" ("+std::to_string(n)+" times)":"")+"\n").c_str());}break;}}
                 else caseMake(a.hash,at);
                 ++caseCount.created;
                 o<<"CASES create "<<a.id<<" item "<<a.hash<<" at "<<at[0]<<","<<at[1]<<","<<at[2]<<(a.atFeet?" (his feet)":"")<<(a.unit>=0?" (unit of its order)":"")<<"\n";note(o.str().c_str());break;}
             case Action::Arrive:{
                 const auto at=swapAxes(a.at);
 #ifndef MOD_MUTANT_CASES_WIRE_NO_ARRIVE
-                if(!caseMakeUnit||!caseMakeUnit(a,at)){++caseCount.failed;health.fail("order_cargo","the game refused to make a friend's case",mod::nowMs());note(("CASES arrive "+a.id+" refused by the game's order cargo creator\n").c_str());break;}
+                if(!caseMakeUnit||!caseMakeUnit(a,at)){++caseCount.failed;health.fail("order_cargo","the game refused to make a friend's case",mod::nowMs());{const auto n=++caseRefusals[a.id];if(!(n&(n-1)))note(("CASES arrive "+a.id+" refused by the game's order cargo creator"+(n>1?" ("+std::to_string(n)+" times)":"")+"\n").c_str());}break;}
 #endif
                 ++caseCount.arrived;
                 o<<"CASES arrive "<<a.id<<" at "<<at[0]<<","<<at[1]<<","<<at[2]<<": the group delivered it, this game's copy waits at the destination\n";note(o.str().c_str());break;}
