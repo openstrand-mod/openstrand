@@ -59,7 +59,11 @@ static void parsing(){
     CHECK(parse("wcargo counter t1",t)&&parse("wcargo counter t1",t)->verb==Command::Verb::Counter);
     c=parse(std::string("wcargo tag 7 ")+G1+" t1",t);CHECK(c&&c->verb==Command::Verb::Tag&&c->index==7);
     c=parse("wcargo untag 7 t1",t);CHECK(c&&c->verb==Command::Verb::Untag&&c->index==7);
-    for(const char* bad:{"wcargo census guid t2","wcargo census guid","wcargo census t1","wcargo census all t1","wcargo census guid near t1",
+    c=parse(std::string("wcargo gather ")+G1+" 7 t1",t);CHECK(c&&c->verb==Command::Verb::Gather&&c->index==7&&c->guid[0]==0x01&&c->guid[15]==0xef);
+    for(const char* bad:{"wcargo gather 0123456789abcdef0123456789abcdef 7 t2","wcargo gather 0123456789abcdef0123456789abcdef 7","wcargo gather 0123456789abcdef0123456789abcdef t1",
+        "wcargo gather 0123456789abcdef0123456789abcdef 7832 t1","wcargo gather 0123456789abcdef0123456789abcdef -1 t1","wcargo gather 0123456789abcdef0123456789abcdef 7 8 t1",
+        "wcargo gather 00000000000000000000000000000000 7 t1","wcargo gather 0123 7 t1","wcargo gather zz23456789abcdef0123456789abcdef 7 t1","wcargo gather 7 t1",
+        "wcargo census guid t2","wcargo census guid","wcargo census t1","wcargo census all t1","wcargo census guid near t1",
         "wcargo census guid near -1 t1","wcargo census guid near nan t1","wcargo census guid at 5 1 2 t1","wcargo census guid near 5 extra t1",
         "wcargo census find 0123 t1","wcargo census find zz23456789abcdef0123456789abcdef t1","wcargo gen none t1","wcargo gen all extra t1",
         "wcargo counter 1 t1","wcargo tag 7 t1","wcargo tag 7832 0123456789abcdef0123456789abcdef t1","wcargo tag -1 0123456789abcdef0123456789abcdef t1",
@@ -245,8 +249,37 @@ static void postsCensus(){
     m.lines.clear();posts(m.s,0,Memory::Vtable,*parse("wcargo posts t",std::string("t")),std::nullopt,m.log());
     CHECK(m.lines.size()==1&&has(m.lines[0],"unavailable"));
 }
+// C8: the verb's checks and its log, against a fake take call. The native itself is the game's (mod_runtime_worldlab.cpp).
+static void gathering(){
+    Memory m;mod::mulecargo::Mule mule;mule.actor.address=Memory::Base+0x5000;mule.actor.uuid=*rp::parseGuid(G1);mule.actor.state=1;mule.actor.flags=0;
+    m.put(mule.actor.address+0xea4,uint32_t(0x10));
+    const auto cmd=*parse(std::string("wcargo gather ")+G1+" 3 t",std::string("t"));
+    m.crate(3,77,10,0,0);m.put(Memory::rec(3)+0x104,uint8_t(4));
+    uint64_t gotActor=0,gotRecord=0;unsigned calls=0;
+    const Take ok=[&](uint64_t a,uint64_t r)->std::optional<bool>{++calls;gotActor=a;gotRecord=r;
+        m.put(r+0x21,uint8_t(2));m.put(r+0x80,uint8_t(8));m.put(r+0x84,uint32_t(0x2049));m.put(a+0xea4,uint32_t(0x12));return true;};
+    auto run=[&](const Take& t,const std::vector<mod::mulecargo::Mule>& ms){m.lines.clear();gather(m.s,Memory::Manager,Memory::Vtable,cmd,ms,t,m.log());std::string all;for(auto& l:m.lines)all+=l;return all;};
+    auto text=run(ok,{mule});
+    CHECK(calls==1&&gotActor==mule.actor.address&&gotRecord==Memory::rec(3)&&m.lines.size()==2);
+    CHECK(has(text,"before:")&&has(text,"loc=1 carrier=0")&&has(text,"after:")&&has(text,"loc=2 carrier=8 cid=0x2049")&&has(text,"mule_flags=0x10")&&has(text,"mule_flags=0x12")&&has(text,"result=on the MULE"));
+    // The record now rides a MULE (location 2): refused, the native is not called again.
+    calls=0;text=run(ok,{mule});CHECK(calls==0&&has(text,"refused: not lying in the world (location 2")&&m.lines.size()==1);
+    // A record that is not in use, an unknown or downed MULE, a bad manager and an unavailable native: refused, nothing called.
+    m.put(Memory::rec(3)+0x21,uint8_t(1));
+    auto other=mule;other.actor.uuid=*rp::parseGuid(G2);
+    calls=0;CHECK(has(run(ok,{other}),"no live MULE has that locator UUID")&&has(run(ok,{}),"no live MULE"));
+    auto down=mule;down.actor.state=4;down.actor.flags=0;CHECK(has(run(ok,{down}),"the MULE is not standing")&&calls==0);
+    {auto far=*parse(std::string("wcargo gather ")+G1+" 5 t",std::string("t"));m.lines.clear();gather(m.s,Memory::Manager,Memory::Vtable,far,{mule},ok,m.log());CHECK(m.lines.size()==1&&has(m.end(),"the record is not in use")&&calls==0);}
+    CHECK(has(run(nullptr,{mule}),"the game's take call is unavailable"));
+    CHECK(has(run([](uint64_t,uint64_t)->std::optional<bool>{return std::nullopt;},{mule}),"the game's take call is unavailable"));
+    // The native answers false and nothing moves: said plainly.
+    text=run([](uint64_t,uint64_t)->std::optional<bool>{return false;},{mule});CHECK(has(text,"native=false")&&has(text,"result=not taken"));
+    // The native answers true but the record did not move: not reported as taken.
+    text=run([](uint64_t,uint64_t)->std::optional<bool>{return true;},{mule});CHECK(has(text,"native said true but the record is not on a MULE carrier"));
+    Memory n;n.put(Memory::Manager,uint64_t(0));calls=0;m.lines.clear();gather(n.s,Memory::Manager,Memory::Vtable,cmd,{mule},ok,n.log());CHECK(has(n.end(),"cargo manager unreadable")&&calls==0);
+}
 int main(){
-    muleCensus();postsCensus();parsing();recDump();census();censusRefusals();generatorsAndCounter();tagging();
+    muleCensus();postsCensus();parsing();recDump();census();censusRefusals();generatorsAndCounter();tagging();gathering();
     if(failures){std::fprintf(stderr,"%u worldlab oracle failures\n",failures);return 1;}
     std::puts("worldlab tests passed");return 0;
 }

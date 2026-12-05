@@ -1164,7 +1164,7 @@ struct Runtime final:ds::Transport {
     void runBtProbe(const mod::btprobe::Command&,bool gameContext);
     // `wcargo ...` (worldlab.h; lab, game thread): the shared world cargo readers and the W4 tag write.
     mod::worldlab::Tagger worldTagger;
-    void runWorldLab(const mod::worldlab::Command&);
+    void runWorldLab(const mod::worldlab::Command&,bool gameContext);
     void tickBtProbe(bool gameContext);
     void btProbeFrame();
     // `prompt ...` (promptlab.h; lab, game thread): records in the game's own action-icon list, so the game's prompt shows over a

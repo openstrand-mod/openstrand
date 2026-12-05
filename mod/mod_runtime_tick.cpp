@@ -416,7 +416,7 @@ namespace mod_runtime {
                         uint32_t own=0;int64_t itemHash=item&&sampler->read(item+0x34,&own,4)?int64_t(own):-1;
                         note(mod::recprobe::dump(rec,rp->index,itemAmount,itemHash).c_str());}
                 }
-                if(const auto wc=mod::worldlab::parse(text,mod::runStamp()))runWorldLab(*wc);   // lab: shared world cargo readers (worldlab.h)
+                if(const auto wc=mod::worldlab::parse(text,mod::runStamp()))runWorldLab(*wc,gameContext);   // lab: shared world cargo readers (worldlab.h)
                 if(auto exit=mod::roomexit::parse(text,mod::runStamp()))requestRoomExit(gameContext,*exit);
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"privateroom")){replayWatch=true;
                     // Live bd4 and bd7: the exit (game-flow event 0x303767f9 sent directly) was followed by a fault in an

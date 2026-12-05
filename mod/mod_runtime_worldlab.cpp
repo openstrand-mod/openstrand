@@ -7,7 +7,7 @@ namespace mod_runtime {
 #ifndef _WIN32
 #pragma GCC visibility push(hidden)
 #endif
-    void Runtime::runWorldLab(const mod::worldlab::Command& c){
+    void Runtime::runWorldLab(const mod::worldlab::Command& c,bool gameContext){
         namespace wl=mod::worldlab;
         bool release=false;
 #ifdef COOP_RELEASE
@@ -28,6 +28,23 @@ namespace mod_runtime {
                     std::ostringstream o;o<<"WCARGO row=muleraw n="<<raw.size()<<" kept="<<ms.size()<<" uuid="<<(mod::mulecargo::uuid(m.uuid).empty()?"none":mod::mulecargo::uuid(m.uuid))<<std::hex<<" actor=0x"<<m.address<<" e58="<<(okId?"0x":"?")<<id<<" name="<<(okName?"0x":"?")<<name<<std::dec<<" at="<<m.position[0]<<","<<m.position[1]<<","<<m.position[2]<<"\n";note(o.str().c_str());++shown;}
                  if(raw.empty())note("WCARGO row=muleraw n=0 (the MULE unit list is empty)\n");}
                 wl::mules(*sampler,manager,cargoManagerVtable,c,porter,ms,log);break;}
+            case wl::Command::Verb::Gather:{
+                if(!gameContext){note("WCARGO row=gather refused: not on the game thread\n");break;}
+                const auto raw=mod::enemies::readMules(*sampler,sampler->base);const auto ms=mod::mulecargo::read(*sampler,raw);
+                // The game's take-baggage method of the MULE actor (0x2acc050, bool(actor, record)): bound only when its first bytes
+                // are the pinned image's, as the other natives are (spawners.cpp check).
+                const wl::Take take=[this](uint64_t actor,uint64_t record)->std::optional<bool>{
+#ifdef _WIN32
+                    static constexpr uint8_t want[16]={0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x48,0x83,0xec,0x50,0x48,0x8b,0x05,0xcd};
+                    uint8_t got[16]{};
+                    if(!sampler->read(sampler->base+wl::MuleTakeRva,got,sizeof got)||std::memcmp(got,want,sizeof got)!=0){
+                        note("WCARGO row=gather refused: the MULE take-baggage method 0x2acc050 differs from the pinned image\n");return std::nullopt;}
+                    return reinterpret_cast<bool(*)(uint64_t,uint64_t)>(sampler->base+wl::MuleTakeRva)(actor,record);
+#else
+                    (void)actor;(void)record;return std::nullopt;
+#endif
+                };
+                wl::gather(*sampler,manager,cargoManagerVtable,c,ms,take,log);break;}
             case wl::Command::Verb::Posts:{const auto a=anchorNow();std::optional<std::array<double,3>> porter;if(a.pose.available)porter=a.pose.position;
                 wl::posts(*sampler,manager,cargoManagerVtable,c,porter,log);break;}
             case wl::Command::Verb::Gen:wl::generators(*sampler,manager,cargoManagerVtable,c,log);break;
