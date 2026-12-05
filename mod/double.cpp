@@ -12,6 +12,7 @@
 #include <iomanip>
 #include <map>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <vector>
@@ -801,6 +802,66 @@ std::function<void(uint32_t)> nativeCargoDelete(discovery::Sampler& s){
     require(count==1,"cargo delete signature missing/ambiguous");
     using DeleteFn=void(*)(uint32_t);auto erase=reinterpret_cast<DeleteFn>(s.base+0x2cd6d40);
     return [erase](uint32_t id){erase(id);};
+#endif
+}
+bool nativeMuleCargoReplace(discovery::Sampler& s,uint64_t managerSlot,uint64_t managerVtable,const mulecargo::Replacement& r,const std::function<void(const char*)>& note){
+#ifndef _WIN32
+    (void)s;(void)managerSlot;(void)managerVtable;(void)r;
+    if(note)note("MULECARGO fix replacement needs Windows; record kept\n");
+    return false;
+#else
+    // The game's own MULE fill (research/cargo-identity-re.md; call sites 0x2aae9fd, 0x2accc9d): catalogue lookup of the item by
+    // name hash (0x33c8ce0, a thunk over the catalogue map), the restock's record delete (0x2ca00d0(manager, record)) and the
+    // creator 0x2c47290(carrier, item, slot type, friendly), which queues the item on that carrier and sets no amount.
+    // Each entry is checked once against its bytes; a mismatch is logged once and the stub behaviour (record kept) stays.
+    static std::optional<mulecargo::Native> bound;static bool refused=false;
+    if(refused)return false;
+    if(!bound){
+        try{
+            struct Fn{uint64_t rva;std::vector<uint8_t> sig;const char* name;};
+            const Fn fns[]={
+                {0x33c8ce0,{0x8b,0xd1,0x48,0x8b,0x0d,0xaf,0x50,0x84,0x04,0xe9,0x02,0x11,0x07,0x00},"catalogue lookup"},
+                {0x2ca00d0,{0x41,0x56,0x48,0x83,0xec,0x30,0x4c,0x8b,0x15,0x8b,0x48,0xf5,0x04,0x48,0x89,0x5c},"record delete"},
+                {0x2c47290,{0x4c,0x8b,0xdc,0x53,0x57,0x48,0x81,0xec,0x78,0x01,0,0,0x48,0x8b,0x05,0x8d},"MULE cargo creator"}};
+            for(auto& f:fns){
+                unsigned count=0;
+                for(auto section:s.sections)if(section.executable){
+                    std::vector<uint8_t> code(section.size);require(s.readOnce(section.address,code.data(),code.size()),"MULE cargo code unreadable");
+                    for(auto at=code.begin();(at=std::search(at,code.end(),f.sig.begin(),f.sig.end()))!=code.end();++at){
+                        ++count;if(section.address+size_t(at-code.begin())!=s.base+f.rva)throw std::runtime_error(std::string(f.name)+" signature moved/duplicated");}
+                }
+                if(count!=1)throw std::runtime_error(std::string(f.name)+" signature missing/ambiguous");
+            }
+            using LookupFn=uint64_t(*)(int);using EraseFn=void(*)(uint64_t,uint64_t);using CreateFn=int64_t(*)(uint64_t,uint64_t,int,int);
+            auto lookup=reinterpret_cast<LookupFn>(s.base+0x33c8ce0);auto erase=reinterpret_cast<EraseFn>(s.base+0x2ca00d0);auto create=reinterpret_cast<CreateFn>(s.base+0x2c47290);
+            auto* sp=&s;
+            auto manager=[sp,managerSlot,managerVtable]()->uint64_t{
+                uint64_t m=0,v=0;return managerSlot&&sp->read(managerSlot,&m,8)&&m&&sp->read(m,&v,8)&&v==managerVtable?m:0;};
+            mulecargo::Native n;
+            n.item=[sp,lookup](uint32_t hash)->uint64_t{
+                const uint64_t item=lookup(int(hash));uint32_t name=0,mission=1;
+                // The creator runs no catalogue filter: only an ordinary item (no mission) whose name is the asked hash.
+                return item&&sp->read(item+0x34,&name,4)&&name==hash&&sp->read(item+0x64,&mission,4)&&mission==0?item:0;};
+            n.carrier=[sp](const mulecargo::Replacement& r)->uint64_t{
+                const auto dot=r.id.find('.');if(r.id.size()<2||dot==std::string::npos)return 0;
+                const auto who=r.id.substr(1,dot-1);
+                for(auto& m:mulecargo::read(*sp,enemies::readMules(*sp,sp->base)))if(mulecargo::uuid(m.actor.uuid)==who){
+                    uint64_t carrier=0;return sp->read(m.actor.address+0xe58,&carrier,8)?carrier:0;}   // +0xe58 is the actor's baggage carrier pointer
+                return 0;};
+            n.record=[manager,sp](const mulecargo::Replacement& r)->uint64_t{
+                const auto m=manager();uint64_t handle=0,item=0;
+                if(!m||r.index>=cargo::MaxRecords||!cargo::readRecordField(*sp,m,r.index,0x18,&handle,8)||handle!=r.handle||
+                   !cargo::readRecordField(*sp,m,r.index,0x28,&item,8)||!item)return 0;
+                return m+0x20+0x240ull*r.index;};
+            n.slotType=[sp](uint64_t item)->uint8_t{uint8_t volume=0;sp->read(item+0x3e,&volume,1);return volume==0?3:0x18;};
+            n.erase=[manager,erase](uint64_t record){if(const auto m=manager())erase(m,record);};
+            n.create=[create](uint64_t carrier,uint64_t item,uint8_t slot,bool friendly)->uint64_t{
+                return uint64_t(create(carrier,item,slot,friendly?1:0));};
+            bound=n;
+        }catch(const std::exception& e){
+            refused=true;if(note)note((std::string("MULECARGO fix replacement unavailable: ")+e.what()+"; record kept\n").c_str());return false;}
+    }
+    return mulecargo::replace(r,*bound,note);
 #endif
 }
 std::function<void(uint64_t,const Transform&)> nativeCargoPlace(discovery::Sampler& s){

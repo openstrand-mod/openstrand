@@ -33,8 +33,8 @@ porter picks up is his own until he sets it down, and the other games keep their
 ## The rule
 
 **An untouched world item is in every game. The first porter to take it holds the one real object; every other game
-removes its copy and never makes it again until the ledger says where it is.** The ledger keeps only what was taken;
-it never lists the untouched world.
+removes its copy and never makes it again until the ledger says where it is.** The ledger keeps claimed cases and
+the chosen item for an untouched MULE round, separately from those cases.
 
 That needs, per family:
 1. an id that is the same in every game for the same item, read from the record when it is taken;
@@ -126,10 +126,11 @@ authority). So the ledger names **the MULE's loot round**: `m<locator uuid>.<k>`
 - Every other game deletes its own item of that MULE's round `k`, wherever it is (on the MULE, on the ground), and
   until the restock time keeps the MULE without cargo: delete after its init (first), or return 0 from `0x2c47290`
   for that carrier (second; the game treats it as "no cargo" and sets no flag).
-- One item for the group (later): the first game to report a round (`make` with `where` `mule`, carrier the MULE's
-  uuid) fixes its item; the other games replace their roll with it: `0x2c47290(carrier, item, slot, friendly)` with
-  the ledger's item after deleting their own, or a wrapper on `0x344ba40` that returns the ledger's item. Until then
-  each game shows its own roll on an untouched MULE, and only the taken item is shared.
+- One item for the group: the MULE's authority reports an untouched carried roll (its single carried category 4 record; never category 5, 16 or a second record) with `fix`, fixing that round's
+  item hash and amount without claiming it. The first writer wins. Other games request replacement when their
+  carried roll has a different item hash; a claimed round always follows keep-out instead. The replacement uses the
+  game's own MULE fill call; see [Untouched MULE item agreement](#untouched-mule-item-agreement) for what the live
+  check must still confirm.
 - Stolen cargo: a ledger case a MULE takes from a porter moves to carrier 8. Today the core reads that as the case
   leaving his back. New place `mule` (holder: the MULE's uuid): the authority game of that MULE reports `put` to
   `mule` and, at the drop or the postbox delivery, `put` to `ground` or `shelf`; the other games show nothing on
@@ -148,7 +149,7 @@ even if they have different item hashes. There is no separate `.d` round in this
 The server advances the round once per successful claim and saves the next round and the absolute restock time in
 `world.json`. `mule_restock_minutes` defaults to 120 minutes; 0 opens the next round immediately. This is a server
 rule, independent of the game's unverified restock timers. Every case feed carries the round metadata with the
-remaining seconds (`mules: [{uuid, round, restock_in}]`), including when the case is outside the page or radius.
+remaining seconds (`mules: [{uuid, round, restock_in, item?, amount?}]`), including when the case is outside the page or radius.
 The mod converts the duration to its local monotonic clock; it needs no matching wall clock. A fresh MULE roll after
 restock belongs to the next round; a record already named as an older round stays old. Restock permits the game's
 next roll; it does not force the game to refill an empty MULE. Native records have no saved ledger round tag: after
@@ -178,15 +179,49 @@ stale place.
 A case leaves the MULE (`put` to `ground`, `shelf` or `cart`) only at a place within reach of the reporting porter's own
 position (150 m for the custodian, 15 m for anyone else near the MULE), never at a place the client only names.
 
-### Plan: one item on untouched MULEs
+### Untouched MULE item agreement
 
-Keep the round protocol, but add an authority announcement before any porter takes an item: `make` at `mule` fixes
-that round's item hash and amount. This announcement must not spend the round; the first porter take does. Each
-other game deletes its local roll and resolves the chosen item through the catalogue, then calls
-`0x2c47290(carrier, item, slot, friendly)` after init. Alternatively wrap `0x344ba40` to return that item while preserving
-the game's own RNG advancement. Category 16 needs its own replacement at the `0x2c470e0` creation path. Catalogue
-availability, per-category quotas, init flags and a failed creation need live checks before this is built. No item
-replacement is implemented here.
+Status: In development (2026-12-05). The server protocol, the mod decisions and the native replacement are implemented; the replacement awaits its live check.
+
+`POST /coop/cases` accepts `{"op":"fix","id":"m<uuid>.<round>","item":123,"amount":125.5}`. Here `item` is the
+catalogue name hash (`Record.hash`, the `hash` of a case's `make`), not a case's numeric `item` type. It must be a
+nonzero 32-bit unsigned integer; `amount` is required, finite and between 0 and 1000000. No position, `from`, `ref`
+or holder is needed. Only the current round after its restock wait accepts a fix. It creates no case and does not
+advance the round. An identical report succeeds idempotently; a different item or amount returns 409. Both answers
+carry `{"format":1,"code":"mule-fixed","mule":{"uuid":"...","round":0,"restock_in":0,"item":123,"amount":125.5}}`.
+A spent, future or waiting round returns 409 `mule-round` with the current `mule` metadata.
+
+The feed includes optional `item` and `amount` in each fixed `mules` entry, even for round 0. The server saves them in
+the existing `mules` map. A successful take through `make` advances the round and clears the fix along with the
+ordinary restock wait; the next open round can choose a new item. The fix never enters `world_set` or the case caps.
+
+With `case_ledger` and `share_world_cargo` enabled, the mod reports only category 4/5 records still carried by their
+MULE, and only in that MULE's authority game (`Local.muleAuthority`). It waits for the first feed and for `hello`
+reconciliation. A fixed different hash requests `ReplaceMule` (once per round per session, for that one category 4 record; a MULE with zero or several carried category 4 records is skipped and logged once) with the local record index, handle and carrier, the
+chosen hash and amount, and the friendly category. Equal hashes, detached loot and category 16 records are left
+alone. A fix reply, including a competing writer's 409, updates the local round metadata. Failed reports retry;
+replacement attempts are spaced by the existing ledger retry interval. Claimed or spent rounds always keep out their
+local rolls, including when only the round metadata or `world_set` reveals the claim.
+
+`nativeMuleCargoReplace` runs on the game thread. It checks the bytes of three game functions once (a mismatch logs
+`MULECARGO fix replacement unavailable` once and keeps the record), then `mulecargo::replace` runs this order: look the
+item up by hash (`0x33c8ce0`; it must carry that name hash and no mission), find the MULE's carrier (the actor's pointer
+at `+0xe58`) and the local record (index still holding the handle); only then delete the record (`0x2ca00d0(manager,
+record)`, as the game's own restock does) and call `0x2c47290(carrier, item, slot type, friendly)`, which queues the
+item and returns a non-zero handle. The slot type is 3 for an item whose `+0x3e` is 0, else 0x18. The call sets no
+amount: the new record carries the item's default, and the log says so. The decision code is tested through a fake
+native interface, including that a missing item, carrier or record deletes nothing.
+
+Still to confirm live (a MULE at a camp, two games):
+
+- The record is detached cleanly from the carrier and the new record appears within a tick or two: one record on that
+  carrier, the chosen hash, in the carried state (the post-attach location and flags are not verified).
+- The attach works while the old record is still draining, and running it twice makes no duplicate or second roll.
+- A fixed item outside the MULE's usual candidates (the creator skips the catalogue unlock filter) is accepted by the
+  UI and the save; the cargo quota (category 4) is not full (a full quota gives no cargo).
+- The catalogue lookup is safe once a save is loaded and the item pointer stays valid across loads.
+- A friendly MULE's extra delivery item is not disturbed. Dropping the MULE and saving/loading keeps the chosen item.
+- The ledger's amount: set the new record's amount afterwards if it differs from the item default.
 
 ## Generated lost cargo
 
@@ -407,6 +442,7 @@ Game-free first; each protection has a mutant that must fail.
 |---|---|---|
 | Server (`world/cases.h`) | world `make` by id: first makes, the rest get `existing`; form check per prefix; world cases outside the per-player count; retired list saved and loaded, in the feed by area and radius (`since` and full read); a `g` retirement that ends at its time; a `m` round that moves to `k+1` on a claim and reopens at its restock time; warnings past the soft limits, never a refusal; admin un-retire | world make not idempotent; retired id pruned after 10 minutes; retired list missing from a full read; a world case counted against the 200; a round not advanced on a claim; a `g` retirement that never ends |
 | Mod core (`mod/caseledger.h`) | world id from a record (GUID, generator node, MULE carrier); claim in the frame of the pick-up; a claim answered by another holder removes the copy; the world set deletes a streamed-in copy, never this game's own ledger copy; the tag written once to a ledger copy; `hello` by world id after a load; the kill switch | loser keeps his copy; a retired id made again is kept; the tag not written; the ledger's own copy deleted; hello names a world item by item hash only |
+| MULE fix (`world/cases_test.cpp`, `mod/mulecargo_test.cpp`, `mod/caseledger_test.cpp`) | first writer, competing 409, feed, save/load, restock clearing; authority report, different-item replacement, equal-item no-op, retries and claimed-round keep-out | fix overwritten or allowed for another round; fix omitted from feed/save or retained at restock; authority, carried-record, equal-item or claimed-round checks removed; report or replacement omitted |
 | Fake world (`mod_test_cases`) | new commands: `place GUID HASH X Y Z` (a map locator), `stream` (the game's stream-in with the fill's rule: a locator is made unless an in-use record has its GUID), `gen ID HASH X Y Z` (a generator item), `mule UUID HASH` (a MULE carrying an item), `consume HASH` (used up) | `fake-world-no-tag.so` (copies not tagged: the stream makes a second one) |
 | Socket (`test_world_cargo.py`, two and three fake games on the real server) | `first` two porters at one map item: one keeps it; `stream` the other game streams the item in again and it is removed; `reload` the holder loads and keeps it; `consume` a used-up item never comes back in any game; `putdown` set down elsewhere, every game shows it there and nowhere else; `regen` a generator item retired for its period, then back; `mule` a MULE's drop taken in one game is gone from the other's asleep copy; `kill` `"world_cargo":false` leaves every game its own | the mutant builds above, and the server mutants through the socket |
 
@@ -499,7 +535,7 @@ Estimates in engineer-agent days, tests and mutants included; each phase ends wi
 | 1 | **Map-placed cargo** (`w`): server world make, retired list, feed, rule `world_cargo`, server-page warnings; mod: origin GUID in the record, claim on take, the world set with delete, the tag on ledger copies, `hello` by id, kill switch; fake-world locator model; socket tests | 4 | W1, W3, W4 |
 | 2 | Creation veto on `0x2c470e0` (GUID and generator keys) and the local cache: no flicker, no window after a load | 1.5 | phase 1 |
 | 3 | **Generated lost cargo** (`g`): handle -> generator map, claim, retirement for the period, delete (then slot disable) | 2 | G0-G2, G4; live session 2 |
-| 4 | **MULE cargo** (`m`): rounds, the `mule` place for stolen cases, keep-out after a take, the knock-out item; one item for the group remains a later step | 3.5 | M1-M7; world MULE authority |
+| 4 | **MULE cargo** (`m`): rounds, the `mule` place for stolen cases, keep-out after a take, the knock-out item; untouched-round item fixes and replacement decisions, with native replacement through the game's MULE fill call | 3.5 | M1-M7; world MULE authority |
 | 5 | MULE posts and post generators, from M11's answer | 1-2 | phase 3 |
 | 6 | Chiral crystals (`DSCrystalEntity`): research and design of their own | 2 (research) | — |
 

@@ -56,6 +56,7 @@ SRC += mulecargo.cpp
 HEADERS += mulecargo.h
 MULECARGO_SRC = mulecargo_test.cpp mulecargo.cpp enemies.cpp discovery.cpp ../core/core.cpp
 MULECARGO_MUTANTS = MULECARGO_DROP_IGNORED MULECARGO_AMBIGUOUS MULECARGO_LOCAL_ID MULECARGO_ORIGIN_IGNORED MULECARGO_CARRIED_NAME
+MULECARGO_MUTANTS += MULECARGO_FIX_CLAIMED MULECARGO_FIX_AUTHORITY MULECARGO_FIX_SAME MULECARGO_FIX_DETACHED MULECARGO_REPLACE_DELETE_FIRST
 build/mulecargo-test: $(MULECARGO_SRC) mulecargo.h cargo.h enemies.h | build
 	$(CXX) $(FLAGS) $(MULECARGO_SRC) -o $@
 mulecargo-test: build/mulecargo-test
@@ -535,7 +536,7 @@ build/game-thread-test: game_thread_test.cpp game_thread.cpp discovery.cpp game_
 	$(CXX) $(FLAGS) game_thread_test.cpp game_thread.cpp discovery.cpp -o $@
 build/puppet-test: puppet_test.cpp puppet.cpp pose.cpp discovery.cpp puppet.h | build
 	$(CXX) $(FLAGS) puppet_test.cpp puppet.cpp pose.cpp discovery.cpp -o $@
-build/double-test: double_test.cpp double.cpp puppet.cpp pose.cpp discovery.cpp double.h controls.h puppet.h fake_memory.h | build
+build/double-test: double_test.cpp double.cpp puppet.cpp pose.cpp discovery.cpp double.h mulecargo.h controls.h puppet.h fake_memory.h | build
 	$(CXX) $(FLAGS) double_test.cpp double.cpp puppet.cpp pose.cpp discovery.cpp -o $@
 double-test: build/double-test
 	./build/double-test
@@ -621,7 +622,8 @@ CASELEDGER_MUTANTS += CASELEDGER_MULE_PORTER CASELEDGER_MULE_RESTOCK_KEPT CASELE
 CASELEDGER_MUTANTS += CASELEDGER_POST_LOCKER
 CASELEDGER_MUTANTS += CASELEDGER_MULE_GROUND_IGNORED
 CASELEDGER_MUTANTS += CASELEDGER_LOAD_SCREEN_MISSED CASELEDGER_MULE_RULE
-build/caseledger-test: $(CASELEDGER_SRC) caseledger.h cargo.h worldcargo.h worldpost.h ../world/json.h ../world/cases.h | build
+CASELEDGER_MUTANTS += CASELEDGER_MULE_FIX_REPORT CASELEDGER_MULE_FIX_REPLACE CASELEDGER_MULE_FIX_CATEGORY CASELEDGER_MULE_FIX_MANY CASELEDGER_MULE_FIX_AGAIN
+build/caseledger-test: $(CASELEDGER_SRC) caseledger.h mulecargo.h cargo.h worldcargo.h worldpost.h ../world/json.h ../world/cases.h | build
 	$(CXX) $(FLAGS) $(CASELEDGER_SRC) -o $@
 caseledger-test: build/caseledger-test
 	./build/caseledger-test
@@ -630,7 +632,7 @@ caseledger-test: build/caseledger-test
 # The case ledger's courier (casecourier.h): readNow, the poke's read at once.
 CASECOURIER_SRC = casecourier_test.cpp casecourier.cpp caseledger.cpp worldpost.cpp discovery.cpp
 CASECOURIER_MUTANTS = CASECOURIER_READNOW_NOOP CASECOURIER_READNOW_BLOCKS CASECOURIER_OFF_IGNORED
-build/casecourier-test: $(CASECOURIER_SRC) casecourier.h caseledger.h cargo.h worldpost.h ../world/json.h | build
+build/casecourier-test: $(CASECOURIER_SRC) casecourier.h caseledger.h mulecargo.h cargo.h worldpost.h ../world/json.h | build
 	$(CXX) $(FLAGS) -pthread $(CASECOURIER_SRC) -o $@
 casecourier-test: build/casecourier-test
 	./build/casecourier-test
@@ -645,7 +647,7 @@ recprobe-test: build/recprobe-test
 .PHONY: recprobe-test
 # The shared world cargo lab readers (worldlab.h; lab only): the census and its filters, the generator census, the counter, the W4 tag.
 WORLDLAB_SRC = worldlab_test.cpp worldlab.cpp recprobe.cpp discovery.cpp cargo.cpp mulecargo.cpp enemies.cpp worldgen.cpp worldpost.cpp ../core/core.cpp
-WORLDLAB_MUTANTS = WORLDLAB_RELEASE WORLDLAB_RADIUS WORLDLAB_STAMP WORLDLAB_ALLZERO WORLDLAB_OVERWRITE WORLDLAB_UNTAGANY WORLDLAB_DUPS WORLDLAB_POST_RADIUS
+WORLDLAB_MUTANTS = WORLDLAB_RELEASE WORLDLAB_RADIUS WORLDLAB_STAMP WORLDLAB_ALLZERO WORLDLAB_OVERWRITE WORLDLAB_UNTAGANY WORLDLAB_DUPS WORLDLAB_POST_RADIUS WORLDLAB_MULEFIX_ZERO
 build/worldlab-test: $(WORLDLAB_SRC) worldlab.h recprobe.h discovery.h worldgen.h worldpost.h | build
 	$(CXX) $(FLAGS) $(WORLDLAB_SRC) -o $@
 worldlab-test: build/worldlab-test
@@ -685,7 +687,7 @@ test: worldcargo-test
 .PHONY: worldcargo-test
 WORLDCARGO_FLOW_SRC = worldcargo_flow_test.cpp caseledger.cpp worldcargo.cpp worldpost.cpp discovery.cpp
 TEST_INPUTS += build/fake-cases-map-no-tag.so
-build/worldcargo-flow-test: $(WORLDCARGO_FLOW_SRC) caseledger.h worldcargo.h worldpost.h ../world/cases.h | build
+build/worldcargo-flow-test: $(WORLDCARGO_FLOW_SRC) caseledger.h mulecargo.h worldcargo.h worldpost.h ../world/cases.h | build
 	$(CXX) $(FLAGS) $(WORLDCARGO_FLOW_SRC) -o $@
 worldcargo-flow-test: build/worldcargo-flow-test
 	./build/worldcargo-flow-test

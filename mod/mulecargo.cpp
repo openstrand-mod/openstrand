@@ -1,6 +1,7 @@
 #include "mulecargo.h"
 #include <cmath>
 #include <set>
+#include <sstream>
 namespace mod::mulecargo {
 std::string uuid(const std::array<uint8_t,16>& u){
     static constexpr char hex[]="0123456789abcdef";std::string out;
@@ -49,5 +50,32 @@ void Tracker::annotate(std::vector<cargo::Record>& rs,const std::vector<Mule>& m
             r.mule=i->second;for(auto& m:mules)if(uuid(m.actor.uuid)==r.mule)r.muleAuthority=authority&&authority(m.actor);}
     }
     for(auto i=seen_.begin();i!=seen_.end();)if(!present.count(i->first))i=seen_.erase(i);else ++i;
+}
+bool replace(const Replacement& r,const Native& n,const std::function<void(const char*)>& note){
+    auto say=[&](const std::string& t){if(note)note((t+"\n").c_str());};
+    const auto dot=r.id.find('.');
+    const std::string who=r.id.size()>1&&dot!=std::string::npos?r.id.substr(1,dot-1):r.id,round=dot!=std::string::npos?r.id.substr(dot+1):"?";
+    const std::string head="MULECARGO fix "+who+" round "+round+": ";
+#ifndef MUTANT_MULECARGO_REPLACE_DELETE_FIRST
+    const auto item=n.item(r.hash);
+    if(!item){say(head+"item "+std::to_string(r.hash)+" is not an ordinary catalogue item here; record kept");return false;}
+    const auto carrier=n.carrier(r);
+    if(!carrier){say(head+"the MULE's carrier was not found; record kept");return false;}
+    const auto record=n.record(r);
+    if(!record){say(head+"the local record is gone or moved; nothing replaced");return false;}
+    n.erase(record);
+#else
+    const auto record=n.record(r);if(!record)return false;
+    n.erase(record);
+    const auto item=n.item(r.hash);
+    if(!item){say(head+"item "+std::to_string(r.hash)+" is not an ordinary catalogue item here; record kept");return false;}
+    const auto carrier=n.carrier(r);
+    if(!carrier)return false;
+#endif
+    const auto handle=n.create(carrier,item,n.slotType(item),r.friendly);
+    if(!handle){say(head+"item "+std::to_string(r.oldHash)+" deleted but the game queued no "+std::to_string(r.hash)+" (quota or load gate); the game's restock will roll again");return false;}
+    std::ostringstream o;o<<"MULECARGO fix replaced "<<who<<" round "<<round<<": item "<<r.oldHash<<" -> "<<r.hash<<" (handle 0x"<<std::hex<<handle<<std::dec
+        <<"); amount is the item's default, the ledger's "<<r.amount<<" is not applied";
+    say(o.str());return true;
 }
 }

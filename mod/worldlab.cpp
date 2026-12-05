@@ -81,6 +81,20 @@ std::optional<Command> parse(const std::string& text,const std::string& stamp){
         if(w.size()==3)return c;
         double r=0;if(w.size()==5&&w[2]=="near"&&number(w[3],0,1e7,r)){c.radius=r;return c;}
         return std::nullopt;}
+    if(w[1]=="mulefix"&&w.size()==5){
+        c.verb=Command::Verb::MuleFix;
+        const auto& u=w[2];
+        if(u.size()!=32||u.find_first_not_of("0123456789abcdef")!=std::string::npos)return std::nullopt;
+        const auto& h=w[3];const bool hex=h.size()>2&&h[0]=='0'&&(h[1]=='x'||h[1]=='X');
+        const auto digits=hex?h.substr(2):h;
+        if(digits.empty()||digits.size()>(hex?8u:10u)||digits.find_first_not_of(hex?"0123456789abcdefABCDEF":"0123456789")!=std::string::npos)return std::nullopt;
+        const auto v=std::stoull(digits,nullptr,hex?16:10);
+#ifndef MUTANT_WORLDLAB_MULEFIX_ZERO
+        if(!v||v>0xffffffffull)return std::nullopt;
+#else
+        if(v>0xffffffffull)return std::nullopt;
+#endif
+        c.uuid=u;c.hash=uint32_t(v);return c;}
     if(w[1]=="posts"){
         c.verb=Command::Verb::Posts;
         if(w.size()==3)return c;
@@ -332,4 +346,13 @@ void Tagger::tag(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,co
     log(o.str());
     if(!ok)return;
     if(set)tagged_[c.index]=at<uint64_t>(r,0x18);else tagged_.erase(c.index);}
+void muleFixRows(const std::vector<cargo::Record>& rs,const std::string& uuid,const char* when,const Log& log){
+    unsigned n=0;
+    for(auto& r:rs)if(r.mule==uuid&&(r.type==4||r.type==5)){
+        ++n;auto o=stream();
+        o<<"WCARGO row=mulefix when="<<when<<" uuid="<<uuid<<" i="<<r.index<<" handle=0x"<<std::hex<<r.slot<<std::dec<<" hash="<<r.hash
+         <<" loc="<<unsigned(cargo::location(r))<<" carrier="<<unsigned(r.carrier)<<" amount="<<r.amount<<" cat="<<unsigned(r.type)<<"\n";
+        log(o.str());}
+    auto o=stream();o<<"WCARGO row=mulefix when="<<when<<" uuid="<<uuid<<" records="<<n<<"\n";log(o.str());
+}
 }

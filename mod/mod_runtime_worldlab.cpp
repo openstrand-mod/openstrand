@@ -32,6 +32,20 @@ namespace mod_runtime {
                 wl::posts(*sampler,manager,cargoManagerVtable,c,porter,log);break;}
             case wl::Command::Verb::Gen:wl::generators(*sampler,manager,cargoManagerVtable,c,log);break;
             case wl::Command::Verb::Counter:wl::counter(*sampler,log);break;
+            case wl::Command::Verb::MuleFix:{
+                // The MULE's carried category 4/5 record, found the way the ledger finds it (the tracker's uuid association).
+                if(!manager){note("WCARGO refused: cargo manager unreadable\n");break;}
+                auto records=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,mod::cargo::MaxRecords);
+                const auto mules=mod::mulecargo::read(*sampler,mod::enemies::readMules(*sampler,sampler->base));
+                mod::mulecargo::Tracker tracker;tracker.annotate(records,mules,{});
+                const mod::cargo::Record* found=nullptr;
+                for(auto& r:records)if(r.mule==c.uuid&&(r.type==4||r.type==5)&&mod::cargo::location(r)==mod::cargo::OnPorter&&r.carrier==8){found=&r;break;}
+                if(!found){note(("WCARGO mulefix: no carried category 4/5 record for MULE "+c.uuid+"\n").c_str());break;}
+                mod::mulecargo::Replacement r;r.id="m"+c.uuid+".lab";r.index=found->index;r.handle=found->slot;r.carrier=found->carrierId;r.hash=c.hash;
+                r.oldHash=found->hash;r.amount=found->amount;r.friendly=found->type==5;
+                note(("WCARGO mulefix: replacing the category "+std::to_string(unsigned(found->type))+" record i="+std::to_string(found->index)+" (item "+std::to_string(found->hash)+") of MULE "+c.uuid+" with "+std::to_string(c.hash)+"\n").c_str());
+                mod::puppet::nativeMuleCargoReplace(*sampler,cargoManagerSlot,cargoManagerVtable,r,[this](const char* s){note(s);});
+                muleFixDump(c.uuid,"now");muleFixUuid=c.uuid;muleFixLogAt=mod::nowMs()+2000;break;}
             case wl::Command::Verb::Tag:
             case wl::Command::Verb::Untag:{
                 // The game's own memory, after the record was read through the guarded sampler (the same write `field` does).
@@ -44,6 +58,14 @@ namespace mod_runtime {
                 };
                 worldTagger.tag(*sampler,manager,cargoManagerVtable,c,write,log);break;}
         }
+    }
+    void Runtime::muleFixDump(const std::string& uuid,const char* when){
+        namespace wl=mod::worldlab;
+        uint64_t manager=0;if(!sampler||!cargoManagerSlot||!sampler->read(cargoManagerSlot,&manager,8)||!manager)return;
+        auto records=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,mod::cargo::MaxRecords);
+        const auto mules=mod::mulecargo::read(*sampler,mod::enemies::readMules(*sampler,sampler->base));
+        mod::mulecargo::Tracker tracker;tracker.annotate(records,mules,{});
+        wl::muleFixRows(records,uuid,when,[this](const std::string& line){note(line.c_str());});
     }
 #ifndef _WIN32
 #pragma GCC visibility pop
