@@ -46,6 +46,9 @@ std::vector<Rule> build() {
         {{"off","the game's usual rules"},{"on","structures can stand anywhere, on each other and inside walls"}}));
     r.push_back(choice("cargo","Shared cargo and vehicles",G::Building,"Whether cargo and vehicles one player leaves lie there for the others.",
         {{"on","shared"},{"off","each player's stay in his own world"}}));
+    r.push_back(choice("world_cargo","Shared world cargo",G::Building,"Whether cargo lying in the world (lost and generated cargo, and what MULEs carry) is one set for all players. Needs shared cargo on.",
+        {{"on","shared: the first who takes it has it"},{"off","each player's game keeps its own"}}));
+    r.push_back(number("mule_restock_minutes","MULE loot restock",G::Building,"Server minutes before a MULE camp's loot is rolled again for the players.",0,43200,"minutes","restocks at once"));
     r.push_back(choice("lockers","Shared lockers",G::Building,"Whether what one player leaves in a facility's locker is there for the others.",
         {{"on","shared: the first who takes it has it, its owner gets a like"},{"off","stays in the player's own world"}}));
     r.push_back(choice("import","Who may import collections",G::Building,"Who may bring in a collection, a shared group of structures.",
