@@ -21,11 +21,11 @@ constexpr int FontSize=14;constexpr float RowStep=34;
 constexpr mod::hudtext::Place StripPlace{mod::hudtext::Anchor::TopLeft,StripX,StripY,1300,RowStep,FontSize,0};
 constexpr mod::hudtext::Place BoardPlace{mod::hudtext::Anchor::TopLeft,BoardX,BoardY,1300,RowStep,FontSize,1};
 // The two cards (storycards.h) sit in the right third of the 1920 canvas, left aligned from x 1340 (520 wide: 56 characters), on the
-// layer over the pause menu: the hand-in card below the top corner (the terminal's own list is left and centre), the vote card at the
-// top. Neither position nor whether the HUD draws over the terminal's menu or a movie is proven: story_card_terminal and
-// story_card_cutscene, and the CARDS log lines, let a live run see it.
+// layer over the pause menu: the hand-in card at y 360, below the terminal's own hint box (live cd5: that box covers about y 210-295 on
+// the delivery page, and the card at y 200 was drawn over it), the vote card at the top. The hand card over the terminal's menu is
+// proven (cd5); the vote card over a movie is not yet (it needs two players in one cutscene).
 constexpr float CardX=1340;
-constexpr mod::hudtext::Place HandPlace{mod::hudtext::Anchor::TopLeft,CardX,200,520,RowStep,FontSize,1};
+constexpr mod::hudtext::Place HandPlace{mod::hudtext::Anchor::TopLeft,CardX,360,520,RowStep,FontSize,1};
 constexpr mod::hudtext::Place VotePlace{mod::hudtext::Anchor::TopLeft,CardX,60,520,RowStep,FontSize,1};
 }
 mod::hudtext::Backend Runtime::storyBackend(){
