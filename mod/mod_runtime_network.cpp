@@ -252,7 +252,8 @@ namespace mod_runtime {
                 cargoCreate=mod::puppet::nativeCargoCreate(*sampler);cargoGive=mod::puppet::nativeCargoGive(*sampler);
                 try{mod::cargo::setKnownItem(mod::puppet::nativeKnownItem(*sampler));
                     // Never queue an id no item has: its spawn never resolves and a private room's setup waits for it (cargo.h).
-                    auto refuse=[this](uint32_t id,const char* what){if(cargoIdRefusals.tell(id))note(("CARGO refused to "+std::string(what)+" id "+std::to_string(id)+
+                    auto refuse=[this](uint32_t id,const char* what){health.fail("case_ledger","a friend's case could not be made here: the game has no item with its id",mod::nowMs());
+                        if(cargoIdRefusals.tell(id))note(("CARGO refused to "+std::string(what)+" id "+std::to_string(id)+
                         ": no item has it, the game would never finish making it ("+std::to_string(cargoIdRefusals.count[id])+" times)\n").c_str());};
                     cargoCreate=[make=cargoCreate,refuse](uint32_t id,const mod::puppet::Transform& t){if(!mod::cargo::knownItem(id)){refuse(id,"make");return;}make(id,t);};
                     cargoGive=[give=cargoGive,refuse](uint32_t id){if(!mod::cargo::knownItem(id)){refuse(id,"give");return;}give(id);};}
