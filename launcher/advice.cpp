@@ -107,6 +107,7 @@ const std::vector<Setting>& settings() {
             {"group_signs","Signs at once","Signs your friends put up stand in your world within seconds.","Signs reach you only the slow way."},
             {"story_panel","Story orders on screen","A short strip under the order tracker says what a shared story order waits for, and holding F4 shows the whole group panel with the game's own text.","You see story orders only in the game's own tracker and in short messages."},
             {"status_screen","Mod status screen","F5 shows what OpenStrand is doing in this game: the server, which features run and which do not work and why. A short message also says when a feature stops working.","You see nothing of this in the game; the log still has it."},
+            {"story_dialogs","Questions as dialogs","A friend's question to finish a story order early opens as a dialog of the game's own, where you agree or decline.","Questions to finish early come as short messages; you answer with the group panel's keys."},
             {"case_markers","Story cases on the map","Cases of a shared story order show where they lie on the ground, and the map marks each one. A friend carrying one is marked on his own marker.","You see shared story cases only in the game's own view and the story panel."},
             {"group_pull_free","Help a caught player struggle free","Press N next to a caught friend to help them.","A caught player has to struggle free alone."},
             {"group_carry","Carry a player who is down","Press H next to a friend who is down or caught. H also hands over cargo: while a friend near you is down or caught, or you carry one, H carries; otherwise it hands over.","A player who is down waits for the game to bring them back."},
@@ -189,7 +190,7 @@ bool styleNamed(const std::string& name,Style& out) {
 }
 }
 bool shared(const std::string& key) {
-    for(auto own:{"quick_chat","spectate","gestures","group_roster","rider_pose","vehicle_push"})if(key==own)return false;
+    for(auto own:{"quick_chat","spectate","gestures","group_roster","rider_pose","vehicle_push","story_dialogs","status_screen"})if(key==own)return false;   // personal: never the host's style
     return setting(key)!=nullptr;
 }
 std::string rule(const Set& s) {
