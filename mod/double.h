@@ -115,6 +115,9 @@ DoubleApi nativeDoubleApi(discovery::Sampler&,bool ownBody=false);   // ownBody:
 std::optional<uint32_t> parseCargoCommand(const std::string& text,const std::string& stamp,const char* verb="create");
 // DSBaggage2Manager_sExportedCreateBaggage (2cd6b20): queues cargo of that type at the transform; asynchronous.
 std::function<void(uint32_t,const Transform&)> nativeCargoCreate(discovery::Sampler&);
+// The list-item table lookup (3439df0 on the table at 7c0dd98): true when an item has this id, the ids CreateBaggage and
+// CreateAndAddBaggageToPlayer can make (cargo.h knownItem). Read only; true while the table is not there yet.
+std::function<bool(uint32_t)> nativeKnownItem(discovery::Sampler&);
 // DSGameState_sExportedIsStoppingGameEvent (2dd3760): true while a game event or cutscene holds gameplay. Game thread.
 std::function<bool()> nativeGameEvent(discovery::Sampler&);
 // Application_sExportedContinueLastSave (2642a00): asks the game to load the last save; refused by the game when not allowed.

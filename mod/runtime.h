@@ -349,6 +349,7 @@ struct Runtime final:ds::Transport {
 #endif
     bool partnerMode() const;
     std::filesystem::path cargoCommand;std::function<void(uint32_t,const mod::puppet::Transform&)> cargoCreate;
+    mod::cargo::Refusals cargoIdRefusals;   // ids the game cannot make, refused before CreateBaggage/CreateAndAddBaggageToPlayer (cargo.h)
     // Open-world spawner lab commands (spawners.h, puppet.cargo): what they made in this world (the MULEs by trap key, the
     // last catcher fight, the keep-clear window of catcherat_end 101/104), forgotten at a load.
     mod::spawners::Made spawnMade;

@@ -772,6 +772,24 @@ std::function<void(uint32_t,const Transform&)> nativeCargoCreate(discovery::Samp
     return [create](uint32_t id,const Transform& t){create(id,&t);};
 #endif
 }
+std::function<bool(uint32_t)> nativeKnownItem(discovery::Sampler& s){
+#ifndef _WIN32
+    (void)s;throw std::runtime_error("native cargo API requires Windows");
+#else
+    // push rbx; mov r8,[rcx+0x158]; mov rbx,rcx; mov [rsp+0x10],rsi
+    const std::vector<uint8_t> sig={0x40,0x53,0x4c,0x8b,0x81,0x58,0x01,0x00,0x00,0x48,0x8b,0xd9,0x48,0x89,0x74,0x24};
+    unsigned count=0;
+    for(auto section:s.sections)if(section.executable){
+        std::vector<uint8_t> code(section.size);require(s.readOnce(section.address,code.data(),code.size()),"cargo code unreadable");
+        for(auto at=code.begin();(at=std::search(at,code.end(),sig.begin(),sig.end()))!=code.end();++at){
+            ++count;require(section.address+size_t(at-code.begin())==s.base+0x3439df0,"item lookup signature moved/duplicated");}
+    }
+    require(count==1,"item lookup signature missing/ambiguous");
+    using LookupFn=uint64_t(*)(uint64_t,uint32_t);auto lookup=reinterpret_cast<LookupFn>(s.base+0x3439df0);
+    const uint64_t table=s.base+0x7c0dd98;
+    return [&s,lookup,table](uint32_t id){uint64_t t=0;if(!s.read(table,&t,8)||!t)return true;return lookup(t,id)!=0;};
+#endif
+}
 std::function<void(uint32_t)> nativeCargoGive(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native cargo API requires Windows");

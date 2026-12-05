@@ -146,6 +146,13 @@ view. Game-free core: `mod/caseledger.h`; the game calls stay in the existing `n
 | `delivered`, `gone`, `lost` | a record | deletes it; for `lost` the game's own lost-cargo mission shows it to the others |
 | (no case) | a new shared-kind record by this porter | `make` (set down: `ground`; picked up from the game: none, it is his own until he sets it down) |
 
+The hash of a case is the id the game makes it by. A case a terminal hands out (a ladder or climbing anchor fabricated
+there) carries the case's own name at `+c8`, which no item has; its list item's id (`+0x34`) is shared instead
+(`cargo::makeId`, checked with the game's list-item lookup `3439df0`). The game queues any id given to `CreateBaggage` or
+`CreateAndAddBaggageToPlayer`, and a spawn whose id no item has never resolves: the cargo manager never goes idle and a
+private room's setup waits for that forever. So the mod never passes the game an id no item has, whoever asks for it
+(a case from an older server, a hand-over, the partner's cargo): it says so in the log instead.
+
 ### Condition
 
 The holder's game supplies condition and amount of a carried case through one batched `life` request, at most once

@@ -8,6 +8,20 @@ constexpr uint64_t Records=0x20,Stride=0x240;constexpr unsigned Chunk=512;   // 
 double distance(const std::array<double,3>& a,const std::array<double,3>& b){double d=0;for(int i=0;i<3;++i)d+=(a[i]-b[i])*(a[i]-b[i]);return std::sqrt(d);}
 bool placed(const std::array<double,3>& p){return std::isfinite(p[0])&&std::isfinite(p[1])&&std::isfinite(p[2])&&(p[0]!=0||p[1]!=0||p[2]!=0);}
 }
+namespace { KnownItem known_; }
+void setKnownItem(KnownItem k){known_=std::move(k);}
+bool knownItem(uint32_t id){
+#ifdef MUTANT_CARGO_KNOWN_ALL
+    return true;
+#endif
+    return !known_||known_(id);}
+uint32_t makeId(uint32_t c8,uint32_t own,bool orderCargo){
+    if(!c8)return own;
+#ifndef MUTANT_CARGO_UNKNOWN_KEPT
+    if(!orderCargo&&own&&!knownItem(c8)&&knownItem(own))return own;
+#endif
+    return c8;}
+bool Refusals::tell(uint32_t id){const auto n=++count[id];return !(n&(n-1));}
 unsigned scanLimit(const std::vector<Record>& full){
     unsigned high=0;for(auto& r:full)high=std::max(high,r.index+1);
     return std::min(MaxRecords,std::max(FirstRecords,high+64));
@@ -64,7 +78,9 @@ std::memcpy(&r.state,block+0x20,4);std::memcpy(&r.hash,block+0xc8,4);
         // no hash at +0xc8: its item's own hash (+0x34, what addMissions sends as `nm`) is the same value (live wulw9b: Resins
         // 0x782598d). Without it the ledger could never make a case of it (the server refuses hash 0).
 #ifndef MUTANT_CARGO_NO_ITEM_HASH
-        if(!r.hash&&kind(r)==SharedKind){uint32_t own=0;if(item<=UINT64_MAX-0x38&&s.read(item+0x34,&own,4))r.hash=own;}
+        // The same for a case of no order whose +c8 no item has (a terminal's case: makeId).
+        if(kind(r)==SharedKind&&(!r.hash||(!r.mission&&!knownItem(r.hash)))){
+            uint32_t own=0;if(item<=UINT64_MAX-0x38&&s.read(item+0x34,&own,4))r.hash=makeId(r.hash,own,r.mission!=0);}
 #endif
         #ifndef MUTANT_CARGO_ORIGIN
         std::memcpy(r.origin.data(),block+0xde,16);

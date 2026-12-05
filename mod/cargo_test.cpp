@@ -42,6 +42,31 @@ int main(){
             std::memcpy(mem.data()+mule-base+0xf8,&actor,4);std::memcpy(mem.data()+mule-base+0xfc,&name,4);
             auto records=readRecords(sm,manager,vt);CHECK(records[0].type==4&&records[0].originActor==42&&records[0].originName==0xabc);
         }
+        {   // A terminal's case: +c8 is the case's name, which no item has; it is shared and made by its list item's id.
+            const uint32_t name=0x421f0e4a,ladder=0x17012a15,known=0x770b6f70;
+            const uint64_t box=manager+0x20+0x240ull*11,order=manager+0x20+0x240ull*12,def=manager+0x20+0x240ull*MaxRecords;
+            std::memcpy(mem.data()+(def-base)+0x34,&ladder,4);
+            auto at=[&](uint64_t r,uint32_t c8,uint64_t mission){put(r+0x28,def);put(r+0x20,uint32_t(OnPorter)<<8|SharedKind);
+                std::memcpy(mem.data()+(r-base)+0xc8,&c8,4);put(r+0xb0,mission);};
+            at(box,name,0);at(order,name,0x78);
+            CHECK(knownItem(name));   // no lookup yet: every id is known, +c8 kept as before
+            auto r=readRecords(sm,manager,vt);CHECK(r.size()==3&&r[1].hash==name&&r[2].hash==name);
+            setKnownItem([&](uint32_t id){return id==ladder||id==known||id==0x782598d;});
+            CHECK(!knownItem(name)&&knownItem(ladder));
+            r=readRecords(sm,manager,vt);
+            CHECK(r.size()==3&&r[1].index==11&&r[1].hash==ladder);   // made by the ladder's id
+            CHECK(r[2].index==12&&r[2].hash==name);                  // an order's case keeps its name (the order cargo creator's)
+            CHECK(r[0].hash==1010);                                  // its item cannot be read: kept
+            at(box,known,0);r=readRecords(sm,manager,vt);CHECK(r[1].hash==known);   // an id the game knows is kept
+            const uint32_t stranger=0x5555;std::memcpy(mem.data()+(def-base)+0x34,&stranger,4);
+            at(box,name,0);r=readRecords(sm,manager,vt);CHECK(r[1].hash==name);      // neither known: +c8 kept (the guard refuses it)
+            CHECK(makeId(0,ladder,true)==ladder&&makeId(name,ladder,false)==ladder&&makeId(name,ladder,true)==name);
+            CHECK(makeId(name,0,false)==name&&makeId(known,ladder,false)==known);
+            Refusals said;CHECK(said.tell(name)&&said.tell(name)&&!said.tell(name)&&said.tell(name)&&said.tell(ladder));
+            setKnownItem(nullptr);CHECK(knownItem(name));
+            put(box+0x28,0);put(box+0x20,0);put(box+0xb0,0);put(order+0x28,0);put(order+0x20,0);put(order+0xb0,0);
+            std::memcpy(mem.data()+(def-base)+0x34,"\0\0\0\0",4);
+        }
         failChunks=true;std::vector<unsigned> unreadable;
         auto recovered=readRecords(sm,manager,vt,FirstRecords,&unreadable);
         CHECK(recovered.size()==1&&recovered[0].amount==137.5f&&unreadable.empty()&&recovered[0].origin==guid); // research recovery reads it too

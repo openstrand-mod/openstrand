@@ -249,7 +249,15 @@ namespace mod_runtime {
                     else note("GUARD not installed: the call site differs\n");
                 }
 #endif
-                cargoCreate=mod::puppet::nativeCargoCreate(*sampler);cargoGive=mod::puppet::nativeCargoGive(*sampler);cargoDelete=mod::puppet::nativeCargoDelete(*sampler);try{cargoPlace=mod::puppet::nativeCargoPlace(*sampler);}catch(const std::exception& e){note((std::string("CARGO place unavailable: ")+e.what()+"\n").c_str());}construct=mod::puppet::nativeConstruct(*sampler);try{constructRequest=mod::puppet::nativeConstructRequest(*sampler);}catch(const std::exception& e){note((std::string("CONSTRUCT request unavailable: ")+e.what()+"\n").c_str());}partToggle=mod::puppet::nativePartToggle(*sampler);unconstruct=mod::puppet::nativeRemoveConstructions(*sampler);
+                cargoCreate=mod::puppet::nativeCargoCreate(*sampler);cargoGive=mod::puppet::nativeCargoGive(*sampler);
+                try{mod::cargo::setKnownItem(mod::puppet::nativeKnownItem(*sampler));
+                    // Never queue an id no item has: its spawn never resolves and a private room's setup waits for it (cargo.h).
+                    auto refuse=[this](uint32_t id,const char* what){if(cargoIdRefusals.tell(id))note(("CARGO refused to "+std::string(what)+" id "+std::to_string(id)+
+                        ": no item has it, the game would never finish making it ("+std::to_string(cargoIdRefusals.count[id])+" times)\n").c_str());};
+                    cargoCreate=[make=cargoCreate,refuse](uint32_t id,const mod::puppet::Transform& t){if(!mod::cargo::knownItem(id)){refuse(id,"make");return;}make(id,t);};
+                    cargoGive=[give=cargoGive,refuse](uint32_t id){if(!mod::cargo::knownItem(id)){refuse(id,"give");return;}give(id);};}
+                catch(const std::exception& e){note((std::string("CARGO id check unavailable: ")+e.what()+"\n").c_str());}
+                cargoDelete=mod::puppet::nativeCargoDelete(*sampler);try{cargoPlace=mod::puppet::nativeCargoPlace(*sampler);}catch(const std::exception& e){note((std::string("CARGO place unavailable: ")+e.what()+"\n").c_str());}construct=mod::puppet::nativeConstruct(*sampler);try{constructRequest=mod::puppet::nativeConstructRequest(*sampler);}catch(const std::exception& e){note((std::string("CONSTRUCT request unavailable: ")+e.what()+"\n").c_str());}partToggle=mod::puppet::nativePartToggle(*sampler);unconstruct=mod::puppet::nativeRemoveConstructions(*sampler);
                 gameEvent=mod::puppet::nativeGameEvent(*sampler);
                 if(config.autoContinue){continueLastSave=mod::puppet::nativeContinueLastSave(*sampler);autoContinue=mod::AutoContinue(true);}
                 body=std::make_unique<mod::body::Probe>(mod::body::nativeApi(*sampler),sampler->base+0x3d7de48,[this](const std::string& row){note(row.c_str());});

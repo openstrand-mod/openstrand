@@ -13,6 +13,7 @@
 #include "discovery.h"
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -65,6 +66,24 @@ std::vector<Record> readRecords(const discovery::Sampler&, uint64_t manager, uin
 bool readRecordField(const discovery::Sampler&,uint64_t manager,unsigned index,unsigned offset,void*,size_t);
 // How far the next quick scans must reach after a full one: past the highest record in use, never below FirstRecords.
 unsigned scanLimit(const std::vector<Record>& fullScan);
+// The ids the game can make cargo of: its list-item table (DSBaggage2Manager's lookup 3439df0, a read-only hash map from
+// an item's id to its DSGameBaggageListItem). CreateBaggage (2cd6b20) and CreateAndAddBaggageToPlayer (2cd6a60) queue
+// any id; a spawn whose id no item has never resolves, the cargo manager never goes idle, and a private room's setup
+// waits for that (0x2c40870, called from the room code): the room stays black or frozen for good (live 2026-12-06,
+// st24: one create of such an id at Port KC, then an order's hand-in; the room never finished its setup).
+// A case a terminal hands out has the case's own name hash at +c8, which no item has (carry_visual.h): ladders and
+// climbing anchors fabricated there, for instance. Its list item's own id (+0x34) is the id to make it by.
+// knownItem: set once on the game thread when the lookup is found; until then (and in game-free builds without one)
+// every id counts as known, as before.
+using KnownItem=std::function<bool(uint32_t)>;
+void setKnownItem(KnownItem);
+bool knownItem(uint32_t id);
+// The id a record is shared and made by: +c8, or its list item's own id when +c8 is 0 (a shared crate from an online
+// mission) or, for cargo of no order, when no item has +c8. An order's cargo keeps +c8: it is the case's name, which the
+// game's order cargo creator takes (orderload.h).
+uint32_t makeId(uint32_t c8,uint32_t own,bool orderCargo);
+// Refusals of ids the game cannot make, counted per id: true on the 1st, 2nd, 4th, 8th... refusal (when to say so).
+struct Refusals { std::map<uint32_t,unsigned> count; bool tell(uint32_t id); };
 // mission and the fields after it are set only for a case of a shared order (Sync::shareMissions): orderload.h.
 struct Placement { uint32_t hash=0; std::array<double,3> position{}; uint64_t id=0;   // game axes; id = shared id
                    uint64_t mission=0; uint8_t unit=0, type=0; uint32_t item=0, flags=0, flags2=0; float life[2]{}; };
