@@ -245,8 +245,20 @@ static void postsCensus(){
     m.lines.clear();posts(m.s,0,Memory::Vtable,*parse("wcargo posts t",std::string("t")),std::nullopt,m.log());
     CHECK(m.lines.size()==1&&has(m.lines[0],"unavailable"));
 }
+void mulefixVerb(){
+    const std::string u(32,'a');auto c=parse("wcargo mulefix "+u+" 123 t","t");
+    CHECK(c&&c->verb==Command::Verb::MuleFix&&c->uuid==u&&c->hash==123);
+    c=parse("wcargo mulefix "+u+" 0x1F2e t","t");CHECK(c&&c->hash==0x1f2e);
+    CHECK(!parse("wcargo mulefix "+u+" 0 t","t")&&!parse("wcargo mulefix "+u+" 4294967296 t","t")&&!parse("wcargo mulefix "+u+" 0x t","t")
+          &&!parse("wcargo mulefix "+u+" 12x t","t")&&!parse("wcargo mulefix "+u.substr(1)+" 5 t","t")&&!parse("wcargo mulefix "+std::string(32,'A')+" 5 t","t")
+          &&!parse("wcargo mulefix "+u+" 5 wrong","t")&&!parse("wcargo mulefix "+u+" t","t"));
+    mod::cargo::Record a,b,c3;a.index=3;a.slot=0x99;a.hash=7;a.type=4;a.state=2u<<8|7;a.carrier=8;a.amount=2;a.mule=u;
+    b=a;b.index=4;b.mule=std::string(32,'b');c3=a;c3.type=16;
+    std::vector<std::string> lines;muleFixRows({a,b,c3},u,"later",[&](const std::string& l){lines.push_back(l);});
+    CHECK(lines.size()==2&&has(lines[0],"when=later")&&has(lines[0],"i=3 handle=0x99 hash=7 loc=2 carrier=8 amount=2")&&has(lines[1],"records=1"));
+}
 int main(){
-    muleCensus();postsCensus();parsing();recDump();census();censusRefusals();generatorsAndCounter();tagging();
+    mulefixVerb();muleCensus();postsCensus();parsing();recDump();census();censusRefusals();generatorsAndCounter();tagging();
     if(failures){std::fprintf(stderr,"%u worldlab oracle failures\n",failures);return 1;}
     std::puts("worldlab tests passed");return 0;
 }

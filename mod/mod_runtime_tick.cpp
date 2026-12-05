@@ -314,7 +314,7 @@ namespace mod_runtime {
             stage="online";stages.enter("online",mod::nowUs());
             if(gameContext)tickOnline(now);
             stage="received";stages.enter("received",mod::nowUs());
-            if(gameContext){tickReceived();tickLiveBuild(now);tickGroupSigns(now);tickCaseLedger(now);tickParked(now);}
+            if(gameContext){tickReceived();tickLiveBuild(now);tickGroupSigns(now);tickCaseLedger(now);tickParked(now);if(muleFixLogAt&&now>=muleFixLogAt){muleFixLogAt=0;muleFixDump(muleFixUuid,"later");}}
             stage="ziplines";stages.enter("ziplines",mod::nowUs());
             if(gameContext)tickGroupZiplines(now);
             stage="offer";stages.enter("offer",mod::nowUs());

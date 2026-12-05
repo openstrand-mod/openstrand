@@ -32,6 +32,11 @@
 //        disabled, rec_found, rec_missing, unreadable. G0.
 //   wcargo mule [near R] STAMP
 //        MULE locator UUID, actor id (+e58), name (+c), cargo on carrier 8 and nearby category 16 knock-out items.
+//   wcargo mulefix UUID HASH STAMP
+//        Force the MULE item replacement (mulecargo::replace through the real native bindings) on that MULE's carried category
+//        4/5 record, with the item name hash HASH (decimal or 0x hex): the same `MULECARGO fix ...` lines as a ledger fix. Then
+//        `WCARGO row=mulefix when=now|later ...` lines, one per category 4/5 record of that MULE (index, handle, hash, loc +21,
+//        carrier +80, amount +100): once at once and once about 2 s later (P2.7 checks 1 and 2).
 //   wcargo posts [near R] STAMP
 //        the records whose carrier is a MULE post (+80 = 9); with near R, within R metres of the porter (all otherwise): local
 //        carrier id (+84, per game), the construction id it maps to (construction manager + 0x80 + (id & 0x1fff)*0x710, id at
@@ -60,13 +65,14 @@ constexpr uint64_t GeneratorManagerRva=0x7c0e468,GeneratorArrayRva=0x7c0dd58,Mis
 const char* refusal(bool puppetProbe,bool release);
 
 struct Command {
-    enum class Verb { Census, Gen, Mule, Posts, Counter, Tag, Untag } verb=Verb::Census;
+    enum class Verb { Census, Gen, Mule, Posts, Counter, Tag, Untag, MuleFix } verb=Verb::Census;
     enum class Mode { Guid, Used, Find } mode=Mode::Guid;
     std::array<uint8_t,16> guid{};                    // Find, Tag
     std::optional<double> radius;                     // Census: metres
     std::optional<std::array<double,3>> centre;       // Census: `at`; absent with a radius: the porter
     bool all=false;                                   // Gen
     unsigned index=0;                                 // Tag, Untag
+    std::string uuid;uint32_t hash=0;                 // MuleFix: the MULE's locator UUID (32 lowercase hex) and the item name hash
 };
 // nullopt: not one of these lines, a wrong stamp, or arguments out of range.
 std::optional<Command> parse(const std::string& text,const std::string& stamp);
@@ -77,6 +83,8 @@ void generators(const discovery::Sampler&,uint64_t cargoManager,uint64_t cargoVt
 void mules(const discovery::Sampler&,uint64_t manager,uint64_t vtable,const Command&,const std::optional<std::array<double,3>>& porter,const std::vector<mulecargo::Mule>&,const Log&);
 void posts(const discovery::Sampler&,uint64_t manager,uint64_t vtable,const Command&,const std::optional<std::array<double,3>>& porter,const Log&);
 void counter(const discovery::Sampler&,const Log&);
+// The `WCARGO row=mulefix` lines: the category 4/5 records of that MULE (already annotated with its uuid), `when` now or later.
+void muleFixRows(const std::vector<cargo::Record>&,const std::string& uuid,const char* when,const Log&);
 
 // W4: the records this command tagged (index -> handle), the decision and the write. write(address, bytes, size) is the game's
 // memory write; it returns false when it cannot.

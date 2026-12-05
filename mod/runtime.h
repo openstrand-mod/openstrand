@@ -1165,6 +1165,8 @@ struct Runtime final:ds::Transport {
     // `wcargo ...` (worldlab.h; lab, game thread): the shared world cargo readers and the W4 tag write.
     mod::worldlab::Tagger worldTagger;
     void runWorldLab(const mod::worldlab::Command&);
+    void muleFixDump(const std::string& uuid,const char* when);   // `wcargo mulefix`: that MULE's category 4/5 records now and, once, about 2 s later
+    std::string muleFixUuid;uint64_t muleFixLogAt=0;
     void tickBtProbe(bool gameContext);
     void btProbeFrame();
     // `prompt ...` (promptlab.h; lab, game thread): records in the game's own action-icon list, so the game's prompt shows over a

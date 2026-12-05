@@ -54,6 +54,7 @@ Lines start with `CASES`. The core's own decisions are logged once, not per tick
 | `world cargo g<G>.<S> copy deleted (record I, item X): the ledger has it <where> ...` | This game's copy of a claimed round was deleted (again each time the game makes it). |
 | `world cargo g<G>.<S> claim lost: ...` | Another game claimed the item first; this porter's copy goes and he is told. |
 | `WCARGO generated record I handle H ...`, `... moved: loc A -> B`, `... unlinked: ...`, `... freed ...`, `generator U seed A -> B ...` | What the game does to generator-made records (`share_world_cargo`): first seen, picked up or set down, the generator letting go of one that still exists, freed, and the same round or the next made again. For the live check ([group-cargo.md](features/group-cargo.md#generated-lost-cargo-share_world_cargo)). At most 400 lines per run. `WCARGO generators unavailable: WHY` says once why generated cargo stays per game. |
+| `WCARGO row=mulefix when=now|later uuid=U i=I handle=0xH hash=X loc=L carrier=C amount=A cat=T` and `... records=N` | Lab only (`wcargo mulefix UUID HASH STAMP`, puppet_probe): the category 4/5 records of that MULE after a forced replacement, once at once and once about 2 s later. The forced replacement itself logs the `MULECARGO fix ...` lines above; `WCARGO mulefix: no carried category 4/5 record for MULE U` when the MULE carries none. |
 
 ## Server requests
 
