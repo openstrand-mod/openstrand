@@ -175,6 +175,8 @@ landing; a nearby game may take over reports on an authority change. Other games
 `ground` or `shelf`. A custodian absent for `case_absent_seconds` (the rule porter cases use) is cleared; while a stolen case
 has no custodian, the next game that reports the MULE (`put` to `mule`) becomes custodian, with no distance check against the
 stale place.
+A case leaves the MULE (`put` to `ground`, `shelf` or `cart`) only at a place within reach of the reporting porter's own
+position (150 m for the custodian, 15 m for anyone else near the MULE), never at a place the client only names.
 
 ### Plan: one item on untouched MULEs
 

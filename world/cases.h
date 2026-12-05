@@ -190,12 +190,18 @@ public:
             if(dest!="ground"&&dest!="mule"&&!storage(dest)&&!(op=="lose"&&dest=="lost"))return error(400,"destination");
             const auto carrier=d.get("carrier").string();
             if(dest=="mule"&&!muleUuid(carrier))return error(400,"carrier");
+            // A case leaving a MULE lands within reach of the porter who reports it (the authority's porter is near its MULE, as
+            // it must be to have gathered the case: 150 m), never at a place he only names: a put to mule must not become a take.
+#ifndef MUTANT_CASES_MULE_EXIT_ANYWHERE
+            if(c.where=="mule"&&dest!="mule"&&!near(here,p,c.custodian==me?MuleGatherRange:15))return error(403,"far",&c);
+#endif
             if(storage(dest)&&!carrierOk(carrier))return error(400,"carrier");
             if(storage(dest)){
                 auto target=dest=="shelf"||localCarrier(carrier)?p:lookup?lookup(me,dest,carrier):Place{};
                 // Native MULE delivery can land at a post while its authority's porter is far away.
 #ifndef MUTANT_CASES_MULE_SHELF_PORTER_NEAR
                 if(c.where!="mule"&&!near(here,target,dest=="vehicle"?15:10))return error(403,"far",&c);
+                if(c.where=="mule"&&!near(here,target,c.custodian==me?MuleGatherRange:15))return error(403,"far",&c);
 #else
                 if(!near(here,target,dest=="vehicle"?15:10))return error(403,"far",&c);
 #endif

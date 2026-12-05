@@ -468,6 +468,8 @@ static void muleRounds(){
     l.places["bob"].x=2;CHECK(l.say("bob",put).status==200&&l.s.find(c)->where=="ground");
     auto held=l.make("ann",3,"porter");put.set("id",held);put.set("from",l.step(held,"put").get("from"));put.set("where","mule");put.set("carrier",uuid);
     CHECK(l.say("ann",put).status==200);put.set("from",l.step(held,"put").get("from"));put.set("where","shelf");put.set("carrier","locker");put.set("x",2000);
+    CHECK(l.say("ann",put).status==403&&l.s.find(held)->where=="mule");   // a place only named is no landing: it is within reach of the reporting porter
+    put.set("x",100);   // the authority's porter is some way from its MULE, not at it
     CHECK(l.say("ann",put).status==200&&l.s.find(held)->where=="shelf");
     Policy policy;setPolicy(policy,"mule_restock_minutes=1");CHECK(policy.muleRestockMinutes==1);World w;w.setPolicy(policy);World back;back.restore(w.snapshot());CHECK(back.policy().muleRestockMinutes==1);
 }
@@ -489,6 +491,22 @@ static void muleCustody(){
     CHECK(k.say("ann",kp).status==200);k.now+=700;for(auto& who:{"bob","cee"})k.places[who].seen=k.now;k.s.maintain(k.now,k.absent,k.lookup());
     loaded.load(k.s.save());CHECK(loaded.find(kid)&&loaded.find(kid)->where=="mule"&&loaded.find(kid)->custodian.empty());   // a file saved without a custodian loads
 }
+// A put to mule must not turn into a take: a case leaves the MULE only within reach of the porter who reports it.
+static void muleNoLongRange(){
+    const std::string uuid="0123456789abcdef0123456789abcdef";
+    Lab l;auto id=l.make("ann",1,"ground",100);l.places["bob"].x=240;   // 140 m from the case: it may be gathered
+    auto toMule=l.step(id,"put");toMule.set("where","mule");toMule.set("carrier",uuid);toMule.set("x",700);toMule.set("y",0);toMule.set("z",0);toMule.set("area",1);
+    CHECK(l.say("bob",toMule).status==200&&l.s.find(id)->custodian=="bob");
+    for(auto dest:{"shelf","cart","ground"}){
+        auto out=l.step(id,"put");out.set("where",dest);out.set("carrier","locker");out.set("x",700);out.set("y",0);out.set("z",0);out.set("area",1);
+        CHECK(l.say("bob",out).status==403&&l.s.find(id)->where=="mule");}
+    auto dropped=l.step(id,"put");dropped.set("where","ground");dropped.set("x",260);dropped.set("y",0);dropped.set("z",0);dropped.set("area",1);
+    CHECK(l.say("cee",dropped).status==403);                       // not the custodian, not near the MULE's last place
+    CHECK(l.say("bob",dropped).status==200&&l.s.find(id)->where=="ground"&&l.s.find(id)->at.x==260);   // the authority's own landing works
+    auto post=l.make("ann",7,"ground",300);auto up=l.step(post,"put");up.set("where","mule");up.set("carrier",uuid);up.set("x",300);up.set("y",0);up.set("z",0);up.set("area",1);
+    CHECK(l.say("bob",up).status==200);auto shelf=l.step(post,"put");shelf.set("where","shelf");shelf.set("carrier","9");shelf.set("x",330);shelf.set("y",0);shelf.set("z",0);shelf.set("area",1);
+    CHECK(l.say("bob",shelf).status==200&&l.s.find(post)->where=="shelf"&&l.s.find(post)->holder=="bob");   // delivery to a post, carrier 9
+}
 static void muleGround(){
     const std::string uuid="0123456789abcdef0123456789abcdef";
     for(double distance:{150.,400.}){
@@ -502,4 +520,4 @@ static void muleGround(){
         }else CHECK(answer.status==403&&l.s.save().dump()==before);
     }
 }
-int main(){mapCargo();muleRounds();muleGround();muleCustody();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
+int main(){mapCargo();muleRounds();muleGround();muleCustody();muleNoLongRange();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
