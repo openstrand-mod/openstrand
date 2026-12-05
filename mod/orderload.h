@@ -25,4 +25,25 @@ struct Case { Tag tag; uint32_t name=0; uint64_t id=0; std::array<double,3> posi
 // the mission system fills it for an order's cargo (0x33a3a50). Game thread. False when the game refused (the unit's
 // handle is in use, or the manager is absent).
 std::function<bool(const Case&)> nativeCreate(discovery::Sampler&);
+// The creator's first 16 bytes as the game has them.
+constexpr std::array<uint8_t,16> CreatorBytes{{0x4c,0x8b,0xdc,0x53,0x41,0x56,0x48,0x81,0xec,0x58,0x01,0x00,0x00,0x48,0x8b,0x05}};
+// Whether the creator's entry as read can be called: the game's own bytes, or the world-cargo creation veto's entry patch
+// (worldcargo.cpp: mov rax,imm64; jmp rax; nop) to `hook`, the veto's own function (0: the veto is not installed), followed by
+// the game's bytes 13..15. The veto is installed before the world loads, so without this the order cargo creator was refused
+// for the whole session and no other game's dropped case could be made here. A call then goes through the veto (which passes
+// an order's cargo: no map GUID) to the game's creator, as the game's own calls do.
+inline bool creatorEntryOk(const std::array<uint8_t,16>& got,uint64_t hook){
+    if(got==CreatorBytes)return true;
+#ifndef MUTANT_ORDERLOAD_HOOK_REFUSED
+    if(!hook||got[0]!=0x48||got[1]!=0xb8||got[10]!=0xff||got[11]!=0xe0||got[12]!=0x90)return false;
+    uint64_t to=0;for(int i=0;i<8;++i)to|=uint64_t(got[2+i])<<(8*i);
+#ifndef MUTANT_ORDERLOAD_HOOK_ANY
+    if(to!=hook)return false;
+#endif
+    for(int i=13;i<16;++i)if(got[i]!=CreatorBytes[i])return false;
+    return true;
+#else
+    return false;
+#endif
+}
 }

@@ -65,6 +65,15 @@ mulecargo-test: build/mulecargo-test
 	python3 -B mutants.py --sources "$(MULECARGO_SRC)" --prefix build/mutant-mulecargo- $(MULECARGO_MUTANTS) && echo KILLED $(words $(MULECARGO_MUTANTS)) MULE cargo mutants
 .PHONY: mulecargo-test
 test: mulecargo-test
+# The order cargo creator's entry check (orderload.h): the game's bytes or the world-cargo veto's own entry patch.
+ORDERLOAD_MUTANTS = ORDERLOAD_HOOK_REFUSED ORDERLOAD_HOOK_ANY
+build/orderload-test: orderload_test.cpp orderload.h | build
+	$(CXX) $(FLAGS) orderload_test.cpp -o $@
+orderload-test: build/orderload-test
+	./build/orderload-test
+	python3 -B mutants.py --sources "orderload_test.cpp" --prefix build/mutant-orderload- $(ORDERLOAD_MUTANTS) && echo KILLED $(words $(ORDERLOAD_MUTANTS)) order cargo entry mutants
+.PHONY: orderload-test
+test: orderload-test
 SRC += promptlab.cpp hudrow.cpp handprompt.cpp
 HEADERS += promptlab.h hudrow.h handprompt.h
 SRC += uiprobe.cpp

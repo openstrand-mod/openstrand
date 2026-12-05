@@ -106,8 +106,10 @@ void install(discovery::Sampler& s){
 void uninstall(){if(!hooked.exchange(false))return;set(false,{});write(image+CreateRva,CreateBytes.data(),13);write(image+GeneratorRva,GeneratorBytes.data(),13);
     // Trampolines stay mapped: a game job can still be returning through one when shutdown restores the entry.
 }
+uint64_t createHook(){return hooked.load()?reinterpret_cast<uint64_t>(&create):0;}
 #else
 void install(discovery::Sampler&){throw std::runtime_error("world cargo hooks require the game");}
 void uninstall(){set(false,{});hooked=false;}
+uint64_t createHook(){return 0;}
 #endif
 }

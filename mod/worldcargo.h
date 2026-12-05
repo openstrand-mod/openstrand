@@ -31,5 +31,7 @@ void set(bool on,const std::set<std::string>&);
 void install(discovery::Sampler&);
 void uninstall();
 bool installed();
+// The address the creator's entry jumps to while the veto is installed (its own create function), else 0.
+uint64_t createHook();
 uint64_t denied();
 }
