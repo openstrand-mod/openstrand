@@ -57,6 +57,43 @@ int main(){
      CHECK(e&&c&&e<c&&calls.back()=="create512,256,3,1");
      CHECK(logs.size()==1&&logs[0].find("MULECARGO fix replaced "+std::string(32,'a')+" round 3: item 88 -> 77 (handle 0x77)")==0);
      handle=0;calls.clear();logs.clear();CHECK(!replace(r,n,note)&&has("erase")&&logs.size()==1&&logs[0].find("queued no 77")!=std::string::npos);}
+    // The ledger's amount follows the replacement: armed only by a created handle, written only to the validated record.
+    {std::vector<std::string> calls,logs;Native n;n.item=[](uint32_t){return 0x100ull;};n.carrier=[](const Replacement&){return 0x200ull;};n.record=[](const Replacement&){return 0x300ull;};
+     n.slotType=[](uint64_t){return uint8_t(3);};n.erase=[](uint64_t){};uint64_t handle=0x77;n.create=[&](uint64_t,uint64_t,uint8_t,bool){return handle;};
+     std::vector<AmountWatch> watches;n.created=[&](const Replacement& r,uint64_t h){AmountWatch w;w.id=r.id;w.handle=h;w.hash=r.hash;w.carrier=r.carrier;w.amount=r.amount;watches.push_back(w);};
+     auto note=[&](const char* l){logs.push_back(l);};
+     Replacement r;r.id="m"+std::string(32,'a')+".3";r.hash=77;r.oldHash=88;r.carrier=0x2049;r.amount=125.5f;
+     CHECK(replace(r,n,note)&&watches.size()==1&&watches[0].handle==0x77&&watches[0].hash==77&&watches[0].carrier==0x2049&&watches[0].amount==125.5f&&watches[0].type==4);
+     handle=0;watches.clear();CHECK(!replace(r,n,note)&&watches.empty());   // nothing queued: nothing to follow
+     handle=0x77;replace(r,n,note);
+     // The fake manager: one record that appears a few ticks late.
+     AmountSeen rec;rec.index=5;rec.handle=0x77;rec.hash=77;rec.carrier=0x2049;rec.type=4;rec.amount=1;
+     bool present=false,refuse=false;unsigned writes=0;float last=0;
+     AmountNative an;an.find=[&](uint64_t h)->std::optional<AmountSeen>{if(present&&h==rec.handle)return rec;return std::nullopt;};
+     an.write=[&](const AmountSeen& s,float v,float* back){if(refuse)return false;++writes;last=v;rec.amount=v;*back=v;(void)s;return true;};
+     logs.clear();amountTick(watches,an,note);CHECK(writes==0&&watches.size()==1&&logs.empty());   // not there yet: wait
+     present=true;logs.clear();amountTick(watches,an,note);
+     CHECK(writes==1&&last==125.5f&&rec.amount==125.5f&&watches.empty()&&logs.size()==1&&logs[0].find("MULECARGO fix amount set m"+std::string(32,'a')+".3: record 5 1 -> 125.5 (read back")==0);
+     amountTick(watches,an,note);CHECK(writes==1);   // settled: nothing more is written
+     // Equal amount: left alone, logged.
+     rec.amount=125.5f;watches.clear();{AmountWatch w;w.id=r.id;w.handle=0x77;w.hash=77;w.carrier=0x2049;w.amount=125.5f;watches.push_back(w);}
+     logs.clear();writes=0;amountTick(watches,an,note);CHECK(writes==0&&watches.empty()&&logs.size()==1&&logs[0].find("already holds")!=std::string::npos);
+     // Unknown ledger amount (0, negative, NaN, huge): never written.
+     for(float bad:{0.0f,-3.0f,__builtin_nanf(""),2e6f}){rec.amount=1;watches.clear();AmountWatch w;w.id=r.id;w.handle=0x77;w.hash=77;w.carrier=0x2049;w.amount=bad;watches.push_back(w);
+         logs.clear();amountTick(watches,an,note);CHECK(writes==0&&watches.empty()&&logs.size()==1&&logs[0].find("no usable amount")!=std::string::npos);}
+     // A record under the handle that is not the one created: wrong hash, category or carrier. Nothing is written.
+     for(int what=0;what<3;++what){rec=AmountSeen{5,0x77,77,0x2049,4,1};if(what==0)rec.hash=78;if(what==1)rec.type=5;if(what==2)rec.carrier=0x204a;
+         watches.clear();AmountWatch w;w.id=r.id;w.handle=0x77;w.hash=77;w.carrier=0x2049;w.amount=125.5f;watches.push_back(w);
+         logs.clear();amountTick(watches,an,note);CHECK(writes==0&&watches.empty()&&logs.size()==1&&logs[0].find("is not the one created")!=std::string::npos&&rec.amount==1);}
+     // A record with another handle is not it; the watch gives up after the bound and never writes.
+     rec=AmountSeen{5,0x99,77,0x2049,4,1};watches.clear();{AmountWatch w;w.id=r.id;w.handle=0x77;w.hash=77;w.carrier=0x2049;w.amount=125.5f;watches.push_back(w);}
+     logs.clear();unsigned ticks=0;while(!watches.empty()&&ticks<100){amountTick(watches,an,note);++ticks;}
+     CHECK(ticks==AmountTicks&&writes==0&&logs.size()==1&&logs[0].find("after 8 ticks")!=std::string::npos);
+     // A write the game side refuses is logged as not confirmed.
+     rec=AmountSeen{5,0x77,77,0x2049,4,1};refuse=true;watches.clear();{AmountWatch w;w.id=r.id;w.handle=0x77;w.hash=77;w.carrier=0x2049;w.amount=125.5f;watches.push_back(w);}
+     logs.clear();amountTick(watches,an,note);CHECK(watches.empty()&&logs.size()==1&&logs[0].find("not confirmed")!=std::string::npos);
+     // A friendly roll is category 5.
+     AmountWatch fw;fw.type=5;fw.handle=1;fw.hash=1;fw.carrier=1;fw.amount=2;AmountSeen fs{0,1,1,1,5,1};CHECK(amountStep(fw,&fs)==AmountStep::Write);fs.type=4;CHECK(amountStep(fw,&fs)==AmountStep::Mismatch);}
     // Live record 217: a case the MULE picked up has a foreign origin name; the carrier its slot leads to is the MULE's.
     {const uint64_t ptr=0x7ff6e81064800;auto a1=actor;a1.state=1;a1.position={50,0,0};
      Mule mA;mA.actor=a1;mA.carrierPtr=ptr;mA.name=0xabc;

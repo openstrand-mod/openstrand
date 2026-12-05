@@ -387,6 +387,7 @@ namespace mod_runtime {
                 ++caseCount.unapplied;
                 if(caseLog(std::string("unapplied")+kindName(a.kind),now,5000))note((std::string("CASES ")+kindName(a.kind)+" not applied (unverified)\n").c_str());
                 break;}}
+        mod::puppet::nativeMuleAmountTick(*sampler,cargoManagerSlot,cargoManagerVtable,[this](const char* s){note(s);});
         for(auto& l:out.log)note(("CASES "+l+"\n").c_str());
         for(auto& n:out.notices){
             ++caseCount.notices;note(("CASES notice: "+n+"\n").c_str());
