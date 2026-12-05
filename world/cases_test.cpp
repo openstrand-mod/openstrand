@@ -456,7 +456,7 @@ static void muleFix(){
     auto different=fix;different.set("item",789);auto refused=l.say("bob",different);
     CHECK(refused.status==409&&refused.body.get("mule").dump()==row.dump()&&l.s.version()==version);
     different=fix;different.set("amount",1);CHECK(l.say("bob",different).status==409);
-    auto rows=l.feed("bob",version,99,100000,100000,0).get("mules");CHECK(rows.items().size()==1&&rows.items()[0].dump()==row.dump());
+    auto rows=l.feed("bob",version-1,99,100000,100000,0).get("mules");CHECK(l.feed("bob",version,99,100000,100000,0).get("mules").items().empty());   // only MULE rows changed since the cursorCHECK(rows.items().size()==1&&rows.items()[0].dump()==row.dump());
     cases::Store loaded;bool kept=true;try{loaded.load(l.s.save());}catch(const std::exception&){kept=false;}CHECK(kept);
     if(kept){CHECK(loaded.read("bob",0,1,0,0,0,l.now).get("mules").dump()==rows.dump());CHECK(loaded.say("bob",different,l.now).status==409);}
     auto bad=fix;bad.set("id","m"+uuid+".1");CHECK(l.say("ann",bad).status==409);
