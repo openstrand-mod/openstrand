@@ -57,6 +57,10 @@ static void parsing(){
     c=parse("wcargo posts t1",t);CHECK(c&&c->verb==Command::Verb::Posts&&!c->radius);
     c=parse("wcargo posts near 80 t1",t);CHECK(c&&c->verb==Command::Verb::Posts&&c->radius==80.0);
     CHECK(parse("wcargo counter t1",t)&&parse("wcargo counter t1",t)->verb==Command::Verb::Counter);
+    c=parse("wcargo crystals t1",t);CHECK(c&&c->verb==Command::Verb::Crystals&&!c->radius);
+    c=parse("wcargo crystals near 120.5 t1",t);CHECK(c&&c->verb==Command::Verb::Crystals&&c->radius==120.5);
+    for(const char* bad:{"wcargo crystals near t1","wcargo crystals near -3 t1","wcargo crystals all t1","wcargo crystals near 5 6 t1","wcargo crystals t2","wcargo crystals near 5 t2"})
+        CHECK(!parse(bad,t));
     c=parse(std::string("wcargo tag 7 ")+G1+" t1",t);CHECK(c&&c->verb==Command::Verb::Tag&&c->index==7);
     c=parse("wcargo untag 7 t1",t);CHECK(c&&c->verb==Command::Verb::Untag&&c->index==7);
     c=parse(std::string("wcargo gather ")+G1+" 7 t1",t);CHECK(c&&c->verb==Command::Verb::Gather&&c->index==7&&c->guid[0]==0x01&&c->guid[15]==0xef);

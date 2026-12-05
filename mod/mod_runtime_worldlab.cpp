@@ -1,6 +1,7 @@
 // The shared world cargo lab readers on the game thread (worldlab.h; docs/design/world-cargo.md, "Live checks"): the game's
 // memory goes in, log lines come out. Refused in a release build and without puppet_probe. The only write is the W4 tag.
 #include "runtime.h"
+#include "crystals.h"
 #include <cstring>
 
 namespace mod_runtime {
@@ -74,6 +75,8 @@ namespace mod_runtime {
                 wl::take(*sampler,manager,cargoManagerVtable,c,port,mv,log);break;}
             case wl::Command::Verb::Posts:{const auto a=anchorNow();std::optional<std::array<double,3>> porter;if(a.pose.available)porter=a.pose.position;
                 wl::posts(*sampler,manager,cargoManagerVtable,c,porter,log);break;}
+            case wl::Command::Verb::Crystals:{const auto a=anchorNow();std::optional<std::array<double,3>> porter;if(a.pose.available)porter=a.pose.position;
+                mod::crystals::report(mod::crystals::read(*sampler,sampler->base),c.radius,porter,sampler->base,log);break;}
             case wl::Command::Verb::Gen:wl::generators(*sampler,manager,cargoManagerVtable,c,log);break;
             case wl::Command::Verb::Counter:wl::counter(*sampler,log);break;
             case wl::Command::Verb::MuleFix:{

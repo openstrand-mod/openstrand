@@ -73,6 +73,7 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
   - [Visual-only cargo stack on the partner body](#visual-only-cargo-stack-on-the-partner-body)
   - [Per-item case models for the partner's cargo](#per-item-case-models-for-the-partners-cargo)
   - [Handing equipment over](#handing-equipment-over)
+  - [Chiral crystals in the world (collectibles)](#chiral-crystals-in-the-world-collectibles)
 - Structures, roads and paths
   - [Structures](#structures)
   - [Structure levels](#structure-levels)
@@ -14046,3 +14047,46 @@ slot's id is reused by the next Higgs of the unit (two groups then named one act
 three tables (hash nonzero, key equal), and Higgs, Cliff and the WW1 machines are released only when every row the
 release erases is there; a Higgs or Cliff whose slot holds another locator now (the same id, another of the mod's
 actors) is forgotten and never released.
+
+## Chiral crystals in the world (collectibles)
+
+**Evidence:** static only (2026-12-06; RTTI dump, code database and decompiled C of build 13300582). Not yet read live.
+The lab reader is `crystals.h` (`wcargo crystals [near R] STAMP`).
+
+Crystals on the ground are not cargo records. Map-placed crystals (`DSCollectibleLocator`, `Type` `EDSCollectibleType`
+0-2 `Crystal_S/M/L`, 14-16 the same `NotRandom`) and BT drops (17-19 `Crystal_Drop_S/M/L`) are all entries of one
+manager, the collectible manager (`DSCollectibleManager`, 0x32490 bytes, made by `0x2d79e30` from `0x2d988c0`):
+
+- `M = *(image+0x7bf5f68)`, vtable `image+0x3dec020`. `*(M+0xcb8)` is the `DSCollectibleConfig`.
+- Entries: a fixed table at `M+0xcc0`, 0x480 entries of 0x80 bytes (made by `0x2d79b80`, filled by `0x2d89140` from
+  the add requests at `*(M+0x2dda0)`, count `M+0x2dd98`, stride 0x70). An entry: `+0x0` vtable `image+0x3debfb0`,
+  `+0x12` type, `+0x13` state (0 free, 1 in the world, 2 removed: a sphere removal `0x2a1c710` -> `0x2d80630` sets 2),
+  `+0x14` flags (`0x100001` set when realized), `+0x1a` slot (int16, -1 none), `+0x20` position (3 doubles, game axes),
+  `+0x38` rotation, `+0x60` id (a collected `Crystal_L` or `NotRandom` id goes to the list at `M+0x31e28`/`+0x31e30`,
+  which the add path checks, so it does not come back), `+0x68` second id, `+0x7c` flags.
+- Slots: entries near the porter are realized into one of 50 slots at `M+0x2ddd8`, stride 0x108 (free stack
+  `M+0x31180`, count `M+0x31170`; `0x2d8b880` takes a queued entry from `M+0x272c0` and gives it a slot). A slot:
+  `+0x10` the entry, `+0x90` its own index, `+0xb0` a weak reference to the crystal entity (pointing at entity `+0x20`).
+  `0x2d80410` picks the entity resource by type: crystals `*(config+0x210)` (`CrystalStoneResource`), cryptobiosis
+  `*(config+0x218)`; `0x2d81f30` makes the entity (resource `vt[+0x88]`), puts it at the entry's position and adds it to
+  the world (`*(image+0x7bc4e70)` `vt[+0x18]`).
+- The entity: `DSCrystalEntity` (0x380 bytes, vtable `image+0x3dec128`, ctor `0x2d76280`, called only through RTTI);
+  `Orientation` at `+0xc8` (position 3 doubles, rotation after), state `+0x334` (0-3, its update `0x2d86ef0`), its
+  collectible type `+0x340` (`0x2d93690` scales the extended mesh by it: drop M 0.66, drop L 1.0, else 0.33), the extended
+  `StaticMeshInstance` at `+0x370` (from `config+0x78`). That the stone resource makes a `DSCrystalEntity` is inferred
+  (the entity's update reads `M+0xcb8`), not read.
+- Picking up: the player's pick-up handler holds a collectible entry (handler `+0x50`, `0x28e8490`) and hands it to
+  `0x2d83380`, which stores it at `M+0x32440`; the manager's update `0x2d8aaf0` collects a state 1 entry there
+  (`0x2d85760`). The player actions `PICKUP_COLLECTIBLE_RIGHT/LEFT` (152/153) exist; whether a crystal needs the action
+  button or is taken by walking over it is not established.
+- Amount: not stored. `0x2d81c10(entry)` rolls it at the pick-up between the config's `CrystalValueS` (`+0x1a0`, types
+  0, 14, 17), `CrystalValueM` (`+0x1b0`; 1, 15, 18) and `CrystalValueL` (`+0x1c0`; 2, 16, 19), each a Vec2 (low, high).
+  `DSPlayerSystem_sExportedAddChiralCrystalCount` (`0x26e6530`) is the script binding of the porter's count.
+- Which locators are in the table at a time (the streamed areas only, the activation lottery by weather
+  `CrystalActivationProbabilityIn*`), and the realize distance (`DSCollectibleTypeConfig.DistanceToRealize`), are not
+  established.
+
+Live check that settles the layout: in a BT or timefall area with crystals in sight, `wcargo crystals near 100 STAMP`.
+Expected: rows with `entity=crystal` near the visible crystals (`vtable=0x3dec128`), `d=` falling as the porter walks to
+one, and after taking it the row gone and `gone=` up by one (or the entry freed). `crystals unavailable: collectible
+manager vtable differs` or no rows where crystals are visible disproves the layout.

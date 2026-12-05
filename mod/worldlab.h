@@ -42,6 +42,14 @@
 //        carrier id (+84, per game), the construction id it maps to (construction manager + 0x80 + (id & 0x1fff)*0x710, id at
 //        +0x30; ? when unreadable), the slot kind (slot +1: 19 private, 20 public, 22 supply; ? when unreadable), record index,
 //        id family (w GUID, g generator, m MULE, u order, - other), item hash, place and distance. Phase 5's P0/P1/P5 check.
+//   wcargo crystals [near R] STAMP
+//        the chiral crystals the game's collectible manager holds in the world (crystals.h): one `WCARGO row=crystal ...`
+//        line each, nearest first (with near R: within R metres of the porter): i (entry index), at (the crystal entity's
+//        place when it exists, else the collectible's; game axes, what `puppet.ride place` takes), d, size S/M/L, kind
+//        (placed, fixed, drop), type, amount (the config's range a pick-up rolls in), slot, vtable and entity (crystal: a
+//        DSCrystalEntity stands there), estate, spot (the collectible's place when the entity is elsewhere), target (being
+//        picked up), id, flags. Then `WCARGO row=end crystals=N shown=M radius=R|all centre=X,Y,Z|? realized=... gone=...
+//        entries=... odd=... unreadable=... target=I|none`. Read only.
 //   wcargo counter STAMP
 //        `WCARGO row=counter ...` the mission system's allocator (*(image+0x7c0aff8)): counter (+a8), timebase (+ac), and the
 //        next dynamic order id the counter gives. C1: read before and after a save and load.
@@ -81,10 +89,10 @@ constexpr uint64_t GeneratorManagerRva=0x7c0e468,GeneratorArrayRva=0x7c0dd58,Mis
 const char* refusal(bool puppetProbe,bool release);
 
 struct Command {
-    enum class Verb { Census, Gen, Mule, Posts, Counter, Tag, Untag, MuleFix, Gather, Take } verb=Verb::Census;
+    enum class Verb { Census, Gen, Mule, Posts, Counter, Tag, Untag, MuleFix, Gather, Take, Crystals } verb=Verb::Census;
     enum class Mode { Guid, Used, Find } mode=Mode::Guid;
     std::array<uint8_t,16> guid{};                    // Find, Tag; Gather: the MULE's locator UUID
-    std::optional<double> radius;                     // Census: metres
+    std::optional<double> radius;                     // Census, Posts, Crystals: metres
     std::optional<std::array<double,3>> centre;       // Census: `at`; absent with a radius: the porter
     bool all=false;                                   // Gen
     unsigned index=0;                                 // Tag, Untag, Gather, Take

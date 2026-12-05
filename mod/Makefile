@@ -44,8 +44,8 @@ SRC += mod_runtime_storystate.cpp
 HEADERS += ../world/storystate.h
 SRC += btprobe.cpp
 HEADERS += btprobe.h
-SRC += worldlab.cpp mod_runtime_worldlab.cpp
-HEADERS += worldlab.h
+SRC += worldlab.cpp mod_runtime_worldlab.cpp crystals.cpp
+HEADERS += worldlab.h crystals.h
 SRC += worldgen.cpp
 HEADERS += worldgen.h
 SRC += worldpost.cpp
@@ -690,6 +690,16 @@ worldlab-test: build/worldlab-test
 	python3 -B mutants.py --sources "$(WORLDLAB_SRC)" --prefix build/mutant-worldlab- $(WORLDLAB_MUTANTS) && echo KILLED $(words $(WORLDLAB_MUTANTS)) worldlab mutants
 .PHONY: worldlab-test
 test: worldlab-test
+# Chiral crystals in the world (crystals.h; lab only, `wcargo crystals`): the collectible manager's entries, slots and entities.
+CRYSTALS_SRC = crystals_test.cpp crystals.cpp discovery.cpp
+CRYSTALS_MUTANTS = CRYSTALS_TYPES CRYSTALS_GONE CRYSTALS_SLOT_OWNER CRYSTALS_VTABLE CRYSTALS_RADIUS
+build/crystals-test: $(CRYSTALS_SRC) crystals.h discovery.h | build
+	$(CXX) $(FLAGS) $(CRYSTALS_SRC) -o $@
+crystals-test: build/crystals-test
+	./build/crystals-test
+	python3 -B mutants.py --sources "$(CRYSTALS_SRC)" --prefix build/mutant-crystals- $(CRYSTALS_MUTANTS) && echo KILLED $(words $(CRYSTALS_MUTANTS)) crystals mutants
+.PHONY: crystals-test
+test: crystals-test
 # The generator of each cargo record (worldgen.h): the slots, the history nodes, the marking of records.
 WORLDGEN_SRC = worldgen_test.cpp worldgen.cpp discovery.cpp
 WORLDGEN_MUTANTS = WORLDGEN_UID_FROM_INDEX WORLDGEN_SEED_DROPPED WORLDGEN_FIRST_NODE_ONLY WORLDGEN_FREED_PARTIAL WORLDGEN_UNLINK_SILENT

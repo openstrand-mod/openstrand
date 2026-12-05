@@ -270,7 +270,9 @@ orders, which stay each porter's own.
 **Not cargo records.** Chiral crystals dropped by BTs are `DSCrystalEntity` objects with a drop probability (the game's
 random numbers, not a seed). Decided: they stay per player. Each game keeps its own crystal drops and pickups, and nothing
 about them is shared: a crystal has no record identity to share, and it credits a currency rather than a carried item. The BT catcher's carried item (`0x29ab360`) is a cargo record of
-category 0 with no GUID: unknown identity, left per game.
+category 0 with no GUID: unknown identity, left per game. Map-placed crystals and BT drops are both entries of the
+game's collectible manager ([game_offsets.md](../../mod/game_offsets.md#chiral-crystals-in-the-world-collectibles));
+the lab reader `wcargo crystals [near R]` lists them.
 
 ### Built: map-placed cargo and creation veto
 

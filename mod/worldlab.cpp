@@ -102,6 +102,11 @@ std::optional<Command> parse(const std::string& text,const std::string& stamp){
         if(w.size()==3)return c;
         double r=0;if(w.size()==5&&w[2]=="near"&&number(w[3],0,1e7,r)){c.radius=r;return c;}
         return std::nullopt;}
+    if(w[1]=="crystals"){
+        c.verb=Command::Verb::Crystals;
+        if(w.size()==3)return c;
+        double r=0;if(w.size()==5&&w[2]=="near"&&number(w[3],0,1e7,r)){c.radius=r;return c;}
+        return std::nullopt;}
     if(w[1]=="gen"){
         c.verb=Command::Verb::Gen;
         if(w.size()==3)return c;
