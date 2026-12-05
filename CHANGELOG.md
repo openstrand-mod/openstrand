@@ -3,7 +3,7 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
-## Unreleased
+## v0.3.7 (2026-12-06, alpha)
 
 ### Added
 
@@ -26,7 +26,7 @@ verification status is in [STATUS.md](STATUS.md).
   An untouched MULE carries the same item for the group: the game that runs the MULE reports its round's item and
   amount, and the other games swap their own roll for it once per round. Stolen ledger cases stay with the MULE until
   its authority reports the drop or shelf. On with `share_world_cargo`
-  and `case_ledger` in group play; untouched MULEs keep each game's own item rolls.
+  and `case_ledger` in group play.
 - **MULE posts and lockers are shared holders (New — please test):** a world item sitting in a MULE post or camp locker
   keeps its own case (map, generated or MULE) and is claimed like any take when a porter picks it up. A case that lands
   in a post is a `shelf` case held by the post's construction id and slot, the same in every game, instead of a
@@ -64,6 +64,18 @@ verification status is in [STATUS.md](STATUS.md).
 
 - Story and group-decision messages wait through cutscenes and loading, appear before ordinary notices, and stay
   queued until shown. Consecutive identical messages share one line with a repeat count.
+
+### Fixed
+
+- The private room no longer stays black or frozen after a story hand-in. Cargo a terminal hands out (ladders and
+  climbing anchors) was shared under the case's name instead of its item, and a game asked to make cargo no item has
+  never finishes making it; the room waited for that for good. Such cargo is now shared by its item, and the mod checks
+  every item with the game before it asks for cargo (a refusal shows on the status screen).
+- Cargo you carry is no longer dropped at your feet right after loading. When the server's first answers came in the
+  same moment, the case ledger did not yet know whose game it was and put the carried cases on the ground, so they were
+  never delivered with the order.
+- Arriving at a place where friends already handed in their cases now shows their delivered copies, so your order
+  there can complete. Changes made far away are read again after a long trip.
 
 ## v0.3.6 (2026-12-05, alpha)
 

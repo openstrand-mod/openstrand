@@ -2,7 +2,7 @@
 
 Design for an in-game screen that says what OpenStrand is doing in this game right now: whether it is connected and to
 what, which features are on, what each of them changes in the game, and which ones are not working and why. Engineering
-reference for contributors; the player-facing page comes with the feature. Status: Planned for v0.4.0 (2026-12-05).
+reference for contributors; the player-facing page comes with the feature. Status: Released in v0.3.7 (2026-12-06), Experimental.
 
 - [Why](#why)
 - [What the player sees](#what-the-player-sees)
