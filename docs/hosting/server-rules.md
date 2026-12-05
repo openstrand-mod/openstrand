@@ -462,8 +462,10 @@ encryption as anonymity from them.
 
 `world_cargo=on` shares map-placed and generated cargo through the ledger when `cargo=on`; it defaults to on.
 `world_cargo=off` leaves those items, and the loot MULEs carry, per game while ordinary ledger cargo stays shared. Map cargo that was delivered
-or used up remains retired in `world.json`. The server page warns above 20000 live world cases or 200000 retired
-map ids; these are warnings and do not refuse claims.
+or used up remains retired in `world.json`. The server keeps at most 5000 live generated, map and MULE cases for one claimer (further claims of his are refused),
+20000 retired map ids (the oldest are forgotten), 20000 ended generated and MULE cases (apart from delivered story units) and
+20000 MULE round counters (a new MULE is refused beyond that); each limit is logged once when it is first reached. The server
+page still warns above 20000 live world cases.
 
 The signed owner API accepts `POST /coop/owner/reset-world-cargo` with `{"area":N}` (area 0–65535).
 It un-retires ended map items in that area; it leaves live cases with their holders. Games learn the reset on their

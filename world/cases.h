@@ -17,6 +17,10 @@ constexpr size_t PerPlayer=200,MaxCases=20000,PageMax=256,GoneMax=40000;
 constexpr int64_t LeaseSeconds=10,LifeSeconds=5,EndedSeconds=600;
 constexpr double MuleGatherRange=150;   // the MULE's authority porter must be near the case it gathered from the ground
 constexpr size_t UnitsDoneMax=20000;   // delivered story units kept (final for the group); the oldest go beyond this
+// Flood bounds (a server protecting itself from one client's flood; far above what any real group makes).
+constexpr size_t WorldPerPlayer=5000;  // live generated, map and MULE cases one claimer may make
+constexpr size_t WorldDoneMax=20000;   // ended generated and MULE cases kept, apart from the story units; the oldest go beyond this
+constexpr size_t MulesMax=20000,RetiredMax=20000;   // MULE round counters (new MULEs are refused beyond this) and retired map ids (the oldest go)
 struct Place { double x=0,y=0,z=0,yaw=0;int64_t area=0,seen=0;bool known=false; };
 using Lookup=std::function<Place(const std::string&,const std::string&,const std::string&)>;
 struct Case {
@@ -83,18 +87,18 @@ public:
 #endif
 #endif
     }
+    static bool storyDone(const Case& c){return c.unit>=0&&c.where=="delivered";}
+    static bool worldDone(const Case& c){return !c.id.empty()&&(c.id[0]=='g'||c.id[0]=='m')&&ended(c);}
+    // The first time a cap is hit, a line for the server's log (World drains it); never one per refused request.
+    std::vector<std::string> takeWarnings(){auto w=std::move(warnings_);warnings_.clear();return w;}
     void maintain(int64_t now,int64_t absent,const Lookup& lookup){
-        if(unitsDone_>UnitsDoneMax){
-            std::vector<std::pair<int64_t,std::string>> done;for(auto& kv:cases_)if(unitDone(kv.second))done.push_back({kv.second.changed,kv.first});
-            std::sort(done.begin(),done.end());
-            for(size_t i=0;i+UnitsDoneMax<done.size();++i){removed_.push_back({done[i].second,++version_});cases_.erase(done[i].second);
-                if(removed_.size()>GoneMax){floor_=removed_.front().second;removed_.pop_front();}}
-            unitsDone_=std::min(unitsDone_,UnitsDoneMax);}
+        size_t storyN=0,worldN=0;
         for(auto it=cases_.begin();it!=cases_.end();){
             Case& c=it->second;
             if(ended(c)&&now-c.changed>=EndedSeconds&&!unitDone(c)){
                 removed_.push_back({c.id,++version_});it=cases_.erase(it);
                 if(removed_.size()>GoneMax){floor_=removed_.front().second;removed_.pop_front();}continue;}
+            if(storyDone(c))++storyN;else if(worldDone(c))++worldN;
             // A stolen case whose custodian (the game that reported the MULE) has been absent as long as a porter's cases are:
             // nobody is its custodian, so the next game that reports the MULE's position takes it over (say, op put to mule).
             if(c.where=="mule"&&!c.custodian.empty()){
@@ -124,6 +128,11 @@ public:
             }
             ++it;
         }
+#ifndef MUTANT_CASES_DONE_SHARED
+        pruneDone(storyN,UnitsDoneMax,storyDone);pruneDone(worldN,WorldDoneMax,worldDone);
+#else
+        pruneDone(storyN+worldN,UnitsDoneMax,unitDone);
+#endif
     }
     Answer say(const std::string& me,const json::Value& d,int64_t now,const Lookup& lookup={},int64_t absent=600,int64_t muleRestockMinutes=120){
         maintain(now,absent,lookup);
@@ -221,11 +230,10 @@ public:
             giving_[me]=giving_[to]=now+LeaseSeconds;
         }else{
             c.where=op=="deliver"?"delivered":"gone";c.holder.clear();c.carrier.clear();c.custodian.clear();
-            if(op=="deliver"){c.by=me;c.delivered=now;}
-            if(unitDone(c))++unitsDone_;}
+            if(op=="deliver"){c.by=me;c.delivered=now;}}
         clearLease(c);c.destroyed.clear();c.dropped=false;touch(c,now);
 #ifndef MUTANT_CASES_MAP_RETIRE
-        if(c.id[0]=='w'&&ended(c))retired_[c.id]=c;
+        if(c.id[0]=='w'&&ended(c)){retired_[c.id]=c;trimRetired();}
 #endif
         return done(c);
     }
@@ -253,7 +261,13 @@ public:
         }
         if(!full)for(auto& r:removed_)if(r.second>after&&r.second<=cursor)removed.push(r.first);
         auto out=json::Value::object();out.set("retired",retired);out.set("world_set",worldSet);out.set("format",1);out.set("on",true);out.set("me",me);out.set("version",cursor);out.set("full",full);out.set("more",more);out.set("wait_ms",live?500:3000);out.set("cases",list);out.set("removed",removed);
-        auto mules=json::Value::array();for(auto& [uuid,r]:mules_){auto e=json::Value::object();e.set("uuid",uuid);e.set("round",r.next);e.set("restock_in",std::max<int64_t>(0,r.restock-now));mules.push(e);}out.set("mules",mules);return out;
+        // Only the MULEs changed since the client's cursor (all of them on a full read), up to this page's cursor like `removed`: a
+        // client keeps each MULE's last row, so the wire format is the old one.
+        auto mules=json::Value::array();for(auto& [uuid,r]:mules_){
+#ifndef MUTANT_CASES_MULES_ALL
+            if(r.stamp<=after||r.stamp>cursor)continue;
+#endif
+            auto e=json::Value::object();e.set("uuid",uuid);e.set("round",r.next);e.set("restock_in",std::max<int64_t>(0,r.restock-now));mules.push(e);}out.set("mules",mules);return out;
     }
     json::Value save() const {
         auto v=json::Value::object(),list=json::Value::array(),refs=json::Value::array(),seen=json::Value::object();v.set("counter",counter_);v.set("version",version_);
@@ -269,7 +283,7 @@ public:
 #ifndef MUTANT_CASES_MAP_SAVE
         for(auto& kv:retired_)retired.push(entry(kv.second));
 #endif
-        auto mules=json::Value::array();for(auto& [uuid,r]:mules_){auto e=json::Value::object();e.set("uuid",uuid);e.set("round",r.next);e.set("restock",r.restock);mules.push(e);}v.set("mules",mules);
+        auto mules=json::Value::array();for(auto& [uuid,r]:mules_){auto e=json::Value::object();e.set("uuid",uuid);e.set("round",r.next);e.set("restock",r.restock);e.set("stamp",r.stamp);mules.push(e);}v.set("mules",mules);
         v.set("retired",retired);v.set("records",list);v.set("refs",refs);v.set("seen",seen);v.set("removed",removed);v.set("floor",floor_);return v;
     }
     void load(const json::Value& v){
@@ -278,7 +292,7 @@ public:
         s.counter_=uint64_t(v.get("counter").integer());s.version_=uint64_t(v.get("version").integer());s.floor_=uint64_t(v.get("floor").integer());
         if(s.floor_>s.version_)bad();
         for(auto& e:v.get("removed").items()){auto stamp=e.get("stamp").integer();if(e.get("id").string().empty()||stamp<=0||uint64_t(stamp)>s.version_||(!s.removed_.empty()&&uint64_t(stamp)<=s.removed_.back().second))bad();s.removed_.push_back({e.get("id").string(),uint64_t(stamp)});}if(s.removed_.size()>GoneMax)bad();
-        for(auto& e:v.get("mules").items()){const auto uuid=e.get("uuid").string();auto n=e.get("round").integer(-1),t=e.get("restock").integer(-1);if(!muleUuid(uuid)||n<1||n>0xffffffffll||t<0||!s.mules_.emplace(uuid,MuleRound{uint32_t(n),t}).second)bad();}
+        for(auto& e:v.get("mules").items()){const auto uuid=e.get("uuid").string();auto n=e.get("round").integer(-1),t=e.get("restock").integer(-1);if(!muleUuid(uuid)||n<1||n>0xffffffffll||t<0||!s.mules_.emplace(uuid,MuleRound{uint32_t(n),t,e.has("stamp")?uint64_t(e.get("stamp").integer(0)):s.version_}).second||s.mules_.size()>MulesMax)bad();}
         std::set<uint64_t> stamps;
         for(auto& e:v.get("records").items()){
             Case c;c.id=e.get("id").string();c.creator=e.get("creator").string();c.ref=e.get("ref").dump();c.owner=e.get("owner").string();c.where=e.get("where").string();c.holder=e.get("holder").string();c.carrier=e.get("carrier").string();c.custodian=e.get("custodian").string();
@@ -304,18 +318,38 @@ public:
             if(!mapId(c.id)||!ended(c)||!condition(e.get("life"),c.life)||!place(e,c.at)||!c.stamp||c.stamp>s.version_||!s.retired_.emplace(c.id,c).second)bad();}
         for(auto& e:v.get("refs").items()){const auto caller=e.get("caller").string(),id=e.get("case").string();if(caller.empty()||id.empty()||!refOk(e.get("ref"))||!s.refs_.emplace(std::make_pair(caller,e.get("ref").dump()),id).second)bad();}
         for(auto& kv:v.get("seen").members()){if(!kv.second.isInt()||kv.second.integer()<0)bad();s.seen_[kv.first]=kv.second.integer();}
-        for(auto& kv:s.cases_)if(unitDone(kv.second))++s.unitsDone_;
+        s.trimRetired();s.warnings_.clear();s.warned_=0;
         size_t live=0;std::map<std::string,size_t> counts;for(auto& kv:s.cases_)if(counted(kv.second)){++live;if(++counts[kv.second.creator]>PerPlayer)bad();}if(live>MaxCases)bad();
         *this=std::move(s);
     }
 private:
-    struct MuleRound {uint32_t next=0;int64_t restock=0;};
+    struct MuleRound {uint32_t next=0;int64_t restock=0;uint64_t stamp=0;};   // stamp: the version of its last change, for the feed
     std::map<std::string,MuleRound> mules_;
     std::map<std::string,Case> cases_,retired_;
     std::map<std::pair<std::string,std::string>,std::string> refs_;
     std::map<std::string,int64_t> seen_,giving_;
     std::deque<std::pair<std::string,uint64_t>> removed_;
-    uint64_t counter_=0,version_=0,floor_=0;size_t unitsDone_=0;
+    uint64_t counter_=0,version_=0,floor_=0;
+    std::vector<std::string> warnings_;uint8_t warned_=0;
+    void warn(uint8_t bit,const char* text){if(!(warned_&bit)){warned_|=bit;warnings_.push_back(text);}}
+    template<class F> void pruneDone(size_t count,size_t most,F pred){
+        if(count<=most)return;
+        std::vector<std::pair<int64_t,std::string>> done;for(auto& kv:cases_)if(pred(kv.second))done.push_back({kv.second.changed,kv.first});
+        std::sort(done.begin(),done.end());
+        for(size_t i=0;i+most<done.size();++i){removed_.push_back({done[i].second,++version_});cases_.erase(done[i].second);
+            if(removed_.size()>GoneMax){floor_=removed_.front().second;removed_.pop_front();}}
+        warn(8,"world cargo: more ended cases than the done set keeps; the oldest are forgotten");
+    }
+    void trimRetired(){
+#ifndef MUTANT_CASES_RETIRED_UNBOUNDED
+        if(retired_.size()<=RetiredMax)return;
+        std::vector<std::pair<uint64_t,std::string>> byAge;for(auto& kv:retired_)byAge.push_back({kv.second.stamp,kv.first});
+        std::sort(byAge.begin(),byAge.end());
+        for(size_t i=0;i+RetiredMax<byAge.size();++i)retired_.erase(byAge[i].second);
+        warn(4,"world cargo: more retired map ids than the server keeps; the oldest are forgotten");
+#endif
+    }
+    size_t worldMade(const std::string& me) const {size_t n=0;for(auto& kv:cases_)if(world(kv.second)&&!ended(kv.second)&&kv.second.creator==me)++n;return n;}
     [[noreturn]] static void bad(){throw std::runtime_error("world file: bad cases");}
     static bool storage(const std::string& w){return w=="vehicle"||w=="cart"||w=="shelf";}
     static bool carrierOk(const std::string& c){return !c.empty()&&c.size()<=64&&std::all_of(c.begin(),c.end(),[](unsigned char ch){return ch>=32&&ch<127;});}
@@ -386,6 +420,9 @@ private:
         Case c;c.id=id;c.creator=c.owner=me;c.ref=json::Value(id).dump();c.where=d.get("where").string();
         if(!hashes(d,c)||!condition(d.get("life"),c.life)||!place(d,c.at)||(c.where!="ground"&&c.where!="porter"))return error(400,"case");
         if(d.has("amount")){if(!quantity(d.get("amount")))return error(400,"amount");c.amount=d.get("amount").real();}
+#ifndef MUTANT_CASES_WORLD_PER_PLAYER_UNCAPPED
+        if(worldMade(me)>=WorldPerPlayer){warn(1,"world cargo: one player claimed the most generated, map and MULE cases a server keeps for one; his further claims are refused");return error(429,"caps");}
+#endif
         if(c.where=="porter"){c.holder=me;seen_[me]=now;}c.made=now;touch(c,now);cases_[id]=c;return done(c);
     }
     static bool muleUuid(const std::string& s){return s.size()==32&&s.find_first_not_of("0123456789abcdef")==std::string::npos&&s.find_first_not_of('0')!=std::string::npos;}
@@ -404,9 +441,15 @@ private:
         Case c;c.id=id;c.creator=c.owner=me;c.ref=json::Value(id).dump();c.where=d.get("where").string();
         if(!hashes(d,c)||!condition(d.get("life"),c.life)||!place(d,c.at)||c.where!="porter")return error(400,"case");
         if(d.has("amount")){if(!quantity(d.get("amount")))return error(400,"amount");c.amount=d.get("amount").real();}
+#ifndef MUTANT_CASES_WORLD_PER_PLAYER_UNCAPPED
+        if(worldMade(me)>=WorldPerPlayer){warn(1,"world cargo: one player claimed the most generated, map and MULE cases a server keeps for one; his further claims are refused");return error(429,"caps");}
+#endif
+#ifndef MUTANT_CASES_MULES_UNBOUNDED
+        if(it==mules_.end()&&mules_.size()>=MulesMax){warn(2,"world cargo: the server keeps no more MULE round counters; claims for a new MULE are refused");return error(429,"caps");}
+#endif
         c.holder=me;seen_[me]=now;c.made=now;touch(c,now);cases_[id]=c;
 #ifndef MUTANT_CASES_MULE_NO_ADVANCE
-        mules_[uuid]={round+1,now+minutes*60};
+        mules_[uuid]={round+1,now+minutes*60,c.stamp};
 #endif
         return done(c);
     }

@@ -1330,11 +1330,11 @@ Reply World::casesSay(const std::string& token,const std::string& body,int64_t n
                 if(id&&id==relayId&&!player.banned){account=player.id;break;}}
         if(account.empty())return refuse(404,"cases","no player with that relay id");
         d.set("to",account);}
-    const auto liveWorldBefore=cases_.liveWorld(),retiredBefore=cases_.retiredSize();
+    const auto liveWorldBefore=cases_.liveWorld();
     auto before=cases_.version();auto a=cases_.say(me->id,d,now,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,now);},policy_.caseAbsentSeconds,policy_.muleRestockMinutes);
     if(cases_.version()!=before){dirty_=true;++changes_;}
-    if(liveWorldBefore<=20000&&cases_.liveWorld()>20000)note("world cargo: more than 20000 live cases; claims are still accepted");
-    if(retiredBefore<=200000&&cases_.retiredSize()>200000)note("world cargo: more than 200000 retired ids; claims are still accepted");
+    if(liveWorldBefore<=20000&&cases_.liveWorld()>20000)note("world cargo: more than 20000 live cases");
+    for(const auto& w:cases_.takeWarnings())note(w);
     // The cargo statistics count what a porter set down in the world and what he took from it.
     if(a.status==200&&d.isObject()){const std::string op=d.get("op").string();
         if(op=="put"&&d.get("where").string()=="ground")players_.at(me->key).stats.add(stats::CargoPlaced);

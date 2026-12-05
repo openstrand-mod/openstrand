@@ -360,13 +360,15 @@ with category 0 (the locator path never sets `+0x4c`; hypothesis, `W1`), the sam
 
 - `/coop/cases` `make` with an `id` of a world form is idempotent by id, as `makeUnit` is; the server checks the form
   (prefix and length) only, because no game can prove where its item came from.
-- World cases do not count toward the 200 cases a player brings in. When the server has more than 20000 live cases a
-  world claim is still answered: the server logs a warning and tells the owner on the server page (no new refusal, the
-  no-arbitrary-guards rule); the existing caps keep their meaning for `c` cases.
+- World cases do not count toward the 200 cases a player brings in. The total of live cases is not capped (the server
+  logs a warning above 20000), but one claimer may have at most 5000 live generated, map and MULE cases: his further
+  claims are refused with 429 (a flood bound, far above any real play; logged once). Ended generated and MULE cases are
+  kept in a done set of their own (20000, oldest first out) so they never push delivered story units out of theirs.
 - **Retired ids**: an ended world case leaves the case list after the 10 minutes as today, and its id with its place
   (x, z, area) goes into a retired list saved in `world.json`. The feed carries `retired` (ids changed since the
-  version, within the radius; a full read gives all in the radius). Warning on the server page above 200000 retired
-  ids; nothing is refused.
+  version, within the radius; a full read gives all in the radius). At most 20000 retired ids are kept, the oldest go first
+  (logged once). The feed's `mules` rows are only those changed since the client's cursor (all on a full read); a client keeps
+  each MULE's last row, so old clients work as before.
 - Admin: `openstrand-server` gets a rule `world_cargo` (on by default in group play, the server's `cargo` rule must be
   on too) and an admin command to un-retire ids of an area (a world reset of its cargo).
 - Linked servers: world cases and retired ids stay on their server (like cases today).

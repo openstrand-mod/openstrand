@@ -473,6 +473,8 @@ static void muleRounds(){
     CHECK(l.say("ann",put).status==200&&l.s.find(held)->where=="shelf");
     Policy policy;setPolicy(policy,"mule_restock_minutes=1");CHECK(policy.muleRestockMinutes==1);World w;w.setPolicy(policy);World back;back.restore(w.snapshot());CHECK(back.policy().muleRestockMinutes==1);
 }
+
+static Value generatedBody(const std::string& id){auto d=makeBody(1,"porter");d.set("id",id);d.erase("mission");return d;}
 // A stolen case whose custodian has gone silent: the next game that reports the MULE takes it over and can land it.
 static void muleCustody(){
     const std::string uuid="0123456789abcdef0123456789abcdef";
@@ -507,6 +509,51 @@ static void muleNoLongRange(){
     CHECK(l.say("bob",up).status==200);auto shelf=l.step(post,"put");shelf.set("where","shelf");shelf.set("carrier","9");shelf.set("x",330);shelf.set("y",0);shelf.set("z",0);shelf.set("area",1);
     CHECK(l.say("bob",shelf).status==200&&l.s.find(post)->where=="shelf"&&l.s.find(post)->holder=="bob");   // delivery to a post, carrier 9
 }
+static std::string hex32(size_t n){char b[40];std::snprintf(b,sizeof b,"%032zx",n);return b;}
+// Flood bounds: per-claimer cap, MULE counters, retired ids, and a done set of its own so story units are never pushed out.
+static void floodBounds(){
+    {   Lab l;l.absent=0;
+        for(size_t i=0;i<cases::WorldPerPlayer;++i)CHECK(l.say("ann",generatedBody("g"+std::to_string(i+1)+".0")).status==200);
+        CHECK(l.say("ann",generatedBody("g999999.0")).status==429);
+        auto m=generatedBody("m"+hex32(5)+".0");CHECK(l.say("ann",m).status==429);   // MULE cases count toward the same cap
+        CHECK(l.say("bob",generatedBody("g999999.0")).status==200);                 // another claimer is not held up
+        CHECK(l.say("ann",generatedBody("g1.0")).status==200);                       // an id already there is still answered
+        auto w=l.s.takeWarnings();CHECK(w.size()==1&&l.s.takeWarnings().empty());   // one line, not one per refused claim
+        CHECK(l.move("ann","g1.0","gone").status==200);CHECK(l.say("ann",generatedBody("g999998.0")).status==200);   // an ended case frees room
+    }
+    {   Lab seed;seed.make();auto file=seed.s.save();auto mules=Value::array();
+        for(size_t i=0;i<cases::MulesMax;++i){auto e=Value::object();e.set("uuid",hex32(i+1));e.set("round",1);e.set("restock",0);e.set("stamp",1);mules.push(e);}
+        file.set("mules",mules);cases::Store full;full.load(file);
+        CHECK(full.say("ann",generatedBody("m"+hex32(cases::MulesMax+1)+".0"),1000).status==429&&!full.find("m"+hex32(cases::MulesMax+1)+".0"));   // no counter for a new MULE
+        CHECK(full.say("ann",generatedBody("m"+hex32(7)+".1"),1000).status==200);                                           // a known MULE's next round
+        CHECK(full.takeWarnings().size()==1);
+    }
+    {   Lab seed;seed.make();auto file=seed.s.save(),retired=Value::array();auto proto=json::parse("{\"hash\":123,\"item\":456,\"life\":[1,2],\"x\":0,\"y\":0,\"z\":0,\"area\":1,\"where\":\"gone\",\"owner\":\"ann\",\"changed\":5}");
+        const size_t n=cases::RetiredMax+5;
+        for(size_t i=0;i<n;++i){auto e=proto;e.set("id","w"+hex32(i+1));e.set("stamp",uint64_t(i+2));retired.push(e);}
+        file.set("retired",retired);file.set("version",uint64_t(n+5));cases::Store full;full.load(file);
+        CHECK(full.retiredSize()==cases::RetiredMax);   // the oldest five are gone
+        auto again=[&](size_t i){auto d=generatedBody("w"+hex32(i));return full.say("ann",d,1000).body.get("existing").boolean();};
+        CHECK(!again(1)&&again(n)&&again(6));
+    }
+    {   Lab seed;seed.make();auto file=seed.s.save(),records=Value::array();auto proto=file.get("records").items()[0];
+        const size_t n=cases::WorldDoneMax+10;
+        auto unit=proto;unit.set("id","u1.0");unit.set("unit",0);unit.set("mission",1);unit.set("where","delivered");unit.set("holder","");unit.set("made",0);unit.set("changed",0);unit.set("stamp",uint64_t(1));records.push(unit);   // the oldest done case of all
+        for(size_t i=0;i<n;++i){auto e=proto;e.set("id","g"+std::to_string(i+1)+".0");e.set("where","gone");e.set("holder","");e.set("made",int64_t(i+1));e.set("changed",int64_t(i+1));e.set("stamp",uint64_t(i+2));records.push(e);}
+        file.set("records",records);file.set("refs",Value::array());file.set("counter",uint64_t(0));file.set("version",uint64_t(n+5));file.set("floor",uint64_t(0));file.set("removed",Value::array());
+        cases::Store full;full.load(file);auto feed=full.read("ann",0,1,0,0,3000,1000);(void)feed;
+        CHECK(full.find("u1.0")&&full.find("u1.0")->where=="delivered");   // flooded ended g cases never push a delivered story unit out
+        CHECK(full.size()==cases::WorldDoneMax+1&&!full.find("g1.0")&&full.find("g"+std::to_string(n)+".0"));
+    }
+    {   Lab l;const std::string a=hex32(1),b=hex32(2);auto d=generatedBody("m"+a+".0");CHECK(l.say("ann",d).status==200);
+        auto first=l.feed("bob");CHECK(first.get("mules").items().size()==1);auto cursor=uint64_t(first.get("version").integer());
+        d=generatedBody("m"+b+".0");CHECK(l.say("ann",d).status==200);
+        auto delta=l.feed("bob",cursor);CHECK(delta.get("mules").items().size()==1&&delta.get("mules").items()[0].get("uuid").string()==b);   // only the MULE that changed
+        CHECK(l.feed("bob",uint64_t(delta.get("version").integer())).get("mules").items().empty());
+        CHECK(l.feed("bob").get("mules").items().size()==2);                                                                                     // a full read has them all
+        cases::Store loaded;loaded.load(l.s.save());CHECK(loaded.read("bob",0,1,0,0,3000,l.now).get("mules").items().size()==2);
+    }
+}
 static void muleGround(){
     const std::string uuid="0123456789abcdef0123456789abcdef";
     for(double distance:{150.,400.}){
@@ -520,4 +567,4 @@ static void muleGround(){
         }else CHECK(answer.status==403&&l.s.save().dump()==before);
     }
 }
-int main(){mapCargo();muleRounds();muleGround();muleCustody();muleNoLongRange();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
+int main(){mapCargo();muleRounds();muleGround();muleCustody();muleNoLongRange();floodBounds();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
