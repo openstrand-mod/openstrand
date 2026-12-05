@@ -27,7 +27,10 @@ int main(){
     CHECK(matches(play,"gameplay")&&matches(play,"!paused")&&matches(play,"!PauseMenu+!Loading")&&!matches(play,"page:none"));
     // The terminal's menu (the hand-in card): its two flags, not while paused or loading, not from unknown flags.
     {State t;t.flagsKnown=true;t.flags=bit(0);CHECK(terminalOpen(t));t.flags=bit(1);CHECK(terminalOpen(t));t.flags=0;t.next=bit(0);CHECK(terminalOpen(t));
-     t.next=0;t.flags=bit(4);CHECK(!terminalOpen(t));t.flags=bit(0)|bit(2);CHECK(!terminalOpen(t));t.flags=bit(0)|bit(22);CHECK(!terminalOpen(t));t.flags=bit(0);t.flagsKnown=false;CHECK(!terminalOpen(t));}
+     t.next=0;t.flags=bit(4);CHECK(!terminalOpen(t));t.flags=bit(0)|bit(2);CHECK(!terminalOpen(t));t.flags=bit(0)|bit(22);CHECK(!terminalOpen(t));
+     // The terminal's own Cutscene flag (seen live with every terminal menu) keeps it open; a real cutscene closes it.
+     t.flags=bit(0)|bit(6);CHECK(terminalOpen(t));t.flags=bit(0)|bit(6)|bit(11);CHECK(terminalOpen(t));t.flags=bit(0)|bit(5)|bit(6);CHECK(terminalOpen(t));
+     t.flags=bit(0)|bit(6)|bit(18);CHECK(!terminalOpen(t));t.flags=bit(0)|bit(19);CHECK(!terminalOpen(t));t.flags=bit(0)|bit(31+22);CHECK(!terminalOpen(t));t.flags=bit(0);t.flagsKnown=false;CHECK(!terminalOpen(t));}
     // Kinds by priority; the flags' names.
     auto kind=[&](uint64_t f){q(state+FlagsNow,f);return read(s,base,true).kind;};
     CHECK(kind(bit(2))==Kind::Paused&&kind(bit(28))==Kind::Paused&&kind(bit(0))==Kind::Menu&&kind(bit(4))==Kind::Menu&&kind(bit(7))==Kind::Menu);

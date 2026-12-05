@@ -73,7 +73,15 @@ struct State {
     Kind kind=Kind::Unknown;
 };
 // The terminal's menu is open (a delivery terminal, the shelter and others: the flags do not say which page), and nothing else holds the screen.
-inline bool terminalOpen(const State& s){return s.flagsKnown&&((s.flags|s.next)&TerminalMask)&&!((s.flags|s.next)&(PausedMask|LoadingMask|CutsceneMask));}
+// The game also sets Cutscene (bit 6, camera and control taken) for every terminal menu (live cd3/cd4:
+// TerminalOperation+Cutscene, +Result, +HandcuffDevice on the device menu), so only the real cutscene flags
+// (Movie, InGameCutscene, InGameActing, HeavyCutscene...) close it.
+#ifndef MUTANT_UI_TERMINAL_CUTSCENE
+constexpr uint64_t TerminalHides=PausedMask|LoadingMask|(CutsceneMask&~bit(6));
+#else
+constexpr uint64_t TerminalHides=PausedMask|LoadingMask|CutsceneMask;
+#endif
+inline bool terminalOpen(const State& s){return s.flagsKnown&&((s.flags|s.next)&TerminalMask)&&!((s.flags|s.next)&TerminalHides);}
 // From the flags alone (the open page is reported, not judged): loading, then paused, menu, cutscene, any other state
 // of the game's own stopping mask (busy); with none of them, gameplay when the porter is in the world, else frontend.
 inline Kind classify(bool flagsKnown,uint64_t flags,bool inWorld){

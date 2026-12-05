@@ -1080,7 +1080,7 @@ game-thread-test: build/pickuptarget-test build/commands-test build/groupmules-t
 	./build/double-test
 	./build/pad-test
 	./build/ui-test
-	python3 -B mutants.py --sources "ui_test.cpp ui.cpp discovery.cpp" --prefix build/mutant-ui- UI_ROOM_EXIT && echo KILLED 1 ui mutant
+	python3 -B mutants.py --sources "ui_test.cpp ui.cpp discovery.cpp" --prefix build/mutant-ui- UI_ROOM_EXIT UI_TERMINAL_CUTSCENE && echo KILLED 2 ui mutants
 	./build/cargo-test
 	./build/carry-visual-test
 	python3 -B mutants.py --sources "carry_visual_test.cpp carry_visual.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-carry- CARRY_ITEM CARRY_ITEM_OWN && echo KILLED 2 carry item mutants
