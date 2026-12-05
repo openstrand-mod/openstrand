@@ -820,6 +820,36 @@ static void storyHello(){
     // Delivered units are not named: handed in here.
     Game e("me");e.missions[M].delivered.insert(0);e.add(1,0,1,0,0,0);unitRec(e,0,2,100,100,20);o=e.tick();CHECK(find(o,Op::Hello)&&find(o,Op::Hello)->held.empty());
 }
+// The start of a game whose save has two units of the order on his back (live st16a, st28a: units 0 and 3 of order 120). The
+// porter's account is not known before the hello's first answer (the runtime learns it from that answer and from the feed's
+// `me`, and hands it to the core on the next tick). The courier's first read left before the hello (the place wakes it), so it
+// listed neither unit (whole, 0 cases), and both answers reached the core in the same frame, the hello's first. The units the
+// hello kept must stay on his back, mapped to their cases: never deleted, never made again at his feet and put on the ground.
+static void storyHelloStaleFeed(){
+    for(bool feedSaysMe:{false,true}){
+        Game g("");g.missions[M];g.add(1,0,1,0,0,0);g.add(2,0,1,0,0,0);g.add(3,0,2,0,0,0);
+        uint64_t s0=unitRec(g,0,2,100,100,20),s3=unitRec(g,3,2,100,100,20,Other);
+        auto o=g.tick();const Request* h=find(o,Op::Hello);
+        CHECK(h&&h->held.size()==2&&h->held[0].tag==uid(0)&&h->held[1].tag==uid(3));
+        if(!h)continue;
+        g.core.reply(h->tag,200,R"({"format":1,"answers":[{"i":0,"do":"keep","case":)"+uj(0,"porter","host",0,0,0)+R"(},{"i":1,"do":"keep","case":)"+uj(3,"porter","host",0,0,0,"",0,1,Other)+"}]}",g.now);
+        std::string empty=feedOf({},"",true);
+        if(feedSaysMe)empty.insert(1,R"("me":"host",)");
+        g.core.feed(200,empty,g.now);
+        g.me="host";   // the runtime has it now
+        o=g.tick();
+        CHECK(countOf(o,Action::Delete)==0&&g.count(Crate)==1&&g.count(Other)==1);
+        CHECK(g.core.caseOf(s0)==uid(0)&&g.core.caseOf(s3)==uid(3));
+        // The next read lists both on his porter (live: then made again at his feet, put on the ground, never delivered).
+        g.core.feed(200,feedOf({uj(0,"porter","host",0,0,0,"",0,2),uj(3,"porter","host",0,0,0,"",0,2,Other)}),g.now);
+        auto reqs=g.collect(15000);
+        CHECK(!act(g.actions,Action::Delete)&&!act(g.actions,Action::Create)&&!find(reqs,Op::Put)&&!find(reqs,Op::Gone));
+        CHECK(g.core.caseOf(s0)==uid(0)&&g.core.caseOf(s3)==uid(3)&&g.core.find(uid(0))&&g.core.find(uid(0))->where=="porter");
+    }
+    // A whole feed that does not list a case another porter holds still drops it (the rule the account guards is kept).
+    Game o("me");o.missions[M];boot(o);o.core.feed(200,feedOf({uj(1,"porter","bob",0,0,0)}),o.now);o.tick();CHECK(o.core.find(uid(1)));
+    o.core.feed(200,feedOf({},"",true),o.now);o.tick();CHECK(!o.core.find(uid(1)));
+}
 static void storyVanish(){
     // A unit that leaves his back without its row delivered is not `gone` (the group's unit lives on): shown again at his feet after a pause.
     Game g("me");g.missions[M];boot(g);unitRec(g,1,2,100,100,20);auto o=g.tick();g.core.reply(unitMake(o,1)->tag,200,okOf(uj(1,"porter","me",0,0,0)),g.now);g.tick();
@@ -1195,7 +1225,7 @@ int main(){muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrie
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();
-    storyBodies();storyTake();storyMapping();storyDown();storyDeliver();storyHello();storyVanish();diagnostics();worldCargo();lifeUndone();
+    storyBodies();storyTake();storyMapping();storyDown();storyDeliver();storyHello();storyHelloStaleFeed();storyVanish();diagnostics();worldCargo();lifeUndone();
     if(failures){std::fprintf(stderr,"%u caseledger oracle failures\n",failures);return 1;}
     std::puts("caseledger oracles passed");return 0;
 }

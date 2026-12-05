@@ -256,6 +256,9 @@ void Core::feed(const Feed& f,uint64_t now){
     if(f.read)muleFeedKnown_=true;
     if(f.read)for(auto& r:f.mules){auto& old=muleRounds_[r.uuid];if(r.next>=old.next)old={r.next,now+r.waitMs,r.item,r.amount};}
     now_=now;if(!f.read)return;
+#ifndef MUTANT_CASELEDGER_ACCOUNT_LATE
+    if(!f.me.empty())me_=f.me;   // the server names the reader: before the next tick, whose account may not have it yet
+#endif
     on_=f.on;worldOn_=f.worldOn;if(!f.on)return;
     if(f.worldSetKnown){
         if(f.full){worldSnapshot_.clear();worldSnapshotPending_=true;}
@@ -512,6 +515,11 @@ void Core::applyHello(const Pending& p,const HelloReply& h){
         uint64_t slot=p.held[size_t(a.index)];
         auto l=locals_.find(slot);if(l==locals_.end()||l->second.dead)continue;
         if(a.hasCase)applyCase(a.c);
+#ifndef MUTANT_CASELEDGER_ACCOUNT_LATE
+        // A kept case he holds names his account. The first hello is answered before the tick that would tell the core (the
+        // runtime learns it from this answer), and a read in the same frame must not take what he carries away (live st28a).
+        if(a.action=="keep"&&a.hasCase&&me_.empty()&&!a.c.holder.empty()&&(a.c.where=="porter"||stored(a.c.where)))me_=a.c.holder;
+#endif
         if(a.action=="remove"){
 #ifndef MUTANT_CASELEDGER_HELLO_IGNORED
             deleteLocal(slot,l->second);
@@ -884,7 +892,12 @@ void Core::lifeBatch(){
 }
 
 Output Core::tick(const Tick& in){
-    now_=in.now;me_=in.account;area_=in.area;menu_=in.menu;porter_=in.porter;porterKnown_=in.porterKnown;missions_=in.missions;completed_=in.completed;
+    now_=in.now;
+#ifndef MUTANT_CASELEDGER_ACCOUNT_LATE
+    if(!in.account.empty())   // an account learned from an answer stays until the runtime has one
+#endif
+    me_=in.account;
+    area_=in.area;menu_=in.menu;porter_=in.porter;porterKnown_=in.porterKnown;missions_=in.missions;completed_=in.completed;
     const auto& rs=in.records;
     expects_.erase(std::remove_if(expects_.begin(),expects_.end(),[&](const Expect& x){return now_-x.issued>cfg_.expectForMs;}),expects_.end());
     std::vector<uint64_t> cur;for(auto& r:rs)cur.push_back(r.slot);std::sort(cur.begin(),cur.end());
