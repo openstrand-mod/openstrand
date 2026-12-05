@@ -70,8 +70,8 @@ SRC += uiprobe.cpp
 HEADERS += uiprobe.h
 SRC += storydialog.cpp storydialog_native.cpp
 HEADERS += storydialog.h
-SRC += hudtext.cpp storypanel.cpp mod_runtime_hudtext.cpp
-HEADERS += hudtext.h storypanel.h
+SRC += hudtext.cpp storypanel.cpp storycards.cpp mod_runtime_hudtext.cpp
+HEADERS += hudtext.h storypanel.h storycards.h
 EARLY_SRC = earlyfinish_test.cpp earlyfinish.cpp handin_gate.cpp
 EARLY_MUTANTS = EARLY_CAPTION EARLY_SUBSET EARLY_STORED EARLY_ARRIVED EARLY_UNKNOWN EARLY_STALE EARLY_REFUSED EARLY_NEEDED EARLY_WITHDRAW EARLY_SPAM EARLY_NONCE EARLY_PARTIAL EARLY_SCOPE EARLY_ALONE EARLY_TOKEN_EXPIRES EARLY_CONSUME EARLY_EPOCH EARLY_OWN EARLY_MALFORMED EARLY_REORDER_ASK EARLY_LONGER EARLY_REORDER_VOTE EARLY_ASK_LEASE EARLY_STRANGER EARLY_ONE_ANSWER EARLY_HOLD_EDGE EARLY_HOLD EARLY_VOTE_TARGET EARLY_VOTE_NONCE EARLY_RULE_CHANGE EARLY_ENDED EARLY_TOKEN_ENDED EARLY_TIMEOUT EARLY_SETTLE EARLY_IDLE EARLY_AGREE EARLY_REPEAT EARLY_DECLINE_PARSE EARLY_TAP EARLY_DECLINE_ENDS EARLY_DECLINE_ROW EARLY_WITHDRAW_KEY EARLY_LATER EARLY_WITHDRAW_ROW EARLY_DIALOG_BLOCKED EARLY_ANSWER_STALE
 build/earlyfinish-test: $(EARLY_SRC) earlyfinish.h handin_gate.h groupevents.h orders.h ../world/storycases.h | build
@@ -316,8 +316,8 @@ build/fake-storystate-order-as-player.so: $(SRC) $(HEADERS) | build
 build/fake-storystate-no-by-name.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYSTATE_NO_BY_NAME -fPIC -shared $(SRC) -o $@
 # The group story display (test_storypanel_group.py must fail on each): text set at every HUD update, hidden rows never hidden, the
-# panel shown in a cutscene, the strip shown under the held panel.
-STORYPANEL_FAKES = $(addprefix build/fake-storypanel-,diff.so hide.so facts.so strip-held.so)
+# panel shown in a cutscene, the strip shown under the held panel, the hand-in card drawn with no terminal menu.
+STORYPANEL_FAKES = $(addprefix build/fake-storypanel-,diff.so hide.so facts.so strip-held.so cards.so)
 build/fake-storypanel-diff.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_HUDTEXT_DIFF -fPIC -shared $(SRC) -o $@
 build/fake-storypanel-hide.so: $(SRC) $(HEADERS) | build
@@ -326,6 +326,8 @@ build/fake-storypanel-facts.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYPANEL_FACTS -fPIC -shared $(SRC) -o $@
 build/fake-storypanel-strip-held.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYPANEL_STRIP_HELD -fPIC -shared $(SRC) -o $@
+build/fake-storypanel-cards.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYCARDS_SHOWN -fPIC -shared $(SRC) -o $@
 # The case ledger's Delete actions dropped: the loser's and the giver's copies stay (test_cases_group.py must fail on it).
 build/fake-cases-no-delete.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_CASES_WIRE_NO_DELETE -fPIC -shared $(SRC) -o $@
@@ -2018,6 +2020,17 @@ storypanel-test: build/storypanel-test
 	./build/storypanel-test
 	python3 -B mutants.py --sources "$(STORYPANEL_SRC)" --prefix build/mutant-storypanel- $(STORYPANEL_MUTANTS) && echo KILLED $(words $(STORYPANEL_MUTANTS)) storypanel mutants
 test: storypanel-test
+
+# The two cards of the story display (storycards.h): the hand-in card and the cutscene vote card from the golden states.
+STORYCARDS_SRC = storycards_test.cpp storycards.cpp storypanel.cpp hudtext.cpp
+STORYCARDS_MUTANTS = STORYCARDS_FRIENDS STORYCARDS_RULE STORYCARDS_NEEDED STORYCARDS_DECIDED STORYCARDS_SHOWN STORYCARDS_SWITCH HUDTEXT_ESCAPE
+build/storycards-test: $(STORYCARDS_SRC) storycards.h storypanel.h hudtext.h uiprobe.h ../world/json.h ../world/testdata/storystate/terminal_ask.json | build
+	$(CXX) $(FLAGS) $(STORYCARDS_SRC) -o $@
+.PHONY: storycards-test
+storycards-test: build/storycards-test
+	./build/storycards-test
+	python3 -B mutants.py --sources "$(STORYCARDS_SRC)" --prefix build/mutant-storycards- $(STORYCARDS_MUTANTS) && echo KILLED $(words $(STORYCARDS_MUTANTS)) storycards mutants
+test: storycards-test
 
 HANDPROMPT_SRC = handprompt_test.cpp handprompt.cpp hudrow.cpp handover.cpp nametag.cpp carry_visual.cpp discovery.cpp ../core/core.cpp config.cpp
 HANDPROMPT_MUTANTS = HANDPROMPT_INPUT HANDPROMPT_OWNER HANDPROMPT_HEADING HANDPROMPT_STOP HANDPROMPT_WORLD HANDPROMPT_REMIND HANDPROMPT_SOURCE HANDPROMPT_PAIR HANDPROMPT_ATOMIC HANDPROMPT_PRIORITY HANDPROMPT_WAIT HANDPROMPT_CONFIG

@@ -1,0 +1,167 @@
+#include "storycards.h"
+#include "hudtext.h"
+#include "../world/storycases.h"
+#include <map>
+#include <set>
+namespace mod::storycards {
+using hudtext::Line;
+using json::Value;
+using storypanel::Attention;
+using storypanel::ConfirmGlyph;
+using storypanel::shortName;
+namespace {
+struct Names {
+    int64_t me=0;std::map<int64_t,std::string> byParty;int64_t host=0;
+    explicit Names(const Value& d){
+        me=d.get("me").integer();
+        for(auto& p:d.get("players").items()){const int64_t k=p.get("party").integer();byParty[k]=p.get("name").string();if(p.get("host").boolean())host=k;}}
+    std::string of(int64_t party,bool mid=false) const {
+        if(party&&party==me)return mid?"you":"You";
+        auto it=byParty.find(party);return shortName(it==byParty.end()?std::string():it->second);}
+    std::string list(const std::vector<int64_t>& ps,size_t shown=3) const {
+        std::string out;
+        for(size_t i=0;i<ps.size()&&i<shown;++i){if(i)out+=(i+1==ps.size()&&ps.size()<=shown)?" and ":", ";out+=of(ps[i],true);}
+        if(ps.size()>shown)out+=" and "+std::to_string(ps.size()-shown)+" more";
+        return out;}
+};
+std::string num(int64_t n){return std::to_string(n);}
+bool held(const std::string& where){return where=="porter"||where=="vehicle"||where=="cart"||where=="shelf";}
+// "case 3", "cases 1, 2, 5", "cases 1, 2, 3, 4 ..": case numbers are the units plus one, as the panel shows them.
+std::string caseNumbers(const std::vector<int64_t>& units){
+    std::string out=units.size()==1?"case ":"cases ";
+    for(size_t i=0;i<units.size()&&i<4;++i)out+=(i?", ":"")+num(units[i]+1);
+    if(units.size()>4)out+=" ..";
+    return out;}
+const Value* decision(const Value& doc,const std::string& type,int64_t mission,bool anyMission=false){
+    for(auto& x:doc.get("decisions").items())if(x.get("type").string()==type&&(anyMission||x.get("mission").integer()==mission))return &x;
+    return nullptr;}
+void put(Rows& out,const Line& l){if(!l.str().empty())out.push_back(l.str());}
+}
+
+bool handCardShown(const storypanel::Facts& f){
+#ifndef MUTANT_STORYCARDS_SHOWN
+    if(!f.terminal)return false;
+#endif
+    return f.cardTerminal&&f.inWorld&&!f.loading&&!f.cutscene&&!f.photoMode&&!f.dead&&!f.paused;}
+bool voteCardShown(const storypanel::Facts& f){
+#ifndef MUTANT_STORYCARDS_SWITCH
+    if(!f.cardCutscene)return false;
+#endif
+    return f.voteScene&&f.inWorld&&!f.loading&&!f.photoMode&&!f.dead&&!f.paused;}
+
+int handOrder(const Value& doc){return storypanel::pendingOrder(doc);}
+
+Rows handCardRows(const Value& doc,int index){
+    const auto& orders=doc.get("orders").items();
+    if(index<0||size_t(index)>=orders.size())return {};
+    const Value& o=orders[size_t(index)];const Names N(doc);const int64_t mission=o.get("mission").integer();
+    const auto& cases=o.get("cases").items();
+    Rows out;
+    {Line l(CardVisible);l.text("HAND-IN: "+storypanel::orderTitle(o));put(out,l);}
+    // On your back: the cases this porter carries.
+    {std::vector<int64_t> mine;for(auto& c:cases)if(c.get("mine").boolean())mine.push_back(c.get("unit").integer());
+     Line l(CardVisible);l.text("On your back: "+num(int64_t(mine.size())));if(!mine.empty())l.text(" ("+caseNumbers(mine)+")");put(out,l);}
+    // Delivered by friends, with whom.
+    {std::vector<std::string> by;std::vector<int64_t> units;
+     for(auto& c:cases){
+#ifndef MUTANT_STORYCARDS_FRIENDS
+        if(c.get("where").string()!="delivered"||c.get("delivered_by").isNull()||c.get("delivered_by").integer()==N.me)continue;
+#else
+        if(c.get("where").string()!="delivered")continue;
+#endif
+        units.push_back(c.get("unit").integer());by.push_back("case "+num(c.get("unit").integer()+1)+" by "+N.of(c.get("delivered_by").integer()));}
+     Line l(CardVisible);l.text("Friends delivered: "+num(int64_t(units.size())));
+     if(!by.empty()){std::string t;for(size_t i=0;i<by.size()&&i<3;++i)t+=(i?", ":"")+by[i];if(by.size()>3)t+=" ..";l.text(" ("+t+")");}
+     put(out,l);}
+    // Missing, and where each one is.
+    int64_t missing=int64_t(o.get("units").get("missing").items().size());
+    {std::string where;size_t n=0;
+     for(auto& u:o.get("units").get("missing").items()){
+         if(n++==3){where+=" ..";break;}
+         std::string at="?";
+         for(auto& c:cases)if(c.get("unit").integer()==u.integer()){
+             const std::string w=c.get("where").string();
+             at=held(w)?(w=="shelf"?"stored by ":"")+N.of(c.get("holder").integer()):w=="ground"?"ground":w=="gone"||w=="lost"?"lost":"?";}
+         where+=std::string(n>1?", ":"")+"case "+num(u.integer()+1)+" "+at;}
+     Line l(CardVisible);
+     if(missing)l.colour(Attention,"Missing: "+num(missing));else l.text("Missing: 0");
+     if(cases.empty()&&missing)l.text(" (where they are is not known yet)");
+     else if(!where.empty())l.text(" ("+where+")");
+     put(out,l);}
+    // The group's rule, in one line, and what Confirm does.
+    const std::string early=doc.get("rules").get("story_early_finish").string();
+    std::vector<int64_t> others;for(auto& p:o.get("participants").items())if(!p.get("you").boolean()&&p.get("party").isInt())others.push_back(p.get("party").integer());
+    const Value* asked=decision(doc,"early_finish",mission);const Value* permit=decision(doc,"early_finish_permit",mission);
+    const bool alone=others.empty()||!o.get("shared").boolean();
+    {Line l(CardVisible);
+     if(alone)l.text("Only you have this order.");
+     else if(early=="ask")l.text("Group rule: the group agrees to finish early.");
+     else if(early=="all")l.text("Group rule: every case is needed.");
+     else l.text("Group rule: you may finish when you like.");
+     put(out,l);}
+#ifndef MUTANT_STORYCARDS_RULE
+    const bool allow=alone||early=="allow"||early.empty();
+#else
+    const bool allow=true;
+#endif
+    const bool all=!alone&&early=="all"&&missing>0;
+    {Line l(CardVisible);l.text("Confirm ").glyph(ConfirmGlyph);
+     if(missing==0)l.text(" hands in everything: nothing is missing.");
+     else if(permit)l.text(" finishes: the group agreed.");
+     else if(asked&&asked->get("mine").string()=="asker")l.text(" waits: you asked the group.");
+     else if(allow)l.text(alone?" finishes it for you.":" finishes for you; friends keep theirs.");
+     else if(all)l.text(" will not finish the order.");
+     else l.text(" asks "+N.list(others)+" ("+num(world::storycases::AskSeconds)+" s).");
+     put(out,l);
+     Line m(CardVisible);
+     if(missing==0||permit||allow||(asked&&asked->get("mine").string()=="asker")){
+         if(permit&&permit->get("deadline_s").isInt())m.text("Confirm again within "+num(permit->get("deadline_s").integer())+" s.");
+         else if(asked&&asked->get("mine").string()=="asker"&&asked->get("deadline_s").isInt())m.text(num(asked->get("agreed").integer())+" of "+num(asked->get("of").integer())+" agreed, "+num(asked->get("deadline_s").integer())+" s left.");}
+     else if(all)m.text("Partial delivery is possible: hand in what you carry.");
+     else m.text("Then confirm again.");
+     put(out,m);}
+    if(out.size()>HandRows)out.resize(HandRows);
+    return out;}
+
+Rows voteCardRows(const Value& doc,const storypanel::Facts& f){
+    // Decided: one line, for a moment (this game's own fact, not the document's, which is up to a second old).
+#ifndef MUTANT_STORYCARDS_DECIDED
+    if(f.voteDecidedMs>=0){
+        Rows out;if(f.voteDecidedMs<=DecidedMs){Line l(CardVisible);l.colour(Attention,"Skipping for everyone");out.push_back(l.str());}
+        return out;}
+#endif
+    const Value* d=decision(doc,"cutscene_skip",0,true);
+    if(!d||d->get("decided").boolean())return {};
+    const Names N(doc);Rows out;
+    const bool host=d->get("rule").string()=="host"&&d->get("host_in").boolean();
+    const int64_t votes=d->get("votes").integer(),total=d->get("total").integer(),need=d->get("required").integer();
+    std::vector<int64_t> voters;for(auto& v:d->get("voters").items())voters.push_back(v.integer());
+    {Line l(CardVisible);l.colour(Attention,"SKIP?").text("  ");
+     if(host){l.text(N.host==0?"The host decides":N.host==N.me?"You decide, as the host":"The host decides ("+N.of(N.host)+")");}
+     else{
+#ifndef MUTANT_STORYCARDS_NEEDED
+         l.text(num(votes)+" of "+num(total)+" voted . "+num(need)+" needed");
+#else
+         l.text(num(votes)+" of "+num(total)+" voted . "+num(total)+" needed");
+#endif
+         if(d->get("rule").string()=="host")l.text(" . the host is not here");
+         if(d->get("deadline_s").isInt())l.text(" . ").colour(Attention,num(d->get("deadline_s").integer())+" s");}
+     put(out,l);}
+    {Line l(CardVisible);l.text(voters.empty()?"Voted: nobody yet":"Voted: "+N.list(voters));
+     if(!host&&total>votes){l.text(" . "+num(total-votes)+" waiting");}
+     put(out,l);}
+    {Line l(CardVisible);
+     if(host&&N.host==N.me)l.text("Skip button = skip for everyone . Hold F10 3 s = alone");
+     else if(host)l.text("Hold F10 3 s = skip just for you");
+     else if(d->get("mine").string()=="voted")l.text("You voted . Hold F10 3 s = skip just for you");
+     else l.text("Skip button = vote . Hold F10 3 s = skip just for you");
+     put(out,l);}
+    if(out.size()>VoteRows)out.resize(VoteRows);
+    return out;}
+
+Cards cards(const Value& doc,const storypanel::Facts& f){
+    Cards c;
+    if(handCardShown(f)){const int i=handOrder(doc);if(i>=0)c.hand=handCardRows(doc,i);}
+    if(voteCardShown(f))c.vote=voteCardRows(doc,f);
+    return c;}
+}

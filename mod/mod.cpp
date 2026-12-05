@@ -722,7 +722,7 @@ unsigned mod_status(char* out,unsigned cap) {
          <<",\"played\":"<<r.gesturesPlayed<<",\"not_played\":"<<r.gesturesMissed<<",\"last_type\":"<<r.gestureLastType<<",\"seen\":"<<r.gesturesSeen<<"}";
         o<<",\"group_together\":{\"on\":"<<(r.config.groupTogether&&r.deliveryCourier?"true":"false")<<",\"said\":"<<r.deliverySaid<<",\"credited\":"<<r.deliveryCredited
          <<",\"heard\":"<<r.deliveryHeard<<",\"near\":"<<r.deliveryWatch.near()<<"}";
-        {o<<",\"story_panel\":{\"on\":"<<(r.config.storyPanel?"true":"false")<<",\"up\":"<<(r.storyPanelUp?"true":"false")<<",\"key\":"<<r.config.storyPanelKey<<",\"facts\":{\"held\":"<<r.storyFacts.held<<",\"paused\":"<<r.storyFacts.paused<<",\"in_world\":"<<r.storyFacts.inWorld<<",\"cutscene\":"<<r.storyFacts.cutscene<<"}"<<",\"taps\":"<<r.storyTaps.load()<<",\"updates\":"<<r.storyPanelSets;
+        {o<<",\"story_panel\":{\"on\":"<<(r.config.storyPanel?"true":"false")<<",\"up\":"<<(r.storyPanelUp?"true":"false")<<",\"key\":"<<r.config.storyPanelKey<<",\"facts\":{\"held\":"<<r.storyFacts.held<<",\"paused\":"<<r.storyFacts.paused<<",\"in_world\":"<<r.storyFacts.inWorld<<",\"cutscene\":"<<r.storyFacts.cutscene<<",\"terminal\":"<<r.storyFacts.terminal<<",\"vote_scene\":"<<r.storyFacts.voteScene<<"}"<<",\"cards\":{\"terminal\":"<<r.config.storyCardTerminal<<",\"cutscene\":"<<r.config.storyCardCutscene<<"}"<<",\"taps\":"<<r.storyTaps.load()<<",\"updates\":"<<r.storyPanelSets;
          auto ascii=[](const std::u16string& n){std::string t;for(auto ch:n)t+=(ch>=0x20&&ch<0x7f&&ch!='"'&&ch!='\\')?char(ch):'?';return t;};
          auto panel=[&](const char* name,const mod::hudtext::Panel* p){
              o<<",\""<<name<<"\":{";if(!p){o<<"\"rows\":[]}";return;}
@@ -731,7 +731,7 @@ unsigned mod_status(char* out,unsigned cap) {
                  for(size_t at=0;!t.empty()&&at<=t.size();){const size_t br=t.find(u"<br>",at);const std::u16string line=t.substr(at,br==std::u16string::npos?std::u16string::npos:br-at);
                      o<<(first?"":",")<<"\""<<ascii(line)<<"\"";first=false;if(br==std::u16string::npos)break;at=br+4;}}
              o<<"]}";};
-         panel("strip",r.storyStrip.get());panel("panel",r.storyBoard.get());
+         panel("strip",r.storyStrip.get());panel("panel",r.storyBoard.get());panel("hand",r.storyHand.get());panel("vote",r.storyVote.get());
          if(!r.storyPanelWhy.empty())o<<",\"why\":\""<<ascii(std::u16string(r.storyPanelWhy.begin(),r.storyPanelWhy.end()))<<"\"";
          o<<"}";}
         {o<<",\"group_roster\":{\"on\":"<<(r.config.groupRoster&&r.crowd&&r.roster?"true":"false");

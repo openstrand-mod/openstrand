@@ -30,7 +30,9 @@ verification status is in [STATUS.md](STATUS.md).
   and holding **F4** shows the group panel: every case and who has it, the players on the order, the rules, open
   questions with who answered and the time left, and what you can do, with your own confirm button where the terminal
   applies. Drawn with the game's own text, also over the pause menu. `story_panel_key` changes the key.
-  ([doc](docs/reference/features/story-panel.md))
+  Two cards come with it: at the terminal's menu a hand-in card (what is on your back, what friends delivered, what is
+  missing and where, the group's rule, and what Confirm will do), and during a group cutscene vote a card with the count,
+  who voted, the time left and the keys. ([doc](docs/reference/features/story-panel.md))
 - **Group story state (for display builders and server hosts):** one document of what the group's story co-op is doing
   now (who is on which order and who is ready, what is waiting and on whom, open early-finish questions and cutscene
   votes with their countdowns, and what you can do next), in the mod's status and at the server's

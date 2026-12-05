@@ -202,7 +202,7 @@ void Vote::hear(const groupevents::Answer& a,uint64_t at){
             if(peers_.size()>=PeersMax||mineOf>=PerPeerMax)continue;
 #endif
             if(!flood(e.party,now))continue;
-            Peer p;p.party=e.party;p.key=e.key;p.gen=gen;p.seq=seq;p.state=state;p.flags=flags;p.entered=entered;p.said=said;
+            Peer p;p.party=e.party;p.key=e.key;p.gen=gen;p.seq=seq;p.state=state;p.flags=flags;p.entered=entered;p.said=said;p.name=e.name.substr(0,64);
             if(state==Decided||state==LeftDecided)p.decided=said;
             peers_[id]=p;continue;
         }
@@ -212,7 +212,7 @@ void Vote::hear(const groupevents::Answer& a,uint64_t at){
 #endif
         if(gen>p.gen){
             if(!flood(e.party,now))continue;
-            p=Peer{};p.party=e.party;p.key=e.key;p.gen=gen;p.seq=seq;p.state=state;p.flags=flags;p.entered=entered;p.said=said;
+            p=Peer{};p.party=e.party;p.key=e.key;p.gen=gen;p.seq=seq;p.state=state;p.flags=flags;p.entered=entered;p.said=said;p.name=e.name.substr(0,64);
             if(state==Decided||state==LeftDecided)p.decided=said;
             continue;
         }
@@ -229,7 +229,7 @@ void Vote::hear(const groupevents::Answer& a,uint64_t at){
         }
         if(!flood(e.party,now))continue;
         const bool wasDecided=p.state==Decided||p.state==LeftDecided;
-        p.seq=seq;p.state=state;p.flags=flags;p.said=std::max(p.said,said);
+        p.seq=seq;p.state=state;p.flags=flags;p.said=std::max(p.said,said);if(!e.name.empty())p.name=e.name.substr(0,64);
         if((state==Decided||state==LeftDecided)&&!wasDecided)p.decided=said;
     }
 }
@@ -308,7 +308,8 @@ Step Vote::step(const View& v,uint64_t at){
         for(size_t i=from;i<=to;++i){
             const Peer* p=all[i].peer;if(!p)continue;
             if(voter(p->state)){++t.votes;t.voters.push_back(p->party);}
-            if(p->flags&FlagHost){hostIn=true;if(voter(p->state))hostVoted=true;}
+            if(!p->name.empty())t.names[p->party]=p->name;
+            if(p->flags&FlagHost){hostIn=true;t.host=p->party;if(voter(p->state))hostVoted=true;}
             if((p->state==Decided||p->state==LeftDecided)&&p->decided<=c->entered+1000&&((p->flags>>3)&3)==int(rule))joiner=true;
         }
         t.hostIn=hostIn;
@@ -341,6 +342,8 @@ Step Vote::step(const View& v,uint64_t at){
             local_.decided=true;c->state=Decided;++c->seq;c->dirty=true;
             log_.push_back("CUTSCENE "+idText(c->id)+" skipped by vote: "+std::to_string(t.votes)+" of "+std::to_string(t.total));
         }
+        t.decided=local_.decided;   // after the decision above: the card says so in the step that decided
+        if(c->state==Voted&&!local_.decided&&!local_.expired)t.leftMs=std::max<int64_t>(0,int64_t(v.settings.voteSeconds)*1000-(now-local_.voteSince));
         // Holding skip for 3 s always skips alone.
         const bool holding=holdDown_&&now-holdSince_>=int64_t(HoldSkipMs);
 #ifdef MUTANT_CUTSCENE_HOLD_RULE

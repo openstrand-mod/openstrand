@@ -1,0 +1,65 @@
+{
+  "format": 1,
+  "source": "mod",
+  "at": 1800000000000,
+  "revision": 7,
+  "epoch": "e1",
+  "me": 612026201373944,
+  "rules": {
+    "story_cases": "on",
+    "story_finish": "each",
+    "story_early_finish": "allow",
+    "story_save": "on",
+    "cutscene_skip": "majority",
+    "cargo": true,
+    "known": true,
+    "age_ms": 4000
+  },
+  "players": [
+    {
+      "party": 612026201373944,
+      "name": "Ann",
+      "you": true,
+      "host": true
+    },
+    {
+      "party": 934183219543552,
+      "name": "Bob",
+      "you": false,
+      "host": false
+    },
+    {
+      "party": 1252732073202421,
+      "name": "Cy",
+      "you": false,
+      "host": false
+    }
+  ],
+  "orders": [],
+  "decisions": [
+    {
+      "type": "cutscene_skip",
+      "key": 123456789,
+      "rule": "majority",
+      "total": 3,
+      "votes": 2,
+      "required": 2,
+      "voters": [612026201373944,934183219543552],
+      "host_in": false,
+      "decided": true,
+      "mine": "voted",
+      "deadline_at": null,
+      "deadline_s": null
+    }
+  ],
+  "blockers": [],
+  "options": [],
+  "health": {
+    "server_ok": true,
+    "sharing": true,
+    "loading": false,
+    "announcements_refused": false,
+    "finish_refused": false,
+    "stale_sources": []
+  }
+}

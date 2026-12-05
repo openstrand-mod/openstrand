@@ -10,6 +10,9 @@ the panels are the same). Properties:
             the player's confirm glyph) and no strip; letting go brings the strip back and empties the panel
   facts     a cutscene or a load hides both at once, a death hides them, and they come back after
   decisions the recorded early-finish question shows its countdown, who answered and the key to agree in the strip and the panel
+  cards     the hand-in card (terminal menu flags + the terminal_* goldens: its rows, hidden with the pause menu or its switch) and the
+            vote card (the fake game's test cutscene stands for a running vote; the cutscene_* goldens: its rows, drawn while the strip is
+            hidden, hidden by its switch)
   off       without story_panel there is no display at all
 
   python3 test_storypanel_group.py WORLD                     the properties, then the mutant builds
@@ -34,14 +37,17 @@ def golden(name):return json.loads((GOLDEN/(name+'.json')).read_text())
 def panel(g):return g.status()['story_panel']
 def strip(g):return panel(g)['strip']['rows']
 def board(g):return panel(g)['panel']['rows']
+def hand(g):return panel(g)['hand']['rows']
+def vote(g):return panel(g)['vote']['rows']
 def has(rows,part):return any(part in r for r in rows)
 
-def game(folder,library,story_panel=True):
+def game(folder,library,story_panel=True,extra_config=None):
     sink=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);sink.bind(('127.0.0.1',0));relay=sink.getsockname()[1]   # nobody answers: one game, no server
     extra={'virtual_pad':True}
     if story_panel:extra['story_panel']=True
+    extra.update(extra_config or {})
     g=Game(folder,library,'Ann',(10,20,30),1,0,relay,extra)
-    g.lib.mod_test_set_event.argtypes=[c.c_int];g.lib.mod_test_set_vitals.argtypes=[c.c_int,c.c_int]
+    g.lib.mod_test_set_event.argtypes=[c.c_int];g.lib.mod_test_set_vitals.argtypes=[c.c_int,c.c_int];g.lib.mod_test_set_ui_flags.argtypes=[c.c_uint64]
     g.lib.mod_test_run_stamp.restype=c.c_char_p
     close=g.close
     g.close=lambda:(close(),sink.close())
@@ -122,6 +128,48 @@ def decisions_property(library,world):
             oracle(has(strip(g),'<ds-ficon name=actc_Decide>') and has(strip(g),'100 s'),('the confirm glyph and time left',strip(g)))
         finally:g.close()
 
+TERMINAL=1<<0
+PAUSE=1<<2
+def cards_property(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        g=game(folder,library)
+        try:
+            replay(g,[(0,golden('terminal_ask'))])
+            run([g],2,lambda:strip(g)!=[])
+            oracle(hand(g)==[] and vote(g)==[],('a card with no terminal and no vote',panel(g)))
+            oracle(panel(g)['cards']=={'terminal':True,'cutscene':True},('the cards are on with the display',panel(g)))
+            g.lib.mod_test_set_ui_flags(TERMINAL)
+            oracle(run([g],4,lambda:hand(g)!=[]),('the terminal menu did not show the hand-in card',panel(g),g.log()[-500:]))
+            h=hand(g)
+            oracle(h[0].startswith('HAND-IN: Main order') and 'On your back: 2 (cases 1, 2)' in h[1] and 'Friends delivered: 1 (case 5 by Cy)' in h[2],('the card',h))
+            oracle('Missing: 2</color> (case 3 Bob, case 4 ground)' in h[3] and 'Group rule: the group agrees to finish early.' in h[4],('the card',h))
+            oracle('asks Bob and Cy (60 s).' in h[5] and 'Then confirm again.' in h[6] and 'actc_Decide' in h[5],('what confirm does',h))
+            oracle(panel(g)['facts']['terminal'],('the fact',panel(g)['facts']))
+            g.lib.mod_test_set_ui_flags(TERMINAL|PAUSE)
+            oracle(run([g],4,lambda:hand(g)==[]),('the pause menu did not hide the card',hand(g)))
+            g.lib.mod_test_set_ui_flags(0)
+            run([g],2);oracle(hand(g)==[],('the card stayed after the terminal closed',hand(g)))
+            # The vote card: while the (fake) cutscene runs the vote card is drawn and the strip is not.
+            replay(g,[(0,golden('cutscene_voted')),(9000,golden('cutscene_host'))])
+            g.lib.mod_test_set_event(1)
+            oracle(run([g],14,lambda:has(vote(g),'SKIP?') and has(vote(g),'2 of 3 voted')),('no vote card in the cutscene',panel(g),g.log()[-500:]))
+            v=vote(g)
+            oracle(len(v)==3 and '2 needed' in v[0] and '38 s' in v[0] and 'Voted: you and Bob' in v[1] and 'You voted' in v[2],('the vote card',v))
+            oracle(strip(g)==[] and hand(g)==[],('a cutscene shows only the vote card',panel(g)))
+            oracle(run([g],20,lambda:has(vote(g),'The host decides (Bob)')),('the host variant never drew',panel(g)))
+            g.lib.mod_test_set_event(0)
+            oracle(run([g],4,lambda:vote(g)==[]),('the vote card stayed after the cutscene',vote(g)))
+        finally:g.close()
+    with tempfile.TemporaryDirectory() as folder:
+        g=game(folder,library,extra_config={'story_card_terminal':False,'story_card_cutscene':False})
+        try:
+            replay(g,[(0,golden('terminal_ask'))]);run([g],2,lambda:strip(g)!=[])
+            g.lib.mod_test_set_ui_flags(TERMINAL);run([g],3)
+            oracle(hand(g)==[] and panel(g)['cards']=={'terminal':False,'cutscene':False},('the terminal switch did not hide the card',panel(g)))
+            replay(g,[(0,golden('cutscene_voted'))]);g.lib.mod_test_set_ui_flags(0);g.lib.mod_test_set_event(1);run([g],3)
+            oracle(vote(g)==[],('the cutscene switch did not hide the card',panel(g)))
+        finally:g.close()
+
 def off_property(library,world):
     with tempfile.TemporaryDirectory() as folder:
         g=game(folder,library,story_panel=False)
@@ -130,8 +178,9 @@ def off_property(library,world):
             oracle(not panel(g)['on'] and not panel(g)['up'] and strip(g)==[] and board(g)==[] and panel(g)['taps']==0,('a display without story_panel',panel(g)))
         finally:g.close()
 
-PROPERTIES=dict(strip=strip_property,panel=panel_property,facts=facts_property,decisions=decisions_property,off=off_property)
-MUTANTS={'fake-storypanel-diff.so':('strip',),          # text set at every HUD update
+PROPERTIES=dict(strip=strip_property,panel=panel_property,facts=facts_property,decisions=decisions_property,cards=cards_property,off=off_property)
+MUTANTS={'fake-storypanel-cards.so':('cards',),   # the hand-in card drawn with no terminal menu
+         'fake-storypanel-diff.so':('strip',),          # text set at every HUD update
          'fake-storypanel-hide.so':('strip','panel'),   # a hidden row is never hidden
          'fake-storypanel-facts.so':('facts',),         # the panel shown in a cutscene
          'fake-storypanel-strip-held.so':('panel',)}   # the strip shown under the held panel
@@ -147,4 +196,4 @@ if __name__=='__main__':
     else:
         for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',world);print('ok',name,flush=True)
         for result in parallel(kill,[(world,mutant,prop) for mutant,props in MUTANTS.items() for prop in props]):print(result,flush=True)
-        print('Group story display (fake world): the strip, the held panel, the facts that hide it, the decisions, off')
+        print('Group story display (fake world): the strip, the held panel, the facts that hide it, the decisions, the two cards, off')

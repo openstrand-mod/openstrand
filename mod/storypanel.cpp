@@ -42,7 +42,7 @@ void seconds(Line& l,const Value& v){
 const char* kindName(const std::string& k){return k=="main"?"Main order":k=="sub"?"Side order":"Order";}
 // The order as the game's own menus title it, "[Order No. 1] Smart Drug Delivery", when the mod read its number and name
 // (ordernames.h); otherwise its kind. The name is cut at 40 characters (one row holds 150).
-std::string orderTitle(const Value& o){
+std::string titleOf(const Value& o){
     const std::string name=o.get("name").isString()?o.get("name").string():std::string();
 #ifndef MUTANT_STORYPANEL_TITLE
     if(!name.empty()){
@@ -144,6 +144,7 @@ const char* earlyWords(const std::string& v){return v=="allow"?"as the game allo
 const char* cutsceneWords(const std::string& v){return v=="each"?"each skips alone":v=="majority"?"majority skips":v=="all"?"everyone must agree":v=="host"?"the host decides":nullptr;}
 }
 
+std::string orderTitle(const Value& order){return titleOf(order);}
 std::string shortName(const std::string& name){
     if(name.empty())return "a friend";
     // 16 characters, counting UTF-8 code points.
@@ -198,7 +199,7 @@ std::vector<std::u16string> stripRows(const Value& doc,int index){
     std::vector<std::u16string> out;
     {Line l(StripVisible);
      const int64_t total=o.get("units").get("total").isInt()?o.get("units").get("total").integer():int64_t(o.get("cases").items().size());
-     l.text(orderTitle(o)).text(": "+plural(total,"case","cases"));
+     l.text(titleOf(o)).text(": "+plural(total,"case","cases"));
      const int64_t done=int64_t(o.get("units").get("delivered_group").items().size());if(done)l.text(", "+num(done)+" delivered");
      if(orders.size()>1){int n=0;for(auto& x:orders)if(x.get("here").boolean()&&x.get("shared").boolean())++n;if(n>1)l.text(" (1 of "+num(n)+" orders)");}
      out.push_back(l.str());}
@@ -236,7 +237,7 @@ std::vector<std::u16string> panelRows(const Value& doc){
     for(size_t k=0;k<orders.size();++k){
         const Value& o=*orders[k];const int64_t m=o.get("mission").integer();
         {Line l(PanelVisible);const bool named=o.get("name").isString()&&!o.get("name").string().empty();
-         l.text(orderTitle(o)+(orders.size()>1&&!named?" "+num(int64_t(k+1)):std::string()));
+         l.text(titleOf(o)+(orders.size()>1&&!named?" "+num(int64_t(k+1)):std::string()));
          const auto& dest=o.get("destination");
          l.text(dest.get("multiple").boolean()?", several destinations":dest.get("known").boolean()?", destination known":", destination not known");
          const int64_t total=o.get("units").get("total").isInt()?o.get("units").get("total").integer():int64_t(o.get("cases").items().size());

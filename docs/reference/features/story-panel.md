@@ -5,7 +5,8 @@ reference. Paths are relative to the repository root; a file name without a fold
 [group story state](../../design/group-story-state.md). Configuration keys: [configuration.md](../configuration.md). Status:
 [STATUS.md](../../../STATUS.md); evidence: [docs/VERIFICATION.md](../../VERIFICATION.md#the-group-story-display-story_panel).
 
-Configuration: `story_panel` (off by default; the launcher turns it on in group play), `story_panel_key` (F4).
+Configuration: `story_panel` (off by default; the launcher turns it on in group play), `story_panel_key` (F4), `story_card_terminal` and
+`story_card_cutscene` (both on with the display; they exist so a live run can turn one card off).
 
 Requires `game_thread` and no `peer` (group play). Nothing is drawn by the mod itself: every row is a text element of the
 game's HUD, in the game's font, with the game's own button glyph (`<ds-ficon name=actc_Decide>` follows the player's
@@ -63,6 +64,49 @@ The game thread decides the rows (`mod_runtime_hudtext.cpp`, at most five times 
 hands them over; the elements are only touched inside the HUD update, through the probe's hook on the info log's pre-update
 (`uiprobe::hudTapOn`), as the game itself changes its HUD. Module unload hides the rows and takes the tap out first.
 
+## The two cards
+
+Both are built by `storycards.h` from the same document and a few facts, and drawn right of centre (left aligned from x 1340 of
+the 1920 canvas, 56 characters wide, layer 1).
+
+- **The hand-in card** is drawn while the terminal's menu is open (`ui::terminalOpen`: the game's `TerminalOperation` flags, not
+  while paused or loading) and a shared order of this game has something pending, at y 200. Rows: the order's title; what is
+  on your back (case numbers); what friends delivered and who delivered it; what is missing and where each case is (a
+  friend's name, the ground, stored, lost); the group's rule in one line; and what Confirm will do, with your own confirm
+  glyph: `allow` finishes for you and friends keep theirs, `ask` asks the others (their names and 60 s) and then confirm
+  again, `all` will not finish and a partial delivery is possible, and with nobody else on the order it finishes it for you.
+  While you have asked, it says so with the answers so far; when the group agreed, it says to confirm again within the
+  time left. With nothing missing it says that Confirm hands in everything.
+
+```text
+HAND-IN: Main order
+On your back: 2 (cases 1, 2)
+Friends delivered: 1 (case 5 by Cy)
+Missing: 2 (case 3 Bob, case 4 ground)
+Group rule: the group agrees to finish early.
+Confirm <glyph> asks Bob and Cy (60 s).
+Then confirm again.
+```
+
+- **The vote card** is drawn at the top (y 60) while a group cutscene vote runs (the vote's own scene, with more than one
+  player in it, not the game's cutscene flag). Rows: `SKIP?  2 of 3 voted . 2 needed . 38 s` (the clock runs from your own
+  vote only), who voted, and the keys: the game's skip button votes, holding F10 for 3 s skips just for you. With the `host`
+  rule and the host in the cutscene it says `The host decides (Ann)`; without the host it counts like `majority` and says so.
+  When your game's vote is decided it shows `Skipping for everyone` for 1.5 s and then nothing.
+
+```text
+SKIP?  2 of 3 voted . 2 needed . 38 s
+Voted: you and Bob . 1 waiting
+You voted . Hold F10 3 s = skip just for you
+```
+
+Everything else stays hidden in cutscenes. Whether the HUD draws over the terminal's menu and over a cutscene movie is not
+known: `story_card_terminal` and `story_card_cutscene` turn each card off, the log line `STORYPANEL cards terminal=...` is
+written when the terminal or vote fact changes (with `hand_shown` and `vote_shown`), and `mod_status` `story_panel` has
+`facts.terminal`, `facts.vote_scene`, `cards` and the rows of `hand` and `vote`. The terminal fact does not tell a delivery
+terminal from another one, and it does not know which order the terminal shows: the card is about the first shared order with
+something pending.
+
 ## Lab and status
 
 - `mod_status` has `story_panel`: `on`, `up`, `key`, `taps` (HUD updates seen), and for `strip` and `panel` the rows now
@@ -74,7 +118,7 @@ hands them over; the elements are only touched inside the HUD update, through th
 
 ## Not known
 
-Live: whether the layer parent places the text (the check below reads the transform), how it reads at 1080p and 1440p, whether the strip overlaps the order tracker, what the HUD update does in cutscenes
+Live: whether the layer parent places the text (the check below reads the transform), how it reads at 1080p and 1440p, whether the strip overlaps the order tracker, whether the cards are drawn over the terminal's menu and over a cutscene movie (and where on the screen they sit), whether a vote's clock and names arrive as the card expects (the server's cutscene events may carry no names: then `a friend`), what the HUD update does in cutscenes
 and loading (the rows are hidden by the next HUD update, so a HUD that does not update keeps them), and what a hot reload does
 to the elements.
 
@@ -99,5 +143,9 @@ One copy of the game is enough: the display reads the mod's group story state, a
    - after 80 s (`solo_no_order`): no strip; held F4 shows `No shared story order.`
 4. Also check: F4 held with the pause menu open (nothing drawn), a cutscene or loading screen (nothing drawn), photo mode,
    the strip's position against the order tracker with three to-dos, and a name with `<` in it (shown as typed).
+5. The cards: open a terminal's menu with a shared order pending (a recorded state `terminal_ask` shows the ask rule) and
+   look right of the list for the hand-in card; in a group cutscene with a vote look top right for the vote card. If one is
+   not drawn, the log line `STORYPANEL cards` says whether the mod meant to draw it; start again with its switch off to
+   compare.
    `mod_status` `story_panel` lists the rows the mod set and `taps` (HUD updates seen); a screenshot should show the same
    text in the game's font.

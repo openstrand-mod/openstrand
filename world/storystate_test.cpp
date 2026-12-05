@@ -134,6 +134,25 @@ static std::vector<Scenario> scenarios(){
     all.push_back({"cutscene_majority",[]{auto in=base();Cutscene c;c.key=123456789;c.rule="majority";c.total=3;c.required=2;c.voters={Bob};c.mineIn=true;c.deadline=Now+37000;in.cutscenes={c};return withIds(in);},
         [](const State& s,const json::Value& d){CHECK(has(s,"cutscene")&&option(s,"skip_cutscene_vote")&&option(s,"skip_cutscene_vote")->enabled&&option(s,"skip_alone"));
             auto& x=d.get("decisions").items().at(0);CHECK(x.get("votes").integer()==1&&x.get("required").integer()==2&&x.get("deadline_s").integer()==37);}});
+    // The hand-in card's scenarios (mod/storycards.h): ask rule with five cases (two on Ann's back, one on Bob's, one on the ground, one
+    // Cy delivered), and Ann alone on an order.
+    all.push_back({"terminal_ask",[]{auto in=base();in.rules.early="ask";in.orders={order(5)};in.heard={heard(Bob,1),heard(Cy,1)};
+            in.units={unit(0,"porter",ann),unit(1,"porter",ann),unit(2,"porter",bob),unit(3,"ground"),unit(4,"delivered","",cy)};return withIds(in);},
+        [](const State& s,const json::Value&){CHECK(s.orders.at(0).missing==std::vector<int>({2,3}));CHECK(option(s,"finish_early_ask")&&option(s,"finish_early_ask")->missing==2);}});
+    all.push_back({"terminal_alone",[]{auto in=base();in.orders={order(2)};in.units={unit(0,"porter",ann),unit(1,"ground")};return withIds(in);},
+        [](const State& s,const json::Value&){CHECK(s.orders.at(0).participants.size()==1&&s.orders.at(0).missing==std::vector<int>({1}));}});
+    all.push_back({"terminal_all_rule",[]{auto in=base();in.rules.early="all";in.orders={order(3)};in.heard={heard(Bob,1)};
+            in.units={unit(0,"porter",ann),unit(1,"porter",bob),unit(2,"ground")};return withIds(in);},
+        [](const State& s,const json::Value&){CHECK(option(s,"partial_delivery")&&option(s,"partial_delivery")->missing==2);}});
+    // The vote card's scenarios: Ann and Bob voted (Ann's clock 38 s), the host rule with Bob the host, a decided vote.
+    all.push_back({"cutscene_voted",[]{auto in=base();Cutscene c;c.key=123456789;c.rule="majority";c.total=3;c.required=2;c.voters={Ann,Bob};c.mineIn=true;c.mineVoted=true;c.deadline=Now+38000;in.cutscenes={c};return withIds(in);},
+        [](const State& s,const json::Value& d){auto& x=d.get("decisions").items().at(0);CHECK(x.get("votes").integer()==2&&x.get("mine").string()=="voted"&&x.get("deadline_s").integer()==38);CHECK(option(s,"skip_cutscene_vote")&&!option(s,"skip_cutscene_vote")->enabled);}});
+    all.push_back({"cutscene_host",[]{auto in=base();in.players={{Ann,"Ann",false},{Bob,"Bob",true},{Cy,"Cy",false}};in.rules.cutscene="host";
+            Cutscene c;c.key=123456789;c.rule="host";c.total=3;c.required=1;c.hostIn=true;c.mineIn=true;in.cutscenes={c};return withIds(in);},
+        [](const State& s,const json::Value& d){auto& x=d.get("decisions").items().at(0);CHECK(x.get("host_in").boolean()&&x.get("rule").string()=="host"&&x.get("deadline_s").isNull());CHECK(has(s,"cutscene"));
+            bool host=false;for(auto& p:d.get("players").items())if(p.get("name").string()=="Bob"&&p.get("host").boolean())host=true;CHECK(host);}});
+    all.push_back({"cutscene_decided",[]{auto in=base();Cutscene c;c.key=123456789;c.rule="majority";c.total=3;c.required=2;c.voters={Ann,Bob};c.mineIn=true;c.mineVoted=true;c.decided=true;in.cutscenes={c};return withIds(in);},
+        [](const State& s,const json::Value& d){CHECK(d.get("decisions").items().at(0).get("decided").boolean()&&!has(s,"cutscene")&&!option(s,"skip_cutscene_vote"));}});
     all.push_back({"host_save_pending",[]{auto in=base();in.rules.finish="host";in.hostSaving=true;return withIds(in);},
         [](const State& s,const json::Value&){CHECK(has(s,"host_save_pending")&&s.decisions.size()==1&&s.decisions[0].type=="host_save");}});
     all.push_back({"server_offline",[]{auto in=base();in.rules.early="ask";in.rules.readAt=Now-90000;in.health.serverOk=false;in.orders={order(3)};in.heard={heard(Bob,1)};return withIds(in);},

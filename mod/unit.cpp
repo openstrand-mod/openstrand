@@ -206,7 +206,11 @@ int main() {
       for(int key:{0,255,121,122,72,74,75,66,112})                                                                  // F10 and F11 (agree, skip), H, J, K, B, F1
           assert(refused(withKeys(relayed,"\"story_panel\":true,\"story_panel_key\":"+std::to_string(key))));
       assert(mod::parseConfig(withKeys(relayed,"\"story_panel\":true,\"story_panel_key\":79")).storyPanelKey==79);   // O is free without the player list
-      assert(refused(withKeys(relayed,"\"story_panel\":true,\"group_roster\":true,\"story_panel_key\":79")));}    // and the player list's with it
+      assert(refused(withKeys(relayed,"\"story_panel\":true,\"group_roster\":true,\"story_panel_key\":79")));    // and the player list's with it
+      // The two cards: on with the display, switched off one by one, never without the display.
+      {auto on=mod::parseConfig(withKeys(relayed,"\"story_panel\":true"));assert(on.storyCardTerminal&&on.storyCardCutscene);
+       auto off=mod::parseConfig(withKeys(relayed,"\"story_panel\":true,\"story_card_terminal\":false,\"story_card_cutscene\":false"));assert(!off.storyCardTerminal&&!off.storyCardCutscene);
+       assert(refused(withKeys(relayed,"\"story_card_terminal\":false")));assert(refused(withKeys(relayed,"\"story_panel\":true,\"story_card_cutscene\":1")));}}
      // Carrying another player (carryplayer.h): off by default; the same group play.
      {assert(!mod::parseConfig(relayed).groupCarry&&mod::parseConfig(withKeys(relayed,"\"group_carry\":true")).groupCarry);
       assert(refused(withKeys(relayed,"\"group_carry\":1")));
