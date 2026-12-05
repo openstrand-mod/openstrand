@@ -59,7 +59,7 @@ namespace mod_runtime {
                 for(auto& r:records)if(r.mule==c.uuid&&(r.type==4||r.type==5)&&mod::cargo::location(r)==mod::cargo::OnPorter&&r.carrier==8){found=&r;break;}
                 if(!found){note(("WCARGO mulefix: no carried category 4/5 record for MULE "+c.uuid+"\n").c_str());break;}
                 mod::mulecargo::Replacement r;r.id="m"+c.uuid+".lab";r.index=found->index;r.handle=found->slot;r.carrier=found->carrierId;r.hash=c.hash;
-                r.oldHash=found->hash;r.amount=found->amount;r.friendly=found->type==5;
+                r.oldHash=found->hash;r.amount=c.amount?float(*c.amount):found->amount;r.friendly=found->type==5;
                 note(("WCARGO mulefix: replacing the category "+std::to_string(unsigned(found->type))+" record i="+std::to_string(found->index)+" (item "+std::to_string(found->hash)+") of MULE "+c.uuid+" with "+std::to_string(c.hash)+"\n").c_str());
                 mod::puppet::nativeMuleCargoReplace(*sampler,cargoManagerSlot,cargoManagerVtable,r,[this](const char* s){note(s);});
                 muleFixDump(c.uuid,"now");muleFixUuid=c.uuid;muleFixLogAt=mod::nowMs()+2000;break;}

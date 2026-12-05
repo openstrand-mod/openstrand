@@ -266,6 +266,9 @@ void mulefixVerb(){
     CHECK(!parse("wcargo mulefix "+u+" 0 t","t")&&!parse("wcargo mulefix "+u+" 4294967296 t","t")&&!parse("wcargo mulefix "+u+" 0x t","t")
           &&!parse("wcargo mulefix "+u+" 12x t","t")&&!parse("wcargo mulefix "+u.substr(1)+" 5 t","t")&&!parse("wcargo mulefix "+std::string(32,'A')+" 5 t","t")
           &&!parse("wcargo mulefix "+u+" 5 wrong","t")&&!parse("wcargo mulefix "+u+" t","t"));
+    c=parse("wcargo mulefix "+u+" 0x1F2e 3 t","t");CHECK(c&&c->hash==0x1f2e&&c->amount&&*c->amount==3);
+    CHECK(!parse("wcargo mulefix "+u+" 5 0 t","t")&&!parse("wcargo mulefix "+u+" 5 -2 t","t")&&!parse("wcargo mulefix "+u+" 5 x t","t")&&!parse("wcargo mulefix "+u+" 5 2e7 t","t"));
+    CHECK(!parse("wcargo mulefix "+u+" 5 t","t")->amount);
     mod::cargo::Record a,b,c3;a.index=3;a.slot=0x99;a.hash=7;a.type=4;a.state=2u<<8|7;a.carrier=8;a.amount=2;a.mule=u;
     b=a;b.index=4;b.mule=std::string(32,'b');c3=a;c3.type=16;
     std::vector<std::string> lines;muleFixRows({a,b,c3},u,"later",[&](const std::string& l){lines.push_back(l);});

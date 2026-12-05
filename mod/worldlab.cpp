@@ -81,7 +81,8 @@ std::optional<Command> parse(const std::string& text,const std::string& stamp){
         if(w.size()==3)return c;
         double r=0;if(w.size()==5&&w[2]=="near"&&number(w[3],0,1e7,r)){c.radius=r;return c;}
         return std::nullopt;}
-    if(w[1]=="mulefix"&&w.size()==5){
+    // wcargo mulefix UUID HASH [AMOUNT] STAMP: AMOUNT (0 < a <= 1e6) stands for the ledger's amount, so a live check can see it written.
+    if(w[1]=="mulefix"&&(w.size()==5||w.size()==6)){
         c.verb=Command::Verb::MuleFix;
         const auto& u=w[2];
         if(u.size()!=32||u.find_first_not_of("0123456789abcdef")!=std::string::npos)return std::nullopt;
@@ -94,6 +95,7 @@ std::optional<Command> parse(const std::string& text,const std::string& stamp){
 #else
         if(v>0xffffffffull)return std::nullopt;
 #endif
+        if(w.size()==6){double a=0;if(!number(w[4],0,1e6,a)||!(a>0))return std::nullopt;c.amount=a;}
         c.uuid=u;c.hash=uint32_t(v);return c;}
     if(w[1]=="posts"){
         c.verb=Command::Verb::Posts;
