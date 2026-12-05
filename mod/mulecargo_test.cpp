@@ -31,6 +31,16 @@ int main(){
     auto second=ms[0];second.actor.uuid[0]=0x34;second.carrier=43;second.name=0xdef;
     rs={drop};Tracker ambiguous;ambiguous.annotate(rs,{ms[0],second},authority);CHECK(rs[0].mule.empty());
     rs={drop};rs[0].position={20,0,0};Tracker far;far.annotate(rs,ms,authority);CHECK(rs[0].mule.empty());
+    // Live wc18 record 217: a case the MULE picked up has a foreign origin name; its +0x90 is the MULE's carrier pointer.
+    {std::vector<uint8_t> b2(0x2000);uint32_t nm=0xabc;uint64_t ptr=0x7ff6e81064800;std::memcpy(b2.data()+0xc,&nm,4);std::memcpy(b2.data()+0xe58,&ptr,8);
+     mod::discovery::Sampler s2{[&](uint64_t a,void* p,size_t n){if(a<0x1000||a-0x1000+n>b2.size())return false;std::memcpy(p,b2.data()+a-0x1000,n);return true;},0};
+     auto live=read(s2,{actor});CHECK(live.size()==1&&live[0].carrierPtr==ptr&&live[0].carrier==0);
+     auto other=live[0];other.actor.uuid[0]=0x77;other.carrierPtr=0x5550;other.name=0x999;
+     mod::cargo::Record g;g.slot=217;g.type=0;g.state=2u<<8;g.carrier=8;g.carrierId=0x204d;g.carrierSlot=ptr;g.originName=0x1234;std::vector<mod::cargo::Record> one{g};
+     Tracker t;t.annotate(one,{live[0],other},{});CHECK(one[0].mule==uuid(actor.uuid));
+     one={g};one[0].carrierSlot=0x5550;Tracker u;u.annotate(one,{live[0],other},{});CHECK(one[0].mule==uuid(other.actor.uuid));
+     one={g};one[0].carrierSlot=0x6660;Tracker v;v.annotate(one,{live[0],other},{});CHECK(one[0].mule.empty());
+     one={g};one[0].carrierSlot=0;Tracker w;w.annotate(one,{live[0]},{});CHECK(one[0].mule.empty());}
     if(failures)return 1;
     std::puts("mulecargo tests passed");return 0;
 }

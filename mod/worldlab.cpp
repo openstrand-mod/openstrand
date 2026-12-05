@@ -119,7 +119,7 @@ void mules(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const Co
         if(d>std::pow(c.radius.value_or(150),2))continue;
         auto o=stream();o<<"WCARGO row=mule uuid="<<mulecargo::uuid(m.actor.uuid)<<std::hex<<" actor=0x"<<m.actor.address<<" id=0x"<<m.carrier<<" name=0x"<<m.name<<std::dec
             <<" at="<<m.actor.position[0]<<","<<m.actor.position[1]<<","<<m.actor.position[2];log(o.str()+"\n");++shown;
-        for(auto& r:rs){bool carried=r.carrier==8&&cargo::location(r)==2&&(m.carrier?r.carrierId==m.carrier:(r.originName&&r.originName==m.name));double n=0;for(int k=0;k<3;++k)n+=std::pow(r.position[k]-m.actor.position[k],2);
+        for(auto& r:rs){bool carried=r.carrier==8&&cargo::location(r)==2&&mulecargo::carriedBy(r,m,ms);double n=0;for(int k=0;k<3;++k)n+=std::pow(r.position[k]-m.actor.position[k],2);
             if(!carried&&!(r.type==16&&cargo::location(r)==1&&n<=9))continue;
             auto l=stream();l<<"WCARGO row=mulecargo uuid="<<mulecargo::uuid(m.actor.uuid)<<" i="<<r.index<<" cat="<<unsigned(r.type)<<" carrier="<<unsigned(r.carrier)<<std::hex
                 <<" handle=0x"<<r.slot<<" hash=0x"<<r.hash<<" fc=0x"<<r.originName<<std::dec<<" nearby="<<(!carried);log(l.str()+"\n");}}

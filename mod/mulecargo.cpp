@@ -14,12 +14,23 @@ std::vector<Mule> read(const discovery::Sampler& s,const std::vector<enemies::Mu
         // plausible, and the name decides when it is not.
         if(!uuid(a.uuid).empty()&&s.read(a.address+0xc,&m.name,4)&&m.name){
             if(!s.read(a.address+0xe58,&m.carrier,4)||m.carrier>=0x1fffff)m.carrier=0;
+            // +0xe58 is the MULE's baggage carrier component pointer (8 bytes); a carried record keeps the same pointer at +0x90.
+#ifndef MUTANT_MULECARGO_CARRIER_PTR_IGNORED
+            if(!s.read(a.address+0xe58,&m.carrierPtr,8))m.carrierPtr=0;
+#endif
 #ifdef MUTANT_MULECARGO_LOCAL_ID
             m.carrier=a.id;
 #endif
             out.push_back(m);}
 }
     return out;
+}
+bool carriedBy(const cargo::Record& r,const Mule& m,const std::vector<Mule>& all){
+    // A record a MULE picked up carries the MULE's carrier component pointer at +0x90 and a foreign origin name: when that
+    // pointer is one of the MULEs', it decides alone. Otherwise the carrier id, then the saved origin name.
+    if(r.carrierSlot){bool known=false;for(auto& o:all)if(o.carrierPtr&&o.carrierPtr==r.carrierSlot)known=true;
+        if(known)return m.carrierPtr==r.carrierSlot;}
+    return m.carrier?r.carrierId==m.carrier:(r.originName&&r.originName==m.name);
 }
 void Tracker::annotate(std::vector<cargo::Record>& rs,const std::vector<Mule>& mules,
                        const std::function<bool(const enemies::Mule&)>& authority){
@@ -30,7 +41,7 @@ void Tracker::annotate(std::vector<cargo::Record>& rs,const std::vector<Mule>& m
 #ifdef MUTANT_MULECARGO_CARRIED_NAME
                 yes=r.carrierId==m.carrier;
 #else
-                yes=m.carrier?r.carrierId==m.carrier:(r.originName&&r.originName==m.name);
+                yes=carriedBy(r,m,mules);
 #endif
             }
             #ifndef MUTANT_MULECARGO_ORIGIN_IGNORED
