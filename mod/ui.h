@@ -73,7 +73,7 @@ struct State {
     Kind kind=Kind::Unknown;
 };
 // The terminal's menu is open (a delivery terminal, the shelter and others: the flags do not say which page), and nothing else holds the screen.
-inline bool terminalOpen(const State& s){return s.flagsKnown&&((s.flags|s.next)&TerminalMask)&&!((s.flags|s.next)&(PausedMask|LoadingMask));}
+inline bool terminalOpen(const State& s){return s.flagsKnown&&((s.flags|s.next)&TerminalMask)&&!((s.flags|s.next)&(PausedMask|LoadingMask|CutsceneMask));}
 // From the flags alone (the open page is reported, not judged): loading, then paused, menu, cutscene, any other state
 // of the game's own stopping mask (busy); with none of them, gameplay when the porter is in the world, else frontend.
 inline Kind classify(bool flagsKnown,uint64_t flags,bool inWorld){

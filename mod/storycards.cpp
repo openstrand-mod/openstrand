@@ -42,14 +42,49 @@ bool handCardShown(const storypanel::Facts& f){
 #ifndef MUTANT_STORYCARDS_SHOWN
     if(!f.terminal)return false;
 #endif
-    return f.cardTerminal&&f.inWorld&&!f.loading&&!f.cutscene&&!f.photoMode&&!f.dead&&!f.paused;}
+#ifdef MUTANT_STORYCARDS_EVENT
+    if(f.cutscene)return false;   // live cd3: the game's event test is true at the terminal's menu, so the card never came
+#endif
+    return f.cardTerminal&&f.inWorld&&!f.loading&&!f.photoMode&&!f.dead&&!f.paused;}
 bool voteCardShown(const storypanel::Facts& f){
 #ifndef MUTANT_STORYCARDS_SWITCH
     if(!f.cardCutscene)return false;
 #endif
     return f.voteScene&&f.inWorld&&!f.loading&&!f.photoMode&&!f.dead&&!f.paused;}
 
-int handOrder(const Value& doc){return storypanel::pendingOrder(doc);}
+int handOrder(const Value& doc){
+    const int pending=storypanel::pendingOrder(doc);
+#ifndef MUTANT_STORYCARDS_ORDER
+    if(pending>=0)return pending;
+    const auto& orders=doc.get("orders").items();
+    for(size_t i=0;i<orders.size();++i)if(orders[i].get("here").boolean()&&orders[i].get("shared").boolean())return int(i);
+    return -1;
+#else
+    return pending;
+#endif
+}
+std::string handWhy(const Value& doc,const storypanel::Facts& f){
+    if(!f.cardTerminal)return "switch-off";
+    if(!f.terminal)return "no-terminal";
+    if(!f.inWorld)return "not-in-world";
+    if(f.loading)return "loading";
+    if(f.paused)return "paused";
+    if(f.dead)return "dead";
+    if(f.photoMode)return "photo-mode";
+    if(handOrder(doc)<0)return "no-shared-order";
+    return handCardShown(f)?"":"hidden";
+}
+std::string voteWhy(const Value& doc,const storypanel::Facts& f){
+    if(!f.cardCutscene)return "switch-off";
+    if(!f.voteScene)return "no-vote";
+    if(!f.inWorld)return "not-in-world";
+    if(f.loading)return "loading";
+    if(f.paused)return "paused";
+    if(f.dead)return "dead";
+    if(f.photoMode)return "photo-mode";
+    if(f.voteDecidedMs<0&&!decision(doc,"cutscene_skip",0,true))return "no-vote-in-document";
+    return voteCardShown(f)?"":"hidden";
+}
 
 Rows handCardRows(const Value& doc,int index){
     const auto& orders=doc.get("orders").items();
@@ -75,14 +110,15 @@ Rows handCardRows(const Value& doc,int index){
      put(out,l);}
     // Missing, and where each one is.
     int64_t missing=int64_t(o.get("units").get("missing").items().size());
-    {std::string where;size_t n=0;
+    {std::string where;std::vector<std::pair<std::string,std::vector<int64_t>>> groups;   // by place, in order: "cases 1, 2, 3 Bob, case 4 ground"
      for(auto& u:o.get("units").get("missing").items()){
-         if(n++==3){where+=" ..";break;}
          std::string at="?";
          for(auto& c:cases)if(c.get("unit").integer()==u.integer()){
              const std::string w=c.get("where").string();
              at=held(w)?(w=="shelf"?"stored by ":"")+N.of(c.get("holder").integer()):w=="ground"?"ground":w=="gone"||w=="lost"?"lost":"?";}
-         where+=std::string(n>1?", ":"")+"case "+num(u.integer()+1)+" "+at;}
+         bool found=false;for(auto& g:groups)if(g.first==at){g.second.push_back(u.integer());found=true;}
+         if(!found)groups.push_back({at,{u.integer()}});}
+     size_t n=0;for(auto& g:groups){if(n++==3){where+=" ..";break;}where+=(n>1?", ":"")+caseNumbers(g.second)+" "+g.first;}
      Line l(CardVisible);
      if(missing)l.colour(Attention,"Missing: "+num(missing));else l.text("Missing: 0");
      if(cases.empty()&&missing)l.text(" (where they are is not known yet)");

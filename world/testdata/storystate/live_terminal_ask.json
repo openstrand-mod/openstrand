@@ -1,0 +1,177 @@
+{
+  "format": 1,
+  "source": "mod",
+  "at": 1796438196956,
+  "revision": 8,
+  "epoch": "",
+  "me": 1704956356650717,
+  "rules": {
+    "story_cases": "on",
+    "story_finish": "each",
+    "story_early_finish": "ask",
+    "story_save": "on",
+    "cutscene_skip": "majority",
+    "cargo": true,
+    "known": true,
+    "age_ms": 4015
+  },
+  "players": [
+    {
+      "party": 1704956356650717,
+      "name": "Host Sam",
+      "you": true,
+      "host": false
+    },
+    {
+      "party": 4451800077590261,
+      "name": "Visiting Sam",
+      "you": false,
+      "host": false
+    }
+  ],
+  "orders": [
+    {
+      "mission": 10,
+      "kind": "main",
+      "number": 1,
+      "category": "main",
+      "name": "Smart Drug Delivery",
+      "here": true,
+      "shared": true,
+      "destination": {
+        "known": true,
+        "multiple": false
+      },
+      "units": {
+        "total": 4,
+        "delivered_here": [],
+        "delivered_group": [],
+        "missing": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "participants": [
+        {
+          "party": 1704956356650717,
+          "name": "Host Sam",
+          "you": true,
+          "status": "ready",
+          "stale": false,
+          "heard_age_s": 0
+        },
+        {
+          "party": 4451800077590261,
+          "name": "Visiting Sam",
+          "you": false,
+          "status": "ready",
+          "stale": false,
+          "heard_age_s": 8
+        }
+      ],
+      "ready": {
+        "count": 2,
+        "of": 2,
+        "latched": false
+      },
+      "finish": "each",
+      "cases": [
+        {
+          "id": "u10.0",
+          "unit": 0,
+          "where": "porter",
+          "holder": 4451800077590261,
+          "holder_name": "Visiting Sam",
+          "mine": false,
+          "delivered_by": null,
+          "delivered_by_name": null,
+          "changed_age_s": 10
+        },
+        {
+          "id": "u10.1",
+          "unit": 1,
+          "where": "porter",
+          "holder": 4451800077590261,
+          "holder_name": "Visiting Sam",
+          "mine": false,
+          "delivered_by": null,
+          "delivered_by_name": null,
+          "changed_age_s": 10
+        },
+        {
+          "id": "u10.2",
+          "unit": 2,
+          "where": "porter",
+          "holder": 4451800077590261,
+          "holder_name": "Visiting Sam",
+          "mine": false,
+          "delivered_by": null,
+          "delivered_by_name": null,
+          "changed_age_s": 10
+        },
+        {
+          "id": "u10.3",
+          "unit": 3,
+          "where": "porter",
+          "holder": 4451800077590261,
+          "holder_name": "Visiting Sam",
+          "mine": false,
+          "delivered_by": null,
+          "delivered_by_name": null,
+          "changed_age_s": 10
+        }
+      ]
+    }
+  ],
+  "decisions": [],
+  "blockers": [
+    {
+      "code": "missing_units",
+      "mission": 10,
+      "detail": {
+        "units": [
+          0,
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "code": "other_porter_holds_case",
+      "mission": 10,
+      "detail": {
+        "units": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "players": [
+          4451800077590261
+        ]
+      }
+    }
+  ],
+  "options": [
+    {
+      "id": "finish_early_ask",
+      "mission": 10,
+      "enabled": true,
+      "decision": null,
+      "input": "confirm at the terminal",
+      "why": null,
+      "missing": 4
+    }
+  ],
+  "health": {
+    "server_ok": true,
+    "sharing": true,
+    "loading": false,
+    "announcements_refused": false,
+    "finish_refused": false,
+    "stale_sources": []
+  }
+}

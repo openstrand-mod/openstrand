@@ -15,12 +15,16 @@ using Rows=std::vector<std::u16string>;
 constexpr size_t CardVisible=56;               // characters a reader sees in one row (a card is 520 canvas pixels wide)
 constexpr size_t HandRows=8,VoteRows=3;
 constexpr int64_t DecidedMs=1500;              // how long "Skipping for everyone" is shown
-// Is each card drawn now? The hand-in card: in the world with the terminal's menu open, not over a load, a cutscene, a death, the pause
-// menu or photo mode, and its switch on. The vote card: a group vote running, the same exceptions (a cutscene is the point), its switch on.
+// Is each card drawn now? The hand-in card: in the world with the terminal's menu open, not over a load, a death, the pause menu or photo
+// mode, and its switch on. The game's "an event stops the game" test (Facts::cutscene) is true at the terminal's menu itself, so it is not asked. The vote card: a group vote running, the same exceptions (a cutscene is the point), its switch on.
 bool handCardShown(const storypanel::Facts&);
 bool voteCardShown(const storypanel::Facts&);
-// The order the hand-in card is about (the pending shared order of the document, storypanel::pendingOrder; -1: none).
+// The order the hand-in card is about: the pending shared order of the document (storypanel::pendingOrder), else the first shared order
+// under way here, so the card is there whenever the porter is at the terminal with a shared order (-1: none).
 int handOrder(const json::Value& doc);
+// Why the hand-in card or the vote card is not drawn (a word for the log; empty: it is drawn).
+std::string handWhy(const json::Value& doc,const storypanel::Facts&);
+std::string voteWhy(const json::Value& doc,const storypanel::Facts&);
 Rows handCardRows(const json::Value& doc,int order);
 // The vote card for the first cutscene vote of the document; `decidedMs` of the facts (>= 0: this game's vote is decided).
 Rows voteCardRows(const json::Value& doc,const storypanel::Facts&);

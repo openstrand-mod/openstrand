@@ -128,9 +128,6 @@ void Runtime::tickStoryPanel(uint64_t now){
         storyStrip->apply(1);storyBoard->apply(1);storyHand->apply(1);storyVote->apply(1);
 #endif
         return;}
-    if(f.terminal!=storyFacts.terminal||f.voteScene!=storyFacts.voteScene)
-        note(("STORYPANEL cards terminal="+std::to_string(f.terminal)+" vote_scene="+std::to_string(f.voteScene)+" paused="+std::to_string(f.paused)
-              +" hand_shown="+std::to_string(mod::storycards::handCardShown(f))+" vote_shown="+std::to_string(mod::storycards::voteCardShown(f))+"\n").c_str());
     if(f.held!=storyFacts.held||f.paused!=storyFacts.paused)
         note(("STORYPANEL facts held="+std::to_string(f.held)+" paused="+std::to_string(f.paused)+" in_world="+std::to_string(f.inWorld)+" cutscene="+std::to_string(f.cutscene)
               +" loading="+std::to_string(f.loading)+" taps="+std::to_string(storyTaps.load())+"\n").c_str());
@@ -141,6 +138,12 @@ void Runtime::tickStoryPanel(uint64_t now){
     storyStripWanted=!r.strip.empty();storyBoardWanted=!r.panel.empty();
     mod::storycards::Cards cards;
     if(anything)cards=mod::storycards::cards(doc,f);
+    // Why each card is or is not drawn, once per change (a card with every precondition met that stays hidden says which one failed).
+    if(f.terminal||f.voteScene||!storyCardsWhy.empty()){
+        const std::string why="hand="+(cards.hand.empty()?mod::storycards::handWhy(doc,f):std::string("shown"))+" vote="+(cards.vote.empty()?mod::storycards::voteWhy(doc,f):std::string("shown"));
+        if(why!=storyCardsWhy){storyCardsWhy=why;
+            note(("STORYPANEL cards terminal="+std::to_string(f.terminal)+" vote_scene="+std::to_string(f.voteScene)+" in_world="+std::to_string(f.inWorld)+" event="+std::to_string(f.cutscene)
+                  +" paused="+std::to_string(f.paused)+" "+why+"\n").c_str());}}
     storyHandWanted=!cards.hand.empty();storyVoteWanted=!cards.vote.empty();
     storyStrip->want(std::move(r.strip));storyBoard->want(std::move(r.panel));storyHand->want(std::move(cards.hand));storyVote->want(std::move(cards.vote));++storyPanelSets;
 #ifdef MOD_FAKE_NETWORK

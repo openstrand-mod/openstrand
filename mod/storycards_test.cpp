@@ -9,6 +9,7 @@
 #include <sstream>
 using namespace mod::storycards;
 using mod::storypanel::Facts;
+namespace storypanel=mod::storypanel;
 static int failures=0;
 #define CHECK(x) do{if(!(x)){std::fprintf(stderr,"storycards oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 namespace {
@@ -76,12 +77,27 @@ int main(){
      Facts f=play();f.voteScene=true;auto r=voteCardRows(d,f);CHECK(is(r,0,"You decide, as the host")&&is(r,2,"Skip button = skip for everyone"));
      json::Value ds=json::Value::array();json::Value x=d.get("decisions").items()[0];x.set("host_in",false);ds.push(x);d.set("decisions",ds);r=voteCardRows(d,f);
      CHECK(is(r,0,"0 of 3 voted . 1 needed . the host is not here"));}
+    // A live document (the host's game at the delivery terminal, story_early_finish ask, a friend carrying all four cases): the card was
+    // never drawn there because the game's event test (Facts::cutscene) is true at the terminal's menu.
+    {auto d=golden("live_terminal_ask");Facts f=play();f.terminal=true;f.cutscene=true;
+     CHECK(handCardShown(f)&&handWhy(d,f).empty());                                                            // MUTANT_STORYCARDS_EVENT
+     auto c=cards(d,f);print("live_terminal_ask",c.hand);
+     CHECK(c.hand.size()==7&&is(c.hand,0,"HAND-IN: [Order No. 1] Smart Drug Delivery")&&is(c.hand,1,"On your back: 0")&&is(c.hand,3,"Missing: 4")&&is(c.hand,3,"cases 1, 2, 3, 4 Visiting Sam"));
+     CHECK(is(c.hand,5,"asks Visiting Sam (60 s)."));
+     Facts g=f;g.terminal=false;CHECK(handWhy(d,g)=="no-terminal");g=f;g.cardTerminal=false;CHECK(handWhy(d,g)=="switch-off");g=f;g.paused=true;CHECK(handWhy(d,g)=="paused");
+     CHECK(handWhy(golden("solo_no_order"),f)=="no-shared-order");}
+    // Nothing pending (everything on this porter's back, rule each): a shared order under way still gets its card.
+    {auto d=golden("shared_order_each");json::Value orders=json::Value::array();json::Value o=d.get("orders").items()[0];json::Value cs=json::Value::array();
+     for(auto& c:o.get("cases").items()){json::Value x=c;x.set("where","porter");x.set("holder",d.get("me"));x.set("mine",true);cs.push(x);}o.set("cases",cs);
+     json::Value units=o.get("units");units.set("missing",json::Value::array());o.set("units",units);orders.push(o);d.set("orders",orders);
+     json::Value bl=json::Value::array();d.set("blockers",bl);
+     CHECK(storypanel::pendingOrder(d)==-1);auto r=handCardRows(d,handOrder(d));CHECK(handOrder(d)==0&&has(r,"Missing: 0")&&has(r,"nothing is missing"));}   // MUTANT_STORYCARDS_ORDER
     // When each card is drawn.
     {Facts f=play();CHECK(!handCardShown(f)&&!voteCardShown(f));                                              // MUTANT_STORYCARDS_SHOWN: the hand-in card with no terminal
      f.terminal=true;CHECK(handCardShown(f));
      {Facts g=f;g.cardTerminal=false;CHECK(!handCardShown(g));}
      {Facts g=f;g.paused=true;CHECK(!handCardShown(g));}{Facts g=f;g.loading=true;CHECK(!handCardShown(g));}{Facts g=f;g.dead=true;CHECK(!handCardShown(g));}
-     {Facts g=f;g.cutscene=true;CHECK(!handCardShown(g));}{Facts g=f;g.inWorld=false;CHECK(!handCardShown(g));}
+     {Facts g=f;g.cutscene=true;CHECK(handCardShown(g));}{Facts g=f;g.inWorld=false;CHECK(!handCardShown(g));}
      Facts v=play();v.voteScene=true;CHECK(voteCardShown(v));v.cutscene=true;CHECK(voteCardShown(v));            // a cutscene is where it is drawn
      v.cardCutscene=false;CHECK(!voteCardShown(v));                                                            // MUTANT_STORYCARDS_SWITCH
      {Facts g=play();g.voteScene=true;g.paused=true;CHECK(!voteCardShown(g));}{Facts g=play();g.voteScene=true;g.loading=true;CHECK(!voteCardShown(g));}
