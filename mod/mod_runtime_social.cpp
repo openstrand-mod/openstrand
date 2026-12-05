@@ -22,7 +22,7 @@ namespace mod_runtime {
             auto* sp=&*sampler;if(!likesJob.ready([sp]{return mod::likes::nativeApi(*sp);}))return false;
             likesTried=true;
             try{likesApi=likesJob.job.get();note("LIKE on (group play), key L\n");}
-            catch(const std::exception& e){note((std::string("LIKE unavailable: ")+e.what()+"\n").c_str());}}
+            catch(const std::exception& e){note((std::string("LIKE unavailable: ")+e.what()+"\n").c_str());health.refuse("group_pings","cannot give likes here (the game's like function differs); pings still work",mod::nowMs());}}
 #else
         if(!likesApi){mod::likes::Api a;a.give=[](uint32_t n){return n==1;};likesApi=a;}   // the fake world: a like is counted
 #endif
@@ -107,7 +107,7 @@ namespace mod_runtime {
     bool Runtime::groupVoiceReady(){
 #ifndef MOD_FAKE_NETWORK
         if(!voiceTried){auto* sp=&*sampler;if(!voiceJob.ready([sp]{return mod::signals::nativeVoiceApi(*sp);}))return false;voiceTried=true;
-            try{voiceApi=voiceJob.job.get();note("SHOUT voice on (group play)\n");}catch(const std::exception& e){note((std::string("SHOUT voice unavailable: ")+e.what()+"\n").c_str());}}
+            try{voiceApi=voiceJob.job.get();note("SHOUT voice on (group play)\n");}catch(const std::exception& e){note((std::string("SHOUT voice unavailable: ")+e.what()+"\n").c_str());health.refuse("group_shout","cannot voice a friend's call here (the game's voice call differs); you still see who is calling",mod::nowMs());}}
 #else
         if(!voiceApi){mod::signals::VoiceApi a;a.play=[](uint64_t body,unsigned index){return body!=0&&index<mod::signals::VoiceContainers;};voiceApi=a;}   // the fake world: asked, counted
 #endif
@@ -170,7 +170,7 @@ namespace mod_runtime {
             auto* sp=&*sampler;if(!rescueJob.ready([sp]{return mod::rescue::nativeApi(*sp);}))return false;   // checked beside the game
             rescueTried=true;
             try{rescueApi=rescueJob.job.get();note("RESCUE blood setter found\n");}
-            catch(const std::exception& e){note((std::string("RESCUE unavailable: ")+e.what()+"\n").c_str());}}
+            catch(const std::exception& e){note((std::string("RESCUE unavailable: ")+e.what()+"\n").c_str());health.refuse("group_rescue","cannot give blood to a friend here (the game's blood call differs)",mod::nowMs());}}
 #else
         if(!rescueApi&&fake){   // the fake world: the status block at 0xf800 (as test mode's), written as the setter would
             mod::rescue::Api a;const uint64_t block=fake->base+0xf800;
@@ -185,7 +185,7 @@ namespace mod_runtime {
 #ifndef MOD_FAKE_NETWORK
         if(!pullTried){auto* sp=&*sampler;if(!pullJob.ready([sp]{return mod::rescue::nativePullApi(*sp);}))return false;
             pullTried=true;try{pullApi=pullJob.job.get();note("PULL struggle path found\n");}
-            catch(const std::exception& e){note((std::string("PULL unavailable: ")+e.what()+"\n").c_str());}}
+            catch(const std::exception& e){note((std::string("PULL unavailable: ")+e.what()+"\n").c_str());health.refuse("group_pull_free","cannot help a caught friend struggle free here (the game's call differs); blood still works",mod::nowMs());}}
 #else
         if(!pullApi){mod::rescue::PullApi a;
             a.read=[this](uint64_t)->std::optional<mod::rescue::Struggle>{return fakeStruggle;};
@@ -300,7 +300,7 @@ namespace mod_runtime {
         if(!gestureTried){auto* sp=&*sampler;if(!gestureJob.ready([sp]{return mod::gestures::nativeApi(*sp);}))return false;
             gestureTried=true;
             try{gestureApi=gestureJob.job.get();note("GESTURES the game's gesture messages found\n");}
-            catch(const std::exception& e){note((std::string("GESTURES unavailable: ")+e.what()+"\n").c_str());}}
+            catch(const std::exception& e){note((std::string("GESTURES unavailable: ")+e.what()+"\n").c_str());health.refuse("gestures","your gestures are not shown to the others here (the game's gesture messages differ)",mod::nowMs());}}
 #else
         if(!gestureApi){mod::gestures::Api a;
             a.send=[this](uint32_t message,int32_t arg){for(size_t i=0;i<mod::gestures::Count;++i){auto& g=mod::gestures::Table[i];
@@ -422,7 +422,7 @@ namespace mod_runtime {
             try{auto telop=rosterJob.job.get();mod::roster::Api a;
                 a.show=[this,telop](const std::u16string& t,const std::u16string& b){return telop.show(t,b,rosterPlace);};a.hide=telop.hide;
                 roster=std::make_unique<mod::roster::List>(std::move(a),[this](const std::string& row){note(row.c_str());});}
-            catch(const std::exception& e){note((std::string("ROSTER unavailable: ")+e.what()+"\n").c_str());}
+            catch(const std::exception& e){note((std::string("ROSTER unavailable: ")+e.what()+"\n").c_str());health.refuse("group_roster","cannot draw the player list here (the game's HUD differs); friends are still marked on the map",mod::nowMs());}
 #else
             rosterTried=true;mod::roster::Api a;
             a.show=[this](const std::u16string& t,const std::u16string& b){fakeTelopTitle=t;fakeTelopBody=b;fakeTelopUp=true;return true;};
@@ -466,6 +466,7 @@ namespace mod_runtime {
                 farPlayers.push_back(std::move(f));}}
         mod::roster::Here here;if(cache.available){here.known=true;here.at=cache.local.position;here.area=gameArea;}
         rosterRows=mod::roster::rows(nearPlayers,farPlayers,here,config.playerId,&rosterLeft);
+        statusPlayers=int(rosterRows.size()+rosterLeft);statusNear=0;for(auto& r:rosterRows)if(r.nearby)++statusNear;
         // The keys: O held; [, ] and Esc on the tick they go down.
         // While the free camera watches (spectate.h) the mod's keys are held back from the other features; the list's own
         // keys are read as they are, so holding O keeps the watch.
@@ -495,7 +496,7 @@ namespace mod_runtime {
         carryHoldTried=true;
 #ifndef MOD_FAKE_NETWORK
         try{auto api=mod::passenger::nativeApi(*sampler);carryHold=api.hold;carryMove=api.move;carryRelease=api.release;note("CARRY hold ready (the passenger code's hold at a place)\n");}
-        catch(const std::exception& e){note((std::string("CARRY hold unavailable: ")+e.what()+"\n").c_str());}
+        catch(const std::exception& e){note((std::string("CARRY hold unavailable: ")+e.what()+"\n").c_str());health.refuse("group_carry","cannot carry a friend who is down here (the game's carry call differs)",mod::nowMs());}
 #else
         // The fake world: the hold is where the porter would be put (status held_at), as the game's would take it.
         carryHold=[this](uint64_t porter,const mod::puppet::Transform& at){if(!porter)return false;fakeCarryAt=at.position;return true;};
@@ -600,9 +601,9 @@ namespace mod_runtime {
         if(!core||!sampler){signalIn.clear();return;}
 #ifndef MOD_FAKE_NETWORK
         if(wantVoice&&!voiceTried){auto* sp=&*sampler;if(voiceJob.ready([sp]{return mod::signals::nativeVoiceApi(*sp);})){voiceTried=true;
-            try{voiceApi=voiceJob.job.get();note("SHOUT voice on\n");}catch(const std::exception& e){note((std::string("SHOUT voice unavailable: ")+e.what()+"\n").c_str());}}}
+            try{voiceApi=voiceJob.job.get();note("SHOUT voice on\n");}catch(const std::exception& e){note((std::string("SHOUT voice unavailable: ")+e.what()+"\n").c_str());health.refuse("group_shout","cannot voice a friend's call here (the game's voice call differs); you still see who is calling",mod::nowMs());}}}
         if(wantPulse&&!pulseTried){auto* sp=&*sampler;if(pulseJob.ready([sp]{return mod::signals::nativePulseApi(*sp);})){pulseTried=true;
-            try{pulseApi=pulseJob.job.get();note("SCAN pulse on\n");}catch(const std::exception& e){note((std::string("SCAN pulse unavailable: ")+e.what()+"\n").c_str());}}}
+            try{pulseApi=pulseJob.job.get();note("SCAN pulse on\n");}catch(const std::exception& e){note((std::string("SCAN pulse unavailable: ")+e.what()+"\n").c_str());health.refuse("group_scan","a friend's Odradek scan is not shown here (the game's pulse call differs); the marks still arrive",mod::nowMs());}}}
 #else
         voiceTried=pulseTried=true;
 #endif
@@ -647,12 +648,12 @@ namespace mod_runtime {
             auto* sp=&*sampler;if(!onlineJob.ready([sp]{return mod::online::nativeApi(*sp);}))return;
             onlineTried=true;
             try{onlineApi=onlineJob.job.get();}
-            catch(const std::exception& e){note((std::string("ONLINE unavailable: ")+e.what()+"\n").c_str());}}
+            catch(const std::exception& e){note((std::string("ONLINE unavailable: ")+e.what()+"\n").c_str());health.refuse("online_server","cannot connect the game to the group server (the game's online functions differ); shared structures, signs and the map need it",mod::nowMs());}}
 #endif
         if(!onlineApi)return;
         if(!onlinePointed){
             onlinePointed=true;
-            if(!onlineApi->plain()||!onlineApi->point(config.onlineServer)){note("ONLINE unavailable: address or body functions not set\n");onlineApi.reset();return;}
+            if(!onlineApi->plain()||!onlineApi->point(config.onlineServer)){note("ONLINE unavailable: address or body functions not set\n");health.refuse("online_server","cannot connect the game to the group server (the game's online functions differ); shared structures, signs and the map need it",mod::nowMs());onlineApi.reset();return;}
             note(("ONLINE server "+config.onlineServer+"\n").c_str());
             freeBuildPatch();receivedPatch();serverWorldPatch();structureSocialPatch();}   // before the game can sign in or load a save: no answer has arrived yet
         auto st=onlineApi->state();
@@ -677,7 +678,7 @@ namespace mod_runtime {
 #ifdef _WIN32
         static mod::serverworld::Filter filter(config.serverWorld);   // the game's code calls it for as long as it runs
         try{mod::serverworld::install(*sampler,filter);serverWorld=&filter;note("SERVERWORLD on: only this server's structures stand in the world\n");}
-        catch(const std::exception& e){note((std::string("SERVERWORLD unavailable: ")+e.what()+"\n").c_str());config.serverWorld.clear();}
+        catch(const std::exception& e){note((std::string("SERVERWORLD unavailable: ")+e.what()+"\n").c_str());health.refuse("server_world","cannot keep this server's structures apart from your save here; your own save's structures stay",mod::nowMs());config.serverWorld.clear();}
 #else
         static mod::serverworld::Filter filter(config.serverWorld);serverWorld=&filter;note("SERVERWORLD on: only this server's structures stand in the world\n");
 #endif
@@ -746,14 +747,14 @@ namespace mod_runtime {
         liveStepAt=now;
         if(!cache.available||cache.gated||inEvent)return;
         if(!constructServed&&!liveTried){liveTried=true;
-            try{constructServed=mod::puppet::nativeConstructServed(*sampler);}catch(const std::exception& e){note((std::string("LIVEBUILD unavailable: ")+e.what()+"\n").c_str());}}
+            try{constructServed=mod::puppet::nativeConstructServed(*sampler);}catch(const std::exception& e){note((std::string("LIVEBUILD unavailable: ")+e.what()+"\n").c_str());health.refuse("build_received","other players' new structures do not appear while you play here (the game's build call differs); they appear after a reload",mod::nowMs());}}
         if(!constructServed)return;
         if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
         std::vector<mod::livebuild::Seen> seen;
         if(config.buildSocial&&!structureSocial&&!structureSocialTried){structureSocialTried=true;
 #ifndef MOD_FAKE_NETWORK
             try{structureSocial=mod::structure_social::nativeCalls(*sampler);note("STRUCTURE SOCIAL native builder names and likes on\n");}
-            catch(const std::exception& e){note((std::string("STRUCTURE SOCIAL unavailable: ")+e.what()+"\n").c_str());}
+            catch(const std::exception& e){note((std::string("STRUCTURE SOCIAL unavailable: ")+e.what()+"\n").c_str());health.refuse("build_social","likes on structures do not reach the others here (the game's like calls differ)",mod::nowMs());}
 #endif
         }
         for(auto& s:mod::own_strand::readStructures(*sampler,sampler->base,imageSize)){
@@ -802,7 +803,7 @@ namespace mod_runtime {
         signStepAt=now;
         if(!cache.available||cache.gated||inEvent)return;
         if(!signGame&&!signTried){signTried=true;
-            try{signGame=mod::groupsigns::openGame(*sampler);}catch(const std::exception& e){note((std::string("SIGNS unavailable: ")+e.what()+"\n").c_str());}}
+            try{signGame=mod::groupsigns::openGame(*sampler);}catch(const std::exception& e){note((std::string("SIGNS unavailable: ")+e.what()+"\n").c_str());health.refuse("group_signs","other players' signs do not appear at once here (the game's sign calls differ)",mod::nowMs());}}
         if(!signGame)return;
         auto anchor=anchorNow();
         auto step=signPlan.step(signGame->held(),anchor.pose.position,anchor.entity&&anchor.pose.available,now);
@@ -826,7 +827,7 @@ namespace mod_runtime {
         if(!zipTried){zipTried=true;
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
             try{zipApi=mod::ziplines::nativeApi(*sampler);note("ZIPLINES on: links between players' ziplines are checked and repaired\n");}
-            catch(const std::exception& e){note((std::string("ZIPLINES repair unavailable, links only read: ")+e.what()+"\n").c_str());}
+            catch(const std::exception& e){note((std::string("ZIPLINES repair unavailable, links only read: ")+e.what()+"\n").c_str());health.refuse("group_ziplines","broken zipline links of other players are not repaired here; their ziplines you can reach still show",mod::nowMs());}
 #elif defined(MOD_FAKE_NETWORK)
             zipApi=fakeZips.api();
 #else
@@ -843,7 +844,7 @@ namespace mod_runtime {
 #ifdef MOD_FAKE_NETWORK
             levelApi.raise=[this](uint64_t object,uint32_t level){return fakeZips.raise(object,level)?std::string("raised"):std::string("missing");};
 #else
-            try{levelApi=mod::roads::nativeLevels(*sampler);}catch(const std::exception& e){note((std::string("ZIPLINES upgrades unavailable: ")+e.what()+"\n").c_str());}
+            try{levelApi=mod::roads::nativeLevels(*sampler);}catch(const std::exception& e){note((std::string("ZIPLINES upgrades unavailable: ")+e.what()+"\n").c_str());health.refuse("group_ziplines","zipline upgrades of other players do not reach you here (the game's level call differs)",mod::nowMs());}
 #endif
         }
         if(levelApi.raise)for(auto& l:zipLevels.step(all)){
@@ -941,7 +942,7 @@ namespace mod_runtime {
             auto at=serverAt();if(!at)return;
 #ifndef MOD_FAKE_NETWORK
             if(!cargoGive||!cargoDelete||!cargoCreate||!cargoManagerSlot){
-                if(!handNoted){handNoted=true;note("HANDOVER unavailable: the game's cargo calls were not found\n");}
+                if(!handNoted){handNoted=true;note("HANDOVER unavailable: the game's cargo calls were not found\n");health.refuse("group_handover","cannot hand cargo over here (the game's cargo calls were not found)",mod::nowMs());}
                 return;}
             handRecords=[this](bool full){
                 uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager)return std::vector<mod::cargo::Record>{};
@@ -1071,7 +1072,7 @@ namespace mod_runtime {
 #ifdef MOD_FAKE_NETWORK
             parkedApi=fakeParkedApi();
 #else
-            try{parkedApi=mod::parked::nativeApi(*sampler);}catch(const std::exception& e){note((std::string("PARKED unavailable: ")+e.what()+"\n").c_str());}
+            try{parkedApi=mod::parked::nativeApi(*sampler);}catch(const std::exception& e){note((std::string("PARKED unavailable: ")+e.what()+"\n").c_str());health.refuse("parked_vehicles","a vehicle you leave is not offered to the others here (the game's vehicle calls differ)",mod::nowMs());}
 #endif
         }
         if(!parkedApi)return;
@@ -1126,7 +1127,7 @@ namespace mod_runtime {
 #ifdef MOD_FAKE_NETWORK
                 return fakeVehicleApi();
 #else
-                try{return mod::ride::nativeApi(*sampler);}catch(const std::exception& e){note((std::string("VEHICLES pool unavailable: ")+e.what()+"\n").c_str());return std::nullopt;}
+                try{return mod::ride::nativeApi(*sampler);}catch(const std::exception& e){note((std::string("VEHICLES pool unavailable: ")+e.what()+"\n").c_str());health.refuse("others_vehicles","other players' vehicles are not shown here (the game's vehicle code differs)",mod::nowMs());return std::nullopt;}
 #endif
             },[this](const std::string& row){note(row.c_str());});
             note("VEHICLES on: other players' trucks and bikes are shown here\n");}
@@ -1155,7 +1156,7 @@ namespace mod_runtime {
         if(!config.vehiclePush||!localVehicle.riding||!localVehicle.entity||localVehicle.at+1500<=now)return;
         mod::ride::Transform own;own.position=localVehicle.position;own.rotation=localVehicle.rotation;
         auto m=mod::othervehicles::push(vs,own,localVehicle.kind);if(!m)return;
-        if(!placeVehicleTried){placeVehicleTried=true;placeVehicle=vehiclePlacer();if(!placeVehicle)note("VEHICLES push unavailable: the game's entity placement differs\n");}
+        if(!placeVehicleTried){placeVehicleTried=true;placeVehicle=vehiclePlacer();if(!placeVehicle){note("VEHICLES push unavailable: the game's entity placement differs\n");health.refuse("vehicle_push","other players' vehicles are not solid here (the game's entity placement differs)",mod::nowMs());}}
         if(!placeVehicle)return;
         auto t=own;t.position[0]+=(*m)[0];t.position[1]+=(*m)[1];
         if(placeVehicle(localVehicle.entity,t)){++rideCount.pushes;localVehicle.position=t.position;
@@ -1187,7 +1188,7 @@ namespace mod_runtime {
         if(!localVehicle.riding||!localVehicle.entity||!sampler)return false;
 #ifdef _WIN32
         static const uint8_t want[14]={0x40,0x55,0x56,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xfa,0x48,0x8b,0xf1};uint8_t got[14]{};
-        if(!sampler->read(sampler->base+0x265a260,got,14)||std::memcmp(got,want,14)){note("TOW unavailable: the link routine differs\n");return true;}
+        if(!sampler->read(sampler->base+0x265a260,got,14)||std::memcmp(got,want,14)){note("TOW unavailable: the link routine differs\n");health.refuse("others_carts","other players' carriers are not towed here (the game's link routine differs)",mod::nowMs());return true;}
         auto shown=otherCartIds();for(auto id:cartDisplay.ids())shown.insert(id);
         const mod::carts::Cart* best=nullptr;double bestD=TowReach;auto all=mod::carts::read(*sampler,sampler->base);const auto& v=localVehicle.position;
         for(auto& c:all){if(!c.entity||shown.count(c.id))continue;double d=std::hypot(c.position[0]-v[0],c.position[1]-v[1],c.position[2]-v[2]);if(d<=bestD){bestD=d;best=&c;}}
@@ -1256,7 +1257,7 @@ namespace mod_runtime {
 #else
             passengerApi=fakePassengerApi();rideTeleport=[](uint64_t,const mod::puppet::Transform&){};   // the fake world's (movePorter)
 #endif
-            if(config.riderPose&&!passengerApi.seated)note("PASSENGER rider pose unavailable: the game's riding setters differ\n");
+            if(config.riderPose&&!passengerApi.seated){note("PASSENGER rider pose unavailable: the game's riding setters differ\n");health.refuse("rider_pose","riders are not shown seated here (the game's riding setters differ); they still ride along",mod::nowMs());}
         }
 #ifdef MOD_FAKE_NETWORK
         fakeMoverStep();
@@ -1344,7 +1345,7 @@ namespace mod_runtime {
             offerTried=true;
 #ifdef _WIN32
             try{offerAsk=mod::offer_strand::nativeAsk(*sampler);note("OFFER the game's upload call and re-create queue are this build's\n");}
-            catch(const std::exception& e){note((std::string("OFFER unavailable: ")+e.what()+"\n").c_str());}
+            catch(const std::exception& e){note((std::string("OFFER unavailable: ")+e.what()+"\n").c_str());health.refuse("offer_strand","your save cannot be offered to the group here (the game's upload call differs)",mod::nowMs());}
 #else
             note("OFFER unavailable: the game's upload call is Windows only\n");
 #endif

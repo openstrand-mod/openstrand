@@ -45,6 +45,7 @@ class Health {
 public:
     void setKeyName(const std::string& name);                              // the key the notices name (F5)
     void ask(const std::string& key,bool asked,uint64_t now);              // from the config; false: off
+    void refuse(const std::string& key,const std::string& why,uint64_t now);       // unavailable, and the feature counts as asked for: its start-up turned the config switch off itself
     void unavailable(const std::string& key,const std::string& why,uint64_t now);   // refused to start; same reason again changes nothing
     void available(const std::string& key,uint64_t now);                   // the refusal is gone
     void waiting(const std::string& key,const std::string& why,uint64_t now);       // "" clears
@@ -55,7 +56,7 @@ public:
     std::vector<std::string> takeNotices();                                // notices due since the last call, each once
     std::string json(uint64_t now);                                        // {"problems":N,"features":{"key":{...}}}
 private:
-    struct Slot {bool asked=false;std::string unavailableWhy,waitingWhy,now;std::vector<uint64_t> failed;std::string failKind;
+    struct Slot {bool asked=false,refused=false;std::string unavailableWhy,waitingWhy,now;std::vector<uint64_t> failed;std::string failKind;
                  State state=State::Off;std::string reasonId,reason;uint64_t since=0;bool seen=false;};
     Slot& slot(const std::string& key);
     void evaluate(uint64_t now);
@@ -69,7 +70,12 @@ private:
 enum class Tone {White,Yellow,Heading};
 struct Row {std::string text;Tone tone=Tone::White;};
 struct Page {std::string title;std::vector<Row> rows;};
-struct Summary {std::string version,server,mode;};   // "OpenStrand 0.3.5 (build ab12)", "name, ping, players" or "" (none), "shared story"
+// What the Summary page says of the server: configured (a group server is named in the config), online (the link to it is up), its kind
+// ("Tailscale address", "local network", "internet address"; addressKind), this game's round trip (-1: not known), the players online and
+// how many of them are near (-1: not known; the roster's own count).
+struct ServerFacts {bool configured=false,online=false;std::string kind;int pingMs=-1,players=-1,near=-1;};
+std::string addressKind(const std::string& url);
+struct Summary {std::string version;ServerFacts server;std::string mode;};   // "OpenStrand (build ab12)", ..., "shared story"
 size_t problemCount(const std::vector<Entry>& entries);   // unavailable and failing
 // Summary (1 page), Problems (at least 1: "No problems."), On in this game (at least 1), titles numbered "(2/3)" when a section has several.
 std::vector<Page> pages(const std::vector<Entry>& entries,const Summary& summary);

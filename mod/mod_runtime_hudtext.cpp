@@ -176,8 +176,11 @@ void Runtime::tickStatusScreen(uint64_t now,const mod::storypanel::Facts& f){
             statusPagesAt=now;refreshed=true;
             mod::modstatus::Summary s;
             {char b[16];std::snprintf(b,sizeof b,"%02x%02x%02x%02x",ds::ModBuild[0],ds::ModBuild[1],ds::ModBuild[2],ds::ModBuild[3]);s.version=std::string("OpenStrand (build ")+b+")";}
-            s.server=config.onlineServer.empty()?"":(crowd&&crowd->client().online()?"connected":"not connected");
-            s.mode=!config.peer.empty()?"two-player lobby":config.onlineServer.empty()?"solo":"group play";
+            {auto& v=s.server;v.configured=!config.onlineServer.empty();v.kind=mod::modstatus::addressKind(config.onlineServer);
+             v.online=v.configured&&crowd&&crowd->client().online();
+             if(v.online&&crowd->client().rttMs()>=0)v.pingMs=int(std::lround(crowd->client().rttMs()));
+             v.players=statusPlayers;v.near=statusNear;}
+            s.mode=!config.peer.empty()?"two-player lobby":config.onlineServer.empty()?"solo":config.shareStoryCases?"shared story":"side by side";
             statusPages=mod::modstatus::pages(health.entries(now),s);}}
     const auto next=mod::modstatus::step(statusScreen,{pressed,escape,mod::modstatus::allowedNow(f.inWorld,f.cutscene,f.loading,f.paused,f.photoMode)},statusPages.size());
     const bool changed=next.open!=statusScreen.open||next.page!=statusScreen.page||(next.open&&refreshed);

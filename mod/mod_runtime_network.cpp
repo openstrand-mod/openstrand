@@ -182,7 +182,7 @@ namespace mod_runtime {
                         api.conditionAt=[reader](const std::array<double,3>& at)->std::optional<float>{
                             auto o=reader->read(at);if(!o.weatherAvailable||!std::isfinite(o.rainFromMap))return std::nullopt;return o.rainFromMap;};
                         weatherShare=std::make_unique<mod::weather::Share>(std::move(api),[this](const std::string& row){note(row.c_str());});}
-                    catch(const std::exception& e){note((std::string("WEATHER unavailable: ")+e.what()+"\n").c_str());}
+                    catch(const std::exception& e){note((std::string("WEATHER unavailable: ")+e.what()+"\n").c_str());health.refuse("share_environment","the host's weather is not shown here (the game's weather call differs)",mod::nowMs());}
                 }
 #endif
             }

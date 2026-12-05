@@ -72,7 +72,7 @@ namespace mod_runtime {
                 replayWatch=true;
                 log("ROOMLOAD asked: the game's own load of "+name+" (the pause menu's request 0x3668f00); a loading screen follows only if the game takes it; after: "
                     +storyState(mod::story::readSaveState(*sampler,sampler->base))+"\n");}
-            catch(const std::exception& e){log(std::string("ROOMLOAD unavailable: ")+e.what()+"\n");}
+            catch(const std::exception& e){log(std::string("ROOMLOAD unavailable: ")+e.what()+"\n");health.refuse("group_replays","Boss Battle replays cannot be started together here (the game's room calls differ)",mod::nowMs());}
             return;}
         try{auto c=roomExitContext(gameContext);
             std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);

@@ -27,11 +27,11 @@ namespace mod_runtime {
     bool Runtime::wbtApi(){
         if(wbtNativeTried)return wbtNative.has_value();
         wbtNativeTried=true;
-        try{wbtNative=bp::native(*sampler);}catch(const std::exception& e){note((std::string("WORLDBT unavailable: ")+e.what()+"\n").c_str());return false;}
+        try{wbtNative=bp::native(*sampler);}catch(const std::exception& e){note((std::string("WORLDBT unavailable: ")+e.what()+"\n").c_str());health.refuse("group_gazer_authority","gazers do not react to every Sam here (the game's gazer calls differ); each game's own gazers act",mod::nowMs());return false;}
         if(!wbtNative->unavailable.empty()||!wbtNative->sleep||!wbtNative->wake||!wbtNative->setEntity||!wbtNative->setActor||!wbtNative->pauseInstall||!wbtNative->pauseSet){
-            note(("WORLDBT unavailable: "+(wbtNative->unavailable.empty()?std::string("a native call is missing"):wbtNative->unavailable)+"\n").c_str());wbtNative.reset();return false;}
+            note(("WORLDBT unavailable: "+(wbtNative->unavailable.empty()?std::string("a native call is missing"):wbtNative->unavailable)+"\n").c_str());health.refuse("group_gazer_authority","gazers do not react to every Sam here (the game's gazer calls differ); each game's own gazers act",mod::nowMs());wbtNative.reset();return false;}
         // The suppression levers are pinned by bytes (btprobe.h "Pause"): without them no gazer is put to sleep, every one stays native.
-        if(const auto why=wbtNative->pauseInstall();!why.empty()){note(("WORLDBT unavailable: the knowledge wrap is refused ("+why+"): gazers stay native\n").c_str());wbtNative.reset();return false;}
+        if(const auto why=wbtNative->pauseInstall();!why.empty()){note(("WORLDBT unavailable: the knowledge wrap is refused ("+why+"): gazers stay native\n").c_str());health.refuse("group_gazer_authority","gazers do not react to every Sam here (the game's gazer calls differ); each game's own gazers act",mod::nowMs());wbtNative.reset();return false;}
         return true;}
     // The knowledge components whose update is skipped: those of the slept puppets, nothing else.
     void Runtime::wbtSuppress(){

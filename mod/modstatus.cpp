@@ -17,6 +17,50 @@ const std::vector<Feature>& registry(){
         {"case_markers","case_ledger","Story","Case markers"},
         {"story_panel","","Story","Story panel"},
         {"status_screen","","Status","Status screen"},
+        {"online_server","","Server","Link to the group server"},
+        {"server_world","online_server","Server","This server's structures"},
+        {"offer_strand","online_server","Server","Offering your save to the group"},
+        {"group_roster","","Players","Player list"},
+        {"gestures","","Players","Gestures"},
+        {"group_pings","","Players","Pings and likes"},
+        {"group_signals","","Players","Signals of players near"},
+        {"group_shout","group_signals","Players","Shouts"},
+        {"group_rescue","","Players","Blood for a player who is down"},
+        {"group_pull_free","","Players","Help a caught player struggle free"},
+        {"group_carry","","Players","Carry a player who is down"},
+        {"group_scan","","Players","Share Odradek scans"},
+        {"spectate","","Players","Watch other players' deliveries"},
+        {"partner_tag","","Players","Names above other players"},
+        {"chat","online_server","Players","Text chat"},
+        {"travel","online_server","Players","Travel through the server page"},
+        {"player_map","online_server","Map","Other players on the map"},
+        {"player_hud","player_map","Map","Other players as HUD markers"},
+        {"group_markers","online_server","Map","Share map pins"},
+        {"group_handover","","Cargo","Hand cargo over"},
+        {"group_load","group_handover","Cargo","Load cargo onto a friend's vehicle"},
+        {"parked_vehicles","","World","Vehicles left for the others"},
+        {"others_vehicles","","World","Other players' vehicles"},
+        {"vehicle_push","","World","Solid vehicles"},
+        {"rider_pose","","World","Seated riders"},
+        {"others_carts","","World","Other players' carriers"},
+        {"build_received","","World","Other players' structures"},
+        {"build_social","","World","Likes on structures"},
+        {"group_materials","","World","Materials and repairs together"},
+        {"group_signs","","World","Signs at once"},
+        {"group_ziplines","","World","Ziplines across players"},
+        {"group_roads","","World","Roads and structure levels together"},
+        {"group_footpaths","","World","Footpaths walked together"},
+        {"group_wear","","World","Timefall wear in step"},
+        {"group_voidouts","","World","Share voidout craters"},
+        {"share_environment","","World","The host's weather"},
+        {"group_orders","","World","Standard orders taken together"},
+        {"group_replays","","World","Boss Battle replays together"},
+        {"cutscene_skip","","Story","Skipping cutscenes together"},
+        {"story_dialogs","","Story","Questions as dialogs"},
+        {"share_enemies","","Enemies","Enemies killed for everyone"},
+        {"group_bosses","","Enemies","Story bosses together"},
+        {"host_fights","","Enemies","Fights together"},
+        {"group_gazer_authority","","Enemies","Gazers react to every Sam"},
         {"share_world_cargo","case_ledger","Cargo","Shared lost cargo"},
         {"world_cargo_veto","share_world_cargo","Cargo","Lost cargo made once"},
         {"mule_cargo","case_ledger","Cargo","MULE loot"},
@@ -53,6 +97,17 @@ std::string notice(std::set<std::string>& told,const std::string& key,const std:
     (void)told;
 #endif
     return "OpenStrand: "+title+" not working fully"+(keyName.empty()?std::string(" - see the log"):" - "+keyName+" for details");}
+std::string addressKind(const std::string& url){
+    size_t at=url.find("://");at=at==std::string::npos?0:at+3;
+    size_t end=url.find_first_of(":/",at);std::string host=url.substr(at,end==std::string::npos?std::string::npos:end-at);
+    auto num=[&](const std::string& s,size_t& i)->int{int n=-1;size_t j=i;while(j<s.size()&&s[j]>='0'&&s[j]<='9'){n=(n<0?0:n)*10+(s[j]-'0');if(n>999)return -1;++j;}if(j==i)return -1;i=j;return n;};
+    int o[4]{};size_t i=0;bool ip=true;
+    for(int k=0;k<4&&ip;++k){o[k]=num(host,i);if(o[k]<0||o[k]>255)ip=false;else if(k<3){if(i>=host.size()||host[i]!='.')ip=false;else ++i;}}
+    if(ip&&i!=host.size())ip=false;
+    if(!ip)return host.empty()?"":"internet address";
+    if(o[0]==100&&o[1]>=64&&o[1]<=127)return "Tailscale address";
+    if(o[0]==127||o[0]==10||(o[0]==192&&o[1]==168)||(o[0]==172&&o[1]>=16&&o[1]<=31))return "local network";
+    return "internet address";}
 std::string keyLabel(unsigned vk){
     if(!vk)return "";
     if(vk>=0x70&&vk<=0x87)return "F"+std::to_string(vk-0x6f);
@@ -98,9 +153,13 @@ void Health::evaluate(uint64_t now){
         const bool parentNeeded=parentWaits;
 #endif
 #ifdef MUTANT_MODSTATUS_OFF_LAST
-        const bool off=!s.asked&&s.unavailableWhy.empty();
+        const bool off=!s.asked&&!s.refused&&s.unavailableWhy.empty();
 #else
+#ifdef MUTANT_MODSTATUS_REFUSE_OFF
         const bool off=!s.asked;
+#else
+        const bool off=!s.asked&&!s.refused;
+#endif
 #endif
 #ifdef MUTANT_MODSTATUS_FAILING_ONE
         const size_t failingAt=1;
@@ -142,7 +201,8 @@ void Health::evaluate(uint64_t now){
 }
 void Health::ask(const std::string& key,bool asked,uint64_t now){std::lock_guard<std::mutex> g(lock);slot(key).asked=asked;evaluate(now);}
 void Health::unavailable(const std::string& key,const std::string& why,uint64_t now){std::lock_guard<std::mutex> g(lock);slot(key).unavailableWhy=why;evaluate(now);}
-void Health::available(const std::string& key,uint64_t now){std::lock_guard<std::mutex> g(lock);slot(key).unavailableWhy.clear();evaluate(now);}
+void Health::available(const std::string& key,uint64_t now){std::lock_guard<std::mutex> g(lock);auto& s=slot(key);s.unavailableWhy.clear();s.refused=false;evaluate(now);}
+void Health::refuse(const std::string& key,const std::string& why,uint64_t now){std::lock_guard<std::mutex> g(lock);auto& s=slot(key);s.unavailableWhy=why;s.refused=true;evaluate(now);}
 void Health::waiting(const std::string& key,const std::string& why,uint64_t now){std::lock_guard<std::mutex> g(lock);slot(key).waitingWhy=why;evaluate(now);}
 void Health::fail(const std::string& key,const std::string& what,uint64_t now){
     std::lock_guard<std::mutex> g(lock);auto& s=slot(key);s.failKind=what;s.failed.push_back(now);
@@ -207,7 +267,17 @@ std::vector<Page> pages(const std::vector<Entry>& entries,const Summary& summary
     const size_t problems=problemCount(entries);
     {Page p;p.title="OpenStrand";
      p.rows.push_back({summary.version.empty()?"OpenStrand":summary.version,Tone::White});
-     p.rows.push_back({"Server: "+(summary.server.empty()?std::string("none"):summary.server),Tone::White});
+     {const ServerFacts& v=summary.server;
+      if(!v.configured)p.rows.push_back({"Server: none",Tone::White});
+      else if(!v.online)p.rows.push_back({"Server: "+(v.kind.empty()?std::string("group server"):v.kind)+", not connected",Tone::Yellow});
+      else{std::string t="Server: "+(v.kind.empty()?std::string("group server"):v.kind);
+#ifndef MUTANT_MODSTATUS_PING_ALWAYS
+           if(v.pingMs>=0)t+=", ping "+std::to_string(v.pingMs)+" ms";
+#else
+           t+=", ping "+std::to_string(v.pingMs)+" ms";
+#endif
+           p.rows.push_back({t,Tone::White});
+           if(v.players>=0){std::string q="Players: "+std::to_string(v.players)+" online";if(v.near>=0)q+=", "+std::to_string(v.near)+" near";p.rows.push_back({q,Tone::White});}}}
      p.rows.push_back({"Mode: "+(summary.mode.empty()?std::string("not in group play"):summary.mode),Tone::White});
      if(problems)p.rows.push_back({std::to_string(problems)+(problems==1?" problem":" problems")+": see the next page",Tone::Yellow});
      else p.rows.push_back({"No problems.",Tone::White});

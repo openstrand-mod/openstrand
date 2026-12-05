@@ -10,7 +10,7 @@ namespace mod_runtime {
         // The native signature scan reads the image; do it once beside the game, never while confirming a move.
         if(!travelNativeTried){auto* sp=&*sampler;if(travelNativeJob.ready([sp]{return mod::join::nativeTeleport(*sp);})){
             travelNativeTried=true;try{travelTeleport=travelNativeJob.job.get();}
-            catch(const std::exception& e){note((std::string("TRAVEL unavailable: ")+e.what()+"\n").c_str());}}}
+            catch(const std::exception& e){note((std::string("TRAVEL unavailable: ")+e.what()+"\n").c_str());health.refuse("travel","travel through the server page does not work here (the game's move call differs)",mod::nowMs());}}}
 #endif
         if(travelMover){auto line=travelMover->tick(now);if(!line.empty()){note(("TRAVEL "+line).c_str());chatLines.emplace_back(travelMover->stage()==mod::join::Mover::Stage::Done?u"Travel complete.":u"Travel landing check failed. See the co-op log.");}}
         if(travelMenu)if(auto id=travelMenu->tick(inWorldNow(),now)){
@@ -47,7 +47,7 @@ namespace mod_runtime {
                             api.teleport=travelTeleport;travelMover=std::make_unique<mod::join::Mover>(std::move(api));
                             note(("TRAVEL "+travelMover->start(*plan,now)).c_str());
                             if(travelMover->stage()!=mod::join::Mover::Stage::Settling)chatLines.emplace_back(u"Travel could not move this porter.");
-                        }catch(const std::exception& e){note((std::string("TRAVEL unavailable: ")+e.what()+"\n").c_str());chatLines.emplace_back(u"Travel is unavailable on this game build.");}
+                        }catch(const std::exception& e){note((std::string("TRAVEL unavailable: ")+e.what()+"\n").c_str());health.refuse("travel","travel through the server page does not work here (the game's move call differs)",mod::nowMs());chatLines.emplace_back(u"Travel is unavailable on this game build.");}
 #else
                         chatLines.emplace_back(u"Travel native move unavailable in this build.");
 #endif
@@ -76,13 +76,13 @@ namespace mod_runtime {
             if(chatHudTried)return;
             auto* sp=&*sampler;if(!chatHudJob.ready([sp]{return mod::help::nativeApi(*sp);}))return;
             chatHudTried=true;
-            try{chatHud=chatHudJob.job.get();}catch(const std::exception& e){note((std::string("CHAT unavailable: ")+e.what()+"\n").c_str());return;}
+            try{chatHud=chatHudJob.job.get();}catch(const std::exception& e){note((std::string("CHAT unavailable: ")+e.what()+"\n").c_str());health.refuse("chat","text chat is not drawn here (the game's HUD differs); the quick chat wheel needs it too",mod::nowMs());return;}
 #else
             mod::help::Api a;a.show=[this](const std::u16string&,const std::u16string& text,const mod::help::Place&){fakeTelop=text;return true;};a.hide=[this]{fakeTelop.clear();};chatHud=a;
 #endif
         }
         if(!chatLink){
-            auto at=serverAt();if(!at){note("CHAT unavailable: no server address\n");config.chat=false;return;}
+            auto at=serverAt();if(!at){note("CHAT unavailable: no server address\n");health.refuse("chat","text chat is not drawn here (the game's HUD differs); the quick chat wheel needs it too",mod::nowMs());config.chat=false;return;}
             const std::string target=at->base+"/coop/chat",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
             chatLink=std::make_unique<mod::chat::Link>(
                 [=](const std::string& since){auto r=mod::strand::get(address,port,target+(since.empty()?std::string():"?since="+since),token,mod::strand::ConnectMs);return mod::chat::Result{r.status,r.body};},
@@ -185,7 +185,7 @@ namespace mod_runtime {
             auto* sp=&*sampler;if(!spectateCamJob.ready([sp]{return mod::spectate::nativeApi(*sp);}))return;
             spectateCamTried=true;
             try{spectateCamApi=spectateCamJob.job.get();note("SPECTATE camera API ready\n");}
-            catch(const std::exception& e){note((std::string("SPECTATE unavailable: ")+e.what()+"\n").c_str());return;}
+            catch(const std::exception& e){note((std::string("SPECTATE unavailable: ")+e.what()+"\n").c_str());health.refuse("spectate","cannot watch a friend's delivery here (the game's camera calls differ)",mod::nowMs());return;}
 #else
             mod::spectate::CameraApi api;
             auto* sp=&*sampler;const uint64_t vt=fake->base+0xff00;
@@ -291,13 +291,13 @@ namespace mod_runtime {
         mapBoard=&board;
         if(!mapHooked&&inWorldNow()){mapHooked=true;
 #ifndef MOD_FAKE_NETWORK
-            try{mod::mapicons::install(*sampler,board);note("MAP on\n");}catch(const std::exception& e){note((std::string("MAP unavailable: ")+e.what()+"\n").c_str());config.playerMap=false;return;}
+            try{mod::mapicons::install(*sampler,board);note("MAP on\n");}catch(const std::exception& e){note((std::string("MAP unavailable: ")+e.what()+"\n").c_str());health.refuse("player_map","the other players are not on your map here (the game's map differs); markers on the HUD still work",mod::nowMs());config.playerMap=false;return;}
 #else
             note("MAP on\n");
 #endif
         }
         if(!mapLink){
-            auto at=serverAt();if(!at){note("MAP unavailable: no server address\n");config.playerMap=false;return;}
+            auto at=serverAt();if(!at){note("MAP unavailable: no server address\n");health.refuse("player_map","the other players are not on your map here (the game's map differs); markers on the HUD still work",mod::nowMs());config.playerMap=false;return;}
             const std::string target=at->base+"/coop/map",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
             auto where=mapWhere;
             mapLink=std::make_unique<mod::mapicons::Link>([=]{std::string q;
@@ -337,7 +337,7 @@ namespace mod_runtime {
         if(!hudHooked&&inWorldNow()){hudHooked=true;
 #ifndef MOD_FAKE_NETWORK
             try{mod::hudmarkers::attach(pingBoard());if(help)mod::hudmarkers::attachHelp(helpBoard());mod::hudmarkers::install(*sampler,board);note("HUD markers on\n");}
-            catch(const std::exception& e){note((std::string("HUD markers unavailable: ")+e.what()+"\n").c_str());hudFailed=true;return;}
+            catch(const std::exception& e){note((std::string("HUD markers unavailable: ")+e.what()+"\n").c_str());health.refuse("player_hud","far players are not marked on your HUD here (the game's HUD differs); the map still shows them",mod::nowMs());hudFailed=true;return;}
 #else
             note("HUD markers on\n");
 #endif
@@ -384,13 +384,13 @@ namespace mod_runtime {
 #ifndef MOD_FAKE_NETWORK
             if(!mod::mapicons::installed()){
                 static mod::mapicons::Board none;   // no players: player_map is off
-                try{mod::mapicons::install(*sampler,none);}catch(const std::exception& e){note((std::string("PINS unavailable: ")+e.what()+"\n").c_str());config.groupMarkers=false;return;}}
+                try{mod::mapicons::install(*sampler,none);}catch(const std::exception& e){note((std::string("PINS unavailable: ")+e.what()+"\n").c_str());health.refuse("group_markers","your friends' map pins are not shown here (the game's map differs)",mod::nowMs());config.groupMarkers=false;return;}}
 #endif
             mod::mapicons::attach(pinsBoard(),mod::groupmarkers::DefaultKind);pinsHooked=true;
             note("PINS on: the others' map markers on this map, this player's said to the server\n");
         }
         if(!pinsLink){
-            auto at=serverAt();if(!at){note("PINS unavailable: no server address\n");config.groupMarkers=false;return;}
+            auto at=serverAt();if(!at){note("PINS unavailable: no server address\n");health.refuse("group_markers","your friends' map pins are not shown here (the game's map differs)",mod::nowMs());config.groupMarkers=false;return;}
             const std::string target=at->base+"/coop/pins",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;auto where=pinsWhere;
             pinsLink=std::make_unique<mod::groupmarkers::Link>(
                 [=]{std::string q;
@@ -599,7 +599,7 @@ namespace mod_runtime {
         if(!nameTags&&!tagTried){auto* sp=&*sampler;if(!tagJob.ready([sp]{return mod::nametag::nativeApi(*sp);}))return;
             tagTried=true;
             try{makeTags(tagJob.job.get());}
-            catch(const std::exception& e){note((std::string("TAG unavailable: ")+e.what()+"\n").c_str());}}
+            catch(const std::exception& e){note((std::string("TAG unavailable: ")+e.what()+"\n").c_str());health.refuse("partner_tag","no names above other players here (the game's name tag code differs)",mod::nowMs());}}
 #else
         // The fake world's HUD: the records the mod registered, by handle.
         if(!nameTags){mod::nametag::Api api;
@@ -796,7 +796,7 @@ namespace mod_runtime {
         // Upgrades: a structure that rose a level here (this porter's, or the partner's copy) goes to the partner;
         // what the partner reports is raised here once the structure stands, with the game's own routine for
         // materials from other players.
-        if(!levelTried){levelTried=true;try{levelApi=mod::roads::nativeLevels(*sampler);}catch(const std::exception& e){note((std::string("STRUCT upgrades unavailable: ")+e.what()+"\n").c_str());}}
+        if(!levelTried){levelTried=true;try{levelApi=mod::roads::nativeLevels(*sampler);}catch(const std::exception& e){note((std::string("STRUCT upgrades unavailable: ")+e.what()+"\n").c_str());health.refuse("group_roads","structure levels others reached do not reach you here (the game's level call differs)",mod::nowMs());}}
         if(levelApi.raise){
             std::vector<mod::structures::LevelSync::Level> seen;std::map<uint64_t,const mod::structures::Record*> byRef;
             for(auto& r:records){
@@ -1113,7 +1113,7 @@ namespace mod_runtime {
     }
     void Runtime::tickOrders(uint64_t now) {
         if(!core||!sampler||!config.shareOrders){orderIn.clear();return;}
-        if(!orderTried){orderTried=true;try{orderRequest=mod::orders::nativeRequest(*sampler);}catch(const std::exception& e){note((std::string("ORDER unavailable: ")+e.what()+"\n").c_str());}}
+        if(!orderTried){orderTried=true;try{orderRequest=mod::orders::nativeRequest(*sampler);}catch(const std::exception& e){note((std::string("ORDER unavailable: ")+e.what()+"\n").c_str());health.refuse("group_orders","standard orders cannot be taken together here (the game's order call differs)",mod::nowMs());}}
         bool linked=core->connected()&&partnerMode();
         if(!linked&&orderLinked)orderSync.reset();   // the next partner is told what is under way
         orderLinked=linked;
@@ -1166,7 +1166,7 @@ namespace mod_runtime {
     }
     void Runtime::tickRoads(uint64_t now) {
         if(!core||!sampler||!config.shareRoads){roadIn.clear();return;}
-        if(!roadTried){roadTried=true;try{roadApi=mod::roads::nativeApi(*sampler);}catch(const std::exception& e){note((std::string("ROAD unavailable: ")+e.what()+"\n").c_str());}}
+        if(!roadTried){roadTried=true;try{roadApi=mod::roads::nativeApi(*sampler);}catch(const std::exception& e){note((std::string("ROAD unavailable: ")+e.what()+"\n").c_str());health.refuse("group_roads","roads others built do not count in your game here (the game's road calls differ)",mod::nowMs());}}
         // Another world (a save loaded): the pavers' numbers jump; learn them again once it has settled.
         auto anchor=anchorNow();
         if(anchor.entity!=roadPorter){roadPorter=anchor.entity;roadSync.forget();roadSettled=now+mod::activeTimers().roadSettleMs;roadTell=true;}
@@ -1229,7 +1229,7 @@ namespace mod_runtime {
     }
     void Runtime::tickBts(uint64_t now) {
         if(!core||!sampler||!config.shareEnemies){btIn.clear();return;}
-        if(!btTried){btTried=true;try{btDestroy=mod::bts::nativeDestroy(*sampler);btHurt=mod::bts::nativeHurt(*sampler);btCatcher=mod::bts::nativeCatcher(*sampler);}catch(const std::exception& e){note((std::string("BT unavailable: ")+e.what()+"\n").c_str());}}
+        if(!btTried){btTried=true;try{btDestroy=mod::bts::nativeDestroy(*sampler);btHurt=mod::bts::nativeHurt(*sampler);btCatcher=mod::bts::nativeCatcher(*sampler);}catch(const std::exception& e){note((std::string("BT unavailable: ")+e.what()+"\n").c_str());health.refuse("share_enemies","BTs the others beat or hurt do not change in your game here (the game's BT calls differ)",mod::nowMs());}}
         if(!btDestroy||!btCatcher||(btIn.empty()&&now-btReadAt<500))return;
         btReadAt=now;
         auto anchor=anchorNow();std::array<double,3> at{};bool here=anchor.entity&&anchor.pose.available;
@@ -1300,7 +1300,7 @@ namespace mod_runtime {
             api=fakeBts.api();
 #else
             try{api.command=mod::bts::nativeCatcher(*sampler);api.hurt=mod::bts::nativeHurt(*sampler);api.destroy=mod::bts::nativeDestroy(*sampler);}
-            catch(const std::exception& e){if(!fightsTold){fightsTold=true;note((std::string("FIGHT unavailable: ")+e.what()+"\n").c_str());}return;}
+            catch(const std::exception& e){if(!fightsTold){fightsTold=true;note((std::string("FIGHT unavailable: ")+e.what()+"\n").c_str());health.refuse("host_fights","fights cannot be shared here (the game's fight calls differ)",mod::nowMs());}return;}
             // A shown copy sent back: the catcher command 1, and the cleared sphere it adds taken out again by the
             // keep-clear window of catcherat_end 101 (tickSpawners), so the visitor's world keeps no cleared area.
             api.sendBack=[this,command=api.command]{
@@ -1344,7 +1344,7 @@ namespace mod_runtime {
 #else
             try{
                 api.hurt=mod::storyboss::nativeHurt(*sampler);
-            }catch(const std::exception& e){if(!storyBossTold){storyBossTold=true;note((std::string("STORYBOSS unavailable: ")+e.what()+"\n").c_str());}return;}
+            }catch(const std::exception& e){if(!storyBossTold){storyBossTold=true;note((std::string("STORYBOSS unavailable: ")+e.what()+"\n").c_str());health.refuse("group_bosses","story bosses cannot be fought together here (the game's boss calls differ); each of you fights alone",mod::nowMs());}return;}
 #endif
             mod::storyboss::Settings settings;settings.replays=config.groupBossReplays;
             settings.higgs=config.groupBossHiggs;settings.cliff=config.groupBossCliff;
@@ -1380,8 +1380,8 @@ namespace mod_runtime {
     }
     void Runtime::tickEnemies(uint64_t now) {
         if(!core||!sampler||!config.shareEnemies){enemyIn.clear();return;}
-        if(!enemyTried){try{campAlert=mod::enemies::nativeAlert(*sampler);}catch(const std::exception& e){note((std::string("ENEMY camp alert call unavailable: ")+e.what()+"\n").c_str());}}
-        if(!enemyTried){enemyTried=true;try{enemyDefeat=mod::enemies::nativeDefeat(*sampler);}catch(const std::exception& e){note((std::string("ENEMY unavailable: ")+e.what()+"\n").c_str());}}
+        if(!enemyTried){try{campAlert=mod::enemies::nativeAlert(*sampler);}catch(const std::exception& e){note((std::string("ENEMY camp alert call unavailable: ")+e.what()+"\n").c_str());health.refuse("share_enemies","camps the others alarm do not react in your game here (the game's alert call differs)",mod::nowMs());}}
+        if(!enemyTried){enemyTried=true;try{enemyDefeat=mod::enemies::nativeDefeat(*sampler);}catch(const std::exception& e){note((std::string("ENEMY unavailable: ")+e.what()+"\n").c_str());health.refuse("share_enemies","enemies the others defeat do not change in your game here (the game's enemy calls differ)",mod::nowMs());}}
         if(!enemyDefeat||(enemyIn.empty()&&now-enemyReadAt<500))return;
         enemyReadAt=now;
         auto t0=mod::nowUs();auto mules=mod::enemies::readMules(*sampler,sampler->base);
@@ -1437,7 +1437,7 @@ namespace mod_runtime {
         if(!config.groupRoads||!sampler||now<groupRoadAt+mod::activeTimers().groupRoadsStepMs)return;
         groupRoadAt=now;
         if(!cache.available||cache.gated||inEvent)return;
-        if(!roadTried){roadTried=true;try{roadApi=mod::roads::nativeApi(*sampler);}catch(const std::exception& e){note((std::string("ROAD unavailable: ")+e.what()+"\n").c_str());}}
+        if(!roadTried){roadTried=true;try{roadApi=mod::roads::nativeApi(*sampler);}catch(const std::exception& e){note((std::string("ROAD unavailable: ")+e.what()+"\n").c_str());health.refuse("group_roads","roads others built do not count in your game here (the game's road calls differ)",mod::nowMs());}}
         if(!roadApi.give||!roadApi.missing)return;
         if(!roadLedgerRead){roadLedgerRead=true;auto p=roadLedgerPath();if(!p.empty()){std::ifstream f(p);std::stringstream b;b<<f.rdbuf();roadLedger=mod::roadshare::Ledger::load(b.str());}}
         auto asked=mod::roadshare::readAsked(*sampler,sampler->base);
@@ -1464,7 +1464,7 @@ namespace mod_runtime {
         auto all=fakeSupply.read();constexpr uint64_t settle=1000;
 #else
         if(!supplyTried){supplyTried=true;try{supplyApi=mod::groupsupply::nativeApi(*sampler);note("SUPPLY on: materials and repairs put into structures are shared through the server\n");}
-            catch(const std::exception& e){note((std::string("SUPPLY unavailable: ")+e.what()+"\n").c_str());}}
+            catch(const std::exception& e){note((std::string("SUPPLY unavailable: ")+e.what()+"\n").c_str());health.refuse("group_materials","materials and repairs of shared structures stay in each game here (the game's supply calls differ)",mod::nowMs());}}
         if(!supplyApi)return;
         if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
         auto all=mod::groupsupply::read(*sampler,sampler->base,imageSize);const uint64_t settle=mod::activeTimers().groupMaterialsSettleMs;
@@ -1495,7 +1495,7 @@ namespace mod_runtime {
             try{auto writable=mod::mulegoal::nativeWritable();auto poke=mod::mulegoal::nativePoke();
                 wearApi=mod::groupwear::nativeApi(*sampler,[writable,poke](uint64_t a,const void* from,size_t n){if(!writable(a,n))return false;poke(a,from,n);return true;});
                 note("WEAR on: the durability of shared structures is kept in step through the server\n");}
-            catch(const std::exception& e){note((std::string("WEAR unavailable: ")+e.what()+"\n").c_str());}}
+            catch(const std::exception& e){note((std::string("WEAR unavailable: ")+e.what()+"\n").c_str());health.refuse("group_wear","timefall wear is not kept in step with the others here (the game's wear calls differ)",mod::nowMs());}}
         if(!wearApi)return;
         if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
         auto all=mod::groupsupply::read(*sampler,sampler->base,imageSize);const uint64_t settle=mod::activeTimers().groupWearSettleMs;
@@ -1522,7 +1522,7 @@ namespace mod_runtime {
         if(!cache.available||cache.gated||inEvent||!footpathRefresh.pending())return;
         const mod::groupfootpaths::Read read=[this](uint64_t a,uint8_t* o,size_t n){return sampler->read(a,o,n);};
         if(!footpathCodeChecked){footpathCodeChecked=true;const auto why=mod::groupfootpaths::checkCode(sampler->base,read);footpathCodeGood=why.empty();
-            if(!footpathCodeGood)note(("FOOTPATH unavailable: "+why+"\n").c_str());}
+            if(!footpathCodeGood){note(("FOOTPATH unavailable: "+why+"\n").c_str());health.refuse("group_footpaths","footpaths other players walked do not reach your game here (the game's code differs)",mod::nowMs());}}
         if(!footpathCodeGood)return;
         std::string why;auto manager=mod::groupfootpaths::readManager(sampler->base,read,why);
         if(!footpathRefresh.due(now,manager&&manager->state==0))return;
@@ -1537,7 +1537,7 @@ namespace mod_runtime {
         if(!any&&now<levelAt+mod::activeTimers().levelsStepMs)return;
         levelAt=now;
         if(!cache.available||cache.gated||inEvent)return;
-        if(!levelTried){levelTried=true;try{levelApi=mod::roads::nativeLevels(*sampler);}catch(const std::exception& e){note((std::string("LEVEL unavailable: ")+e.what()+"\n").c_str());}}
+        if(!levelTried){levelTried=true;try{levelApi=mod::roads::nativeLevels(*sampler);}catch(const std::exception& e){note((std::string("LEVEL unavailable: ")+e.what()+"\n").c_str());health.refuse("group_roads","structure levels others reached do not reach you here (the game's level call differs)",mod::nowMs());}}
         if(!levelApi.raise)return;
         if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
         auto all=mod::own_strand::readStructures(*sampler,sampler->base,imageSize);
@@ -1568,7 +1568,7 @@ namespace mod_runtime {
         auto o=environmentReader->read(here);std::optional<float> c;if(o.weatherAvailable&&std::isfinite(o.rainFromMap))c=o.rainFromMap;
         if(auto s=groupRain.report(now,here,c)){out.push_back({"rain",s->first,s->second});++rainSaid;}
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
-        if(!rainTried){rainTried=true;try{rainApi=mod::weather::nativeApi(*sampler);}catch(const std::exception& e){note((std::string("RAIN unavailable: ")+e.what()+"\n").c_str());}}
+        if(!rainTried){rainTried=true;try{rainApi=mod::weather::nativeApi(*sampler);}catch(const std::exception& e){note((std::string("RAIN unavailable: ")+e.what()+"\n").c_str());health.refuse("share_environment","the host's weather is not shown here (the game's weather call differs)",mod::nowMs());}}
         if(rainApi)for(auto& p:groupRain.apply(now,here))if(rainApi->influence(mod::weather::Mode::Rain,p.at,mod::groupweather::Radius,mod::groupweather::Lifetime,1+unsigned(p.slot)))++rainPlaced;
 #endif
         if(now>=rainNotedAt+30000&&(rainSaid||rainPlaced)){rainNotedAt=now;std::ostringstream x;

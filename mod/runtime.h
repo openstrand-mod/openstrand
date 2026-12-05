@@ -1625,6 +1625,7 @@ struct Runtime final:ds::Transport {
     std::shared_ptr<mod::uiprobe::Native> storyNative;
     // The mod status screen (modstatus.h, config status_screen): a panel on the same HUD tap as the story display, opened by the key.
     std::unique_ptr<mod::hudtext::Panel> statusPanel;mod::modstatus::Screen statusScreen;std::vector<mod::modstatus::Page> statusPages;
+    int statusPlayers=-1,statusNear=-1;   // the roster's count of players online and near (-1: the roster is off)
     bool statusOpen=false,statusShown=false,statusKeyDown=false,statusEscDown=false;uint64_t statusPagesAt=0;
     void tickStatusScreen(uint64_t now,const mod::storypanel::Facts& f);
     void tickStoryPanel(uint64_t now);

@@ -68,7 +68,7 @@ void Runtime::driveStoryDialogs(const std::vector<mod::storydialog::Want>& wants
     if(!storyDialogPort){
         if(wants.empty()||storyDialogsRefused||now<storyDialogsRetry)return;
         std::string why;storyDialogPort=sd::makePort(*sampler,why);
-        if(!storyDialogPort){storyDialogsRefused=true;note(("STORYDIALOG unavailable, the questions stay captions: "+why+"\n").c_str());return;}
+        if(!storyDialogPort){storyDialogsRefused=true;note(("STORYDIALOG unavailable, the questions stay captions: "+why+"\n").c_str());health.refuse("story_dialogs","questions to the group stay short messages here (the game's dialog calls differ)",mod::nowMs());return;}
     }
     // What the game shows: from its own state flags (ui.h); nothing opens over a load, a cutscene, Game Over, a pause or another page.
     namespace ui=mod::ui;

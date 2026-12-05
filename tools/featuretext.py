@@ -35,7 +35,7 @@ def entries(source=SOURCE):
             break
         s = SECTION.match(line)
         if s:
-            group = re.sub(r'\s*\(new\)$', '', s.group(1))
+            group = re.split(r'[:(]', s.group(1))[0].strip()
             continue
         if line.lstrip().startswith('{"'):
             rows += 1

@@ -97,6 +97,19 @@ namespace mod_runtime {
         health.ask("world_cargo_veto",false,now);
 #endif
         health.ask("mule_cargo",config.caseLedger,now);
+        // The rest of the features players use in group play: asked for by the config; their refusals are reported at their sites.
+        {const std::pair<const char*,bool> asked[]={
+            {"online_server",!config.onlineServer.empty()},{"server_world",!config.serverWorld.empty()},{"offer_strand",config.offerStrand},
+            {"group_roster",config.groupRoster},{"gestures",config.gestures},{"group_pings",config.groupPings},{"group_signals",config.groupSignals},{"group_shout",config.groupShout},
+            {"group_rescue",config.groupRescue},{"group_pull_free",config.groupPullFree},{"group_carry",config.groupCarry},{"group_scan",config.groupScan},{"spectate",config.spectate},
+            {"partner_tag",config.partnerTag},{"chat",config.chat},{"travel",config.travel},{"player_map",config.playerMap},{"player_hud",config.playerHud},{"group_markers",config.groupMarkers},
+            {"group_handover",config.groupHandover},{"group_load",config.groupLoad},{"parked_vehicles",config.parkedVehicles},{"others_vehicles",config.othersVehicles},{"vehicle_push",config.vehiclePush},
+            {"rider_pose",config.riderPose},{"others_carts",config.othersCarts},{"build_received",config.buildReceived},{"build_social",config.buildSocial},{"group_materials",config.groupMaterials},
+            {"group_signs",config.groupSigns},{"group_ziplines",config.groupZiplines},{"group_roads",config.groupRoads},{"group_footpaths",config.groupFootpaths},{"group_wear",config.groupWear},
+            {"group_voidouts",config.groupVoidouts},{"share_environment",config.shareEnvironment!="off"},{"group_orders",config.groupOrders},{"group_replays",config.groupReplays},
+            {"cutscene_skip",config.cutsceneSkip!="each"},{"story_dialogs",config.storyDialogs},{"share_enemies",config.shareEnemies},{"group_bosses",config.groupBosses},
+            {"host_fights",config.hostFights||config.joinFights},{"group_gazer_authority",config.groupGazerAuthority}};
+         for(auto& a:asked)health.ask(a.first,a.second,now);}
         health.waiting("case_ledger",config.caseLedger&&!caseCore?"waiting for the server":"",now);
         health.waiting("world_cargo_veto",config.shareWorldCargo&&!worldCargoVetoUp?"waiting for the server":"",now);
         health.waiting("story_panel",config.storyPanel&&!storyPanelUp&&storyPanelWhy.empty()?"waiting for the game world":"",now);

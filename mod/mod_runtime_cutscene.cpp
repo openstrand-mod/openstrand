@@ -54,7 +54,7 @@ namespace mod_runtime {
                 cutvoteBypass=true;cutvoteStep.allowLocalSkip=true;
                 cutvoteStep.skip=false;cutvoteStep.say.clear();cutvoteStep.hud.clear();
                 cutvote.leave(scene.id,Why::Ended,now);
-                if(!cutvoteWarned){cutvoteWarned=true;note("CUTVOTE menu interception unavailable; each player's skip applies\n");}
+                if(!cutvoteWarned){cutvoteWarned=true;note("CUTVOTE menu interception unavailable; each player's skip applies\n");health.refuse("cutscene_skip","cutscenes cannot be voted on together here (the game's menu differs); each player skips alone",mod::nowMs());}
             }
         }
         for(auto& line:cutvoteStep.log){

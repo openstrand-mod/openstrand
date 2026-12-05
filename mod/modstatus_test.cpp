@@ -44,6 +44,19 @@ static void states(){
     h.available("case_ledger",220);CHECK(stateOf(h,"case_ledger",220)==State::Waiting);
     h.waiting("case_ledger","",230);CHECK(stateOf(h,"case_ledger",230)==State::On);
 }
+static void refusals(){
+    Health h;
+    h.refuse("player_map","not drawn",5);                                              // start-up switched the config key off itself, then refused
+    {auto es=h.entries(5);auto* e=find(es,"player_map");CHECK(e->state==State::Unavailable&&e->reason=="not drawn"&&e->since==5);}
+    h.ask("player_map",false,6);CHECK(stateOf(h,"player_map",6)==State::Unavailable);   // the config says off now: the refusal still shows
+    CHECK(h.takeNotices().size()==1);
+    h.available("player_map",7);CHECK(stateOf(h,"player_map",7)==State::Off);           // taken back: it is off again
+    h.refuse("player_hud","x",8);                                                      // a child of a feature that is not asked
+    CHECK(stateOf(h,"player_hud",8)==State::Unavailable);
+    // every declared feature has a parent declared before it and a title and group
+    for(auto& f:registry()){CHECK(titleOf(f.key)[0]);CHECK(groupOf(f.key)!="Other");}
+    CHECK(registry().size()>=50);
+}
 static void dependencies(){
     Health h;
     h.ask("case_markers",true,1);                                                      // asked, its parent is not
@@ -133,15 +146,21 @@ static void jsonShape(){
 }
 static size_t rowCount(const Page& p){return p.rows.size();}
 static void pageBuilding(){
-    Summary sm;sm.version="OpenStrand 0.4.0 (build ab12)";sm.server="Home, 31 ms, 3 players";sm.mode="shared story";
+    Summary sm;sm.version="OpenStrand 0.4.0 (build ab12)";sm.server.configured=sm.server.online=true;sm.server.kind="Tailscale address";sm.server.pingMs=31;sm.server.players=3;sm.server.near=1;sm.mode="shared story";
     {   // nothing asked for
         Health h;auto ps=pages(h.entries(1),sm);
         CHECK(ps.size()==3&&ps[0].title=="OpenStrand"&&ps[1].title=="Problems"&&ps[2].title=="On in this game");
-        CHECK(ps[0].rows[0].text==sm.version&&ps[0].rows[1].text=="Server: Home, 31 ms, 3 players"&&ps[0].rows[2].text=="Mode: shared story");
+        CHECK(ps[0].rows[0].text==sm.version&&ps[0].rows[1].text=="Server: Tailscale address, ping 31 ms"&&ps[0].rows[2].text=="Players: 3 online, 1 near"&&ps[0].rows[3].text=="Mode: shared story");
         CHECK(ps[0].rows.back().text=="No problems."&&ps[0].rows.back().tone==Tone::White);
         CHECK(ps[1].rows.size()==1&&ps[1].rows[0].text=="No problems.");
         CHECK(ps[2].rows.size()==1&&ps[2].rows[0].text=="Nothing is on.");
-        Summary none;auto q=pages(h.entries(1),none);CHECK(q[0].rows[1].text=="Server: none");
+        Summary none;auto q=pages(h.entries(1),none);CHECK(q[0].rows[1].text=="Server: none"&&q[0].rows[2].text=="Mode: not in group play");
+        Summary away=sm;away.server.online=false;auto w=pages(h.entries(1),away);CHECK(w[0].rows[1].text=="Server: Tailscale address, not connected"&&w[0].rows[1].tone==Tone::Yellow&&w[0].rows[2].text=="Mode: shared story");
+        Summary np=sm;np.server.pingMs=-1;np.server.players=-1;auto n=pages(h.entries(1),np);CHECK(n[0].rows[1].text=="Server: Tailscale address"&&n[0].rows[2].text=="Mode: shared story");
+        Summary nn=sm;nn.server.near=-1;CHECK(pages(h.entries(1),nn)[0].rows[2].text=="Players: 3 online");
+        CHECK(addressKind("http://100.70.1.2:49100/w1/auth/ds")=="Tailscale address"&&addressKind("http://192.168.1.5:80")=="local network"&&addressKind("http://127.0.0.1/x")=="local network"
+              &&addressKind("http://172.20.0.1")=="local network"&&addressKind("http://172.32.0.1")=="internet address"&&addressKind("http://8.8.8.8:1/")=="internet address"
+              &&addressKind("https://play.example.org/w")=="internet address"&&addressKind("")==""&&addressKind("http://100.128.0.1")=="internet address"&&addressKind("http://1.2.3/")=="internet address");
     }
     {   // problems, waiting and on
         Health h;h.ask("case_ledger",true,1);h.ask("order_cargo",true,1);h.ask("story_panel",true,1);h.ask("case_markers",true,1);h.ask("mule_cargo",true,1);
@@ -239,6 +258,6 @@ static void rendering(){
     }
 }
 int main(){
-    registryRules();states();dependencies();failuresWindow();notices();jsonShape();pageBuilding();screen();rendering();
+    registryRules();states();refusals();dependencies();failuresWindow();notices();jsonShape();pageBuilding();screen();rendering();
     if(failures){std::fprintf(stderr,"%u modstatus failures\n",failures);return 1;}
     std::puts("modstatus passed");return 0;}

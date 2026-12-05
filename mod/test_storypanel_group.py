@@ -198,7 +198,7 @@ def status_property(library,world):
             oracle(status(g)['rows'][0]=='OPENSTRAND STATUS 2/3: Problems' and has(status(g)['rows'],'No problems.'),('the problems page',status(g)))
             press(g);oracle(run([g],4,lambda:status(g)['page']==2),('the third press did not turn the page',status(g)))
             r=status(g)['rows']
-            oracle(r[0]=='OPENSTRAND STATUS 3/3: On in this game' and has(r,'Story orders on screen') and has(r,'Status screen: open with F5') and has(r,'Press F5 or Esc to close'),('the on page',r))
+            oracle(r[0]=='OPENSTRAND STATUS 3/3: On in this game' and has(r,'Story orders on screen') and has(r,'Mod status screen: open with F5') and has(r,'Press F5 or Esc to close'),('the on page',r))
             press(g);oracle(run([g],4,lambda:not status(g)['open']),('the press after the last page did not close it',status(g)))
             oracle(status(g)['rows']==[] and run([g],4,lambda:strip(g)!=[]),('the strip did not come back',strip(g),status(g)))
             press(g);run([g],3,lambda:status(g)['open']);press(g,'ESC');oracle(run([g],4,lambda:not status(g)['open']),('Escape did not close it',status(g)))
