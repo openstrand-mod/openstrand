@@ -80,6 +80,7 @@ struct Command {
     bool all=false;                                   // Gen
     unsigned index=0;                                 // Tag, Untag, Gather
     std::string uuid;uint32_t hash=0;                 // MuleFix: the MULE's locator UUID (32 lowercase hex) and the item name hash
+    std::optional<double> amount;                     // MuleFix: the amount for the new record (absent: the old record's)
 };
 // nullopt: not one of these lines, a wrong stamp, or arguments out of range.
 std::optional<Command> parse(const std::string& text,const std::string& stamp);
