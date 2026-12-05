@@ -264,7 +264,8 @@ and a handle with the unit in bits 48..53: static for the story's orders (the st
 orders, which stay each porter's own.
 
 **Not cargo records.** Chiral crystals dropped by BTs are `DSCrystalEntity` objects with a drop probability (the game's
-random numbers, not a seed): a later, separate family. The BT catcher's carried item (`0x29ab360`) is a cargo record of
+random numbers, not a seed). Decided: they stay per player. Each game keeps its own crystal drops and pickups, and nothing
+about them is shared: a crystal has no record identity to share, and it credits a currency rather than a carried item. The BT catcher's carried item (`0x29ab360`) is a cargo record of
 category 0 with no GUID: unknown identity, left per game.
 
 ### Built: map-placed cargo and creation veto
@@ -537,7 +538,7 @@ Estimates in engineer-agent days, tests and mutants included; each phase ends wi
 | 3 | **Generated lost cargo** (`g`): handle -> generator map, claim, retirement for the period, delete (then slot disable) | 2 | G0-G2, G4; live session 2 |
 | 4 | **MULE cargo** (`m`): rounds, the `mule` place for stolen cases, keep-out after a take, the knock-out item; untouched-round item fixes and replacement decisions, with native replacement through the game's MULE fill call | 3.5 | M1-M7; world MULE authority |
 | 5 | MULE posts and post generators, from M11's answer | 1-2 | phase 3 |
-| 6 | Chiral crystals (`DSCrystalEntity`): research and design of their own | 2 (research) | — |
+| 6 | Chiral crystals (`DSCrystalEntity`): researched; decided per player, nothing shared | done | — |
 
 Ships first: phase 1. Its identity and the game's own duplicate rule are read in the code, it uses only calls that
 have run live (create, delete, field write), it covers the most visible case (the same crate taken twice), and every
