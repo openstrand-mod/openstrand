@@ -45,6 +45,33 @@ namespace mod_runtime {
 #endif
                 };
                 wl::gather(*sampler,manager,cargoManagerVtable,c,ms,take,log);break;}
+            case wl::Command::Verb::Take:{
+                if(!gameContext){note("WCARGO row=take refused: not on the game thread\n");break;}
+                const auto a=anchorNow();
+                const auto port=wl::porterBack(*sampler,a.entity);
+                // The game's own calls, each bound only when its first bytes are the pinned image's (as the other natives are).
+                wl::Move mv;
+#ifdef _WIN32
+                static constexpr uint8_t removeHead[16]={0x40,0x53,0x48,0x83,0xec,0x30,0x48,0x89,0x74,0x24,0x48,0x48,0x8d,0x99,0xa0,0x00},
+                    addHead[16]={0x48,0x89,0x5c,0x24,0x10,0x55,0x56,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x4d},
+                    fitHead[16]={0xb8,0xd8,0xe9,0x01,0x00,0xe8,0x56,0x10,0xe3,0x00,0x48,0x2b,0xe0,0x48,0x8b,0x05};
+                const auto same=[this](uint64_t rva,const uint8_t* want){uint8_t got[16]{};return sampler->read(sampler->base+rva,got,sizeof got)&&std::memcmp(got,want,sizeof got)==0;};
+                if(same(wl::RemoveRva,removeHead)&&same(wl::AddRva,addHead)&&same(wl::FitRva,fitHead)){
+                    const uint64_t base=sampler->base;
+                    // The fit test runs under the cargo manager's lock (0x7bf49e8; enter 0x1a03f20, leave 0x1943a30), as vehicleload does.
+                    mv.fits=[base](uint64_t record,uint64_t slot){
+                        using Lock=void(*)(uint64_t);using Fits=bool(*)(uint64_t,uint64_t);
+                        reinterpret_cast<Lock>(base+0x1a03f20)(base+0x7bf49e8);
+                        const bool ok=reinterpret_cast<Fits>(base+wl::FitRva)(record,slot);
+                        reinterpret_cast<Lock>(base+0x1943a30)(base+0x7bf49e8);
+                        return ok;};
+                    mv.remove=[base](uint64_t carrier,uint64_t record,uint8_t slotType){
+                        reinterpret_cast<void(*)(uint64_t,uint64_t,uint8_t,uint8_t,uint64_t)>(base+wl::RemoveRva)(carrier,record,slotType,1,0);};
+                    mv.add=[base](uint64_t carrier,uint8_t slotType,uint64_t record){
+                        return reinterpret_cast<uint8_t(*)(uint64_t,uint32_t,uint64_t,int32_t,uint8_t)>(base+wl::AddRva)(carrier,slotType,record,1,1)!=0;};
+                }else note("WCARGO row=take refused: a native of the remove/add/fit chain differs from the pinned image\n");
+#endif
+                wl::take(*sampler,manager,cargoManagerVtable,c,port,mv,log);break;}
             case wl::Command::Verb::Posts:{const auto a=anchorNow();std::optional<std::array<double,3>> porter;if(a.pose.available)porter=a.pose.position;
                 wl::posts(*sampler,manager,cargoManagerVtable,c,porter,log);break;}
             case wl::Command::Verb::Gen:wl::generators(*sampler,manager,cargoManagerVtable,c,log);break;

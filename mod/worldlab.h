@@ -52,6 +52,15 @@
 //        Refused unless the record is in use and lying in the world (location 1), the MULE is standing and the native's bytes match
 //        the pinned image. `WCARGO row=gather ...` logs the record before and after (location, carrier type +80, carrier id +84,
 //        carrier +90, handle) and the result.
+//   wcargo take INDEX STAMP
+//        C10 only, game thread only. Moves the record INDEX (a `row=post i=` of `wcargo posts`) from the MULE post that holds it
+//        (+21 = 2, +80 = 9) onto the porter's back with the game's own calls, in the order its queue's kind-1 load makes them
+//        (0x2c95540): the fit test 0x2cd22c0 of the porter's BackPack slot (type 1), the removal 0x2c50150(post carrier,
+//        record, post slot type, 1, 0), the add 0x2c7dbd0(porter carrier, 1, record, 1, 1). Refused unless the record is in
+//        use and on a type 9 carrier with a readable slot, the porter's back slot is found, the case fits and the three
+//        natives' bytes match the pinned image. A record that did not end up on the porter is put back on the post slot it
+//        came from. Never deletes a record. `WCARGO row=take ...` logs the record before and after (location, carrier type
+//        +80, carrier id +84, slot +90, handle) and the result.
 //   wcargo tag INDEX GUID32 STAMP / wcargo untag INDEX STAMP
 //        W4 only. tag writes a GUID into +de of a record in use (16 bytes: +de and +e6), untag puts zeros back. Refused unless
 //        the record is an ordinary item (kind 7) lying in the world with no mission and no GUID of its own; untag only for a
@@ -72,13 +81,13 @@ constexpr uint64_t GeneratorManagerRva=0x7c0e468,GeneratorArrayRva=0x7c0dd58,Mis
 const char* refusal(bool puppetProbe,bool release);
 
 struct Command {
-    enum class Verb { Census, Gen, Mule, Posts, Counter, Tag, Untag, MuleFix, Gather } verb=Verb::Census;
+    enum class Verb { Census, Gen, Mule, Posts, Counter, Tag, Untag, MuleFix, Gather, Take } verb=Verb::Census;
     enum class Mode { Guid, Used, Find } mode=Mode::Guid;
     std::array<uint8_t,16> guid{};                    // Find, Tag; Gather: the MULE's locator UUID
     std::optional<double> radius;                     // Census: metres
     std::optional<std::array<double,3>> centre;       // Census: `at`; absent with a radius: the porter
     bool all=false;                                   // Gen
-    unsigned index=0;                                 // Tag, Untag, Gather
+    unsigned index=0;                                 // Tag, Untag, Gather, Take
     std::string uuid;uint32_t hash=0;                 // MuleFix: the MULE's locator UUID (32 lowercase hex) and the item name hash
     std::optional<double> amount;                     // MuleFix: the amount for the new record (absent: the old record's)
 };
@@ -101,6 +110,23 @@ constexpr uint64_t MuleTakeRva=0x2acc050;
 // "" when the record may be taken by a MULE, else why not. record: the 0x240 bytes.
 std::string gatherRefusal(const uint8_t* record);
 void gather(const discovery::Sampler&,uint64_t manager,uint64_t vtable,const Command&,const std::vector<mulecargo::Mule>&,const Take&,const Log&);
+
+// C10: taking a record off a MULE post onto the porter's back. The porter's BackPack slot (type 1 of the carrier component at
+// porter entity +0x54d0, vtable image+0x3dd9750, carrier at +0x50); 0 when not found.
+struct Port { uint64_t carrier=0,slot=0; };
+constexpr uint64_t PorterComponent=0x54d0,PorterComponentVtable=0x3dd9750,ComponentCarrier=0x50,RemoveRva=0x2c50150,AddRva=0x2c7dbd0,FitRva=0x2cd22c0;
+constexpr uint8_t BackPackSlot=1,MulePostCarrier=9,PlayerCarrier=1;
+std::optional<Port> porterBack(const discovery::Sampler&,uint64_t porterEntity);
+// The game's three calls; each is empty when the pinned image's bytes differ. fits: the fit test under the manager's lock;
+// remove: 0x2c50150(carrier, record, slot type, 1, 0); add: 0x2c7dbd0(carrier, slot type, record, 1, 1) -> its bool.
+struct Move {
+    std::function<bool(uint64_t record,uint64_t slot)> fits;
+    std::function<void(uint64_t carrier,uint64_t record,uint8_t slotType)> remove;
+    std::function<bool(uint64_t carrier,uint8_t slotType,uint64_t record)> add;
+};
+// "" when the record may be taken off a post, else why not. record: the 0x240 bytes.
+std::string takeRefusal(const uint8_t* record);
+void take(const discovery::Sampler&,uint64_t manager,uint64_t vtable,const Command&,const std::optional<Port>&,const Move&,const Log&);
 
 // W4: the records this command tagged (index -> handle), the decision and the write. write(address, bytes, size) is the game's
 // memory write; it returns false when it cannot.

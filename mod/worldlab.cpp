@@ -122,6 +122,10 @@ std::optional<Command> parse(const std::string& text,const std::string& stamp){
         const auto g=rp::parseGuid(w[2]);
         if(!g||rp::guidNull(g->data())||!whole(w[3],Max,c.index))return std::nullopt;
         c.guid=*g;return c;}
+    if(w[1]=="take"&&w.size()==4){
+        c.verb=Command::Verb::Take;
+        if(!whole(w[2],Max,c.index))return std::nullopt;
+        return c;}
     if(w[1]=="untag"&&w.size()==4){c.verb=Command::Verb::Untag;if(!whole(w[2],Max,c.index))return std::nullopt;return c;}
     return std::nullopt;}
 
@@ -396,5 +400,57 @@ void gather(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const C
     const bool moved=read&&at<uint64_t>(after,0x18)==at<uint64_t>(r,0x18)&&after[0x21]==2&&after[0x80]==8;
     auto o=stream();o<<head<<(read?state(after,"after"):std::string(" after: unreadable"))<<std::hex<<" mule_flags=0x"<<(haveAfter?flagsAfter:0)<<" mule_carrier=0x"<<mule->carrierPtr<<std::dec
         <<" native="<<(*taken?"true":"false")<<" result="<<(moved?"on the MULE (location 2, carrier 8)":*taken?"native said true but the record is not on a MULE carrier":"not taken")<<"\n";
+    log(o.str());}
+// ---- take (C10) ----
+std::optional<Port> porterBack(const discovery::Sampler& s,uint64_t entity){
+    uint64_t comp=0,vt=0,carrier=0,slots=0;int32_t n=0;
+    if(!entity||!s.readOnce(entity+PorterComponent,&comp,8)||!comp||!s.readOnce(comp,&vt,8)||vt!=s.base+PorterComponentVtable
+       ||!s.readOnce(comp+ComponentCarrier,&carrier,8)||!carrier||!s.readOnce(carrier+0x10,&n,4)||n<=0||n>64||!s.readOnce(carrier+0x18,&slots,8)||!slots)return std::nullopt;
+    for(int32_t i=0;i<n;++i){uint64_t slot=0;uint8_t type=0,category=0;
+        if(!s.readOnce(slots+8ull*uint32_t(i),&slot,8)||!slot||!s.readOnce(slot,&category,1)||!s.readOnce(slot+1,&type,1))continue;
+        if(type==BackPackSlot&&category==PlayerCarrier)return Port{carrier,slot};}
+    return std::nullopt;}
+std::string takeRefusal(const uint8_t* r){
+    if(!inUse(r))return "the record is not in use";
+#ifndef MUTANT_WORLDLAB_TAKE_ANYCARRIER
+    if(r[0x21]!=2||r[0x80]!=MulePostCarrier)return "not on a MULE post carrier (location "+std::to_string(unsigned(r[0x21]))+", carrier "+std::to_string(unsigned(r[0x80]))+"; need 2 and 9)";
+#endif
+    return "";}
+void take(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const Command& c,const std::optional<Port>& port,const Move& mv,const Log& log){
+    const std::string head="WCARGO row=take i="+std::to_string(c.index);
+    if(!managerOk(s,manager,vtable)||c.index>=Max){log(head+" refused: cargo manager unreadable or different\n");return;}
+    const uint64_t addr=manager+Records+uint64_t(Stride)*c.index;uint8_t r[Stride];
+    if(!s.readOnce(addr,r,Stride)){log(head+" refused: the record is unreadable\n");return;}
+    const std::string why=takeRefusal(r);
+    if(!why.empty()){log(head+" refused: "+why+"\n");return;}
+    // The post's slot the record sits in: +90 -> slot, slot +0 the carrier type, +1 the slot type, +0x28 its carrier.
+    const uint64_t holderSlot=at<uint64_t>(r,0x90);uint64_t holderCarrier=0;uint8_t holderType=0,holderCategory=0;
+    if(!holderSlot||holderSlot>UINT64_MAX-0x28||!s.readOnce(holderSlot,&holderCategory,1)||!s.readOnce(holderSlot+1,&holderType,1)||!s.readOnce(holderSlot+0x28,&holderCarrier,8)||!holderCarrier){
+        log(head+" refused: the post's slot is unreadable\n");return;}
+    if(holderCategory!=MulePostCarrier){log(head+" refused: the record's slot is not a MULE post slot (carrier type "+std::to_string(unsigned(holderCategory))+")\n");return;}
+    if(!port||!port->carrier||!port->slot){log(head+" refused: the porter's back slot was not found\n");return;}
+    if(!mv.fits||!mv.remove||!mv.add){log(head+" refused: the game's calls are unavailable (not the game thread, or their bytes differ from the pinned image)\n");return;}
+    const auto slotCarrier=[&](const uint8_t* b){uint64_t sl=at<uint64_t>(b,0x90),c=0;return sl&&sl<=UINT64_MAX-0x28&&s.readOnce(sl+0x28,&c,8)?c:0;};
+    const auto state=[&](const uint8_t* b,const char* tag){
+        auto o=stream();o<<" "<<tag<<": handle=0x"<<std::hex<<at<uint64_t>(b,0x18)<<std::dec<<" loc="<<unsigned(b[0x21])<<" carrier="<<unsigned(b[0x80])<<" cid=0x"<<std::hex<<at<uint32_t>(b,0x84)
+         <<" slot90=0x"<<at<uint64_t>(b,0x90)<<" slot_carrier=0x"<<slotCarrier(b)<<" hash=0x"<<at<uint32_t>(b,0xc8)<<std::dec<<" cat="<<unsigned(b[0x104]);return o.str();};
+    {auto o=stream();o<<head<<state(r,"before")<<std::hex<<" post_slot_type="<<std::dec<<unsigned(holderType)<<std::hex<<" porter_carrier=0x"<<port->carrier<<" porter_slot=0x"<<port->slot<<"\n";log(o.str());}
+#ifndef MUTANT_WORLDLAB_TAKE_NOFIT
+    if(!mv.fits(addr,port->slot)){log(head+" refused: the case does not fit the porter's back (the game's fit test); nothing was moved\n");return;}
+#endif
+    mv.remove(holderCarrier,addr,holderType);
+    const bool added=mv.add(port->carrier,BackPackSlot,addr);
+    uint8_t after[Stride];bool read=s.readOnce(addr,after,Stride);
+    const auto onPorter=[&](const uint8_t* b){return at<uint64_t>(b,0x18)==at<uint64_t>(r,0x18)&&b[0x21]==2&&b[0x80]==PlayerCarrier&&at<uint64_t>(b,0x90)==port->slot;};
+    const bool moved=read&&onPorter(after);
+    std::string restored;
+    if(!moved){
+        // Never leave it in neither place: back onto the slot it came from (the same two calls), unless it is still there.
+        const bool still=read&&after[0x21]==2&&after[0x80]==MulePostCarrier&&at<uint64_t>(after,0x90)==holderSlot;
+        if(!still){const bool back=mv.add(holderCarrier,holderType,addr);read=s.readOnce(addr,after,Stride);
+            restored=std::string(" restore_add=")+(back?"true":"false")+" restored="+(read&&after[0x21]==2&&after[0x80]==MulePostCarrier&&at<uint64_t>(after,0x90)==holderSlot?"yes":"no");}
+        else restored=" restored=not needed";}
+    auto o=stream();o<<head<<(read?state(after,"after"):std::string(" after: unreadable"))<<" native="<<(added?"true":"false")<<restored
+        <<" result="<<(moved?"on the porter (location 2, carrier 1, back slot)":"not taken")<<"\n";
     log(o.str());}
 }

@@ -651,7 +651,7 @@ recprobe-test: build/recprobe-test
 .PHONY: recprobe-test
 # The shared world cargo lab readers (worldlab.h; lab only): the census and its filters, the generator census, the counter, the W4 tag.
 WORLDLAB_SRC = worldlab_test.cpp worldlab.cpp recprobe.cpp discovery.cpp cargo.cpp mulecargo.cpp enemies.cpp worldgen.cpp worldpost.cpp ../core/core.cpp
-WORLDLAB_MUTANTS = WORLDLAB_RELEASE WORLDLAB_RADIUS WORLDLAB_STAMP WORLDLAB_ALLZERO WORLDLAB_OVERWRITE WORLDLAB_UNTAGANY WORLDLAB_DUPS WORLDLAB_POST_RADIUS WORLDLAB_MULEFIX_ZERO WORLDLAB_GATHER_ANYLOC
+WORLDLAB_MUTANTS = WORLDLAB_RELEASE WORLDLAB_RADIUS WORLDLAB_STAMP WORLDLAB_ALLZERO WORLDLAB_OVERWRITE WORLDLAB_UNTAGANY WORLDLAB_DUPS WORLDLAB_POST_RADIUS WORLDLAB_MULEFIX_ZERO WORLDLAB_GATHER_ANYLOC WORLDLAB_TAKE_ANYCARRIER WORLDLAB_TAKE_NOFIT
 build/worldlab-test: $(WORLDLAB_SRC) worldlab.h recprobe.h discovery.h worldgen.h worldpost.h | build
 	$(CXX) $(FLAGS) $(WORLDLAB_SRC) -o $@
 worldlab-test: build/worldlab-test
