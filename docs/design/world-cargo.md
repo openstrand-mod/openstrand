@@ -63,7 +63,7 @@ the live check that settles it ([Live checks](#live-checks), `W1`...). Record of
 | Dynamic order cargo | mission system, counter ids (`0x33a39d0`) | 1, 2, 7 | no | per game |
 | Cargo set down by a porter | the porter (`CreateBaggage` for copies) | (not read; kind byte `+0x20` 7) | ledger | `c…` (exists) |
 | Other players' lost cargo, shared lockers | the game's online missions through the server | 3 OnlineMission (hypothesis) | server | unchanged ([lost cargo](../reference/features/lost-cargo.md)) |
-| Chiral crystals dropped by BTs | `DSCrystalEntity`, by drop probability | not cargo | no | later family |
+| Chiral crystals dropped by BTs | `DSCrystalEntity`, by drop probability | not cargo | no | per player (decided 2026-12-05) |
 | A BT catcher's carried item | `0x29ab360` | 0 | no (null GUID) | per game |
 
 ## Map-placed cargo
