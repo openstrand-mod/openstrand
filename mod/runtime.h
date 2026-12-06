@@ -2574,6 +2574,13 @@ struct Runtime final:ds::Transport {
 #else
     int log=-1,presenceLog=-1;
 #endif
+    // Mod log lines a failed write lost: note() never throws (a full disk or a scanner holding the file must not end the
+    // session); the first loss is said in the diagnostic log, the count is in the status document (`log_dropped`).
+    uint64_t logDroppedLines=0;uint64_t logDropped() const {return logDroppedLines;}
+    void logWrite(const char* s,size_t n);
+#ifdef MOD_FAKE_NETWORK
+    void breakLogForTest();
+#endif
     struct Pending {uint64_t receivedUs;uint64_t due;std::vector<uint8_t> b;size_t size;};std::vector<Pending> pending;mod::link::Profile linkProfile;uint64_t linkLost=0;uint32_t notedDelay=120;
     // The shared command path (commands.h): a command for one of the mod's command files comes from the debug menu's
     // inbox first, else from the file a test driver wrote; the handler parses both the same way. what: the
@@ -2674,6 +2681,29 @@ struct Runtime final:ds::Transport {
     void tickGear(uint64_t bodyEntity,const mod::puppet::Anchor& anchor,uint64_t now);
     void tickTwin(uint64_t now);
     bool tickOnce(std::string& err,bool gameContext=false);
+    // One feature's part of a tick (FEATURE in mod_runtime_tick.cpp), contained: an exception stops that feature for the
+    // session, said once in the log and on the status screen (unavailable); the other features and the link go on.
+    // `call` is the call's text ("tickCargo(now)") or a block's name; the feature's name is the text before "(".
+    std::vector<std::string> stoppedFeatures;
+#ifdef MOD_FAKE_NETWORK
+    std::string faultFeature;   // mod_test_fault_feature: this feature throws on its next tick
+#endif
+    static std::string featureName(const char* call);
+    bool featureStopped(const char* call) const;
+    void stopFeature(const char* call,const char* what);
+    template<class F> void runFeature(const char* call,F&& f){
+        if(!stoppedFeatures.empty()&&featureStopped(call))return;
+#ifndef MOD_MUTANT_FEATURE_UNCONTAINED
+        try{
+#endif
+#ifdef MOD_FAKE_NETWORK
+            if(!faultFeature.empty()&&featureName(call)==faultFeature){faultFeature.clear();throw std::runtime_error("test fault");}
+#endif
+            f();
+#ifndef MOD_MUTANT_FEATURE_UNCONTAINED
+        }catch(const std::exception& e){stopFeature(call,e.what());}catch(...){stopFeature(call,"unknown exception");}
+#endif
+    }
     // Stand-in for a game-thread hook: fixed 20 Hz, a stall costs ticks, it never replays them.
     void tickLoop();
     // Only used at the guarded game-thread seam in the test reload ABI. Native

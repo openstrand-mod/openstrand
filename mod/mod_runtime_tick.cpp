@@ -3,6 +3,10 @@
 #include "recprobe.h"
 #include "worldlab.h"
 
+// One feature's part of the tick, contained (Runtime::runFeature): an exception stops that feature only. The call's text
+// names it in the log and on the status screen.
+#define FEATURE(call) runFeature(#call,[&]{call;})
+
 namespace mod_runtime {
 #ifndef _WIN32
 #pragma GCC visibility push(hidden)
@@ -14,8 +18,8 @@ namespace mod_runtime {
         try {
             if(gameContext)sampleCutscene(mod::cutscene::Callback::Tick);
             auto clock=mod::nowUs();auto now=clock/1000;
-            if(gameContext)tickCutvote(now);
-            if(gameContext)tickHandin();
+            if(gameContext)FEATURE(tickCutvote(now));
+            if(gameContext)FEATURE(tickHandin());
             if(core)for(auto& e:core->takeCargo(mod::bugmark::WireType))
                 if(auto mark=mod::bugmark::Decode(e))diagnostic.Bugmark(*mark);
             // Group play: the marks of the players near, passed on by the server (the sender's name as its roster gave it).
@@ -51,15 +55,16 @@ namespace mod_runtime {
                 // A bool control's byte read as a float is a denormal, which the game's floating-point mode takes for zero: the bits.
                 uint32_t bits=0;if(v)std::memcpy(&bits,&*v,4);bool resting=(bits&0xff)!=0;if(resting)cache.local.flags|=ds::Rest;
                 if(resting!=localResting){localResting=resting;note(resting?"REST this porter sits down to rest\n":"REST this porter is up again\n");}}}
-            if(gameContext)forgetCartsAtWorldChange();   // before any cart read or move this tick
+            if(gameContext)FEATURE(forgetCartsAtWorldChange());   // before any cart read or move this tick
             stages.enter("route",mod::nowUs());
-            tickRoute(now);
+            FEATURE(tickRoute(now));
             stages.enter("jobs",mod::nowUs());
-            tickJobs(now);
-            tickStrandbox(now);
-            tickJobBoard(now);
+            FEATURE(tickJobs(now));
+            FEATURE(tickStrandbox(now));
+            FEATURE(tickJobBoard(now));
             // The porter's own animation controls (controls.h), every frame: a one-frame pulse is seen only so.
             stages.enter("controls",mod::nowUs());
+            runFeature("controls",[&]{
             bool othersUp=others&&others->connected();   // other players (others.h) get the controls too, at their own rate
             othersControls.store(othersUp,std::memory_order_relaxed);
             controlsWanted.store(config.partnerAnimation&&cache.available&&sampler&&core&&(core->connected()||othersUp),std::memory_order_release);
@@ -117,6 +122,7 @@ namespace mod_runtime {
                     }
                     if(core->connected()&&core->sendAnimation(sample,now)){controlGather.sent();
                         record(sample);}}}
+            });
             stages.enter("start",mod::nowUs());
             // A bounded, read-only observation; never writes story or save state.
             if(game&&cache.available&&sampler&&now>=nextProgressRead){
@@ -197,6 +203,7 @@ namespace mod_runtime {
                 others->local(l);}
             if(game){poseAvailable=cache.available;poseReason=game->reason();}
             // Read-only, explicit per-process command; also usable with the ordinary self-tick provider.
+            runFeature("vehicle monitor",[&]{
             if(vehicleMonitor) {
                 if(commandWaiting(vehicleCommand)) {
                     auto command=takeCommand(vehicleCommand,"vehicle");
@@ -204,15 +211,17 @@ namespace mod_runtime {
                 }
                 auto row=vehicleMonitor->tick(clock);if(!row.empty())note(row.c_str());
             }
+            });
             // Render at the actual apply time, not the preceding network iteration.
             core->frame(now);provider->applyRemote(cache.remote);
             // The delay follows the link (core): say so when it has moved, so a log shows what the link was like.
             if(core->connected()){uint32_t d=core->presentationDelayMs();if(d>notedDelay+30||d+30<notedDelay){
                 std::ostringstream o;o<<"LINK partner shown "<<d<<" ms behind (was "<<notedDelay<<"), round trip "<<std::lround(core->rttMs())<<" ms\n";note(o.str().c_str());notedDelay=d;}}
             stage="cull wait";stages.enter("cull wait",mod::nowUs());
-            if(twin&&gameContext)cullQuiet(now);
+            if(twin&&gameContext)FEATURE(cullQuiet(now));
             repTickStart();
             stage="puppet";stages.enter("puppet",mod::nowUs());
+            runFeature("puppet",[&]{
             if(puppet&&gameContext) {
                 if(!puppet->armed()&&std::filesystem::exists(puppetCommand)) {
                     auto command=readConfig(puppetCommand);
@@ -229,9 +238,11 @@ namespace mod_runtime {
                     note("BODY own body parked and ready for the double backend\n");}
 #endif
             }
+            });
             stage="double";stages.enter("double",mod::nowUs());
-            if(twin&&gameContext)tickTwin(now);
+            if(twin&&gameContext)FEATURE(tickTwin(now));
             // Environment dispatch: reads are optional; writes require the independently attested callback.
+            runFeature("environment",[&]{
             if(environmentReader&&(environmentSend||commandWaiting(environmentCommand))) {
                 bool requested=false;
                 if(commandWaiting(environmentCommand)) {
@@ -272,82 +283,84 @@ namespace mod_runtime {
                     weatherShare->tick(now,gameplay&&core->connected(),hostRain,partnerAt);
                 }
             }
+            });
             // End environment dispatch.
             stage="cargo";stages.enter("cargo",mod::nowUs());
-            if(twin&&gameContext)tickCargo(now);
+            if(twin&&gameContext)FEATURE(tickCargo(now));
             stage="carry";stages.enter("carry",mod::nowUs());   // ds3
-            if(twin&&gameContext)tickCarry(now);
+            if(twin&&gameContext)FEATURE(tickCarry(now));
             stage="structures";stages.enter("structures",mod::nowUs());
-            if(twin&&gameContext)tickStructures(now);
+            if(twin&&gameContext)FEATURE(tickStructures(now));
             stage="enemies";stages.enter("enemies",mod::nowUs());
-            if(twin&&gameContext)tickEnemies(now);
-            if(gameContext){tickBoard(now);tickGroupEnemies(now);tickGroupEnemyPositions(now);tickGroupVoidouts(now);tickGroupOrders(now);tickGroupReplays(now);tickGroupRoads(now);tickGroupFootpaths(now);}
-            if(gameContext)tickGroupMaterials(now);
-            if(gameContext)tickGroupTogether(now);
-            if(gameContext)tickGroupWear(now);
-            if(gameContext)tickMuleGoto(now);
+            if(twin&&gameContext)FEATURE(tickEnemies(now));
+            if(gameContext){FEATURE(tickBoard(now));FEATURE(tickGroupEnemies(now));FEATURE(tickGroupEnemyPositions(now));FEATURE(tickGroupVoidouts(now));FEATURE(tickGroupOrders(now));FEATURE(tickGroupReplays(now));FEATURE(tickGroupRoads(now));FEATURE(tickGroupFootpaths(now));}
+            if(gameContext)FEATURE(tickGroupMaterials(now));
+            if(gameContext)FEATURE(tickGroupTogether(now));
+            if(gameContext)FEATURE(tickGroupWear(now));
+            if(gameContext)FEATURE(tickMuleGoto(now));
             stage="bts";stages.enter("bts",mod::nowUs());
-            if(twin&&gameContext)tickBts(now);
-            if(gameContext){tickFights(now);tickStoryBoss(now);}
-            if(twin&&gameContext)tickVoidouts(now);
+            if(twin&&gameContext)FEATURE(tickBts(now));
+            if(gameContext){FEATURE(tickFights(now));FEATURE(tickStoryBoss(now));}
+            if(twin&&gameContext)FEATURE(tickVoidouts(now));
             stage="roads";stages.enter("roads",mod::nowUs());
-            if(twin&&gameContext)tickRoads(now);
+            if(twin&&gameContext)FEATURE(tickRoads(now));
             stage="orders";stages.enter("orders",mod::nowUs());
-            if(twin&&gameContext)tickOrders(now);
+            if(twin&&gameContext)FEATURE(tickOrders(now));
             stage="story";stages.enter("story",mod::nowUs());
-            if(gameContext)tickStory(now);
-            tickGuard();
+            if(gameContext)FEATURE(tickStory(now));
+            FEATURE(tickGuard());
             stage="markers";stages.enter("markers",mod::nowUs());
-            if(twin&&gameContext)tickMarkers(now);
+            if(twin&&gameContext)FEATURE(tickMarkers(now));
             stage="likes";stages.enter("likes",mod::nowUs());
-            if(twin&&gameContext)tickLikes(now);
-            if(gameContext)tickGroupPings(now);
-            if(gameContext)tickGroupSignals(now);
-            if(gameContext)routeHandKey(now);   // H: carrying or the hand-over, before either tick looks at it
-            if(gameContext)tickGroupHandover(now);
-            if(gameContext)tickGroupRescue(now);
-            if(gameContext)tickGestures(now);
-            if(gameContext)tickGroupScan(now);
-            if(gameContext)tickGroupCarry(now);
+            if(twin&&gameContext)FEATURE(tickLikes(now));
+            if(gameContext)FEATURE(tickGroupPings(now));
+            if(gameContext)FEATURE(tickGroupSignals(now));
+            if(gameContext)FEATURE(routeHandKey(now));   // H: carrying or the hand-over, before either tick looks at it
+            if(gameContext)FEATURE(tickGroupHandover(now));
+            if(gameContext)FEATURE(tickGroupRescue(now));
+            if(gameContext)FEATURE(tickGestures(now));
+            if(gameContext)FEATURE(tickGroupScan(now));
+            if(gameContext)FEATURE(tickGroupCarry(now));
             stage="signals";stages.enter("signals",mod::nowUs());
-            if(twin&&gameContext)tickSignals(now);
+            if(twin&&gameContext)FEATURE(tickSignals(now));
             stage="online";stages.enter("online",mod::nowUs());
-            if(gameContext)tickOnline(now);
+            if(gameContext)FEATURE(tickOnline(now));
             stage="received";stages.enter("received",mod::nowUs());
-            if(gameContext){tickReceived();tickLiveBuild(now);tickGroupSigns(now);tickCaseLedger(now);tickHealth(now);tickParked(now);if(muleFixLogAt&&now>=muleFixLogAt){muleFixLogAt=0;muleFixDump(muleFixUuid,"later");}}
+            if(gameContext){FEATURE(tickReceived());FEATURE(tickLiveBuild(now));FEATURE(tickGroupSigns(now));FEATURE(tickCaseLedger(now));FEATURE(tickHealth(now));FEATURE(tickParked(now));if(muleFixLogAt&&now>=muleFixLogAt){muleFixLogAt=0;muleFixDump(muleFixUuid,"later");}}
             stage="ziplines";stages.enter("ziplines",mod::nowUs());
-            if(gameContext)tickGroupZiplines(now);
+            if(gameContext)FEATURE(tickGroupZiplines(now));
             stage="offer";stages.enter("offer",mod::nowUs());
-            if(gameContext)tickOffer(now);
+            if(gameContext)FEATURE(tickOffer(now));
             stage="test mode";stages.enter("test mode",mod::nowUs());
-            if(gameContext)tickTestMode(now);
+            if(gameContext)FEATURE(tickTestMode(now));
             stage="debug menu";stages.enter("debug menu",mod::nowUs());
-            if(gameContext){tickDebugMenu(now);tickDebugPanel(now);tickDebugActions(now);tickVehicleBodies(now,gameContext);}
+            if(gameContext){FEATURE(tickDebugMenu(now));FEATURE(tickDebugPanel(now));FEATURE(tickDebugActions(now));FEATURE(tickVehicleBodies(now,gameContext));}
             stage="server page";stages.enter("server page",mod::nowUs());
-            if(gameContext){tickServerInfo(now);tickTravel(now);}
+            if(gameContext){FEATURE(tickServerInfo(now));FEATURE(tickTravel(now));}
             stage="map";stages.enter("map",mod::nowUs());
-            if(gameContext){tickArea();tickPlayerMap(now);tickGroupMarkers(now);tickGroupRoster(now);tickStoryPanel(now);tickHudMarkers(now);tickCaseMarkers(now);tickServerWorld(now);tickTow(now);tickReplayWatch(now);}
-            tickPlayerColours();tickServerFailures(now);
+            if(gameContext){FEATURE(tickArea());FEATURE(tickPlayerMap(now));FEATURE(tickGroupMarkers(now));FEATURE(tickGroupRoster(now));FEATURE(tickStoryPanel(now));FEATURE(tickHudMarkers(now));FEATURE(tickCaseMarkers(now));FEATURE(tickServerWorld(now));FEATURE(tickTow(now));FEATURE(tickReplayWatch(now));}
+            FEATURE(tickPlayerColours());FEATURE(tickServerFailures(now));
             stage="chat";stages.enter("chat",mod::nowUs());
-            if(gameContext){tickChat(now);tickQuickChat(now);}
+            if(gameContext){FEATURE(tickChat(now));FEATURE(tickQuickChat(now));}
             stage="spectate";stages.enter("spectate",mod::nowUs());
-            if(gameContext)tickSpectate(now);
+            if(gameContext)FEATURE(tickSpectate(now));
             stage="notices";stages.enter("notices",mod::nowUs());
-            if(gameContext)tickNotices(now);
+            if(gameContext)FEATURE(tickNotices(now));
             stage="help";stages.enter("help",mod::nowUs());
-            if(gameContext)tickHelp(now);
-            if(gameContext){tickSpawners(now);tickArenaTrap(now);tickBosses(now);tickSpawnReg(now);tickTrapSteer(now);
-                if(config.groupEnemyAuthority)tickPuppets(now,true);
-                tickEnemyAnim(now);tickHandsWatch(now);
+            if(gameContext)FEATURE(tickHelp(now));
+            if(gameContext){FEATURE(tickSpawners(now));FEATURE(tickArenaTrap(now));FEATURE(tickBosses(now));FEATURE(tickSpawnReg(now));FEATURE(tickTrapSteer(now));
+                if(config.groupEnemyAuthority)FEATURE(tickPuppets(now,true));
+                FEATURE(tickEnemyAnim(now));FEATURE(tickHandsWatch(now));
 #ifndef MOD_FAKE_NETWORK
-                tickLabTitans(now);
+                FEATURE(tickLabTitans(now));
 #endif
-                tickAiTargetWatch(now);tickLpRedirect(now);tickPerception(now);tickAnimCopy(now,gameContext);tickWriteWatch(now);tickRoomExit(now);tickBossState(now,gameContext);tickGodmode(now,gameContext);tickMuleAt(now,gameContext);tickBtAreas(now,gameContext);tickBtProbe(gameContext);tickPromptLab(gameContext);tickUiProbe(gameContext);}
+                FEATURE(tickAiTargetWatch(now));FEATURE(tickLpRedirect(now));FEATURE(tickPerception(now));FEATURE(tickAnimCopy(now,gameContext));FEATURE(tickWriteWatch(now));FEATURE(tickRoomExit(now));FEATURE(tickBossState(now,gameContext));FEATURE(tickGodmode(now,gameContext));FEATURE(tickMuleAt(now,gameContext));FEATURE(tickBtAreas(now,gameContext));FEATURE(tickBtProbe(gameContext));FEATURE(tickPromptLab(gameContext));FEATURE(tickUiProbe(gameContext));}
 #ifndef COOP_RELEASE
             stage="feature module";stages.enter("feature module",mod::nowUs());
-            if(gameContext&&featHost)featHost->tick(mod::nowMs());
+            if(gameContext&&featHost)FEATURE(featHost->tick(mod::nowMs()));
 #endif
             stage="cargo command";stages.enter("cargo command",mod::nowUs());
+            runFeature("lab commands",[&]{
 #ifdef MOD_FAKE_NETWORK
             // The fake world has no cargo calls, so nothing there takes puppet.cargo. It takes the one line whose effect is
             // the mod's own: catcherat_end for the fight this game shows for a visit (runSpawner). Every other line has no
@@ -1132,16 +1145,19 @@ namespace mod_runtime {
                     note(("CARGO create id="+std::to_string(*id)+"\n").c_str());
                 }
             }
+});
             stage="continue";stages.enter("continue",mod::nowUs());
+            runFeature("auto continue",[&]{
             if(continueLastSave&&gameContext) {
                 if(continueAgain){continueAgain=false;autoContinue.again(now-startedAt);autoNoted=false;note("AUTO continue asked again (test command)\n");}
                 if(autoContinue.tick(now-startedAt,cache.available)){continueLastSave();if(autoContinue.calls()==1)note("AUTO continue: asking the game to load the last save\n");}
                 if(autoContinue.done()&&!autoNoted){autoNoted=true;note(("AUTO in game after "+std::to_string((now-startedAt)/1000)+" s, "+std::to_string(autoContinue.calls())+" requests\n").c_str());}
             }
+            });
             stage="body";stages.enter("body",mod::nowUs());
-            if(body&&gameContext)tickBody();
+            if(body&&gameContext)FEATURE(tickBody());
             stage="pad";stages.enter("pad",mod::nowUs());
-            tickUi();tickPad();notePose();
+            FEATURE(tickUi());FEATURE(tickPad());FEATURE(notePose());
             repTickEnd(now);
             stage="idle";stages.enter("idle",mod::nowUs());
             if(unappliedReceive) {receiveApply.add(clock-unappliedReceive);unappliedReceive=0;}
@@ -1157,6 +1173,19 @@ namespace mod_runtime {
             }
             return true;
         }catch(const std::exception& e){err=e.what();return false;}
+    }
+    std::string Runtime::featureName(const char* call){
+        const char* end=std::strchr(call,'(');return end?std::string(call,size_t(end-call)):std::string(call);}
+    bool Runtime::featureStopped(const char* call) const {
+        const auto name=featureName(call);
+        for(auto& s:stoppedFeatures)if(s==name)return true;
+        return false;
+    }
+    void Runtime::stopFeature(const char* call,const char* what){
+        const auto name=featureName(call);
+        if(std::find(stoppedFeatures.begin(),stoppedFeatures.end(),name)==stoppedFeatures.end())stoppedFeatures.push_back(name);
+        health.refuse(name,"stopped after an error ("+std::string(what)+"); the rest of OpenStrand keeps running",mod::nowMs());
+        note(("FEATURE "+name+" stopped for this session after an error: "+what+"; the rest of the mod keeps running\n").c_str());
     }
     void Runtime::tickLoop() {
         mod::FixedRate schedule(50000);

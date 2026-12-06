@@ -467,6 +467,16 @@ build/fake-chat-keys.so: $(SRC) $(HEADERS) | build
 build/fake-quickchat.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_QUICKCHAT_SIGNAL -fPIC -shared $(SRC) -o $@
 TESTMODE_FAKES = build/fake-testmode-event.so build/fake-testmode-rate.so build/fake-testmode-menu.so build/fake-serverinfo-base.so build/fake-chat-keys.so build/fake-quickchat.so
+# A failing feature costs that feature only (test_feature_faults.py must fail on each): its exception left to end the
+# tick, and a mod log write that throws.
+build/fake-feature-uncontained.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_FEATURE_UNCONTAINED -fPIC -shared $(SRC) -o $@
+build/fake-log-throws.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_LOG_THROWS -fPIC -shared $(SRC) -o $@
+feature-faults-test: build/fake.so build/fake-feature-uncontained.so build/fake-log-throws.so
+	python3 -B test_feature_faults.py
+.PHONY: feature-faults-test
+test: feature-faults-test
 # Materials and repairs with the others' totals added instead of topped up (test_supply_group.py must fail on it).
 build/fake-supply-adds.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_GROUPSUPPLY_ADDS -fPIC -shared $(SRC) -o $@

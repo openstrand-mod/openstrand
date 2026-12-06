@@ -36,6 +36,10 @@ box "Mod status screen" under Group settings; it writes `"status_screen":false` 
   start-up refusals report through `health.refuse(key,why)` (unavailable even when start-up switched the key off). Lab and Strandbox verbs,
   the debug menu and test tools are not listed. The log lines are unchanged; the player-facing reason says what does not happen and what
   still works.
+- A feature whose tick throws is stopped for the session and reported the same way (`runFeature` in `runtime.h`, `FEATURE` in
+  `mod_runtime_tick.cpp`): `health.refuse(name,why)` under the tick's name (`tickCargo`, or a block's name such as `lab commands`), one
+  `FEATURE ... stopped` log line and the notice; the other features and the link keep running. The mod log never stops the mod either: a
+  line that cannot be written is counted (`log_dropped` in the status document, `stopped_features` beside it).
 - The status document has a `status_screen` object (`open`, `page`, `pages`, `rows`) and a `health` object
   (`{"problems":N,"features":{"<key>":{"state","reason","since","failures","now"}}}`).
 
@@ -43,4 +47,6 @@ box "Mod status screen" under Group settings; it writes `"status_screen":false` 
 
 `test_storypanel_group.py` (property `status`): the key opens, turns and closes, Escape and a cutscene close it, the strip waits, a feature
 forced unavailable shows on the Problems page, in `health` and as one notice, key 0 never opens, it works without `story_panel`; four mutant
-builds must fail it. A live check presses F5 in a game and looks for the pages in the corner, and F5 again to turn them.
+builds must fail it. `test_feature_faults.py` (`make -C mod feature-faults-test`): a feature made to throw stops alone, is said once
+in the log and in `health`, and the tick and a later feature go on; a mod log that cannot be written loses counted lines and stops nothing;
+two mutant builds must fail it. A live check presses F5 in a game and looks for the pages in the corner, and F5 again to turn them.
