@@ -1986,7 +1986,7 @@ test: whaleclamp-test
 
 # The held catchers' mover clamp (moverclamp.h): the clamp, the table, the mover check, the site checks, the thunk.
 MOVERCLAMP_SRC = moverclamp_test.cpp moverclamp.cpp discovery.cpp
-MOVERCLAMP_MUTANTS = MOVERCLAMP_LOOKUP MOVERCLAMP_MATH MOVERCLAMP_BYTES MOVERCLAMP_MOVER MOVERCLAMP_ACTOR MOVERCLAMP_SLOT MOVERCLAMP_CLASS
+MOVERCLAMP_MUTANTS = MOVERCLAMP_LOOKUP MOVERCLAMP_MATH MOVERCLAMP_BYTES MOVERCLAMP_MOVER MOVERCLAMP_ACTOR MOVERCLAMP_SLOT MOVERCLAMP_CLASS MOVERCLAMP_PARTIAL
 build/moverclamp-test: $(MOVERCLAMP_SRC) moverclamp.h discovery.h | build
 	$(CXX) $(FLAGS) $(MOVERCLAMP_SRC) -o $@
 moverclamp-test: build/moverclamp-test
