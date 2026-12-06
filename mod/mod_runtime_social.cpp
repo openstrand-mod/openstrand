@@ -759,17 +759,27 @@ namespace mod_runtime {
         }
         for(auto& s:mod::own_strand::readStructures(*sampler,sampler->base,imageSize)){
             if(structureSocial)if(auto p=livePlan.find(s.online))structureSocialApply(s,p->social);
-            mod::livebuild::Seen v;v.online=s.online;v.owner=s.owner;v.state=s.record.state;v.position=s.record.at.position;seen.push_back(std::move(v));}
+            mod::livebuild::Seen v;v.online=s.online;v.owner=s.owner;v.state=s.record.state;v.position=s.record.at.position;v.id=s.record.id;v.object=s.record.object;seen.push_back(std::move(v));}
         auto anchor=anchorNow();
         auto step=livePlan.step(seen,anchor.pose.position,anchor.entity&&anchor.pose.available,now);
         for(auto& p:step.build){
             mod::puppet::Transform t;t.position=p.at.position;t.rotation=p.at.rotation;
-            const bool rope=mod::livebuild::isRope(p.type);
-            const std::array<float,4> line={p.rope.length,p.rope.direction[0],p.rope.direction[1],p.rope.direction[2]};
-            uint32_t id=constructServed(p.type,t,p.id,rope?&line:nullptr);++liveBuilt;
+            uint32_t id=constructServed(p.type,t,p.id,p.data?&*p.data:nullptr);++liveBuilt;livePlan.made(p.id,id);
             std::ostringstream o;o<<"LIVEBUILD built "<<p.id<<" type "<<int(p.type)<<" record "<<id<<" at "<<p.at.position[0]<<","<<p.at.position[1]<<","<<p.at.position[2];
-            if(rope)o<<" rope "<<line[0]<<" m along "<<line[1]<<","<<line[2]<<","<<line[3];
+            if(p.data&&mod::livebuild::isRope(p.type))o<<" rope "<<(*p.data)[0]<<" m along "<<(*p.data)[1]<<","<<(*p.data)[2]<<","<<(*p.data)[3];
+            else if(p.data)o<<" angle "<<(*p.data)[1]<<" rad";
             o<<"\n";note(o.str().c_str());
+        }
+        // The game's own find built a structure the mod had built: the mod's copy goes, exactly that object.
+        if(!step.extra.empty()&&!liveWrite){
+            try{auto writable=mod::mulegoal::nativeWritable();auto poke=mod::mulegoal::nativePoke();
+                liveWrite=[writable,poke](uint64_t a,const void* from,size_t n){if(!writable(a,n))return false;poke(a,from,n);return true;};}
+            catch(const std::exception& e){note((std::string("LIVEBUILD second copies stay: ")+e.what()+"\n").c_str());}}
+        for(auto& x:step.extra){
+            auto* sp=&*sampler;
+            const bool gone=liveWrite&&mod::livebuild::takeDown([sp](uint64_t a,void* o,size_t n){return sp->read(a,o,n);},liveWrite,sampler->base,x);
+            if(gone)++liveRemoved;
+            std::ostringstream o;o<<"LIVEBUILD "<<x.online<<" stands twice (the game's find built it again): this mod's record "<<x.id<<(gone?" taken down":" left (not written)")<<"\n";note(o.str().c_str());
         }
         for(auto& r:step.remove){
             if(!unconstruct)break;

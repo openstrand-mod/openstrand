@@ -1721,6 +1721,7 @@ struct Runtime final:ds::Transport {
     std::unique_ptr<mod::livebuild::Reader> liveReader;mod::livebuild::Plan livePlan;
     std::function<uint32_t(uint8_t,const mod::puppet::Transform&,const std::string&,const std::array<float,4>*)> constructServed;bool liveTried=false;
     uint64_t liveStepAt=0,liveBuilt=0,liveRemoved=0;unsigned liveTwice=0;
+    std::function<bool(uint64_t,const void*,size_t)> liveWrite;   // the mod's second copies taken down (livebuild::takeDown)
     std::optional<mod::structure_social::Calls> structureSocial;bool structureSocialTried=false;
     mod::structure_social::Memo structureSocialMemo;std::set<std::string> structureSocialRefused;
     void structureSocialApply(const mod::own_strand::Structure& s,const mod::structure_social::Metadata& social);
@@ -2273,6 +2274,7 @@ struct Runtime final:ds::Transport {
     void tickStructures(uint64_t now);
     mod::structures::NetCopies netCopies;uint64_t structRemoved=0;
     std::vector<ds::CargoEvent> structIn;
+    std::map<uint64_t,mod::structures::KindData> structKinds;bool structServedTried=false;   // the partner's per-kind data by ref, until its structure arrives
     // Shared orders (orders.h): opt-in share_orders. Standard orders only.
     mod::orders::UnitSync unitSync;
     mod::orders::Sync orderSync;std::vector<ds::CargoEvent> orderIn;std::function<bool(uint64_t,uint8_t)> orderRequest;std::map<uint64_t,uint8_t> orderDetails;

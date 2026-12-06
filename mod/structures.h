@@ -4,7 +4,7 @@
 // structures. Read side (read-only): the construction manager (global image+7bf4960) keeps one 0x710-byte record per
 // structure in a table that grows downwards from manager+0x5699c8 (live 2026-11-07): +0 a pointer into the image
 // (the record class) with the same pointer +0x10 stored at +0x10, +18 id (u32), +1c type (EDSConstructionPointType),
-// +1d category, +1e state (2 built, 1 the game's own, 0 refused or pending), +28 the world transform (3 f64 position,
+// +1d category, +1e state (0 not built, 1 built out of range, 2 in range, 3 being taken down, 4 being made), +28 the world transform (3 f64 position,
 // 9 f32 rotation rows). Ids: 10000..99999 are structures this porter built, 100000 and up "Net" structures (ours
 // from the partner included), lower ids the game's own. Write side: CreateConstruction(type, transform, false)
 // (game_offsets.md, "Structures").
@@ -17,16 +17,43 @@
 #include <vector>
 namespace mod::structures {
 struct Transform { std::array<double,3> position{}; std::array<float,9> rotation{}; };   // game axes, rows
-struct Record { uint32_t id=0; uint8_t type=0, category=0, state=0; Transform at; uint64_t built=0; uint32_t level=0; uint64_t object=0; std::array<int32_t,6> own{}; };   // own: materials this player delivered to it (+0x1f8, six kinds)   // built: the game's clock (clockNow); level: +0x6c (1 as built, 2 and up upgraded); object: the construction object (record - 0x18)
+// A structure's per-kind request data, the 16 bytes at request +0x578 (game_offsets.md, "A climbing rope's line"): a
+// climbing rope's length and unit direction; the angle in radians at +0x57c for a bridge, chiral bridge or jump stand.
+// The request a structure is made from must carry it: a rope with no direction is the shape of a tester crash, a bridge
+// without its angle stands flat.
+using KindData=std::array<float,4>;
+struct Record { uint32_t id=0; uint8_t type=0, category=0, state=0; Transform at; uint64_t built=0; uint32_t level=0; uint64_t object=0; std::array<int32_t,6> own{}; std::optional<KindData> kind; };   // own: materials this player delivered to it (+0x1f8, six kinds)   // built: the game's clock (clockNow); level: +0x6c (1 as built, 2 and up upgraded); object: the construction object (record - 0x18); kind: objectKind
 constexpr uint32_t PlayerFirst=10000,NetFirst=100000;
-constexpr uint64_t TableEnd=0x5699c8+0x710,Stride=0x710;constexpr unsigned MaxRecords=640;
-// Every record in the table window (the image range is [base, base+imageSize)).
+// The manager's inline pool: slot i's object at manager + 0x80 + i*0x710, i < 3140, filled from the top (slot 3139, its
+// record at +0x5699c8) down; the list of every object at +0x56a258 (count) / +0x56a260 (pointers).
+constexpr uint64_t TableEnd=0x5699c8+0x710,Stride=0x710,PoolBase=0x80,ObjectsCountAt=0x56a258,ObjectsAt=0x56a260;
+constexpr unsigned PoolSlots=3140;
+constexpr unsigned MaxRecords=640;   // the window travel.h copies (readTable reads the whole pool)
+constexpr size_t RecordBytes=0x580;  // read of each record: the fields below and the per-kind data
+// Every record in the pool, from the top slot down to the lowest slot the manager's object list uses (the whole pool
+// when the list cannot be read) in one guarded copy (the image range is [base, base+imageSize)).
 std::vector<Record> readTable(const discovery::Sampler&,uint64_t manager,uint64_t base,uint64_t imageSize);
+// The per-kind data a record's object holds, as its class takes it from a request (the classes' vtable +0x50): a rope's
+// length (+0x560) and direction (+0x540); a bridge's (+0x528), chiral bridge's (+0x590) or jump stand's (+0x580) angle.
+// `record` is the record's first bytes (record = object + 0x18); nothing for other kinds or too few bytes.
+std::optional<KindData> objectKind(uint8_t type,const uint8_t* record,size_t size);
+constexpr bool isRope(uint8_t type){return type>=27&&type<=29;}                                   // Stage, Player, Net FieldRope
+constexpr bool isAngled(uint8_t type){return (type>=30&&type<=35)||(type>=40&&type<=45);}         // bridges 30/45 m, chiral bridge, jump stand
+// What the request of a copy of type `netType` gets: what came with the structure when it is sound, else the game's own
+// default (a rope: 30 m along (1, 0, 0), as the online builder 0x2c5f850 without "ri"; an angle: 0). Nothing for kinds
+// without per-kind data.
+std::optional<KindData> copyKind(uint8_t netType,const std::optional<KindData>& sent);
+// The per-kind data on the partner wire: one event of the structure-level type sent just before the structure (same
+// ref): item KindItem + the length in centimetres, position the other three numbers times 1000.
+constexpr uint32_t KindItem=1000000,KindLengthMost=100000;
+struct KindWire { uint32_t item=0; std::array<double,3> position{}; };
+KindWire packKind(const KindData&);
+std::optional<KindData> unpackKind(uint32_t item,const std::array<double,3>& position);
 // Player-built type -> the Net variant shown for another player's structure; nothing for types without one.
 std::optional<uint8_t> netVariant(uint8_t playerType);
 // A structure as it travels: type (the builder's Player variant), position, and the rotation as yaw/pitch/roll
 // (radians; rows are right, forward, up). pack/unpack put type, pitch and roll into one u32 (8 + 12 + 12 bits).
-struct Built { uint8_t type=0; std::array<double,3> position{}; double yaw=0,pitch=0,roll=0; uint64_t id=0; };
+struct Built { uint8_t type=0; std::array<double,3> position{}; double yaw=0,pitch=0,roll=0; uint64_t id=0; std::optional<KindData> kind; };
 std::array<float,9> rotation(double yaw,double pitch,double roll);
 void angles(const std::array<float,9>&,double& yaw,double& pitch,double& roll);
 uint32_t pack(const Built&);

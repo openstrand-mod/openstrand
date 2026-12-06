@@ -15,17 +15,23 @@ play what another player builds would appear at your next load of that area, or 
 others build, at once](../server-api.md#notice-token-and-mod-endpoints)) with the notice token on a thread of its own, at the server's pace (3 s), and once a second on
 the game thread asks the game's construction queue for each structure it lacks within 2 km of the porter, nearest
 first, four at a time: the Net variant at the server's place and rotation, with the server's online id on the record and
-the area check counted as done, as received structures are made (`received.h`). A structure already there with that
+the area check counted as done, as received structures are made (`received.h`), and the per-kind data the game's own
+builder takes from the server's record: a climbing rope's line (`ri`; without it the game's 30 m along x) and a
+bridge's, chiral bridge's or jump stand's angle (`bi`; without it flat). A structure already there with that
 online id (the game's own copy, or the player's) is left alone. One that does not appear within 10 s is asked again,
 and given up after three asks. What the server lists as removed, or what a full read no longer lists, is taken down:
 the Net copies only, a 3 m box around it. Under a world that is the server's the copies carry this server's id, so they
 stand, the save leaves them out, and the next load builds them again.
 
 The log says `LIVEBUILD on`, `LIVEBUILD read …`, `LIVEBUILD built ID type T record R at …`, `LIVEBUILD removed …` and
-`LIVEBUILD given up: …`. Not covered: upgrades and materials put into another player's structure (names and likes:
-`build_social`, next section), and a second record if the game later makes its own from
-`findQpidObjects` (counted: `LIVEBUILD records with one online id twice`). `livebuild.h`; tests `livebuild_test.cpp`,
-mutants `BRIDGE`, `ROTATION`, `FULL_KEEPS`, `REMOVED_KEPT`, `REMOVE_OWN`, `FAR`, `RETRY_AT_ONCE`.
+`LIVEBUILD given up: …`. The game's own `findQpidObjects` does not look for an online id before it builds, so when it
+later serves a structure the mod built, the game holds it twice (`LIVEBUILD records with one online id twice`): the
+mod's copy is then taken down, exactly that record (its online id emptied first, so the game's copy keeps its online
+element), and the game's copy stays (`LIVEBUILD ID stands twice …: this mod's record R taken down`). Not covered:
+upgrades and materials put into another player's structure (names and likes: `build_social`, next section).
+`livebuild.h`; tests `livebuild_test.cpp`, mutants `BRIDGE`, `ROTATION`, `FULL_KEEPS`, `REMOVED_KEPT`, `REMOVE_OWN`,
+`FAR`, `RETRY_AT_ONCE`, `ROPE_ZERO`, `ROPE_AXES`, `ROPE_UNREAD`, `REMOVING_STANDS`, `ANGLE_SCALE`, `ANGLE_UNREAD`,
+`TWICE_KEPT`, `TWICE_ID_KEPT`.
 
 ## Builder names and likes on received structures
 

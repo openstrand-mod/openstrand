@@ -18,6 +18,7 @@
 #include <functional>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <thread>
 #include <set>
 #include <string>
@@ -38,7 +39,13 @@ constexpr bool isRope(uint8_t type){return type>=27&&type<=29;}   // Stage, Play
 // 10^exp with exp below 0 counted as 0, the length over 10^exp with exp of 0 or less counted as 2). The game's default
 // when "ri" is missing, not whole, or its length is not above zero.
 Rope ropeOf(int64_t pitch,int64_t heading,int64_t length,int64_t exp);
-struct Piece { std::string id; uint8_t type=0; structures::Transform at; structure_social::Metadata social; Rope rope; };
+// "bi" {a}: a bridge's, chiral bridge's or jump stand's angle, in radians as the game's builder reads it: a bridge's
+// `a` over 10^exp degrees (an exp below 1: `a` thousandths of a degree), a chiral bridge's or jump stand's over
+// 10^max(exp, 0) degrees. Without "bi" the copy stands at 0.
+float angleOf(uint8_t netType,int64_t a,int64_t exp);
+// data: the per-kind request data (structures.h KindData) of a rope (its line) or a bridge, chiral bridge or jump stand
+// (its angle); nothing for other kinds.
+struct Piece { std::string id; uint8_t type=0; structures::Transform at; structure_social::Metadata social; Rope rope; std::optional<structures::KindData> data; };
 struct Answer { bool read=false,full=false,more=false; std::string version; uint64_t waitMs=3000;
                 std::vector<Piece> pieces; std::vector<std::string> removed; unsigned skipped=0; };
 // The Net construction type for a server letter (`st` "30" picks the 30 m bridge); 0 for a kind the mod does not build.
@@ -50,14 +57,18 @@ Answer parse(const std::string& body);
 uint64_t delayAfter(const Answer&,unsigned& failures);
 // A construction record the game holds, as the plan needs it. state: the object's +0x36 (record +0x1e): 0 not built,
 // 1 out of range, 2 in range, 3 being taken down, 4 being made.
-struct Seen { std::string online; uint8_t owner=0,state=0; std::array<double,3> position{}; };
+// id: the construction id (record +0x18); object: the construction object.
+struct Seen { std::string online; uint8_t owner=0,state=0; std::array<double,3> position{}; uint32_t id=0; uint64_t object=0; };
 // The game takes a structure down (state 3) when it cannot stand where it was asked for: a climbing anchor with nothing
 // under its point (DSFieldRopeConstructionPoint's update 0x2d23d70 casts 1 m down; game_offsets.md "A climbing rope's
 // line"), as when the builder's anchor stood on something this player's world lacks. Such a record is not standing: the
 // plan asks again after the retry wait and gives the piece up after TriesPerPiece asks, instead of building it again
 // every few seconds.
 constexpr uint8_t Removing=3;
-struct Step { std::vector<Piece> build; std::vector<Seen> remove; std::vector<std::string> givenUp; unsigned twice=0; };
+// extra: copies the mod made of a structure the game now holds twice (its own find built the same online id again, live
+// 2026-12-07): the mod's record goes, exactly that object (takeDown), the game's stays (it carries the creator, the
+// angle, the materials, and the game refreshes it). With no copy of the game's, one of the mod's stays.
+struct Step { std::vector<Piece> build; std::vector<Seen> remove,extra; std::vector<std::string> givenUp; unsigned twice=0; };
 class Plan {
 public:
     void take(const Answer&);   // a read: a full one replaces what is wanted, else it adds and removes
@@ -67,10 +78,22 @@ public:
     const Piece* find(const std::string& id) const {auto p=wanted_.find(id);return p==wanted_.end()?nullptr:&p->second;}
     bool idle() const {return wanted_.empty()&&drop_.empty();}
     const std::string& since() const {return version_;}
+    // A record the mod asked the game for (the id queueConstruct returned), for that online id.
+    void made(const std::string& online,uint32_t id){if(id)made_[id]=online;}
 private:
+    std::map<uint32_t,std::string> made_;
     std::map<std::string,Piece> wanted_;std::set<std::string> drop_,givenUp_;std::map<std::string,unsigned> tries_;std::map<std::string,uint64_t> askedAt_;
     std::string version_;
 };
+// Take one of the mod's own copies down, exactly that object (the manager's removal, live 2026-12-07: object +0xaa |= 0x40
+// and +0xab |= 1, state 3 the next frame, slot freed; neighbours untouched). Its online id is emptied first (+0xb8 = the
+// static empty string, image+0x4562cb0): the teardown (0x2c45760 -> uploader +0x30) marks the online element of that id
+// Removed, and that element is the game's copy's. Only while the object is still that record (id +0x30, owner 2 at
+// +0xb2) and not marked yet. Game thread.
+using Read=std::function<bool(uint64_t,void*,size_t)>;
+using Write=std::function<bool(uint64_t,const void*,size_t)>;
+constexpr uint64_t EmptyString=0x4562cb0;
+bool takeDown(const Read&,const Write&,uint64_t base,const Seen&);
 // The reads, on a thread of their own at the server's pace: each answer read is kept for the game thread (take), and
 // `since` follows the last one. If the game thread does not take them for a while, they are dropped and the next read
 // is a full one.

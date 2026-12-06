@@ -28,6 +28,59 @@ int main(){
             CHECK(t.size()==3&&t[0].id==700&&t[0].type==25&&t[1].id==701&&t[1].at.position[1]==2&&t[2].id==702);
         }
     }
+    {   // The whole pool, not a window of its top 640 slots (3140 slots; a late save uses slots below 2500): the read
+        // goes down to the lowest slot on the manager's object list, in one copy. Fake memory holds the pool, the list
+        // count and pointer, and the list.
+        const uint64_t base=0x140000000,image=0x8000000,manager=0x20000000,list=0x30000000;
+        const uint64_t lo=manager+PoolBase;std::vector<unsigned char> pool(size_t(PoolSlots)*Stride+0x18);   // to the end of the top record's stride
+        std::vector<uint64_t> objects;
+        auto put=[&](unsigned slot,uint32_t id,uint8_t type){uint64_t object=manager+PoolBase+uint64_t(slot)*Stride,r=object+0x18-lo;
+            uint64_t q0=base+0x3000000,q2=q0+0x10;std::memcpy(&pool[r],&q0,8);std::memcpy(&pool[r+16],&q2,8);std::memcpy(&pool[r+0x18],&id,4);pool[r+0x1c]=type;pool[r+0x1e]=2;objects.push_back(object);};
+        put(PoolSlots-1,10001,25);put(2600,10002,28);put(7,100003,32);put(0,100004,26);
+        // The rope's line and the bridge's angle as their objects hold them (object +0x560 length, +0x540 direction;
+        // a bridge's angle at +0x528).
+        { uint64_t r=manager+PoolBase+2600ull*Stride-lo;float line[4]={24.5f,-.5f,0,-.8660254f};std::memcpy(&pool[r+0x560],&line[0],4);std::memcpy(&pool[r+0x540],&line[1],12);
+          uint64_t b=manager+PoolBase+7ull*Stride-lo;float a=-.1745f;std::memcpy(&pool[b+0x528],&a,4); }
+        int32_t count=int32_t(objects.size());
+        auto reader=[&](uint64_t a,void* o,size_t n){
+            if(a==manager+ObjectsCountAt&&n==4){std::memcpy(o,&count,4);return true;}
+            if(a==manager+ObjectsAt&&n==8){std::memcpy(o,&list,8);return true;}
+            if(a>=lo&&a+n<=lo+pool.size()){std::memcpy(o,&pool[a-lo],n);return true;}
+            if(a>=list&&a+n<=list+objects.size()*8){std::memcpy(o,reinterpret_cast<unsigned char*>(objects.data())+(a-list),n);return true;}
+            return false;};
+        mod::discovery::Sampler sm{reader,base};
+        auto t=readTable(sm,manager,base,image);
+        CHECK(t.size()==4&&t[0].id==10001&&t[1].id==10002&&t[2].id==100003&&t[3].id==100004);
+        if(t.size()==4){
+            CHECK(t[3].object==manager+PoolBase&&t[0].object==manager+PoolBase+uint64_t(PoolSlots-1)*Stride);
+            CHECK(t[1].kind&&std::fabs((*t[1].kind)[0]-24.5f)<1e-6&&std::fabs((*t[1].kind)[1]+.5f)<1e-6&&std::fabs((*t[1].kind)[3]+.8660254f)<1e-6);
+            CHECK(t[2].kind&&std::fabs((*t[2].kind)[1]+.1745f)<1e-6&&!t[0].kind&&!t[3].kind);}
+        // Only what the list uses is copied: with the lowest object at slot 2600, nothing below it is read.
+        objects={manager+PoolBase+uint64_t(PoolSlots-1)*Stride,manager+PoolBase+2600ull*Stride};count=2;
+        uint64_t lowest=~0ull;mod::discovery::Sampler watch{[&](uint64_t a,void* o,size_t n){if(a>=lo&&a<lowest)lowest=a;return reader(a,o,n);},base};
+        t=readTable(watch,manager,base,image);CHECK(t.size()==2&&lowest==manager+PoolBase+2600ull*Stride+0x18);
+        // An empty list: no structures. A list naming something that is not a pool slot: the whole pool.
+        count=0;CHECK(readTable(sm,manager,base,image).empty());
+        objects={manager+PoolBase+5,manager+PoolBase+7ull*Stride};count=2;CHECK(readTable(sm,manager,base,image).size()==4);
+    }
+    {   // Per-kind data: what a copy's request gets. A rope with a sound line keeps it; none, zero or nonsense gets the
+        // game's own 30 m along x (never the zero line of the crash). Bridges, chiral bridges and jump stands keep their
+        // angle (0 when none came); other kinds have none.
+        auto r=copyKind(29,KindData{24.5f,-.5f,0,-.8660254f});CHECK(r&&(*r)[0]==24.5f&&(*r)[1]==-.5f);
+        for(auto bad:{std::optional<KindData>{},std::optional<KindData>{KindData{1,0,0,0}},std::optional<KindData>{KindData{0,1,0,0}},std::optional<KindData>{KindData{30,std::nanf(""),0,0}}}){
+            auto d=copyKind(29,bad);CHECK(d&&(*d)[0]==30&&(*d)[1]==1&&(*d)[2]==0&&(*d)[3]==0);}
+        auto b=copyKind(35,KindData{0,-.1745f,0,0});CHECK(b&&(*b)[1]==-.1745f&&(*b)[0]==0);
+        const KindData flat{0,0,0,0},tilted{0,.3f,0,0},wild{0,100,0,0};
+        CHECK(copyKind(32,std::nullopt)==flat&&copyKind(42,tilted)==tilted&&copyKind(45,wild)==flat);
+        const KindData ones{1,1,1,1};CHECK(!copyKind(26,ones)&&!copyKind(7,std::nullopt));
+        // On the partner wire: centimetres and thousandths.
+        auto w=packKind(KindData{24.5f,-.5f,0,-.8660254f});auto u=unpackKind(w.item,w.position);
+        CHECK(w.item==KindItem+2450&&u&&std::fabs((*u)[0]-24.5f)<1e-4&&std::fabs((*u)[1]+.5f)<1e-5&&std::fabs((*u)[3]+.8660254f)<1e-5);
+        CHECK(!unpackKind(2,{0,0,0})&&!unpackKind(105,{0,0,0})&&!unpackKind(KindItem+KindLengthMost+1,{0,0,0}));
+        // A structure announced to the partner carries its record's data.
+        Sync s(1000);Record rope=rec(10050,28,2);rope.built=2000;rope.kind=KindData{12,0,1,0};
+        auto a=s.observe({rope});CHECK(a.size()==1&&a[0].kind&&(*a[0].kind)[0]==12);
+    }
     // The porter's matrix (live: rows -0.819,0.574,0 / -0.574,-0.819,0 / 0,0,1) is yaw 145 degrees.
     { auto r=rotation(145*Pi/180,0,0);CHECK(std::fabs(r[0]+.81915)<1e-4&&std::fabs(r[1]-.57358)<1e-4&&std::fabs(r[3]+.57358)<1e-4&&std::fabs(r[4]+.81915)<1e-4&&std::fabs(r[8]-1)<1e-6);
       double y,p,q;angles(r,y,p,q);CHECK(std::fabs(wrap(y-145*Pi/180))<1e-5&&std::fabs(p)<1e-6&&std::fabs(q)<1e-6); }

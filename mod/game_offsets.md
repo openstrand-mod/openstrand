@@ -6455,8 +6455,9 @@ signed-in player in every save. Id 0 means nobody known.
   charger `c` 15/16, catapult `a` 12/13, safe house `s` 3/4, watchtower `w` 9/10, bridge `b` 31/32 when `st` is "30"
   and 34/35 otherwise, rain shelter `n` 18/19, climbing rope `r` 28/29, ladder `l` 25/26, chiral bridge `g` 41/42,
   jump stand `j` 44/45; every other letter makes no construction here). It sets the request's creator from `c`
-  (`0x34b0100`, so 1 for the player's own) and its online id from `id`. An object the game already has (by online id,
-  a map at the builder's `+0x1a0`) is not made twice. Own objects must also fit the area's bandwidth: their
+  (`0x34b0100`, so 1 for the player's own) and its online id from `id`. It does not look the id up first (the map at
+  the builder's `+0x1a0` is only written, after the push): live (2026-12-07) a find built a second record for each
+  served object the mod had already built, while later finds added none once the game's own copy stood. Own objects must also fit the area's bandwidth: their
   `QpidCost` (config `+0x9c`) is added up against the area's capacity (`0x2c58640`) and the rest are dropped. Objects
   of other players count against `LimitOfNetCreation` (config `+0x94`; `+0x8c`/`+0x90` for the game's own and the
   player's, indexed by the owner byte) and all against 3140 records.
@@ -6555,6 +6556,23 @@ in `double.cpp`) did that until 2026-12-04, and a tester's game crashed when a p
 
 Live (2026-12-04, two lab copies, kit `rope_line.py`): the line reaches the construction object, its unit direction at
 object `+0x540` (the float at `+0x53c` is not the length), exactly as asked; an old build leaves it empty.
+
+Static (2026-12-07): each class copies its part of the request's `+0x578..+0x587` block into the object in its vtable
+`+0x50` (and back in `+0x48`). The rope (`0x2d24530`): length to `+0x560` (below 1 counts as 1, at most 30), direction
+to `+0x540..+0x548`, `+0x588` to `+0x564`. The bridges (`0x2d1e940`): the angle `+0x57c` to `+0x528`. The chiral
+bridge (`0x2cf54f0`): `+0x57c` to `+0x590`, `+0x580..+0x587` to `+0x560`. The jump stand (`0x2cf5540`): `+0x57c` to
+`+0x580`; above pi on a Net copy it is marked for removal at once. The builder for received structures (`0x2c5f850`)
+writes the angle from `bi.a` in radians: a bridge's `a / 10^exp` degrees (an `exp` below 1: `a` thousandths of a
+degree), a chiral bridge's or jump stand's `a / 10^max(exp, 0)` degrees; without `bi` 0 (a jump stand 100). Live
+(2026-12-07): a 45 m bridge served with `bi` -10 degrees read `-0.1745` at `+0x528` in the game's own copy, 0 in the
+mod's; a partner's rope built in peer mode read a zero line at `+0x540`. The mod now writes the block for both.
+
+**Taking one copy down without touching the online element.** The object teardown (`0x2c45760`, slot `+0x20`) calls
+the uploader's slot `+0x30` (`0x3487d70`), which, for an owner 1 or 2 object with a non-empty online id (`+0xb8`),
+sets the online element of that id to Removed (6; 3 after a dismantle), adding one when there is none. When the game
+holds two records with one online id (its find built a structure the mod had built), removing the mod's record would
+mark the game's copy's element: the mod empties the record's id first (`+0xb8` = the static empty string
+`image+0x4562cb0`), then sets `+0xaa |= 0x40`, `+0xab |= 1` (live: state 3 the next frame, the slot freed).
 
 **What takes an anchor down (live, write watches).** Every frame the manager's update (`0x2cba8e0`) runs each object's
 update through `0x2c98620`; the rope class's (`DSFieldRopeConstructionPoint` vfunc 3, `0x2d23d70`), while the rope

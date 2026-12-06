@@ -4,6 +4,7 @@
 #include "livebuild.h"
 #include <cmath>
 #include <cstdio>
+#include <map>
 using namespace mod::livebuild;
 unsigned failures=0;
 #define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"livebuild oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
@@ -129,8 +130,64 @@ static void plan(){
     // The game's own record being taken down (never asked by the plan): left to the game, not made over it.
     Plan g;g.take(full({piece("g",1)}));CHECK(g.step({removing("g")},here,true,0).build.empty());
 }
+// Bridges, chiral bridges and jump stands keep their angle (the game's own copy of a 45 m bridge with "bi" -10 degrees
+// read -0.1745 rad, live 2026-12-07; the mod's read 0): "bi" a over 10^exp degrees, a bridge with exp below 1 in
+// thousandths of a degree. Without "bi": 0. A rope's data is its line; a ladder has none.
+static const char* AngleBody=R"({"format":1,"version":"a-1","full":true,"objects":[
+ {"id":"bAAAAAAAAAAAA","t":"b","st":"","l":[1,2,3],"exp":5,"bi":{"a":-1000000}},
+ {"id":"bBBBBBBBBBBBB","t":"b","st":"30","l":[1,2,3],"exp":0,"bi":{"a":15000}},
+ {"id":"gCCCCCCCCCCCC","t":"g","l":[1,2,3],"exp":2,"bi":{"a":2000}},
+ {"id":"jDDDDDDDDDDDD","t":"j","l":[1,2,3],"exp":-3,"bi":{"a":45}},
+ {"id":"bEEEEEEEEEEEE","t":"b","st":"30","l":[1,2,3],"exp":2},
+ {"id":"rFFFFFFFFFFFF","t":"r","st":"0","l":[1,2,3],"exp":2,"ri":{"p":0,"h":18000,"l":1200}},
+ {"id":"lGGGGGGGGGGGG","t":"l","l":[1,2,3],"exp":2}],"removed":[]})";
+static void angles(){
+    auto a=parse(AngleBody);CHECK(a.read&&a.pieces.size()==7);
+    if(a.pieces.size()!=7)return;
+    auto angle=[&](size_t i){return a.pieces[i].data?(*a.pieces[i].data)[1]:999.f;};
+    CHECK(a.pieces[0].type==35&&near(angle(0),-0.1745329)&&near((*a.pieces[0].data)[0],0));
+    CHECK(a.pieces[1].type==32&&near(angle(1),0.2617994));      // 15000 thousandths: 15 degrees
+    CHECK(a.pieces[2].type==42&&near(angle(2),0.3490659));      // 2000 / 10^2: 20 degrees
+    CHECK(a.pieces[3].type==45&&near(angle(3),0.7853982));      // exp below 0 counts as 0: 45 degrees
+    CHECK(a.pieces[4].data&&near(angle(4),0));
+    auto& r=a.pieces[5];CHECK(r.data&&near((*r.data)[0],12)&&near((*r.data)[2],-1));
+    CHECK(!a.pieces[6].data);
+}
+// The game's find serving a structure the mod built (live 2026-12-07: a forced find made a second record for each
+// served object, "twice: 2"): the mod's copy goes, the game's stays, each once; with only the mod's copies, one stays.
+static void twice(){
+    const std::array<double,3> here{0,0,0};
+    auto rec=[](const std::string& online,uint32_t id,uint8_t owner=2){Seen v;v.online=online;v.owner=owner;v.state=2;v.id=id;v.object=0x1000ull*id;return v;};
+    Plan p;p.take(full({piece("n",1),piece("b",2)}));auto s=p.step({},here,true,0);CHECK(s.build.size()==2);
+    p.made("n",100401);p.made("b",100402);
+    s=p.step({rec("n",100401),rec("b",100402)},here,true,1000);CHECK(s.extra.empty()&&s.twice==0);
+    s=p.step({rec("n",100401),rec("b",100402),rec("n",100405),rec("b",100406)},here,true,2000);
+    CHECK(s.twice==2&&s.extra.size()==2&&s.build.empty()&&s.remove.empty());
+    if(s.extra.size()==2)CHECK(s.extra[0].id==100402&&s.extra[1].id==100401&&s.extra[0].object==0x1000ull*100402);
+    // Taken down (its online id emptied, then state 3): not asked again, the game's copy is left alone.
+    s=p.step({rec("n",100405),rec("b",100406)},here,true,3000);CHECK(s.extra.empty()&&s.build.empty());
+    // Two copies of the mod's own (asked twice): one stays. Beside any other record of that id (here the player's own,
+    // which is never taken) both go.
+    Plan q;q.take(full({piece("x",1)}));q.step({},here,true,0);q.made("x",100500);q.made("x",100501);
+    s=q.step({rec("x",100501),rec("x",100500)},here,true,1000);CHECK(s.extra.size()==1&&s.extra[0].id==100501);
+    Plan w;w.take(full({piece("y",1)}));w.step({},here,true,0);w.made("y",100600);
+    s=w.step({rec("y",100600),rec("y",10001,1)},here,true,1000);CHECK(s.extra.size()==1&&s.extra[0].id==100600);
+    // takeDown: only that object while it is still the record (id, owner 2, not marked): its online id becomes the
+    // static empty string, then the two removal bits.
+    std::map<uint64_t,uint8_t> mem;auto put=[&](uint64_t a,const void* v,size_t n){for(size_t i=0;i<n;++i)mem[a+i]=static_cast<const uint8_t*>(v)[i];};
+    auto read=[&](uint64_t a,void* o,size_t n){for(size_t i=0;i<n;++i){auto it=mem.find(a+i);if(it==mem.end())return false;static_cast<uint8_t*>(o)[i]=it->second;}return true;};
+    std::vector<uint64_t> writes;auto write=[&](uint64_t a,const void* v,size_t n){writes.push_back(a);put(a,v,n);return true;};
+    const uint64_t base=0x140000000,o=0x50000000;uint32_t id=100401;uint8_t owner=2,flags[2]={0x10,0x80};uint64_t online=0x60000010;
+    put(o+0x30,&id,4);put(o+0xb2,&owner,1);put(o+0xaa,flags,2);put(o+0xb8,&online,8);
+    Seen c=rec("n",100401);c.object=o;
+    Seen other=c;other.id=100402;CHECK(!takeDown(read,write,base,other)&&writes.empty());
+    CHECK(takeDown(read,write,base,c));
+    uint64_t now=0;uint8_t f[2]={};read(o+0xb8,&now,8);read(o+0xaa,f,2);
+    CHECK(now==base+EmptyString&&f[0]==0x50&&f[1]==0x81&&writes.size()==2&&writes[0]==o+0xb8);
+    CHECK(!takeDown(read,write,base,c)&&writes.size()==2);      // marked already
+}
 int main(){
-    kinds();rotation();answers();plan();social();rope();
+    kinds();rotation();answers();plan();social();rope();angles();twice();
     if(failures){std::fprintf(stderr,"%u livebuild oracle failures\n",failures);return 1;}
     std::puts("livebuild oracles passed");return 0;
 }

@@ -749,13 +749,24 @@ namespace mod_runtime {
         bool coop=partnerMode()&&construct;
         // Incoming structures arrive with the cargo events (type 3); tickCargo hands them over in structIn.
         uint64_t manager=0;std::vector<mod::structures::Record> records;
+        auto structKindOut=[&](const mod::structures::Built& b){   // before its structure, with the same ref
+            if(!b.kind)return;auto w=mod::structures::packKind(*b.kind);
+            ds::CargoEvent e;e.type=LevelWire;e.item=w.item;e.ref=structIdBase+b.id;e.position=w.position;core->queueCargo(e);};
         auto table=[&]()->const std::vector<mod::structures::Record>&{
             if(records.empty()&&sampler->read(sampler->base+0x7bf4960,&manager,8)&&manager){
                 if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
                 auto t0=mod::nowUs();records=mod::structures::readTable(*sampler,manager,sampler->base,imageSize);
                 if(!structTimed){structTimed=true;std::ostringstream o;o<<"STRUCT table read: "<<records.size()<<" records, "<<(mod::nowUs()-t0)/1000.<<" ms\n";note(o.str().c_str());}}
             return records;};
+        // A rope's line or a bridge's angle travels just before its structure, with its ref (structures.h packKind).
+        for(auto it=levelIn.begin();it!=levelIn.end();){
+            auto k=mod::structures::unpackKind(it->item,it->position);
+            if(!k){++it;continue;}
+            if(structKinds.size()>=256)structKinds.clear();
+            structKinds[it->ref]=*k;it=levelIn.erase(it);}
         for(auto& e:structIn) {
+            std::optional<mod::structures::KindData> sent;
+            if(auto k=structKinds.find(e.ref);k!=structKinds.end()){sent=k->second;structKinds.erase(k);}
             if(!coop){note("STRUCT partner structure ignored (not in peer mode)\n");continue;}
             std::array<double,3> game{e.position[0],e.position[2],e.position[1]};   // adapter -> game axes
             auto b=mod::structures::unpack(e.item,game,e.yaw);auto net=mod::structures::netVariant(b.type);
@@ -767,11 +778,20 @@ namespace mod_runtime {
             if(mod::structures::standing(table(),*net,b.position)||mod::structures::standing(table(),b.type,b.position)){note(("STRUCT partner structure ref "+std::to_string(e.ref)+" already stands here\n").c_str());continue;}
 #endif
             mod::puppet::Transform t;t.position=b.position;t.rotation=mod::structures::rotation(b.yaw,b.pitch,b.roll);
-            // Through the request without the wait for a build effect, so heavy structures stand at once (double.cpp);
-            // the export (which sets that wait) only where the request functions were not recognised.
-            if(constructRequest)constructRequest(*net,t,{});else construct(*net,t,false);
+            // Through the request without the wait for a build effect, so heavy structures stand at once (double.cpp), with
+            // the per-kind data: the partner's rope line and bridge angle (the game's default line when none came; a rope
+            // with none is the shape of the 2026-12-03 crash). The export (which sets that wait and leaves the data at zero)
+            // only where the request functions were not recognised, and never for a rope.
+            const auto data=mod::structures::copyKind(*net,sent);
+            if(!constructServed&&!structServedTried){structServedTried=true;
+                try{constructServed=mod::puppet::nativeConstructServed(*sampler);}catch(const std::exception& x){note((std::string("STRUCT per-kind data unavailable: ")+x.what()+"\n").c_str());}}
+            if(constructServed)constructServed(*net,t,std::string(),data?&*data:nullptr);
+            else if(mod::structures::isRope(*net)){note(("STRUCT partner rope ref "+std::to_string(e.ref)+" not built: no request with its line here\n").c_str());continue;}
+            else if(constructRequest)constructRequest(*net,t,{});else construct(*net,t,false);
             ++structMade;
-            std::ostringstream o;o<<"STRUCT created partner type "<<int(b.type)<<" as "<<int(*net)<<" ref "<<e.ref<<" at "<<b.position[0]<<","<<b.position[1]<<","<<b.position[2]<<"\n";note(o.str().c_str());
+            std::ostringstream o;o<<"STRUCT created partner type "<<int(b.type)<<" as "<<int(*net)<<" ref "<<e.ref<<" at "<<b.position[0]<<","<<b.position[1]<<","<<b.position[2];
+            if(data)o<<" data "<<(*data)[0]<<","<<(*data)[1]<<","<<(*data)[2]<<","<<(*data)[3]<<(sent?"":" (default)");
+            o<<"\n";note(o.str().c_str());
         }
         structIn.clear();
         if(!coop)levelIn.clear();
@@ -789,7 +809,7 @@ namespace mod_runtime {
               structTell=false;levelTell=true;
               if(config.shareSavedStructures){
                   auto all=structSync.everything(records);
-                  for(auto& b:all){ds::CargoEvent e;e.type=3;e.item=mod::structures::pack(b);e.ref=structIdBase+b.id;e.yaw=b.yaw;e.position={b.position[0],b.position[2],b.position[1]};core->queueCargo(e);++structSent;}
+                  for(auto& b:all){structKindOut(b);ds::CargoEvent e;e.type=3;e.item=mod::structures::pack(b);e.ref=structIdBase+b.id;e.yaw=b.yaw;e.position={b.position[0],b.position[2],b.position[1]};core->queueCargo(e);++structSent;}
                   std::ostringstream o;o<<"STRUCT this world's "<<all.size()<<" structures -> partner\n";note(o.str().c_str());
               }
           } }
@@ -837,6 +857,7 @@ namespace mod_runtime {
         }
         levelIn.clear();
         for(auto& b:structSync.observe(records)) {
+            structKindOut(b);
             ds::CargoEvent e;e.type=3;e.item=mod::structures::pack(b);e.ref=structIdBase+b.id;e.yaw=b.yaw;
             e.position={b.position[0],b.position[2],b.position[1]};   // game -> adapter axes
             core->queueCargo(e);++structSent;
