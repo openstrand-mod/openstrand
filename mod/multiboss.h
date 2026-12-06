@@ -116,6 +116,7 @@ struct Census {
     int32_t firstOwner=-1;            // the active fight whose territory names C+0xc0; -1: none does (stale or 0)
     uint32_t freeSlots=0; std::vector<Fight> fights; std::vector<Unit> units; uint32_t territories=0; TitanPath titanPath;
     std::vector<TitanMind> titans;    // each active titan fight's controller (its entity known)
+    uint32_t oddUnits=0;              // catcher units left out of `units`: no resource, or a pool not readable or over MaxPool
     size_t active() const;
 };
 Census read(const discovery::Sampler&);

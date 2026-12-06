@@ -42,7 +42,11 @@ Census read(const discovery::Sampler& s){
     for(int32_t i=0;i<*units;++i){
         const uint64_t u=pointer(s,ua+8*uint64_t(i));if(!u||pointer(s,u)!=s.base+CatcherUnitClass)continue;
         Unit x;x.unit=u;x.resource=pointer(s,u+UnitResource);const auto pool=value<uint32_t>(s,u+UnitPool);const uint64_t actors=pointer(s,u+UnitActors);
+#ifndef MUTANT_MULTIBOSS_ODD_UNIT
+        if(!x.resource||!pool||*pool>MaxPool||(*pool&&!actors)){++c.oddUnits;continue;}   // one odd unit: left out, the rest stands
+#else
         if(!x.resource||!pool||*pool>MaxPool||(*pool&&!actors))return c;
+#endif
         x.pool=*pool;x.type=value<uint8_t>(s,x.resource+ResourceType).value_or(255);x.resourcePool=value<uint32_t>(s,x.resource+ResourcePool).value_or(0);
         for(uint32_t k=0;k<x.pool;++k){const uint64_t a=pointer(s,actors+8*uint64_t(k));if(a&&value<uint8_t>(s,a+ActorLive).value_or(0))++x.live;}
         x.resourceEntities=value<uint32_t>(s,x.resource+ResourceEntities).value_or(0);
@@ -242,7 +246,7 @@ std::string text(const Census& c){
     o<<"MULTIBOSS manager "<<hex(c.manager)<<(c.known?"":" (incomplete read)")<<" records "<<c.fights.size()<<" active "<<c.active()
      <<" running "<<c.running<<" started "<<c.started<<" newest "<<hex(c.newest)<<" C+0xc0 "<<hex(c.firstParameter)
      <<" owner "<<(c.firstOwner<0?std::string("none"):"#"+std::to_string(c.firstOwner))<<" free effect slots "<<c.freeSlots
-     <<" territories "<<c.territories<<"\n";
+     <<" territories "<<c.territories<<(c.oddUnits?" catcher units not readable "+std::to_string(c.oddUnits):std::string())<<"\n";
     for(size_t i=0;i<c.fights.size();++i){auto& f=c.fights[i];
         o<<"MULTIBOSS fight #"<<i<<" id "<<hex(f.id)<<" "<<typeName(f.type)<<(f.active?" active":" ended")<<" entity "<<hex(f.entity)
          <<" territory "<<hex(f.territory)<<" parameter "<<hex(f.parameter)<<" slot "<<f.slot;
