@@ -32,7 +32,7 @@ bool readRecordField(const discovery::Sampler& s,uint64_t manager,unsigned index
 #endif
     return s.read(manager+Records+Stride*index+offset,out,size);
 }
-std::vector<Record> readRecords(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,unsigned limit,std::vector<unsigned>* unreadable){
+std::vector<Record> readRecords(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,unsigned limit,std::vector<unsigned>* unreadable,std::vector<uint8_t>* buffer){
     std::vector<Record> out;uint64_t v=0;
     if(!manager||!s.read(manager,&v,8)||v!=vtable)return out;
 #ifndef MUTANT_CARGO_FIRST511
@@ -40,7 +40,7 @@ std::vector<Record> readRecords(const discovery::Sampler& s,uint64_t manager,uin
 #else
     limit=std::min(limit,FirstRecords);
 #endif
-    std::vector<uint8_t> chunk(Stride*Chunk);
+    std::vector<uint8_t> own;std::vector<uint8_t>& chunk=buffer?*buffer:own;chunk.resize(Stride*Chunk);
     for(unsigned at=0;at<limit;at+=Chunk){
         unsigned n=std::min(Chunk,limit-at);
         // One copy per chunk (readOnce): a full double-checked scan cost 126 ms on the game thread (live 2026-11-09).
@@ -108,6 +108,18 @@ std::memcpy(&r.state,block+0x20,4);std::memcpy(&r.hash,block+0xc8,4);
       }
     }
     return out;
+}
+const std::vector<Record>& Snapshot::take(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,uint64_t now,uint64_t fullMs,bool* full){
+#ifndef MUTANT_CARGO_SNAPSHOT_EVERY
+    if(read_&&manager==manager_&&now>=readAt_&&now-readAt_<FreshMs){if(full)*full=full_;return records_;}
+#endif
+    const bool whole=!read_||manager!=manager_||now<fullAt_||now-fullAt_>=fullMs;
+    if(manager!=manager_)limit_=FirstRecords;
+    records_=readRecords(s,manager,vtable,whole?MaxRecords:limit_,nullptr,&buffer_);
+    if(whole){fullAt_=now;if(!records_.empty())limit_=scanLimit(records_);}
+    manager_=manager;readAt_=now;read_=true;full_=whole;++reads_;if(whole)++fulls_;
+    if(full)*full=full_;
+    return records_;
 }
 void Sync::expect(const Placement& p,uint64_t now){expected_.push_back({p,now});}
 size_t Sync::mirrored() const {return size_t(std::count_if(tracks_.begin(),tracks_.end(),[](auto& t){return t.second.mirror;}));}

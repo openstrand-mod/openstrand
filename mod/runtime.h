@@ -1446,7 +1446,8 @@ struct Runtime final:ds::Transport {
     std::function<bool()> gameEvent;bool inEvent=false;uint64_t eventOverAt=0;std::atomic<bool> fakeEvent{false};
     // Shared cargo (cargo.h): placements read from the game's cargo map go to the partner; theirs are created here.
     mod::cargo::Sync cargoSync;uint64_t cargoReadAt=0,cargoManagerSlot=0,cargoManagerVtable=0,cargoSent=0,cargoMade=0,cargoTaken=0,cargoRemoved=0;
-    uint64_t cargoFullAt=0;unsigned cargoLimit=mod::cargo::FirstRecords;   // a full record scan every 4 s, quick scans up to its mark
+    unsigned cargoLimit=mod::cargo::FirstRecords;   // the quick-scan mark last logged
+    mod::cargo::Snapshot cargoSnap;   // the record table, one read for the partner link, the case ledger and the hand-over (cargo.h)
     bool cargoIdsSet=false;
     // The game's creator of an order's cargo, for the story cases (orderload.h).
     std::function<bool(const mod::orderload::Case&)> orderCaseCreate;bool orderCaseTried=false;
@@ -1750,7 +1751,7 @@ struct Runtime final:ds::Transport {
     mod::modstatus::Health health;uint64_t healthAt=0;bool worldCargoVetoUp=false;
     void tickHealth(uint64_t now);
     std::unique_ptr<mod::caseledger::Core> caseCore;std::unique_ptr<mod::caseledger::Courier> caseCourier;
-    uint64_t caseLoads=0;bool caseLoadingNow=false;uint64_t caseReadAt=0,caseFullAt=0;unsigned caseLimit=mod::cargo::FirstRecords;bool caseUnavailableNoted=false,caseFeedNoted=false;
+    uint64_t caseLoads=0;bool caseLoadingNow=false;uint64_t caseReadAt=0,caseFullAt=0;bool caseUnavailableNoted=false,caseFeedNoted=false;
     std::string caseAccount;   // this porter's account on the server, learned from an answer (a make's owner, a hello's kept case)
     struct CaseSent {mod::caseledger::Op op=mod::caseledger::Op::Take;std::string id;size_t count=0;};   // a life batch: its first id and how many
     std::map<uint64_t,CaseSent> caseSent;                              // request tag -> what it was, for the log
@@ -1819,7 +1820,7 @@ struct Runtime final:ds::Transport {
     // giver's load (DeleteBaggage) and make it in the taker's (CreateAndAddBaggageToPlayer, or CreateBaggage at his feet
     // when that made nothing). The calls are the game's, or the fake world's (mod_test_hand_set).
     std::unique_ptr<mod::handover::Desk> handDesk;std::unique_ptr<mod::handover::Courier> handCourier;mod::marker::KeyEdge handEdge;
-    std::vector<std::u16string> handoverLines;uint64_t handReadAt=0,handFullAt=0;unsigned handLimit=mod::cargo::FirstRecords;bool handNoted=false;
+    std::vector<std::u16string> handoverLines;uint64_t handReadAt=0,handFullAt=0;bool handNoted=false;
     std::vector<mod::cargo::Record> handSeen;
     mod::handprompt::Prompt handPrompt;bool handPromptBound=false;
     void stopHandPrompt(const char* why,uint64_t now);

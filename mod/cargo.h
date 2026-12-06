@@ -67,11 +67,28 @@ inline bool shareable(const Record& r){return shareableKind(kind(r));}
 constexpr unsigned MaxRecords=0x1e98, FirstRecords=511;
 // unreadable: research scan only; recover each record after a failed chunk and report skipped indexes. Ordinary
 // scans keep their existing bulk-copy behaviour. readRecordField bounds every field to the inline table.
+// buffer: the chunk copy's storage, kept by a caller that reads often (Snapshot) instead of 295 KB allocated per call.
 std::vector<Record> readRecords(const discovery::Sampler&, uint64_t manager, uint64_t managerVtable, unsigned limit=FirstRecords,
-                                std::vector<unsigned>* unreadable=nullptr);
+                                std::vector<unsigned>* unreadable=nullptr, std::vector<uint8_t>* buffer=nullptr);
 bool readRecordField(const discovery::Sampler&,uint64_t manager,unsigned index,unsigned offset,void*,size_t);
 // How far the next quick scans must reach after a full one: past the highest record in use, never below FirstRecords.
 unsigned scanLimit(const std::vector<Record>& fullScan);
+// One read of the record table for every consumer (the case ledger, the hand-over and the partner link each read it every
+// 250 ms and made a full scan of 4.5 MB every 4 s of their own). take() reads at most once per FreshMs: a consumer polls no
+// faster than every 250 ms, so the copy it gets is always newer than its own last look. Quick reads reach the last full
+// scan's mark (scanLimit); a full scan is made when fullMs has passed since the last one, or for another manager (a load).
+// full: whether the records returned came from a full scan. The chunk buffer is kept between reads.
+class Snapshot {
+public:
+    static constexpr uint64_t FreshMs=200;
+    const std::vector<Record>& take(const discovery::Sampler&,uint64_t manager,uint64_t vtable,uint64_t now,uint64_t fullMs,bool* full=nullptr);
+    unsigned reads() const {return reads_;}
+    unsigned fullReads() const {return fulls_;}
+    unsigned limit() const {return limit_;}
+private:
+    std::vector<Record> records_;std::vector<uint8_t> buffer_;uint64_t manager_=0,readAt_=0,fullAt_=0;
+    bool read_=false,full_=false;unsigned limit_=FirstRecords,reads_=0,fulls_=0;
+};
 // The ids the game can make cargo of: its list-item table (DSBaggage2Manager's lookup 3439df0, a read-only hash map from
 // an item's id to its DSGameBaggageListItem). CreateBaggage (2cd6b20) and CreateAndAddBaggageToPlayer (2cd6a60) queue
 // any id; a spawn whose id no item has never resolves, the cargo manager never goes idle, and a private room's setup

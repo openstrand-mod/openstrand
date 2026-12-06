@@ -28,6 +28,23 @@ int main(){
         auto full=readRecords(sm,manager,vt,MaxRecords);CHECK(full.size()==3&&full[1].index==600&&full[2].index==7000&&full[2].hash==8000);
         CHECK(scanLimit(full)==7065&&scanLimit(quick)==FirstRecords&&scanLimit({})==FirstRecords);
         CHECK(readRecords(sm,manager,0x78,MaxRecords).empty());   // wrong manager vtable: nothing
+        {   // One read for every consumer (Snapshot): the ledger, the hand-over and the partner link within FreshMs share it;
+            // the first read and one every fullMs are full scans, the others reach the full scan's mark (not record 7000).
+            unsigned chunks=0;
+            mod::discovery::Sampler counted{[&](uint64_t a,void* o,size_t n){if(n>=0x240)++chunks;return sm.read(a,o,n);},base};
+            Snapshot snap;bool full=false;
+            auto& a=snap.take(counted,manager,vt,1000,4000,&full);CHECK(a.size()==3&&full&&snap.reads()==1&&snap.limit()==7065);
+            const unsigned firstChunks=chunks;CHECK(firstChunks>=1);
+            snap.take(counted,manager,vt,1100,4000,&full);snap.take(counted,manager,vt,1199,4000,&full);
+            CHECK(snap.reads()==1&&chunks==firstChunks&&full);   // the same copy, still the full one
+            put(manager+0x20+0x240ull*7000+0x28,0);              // the record past the mark is freed: a quick read still sees it gone (7000 < 7065)
+            auto& b=snap.take(counted,manager,vt,1250,4000,&full);CHECK(snap.reads()==2&&!full&&b.size()==2&&snap.fullReads()==1);
+            put(manager+0x20+0x240ull*7100+0x28,0x1234);         // a record beyond the mark: only the next full scan finds it
+            CHECK(snap.take(counted,manager,vt,1500,4000,&full).size()==2&&!full);
+            CHECK(snap.take(counted,manager,vt,5000,4000,&full).size()==3&&full&&snap.fullReads()==2&&snap.limit()==7165);
+            CHECK(snap.take(counted,manager+0x240,vt,5050,4000,&full).empty()&&full);   // another manager: read at once, in full
+            put(manager+0x20+0x240ull*7100+0x28,0);put(manager+0x20+0x240ull*7000+0x28,0x1234);
+        }
         {   // A shared crate with no hash of its own (made from an online mission) takes its item's (+0x34); a body (never shared) keeps 0.
             const uint64_t online=manager+0x20+0x240ull*11,gear=manager+0x20+0x240ull*12,def=manager+0x20+0x240ull*MaxRecords;
             put(online+0x28,def);put(online+0x20,uint32_t(OnPorter)<<8|SharedKind);put(gear+0x28,def);put(gear+0x20,uint32_t(OnPorter)<<8|KindBody);

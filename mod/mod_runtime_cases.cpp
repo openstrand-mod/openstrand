@@ -163,8 +163,8 @@ namespace mod_runtime {
                 return;}
             caseRecords=[this](bool full){
                 uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager)return std::vector<mod::cargo::Record>{};
-                auto r=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,full?mod::cargo::MaxRecords:caseLimit);if(full&&!r.empty())caseLimit=mod::cargo::scanLimit(r);
-                if(!r.empty())worldCargoMark(r,full);
+                bool whole=false;auto r=cargoSnap.take(*sampler,manager,cargoManagerVtable,mod::nowMs(),mod::activeTimers().cargoFullScanMs,&whole);(void)full;
+                if(!r.empty())worldCargoMark(r,whole);
                 return r;};
             caseTag=[this](uint32_t index,uint64_t slot,const mod::worldcargo::Guid& g){
                 uint64_t manager=0,vtable=0,handle=0,item=0;mod::worldcargo::Guid before{},after{};
@@ -334,7 +334,7 @@ namespace mod_runtime {
 #endif
         if(now-caseReadAt<250)return;
         caseReadAt=now;
-        const bool full=!caseFullAt||now-caseFullAt>=mod::activeTimers().cargoFullScanMs;if(full)caseFullAt=now;
+        const bool full=!caseFullAt||now-caseFullAt>=mod::activeTimers().cargoFullScanMs;if(full)caseFullAt=now;   // the fake world's reader; the game's is cargoSnap's
 #ifndef MOD_FAKE_NETWORK
         {auto anchor=anchorNow();if(!anchor.entity||!anchor.pose.available)return;}
 #endif

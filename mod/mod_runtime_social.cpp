@@ -946,8 +946,7 @@ namespace mod_runtime {
                 return;}
             handRecords=[this](bool full){
                 uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager)return std::vector<mod::cargo::Record>{};
-                auto r=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,full?mod::cargo::MaxRecords:handLimit);if(full&&!r.empty())handLimit=mod::cargo::scanLimit(r);
-                return r;};
+                (void)full;return cargoSnap.take(*sampler,manager,cargoManagerVtable,mod::nowMs(),mod::activeTimers().cargoFullScanMs);};
             handCarried=[this]()->std::optional<std::vector<mod::carry::Item>>{
                 auto anchor=anchorNow();uint64_t manager=0;
                 if(!anchor.entity||!sampler->read(cargoManagerSlot,&manager,8)||!manager)return std::nullopt;
