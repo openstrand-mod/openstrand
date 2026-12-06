@@ -28,9 +28,9 @@ int main(){
         auto full=readRecords(sm,manager,vt,MaxRecords);CHECK(full.size()==3&&full[1].index==600&&full[2].index==7000&&full[2].hash==8000);
         CHECK(scanLimit(full)==7065&&scanLimit(quick)==FirstRecords&&scanLimit({})==FirstRecords);
         CHECK(readRecords(sm,manager,0x78,MaxRecords).empty());   // wrong manager vtable: nothing
-        {   // A shared crate with no hash of its own (made from an online mission) takes its item's (+0x34); other kinds keep 0.
+        {   // A shared crate with no hash of its own (made from an online mission) takes its item's (+0x34); a body (never shared) keeps 0.
             const uint64_t online=manager+0x20+0x240ull*11,gear=manager+0x20+0x240ull*12,def=manager+0x20+0x240ull*MaxRecords;
-            put(online+0x28,def);put(online+0x20,uint32_t(OnPorter)<<8|SharedKind);put(gear+0x28,def);put(gear+0x20,uint32_t(OnPorter)<<8|1);
+            put(online+0x28,def);put(online+0x20,uint32_t(OnPorter)<<8|SharedKind);put(gear+0x28,def);put(gear+0x20,uint32_t(OnPorter)<<8|KindBody);
             const uint32_t own=0x782598d;std::memcpy(mem.data()+(def-base)+0x34,&own,4);
             auto r=readRecords(sm,manager,vt);CHECK(r.size()==3&&r[1].index==11&&r[1].hash==own&&r[2].index==12&&r[2].hash==0);
             CHECK(r[0].hash==1010);   // a hash of its own is kept
@@ -42,11 +42,12 @@ int main(){
             std::memcpy(mem.data()+mule-base+0xf8,&actor,4);std::memcpy(mem.data()+mule-base+0xfc,&name,4);
             auto records=readRecords(sm,manager,vt);CHECK(records[0].type==4&&records[0].originActor==42&&records[0].originName==0xabc);
         }
-        {   // A terminal's case: +c8 is the case's name, which no item has; it is shared and made by its list item's id.
+        {   // A terminal's case: +c8 is the case's name, which no item has; it is shared and made by its list item's id. A ladder's
+            // kind is 1 (live census 2026-12-07: PCCs, ladders and weapons are 1 or 2, only raw materials 7).
             const uint32_t name=0x421f0e4a,ladder=0x17012a15,known=0x770b6f70;
             const uint64_t box=manager+0x20+0x240ull*11,order=manager+0x20+0x240ull*12,def=manager+0x20+0x240ull*MaxRecords;
             std::memcpy(mem.data()+(def-base)+0x34,&ladder,4);
-            auto at=[&](uint64_t r,uint32_t c8,uint64_t mission){put(r+0x28,def);put(r+0x20,uint32_t(OnPorter)<<8|SharedKind);
+            auto at=[&](uint64_t r,uint32_t c8,uint64_t mission){put(r+0x28,def);put(r+0x20,uint32_t(OnPorter)<<8|1u);
                 std::memcpy(mem.data()+(r-base)+0xc8,&c8,4);put(r+0xb0,mission);};
             at(box,name,0);at(order,name,0x78);
             CHECK(knownItem(name));   // no lookup yet: every id is known, +c8 kept as before

@@ -211,13 +211,14 @@ Mapping a record to its case:
 
 ## Which cases the ledger keeps
 
-- **Shared kind** (record kind 7, no mission): every case a porter sets down while the rule `cargo` is on. Picked up
-  again, it stays in the ledger as `porter` him.
+- **Shared kinds** (record kind other than 4 cart and 5 body, no mission): every case a porter sets down while the rule
+  `cargo` is on: materials, ordinary cases, weapons, PCCs, ladders, items and equipment. Picked up again, it stays in the
+  ledger as `porter` him. (Until 2026-12-07 only kind 7 was shared; a live census showed 7 marks raw materials only.)
 - **A shared order's cases** (`share_order_units`, story cases in Shared story): the ledger keeps them with `mission`
   set, so the split-delivery question is answered by the rule (`deliver` moves the case, the other games remove their
   copies). The order itself stays in the owner's save; handing one in at a terminal of another player's game is the
   [native orders](../../STATUS.md#native-orders) research.
-- **Not kept:** equipped gear (kind 0), story cargo outside Shared story (kind 5). A ledger case moved into private-room storage remains a shelf case; private items are not introduced by storage.
+- **Not kept:** carts (kind 4: the record makes a floating carrier), story cargo outside Shared story (kind 5). Gear he wears is named in `hello` like anything he carries (at most 200 items, named cases first) but never becomes a case until he sets it down. A ledger case moved into private-room storage remains a shelf case; private items are not introduced by storage.
 - **Cargo the game puts in the world** (placed with the map, generated lost cargo, MULE cargo): Planned, see
   [world-cargo.md](world-cargo.md).
 

@@ -9234,8 +9234,10 @@ Reflected enums (descriptor `-1`, kind 3, u16 count at `+8`, values at `+0x18`, 
 - `EDSBaggage2Category` (`0x4c31608`): 0 Private, 1 SamMission, 2 SimpleMission, 3 OnlineMission, 4 Mule,
   5 FriendlyMule, 6 Discarded, 7 DynamicOffline, 8 BossBattle, 9 BossBattle640, 10 DynamicOffline640, 11 Reward,
   12 EnemyDeadbody, 13 OnlineTrash, 14 Cart, 15 DummyBaggage, 16 SpawnFromMule, 17 HalfLifeCube, 18 FiringRange. The
-  record byte `+20` the mod calls the kind fits this: 7 on crates `CreateBaggage` makes, 0 on the porter's equipped gear
-  (live 2026-11-07); read as the category from now on (not confirmed by a write).
+  record byte `+20` the mod calls the kind is **not** the category (that is `+104`): it is a type byte `0x2cb2180` derives
+  from the list item, `EDSBaggage2Type` below plus 6 equipment and 7 raw-material contents (live census 2026-12-07,
+  283 records: 7 on exactly the raw materials, 0 or 3 on ordinary cases, 0..2 on weapons, PCCs and ladders, 6 on
+  equipment).
 - `EDSBaggage2Type` (`0x4c31508`): 0 Normal, 1 MainWeapon, 2 SubWeapon, 3 Item, 4 Cart, 5 Body.
 - `EDSGameBaggageListItem_BaggageCaseType` (`0x4de8a60`): 0 Normal, 1 LiquidOnly, **2 Weapon**, 3 Item, 4 Equipment,
   5 BBPod, 6 BodyBag, 7 Dummy, 8 Handcuffs, 9 Material, 10 Cart, **11 ConstractionMachine** (the PCC), **12 Ladder**,

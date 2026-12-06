@@ -591,7 +591,7 @@ build/cargo-test: cargo_test.cpp cargo.cpp cargo.h discovery.cpp | build
 .PHONY: cargo-test
 cargo-test: build/cargo-test
 	./build/cargo-test
-	python3 -B mutants.py --sources "cargo_test.cpp cargo.cpp discovery.cpp" --prefix build/mutant-cargo- CARGO_ORIGIN CARGO_UNKNOWN_KEPT CARGO_KNOWN_ALL && echo KILLED 3 cargo mutants
+	python3 -B mutants.py --sources "cargo_test.cpp cargo.cpp discovery.cpp" --prefix build/mutant-cargo- CARGO_ORIGIN CARGO_UNKNOWN_KEPT CARGO_KNOWN_ALL CARGO_ITEM_HASH_MATERIALS && echo KILLED 4 cargo mutants
 CARGOSNAPSHOT_SRC = cargo_snapshot_test.cpp cargo_snapshot.cpp cargo.cpp discovery.cpp
 build/cargosnapshot-test: $(CARGOSNAPSHOT_SRC) cargo_snapshot.h cargo.h | build
 	$(CXX) $(FLAGS) $(CARGOSNAPSHOT_SRC) -o $@
@@ -659,6 +659,7 @@ CASELEDGER_MUTANTS += CASELEDGER_MULE_GROUND_IGNORED
 CASELEDGER_MUTANTS += CASELEDGER_LOAD_SCREEN_MISSED CASELEDGER_MULE_RULE
 CASELEDGER_MUTANTS += CASELEDGER_MULE_FIX_REPORT CASELEDGER_MULE_FIX_REPLACE CASELEDGER_MULE_FIX_CATEGORY CASELEDGER_MULE_FIX_MANY CASELEDGER_MULE_FIX_AGAIN
 CASELEDGER_MUTANTS += CASELEDGER_ACCOUNT_LATE
+CASELEDGER_MUTANTS += CASELEDGER_MATERIALS_ONLY CASELEDGER_HELLO_UNBOUNDED
 build/caseledger-test: $(CASELEDGER_SRC) caseledger.h mulecargo.h cargo.h worldcargo.h worldpost.h ../world/json.h ../world/cases.h | build
 	$(CXX) $(FLAGS) $(CASELEDGER_SRC) -o $@
 caseledger-test: build/caseledger-test

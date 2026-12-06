@@ -47,6 +47,7 @@ HelloReply parseHello(int status,const std::string& body);
 // ---- the requests ---------------------------------------------------------------------------------------------------
 enum class Op { Hello, Make, Reserve, Release, Take, Put, Give, Deliver, Lose, Gone, Life, Fix };
 struct Held { uint32_t hash=0; float life[2]{}; std::string tag, where="porter", carrier; };
+constexpr size_t HelloMax=200;   // the most items one hello may name (the server's PerPlayer, world/cases.h)
 struct LifeOf { std::string id; float life[2]{}, amount=0; };
 // One message to the server. `tag` is the core's number for it: the answer comes back with it (Core::reply).
 struct Request {

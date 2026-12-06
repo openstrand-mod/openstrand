@@ -79,7 +79,11 @@ std::memcpy(&r.state,block+0x20,4);std::memcpy(&r.hash,block+0xc8,4);
         // 0x782598d). Without it the ledger could never make a case of it (the server refuses hash 0).
 #ifndef MUTANT_CARGO_NO_ITEM_HASH
         // The same for a case of no order whose +c8 no item has (a terminal's case: makeId).
+#ifndef MUTANT_CARGO_ITEM_HASH_MATERIALS
+        if(shareable(r)&&(!r.hash||(!r.mission&&!knownItem(r.hash)))){
+#else
         if(kind(r)==SharedKind&&(!r.hash||(!r.mission&&!knownItem(r.hash)))){
+#endif
             uint32_t own=0;if(item<=UINT64_MAX-0x38&&s.read(item+0x34,&own,4))r.hash=makeId(r.hash,own,r.mission!=0);}
 #endif
         #ifndef MUTANT_CARGO_ORIGIN
@@ -97,7 +101,7 @@ std::memcpy(&r.state,block+0x20,4);std::memcpy(&r.hash,block+0xc8,4);
         std::memcpy(&r.originActor,block+0xf8,4);std::memcpy(&r.originName,block+0xfc,4);
         r.type=block[0x104];
 #endif
-        if(r.mission||kind(r)==SharedKind||r.type==4||r.type==5||r.type==16||std::any_of(r.origin.begin(),r.origin.end(),[](auto b){return b!=0;})||unreadable)std::memcpy(r.life,block+0x30,8);
+        if(r.mission||shareable(r)||r.type==4||r.type==5||r.type==16||std::any_of(r.origin.begin(),r.origin.end(),[](auto b){return b!=0;})||unreadable)std::memcpy(r.life,block+0x30,8);
         if(r.mission||unreadable){r.type=block[0x104];std::memcpy(&r.flags,block+0x204,4);std::memcpy(&r.flags2,block+0x208,4);
             if((unreadable&&item>UINT64_MAX-0x38)||!s.read(item+0x34,&r.item,4))r.item=0;}
         out.push_back(r);
