@@ -6,7 +6,6 @@ MUTANT_DIAG_REPEAT
 
 # Compiled, run and SURVIVED (2026-12-07): the tests do not cover these guards. Each needs a test first.
 MUTANT_BTPROBE_ALL_SKIP
-MUTANT_BT_LOST_ECHO
 
 # Fake-world guards no test builds: each needs a fake-*.so rule and a case in its family.
 MOD_MUTANT_CASES_WIRE_NO_VETO
