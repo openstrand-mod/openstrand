@@ -85,6 +85,21 @@ std::string Reporter::batch(size_t most){
         s+="{\"seq\":"+std::to_string(e.e.seq)+",\"kind\":\""+eventName(e.e.kind)+"\",\"arg\":"+std::to_string(e.e.arg)+",\"ms\":"+std::to_string(e.ms)+"}";}
     return s+"]";
 }
+uint64_t backoff(unsigned fails){
+    if(!fails)return 0;
+    uint64_t f=1;for(unsigned i=1;i<fails&&f<BackoffMax;++i)f*=2;
+    return EventEveryMs*f;
+}
+namespace {
+// No answer, too many calls, or the server failed: the same call later. 400/403 and the like are the server's word.
+bool again(int status){
+#ifndef MUTANT_JOB_REPORT_5XX_DROPS
+    return status==0||status==429||status>=500;
+#else
+    return status==0||status==429;
+#endif
+}
+}
 std::optional<Request> Reporter::next(uint64_t now){
     if(busy_||done_)return std::nullopt;
     if(run_.empty()){
@@ -97,9 +112,14 @@ std::optional<Request> Reporter::next(uint64_t now){
 #endif
         return Request{"run-start","POST","/coop/job-run-start","{\"id\":"+quote(id_)+",\"version\":"+std::to_string(version_)+",\"digest\":"+quote(digest_)
                        +",\"mode\":"+quote(mode_)+",\"team\":"+std::to_string(team)+"}"};}
-    if(!events_.empty()&&(!ended_||events_.size()>EventsPerCall)&&(!lastEvents_||now>=lastEvents_+EventEveryMs)){
+    if(!events_.empty()&&(!ended_||events_.size()>EventsPerCall)&&(!lastEvents_||now>=lastEvents_+std::max(EventEveryMs,backoff(eventFails_)))){
         busy_=true;lastEvents_=now;return Request{"run-event","POST","/coop/job-run-event","{\"run\":"+quote(run_)+",\"events\":"+batch(EventsPerCall)+"}"};}
-    if(ended_&&!resultSent_&&events_.size()<=EventsPerCall){
+#ifndef MUTANT_JOB_RESULT_STORM
+    const bool resultDue=!resultAt_||now>=resultAt_+backoff(resultFails_);
+#else
+    const bool resultDue=true;   // the mutant: a failed result is sent again at once, every call
+#endif
+    if(ended_&&!resultSent_&&events_.size()<=EventsPerCall&&resultDue){
         busy_=true;resultSent_=true;
         return Request{"run-result","POST","/coop/job-run-result","{\"run\":"+quote(run_)+",\"outcome\":"+quote(outcome_)+",\"ms\":"+std::to_string(ms_)
                        +",\"events\":"+batch(EventsPerCall)+",\"track\":"+quote(track_)+",\"score\":"+score_+"}"};}
@@ -112,11 +132,11 @@ void Reporter::answer(const Request& r,const Answer& a,uint64_t now){
         else{done_=true;refused_=a.status?std::to_string(a.status)+" "+errorOf(a.body):"no answer from the server";}
         return;}
     if(r.tag=="run-event"){
-        if(a.status==429||a.status==0){for(auto it=out_.rbegin();it!=out_.rend();++it)events_.push_front(*it);lastEvents_=now;}   // again later
-        else if(a.status==200)sentEvents_+=out_.size();
+        if(again(a.status)){for(auto it=out_.rbegin();it!=out_.rend();++it)events_.push_front(*it);lastEvents_=now;++eventFails_;}   // again later
+        else{eventFails_=0;if(a.status==200)sentEvents_+=out_.size();}
         out_.clear();return;}
     if(r.tag=="run-result"){
-        if(a.status==0||a.status==429){resultSent_=false;for(auto it=out_.rbegin();it!=out_.rend();++it)events_.push_front(*it);out_.clear();return;}
+        if(again(a.status)){resultSent_=false;resultAt_=now;++resultFails_;for(auto it=out_.rbegin();it!=out_.rend();++it)events_.push_front(*it);out_.clear();return;}
         sentEvents_+=a.status==200?out_.size():0;out_.clear();
         verdict_=verdictOf(a.status,a.body);
         if(!verdict_){Verdict d;d.verdict="not recorded";d.reason=std::to_string(a.status)+" "+errorOf(a.body);verdict_=d;}

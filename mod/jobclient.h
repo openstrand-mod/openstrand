@@ -38,7 +38,11 @@ std::string text(const Verdict&);                         // "verified, place 1"
 std::string errorOf(const std::string& body);             // the server's {"error": ...}, or ""
 std::string quote(const std::string&);                    // a JSON string
 
-// One run's reports. The caller sends what next() gives and hands its answer to answer().
+// One run's reports. The caller sends what next() gives and hands its answer to answer(). A call with no answer, a 429
+// or a 5xx is sent again with what it carried: after EventEveryMs, twice that after a second failure in a row, up to
+// BackoffMax times EventEveryMs. Another refusal (400, 403) is final.
+constexpr unsigned BackoffMax=64;
+uint64_t backoff(unsigned fails);         // the wait after `fails` failures in a row (0: none)
 class Reporter {
 public:
     Reporter(std::string id,unsigned version,std::string digest,std::string mode,uint32_t team);
@@ -55,7 +59,8 @@ public:
     uint64_t sent() const {return sentEvents_;}
 private:
     std::string id_,digest_,mode_;unsigned version_;uint32_t team_;
-    std::string run_,refused_,outcome_,track_,score_="null";uint64_t ms_=0,lastEvents_=0,sentEvents_=0;
+    std::string run_,refused_,outcome_,track_,score_="null";uint64_t ms_=0,lastEvents_=0,sentEvents_=0,resultAt_=0;
+    unsigned eventFails_=0,resultFails_=0;   // calls in a row with no answer, 429 or 5xx: each waits twice as long (Backoff)
     bool startSent_=false,busy_=false,ended_=false,resultSent_=false,done_=false;
     struct E { jobs::TeamEvent e;uint64_t ms; };std::deque<E> events_;std::vector<E> out_;
     std::optional<Verdict> verdict_;
