@@ -3,6 +3,7 @@
 // Game-free core: sign-in and one gateway call at a time on JSON values; `http.cpp` puts it on a socket. The
 // message shapes are the game's own (mod/game_offsets.md, "Online protocol"); nothing here talks to the publisher's
 // service or knows its keys. One World is one co-op group's shared world and is saved as one JSON document.
+#include "dirty.h"
 #include "fast_timers.h"
 #include "limits.h"
 #include "handover.h"
@@ -30,6 +31,7 @@
 #include <map>
 #include <mutex>
 #include <set>
+#include <unordered_map>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -42,6 +44,14 @@ constexpr size_t MaxObjectsPerPlayer=4000,MaxAccounts=65536,MaxNameBytes=64,MaxK
 // for one object's data on the way, and this much for one page and one request of a live link.
 constexpr size_t MaxImportedPerServer=20000,MaxSharedPostBytes=64*1024,LinkPageObjects=500,LinkPageBytes=1024*1024,MaxLinkRequestBytes=4096;
 constexpr size_t MaxWorldFileBytes=512u*1024*1024;
+// What one game may send (a stranger's client can send anything): a gateway call's body (a footpath's data is the
+// largest the game sends, footpaths::MaxDataChars), one stored object's data (the same as a linked object's), and the
+// ids one getQpidObjects, lookup or reverseLookup is answered for (the game asks at most 10 in a refresh; reverseLookup
+// carries a Steam friend list). Further ids are not answered.
+constexpr size_t MaxGatewayBodyBytes=512*1024,MaxObjectPostBytes=MaxSharedPostBytes,MaxRefreshIds=64,MaxLookupIds=512,MaxReverseLookupIds=2048;
+// A world whose last save came to this much takes no new objects until it is smaller again: the save after them would
+// not load (MaxWorldFileBytes).
+constexpr size_t FullWorldFileBytes=MaxWorldFileBytes/4*3;
 // Identity keys (README, "Identity"): how long a sign-in ticket and a relay token are good. A ticket: until its first
 // sign-in, at most TicketUnusedSeconds after it was made; then TicketGraceSeconds more (a sign-in that is asked again).
 // A relay token: until its first HELLO, at most RelayTokenUnusedSeconds; then while HELLOs keep coming, until
@@ -349,10 +359,14 @@ public:
     std::string owner() const {std::lock_guard<std::mutex> g(lock_);return owner_;}
     // One gateway call: `name` is the last path element ("createObject"), `body` the request body as received.
     Reply call(const std::string& token,const std::string& name,const std::string& body,int64_t nowSeconds);
-    json::Value snapshot() const;
+    json::Value snapshot(uint64_t* generation=nullptr) const;   // and the count of changes it holds
     void restore(const json::Value&);
-    bool dirty() const {std::lock_guard<std::mutex> g(lock_);return dirty_;}
-    void saved(){std::lock_guard<std::mutex> g(lock_);dirty_=false;}
+    bool dirty() const {std::lock_guard<std::mutex> g(lock_);return bool(dirty_);}
+    // The file holds the changes up to `generation` (the count snapshot() gave; by default all of them).
+    void saved(uint64_t generation=UINT64_MAX){std::lock_guard<std::mutex> g(lock_);dirty_.savedUpTo(generation);}
+    // The size of the world file as last written (or refused for its size): from FullWorldFileBytes on, no new objects.
+    void noteFileBytes(size_t bytes){std::lock_guard<std::mutex> g(lock_);full_=bytes>=FullWorldFileBytes;}
+    bool full() const {std::lock_guard<std::mutex> g(lock_);return full_;}
     std::function<void(const std::string&)> log;   // one line per notable event (unknown calls, refusals)
     // Linked servers. This world's own id is made once and saved with it.
     std::string serverId() const {std::lock_guard<std::mutex> g(lock_);return serverId_;}
@@ -482,7 +496,7 @@ private:
     std::map<std::string,std::string> tokens_;      // token -> player id
     std::map<std::string,Object> objects_;          // by object id
     std::vector<Like> likes_;                       // oldest first, at most MaxLikes
-    uint64_t nextObject_=1;bool dirty_=false;
+    uint64_t nextObject_=1;Dirty dirty_;bool full_=false;
     std::string serverId_,epoch_;uint64_t changes_=0;
     std::string name_;std::map<std::string,std::string> linkNames_;   // this world's display name; server id -> link name
     std::string homeLocked(const std::string& server,const std::string& given) const;
@@ -493,7 +507,26 @@ private:
     // Identity: the owner's account, and the tickets and relay tokens the launchers took (by text).
     struct Pass { std::string account;uint64_t relayId=0;int64_t issued=0,used=0;bool publish=false; };   // used: first sign-in; a token's last HELLO
     std::string owner_;std::map<std::string,Pass> tickets_,relayTokens_,noticeTokens_,dashboardTokens_,jobTokens_;
-    uint64_t stamps_=0;void touch(Object& o){o.stamp=++stamps_;}   // an object's state changed (what notices reads)
+    // An object's state changed (what notices, built and signs read). byStamp_ finds what changed after a stamp without
+    // a walk over every object; an entry whose object is gone or stamped again since is skipped where it is read.
+    uint64_t stamps_=0;std::map<uint64_t,std::string> byStamp_;
+    void touch(Object& o){
+        if(o.stamp){auto i=byStamp_.find(o.stamp);if(i!=byStamp_.end()&&i->second==o.id)byStamp_.erase(i);}
+        o.stamp=++stamps_;
+#ifndef MUTANT_WORLD_STAMP_INDEX
+        byStamp_[o.stamp]=o.id;
+#endif
+#ifndef MUTANT_WORLD_AREA_INDEX
+        byArea_[o.post.get("q").integer()].insert(o.id);
+#endif
+    }
+    // Object ids by area (findQpidObjects): added by touch() and restore(); an id whose object is gone or now in
+    // another area is dropped where it is read.
+    std::map<int64_t,std::set<std::string>> byArea_;
+    template<class F> void changedSince(uint64_t after,F each) const {   // each(object) in stamp order, stamps after `after`
+        for(auto i=byStamp_.upper_bound(after);i!=byStamp_.end();++i){
+            auto o=objects_.find(i->second);if(o!=objects_.end()&&o->second.stamp==i->first)each(o->second);}}
+    void pruneStamps();   // drops the entries of removed objects once they outnumber the objects
     // An object removed (what built reads): its id with a stamp, the oldest forgotten past BuiltGoneMax.
     std::deque<std::pair<std::string,uint64_t>> gone_;uint64_t goneFloor_=0;
     board::Store board_;
@@ -532,6 +565,7 @@ private:
         if(kind=="cutscene")return cutscene::KeepSeconds;   // a state is said again every 10 s while its game is in the cutscene
         return kind=="level"?LevelKeepSeconds:kind=="rain"?RainKeepSeconds:orderKind(kind)?OrderKeepSeconds:EventKeepSeconds;}   // a level stays, rain a minute (it is said again while it falls), an order's party a day, the rest an hour
     void dropped(const std::string& id){
+        pruneStamps();
 #ifndef MUTANT_BUILT_GONE
         gone_.emplace_back(id,++stamps_);if(gone_.size()>BuiltGoneMax){goneFloor_=gone_.front().second;gone_.pop_front();}
 #else
@@ -583,6 +617,13 @@ private:
     std::string friendEntry(const std::string& key,const std::string& entry) const;   // an account key for a list entry, or it throws
     mutable std::map<std::string,uint64_t> relayIds_;    // account of a key -> its relay id (relayViewer)
     std::map<uint64_t,std::string> travelAccounts_;size_t travelIndexSize_=0; // rebuilt when the account set grows
+    // Players by id (playerById, every gateway call) and by relay id (the relay's samples, noteTravel): keys of players_,
+    // rebuilt when the account set grows (accounts are never removed), restore() replaces it, or (relay ids) a relay id,
+    // a ban or the identity rule changes.
+    mutable std::unordered_map<std::string,std::string> byId_;mutable size_t byIdSize_=0;
+    std::unordered_map<uint64_t,std::string> byRelay_;size_t byRelaySize_=0;bool byRelayKeys_=false,byRelayStale_=true;
+    Player* relayPlayer(uint64_t relayId);   // the unbanned player with this relay id, or null
+    int64_t maintainedAt_=-1;                // the second noteTravel last ran cases_.maintain
     struct TravelState {int64_t at=0;bool play=false,vehicle=true;int64_t cases=-1;};
     std::map<uint64_t,TravelState> travelStates_;
     std::map<uint64_t,int64_t> travelNext_;

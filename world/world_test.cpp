@@ -44,7 +44,7 @@ int main(){
     CHECK(w.call(tb,"updateObject","{\"id\":\""+id+"\",\"ci\":{\"cp\":1,\"col\":2}}",300).status==403);
     CHECK(w.call(tb,"sendLike","{\"oid\":\""+id+"\",\"lp\":3,\"lp2\":0}",300).status==200);
     CHECK(w.call(tb,"sendLike","{\"oid\":\""+id+"\",\"lp\":-5}",300).status==400);
-    {auto got=json::parse(w.call(tb,"getQpidObjects","{\"ids\":[\""+id+"\"]}",300).body).get("objects");CHECK(got.items().size()==1&&got.items()[0].get("lp").integer()==3);}
+    {auto got=json::parse(w.call(tb,"getQpidObjects","{\"ids\":[\""+id+"\"]}",300).body).get("n").get("oa");CHECK(got.items().size()==1&&got.items()[0].get("lp").integer()==3);}
     // Likes: Bob's like reaches Ann's history once (not Bob's, not again after `since`, not for a like of her own).
     auto history=[&](const std::string& token,const char* body){return json::parse(w.call(token,"getLikeHistory",body,900).body).get("like_histories");};
     {auto h=history(ta,"{\"uid\":\"\",\"since\":0}");CHECK(h.items().size()==1);
@@ -57,6 +57,7 @@ int main(){
     // The saved document restores everything, sessions included.
     auto saved=w.snapshot();World r([]{return std::string("fresh");});r.restore(json::parse(saved.dump()));
     CHECK(r.objects()==1&&r.playerOf(ta2)==playerId("steam-a")&&r.snapshot().dump()==saved.dump());
+    CHECK(json::parse(r.call(tb,"findQpidObjects","{\"q\":226,\"o\":{\"ct\":{\"l\":5}}}",200).body).get("n").get("oa").items().size()==1);   // found in its area after a restart
     {bool threw=false;try{r.restore(json::parse("{\"format\":3}"));}catch(const std::exception&){threw=true;}CHECK(threw);}
     CHECK(w.call(ta2,"deleteObject","{\"id\":\""+id+"\"}",400).status==200);CHECK(w.objects()==0);
     CHECK(w.call(ta2,"createObject","not json",1).status==400);
@@ -84,8 +85,48 @@ int main(){
      // An object stored before this (an older world file) is handed without them as well.
      const std::string kept="{\"c\":\"\",\"rmat\":[1]}";auto at=saved.find(kept);CHECK(at!=std::string::npos);
      if(at!=std::string::npos){saved.replace(at,kept.size(),"{\"c\":\"acct-older\",\"rmat\":[1]}");World back([]{return std::string("b");});back.restore(json::parse(saved));
-         auto again=json::parse(back.call(bob,"getQpidObjects","{\"ids\":[\""+old+"\"]}",60).body).get("objects");
+         auto again=json::parse(back.call(bob,"getQpidObjects","{\"ids\":[\""+old+"\"]}",60).body).get("n").get("oa");
          CHECK(again.items().size()==1&&again.items()[0].get("rmt").items()[0].get("c").string()==""&&back.snapshot().dump().find("acct-older")!=std::string::npos);}}
+    // What one stranger's client may send (a public server): a body of many small values, a big body, a big object, a
+    // long or repeated id list. None of them gets an answer that costs the server many times its size.
+    {unsigned k=0;World o([&k]{return "x"+std::to_string(++k);});auto ann=tokenOf(o.signIn("steam-a","Ann","g")),bob=tokenOf(o.signIn("steam-b","Bob","g"));
+     auto values=[](size_t count){std::string t="[";for(size_t i=0;i<count;++i)t+=i?",0":"0";return t+"]";};
+     {bool threw=false;try{json::parseBody(values(json::Parser::MaxBodyValues));}catch(const std::exception&){threw=true;}CHECK(threw);}   // the array counts too
+     {bool threw=false;try{json::parseBody(values(json::Parser::MaxBodyValues-1));}catch(const std::exception&){threw=true;}CHECK(!threw);}
+     CHECK(json::parse(values(json::Parser::MaxBodyValues)).items().size()==json::Parser::MaxBodyValues);   // our own files and answers: no value cap
+     CHECK(o.call(ann,"getQpidObjects","{\"ids\":"+values(json::Parser::MaxBodyValues)+"}",1).status==400);
+     CHECK(o.call(ann,"findQpidObjects","{\"q\":1,\"pad\":\""+std::string(MaxGatewayBodyBytes,'a')+"\"}",1).status==413);
+     CHECK(o.call("nobody","findQpidObjects",std::string(MaxGatewayBodyBytes+1,' '),1).status==401);   // no session comes first still
+     // An object: at most MaxObjectPostBytes of data, made or changed.
+     const std::string pad(MaxObjectPostBytes,'p');
+     CHECK(o.call(ann,"createObject","{\"t\":\"l\",\"q\":226,\"pad\":\""+pad+"\"}",1).status==413&&o.objects()==0);
+     auto made=o.call(ann,"createObject","{\"t\":\"l\",\"q\":226,\"si\":{\"a\":1}}",1);CHECK(made.status==200);const auto id=json::parse(made.body).get("id").string();
+     CHECK(o.call(ann,"updateObject","{\"id\":\""+id+"\",\"ci\":{\"pad\":\""+pad+"\"}}",2).status==413);
+     CHECK(o.snapshot().dump().find(pad)==std::string::npos);
+     CHECK(o.call(ann,"updateObject","{\"id\":\""+id+"\",\"ci\":{\"cp\":1}}",2).status==200);
+     // Ids: each once, at most MaxRefreshIds (getQpidObjects), MaxLookupIds (lookup), MaxReverseLookupIds (reverseLookup).
+     auto repeated=[](const std::string& v,size_t count){std::string t="[";for(size_t i=0;i<count;++i)t+=(i?",\"":"\"")+v+"\"";return t+"]";};
+     CHECK(json::parse(o.call(bob,"getQpidObjects","{\"ids\":"+repeated(id,1000)+"}",3).body).get("n").get("oa").items().size()==1);
+     CHECK(json::parse(o.call(bob,"lookup","{\"ids\":"+repeated(playerId("steam-a"),1000)+"}",3).body).get("users").items().size()==1);
+     CHECK(json::parse(o.call(bob,"reverseLookup","{\"bs\":"+repeated("steam-a",1000)+"}",3).body).get("users").items().size()==1);
+     std::string many="[";for(size_t i=0;i<MaxRefreshIds;++i)many+="\"lNOSUCHOBJ"+std::to_string(100+i)+"\",";many+="\""+id+"\"]";
+     CHECK(json::parse(o.call(bob,"getQpidObjects","{\"ids\":"+many+"}",3).body).get("n").get("oa").items().empty());
+     std::string friends="[";for(size_t i=0;i<MaxReverseLookupIds;++i)friends+="\"f"+std::to_string(i)+"\",";friends+="\"steam-a\"]";
+     CHECK(json::parse(o.call(bob,"reverseLookup","{\"bs\":"+friends+"}",3).body).get("users").items().empty());
+     // A world whose file came to FullWorldFileBytes takes no new object until it is smaller again; changes still go.
+     o.noteFileBytes(FullWorldFileBytes);CHECK(o.full()&&o.call(ann,"createObject","{\"t\":\"l\",\"q\":226}",4).status==403&&o.objects()==1);
+     CHECK(o.call(ann,"updateObject","{\"id\":\""+id+"\",\"ci\":{\"cp\":2}}",4).status==200);
+     o.noteFileBytes(FullWorldFileBytes-1);CHECK(!o.full()&&o.call(ann,"createObject","{\"t\":\"l\",\"q\":226}",5).status==200);
+     // A real beyond 64 bits (1e300) is the largest integer, not undefined behaviour.
+     CHECK(json::parse("1e300").integer()==INT64_MAX&&json::parse("-1e300").integer()==INT64_MIN&&json::parse("2.9").integer()==2);}
+    // A world restored over another with as many players: its players are found by id (lookup), the old ones not.
+    {unsigned k=0;World one([&k]{return "r"+std::to_string(++k);}),two([&k]{return "s"+std::to_string(++k);});
+     auto t=tokenOf(one.signIn("steam-a","Ann","g"));one.signIn("steam-b","Bob","g");two.signIn("steam-c","Cid","g");two.signIn("steam-d","Dee","g");
+     auto names=[&](World& w,const std::string& token,const std::string& key){auto u=json::parse(w.call(token,"lookup","{\"ids\":[\""+playerId(key)+"\"]}",1).body).get("users").items();return u.size()==1?u[0].get("displayName").string():std::string();};
+     CHECK(names(one,t,"steam-a")=="Ann");
+     auto doc=json::parse(two.snapshot().dump());
+     one.restore(doc);auto t2=tokenOf(one.signIn("steam-c","Cid","g"));
+     CHECK(names(one,t2,"steam-c")=="Cid"&&names(one,t2,"steam-d")=="Dee"&&names(one,t2,"steam-a").empty());}
     // Caps: players and objects per player.
     World full([&n]{return "t"+std::to_string(++n);});
     // The cap is the policy's `players`, at most MaxAccounts (too many to fill here, 65536 sign-ins); the setting refuses more.

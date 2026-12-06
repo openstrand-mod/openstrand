@@ -374,6 +374,10 @@ static void giveByRelay(){
     auto c=json::parse(done.body).get("case");CHECK(c.get("where").string()=="porter"&&c.get("holder").string()!=mine&&c.get("holder").string()==c.get("owner").string());
     CHECK(c.get("holder_name").string()=="Bob");   // a game shows people by name, never an account id
     CHECK(request(tb,give.dump(),1003).status==409);   // not his to give twice from the old holder
+    // Bob's game comes back with another relay id: it names him at once, the old one nobody.
+    w.apiNoticeToken("bob",1004,"",5,{},"Bob");
+    auto moved=give;moved.set("to_relay","0000000000000005");CHECK(request(ta,moved.dump(),1004).status!=404);
+    CHECK(request(ta,give.dump(),1004).status==404);
 }
 static void storagePlaces(){
     for(auto where:{"vehicle","cart","shelf"}){

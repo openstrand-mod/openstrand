@@ -199,7 +199,7 @@ Reply Front::handle(const Request& r,int64_t now){
         // Under identity none, an unsigned launcher names its own account (there is no proof of identity).
         if(account.empty()&&world_.policy().identity=="none"){
             account=query(q,"player");
-            if(account.empty()&&r.body.size()<=8192){try{account=json::parse(r.body).get("player").string();}catch(const std::exception&){}}
+            if(account.empty()&&r.body.size()<=8192){try{account=json::parseBody(r.body).get("player").string();}catch(const std::exception&){}}
             if(!accountKeyText(account)||identity::accountIsKey(account))account.clear();}
 #ifdef MUTANT_STORYSAVE_RATE
         if(call!="story-save"&&call!="story-save-range"&&call!="owner/story-save")

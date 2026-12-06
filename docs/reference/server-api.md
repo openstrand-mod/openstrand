@@ -110,12 +110,19 @@ All routes sit under the optional `--prefix SECRET` path segment (requests witho
   12 alphanumeric characters (the last 4 characters are a hash of the rest of the ID, keyed with `server_id`;
   `idtag.h`), or the upload's existing ID ([An object's own ID](#an-objects-own-id)). Only the builder may update or
   delete (imports and remnants return `403`). Policy-blocked uploads (`build`, `limit`) return `200` and are stored as
-  `held` for the builder; exceeding 4000 stored objects returns `403`.
+  `held` for the builder; exceeding 4000 stored objects returns `403`. An object's data is at most 64 KB (`413`, also
+  for an `updateObject` that would exceed it), and a world whose file reached 384 MB returns `403` (`world-full`).
+  A gateway body is at most 512 KB (`413`) and every request body at most 65536 JSON values (`400`); `lookup` answers
+  at most 512 ids and `reverseLookup` 2048, each id once.
 - `findQpidObjects`: Returns other players' shared objects in the requested area (`q`), up to requested counts per type
   (`o.ct`), selected by `curate` ([Object curation](#object-curation-and-server-world-tagging)). If `ro` is present,
   returns footpaths (`n.ro`); an `ro`-only request without `o` returns no structures.
-- `getQpidObjects`, `reverseLookup`: Looks up stored objects by ID (kept/held/waiting objects returned only to their
-  builder) and players. Under `identity=keys`, `reverseLookup` of Steam IDs finds no player.
+- `getQpidObjects`: The game's refresh of objects it was handed (every QpidUpdateIntervalSec, 600 s, up to 10 IDs;
+  the server answers at most 64, each once).
+  Answers in the `findQpidObjects` shape (`n.oa`, with empty `ro`, `m`, `ob`, `od`, `oe`, `op`); kept/held/waiting
+  objects are returned only to their builder, and an object handed back is told as the collection builder's, as the
+  find told it.
+- `reverseLookup`: Looks up players by Steam ID. Under `identity=keys`, it finds no player.
 - `lookup`: Returns builder display name (`displayName`): local players by name only; linked-server builders as `Name ·
   Home`; collection imports as `Name · collection`. Under `identity=keys`, `boundAccount` carries the public key rather
   than a Steam ID.

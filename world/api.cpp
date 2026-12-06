@@ -330,17 +330,18 @@ Reply World::built(const std::string& token,const std::string& since,int64_t now
     // The kinds the game's construction manager makes (world.cpp TypeNames): not roads, signs, cairns, bikes or mushrooms.
     static const std::string Kinds="pcswbnrlgjza";
     Value list=Value::array(),removed=Value::array();bool more=false;
-    for(auto& o:objects_){
-        const Object& ob=o.second;const std::string& t=ob.post.get("t").string();
-        if(t.size()!=1||Kinds.find(t[0])==std::string::npos)continue;
+    // A full read walks every object; a read of what changed walks only the objects stamped since (byStamp_).
+    auto each=[&](const Object& ob){
+        const std::string& t=ob.post.get("t").string();
+        if(t.size()!=1||Kinds.find(t[0])==std::string::npos)return;
 #ifndef MUTANT_BUILT_OWN
-        if(ob.creator==myId)continue;   // his own: his game built it
+        if(ob.creator==myId)return;   // his own: his game built it
 #endif
-        if(!full&&ob.stamp<=after)continue;
+        if(!full&&ob.stamp<=after)return;
 #ifndef MUTANT_BUILT_UNSERVED
-        if(!servedTo(ob,myId)){if(!full)removed.push(ob.id);continue;}   // held, kept or waiting now: gone from his world
+        if(!servedTo(ob,myId)){if(!full)removed.push(ob.id);return;}   // held, kept or waiting now: gone from his world
 #endif
-        if(list.items().size()>=BuiltFullMax){more=true;continue;}
+        if(list.items().size()>=BuiltFullMax){more=true;return;}
         Value row=objectResponse(ob);
 #ifndef MUTANT_SOCIAL_NAME
         std::string builder=ob.name;
@@ -348,7 +349,9 @@ Reply World::built(const std::string& token,const std::string& since,int64_t now
         else if(auto* p=playerById(ob.creator))builder=ob.collection.empty()?p->name:builderLabel(p->name,CollectionHome);
         row.set("builder_name",builder.empty()?"Porter":builder);
 #endif
-        list.push(row);}
+        list.push(row);};
+    if(full)for(auto& o:objects_)each(o.second);
+    else changedSince(after,each);
     if(!full)for(auto& d:gone_)if(d.second>after)removed.push(d.first);
     Value out=Value::object();out.set("format",1);out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);
     out.set("wait_ms",timers().builtWaitMs);out.set("objects",list);out.set("removed",removed);out.set("more",more);
@@ -371,20 +374,21 @@ Reply World::signs(const std::string& token,const std::string& since,int64_t now
 #endif
     }
     Value list=Value::array(),removed=Value::array();bool more=false;
-    for(auto& o:objects_){
-        const Object& ob=o.second;
+    auto each=[&](const Object& ob){
 #ifndef MUTANT_SIGNS_KINDS
-        if(ob.post.get("t").string()!="t")continue;   // structures are built's
+        if(ob.post.get("t").string()!="t")return;   // structures are built's
 #endif
 #ifndef MUTANT_SIGNS_OWN
-        if(ob.creator==myId)continue;                 // his own: his game put it up
+        if(ob.creator==myId)return;                 // his own: his game put it up
 #endif
-        if(!full&&ob.stamp<=after)continue;
+        if(!full&&ob.stamp<=after)return;
 #ifndef MUTANT_SIGNS_UNSERVED
-        if(!servedTo(ob,myId)){if(!full)removed.push(ob.id);continue;}   // held, kept or waiting now: gone from his world
+        if(!servedTo(ob,myId)){if(!full)removed.push(ob.id);return;}   // held, kept or waiting now: gone from his world
 #endif
-        if(list.items().size()>=SignsFullMax){more=true;continue;}
-        list.push(objectResponse(ob));}
+        if(list.items().size()>=SignsFullMax){more=true;return;}
+        list.push(objectResponse(ob));};
+    if(full)for(auto& o:objects_)each(o.second);
+    else changedSince(after,each);
     // Removed ids of every kind: a game takes down only the signs it holds under that id.
     if(!full)for(auto& d:gone_)if(d.second>after)removed.push(d.first);
     Value out=Value::object();out.set("format",1);out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);
@@ -395,7 +399,7 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
     std::lock_guard<std::mutex> g(lock_);
     auto* me=chatPlayer(token,now);
     if(!me)return noticeTokenRefused();
-    Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"event","not JSON");}
+    Value d;try{d=json::parseBody(body);}catch(const std::exception&){return refuse(400,"event","not JSON");}
     const std::string kind=d.get("kind").string();
     if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","caseready","finishask","finishvote","replay","bosslife","supply","voidout","wear","cutscene"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||
         d.get("value").integer()>(storycases::finishKind(kind)?storycases::NonceMax:1000))
@@ -641,7 +645,7 @@ Reply World::togetherSay(const std::string& token,const std::string& body,int64_
 #ifndef MUTANT_TOGETHER_RULE
     if(policy_.together!="on")return refuse(403,"together-off","deliveries made together are not credited on this server");
 #endif
-    Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"together","not JSON");}
+    Value d;try{d=json::parseBody(body);}catch(const std::exception&){return refuse(400,"together","not JSON");}
     auto finite=[&](const char* k,double& out){const Value& v=d.get(k);if(!v.isInt()&&v.kind()!=json::Value::Real)return false;out=v.real();return std::isfinite(out)&&std::fabs(out)<1e7;};
     together::Delivery dl;
     const Value& order=d.get("order");const Value& helpers=d.get("helpers");
@@ -915,7 +919,7 @@ namespace {
 // anything changes. Empty `why`: the body is good.
 Value body(const std::string& text,const std::vector<std::string>& fields,std::string& why,const std::vector<std::string>& flags={},const std::vector<std::string>& lists={}){
     Value in;
-    try{if(text.size()>MaxApiBody)bad("too long");in=json::parse(text);if(!in.isObject())bad("not an object");}
+    try{if(text.size()>MaxApiBody)bad("too long");in=json::parseBody(text);if(!in.isObject())bad("not an object");}
     catch(const std::exception&){why="the body is a JSON object";return {};}
     auto has=[](const std::vector<std::string>& v,const std::string& s){return std::find(v.begin(),v.end(),s)!=v.end();};
     for(auto& m:in.members()){
@@ -937,7 +941,7 @@ Reply ownerApi(World& w,const std::string& method,const std::string& call,const 
     try{
         Value out=Value::object();
         if(call=="reset-world-cargo"){
-            auto d=json::parse(text);if(!d.get("area").isInt()||d.get("area").integer()<0||d.get("area").integer()>65535)return answer(400,"area: 0..65535");
+            auto d=json::parseBody(text);if(!d.get("area").isInt()||d.get("area").integer()<0||d.get("area").integer()>65535)return answer(400,"area: 0..65535");
             out.set("reset",uint64_t(w.resetWorldCargo(d.get("area").integer())));return ok(out);}
         if(call=="review"){
             Value in=body(text,{"accept","reject","accept_player"},why);if(!why.empty())return answer(400,why);
@@ -1027,7 +1031,7 @@ Reply launcherApi(World& w,const std::string& method,const std::string& call,con
         // (decimal) under identity none, where a relay id is whatever the launcher names; under keys it is the key's.
         if(method!="POST")return answer(404,"not found");
         Value in;
-        try{if(text.size()>collection::MaxTextChars+1024)bad("too long");in=json::parse(text);if(!in.isObject())bad("not an object");}
+        try{if(text.size()>collection::MaxTextChars+1024)bad("too long");in=json::parseBody(text);if(!in.isObject())bad("not an object");}
         catch(const std::exception&){return answer(400,"the body is a JSON object");}
         const std::vector<std::string> fields=call=="collection"?std::vector<std::string>{"player","objects","near","name","relay_id"}:std::vector<std::string>{"player","collection","place","relay_id"};
         for(auto& m:in.members()){
@@ -1070,7 +1074,7 @@ Reply launcherApi(World& w,const std::string& method,const std::string& call,con
         return ok(w.apiFriends(key));}
     // A change: one JSON object with exactly the fields of this call, all of them checked before anything changes.
     Value in;
-    try{if(text.size()>MaxApiBody)bad("too long");in=json::parse(text);if(!in.isObject())bad("not an object");}
+    try{if(text.size()>MaxApiBody)bad("too long");in=json::parseBody(text);if(!in.isObject())bad("not an object");}
     catch(const std::exception&){return answer(400,"the body is a JSON object");}
     const std::vector<std::string> fields=call=="choices"?std::vector<std::string>{"player","offer_builds","offer_old"}:
                                           call=="offer"?std::vector<std::string>{"player","object","all","answer"}:call=="ticket"?std::vector<std::string>{"player","name"}:call=="notice-token"?std::vector<std::string>{"player","colour","relay_id","name"}:pass?std::vector<std::string>{"player"}:std::vector<std::string>{"player","object","all"};
@@ -1139,7 +1143,7 @@ Reply World::vehicleSay(const std::string& token,const std::string& body,int64_t
 #ifndef MUTANT_VEHICLES_OFF
     if(policy_.cargo!="on")return refuse(403,"vehicles-off","vehicles are not shared on this server");
 #endif
-    Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"vehicles","not JSON");}
+    Value d;try{d=json::parseBody(body);}catch(const std::exception&){return refuse(400,"vehicles","not JSON");}
     const std::string op=d.get("op").string();
     parkedPrune(now);
     if(op=="take"||op=="back"){
@@ -1225,7 +1229,7 @@ Reply World::handoverSay(const std::string& token,const std::string& body,int64_
     std::lock_guard<std::mutex> g(lock_);
     auto* me=chatPlayer(token,now);
     if(!me)return noticeTokenRefused();
-    Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"handover","not JSON");}
+    Value d;try{d=json::parseBody(body);}catch(const std::exception&){return refuse(400,"handover","not JSON");}
 #ifndef MUTANT_HANDOVER_OFF
     // A hand-over already under way finishes when the rule changes; a new one needs the rule.
     // A load onto another player's vehicle (`dest`) is cargo too.
@@ -1281,6 +1285,21 @@ Reply World::rankingsRead(const std::string& token,bool all,int64_t now){
 }
 
 namespace world {
+World::Player* World::relayPlayer(uint64_t relayId){
+    if(!relayId)return nullptr;
+    const bool keys=policy_.identity=="keys";
+    auto idOf=[&](const Player& p){return keys?relayIdOf(p.key):p.relayId;};
+    auto build=[&]{
+        byRelay_.clear();
+        for(auto& kv:players_){const uint64_t id=idOf(kv.second);if(id&&!kv.second.banned)byRelay_.emplace(id,kv.first);}
+        byRelaySize_=players_.size();byRelayKeys_=keys;byRelayStale_=false;};
+    if(byRelayStale_||byRelaySize_!=players_.size()||byRelayKeys_!=keys)build();
+    for(int pass=0;pass<2;++pass){
+        auto i=byRelay_.find(relayId);if(i==byRelay_.end())return nullptr;
+        auto p=players_.find(i->second);
+        if(p!=players_.end()&&idOf(p->second)==relayId&&!p->second.banned)return &p->second;
+        build();}   // that player's relay id or ban changed since: once more from the players as they are
+    return nullptr;}
 World::Player* World::statsPlayer(uint64_t relayId){
     // Only player keys bind a relay id to an account. Never infer identity from a display name.
     if(policy_.identity!="keys")return nullptr;
@@ -1318,7 +1337,7 @@ Reply World::casesSay(const std::string& token,const std::string& body,int64_t n
     std::lock_guard<std::mutex> g(lock_);auto* me=chatPlayer(token,now);
     if(!me)return noticeTokenRefused();
     if(policy_.cargo!="on")return refuse(403,"cargo-off","cargo is not shared on this server");
-    Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"cases","not JSON");}
+    Value d;try{d=json::parseBody(body);}catch(const std::exception&){return refuse(400,"cases","not JSON");}
     const auto id=d.get("id").string();
 #ifndef MUTANT_CASES_MAP_RULE
     if(policy_.worldCargo!="on"&&worldCaseId(id))return refuse(403,"world-cargo-off","world cargo is not shared on this server");
@@ -1328,9 +1347,7 @@ Reply World::casesSay(const std::string& token,const std::string& body,int64_t n
     if(d.isObject()&&d.get("op").string()=="give"&&d.has("to_relay")){
         uint64_t relayId=0;std::string account;
         if(d.get("to_relay").isString()&&handover::unhex(d.get("to_relay").string(),relayId)&&relayId)
-            for(const auto& kv:players_){const Player& player=kv.second;
-                const uint64_t id=policy_.identity=="keys"?relayIdOf(player.key):player.relayId;
-                if(id&&id==relayId&&!player.banned){account=player.id;break;}}
+            if(const Player* player=relayPlayer(relayId))account=player->id;
         if(account.empty())return refuse(404,"cases","no player with that relay id");
         d.set("to",account);}
     const auto liveWorldBefore=cases_.liveWorld();
@@ -1367,11 +1384,11 @@ Reply World::casesRead(const std::string& token,const std::string& since,const s
 void World::noteTravel(uint64_t relayId,uint32_t area,const std::array<double,3>& position,uint16_t flags,uint64_t ms,int64_t seconds){
     std::lock_guard<std::mutex> g(lock_);
     if(seconds>0){
-        for(const auto& kv:players_){const Player& player=kv.second;
-            const uint64_t id=policy_.identity=="keys"?relayIdOf(player.key):player.relayId;
-            if(id&&id==relayId&&!player.banned){casePlaces_[player.id]=cases::Place{position[0],position[1],position[2],0,int64_t(area),seconds,true};break;}}
-        const auto before=cases_.version();cases_.maintain(seconds,policy_.caseAbsentSeconds,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,seconds);});
-        if(cases_.version()!=before)dirty_=true;
+        if(const Player* player=relayPlayer(relayId))casePlaces_[player->id]=cases::Place{position[0],position[1],position[2],0,int64_t(area),seconds,true};
+        // The cases' upkeep counts in seconds: once a second is enough, however many samples the relay hands on.
+        if(seconds!=maintainedAt_){maintainedAt_=seconds;
+         const auto before=cases_.version();cases_.maintain(seconds,policy_.caseAbsentSeconds,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,seconds);});
+         if(cases_.version()!=before)dirty_=true;}
     }
     auto* p=statsPlayer(relayId);if(!p)return;
     const auto before=p->stats.values;stats::travel(p->stats,p->travel,stats::Place{position,ms,area,flags,true});

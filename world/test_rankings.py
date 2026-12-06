@@ -20,7 +20,7 @@ def oracle(ok,what):
 import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
 def free_port(): return _testports.free_port()
 def start(port,data,*more):
-    p=subprocess.Popen([exe,'--port',str(port),'--data',data,'--prefix','abc',*more],stdout=subprocess.PIPE,text=True)
+    p=subprocess.Popen([exe,'--port',str(port),'--data',data,'--save-delay-ms','0','--prefix','abc',*more],stdout=subprocess.PIPE,text=True)
     for _ in range(4):
         if 'listening' in p.stdout.readline():return p
     p.kill();raise AssertionError('server did not start')

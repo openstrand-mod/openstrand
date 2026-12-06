@@ -23,9 +23,9 @@ struct Server {
     size_t found(const std::string& token,int area=226,const char* counts=""){
         return json::parse(w.call(token,"findQpidObjects","{\"q\":"+std::to_string(area)+counts+"}",1).body).get("n").get("oa").items().size();}
     bool got(const std::string& token,const std::string& id){
-        return json::parse(w.call(token,"getQpidObjects","{\"ids\":[\""+id+"\"]}",1).body).get("objects").items().size()==1;}
+        return json::parse(w.call(token,"getQpidObjects","{\"ids\":[\""+id+"\"]}",1).body).get("n").get("oa").items().size()==1;}
     int64_t likes(const std::string& token,const std::string& id){
-        auto l=json::parse(w.call(token,"getQpidObjects","{\"ids\":[\""+id+"\"]}",1).body).get("objects");return l.items().empty()?-1:l.items()[0].get("lp").integer();}
+        auto l=json::parse(w.call(token,"getQpidObjects","{\"ids\":[\""+id+"\"]}",1).body).get("n").get("oa");return l.items().empty()?-1:l.items()[0].get("lp").integer();}
     size_t history(const std::string& token){return json::parse(w.call(token,"getLikeHistory","{\"since\":0}",900).body).get("like_histories").items().size();}
     json::Value object(const std::string& id){auto all=w.snapshot();for(auto& o:all.get("objects").items())if(o.get("id").string()==id)return o;return {};}
     World::PlayerInfo info(const std::string& id){for(auto& i:w.playerList())if(i.id==id)return i;return {};}
@@ -115,7 +115,7 @@ static void building(){
      {auto w=s.w.waiting();CHECK(w.size()==1&&w[0].held=="build"&&!w[0].forBuilder);}
      CHECK(s.info(Ann).held==1&&s.info(Ann).shared==0);
      {World saved([]{return std::string("fresh");});saved.restore(json::parse(s.w.snapshot().dump()));
-      CHECK(json::parse(saved.call(bob,"getQpidObjects","{\"ids\":[\""+id+"\"]}",1).body).get("objects").items().empty());}
+      CHECK(json::parse(saved.call(bob,"getQpidObjects","{\"ids\":[\""+id+"\"]}",1).body).get("n").get("oa").items().empty());}
      Policy p=s.w.policy();setPolicy(p,"build=everyone");s.w.setPolicy(p);
      CHECK(s.w.offer(Ann,id,true)==1&&s.found(bob)==1&&s.got(bob,id));}
     // Members only: a non-member's upload is held; once he is a member the owner may share it.
@@ -266,7 +266,7 @@ static void saved(){
     CHECK(policyItems(r.policy())==policyItems(s.w.policy())&&r.policy().preset=="public"&&r.policy().limit==3);
     auto rb=json::parse(r.call(bob,"findQpidObjects","{\"q\":226}",1).body).get("n").get("oa").items();
     CHECK(rb.size()==1&&rb[0].get("id").string()==remnant);
-    CHECK(json::parse(r.call(bob,"getQpidObjects","{\"ids\":[\""+waits+"\",\""+kept+"\"]}",1).body).get("objects").items().empty());
+    CHECK(json::parse(r.call(bob,"getQpidObjects","{\"ids\":[\""+waits+"\",\""+kept+"\"]}",1).body).get("n").get("oa").items().empty());
     CHECK(r.call(ann,"deleteObject","{\"id\":\""+remnant+"\"}",1).status==403);
     {bool member=false,old=false;for(auto& i:r.playerList()){if(i.id==Bob)member=i.member;if(i.id==Ann)old=i.offerOld=="yes"&&i.offerBuilds=="no";}CHECK(member&&old);}
     // A world file from before the policy: friends, every object shared.

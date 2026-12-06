@@ -27,7 +27,7 @@ struct Pin { double x=0,y=0,z=0;uint32_t area=0;unsigned group=0,point=0; };
 // group and point twice, more than PerPlayer. `area` may be left out (0: not known).
 inline bool parse(const std::string& text,std::vector<Pin>& out,std::string& why){
     out.clear();json::Value d;
-    try{if(text.size()>16384){why="too long";return false;}d=json::parse(text);}catch(const std::exception&){why="not JSON";return false;}
+    try{if(text.size()>16384){why="too long";return false;}d=json::parseBody(text);}catch(const std::exception&){why="not JSON";return false;}
     if(!d.isObject()){why="not an object";return false;}
     for(auto& m:d.members())if(m.first!="pins"){why="unknown field "+m.first;return false;}
     const json::Value& list=d.get("pins");

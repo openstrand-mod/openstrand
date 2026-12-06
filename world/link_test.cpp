@@ -19,7 +19,7 @@ struct Server {
     size_t found(const std::string& token,int area){
         return json::parse(w.call(token,"findQpidObjects","{\"q\":"+std::to_string(area)+"}",1).body).get("n").get("oa").items().size();}
     json::Value get(const std::string& token,const std::string& id){
-        auto list=json::parse(w.call(token,"getQpidObjects","{\"ids\":[\""+id+"\"]}",1).body).get("objects");
+        auto list=json::parse(w.call(token,"getQpidObjects","{\"ids\":[\""+id+"\"]}",1).body).get("n").get("oa");
         return list.items().empty()?json::Value():list.items()[0];}
     std::vector<std::string> ids(){std::vector<std::string> v;auto all=w.snapshot();for(auto& o:all.get("objects").items())v.push_back(o.get("id").string());return v;}
 };

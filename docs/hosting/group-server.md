@@ -104,6 +104,7 @@ openstrand-server --port 8089 [--bind 127.0.0.1] [--data world.json] [--prefix S
 | `--data FILE` | none | The world file; without it nothing persists across restarts. |
 | `--prefix SECRET` | none | Secret first URL path segment; see below. |
 | `--idle-exit SECONDS` | off | Exit after this many seconds without activity; see below. |
+| `--save-delay-ms MS` | `2000` | How long a change may wait before the world file is written (0–60000); `0` writes it before every reply. |
 | `--log FILE` | none | Write event and relay lines to `FILE`. |
 | `--trace FILE` | none | Write every HTTP call and body, for debugging; see below. |
 | `--owner KEY` | none | Owner's Ed25519 public key (64 hex digits); see below. |
@@ -112,7 +113,13 @@ openstrand-server --port 8089 [--bind 127.0.0.1] [--data world.json] [--prefix S
 | `--max-log-mb N` | `200` | Startup pruning budget for session logs (5–2000 MB). |
 | `--test-fast-timers` | off | Test only; refused in `COOP_RELEASE` builds; see below. |
 
-- **`--data`:** the world file (`world.json`) is written atomically (temporary file, then rename) after every change.
+- **`--data`:** the world file (`world.json`) is written in the background at most every `--save-delay-ms` while
+  anything changed, and once more when the server stops (a stop signal such as systemd's, Ctrl+C, Windows shutting
+  down or logging off, `--idle-exit`); a server killed outright loses at most the last `--save-delay-ms` of changes.
+  Each write is atomic: to `world.json.tmp`, flushed to the disk, then renamed over the old file, which is never
+  removed first. A failed write (a full disk) leaves the last
+  good file, and a change made while the file is written is saved by the next write. A world file over 512 MB is not
+  written (a start refuses one that large); from 384 MB on, the server takes no new structures.
 - **`--prefix`:** requests without it receive 404 and change nothing. Always set one when binding beyond loopback:
   the server does not verify Steam tickets, so the prefix gates access.
 - **`--idle-exit`:** games, dashboard requests and players on the relay count as activity. A linked server asking

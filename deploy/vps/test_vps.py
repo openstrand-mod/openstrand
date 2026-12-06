@@ -218,7 +218,7 @@ def main():
         finally:
             for s in swarms:
                 if s.poll() is None: s.kill()
-            server.kill(); log = server.communicate()[0]
+            server.terminate(); log = server.communicate(timeout=30)[0]   # as systemd stops it: the last changes are saved
         world = (d / 'world.json').read_text()
         check('7656119' not in world and '7656119' not in log, 'no Steam id in the world file or the log')
         check('relay: player' in log, 'the server log records relay joins (on the server only)')

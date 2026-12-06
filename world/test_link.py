@@ -18,7 +18,7 @@ class Server:
     def __init__(self,folder,name,*args,prefix=''):
         self.port=free_port();self.data=os.path.join(folder,name+'.json');self.log=os.path.join(folder,name+'.log');self.args=args;self.prefix=prefix;self.p=None
     def start(self):
-        self.p=subprocess.Popen([exe,'--port',str(self.port),'--data',self.data,'--log',self.log,*(['--prefix',self.prefix] if self.prefix else []),*self.args],stdout=subprocess.DEVNULL)
+        self.p=subprocess.Popen([exe,'--port',str(self.port),'--data',self.data,'--save-delay-ms','0','--log',self.log,*(['--prefix',self.prefix] if self.prefix else []),*self.args],stdout=subprocess.DEVNULL)
         def up():
             try:socket.create_connection(('127.0.0.1',self.port),timeout=1).close();return True
             except OSError:return False

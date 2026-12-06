@@ -9,6 +9,22 @@ namespace world {
 namespace {
 using json::Value;
 Reply ok(const Value& v){return Reply{200,v.dump()};}
+// The answer of findQpidObjects and getQpidObjects alike: the game reads both as OTGCFindQpidObjectsResponse, one set
+// `n` with roads `ro`, missions `m` and the object lists `oa` (the objects), `ob`, `od`, `oe`, `op`.
+Reply qpidAnswer(Value objects,Value roads=Value::array()){
+    Value set=Value::object();set.set("ro",std::move(roads));set.set("m",Value::array());set.set("oa",std::move(objects));
+    for(const char* k:{"ob","od","oe","op"})set.set(k,Value::array());
+    Value out=Value::object();out.set("n",set);return ok(out);}
+// The ids a call asks about: each string once, in the order asked, at most `most` of them (the rest are not answered).
+std::vector<std::string> askedIds(const Value& list,size_t most){
+    std::vector<std::string> out;std::set<std::string> seen;
+    for(auto& v:list.items()){
+#ifndef MUTANT_WORLD_IDS_UNCAPPED
+        if(out.size()>=most)break;
+        if(!v.isString()||!seen.insert(v.string()).second)continue;
+#endif
+        out.push_back(v.string());}
+    return out;}
 Reply refuse(int status,const char* code,const std::string& message){
     Value e=Value::object();e.set("status",std::to_string(status));e.set("code",status);e.set("message",message+" ("+code+")");return Reply{status,e.dump()};}
 uint64_t fnv(const std::string& s,uint64_t seed){uint64_t h=1469598103934665603ull^seed;for(unsigned char c:s){h^=c;h*=1099511628211ull;}return h;}
@@ -120,7 +136,13 @@ std::string playerId(const std::string& key){
 }
 std::string collectionBuilderId(const std::string& importer){return playerId(importer+"/collection");}
 World::World(std::function<std::string()> randomToken):random_(randomToken?std::move(randomToken):defaultToken),serverId_(randomHex(16)),epoch_(randomHex(8)){}
-const World::Player* World::playerById(const std::string& id) const {for(auto& p:players_)if(p.second.id==id)return &p.second;return nullptr;}
+const World::Player* World::playerById(const std::string& id) const {
+    if(byIdSize_!=players_.size()){byId_.clear();for(auto& p:players_)byId_.emplace(p.second.id,p.first);byIdSize_=players_.size();}
+    auto i=byId_.find(id);if(i==byId_.end())return nullptr;
+    auto p=players_.find(i->second);return p!=players_.end()&&p->second.id==id?&p->second:nullptr;}
+void World::pruneStamps(){
+    if(byStamp_.size()<=2*objects_.size()+1024)return;
+    byStamp_.clear();for(auto& o:objects_)if(o.second.stamp)byStamp_[o.second.stamp]=o.first;}
 // Who the games are told built an object (../docs/COLLECTIONS.md, "Who the games are told built it"): its builder, but
 // for a structure imported from a collection its importer's collection builder. The importer's own game sets an object
 // whose builder is its own player and that its save lacks to Fail and never builds it; told another builder, it builds
@@ -306,7 +328,11 @@ json::Value World::apiNoticeToken(const std::string& account,int64_t now,const s
     if(playerNameText(name)&&p.name!=name){p.name=name;dirty_=true;++changes_;}   // also where there are no keys, and so no ticket with the name
 #endif
     unsigned chosen=colours::selected(p.colour,colour);
-    if(p.colour!=chosen||(relayId&&p.relayId!=relayId)){p.colour=chosen;if(relayId)p.relayId=relayId;dirty_=true;}
+    if(p.colour!=chosen||(relayId&&p.relayId!=relayId)){p.colour=chosen;if(relayId){p.relayId=relayId;
+#ifndef MUTANT_WORLD_RELAY_INDEX
+        byRelayStale_=true;
+#endif
+    }dirty_=true;}
 #ifndef MUTANT_COLOURS_UNIQUE
     // A relay id names one player: the newest account to claim it takes it (identity none lets a reinstall claim its id).
     if(relayId)for(auto& other:players_)if(&other.second!=&p&&other.second.relayId==relayId){other.second.relayId=0;dirty_=true;}
@@ -413,7 +439,7 @@ Reply World::boardCall(const std::string& token,const std::string& method,const 
 #endif
     if(method=="POST"){
         if(!on)return refuse(403,"board-off","the delivery board is off on this server");
-        try{if(!board_.put(p->id,p->name,json::parse(body),now,timers().boardPutCooldownSeconds))return refuse(429,"board-rate","wait ten seconds between board changes");}
+        try{if(!board_.put(p->id,p->name,json::parseBody(body),now,timers().boardPutCooldownSeconds))return refuse(429,"board-rate","wait ten seconds between board changes");}
         catch(const std::exception&){return refuse(400,"board-body","invalid delivery summary");}
         return ok(Value::object());
     }
@@ -451,7 +477,7 @@ Reply World::chatSay(const std::string& token,const std::string& body,int64_t no
     if(policy_.chat!="on")return refuse(403,"chat-off","text chat is off on this server");
 #endif
     std::string text;
-    try{auto d=json::parse(body);text=d.get("text").string();}catch(const std::exception&){return refuse(400,"chat-text","no text");}
+    try{auto d=json::parseBody(body);text=d.get("text").string();}catch(const std::exception&){return refuse(400,"chat-text","no text");}
     while(!text.empty()&&text.front()==' ')text.erase(0,1);
     while(!text.empty()&&text.back()==' ')text.pop_back();
 #ifndef MUTANT_CHAT_TEXT
@@ -617,6 +643,13 @@ json::Value World::objectResponse(const Object& o) const {
     return r;
 }
 Reply World::call(const std::string& token,const std::string& name,const std::string& body,int64_t now){
+    // The body is read before the lock: a large one keeps no other player waiting.
+    Value in;std::string badBody;bool tooLarge=false;
+    {auto text=unwrap(body);
+#ifndef MUTANT_WORLD_BODY_SIZE
+     tooLarge=text.size()>MaxGatewayBodyBytes;
+#endif
+     if(!tooLarge){try{in=text.empty()?Value::object():json::parseBody(text);}catch(const std::exception& e){badBody=e.what();}}}
     std::lock_guard<std::mutex> g(lock_);
     const Player* player=nullptr;
     auto t=tokens_.find(token);if(t!=tokens_.end())player=playerById(t->second);
@@ -630,9 +663,8 @@ Reply World::call(const std::string& token,const std::string& name,const std::st
     if(!player&&!players_.empty())player=&players_.begin()->second;
     if(!player)return refuse(401,"no-session","sign in first");
 #endif
-    Value in;
-    try{auto text=unwrap(body);in=text.empty()?Value::object():json::parse(text);}
-    catch(const std::exception& e){note("refused "+name+": "+e.what());return refuse(400,"bad-body","request body is not JSON");}
+    if(tooLarge){note("refused "+name+": a body of "+std::to_string(body.size())+" bytes");return refuse(413,"too-large","request body too large");}
+    if(!badBody.empty()){note("refused "+name+": "+badBody);return refuse(400,"bad-body","request body is not JSON");}
     return gateway(*player,name,in,now);
 }
 Reply World::gateway(const Player& me,const std::string& name,const Value& in,int64_t now){
@@ -651,6 +683,12 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
         const std::string type=in.get("t").string();
 #ifndef MUTANT_WORLD_ID_LETTER
         if(type.size()!=1||type[0]<'a'||type[0]>'z')return refuse(400,"bad-object","object type must be one letter");
+#endif
+#ifndef MUTANT_WORLD_POST_SIZE
+        if(in.dump().size()>MaxObjectPostBytes){note("refused createObject from "+me.name+": its data is over "+std::to_string(MaxObjectPostBytes)+" bytes");return refuse(413,"too-large","an object's data is too large");}
+#endif
+#ifndef MUTANT_WORLD_FULL
+        if(full_){note("refused createObject from "+me.name+": the world file is full");return refuse(403,"world-full","this server's world is full");}
 #endif
         // A structure the game already has an id for, sent again with that id (its "re-create": the same body and
         // "id"). The game keeps its own id whatever the answer says, so the server keeps it or refuses: a new id would
@@ -731,9 +769,13 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
         // A remnant no longer belongs to the account that built it.
         if(found->second.remnant){note("refused "+name+": "+found->first+" was withdrawn");return refuse(403,"not-yours","a withdrawn object belongs to nobody");}
 #endif
-        dirty_=true;++changes_;
-        if(name=="deleteObject"){note("object "+found->first+" removed by "+me.name);dropped(found->first);objects_.erase(found);return ok(Value::object());}
-        for(const char* k:{"si","pi","vi","ci","ei"})if(in.get(k).isObject())found->second.post.set(k,in.get(k));
+        if(name=="deleteObject"){dirty_=true;++changes_;note("object "+found->first+" removed by "+me.name);dropped(found->first);objects_.erase(found);return ok(Value::object());}
+        Value post=found->second.post;
+        for(const char* k:{"si","pi","vi","ci","ei"})if(in.get(k).isObject())post.set(k,in.get(k));
+#ifndef MUTANT_WORLD_UPDATE_SIZE
+        if(post.dump().size()>MaxObjectPostBytes){note("refused updateObject of "+found->first+": its data would be over "+std::to_string(MaxObjectPostBytes)+" bytes");return refuse(413,"too-large","an object's data is too large");}
+#endif
+        dirty_=true;++changes_;found->second.post=std::move(post);
         found->second.updated=now;return ok(objectResponse(found->second));}
     if(name=="findQpidObjects"){
         // The other players' objects in one area that every player is handed, at most the asked number per type, chosen
@@ -744,13 +786,15 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
         // The game's road manager asks for footpaths alone (`ro` without `o`): no objects then (footpaths.h).
         footpaths::Ask roadAsk;const bool roads=footpaths::parseAsk(in,roadAsk);
 #ifndef MUTANT_FOOTPATH_OBJECTS
-        if(roads&&!in.has("o")){Value set=Value::object();set.set("ro",footpathAnswer(me,roadAsk,now));set.set("m",Value::array());
-            for(const char* k:{"oa","ob","od","oe","op"})set.set(k,Value::array());
-            Value out=Value::object();out.set("n",set);return ok(out);}
+        if(roads&&!in.has("o"))return qpidAnswer(Value::array(),footpathAnswer(me,roadAsk,now));
 #endif
         int64_t area=in.get("q").integer();const Value& counts=in.get("o").get("ct");
         std::map<std::string,int64_t> asked;for(auto& m:counts.members())asked[m.first]=m.second.integer();
-        std::vector<Candidate> here;for(auto& o:objects_)if(o.second.post.get("q").integer()==area){
+        std::vector<Candidate> here;
+        if(auto inArea=byArea_.find(area);inArea!=byArea_.end())for(auto id=inArea->second.begin();id!=inArea->second.end();){
+            auto found=objects_.find(*id);
+            if(found==objects_.end()||found->second.post.get("q").integer()!=area){id=inArea->second.erase(id);continue;}
+            auto& o=*found;++id;
             here.push_back(candidateOf(o.second));
 #ifndef MUTANT_WORLD_NO_HAND_BACK
             if(handsBack(o.second,me.id)){here.back().creator=collectionBuilderId(me.id);here.back().owner=me.id;}
@@ -767,13 +811,19 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
             if(handsBack(o,me.id))r.set("c",collectionBuilderId(me.id));
 #endif
             list.push(r);}
-        Value set=Value::object();set.set("ro",roads?footpathAnswer(me,roadAsk,now):Value::array());set.set("m",Value::array());set.set("oa",list);
-        for(const char* k:{"ob","od","oe","op"})set.set(k,Value::array());
-        Value out=Value::object();out.set("n",set);return ok(out);}
+        return qpidAnswer(list,roads?footpathAnswer(me,roadAsk,now):Value::array());}
     if(name=="getQpidObjects"){
+        // The game's refresh of objects it was handed (every QpidUpdateIntervalSec, at most 10 ids): it reads the answer
+        // as a find answer (`n.oa`) and updates each returned object (likes, materials, tags). An object handed back is
+        // told as his collection builder's here too, as the find told it, so both describe it the same.
         Value list=Value::array();
-        for(auto& id:in.get("ids").items()){auto found=objects_.find(id.string());if(found!=objects_.end()&&servedTo(found->second,me.id))list.push(objectResponse(found->second));}
-        Value out=Value::object();out.set("objects",list);return ok(out);}
+        for(auto& id:askedIds(in.get("ids"),MaxRefreshIds)){auto found=objects_.find(id);if(found==objects_.end()||!servedTo(found->second,me.id))continue;
+            Value r=objectResponse(found->second);
+#ifndef MUTANT_WORLD_REFRESH_AS_OWN
+            if(handsBack(found->second,me.id))r.set("c",collectionBuilderId(me.id));
+#endif
+            list.push(r);}
+        return qpidAnswer(list);}
     if(name=="sendLike"){
         auto found=objects_.find(in.get("oid").string());
         if(found!=objects_.end()&&servedTo(found->second,me.id)){
@@ -810,31 +860,35 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
     if(name=="lookup"||name=="reverseLookup"){
         // Who is behind these ids: only the players of this world are known here.
         Value users=Value::array();
-        for(auto& id:in.get(name=="lookup"?"ids":"bs").items())for(auto& p:players_){
-            if((name=="lookup"?p.second.id:p.second.key)!=id.string())continue;
+        const bool byId=name=="lookup";
+        const auto ids=askedIds(in.get(byId?"ids":"bs"),byId?MaxLookupIds:MaxReverseLookupIds);
+        for(auto& id:ids){
+            const Player* found=nullptr;
+            if(byId)found=playerById(id);else if(auto k=players_.find(id);k!=players_.end())found=&k->second;
+            if(!found)continue;
             // This server's own players: their name only.
 #ifndef MUTANT_LOOKUP_LOCAL_SUFFIX
-            const std::string shown=p.second.name;
+            const std::string shown=found->name;
 #else
-            const std::string shown=builderLabel(p.second.name,homeLocked(serverId_,name_));
+            const std::string shown=builderLabel(found->name,homeLocked(serverId_,name_));
 #endif
-            Value u=Value::object();u.set("account",p.second.id);u.set("boundAccount",p.second.key);u.set("displayName",shown);u.set("provider","steam");users.push(u);}
+            Value u=Value::object();u.set("account",found->id);u.set("boundAccount",found->key);u.set("displayName",shown);u.set("provider","steam");users.push(u);}
         // A player's collection builder (what he imported from collections): "Name · collection", and no account.
-        if(name=="lookup")for(auto& id:in.get("ids").items()){
-            if(playerById(id.string()))continue;
+        if(byId)for(auto& id:ids){
+            if(playerById(id))continue;
             for(auto& p:players_){
-                if(collectionBuilderId(p.second.id)!=id.string())continue;
+                if(collectionBuilderId(p.second.id)!=id)continue;
 #ifndef MUTANT_COLLECTION_LOOKUP_NAME
                 const std::string shown=builderLabel(p.second.name,CollectionHome);
 #else
                 const std::string shown=p.second.name;
 #endif
-                Value u=Value::object();u.set("account",id.string());u.set("boundAccount","");u.set("displayName",shown);u.set("provider","steam");users.push(u);break;}}
+                Value u=Value::object();u.set("account",id);u.set("boundAccount","");u.set("displayName",shown);u.set("provider","steam");users.push(u);break;}}
         // The builders of imported objects: their name as their own server gave it with that server's display name
         // ("Name · Home", README "Builder names"), and no account.
-        if(name=="lookup"&&!byOrigin_.empty())for(auto& id:in.get("ids").items()){
-            if(playerById(id.string()))continue;
-            for(auto& o:objects_)if(!o.second.originServer.empty()&&o.second.creator==id.string()){
+        if(byId&&!byOrigin_.empty())for(auto& id:ids){
+            if(playerById(id))continue;
+            for(auto& o:objects_)if(!o.second.originServer.empty()&&o.second.creator==id){
                 const std::string builder=o.second.originName.empty()?"Porter":o.second.originName;
 #ifndef MUTANT_LOOKUP_HOME_MISSING
                 const std::string shown=builderLabel(builder,homeLocked(o.second.originServer,o.second.home));
@@ -958,8 +1012,8 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
     note("unhandled "+name);
     return ok(Value::object());
 }
-json::Value World::snapshot() const {
-    std::lock_guard<std::mutex> g(lock_);
+json::Value World::snapshot(uint64_t* generation) const {
+    std::lock_guard<std::mutex> g(lock_);if(generation)*generation=dirty_.generation();
     Value out=Value::object();out.set("format",2);out.set("server_id",serverId_);out.set("next_object",int64_t(nextObject_));
     if(!name_.empty())out.set("name",name_);
     Value policy=Value::object();policy.set("preset",policy_.preset);
@@ -1109,7 +1163,11 @@ void World::restore(const json::Value& v){
     const std::string owner=v.get("owner").string(),worldName=v.get("name").string();
     if(!owner.empty()&&!identity::accountIsKey(owner))throw std::runtime_error("world file: bad owner");
     if(v.has("name")&&!serverNameText(worldName))throw std::runtime_error("world file: bad server name");
-    travelAccounts_.clear();travelIndexSize_=0;players_.clear();tokens_.clear();objects_.clear();byOrigin_.clear();tickets_.clear();relayTokens_.clear();noticeTokens_.clear();dashboardTokens_.clear();jobTokens_.clear();accountLimits_=AccountLimits{};++changes_;board_=board::Store{};policy_=policy;owner_=owner;name_=worldName;
+    travelAccounts_.clear();travelIndexSize_=0;byStamp_.clear();byArea_.clear();byRelay_.clear();byRelayStale_=true;maintainedAt_=-1;
+#ifndef MUTANT_WORLD_ID_INDEX_RESTORE
+    byId_.clear();byIdSize_=0;
+#endif
+    players_.clear();tokens_.clear();objects_.clear();byOrigin_.clear();tickets_.clear();relayTokens_.clear();noticeTokens_.clear();dashboardTokens_.clear();jobTokens_.clear();accountLimits_=AccountLimits{};++changes_;board_=board::Store{};policy_=policy;owner_=owner;name_=worldName;
     // A world file from before linked servers has no id: it keeps the one made for this process, and is saved with it.
     bool hadId=v.has("server_id");
     if(hadId){if(!serverIdText(v.get("server_id").string()))throw std::runtime_error("world file: bad server id");serverId_=v.get("server_id").string();}
@@ -1161,7 +1219,7 @@ void World::restore(const json::Value& v){
             if(!serverIdText(ob.originServer)||!serverIdText(ob.via)||!objectIdText(ob.originId)||ob.originServer==serverId_||ob.home.size()>MaxNameBytes||!utf8Text(ob.home)
                ||!byOrigin_.emplace(std::make_pair(ob.originServer,ob.originId),ob.id).second)
                 throw std::runtime_error("world file: bad imported object");}
-        objects_[ob.id]=ob;}
+        byArea_[ob.post.get("q").integer()].insert(ob.id);objects_[ob.id]=ob;}
     // An older world file may carry a "cargo" section (the retired /coop/cargo crates): it is ignored.
     events_.clear();
     if(v.has("voidouts")&&(!v.get("voidouts").isArray()||v.get("voidouts").items().size()>EventsMax))throw std::runtime_error("world file: bad voidouts");
@@ -1483,7 +1541,7 @@ Reply World::linkPull(const Filter& f,const std::string& body,int64_t now) const
     std::string server,have,after;
     try{
         if(body.size()>MaxLinkRequestBytes)bad("too long");
-        Value in=json::parse(body);
+        Value in=json::parseBody(body);
         if(!in.isObject())bad("not an object");
         for(auto& m:in.members())if(m.first!="format"&&m.first!="server"&&m.first!="have"&&m.first!="after")bad("unknown field");
         if(!in.get("format").isInt()||in.get("format").integer()!=1)bad("format");
@@ -1803,7 +1861,7 @@ void World::setPlayer(const std::string& id,const std::string& keyValue){
     if(key=="offer_builds"&&oneOf(value,{"yes","no","ask","default"}))p->offerBuilds=value=="default"?"":value;
     else if(key=="offer_old"&&oneOf(value,{"yes","no","default"}))p->offerOld=value=="default"?"":value;
     else if(key=="member"&&oneOf(value,{"yes","no"}))p->member=value=="yes";
-    else if(key=="banned"&&oneOf(value,{"yes","no"})){p->banned=value=="yes";if(p->banned)kickLocked(*p);note(p->id+(p->banned?" banned":" no longer banned"));}
+    else if(key=="banned"&&oneOf(value,{"yes","no"})){p->banned=value=="yes";byRelayStale_=true;if(p->banned)kickLocked(*p);note(p->id+(p->banned?" banned":" no longer banned"));}
     else bad("'"+keyValue+"': offer_builds=yes|no|ask|default, offer_old=yes|no|default, member=yes|no or banned=yes|no");
     dirty_=true;++changes_;
 }

@@ -263,7 +263,8 @@ wait on these intervals (offsets for supported build 13300582 from [`mod/game_of
     put, `0x349d410` player records, `0x349d220` latest rank) or expiring its timer on the game thread (unverified, not
     wrapped).
 - Area structures and signs (`findQpidObjects`)
-  - Game timer: Sent only on area load / area change (no periodic timer)
+  - Game timer: Sent on area load / area change and again every QpidFindIntervalSec (1200 s); the objects it handed are
+    refreshed with `getQpidObjects` every QpidUpdateIntervalSec (600 s)
   - Reference: `mod/game_offsets.md:5637`
   - Early trigger (not active in fast-timers): Bypassed by `build_received` (`mod/livebuild.h` polling `/coop/built`)
     and `group_signs` (`mod/groupsigns.h` polling `/coop/signs`), which fast-timers shrinks from `3 s` + `1 s` step to

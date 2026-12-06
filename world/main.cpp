@@ -1,6 +1,6 @@
 // openstrand-server: the players' own server for the game's shared world (README.md). One process, one world file.
 //   openstrand-server --port 8089 [--bind 127.0.0.1] [--data world.json] [--prefix SECRET] [--log events.log] [--trace calls.log]
-//              [--idle-exit SECONDS] [--owner KEY] [--name TEXT]
+//              [--idle-exit SECONDS] [--save-delay-ms MS] [--owner KEY] [--name TEXT]
 //              [--relay-port N [--relay-key TEXT] [--relay-enter METRES] [--relay-leave METRES] [--relay-timeout SECONDS]
 //               [--relay-players N] [--broadcast-full METRES] [--broadcast-interval MS]
 //               [--broadcast-animation METRES] [--broadcast-budget BYTES] [--broadcast-flush MS] [--broadcast-rate N]
@@ -27,6 +27,7 @@
 #include "challenges.h"
 #include "jobs.h"
 #include "limits.h"
+#include "persist.h"
 #include "relay.h"
 #include "../directory/http.h"
 #include <algorithm>
@@ -52,6 +53,7 @@ static void closeSocket(sock_t s){closesocket(s);}
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <sys/select.h>
+#include <signal.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
@@ -76,19 +78,35 @@ void line(const std::string& text){
 int64_t nowSeconds(){return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();}
 world::Jobs jobs;
 world::Challenges challenges;   // route challenges (challenges.h), saved in the world file beside the world
+// The world file: the world, its route challenges and its jobs (persist.h: written whole or not at all; what changes
+// while it is written stays to be saved).
 void save(world::World& w){
-    if(dataPath.empty()||(!w.dirty()&&!challenges.dirty()&&!jobs.dirty()))return;
-    static std::mutex m;std::lock_guard<std::mutex> g(m);
-    auto doc=w.snapshot();if(challenges.size()||challenges.dirty())doc.set("challenges",challenges.snapshot());
-    doc.set("jobs",jobs.snapshot());
-    auto text=doc.dump();auto tmp=dataPath+".tmp";
-    {std::ofstream f(tmp,std::ios::binary|std::ios::trunc);f<<text;if(!f){line("save failed: "+tmp);return;}}
-    std::remove(dataPath.c_str());
-    if(std::rename(tmp.c_str(),dataPath.c_str())!=0){line("save failed: "+dataPath);return;}
-    w.saved();challenges.saved();jobs.saved();}
+    static const std::vector<world::persist::Part> parts{
+        {"challenges",[]{return challenges.dirty();},[](uint64_t& g){return challenges.size()||challenges.dirty()?challenges.snapshot(&g):json::Value();},[](uint64_t g){challenges.saved(g);}},
+        {"jobs",[]{return jobs.dirty();},[](uint64_t& g){return jobs.snapshot(&g);},[](uint64_t g){jobs.saved(g);}}};
+    auto r=world::persist::saveWorld(dataPath,w,parts);
+    if(r.tried&&!r.written)line("save failed: "+r.why+"; "+dataPath+" keeps the last save");}
+// The running server saves in the background (persist::Saver, --save-delay-ms): a reply never waits for the world file.
+std::unique_ptr<world::persist::Saver> saver;
+void saveSoon(world::World& w){if(saver)saver->afterRequest();else save(w);}
+// Stopping: a stop signal (systemd, Ctrl+C, Windows shutting down or logging off) and the idle exit write the last
+// changes first.
+[[noreturn]] void leave(const std::string& why){
+    if(saver)saver->stop();
+    line(why);diagnostic->Close();std::_Exit(0);}
+#ifndef _WIN32
+// The stop signals are taken by one thread (sigwait), so they are blocked before any other thread starts.
+sigset_t stopSignals(){sigset_t set;sigemptyset(&set);sigaddset(&set,SIGTERM);sigaddset(&set,SIGINT);sigaddset(&set,SIGHUP);return set;}
+void blockStopSignals(){auto set=stopSignals();pthread_sigmask(SIG_BLOCK,&set,nullptr);}
+void watchStopSignals(){std::thread([]{auto set=stopSignals();int signal=0;if(sigwait(&set,&signal)==0)leave("stopping (signal "+std::to_string(signal)+"): world saved");}).detach();}
+#else
+BOOL WINAPI stopEvent(DWORD){leave("stopping (Windows asked): world saved");}
+void blockStopSignals(){}
+void watchStopSignals(){SetConsoleCtrlHandler(stopEvent,TRUE);}
+#endif
 bool sendAll(sock_t s,const std::string& data){
     size_t at=0;while(at<data.size()){auto n=send(s,data.data()+at,int(data.size()-at),0);if(n<=0)return false;at+=size_t(n);}return true;}
-const char* reason(int status){return status==200?"OK":status==400?"Bad Request":status==401?"Unauthorized":status==403?"Forbidden":status==404?"Not Found":status==429?"Too Many Requests":"Error";}
+const char* reason(int status){return status==200?"OK":status==400?"Bad Request":status==401?"Unauthorized":status==403?"Forbidden":status==404?"Not Found":status==413?"Payload Too Large":status==429?"Too Many Requests":"Error";}
 uint64_t steadyMs(){return uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());}
 std::string ipText(uint32_t ip){return std::to_string(ip>>24)+"."+std::to_string((ip>>16)&255)+"."+std::to_string((ip>>8)&255)+"."+std::to_string(ip&255);}
 void serve(sock_t s,uint32_t ip,bool limitLoopback,world::Front& front,world::World& w){
@@ -135,7 +153,7 @@ void serve(sock_t s,uint32_t ip,bool limitLoopback,world::Front& front,world::Wo
             if(directoryAnswer){auto answer=directoryPublisher->answer({r.method,r.target,r.body,r.headers});reply.status=answer.status;reply.body=answer.body;reply.contentType=answer.type;}
             else reply=front.handle(r,nowSeconds());}
         catch(const std::exception& e){reply.status=500;reply.body="{}";line(std::string("error: ")+e.what());}
-        save(w);
+        saveSoon(w);
         if(gate&&gate->answered(ip,reply.status,steadyMs()))line("address "+ipText(ip)+" blocked: too many requests for paths that are no one's");
         if(!tracePath.empty()&&!world::storysave::privateTarget(r.target)){
             // Research aid: every call with its body. The Steam ticket, a launcher's sign-in ticket and the answers that hand
@@ -216,7 +234,7 @@ void serveLink(world::World& w,world::LinkConfig c,world::LinkEndpoint e){
             const bool up=events.poll(nowSeconds());
             if(eventsFirst||up!=eventsGood||(!up&&events.why()!=eventsWhy))line("link "+c.name+": events "+(up?"synced":events.why()));
             eventsFirst=false;eventsGood=up;eventsWhy=events.why();}
-        save(w);
+        saveSoon(w);
         std::this_thread::sleep_for(std::chrono::seconds(c.everySeconds));}
 }
 // 0: loaded (or there is no file yet and that is allowed), 1: refused.
@@ -226,7 +244,7 @@ int loadWorld(world::World& w,bool mustExist){
         if(mustExist){std::cerr<<"cannot read "<<dataPath<<"\n";return 1;}
         w.setServerId(w.serverId());return 0;}   // a new world: its id is saved with the first write
     std::stringstream text;text<<f.rdbuf();
-    try{auto doc=json::parseFile(text.str(),world::MaxWorldFileBytes);w.restore(doc);challenges.restore(doc.get("challenges"));
+    try{auto doc=json::parseFile(text.str(),world::MaxWorldFileBytes);w.restore(doc);w.noteFileBytes(text.str().size());challenges.restore(doc.get("challenges"));
         if(const auto skipped=jobs.restore(doc.get("jobs")))std::cerr<<"jobs: "<<skipped<<" damaged items of "<<dataPath<<" skipped\n";}
     catch(const std::exception& e){std::cerr<<"cannot read "<<dataPath<<": "<<e.what()<<" (left untouched; move it away to start a new world)\n";return 1;}
     return 0;
@@ -489,10 +507,11 @@ int main(int argc,char** argv){
         if(v.empty()||v.size()>4||v.find_first_not_of("0123456789")!=std::string::npos||!diag::ValidMaxLogMb(std::strtoul(v.c_str(),nullptr,10))){std::cerr<<"--max-log-mb needs 5..2000\n";return 2;}
         maxLogMb=unsigned(std::strtoul(v.c_str(),nullptr,10));
     }
+    if(!(argc>1&&argv[1][0]!='-'))blockStopSignals();   // the server, not an offline command
     if(diagnostic->Open(diag::DefaultLogsDir(),"world",maxLogMb))diag::crash::Install(*diagnostic);
     std::atexit([]{diagnostic->Close(true);});
     if(argc>1&&argv[1][0]!='-')return offline(argc,argv);
-    std::string bind="127.0.0.1",prefix,relayKey;int port=0,relayPort=0;long idleExit=0;bool haveRelayKey=false,nearGiven=false;world::RelayConfig relayConfig;
+    std::string bind="127.0.0.1",prefix,relayKey;int port=0,relayPort=0;long idleExit=0;unsigned saveDelayMs=2000;bool haveRelayKey=false,nearGiven=false;world::RelayConfig relayConfig;
     bool fastTimers=world::defaultFastTimers(),timeoutGiven=false,intervalGiven=false,flushGiven=false;
     std::vector<world::LinkConfig> links;std::vector<bool> linkEveryGiven;
     struct Presence {std::string on,relay,signals,fights;long budget=250000,players=64;};std::vector<Presence> presence;   // per link: --link-presence and its options
@@ -511,6 +530,7 @@ int main(int argc,char** argv){
         else if(a=="--directory-version")directoryVersion=next();
         else if(a=="--region-group")regionGroup=next();else if(a=="--region-links")regionLinks=std::atol(next().c_str());else if(a=="--region-every")regionEvery=std::atol(next().c_str());
         else if(a=="--prefix")prefix=next();else if(a=="--log")logPath=next();else if(a=="--trace")tracePath=next();else if(a=="--idle-exit")idleExit=std::atol(next().c_str());
+        else if(a=="--save-delay-ms"){auto v=next();if(v.empty()||v.size()>5||v.find_first_not_of("0123456789")!=std::string::npos||std::stol(v)>60000){std::cerr<<"--save-delay-ms 0..60000\n";return 2;}saveDelayMs=unsigned(std::stol(v));}
         else if(a=="--test-fast-timers"){
 #ifdef COOP_RELEASE
             std::cerr<<"--test-fast-timers is refused in release builds\n";return 2;
@@ -557,7 +577,7 @@ int main(int argc,char** argv){
         else if(a=="--owner"){owner=world::identity::AccountPrefix+next();if(!world::identity::accountIsKey(owner)){std::cerr<<"--owner: the owner's public key, 64 hex digits\n";return 2;}}
         else if(a=="--default-name"){defaultName=next();if(!world::serverNameText(defaultName))defaultName.clear();}
         else if(a=="--name"){name=next();naming=true;if(!world::serverNameText(name)){std::cerr<<"--name: 1 to "<<world::MaxHomeChars<<" characters (at most "<<world::MaxHomeBytes<<" bytes of UTF-8), no control characters, no space at either end\n";return 2;}}
-        else{std::cerr<<"usage: openstrand-server --port N [--bind ADDRESS] [--data FILE] [--prefix SECRET] [--log FILE] [--trace FILE] [--idle-exit SECONDS] [--owner KEY] [--name TEXT] [--default-name TEXT]\n"
+        else{std::cerr<<"usage: openstrand-server --port N [--bind ADDRESS] [--data FILE] [--prefix SECRET] [--log FILE] [--trace FILE] [--idle-exit SECONDS] [--save-delay-ms MS] [--owner KEY] [--name TEXT] [--default-name TEXT]\n"
                         "                  [--policy friends|solo|public] [--policy-set KEY=VALUE]...\n"
                         "                  [--directory-url http://IPv4:PORT --directory-key FILE --directory-address IPv4 --directory-region TEXT --directory-version VERSION\n"
                         "                   [--region-group SECRET [--region-links N] [--region-every SECONDS]]]\n"
@@ -621,6 +641,8 @@ int main(int argc,char** argv){
     // This world's display name, saved with it (README, "Builder names").
     if(naming&&name!=w.name()){w.setName(name);save(w);}
     else if(!naming&&!defaultName.empty()&&w.name().empty()){w.setName(defaultName);save(w);}   // the launcher's: never over a name the owner gave
+    if(!dataPath.empty())saver=std::make_unique<world::persist::Saver>([&w]{save(w);},saveDelayMs);
+    watchStopSignals();
     directory::Endpoint directoryEndpoint;json::Value directoryListing=json::Value::object();
     const bool directoryOptions=!directoryUrl.empty()||!directoryKey.empty()||!directoryAddress.empty()||!directoryRegion.empty()||!directoryVersion.empty();
     if(directoryOptions){
@@ -651,11 +673,11 @@ int main(int argc,char** argv){
         auto header=[&](const char* name){auto i=r.headers.find(name);return i==r.headers.end()?std::string():i->second;};
         auto token=header("x-coop-job-token");if(token.empty())token=header("x-coop-token");
         auto out=jobs.api(w,r.method,call,q,r.body,signer,token,header("x-coop-signature"),int64_t(diag::UtcMs()),r.source);
-        if(jobs.dirty()||w.dirty())save(w);
+        if(jobs.dirty()||w.dirty())saveSoon(w);
         return out;};
     front.dashboardJobs=[&w]{return jobs.listing(w.policy(),"",true);};
     front.challenges=[&w](const std::string& m,const std::string& c,const std::string& b,const std::string& signer,int64_t now){
-        auto r=world::challengesApi(w,challenges,m,c,b,signer,now);if(challenges.dirty())save(w);return r;};
+        auto r=world::challengesApi(w,challenges,m,c,b,signer,now);if(challenges.dirty())saveSoon(w);return r;};
     if(limits)gate=std::make_unique<world::Gate>(gateConfig);
     sockaddr_in address{};address.sin_family=AF_INET;address.sin_port=htons(uint16_t(port));
     if(inet_pton(AF_INET,bind.c_str(),&address.sin_addr)!=1){std::cerr<<"--bind needs a numeric IPv4 address\n";return 2;}
@@ -757,7 +779,7 @@ int main(int argc,char** argv){
         // Started by a launcher for one session: leave when no game has asked anything for this long.
         lastRequest=nowSeconds();
         const int idlePoll=world::timers(fastTimers).idleExitPollSeconds;
-        std::thread([idleExit,idlePoll,&w]{while(true){std::this_thread::sleep_for(std::chrono::seconds(idlePoll));if(nowSeconds()-lastRequest.load()>=idleExit){save(w);line("idle: leaving");diagnostic->Close();std::_Exit(0);}}}).detach();}
+        std::thread([idleExit,idlePoll,&w]{while(true){std::this_thread::sleep_for(std::chrono::seconds(idlePoll));if(nowSeconds()-lastRequest.load()>=idleExit)leave("idle: leaving");}}).detach();}
     line("openstrand-server listening on "+bind+":"+std::to_string(port)+(prefix.empty()?"":" (secret prefix set)"));
     if(w.fastTimers())line("TEST-ONLY --test-fast-timers enabled");
     for(size_t i=0;i<links.size();++i){

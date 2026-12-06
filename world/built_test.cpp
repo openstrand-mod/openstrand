@@ -64,6 +64,13 @@ static void reads(){
     CHECK(ids(s.doc(tb,gone.get("version").string()),"removed").empty());
     // A full read lists what stands now: the generator only.
     CHECK(ids(s.doc(tb))==std::vector<std::string>{c1});
+    // Changed twice after a version (two likes, each stamps it again): listed once. Many removed meanwhile: still right.
+    {const std::string v3=s.doc(tb).get("version").string();
+     for(int i=0;i<2;++i)CHECK(s.w.call(bob,"sendLike","{\"oid\":\""+c1+"\",\"lp\":1}",s.now).status==200);
+     CHECK(ids(s.doc(tb,v3))==std::vector<std::string>{c1});
+     std::vector<std::string> made;for(int i=0;i<1500;++i)made.push_back(s.make(ann,"l",10+i));
+     for(auto& id:made)s.remove(ann,id);
+     auto after=s.doc(tb,v3);CHECK(!after.get("full").boolean(true)&&ids(after)==std::vector<std::string>{c1});}
     // A version of another process (a server started again) or a stamp from the future: everything again.
     CHECK(s.doc(tb,"0123456789abcdef-1").get("full").boolean());
     CHECK(s.doc(tb,v2+"999999").get("full").boolean());
