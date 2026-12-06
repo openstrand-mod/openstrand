@@ -2,9 +2,9 @@
 
 Design for one document that says what a group's story co-op is doing now: who is on which order, who is ready, what is
 waiting and on whom, which questions are open and until when, and what a player can do next. Engineering reference, for
-contributors and anyone building a display (an in-game panel, the dashboard, an overlay). Status: In development
-(2026-12-04): the builder, the mod's snapshot, the server's `GET .../coop/story-state` and the replay tools are built
-with game-free and fake-world checks; the order strip and group panel ([story-panel](../reference/features/story-panel.md)) read it; neither was checked in the game.
+contributors and anyone building a display (an in-game panel, the dashboard, an overlay). Status: Released in v0.3.7
+(2026-12-06), Experimental: the builder, the mod's snapshot, the server's `GET .../coop/story-state` and the replay tools are built
+with game-free and fake-world checks; the order strip and group panel ([story-panel](../reference/features/story-panel.md)) read it; the display was run in the game in part (2026-12-05, [STATUS.md](../../STATUS.md#story-panel)); the endpoint was checked against a fake world only.
 
 - [Why one document](#why-one-document)
 - [Where it is built](#where-it-is-built)

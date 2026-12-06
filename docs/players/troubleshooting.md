@@ -8,6 +8,9 @@ issues for the current alpha are listed in [README.md](../../README.md#known-iss
 
 ## Mark a problem and export diagnostics
 
+Before you export: press **F5** in the game. The mod status screen lists every feature that is asked for but not
+working, with the reason ([status screen](../reference/features/status-screen.md)). A screenshot of it helps a report.
+
 1. Press **F2** in the game when a problem happens. This writes a numbered `BUGMARK` line into your log, saves the
    previous 60 s in a flight file, and (in group play) sends the same mark number to nearby players and the server log.
    One press every 2 s counts, up to 30 per hour.

@@ -216,8 +216,9 @@ Opened by **Change...** on **Play**.
 | Lost cargo notices | `lost_cargo_notices` | You are told when another player delivers cargo you lost. Needs the server's notice key, which a current server gives. | next game start | everyone in the group | New — please test |
 | Materials and repairs together | `group_materials` | The materials and repairs of a shared structure follow the structure, whoever pays. Needs a group server that shares structures. | next game start | everyone in the group | New — please test |
 | Signs at once | `group_signs` | Signs other players put up stand in your game within seconds. Needs a group server that shares structures. | next game start | everyone in the group | New — please test |
-| Mod status screen | `status_screen` | Press F5 in the game to see what OpenStrand is doing: the server, the features that run, and the ones that do not work and why. A short message also says when a feature stops working. Needs nothing else; works in every mode. |
+| Mod status screen | `status_screen` | Press F5 in the game to see what OpenStrand is doing: the server, the features that run, and the ones that do not work and why. A short message also says when a feature stops working. Needs nothing else; works in every mode. | next game start | me | New — please test |
 | Story orders on screen | `story_panel` | A strip under the order tracker says what a shared story order waits for. Hold F4 for the group panel: every case and who has it, the players, the rules, open questions. Group play only. | next game start | me | New — please test |
+| Story cases on the map | `case_markers` | The cases of your shared story orders show where they lie on the ground, and the map marks each one. A friend carrying one is marked on his own marker. Group play only. | next game start | me | New — please test |
 | Boss Battle replays together | `group_replays` | A Boss Battle replay you start also starts in the private room of players who chose this, with one boss life for all. Needs a group server that shares enemies. | next game start | everyone in the group | In development — not ready for testing |
 | Story boss on demand | `group_boss_replays` | Fight a whale or titan Boss Battle replay together as a story boss, without the story save. Needs Story bosses together. | next game start | everyone in the group | In development — not ready for testing |
 | Fights carry on when a player leaves | `fight_handoff` | When the player who offered a fight leaves, another player in it takes it over. Needs Offer my fights or Join offered fights. | next game start | everyone in the group | In development — not ready for testing |
@@ -321,8 +322,11 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `group_bosses` | false | Group settings: Story bosses together | Experimental 2026-11-23 | everyone |
 | `group_materials` | on (launcher) | Group settings: its own box under New — please test | In development | everyone |
 | `group_signs` | on (launcher) | Group settings: its own box under New — please test | In development | everyone |
-| `status_screen` | on (mod and launcher); written only when off | Group settings: its own box | New | me |
-| `story_panel` | on (launcher) | Group settings: its own box under New — please test | In development | me |
+| `status_screen` | on (mod and launcher); written only when off | Group settings: its own box under New — please test | Experimental 2026-12-05 | me |
+| `status_key` | 116 (F5) | no control; set in the game's config (0: no key) | Experimental 2026-12-05 | me |
+| `story_panel` | on (launcher) | Group settings: its own box under New — please test | Experimental | me |
+| `story_panel_key`, `story_card_terminal`, `story_card_cutscene` | 115 (F4), on, on | no control; set in the game's config | Experimental | me |
+| `case_markers` | on (mod and launcher with `case_ledger`) | Group settings: its own box under New — please test | Experimental | me |
 | `share_story_cases` | true with the notice token (the mod: on with the ledger and orders) | Always written in group play; the launcher has no switch for it (2026-12-04) | Experimental | everyone |
 | `story_finish` | 'each' | Group settings: Finish story orders | In development | everyone |
 | `story_early_finish` | 'allow' | Group settings: Finish a story order early | In development | everyone |
@@ -399,7 +403,7 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `others_carry` | 0 | on in group play | Supported 2026-11-18 | me |
 | `others_vehicles` | false | on in group play | Supported 2026-11-20 | me |
 | `others_carts` | false | on in group play | Supported 2026-11-20 | me |
-| `share_world_cargo` | false (on with `case_ledger`) | Always written in group play beside `case_ledger`; the launcher has no switch for it (2026-12-04) | New — please test | everyone |
+| `share_world_cargo` | true with `case_ledger` (the mod; `false` keeps each game's own) | Always written in group play beside `case_ledger`; the launcher has no switch for it (2026-12-04) | New — please test | everyone |
 | `case_ledger` | false (on in group play) | on with the notice token; the server rules cargo, enemies, together decide; replaced `group_cargo` (still accepted, ignored) | In development 2026-12-02 | everyone |
 | `handover_key` | 72 (H) | Group settings: Key to hand cargo over (written with group_handover) | not tracked | me |
 | `group_enemies` | false | on with the notice token (group_pings: always); the server rules cargo, enemies, together decide | Supported 2026-11-20 | everyone |

@@ -80,6 +80,7 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 | `map` | `on`, `off` | `on` | `off` | `off` |
 | `world` | `save`, `server` | `save` | `save` | `server` |
 | `cargo` | `on`, `off` | `on` | `off` | `on` |
+| `world_cargo` | `on`, `off` | `on` | `on` | `on` |
 | `mule_restock_minutes` | minutes, 0 to 43200 (30 days), 0 = immediate next round | `120` | `120` | `120` |
 | `case_absent_seconds` | seconds, 0 to 2592000 (30 days), 0 = forever | `600` | `600` | `600` |
 | `enemies` | `on`, `off` | `on` | `off` | `on` |

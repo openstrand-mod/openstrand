@@ -19,8 +19,8 @@ verification status is in [STATUS.md](STATUS.md).
   carry, and the map has a pin per case. ([doc](docs/reference/features/story-case-markers.md))
 - **Map-placed cargo is one item for the group (New — please test):** the first porter to take it claims it for the
   group; every other copy is removed, also after loading or returning to an area. Set down, another porter can take
-  it. Delivered or used up, it stays retired. On with `share_world_cargo` and `case_ledger`; the server rule
-  `world_cargo` follows `cargo`. A cached creation veto keeps known claimed items from appearing again.
+  it. Delivered or used up, it stays retired. On with `share_world_cargo` and `case_ledger`; the server rules
+  `cargo` and `world_cargo` (default on) must be on. A cached creation veto keeps known claimed items from appearing again.
 - **MULE cargo (New — please test):** taking a MULE's back cargo or knock-out item spends its loot round for the whole
   group. Other copies stay empty until the server's restock time (`mule_restock_minutes`, default 120 minutes).
   An untouched MULE carries the same item for the group: the game that runs the MULE reports its round's item and
@@ -35,7 +35,7 @@ verification status is in [STATUS.md](STATUS.md).
 - **Lost cargo the game generates is one item for the group (`share_world_cargo`, New — please test):** the loose lost
   cargo lying in the open world (the prologue's, and any lost cargo the game makes itself) is now shared through the case
   ledger. Untouched it is in every game; the first porter to pick it up has it, and every other game's copy of it goes
-  and stays gone; set down, it is cargo the others can take. On with the ledger in group play, no setting;
+  and stays gone; set down, it is cargo the others can take. On with the ledger in group play;
   `"share_world_cargo":false` in the game's config keeps each game's own. The server rules `cargo` and `world_cargo` must be on.
 - **Story orders on screen (`story_panel`, on in group play; New - please test):** a short strip under the game's order
   tracker says what a shared story order waits for (cases by holder, who is missing, a question with its countdown),

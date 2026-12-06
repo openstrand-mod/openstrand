@@ -6,7 +6,7 @@ others](../server-api.md#cargo-vehicles-hand-overs-and-deliveries). Configuratio
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
-Configuration: `case_ledger` (on by default in group play), `share_world_cargo` (on with it); the server's rule `cargo`.
+Configuration: `case_ledger` (on by default in group play), `share_world_cargo` (on with it); the server's rules `cargo`, `world_cargo` and `mule_restock_minutes`.
 
 Two-player cargo goes over the partner link; in group play it goes through the server's case ledger ([Cargo set
 down for the others](../server-api.md#cargo-vehicles-hand-overs-and-deliveries)). The ledger is the one way cargo and story

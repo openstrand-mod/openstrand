@@ -99,8 +99,8 @@ Use only a group server run by someone you know. The host sees every player's IP
 under **Live tests wanted** the steps and the expected result.
 
 - **By group.** Start with **New — please test**: the story co-op tasks of this release, most important first. Play
-  the story together on a group server and check cargo (set down, picked up, handed over, story cargo, finishing an
-  order early), cutscenes together, fights and bosses, signals, rescue, lockers and vehicles. **Working** lists
+  the story together on a group server and check cargo (set down, picked up, handed over, story cargo, cargo lying in the
+  world and MULE cargo, finishing an order early), the story panel (F4), the status screen (F5), story cases on the map, cutscenes together, fights and bosses, signals, rescue, lockers and vehicles. **Working** lists
   features that already pass; a run on another PC or in another home is still useful. **In development — not ready for
   testing** (Strandbox, jobs, challenges and routes, hostile mode, convoys, boss replays, voice, public servers and the
   directory) is not for testers yet: do not report these as bugs. **Legacy** is the two-player lobby. Terms:
@@ -141,6 +141,8 @@ player.
 | P | The server, who is online, who is near, the server's rules |
 | Y | Text chat, where the rules allow it: type, Enter sends to everyone on the server, Esc cancels |
 | F2 | Mark a problem in the logs |
+| Hold F4 | The group panel of a shared story order: every case and who has it, the players, the rules and open questions |
+| F5 | The mod status screen: what OpenStrand does in your game and what is not working. F5 turns the page, Esc closes it. A screenshot of it helps a report |
 
 Where the rules allow it, the game's map shows the other players on the same part of the world.
 

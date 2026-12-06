@@ -94,7 +94,8 @@ paths also ran on two PCs through a rented server (2026-11-18), and the cargo le
 
 - **New — please test: story co-op.** This release asks testers to play the story together on a group server (**Story
   with friends**, the host's save kept on the server) and check cargo through the case ledger (set down, picked up,
-  handed over, story cargo, finishing an order early), cutscenes together, fights and bosses with visitors, signals,
+  handed over, story cargo, cargo lying in the world and MULE cargo, finishing an order early), the story panel (hold
+  F4), the mod status screen (F5), story cases on the map, cutscenes together, fights and bosses with visitors, signals,
   carrying and rescuing a downed player, shared lockers and vehicles. The steps are in [docs/TASKS.md](docs/TASKS.md).
 - **Working.** Seeing other players as Sam with movement, poses, name, gear and carried cargo, vehicles, the map, text
   chat, structures built by others, roads and server rules are Supported. Several others (one run showed 16) can be on
