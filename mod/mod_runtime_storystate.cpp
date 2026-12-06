@@ -97,7 +97,7 @@ void Runtime::tickStoryView(){
         note("STORYORDER refused in a release build (lab only)\n");
 #else
         if(!sampler){note("STORYORDER no game memory reader\n");return;}
-        const auto all=mod::orders::readOrders(*sampler,sampler->base,orderDetails);
+        const auto all=orderSnap.orders(*sampler,sampler->base,mod::nowMs());
         std::vector<uint64_t> underWay;for(auto& o:all)if(o.state==mod::orders::Progress)underWay.push_back(o.id);
         if(underWay.empty()){note("STORYORDER no order under way\n");return;}
         for(auto& o:orderNames.read(*sampler,sampler->base,underWay)){

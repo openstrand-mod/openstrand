@@ -540,7 +540,7 @@ namespace mod_runtime {
             note("BOARD on: deliveries on the server/player page (P)\n");}
         if(now<boardAt+mod::activeTimers().boardReadMs||!inWorldNow())return;
         boardAt=now;
-        if(auto snapshot=mod::board::read(*sampler,sampler->base))deliveryBoard->publish(*snapshot);
+        if(auto snapshot=mod::board::read(*sampler,orderSnap.table(*sampler,sampler->base,now)))deliveryBoard->publish(*snapshot);
     }
     void Runtime::tickServerInfo(uint64_t now){
         if((!config.serverInfo&&!config.groupBoard)||!sampler||!dialogReady())return;
@@ -1027,7 +1027,7 @@ namespace mod_runtime {
         const auto u=mod::ui::read(*sampler,sampler->base,v.loaded);
         v.quiet=mod::storyfinish::quiet(state.inGame,cache.gated,inEvent,going.first||going.second,anchor.entity,u);
         v.room=mod::storyfinish::room(state.inGame,cache.gated,inEvent,going.first||going.second,anchor.entity,u);
-        if(v.loaded)v.orders=mod::orders::readOrders(*sampler,sampler->base,orderDetails);
+        if(v.loaded)v.orders=orderSnap.orders(*sampler,sampler->base,now);
         // A missing or ambiguous account folder only stops the capture of a file: completions are still noted.
         if(!finishAccount)try{finishAccount=mod::story::account(storyFolder);}catch(const std::exception& e){once(std::string("account:")+e.what(),std::string("cannot find the save folder, completions are kept but nothing is captured: ")+e.what());}
         v.account=bool(finishAccount);
@@ -1120,9 +1120,9 @@ namespace mod_runtime {
         if(!orderRequest||!linked){orderIn.clear();return;}
         if(orderIn.empty()&&now-orderReadAt<mod::activeTimers().orderReadMs)return;
         orderReadAt=now;
-        auto orders=mod::orders::readOrders(*sampler,sampler->base,orderDetails);if(orders.empty())return;
+        auto orders=orderSnap.orders(*sampler,sampler->base,now);if(orders.empty())return;
         static const char* names[]={"","start","success","fail"};
-        std::vector<mod::orders::Unit> units;if(config.shareOrderUnits)units=mod::orders::readUnits(*sampler,sampler->base);
+        std::vector<mod::orders::Unit> units;if(config.shareOrderUnits)units=orderSnap.units(*sampler,sampler->base,now);
         for(auto& e:orderIn){
             if((e.item&0xffff)>=mod::orders::UnitBase&&(e.item&0xffff)<mod::orders::UnitBase+64){
                 // The partner handed a unit in: it is delivered here too, and this game's copy of that cargo goes.

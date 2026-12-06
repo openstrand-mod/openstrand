@@ -66,7 +66,7 @@ families=[('groupvoidouts',['PAYLOAD','RULE','AREA','TWICE','RETRY','ECHO','NEAR
           ('received',['OPTION','SERVER','BUILT','PLAYER','SAVED','REMOVAL','ONLINE','ONCE','RECHECK','EARLY_OPTION','PLACEMENT','AREA','RANGE','HOLD','IDENTITY','AGAIN','READBACK','ROLLBACK'],['received_test.cpp','received.cpp','own_strand.cpp','structures.cpp','discovery.cpp']),
           ('offer',['OWNER','PENDING','HELD','SHAPE','CLAMP','POLE','FLOAT','BRIDGE','OPTION','SIGNED','YES','KEPT','SETTLE','TIMEOUT','PACE','ONCE','SIGNATURE','IDENTITY','READY'],['offer_strand_test.cpp','offer_strand.cpp','received.cpp','own_strand.cpp','structures.cpp','discovery.cpp']),
           ('bt',['ALL_ALIVE','HEAL','KILL','HURT_ECHO','ECHO','UNSEEN','DYNAMIC','MASS','CLEARED_ANY','FAR','END_IDLE'],['bts_test.cpp','bts.cpp','discovery.cpp']),
-          ('order',['STORY','ECHO','ANY_STATE','UNIT_ANY','UNIT_ECHO','WATCH_ANY','GOAL_BYTES','GOAL_NULL','GOAL_FILTER','GOAL_NONE'],['orders_test.cpp','orders.cpp','discovery.cpp']),
+          ('order',['STORY','ECHO','ANY_STATE','UNIT_ANY','UNIT_ECHO','WATCH_ANY','GOAL_BYTES','GOAL_NULL','GOAL_FILTER','GOAL_NONE','SNAPSHOT_EVERY'],['orders_test.cpp','orders.cpp','discovery.cpp']),
           ('guard',['ANY_FAULT','IN_IMAGE','CULL_ANY','REPAIR_ANY','WALK_ANY','WALK_WIDE'],['guard_test.cpp']),
           ('vitals',['BIT4','UNREADABLE_DEAD','NO_HOLD','CALL_ANY','CALL_HOLD'],['vitals_test.cpp','vitals.cpp','discovery.cpp','../core/core.cpp']),
           ('online',['HOST_ANY','PATH_ANY','ASK_BUSY','ASK_FOREVER','ASK_GAP','RESUME_NEVER_SIGNED','RESUME_ANY_STEP','RESUME_FOREVER'],['online_test.cpp','online.cpp','config.cpp','discovery.cpp']),

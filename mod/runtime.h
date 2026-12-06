@@ -1959,7 +1959,7 @@ struct Runtime final:ds::Transport {
     // board, job_board_key or `puppet.job page open`; its rows post puppet.job lines. A story job's standard order is read
     // once a second while its run needs it (jobrunner.h OrderWatch).
     std::unique_ptr<mod::jobboard::Board> jobBoard;mod::jobrunner::Caption boardCaption;mod::marker::KeyEdge boardEdge;mod::chat::Keyboard boardKeys;
-    bool boardKeysTaken=false,boardUp=false;uint16_t boardPad=0;uint64_t jobOrderAt=0;std::map<uint64_t,uint8_t> jobOrderDetails;
+    bool boardKeysTaken=false,boardUp=false;uint16_t boardPad=0;uint64_t jobOrderAt=0;
     mod::jobaction::Facts jobFacts();
     bool jobLoad(const std::string& what,const std::string& mode);
     // A story job from the catalogue (`puppet.job story ENTRY [coop|race]`): the job a board row loads (jobs.h storyJob).
@@ -2275,7 +2275,8 @@ struct Runtime final:ds::Transport {
     std::vector<ds::CargoEvent> structIn;
     // Shared orders (orders.h): opt-in share_orders. Standard orders only.
     mod::orders::UnitSync unitSync;
-    mod::orders::Sync orderSync;std::vector<ds::CargoEvent> orderIn;std::function<bool(uint64_t,uint8_t)> orderRequest;std::map<uint64_t,uint8_t> orderDetails;
+    mod::orders::Sync orderSync;std::vector<ds::CargoEvent> orderIn;std::function<bool(uint64_t,uint8_t)> orderRequest;
+    mod::orders::Snapshot orderSnap;   // the order and unit tables, one read for every consumer in 200 ms (orders.h)
     uint64_t orderReadAt=0,orderSent=0,orderApplied=0;bool orderTried=false,orderLinked=false;
     // The story's saves for the lab commands (puppet.story, tickStory) and the host's finished-order capture (story.h).
     std::function<void()> storySave;std::function<int(uint8_t,uint8_t)> storyLoad;
@@ -2501,7 +2502,7 @@ struct Runtime final:ds::Transport {
     // with other players near (shown here within 30 m in the last minute) is said to the server with who they were; the
     // server credits those its relay places near, with likes; every game reads its own credits and tells each once.
     mod::together::Watch deliveryWatch;std::unique_ptr<mod::together::Courier> deliveryCourier;mod::together::Told deliveryTold;
-    std::vector<std::u16string> deliveryLines;std::map<uint64_t,uint8_t> deliveryDetails;
+    std::vector<std::u16string> deliveryLines;
     uint64_t deliveryAt=0,deliveryPorter=0,deliverySaid=0,deliveryCredited=0,deliveryHeard=0;bool deliveryOffTold=false;
 #ifdef MOD_FAKE_NETWORK
     std::vector<mod::orders::Order> fakeOrders;std::vector<mod::orders::Unit> fakeUnits;std::map<uint64_t,mod::together::Facts> fakeFacts;   // mod_test_set_order

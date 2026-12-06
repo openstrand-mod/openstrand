@@ -383,19 +383,20 @@ namespace mod_runtime {
         for(auto& [m,text]:fakeStoryTexts)v.texts[m]=text;
         if(false)
 #else
-        v.orders=mod::orders::readOrders(*sampler,sampler->base,orderDetails);
-        v.units=mod::orders::readUnits(*sampler,sampler->base);
+        const auto& orderTable=orderSnap.table(*sampler,sampler->base,now,0);   // read now: readGoals below hands its resource pointers to the game
+        v.orders=orderSnap.orders(*sampler,sampler->base,now);
+        v.units=orderSnap.units(*sampler,sampler->base,now);
         // The orders' displayed number, category and name (ordernames.h): read once per (mission, generation) and cached,
         // for this game's own document and for what it announces to the server.
         {std::vector<uint64_t> storyIds;for(auto& o:v.orders)if(mod::orders::story(o)&&o.state==mod::orders::Progress&&o.result!=mod::orders::Completed)storyIds.push_back(o.id);
-         if(!storyIds.empty())for(auto& n:orderNames.read(*sampler,sampler->base,storyIds)){
+         if(!storyIds.empty())for(auto& n:orderNames.read(*sampler,sampler->base,orderTable,storyIds)){
              if(!n.found)continue;
              mod::storycases::OrderText text;text.number=n.number;text.category=n.category;text.name=n.name;v.texts[n.mission]=std::move(text);}}
         if(anchor.pose.available)v.porter=mod::puppet::transform(anchor.pose).position;
         if(!gated&&!inEvent)
 #endif
         try {auto call=mod::orders::nativeGoal(*sampler);
-            for(auto& g:mod::orders::readGoals(*sampler,sampler->base,0,call)){
+            for(auto& g:mod::orders::readGoals(*sampler,sampler->base,orderSnap.table(*sampler,sampler->base,now),0,call)){
                 if(g.found)earlyGoals[g.id]=g.points==0||g.points==1;   // 0: the order's own goal point; -1: unknown
                 if(g.points>1)v.multipleGoals.insert(g.id);
                 else if(g.found)v.goals[g.id]={g.at[0],g.at[1],g.at[2]};
@@ -455,8 +456,8 @@ namespace mod_runtime {
         if(anchor.entity!=groupOrderPorter){if(groupOrderPorter)together->reset();groupOrderPorter=anchor.entity;}   // another world: its parties are left
         if(!anchor.entity)return;
         std::optional<mod::grouporders::Place> porter;if(anchor.pose.available)porter=mod::puppet::transform(anchor.pose).position;
-        auto orders=mod::orders::readOrders(*sampler,sampler->base,orderDetails);if(orders.empty())return;
-        auto units=mod::orders::readUnits(*sampler,sampler->base);
+        auto orders=orderSnap.orders(*sampler,sampler->base,now);if(orders.empty())return;
+        const auto& units=orderSnap.units(*sampler,sampler->base,now);
         auto step=together->step(now,orders,units,porter);
         for(auto& line:step.log)note((line+"\n").c_str());
         for(auto& r:step.apply){
@@ -529,10 +530,10 @@ namespace mod_runtime {
         std::optional<mod::together::Place> porter;porter=cache.local.position;   // the core's axes, like the others'
         std::vector<mod::together::Near> near;for(auto& s:othersShown)near.push_back({s.id,s.name.empty()?"player "+std::to_string(s.id):s.name,s.render.state.position});
 #ifndef MOD_FAKE_NETWORK
-        auto orders=mod::orders::readOrders(*sampler,sampler->base,deliveryDetails);if(orders.empty())return;
-        auto units=mod::orders::readUnits(*sampler,sampler->base);
+        auto orders=orderSnap.orders(*sampler,sampler->base,now);if(orders.empty())return;
+        const auto& units=orderSnap.units(*sampler,sampler->base,now);
         std::set<uint64_t> going;for(auto& o:orders)if(o.state==mod::orders::Progress&&mod::orders::shareable(o))going.insert(o.id);
-        auto facts=mod::together::readFacts(*sampler,sampler->base,going);
+        auto facts=mod::together::readFacts(*sampler,orderSnap.table(*sampler,sampler->base,now),going);
 #else
         auto orders=fakeOrders;auto units=fakeUnits;auto facts=fakeFacts;
 #endif
