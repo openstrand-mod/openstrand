@@ -42,6 +42,14 @@ constexpr size_t MaxObjectsPerPlayer=4000,MaxAccounts=65536,MaxNameBytes=64,MaxK
 // for one object's data on the way, and this much for one page and one request of a live link.
 constexpr size_t MaxImportedPerServer=20000,MaxSharedPostBytes=64*1024,LinkPageObjects=500,LinkPageBytes=1024*1024,MaxLinkRequestBytes=4096;
 constexpr size_t MaxWorldFileBytes=512u*1024*1024;
+// What one game may send (a stranger's client can send anything): a gateway call's body (a footpath's data is the
+// largest the game sends, footpaths::MaxDataChars), one stored object's data (the same as a linked object's), and the
+// ids one getQpidObjects, lookup or reverseLookup is answered for (the game asks at most 10 in a refresh; reverseLookup
+// carries a Steam friend list). Further ids are not answered.
+constexpr size_t MaxGatewayBodyBytes=512*1024,MaxObjectPostBytes=MaxSharedPostBytes,MaxRefreshIds=64,MaxLookupIds=512,MaxReverseLookupIds=2048;
+// A world whose last save came to this much takes no new objects until it is smaller again: the save after them would
+// not load (MaxWorldFileBytes).
+constexpr size_t FullWorldFileBytes=MaxWorldFileBytes/4*3;
 // Identity keys (README, "Identity"): how long a sign-in ticket and a relay token are good. A ticket: until its first
 // sign-in, at most TicketUnusedSeconds after it was made; then TicketGraceSeconds more (a sign-in that is asked again).
 // A relay token: until its first HELLO, at most RelayTokenUnusedSeconds; then while HELLOs keep coming, until
@@ -353,6 +361,9 @@ public:
     void restore(const json::Value&);
     bool dirty() const {std::lock_guard<std::mutex> g(lock_);return dirty_;}
     void saved(){std::lock_guard<std::mutex> g(lock_);dirty_=false;}
+    // The size of the world file as last written (or refused for its size): from FullWorldFileBytes on, no new objects.
+    void noteFileBytes(size_t bytes){std::lock_guard<std::mutex> g(lock_);full_=bytes>=FullWorldFileBytes;}
+    bool full() const {std::lock_guard<std::mutex> g(lock_);return full_;}
     std::function<void(const std::string&)> log;   // one line per notable event (unknown calls, refusals)
     // Linked servers. This world's own id is made once and saved with it.
     std::string serverId() const {std::lock_guard<std::mutex> g(lock_);return serverId_;}
@@ -482,7 +493,7 @@ private:
     std::map<std::string,std::string> tokens_;      // token -> player id
     std::map<std::string,Object> objects_;          // by object id
     std::vector<Like> likes_;                       // oldest first, at most MaxLikes
-    uint64_t nextObject_=1;bool dirty_=false;
+    uint64_t nextObject_=1;bool dirty_=false,full_=false;
     std::string serverId_,epoch_;uint64_t changes_=0;
     std::string name_;std::map<std::string,std::string> linkNames_;   // this world's display name; server id -> link name
     std::string homeLocked(const std::string& server,const std::string& given) const;

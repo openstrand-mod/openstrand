@@ -1,6 +1,7 @@
 #pragma once
 // A small JSON value for the world server: integers stay 64-bit (the game sends times and counters beyond 2^53),
-// objects keep their key order. Strict parser with depth and size caps; throws std::runtime_error on bad input.
+// objects keep their key order. Strict parser with depth, size and value-count caps; throws std::runtime_error on bad input.
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <stdexcept>
@@ -26,7 +27,14 @@ public:
     bool isNull() const {return kind_==Null;} bool isObject() const {return kind_==Object;} bool isArray() const {return kind_==Array;}
     bool isString() const {return kind_==String;} bool isInt() const {return kind_==Int;}
     bool boolean(bool d=false) const {return kind_==Bool?i_!=0:d;}
-    int64_t integer(int64_t d=0) const {return kind_==Int?i_:kind_==Real?int64_t(d_):d;}
+    // A real is cut toward zero and held to the 64-bit range (1e300 is the largest integer, not undefined behaviour).
+    int64_t integer(int64_t d=0) const {
+        if(kind_==Int)return i_;
+        if(kind_!=Real)return d;
+        if(std::isnan(d_))return d;
+        if(d_>=9223372036854775807.0)return INT64_MAX;
+        if(d_<=-9223372036854775808.0)return INT64_MIN;
+        return int64_t(d_);}
     double real(double d=0) const {return kind_==Real?d_:kind_==Int?double(i_):d;}
     const std::string& string() const {static const std::string empty;return kind_==String?s_:empty;}
     const std::vector<Value>& items() const {static const std::vector<Value> none;return kind_==Array?a_:none;}
@@ -62,12 +70,15 @@ private:
 class Parser {
 public:
     static constexpr size_t MaxBytes=4*1024*1024;static constexpr unsigned MaxDepth=32;
-    static Value parse(const std::string& text,size_t maxBytes=MaxBytes){
+    // A request body's values (parseBody): a parsed value takes about a hundred bytes, so a body of small values
+    // would cost many times its size in memory without this.
+    static constexpr size_t MaxBodyValues=65536;
+    static Value parse(const std::string& text,size_t maxBytes=MaxBytes,size_t maxValues=SIZE_MAX){
         if(text.size()>maxBytes)throw std::runtime_error("json: too large");
-        Parser p(text);p.ws();Value v=p.value(0);p.ws();if(p.at_!=text.size())throw std::runtime_error("json: trailing data");return v;}
+        Parser p(text,maxValues);p.ws();Value v=p.value(0);p.ws();if(p.at_!=text.size())throw std::runtime_error("json: trailing data");return v;}
 private:
-    explicit Parser(const std::string& t):t_(t){}
-    const std::string& t_;size_t at_=0;
+    Parser(const std::string& t,size_t maxValues):t_(t),left_(maxValues){}
+    const std::string& t_;size_t at_=0,left_;
     [[noreturn]] void bad(const char* why){throw std::runtime_error(std::string("json: ")+why+" at "+std::to_string(at_));}
     void ws(){while(at_<t_.size()&&(t_[at_]==' '||t_[at_]=='\t'||t_[at_]=='\n'||t_[at_]=='\r'))++at_;}
     bool take(char c){if(at_<t_.size()&&t_[at_]==c){++at_;return true;}return false;}
@@ -108,6 +119,10 @@ private:
     }
     Value value(unsigned depth){
         if(depth>MaxDepth)bad("too deep");
+#ifndef MUTANT_JSON_VALUES
+        if(left_==0)bad("too many values");
+        --left_;
+#endif
         if(at_>=t_.size())bad("value expected");
         char c=t_[at_];
         if(c=='{'){++at_;Value o=Value::object();ws();if(take('}'))return o;
@@ -122,6 +137,8 @@ private:
     }
 };
 inline Value parse(const std::string& text){return Parser::parse(text);}
+// A request body from someone else (a game, a launcher, a linked server): at most `maxValues` values.
+inline Value parseBody(const std::string& text,size_t maxValues=Parser::MaxBodyValues){return Parser::parse(text,Parser::MaxBytes,maxValues);}
 // A file of our own (the world file, an export): the cap is the caller's, not the one for a request body.
 inline Value parseFile(const std::string& text,size_t maxBytes){return Parser::parse(text,maxBytes);}
 }

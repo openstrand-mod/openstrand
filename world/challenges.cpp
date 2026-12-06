@@ -141,7 +141,7 @@ Reply challengesApi(World& w,Challenges& ch,const std::string& method,const std:
     if(call=="challenges"){if(method!="GET")return answer(404,"not found");return ok(ch.list());}
     if(method!="POST"||!challengeCall(call))return answer(404,"not found");
     Value in;
-    try{if(text.size()>MaxChallengeBody)bad("too long");in=json::parse(text);if(!in.isObject())bad("not an object");}
+    try{if(text.size()>MaxChallengeBody)bad("too long");in=json::parseBody(text);if(!in.isObject())bad("not an object");}
     catch(const std::exception&){return answer(400,"the body is a JSON object");}
     const std::vector<std::string> fields=call=="challenge-publish"?std::vector<std::string>{"player","route","name"}:
                                           call=="challenge-result"?std::vector<std::string>{"player","challenge","track","name"}:std::vector<std::string>{"player","challenge"};

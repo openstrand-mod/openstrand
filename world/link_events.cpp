@@ -56,7 +56,7 @@ Reply World::linkEvents(const EventFilter& filter,const Filter& objects,const st
     Value ask;
     try{
         if(body.size()>MaxLinkRequestBytes)bad("request too large");
-        ask=json::parse(body);fields(ask,{"format","server","after"});
+        ask=json::parseBody(body);fields(ask,{"format","server","after"});
         if(!ask.get("format").isInt()||ask.get("format").integer()!=1||!serverIdText(ask.get("server").string())||ask.get("server").string()==serverId_||
            !ask.get("after").isInt()||ask.get("after").integer()<0||ask.get("after").integer()>int64_t(LinkEventMax))bad("bad request");
     }catch(const std::exception&){return {400,"{}"};}

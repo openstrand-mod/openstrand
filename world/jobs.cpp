@@ -9,6 +9,7 @@
 namespace world {
 namespace {
 using json::Value;
+constexpr size_t JobBodyValues=262144;   // a job call's body (up to 1 MB with a run's track): its values at most
 [[noreturn]] void fail(int status,const std::string& why){throw Refused(status,why);}
 Reply ok(const Value& v){return {200,v.dump()};}
 Reply error(int status,const std::string& why){auto v=Value::object();v.set("status",std::to_string(status));v.set("code",status);v.set("message",why);return {status,v.dump()};}
@@ -256,7 +257,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
         const auto p=w.policy();const bool read=call=="jobs"||call=="job"||call=="job-board"||call=="job-runs";
         if(method!=(read?"GET":"POST"))return error(404,"not found");
         Value in=Value::object();auto q=queryFields(query);
-        if(!read){if(body.size()>1024*1024)fail(400,"job body too large");in=json::parse(body);}
+        if(!read){if(body.size()>1024*1024)fail(400,"job body too large");in=json::parseBody(body,JobBodyValues);}
         if(call=="jobs"){std::lock_guard<std::mutex> g(lock_);return ok(listingLocked(p,query,false));}
         if(call=="job-token"){
             fields(in,{"player","publish"});const auto account=str(in,"player");

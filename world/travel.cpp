@@ -17,7 +17,7 @@ Reply World::travelCall(const std::string& token,const std::string& method,const
 #ifndef MUTANT_TRAVEL_KEYS_OFF
     if(policy_.identity!="keys"){
         if(method=="GET")return off();
-        try{auto d=json::parse(body);if(d.isObject()&&!d.has("target"))return off();}catch(const std::exception&){}
+        try{auto d=json::parseBody(body);if(d.isObject()&&!d.has("target"))return off();}catch(const std::exception&){}
         return fail(403,"Travel requires player keys.");
     }
 #else
@@ -58,7 +58,7 @@ Reply World::travelCall(const std::string& token,const std::string& method,const
     };
     if(method=="POST"){
         try{
-            auto d=json::parse(body);
+            auto d=json::parseBody(body);
             if(!d.isObject())return fail(400,"Invalid travel request.");
             auto& play=d.get("play");auto& vehicle=d.get("vehicle");auto& cases=d.get("cases");
             if(play.kind()!=json::Value::Bool||vehicle.kind()!=json::Value::Bool||!cases.isInt())return fail(400,"Travel state is required.");

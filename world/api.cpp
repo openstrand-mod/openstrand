@@ -395,7 +395,7 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
     std::lock_guard<std::mutex> g(lock_);
     auto* me=chatPlayer(token,now);
     if(!me)return noticeTokenRefused();
-    Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"event","not JSON");}
+    Value d;try{d=json::parseBody(body);}catch(const std::exception&){return refuse(400,"event","not JSON");}
     const std::string kind=d.get("kind").string();
     if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","caseready","finishask","finishvote","replay","bosslife","supply","voidout","wear","cutscene"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||
         d.get("value").integer()>(storycases::finishKind(kind)?storycases::NonceMax:1000))
@@ -641,7 +641,7 @@ Reply World::togetherSay(const std::string& token,const std::string& body,int64_
 #ifndef MUTANT_TOGETHER_RULE
     if(policy_.together!="on")return refuse(403,"together-off","deliveries made together are not credited on this server");
 #endif
-    Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"together","not JSON");}
+    Value d;try{d=json::parseBody(body);}catch(const std::exception&){return refuse(400,"together","not JSON");}
     auto finite=[&](const char* k,double& out){const Value& v=d.get(k);if(!v.isInt()&&v.kind()!=json::Value::Real)return false;out=v.real();return std::isfinite(out)&&std::fabs(out)<1e7;};
     together::Delivery dl;
     const Value& order=d.get("order");const Value& helpers=d.get("helpers");
@@ -915,7 +915,7 @@ namespace {
 // anything changes. Empty `why`: the body is good.
 Value body(const std::string& text,const std::vector<std::string>& fields,std::string& why,const std::vector<std::string>& flags={},const std::vector<std::string>& lists={}){
     Value in;
-    try{if(text.size()>MaxApiBody)bad("too long");in=json::parse(text);if(!in.isObject())bad("not an object");}
+    try{if(text.size()>MaxApiBody)bad("too long");in=json::parseBody(text);if(!in.isObject())bad("not an object");}
     catch(const std::exception&){why="the body is a JSON object";return {};}
     auto has=[](const std::vector<std::string>& v,const std::string& s){return std::find(v.begin(),v.end(),s)!=v.end();};
     for(auto& m:in.members()){
@@ -937,7 +937,7 @@ Reply ownerApi(World& w,const std::string& method,const std::string& call,const 
     try{
         Value out=Value::object();
         if(call=="reset-world-cargo"){
-            auto d=json::parse(text);if(!d.get("area").isInt()||d.get("area").integer()<0||d.get("area").integer()>65535)return answer(400,"area: 0..65535");
+            auto d=json::parseBody(text);if(!d.get("area").isInt()||d.get("area").integer()<0||d.get("area").integer()>65535)return answer(400,"area: 0..65535");
             out.set("reset",uint64_t(w.resetWorldCargo(d.get("area").integer())));return ok(out);}
         if(call=="review"){
             Value in=body(text,{"accept","reject","accept_player"},why);if(!why.empty())return answer(400,why);
@@ -1027,7 +1027,7 @@ Reply launcherApi(World& w,const std::string& method,const std::string& call,con
         // (decimal) under identity none, where a relay id is whatever the launcher names; under keys it is the key's.
         if(method!="POST")return answer(404,"not found");
         Value in;
-        try{if(text.size()>collection::MaxTextChars+1024)bad("too long");in=json::parse(text);if(!in.isObject())bad("not an object");}
+        try{if(text.size()>collection::MaxTextChars+1024)bad("too long");in=json::parseBody(text);if(!in.isObject())bad("not an object");}
         catch(const std::exception&){return answer(400,"the body is a JSON object");}
         const std::vector<std::string> fields=call=="collection"?std::vector<std::string>{"player","objects","near","name","relay_id"}:std::vector<std::string>{"player","collection","place","relay_id"};
         for(auto& m:in.members()){
@@ -1070,7 +1070,7 @@ Reply launcherApi(World& w,const std::string& method,const std::string& call,con
         return ok(w.apiFriends(key));}
     // A change: one JSON object with exactly the fields of this call, all of them checked before anything changes.
     Value in;
-    try{if(text.size()>MaxApiBody)bad("too long");in=json::parse(text);if(!in.isObject())bad("not an object");}
+    try{if(text.size()>MaxApiBody)bad("too long");in=json::parseBody(text);if(!in.isObject())bad("not an object");}
     catch(const std::exception&){return answer(400,"the body is a JSON object");}
     const std::vector<std::string> fields=call=="choices"?std::vector<std::string>{"player","offer_builds","offer_old"}:
                                           call=="offer"?std::vector<std::string>{"player","object","all","answer"}:call=="ticket"?std::vector<std::string>{"player","name"}:call=="notice-token"?std::vector<std::string>{"player","colour","relay_id","name"}:pass?std::vector<std::string>{"player"}:std::vector<std::string>{"player","object","all"};
@@ -1139,7 +1139,7 @@ Reply World::vehicleSay(const std::string& token,const std::string& body,int64_t
 #ifndef MUTANT_VEHICLES_OFF
     if(policy_.cargo!="on")return refuse(403,"vehicles-off","vehicles are not shared on this server");
 #endif
-    Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"vehicles","not JSON");}
+    Value d;try{d=json::parseBody(body);}catch(const std::exception&){return refuse(400,"vehicles","not JSON");}
     const std::string op=d.get("op").string();
     parkedPrune(now);
     if(op=="take"||op=="back"){
@@ -1225,7 +1225,7 @@ Reply World::handoverSay(const std::string& token,const std::string& body,int64_
     std::lock_guard<std::mutex> g(lock_);
     auto* me=chatPlayer(token,now);
     if(!me)return noticeTokenRefused();
-    Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"handover","not JSON");}
+    Value d;try{d=json::parseBody(body);}catch(const std::exception&){return refuse(400,"handover","not JSON");}
 #ifndef MUTANT_HANDOVER_OFF
     // A hand-over already under way finishes when the rule changes; a new one needs the rule.
     // A load onto another player's vehicle (`dest`) is cargo too.
@@ -1318,7 +1318,7 @@ Reply World::casesSay(const std::string& token,const std::string& body,int64_t n
     std::lock_guard<std::mutex> g(lock_);auto* me=chatPlayer(token,now);
     if(!me)return noticeTokenRefused();
     if(policy_.cargo!="on")return refuse(403,"cargo-off","cargo is not shared on this server");
-    Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"cases","not JSON");}
+    Value d;try{d=json::parseBody(body);}catch(const std::exception&){return refuse(400,"cases","not JSON");}
     const auto id=d.get("id").string();
 #ifndef MUTANT_CASES_MAP_RULE
     if(policy_.worldCargo!="on"&&worldCaseId(id))return refuse(403,"world-cargo-off","world cargo is not shared on this server");

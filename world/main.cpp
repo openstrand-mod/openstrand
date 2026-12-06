@@ -82,13 +82,16 @@ void save(world::World& w){
     auto doc=w.snapshot();if(challenges.size()||challenges.dirty())doc.set("challenges",challenges.snapshot());
     doc.set("jobs",jobs.snapshot());
     auto text=doc.dump();auto tmp=dataPath+".tmp";
+    w.noteFileBytes(text.size());
+    // A world file this server would not load again is not written: the last one that loads stays.
+    if(text.size()>world::MaxWorldFileBytes){line("save refused: the world is "+std::to_string(text.size())+" bytes, over the "+std::to_string(world::MaxWorldFileBytes)+" a start reads; "+dataPath+" keeps the last save");return;}
     {std::ofstream f(tmp,std::ios::binary|std::ios::trunc);f<<text;if(!f){line("save failed: "+tmp);return;}}
     std::remove(dataPath.c_str());
     if(std::rename(tmp.c_str(),dataPath.c_str())!=0){line("save failed: "+dataPath);return;}
     w.saved();challenges.saved();jobs.saved();}
 bool sendAll(sock_t s,const std::string& data){
     size_t at=0;while(at<data.size()){auto n=send(s,data.data()+at,int(data.size()-at),0);if(n<=0)return false;at+=size_t(n);}return true;}
-const char* reason(int status){return status==200?"OK":status==400?"Bad Request":status==401?"Unauthorized":status==403?"Forbidden":status==404?"Not Found":status==429?"Too Many Requests":"Error";}
+const char* reason(int status){return status==200?"OK":status==400?"Bad Request":status==401?"Unauthorized":status==403?"Forbidden":status==404?"Not Found":status==413?"Payload Too Large":status==429?"Too Many Requests":"Error";}
 uint64_t steadyMs(){return uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());}
 std::string ipText(uint32_t ip){return std::to_string(ip>>24)+"."+std::to_string((ip>>16)&255)+"."+std::to_string((ip>>8)&255)+"."+std::to_string(ip&255);}
 void serve(sock_t s,uint32_t ip,bool limitLoopback,world::Front& front,world::World& w){
@@ -226,7 +229,7 @@ int loadWorld(world::World& w,bool mustExist){
         if(mustExist){std::cerr<<"cannot read "<<dataPath<<"\n";return 1;}
         w.setServerId(w.serverId());return 0;}   // a new world: its id is saved with the first write
     std::stringstream text;text<<f.rdbuf();
-    try{auto doc=json::parseFile(text.str(),world::MaxWorldFileBytes);w.restore(doc);challenges.restore(doc.get("challenges"));
+    try{auto doc=json::parseFile(text.str(),world::MaxWorldFileBytes);w.restore(doc);w.noteFileBytes(text.str().size());challenges.restore(doc.get("challenges"));
         if(const auto skipped=jobs.restore(doc.get("jobs")))std::cerr<<"jobs: "<<skipped<<" damaged items of "<<dataPath<<" skipped\n";}
     catch(const std::exception& e){std::cerr<<"cannot read "<<dataPath<<": "<<e.what()<<" (left untouched; move it away to start a new world)\n";return 1;}
     return 0;
