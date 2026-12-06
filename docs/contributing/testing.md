@@ -8,7 +8,6 @@ contributors.
 - [Reproduce in the sandbox](#reproduce-in-the-sandbox)
 - [Ordered Windows verifier commands](#ordered-windows-verifier-commands)
 - [Many stand-in players for a relay (`coop-swarm`)](#many-stand-in-players-for-a-relay-coop-swarm)
-- [A stand-in partner for one game copy (`coop-partner`)](#a-stand-in-partner-for-one-game-copy-coop-partner)
 - [Many bodies (`crowd N`)](#many-bodies-crowd-n)
 - [Live test commands (per process, stamp-guarded)](#live-test-commands-per-process-stamp-guarded)
 - [Game-free suites of the core, launcher and server](#game-free-suites-of-the-core-launcher-and-server)
@@ -39,106 +38,21 @@ only shrinks (a listed guard that now runs fails the audit). `test_mutant_audit.
 The MinGW **posix** compiler variant is required for std::thread/std::mutex:
 `x86_64-w64-mingw32-g++-posix`. The system default win32-thread compiler does not
 provide these C++17 types. No compiler or package is installed by these commands.
-Ignored build/ contains production Windows DLL/probe, two Windows mutants,
-host libraries/probe, and test-only fake-network libraries. No Windows binary is
+Ignored build/ contains the production Windows DLL/probe, host libraries/probe, and test-only fake-network libraries. No Windows binary is
 executed by `make test`, Python discover or core test. Core test also invokes the
 mod tests. Test-only exports exist only with MOD_FAKE_NETWORK; production has no
 packet-injection/protection-disabling API.
 
-The sandbox denies socket creation, so T0 runs two separately loaded adapters
-with their actual network threads, C API, providers and core over an in-memory
-datagram boundary. It exercises good pairing plus wrong build/protocol/session,
-then requires the build-check mutant to fail the same refusal assertion and the
-interpolation mutant to fail the same position bound. This is adapter/thread
-coverage, not Winsock or endpoint-filter execution evidence. Unit tests cover
-strict config, explicit unknown provider behavior and synthetic signature scans.
-`make -C mod test-udp` is an additional host real-UDP test
-for an environment that permits sockets; it is expected to fail in this sandbox.
+The sandbox denies socket creation. The two-adapter pairing test (T0) and the real-UDP test (`test-udp`) belonged to the
+two-player link and were removed with it on 2026-12-07. Unit tests cover strict config, explicit unknown provider
+behaviour and synthetic signature scans; the relay and broadcast suites below cover the transport group play uses.
 
 ## Ordered Windows verifier commands
 
-No game is required.
-
-Cross-build in WSL, then use **native Windows Python in PowerShell** for the
-probe runner so Popen retains each actual Windows process handle. WSL interop
-process launching is refused by the runner. No command launches Steam or ds.exe.
-Reserve loopback ports 49000/49001 exclusively for these short probes; stop on a
-bind failure, never kill an unrelated process. Instance directories must be
-trusted, private, disposable and outside protected roots. Fresh random probe,
-DLL and config copies are exclusively staged below redirect-data/mod, preserving
-logs; deployed mod files and linked game files are never overwritten.
-
-The commands below assume the verifier sets `$repo` to this checkout's Windows
-path (a drive path or accessible WSL UNC path), and has Python 3 available as
-`py -3`. Build commands run in WSL from repository root; remaining commands run
-in PowerShell. Use fresh evidence names; the native profile helper translates
-only explicit /mnt/<drive> paths to native syntax, including the actual save
-roots. Review its output before continuing.
-
-1. Cross-build in WSL:
-
-   ```sh
-   make -C mod all
-   make -C redirect all
-   ```
-
-2. In PowerShell, set the checkout path and capture the real save/config baseline
-   (the profile is new evidence outside originals; snapshot reads originals):
-
-> Note: `windows_profile.py`, `snapshot_saves.py` and the Windows runner `run_mod_probe.py` are workstation helpers (test-copy profile and a hash
-> snapshot of the real save folders) kept outside this repository. Use your own equivalent: the point is that the
-> real saves are hashed before and after and must not change.
-
-   ```powershell
-   $repo = (Get-Location).Path # run from the checkout, or set its Windows/UNC path
-   py -3 -B "$repo/mod/windows_profile.py" --output <test dir>/mod-profile.json
-   Get-Content <test dir>/mod-profile.json
-   py -3 -B "$repo/snapshot_saves.py" --profile <test dir>/mod-profile.json --output <test dir>/mod-before.json
-   ```
-
-   Then run the production network path in two separate Windows processes:
-
-   ```sh
-   py -3 -B "$repo/mod/run_mod_probe.py" --profile <test dir>/mod-profile.json --instance0 <test dir>/s0 --instance1 <test dir>/s1 --dll "$repo/mod/build/mod.dll" --exe "$repo/mod/build/mod_probe.exe" --baseline <test dir>/mod-before.json --seconds 5 --repeat 5
-   ```
-
-   Expected exit 0; JSON `ok:true`, `saves_unchanged:true`, five good runs (two process reports per run), plus all three refusal cases.
-   `good_summary` prints min/median/max across both peers and all repeats for
-   p50/p95/p99/max error and RTT. Every repeat must pass, so the maximum p95 and
-   p99 across N=5 must meet the bounds; a median pass cannot hide a bad run. Good case: handshake true, >20 accepted presences,
-   >50 samples, 0<=RTT<250 ms, first valid pong before 1000 ms, p95<0.30 m, p99<0.45 m. Every report includes
-   sent/received/dropped, accepted, wrong_accepted and refusal counters. Refusal
-   cases have handshake false, accepted=0, wrong_accepted=0 on both sides and at
-   least one explicit matching refusal. Only one partner transmits the bad field,
-   so the refusing host need not receive a refusal acknowledgment from client.
-
-3. Repeat with each deliberately broken DLL. **Each command must fail nonzero**:
-
-   ```sh
-   py -3 -B "$repo/mod/run_mod_probe.py" --profile <test dir>/mod-profile.json --instance0 <test dir>/s0 --instance1 <test dir>/s1 --dll "$repo/mod/build/mod-no-build.dll" --exe "$repo/mod/build/mod_probe.exe" --baseline <test dir>/mod-before.json --seconds 5 --repeat 5
-   py -3 -B "$repo/mod/run_mod_probe.py" --profile <test dir>/mod-profile.json --instance0 <test dir>/s0 --instance1 <test dir>/s1 --dll "$repo/mod/build/mod-no-interpolation.dll" --exe "$repo/mod/build/mod_probe.exe" --baseline <test dir>/mod-before.json --seconds 5 --repeat 5
-   ```
-
-   Build mutant must fail `build: refusal assertion failed`; interpolation mutant
-   must fail `good: handshake/error bounds failed`. A crash, bind or loader error
-   is not a killed mutant. Both must reach their named assertion. Synthetic-only
-   impairment adds a deterministic 15..65 ms presence delivery delay in the DLL.
-   Compare the rendered puppet to analytic ground truth at now-120 ms, excluding
-   first-second warmup, with unchanged Y. No interpolation mutant samples at now,
-   causing approximately 1–1.8 m of error on this curve. The bounds below are unchanged. Inspect timing histograms as well as errors.
-
-4. Recompare the original baseline after all processes exit and Steam settles:
-
-   ```sh
-   py -3 -B "$repo/snapshot_saves.py" --profile <test dir>/mod-profile.json --compare <test dir>/mod-before.json --settle-seconds 30
-   ```
-
-   Expected `ok:true` and no immediate/settled changes. 30 seconds is an example,
-   not a proven Cloud interval. The runner compares before and in finally after
-   success, assertion failure, timeout or startup failure. It kills only Popen
-   children it created, using their retained handles on Windows, never names.
-   The runner refuses WSL interop for Windows children rather than guessing their
-   process identities.
+The two-process Windows verifier (two `mod_probe.exe` processes pairing over loopback, the mutant DLLs `mod-no-build.dll`
+and `mod-no-interpolation.dll`, and the runner `run_mod_probe.py`) tested the two-player link and was retired with it on
+2026-12-07. Its results stay in [VERIFICATION.md](../VERIFICATION.md) as history. The rule it enforced still holds for any
+run with a real game: hash the real save folders before and after the run; they must not change.
 
 ## Many stand-in players for a relay (`coop-swarm`)
 
@@ -147,64 +61,36 @@ each says HELLO, walks a circle around a given point and runs the real broadcast
 and posts its name as the mod does (`--mode broadcast`, the only mode; `--mode pairs` was removed in 0.3.5). Each second
 it prints the datagrams and bytes each stand-in received and sent on average and how many players it heard from. With `--replay FILE [--with-animation]` the stand-ins walk their circle
 at the speed of a recorded player and send his recorded animation samples (a presence log made with the lab option
-`record_animation`, the file `coop-partner --replay` reads), each stand-in a share of the recording further on, so a
+`record_animation`), each stand-in a share of the recording further on, so a
 game shows many differently animated Sams instead of gliding ones; that has not been run against a game. The
 stand-ins also read the animation frames a game sends them and count them. With `--names` (broadcast) it prints at the
 end every player near a stand-in with the name he shows, read from his name state as `Crowd` reads it. Usage and what it prints:
 [verification/server.md](../verification/server.md#stand-in-swarm-tool-coop-swarm); every option is in the comment at the top of
 `swarm.cpp`. `world`'s `make test` runs it against the built server. The pure parts (`CircleWalker`,
-`AnimationCursor`, `controlsOnly`, `fromWireLong` in `partner.h`) are pinned by `partner_test.cpp` with the mutants
+`AnimationCursor`, `controlsOnly`, `fromWireLong` in `walk.h`) are pinned by `walk_test.cpp` with the mutants
 CIRCLE_SPEED, CURSOR_ONCE, CONTROLS_ONLY and WIRE_LONG_ANY.
-
-## A stand-in partner for one game copy (`coop-partner`)
-
-Two copies of the game on one GPU cost each other about half their frame rate even with the GPU half idle, so playing
-against a second copy on the same PC is not a fair test. `build/coop-partner.exe` stands in for the second copy: it
-binds that copy's loopback slot and runs the real protocol core, so the game cannot tell it from a partner.
-
-```
-coop-partner --slot 1 --peer-slot 0 --role client --session <the game copy's mod.json session> --follow
-coop-partner ... --replay presence-<pid>-<start>.jsonl [--where-recorded]
-coop-partner ... --drop 10 125983117      # place one cargo item where the partner stands, 10 s after connecting
-coop-partner ... --carry 125983117:1:2,7:7 [--carry-drop-after 30]   # the partner carries this (see below)
-```
-
-`--follow` keeps a place 3 m to the porter's right and 1 m behind, walking, running or sprinting to it with a person's
-acceleration and facing where it goes; a gap over 60 m is a jump. `--replay` plays a recorded walk (the `local` rows of
-a presence log) from beside the porter, or where it was recorded. It prints a status line a second and every cargo
-event the game sends, so cargo put down in the game is seen arriving. The movement rules live in `partner.h` and are
-pinned by `partner_test.cpp` and two mutants. Two partners run against each other on Linux (`build/coop-partner`, one as
-slot 0 host replaying, one as slot 1 client following) as an end-to-end check of the protocol without any game.
 
 ## Many bodies (`crowd N`)
 
 A lab command.
 
-`crowd <0..200>` in `puppet.double` makes that many more bodies beside the partner's own body (rings of 6, 12, 18 ...,
-2 m apart, at his height, or around this porter while no partner is shown), each with its own `OwnBody` and `Double`
-and the partner's animation sample; `crowd 0` removes them. The game is asked for one new body every 300 ms. Every 5 s
+`crowd <0..200>` in `puppet.double` makes that many bodies around this porter (rings of 6, 12, 18 ...,
+2 m apart), each with its own `OwnBody` and `Double`; `crowd 0` removes them. The game is asked for one new body every 300 ms. Every 5 s
 the log says `CROWD wanted N made M driving D given up G tick avg .. us worst .. us`. It is an experiment for the
 question "how many Sams does one game hold" (STATUS.md, "Many Sams in one game"); nothing of it is on the wire.
 
 Since the others were added (next section) the crowd's bodies are the same `Body` and `Bodies` classes the other
 players use (`others.h`); only where they stand and what animates them is the crowd's own. Two things differ from the
 code that ran live on 2026-11-16 and have not run live: after a load the bodies are made again one every 300 ms
-instead of all in one tick, and a crowd with nowhere to stand (no partner shown and no readable porter) waits hidden.
+instead of all in one tick, and a crowd with nowhere to stand (no readable porter) waits hidden.
 
 ## Live test commands (per process, stamp-guarded)
 
 Each command is a file in the mod folder. The mod consumes it and accepts it only for this process
 (`<run stamp>` = `<pid>-<process creation time, 16 hex digits>`, the stem of the mod log).
 
-- `puppet.double`: `echo <stamp>` (the double replays the local porter 1 s late, 2 m to the right),
-  `lead <stamp>` (3 m ahead and 1.5 m right of the porter, in view of the camera),
-  `peer <stamp>` (it shows the received partner), `off <stamp>` (hand it back to the game), `still <stamp>` (keep the
-  double's own private-room animation network on the next acquire instead of the porter's). Requires `puppet_probe`.
-  `own <stamp>` drives a Sam the mod makes (dress mask 8); `own<hex> <stamp>` (one or two lowercase hex digits, e.g.
-  `own10 <stamp>`) sets a research dress mask (`double.h`): 10 the engine's model swap, 20 the swap then the apply if
-  needed, 40 a read-only report (`BODY report ...` rows), 80 the game's own in-place art-parts replacement with the
-  double's art parts, the call that dresses the resident double (runs alone; `ownc0` adds the report). The body is made once per world, so the mask of the first
-  `own` command of a process is the one used. The log confirms it with `DOUBLE own dress mask 0x..`.
+- `puppet.double`: `crowd <0..200> <stamp>` (see Many bodies above). Requires `puppet_probe`. The other verbs (`echo`,
+  `lead`, `peer`, `off`, `still`, `own`) went with the two-player link.
 - `pad.script`: a virtual gamepad, keyboard and mouse script (`pad.h`), requires `virtual_pad` and `COOP_VIRTUAL_PAD=1`.
   The game never polls the gamepad; the keyboard and mouse steps (`key`, `tap`, `mouse`, `click`) drive it without
   the window focus. The mod's own keys (like, ping) follow the script's keys too.
@@ -233,24 +119,21 @@ Each command is a file in the mod folder. The mod consumes it and accepts it onl
   (cross compilation), `handin-menu-test` (the debug menu posts the same stamped verbs). Live checks still needed:
   Back and retry from both native states; held keyboard/mouse
   confirms; mixed orders; unchanged cargo, story and rewards after Back; page destruction, load and quit.
-- `puppet.marker` (map markers, `marker.h`, OFF until armed; needs `puppet_probe` and a partner mode for the partner
-  marker): `on <stamp>` shows the partner as a map pin (group 4) and arms pings on V; `off <stamp>` removes the mod's
-  markers; `ping <stamp>` pings at the porter's position (group 3, here and, when connected, in the partner's world as a
-  CARGO event of type 5); `key <virtual-key code> <stamp>` changes the ping key (0 = none). Log lines start with `MARKER`.
+- `puppet.marker` (map markers, `marker.h`, OFF until armed; needs `puppet_probe`): `on <stamp>` arms pings on V; `off <stamp>` removes the mod's
+  markers; `ping <stamp>` pings at the porter's position (group 3); `key <virtual-key code> <stamp>` changes the ping key (0 = none). Log lines start with `MARKER`.
 - `puppet.gear`: `on <stamp>` copies the porter's visible gear onto the own body (`own` mode), `off <stamp>` removes
-  it (`gear.h`, the `partner_gear` section above).
+  it (`gear.h`).
 - `puppet.body`: `create <stamp>` asks the engine for a second Sam from the double's resource, 3 m to the porter's side,
   and logs what the request produces (`BODY ...` lines); `remove <stamp>` removes it (`body.h`, an experiment).
-- `puppet.ride` (lab tests of the partner's vehicle, `ride.h`): `on <stamp>` / `off <stamp>` (off removes it);
-  `lead K <stamp>` draws vehicle kind K (1 motorbike, 2 truck) 8 m ahead of this porter as if a partner rode it;
-  `park <stamp>` stops the lead vehicle where it is; `rider <stamp>` toggles hiding the partner's body while his vehicle is drawn;
+- `puppet.ride` (lab tests of a drawn vehicle, `ride.h`): `on <stamp>` / `off <stamp>` (off removes it);
+  `lead K <stamp>` draws vehicle kind K (1 motorbike, 2 truck) 8 m ahead of this porter as if another player rode it;
+  `park <stamp>` stops the lead vehicle where it is; `rider <stamp>` toggles hiding the body while its vehicle is drawn;
   `goto X Y Z <stamp>` moves this porter with the game's player teleport (game axes; it lands on the topmost surface,
-  so indoor targets end up on the roof). `partner_vehicle: true` (requires `puppet_probe`) turns the partner's vehicle
-  on from the start. `coop-partner --vehicle KIND ON OFF` makes the stand-in ride from ON to OFF seconds after connecting.
+  so indoor targets end up on the roof).
 - `puppet.vehicle`: `read <stamp>` logs one read-only vehicle observation; `watch <stamp>` logs at most four a second
   for 60 seconds (240 observations); `off <stamp>` stops it. Requires the ordinary `provider:"game"` and `logging:true`,
   with the pinned `discovery_sha256`. It works with either `self_tick` or the guarded `game_thread` callback and needs
-  no vehicle config key, environment variable, `puppet_probe`, or partner. It starts disabled and never creates or moves
+  no vehicle config key, environment variable or `puppet_probe`. It starts disabled and never creates or moves
   anything. `discovery:true` uses the separate discovery worker and does not process this command.
 
 Vehicle observations are `VEHICLE {json}` rows in the process's mod log. The riding/seat interpretation is provisional
@@ -314,28 +197,16 @@ off for now; maintainers run the suite locally. Setup and requirements:
 
 ### Core (`core/`)
 
-**Presence core** (`make -C core test`).
-`tests/test.cpp` has a fake provider, parser/clamp/boundary tests, lifecycle/clock
-and sampler cases, and 500 fixed seeds (1..500). It reuses the hub's lossy link:
-20..150 ms uniform one-way delay (therefore reordering), 10% datagram loss, 5%
-duplication, and a 3.5 s cable outage from t=6..9.5 s. Clock origins differ by
-10,007..13,500 ms. Both players follow bounded smooth horizontal paths for 12 s,
-then stop; every session lasts 16 s in 10 ms steps. Metrics exclude handshake and
-outage/recovery warmup: t=2.5..5.89 and 11.5..11.99 s. Compare both rendered poses
-against the analytic trajectory at **now-120 ms**, not against current position.
-The deliberate presentation delay is additional current-time lag (up to about
-0.9 m on these paths). Assert every sampled error <2 m, p99 <0.8 m, final error
-<sqrt(.001) m, pairing restored, and clock/RTT estimates in bounds. Another
-150,000 random datagrams and 150,000 checksum-correct structured byte mutations
-exercise parsing; sanitizer builds run the same workload.
+**Protocol 1 codec** (`make -C core test`).
+`tests/test.cpp` has parser/clamp/boundary tests, the vehicle fields, the cargo event codec, the story-progress codec,
+sampling, and 500 fixed seeds (1..500) of structured byte mutations (`coopfuzz`, from the hub): random datagrams and
+checksum-correct structured mutations exercise parsing; sanitizer builds run the same workload. The handshake, clock and
+lossy-session tests belonged to the `ds::Core` class and went with it on 2026-12-07.
 
-`tests/run.py` runs clean, then each mutant independently and requires exit 1
-**and its named oracle**, so a crash or unrelated failure is insufficient. Mutants
-cover version, range validation, teleport cooldown, duplicate rejection,
-interpolation delay, session, build, magic, checksum, reserved fields, nonce,
-timestamp, motion speed, floor snapping, extrapolation cap, staleness, provider
-gating, timeout, buffer bound, send rate, lengths, kinds, roles, handshake and
-PONG replay, local finite clamps and NaN/infinity rejection, and times out of
+`tests/run.py` runs clean, then each mutant independently and requires exit 1 **and its named oracle**, so a crash or
+unrelated failure is insufficient. Mutants cover version, range validation, build, magic, checksum, reserved fields,
+time, floor snapping, extrapolation, staleness, lengths, kinds, roles, local finite clamps and NaN/infinity rejection
+and the vehicle fields.
 
 **Relay envelope.**
 `make -C core relay-test` (part of `make test`): `tests/relay.cpp` pins the layout byte for byte, sends every message
@@ -415,8 +286,7 @@ save folders followed), `REPAIR_INSTALL` (a listed checkpoint installed as it is
 `test_group.py` (part of `make -C launcher test`) starts the built `openstrand-server` with exactly the command line the
 launcher makes for a group, signs in at the addresses the launcher writes for the host and for a joiner on the same
 PC (two players), and lets three stand-in players (`coop-swarm`) holding the key and session of the launcher's mod
-config meet through the relay; another key is not answered. Group mutants: `GROUP_PEER` (a two-player config
-written), `GROUP_PEERS` (the proxy lists the partner instead of the server), `GROUP_NO_RELAY`, `GROUP_KEY` (the
+config meet through the relay; another key is not answered. Group mutants: `GROUP_PEERS` (the proxy lists a peer instead of the server), `GROUP_NO_RELAY`, `GROUP_KEY` (the
 games' key is not the server's), `GROUP_ID` (a player number the config refuses), `GROUP_ROUTE` (a route that did not
 answer), `GROUP_INVITE_KIND` (a group invite taken for a lobby invite), `GROUP_SAME_PC`, `DIAG_GROUP_KEY`, `GROUP_POLICY`
 (the host's rules not given to a new world).

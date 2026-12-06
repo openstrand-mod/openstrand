@@ -5,7 +5,7 @@ one feature health table. Engineering reference. Paths are relative to the repos
 Design and reasons: [mod-status-screen](../../design/mod-status-screen.md). Configuration keys: [configuration.md](../configuration.md).
 Status: [STATUS.md](../../../STATUS.md).
 
-Configuration: `status_screen` (on by default in every mode, solo and two-player too), `status_key` (F5; 0 leaves no key). The launcher has a
+Configuration: `status_screen` (on by default in every mode, solo too), `status_key` (F5; 0 leaves no key). The launcher has a
 box "Mod status screen" under Group settings; it writes `"status_screen":false` only when the box is off.
 
 ## What the player sees

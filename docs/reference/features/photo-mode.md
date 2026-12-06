@@ -24,7 +24,7 @@ stacks stay (frozen), no rebuild delay follows, and the paused game keeps sendin
 keep showing it standing (it used to be hidden there for about two seconds). A pause with any of those other states is a
 real event and removes the bodies as before. Switching windows pauses the game you leave, so it counts. Not covered, as
 the flags are unknown (`game_offsets.md`, "which bit the map ... set"): the map screen and terminal or cargo menus, which
-may still hide bodies. Partner-mode's own body (`TwinMode::Own`) is unchanged and still leaves for any event.
+may still hide bodies.
 Log line `PAUSE menu open: freezing N other bodies`.
 
 Logs `PHOTO mode on: freezing N other bodies` and `PHOTO mode off: resuming other bodies (grace 3000 ms)`;

@@ -8,7 +8,7 @@ repository root; a file name without a folder is in `mod/`. Configuration keys:
 Configuration: `spectate`.
 
 Built and tested without a game; the first version (free camera) ran live once and the game overrode it; the camera-stack route has not run live. `"spectate": true` opts into watching another nearby player's delivery
-in group play (no `peer`; requires `others`, `relay`, `game_thread` and `puppet_probe`). No new wire kinds are added:
+in group play (requires `others`, `relay`, `game_thread` and `puppet_probe`). No new wire kinds are added:
 it follows players already shown by the relay and `otherBodies`.
 
 The game shows the top camera of the local player's camera stack. A live run of the first version (2026-11-22) showed

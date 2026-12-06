@@ -91,9 +91,8 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
     (CODE 31..42, or 287..298 as code+256) ([Debug actions](#debug-actions-puppetdebug))
   - In menu: Porter, Cargo, Vehicles, Bosses; all share the same parser and execution gate.
 - `puppet.double`
-  - Verbs: `peer` (partner; in group play, nearest other player 2 m to their right), `echo`, `echoown`, `lead`, `off`,
-    `still`, `crowd N` (`0..200`), `own<hex mask>` (research)
-  - In menu: Players: all except `still` and `own`.
+  - Verb: `crowd N` (`0..200`)
+  - In menu: Players.
 - `puppet.ride`
   - Verbs: `on`, `off`, `park`, `rider`, `lead K` (`1..3`), `goto X Y Z`, `place X Y Z H`, `seat R F U`, `passenger on
     HELPER [parent]` / `off`, `tag on/off/all/near`, `stack N`, `stack auto/off`, `stack at ...`, `stack across ...`,
@@ -211,20 +210,17 @@ Features constructed at mod startup cannot be toggled live (listed in the menu a
   `group_markers`, `host_fights`, `join_fights`, `fight_handoff`, `others`, `others_gear`, `others_carry`,
   `others_vehicles`, `others_carts`, `others_death_pose`, `parked_vehicles`, `rider_pose`, `vehicle_push`, `spectate`,
   `travel`, `gestures`, `player_colours`, `player_map`, `player_hud`, `player_stats`, `chat`, `quick_chat`,
-  `server_info`, `help_page`, `notices`, `strand_notices`, `lost_cargo_notices`, `build_received`, `build_social`,
+  `server_info`, `help_page`, `strand_notices`, `lost_cargo_notices`, `build_received`, `build_social`,
   `offer_strand`, `server_world`, `free_build`, `route`, `route_together`, `test_mode`, `debug_menu`.
 - **Jobs:** `jobs`, `strandbox`.
-- **Two-player link (legacy):** `partner`, `partner_gear`, `partner_marker`, `partner_vehicle`, `partner_likes`,
-  `partner_tag`, `partner_shout`, `partner_scan`, `partner_vitals`, `partner_cart`, `partner_poses`, `carry_visual`,
-  `share_*`, `share_environment`.
 
 ### Mapping from smoke actions to menu categories
 
 | Smoke action | Menu category |
 |---|---|
-| Stand-in partner (`double peer`, `lead`, `off`) | Players and stand-ins |
+| Stand-in crowd (`double crowd N`) | Players and stand-ins |
 | Teleports (`ride goto`, `ride place`) | Movement and teleport (to X Y Z starting at porter, by metres, exact place) |
-| Partner vehicle drawn, lead vehicle (`ride on`, `lead K`, `park`) | Vehicles |
+| Stand-in vehicle drawn, lead vehicle (`ride on`, `lead K`, `park`) | Vehicles |
 | Catcher summon and hits (`cargo catcher 0`, `catcher 100+N`) | Bosses |
 | Boss Battle replays (`privateroom 1`, `replaylog 1`, `replay 0`, `replaycode CODE`, `bosslife 1`) | Bosses |
 | MULE states and positions (`mule K`, `muleat N`, `mulemove`, `mulegoal`, `mulegoto`) | Enemies |
@@ -382,7 +378,7 @@ the private room. The direct MULE commands below log `MULEAT` and `MULECENSUS`; 
 | `higgsrelease`, `higgsdrop` | Release the actor made here, then remove the restored unit and return holds | Enemies: release / return Higgs references |
 | `humaninv` | Logs the loaded Higgs, Cliff and warrior unit resources, their actors and the mission gates (read only; [notes](../../mod/game_offsets.md#human-inventory-and-warrior-reinforcement-commands)) | Enemies: log loaded human bosses, warriors and mission gates |
 | `spawn KIND N X Y Z [hold\|roam\|toward] [spread M] [yaw D] [tag K] [NAME=VALUE...]`, `spawned`, `despawn KEY\|all\|tag K` | The [spawn registry](features/spawn-registry.md): any boss or enemy kind placed at will, its unit streamed on demand, one group per key, given back by key, by a job trap's tag or all; refused kinds say why; `hands` only inside a registered BT area, once a gazer there hunts | Enemies: spawn any kind 20 m ahead (kind by number, count, behaviour); the registry's groups; give every group back |
-| `targetinfo [N]` | Read-only: the porter (body 0) and the N (default 4, at most 12) nearest other-player bodies (the partner's body, the others' bodies, the lab crowd), each with its class, `+0x170` object, faction and hostility bytes, controller and components; then the AI of the four nearest live registry groups of walking kinds (alert and wanted levels, current target, threat records), bodies named by index (`TARGETINFO`) | none |
+| `targetinfo [N]` | Read-only: the porter (body 0) and the N (default 4, at most 12) nearest other-player bodies (the others' bodies, the lab crowd), each with its class, `+0x170` object, faction and hostility bytes, controller and components; then the AI of the four nearest live registry groups of walking kinds (alert and wanted levels, current target, threat records), bodies named by index (`TARGETINFO`) | none |
 | `aitarget GROUP\|last BODY` | Experimental, lab only: the game's AlertForEntity with perfect threat info for every member of registry group GROUP (`last`: the newest live group) on body BODY of the last `targetinfo` (0 = the porter, the control); each member guarded and logged, its AI logged again 1 s and 5 s after (`AITARGET`) | none |
 | `handswatch on\|off` | Logs, on change and twice a second (at most 400 lines), the hunter manager (`*(image+0x7becbd0)`, its first 0x170 bytes), the crowd it attaches (`+0x140`, its entity's first 0x200 bytes), the BT state (timefall, active BT areas, live gazers), the porter's catch and the nearest live gazer (its first 0x200 bytes), whatever was spawned: the game's own hands sequence for comparison | none |
 | `huntnear` | The nearest live gazer already hunting (state `+0x24` 2, a registered BT area's own, within 300 m) put 2 m from the porter, so the game's own catch and hands can follow (lab) | none |
@@ -725,7 +721,7 @@ crate behind me** when a material's item hash is known).
 | Entry | Prerequisite |
 |---|---|
 | Watch a chosen player | Player picker (watching currently works from the player list: hold **O**, then **[** or **]**). |
-| Spawn a stand-in player that walks on its own | Autonomous bot body (current stand-ins mirror the porter or a partner). |
+| Spawn a stand-in player that walks on its own | Autonomous bot body (current stand-ins mirror the porter). |
 | Teleport to another player | Player picker over relay positions. |
 | Teleport to the map marker | The map marker's position is not read. |
 | Make a material crate behind me | A material's item hash for this build (the entry is a working action when known). |

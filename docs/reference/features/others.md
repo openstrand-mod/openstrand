@@ -16,7 +16,7 @@ Configuration keys: [configuration.md](../configuration.md). Status: [STATUS.md]
 Configuration: `others` (off by default).
 
 The transport is the relay of the players' own server (`core/relay.h`, [The relay](../server-api.md#relay-udp-protocol)). Config:
-`"relay": "ADDRESS:PORT"` (numeric IPv4, on loopback, at the partner's address or at the listed `server`; "Group
+`"relay": "ADDRESS:PORT"` (numeric IPv4, on loopback or at the listed `server`; "Group
 play" above), `"relay_key"` (the group's key,
 letters, digits, `-` and `_`) and `"player_id"` (this player's number on the relay, not 0); they require `others`.
 The mod opens a second UDP socket connected to that address, reports this porter's position (none while loading or
@@ -24,30 +24,29 @@ in a cutscene), and feeds the server's updates to `Crowd` ([The broadcast mode](
 only mode is the broadcast mode (the pairs mode was removed in 0.3.5). The log says `RELAY online (broadcast)` and the
 lines listed there.
 
-Besides the partner (if any) the mod can hold up to `"others": N` more remote players (0..32, default 0; requires
+The mod can hold up to `"others": N` remote players (0..32, default 0; requires
 `puppet_probe`), **presence only**. Each one has
 
 - a 64-bit id, given by the server;
 - the interpolated pose with speed and flags, and the animation samples (kind 10) when they arrive;
 - the name it sends (its `nickname`, as the core's name events), kept and logged; with
-  `partner_tag` it is drawn over that player's body (the section on the partner's name, above);
-- a body of its own, made like the partner's own body (`OwnBody`) and driven every game-thread tick by its own
+  `partner_tag` it is drawn over that player's body;
+- a body of its own (`OwnBody`) and driven every game-thread tick by its own
   `Double` to that player's pose with that player's animation sample.
 
 A body is hidden (asleep and invisible where it stands, still the mod's) while its player is not connected, is stale
 (the core's rule: no pose for 1.5 s), is in a private room or cutscene, or while this game is in a game event or
 loading. Hiding a made body does not hide what it brings with it: its Odradek arm and harmonica stayed shown and awake
 in the air (live 2026-11-18, a tester's report), so they are hidden and put to sleep with it and put back when it shows
-(`OwnParts`, `double.h`; the partner's own body too). It is removed when the player leaves. After a load every body is made again in the new world, one every
+(`OwnParts`, `double.h`). It is removed when the player leaves. After a load every body is made again in the new world, one every
 300 ms. A player who is down lies in the collapse pose, one caught by BTs in the drag pose, and a rider sits in the
-riding pose without a vehicle (as the partner does without `partner_vehicle`).
+riding pose without a vehicle.
 
 Nothing that changes the world exists for others: no cargo put down or picked up, structures, enemies, orders,
 story, time or rain, vehicles or carts, no map pin and no notices. The one exception, opt-in, is a catcher fight one game owns and others visit ([Fights with visitors](fights.md#fights-with-visitors)). What is only shown can be turned on: the gear each
 player wears and the cases each player carries (`others_gear`, `others_carry`, the next section). Otherwise what this
-porter sends them is his pose, his name and his animation controls (not what he holds, his wheels or his carts). The
-partner path is not touched by any of it: with `others` at 0, or with no relay configured, no body exists and
-nothing is sent.
+porter sends them is his pose, his name and his animation controls (not what he holds, his wheels or his carts). With `others` at 0,
+or with no relay configured, no body exists and nothing is sent.
 
 ## The broadcast mode
 
@@ -120,11 +119,11 @@ The launcher's group configs use the broadcast mode.
 Configuration: `others_gear`, `others_carry` (on in the launcher's group play).
 
 `"others_gear": true` (requires `others` and the game provider; default false) copies onto every other player's body
-the gear that player wears, as the partner's gear is copied onto the partner's body (`partner_gear`, below).
+the gear that player wears.
 `"others_carry": N` (0..32, default 0; requires `others_gear`, since the cases hang on the copy of the backpack) also
-draws the carried cases of the N nearest other players, as `carry_visual` draws the partner's.
+draws the carried cases of the N nearest other players.
 
-- **What travels.** The server's blobs carry the same reliable events the partner path uses: type
+- **What travels.** The server's blobs carry reliable events: type
   7 (the worn set, `gear.h` WornSender: once it has held for 5 s, on every new connection), type 6 (the carry summary,
   `carry_visual.h`) and type 16 (where each case sits, `carry_place.h`). `Crowd` keeps them per player: a set from
   one player is only ever shown on that player's body. With the setting off they are not sent and, arriving, are
@@ -133,26 +132,22 @@ draws the carried cases of the N nearest other players, as `carry_visual` draws 
   enemies, orders, vehicles, story, the cart's cases (18), the outfit, likes, or any other type. What a player
   carried is forgotten when he goes quiet (it is taken again from the server's copy when he is heard again); what a player wears stays until a
   new set arrives.
-- **Gear (`gear.h`, `Mirrors`).** One `Mirror` per body in a keyed set, key 0 the partner and a player's id another
-  player, sharing one injected `Api` as the name labels share `nametag::Tags`. Per body it does exactly what the
-  partner's mirror does: copies made from this porter's matching pieces only after the body exists and its place can
+- **Gear (`gear.h`, `Mirrors`).** One `Mirror` per body in a keyed set, by the player's id, sharing one injected `Api` as the name labels share
+  `nametag::Tags`. Per body: copies made from this porter's matching pieces only after the body exists and its place can
   be read, hidden whenever the body is hidden (a stale player, a private room, a game event here), removed when the
   player leaves, forgotten (never touched) when the world is replaced. Another player has a save of his own, so
-  nothing is made for him until his set has arrived (the partner still falls back to what this porter shows). When a
+  nothing is made for him until his set has arrived. When a
   player leaves, his copies are removed one tick before his body (`others::undress`). The game is asked for at most 2
-  new copies a game-thread tick over all bodies, the partner's first (30 players arriving at once once held the game
+  new copies a game-thread tick over all bodies (30 players arriving at once once held the game
   thread for 5 s before bodies were made one a tick), and this porter's gear is read about once a second for all
   other bodies together instead of once per body.
 - **Carried cases (`cargo_stack.h`, `Stacks`).** One `Stack` per body, the same shared `Api` and the same budget: at
-  most 2 new case meshes a tick over all bodies, the partner's first. Of the other players only those who are
+  most 2 new case meshes a tick over all bodies. Of the other players only those who are
   connected and visible, whose body wears a copy of the backpack and who carry something are candidates; the
   `others_carry` nearest of them get their cases (a full backpack is up to 24 meshes), and one who has them keeps
   them until another is 2 m nearer (`others::Nearest`, the same rule as the name labels). With measured places a
   case goes exactly there on the backpack copy (hips and arms too), otherwise the summary's backpack cases are stacked
   by the layout. A hidden body or an unreadable backpack copy has none; a game event here: nobody.
-- **The partner path** is the same code with key 0 listed first: with `others_gear` off and `others_carry` 0 it makes,
-  sends and draws exactly what it did with the single mirror and stack, and no new game call or address is used for
-  anybody.
 
 Log lines: `GEAR player <id> ...`, `STACK player <id> ...`, `OTHERS player <id> shows N pieces of gear` / `carries N
 entries`, and `GEAR N events of this porter's ... -> other players`. `mod_status` has `"gear_shown"` (`pieces`, `by`
@@ -185,9 +180,9 @@ A live run with several real players at once must look at:
 
 - the game thread's tick time and the `STACK slow` lines while many bodies get their copies and cases;
 - the culling guard (`GUARD the culling job met a drawable ...`) and fault records, with many attached copies on
-  bodies that hide, show and are removed (the partner's cuff copy replaced at a terminal once left a drawable in
+  bodies that hide, show and are removed (a cuff copy replaced at a terminal once left a drawable in
   the culling tree);
-- the end-of-tick flush of deferred rep calls covers only the partner's body (`REP` lines): whether attaching copies
+- the end-of-tick flush of deferred rep calls covers only this porter's own bodies (`REP` lines): whether attaching copies
   to other bodies leaves calls waiting on those bodies' queues is unknown (the comment `SEAM others_gear` in
   `mod.cpp`);
 - every backpack copy gets an empty cargo carrier of the mod's own, kept for the life of the process (about 8.5 kB
@@ -201,8 +196,7 @@ no-local rule; mutants GEAR_SET_BUDGET, SET_KEEP, SET_MIX, SET_SITE, SET_READS, 
 (STACK_SET_BUDGET, SET_KEEP, SET_MIX, SET_FORGET), `others_test.cpp` `wearing`, `undressing`, `carrying` and `kinds`
 (OTHERS_EVENTS_OFF, OTHERS_EVENTS_MIX, OTHERS_WEAR_BODY, OTHERS_WEAR_MIX, OTHERS_CARRY_LOST, OTHERS_CARRY_LIMIT,
 OTHERS_CARRY_NEAREST, OTHERS_CARRY_FLAP, OTHERS_CARRY_HIDDEN, OTHERS_CARRY_PACK, OTHERS_CARRY_MIX, OTHERS_UNDRESS,
-OTHERS_PLACE_FRESH), the config in `unit.cpp` (CONFIG_OTHERS_SHOW), and the fake world (`test_others_partner.py`
-`test_others_broadcast.py` (dressed stand-ins: each body with its own gear, the nearest carrier's cases, a player
+OTHERS_PLACE_FRESH), the config in `unit.cpp` (CONFIG_OTHERS_SHOW), and the fake world (`test_others_broadcast.py` (dressed stand-ins: each body with its own gear, the nearest carrier's cases, a player
 without the settings taking nothing, a game event, players leaving and coming back; mutant library
 `fake-others-undressed.so`).
 
@@ -219,11 +213,7 @@ limit; animation samples and one-frame pulses per receiver; a new world. Mutants
 BODIES_HIDE, BODIES_REMOVE, BODIES_ONCE, BODIES_RATE, BODIES_MIX, and for the labels OTHERS_LABEL_BODY and
 OTHERS_LABEL_NAME; and CONFIG_OTHERS in the unit test.
 
-**The partner link (fake world).** `test_others_partner.py` runs the real mod in one process (`build/fake.so`: fake
-game memory with a partner body, a fake label list, and datagrams handed over by the test) with A and B as partners
-over the two-player link, and checks the `partner_event` property: the partner's body is kept, remade and removed in
-the right order around gear and driver (the mutant builds `fake-partner-event-*.so` are run by
-`test_others_partner_mutants.py`). `mod_status` has
+`mod_status` has
 `"others": {on, near, connected, bodies, shown, sent, received, accepted, refused, unknown, malformed, mode}`
 (`"mode"` prints `"broadcast"`) and `"labels_shown"` in every build.
 
@@ -233,7 +223,7 @@ Configuration: `body_detail_metres` (default 30), `body_hide_metres` (default 0 
 
 A body far away is small on screen, so what it costs is not worth it: with 32 bodies within 12 m, shadows off gave
 4..8 fps and the cloth simulation off 2..4; hidden bodies are nearly free (STATUS.md, "What many players cost").
-Each other player's body (not the partner's, not the lab's crowd) is therefore drawn without its shadow and without
+Each other player's body (not the lab's crowd) is therefore drawn without its shadow and without
 its cloth simulation beyond `body_detail_metres` from this porter, and hidden (asleep, as a stale player's) beyond
 `body_hide_metres` when that is set (`bodylod.h`). Each changes back only 5 m inside its distance (half the distance
 when that is under 10 m), so a body walking along the boundary does not flip every tick. When this porter's place is

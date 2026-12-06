@@ -16,7 +16,7 @@ together](../server-api.md#footpaths-walked-together). Configuration keys:
 
 Configuration: `group_enemies`; the server's rule `enemies`.
 
-What two-player play shares about MULEs and BTs goes through the server in group play ([What
+What a group shares about MULEs and BTs goes through the server ([What
 happens to the world's enemies](../server-api.md#world-events)): a MULE one player puts down (by its locator UUID, the same in every game) is put
 down in the others' games with the game's own defeat; a camp he alarms is put on alert in theirs; a gazer he destroys
 is destroyed in theirs. After a load, once it has settled, what is down in this world is told once. `groupevents.h`
@@ -32,8 +32,7 @@ before (kept per server in `roads-given-<hash>.txt` beside the config), never pa
 (2026-11-20): the game asks the server once, as the world loads; five pavers were given the stand-in's materials and
 one reached its road.
 
-**Footpaths walked together** (`group_footpaths`, opt-in; needs `online_server`, `strand_token` and `game_thread`, no
-peer): the game itself uploads the path its porter walked between two of its locations and asks the server for other
+**Footpaths walked together** (`group_footpaths`, opt-in; needs `online_server`, `strand_token` and `game_thread`): the game itself uploads the path its porter walked between two of its locations and asks the server for other
 porters' walks near him ([Footpaths walked together](../server-api.md#footpaths-walked-together)), but only once after it signs in or loads and
 then as its porter moves between places, at most every five minutes. The mod reads the server's `…/coop/footpaths` (a
 thread of its own, every 10 s) and, when other players walked new paths since its last read, sets the road manager's
@@ -66,11 +65,11 @@ Configuration: `group_enemy_positions` (off by default).
 
 `group_enemies` shares who is down and which camp is alarmed; each game still walks its own MULEs, so two players raiding
 one camp saw its MULEs in different places. With `group_enemy_positions` (needs `group_enemies` and `others`) the MULEs of a camp stand in the same places for the players near it, through the
-relay (`groupmules.h`; the earlier two-player experiment of the same name was removed in 0.3.5):
+relay (`groupmules.h`):
 
 - **Enemy groups.** The MULEs are grouped by the cell of a 128 m grid they stand in (the game's flat axes). Every 200 ms
   the mod samples its standing MULEs within 80 m of its porter (100 m for one already sampled; at most 12, the nearest;
-  `enemy_poses.h` Sampler, so riders and fast MULEs are flagged as in two-player play).
+  `enemy_poses.h` Sampler, so riders and fast MULEs are flagged).
 - **One authority per group: the nearest porter.** Only the game that holds a group says it: about twice a second a
   STEER ([MULEs in the same place](../wire-protocol.md#mules-in-the-same-place), types 106 and 107) with each group it holds, its porter's distance
   to the cell's centre and its MULEs there (locator UUID key, position, heading, flags), which the server passes to the

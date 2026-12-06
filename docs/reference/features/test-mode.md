@@ -25,8 +25,7 @@ A sandbox for alpha testers: material crates on a key; blood, stamina and the po
 
 `test_mode` absent: off. Present, even `{}`: on, with every switch at its default. Requires the game provider and
 `game_thread`. Unknown or repeated switches, strings and anything nested deeper are refused. The launcher writes
-`"test_mode":{}` from the group server's rules ([Server policy](../../hosting/server-rules.md), `test_mode`) or, for solo and
-two-player games, from the player's Settings box "Test mode (alpha)" (`launcher/README.md`).
+`"test_mode":{}` from the group server's rules ([Server policy](../../hosting/server-rules.md), `test_mode`) or, for solo games, from the player's Settings box "Test mode (alpha)" (`launcher/README.md`).
 
 **Materials.** One press asks the game for one crate of each material it has a hash for, with
 `CreateBaggage(hash, transform)` on the game thread, as the lab command `puppet.cargo` does: a row across the porter's
@@ -36,8 +35,8 @@ record showing up, and then while a record of its item lies in the world within 
 record counts for one crate). A crate picked up (carried, location 2), used or gone stops counting. What lies there
 is never removed to make room: the press is refused ("20 of your crates are on the ground already", also in the info
 log). Of the six materials only resins has a known hash for this build (`game_offsets.md`, "Test mode: material
-crates"); the log names the ones left out. In a two-player game with shared cargo the crates are put down by this
-porter like any other cargo, so they reach the partner too.
+crates"); the log names the ones left out. In group play the crates are put down by this
+porter like any other cargo, so they reach the others too.
 
 **Blood, stamina and battery.** Ten times a second each switched-on gauge is set to its maximum when it is below it and
 both read as sane floats (finite, maximum 0 < m <= 10^6, value >= 0): blood S+0xc0 of S+0xc4 and stamina S+0x110 of S+0x104

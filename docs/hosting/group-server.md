@@ -26,7 +26,7 @@ One `openstrand-server` process runs two parts on the same network interface:
   fights, MULE steering and optional proximity voice chat between players who are near each other.
 
 The server never contacts the publisher's online service and holds none of its keys. Modded games keep the proxy's
-network policy on `enforce`, so they connect only to loopback and listed server or partner addresses.
+network policy on `enforce`, so they connect only to loopback and the listed server address.
 
 Server traffic (HTTP and UDP) is not encrypted. Run a server on loopback, a LAN, a VPN or a trusted network. For a
 publicly reachable Linux server, see [Hosting on a rented Linux server](rented-server.md).
@@ -39,8 +39,6 @@ The launcher (`openstrand.exe`) starts and stops `openstrand-server.exe` for you
   **Host a game**, answer **Shared story** or **Each our own story**, then **Host and play**. The launcher starts `openstrand-server.exe` with the strand server
   and relay on one port (the host port + 100, `49100` by default; TCP and UDP), `--bind 0.0.0.0`, one shared key for both `--prefix` and
   `--relay-key`, and `--idle-exit` set to six hours. Send the printed group invite (`DSG-...`) to players who join.
-- **Two-player lobby with shared world (legacy).** Turn on **Shared world** in **Settings** to start `openstrand-server.exe`
-  for a two-player lobby session.
 
 Windows Firewall must allow `openstrand-server.exe` to receive incoming connections on the server's port for both TCP and UDP.
 The launcher keeps the world file (`world.json`) in `world\` inside `%LOCALAPPDATA%\OpenStrand\`.
@@ -175,7 +173,7 @@ Exact wire envelopes and server invariants are in [Server API and relay referenc
 
 ## Connecting games by hand
 
-For manual `mod.json` setups (without the launcher), omit `peer`, set `server`, `relay`, `relay_key`, `player_id`,
+For manual `mod.json` setups (without the launcher), set `server`, `relay`, `relay_key`, `player_id`,
 `others` and `online_server`, and list the server's numeric IPv4 address in the proxy's `COOP_NETWORK_PEERS`.
 
 `online_server` takes one of three URL shapes depending on identity mode:

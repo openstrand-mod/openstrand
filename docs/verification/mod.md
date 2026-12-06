@@ -60,9 +60,9 @@ Section: [The mod library (`mod.dll`)](../contributing/architecture.md#the-mod-l
 
 Document: [../reference/configuration.md](../reference/configuration.md).
 
-### A group config (no partner)
+### A group config
 
-Section: [A group config (no partner)](../reference/configuration.md#a-group-config-no-partner).
+Section: [A group config](../reference/configuration.md#a-group-config).
 
 **Status in the former heading:** Built 2026-11-16, not run live (as the former heading said).
 
@@ -84,7 +84,8 @@ Section: [Game-thread dispatch and the one-shot actor probe](../reference/featur
 
 ## Two-player link
 
-Document: [../reference/features/two-player-link.md](../reference/features/two-player-link.md).
+The two-player link was retired on 2026-12-07; these records are kept as history. Its design document was removed with it
+(see [CHANGELOG.md](../../CHANGELOG.md)).
 
 ### Session progress and join-at-host
 
@@ -94,7 +95,7 @@ Removed in 0.3.5 ([retired keys](../reference/configuration.md#retired-keys)). T
 
 ### Shared time, rain and environment
 
-Section: [Shared time, rain and environment](../reference/features/two-player-link.md#shared-time-rain-and-environment).
+`share_environment` was retired with the link; the record is historical.
 
 **Status in the former heading:** Rain verified live 2026-11-09.
 
@@ -127,8 +128,6 @@ What gives a MULE its goal, and the ways to make it follow the host's, are read 
 is implemented; that section has the live checks that come first.
 
 ### Story within a session
-
-Section: [Story within a session](../reference/features/two-player-link.md#story-within-a-session).
 
 `story_resync`, `story_key` and `share_story_orders` were removed in 0.3.5 ([retired keys](../reference/configuration.md#retired-keys)); the record below is historical.
 

@@ -19,9 +19,8 @@ Set on 2026-11-16, extended on 2026-11-23 and 2026-11-28. OpenStrand has two par
 ([STATUS.md](../STATUS.md#story-mode) lists them by part):
 
 - **Story mode: playing through the story together.** Two variants, both kept open:
-  - **Shared**: one playthrough progressed together. The two-player link (the guest starts from the host's save and
-    catches up with the host's story; orders, rewards, structures, MULEs and BTs shared over a direct link) is its
-    starting point.
+  - **Shared**: one playthrough progressed together on the group's server (Shared story). The two-player link that
+    began it was retired on 2026-12-07.
   - **Side by side**: each player plays their own save and story and completes their own orders, with the others on
     an OpenStrand server. In a boss fight one game owns the fight and the others join it as visitors.
 - **Post-story mode: a free open world apart from the story.** Jobs: the story and the side orders taken apart into

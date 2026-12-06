@@ -848,6 +848,9 @@ Built and tested without a game (2026-11-21). `coop-world` counts per player wha
 
 ## Two-player link and foundations
 
+The two-player link was retired on 2026-12-07; its records here are kept as history. Tools and tests that these entries name
+(`coop-partner`, `partner-test`, `wire-test`, `link-test`, `timing-test`, `environment-udp-test`) were removed with it.
+
 <a id="disposable-test-copies-with-their-own-saves"></a>
 ### Disposable test copies with their own saves
 
@@ -916,7 +919,7 @@ When the handshake finds the two games in different episodes, the info log says 
 <a id="the-guest-catches-up-with-the-hosts-story"></a>
 ### The guest catches up with the host's story (opt-in `story_resync`, 2026-11-15)
 
-When the guest presses the catch-up key (or, in `auto` mode, when the host's story has moved), the host's game is asked for a checkpoint, the file goes to the guest over the mod's link, is put in place re-signed for the guest's account and the guest's game is asked to load it as the pause menu does. Live, two copies, key mode, six runs of six after the fixes below: the host 150 m away, the guest's key, a 287 KB autosave written, fetched and loaded in about 2 s, the guest standing 1.4 m from where the host saved, the two seeing each other again. One copy: the game's save request writes an autosave within 45 s, its load call loads it, and a save file replaced under the running game does load (the question the design rested on). Found by the live runs and fixed: the news' size travelled in an event position, which the wire holds to 100 km (a test now sends every newer event type through the real core); the host offered the newest readable save, not the one just written; and the game leaves whatever was in its buffer after a size's terminator in the save header, which the parser refused in two saves of five (the launcher's join handoff used the same parser). Not run live: `auto` mode, and `share_story_orders` (the host's main and sub orders through the game's own mission requests, game-free tests only; what a main order's request sets off in the receiving game is unknown). [Story within a session](reference/features/two-player-link.md#story-within-a-session).
+When the guest presses the catch-up key (or, in `auto` mode, when the host's story has moved), the host's game is asked for a checkpoint, the file goes to the guest over the mod's link, is put in place re-signed for the guest's account and the guest's game is asked to load it as the pause menu does. Live, two copies, key mode, six runs of six after the fixes below: the host 150 m away, the guest's key, a 287 KB autosave written, fetched and loaded in about 2 s, the guest standing 1.4 m from where the host saved, the two seeing each other again. One copy: the game's save request writes an autosave within 45 s, its load call loads it, and a save file replaced under the running game does load (the question the design rested on). Found by the live runs and fixed: the news' size travelled in an event position, which the wire holds to 100 km (a test now sends every newer event type through the real core); the host offered the newest readable save, not the one just written; and the game leaves whatever was in its buffer after a size's terminator in the save header, which the parser refused in two saves of five (the launcher's join handoff used the same parser). Not run live: `auto` mode, and `share_story_orders` (the host's main and sub orders through the game's own mission requests, game-free tests only; what a main order's request sets off in the receiving game is unknown). (The two-player link's design document was removed with it.)
 
 <a id="story-progress-in-the-handshake"></a>
 ### Story progress in the handshake
@@ -1924,7 +1927,7 @@ designed, so one-copy runs now turn it off). A driver installed since 2026-11-03
   second copy roughly doubled the first copy's frame rate.
 - The partner's double now stays borrowed, hidden and asleep through short gaps in the partner's packets instead of
   being handed back and taken again each time (`Hidden` stage in `mod/double.cpp`).
-- `coop-partner`: a stand-in partner process that speaks the real protocol, follows the porter or replays a
+- `coop-partner` (removed 2026-12-07; `coop-swarm` is the stand-in now): a stand-in partner process that speaks the real protocol, follows the porter or replays a
   recorded walk, and can place cargo, so one copy can be tested at full speed. Tested game-free on Linux, including
   two partners against each other.
 - `auto_continue` (mod): from the title screen, asks the game to continue the last save, with no menu input.

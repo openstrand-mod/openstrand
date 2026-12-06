@@ -149,8 +149,8 @@ Items from `world/README.md` that have not yet been verified in the real game:
   game handles an object disappearing from subsequent `findQpidObjects` answers (withdrawn with `go` or removed by
   owner); whether non-cairn structure kinds share cairns' 8–20 m spacing requirement.
 - **Auto-pavers (roads):** live `devoteHighwayResources`/`getHighwayResources` share factor; whether a restarted game
-  persists its last seen `n` or re-applies the whole total; whether enabling two-player `share_roads` alongside the
-  server double-counts a partner's materials.
+  persists its last seen `n` or re-applies the whole total; whether enabling `share_roads` (retired 2026-12-07) alongside the
+  server double-counted another player's materials.
 - **Lost cargo:** whether the game sends `addMissions` for lost cargo (and which kinds), accepts server IDs, spawns
   others' lost cargo from `findMissions`, sends `setMissionProgress` on pick-up/delivery, and displays owner delivery
   notifications/likes.

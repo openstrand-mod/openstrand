@@ -8,10 +8,10 @@ others](../server-api.md#cargo-vehicles-hand-overs-and-deliveries). Configuratio
 
 Configuration: `case_ledger` (on by default in group play), `share_world_cargo` (on with it); the server's rules `cargo`, `world_cargo` and `mule_restock_minutes`.
 
-Two-player cargo goes over the partner link; in group play it goes through the server's case ledger ([Cargo set
+In group play cargo goes through the server's case ledger ([Cargo set
 down for the others](../server-api.md#cargo-vehicles-hand-overs-and-deliveries)). The ledger is the one way cargo and story
 cargo are shared in group play. The launcher's group play turns it on with the notice token, and the mod turns it on by
-itself whenever it has `online_server`, `strand_token`, `game_thread` and `puppet_probe` and no `peer`; a config without
+itself whenever it has `online_server`, `strand_token`, `game_thread` and `puppet_probe`; a config without
 those simply runs without the ledger. `"case_ledger":false` switches it off: cargo and story cargo are then not shared in
 group play and each game keeps its own. An explicit `"case_ledger":true` without the requirements is refused.
 

@@ -242,16 +242,15 @@ Each item: the existing document, then where it goes.
 - mod/README.md: opening (Design A skeleton), "Config, paths and identity" -> `docs/contributing/architecture.md`;
   `docs/reference/configuration.md`
 - mod/README.md: "Hot reload", "Reproduce in the sandbox", "Ordered Windows verifier commands", "Live test commands",
-  `coop-swarm`, `coop-partner`, "Many bodies" -> `docs/contributing/testing.md`
+  `coop-swarm`, "Many bodies" -> `docs/contributing/testing.md`
 - mod/README.md: "Pose exchange", "Timing design", "Read-only live discovery", "Puppet call-point research",
   "Experimental game-thread dispatch", "Read-only actor resource discovery", "Still unknown" ->
   `docs/reference/features/presence.md`; dated results to VERIFICATION.md
 - mod/README.md: each group-play feature section ("Test mode" to "Photo mode with others") -> one file each in
   `docs/reference/features/`, merged with the matching world/README.md section; player use to
   `docs/players/playing-together.md`; status words in headings dropped, live results to VERIFICATION.md
-- mod/README.md: two-player sections ("Shared MULEs, BTs, orders and roads", "Delivery rewards", "Story within a
-  session", `partner_*` sections, "Session progress and join-at-host", "Shared time, rain and environment") ->
-  `docs/reference/features/two-player-link.md` (legacy)
+- mod/README.md: two-player sections (retired 2026-12-07) -> dropped; their history stays in CHANGELOG.md and
+  docs/archive
 - mod/README.md: "A private online server" -> `docs/reference/features/strand-server-client.md`
 - world/README.md: "Run" -> `docs/hosting/group-server.md` and `docs/hosting/rented-server.md`
 - world/README.md: "What it speaks", "The relay" -> `docs/reference/server-api.md`

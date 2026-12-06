@@ -6,8 +6,7 @@ file name without a folder is in `mod/`. The server side: [Pings and likes](../s
 
 Configuration: `group_pings` (off by default).
 
-The partner's pings (map pins, "The partner on the map, and pings") and likes ("Likes for the partner") for many
-players. With `"group_pings": true` in a group config over the broadcast relay (`grouppings.h`):
+Pings (map pins) and likes for many players. With `"group_pings": true` in a group config over the broadcast relay (`grouppings.h`):
 
 - **B** pings where this porter stands. The ping goes to the server as a SIGNAL ([Pings and
   likes](../wire-protocol.md#pings-and-likes)), which passes it to the players near who are shown him ([Pings and likes](../server-api.md#signals-pings-likes-quick-chat-rescue-carry-scans-races-struggle-assist). In each of
@@ -26,8 +25,8 @@ players. With `"group_pings": true` in a group config over the broadcast relay (
   `GROUPPINGS_HOLD`, `_AIM_AXIS`, `_AIM_REACH`; `test_pings_group.py` `aimed` (the fake HUD's camera set by
   `mod_test_set_camera`).
 - **L** gives the nearest other player shown here within 25 m a like. The server passes it only to that player, while
-  he is near the sender, is shown him and is within 50 m of him; his game gives his porter the like the game's own way,
-  as the partner's (`likes.h`, the like counter popup; real, saved likes), and the info log says "Ann sent you a like.".
+  he is near the sender, is shown him and is within 50 m of him; his game gives his porter the like the game's own way
+  (`likes.h`, the like counter popup; real, saved likes), and the info log says "Ann sent you a like.".
   At most one like every 1.5 s is sent; a game gives each (sender, serial) once, at most 3 a minute from one sender and
   10 a minute in all. With nobody near: "Nobody is near enough to like." and nothing is sent.
 - Both keys work only in the world, outside a game event, and not while typing a chat line. At most one signal every
@@ -57,7 +56,7 @@ nothing) fails it.
 
 Not run in a game. A live run must check: that the ping's marker shows at the place (the kind is the far players'
 placeholder icon), that the info-log line and the like popup show, that B and L do nothing else in the game's default
-keys (both were the partner path's keys, and L is live there), and that a ping from 300 m shows at the screen's edge.
+keys (L is live in the game), and that a ping from 300 m shows at the screen's edge.
 A ping where the player looks: built (above), not run in a game; a live run must check which camera row the log names
 and that the marker lands where the screen's centre was. Not built: gestures. Others' bodies mirror their
 porters' animation controls in broadcast mode too, so a gesture the game plays on a porter may already show on his body

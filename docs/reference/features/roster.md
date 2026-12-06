@@ -8,7 +8,7 @@ Configuration: `group_roster` (off by default).
 
 The co-op standard's player list and spectating, as far as this game allows (`roster.h`). With `"group_roster": true`
 in a group config over the broadcast relay (the rule of `group_pings`: `others`, `game_thread`,
-`puppet_probe`, no `peer`):
+`puppet_probe`):
 
 - **Hold O** (not the standard's Tab: the game binds Tab to its cuff links, and the mod cannot keep a key from the
   game; O is free in the recorded default bindings, `game_offsets.md` "Keys"). While the porter is in the world and no

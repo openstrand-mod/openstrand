@@ -28,7 +28,7 @@ the game's info log says so, naming the server by its display name ("this server
 Once per object and state; nothing for what is shared at once, for a withdrawal (a remnant), for his own no in the
 launcher, or for what he had on the server before the game started. Several of one kind of news in one read are one
 line ("3 of your builds are not shared on North: ..."). The lines go through the notices' queue: shown only in the
-world, 2.5 s apart, at most four waiting (`notice.h`). They need no partner and turn on no partner notice.
+world, 2.5 s apart, at most four waiting (`notice.h`).
 
 How the mod learns it: it cannot see the game's own upload, so a thread of its own (never the game's) asks the server
 every 5 s, `GET [/PREFIX]/coop/notices?since=VERSION` with the header `X-Coop-Token: TOKEN`, at the address and
@@ -67,9 +67,7 @@ for what was there before; a held ladder and a held cairn told once each in the 
 player's upload; after the owner made him a member and accepted the ladder with the server stopped and started again,
 "Your ladder is now shared on North." and nothing again for the cairn; nothing for an upload shared at once; and
 without `strand_notices` no line and no read of the server; with `offer_strand` alone, the server's yes and then the
-player's no (changed through the launcher's API) read, and no line about a held ladder. Four mutant builds must fail
-it: `fake-strand-once.so` (told again whenever listed), `fake-strand-partner.so` (lines only beside the partner's
-notices), `fake-strand-off.so` (a game reads the server without `strand_notices`), `fake-offer-lines.so` (the lines of
-`offer_strand`'s reads told). Not run with a game: the info log is the one
-the partner notices use live; whether the game's upload and the server's answer come before the next read (5 s) is
+player's no (changed through the launcher's API) read, and no line about a held ladder. Three mutant builds must fail
+it: `fake-strand-once.so` (told again whenever listed), `fake-strand-off.so` (a game reads the server without `strand_notices`), `fake-offer-lines.so` (the lines of
+`offer_strand`'s reads told). Not run with a game: the info log is the game's own, live; whether the game's upload and the server's answer come before the next read (5 s) is
 as designed, not measured.

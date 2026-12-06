@@ -19,42 +19,13 @@ other players join it as **visitors**. This is the first step, for the catcher f
 broadcast mode: the fight channel ([Fight channel](../wire-protocol.md#fight-channel); [The fight channel](../server-api.md#fight-channel)) and
 `fights.h`. Config (both off by default; they need the game provider and `game_thread`):
 `"host_fights": true` offers a catcher fight that starts in this game to the players near; `"join_fights": true` joins
-a fight this game is offered (always, for now; a prompt later). The two-player sharing below is not changed by either.
+a fight this game is offered (always, for now; a prompt later).
 
-### What carries over from the two-player sharing
+### Who owns what
 
-The two-player BT sharing (`share_enemies`, `bts.h`; [Shared MULEs, BTs, orders and roads](two-player-link.md#shared-mules-bts-orders-and-roads)) is symmetric: both
-games run their own fight and either one's news applies in the other's. With visitors only the owner's game decides.
-
-- Two players (`bts.h`): A fight one is pulled into starts in the partner's game when he is within 300 m (`FightOn`,
-  repeated while it runs)
-  - Owner and visitors (`fights.h`): The owner's fight is announced (kind, place, 300 m) and kept every second; the
-    server offers it to the players of the same build within 300 m; a visitor who joins starts a fight in his own game
-    with the catcher command (0) to show it: the shown copy
-- Two players (`bts.h`): One health bar: each game sends the percent its catcher lost; the other takes it off
-  (`CatcherHurt`, never below the floor). The catcher is named by its territory's UUID and its type, which are the
-  same in both games
-  - Owner and visitors (`fights.h`): The owner sends each catcher's life (absolute, four times a second); a visitor
-    takes his copy down to it, never up and never below the floor. A visitor sends the damage his own hits did, counted
-    from the start of his visit; the owner takes off what is new, never below the floor. Nothing is counted twice: what
-    the mod writes on a copy is never the visitor's damage, and a lost report is repaired by the next (every second)
-- Two players (`bts.h`): Either game's cleared area ends the other's fight with the cleared command (1)
-  - Owner and visitors (`fights.h`): Only the owner's cleared area ends the copies (command 1). A visitor whose hit
-    killed his copy says so; the owner ends its fight with the area cleared only when its own catcher is at the floor
-    too, else the claim is refused
-- Two players (`bts.h`): A gazer destroyed in either world is destroyed in the other (its record of dead gazers is
-  saved)
-  - Owner and visitors (`fights.h`): A gazer a visitor destroys in his world is destroyed in the owner's. The owner's
-    are never destroyed in a visitor's world: that record is saved and would change his world
-- Two players (`bts.h`): A fight lost here keeps the partner's fight news away for two minutes (`FightSync::resting`)
-  - Owner and visitors (`fights.h`): A visitor joins only from an offer, shows one copy a visit, and does not join a
-    fight he left for 10 s; back in the same fight later, his counts go on from where they were, so the owner takes only
-    what is new
-- Two players (`bts.h`): MULEs down, camp alarms, voidout craters, MULE positions (`enemies.h`, `voidout.h`,
-  `enemy_poses.h`)
-  - Owner and visitors (`fights.h`): Not carried over: they are the world's, not the fight's
-- Two players (`bts.h`): Shared rain (`share_environment`, `weather.h`) makes the BT area active in both
-  - Owner and visitors (`fights.h`): Not carried over: the copy runs in the visitor's own weather (research below)
+The owner's game decides the fight; a visitor's game shows a copy of it (next part). Not carried over to a visitor:
+MULEs down, camp alarms, voidout craters and MULE positions (they are the world's, not the fight's) and the weather
+(the copy runs in the visitor's own weather: research below).
 
 ### Who decides, what a visitor shows and sends
 
@@ -66,7 +37,7 @@ games run their own fight and either one's news applies in the other's. With vis
   command when the owner's state says the fight runs, its catchers' life taken down to the owner's, ended with the
   cleared command when the owner's state says cleared, or sent back without a cleared area when the visit ends
   without a clear. Positions are not shared: where the visitor's catchers and gazers are, and what his BTs do, is
-  his game's (as in the two-player sharing).
+  his game's.
 - **A visitor sends** (format 1, all counted since he joined): the life his own hits took off each catcher of his copy,
   whether his hit killed it, how often he was caught (`vitals.h`; logged by the owner, nothing else yet), and the
   gazers destroyed in his world (at most 16).
@@ -74,14 +45,12 @@ games run their own fight and either one's news applies in the other's. With vis
   another visitor's report (the server sends him none, his client takes none), never destroys a gazer, and writes
   nothing in his world but the shown copy's start, its catchers' life (down only, never below the floor) and the
   cleared end of a fight the owner cleared or the return of its shown copy when the visit ends without a clear.
-- While this game visits a fight or still runs the copy it showed, its catcher news are not sent to its two-player
-  partner and the partner's catcher news are not applied (gazers still are): the copy is not this world's fight.
 
 ### How a visit ends
 
 | End | The visitor's game |
 |---|---|
-| The owner's fight is cleared (state "cleared") | The copy ends with the cleared command, as in the two-player sharing (a cleared sphere is left in his world: research below); the visit ends |
+| The owner's fight is cleared (state "cleared") | The copy ends with the cleared command (a cleared sphere is left in his world: research below); the visit ends |
 | The owner's fight is lost (state "lost": he got away, died or voided out) | The copy is sent back with no cleared area left (the catcher command 1, then the new cleared sphere is taken out for 60 s), at the first look with the porter in play; a copy that ended by itself is left alone. The visit ends |
 | With hand-off off: the owner closes the fight, leaves the server, goes silent for 3 s or his game restarts (STATUS Closed or Gone) | The same: the copy is sent back; his game's own state is what it has |
 | The visitor goes more than 50 m beyond the fight's radius (Released), asks to leave, or his relay goes offline | The same |
@@ -103,9 +72,8 @@ carries kind and place, so a story boss could be recognised as "the same" once i
 
 ### Why the channel carries states and cumulative reports
 
-The two-player sharing uses the core's reliable ordered event stream (CARGO type 13). The broadcast mode has no core
-session per pair, and building one per owner and visitor would be costly. The fight channel
-instead carries versioned latest-wins data, like the shown state: the owner's posts are whole states (a lost one is
+The broadcast mode has no core session per pair, and building one per owner and visitor would be costly. The fight
+channel carries versioned latest-wins data, like the shown state: the owner's posts are whole states (a lost one is
 replaced 250 ms later, a visitor who joins late gets the latest at once), and a visitor's reports are cumulative counts
 (applied as differences, so a lost, repeated or late report changes nothing, and the next one repairs a loss). The
 server and both clients take each source's versions only forward.
@@ -157,7 +125,7 @@ observations:
   today: a fight that rises after the copy's command is taken for the copy);
 - story bosses (scripted fights, not BT-area catchers): not recognised; the kind field has only the catcher;
 - the visitor's hit converted to percent on his difficulty and taken off the owner's catcher on the owner's: the
-  percent compares across difficulties (as in the two-player sharing), but a hit's percent differs between two
+  percent compares across difficulties, but a hit's percent differs between two
   difficulties;
 - the delay: a visitor's hit reaches the owner and comes back as the owner's life within about 0.3 to 0.5 s on a LAN
   (one report interval, one state interval, two trips); how that looks with ten players is unknown;
