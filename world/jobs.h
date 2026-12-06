@@ -4,6 +4,7 @@
 // track replayed by the mod's own Runner, the server's clock, the relay's places of the runner under identity keys).
 // The document, its digest, the paste string and the track are the shared pure core ../mod/jobs.* (job_document.cpp
 // adapts it); the server has no reading of a job of its own.
+#include "dirty.h"
 #include "world.h"
 #include <deque>
 namespace world {
@@ -58,17 +59,18 @@ public:
     // Only the authenticated local relay's samples, keyed by account-derived relay id. Never a name or client id.
     void spot(uint64_t relayId,const std::array<double,3>& presenceAt,int64_t serverMs);
     json::Value listing(const Policy&,const std::string& query="",bool geometry=false) const;
-    json::Value snapshot() const;
+    json::Value snapshot(uint64_t* generation=nullptr) const;   // and the count of changes it holds
     // Lenient below the top level: a damaged entry, run, board row or publish time is skipped (and counted in the answer)
     // instead of refusing the whole world; names, convoys and events past the limits are trimmed.
     size_t restore(const json::Value&);
-    bool dirty() const {std::lock_guard<std::mutex> g(lock_);return dirty_;}
-    void saved(){std::lock_guard<std::mutex> g(lock_);dirty_=false;}
+    bool dirty() const {std::lock_guard<std::mutex> g(lock_);return bool(dirty_);}
+    // The file holds the changes up to `generation` (the count snapshot() gave; by default all of them).
+    void saved(uint64_t generation=UINT64_MAX){std::lock_guard<std::mutex> g(lock_);dirty_.savedUpTo(generation);}
 private:
     mutable std::mutex lock_;std::map<std::string,Entry> entries_;std::map<std::string,Run> runs_;
     std::map<std::string,std::vector<Run>> boards_;std::map<std::string,int64_t> published_;
     std::map<std::string,int64_t> started_,rewarded_;   // in memory: an account's last run-start and convoy like
-    uint64_t nextJob_=1,nextRun_=1;bool dirty_=false;
+    uint64_t nextJob_=1,nextRun_=1;Dirty dirty_;
     Entry& entry(const std::string&);const Version& version(const Entry&,int64_t) const;
     json::Value board(const Policy&,const std::string& job,const std::string& digest,size_t shown=10) const;
     json::Value listingLocked(const Policy&,const std::string&,bool) const;

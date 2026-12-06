@@ -8,6 +8,7 @@
 //   POST [/PREFIX]/coop/challenge-result  {"player":KEY,"challenge":ID,"track":"DST1-...","name":TEXT}
 //   POST [/PREFIX]/coop/challenge-remove  {"player":KEY,"challenge":ID}    its author, or the owner's signed call
 // The same rules as every launcher call decide who may act for KEY (api.h); the policy's `challenges` who may publish.
+#include "dirty.h"
 #include "world.h"
 #include <map>
 #include <mutex>
@@ -30,13 +31,14 @@ public:
     bool has(const std::string& id) const;
     std::string author(const std::string& id) const;     // the publisher's account ("" for none)
     json::Value list() const;                            // what GET /coop/challenges answers
-    json::Value snapshot() const;
+    json::Value snapshot(uint64_t* generation=nullptr) const;   // and the count of changes it holds
     void restore(const json::Value&);                    // throws for a malformed list
-    bool dirty() const {std::lock_guard<std::mutex> g(lock_);return dirty_;}
-    void saved(){std::lock_guard<std::mutex> g(lock_);dirty_=false;}
+    bool dirty() const {std::lock_guard<std::mutex> g(lock_);return bool(dirty_);}
+    // The file holds the changes up to `generation` (the count snapshot() gave; by default all of them).
+    void saved(uint64_t generation=UINT64_MAX){std::lock_guard<std::mutex> g(lock_);dirty_.savedUpTo(generation);}
     size_t size() const {std::lock_guard<std::mutex> g(lock_);return entries_.size();}
 private:
-    mutable std::mutex lock_;std::map<std::string,Entry> entries_;uint64_t next_=1;bool dirty_=false;
+    mutable std::mutex lock_;std::map<std::string,Entry> entries_;uint64_t next_=1;Dirty dirty_;
 };
 // The API calls above, after the Front checked any signature (`signer`: the verified account, "" unsigned).
 Reply challengesApi(World&,Challenges&,const std::string& method,const std::string& call,const std::string& body,const std::string& signer,int64_t now);

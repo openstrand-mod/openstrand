@@ -27,6 +27,7 @@
 #include "challenges.h"
 #include "jobs.h"
 #include "limits.h"
+#include "persist.h"
 #include "relay.h"
 #include "../directory/http.h"
 #include <algorithm>
@@ -76,19 +77,14 @@ void line(const std::string& text){
 int64_t nowSeconds(){return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();}
 world::Jobs jobs;
 world::Challenges challenges;   // route challenges (challenges.h), saved in the world file beside the world
+// The world file: the world, its route challenges and its jobs (persist.h: written whole or not at all; what changes
+// while it is written stays to be saved).
 void save(world::World& w){
-    if(dataPath.empty()||(!w.dirty()&&!challenges.dirty()&&!jobs.dirty()))return;
-    static std::mutex m;std::lock_guard<std::mutex> g(m);
-    auto doc=w.snapshot();if(challenges.size()||challenges.dirty())doc.set("challenges",challenges.snapshot());
-    doc.set("jobs",jobs.snapshot());
-    auto text=doc.dump();auto tmp=dataPath+".tmp";
-    w.noteFileBytes(text.size());
-    // A world file this server would not load again is not written: the last one that loads stays.
-    if(text.size()>world::MaxWorldFileBytes){line("save refused: the world is "+std::to_string(text.size())+" bytes, over the "+std::to_string(world::MaxWorldFileBytes)+" a start reads; "+dataPath+" keeps the last save");return;}
-    {std::ofstream f(tmp,std::ios::binary|std::ios::trunc);f<<text;if(!f){line("save failed: "+tmp);return;}}
-    std::remove(dataPath.c_str());
-    if(std::rename(tmp.c_str(),dataPath.c_str())!=0){line("save failed: "+dataPath);return;}
-    w.saved();challenges.saved();jobs.saved();}
+    static const std::vector<world::persist::Part> parts{
+        {"challenges",[]{return challenges.dirty();},[](uint64_t& g){return challenges.size()||challenges.dirty()?challenges.snapshot(&g):json::Value();},[](uint64_t g){challenges.saved(g);}},
+        {"jobs",[]{return jobs.dirty();},[](uint64_t& g){return jobs.snapshot(&g);},[](uint64_t g){jobs.saved(g);}}};
+    auto r=world::persist::saveWorld(dataPath,w,parts);
+    if(r.tried&&!r.written)line("save failed: "+r.why+"; "+dataPath+" keeps the last save");}
 bool sendAll(sock_t s,const std::string& data){
     size_t at=0;while(at<data.size()){auto n=send(s,data.data()+at,int(data.size()-at),0);if(n<=0)return false;at+=size_t(n);}return true;}
 const char* reason(int status){return status==200?"OK":status==400?"Bad Request":status==401?"Unauthorized":status==403?"Forbidden":status==404?"Not Found":status==413?"Payload Too Large":status==429?"Too Many Requests":"Error";}

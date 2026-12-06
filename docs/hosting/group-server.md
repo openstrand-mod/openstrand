@@ -112,7 +112,10 @@ openstrand-server --port 8089 [--bind 127.0.0.1] [--data world.json] [--prefix S
 | `--max-log-mb N` | `200` | Startup pruning budget for session logs (5–2000 MB). |
 | `--test-fast-timers` | off | Test only; refused in `COOP_RELEASE` builds; see below. |
 
-- **`--data`:** the world file (`world.json`) is written atomically (temporary file, then rename) after every change.
+- **`--data`:** the world file (`world.json`) is written atomically after every change: to `world.json.tmp`, flushed to
+  the disk, then renamed over the old file, which is never removed first. A failed write (a full disk) leaves the last
+  good file, and a change made while the file is written is saved by the next write. A world file over 512 MB is not
+  written (a start refuses one that large); from 384 MB on, the server takes no new structures.
 - **`--prefix`:** requests without it receive 404 and change nothing. Always set one when binding beyond loopback:
   the server does not verify Steam tickets, so the prefix gates access.
 - **`--idle-exit`:** games, dashboard requests and players on the relay count as activity. A linked server asking

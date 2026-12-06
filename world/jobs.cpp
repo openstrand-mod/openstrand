@@ -579,8 +579,8 @@ void Jobs::spot(uint64_t relayId,const std::array<double,3>& at,int64_t now){
         if(!r.finish&&r.stamped.size()==cps.size()&&inside(d.get("finish"),at)){r.finish=now;auto stamp=Value::object();stamp.set("id","finish");stamp.set("server_ms",now);r.stamps.push(stamp);}
     }
 }
-Value Jobs::snapshot() const {
-    std::lock_guard<std::mutex> g(lock_);auto out=Value::object();out.set("format",1);out.set("next_job",nextJob_);out.set("next_run",nextRun_);auto entries=Value::array();
+Value Jobs::snapshot(uint64_t* generation) const {
+    std::lock_guard<std::mutex> g(lock_);if(generation)*generation=dirty_.generation();auto out=Value::object();out.set("format",1);out.set("next_job",nextJob_);out.set("next_run",nextRun_);auto entries=Value::array();
     for(const auto& item:entries_){const auto& e=item.second;auto v=Value::object();v.set("id",e.id);v.set("account",e.account);v.set("name",e.name);v.set("removed",e.removed);if(e.removed)v.set("removed_by",e.removedBy);v.set("runs",e.runs);auto versions=Value::array(),likes=Value::array();
         for(const auto& x:e.versions){auto j=Value::object();j.set("job",x.doc.value);j.set("digest",x.doc.digest);j.set("when",x.when);j.set("signature",x.signature);versions.push(j);}for(const auto& a:e.likes)likes.push(a);
         v.set("versions",versions);v.set("likes",likes);entries.push(v);}

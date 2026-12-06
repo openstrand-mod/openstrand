@@ -998,8 +998,8 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
     note("unhandled "+name);
     return ok(Value::object());
 }
-json::Value World::snapshot() const {
-    std::lock_guard<std::mutex> g(lock_);
+json::Value World::snapshot(uint64_t* generation) const {
+    std::lock_guard<std::mutex> g(lock_);if(generation)*generation=dirty_.generation();
     Value out=Value::object();out.set("format",2);out.set("server_id",serverId_);out.set("next_object",int64_t(nextObject_));
     if(!name_.empty())out.set("name",name_);
     Value policy=Value::object();policy.set("preset",policy_.preset);

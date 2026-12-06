@@ -3,6 +3,7 @@
 // Game-free core: sign-in and one gateway call at a time on JSON values; `http.cpp` puts it on a socket. The
 // message shapes are the game's own (mod/game_offsets.md, "Online protocol"); nothing here talks to the publisher's
 // service or knows its keys. One World is one co-op group's shared world and is saved as one JSON document.
+#include "dirty.h"
 #include "fast_timers.h"
 #include "limits.h"
 #include "handover.h"
@@ -357,10 +358,11 @@ public:
     std::string owner() const {std::lock_guard<std::mutex> g(lock_);return owner_;}
     // One gateway call: `name` is the last path element ("createObject"), `body` the request body as received.
     Reply call(const std::string& token,const std::string& name,const std::string& body,int64_t nowSeconds);
-    json::Value snapshot() const;
+    json::Value snapshot(uint64_t* generation=nullptr) const;   // and the count of changes it holds
     void restore(const json::Value&);
-    bool dirty() const {std::lock_guard<std::mutex> g(lock_);return dirty_;}
-    void saved(){std::lock_guard<std::mutex> g(lock_);dirty_=false;}
+    bool dirty() const {std::lock_guard<std::mutex> g(lock_);return bool(dirty_);}
+    // The file holds the changes up to `generation` (the count snapshot() gave; by default all of them).
+    void saved(uint64_t generation=UINT64_MAX){std::lock_guard<std::mutex> g(lock_);dirty_.savedUpTo(generation);}
     // The size of the world file as last written (or refused for its size): from FullWorldFileBytes on, no new objects.
     void noteFileBytes(size_t bytes){std::lock_guard<std::mutex> g(lock_);full_=bytes>=FullWorldFileBytes;}
     bool full() const {std::lock_guard<std::mutex> g(lock_);return full_;}
@@ -493,7 +495,7 @@ private:
     std::map<std::string,std::string> tokens_;      // token -> player id
     std::map<std::string,Object> objects_;          // by object id
     std::vector<Like> likes_;                       // oldest first, at most MaxLikes
-    uint64_t nextObject_=1;bool dirty_=false,full_=false;
+    uint64_t nextObject_=1;Dirty dirty_;bool full_=false;
     std::string serverId_,epoch_;uint64_t changes_=0;
     std::string name_;std::map<std::string,std::string> linkNames_;   // this world's display name; server id -> link name
     std::string homeLocked(const std::string& server,const std::string& given) const;

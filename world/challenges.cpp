@@ -104,8 +104,8 @@ json::Value Challenges::list() const {
         list.push(v);}
     Value out=Value::object();out.set("format",1);out.set("challenges",list);return out;
 }
-json::Value Challenges::snapshot() const {
-    std::lock_guard<std::mutex> g(lock_);
+json::Value Challenges::snapshot(uint64_t* generation) const {
+    std::lock_guard<std::mutex> g(lock_);if(generation)*generation=dirty_.generation();
     Value out=Value::object();out.set("next",int64_t(next_));Value list=Value::array();
     for(auto& kv:entries_){const Entry& e=kv.second;
         Value v=Value::object();v.set("id",e.id);v.set("route",e.route);v.set("account",e.account);v.set("name",e.name);v.set("published",e.published);v.set("runs",e.runs);
