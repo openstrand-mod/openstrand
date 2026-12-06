@@ -1,0 +1,17 @@
+# Mutant guards in mod/ that `make test` does not run yet, found by mutant_audit.py. The file only shrinks: wire the
+# guard into a mutant list (or a fake-world family) and delete its line; the audit fails on a line that is now run.
+
+# Run by the common suite (common/Makefile), not by the mod's.
+MUTANT_DIAG_REPEAT
+
+# Compiled, run and SURVIVED (2026-12-07): the tests do not cover these guards. Each needs a test first.
+MUTANT_BTPROBE_ALL_SKIP
+MUTANT_BT_LOST_ECHO
+
+# Fake-world guards no test builds: each needs a fake-*.so rule and a case in its family.
+MOD_MUTANT_CASES_WIRE_NO_VETO
+MOD_MUTANT_NO_STALL_REPORT
+MOD_MUTANT_OTHERS_EVENT_BODIES
+MOD_MUTANT_OTHERS_EVENT_GEAR
+MUTANT_ENEMYANIM_NO_WRITE
+MUTANT_ENEMYHIT_CLAIM_FALLEN

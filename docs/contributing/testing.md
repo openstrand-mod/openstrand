@@ -145,6 +145,11 @@ make -C core test
 make -C redirect test all
 ```
 
+`make -C mod test` includes `mutant-audit` (`mod/mutant_audit.py`): every `MUTANT_*` guard in the mod's sources must be run by
+`make -n -B test` (a name after `&& echo` in a recipe is an echo argument and does not count), and every mutant a
+Makefile names must be reachable from it. A guard that is not run yet is listed in `mod/mutant_audit_known.txt`; the file
+only shrinks (a listed guard that now runs fails the audit). `test_mutant_audit.py` shows the audit catches an unlisted guard.
+
 The MinGW **posix** compiler variant is required for std::thread/std::mutex:
 `x86_64-w64-mingw32-g++-posix`. The system default win32-thread compiler does not
 provide these C++17 types. No compiler or package is installed by these commands.
