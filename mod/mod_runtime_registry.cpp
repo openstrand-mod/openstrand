@@ -410,6 +410,7 @@ namespace mod_runtime {
         if(!config.groupEnemyPositions)takeSteerNews(now);   // otherwise tickGroupEnemyPositions takes them
         std::optional<mod::bossstate::Snapshot> snap;
 #ifndef MOD_FAKE_NETWORK
+        if(!trapSteerByOwner.empty())   // only the traps' members use it: world MULEs alone need no actor walk
         try{snap=mod::bossstate::read(*sampler,anchorNow().entity);}catch(const std::exception& e){noteLimited("bossstate-read",30000,std::string("BOSSSTATE read failed (the actors are not seen this tick): ")+e.what());}
 #endif
         std::vector<ts::Member> mine;std::set<uint64_t> authKeys;std::vector<mod::authority::Sam> sams;bool samsRead=false;
@@ -464,7 +465,7 @@ namespace mod_runtime {
         namespace mt=mod::multitarget;
         auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
         const uint64_t e=mt::actorEntity(*sampler,actor);if(!e||!animatorVtable)return false;
-        if(b.actor==actor&&b.entity==e&&b.manager&&animStillBound(b))return true;   // the parts are the game's: kept only while they check
+        if(b.actor==actor&&b.entity==e&&b.manager&&animStillBound(b)){b.checkedAt=mod::nowMs();return true;}   // the parts are the game's: kept only while they check
         b=AnimBind{};b.actor=actor;b.entity=e;
         uint32_t components=0;uint64_t list=0;
         if(!sampler->read(e+0x90,&components,4)||components>4096||!q(e+0x98,list))return false;
@@ -475,7 +476,8 @@ namespace mod_runtime {
         for(uint32_t i=0;i<n;++i){uint64_t nm=0;char t[48]{};if(q(slots+48ull*i,nm)&&sampler->read(nm,t,sizeof t-1))names[i]=t;
             b.skip[i]=names[i]=="Teleported"||(names[i]=="Distance_To_Camera"&&!animCameraCopied);}   // each game's own teleports (and camera, unless `enemyanim camera on`)
         b.layout=mod::enemyanim::layoutHash(names);b.records=n;
-        b.aimBody=animAimBody(actor);
+        b.aimBody=animAimBody(actor);if(b.aimBody)q(b.aimBody-0x10,b.aimHead);   // its first word, for the frame's check
+        b.checkedAt=mod::nowMs();
         for(uint32_t i=0;i<components&&!b.weapon;++i){uint64_t c=0,v=0;if(q(list+8*i,c)&&q(c,v)&&v==sampler->base+0x3dba588)b.weapon=c;}
         return true;}
     uint64_t Runtime::animAimBody(uint64_t actor){
@@ -488,6 +490,15 @@ namespace mod_runtime {
         if(!sampler||!animatorVtable||!b.actor)return false;
         return ea::stillBound(*sampler,ea::Bound{b.actor,b.entity,b.manager,b.aimBody,b.weapon},mod::multitarget::actorEntity(*sampler,b.actor),animAimBody(b.actor),
             ea::Parts{animatorVtable,sampler->base+0x3dba588});}
+    // The frame's check (P1): a handful of reads per binding; the full walk only every FullCheckMs (and at each tick's bind).
+    bool Runtime::animFrameBound(AnimBind& b,uint64_t now){
+        namespace ea=mod::enemyanim;
+        if(!sampler||!animatorVtable||!b.actor)return false;
+        if(!ea::quickBound(*sampler,ea::Bound{b.actor,b.entity,b.manager,b.aimBody,b.weapon,b.aimHead},mod::multitarget::actorEntity(*sampler,b.actor),
+            ea::Parts{animatorVtable,sampler->base+0x3dba588}))return false;
+        if(!ea::fullDue(now,b.checkedAt))return true;
+        if(!animStillBound(b))return false;
+        b.checkedAt=now;return true;}
     void Runtime::animDrop(){poseDrop();animMine.clear();animPuppets.clear();animHeard.clear();animShots.clear();mod::animmsg::watch({});
         // The hits, conditions and what was heard of who can be fought belong to the world's copies as well. A new sender starts at a
         // new seq: a receiver still remembers the old ones for a minute.
@@ -1304,7 +1315,7 @@ namespace mod_runtime {
         // Everything below writes through pointers the tick bound: nothing while the tick has not seen them lately (a
         // world that went), and each binding is read again below before it is used.
         if(!ea::fresh(now,animTickedAt))return;
-        for(auto& [mk,m]:animMine)if(!animStillBound(m.b)){m.b=AnimBind{};++animRevoked;}
+        for(auto& [mk,m]:animMine)if(!animFrameBound(m.b,now)){m.b=AnimBind{};++animRevoked;}
         // A record (48 bytes): its type at +0xd (0 bool, 1 float, 2 vec3, 3 vec4), its value at +0x20 (16 bytes).
         std::vector<ea::Record> raw;std::vector<uint8_t> block;
         auto readRaw=[&](const AnimBind& b)->bool{uint64_t slots=0;uint32_t n=0;
@@ -1330,7 +1341,7 @@ namespace mod_runtime {
         using SetFloatFn=void(*)(uint64_t,int,float);using SetBoolFn=void(*)(uint64_t,int,bool);using SetVecFn=void(*)(uint64_t,int,const float*);
         auto setB=reinterpret_cast<SetBoolFn>(sampler->base+Setters[0]);auto setF=reinterpret_cast<SetFloatFn>(sampler->base+Setters[1]);
         auto setV3=reinterpret_cast<SetVecFn>(sampler->base+Setters[2]);auto setV4=reinterpret_cast<SetVecFn>(sampler->base+Setters[3]);
-        for(auto& [mk,p]:animPuppets){if(!animStillBound(p)){p=AnimBind{};++animRevoked;continue;}
+        for(auto& [mk,p]:animPuppets){if(!animFrameBound(p,now)){p=AnimBind{};++animRevoked;continue;}
             auto h=animHeard.find(mk);if(h==animHeard.end())continue;
             auto& H=h->second;if(now>H.at+AnimStaleMs){++animStale;continue;}
             if(H.s.layout!=p.layout||H.s.records!=p.records){++animMismatch;continue;}

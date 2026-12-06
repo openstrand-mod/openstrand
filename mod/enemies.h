@@ -13,7 +13,12 @@ namespace mod::enemies {
 constexpr uint8_t WireType=11;                       // the ordered event stream's type for a MULE going down
 // How a MULE is down (the game's defeat kinds, the argument of its defeat function); Up = standing.
 constexpr uint8_t Knocked=0,Fainted=1,Asleep=2,Dead=3,Up=255;
-struct Mule { uint64_t address=0; uint32_t id=0; std::array<uint8_t,16> uuid{}; uint32_t state=0,flags=0,lod=0; std::array<double,3> position{}; std::array<float,9> rotation{}; bool rides=false; };
+// `clone`: one of the mod's own MULEs (muleat.cpp: a locator UUID "openstra" + a serial counted in each game). Its
+// first 8 bytes, so its key(), are the same for every clone, and it is not the same MULE in another game: the
+// UUID-keyed features (Sync, the positions, worldmules) leave clones out; trap members share their state by the
+// trap's own keys (trapsteer, enemyhit).
+struct Mule { uint64_t address=0; uint32_t id=0; std::array<uint8_t,16> uuid{}; uint32_t state=0,flags=0,lod=0; std::array<double,3> position{}; std::array<float,9> rotation{}; bool rides=false,clone=false; };
+bool isClone(const std::array<uint8_t,16>& uuid);
 // A MULE that rides: its entity (the actor's pointer at +0x68, less 0x20) has a parent entity (+0x70), the truck.
 // Live 2026-11-16: the five MULEs of a truck patrol had one, the same in each game, and no other MULE had any; the
 // actor's teleport does not move such a MULE. `entityRef` = the actor's +0x68; false when it has no body.

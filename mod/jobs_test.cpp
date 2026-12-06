@@ -642,6 +642,24 @@ static void server(){
     {Reporter s("ab12cd34ef56",1,"00","race",0);auto a=s.next(0);s.answer(*a,{403,"{\"status\":\"403\",\"code\":403,\"message\":\"job above the server settings\"}"},0);CHECK(s.done()&&s.refused().find("403")!=std::string::npos);}
     {Reporter s("ab12cd34ef56",1,"00","race",0);auto a=s.next(0);s.answer(*a,{200,"{\"run\":\"run-2\"}"},0);s.end("finished",9000,"DJT1-X");a=s.next(5000);
      s.answer(*a,{403,"{\"status\":\"403\",\"code\":403,\"message\":\"the claimed time does not match the track\"}"},5000);CHECK(s.done()&&s.verdict()->verdict=="refused"&&text(*s.verdict()).find("claimed time")!=std::string::npos);}
+    // The server down or failing: a result is sent again after EventEveryMs, then twice as long, never in a storm; events a
+    // 5xx refused are kept and sent again; a 400 is final.
+    {Reporter s("ab12cd34ef56",1,"00","race",0);auto a=s.next(0);s.answer(*a,{200,"{\"run\":\"run-3\"}"},0);
+     for(uint16_t i=1;i<=3;++i){TeamEvent e;e.player=1;e.seq=i;e.kind=EventKind::Checkpoint;s.event(e,i*10);}
+     a=s.next(10);CHECK(a&&a->tag=="run-event");s.answer(*a,{503,"{\"error\":\"busy\"}"},10);CHECK(s.queued()==3&&s.sent()==0);
+     CHECK(!s.next(10+EventEveryMs-1));a=s.next(10+EventEveryMs);CHECK(a&&a->tag=="run-event");
+     s.answer(*a,{500,"{}"},2000);CHECK(s.queued()==3);CHECK(!s.next(2000+2*EventEveryMs-1));
+     a=s.next(2000+2*EventEveryMs);CHECK(a&&a->tag=="run-event");s.answer(*a,{200,"{}"},5000);CHECK(s.sent()==3&&s.queued()==0);
+     s.end("finished",9000,"DJT1-Y");a=s.next(6000);CHECK(a&&a->tag=="run-result");
+     s.answer(*a,{0,""},6000);CHECK(!s.done());
+     unsigned calls=0;for(uint64_t t=6000;t<6000+EventEveryMs;t+=10)if(auto b=s.next(t)){++calls;s.answer(*b,{0,""},t);}
+     CHECK(calls==0);
+     a=s.next(6000+EventEveryMs);CHECK(a&&a->tag=="run-result");s.answer(*a,{502,""},6000+EventEveryMs);CHECK(!s.done());
+     CHECK(!s.next(6000+3*EventEveryMs-1));a=s.next(6000+3*EventEveryMs);CHECK(a&&a->tag=="run-result");
+     s.answer(*a,{200,R"({"verdict":"track-only","place":2})"},9000);CHECK(s.done()&&s.verdict()&&s.verdict()->place==2);
+     CHECK(backoff(0)==0&&backoff(1)==EventEveryMs&&backoff(3)==4*EventEveryMs&&backoff(100)==BackoffMax*EventEveryMs);}
+    {Reporter s("ab12cd34ef56",1,"00","race",0);auto a=s.next(0);s.answer(*a,{200,"{\"run\":\"run-4\"}"},0);
+     TeamEvent e;e.player=1;e.seq=1;e.kind=EventKind::Checkpoint;s.event(e,10);a=s.next(10);s.answer(*a,{400,"{}"},10);CHECK(s.queued()==0&&s.sent()==0);}
     // The loaded run's reports, by the glue's serial: a new run at the same runner address is not the old one's report.
     {Job k=must(example());k.id="ab12cd34ef56";Runner run(k,1,Mode::Race);Out o;Sample q;q.ms=1000;q.at={0,10,0};run.feed(q,o);q.ms=2000;q.at={20,10,0};run.feed(q,o);
      CHECK(run.state()==State::Running);

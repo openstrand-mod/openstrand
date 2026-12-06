@@ -719,7 +719,8 @@ struct Runtime final:ds::Transport {
     // +0x540 an entity id: the gun's right-arm IK aims there, 0x2b543f0); the AI body's aim block (0x2ea13e0 writes it,
     // DSNpcIKAndAimComponent's upper body 0x2bc1c70 and look 0x2bc17e0 read it): +0x3e0..+0x427 targets and the look
     // point, +0x430/+0x434 the aim type, flags +0x488 (0x1 target, 0x2 second target, 0x4, 0x10 look).
-    struct AnimBind {uint64_t actor=0,entity=0,manager=0,aimBody=0,weapon=0;uint32_t layout=0,records=0;std::vector<bool> skip;};
+    // aimHead: the AI body's first word when bound; checkedAt: the last full check (enemyanim::stillBound), ms.
+    struct AnimBind {uint64_t actor=0,entity=0,manager=0,aimBody=0,weapon=0,aimHead=0,checkedAt=0;uint32_t layout=0,records=0;std::vector<bool> skip;};
     static constexpr uint64_t AimBlock=0x3e0,AimBlockBytes=0x48,AimType=0x430,AimFlags=0x488,WeaponTarget=0x510,WeaponTargetBytes=0x40,WeaponTargetId=0x540;
     static constexpr uint8_t AimFlagMask=0x17;
     enum AnimBlock : uint8_t {BlockAim=1,BlockAimType=2,BlockAimFlags=3,BlockWeapon=4,BlockShots=5,BlockEvents=6};   // BlockEvents: animmsg.h   // BlockShots: u8 aimed, u16 shots, float[4] aim
@@ -747,6 +748,7 @@ struct Runtime final:ds::Transport {
     uint64_t animWorld=0,animTickedAt=0,animRevoked=0;   // the porter the bindings were made in; when the tick last saw them; bindings found stale
     uint64_t animAimBody(uint64_t actor);        // the actor's AI body's aim block owner (body+0x10), 0 for none
     bool animStillBound(const AnimBind& b);      // its parts read again: the actor's entity, manager, weapon and AI body are the bound ones
+    bool animFrameBound(AnimBind& b,uint64_t now);   // each frame: enemyanim::quickBound, and animStillBound every FullCheckMs
     // The final pose (enemypose.h, posehook.h): the authority's awake copies' joints (the model's pose record after the
     // animation, the IK and the rest of the game's own changes) are streamed in what the ACT payload leaves, and a puppet's
     // pose handlers write them over what its own network made, on the game's animation workers (poseBoard). Off

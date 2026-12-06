@@ -57,21 +57,42 @@ private:
 };
 // One catcher of the running fight: its life in percent of its full life (the unit the game keeps, so it compares
 // across difficulties) and where that number lives (the catcher component's life, +0x13c).
-struct Catcher { uint64_t life=0; float percent=0; uint8_t type=0; };
+// `id`: the fight record's actor id (+0x20), this game's own (the ids differ between games): it stays while the catcher
+// lives, so it says which catcher is which from one look to the next. `key`: the same catcher in every game (catcherKey).
+struct Catcher { uint64_t life=0; float percent=0; uint8_t type=0; uint32_t id=0; uint64_t key=0; };
+// A catcher's identity across games: its territory's UUID (the record's +0x30 -> DSCatcherTerritoryLocator +0x8,
+// authored, the same in every game: live 2026-12-07) and its type, folded to 44 bits, then `nth`, the catchers of that
+// territory and type before it in record order. Below 2^52. A territory not read is all zero: then the type and `nth`.
+uint64_t catcherKey(const std::array<uint8_t,16>& territory,uint8_t type,uint8_t nth);
 // The running fight's catchers that have a body, in the manager's record order.
 std::vector<Catcher> readCatchers(const discovery::Sampler&,uint64_t base);
-// One health bar for both players' catchers: what a player takes off its own is taken off the partner's.
+// One health bar for both players' catchers: what a player takes off its own is taken off the partner's. Catchers
+// are matched by key, never by their place in the list: a record not read for one look moves nothing.
 class HealthSync {
 public:
-    struct Hurt { uint32_t ordinal=0; float percent=0; };
-    // The life each catcher lost since the last look (the first look of a fight learns).
+    struct Hurt { uint64_t key=0; float percent=0; };
+    // The life each catcher lost since the last look (a catcher seen for the first time learns; a look with no catcher
+    // forgets them all).
     std::vector<Hurt> observe(const std::vector<Catcher>&);
     // The partner's catcher lost life: the life to write to the local one, or nothing when it is not there or is
     // already going down. Never zero or less: the game only lets a catcher die on a hit of its own (Floor is left).
     std::optional<float> applied(const std::vector<Catcher>&,const Hurt&);
     static constexpr float Floor=0.05f,Least=0.01f;
 private:
-    std::vector<float> last_;
+    std::map<uint64_t,float> last_;
+};
+// The catcher with this key in the list, or none.
+std::optional<size_t> indexOf(const std::vector<Catcher>&,uint64_t key);
+// A fight's catchers at fixed places: each catcher (by its id) keeps the place it was first seen at, in record order,
+// while the fight runs. place() gives this look's list in that order; a catcher not read this look stays at its place
+// as a gap (life 0, its last percent). forget() when the fight is over.
+class Slots {
+public:
+    static constexpr size_t MaxSlots=32;
+    std::vector<Catcher> place(const std::vector<Catcher>&);
+    void forget(){slots_.clear();}
+private:
+    std::vector<Catcher> slots_;
 };
 std::function<void(const Catcher&,float percent)> nativeHurt(discovery::Sampler&);
 // Writes the gazer's life to zero; the game's own actor update does the rest (flag, record, the body's reaction).

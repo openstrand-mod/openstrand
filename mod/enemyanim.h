@@ -30,12 +30,20 @@ namespace mod::enemyanim {
 // What a copy's binding keeps between ticks: the actor, its entity, the entity's animation manager, its AI's body (the
 // aim block's owner, 0 for none) and the weapon component (0 for none). All of them are the game's, and the game frees
 // them with the world (a load, a private room, a battlefield) or replaces them with the actor.
-struct Bound { uint64_t actor=0,entity=0,manager=0,aimBody=0,weapon=0; };
+// aimHead: the word at the AI body's start (aimBody-0x10, its vtable) when bound, for the per-frame check.
+struct Bound { uint64_t actor=0,entity=0,manager=0,aimBody=0,weapon=0,aimHead=0; };
 struct Parts { uint64_t animator=0,weapon=0; };   // the vtables of the animation manager and of the weapon component
 // Whether the binding still names live parts of the actor now: `entityNow` is the actor's entity read again, `aimBodyNow`
 // its AI's body read again (both 0 when it has none); the manager and the weapon must still be components of that
 // entity with their vtables (a manager's owner is the entity). Nothing is written through a binding that fails this.
 bool stillBound(const discovery::Sampler&,const Bound& kept,uint64_t entityNow,uint64_t aimBodyNow,const Parts&);
+// The per-frame check, a handful of reads: the actor's entity is still `entityNow`, the manager's vtable and owner and the
+// weapon's vtable are still theirs, and the AI body still starts with `aimHead`. What it does not read (the entity's
+// component list, the AI body found again through the goal table: hundreds of reads) stillBound does, at each tick's
+// bind and in the frame at least every FullCheckMs (fullDue).
+bool quickBound(const discovery::Sampler&,const Bound& kept,uint64_t entityNow,const Parts&);
+constexpr uint64_t FullCheckMs=500;
+bool fullDue(uint64_t now,uint64_t checkedAt);   // never checked, FullCheckMs past, or a clock that went back
 // The bindings are made by the tick; a frame may write through them only while the tick has seen them this recently.
 constexpr uint64_t BindMaxAgeMs=500;
 inline bool fresh(uint64_t now,uint64_t tickedAt){

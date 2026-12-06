@@ -107,6 +107,12 @@ bool FightSync::wanted(const Fights& f,uint32_t what,double distance){
 #endif
     return false;
 }
+uint64_t catcherKey(const std::array<uint8_t,16>& territory,uint8_t type,uint8_t nth){
+    uint64_t h=0xcbf29ce484222325ULL;
+    for(uint8_t b:territory){h^=b;h*=0x100000001b3ULL;}
+    h^=type;h*=0x100000001b3ULL;h^=h>>44;
+    return (h&((uint64_t(1)<<44)-1))<<8|nth;
+}
 std::vector<Catcher> readCatchers(const discovery::Sampler& s,uint64_t base){
     std::vector<Catcher> out;uint64_t manager=0,records=0;int32_t n=0;
     if(!s.read(base+0x7bee060,&manager,8)||!manager||!s.read(manager+0x88,&n,4)||!s.read(manager+0x90,&records,8)||!records||n<=0||n>64)return out;
@@ -121,27 +127,59 @@ std::vector<Catcher> readCatchers(const discovery::Sampler& s,uint64_t base){
             if(!part||!s.read(part,&vtable,8)||vtable!=base+0x3daf340)continue;          // the catcher's base component
             if(!s.read(part+0x48,&entity,8)||entity!=weak-0x20||!s.read(part+0x58,&owner,4)||owner!=id||!s.read(part+0x138,life,8))break;
             if(!(life[0]>0)||!(life[1]>=0)||life[1]>life[0])break;
-            Catcher c;c.life=part+0x13c;c.percent=life[1]/life[0]*100.f;c.type=r[0x28];out.push_back(c);break;
+            Catcher c;c.life=part+0x13c;c.percent=life[1]/life[0]*100.f;c.type=r[0x28];c.id=id;
+            // The territory (record +0x30, the game tests it for null before it reads it): its UUID is the key's.
+            std::array<uint8_t,16> territory{};uint64_t t=0;std::memcpy(&t,r+0x30,8);
+            if(t<0x10000||!s.read(t+0x8,territory.data(),16))territory={};
+            uint8_t nth=0;for(auto& o:out)if(o.type==c.type&&o.key>>8==catcherKey(territory,c.type,0)>>8)++nth;
+            c.key=catcherKey(territory,c.type,nth);out.push_back(c);break;
         }
     }
     return out;
 }
+std::optional<size_t> indexOf(const std::vector<Catcher>& catchers,uint64_t key){
+    for(size_t i=0;i<catchers.size();++i)if(catchers[i].key==key)return i;
+    return std::nullopt;
+}
+std::vector<Catcher> Slots::place(const std::vector<Catcher>& catchers){
+    for(auto& s:slots_)s.life=0;                                     // a gap until it is read at this look
+    for(auto& c:catchers){
+        bool found=false;
+#ifndef MUTANT_BT_SLOTS
+        for(auto& s:slots_)if(s.id==c.id){s=c;found=true;break;}
+#else
+        for(auto& s:slots_)if(!s.life){s=c;found=true;break;}      // the mutant: the first free place, as by list position
+#endif
+        if(found)continue;
+        if(slots_.size()<MaxSlots){slots_.push_back(c);continue;}
+        for(auto& s:slots_)if(!s.life){s=c;break;}                  // full (catchers come and go in one long fight): a gap's place
+    }
+    return slots_;
+}
 std::vector<HealthSync::Hurt> HealthSync::observe(const std::vector<Catcher>& catchers){
     std::vector<Hurt> out;
-    if(catchers.size()!=last_.size()){last_.clear();for(auto& c:catchers)last_.push_back(c.percent);return out;}   // another fight, or one more catcher: learn
-    for(size_t i=0;i<catchers.size();++i){
-#ifndef MUTANT_BT_HEAL
-        if(catchers[i].percent<last_[i]-Least)out.push_back({uint32_t(i),last_[i]-catchers[i].percent});
+    if(catchers.empty()){last_.clear();return out;}                   // no fight (or nothing read): the next one learns
+    for(auto& c:catchers){
+#ifndef MUTANT_BT_ORDINAL
+        const uint64_t k=c.key;
 #else
-        if(catchers[i].percent!=last_[i])out.push_back({uint32_t(i),last_[i]-catchers[i].percent});
+        const uint64_t k=uint64_t(&c-catchers.data());               // the mutant: the place in the list, as before
 #endif
-        last_[i]=catchers[i].percent;
+        auto was=last_.find(k);
+        if(was==last_.end()){last_[k]=c.percent;continue;}            // seen for the first time: learn
+#ifndef MUTANT_BT_HEAL
+        if(c.percent<was->second-Least)out.push_back({c.key,was->second-c.percent});
+#else
+        if(c.percent!=was->second)out.push_back({c.key,was->second-c.percent});
+#endif
+        was->second=c.percent;
     }
     return out;
 }
 std::optional<float> HealthSync::applied(const std::vector<Catcher>& catchers,const Hurt& h){
-    if(h.ordinal>=catchers.size()||catchers.size()!=last_.size()||!(h.percent>0)||h.percent>100)return std::nullopt;
-    float now=catchers[h.ordinal].percent;
+    const auto i=indexOf(catchers,h.key);
+    if(!i||!last_.count(h.key)||!(h.percent>0)||h.percent>100)return std::nullopt;
+    float now=catchers[*i].percent;
 #ifndef MUTANT_BT_KILL
     if(now<=Floor)return std::nullopt;
     float next=now-h.percent<Floor?Floor:now-h.percent;
@@ -149,7 +187,7 @@ std::optional<float> HealthSync::applied(const std::vector<Catcher>& catchers,co
     float next=now-h.percent;
 #endif
 #ifndef MUTANT_BT_HURT_ECHO
-    last_[h.ordinal]=next;                                             // taken off for the partner: not news
+    last_[h.key]=next;                                                 // taken off for the partner: not news
 #endif
     return next;
 }

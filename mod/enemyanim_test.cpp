@@ -211,6 +211,18 @@ void binding(){
     {auto saved=mem;put(list+16,other);CHECK(!stillBound(s,kept,entity,Base+0x600,parts));mem=saved;}          // the weapon left the entity
     {auto saved=mem;put32(entity+0x90,9999);CHECK(!stillBound(s,kept,entity,Base+0x600,parts));mem=saved;}
     CHECK(!stillBound(s,Bound{kept.actor,Base+0xfffff0,manager,0,0},Base+0xfffff0,0,parts));                  // unreadable
+    // The per-frame check: the same verdicts on the parts' own words, without the component list (a few reads).
+    {const uint64_t body=Base+0x600-0x10;put(body,Image+0x5555);Bound q=kept;q.aimHead=Image+0x5555;
+     s.reads=0;CHECK(quickBound(s,q,entity,parts));CHECK(s.reads<=6);
+     CHECK(quickBound(s,Bound{kept.actor,entity,manager,0,0,0},entity,parts));
+     CHECK(!quickBound(s,q,entity+0x1000,parts)&&!quickBound(s,q,0,parts));
+     {auto saved=mem;put(manager,Image+0x4321);CHECK(!quickBound(s,q,entity,parts));mem=saved;}
+     {auto saved=mem;put(manager+0x48,other);CHECK(!quickBound(s,q,entity,parts));mem=saved;}
+     {auto saved=mem;put(weapon,Image+0x4321);CHECK(!quickBound(s,q,entity,parts));mem=saved;}
+     {auto saved=mem;put(body,Image+0x6666);CHECK(!quickBound(s,q,entity,parts));mem=saved;}          // the AI body is something else now
+     s.reads=0;stillBound(s,kept,entity,Base+0x600,parts);CHECK(s.reads>6);}
+    // The full check in the frame: at once when never made, again every FullCheckMs, and when the clock went back.
+    CHECK(fullDue(1000,0)&&!fullDue(1000,1000)&&!fullDue(999+FullCheckMs,1000)&&fullDue(1000+FullCheckMs,1000)&&fullDue(900,1000));
     // The frame's age rule: a tick that never ran, one from the future, or an old one allows nothing.
     CHECK(fresh(1000,1000)&&fresh(1000+BindMaxAgeMs,1000)&&!fresh(1001+BindMaxAgeMs,1000)&&!fresh(1000,0)&&!fresh(999,1000));
 }

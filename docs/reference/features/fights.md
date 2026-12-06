@@ -32,7 +32,8 @@ games run their own fight and either one's news applies in the other's. With vis
     server offers it to the players of the same build within 300 m; a visitor who joins starts a fight in his own game
     with the catcher command (0) to show it: the shown copy
 - Two players (`bts.h`): One health bar: each game sends the percent its catcher lost; the other takes it off
-  (`CatcherHurt`, never below the floor)
+  (`CatcherHurt`, never below the floor). The catcher is named by its territory's UUID and its type, which are the
+  same in both games
   - Owner and visitors (`fights.h`): The owner sends each catcher's life (absolute, four times a second); a visitor
     takes his copy down to it, never up and never below the floor. A visitor sends the damage his own hits did, counted
     from the start of his visit; the owner takes off what is new, never below the floor. Nothing is counted twice: what
@@ -145,7 +146,9 @@ observations:
   run; his cleared spheres stayed 0 (the owner's went to 1). Other episodes and a visitor inside a cleared sphere are
   still not looked at;
 - which catcher the visitor's game brings (its type, `+0x28`) and whether it matches the owner's (the life is shared by
-  ordinal, in the manager's record order; a fight with several catchers, or of different types, is not checked);
+  place: each game keeps each of its catchers, by record id, at the place it was first seen at in the manager's record
+  order, and a catcher not read at one look leaves a gap rather than moving the others; a fight with several catchers,
+  or of different types, is not checked);
 - the place: the owner's fight is placed where its porter stood when it started, and offered within 300 m of that
   (in the relay's axes); whether a fight's tar area moves away from that point is unknown;
 - whether a cleared sphere left by the cleared command in a visitor's world (saved, a countdown from 300) matters to

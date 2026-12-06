@@ -65,6 +65,16 @@ int main(){
             CHECK(refusal(c,{Quad,0},{titan,whale}).find("no catcher unit")!=std::string::npos);
             const std::string t=text(c);CHECK(t.find("fight #1 id 0xe001 whale active")!=std::string::npos&&t.find("owner #0")!=std::string::npos);
         }
+        {   // One odd catcher unit (no resource, a pool of zero or over MaxPool) is left out; the fights and the other units stay.
+            World w;const uint64_t titan=w.territory(Titan,1),quad=w.territory(Quad,4);auto s=w.sampler();
+            w.fight(titan,Titan);w.liveActor(titan,0);
+            w.put(quad+0x3000+UnitResource,uint64_t(0));
+            auto c=read(s);CHECK(c.known&&c.active()==1&&c.units.size()==1&&c.units[0].type==Titan&&c.oddUnits==1);
+            CHECK(text(c).find("catcher units not readable 1")!=std::string::npos);
+            CHECK(refusal(c,{Quad,quad},{titan}).find("no catcher unit")!=std::string::npos);   // its kind is still refused
+            w.put(quad+0x3000+UnitResource,quad+0x1000);w.put(quad+0x3000+UnitPool,uint32_t(MaxPool+1));c=read(s);
+            CHECK(c.known&&c.units.size()==1&&c.oddUnits==1);
+        }
         {   // The first fight ended while a later one runs: C+0xc0 owned by nobody; an ended record blocks until removed.
             World w;const uint64_t a=w.territory(Quad,4),b=w.territory(Octopus,4);auto s=w.sampler();
             w.fight(a,Quad);w.fight(b,Octopus);w.end(0);auto c=read(s);

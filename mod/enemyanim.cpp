@@ -195,6 +195,23 @@ bool component(const discovery::Sampler& s,uint64_t entity,uint64_t part){
     return false;
 }
 }
+bool quickBound(const discovery::Sampler& s,const Bound& k,uint64_t entityNow,const Parts& p){
+    uint64_t v=0,owner=0;
+    if(!k.actor||!entityNow||k.entity!=entityNow)return false;
+    if(!k.manager||!word(s,k.manager,v)||v!=p.animator||!word(s,k.manager+0x48,owner)||owner!=k.entity)return false;
+    if(k.weapon&&(!word(s,k.weapon,v)||v!=p.weapon))return false;
+#ifndef MUTANT_ENEMYANIM_QUICK_AIM
+    if(k.aimBody&&(!word(s,k.aimBody-0x10,v)||v!=k.aimHead))return false;
+#endif
+    return true;
+}
+bool fullDue(uint64_t now,uint64_t checkedAt){
+#ifndef MUTANT_ENEMYANIM_FULL_NEVER
+    return !checkedAt||now<checkedAt||now>=checkedAt+FullCheckMs;
+#else
+    (void)now;return !checkedAt;
+#endif
+}
 bool stillBound(const discovery::Sampler& s,const Bound& k,uint64_t entityNow,uint64_t aimBodyNow,const Parts& p){
     uint64_t v=0,owner=0;
 #ifndef MUTANT_ENEMYANIM_STALE_ENTITY

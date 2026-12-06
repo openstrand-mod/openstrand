@@ -1263,15 +1263,16 @@ namespace mod_runtime {
         auto catchers=fights.active>0?mod::bts::readCatchers(*sampler,sampler->base):std::vector<mod::bts::Catcher>{};
         for(auto& h:healthSync.observe(catchers)){
             if(!send||visiting)continue;
-            ds::CargoEvent e;e.type=mod::bts::WireType;e.item=mod::bts::CatcherHurt;e.ref=h.ordinal;e.position={double(h.percent),0,0};core->queueCargo(e);++btSent;
-            std::ostringstream o;o<<"BT catcher "<<h.ordinal<<" lost "<<h.percent<<" % here -> partner\n";note(o.str().c_str());
+            ds::CargoEvent e;e.type=mod::bts::WireType;e.item=mod::bts::CatcherHurt;e.ref=h.key;e.position={double(h.percent),0,0};core->queueCargo(e);++btSent;
+            std::ostringstream o;o<<"BT catcher "<<std::hex<<h.key<<std::dec<<" lost "<<h.percent<<" % here -> partner\n";note(o.str().c_str());
         }
         for(auto& e:btIn){
             if(visiting&&e.item!=mod::bts::GazerDead)continue;
             if(e.item==mod::bts::CatcherHurt){
-                mod::bts::HealthSync::Hurt h{uint32_t(e.ref),float(e.position[0])};
-                if(auto next=healthSync.applied(catchers,h)){btHurt(catchers[h.ordinal],*next);catchers[h.ordinal].percent=*next;++btApplied;
-                    std::ostringstream o;o<<"BT partner took "<<h.percent<<" % off catcher "<<h.ordinal<<": now "<<*next<<" % here\n";note(o.str().c_str());}
+                mod::bts::HealthSync::Hurt h{e.ref,float(e.position[0])};
+                const auto i=mod::bts::indexOf(catchers,h.key);
+                if(auto next=i?healthSync.applied(catchers,h):std::nullopt){btHurt(catchers[*i],*next);catchers[*i].percent=*next;++btApplied;
+                    std::ostringstream o;o<<"BT partner took "<<h.percent<<" % off catcher "<<std::hex<<h.key<<std::dec<<": now "<<*next<<" % here\n";note(o.str().c_str());}
                 continue;
             }
             if(e.item==mod::bts::GazerDead){
@@ -1426,7 +1427,7 @@ namespace mod_runtime {
         // a MULE the partner reported down that still stands a second later is made to faint, which the game takes.
         for(auto it=enemyRetry.begin();it!=enemyRetry.end();){
             if(now-it->second<1000){++it;continue;}
-            for(auto& m:mules)if(mod::enemies::key(m.uuid)==it->first&&mod::enemies::condition(m.state,m.flags)==mod::enemies::Up&&m.state!=5){
+            for(auto& m:mules)if(!m.clone&&mod::enemies::key(m.uuid)==it->first&&mod::enemies::condition(m.state,m.flags)==mod::enemies::Up&&m.state!=5){
                 enemyDefeat(m.address,mod::enemies::Fainted);note("ENEMY the partner's MULE still stood here: made to faint instead\n");}
             it=enemyRetry.erase(it);
         }

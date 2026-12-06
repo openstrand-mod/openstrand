@@ -20,6 +20,11 @@ static ds::EnemyPose pose(uint8_t n,double x,double y,uint8_t flags=HasBody,doub
 static double dist(const std::array<double,3>& a,const std::array<double,3>& b){double d=0;for(size_t k=0;k<3;++k)d+=(a[k]-b[k])*(a[k]-b[k]);return std::sqrt(d);}
 static void units(){
     const std::array<double,3> porter{0,0,50},away{1000,1000,50};
+    // The mod's clones (muleat.cpp: "openstra" + a serial in bytes 8-15) all share one key: the host says none of them,
+    // so the nearest clone's pose is never applied to every clone in the other game.
+    { Sampler s;std::vector<Mule> v;for(uint8_t i=1;i<=3;++i){Mule m=mule(i,double(i)*3,0);std::memcpy(m.uuid.data(),"openstra",8);m.uuid[9]=0;m.uuid[8]=i;m.clone=true;v.push_back(m);}
+      v.push_back(mule(9,20,0));
+      auto e=s.select(v,porter,std::nullopt,1000);CHECK(e.count==1&&e.poses[0].key==keyOf(9)); }
     CHECK(std::fabs(heading(upright(1.25))-1.25)<1e-6&&std::fabs(heading(upright(-3.0))+3.0)<1e-6);
     { std::array<float,9> bad{};bad[0]=std::nanf("");CHECK(heading(bad)==0); }
     // Host: standing MULEs within range of either player, the nearest twelve, keys increasing, the body flag.
@@ -95,6 +100,8 @@ static void units(){
       { Corrector c;CHECK(apart(c,mule(5,30,0),&h).empty()); }
       { Corrector c;CHECK(apart(c,mule(6,30,0),&h).empty()); }
       { Corrector c;auto nan=shown({pose(1,20,0)});nan.enemies.poses[0].position[1]=std::nan("");CHECK(apart(c,mule(1,30,0),&nan).empty()); }
+      // A clone of the mod's (enemies::Mule::clone; all clones share one key): never moved by a pose of that key.
+      { Corrector c;Mule m=mule(1,30,0);m.clone=true;CHECK(apart(c,m,&h).empty()); }
       // A pull never steps into the porter's reach either.
       { Corrector c;auto t=shown({pose(1,1.6,0)});Mule m=mule(1,1.9,0);CHECK(c.decide({m},&t,{0,3.2,50},1000).empty()); } }
     // This side's own move is not speed: after a teleport of 30 m the MULE is still corrected.

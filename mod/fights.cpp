@@ -60,8 +60,15 @@ Fights::Fights(Settings s,Api a,std::function<void(const std::string&)> log):set
 void Fights::tick(const Local& l,bc::Client& client,uint64_t now){
     bool readable=l.fights.readable,active=readable&&l.fights.active>0;
     rose_=primed_&&readable&&active&&!active_;fell_=primed_&&readable&&!active&&active_;won_=primed_&&readable&&l.fights.cleared>cleared_;
+    // Each catcher at a fixed place while the fight runs (bts::Slots): one not read at a look is a gap (life 0, its last
+    // percent), so no other catcher takes its place in the lives, the damage or the writes.
+#ifndef MUTANT_FIGHT_SLOTS
+    if(active)catchers_=slots_.place(l.catchers);
+    else{catchers_.clear();if(readable)slots_.forget();}
+#else
     catchers_=active?l.catchers:std::vector<bts::Catcher>{};
-    auto lives=[&]{std::vector<std::pair<uint64_t,float>> v;for(auto& c:catchers_)v.push_back({c.life,c.percent});return v;};
+#endif
+    auto lives=[&]{std::vector<std::pair<uint64_t,float>> v;for(auto& c:catchers_)if(c.life)v.push_back({c.life,c.percent});return v;};
     damage_.observe(l.boss?std::vector<std::pair<uint64_t,float>>{}:lives(),true);
     client.setFightTakeover(settings_.handoff&&role_==Role::Visitor&&copy_&&active&&l.available&&!l.dead&&!l.boss);
     // Capture this porter's hits before an incoming state changes the copy and its observation baseline.
@@ -134,6 +141,7 @@ void Fights::report(const bc::FightNews& n,const Local& l){
     ++counters_.reportsTaken;auto& v=visitors_[r->token?r->token:n.source];
     for(size_t i=0;i<r->damage.size();++i){
         if(v.damage.size()<=i)v.damage.resize(i+1,0.f);
+        if(i<catchers_.size()&&!catchers_[i].life)continue;   // not read at this look: taken when it is (the report counts it again)
 #ifndef MUTANT_FIGHT_DOUBLE
         float due=r->damage[i]-v.damage[i];
 #else
@@ -232,6 +240,7 @@ void Fights::transfer(const bc::Transfer& t,const Local& l,bc::Client& client,ui
 #endif
         nextFight_=std::max(nextFight_,fight_);phase_=snapshot->phase;claimed_=false;
         for(size_t i=0;i<snapshot->lives.size()&&i<catchers_.size();++i){
+            if(!catchers_[i].life)continue;
             float want=std::max(snapshot->lives[i],Floor);
             api_.hurt(catchers_[i],want);catchers_[i].percent=want;++counters_.writes;}
         // This successor's own uncommitted hits count too, once.
@@ -256,6 +265,7 @@ void Fights::applyState(const State& s,const Local& l,bc::Client& client,uint64_
         // porter's damage.
         if(last_.empty())last_.assign(catchers_.size(),100.f);
         for(size_t i=0;i<s.lives.size()&&i<catchers_.size();++i){
+            if(!catchers_[i].life)continue;                              // not read at this look
 #ifndef MUTANT_FIGHT_KILL
             float want=std::max(s.lives[i],Floor);
 #else
@@ -344,7 +354,7 @@ void Sandbox::kill(uint64_t key){auto it=gazers_.find(key);if(it!=gazers_.end())
 float Sandbox::life(uint64_t key) const {auto it=gazers_.find(key);return it==gazers_.end()?-1.f:it->second;}
 Local Sandbox::local(const std::array<double,3>& at,bool available) const {
     Local l;l.fights.readable=true;l.fights.active=active_?1:0;l.fights.cleared=cleared_;
-    for(size_t i=0;i<lives_.size();++i){bts::Catcher c;c.life=0x1000+i;c.percent=lives_[i];l.catchers.push_back(c);}
+    for(size_t i=0;i<lives_.size();++i){if(i==unread)continue;bts::Catcher c;c.life=0x1000+i;c.id=uint32_t(i+1);c.percent=lives_[i];l.catchers.push_back(c);}
     for(auto& [k,life]:gazers_){bts::Gazer g;g.address=0x100000+k;std::memcpy(g.uuid.data(),&k,8);g.life=life;l.gazers.push_back(g);}
     l.available=available;l.at=at;l.dead=dead;l.caught=caught;l.boss=boss;return l;}
 Api Sandbox::api(){

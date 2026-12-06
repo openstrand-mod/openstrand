@@ -18,6 +18,13 @@ uint8_t condition(uint32_t state,uint32_t flags){
 uint64_t key(const std::array<uint8_t,16>& uuid){
     uint64_t v=0;std::memcpy(&v,uuid.data(),8);return v&((uint64_t(1)<<52)-1);
 }
+bool isClone(const std::array<uint8_t,16>& uuid){
+#ifndef MUTANT_ENEMY_CLONE_FLAG
+    return std::memcmp(uuid.data(),"openstra",8)==0;
+#else
+    (void)uuid;return false;
+#endif
+}
 bool rides(const discovery::Sampler& s,uint64_t entityRef){
     uint64_t parent=0;
     if(entityRef<0x10000||(entityRef&7)||!s.read(entityRef-0x20+0x70,&parent,8))return false;
@@ -50,7 +57,7 @@ std::vector<Mule> readMules(const discovery::Sampler& s,uint64_t base){
             { uint64_t ref=0;std::memcpy(&ref,block.data()+0x68,8);m.rides=m.lod==2&&rides(s,ref); }
             auto known=uuids.find(locator);
             if(known==uuids.end()){std::array<uint8_t,16> u{};if(!s.read(locator+8,u.data(),16))continue;known=uuids.emplace(locator,u).first;}
-            m.uuid=known->second;out.push_back(m);
+            m.uuid=known->second;m.clone=isClone(m.uuid);out.push_back(m);
         }
     }
     return out;
@@ -99,9 +106,20 @@ const Camp* CampSync::wanted(const std::vector<Camp>& camps,uint64_t k) const {
     }
     return nullptr;
 }
+namespace {
+// A clone of the mod's: every clone has the same key (isClone), so a down is not shared by it.
+bool unshared(const Mule& m){
+#ifndef MUTANT_ENEMY_CLONES
+    return m.clone;
+#else
+    (void)m;return false;
+#endif
+}
+}
 std::vector<Down> Sync::observe(const std::vector<Mule>& mules){
     std::vector<Down> out;std::map<uint64_t,uint8_t> next;
     for(auto& m:mules){
+        if(unshared(m))continue;
         uint64_t k=key(m.uuid);uint8_t now=condition(m.state,m.flags);next[k]=now;
         auto old=seen_.find(k);
         auto mark=applied_.find(k);
@@ -129,6 +147,7 @@ std::vector<Down> Sync::observe(const std::vector<Mule>& mules){
 std::vector<Down> Sync::everything(const std::vector<Mule>& mules){
     std::vector<Down> out;
     for(auto& m:mules){
+        if(unshared(m))continue;
         uint8_t now=condition(m.state,m.flags);
 #ifndef MUTANT_ENEMY_ALL_UP
         if(now==Up)continue;
@@ -138,7 +157,7 @@ std::vector<Down> Sync::everything(const std::vector<Mule>& mules){
     return out;
 }
 const Mule* Sync::wanted(const std::vector<Mule>& mules,const Down& d) const {
-    for(auto& m:mules)if(key(m.uuid)==d.key){
+    for(auto& m:mules)if(!unshared(m)&&key(m.uuid)==d.key){
 #ifndef MUTANT_ENEMY_TWICE
         if(condition(m.state,m.flags)!=Up)return nullptr;
 #endif
