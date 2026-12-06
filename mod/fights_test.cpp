@@ -315,8 +315,18 @@ static void areas(){
     CHECK(o.fights->role()==fights::Role::Owner&&same.fights->role()==fights::Role::Visitor&&same.game.active());
     CHECK(other.fights->role()==fights::Role::None&&!other.game.active());
 }
+// The owner's first catcher is not read for a while (its record, at one look after another): it keeps its place, so
+// the visitor's copy is not taken down to the second catcher's life and the visitor's damage waits for the first.
+static void unreadCatcher(){
+    Sim s;auto& o=s.add(1,{0,0,0},true,false);auto& a=s.add(2,{5,0,0},false,true);
+    s.run(1500);o.game.start(2);s.run(1500);CHECK(a.fights->joined());
+    o.game.hit(1,70);s.run(1000);CHECK(near(life(a),100));
+    o.game.unread=0;s.run(1000);CHECK(near(life(a),100));
+    s.hit(a,10);s.run(1000);CHECK(o.game.lives().size()==2&&near(o.game.lives()[0],100)&&near(o.game.lives()[1],30));
+    o.game.unread=SIZE_MAX;s.run(1500);CHECK(near(o.game.lives()[0],90)&&near(o.game.lives()[1],30)&&near(life(a),90));
+}
 int main(){
-    areas();lostVisit();manyHandoffs();successorIdReuse();pendingHitBeforeState();formats();ten();ownerLeaves();ownFirst();floor();rejoin();boss();
+    unreadCatcher();areas();lostVisit();manyHandoffs();successorIdReuse();pendingHitBeforeState();formats();ten();ownerLeaves();ownFirst();floor();rejoin();boss();
     if(failures)return 1;
     std::puts("fights ok");return 0;
 }

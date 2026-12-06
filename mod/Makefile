@@ -848,6 +848,13 @@ pickuptarget-test: build/pickuptarget-test
 build/bts-test: bts_test.cpp bts.cpp bts.h discovery.cpp | build
 	$(CXX) $(FLAGS) bts_test.cpp bts.cpp discovery.cpp -o $@
 
+# Shared BTs (bts.h): gazers, fights, catchers matched by key and kept at fixed places.
+BTS_MUTANTS = BT_UNSEEN BT_ECHO BT_DYNAMIC BT_MASS BT_ALL_ALIVE BT_LOST_ECHO BT_CLEARED_ANY BT_FAR BT_END_IDLE BT_HEAL BT_KILL BT_HURT_ECHO BT_ORDINAL BT_SLOTS
+bts-test: build/bts-test
+	./build/bts-test
+	python3 -B mutants.py --sources "bts_test.cpp bts.cpp discovery.cpp" --prefix build/mutant-bts- $(BTS_MUTANTS) && echo KILLED $(words $(BTS_MUTANTS)) BT mutants
+game-thread-test: bts-test
+.PHONY: bts-test
 build/enemies-test: enemies_test.cpp enemies.cpp enemies.h discovery.cpp | build
 	$(CXX) $(FLAGS) enemies_test.cpp enemies.cpp discovery.cpp -o $@
 # Shared MULE downs (enemies.h): the sync rules, and the mod's clones (one key for all) left out of them.
@@ -1347,7 +1354,7 @@ test: fights-group-test
 
 fights-test: build/fights-test
 	./build/fights-test
-	python3 -B mutants.py --sources "$(FIGHTS_SRC)" --prefix build/mutant-fights- FIGHT_VISITOR_HOSTS FIGHT_OWN FIGHT_HEAL FIGHT_KILL FIGHT_ECHO FIGHT_DOUBLE FIGHT_KILL_CLAIM FIGHT_RELEASE FIGHT_GONE_CLEARS FIGHT_COPY_STAYS FIGHT_END_LOADING FIGHT_BOSS_OFFERED FIGHT_PENDING_HIT FIGHT_HANDOFF_RECEIPTS FIGHT_NO_HANDOFF FIGHT_TWO_OWNERS RELAY_FIGHT_REUSE FIGHT_AREA_ZERO && echo KILLED 16 fights mutants
+	python3 -B mutants.py --sources "$(FIGHTS_SRC)" --prefix build/mutant-fights- FIGHT_VISITOR_HOSTS FIGHT_OWN FIGHT_HEAL FIGHT_KILL FIGHT_ECHO FIGHT_DOUBLE FIGHT_KILL_CLAIM FIGHT_RELEASE FIGHT_GONE_CLEARS FIGHT_COPY_STAYS FIGHT_END_LOADING FIGHT_BOSS_OFFERED FIGHT_PENDING_HIT FIGHT_HANDOFF_RECEIPTS FIGHT_NO_HANDOFF FIGHT_TWO_OWNERS RELAY_FIGHT_REUSE FIGHT_AREA_ZERO FIGHT_SLOTS && echo KILLED 19 fights mutants
 game-thread-test: fights-test
 .PHONY: fights-test
 

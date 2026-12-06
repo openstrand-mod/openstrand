@@ -114,7 +114,8 @@ private:
     // This game's fight as last seen, and what changed at this look: it started, it stopped, a sphere was cleared.
     bool bossNoted_=false;
     bool primed_=false,active_=false;int32_t cleared_=0;bool rose_=false,fell_=false,won_=false;
-    std::vector<bts::Catcher> catchers_;   // this look's catchers, with what this side wrote since
+    std::vector<bts::Catcher> catchers_;   // this look's catchers at their places (bts::Slots), with what this side wrote since
+    bts::Slots slots_;
     bool ownTold_=false,offTold_=false;uint8_t visitorsTold_=0;
     // Owner.
     ds::broadcast::FightInfo info_{};Phase phase_=Phase::Running;uint64_t stateAt_=0,endAt_=0;
@@ -141,6 +142,7 @@ public:
     void gazer(uint64_t key,float life);           // a gazer of this world (its key as bts::key gives it)
     void kill(uint64_t key);                       // this porter destroys a gazer
     bool caught=false,dead=false,boss=false;
+    size_t unread=SIZE_MAX;                        // this catcher is left out of local() (its record not read at a look)
     Local local(const std::array<double,3>& at,bool available=true) const;
     Api api();
     // What the mod did: commands in order, catcher life writes, gazers destroyed.
