@@ -410,6 +410,7 @@ namespace mod_runtime {
         if(!config.groupEnemyPositions)takeSteerNews(now);   // otherwise tickGroupEnemyPositions takes them
         std::optional<mod::bossstate::Snapshot> snap;
 #ifndef MOD_FAKE_NETWORK
+        if(!trapSteerByOwner.empty())   // only the traps' members use it: world MULEs alone need no actor walk
         try{snap=mod::bossstate::read(*sampler,anchorNow().entity);}catch(const std::exception& e){noteLimited("bossstate-read",30000,std::string("BOSSSTATE read failed (the actors are not seen this tick): ")+e.what());}
 #endif
         std::vector<ts::Member> mine;std::set<uint64_t> authKeys;std::vector<mod::authority::Sam> sams;bool samsRead=false;
