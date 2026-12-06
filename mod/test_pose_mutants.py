@@ -42,7 +42,7 @@ mutants = [
  ('entity recheck removed', 'pose_incoherent_entity', [(P, '&&entity2==entity', '')]),
  ('player recheck removed', 'pose_incoherent_player', [(P, '&&player2==player', '')]),
  ('manager recheck removed', 'pose_incoherent_manager', [(P, '&&manager2==manager', '')]),
- ('torn copies accepted', 'pose_torn', [(D, '||x!=y', '')]),
+ ('torn copies accepted', 'pose_torn', [(D, '||std::memcmp(x,y,n)!=0', '')]),
 ]
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)

@@ -46,6 +46,10 @@ public:
 // Windows only: hash the host executable read-only, then scan the mapped main module (throws on any failure).
 // Non-Windows builds throw; host tests use fake memory.
 std::unique_ptr<Sampler> openHostSampler(const std::string& expectedSha256);
+#ifdef _WIN32
+// The reader openHostSampler gives its Sampler (VirtualQuery-checked regions, the fault-safe copy of safecopy.h).
+bool hostRead(uint64_t address,void* out,size_t n);
+#endif
 struct Budget {
     uint64_t limit,bytes=0,last=0;bool started=false;
     bool append(size_t n);

@@ -31,7 +31,7 @@ MUTANTS = [
     ('reflected rotation', 'rotation_proper', 'return std::abs(det-1.)<=.05;', 'return true;'),
     ('partial read accepted', 'unreadable', 'require(s.read(a,out,n),"memory unreadable or torn");', 's.read(a,out,n);'),
     ('partial observation exposed', 'unreadable', 'Observation unavailable;', 'Observation unavailable=o;'),
-    ('torn read accepted', 'torn', '||x!=y', ''),
+    ('torn read accepted', 'torn', '||std::memcmp(x,y,n)!=0', ''),
     ('coherence recheck absent', 'parent_changed', 'require(c.unchanged(),"observation changed");', ''),
     ('selection recheck absent', 'selection_changed', 'require(!*selectedAgain.reason&&selectedAgain.player==player&&selectedAgain.slot==selected.slot,"player selection changed");', ''),
     ('speed wrong units', 'speed', 'double(us-previousTime_)/1000000.', 'double(us-previousTime_)/1000.'),
