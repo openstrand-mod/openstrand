@@ -1199,31 +1199,6 @@ namespace mod_runtime {
             std::this_thread::sleep_for(std::chrono::microseconds(std::min<uint64_t>(std::max<uint64_t>(wait,500),5000)));
         }
     }
-    void Runtime::releaseReloadWorld() {
-        if(!sampler)return;
-        spectateStop("reload");
-        if(roster)roster->close();
-        if(helpPage)helpPage->close();
-        if(nameTags)nameTags->tick(false,{});
-        if(markers)markers->clear();
-        if(stacks)stacks->clear();
-        if(gears)gears->clear(); // child entities must leave before their parents
-        wbtRestore();
-        worldRestore(mod::nowMs());   // the copies this game put to sleep are woken before the code that knows them goes
-        animDrop();animWorld=0;animTickedAt=0;   // the enemies' bindings are the old world's
-        if(ride)ride->tick(mod::nowMs(),false,0,nullptr);
-        if(fleet)fleet->tick(mod::nowMs(),false,{});
-        if(cartApi){cartDisplay.clear(*cartApi);for(auto& c:otherCarts)c.second.clear(*cartApi);}
-        if(twin){twin->mirror(nullptr,false);twin->tick(true,nullptr);}
-        if(ownTwin){ownTwin->mirror(nullptr,false);ownTwin->tick(true,nullptr);}
-        if(own)own->remove();
-        ownEntity=0;
-        auto anchor=anchorNow();
-        if(otherBodies)otherBodies->drive({},anchor,mod::nowMs());
-        if(crowdBodies)crowdBodies->drive({},anchor,mod::nowMs());
-        if(body)body->remove();
-        if(puppet)puppet->stop();
-    }
     Runtime::~Runtime() {
         running=false;if(ticker.joinable())ticker.join();if(worker.joinable())worker.join();
         mod::worldcargo::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));

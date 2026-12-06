@@ -4,7 +4,7 @@ How the mod is tested without the game and with it: the sandbox, the Windows ver
 the per-process live test commands, and what the game-free suites of the core, launcher and server check. For
 contributors.
 
-- [Hot reload (test only)](#hot-reload-test-only)
+- [Hot reload](#hot-reload)
 - [Reproduce in the sandbox](#reproduce-in-the-sandbox)
 - [Ordered Windows verifier commands](#ordered-windows-verifier-commands)
 - [Many stand-in players for a relay (`coop-swarm`)](#many-stand-in-players-for-a-relay-coop-swarm)
@@ -13,126 +13,12 @@ contributors.
 - [Live test commands (per process, stamp-guarded)](#live-test-commands-per-process-stamp-guarded)
 - [Game-free suites of the core, launcher and server](#game-free-suites-of-the-core-launcher-and-server)
 
-## Hot reload (test only)
+## Hot reload
 
-For lab work with `puppet_probe` (spawns, bosses, Strandbox), use the feature module instead: `mod.dll` stays loaded
-and `reload` replaces only `modfeat.dll` in the running game ([design](../design/hot-reload.md)). The rest of this
-section is the older reload of the whole `mod.dll`.
-
-**Experimental, game-free coverage only. This is a partial reload path for the read-only game adapter, not yet a
-replacement for restarting full group-play sessions.** Native `puppet_probe` and `online_server` profiles are refused
-before initialization. Their process-lifetime callbacks and queued engine work have no proven drain/uninstall
-contract. Removing a jump while another game job is inside it is not enough to permit `FreeLibrary`.
-
-Build the separate test artifacts, with a maximum of three build jobs:
-
-```sh
-make -C redirect -j3 build/avrt-hot-reload.dll
-make -C mod -j3 build/mod-hot-reload.dll
-make -C redirect -j3 hot-reload-test
-make -C mod -j3 hot-reload-test
-```
-
-In a disposable copy only, install the test proxy as `avrt.dll` and the test mod as
-`redirect-data/mod/mod.dll`. A test compiler proxy is also available as
-`redirect/build/d3dcompiler-hot-reload.dll` (install as `d3dcompiler_47.dll` using the ordinary compiler-proxy setup).
-Set `COOP_MOD_HOT_RELOAD=1` **in that process's launch environment**, in addition to the ordinary isolated-copy
-environment, `COOP_THREAD_TRACE=1` and `COOP_NETWORK_POLICY=enforce`. Use a game-provider config with
-`game_thread:true`, `required:true`, the reviewed executable hash, `puppet_probe:false`, no `online_server`, no
-automatic continue/catch-up, no time/weather sharing and no `test_mode`. The test flag is absent/off by default;
-ordinary/release and `NDEBUG` proxies refuse it, and ordinary mod DLLs do not export the reload ABI. Neither test
-artifact is in `make all` or release packaging. Changing the proxy itself still requires restarting the process.
-
-The proxy copies the source DLL to `mod-hot-<process>-<generation>.dll` even for the initial load, so `mod.dll` stays
-unlocked. The source must be completely deployed before requesting a reload; a read-only handle denies writes and
-replacement during staging. The exact staged path gets the same narrow loader exception as the original mod;
-dependencies still pass the existing module policy and network enforcement stays in force. Use matching builds on
-both copies: run `python3 mod/build_id.py --write` deliberately after source changes, deploy that same DLL to both,
-then request each reload. The ABI probe checks reload support and the profile; it does not certify arbitrary new
-code or make different wire identities compatible.
-
-After the first accepted game-thread tick, read `redirect-data/mod/hot-reload.status`. It contains `process`
-(`<pid>-<creation time>`), `sequence`, `generation` and `result`. To request a reload, atomically rename a completed
-ASCII file to `hot-reload.request` in the same directory, containing exactly:
-
-```text
-reload <process from status> <increasing positive sequence number>
-```
-
-Stop pad scripts and wait for their input releases before requesting reload; busy input is refused. Include a final
-LF (not CRLF). For example, in PowerShell after setting `$modDir` to that copy's mod directory:
-
-```powershell
-$s = Get-Content "$modDir/hot-reload.status" -Raw | ConvertFrom-Json
-$request = "reload $($s.process) $($s.sequence + 1)`n"
-[IO.File]::WriteAllText("$modDir/hot-reload.next", $request, [Text.Encoding]::ASCII)
-Move-Item "$modDir/hot-reload.next" "$modDir/hot-reload.request"
-```
-
-Polling runs at most twice a second, only from the reviewed game-thread frame stack. Requests stay pending if that
-seam is not running. A stale process stamp, malformed request or replayed sequence cannot unload the module. Config
-bytes must equal those at initial bootstrap: changing identity, policies, flags, tokens or the server requires a
-restart. The controller preflights a fully copied candidate while the old mod runs, stops accepting API calls,
-drains every tick/frame/pad caller, clears their function pointers, then calls the test module's explicit shutdown
-(`mod_reload_stop`). Only after shutdown returns does it unload the old DLL, require that the image actually left
-the process, initialize the candidate and publish fresh callbacks. Init reopens and hashes the game executable,
-resolves signatures and binds the game thread again; no cached game addresses cross the DLL boundary.
-
-`reloaded` acknowledges completion. `stage-failed-old-running` leaves the old module working (for example, a partial
-deployment, wrong ABI or changed config); retry with a larger sequence after correcting the source. A failure after
-callbacks are detached reports `*-restart-required`, leaves callbacks detached and retains any potentially unsafe
-module until process exit. There is no automatic rollback or second initialization after a partial shutdown.
-
-Lifetime audit and current limits:
-
-- Proxy IAT hooks, observer, network/save policies, crash recorder, forwarding stubs: Stay in the process-lifetime
-  proxy. Their mod-facing tick/frame and both pad call sites use a drained API lease. The proxy itself is never
-  unloaded.
-- Runtime, Core, transport, receive/reliable queues, progress caches, addresses, dispatch gate: Destroyed and rebuilt;
-  shutdown disconnects, joins worker/ticker and closes sockets. Config/player identity stays unchanged; connection
-  nonces and protocol state start fresh. Native relay rejoin remains blocked because `others` requires the unsupported
-  puppet profile.
-- Discovery and background signature jobs, HTTP readers/couriers, futures: All joined/reset before the sampler, logs and
-  Winsock are released. This includes server-world, live-build, cargo, hand-over, map, roster map, delivery board, enemy
-  and delivery workers as well as the original shutdown list. Reads can delay shutdown until their existing timeouts
-  expire.
-- DLL globals/statics: pad player, controls, UI/chat/spectate flags, run stamp, TLS error strings, random generators,
-  API caches: Recreated by the new image. Shutdown stops the pad and clears held UI flags. Per-generation log/command
-  stamps (`<process>-r<N>`) avoid exclusive-log collisions and reject old scripted commands. Recreate scripts with the
-  new stamp. Reload requires idle pad input and a drained raw-input release queue; only then does the proxy reset its
-  pointer, movement and wheel-step counters.
-- Map/HUD boards and hooks; server-world filter/save hooks; replay hooks; repguard/reptrace; online body detours and URL
-  buffer; received/free-build/social patches: Process-lifetime state with no safe native uninstall/drain API. Entire
-  native puppet/online profiles refused; no attempt to unload these hooks or free their boards/buffers. The legacy
-  `mod_shutdown` alone does **not** make these profiles unloadable.
-- Sam probe, resident double, own/group/crowd bodies, name labels, gear mirrors, carried meshes, vehicle/carrier
-  displays, markers: Fake-world reload shutdown releases labels/meshes/gear before bodies, returns the resident double,
-  removes own and group bodies, clears displays and markers, and cancels the probe. Native puppet profiles remain
-  refused: queued engine removals, animation networks, rep callbacks and vehicle pool allocations still need a proven
-  completion boundary. Fake cleanup does not establish that boundary.
-- Real cargo/structures/signs/parked vehicles, construction requests, server-only save filtering, fights/replays,
-  carried/riding holds, cameras and common dialogue: Native features that can own these require the refused
-  puppet/online profiles. `test_mode`, automatic load/move and environment sharing are also refused. No
-  adoption/reconstruction of their ownership is implemented.
-- Saved game/server state, identity/config and source DLL: Kept outside the replaceable DLL. No reset of save or server
-  state. This implementation does not change rules for writes to either.
-
-Game-free checks use a fake loader for two successful reloads, exact shutdown/unload/init ordering, failed stage,
-shutdown, unload and init, duplicate requests, process stamps, default-off/release/network gates and concurrent API
-leases; the default-on mutant must fail. The real test mod is also loaded through its C ABI over fake memory,
-creates an own body, explicitly shuts it down, unloads the shared object and starts a new version three times.
-Those checks assert no remaining tracked world objects, no mapped old image, no leaked OS threads/file descriptors
-and fresh log namespaces. The fake loader's hook count goes back to zero before unload; native hook teardown is
-deliberately excluded, not proven by that model.
-
-**First live trial (still required):** use one disposable warm session with the supported read-only profile. Deploy
-the matching test artifacts once, load a save through `pad.script`, wait for a valid pose and `ready`, deploy a new
-source DLL and request sequence 1. Require `reloaded`, unchanged process identity, fresh generation/presence logs,
-resumed pose sampling and scripted input. Repeat with sequence 2. Verify process modules show only the current
-version, then repeat on both copies and confirm their presence connection recovers. Check ordinary saves before
-and after as for every lab run. Finally try a full group config as a **refusal test**: it must fail preflight before
-any hot instance starts; restart with the ordinary build for the existing group smoke. Successful full group
-reload is still pending native hook/job teardown work and must not be claimed from the fake-world checks.
+For lab work with `puppet_probe` (spawns, bosses, Strandbox), use the feature module: `mod.dll` stays loaded and
+`reload` replaces only `modfeat.dll` in the running game ([design](../design/hot-reload.md)). The reload of the whole
+`mod.dll` (the `COOP_MOD_HOT_RELOAD` test builds of the proxy and the mod) was removed on 2026-12-07: it refused every
+config a player or the launcher uses, and the feature module replaced it.
 
 ## Reproduce in the sandbox
 

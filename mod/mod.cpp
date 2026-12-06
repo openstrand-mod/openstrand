@@ -472,56 +472,6 @@ int mod_game_thread_tick(const mod_game_thread_context* context) {
     return 1;
 }
 void mod_shutdown() {std::lock_guard<std::mutex> lock(lifecycle);auto* r=runtime;runtime=nullptr;delete r;mod::setFastTimers(false);}
-#if defined(COOP_TEST_HOT_RELOAD) && !defined(COOP_RELEASE) && !defined(NDEBUG)
-int mod_reload_probe(const char* path) {
-    try {
-        auto* flag=std::getenv("COOP_MOD_HOT_RELOAD");
-        if(!flag||std::string(flag)!="1"||!path)return 0;
-        return mod::reload::unsupported(mod::parseConfig(readConfig(unicode::path(path))))?0:1;
-    }catch(...){return 0;}
-}
-int mod_reload_generation(uint64_t generation) {
-    std::lock_guard<std::mutex> lock(lifecycle);
-    if(runtime||!generation||mod::reloadGeneration)return 0;
-    mod::reloadGeneration=generation;return 1;
-}
-int mod_reload_ready() {
-    std::lock_guard<std::mutex> lock(lifecycle);
-    auto* flag=std::getenv("COOP_MOD_HOT_RELOAD");
-    if(!flag||std::string(flag)!="1"||!runtime)return 0;
-    std::lock_guard<std::timed_mutex> guard(runtime->mutex);
-    return !runtime->failed&&!mod::reload::unsupported(runtime->config)&&runtime->gameGate.thread()==currentThread();
-}
-#ifdef MOD_FAKE_NETWORK
-static unsigned reloadRemaining=~0u;
-MOD_API unsigned mod_test_reload_remaining(){return reloadRemaining;}
-MOD_API unsigned mod_test_reload_world_count(){
-    std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;
-    return unsigned(r.fakePieces.size()+r.fakeCases.size()+(r.own&&r.own->body()?1:0)+
-        (r.otherBodies?r.otherBodies->size():0)+(r.crowdBodies?r.crowdBodies->size():0));
-}
-#endif
-int mod_reload_stop() {
-    std::lock_guard<std::mutex> lock(lifecycle);
-    auto* flag=std::getenv("COOP_MOD_HOT_RELOAD");
-    if(!flag||std::string(flag)!="1"||!runtime||mod::reload::unsupported(runtime->config)||runtime->gameGate.thread()!=currentThread())return 0;
-    auto& r=*runtime;
-    try {
-        r.running=false;if(r.ticker.joinable())r.ticker.join();if(r.worker.joinable())r.worker.join();
-        r.releaseReloadWorld();
-        {std::string why;if(!r.restoreHooks(why)){error="reload refused: "+why;try{r.note((error+"\n").c_str());}catch(...){}return 0;}}   // a wrap that cannot be taken out keeps this module loaded
-#ifdef MOD_FAKE_NETWORK
-        reloadRemaining=unsigned(r.fakePieces.size()+r.fakeCases.size()+r.fakeOrphaned+
-            (r.otherBodies?r.otherBodies->size():0)+(r.crowdBodies?r.crowdBodies->size():0));
-        if(r.own&&r.own->body())++reloadRemaining;
-        if(r.ticker.joinable()||r.worker.joinable())++reloadRemaining;
-        if(reloadRemaining){error="reload fake world still owns objects";return 0;}
-#endif
-        // Explicit shutdown owns thread/socket/overlay cleanup, outside loader lock.
-        auto* old=runtime;runtime=nullptr;delete old;return 1;
-    }catch(const std::exception& e){error=e.what();return 0;}
-}
-#endif
 const char* mod_last_error() {
     thread_local std::string copy;
     std::lock_guard<std::mutex> lock(lifecycle);

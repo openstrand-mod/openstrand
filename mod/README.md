@@ -25,7 +25,7 @@ tools. For contributors. The repository contains no game files. What the mod doe
 | `hudrow.*`, `handprompt.*`, `promptlab.*` | Native action-HUD rows and their checked hooks, the next H hand-over action, and the lab verbs using the same presentation module |
 | `uiprobe.*` | Lab verbs that try native UI channels the mod does not use yet: telop markup, info-log colour, timer rows, the operation guide, the order tracker, the Orders data source, the prototype subtitle, the pad snapshot, the HUD canvas and an element of the mod's own, pause, the common dialogue with more rows, input locks and Bridge Link |
 | `online.*`, `strand_notices.*`, `offer_strand.*`, `own_strand.*`, `serverworld.*`, `lostcargo.*` | The game's sign-in to the players' own server and what is built on it |
-| `commands.*`, `reload.h`, `fast_timers.h` | Per-process test commands, the test-only hot reload, the test timers |
+| `commands.*`, `fast_timers.h` | Per-process test commands, the test timers |
 | `hotload*`, `modfeat_abi.h`, `modfeat.cpp` | Hot reload of feature code in a running lab game: the resident loader with its patch and hand-over tables, the module ABI with the resident's services, and the reloadable feature module (`build/modfeat.dll`: the `feat` lab verbs, the lent spawn registry and boss Director, `unitcensus`) ([design](../docs/design/hot-reload.md)) |
 | `spawnfront.*`, `spawnwire.*`, `trapwants.*` | The spawn registry's front door across a hot reload: the resident lends the registry to the feature module and takes it back, its wire form, and the boss options' policy both sides answer ([design](../docs/design/hot-reload.md#the-spawn-registry-across-a-reload)) |
 | `bossfront.*`, `bossplace.*` | The catcher bosses' Director across a hot reload (lent with the registry, its executor the resident's), and the registry's boss family on the Director (a group's trap options as its placement), shared by the resident and the module ([design](../docs/design/hot-reload.md#the-spawn-registry-across-a-reload)) |
@@ -139,7 +139,7 @@ place; the old links to this file's sections still arrive here.
 | Former section | Now in |
 |---|---|
 | <a id="design-a-in-process-skeleton-private-game-free-milestone"></a>Design A in-process skeleton | [The mod library (`mod.dll`)](../docs/contributing/architecture.md#the-mod-library-moddll) |
-| <a id="hot-reload-test-only"></a>Hot reload | [Hot reload (test only)](../docs/contributing/testing.md#hot-reload-test-only) |
+| <a id="hot-reload-test-only"></a>Hot reload | [Hot reload](../docs/contributing/testing.md#hot-reload) |
 | <a id="config-paths-and-identity"></a>Config, paths and identity | [Logs and diagnostics](../docs/reference/configuration.md#logs-and-diagnostics) |
 | <a id="f2-bug-marks"></a>F2 bug marks | [F2 bug marks](../docs/reference/features/bug-marks.md) |
 | <a id="group-play-a-config-without-a-partner-built-2026-11-16-not-run-live"></a>Group play: a config without a partner | [A group config (no partner)](../docs/reference/configuration.md#a-group-config-no-partner) |

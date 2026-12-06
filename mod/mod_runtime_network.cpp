@@ -123,10 +123,6 @@ namespace mod_runtime {
     void Runtime::init(const std::filesystem::path& path) {
         modFolder=path.parent_path();
         config=mod::parseConfig(readConfig(path));mod::setFastTimers(config.testFastTimers);config.link=mod::link::chosen(config.link,std::getenv("COOP_LINK"));mod::link::profile(config.link,linkProfile);
-#if defined(COOP_TEST_HOT_RELOAD) && !defined(COOP_RELEASE) && !defined(NDEBUG)
-        if(auto* flag=std::getenv("COOP_MOD_HOT_RELOAD");flag&&std::string(flag)=="1")
-            if(auto* why=mod::reload::unsupported(config))throw std::runtime_error(why);
-#endif
         diagnostic.Bind(diagnosticHost);
         if(!diagnostic.Open(diag::DefaultLogsDir(),"game",config.maxLogMb))
             std::cerr<<"mod: player diagnostic log unavailable\n";

@@ -148,7 +148,6 @@ constexpr int INVALID_SOCKET=-1;
 #include "groupweather.h"
 #include "groupreplay.h"
 #include "replayhooks.h"
-#include "reload.h"
 #include "modlog.h"
 #include "environment.h"
 #include "auto_continue.h"
@@ -2708,9 +2707,6 @@ struct Runtime final:ds::Transport {
     }
     // Stand-in for a game-thread hook: fixed 20 Hz, a stall costs ticks, it never replays them.
     void tickLoop();
-    // Only used at the guarded game-thread seam in the test reload ABI. Native
-    // puppet profiles are refused: queued engine jobs still need a drain contract.
-    void releaseReloadWorld();
     ~Runtime();
 };
 extern Runtime* runtime;

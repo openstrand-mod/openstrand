@@ -2719,19 +2719,6 @@ task = "Run an automated live check with `test_fast_timers` in `mod.json` and th
 test = "Lab build, one copy and a server started with `--test-fast-timers`, `\"test_fast_timers\": true` in `mod.json`. Do: run a short check that waits on a mod or server interval (a notice refresh, a relay heartbeat). Expect: the wait matches the fast value in the reference; a release build refuses both settings."
 needs = "game"
 
-[[feature]]
-id = "hot-reload-read-only"
-name = "Hot reload of the mod for read-only test sessions (test only)"
-pillar = "foundation"
-area = "engineering"
-focus = false
-status = "In development"
-record = "docs/contributing/testing.md#hot-reload-test-only"
-next = "live-test"
-task = "Reload the whole `mod.dll` in a disposable copy running a read-only game-provider config with `COOP_MOD_HOT_RELOAD=1`, as the testing guide describes (game-free coverage only)."
-test = "Lab build, one disposable copy with the hot-reload proxy and mod from the testing guide. Do: start with a read-only config, trigger a reload. Expect: the new `mod.dll` runs without a restart and the game records no fault; `puppet_probe` and `online_server` configs are refused."
-needs = "game"
-
 # ---- Foundation: Lab and research tools
 
 [[feature]]
