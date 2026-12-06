@@ -850,6 +850,13 @@ build/bts-test: bts_test.cpp bts.cpp bts.h discovery.cpp | build
 
 build/enemies-test: enemies_test.cpp enemies.cpp enemies.h discovery.cpp | build
 	$(CXX) $(FLAGS) enemies_test.cpp enemies.cpp discovery.cpp -o $@
+# Shared MULE downs (enemies.h): the sync rules, and the mod's clones (one key for all) left out of them.
+ENEMIES_MUTANTS = ENEMY_KIND ENEMY_CAMP_ECHO ENEMY_ECHO ENEMY_HASTY ENEMY_ALL_UP ENEMY_TWICE ENEMY_CAMP_TWICE ENEMY_CLONES ENEMY_CLONE_FLAG
+enemies-test: build/enemies-test
+	./build/enemies-test
+	python3 -B mutants.py --sources "enemies_test.cpp enemies.cpp discovery.cpp" --prefix build/mutant-enemies- $(ENEMIES_MUTANTS) && echo KILLED $(words $(ENEMIES_MUTANTS)) enemies mutants
+game-thread-test: enemies-test
+.PHONY: enemies-test
 ENEMYPOS_SRC = enemy_poses_test.cpp enemy_poses.cpp enemies.cpp discovery.cpp ../core/core.cpp
 # Cheaper bodies far away (bodylod.h): the margins, the game's own values put back, hidden bodies as far players.
 BODYLOD_SRC = bodylod_test.cpp bodylod.cpp
@@ -1171,7 +1178,7 @@ game-thread-test: build/pickuptarget-test build/commands-test build/groupmules-t
 	./build/enemy-poses-test
 	./build/groupmules-test
 	python3 -B mutants.py --sources "$(GROUPMULES_SRC)" --prefix build/mutant-groupmules- GROUPMULES_TIE GROUPMULES_STALE GROUPMULES_RELEASE GROUPMULES_KEEP GROUPMULES_HANDOFF GROUPMULES_OWN GROUPMULES_ORPHAN GROUPMULES_REGULAR GROUPMULES_STANDSNAP GROUPMULES_STEERSNAP GROUPMULES_LEAD GROUPMULES_AGE GROUPMULES_RETARGET GROUPMULES_RUN GROUPMULES_VIEW && echo KILLED 15 group MULE position mutants
-	python3 -B mutants.py --sources "$(ENEMYPOS_SRC)" --prefix build/mutant-enemypos- ENEMYPOS_AWAKE ENEMYPOS_RANGE ENEMYPOS_KEEP ENEMYPOS_NEAREST ENEMYPOS_KEYS ENEMYPOS_STALE ENEMYPOS_DOWN ENEMYPOS_FAST ENEMYPOS_REACH ENEMYPOS_LAND ENEMYPOS_FARCAP ENEMYPOS_DEADBAND ENEMYPOS_COOLDOWN ENEMYPOS_HOLD ENEMYPOS_BUDGET ENEMYPOS_VTABLE ENEMYPOS_LIVE ENEMYPOS_STEERHOLD ENEMYPOS_STEERROOM ENEMYPOS_STEERSNAP ENEMYPOS_STEERPULL ENEMYPOS_STEERBUDGET ENEMYPOS_STUCK ENEMYPOS_RIDES_HOST ENEMYPOS_RIDES_GUEST ENEMIES_RIDES && echo KILLED 25 enemy position mutants
+	python3 -B mutants.py --sources "$(ENEMYPOS_SRC)" --prefix build/mutant-enemypos- ENEMYPOS_AWAKE ENEMYPOS_RANGE ENEMYPOS_KEEP ENEMYPOS_NEAREST ENEMYPOS_KEYS ENEMYPOS_STALE ENEMYPOS_DOWN ENEMYPOS_FAST ENEMYPOS_REACH ENEMYPOS_LAND ENEMYPOS_FARCAP ENEMYPOS_DEADBAND ENEMYPOS_COOLDOWN ENEMYPOS_HOLD ENEMYPOS_BUDGET ENEMYPOS_VTABLE ENEMYPOS_LIVE ENEMYPOS_STEERHOLD ENEMYPOS_STEERROOM ENEMYPOS_STEERSNAP ENEMYPOS_STEERPULL ENEMYPOS_STEERBUDGET ENEMYPOS_STUCK ENEMYPOS_RIDES_HOST ENEMYPOS_RIDES_GUEST ENEMIES_RIDES ENEMYPOS_CLONES && echo KILLED 27 enemy position mutants
 	./build/bodylod-test
 	python3 -B mutants.py --sources "$(BODYLOD_SRC)" --prefix build/mutant-bodylod-unit- $(BODYLOD_MUTANTS) && echo KILLED 9 body detail mutants
 	./build/mule-goal-test
@@ -1789,7 +1796,7 @@ test: authority-test
 # The world's camp MULEs under the authority and puppets scheme (worldmules.h): keys, which MULEs a game follows, what it
 # wakes when it stops, three games running a camp's MULEs one each; on Windows (WSL interop) the same test as an exe.
 WORLDMULES_SRC = worldmules_test.cpp worldmules.cpp authority.cpp trapsteer.cpp enemyanim.cpp enemies.cpp discovery.cpp ../core/core.cpp
-WORLDMULES_MUTANTS = WORLDMULES_REMOTE_SELF WORLDMULES_HEARD_FOREVER WORLDMULES_LEFT_STAYS WORLDMULES_NO_GRACE WORLDMULES_NO_OTHER_KEEP WORLDMULES_ALONE WORLDMULES_NO_BODY WORLDMULES_RIDERS WORLDMULES_NO_KEEP WORLDMULES_NO_CAP WORLDMULES_RELEASE_TRACKED WORLDMULES_FORGET_SLEPT WORLDMULES_WAKE_ANY WORLDMULES_CLAIM_BODILESS
+WORLDMULES_MUTANTS = WORLDMULES_CLONES WORLDMULES_REMOTE_SELF WORLDMULES_HEARD_FOREVER WORLDMULES_LEFT_STAYS WORLDMULES_NO_GRACE WORLDMULES_NO_OTHER_KEEP WORLDMULES_ALONE WORLDMULES_NO_BODY WORLDMULES_RIDERS WORLDMULES_NO_KEEP WORLDMULES_NO_CAP WORLDMULES_RELEASE_TRACKED WORLDMULES_FORGET_SLEPT WORLDMULES_WAKE_ANY WORLDMULES_CLAIM_BODILESS
 build/worldmules-test: $(WORLDMULES_SRC) worldmules.h trapsteer.h authority.h enemies.h enemyanim.h ../core/broadcast.h | build
 	$(CXX) $(FLAGS) $(WORLDMULES_SRC) -o $@
 worldmules-test: build/worldmules-test

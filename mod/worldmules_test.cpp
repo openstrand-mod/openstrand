@@ -56,6 +56,12 @@ void selecting(){
     auto q=select(many,porter,{},true,near);CHECK(q.size()==MembersMax);
     for(size_t i=1;i<q.size();++i)CHECK(q[i-1].metres<=q[i].metres);
     CHECK(q.back().metres==24&&select(many,porter,{},true,near).size()==q.size()&&select(many,porter,{},true,near)[3].key==q[3].key);
+    // The mod's clones (a trap's members, enemies::Mule::clone) are run by their trap's authority: never followed here,
+    // whether near this porter or said near it by another game.
+    { std::vector<en::Mule> cs{muleAt(1,10,0),muleAt(2,20,0)};cs[0].clone=true;
+      auto c=select(cs,porter,{},true,near);CHECK(c.size()==1&&c[0].index==1);
+      Heard h;h.key=worldKey(cs[0].uuid);h.player=2;h.epoch=1;h.at={5,0,0};
+      CHECK(select(cs,porter,{},true,near,{h},1).size()==1); }
     std::vector<en::Mule> ties{muleAt(1,10,0),muleAt(2,-10,0),muleAt(3,0,10)};auto t=select(ties,porter,{},true,near);
     for(size_t i=1;i<t.size();++i)CHECK(t[i-1].key<t[i].key);
     // Two MULEs with one key: neither.

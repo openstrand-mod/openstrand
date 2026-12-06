@@ -1405,7 +1405,7 @@ namespace mod_runtime {
         // a MULE the partner reported down that still stands a second later is made to faint, which the game takes.
         for(auto it=enemyRetry.begin();it!=enemyRetry.end();){
             if(now-it->second<1000){++it;continue;}
-            for(auto& m:mules)if(mod::enemies::key(m.uuid)==it->first&&mod::enemies::condition(m.state,m.flags)==mod::enemies::Up&&m.state!=5){
+            for(auto& m:mules)if(!m.clone&&mod::enemies::key(m.uuid)==it->first&&mod::enemies::condition(m.state,m.flags)==mod::enemies::Up&&m.state!=5){
                 enemyDefeat(m.address,mod::enemies::Fainted);note("ENEMY the partner's MULE still stood here: made to faint instead\n");}
             it=enemyRetry.erase(it);
         }

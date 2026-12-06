@@ -12,6 +12,14 @@ namespace {
 double distance(const std::array<double,3>& a,const std::array<double,3>& b){double d=0;for(int k=0;k<3;++k)d+=(a[size_t(k)]-b[size_t(k)])*(a[size_t(k)]-b[size_t(k)]);return std::sqrt(d);}
 bool finite(const std::array<double,3>& a){for(auto v:a)if(!std::isfinite(v)||std::fabs(v)>ds::EnemyPositionMax)return false;return true;}
 bool standing(const enemies::Mule& m){return enemies::condition(m.state,m.flags)==enemies::Up&&m.state!=5;}
+// The mod's clones all have one key (enemies::Mule): none is said or walked by it.
+bool keyed(const enemies::Mule& m){
+#ifndef MUTANT_ENEMYPOS_CLONES
+    return !m.clone;
+#else
+    (void)m;return true;
+#endif
+}
 // Faster than a person since the last look? Looks closer than 50 ms or further apart than 2 s say nothing.
 template<class Seen> bool fastNow(Seen& s,const std::array<double,3>& position,uint64_t now){
     if(s.at&&now>s.at+50&&now<=s.at+2000)s.fast=distance(position,s.position)/(double(now-s.at)/1000.)>FastMps;
@@ -26,7 +34,7 @@ ds::EnemyPoses Sampler::select(const std::vector<enemies::Mule>& mules,const std
     struct Candidate { double d; ds::EnemyPose pose; };
     std::vector<Candidate> found;std::map<uint64_t,Seen> next;
     for(auto& m:mules){
-        uint64_t k=enemies::key(m.uuid);if(!k||!finite(m.position))continue;
+        uint64_t k=enemies::key(m.uuid);if(!k||!keyed(m)||!finite(m.position))continue;
         Seen s=seen_.count(k)?seen_[k]:Seen{};bool fast=fastNow(s,m.position,now);bool was=s.sent;s.sent=false;next[k]=s;
 #ifndef MUTANT_ENEMYPOS_AWAKE
         if(!standing(m))continue;
@@ -79,7 +87,7 @@ std::vector<Move> Corrector::decide(const std::vector<enemies::Mule>& mules,cons
                                   const std::map<uint64_t,double>* snapFor){
     std::vector<Move> out;if(steer)steer->clear();std::map<uint64_t,Seen> next;
     for(auto& m:mules){
-        uint64_t k=enemies::key(m.uuid);if(!k||!finite(m.position))continue;
+        uint64_t k=enemies::key(m.uuid);if(!k||!keyed(m)||!finite(m.position))continue;
         Seen s=seen_.count(k)?seen_[k]:Seen{};
         // A MULE this side moved at the last look did not run there: that jump is not speed.
         bool mine=s.moved;s.moved=false;

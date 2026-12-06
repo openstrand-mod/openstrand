@@ -41,7 +41,7 @@ struct Pick {uint64_t key=0;size_t index=0;double metres=0;uint64_t group=0;bool
     uint64_t player=0;uint8_t epoch=0;Vec3 at{};};   // remote: what that authority said (its player, epoch and place)
 // What was heard of a world MULE this game does not follow (yet): its authority's last STEER pose.
 struct Heard {uint64_t key=0,player=0;uint8_t epoch=0;Vec3 at{};uint64_t heardAt=0;};
-// The members to follow now. A MULE counts when it has a body (LOD 2: the actor the game realized), does not ride, is not
+// The members to follow now. A MULE counts when it is not one of the mod's clones (enemies::Mule), has a body (LOD 2: the actor the game realized), does not ride, is not
 // removed (state 5) and stands within TrackM of the porter (KeepM when its key is in `tracked`); at most MembersMax, the
 // nearest first (the key breaks a tie), deterministic. Nothing at all when `on` is false, when no other player is known within
 // OtherM (OtherKeepM while `tracked` is not empty; otherM: his distance, nullopt: nobody) or the porter is not read.

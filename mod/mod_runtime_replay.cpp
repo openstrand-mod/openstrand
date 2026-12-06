@@ -573,7 +573,7 @@ namespace mod_runtime {
                 std::ostringstream o;o<<"ENEMY another player put a MULE down: id "<<std::hex<<m->id<<std::dec<<" kind "<<int(d.kind)<<"\n";note(o.str().c_str());}}
         for(auto it=enemyRetry.begin();it!=enemyRetry.end();){
             if(now-it->second<1000){++it;continue;}
-            for(auto& m:mules)if(mod::enemies::key(m.uuid)==it->first&&mod::enemies::condition(m.state,m.flags)==mod::enemies::Up&&m.state!=5){
+            for(auto& m:mules)if(!m.clone&&mod::enemies::key(m.uuid)==it->first&&mod::enemies::condition(m.state,m.flags)==mod::enemies::Up&&m.state!=5){
                 enemyDefeat(m.address,mod::enemies::Fainted);note("ENEMY another player's MULE still stood here: made to faint instead\n");}
             it=enemyRetry.erase(it);}
         std::vector<mod::groupevents::Event> out;

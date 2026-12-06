@@ -41,6 +41,9 @@ std::vector<Pick> select(const std::vector<enemies::Mule>& mules,const std::opti
         if(m.rides)continue;                     // a rider moves with its truck, which has no authority
 #endif
         if(m.state==5)continue;                  // removed
+#ifndef MUTANT_WORLDMULES_CLONES
+        if(m.clone)continue;                     // the mod's own (a trap member): its trap's authority runs it (enemies::Mule)
+#endif
         if(!std::isfinite(m.position[0])||!std::isfinite(m.position[1])||!std::isfinite(m.position[2]))continue;
         const uint64_t key=worldKey(m.uuid);
         if(seen[key]!=1)continue;
@@ -64,7 +67,7 @@ std::vector<Pick> select(const std::vector<enemies::Mule>& mules,const std::opti
         if(have)continue;
         for(size_t i=0;i<mules.size();++i){const auto& m=mules[i];
             if(worldKey(m.uuid)!=h.key||seen[h.key]!=1)continue;
-            if(m.rides||m.state==5||en_down(m))break;
+            if(m.clone||m.rides||m.state==5||en_down(m))break;
             Pick p;p.key=h.key;p.index=i;p.metres=d;p.group=groupOf(h.at);p.remote=true;p.player=h.player;p.epoch=h.epoch;p.at=h.at;out.push_back(p);break;}}
     std::sort(out.begin(),out.end(),[](const Pick& a,const Pick& b){return a.metres!=b.metres?a.metres<b.metres:a.key<b.key;});
 #ifndef MUTANT_WORLDMULES_NO_CAP
