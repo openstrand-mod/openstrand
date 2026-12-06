@@ -1,5 +1,4 @@
 #include "environment.h"
-#include "fast_timers.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -93,46 +92,6 @@ Observation Reader::read(const std::array<double,3>& position) const {
         o.weatherAvailable=true;o.weatherReason="signed map condition; visual rain/timefall mapping unverified";
     } catch(const std::exception& e) {o.weather=0;o.forecastTime=o.rainFromMap=0;o.weatherReason=e.what();}
     return o;
-}
-bool Reader::setterVerified() const {
-    try {validated(memory_);return code(memory_,sites_.setTime)&&code(memory_,sites_.setTimeBody);}catch(const std::exception&){return false;}
-}
-std::string Sync::tick(const Input& in) {
-#ifndef MUTANT_ENV_ENABLE
-    if(!in.enabled||!in.guest)return {};
-#endif
-#ifndef MUTANT_ENV_THREAD
-    if(!in.gameThread||!in.networkEnforced)return {};
-#endif
-#ifndef MUTANT_ENV_GAMEPLAY
-    if(!in.gameplay||!in.connected||!in.host)return {};
-#endif
-    if(!in.host)return {};
-#ifndef MUTANT_ENV_RATE
-    if(applied_&&(in.nowMs<last_||in.nowMs-last_<mod::activeTimers().environmentPeriodMs))return {};
-#endif
-    if(in.host->timeOfDayMs>=ds::EnvironmentDayMs)return "ENVIRONMENT refused: host time out of range\n";
-    auto local=reader_.read(in.gamePosition);
-#ifndef MUTANT_ENV_READ
-    if(!local.available)return "ENVIRONMENT refused: local time unavailable\n";
-#endif
-#ifndef MUTANT_ENV_SIGNATURE
-    if(!reader_.setterVerified())return "ENVIRONMENT refused: setter signature differs\n";
-#endif
-    if(!setter_)return "ENVIRONMENT refused: setter unavailable\n";
-    float hour=std::min(std::nextafter(24.f,0.f),float(in.host->timeOfDayMs)/3600000.f);
-    // Avoid repeatedly advancing the native day counter for tiny backwards clock corrections.
-    if(std::abs(std::remainder(double(local.hour)-hour,24.))<=.01)return {};
-    applied_=true;last_=in.nowMs;
-    setter_(hour,0.f);
-    std::ostringstream out;out<<std::fixed<<std::setprecision(6)<<"ENVIRONMENT applied hour="<<hour<<" previous="<<local.hour<<" weather=unknown (time only)\n";
-    return out.str();
-}
-uint32_t fixedTime(const std::string& s) {
-    if(s.empty()||s.size()>24||s.find_first_not_of("0123456789.")!=std::string::npos||std::count(s.begin(),s.end(),'.')>1)throw std::invalid_argument("environment time requires decimal hours [0,24)");
-    size_t used=0;double hour=std::stod(s,&used);
-    if(used!=s.size()||!std::isfinite(hour)||hour<0||hour>=24)throw std::invalid_argument("environment time outside [0,24)");
-    return std::min(ds::EnvironmentDayMs-1,uint32_t(std::llround(hour*3600000)));
 }
 bool readCommand(const std::string& content,const std::string& runStamp) {
     return !runStamp.empty()&&content=="read "+runStamp+"\n";

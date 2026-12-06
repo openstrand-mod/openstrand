@@ -22,37 +22,6 @@ class Pad(c.Structure):
               ('pointer_x',c.c_uint16),('pointer_y',c.c_uint16)]
 
 class ApiTests(unittest.TestCase):
-    def test_partner_from_config(self):
-        # partner "own" in mod.json: own mode from the start, no puppet.double command; the body is made and parked.
-        for partner,mode in (('own','own'),('peer','peer'),('off','none')):
-            with tempfile.TemporaryDirectory() as directory:
-                root=Path(directory);shutil.copyfile(ROOT/'build/fake.so',root/'mod.so')
-                lib=c.CDLL(str(root/'mod.so'));lib.mod_init.argtypes=[c.c_char_p]
-                lib.mod_game_thread_tick.argtypes=[c.POINTER(Context)];lib.mod_status.argtypes=[c.c_void_p,c.c_uint]
-                lib.mod_last_error.restype=c.c_char_p;lib.mod_test_thread_id.restype=c.c_uint32;lib.mod_test_frame_caller.restype=c.c_uint64
-                lib.mod_test_set_pose.argtypes=[c.POINTER(c.c_double),c.POINTER(c.c_float),c.c_int]
-                config=root/'mod.json';config.write_text(json.dumps(dict(role='host',peer='127.0.0.1',slot=0,peer_slot=1,
-                    nickname='probe',provider='game',session=45,required=True,game_thread=True,puppet_probe=True,partner=partner,
-                    discovery_sha256=PIN)))
-                self.assertEqual(lib.mod_init(str(config).encode()),1,lib.mod_last_error())
-                def status():
-                    cap=lib.mod_status(None,0)
-                    for _ in range(8):
-                        out=c.create_string_buffer(cap);required=lib.mod_status(out,cap)
-                        if required<=cap:return json.loads(out.value)
-                        cap=required*2
-                    self.fail('status kept growing')
-                ctx=Context(c.sizeof(Context),1,lib.mod_test_thread_id(),1,lib.mod_test_frame_caller(),1,0)
-                try:
-                    lib.mod_test_set_pose((c.c_double*3)(10,20,30),(c.c_float*9)(1,0,0,0,1,0,0,0,1),0)
-                    for _ in range(3):self.assertEqual(lib.mod_game_thread_tick(c.byref(ctx)),1)
-                    self.assertFalse((root/'puppet.double').exists())
-                    self.assertEqual(status()['double']['mode'],mode,partner)
-                    log=next(root.glob('mod-*.log')).read_text()
-                    self.assertEqual(log.count('made and parked'),1 if partner=='own' else 0,partner)
-                    self.assertEqual('DOUBLE start mode' in log,partner!='off',partner)
-                    if partner!='off':self.assertEqual(status()['double']['stage'],'parked')   # no partner yet: nothing borrowed
-                finally:lib.mod_shutdown()
     def test_guarded_tick_and_one_shot_command(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory);shutil.copyfile(ROOT/'build/fake.so',root/'mod.so')
@@ -62,7 +31,7 @@ class ApiTests(unittest.TestCase):
             lib.mod_test_thread_id.restype=c.c_uint32;lib.mod_test_frame_caller.restype=c.c_uint64
             lib.mod_test_set_pose.argtypes=[c.POINTER(c.c_double),c.POINTER(c.c_float),c.c_int]
             lib.mod_pad.argtypes=[c.POINTER(Pad)]
-            config=root/'mod.json';config.write_text(json.dumps(dict(role='host',peer='127.0.0.1',slot=0,peer_slot=1,
+            config=root/'mod.json';config.write_text(json.dumps(dict(slot=0,
                 nickname='probe',provider='game',session=44,required=True,game_thread=True,puppet_probe=True,virtual_pad=True,
                 discovery_sha256=PIN)))
             self.assertEqual(lib.mod_init(str(config).encode()),1,lib.mod_last_error())
@@ -76,14 +45,6 @@ class ApiTests(unittest.TestCase):
                     cap=required*2
                 self.fail('status kept growing beyond retry budget')
             ctx=Context(c.sizeof(Context),1,lib.mod_test_thread_id(),1,lib.mod_test_frame_caller(),1,0)
-            SETTLE=100   # ticks of settled play before the resident double is driven (others.h QuietTicks, double.h RemakeSettleTicks)
-            def settle():
-                # Tick until the double is driven; until then it stays parked (handed back to the game), never driven early.
-                n=0
-                while status()['double']['stage']!='driving':
-                    self.assertEqual(status()['double']['stage'],'parked',n);self.assertLess(n,2*SETTLE,'never driven')
-                    self.assertEqual(lib.mod_game_thread_tick(c.byref(ctx)),1);n+=1
-                return n
             try:
                 self.assertEqual(lib.mod_tick(.05),1);self.assertEqual(status()['self_tick']['ticks'],0)
                 for field,value in [('version',2),('thread_id',ctx.thread_id+1),('depth',2),('caller_rva',ctx.caller_rva+1),('network_enforced',0),('reserved',1)]:
@@ -113,43 +74,18 @@ class ApiTests(unittest.TestCase):
                     self.assertNotEqual(event['actor'],event['local_entity']);self.assertTrue(event['readback_available'])
                     self.assertEqual(event['local_after_entity'],event['local_entity']);self.assertTrue(event['local_after_available'])
                     self.assertEqual(event['requested_position'],event['readback_position'])
-                # The resident double: echo the porter one second late, two metres to the right, then hand it back.
-                self.assertEqual(status()['double'],dict(stage='off',mode='none',entity=0))
-                twin=root/'puppet.double';twin.write_text('echo wrong-process\n')
-                self.assertEqual(lib.mod_game_thread_tick(c.byref(ctx)),1);self.assertEqual(status()['double']['stage'],'off')
+                # The resident double is only the game's own (the two-player link that drove it is retired): it stays off,
+                # and puppet.double takes only the lab's "crowd N" for this process.
+                self.assertEqual(status()['double'],dict(stage='off',entity=0))
                 stamp=lib.mod_test_run_stamp().decode()
-                twin.write_text('echo '+stamp+'\n');self.assertEqual(lib.mod_game_thread_tick(c.byref(ctx)),1)
-                self.assertFalse(twin.exists());self.assertEqual(status()['double']['stage'],'parked')
-                # The resident double is driven only once play has settled (as a body is made only then): the ticks since
-                # the game thread was validated count, so it is parked for a while and then driven.
-                time.sleep(1.02);waited=settle()
-                self.assertGreater(waited,SETTLE//2,'driven before play had settled');self.assertLessEqual(waited,SETTLE)
-                self.assertEqual(status()['double']['mode'],'echo')
-                # A local game event hands the double back; it comes back when the event ends.
-                lib.mod_test_set_event(1);self.assertEqual(lib.mod_game_thread_tick(c.byref(ctx)),1)
-                self.assertEqual(status()['double']['stage'],'parked');self.assertTrue(status()['event'])
-                # After the event it comes back only once play has settled: exactly the settle ticks, not at the event's end.
-                lib.mod_test_set_event(0);time.sleep(.06);waited=settle()
-                self.assertEqual(waited,SETTLE,'the double must wait for settled play after an event');self.assertFalse(status()['event'])
-                twin.write_text('off '+stamp+'\n');self.assertEqual(lib.mod_game_thread_tick(c.byref(ctx)),1)
-                self.assertEqual(status()['double']['stage'],'parked')
+                twin=root/'puppet.double';twin.write_text('echo '+stamp+'\n')
+                self.assertEqual(lib.mod_game_thread_tick(c.byref(ctx)),1);self.assertFalse(twin.exists())
+                self.assertEqual(status()['double'],dict(stage='off',entity=0))
+                lib.mod_test_set_event(1);self.assertEqual(lib.mod_game_thread_tick(c.byref(ctx)),1);self.assertTrue(status()['event'])
+                lib.mod_test_set_event(0);self.assertEqual(lib.mod_game_thread_tick(c.byref(ctx)),1);self.assertFalse(status()['event'])
                 log=next(root.glob('mod-*.log')).read_text()
-                rows=[json.loads(line[len('DOUBLE '):]) for line in log.splitlines() if line.startswith('DOUBLE {')]
-                self.assertEqual([r['event'] for r in rows],['acquired','released','acquired','released'])
-                self.assertEqual(rows[0]['readback'],[12,20,30]);self.assertEqual(int(rows[0]['flags'],16)&0x102,0x2)
-                self.assertEqual(rows[1]['readback'],[0,0,0]);self.assertEqual(int(rows[1]['flags'],16)&0x102,0x100)
                 self.assertIn('DOUBLE game event: double handed back',log);self.assertIn('DOUBLE game event over',log)
                 self.assertIn('DOUBLE ignored command for another process',log)
-                # Own body: the mod makes its body (dressed, parked) and leaves the resident double alone.
-                twin.write_text('own '+stamp+'\n');self.assertEqual(lib.mod_game_thread_tick(c.byref(ctx)),1)
-                self.assertEqual(status()['double']['mode'],'own');self.assertEqual(status()['double']['stage'],'parked')
-                # The event observed above, even before own mode was selected, needs 100 available play ticks.
-                for _ in range(100):self.assertEqual(lib.mod_game_thread_tick(c.byref(ctx)),1)
-                log=next(root.glob('mod-*.log')).read_text()
-                self.assertEqual(log.count('made and parked'),1);self.assertIn('BODY model components built',log)
-                self.assertEqual(status()['double']['stage'],'parked')   # no partner yet: nothing borrowed
-                twin.write_text('off '+stamp+'\n');self.assertEqual(lib.mod_game_thread_tick(c.byref(ctx)),1)
-                self.assertEqual(status()['double']['mode'],'none')
                 # Scripted pad: refused foreign script, then press A for 300 ms; never blocks, size-checked.
                 pad=Pad(c.sizeof(Pad));self.assertEqual(c.sizeof(Pad),40)
                 self.assertEqual(lib.mod_pad(c.byref(pad)),0);self.assertEqual(pad.buttons,0)

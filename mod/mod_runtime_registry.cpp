@@ -1434,7 +1434,6 @@ namespace mod_runtime {
     }
     std::vector<std::pair<std::string,uint64_t>> Runtime::playerBodies(){
         std::vector<std::pair<std::string,uint64_t>> out;
-        if(ownEntity)out.emplace_back("partner",ownEntity);
         if(otherBodies)for(auto k:otherBodies->keys())if(auto e=otherBodies->entity(k)){std::ostringstream o;o<<"other "<<std::hex<<k;out.emplace_back(o.str(),e);}
         if(crowdBodies)for(auto k:crowdBodies->keys())if(auto e=crowdBodies->entity(k))out.emplace_back("crowd "+std::to_string(k),e);
         return out;}

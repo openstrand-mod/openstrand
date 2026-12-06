@@ -23,8 +23,7 @@ struct Policy {
 Policy parse(const std::string& body);  // nothing read from anything else; never throws
 std::u16string wide(const std::string& utf8);   // for the screen: control characters and invalid bytes dropped
 struct Facts {
-    bool group=false,server=false;      // server: this game has a server to ask
-    std::string partner;bool partnerHere=false;
+    bool server=false;                  // this game has a server to ask
     std::vector<std::string> deliveries; // cached delivery board, appended to the player page
     std::vector<uint32_t> nearbyColours;
     std::vector<std::string> nearby;    // the other players shown around this porter now

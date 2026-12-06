@@ -5,7 +5,7 @@
 // at the players' own server, makes the gateway bodies plain JSON (the game encrypts them under a key of the
 // publisher's service, which a private server neither has nor needs) and asks the game's login task to sign in, the
 // same call the menu makes. The address is
-// numeric and either loopback or the co-op partner's: the publisher's service is never a valid value, and the proxy's
+// numeric and either loopback or the listed server's: the publisher's service is never a valid value, and the proxy's
 // network policy refuses anything else whatever this says.
 #include "config.h"
 #include "discovery.h"

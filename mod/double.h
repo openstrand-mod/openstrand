@@ -163,9 +163,6 @@ std::function<bool(uint64_t body,unsigned index,bool on)> nativePartToggle(disco
 // in-place art-parts replacement (235d320) with the double's art-parts resource, the call that dresses the resident double
 // (game_offsets.md, "Who dresses the resident double"); 0x80 runs alone (only 0x40 still applies). note receives rows.
 std::function<bool(uint64_t)> nativeDress(discovery::Sampler&,std::function<unsigned()> mask,std::function<void(const std::string&)> note={});
-// Own-mode mask from a `puppet.double` command: "own<stamp>" = 8, "own<h><stamp>" or "own<hh><stamp>" (lowercase hex;
-// own0 dresses nothing). Nothing for any other command.
-std::optional<unsigned> parseOwnCommand(const std::string& command,const std::string& stamp);
 constexpr unsigned DressModelExact=0x10,DressModelThenApply=0x20,DressReport=0x40;
 // Layout used by the model swap (game_offsets.md): entity+b8 Model component, entity+180 the primary ArtPartsData,
 // entity+90/+98 the component count and list; every component keeps its owner at +48 and its resource at +30; a

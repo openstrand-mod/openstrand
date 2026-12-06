@@ -16,10 +16,10 @@ int main(){
     {   // Always the two keys of the mod itself; the others only when they do something in this session.
         auto t=body({});CHECK(has(t,u"F1 (hold)")&&has(t,u"F2  Mark a bug")&&!has(t,u"Ping")&&!has(t,u"Like")&&!has(t,u"Give blood")&&!has(t,u"Ride")&&!has(t,u"route")&&!has(t,u"materials")&&!has(t,u"story"));
         CHECK(!has(t,u"switches"));
-        Facts f;f.ping=0x42;f.like=true;f.rescue=0x4e;f.ride=0x4a;f.route=0x4b;f.materials=0x55;f.story=0x78;f.debug=0x72;f.server=0x50;f.chat=0x59;f.quickChat=0x58;t=body(f);CHECK(has(t,u"\nY  Text chat")&&has(t,u"\nX (hold)  Quick chat")&&has(t,u"\nF3  Test mode switches")&&has(t,u"\nP  Server and players"));
+        Facts f;f.ping=0x42;f.like=true;f.rescue=0x4e;f.route=0x4b;f.materials=0x55;f.story=0x78;f.debug=0x72;f.server=0x50;f.chat=0x59;f.quickChat=0x58;t=body(f);CHECK(has(t,u"\nY  Text chat")&&has(t,u"\nX (hold)  Quick chat")&&has(t,u"\nF3  Test mode switches")&&has(t,u"\nP  Server and players"));
         f.pullFree=true;CHECK(has(body(f),u"N  Help a nearby player caught by BTs struggle free"));f.pullFree=false;
-        CHECK(has(t,u"\nB  Ping")&&has(t,u"\nL  Like")&&has(t,u"\nN  Give blood")&&has(t,u"\nJ  Ride")&&has(t,u"\nK  Record")&&has(t,u"\nU  Drop")&&has(t,u"\nF9  Catch up"));
-        CHECK(has(t,u"\nL  Like the partner"));CHECK(!has(t,u"Gestures"));f.gestures=true;CHECK(has(body(f),u"\nNumPad 1-5  Gestures"));f.gestures=false;f.likeNear=true;CHECK(has(body(f),u"\nL  Like the nearest player")&&!has(body(f),u"partner"));}
+        CHECK(has(t,u"\nB  Ping")&&has(t,u"\nL  Like")&&has(t,u"\nN  Give blood")&&!has(t,u"Ride")&&has(t,u"\nK  Record")&&has(t,u"\nU  Drop")&&has(t,u"\nF9  Catch up"));
+        CHECK(has(t,u"\nL  Like the nearest player")&&!has(t,u"partner"));CHECK(!has(t,u"Gestures"));f.gestures=true;CHECK(has(body(f),u"\nNumPad 1-5  Gestures"));}
     {   // Group keys are independent: show only enabled features and use the configured hand-over key.
         Facts f;auto t=body(f);
         CHECK(!has(t,u"Hand the cargo")&&!has(t,u"Give blood")&&!has(t,u"Ping")&&!has(t,u"Like"));
@@ -33,7 +33,7 @@ int main(){
         CHECK(!has(t,u"Hand the cargo")&&!has(t,u"Ping")&&!has(t,u"Like"));
         f.rescue=0;f.ping='B';t=body(f);
         CHECK(has(t,u"\nB  Ping")&&!has(t,u"Like")&&!has(t,u"Hand the cargo")&&!has(t,u"Give blood"));
-        f.ping=0;f.like=true;f.likeNear=true;t=body(f);
+        f.ping=0;f.like=true;t=body(f);
         CHECK(has(t,u"\nL  Like the nearest player")&&!has(t,u"Ping")&&!has(t,u"Hand the cargo")&&!has(t,u"Give blood"));
         f.ping='B';f.handover='H';f.rescue='N';t=body(f);
         CHECK(has(t,u"\nB  Ping")&&has(t,u"\nL  Like the nearest player")&&has(t,u"\nH  Hand the cargo")&&has(t,u"\nN  Give blood"));}

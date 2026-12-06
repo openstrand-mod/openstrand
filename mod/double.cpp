@@ -538,19 +538,6 @@ void OwnBody::wearBoots(uint64_t porter){
 #endif
 }
 void OwnBody::remove(){if(body_){if(api_.dropBoots)api_.dropBoots(body_);api_.remove(body_);record_("BODY own body removed\n");body_=0;}}
-std::optional<unsigned> parseOwnCommand(const std::string& command,const std::string& stamp){
-    if(command=="own"+stamp)return DressArtPartsInPlace;   // live 2026-11-08: one ArtPartsData, drawn cleanly (was 8: apply, two sets)
-    if(command.rfind("own",0)!=0||command.size()<=3+stamp.size()||command.compare(command.size()-stamp.size(),stamp.size(),stamp))return std::nullopt;
-    auto digits=command.substr(3,command.size()-3-stamp.size());
-    if(digits.empty()||digits.size()>2)return std::nullopt;
-    for(char c:digits)
-#ifndef MUTANT_OWNBODY_OWN_PARSE
-        if(!std::isxdigit(static_cast<unsigned char>(c))||std::isupper(static_cast<unsigned char>(c)))return std::nullopt;
-#else
-        if(!std::isxdigit(static_cast<unsigned char>(c)))return std::nullopt;
-#endif
-    return unsigned(std::stoul(digits,nullptr,16));
-}
 namespace {
 // The entity's own components of one class (vtable), in list order; false when the list is unreadable.
 bool ownComponents(const discovery::Sampler& s,uint64_t entity,uint64_t vtable,std::vector<uint64_t>& out){

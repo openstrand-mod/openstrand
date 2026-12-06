@@ -20,7 +20,7 @@
 //   --first-id the players' ids are N, N+1, ... (default 1001); nicknames are "Sam N"
 //   --seconds  stop after this long (default one hour); --stop FILE: stop when the file exists
 //   --require-connected  exit 1 unless, at the end, every player is known to the relay and sees every player near
-//   --replay FILE        a presence log of a real game (presence-*.jsonl, as coop-partner --replay reads it). Every player
+//   --replay FILE        a presence log of a real game (presence-*.jsonl). Every player
 //              keeps to the circle and walks it at the recording's speed of the moment (standing when the recorded
 //              player stood, sprinting when he sprinted); --speed is not used. Player i starts i/K of the way into the
 //              recording, so no two move alike, and the recording loops.
@@ -57,7 +57,7 @@
 // taken), animation_in_bytes (pairs: the frames' sizes; broadcast: the samples' payloads) and animation_out (samples
 // sent) are printed once there is any. Before the last line a SWARM traffic line gives the same averages over the whole
 // run; with --replay the last line also says how far the first player walked.
-#include "partner.h"
+#include "walk.h"
 #include "crowd.h"
 #include "groupsignals.h"
 #include "standin.h"
@@ -86,7 +86,7 @@ using Socket=SOCKET;
 #include <unistd.h>
 using Socket=int;
 #endif
-using namespace mod::partner;
+using namespace mod::walk;
 namespace {
 uint64_t nowMs(){return uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());}
 struct Player {
@@ -224,7 +224,7 @@ int main(int argc,char** argv){
         auto now=nowMs();double t=double(now-start)/1000,dt=double(now-last)/1000;last=now;
         for(unsigned i=0;i<count;++i){
             auto& p=*players[i];
-            // Around the circle (CircleWalker, partner.h). With a recording: at the recorded player's speed of this
+            // Around the circle (CircleWalker, walk.h). With a recording: at the recorded player's speed of this
             // player's moment of it, each player a share of the recording further on than the one before.
             double moment=replay?double(now-start)+replay->span()*i/count:0,pace=speed;
             if(replay){auto r=replay->at(moment,{0,0,0});pace=std::min(30.,std::hypot(r.velocity[0],r.velocity[2]));}

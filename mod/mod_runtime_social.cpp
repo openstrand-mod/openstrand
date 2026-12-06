@@ -583,64 +583,6 @@ namespace mod_runtime {
             carryLink.sent();
             if(s->msg!=mod::carryplayer::Msg::Hold){std::ostringstream o;o<<"CARRY sent kind "<<int(s->msg)<<" to "<<s->to<<" serial 0x"<<std::hex<<s->serial<<"\n";note(o.str().c_str());}}
     }
-    bool Runtime::playVoice(unsigned index,const char* why) {
-        if(!voiceApi||!signalBody){note((std::string("SHOUT not played (")+why+"): "+(voiceApi?"no partner body":"voice unavailable")+"\n").c_str());return false;}
-        bool ok=voiceApi->play(signalBody,index);
-        note((std::string(ok?"SHOUT voice asked on the partner body, container ":"SHOUT refused: not the body class, container ")+std::to_string(index)+" ("+why+")\n").c_str());return ok;
-    }
-    bool Runtime::showPulse(const char* why) {
-        auto pose=signalBody?mod::puppet::readEntityPose(*sampler,signalBody):mod::Pose{};
-        if(!pulseApi||!(pose.available&&pose.coherent)){note((std::string("SCAN pulse not shown (")+why+"): "+(pulseApi?"no partner body":"pulse unavailable")+"\n").c_str());return false;}
-        // The slot this porter's own last scan did not use (the game writes slot count & 1 after counting); all the way round, 60 m (the game's own range is unread).
-        auto count=mod::signals::readScanCount(*sampler,anchorNow().entity);unsigned slot=count?((*count+1)&1):0;
-        bool ok=pulseApi->show(slot,pose.position,pose.rotation[3],pose.rotation[4],6.2831853f,60.f);
-        note((std::string(ok?"SCAN pulse variables written, slot ":"SCAN pulse refused, slot ")+std::to_string(slot)+" ("+why+")\n").c_str());return ok;
-    }
-    void Runtime::tickSignals(uint64_t now) {
-        bool wantVoice=config.partnerShout||voiceTest>=0,wantPulse=config.partnerScan=="pulse"||pulseTest;
-        if(!core||!sampler){signalIn.clear();return;}
-#ifndef MOD_FAKE_NETWORK
-        if(wantVoice&&!voiceTried){auto* sp=&*sampler;if(voiceJob.ready([sp]{return mod::signals::nativeVoiceApi(*sp);})){voiceTried=true;
-            try{voiceApi=voiceJob.job.get();note("SHOUT voice on\n");}catch(const std::exception& e){note((std::string("SHOUT voice unavailable: ")+e.what()+"\n").c_str());health.refuse("group_shout","cannot voice a friend's call here (the game's voice call differs); you still see who is calling",mod::nowMs());}}}
-        if(wantPulse&&!pulseTried){auto* sp=&*sampler;if(pulseJob.ready([sp]{return mod::signals::nativePulseApi(*sp);})){pulseTried=true;
-            try{pulseApi=pulseJob.job.get();note("SCAN pulse on\n");}catch(const std::exception& e){note((std::string("SCAN pulse unavailable: ")+e.what()+"\n").c_str());health.refuse("group_scan","a friend's Odradek scan is not shown here (the game's pulse call differs); the marks still arrive",mod::nowMs());}}}
-#else
-        voiceTried=pulseTried=true;
-#endif
-        bool coop=partnerMode()&&core->connected();auto anchor=anchorNow();
-        if(voiceTest>=0&&(voiceTried||!wantVoice)){playVoice(unsigned(voiceTest),"test");voiceTest=-1;}
-        if(pulseTest&&pulseTried){showPulse("test");pulseTest=false;}
-        if(vitalsTest){vitalsTest=false;auto c=mod::signals::readScanCount(*sampler,anchor.entity);auto i=mod::signals::readInfo(*sampler,sampler->base,anchor.entity);
-            auto u=mod::puppet::readFloatVariable(*sampler,anchor.entity,animatorVtable,"Unbalance_Rate",unbalanceVar);
-            std::ostringstream o;o<<"SIGNAL test: scan count "<<(c?std::to_string(*c):"unknown")<<", first pair "<<(i.first?std::to_string(*i.first):"unknown")
-                <<", second pair "<<(i.second?std::to_string(*i.second):"unknown")<<", Unbalance_Rate "<<(u?std::to_string(*u):"unknown")<<"\n";note(o.str().c_str());}
-        // This porter's shout and scan, each once.
-        if(config.partnerShout)if(auto e=signalTx.shout(now,coop,callSeen)){core->queueCargo(*e);note("SHOUT sent to the partner\n");}
-        if(config.partnerScan!="off"&&now>=signalReadAt){signalReadAt=now+100;
-            auto count=mod::signals::readScanCount(*sampler,anchor.entity);
-            if(bool(count)!=scanNoted){scanNoted=bool(count);note(count?"SCAN counter read\n":"SCAN counter not readable\n");}
-            if(auto e=signalTx.scan(now,coop,count)){core->queueCargo(*e);note("SCAN sent to the partner\n");}}
-        // This porter's vitals, read twice a second, sent only when what the partner would see changes.
-        if(config.partnerVitals&&now>=vitalsReadAt){vitalsReadAt=now+500;
-            mod::signals::Raw raw;auto info=mod::signals::readInfo(*sampler,sampler->base,anchor.entity);raw.blood=info.first;raw.stamina=info.second;
-            if(anchor.entity){
-                auto u=mod::puppet::readFloatVariable(*sampler,anchor.entity,animatorVtable,"Unbalance_Rate",unbalanceVar);raw.unsteady=u&&*u>=mod::signals::UnsteadyFrom;
-                // A bool control's byte read as a float is a denormal: the bits (as for Is_TakeABreak).
-                auto v=mod::puppet::readFloatVariable(*sampler,anchor.entity,animatorVtable,"Is_Loading_Over",overVar);uint32_t bits=0;if(v)std::memcpy(&bits,&*v,4);raw.overloaded=(bits&0xff)!=0;}
-            if(auto e=vitalsTx.tick(now,coop,raw)){core->queueCargo(*e);
-                if(vitalsTx.shown()!=vitalsNoted){vitalsNoted=vitalsTx.shown();auto& w=vitalsNoted;
-                    note(("SIGNAL vitals sent: blood "+std::to_string(w.blood)+" stamina "+std::to_string(w.stamina)+" overloaded "+std::to_string(w.overloaded)+" unsteady "+std::to_string(w.unsteady)+"\n").c_str());}}}
-        // What the partner did.
-        for(auto& e:signalIn){
-            auto kind=mod::signals::decodeEvent(e);if(!kind){note("SIGNAL refused: malformed\n");continue;}
-            bool shout=*kind==mod::signals::Kind::Shout;
-            if(!coop||inEvent||(shout?!config.partnerShout:config.partnerScan=="off")){note("SIGNAL dropped: not in play\n");continue;}
-            if(!signalRx.accept(*kind,now)){note("SIGNAL dropped: too many\n");continue;}
-            if(shout)playVoice(config.partnerShoutVoice,"the partner shouted");
-            else{note("SCAN the partner scanned\n");if(notices)notices->scan(now,true);if(config.partnerScan=="pulse")showPulse("the partner scanned");}
-        }
-        signalIn.clear();
-    }
     void Runtime::tickOnline(uint64_t now) {
         if(config.onlineServer.empty())return;
 #ifndef MOD_FAKE_NETWORK
@@ -1198,7 +1140,7 @@ namespace mod_runtime {
 #ifdef _WIN32
         static const uint8_t want[14]={0x40,0x55,0x56,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xfa,0x48,0x8b,0xf1};uint8_t got[14]{};
         if(!sampler->read(sampler->base+0x265a260,got,14)||std::memcmp(got,want,14)){note("TOW unavailable: the link routine differs\n");health.refuse("others_carts","other players' carriers are not towed here (the game's link routine differs)",mod::nowMs());return true;}
-        auto shown=otherCartIds();for(auto id:cartDisplay.ids())shown.insert(id);
+        auto shown=otherCartIds();
         const mod::carts::Cart* best=nullptr;double bestD=TowReach;auto all=mod::carts::read(*sampler,sampler->base);const auto& v=localVehicle.position;
         for(auto& c:all){if(!c.entity||shown.count(c.id))continue;double d=std::hypot(c.position[0]-v[0],c.position[1]-v[1],c.position[2]-v[2]);if(d<=bestD){bestD=d;best=&c;}}
         if(!best){note("TOW no floating carrier of yours within 8 m of the vehicle\n");return true;}
@@ -1215,15 +1157,15 @@ namespace mod_runtime {
     // A load, a Game Over or another porter/actor manager: every cart id remembered here was the old world's, and the
     // new world may reuse it for an unrelated cart, so a move or a removal must not name it. Forgotten, never removed.
     void Runtime::forgetCartsAtWorldChange(){
-        if(!sampler||(!config.partnerCart&&!config.othersCarts))return;
+        if(!sampler||!config.othersCarts)return;
         uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
         const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
         if(!u.flagsKnown)return;   // a torn read is not a load
         const bool loaded=!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)));
         if(loaded&&(!anchorNow().entity||!manager))return;   // nor is one unreadable porter
         if(!cartWorld.step(anchorNow().entity,manager,loaded))return;
-        bool had=cartDisplay.count()!=0;for(auto& d:otherCarts)had=had||d.second.count()!=0;
-        cartDisplay.forget();for(auto& d:otherCarts)d.second.forget();
+        bool had=false;for(auto& d:otherCarts)had=had||d.second.count()!=0;
+        for(auto& d:otherCarts)d.second.forget();
         if(had)note("CART another world (a load or a Game Over): the carts drawn here forgotten, not removed in the new one\n");
     }
     std::set<uint32_t> Runtime::otherCartIds() const {std::set<uint32_t> ids;for(auto& d:otherCarts)for(auto id:d.second.ids())ids.insert(id);return ids;}

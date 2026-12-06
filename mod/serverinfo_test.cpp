@@ -18,8 +18,8 @@ struct Net {
 };
 int main(){
     auto warning=parse(R"({"format":1,"warnings":["More than 20000 live world cases"],"settings":[]})");
-    Facts warningFacts;warningFacts.group=true;warningFacts.server=true;CHECK(warning.rules.size()==1&&has(pages(warningFacts,warning).back(),u"More than 20000"));
-    auto none=[](const std::string&){};Facts net;net.group=true;net.server=true;net.nearby={"Cid"};
+    Facts warningFacts;warningFacts.server=true;CHECK(warning.rules.size()==1&&has(pages(warningFacts,warning).back(),u"More than 20000"));
+    auto none=[](const std::string&){};Facts net;net.server=true;net.nearby={"Cid"};
     {   auto p=parse(Doc);CHECK(p.read&&p.name=="Bridges \xc3\xa9"&&p.preset=="friends"&&p.known==5&&p.limit==16&&p.onlineKnown&&p.online==2&&p.names.size()==2&&p.rules.size()==6);
         for(auto bad:{"","nonsense","[1]","{\"format\":2}","{\"format\":\"1\"}"})CHECK(!parse(bad).read);
         auto old=parse(R"({"format":1,"name":"","preset":"p","players":{"count":1,"limit":2},"settings":[]})");CHECK(old.read&&!old.onlineKnown);
@@ -28,8 +28,7 @@ int main(){
         CHECK(has(v[1],u"Rules 1 of 2\nr1\nr2\nr3\nr4\nr5")&&!has(v[1],u"r6")&&has(v[2],u"Rules 2 of 2\nr6"));
         auto w=pages(net,old);CHECK(w.size()==1&&has(w[0],u"This server")&&!has(w[0],u"Online now")&&has(w[0],u"known here: 1 of 2"));
         auto x=pages(net,Policy{});CHECK(x.size()==1&&has(x[0],u"did not answer")&&has(x[0],u"Near you: Cid"));
-        Facts duo;duo.partner="Ann";duo.partnerHere=true;auto y=pages(duo,Policy{});CHECK(y.size()==1&&has(y[0],u"Two-player game\nAnn: connected\nNear you: nobody"));
-        duo.partner.clear();duo.partnerHere=false;CHECK(has(pages(duo,Policy{})[0],u"Partner: not connected"));
+        Facts alone;auto y=pages(alone,Policy{});CHECK(y.size()==1&&has(y[0],u"No server.\nNear you: nobody"));
         Policy many=p;many.names.assign(15,"N");CHECK(has(pages(net,many)[0],u" and 3 more"));
         Policy bad=p;bad.name=std::string("A\xff\xc3");CHECK(pages(net,bad)[0].rfind(u"A (friends",0)==0);}
     {   // The key reads the server first; the page opens with the answer; Next page turns and wraps; Close ends it.

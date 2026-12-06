@@ -39,7 +39,7 @@ def run_case(args, pad_env, pad_config):
                            (args.mod, data/'mod'/'mod.dll')):
         with source.open('rb') as src, target.open('xb') as dst:
             shutil.copyfileobj(src, dst)
-    (data/'mod'/'mod.json').write_text(json.dumps(dict(role='host', peer='127.0.0.1', slot=14, peer_slot=15, nickname='pad',
+    (data/'mod'/'mod.json').write_text(json.dumps(dict(slot=14, nickname='pad',
                                                          provider='synthetic', session=7, required=True, self_tick=True,
                                                          virtual_pad=pad_config)))
     child = subprocess.Popen([str(instance/'probe.exe'), str(instance/'d3dcompiler_47.dll')], cwd=instance, env=env,

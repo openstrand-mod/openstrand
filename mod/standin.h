@@ -17,7 +17,7 @@ constexpr uint32_t Resins=0x0782598d,PlainCase=0;
 constexpr unsigned VariedLeast=2,VariedMost=5;   // --cases varied
 // A well-mixed number for (id, what): splitmix64.
 inline uint64_t mix(uint64_t id,uint64_t what){
-#ifndef MUTANT_PARTNER_STANDIN_SAME
+#ifndef MUTANT_WALK_STANDIN_SAME
     uint64_t z=id*0x9e3779b97f4a7c15ull+what*0xbf58476d1ce4e5b9ull+0x632be59bd9b14e5bull;
 #else
     uint64_t z=what*0xbf58476d1ce4e5b9ull+0x632be59bd9b14e5bull;

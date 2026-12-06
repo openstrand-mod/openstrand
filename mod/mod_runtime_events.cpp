@@ -568,7 +568,7 @@ namespace mod_runtime {
             infoScreen=std::make_unique<mod::serverinfo::Screen>(*dialogApi,fetch,[this](const std::string& row){note(row.c_str());});
             note(infoKeyFree()?"SERVERINFO on: P\n":"SERVERINFO off: P is another key of this game's config\n");
         }
-        mod::serverinfo::Facts f;f.group=config.group;f.server=!config.onlineServer.empty();f.partner=partnerName;f.partnerHere=core&&core->connected();
+        mod::serverinfo::Facts f;f.server=!config.onlineServer.empty();
         for(auto& s:othersShown)if(s.visible&&!s.name.empty()){f.nearby.push_back(s.name);f.nearbyColours.push_back(playerColour(s.id));}
         if(deliveryBoard)f.deliveries=deliveryBoard->picture();
         infoScreen->tick(infoEdge.pressed(infoKeyFree()&&modKey(mod::serverinfo::Key),now),inWorldNow()&&!(travelMenu&&travelMenu->active()),f,now);
@@ -590,9 +590,7 @@ namespace mod_runtime {
             playerColours=std::make_unique<mod::colours::Link>([=]{auto r=mod::strand::get(address,port,target,token,mod::strand::ConnectMs);return mod::colours::Result{r.status,r.body};});
         }
     }
-    void Runtime::tickTag(uint64_t body,const mod::puppet::Anchor& anchor) {
-        // This player's name goes to the partner on every connection (both ends send; each shows the other's).
-        if(core)for(auto& e:nameTx.tick(config.nickname,core->connected()&&partnerMode()))core->queueCargo(e);
+    void Runtime::tickTag(const mod::puppet::Anchor& anchor) {
         const bool bodyTags=tagTest||config.partnerTag;   // far players' names (farNamesNow) are a lab test of their own
         if(!bodyTags&&farNamesNow.empty()&&caseNamesNow.empty()&&caseFriendNames.empty()){if(nameTags)nameTags->tick(false,{});return;}
 #ifndef MOD_FAKE_NETWORK
@@ -611,13 +609,6 @@ namespace mod_runtime {
         if(!nameTags)return;
         if(anchor.entity!=tagPorter){if(tagPorter)nameTags->forget("world changed");tagPorter=anchor.entity;}
         std::vector<mod::nametag::Named> named;
-        // The partner (key 0), while his body is there and shown.
-        if(bodyTags&&body&&!inEvent&&labelPoint(body)){
-            auto name=mod::nametag::fromUtf8(partnerName);if(name.empty())name=u"Partner";
-            // With partner_vitals: his blood, stamina and state after the name (signals.h), a new text at most every 2 s.
-            if(config.partnerVitals)name=tagPacer.text(mod::nowMs(),name,vitalsRx.current(core&&core->connected()));
-            named.push_back({0,body,std::move(name),std::nullopt});
-        }
         // Every other player whose body exists (key: the player's id), with the name that player sent.
         if(bodyTags&&otherBodies)for(auto& n:mod::others::labels(othersShown,*otherBodies))named.push_back(std::move(n));
         // group_roster: the watched player's name marked on his tag (roster.h).
@@ -644,65 +635,9 @@ namespace mod_runtime {
         nameTags->limit(tagLimit);
         nameTags->tick(!(inEvent&&!photoGuard.paused()),named,anchor.pose.available&&anchor.pose.coherent?&anchor.pose.position:nullptr);
     }
-    void Runtime::makeMarkers() {
-#ifdef MOD_FAKE_NETWORK
-        note("MARKER unavailable: the fake world has no map markers\n");
-#else
-        try{markers=std::make_unique<mod::marker::Markers>(mod::marker::nativeApi(*sampler),[this](const std::string& row){note(row.c_str());});
-            markers->setRefBase((nonce()>>32)<<20);}
-        catch(const std::exception& e){note((std::string("MARKER unavailable: ")+e.what()+"\n").c_str());}
-#endif
-    }
-    void Runtime::tickMarkers(uint64_t now) {
-        auto stamp=mod::runStamp();bool ping=false;
-        // partner_marker: the pin and the partner's pings from the start; no ping key (whether V is free is unverified).
-        if(config.partnerMarker&&!markerConfigDone&&!markers){
-#ifndef MOD_FAKE_NETWORK
-            auto* sp=&*sampler;
-            if(markerJob.ready([sp]{return mod::marker::nativeApi(*sp);})){markerConfigDone=true;   // checked beside the game
-                try{markers=std::make_unique<mod::marker::Markers>(markerJob.job.get(),[this](const std::string& row){note(row.c_str());});
-                    markers->setRefBase((nonce()>>32)<<20);}
-                catch(const std::exception& e){note((std::string("MARKER unavailable: ")+e.what()+"\n").c_str());}
-                if(markers){markers->enable(true);pingKey=0;note("MARKER on (config), no ping key\n");}}
-#else
-            markerConfigDone=true;makeMarkers();
-#endif
-        }
-        else if(config.partnerMarker&&!markerConfigDone){markerConfigDone=true;markers->enable(true);pingKey=0;note("MARKER on (config), no ping key\n");}
-        if(commandWaiting(markerCommand)) {
-            auto text=takeCommand(markerCommand,"marker");
-            if(text=="on "+stamp+"\n"||text=="off "+stamp+"\n") {
-                bool on=text[1]=='n';
-                if(on&&!markers)makeMarkers();
-                if(markers){markers->enable(on);pingKey=on?0x42:0;}   // B: V is the game's Melee (game_offsets.md, "Keys")
-            }
-            else if(text=="ping "+stamp+"\n")ping=true;
-            else if(auto vk=mod::puppet::parseCargoCommand(text,stamp,"key");vk&&*vk<=0xfe&&*vk!=mod::bugmark::Key){pingKey=*vk;note(("MARKER ping key "+std::to_string(*vk)+"\n").c_str());}
-            else note("MARKER ignored command for another process\n");
-        }
-        auto incoming=std::move(pingIn);pingIn.clear();
-        if(!markers||!markers->enabled()){if(!incoming.empty())note("MARKER partner ping ignored (off)\n");return;}
-        auto anchor=anchorNow();
-        bool hidden=inEvent||(anchor.entity&&twin&&doubleBusy(anchor.entity));   // event, private room, cargo menu
-        std::optional<std::array<double,3>> partner;
-        if(partnerMode()&&cache.remote.visible&&core&&core->connected()){auto& p=cache.remote.state.position;partner=std::array<double,3>{p[0],p[2],p[1]};}   // adapter -> game axes
-        for(auto& e:incoming)markers->partnerPing({e.ref,{e.position[0],e.position[2],e.position[1]}},now);
-        if(pingEdge.pressed(pingKey&&modKey(pingKey),now))ping=true;
-        if(ping) {
-            if(!anchor.entity||!anchor.pose.available)note("MARKER ping refused: no porter\n");
-            else if(auto p=markers->localPing(anchor.pose.position,now)) {
-                if(core&&core->connected()){ds::CargoEvent e;e.type=5;e.ref=p->ref;e.position={p->position[0],p->position[2],p->position[1]};core->queueCargo(e);   // game -> adapter axes
-                    note(("MARKER ping "+std::to_string(p->ref)+" -> partner\n").c_str());}
-                else note(("MARKER ping "+std::to_string(p->ref)+" shown here only (no partner)\n").c_str());
-            }
-        }
-        std::optional<std::array<double,3>> local;if(anchor.entity&&anchor.pose.available)local=anchor.pose.position;
-        markers->tick(now,partner,hidden,local);
-    }
     void Runtime::tickCarry(uint64_t now) {
-        // The same read serves the partner (carry_visual) and the other players (others_carry): each has senders of its own.
-        bool forOthers=config.othersCarry&&others;
-        if((!config.carryVisual&&!forOthers)||!core||!sampler||now-carryReadAt<250)return;
+        // What this porter carries, for the other players (others_carry); each session has senders of its own.
+        if(!config.othersCarry||!others||!sampler||now-carryReadAt<250)return;
 #ifndef MOD_FAKE_NETWORK
         if(!cargoManagerSlot)return;
 #endif
@@ -715,7 +650,6 @@ namespace mod_runtime {
 #endif
         std::string d=read?"porter carries "+mod::carry::describe(*read):anchor.entity?"porter's carrier unreadable (layout or vtable check failed)":"";
         if(!d.empty()&&d!=carryLast){carryLast=d;note(("CARRY "+d+"\n").c_str());}
-        if(config.carryVisual)for(auto& e:carry.tick(read,core->connected()&&partnerMode(),now,carrySink)){core->queueCargo(e);++carrySent;}
         // Where the cases sit, measured from this porter's backpack (found by the gear read), twice a second.
         std::optional<std::vector<mod::carryplace::Placed>> placedNow;   // only on the passes that measured
         if(now-placeReadAt>=500&&anchor.entity&&manager&&ownBackpack){
@@ -723,158 +657,9 @@ namespace mod_runtime {
             if(pack.available&&pack.coherent){
                 auto placed=mod::carryplace::readPlaced(*sampler,anchor.entity,sampler->base+mod::carry::ComponentVtable,manager,mod::puppet::transform(pack));
                 placedNow=placed;
-                if(config.carryVisual){
-                    auto events=placeTx.observe(placed,core->connected()&&partnerMode(),now);
-                    for(auto& e:events){core->queueCargo(e);++placeSent;}
-                    if(!events.empty())note(("CARRY this porter's "+std::to_string(placed?placed->size():0)+" cases with their places -> partner\n").c_str());
-                }
             }
         }
-        if(forOthers){auto sent=others->carries(read,placedNow,now);if(sent)note(("CARRY "+std::to_string(sent)+" events of what this porter carries -> other players\n").c_str());}
-        if(!config.carryVisual)return;   // the cart's cases are the partner path's only
-        // The cases on the cart he tows (the nearest attached one, as carts.h sends first), relative to that cart.
-        if(config.partnerCart&&now-cartPlaceReadAt>=500&&anchor.entity&&anchor.pose.available&&manager){
-            cartPlaceReadAt=now;auto here=mod::puppet::transform(anchor.pose).position;auto shown=cartDisplay.ids();
-            const mod::carts::Cart* best=nullptr;double bestD=1e18;auto all=mod::carts::read(*sampler,sampler->base);
-            for(auto& c:all){if(!c.attached||shown.count(c.id))continue;double d=0;for(int k=0;k<3;++k)d+=(c.position[k]-here[k])*(c.position[k]-here[k]);if(d<bestD){bestD=d;best=&c;}}
-            std::optional<std::vector<mod::carryplace::Placed>> onCart=std::vector<mod::carryplace::Placed>{};
-            if(best){mod::puppet::Transform t;t.position=best->position;t.rotation=best->rotation;onCart=mod::carryplace::readCarrier(*sampler,best->carrier,manager,t);}
-            auto events=cartPlaceTx.observe(onCart,core->connected()&&partnerMode(),now);
-            for(auto& e:events)core->queueCargo(e);
-            if(!events.empty())note(("CART this porter's cart carries "+std::to_string(onCart?onCart->size():0)+" cases -> partner\n").c_str());
-        }
-    }
-    void Runtime::tickStructures(uint64_t now) {
-        if(!core||!sampler)return;   // like tickCargo: watched while the partner is away, sent when it connects
-        bool coop=partnerMode()&&construct;
-        // Incoming structures arrive with the cargo events (type 3); tickCargo hands them over in structIn.
-        uint64_t manager=0;std::vector<mod::structures::Record> records;
-        auto structKindOut=[&](const mod::structures::Built& b){   // before its structure, with the same ref
-            if(!b.kind)return;auto w=mod::structures::packKind(*b.kind);
-            ds::CargoEvent e;e.type=LevelWire;e.item=w.item;e.ref=structIdBase+b.id;e.position=w.position;core->queueCargo(e);};
-        auto table=[&]()->const std::vector<mod::structures::Record>&{
-            if(records.empty()&&sampler->read(sampler->base+0x7bf4960,&manager,8)&&manager){
-                if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
-                auto t0=mod::nowUs();records=mod::structures::readTable(*sampler,manager,sampler->base,imageSize);
-                if(!structTimed){structTimed=true;std::ostringstream o;o<<"STRUCT table read: "<<records.size()<<" records, "<<(mod::nowUs()-t0)/1000.<<" ms\n";note(o.str().c_str());}}
-            return records;};
-        // A rope's line or a bridge's angle travels just before its structure, with its ref (structures.h packKind).
-        for(auto it=levelIn.begin();it!=levelIn.end();){
-            auto k=mod::structures::unpackKind(it->item,it->position);
-            if(!k){++it;continue;}
-            if(structKinds.size()>=256)structKinds.clear();
-            structKinds[it->ref]=*k;it=levelIn.erase(it);}
-        for(auto& e:structIn) {
-            std::optional<mod::structures::KindData> sent;
-            if(auto k=structKinds.find(e.ref);k!=structKinds.end()){sent=k->second;structKinds.erase(k);}
-            if(!coop){note("STRUCT partner structure ignored (not in peer mode)\n");continue;}
-            std::array<double,3> game{e.position[0],e.position[2],e.position[1]};   // adapter -> game axes
-            auto b=mod::structures::unpack(e.item,game,e.yaw);auto net=mod::structures::netVariant(b.type);
-            if(!net){note(("STRUCT partner type "+std::to_string(b.type)+" has no Net variant; ignored\n").c_str());continue;}
-            netCopies.built(e.ref,*net,b.position);
-#ifndef MOD_MUTANT_STRUCTURE_TWICE
-            // Already here: as the partner's copy from an earlier session, or as this porter's own (two players on
-            // copies of one save both have it).
-            if(mod::structures::standing(table(),*net,b.position)||mod::structures::standing(table(),b.type,b.position)){note(("STRUCT partner structure ref "+std::to_string(e.ref)+" already stands here\n").c_str());continue;}
-#endif
-            mod::puppet::Transform t;t.position=b.position;t.rotation=mod::structures::rotation(b.yaw,b.pitch,b.roll);
-            // Through the request without the wait for a build effect, so heavy structures stand at once (double.cpp), with
-            // the per-kind data: the partner's rope line and bridge angle (the game's default line when none came; a rope
-            // with none is the shape of the 2026-12-03 crash). The export (which sets that wait and leaves the data at zero)
-            // only where the request functions were not recognised, and never for a rope.
-            const auto data=mod::structures::copyKind(*net,sent);
-            if(!constructServed&&!structServedTried){structServedTried=true;
-                try{constructServed=mod::puppet::nativeConstructServed(*sampler);}catch(const std::exception& x){note((std::string("STRUCT per-kind data unavailable: ")+x.what()+"\n").c_str());}}
-            if(constructServed)constructServed(*net,t,std::string(),data?&*data:nullptr);
-            else if(mod::structures::isRope(*net)){note(("STRUCT partner rope ref "+std::to_string(e.ref)+" not built: no request with its line here\n").c_str());continue;}
-            else if(constructRequest)constructRequest(*net,t,{});else construct(*net,t,false);
-            ++structMade;
-            std::ostringstream o;o<<"STRUCT created partner type "<<int(b.type)<<" as "<<int(*net)<<" ref "<<e.ref<<" at "<<b.position[0]<<","<<b.position[1]<<","<<b.position[2];
-            if(data)o<<" data "<<(*data)[0]<<","<<(*data)[1]<<","<<(*data)[2]<<","<<(*data)[3]<<(sent?"":" (default)");
-            o<<"\n";note(o.str().c_str());
-        }
-        structIn.clear();
-        if(!coop)levelIn.clear();
-        if(!coop||now-structReadAt<500)return;
-        structReadAt=now;
-        if(!structIdBase)structIdBase=(nonce()>>32)<<20;
-        records.clear();if(table().empty())return;
-        // On joining, and after a save was loaded: the structures the save already has go to the partner too
-        // (share_saved_structures); the partner skips those that already stand there.
-        { auto anchor=anchorNow();bool linked=core->connected();
-          if(anchor.entity!=structPorter){structPorter=anchor.entity;structSettled=now+10000;structTell=true;}
-          if(linked&&!structLinked)structTell=true;
-          structLinked=linked;
-          if(structTell&&linked&&structPorter&&now>=structSettled){
-              structTell=false;levelTell=true;
-              if(config.shareSavedStructures){
-                  auto all=structSync.everything(records);
-                  for(auto& b:all){structKindOut(b);ds::CargoEvent e;e.type=3;e.item=mod::structures::pack(b);e.ref=structIdBase+b.id;e.yaw=b.yaw;e.position={b.position[0],b.position[2],b.position[1]};core->queueCargo(e);++structSent;}
-                  std::ostringstream o;o<<"STRUCT this world's "<<all.size()<<" structures -> partner\n";note(o.str().c_str());
-              }
-          } }
-        // Upgrades: a structure that rose a level here (this porter's, or the partner's copy) goes to the partner;
-        // what the partner reports is raised here once the structure stands, with the game's own routine for
-        // materials from other players.
-        if(!levelTried){levelTried=true;try{levelApi=mod::roads::nativeLevels(*sampler);}catch(const std::exception& e){note((std::string("STRUCT upgrades unavailable: ")+e.what()+"\n").c_str());health.refuse("group_roads","structure levels others reached do not reach you here (the game's level call differs)",mod::nowMs());}}
-        if(levelApi.raise){
-            std::vector<mod::structures::LevelSync::Level> seen;std::map<uint64_t,const mod::structures::Record*> byRef;
-            for(auto& r:records){
-                if(r.state!=1&&r.state!=2)continue;                       // built (in or out of range)
-                std::optional<uint64_t> ref;
-                if(r.id>=mod::structures::PlayerFirst&&r.id<mod::structures::NetFirst)ref=structIdBase+r.id;
-                else if(r.id>=mod::structures::NetFirst)ref=netCopies.refAt(r.type,r.at.position);
-                if(!ref||r.level<1||r.level>mod::structures::LevelSync::MaxLevel)continue;
-                seen.push_back({*ref,r.level});byRef[*ref]=&r;
-            }
-            auto tell=[&](const mod::structures::LevelSync::Level& l){ds::CargoEvent e;e.type=LevelWire;e.item=l.level;e.ref=l.ref;core->queueCargo(e);++structSent;};
-            // Materials delivered here (item 100 + kind, the amount in the position) go to the same structure there.
-            { std::vector<mod::structures::MaterialSync::Have> have;for(auto& [ref,r]:byRef)have.push_back({ref,r->own});
-              for(auto& d:materialSync.observe(have)){
-                  ds::CargoEvent e;e.type=LevelWire;e.item=100u+d.kind;e.ref=d.ref;e.position={double(d.amount),0,0};core->queueCargo(e);++structSent;
-                  std::ostringstream o;o<<"STRUCT "<<d.amount<<" of material "<<int(d.kind)<<" delivered to ref "<<d.ref<<" here -> partner\n";note(o.str().c_str());}
-              for(auto it=levelIn.begin();it!=levelIn.end();){
-                  if(it->item<100){++it;continue;}
-                  mod::structures::MaterialSync::Delivered d{it->ref,uint8_t(it->item-100),int32_t(it->position[0])};auto f=byRef.find(d.ref);
-                  if(mod::structures::MaterialSync::wanted(d)&&f!=byRef.end()&&levelApi.give){
-                      mod::roads::Set s{};s[d.kind]=d.amount;levelApi.give(f->second->object,s);
-                      std::ostringstream o;o<<"STRUCT partner delivered "<<d.amount<<" of material "<<int(d.kind)<<" to ref "<<d.ref<<": counted here\n";note(o.str().c_str());}
-                  it=levelIn.erase(it);
-              } }
-            for(auto& l:levelSync.observe(seen)){tell(l);std::ostringstream o;o<<"STRUCT ref "<<l.ref<<" reached level "<<l.level<<" here -> partner\n";note(o.str().c_str());}
-            if(levelTell){levelTell=false;for(auto& l:seen)if(l.level>=2)tell(l);}
-            for(auto& e:levelIn)levelWants[e.ref]={e.item,now+60000};
-            for(auto it=levelWants.begin();it!=levelWants.end();){
-                auto f=byRef.find(it->first);
-                if(f==byRef.end()){if(now>it->second.second)it=levelWants.erase(it);else ++it;continue;}   // the copy is still being built
-                mod::structures::LevelSync::Level l{it->first,it->second.first};
-                if(mod::structures::LevelSync::wanted(f->second->level,l)){
-                    levelSync.applied(l);auto did=levelApi.raise(f->second->object,l.level);
-                    std::ostringstream o;o<<"STRUCT partner's structure ref "<<l.ref<<" is level "<<l.level<<", here "<<f->second->level<<": "<<did<<"\n";note(o.str().c_str());
-                }
-                it=levelWants.erase(it);
-            }
-        }
-        levelIn.clear();
-        for(auto& b:structSync.observe(records)) {
-            structKindOut(b);
-            ds::CargoEvent e;e.type=3;e.item=mod::structures::pack(b);e.ref=structIdBase+b.id;e.yaw=b.yaw;
-            e.position={b.position[0],b.position[2],b.position[1]};   // game -> adapter axes
-            core->queueCargo(e);++structSent;
-            std::ostringstream o;o<<"STRUCT built type "<<int(b.type)<<" id "<<b.id<<" at "<<b.position[0]<<","<<b.position[1]<<","<<b.position[2]<<" -> partner\n";note(o.str().c_str());
-        }
-        // The partner dismantled a structure: once our Net copy stands, remove it (Net only, a 3 m box around it).
-        for(auto& at:netCopies.due(records,now)) {
-            if(!unconstruct)break;
-            mod::puppet::Transform t;t.position=at;t.rotation={1,0,0,0,1,0,0,0,1};
-            unconstruct({-1.5f,-1.5f,-3,0},{1.5f,1.5f,3,0},t,false,false,true);++structRemoved;
-            std::ostringstream o;o<<"STRUCT partner removed at "<<at[0]<<","<<at[1]<<","<<at[2]<<"\n";note(o.str().c_str());
-        }
-        for(auto& rm:structSync.takeRemoved()) {
-            ds::CargoEvent e;e.type=4;e.ref=structIdBase+rm.id;e.item=rm.type;e.position={rm.position[0],rm.position[2],rm.position[1]};   // game -> adapter axes
-            core->queueCargo(e);
-            note(("STRUCT dismantled id "+std::to_string(rm.id)+" -> partner\n").c_str());
-        }
+        if(auto sent=others->carries(read,placedNow,now))note(("CARRY "+std::to_string(sent)+" events of what this porter carries -> other players\n").c_str());
     }
     uint64_t Runtime::repQueue(uint64_t entity,uint64_t* repOut){
         uint64_t rep=0,head=0;if(!entity||!sampler||!sampler->read(entity+0x60,&rep,8)||!rep||!sampler->read(rep+0x228,&head,8))return 0;
@@ -891,11 +676,10 @@ namespace mod_runtime {
     }
     void Runtime::repTickStart(){
         if(!sampler)return;
-        // The partner body and this porter: the mod calls the game on both from its tick.
+        // This porter (and a body the mod watches, none now): the mod calls the game on them from its tick.
         repBody.entity=repWatch;repSelf.entity=anchorNow().entity;
         for(auto* w:{&repBody,&repSelf}){w->entryEntity=w->entity;w->entryHead=repQueue(w->entity);if(w->entryHead)++w->waiting;}
     }
-    void Runtime::quietBodyInventory(uint64_t body,uint64_t now){quietInventoryOf(body,now,kukanBody,kukanComponent);}
     void Runtime::quietInventoryOf(uint64_t body,uint64_t now,uint64_t& kukanBody,uint64_t& kukanComponent){
         if(!sampler||!body){kukanBody=0;kukanComponent=0;return;}
         uint64_t vtable=0;
@@ -914,21 +698,21 @@ namespace mod_runtime {
         if(kukanCleared!=kukanNoted&&(kukanNoted<3||now-kukanNotedAt>=30000)){kukanNoted=kukanCleared;kukanNotedAt=now;
             note(("BODY the body's inventory component had been switched on by the game: switched off ("+std::to_string(kukanCleared)+" times so far)\n").c_str());}
     }
-    void Runtime::tickCrowd(const mod::puppet::Anchor& anchor,const mod::puppet::Transform* goal,const ds::Animation* sample,bool fresh,double speed,uint32_t actions,uint64_t now){
+    void Runtime::tickCrowd(const mod::puppet::Anchor& anchor,uint64_t now){
         if(!crowdBodies||(!crowdWanted&&!crowdBodies->size()))return;
         uint64_t began=mod::nowUs();
         if(crowdTickAt&&now-crowdTickAt>crowdGapWorstMs)crowdGapWorstMs=now-crowdTickAt;
         crowdTickAt=now;
-        // Rings of 6, 12, 18 ... bodies, 2 m apart, at the centre's height (flat ground is assumed). With no centre
-        // (no partner shown and no readable porter) they wait hidden.
+        // Rings of 6, 12, 18 ... bodies, 2 m apart around this porter, at his height (flat ground is assumed). With no
+        // readable porter they wait hidden.
         std::vector<mod::puppet::Transform> places(crowdWanted);std::vector<mod::others::Want> wants(crowdWanted);
-        bool centred=goal||(anchor.entity&&anchor.pose.available);
-        mod::puppet::Transform centre;if(goal)centre=*goal;else if(centred)centre=mod::puppet::transform(anchor.pose);
+        bool centred=anchor.entity&&anchor.pose.available;
+        mod::puppet::Transform centre;if(centred)centre=mod::puppet::transform(anchor.pose);
         for(size_t i=0;i<crowdWanted;++i){
             size_t ring=1,first=0;while(i>=first+6*ring){first+=6*ring;++ring;}
             double angle=6.283185307179586*double(i-first)/double(6*ring),radius=2.0*double(ring);
             places[i]=centre;places[i].position[0]+=radius*std::cos(angle);places[i].position[1]+=radius*std::sin(angle);
-            wants[i].key=i;if(centred){wants[i].goal=&places[i];wants[i].sample=sample;wants[i].fresh=fresh;wants[i].speed=speed;wants[i].actions=actions;}
+            wants[i].key=i;if(centred)wants[i].goal=&places[i];
         }
         crowdBodies->drive(wants,anchor,now);
         uint64_t took=mod::nowUs()-began;crowdSumUs+=took;++crowdTicks;if(took>crowdWorstUs)crowdWorstUs=took;
@@ -995,7 +779,7 @@ namespace mod_runtime {
         return o.str();
     }
     void Runtime::tickHostFinish(uint64_t now){
-        if(!config.group||!sampler||now<finishAt+500)return;
+        if(!sampler||now<finishAt+500)return;
         finishAt=now;
         // One mod-log line per reason, so a feature that stays idle says why without repeating itself.
         auto once=[&](const std::string& key,const std::string& text){if(finishLogged.insert(key).second)note(("STORYFINISH "+text+"\n").c_str());};
@@ -1078,7 +862,7 @@ namespace mod_runtime {
     }
     void Runtime::tickStory(uint64_t now) {
         tickHostFinish(now);
-        if(!core||!sampler)return;
+        if(!sampler)return;
         // The lab commands below run while puppet_probe is on, as the other puppet command files do: only while a command
         // waits or a watch runs.
         if(!(config.puppetProbe&&(storyWatchUntil||commandWaiting(storyCommand))))return;
@@ -1131,182 +915,6 @@ namespace mod_runtime {
             for(auto& r:mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,mod::cargo::MaxRecords))
                 if(r.mission==u.mission&&r.unit==u.unit&&mod::cargo::location(r)==mod::cargo::InWorld){cargoDelete(r.index);++removed;}
         return removed;
-    }
-    void Runtime::tickOrders(uint64_t now) {
-        if(!core||!sampler||!config.shareOrders){orderIn.clear();return;}
-        if(!orderTried){orderTried=true;try{orderRequest=mod::orders::nativeRequest(*sampler);}catch(const std::exception& e){note((std::string("ORDER unavailable: ")+e.what()+"\n").c_str());health.refuse("group_orders","standard orders cannot be taken together here (the game's order call differs)",mod::nowMs());}}
-        bool linked=core->connected()&&partnerMode();
-        if(!linked&&orderLinked)orderSync.reset();   // the next partner is told what is under way
-        orderLinked=linked;
-        if(!orderRequest||!linked){orderIn.clear();return;}
-        if(orderIn.empty()&&now-orderReadAt<mod::activeTimers().orderReadMs)return;
-        orderReadAt=now;
-        auto orders=orderSnap.orders(*sampler,sampler->base,now);if(orders.empty())return;
-        static const char* names[]={"","start","success","fail"};
-        std::vector<mod::orders::Unit> units;if(config.shareOrderUnits)units=orderSnap.units(*sampler,sampler->base,now);
-        for(auto& e:orderIn){
-            if((e.item&0xffff)>=mod::orders::UnitBase&&(e.item&0xffff)<mod::orders::UnitBase+64){
-                // The partner handed a unit in: it is delivered here too, and this game's copy of that cargo goes.
-                uint8_t n=uint8_t((e.item&0xffff)-mod::orders::UnitBase);
-                if(!config.shareOrderUnits)continue;
-                bool mine=false;for(auto& o:orders)if(o.id==e.ref)mine=mod::orders::takes(orderSync.scope,o);
-                if(!mine){std::ostringstream o;o<<"ORDER partner handed in unit "<<int(n)<<" of "<<std::hex<<e.ref<<std::dec<<": not an order taken from the partner here\n";note(o.str().c_str());continue;}
-                auto* u=unitSync.wanted(units,e.ref,n);
-                std::ostringstream o;o<<"ORDER partner handed in unit "<<int(n)<<" of "<<std::hex<<e.ref<<std::dec;
-                if(!u){o<<": not waiting here\n";note(o.str().c_str());continue;}
-                unitSync.applied(e.ref,n);
-                const uint32_t packed=(uint32_t(e.position[0])&0xffff)|((e.item>>16)<<16);
-                const unsigned removed=deliverUnitHere(*u,packed,float(e.position[1]),float(e.position[2]));
-                o<<": marked delivered, "<<removed<<" cargo record(s) removed\n";note(o.str().c_str());continue;
-            }
-            mod::orders::Change c{e.ref,uint8_t(e.item)};if(c.what<1||c.what>3)continue;
-            if(!orderSync.wanted(orders,c)){std::ostringstream o;o<<"ORDER partner's "<<names[c.what]<<" of "<<std::hex<<c.id<<std::dec<<" does not apply here";
-                for(auto& x:orders)if(x.id==c.id)o<<" (detail "<<int(x.detail)<<", state "<<x.state<<", result "<<int(x.result)<<")";
-                o<<"\n";note(o.str().c_str());continue;}
-            bool ok=orderRequest(c.id,c.what);if(ok){orderSync.applied(c);++orderApplied;}
-            std::ostringstream o;o<<"ORDER partner: "<<names[c.what]<<" of "<<std::hex<<c.id<<std::dec<<(ok?" requested":" refused by the game")<<"\n";note(o.str().c_str());
-        }
-        if(!orderIn.empty()){orderIn.clear();return;}   // the game runs the requests on its next update: look again then
-        if(config.shareOrderUnits){
-            std::vector<uint64_t> underSent;for(auto& o:orders)if(mod::orders::sends(orderSync.scope,o)&&o.state==mod::orders::Progress)underSent.push_back(o.id);
-            for(auto& u:unitSync.observe(units,underSent)){
-                ds::CargoEvent e;e.type=mod::orders::WireType;e.item=uint32_t(mod::orders::UnitBase+u.unit);e.ref=u.mission;
-                // The wire keeps positions within 100 km: the packed word travels as its low half there and its high
-                // half in the item's upper bits; the two condition values are small numbers (a float is exact in a double).
-                e.item|=(u.packed>>16)<<16;
-                auto fits=[](float v){return std::isfinite(v)&&std::fabs(v)<=100000.f?double(v):0.0;};
-                e.position={double(u.packed&0xffff),fits(u.life[0]),fits(u.life[1])};
-                core->queueCargo(e);++orderSent;
-                std::ostringstream o;o<<"ORDER unit "<<int(u.unit)<<" of "<<std::hex<<u.mission<<std::dec<<" handed in here -> partner\n";note(o.str().c_str());
-            }
-        }
-        for(auto& c:orderSync.observe(orders)){
-            ds::CargoEvent e;e.type=mod::orders::WireType;e.item=c.what;e.ref=c.id;core->queueCargo(e);++orderSent;
-            std::ostringstream o;o<<"ORDER "<<names[c.what]<<" of "<<std::hex<<c.id<<std::dec<<" here -> partner\n";note(o.str().c_str());
-        }
-    }
-    void Runtime::tickRoads(uint64_t now) {
-        if(!core||!sampler||!config.shareRoads){roadIn.clear();return;}
-        if(!roadTried){roadTried=true;try{roadApi=mod::roads::nativeApi(*sampler);}catch(const std::exception& e){note((std::string("ROAD unavailable: ")+e.what()+"\n").c_str());health.refuse("group_roads","roads others built do not count in your game here (the game's road calls differ)",mod::nowMs());}}
-        // Another world (a save loaded): the pavers' numbers jump; learn them again once it has settled.
-        auto anchor=anchorNow();
-        if(anchor.entity!=roadPorter){roadPorter=anchor.entity;roadSync.forget();roadSettled=now+mod::activeTimers().roadSettleMs;roadTell=true;}
-        bool linked=core->connected()&&partnerMode();if(linked&&!roadLinked)roadTell=true;
-        roadLinked=linked;
-        if(!roadApi.give||!roadPorter||now<roadSettled||now-roadReadAt<mod::activeTimers().roadReadMs)return;
-        roadReadAt=now;
-        auto pavers=mod::roads::readPavers(*sampler,sampler->base);
-        // On joining (and after a save was loaded) each side tells the other all its pavers hold: both worlds get
-        // the roads of either.
-        if(roadTell&&linked&&!pavers.empty()){
-            roadTell=false;auto all=mod::roads::Sync::everything(pavers);
-            for(auto& n:all){ds::CargoEvent e;e.type=mod::roads::WireType;e.item=n.item;e.ref=n.id;e.position={double(n.amount),0,0};core->queueCargo(e);++roadSent;}
-            std::ostringstream o;o<<"ROAD this world's pavers -> partner ("<<all.size()<<" entries)\n";note(o.str().c_str());
-        }
-        // First what this game saw (so a delivery here is never mistaken for the partner's), then the partner's news.
-        for(auto& n:roadSync.observe(pavers)){
-            if(!core->connected()||!partnerMode())continue;
-            ds::CargoEvent e;e.type=mod::roads::WireType;e.item=n.item;e.ref=n.id;e.position={double(n.amount),0,0};core->queueCargo(e);++roadSent;
-            std::ostringstream o;if(n.item==mod::roads::Built)o<<"ROAD built at paver "<<n.id<<" here -> partner\n";else o<<"ROAD "<<n.amount<<" of material "<<n.item-mod::roads::Material<<" delivered to paver "<<n.id<<" here -> partner\n";
-            note(o.str().c_str());
-        }
-        for(auto& e:roadIn){
-            mod::roads::News n{uint32_t(e.ref),e.item,int32_t(e.position[0])};
-            auto* p=mod::roads::Sync::wanted(pavers,n);if(!p)continue;
-            std::ostringstream o;
-            if(n.item==mod::roads::Built){roadSync.applied(n.id);roadApi.complete(p->address);o<<"ROAD partner's road at paver "<<n.id<<" is built: completed here\n";}
-            else if(n.item>=mod::roads::Total){
-                // Read again: an earlier entry of the same batch may have changed this paver.
-                mod::roads::Paver fresh=*p;if(!sampler->read(p->address+0x210,fresh.own.data(),sizeof fresh.own)||!sampler->read(p->address+0x248,fresh.net.data(),sizeof fresh.net))continue;
-                int32_t owed=mod::roads::Sync::owed(fresh,n);if(owed<=0)continue;
-                mod::roads::Set s{};s[n.item-mod::roads::Total]=owed;roadSync.applied(n.id);roadApi.give(p->address,s);
-                o<<"ROAD partner's paver "<<n.id<<" holds "<<n.amount<<" of material "<<n.item-mod::roads::Total<<": "<<owed<<" added here\n";
-            }
-            else{mod::roads::Set s{};s[n.item-mod::roads::Material]=n.amount;if(p->level<2)roadSync.applied(n.id);roadApi.give(p->address,s);
-                o<<"ROAD partner delivered "<<n.amount<<" of material "<<n.item-mod::roads::Material<<" to paver "<<n.id<<": counted here\n";}
-            ++roadApplied;note(o.str().c_str());
-        }
-        roadIn.clear();
-    }
-    void Runtime::tickVoidouts(uint64_t now){
-        if(!core||!sampler||!config.shareEnemies){voidIn.clear();return;}
-        if(!voidTried){voidTried=true;try{voidAdd=mod::voidout::nativeAdd(*sampler,[this](const std::string& row){note(row.c_str());});}catch(const std::exception& e){note((std::string("VOIDOUT unavailable: ")+e.what()+"\n").c_str());}}
-        if(!voidAdd||(voidIn.empty()&&now-voidReadAt<mod::activeTimers().voidReadMs))return;
-        voidReadAt=now;
-        auto anchor=anchorNow();if(anchor.entity!=voidPorter){voidPorter=anchor.entity;voidSync.forget();}
-        auto table=mod::voidout::read(*sampler,sampler->base);
-        for(auto& k:voidSync.observe(table)){
-            if(!core->connected()||!partnerMode())continue;
-            core->queueCargo(mod::voidout::encode(k));
-            std::ostringstream o;o<<"VOIDOUT a crater appeared here (radius "<<k.radius<<" m) -> partner\n";note(o.str().c_str());
-        }
-        for(auto& e:voidIn){
-            auto k=mod::voidout::decode(e);if(!k)continue;
-            if(!mod::voidout::Sync::wanted(table,*k)){note("VOIDOUT the partner's crater is here already\n");continue;}
-            if(auto id=voidAdd(*k)){voidSync.applied(id);std::ostringstream o;o<<"VOIDOUT the partner's crater added here (radius "<<k->radius<<" m)\n";note(o.str().c_str());}
-            else note("VOIDOUT the partner's crater was refused (no crater resource yet)\n");
-        }
-        voidIn.clear();
-    }
-    void Runtime::tickBts(uint64_t now) {
-        if(!core||!sampler||!config.shareEnemies){btIn.clear();return;}
-        if(!btTried){btTried=true;try{btDestroy=mod::bts::nativeDestroy(*sampler);btHurt=mod::bts::nativeHurt(*sampler);btCatcher=mod::bts::nativeCatcher(*sampler);}catch(const std::exception& e){note((std::string("BT unavailable: ")+e.what()+"\n").c_str());health.refuse("share_enemies","BTs the others beat or hurt do not change in your game here (the game's BT calls differ)",mod::nowMs());}}
-        if(!btDestroy||!btCatcher||(btIn.empty()&&now-btReadAt<500))return;
-        btReadAt=now;
-        auto anchor=anchorNow();std::array<double,3> at{};bool here=anchor.entity&&anchor.pose.available;
-        if(here){auto p=mod::puppet::transform(anchor.pose).position;at={double(p[0]),double(p[1]),double(p[2])};}
-        auto gazers=mod::bts::readGazers(*sampler,sampler->base);auto fights=mod::bts::readFights(*sampler,sampler->base);
-        bool send=core->connected()&&partnerMode();
-        bool visiting=fightVisiting();   // the catcher fight here is a visited one (fights.h): not this world's to share
-        // One health bar for the two games' catchers: first what this game's lost since the last look goes out, then
-        // what the partner's lost is taken off here.
-        auto catchers=fights.active>0?mod::bts::readCatchers(*sampler,sampler->base):std::vector<mod::bts::Catcher>{};
-        for(auto& h:healthSync.observe(catchers)){
-            if(!send||visiting)continue;
-            ds::CargoEvent e;e.type=mod::bts::WireType;e.item=mod::bts::CatcherHurt;e.ref=h.key;e.position={double(h.percent),0,0};core->queueCargo(e);++btSent;
-            std::ostringstream o;o<<"BT catcher "<<std::hex<<h.key<<std::dec<<" lost "<<h.percent<<" % here -> partner\n";note(o.str().c_str());
-        }
-        for(auto& e:btIn){
-            if(visiting&&e.item!=mod::bts::GazerDead)continue;
-            if(e.item==mod::bts::CatcherHurt){
-                mod::bts::HealthSync::Hurt h{e.ref,float(e.position[0])};
-                const auto i=mod::bts::indexOf(catchers,h.key);
-                if(auto next=i?healthSync.applied(catchers,h):std::nullopt){btHurt(catchers[*i],*next);catchers[*i].percent=*next;++btApplied;
-                    std::ostringstream o;o<<"BT partner took "<<h.percent<<" % off catcher "<<std::hex<<h.key<<std::dec<<": now "<<*next<<" % here\n";note(o.str().c_str());}
-                continue;
-            }
-            if(e.item==mod::bts::GazerDead){
-                if(auto* g=mod::bts::GazerSync::wanted(gazers,e.ref)){gazerSync.applied(e.ref);btDestroy(g->address);++btApplied;std::ostringstream o;o<<"BT partner destroyed a gazer: gone here too (lod "<<g->lod<<")\n";note(o.str().c_str());}
-                continue;
-            }
-            double d=1e9;if(here)d=std::sqrt((at[0]-e.position[0])*(at[0]-e.position[0])+(at[1]-e.position[1])*(at[1]-e.position[1]));
-            if(!mod::bts::FightSync::wanted(fights,e.item,d))continue;
-            // Not into a new fight while this porter is down or just lost one here (bts.h FightSync::resting).
-            if(e.item==mod::bts::FightOn&&(vitalsSeen.dead||fightSync.resting(now))){
-                if(!btQuietTold){btQuietTold=true;note("BT partner's fight not started here: this porter is down or just lost a fight\n");}continue;}
-            btCatcher(e.item==mod::bts::FightOn?0:1);++btApplied;
-            note(e.item==mod::bts::FightOn?"BT partner is in a catcher fight: it starts here too\n":"BT partner's catcher fight is over, area cleared: ended here too\n");
-        }
-        if(!btIn.empty()){btIn.clear();return;}                          // look again next time, after the game acted
-        // On joining (and after a load, once it has settled): the gazers destroyed in this world go to the partner.
-        if(anchor.entity!=btPorter){btPorter=anchor.entity;btSettled=now+mod::activeTimers().btSettleMs;btTell=true;}
-        if(send&&!btLinked)btTell=true;
-        btLinked=send;
-        if(btTell&&send&&btPorter&&now>=btSettled){
-            btTell=false;auto all=mod::bts::GazerSync::everything(gazers);
-            for(auto k:all){ds::CargoEvent e;e.type=mod::bts::WireType;e.item=mod::bts::GazerDead;e.ref=k;core->queueCargo(e);++btSent;}
-            if(!all.empty()){std::ostringstream o;o<<"BT "<<all.size()<<" gazers are destroyed in this world -> partner\n";note(o.str().c_str());}
-        }
-        for(auto k:gazerSync.observe(gazers)){
-            if(!send)continue;
-            ds::CargoEvent e;e.type=mod::bts::WireType;e.item=mod::bts::GazerDead;e.ref=k;core->queueCargo(e);++btSent;note("BT a gazer was destroyed here -> partner\n");
-        }
-        if(!fightSync.resting(now))btQuietTold=false;
-        for(auto w:fightSync.observe(fights,now)){
-            if(!send||!here||visiting)continue;
-            ds::CargoEvent e;e.type=mod::bts::WireType;e.item=w;e.position=at;core->queueCargo(e);++btSent;
-            note(w==mod::bts::FightOn?"BT a catcher fight runs here -> partner\n":"BT a catcher fight ended here with the area cleared -> partner\n");
-        }
     }
     bool Runtime::fightVisiting() const {return fights&&(fights->role()==mod::fights::Role::Visitor||fights->shown());}
     void Runtime::tickFights(uint64_t now){
@@ -1398,58 +1006,6 @@ namespace mod_runtime {
 #endif
         for(auto& line:storyBoss->takeNotices()){
             storyLines.push_back(wide(line));
-        }
-    }
-    void Runtime::tickEnemies(uint64_t now) {
-        if(!core||!sampler||!config.shareEnemies){enemyIn.clear();return;}
-        if(!enemyTried){try{campAlert=mod::enemies::nativeAlert(*sampler);}catch(const std::exception& e){note((std::string("ENEMY camp alert call unavailable: ")+e.what()+"\n").c_str());health.refuse("share_enemies","camps the others alarm do not react in your game here (the game's alert call differs)",mod::nowMs());}}
-        if(!enemyTried){enemyTried=true;try{enemyDefeat=mod::enemies::nativeDefeat(*sampler);}catch(const std::exception& e){note((std::string("ENEMY unavailable: ")+e.what()+"\n").c_str());health.refuse("share_enemies","enemies the others defeat do not change in your game here (the game's enemy calls differ)",mod::nowMs());}}
-        if(!enemyDefeat||(enemyIn.empty()&&now-enemyReadAt<500))return;
-        enemyReadAt=now;
-        auto t0=mod::nowUs();auto mules=mod::enemies::readMules(*sampler,sampler->base);
-        if(!enemyTimed&&!mules.empty()){enemyTimed=true;std::ostringstream o;o<<"ENEMY "<<mules.size()<<" MULEs read in "<<(mod::nowUs()-t0)/1000.<<" ms\n";note(o.str().c_str());}
-        if(mules.empty())return;
-        auto camps=campAlert?mod::enemies::readCamps(*sampler,sampler->base):std::vector<mod::enemies::Camp>{};
-        for(auto& e:enemyIn){
-            if(e.item==mod::enemies::CampAlert){
-                if(auto* c=campSync.wanted(camps,e.ref)){campSync.applied(e.ref);campAlert(c->uuid);++enemyApplied;note("ENEMY partner's camp alarm: this game's camp is put on alert\n");}
-                continue;
-            }
-            mod::enemies::Down d{e.ref,uint8_t(e.item)};
-            if(auto* m=enemySync.wanted(mules,d)){
-                enemySync.applied(d.key);enemyDefeat(m->address,d.kind);++enemyApplied;
-                if(d.kind!=mod::enemies::Fainted&&d.kind!=mod::enemies::Dead)enemyRetry[d.key]=now;   // see below
-                std::ostringstream o;o<<"ENEMY partner put a MULE down: id "<<std::hex<<m->id<<std::dec<<" kind "<<int(d.kind)<<" lod "<<m->lod<<"\n";note(o.str().c_str());
-            }
-        }
-        if(!enemyIn.empty()){enemyIn.clear();mules=mod::enemies::readMules(*sampler,sampler->base);}
-        // The game does not always take a knock-out or a sleep from outside (live: an alerted MULE ignored "asleep");
-        // a MULE the partner reported down that still stands a second later is made to faint, which the game takes.
-        for(auto it=enemyRetry.begin();it!=enemyRetry.end();){
-            if(now-it->second<1000){++it;continue;}
-            for(auto& m:mules)if(!m.clone&&mod::enemies::key(m.uuid)==it->first&&mod::enemies::condition(m.state,m.flags)==mod::enemies::Up&&m.state!=5){
-                enemyDefeat(m.address,mod::enemies::Fainted);note("ENEMY the partner's MULE still stood here: made to faint instead\n");}
-            it=enemyRetry.erase(it);
-        }
-        // On joining (and after a load, once it has settled): the MULEs that are down here go to the partner.
-        { auto anchor=anchorNow();bool linked=core->connected()&&partnerMode();
-          if(anchor.entity!=enemyPorter){enemyPorter=anchor.entity;enemySettled=now+mod::activeTimers().enemySettleMs;enemyTell=true;}
-          if(linked&&!enemyLinked)enemyTell=true;
-          enemyLinked=linked;
-          if(enemyTell&&linked&&enemyPorter&&now>=enemySettled){
-              enemyTell=false;auto all=mod::enemies::Sync::everything(mules);
-              for(auto& d:all){ds::CargoEvent e;e.type=mod::enemies::WireType;e.item=d.kind;e.ref=d.key;core->queueCargo(e);++enemySent;}
-              if(!all.empty()){std::ostringstream o;o<<"ENEMY "<<all.size()<<" MULEs are down in this world -> partner\n";note(o.str().c_str());}
-          } }
-        for(auto k:campSync.observe(camps)){
-            if(!core->connected()||!partnerMode())continue;
-            ds::CargoEvent e;e.type=mod::enemies::WireType;e.item=mod::enemies::CampAlert;e.ref=k;core->queueCargo(e);++enemySent;
-            note("ENEMY a camp went on alert here -> partner\n");
-        }
-        for(auto& d:enemySync.observe(mules)){
-            if(!core->connected()||!partnerMode())continue;
-            ds::CargoEvent e;e.type=mod::enemies::WireType;e.item=d.kind;e.ref=d.key;core->queueCargo(e);++enemySent;
-            std::ostringstream o;o<<"ENEMY a MULE went down here: kind "<<int(d.kind)<<" -> partner\n";note(o.str().c_str());
         }
     }
     std::filesystem::path Runtime::roadLedgerPath() const {

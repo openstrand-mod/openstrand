@@ -17,13 +17,12 @@ namespace mod_runtime {
     }
     void Runtime::tickCutvote(uint64_t now,bool intercept){
         using namespace mod::cutscene;
-        // Default two-player path has no clocks, memory reads, allocations or network work in the adapter.
-        if(!sampler||!config.gameThread||!dispatchVerified||(!config.group&&config.cutsceneSkip=="each"&&!cutvoteLab&&!cutvoteScene.active))return;
+        if(!sampler||!config.gameThread||!dispatchVerified)return;
         const Own own{config.cutsceneSkip,config.cutsceneVoteSeconds,config.cutsceneWindowSeconds,config.cutsceneTogether};
         auto settings=cutvotePolicy.settings(own,now);
         if(settings.rule==Rule::Each&&!cutvoteLab&&!cutvoteScene.active)return;
         // Courier reads are shared with the other event consumers. They arrive while the world is gated too.
-        if(config.group&&!config.strandToken.empty()&&settings.rule!=Rule::Each&&!intercept)groupCourier();
+        if(!config.strandToken.empty()&&settings.rule!=Rule::Each&&!intercept)groupCourier();
         if(now>=cutvoteOrdersAt){cutvoteOrdersAt=now+250;
             cutvoteIdentity.orders(orderSnap.orders(*sampler,sampler->base,now));}
         auto state=mod::cutscene::read(*sampler);auto scene=cutvoteIdentity.sample(state);
@@ -40,7 +39,7 @@ namespace mod_runtime {
         View view;view.settings=settings;view.hostIsMe=cutvoteGroup.host;view.gone=cutvoteGroup.gone;
         // No nearby-roster LEAVE is called a disconnect: the relay also removes players when their pose is hidden
         // by a cutscene. Explicit cutscene leaves and the planner's 45 s timeout supply departure evidence.
-        view.online=config.group&&crowd&&crowd->client().online();
+        view.online=crowd&&crowd->client().online();
         if(crowd)view.nearby=unsigned(crowd->client().nearby().size());
         if(cutvoteBypass)cutvote.leave(scene.id,Why::Ended,now); // stop counting an instance that cannot intercept
         // A separate input, not the transient OnSkip pulse. modKey includes the scripted keyboard path.

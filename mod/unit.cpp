@@ -12,27 +12,24 @@ int main() {
     assert(!uniqueSignature({1},{1,2}));assert(!uniqueSignature({}, {1}));
     assert(!uniqueSignature({1,2,3},{2,4}));
     for(auto p:std::vector<std::vector<int>>{{},{-1,-1},{256},{-2}}) {bool threw=false;try{uniqueSignature({},p);}catch(const std::invalid_argument&){threw=true;}assert(threw);}
-    std::string good=R"({"role":"host","peer":"127.0.0.1","slot":0,"peer_slot":1,"nickname":"test","provider":"synthetic","session":123})";
+    std::string good=R"({"slot":0,"nickname":"test","provider":"synthetic","session":123})";
     {std::string group=R"({"server":"127.0.0.1","others":8,"discovery_sha256":"9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b","slot":0,"nickname":"test","provider":"game","session":123,"required":true,"game_thread":true,"puppet_probe":true,"server_info":true,"relay":"127.0.0.1:8090","relay_key":"key","relay_mode":"broadcast","player_id":7,"online_server":"http://127.0.0.1:8089/auth/ds","strand_token":"abc","travel":true})";
-     auto travel=mod::parseConfig(group);assert(travel.travel&&travel.group);
+     auto travel=mod::parseConfig(group);assert(travel.travel);
      for(auto field:{std::string("server_info"),std::string("game_thread"),std::string("puppet_probe")}){auto bad=group;auto at=bad.find("\""+field+"\":true");bad.replace(at,field.size()+7,"\""+field+"\":false");bool refused=false;try{mod::parseConfig(bad);}catch(...){refused=true;}assert(refused);}
      for(auto pair:std::vector<std::pair<std::string,std::string>>{{"\"relay_mode\":\"broadcast\"","\"relay_mode\":\"pairs\""},{"\"strand_token\":\"abc\",",""}}){auto bad=group;auto at=bad.find(pair.first);bad.replace(at,pair.first.size(),pair.second);bool refused=false;try{mod::parseConfig(bad);}catch(...){refused=true;}assert(refused);}}
-    auto c=mod::parseConfig(good);assert(!c.travel);assert(c.slot==0&&c.peerSlot==1&&c.logging&&c.peerAddress==0x7f000001&&!c.bindAddress);
+    auto c=mod::parseConfig(good);assert(!c.travel);assert(c.slot==0&&c.logging&&!c.serverAddress);
     // Bodies: guarded by default; body_rep_guard false runs them unguarded.
     assert(c.bodyRepGuard);
     {auto b=good;b.pop_back();b+=",\"body_rep_guard\":false}";auto u=mod::parseConfig(b);assert(!u.bodyRepGuard);}
     {auto b=good;b.pop_back();b+=",\"body_update_link\":true}";auto u=mod::parseConfig(b);assert(u.bodyRepGuard);}   // a key of a removed feature (0.3.5): loads, does nothing
-    // Peers: loopback or any unicast IPv4 (LAN, VPN, public); never names, 0/8, multicast, reserved or broadcast.
+    // Addresses (the server): loopback or any unicast IPv4 (LAN, VPN, public); never names, 0/8, multicast, reserved or broadcast.
     for(auto a:{"127.0.0.1","192.168.1.20","10.0.0.5","100.101.102.103","8.8.4.4","223.255.255.254"})assert(mod::peerAddress(a));
     assert(*mod::peerAddress("192.168.1.20")==0xc0a80114u);
     for(auto a:{"","localhost","0.0.0.0","0.1.2.3","255.255.255.255","224.0.0.1","239.1.1.1","240.0.0.1","1.2.3","1.2.3.4.5","1.2.3.256","01.2.3.4","1..2.3"," 1.2.3.4","1.2.3.4 ","a.b.c.d"})assert(!mod::peerAddress(a));
-    auto lan=good;lan.replace(lan.find("127.0.0.1"),9,"100.64.0.7");
-    assert(mod::parseConfig(lan).peerAddress==0x64400007u);
-    {auto b=lan;b.pop_back();b+=",\"bind\":\"100.64.0.2\"}";assert(mod::parseConfig(b).bindAddress==0x64400002u);}
-    {auto b=good;b.pop_back();b+=",\"bind\":\"192.168.1.2\"}";bool threw=false;try{mod::parseConfig(b);}catch(const std::exception&){threw=true;}assert(threw);}   // loopback peer, LAN bind
-    {auto b=lan;b.replace(b.find("100.64.0.7"),10,"224.0.0.9");bool threw=false;try{mod::parseConfig(b);}catch(const std::exception&){threw=true;}assert(threw);}
+    {auto s=good;s.pop_back();s+=",\"server\":\"100.64.0.7\"}";assert(mod::parseConfig(s).serverAddress==0x64400007u);}
+    {auto s=good;s.pop_back();s+=",\"server\":\"224.0.0.9\"}";bool threw=false;try{mod::parseConfig(s);}catch(const std::exception&){threw=true;}assert(threw);}
     for(auto s:{"{}", "[]", "{\"slot\":01}", "{\"slot\":0,\"slot\":1}", "{\"role\":true}", "{\"x\":0}"}) {bool threw=false;try{mod::parseConfig(s);}catch(const std::exception&){threw=true;}assert(threw);}
-    for(auto replacement: {std::pair<std::string,std::string>{"\"peer_slot\":1","\"peer_slot\":16"},{"\"peer_slot\":1","\"peer_slot\":0"},{"\"session\":123","\"session\":0"},{"\"synthetic\"","\"unknown\""}}) {auto s=good;s.replace(s.find(replacement.first),replacement.first.size(),replacement.second);bool threw=false;try{mod::parseConfig(s);}catch(const std::exception&){threw=true;}assert(threw);}
+    for(auto replacement: {std::pair<std::string,std::string>{"\"session\":123","\"session\":0"},{"\"synthetic\"","\"unknown\""}}) {auto s=good;s.replace(s.find(replacement.first),replacement.first.size(),replacement.second);bool threw=false;try{mod::parseConfig(s);}catch(const std::exception&){threw=true;}assert(threw);}
     auto discovery=good;discovery.replace(discovery.find("synthetic"),9,"game");discovery.pop_back();
     discovery+=",\"discovery\":true,\"discovery_sha256\":\""+std::string(mod::discovery::PinnedHash)+"\"}";
     assert(mod::parseConfig(discovery).discovery);
@@ -58,8 +55,6 @@ int main() {
     assert(refused(withKeys(good,"\"player_colours\":1")));
     // Keys of removed features (0.3.5) load and do nothing.
     for(auto key:{"\"progress_mismatch\":\"refuse\"","\"progress_mismatch\":\"bogus\"","\"join_at_host\":true","\"join_move\":\"native\""})assert(!refused(withKeys(good,key)));
-    auto noRole=good;noRole.erase(noRole.find("\"role\":\"host\","),14);assert(mod::parseConfig(noRole).role=="none");
-    auto guest=good;guest.replace(guest.find("host"),4,"guest");assert(mod::parseConfig(guest).role=="guest");
     auto threaded=withKeys(gameBase,"\"game_thread\":true,"+pin);
     assert(mod::parseConfig(threaded).gameThread&&!mod::parseConfig(threaded).selfTick);
     assert(refused(withKeys(threaded,"\"self_tick\":true")));
@@ -69,28 +64,20 @@ int main() {
     assert(mod::parseConfig(withKeys(threaded,"\"puppet_probe\":true,\"required\":true")).puppetProbe);
     assert(refused(withKeys(game,"\"puppet_probe\":true,\"required\":true")));
     assert(!mod::parseConfig(good).selfTick);
-    // Notices in the game's info log: off by default; only where the game thread runs.
-    assert(!mod::parseConfig(threaded).notices&&mod::parseConfig(withKeys(threaded,"\"notices\":true")).notices);
-    assert(refused(withKeys(good,"\"notices\":true"))&&refused(withKeys(game,"\"notices\":true")));
+    // The retired two-player link's keys (an old config's) load and do nothing, whatever their value.
+    for(auto key:{"\"notices\":true","\"impairment\":true","\"link\":\"internet\"","\"fault\":\"version\"","\"carry_visual\":true","\"partner\":\"own\"","\"partner_marker\":true","\"udp_port\":50000,\"peer_udp_port\":50001","\"peer\":\"127.0.0.1\",\"peer_slot\":1,\"role\":\"host\""})assert(!refused(withKeys(threaded,key)));
     // Keys of removed features (0.3.5) load and do nothing.
     for(auto key:{"\"share_order_load\":true","\"share_rewards\":true"})assert(!refused(withKeys(threaded,key)));
     // Keys of removed features (0.3.5) load and do nothing.
     for(auto key:{"\"share_enemy_positions\":true","\"enemy_position_pull\":true","\"enemy_position_goal\":true"})assert(!refused(withKeys(threaded,std::string("\"share_enemies\":true,")+key)));
-    // The delivery-delay impairment works with the real game too (two copies on one PC standing in for an internet
-    // link); injected faults stay synthetic-only.
-    assert(!mod::parseConfig(threaded).impairment&&mod::parseConfig(withKeys(threaded,"\"impairment\":true")).impairment);
-    // The stand-in link takes a known profile only; none by default.
-    assert(mod::parseConfig(threaded).link=="none"&&mod::parseConfig(withKeys(threaded,"\"link\":\"internet\"")).link=="internet"&&mod::parseConfig(withKeys(threaded,"\"link\":\"poor\"")).link=="poor");
-    assert(refused(withKeys(threaded,"\"link\":\"lan\"")));
-    assert(refused(withKeys(threaded,"\"fault\":\"version\"")));assert(mod::parseConfig(withKeys(good,"\"fault\":\"version\"")).fault=="version");
     // Virtual pad: only on a ticking, required mod; off by default; never with discovery.
     assert(!mod::parseConfig(good).virtualPad);
-    assert(!mod::parseConfig(good).carryVisual&&!mod::parseConfig(threaded).carryVisual);   // ds3: off by default
-    assert(mod::parseConfig(withKeys(threaded,"\"carry_visual\":true")).carryVisual);
-    assert(refused(withKeys(good,"\"carry_visual\":true")));                                // needs the game provider
-    // Partner presence from the start: off by default; peer/own need puppet_probe and an explicit role.
+    // The lab's puppet_probe (bodies and the game's own calls): with the game thread and required.
     auto probe=withKeys(threaded,"\"puppet_probe\":true,\"required\":true");
     assert(!mod::parseConfig(probe).labGodmode);
+    // partner_tag (the other players' names over their bodies; the key keeps its old name) reads bodies: puppet_probe.
+    assert(refused(withKeys(threaded,"\"partner_tag\":true")));
+    assert(mod::parseConfig(withKeys(probe,"\"partner_tag\":true")).partnerTag);
 #ifndef COOP_RELEASE
     assert(mod::parseConfig(withKeys(probe,"\"lab_godmode\":true")).labGodmode);   // lab only
 #endif
@@ -98,21 +85,6 @@ int main() {
 #ifdef COOP_RELEASE
     assert(refused(withKeys(probe,"\"lab_godmode\":true")));   // the launcher sets puppet_probe in every config
 #endif
-    // The partner link's UDP ports: slot-derived unless named; both or neither, 1024..65535, with a partner.
-    {auto base=std::string(good);auto named=mod::parseConfig(withKeys(base,"\"udp_port\":50000,\"peer_udp_port\":50001"));
-     assert(named.udpPort==50000&&named.peerUdpPort==50001&&mod::parseConfig(base).udpPort==0);
-     assert(mod::parseConfig(withKeys(base,"\"udp_port\":1024,\"peer_udp_port\":65535")).peerUdpPort==65535);
-     assert(refused(withKeys(base,"\"udp_port\":50000"))&&refused(withKeys(base,"\"peer_udp_port\":50001")));
-     assert(refused(withKeys(base,"\"udp_port\":1023,\"peer_udp_port\":50001"))&&refused(withKeys(base,"\"udp_port\":50000,\"peer_udp_port\":65536"))&&refused(withKeys(base,"\"udp_port\":\"50000\",\"peer_udp_port\":50001")));}
-    assert(mod::parseConfig(probe).partner=="off");
-    assert(mod::parseConfig(withKeys(probe,"\"partner\":\"own\"")).partner=="own");
-    assert(mod::parseConfig(withKeys(probe,"\"partner\":\"peer\"")).partner=="peer");
-    assert(refused(withKeys(probe,"\"partner\":\"mirror\"")));
-    assert(refused(withKeys(threaded,"\"partner\":\"own\"")));                             // no puppet_probe
-    {auto none=probe;none.erase(none.find("\"role\":\"host\","),14);assert(refused(withKeys(none,"\"partner\":\"own\"")));}
-    assert(mod::parseConfig(withKeys(threaded,"\"partner\":\"off\"")).partner=="off");
-    assert(!mod::parseConfig(probe).partnerMarker&&mod::parseConfig(withKeys(probe,"\"partner_marker\":true")).partnerMarker);
-    assert(refused(withKeys(threaded,"\"partner_marker\":true")));                          // no puppet_probe
     // Other players (others.h): off by default, at most 32, and only where bodies can be made.
     assert(mod::parseConfig(probe).others==0&&mod::parseConfig(withKeys(probe,"\"others\":32")).others==32&&mod::parseConfig(withKeys(probe,"\"others\":0")).others==0);
     assert(refused(withKeys(probe,"\"others\":33")));assert(refused(withKeys(probe,"\"others\":true")));assert(refused(withKeys(probe,"\"others\":\"4\"")));
@@ -242,11 +214,11 @@ int main() {
     {assert(!mod::parseConfig(probe).gestures&&mod::parseConfig(withKeys(probe,"\"gestures\":true")).gestures);
      assert(refused(withKeys(threaded,"\"gestures\":true"))&&refused(withKeys(probe,"\"gestures\":true,\"partner_animation\":false")));
      assert(refused(withKeys(probe,"\"gestures\":1")));}
-    // The relay for other players: numeric address on loopback (or the partner's), a key, an id, and others on.
+    // The relay for other players: numeric address on loopback (or the listed server's), a key, an id, and others on.
     {auto o=withKeys(probe,"\"others\":4");auto r=[&](const char* more){return withKeys(o,more);};
      auto c=mod::parseConfig(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"group-1\",\"player_id\":77"));
      assert(c.relayAddress==0x7f000001&&c.relayPort==8090&&c.relayKey=="group-1"&&c.playerId==77);
-     assert(refused(r("\"relay\":\"10.1.2.3:8090\",\"relay_key\":\"k\",\"player_id\":77")));      // neither loopback nor the partner
+     assert(refused(r("\"relay\":\"10.1.2.3:8090\",\"relay_key\":\"k\",\"player_id\":77")));      // neither loopback nor the listed server
      assert(refused(r("\"relay\":\"localhost:8090\",\"relay_key\":\"k\",\"player_id\":77")));
      assert(refused(r("\"relay\":\"127.0.0.1:0\",\"relay_key\":\"k\",\"player_id\":77")));
      assert(refused(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\"")));                         // no id
@@ -272,29 +244,28 @@ int main() {
      for(auto key:{"host_fights","join_fights"}){
          assert(refused(r((std::string("\"")+key+"\":true").c_str())));                                                                        // no relay
          assert(refused(r((std::string("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"")+key+"\":1").c_str())));}
-     assert(refused(withKeys(probe,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":77")));   // others off
-     assert(refused(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"group_bosses\":true")));}   // group_bosses refused with peer
-    // Group play: a config without `peer` has no partner; the players' own server is listed as `server`, and only a
-    // listed address (or loopback, or the partner's) may be the relay or the online server.
+     assert(refused(withKeys(probe,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":77")));}   // others off
+    // Group play: the players' own server is listed as `server`, and only a listed address (or loopback) may be the
+    // relay or the online server. A config with no server runs the game alone (the launcher's Play solo).
     {std::string synthetic=R"({"server":"10.1.2.3","slot":0,"nickname":"test","provider":"synthetic","session":123})";
-     auto c=mod::parseConfig(synthetic);assert(c.group&&c.peer.empty()&&c.role=="none"&&c.server=="10.1.2.3"&&c.serverAddress==0x0a010203u&&c.slot==0&&c.peerSlot==1);
-     {auto five=synthetic;five.replace(five.find("\"slot\":0"),8,"\"slot\":5");assert(mod::parseConfig(five).slot==5&&mod::parseConfig(five).peerSlot==0);}
-     assert(!mod::parseConfig(good).group&&!mod::parseConfig(good).serverAddress);
-     assert(refused(R"({"slot":0,"nickname":"test","provider":"synthetic","session":123})"));                  // neither a partner nor a server
+     auto c=mod::parseConfig(synthetic);assert(c.server=="10.1.2.3"&&c.serverAddress==0x0a010203u&&c.slot==0);
+     {auto five=synthetic;five.replace(five.find("\"slot\":0"),8,"\"slot\":5");assert(mod::parseConfig(five).slot==5);}
+     assert(!mod::parseConfig(good).serverAddress&&!refused(R"({"slot":0,"nickname":"test","provider":"synthetic","session":123})"));
      for(auto bad:{"\"localhost\"","\"224.0.0.1\"","\"0.0.0.0\"","\"10.1.2.3:80\"","true","\"\""}){auto b=synthetic;b.replace(b.find("\"10.1.2.3\""),10,bad);assert(refused(b));}
-     for(auto more:{"\"role\":\"host\"","\"role\":\"guest\"","\"peer_slot\":1","\"bind\":\"10.1.2.9\"","\"share_orders\":true","\"share_roads\":true","\"share_enemies\":true","\"share_saved_structures\":true"})assert(refused(withKeys(synthetic,more)));
-     assert(mod::parseConfig(withKeys(synthetic,"\"role\":\"none\",\"share_orders\":false,\"share_environment\":\"off\",\"partner\":\"off\"")).group);
+     // The retired two-player link's keys (an old config's) load and do nothing.
+     for(auto more:{"\"role\":\"host\"","\"role\":\"guest\"","\"peer_slot\":1","\"bind\":\"10.1.2.9\"","\"share_orders\":true","\"share_roads\":true","\"share_enemies\":true","\"share_saved_structures\":true","\"peer\":\"10.9.9.9\"","\"udp_port\":50000"})assert(!refused(withKeys(synthetic,more)));
+     assert(!refused(withKeys(synthetic,"\"role\":\"none\",\"share_orders\":false,\"share_environment\":\"off\",\"partner\":\"off\"")));
      std::string game=R"({"server":"10.1.2.3","slot":0,"nickname":"test","provider":"game","session":123,"game_thread":true,"puppet_probe":true,"required":true,)"+pin+"}";
-     assert(mod::parseConfig(game).group&&mod::parseConfig(game).puppetProbe);
-     for(auto more:{"\"partner\":\"own\"","\"partner\":\"peer\"","\"share_environment\":\"rain\""})assert(refused(withKeys(game,more)));
+     assert(mod::parseConfig(game).puppetProbe);
+     for(auto more:{"\"partner\":\"own\"","\"partner\":\"peer\"","\"share_environment\":\"rain\"","\"carry_visual\":true","\"notices\":true"})assert(!refused(withKeys(game,more)));
      auto full=mod::parseConfig(withKeys(game,"\"partner_tag\":true,\"help_page\":true,\"server_info\":true,\"others\":15,\"relay\":\"10.1.2.3:49100\",\"relay_key\":\"w77\",\"player_id\":999999999999999,\"online_server\":\"http://10.1.2.3:49100/w77/auth/ds\""));
-     assert(full.group&&full.others==15&&full.relayAddress==0x0a010203u&&full.relayPort==49100&&full.playerId==999999999999999ull&&full.onlineServer=="http://10.1.2.3:49100/w77/auth/ds"&&full.partnerTag&&full.helpPage&&full.serverInfo);
+     assert(full.others==15&&full.relayAddress==0x0a010203u&&full.relayPort==49100&&full.playerId==999999999999999ull&&full.onlineServer=="http://10.1.2.3:49100/w77/auth/ds"&&full.partnerTag&&full.helpPage&&full.serverInfo);
      assert(refused(withKeys(game,"\"others\":15,\"relay\":\"10.1.2.3:49100\",\"relay_key\":\"w77\",\"player_id\":1000000000000000")));   // an id is at most 15 digits
      auto o=withKeys(game,"\"others\":4");
      assert(refused(withKeys(o,"\"relay\":\"10.9.9.9:49100\",\"relay_key\":\"k\",\"player_id\":7")));           // not the listed server
      assert(mod::parseConfig(withKeys(o,"\"relay\":\"127.0.0.1:49100\",\"relay_key\":\"k\",\"player_id\":7")).relayAddress==0x7f000001u);   // the server's own PC
      assert(refused(withKeys(game,"\"online_server\":\"http://10.9.9.9:49100/w77/auth/ds\"")));
-     assert(mod::parseConfig(withKeys(game,"\"online_server\":\"http://127.0.0.1:49100/w77/auth/ds\"")).group);
+     assert(mod::parseConfig(withKeys(game,"\"online_server\":\"http://127.0.0.1:49100/w77/auth/ds\"")).onlineServer=="http://127.0.0.1:49100/w77/auth/ds");
      // What the game is told (strand_notices.h): with online_server and the notice token the launcher took; nothing alone.
      {auto online=withKeys(game,"\"online_server\":\"http://10.1.2.3:49100/w77/t/T1/auth/ds\"");
       assert(mod::parseConfig(withKeys(game,"\"free_build\":true")).freeBuild);
@@ -302,9 +273,7 @@ int main() {
        assert(refused(withKeys(online,"\"player_map\":true"))&&refused(withKeys(game,"\"player_map\":true,\"strand_token\":\"abc\"")));}
       // Map markers shared (groupmarkers.h): the same server and token, group play only.
       {auto pins=mod::parseConfig(withKeys(online,"\"group_markers\":true,\"strand_token\":\"abcDEF123\""));assert(pins.groupMarkers&&!pins.playerMap&&!mod::parseConfig(withKeys(online,"\"player_map\":true,\"strand_token\":\"abcDEF123\"")).groupMarkers);
-       assert(refused(withKeys(online,"\"group_markers\":true"))&&refused(withKeys(game,"\"group_markers\":true,\"strand_token\":\"abc\""))&&refused(withKeys(online,"\"group_markers\":1,\"strand_token\":\"abc\"")));
-       std::string pairs=R"({"role":"host","peer":"127.0.0.1","slot":0,"peer_slot":1,"nickname":"test","provider":"game","session":123,"game_thread":true,"puppet_probe":true,"required":true,"online_server":"http://127.0.0.1:8089/auth/ds","strand_token":"abc",)"+pin+"}";
-       assert(mod::parseConfig(withKeys(pairs,"\"player_map\":true")).playerMap&&refused(withKeys(pairs,"\"group_markers\":true")));}
+       assert(refused(withKeys(online,"\"group_markers\":true"))&&refused(withKeys(game,"\"group_markers\":true,\"strand_token\":\"abc\""))&&refused(withKeys(online,"\"group_markers\":1,\"strand_token\":\"abc\"")));}
       {auto kept=mod::parseConfig(withKeys(online,"\"server_world\":\"a1b2c3d4\",\"strand_token\":\"abcDEF123\""));assert(kept.serverWorld=="a1b2c3d4");
        assert(refused(withKeys(online,"\"server_world\":\"a1b2c3d4\""))&&refused(withKeys(game,"\"server_world\":\"a1b2c3d4\",\"strand_token\":\"abc\""))&&refused(withKeys(online,"\"server_world\":\"a1\",\"strand_token\":\"abc\""))&&refused(withKeys(online,"\"server_world\":\"a b c d\",\"strand_token\":\"abc\"")));}
       {auto said=mod::parseConfig(withKeys(online,"\"chat\":true,\"strand_token\":\"abcDEF123\""));assert(said.chat&&!said.quickChat&&!said.strandNotices);
@@ -320,7 +289,7 @@ int main() {
       {auto counted=mod::parseConfig(withKeys(online,"\"player_stats\":true,\"strand_token\":\"abcDEF123\""));assert(counted.playerStats&&!counted.chat&&!mod::parseConfig(online).playerStats);
        assert(refused(withKeys(online,"\"player_stats\":true"))&&refused(withKeys(game,"\"player_stats\":true,\"strand_token\":\"abc\""))&&refused(withKeys(online,"\"player_stats\":1,\"strand_token\":\"abc\"")));}
       auto told=mod::parseConfig(withKeys(online,"\"strand_notices\":true,\"strand_token\":\"abcDEF123\""));
-      assert(told.strandNotices&&told.strandToken=="abcDEF123"&&!mod::parseConfig(online).strandNotices&&!told.notices);
+      assert(told.strandNotices&&told.strandToken=="abcDEF123"&&!mod::parseConfig(online).strandNotices);
       assert(refused(withKeys(game,"\"strand_notices\":true,\"strand_token\":\"abc\"")));                  // no online server
       for(auto bad:{"\"strand_notices\":true","\"strand_notices\":true,\"strand_token\":\"\"","\"strand_notices\":true,\"strand_token\":\"a-b\"",
                     "\"strand_notices\":true,\"strand_token\":\"abcdefghijklmnopqrstuvwxyz0123456\"","\"strand_token\":\"abc\"","\"strand_notices\":1,\"strand_token\":\"abc\""})
@@ -386,7 +355,7 @@ int main() {
        auto camps=withKeys(enemies,"\"group_enemy_authority\":true");
        assert(!mod::parseConfig(camps).groupGazerAuthority&&mod::parseConfig(withKeys(camps,"\"group_gazer_authority\":true")).groupGazerAuthority);
        assert(refused(withKeys(enemies,"\"group_gazer_authority\":true"))&&refused(withKeys(camps,"\"group_gazer_authority\":1")));}
-      // Orders taken together (grouporders.h): group play with the notice token only, never beside a partner.
+      // Orders taken together (grouporders.h): group play with the notice token only.
       assert(!mod::parseConfig(token).groupBoard&&mod::parseConfig(withKeys(token,"\"group_board\":true")).groupBoard);
       assert(refused(withKeys(online,"\"group_board\":true"))&&refused(withKeys(game,"\"group_board\":true")));
       assert(!mod::parseConfig(token).groupOrders&&mod::parseConfig(withKeys(token,"\"group_orders\":true")).groupOrders);
@@ -432,12 +401,12 @@ int main() {
       // Timefall wear kept in step (groupwear.h): the same, a key of its own, off by default.
       assert(!mod::parseConfig(token).groupWear&&mod::parseConfig(withKeys(token,"\"group_wear\":true")).groupWear&&!mod::parseConfig(withKeys(token,"\"group_materials\":true")).groupWear);
       assert(refused(withKeys(online,"\"group_wear\":true"))&&refused(withKeys(game,"\"group_wear\":true"))&&refused(withKeys(token,"\"group_wear\":1")));
-      // Footpaths walked together (groupfootpaths.h): group play with the notice token, never beside a partner.
+      // Footpaths walked together (groupfootpaths.h): group play with the notice token.
       assert(!mod::parseConfig(token).groupFootpaths&&mod::parseConfig(withKeys(token,"\"group_footpaths\":true")).groupFootpaths);
       assert(mod::parseConfig(withKeys(online,"\"group_footpaths\":true,\"strand_token\":\"abcDEF123\"")).groupFootpaths);
       assert(refused(withKeys(online,"\"group_footpaths\":true,\"strand_token\":\"a-b\"")));
       assert(refused(withKeys(online,"\"group_footpaths\":true"))&&refused(withKeys(game,"\"group_footpaths\":true")));
-      // A zipline network (ziplines.h): the others' structures built here and the notice token, never beside a partner.
+      // A zipline network (ziplines.h): the others' structures built here and the notice token.
       {auto zip=withKeys(token,"\"build_received\":true");
        assert(!mod::parseConfig(zip).groupZiplines&&mod::parseConfig(withKeys(zip,"\"group_ziplines\":true")).groupZiplines);
        assert(refused(withKeys(token,"\"group_ziplines\":true"))&&refused(withKeys(withKeys(online,"\"build_received\":true"),"\"group_ziplines\":true")));   // no build_received; no token
@@ -461,12 +430,10 @@ int main() {
        assert(refused(withKeys(game,"\"spectate\":true")));                               // no others or relay
        auto noProbe=rel;auto at=noProbe.find("\"puppet_probe\":true");assert(at!=std::string::npos);
        noProbe.replace(at,19,"\"puppet_probe\":false");assert(refused(withKeys(noProbe,"\"spectate\":true")));
-       std::string pairs=R"({"role":"host","peer":"127.0.0.1","slot":0,"peer_slot":1,"nickname":"test","provider":"game","session":123,"game_thread":true,"puppet_probe":true,"required":true,"others":4,"relay":"127.0.0.1:49100","relay_key":"k","player_id":7,)"+pin+"}";
-       assert(refused(withKeys(pairs,"\"spectate\":true")));}
+       }
       // Death animation for other players (death_pose.h): opt-in, group play with others drawn.
       assert(!mod::parseConfig(withKeys(game,"\"others\":8")).othersDeathPose&&mod::parseConfig(withKeys(game,"\"others\":8,\"others_death_pose\":true")).othersDeathPose);
       assert(refused(withKeys(game,"\"others_death_pose\":true"))&&refused(withKeys(game,"\"others\":8,\"others_death_pose\":1")));
-      assert(refused(withKeys(probe,"\"others\":4,\"others_death_pose\":true")));
       assert(refused(withKeys(online,"\"build_received\":1"))&&refused(withKeys(online,"\"build_received\":\"true\"")));
       // Builder names and likes on received structures (structure_social.h): off by default, only with build_received.
       assert(!mod::parseConfig(withKeys(online,"\"build_received\":true")).buildSocial&&mod::parseConfig(withKeys(online,"\"build_received\":true,\"build_social\":true")).buildSocial);
@@ -483,10 +450,10 @@ int main() {
           assert(refused(withKeys(online,bad)));
       assert(refused(withKeys(game,"\"offer_strand\":true,\"strand_token\":\"abc\"")));                                   // no online server
       assert(refused(withKeys(withKeys(game,"\"online_server\":\"http://10.1.2.3:49100/w77/gate\""),"\"offer_strand\":true,\"strand_token\":\"abc\"")));}
-     assert(mod::onlineAddress("http://10.1.2.3:80/a",0x7f000001,0x0a010203)&&!mod::onlineAddress("http://10.1.2.4:80/a",0x7f000001,0x0a010203)&&!mod::onlineAddress("http://10.1.2.3:80/a",0x7f000001));
-     // A partner and a server on a third PC: both addresses are listed, nothing else.
+     assert(mod::onlineAddress("http://10.1.2.3:80/a",0x0a010203)&&!mod::onlineAddress("http://10.1.2.4:80/a",0x0a010203)&&!mod::onlineAddress("http://10.1.2.3:80/a")&&mod::onlineAddress("http://127.0.0.1:80/a"));
+     // A server on a third PC: listed; only its address (or loopback) may be the relay.
      auto both=withKeys(probe,"\"others\":4,\"server\":\"10.1.2.3\"");
-     assert(!mod::parseConfig(both).group&&mod::parseConfig(withKeys(both,"\"relay\":\"10.1.2.3:8090\",\"relay_key\":\"k\",\"player_id\":7")).relayAddress==0x0a010203u);
+     assert(mod::parseConfig(withKeys(both,"\"relay\":\"10.1.2.3:8090\",\"relay_key\":\"k\",\"player_id\":7")).relayAddress==0x0a010203u);
      assert(refused(withKeys(both,"\"relay\":\"10.9.9.9:8090\",\"relay_key\":\"k\",\"player_id\":7")));}
     assert(mod::parseConfig(withKeys(threaded,"\"virtual_pad\":true,\"required\":true")).virtualPad);
     assert(mod::parseConfig(withKeys(good,"\"virtual_pad\":true,\"required\":true,\"self_tick\":true")).virtualPad);
@@ -568,7 +535,7 @@ int main() {
         auto some=mod::parseConfig(withKeys(probe,"\"test_mode\":{\"materials\":72,\"stamina\":false,\"battery\":false}")).testMode;
         assert(some.on&&some.materialsKey==72&&!some.stamina&&some.blood&&!some.battery);
         auto none=mod::parseConfig(withKeys(probe,"\"test_mode\":{ \"materials\" : 0 }")).testMode;assert(none.on&&!none.materialsKey);
-        // The mod's own keys, mouse buttons and modifiers are refused, and the partner's passenger key.
+        // The mod's own keys, mouse buttons and modifiers are refused, and the passenger key.
         for(auto key:{"88","89","114","80","113","112","9","66","76","78","1","2","16","17","18","27","13","74"})
             assert(refused(withKeys(probe,std::string("\"test_mode\":{\"materials\":")+key+"}")));
         assert(refused(withKeys(probe,"\"passenger_key\":72,\"test_mode\":{\"materials\":72}")));
@@ -597,6 +564,5 @@ int main() {
     }
     // Synthetic provider behaviour is unchanged, including its explicit stub-free trajectory.
     auto a=mod::trajectory(1000,0),b=mod::trajectory(1001,0);assert(ds::sanitise(a));assert(std::abs((b.position[0]-a.position[0])*1000-a.velocity[0])<.02);
-    assert(ds::portForSlot(0)==49000&&ds::portForSlot(1)==49001);
     std::cout<<"signature/config/provider tests passed\n";
 }

@@ -58,38 +58,6 @@ const Unit* UnitSync::wanted(const std::vector<Unit>& units,uint64_t mission,uin
     for(auto& u:units)if(u.mission==mission&&u.unit==unit)return u.state==NotDelivered?&u:nullptr;
     return nullptr;
 }
-std::vector<Change> Sync::observe(const std::vector<Order>& orders){
-    std::vector<Change> out;std::map<uint64_t,Order> next;
-    for(auto& o:orders){
-#ifndef MUTANT_ORDER_STORY
-        if(!sends(scope,o))continue;
-#endif
-        next[o.id]=o;
-        auto old=seen_.find(o.id);bool was=old!=seen_.end()&&old->second.state==Progress,is=o.state==Progress;
-        uint8_t what=0;
-        if(is&&(!primed_||!was))what=Start;
-        else if(primed_&&was&&!is)what=o.state==16||(o.state!=8&&o.result==Completed)?Success:Fail;   // 16 success, 8 failed
-        if(!what)continue;
-        auto mine=applied_.find(o.id);
-#ifndef MUTANT_ORDER_ECHO
-        if(mine!=applied_.end()&&mine->second==what){applied_.erase(mine);continue;}   // done here for the partner: not news
-#endif
-        if(mine!=applied_.end())applied_.erase(mine);
-        out.push_back({o.id,what});
-    }
-    seen_.swap(next);primed_=true;
-    return out;
-}
-bool Sync::wanted(const std::vector<Order>& orders,const Change& c) const {
-    for(auto& o:orders)if(o.id==c.id){
-        if(!takes(scope,o))return false;
-#ifdef MUTANT_ORDER_ANY_STATE
-        return true;
-#endif
-        return c.what==Start?o.state==Available:(c.what==Success||c.what==Fail)&&o.state==Progress;
-    }
-    return false;
-}
 std::vector<StoryMove> StoryWatch::observe(const std::vector<Order>& orders){
     std::vector<StoryMove> out;std::map<uint64_t,Order> next;
     for(auto& o:orders){

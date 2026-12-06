@@ -51,12 +51,6 @@ std::optional<std::string> Receiver::feed(const ds::CargoEvent& e){
     if(next_==total_){std::string done=pending_;pending_.clear();next_=total_=0;return done;}
     return std::nullopt;
 }
-std::vector<ds::CargoEvent> Sender::tick(const std::string& name,bool connected){
-    bool fresh=connected&&!wasConnected_;wasConnected_=connected;
-    if(!connected)return {};
-    if(fresh||!haveSent_||name!=sent_){sent_=name;haveSent_=true;return encode(name);}
-    return {};
-}
 void Tag::tick(bool permitted,const std::u16string& name,const std::array<double,3>* at,uint32_t colour){
     bool want=permitted&&at&&!name.empty();
     if(record_&&(!want||name!=name_)){api_.remove(record_);record_=0;log_("TAG removed\n");}

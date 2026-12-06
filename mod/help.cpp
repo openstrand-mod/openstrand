@@ -13,7 +13,7 @@ std::u16string body(const Facts& f){
     std::u16string out=keyName(Key)+u" (hold)  This page\n"+keyName(0x71)+u"  Mark a bug for the report";
     auto line=[&out](unsigned key,const char16_t* what){if(key)out+=u"\n"+keyName(key)+u"  "+what;};
     line(f.ping,f.pingAim?u"Ping (hold: where you look)":u"Ping");
-    line(f.like?0x4c:0,f.likeNear?u"Like the nearest player":u"Like the partner");
+    line(f.like?0x4c:0,u"Like the nearest player");
 #ifndef MUTANT_HELP_HANDOVER_MISSING
 #ifndef MUTANT_HELP_HANDOVER_OFF
     line(f.handover,u"Hand the cargo you hold to the player next to you");
@@ -34,7 +34,6 @@ std::u16string body(const Facts& f){
     line(f.rescue?f.rescue:0x4e,u"Give blood to a nearby player who is down or caught by BTs");
 #endif
 #endif
-    line(f.ride,u"Ride along");
     line(f.route,f.routeTogether?u"Record a route; at a loaded challenge's start: start it with the players near":u"Record a route");
 #ifndef MUTANT_HELP_MATERIALS
     line(f.materials,u"Drop test materials");

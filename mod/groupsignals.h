@@ -47,7 +47,7 @@ public:
     std::pair<uint8_t,uint8_t> tick(uint64_t now,const signals::Raw&);
     const signals::Vitals& shown() const {return want_;}
 private:
-    struct Held { bool value=false,seen=false;uint64_t since=0;bool step(uint64_t now,bool v); };   // as signals.h VitalsSender's
+    struct Held { bool value=false,seen=false;uint64_t since=0;bool step(uint64_t now,bool v); };   // the same hold as the gauges'
     signals::Vitals want_{};Held over_,unsteady_;
 };
 // The rates of the porter's status component S = *(entity + 0x54e0) (testmode.h; game_offsets.md "Blood, stamina and

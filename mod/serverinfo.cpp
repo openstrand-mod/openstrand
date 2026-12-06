@@ -60,11 +60,7 @@ std::vector<std::u16string> pages(const Facts& f,const Policy& p){
             auto names=nameList(p.names);if(!names.empty())first+=u"\n"+names;
         }else first+=u"\nPlayers known here: "+number(p.known)+u" of "+number(p.limit);
     }else if(f.server)first=u"The server did not answer.";
-    else first=f.group?u"No server.":u"Two-player game";
-    if(!f.group){
-        auto who=wide(f.partner);if(who.empty())who=u"Partner";
-        first+=u"\n"+who+(f.partnerHere?u": connected":u": not connected");
-    }
+    else first=u"No server.";
     auto nearby=nameList(f.nearby);first+=u"\nNear you: "+(nearby.empty()?std::u16string(u"nobody"):nearby);
     std::vector<std::u16string> out{first};
     for(size_t i=0;i<f.deliveries.size();i+=3){

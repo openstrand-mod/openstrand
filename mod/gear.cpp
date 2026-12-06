@@ -189,13 +189,6 @@ std::vector<Piece> planFor(const std::vector<Node>& nodes,uint64_t image,const W
     }
     return out;
 }
-std::string describe(const WornSet& set,const std::vector<Node>& nodes){
-    std::string o=std::to_string(set.size())+(set.size()==1?" piece":" pieces");
-    for(auto& w:set){std::string name=w.helper==WeaponHash?WeaponTag:"?";for(auto& n:nodes)if(n.parent<0&&helperHash(n.helper)==w.helper){name=n.helper;break;}
-        o+=(&w==&set.front()?" (":",")+name+"#"+std::to_string(w.ordinal);}
-    if(!set.empty())o+=")";
-    return o;
-}
 std::vector<ds::CargoEvent> encode(const WornSet& set,uint16_t generation){
     std::vector<ds::CargoEvent> out;size_t total=std::min<size_t>(set.size(),MaxPieces);
     auto base=[&](size_t index){return uint64_t(index)|uint64_t(total)<<5|uint64_t(generation)<<16;};

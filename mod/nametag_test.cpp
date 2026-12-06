@@ -52,8 +52,6 @@ int main(){
         Receiver r;CHECK(!r.feed(ev[1]));CHECK(!r.feed(ev[0]));CHECK(!r.feed(ev[0]));CHECK(r.feed(ev[1])==std::string("Higgs Monaghan"));
         auto three=encode("ABCDEFGHIJKLMNOPQRS");CHECK(three.size()==3);
         Receiver o;CHECK(!o.feed(three[0]));CHECK(!o.feed(three[2]));CHECK(!o.feed(three[1]));   // a skipped chunk breaks the run
-        Sender s;CHECK(s.tick("Sam",false).empty());CHECK(s.tick("Sam",true).size()==1);CHECK(s.tick("Sam",true).empty());
-        CHECK(s.tick("Fragile",true).size()==1);s.tick("Fragile",false);CHECK(s.tick("Fragile",true).size()==1);
     }
     // Several labels (Tags): one per body by key, each at its own body's point with its own name; none before the body
     // exists or while it is hidden; all gone while not permitted; a key no longer listed loses its label; a new world

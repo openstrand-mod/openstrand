@@ -217,7 +217,6 @@ int main(){
         auto pf=planFor(nodes,Image,theirs);
         CHECK(pf.size()==2&&pf[0].source==p.backpack&&pf[1].source==p.armour2&&pf[1].helper=="HLP_Waist_l_armor");
         CHECK(planFor(nodes,Image,{}).empty());
-        CHECK(describe(theirs,nodes).find("HLP_Waist_l_armor#1")!=std::string::npos);
         // Wire round trip, an empty set, and a broken run (another generation in the middle) dropped.
         WornReceiver rx;std::optional<WornSet> got;
         for(auto& e:encode(theirs,5)){CHECK(e.type==GearWireType);auto r=rx.feed(e);if(r)got=r;}
@@ -341,7 +340,6 @@ int main(){
         CHECK(holster.size()==1&&holster[0].source==rifle&&holster[0].helper=="HLP_WeaponBack");
         CHECK(planFor(n,Image,{{WeaponHash,0},{WeaponHash,1}},"HLP_R_Hand").size()==1);   // one weapon a body
         CHECK(planFor(nodes,Image,armed,"HLP_R_Hand").size()==1);                    // an unarmed porter: the gear only
-        CHECK(describe(armed,n).find("@weapon#3")!=std::string::npos);
         WornReceiver rx;std::optional<WornSet> got;for(auto& e:encode(armed,9))if(auto r=rx.feed(e))got=r;
         CHECK(got&&*got==armed);
         // On a body (Mirrors): made after the backpack, at the hand; the player gone: both copies removed; a new world:

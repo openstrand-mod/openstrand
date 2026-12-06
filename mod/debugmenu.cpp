@@ -112,25 +112,14 @@ std::vector<Category> catalogue(const Facts& f){
         return metres(k.here[0]+double(v[0])*fx+double(v[1])*rx)+" "+metres(k.here[1]+double(v[0])*fy+double(v[1])*ry)+" "+metres(k.here[2]+double(v[2]));};
     std::vector<Category> c;
     c.push_back({"Players and stand-ins",{
-        cmd("players.peer","Stand-in: the partner, or the nearest player in group play",twin,"peer"),
-        cmd("players.echo","Stand-in partner: echoes my moves",twin,"echo"),
-        cmd("players.echoown","Stand-in partner: my own body echoes me",twin,"echoown"),
-        cmd("players.lead","Stand-in partner: walks ahead of me",twin,"lead"),
-        cmd("players.off","Stand-in partner off",twin,"off"),
         cmd("players.crowd","Crowd of stand-in bodies",twin,"crowd",{num("bodies",0,200,8)}),
-        cmd("players.tagon","Name tag over the partner: on",ride,"tag",{},words("on")),
-        cmd("players.tagoff","Name tag over the partner: off",ride,"tag",{},words("off")),
+        cmd("players.tagon","Name tags over the other players: on",ride,"tag",{},words("on")),
+        cmd("players.tagoff","Name tags over the other players: off",ride,"tag",{},words("off")),
         cmd("players.tagall","Name tags: every body",ride,"tag",{},words("all")),
         cmd("players.tagnear","Name tags: nearest only",ride,"tag",{},words("near")),
-        cmd("players.gearon","Partner's gear copies: on","puppet.gear","on"),
-        cmd("players.gearoff","Partner's gear copies: off","puppet.gear","off"),
-        cmd("players.stack","Cases drawn on the partner's back",ride,"stack",{num("cases",0,12,4)}),
-        cmd("players.stackauto","Cases on the partner: what he carries",ride,"stack",{},words("auto")),
-        cmd("players.stackoff","Cases on the partner: none",ride,"stack",{},words("off")),
-        cmd("players.vitals","Log my scan counter and status pairs",ride,"vitals"),
         cmd("players.spectatestop","Stop watching another player","puppet.spectate","spectate",{},words("stop")),
         later("players.spectate","Watch a chosen player","needs a player picker (watch with the player list: hold O, then [ or ])"),
-        later("players.spawnbot","Spawn a stand-in player that walks on its own","no bot body yet: the stand-ins only copy this porter or a real partner"),
+        later("players.spawnbot","Spawn a stand-in player that walks on its own","no bot body yet: the crowd's stand-ins stand in rings"),
     }});
     c.push_back({"Movement and teleport",{
         cmd("move.goto","Teleport to X Y Z (the game's player teleport)",ride,"goto",{at("x",0),at("y",1),at("z",2)}),
@@ -165,11 +154,6 @@ std::vector<Category> catalogue(const Facts& f){
      k.actions.push_back(later("cargo.weapons","Give a weapon or equipment","use cargo.bytype with a loaded equipment key; default ammo and usability remain unverified"));
      c.push_back(std::move(k));}
     c.push_back({"Vehicles",{
-        cmd("vehicles.lead","A vehicle of kind K drives ahead of me (as a partner's)",ride,"lead",{num("kind",1,3,1)}),
-        cmd("vehicles.park","That vehicle stops where it is",ride,"park"),
-        cmd("vehicles.rider","Hide or show the body on it",ride,"rider"),
-        cmd("vehicles.on","Partner vehicle drawing: on",ride,"on"),
-        cmd("vehicles.off","Partner vehicle drawing: off",ride,"off"),
         cmd("vehicles.cart","A floating carrier N metres east of me",cargo,"cart",{num("metres",1,30,3)}),
         cmd("vehicles.cartmove","Every floating carrier N metres east of me",cargo,"cartmove",{num("metres",1,30,3)}),
         cmd("vehicles.cartfree","Nearest floating carrier: let go",cargo,"cartlink",{},words("0")),
@@ -340,9 +324,6 @@ std::vector<Category> catalogue(const Facts& f){
      for(unsigned g=1;g<=5;++g)k.actions.push_back(press("group.gesture"+std::to_string(g),"Gesture "+std::to_string(g)+" (NumPad "+std::to_string(g)+")",0x60+g));
      k.actions.push_back(cmd("group.ring","Map: a ring of test icons around me","puppet.map","ring",{num("metres",5,500,12,5),num("icons",1,16,8)}));
      k.actions.push_back(cmd("group.clear","Map: test icons off","puppet.map","clear"));
-     k.actions.push_back(cmd("group.markeron","Partner map marker and pings: on","puppet.marker","on"));
-     k.actions.push_back(cmd("group.markeroff","Partner map marker and pings: off","puppet.marker","off"));
-     k.actions.push_back(cmd("group.markerping","Ping the partner","puppet.marker","ping"));
      k.actions.push_back(toggle("group.stamina","Test mode: unlimited stamina",f.stamina));
      k.actions.push_back(toggle("group.blood","Test mode: unlimited blood",f.blood));
      k.actions.push_back(toggle("group.battery","Test mode: unlimited battery (not vehicles)",f.battery));

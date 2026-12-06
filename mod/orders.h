@@ -1,8 +1,7 @@
 #pragma once
-// Shared orders (orders.cpp). A standard delivery order one player takes on is taken on in the partner's game too, and
-// when it is completed or given up in one game it is completed or given up in the other, each through the game's own
-// mission requests (game_offsets.md, "Orders"). Only standard orders (the repeatable deliveries and collections) are
-// shared: main and sub orders move the story, and that stays each player's own.
+// Orders (orders.cpp): the game's static order table read-only, what the story orders do, the units of a shared order
+// (UnitSync), the goals and the game's own finish and request calls (game_offsets.md, "Orders"). Which orders a group
+// shares is grouporders.h.
 #include "discovery.h"
 #include <cstdint>
 #include <functional>
@@ -11,7 +10,7 @@
 #include <vector>
 namespace mod::orders {
 constexpr uint8_t WireType=12;                       // the ordered event stream's type for an order change
-constexpr uint8_t Start=1,Success=2,Fail=3;          // what happened to it
+constexpr uint8_t Start=1,Success=2,Fail=3;          // what happened to an order (the wire value of grouporders)
 constexpr uint16_t Available=1,Progress=4;           // the game's order state (+0x2c)
 constexpr uint8_t Completed=4;                       // the game's order result (+0x2a): 1 not started, 2 under way, 4 completed
 struct Order { uint64_t id=0; uint16_t state=0; uint8_t result=0,detail=0; };
@@ -19,10 +18,6 @@ struct Order { uint64_t id=0; uint16_t state=0; uint8_t result=0,detail=0; };
 inline bool shareable(const Order& o){return o.detail==2||o.detail==3;}
 // Category detail 0 a main order, 1 a sub order: the story.
 inline bool story(const Order& o){return o.detail==0||o.detail==1;}
-// Which orders this side tells the partner about and takes from the partner: the standard deliveries and collections.
-struct Scope { bool standard=true; };
-inline bool sends(const Scope& s,const Order& o){return s.standard&&shareable(o);}
-inline bool takes(const Scope& s,const Order& o){return s.standard&&shareable(o);}
 // The static order table of the game's mission system, as one bulk copy: image+0x7c0aff8 -> +0x108 {count i32, data
 // pointer}, records of 0xa0 bytes (+0 resource, +0x2a result, +0x2c state, +0x30 flags, +0x38 id). Every reader of the
 // orders walks such a copy (board.h, together.h, ordernames.h too); Snapshot below shares one between them.
@@ -47,21 +42,6 @@ inline Table readTable(const discovery::Sampler& s,uint64_t base){
 // as orders are first seen.
 std::vector<Order> readOrders(const discovery::Sampler&,const Table&,std::map<uint64_t,uint8_t>& details);
 std::vector<Order> readOrders(const discovery::Sampler&,uint64_t base,std::map<uint64_t,uint8_t>& details);
-struct Change { uint64_t id=0; uint8_t what=Start; };
-class Sync {
-public:
-    Scope scope;
-    // One call per look while the partner is connected. The first look after reset() reports every shareable order
-    // under way (the partner takes them on); later looks report what started, was completed or was given up here,
-    // except what this side did for the partner (applied()).
-    std::vector<Change> observe(const std::vector<Order>&);
-    void reset(){seen_.clear();primed_=false;}
-    // The partner reports a change: true when it applies here (a start to an available order, an end to one under way).
-    bool wanted(const std::vector<Order>&,const Change&) const;
-    void applied(const Change& c){applied_[c.id]=c.what;}
-private:
-    std::map<uint64_t,Order> seen_;std::map<uint64_t,uint8_t> applied_;bool primed_=false;
-};
 // What the story orders do here, for the log and for the host's finished-order capture (storyfinish.h): every main or
 // sub order whose state or result changed since the last look. The first look learns.
 struct StoryMove { Order was,now; };
