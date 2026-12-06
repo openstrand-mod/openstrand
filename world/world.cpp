@@ -136,7 +136,13 @@ std::string playerId(const std::string& key){
 }
 std::string collectionBuilderId(const std::string& importer){return playerId(importer+"/collection");}
 World::World(std::function<std::string()> randomToken):random_(randomToken?std::move(randomToken):defaultToken),serverId_(randomHex(16)),epoch_(randomHex(8)){}
-const World::Player* World::playerById(const std::string& id) const {for(auto& p:players_)if(p.second.id==id)return &p.second;return nullptr;}
+const World::Player* World::playerById(const std::string& id) const {
+    if(byIdSize_!=players_.size()){byId_.clear();for(auto& p:players_)byId_.emplace(p.second.id,p.first);byIdSize_=players_.size();}
+    auto i=byId_.find(id);if(i==byId_.end())return nullptr;
+    auto p=players_.find(i->second);return p!=players_.end()&&p->second.id==id?&p->second:nullptr;}
+void World::pruneStamps(){
+    if(byStamp_.size()<=2*objects_.size()+1024)return;
+    byStamp_.clear();for(auto& o:objects_)if(o.second.stamp)byStamp_[o.second.stamp]=o.first;}
 // Who the games are told built an object (../docs/COLLECTIONS.md, "Who the games are told built it"): its builder, but
 // for a structure imported from a collection its importer's collection builder. The importer's own game sets an object
 // whose builder is its own player and that its save lacks to Fail and never builds it; told another builder, it builds
@@ -322,7 +328,11 @@ json::Value World::apiNoticeToken(const std::string& account,int64_t now,const s
     if(playerNameText(name)&&p.name!=name){p.name=name;dirty_=true;++changes_;}   // also where there are no keys, and so no ticket with the name
 #endif
     unsigned chosen=colours::selected(p.colour,colour);
-    if(p.colour!=chosen||(relayId&&p.relayId!=relayId)){p.colour=chosen;if(relayId)p.relayId=relayId;dirty_=true;}
+    if(p.colour!=chosen||(relayId&&p.relayId!=relayId)){p.colour=chosen;if(relayId){p.relayId=relayId;
+#ifndef MUTANT_WORLD_RELAY_INDEX
+        byRelayStale_=true;
+#endif
+    }dirty_=true;}
 #ifndef MUTANT_COLOURS_UNIQUE
     // A relay id names one player: the newest account to claim it takes it (identity none lets a reinstall claim its id).
     if(relayId)for(auto& other:players_)if(&other.second!=&p&&other.second.relayId==relayId){other.second.relayId=0;dirty_=true;}
@@ -1149,7 +1159,11 @@ void World::restore(const json::Value& v){
     const std::string owner=v.get("owner").string(),worldName=v.get("name").string();
     if(!owner.empty()&&!identity::accountIsKey(owner))throw std::runtime_error("world file: bad owner");
     if(v.has("name")&&!serverNameText(worldName))throw std::runtime_error("world file: bad server name");
-    travelAccounts_.clear();travelIndexSize_=0;players_.clear();tokens_.clear();objects_.clear();byOrigin_.clear();tickets_.clear();relayTokens_.clear();noticeTokens_.clear();dashboardTokens_.clear();jobTokens_.clear();accountLimits_=AccountLimits{};++changes_;board_=board::Store{};policy_=policy;owner_=owner;name_=worldName;
+    travelAccounts_.clear();travelIndexSize_=0;byStamp_.clear();byRelay_.clear();byRelayStale_=true;maintainedAt_=-1;
+#ifndef MUTANT_WORLD_ID_INDEX_RESTORE
+    byId_.clear();byIdSize_=0;
+#endif
+    players_.clear();tokens_.clear();objects_.clear();byOrigin_.clear();tickets_.clear();relayTokens_.clear();noticeTokens_.clear();dashboardTokens_.clear();jobTokens_.clear();accountLimits_=AccountLimits{};++changes_;board_=board::Store{};policy_=policy;owner_=owner;name_=worldName;
     // A world file from before linked servers has no id: it keeps the one made for this process, and is saved with it.
     bool hadId=v.has("server_id");
     if(hadId){if(!serverIdText(v.get("server_id").string()))throw std::runtime_error("world file: bad server id");serverId_=v.get("server_id").string();}
@@ -1843,7 +1857,7 @@ void World::setPlayer(const std::string& id,const std::string& keyValue){
     if(key=="offer_builds"&&oneOf(value,{"yes","no","ask","default"}))p->offerBuilds=value=="default"?"":value;
     else if(key=="offer_old"&&oneOf(value,{"yes","no","default"}))p->offerOld=value=="default"?"":value;
     else if(key=="member"&&oneOf(value,{"yes","no"}))p->member=value=="yes";
-    else if(key=="banned"&&oneOf(value,{"yes","no"})){p->banned=value=="yes";if(p->banned)kickLocked(*p);note(p->id+(p->banned?" banned":" no longer banned"));}
+    else if(key=="banned"&&oneOf(value,{"yes","no"})){p->banned=value=="yes";byRelayStale_=true;if(p->banned)kickLocked(*p);note(p->id+(p->banned?" banned":" no longer banned"));}
     else bad("'"+keyValue+"': offer_builds=yes|no|ask|default, offer_old=yes|no|default, member=yes|no or banned=yes|no");
     dirty_=true;++changes_;
 }

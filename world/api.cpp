@@ -330,17 +330,18 @@ Reply World::built(const std::string& token,const std::string& since,int64_t now
     // The kinds the game's construction manager makes (world.cpp TypeNames): not roads, signs, cairns, bikes or mushrooms.
     static const std::string Kinds="pcswbnrlgjza";
     Value list=Value::array(),removed=Value::array();bool more=false;
-    for(auto& o:objects_){
-        const Object& ob=o.second;const std::string& t=ob.post.get("t").string();
-        if(t.size()!=1||Kinds.find(t[0])==std::string::npos)continue;
+    // A full read walks every object; a read of what changed walks only the objects stamped since (byStamp_).
+    auto each=[&](const Object& ob){
+        const std::string& t=ob.post.get("t").string();
+        if(t.size()!=1||Kinds.find(t[0])==std::string::npos)return;
 #ifndef MUTANT_BUILT_OWN
-        if(ob.creator==myId)continue;   // his own: his game built it
+        if(ob.creator==myId)return;   // his own: his game built it
 #endif
-        if(!full&&ob.stamp<=after)continue;
+        if(!full&&ob.stamp<=after)return;
 #ifndef MUTANT_BUILT_UNSERVED
-        if(!servedTo(ob,myId)){if(!full)removed.push(ob.id);continue;}   // held, kept or waiting now: gone from his world
+        if(!servedTo(ob,myId)){if(!full)removed.push(ob.id);return;}   // held, kept or waiting now: gone from his world
 #endif
-        if(list.items().size()>=BuiltFullMax){more=true;continue;}
+        if(list.items().size()>=BuiltFullMax){more=true;return;}
         Value row=objectResponse(ob);
 #ifndef MUTANT_SOCIAL_NAME
         std::string builder=ob.name;
@@ -348,7 +349,9 @@ Reply World::built(const std::string& token,const std::string& since,int64_t now
         else if(auto* p=playerById(ob.creator))builder=ob.collection.empty()?p->name:builderLabel(p->name,CollectionHome);
         row.set("builder_name",builder.empty()?"Porter":builder);
 #endif
-        list.push(row);}
+        list.push(row);};
+    if(full)for(auto& o:objects_)each(o.second);
+    else changedSince(after,each);
     if(!full)for(auto& d:gone_)if(d.second>after)removed.push(d.first);
     Value out=Value::object();out.set("format",1);out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);
     out.set("wait_ms",timers().builtWaitMs);out.set("objects",list);out.set("removed",removed);out.set("more",more);
@@ -371,20 +374,21 @@ Reply World::signs(const std::string& token,const std::string& since,int64_t now
 #endif
     }
     Value list=Value::array(),removed=Value::array();bool more=false;
-    for(auto& o:objects_){
-        const Object& ob=o.second;
+    auto each=[&](const Object& ob){
 #ifndef MUTANT_SIGNS_KINDS
-        if(ob.post.get("t").string()!="t")continue;   // structures are built's
+        if(ob.post.get("t").string()!="t")return;   // structures are built's
 #endif
 #ifndef MUTANT_SIGNS_OWN
-        if(ob.creator==myId)continue;                 // his own: his game put it up
+        if(ob.creator==myId)return;                 // his own: his game put it up
 #endif
-        if(!full&&ob.stamp<=after)continue;
+        if(!full&&ob.stamp<=after)return;
 #ifndef MUTANT_SIGNS_UNSERVED
-        if(!servedTo(ob,myId)){if(!full)removed.push(ob.id);continue;}   // held, kept or waiting now: gone from his world
+        if(!servedTo(ob,myId)){if(!full)removed.push(ob.id);return;}   // held, kept or waiting now: gone from his world
 #endif
-        if(list.items().size()>=SignsFullMax){more=true;continue;}
-        list.push(objectResponse(ob));}
+        if(list.items().size()>=SignsFullMax){more=true;return;}
+        list.push(objectResponse(ob));};
+    if(full)for(auto& o:objects_)each(o.second);
+    else changedSince(after,each);
     // Removed ids of every kind: a game takes down only the signs it holds under that id.
     if(!full)for(auto& d:gone_)if(d.second>after)removed.push(d.first);
     Value out=Value::object();out.set("format",1);out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);
@@ -1281,6 +1285,21 @@ Reply World::rankingsRead(const std::string& token,bool all,int64_t now){
 }
 
 namespace world {
+World::Player* World::relayPlayer(uint64_t relayId){
+    if(!relayId)return nullptr;
+    const bool keys=policy_.identity=="keys";
+    auto idOf=[&](const Player& p){return keys?relayIdOf(p.key):p.relayId;};
+    auto build=[&]{
+        byRelay_.clear();
+        for(auto& kv:players_){const uint64_t id=idOf(kv.second);if(id&&!kv.second.banned)byRelay_.emplace(id,kv.first);}
+        byRelaySize_=players_.size();byRelayKeys_=keys;byRelayStale_=false;};
+    if(byRelayStale_||byRelaySize_!=players_.size()||byRelayKeys_!=keys)build();
+    for(int pass=0;pass<2;++pass){
+        auto i=byRelay_.find(relayId);if(i==byRelay_.end())return nullptr;
+        auto p=players_.find(i->second);
+        if(p!=players_.end()&&idOf(p->second)==relayId&&!p->second.banned)return &p->second;
+        build();}   // that player's relay id or ban changed since: once more from the players as they are
+    return nullptr;}
 World::Player* World::statsPlayer(uint64_t relayId){
     // Only player keys bind a relay id to an account. Never infer identity from a display name.
     if(policy_.identity!="keys")return nullptr;
@@ -1328,9 +1347,7 @@ Reply World::casesSay(const std::string& token,const std::string& body,int64_t n
     if(d.isObject()&&d.get("op").string()=="give"&&d.has("to_relay")){
         uint64_t relayId=0;std::string account;
         if(d.get("to_relay").isString()&&handover::unhex(d.get("to_relay").string(),relayId)&&relayId)
-            for(const auto& kv:players_){const Player& player=kv.second;
-                const uint64_t id=policy_.identity=="keys"?relayIdOf(player.key):player.relayId;
-                if(id&&id==relayId&&!player.banned){account=player.id;break;}}
+            if(const Player* player=relayPlayer(relayId))account=player->id;
         if(account.empty())return refuse(404,"cases","no player with that relay id");
         d.set("to",account);}
     const auto liveWorldBefore=cases_.liveWorld();
@@ -1367,11 +1384,11 @@ Reply World::casesRead(const std::string& token,const std::string& since,const s
 void World::noteTravel(uint64_t relayId,uint32_t area,const std::array<double,3>& position,uint16_t flags,uint64_t ms,int64_t seconds){
     std::lock_guard<std::mutex> g(lock_);
     if(seconds>0){
-        for(const auto& kv:players_){const Player& player=kv.second;
-            const uint64_t id=policy_.identity=="keys"?relayIdOf(player.key):player.relayId;
-            if(id&&id==relayId&&!player.banned){casePlaces_[player.id]=cases::Place{position[0],position[1],position[2],0,int64_t(area),seconds,true};break;}}
-        const auto before=cases_.version();cases_.maintain(seconds,policy_.caseAbsentSeconds,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,seconds);});
-        if(cases_.version()!=before)dirty_=true;
+        if(const Player* player=relayPlayer(relayId))casePlaces_[player->id]=cases::Place{position[0],position[1],position[2],0,int64_t(area),seconds,true};
+        // The cases' upkeep counts in seconds: once a second is enough, however many samples the relay hands on.
+        if(seconds!=maintainedAt_){maintainedAt_=seconds;
+         const auto before=cases_.version();cases_.maintain(seconds,policy_.caseAbsentSeconds,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,seconds);});
+         if(cases_.version()!=before)dirty_=true;}
     }
     auto* p=statsPlayer(relayId);if(!p)return;
     const auto before=p->stats.values;stats::travel(p->stats,p->travel,stats::Place{position,ms,area,flags,true});

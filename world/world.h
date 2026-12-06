@@ -31,6 +31,7 @@
 #include <map>
 #include <mutex>
 #include <set>
+#include <unordered_map>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -506,7 +507,20 @@ private:
     // Identity: the owner's account, and the tickets and relay tokens the launchers took (by text).
     struct Pass { std::string account;uint64_t relayId=0;int64_t issued=0,used=0;bool publish=false; };   // used: first sign-in; a token's last HELLO
     std::string owner_;std::map<std::string,Pass> tickets_,relayTokens_,noticeTokens_,dashboardTokens_,jobTokens_;
-    uint64_t stamps_=0;void touch(Object& o){o.stamp=++stamps_;}   // an object's state changed (what notices reads)
+    // An object's state changed (what notices, built and signs read). byStamp_ finds what changed after a stamp without
+    // a walk over every object; an entry whose object is gone or stamped again since is skipped where it is read.
+    uint64_t stamps_=0;std::map<uint64_t,std::string> byStamp_;
+    void touch(Object& o){
+        if(o.stamp){auto i=byStamp_.find(o.stamp);if(i!=byStamp_.end()&&i->second==o.id)byStamp_.erase(i);}
+        o.stamp=++stamps_;
+#ifndef MUTANT_WORLD_STAMP_INDEX
+        byStamp_[o.stamp]=o.id;
+#endif
+    }
+    template<class F> void changedSince(uint64_t after,F each) const {   // each(object) in stamp order, stamps after `after`
+        for(auto i=byStamp_.upper_bound(after);i!=byStamp_.end();++i){
+            auto o=objects_.find(i->second);if(o!=objects_.end()&&o->second.stamp==i->first)each(o->second);}}
+    void pruneStamps();   // drops the entries of removed objects once they outnumber the objects
     // An object removed (what built reads): its id with a stamp, the oldest forgotten past BuiltGoneMax.
     std::deque<std::pair<std::string,uint64_t>> gone_;uint64_t goneFloor_=0;
     board::Store board_;
@@ -545,6 +559,7 @@ private:
         if(kind=="cutscene")return cutscene::KeepSeconds;   // a state is said again every 10 s while its game is in the cutscene
         return kind=="level"?LevelKeepSeconds:kind=="rain"?RainKeepSeconds:orderKind(kind)?OrderKeepSeconds:EventKeepSeconds;}   // a level stays, rain a minute (it is said again while it falls), an order's party a day, the rest an hour
     void dropped(const std::string& id){
+        pruneStamps();
 #ifndef MUTANT_BUILT_GONE
         gone_.emplace_back(id,++stamps_);if(gone_.size()>BuiltGoneMax){goneFloor_=gone_.front().second;gone_.pop_front();}
 #else
@@ -596,6 +611,13 @@ private:
     std::string friendEntry(const std::string& key,const std::string& entry) const;   // an account key for a list entry, or it throws
     mutable std::map<std::string,uint64_t> relayIds_;    // account of a key -> its relay id (relayViewer)
     std::map<uint64_t,std::string> travelAccounts_;size_t travelIndexSize_=0; // rebuilt when the account set grows
+    // Players by id (playerById, every gateway call) and by relay id (the relay's samples, noteTravel): keys of players_,
+    // rebuilt when the account set grows (accounts are never removed), restore() replaces it, or (relay ids) a relay id,
+    // a ban or the identity rule changes.
+    mutable std::unordered_map<std::string,std::string> byId_;mutable size_t byIdSize_=0;
+    std::unordered_map<uint64_t,std::string> byRelay_;size_t byRelaySize_=0;bool byRelayKeys_=false,byRelayStale_=true;
+    Player* relayPlayer(uint64_t relayId);   // the unbanned player with this relay id, or null
+    int64_t maintainedAt_=-1;                // the second noteTravel last ran cases_.maintain
     struct TravelState {int64_t at=0;bool play=false,vehicle=true;int64_t cases=-1;};
     std::map<uint64_t,TravelState> travelStates_;
     std::map<uint64_t,int64_t> travelNext_;

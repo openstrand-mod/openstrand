@@ -118,6 +118,14 @@ int main(){
      o.noteFileBytes(FullWorldFileBytes-1);CHECK(!o.full()&&o.call(ann,"createObject","{\"t\":\"l\",\"q\":226}",5).status==200);
      // A real beyond 64 bits (1e300) is the largest integer, not undefined behaviour.
      CHECK(json::parse("1e300").integer()==INT64_MAX&&json::parse("-1e300").integer()==INT64_MIN&&json::parse("2.9").integer()==2);}
+    // A world restored over another with as many players: its players are found by id (lookup), the old ones not.
+    {unsigned k=0;World one([&k]{return "r"+std::to_string(++k);}),two([&k]{return "s"+std::to_string(++k);});
+     auto t=tokenOf(one.signIn("steam-a","Ann","g"));one.signIn("steam-b","Bob","g");two.signIn("steam-c","Cid","g");two.signIn("steam-d","Dee","g");
+     auto names=[&](World& w,const std::string& token,const std::string& key){auto u=json::parse(w.call(token,"lookup","{\"ids\":[\""+playerId(key)+"\"]}",1).body).get("users").items();return u.size()==1?u[0].get("displayName").string():std::string();};
+     CHECK(names(one,t,"steam-a")=="Ann");
+     auto doc=json::parse(two.snapshot().dump());
+     one.restore(doc);auto t2=tokenOf(one.signIn("steam-c","Cid","g"));
+     CHECK(names(one,t2,"steam-c")=="Cid"&&names(one,t2,"steam-d")=="Dee"&&names(one,t2,"steam-a").empty());}
     // Caps: players and objects per player.
     World full([&n]{return "t"+std::to_string(++n);});
     // The cap is the policy's `players`, at most MaxAccounts (too many to fill here, 65536 sign-ins); the setting refuses more.
