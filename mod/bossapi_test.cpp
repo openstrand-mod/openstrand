@@ -104,6 +104,16 @@ void quadChecks(){
 void checks(){
     // Three titans that hold: one load with room to grow (PoolHeadroom), then one spawn per tick, each fighting once it
     // has an entity: present only then (coming before).
+    // Keys: past KeySpan placements they come round again, never onto a boss still known; ended bosses are forgotten,
+    // the oldest first, beyond KeepEnded, so the table does not grow with every placement.
+    {Run r;auto held=r.place(Kind::Titan,1,Behaviour::Hold);CHECK(held.size()==1&&held[0]==KeyBase);
+     std::string why;uint32_t last=0;bool clash=false,grew=false;
+     for(uint32_t i=0;i<KeySpan+10;++i){auto k=r.place(Kind::Titan,1);if(k.size()!=1||k[0]==held[0]){clash=true;break;}last=k[0];r.d.release(k[0],why);
+         if(r.d.bosses().size()>KeepEnded+2){grew=true;break;}}
+     CHECK(!clash&&!grew&&last!=held[0]);
+     CHECK(r.d.coming(held[0])&&r.d.bosses().at(held[0]).state==State::Queued);
+     CHECK(r.d.bosses().size()<=KeepEnded+2);
+     CHECK(r.d.bosses().count(last)&&r.d.bosses().at(last).state==State::Gone); }
     {Run r;auto keys=r.place(Kind::Titan,3,Behaviour::Hold);CHECK(keys.size()==3&&keys[0]==KeyBase);CHECK(!r.d.present(keys[0])&&r.d.coming(keys[0]));
      r.steps(80);CHECK(!r.d.present(keys[0])&&r.d.coming(keys[0]));CHECK(r.g.count("load titan 8")==1&&r.g.count("spawn titan hold")==3&&r.in(State::Spawning)==3);
      for(auto k:keys)r.g.entities.insert(k);

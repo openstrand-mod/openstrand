@@ -69,10 +69,28 @@ std::vector<uint32_t> Director::place(const Placement& p,std::string& why){
 #ifndef MUTANT_BOSSAPI_LIMIT
     if(total+p.count>MaxBosses){why=std::to_string(total)+" boss(es) alive or queued: at most "+std::to_string(MaxBosses)+" at once";return keys;}
 #endif
+    prune();
     for(const auto& at:points(p)){
-        const uint32_t key=KeyBase+(next_++%0xfff0);
+        uint32_t key=KeyBase+(next_++%KeySpan);
+#ifndef MUTANT_BOSSAPI_KEY_REUSE
+        for(uint32_t tries=1;bosses_.count(key);++tries){   // a boss still known keeps its key (bosses_ stays far below KeySpan)
+            if(tries>=KeySpan){why="no free boss key";return keys;}
+            key=KeyBase+(next_++%KeySpan);}
+#endif
         Boss b;b.key=key;b.kind=p.kind;b.behaviour=p.behaviour;b.at=at;b.state=State::Queued;b.radius=p.radius>0?p.radius:HoldRadius;b.route=p.route;b.follow=p.follow;b.routeMode=p.routeMode;b.opts=p.opts;bosses_[key]=b;keys.push_back(key);}
     return keys;
+}
+void Director::prune(){
+    // Gone and Refused bosses are kept for their callers (refusedWhy, present) until more than KeepEnded are, then the
+    // oldest placed go first.
+    std::vector<std::pair<uint32_t,uint32_t>> ended;   // age (placements since), key
+    const uint32_t at=next_%KeySpan;
+    for(const auto& [k,b]:bosses_)if(b.state==State::Gone||b.state==State::Refused)ended.push_back({(at+KeySpan-(k-KeyBase))%KeySpan,k});
+#ifndef MUTANT_BOSSAPI_ENDED_GROW
+    if(ended.size()<=KeepEnded)return;
+    std::sort(ended.begin(),ended.end(),[](const auto& a,const auto& b){return a.first>b.first;});
+    for(size_t i=0;i+KeepEnded<ended.size();++i)bosses_.erase(ended[i].second);
+#endif
 }
 bool Director::present(uint32_t key)const{
     auto it=bosses_.find(key);

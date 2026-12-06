@@ -52,7 +52,9 @@ uint8_t catcherType(Kind);   // 3 titan, 2 whale, 0 octopus, 1 quad
 // placed one at a time join without a reload (live sc3: a titan loaded with a pool of 1 left the next two queued while it
 // lived: a pool is read once when the unit is made). The ghost's is its own (pool 1).
 constexpr uint32_t PoolHeadroom=8;
-constexpr uint32_t KeyBase=0xf00000,MaxBosses=64;   // keys of the far fights (below the job driver's 0xfffff0); MaxBosses = multiboss::MaxFights
+// KeyBase: keys of the far fights (below the job driver's 0xfffff0), KeySpan of them, reused; MaxBosses = multiboss::MaxFights;
+// KeepEnded: Gone and Refused bosses kept for their callers before the oldest are forgotten.
+constexpr uint32_t KeyBase=0xf00000,MaxBosses=64,KeySpan=0xfff0,KeepEnded=256;
 constexpr double TitanSpread=30,WhaleSpread=80,OctopusSpread=40,QuadSpread=20,GhostSpread=20;   // default ring radius of a group (m), within the territory
 double defaultSpread(Kind);
 constexpr uint64_t LoadMs=90000,SpawnMs=30000,RetryMs=1000,SettleMs=5000,ReleaseMs=60000,PollMs=250,LingerMs=120000,PreloadMs=600000;   // ReleaseMs: a release that never succeeds ends, with why
@@ -147,7 +149,8 @@ private:
     std::array<uint64_t,Kinds> preUntil_{};bool dropIdle_=false;
     std::map<uint32_t,Boss> bosses_;std::array<Load,Kinds> loads_{};uint32_t next_=0;uint64_t porter_=0,manager_=0,settled_=0,now_=0;bool seen_=false,between_=false;
     void forget(const std::string& why);
-    bool stepKind(Kind,const Exec&,uint64_t now);   // true when it ran a step (one per tick)
+    bool stepKind(Kind,const Exec&,uint64_t now);
+    void prune();                                    // the oldest Gone/Refused beyond KeepEnded forgotten   // true when it ran a step (one per tick)
 };
 
 // ---- Several whales: the controller's parameter (game_offsets.md "Several whales") ----
