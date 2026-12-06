@@ -790,7 +790,11 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
 #endif
         int64_t area=in.get("q").integer();const Value& counts=in.get("o").get("ct");
         std::map<std::string,int64_t> asked;for(auto& m:counts.members())asked[m.first]=m.second.integer();
-        std::vector<Candidate> here;for(auto& o:objects_)if(o.second.post.get("q").integer()==area){
+        std::vector<Candidate> here;
+        if(auto inArea=byArea_.find(area);inArea!=byArea_.end())for(auto id=inArea->second.begin();id!=inArea->second.end();){
+            auto found=objects_.find(*id);
+            if(found==objects_.end()||found->second.post.get("q").integer()!=area){id=inArea->second.erase(id);continue;}
+            auto& o=*found;++id;
             here.push_back(candidateOf(o.second));
 #ifndef MUTANT_WORLD_NO_HAND_BACK
             if(handsBack(o.second,me.id)){here.back().creator=collectionBuilderId(me.id);here.back().owner=me.id;}
@@ -1159,7 +1163,7 @@ void World::restore(const json::Value& v){
     const std::string owner=v.get("owner").string(),worldName=v.get("name").string();
     if(!owner.empty()&&!identity::accountIsKey(owner))throw std::runtime_error("world file: bad owner");
     if(v.has("name")&&!serverNameText(worldName))throw std::runtime_error("world file: bad server name");
-    travelAccounts_.clear();travelIndexSize_=0;byStamp_.clear();byRelay_.clear();byRelayStale_=true;maintainedAt_=-1;
+    travelAccounts_.clear();travelIndexSize_=0;byStamp_.clear();byArea_.clear();byRelay_.clear();byRelayStale_=true;maintainedAt_=-1;
 #ifndef MUTANT_WORLD_ID_INDEX_RESTORE
     byId_.clear();byIdSize_=0;
 #endif
@@ -1215,7 +1219,7 @@ void World::restore(const json::Value& v){
             if(!serverIdText(ob.originServer)||!serverIdText(ob.via)||!objectIdText(ob.originId)||ob.originServer==serverId_||ob.home.size()>MaxNameBytes||!utf8Text(ob.home)
                ||!byOrigin_.emplace(std::make_pair(ob.originServer,ob.originId),ob.id).second)
                 throw std::runtime_error("world file: bad imported object");}
-        objects_[ob.id]=ob;}
+        byArea_[ob.post.get("q").integer()].insert(ob.id);objects_[ob.id]=ob;}
     // An older world file may carry a "cargo" section (the retired /coop/cargo crates): it is ignored.
     events_.clear();
     if(v.has("voidouts")&&(!v.get("voidouts").isArray()||v.get("voidouts").items().size()>EventsMax))throw std::runtime_error("world file: bad voidouts");

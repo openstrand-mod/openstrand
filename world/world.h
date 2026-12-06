@@ -516,7 +516,13 @@ private:
 #ifndef MUTANT_WORLD_STAMP_INDEX
         byStamp_[o.stamp]=o.id;
 #endif
+#ifndef MUTANT_WORLD_AREA_INDEX
+        byArea_[o.post.get("q").integer()].insert(o.id);
+#endif
     }
+    // Object ids by area (findQpidObjects): added by touch() and restore(); an id whose object is gone or now in
+    // another area is dropped where it is read.
+    std::map<int64_t,std::set<std::string>> byArea_;
     template<class F> void changedSince(uint64_t after,F each) const {   // each(object) in stamp order, stamps after `after`
         for(auto i=byStamp_.upper_bound(after);i!=byStamp_.end();++i){
             auto o=objects_.find(i->second);if(o!=objects_.end()&&o->second.stamp==i->first)each(o->second);}}
