@@ -109,8 +109,10 @@ scan changes, and `RECEIVED first scan: X ms` once. `mod_status` has `"received_
 skipped}` (answers: `patched`, `already`, `differs`, `failed` or `off`; skipped: chosen, then not written because the
 bytes had changed or the write failed).
 
-Cost: each tick copies the construction table once (640 slots of 0x710 bytes, about 1.1 MB, the copy the structure
-sync makes every 500 ms), reads 0x18 bytes of each record in state 0 and the online id of each candidate. Not
+Cost: each tick copies the used part of the construction table once (0x710 bytes a slot, from the top slot down to the
+lowest slot on the manager's object list, which fills from the top: 225 structures in the top slots are about 0.4 MB,
+the whole pool of 3,140 slots 5.7 MB;
+the copy the structure sync makes every 500 ms), reads 0x18 bytes of each record in state 0 and the online id of each candidate. Not
 measured in a game; the tick profiler logs the stage `received` when it takes over 1 ms. The request change costs
 nothing per frame.
 

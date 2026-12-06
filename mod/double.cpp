@@ -974,8 +974,9 @@ uint32_t queueConstruct(uint64_t base,discovery::Sampler* sp,uint8_t type,const 
     // load (ladders and ropes ignore it). It is set here only when asked for (flags).
     for(auto f:flags)if(f>=0x600&&f<0x680)request[f]=1;
     if(online&&*online){reinterpret_cast<void(*)(void*,const char*)>(base+0x190aa00)(request+0x68,online);request[0x63e]=1;}
-    // A climbing rope's line (livebuild.h Rope): length at +0x578, unit direction at +0x57c, as the game's builder for
-    // received structures (0x2c5f880) sets them; left at zero the rope has no length.
+    // The per-kind data (structures.h KindData) at +0x578, as the game's builder for received structures (0x2c5f850)
+    // sets it: a climbing rope's length and unit direction (left at zero the rope has no line), a bridge's, chiral
+    // bridge's or jump stand's angle at +0x57c (left at zero it stands flat).
     if(rope)std::memcpy(request+0x578,rope->data(),16);
     auto* lock=reinterpret_cast<CRITICAL_SECTION*>(manager+0x56a5b8);EnterCriticalSection(lock);
     reinterpret_cast<void(*)(void*,void*)>(base+0x2c2acf0)(reinterpret_cast<void*>(manager+0x56a278),request);

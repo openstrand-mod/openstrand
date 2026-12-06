@@ -49,6 +49,16 @@ Rope ropeOf(int64_t pitch,int64_t heading,int64_t length,int64_t exp){
 #endif
     return r;
 }
+float angleOf(uint8_t netType,int64_t a,int64_t exp){
+    // 0x2c5f850, cases 9 (bridges), 0x14 (chiral bridge) and 0x15 (jump stand): degrees to radians by 0.017453292.
+    const float k=0.017453292f;
+    if(netType>=30&&netType<=35){
+#ifndef MUTANT_LIVEBUILD_ANGLE_SCALE
+        if(exp<1)return float(a)*0.001f*k;
+#endif
+        return float(a)/std::pow(10.0f,float(std::min<int64_t>(std::max<int64_t>(exp,0),18)))*k;}
+    return float(a)/std::pow(10.0f,float(std::clamp<int64_t>(exp,0,18)))*k;
+}
 namespace {
 bool number(const json::Value& v,double& out){if(v.isInt()){out=double(v.integer());return true;}return false;}
 }
@@ -81,6 +91,14 @@ Answer parse(const std::string& body){
                 if(ri.isObject()&&ri.get("p").isInt()&&ri.get("h").isInt()&&ri.get("l").isInt())
                     p.rope=ropeOf(ri.get("p").integer(),ri.get("h").integer(),ri.get("l").integer(),o.get("exp").integer());}
 #endif
+            if(isRope(p.type))p.data=structures::KindData{p.rope.length,p.rope.direction[0],p.rope.direction[1],p.rope.direction[2]};
+            else if(structures::isAngled(p.type)){
+                float angle=0;const auto& bi=o.get("bi");
+#ifndef MUTANT_LIVEBUILD_ANGLE_UNREAD
+                if(bi.isObject()&&bi.get("a").isInt())angle=angleOf(p.type,bi.get("a").integer(),o.get("exp").integer());
+#endif
+                if(!std::isfinite(angle)||std::fabs(angle)>3.14159265f)angle=0;   // a jump stand past pi would be taken down
+                p.data=structures::KindData{0,angle,0,0};}
             a.pieces.push_back(p);}
         for(auto& v:d.get("removed").items())if(v.isString()&&!v.string().empty()&&v.string().size()<=64)a.removed.push_back(v.string());
         a.read=true;
@@ -133,6 +151,20 @@ Step Plan::step(const std::vector<Seen>& records,const std::array<double,3>& por
     Step s;std::map<std::string,std::vector<const Seen*>> held;
     for(auto& r:records)if(!r.online.empty())held[r.online].push_back(&r);
     for(auto& h:held)if(h.second.size()>1)++s.twice;
+    // One online id held twice: the game's own find built a structure the mod had built (it does not look for the id
+    // first). The mod's copies go, the game's stays; with none of the game's, the mod's first stays.
+    for(auto& h:held){
+        if(h.second.size()<2)continue;
+        std::vector<const Seen*> ours;bool theirs=false;
+        for(auto* r:h.second){
+            if(r->state==Removing)continue;
+            auto m=made_.find(r->id);
+            if(r->owner==2&&m!=made_.end()&&m->second==h.first)ours.push_back(r);else theirs=true;}
+        std::sort(ours.begin(),ours.end(),[](const Seen* a,const Seen* b){return a->id<b->id;});
+#ifndef MUTANT_LIVEBUILD_TWICE_KEPT
+        for(size_t i=theirs?0:1;i<ours.size();++i){s.extra.push_back(*ours[i]);made_.erase(ours[i]->id);}
+#endif
+    }
     std::set<std::string> standing;   // held by at least one record the game is not taking down
     for(auto& r:records)
 #ifndef MUTANT_LIVEBUILD_REMOVING_STANDS
@@ -174,5 +206,18 @@ Step Plan::step(const std::vector<Seen>& records,const std::array<double,3>& por
         if(s.build.size()>=BuildsPerStep)break;
         ++tries_[id];askedAt_[id]=now;s.build.push_back(*o.second);}
     return s;
+}
+bool takeDown(const Read& read,const Write& write,uint64_t base,const Seen& c){
+    uint32_t id=0;uint8_t owner=0,flags[2]={};
+    if(!c.object||!read(c.object+0x30,&id,4)||id!=c.id||!read(c.object+0xb2,&owner,1)||owner!=2||!read(c.object+0xaa,flags,2))return false;
+    if((flags[0]&0x40)||(flags[1]&1))return false;   // marked already
+    const uint64_t empty=base+EmptyString;
+#ifndef MUTANT_LIVEBUILD_TWICE_ID_KEPT
+    if(!write(c.object+0xb8,&empty,8))return false;
+#else
+    (void)empty;
+#endif
+    const uint8_t marked[2]={uint8_t(flags[0]|0x40),uint8_t(flags[1]|1)};
+    return write(c.object+0xaa,marked,2);
 }
 }

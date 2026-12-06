@@ -1,4 +1,5 @@
 #include "structures.h"
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 namespace mod::structures {
@@ -9,19 +10,43 @@ M3 mul(const M3& a,const M3& b){M3 r{};for(int i=0;i<3;++i)for(int j=0;j<3;++j)f
 uint32_t quantize(double a){double t=std::remainder(a,2*Pi)/(2*Pi)+.5;return uint32_t(std::lround(t*4096))&0xfff;}   // [-pi,pi) -> 12 bits
 double dequantize(uint32_t q){return (double(q&0xfff)/4096-.5)*2*Pi;}
 }
+namespace {
+// How many records to read from the top slot down: to the lowest slot of an object on the manager's list. The pool is
+// filled from the top, so this is usually a small part of it; the whole pool when the list cannot be read or names
+// anything that is not a pool slot.
+unsigned window(const discovery::Sampler& s,uint64_t manager){
+    int32_t count=0;uint64_t list=0;
+    if(!s.read(manager+ObjectsCountAt,&count,4)||!s.read(manager+ObjectsAt,&list,8)||count<0||count>int32_t(PoolSlots)||(count&&!list))return PoolSlots;
+    if(!count)return 0;
+    std::vector<uint64_t> objects(size_t(count),0);if(!s.read(list,objects.data(),objects.size()*8))return PoolSlots;
+    unsigned lowest=PoolSlots;
+    for(auto o:objects){
+        if(o<manager+PoolBase)return PoolSlots;
+        const uint64_t off=o-manager-PoolBase;if(off%Stride||off/Stride>=PoolSlots)return PoolSlots;
+        lowest=std::min(lowest,unsigned(off/Stride));
+    }
+#ifndef MUTANT_STRUCTURE_WINDOW
+    return PoolSlots-lowest;
+#else
+    return std::min(PoolSlots-lowest,MaxRecords);   // the old fixed window: slots below 2500 unseen
+#endif
+}
+float f32(const uint8_t* b,size_t at){float v;std::memcpy(&v,b+at,4);return v;}
+}
 std::vector<Record> readTable(const discovery::Sampler& s,uint64_t manager,uint64_t base,uint64_t imageSize){
     std::vector<Record> out;if(!manager)return out;
-    // The whole table in one guarded copy (readOnce, as the cargo records): 640 double-checked record reads were
-    // two system calls each, every 500 ms on the game thread. Structures change rarely and the sync waits for them
-    // to stand, so a record caught mid-change is harmless. Falls back to record by record if the copy fails.
-    std::vector<uint8_t> table(size_t(MaxRecords)*Stride);
-    bool whole=s.readOnce(manager+TableEnd-uint64_t(MaxRecords)*Stride,table.data(),table.size());
-    std::vector<uint8_t> block(0x390);
-    for(unsigned i=1;i<=MaxRecords;++i){
-        uint64_t at=manager+TableEnd-i*Stride;
-        if(whole)std::memcpy(block.data(),table.data()+size_t(MaxRecords-i)*Stride,block.size());
-        else if(!s.read(at,block.data(),block.size()))break;
-        uint64_t q0,q1,q2;std::memcpy(&q0,block.data(),8);std::memcpy(&q1,block.data()+8,8);std::memcpy(&q2,block.data()+16,8);
+    // The used part of the pool in one guarded copy (readOnce, as the cargo records): record by record were two system
+    // calls each, on the game thread. Structures change rarely and the sync waits for them to stand, so a record caught
+    // mid-change is harmless. Falls back to record by record if the copy fails.
+    const unsigned n=window(s,manager);if(!n)return out;
+    std::vector<uint8_t> table(size_t(n)*Stride);
+    bool whole=s.readOnce(manager+TableEnd-uint64_t(n)*Stride,table.data(),table.size());
+    std::vector<uint8_t> one(RecordBytes);
+    for(unsigned i=1;i<=n;++i){
+        uint64_t at=manager+TableEnd-i*Stride;const uint8_t* block=one.data();
+        if(whole)block=table.data()+size_t(n-i)*Stride;
+        else if(!s.read(at,one.data(),one.size()))break;
+        uint64_t q0,q1,q2;std::memcpy(&q0,block,8);std::memcpy(&q1,block+8,8);std::memcpy(&q2,block+16,8);
         // A record starts with two of its class's image pointers (+0, +10 = +0 + 0x10). +8 is usually 0, but a structure
         // whose menu the player opened keeps a pointer there afterwards (live 2026-11-14): requiring 0 lost the record, and
         // the sync took the structure for dismantled.
@@ -30,12 +55,54 @@ std::vector<Record> readTable(const discovery::Sampler& s,uint64_t manager,uint6
 #else
         if(!(q0>=base&&q0<base+imageSize&&q1==0&&q2==q0+0x10))continue;
 #endif
-        Record r;std::memcpy(&r.id,block.data()+0x18,4);r.type=block[0x1c];r.category=block[0x1d];r.state=block[0x1e];
-        std::memcpy(r.at.position.data(),block.data()+0x28,24);std::memcpy(r.at.rotation.data(),block.data()+0x40,36);
-        std::memcpy(&r.built,block.data()+0x388,8);std::memcpy(&r.level,block.data()+0x6c,4);r.object=at-0x18;std::memcpy(r.own.data(),block.data()+0x1f8,24);
+        Record r;std::memcpy(&r.id,block+0x18,4);r.type=block[0x1c];r.category=block[0x1d];r.state=block[0x1e];
+        std::memcpy(r.at.position.data(),block+0x28,24);std::memcpy(r.at.rotation.data(),block+0x40,36);
+        std::memcpy(&r.built,block+0x388,8);std::memcpy(&r.level,block+0x6c,4);r.object=at-0x18;std::memcpy(r.own.data(),block+0x1f8,24);
+        r.kind=objectKind(r.type,block,RecordBytes);
         if(r.id)out.push_back(r);
     }
     return out;
+}
+std::optional<KindData> objectKind(uint8_t type,const uint8_t* record,size_t size){
+    // Object offsets (the classes' request copies, vtable +0x50: 0x2d24530 rope, 0x2d1e940 bridge, 0x2cf54f0 chiral
+    // bridge, 0x2cf5540 jump stand); the record starts 0x18 into the object.
+    auto at=[](size_t object){return object-0x18;};
+    if(!record||size<at(0x598))return std::nullopt;
+    if(isRope(type))return KindData{f32(record,at(0x560)),f32(record,at(0x540)),f32(record,at(0x544)),f32(record,at(0x548))};
+    if(type>=30&&type<=35)return KindData{0,f32(record,at(0x528)),0,0};
+    if(type>=40&&type<=42)return KindData{0,f32(record,at(0x590)),0,0};
+    if(type>=43&&type<=45)return KindData{0,f32(record,at(0x580)),0,0};
+    return std::nullopt;
+}
+std::optional<KindData> copyKind(uint8_t netType,const std::optional<KindData>& sent){
+    if(isRope(netType)){
+        const KindData fallback{30,1,0,0};   // the online builder's line without "ri"
+        if(!sent)return fallback;
+        const auto& k=*sent;for(float v:k)if(!std::isfinite(v))return fallback;
+        const double n=double(k[1])*k[1]+double(k[2])*k[2]+double(k[3])*k[3];
+#ifndef MUTANT_STRUCTURE_ROPE_ZERO
+        if(!(k[0]>0)||std::fabs(n-1)>0.02)return fallback;
+#endif
+        return k;
+    }
+    if(isAngled(netType)){
+#ifndef MUTANT_STRUCTURE_ANGLE_DROPPED
+        if(sent&&std::isfinite((*sent)[1])&&std::fabs((*sent)[1])<=Pi)return KindData{0,(*sent)[1],0,0};
+#endif
+        return KindData{0,0,0,0};
+    }
+    return std::nullopt;
+}
+KindWire packKind(const KindData& k){
+    KindWire w;
+    const double cm=std::isfinite(k[0])?std::round(double(k[0])*100):0;
+    w.item=KindItem+uint32_t(std::clamp(cm,0.,double(KindLengthMost)));
+    for(int i=0;i<3;++i)w.position[size_t(i)]=std::isfinite(k[size_t(i+1)])?std::clamp(double(k[size_t(i+1)])*1000,-1e4,1e4):0;
+    return w;
+}
+std::optional<KindData> unpackKind(uint32_t item,const std::array<double,3>& p){
+    if(item<KindItem||item>KindItem+KindLengthMost)return std::nullopt;
+    return KindData{float((item-KindItem)/100.),float(p[0]/1000),float(p[1]/1000),float(p[2]/1000)};
 }
 std::optional<uint8_t> netVariant(uint8_t t){
     // Stage/Player/Net triples (EDSConstructionPointType): safe house 2-4, post 5-7, watchtower 8-10, charger 14-16,
@@ -82,7 +149,7 @@ std::vector<Built> Sync::everything(const std::vector<Record>& records){
         if(r.id<PlayerFirst||!present(r.state)||!netVariant(r.type))continue;
 #endif
         announced_[r.id]=r.built;
-        Built b;b.type=r.type;b.position=r.at.position;angles(r.at.rotation,b.yaw,b.pitch,b.roll);b.id=r.id;out.push_back(b);
+        Built b;b.type=r.type;b.position=r.at.position;angles(r.at.rotation,b.yaw,b.pitch,b.roll);b.id=r.id;b.kind=r.kind;out.push_back(b);
     }
     return out;
 }
@@ -103,7 +170,7 @@ std::vector<Built> Sync::observe(const std::vector<Record>& records){
         auto told=announced_.find(r.id);
         if(told!=announced_.end()&&told->second==r.built)continue;
         announced_[r.id]=r.built;
-        Built b;b.type=r.type;b.position=r.at.position;angles(r.at.rotation,b.yaw,b.pitch,b.roll);b.id=r.id;out.push_back(b);
+        Built b;b.type=r.type;b.position=r.at.position;angles(r.at.rotation,b.yaw,b.pitch,b.roll);b.id=r.id;b.kind=r.kind;out.push_back(b);
     }
 #ifndef MUTANT_STRUCTURE_REMOVED
     for(auto it=standing_.begin();it!=standing_.end();){
