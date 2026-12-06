@@ -916,7 +916,12 @@ the game. Test files are in `world/` unless a folder is named.
 
 - **Core world, HTTP front & object own ID** (`world_test.cpp`, `front_test.cpp`, `test_server.py`): Session, ownership,
   own-object echo, caps, like range, prefix (`FRONT_PREFIX`), bearer token; own-ID: `WORLD_ID_SHAPE`, `WORLD_ID_AGAIN`,
-  `WORLD_ID_TAKEN`, `WORLD_ID_KEEP`, `WORLD_STRIP_STORE`, `WORLD_STRIP_SERVE`.
+  `WORLD_ID_TAKEN`, `WORLD_ID_KEEP`, `WORLD_STRIP_STORE`, `WORLD_STRIP_SERVE`. Request and file limits: `WORLD_BODY_SIZE`,
+  `WORLD_POST_SIZE`, `WORLD_UPDATE_SIZE`, `WORLD_IDS_UNCAPPED`, `WORLD_FULL`, `JSON_VALUES`. Indexes:
+  `WORLD_ID_INDEX_RESTORE`, `WORLD_AREA_INDEX`.
+- **World file saves** (`persist_test.cpp`, `make -C world persist-test`): atomic replace, a full disk, a failed move,
+  the size a start reads, a change made during a save, the background saver and its last save on stop. Mutants:
+  `PERSIST_SIZE`, `PERSIST_UNCHECKED`, `PERSIST_REMOVE_FIRST`, `SAVE_GENERATION`, `SAVER_NEVER`, `SAVER_STOP_UNSAVED`.
 - **Per-address HTTP limits** (`limits_test.cpp`, `test_limits.py` (includes `keygen` and `call`)): `GATE_BLOCK`,
   `GATE_CONNECTIONS`, `GATE_RATE`, `GATE_STRIKES`, `GATE_UNBOUNDED`, `GATE_DRIP`.
 - **Account HTTP limits** (`rate_limits_test.cpp`, `make -C world rate-limits-test`): buckets shared across addresses
@@ -936,8 +941,8 @@ the game. Test files are in `world/` unless a folder is named.
   `HIGHWAY_LIKES`, `HIGHWAY_WITHDRAW`, `HIGHWAY_REMOVE`, `HIGHWAY_SAVE_LOST`.
 - **Lost cargo** (`lostcargo_test.cpp`): 28 mutants (including 2 for mission-kind split with shared lockers).
 - **Case ledger** (`cases_test.cpp`, `make -C world cases-test`): movements, refusals, leases, absence, hello,
-  feed pagination, persistence and caps, story units (idempotent make by id, delivered is final, no prune), with thirteen
-  `CASES_*` mutants. The mod core (`caseledger_test.cpp`, `make -C mod caseledger-test`) has 11 mutants, including
+  feed pagination, persistence and caps, story units (idempotent make by id, delivered is final, no prune), with the
+  `CASES_*` mutants and `WORLD_RELAY_INDEX` (a give to a relay id after the receiver's game came back with another). The mod core (`caseledger_test.cpp`, `make -C mod caseledger-test`) has 11 mutants, including
   `CASELEDGER_UNIT_BY_HASH`, `CASELEDGER_UNIT_DELIVERED_KEPT` and `CASELEDGER_ARRIVED_REPORTED`; the fake world
   (`mod/test_cases_group.py`) has seven properties (the story ones: `story_take`, `story_down`, `story_deliver`) and three
   mutant builds.
@@ -1004,10 +1009,10 @@ the game. Test files are in `world/` unless a folder is named.
 - **Map & pins** (`map_test.cpp`, `pins_test.cpp`): Map: `MAP_TOKEN`, `MAP_OFF`, `MAP_STALE`, `MAP_SELF`, `MAP_CHOICE`,
   `MAP_AREA`, `MAP_NEAREST`. Pins: `PINS_TOKEN`, `PINS_OFF`, `PINS_OWN`, `PINS_STALE`, `PINS_CHOICE`, `PINS_AREA`,
   `PINS_NEAREST`, `PINS_PLACE`, `PINS_RATE`, `PINS_KICK`.
-- **Server-world tagging** (`serverworld_test.cpp`): 7 mutants: `WORLD_ID_UNTAGGED`, `COLLECTION_ID_UNTAGGED`,
-  `WORLD_NO_HAND_BACK`, `WORLD_BACK_AS_OWN`, `WORLDIDS_TOKEN`, `WORLDIDS_ALL`, `WORLDIDS_UNSERVED`.
+- **Server-world tagging** (`serverworld_test.cpp`): 8 mutants: `WORLD_ID_UNTAGGED`, `COLLECTION_ID_UNTAGGED`,
+  `WORLD_NO_HAND_BACK`, `WORLD_BACK_AS_OWN`, `WORLDIDS_TOKEN`, `WORLDIDS_ALL`, `WORLDIDS_UNSERVED`, `WORLD_REFRESH_AS_OWN`.
 - **Live built, social likes & signs** (`built_test.cpp`, `structure_social_test.cpp`, `signs_test.cpp`): Built:
-  `BUILT_TOKEN`, `BUILT_OWN`, `BUILT_SINCE`, `BUILT_UNSERVED`, `BUILT_GONE`. Social: `SOCIAL_NAME`, `SOCIAL_STAMP`,
+  `BUILT_TOKEN`, `BUILT_OWN`, `BUILT_SINCE`, `BUILT_UNSERVED`, `BUILT_GONE`, `WORLD_STAMP_INDEX`. Social: `SOCIAL_NAME`, `SOCIAL_STAMP`,
   `SOCIAL_CURSOR`. Signs: `SIGNS_TOKEN`, `SIGNS_SINCE`, `SIGNS_KINDS`, `SIGNS_OWN`, `SIGNS_UNSERVED`,
   `SIGNS_LIKES_UNSHOWN`, `SIGNS_LIKE_UNLISTED`.
 - **World events, orders, supply, wear, voidouts, cargo** (`built_test.cpp`, `voidouts_test.cpp`): Events: `EVENTS_OFF`,
