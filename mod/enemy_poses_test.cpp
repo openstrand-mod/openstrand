@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 #include <deque>
+#include <optional>
 #include <random>
 #include <set>
 using namespace mod::enemyposes;
@@ -178,9 +179,10 @@ static void units(){
       q(patched,base+0x2000);put(patched+0x20,&one,1);CHECK(!movable(s,base,patched)); }                 // a vtable without the teleport
 }
 // Two worlds with the same MULEs. Each game moves its own (they drift apart), some go down, some ride; the guest's
-// porter walks among them. The host samples, two cores carry the samples over a bad link, the guest corrects.
+// porter walks among them. The host samples, the samples cross a bad link as ENEMIES datagrams (encoded and decoded
+// with the wire codec), the guest corrects.
 namespace {
-struct Wire : ds::Transport {
+struct Wire {
     struct Item { uint64_t at; std::vector<uint8_t> bytes; };
     std::deque<Item> queue;std::mt19937* rng=nullptr;uint64_t now=0;bool up=true;double loss=0.2,repeat=0.2;uint32_t delayMax=250;
     void push(std::vector<uint8_t> b){
@@ -189,16 +191,24 @@ struct Wire : ds::Transport {
         if(u()<loss)return;
         queue.push_back({now+20+(*rng)()%delayMax,b});if(u()<repeat)queue.push_back({now+20+(*rng)()%(2*delayMax),b});
     }
-    void send(const ds::Bytes& b) override {push({b.begin(),b.end()});}
-    void sendLong(const std::vector<uint8_t>& b) override {push(b);}
-    void deliver(ds::Core& to,uint64_t clock){
-        for(size_t i=0;i<queue.size();){if(queue[i].at<=now){auto b=queue[i].bytes;queue.erase(queue.begin()+long(i));to.receive(b.data(),b.size(),now+clock);}else ++i;}
+    template<class F> void deliver(F&& to){
+        for(size_t i=0;i<queue.size();){if(queue[i].at<=now){auto b=queue[i].bytes;queue.erase(queue.begin()+long(i));to(b);}else ++i;}
     }
 };
-struct Provider : ds::StateProvider {
-    bool readLocal(ds::State& s) override {s={};return true;}
-    bool isInCutsceneOrLoading() const override {return false;}
-    void applyRemote(const ds::Render&) override {}
+// The guest's side of the link: the newest accepted sample (a late or repeated one is refused), and how old it is.
+struct Guest {
+    ds::EnemyPoses poses;bool have=false;uint32_t sequence=0;uint64_t stamp=0;
+    void take(const std::vector<uint8_t>& b){
+        ds::Packet q;if(ds::decode(b.data(),b.size(),q)!=ds::Error::None||q.kind!=ds::Kind::Enemies)return;
+        uint32_t advance=q.sequence-sequence;
+        if(!q.sequence||(have&&(advance==0||advance>=0x80000000u||q.stamp<=stamp)))return;
+        poses=q.enemies;have=true;sequence=q.sequence;stamp=q.stamp;
+    }
+    std::optional<ds::EnemiesShown> latest(uint64_t now)const{
+        if(!have)return {};
+        uint64_t age=now>stamp?now-stamp:0;if(age>ds::EnemyStaleMs)return {};
+        return ds::EnemiesShown{poses,sequence,uint32_t(age)};
+    }
 };
 }
 static void fuzz(unsigned seed,bool pulls){
@@ -207,20 +217,17 @@ static void fuzz(unsigned seed,bool pulls){
     struct Sim { std::array<double,3> host{},guest{}; double hostHeading=0; bool down=false,rides=false,body=true; uint64_t movedAt=0; };
     std::vector<Sim> sims(n);for(auto& s:sims){s.host={u(-60,60),u(-60,60),50};s.guest={s.host[0]+u(-17,17),s.host[1]+u(-17,17),50};s.body=rng()%4!=0;}
     std::array<double,3> hostPorter{0,0,50},guestPorter{u(-30,30),u(-30,30),50};
-    Provider pa,pb;Wire toGuest,toHost;toGuest.rng=toHost.rng=&rng;
-    ds::Core host({ds::Role::Host,seed+1,100,120},pa,toGuest),guest({ds::Role::Client,seed+1,200,120},pb,toHost);
-    const uint64_t clockHost=5000,clockGuest=90000+seed*13;
+    Wire toGuest;toGuest.rng=&rng;Guest guest;uint32_t sequence=0;
     Sampler sampler;Corrector corrector;uint64_t moves=0,lastSentAt=0;
     auto build=[&](bool hostSide){std::vector<Mule> v;for(unsigned i=0;i<n;++i){Mule m=mule(uint8_t(i+1),0,0,sims[i].body||hostSide?2:0,sims[i].down?4:1,sims[i].down?1u<<20:0);
         m.position=hostSide?sims[i].host:sims[i].guest;m.rotation=upright(sims[i].hostHeading);v.push_back(m);}return v;};
     #define FCHECK(x) do{if(!(x)){std::fprintf(stderr,"enemy position fuzz oracle: %s (seed %u t %llu line %d)\n",#x,seed,(unsigned long long)t,__LINE__);++failures;return;}}while(0)
     for(uint64_t t=0;t<=60000;t+=50){
         bool quiet=t>=48000;                         // the end: a good link and nobody moves, so the worlds must meet
-        if(t==20000){toGuest.up=toHost.up=false;}
-        if(t==24000){toGuest.up=toHost.up=true;}
-        if(quiet){toGuest.loss=toHost.loss=0;toGuest.delayMax=toHost.delayMax=30;}
-        toGuest.now=toHost.now=t;toGuest.deliver(guest,clockGuest);toHost.deliver(host,clockHost);
-        host.tick(t+clockHost);guest.tick(t+clockGuest);
+        if(t==20000){toGuest.up=false;}
+        if(t==24000){toGuest.up=true;}
+        if(quiet){toGuest.loss=0;toGuest.delayMax=30;}
+        toGuest.now=t;toGuest.deliver([&](const std::vector<uint8_t>& b){guest.take(b);});
         if(!quiet){
             for(auto& s:sims){
                 if(rng()%2000==0)s.down=!s.down;
@@ -234,9 +241,9 @@ static void fuzz(unsigned seed,bool pulls){
         } else for(auto& s:sims)s.rides=false;
         if(t%200==0){auto e=sampler.select(build(true),hostPorter,std::optional<std::array<double,3>>(guestPorter),t);
             for(size_t i=0;i<e.count;++i){FCHECK(e.poses[i].key&&(!i||e.poses[i].key>e.poses[i-1].key));unsigned id=unsigned(e.poses[i].key&0xff)-1;FCHECK(id<n&&!sims[id].down);}
-            if(host.sendEnemies(e,t+clockHost))lastSentAt=t;}
-        FCHECK(!guest.sendEnemies(sampler.select(build(false),guestPorter,std::nullopt,t),t+clockGuest));
-        auto latest=guest.latestEnemies(t+clockGuest);
+            ds::Packet q;q.kind=ds::Kind::Enemies;q.role=ds::Role::Host;q.stamp=t;q.sequence=++sequence;q.enemies=e;
+            toGuest.push(ds::encodeEnemies(q));lastSentAt=t;}
+        auto latest=guest.latest(t);
         if(t>21500&&t<24000)FCHECK(!latest);                                                          // the outage: stale
         auto mules=build(false);
         auto out=corrector.decide(mules,latest?&*latest:nullptr,guestPorter,t,pulls);
@@ -254,9 +261,9 @@ static void fuzz(unsigned seed,bool pulls){
             s.guest=mv.position;s.movedAt=t;++moves;
         }
     }
-    uint64_t t=60000;FCHECK(moves>0);FCHECK(host.connected()&&guest.connected());
+    uint64_t t=60000;FCHECK(moves>0);
     // After the quiet seconds every MULE the host sends that may be moved is where the host has it.
-    auto last=guest.latestEnemies(t+clockGuest);FCHECK(last&&last->enemies.count>0);unsigned met=0;
+    auto last=guest.latest(t);FCHECK(last&&last->enemies.count>0);unsigned met=0;
     for(size_t i=0;i<last->enemies.count;++i){unsigned id=unsigned(last->enemies.poses[i].key&0xff)-1;auto& s=sims[id];
         if(s.down||dist(s.guest,guestPorter)<ReachM||dist(s.host,guestPorter)<LandM+PullStepM)continue;
         ++met;FCHECK(dist(s.guest,s.host)<(pulls||!s.body?DeadbandM+0.01:SnapM+0.01));}

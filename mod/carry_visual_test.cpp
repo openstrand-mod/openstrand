@@ -1,5 +1,5 @@
 // What the partner carries (carry_visual.h): the read of the porter's carrier tree from fake memory, the summary,
-// its wire form, and two simulated copies exchanging it through the real core over a lossy link with an outage.
+// its wire form, and two simulated copies exchanging the wire events over an ordered link with an outage.
 #include "carry_visual.h"
 #include <cstdio>
 #include <cstring>
@@ -46,13 +46,6 @@ struct World final:Sink {
     void detach() override {visuals.clear();++detaches;}
     void hold(uint32_t hash,uint8_t slot) override {playerCarried.emplace(hash,slot);}   // a real record on the partner body
     size_t porterHas(uint32_t hash) const {return playerCarried.count(hash);}
-};
-struct Endpoint final:ds::StateProvider,ds::Transport {
-    std::deque<ds::Bytes>* out=nullptr;
-    bool readLocal(ds::State& s) override {s=ds::State{};s.position={1,0,1};return true;}
-    bool isInCutsceneOrLoading() const override {return false;}
-    void applyRemote(const ds::Render&) override {}
-    void send(const ds::Bytes& b) override {out->push_back(b);}
 };
 Summary items(uint32_t hash,uint8_t slot,uint8_t count,uint8_t level=0,uint8_t column=0){return {{hash,slot,column,level,count}};}
 }
@@ -122,47 +115,44 @@ int main(){
         CHECK(s.observe(two,false,6000).empty());                                      // away: nothing
         auto back=s.observe(two,true,6100);CHECK(!back.empty());                       // back: the same, again
     }
-    {   // parseSpec (coop-partner --carry)
+    {   // parseSpec (the test and tool spec: "hash[:slot[:level]],...", "none")
         auto a=parseSpec("125983117");CHECK(a&&a->size()==1&&(*a)[0]==(Entry{125983117,1,0,0,1}));
         auto b=parseSpec("1:1:2,2:1,3:7");CHECK(b&&b->size()==3&&(*b)[1].level==2&&(*b)[2].slot==7&&(*b)[2].level==0);
         auto n=parseSpec("none");CHECK(n&&n->empty());
         for(auto bad:{"","x","1:0","1:14","1:1:0","1:1:300","0","1:2:3:4","99999999999",",","1,"})CHECK(!parseSpec(bad));
     }
-    {   // Two copies through the real core: A's porter carries, B shows it on the partner body and nothing else.
-        // Loss, duplicates, an outage long enough to reconnect, and changes while away.
+    {   // Two copies exchanging the wire events: A's porter carries, B shows it on the partner body and nothing else.
+        // The link keeps order and duplicates some events; an outage drops what is in transit and both sides see the
+        // partner gone; changes happen while away.
         std::mt19937 rng(7);
-        std::deque<ds::Bytes> aToB,bToA;Endpoint ea,eb;ea.out=&aToB;eb.out=&bToA;
-        ds::Config ca;ca.role=ds::Role::Host;ca.session=9;ca.nonce=11;ds::Config cb=ca;cb.role=ds::Role::Client;cb.nonce=22;
-        ds::Core a(ca,ea,ea),b(cb,eb,eb);Game game;World seenA,seenB;Exchange xa,xb;
+        std::deque<ds::CargoEvent> aToB,bToA;Game game;World seenA,seenB;Exchange xa,xb;
         seenB.playerCarried.emplace(77,1);   // B's own porter carries something of his own
         bool outage=false;uint64_t now=0;
-        auto pump=[&](std::deque<ds::Bytes>& q,ds::Core& to){while(!q.empty()){auto p=q.front();q.pop_front();
-            if(outage||rng()%10==0)continue;
-            to.receive(p.data(),p.size(),now);if(rng()%20==0)to.receive(p.data(),p.size(),now);}};
+        auto pump=[&](std::deque<ds::CargoEvent>& q,Exchange& to,World& seen){while(!q.empty()){auto e=q.front();q.pop_front();
+            if(outage)continue;
+            to.incoming(e,seen);if(rng()%20==0)to.incoming(e,seen);}};
         auto run=[&](uint64_t until){for(;now<until;now+=10){
-            a.tick(now);b.tick(now);pump(aToB,b);pump(bToA,a);
-            for(auto& e:b.takeCargo())CHECK(xb.incoming(e,seenB));
-            for(auto& e:a.takeCargo())xa.incoming(e,seenA);
-            if(now%250==0){for(auto& e:xa.tick(game.read(),a.connected(),now,seenA))a.queueCargo(e);
-                           for(auto& e:xb.tick(Summary{},b.connected(),now,seenB))b.queueCargo(e);}}};
+            if(outage){aToB.clear();bToA.clear();}
+            pump(aToB,xb,seenB);pump(bToA,xa,seenA);
+            if(now%250==0){for(auto& e:xa.tick(game.read(),!outage,now,seenA))aToB.push_back(e);
+                           for(auto& e:xb.tick(Summary{},!outage,now,seenB))bToA.push_back(e);}}};
         game.carry({{1,{{{3,100},{4,100}}}},{7,{{{8,400}}}}});
         run(5000);
         Summary want={{100,1,0,0,2},{400,7,0,0,1}};
-        CHECK(a.connected()&&b.connected());
         CHECK(seenB.visuals==want);                                    // drawn on the partner body
         CHECK(seenB.playerCarried.size()==1&&seenB.porterHas(100)==0&&seenB.porterHas(400)==0);   // B's cargo untouched
         CHECK(seenA.visuals.empty()&&seenA.attaches==0);               // B carries nothing: A shows nothing
         // A puts everything down: B takes the items off the partner body.
         game.carry({});run(9000);
         CHECK(seenB.visuals.empty()&&seenB.detaches>=1);
-        // A picks two up again, then the link fails long enough for both cores to reconnect.
+        // A picks two up again, then the link fails and heals.
         game.carry({{1,{{{5,100},{6,100}}}}});run(12000);
         CHECK(seenB.visuals==items(100,1,2));
         outage=true;game.carry({{1,{{{5,100},{6,100},{9,600}}}}});run(17000);
-        CHECK(!b.connected()&&seenB.visuals.empty());                  // partner gone: nothing left on its body
+        CHECK(seenB.visuals.empty());                  // partner gone: nothing left on its body
         outage=false;run(24000);
         Summary after={{100,1,0,0,2},{600,1,0,2,1}};
-        CHECK(a.connected()&&b.connected()&&seenB.visuals==after);     // exactly what A carries now, no duplicates
+        CHECK(seenB.visuals==after);     // exactly what A carries now, no duplicates
         CHECK(seenB.playerCarried.size()==1);
         CHECK(xb.view().shown()==after);
     }

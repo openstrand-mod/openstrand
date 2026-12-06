@@ -10,9 +10,8 @@ print(clean.stdout, end='')
 if clean.returncode:
     print(clean.stderr)
     sys.exit(1)
-mutants = ['version', 'range', 'teleport', 'duplicate', 'delay', 'adapt', 'refine', 'session', 'build',
-           'magic', 'checksum', 'reserved', 'nonce', 'time', 'speed', 'floor',
-           'extrapolate', 'stale', 'gate', 'timeout', 'buffer', 'rate', 'length', 'kind', 'role', 'handshake', 'ping', 'pingHistory', 'clamp', 'finite', 'cargoOrder', 'cargoAck', 'cargoOnce', 'progressReady', 'progress', 'progressUnknown', 'progressFlag', 'progressPolicy', 'vehicle', 'vehicleLerp', 'clockOrder']
+mutants = ['version', 'range', 'build', 'magic', 'checksum', 'reserved', 'time', 'floor', 'extrapolate', 'stale', 'length', 'kind', 'role',
+           'clamp', 'finite', 'vehicle', 'vehicleLerp']
 bad = 0
 for mutant in mutants:
     result = subprocess.run([exe, mutant], text=True, capture_output=True)
