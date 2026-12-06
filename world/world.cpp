@@ -9,6 +9,12 @@ namespace world {
 namespace {
 using json::Value;
 Reply ok(const Value& v){return Reply{200,v.dump()};}
+// The answer of findQpidObjects and getQpidObjects alike: the game reads both as OTGCFindQpidObjectsResponse, one set
+// `n` with roads `ro`, missions `m` and the object lists `oa` (the objects), `ob`, `od`, `oe`, `op`.
+Reply qpidAnswer(Value objects,Value roads=Value::array()){
+    Value set=Value::object();set.set("ro",std::move(roads));set.set("m",Value::array());set.set("oa",std::move(objects));
+    for(const char* k:{"ob","od","oe","op"})set.set(k,Value::array());
+    Value out=Value::object();out.set("n",set);return ok(out);}
 Reply refuse(int status,const char* code,const std::string& message){
     Value e=Value::object();e.set("status",std::to_string(status));e.set("code",status);e.set("message",message+" ("+code+")");return Reply{status,e.dump()};}
 uint64_t fnv(const std::string& s,uint64_t seed){uint64_t h=1469598103934665603ull^seed;for(unsigned char c:s){h^=c;h*=1099511628211ull;}return h;}
@@ -744,9 +750,7 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
         // The game's road manager asks for footpaths alone (`ro` without `o`): no objects then (footpaths.h).
         footpaths::Ask roadAsk;const bool roads=footpaths::parseAsk(in,roadAsk);
 #ifndef MUTANT_FOOTPATH_OBJECTS
-        if(roads&&!in.has("o")){Value set=Value::object();set.set("ro",footpathAnswer(me,roadAsk,now));set.set("m",Value::array());
-            for(const char* k:{"oa","ob","od","oe","op"})set.set(k,Value::array());
-            Value out=Value::object();out.set("n",set);return ok(out);}
+        if(roads&&!in.has("o"))return qpidAnswer(Value::array(),footpathAnswer(me,roadAsk,now));
 #endif
         int64_t area=in.get("q").integer();const Value& counts=in.get("o").get("ct");
         std::map<std::string,int64_t> asked;for(auto& m:counts.members())asked[m.first]=m.second.integer();
@@ -767,13 +771,19 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
             if(handsBack(o,me.id))r.set("c",collectionBuilderId(me.id));
 #endif
             list.push(r);}
-        Value set=Value::object();set.set("ro",roads?footpathAnswer(me,roadAsk,now):Value::array());set.set("m",Value::array());set.set("oa",list);
-        for(const char* k:{"ob","od","oe","op"})set.set(k,Value::array());
-        Value out=Value::object();out.set("n",set);return ok(out);}
+        return qpidAnswer(list,roads?footpathAnswer(me,roadAsk,now):Value::array());}
     if(name=="getQpidObjects"){
+        // The game's refresh of objects it was handed (every QpidUpdateIntervalSec, at most 10 ids): it reads the answer
+        // as a find answer (`n.oa`) and updates each returned object (likes, materials, tags). An object handed back is
+        // told as his collection builder's here too, as the find told it, so both describe it the same.
         Value list=Value::array();
-        for(auto& id:in.get("ids").items()){auto found=objects_.find(id.string());if(found!=objects_.end()&&servedTo(found->second,me.id))list.push(objectResponse(found->second));}
-        Value out=Value::object();out.set("objects",list);return ok(out);}
+        for(auto& id:in.get("ids").items()){auto found=objects_.find(id.string());if(found==objects_.end()||!servedTo(found->second,me.id))continue;
+            Value r=objectResponse(found->second);
+#ifndef MUTANT_WORLD_REFRESH_AS_OWN
+            if(handsBack(found->second,me.id))r.set("c",collectionBuilderId(me.id));
+#endif
+            list.push(r);}
+        return qpidAnswer(list);}
     if(name=="sendLike"){
         auto found=objects_.find(in.get("oid").string());
         if(found!=objects_.end()&&servedTo(found->second,me.id)){

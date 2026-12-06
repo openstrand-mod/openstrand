@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as d:
     try:
         c=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
         c.request('POST','/abc/gate/e/getQpidObjects',body='{"ids":["%s"]}'%obj['id'],headers={'Authorization':'Bearer '+token})
-        r=c.getresponse();assert r.status==200 and len(json.loads(r.read())['objects'])==1
+        r=c.getresponse();assert r.status==200 and len(json.loads(r.read())['n']['oa'])==1
     finally:
         p.kill();p.wait()
     # The policy: on a public server an upload waits for the owner, and nobody else is handed it until he accepts it.
@@ -54,8 +54,8 @@ with tempfile.TemporaryDirectory() as d:
             c.request('GET','/abc/k/%s/auth/ds?provider=steam&display_name=%s&code=00'%(name,name));r=c.getresponse();auth=json.loads(r.read());return auth['session']['token'],auth['user']['id']
         (ann,ann_id),(bob,_)=sign_in('ann'),sign_in('bob')
         status,made=gate(ann,'createObject',{'t':'l','q':226,'px':1,'py':2,'pz':3});assert status==200,made
-        assert gate(bob,'findQpidObjects',{'q':226})[1]['n']['oa']==[] and gate(bob,'getQpidObjects',{'ids':[made['id']]})[1]['objects']==[]
-        assert len(gate(ann,'getQpidObjects',{'ids':[made['id']]})[1]['objects'])==1
+        assert gate(bob,'findQpidObjects',{'q':226})[1]['n']['oa']==[] and gate(bob,'getQpidObjects',{'ids':[made['id']]})[1]['n']['oa']==[]
+        assert len(gate(ann,'getQpidObjects',{'ids':[made['id']]})[1]['n']['oa'])==1
         c.close()
     finally:
         p.kill();p.wait()
@@ -88,8 +88,8 @@ with tempfile.TemporaryDirectory() as d:
         c=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
         (ann,ann_id),(bob,_)=sign_in('ann'),sign_in('bob')
         status,kept=gate(ann,'createObject',{'t':'l','q':226,'px':1,'py':2,'pz':3});assert status==200 and kept['id'][0]=='l' and len(kept['id'])==13 and kept['l']==[1,2,3],(status,kept)
-        assert gate(bob,'findQpidObjects',{'q':226})[1]['n']['oa']==[] and gate(bob,'getQpidObjects',{'ids':[kept['id']]})[1]['objects']==[]
-        assert len(gate(ann,'getQpidObjects',{'ids':[kept['id']]})[1]['objects'])==1
+        assert gate(bob,'findQpidObjects',{'q':226})[1]['n']['oa']==[] and gate(bob,'getQpidObjects',{'ids':[kept['id']]})[1]['n']['oa']==[]
+        assert len(gate(ann,'getQpidObjects',{'ids':[kept['id']]})[1]['n']['oa'])==1
         c.close()
     finally:
         p.kill();p.wait()

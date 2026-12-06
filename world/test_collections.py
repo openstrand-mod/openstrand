@@ -61,7 +61,7 @@ def run(exe):
             bob=b.game('bob')
             status,got=b.api('import',{'player':'bob','collection':text,'place':'original'})
             oracle(status==200 and got['imported']==3 and got['source']=='North camp',got)
-            own=b.upload(bob,'l',3000,2000,30);ownId=b.gate(bob,'getQpidObjects',{'ids':[own]})['objects'][0]['c']
+            own=b.upload(bob,'l',3000,2000,30);ownId=b.gate(bob,'getQpidObjects',{'ids':[own]})['n']['oa'][0]['c']
             handed=b.handed(bob)
             oracle(set(got['ids'])<=set(handed) and own not in handed,('his game is handed what he imported, not what he built',got['ids'],list(handed)))
             builders={handed[i]['c'] for i in got['ids']}

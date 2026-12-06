@@ -114,8 +114,11 @@ All routes sit under the optional `--prefix SECRET` path segment (requests witho
 - `findQpidObjects`: Returns other players' shared objects in the requested area (`q`), up to requested counts per type
   (`o.ct`), selected by `curate` ([Object curation](#object-curation-and-server-world-tagging)). If `ro` is present,
   returns footpaths (`n.ro`); an `ro`-only request without `o` returns no structures.
-- `getQpidObjects`, `reverseLookup`: Looks up stored objects by ID (kept/held/waiting objects returned only to their
-  builder) and players. Under `identity=keys`, `reverseLookup` of Steam IDs finds no player.
+- `getQpidObjects`: The game's refresh of objects it was handed (every QpidUpdateIntervalSec, 600 s, up to 10 IDs).
+  Answers in the `findQpidObjects` shape (`n.oa`, with empty `ro`, `m`, `ob`, `od`, `oe`, `op`); kept/held/waiting
+  objects are returned only to their builder, and an object handed back is told as the collection builder's, as the
+  find told it.
+- `reverseLookup`: Looks up players by Steam ID. Under `identity=keys`, it finds no player.
 - `lookup`: Returns builder display name (`displayName`): local players by name only; linked-server builders as `Name ·
   Home`; collection imports as `Name · collection`. Under `identity=keys`, `boundAccount` carries the public key rather
   than a Steam ID.

@@ -59,8 +59,12 @@ int main(){
         auto* other=has(mine,b);CHECK(other&&*other==playerId("bob"));
         auto theirs=s.area(bob);auto* seen=has(theirs,a);CHECK(seen&&*seen==playerId("ann"));
         auto again=s.area(ann);CHECK(again==mine);    // the same ones next time
-        // Asked by id he is still told it is his: the game's own question about its own object.
-        auto got=json::parse(s.w.call(ann,"getQpidObjects","{\"ids\":[\""+a+"\"]}",s.now).body).get("objects").items();CHECK(got.size()==1&&got[0].get("c").string()==playerId("ann"));
+        // The game's refresh of what it was handed (getQpidObjects) reads a find answer and tells the object as the find
+        // did: under his collection builder's id, to everyone else under his.
+        auto refresh=[&](const std::string& t,const std::string& id){return json::parse(s.w.call(t,"getQpidObjects","{\"ids\":[\""+id+"\"]}",s.now).body);};
+        auto answer=refresh(ann,a);for(const char* k:{"ro","m","oa","ob","od","oe","op"})CHECK(answer.get("n").get(k).isArray());CHECK(!answer.has("objects"));
+        auto got=answer.get("n").get("oa").items();CHECK(got.size()==1&&got[0].get("c").string()==collectionBuilderId(playerId("ann")));
+        auto told=refresh(bob,a).get("n").get("oa").items();CHECK(told.size()==1&&told[0].get("c").string()==playerId("ann"));
         Server f("friends");auto fa=f.session("ann"),fb=f.session("bob");auto x=f.make(fa),y=f.make(fb);auto v=f.area(fa);CHECK(v.size()==1&&!has(v,x)&&has(v,y));}
     {   // His own that nobody else may have (kept) comes back to him alone.
         Server s;auto cid=s.session("cid"),bob=s.session("bob");s.w.setPlayer(playerId("cid"),"offer_builds=no");auto k=s.make(cid);

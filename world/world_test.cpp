@@ -44,7 +44,7 @@ int main(){
     CHECK(w.call(tb,"updateObject","{\"id\":\""+id+"\",\"ci\":{\"cp\":1,\"col\":2}}",300).status==403);
     CHECK(w.call(tb,"sendLike","{\"oid\":\""+id+"\",\"lp\":3,\"lp2\":0}",300).status==200);
     CHECK(w.call(tb,"sendLike","{\"oid\":\""+id+"\",\"lp\":-5}",300).status==400);
-    {auto got=json::parse(w.call(tb,"getQpidObjects","{\"ids\":[\""+id+"\"]}",300).body).get("objects");CHECK(got.items().size()==1&&got.items()[0].get("lp").integer()==3);}
+    {auto got=json::parse(w.call(tb,"getQpidObjects","{\"ids\":[\""+id+"\"]}",300).body).get("n").get("oa");CHECK(got.items().size()==1&&got.items()[0].get("lp").integer()==3);}
     // Likes: Bob's like reaches Ann's history once (not Bob's, not again after `since`, not for a like of her own).
     auto history=[&](const std::string& token,const char* body){return json::parse(w.call(token,"getLikeHistory",body,900).body).get("like_histories");};
     {auto h=history(ta,"{\"uid\":\"\",\"since\":0}");CHECK(h.items().size()==1);
@@ -84,7 +84,7 @@ int main(){
      // An object stored before this (an older world file) is handed without them as well.
      const std::string kept="{\"c\":\"\",\"rmat\":[1]}";auto at=saved.find(kept);CHECK(at!=std::string::npos);
      if(at!=std::string::npos){saved.replace(at,kept.size(),"{\"c\":\"acct-older\",\"rmat\":[1]}");World back([]{return std::string("b");});back.restore(json::parse(saved));
-         auto again=json::parse(back.call(bob,"getQpidObjects","{\"ids\":[\""+old+"\"]}",60).body).get("objects");
+         auto again=json::parse(back.call(bob,"getQpidObjects","{\"ids\":[\""+old+"\"]}",60).body).get("n").get("oa");
          CHECK(again.items().size()==1&&again.items()[0].get("rmt").items()[0].get("c").string()==""&&back.snapshot().dump().find("acct-older")!=std::string::npos);}}
     // Caps: players and objects per player.
     World full([&n]{return "t"+std::to_string(++n);});
