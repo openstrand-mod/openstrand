@@ -1,7 +1,10 @@
 // Writing the world file (persist.h): the old file stays whole when a write fails, is cut short or is too large; it is
 // never missing while the new one is moved in; a change made while the file is written is saved by the next save.
 #include "persist.h"
+#include <atomic>
+#include <chrono>
 #include <cstdio>
+#include <thread>
 #include <fstream>
 #include <sstream>
 #include <unistd.h>
@@ -58,6 +61,23 @@ int main(){
         CHECK(persist::saveWorld(path,w,parts).written&&!w.dirty());
         // The size of what was written decides whether the world takes new objects (FullWorldFileBytes).
         CHECK(!w.full());}
+    {   // The saver: in the background at most every delay, once more on stop; with delay 0 before each reply instead.
+        std::atomic<int> saves{0};
+        {persist::Saver saver([&]{++saves;},20);
+         saver.afterRequest();CHECK(saves==0);                // the reply does not wait for the disk
+         for(int i=0;i<200&&saves<3;++i)std::this_thread::sleep_for(std::chrono::milliseconds(10));
+         CHECK(saves>=3);                                    // the thread saves on its own (the relay's changes too)
+         const int before=saves;saver.stop();CHECK(saves==before+1);   // the last save on stop (a stop signal, the idle exit)
+         saver.stop();CHECK(saves==before+1);}               // once
+        saves=0;
+        {persist::Saver now([&]{++saves;},0);now.afterRequest();CHECK(saves==1);now.afterRequest();CHECK(saves==2);
+         std::this_thread::sleep_for(std::chrono::milliseconds(50));CHECK(saves==2);}   // no thread; the destructor's stop saves
+        CHECK(saves==3);
+        // A slow save and a stop meanwhile: stop waits for it, then saves the rest.
+        std::atomic<int> inSave{0},most{0};saves=0;
+        {persist::Saver slow([&]{int n=++inSave;if(n>most)most=n;std::this_thread::sleep_for(std::chrono::milliseconds(30));--inSave;++saves;},5);
+         std::this_thread::sleep_for(std::chrono::milliseconds(20));slow.stop();}
+        CHECK(most==1&&saves>=2);}                          // never two saves at once
     std::remove(path.c_str());rmdir(folder);
     if(failures)return 1;
     std::puts("persist checks passed");return 0;

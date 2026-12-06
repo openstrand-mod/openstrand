@@ -45,7 +45,7 @@ class Server:
         self.data,self.trace=self.folder/'world.json',self.folder/'calls.log'
         self.process=None;self.start('--name','North','--policy-set','build=members')
     def start(self,*more):
-        self.process=subprocess.Popen([self.world,'--port',str(self.port),'--prefix',PREFIX,'--data',str(self.data),'--trace',str(self.trace),*more],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+        self.process=subprocess.Popen([self.world,'--port',str(self.port),'--prefix',PREFIX,'--data',str(self.data),'--save-delay-ms','0','--trace',str(self.trace),*more],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
         for _ in range(4):
             if 'listening' in self.process.stdout.readline():return
         raise AssertionError('openstrand-server did not start')

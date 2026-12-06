@@ -11,7 +11,7 @@ TICKET='14000000aabbccddeeff00117856341201001001'+'0'*40
 with tempfile.TemporaryDirectory() as d:
     data=os.path.join(d,'world.json')
     def start(port,*more,path=None):
-        p=subprocess.Popen([exe,'--port',str(port),'--data',path or data,'--prefix','abc',*more],stdout=subprocess.PIPE,text=True)
+        p=subprocess.Popen([exe,'--port',str(port),'--data',path or data,'--save-delay-ms','0','--prefix','abc',*more],stdout=subprocess.PIPE,text=True)
         for _ in range(4):
             if 'listening' in p.stdout.readline():return p
         p.kill();raise AssertionError('server did not start')
@@ -263,6 +263,30 @@ with tempfile.TemporaryDirectory() as d:
         p.kill();p.wait()
     r=run('remove-player','--data',walked,'--player',ann_id);assert r.returncode==0,r.stderr
     assert 'footpaths' not in json.load(open(walked))
+    # The default way to save (--save-delay-ms 2000): in the background, without a request to start it, and once more on
+    # a stop signal (systemd stops the VPS server so), which then ends the server with 0.
+    later=os.path.join(d,'later.json')
+    port=free_port();p=subprocess.Popen([exe,'--port',str(port),'--data',later,'--prefix','abc'],stdout=subprocess.PIPE,text=True)
+    try:
+        for _ in range(4):
+            if 'listening' in p.stdout.readline():break
+        c=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
+        c.request('GET','/abc/auth/ds?provider=steam&display_name=Ann&code='+TICKET);r=c.getresponse();token=json.loads(r.read())['session']['token']
+        def make():
+            c.request('POST','/abc/gate/e/createObject',body='{"t":"l","q":226,"px":1,"py":2,"pz":3}',headers={'Authorization':'Bearer '+token})
+            r=c.getresponse();assert r.status==200;return json.loads(r.read())['id']
+        def ids():
+            try:return [o['id'] for o in json.load(open(later)).get('objects',[])]
+            except FileNotFoundError:return []
+        first=make();deadline=time.time()+10
+        while first not in ids() and time.time()<deadline:time.sleep(0.05)
+        assert first in ids(),'saved in the background within the delay'
+        second=make();c.close()
+        p.terminate();assert p.wait(timeout=20)==0
+        assert second in ids(),'a stop signal saves the last change first'
+        assert 'stopping (signal 15)' in p.stdout.read()
+    finally:
+        if p.poll() is None:p.kill();p.wait()
     # --idle-exit: a server nobody asks anything leaves by itself.
     port=free_port();p=subprocess.Popen([exe,'--port',str(port),'--idle-exit','1'],stdout=subprocess.PIPE,text=True)
     try:assert p.wait(timeout=20)==0

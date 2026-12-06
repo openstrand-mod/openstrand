@@ -103,7 +103,7 @@ if __name__=='__main__':
         mutant=os.path.join(d,'openstrand-server-creator-self')
         mono=[str(ROOT/'../vendor/monocypher'/f) for f in ('monocypher.c','monocypher-ed25519.c')]
         subprocess.run(['g++','-std=c++17','-O1','-pthread','-DMUTANT_COLLECTION_CREATOR_SELF',
-                        *[str(ROOT/f) for f in ('../directory/protocol.cpp','../directory/http.cpp','main.cpp','front.cpp','travel.cpp','dashboard.cpp','api.cpp','link_events.cpp','link.cpp','world.cpp','stats.cpp','collections.cpp','collection.cpp','relay.cpp','voice.cpp','identity.cpp','signatures.cpp','challenges.cpp','jobs.cpp','job_document.cpp','../mod/jobs.cpp','../mod/route.cpp')],*mono,'-o',mutant],check=True)
+                        *[str(ROOT/f) for f in ('../directory/protocol.cpp','../directory/http.cpp','main.cpp','persist.cpp','front.cpp','travel.cpp','dashboard.cpp','api.cpp','link_events.cpp','link.cpp','world.cpp','stats.cpp','collections.cpp','collection.cpp','relay.cpp','voice.cpp','identity.cpp','signatures.cpp','challenges.cpp','jobs.cpp','job_document.cpp','../mod/jobs.cpp','../mod/route.cpp')],*mono,'-o',mutant],check=True)
         try:run(mutant);survived=True
         except AssertionError as e:survived=False;print('KILLED MUTANT_COLLECTION_CREATOR_SELF ('+str(e)[:80]+')')
         oracle(not survived,'MUTANT_COLLECTION_CREATOR_SELF survived')

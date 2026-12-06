@@ -1,5 +1,6 @@
 #include "persist.h"
 #include <cstdio>
+#include <chrono>
 #include <mutex>
 #ifdef _WIN32
 #include <io.h>
@@ -78,5 +79,28 @@ Saved saveWorld(const std::string& path,World& w,const std::vector<Part>& parts)
     out.written=true;
     w.saved(worldAt);for(size_t i=0;i<parts.size();++i)parts[i].saved(partsAt[i]);
     return out;
+}
+Saver::Saver(std::function<void()> save,unsigned delayMs):save_(std::move(save)),delayMs_(delayMs){
+    if(!delayMs_)return;
+    thread_=std::thread([this]{
+        std::unique_lock<std::mutex> g(lock_);
+        while(!stopping_){
+            wake_.wait_for(g,std::chrono::milliseconds(delayMs_),[this]{return stopping_;});
+            if(stopping_)break;
+            g.unlock();
+#ifndef MUTANT_SAVER_NEVER
+            save_();
+#endif
+            g.lock();}});
+}
+void Saver::stop(){
+    // A second caller (a stop signal during the idle exit) waits until the first one's last save is written.
+    std::lock_guard<std::mutex> once(stopLock_);
+    {std::lock_guard<std::mutex> g(lock_);if(stopped_)return;stopped_=stopping_=true;}
+    wake_.notify_all();
+    if(thread_.joinable())thread_.join();
+#ifndef MUTANT_SAVER_STOP_UNSAVED
+    save_();
+#endif
 }
 }
