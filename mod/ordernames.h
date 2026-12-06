@@ -8,6 +8,7 @@
 // Every read is bounded and fails closed: a failed read, a null/non-canonical pointer, a length over TextMax or a text
 // that is neither UTF-8 nor UTF-16 leaves no name (and says why in Order::why).
 #include "discovery.h"
+#include "orders.h"
 #include <cstdint>
 #include <map>
 #include <string>
@@ -44,6 +45,7 @@ class Reader {
 public:
     // The orders in `wanted` (every record when it is empty). Empty when the mission system or its table is unreadable.
     std::vector<Order> read(const discovery::Sampler&,uint64_t base,const std::vector<uint64_t>& wanted={});
+    std::vector<Order> read(const discovery::Sampler&,uint64_t base,const orders::Table&,const std::vector<uint64_t>& wanted={});   // a table already read (orders::Snapshot)
     // Every LocalizedTextResource candidate on one mission's resource, for the lab verb; why is set when the record or
     // the resource could not be read. Not cached: it is the discovery run.
     std::vector<Candidate> candidates(const discovery::Sampler&,uint64_t base,uint64_t mission,std::string* why=nullptr);

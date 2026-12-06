@@ -303,12 +303,10 @@ namespace mod_runtime {
         if(!coop||now-cargoReadAt<250)return;
         cargoReadAt=now;uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8))return;
         auto anchor=anchorNow();if(!anchor.entity||!anchor.pose.available)return;
-        bool full=!cargoFullAt||now-cargoFullAt>=mod::activeTimers().cargoFullScanMs;auto scanStart=mod::nowUs();
-        auto records=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,full?mod::cargo::MaxRecords:cargoLimit);if(records.empty())return;
-        if(full){auto limit=mod::cargo::scanLimit(records);
-            if(!cargoFullAt||limit!=cargoLimit){std::ostringstream o;o<<"CARGO full scan: "<<records.size()<<" records in use, quick scans to "<<limit
-                <<", took "<<(mod::nowUs()-scanStart)/1000.<<" ms\n";note(o.str().c_str());}
-            cargoFullAt=now;cargoLimit=limit;}
+        bool full=false;auto scanStart=mod::nowUs();
+        const auto records=cargoSnap.take(*sampler,manager,cargoManagerVtable,now,mod::activeTimers().cargoFullScanMs,&full);if(records.empty())return;
+        if(full&&cargoSnap.limit()!=cargoLimit){std::ostringstream o;o<<"CARGO full scan: "<<records.size()<<" records in use, quick scans to "<<cargoSnap.limit()
+                <<", took "<<(mod::nowUs()-scanStart)/1000.<<" ms\n";note(o.str().c_str());cargoLimit=cargoSnap.limit();}
         for(auto& p:cargoSync.observe(records,anchor.pose.position,now)) {
             ds::CargoEvent e;e.type=1;e.item=p.hash;e.ref=p.id;e.position={p.position[0],p.position[2],p.position[1]};   // game -> adapter axes
             core->queueCargo(e);++cargoSent;

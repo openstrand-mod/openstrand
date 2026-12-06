@@ -105,7 +105,28 @@ struct FinishWorld {
         c.push=[this](uint64_t sys,const void* e){calls.push_back(sys==System?"push":"push wrong system");entry.assign(static_cast<const uint8_t*>(e),static_cast<const uint8_t*>(e)+0x18);return pushOk;};
         return c;}
 };
+// The shared order and unit tables (Snapshot): one walk for every consumer in FreshMs, a fresh one after it or when a
+// caller needs current pointers, and one category cache dropped when the mission system changes.
+static void snapshotChecks(){
+    World w;unsigned walks=0;
+    mod::discovery::Sampler counted{[&](uint64_t a,void* p,size_t n){if(a==World::Base+0x7c0aff8)++walks;return w.sampler.read(a,p,n);},World::Base};
+    Snapshot snap;
+    auto first=snap.orders(counted,World::Base,1000);CHECK(first.size()==6&&first[0].id==0x372d7&&first[0].state==4&&first[0].detail==2);
+    const unsigned once=walks;CHECK(once>=1);
+    snap.orders(counted,World::Base,1050);snap.table(counted,World::Base,1199);CHECK(walks==once&&snap.tableReads()==1);
+    w.put<uint16_t>(World::Records+0x2c,1);   // the order ends in the game: seen by the next walk, not before
+    CHECK(snap.orders(counted,World::Base,1150)[0].state==4);
+    CHECK(snap.orders(counted,World::Base,1200)[0].state==1&&snap.tableReads()==2);
+    snap.table(counted,World::Base,1210,0);CHECK(snap.tableReads()==3);   // asked for a fresh one
+    snap.units(counted,World::Base,1210);snap.units(counted,World::Base,1300);CHECK(snap.unitReads()==1);
+    snap.units(counted,World::Base,1410);CHECK(snap.unitReads()==2);
+    // The category is cached per order; another mission system (a load) reads it again.
+    w.put<uint8_t>(World::resource(0)+0x46,3);CHECK(snap.orders(counted,World::Base,2000)[0].detail==2);
+    w.put<uint64_t>(World::Base+0x7c0aff8,World::System+0x40);w.put<uint64_t>(World::System+0x40+0x108,World::List);
+    CHECK(snap.orders(counted,World::Base,3000)[0].detail==3);
+}
 int main(){
+    snapshotChecks();
     // On connecting, every standard order under way is reported; story orders never.
     { Sync s;auto a=s.observe({order(1,Progress,2),order(2,Available),order(3,Progress,2,0),order(4,Progress,2,3)});
       CHECK(a.size()==2&&a[0].id==1&&a[0].what==Start&&a[1].id==4);

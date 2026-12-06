@@ -1,4 +1,5 @@
 #include "orders.h"
+#include <algorithm>
 #include <cmath>
 #include <iomanip>
 #include <cstring>
@@ -8,13 +9,11 @@
 #include <windows.h>
 #endif
 namespace mod::orders {
-std::vector<Order> readOrders(const discovery::Sampler& s,uint64_t base,std::map<uint64_t,uint8_t>& details){
-    std::vector<Order> out;uint64_t system=0,array=0,data=0;int32_t count=0;
-    if(!s.read(base+0x7c0aff8,&system,8)||!system||!s.read(system+0x108,&array,8)||!array||!s.read(array,&count,4)||!s.read(array+8,&data,8)||!data||count<=0||count>8192)return out;
-    std::vector<uint8_t> blob(size_t(count)*0xa0);
-    if(!s.readOnce(data,blob.data(),blob.size()))return out;
-    for(int32_t i=0;i<count;++i){
-        const uint8_t* e=blob.data()+size_t(i)*0xa0;Order o;uint64_t resource=0;
+std::vector<Order> readOrders(const discovery::Sampler& s,uint64_t base,std::map<uint64_t,uint8_t>& details){return readOrders(s,readTable(s,base),details);}
+std::vector<Order> readOrders(const discovery::Sampler& s,const Table& t,std::map<uint64_t,uint8_t>& details){
+    std::vector<Order> out;if(!t.ok)return out;
+    for(int32_t i=0;i<t.count;++i){
+        const uint8_t* e=t.record(i);Order o;uint64_t resource=0;
         std::memcpy(&o.id,e+0x38,8);if(!o.id)continue;
         std::memcpy(&o.state,e+0x2c,2);o.result=e[0x2a];std::memcpy(&resource,e,8);
         auto known=details.find(o.id);
@@ -151,14 +150,12 @@ bool pointOk(const discovery::Sampler& s,uint64_t point,std::string& why){
     return true;
 }
 }
-std::vector<Goal> readGoals(const discovery::Sampler& s,uint64_t base,uint64_t id,const GoalCall& call){
-    std::vector<Goal> out;uint64_t system=0,array=0,data=0;int32_t count=0;
-    if(!s.read(base+0x7c0aff8,&system,8)||!system||!s.read(system+0x108,&array,8)||!array||!s.read(array,&count,4)||!s.read(array+8,&data,8)||!data||count<=0||count>8192){
-        Goal g;g.id=id;g.reason="mission system not readable";out.push_back(g);return out;}
-    std::vector<uint8_t> blob(size_t(count)*0xa0);
-    if(!s.readOnce(data,blob.data(),blob.size())){Goal g;g.id=id;g.reason="order records not readable";out.push_back(g);return out;}
-    for(int32_t i=0;i<count;++i){
-        const uint8_t* e=blob.data()+size_t(i)*0xa0;Goal g;uint64_t resource=0;
+std::vector<Goal> readGoals(const discovery::Sampler& s,uint64_t base,uint64_t id,const GoalCall& call){return readGoals(s,base,readTable(s,base),id,call);}
+std::vector<Goal> readGoals(const discovery::Sampler& s,uint64_t base,const Table& t,uint64_t id,const GoalCall& call){
+    std::vector<Goal> out;
+    if(!t.ok||!t.count){Goal g;g.id=id;g.reason="mission system not readable";out.push_back(g);return out;}
+    for(int32_t i=0;i<t.count;++i){
+        const uint8_t* e=t.record(i);Goal g;uint64_t resource=0;
         std::memcpy(&g.id,e+0x38,8);if(!g.id)continue;
         std::memcpy(&g.state,e+0x2c,2);g.result=e[0x2a];std::memcpy(&resource,e,8);
         if(id&&g.id!=id)continue;
@@ -324,5 +321,21 @@ FinishCalls nativeFinish(discovery::Sampler& s){
     c.push=[base](uint64_t system,const void* entry)->bool{return (reinterpret_cast<uint64_t(*)(uint64_t,const void*)>(base+0x33b7700)(system,entry)&0xff)!=0;};
     return c;
 #endif
+}
+const Table& Snapshot::table(const discovery::Sampler& s,uint64_t base,uint64_t now,uint64_t maxAge){
+#ifndef MUTANT_ORDER_SNAPSHOT_EVERY
+    if(tableRead_&&now>=tableAt_&&now-tableAt_<std::min(maxAge,FreshMs))return table_;
+#endif
+    table_=readTable(s,base);tableAt_=now;tableRead_=true;++tableReads_;
+    if(table_.ok&&table_.system!=detailsOf_){details_.clear();detailsOf_=table_.system;}   // another mission system: a load
+    return table_;
+}
+std::vector<Order> Snapshot::orders(const discovery::Sampler& s,uint64_t base,uint64_t now){return readOrders(s,table(s,base,now),details_);}
+const std::vector<Unit>& Snapshot::units(const discovery::Sampler& s,uint64_t base,uint64_t now){
+#ifndef MUTANT_ORDER_SNAPSHOT_EVERY
+    if(unitsRead_&&now>=unitsAt_&&now-unitsAt_<FreshMs)return units_;
+#endif
+    units_=readUnits(s,base);unitsAt_=now;unitsRead_=true;++unitReads_;
+    return units_;
 }
 }

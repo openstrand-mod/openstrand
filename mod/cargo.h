@@ -41,13 +41,18 @@ constexpr uint8_t CarrierPlayer=1,CarrierGround=12;
 // holder = +1c (candidate); index = position in the manager's array (what DeleteBaggage takes)
 constexpr uint8_t InWorld=1,OnPorter=2;
 inline uint8_t location(const Record& r){return uint8_t(r.state>>8);}
-// Record +20 (state bits 0..7): 7 on every ordinary item seen (crates, materials, the partner's copies), 5 on the
-// president's corpse (story cargo), 0 on equipped gear (live 2026-11-07). Only kind 7 is shared: a story item copied to
-// the partner, or deleted there because one was picked up here, could break either story.
-constexpr uint8_t SharedKind=7;
-// The kind byte is the record's EDSBaggage2Category (static 2026-11-21: 0 Private, 1 SamMission, ..., 5 FriendlyMule,
-// 7 DynamicOffline, ...): PrivateKind is the porter's own gear (equipped or carried).
-constexpr uint8_t PrivateKind=0;
+// Record +20 (state bits 0..7), the kind: a type byte the game derives from the list item (0x2cb2180; EDSBaggage2Type
+// 0 Normal, 1 MainWeapon, 2 SubWeapon, 3 Item, 4 Cart, 5 Body, then 6 equipment and 7 raw-material contents). Not the
+// category (that is +104). Live census 2026-12-07 (283 records): 7 on exactly the raw materials, 0 or 3 on ordinary
+// cases, 0..2 on weapons, PCCs and ladders, 6 on equipment, 5 on the president's corpse (story cargo).
+constexpr uint8_t KindNormal=0,KindCart=4,KindBody=5,KindMaterial=7;
+// What the case ledger shares when a porter sets it down: every kind but a cart (its record makes a floating-carrier
+// actor of its own) and a body (story cargo: a copy, or one deleted because it was picked up elsewhere, could break a story).
+inline bool shareableKind(uint8_t kind){return kind!=KindCart&&kind!=KindBody;}
+// The legacy two-player link (Sync below) shares raw materials only.
+constexpr uint8_t SharedKind=KindMaterial;
+// The hand-over's gear (handover.h): kind 0 with a weapon, PCC, ladder or anchor case type.
+constexpr uint8_t PrivateKind=KindNormal;
 // DSGameBaggageListItem +0x3b TypeOfCase (EDSGameBaggageListItem_BaggageCaseType, static 2026-11-21): 0 Normal,
 // 1 LiquidOnly, 2 Weapon, 3 Item, 4 Equipment, 5 BBPod, 6 BodyBag, 7 Dummy, 8 Handcuffs, 9 Material, 10 Cart,
 // 11 ConstractionMachine (the PCC), 12 Ladder, 13 Delicate, 14 Rope (the climbing anchor), 15 Vehicle, 16 LivingThing,
@@ -55,17 +60,35 @@ constexpr uint8_t PrivateKind=0;
 constexpr uint64_t CaseTypeInItem=0x3b;
 constexpr uint8_t CaseWeapon=2,CaseItem=3,CaseEquipment=4,CaseMachine=11,CaseLadder=12,CaseRope=14;
 inline uint8_t kind(const Record& r){return uint8_t(r.state);}
+inline bool shareable(const Record& r){return shareableKind(kind(r));}
 // Every record in use. Empty when the manager is absent or does not look like one (wrong vtable).
 // The game scans 0x1e98 records (0x2c55180) and a late save used records past 511 (live 2026-11-09: index 557).
 // limit: how many records to read (at most MaxRecords); read in chunks to keep the copies few.
 constexpr unsigned MaxRecords=0x1e98, FirstRecords=511;
 // unreadable: research scan only; recover each record after a failed chunk and report skipped indexes. Ordinary
 // scans keep their existing bulk-copy behaviour. readRecordField bounds every field to the inline table.
+// buffer: the chunk copy's storage, kept by a caller that reads often (Snapshot) instead of 295 KB allocated per call.
 std::vector<Record> readRecords(const discovery::Sampler&, uint64_t manager, uint64_t managerVtable, unsigned limit=FirstRecords,
-                                std::vector<unsigned>* unreadable=nullptr);
+                                std::vector<unsigned>* unreadable=nullptr, std::vector<uint8_t>* buffer=nullptr);
 bool readRecordField(const discovery::Sampler&,uint64_t manager,unsigned index,unsigned offset,void*,size_t);
 // How far the next quick scans must reach after a full one: past the highest record in use, never below FirstRecords.
 unsigned scanLimit(const std::vector<Record>& fullScan);
+// One read of the record table for every consumer (the case ledger, the hand-over and the partner link each read it every
+// 250 ms and made a full scan of 4.5 MB every 4 s of their own). take() reads at most once per FreshMs: a consumer polls no
+// faster than every 250 ms, so the copy it gets is always newer than its own last look. Quick reads reach the last full
+// scan's mark (scanLimit); a full scan is made when fullMs has passed since the last one, or for another manager (a load).
+// full: whether the records returned came from a full scan. The chunk buffer is kept between reads.
+class Snapshot {
+public:
+    static constexpr uint64_t FreshMs=200;
+    const std::vector<Record>& take(const discovery::Sampler&,uint64_t manager,uint64_t vtable,uint64_t now,uint64_t fullMs,bool* full=nullptr);
+    unsigned reads() const {return reads_;}
+    unsigned fullReads() const {return fulls_;}
+    unsigned limit() const {return limit_;}
+private:
+    std::vector<Record> records_;std::vector<uint8_t> buffer_;uint64_t manager_=0,readAt_=0,fullAt_=0;
+    bool read_=false,full_=false;unsigned limit_=FirstRecords,reads_=0,fulls_=0;
+};
 // The ids the game can make cargo of: its list-item table (DSBaggage2Manager's lookup 3439df0, a read-only hash map from
 // an item's id to its DSGameBaggageListItem). CreateBaggage (2cd6b20) and CreateAndAddBaggageToPlayer (2cd6a60) queue
 // any id; a spawn whose id no item has never resolves, the cargo manager never goes idle, and a private room's setup

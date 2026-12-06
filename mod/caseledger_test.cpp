@@ -232,13 +232,28 @@ static void rowSetDown(){
     uint64_t ref=m->ref;h.core.reply(m->tag,0,"",h.now);
     CHECK(h.collect(2000).empty());reqs=h.collect(2000);m=find(reqs,Op::Make);CHECK(m&&m->ref==ref);
     h.core.reply(m->tag,429,"{}",h.now);CHECK(h.collect(8000).empty());
-    // Not shared: gear (kind 0), a story case (kind 5), a case of an order.
-    Game k("me");k.add(5,0,2,100,100,20);k.add(6,5,2,100,100,20);k.add(7,7,2,100,100,20);k.rs[2].mission=44;boot(k,false);
+    // Not shared: a body (kind 5, story cargo), a cart (kind 4: its record makes a carrier), a case of an order.
+    Game k("me");k.add(5,mod::cargo::KindCart,2,100,100,20);k.add(6,mod::cargo::KindBody,2,100,100,20);k.add(7,7,2,100,100,20);k.rs[2].mission=44;boot(k,false);
     for(auto& r:k.rs)k.set(r.slot,1,2,0,0);
     CHECK(k.collect(5000).empty());
+    // Every other kind he sets down is shared, not only raw materials (7): an ordinary case (0), a weapon, PCC or ladder
+    // (1, 2), an item (3), equipment (6) (live census 2026-12-07: only raw materials carry 7).
+    for(uint8_t kind:{uint8_t(0),uint8_t(1),uint8_t(2),uint8_t(3),uint8_t(6)}){
+        Game e("me");e.add(Crate,kind,2,100,100,20);boot(e,false);e.set(e.rs[0].slot,1,3,0,0);
+        auto made=e.collect(2000);const Request* em=find(made,Op::Make);
+        CHECK(em&&made.size()==1&&em->hash==Crate&&em->at[0]==3);
+        if(!em)std::fprintf(stderr,"kind %u set down: no make\n",unsigned(kind));}
     // A record that appears near him (set down from the cargo menu): fresh and near; one that appears far away is not his.
     Game n("me");boot(n);n.add(Crate,7,1,5,0,0);n.add(Other,7,1,60,0,0);
     reqs=n.collect(2000);CHECK(reqs.size()==1&&reqs[0].op==Op::Make&&reqs[0].hash==Crate);
+    // World cargo the game puts near him (a map item's GUID, a generator's record) is not his set-down, whatever its kind and
+    // with share_world_cargo off too: each game keeps its own; the same record without them is made.
+    for(int which=0;which<3;++which){
+        Config off;off.worldCargo=false;Game wc("me",off);boot(wc);auto slot=wc.add(Crate,0,1,5,0,0);
+        if(which==1)wc.rec(slot)->origin=mod::worldcargo::Guid{{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16}};
+        if(which==2){wc.rec(slot)->generator=77;wc.rec(slot)->round=3;}
+        auto got=wc.collect(3000);CHECK(which==0?find(got,Op::Make)!=nullptr:got.empty());
+        if(which){wc.set(slot,2,0,0,0);wc.collect(500);wc.set(slot,1,9,0,0);CHECK(wc.collect(3000).empty());}}   // carried and set down: still the game's own
     // The cargo menu open: nothing is made until it closes.
     Game o2("me");boot(o2);o2.add(Crate,7,1,5,0,0);o2.menu=Menu::Open;CHECK(o2.collect(3000).empty());
     o2.menu=Menu::Closed;CHECK(find(o2.collect(300),Op::Make));
@@ -423,7 +438,7 @@ static void race(){
 // ---- load and hello -----------------------------------------------------------------------------------------------------
 static void startAndLoad(){
     // After the start: hello with what the porter carries, and nothing else until it is answered.
-    Game g("me");g.add(1,0,1,0,0,0);g.add(2,0,1,0,0,0);g.add(3,0,2,0,0,0);g.add(Crate,7,2,100,100,20);g.add(Other,7,2,100,100,20);
+    Game g("me");g.add(1,0,1,0,0,0);g.add(2,0,1,0,0,0);g.add(3,mod::cargo::KindBody,2,0,0,0);g.add(Crate,7,2,100,100,20);g.add(Other,7,2,100,100,20);
     g.core.feed(200,feedOf({cj("c5","ground","",30,0,0,9)}),g.now);
     auto o=g.tick();const Request* h=find(o,Op::Hello);
     CHECK(h&&o.requests.size()==1&&o.actions.empty()&&h->held.size()==2&&h->held[0].hash==Crate&&h->held[1].hash==Other&&h->held[0].life[1]==0.5f);
@@ -805,7 +820,7 @@ static void storyDeliver(){
     w.run(2000);w.rs.erase(w.rs.begin()+long(w.rs.size()-1));w.run(5000);CHECK(w.actions.size()==1);w.run(6000);CHECK(w.actions.size()==2&&w.actions[1].kind==Action::Arrive);
 }
 static void storyHello(){
-    Game g("me");g.missions[M];g.add(1,0,1,0,0,0);g.add(2,0,1,0,0,0);g.add(3,0,2,0,0,0);
+    Game g("me");g.missions[M];g.add(1,0,1,0,0,0);g.add(2,0,1,0,0,0);g.add(3,mod::cargo::KindBody,2,0,0,0);
     uint64_t s0=unitRec(g,0,2,100,100,20),s1=unitRec(g,1,2,100,100,20);unitRec(g,2,1,5,0,0);
     auto o=g.tick();const Request* h=find(o,Op::Hello);
     CHECK(h&&o.requests.size()==1&&h->held.size()==2&&h->held[0].tag==uid(0)&&h->held[1].tag==uid(1)&&h->held[0].hash==Crate);
@@ -827,7 +842,7 @@ static void storyHello(){
 // hello kept must stay on his back, mapped to their cases: never deleted, never made again at his feet and put on the ground.
 static void storyHelloStaleFeed(){
     for(bool feedSaysMe:{false,true}){
-        Game g("");g.missions[M];g.add(1,0,1,0,0,0);g.add(2,0,1,0,0,0);g.add(3,0,2,0,0,0);
+        Game g("");g.missions[M];g.add(1,0,1,0,0,0);g.add(2,0,1,0,0,0);g.add(3,mod::cargo::KindBody,2,0,0,0);
         uint64_t s0=unitRec(g,0,2,100,100,20),s3=unitRec(g,3,2,100,100,20,Other);
         auto o=g.tick();const Request* h=find(o,Op::Hello);
         CHECK(h&&h->held.size()==2&&h->held[0].tag==uid(0)&&h->held[1].tag==uid(3));
@@ -897,10 +912,24 @@ static void storagePlaces(){
         auto out=g.tick();CHECK(bool(find(out,Op::Take))==(carrier==1));}
 }
 // The core's log lines (Output::log): what it decided and why it did not act. Nothing here changes what it does.
+// A porter with more carried and stored items than one hello may name (worn gear and full lockers are named too): the named
+// case goes first, and the hello stays within what the server takes.
+static void helloBounded(){
+    Game g("me");for(unsigned i=0;i<HelloMax+20;++i)g.add(1000+i,0,2,100,100,20);
+    g.core.feed(200,feedOf({cj("c1","porter","me",0,0,0)}),g.now);
+    uint64_t s=g.add(Crate,7,2,100,100,20);
+    auto o=g.tick();const Request* h=find(o,Op::Hello);CHECK(h&&h->held.size()==HelloMax&&h->held[0].hash!=Crate);
+    if(h)g.core.reply(h->tag,200,noAnswers(),g.now);
+    g.tick();CHECK(g.core.caseOf(s)=="c1");   // matched by its item once the hello is answered
+    // A named item (a story unit) listed after them is still named.
+    Game u("me");u.missions[M];for(unsigned i=0;i<HelloMax+20;++i)u.add(1000+i,0,2,100,100,20);
+    unitRec(u,0,2,100,100,20);
+    o=u.tick();h=find(o,Op::Hello);CHECK(h&&h->held.size()==HelloMax&&h->held[0].tag==uid(0));
+}
 static size_t logCount(const Game& g,const std::string& part){size_t n=0;for(auto& l:g.logs)if(l.find(part)!=std::string::npos)++n;return n;}
 static void diagnostics(){
     // A hello answer is summarised by counts, not one line per item.
-    Game g("me");g.missions[M];g.add(1,0,1,0,0,0);g.add(2,0,1,0,0,0);g.add(3,0,2,0,0,0);
+    Game g("me");g.missions[M];g.add(1,0,1,0,0,0);g.add(2,0,1,0,0,0);g.add(3,mod::cargo::KindBody,2,0,0,0);
     unitRec(g,0,2,100,100,20);unitRec(g,1,2,100,100,20);
     auto o=g.tick();const Request* h=find(o,Op::Hello);CHECK(h);
     g.core.reply(h->tag,200,R"({"format":1,"answers":[{"i":0,"do":"keep","case":)"+uj(0,"porter","me",0,0,0)+R"(},{"i":1,"do":"remove","case":)"+uj(1,"porter","bob",0,0,0)+"}]}",g.now);
@@ -1225,7 +1254,7 @@ int main(){muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrie
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();
-    storyBodies();storyTake();storyMapping();storyDown();storyDeliver();storyHello();storyHelloStaleFeed();storyVanish();diagnostics();worldCargo();lifeUndone();
+    storyBodies();storyTake();storyMapping();storyDown();storyDeliver();storyHello();storyHelloStaleFeed();storyVanish();diagnostics();helloBounded();worldCargo();lifeUndone();
     if(failures){std::fprintf(stderr,"%u caseledger oracle failures\n",failures);return 1;}
     std::puts("caseledger oracles passed");return 0;
 }

@@ -16,16 +16,14 @@ std::optional<std::vector<uint64_t>> refs(const discovery::Sampler& s,uint64_t a
     std::vector<uint64_t> out(size_t(count),0);if(count&&(!data||!s.read(data,out.data(),out.size()*8)))return {};return out;
 }
 }
-std::optional<std::string> read(const discovery::Sampler& s,uint64_t base){
-    uint64_t system=0,array=0,data=0;int32_t count=0;
-    if(!field(s,base+0x7c0aff8,system)||!system||!field(s,system+0x108,array)||!array||!field(s,array,count)||count<0||count>8192||!field(s,array+8,data))return {};
-    std::vector<uint8_t> blob(size_t(count)*0xa0);
-    if(count&&(!data||!s.readOnce(data,blob.data(),blob.size())))return {};
+std::optional<std::string> read(const discovery::Sampler& s,uint64_t base){return read(s,orders::readTable(s,base));}
+std::optional<std::string> read(const discovery::Sampler& s,const orders::Table& t){
+    if(!t.ok)return {};
     std::map<uint64_t,json::Value> sorted;
-    for(int32_t i=0;i<count;++i){auto* e=blob.data()+size_t(i)*0xa0;uint16_t state=0;uint64_t id=0,resource=0;
+    for(int32_t i=0;i<t.count;++i){auto* e=t.record(i);uint16_t state=0;uint64_t id=0,resource=0;
         std::memcpy(&state,e+0x2c,2);std::memcpy(&id,e+0x38,8);std::memcpy(&resource,e,8);
 #ifndef MUTANT_BOARD_INACTIVE
-        if(state!=4)continue;
+        if(state!=orders::Progress)continue;
 #endif
         if(!id||!resource)continue;
         uint8_t detail=255;if(!field(s,resource+0x46,detail))return {};

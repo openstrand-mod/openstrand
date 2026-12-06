@@ -1,21 +1,11 @@
 #include "ordernames.h"
+#include "orders.h"
 #include <cstring>
 #include <set>
 namespace mod::ordernames {
 namespace {
-struct Table {
-    uint64_t system=0,data=0;int32_t count=0;std::vector<uint8_t> blob;
-};
-// The mission system's static order table (the walk orders.cpp uses): image+0x7c0aff8 -> +0x108 {count i32, data ptr},
-// records of OrderRecord bytes. One guarded bulk copy, like readOrders.
-bool loadTable(const discovery::Sampler& s,uint64_t base,Table& t){
-    uint64_t array=0;int32_t count=0;
-    if(!s.read(base+MissionSystem,&t.system,8)||!t.system)return false;
-    if(!s.read(t.system+0x108,&array,8)||!array)return false;
-    if(!s.read(array,&count,4)||!s.read(array+8,&t.data,8)||!t.data||count<=0||count>int(OrderMax))return false;
-    t.count=count;t.blob.resize(size_t(count)*OrderRecord);
-    return s.readOnce(t.data,t.blob.data(),t.blob.size());
-}
+// The mission system's static order table (orders.h readTable, one guarded bulk copy); an empty one counts as unreadable.
+bool loadTable(const discovery::Sampler& s,uint64_t base,orders::Table& t){t=orders::readTable(s,base);return t.ok&&t.count>0;}
 bool canonical(uint64_t p,size_t n){return p>=0x10000&&p<0x0000800000000000ull&&n<=0x0000800000000000ull-p;}
 // Strict UTF-8; NUL and the other controls are not a display name. A trailing NUL is trimmed.
 bool utf8Text(const uint8_t* b,size_t n,std::string& out){
@@ -136,10 +126,10 @@ const char* categoryName(int category){
 uint64_t generation(const discovery::Sampler& s,uint64_t base){
     uint64_t system=0;return s.read(base+MissionSystem,&system,8)?system:0;
 }
-std::vector<Order> Reader::read(const discovery::Sampler& s,uint64_t base,const std::vector<uint64_t>& wanted){
+std::vector<Order> Reader::read(const discovery::Sampler& s,uint64_t base,const std::vector<uint64_t>& wanted){return read(s,base,orders::readTable(s,base),wanted);}
+std::vector<Order> Reader::read(const discovery::Sampler& s,uint64_t base,const orders::Table& table,const std::vector<uint64_t>& wanted){
     std::vector<Order> out;
-    Table table;
-    if(!loadTable(s,base,table))return out;
+    if(!table.ok||table.count<=0)return out;
 #ifdef MUTANT_ORDERNAMES_CACHE
     if(!primed_){cache_.clear();generation_=table.system;primed_=true;}
 #else
@@ -195,7 +185,7 @@ std::vector<Order> Reader::read(const discovery::Sampler& s,uint64_t base,const 
 }
 std::vector<Candidate> Reader::candidates(const discovery::Sampler& s,uint64_t base,uint64_t mission,std::string* why){
     if(why)why->clear();
-    Table table;
+    orders::Table table;
     if(!loadTable(s,base,table)){if(why)*why="the mission system or its order table is unreadable";return {};}
     for(int32_t i=0;i<table.count;++i){
         const uint8_t* r=table.blob.data()+size_t(i)*OrderRecord;

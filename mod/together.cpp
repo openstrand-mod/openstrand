@@ -9,13 +9,12 @@
 #include <sstream>
 namespace mod::together {
 std::map<uint64_t,Facts> readFacts(const discovery::Sampler& s,uint64_t base,const std::set<uint64_t>& missions){
-    std::map<uint64_t,Facts> out;if(missions.empty())return out;
-    uint64_t system=0,array=0,data=0;int32_t count=0;
-    if(!s.read(base+0x7c0aff8,&system,8)||!system||!s.read(system+0x108,&array,8)||!array||!s.read(array,&count,4)||!s.read(array+8,&data,8)||!data||count<=0||count>8192)return out;
-    std::vector<uint8_t> blob(size_t(count)*0xa0);
-    if(!s.readOnce(data,blob.data(),blob.size()))return out;
-    for(int32_t i=0;i<count;++i){
-        const uint8_t* e=blob.data()+size_t(i)*0xa0;uint64_t id=0,resource=0;std::memcpy(&id,e+0x38,8);
+    if(missions.empty())return {};
+    return readFacts(s,orders::readTable(s,base),missions);}
+std::map<uint64_t,Facts> readFacts(const discovery::Sampler& s,const orders::Table& t,const std::set<uint64_t>& missions){
+    std::map<uint64_t,Facts> out;if(missions.empty()||!t.ok)return out;
+    for(int32_t i=0;i<t.count;++i){
+        const uint8_t* e=t.record(i);uint64_t id=0,resource=0;std::memcpy(&id,e+0x38,8);
         if(!id||!missions.count(id))continue;
         Facts f;std::memcpy(&f.flags,e+0x30,4);std::memcpy(&resource,e,8);
         if(resource)s.read(resource+0x40,&f.number,2);

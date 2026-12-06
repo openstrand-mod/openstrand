@@ -297,7 +297,7 @@ namespace mod_runtime {
             auto orders=fakeOrders;auto units=fakeUnits;
 #else
             std::vector<mod::orders::Order> orders;std::vector<mod::orders::Unit> units;
-            if(sampler){orders=mod::orders::readOrders(*sampler,sampler->base,jobOrderDetails);if(!orders.empty())units=mod::orders::readUnits(*sampler,sampler->base);}
+            if(sampler){orders=orderSnap.orders(*sampler,sampler->base,now);if(!orders.empty())units=orderSnap.units(*sampler,sampler->base,now);}
 #endif
             if(!orders.empty()){mod::jobrunner::OrderSeen o;
                 for(auto& x:orders)if(x.id==id){o.found=true;o.state=x.state;o.result=x.result;o.detail=x.detail;}

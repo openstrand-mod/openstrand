@@ -1,4 +1,7 @@
 #include "dialog.h"
+#ifdef _WIN32
+#include "uiprobe.h"
+#endif
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -20,6 +23,19 @@ unsigned rowOf(size_t rows,uint8_t type){
     }
     return Dismissed;
 }
+void show(const Game& g,uint64_t hub,uint64_t dlg,const void* record){
+    const uint16_t up=1;const uint8_t none=0;g.write(dlg+DlgUp,&up,2);g.write(dlg+DlgAnswer,&none,1);
+    g.copyRecord(dlg+DlgRecord,record);
+    const uint64_t res=g.resource(hub);uint64_t page=0,fact=0;
+    if(!g.read(res+PageDialog,&page,8))return;
+#ifndef MUTANT_DIALOG_PAUSE
+    g.openPage(hub,dlg,page,0);
+#else
+    g.openPage(hub,dlg,page,1);
+#endif
+    const uint64_t context=g.factContext();
+    if(g.read(res+FactOpened,&fact,8))g.setFact(fact,1,context);
+}
 #ifdef _WIN32
 namespace {
 // The game keeps a pointer to this and calls its first virtual function with the button type, on the game thread. It
@@ -38,8 +54,7 @@ Api nativeApi(discovery::Sampler& s){
     (void)s;throw std::runtime_error("native dialogue API requires Windows");
 #else
     struct Entry{uint64_t rva;std::vector<uint8_t> bytes;};
-    const std::array<Entry,6> entries={{
-        {0x30f3540,{0x40,0x53,0x57,0x41,0x57,0x48,0x83,0xec,0x20,0x80,0x7a,0x3b,0x00,0x4c,0x8b,0xfa,0x48,0x8b,0xf9,0x0f,0x84,0x8f,0x01,0x00,0x00,0x80,0x79,0x20,0x00,0x75,0x2f,0x80}},   // show a record
+    const std::array<Entry,5> entries={{
         {0x30e7c10,{0x40,0x53,0x48,0x83,0xec,0x20,0x41,0x0f,0xb6,0xc0,0x48,0x8b,0xda,0x44,0x88,0x42,0x08,0xc7,0x42,0x38,0x00,0x01,0x00,0x00,0xc6,0x42,0x30,0x01,0x83,0xf8,0x06,0x0f}},   // fill a record for a setting
         {0x191ca20,{0x40,0x53,0x48,0x83,0xec,0x20,0x45,0x33,0xc0,0x48,0x8b,0xd9,0x4c,0x89,0x01,0x66,0x44,0x39,0x02,0x74,0x18,0x48,0x8b,0xc2}},   // a string from UTF-16
         {0x191cad0,{0x48,0x8b,0x09,0xb8,0xff,0xff,0xff,0xff,0xf0,0x0f,0xc1,0x01,0x83,0xf8,0x01,0x0f,0x84,0x8b,0x8d,0x0b,0x00,0xc3,0xcc,0xcc}},   // release
@@ -54,12 +69,27 @@ Api nativeApi(discovery::Sampler& s){
                 ++counts[k];if(section.address+size_t(at-code.begin())!=s.base+e.rva)throw std::runtime_error("dialogue function signature moved/duplicated");++at;}}
     }
     for(auto n:counts)if(n!=1)throw std::runtime_error("dialogue function signature missing/ambiguous");
+    // The unpaused show's calls (show() above): their first bytes as build 13300582 has them (uiprobe.h pins).
+    for(const auto& p:uiprobe::pins()){
+        if(p.rva!=uiprobe::CopyRecordRva&&p.rva!=uiprobe::MenuResourceRva&&p.rva!=uiprobe::OpenPageRva&&p.rva!=uiprobe::FactContextRva&&p.rva!=uiprobe::SetFactRva)continue;
+        std::vector<uint8_t> got(p.bytes.size());if(!s.read(s.base+p.rva,got.data(),got.size()))throw std::runtime_error("dialogue show call unreadable");
+        for(size_t i=0;i<got.size();++i)if(p.bytes[i]>=0&&got[i]!=uint8_t(p.bytes[i]))throw std::runtime_error(std::string("dialogue show call differs: ")+p.name);}
     using Text=uint64_t;
-    auto show=reinterpret_cast<void(*)(uint64_t,void*)>(s.base+entries[0].rva);auto fill=reinterpret_cast<void(*)(uint64_t,void*,uint8_t)>(s.base+entries[1].rva);
-    auto make=reinterpret_cast<void(*)(Text*,const char16_t*)>(s.base+entries[2].rva);auto drop=reinterpret_cast<void(*)(Text*)>(s.base+entries[3].rva);
-    auto assign=reinterpret_cast<void(*)(Text*,const Text*)>(s.base+entries[4].rva);auto empty=reinterpret_cast<void(*)(Text*)>(s.base+entries[5].rva);
+    auto fill=reinterpret_cast<void(*)(uint64_t,void*,uint8_t)>(s.base+entries[0].rva);
+    auto make=reinterpret_cast<void(*)(Text*,const char16_t*)>(s.base+entries[1].rva);auto drop=reinterpret_cast<void(*)(Text*)>(s.base+entries[2].rva);
+    auto assign=reinterpret_cast<void(*)(Text*,const Text*)>(s.base+entries[3].rva);auto empty=reinterpret_cast<void(*)(Text*)>(s.base+entries[4].rva);
+    const uint64_t b=s.base;
+    Game game;   // in process, on the game thread: plain memory and the game's own functions
+    game.read=[](uint64_t at,void* out,size_t n){std::memcpy(out,reinterpret_cast<const void*>(at),n);return true;};
+    game.write=[](uint64_t at,const void* p,size_t n){std::memcpy(reinterpret_cast<void*>(at),p,n);};
+    game.copyRecord=[b](uint64_t at,const void* r){reinterpret_cast<void(*)(uint64_t,const void*)>(b+uiprobe::CopyRecordRva)(at,r);};
+    game.resource=[b](uint64_t hub){return reinterpret_cast<uint64_t(*)(uint64_t)>(b+uiprobe::MenuResourceRva)(hub);};
+    game.openPage=[b](uint64_t hub,uint64_t d,uint64_t page,uint8_t pause){reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,uint8_t)>(b+uiprobe::OpenPageRva)(hub,d,page,pause);};
+    game.factContext=[b]{return reinterpret_cast<uint64_t(*)()>(b+uiprobe::FactContextRva)();};
+    game.setFact=[b](uint64_t fact,uint8_t on,uint64_t ctx){reinterpret_cast<void(*)(uint64_t,uint8_t,uint64_t)>(b+uiprobe::SetFactRva)(fact,on,ctx);};
     auto* sp=&s;const uint64_t ownerSlot=s.base+0x7c00128,menuSlot=s.base+0x57965f8;
-    auto box=[sp,ownerSlot]{uint64_t owner=0,dlg=0;return sp->read(ownerSlot,&owner,8)&&owner&&sp->read(owner+0x2c0,&dlg,8)?dlg:uint64_t(0);};
+    auto hub=[sp,ownerSlot]{uint64_t owner=0;return sp->read(ownerSlot,&owner,8)?owner:uint64_t(0);};
+    auto box=[sp,hub]{uint64_t owner=hub(),dlg=0;return owner&&sp->read(owner+0x2c0,&dlg,8)?dlg:uint64_t(0);};
     auto rows=std::make_shared<size_t>(0);
     Api a;
     a.free=[sp,menuSlot,box]{
@@ -72,6 +102,8 @@ Api nativeApi(discovery::Sampler& s){
     a.showing=[sp,box]{uint64_t dlg=box();uint8_t up=0;return dlg&&sp->read(dlg+0x20,&up,1)&&up;};
     a.open=[=](const Request& r){
         const uint8_t kind=setting(r.rows.size());const uint64_t dlg=box();if(kind==0xff||!dlg)return false;
+        uint8_t up=1;int waiting=1;   // the game's call queued behind a dialogue that is up; this one opens only on a free one
+        if(!sp->read(dlg+DlgUp,&up,1)||up||!sp->read(dlg+0x78,&waiting,4)||waiting)return false;
         // The record as the game's own simple call (0x30f3760) builds it, with this body and these labels.
         alignas(16) uint8_t record[0x48]{};auto field=[&](size_t at){return reinterpret_cast<Text*>(record+at);};
         for(size_t at:{0x10,0x18,0x20,0x28})empty(field(at));
@@ -83,7 +115,7 @@ Api nativeApi(discovery::Sampler& s){
         record[0x3a]=1;                                 // the back button leaves it
         Answered* callback=&answered;std::memcpy(record+0x40,&callback,8);
         answer.store(0,std::memory_order_release);*rows=r.rows.size();
-        show(dlg,record);
+        show(game,hub(),dlg,record);
         for(size_t at:{0x28,0x20,0x18,0x10})drop(field(at));
         return true;};
     a.take=[rows]{const unsigned v=answer.exchange(0,std::memory_order_acq_rel);return v?rowOf(*rows,uint8_t(v-1)):NoAnswer;};

@@ -23,8 +23,29 @@ inline bool story(const Order& o){return o.detail==0||o.detail==1;}
 struct Scope { bool standard=true; };
 inline bool sends(const Scope& s,const Order& o){return s.standard&&shareable(o);}
 inline bool takes(const Scope& s,const Order& o){return s.standard&&shareable(o);}
-// The static orders of the game's mission system (image+0x7c0aff8, array at +0x108); empty when unreadable.
-// details: a cache of each order's category detail (it never changes), filled as orders are first seen.
+// The static order table of the game's mission system, as one bulk copy: image+0x7c0aff8 -> +0x108 {count i32, data
+// pointer}, records of 0xa0 bytes (+0 resource, +0x2a result, +0x2c state, +0x30 flags, +0x38 id). Every reader of the
+// orders walks such a copy (board.h, together.h, ordernames.h too); Snapshot below shares one between them.
+constexpr uint64_t MissionSystemSlot=0x7c0aff8;
+constexpr size_t RecordBytes=0xa0;
+constexpr int32_t TableMax=8192;
+struct Table {
+    bool ok=false; uint64_t system=0,data=0; int32_t count=0; std::vector<uint8_t> blob;
+    const uint8_t* record(int32_t i) const {return blob.data()+size_t(i)*RecordBytes;}
+};
+// ok: the table was readable (count may be 0).
+inline Table readTable(const discovery::Sampler& s,uint64_t base){
+    Table t;uint64_t array=0;
+    if(!s.read(base+MissionSystemSlot,&t.system,8)||!t.system||!s.read(t.system+0x108,&array,8)||!array||!s.read(array,&t.count,4)||
+       !s.read(array+8,&t.data,8)||t.count<0||t.count>TableMax||(t.count&&!t.data)){t.count=0;return t;}
+    t.blob.resize(size_t(t.count)*RecordBytes);
+    t.ok=!t.count||s.readOnce(t.data,t.blob.data(),t.blob.size());
+    if(!t.ok){t.count=0;t.blob.clear();}
+    return t;
+}
+// The static orders; empty when unreadable. details: a cache of each order's category detail (it never changes), filled
+// as orders are first seen.
+std::vector<Order> readOrders(const discovery::Sampler&,const Table&,std::map<uint64_t,uint8_t>& details);
 std::vector<Order> readOrders(const discovery::Sampler&,uint64_t base,std::map<uint64_t,uint8_t>& details);
 struct Change { uint64_t id=0; uint8_t what=Start; };
 class Sync {
@@ -92,6 +113,7 @@ bool goalSiteOk(const discovery::Sampler&);
 // order under way. Each order's resource is checked (readable, a vtable and the two virtual slots in the image, the
 // first delivery point's vtable when the class is known) before the game's function is asked; `call` is that function.
 std::vector<Goal> readGoals(const discovery::Sampler&,uint64_t base,uint64_t id,const GoalCall& call);
+std::vector<Goal> readGoals(const discovery::Sampler&,uint64_t base,const Table&,uint64_t id,const GoalCall& call);
 // "ORDER goal id 372d7 no 414 state 4 result 2 at x,y,z points 1", or "... none: reason".
 std::string goalLine(const Goal&);
 // The game's function with the signature check; throws when the bytes differ or off Windows.
@@ -126,4 +148,22 @@ struct FinishResult { bool done=false; std::string reason; std::vector<std::stri
 bool finishSitesOk(const discovery::Sampler&);
 FinishResult finishOrder(const discovery::Sampler&,uint64_t base,const FinishAsk&,const FinishCalls&);
 FinishCalls nativeFinish(discovery::Sampler&);   // throws when the bytes differ or off Windows
+// The order table and the unit table, read at most once per FreshMs for every consumer (the story cases, group orders,
+// deliveries together, the board, the cutscene vote, the host's finish and the partner's orders each read them on their
+// own clock, about 14 walks a second in group play). A consumer polls no faster than every 250 ms, so a copy younger than
+// FreshMs is always newer than its own last look. One category cache for all of them, dropped when the mission system
+// changes (a load).
+class Snapshot {
+public:
+    static constexpr uint64_t FreshMs=200;
+    // maxAge 0: read now (a caller that hands the records' resource pointers to the game: readGoals); the others share it.
+    const Table& table(const discovery::Sampler&,uint64_t base,uint64_t now,uint64_t maxAge=FreshMs);
+    std::vector<Order> orders(const discovery::Sampler&,uint64_t base,uint64_t now);
+    const std::vector<Unit>& units(const discovery::Sampler&,uint64_t base,uint64_t now);
+    unsigned tableReads() const {return tableReads_;}
+    unsigned unitReads() const {return unitReads_;}
+private:
+    Table table_;std::vector<Unit> units_;uint64_t tableAt_=0,unitsAt_=0,detailsOf_=0;bool tableRead_=false,unitsRead_=false;
+    unsigned tableReads_=0,unitReads_=0;std::map<uint64_t,uint8_t> details_;
+};
 }

@@ -32,7 +32,7 @@ bool readRecordField(const discovery::Sampler& s,uint64_t manager,unsigned index
 #endif
     return s.read(manager+Records+Stride*index+offset,out,size);
 }
-std::vector<Record> readRecords(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,unsigned limit,std::vector<unsigned>* unreadable){
+std::vector<Record> readRecords(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,unsigned limit,std::vector<unsigned>* unreadable,std::vector<uint8_t>* buffer){
     std::vector<Record> out;uint64_t v=0;
     if(!manager||!s.read(manager,&v,8)||v!=vtable)return out;
 #ifndef MUTANT_CARGO_FIRST511
@@ -40,7 +40,7 @@ std::vector<Record> readRecords(const discovery::Sampler& s,uint64_t manager,uin
 #else
     limit=std::min(limit,FirstRecords);
 #endif
-    std::vector<uint8_t> chunk(Stride*Chunk);
+    std::vector<uint8_t> own;std::vector<uint8_t>& chunk=buffer?*buffer:own;chunk.resize(Stride*Chunk);
     for(unsigned at=0;at<limit;at+=Chunk){
         unsigned n=std::min(Chunk,limit-at);
         // One copy per chunk (readOnce): a full double-checked scan cost 126 ms on the game thread (live 2026-11-09).
@@ -79,7 +79,11 @@ std::memcpy(&r.state,block+0x20,4);std::memcpy(&r.hash,block+0xc8,4);
         // 0x782598d). Without it the ledger could never make a case of it (the server refuses hash 0).
 #ifndef MUTANT_CARGO_NO_ITEM_HASH
         // The same for a case of no order whose +c8 no item has (a terminal's case: makeId).
+#ifndef MUTANT_CARGO_ITEM_HASH_MATERIALS
+        if(shareable(r)&&(!r.hash||(!r.mission&&!knownItem(r.hash)))){
+#else
         if(kind(r)==SharedKind&&(!r.hash||(!r.mission&&!knownItem(r.hash)))){
+#endif
             uint32_t own=0;if(item<=UINT64_MAX-0x38&&s.read(item+0x34,&own,4))r.hash=makeId(r.hash,own,r.mission!=0);}
 #endif
         #ifndef MUTANT_CARGO_ORIGIN
@@ -97,13 +101,25 @@ std::memcpy(&r.state,block+0x20,4);std::memcpy(&r.hash,block+0xc8,4);
         std::memcpy(&r.originActor,block+0xf8,4);std::memcpy(&r.originName,block+0xfc,4);
         r.type=block[0x104];
 #endif
-        if(r.mission||kind(r)==SharedKind||r.type==4||r.type==5||r.type==16||std::any_of(r.origin.begin(),r.origin.end(),[](auto b){return b!=0;})||unreadable)std::memcpy(r.life,block+0x30,8);
+        if(r.mission||shareable(r)||r.type==4||r.type==5||r.type==16||std::any_of(r.origin.begin(),r.origin.end(),[](auto b){return b!=0;})||unreadable)std::memcpy(r.life,block+0x30,8);
         if(r.mission||unreadable){r.type=block[0x104];std::memcpy(&r.flags,block+0x204,4);std::memcpy(&r.flags2,block+0x208,4);
             if((unreadable&&item>UINT64_MAX-0x38)||!s.read(item+0x34,&r.item,4))r.item=0;}
         out.push_back(r);
       }
     }
     return out;
+}
+const std::vector<Record>& Snapshot::take(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,uint64_t now,uint64_t fullMs,bool* full){
+#ifndef MUTANT_CARGO_SNAPSHOT_EVERY
+    if(read_&&manager==manager_&&now>=readAt_&&now-readAt_<FreshMs){if(full)*full=full_;return records_;}
+#endif
+    const bool whole=!read_||manager!=manager_||now<fullAt_||now-fullAt_>=fullMs;
+    if(manager!=manager_)limit_=FirstRecords;
+    records_=readRecords(s,manager,vtable,whole?MaxRecords:limit_,nullptr,&buffer_);
+    if(whole){fullAt_=now;if(!records_.empty())limit_=scanLimit(records_);}
+    manager_=manager;readAt_=now;read_=true;full_=whole;++reads_;if(whole)++fulls_;
+    if(full)*full=full_;
+    return records_;
 }
 void Sync::expect(const Placement& p,uint64_t now){expected_.push_back({p,now});}
 size_t Sync::mirrored() const {return size_t(std::count_if(tracks_.begin(),tracks_.end(),[](auto& t){return t.second.mirror;}));}

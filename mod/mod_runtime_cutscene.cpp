@@ -25,7 +25,7 @@ namespace mod_runtime {
         // Courier reads are shared with the other event consumers. They arrive while the world is gated too.
         if(config.group&&!config.strandToken.empty()&&settings.rule!=Rule::Each&&!intercept)groupCourier();
         if(now>=cutvoteOrdersAt){cutvoteOrdersAt=now+250;
-            cutvoteIdentity.orders(mod::orders::readOrders(*sampler,sampler->base,orderDetails));}
+            cutvoteIdentity.orders(orderSnap.orders(*sampler,sampler->base,now));}
         auto state=mod::cutscene::read(*sampler);auto scene=cutvoteIdentity.sample(state);
         const bool changed=scene.id!=cutvoteScene.id||scene.occurrence!=cutvoteScene.occurrence||scene.active!=cutvoteScene.active;
         if(changed||settings.rule!=cutvoteRule){

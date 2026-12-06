@@ -1,6 +1,7 @@
 #pragma once
 // Read-only delivery summaries and a worker that exchanges only the latest snapshot with the private server.
 #include "discovery.h"
+#include "orders.h"
 #include "fast_timers.h"
 #include <condition_variable>
 #include <functional>
@@ -13,6 +14,7 @@ namespace mod::board {
 constexpr uint64_t WaitMs=10000;
 // No snapshot when the mission table cannot be read: a load must not look like all orders ended.
 std::optional<std::string> read(const discovery::Sampler&,uint64_t base);
+std::optional<std::string> read(const discovery::Sampler&,const orders::Table&);   // a table already read (orders::Snapshot)
 std::vector<std::string> lines(const std::string& response);
 class Changes {
     std::string acknowledged_;uint64_t next_=0;bool attempted_=false;
