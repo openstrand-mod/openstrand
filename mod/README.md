@@ -17,7 +17,7 @@ tools. For contributors. The repository contains no game files. What the mod doe
 | `mod.h`, `mod.cpp` | The C ABI (`mod_init`, `mod_tick`, `mod_shutdown`, `mod_status`, `mod_last_error`) and process globals |
 | `runtime.h`, `mod_runtime_*.cpp` | The private runtime declaration and feature groups: spawners, registry, presence, social features, interface, events, replay, network and ticking |
 | `config.h`, `config.cpp` | The `mod.json` parser and its rules |
-| `providers.*`, `pose.*`, `discovery*`, `signature.h`, `game_thread.*`, `timing.h` | Reading the game: signatures, the local pose, the game-thread hook, timing |
+| `providers.*`, `pose.*`, `discovery*`, `safecopy.*`, `signature.h`, `codepins.h`, `game_thread.*`, `timing.h`, `modlog.h` | Reading the game: signatures, pinned code checked by its bytes (`codepins.h`: use it for a new native call instead of a scan of the code section), the local pose, the game-thread hook, timing, the log file |
 | `double.*`, `puppet.*`, `body.*`, `others.*`, `crowd.*`, `gear.*`, `outfit.*`, `nametag.*`, `controls.*`, `bodylod.*`, `death_pose.*` | The bodies of the partner and of other players |
 | `cargo*`, `caseledger.*`, `carry_*`, `structures.*`, `received.*`, `livebuild.*`, `roads.*`, `roadshare.*`, `enemies.*`, `bts.*`, `group*.*`, `storyboss.*`, `fights.*` | The shared world: cargo, structures, roads, enemies, bosses and the group-play features |
 | `vehicle.*`, `ride.*`, `passenger.*`, `carts.*`, `othervehicles.*`, `parked.*`, `vehiclebody.*`, `vehicleload.*` | Vehicles and floating carriers |
