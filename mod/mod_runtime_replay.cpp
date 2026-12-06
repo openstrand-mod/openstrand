@@ -777,24 +777,17 @@ namespace mod_runtime {
         logWrite(s,strlen(s));
     }
     void Runtime::logWrite(const char* s,size_t n){
-#ifdef _WIN32
-        if(log==INVALID_HANDLE_VALUE)return;
-        DWORD wrote=0;const bool ok=WriteFile(log,s,DWORD(n),&wrote,nullptr)&&wrote==n&&FlushFileBuffers(log);
-#else
-        if(log==-1)return;
-        const bool ok=write(log,s,n)==static_cast<ssize_t>(n);
-#endif
+        if(!log.ready())return;
+        const bool ok=log.write(s,n);
 #ifndef MOD_MUTANT_LOG_THROWS
-        if(!ok&&!logDroppedLines++)diagnostic.Line("LOG the mod log cannot be written; its lines are dropped and counted (log_dropped in the status)");
+        if(!ok&&log.dropped()==1)diagnostic.Line("LOG the mod log cannot be written; its lines are dropped and counted (log_dropped in the status)");
 #else
         if(!ok)throw std::runtime_error("mod log write failure");
 #endif
     }
 #ifdef MOD_FAKE_NETWORK
     void Runtime::breakLogForTest(){
-        if(log==-1)return;
-        const int unwritable=open("/dev/null",O_RDONLY);if(unwritable==-1)return;
-        dup2(unwritable,log);close(unwritable);
+        const int unwritable=open("/dev/null",O_RDONLY);if(unwritable!=-1)log.adoptForTest(unwritable);
     }
 #endif
     bool Runtime::noPartner() const {

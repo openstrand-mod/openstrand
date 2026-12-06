@@ -1276,12 +1276,11 @@ namespace mod_runtime {
         diagnostic.Close();
 #ifdef _WIN32
         if(wsa)WSACleanup();
-        if(log!=INVALID_HANDLE_VALUE)CloseHandle(log);
         if(presenceLog!=INVALID_HANDLE_VALUE)CloseHandle(presenceLog);
 #else
-        if(log!=-1)close(log);
         if(presenceLog!=-1)close(presenceLog);
 #endif
+        log.close();   // the one flush to the disk
     }
 
 #ifndef _WIN32

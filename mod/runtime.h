@@ -149,6 +149,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "groupreplay.h"
 #include "replayhooks.h"
 #include "reload.h"
+#include "modlog.h"
 #include "environment.h"
 #include "auto_continue.h"
 #include "pad.h"
@@ -2570,13 +2571,14 @@ struct Runtime final:ds::Transport {
     std::deque<ds::Bytes> outgoing;
 #endif
 #ifdef _WIN32
-    HANDLE log=INVALID_HANDLE_VALUE,presenceLog=INVALID_HANDLE_VALUE;bool wsa=false;
+    HANDLE presenceLog=INVALID_HANDLE_VALUE;bool wsa=false;
 #else
-    int log=-1,presenceLog=-1;
+    int presenceLog=-1;
 #endif
-    // Mod log lines a failed write lost: note() never throws (a full disk or a scanner holding the file must not end the
-    // session); the first loss is said in the diagnostic log, the count is in the status document (`log_dropped`).
-    uint64_t logDroppedLines=0;uint64_t logDropped() const {return logDroppedLines;}
+    // The mod log (modlog.h): written at once, never flushed per line. note() never throws: a line a failed write lost
+    // (a full disk, a scanner holding the file) is counted and the first loss is said in the diagnostic log; the count is
+    // in the status document (`log_dropped`).
+    mod::modlog::File log;uint64_t logDropped() const {return log.dropped();}
     void logWrite(const char* s,size_t n);
 #ifdef MOD_FAKE_NETWORK
     void breakLogForTest();

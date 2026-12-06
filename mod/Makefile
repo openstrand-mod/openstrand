@@ -17,6 +17,7 @@ SRC = casemarkers.cpp bodypool.cpp hotload.cpp hotload_host.cpp spawnfront.cpp s
 HEADERS = wrapguard.h bodypool.h hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h trapsteer.h worldmules.h enemyanim.h muleengage.h enemyhit.h posehook.h mulehit.h enemypose.h animmsg.h authority.h moverclamp.h whaleclamp.h mulepool.h weaponslots.h spawnreg.h spawnkinds.h trapopts.h assets.h btareas.h muleat.h bossapi.h unitcensus.h godmode.h multiboss.h bosstrap.h humanload.h arenakinds.h arenaload.h arenaplan.h bossstate.h roomexit.h vehiclebody.h reload.h fast_timers.h death_pose.h photo_mode.h groupmules.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h storycases.h cutscenevote.h ../world/cutscenevote.h ../world/storycases.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h jobeditor.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h patrolpath.h enemy_poses.h signals.h ui.h orderload.h carts.h wheels.h controls.h link.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h ordernames.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h outfit.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h multitarget.h writewatch.h mstate.h mstate_glue.inc tarstructs.h tarstructs_glue.inc labreads.h labreads_glue.inc runtime.h lpredirect.h perception.h perception_hooks.h
 SRC += cargo_snapshot.cpp
 HEADERS += cargo_snapshot.h
+HEADERS += modlog.h
 HEADERS += caseledger.h casecourier.h
 SRC += bt_identity.cpp bt_authority.cpp bt_snapshot.cpp btworld.cpp mod_runtime_bts.cpp
 HEADERS += bt_identity.h bt_authority.h bt_snapshot.h btworld.h
@@ -477,6 +478,24 @@ feature-faults-test: build/fake.so build/fake-feature-uncontained.so build/fake-
 	python3 -B test_feature_faults.py
 .PHONY: feature-faults-test
 test: feature-faults-test
+# The mod log file (modlog.h): no disk flush per line, lines readable at once, lost lines counted and said; also built for
+# Windows and run through WSL interop when there is one.
+MODLOG_MUTANTS = MODLOG_FLUSH_EACH MODLOG_SILENT_LOSS
+build/modlog-test: modlog_test.cpp modlog.h | build
+	$(CXX) $(FLAGS) modlog_test.cpp -o $@
+build/modlog-test.exe: modlog_test.cpp modlog.h | build
+	$(MINGW) $(WINFLAGS) modlog_test.cpp -o $@
+modlog-test: build/modlog-test
+	./build/modlog-test
+	python3 -B mutants.py --sources "modlog_test.cpp" --prefix build/mutant-modlog- $(MODLOG_MUTANTS) && echo KILLED $(words $(MODLOG_MUTANTS)) mod log mutants
+ifeq ($(SKIP_WINDOWS_TESTS),1)
+	@echo "modlog-test (Windows): skipped (SKIP_WINDOWS_TESTS=1)"
+else
+	$(MAKE) build/modlog-test.exe
+	@./build/modlog-test.exe >/dev/null 2>&1; code=$$?; if test $$code -eq 126 -o $$code -eq 127; then echo "modlog-test (Windows): no Windows interop, built only"; exit 0; fi; ./build/modlog-test.exe
+endif
+.PHONY: modlog-test
+test: modlog-test
 # Materials and repairs with the others' totals added instead of topped up (test_supply_group.py must fail on it).
 build/fake-supply-adds.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_GROUPSUPPLY_ADDS -fPIC -shared $(SRC) -o $@
