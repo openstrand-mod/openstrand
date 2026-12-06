@@ -178,7 +178,7 @@ std::string statusScreenConfig(const Session& s) {
 #ifndef MUTANT_STATUS_SCREEN_OFF_DROPPED
     return s.choices.statusScreen?std::string():std::string(",\"status_screen\":false");
 #else
-    return {};
+    (void)s;return {};
 #endif
 }
 std::string groupChoicesConfig(const Session& s) {

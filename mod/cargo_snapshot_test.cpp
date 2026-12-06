@@ -62,9 +62,11 @@ static void failuresAndBounds(){Memory m;for(unsigned i=0;i<4000;++i)m.record(i)
     CHECK(std::any_of(lines.begin(),lines.end(),[](const auto& l){return has(l,"index=3999 slot/handle=");}));
     CHECK(!std::any_of(lines.begin(),lines.end(),[](const auto& l){return has(l,"index=600 slot/handle=");}));
     Memory second;second.record(0);second.record(512);second.denied={{Memory::at(0)+0xf8,4}};lines=second.run();
-    CHECK(lines.size()==3);CHECK(has(lines[0],"persistent=0x64 copy=?"));CHECK(has(lines[1],"index=512 slot/handle="));
-    CHECK(has(lines.back(),"total=2 no_id=0 distinct_ids=2"));
-    second.denied={{Memory::at(0)+0x84,4}};lines=second.run();CHECK(has(lines[0],"persistent=? copy=0xc8"));CHECK(has(lines.back(),"unknown_ids=1"));
+    // +0x84 and +0xf8 lie in the block readRecords reads whole (0x80..0x108, since map-placed cargo): a record with either
+    // unreadable is skipped as unreadable, and the others are still listed.
+    for(uint64_t off:{0xf8ull,0x84ull}){second.denied={{Memory::at(0)+off,4}};lines=second.run();
+        CHECK(lines.size()==3);CHECK(has(lines[0],"index=0 unreadable skipped"));CHECK(has(lines[1],"index=512 slot/handle="));
+        CHECK(has(lines.back(),"total=1 no_id=0 distinct_ids=1"));}
     uint32_t value=0;auto reads=second.s.reads;
     CHECK(!cargo::readRecordField(second.s,Memory::Manager,cargo::MaxRecords,0,&value,4));
     CHECK(!cargo::readRecordField(second.s,Memory::Manager,0,0x23e,&value,4));
