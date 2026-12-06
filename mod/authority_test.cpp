@@ -295,7 +295,22 @@ void sources(){
     CHECK(knownSource(2,1,roster)&&knownSource(3,1,roster)&&knownSource(1,1,roster));   // the roster, and this game's own echo
     CHECK(!knownSource(9,1,roster)&&!knownSource(0,1,roster)&&!knownSource(4,1,{}));        // a stranger, nobody
 }
-int main(){sources();
+// A game that stopped following a member and tracks it again starts from the epoch it had (its next claim beats the one the
+// others still hold), and an authority silent for StaleMs loses to any claim, whatever its epoch (live 2026-12-06: gazers whose
+// claims restarted at epoch 1 were refused by every other game and their puppets stood still).
+void forgotten(){
+    uint64_t now=50000;Table a,b;a.track(Key,1,now);b.track(Key,1,now);
+    a.heard(Key,2,4,now);b.heard(Key,2,4,now);CHECK(a.of(Key)==2&&b.of(Key)==2);
+    a.keep({});CHECK(!a.find(Key));
+    a.track(Key,0,now+100);CHECK(a.find(Key)&&a.find(Key)->epoch==4);
+    b.heard(Key,1,uint8_t(a.find(Key)->epoch+1),now+200);CHECK(b.of(Key)==1);   // a's next claim is later than 4
+    Table c;c.track(Key,1,now);c.heard(Key,2,4,now);
+    c.heard(Key,3,1,now+1000);CHECK(c.of(Key)==2);                           // 2 still speaks: an earlier epoch is refused
+    c.heard(Key,3,1,now+StaleMs+1);CHECK(c.of(Key)==3&&c.find(Key)->epoch==1); // 2 went silent: taken
+    Table d;for(uint64_t k=1;k<=Table::RetiredMax+10;++k)d.track(k,1,now);d.keep({});d.track(1,1,now);d.track(Table::RetiredMax+10,1,now);
+    CHECK(d.find(1)->epoch==0);                                               // the oldest floors are dropped
+}
+int main(){sources();forgotten();
     worldFirst();slide();unseen();handover();hysteresis();tie();stale();farAway();pinned();unable();firstClaim();threatSteals();keepAgainstFlapping();spreadOut();spreadSteady();converge();wire();puppet();ableFlags();left();parsing();
     if(failures){std::fprintf(stderr,"authority: %d failure(s)\n",failures);return 1;}
     std::puts("authority: dynamic authority over trap members holds (3 games)");

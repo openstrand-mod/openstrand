@@ -555,9 +555,14 @@ namespace mod_runtime {
         groupEnemyAt=now;
         if(!cache.available||cache.gated||inEvent)return;
         if(!btTried){btTried=true;try{btDestroy=mod::bts::nativeDestroy(*sampler);btHurt=mod::bts::nativeHurt(*sampler);btCatcher=mod::bts::nativeCatcher(*sampler);}catch(const std::exception& e){note((std::string("BT unavailable: ")+e.what()+"\n").c_str());}}
+        if(btDestroy&&!btDestroyAs)btDestroyAs=mod::bts::nativeDestroyAs(*sampler);
         auto gazers=btDestroy?mod::bts::readGazers(*sampler,sampler->base):std::vector<mod::bts::Gazer>{};
         for(auto& a:reads)for(auto& e:a.events)if(e.kind=="gazer"&&btDestroy)
-            if(auto* g=mod::bts::GazerSync::wanted(gazers,uint64_t(e.key))){gazerSync.applied(uint64_t(e.key));btDestroy(g->address);++btApplied;note("BT another player destroyed a gazer: gone here too\n");}
+            if(auto* g=mod::bts::GazerSync::wanted(gazers,uint64_t(e.key))){
+                // The killer's cause written first: this game's own defeat notify carries it, so a mission that counts the kill
+                // (order 15: a hematic kill after GoToBTArea) counts it here too, by its own script.
+                const uint32_t cause=mod::bts::causeOf(e.value);gazerSync.applied(uint64_t(e.key));btDestroyAs(g->address,cause);++btApplied;
+                std::ostringstream o;o<<"BT another player destroyed a gazer: gone here too (cause 0x"<<std::hex<<cause<<std::dec<<")\n";note(o.str().c_str());}
         auto mules=mod::enemies::readMules(*sampler,sampler->base);
         auto camps=campAlert?mod::enemies::readCamps(*sampler,sampler->base):std::vector<mod::enemies::Camp>{};
         for(auto& a:reads)for(auto& e:a.events){
@@ -584,7 +589,10 @@ namespace mod_runtime {
             for(auto k:mod::bts::GazerSync::everything(gazers))out.push_back({"gazer",int64_t(k),1});
             if(!out.empty())note(("ENEMY "+std::to_string(out.size())+" MULEs are down in this world -> server\n").c_str());}
         for(auto k:campSync.observe(camps)){out.push_back({"camp",int64_t(k),mod::enemies::CampAlert});note("ENEMY a camp went on alert here -> server\n");}
-        if(btDestroy)for(auto k:gazerSync.observe(gazers)){out.push_back({"gazer",int64_t(k),1});note("BT a gazer was destroyed here -> server\n");}
+        if(btDestroy)for(auto k:gazerSync.observe(gazers)){
+            uint32_t cause=0;for(auto& g:gazers)if(mod::bts::key(g.uuid)==k)cause=g.cause;
+            out.push_back({"gazer",int64_t(k),mod::bts::causeCode(cause)});
+            std::ostringstream o;o<<"BT a gazer was destroyed here (cause 0x"<<std::hex<<cause<<std::dec<<") -> server\n";note(o.str().c_str());}
         for(auto& d:enemySync.observe(mules)){out.push_back({"mule",int64_t(d.key),d.kind});std::ostringstream o;o<<"ENEMY a MULE went down here: kind "<<int(d.kind)<<" -> server\n";note(o.str().c_str());}
         enemyCourier->send(std::move(out));
     }

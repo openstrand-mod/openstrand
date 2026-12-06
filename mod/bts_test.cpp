@@ -5,6 +5,11 @@ static int failures=0;
 #define CHECK(x) do{if(!(x)){std::fprintf(stderr,"bt oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 static Gazer gazer(uint8_t n,float life,uint32_t flags=0){Gazer g;g.address=0x1000+n;g.uuid[0]=n;g.uuid[9]=n;g.life=life;g.flags=flags;return g;}
 int main(){
+    // A gazer's defeat cause travels as a code the server keeps (0..1000) and comes back as the same cause; unknown ones are 1
+    // and come back as 0 (the receiving game's own cause is left alone).
+    { CHECK(causeCode(CauseHematic)==2&&causeOf(2)==CauseHematic);
+      for(uint32_t c:{CauseHematic,0x74fb05eeu,0x1322187u,0x5414860du}){CHECK(causeCode(c)>=2&&causeCode(c)<=1000&&causeOf(causeCode(c))==c);}
+      CHECK(causeCode(0)==1&&causeCode(0x12345678)==1&&causeOf(1)==0&&causeOf(0)==0&&causeOf(999)==0&&causeOf(-3)==0); }
     // A gazer seen alive and then destroyed is news once; the first look learns; one never seen alive is not news.
     { GazerSync s;CHECK(s.observe({gazer(1,300),gazer(2,0)}).empty());
       CHECK(s.observe({gazer(1,300),gazer(2,0),gazer(3,0)}).empty());

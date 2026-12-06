@@ -44,6 +44,10 @@ namespace mod::fights {
 constexpr uint8_t Catcher=1;                       // the FIGHT kind: a catcher fight in a BT area
 constexpr size_t MaxCatchers=8,MaxGazers=16;
 constexpr uint64_t StateEveryMs=250,ReportEveryMs=250,ReportAgainMs=1000,LingerMs=1000,RejoinQuietMs=10000;
+// A fight that ended with its catchers at KillLife or less waits this long for its cleared sphere: live (2026-12-06) the game adds the sphere after the record is
+// already inactive, so the end and the clear are not seen in the same look. A shown copy that did not come up is asked again
+// every BringRetryMs while the visit lasts; a fight that comes up within BringSettleMs of an ask is the copy.
+constexpr uint64_t ClearWaitMs=10000,BringRetryMs=2000,BringSettleMs=3000;constexpr float KillLife=1.f;   // percent
 enum class Phase : uint8_t { Running=1, Cleared=2, Lost=3 };
 // The owner's state (POST payload): u8 format (1; 2 adds a bounded committed receipt ledger) | u8 phase | u8 n catchers (0..8) | u8 reserved | n x u16 life
 // (percent x 100, 0..10000).
@@ -73,6 +77,10 @@ struct Api {
     std::function<void()> sendBack;
     std::function<void(const bts::Catcher&,float)> hurt;
     std::function<void(uint64_t actor)> destroy;
+    // The shown copy brought at the owner's fight place (the core's axes) instead of at this porter (command 0): the game
+    // starts a fight only inside a catcher territory, and a visitor a few metres outside it got none (live 2026-12-06).
+    // Returns whether a catcher came of it; nothing to say why (a text for the log) when it did not. Unset: command(0).
+    std::function<bool(const std::array<double,3>& place,std::string& why)> bring;
 };
 struct Settings { bool host=false,join=false,handoff=false; uint8_t most=9; };   // most: the visitors this game's fights take (9: ten Sams)
 struct Counters {
@@ -122,6 +130,8 @@ private:
     std::map<uint64_t,Visitor> visitors_;bool claimed_=false;
     // Visitor.
     bool joined_=false,copy_=false,shownOnce_=false,commanded_=false;uint64_t copyAt_=0;std::optional<State> state_;
+    std::array<double,3> place_{};uint64_t bringAt_=0;std::string bringWhy_;   // the visited fight's place, the last ask for its copy
+    uint64_t fellAt_=0;int32_t clearedAtFall_=0;   // a fight here ended with no cleared sphere yet: waiting ClearWaitMs for one
     bool made_=false;                       // the fight running here was started by the mod as a copy (copy_ alone is also set for a fight this game owned)
     bool endCopy_=false,endWaits_=false;   // the copy is to be sent back (a visit over without a clear); it waits for the porter in play
     std::vector<float> last_;Report mine_;Report sent_;bool sentOnce_=false;uint64_t reportAt_=0;
@@ -138,9 +148,13 @@ public:
     void start(size_t catchers=1);                 // a fight starts here by itself (the porter was caught)
     void hit(size_t ordinal,float percent);        // this porter's own hit: the catcher's life down by percent
     void end(bool cleared);                        // the fight ends by itself: cleared, or lost (got away, voided out)
+    void fall();                                   // the fight's record ends with no cleared sphere yet ...
+    void clear();                                  // ... and its cleared sphere comes a moment later (live, 2026-12-06)
     void gazer(uint64_t key,float life);           // a gazer of this world (its key as bts::key gives it)
     void kill(uint64_t key);                       // this porter destroys a gazer
     bool caught=false,dead=false,boss=false;
+    bool deaf=false;                               // the catcher command 0 starts nothing (outside every territory)
+    bool bringable=false;int bringFails=0;std::vector<std::array<double,3>> brought;   // Api::bring set: its asks, the first bringFails refused
     Local local(const std::array<double,3>& at,bool available=true) const;
     Api api();
     // What the mod did: commands in order, catcher life writes, gazers destroyed.

@@ -72,14 +72,18 @@ namespace mod_runtime {
                     note((head+(nobody?" is nobody's: woken, native\n":" is this game's (epoch "+std::to_string(e->epoch)+"): woken, its own AI\n")).c_str());}
                 w.slept=false;info.wrapped=false;wbtSuppress();}
             return false;}
-        if(!w.puppet){w.puppet=true;w.puppetAt=0;}
         if(!w.slept||now>=info.chainAt+1000){
             info.chainAt=now;const auto c=chainOf(*sampler,info.actor,info.entity);
+            if(!c.ok&&!w.slept&&now>=info.noChainAt+10000){info.noChainAt=now;
+                note((head+" is player "+std::to_string(e->player)+"'s but its AI cannot be read here (entity "+std::to_string(info.entity)+"): not a puppet yet, asked again\n").c_str());}
             if(c.ok){info.ai=c.ai;info.k=c.k;
                 if(w.slept&&c.state==mod::mulegoal::AiRunning){w.slept=false;info.wrapped=false;}   // its AI came back awake by itself (the body was made again): asleep again
                 if(!w.slept&&wbtApi()){wbtNative->sleep(c.ai);w.slept=true;info.wrapped=c.k!=0;   // live 2026-12-02: a gazer's entity lists no knowledge component: its asleep AI alone then
                     ++w.sleeps;++wbtStat.sleeps;wbtSuppress();
                     note((head+" is player "+std::to_string(e->player)+"'s (epoch "+std::to_string(e->epoch)+"): asleep, a puppet"+(c.k?" (detection skipped)":"")+"\n").c_str());}}}
+        // A puppet only once its AI is asleep (live 2026-12-06: copies recorded as puppets with their AI awake were never placed
+        // and wandered on their own): until then it is this game's native copy, asked again every second.
+        if(w.slept&&!w.puppet){w.puppet=true;w.puppetAt=0;}else if(!w.slept)w.puppet=false;
         info.placeOk=w.slept&&wbtNative&&bp::placeCheck(*sampler,sampler->base,info.actor).empty();
         return w.slept;}
     void Runtime::tickWorldBts(uint64_t now,std::vector<mod::trapsteer::Member>& mine,std::set<uint64_t>& authKeys,std::vector<mod::authority::Sam>& sams,bool& samsRead){

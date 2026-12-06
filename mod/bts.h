@@ -17,7 +17,14 @@ constexpr uint8_t WireType=13;                       // the ordered event stream
 constexpr uint32_t GazerDead=1,FightOn=2,AreaCleared=3,CatcherHurt=4;   // the event's item
 constexpr double FightRange=300;                     // a fight starts for a partner within this many metres
 constexpr size_t MassDeath=12;                       // more gazers than this gone in one look is a reset, not kills
-struct Gazer { uint64_t address=0; std::array<uint8_t,16> uuid{}; float life=0; uint32_t flags=0,lod=0; };
+struct Gazer { uint64_t address=0; std::array<uint8_t,16> uuid{}; float life=0; uint32_t flags=0,lod=0,cause=0; };   // cause: +0xcc, below
+// A gazer's defeat cause (actor +0xcc): the game sends it with its defeat notify (MsgMissionGameActorNotify 0x70961472,
+// DSGazerGameActor::vfunc_28 at 0x2995dd2) when the life falls to zero, and a mission's script matches it (order 15 counts a
+// kill only with the hematic cause 0x523d4dc0; kit re/findings-order15-todo01.md). It travels between the games as a small
+// code (the server's event value is 0..1000): 1 unknown, 2 hematic, 3..5 the other causes the update compares.
+constexpr uint32_t CauseHematic=0x523d4dc0;
+int64_t causeCode(uint32_t cause);
+uint32_t causeOf(int64_t code);   // 0: unknown (the game's own cause is left as it is)
 // Flag bit 20: a gazer the game made for the moment (it removes those itself when the rain stops): not shared.
 inline bool dynamic(uint32_t flags){return flags&(1u<<20);}
 uint64_t key(const std::array<uint8_t,16>& uuid);
@@ -76,6 +83,16 @@ private:
 std::function<void(const Catcher&,float percent)> nativeHurt(discovery::Sampler&);
 // Writes the gazer's life to zero; the game's own actor update does the rest (flag, record, the body's reaction).
 std::function<void(uint64_t actor)> nativeDestroy(discovery::Sampler&);
+// The same with the killer's cause written first (0 leaves the game's own), so this game's defeat notify carries it.
+std::function<void(uint64_t actor,uint32_t cause)> nativeDestroyAs(discovery::Sampler&);
 // The game's catcher control command (0x2a928c0): 0 brings a catcher to the player, 1 returns it (area cleared).
 std::function<void(uint8_t command)> nativeCatcher(discovery::Sampler&);
+// The catcher command 0 (BringCatcher) at a place of the caller's (the game's axes: x, y flat, z up) instead of at this
+// porter: the same checks (no fight runs, the place is in no cleared sphere), the same start (0x29fafb0 with type 8 "any",
+// source 1, the default rotation) and the same marks on the actor and the manager. The game picks the territory that holds
+// the place; with none nothing starts. Returns whether a catcher actor came of it (game_offsets.md, "A shown fight brought
+// at the owner's place").
+enum class Bring : uint8_t { Started, Running, Cleared, NoTerritory };
+std::function<Bring(const std::array<double,3>& place)> nativeBring(discovery::Sampler&);
+const char* bringText(Bring);
 }
