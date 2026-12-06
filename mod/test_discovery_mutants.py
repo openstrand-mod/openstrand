@@ -8,8 +8,10 @@ source = (ROOT/'discovery.cpp').read_text()
 mutants = [
  ('hash', 'expected==PinnedHash&&actual==expected', 'true'),
  ('unmapped', 'if(!a||!m.read(a,b.data(),n))return "null";', 'if(!a)return "null";m.read(a,b.data(),n);'),
+ ('torn', '||std::memcmp(x,y,n)!=0', ''),
  ('torn', '||x!=y', ''),
- ('short', '!read_(a,x.data(),n)||!read_(a,y.data(),n)||x!=y', 'false'),
+ ('short', '!read(a,x,n)||!read(a,y,n)||std::memcmp(x,y,n)!=0', 'false'),
+ ('short', '!read(a,x.data(),n)||!read(a,y.data(),n)||x!=y', 'false'),
  ('short', 'unsigned char x[8];if(!read_(a,x,n))return false;', 'unsigned char x[8]{};read_(a,x,n);'),
  ('null', 'p&&p<0x0000800000000000ULL', 'true'),
  ('duplicate', 'require(matches==1,"duplicate signature")', 'require(true,"duplicate signature")'),

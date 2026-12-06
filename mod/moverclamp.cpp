@@ -132,50 +132,65 @@ std::vector<uint8_t> setThunk(uint64_t fn){
     t.insert(t.end(),SetSiteBytes.begin(),SetSiteBytes.end());b({0xc3});
     return t;
 }
-#ifdef _WIN32
 namespace {
-std::atomic<bool> on{false};uint64_t base=0;uint8_t* code=nullptr;std::array<uint8_t,9> savedSite{};std::array<uint8_t,13> savedPad{};std::array<uint8_t,8> savedSet{};std::array<uint8_t,13> savedSetPad{};uint64_t savedSlot=0;std::array<uint8_t,8> savedOwner{};std::array<uint8_t,13> savedOwnerPad{};
+std::atomic<bool> on{false};Code* active=nullptr;
+// The code writes of the install, in order, with the bytes each replaced.
+struct Patch {uint64_t at;std::vector<uint8_t> old;};std::vector<Patch> patches;
+void patch(Code& c,uint64_t at,const void* bytes,size_t n){
+    Patch p{at,std::vector<uint8_t>(n)};c.read(at,p.old.data(),n);
+    c.write(at,bytes,n);patches.push_back(std::move(p));}
+// Newest first; a restore that fails is skipped (the rest still go back).
+void undo(Code& c){
+#ifndef MUTANT_MOVERCLAMP_PARTIAL
+    for(auto it=patches.rbegin();it!=patches.rend();++it)try{c.write(it->at,it->old.data(),it->old.size());}catch(...){}
+#endif
+    patches.clear();}
 bool clampThunk(uint64_t e,double* p){return clamp(e,p);}
-void writeCode(uint64_t at,const void* bytes,size_t n){
-    DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(at),n,PAGE_EXECUTE_READWRITE,&old))throw std::runtime_error("code cannot be written");
-    std::memcpy(reinterpret_cast<void*>(at),bytes,n);VirtualProtect(reinterpret_cast<void*>(at),n,old,&ignored);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(at),n);}
+// The 13-byte padding jump `mov r11, to; jmp r11`.
+std::array<uint8_t,13> padJump(uint64_t to){std::array<uint8_t,13> p{{0x49,0xbb}};std::memcpy(p.data()+2,&to,8);p[10]=0x41;p[11]=0xff;p[12]=0xe3;return p;}
+template<size_t N> std::array<uint8_t,N> callPad(uint64_t site,uint64_t pad){
+    std::array<uint8_t,N> c{};c.fill(0x90);c[0]=0xe8;const int32_t rel=int32_t(int64_t(pad)-int64_t(site+5));std::memcpy(c.data()+1,&rel,4);return c;}
 }
-void install(discovery::Sampler& s){
+void install(discovery::Sampler& s,Code& c){
     if(on.load())return;
     if(auto why=verify(s);!why.empty())throw std::runtime_error(why);
-    base=s.base;const auto t=thunk(reinterpret_cast<uint64_t>(&clampThunk));
-    if(!code){code=static_cast<uint8_t*>(VirtualAlloc(nullptr,4096,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE));if(!code)throw std::runtime_error("no memory for the thunk");}
-    std::memcpy(code,t.data(),t.size());FlushInstructionCache(GetCurrentProcess(),code,t.size());
-    std::memcpy(savedSite.data(),reinterpret_cast<void*>(s.base+Site),9);std::memcpy(savedPad.data(),reinterpret_cast<void*>(s.base+Pad),13);
-    uint8_t pad[13]={0x49,0xbb};const uint64_t to=reinterpret_cast<uint64_t>(code);std::memcpy(pad+2,&to,8);pad[10]=0x41;pad[11]=0xff;pad[12]=0xe3;
-    writeCode(s.base+Pad,pad,13);
-    uint8_t call[9]={0xe8,0,0,0,0,0x90,0x90,0x90,0x90};const int32_t rel=int32_t(int64_t(Pad)-int64_t(Site+5));std::memcpy(call+1,&rel,4);
-    writeCode(s.base+Site,call,9);
-    // The setter's site: its own thunk 256 bytes further in the same page.
-    const auto t2=setThunk(reinterpret_cast<uint64_t>(&clampThunk));std::memcpy(code+256,t2.data(),t2.size());FlushInstructionCache(GetCurrentProcess(),code+256,t2.size());
-    std::memcpy(savedSet.data(),reinterpret_cast<void*>(s.base+SetSite),8);std::memcpy(savedSetPad.data(),reinterpret_cast<void*>(s.base+SetPad),13);
-    uint8_t pad2[13]={0x49,0xbb};const uint64_t to2=reinterpret_cast<uint64_t>(code+256);std::memcpy(pad2+2,&to2,8);pad2[10]=0x41;pad2[11]=0xff;pad2[12]=0xe3;
-    writeCode(s.base+SetPad,pad2,13);
-    uint8_t call2[8]={0xe8,0,0,0,0,0x90,0x90,0x90};const int32_t rel2=int32_t(int64_t(SetPad)-int64_t(SetSite+5));std::memcpy(call2+1,&rel2,4);
-    writeCode(s.base+SetSite,call2,8);
-    // The component-owner setter's store: the setter's thunk again, 512 bytes in.
-    std::memcpy(code+512,t2.data(),t2.size());FlushInstructionCache(GetCurrentProcess(),code+512,t2.size());
-    std::memcpy(savedOwner.data(),reinterpret_cast<void*>(s.base+OwnerSite),8);std::memcpy(savedOwnerPad.data(),reinterpret_cast<void*>(s.base+OwnerPad),13);
-    {uint8_t pad3[13]={0x49,0xbb};const uint64_t to3=reinterpret_cast<uint64_t>(code+512);std::memcpy(pad3+2,&to3,8);pad3[10]=0x41;pad3[11]=0xff;pad3[12]=0xe3;
-     writeCode(s.base+OwnerPad,pad3,13);
-     uint8_t call3[8]={0xe8,0,0,0,0,0x90,0x90,0x90};const int32_t rel3=int32_t(int64_t(OwnerPad)-int64_t(OwnerSite+5));std::memcpy(call3+1,&rel3,4);
-     writeCode(s.base+OwnerSite,call3,8);}
-    // The catcher actor class's setter slot (one aligned eight-byte store): no other class reaches setActor().
-    savedSlot=*reinterpret_cast<const uint64_t*>(s.base+CatcherActorVtable+ActorSetSlot);
-    const uint64_t fn=reinterpret_cast<uint64_t>(&setActor);writeCode(s.base+CatcherActorVtable+ActorSetSlot,&fn,8);on.store(true);
+    uint8_t* code=c.thunks();if(!code)throw std::runtime_error("no memory for the thunk");
+    const auto t=thunk(reinterpret_cast<uint64_t>(&clampThunk)),t2=setThunk(reinterpret_cast<uint64_t>(&clampThunk));
+    std::memcpy(code,t.data(),t.size());std::memcpy(code+256,t2.data(),t2.size());   // the setter's thunk 256 bytes in,
+    std::memcpy(code+512,t2.data(),t2.size());                                       // and again for the owner setter's store
+#ifdef _WIN32
+    FlushInstructionCache(GetCurrentProcess(),code,1024);
+#endif
+    const uint64_t thunkAt=reinterpret_cast<uint64_t>(code);
+    try{
+        {const auto pad=padJump(thunkAt);patch(c,s.base+Pad,pad.data(),pad.size());
+         const auto call=callPad<9>(Site,Pad);patch(c,s.base+Site,call.data(),call.size());}
+        {const auto pad=padJump(thunkAt+256);patch(c,s.base+SetPad,pad.data(),pad.size());
+         const auto call=callPad<8>(SetSite,SetPad);patch(c,s.base+SetSite,call.data(),call.size());}
+        {const auto pad=padJump(thunkAt+512);patch(c,s.base+OwnerPad,pad.data(),pad.size());
+         const auto call=callPad<8>(OwnerSite,OwnerPad);patch(c,s.base+OwnerSite,call.data(),call.size());}
+        // The catcher actor class's setter slot (one aligned eight-byte store): no other class reaches setActor().
+        const uint64_t fn=reinterpret_cast<uint64_t>(&setActor);patch(c,s.base+CatcherActorVtable+ActorSetSlot,&fn,8);
+    }catch(...){undo(c);throw;}
+    active=&c;on.store(true);
 }
-void uninstall(){if(!on.exchange(false))return;writeCode(base+Site,savedSite.data(),9);writeCode(base+Pad,savedPad.data(),13);
-    writeCode(base+SetSite,savedSet.data(),8);writeCode(base+SetPad,savedSetPad.data(),13);writeCode(base+CatcherActorVtable+ActorSetSlot,&savedSlot,8);
-    writeCode(base+OwnerSite,savedOwner.data(),8);writeCode(base+OwnerPad,savedOwnerPad.data(),13);releaseAll();}
+void uninstall(){if(!on.exchange(false))return;if(active)undo(*active);active=nullptr;releaseAll();}
 bool installed(){return on.load();}
+#ifdef _WIN32
+namespace {
+struct GameCode final:Code {
+    uint8_t* page=nullptr;
+    void read(uint64_t at,void* out,size_t n) override {std::memcpy(out,reinterpret_cast<const void*>(at),n);}
+    void write(uint64_t at,const void* bytes,size_t n) override {
+        DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(at),n,PAGE_EXECUTE_READWRITE,&old))throw std::runtime_error("code cannot be written");
+        std::memcpy(reinterpret_cast<void*>(at),bytes,n);VirtualProtect(reinterpret_cast<void*>(at),n,old,&ignored);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(at),n);}
+    uint8_t* thunks() override {
+        if(!page)page=static_cast<uint8_t*>(VirtualAlloc(nullptr,4096,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE));return page;}
+};
+GameCode gameCode;
+}
+void install(discovery::Sampler& s){install(s,gameCode);}
 #else
 void install(discovery::Sampler&){throw std::runtime_error("the mover clamp needs the game");}
-void uninstall(){releaseAll();}
-bool installed(){return false;}
 #endif
 }

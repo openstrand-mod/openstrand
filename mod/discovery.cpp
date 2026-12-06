@@ -18,6 +18,9 @@
 #include <windows.h>
 #include <bcrypt.h>
 #endif
+#ifdef _WIN32
+#include "safecopy.inc"
+#endif
 namespace mod::discovery {
 #include "discovery_signatures.h"
 namespace {
@@ -42,24 +45,32 @@ std::string block(const Sampler& m,uint64_t a,size_t n) {
     o<<'}';return o.str();
 }
 }
+// Two copies compared: never expose a partially copied buffer, and reject observed tearing (this is NOT an atomic engine
+// snapshot or a lifetime/type guarantee). Up to StackCopy bytes (every record the features read; the code-section scans
+// use readOnce) the copies live on the stack: no allocation per read.
+static bool twoCopies(const Reader& read,uint64_t a,void* out,size_t n){
+    constexpr size_t StackCopy=512;
+#ifndef MUTANT_SAMPLER_HEAP
+    if(n<=StackCopy){unsigned char x[StackCopy],y[StackCopy];
+        if(!read(a,x,n)||!read(a,y,n)||std::memcmp(x,y,n)!=0)return false;
+        std::memcpy(out,x,n);return true;}
+#endif
+    std::vector<unsigned char> x(n),y(n);
+    if(!read(a,x.data(),n)||!read(a,y.data(),n)||x!=y)return false;
+    std::memcpy(out,x.data(),n);return true;
+}
 bool Sampler::read(uint64_t a,void* out,size_t n) const {
     ++reads;
     if(!a||!n||n>128*1024*1024||n>UINT64_MAX-a)return false;
     // A naturally aligned value of up to 8 bytes is copied in one piece on x86-64 and cannot tear: one read.
     if((n==1||n==2||n==4||n==8)&&a%n==0){
         unsigned char x[8];if(!read_(a,x,n))return false;memcpy(out,x,n);return true;}
-    // Never expose a partially copied buffer. Two reads reject observed tearing;
-    // this is NOT an atomic engine snapshot or a lifetime/type guarantee.
-    std::vector<unsigned char> x(n),y(n);
-    if(!read_(a,x.data(),n)||!read_(a,y.data(),n)||x!=y)return false;
-    memcpy(out,x.data(),n);return true;
+    return twoCopies(read_,a,out,n);
 }
 bool Sampler::readStrict(uint64_t a,void* out,size_t n) const {
     ++reads;
     if(!a||!n||n>128*1024*1024||n>UINT64_MAX-a)return false;
-    std::vector<unsigned char> first(n),second(n);
-    if(!read_(a,first.data(),n)||!read_(a,second.data(),n)||!(first==second))return false;
-    memcpy(out,first.data(),n);return true;
+    return twoCopies(read_,a,out,n);
 }
 bool Sampler::readOnce(uint64_t a,void* out,size_t n) const {
     ++reads;
@@ -208,12 +219,12 @@ std::string Sampler::sample(uint64_t us,const Options& options) const {
 }
 #ifdef _WIN32
 namespace {
-// ReadProcessMemory is a kernel-guarded copy: races after VirtualQuery fail as
-// an error/short read instead of causing an in-process access violation (MinGW
-// does not support MSVC __try). Never dereference any game pointer in C++.
+// The copy is safecopy.h's: a fault inside it (a race after VirtualQuery: the memory was freed or made unreadable since)
+// fails the read instead of crashing the game, without the system call ReadProcessMemory cost on every read (MinGW
+// has no MSVC __try). Never dereference any game pointer in C++.
 // Readable regions seen by VirtualQuery are remembered per thread for RegionTtlMs: the mod reads hundreds of
 // values per tick from the same few heap regions, and a VirtualQuery per read cost most of the tick (live
-// 2026-11-09). ReadProcessMemory still guards every copy; a region that changed within the TTL fails there.
+// 2026-11-09). The guarded copy still covers every read; a region that changed within the TTL fails there.
 constexpr uint64_t RegionTtlMs=100;constexpr unsigned RegionSlots=64;
 struct Region{uint64_t start=0,end=0,at=0;};
 // Any cached region that holds the whole read answers it, not only the one filed under the address's 64 KiB granule:
@@ -239,6 +250,9 @@ bool windowsRead(uint64_t a,void* out,size_t n) {
         remember(start,start+m.RegionSize,now);
         p=std::min(end,start+m.RegionSize);
     }
+    // The direct copy needs its fault handler; without one (it could not be added) the kernel's guarded copy instead.
+    static const bool direct=mod::safecopy::install();
+    if(direct)return mod::safecopy::copy(out,reinterpret_cast<const void*>(a),n);
     SIZE_T copied=0;return ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(a),out,n,&copied)&&copied==n;
 }
 std::string fileHash(const std::filesystem::path& path) {
@@ -252,6 +266,9 @@ std::string fileHash(const std::filesystem::path& path) {
     BCryptDestroyHash(hash);BCryptCloseAlgorithmProvider(alg,0);CloseHandle(f);return result;
 }
 }
+#endif
+#ifdef _WIN32
+bool hostRead(uint64_t a,void* out,size_t n){return windowsRead(a,out,n);}
 #endif
 std::unique_ptr<Sampler> openHostSampler(const std::string& expected) {
 #ifndef _WIN32

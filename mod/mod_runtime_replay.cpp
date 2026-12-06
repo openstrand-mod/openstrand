@@ -722,12 +722,7 @@ namespace mod_runtime {
         if(!cutsceneWatch.enabled()||!sampler)return;
         auto line=cutsceneWatch.sample(*sampler,mod::nowMs(),source);if(line.empty())return;
         // Diagnostics stay in the mod log; note() also echoes to the in-game command panel.
-#ifdef _WIN32
-        if(log!=INVALID_HANDLE_VALUE){DWORD n=0;auto length=DWORD(line.size());
-            if(!WriteFile(log,line.data(),length,&n,nullptr)||n!=length||!FlushFileBuffers(log))throw std::runtime_error("mod log write failure");}
-#else
-        if(log!=-1&&write(log,line.data(),line.size())!=static_cast<ssize_t>(line.size()))throw std::runtime_error("mod log write failure");
-#endif
+        logWrite(line.data(),line.size());
     }
     void Runtime::tickUi() {
         bool force=false,dump=false;auto now=mod::nowMs();
@@ -777,11 +772,24 @@ namespace mod_runtime {
         if(!std::strncmp(s,"LINK",4)||!std::strncmp(s,"STATE",5)||!std::strncmp(s,"POSE",4)||!std::strncmp(s,"HANDSHAKE",9))diagnostic.Flight(s);
         std::cerr<<"mod: "<<s<<'\n';
 #ifdef _WIN32
-        OutputDebugStringA(s);if(log!=INVALID_HANDLE_VALUE) {DWORD n=0;auto len=DWORD(strlen(s));if(!WriteFile(log,s,len,&n,nullptr)||n!=len||!FlushFileBuffers(log)) throw std::runtime_error("mod log write failure");}
+        OutputDebugStringA(s);
+#endif
+        logWrite(s,strlen(s));
+    }
+    void Runtime::logWrite(const char* s,size_t n){
+        if(!log.ready())return;
+        const bool ok=log.write(s,n);
+#ifndef MOD_MUTANT_LOG_THROWS
+        if(!ok&&log.dropped()==1)diagnostic.Line("LOG the mod log cannot be written; its lines are dropped and counted (log_dropped in the status)");
 #else
-        if(log!=-1 && write(log,s,strlen(s))!=static_cast<ssize_t>(strlen(s))) throw std::runtime_error("mod log write failure");
+        if(!ok)throw std::runtime_error("mod log write failure");
 #endif
     }
+#ifdef MOD_FAKE_NETWORK
+    void Runtime::breakLogForTest(){
+        const int unwritable=open("/dev/null",O_RDONLY);if(unwritable!=-1)log.adoptForTest(unwritable);
+    }
+#endif
     bool Runtime::noPartner() const {
 #ifdef MOD_MUTANT_GROUP_SENDS
         return false;

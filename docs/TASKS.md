@@ -28,9 +28,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 |---|---:|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 58 | 0 | 0 | 0 | 0 | 58 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 48 | 2 | 13 | 6 | 1 | 70 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 47 | 2 | 13 | 6 | 1 | 69 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 0 | 1 |
-| All | 119 | 2 | 13 | 6 | 2 | 142 |
+| All | 118 | 2 | 13 | 6 | 2 | 141 |
 
 ## New — please test
 
@@ -353,8 +353,6 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
   - Task: Run the launcher on Windows with a real controller, then on a Steam Deck (untested; whether the mod runs there is unknown): every page, popup, message box and the on-screen keyboard, and the Public servers page.
 - **Fast timers for automated checks (`test_fast_timers`; `--test-fast-timers`; refused in release builds)** (id `test-fast-timers`): In development; needs the game. [status](../STATUS.md#test-fast-timers) · [reference](reference/fast-timers.md)
   - Task: Run an automated live check with `test_fast_timers` in `mod.json` and the server's `--test-fast-timers` in a lab build and confirm the mod's and server's intervals are shortened while the game's own timers are not (not run in a game).
-- **Hot reload of the mod for read-only test sessions (test only)** (id `hot-reload-read-only`): In development; needs the game. [status](../STATUS.md#hot-reload-read-only) · [reference](contributing/testing.md#hot-reload-test-only)
-  - Task: Reload the whole `mod.dll` in a disposable copy running a read-only game-provider config with `COOP_MOD_HOT_RELOAD=1`, as the testing guide describes (game-free coverage only).
 - **Read-only titan/whale mission scene inventory (`arenaplan`)** (id `arenaplan`): In development; needs the game. [status](../STATUS.md#arenaplan) · [record](VERIFICATION.md#arena-plan-inventory)
   - Task: Run `arenaplan` read-only in a lab game inside the titan and whale Boss Battle replays and compare its inventory with the research reference (game-free tests only).
 - **Boss arena loaded where the player is: `arenascene` probe, `arenaload` by streaming Location, `arenaloaded`, `arenaunload` (lab)** (id `arena-load`): Experimental; needs the game. [status](../STATUS.md#arena-load) · [record](VERIFICATION.md#arena-scene-load)

@@ -45,9 +45,9 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 |---|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 0 | 22 | 36 | 0 | 58 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 29 | 28 | 19 | 76 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 29 | 27 | 19 | 75 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 22 | 3 | 0 | 0 | 25 |
-| All | 64 | 62 | 64 | 19 | 209 |
+| All | 64 | 62 | 63 | 19 | 208 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -258,7 +258,6 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 | <a id="launcher-controller"></a>Controller navigation in the launcher; Steam Deck | Foundation | In development | — | [reference](docs/reference/features/launcher-controller.md) |
 | <a id="avrt-chain-load"></a>Chain-loading another mod's `avrt.dll` instead of refusing to install beside it | Foundation | Planned | — | [reference](docs/players/install.md#conflicts) |
 | <a id="test-fast-timers"></a>Fast timers for automated checks (`test_fast_timers`; `--test-fast-timers`; refused in release builds) | Foundation | In development | — | [reference](docs/reference/fast-timers.md) |
-| <a id="hot-reload-read-only"></a>Hot reload of the mod for read-only test sessions (test only) | Foundation | In development | — | [reference](docs/contributing/testing.md#hot-reload-test-only) |
 | <a id="arenaplan"></a>Read-only titan/whale mission scene inventory (`arenaplan`) | Foundation | In development | — | [record](docs/VERIFICATION.md#arena-plan-inventory) |
 | <a id="arena-load"></a>Boss arena loaded where the player is: `arenascene` probe, `arenaload` by streaming Location, `arenaloaded`, `arenaunload` (lab) | Foundation | Experimental | 2026-11-24 | [record](docs/VERIFICATION.md#arena-scene-load) |
 | <a id="held-titan-arena"></a>Titan recreated outside its replay with its arena held, also after a save load; fight functionality unknown | Foundation | Experimental | Partly, 2026-11-23 | [record](docs/verification/offsets.md#held-titan-arena) |

@@ -119,6 +119,10 @@ MOD_API uint32_t mod_test_thread_id() {return currentThread();}
 MOD_API uint64_t mod_test_frame_caller() {return mod::dispatch::FixtureSites.framePattern+16;}
 MOD_API const char* mod_test_run_stamp() {static std::string stamp=mod::runStamp();return stamp.c_str();}
 MOD_API void mod_test_set_event(int on) {std::lock_guard<std::mutex> lock(lifecycle);if(runtime)runtime->fakeEvent=on!=0;}
+// A feature (its name in the tick: "tickRoute", "controls") throws on its next tick; and the mod log made unwritable. Both
+// must cost that feature (or nothing) and never the mod (test_feature_faults.py).
+MOD_API void mod_test_fault_feature(const char* name) {std::lock_guard<std::mutex> lock(lifecycle);if(runtime&&name){std::lock_guard<std::timed_mutex> g(runtime->mutex);runtime->faultFeature=name;}}
+MOD_API void mod_test_break_log() {std::lock_guard<std::mutex> lock(lifecycle);if(runtime){std::lock_guard<std::timed_mutex> g(runtime->mutex);runtime->breakLogForTest();}}
 // A feature refused to start (the health table, modstatus.h): the status screen and the notice show it. why "" takes the refusal back.
 MOD_API void mod_test_health_unavailable(const char* key,const char* why) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;if(why&&*why)runtime->health.unavailable(key,why,mod::nowMs());else runtime->health.available(key,mod::nowMs());}
 MOD_API void mod_test_set_ui_flags(uint64_t flags) {std::lock_guard<std::mutex> lock(lifecycle);if(runtime)runtime->fakeUiFlags=flags;}
@@ -468,56 +472,6 @@ int mod_game_thread_tick(const mod_game_thread_context* context) {
     return 1;
 }
 void mod_shutdown() {std::lock_guard<std::mutex> lock(lifecycle);auto* r=runtime;runtime=nullptr;delete r;mod::setFastTimers(false);}
-#if defined(COOP_TEST_HOT_RELOAD) && !defined(COOP_RELEASE) && !defined(NDEBUG)
-int mod_reload_probe(const char* path) {
-    try {
-        auto* flag=std::getenv("COOP_MOD_HOT_RELOAD");
-        if(!flag||std::string(flag)!="1"||!path)return 0;
-        return mod::reload::unsupported(mod::parseConfig(readConfig(unicode::path(path))))?0:1;
-    }catch(...){return 0;}
-}
-int mod_reload_generation(uint64_t generation) {
-    std::lock_guard<std::mutex> lock(lifecycle);
-    if(runtime||!generation||mod::reloadGeneration)return 0;
-    mod::reloadGeneration=generation;return 1;
-}
-int mod_reload_ready() {
-    std::lock_guard<std::mutex> lock(lifecycle);
-    auto* flag=std::getenv("COOP_MOD_HOT_RELOAD");
-    if(!flag||std::string(flag)!="1"||!runtime)return 0;
-    std::lock_guard<std::timed_mutex> guard(runtime->mutex);
-    return !runtime->failed&&!mod::reload::unsupported(runtime->config)&&runtime->gameGate.thread()==currentThread();
-}
-#ifdef MOD_FAKE_NETWORK
-static unsigned reloadRemaining=~0u;
-MOD_API unsigned mod_test_reload_remaining(){return reloadRemaining;}
-MOD_API unsigned mod_test_reload_world_count(){
-    std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;
-    return unsigned(r.fakePieces.size()+r.fakeCases.size()+(r.own&&r.own->body()?1:0)+
-        (r.otherBodies?r.otherBodies->size():0)+(r.crowdBodies?r.crowdBodies->size():0));
-}
-#endif
-int mod_reload_stop() {
-    std::lock_guard<std::mutex> lock(lifecycle);
-    auto* flag=std::getenv("COOP_MOD_HOT_RELOAD");
-    if(!flag||std::string(flag)!="1"||!runtime||mod::reload::unsupported(runtime->config)||runtime->gameGate.thread()!=currentThread())return 0;
-    auto& r=*runtime;
-    try {
-        r.running=false;if(r.ticker.joinable())r.ticker.join();if(r.worker.joinable())r.worker.join();
-        r.releaseReloadWorld();
-        {std::string why;if(!r.restoreHooks(why)){error="reload refused: "+why;try{r.note((error+"\n").c_str());}catch(...){}return 0;}}   // a wrap that cannot be taken out keeps this module loaded
-#ifdef MOD_FAKE_NETWORK
-        reloadRemaining=unsigned(r.fakePieces.size()+r.fakeCases.size()+r.fakeOrphaned+
-            (r.otherBodies?r.otherBodies->size():0)+(r.crowdBodies?r.crowdBodies->size():0));
-        if(r.own&&r.own->body())++reloadRemaining;
-        if(r.ticker.joinable()||r.worker.joinable())++reloadRemaining;
-        if(reloadRemaining){error="reload fake world still owns objects";return 0;}
-#endif
-        // Explicit shutdown owns thread/socket/overlay cleanup, outside loader lock.
-        auto* old=runtime;runtime=nullptr;delete old;return 1;
-    }catch(const std::exception& e){error=e.what();return 0;}
-}
-#endif
 const char* mod_last_error() {
     thread_local std::string copy;
     std::lock_guard<std::mutex> lock(lifecycle);
@@ -530,7 +484,7 @@ unsigned mod_status(char* out,unsigned cap) {
         s=std::string("{\"discovery\":true,\"failed\":")+(runtime->discovery->failed()?"true":"false")+"}";
     } else if(runtime) {auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);auto errors=r.errors;std::sort(errors.begin(),errors.end());
         auto p=[&](double q){return errors.empty()?-1.:errors[size_t((errors.size()-1)*q)];};
-        std::ostringstream o;o<<"{\"handshake\":"<<(r.paired?"true":"false")<<",\"connected\":"<<(r.core->connected()?"true":"false")<<",\"sent\":"<<r.sent<<",\"received\":"<<r.received<<",\"dropped\":"<<r.dropped<<",\"link_lost\":"<<r.linkLost<<",\"accepted\":"<<r.core->accepted()<<",\"wrong_accepted\":"<<r.wrongAccepted<<",\"build_refused\":"<<r.buildRefused<<",\"version_refused\":"<<r.versionRefused<<",\"session_refused\":"<<r.sessionRefused<<",\"rtt_ms\":"<<r.measuredRtt<<",\"current_rtt_ms\":"<<r.core->rttMs()<<",\"samples\":"<<errors.size()<<",\"error_p50\":"<<p(.5)<<",\"error_p95\":"<<p(.95)<<",\"error_p99\":"<<p(.99)<<",\"error_max\":"<<p(1)<<",\"failed\":"<<(r.failed?"true":"false")<<",\"self_tick\":{\"enabled\":"<<(r.config.selfTick?"true":"false")<<",\"ticks\":"<<r.ticks<<"},\"pose\":{\"available\":"<<(r.poseAvailable?"true":"false")<<",\"reason\":\""<<r.poseReason<<"\"}";
+        std::ostringstream o;o<<"{\"handshake\":"<<(r.paired?"true":"false")<<",\"connected\":"<<(r.core->connected()?"true":"false")<<",\"sent\":"<<r.sent<<",\"received\":"<<r.received<<",\"dropped\":"<<r.dropped<<",\"link_lost\":"<<r.linkLost<<",\"accepted\":"<<r.core->accepted()<<",\"wrong_accepted\":"<<r.wrongAccepted<<",\"build_refused\":"<<r.buildRefused<<",\"version_refused\":"<<r.versionRefused<<",\"session_refused\":"<<r.sessionRefused<<",\"rtt_ms\":"<<r.measuredRtt<<",\"current_rtt_ms\":"<<r.core->rttMs()<<",\"samples\":"<<errors.size()<<",\"error_p50\":"<<p(.5)<<",\"error_p95\":"<<p(.95)<<",\"error_p99\":"<<p(.99)<<",\"error_max\":"<<p(1)<<",\"failed\":"<<(r.failed?"true":"false")<<",\"stopped_features\":"<<r.stoppedFeatures.size()<<",\"log_dropped\":"<<r.logDropped()<<",\"self_tick\":{\"enabled\":"<<(r.config.selfTick?"true":"false")<<",\"ticks\":"<<r.ticks<<"},\"pose\":{\"available\":"<<(r.poseAvailable?"true":"false")<<",\"reason\":\""<<r.poseReason<<"\"}";
         o<<",\"game_thread\":{\"enabled\":"<<(r.config.gameThread?"true":"false")<<",\"verified\":"<<(r.dispatchVerified?"true":"false")<<",\"thread_id\":"<<r.gameGate.thread()<<",\"rejected\":"<<r.gameRejected<<"},\"puppet\":{\"enabled\":"<<(r.puppet?"true":"false")<<",\"stage\":\""<<(r.puppet?r.puppet->stage():"disabled")<<"\",\"actor\":"<<(r.puppet?r.puppet->actor():0)<<"}";
         o<<",\"pad\":{\"enabled\":"<<(r.config.virtualPad?"true":"false")<<",\"running\":"<<(r.padRunning?"true":"false")<<",\"calls\":"<<padShared.calls.load()<<",\"active_calls\":"<<padShared.active.load()<<"}";
         o<<",\"event\":"<<(r.inEvent?"true":"false")<<",\"cargo\":{\"sent\":"<<r.cargoSent<<",\"created\":"<<r.cargoMade<<",\"taken\":"<<r.cargoTaken<<",\"removed\":"<<r.cargoRemoved<<",\"shared\":"<<r.cargoSync.shared()<<",\"mirrored\":"<<r.cargoSync.mirrored()<<",\"structures_sent\":"<<r.structSent<<",\"structures_created\":"<<r.structMade<<",\"pending\":"<<(r.core?r.core->cargoPending():0)<<"}";

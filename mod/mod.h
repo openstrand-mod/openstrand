@@ -30,15 +30,6 @@ MOD_API int mod_game_thread_tick(const mod_game_thread_context* context);
    it did nothing. Lets the mod see one-frame values (the porter's animation pulses) the tick would miss. */
 MOD_API int mod_game_thread_frame(const mod_game_thread_context* context);
 MOD_API void mod_shutdown(void);
-#if defined(COOP_TEST_HOT_RELOAD) && !defined(COOP_RELEASE) && !defined(NDEBUG)
-/* Test proxy only: probe validates the config BEFORE init; generation gives logs
-   and command stamps a fresh namespace. ready/stop must run on the game thread,
-   outside ALL callbacks, after the proxy drains its API leases. */
-MOD_API int mod_reload_probe(const char* config_path);
-MOD_API int mod_reload_generation(uint64_t generation);
-MOD_API int mod_reload_ready(void);
-MOD_API int mod_reload_stop(void);
-#endif
 /* Scripted virtual gamepad for player 1 (XInput gamepad layout), polled by the proxy's XInputGetState wrapper
    from the game's input thread and by its raw-input feed from the game thread. Never blocks. Returns 1 while a pad script is active, 0 otherwise, -1 on a
    wrong size. Only when the config enables virtual_pad. */

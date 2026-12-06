@@ -123,10 +123,6 @@ namespace mod_runtime {
     void Runtime::init(const std::filesystem::path& path) {
         modFolder=path.parent_path();
         config=mod::parseConfig(readConfig(path));mod::setFastTimers(config.testFastTimers);config.link=mod::link::chosen(config.link,std::getenv("COOP_LINK"));mod::link::profile(config.link,linkProfile);
-#if defined(COOP_TEST_HOT_RELOAD) && !defined(COOP_RELEASE) && !defined(NDEBUG)
-        if(auto* flag=std::getenv("COOP_MOD_HOT_RELOAD");flag&&std::string(flag)=="1")
-            if(auto* why=mod::reload::unsupported(config))throw std::runtime_error(why);
-#endif
         diagnostic.Bind(diagnosticHost);
         if(!diagnostic.Open(diag::DefaultLogsDir(),"game",config.maxLogMb))
             std::cerr<<"mod: player diagnostic log unavailable\n";
@@ -134,10 +130,9 @@ namespace mod_runtime {
         if(config.logging) {
 #ifdef _WIN32
             auto filename=path.parent_path()/("mod-"+mod::runStamp()+".log");safePath(filename);
-            log=CreateFileW(filename.c_str(),GENERIC_WRITE,FILE_SHARE_READ,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
-            if(log==INVALID_HANDLE_VALUE) throw std::runtime_error("cannot exclusively create instance mod log");
+            if(!log.open(filename)) throw std::runtime_error("cannot exclusively create instance mod log");
 #else
-            auto filename=path.parent_path()/("mod-"+mod::runStamp()+".log");safePath(filename);log=open(filename.c_str(),O_CREAT|O_EXCL|O_WRONLY,0600);if(log==-1)throw std::runtime_error("cannot create mod log");
+            auto filename=path.parent_path()/("mod-"+mod::runStamp()+".log");safePath(filename);if(!log.open(filename))throw std::runtime_error("cannot create mod log");
 #endif
         }
         if(mod::fastTimersEnabled())note("TEST-ONLY test_fast_timers enabled\n");
@@ -524,7 +519,7 @@ namespace mod_runtime {
     bool Runtime::writePresence(const std::string& line) {
         if(line.find("\"animation\"")==std::string::npos)diagnostic.Flight("PRESENCE "+line);
 #ifdef _WIN32
-        DWORD n=0;return WriteFile(presenceLog,line.data(),DWORD(line.size()),&n,nullptr)&&n==line.size()&&FlushFileBuffers(presenceLog);
+        DWORD n=0;return WriteFile(presenceLog,line.data(),DWORD(line.size()),&n,nullptr)&&n==line.size();   // no disk flush per line (modlog.h says why)
 #else
         return write(presenceLog,line.data(),line.size())==static_cast<ssize_t>(line.size());
 #endif

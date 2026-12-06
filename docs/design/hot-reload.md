@@ -57,11 +57,10 @@ Limits:
    menu's inbox first) and offers it to a chain of parsers in `Runtime::tickOnce`.
 4. Every feature lives in one `Runtime` object in `mod.cpp`, with its game patches in their own files.
 
-An earlier test-only reload of the whole `mod.dll` exists in the proxy
-([testing](../contributing/testing.md#hot-reload-test-only), `COOP_TEST_HOT_RELOAD`). It refuses `puppet_probe` and
-`online_server`, because many of the mod's patches jump into `mod.dll` and are never removed
-([inventory](#inventory-of-what-the-mod-installs-and-owns)). The lab commands need `puppet_probe`, so that path cannot
-serve Strandbox work. This design keeps `mod.dll` loaded and reloads a second, smaller module beside it.
+An earlier test-only reload of the whole `mod.dll` through the proxy refused `puppet_probe` and `online_server`, because
+many of the mod's patches jump into `mod.dll` and are never removed ([inventory](#inventory-of-what-the-mod-installs-and-owns)).
+The lab commands need `puppet_probe`, so that path could not serve Strandbox work; it was removed on 2026-12-07. This
+design keeps `mod.dll` loaded and reloads a second, smaller module beside it.
 
 ## The split
 

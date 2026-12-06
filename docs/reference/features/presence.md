@@ -234,12 +234,14 @@ operands and non-executable mapped-section targets, and requires both manager
 references to agree. `generate_discovery_signatures.py` checks exact parity with
 `find_signatures.py`; there is no historical-RVA fallback.
 
-Every memory copy checks the full span with VirtualQuery and uses
-ReadProcessMemory on this process, checking success and exact length. This is the
-MinGW-compatible kernel-guarded equivalent to SEH around a dereference. A page
-becoming inaccessible after VirtualQuery yields a failed copy, not a C++ load
-through an invalid pointer. Two copies must agree; chains are rechecked after
-sampling. **These checks cannot make an asynchronous snapshot atomic or prove
+Every memory copy checks the full span with VirtualQuery (regions cached for 100 ms)
+and copies with `mod/safecopy.h`: a copy loop of the mod's own whose faults a vectored
+exception handler turns into a failed copy. This is the MinGW-compatible equivalent to
+SEH around a dereference, without the system call per read that ReadProcessMemory cost
+(it is still used when the handler cannot be added). A page becoming inaccessible after
+VirtualQuery yields a failed copy, not a crash; a guard page hit keeps its guard. Two
+copies must agree (on the stack up to 512 bytes, no allocation); chains are rechecked
+after sampling. `make -C mod safecopy-test` covers both, on Windows too. **These checks cannot make an asynchronous snapshot atomic or prove
 object type/lifetime.** An ABA reuse or stable freed allocation may be readable.
 No log alone establishes safe production game reads.
 

@@ -14,9 +14,10 @@ FLAGS += -DCOOP_RELEASE
 endif
 WINFLAGS = $(FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
 SRC = casemarkers.cpp bodypool.cpp hotload.cpp hotload_host.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp bossfront.cpp bossplace.cpp trapsteer.cpp authority.cpp worldmules.cpp enemyanim.cpp muleengage.cpp enemyhit.cpp posehook.cpp mulehit.cpp enemypose.cpp animmsg.cpp groundz.cpp moverclamp.cpp whaleclamp.cpp mulepool.cpp weaponslots.cpp spawnreg.cpp btareas.cpp muleat.cpp bossapi.cpp unitcensus.cpp godmode.cpp multiboss.cpp bosstrap.cpp humanload.cpp arenakinds.cpp arenaload.cpp arenaplan.cpp bossstate.cpp roomexit.cpp vehiclebody.cpp death_pose.cpp photo_mode.cpp groupmules.cpp quickchat.cpp colours.cpp carryplayer.cpp board.cpp roster.cpp together.cpp parked.cpp groupscan.cpp zipline_levels.cpp ziplines.cpp groupvoidouts.cpp travel.cpp spectate.cpp structure_social.cpp groupmarkers.cpp groupfootpaths.cpp groupsignals.cpp handover.cpp vehicleload.cpp lostcargo.cpp groupsupply.cpp groupwear.cpp groupsigns.cpp rescue.cpp bodylod.cpp groupreplay.cpp replayhooks.cpp grouporders.cpp storycases.cpp cutscenevote.cpp grouppings.cpp roadshare.cpp groupevents.cpp othervehicles.cpp recprobe.cpp livebuild.cpp serverworld.cpp mapicons.cpp hudmarkers.cpp reptrace.cpp repguard.cpp groupweather.cpp route.cpp jobs.cpp hostile.cpp jobaction.cpp jobrunner.cpp jobclient.cpp jobboard.cpp jobeditor.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c testmode.cpp offer_strand.cpp received.cpp own_strand.cpp strand_notices.cpp others.cpp crowd.cpp fights.cpp storyboss.cpp ../core/broadcast_client.cpp mule_goal.cpp spawners.cpp patrolpath.cpp enemy_poses.cpp signals.cpp ui.cpp orderload.cpp carts.cpp wheels.cpp controls.cpp voidout.cpp passenger.cpp carry_place.cpp roads.cpp bts.cpp enemies.cpp orders.cpp ordernames.cpp story.cpp ../launcher/saves.cpp vitals.cpp online.cpp notice.cpp help.cpp dialog.cpp debugmenu.cpp commands.cpp serverinfo.cpp playerstats.cpp chat.cpp nametag.cpp likes.cpp cargo_stack.cpp weather.cpp ride.cpp environment.cpp join.cpp game_thread.cpp puppet.cpp double.cpp body.cpp gear.cpp outfit.cpp pad.cpp cargo.cpp carry_visual.cpp marker.cpp structures.cpp vehicle.cpp discovery.cpp mod.cpp config.cpp providers.cpp pose.cpp ../core/core.cpp freebuild.cpp gestures.cpp multitarget.cpp writewatch.cpp mstate.cpp tarstructs.cpp labreads.cpp mod_runtime_spawn.cpp mod_runtime_registry.cpp mod_runtime_world.cpp mod_runtime_presence.cpp mod_runtime_social.cpp mod_runtime_interface.cpp mod_runtime_events.cpp mod_runtime_replay.cpp mod_runtime_network.cpp mod_runtime_tick.cpp lpredirect.cpp perception.cpp perception_hooks.cpp caseledger.cpp casecourier.cpp mod_runtime_cases.cpp pickuptarget.cpp
-HEADERS = wrapguard.h bodypool.h hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h trapsteer.h worldmules.h enemyanim.h muleengage.h enemyhit.h posehook.h mulehit.h enemypose.h animmsg.h authority.h moverclamp.h whaleclamp.h mulepool.h weaponslots.h spawnreg.h spawnkinds.h trapopts.h assets.h btareas.h muleat.h bossapi.h unitcensus.h godmode.h multiboss.h bosstrap.h humanload.h arenakinds.h arenaload.h arenaplan.h bossstate.h roomexit.h vehiclebody.h reload.h fast_timers.h death_pose.h photo_mode.h groupmules.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h storycases.h cutscenevote.h ../world/cutscenevote.h ../world/storycases.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h jobeditor.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h patrolpath.h enemy_poses.h signals.h ui.h orderload.h carts.h wheels.h controls.h link.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h ordernames.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h outfit.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h multitarget.h writewatch.h mstate.h mstate_glue.inc tarstructs.h tarstructs_glue.inc labreads.h labreads_glue.inc runtime.h lpredirect.h perception.h perception_hooks.h
+HEADERS = wrapguard.h bodypool.h hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h trapsteer.h worldmules.h enemyanim.h muleengage.h enemyhit.h posehook.h mulehit.h enemypose.h animmsg.h authority.h moverclamp.h whaleclamp.h mulepool.h weaponslots.h spawnreg.h spawnkinds.h trapopts.h assets.h btareas.h muleat.h bossapi.h unitcensus.h godmode.h multiboss.h bosstrap.h humanload.h arenakinds.h arenaload.h arenaplan.h bossstate.h roomexit.h vehiclebody.h fast_timers.h death_pose.h photo_mode.h groupmules.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h storycases.h cutscenevote.h ../world/cutscenevote.h ../world/storycases.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h jobeditor.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h patrolpath.h enemy_poses.h signals.h ui.h orderload.h carts.h wheels.h controls.h link.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h ordernames.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h outfit.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h multitarget.h writewatch.h mstate.h mstate_glue.inc tarstructs.h tarstructs_glue.inc labreads.h labreads_glue.inc runtime.h lpredirect.h perception.h perception_hooks.h
 SRC += cargo_snapshot.cpp
 HEADERS += cargo_snapshot.h
+HEADERS += modlog.h safecopy.h safecopy.inc codepins.h
 HEADERS += caseledger.h casecourier.h
 SRC += bt_identity.cpp bt_authority.cpp bt_snapshot.cpp btworld.cpp mod_runtime_bts.cpp
 HEADERS += bt_identity.h bt_authority.h bt_snapshot.h btworld.h
@@ -251,19 +252,6 @@ bossfront-test: build/bossfront-test
 	./build/bossfront-test
 	python3 -B mutants.py --sources "$(BOSSFRONT_SRC)" --prefix build/mutant-bossfront- $(BOSSFRONT_MUTANTS) && echo KILLED $(words $(BOSSFRONT_MUTANTS)) boss front mutants
 test: bossfront-test
-# Test-only reload artifacts never enter all or the release archive.
-build/mod-hot-reload.dll: $(SRC) $(HEADERS) reload.h | build
-	$(MINGW) $(WINFLAGS) -DCOOP_TEST_HOT_RELOAD -shared $(SRC) -o $@ -lws2_32 -lbcrypt -lwinmm
-build/fake-hot-reload.so: $(SRC) $(HEADERS) reload.h | build
-	$(CXX) $(FLAGS) -fno-gnu-unique -DCOOP_TEST_HOT_RELOAD -DMOD_FAKE_NETWORK -fPIC -shared $(SRC) -o $@
-build/reload-profile-test: reload_test.cpp reload.h config.h | build
-	$(CXX) $(FLAGS) $< -o $@
-hot-reload-test: build/fake-hot-reload.so build/reload-profile-test
-	./build/reload-profile-test
-	python3 -B mutants.py --sources "reload_test.cpp" --prefix build/mutant-reload-profile- RELOAD_PUPPET_ALLOW RELOAD_ONLINE_ALLOW
-	python3 -B test_hot_reload.py
-.PHONY: hot-reload-test
-test: hot-reload-test
 build/mod-no-build.dll: $(SRC) $(HEADERS) | build
 	$(MINGW) $(WINFLAGS) -DDS_TESTING -DMOD_MUTANT_BUILD -shared $(SRC) -o $@ -lws2_32 -lbcrypt -lwinmm
 build/mod-no-interpolation.dll: $(SRC) $(HEADERS) | build
@@ -467,6 +455,66 @@ build/fake-chat-keys.so: $(SRC) $(HEADERS) | build
 build/fake-quickchat.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_QUICKCHAT_SIGNAL -fPIC -shared $(SRC) -o $@
 TESTMODE_FAKES = build/fake-testmode-event.so build/fake-testmode-rate.so build/fake-testmode-menu.so build/fake-serverinfo-base.so build/fake-chat-keys.so build/fake-quickchat.so
+# A failing feature costs that feature only (test_feature_faults.py must fail on each): its exception left to end the
+# tick, and a mod log write that throws.
+build/fake-feature-uncontained.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_FEATURE_UNCONTAINED -fPIC -shared $(SRC) -o $@
+build/fake-log-throws.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_LOG_THROWS -fPIC -shared $(SRC) -o $@
+feature-faults-test: build/fake.so build/fake-feature-uncontained.so build/fake-log-throws.so
+	python3 -B test_feature_faults.py
+.PHONY: feature-faults-test
+test: feature-faults-test
+# The mod log file (modlog.h): no disk flush per line, lines readable at once, lost lines counted and said; also built for
+# Windows and run through WSL interop when there is one.
+MODLOG_MUTANTS = MODLOG_FLUSH_EACH MODLOG_SILENT_LOSS
+build/modlog-test: modlog_test.cpp modlog.h | build
+	$(CXX) $(FLAGS) modlog_test.cpp -o $@
+build/modlog-test.exe: modlog_test.cpp modlog.h | build
+	$(MINGW) $(WINFLAGS) modlog_test.cpp -o $@
+modlog-test: build/modlog-test
+	./build/modlog-test
+	python3 -B mutants.py --sources "modlog_test.cpp" --prefix build/mutant-modlog- $(MODLOG_MUTANTS) && echo KILLED $(words $(MODLOG_MUTANTS)) mod log mutants
+ifeq ($(SKIP_WINDOWS_TESTS),1)
+	@echo "modlog-test (Windows): skipped (SKIP_WINDOWS_TESTS=1)"
+else
+	$(MAKE) build/modlog-test.exe
+	@./build/modlog-test.exe >/dev/null 2>&1; code=$$?; if test $$code -eq 126 -o $$code -eq 127; then echo "modlog-test (Windows): no Windows interop, built only"; exit 0; fi; ./build/modlog-test.exe
+endif
+.PHONY: modlog-test
+test: modlog-test
+# The fault-safe direct copy of game memory (safecopy.h, discovery.cpp's reader) and the Sampler's reads without heap; on
+# Windows also the host reader over memory freed after its region was checked. The Windows mutants run only with interop.
+SAFECOPY_SRC = safecopy_test.cpp discovery.cpp
+SAFECOPY_MUTANTS = SAFECOPY_UNHANDLED SAMPLER_HEAP
+SAFECOPY_WIN_MUTANTS = SAFECOPY_UNHANDLED SAFECOPY_GUARD_LOST
+build/safecopy-test: $(SAFECOPY_SRC) safecopy.h safecopy.inc discovery.h | build
+	$(CXX) $(FLAGS) $(SAFECOPY_SRC) -o $@
+build/safecopy-test.exe: $(SAFECOPY_SRC) safecopy.h safecopy.inc discovery.h | build
+	$(MINGW) $(WINFLAGS) $(SAFECOPY_SRC) -o $@ -lbcrypt
+safecopy-test: build/safecopy-test
+	./build/safecopy-test
+	python3 -B mutants.py --sources "$(SAFECOPY_SRC)" --prefix build/mutant-safecopy- $(SAFECOPY_MUTANTS) && echo KILLED $(words $(SAFECOPY_MUTANTS)) safe copy mutants
+ifeq ($(SKIP_WINDOWS_TESTS),1)
+	@echo "safecopy-test (Windows): skipped (SKIP_WINDOWS_TESTS=1)"
+else
+	$(MAKE) build/safecopy-test.exe
+	@./build/safecopy-test.exe >/dev/null 2>&1; code=$$?; if test $$code -eq 126 -o $$code -eq 127; then echo "safecopy-test (Windows): no Windows interop, built only"; exit 0; fi; ./build/safecopy-test.exe
+	@if ./build/safecopy-test.exe >/dev/null 2>&1; then for m in $(SAFECOPY_WIN_MUTANTS); do $(MINGW) $(WINFLAGS) -DMUTANT_$$m $(SAFECOPY_SRC) -o build/mutant-safecopy-$$m.exe -lbcrypt || exit 1; \
+	  if ./build/mutant-safecopy-$$m.exe >/dev/null 2>&1; then echo "SURVIVED $$m (Windows)"; exit 1; fi; done; echo "KILLED $(words $(SAFECOPY_WIN_MUTANTS)) safe copy mutants (Windows)"; fi
+endif
+.PHONY: safecopy-test
+test: safecopy-test
+# Pinned code addresses checked by their bytes (codepins.h) over fake memory.
+CODEPINS_SRC = codepins_test.cpp discovery.cpp
+CODEPINS_MUTANTS = CODEPINS_IGNORE_BYTES CODEPINS_EVERY_CALL
+build/codepins-test: $(CODEPINS_SRC) codepins.h discovery.h | build
+	$(CXX) $(FLAGS) $(CODEPINS_SRC) -o $@
+codepins-test: build/codepins-test
+	./build/codepins-test
+	python3 -B mutants.py --sources "$(CODEPINS_SRC)" --prefix build/mutant-codepins- $(CODEPINS_MUTANTS) && echo KILLED $(words $(CODEPINS_MUTANTS)) code pin mutants
+.PHONY: codepins-test
+test: codepins-test
 # Materials and repairs with the others' totals added instead of topped up (test_supply_group.py must fail on it).
 build/fake-supply-adds.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_GROUPSUPPLY_ADDS -fPIC -shared $(SRC) -o $@
@@ -577,7 +625,7 @@ pose-test: build/pose-test
 
 build/game-thread-test: game_thread_test.cpp game_thread.cpp discovery.cpp game_thread.h mod.h fake_memory.h | build
 	$(CXX) $(FLAGS) game_thread_test.cpp game_thread.cpp discovery.cpp -o $@
-build/puppet-test: puppet_test.cpp puppet.cpp pose.cpp discovery.cpp puppet.h | build
+build/puppet-test: puppet_test.cpp puppet.cpp pose.cpp discovery.cpp puppet.h codepins.h | build
 	$(CXX) $(FLAGS) puppet_test.cpp puppet.cpp pose.cpp discovery.cpp -o $@
 build/double-test: double_test.cpp double.cpp puppet.cpp pose.cpp discovery.cpp double.h mulecargo.h controls.h puppet.h fake_memory.h | build
 	$(CXX) $(FLAGS) double_test.cpp double.cpp puppet.cpp pose.cpp discovery.cpp -o $@
@@ -1089,7 +1137,7 @@ storycases-config-test: build/unit
 test: storycases-test
 build/othervehicles-test: othervehicles_test.cpp othervehicles.cpp othervehicles.h passenger.cpp passenger.h ride.cpp ride.h providers.cpp pose.cpp discovery.cpp ../core/core.cpp | build
 	$(CXX) $(FLAGS) othervehicles_test.cpp othervehicles.cpp passenger.cpp ride.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o $@
-build/ride-test: ride_test.cpp ride.cpp ride.h providers.cpp pose.cpp discovery.cpp ../core/core.cpp | build
+build/ride-test: ride_test.cpp ride.cpp ride.h codepins.h providers.cpp pose.cpp discovery.cpp ../core/core.cpp | build
 	$(CXX) $(FLAGS) ride_test.cpp ride.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o $@
 build/outfit-test: outfit_test.cpp outfit.cpp outfit.h discovery.cpp | build
 	$(CXX) $(FLAGS) outfit_test.cpp outfit.cpp discovery.cpp -o $@
@@ -1261,7 +1309,7 @@ game-thread-test: build/pickuptarget-test build/commands-test build/groupmules-t
 	python3 -B test_game_thread_mutants.py
 .PHONY: game-thread-test
 
-build/puppet-test.exe: puppet_test.cpp puppet.cpp pose.cpp discovery.cpp puppet.h | build
+build/puppet-test.exe: puppet_test.cpp puppet.cpp pose.cpp discovery.cpp puppet.h codepins.h | build
 	$(MINGW) $(WINFLAGS) puppet_test.cpp puppet.cpp pose.cpp discovery.cpp -o $@ -lbcrypt -lwinmm
 
 # Join decisions and static read-only progress provider; no game or native move backend.
@@ -1956,7 +2004,7 @@ test: whaleclamp-test
 
 # The held catchers' mover clamp (moverclamp.h): the clamp, the table, the mover check, the site checks, the thunk.
 MOVERCLAMP_SRC = moverclamp_test.cpp moverclamp.cpp discovery.cpp
-MOVERCLAMP_MUTANTS = MOVERCLAMP_LOOKUP MOVERCLAMP_MATH MOVERCLAMP_BYTES MOVERCLAMP_MOVER MOVERCLAMP_ACTOR MOVERCLAMP_SLOT MOVERCLAMP_CLASS
+MOVERCLAMP_MUTANTS = MOVERCLAMP_LOOKUP MOVERCLAMP_MATH MOVERCLAMP_BYTES MOVERCLAMP_MOVER MOVERCLAMP_ACTOR MOVERCLAMP_SLOT MOVERCLAMP_CLASS MOVERCLAMP_PARTIAL
 build/moverclamp-test: $(MOVERCLAMP_SRC) moverclamp.h discovery.h | build
 	$(CXX) $(FLAGS) $(MOVERCLAMP_SRC) -o $@
 moverclamp-test: build/moverclamp-test

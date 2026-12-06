@@ -58,6 +58,16 @@ bool hasMover(const discovery::Sampler&,uint64_t entity);
 std::string verify(const discovery::Sampler&);
 std::vector<uint8_t> thunk(uint64_t clampFn);
 std::vector<uint8_t> setThunk(uint64_t clampFn);   // the setter's: entity rdi, x, y in xmm0
+// Where install() reads and writes code and builds its thunks: the game's own code pages on Windows (install(Sampler&));
+// a test gives its own. A write that throws undoes, newest first, every write install() made before it, so a failed
+// install leaves no patch live (and installed() false); uninstall() undoes them all the same way.
+struct Code {
+    virtual ~Code()=default;
+    virtual void read(uint64_t at,void* out,size_t n)=0;
+    virtual void write(uint64_t at,const void* bytes,size_t n)=0;   // throws when it cannot
+    virtual uint8_t* thunks()=0;                                     // 4096 bytes, executable; null: none
+};
+void install(discovery::Sampler&,Code&);   // `Code` must outlive the install (uninstall writes through it)
 void install(discovery::Sampler&);
 void uninstall();
 bool installed();

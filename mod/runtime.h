@@ -148,7 +148,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "groupweather.h"
 #include "groupreplay.h"
 #include "replayhooks.h"
-#include "reload.h"
+#include "modlog.h"
 #include "environment.h"
 #include "auto_continue.h"
 #include "pad.h"
@@ -2574,9 +2574,17 @@ struct Runtime final:ds::Transport {
     std::deque<ds::Bytes> outgoing;
 #endif
 #ifdef _WIN32
-    HANDLE log=INVALID_HANDLE_VALUE,presenceLog=INVALID_HANDLE_VALUE;bool wsa=false;
+    HANDLE presenceLog=INVALID_HANDLE_VALUE;bool wsa=false;
 #else
-    int log=-1,presenceLog=-1;
+    int presenceLog=-1;
+#endif
+    // The mod log (modlog.h): written at once, never flushed per line. note() never throws: a line a failed write lost
+    // (a full disk, a scanner holding the file) is counted and the first loss is said in the diagnostic log; the count is
+    // in the status document (`log_dropped`).
+    mod::modlog::File log;uint64_t logDropped() const {return log.dropped();}
+    void logWrite(const char* s,size_t n);
+#ifdef MOD_FAKE_NETWORK
+    void breakLogForTest();
 #endif
     struct Pending {uint64_t receivedUs;uint64_t due;std::vector<uint8_t> b;size_t size;};std::vector<Pending> pending;mod::link::Profile linkProfile;uint64_t linkLost=0;uint32_t notedDelay=120;
     // The shared command path (commands.h): a command for one of the mod's command files comes from the debug menu's
@@ -2678,11 +2686,31 @@ struct Runtime final:ds::Transport {
     void tickGear(uint64_t bodyEntity,const mod::puppet::Anchor& anchor,uint64_t now);
     void tickTwin(uint64_t now);
     bool tickOnce(std::string& err,bool gameContext=false);
+    // One feature's part of a tick (FEATURE in mod_runtime_tick.cpp), contained: an exception stops that feature for the
+    // session, said once in the log and on the status screen (unavailable); the other features and the link go on.
+    // `call` is the call's text ("tickCargo(now)") or a block's name; the feature's name is the text before "(".
+    std::vector<std::string> stoppedFeatures;
+#ifdef MOD_FAKE_NETWORK
+    std::string faultFeature;   // mod_test_fault_feature: this feature throws on its next tick
+#endif
+    static std::string featureName(const char* call);
+    bool featureStopped(const char* call) const;
+    void stopFeature(const char* call,const char* what);
+    template<class F> void runFeature(const char* call,F&& f){
+        if(!stoppedFeatures.empty()&&featureStopped(call))return;
+#ifndef MOD_MUTANT_FEATURE_UNCONTAINED
+        try{
+#endif
+#ifdef MOD_FAKE_NETWORK
+            if(!faultFeature.empty()&&featureName(call)==faultFeature){faultFeature.clear();throw std::runtime_error("test fault");}
+#endif
+            f();
+#ifndef MOD_MUTANT_FEATURE_UNCONTAINED
+        }catch(const std::exception& e){stopFeature(call,e.what());}catch(...){stopFeature(call,"unknown exception");}
+#endif
+    }
     // Stand-in for a game-thread hook: fixed 20 Hz, a stall costs ticks, it never replays them.
     void tickLoop();
-    // Only used at the guarded game-thread seam in the test reload ABI. Native
-    // puppet profiles are refused: queued engine jobs still need a drain contract.
-    void releaseReloadWorld();
     ~Runtime();
 };
 extern Runtime* runtime;

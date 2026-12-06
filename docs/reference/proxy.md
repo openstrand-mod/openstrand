@@ -167,7 +167,6 @@ game process.
 | `COOP_NETWORK_POLICY` | `enforce` (default) or `log-only`. |
 | `COOP_NETWORK_PEERS` | `a.b.c.d\|...` allowed numeric IPv4 addresses (at most 16); see below. |
 | `COOP_THREAD_TRACE` | Absent/`0` off; `1` the message-thread observer (needs `enforce`). |
-| `COOP_MOD_HOT_RELOAD` | Absent/`0` off; `1` test hot-reload builds only; see below. |
 | `COOP_VIRTUAL_PAD` | Absent/`0` off; `1` scripted pad, keyboard and mouse; see below. |
 | `COOP_BACKGROUND_FPS` | Absent/`0` off; `1`–`240` frame cap for an unfocused copy; see below. |
 | `COOP_CRASH_RECORD` | Absent/`0` off; `1` crash and hang recorder; `2` also a minidump at the first fault. |
@@ -176,8 +175,6 @@ game process.
 - **`COOP_NETWORK_PEERS`:** a `mod.json` `server` that is neither loopback nor in this list refuses startup
   (`redirect: the mod config's server is not in COOP_NETWORK_PEERS`): the config never widens the list.
 - **`COOP_THREAD_TRACE`:** requires `enforce` networking; values other than absent, `0` and `1` refuse startup.
-- **`COOP_MOD_HOT_RELOAD`:** `1` only in separate test hot-reload builds with a supported read-only profile;
-  ordinary and release builds refuse it ([testing.md](../contributing/testing.md#hot-reload-test-only)).
 - **`COOP_VIRTUAL_PAD`:** `1` wraps by-name `XInputGetState` in `xinput1_4.dll` and, with `COOP_THREAD_TRACE=1`,
   feeds scripted keyboard and mouse raw input on the game thread. Requires `enforce`, the mod, and `virtual_pad` in
   `mod.json`; a mismatch refuses startup.
@@ -216,7 +213,7 @@ python redirect/read_thread_trace.py --log "<instance>/redirect-data/redirect-<p
   mod's `mod_game_thread_tick` export, the reviewed dispatch seam described in
   [presence.md](features/presence.md#game-thread-dispatch-and-the-one-shot-actor-probe) (requires `enforce` networking;
   audited as `GAME_THREAD_ARMED`). Otherwise the observer only observes. A failed callback disarms the pointer and fails
-  closed. Separate hot-reload test builds drain these callbacks before unloading.
+  closed. Every call into the mod holds a lease on its API (`api_lease.h`).
 
 ## Crash and hang recorder
 
@@ -321,7 +318,7 @@ make -C redirect build/avrt.dll
 
 - `portable-test`: host tests and parallel mutants for `network_policy` (10 mutants), `objects` (4), `module_policy`
   (20), `path_map` (22), `hook_list` (2), `virtual_pad` (4), `virtual_kbm` (12), `frame_cap` (2), `audit_throttle` (2),
-  `hot_reload` (4) and `thread_trace` (4 + `test_read_thread_trace`).
+  `api_lease` (1) and `thread_trace` (4 + `test_read_thread_trace`).
 - `all`: builds `d3dcompiler_47.dll`, `avrt.dll`, `research-crash-fault.dll`, probes (`redirect_probe.exe`,
   `net_probe.exe`, `pad_probe.exe`, `thread_trace_probe.exe`, `proxy_fixture.exe`) and mutant DLLs
   (`hooks-disabled.dll`, `mutant-*-unmapped.dll`, `mutant-net-unhooked.dll`, `mutant-avrt-forward-broken.dll`,

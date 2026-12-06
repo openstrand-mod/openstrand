@@ -19,10 +19,6 @@
 #include <unistd.h>
 #endif
 namespace mod {
-#if defined(COOP_TEST_HOT_RELOAD) && !defined(COOP_RELEASE) && !defined(NDEBUG)
-// Set once by the trusted proxy, before init; never carried over from the old DLL.
-inline uint64_t reloadGeneration=0;
-#endif
 // "<pid>-<process start>": the stem of every exclusively created log. Process ids are reused (live 2026-11-02 a game
 // got the id of an earlier probe whose log was still there and the exclusive create refused startup), the start time
 // makes the stem unique per process. Windows: creation FILETIME in hex; Linux tests: /proc start time in ticks.
@@ -37,9 +33,6 @@ inline std::string runStamp() {
     std::istringstream rest(stat.substr(close+2));std::string field;
     for(int i=3;i<=22;++i) if(!(rest>>field)) throw std::runtime_error("process start time unavailable");
     std::string stamp=std::to_string(getpid())+"-"+field;
-#endif
-#if defined(COOP_TEST_HOT_RELOAD) && !defined(COOP_RELEASE) && !defined(NDEBUG)
-    stamp+="-r"+std::to_string(reloadGeneration);
 #endif
     return stamp;
 }

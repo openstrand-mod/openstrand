@@ -470,7 +470,9 @@ content, escapes/non-ASCII strings and configs over 8192 bytes (4096 until route
 have no path authority. Logging exclusively creates `mod-<pid>.log` beside config;
 that directory must already exist, be private, and under redirect-data when
 loaded by the proxy. Config/log ancestors reject symlinks/reparse points and files
-with multiple links. Logs are flushed, never truncated. Setting logging false
+with multiple links. Logs are never truncated; each line is written at once (a reader sees it and a game crash keeps
+it) and flushed to the disk only at close (`mod/modlog.h`); a line that cannot be written is counted (`log_dropped` in the
+status) and never stops the mod. Setting logging false
 retains stderr/debug diagnostics. Trusted quiescent instance trees are required;
 concurrent rename/replace races are not supported.
 

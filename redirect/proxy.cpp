@@ -4,17 +4,10 @@
 #include "redirect.h"
 #include <cstring>
 #include "release_startup_win.h"
-#include "hot_reload.h"
 static volatile bool proxy_ready=false; // set once install_redirect has returned inside DllMain
 BOOL WINAPI DllMain(HINSTANCE self,DWORD reason,LPVOID) {
     if(reason==DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(self);
-        // Refuse even on the ordinary Steam pass-through path, before ticket
-        // selection can return without installing the redirect.
-        char reload[8]{};auto n=GetEnvironmentVariableA("COOP_MOD_HOT_RELOAD",reload,sizeof reload);
-        if(n>=sizeof reload||(n&&std::strcmp(reload,"0")&&!redirect::reload::testBuild())){
-            OutputDebugStringA("redirect: hot reload refused in release/ordinary builds");return FALSE;
-        }
         // avrt release installs may be started normally by Steam: leave the game alone
         // unless a launcher ticket or an explicit test environment requests isolation.
         if(!release_redirect_enabled()) return TRUE;
