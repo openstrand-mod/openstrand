@@ -81,6 +81,10 @@ def notes(out, version):
     for pack in sorted(out.glob('openstrand-test-saves-*.zip')):   # tools/build_test_saves.sh, when built
         assets += [pack.name, pack.name + '.sha256']
     notes_file = 'docs/releases/%s.md' % version
+    import release_notes_links
+    notes_path = Path(__file__).resolve().parent.parent / notes_file
+    if notes_path.exists() and release_notes_links.main(['', str(notes_path)]):
+        raise SystemExit('package: %s has relative links, which go nowhere on the GitHub release page' % notes_file)
     command = ('gh release create %s --repo openstrand-mod/openstrand --prerelease --verify-tag \\\n'
                '    --title "OpenStrand %s (alpha)" --notes-file %s \\\n    %s\n'
                % (version, version, notes_file, ' \\\n    '.join('local/release/' + a for a in assets)))

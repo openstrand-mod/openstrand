@@ -9,6 +9,7 @@ test-base: base-status base-status-check base-featuretext base-diag base-objcach
 .PHONY: base-status base-status-check base-featuretext base-diag base-objcache base-common base-testsaves base-findcalls base-discovery base-redirect base-dist base-presence
 base-status:
 	python3 -B tools/test_status.py
+	python3 -B tools/release_notes_links.py
 base-status-check:
 	$(MAKE) status-check
 base-featuretext:
