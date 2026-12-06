@@ -2248,17 +2248,23 @@ in order 15's BT area). The bring itself is new and not yet seen live.
 
 ## A gazer's defeat cause
 
-**Evidence:** Static (DSGazerGameActor::vfunc_28 at `0x2995210`, build 13300582); not yet seen live.
+**Evidence:** Static (DSGazerGameActor::vfunc_28 at `0x2995210`, build 13300582); the cause seen live 2026-12-07 (the
+kill fact set in all three games).
 
 - When a gazer's life (`+0x180`) falls to zero after being above it (the previous life is kept at `+0x2b0`), its update
   sends MsgMissionNpcDefeat and then MsgMissionGameActorNotify with identifier `0x70961472` and Parameter0 = actor
   `+0xcc`, the cause of the last damage (`0x523d4dc0` hematic; the update also compares `0x74fb05ee`, `0x1322187` and
   `0x5414860d`).
 - A mission's script matches the cause: order 15 counts its gazer kill only with the hematic cause after its walk-in fact.
+- When the gazer is removed (DSGazerGameActor::vfunc_30, `0x2996f01`) with its life at zero or below, `0x29a3670` sends the
+  death notify (identifier `0x1b2cbb70`; order 15 then writes todo 02) only when the actor's flags `+0x1b4` have none of
+  `0x8400100` and actor `+0xd0` (the last attacker's id; `0x1fffff` none) equals the local player's id, which the actor
+  manager's vfunc `+0x40` (`0x2f0fe20`) reads from `image+0x7bfcfc8` (0 in every game seen). Live 2026-12-07: with the
+  cause alone the other games set the kill fact but not todo 02; their +0xd0 was still `0x1fffff`.
 - The mod destroys a gazer by writing its life to zero, so the other games' notify carried their own `+0xcc`. The killer's
   game now sends the cause as a small code with the gazer event (2 hematic, 3 to 5 the others, 1 unknown), and the
-  receiving games write it to `+0xcc` before the life (bts.cpp causeCode, nativeDestroyAs). Old mods send 1, which leaves
-  the receiving game's own cause.
+  receiving games write it to `+0xcc`, and their own player's id to `+0xd0`, before the life (bts.cpp causeCode,
+  nativeDestroyAs). Old mods send 1, which leaves the receiving game's own cause and attacker.
 
 ## BTs: the gazer and catcher managers
 

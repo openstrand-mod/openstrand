@@ -176,7 +176,11 @@ std::function<void(uint64_t,uint32_t)> nativeDestroyAs(discovery::Sampler& s){
 #ifdef _WIN32
     return [&s](uint64_t actor,uint32_t cause){
         float life=0;if(!actor||!s.read(actor+0x180,&life,4)||!(life>0))return;
-        if(cause)*reinterpret_cast<volatile uint32_t*>(actor+0xcc)=cause;
+        // The killer is this game's own player (the id the actor manager's vfunc +0x40 reads from image+0x7bfcfc8): the death
+        // notify 0x1b2cbb70 (0x29a3670) is sent only when actor +0xd0 is that id, and a mission counts the kill on it.
+        if(cause){uint32_t self=0;
+            if(s.read(s.base+0x7bfcfc8,&self,4))*reinterpret_cast<volatile uint32_t*>(actor+0xd0)=self;
+            *reinterpret_cast<volatile uint32_t*>(actor+0xcc)=cause;}
         *reinterpret_cast<volatile float*>(actor+0x180)=0.f;
     };
 #else

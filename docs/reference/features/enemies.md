@@ -239,11 +239,12 @@ notices runs it awake and native, every other game's copy has its AI asleep and 
   authority as a hit without a native record and counts as threat; the authority lowers its awake copy's life by that amount and at zero
   uses the game's own destroy (`bts::nativeDestroy`). The existing `group_enemies` gazer-dead events still spread a destroyed gazer by its
   UUID to every game, so a gazer killed on the authority is destroyed in the others. The puppet keeps the life it lost.
-  That event carries the killer's damage cause (hematic or another), written to each game's copy before its life, so
-  the game's own defeat notify carries it and a mission that counts the kill (order 15's hematic kill) counts it in
-  every game (`game_offsets.md`, "A gazer's defeat cause"; not yet seen live).
+  That event carries the killer's damage cause (hematic or another), written to each game's copy with its own player as
+  the killer before its life, so the game's own damage and death notifies carry them and a mission that counts the kill
+  (order 15's hematic kill) counts it in every game (`game_offsets.md`, "A gazer's defeat cause"; the cause seen live
+  2026-12-07, the killer not yet).
 - **Puppets only once asleep.** A copy whose AI cannot be read or put to sleep stays this game's native copy and is
-  asked again every second (the log says why every 10 s); it is never recorded as a puppet while awake.
+  asked again every second (the log says why once, until it sleeps); it is never recorded as a puppet while awake.
 - **Epochs survive forgetting.** A game that stops following a gazer (its porter caught, out of reach) keeps the
   gazer's last epoch, so its next claim is later than the one the other games hold. An authority not heard for 3 s
   loses to any other game's claim, whatever its epoch. Live, without these, re-claims restarted at epoch 1, every

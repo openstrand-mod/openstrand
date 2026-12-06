@@ -83,7 +83,8 @@ private:
 std::function<void(const Catcher&,float percent)> nativeHurt(discovery::Sampler&);
 // Writes the gazer's life to zero; the game's own actor update does the rest (flag, record, the body's reaction).
 std::function<void(uint64_t actor)> nativeDestroy(discovery::Sampler&);
-// The same with the killer's cause written first (0 leaves the game's own), so this game's defeat notify carries it.
+// The same with the killer's cause written first (0 leaves the game's own) and this game's player as the killer (+0xd0), so
+// this game's damage notify carries the cause and its death notify is sent (game_offsets.md, "A gazer's defeat cause").
 std::function<void(uint64_t actor,uint32_t cause)> nativeDestroyAs(discovery::Sampler&);
 // The game's catcher control command (0x2a928c0): 0 brings a catcher to the player, 1 returns it (area cleared).
 std::function<void(uint8_t command)> nativeCatcher(discovery::Sampler&);

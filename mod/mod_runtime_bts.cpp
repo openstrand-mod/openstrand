@@ -74,12 +74,13 @@ namespace mod_runtime {
             return false;}
         if(!w.slept||now>=info.chainAt+1000){
             info.chainAt=now;const auto c=chainOf(*sampler,info.actor,info.entity);
-            if(!c.ok&&!w.slept&&now>=info.noChainAt+10000){info.noChainAt=now;
+            if(!c.ok&&!w.slept&&!info.noChainAt){info.noChainAt=now;   // once until it sleeps
+
                 note((head+" is player "+std::to_string(e->player)+"'s but its AI cannot be read here (entity "+std::to_string(info.entity)+"): not a puppet yet, asked again\n").c_str());}
             if(c.ok){info.ai=c.ai;info.k=c.k;
                 if(w.slept&&c.state==mod::mulegoal::AiRunning){w.slept=false;info.wrapped=false;}   // its AI came back awake by itself (the body was made again): asleep again
                 if(!w.slept&&wbtApi()){wbtNative->sleep(c.ai);w.slept=true;info.wrapped=c.k!=0;   // live 2026-12-02: a gazer's entity lists no knowledge component: its asleep AI alone then
-                    ++w.sleeps;++wbtStat.sleeps;wbtSuppress();
+                    ++w.sleeps;++wbtStat.sleeps;wbtSuppress();info.noChainAt=0;
                     note((head+" is player "+std::to_string(e->player)+"'s (epoch "+std::to_string(e->epoch)+"): asleep, a puppet"+(c.k?" (detection skipped)":"")+"\n").c_str());}}}
         // A puppet only once its AI is asleep (live 2026-12-06: copies recorded as puppets with their AI awake were never placed
         // and wandered on their own): until then it is this game's native copy, asked again every second.
