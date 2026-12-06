@@ -512,7 +512,7 @@ void Core::sendHello(const std::vector<cargo::Record>& rs){
         if((placeOf(r)!=OnPorter&&!stored(placeOf(r)))||!shares(cargo::kind(r))||r.mission)continue;
         if(l==locals_.end()||l->second.dead)continue;
         Held h;h.where=placeName(placeOf(r));h.carrier=storageOf(r);h.tag=l->second.id;h.hash=r.hash;h.life[0]=r.life[0];h.life[1]=r.life[1];
-        if(h.tag.empty()){untagged.push_back({h,r.slot});continue;}
+        if(h.tag.empty()){if(!l->second.world)untagged.push_back({h,r.slot});continue;}
         q.held.push_back(h);p.held.push_back(r.slot);}
     // Every kind but carts and bodies is named now, worn gear and full lockers too: the items without a tag (matched by their
     // item only) fill what the server takes (HelloMax) after the named ones, so a hello is never refused for its length.
@@ -654,6 +654,9 @@ void Core::convergeLocal(uint64_t slot,Local& l){
     if(l.id.empty()){
         if(l.story)return;   // a unit of an order: matchUnit makes it; an arrived copy is never reported
         if(!l.genId.empty())return;   // generated lost cargo: matchGenerated claims it when it is taken; an untouched one is never sent
+#ifndef MUTANT_CASELEDGER_WORLD_ITEM_MADE
+        if(l.world)return;   // world cargo with share_world_cargo off (or not linked): each game keeps its own, now that every kind is shared
+#endif
         // Not a case of the ledger: a shared-kind record set down by this porter becomes `make` on the ground. What he
         // picked up from the game is his own until he sets it down.
         if(!shares(l.kind)||l.mission||l.where!=InWorld||l.announced||menu_==Menu::Open||now_<l.retryAt)return;
@@ -958,6 +961,7 @@ Output Core::tick(const Tick& in){
             l.life[0]=r.life[0];l.life[1]=r.life[1];l.amount=r.amount;l.fresh=!start;l.stillSince=now_;
             l.unit=r.unit;l.type=r.type;l.story=r.mission&&r.unit<64&&r.hash&&missions_.count(r.mission);
             if(cfg_.worldCargo&&worldOn_&&!l.story)l.genId=worldId(r);
+            l.world=!l.story&&!generatedId(r).empty();
             if(l.story)l.flags=orderload::FlagStory|((r.flags2&2)?orderload::FlagResourceA:0)|((r.flags2&(1u<<12))?orderload::FlagResourceB:0);
             if(loc==OnPorter){l.lifeSynced=true;l.heldAt=now_;l.carriedAt=r.position;l.stagedPorter=porter_;}
             auto& ref=locals_.emplace(r.slot,l).first->second;
@@ -966,6 +970,7 @@ Output Core::tick(const Tick& in){
         Local& l=it->second;uint8_t was=l.where;
         l.index=r.index;l.where=loc;l.carrier=r.carrier;l.carrierId=r.carrierId;l.storage=storageOf(r);if(!r.mule.empty()){l.mule=r.mule;l.muleAuthority=r.muleAuthority;}l.kind=cargo::kind(r);l.mission=r.mission;l.item=r.item;l.life[0]=r.life[0];l.life[1]=r.life[1];l.amount=r.amount;
         l.unit=r.unit;l.type=r.type;l.story=r.mission&&r.unit<64&&r.hash&&missions_.count(r.mission);
+        if(!l.story&&!generatedId(r).empty())l.world=true;   // kept when the game unlinks it on pick-up
         if(cfg_.worldCargo&&worldOn_&&!l.story&&l.genId.empty()&&l.id.empty())l.genId=worldId(r);   // named when the generator's history or the MULE's round shows it (the game may unlink it later)
         if(l.story)l.flags=orderload::FlagStory|((r.flags2&2)?orderload::FlagResourceA:0)|((r.flags2&(1u<<12))?orderload::FlagResourceB:0);
         if(dist(l.position,r.position)>cfg_.still){l.position=r.position;l.stillSince=now_;}

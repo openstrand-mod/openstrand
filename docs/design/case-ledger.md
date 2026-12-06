@@ -218,7 +218,7 @@ Mapping a record to its case:
   set, so the split-delivery question is answered by the rule (`deliver` moves the case, the other games remove their
   copies). The order itself stays in the owner's save; handing one in at a terminal of another player's game is the
   [native orders](../../STATUS.md#native-orders) research.
-- **Not kept:** carts (kind 4: the record makes a floating carrier), story cargo outside Shared story (kind 5). Gear he wears is named in `hello` like anything he carries (at most 200 items, named cases first) but never becomes a case until he sets it down. A ledger case moved into private-room storage remains a shelf case; private items are not introduced by storage.
+- **Not kept:** carts (kind 4: the record makes a floating carrier), story cargo outside Shared story (kind 5). Gear he wears is named in `hello` like anything he carries (at most 200 items, named cases first) but never becomes a case until he sets it down. A ledger case moved into private-room storage remains a shelf case; private items are not introduced by storage. Cargo the game placed in the world (a map item's GUID, a lost-cargo generator's record) is never a porter's `make`, even carried and set down again: with `share_world_cargo` it is shared by its world id, without it each game keeps its own.
 - **Cargo the game puts in the world** (placed with the map, generated lost cargo, MULE cargo): Planned, see
   [world-cargo.md](world-cargo.md).
 

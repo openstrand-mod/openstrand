@@ -176,6 +176,7 @@ private:
         int unit=-1; bool story=false, arrived=false; uint8_t type=0, flags=0;   // story: a unit of an order under way in this game
         std::string mule;bool muleAuthority=false,fixPending=false;uint32_t carrierId=0;uint64_t fixRetryAt=0,fixReplaceAt=0;
         std::string genId;                               // w<GUID>, g<generator>.<round> or m<MULE>.<round>: the record is world cargo (named at first sight, kept when the game unlinks it on pick-up)
+        bool world=false;                                // the game placed it in the world (a map item's GUID or a generator's history), whatever share_world_cargo says: never a porter's make
         std::string id;                                  // the case it is ("" when none)
         bool mirror=false, fresh=false, announced=false, putDown=false, dead=false, vetoed=false, delivered=false, lost=false;
         unsigned lifeWrites=0;                           // writes of the ledger's condition into this ground copy since it last equalled it

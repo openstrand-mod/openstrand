@@ -246,6 +246,14 @@ static void rowSetDown(){
     // A record that appears near him (set down from the cargo menu): fresh and near; one that appears far away is not his.
     Game n("me");boot(n);n.add(Crate,7,1,5,0,0);n.add(Other,7,1,60,0,0);
     reqs=n.collect(2000);CHECK(reqs.size()==1&&reqs[0].op==Op::Make&&reqs[0].hash==Crate);
+    // World cargo the game puts near him (a map item's GUID, a generator's record) is not his set-down, whatever its kind and
+    // with share_world_cargo off too: each game keeps its own; the same record without them is made.
+    for(int which=0;which<3;++which){
+        Config off;off.worldCargo=false;Game wc("me",off);boot(wc);auto slot=wc.add(Crate,0,1,5,0,0);
+        if(which==1)wc.rec(slot)->origin=mod::worldcargo::Guid{{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16}};
+        if(which==2){wc.rec(slot)->generator=77;wc.rec(slot)->round=3;}
+        auto got=wc.collect(3000);CHECK(which==0?find(got,Op::Make)!=nullptr:got.empty());
+        if(which){wc.set(slot,2,0,0,0);wc.collect(500);wc.set(slot,1,9,0,0);CHECK(wc.collect(3000).empty());}}   // carried and set down: still the game's own
     // The cargo menu open: nothing is made until it closes.
     Game o2("me");boot(o2);o2.add(Crate,7,1,5,0,0);o2.menu=Menu::Open;CHECK(o2.collect(3000).empty());
     o2.menu=Menu::Closed;CHECK(find(o2.collect(300),Op::Make));
