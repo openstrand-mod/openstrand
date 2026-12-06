@@ -358,13 +358,17 @@ int setupVerb(int argc,wchar_t** argv,const install::Migration& migration){
 }
 // launcher.ini: the [launcher] settings, and a [server-ID] section per group server with the player's choices there.
 std::string readIni(){std::ifstream f(settingsFile,std::ios::binary);return std::string((std::istreambuf_iterator<char>(f)),{});}
+// The file as a read-modify-write caller needs it: an unreadable launcher.ini throws, so nothing is written back from "" (the
+// saved servers and the job queue would be dropped). readIni() is for readers, which fall back to their defaults.
+std::string readIniForChange(){return readSettingsFile(settingsFile);}
 void jobLaunched(const Session& s){
-    auto before=readIni(),after=jobs::launched(before,s,!options.prepareOnly);
-    if(after!=before)atomicWrite(settingsFile,after);
+    try{auto before=readIniForChange(),after=jobs::launched(before,s,!options.prepareOnly);
+        if(after!=before)atomicWrite(settingsFile,after);
+    }catch(const std::exception& e){diagnostic.Line(std::string("job queue not updated: ")+e.what());}
 }
 void writeSettings(){
     std::string name=utf8(player),game=utf8(gameFolder);
-    if(name.find_first_of("\r\n")!=std::string::npos||game.find_first_of("\r\n")!=std::string::npos)return;
+    if(name.find_first_of("\r\n")!=std::string::npos||game.find_first_of("\r\n")!=std::string::npos){diagnostic.Line("settings not saved: the name or the game folder holds a line break");return;}
     std::vector<std::pair<std::string,std::string>> pairs{{"name",name},{"game",game},{"choice",std::to_string(choice)},{"port",std::to_string(port)},{"lan",std::to_string(lan)},{"tailscale",std::to_string(tailscale)},
         {"privacy",std::to_string(privacy)},{"others_drawn",std::to_string(othersDrawn)},{"world",std::to_string(sharedWorld)},{"group_secret",std::to_string(groupSecret)},{"player_id",std::to_string(playerNumber)},{"group_policy",groupPolicy},{"build_received",std::to_string(buildReceived)},{"quick_chat",std::to_string(quickChat)},{"challenge",challenge},{"publish_jobs",std::to_string(publishJobs)},{"port_mapping",std::to_string(portMapping)},{"show_all_settings",std::to_string(showAll)},{"show_advanced",std::to_string(showAdvanced)},{"style_for_all",std::to_string(styleForAll)},{"style_was_set",std::to_string(styleWasSet)}};
     for(auto& kv:pf::hostPairs(hostSet))pairs.push_back(std::move(kv));
@@ -372,7 +376,8 @@ void writeSettings(){
     for(auto& kv:ds::voice::settingsPairs(voiceSettings))pairs.push_back(std::move(kv));
     for(auto& kv:update::settingsPairs(updateSettings))pairs.push_back(std::move(kv));
     for(auto& kv:launcher::groupChoicesPairs(groupChoices))pairs.push_back(std::move(kv));
-    atomicWrite(settingsFile,settingsText(readIni(),pairs));
+    try{atomicWrite(settingsFile,settingsText(readIniForChange(),pairs));}
+    catch(const std::exception& e){diagnostic.Line(std::string("settings not saved: ")+e.what());}
 }
 void saveSettings(){if(!initializing)writeSettings();}
 // A headless report (one line of JSON): to standard output for "-", else to that file.
@@ -519,7 +524,7 @@ bool agreeToServer(Session& s,strand::Policy* rulesOut=nullptr){
     if(me.known&&!me.offerBuilds.empty())chosen.offerBuilds=me.offerBuilds;   // what the server has for him, when he chose there before
     if(me.known&&!me.offerOld.empty())chosen.offerOld=me.offerOld;
     if(!choicesScreen(rules,mine,chosen,L"Join with these choices"))return false;
-    auto j=strand::join(t,send,readIni(),chosen);atomicWrite(settingsFile,j.ini);
+    auto j=strand::join(t,send,readIniForChange(),chosen);atomicWrite(settingsFile,j.ini);
     if(!j.start)throw std::runtime_error(j.message);
     strand::usePolicy(s,j.policy);              // test mode, when the rules he has just seen say so
     if(j.keyed)strand::usePasses(s,j.passes);   // the game signs in with its ticket and says HELLO with its relay token
@@ -685,7 +690,7 @@ void strandView(){
             if(me.known&&!me.offerBuilds.empty())chosen.offerBuilds=me.offerBuilds;
             if(me.known&&!me.offerOld.empty())chosen.offerOld=me.offerOld;
             if(!choicesScreen(rules,me.text(),chosen,L"Save my choices for this server"))return;
-            auto j=strand::join(t,send,readIni(),chosen,false);atomicWrite(settingsFile,j.ini);refresh();note(j.message);
+            auto j=strand::join(t,send,readIniForChange(),chosen,false);atomicWrite(settingsFile,j.ini);refresh();note(j.message);
             if(!j.start)throw std::runtime_error(j.message);}};
     runPopup(pop,L"My strand on this server",860,800,[&](HWND h){
         popupControl(h,Info,L"EDIT",L"",ES_READONLY|ES_MULTILINE|WS_VSCROLL,20,20,804,210);
@@ -1659,7 +1664,7 @@ void selectJob(){
 }
 void jobAction(int id){
     if(id==JRefresh){refreshJobs();return;}
-    if(id==JClear){atomicWrite(settingsFile,jobs::remember(readIni(),{}));showJobQueue();return;}
+    if(id==JClear){atomicWrite(settingsFile,jobs::remember(readIniForChange(),{}));showJobQueue();return;}
     if(id==JImport){jobDetail=jobs::imported(utf8(text(child(JPaste))));jobFromServer=false;showJobDetail();return;}
     if(!jobDetail)throw std::runtime_error("Choose or import a job first.");
     if(id==JCopy){copyText(window,jobDetail->paste);set(JNote,L"DSJ1- string copied.");}
@@ -1668,7 +1673,7 @@ void jobAction(int id){
         connectJobs();auto index=SendMessageW(child(JMode),CB_GETCURSEL,0,0);
         if(index<0||size_t(index)>=jobModes.size())throw std::runtime_error("Choose an allowed mode first.");
         auto q=jobs::queue(*jobDetail,jobRules,jobModes[size_t(index)]);
-        atomicWrite(settingsFile,jobs::remember(readIni(),q));showJobQueue();set(JNote,L"Queued. Close the game, then join or host this group again. The job loads once; it does not start a run.");
+        atomicWrite(settingsFile,jobs::remember(readIniForChange(),q));showJobQueue();set(JNote,L"Queued. Close the game, then join or host this group again. The job loads once; it does not start a run.");
     }
     if(id==JLike||id==JUnlike){
         connectJobs();std::string why;
@@ -2758,8 +2763,9 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         lan=GetPrivateProfileIntW(L"launcher",L"lan",1,settingsFile.c_str());tailscale=GetPrivateProfileIntW(L"launcher",L"tailscale",1,settingsFile.c_str());privacy=GetPrivateProfileIntW(L"launcher",L"privacy",0,settingsFile.c_str());sharedWorld=GetPrivateProfileIntW(L"launcher",L"world",0,settingsFile.c_str())!=0;hostSet=pf::hostSettings(readIni());hostNote=pf::hostNotice(readIni());
         buildReceived=GetPrivateProfileIntW(L"launcher",L"build_received",1,settingsFile.c_str())!=0;   // on unless turned off
         {   // once, on the first start of this version: the new co-op features the settings file had turned off are turned on, and the player is told which
-            auto up=launcher::advice::upgradeDefaults(readIni());
-            if(up.ini!=readIni()){try{atomicWrite(settingsFile,up.ini);}catch(const std::exception& e){diagnostic.Line(std::string("defaults upgrade: ")+e.what());}}
+            launcher::advice::Upgrade up;
+            try{const auto now=readIniForChange();up=launcher::advice::upgradeDefaults(now);if(up.ini!=now)atomicWrite(settingsFile,up.ini);}
+            catch(const std::exception& e){diagnostic.Line(std::string("defaults upgrade: ")+e.what());up=launcher::advice::Upgrade{};}
             if(!up.turnedOn.empty()&&!headless)MessageBoxW(nullptr,wtext(launcher::advice::upgradeNotice(up.turnedOn)).c_str(),L"OpenStrand",MB_OK|MB_ICONINFORMATION);
         }
         quickChat=strand::iniGet(readIni(),"launcher","quick_chat")!="0";   // on unless turned off
@@ -2896,7 +2902,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
                 } else throw std::runtime_error("--group-join needs a group invite (DSG-...) or the server's numeric address.");
                 // The server's rules and this player's choices before the game connects, without a window: the
                 // remembered choices with the flags over them, sent (also with --prepare-only), and a report.
-                auto t=targetOf(s);auto before=readIni();auto j=strand::join(t,strand::transport(t),before,given);
+                auto t=targetOf(s);auto before=readIniForChange();auto j=strand::join(t,strand::transport(t),before,given);
                 if(j.ini!=before)atomicWrite(settingsFile,j.ini);
                 if(!strandReport.empty()){
                     const char* names[]={"ok","old","wrong-key","unreachable","bad"};

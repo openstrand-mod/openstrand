@@ -597,6 +597,17 @@ int main(int argc,char** argv) {
         auto ini=launcher::settingsText("[launcher]\nname=Porter\n",{{"game","D:\\Spiele\\\xc3\x84\\DEATH STRANDING"}});
         check(launcher::strand::iniGet(ini,"launcher","game")=="D:\\Spiele\\\xc3\x84\\DEATH STRANDING","a Unicode game folder round-trips through launcher.ini");
     }
+    {   // launcher.ini read for a change: missing is "", present is its text, unreadable throws (never "": the write would drop every saved server)
+        const auto ini=root/"settings-read"/"launcher.ini";fs::create_directories(ini.parent_path());
+        check(launcher::readSettingsFile(ini).empty(),"a settings file never made reads as empty");
+        {std::ofstream(ini,std::ios::binary)<<"[launcher]\nname=Porter\n[server-a1b2c3d4e5f6a7b8]\noffer_builds=no\n";}
+        check(launcher::readSettingsFile(ini).find("[server-a1b2c3d4e5f6a7b8]")!=std::string::npos,"a settings file reads back whole");
+        std::error_code ec;fs::permissions(ini,fs::perms::none,ec);
+        if(!std::ifstream(ini)){   // not as root: the file is really unreadable
+            bool threw=false;try{launcher::readSettingsFile(ini);}catch(const std::exception&){threw=true;}check(threw,"an unreadable settings file is an error, not an empty one");
+        }
+        fs::permissions(ini,fs::perms::owner_read|fs::perms::owner_write,ec);
+    }
     fs::create_directories(root/"redirect-data/local/Game");std::ofstream(root/"redirect-data/local/Game/save")<<"fake isolated save";
     fs::create_directories(root/"real");std::ofstream(root/"real/save")<<"untouched sentinel";
     launcher::backup(root,root/"backup1");check(fs::exists(root/"backup1/local/Game/save")&&!fs::exists(root/"backup1/mod"),"backup only isolated save trees");

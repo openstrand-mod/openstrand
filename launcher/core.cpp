@@ -322,6 +322,19 @@ std::string settingsText(const std::string& ini,const std::vector<std::pair<std:
     for(auto& v:values)out=strand::iniSet(out,"launcher",v.first,v.second);
     return out;
 }
+std::string readSettingsFile(const std::filesystem::path& path) {
+    std::error_code ec;
+    if(!std::filesystem::exists(path,ec)&&!ec)return {};
+    std::ifstream f(path,std::ios::binary);
+#ifndef MUTANT_SETTINGS_UNREADABLE
+    if(!f)throw std::runtime_error("The settings file cannot be read: "+path.filename().string());
+    std::string text((std::istreambuf_iterator<char>(f)),{});
+    if(f.bad())throw std::runtime_error("The settings file cannot be read: "+path.filename().string());
+    return text;
+#else
+    return std::string((std::istreambuf_iterator<char>(f)),{});
+#endif
+}
 void atomicWrite(const std::filesystem::path& path,const std::string& bytes) {
     safeAncestors(path);
     std::filesystem::create_directories(path.parent_path());

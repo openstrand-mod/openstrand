@@ -142,6 +142,10 @@ std::string config(const Session&);
 // launcher.ini with the [launcher] settings set to `values`, every other section (the choices kept per server,
 // strand.h) as it was.
 std::string settingsText(const std::string& ini,const std::vector<std::pair<std::string,std::string>>& values);
+// launcher.ini for a change: "" when the file was never made, its text otherwise. A file that exists but cannot be
+// read (another program holds it, a transient error) throws: a caller that writes back what it read would otherwise
+// drop every saved server and the job queue.
+std::string readSettingsFile(const std::filesystem::path&);
 void atomicWrite(const std::filesystem::path&,const std::string&);
 void writeConfig(const std::filesystem::path& data,const Session&);
 std::string ticket(const release_startup::Values&,const std::string& target,uint64_t now);
