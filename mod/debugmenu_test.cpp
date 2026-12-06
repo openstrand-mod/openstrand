@@ -5,6 +5,7 @@
 #include "spawners.h"
 #include "spawnreg.h"
 #include <cmath>
+#include <cstring>
 #include <cstdio>
 #include <map>
 using namespace mod;using namespace mod::debugmenu;
@@ -228,7 +229,27 @@ void panelChecks(){
         CHECK(join::liftedOff(asked,{100,200,69.3})&&join::liftedOff(asked,{101,201,53}));
         CHECK(!join::liftedOff(asked,{100,200,52})&&!join::liftedOff(asked,{100,200,40})&&!join::liftedOff(asked,{104,200,60}));}
 }
+// The mod's dialogue is put up without pausing the game (dialog::show): the page opens with PauseGame 0, after the record
+// is in the dialogue, and the opened fact is set; nothing is called when the menu resource has no page.
+static void showChecks(){
+    std::map<uint64_t,uint64_t> mem;std::vector<std::string> calls;uint64_t page=0,paused=9;
+    dialog::Game g;
+    g.read=[&](uint64_t at,void* out,size_t n){auto i=mem.find(at);if(i==mem.end()||n!=8)return false;std::memcpy(out,&i->second,8);return true;};
+    g.write=[&](uint64_t at,const void* p,size_t n){uint64_t v=0;std::memcpy(&v,p,n);mem[at]=v;calls.push_back("write "+std::to_string(at)+"="+std::to_string(v));};
+    g.copyRecord=[&](uint64_t at,const void* r){calls.push_back("copy "+std::to_string(at)+(r?"":" null"));};
+    g.resource=[&](uint64_t hub){calls.push_back("resource "+std::to_string(hub));return uint64_t(5000);};
+    g.openPage=[&](uint64_t hub,uint64_t d,uint64_t p,uint8_t pause){page=p;paused=pause;calls.push_back("open "+std::to_string(hub)+" "+std::to_string(d));};
+    g.factContext=[&]{return uint64_t(77);};
+    g.setFact=[&](uint64_t f,uint8_t on,uint64_t ctx){calls.push_back("fact "+std::to_string(f)+" "+std::to_string(on)+" "+std::to_string(ctx));};
+    mem[5000+dialog::PageDialog]=0x600;mem[5000+dialog::FactOpened]=0x700;
+    const uint8_t record[0x48]{};dialog::show(g,100,2000,record);
+    CHECK(paused==0&&page==0x600);
+    const std::vector<std::string> want={"write 2032=1","write 2136=0","copy 2048","resource 100","open 100 2000","fact 1792 1 77"};
+    CHECK(calls==want);
+    calls.clear();mem.erase(5000+dialog::PageDialog);paused=9;dialog::show(g,100,2000,record);CHECK(paused==9&&calls.size()==4);
+}
 int main(){
+    showChecks();
     CHECK(dialog::setting(1)==0&&dialog::setting(2)==3&&dialog::setting(3)==4&&dialog::setting(0)==0xff&&dialog::setting(4)==0xff);
     CHECK(dialog::rowOf(1,1)==0&&dialog::rowOf(1,4)==dialog::Dismissed&&dialog::rowOf(2,2)==0&&dialog::rowOf(2,3)==1&&dialog::rowOf(2,4)==dialog::Dismissed);
     CHECK(dialog::rowOf(3,2)==0&&dialog::rowOf(3,3)==1&&dialog::rowOf(3,4)==2&&dialog::rowOf(3,1)==dialog::Dismissed&&dialog::rowOf(3,9)==dialog::Dismissed);

@@ -8121,10 +8121,14 @@ Text* body, callback*)`; the mod builds the same record so it can set the labels
 
 Strings: `0x191caa0` makes the empty one, `0x191ca20` one from UTF-16, `0x191caf0` assigns, `0x191cad0` releases. Build: empty
 strings at the four string fields, `0x30e7c10(dlg, record, setting)`, then replace labels and body, set the callback, and
-`0x30f3540(dlg, record)` shows it (it copies the record), then release the four. Replacing only the labels of setting 4
+`0x30f3540(dlg, record)` shows it (it copies the record), then release the four. `0x30f3540` opens the page with
+`0x300d700(hub, dlg, page, 1)`, and the fourth argument pauses the game (live 2026-12-07: `time_scale` 0 while the
+server page was up), so the mod does its direct branch itself with 0 (`dialog::show`): `dlg+0x20` = 1 (u16), `+0x88` = 0,
+`0x30dcaa0(dlg+0x30, record)`, then `0x300d700` with the page at `+0x218` of `0x3006410(hub)` and the opened fact at its
+`+0x3c8` set by `0x2992f30(fact, 1, 0x1b0a700())`. Replacing only the labels of setting 4
 keeps the types, so the three rows answer 2, 3 and 4; Esc answers 4. `dlg+0x20` is non-zero while it is up, `dlg+0x78`
 counts those waiting. `*(image+0x57965f8)` (the menu layers) is null in the world; when set, its `+0xb0` then `+0x10` is the
-open page. The world is not paused. After an answer the next dialogue takes input about two seconds later.
+open page. Opened that way the world is not paused (it was through `0x30f3540` until 2026-12-07). After an answer the next dialogue takes input about two seconds later.
 
 ## Saving and loading on request
 
