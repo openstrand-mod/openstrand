@@ -38,6 +38,13 @@ int main(int argc,char** argv){
             check(s.find("\"position_c8\":null")==std::string::npos,"selection oracle: fast path finds the player without a configured slot");check(s.find("\"coherent\":true")!=std::string::npos,"selection oracle: coherent");
             for(auto bad:{std::array<int64_t,4>{2,0,2,0},{2,1,3,0},{2,1,2,1},{-1,1,2,0},{64,1,2,0}}){Fake g;selection(g,int32_t(bad[0]),int32_t(bad[1]),int32_t(bad[2]),uint64_t(bad[3]));auto n=g.sampler();n.scan(PinnedHash,PinnedHash);check(n.sample(1,{}).find("\"position_c8\":null")!=std::string::npos,"selection oracle: slow path or bad index is not followed");}
             Fake h;selection(h,0,1,2,0);auto q=h.sampler();q.scan(PinnedHash,PinnedHash);check(q.sample(1,{}).find("\"position_c8\":null")!=std::string::npos,"selection oracle: the index selects the slot");});
+        run("cargo",[]{Fake f;auto m=f.sampler();m.scan(PinnedHash,PinnedHash);
+            // The carrier component is at entity+0x54d0, never at Player+0x54d0 (the Player record is 0x6a0 bytes long).
+            f.put<uint64_t>(0x6000+0x54d0,f.base+0x8000);f.put<uint64_t>(0x8000+0x50,f.base+0x8800);f.put<uint32_t>(0x8800+0xc8,0xcafe);
+            f.put<uint64_t>(0x5000+0x54d0,f.base+0x9000);f.put<uint64_t>(0x9000+0x50,f.base+0x9800);f.put<uint32_t>(0x9800+0xc8,0xbad);
+            Options o;o.roots["player"]=0x3800;auto s=m.sample(1,o);
+            check(s.find("\"address\":\"0x1088c8\"")!=std::string::npos,"cargo oracle: the id is read through the entity's carrier");
+            check(s.find("\"address\":\"0x1098c8\"")==std::string::npos,"cargo oracle: nothing is read through the Player record");});
         run("log_cap",[]{Budget b{100};check(b.append(90)&&!b.append(11)&&b.bytes==90,"log cap oracle");});
         run("rate_cap",[]{Budget b{100};check(b.sample(0)&&!b.sample(1)&&b.sample(50000)&&!b.sample(49999),"rate cap oracle");});
         run("kill",[]{auto dir=std::filesystem::temp_directory_path()/"discovery-test-stop";std::filesystem::create_directory(dir);check(stopRequested(dir),"kill switch oracle");std::filesystem::remove(dir);check(!stopRequested(dir),"absent kill switch oracle");});

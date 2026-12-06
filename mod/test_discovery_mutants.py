@@ -26,6 +26,7 @@ mutants = [
  ('chain', 'coherent&=pointer(add(player,0x70))==entity', 'coherent&=true'),
  ('selection', 'mode==1&&kind==2&&other==0&&index>=0&&index<64', 'index>=0&&index<64'),
  ('selection', '0x48+8*uint64_t(index)', '0x48'),
+ ('cargo', 'if(entity)cargo=follow(add(entity,0x54d0))', 'if(player)cargo=follow(add(player,0x54d0))'),
 ]
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)

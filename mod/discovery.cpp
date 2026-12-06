@@ -182,7 +182,7 @@ std::string Sampler::sample(uint64_t us,const Options& options) const {
         if(item.second==0xb0)field("angular_vtable_slot",vtable,0xd8,8);
     }
     uint64_t cargo=0,record=0;
-    try{if(player)cargo=follow(add(player,0x54d0));if(cargo)record=follow(add(cargo,0x50));}catch(const std::exception&){}
+    try{if(entity)cargo=follow(add(entity,0x54d0));if(cargo)record=follow(add(cargo,0x50));}catch(const std::exception&){}
     emit("cargo_owner_candidate",cargo,0x58);field("cargo_id_candidate",record,0xc8,4);
     auto anim=roots["animation"];field("animation_records_slot",anim,0x58,8);
     uint64_t records=0;try{if(anim)records=follow(add(anim,0x58));}catch(const std::exception&){}
