@@ -1933,7 +1933,7 @@ test: mulepool-test
 
 # The held whale's mover clamp (whaleclamp.h): the clamp, the table, the site checks, the thunk.
 WHALECLAMP_SRC = whaleclamp_test.cpp whaleclamp.cpp discovery.cpp
-WHALECLAMP_MUTANTS = WHALECLAMP_LOOKUP WHALECLAMP_MATH WHALECLAMP_BYTES
+WHALECLAMP_MUTANTS = WHALECLAMP_LOOKUP WHALECLAMP_MATH WHALECLAMP_BYTES WHALECLAMP_PARTIAL
 build/whaleclamp-test: $(WHALECLAMP_SRC) whaleclamp.h discovery.h | build
 	$(CXX) $(FLAGS) $(WHALECLAMP_SRC) -o $@
 whaleclamp-test: build/whaleclamp-test

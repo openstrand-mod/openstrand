@@ -28,7 +28,24 @@ int main(){try{
      const uint8_t w[3]={0x48,0x8b,0xf1};for(int i=0;i<3;++i)mem[B+0x2a50f38+uint64_t(i)]=w[i];
      mod::discovery::Sampler s{[&](uint64_t a,void* p,size_t n){for(size_t i=0;i<n;++i){auto it=mem.find(a+i);if(it==mem.end())return false;static_cast<uint8_t*>(p)[i]=it->second;}return true;},B};
      CHECK(verify(s).empty());mem[B+Pad+5]=0x90;CHECK(verify(s).find("padding")!=std::string::npos);mem[B+Pad+5]=0xcc;
-     mem[B+Site+6]=0xe8;CHECK(verify(s).find("mover call")!=std::string::npos);}
+     mem[B+Site+6]=0xe8;CHECK(verify(s).find("mover call")!=std::string::npos);mem[B+Site+6]=SiteBytes[6];
+     // install through a fake code space: two writes; one that fails undoes the one before it (nothing stays patched,
+     // installed() is false), and uninstall() puts every byte back.
+     struct FakeCode final:Code {
+         std::map<uint64_t,uint8_t>& m;int failAt=-1,writes=0;uint8_t page[4096]{};
+         explicit FakeCode(std::map<uint64_t,uint8_t>& mm):m(mm){}
+         void read(uint64_t at,void* out,size_t n) override {for(size_t i=0;i<n;++i)static_cast<uint8_t*>(out)[i]=m.at(at+i);}
+         void write(uint64_t at,const void* bytes,size_t n) override {
+             if(writes++==failAt)throw std::runtime_error("code cannot be written");
+             for(size_t i=0;i<n;++i)m[at+i]=static_cast<const uint8_t*>(bytes)[i];}
+         uint8_t* thunks() override {return page;}};
+     const auto before=mem;
+     for(int k=0;k<2;++k){FakeCode code(mem);code.failAt=k;bool threw=false;
+         try{install(s,code);}catch(const std::exception&){threw=true;}
+         CHECK(threw&&!installed());CHECK(mem==before);}
+     FakeCode code(mem);install(s,code);CHECK(installed()&&code.writes==2&&mem!=before);
+     CHECK(mem[B+Pad]==0x49&&mem[B+Site]==0xe8&&mem[B+Site+8]==0x90);
+     uninstall();CHECK(!installed()&&mem==before);}
     // The thunk: saves rax, rdx, r8, r9, aligns, passes rsi and the saved rdx, calls, restores, then the original three.
     {auto t=thunk(0x1122334455667788ull,0);
      const uint8_t head[]={0x50,0x52,0x41,0x50,0x41,0x51,0x48,0x83,0xec,0x28,0x48,0x89,0xf1,0x48,0x8b,0x54,0x24,0x38,0x48,0xb8};
