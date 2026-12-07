@@ -10,9 +10,8 @@
 #include <cstring>
 #include <map>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"census oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 namespace {
 struct Mem {
     std::map<uint64_t,std::vector<uint8_t>> at;

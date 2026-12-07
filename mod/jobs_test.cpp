@@ -20,9 +20,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <random>
+#include "../common/test_support.h"
 using namespace mod::jobs;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"jobs oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 
 // A straight line east along x (presence axes: x, z on the ground, y up), 0 to 300 m.
 static std::string line300(){mod::route::Route r;r.name="Line";r.points={{0,10,0},{100,10,0},{200,10,0},{300,10,0}};return mod::route::encode(r);}

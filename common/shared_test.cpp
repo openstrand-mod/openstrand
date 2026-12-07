@@ -12,6 +12,7 @@
 #include <fstream>
 #include <iostream>
 #include <thread>
+#include "test_support.h"
 #ifndef _WIN32
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -19,8 +20,6 @@
 #include <unistd.h>
 #endif
 namespace http=common::http;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::cerr<<__FILE__<<":"<<__LINE__<<": "<<#x<<"\n";++failures;}}while(0)
 namespace {
 std::string read(const std::filesystem::path& p){std::ifstream f(p,std::ios::binary);return {(std::istreambuf_iterator<char>(f)),{}};}
 bool present(const std::filesystem::path& p){std::error_code ec;return std::filesystem::exists(p,ec);}

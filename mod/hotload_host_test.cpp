@@ -11,10 +11,9 @@
 #include <filesystem>
 #include <string>
 #include <vector>
+#include "../common/test_support.h"
 namespace fs=std::filesystem;
 using namespace mod::hotload;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"hotload host oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 namespace {
 alignas(64) uint8_t code[256];          // "game code" the module patches
 uint8_t pristine[256];

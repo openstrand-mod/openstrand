@@ -6,9 +6,8 @@
 // handed out; a deposit expires, a world keeps them in its file, and the owner's removal of a player takes his away.
 #include "world.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace world;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"lockers oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static unsigned counter=0;
 using json::Value;
 // Two facilities of the game (construction id, place id) and a time.

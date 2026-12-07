@@ -3,9 +3,8 @@
 #include <cmath>
 #include <limits>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::puppet;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"puppet oracle: %s\n",#x);++failures;}}while(0)
 struct Scene {
     Anchor anchor;mod::Pose actor;uint64_t resource=0x2000,created=0x3000;
     unsigned resources=0,creates=0,places=0,removes=0;bool alter=false,wrongReadback=false;

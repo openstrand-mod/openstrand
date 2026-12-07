@@ -8,11 +8,10 @@
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include "../common/test_support.h"
 namespace bc=ds::broadcast;
 namespace controls=mod::controls;
 namespace {
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"gestures group oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 unsigned bi(const char* n){for(unsigned i=0;i<controls::BoolCount;++i)if(controls::BoolNames[i]&&!std::strcmp(n,controls::BoolNames[i]))return i;return controls::BoolCount;}
 unsigned fi(const char* n){for(unsigned i=0;i<controls::FloatCount;++i)if(controls::FloatNames[i]&&!std::strcmp(n,controls::FloatNames[i]))return i;return controls::FloatCount;}
 const unsigned On=bi("Is_InGameGesture"),Rewind=bi("Action_Rewind"),Long=bi("Action_Rewind_Long");

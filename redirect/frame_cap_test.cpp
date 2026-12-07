@@ -1,8 +1,7 @@
 #include "frame_cap.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace redirect::frame_cap;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"frame cap oracle: %s\n",#x);++failures;}}while(0)
 int main(){
     uint32_t fps=7;
     CHECK(parse(nullptr,fps)&&fps==0);CHECK(parse(L"",fps)&&fps==0);CHECK(parse(L"0",fps)&&fps==0);

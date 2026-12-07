@@ -22,14 +22,13 @@
 #include <random>
 #include <stdexcept>
 #include <thread>
+#include "../common/test_support.h"
 using namespace mod::enemypose;
 std::atomic<long> heapCalls{0};std::atomic<bool> heapCounting{false};
 void* operator new(std::size_t n){if(heapCounting.load(std::memory_order_relaxed))++heapCalls;if(void* p=std::malloc(n?n:1))return p;throw std::bad_alloc();}
 void operator delete(void* p) noexcept{std::free(p);}
 void operator delete(void* p,std::size_t) noexcept{std::free(p);}
 namespace {
-int failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"enemypose oracle line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
 constexpr double Pi=3.14159265358979323846;
 template<class F> bool throws(F f){try{f();}catch(const std::invalid_argument&){return true;}return false;}
 Quat axisAngle(double ax,double ay,double az,double deg){

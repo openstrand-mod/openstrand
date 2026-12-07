@@ -5,9 +5,8 @@
 #include <cstring>
 #include <mutex>
 #include <thread>
+#include "../common/test_support.h"
 using namespace mod::mapicons;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"map icons oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static const char* Doc=R"({"format":1,"on":true,"players":[{"id":"7","name":"Ann","x":12.5,"y":-3,"z":4,"yaw":1,"area":200},{"id":"8","name":"Bob","x":1,"y":2,"z":3}]})";
 template<class F> bool soon(F f){for(int i=0;i<2000;++i){if(f())return true;std::this_thread::sleep_for(std::chrono::milliseconds(1));}return f();}
 static std::vector<Icon> onBoard(const Board& b){Board::Picture p;b.read(p);return std::vector<Icon>(p.icons.begin(),p.icons.begin()+p.count);}

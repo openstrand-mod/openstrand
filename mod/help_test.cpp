@@ -1,9 +1,8 @@
 #include "help.h"
 #include <cstdio>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::help;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"help oracle: %s\n",#x);++failures;}}while(0)
 struct Hud {
     unsigned shows=0,hides=0;bool there=true;std::u16string title,text;Place at;std::vector<std::string> log;
     Api api(){Api a;a.show=[this](const std::u16string& t,const std::u16string& b,const Place& p){if(!there)return false;++shows;title=t;text=b;at=p;return true;};

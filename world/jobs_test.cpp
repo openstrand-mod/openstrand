@@ -5,13 +5,13 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace world;
 namespace j=mod::jobs;
 namespace rt=mod::route;
 namespace id=world::identity;
 using json::Value;
-static unsigned failures=0,counter=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"jobs oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
+static unsigned counter=0;
 static constexpr int64_t Now=1800000000000;
 static Value object(std::initializer_list<std::pair<std::string,Value>> fields){auto o=Value::object();for(const auto& f:fields)o.set(f.first,f.second);return o;}
 static Value events(){return Value::array();}

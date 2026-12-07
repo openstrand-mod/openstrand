@@ -7,11 +7,10 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include "../common/test_support.h"
 using namespace mod::worldmules;
 namespace au=mod::authority;namespace ts=mod::trapsteer;namespace bc=ds::broadcast;namespace en=mod::enemies;
 namespace {
-int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"worldmules oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 std::array<uint8_t,16> uuidOf(uint64_t n){std::array<uint8_t,16> u{};for(size_t i=0;i<16;++i)u[i]=uint8_t((n*0x9e3779b97f4a7c15ULL>>(i%8*8))^(i*37+n));return u;}
 en::Mule muleAt(uint64_t n,double x,double y,double z=0,uint32_t lod=2){en::Mule m;m.address=0x10000+n*0x1000;m.id=uint32_t(n);m.uuid=uuidOf(n);m.state=1;m.lod=lod;m.position={x,y,z};return m;}
 

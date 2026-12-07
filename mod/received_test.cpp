@@ -4,10 +4,9 @@
 #include <map>
 #include <set>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::received;
 namespace own=mod::own_strand;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"received oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 // Sparse fake process memory, as in own_strand_test: blocks at fixed addresses, a read must fall inside one block.
 struct Memory {
     std::map<uint64_t,std::vector<unsigned char>> blocks;

@@ -6,11 +6,10 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include "../common/test_support.h"
 using namespace mod::worldlab;
 namespace rp=mod::recprobe;
 namespace discovery=mod::discovery;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"worldlab oracle line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
 static bool has(const std::string& s,const std::string& t){return s.find(t)!=std::string::npos;}
 
 struct Memory {

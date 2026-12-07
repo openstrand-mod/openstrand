@@ -8,8 +8,7 @@
 #include "trapsteer.h"
 #include "worldmules.h"
 #include <cstdio>
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"enemy key oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
+#include "../common/test_support.h"
 int main(){
     using mod::enemykey::Uuid;
     Uuid a{},b{},zero{},c{};

@@ -6,10 +6,9 @@
 #include <chrono>
 #include <cstdio>
 #include <thread>
+#include "../common/test_support.h"
 using namespace mod::caseledger;
 using Clock=std::chrono::steady_clock;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"casecourier: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static const char* Feed3000=R"({"format":1,"version":"v1","full":false,"on":true,"wait_ms":3000,"cases":[],"removed":[]})";
 static void sleepMs(int ms){std::this_thread::sleep_for(std::chrono::milliseconds(ms));}
 static bool until(const std::function<bool()>& f,int ms){for(int i=0;i<ms;++i){if(f())return true;sleepMs(1);}return f();}

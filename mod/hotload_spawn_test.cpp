@@ -16,11 +16,10 @@
 #include <set>
 #include <string>
 #include <vector>
+#include "../common/test_support.h"
 namespace fs=std::filesystem;
 using namespace mod::hotload;
 namespace sr=mod::spawnreg;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"hotload spawn oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 namespace {
 alignas(64) uint8_t code[256];
 uint8_t pristine[256];

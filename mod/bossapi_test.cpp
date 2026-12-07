@@ -7,10 +7,9 @@
 #include <cstring>
 #include <map>
 #include <set>
+#include "../common/test_support.h"
 using namespace mod::bossapi;
 namespace {
-int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"bossapi oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 // The game as the Director sees it through the executor.
 struct Game {
     std::array<uint32_t,Kinds> pool{};std::array<bool,Kinds> loading{},ready{};std::set<uint32_t> fights,entities;std::map<uint32_t,Kind> kinds;

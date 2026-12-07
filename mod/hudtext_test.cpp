@@ -6,9 +6,8 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include "../common/test_support.h"
 using namespace mod::hudtext;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"hudtext oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 namespace {
 struct Rig {
     std::vector<std::string> calls;std::map<uint64_t,std::u16string> text;std::map<uint64_t,bool> shownNow;std::map<uint64_t,Item> items;

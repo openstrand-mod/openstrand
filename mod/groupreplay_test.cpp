@@ -2,9 +2,8 @@
 // kind and key and never hands a player his own. Who is started where, what is said, and the shared boss life.
 #include "groupreplay.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod::groupreplay;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"groupreplay oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 namespace {
 constexpr int64_t Whale=20130,Higgs=25130;
 struct Player {

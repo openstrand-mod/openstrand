@@ -2,9 +2,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include "../common/test_support.h"
 using namespace mod::roads;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"road oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 // Sparse game memory: 4 KiB pages made on first write, anything else unreadable.
 struct Memory {
     std::map<uint64_t,std::array<uint8_t,4096>> pages;

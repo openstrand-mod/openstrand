@@ -9,10 +9,9 @@
 #include <optional>
 #include <random>
 #include <set>
+#include "../common/test_support.h"
 using namespace mod::enemyposes;
 using mod::enemies::Mule;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"enemy position oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 static Mule mule(uint8_t n,double x,double y,uint32_t lod=2,uint32_t state=1,uint32_t flags=0){
     Mule m;m.address=0x1000+0x10*uint64_t(n);m.uuid[0]=n;m.uuid[9]=n;m.state=state;m.flags=flags;m.lod=lod;m.position={x,y,50};m.rotation=upright(0.5);return m;}
 static uint64_t keyOf(uint8_t n){return mod::enemies::key(mule(n,0,0).uuid);}

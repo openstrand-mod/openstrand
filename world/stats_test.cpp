@@ -1,9 +1,8 @@
 #include "front.h"
 #include "api.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace world;using json::Value;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"stats oracle line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
 static unsigned sequence=0;
 struct Server {
     World w;Front f;int64_t now=1800000000;std::string a,b,session;

@@ -2,9 +2,9 @@
 // builder, owner-only changes, caps, and the saved document.
 #include "world.h"
 #include <cstdio>
+#define TEST_LABEL "world"
+#include "../common/test_support.h"
 using namespace world;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"world oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 static std::string tokenOf(const Reply& r){return json::parse(r.body).get("session").get("token").string();}
 int main(){
     // JSON: 64-bit integers survive, order is kept, bad input throws.

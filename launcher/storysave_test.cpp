@@ -10,12 +10,11 @@
 #include <chrono>
 #include <ctime>
 #include <map>
+#include "../common/test_support.h"
 namespace fs=std::filesystem;
 using namespace launcher;
 namespace wire=world::storysave;
 namespace id=world::identity;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"story client oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 #define VEC(v) std::string(v,sizeof(v)-1)
 static std::string readText(const fs::path& p){std::ifstream f(p,std::ios::binary);return std::string((std::istreambuf_iterator<char>(f)),{});}
 static void write(const fs::path& p,const std::string& s){std::ofstream f(p,std::ios::binary|std::ios::trunc);f.write(s.data(),std::streamsize(s.size()));}

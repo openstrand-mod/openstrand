@@ -2,10 +2,9 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include "../common/test_support.h"
 using namespace mod::orders;
 
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"order oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 static Order order(uint64_t id,uint16_t state,uint8_t result=1,uint8_t detail=2){Order o;o.id=id;o.state=state;o.result=result;o.detail=detail;return o;}
 
 // A fake image: the mission system with static order records, their resources (a delivery order with two delivery

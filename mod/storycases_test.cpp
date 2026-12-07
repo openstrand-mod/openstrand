@@ -4,10 +4,9 @@
 #include <algorithm>
 #include <cstdio>
 #include <cmath>
+#include "../common/test_support.h"
 using namespace mod;
 using namespace mod::storycases;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"storycases oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 constexpr uint64_t M=10;
 static View view(unsigned count=3){View v;v.orders={{M,orders::Progress,2,0}};v.porter=Place{1,2,3};
     for(unsigned i=0;i<count;++i){orders::Unit u;u.mission=M;u.unit=uint8_t(i);u.state=orders::NotDelivered;v.units.push_back(u);}return v;}

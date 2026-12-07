@@ -1,9 +1,8 @@
 #include "notice.h"
 #include <cstdio>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::notice;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"notice oracle: %s\n",#x);++failures;}}while(0)
 struct Hud {std::vector<std::u16string> shown;std::vector<uint8_t> icons;bool there=true;std::vector<std::string> log;
     Api api(){Api a;a.show=[this](const std::u16string& t,uint8_t icon){if(!there)return false;shown.push_back(t);icons.push_back(icon);return true;};return a;}
     Notifier make(){return Notifier(api(),[this](const std::string& r){log.push_back(r);});}};

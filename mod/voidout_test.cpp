@@ -2,9 +2,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include "../common/test_support.h"
 using namespace mod::voidout;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"voidout oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 static Crater crater(uint32_t id,double x){Crater k;k.id=id;k.position={x,200,10};k.radius=40;k.area=3;k.yaw=1.5f;return k;}
 static Table table(uint32_t counter,std::vector<Crater> v){Table t;t.readable=true;t.counter=counter;t.craters=std::move(v);return t;}
 static void nativeWrites(){

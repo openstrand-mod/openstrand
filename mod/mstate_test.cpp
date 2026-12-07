@@ -5,11 +5,10 @@
 #include <cmath>
 #include <cstdio>
 #include <set>
+#include "../common/test_support.h"
 using namespace mod::mstate;
 namespace sr=mod::spawnreg;
 namespace {
-int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"mstate oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 std::map<std::string,std::string> words(const std::string& line,const char* prefix="MSTATE"){
     std::map<std::string,std::string> m;auto p=parseLine(line,prefix);if(!p)return m;for(auto& [k,v]:*p)m[k]=v;return m;}
 // Every key of the row, in the row's order, once each.

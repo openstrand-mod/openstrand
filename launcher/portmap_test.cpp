@@ -6,9 +6,8 @@
 #include <cstdio>
 #include <cstring>
 #include <set>
+#include "../common/test_support.h"
 using namespace launcher::portmap;
-static int failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"portmap oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 
 static const uint32_t Gateway=0xC0A80101,Me=0xC0A80114,Other=0xC0A8014D,PublicIp=0x5DB8D822;   // 192.168.1.1, .20, .77, 93.184.216.34
 static const std::string Search1="urn:schemas-upnp-org:device:InternetGatewayDevice:1";

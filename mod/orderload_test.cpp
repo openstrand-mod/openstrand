@@ -2,9 +2,8 @@
 // veto's entry patch to the veto's own function with the game's bytes after it; anything else refused.
 #include "orderload.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod::orderload;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"orderload oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static std::array<uint8_t,16> patched(uint64_t to){
     auto b=CreatorBytes;b[0]=0x48;b[1]=0xb8;for(int i=0;i<8;++i)b[2+i]=uint8_t(to>>(8*i));b[10]=0xff;b[11]=0xe0;b[12]=0x90;return b;}
 int main(){

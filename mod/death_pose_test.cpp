@@ -3,10 +3,9 @@
 #include <cmath>
 #include <cstdio>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::deathpose;
 using mod::others::Plan;using mod::others::Shown;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"death_pose oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 namespace {
 Shown makePlayer(uint64_t id,std::array<double,3> pos,bool down,bool visible=true,uint8_t vehicle=0){
     Shown v;v.id=id;v.connected=visible;v.visible=visible;v.render.visible=visible;

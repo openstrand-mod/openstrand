@@ -5,9 +5,8 @@
 #include <cmath>
 #include <cstdio>
 #include <map>
+#include "../common/test_support.h"
 using namespace mod::livebuild;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"livebuild oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static void kinds(){
     CHECK(netType('l',"")==26&&netType('c',"")==16&&netType('n',"")==19&&netType('p',"")==7&&netType('z',"")==23);
     CHECK(netType('b',"30")==32&&netType('b',"")==35&&netType('j',"")==45&&netType('g',"")==42);

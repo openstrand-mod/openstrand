@@ -14,10 +14,9 @@
 #include <cstdio>
 #include <random>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::authority;
 namespace {
-int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"authority oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 constexpr uint64_t Key=0x8000000123401ull;
 struct Pose {uint64_t from=0,key=0;};
 struct World {

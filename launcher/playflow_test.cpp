@@ -9,6 +9,7 @@
 #include <fstream>
 #include <random>
 #include <unistd.h>
+#include "../common/test_support.h"
 namespace fs=std::filesystem;
 namespace pf=launcher::playflow;
 namespace pt=launcher::playthroughs;
@@ -17,8 +18,6 @@ namespace ss=launcher::storysave;
 namespace strand=launcher::strand;
 namespace wire=world::storysave;
 namespace id=world::identity;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"playflow oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 #define VEC(v) std::string(v,sizeof(v)-1)
 static void put(const fs::path& p,const std::string& b){fs::create_directories(p.parent_path());std::ofstream f(p,std::ios::binary|std::ios::trunc);f.write(b.data(),std::streamsize(b.size()));}
 static std::string pct(const std::string& s){std::string o;char b[4];for(unsigned char c:s){if(isalnum(c)||c=='-'||c=='.'||c==':')o+=char(c);else{std::snprintf(b,sizeof b,"%%%02X",c);o+=b;}}return o;}

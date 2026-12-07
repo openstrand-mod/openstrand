@@ -6,9 +6,8 @@
 #include <deque>
 #include <map>
 #include <random>
+#include "../common/test_support.h"
 using namespace mod::carry;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"carry oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 namespace {
 constexpr uint64_t Image=0x140000000;
 // A porter's memory: entity -> carrier component -> carrier -> slots -> stacks -> records in the manager's array.

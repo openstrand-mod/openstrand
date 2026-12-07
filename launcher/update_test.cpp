@@ -5,9 +5,8 @@
 #include "../dist/sha256.h"
 #include <cstdio>
 #include <map>
+#include "../common/test_support.h"
 using namespace launcher::update;
-static int failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"update oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 
 static const std::string Down="https://github.com/openstrand-mod/openstrand/releases/download/";
 static std::string sha(const std::string& bytes){char h[65];sha256_hex(bytes.data(),bytes.size(),h);return h;}

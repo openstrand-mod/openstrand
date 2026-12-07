@@ -7,9 +7,9 @@
 #include <map>
 #include <stdexcept>
 #include <limits>
+#include "../common/test_support.h"
 using namespace mod::muleat;
 namespace sp=mod::spawners;
-#define CHECK(x) do {if(!(x))throw std::runtime_error(std::string(#x)+" at "+std::to_string(__LINE__));}while(0)
 struct Fake {
     static constexpr uint64_t B=0x140000000,M=0x100000,UA=0x110000,R=0x120000,C=0x121000,D=0x122000;
     std::map<uint64_t,std::array<uint8_t,4096>> pages;
@@ -34,7 +34,7 @@ struct Fake {
     uint64_t kept(uint32_t name){for(uint32_t i=0;i<64;++i){if(get<uint32_t>(keptData+12*i)&&get<uint32_t>(keptData+12*i+4)==name)
         return keptRecords+KeptStride*get<uint32_t>(keptData+12*i+8);}return 0;}
     uint64_t remember(uint32_t id,const Vec3& at,uint32_t life,uint32_t flags){
-        auto r=kept(savedName(id));if(!r){uint32_t bucket=0;while(get<uint32_t>(keptData+12*bucket))++bucket;CHECK(bucket<64);
+        auto r=kept(savedName(id));if(!r){uint32_t bucket=0;while(get<uint32_t>(keptData+12*bucket))++bucket;REQUIRE(bucket<64);
             r=keptRecords+KeptStride*keptNext;put(keptData+12*bucket,uint32_t(0x80000000|bucket));put(keptData+12*bucket+4,savedName(id));
             put(keptData+12*bucket+8,keptNext++);put(muleManager+KeptCount,int32_t(keptNext));put(muleManager+KeptMap+8,get<int32_t>(muleManager+KeptMap+8)+1);}
         put(r,at);put(r+0x44,life);put(r+0x48,flags);put(r+0x50,int32_t(-1));put(r+0x8c,id);return r;
@@ -86,14 +86,14 @@ struct Fake {
         a.release=[this](uint32_t id){++releases;if(noRelease)return true;auto it=live.find(id);if(it==live.end())return false;
             remember(id,get<Vec3>(it->second+0x28),get<uint32_t>(it->second+0xea0),get<uint32_t>(it->second+0xea4));
             put(it->second+sp::ActorLive,uint8_t(0));live.erase(it);return true;};
-        a.eraseKept=[this](uint64_t map,uint32_t bucket){CHECK(map==muleManager+KeptMap);++erases;put(keptData+bucket*12,uint32_t(0));put(map+8,get<int32_t>(map+8)-1);};
+        a.eraseKept=[this](uint64_t map,uint32_t bucket){REQUIRE(map==muleManager+KeptMap);++erases;put(keptData+bucket*12,uint32_t(0));put(map+8,get<int32_t>(map+8)-1);};
         a.releaseKeptTimer=[this](uint64_t system,uint64_t field){++timerReleases;const auto slot=get<int32_t>(field);put(get<uint64_t>(system+0x10)+uint64_t(slot)*16+4,uint32_t(-1));};
         a.destroy=[this](uint64_t){++destroys;};a.poke=[this](uint64_t p,const void* from,size_t n){write(p,from,n);};a.ground=groundFn;return a;
     }
     std::function<std::optional<double>(double,double,double)> groundFn;
     bool spawn(){auto s=sampler();return mod::muleat::spawn(s,req,g,api(),state,log());}
     void tick(){auto s=sampler();mod::muleat::tick(s,g,api(),state,log());}
-    void complete(){CHECK(spawn());tick();tick();}
+    void complete(){REQUIRE(spawn());tick();tick();}
     bool release(){auto s=sampler();return mod::muleat::release(s,g,api(),state,log());}
     bool drop(){auto s=sampler();return mod::muleat::drop(s,g,api(),state,log());}
 };
@@ -102,99 +102,99 @@ int main(){try{
     // Both knockout and death previously restored the first occupant's position/flags through Setup.name.
     for(const auto life:{4u,3u}){Fake f;f.complete();auto old=f.state.batches[0].actors[0];const Vec3 corpse{1221.5,294.7,30};
         f.put(old.actor+0x28,corpse);f.put(old.actor+0xea0,life);f.put(old.actor+0xea4,uint32_t(0x4e0000));
-        const auto record=f.kept(Fake::savedName(old.id));CHECK(record);
-        CHECK(f.release()&&!f.kept(Fake::savedName(old.id))&&f.get<uint8_t>(record+0x94)==1);
-        CHECK(f.drop());f.req.at={1200,295,30};f.complete();auto fresh=f.state.batches[0].actors[0];
-        CHECK(fresh.id==old.id&&fresh.locator!=old.locator&&f.get<uint32_t>(fresh.actor+0xea0)==1);
-        CHECK(f.get<uint32_t>(fresh.actor+0xea4)==0&&f.get<Vec3>(fresh.actor+0x28)==f.req.at);}
+        const auto record=f.kept(Fake::savedName(old.id));REQUIRE(record);
+        REQUIRE(f.release()&&!f.kept(Fake::savedName(old.id))&&f.get<uint8_t>(record+0x94)==1);
+        REQUIRE(f.drop());f.req.at={1200,295,30};f.complete();auto fresh=f.state.batches[0].actors[0];
+        REQUIRE(fresh.id==old.id&&fresh.locator!=old.locator&&f.get<uint32_t>(fresh.actor+0xea0)==1);
+        REQUIRE(f.get<uint32_t>(fresh.actor+0xea4)==0&&f.get<Vec3>(fresh.actor+0x28)==f.req.at);}
     // Retained entries made before this code was loaded are removed before init too; neighbours stay byte-identical.
     {Fake f;auto old=f.remember(8192,{1221.5,294.7,30},3,0x4e0000);auto neighbour=f.remember(8193,{5,6,7},4,0x100000);
         const auto before=f.get<std::array<uint8_t,KeptStride>>(neighbour);f.complete();
-        auto fresh=f.state.batches[0].actors[0];CHECK(fresh.id==8192&&f.get<uint32_t>(fresh.actor+0xea0)==1&&f.get<Vec3>(fresh.actor+0x28)==f.req.at);
-        CHECK((f.get<uint8_t>(old+0x94)==1&&f.get<std::array<uint8_t,KeptStride>>(neighbour)==before));}
+        auto fresh=f.state.batches[0].actors[0];REQUIRE(fresh.id==8192&&f.get<uint32_t>(fresh.actor+0xea0)==1&&f.get<Vec3>(fresh.actor+0x28)==f.req.at);
+        REQUIRE((f.get<uint8_t>(old+0x94)==1&&f.get<std::array<uint8_t,KeptStride>>(neighbour)==before));}
     // Changed code, a recycled slot's different owner, and malformed tables keep the previous behaviour without writes.
     for(int which=0;which<3;++which){Fake f;auto old=f.remember(8192,{1221.5,294.7,30},4,0x4e0000);
         if(which==0)f.put(Fake::B+keptPins()[0].rva,uint8_t(0));
         if(which==1)f.put(old+0x8c,uint32_t(8193));
         if(which==2)f.put(f.muleManager+KeptMap+8,int32_t(65));
         const auto before=f.get<std::array<uint8_t,KeptStride>>(old);auto s=f.sampler();
-        CHECK(!forgetKept(s,Fake::savedName(8192),8192,f.api(),f.log()));CHECK((f.erases==0&&f.get<std::array<uint8_t,KeptStride>>(old)==before));
-        CHECK(f.logged.find("retained-state reset refused")!=std::string::npos);}
+        REQUIRE(!forgetKept(s,Fake::savedName(8192),8192,f.api(),f.log()));REQUIRE((f.erases==0&&f.get<std::array<uint8_t,KeptStride>>(old)==before));
+        REQUIRE(f.logged.find("retained-state reset refused")!=std::string::npos);}
     {Fake f;const Vec3 corpse{1221.5,294.7,30};f.remember(8192,corpse,4,0x4e0000);
-        f.put(Fake::B+keptPins()[0].rva,uint8_t(0));f.complete();CHECK(f.inserts==1&&f.state.failure.empty());
-        const auto fresh=f.state.batches[0].actors[0];CHECK(f.get<uint32_t>(fresh.actor+0xea0)==4&&f.get<Vec3>(fresh.actor+0x28)==corpse);
-        CHECK(f.release()&&f.erases==0);}
+        f.put(Fake::B+keptPins()[0].rva,uint8_t(0));f.complete();REQUIRE(f.inserts==1&&f.state.failure.empty());
+        const auto fresh=f.state.batches[0].actors[0];REQUIRE(f.get<uint32_t>(fresh.actor+0xea0)==4&&f.get<Vec3>(fresh.actor+0x28)==corpse);
+        REQUIRE(f.release()&&f.erases==0);}
     // A dead entry's own timer is removed with it; a timer belonging to another name is never touched.
     for(bool mismatch:{false,true}){Fake f;auto old=f.remember(8192,{1,2,3},3,0);auto sys=f.alloc(),entries=f.alloc();
         f.put(Fake::B+DeadTimerSlot,sys);f.put(sys+8,int32_t(1));f.put(sys+0x10,entries);f.put(entries+4,Fake::savedName(mismatch?8193:8192));f.put(old+0x50,int32_t(0));
-        auto s=f.sampler();CHECK(forgetKept(s,Fake::savedName(8192),8192,f.api(),f.log())==!mismatch);
-        CHECK(f.timerReleases==unsigned(!mismatch)&&f.erases==unsigned(!mismatch));if(!mismatch)CHECK(f.get<int32_t>(old+0x50)==-1&&f.get<uint32_t>(entries+4)==UINT32_MAX);}
-    CHECK(parse("muleat demens 37 1 2 3 weapon=0x50 s","s")->request.count==37);
-    for(auto bad:{"muleat mule 0 1 2 3 s","muleat mule -1 1 2 3 s","muleat mule 8193 1 2 3 s","muleat mule 1 nan 2 3 s","muleat mule 1 1 2 3 weapon=256 s","muleat mule 1 1 2 3 old","muleat soldier 1 1 2 3 s"})CHECK(!parse(bad,"s"));
-    {Fake f;f.req.count=17;f.complete();CHECK(f.state.completed==17&&f.state.failure.empty());CHECK(f.inserts==17&&f.state.batches.size()==1&&f.state.batches[0].actors.size()==17);CHECK(f.logged.find("no patrol/camp supplied")!=std::string::npos);
-        auto s=f.sampler();census(s,f.state,f.log());CHECK(f.logged.find("owned 17")!=std::string::npos);CHECK(f.release()&&f.live.empty());CHECK(f.drop()&&f.us.empty());}
+        auto s=f.sampler();REQUIRE(forgetKept(s,Fake::savedName(8192),8192,f.api(),f.log())==!mismatch);
+        REQUIRE(f.timerReleases==unsigned(!mismatch)&&f.erases==unsigned(!mismatch));if(!mismatch)REQUIRE(f.get<int32_t>(old+0x50)==-1&&f.get<uint32_t>(entries+4)==UINT32_MAX);}
+    REQUIRE(parse("muleat demens 37 1 2 3 weapon=0x50 s","s")->request.count==37);
+    for(auto bad:{"muleat mule 0 1 2 3 s","muleat mule -1 1 2 3 s","muleat mule 8193 1 2 3 s","muleat mule 1 nan 2 3 s","muleat mule 1 1 2 3 weapon=256 s","muleat mule 1 1 2 3 old","muleat soldier 1 1 2 3 s"})REQUIRE(!parse(bad,"s"));
+    {Fake f;f.req.count=17;f.complete();REQUIRE(f.state.completed==17&&f.state.failure.empty());REQUIRE(f.inserts==17&&f.state.batches.size()==1&&f.state.batches[0].actors.size()==17);REQUIRE(f.logged.find("no patrol/camp supplied")!=std::string::npos);
+        auto s=f.sampler();census(s,f.state,f.log());REQUIRE(f.logged.find("owned 17")!=std::string::npos);REQUIRE(f.release()&&f.live.empty());REQUIRE(f.drop()&&f.us.empty());}
     // Each MULE on the ground under its own point (a slope here), not at the asked height.
-    {Fake f;f.req.count=4;f.req.at={100,200,30};f.groundFn=[](double x,double y,double){return std::optional<double>(50+0.5*x-0.25*y);};f.complete();CHECK(f.inserts==4);
-     for(const auto& o:f.state.batches[0].actors){const auto p=f.get<Vec3>(o.actor+0x28);CHECK(std::abs(p[2]-(50+0.5*p[0]-0.25*p[1]))<1e-9&&p[2]!=30);}}
+    {Fake f;f.req.count=4;f.req.at={100,200,30};f.groundFn=[](double x,double y,double){return std::optional<double>(50+0.5*x-0.25*y);};f.complete();REQUIRE(f.inserts==4);
+     for(const auto& o:f.state.batches[0].actors){const auto p=f.get<Vec3>(o.actor+0x28);REQUIRE(std::abs(p[2]-(50+0.5*p[0]-0.25*p[1]))<1e-9&&p[2]!=30);}}
     // No cargo theft: the group's own resource takes MuleType 2; the stream's resource keeps its own.
-    {Fake f;f.req.steal=false;f.complete();CHECK(f.inserts==1&&f.get<uint32_t>(f.state.batches[0].resource+0x58)==2&&f.get<uint32_t>(Fake::R+0x58)==0);}
-    {Fake f;f.req.kind=Kind::Demens;f.complete();CHECK(f.inserts==1&&f.opened==Kind::Demens);auto o=f.state.batches[0].actors[0];CHECK(f.get<uint32_t>(o.locator+0x7c)==o.id&&f.get<uint8_t>(o.locator+0x78)==1);}
-    {Fake f;f.complete();f.req.count=3;f.complete();CHECK(f.inserts==4&&f.state.batches.size()==2);}
+    {Fake f;f.req.steal=false;f.complete();REQUIRE(f.inserts==1&&f.get<uint32_t>(f.state.batches[0].resource+0x58)==2&&f.get<uint32_t>(Fake::R+0x58)==0);}
+    {Fake f;f.req.kind=Kind::Demens;f.complete();REQUIRE(f.inserts==1&&f.opened==Kind::Demens);auto o=f.state.batches[0].actors[0];REQUIRE(f.get<uint32_t>(o.locator+0x7c)==o.id&&f.get<uint8_t>(o.locator+0x78)==1);}
+    {Fake f;f.complete();f.req.count=3;f.complete();REQUIRE(f.inserts==4&&f.state.batches.size()==2);}
     // Friendly MULEs: no stream; cloned from the world's own MuleType 1 unit (not one of the mod's clones); dropped cleanly.
     {Fake f;f.put(Fake::R+0x58,uint32_t(1));f.put(Fake::R+8,Uuid{{0x42}});const uint64_t u=f.alloc();f.object(u,0x4c0d9b0,true);f.put(u+sp::UnitResource,Fake::R);f.put(u+sp::UnitPool,uint32_t(0));f.us.push_back(u);f.list();
-     f.req.kind=Kind::Friendly;f.req.count=2;f.complete();CHECK(f.opens==0&&f.inserts==2&&f.state.failure.empty());
-     f.req.count=1;f.complete();CHECK(f.inserts==3&&f.state.failure.empty());   // the first clone (MuleType 1, an "openstra" UUID as the native clone's) must not make it ambiguous
-     CHECK(f.release()&&f.drop());
+     f.req.kind=Kind::Friendly;f.req.count=2;f.complete();REQUIRE(f.opens==0&&f.inserts==2&&f.state.failure.empty());
+     f.req.count=1;f.complete();REQUIRE(f.inserts==3&&f.state.failure.empty());   // the first clone (MuleType 1, an "openstra" UUID as the native clone's) must not make it ambiguous
+     REQUIRE(f.release()&&f.drop());
      // live sk5: the drop keeps friendly pools listed (a game object still points at their actors); a world change forgets them.
-     CHECK(f.state.parked.size()==2&&f.unlists==0&&f.us.size()==3&&f.logged.find("kept listed")!=std::string::npos);
-     CHECK(f.logged.find("friendly_mule_game_actor")!=std::string::npos&&f.logged.find("queued friendly count 2 Location ds/entities/npc/mule/demens")==std::string::npos);
-     f.g.loaded=false;f.tick();CHECK(f.state.parked.empty()&&f.unlists==0);}
-    {Fake f;f.req.kind=Kind::Friendly;CHECK(f.spawn());f.tick();CHECK(f.state.failure.find("no friendly MULE unit")!=std::string::npos&&!f.opens);}   // not in this region
-    {Fake f;f.g.lab=false;auto s=f.sampler();Command c;c.verb=Verb::At;c.request=f.req;command(s,c,f.g,f.api(),f.state,f.log());CHECK(!f.opens);CHECK(f.spawn());} // typed API has no lab gate
-    for(int i=0;i<3;++i){Fake f;if(i==0)f.g.thread=false;if(i==1)f.g.loaded=false;if(i==2)f.g.play=false;CHECK(!f.spawn()&&!f.opens);}
-    {Fake f;f.req.at[0]=std::numeric_limits<double>::quiet_NaN();CHECK(!f.spawn()&&!f.opens);}
-    {Fake f;f.put(Fake::B+pins()[0].rva,uint8_t(0));CHECK(!f.spawn()&&!f.opens);}
-    {Fake f;CHECK(f.spawn());auto ref=f.state.streams[0].ref;auto e=f.get<uint64_t>(f.get<uint64_t>(ref));f.put(e+0x10,Uuid{{1}});f.tick();CHECK(!f.inserts&&f.us.empty());}
-    {Fake f;CHECK(f.spawn());f.object(Fake::R,0x5511000);f.tick();f.tick();CHECK(!f.inserts&&f.us.empty());}
-    {Fake f;CHECK(f.spawn());f.tick();f.put(Fake::R+0x70,uint64_t(0));f.tick();CHECK(!f.inserts&&f.state.batches.empty());}
-    {Fake f;CHECK(f.spawn());f.tick();auto u=f.alloc();f.object(u,0x4c0d9b0);f.put(u+sp::UnitFirst,uint32_t(0));f.put(u+sp::UnitPool,uint32_t(8192));f.us.push_back(u);f.list();f.tick();CHECK(!f.inserts&&f.state.batches.empty());}
-    {Fake f;f.badPointers=true;f.complete();CHECK(f.state.batches[0].actors.size()==1);CHECK(f.logged.find("new actor setup pointers invalid")!=std::string::npos);CHECK(f.get<uint8_t>(f.live.begin()->second+sp::ActorNoLod)==1);}
-    {Fake f;f.throws=true;f.complete();CHECK(f.inserts==1&&f.state.batches[0].actors.size()==1);CHECK(f.release());}
-    {Fake f;f.complete();auto& o=f.state.batches[0].actors[0];o.actor+=0x100;CHECK(!f.release()&&!f.releases);}
-    {Fake f;f.complete();f.noRelease=true;CHECK(!f.release()&&f.state.batches[0].actors.size()==1);}
-    {Fake f;f.complete();CHECK(!f.drop()&&!f.destroys&&!f.unlists);}
-    {Fake f;f.complete();f.g.loaded=false;f.tick();CHECK(f.state.batches.empty()&&f.state.retired.size()==1&&!f.releases&&!f.destroys);f.g.loaded=true;CHECK(f.release()&&!f.releases);}
-    {Fake f;f.put(uint64_t(0x1d0000)+mod::arenaload::StreamDown,uint8_t(1));CHECK(!f.spawn()&&!f.opens);}
-    {Fake f;CHECK(f.spawn());f.tick();f.put(Fake::D+8,Uuid{{1}});f.tick();CHECK(!f.inserts);}
-    {Fake f;f.complete();auto o=f.state.batches[0].actors[0];f.put(o.actor+sp::ActorLive,uint8_t(0));f.live.clear();CHECK(f.release()&&!f.releases&&f.state.batches[0].actors.empty());}
-    {Fake f;f.complete();f.g.loaded=false;f.tick();f.us.clear();f.list();f.live.clear();f.g.loaded=true;CHECK(f.drop()&&!f.releases&&f.state.retired.empty());}
+     REQUIRE(f.state.parked.size()==2&&f.unlists==0&&f.us.size()==3&&f.logged.find("kept listed")!=std::string::npos);
+     REQUIRE(f.logged.find("friendly_mule_game_actor")!=std::string::npos&&f.logged.find("queued friendly count 2 Location ds/entities/npc/mule/demens")==std::string::npos);
+     f.g.loaded=false;f.tick();REQUIRE(f.state.parked.empty()&&f.unlists==0);}
+    {Fake f;f.req.kind=Kind::Friendly;REQUIRE(f.spawn());f.tick();REQUIRE(f.state.failure.find("no friendly MULE unit")!=std::string::npos&&!f.opens);}   // not in this region
+    {Fake f;f.g.lab=false;auto s=f.sampler();Command c;c.verb=Verb::At;c.request=f.req;command(s,c,f.g,f.api(),f.state,f.log());REQUIRE(!f.opens);REQUIRE(f.spawn());} // typed API has no lab gate
+    for(int i=0;i<3;++i){Fake f;if(i==0)f.g.thread=false;if(i==1)f.g.loaded=false;if(i==2)f.g.play=false;REQUIRE(!f.spawn()&&!f.opens);}
+    {Fake f;f.req.at[0]=std::numeric_limits<double>::quiet_NaN();REQUIRE(!f.spawn()&&!f.opens);}
+    {Fake f;f.put(Fake::B+pins()[0].rva,uint8_t(0));REQUIRE(!f.spawn()&&!f.opens);}
+    {Fake f;REQUIRE(f.spawn());auto ref=f.state.streams[0].ref;auto e=f.get<uint64_t>(f.get<uint64_t>(ref));f.put(e+0x10,Uuid{{1}});f.tick();REQUIRE(!f.inserts&&f.us.empty());}
+    {Fake f;REQUIRE(f.spawn());f.object(Fake::R,0x5511000);f.tick();f.tick();REQUIRE(!f.inserts&&f.us.empty());}
+    {Fake f;REQUIRE(f.spawn());f.tick();f.put(Fake::R+0x70,uint64_t(0));f.tick();REQUIRE(!f.inserts&&f.state.batches.empty());}
+    {Fake f;REQUIRE(f.spawn());f.tick();auto u=f.alloc();f.object(u,0x4c0d9b0);f.put(u+sp::UnitFirst,uint32_t(0));f.put(u+sp::UnitPool,uint32_t(8192));f.us.push_back(u);f.list();f.tick();REQUIRE(!f.inserts&&f.state.batches.empty());}
+    {Fake f;f.badPointers=true;f.complete();REQUIRE(f.state.batches[0].actors.size()==1);REQUIRE(f.logged.find("new actor setup pointers invalid")!=std::string::npos);REQUIRE(f.get<uint8_t>(f.live.begin()->second+sp::ActorNoLod)==1);}
+    {Fake f;f.throws=true;f.complete();REQUIRE(f.inserts==1&&f.state.batches[0].actors.size()==1);REQUIRE(f.release());}
+    {Fake f;f.complete();auto& o=f.state.batches[0].actors[0];o.actor+=0x100;REQUIRE(!f.release()&&!f.releases);}
+    {Fake f;f.complete();f.noRelease=true;REQUIRE(!f.release()&&f.state.batches[0].actors.size()==1);}
+    {Fake f;f.complete();REQUIRE(!f.drop()&&!f.destroys&&!f.unlists);}
+    {Fake f;f.complete();f.g.loaded=false;f.tick();REQUIRE(f.state.batches.empty()&&f.state.retired.size()==1&&!f.releases&&!f.destroys);f.g.loaded=true;REQUIRE(f.release()&&!f.releases);}
+    {Fake f;f.put(uint64_t(0x1d0000)+mod::arenaload::StreamDown,uint8_t(1));REQUIRE(!f.spawn()&&!f.opens);}
+    {Fake f;REQUIRE(f.spawn());f.tick();f.put(Fake::D+8,Uuid{{1}});f.tick();REQUIRE(!f.inserts);}
+    {Fake f;f.complete();auto o=f.state.batches[0].actors[0];f.put(o.actor+sp::ActorLive,uint8_t(0));f.live.clear();REQUIRE(f.release()&&!f.releases&&f.state.batches[0].actors.empty());}
+    {Fake f;f.complete();f.g.loaded=false;f.tick();f.us.clear();f.list();f.live.clear();f.g.loaded=true;REQUIRE(f.drop()&&!f.releases&&f.state.retired.empty());}
     // Live sk1 crash: a locator whose OriginalUUID (+0x88) is not its ObjectUUID is never used, and a release of an actor
     // whose locator lost it is refused before the game's release.
-    {Fake f;f.noOriginal=true;f.complete();CHECK(!f.inserts&&f.state.failure.find("OriginalUUID")!=std::string::npos&&f.destroys==1);}
-    {Fake f;f.req.count=2;f.complete();auto o=f.state.batches[0].actors[1];f.put(o.locator+0x88,Uuid{});CHECK(!f.release()&&f.releases==0);}
+    {Fake f;f.noOriginal=true;f.complete();REQUIRE(!f.inserts&&f.state.failure.find("OriginalUUID")!=std::string::npos&&f.destroys==1);}
+    {Fake f;f.req.count=2;f.complete();auto o=f.state.batches[0].actors[1];f.put(o.locator+0x88,Uuid{});REQUIRE(!f.release()&&f.releases==0);}
     // Live big1: every MULE body takes 2 of the weapon system's 288 slots; bodies come BodyStep at a time while the pool
     // keeps SlotReserve free, and a request with no room for one body is refused with the reason.
-    {Fake f;f.req.count=20;f.complete();CHECK(f.inserts==20&&f.cap(0)==BodyStep);
-     f.bodies(0,2);f.tick();CHECK(f.cap(0)==2+BodyStep);
-     f.slots(SlotReserve+3);f.bodies(0,4);f.tick();CHECK(f.cap(0)==5);              // one more body fits
-     f.slots(SlotReserve);f.bodies(0,5);f.tick();CHECK(f.cap(0)==5&&f.logged.find("bodies held")!=std::string::npos);
-     f.slots(WeaponSlotCount);f.tick();CHECK(f.cap(0)==5+BodyStep);}
-    {Fake f;f.slots(SlotReserve+1);CHECK(!f.spawn()&&!f.opens&&f.state.failure.find("slot pool")!=std::string::npos);}
+    {Fake f;f.req.count=20;f.complete();REQUIRE(f.inserts==20&&f.cap(0)==BodyStep);
+     f.bodies(0,2);f.tick();REQUIRE(f.cap(0)==2+BodyStep);
+     f.slots(SlotReserve+3);f.bodies(0,4);f.tick();REQUIRE(f.cap(0)==5);              // one more body fits
+     f.slots(SlotReserve);f.bodies(0,5);f.tick();REQUIRE(f.cap(0)==5&&f.logged.find("bodies held")!=std::string::npos);
+     f.slots(WeaponSlotCount);f.tick();REQUIRE(f.cap(0)==5+BodyStep);}
+    {Fake f;f.slots(SlotReserve+1);REQUIRE(!f.spawn()&&!f.opens&&f.state.failure.find("slot pool")!=std::string::npos);}
     // One round per game tick shares the budget between pools: 3 bodies fit, the first pool takes BodyStep, the second the rest.
-    {Fake f;f.req.count=5;f.complete();f.complete();CHECK(f.state.batches.size()==2);
-     f.slots(SlotReserve+6);auto s=f.sampler();slotRound(s);f.tick();slotRoundEnd();CHECK(f.cap(0)==BodyStep&&f.cap(1)==1);
-     f.slots(SlotReserve+6);CHECK(bodiesThatFit(s)==3);}
+    {Fake f;f.req.count=5;f.complete();f.complete();REQUIRE(f.state.batches.size()==2);
+     f.slots(SlotReserve+6);auto s=f.sampler();slotRound(s);f.tick();slotRoundEnd();REQUIRE(f.cap(0)==BodyStep&&f.cap(1)==1);
+     f.slots(SlotReserve+6);REQUIRE(bodiesThatFit(s)==3);}
     // With the overflow pool installed the 288 no longer bound bodies (BodyStep a call still), nor refuse requests.
-    {setOverflow(true);Fake f;f.slots(SlotReserve+1);f.req.count=10;f.complete();CHECK(f.inserts==10&&f.cap(0)==BodyStep);
-     f.bodies(0,2);f.slots(0);f.tick();CHECK(f.cap(0)==2+BodyStep);
-     auto s=f.sampler();CHECK(bodiesThatFit(s)>=1000000u);slotRound(s);CHECK(bodiesThatFit(s)>=1000000u);slotRoundEnd();setOverflow(false);}
+    {setOverflow(true);Fake f;f.slots(SlotReserve+1);f.req.count=10;f.complete();REQUIRE(f.inserts==10&&f.cap(0)==BodyStep);
+     f.bodies(0,2);f.slots(0);f.tick();REQUIRE(f.cap(0)==2+BodyStep);
+     auto s=f.sampler();REQUIRE(bodiesThatFit(s)>=1000000u);slotRound(s);REQUIRE(bodiesThatFit(s)>=1000000u);slotRoundEnd();setOverflow(false);}
     // Live ov3: every MULE-family actor takes one of the MULE manager's 256 pool entries; a request beyond the room is
     // refused (before streaming, and again before the first insertion), with the reason.
-    {Fake f;auto s=f.sampler();CHECK(poolRoom(s).free==256&&poolRoom(s).count==256&&poolRoom(s,SmallPool).count==160);
-     f.used(240);CHECK(poolRoom(s).free==16&&actorsThatFit(s)==8);
-     f.req.count=9;CHECK(!f.spawn()&&!f.opens&&f.state.failure.find("actor pool")!=std::string::npos);
-     f.req.count=8;CHECK(f.spawn());f.used(250);f.tick();f.tick();CHECK(!f.inserts&&f.state.failure.find("actor pool")!=std::string::npos);}
-    {Fake f;auto s=f.sampler();CHECK(registryRoom(s).used==-1);const auto reg=f.alloc(0x6000);f.put(Fake::B+ObjectRegistrySlot,reg);f.put(reg+RegistryCount,int32_t(1234));
-     CHECK(registryRoom(s).used==1234&&registryRoom(s).capacity==3000);census(s,f.state,f.log());CHECK(f.logged.find("object registry 1234 of 3000")!=std::string::npos);}
+    {Fake f;auto s=f.sampler();REQUIRE(poolRoom(s).free==256&&poolRoom(s).count==256&&poolRoom(s,SmallPool).count==160);
+     f.used(240);REQUIRE(poolRoom(s).free==16&&actorsThatFit(s)==8);
+     f.req.count=9;REQUIRE(!f.spawn()&&!f.opens&&f.state.failure.find("actor pool")!=std::string::npos);
+     f.req.count=8;REQUIRE(f.spawn());f.used(250);f.tick();f.tick();REQUIRE(!f.inserts&&f.state.failure.find("actor pool")!=std::string::npos);}
+    {Fake f;auto s=f.sampler();REQUIRE(registryRoom(s).used==-1);const auto reg=f.alloc(0x6000);f.put(Fake::B+ObjectRegistrySlot,reg);f.put(reg+RegistryCount,int32_t(1234));
+     REQUIRE(registryRoom(s).used==1234&&registryRoom(s).capacity==3000);census(s,f.state,f.log());REQUIRE(f.logged.find("object registry 1234 of 3000")!=std::string::npos);}
     std::cout<<"muleat fake: passed (streaming, derived classes, 17 actors, ownership, world change, guards)\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}}

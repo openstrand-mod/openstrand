@@ -2,9 +2,8 @@
 // connected, and a receiver that gives at most one a second and PerMinute a minute whatever arrives.
 #include "likes.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod::likes;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"likes oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 int main(){
     auto e=encode(1,7);CHECK(e.type==WireType&&decode(e)&&*decode(e)==1);
     auto bad=e;bad.item=0;CHECK(!decode(bad));bad=e;bad.item=MaxPerEvent+1;CHECK(!decode(bad));

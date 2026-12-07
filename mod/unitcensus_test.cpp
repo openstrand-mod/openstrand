@@ -6,8 +6,8 @@
 #include <iostream>
 #include <map>
 #include <stdexcept>
+#include "../common/test_support.h"
 using namespace mod::unitcensus;
-#define CHECK(x) do{if(!(x))throw std::runtime_error(std::string(#x)+" line "+std::to_string(__LINE__));}while(0)
 struct World {
     static constexpr uint64_t B=0x140000000;
     std::map<uint64_t,unsigned char> bytes;
@@ -65,18 +65,18 @@ static std::string all(const std::vector<std::string>& v){std::string o;for(auto
 int main(){
     try{
         // Parsing: the stamp last, each option once, bounded numbers.
-        CHECK(parse("unitcensus run42","run42")&&!parse("unitcensus","run42")&&!parse("unitcensus run41","run42")&&!parse("unitcensus run42",""));
+        REQUIRE(parse("unitcensus run42","run42")&&!parse("unitcensus","run42")&&!parse("unitcensus run41","run42")&&!parse("unitcensus run42",""));
         {auto c=parse("unitcensus json noloc lines=5 muletype=2 Demens run42","run42");
-            CHECK(c&&c->json&&!c->locations&&c->lines==5&&c->muleType==2&&c->match=="demens");}
-        CHECK(!parse("unitcensus lines=0 run42","run42")&&!parse("unitcensus lines=99999 run42","run42")&&!parse("unitcensus lines=x run42","run42"));
-        CHECK(!parse("unitcensus muletype=5 run42","run42")&&!parse("unitcensus catcher=9 run42","run42")&&!parse("unitcensus a b run42","run42"));
-        CHECK(!parse("unitcensus json json run42","run42")&&parse("unitcensus catcher=4 run42","run42")->catcherType==4);
+            REQUIRE(c&&c->json&&!c->locations&&c->lines==5&&c->muleType==2&&c->match=="demens");}
+        REQUIRE(!parse("unitcensus lines=0 run42","run42")&&!parse("unitcensus lines=99999 run42","run42")&&!parse("unitcensus lines=x run42","run42"));
+        REQUIRE(!parse("unitcensus muletype=5 run42","run42")&&!parse("unitcensus catcher=9 run42","run42")&&!parse("unitcensus a b run42","run42"));
+        REQUIRE(!parse("unitcensus json json run42","run42")&&parse("unitcensus catcher=4 run42","run42")->catcherType==4);
         // Gate: lab, game thread, settled world.
-        CHECK(!refusal({false,true,true}).empty()&&!refusal({true,false,true}).empty()&&!refusal({true,true,false}).empty()&&refusal({true,true,true}).empty());
+        REQUIRE(!refusal({false,true,true}).empty()&&!refusal({true,false,true}).empty()&&!refusal({true,true,false}).empty()&&refusal({true,true,true}).empty());
         {   // No actor manager, or an absurd unit count: refused, nothing listed.
-            World w;w.put(World::B+mod::game::GameActorManager::Slot,uint64_t(0));auto c=census(w);CHECK(!c.known);CHECK(all(text(c,{})).find("UNITCENSUS refused: no actor manager")!=std::string::npos);
+            World w;w.put(World::B+mod::game::GameActorManager::Slot,uint64_t(0));auto c=census(w);REQUIRE(!c.known);REQUIRE(all(text(c,{})).find("UNITCENSUS refused: no actor manager")!=std::string::npos);
             World x;x.put(x.M+mod::game::GameActorManager::UnitCount,int32_t(MaxUnits+1));const uint64_t big=x.alloc(8*size_t(MaxUnits+1));x.put(x.M+mod::game::GameActorManager::Units,big);x.zeros.push_back({big,big+8*uint64_t(MaxUnits+1)});
-            CHECK(!census(x).known);
+            REQUIRE(!census(x).known);
         }
         World w;
         // A MULE-family unit of a derived class (id 42 within mule 40+5), Demens, pool 3, 2 live, 1 realized, one in a camp.
@@ -119,54 +119,54 @@ int main(){
             w.put(scene+SceneInstances,outer);w.put(outer,World::B+CollectionClass);w.put(outer+CollectionCount,int32_t(1));w.put(outer+CollectionArray,oa);w.put(oa,inner);
             w.put(inner,World::B+CollectionClass);w.put(inner+CollectionCount,int32_t(1));w.put(inner+CollectionArray,ia);w.put(ia,w.resourceOf(jelly));
             w.str(loc,"levels/worlds/_l200_area02/scene_jelly");w.put(scene+SceneFile,h);w.put(h,e);w.put(e,loc);}
-        auto c=census(w);CHECK(c.known&&c.unitCount==5);
+        auto c=census(w);REQUIRE(c.known&&c.unitCount==5);
         const Unit& m=c.units[0];
-        CHECK(m.family==Family::Mule&&m.className=="DSMuleDerivedGameActorUnit"&&m.actorUnit);   // derived class, by the type-id range
-        CHECK(m.resourceClass=="DSMuleGameActorUnitResource"&&m.rType==2&&m.rReinforce==-1&&m.rPool==3u&&m.rEntities==1u);
-        CHECK(m.actorsKnown&&m.live==2&&m.realized==1&&m.camps==1&&m.reinforced==1);
-        CHECK(m.body.loaded&&m.body.location=="ds/entities/npc/mule/demens_body");
-        CHECK(m.file&&m.file->index==1&&m.file->location=="levels/worlds/_l200_area02/bt_area_668");
-        CHECK(c.units[1].family==Family::Catcher&&c.units[1].rType==4&&c.units[1].territories==1);
-        CHECK(c.units[2].family==Family::Jellyfish&&c.units[2].live==0);
-        CHECK(c.units[3].className.empty()&&c.units[3].family==Family::Unknown);   // no getter, no class
-        CHECK(!c.units[4].actorsKnown);                                              // pool past the bound: not read
-        CHECK(c.catcherKnown&&c.records.size()==1&&c.records[0].active&&c.territories.size()==1&&c.territories[0].type==4);
-        CHECK(c.territories[0].file&&c.territories[0].file->index==0);
-        CHECK(c.mapKnown&&c.scenesKnown&&c.scenes==1&&!c.mapTruncated&&c.collections==3&&c.holders==4);
-        CHECK(c.units[2].file&&c.units[2].file->how==Found::Scene&&c.units[2].file->location=="levels/worlds/_l200_area02/scene_jelly");   // a scene copy
-        CHECK(c.units[1].file&&c.units[1].file->how==Found::Template&&c.units[1].file->index==2);                                      // by OriginalUUID
-        CHECK(c.units[0].file->how==Found::File);
+        REQUIRE(m.family==Family::Mule&&m.className=="DSMuleDerivedGameActorUnit"&&m.actorUnit);   // derived class, by the type-id range
+        REQUIRE(m.resourceClass=="DSMuleGameActorUnitResource"&&m.rType==2&&m.rReinforce==-1&&m.rPool==3u&&m.rEntities==1u);
+        REQUIRE(m.actorsKnown&&m.live==2&&m.realized==1&&m.camps==1&&m.reinforced==1);
+        REQUIRE(m.body.loaded&&m.body.location=="ds/entities/npc/mule/demens_body");
+        REQUIRE(m.file&&m.file->index==1&&m.file->location=="levels/worlds/_l200_area02/bt_area_668");
+        REQUIRE(c.units[1].family==Family::Catcher&&c.units[1].rType==4&&c.units[1].territories==1);
+        REQUIRE(c.units[2].family==Family::Jellyfish&&c.units[2].live==0);
+        REQUIRE(c.units[3].className.empty()&&c.units[3].family==Family::Unknown);   // no getter, no class
+        REQUIRE(!c.units[4].actorsKnown);                                              // pool past the bound: not read
+        REQUIRE(c.catcherKnown&&c.records.size()==1&&c.records[0].active&&c.territories.size()==1&&c.territories[0].type==4);
+        REQUIRE(c.territories[0].file&&c.territories[0].file->index==0);
+        REQUIRE(c.mapKnown&&c.scenesKnown&&c.scenes==1&&!c.mapTruncated&&c.collections==3&&c.holders==4);
+        REQUIRE(c.units[2].file&&c.units[2].file->how==Found::Scene&&c.units[2].file->location=="levels/worlds/_l200_area02/scene_jelly");   // a scene copy
+        REQUIRE(c.units[1].file&&c.units[1].file->how==Found::Template&&c.units[1].file->index==2);                                      // by OriginalUUID
+        REQUIRE(c.units[0].file->how==Found::File);
         const std::string t=all(text(c,{}));
-        CHECK(t.find("UNITCENSUS unit #0 ")!=std::string::npos&&t.find("muletype 2 Demens")!=std::string::npos&&t.find("R+0x78 -1")!=std::string::npos);
-        CHECK(t.find("UNITCENSUS fight #0 id 0xe001 type 4 ghost active")!=std::string::npos);
-        CHECK(t.find("UNITCENSUS ghost catcher unit: unit ")!=std::string::npos&&t.find("UNITCENSUS jellyfish unit: unit ")!=std::string::npos);
-        CHECK(t.find("BT areas 25 active 1")!=std::string::npos&&t.find("camps 9 reinforcements 1")!=std::string::npos);
-        CHECK(t.find("UNITCENSUS summary: units 5 matched 5 shown 5")!=std::string::npos&&t.find(" ms")!=std::string::npos&&t.find("of scene ")!=std::string::npos);
+        REQUIRE(t.find("UNITCENSUS unit #0 ")!=std::string::npos&&t.find("muletype 2 Demens")!=std::string::npos&&t.find("R+0x78 -1")!=std::string::npos);
+        REQUIRE(t.find("UNITCENSUS fight #0 id 0xe001 type 4 ghost active")!=std::string::npos);
+        REQUIRE(t.find("UNITCENSUS ghost catcher unit: unit ")!=std::string::npos&&t.find("UNITCENSUS jellyfish unit: unit ")!=std::string::npos);
+        REQUIRE(t.find("BT areas 25 active 1")!=std::string::npos&&t.find("camps 9 reinforcements 1")!=std::string::npos);
+        REQUIRE(t.find("UNITCENSUS summary: units 5 matched 5 shown 5")!=std::string::npos&&t.find(" ms")!=std::string::npos&&t.find("of scene ")!=std::string::npos);
         // Filters and the line cap.
-        {Command k;k.muleType=2;CHECK(selected(c.units[0],k)&&!selected(c.units[1],k));}
-        {Command k;k.catcherType=4;CHECK(!selected(c.units[0],k)&&selected(c.units[1],k));}
-        {Command k;k.match="jellyfish";CHECK(selected(c.units[2],k)&&!selected(c.units[0],k));}
-        {Command k;k.match="bt_area_668";CHECK(selected(c.units[0],k)&&!selected(c.units[2],k));}
+        {Command k;k.muleType=2;REQUIRE(selected(c.units[0],k)&&!selected(c.units[1],k));}
+        {Command k;k.catcherType=4;REQUIRE(!selected(c.units[0],k)&&selected(c.units[1],k));}
+        {Command k;k.match="jellyfish";REQUIRE(selected(c.units[2],k)&&!selected(c.units[0],k));}
+        {Command k;k.match="bt_area_668";REQUIRE(selected(c.units[0],k)&&!selected(c.units[2],k));}
         {Command k;k.lines=1;const std::string o=all(text(c,k));
-            CHECK(o.find("UNITCENSUS unit #1 ")==std::string::npos&&o.find("UNITCENSUS truncated: 4 more")!=std::string::npos);}
+            REQUIRE(o.find("UNITCENSUS unit #1 ")==std::string::npos&&o.find("UNITCENSUS truncated: 4 more")!=std::string::npos);}
         // JSON: one line.
-        {const std::string j=mod::unitcensus::json(c,{});CHECK(j.rfind("UNITCENSUS json {",0)==0&&j.find('\n')==j.size()-1);
-            CHECK(j.find("\"family\":\"mule\"")!=std::string::npos&&j.find("bt_area_668")!=std::string::npos&&j.find("\"r_type\":4")!=std::string::npos);}
+        {const std::string j=mod::unitcensus::json(c,{});REQUIRE(j.rfind("UNITCENSUS json {",0)==0&&j.find('\n')==j.size()-1);
+            REQUIRE(j.find("\"family\":\"mule\"")!=std::string::npos&&j.find("bt_area_668")!=std::string::npos&&j.find("\"r_type\":4")!=std::string::npos);}
         // A control character in a location (a name read from game memory) must not break the JSON line.
         {auto d=c;const std::string odd=std::string("a\"b\\c\nd\x01")+"e";d.units[0].file->location=odd;
-            const std::string j=mod::unitcensus::json(d,{});CHECK(j.find('\n')==j.size()-1);
+            const std::string j=mod::unitcensus::json(d,{});REQUIRE(j.find('\n')==j.size()-1);
             const auto v=::json::parse(j.substr(std::string("UNITCENSUS json ").size()));
             bool seen=false;for(auto& u:v.get("units").items())if(u.get("file").get("location").string()==odd)seen=true;
-            CHECK(seen);}
+            REQUIRE(seen);}
         // No location search: nothing found, said so.
-        {auto n=census(w,false);CHECK(!n.locations&&!n.units[0].file);CHECK(all(text(n,{})).find("locations not searched")!=std::string::npos);}
+        {auto n=census(w,false);REQUIRE(!n.locations&&!n.units[0].file);REQUIRE(all(text(n,{})).find("locations not searched")!=std::string::npos);}
         // The scan's bound: 70 visits of a 65536-object collection pass 4 million objects.
         {World v;const uint64_t SM=v.alloc(0xb0),buckets=v.alloc(BucketSize),list=v.alloc(8*70),e=v.alloc(0x30),coll=v.alloc(0x48),objs=v.alloc(8*size_t(MaxCollectionObjects));
             v.put(World::B+StreamSlot,SM);v.put(SM+StreamMap,buckets);v.put(SM+StreamMapSize,uint32_t(1));
             v.put(buckets,uint32_t(1));v.put(buckets+BucketCount,int32_t(70));v.put(buckets+BucketEntries,list);for(int i=0;i<70;++i)v.put(list+8*i,e);
             v.put(e+EntryObject,coll);v.put(coll,World::B+CollectionClass);v.put(coll+CollectionCount,int32_t(MaxCollectionObjects));v.put(coll+CollectionArray,objs);
             v.zeros.push_back({objs,objs+8*uint64_t(MaxCollectionObjects)});
-            auto n=census(v);CHECK(n.mapKnown&&n.mapTruncated&&n.objects<=MaxScannedObjects);}
+            auto n=census(v);REQUIRE(n.mapKnown&&n.mapTruncated&&n.objects<=MaxScannedObjects);}
         std::cout<<"unitcensus tests passed\n";return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<"\n";return 1;}
 }

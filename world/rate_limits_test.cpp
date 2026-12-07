@@ -6,10 +6,10 @@
 #include <cctype>
 #include <cstdio>
 #include <thread>
+#include "../common/test_support.h"
 using namespace world;
 namespace id=world::identity;
-static unsigned failures=0,counter=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"rate limits oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
+static unsigned counter=0;
 constexpr uint32_t A=0x0a000001,B=0x0a000002,Loop=0x7f000002;
 constexpr int64_t Now=1800000000;
 struct Server {

@@ -2,9 +2,8 @@
 // the game took and what the mod gave before, never past what the paver misses, never into a built road; the ledger.
 #include "roadshare.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod::roadshare;using mod::roads::Paver;using mod::roads::Set;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"roadshare oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static Paver paver(uint32_t id,uint32_t level){Paver p;p.id=id;p.level=level;p.address=0x1000+id;return p;}
 int main(){
     Set lack{};lack[0]=800;lack[2]=500;lack[3]=300;

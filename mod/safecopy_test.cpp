@@ -16,12 +16,11 @@
 #include <cstring>
 #include <new>
 #include <vector>
+#include "../common/test_support.h"
 #ifndef _WIN32
 #include <sys/mman.h>
 #include <unistd.h>
 #endif
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"safecopy: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 
 // Allocations, counted while `counting` is set (the Sampler's reads must make none).
 static std::atomic<bool> counting{false};static std::atomic<unsigned> allocations{0};

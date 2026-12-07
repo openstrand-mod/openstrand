@@ -5,9 +5,8 @@
 #include <cstdio>
 #include <string>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::carryplayer;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"carryplayer oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static bool has(const Step& s,Line::Kind k){for(auto& l:s.lines)if(l.kind==k)return true;return false;}
 // Two games: A (id 1) carries, B (id 2) is down. deliver() moves every due send from one Link to the other.
 struct Pair {

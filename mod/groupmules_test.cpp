@@ -11,10 +11,9 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include "../common/test_support.h"
 using namespace mod::groupmules;
 namespace ep=mod::enemyposes;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"groupmules oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static double apart(const std::array<double,3>& a,const std::array<double,3>& b){return std::hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);}
 // One game: its porter, its own MULEs (a Herd), its authority, and the loop the mod runs (mod.cpp tickGroupEnemyPositions).
 struct Game {

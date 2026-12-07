@@ -5,9 +5,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <thread>
+#include "../common/test_support.h"
 using namespace mod::groupevents;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"groupevents oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 int main(){
     {Refusals r;Event a{"unit",10,1};CHECK(r.log(a,409)&&r.log(a,409)&&r.log(a,500)&&!r.log(a,200));}   // every refusal is logged
     {Refusals r;Event e{"caseready",10,2};CHECK(r.log(e,400)&&!r.log(e,400));CHECK(!r.log(e,200)&&r.log(e,409)&&!r.log(e,409));}

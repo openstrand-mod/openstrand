@@ -4,10 +4,9 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include "../common/test_support.h"
 using namespace mod::codepatch;
 namespace hotload=mod::hotload;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"codepatch oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 namespace {
 // Game memory: a byte map, unreadable outside [Low, High); write number `failAt` (0-based) refused; pages handed out from
 // a pool of fake addresses, executable ones recorded with the `near` they were asked for.

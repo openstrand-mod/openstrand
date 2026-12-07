@@ -5,10 +5,9 @@
 #include <cstdio>
 #include <map>
 #include <string>
+#include "../common/test_support.h"
 using namespace mod::tarstructs;
 namespace sr=mod::spawnreg;namespace to=mod::trapopts;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"tarstructs oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 static to::Options opts(const std::string& words){
     to::Options o;std::string w;
     for(size_t i=0;i<=words.size();++i){if(i==words.size()||words[i]==' '){if(!w.empty()){bool was=false;CHECK(to::word(o,w,was).empty()&&was);}w.clear();}else w+=words[i];}

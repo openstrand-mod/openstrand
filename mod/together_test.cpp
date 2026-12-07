@@ -6,10 +6,10 @@
 #include "../world/json.h"
 #include <cstdio>
 #include <cstring>
+#define TEST_LABEL "together"
+#include "../common/test_support.h"
 using namespace mod::together;
 using mod::orders::Order;using mod::orders::Unit;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"together oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 static Order order(uint64_t id,uint16_t state,uint8_t result=1,uint8_t detail=2){Order o;o.id=id;o.state=state;o.result=result;o.detail=detail;return o;}
 static std::vector<Unit> rows(uint64_t mission,int n){std::vector<Unit> out;for(int i=0;i<n;++i){Unit u;u.mission=mission;u.unit=uint8_t(i);u.state=1;out.push_back(u);}return out;}
 static Near at(uint64_t id,const char* name,double x,double z){return Near{id,name,{x,5,z}};}

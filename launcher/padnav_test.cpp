@@ -3,9 +3,8 @@
 // of control, and the on-screen keyboard. MUTANT_PADNAV_* must fail here.
 #include "padnav.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace launcher::padnav;
-static int failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"padnav oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 
 static Pad pad(uint16_t buttons=0,int lx=0,int ly=0,bool connected=true){Pad p;p.connected=connected;p.buttons=buttons;p.lx=int16_t(lx);p.ly=int16_t(ly);return p;}
 static bool is(const std::vector<Intent>& v,std::initializer_list<Intent> want){return v==std::vector<Intent>(want);}

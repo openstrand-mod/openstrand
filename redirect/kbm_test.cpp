@@ -1,9 +1,8 @@
 #include "virtual_kbm.h"
 #include <cstdio>
 #include <vector>
+#include "../common/test_support.h"
 using namespace redirect::kbm;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"kbm oracle: %s\n",#x);++failures;}}while(0)
 std::vector<Event> drain(Feed& f){std::vector<Event> out;Event e;while(f.pop(e))out.push_back(e);return out;}
 int main(){
     // Only the proxy's own handle is answered; every real raw-input handle goes to Windows.

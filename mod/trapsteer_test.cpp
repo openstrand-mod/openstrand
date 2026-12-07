@@ -6,10 +6,9 @@
 #include <cmath>
 #include <set>
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod::trapsteer;
 namespace {
-int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"trapsteer oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 struct Game {
     uint64_t id=0;Owner owner;Mirror mirror;std::vector<Member> copies;   // this game's own copies of the trap's members
     bool owns=false;

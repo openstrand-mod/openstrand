@@ -3,9 +3,8 @@
 #include "modstatus.h"
 #include <cstdio>
 #include <cstring>
+#include "../common/test_support.h"
 using namespace mod::modstatus;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"modstatus: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static const Entry* find(const std::vector<Entry>& es,const char* key){for(auto& e:es)if(e.key==key)return &e;return nullptr;}
 static State stateOf(Health& h,const char* key,uint64_t now){auto es=h.entries(now);auto* e=find(es,key);return e?e->state:State::Off;}
 static bool has(const std::string& s,const char* part){return s.find(part)!=std::string::npos;}

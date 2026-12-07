@@ -5,10 +5,9 @@
 #include <fstream>
 #include <map>
 #include <random>
+#include "../common/test_support.h"
 using namespace mod::story;
 namespace fs=std::filesystem;namespace saves=launcher::saves;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"story oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 #define VEC(v) std::string(v,sizeof(v)-1)
 // A valid checkpoint of any size (as launcher/saves_test.cpp makes them): the vector's block followed by more bytes.
 static std::string big(size_t extra,unsigned seed){

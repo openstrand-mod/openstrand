@@ -7,9 +7,8 @@
 #include "api.h"
 #include <algorithm>
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace world;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"signs oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static unsigned counter=0;
 constexpr int64_t Now=1800000000;
 struct Server {

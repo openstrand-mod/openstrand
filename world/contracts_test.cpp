@@ -7,10 +7,9 @@
 #include "api.h"
 #include "world.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace world;
 using json::Value;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"contracts oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static unsigned counter=0;
 constexpr int64_t T0=1700000000;
 using Lines=std::vector<std::string>;

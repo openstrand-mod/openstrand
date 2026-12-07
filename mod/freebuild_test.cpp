@@ -2,9 +2,8 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include "../common/test_support.h"
 using namespace mod::freebuild;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"free build oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 constexpr uint64_t Base=0x140000000;
 struct Game {
     std::map<uint64_t,uint8_t> m;unsigned writes=0;int failAt=-1;

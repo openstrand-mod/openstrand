@@ -12,10 +12,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include "../common/test_support.h"
 using namespace mod::vehicleload;
 using mod::handover::Answer;using mod::handover::Reply;using mod::handover::Say;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"vehicleload oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 constexpr uint32_t Resins=0x782598d,Metals=0x1111,Order=0x1234,Truck=0x4001;
 static mod::cargo::Record record(uint32_t index,uint32_t hash,uint8_t where=mod::cargo::OnPorter,uint64_t mission=0){
     mod::cargo::Record r;r.index=index;r.hash=hash;r.state=uint32_t(where)<<8|mod::cargo::SharedKind;r.mission=mission;return r;}

@@ -6,9 +6,8 @@
 #include <cstring>
 #include <map>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::groupsupply;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"groupsupply oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static Set set(int32_t a=0,int32_t b=0,int32_t c=0,int32_t d=0,int32_t e=0,int32_t f=0){return Set{a,b,c,d,e,f};}
 static Structure structure(int64_t key,uint8_t owner,uint32_t level=1,uint32_t top=3){Structure s;s.key=key;s.owner=owner;s.level=level;s.top=top;s.object=0x1000+uint64_t(key);s.type=15;return s;}
 struct Memory {

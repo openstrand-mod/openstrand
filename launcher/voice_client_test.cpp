@@ -4,6 +4,7 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#include "../common/test_support.h"
 #ifndef _WIN32
 #include <arpa/inet.h>
 #include <chrono>
@@ -16,8 +17,6 @@
 
 using namespace ds::voice;
 
-static unsigned failures = 0;
-#define CHECK(...) do { if (!(__VA_ARGS__)) { std::fprintf(stderr, "voice client oracle line %d: %s\n", __LINE__, #__VA_ARGS__); ++failures; } } while (0)
 
 static double rmsPcm(const Pcm& p) {
     double e = 0;

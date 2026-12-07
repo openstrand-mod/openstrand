@@ -9,9 +9,8 @@
 #include <regex>
 #include <set>
 #include <sstream>
+#include "../common/test_support.h"
 using namespace launcher::ownerrules;
-static int failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"owner rules oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 #define SAY(...) do{std::fprintf(stderr,"owner rules oracle: " __VA_ARGS__);std::fputc('\n',stderr);++failures;}while(0)
 static std::string slurp(const char* path){std::ifstream f(path,std::ios::binary);std::stringstream s;s<<f.rdbuf();return s.str();}
 

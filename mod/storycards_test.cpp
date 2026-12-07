@@ -7,11 +7,10 @@
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
+#include "../common/test_support.h"
 using namespace mod::storycards;
 using mod::storypanel::Facts;
 namespace storypanel=mod::storypanel;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"storycards oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 namespace {
 std::string folder(){std::string f=__FILE__;auto slash=f.find_last_of('/');return (slash==std::string::npos?std::string("."):f.substr(0,slash))+"/../world/testdata/storystate/";}
 json::Value golden(const std::string& name){std::ifstream f(folder()+name+".json");std::stringstream b;b<<f.rdbuf();if(b.str().empty()){std::fprintf(stderr,"missing golden %s\n",name.c_str());++failures;return {};}return json::parse(b.str());}

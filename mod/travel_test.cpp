@@ -4,9 +4,8 @@
 #include <cstring>
 #include <cstdio>
 #include <limits>
+#include "../common/test_support.h"
 using namespace mod;using namespace mod::travel;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"travel oracle: %s line %d\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 struct Game {bool free=true,up=false;unsigned answer=dialog::NoAnswer;dialog::Request last;
     dialog::Api api(){return {[this]{return free;},[this](const dialog::Request& r){last=r;up=true;return true;},[this]{return up;},[this]{auto a=answer;answer=dialog::NoAnswer;if(a!=dialog::NoAnswer)up=false;return a;}};}};
 int main(){

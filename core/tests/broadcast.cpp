@@ -9,11 +9,11 @@
 #include <cstdio>
 #include <cstring>
 #include <random>
+#define TEST_LABEL "broadcast"
+#include "../../common/test_support.h"
 using namespace ds;
 using namespace ds::broadcast;
 using WireError=ds::relay::Error;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"broadcast oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 template<class F> static bool throws(F f){try{f();}catch(const std::invalid_argument&){return true;}return false;}
 static WireError parseBuffer(const Buffer& b,Message& m){return parse(b.data(),b.size(),m);}
 static WireError parseBuffer(const Buffer& b){Message m;return parseBuffer(b,m);}

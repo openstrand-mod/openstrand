@@ -7,9 +7,8 @@
 #include <cstdio>
 #include <set>
 #include <thread>
+#include "../common/test_support.h"
 using namespace mod::groupmarkers;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"group markers oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 template<class F> bool soon(F f){for(int i=0;i<3000;++i){if(f())return true;std::this_thread::sleep_for(std::chrono::milliseconds(1));}return f();}
 static std::vector<mod::mapicons::Icon> onBoard(const mod::mapicons::Board& b){mod::mapicons::Board::Picture p;b.read(p);return std::vector<mod::mapicons::Icon>(p.icons.begin(),p.icons.begin()+p.count);}
 static std::vector<mod::marker::Record> block(){std::vector<mod::marker::Record> v(mod::marker::Records);for(unsigned i=0;i<v.size();++i)v[i].index=i;return v;}

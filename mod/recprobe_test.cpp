@@ -2,9 +2,8 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include "../common/test_support.h"
 using namespace mod::recprobe;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"recprobe oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 int main(){
     const std::string s="t1";
     auto r=parse("rec 12 t1",s);CHECK(r&&!r->write&&r->index==12);

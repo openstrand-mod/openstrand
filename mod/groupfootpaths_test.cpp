@@ -9,9 +9,8 @@
 #include <cstdio>
 #include <map>
 #include <thread>
+#include "../common/test_support.h"
 using namespace mod::groupfootpaths;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"footpath oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 constexpr uint64_t Base=0x140000000,System=0x200000000,Mgr=0x300000000;
 struct Game {
     std::map<uint64_t,uint8_t> m;unsigned writes=0;bool refuse=false;

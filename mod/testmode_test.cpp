@@ -6,10 +6,9 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include "../common/test_support.h"
 using namespace mod;
 using namespace mod::testmode;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"testmode oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 // Sparse fake process memory: any address, bytes default to unreadable.
 struct Memory {
     std::map<uint64_t,uint8_t> bytes;unsigned pokes=0;

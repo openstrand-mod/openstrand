@@ -3,10 +3,9 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include "../common/test_support.h"
 using namespace mod;
 using namespace mod::cargosnapshot;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"cargosnapshot oracle line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
 struct Memory {
     static constexpr uint64_t Base=0x100000,Manager=Base+0x100,Vtable=0xabcdef,Item=Base+0x480000;
     std::vector<uint8_t> bytes=std::vector<uint8_t>(0x490000);

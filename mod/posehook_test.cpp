@@ -14,10 +14,9 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::posehook;
 namespace {
-int failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"posehook oracle line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
 constexpr uint64_t Base=0x100000;
 struct Mem {
     std::vector<unsigned char> b=std::vector<unsigned char>(0x20000);

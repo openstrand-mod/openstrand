@@ -6,11 +6,10 @@
 #include <cmath>
 #include <cstdio>
 #include <set>
+#include "../common/test_support.h"
 using namespace mod::spawnreg;
 namespace sk=mod::spawnkinds;
 namespace {
-int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"spawnreg oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 // The game as the registry sees it through the four backends.
 struct Game {
     std::vector<std::string> calls;std::map<std::string,uint32_t> pool;std::map<std::string,bool> in;std::set<uint64_t> actors;uint64_t next=100;

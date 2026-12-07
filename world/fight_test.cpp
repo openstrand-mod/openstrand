@@ -8,11 +8,10 @@
 #include <cmath>
 #include <cstdio>
 #include <memory>
+#include "../common/test_support.h"
 using namespace world;
 namespace bc=ds::broadcast;
 using ds::relay::Buffer;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"fight relay oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 
 struct Sim {
     struct Peer {

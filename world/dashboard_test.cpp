@@ -3,9 +3,9 @@
 #include "api.h"
 #include <cctype>
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace world;namespace id=world::identity;
-static unsigned failures=0,counter=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"dashboard oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
+static unsigned counter=0;
 struct Server {
     World w{[]{return "token"+std::to_string(++counter);}};Front f{w,"secret"};int64_t now=1800000000;
     id::Keys owner=id::makeKeys(),ann=id::makeKeys(),bob=id::makeKeys();

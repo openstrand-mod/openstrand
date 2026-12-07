@@ -5,9 +5,8 @@
 #include <cstring>
 #include <map>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::multitarget;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"multitarget oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 namespace {
 constexpr uint64_t Image=0x140000000ULL,Heap=0x20000000ULL;
 // Heap objects.

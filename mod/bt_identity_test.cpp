@@ -3,10 +3,9 @@
 #include <algorithm>
 #include <cstdio>
 #include <random>
+#include "../common/test_support.h"
 using namespace mod::bt_identity;
 namespace {
-int failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"bt identity line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
 UUID uuid(const char* s){UUID id{};for(unsigned i=0;i<16;++i){unsigned b=0;std::sscanf(s+2*i,"%2x",&b);id[i]=uint8_t(b);}return id;}
 }
 int main(){

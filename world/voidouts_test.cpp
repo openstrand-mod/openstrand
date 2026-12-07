@@ -2,9 +2,8 @@
 #include "front.h"
 #include "../mod/groupvoidouts.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace world;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"voidouts oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 int main(){
     unsigned n=0;World server([&]{return "token"+std::to_string(++n);});Front front(server,"test");
     auto policy=presetPolicy("friends");policy.identity="none";server.setPolicy(policy);int64_t now=1800000000;

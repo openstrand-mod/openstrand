@@ -3,9 +3,8 @@
 #include "bodylod.h"
 #include <cmath>
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod::bodylod;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"bodylod oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 namespace {
 const std::array<double,3> Here{100,5,-40};
 Body at(uint64_t key,double metres){return {key,std::array<double,3>{Here[0]+metres*0.6,Here[1],Here[2]+metres*0.8}};}

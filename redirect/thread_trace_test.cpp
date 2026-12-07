@@ -3,9 +3,9 @@
 #include <memory>
 #include <thread>
 #include <vector>
+#define TEST_LABEL "trace"
+#include "../common/test_support.h"
 using namespace redirect::trace;
-static unsigned failures=0;
-#define CHECK(x) do {if(!(x)){std::fprintf(stderr,"trace oracle: %s\n",#x);++failures;}}while(0)
 int main() {
     bool enabled=true;
     CHECK(Observer::parse(nullptr,enabled)&&!enabled);

@@ -2,9 +2,8 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include "../common/test_support.h"
 using namespace mod::bts;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"bt oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 static Gazer gazer(uint8_t n,float life,uint32_t flags=0){Gazer g;g.address=0x1000+n;g.uuid[0]=n;g.uuid[9]=n;g.life=life;g.flags=flags;return g;}
 // readCatchers over a fake catcher manager: two Octpus catchers of one territory and one of none (record +0x30 null).
 static void readCatchersKeys(){

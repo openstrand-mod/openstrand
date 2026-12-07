@@ -4,8 +4,7 @@
 #include "codepins.h"
 #include <cstdio>
 #include <cstring>
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"codepins: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
+#include "../common/test_support.h"
 using namespace mod::codepins;
 int main(){
     const uint64_t base=0x140000000;std::vector<uint8_t> image(0x3000,0xcc);

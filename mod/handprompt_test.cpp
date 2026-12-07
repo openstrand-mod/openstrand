@@ -8,12 +8,11 @@
 #include <map>
 #include <limits>
 #include <stdexcept>
+#include "../common/test_support.h"
 using namespace mod;
 using namespace handover;
 using namespace handprompt;
 using namespace hudrow;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"handprompt oracle line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
 namespace {
 bool has(const std::vector<std::string>& lines,const std::string& text){for(const auto& l:lines)if(l.find(text)!=std::string::npos)return true;return false;}
 std::u16string text(const RowText& t){return {t.begin(),std::find(t.begin(),t.end(),0)};}

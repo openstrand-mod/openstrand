@@ -1,8 +1,7 @@
 #include "serverinfo.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod;using namespace mod::serverinfo;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"server info oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 bool has(const std::u16string& t,const char16_t* p){return t.find(p)!=std::u16string::npos;}
 const char* Doc=R"({"format":1,"server":"s","name":"Bridges é","preset":"friends","players":{"count":5,"limit":16},
  "online":{"count":2,"names":["Ann","Bo\nb"]},"settings":[{"text":"r1"},{"text":"r2"},{"text":"r3"},{"text":"r4"},{"text":"r5"},{"text":"r6"}]})";

@@ -9,9 +9,8 @@
 #include <chrono>
 #include <cstdio>
 #include <thread>
+#include "../common/test_support.h"
 using namespace mod::handover;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"handover oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 constexpr uint32_t Resins=0x782598d,Order=0x1234;
 static mod::cargo::Record record(uint32_t index,uint32_t hash,uint8_t where=mod::cargo::OnPorter,uint8_t kind=mod::cargo::SharedKind,uint64_t mission=0){
     mod::cargo::Record r;r.index=index;r.hash=hash;r.state=uint32_t(where)<<8|kind;r.mission=mission;return r;}

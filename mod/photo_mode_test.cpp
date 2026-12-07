@@ -2,10 +2,9 @@
 #include "photo_mode.h"
 #include <cstdio>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::photomode;
 using mod::others::Local;using mod::others::Plan;using mod::others::Shown;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"photo_mode oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 namespace {
 Shown visiblePlayer(uint64_t id,double x){
     Shown v;v.id=id;v.connected=v.visible=v.render.visible=true;v.render.state.position={x,0,0};return v;

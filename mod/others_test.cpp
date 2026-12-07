@@ -13,11 +13,10 @@
 #include <memory>
 #include <set>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::others;
 using mod::puppet::Anchor;using mod::puppet::Transform;using mod::puppet::FlagSleeping;using mod::puppet::FlagVisible;
 using mod::puppet::OwnBody;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"others oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 namespace {
 constexpr unsigned Control=40,Pulse=7;          // one float control and one bool control of the animation sample
 const std::array<uint8_t,16> Build{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16};

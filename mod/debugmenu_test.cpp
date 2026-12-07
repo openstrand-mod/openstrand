@@ -8,9 +8,8 @@
 #include <cstring>
 #include <cstdio>
 #include <map>
+#include "../common/test_support.h"
 using namespace mod;using namespace mod::debugmenu;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"debug menu oracle: %s\n",#x);++failures;}}while(0)
 struct Game {
     bool free=true,up=false,refuse=false;unsigned answer=dialog::NoAnswer,opens=0;dialog::Request last;
     dialog::Api api(){dialog::Api a;a.free=[this]{return free;};a.showing=[this]{return up;};

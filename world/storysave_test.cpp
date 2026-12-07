@@ -3,12 +3,11 @@
 #include <cctype>
 #include <cstdio>
 #include <chrono>
+#include "../common/test_support.h"
 namespace fs=std::filesystem;
 using namespace world;
 namespace wire=world::storysave;
 namespace id=world::identity;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"story save oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 constexpr int64_t Now=1800000000;
 struct Server {
     World w;Front f;id::Keys owner=id::makeKeys(),member=id::makeKeys(),other=id::makeKeys();int64_t now=Now;

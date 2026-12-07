@@ -12,11 +12,10 @@
 #include <cmath>
 #include <cstdio>
 #include <memory>
+#include "../common/test_support.h"
 using namespace world;
 namespace bc=ds::broadcast;
 using ds::relay::Buffer;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"linked presence oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static bc::BuildId buildOf(uint8_t seed){bc::BuildId b{};for(size_t i=0;i<b.size();++i)b[i]=uint8_t(seed+i);return b;}
 static std::function<ds::State(double)> circle(std::array<double,3> centre){
     return [centre](double t){double a=t*0.75;ds::State s;s.position={centre[0]+2*std::cos(a),centre[1],centre[2]+2*std::sin(a)};

@@ -6,9 +6,8 @@
 #include <chrono>
 #include <cstdio>
 #include <thread>
+#include "../common/test_support.h"
 using namespace mod::parked;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"parked oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 constexpr uint64_t Me=7,Ann=11,Truck=0x50000,Bike=0x60000;
 static Place at(double x,double y,double z=10){Place p;p.position={x,y,z};return p;}
 static std::string vehicle(const std::string& id,double x,double y,uint64_t owner=Ann,int kind=2,int64_t area=226){

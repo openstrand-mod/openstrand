@@ -7,10 +7,9 @@
 #include <map>
 #include <string>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::othervehicles;
 using mod::ride::Api;using mod::ride::Transform;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"othervehicles oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 struct Game {
     std::map<uint64_t,uint8_t> vehicles;uint64_t next=0x1000;unsigned spawns=0,removes=0,pools=0;bool broken=false;
     std::optional<Api> make(){

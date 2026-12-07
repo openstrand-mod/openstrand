@@ -3,9 +3,8 @@
 #include <set>
 #include <algorithm>
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod::walk;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"walk oracle: %s\n",#__VA_ARGS__);++failures;}}while(0)
 int main(){
     {   // Recorded animation samples, on the walk's time base (ms from the first available local row).
         ds::Animation a;a.held[2]=4;a.floats[7]=1.5f;auto pay=ds::encodeAnimationPayload(a);std::string h;

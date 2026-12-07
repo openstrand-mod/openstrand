@@ -2,9 +2,8 @@
 // asked to sign in only while its login task is idle, a bounded number of times.
 #include "online.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod::online;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"online oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 int main(){
     const uint32_t server=0xc0a80114;   // 192.168.1.20, the listed server
     CHECK(mod::onlineAddress("http://127.0.0.1:8089/auth/ds",server));

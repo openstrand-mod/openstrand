@@ -6,9 +6,8 @@
 #include "front.h"
 #include "api.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace world;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"handover oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static unsigned counter=0;
 constexpr int64_t Now=1800000000;
 static const std::string AnnRelay="0000000000000001",BobRelay="0000000000000002",CeeRelay="0000000000000003";

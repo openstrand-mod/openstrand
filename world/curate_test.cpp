@@ -5,9 +5,8 @@
 #include "world.h"
 #include <cmath>
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace world;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"curate oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static bool throws(const std::function<void()>& f){try{f();}catch(const std::exception&){return true;}return false;}
 static const std::string Me="zygo_me",Ann="zygo_ann",Bob="zygo_bob";
 // One object: kind, builder, time, likes, and a place in metres (x along a line) unless `placed` is false.

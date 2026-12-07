@@ -5,10 +5,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include "../common/test_support.h"
 using namespace mod::crystals;
 namespace discovery=mod::discovery;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"crystals oracle line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
 static bool has(const std::string& s,const std::string& t){return s.find(t)!=std::string::npos;}
 
 struct Memory {

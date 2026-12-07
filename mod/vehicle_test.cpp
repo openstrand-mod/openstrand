@@ -6,10 +6,10 @@
 #include <limits>
 #include <map>
 #include <stdexcept>
+#define TEST_LABEL "vehicle"
+#include "../common/test_support.h"
 using namespace mod::vehicle;
 namespace {
-void check(bool ok,const char* text) {if(!ok)throw std::runtime_error(std::string("vehicle oracle: ")+text);}
-#define CHECK(x) check(bool(x),#x)
 struct World {
     fakemem::Fake f;
     std::map<uint64_t,unsigned char> image;
@@ -51,28 +51,28 @@ struct World {
     void position(double x,double y,double z) {put<double>(Vehicle+0xc8,x);put<double>(Vehicle+0xd0,y);put<double>(Vehicle+0xd8,z);}
     void foot() {put<uint64_t>(Porter+0x70,0);put<uint64_t>(Vehicle+0x78,0);}
     void ride(size_t vehicle=Vehicle) {put<uint64_t>(Porter+0x70,address(vehicle));put<uint64_t>(vehicle+0x78,address(Porter));}
-    void refuse(const char* reason=nullptr) {Reader r(sampler);auto o=r.read(1000000);CHECK(!o.available&&!o.coherent&&!o.riding&&!o.speedAvailable&&o.vehicle==0);CHECK(!o.reason.empty());if(reason)CHECK(o.reason==reason);}
+    void refuse(const char* reason=nullptr) {Reader r(sampler);auto o=r.read(1000000);REQUIRE(!o.available&&!o.coherent&&!o.riding&&!o.speedAvailable&&o.vehicle==0);REQUIRE(!o.reason.empty());if(reason)REQUIRE(o.reason==reason);}
     void changeDuringPose(std::function<void()> change) {
         after=[this,change](uint64_t a,size_t){if(a==address(Vehicle+0xc8)){auto saved=change;after=nullptr;saved();}};
     }
 };
 using Test=std::pair<const char*,std::function<void()>>;
 std::vector<Test> tests={
-    {"bike",[]{World w;Reader r(w.sampler);auto o=r.read(1000000);CHECK(o.available&&o.coherent&&o.riding&&o.kind==Kind::Motorbike);CHECK(o.seat==Seat::Driver&&o.seatIndex==0);CHECK(o.vehicle==w.address(World::Vehicle)&&o.parent==o.vehicle);CHECK(o.position[0]==100&&o.position[1]==200&&o.position[2]==30);CHECK(o.rotation[1]==1&&o.rotation[3]==-1);CHECK(!o.speedAvailable);}},
-    {"truck",[]{World w;w.put<uint64_t>(World::Vehicle,w.address(World::TruckTable));w.put<uint32_t>(World::Vehicle+0x4c4,2);Reader r(w.sampler);auto o=r.read(1000000);CHECK(o.available&&o.riding&&o.kind==Kind::Truck&&o.seat==Seat::Driver);}},
-    {"car",[]{World w;w.put<uint64_t>(World::Vehicle,w.address(World::CarTable));w.put<uint32_t>(World::Vehicle+0x4c4,1);Reader r(w.sampler);auto o=r.read(1000000);CHECK(o.available&&o.riding&&o.kind==Kind::Car);}},
-    {"foot",[]{World w;w.foot();w.vehicleReads=0;Reader r(w.sampler);auto o=r.read(1000000);CHECK(o.available&&o.coherent&&!o.riding&&o.kind==Kind::None&&o.seat==Seat::None&&!o.speedAvailable&&o.vehicle==0);CHECK(w.vehicleReads==0&&o.reason.empty());}},
-    {"other_parent",[]{World w;w.put<uint64_t>(World::Other,w.address(World::PorterTable));w.put<uint64_t>(World::Porter+0x70,w.address(World::Other));Reader r(w.sampler);auto o=r.read(1000000);CHECK(o.available&&!o.riding&&o.kind==Kind::None&&o.vehicle==0&&o.reason=="parent is not a vehicle");}},
-    {"sibling",[]{World w;w.put<uint64_t>(World::Vehicle+0x78,w.address(World::Other));w.put<uint64_t>(World::Other+0x80,w.address(World::Porter));Reader r(w.sampler);auto o=r.read(1000000);CHECK(o.available&&o.riding);}},
+    {"bike",[]{World w;Reader r(w.sampler);auto o=r.read(1000000);REQUIRE(o.available&&o.coherent&&o.riding&&o.kind==Kind::Motorbike);REQUIRE(o.seat==Seat::Driver&&o.seatIndex==0);REQUIRE(o.vehicle==w.address(World::Vehicle)&&o.parent==o.vehicle);REQUIRE(o.position[0]==100&&o.position[1]==200&&o.position[2]==30);REQUIRE(o.rotation[1]==1&&o.rotation[3]==-1);REQUIRE(!o.speedAvailable);}},
+    {"truck",[]{World w;w.put<uint64_t>(World::Vehicle,w.address(World::TruckTable));w.put<uint32_t>(World::Vehicle+0x4c4,2);Reader r(w.sampler);auto o=r.read(1000000);REQUIRE(o.available&&o.riding&&o.kind==Kind::Truck&&o.seat==Seat::Driver);}},
+    {"car",[]{World w;w.put<uint64_t>(World::Vehicle,w.address(World::CarTable));w.put<uint32_t>(World::Vehicle+0x4c4,1);Reader r(w.sampler);auto o=r.read(1000000);REQUIRE(o.available&&o.riding&&o.kind==Kind::Car);}},
+    {"foot",[]{World w;w.foot();w.vehicleReads=0;Reader r(w.sampler);auto o=r.read(1000000);REQUIRE(o.available&&o.coherent&&!o.riding&&o.kind==Kind::None&&o.seat==Seat::None&&!o.speedAvailable&&o.vehicle==0);REQUIRE(w.vehicleReads==0&&o.reason.empty());}},
+    {"other_parent",[]{World w;w.put<uint64_t>(World::Other,w.address(World::PorterTable));w.put<uint64_t>(World::Porter+0x70,w.address(World::Other));Reader r(w.sampler);auto o=r.read(1000000);REQUIRE(o.available&&!o.riding&&o.kind==Kind::None&&o.vehicle==0&&o.reason=="parent is not a vehicle");}},
+    {"sibling",[]{World w;w.put<uint64_t>(World::Vehicle+0x78,w.address(World::Other));w.put<uint64_t>(World::Other+0x80,w.address(World::Porter));Reader r(w.sampler);auto o=r.read(1000000);REQUIRE(o.available&&o.riding);}},
     {"not_child",[]{World w;w.put<uint64_t>(World::Vehicle+0x78,0);w.refuse("porter not among the vehicle's children");}},
     {"child_cycle",[]{World w;w.put<uint64_t>(World::Vehicle+0x78,w.address(World::Other));w.put<uint64_t>(World::Other+0x80,w.address(World::Other));auto before=w.reads;w.after=[&](uint64_t,size_t){if(w.reads-before>8*Reader::MaxChildren)throw std::runtime_error("runaway child walk");};w.refuse("porter not among the vehicle's children");}},
     {"child_pointer",[]{World w;w.put<uint64_t>(World::Vehicle+0x78,w.address(World::Other)+3);w.refuse("child pointer invalid");}},
     {"parent_pointer",[]{World w;w.put<uint64_t>(World::Porter+0x70,w.address(World::Vehicle)+4);w.refuse("parent pointer invalid");}},
     {"parent_alias",[]{World w;w.put<uint64_t>(World::Porter+0x70,w.address(World::Porter));w.refuse("parent aliases porter");}},
-    {"sampler",[]{World w;w.sampler.signatures.pop_back();auto before=w.reads;w.refuse("sampler not validated");CHECK(w.reads==before);}},
+    {"sampler",[]{World w;w.sampler.signatures.pop_back();auto before=w.reads;w.refuse("sampler not validated");REQUIRE(w.reads==before);}},
     {"menu",[]{World w;w.f.menu();w.refuse();}},
     // The porter is player number 0 of the manager's list (localplayer.h); the exported selection record is not read.
-    {"selection_ignored",[]{World w;w.f.select(2,0);Reader r(w.sampler);CHECK(r.read(1000000).available);}},
+    {"selection_ignored",[]{World w;w.f.select(2,0);Reader r(w.sampler);REQUIRE(r.read(1000000).available);}},
     {"no_player_0",[]{World w;w.put<uint32_t>(fakemem::Fake::Player+0x88,1);w.refuse("no player 0");}},
     {"human",[]{World w;w.f.data[0x5079]=1;w.refuse();}},
     {"porter_type",[]{World w;w.put<uint64_t>(World::Porter,w.address(World::BikeTable));w.refuse();}},
@@ -91,19 +91,19 @@ std::vector<Test> tests={
     {"porter_changed",[]{World w;w.changeDuringPose([&]{w.put<uint64_t>(0x5070,w.address(World::Vehicle));});w.refuse();}},
     {"parent_changed",[]{World w;w.changeDuringPose([&]{w.put<uint64_t>(World::Porter+0x70,0);});w.refuse("observation changed");}},
     {"child_changed",[]{World w;w.changeDuringPose([&]{w.put<uint64_t>(World::Vehicle+0x78,0);});w.refuse("observation changed");}},
-    {"speed",[]{World w;Reader r(w.sampler);CHECK(!r.read(1000000).speedAvailable);w.position(103,204,30);auto o=r.read(1250000);CHECK(o.available&&o.speedAvailable&&std::abs(o.speed-20)<1e-9);w.position(103,204,35);o=r.read(1500000);CHECK(o.speedAvailable&&std::abs(o.speed-20)<1e-9);o=r.read(1750000);CHECK(o.speedAvailable&&o.speed==0);}},
-    {"speed_gap",[]{World w;Reader r(w.sampler);r.read(1000000);w.position(101,200,30);CHECK(!r.read(2000000).speedAvailable);CHECK(!r.read(2000000).speedAvailable);CHECK(!r.read(1000000).speedAvailable);CHECK(!r.read(1000001).speedAvailable);}},
-    {"speed_jump",[]{World w;Reader r(w.sampler);r.read(1000000);w.position(1000,200,30);auto o=r.read(1250000);CHECK(o.available&&!o.speedAvailable);CHECK(r.read(1500000).speedAvailable);}},
-    {"speed_reset",[]{World w;Reader r(w.sampler);r.read(1000000);w.f.menu();CHECK(!r.read(1250000).available);w.f.game();CHECK(!r.read(1500000).speedAvailable);r.reset();CHECK(!r.read(1750000).speedAvailable);w.foot();CHECK(!r.read(2000000).riding);w.ride();CHECK(!r.read(2250000).speedAvailable);}},
-    {"speed_vehicle",[]{World w;Reader r(w.sampler);r.read(1000000);for(size_t i=0;i<0x600;++i)w.f.data[World::Copy+i]=w.f.data[World::Vehicle+i];w.ride(World::Copy);auto o=r.read(1250000);CHECK(o.available&&o.riding&&o.vehicle==w.address(World::Copy)&&!o.speedAvailable);}},
-    {"stamp",[]{World w;Monitor m(w.sampler);auto before=w.reads;CHECK(!m.command("watch wrong\n","current",1000000));CHECK(m.tick(1000000).empty()&&w.reads==before);CHECK(!m.command("watch current","current",1000000));CHECK(m.command("read current\n","current",1000000));CHECK(!m.tick(1000000).empty());CHECK(m.tick(1250000).empty());}},
-    {"monitor_rate",[]{World w;Monitor m(w.sampler);CHECK(m.command("watch current\n","current",1000000));CHECK(!m.tick(1000000).empty());auto before=w.reads;CHECK(m.tick(1249999).empty()&&w.reads==before);CHECK(!m.tick(1250000).empty());CHECK(m.tick(1250000).empty());CHECK(!m.tick(2000000).empty());CHECK(m.tick(2000000).empty());CHECK(!m.command("off wrong\n","current",2000000));CHECK(!m.tick(2250000).empty());CHECK(m.command("off current\n","current",2250000));CHECK(m.tick(2500000).empty());}},
-    {"monitor_cap",[]{World w;Monitor m(w.sampler);m.command("watch current\n","current",0);unsigned rows=0;for(uint64_t us=0;us<=Monitor::DurationUs+Monitor::PeriodUs;us+=Monitor::PeriodUs)if(!m.tick(us).empty())++rows;CHECK(rows==Monitor::MaxSamples);CHECK(m.tick(Monitor::DurationUs*2).empty());m.command("watch current\n","current",0);CHECK(!m.tick(0).empty());CHECK(m.tick(Monitor::DurationUs).empty());m.command("watch current\n","current",100);CHECK(m.tick(99).empty());CHECK(m.tick(200000).empty());}},
-    {"log",[]{World w;Reader r(w.sampler);auto text=row(r.read(1000000));CHECK(text.find("\"position\":[100,200,30]")!=std::string::npos);CHECK(text.find("\"speed\":null")!=std::string::npos);CHECK(text.find("\"riding\":true")!=std::string::npos);w.f.menu();text=row(r.read(1250000));CHECK(text.find("\"available\":false,\"riding\":null")!=std::string::npos);CHECK(text.find("\"position\":null")!=std::string::npos);}}
+    {"speed",[]{World w;Reader r(w.sampler);REQUIRE(!r.read(1000000).speedAvailable);w.position(103,204,30);auto o=r.read(1250000);REQUIRE(o.available&&o.speedAvailable&&std::abs(o.speed-20)<1e-9);w.position(103,204,35);o=r.read(1500000);REQUIRE(o.speedAvailable&&std::abs(o.speed-20)<1e-9);o=r.read(1750000);REQUIRE(o.speedAvailable&&o.speed==0);}},
+    {"speed_gap",[]{World w;Reader r(w.sampler);r.read(1000000);w.position(101,200,30);REQUIRE(!r.read(2000000).speedAvailable);REQUIRE(!r.read(2000000).speedAvailable);REQUIRE(!r.read(1000000).speedAvailable);REQUIRE(!r.read(1000001).speedAvailable);}},
+    {"speed_jump",[]{World w;Reader r(w.sampler);r.read(1000000);w.position(1000,200,30);auto o=r.read(1250000);REQUIRE(o.available&&!o.speedAvailable);REQUIRE(r.read(1500000).speedAvailable);}},
+    {"speed_reset",[]{World w;Reader r(w.sampler);r.read(1000000);w.f.menu();REQUIRE(!r.read(1250000).available);w.f.game();REQUIRE(!r.read(1500000).speedAvailable);r.reset();REQUIRE(!r.read(1750000).speedAvailable);w.foot();REQUIRE(!r.read(2000000).riding);w.ride();REQUIRE(!r.read(2250000).speedAvailable);}},
+    {"speed_vehicle",[]{World w;Reader r(w.sampler);r.read(1000000);for(size_t i=0;i<0x600;++i)w.f.data[World::Copy+i]=w.f.data[World::Vehicle+i];w.ride(World::Copy);auto o=r.read(1250000);REQUIRE(o.available&&o.riding&&o.vehicle==w.address(World::Copy)&&!o.speedAvailable);}},
+    {"stamp",[]{World w;Monitor m(w.sampler);auto before=w.reads;REQUIRE(!m.command("watch wrong\n","current",1000000));REQUIRE(m.tick(1000000).empty()&&w.reads==before);REQUIRE(!m.command("watch current","current",1000000));REQUIRE(m.command("read current\n","current",1000000));REQUIRE(!m.tick(1000000).empty());REQUIRE(m.tick(1250000).empty());}},
+    {"monitor_rate",[]{World w;Monitor m(w.sampler);REQUIRE(m.command("watch current\n","current",1000000));REQUIRE(!m.tick(1000000).empty());auto before=w.reads;REQUIRE(m.tick(1249999).empty()&&w.reads==before);REQUIRE(!m.tick(1250000).empty());REQUIRE(m.tick(1250000).empty());REQUIRE(!m.tick(2000000).empty());REQUIRE(m.tick(2000000).empty());REQUIRE(!m.command("off wrong\n","current",2000000));REQUIRE(!m.tick(2250000).empty());REQUIRE(m.command("off current\n","current",2250000));REQUIRE(m.tick(2500000).empty());}},
+    {"monitor_cap",[]{World w;Monitor m(w.sampler);m.command("watch current\n","current",0);unsigned rows=0;for(uint64_t us=0;us<=Monitor::DurationUs+Monitor::PeriodUs;us+=Monitor::PeriodUs)if(!m.tick(us).empty())++rows;REQUIRE(rows==Monitor::MaxSamples);REQUIRE(m.tick(Monitor::DurationUs*2).empty());m.command("watch current\n","current",0);REQUIRE(!m.tick(0).empty());REQUIRE(m.tick(Monitor::DurationUs).empty());m.command("watch current\n","current",100);REQUIRE(m.tick(99).empty());REQUIRE(m.tick(200000).empty());}},
+    {"log",[]{World w;Reader r(w.sampler);auto text=row(r.read(1000000));REQUIRE(text.find("\"position\":[100,200,30]")!=std::string::npos);REQUIRE(text.find("\"speed\":null")!=std::string::npos);REQUIRE(text.find("\"riding\":true")!=std::string::npos);w.f.menu();text=row(r.read(1250000));REQUIRE(text.find("\"available\":false,\"riding\":null")!=std::string::npos);REQUIRE(text.find("\"position\":null")!=std::string::npos);}}
 };
 }
 int main(int argc,char** argv) {
     try {unsigned ran=0;for(const auto& test:tests)if(argc==1||test.first==std::string(argv[1])) {test.second();++ran;}
-        CHECK(ran>0);std::printf("vehicle: %u host oracles passed\n",ran);return 0;
+        REQUIRE(ran>0);std::printf("vehicle: %u host oracles passed\n",ran);return 0;
     } catch(const std::exception& e) {std::fprintf(stderr,"%s\n",e.what());return 1;}
 }

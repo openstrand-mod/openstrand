@@ -8,8 +8,8 @@
 #include <limits>
 #include <map>
 #include <stdexcept>
+#include "../common/test_support.h"
 using namespace mod::bossstate;
-#define CHECK(x) do{if(!(x))throw std::runtime_error(std::string(#x)+" line "+std::to_string(__LINE__));}while(0)
 struct World {
     static constexpr uint64_t B=0x140000000,M=0x100000,C=0x110000,Units=0x120000,U=0x130000,Pool=0x140000,R=0x150000;
     static constexpr uint64_t A=0x160000,Dead=0x170000,E=0x180000,Comps=0x190000,D=0x1a0000,S=0x1b0000,S2=0x1c0000;
@@ -44,69 +44,69 @@ struct World {
     Hit hit(unsigned n=10){auto s=sampler();return mod::bossstate::hit(s,P,gate(),owned(),n,writer());}
 };
 void commands(){
-    CHECK(parse("bossstate stamp\n","stamp")&&!parse("bossstate bad\n","stamp"));
-    CHECK(!parse("bossstate stamp\n","")&&!parse("bossstate 1 stamp","stamp"));
-    CHECK(parse("bosshit 10 stamp","stamp")->damage==10);
-    for(auto t:{"bosshit 0 stamp","bosshit 101 stamp","bosshit 10 20 stamp","bosshit -1 stamp","bosshit 1.5 stamp","bosshit nan stamp","bosshit 9999999999999999999999 stamp"})CHECK(!parse(t,"stamp"));
-    CHECK(!parse("bosshit 10 old","stamp"));
-    World w;auto g=w.gate();CHECK(refusal(g,false).empty()&&refusal(g,true).empty());
-    g.lab=false;CHECK(!refusal(g,false).empty()&&!refusal(g,true).empty());g=w.gate();g.thread=false;CHECK(!refusal(g,false).empty()&&!refusal(g,true).empty());
-    g=w.gate();g.loaded=false;CHECK(!refusal(g,false).empty()&&!refusal(g,true).empty());
-    for(unsigned i=0;i<3;++i){g=w.gate();if(!i)g.inWorld=false;if(i==1)g.event=true;if(i==2)g.riding=true;CHECK(!refusal(g,true).empty());CHECK(refusal(g,false).empty());}
+    REQUIRE(parse("bossstate stamp\n","stamp")&&!parse("bossstate bad\n","stamp"));
+    REQUIRE(!parse("bossstate stamp\n","")&&!parse("bossstate 1 stamp","stamp"));
+    REQUIRE(parse("bosshit 10 stamp","stamp")->damage==10);
+    for(auto t:{"bosshit 0 stamp","bosshit 101 stamp","bosshit 10 20 stamp","bosshit -1 stamp","bosshit 1.5 stamp","bosshit nan stamp","bosshit 9999999999999999999999 stamp"})REQUIRE(!parse(t,"stamp"));
+    REQUIRE(!parse("bosshit 10 old","stamp"));
+    World w;auto g=w.gate();REQUIRE(refusal(g,false).empty()&&refusal(g,true).empty());
+    g.lab=false;REQUIRE(!refusal(g,false).empty()&&!refusal(g,true).empty());g=w.gate();g.thread=false;REQUIRE(!refusal(g,false).empty()&&!refusal(g,true).empty());
+    g=w.gate();g.loaded=false;REQUIRE(!refusal(g,false).empty()&&!refusal(g,true).empty());
+    for(unsigned i=0;i<3;++i){g=w.gate();if(!i)g.inWorld=false;if(i==1)g.event=true;if(i==2)g.riding=true;REQUIRE(!refusal(g,true).empty());REQUIRE(refusal(g,false).empty());}
 }
 void reader(){
     for(unsigned k:{0u,1u,2u,3u,4u}){
         World w(k);auto s=w.sampler();auto snap=read(s,World::P);
-        CHECK(snap.actorsKnown&&snap.recordsKnown&&snap.actors.size()==1);auto& a=snap.actors[0];
-        CHECK(a.id==World::Id&&a.address==World::A&&a.kind==k&&a.entity==World::E&&a.lod==2);
-        CHECK(a.position&&(*a.position)[0]==12.25&&(*a.position)[1]==-45.5&&(*a.position)[2]==77.75);
-        CHECK(a.life&&a.life->current==800&&a.life->full==1000);
-        CHECK(snap.porter.destructibility==0&&snap.porter.blood&&snap.porter.blood->current==900);
-        if(k==3){CHECK(a.parts.size()==18&&a.parts[17]->full==40&&a.phaseFlags==0x01000001);}else CHECK(a.actions.size()==2&&a.actions[0].id==0x444e7510&&a.actions[0].timer==2.5f);
-        auto j=json::parse(mod::bossstate::json(snap));CHECK(j.get("actors").items().size()==1&&j.get("porter").get("destructibility_state").string()=="absent");
-        CHECK(j.get("actors").items()[0].get("ai").get("targets_porter").isNull());CHECK(j.get("actors").items()[0].get("accepts_combat_damage").isNull());
-        CHECK(w.writes==0);
-        w.put(World::C+0x88,int32_t(0));snap=read(s,World::P);CHECK(snap.actors.size()==1&&snap.records.empty()); // no replay/fight record dependency
-        w.put(World::A+0x24,uint32_t(0));w.put(World::A+0x68,uint64_t(0));snap=read(s,World::P);CHECK(snap.actors.size()==1&&snap.actors[0].lod==0&&!snap.actors[0].life);
+        REQUIRE(snap.actorsKnown&&snap.recordsKnown&&snap.actors.size()==1);auto& a=snap.actors[0];
+        REQUIRE(a.id==World::Id&&a.address==World::A&&a.kind==k&&a.entity==World::E&&a.lod==2);
+        REQUIRE(a.position&&(*a.position)[0]==12.25&&(*a.position)[1]==-45.5&&(*a.position)[2]==77.75);
+        REQUIRE(a.life&&a.life->current==800&&a.life->full==1000);
+        REQUIRE(snap.porter.destructibility==0&&snap.porter.blood&&snap.porter.blood->current==900);
+        if(k==3){REQUIRE(a.parts.size()==18&&a.parts[17]->full==40&&a.phaseFlags==0x01000001);}else REQUIRE(a.actions.size()==2&&a.actions[0].id==0x444e7510&&a.actions[0].timer==2.5f);
+        auto j=json::parse(mod::bossstate::json(snap));REQUIRE(j.get("actors").items().size()==1&&j.get("porter").get("destructibility_state").string()=="absent");
+        REQUIRE(j.get("actors").items()[0].get("ai").get("targets_porter").isNull());REQUIRE(j.get("actors").items()[0].get("accepts_combat_damage").isNull());
+        REQUIRE(w.writes==0);
+        w.put(World::C+0x88,int32_t(0));snap=read(s,World::P);REQUIRE(snap.actors.size()==1&&snap.records.empty()); // no replay/fight record dependency
+        w.put(World::A+0x24,uint32_t(0));w.put(World::A+0x68,uint64_t(0));snap=read(s,World::P);REQUIRE(snap.actors.size()==1&&snap.actors[0].lod==0&&!snap.actors[0].life);
     }
     {   // A titan's controller (multiboss::titanMind): the place it follows, its flags and the start/end move distances.
         World w;auto s=w.sampler();const uint64_t K=0x220000,Prm=0x230000;
-        CHECK(read(s,World::P).actors[0].mind&&!read(s,World::P).actors[0].mind->component);
+        REQUIRE(read(s,World::P).actors[0].mind&&!read(s,World::P).actors[0].mind->component);
         w.put(World::E+0x90,int32_t(2));w.put(World::Comps+8,K);w.zero(K,0xdc0);w.put(K,World::B+mod::multiboss::TitanComponentClass);w.put(K+0x48,World::E);
         w.put(World::E+0xc8,1.0);w.put(World::E+0xd0,2.0);w.put(World::E+0xd8,3.0);w.put(K+0xe0,40.0);w.put(K+0xe8,2.0);w.put(K+0xf0,3.0);w.put(K+0x22c,39.f);w.put(K+0x214,uint32_t(8));
         w.put(K+0xdb8,Prm);w.zero(Prm,0x50);w.put(Prm+0x40,20.f);w.put(Prm+0x44,8.f);
-        auto snap=read(s,World::P);auto& m=snap.actors[0].mind;CHECK(m&&m->known&&m->component==K&&m->target[0]==40.0&&m->distance==39.f&&m->endMove==8.f);
+        auto snap=read(s,World::P);auto& m=snap.actors[0].mind;REQUIRE(m&&m->known&&m->component==K&&m->target[0]==40.0&&m->distance==39.f&&m->endMove==8.f);
         auto j=json::parse(mod::bossstate::json(snap));auto ai=j.get("actors").items()[0].get("ai");
-        CHECK(ai.get("target").items().size()==3&&ai.get("titan_controller").get("no_move").boolean()&&ai.get("titan_controller").get("start_move_distance").real()==20);
-        CHECK(ai.get("titan_controller").get("move_flag").isNull()&&snap.actors[0].life);
-        CHECK(ai.get("titan_controller").get("move_helper").isNull()&&ai.get("titan_controller").get("path").isNull()&&!ai.get("titan_controller").get("own_path").boolean());   // no animation variables here; life as before
-        World q(2);auto t=q.sampler();CHECK(!read(t,World::P).actors[0].mind);}   // not a titan: none
+        REQUIRE(ai.get("target").items().size()==3&&ai.get("titan_controller").get("no_move").boolean()&&ai.get("titan_controller").get("start_move_distance").real()==20);
+        REQUIRE(ai.get("titan_controller").get("move_flag").isNull()&&snap.actors[0].life);
+        REQUIRE(ai.get("titan_controller").get("move_helper").isNull()&&ai.get("titan_controller").get("path").isNull()&&!ai.get("titan_controller").get("own_path").boolean());   // no animation variables here; life as before
+        World q(2);auto t=q.sampler();REQUIRE(!read(t,World::P).actors[0].mind);}   // not a titan: none
     // Over the census's one bound (census::MaxUnits; the list's old bound here was 256): not known.
-    {World w;w.put(World::M+0x440,int32_t(mod::census::MaxUnits+1));for(unsigned i=1;i<=mod::census::MaxUnits;++i)w.put(World::Units+8*i,uint64_t(0));auto s=w.sampler();CHECK(!read(s,World::P).actorsKnown);}
-    {World w;w.put(World::M+0x440,int32_t(257));for(unsigned i=1;i<257;++i)w.put(World::Units+8*i,uint64_t(0));auto s=w.sampler();CHECK(read(s,World::P).actorsKnown&&read(s,World::P).actors.size()==1);}
-    {World w;w.put(World::U+0x40,uint32_t(8193));auto s=w.sampler();CHECK(!read(s,World::P).actorsKnown);}
-    {World w;w.put(World::A,World::B+mod::game::DSCatcherGameActor::Vtable+8);auto s=w.sampler();CHECK(read(s,World::P).actors.empty());}
+    {World w;w.put(World::M+0x440,int32_t(mod::census::MaxUnits+1));for(unsigned i=1;i<=mod::census::MaxUnits;++i)w.put(World::Units+8*i,uint64_t(0));auto s=w.sampler();REQUIRE(!read(s,World::P).actorsKnown);}
+    {World w;w.put(World::M+0x440,int32_t(257));for(unsigned i=1;i<257;++i)w.put(World::Units+8*i,uint64_t(0));auto s=w.sampler();REQUIRE(read(s,World::P).actorsKnown&&read(s,World::P).actors.size()==1);}
+    {World w;w.put(World::U+0x40,uint32_t(8193));auto s=w.sampler();REQUIRE(!read(s,World::P).actorsKnown);}
+    {World w;w.put(World::A,World::B+mod::game::DSCatcherGameActor::Vtable+8);auto s=w.sampler();REQUIRE(read(s,World::P).actors.empty());}
     for(unsigned k:{2u,3u}){
-        {World w(k);w.put(World::D+0x48,World::P);auto s=w.sampler();CHECK(!read(s,World::P).actors[0].life);CHECK(!w.hit().changed&&w.writes==0);}
-        if(k==2){World w(k);w.put(World::D+0x58,uint32_t(99));auto s=w.sampler();CHECK(!read(s,World::P).actors[0].life);}
+        {World w(k);w.put(World::D+0x48,World::P);auto s=w.sampler();REQUIRE(!read(s,World::P).actors[0].life);REQUIRE(!w.hit().changed&&w.writes==0);}
+        if(k==2){World w(k);w.put(World::D+0x58,uint32_t(99));auto s=w.sampler();REQUIRE(!read(s,World::P).actors[0].life);}
         for(float v:{-1.f,1001.f,std::numeric_limits<float>::quiet_NaN(),std::numeric_limits<float>::infinity()}){
-            World w(k);w.put(k==3?World::S+0x50:World::D+0x13c,v);auto s=w.sampler();CHECK(!read(s,World::P).actors[0].life);CHECK(!w.hit().changed&&w.writes==0);
+            World w(k);w.put(k==3?World::S+0x50:World::D+0x13c,v);auto s=w.sampler();REQUIRE(!read(s,World::P).actors[0].life);REQUIRE(!w.hit().changed&&w.writes==0);
         }
     }
-    {World w;w.put(World::A+0x28,std::numeric_limits<double>::quiet_NaN());auto s=w.sampler();CHECK(!read(s,World::P).actors[0].position);json::parse(mod::bossstate::json(read(s,World::P)));}
-    {World w;w.bytes.erase(World::P+0xc0);auto s=w.sampler();auto snap=read(s,World::P);CHECK(!snap.porter.destructibility&&snap.porter.blood);}
+    {World w;w.put(World::A+0x28,std::numeric_limits<double>::quiet_NaN());auto s=w.sampler();REQUIRE(!read(s,World::P).actors[0].position);json::parse(mod::bossstate::json(read(s,World::P)));}
+    {World w;w.bytes.erase(World::P+0xc0);auto s=w.sampler();auto snap=read(s,World::P);REQUIRE(!snap.porter.destructibility&&snap.porter.blood);}
 }
 void writes(){
-    for(unsigned k:{0u,1u,2u,3u}){World w(k);auto h=w.hit();CHECK(h.changed&&w.writes==1);auto s=w.sampler();CHECK(read(s,World::P).actors[0].life->current==700);}
-    {World w;auto s=w.sampler();auto h=hit(s,World::P,w.gate(),w.owned(),10,{});CHECK(!h.changed);}
-    for(auto n:{0u,101u}){World w;CHECK(!w.hit(n).changed&&w.writes==0);}
-    for(unsigned k=0;k<6;++k){World w;auto o=w.owned();if(k==0)o.farFight=false;if(k==1)o.id=NoActor;if(k==2)o.territory=0;if(k==3)o.porter++;if(k==4)o.manager++;if(k==5)o.porter=0;auto s=w.sampler();CHECK(!hit(s,World::P,w.gate(),o,10,w.writer()).changed&&w.writes==0);}
-    for(unsigned k=0;k<5;++k){World w;if(k==0)w.put(World::Records+0xf0,uint8_t(1));if(k==1)w.put(World::Records+0x20,uint32_t(99));if(k==2)w.put(World::Records,World::P+0x20);if(k==3)w.put(World::Records+0x30,uint64_t(1));if(k==4)w.put(World::Records+0x28,uint8_t(2));CHECK(!w.hit().changed&&w.writes==0);}
-    for(auto at:{0x2a0db30u,0x2a5ec50u,0x2a68da0u}){World w;w.put(World::B+at,uint8_t(0));CHECK(!w.hit().changed&&w.writes==0);}
-    {World w;w.put(World::S+0x50,0.5f);CHECK(!w.hit(100).changed&&w.writes==0);}
-    {World w;CHECK(w.hit(100).changed);auto s=w.sampler();auto a=read(s,World::P).actors[0];CHECK(a.life->current>0&&std::fabs(a.life->current-0.5f)<0.001f);}
-    {World w;auto s=w.sampler();CHECK(!hit(s,World::P,w.gate(),w.owned(),10,[](const Actor&,float){}).changed);}
-    {World w;unsigned reads=0;w.hook=[&](uint64_t at){if(at==World::A+0x28&&++reads==3)w.put(World::Records+0xf0,uint8_t(1));};CHECK(!w.hit().changed&&w.writes==0);}
-    {World w;unsigned reads=0;w.hook=[&](uint64_t at){if(at==World::A+0x28&&++reads==3)w.put(World::D+0x880,World::S2);};CHECK(!w.hit().changed&&w.writes==0);CHECK(reads>=3);}
+    for(unsigned k:{0u,1u,2u,3u}){World w(k);auto h=w.hit();REQUIRE(h.changed&&w.writes==1);auto s=w.sampler();REQUIRE(read(s,World::P).actors[0].life->current==700);}
+    {World w;auto s=w.sampler();auto h=hit(s,World::P,w.gate(),w.owned(),10,{});REQUIRE(!h.changed);}
+    for(auto n:{0u,101u}){World w;REQUIRE(!w.hit(n).changed&&w.writes==0);}
+    for(unsigned k=0;k<6;++k){World w;auto o=w.owned();if(k==0)o.farFight=false;if(k==1)o.id=NoActor;if(k==2)o.territory=0;if(k==3)o.porter++;if(k==4)o.manager++;if(k==5)o.porter=0;auto s=w.sampler();REQUIRE(!hit(s,World::P,w.gate(),o,10,w.writer()).changed&&w.writes==0);}
+    for(unsigned k=0;k<5;++k){World w;if(k==0)w.put(World::Records+0xf0,uint8_t(1));if(k==1)w.put(World::Records+0x20,uint32_t(99));if(k==2)w.put(World::Records,World::P+0x20);if(k==3)w.put(World::Records+0x30,uint64_t(1));if(k==4)w.put(World::Records+0x28,uint8_t(2));REQUIRE(!w.hit().changed&&w.writes==0);}
+    for(auto at:{0x2a0db30u,0x2a5ec50u,0x2a68da0u}){World w;w.put(World::B+at,uint8_t(0));REQUIRE(!w.hit().changed&&w.writes==0);}
+    {World w;w.put(World::S+0x50,0.5f);REQUIRE(!w.hit(100).changed&&w.writes==0);}
+    {World w;REQUIRE(w.hit(100).changed);auto s=w.sampler();auto a=read(s,World::P).actors[0];REQUIRE(a.life->current>0&&std::fabs(a.life->current-0.5f)<0.001f);}
+    {World w;auto s=w.sampler();REQUIRE(!hit(s,World::P,w.gate(),w.owned(),10,[](const Actor&,float){}).changed);}
+    {World w;unsigned reads=0;w.hook=[&](uint64_t at){if(at==World::A+0x28&&++reads==3)w.put(World::Records+0xf0,uint8_t(1));};REQUIRE(!w.hit().changed&&w.writes==0);}
+    {World w;unsigned reads=0;w.hook=[&](uint64_t at){if(at==World::A+0x28&&++reads==3)w.put(World::D+0x880,World::S2);};REQUIRE(!w.hit().changed&&w.writes==0);REQUIRE(reads>=3);}
 }
 int main(){try{commands();reader();writes();std::cout<<"bossstate: fake actor/record, porter, command and write guards passed\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}}

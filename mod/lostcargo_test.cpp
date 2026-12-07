@@ -5,9 +5,8 @@
 #include <chrono>
 #include <cstdio>
 #include <thread>
+#include "../common/test_support.h"
 using namespace mod::lostcargo;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"lost cargo oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static std::string answer(const std::string& version,const std::string& delivered,bool full=false){
     return "{\"format\":1,\"on\":true,\"version\":\""+version+"\",\"full\":"+(full?"true":"false")+",\"delivered\":["+delivered+"]}";}
 static std::string one(const std::string& id,const std::string& by,int cases=2,int likes=10){

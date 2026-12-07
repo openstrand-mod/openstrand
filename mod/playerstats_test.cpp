@@ -4,8 +4,7 @@
 #include "serverinfo.h"
 #include "../world/json.h"
 #include <cstdio>
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"player stats oracle line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
+#include "../common/test_support.h"
 using json::Value;
 static bool has(const std::u16string& page,const std::u16string& part){return page.find(part)!=std::u16string::npos;}
 static Value board(const std::string& stat,const std::string& label,std::vector<std::pair<std::string,int64_t>> leaders,int64_t me,int64_t rank,const std::string& own=""){

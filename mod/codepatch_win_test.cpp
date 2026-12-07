@@ -5,9 +5,8 @@
 #include <windows.h>
 #include <cstdio>
 #include <cstring>
+#include "../common/test_support.h"
 using namespace mod::codepatch;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"codepatch windows oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 namespace {
 DWORD protectionOf(const void* p){MEMORY_BASIC_INFORMATION i{};VirtualQuery(p,&i,sizeof i);return i.Protect;}
 uint8_t* page(DWORD protect,const uint8_t* fill,size_t n){

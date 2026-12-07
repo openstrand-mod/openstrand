@@ -4,10 +4,9 @@
 #include "cargo.h"
 #include <cstdio>
 #include <cstring>
+#include "../common/test_support.h"
 using namespace mod::worldpost;
 namespace discovery=mod::discovery;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"worldpost oracle line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
 
 struct Memory {
     static constexpr uint64_t Base=0x100000,Manager=Base+0x1000,Vtable=0xabcdef,Item=Base+0x300,ConstManager=Base+0x4000;

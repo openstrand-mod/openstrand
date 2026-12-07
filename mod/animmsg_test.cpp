@@ -2,9 +2,8 @@
 // malformed block refused as a whole.
 #include "animmsg.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod::animmsg;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"animmsg oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 int main(){
     std::vector<Event> v={{Kind::State,7,0xffff,0},{Kind::Message,0x471c03c7u,0xffff,1},{Kind::NodeMessage,3,12,0}};
     auto b=encode(v);CHECK(b.size()==3*EventBytes);CHECK(decode(b)==v);

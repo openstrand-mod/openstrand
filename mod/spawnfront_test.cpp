@@ -9,11 +9,10 @@
 #include <memory>
 #include <set>
 #include <stdexcept>
+#include "../common/test_support.h"
 using namespace mod::spawnreg;
 using mod::spawnfront::Front;using mod::spawnfront::Held;
 namespace {
-int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"spawnfront oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 // The game as the registry sees it through the four backends (the same fake in both worlds).
 struct Game {
     std::vector<std::string> calls;std::map<std::string,uint32_t> pool;std::map<std::string,bool> in;std::set<uint64_t> actors;uint64_t next=100;

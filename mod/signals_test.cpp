@@ -3,9 +3,8 @@
 #include <cstdio>
 #include <cstring>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::signals;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"signals oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 int main(){
     const uint64_t base=0x10000,entity=base+0x1000,state=base+0x8000,other=base+0x400;
     std::vector<uint8_t> mem(0x12000);bool deny=false;

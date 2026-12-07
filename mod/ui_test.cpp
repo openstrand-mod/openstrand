@@ -2,9 +2,8 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include "../common/test_support.h"
 using namespace mod::ui;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"ui oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 int main(){
     // Sparse fake memory: only bytes that were written can be read.
     const uint64_t base=0x140000000,heap=0x9000000;std::map<uint64_t,uint8_t> mem;

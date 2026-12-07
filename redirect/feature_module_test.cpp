@@ -2,8 +2,7 @@
 // player proxy trusts them too), _ANY_FOLDER (a staged name anywhere), _ANY_PROCESS (another process's copy).
 #include "feature_module.h"
 #include <cstdio>
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"feature module oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
+#include "../common/test_support.h"
 int main() {
     using redirect::feature_module_trusted;
     const std::string stamp="5120-01dc5f0e1a2b3c4d";

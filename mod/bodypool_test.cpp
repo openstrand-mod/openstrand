@@ -4,10 +4,9 @@
 #include <cstring>
 #include <map>
 #include <utility>
+#include "../common/test_support.h"
 using namespace mod::bodypool;
 namespace {
-int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"bodypool line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 constexpr uint64_t B=0x140000000,M=0x20000000,U=M+0x1000,Pool0=M+0x2000,Pending0=M+0x3000,E1=M+0x10000,E2=M+0x11000,E3=M+0x12000,A1=M+0x20000,A2=M+0x21000,UVt=B+0x3e2b878;
 struct Fake {
     std::map<uint64_t,uint8_t> mem;std::vector<std::pair<uint64_t,uint64_t>> destroyed;bool destroyWorks=true;std::string rows;

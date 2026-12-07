@@ -1,9 +1,8 @@
 #include "worldcargo.h"
 #include <cstdio>
 #include <cstring>
+#include "../common/test_support.h"
 using namespace mod::worldcargo;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"worldcargo line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
 int main(){
     std::array<uint8_t,1024> memory{};auto put=[&](size_t at,auto n){std::memcpy(memory.data()+at,&n,sizeof n);};
     mod::discovery::Sampler m{[&](uint64_t at,void* out,size_t n){if(at<0x1000||at-0x1000+n>memory.size())return false;std::memcpy(out,memory.data()+at-0x1000,n);return true;},0};

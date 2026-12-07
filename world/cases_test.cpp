@@ -4,10 +4,9 @@
 #include <cstdio>
 #include <limits>
 #include <tuple>
+#include "../common/test_support.h"
 using namespace world;
 using json::Value;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){if(failures<30)std::fprintf(stderr,"cases oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static Value parse(const char* s){return json::parse(s);}
 static Value makeBody(int ref=1,const std::string& where="ground",double x=0,int area=1){
     auto v=parse("{\"op\":\"make\",\"hash\":123,\"item\":456,\"life\":[12.5,77],\"x\":0,\"y\":0,\"z\":0,\"yaw\":1.5,\"area\":1,\"mission\":99}");

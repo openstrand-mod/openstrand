@@ -10,12 +10,12 @@
 #include <cstdio>
 #include <memory>
 #include <random>
+#include "../common/test_support.h"
 using namespace world;
 namespace id=world::identity;
 using mod::groupevents::Event;
 using mod::cutscene::Vote;
-static unsigned failures=0,counter=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"cutscene server oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
+static unsigned counter=0;
 constexpr int64_t Now=1800000000;
 constexpr uint64_t ID=0x1234567890abcdefull,OTHER=0x0fedcba098765432ull;
 struct Server {

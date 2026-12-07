@@ -7,9 +7,8 @@
 #include <map>
 #include <stdexcept>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::puppet;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"double oracle: %s\n",#x);++failures;}}while(0)
 // The game's side: one parked double owned by one player entity.
 struct Scene {
     Anchor anchor;uint64_t twin=0x7000,found=0x7000,flags=FlagSleeping|0x551;mod::Pose pose;

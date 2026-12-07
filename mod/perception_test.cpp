@@ -9,12 +9,11 @@
 #include <map>
 #include <string>
 #include <vector>
+#include "../common/test_support.h"
 #ifdef _WIN32
 #include <windows.h>
 #endif
 namespace pc=mod::perception;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"perception oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 static bool has(const std::string& s,const std::string& part){return s.find(part)!=std::string::npos;}
 
 // A sparse address space: mapped regions, reads and writes inside one region only.

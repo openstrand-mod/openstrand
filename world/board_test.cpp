@@ -1,9 +1,9 @@
 #include <algorithm>
 #include "front.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace world;
-static unsigned failures=0,counter=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"board oracle line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
+static unsigned counter=0;
 static std::string summary(int n){return "{\"orders\":[{\"id\":\"ab\",\"number\":12,\"destination\":\"terminal 4\",\"cargo\":"+std::to_string(n)+",\"weight\":\"L\",\"premium\":true,\"grade\":\"S\"}]}";}
 struct Server {
     World w{[]{return "tok"+std::to_string(++counter);}};Front f{w,"secret"};int64_t now=1800000000;

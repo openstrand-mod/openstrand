@@ -12,9 +12,8 @@
 #include <sys/socket.h>
 #include <thread>
 #include <unistd.h>
+#include "../common/test_support.h"
 using namespace mod::strand;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"strand oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static std::string utf8(const std::u16string& s){std::string o;for(auto c:s)o+=c<0x80?char(c):'?';return o;}
 static std::vector<std::string> told(Tracker& t,const Answer& a){std::vector<std::string> out;for(auto& l:t.take(a))out.push_back(utf8(l));return out;}
 static Answer answer(std::vector<Item> items,const std::string& version,bool full=false,const std::string& name="North"){Answer a;a.name=name;a.version=version;a.full=full;a.items=std::move(items);return a;}

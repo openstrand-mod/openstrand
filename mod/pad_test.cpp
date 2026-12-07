@@ -1,9 +1,8 @@
 #include "pad.h"
 #include <cstdio>
 #include <stdexcept>
+#include "../common/test_support.h"
 using namespace mod::pad;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"pad oracle: %s\n",#x);++failures;}}while(0)
 template<class F> bool refused(F f){try{f();return false;}catch(const std::runtime_error&){return true;}}
 int main(){
     auto steps=parse("# title screen\npad S1\npress A 150\nhold START+LB 300 # menu\nstick 0 1 1000 RB\nlook -1 0.5 100\nwait 50\n","S1");

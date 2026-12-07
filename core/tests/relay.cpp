@@ -3,9 +3,8 @@
 #include "../relay.h"
 #include <cstdio>
 #include <cstring>
+#include "../../common/test_support.h"
 using namespace ds::relay;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"relay oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 template<class F> static bool throws(F f){try{f();}catch(const std::invalid_argument&){return true;}return false;}
 static Error parseBuffer(const Buffer& b,Message& m){return parse(b.data(),b.size(),m);}
 static Error parseBuffer(const Buffer& b){Message m;return parseBuffer(b,m);}

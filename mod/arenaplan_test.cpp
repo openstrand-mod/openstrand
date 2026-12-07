@@ -4,8 +4,8 @@
 #include <iostream>
 #include <map>
 #include <stdexcept>
+#include "../common/test_support.h"
 using namespace mod::arenaplan;
-#define CHECK(x) do{if(!(x))throw std::runtime_error("arena plan oracle: " #x);}while(0)
 struct World {
     static constexpr uint64_t B=0x140000000,S=0x100000,R=0x200000,M=0x300000,C=0x400000,F=0x500000;
     std::map<uint64_t,uint8_t> memory;
@@ -21,33 +21,33 @@ struct World {
     bool read(uint64_t a,void* p,size_t n){if(hook)hook(a);for(size_t i=0;i<n;++i){auto it=memory.find(a+i);if(it==memory.end())return false;static_cast<uint8_t*>(p)[i]=it->second;}return true;}
     bool run(Boss boss=Boss::Titan,Gate gate={true,true,true}){
         mod::discovery::Sampler s{[this](uint64_t a,void* p,size_t n){return read(a,p,n);},B};
-        LookupFn lookup=[&](uint64_t records,uint64_t id,uint8_t kinds){++calls;CHECK(records==S+mod::game::DSMissionSystem::Records);CHECK(id==(boss==Boss::Titan?20610u:25640u));CHECK(kinds==0xff);return R;};
+        LookupFn lookup=[&](uint64_t records,uint64_t id,uint8_t kinds){++calls;REQUIRE(records==S+mod::game::DSMissionSystem::Records);REQUIRE(id==(boss==Boss::Titan?20610u:25640u));REQUIRE(kinds==0xff);return R;};
         return inspect(s,boss,gate,lookup,[this](const std::string& row){logged+=row;});
     }
 };
 int main(){try{
-    CHECK(parse("arenaplan titan run","run")==Boss::Titan);CHECK(parse("arenaplan whale run\n","run")==Boss::Whale);
-    for(auto t:{"arenaplan titan old","arenaplan titan run extra","arenaplan catcher run","arenaplan run","arenaload titan run"})CHECK(!parse(t,"run"));
-    CHECK(!parse("arenaplan titan run",""));
+    REQUIRE(parse("arenaplan titan run","run")==Boss::Titan);REQUIRE(parse("arenaplan whale run\n","run")==Boss::Whale);
+    for(auto t:{"arenaplan titan old","arenaplan titan run extra","arenaplan catcher run","arenaplan run","arenaload titan run"})REQUIRE(!parse(t,"run"));
+    REQUIRE(!parse("arenaplan titan run",""));
     for(auto klass:{MainClass,SubClass,FreeClass})for(auto boss:{Boss::Titan,Boss::Whale}){
-        World w(boss,klass);const auto before=w.memory;CHECK(w.run(boss));CHECK(w.calls==1&&w.memory==before);
-        CHECK(w.logged.find("resource UUID 0102030405060708090a0b0c0d0e0f10")!=std::string::npos);
-        CHECK(w.logged.find("scene UUID 100f0e0d0c0b0a090807060504030201")!=std::string::npos);
-        CHECK(w.logged.find("unloading absent")!=std::string::npos);CHECK(w.logged.find(", area 400")!=std::string::npos);CHECK(w.logged.find("no load or holds taken")!=std::string::npos);
+        World w(boss,klass);const auto before=w.memory;REQUIRE(w.run(boss));REQUIRE(w.calls==1&&w.memory==before);
+        REQUIRE(w.logged.find("resource UUID 0102030405060708090a0b0c0d0e0f10")!=std::string::npos);
+        REQUIRE(w.logged.find("scene UUID 100f0e0d0c0b0a090807060504030201")!=std::string::npos);
+        REQUIRE(w.logged.find("unloading absent")!=std::string::npos);REQUIRE(w.logged.find(", area 400")!=std::string::npos);REQUIRE(w.logged.find("no load or holds taken")!=std::string::npos);
     }
-    for(unsigned i=0;i<3;++i){World w;Gate g{true,true,true};if(i==0)g.lab=false;if(i==1)g.thread=false;if(i==2)g.loaded=false;CHECK(!w.run(Boss::Titan,g)&&!w.calls);}
-    {World w;w.put(World::B+Lookup,uint8_t(0));CHECK(!w.run()&&!w.calls);}
-    {World w;w.memory.erase(World::C+0x20+15);CHECK(!w.run());CHECK(w.logged.find("read-only inventory")==std::string::npos);}
-    {World w;w.put(World::M,uint64_t(World::B+0x123456));CHECK(!w.run());}
-    {World w;w.put(World::M+0x38,uint64_t(25640));CHECK(!w.run());}
-    {World w;w.put(World::C,uint64_t(World::B+0x123456));CHECK(!w.run());}
-    {World w;w.put(World::F,uint64_t(World::B+0x123456));CHECK(!w.run());}
-    {World w;w.put(World::M+0x128,uint64_t(0));CHECK(w.run());CHECK(w.logged.find("mission scene absent, scene UUID unknown")!=std::string::npos);}
-    {World w;unsigned reads=0;w.hook=[&](uint64_t at){if(at==World::B+mod::game::DSMissionSystem::Slot&&++reads>2)w.put(at,uint64_t(World::S+8));};CHECK(!w.run());CHECK(w.logged.find("roots changed")!=std::string::npos);}
+    for(unsigned i=0;i<3;++i){World w;Gate g{true,true,true};if(i==0)g.lab=false;if(i==1)g.thread=false;if(i==2)g.loaded=false;REQUIRE(!w.run(Boss::Titan,g)&&!w.calls);}
+    {World w;w.put(World::B+Lookup,uint8_t(0));REQUIRE(!w.run()&&!w.calls);}
+    {World w;w.memory.erase(World::C+0x20+15);REQUIRE(!w.run());REQUIRE(w.logged.find("read-only inventory")==std::string::npos);}
+    {World w;w.put(World::M,uint64_t(World::B+0x123456));REQUIRE(!w.run());}
+    {World w;w.put(World::M+0x38,uint64_t(25640));REQUIRE(!w.run());}
+    {World w;w.put(World::C,uint64_t(World::B+0x123456));REQUIRE(!w.run());}
+    {World w;w.put(World::F,uint64_t(World::B+0x123456));REQUIRE(!w.run());}
+    {World w;w.put(World::M+0x128,uint64_t(0));REQUIRE(w.run());REQUIRE(w.logged.find("mission scene absent, scene UUID unknown")!=std::string::npos);}
+    {World w;unsigned reads=0;w.hook=[&](uint64_t at){if(at==World::B+mod::game::DSMissionSystem::Slot&&++reads>2)w.put(at,uint64_t(World::S+8));};REQUIRE(!w.run());REQUIRE(w.logged.find("roots changed")!=std::string::npos);}
     // Every required byte unreadable in turn must refuse (null pointers remain separately represented as absent).
     for(auto at:{World::B+mod::game::DSMissionSystem::Slot,World::B+Lookup,World::R,World::M,World::M+8,World::M+0x38,World::M+0x88,World::M+0x128,
                  World::C,World::C+0x20,World::C+0x30,World::C+0x38,World::F,World::F+8}){
-        World w;w.memory.erase(at);CHECK(!w.run());
+        World w;w.memory.erase(at);REQUIRE(!w.run());
     }
     std::cout<<"arena plan: read-only fake-world inventory and refusals passed\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

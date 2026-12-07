@@ -2,10 +2,9 @@
 #include "worldgen.h"
 #include <cstdio>
 #include <cstring>
+#include "../common/test_support.h"
 using namespace mod::worldgen;
 static constexpr size_t MaxLines=Watch::MaxLines;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"worldgen oracle line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
 struct Memory {
     static constexpr uint64_t Base=0x100000,GenManager=Base+0x10,Slots=Base+0x1000,Nodes=Base+0x4000;
     std::vector<uint8_t> bytes=std::vector<uint8_t>(0x30000);

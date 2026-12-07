@@ -5,9 +5,8 @@
 #include <cstdio>
 #include <cstring>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::mulegoal;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"mule goal oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 namespace {
 constexpr uint64_t Image=0x140000000ULL,ImageSize=0x8000000,Heap=0x20000000ULL;
 // Offsets of the fake objects in the heap block.

@@ -1,9 +1,8 @@
 #include "zipline_levels.h"
 #include "own_strand.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod::ziplines;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"zipline levels oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static Zip zip(unsigned n){Zip z;z.record=100*n;z.object=z.record-0x18;z.online="z"+std::to_string(n);z.owner=mod::own_strand::Net;z.state=2;z.level=1;return z;}
 static mod::groupevents::Answer notice(const Zip& z,int64_t level,const char* kind="level"){
     mod::groupevents::Answer a;a.read=true;a.events.push_back({kind,mod::groupevents::levelKey(z.online),level});return a;}

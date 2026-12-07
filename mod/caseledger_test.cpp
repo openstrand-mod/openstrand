@@ -12,10 +12,9 @@
 #include <cmath>
 #include <cstdio>
 #include <map>
+#include "../common/test_support.h"
 using namespace mod::caseledger;
 using mod::cargo::Record;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"caseledger oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 
 constexpr uint32_t Crate=77, Other=88;
 static std::string cj(const std::string& id,const std::string& where,const std::string& holder,double x,double y,double z,

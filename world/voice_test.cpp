@@ -1,10 +1,9 @@
 #include "voice.h"
 #include "relay.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace world;
 namespace v=ds::voice;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"voice relay oracle line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
 struct Sim {
     std::map<uint64_t,VoicePeer> peers;
     struct Sent {VoiceAddress to;v::Packet packet;};std::vector<Sent> sent;

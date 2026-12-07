@@ -10,11 +10,10 @@
 #include <limits>
 #include <map>
 #include <thread>
+#include "../common/test_support.h"
 using namespace mod::mulehit;
 namespace enemyhit=mod::enemyhit;
 namespace {
-int failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"mulehit oracle line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
 constexpr float Nan=std::numeric_limits<float>::quiet_NaN();
 MuleHit fist(){
     MuleHit h;h.life=12.5f;h.conscious=30.f;h.reaction=1.f;h.attackId=0x117;h.pos[0]=1234.56;h.pos[1]=-77.25;h.pos[2]=5.5;

@@ -9,12 +9,12 @@
 #include <cmath>
 #include <memory>
 #include <random>
+#include "../common/test_support.h"
 using namespace world;
 using mod::groupevents::Event;
 using mod::storycases::Share;
 using mod::storycases::View;
-static unsigned failures=0,counter=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"storycases server oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
+static unsigned counter=0;
 constexpr int64_t Now=1800000000;
 constexpr uint64_t M=10;
 struct Server {

@@ -3,11 +3,10 @@
 #include <cmath>
 #include <cstdio>
 #include <limits>
+#include "../common/test_support.h"
 using namespace mod::bt_authority;
 using mod::bt_identity::Kind;
 namespace {
-int failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"bt authority line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
 constexpr uint64_t Key=mod::bt_identity::KeyBit|123;
 const mod::authority::Vec3 Place{};
 Observation sam(uint64_t id,double x){Observation s;s.player=id;s.place={x,0,0};s.speed=1;return s;}

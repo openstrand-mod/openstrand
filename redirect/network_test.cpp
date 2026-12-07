@@ -2,10 +2,9 @@
 #include "network_policy.h"
 #include <cstdio>
 #include <cstring>
+#include "../common/test_support.h"
 
 using namespace redirect;
-static int failures = 0;
-#define CHECK(cond) do { if(!(cond)) { std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond); ++failures; } } while(0)
 
 static Endpoint v4(uint8_t a, uint8_t b, uint8_t c, uint8_t d) {
     Endpoint e; e.family = kAfInet; e.addr[0] = a; e.addr[1] = b; e.addr[2] = c; e.addr[3] = d; return e;

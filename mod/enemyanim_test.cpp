@@ -8,10 +8,9 @@
 #include <cstdio>
 #include <cstring>
 #include <stdexcept>
+#include "../common/test_support.h"
 using namespace mod::enemyanim;
 namespace {
-int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"enemyanim oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 constexpr double Pi=3.14159265358979323846;
 uint32_t bits(float f){uint32_t u;std::memcpy(&u,&f,4);return u;}
 Value val(uint8_t i,Kind k,Raw r){Value v;v.index=i;v.kind=k;v.raw=r;return v;}

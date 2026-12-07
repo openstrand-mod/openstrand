@@ -4,9 +4,8 @@
 #include "limits.h"
 #include <cstdio>
 #include <vector>
+#include "../common/test_support.h"
 using namespace world;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"limits oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 constexpr uint32_t A=0x0a000001,B=0x0a000002,Loop=0x7f000001;
 int main(){
     {   // Connections at once: the cap per address; another address is not affected; a closed one frees its place.

@@ -6,9 +6,8 @@
 // take them back.
 #include "world.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace world;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"wasted oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static unsigned counter=0;
 static const std::string Ann=playerId("ann"),Bob=playerId("bob"),Carl=playerId("carl");
 constexpr int64_t T0=1000000;

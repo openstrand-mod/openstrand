@@ -9,9 +9,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <random>
+#include "../common/test_support.h"
 using namespace collection;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"collection oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static const char* Alpha="0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 // The test's own base32, so it can write data the library would never write.
 static std::string encode(const std::vector<uint8_t>& b){

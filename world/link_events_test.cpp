@@ -1,9 +1,9 @@
 // Two worlds through their real HTTP surfaces and link pollers. Every protection has a mutant in test_mutants.py.
 #include "front.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace world;
-static unsigned failures=0,counter=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"linked events oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
+static unsigned counter=0;
 constexpr int64_t Now=1800000000;
 static LinkConfig config(const std::string& name){LinkConfig c;c.name=name;c.key="pair-secret";c.importFilter=c.exportFilter=parseFilter("all");c.eventImport=c.eventExport=parseEventFilter("all");return c;}
 struct Server {

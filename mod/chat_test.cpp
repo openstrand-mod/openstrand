@@ -3,9 +3,9 @@
 #include <chrono>
 #include <cstdio>
 #include <thread>
+#define TEST_LABEL "chat"
+#include "../common/test_support.h"
 using namespace mod::chat;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"chat oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static Press ch(char16_t c){return {Press::Char,c};}
 struct Game {
     std::vector<std::u16string> drawn;std::string order;unsigned hides=0,takes=0,gives=0;bool refuse=false;std::vector<Press> queue;std::vector<std::string> sent;

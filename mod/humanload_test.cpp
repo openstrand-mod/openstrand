@@ -7,12 +7,11 @@
 #include <cstring>
 #include <map>
 #include <stdexcept>
+#include "../common/test_support.h"
 using namespace mod::humanload;
 namespace sp=mod::spawners;
 namespace al=mod::arenaload;
 namespace {
-int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"humanload oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 constexpr uint64_t B=0x140000000,Getter=B+0x1100000,X=0x20000000;
 constexpr uint64_t SMO=X+0x1000,REF=X+0x2000,HANDLE=X+0x2100,LOC=X+0x2200,LTXT=X+0x2300,SE=X+0x2400,
     REF2=X+0x2800,HANDLE2=X+0x2900,LOC2=X+0x2a00,LTXT2=X+0x2b00,SE2=X+0x2c00,

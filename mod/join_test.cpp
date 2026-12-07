@@ -4,9 +4,9 @@
 #include <limits>
 #include <cmath>
 #include <optional>
+#define TEST_LABEL "join"
+#include "../common/test_support.h"
 using namespace mod::join;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"join oracle: %s\n",#__VA_ARGS__);++failures;}}while(0)
 namespace {
 struct World {
     uint64_t base=0x100000;std::vector<unsigned char> bytes=std::vector<unsigned char>(0x40000);

@@ -2,10 +2,9 @@
 #include "storyfinish.h"
 #include "../world/storysave_format.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod::storyfinish;
 namespace o=mod::orders;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"hostfinish oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static Session context(){return {"game1","shared1","server1",true,true,"",{},""};}
 static View view(){View v;v.loaded=v.active=v.quiet=true;v.saveBusy=false;v.orders={{10,o::Progress,2,0},{11,o::Progress,2,1},{12,o::Available,o::Completed,0}};v.newest=mod::story::Stamp{"autosave0",1,400};return v;}
 static Step at(Host& h,View& v,uint64_t t){v.now=t;return h.tick(v);}

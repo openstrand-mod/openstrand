@@ -2,9 +2,8 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include "../common/test_support.h"
 using namespace mod::cutscene;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"cutscene oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 struct Fake {
     const uint64_t base=0x140000000,gs=0x100000,menu=0x110000,pages=0x120000,layers=0x130000,page=0x140000,menuRes=0x150000;
     const uint64_t module=0x200000,movieRes=0x210000,queuedRes=0x220000,request=0x230000,queue=0x240000;

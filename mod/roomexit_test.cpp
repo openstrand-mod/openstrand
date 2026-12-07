@@ -5,9 +5,8 @@
 #include <map>
 #include <vector>
 #include <algorithm>
+#include "../common/test_support.h"
 using namespace mod::roomexit;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"roomexit oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 namespace {
 constexpr uint64_t Base=0x140000000,Flow=0x200000, Mission=0x300000, Receiver=0x400000,ContextObject=0x500000;
 constexpr uint64_t Nodes=0x600000,Room=0x700000,Players=0x800000,PlayerList=0x810000,Player=0x820000;

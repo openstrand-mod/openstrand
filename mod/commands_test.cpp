@@ -2,9 +2,8 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include "../common/test_support.h"
 using namespace mod::commands;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"oracle %d: %s\n",__LINE__,#x);++failures;}}while(0)
 struct Memory {
     std::map<uint64_t,unsigned char> data;unsigned reads=0;
     template<class T> void put(uint64_t at,T v){auto p=reinterpret_cast<unsigned char*>(&v);for(size_t i=0;i<sizeof(v);++i)data[at+i]=p[i];}

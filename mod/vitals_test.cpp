@@ -4,9 +4,8 @@
 #include <cstdio>
 #include <cstring>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::vitals;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"vitals oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 int main(){
     CHECK(control(2)&&control(3));CHECK(control(4|0x10)&&!control(4)&&!control(4|8));CHECK(control(8)&&!control(0)&&!control(0x10));
     const uint64_t base=0x10000,entity=base+0x100;std::vector<uint8_t> mem(0x6000);bool deny=false;

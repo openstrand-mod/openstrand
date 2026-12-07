@@ -3,11 +3,10 @@
 #include <cstring>
 #include <cstdio>
 #include <limits>
+#include "../common/test_support.h"
 using namespace mod::groupvoidouts;
 using mod::voidout::Crater;
 using mod::voidout::Table;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"groupvoidouts oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static Crater crater(uint32_t id,double x=10,uint32_t area=3){Crater k;k.id=id;k.position={x,20,30};k.radius=75;k.yaw=0.7f;k.area=area;return k;}
 static mod::groupevents::Answer answer(const std::vector<mod::groupevents::Event>& events={},bool on=true){
     mod::groupevents::Answer a;a.read=true;a.on=on;a.events=events;return a;

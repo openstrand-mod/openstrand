@@ -6,11 +6,10 @@
 #include "../common/json.h"
 #include <cstdio>
 #include <fstream>
+#include "../common/test_support.h"
 using namespace launcher;
 namespace rt=mod::route;
 namespace fs=std::filesystem;
-static int failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"challenges oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static void write(const fs::path& p,const std::string& s){fs::create_directories(p.parent_path());std::ofstream(p,std::ios::binary)<<s;}
 static rt::Route ridge(double to=300){rt::Route r;r.name="Ridge";r.author="Ann";r.points={{0,0,0},{to/2,30,0},{to,0,0}};return r;}
 

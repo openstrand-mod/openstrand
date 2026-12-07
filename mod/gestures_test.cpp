@@ -6,10 +6,10 @@
 #include <cstdio>
 #include <cstring>
 #include <set>
+#define TEST_LABEL "gestures"
+#include "../common/test_support.h"
 using namespace mod;
 namespace {
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"gestures oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 unsigned boolIndex(const char* n){for(unsigned i=0;i<controls::BoolCount;++i)if(controls::BoolNames[i]&&!std::strcmp(controls::BoolNames[i],n))return i;
     std::fprintf(stderr,"gestures oracle: no %s\n",n);++failures;return 0;}
 unsigned floatIndex(const char* n){for(unsigned i=0;i<controls::FloatCount;++i)if(controls::FloatNames[i]&&!std::strcmp(controls::FloatNames[i],n))return i;

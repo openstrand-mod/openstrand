@@ -4,9 +4,9 @@
 #include "signatures.h"
 #include <cctype>
 #include <cstdio>
+#define TEST_LABEL "identity"
+#include "../common/test_support.h"
 using namespace world::identity;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"identity oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 template<size_t N> static std::array<uint8_t,N> bytes(const std::string& h){std::array<uint8_t,N> a{};CHECK(unhex(h,a.data(),N));return a;}
 static std::string raw(const std::string& h){std::string s(h.size()/2,'\0');CHECK(unhex(h,reinterpret_cast<uint8_t*>(&s[0]),s.size()));return s;}
 static void vectors(){

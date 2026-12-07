@@ -6,11 +6,10 @@
 #include "../core/core.h"
 #include <cmath>
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod::btworld;
 namespace au=mod::authority;namespace ts=mod::trapsteer;namespace bc=ds::broadcast;namespace ba=mod::bt_authority;namespace wm=mod::worldmules;
 namespace {
-int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"btworld oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 std::array<uint8_t,16> uuidOf(uint64_t n){std::array<uint8_t,16> u{};for(size_t i=0;i<16;++i)u[i]=uint8_t((n*0x9e3779b97f4a7c15ULL>>(i%8*8))^(i*37+n));return u;}
 Look gazerAt(uint64_t n,double x,double y,double z=0,uint32_t lod=2,float life=100,bool entity=true){Look l;l.g.address=0x10000+n*0x1000;l.g.uuid=uuidOf(n);l.g.life=life;l.g.lod=lod;l.at={x,y,z};l.entity=entity;return l;}
 

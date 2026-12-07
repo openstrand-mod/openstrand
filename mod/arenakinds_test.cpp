@@ -4,9 +4,9 @@
 #include <iostream>
 #include <map>
 #include <stdexcept>
+#include "../common/test_support.h"
 using namespace mod::arenakinds;
 namespace al = mod::arenaload;
-#define CHECK(x) do { if (!(x)) throw std::runtime_error("arenakinds oracle: " #x); } while (0)
 
 struct Fake {
     static constexpr uint64_t B = 0x140000000;
@@ -386,7 +386,7 @@ struct StreamWorld {
         a.storageFor = [](Kind) { return al::Storage{REF, LOC, REC}; };
         a.link = [this](uint64_t ref, uint64_t loc, const Uuid& target) {
             order += 'l';
-            CHECK(ref == REF && loc == LOC);
+            REQUIRE(ref == REF && loc == LOC);
             put(HANDLE, SE);
             put(HANDLE + 8, SMO);
             put(SE, LTXT);
@@ -435,44 +435,44 @@ struct StreamWorld {
 int main() {
     try {
         // 1. Built-in kinds table invariants.
-        CHECK(all().size() == size_t(Kind::Count));
-        CHECK(findByName("titan") == Kind::Titan && info(Kind::Titan).catcherType == 3 && info(Kind::Titan).locationKnown);
-        CHECK(findByName("whale") == Kind::Whale && info(Kind::Whale).catcherType == 2 && info(Kind::Whale).locationKnown);
-        CHECK(findByName("octopus") == Kind::Octopus && info(Kind::Octopus).catcherType == 0 && info(Kind::Octopus).locationKnown);
-        CHECK(findByName("quad") == Kind::Quad && info(Kind::Quad).catcherType == 1 && info(Kind::Quad).locationKnown);
-        CHECK(findByName("ghost") == Kind::Ghost && info(Kind::Ghost).catcherType == 4 && !info(Kind::Ghost).locationKnown);
-        CHECK(!findByName("catcher") && !findByName("higgs") && !findByName(""));
-        CHECK(findByCatcherType(0) == Kind::Octopus && findByCatcherType(1) == Kind::Quad &&
+        REQUIRE(all().size() == size_t(Kind::Count));
+        REQUIRE(findByName("titan") == Kind::Titan && info(Kind::Titan).catcherType == 3 && info(Kind::Titan).locationKnown);
+        REQUIRE(findByName("whale") == Kind::Whale && info(Kind::Whale).catcherType == 2 && info(Kind::Whale).locationKnown);
+        REQUIRE(findByName("octopus") == Kind::Octopus && info(Kind::Octopus).catcherType == 0 && info(Kind::Octopus).locationKnown);
+        REQUIRE(findByName("quad") == Kind::Quad && info(Kind::Quad).catcherType == 1 && info(Kind::Quad).locationKnown);
+        REQUIRE(findByName("ghost") == Kind::Ghost && info(Kind::Ghost).catcherType == 4 && !info(Kind::Ghost).locationKnown);
+        REQUIRE(!findByName("catcher") && !findByName("higgs") && !findByName(""));
+        REQUIRE(findByCatcherType(0) == Kind::Octopus && findByCatcherType(1) == Kind::Quad &&
               findByCatcherType(2) == Kind::Whale && findByCatcherType(3) == Kind::Titan &&
               findByCatcherType(4) == Kind::Ghost && !findByCatcherType(5));
-        CHECK(refusal(info(Kind::Titan)).empty() && refusal(info(Kind::Whale)).empty() && refusal(info(Kind::Octopus)).empty() &&
+        REQUIRE(refusal(info(Kind::Titan)).empty() && refusal(info(Kind::Whale)).empty() && refusal(info(Kind::Octopus)).empty() &&
               refusal(info(Kind::Quad)).empty());
         for (Kind k : {Kind::Ghost}) {
             const std::string r = refusal(info(k));
-            CHECK(!r.empty() && r.find("not verified: ") == 0 && r.find("catcherloc") != std::string::npos);
+            REQUIRE(!r.empty() && r.find("not verified: ") == 0 && r.find("catcherloc") != std::string::npos);
         }
 
         // 2. Generalized arenaload parse (octopus/quad/ghost) & refusal for an unknown Location (ghost).
         for (const char* name : {"octopus", "quad", "ghost"}) {
             auto c = al::parse(std::string("arenaload ") + name + " template pool 3 run", "run");
-            CHECK(c && c->verb == al::Verb::Load && c->templateRoute && c->pool == 3 && !c->boss && c->kind == findByName(name));
+            REQUIRE(c && c->verb == al::Verb::Load && c->templateRoute && c->pool == 3 && !c->boss && c->kind == findByName(name));
             auto u = al::parse(std::string("arenaunload ") + name + " run", "run");
-            CHECK(u && u->verb == al::Verb::Unload && u->kind == findByName(name));
+            REQUIRE(u && u->verb == al::Verb::Unload && u->kind == findByName(name));
             auto l = al::parse(std::string("arenaloaded ") + name + " run", "run");
-            CHECK(l && l->verb == al::Verb::Loaded && l->kind == findByName(name));
+            REQUIRE(l && l->verb == al::Verb::Loaded && l->kind == findByName(name));
             auto sc = al::parse(std::string("arenaload ") + name + " scene run", "run");
-            CHECK(sc && sc->sceneRoute && !sc->boss);
+            REQUIRE(sc && sc->sceneRoute && !sc->boss);
             // Default table: an unknown Location (the ghost's) refuses cleanly with zero writes.
             StreamWorld sw(*c->kind, "dummy", Uuid{{1}}, info(*c->kind).catcherType);
             const auto before = sw.mem;
             auto s = sw.sampler();
             if (*c->kind == Kind::Ghost) {
-                CHECK(!al::load(s, *c, {true, true, true}, sw.api(false), sw.state, [&](const std::string& r) { sw.logged += r; }));
-                CHECK(sw.order.empty() && sw.mem == before && !sw.state.active && sw.logged.find("catcherloc") != std::string::npos);
+                REQUIRE(!al::load(s, *c, {true, true, true}, sw.api(false), sw.state, [&](const std::string& r) { sw.logged += r; }));
+                REQUIRE(sw.order.empty() && sw.mem == before && !sw.state.active && sw.logged.find("catcherloc") != std::string::npos);
             }
             // Scene route refused for non-mission-plan kinds.
-            CHECK(!al::load(s, *sc, {true, true, true}, sw.api(false), sw.state, [&](const std::string& r) { sw.logged += r; }));
-            CHECK(sw.order.empty() && sw.mem == before);
+            REQUIRE(!al::load(s, *sc, {true, true, true}, sw.api(false), sw.state, [&](const std::string& r) { sw.logged += r; }));
+            REQUIRE(sw.order.empty() && sw.mem == before);
         }
 
         // 3. Full arenaload KIND template [pool N] -> arenaloaded -> arenaunload for octopus, quad (DERIVED territory!), ghost.
@@ -485,23 +485,23 @@ int main() {
             const auto [k, path, ctype, initPool, askPool, derived] = tc;
             StreamWorld sw(k, path, Uuid{{0xaa, ctype}}, ctype, derived);
             auto c = al::parse(std::string("arenaload ") + info(k).name + " template pool " + std::to_string(askPool) + " run", "run");
-            CHECK(c);
+            REQUIRE(c);
             auto s = sw.sampler();
             auto api = sw.api(true);
             auto log = [&](const std::string& r) { sw.logged += r; };
-            CHECK(al::load(s, *c, {true, true, true}, api, sw.state, log));
-            CHECK(sw.order == "lr" && sw.state.active && sw.state.stream && sw.state.kind == k);
+            REQUIRE(al::load(s, *c, {true, true, true}, api, sw.state, log));
+            REQUIRE(sw.order == "lr" && sw.state.active && sw.state.stream && sw.state.kind == k);
             sw.order.clear();
-            CHECK(al::loaded(s, {true, true, true}, api, sw.state, log) == al::Progress::Waiting);
+            REQUIRE(al::loaded(s, {true, true, true}, api, sw.state, log) == al::Progress::Waiting);
             sw.arrive(initPool, initPool, derived);
-            CHECK(al::loaded(s, {true, true, true}, api, sw.state, log) == al::Progress::Waiting);
-            CHECK(sw.state.listed && sw.state.poolSet && sw.get<uint32_t>(StreamWorld::RES + mod::game::BtUnitResource::Pool) == askPool);
-            CHECK(sw.get<uint32_t>(StreamWorld::RES + mod::game::BtUnitResource::Entities) == askPool);
+            REQUIRE(al::loaded(s, {true, true, true}, api, sw.state, log) == al::Progress::Waiting);
+            REQUIRE(sw.state.listed && sw.state.poolSet && sw.get<uint32_t>(StreamWorld::RES + mod::game::BtUnitResource::Pool) == askPool);
+            REQUIRE(sw.get<uint32_t>(StreamWorld::RES + mod::game::BtUnitResource::Entities) == askPool);
             sw.bodyIn();
-            CHECK(al::loaded(s, {true, true, true}, api, sw.state, log) == al::Progress::Complete);
+            REQUIRE(al::loaded(s, {true, true, true}, api, sw.state, log) == al::Progress::Complete);
             sw.order.clear();
-            CHECK(al::unload(s, {true, true, true}, api, sw.state, log));
-            CHECK(!sw.state.active && sw.get<uint32_t>(StreamWorld::RES + mod::game::BtUnitResource::Pool) == initPool &&
+            REQUIRE(al::unload(s, {true, true, true}, api, sw.state, log));
+            REQUIRE(!sw.state.active && sw.get<uint32_t>(StreamWorld::RES + mod::game::BtUnitResource::Pool) == initPool &&
                   sw.get<uint32_t>(StreamWorld::RES + mod::game::BtUnitResource::Entities) == initPool &&
                   sw.get<uint64_t>(StreamWorld::T + mod::game::DSCatcherTerritoryLocator::Scene) == 0);
         }
@@ -509,21 +509,21 @@ int main() {
         // 4. `catcherloc` command parsing (stamp & type protections).
         {
             auto p = parseProbe("catcherloc run", "run");
-            CHECK(p && !p->listKinds && !p->filterType);
+            REQUIRE(p && !p->listKinds && !p->filterType);
             auto pk = parseProbe("catcherloc kinds run", "run");
-            CHECK(pk && pk->listKinds);
+            REQUIRE(pk && pk->listKinds);
             auto po = parseProbe("catcherloc octopus run", "run");
-            CHECK(po && po->filterType == 0);
+            REQUIRE(po && po->filterType == 0);
             auto pq = parseProbe("catcherloc quad run", "run");
-            CHECK(pq && pq->filterType == 1);
+            REQUIRE(pq && pq->filterType == 1);
             auto pg = parseProbe("catcherloc ghost run", "run");
-            CHECK(pg && pg->filterType == 4);
+            REQUIRE(pg && pg->filterType == 4);
             auto pn = parseProbe("catcherloc 1 run", "run");
-            CHECK(pn && pn->filterType == 1);
+            REQUIRE(pn && pn->filterType == 1);
             for (const char* bad : {"catcherloc", "catcherloc wrong", "catcherloc 5 run", "catcherloc 8 run",
                                     "catcherloc catcher run", "catcherloc a b run", "other run"})
-                CHECK(!parseProbe(bad, "run"));
-            CHECK(!parseProbe("catcherloc run", ""));
+                REQUIRE(!parseProbe(bad, "run"));
+            REQUIRE(!parseProbe("catcherloc run", ""));
         }
 
         // 5. `catcherloc` gate protections (lab, thread, loaded).
@@ -537,8 +537,8 @@ int main() {
                 if (i == 1) g.thread = false;
                 if (i == 2) g.loaded = false;
                 std::string out;
-                CHECK(!probe(s, {}, g, [&](const std::string& r) { out += r; }));
-                CHECK(out.find("refused") != std::string::npos && f.mem == before);
+                REQUIRE(!probe(s, {}, g, [&](const std::string& r) { out += r; }));
+                REQUIRE(out.find("refused") != std::string::npos && f.mem == before);
             }
         }
 
@@ -546,11 +546,11 @@ int main() {
         {
             Fake f;
             std::string out;
-            CHECK(probe(f.sampler(), {true, std::nullopt}, {true, true, true}, [&](const std::string& r) { out += r; }));
-            CHECK(out.find("kind titan type 3 known yes") != std::string::npos);
-            CHECK(out.find("kind octopus type 0 known yes") != std::string::npos);
-            CHECK(out.find("kind quad type 1 known yes") != std::string::npos);
-            CHECK(out.find("kind ghost type 4 known no") != std::string::npos);
+            REQUIRE(probe(f.sampler(), {true, std::nullopt}, {true, true, true}, [&](const std::string& r) { out += r; }));
+            REQUIRE(out.find("kind titan type 3 known yes") != std::string::npos);
+            REQUIRE(out.find("kind octopus type 0 known yes") != std::string::npos);
+            REQUIRE(out.find("kind quad type 1 known yes") != std::string::npos);
+            REQUIRE(out.find("kind ghost type 4 known no") != std::string::npos);
         }
 
         // 7. `catcherloc` full read-only scan: base + DERIVED territories & scenes, units, streaming map holders, table-rows.
@@ -558,27 +558,27 @@ int main() {
             Fake f;
             const auto before = f.mem;
             std::string out;
-            CHECK(probe(f.sampler(), {}, {true, true, true}, [&](const std::string& r) { out += r; }));
-            CHECK(f.mem == before);
-            CHECK(out.find("area 200") != std::string::npos);
-            CHECK(out.find("scn_00130_bt_catcher") != std::string::npos);
-            CHECK(out.find("pe_cto_octopus") != std::string::npos);
+            REQUIRE(probe(f.sampler(), {}, {true, true, true}, [&](const std::string& r) { out += r; }));
+            REQUIRE(f.mem == before);
+            REQUIRE(out.find("area 200") != std::string::npos);
+            REQUIRE(out.find("scn_00130_bt_catcher") != std::string::npos);
+            REQUIRE(out.find("pe_cto_octopus") != std::string::npos);
             // Derived quad territory + derived quad scene MUST be matched via RTTI type-id range!
-            CHECK(out.find("type_id 103") != std::string::npos);
-            CHECK(out.find("bt_area_668_quad") != std::string::npos);
-            CHECK(out.find("pe_ctq_quad") != std::string::npos);
-            CHECK(out.find("table-row kind=quad type=1 location=\"levels/worlds/_l200_area02/leveldata/gl_ld/bt_area_668_quad\"") != std::string::npos);
+            REQUIRE(out.find("type_id 103") != std::string::npos);
+            REQUIRE(out.find("bt_area_668_quad") != std::string::npos);
+            REQUIRE(out.find("pe_ctq_quad") != std::string::npos);
+            REQUIRE(out.find("table-row kind=quad type=1 location=\"levels/worlds/_l200_area02/leveldata/gl_ld/bt_area_668_quad\"") != std::string::npos);
             // Unlisted ghost unit resource found in actor manager + streaming map holder!
-            CHECK(out.find("ghost_catcher_objects") != std::string::npos);
-            CHECK(out.find("pe_ctg_ghost") != std::string::npos);
-            CHECK(out.find("1 jellyfish unit(s)") != std::string::npos);
+            REQUIRE(out.find("ghost_catcher_objects") != std::string::npos);
+            REQUIRE(out.find("pe_ctg_ghost") != std::string::npos);
+            REQUIRE(out.find("1 jellyfish unit(s)") != std::string::npos);
 
             // Filtered probe: quad only omits octopus and ghost.
             std::string qout;
-            CHECK(probe(f.sampler(), {false, uint8_t(1)}, {true, true, true}, [&](const std::string& r) { qout += r; }));
-            CHECK(qout.find("bt_area_668_quad") != std::string::npos);
-            CHECK(qout.find("scn_00130_bt_catcher") == std::string::npos);
-            CHECK(qout.find("ghost_catcher_objects") == std::string::npos);
+            REQUIRE(probe(f.sampler(), {false, uint8_t(1)}, {true, true, true}, [&](const std::string& r) { qout += r; }));
+            REQUIRE(qout.find("bt_area_668_quad") != std::string::npos);
+            REQUIRE(qout.find("scn_00130_bt_catcher") == std::string::npos);
+            REQUIRE(qout.find("ghost_catcher_objects") == std::string::npos);
         }
 
         // 8. Bounds & managers protections.
@@ -586,8 +586,8 @@ int main() {
             Fake f;
             f.put(Fake::CM + mod::game::DSCatcherManager::TerritoryCount, int32_t(MaxTerritories + 1));
             std::string out;
-            CHECK(!probe(f.sampler(), {}, {true, true, true}, [&](const std::string& r) { out += r; }));
-            CHECK(out.find("implausible") != std::string::npos);
+            REQUIRE(!probe(f.sampler(), {}, {true, true, true}, [&](const std::string& r) { out += r; }));
+            REQUIRE(out.find("implausible") != std::string::npos);
         }
         {
             Fake f;
@@ -595,8 +595,8 @@ int main() {
             f.put(Fake::B + mod::game::GameActorManager::Slot, uint64_t(0));
             f.put(Fake::B + StreamSlot, uint64_t(0));
             std::string out;
-            CHECK(!probe(f.sampler(), {}, {true, true, true}, [&](const std::string& r) { out += r; }));
-            CHECK(out.find("unavailable") != std::string::npos);
+            REQUIRE(!probe(f.sampler(), {}, {true, true, true}, [&](const std::string& r) { out += r; }));
+            REQUIRE(out.find("unavailable") != std::string::npos);
         }
 
         std::cout << "arenakinds: kinds table, generalized arenaload and catcherloc probe passed\n";

@@ -4,9 +4,9 @@
 #include <cstring>
 #include <limits>
 #include <vector>
+#define TEST_LABEL "quickchat"
+#include "../common/test_support.h"
 using namespace mod::quickchat;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"quickchat oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 struct FakeHud {
     std::vector<std::u16string> drawn;std::string order;unsigned hides=0;bool ready=true;
     Hud hud(){

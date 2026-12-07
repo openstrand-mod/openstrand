@@ -4,10 +4,9 @@
 #include "../world/cases.h"
 #include <algorithm>
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod::caseledger;
 namespace wc=mod::worldcargo;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"world cargo flow line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
 struct Game {
     std::string me;Core core;std::vector<mod::cargo::Record> records;std::set<std::string> claims;uint64_t clock=10000,serial=100;
     explicit Game(std::string name):me(std::move(name)){}

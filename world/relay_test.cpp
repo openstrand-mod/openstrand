@@ -8,11 +8,10 @@
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include "../common/test_support.h"
 using namespace world;
 namespace bc=ds::broadcast;
 using ds::relay::Buffer;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"relay oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static bc::Presence blockOf(const ds::State& s){ds::Packet q;q.kind=ds::Kind::Presence;q.state=s;auto b=ds::encode(q);return bc::presenceOf(b.data());}
 static ds::State standing(std::array<double,3> at){ds::State s;s.position=at;s.action=3;return s;}
 struct Sim {

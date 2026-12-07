@@ -2,9 +2,8 @@
 #include "../vendor/g711/g711.h"
 #include <cmath>
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace ds::voice;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"voice launcher oracle line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
 static Packet frame(uint64_t id,uint32_t sequence,uint64_t stamp,int16_t value=10000){
     Packet p;p.type=Type::Deliver;p.player=id;p.session=99;p.stream=123;p.stamp=stamp;p.sequence=sequence;p.gain=FullGain;
     Pcm pcm;pcm.fill(value);p.audio=compress(pcm);return p;

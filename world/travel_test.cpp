@@ -2,9 +2,8 @@
 #include "api.h"
 #include "identity.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace world;namespace id=world::identity;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"travel oracle: %s line %d\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 struct Server {
     unsigned count=0;World w;Front f;int64_t now=1800000000;id::Keys a=id::makeKeys(),b=id::makeKeys();std::string ta,tb;
     Server():w([this]{return "tok"+std::to_string(++count);}),f(w,"secret"){

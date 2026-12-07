@@ -3,9 +3,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include "../common/test_support.h"
 using namespace mod::marker;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"marker oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 int main(){
     // Fingerprint: every mod position is stamped, within 2 cm of the goal; ordinary positions are not.
     { for(double x=-9000;x<9000;x+=137.37)for(double y:{-4321.123,-0.4,0.0,0.9,1234.5678}){auto s=stamp({x,y,5});

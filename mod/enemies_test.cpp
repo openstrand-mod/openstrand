@@ -3,9 +3,8 @@
 #include <cstring>
 #include <map>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::enemies;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"enemy oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 static Mule mule(uint8_t n,uint32_t state,uint32_t flags=0){Mule m;m.address=0x1000+n;m.uuid[0]=n;m.uuid[9]=n;m.state=state;m.flags=flags;return m;}
 // A clone of the mod's (muleat.cpp): the locator UUID "openstra" and a serial in bytes 8-15, so every clone has one key().
 static Mule clone(uint8_t n,uint32_t state,uint32_t flags=0){Mule m;m.address=0x3000+n;std::memcpy(m.uuid.data(),"openstra",8);m.uuid[8]=n;m.state=state;m.flags=flags;m.clone=true;return m;}

@@ -2,9 +2,8 @@
 #include <cstdio>
 #include <cstring>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::pickuptarget;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"pickuptarget oracle: %s\n",#x);++failures;}}while(0)
 int main(){
     const uint64_t base=0x140000000,heap=0x20000000;std::vector<unsigned char> mem(0x100000);
     auto q=[&](uint64_t a,uint64_t v){std::memcpy(mem.data()+(a-heap),&v,8);};

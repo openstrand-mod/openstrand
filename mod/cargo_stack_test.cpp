@@ -6,9 +6,8 @@
 #include <cmath>
 #include <cstdio>
 #include <map>
+#include "../common/test_support.h"
 using namespace mod::stack;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"stack oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 namespace {
 struct Engine {
     struct Made{Case c;Transform at;};

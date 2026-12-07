@@ -16,10 +16,9 @@
 #include <deque>
 #include <memory>
 #include <limits>
+#include "../common/test_support.h"
 using namespace mod;
 namespace bc=ds::broadcast;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"storyboss oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 
 namespace {
 const std::array<uint8_t,16> Build{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16};

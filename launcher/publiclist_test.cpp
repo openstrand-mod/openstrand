@@ -17,10 +17,9 @@
 #include <sys/socket.h>
 #include <thread>
 #include <unistd.h>
+#include "../common/test_support.h"
 using namespace launcher;
 namespace pl=launcher::publiclist;
-static int failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"publiclist oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 template<class F> static bool throws(F f){try{f();}catch(const std::exception&){return true;}return false;}
 
 static json::Value goodRow(const std::string& id="0123456789abcdef",const std::string& address="203.0.114.10",int port=49100) {

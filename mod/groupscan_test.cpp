@@ -10,9 +10,8 @@
 #include <cstring>
 #include <map>
 #include <set>
+#include "../common/test_support.h"
 using namespace mod::groupscan;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"groupscan oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static std::array<uint8_t,16> uuid(uint8_t seed){std::array<uint8_t,16> u{};for(uint8_t i=0;i<16;++i)u[i]=uint8_t(seed*16+i);return u;}
 static Found bt(uint8_t seed,std::array<double,3> at){Found f;f.kind=bc::ScanMarkKind::Bt;f.at=at;f.id=uuid(seed);return f;}
 static Found cargo(std::array<double,3> at,uint32_t hash=0x1234){Found f;f.kind=bc::ScanMarkKind::Cargo;f.at=at;std::memcpy(f.id.data(),&hash,4);return f;}

@@ -8,9 +8,8 @@
 #include <map>
 #include <limits>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::promptlab;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"promptlab oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 namespace {
 constexpr uint64_t Image=0x140000000ULL,System=0x30000000ULL,ArrayAt=0x31000000ULL,Porter=0x32000000ULL,Controller=0x33000000ULL,State=0x34000000ULL,Action=0x35000000ULL;
 struct World {

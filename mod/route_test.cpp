@@ -6,9 +6,8 @@
 #include <cstdlib>
 #include <random>
 #include <stdexcept>
+#include "../common/test_support.h"
 using namespace mod::route;
-static int failures=0;
-#define CHECK(c) do{if(!(c)){std::fprintf(stderr,"%s:%d: CHECK failed: %s\n",__FILE__,__LINE__,#c);++failures;}}while(0)
 
 static Route straight(unsigned width=10,double to=300){
     Route r;r.name="Straight";r.author="Ann";r.rules.width=width;r.points={{0,0,0},{to/2,0,0},{to,0,0}};return r;}

@@ -1,8 +1,7 @@
 #include "virtual_pad.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace redirect::pad;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"pad oracle: %s\n",#x);++failures;}}while(0)
 int main(){
     bool on=true;
     CHECK(parse(nullptr,on)&&!on);CHECK(parse(L"",on)&&!on);CHECK(parse(L"0",on)&&!on);CHECK(parse(L"1",on)&&on);

@@ -2,9 +2,8 @@
 // that the mod's own rain is never reported back.
 #include "groupweather.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod::groupweather;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"groupweather oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 int main(){
     CHECK(cellKey(10,10)==cellKey(499,1)&&cellKey(10,10)!=cellKey(510,10)&&cellKey(-1,0)!=cellKey(1,0));
     {auto c=cellCentre(cellKey(1234,-777));CHECK(c[0]==1250&&c[1]==-750);}

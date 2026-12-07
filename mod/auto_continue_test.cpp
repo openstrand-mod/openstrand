@@ -1,8 +1,7 @@
 #include "auto_continue.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using mod::AutoContinue;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"auto continue oracle: %s\n",#x);++failures;}}while(0)
 int main(){
     {AutoContinue a;for(uint64_t t=0;t<20000;t+=50)CHECK(!a.tick(t,false));}            // off by default
     {AutoContinue a(true);unsigned n=0;for(uint64_t t=0;t<5000;t+=50)n+=a.tick(t,false);CHECK(n==0);   // not during start-up

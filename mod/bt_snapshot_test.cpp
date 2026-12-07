@@ -7,10 +7,9 @@
 #include <limits>
 #include <random>
 #include <stdexcept>
+#include "../common/test_support.h"
 using namespace mod::bt_snapshot;
 namespace {
-int failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"bt snapshot line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
 constexpr uint64_t Key=mod::bt_identity::KeyBit|123;
 constexpr float Pi=3.14159265358979323846f;
 template<class F> bool throws(F f){try{f();}catch(const std::invalid_argument&){return true;}return false;}

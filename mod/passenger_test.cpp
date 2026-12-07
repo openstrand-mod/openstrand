@@ -1,9 +1,8 @@
 #include "passenger.h"
 #include <cmath>
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod::passenger;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"passenger oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 static Look near(bool key=false){Look l;l.permitted=true;l.partnerInTruck=true;l.truck=0x7000;l.distance=2;l.key=key;return l;}
 int main(){
     // Getting on: only with the key, next to the partner's truck, permitted, mover free.

@@ -15,6 +15,7 @@
 #include <set>
 #include <sstream>
 #include <unistd.h>
+#include "../common/test_support.h"
 namespace fs=std::filesystem;
 // The launcher's atomicWrite (core.cpp) without the rest of core.cpp: this test links only the save code.
 namespace launcher {void atomicWrite(const fs::path& path,const std::string& bytes){
@@ -23,8 +24,6 @@ namespace launcher {void atomicWrite(const fs::path& path,const std::string& byt
     fs::rename(temp,path);}}
 using namespace launcher::playthroughs;
 namespace sv=launcher::saves;
-static int failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"playthroughs oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 template<class F> static bool throws(F f){try{f();}catch(const std::exception&){return true;}return false;}
 #define VEC(v) std::string(v,sizeof(v)-1)
 

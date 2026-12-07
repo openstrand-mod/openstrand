@@ -11,10 +11,10 @@
 #include <fstream>
 #include <functional>
 #include <sstream>
+#include "../common/test_support.h"
 using namespace world::storystate;
 namespace id=world::identity;
-static unsigned failures=0,counter=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"storystate oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
+static unsigned counter=0;
 constexpr uint64_t Now=1000000;            // the producer's clock (ms)
 constexpr int64_t At=1800000000000;        // its wall clock at the read (ms)
 constexpr int64_t Ann=11,Bob=22,Cy=33;     // parties

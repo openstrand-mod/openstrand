@@ -2,10 +2,9 @@
 #include <cstdio>
 #include <cstring>
 #include <limits>
+#include "../common/test_support.h"
 using namespace mod;
 using namespace vehiclebody;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"vehicle body oracle: %s line %d\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 struct Memory {
     std::map<uint64_t,uint8_t> bytes;uint64_t blocked=0;
     void zero(uint64_t a,size_t n){for(size_t i=0;i<n;++i)bytes[a+i]=0;}

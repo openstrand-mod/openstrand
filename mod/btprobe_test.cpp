@@ -13,9 +13,8 @@
 #include <map>
 #include <set>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::btprobe;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"btprobe oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 namespace {
 constexpr uint64_t Image=0x140000000ULL,Heap=0x20000000ULL;
 struct World {

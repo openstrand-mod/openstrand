@@ -1,9 +1,8 @@
 // The decision dialogs (storydialog.h) without a game: a fake port stands for the game's common dialogue.
 #include "storydialog.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod::storydialog;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"storydialog oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 struct Fake:Port {
     bool up=false,current=false,slotsIn=false,cancelled=false,overOpened=false,controller=true;int chosen=-1;unsigned opens=0,restores=0,closes=0,titles=0,locks=0,unlocks=0;
     std::string refuse;std::vector<std::u16string> rows;std::u16string title;bool titleWorks=true;bool neverCurrent=false;

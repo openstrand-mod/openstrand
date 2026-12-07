@@ -7,12 +7,11 @@
 #include <map>
 #include <memory>
 #include <set>
+#include "../common/test_support.h"
 #ifdef _WIN32
 #include <windows.h>
 #endif
 using namespace mod::gear;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"gear oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 namespace {
 constexpr uint64_t Image=0x140000000,CargoVtable=0x3dd8cc8,OdradekVtable=0x3da2ee8,OtherMover=0x3deddd8;
 struct Mem {

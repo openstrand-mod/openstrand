@@ -6,10 +6,9 @@
 #include <cstdio>
 #include <cstring>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::groupsignals;
 using mod::notice::Kind;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"groupsignals oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static std::vector<Kind> kinds(const Step& s){std::vector<Kind> k;for(auto& l:s.lines)k.push_back(l.kind);return k;}
 static Seen seen(uint64_t id,const char* name,uint16_t flags,double metres=10,bool shown=true){Seen s;s.id=id;s.name=name;s.flags=flags;s.metres=metres;s.shown=shown;return s;}
 int main(){

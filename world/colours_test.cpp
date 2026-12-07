@@ -3,9 +3,8 @@
 #include "identity.h"
 #include <cctype>
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace world;
-static unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"colours oracle: %s at %d\n",#x,__LINE__);++failures;}}while(0)
 int main(){
     unsigned serial=0;World w([&]{return "pass"+std::to_string(++serial);});Front f(w,"secret");
     auto post=[&](const std::string& key,const std::string& colour,const std::string& relay){Request r;r.method="POST";r.target="/secret/coop/notice-token";r.body="{\"player\":\""+key+"\",\"colour\":\""+colour+"\",\"relay_id\":\""+relay+"\"}";auto reply=f.handle(r,100);if(reply.status==200){Spot spot;spot.at=100;w.noteSpot(std::stoull(relay),spot);}return reply;};

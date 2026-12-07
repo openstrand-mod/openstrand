@@ -1,8 +1,7 @@
 #include "guard_win.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod::guard;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"guard oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 int main(){
     const uint64_t image=0x7ff700000000ull,end=image+0x8200000,site=image+0x22bdf1a;
     CHECK(matches(0xc0000005u,8,0,0,site,site,image,end));                       // execute fault at zero, returning to the call site

@@ -3,9 +3,9 @@
 #include "../mod/zipline_levels.h"
 #include "../mod/ziplines_fixture.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace world;
-static unsigned failures=0,counter=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"ziplines world oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
+static unsigned counter=0;
 struct Server {
     World w{[]{return "tok"+std::to_string(++counter);}};Front front{w,"ziptest"};int64_t now=1800000000;
     Server(){auto p=presetPolicy("friends");p.identity="none";p.build="everyone";p.enemies="off";w.setPolicy(p);}

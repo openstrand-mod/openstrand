@@ -2,11 +2,10 @@
 // where, what is said, and what is applied here, only to an order of the same party under way here.
 #include "grouporders.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod::grouporders;
 using mod::groupevents::Event;
 namespace orders=mod::orders;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"grouporders oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 constexpr uint64_t M=0x36330,N=0x372d7;
 static orders::Order order(uint64_t id,uint16_t state,uint8_t detail=2){orders::Order o;o.id=id;o.state=state;o.detail=detail;
     o.result=state==16?orders::Completed:state==orders::Progress?2:1;return o;}

@@ -7,9 +7,8 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include "../common/test_support.h"
 using namespace mod::groupsigns;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"groupsigns oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static const char* Body=R"({"format":1,"version":"ab-7","full":true,"wait_ms":3000,"more":false,"signs":[
  {"id":"tAAAAAAAAAAAA","c":"zygo_ann","t":"t","m":[9,7,22123],"l":[100000,-200000,30000],"r":[0,0,9000000],"exp":5,"q":226,"st":"Type1001","lp":4,
   "cm":[{"p":[12,40,41],"r":"","pi":-1,"d":false,"wr":"","lp":4}]},

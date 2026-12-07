@@ -6,10 +6,9 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::ordernames;
 
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"ordernames oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 static const Order* find(const std::vector<Order>& v,uint64_t id){for(const auto& o:v)if(o.mission==id)return &o;return nullptr;}
 
 static std::string utf16le(const std::string& s){std::string out;for(char c:s){out+=c;out+='\0';}return out;}

@@ -3,9 +3,8 @@
 #include "hudmarkers.h"
 #include <cstdio>
 #include <map>
+#include "../common/test_support.h"
 using namespace mod::hudmarkers;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"hudmarkers oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 int main(){
     mod::mapicons::Answer a;a.read=a.on=true;
     for(int i=0;i<5;++i){mod::mapicons::Player p;p.id=std::to_string(5001+i);p.x=100.0*i;p.y=0;p.z=0;p.area=i==4?7:3;a.players.push_back(p);}

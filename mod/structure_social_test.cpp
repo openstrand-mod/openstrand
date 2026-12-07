@@ -3,9 +3,8 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include "../common/test_support.h"
 using namespace mod::structure_social;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"structure social oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 struct Memory {
     static constexpr uint64_t Object=0x10000,String=0x20000,Base=0x140000000;
     std::map<uint64_t,std::vector<uint8_t>> blocks;

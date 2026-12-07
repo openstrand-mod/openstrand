@@ -1,9 +1,8 @@
 // The native game's history cursor, and live copies' native label metadata, through a running World's API.
 #include "world.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace world;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"structure social oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static json::Value doc(const Reply& r){CHECK(r.status==200);return json::parse(r.body);}
 static std::string session(World& w,const char* key,const char* name){return doc(w.signIn(key,name,"g")).get("session").get("token").string();}
 static std::string token(World& w,const char* key){return w.apiNoticeToken(key,100).get("token").string();}

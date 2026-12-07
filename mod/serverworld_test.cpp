@@ -7,9 +7,8 @@
 #include <cstring>
 #include <chrono>
 #include <map>
+#include "../common/test_support.h"
 using namespace mod::serverworld;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"server world oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static const std::string Key="abcd1234";
 static std::string tagged(const char* body){std::string id=std::string(body)+"0000";idtag::stamp(Key,id);return id;}
 static bool ask(const Filter& f,uint8_t owner,const std::string& id,uint32_t record=5){return f.allows(owner,id.empty()?nullptr:id.data(),uint32_t(id.size()),record);}

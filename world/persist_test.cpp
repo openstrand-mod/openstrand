@@ -9,9 +9,8 @@
 #include <fstream>
 #include <sstream>
 #include <unistd.h>
+#include "../common/test_support.h"
 using namespace world;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"persist oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 static std::string read(const std::string& path){std::ifstream f(path,std::ios::binary);if(!f)return "<missing>";std::stringstream s;s<<f.rdbuf();return s.str();}
 static bool exists(const std::string& path){return std::ifstream(path).good();}
 static std::string tokenOf(const Reply& r){return json::parse(r.body).get("session").get("token").string();}

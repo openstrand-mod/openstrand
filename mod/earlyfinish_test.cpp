@@ -4,14 +4,13 @@
 #include <algorithm>
 #include <cstdio>
 #include <memory>
+#include "../common/test_support.h"
 using namespace mod;
 using namespace mod::earlyfinish;
 using handin::Choice;
 using handin::Verdict;
 // A question on screen: another player's, or this player's own.
 static bool asking(const std::string& hud){return hud.find(" wants to finish ")!=std::string::npos||hud.find("Asking your group")==0;}
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"earlyfinish oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 constexpr uint64_t M=10,M2=11;
 static handin::Group group(std::vector<uint8_t> in,Choice choice=Choice::Complete,uint64_t m=M){
     handin::Group g;g.order=m;g.record=1;g.choice=choice;for(auto u:in)g.units.push_back({1,u,1});return g;}

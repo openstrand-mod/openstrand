@@ -4,10 +4,9 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include "../common/test_support.h"
 using namespace mod::carts;
 namespace layout=mod::game;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"carts oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 int main(){
     // Fake memory: image at 0x100000 (the manager slot at +Manager), heap above it.
     const uint64_t base=0x100000,heap=0x9000000;std::vector<uint8_t> image(layout::DSBaggage2Manager::Slot+16),mem(0x480000);

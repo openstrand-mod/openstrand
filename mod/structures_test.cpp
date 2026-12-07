@@ -3,9 +3,8 @@
 #include <cstdio>
 #include <cstring>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::structures;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"structures oracle: %s\n",#x);++failures;}}while(0)
 constexpr double Pi=3.14159265358979323846;
 int main(){
     {   // The construction table, read in one copy, and record by record when the one copy is not possible:

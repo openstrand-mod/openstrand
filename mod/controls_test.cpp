@@ -2,10 +2,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include "../common/test_support.h"
 using namespace mod::controls;
 namespace {
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"controls oracle: %s\n",#x);++failures;}}while(0)
 unsigned boolIndex(const char* name){for(unsigned i=0;i<BoolCount;++i)if(BoolNames[i]&&!std::strcmp(BoolNames[i],name))return i;std::fprintf(stderr,"controls oracle: no %s\n",name);++failures;return 0;}
 unsigned floatIndex(const char* name){for(unsigned i=0;i<FloatCount;++i)if(FloatNames[i]&&!std::strcmp(FloatNames[i],name))return i;std::fprintf(stderr,"controls oracle: no %s\n",name);++failures;return 0;}
 using Bits=std::array<uint8_t,ds::AnimationBoolBytes>;using Floats=std::array<float,ds::AnimationFloats>;

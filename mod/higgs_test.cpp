@@ -8,10 +8,9 @@
 #include <cstring>
 #include <map>
 #include <stdexcept>
+#include "../common/test_support.h"
 using namespace mod::spawners;
 namespace {
-int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"Higgs oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 constexpr uint64_t B=0x140000000,M=0x20000000,U=M+0x1000,R=M+0x2000,A=M+0x3000,Config=M+0x4000,
     H=M+0x5000,E=M+0x6000,Body=M+0x7000,Entity=M+0x8000,Dep=M+0x9000,Node=M+0xa000,Fallback=M+0xb000,
     Units=M+0xc000,Actors=M+0xd000,Array=M+0xe000,Getter=B+0x1100000,

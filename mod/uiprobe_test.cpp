@@ -7,9 +7,8 @@
 #include <cstring>
 #include <map>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::uiprobe;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"uiprobe oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 namespace {
 constexpr uint64_t Image=0x140000000ULL,Hub=0x20000000ULL,TimerObj=0x21000000ULL,TimerArr=0x21001000ULL,Entry=0x21002000ULL,Entry2=0x21003000ULL;
 constexpr uint64_t DlgObj=0x34000000ULL,PauseInfo=0x34001000ULL,Top=0x34002000ULL;

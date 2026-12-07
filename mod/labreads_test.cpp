@@ -7,11 +7,10 @@
 #include "../world/json.h"
 #include <cstdio>
 #include <set>
+#include "../common/test_support.h"
 using namespace mod::labreads;
 namespace sr=mod::spawnreg;
 namespace {
-int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"labreads oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 std::map<std::string,std::string> words(const std::string& line,const char* prefix="KILLGROUP"){
     std::map<std::string,std::string> m;auto p=mod::mstate::parseLine(line,prefix);if(!p)return m;for(auto& [k,v]:*p)m[k]=v;return m;}
 // A spawner whose members stay until released (a beating in the game: the members gone without a release).

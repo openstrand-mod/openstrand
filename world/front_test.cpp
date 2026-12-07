@@ -2,9 +2,8 @@
 // gateway address handed back, and the bearer token.
 #include "front.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace world;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"front oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 static Request req(const char* method,const std::string& target,const std::string& body="",const std::string& auth=""){
     Request r;r.method=method;r.target=target;r.body=body;r.headers["host"]="10.0.0.2:8089";if(!auth.empty())r.headers["authorization"]=auth;return r;}
 int main(){

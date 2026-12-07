@@ -4,9 +4,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include "../common/test_support.h"
 using namespace mod::carryplace;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"place oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 static Transform at(double x,double y,double z,double yaw,double pitch=0,double roll=0){Transform t;t.position={x,y,z};t.rotation=mod::structures::rotation(yaw,pitch,roll);return t;}
 static double gap(const Transform& a,const Transform& b){double d=0;for(int k=0;k<3;++k)d=std::fmax(d,std::fabs(a.position[size_t(k)]-b.position[size_t(k)]));for(int k=0;k<9;++k)d=std::fmax(d,std::fabs(double(a.rotation[size_t(k)]-b.rotation[size_t(k)])));return d;}
 int main(){

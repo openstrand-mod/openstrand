@@ -8,9 +8,8 @@
 #include <set>
 #include <atomic>
 #include <chrono>
+#include "../common/test_support.h"
 using namespace mod;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"colour adapter oracle: %s at %d\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 int main(){
     std::set<uint32_t> seen;
     for(auto c:colours::Palette){CHECK(seen.insert(c.rgb).second);double light=0;const double weights[]={.2126,.7152,.0722};for(unsigned i=0;i<3;++i){double v=double((c.rgb>>(16-i*8))&255)/255;light+=weights[i]*(v<=.04045?v/12.92:std::pow((v+.055)/1.055,2.4));}CHECK((light+.05)/.05>=3&&(1.05/(light+.05))>=3);}

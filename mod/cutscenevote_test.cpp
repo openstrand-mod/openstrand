@@ -5,11 +5,10 @@
 #include <cstdio>
 #include <deque>
 #include <random>
+#include "../common/test_support.h"
 using namespace mod;
 using namespace mod::cutscene;
 using groupevents::Event;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"cutscene oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 constexpr uint64_t ID=0x1234567890abcdefull,OTHER=0x0fedcba098765432ull;
 static Settings S(Rule r,unsigned vote=60,unsigned window=120,bool together=false){Settings s;s.rule=r;s.voteSeconds=vote;s.windowSeconds=window;s.together=together;return s;}
 static View V(Rule r,unsigned vote=60){View v;v.settings=S(r,vote);return v;}

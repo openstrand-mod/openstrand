@@ -9,10 +9,9 @@
 #include <set>
 #include <string>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::patrolpath;
 namespace {
-int failures = 0;
-#define CHECK(x) do { if (!(x)) { std::fprintf(stderr, "patrolpath oracle line %d: %s\n", __LINE__, #x); ++failures; } } while (0)
 
 struct SparseMem {
     std::map<uint64_t, uint8_t> bytes;

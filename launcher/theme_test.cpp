@@ -4,9 +4,8 @@
 #include "theme.h"
 #include <cmath>
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace launcher::theme;
-static int failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"theme oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static bool near(double a,double b,double eps=0.01){return std::fabs(a-b)<=eps;}
 
 static void brand() {

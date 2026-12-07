@@ -2,9 +2,8 @@
 #include "mulecargo.h"
 #include <cstdio>
 #include <cstring>
+#include "../common/test_support.h"
 using namespace mod::mulecargo;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"mulecargo oracle line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
 int main(){
     CHECK(fixAction(false,true,true,77,0)==FixAction::Report);
     CHECK(fixAction(false,true,false,77,0)==FixAction::None);

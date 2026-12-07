@@ -7,9 +7,8 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include "../common/test_support.h"
 using namespace mod::hotload;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"hotload oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 namespace {
 // Game memory: a byte map; unreadable outside [Low, High).
 struct FakeMemory final : Memory {

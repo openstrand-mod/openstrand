@@ -8,9 +8,8 @@
 #include <cstdio>
 #include <string>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::roster;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"roster oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 // A near player at (east, north) of the origin, the core's axes (x, y up, z).
 static Near near(uint64_t id,const char* name,double east,double north,uint16_t flags=0,bool connected=true){
     Near n;n.id=id;n.icon=1000+id;n.name=name;n.connected=connected;n.stale=!connected;n.flags=flags;n.at={east,0,north};return n;}

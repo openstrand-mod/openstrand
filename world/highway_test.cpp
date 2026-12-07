@@ -6,9 +6,8 @@
 // resource are bounded, a withdrawal and the owner's removal take contributions back, and the world file keeps them.
 #include "world.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace world;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"highway oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static bool throws(const std::function<void()>& f){try{f();}catch(const std::exception&){return true;}return false;}
 static unsigned counter=0;
 // The game's construction ids of two pavers, and the resources roads take (chiral crystals, metals, ceramics).

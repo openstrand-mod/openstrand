@@ -4,9 +4,8 @@
 #include <cstdio>
 #include <map>
 #include <set>
+#include "../common/test_support.h"
 using namespace mod::casemarkers;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"case markers oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static Case groundCase(const char* id,int unit,double x,double y,double z,const char* owner="",const char* holderName=""){
     Case c;c.id=id;c.where="ground";c.mission=1000;c.unit=unit;c.owner=owner;c.holderName=holderName;c.at={x,y,z};return c;}
 static Input base(){

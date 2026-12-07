@@ -9,12 +9,11 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include "../common/test_support.h"
 #ifdef _WIN32
 #include <windows.h>
 #endif
 namespace lp=mod::lpredirect;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"lpredirect oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 
 static void portable(){
     lp::Table t;

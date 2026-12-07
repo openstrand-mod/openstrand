@@ -1,10 +1,9 @@
 // The ground under a point (groundz.h) with a fake cast.
 #include "groundz.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod::groundz;
 namespace {
-int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"groundz oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 }
 int main(){
     // A bridge at 160 over ground at 150, and a crane at 400 above both: the highest surface below the ray's start.

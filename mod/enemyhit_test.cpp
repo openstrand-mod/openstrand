@@ -13,12 +13,11 @@
 #include <queue>
 #include <random>
 #include <stdexcept>
+#include "../common/test_support.h"
 using namespace mod::enemyhit;
 using namespace mod::enemyact;
 namespace en=mod::enemies;
 namespace {
-int failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"enemyhit oracle line %d: %s\n",__LINE__,#__VA_ARGS__);++failures;}}while(0)
 static_assert(mod::enemyanim::Version<0x40&&Magic>=0x40,"the container cannot be taken for a plain enemyanim payload");
 Hit hit(uint64_t key,float life=5,uint8_t kind=1,uint8_t cond=en::Up){Hit h;h.key=key;h.life=life;h.stamina=1;h.kind=kind;h.condition=cond;h.direction=100;h.flags=FlagHeavy;return h;}
 uint8_t Up_(){return en::Up;}

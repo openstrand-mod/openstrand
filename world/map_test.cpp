@@ -7,9 +7,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace world;namespace id=world::identity;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"map oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static unsigned counter=0;
 struct Server {
     World w;Front f;int64_t now=1800000000;

@@ -2,9 +2,8 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include "../common/test_support.h"
 using namespace mod::body;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"body oracle: %s\n",#x);++failures;}}while(0)
 // Fake memory: 8-byte words by address.
 struct World {
     std::map<uint64_t,uint64_t> mem;std::vector<std::string> log;unsigned creates=0;std::vector<uint64_t> removed;

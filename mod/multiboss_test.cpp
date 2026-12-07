@@ -7,8 +7,8 @@
 #include <iostream>
 #include <map>
 #include <stdexcept>
+#include "../common/test_support.h"
 using namespace mod::multiboss;
-#define CHECK(x) do{if(!(x))throw std::runtime_error(std::string(#x)+" line "+std::to_string(__LINE__));}while(0)
 struct World {
     static constexpr uint64_t B=0x140000000,C=0x110000,Recs=0x120000,M=0x130000,UA=0x140000;
     std::map<uint64_t,unsigned char> bytes;
@@ -45,40 +45,40 @@ struct World {
 };
 int main(){
     try{
-        CHECK(parse("multiboss run42","run42")&&!parse("multiboss","run42")&&!parse("multiboss run41","run42")&&!parse("multiboss 1 run42","run42")&&!parse("multiboss run42",""));
+        REQUIRE(parse("multiboss run42","run42")&&!parse("multiboss","run42")&&!parse("multiboss run41","run42")&&!parse("multiboss 1 run42","run42")&&!parse("multiboss run42",""));
         {   // No manager: unknown, refused.
             World w;w.put(World::B+mod::game::DSCatcherManager::Slot,uint64_t(0));auto s=w.sampler();auto c=read(s);
-            CHECK(!c.known);CHECK(!refusal(c,{},{}).empty());CHECK(text(c).find("no catcher manager")!=std::string::npos);
+            REQUIRE(!c.known);REQUIRE(!refusal(c,{},{}).empty());REQUIRE(text(c).find("no catcher manager")!=std::string::npos);
         }
         {   // Titan first, whale second: C+0xc0 is the titan's, owned by fight #0; a third of either type is refused by pools.
             World w;const uint64_t titan=w.territory(Titan,1),whale=w.territory(Whale,1,true);auto s=w.sampler();
-            CHECK(refusal(read(s),{Titan,titan},{}).empty());
+            REQUIRE(refusal(read(s),{Titan,titan},{}).empty());
             w.fight(titan,Titan);w.liveActor(titan,0);
-            auto c=read(s);CHECK(c.known&&c.active()==1&&c.firstOwner==0&&c.firstParameter==w.parameter(titan));
-            CHECK(refusal(c,{Whale,whale},{}).find("not held")!=std::string::npos);       // the first fight's data must be held
-            CHECK(refusal(c,{Whale,whale},{titan}).empty());
-            CHECK(refusal(c,{Titan,titan},{titan}).find("no free actor")!=std::string::npos);
+            auto c=read(s);REQUIRE(c.known&&c.active()==1&&c.firstOwner==0&&c.firstParameter==w.parameter(titan));
+            REQUIRE(refusal(c,{Whale,whale},{}).find("not held")!=std::string::npos);       // the first fight's data must be held
+            REQUIRE(refusal(c,{Whale,whale},{titan}).empty());
+            REQUIRE(refusal(c,{Titan,titan},{titan}).find("no free actor")!=std::string::npos);
             w.fight(whale,Whale,false);w.liveActor(whale,0);c=read(s);
-            CHECK(c.active()==2&&c.firstParameter==w.parameter(titan)&&c.fights[1].parameter==w.parameter(whale)&&c.freeSlots==2);
-            CHECK(refusal(c,{Quad,0},{titan,whale}).find("whale")!=std::string::npos);    // the whale must take its parameter first
+            REQUIRE(c.active()==2&&c.firstParameter==w.parameter(titan)&&c.fights[1].parameter==w.parameter(whale)&&c.freeSlots==2);
+            REQUIRE(refusal(c,{Quad,0},{titan,whale}).find("whale")!=std::string::npos);    // the whale must take its parameter first
             w.put(World::Recs+mod::game::CatcherRecord::Stride+mod::game::CatcherRecord::Entity,uint64_t(0x950020));c=read(s);
-            CHECK(refusal(c,{Quad,0},{titan,whale}).find("no catcher unit")!=std::string::npos);
-            const std::string t=text(c);CHECK(t.find("fight #1 id 0xe001 whale active")!=std::string::npos&&t.find("owner #0")!=std::string::npos);
+            REQUIRE(refusal(c,{Quad,0},{titan,whale}).find("no catcher unit")!=std::string::npos);
+            const std::string t=text(c);REQUIRE(t.find("fight #1 id 0xe001 whale active")!=std::string::npos&&t.find("owner #0")!=std::string::npos);
         }
         {   // One odd catcher unit (no resource, a pool of zero or over MaxPool) is left out; the fights and the other units stay.
             World w;const uint64_t titan=w.territory(Titan,1),quad=w.territory(Quad,4);auto s=w.sampler();
             w.fight(titan,Titan);w.liveActor(titan,0);
             w.put(quad+0x3000+mod::game::GameActorUnit::Resource,uint64_t(0));
-            auto c=read(s);CHECK(c.known&&c.active()==1&&c.units.size()==1&&c.units[0].type==Titan&&c.oddUnits==1);
-            CHECK(text(c).find("catcher units not readable 1")!=std::string::npos);
-            CHECK(refusal(c,{Quad,quad},{titan}).find("no catcher unit")!=std::string::npos);   // its kind is still refused
+            auto c=read(s);REQUIRE(c.known&&c.active()==1&&c.units.size()==1&&c.units[0].type==Titan&&c.oddUnits==1);
+            REQUIRE(text(c).find("catcher units not readable 1")!=std::string::npos);
+            REQUIRE(refusal(c,{Quad,quad},{titan}).find("no catcher unit")!=std::string::npos);   // its kind is still refused
             w.put(quad+0x3000+mod::game::GameActorUnit::Resource,quad+0x1000);w.put(quad+0x3000+mod::game::GameActorUnit::ActorCount,uint32_t(MaxPool+1));c=read(s);
-            CHECK(c.known&&c.units.size()==1&&c.oddUnits==1);
+            REQUIRE(c.known&&c.units.size()==1&&c.oddUnits==1);
         }
         {   // The first fight ended while a later one runs: C+0xc0 owned by nobody; an ended record blocks until removed.
             World w;const uint64_t a=w.territory(Quad,4),b=w.territory(Octopus,4);auto s=w.sampler();
             w.fight(a,Quad);w.fight(b,Octopus);w.end(0);auto c=read(s);
-            CHECK(c.active()==1&&c.firstOwner<0);CHECK(refusal(c,{Quad,a},{a,b}).find("not removed")!=std::string::npos);
+            REQUIRE(c.active()==1&&c.firstOwner<0);REQUIRE(refusal(c,{Quad,a},{a,b}).find("not removed")!=std::string::npos);
         }
         {   // C+0xc0 with no active owner (the ended record already removed: the stale case of the rubble crash).
             World w;const uint64_t a=w.territory(Quad,4),b=w.territory(Octopus,4);auto s=w.sampler();
@@ -86,78 +86,78 @@ int main(){
             w.put(World::Recs,uint64_t(0));std::vector<unsigned char> second(mod::game::CatcherRecord::Stride);w.read(World::Recs+mod::game::CatcherRecord::Stride,second.data(),mod::game::CatcherRecord::Stride);
             for(size_t i=0;i<mod::game::CatcherRecord::Stride;++i)w.put(World::Recs+i,second[i]);
             w.put(World::C+mod::game::DSCatcherManager::RecordCount,int32_t(1));
-            auto c=read(s);CHECK(c.active()==1&&c.firstOwner<0);CHECK(refusal(c,{Quad,a},{a,b}).find("C+0xc0")!=std::string::npos);
+            auto c=read(s);REQUIRE(c.active()==1&&c.firstOwner<0);REQUIRE(refusal(c,{Quad,a},{a,b}).find("C+0xc0")!=std::string::npos);
         }
         {   // Four fights: the effect slots are gone, a fifth is refused; quads from one unit of pool 4.
             World w;const uint64_t q=w.territory(Quad,4);auto s=w.sampler();
-            for(uint32_t i=0;i<4;++i){CHECK(refusal(read(s),{Quad,q},{q}).empty());w.fight(q,Quad);w.liveActor(q,i);}
-            auto c=read(s);CHECK(c.active()==4&&c.freeSlots==0);CHECK(refusal(c,{Quad,q},{q}).find("limit")!=std::string::npos);
-            CHECK(refusal(c,{Quad,q},{q},2).find("limit is 2")!=std::string::npos);
+            for(uint32_t i=0;i<4;++i){REQUIRE(refusal(read(s),{Quad,q},{q}).empty());w.fight(q,Quad);w.liveActor(q,i);}
+            auto c=read(s);REQUIRE(c.active()==4&&c.freeSlots==0);REQUIRE(refusal(c,{Quad,q},{q}).find("limit")!=std::string::npos);
+            REQUIRE(refusal(c,{Quad,q},{q},2).find("limit is 2")!=std::string::npos);
         }
         {   // Ten titans and more: one titan unit of pool 16 (arenaload ... pool 16), each fight beyond the fourth without an
             // effect slot. The limit asked (multiboss cap) holds; one above MaxFights is clamped to it.
             World w;const uint64_t t=w.territory(Titan,16);auto s=w.sampler();
-            for(uint32_t i=0;i<10;++i){CHECK(refusal(read(s),{Titan,t},{t},10).empty());w.fight(t,Titan);w.liveActor(t,i);w.slotInUse(t,i);}
-            CHECK(refusal(read(s),{Titan,t},{t},10).find("limit is 10")!=std::string::npos);
-            for(uint32_t i=10;i<16;++i){CHECK(refusal(read(s),{Titan,t},{t},99).empty());w.fight(t,Titan);w.liveActor(t,i);w.slotInUse(t,i);}
-            auto c=read(s);CHECK(c.known&&c.active()==16&&c.fights[15].slot==-1);
-            CHECK(refusal(c,{Titan,t},{t},16).find("limit is 16")!=std::string::npos);
-            CHECK(!refusal(c,{Titan,t},{t},99).empty());   // above the asked limit: the pool of 16 has no free actor
+            for(uint32_t i=0;i<10;++i){REQUIRE(refusal(read(s),{Titan,t},{t},10).empty());w.fight(t,Titan);w.liveActor(t,i);w.slotInUse(t,i);}
+            REQUIRE(refusal(read(s),{Titan,t},{t},10).find("limit is 10")!=std::string::npos);
+            for(uint32_t i=10;i<16;++i){REQUIRE(refusal(read(s),{Titan,t},{t},99).empty());w.fight(t,Titan);w.liveActor(t,i);w.slotInUse(t,i);}
+            auto c=read(s);REQUIRE(c.known&&c.active()==16&&c.fights[15].slot==-1);
+            REQUIRE(refusal(c,{Titan,t},{t},16).find("limit is 16")!=std::string::npos);
+            REQUIRE(!refusal(c,{Titan,t},{t},99).empty());   // above the asked limit: the pool of 16 has no free actor
         }
         {   // The mod's bound: 64 fights of one unit (arenaload ... pool 64); a limit asked above it is clamped to it.
             World w;const uint64_t t=w.territory(Titan,64);auto s=w.sampler();
             for(uint32_t i=0;i<64;++i){w.fight(t,Titan);w.liveActor(t,i);w.slotInUse(t,i);}
-            auto c=read(s);CHECK(c.known&&c.active()==64);CHECK(refusal(c,{Titan,t},{t},99).find("limit is 64")!=std::string::npos);
+            auto c=read(s);REQUIRE(c.known&&c.active()==64);REQUIRE(refusal(c,{Titan,t},{t},99).find("limit is 64")!=std::string::npos);
         }
         {   // multiboss cap: the lab gate, 1..MaxFights, back to 4 with `multiboss cap` and at a world change.
-            auto r=parse("multiboss cap 10 run42","run42");CHECK(r&&r->cap&&r->value&&*r->value==10);
-            r=parse("multiboss cap run42","run42");CHECK(r&&r->cap&&!r->value);
-            CHECK(!parse("multiboss run42","run42")->cap);
-            CHECK(!parse("multiboss cap x run42","run42")&&!parse("multiboss cap 10","run42")&&!parse("multiboss cup 10 run42","run42")&&!parse("multiboss cap -1 run42","run42")
+            auto r=parse("multiboss cap 10 run42","run42");REQUIRE(r&&r->cap&&r->value&&*r->value==10);
+            r=parse("multiboss cap run42","run42");REQUIRE(r&&r->cap&&!r->value);
+            REQUIRE(!parse("multiboss run42","run42")->cap);
+            REQUIRE(!parse("multiboss cap x run42","run42")&&!parse("multiboss cap 10","run42")&&!parse("multiboss cup 10 run42","run42")&&!parse("multiboss cap -1 run42","run42")
                   &&!parse("multiboss cap 1 2 run42","run42"));
-            Cap cap;CHECK(cap.value==EffectSlots);
-            CHECK(cap.ask(*parse("multiboss cap 10 run42","run42"),false).find("refused")!=std::string::npos&&cap.value==4);
-            CHECK(cap.ask({true,MaxFights+1},true).find("refused: 1.."+std::to_string(MaxFights))!=std::string::npos&&cap.value==4);
-            CHECK(cap.ask({true,0},true).find("refused")!=std::string::npos&&cap.value==4);
-            CHECK(cap.ask({true,10},true).find("no effect slot")!=std::string::npos&&cap.value==10);
-            CHECK(cap.ask({},false).find("limit 10")!=std::string::npos&&cap.value==10);
-            CHECK(cap.ask({true,std::nullopt},true).find("back to 4")!=std::string::npos&&cap.value==4);
-            CHECK(cap.ask({true,16},true).find("cap 16")!=std::string::npos&&cap.value==16);
-            CHECK(!cap.world(0x1000)&&cap.value==16&&!cap.world(0x1000)&&cap.value==16);   // the first porter seen: this world
-            CHECK(cap.world(0x2000)&&cap.value==4&&!cap.world(0x3000));                     // another world: back to 4
+            Cap cap;REQUIRE(cap.value==EffectSlots);
+            REQUIRE(cap.ask(*parse("multiboss cap 10 run42","run42"),false).find("refused")!=std::string::npos&&cap.value==4);
+            REQUIRE(cap.ask({true,MaxFights+1},true).find("refused: 1.."+std::to_string(MaxFights))!=std::string::npos&&cap.value==4);
+            REQUIRE(cap.ask({true,0},true).find("refused")!=std::string::npos&&cap.value==4);
+            REQUIRE(cap.ask({true,10},true).find("no effect slot")!=std::string::npos&&cap.value==10);
+            REQUIRE(cap.ask({},false).find("limit 10")!=std::string::npos&&cap.value==10);
+            REQUIRE(cap.ask({true,std::nullopt},true).find("back to 4")!=std::string::npos&&cap.value==4);
+            REQUIRE(cap.ask({true,16},true).find("cap 16")!=std::string::npos&&cap.value==16);
+            REQUIRE(!cap.world(0x1000)&&cap.value==16&&!cap.world(0x1000)&&cap.value==16);   // the first porter seen: this world
+            REQUIRE(cap.world(0x2000)&&cap.value==4&&!cap.world(0x3000));                     // another world: back to 4
         }
         {   // Rule 3 for a give-back: the first fight's data stays while C+0xc0 names it, also after its own fight ended;
             // a territory goes back only once no active record names it.
             World w;const uint64_t titan=w.territory(Titan,1),whale=w.territory(Whale,1,true);auto s=w.sampler();
-            CHECK(firstData(read(s),parameterOf(s,titan)).empty()&&territoryBusy(read(s),titan).empty());
+            REQUIRE(firstData(read(s),parameterOf(s,titan)).empty()&&territoryBusy(read(s),titan).empty());
             w.fight(titan,Titan);w.fight(whale,Whale);auto c=read(s);
-            CHECK(parameterOf(s,titan)==w.parameter(titan)&&parameterOf(s,whale)==w.parameter(whale));
-            CHECK(firstData(c,parameterOf(s,titan)).find("C+0xc0")!=std::string::npos&&firstData(c,parameterOf(s,whale)).empty());
-            CHECK(!territoryBusy(c,titan).empty()&&!territoryBusy(c,whale).empty());
-            w.end(0);c=read(s);CHECK(!firstData(c,parameterOf(s,titan)).empty()&&territoryBusy(c,titan).empty()&&!territoryBusy(c,whale).empty());
+            REQUIRE(parameterOf(s,titan)==w.parameter(titan)&&parameterOf(s,whale)==w.parameter(whale));
+            REQUIRE(firstData(c,parameterOf(s,titan)).find("C+0xc0")!=std::string::npos&&firstData(c,parameterOf(s,whale)).empty());
+            REQUIRE(!territoryBusy(c,titan).empty()&&!territoryBusy(c,whale).empty());
+            w.end(0);c=read(s);REQUIRE(!firstData(c,parameterOf(s,titan)).empty()&&territoryBusy(c,titan).empty()&&!territoryBusy(c,whale).empty());
             w.put(World::C+mod::game::DSCatcherManager::FirstParam,uint64_t(0));w.put(World::C+mod::game::DSCatcherManager::RecordCount,int32_t(0));c=read(s);
-            CHECK(firstData(c,parameterOf(s,titan)).empty()&&territoryBusy(c,whale).empty());
+            REQUIRE(firstData(c,parameterOf(s,titan)).empty()&&territoryBusy(c,whale).empty());
         }
         {   // Two titans: a pool of 2 is not enough while the unit has one entity slot (R+0x24 when it was made): the second
             // actor would never get an entity (live mb4). With two slots the second is allowed; the census shows them.
             World w;const uint64_t titan=w.territory(Titan,2,false,1);auto s=w.sampler();
-            CHECK(refusal(read(s),{Titan,titan},{titan}).empty());
+            REQUIRE(refusal(read(s),{Titan,titan},{titan}).empty());
             w.fight(titan,Titan);w.liveActor(titan,0);w.slotInUse(titan,0);auto c=read(s);
-            CHECK(c.units.size()==1&&c.units[0].slots==1&&c.units[0].slotsUsed==1&&c.units[0].resourceEntities==1);
-            CHECK(refusal(c,{Titan,titan},{titan}).find("1 entity slot(s)")!=std::string::npos);
-            CHECK(text(c).find("pool 2 (R+0x20 2) live 1 entity slots 1 used 1 (R+0x24 1)")!=std::string::npos);
+            REQUIRE(c.units.size()==1&&c.units[0].slots==1&&c.units[0].slotsUsed==1&&c.units[0].resourceEntities==1);
+            REQUIRE(refusal(c,{Titan,titan},{titan}).find("1 entity slot(s)")!=std::string::npos);
+            REQUIRE(text(c).find("pool 2 (R+0x20 2) live 1 entity slots 1 used 1 (R+0x24 1)")!=std::string::npos);
             World v;const uint64_t two=v.territory(Titan,2,false,2);auto t=v.sampler();
-            v.fight(two,Titan);v.liveActor(two,0);v.slotInUse(two,0);CHECK(refusal(read(t),{Titan,two},{two}).empty());
-            v.bytes.erase(two+0x3000+UnitSlots);CHECK(refusal(read(t),{Titan,two},{two}).find("not readable")!=std::string::npos);
+            v.fight(two,Titan);v.liveActor(two,0);v.slotInUse(two,0);REQUIRE(refusal(read(t),{Titan,two},{two}).empty());
+            v.bytes.erase(two+0x3000+UnitSlots);REQUIRE(refusal(read(t),{Titan,two},{two}).find("not readable")!=std::string::npos);
         }
         {   // The titan path the AI reads: none, then one registered (its weak slot names path+0x90).
-            World w;w.territory(Titan,1);auto s=w.sampler();CHECK(text(read(s)).find("titan path none")!=std::string::npos);
+            World w;w.territory(Titan,1);auto s=w.sampler();REQUIRE(text(read(s)).find("titan path none")!=std::string::npos);
             const uint64_t P=0x700000,N=0x701000;w.zero(P,0xb0);w.put(P,World::B+mod::game::DSCatcherTitanPath::Vtable);w.put(P+TitanPathNodes,int32_t(2));w.put(P+TitanPathNodeArray,N);
             for(uint64_t k=0;k<2;++k){const uint64_t node=N+0x100+0x100*k;w.zero(node,0x40);w.put(N+8*k,node);w.put(node+NodePlace,10.0*double(k+1));w.put(node+NodePlace+8,-5.0);w.put(node+NodePlace+16,2.5);}
             w.put(World::B+mod::game::DSCatcherTitanPath::Slot,P+TitanPathWeak);auto c=read(s);
-            CHECK(c.titanPath.known&&c.titanPath.path==P&&c.titanPath.nodes==2);
-            CHECK(text(c).find("titan path 0x700000 nodes 2 from 10.0,-5.0,2.5 to 20.0,-5.0,2.5")!=std::string::npos);
-            w.put(P,World::B+0x123);CHECK(text(read(s)).find("unreadable")!=std::string::npos);
+            REQUIRE(c.titanPath.known&&c.titanPath.path==P&&c.titanPath.nodes==2);
+            REQUIRE(text(c).find("titan path 0x700000 nodes 2 from 10.0,-5.0,2.5 to 20.0,-5.0,2.5")!=std::string::npos);
+            w.put(P,World::B+0x123);REQUIRE(text(read(s)).find("unreadable")!=std::string::npos);
         }
         {   // A titan fight's controller (DSCatcherTitanComponent on its entity) and what its move action does with the
             // path (0x2a4ad40): the porter's nearest path point beside the titan (ate1: he stood east of a path in -y) keeps
@@ -174,18 +174,18 @@ int main(){
             for(uint64_t k=0;k<3;++k){const uint64_t node=N+0x100+0x100*k;w.zero(node,0x40);w.put(N+8*k,node);at(node+NodePlace,0,k?-50.0*double(k):0.0,0);}
             auto look=[&](double x,double y,uint32_t flags){at(K+TitanTarget,x,y,0);w.put(K+TitanTargetDistance,float(std::hypot(x,y)));w.put(K+TitanFlags,flags);return text(read(s));};
             std::string t=look(35,0,0);
-            CHECK(t.find("titan path none")!=std::string::npos&&t.find("no titan path: the move action ends")!=std::string::npos);
+            REQUIRE(t.find("titan path none")!=std::string::npos&&t.find("no titan path: the move action ends")!=std::string::npos);
             w.put(World::B+mod::game::DSCatcherTitanPath::Slot,P+TitanPathWeak);
-            auto c=read(s);CHECK(c.titans.size()==1&&c.titans[0].known&&c.titans[0].component==K&&c.titans[0].moving==true&&c.titans[0].startMove==20.f&&c.titanPath.places.size()==3);
-            t=look(35,0,0);CHECK(t.find("follows 35.0,0.0,0.0")!=std::string::npos&&t.find("start/end move 20.0/8.0 m")!=std::string::npos);
-            CHECK(t.find("his nearest path point 0.0,0.0,0.0 0.0 m from the titan")!=std::string::npos&&t.find("stays (that point is within 15")!=std::string::npos);
-            t=look(0,-40,0);CHECK(t.find("steer point 0.0,-30.0,0.0: walks")!=std::string::npos);
-            t=look(0,-40,TitanNoMove);CHECK(t.find("held (C+0x214 bit 3")!=std::string::npos&&t.find("no-move")!=std::string::npos);
-            t=look(5,-17,0);CHECK(t.find("stays (porter within the start distance)")!=std::string::npos);
-            t=look(0,-120,0);CHECK(t.find("steer point 0.0,-30.0,0.0: walks")!=std::string::npos);   // 30 m along, over a node
-            at(E+mod::game::Entity::Position,0,-60,0);t=look(0,-10,0);CHECK(t.find("steer point 0.0,-30.0,0.0")!=std::string::npos);   // back along the path
+            auto c=read(s);REQUIRE(c.titans.size()==1&&c.titans[0].known&&c.titans[0].component==K&&c.titans[0].moving==true&&c.titans[0].startMove==20.f&&c.titanPath.places.size()==3);
+            t=look(35,0,0);REQUIRE(t.find("follows 35.0,0.0,0.0")!=std::string::npos&&t.find("start/end move 20.0/8.0 m")!=std::string::npos);
+            REQUIRE(t.find("his nearest path point 0.0,0.0,0.0 0.0 m from the titan")!=std::string::npos&&t.find("stays (that point is within 15")!=std::string::npos);
+            t=look(0,-40,0);REQUIRE(t.find("steer point 0.0,-30.0,0.0: walks")!=std::string::npos);
+            t=look(0,-40,TitanNoMove);REQUIRE(t.find("held (C+0x214 bit 3")!=std::string::npos&&t.find("no-move")!=std::string::npos);
+            t=look(5,-17,0);REQUIRE(t.find("stays (porter within the start distance)")!=std::string::npos);
+            t=look(0,-120,0);REQUIRE(t.find("steer point 0.0,-30.0,0.0: walks")!=std::string::npos);   // 30 m along, over a node
+            at(E+mod::game::Entity::Position,0,-60,0);t=look(0,-10,0);REQUIRE(t.find("steer point 0.0,-30.0,0.0")!=std::string::npos);   // back along the path
             at(E+mod::game::Entity::Position,0,0,0);
-            w.put(K+mod::game::EntityComponent::Owner,uint64_t(0x123));t=look(0,-40,0);CHECK(t.find("no DSCatcherTitanComponent")!=std::string::npos&&t.find("walks")==std::string::npos);
+            w.put(K+mod::game::EntityComponent::Owner,uint64_t(0x123));t=look(0,-40,0);REQUIRE(t.find("no DSCatcherTitanComponent")!=std::string::npos&&t.find("walks")==std::string::npos);
         }
         {   // The titan's own move helper (path=hold): the AIIndividualComponent's agent holds it; the path its weak
             // reference names (helper+0x80 = route+0x90) is the one the move action reads, so the verdict takes it: a
@@ -210,24 +210,24 @@ int main(){
             for(uint64_t k=0;k<3;++k){const uint64_t node=N+0x100+0x100*k;w.zero(node,0x40);w.put(N+8*k,node);at(node+NodePlace,0,k?-50.0*double(k):0.0,0);}
             w.put(World::B+mod::game::DSCatcherTitanPath::Slot,P+TitanPathWeak);
             w.put(H+HelperPath,P+TitanPathWeak);   // as its init left it: the global path
-            auto c=read(s);CHECK(c.titans.size()==1&&c.titans[0].helper==H&&c.titans[0].helperPath==P&&!c.titans[0].own);
-            std::string t=text(c);CHECK(t.find("move helper 0x9e0000 path 0x700000 (the titan path)")!=std::string::npos&&t.find("steer point 0.0,-30.0,0.0: walks")!=std::string::npos);
+            auto c=read(s);REQUIRE(c.titans.size()==1&&c.titans[0].helper==H&&c.titans[0].helperPath==P&&!c.titans[0].own);
+            std::string t=text(c);REQUIRE(t.find("move helper 0x9e0000 path 0x700000 (the titan path)")!=std::string::npos&&t.find("steer point 0.0,-30.0,0.0: walks")!=std::string::npos);
             // Its own ring of 9 nodes, 2 m around the titan (a mod-owned route: no class word).
             w.zero(Own,0x400);w.put(Own+TitanPathNodes,int32_t(9));w.put(Own+TitanPathNodeArray,Own+0xa0);
             for(uint64_t k=0;k<9;++k){const uint64_t node=Own+0x100+0x40*k;w.put(Own+0xa0+8*k,node);const double a=6.283185307179586*double(k%8)/8;at(node+NodePlace,2*std::cos(a),2*std::sin(a),0);}
             w.put(H+HelperPath,Own+TitanPathWeak);
-            c=read(s);CHECK(c.titans[0].helperPath==Own&&c.titans[0].own&&c.titans[0].helperPlaces.size()==9);
-            t=text(c);CHECK(t.find("path 0xa00000 (its own, 9 nodes)")!=std::string::npos&&t.find("stays (that point is within 15")!=std::string::npos);
-            w.put(H+HelperPath,uint64_t(0));CHECK(text(read(s)).find("its move helper names no path")!=std::string::npos);
+            c=read(s);REQUIRE(c.titans[0].helperPath==Own&&c.titans[0].own&&c.titans[0].helperPlaces.size()==9);
+            t=text(c);REQUIRE(t.find("path 0xa00000 (its own, 9 nodes)")!=std::string::npos&&t.find("stays (that point is within 15")!=std::string::npos);
+            w.put(H+HelperPath,uint64_t(0));REQUIRE(text(read(s)).find("its move helper names no path")!=std::string::npos);
             w.put(Ids,uint16_t(0x124));t=text(read(s));   // an id outside the range: no AI component; the line lists the components
-            CHECK(t.find("no AIIndividualComponent (type 0x4e096b0 or derived): no component of type id 288 (+3); components image+0x3d5d140#292 image+0x3dae7a0#768")!=std::string::npos);
+            REQUIRE(t.find("no AIIndividualComponent (type 0x4e096b0 or derived): no component of type id 288 (+3); components image+0x3d5d140#292 image+0x3dae7a0#768")!=std::string::npos);
             w.put(Ids,uint16_t(0x122));
             w.put(H+HelperPath,Own+TitanPathWeak);w.put(H+HelperEntity,uint64_t(0x123));   // another entity's helper
-            c=read(s);t=text(c);CHECK(!c.titans[0].helper&&t.find("move helper not found (no titan move helper")!=std::string::npos&&t.find("walks")!=std::string::npos);
+            c=read(s);t=text(c);REQUIRE(!c.titans[0].helper&&t.find("move helper not found (no titan move helper")!=std::string::npos&&t.find("walks")!=std::string::npos);
         }
         {   // An unreadable record makes the census unknown.
             World w;const uint64_t q=w.territory(Quad,4);w.fight(q,Quad);w.bytes.erase(World::Recs+mod::game::CatcherRecord::Slot);auto s=w.sampler();
-            CHECK(!read(s).known);
+            REQUIRE(!read(s).known);
         }
         std::cout<<"multiboss: all checks passed\n";return 0;
     }catch(const std::exception& e){std::cerr<<"multiboss FAILED: "<<e.what()<<"\n";return 1;}

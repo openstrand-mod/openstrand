@@ -2,9 +2,9 @@
 #include <cstdio>
 #include <cstring>
 #include <vector>
+#define TEST_LABEL "cargo"
+#include "../common/test_support.h"
 using namespace mod::cargo;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"cargo oracle: %s\n",#x);++failures;}}while(0)
 int main(){
     {   // The record table: the first 511 records by default, every record the game scans when asked, in chunks;
         // the quick-scan mark reaches past the highest record in use.

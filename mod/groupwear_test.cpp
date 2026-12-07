@@ -6,10 +6,9 @@
 #include <cstdio>
 #include <map>
 #include <vector>
+#include "../common/test_support.h"
 using namespace mod::groupwear;
 using mod::groupsupply::Structure;
-unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"groupwear oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 static Structure structure(int64_t key,uint8_t owner,float durability,double x=0){Structure s;s.key=key;s.owner=owner;s.durability=durability;s.object=0x1000+uint64_t(key);s.type=15;s.position={x,0,0};return s;}
 struct Fake {
     std::map<uint64_t,float> most,durability;std::vector<std::pair<uint64_t,float>> writes;

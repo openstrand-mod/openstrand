@@ -1,9 +1,8 @@
 #include "game_thread.h"
 #include "fake_memory.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod::dispatch;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"dispatch oracle: %s\n",#x);++failures;}}while(0)
 template<class F> bool refused(F f){try{f();return false;}catch(const std::exception&){return true;}}
 int main(){
     mod_game_thread_context c{sizeof(c),1,7,1,FrameReturn,1,0};Gate gate;

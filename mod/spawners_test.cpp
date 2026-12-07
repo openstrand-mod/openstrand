@@ -11,9 +11,8 @@
 #include <map>
 #include <stdexcept>
 #include <sstream>
+#include "../common/test_support.h"
 using namespace mod::spawners;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"spawners oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 namespace {
 constexpr uint64_t Image=0x140000000ULL,Heap=0x20000000ULL;
 // Heap objects.

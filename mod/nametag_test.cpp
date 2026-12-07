@@ -5,9 +5,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <map>
+#include "../common/test_support.h"
 using namespace mod::nametag;
-unsigned failures=0;
-#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"nametag oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 namespace {
 struct Hud {
     std::map<uint64_t,std::pair<std::u16string,std::array<double,3>>> live;uint64_t next=0x100;unsigned creates=0,removes=0,refuse=0;
