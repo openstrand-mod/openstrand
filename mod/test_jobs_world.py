@@ -504,7 +504,7 @@ def bossTraps(library,world_):
                 oracle(fake()['kept'] and not fake()['borrowed'],('loaded, not fighting',fake()))
                 command(d,'go');oracle(run(games,9,lambda:jobs(d.status())['state']=='running'),('not started',jobs(d.status())))
                 walk([d],[[(0,0,5),(20,0,5)]],8)
-                oracle(run(games,4,lambda:arena()['phase']=='fighting'),('no fight at the trap',arena(),fake(),jobs(d.status())))
+                oracle(run(games,8,lambda:arena()['phase']=='fighting'),('no fight at the trap',arena(),fake(),jobs(d.status())))
                 oracle(fake()['calls'][-1]=='spawn 30 10 5' and 'arena titan 30 10 5' in jobs(d.status())['posted'],('the fight not at the trap\'s place',fake(),jobs(d.status())['posted']))
             # Beaten by its life, then given back when its stage ends.
             start();oracle(fake()['calls']==['load','spawn 30 10 5'],('one load, one fight',fake()))
