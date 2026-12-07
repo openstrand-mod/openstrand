@@ -2,6 +2,8 @@
 #include "strand.h"
 #include "group_features.h"
 #include "jobs.h"
+#include "../common/fileio.h"
+#include "../common/utf8.h"
 #include <cctype>
 #include <fstream>
 #include <iterator>
@@ -83,14 +85,11 @@ std::string worldAddress(const Session& s){
     return "http://"+groupServer(s)+":"+std::to_string(worldPort(s))+pathOf(worldPrefix(s))+who+"/auth/ds";
 }
 std::string worldName(const std::string& player){
-    std::string out;size_t n=0;
-    for(size_t i=0;i<player.size();++n){
-        unsigned char c=static_cast<unsigned char>(player[i]);size_t len=c<0x80?1:c>=0xc2&&c<0xe0?2:c>=0xe0&&c<0xf0?3:c>=0xf0&&c<0xf5?4:0;
-        if(!len||i+len>player.size()||c<32||c==127)return {};
-        for(size_t k=1;k<len;++k)if((static_cast<unsigned char>(player[i+k])>>6)!=2)return {};
-        if(n>=12||out.size()+len>16)break;
-        out+=player.substr(i,len);i+=len;
-    }
+    // Well-formed UTF-8 without control characters: the same rule as the directory's names (common/utf8.h).
+    if(!unicode::validText(player))return {};
+    auto out=unicode::cut(player,16);   // at most 16 bytes, on a character boundary
+    auto characters=[&]{size_t n=0;for(unsigned char c:out)if(c<0x80||c>=0xC0)++n;return n;};   // lead bytes
+    while(characters()>12)out=unicode::cut(out,out.size()-1);   // at most 12 characters
     while(!out.empty()&&out.front()==' ')out.erase(0,1);
     while(!out.empty()&&out.back()==' ')out.pop_back();
     return out;
@@ -304,15 +303,10 @@ std::string readSettingsFile(const std::filesystem::path& path) {
 void atomicWrite(const std::filesystem::path& path,const std::string& bytes) {
     safeAncestors(path);
     std::filesystem::create_directories(path.parent_path());
-    auto temp=path;temp+=".tmp";
-    // A trusted, quiescent per-user data folder is required (same as the proxy).
-    std::error_code ec;std::filesystem::remove(temp,ec);
-    {std::ofstream f(temp,std::ios::binary|std::ios::trunc);f.exceptions(std::ios::badbit|std::ios::failbit);f.write(bytes.data(),bytes.size());f.flush();}
-#ifdef _WIN32
-    if(!MoveFileExW(temp.c_str(),path.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))throw std::runtime_error("Cannot replace launcher configuration.");
-#else
-    std::filesystem::rename(temp,path);
-#endif
+    // A trusted, quiescent per-user data folder is required (same as the proxy). The old file stays whole when the write
+    // or the move fails (a full disk, a locked file): common::replaceFile flushes to the disk and checks every step.
+    std::string why;
+    if(!common::replaceFile(path,bytes,why))throw std::runtime_error("Cannot replace launcher configuration ("+why+").");
 }
 world::identity::Keys playerKeys(const std::filesystem::path& file) {
     namespace id=world::identity;

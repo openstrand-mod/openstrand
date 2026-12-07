@@ -1,6 +1,7 @@
 #include "install.h"
 #include "../dist/sha256.h"
 #include "../common/json.h"
+#include "../common/fileio.h"
 #include <algorithm>
 #include <cctype>
 #include <fstream>
@@ -70,9 +71,9 @@ void replaceFile(const fs::path& from,const fs::path& to) {
 #endif
 }
 void writeText(const fs::path& to,const std::string& bytes) {
-    auto temp=with(to,".tmp");
-    {std::ofstream f(temp,std::ios::binary|std::ios::trunc);if(!f)throw Error("Cannot write "+temp.u8string()+".");f.write(bytes.data(),std::streamsize(bytes.size()));f.flush();if(!f)throw Error("Cannot write "+temp.u8string()+".");}
-    replaceFile(temp,to);
+    // Written, flushed to the disk and moved over the old file in one step (common/fileio.h): the old text stays when any step fails.
+    std::string why;
+    if(!common::replaceFile(to,bytes,why))throw Error("Cannot write "+to.u8string()+" ("+why+"). Close the OpenStrand launcher and the game, then try again.");
 }
 bool removeFile(const fs::path& p){std::error_code ec;return fs::remove(p,ec)&&!ec;}
 }
