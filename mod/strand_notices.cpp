@@ -13,9 +13,11 @@
 #include <unistd.h>
 #endif
 #include "strand_notices.h"
+#include "../core/api.h"
 #include "fast_timers.h"
 #include "nametag.h"
 #include "../world/json.h"
+#include "../common/http_client.h"
 #include <algorithm>
 #include <cctype>
 #include <mutex>
@@ -137,55 +139,16 @@ uint64_t delayAfter(int status,bool good,unsigned& failures){
     return t.strandPollMs;
 #endif
 }
-#ifdef _WIN32
-namespace {using Sock=SOCKET;const Sock NoSock=INVALID_SOCKET;void closeSock(Sock s){closesocket(s);}
-void blocking(Sock s,bool yes){u_long v=yes?0:1;ioctlsocket(s,FIONBIO,&v);}bool connecting(){return WSAGetLastError()==WSAEWOULDBLOCK;}
-void timeouts(Sock s,unsigned ms){DWORD t=ms;setsockopt(s,SOL_SOCKET,SO_RCVTIMEO,reinterpret_cast<const char*>(&t),sizeof t);setsockopt(s,SOL_SOCKET,SO_SNDTIMEO,reinterpret_cast<const char*>(&t),sizeof t);}}
-#else
-namespace {using Sock=int;const Sock NoSock=-1;void closeSock(Sock s){close(s);}
-void blocking(Sock s,bool yes){int f=fcntl(s,F_GETFL,0);fcntl(s,F_SETFL,yes?(f&~O_NONBLOCK):(f|O_NONBLOCK));}bool connecting(){return errno==EINPROGRESS;}
-void timeouts(Sock s,unsigned ms){timeval t{long(ms/1000),long(ms%1000)*1000};setsockopt(s,SOL_SOCKET,SO_RCVTIMEO,&t,sizeof t);setsockopt(s,SOL_SOCKET,SO_SNDTIMEO,&t,sizeof t);}}
-#endif
 static Fetched exchangeRaw(const char* method,uint32_t address,uint16_t port,const std::string& target,const std::string& token,const std::string& body,unsigned ms,const char* header="X-Coop-Token"){
     Fetched out;
-    Sock s=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);if(s==NoSock)return out;
-    sockaddr_in a{};a.sin_family=AF_INET;a.sin_port=htons(port);a.sin_addr.s_addr=htonl(address);
-    blocking(s,false);
-    if(connect(s,reinterpret_cast<sockaddr*>(&a),sizeof a)!=0){
-        if(!connecting()){closeSock(s);return out;}
-        fd_set writable,failed;FD_ZERO(&writable);FD_ZERO(&failed);FD_SET(s,&writable);FD_SET(s,&failed);timeval wait{long(ms/1000),long(ms%1000)*1000};
-        int error=0;socklen_t size=sizeof error;
-        if(select(int(s)+1,nullptr,&writable,&failed,&wait)<=0||!FD_ISSET(s,&writable)||getsockopt(s,SOL_SOCKET,SO_ERROR,reinterpret_cast<char*>(&error),&size)!=0||error){closeSock(s);return out;}}
-    blocking(s,true);timeouts(s,ms);
-    char host[32];unsigned char b[4]={uint8_t(address>>24),uint8_t(address>>16),uint8_t(address>>8),uint8_t(address)};
-    std::snprintf(host,sizeof host,"%u.%u.%u.%u:%u",b[0],b[1],b[2],b[3],unsigned(port));
-    std::string request=std::string(method)+" "+target+" HTTP/1.1\r\nHost: "+host+"\r\n"+header+": "+token+"\r\nConnection: close\r\n";
-    if(!body.empty())request+="Content-Type: application/json\r\nContent-Length: "+std::to_string(body.size())+"\r\n";
-    request+="\r\n"+body;
-#ifdef _WIN32
-    const int flags=0;
-#else
-    const int flags=MSG_NOSIGNAL;   // a server that went away is a failed read, never a signal to the process
-#endif
-    for(size_t at=0;at<request.size();){auto n=send(s,request.data()+at,int(request.size()-at),flags);if(n<=0){closeSock(s);return out;}at+=size_t(n);}
-    std::string in;char chunk[8192];
-    while(in.size()<=MaxAnswerBytes+16*1024){auto n=recv(s,chunk,sizeof chunk,0);if(n<=0)break;in.append(chunk,size_t(n));}
-    closeSock(s);
-    // The status line and Content-Length (the server's answers always have one); the body is exactly that long.
-    auto end=in.find("\r\n\r\n");
-    if(end==std::string::npos||end>16*1024||in.compare(0,9,"HTTP/1.1 ")!=0||in.size()<12)return out;
-    int status=0;for(size_t i=9;i<12;++i){if(in[i]<'0'||in[i]>'9')return out;status=status*10+(in[i]-'0');}
-    size_t length=0;bool have=false;
-    for(size_t at=in.find("\r\n")+2;at<end;){
-        size_t next=in.find("\r\n",at);if(next==std::string::npos||next>end)next=end;
-        std::string row=in.substr(at,next-at);at=next+2;
-        auto colon=row.find(':');if(colon==std::string::npos)continue;
-        std::string name=row.substr(0,colon),value=row.substr(colon+1);
-        for(auto& c:name)c=char(std::tolower(static_cast<unsigned char>(c)));
-        while(!value.empty()&&value.front()==' ')value.erase(0,1);
-        if(name=="content-length"){if(have||value.empty()||value.size()>9||value.find_first_not_of("0123456789")!=std::string::npos)return out;length=std::stoul(value);have=true;}}
-    if(!have||length>MaxAnswerBytes||in.size()-end-4!=length)return out;
-    out.status=status;out.body=in.substr(end+4);return out;
+    // Every caller passes ms of 1400 to 3000 (ConnectMs, jobclient::CallMs, playerstats::ReadMs) and no call is a long
+    // poll (wait_ms only sets the pause between polls). The old client waited up to ms for the connection and again
+    // for each read; the whole exchange now has 2*ms+1000 so that an answer that came in two slow steps still counts.
+    common::http::ClientLimits limits;limits.connectMs=ms;limits.totalMs=2*ms+1000;limits.maxBody=MaxAnswerBytes;
+    common::http::Response answer;
+    const std::string request=common::http::requestText(method,target,common::http::hostText(address,port),{{header,token}},body,false);
+    if(!common::http::exchange(address,port,request,limits,answer))return out;
+    out.status=answer.status;out.body=std::move(answer.body);return out;
 }
 namespace {
 struct Failure {unsigned count=0;std::string body;uint64_t saidAt=0;};
@@ -226,7 +189,7 @@ void Poller::run(){
     unsigned failures=0,answers=0;bool wasDown=false;
     while(true){
         {std::lock_guard<std::mutex> g(lock_);if(stop_)return;}
-        const std::string target=base_+"/coop/notices"+(tracker_.since().empty()?std::string():"?since="+tracker_.since());
+        const std::string target=base_+api::Notices+(tracker_.since().empty()?std::string():"?since="+tracker_.since());
         auto got=fetch_(target);
         std::optional<Answer> answer;if(got.status==200)answer=parse(got.body);
         std::vector<std::u16string> told;
