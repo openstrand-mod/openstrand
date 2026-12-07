@@ -6,6 +6,7 @@
 #include <windows.h>
 #include <winhttp.h>
 #include "publiclist.h"
+#include "swallow.h"
 #include "update_win.h"
 #include <atomic>
 #include <vector>
@@ -59,7 +60,7 @@ inline size_t pingParallel(std::vector<Server>& servers,const Probe& probe,unsig
     for(unsigned i=0;i<workers&&i<servers.size();++i) {
         HANDLE t=CreateThread(nullptr,0,[](void* p)->DWORD{
             auto& s=*static_cast<Shared*>(p);
-            for(;;){size_t i=s.next++;if(i>=s.servers->size()||update::stopFetching)break;try{ping((*s.servers)[i],*s.probe,nowMs);}catch(...){}}
+            for(;;){size_t i=s.next++;if(i>=s.servers->size()||update::stopFetching)break;try{ping((*s.servers)[i],*s.probe,nowMs);}catch(const std::exception& e){logSwallow("public servers: pinging one server",e);}catch(...){logSwallow("public servers: pinging one server",std::string("unknown error"));}}
             return 0;},&shared,0,nullptr);
         if(t)threads.push_back(t);
     }

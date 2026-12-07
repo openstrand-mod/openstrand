@@ -6,6 +6,7 @@
 #include <windows.h>
 #include <winhttp.h>
 #include "update.h"
+#include "swallow.h"
 #include <atomic>
 #include <functional>
 #include <memory>
@@ -63,7 +64,7 @@ public:
         if(running)return;
         done=false;running=true;
         auto work=new Work{this,std::move(body)};
-        thread=CreateThread(nullptr,0,[](void* p)->DWORD{std::unique_ptr<Work> w(static_cast<Work*>(p));try{w->body();}catch(...){}w->job->done=true;return 0;},work,0,nullptr);
+        thread=CreateThread(nullptr,0,[](void* p)->DWORD{std::unique_ptr<Work> w(static_cast<Work*>(p));try{w->body();}catch(const std::exception& e){logSwallow("background job",e);}catch(...){logSwallow("background job",std::string("unknown error"));}w->job->done=true;return 0;},work,0,nullptr);
         if(!thread){delete work;running=false;}
     }
     void collect() {if(thread){WaitForSingleObject(thread,INFINITE);CloseHandle(thread);thread=nullptr;}running=false;done=false;}

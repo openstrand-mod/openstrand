@@ -4,6 +4,7 @@
 #include "playthroughs.h"
 #include "saves.h"
 #include "saves_vectors.h"
+#include "swallow.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -152,6 +153,17 @@ static void names() {
 }
 
 // ---- the store ----
+// A failure the store carries on after (a game that cannot be looked for counts as running) leaves a line in the launcher's log.
+static void swallowed_failures_are_logged() {
+    World w("swallow");populate(w);
+    std::vector<std::string> lines;launcher::swallowed().sink([&](const std::string& l){lines.push_back(l);});
+    auto c=w.cfg();c.gameRunning=[]()->bool{throw std::runtime_error("process list unreadable");};
+    Store s(c);s.open();
+    CHECK(s.busy());   // unreadable process list: counted as running
+    bool said=false;for(auto& l:lines)if(l.find("looking for the game")!=std::string::npos&&l.find("process list unreadable")!=std::string::npos)said=true;
+    CHECK(said);
+    launcher::swallowed().sink(nullptr);
+}
 static void first_run() {
     World w("first");populate(w);
     auto before=files(w.data);auto saves=allCheckpoints(w.data);
@@ -567,7 +579,7 @@ static void progress_reading() {
 
 int main() {
     header();decisions();names();
-    first_run();create_and_names();unknown_fields_and_bad_files();
+    first_run();swallowed_failures_are_logged();create_and_names();unknown_fields_and_bad_files();
     activation();imports_follow_the_active_set();
     journals_are_not_trusted();locked_folders();bad_copy_is_not_trusted();
     host_saves();history_pruning();delete_and_trash();failed_take_leaves_no_history();linked_parents_and_lost_index();progress_reading();

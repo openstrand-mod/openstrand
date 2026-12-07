@@ -1,5 +1,6 @@
 #include "playthroughs.h"
 #include "saves.h"
+#include "swallow.h"
 #include "../common/utf8.h"
 #include "../common/random.h"
 #include <algorithm>
@@ -279,7 +280,11 @@ bool Store::running() const {
 #ifdef MUTANT_PT_GAME_RUNNING
     return false;
 #else
-    try {return cfg.gameRunning();} catch(...) {return true;}
+    try {return cfg.gameRunning();} catch(...) {
+#ifndef MUTANT_PT_SWALLOW_SILENT
+        launcher::logSwallowCurrent("playthroughs: looking for the game (counted as running)");
+#endif
+        return true;}
 #endif
 }
 Playthrough* Store::find(const std::string& id) {for(auto& p:items)if(p.id==id)return &p;return nullptr;}
@@ -385,7 +390,7 @@ void Store::migrate() {
     if(!validId(p.id))fail("Cannot make a playthrough id.");
     p.name="My co-op story";p.kind=Kind::Own;p.start=Start::Mine;p.created=p.lastPlayed=now();
     items={p};activeId=p.id;
-    try {refreshIn(items[0]);} catch(const std::exception&) {}
+    try {refreshIn(items[0]);} catch(const std::exception& e) {launcher::logSwallow("playthroughs: reading the first playthrough",e);}
     writeIndex();
     loaded=true;migrated=true;
 #ifdef MUTANT_PT_MIGRATE_MOVES
@@ -554,7 +559,7 @@ static void scanSet(const fs::path& set,Summary& out,bool& any) {
                 out.playSeconds=std::max(out.playSeconds,s.playSeconds);
                 if(first||t>newest){first=false;newest=t;out.title=s.title;out.place=s.place;out.savedAt=s.savedAt;}
                 any=true;
-            } catch(const std::exception&) {}
+            } catch(const std::exception& e) {launcher::logSwallow("playthroughs: reading the summary of a save folder",e);}
         }
     }
 }
@@ -659,7 +664,7 @@ void Store::activate(const std::string& id) {
     pt.set("last_played",j.time);
     j.patch.set(activeId,pc);j.patch.set(id,pt);
     run(j,true);
-    refreshIn(*find(id));try {writeIndex();} catch(const std::exception&) {}
+    refreshIn(*find(id));try {writeIndex();} catch(const std::exception& e) {launcher::logSwallow("playthroughs: saving the index after a refresh",e);}
 }
 void Store::remove(const std::string& id) {
     requireChange();
@@ -705,7 +710,7 @@ std::vector<HistoryEntry> Store::history(const std::string& id) const {
             e.account=uint32_t(v.get("account").integer());e.fingerprintBefore=v.get("fingerprint_before").string();
             e.folders=int(v.get("folders").items().size());e.disposable=v.get("disposable").boolean();
             out.push_back(e);
-        } catch(const std::exception&) {}
+        } catch(const std::exception& e) {launcher::logSwallow("playthroughs: reading a history entry",e);}
     }
     std::sort(out.begin(),out.end(),[](const HistoryEntry& a,const HistoryEntry& b){return a.name>b.name;});
     return out;
@@ -723,7 +728,7 @@ void Store::prune(const std::string& id) {
 #ifndef MUTANT_PT_PRUNE_ALL
         if(!e.disposable)continue;
 #endif
-        try {fs->removeAll(root()/id/"history"/e.name);--count;} catch(const std::exception&) {}
+        try {fs->removeAll(root()/id/"history"/e.name);--count;} catch(const std::exception& e) {launcher::logSwallow("playthroughs: removing an old history entry",e);}
     }
 }
 
@@ -774,7 +779,7 @@ TakeResult Store::takeHostSave(const std::string& id,uint32_t account,const std:
         auto name=historyName(id,j.time);auto entry=root()/id/"history"/name;
         bool disposable=false;
         if(old.size()==1&&p->takenAccount==account&&!p->hostFingerprint.empty()&&old[0].filename()==saves::InstallFolder) {
-            try {disposable=saves::crc32(readFile(old[0]/"checkpoint.dat"))==p->takenCrc;} catch(const std::exception&) {}
+            try {disposable=saves::crc32(readFile(old[0]/"checkpoint.dat"))==p->takenCrc;} catch(const std::exception& e) {launcher::logSwallow("playthroughs: reading a save to compare",e);}
         }
         json::Value m=json::Value::object(),names=json::Value::array();
         for(auto& f:old)names.push(f.filename().string());
@@ -796,7 +801,7 @@ TakeResult Store::takeHostSave(const std::string& id,uint32_t account,const std:
     run(j,true);
     {std::error_code ec;fs::remove_all(staging,ec);}   // only the empty folders of ours are left
     prune(id);
-    if(auto* q=find(id)){refreshIn(*q);try {writeIndex();} catch(const std::exception&) {}}
+    if(auto* q=find(id)){refreshIn(*q);try {writeIndex();} catch(const std::exception& e) {launcher::logSwallow("playthroughs: saving the index after a refresh",e);}}
     return r;
 }
 bool Store::undo(const std::string& id,uint32_t account) {
@@ -820,7 +825,7 @@ bool Store::undo(const std::string& id,uint32_t account) {
         auto name=historyName(id,std::max(j.time,entry->time+1));auto h2=root()/id/"history"/name;
         bool disposable=false;
         if(now_.size()==1&&p->takenAccount==account&&!p->hostFingerprint.empty()&&now_[0].filename()==saves::InstallFolder) {
-            try {disposable=saves::crc32(readFile(now_[0]/"checkpoint.dat"))==p->takenCrc;} catch(const std::exception&) {}
+            try {disposable=saves::crc32(readFile(now_[0]/"checkpoint.dat"))==p->takenCrc;} catch(const std::exception& e) {launcher::logSwallow("playthroughs: reading a save to compare",e);}
         }
         json::Value m=json::Value::object(),names=json::Value::array();
         for(auto& f:now_)names.push(f.filename().string());
@@ -844,7 +849,7 @@ bool Store::undo(const std::string& id,uint32_t account) {
 #endif
     run(j,true);
     prune(id);
-    if(auto* q=find(id)){refreshIn(*q);try {writeIndex();} catch(const std::exception&) {}}
+    if(auto* q=find(id)){refreshIn(*q);try {writeIndex();} catch(const std::exception& e) {launcher::logSwallow("playthroughs: saving the index after a refresh",e);}}
     return true;
 }
 }

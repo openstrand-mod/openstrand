@@ -21,7 +21,17 @@ make -C launcher ids-test
 make -C launcher owner-rules-test
 make -C launcher playthroughs-test
 make -C launcher playflow-test
+make -C launcher settings-test
 ```
+
+## What main.cpp holds, and what is portable
+
+`main.cpp` is the window program (Windows only). The parts that need no window live beside it and are tested on Linux:
+`settings.h` (the scalar values of launcher.ini kept in one `Values` object, the pairs written, a save that never
+rewrites an unreadable file, tested by `settings-test`), `diagnose.h` (the diagnostics header and the exporter's command line),
+and `swallow.h`: a failure the launcher carries on after (an empty catch, an ignored result) calls `logSwallow(where, e)`
+and leaves one line in the launcher's log ("<where> failed (carried on): ..."; the same failure at the same place is written once).
+The window program points the sink at its log when it opens it.
 
 ## Look
 

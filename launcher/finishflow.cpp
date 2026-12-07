@@ -1,6 +1,7 @@
 #include "../core/api.h"
 #include "finishflow.h"
 #include "core.h"
+#include "swallow.h"
 #include "owner.h"
 #include <fstream>
 #include <ctime>
@@ -143,7 +144,7 @@ std::optional<Staged> loadStaged(const std::filesystem::path& folder,uint32_t ac
         if(world::storysave::hash(bytes)!=s.hash||saves::inspect(bytes).user!=saves::userForAccount(account))return {};
 #endif
         return s;
-    }catch(const std::exception&){return {};}
+    }catch(const std::exception& e){logSwallow("finished story: the staged save cannot be used",e);return {};}
 }
 Staged stage(const Session& c,const storysave::Meta& m,const std::string& bytes,uint32_t account,const std::filesystem::path& destination,const std::string& host,playthroughs::Fs* fs){
     if(eligible(c,m,{},"",m.generation+1)==Offer::None||!account||bytes.size()!=size_t(m.size)||world::storysave::hash(bytes)!=m.hash||!saves::inspect(bytes).checkpoint)throw std::runtime_error("The host's finished save could not be verified.");
@@ -163,7 +164,7 @@ playflow::PublishResult sharingRound(storysave::Publisher& pub,strand::Target t,
         std::ifstream f(mod/"story-finish-reset.json");std::string text((std::istreambuf_iterator<char>(f)),{});
         if(!text.empty())try{auto v=json::parseFile(text,4096);auto c=world::storyfinish::session(v);std::string why;
             if(text!=resetSeen&&v.get("reset").boolean()&&c.instance==context.instance&&c.playthrough==context.playthrough&&c.server==context.server&&storysave::forgetFinished(t,fetch,why))resetSeen=text;
-        }catch(const std::exception&){}
+        }catch(const std::exception& e){logSwallow("finished story: the mod's reset request",e);}
     }
     json::Value covered;
     auto named=exact(mod,account,context,covered);
@@ -173,7 +174,7 @@ playflow::PublishResult sharingRound(storysave::Publisher& pub,strand::Target t,
         if(storysave::describe(t,fetch,d,why)&&d.finished){
             if(d.finished->hash==world::storysave::hash(named->bytes)&&d.finished->coverage.dump()==covered.dump()){
                 // Already there: the mod may not have heard (the launcher quit before it wrote the file).
-                try{atomicWrite(mod/"story-finish-published.json",world::storyfinish::publishedDocument(world::storyfinish::coverage(covered),d.finished->hash,d.finished->generation).dump());}catch(const std::exception&){}
+                try{atomicWrite(mod/"story-finish-published.json",world::storyfinish::publishedDocument(world::storyfinish::coverage(covered),d.finished->hash,d.finished->generation).dump());}catch(const std::exception& e){logSwallow("finished story: writing story-finish-published.json (already on the server)",e);}
                 named.reset();}
             else if(d.finished->coverage.get("timeline").string()!=covered.get("timeline").string())storysave::forgetFinished(t,fetch,why);
         }
@@ -181,7 +182,7 @@ playflow::PublishResult sharingRound(storysave::Publisher& pub,strand::Target t,
     if(named){
         auto r=playflow::publishRound(pub,t,fetch,named,account/named->folder/"checkpoint.dat",now,running,exit,offset,covered);
         if(r.what==playflow::Shared::Uploaded||r.what==playflow::Shared::Unchanged){
-            try{atomicWrite(mod/"story-finish-published.json",world::storyfinish::publishedDocument(world::storyfinish::coverage(covered),world::storysave::hash(named->bytes),r.meta.generation).dump());}catch(const std::exception&){}
+            try{atomicWrite(mod/"story-finish-published.json",world::storyfinish::publishedDocument(world::storyfinish::coverage(covered),world::storysave::hash(named->bytes),r.meta.generation).dump());}catch(const std::exception& e){logSwallow("finished story: writing story-finish-published.json",e);}
         }else if(r.what==playflow::Shared::Failed)coveredNote=r.message;
 #ifdef MUTANT_HOSTFINISH_SETTLE_COVERED
         if(r.what==playflow::Shared::Uploaded)return r;
