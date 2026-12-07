@@ -1304,7 +1304,7 @@ side and skip suites whose inputs have not changed. None of them starts the game
 | Command | What it does |
 |---|---|
 | `make test-par JOBS=3` | Every unit (one mod or world test target, one step of `test-base`, the core and the launcher suites), `JOBS` at a time. The files the units share (fake.so, the server, the swarm tool) are built once first. Prints one line per unit and a summary; exits 1 when any unit failed. |
-| `make test-changed` | The same, only for suites whose inputs changed since they last passed. Prints each suite as RUN or SKIP with the reason. `FORCE=1` runs them all. Every run of `test-par` and `test-changed` records each suite whose units all passed. |
+| `make test-changed` | The same, only for the units whose own inputs changed since they last passed. Prints each suite as RUN or SKIP with the reason, then how many units of each changed suite run. `FORCE=1` runs them all. Every run of `test-par` and `test-changed` records each unit that passed and each suite whose units all passed. |
 | `make test-quick` | `make test-changed` with `MUTANT_SAMPLE=0.2` (mutant sampling, [mod/mutants.py](../mod/mutants.py)). A sampled pass is recorded as sampled and never covers a full run. |
 | `make test-mod SHARD=2/4` | One quarter of the mod's tests ([tools/make_shard.py](../tools/make_shard.py)); CI uses it. |
 
@@ -1329,6 +1329,19 @@ and not ignored, uncommitted edits included), the compiler, python and node vers
 `MUTANT_SEED`, `MUTANT_BASE`. The paths are in `SUITES` in that file; they are generous on purpose (a suite that
 starts reading another folder gets it added there). A pass is recorded in `~/.cache/openstrand/testcache`
 (`OPENSTRAND_TESTCACHE` overrides it), and only after every unit of the suite passed.
+
+Inside a changed suite each unit has a key of its own (`unit_keys` in the same file): its commands as
+`make -n -B` prints them (the target and all its prerequisites as if out of date, recursive makes included), every source
+those commands name closed over C/C++ includes (`"x"`, and `<x>` against `-I` folders), Python imports and path literals,
+and the suite's data files (anything but C/C++, Python and Makefiles under the suite's paths), with the same tool versions
+and settings. A unit whose Python lists code folders (`glob('*.cpp')`, `iterdir`, `os.walk`, `git ls-files`: the audits)
+takes every file of its suite instead. A test edit therefore reruns only its own unit, a header edit the units that
+include it; a source of `mod.dll` still reruns every fake-world test, since each one loads a build of all of them. The
+shared build before the units builds only what the units that run need.
+
+Each `pytest-*` target in `mod/Makefile` builds only what its test uses: the built files on its command line and the
+fake builds (`fake.so`, `fake-*.so`) and `build/coop-swarm` its scripts name. A new mutant `.so` named in a test needs
+only its build rule.
 
 > **2026-11-29, game-free, one PC (16 threads, 15 GB), `make test-par JOBS=3`.** 189 units (all suites), warm build
 > cache: 15.9 min wall, 47.6 min of unit time, 189 passed, run twice with the same result (the first run built the 229

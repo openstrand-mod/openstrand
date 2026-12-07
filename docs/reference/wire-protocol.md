@@ -38,8 +38,8 @@ themselves establish compatibility with the running game.
 `core/build_id.py` pins the first 16 bytes of SHA-256 over `core.h`, then `core.cpp`, each prefixed by its UTF-8
 filename, a NUL byte and an 8-byte little-endian content length. The committed generated header `core/build_id.h`
 (`ds::ModBuild`) is verified on every normal test and cross-compile build. After reviewing a production source change
-in `core/`, run `python3 core/build_id.py --write`. In-process mod builds extend this manifest to the full adapter
-source list (`mod/build_id.py`, `mod::WireBuild`). The compiler and dependencies are not attested; the hash is a
+in `core/`, run `python3 core/build_id.py --write`. In-process mod builds extend this manifest to every source of
+`mod.dll` (`mod/build_id.py` generates `mod::WireBuild` at build time). The compiler and dependencies are not attested; the hash is a
 compatibility pin, not authentication or proof of a trusted binary.
 
 ## Build and test commands

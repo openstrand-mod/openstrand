@@ -28,8 +28,8 @@ Rules:
    under `log-only`. A private server run by the players on loopback or a listed partner address is allowed.
 4. Every protection has a mutant that must fail its test. `make test` must stay green.
 5. Changes to `mod/config.*` need a rebuilt proxy (it embeds the config parser) and fresh probes before a launch.
-   Changes to any source in `mod/build_id.py`'s list change the wire identity: run `python3 mod/build_id.py --write`
-   deliberately and deploy the same build to both copies.
+   Any change to a source of `mod.dll` changes the wire identity (generated into `mod/build/identity.h` by
+   `mod/build_id.py` at build time, not committed): deploy the same build to every copy.
 6. Verify, then claim: write `unknown` rather than guess, and report only checks that actually ran.
 7. Live tests drive a copy through the mod's `pad.script` (keys, mouse, buttons; `mod/pad.h`) and its test command
    files, and read state from the process or the mod log. Never send input through the desktop (`SendInput`, focus

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """test_par: the game-free tests of every suite side by side, JOBS at a time, with one summary.
 
-    python3 tools/test_par.py [--jobs N] [--changed] [--suites base,mod,...] [--list] [--no-build]
+    python3 tools/test_par.py [--jobs N] [--changed] [--suites base,mod,...] [--list] [--keys] [--no-build]
 
     make test-par JOBS=3          everything
-    make test-changed             only the suites whose inputs changed since they last passed (tools/test_cache.py)
+    make test-changed             only the units whose own inputs changed since they last passed (tools/test_cache.py)
     make test-quick               test-changed with MUTANT_SAMPLE=0.2
 
 Every test target of the mod and the world (their `test` rules list one target each), the steps of `test-base` (one
@@ -17,6 +17,11 @@ lists every failure with the tail of its log and the exit status is 1 when anyth
 
 TEST_WRAP is a command put in front of every build and unit (for example a scheduler that limits heavy jobs); it is
 split like a shell command line. MUTANT_JOBS defaults to the machine's threads divided by the units running (2 to 8). FORCE=1 runs even unchanged suites.
+
+Every unit that passes is recorded under its own key (test_cache.unit_keys: its commands from `make -n -B`, the sources
+they name with their includes and imports, the suite's data files), and every suite whose units all passed under the
+suite's key. --changed skips an unchanged suite whole, and in a changed suite runs only the units whose own key has no
+recorded pass; the shared build then builds only what those units need.
 """
 import argparse
 import json
@@ -72,27 +77,15 @@ def units_of(suite):
     if suite == 'launcher':
         return [('launcher', '.', 'test-launcher')]
     targets = make_shard.prerequisites(str(ROOT / suite), 'test')
-    if suite == 'mod':
-        # The mod's tool and fake-world tests (pytest-*) list $(TEST_INPUTS) as prerequisites, built files and test
-        # targets alike: run one by one, each would rerun those tests. They run once as units of their own and the
-        # pytest-* units run with TEST_INPUTS empty (see command()).
-        targets += [t for t in test_inputs() if '/' not in t and '.' not in t and t not in targets]
     return [(f'{suite}/{t}', suite, t) for t in targets]
 
 
-def test_inputs():
-    out = subprocess.run(['make', '--no-print-directory', '-s', '-C', str(ROOT / 'mod'), '-f', 'Makefile', '-f', '-', 'print-test-inputs'],
-                         input='print-test-inputs:\n\t@echo $(TEST_INPUTS)\n', capture_output=True, text=True).stdout
-    return out.split()
-
-
 def command(directory, target):
-    extra = ['TEST_INPUTS='] if directory == 'mod' and target.startswith('pytest-') else []
-    return ['make', '--no-print-directory', '-C', str(ROOT / directory), target, *extra]
+    return ['make', '--no-print-directory', '-C', str(ROOT / directory), target]
 
 
-def shared_targets(suite):
-    """The file targets under a suite's test rule, so they are built once before the units run."""
+def shared_targets(suite, seeds=None):
+    """The file targets under a suite's test rule (or under the SEEDS targets only), so they are built once before the units run."""
     directory = ROOT / suite
     db = subprocess.run(['make', '--no-print-directory', '-C', str(directory), '-pq', 'test'], capture_output=True, text=True).stdout.splitlines()
     start = db.index('# Files') if '# Files' in db else 0
@@ -107,7 +100,7 @@ def shared_targets(suite):
                 rules.setdefault(target, set()).update(deps)
                 if any('recipe to execute' in x for x in db[i + 1:i + 8]):
                     recipe.add(target)
-    seeds = set(make_shard.prerequisites(str(directory), 'test'))
+    seeds = set(make_shard.prerequisites(str(directory), 'test') if seeds is None else seeds)
     seen, todo, out = set(), list(seeds), []
     while todo:
         t = todo.pop()
@@ -138,8 +131,9 @@ def mem_available_mb():
 
 
 class Runner:
-    def __init__(self, units, jobs, wrap, logdir, times):
+    def __init__(self, units, jobs, wrap, logdir, times, unit_keys=None):
         self.queue, self.jobs, self.wrap, self.logdir, self.times = list(units), jobs, wrap, logdir, times
+        self.unit_keys = unit_keys or {}
         self.total, self.done, self.results, self.running = len(units), 0, [], 0
         self.lock = threading.Lock()
         self.min_free = int(os.environ.get('TEST_PAR_MIN_FREE_MB', '3000'))
@@ -178,6 +172,8 @@ class Runner:
                 self.results.append((name, code, took, log))
                 if code == 0:  # kept as they come in, so an interrupted run still teaches the next one
                     self.times[name] = round(took, 1)
+                    if name in self.unit_keys:
+                        test_cache.record(test_cache.unit_record_name(name), self.unit_keys[name])
                     merged = load_times()
                     merged.update(self.times)
                     save_times(merged)
@@ -195,9 +191,10 @@ class Runner:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--jobs', type=int, default=int(os.environ.get('JOBS') or 3))
-    ap.add_argument('--changed', action='store_true', help='skip suites whose inputs are unchanged since they passed')
+    ap.add_argument('--changed', action='store_true', help='skip suites and units whose inputs are unchanged since they passed')
     ap.add_argument('--suites', default=','.join(test_cache.SUITES))
     ap.add_argument('--list', action='store_true')
+    ap.add_argument('--keys', action='store_true', help="print each unit's key and how many files it reads, run nothing")
     ap.add_argument('--no-build', action='store_true')
     a = ap.parse_args()
     clean = child_env()  # the rules below are read without the starting make's command-line variables
@@ -216,19 +213,41 @@ def main():
             print(f'{"RUN " if plan[s][0] else "SKIP"} {s}: {plan[s][1]}')
         suites = [s for s in suites if plan[s][0]]
     units = [(*u, s) for s in suites for u in units_of(s)]
+    if a.keys:
+        for n, (key, count, lists) in test_cache.unit_keys(units).items():
+            print(f'{n} {key} {count} files{" (whole suite: lists code folders)" if lists else ""}')
+        return 0
+    # Every unit's own key (test_cache.unit_keys): a passing unit is recorded under it, and test-changed runs only the
+    # units of a changed suite whose own inputs changed.
+    began = time.monotonic()
+    ukeys = {n: k[0] for n, k in test_cache.unit_keys(units).items()} if units else {}
+    cached = set()
+    if a.changed and units:
+        uplan = test_cache.plan_units(units, keys={n: (ukeys[n], 0, False) for n in ukeys})
+        cached = {n for n, (run, _, _) in uplan.items() if not run}
+        for s in suites:
+            names = [u[0] for u in units if u[3] == s]
+            todo = [n for n in names if n not in cached]
+            print(f'  {s}: {len(todo)} of {len(names)} units changed' + (': ' + ' '.join(todo) if 0 < len(todo) <= 40 else ''))
+        print(f'  (unit keys in {time.monotonic() - began:.0f}s)')
+    every = units
+    units = [u for u in units if u[0] not in cached]
     if a.list:
         for u in units:
             print(*u)
         return 0
     if not units:
+        for s in suites:   # every unit unchanged since its pass: so is the suite
+            test_cache.record(s, keys[s])
         print('nothing to run')
         return 0
 
     jobs = max(1, a.jobs)
     if not a.no_build:
-        for directory in [d for d in ('mod', 'world', 'launcher') if d in suites]:
-            targets = shared_targets(directory) if directory != 'launcher' else []
-            targets += [t for t in SHARED[directory] if t not in targets]
+        for directory in [d for d in ('mod', 'world', 'launcher') if d in {u[3] for u in units}]:
+            mine = [u[2] for u in units if u[3] == directory]
+            targets = shared_targets(directory, mine) if directory != 'launcher' else []
+            targets += [t for t in SHARED[directory] if t not in targets and not cached]
             if not targets:
                 continue
             print(f'building {len(targets)} shared files in {directory} ...', flush=True)
@@ -245,19 +264,17 @@ def main():
     units.sort(key=lambda u: -times.get(u[0], DEFAULT_SECONDS))
     logdir = Path(tempfile.mkdtemp(prefix='openstrand-testpar-'))
     print(f'{len(units)} units, {jobs} at a time, logs in {logdir}', flush=True)
-    runner = Runner(units, jobs, wrap, logdir, times)
+    runner = Runner(units, jobs, wrap, logdir, times, ukeys)
     results = runner.run()
     old = load_times()
     old.update(runner.times)
     save_times(old)
 
     failed = [r for r in results if r[1] != 0]
-    by_suite = {}
-    for u in units:
-        by_suite.setdefault(u[3], []).append(u[0])
     status = {r[0]: r[1] for r in results}
-    for s, names in by_suite.items():
-        if all(status.get(n) == 0 for n in names):
+    status.update({n: 0 for n in cached})   # unchanged since a recorded pass
+    for s in suites:
+        if all(status.get(u[0]) == 0 for u in every if u[3] == s):
             test_cache.record(s, keys[s])
     print('\n==== summary ====')
     for name, code, took, log in sorted(failed):

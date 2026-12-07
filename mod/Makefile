@@ -14,7 +14,7 @@ FLAGS += -DCOOP_RELEASE
 endif
 WINFLAGS = $(FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
 SRC = casemarkers.cpp bodypool.cpp hotload.cpp hotload_host.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp bossfront.cpp bossplace.cpp trapsteer.cpp authority.cpp worldmules.cpp enemyanim.cpp muleengage.cpp enemyhit.cpp posehook.cpp mulehit.cpp enemypose.cpp animmsg.cpp groundz.cpp moverclamp.cpp whaleclamp.cpp mulepool.cpp weaponslots.cpp spawnreg.cpp btareas.cpp muleat.cpp bossapi.cpp unitcensus.cpp godmode.cpp multiboss.cpp bosstrap.cpp humanload.cpp arenakinds.cpp arenaload.cpp arenaplan.cpp bossstate.cpp roomexit.cpp vehiclebody.cpp death_pose.cpp photo_mode.cpp groupmules.cpp quickchat.cpp colours.cpp carryplayer.cpp board.cpp roster.cpp together.cpp parked.cpp groupscan.cpp zipline_levels.cpp ziplines.cpp groupvoidouts.cpp travel.cpp spectate.cpp structure_social.cpp groupmarkers.cpp groupfootpaths.cpp groupsignals.cpp handover.cpp vehicleload.cpp lostcargo.cpp groupsupply.cpp groupwear.cpp groupsigns.cpp rescue.cpp bodylod.cpp groupreplay.cpp replayhooks.cpp grouporders.cpp storycases.cpp cutscenevote.cpp grouppings.cpp roadshare.cpp groupevents.cpp othervehicles.cpp recprobe.cpp livebuild.cpp serverworld.cpp mapicons.cpp hudmarkers.cpp reptrace.cpp repguard.cpp groupweather.cpp route.cpp jobs.cpp hostile.cpp jobaction.cpp jobrunner.cpp jobclient.cpp jobboard.cpp jobeditor.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c testmode.cpp offer_strand.cpp received.cpp own_strand.cpp strand_notices.cpp others.cpp crowd.cpp fights.cpp storyboss.cpp ../core/broadcast_client.cpp mule_goal.cpp spawners.cpp patrolpath.cpp enemy_poses.cpp signals.cpp ui.cpp orderload.cpp carts.cpp controls.cpp voidout.cpp passenger.cpp carry_place.cpp roads.cpp bts.cpp enemies.cpp orders.cpp ordernames.cpp story.cpp ../launcher/saves.cpp vitals.cpp online.cpp notice.cpp help.cpp dialog.cpp debugmenu.cpp commands.cpp serverinfo.cpp playerstats.cpp chat.cpp nametag.cpp likes.cpp cargo_stack.cpp weather.cpp ride.cpp environment.cpp join.cpp game_thread.cpp puppet.cpp double.cpp body.cpp gear.cpp pad.cpp cargo.cpp carry_visual.cpp marker.cpp structures.cpp vehicle.cpp discovery.cpp mod.cpp config.cpp providers.cpp pose.cpp ../core/core.cpp freebuild.cpp gestures.cpp multitarget.cpp writewatch.cpp mstate.cpp tarstructs.cpp labreads.cpp mod_runtime_spawn.cpp mod_runtime_registry.cpp mod_runtime_world.cpp mod_runtime_presence.cpp mod_runtime_social.cpp mod_runtime_interface.cpp mod_runtime_events.cpp mod_runtime_replay.cpp mod_runtime_network.cpp mod_runtime_tick.cpp lpredirect.cpp perception.cpp perception_hooks.cpp caseledger.cpp casecourier.cpp mod_runtime_cases.cpp pickuptarget.cpp
-HEADERS = census.h tickcensus.h entityreg.h wrapguard.h bodypool.h hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h trapsteer.h worldmules.h enemyanim.h muleengage.h enemyhit.h posehook.h mulehit.h enemypose.h animmsg.h authority.h moverclamp.h whaleclamp.h mulepool.h weaponslots.h spawnreg.h spawnkinds.h trapopts.h assets.h btareas.h muleat.h bossapi.h unitcensus.h godmode.h multiboss.h bosstrap.h humanload.h arenakinds.h arenaload.h arenaplan.h bossstate.h roomexit.h vehiclebody.h fast_timers.h death_pose.h photo_mode.h groupmules.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h storycases.h cutscenevote.h ../world/cutscenevote.h ../world/storycases.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h jobeditor.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h patrolpath.h enemy_poses.h signals.h ui.h orderload.h carts.h controls.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h ordernames.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h multitarget.h writewatch.h mstate.h mstate_glue.inc tarstructs.h tarstructs_glue.inc labreads.h labreads_glue.inc runtime.h lpredirect.h perception.h perception_hooks.h
+HEADERS = census.h tickcensus.h entityreg.h wrapguard.h bodypool.h hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h trapsteer.h worldmules.h enemyanim.h muleengage.h enemyhit.h posehook.h mulehit.h enemypose.h animmsg.h authority.h moverclamp.h whaleclamp.h mulepool.h weaponslots.h spawnreg.h spawnkinds.h trapopts.h assets.h btareas.h muleat.h bossapi.h unitcensus.h godmode.h multiboss.h bosstrap.h humanload.h arenakinds.h arenaload.h arenaplan.h bossstate.h roomexit.h vehiclebody.h fast_timers.h death_pose.h photo_mode.h groupmules.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h storycases.h cutscenevote.h ../world/cutscenevote.h ../world/storycases.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h jobeditor.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h patrolpath.h enemy_poses.h signals.h ui.h orderload.h carts.h controls.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h ordernames.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h build/identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h multitarget.h writewatch.h mstate.h mstate_glue.inc tarstructs.h tarstructs_glue.inc labreads.h labreads_glue.inc runtime.h lpredirect.h perception.h perception_hooks.h
 SRC += cargo_snapshot.cpp
 HEADERS += cargo_snapshot.h ../common/test_support.h
 HEADERS += modlog.h safecopy.h safecopy.inc codepins.h gamelayout.h bt_layout.h localplayer.h
@@ -25,6 +25,8 @@ CODEPATCH_LIB = codepatch.cpp hotload.cpp
 HEADERS += caseledger.h casecourier.h
 SRC += bt_identity.cpp bt_authority.cpp bt_snapshot.cpp btworld.cpp mod_runtime_bts.cpp
 HEADERS += bt_identity.h bt_authority.h bt_snapshot.h btworld.h
+# Headers mod.dll reads that no list above names (the wire identity, build_id.py, hashes SRC and HEADERS).
+HEADERS += ../common/fileio.h ../common/hash.h ../common/http.h ../common/http_client.h ../common/json.h ../common/random.h ../common/utf8.h ../common/win_include.h ../core/api.h ../world/storysave_format.h
 SRC += storyfinish.cpp
 HEADERS += storyfinish.h ../world/storyfinish_format.h
 HOSTFINISH_SRC = storyfinish_test.cpp storyfinish.cpp story.cpp ../launcher/saves.cpp orders.cpp discovery.cpp ../core/core.cpp
@@ -151,9 +153,12 @@ cutscene-test: build/cutscene-test
 test: cutscene-test
 build:
 	mkdir -p $@
-identity:
+# The wire identity (build_id.py) is generated, never committed: rewritten only when a source of mod.dll changed, so only
+# its readers recompile.
+build/identity.h: FORCE | build
+	python3 -B build_id.py
+identity: build/identity.h
 	python3 -B generate_discovery_signatures.py
-	python3 build_id.py
 	python3 ../core/build_id.py
 all: identity build/puppet-test.exe build/mod.dll build/modfeat.dll build/mod_probe.exe build/coop-swarm.exe
 # MOD_VERSION_RES: the release's VERSIONINFO resource object (tools/release.sh), empty otherwise.
@@ -553,9 +558,8 @@ FORCE:
 build/unit: unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp $(HEADERS) | build
 	$(CXX) $(FLAGS) unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o $@
 host: identity build/mod.so build/mod_probe build/unit
-# What the tool and fake-world tests at the end of this file need (unit-test needs only build/unit; test-par runs each test target here as a unit of its own).
-TEST_INPUTS = build/fake-cases-truck-porter.so build/fake-cases-world-off.so build/fake-cases-world-untouched-sent.so board-test build/fake-board-base.so footpaths-test route-test environment-test join-test vehicle-test game-thread-test discovery-test pose-test host build/fake.so build/fake-others-undressed.so build/fake-mark-group.so build/fake-pings-group.so build/fake-gestures-event.so build/fake-groupmarkers-stamped.so build/fake-signals-group.so build/fake-carry-group.so build/fake-carry-route.so build/fake-colours-lookup.so build/fake-roster-group.so build/fake-together-group.so build/fake-scan-group.so build/fake-handover-group.so build/fake-cases-no-delete.so build/fake-cases-reserve-near.so build/fake-cases-no-move.so build/fake-cases-no-life.so build/fake-cases-no-amount.so build/fake-vehicleload-group.so build/fake-vehicleload-precedence.so build/fake-signs-token.so build/fake-rescue-group.so build/fake-pull-free-group.so build/fake-route-axes.so build/fake-route-together.so build/fake-strand-once.so build/fake-strand-gate.so build/fake-strand-off.so build/fake-offer-lines.so build/fake-lost-first.so build/fake-supply-adds.so build/fake-death-pose-off.so build/fake-photo-hides.so build/fake-spectate-gone.so build/fake-spectate-keys.so build/fake-wear-threshold.so build/fake-groupmules-keep.so build/fake-worldmules-forget.so $(FIGHT_FAKES) $(STORYBOSS_FAKES) $(TESTMODE_FAKES) $(VEHICLE_FAKES) build/coop-swarm ../world/build/openstrand-server build/fake-cases-no-give.so build/fake-cases-no-lose.so build/fake-cases-no-arrive.so build/fake-cases-ground-life-up.so build/fake-cases-poke-ignored.so build/fake-cases-poke-not-sent.so build/fake-pause-flag.so build/fake-pause-cutscene.so
-TEST_INPUTS += $(STORYSTATE_FAKES)
+# Test targets that once ran only as prerequisites of the fake-world tests (each pytest-* now names its own inputs).
+test: board-test footpaths-test route-test environment-test join-test vehicle-test game-thread-test discovery-test pose-test host
 # The status screen (test_storypanel_group.py, property status, must fail on each): the strip left under it, a page after the last that does not close, Escape ignored, a warning without its colour.
 STATUS_FAKES = $(addprefix build/fake-status-,strip.so noclose.so escape.so yellow.so)
 build/fake-status-strip.so: $(SRC) $(HEADERS) | build
@@ -566,9 +570,6 @@ build/fake-status-escape.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_MODSTATUS_ESCAPE_IGNORED -fPIC -shared $(SRC) -o $@
 build/fake-status-yellow.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_MODSTATUS_NO_YELLOW -fPIC -shared $(SRC) -o $@
-TEST_INPUTS += $(STATUS_FAKES)
-TEST_INPUTS += $(STORYPANEL_FAKES)
-TEST_INPUTS += build/casemarkers-test
 .PHONY: unit-test
 unit-test: build/unit
 	./build/unit
@@ -779,7 +780,6 @@ worldcargo-test: build/worldcargo-test
 test: worldcargo-test
 .PHONY: worldcargo-test
 WORLDCARGO_FLOW_SRC = worldcargo_flow_test.cpp caseledger.cpp worldcargo.cpp worldpost.cpp discovery.cpp
-TEST_INPUTS += build/fake-cases-map-no-tag.so
 build/worldcargo-flow-test: $(WORLDCARGO_FLOW_SRC) caseledger.h mulecargo.h worldcargo.h worldpost.h ../world/cases.h | build
 	$(CXX) $(FLAGS) $(WORLDCARGO_FLOW_SRC) -o $@
 worldcargo-flow-test: build/worldcargo-flow-test
@@ -1154,7 +1154,7 @@ build/pad-test: pad_test.cpp pad.cpp pad.h ui.h | build
 build/body-test: body_test.cpp body.cpp body.h discovery.cpp | build
 	$(CXX) $(FLAGS) body_test.cpp body.cpp discovery.cpp -o $@
 # The stand-ins' scripted walk (walk.h: coop-swarm's players, the stand-in record).
-build/walk-test: walk_test.cpp walk.cpp walk.h standin.h identity.h ../core/core.h ../core/core.cpp | build
+build/walk-test: walk_test.cpp walk.cpp walk.h standin.h ../core/core.h ../core/core.cpp | build
 	$(CXX) $(FLAGS) walk_test.cpp walk.cpp ../core/core.cpp -o $@
 build/auto-continue-test: auto_continue_test.cpp auto_continue.h | build
 	$(CXX) $(FLAGS) auto_continue_test.cpp -o $@
@@ -1162,7 +1162,7 @@ build/auto-continue-test: auto_continue_test.cpp auto_continue.h | build
 # Broadcast mode (--mode broadcast): the broadcast client, and the name posted as the mod posts it (crowd.h, nametag.cpp);
 # with --gear / --weapon / --cases also a gear set and a carry summary (standin.h; gear.cpp and carry_visual.cpp encode).
 SWARM_SRC = swarm.cpp walk.cpp nametag.cpp gear.cpp puppet.cpp pose.cpp carry_visual.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp
-SWARM = $(SWARM_SRC) walk.h standin.h gear.h puppet.h carry_visual.h identity.h crowd.h nametag.h groupsignals.h signals.h notice.h ../core/core.h ../core/relay.h ../core/broadcast.h ../core/broadcast_client.h
+SWARM = $(SWARM_SRC) walk.h standin.h gear.h puppet.h carry_visual.h build/identity.h crowd.h nametag.h groupsignals.h signals.h notice.h ../core/core.h ../core/relay.h ../core/broadcast.h ../core/broadcast_client.h
 build/coop-swarm: $(SWARM) | build
 	$(CXX) $(FLAGS) $(SWARM_SRC) -o $@
 build/coop-swarm.exe: $(SWARM) | build
@@ -2012,13 +2012,20 @@ test: patrolpath-test
 # The tool and fake-world tests: one target each, so `make -j` runs them side by side with each other and with the
 # other suites (each test starts its servers on free ports and keeps its files in a temporary folder). They come last
 # so the long suites above start first. A new test is one more line here.
+# Each pytest-NAME needs only what it uses: the built files on its command line (the server, the swarm tool) and, from
+# its scripts, build/X for every fake build they name (fake.so, fake-*.so) and build/coop-swarm. A new mutant .so named
+# in a script is a prerequisite with no second list here; it needs only its build rule.
+PYTEST_REFS := $(shell grep -oH -e 'fake[-a-z0-9]*\.so' -e 'build/coop-swarm' test_*.py /dev/null | sort -u)
+pytest_scripts = $(wildcard $(addsuffix .py,$(basename $(filter test_%,$(1)))))
+pytest_inputs = $(sort $(filter ../world/build/% build/%,$(1)) $(foreach s,$(call pytest_scripts,$(1)),$(addprefix build/,$(patsubst build/%,%,$(patsubst $(s):%,%,$(filter $(s):%,$(PYTEST_REFS)))))))
 define world_test
 .PHONY: pytest-$(1)
-pytest-$(1): $$(TEST_INPUTS)
+pytest-$(1): $(call pytest_inputs,$(2))
 	python3 -B $(2)
 test: pytest-$(1)
 endef
 $(eval $(call world_test,probe,test_probe.py))
+$(eval $(call world_test,build_id,-m unittest -q test_build_id))
 $(eval $(call world_test,diag,test_diag.py))
 $(eval $(call world_test,unittest,-m unittest -q test_game_thread_api test_probe_puppet test_actor_resources test_actor_reader_windows))
 $(eval $(call world_test,actor_resource_mutants,test_actor_resource_mutants.py))

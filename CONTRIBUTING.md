@@ -98,8 +98,8 @@ time there (`make -C world test`). Other compiler names can be set with `MINGW=.
   deliberately broken build (a macro named `MUTANT_*` or `MOD_MUTANT_*`) that its test must fail. A test that cannot
   fail proves nothing. Add new mutants to an existing runner or use `mod/mutants.py`, so they run side by side.
 - **`make test` stays green**, and `make all` builds without warnings (the Makefiles use `-Werror`).
-- **Wire identity.** The sources listed in `mod/build_id.py` define the identity two games compare. After changing
-  one, run `python3 mod/build_id.py --write` deliberately and commit the result; `make test` fails until you do.
+- **Wire identity.** Every source of `mod.dll` (the `SRC` and `HEADERS` of `mod/Makefile`) defines the identity two
+  games compare. The build generates it into `mod/build/identity.h` (`mod/build_id.py`); it is not committed.
 - **Network policy.** A modded game never contacts the publisher's online service. Do not weaken
   `redirect/network_policy.h` or its defaults.
 - **No input through the desktop.** Live tests drive the game through the mod's `pad.script` and test commands, never

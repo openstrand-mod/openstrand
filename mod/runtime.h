@@ -34,7 +34,6 @@ constexpr int INVALID_SOCKET=-1;
 #include "storydialog_native.h"
 #include "providers.h"
 #include "timing.h"
-#include "identity.h"
 #include "pose.h"
 #include "game_thread.h"
 #include "vehiclebody.h"

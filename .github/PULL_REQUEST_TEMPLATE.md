@@ -15,7 +15,6 @@
 - [ ] `make all` builds
 - [ ] The docs link check in [docs/STYLE.md](https://github.com/openstrand-mod/openstrand/blob/main/docs/STYLE.md#checklist) passes
 - [ ] New protections have a mutant that fails its test
-- [ ] Wire identity rewritten (`python3 mod/build_id.py --write`) if a listed source changed
 
 ## Live evidence
 
