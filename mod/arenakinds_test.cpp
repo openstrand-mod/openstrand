@@ -241,7 +241,7 @@ struct Fake {
     }
 
     mod::discovery::Sampler sampler() const {
-        return {[this](uint64_t a, void* p, size_t n) {
+        mod::discovery::Sampler s{[this](uint64_t a, void* p, size_t n) {
             for (size_t i = 0; i < n; ++i) {
                 auto it = mem.find(a + i);
                 if (it == mem.end()) return false;
@@ -249,6 +249,8 @@ struct Fake {
             }
             return true;
         }, B};
+        s.sections.push_back({B, 0x3b00000, true});   // the pinned code (codepins.h checks it lies in an executable section)
+        return s;
     }
 };
 
@@ -367,7 +369,7 @@ struct StreamWorld {
         put(BE + EntryObject, BODY);
     }
     mod::discovery::Sampler sampler() const {
-        return {[this](uint64_t a, void* p, size_t n) {
+        mod::discovery::Sampler s{[this](uint64_t a, void* p, size_t n) {
             for (size_t i = 0; i < n; ++i) {
                 auto it = mem.find(a + i);
                 if (it == mem.end()) return false;
@@ -375,6 +377,8 @@ struct StreamWorld {
             }
             return true;
         }, B};
+        s.sections.push_back({B, 0x3b00000, true});   // the pinned code (codepins.h checks it lies in an executable section)
+        return s;
     }
     al::Api api(bool useCustom) {
         al::Api a;
