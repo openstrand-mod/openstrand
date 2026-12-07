@@ -13,8 +13,18 @@ public:
     FeatureState() = default;
     FeatureState(const FeatureState&) = delete;
     FeatureState& operator=(const FeatureState&) = delete;
-    ~FeatureState() { if (p_) drop_(p_); }
-    T& operator*() const { if (!p_) { p_ = new T(); drop_ = [](T* x) { delete x; }; } return *p_; }
+    ~FeatureState() {
+#ifndef MUTANT_FEATURESTATE_KEPT
+        if (p_) drop_(p_);
+#endif
+    }
+    T& operator*() const {
+#ifndef MUTANT_FEATURESTATE_EVERY_USE
+        if (!p_)
+#endif
+        { if (p_) drop_(p_); p_ = new T(); drop_ = [](T* x) { delete x; }; }
+        return *p_;
+    }
     T* operator->() const { return &**this; }
 private:
     mutable T* p_ = nullptr;

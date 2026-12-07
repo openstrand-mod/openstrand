@@ -917,6 +917,15 @@ tickstages-test: build/tickstages-test
 	./build/tickstages-test
 	python3 -B mutants.py --sources "tickstages_test.cpp" --prefix build/mutant-tickstages- $(TICKSTAGES_MUTANTS) && echo KILLED $(words $(TICKSTAGES_MUTANTS)) tickstages mutants
 test: tickstages-test
+# A feature's state held by the runtime but declared in its own header (featurestate.h): made once on first use, gone with the runtime.
+FEATURESTATE_MUTANTS = FEATURESTATE_KEPT FEATURESTATE_EVERY_USE
+build/featurestate-test: featurestate_test.cpp featurestate.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) featurestate_test.cpp -o $@
+.PHONY: featurestate-test
+featurestate-test: build/featurestate-test
+	./build/featurestate-test
+	python3 -B mutants.py --sources "featurestate_test.cpp" --prefix build/mutant-featurestate- $(FEATURESTATE_MUTANTS) && echo KILLED $(words $(FEATURESTATE_MUTANTS)) featurestate mutants
+test: featurestate-test
 
 # Shared BTs (bts.h): gazers, fights, catchers matched by key and kept at fixed places.
 BTS_MUTANTS = BT_UNSEEN BT_ECHO BT_DYNAMIC BT_MASS BT_ALL_ALIVE BT_HEAL BT_KILL BT_HURT_ECHO BT_ORDINAL BT_SLOTS
