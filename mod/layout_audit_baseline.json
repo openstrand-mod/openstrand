@@ -1,9 +1,9 @@
 {
  "about": "layout_audit.py: counts that may only go down",
  "totals": {
-  "addresses": 603,
-  "offsets": 1473,
-  "copies": 273
+  "addresses": 446,
+  "offsets": 1078,
+  "copies": 0
  },
  "files": {
   "animmsg.cpp": [
@@ -28,39 +28,31 @@
   ],
   "bossapi.cpp": [
    0,
-   15
+   3
   ],
   "bossstate.cpp": [
-   4,
-   49
+   0,
+   15
   ],
   "btareas.cpp": [
    1,
-   4
+   2
   ],
   "btprobe.cpp": [
    0,
-   23
+   9
   ],
   "bts.cpp": [
-   8,
-   31
-  ],
-  "cargo.cpp": [
    0,
-   26
-  ],
-  "cargo_snapshot.cpp": [
-   0,
-   4
+   1
   ],
   "cargo_stack.cpp": [
-   7,
+   6,
    27
   ],
   "carts.cpp": [
-   2,
-   3
+   1,
+   2
   ],
   "casemarkers.cpp": [
    0,
@@ -76,7 +68,7 @@
   ],
   "controls.cpp": [
    0,
-   7
+   3
   ],
   "cutscene.cpp": [
    0,
@@ -95,48 +87,40 @@
    0
   ],
   "dialog.cpp": [
-   2,
+   0,
    8
   ],
   "double.cpp": [
-   58,
-   97
+   52,
+   62
   ],
   "enemies.cpp": [
-   11,
-   22
+   8,
+   5
   ],
   "enemy_poses.cpp": [
    6,
-   2
+   1
   ],
   "enemyanim.cpp": [
    0,
-   5
+   3
   ],
   "fights.cpp": [
    0,
    2
   ],
   "gear.cpp": [
-   6,
+   4,
    5
-  ],
-  "gestures.cpp": [
-   1,
-   0
   ],
   "godmode.cpp": [
    1,
-   5
+   3
   ],
   "groundz.cpp": [
    4,
    3
-  ],
-  "groupscan.cpp": [
-   2,
-   7
   ],
   "groupsigns.cpp": [
    19,
@@ -159,7 +143,7 @@
    9
   ],
   "help.cpp": [
-   1,
+   0,
    2
   ],
   "hudmarkers.cpp": [
@@ -167,8 +151,8 @@
    9
   ],
   "hudrow.cpp": [
-   3,
-   32
+   1,
+   30
   ],
   "humanload.cpp": [
    4,
@@ -176,7 +160,7 @@
   ],
   "join.cpp": [
    0,
-   14
+   7
   ],
   "likes.cpp": [
    1,
@@ -191,7 +175,7 @@
    2
   ],
   "mapicons.cpp": [
-   16,
+   13,
    6
   ],
   "marker.cpp": [
@@ -202,36 +186,32 @@
    0,
    13
   ],
-  "mod_runtime_cases.cpp": [
-   0,
-   18
-  ],
   "mod_runtime_events.cpp": [
-   9,
-   11
+   8,
+   9
   ],
   "mod_runtime_interface.cpp": [
    0,
    3
   ],
   "mod_runtime_network.cpp": [
-   12,
-   31
+   7,
+   28
   ],
   "mod_runtime_presence.cpp": [
    4,
-   9
+   7
   ],
   "mod_runtime_registry.cpp": [
-   28,
-   141
+   24,
+   115
   ],
   "mod_runtime_replay.cpp": [
-   16,
-   8
+   10,
+   4
   ],
   "mod_runtime_social.cpp": [
-   6,
+   3,
    7
   ],
   "mod_runtime_spawn.cpp": [
@@ -239,8 +219,8 @@
    5
   ],
   "mod_runtime_tick.cpp": [
-   37,
-   44
+   23,
+   29
   ],
   "mod_runtime_world.cpp": [
    0,
@@ -254,41 +234,29 @@
    0,
    1
   ],
-  "moverclamp.cpp": [
-   0,
-   2
-  ],
   "mule_goal.cpp": [
    0,
    2
   ],
   "muleat.cpp": [
    12,
-   57
+   55
   ],
   "mulecargo.cpp": [
    0,
    4
   ],
-  "mulehit.cpp": [
-   0,
-   1
-  ],
-  "multiboss.cpp": [
-   0,
-   1
-  ],
   "multitarget.cpp": [
    1,
-   5
+   2
   ],
   "nametag.cpp": [
-   1,
+   0,
    2
   ],
   "notice.cpp": [
    0,
-   4
+   3
   ],
   "offer_strand.cpp": [
    0,
@@ -299,7 +267,7 @@
    4
   ],
   "orderload.cpp": [
-   5,
+   4,
    1
   ],
   "ordernames.cpp": [
@@ -307,20 +275,20 @@
    9
   ],
   "orders.cpp": [
-   20,
-   28
+   17,
+   27
   ],
   "own_strand.cpp": [
    0,
    6
   ],
   "parked.cpp": [
-   13,
-   16
+   6,
+   6
   ],
   "passenger.cpp": [
-   10,
-   9
+   9,
+   6
   ],
   "patrolpath.cpp": [
    0,
@@ -330,25 +298,21 @@
    1,
    4
   ],
-  "pose.cpp": [
-   0,
-   5
-  ],
   "posehook.cpp": [
    1,
    0
   ],
   "puppet.cpp": [
    0,
-   8
+   6
   ],
   "repguard.cpp": [
    6,
    2
   ],
   "replayhooks.cpp": [
-   9,
-   5
+   8,
+   4
   ],
   "reptrace.cpp": [
    10,
@@ -356,43 +320,39 @@
   ],
   "rescue.cpp": [
    1,
-   13
+   11
   ],
   "ride.cpp": [
-   9,
-   12
+   2,
+   6
   ],
   "roads.cpp": [
-   16,
-   39
+   11,
+   37
   ],
   "roadshare.cpp": [
    0,
    4
   ],
   "roomexit.cpp": [
-   4,
-   58
-  ],
-  "signals.cpp": [
-   1,
-   0
+   2,
+   50
   ],
   "spawners.cpp": [
-   37,
-   146
+   32,
+   130
   ],
   "spectate.cpp": [
    9,
-   9
-  ],
-  "story.cpp": [
-   9,
    4
   ],
+  "story.cpp": [
+   6,
+   3
+  ],
   "storyboss.cpp": [
-   4,
-   18
+   0,
+   2
   ],
   "storydialog_native.cpp": [
    1,
@@ -408,7 +368,7 @@
   ],
   "testmode.cpp": [
    3,
-   4
+   0
   ],
   "together.cpp": [
    0,
@@ -430,25 +390,17 @@
    5,
    0
   ],
-  "unitcensus.cpp": [
-   19,
-   0
-  ],
-  "vehicle.cpp": [
-   12,
-   0
-  ],
   "vehiclebody.cpp": [
-   17,
-   49
+   7,
+   32
   ],
   "vehicleload.cpp": [
    6,
-   1
+   0
   ],
   "voidout.cpp": [
-   7,
-   12
+   1,
+   0
   ],
   "weaponslots.cpp": [
    1,
@@ -472,99 +424,16 @@
   ],
   "worldlab.cpp": [
    0,
-   17
+   16
   ],
   "worldpost.cpp": [
    0,
    1
-  ],
-  "writewatch.cpp": [
-   0,
-   2
   ],
   "ziplines.cpp": [
    15,
    3
   ]
  },
- "values": {
-  "0x19d5870": 3,
-  "0x22fa980": 5,
-  "0x23c60b0": 2,
-  "0x262a860": 4,
-  "0x262b920": 1,
-  "0x2711b40": 2,
-  "0x2994b40": 1,
-  "0x29aad00": 1,
-  "0x29fafb0": 1,
-  "0x2a15050": 1,
-  "0x2a158e0": 1,
-  "0x2a15c00": 1,
-  "0x2a1cc50": 1,
-  "0x2a270c0": 1,
-  "0x2a6a260": 2,
-  "0x2a6cf20": 3,
-  "0x2a928c0": 5,
-  "0x3d04050": 2,
-  "0x3d5c860": 1,
-  "0x3d5ca18": 1,
-  "0x3d5fed0": 2,
-  "0x3d6f018": 1,
-  "0x3d6f488": 4,
-  "0x3d7cb10": 1,
-  "0x3d7cbb0": 1,
-  "0x3d7d0d8": 4,
-  "0x3d7de48": 6,
-  "0x3d82348": 4,
-  "0x3da5768": 1,
-  "0x3da58a8": 4,
-  "0x3da81d8": 2,
-  "0x3dac080": 2,
-  "0x3dae7a0": 2,
-  "0x3daf128": 2,
-  "0x3daf258": 1,
-  "0x3daf340": 7,
-  "0x3daf3e8": 3,
-  "0x3daf530": 4,
-  "0x3db4d88": 2,
-  "0x3db7078": 2,
-  "0x3db71b8": 2,
-  "0x3dc9c10": 3,
-  "0x3dca218": 2,
-  "0x3dd9338": 1,
-  "0x3dd96b8": 2,
-  "0x3dd9750": 6,
-  "0x3dfedb0": 1,
-  "0x3e11880": 3,
-  "0x3e25db8": 6,
-  "0x3e261c0": 3,
-  "0x3e26790": 6,
-  "0x3e26b98": 3,
-  "0x3e37280": 3,
-  "0x4af0d60": 1,
-  "0x4b1acb8": 1,
-  "0x4bc6e00": 1,
-  "0x5794720": 2,
-  "0x57965f8": 3,
-  "0x7bbb8c0": 19,
-  "0x7bc4e70": 1,
-  "0x7bc7568": 8,
-  "0x7be0d38": 1,
-  "0x7be6318": 11,
-  "0x7be7980": 5,
-  "0x7bebec0": 2,
-  "0x7becbc0": 2,
-  "0x7becbd0": 3,
-  "0x7bee060": 17,
-  "0x7befe48": 2,
-  "0x7bf09d8": 4,
-  "0x7bf4960": 15,
-  "0x7bf4968": 6,
-  "0x7bf6e88": 6,
-  "0x7bfcfc8": 2,
-  "0x7bfecc0": 3,
-  "0x7c00128": 10,
-  "0x7c0aff8": 12,
-  "0x7c2abc8": 1
- }
+ "values": {}
 }
