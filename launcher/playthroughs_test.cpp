@@ -520,23 +520,6 @@ static void delete_and_trash() {
     // a playthrough that never had saves
     auto C=s.create("C",Kind::Own);s.remove(C);CHECK(s.list().size()==1);
 }
-static void legacy_join() {
-    World w("join");populate(w);Store s(w.cfg());s.open();auto A=s.active();
-    auto host=save(30,20);auto saves=allCheckpoints(w.data);
-    CHECK(throws([&]{s.joinWithHostSave("Friend","",1001,"junk");})&&s.list().size()==1);   // no empty playthrough is left behind
-    CHECK(throws([&]{s.joinWithHostSave("Friend","",0,host);})&&s.list().size()==1);   // no account yet
-    {   // the take itself fails after the playthrough was made: it is taken out again
-        w.fs_.failAt=w.fs_.ops+3;w.fs_.crash=false;
-        CHECK(throws([&]{s.joinWithHostSave("Friend","",1001,host);}));w.fs_.failAt=-1;
-        CHECK(s.list().size()==1&&s.active()==A&&files(w.tree(),false).size()==3);
-    }
-    auto id=s.joinWithHostSave("Friend's lobby","",1001,host);
-    CHECK(s.active()==id&&s.list().size()==2);
-    auto tree=files(w.tree(),false);CHECK(tree.size()==1&&tree["1001/manualsave0/checkpoint.dat"]==sv::resign(host,sv::userForAccount(1001)));
-    auto outA=files(w.data/"playthroughs"/A/"saves");CHECK(outA["1001/manualsave0/checkpoint.dat"]==save(10,1)&&outA["2002/quicksave3/checkpoint.dat"]==save(3,3));
-    s.activate(A);CHECK(files(w.tree(),false).size()==3&&conserved(saves,w.data));
-    w.running=true;CHECK(throws([&]{s.joinWithHostSave("Again","",1001,host);})&&s.list().size()==2);
-}
 // Fixes found by reading the code: each fails against its MUTANT_PT_* twin.
 static void failed_take_leaves_no_history() {
     World w("orphan");populate(w);Store s(w.cfg());s.open();auto A=s.active();auto saves=allCheckpoints(w.data);
@@ -588,7 +571,7 @@ int main() {
     first_run();create_and_names();unknown_fields_and_bad_files();
     activation();imports_follow_the_active_set();
     journals_are_not_trusted();locked_folders();bad_copy_is_not_trusted();
-    host_saves();history_pruning();delete_and_trash();legacy_join();failed_take_leaves_no_history();linked_parents_and_lost_index();progress_reading();
+    host_saves();history_pruning();delete_and_trash();failed_take_leaves_no_history();linked_parents_and_lost_index();progress_reading();
     sweeps();
     if(failures){std::fprintf(stderr,"playthroughs oracle: %d check(s) failed\n",failures);return 1;}
     std::puts("playthroughs oracle: ok");

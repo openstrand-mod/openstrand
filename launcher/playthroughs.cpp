@@ -847,22 +847,4 @@ bool Store::undo(const std::string& id,uint32_t account) {
     if(auto* q=find(id)){refreshIn(*q);try {writeIndex();} catch(const std::exception&) {}}
     return true;
 }
-std::string Store::joinWithHostSave(const std::string& name,const std::string& serverId,uint32_t account,const std::string& hostFile) {
-    requireChange();
-    if(running())fail("Close the game before joining.");
-    // Checked before anything is made: a bad file must not leave an empty playthrough behind.
-    try {if(hostFile.size()>MaxHostSave||!saves::inspect(hostFile).checkpoint)fail("The host's file is not a Death Stranding save and was not used.");}
-    catch(const std::exception&) {fail("The host's file is not a Death Stranding save and was not used.");}
-    if(!account)fail("Your Steam account is not known yet. Start Steam, or play solo once, then join again.");
-    auto id=create(name,serverId.empty()?Kind::Own:Kind::Shared,serverId,serverId.empty()?Start::Mine:Start::HostFirst);
-    try {takeHostSave(id,account,hostFile);}
-    catch(...) {   // no empty playthrough is left behind
-#ifndef MUTANT_PT_JOIN_LEFTOVER
-        try {remove(id);} catch(...) {}
-#endif
-        throw;
-    }
-    activate(id);
-    return id;
-}
 }

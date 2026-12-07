@@ -133,9 +133,6 @@ public:
     // Puts back the set the last takeHostSave replaced (the set now in place goes to history). False: nothing to undo.
     bool undo(const std::string& id,uint32_t account);
     std::vector<HistoryEntry> history(const std::string& id) const;   // newest first
-    // The legacy lobby's guest install without displacing the active playthrough: a playthrough of its own named
-    // `name` takes the host's save and becomes active (the earlier active set is kept in its playthrough). Returns the id.
-    std::string joinWithHostSave(const std::string& name,const std::string& serverId,uint32_t account,const std::string& hostFile);
 
     // Where a playthrough's saves are now: the game's own folder for the active one.
     std::filesystem::path setFolder(const std::string& id) const;
