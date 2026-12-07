@@ -120,31 +120,25 @@ struct Runtime final {
     // Open-world spawner lab commands (spawners.h, puppet.cargo): what they made in this world (the MULEs by trap key, the
     // last catcher fight, the keep-clear window of catcherat_end 101/104), forgotten at a load.
     mod::spawners::Made spawnMade;
-    // Cleanup lines (catcherat_end, mulerelease) the gate refused (a load, a cutscene): tried again until SpawnRetryMs.
-    static constexpr uint64_t SpawnRetryMs=120000;
-    std::vector<std::pair<mod::spawners::Command,uint64_t>> spawnRetry;
+    // The spawners' and the boss API's own state (the retries, the hold routes, the arena loads, muleat's, the weapon slot
+    // overflow's, the boss traces, put-backs and drops, the trap options and private parameters, the kept radii, the placed
+    // spheres' porter, the quads' patch, the ghost's arena): SpawnerState in runtime_spawners.h, held in spawnerState
+    // (featurestate.h) and read by mod_runtime_spawn.cpp and mod_runtime_registry.cpp alone. Each is described there.
+    struct OptState;struct SpawnerState;mod::FeatureState<SpawnerState> spawnerState;
+    static constexpr uint64_t SpawnRetryMs=120000;   // a refused cleanup line is tried again until then
     // catcherkeep / catcherfar: the territories kept alive (one engine reference each) and the one a far fight borrows.
     mod::spawners::FarState farState;
-    // catcherfar ... path=hold: the routes and the engine's weak-reference calls (spawners.h), made once when first needed.
-    std::optional<mod::spawners::HoldApi> holdApi;bool holdUnavailable=false;
-    // arenaload: what it asked the game for (the forced state of a scene, a mission's activation fact), given back by arenaunload.
-    // One per catcher kind (arenakinds.h): titan, whale, octopus, quad, ghost may be loaded independently.
-    std::array<mod::arenaload::State,size_t(mod::arenakinds::Kind::Count)> arenaLoads;
     static size_t arenaIndex(mod::arenakinds::Kind k);
     static size_t arenaIndex(mod::arenaload::Boss b);
-    mod::muleat::State muleAtState;
-    std::optional<mod::muleat::Api> muleAtApi;
-    uint64_t muleAtPoll=0;
     mod::muleat::Gate muleAtGate(bool gameContext);
     // The weapon slot overflow (weaponslots.h), installed once when armed bodies are first asked for (registry groups,
     // muleat); its chunks with no slot in use are given back at a world change.
-    bool weaponSlotsTried=false;uint64_t weaponSlotsWorld=0,weaponSlotsTrimAt=0;
     void ensureWeaponSlots();
     void trimWeaponSlots(uint64_t now);
     void runMuleAt(const mod::muleat::Command& c,bool gameContext);
     void tickMuleAt(uint64_t now,bool gameContext);
     mod::spawners::WarriorState warriorMade;
-    mod::spawners::HiggsState higgsMade;uint64_t higgsWatchUntil=0,higgsWatchNext=0,higgsFallNext=0;   // higgswatch: the log of each owned Higgs
+    mod::spawners::HiggsState higgsMade;uint64_t higgsWatchUntil=0,higgsWatchNext=0;   // higgswatch: the log of each owned Higgs
     // humanload (humanload.h): Higgs (index 0) and the WW1 soldiers (1) streamed by Location, given back by humanunload. A
     // complete load is handed to higgsMade / warriorMade as a "streamed" keep, which higgsat / warriorat use.
     std::array<mod::humanload::State,mod::humanload::Kinds> humanLoads;mod::humanload::CliffState cliffMade;mod::humanload::ActorState actorMade;
@@ -178,7 +172,6 @@ struct Runtime final {
     mod::arenaload::Progress runArenaLoad(const mod::arenaload::Command& c,bool gameContext,std::string* last=nullptr);
     // The spawner lines' result for a caller that needs it (the titan and whale trap driver): false with spawnWhy when the
     // gate or the command refused. queue: a refused cleanup line is tried again by tickSpawners (the driver retries itself).
-    std::string spawnWhy;bool spawnOk=true;
     bool runSpawner(const mod::spawners::Command& c,const mod::puppet::Anchor& anchor,bool gameContext,uint64_t retryUntil=0,bool queue=true);
     uint64_t titanBefore(const mod::spawners::Command& c);
     void spawnRefused(const std::string& why);
@@ -205,30 +198,16 @@ struct Runtime final {
 #endif
     // The boss API (bossapi.h): titans, whales, octopuses and quads placed at will. Its Director is stepped on the game thread (tickBosses);
     // its executor is the lab lines' own functions, so every check of theirs applies.
-    mod::bossapi::Director bosses;uint32_t bossPoolAsk=0;
+    mod::bossapi::Director bosses;
     // The Director's front door (bossfront.h): its place, release, step, census, preload and holds go through it; lab
     // builds lend the Director to the feature module while one holds it (docs/design/hot-reload.md step 6), and `bosses`
     // is then kept equal to the module's after each call, for every reader (the clamps, the traces, the option tick).
     mod::bossfront::Front bossFront{bosses};
-    // The ghost's end (live hg8/hd3: its record went within 0.5 s of its entity appearing): every frame from the entity's
-    // first sight for 2 s, and 1 s after the record goes, what changed in the record, the manager, the catcher component
-    // and the ghost unit's actor, then the end path those traces point to (bossapi.h GhostTrace). By key, with the
-    // fight's id, so a trace outlives its boss's release.
-    std::map<uint32_t,std::pair<uint32_t,mod::bossapi::GhostTrace>> ghostTraces;
-    // A held quad's writer (bossapi.h QuadTrace): every tick for 10 s from its hold, each move over 0.5 m and what changed.
-    std::map<uint32_t,mod::bossapi::QuadTrace> quadTraces;
-    uint64_t putBacks=0,putBacksSaid=0,putBackLogAt=0;
-    std::map<uint32_t,uint64_t> pendingDrops;uint64_t pendingDropsNext=0;
-    // A fight's trap options as applied (bossapi TrapOptions): its private parameter, the titan's scale, calm, whale.
-    struct OptState {uint64_t entity=0,param=0,since=0,next=0,checkAt=0;float scale=0;float scale0=0;uint64_t from=0;   // scale0, from: the titan's scale and the parameter before (mstate reads them back)
-        bool applied=false,asleep=false,woken=false,checked=false;mod::bossapi::Vec3 at{};};
-    std::map<uint32_t,OptState> optStates;
-    uint8_t* paramPool=nullptr;size_t paramUsed=0;static constexpr size_t ParamSlots=128;   // private parameters: mod memory, never freed
+    static constexpr size_t ParamSlots=128;   // private parameters (SpawnerState paramPool): mod memory, never freed
     static uint8_t* newParamPool(size_t n);
     // A held boss's territory: its fight ends when the porter leaves it (live sc5, sc6: the quad's 140 m ended at 173 m;
     // the titans' 400 m never did). Its radius T+0x80 raised to bossapi::HeldTerritoryM for held fights, the original
     // written back when the kind's arena is given back (territory -> original radius).
-    std::map<uint64_t,std::pair<float,mod::bossapi::Kind>> keptRadius;
     void keepTerritory(uint64_t T,mod::bossapi::Kind k);
     void giveTerritories(mod::bossapi::Kind k);   // despawned bosses' territories still to drop (key -> since)
 #ifndef MOD_FAKE_NETWORK
@@ -240,35 +219,18 @@ struct Runtime final {
 #endif
     void tickPendingDrops(uint64_t now);   // held octopus/quad bodies put back on their circle (bossapi::putBack)
 #ifndef MOD_FAKE_NETWORK
-    void tickQuadTraces(uint64_t now){
-        if(!sampler)return;namespace ba=mod::bossapi;
-        for(const auto& [key,b]:bosses.bosses()){
-            if(b.kind!=ba::Kind::Quad||!b.anchored||!b.entity)continue;
-            auto it=spawnMade.fights.find(key);if(it==spawnMade.fights.end())continue;
-            auto& t=quadTraces[key];if(t.done())continue;
-            const auto a=anchorNow();const ba::Vec3 porter=a.pose.available?ba::Vec3{a.pose.position[0],a.pose.position[1],a.pose.position[2]}:ba::Vec3{0,0,0};
-            for(const auto& row:t.step(ba::readQuadFrame(*sampler,b.entity,it->second.fight.id,porter,mod::moverclamp::clamped()),now))note(row.c_str());}}
-    void tickGhostTraces(uint64_t now){
-        if(!sampler)return;namespace ba=mod::bossapi;
-        for(const auto& [key,b]:bosses.bosses()){
-            if(b.kind!=ba::Kind::Ghost)continue;
-            auto it=spawnMade.fights.find(key);if(it==spawnMade.fights.end())continue;
-            const uint32_t id=it->second.fight.id&mod::spawners::NoActor;
-            auto t=ghostTraces.find(key);
-            if(t==ghostTraces.end()||(t->second.second.done()&&t->second.first!=id))ghostTraces[key]={id,ba::GhostTrace{}};}   // a new fight under the key: traced again
-        for(auto& [key,t]:ghostTraces)if(!t.second.done())for(const auto& row:t.second.step(ba::readGhostFrame(*sampler,t.first),now))note(row.c_str());}
+    void tickQuadTraces(uint64_t now);    // a held quad's writer (bossapi.h QuadTrace)
+    void tickGhostTraces(uint64_t now);   // the ghost's end (bossapi.h GhostTrace)
 #endif
     // Placed fights leave no cleared sphere (live gt3: a second ghost at the same point was refused "inside a cleared
     // sphere"): the centre of each placed fight's territory is kept while it fights and a minute after (bossapi.h
     // PlacedSpheres); a cleared sphere there is taken out. Forgotten at a world change.
-    mod::bossapi::PlacedSpheres placedSpheres;uint64_t placedSpheresAt=0,placedSpheresPorter=0;
-    mod::bossapi::ParamPatch quadPatch;bool mercyOurs=false;   // kind.reinforce=false (quads), mercy (bossapi.h)
+    uint64_t placedSpheresAt=0;
     mod::bossapi::SceneFog sceneFog;   // `scenefog off`: the placed fights' own rain kept off (bossapi.h SceneFog)
     bool sceneFogLab=false;            // the lab's `scenefog off`; a group with the trap option weather=off asks the same while it lives
 #ifndef MOD_FAKE_NETWORK
     void tickPlacedSpheres(uint64_t now);
 #endif
-    bool ghostArena=false;   // the ghost's source: the octopus arena loaded for it by the Director (given back with it)
     bool ghostCopyKept();
     bool ghostSourceKept();
     void runBossLine(const mod::bossapi::Command& c);

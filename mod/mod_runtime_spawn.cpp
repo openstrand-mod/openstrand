@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "runtime_spawners.h"
 #include "codepatch.h"
 
 namespace mod_runtime {
@@ -6,17 +7,34 @@ namespace mod_runtime {
 #pragma GCC visibility push(hidden)
 #endif
 #ifndef MOD_FAKE_NETWORK
+    void Runtime::tickQuadTraces(uint64_t now){
+        if(!sampler)return;namespace ba=mod::bossapi;
+        for(const auto& [key,b]:bosses.bosses()){
+            if(b.kind!=ba::Kind::Quad||!b.anchored||!b.entity)continue;
+            auto it=spawnMade.fights.find(key);if(it==spawnMade.fights.end())continue;
+            auto& t=spawnerState->quadTraces[key];if(t.done())continue;
+            const auto a=anchorNow();const ba::Vec3 porter=a.pose.available?ba::Vec3{a.pose.position[0],a.pose.position[1],a.pose.position[2]}:ba::Vec3{0,0,0};
+            for(const auto& row:t.step(ba::readQuadFrame(*sampler,b.entity,it->second.fight.id,porter,mod::moverclamp::clamped()),now))note(row.c_str());}}
+    void Runtime::tickGhostTraces(uint64_t now){
+        if(!sampler)return;namespace ba=mod::bossapi;
+        for(const auto& [key,b]:bosses.bosses()){
+            if(b.kind!=ba::Kind::Ghost)continue;
+            auto it=spawnMade.fights.find(key);if(it==spawnMade.fights.end())continue;
+            const uint32_t id=it->second.fight.id&mod::spawners::NoActor;
+            auto t=spawnerState->ghostTraces.find(key);
+            if(t==spawnerState->ghostTraces.end()||(t->second.second.done()&&t->second.first!=id))spawnerState->ghostTraces[key]={id,ba::GhostTrace{}};}   // a new fight under the key: traced again
+        for(auto& [key,t]:spawnerState->ghostTraces)if(!t.second.done())for(const auto& row:t.second.step(ba::readGhostFrame(*sampler,t.first),now))note(row.c_str());}
     void Runtime::tickBossOptions(uint64_t now){
         namespace ba=mod::bossapi;if(!sampler)return;const uint64_t B=sampler->base;
-        for(auto it=optStates.begin();it!=optStates.end();){const auto b=bosses.bosses().find(it->first);
-            if(b==bosses.bosses().end()||b->second.state==ba::State::Gone||b->second.state==ba::State::Refused)it=optStates.erase(it);else ++it;}
+        for(auto it=spawnerState->optStates.begin();it!=spawnerState->optStates.end();){const auto b=bosses.bosses().find(it->first);
+            if(b==bosses.bosses().end()||b->second.state==ba::State::Gone||b->second.state==ba::State::Refused)it=spawnerState->optStates.erase(it);else ++it;}
         auto send=[B](uint64_t e,void* m){reinterpret_cast<void(*)(uint64_t,void*,int)>(B+ba::SendNotify)(e,m,0);};
         auto say=[this](uint32_t key,const ba::Boss& b,const std::string& what){note(("BOSSOPT "+mod::bosstrap::hexText(key)+" "+ba::name(b.kind)+": "+what+"\n").c_str());};
         for(const auto& [key,b]:bosses.bosses()){
             if(b.state!=ba::State::Fighting||!b.entity)continue;
             const bool held=b.behaviour==ba::Behaviour::Hold&&b.kind!=ba::Kind::Titan;
             if(!b.opts.any()&&!held)continue;
-            auto& st=optStates[key];
+            auto& st=spawnerState->optStates[key];
             if(st.entity!=b.entity){st=OptState{};st.entity=b.entity;st.since=now;}
             if(now<st.next)continue;st.next=now+1000;
             if(now-st.since<2000)continue;   // the fight's actor bound to its components first (MsgSetGameActorId)
@@ -26,11 +44,11 @@ namespace mod_runtime {
                     const uint64_t c=ba::componentOf(*sampler,b.entity,ba::BaseComponentType,why);uint64_t P=0,actor=0;
                     if(c&&sampler->readStrict(c+ba::CompParam,&P,8)&&P&&sampler->readStrict(c+ba::CompActor,&actor,8)){
                         const size_t size=ba::paramSize(*sampler,P,why);
-                        if(size&&(paramPool||(paramPool=newParamPool(ParamSlots*ba::ParamMax)))&&paramUsed<ParamSlots){
+                        if(size&&(spawnerState->paramPool||(spawnerState->paramPool=newParamPool(ParamSlots*ba::ParamMax)))&&spawnerState->paramUsed<ParamSlots){
                             std::vector<uint8_t> bytes(size);
                             if(sampler->readStrict(P,bytes.data(),size)){
                                 const auto what=ba::privateParam(bytes,b.opts,held?ba::HeldTerritoryM:0);
-                                uint8_t* mine=paramPool+ba::ParamMax*paramUsed++;std::memcpy(mine,bytes.data(),size);const uint64_t M=reinterpret_cast<uint64_t>(mine);
+                                uint8_t* mine=spawnerState->paramPool+ba::ParamMax*spawnerState->paramUsed++;std::memcpy(mine,bytes.data(),size);const uint64_t M=reinterpret_cast<uint64_t>(mine);
                                 *reinterpret_cast<uint64_t*>(c+ba::CompParam)=M;*reinterpret_cast<uint64_t*>(c+ba::CompParam2)=M;
                                 if(actor)*reinterpret_cast<uint64_t*>(actor+ba::ActorParam)=M;st.param=M;st.from=P;
                                 say(key,b,"its own parameter "+mod::bosstrap::hexText(M)+" (from "+mod::bosstrap::hexText(P)+"): "+what);}
@@ -76,7 +94,7 @@ namespace mod_runtime {
         if(!sampler||now<placedSpheresAt)return;placedSpheresAt=now+250;
         namespace mb=mod::multiboss;
         const auto going=worldGoing();const uint64_t porter=anchorNow().entity;
-        if(going.first||going.second||porter!=placedSpheresPorter){placedSpheres.forget();sceneFog.forget();quadPatch.forget();mercyOurs=false;placedSpheresPorter=porter;return;}
+        if(going.first||going.second||porter!=spawnerState->placedSpheresPorter){spawnerState->placedSpheres.forget();sceneFog.forget();spawnerState->quadPatch.forget();spawnerState->mercyOurs=false;spawnerState->placedSpheresPorter=porter;return;}
         // What the groups' boss options want (trapwants.h: the feature module's policy while it holds the registry).
         const auto wants=spawnFront.wants();
         sceneFog.want(sceneFogLab||wants.weatherOff);   // weather=off (trapopts.h) of a group not gone yet
@@ -88,7 +106,7 @@ namespace mod_runtime {
                 const uint32_t id=it->second.fight.id&mb::NoActor;
                 for(int32_t i=0;i<n;++i){const uint64_t r=array+uint64_t(i)*mb::RecordSize;uint32_t rid=0;uint64_t T=0;uint8_t ended=1;mod::bossapi::Vec3 c{};
                     if(!sampler->read(r+mb::RecordId,&rid,4)||(rid&mb::NoActor)!=id||!sampler->read(r+mb::RecordEnded,&ended,1)||ended||!sampler->read(r+mb::RecordTerritory,&T,8)||!T)continue;
-                    if(sampler->read(T+mod::bossapi::TerritoryCentre,c.data(),24)&&std::isfinite(c[0])&&std::isfinite(c[1]))placedSpheres.mark(c,now);
+                    if(sampler->read(T+mod::bossapi::TerritoryCentre,c.data(),24)&&std::isfinite(c[0])&&std::isfinite(c[1]))spawnerState->placedSpheres.mark(c,now);
                     if(const uint64_t P=mb::parameterOf(*sampler,T)){params.push_back(P);paramOf[key]=P;}}}
         // kind.reinforce=false (quads) and mercy, by the registry groups whose bosses fight now.
         {std::vector<uint64_t> keep;bool mercy=false;
@@ -98,18 +116,18 @@ namespace mod_runtime {
                  if(mod::trapwants::listed(wants.mercy,k))mercy=true;
                  if(mod::trapwants::listed(wants.quiet,k))
                      for(const auto& [at,v]:mod::bossapi::quadNoReinforce(pit->second,[this](uint64_t a,uint64_t& v){return sampler->read(a,&v,8);})){
-                         keep.push_back(at);if(quadPatch.set(at,v,r32,w32))note(("SPAWNREG group "+std::to_string(k)+" quad: kind.reinforce=false: "+mod::bosstrap::hexText(at)+" set to "+std::to_string(v)+"\n").c_str());}}}
-         if(const size_t back=quadPatch.keep(keep,r32,w32))note(("SPAWNREG quad reinforcements: "+std::to_string(back)+" parameter value(s) put back\n").c_str());
+                         keep.push_back(at);if(spawnerState->quadPatch.set(at,v,r32,w32))note(("SPAWNREG group "+std::to_string(k)+" quad: kind.reinforce=false: "+mod::bosstrap::hexText(at)+" set to "+std::to_string(v)+"\n").c_str());}}}
+         if(const size_t back=spawnerState->quadPatch.keep(keep,r32,w32))note(("SPAWNREG quad reinforcements: "+std::to_string(back)+" parameter value(s) put back\n").c_str());
          const auto branch=mod::godmode::eatBranch(*sampler);
-         const auto step=mod::bossapi::mercyStep(mercy,branch==mod::godmode::Branch::Original,branch==mod::godmode::Branch::Patched,mercyOurs,godmode.isOn());
+         const auto step=mod::bossapi::mercyStep(mercy,branch==mod::godmode::Branch::Original,branch==mod::godmode::Branch::Patched,spawnerState->mercyOurs,godmode.isOn());
          if(step!=mod::bossapi::MercyStep::None&&godReady()){
              const bool patch=step==mod::bossapi::MercyStep::Patch;
-             if(godApi->eat&&godApi->eat(sampler->base+mod::godmode::EatBranch,patch?mod::godmode::EatPatched:mod::godmode::EatOriginal)){mercyOurs=patch;
+             if(godApi->eat&&godApi->eat(sampler->base+mod::godmode::EatBranch,patch?mod::godmode::EatPatched:mod::godmode::EatOriginal)){spawnerState->mercyOurs=patch;
                  note(patch?"SPAWNREG mercy: a placed catcher's catch never kills (its eat event sent to holds-nobody)\n":"SPAWNREG mercy: no mercy group fights: the eat event put back\n");}}}
         for(const auto& row:sceneFog.step(params,[this](uint64_t at,uint8_t& v){return sampler->read(at,&v,1);},[](uint64_t at,uint8_t v){*reinterpret_cast<volatile uint8_t*>(at)=v;}))note(row.c_str());
-        const auto centres=placedSpheres.centres(now);
+        const auto centres=spawnerState->placedSpheres.centres(now);
         if(const size_t k=mod::bossapi::removeSpheresAt(*sampler,centres,[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);})){
-            placedSpheres.taken+=k;note(("BOSSAPI took out "+std::to_string(k)+" cleared sphere(s) at a placed fight's point (spawnable there again)\n").c_str());}}
+            spawnerState->placedSpheres.taken+=k;note(("BOSSAPI took out "+std::to_string(k)+" cleared sphere(s) at a placed fight's point (spawnable there again)\n").c_str());}}
 #endif
 #ifndef MOD_FAKE_NETWORK
     void Runtime::titanLeave(uint64_t entity){
@@ -157,7 +175,7 @@ namespace mod_runtime {
         g.play=g.loaded&&inWorldNow()&&!inEvent&&!cache.local.vehicle;
         g.porter=anchorNow().entity;sampler->read(sampler->base+mod::game::GameActorManager::Slot,&g.manager,8);return g;}
     void Runtime::ensureWeaponSlots(){
-        if(weaponSlotsTried||!sampler)return;weaponSlotsTried=true;
+        if(spawnerState->weaponSlotsTried||!sampler)return;spawnerState->weaponSlotsTried=true;
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
         try{mod::weaponslots::install(*sampler);mod::muleat::setOverflow(true);
             note("WEAPONSLOTS overflow installed: past the game's 288 weapon slots, chunks of 64 are made as bodies need them\n");}
@@ -168,7 +186,7 @@ namespace mod_runtime {
         if(!sampler||!mod::weaponslots::installed())return;
         uint64_t manager=0;sampler->read(sampler->base+mod::game::GameActorManager::Slot,&manager,8);
         const uint64_t world=anchorNow().entity^(manager<<1);
-        if(world!=weaponSlotsWorld||now>=weaponSlotsTrimAt){weaponSlotsWorld=world;weaponSlotsTrimAt=now+60000;
+        if(world!=spawnerState->weaponSlotsWorld||now>=spawnerState->weaponSlotsTrimAt){spawnerState->weaponSlotsWorld=world;spawnerState->weaponSlotsTrimAt=now+60000;
             if(const auto n=mod::weaponslots::trim(*sampler))note(("WEAPONSLOTS "+std::to_string(n)+" overflow chunk(s) with no slot in use given back\n").c_str());}
     }
     void Runtime::runMuleAt(const mod::muleat::Command& c,bool gameContext){
@@ -176,15 +194,15 @@ namespace mod_runtime {
         if(!sampler)return;
         const auto g=muleAtGate(gameContext);auto log=[this](const std::string& t){note(t.c_str());};
         if(!g.lab){log("MULEAT refused: lab command requires puppet_probe\n");return;}
-        try{if(c.verb==mod::muleat::Verb::Census){mod::muleat::census(*sampler,muleAtState,log);return;}
-            if(!muleAtApi){muleAtApi=mod::muleat::native(*sampler);muleAtApi->ground=groundFn();}
-            mod::muleat::command(*sampler,c,g,*muleAtApi,muleAtState,log);
+        try{if(c.verb==mod::muleat::Verb::Census){mod::muleat::census(*sampler,spawnerState->muleAtState,log);return;}
+            if(!spawnerState->muleAtApi){spawnerState->muleAtApi=mod::muleat::native(*sampler);spawnerState->muleAtApi->ground=groundFn();}
+            mod::muleat::command(*sampler,c,g,*spawnerState->muleAtApi,spawnerState->muleAtState,log);
         }catch(const std::exception& e){log(std::string("MULEAT unavailable: ")+e.what()+"\n");}}
     void Runtime::tickMuleAt(uint64_t now,bool gameContext){
-        if(!sampler||!muleAtApi)return;
-        auto g=muleAtGate(gameContext);g.play=g.play&&g.lab&&now>=muleAtPoll;
-        if(g.play)muleAtPoll=now+250; // observe every load; poll pending streaming work at 250 ms
-        mod::muleat::tick(*sampler,g,*muleAtApi,muleAtState,
+        if(!sampler||!spawnerState->muleAtApi)return;
+        auto g=muleAtGate(gameContext);g.play=g.play&&g.lab&&now>=spawnerState->muleAtPoll;
+        if(g.play)spawnerState->muleAtPoll=now+250; // observe every load; poll pending streaming work at 250 ms
+        mod::muleat::tick(*sampler,g,*spawnerState->muleAtApi,spawnerState->muleAtState,
             [this](const std::string& t){note(t.c_str());});}
     size_t Runtime::humanIndex(mod::humanload::Kind k){return size_t(k);}
     std::string Runtime::humanBusy(mod::humanload::Kind k){
@@ -280,13 +298,13 @@ namespace mod_runtime {
             for(const auto& k:farState.kept)if(k.copy&&!farApi)try{farApi=mod::spawners::nativeFar(*sampler);}catch(const std::exception& e){noteLimited("spawn-far",60000,std::string("SPAWN far-world call unavailable (a kept copy is not freed at a world change): ")+e.what());}
             mod::spawners::farWorld(*sampler,sampler->base,farState,look.loaded,look.porter,look.manager,[this](const std::string& row){note(row.c_str());},farApi?&*farApi:nullptr);}
         if(mod::spawners::holding(farState)){   // path=hold: each held titan's move helper on its own route (after farWorld saw the world)
-            if(!holdApi&&!holdUnavailable){
-                try{holdApi=mod::spawners::nativeHold(*sampler);}
-                catch(const std::exception& e){holdUnavailable=true;note((std::string("SPAWN hold unavailable: ")+e.what()+"\n").c_str());}}
-            if(holdApi){const auto look=spawnLook();
-                mod::spawners::holdStep(*sampler,sampler->base,farState,*holdApi,look.loaded,look.porter,now,[this](const std::string& row){note(row.c_str());});}}
-        if(!spawnRetry.empty()){
-            auto due=std::move(spawnRetry);spawnRetry.clear();
+            if(!spawnerState->holdApi&&!spawnerState->holdUnavailable){
+                try{spawnerState->holdApi=mod::spawners::nativeHold(*sampler);}
+                catch(const std::exception& e){spawnerState->holdUnavailable=true;note((std::string("SPAWN hold unavailable: ")+e.what()+"\n").c_str());}}
+            if(spawnerState->holdApi){const auto look=spawnLook();
+                mod::spawners::holdStep(*sampler,sampler->base,farState,*spawnerState->holdApi,look.loaded,look.porter,now,[this](const std::string& row){note(row.c_str());});}}
+        if(!spawnerState->spawnRetry.empty()){
+            auto due=std::move(spawnerState->spawnRetry);spawnerState->spawnRetry.clear();
             for(auto& [c,until]:due){
                 if(now>=until){note("SPAWN cleanup line dropped: the gate refused it for 120 s\n");continue;}
                 runSpawner(c,anchorNow(),true,until);}}
@@ -304,11 +322,11 @@ namespace mod_runtime {
             note(mod::spawners::higgsWatch(*sampler,sampler->base,higgsMade).c_str());
             higgsWatchNext=now+10000;if(now>=higgsWatchUntil)higgsWatchUntil=0;}
         // A Higgs falling through the world is released before the game unlinks his body (live sc4 crash, higgsFallGuard).
-        if(!higgsMade.owned.empty()&&now>=higgsFallNext){higgsFallNext=now+1000;
+        if(!higgsMade.owned.empty()&&now>=spawnerState->higgsFallNext){spawnerState->higgsFallNext=now+1000;
             try{const auto api=mod::spawners::nativeHiggs(*sampler);if(const auto r=mod::spawners::higgsFallGuard(*sampler,sampler->base,higgsMade,api);!r.empty())note(r.c_str());
                 // A released Higgs's private unit, unlisted once the body he gave back is gone (the body sweep below).
                 if(const auto r=mod::spawners::higgsUnitSweep(*sampler,sampler->base,higgsMade,api);!r.empty())note(r.c_str());}
-            catch(const std::exception& e){note(("SPAWN Higgs fall guard unavailable: "+std::string(e.what())+"\n").c_str());higgsFallNext=now+60000;}}
+            catch(const std::exception& e){note(("SPAWN Higgs fall guard unavailable: "+std::string(e.what())+"\n").c_str());spawnerState->higgsFallNext=now+60000;}}
         if(!higgsMade.owned.empty()){
             const auto u=mod::ui::read(*sampler,sampler->base,cache.available);uint64_t manager=0;
             sampler->read(sampler->base+mod::game::GameActorManager::Slot,&manager,8);
@@ -368,13 +386,13 @@ namespace mod_runtime {
             o<<"MULTIBOSS mod titan path "<<hex(f.path.path)<<" ("<<f.path.nodes.size()<<" nodes) path="<<mod::spawners::pathName(f.path.mode)<<": first node moved by "<<b.str()<<" with "<<who<<"'s territory\n";};
         if(farState.borrowed.active)pathLine("the unkeyed far fight",farState.borrowed);
         for(const auto& [key,f]:farState.keyed)pathLine("key "+std::to_string(key),f);
-        o<<mod::spawners::holdText(*sampler,sampler->base,farState,holdApi?*holdApi:mod::spawners::HoldApi{});
+        o<<mod::spawners::holdText(*sampler,sampler->base,farState,spawnerState->holdApi?*spawnerState->holdApi:mod::spawners::HoldApi{});
         for(const auto& k:farState.kept)o<<"MULTIBOSS mod kept "<<mod::spawners::typeName(k.type)<<" territory "<<hex(k.territory)<<" parameter "<<hex(mb::parameterOf(*sampler,k.territory))
             <<(census.firstParameter&&mb::parameterOf(*sampler,k.territory)==census.firstParameter?" (C+0xc0: the first fight's)":"")<<"\n";
-        for(size_t i=0;i<arenaLoads.size();++i)if(arenaLoads[i].active)
-            o<<"MULTIBOSS mod arena "<<(i?"whale":"titan")<<" territory "<<hex(arenaLoads[i].territory)<<" listed "<<arenaLoads[i].listed
-             <<(arenaLoads[i].poolSet?" pool "+std::to_string(arenaLoads[i].pool)+" (R+0x20 was "+std::to_string(arenaLoads[i].poolOriginal)+")":std::string())
-             <<(arenaLoads[i].entitiesSet?" entity slots "+std::to_string(arenaLoads[i].pool)+" (R+0x24 was "+std::to_string(arenaLoads[i].entitiesOriginal)+")":std::string())<<"\n";
+        for(size_t i=0;i<spawnerState->arenaLoads.size();++i)if(spawnerState->arenaLoads[i].active)
+            o<<"MULTIBOSS mod arena "<<(i?"whale":"titan")<<" territory "<<hex(spawnerState->arenaLoads[i].territory)<<" listed "<<spawnerState->arenaLoads[i].listed
+             <<(spawnerState->arenaLoads[i].poolSet?" pool "+std::to_string(spawnerState->arenaLoads[i].pool)+" (R+0x20 was "+std::to_string(spawnerState->arenaLoads[i].poolOriginal)+")":std::string())
+             <<(spawnerState->arenaLoads[i].entitiesSet?" entity slots "+std::to_string(spawnerState->arenaLoads[i].pool)+" (R+0x24 was "+std::to_string(spawnerState->arenaLoads[i].entitiesOriginal)+")":std::string())<<"\n";
         std::vector<uint64_t> held;for(auto& t:mod::spawners::readTerritories(*sampler,sampler->base,mod::spawners::readUnits(*sampler,sampler->base)))held.push_back(t.address);
         for(auto& k:farState.kept)held.push_back(k.territory);
         const auto no=mb::refusal(census,{},held,fightCap.value);
@@ -388,7 +406,7 @@ namespace mod_runtime {
         std::vector<size_t> which;
         if(c.kind)which.push_back(arenaIndex(*c.kind));
         else if(c.boss)which.push_back(arenaIndex(*c.boss));
-        else if(c.verb==al::Verb::Loaded||c.verb==al::Verb::Unload){for(size_t i=0;i<arenaLoads.size();++i)if(arenaLoads[i].active)which.push_back(i);}
+        else if(c.verb==al::Verb::Loaded||c.verb==al::Verb::Unload){for(size_t i=0;i<spawnerState->arenaLoads.size();++i)if(spawnerState->arenaLoads[i].active)which.push_back(i);}
         if(c.verb==al::Verb::Unload&&which.size()>1){note("ARENALOAD arenaunload refused: more than one arena is loaded: arenaunload KIND; nothing written\n");return al::Progress::Refused;}
         if(which.empty())which.push_back(0);
         if(c.verb==al::Verb::Loaded&&which.size()>1){
@@ -396,8 +414,8 @@ namespace mod_runtime {
             for(size_t i:which){al::Command one=c;one.kind=mod::arenakinds::Kind(i);one.boss=mod::arenakinds::info(*one.kind).planBoss;const auto p=runArenaLoad(one,gameContext,last);
                 if(p==al::Progress::Refused)worst=p;else if(p==al::Progress::Waiting&&worst==al::Progress::Complete)worst=p;}
             return worst;}
-        al::State& state=arenaLoads[which[0]];
-        if(c.verb==al::Verb::Load&&c.sceneRoute)for(size_t i=0;i<arenaLoads.size();++i)if(i!=which[0]&&arenaLoads[i].active){
+        al::State& state=spawnerState->arenaLoads[which[0]];
+        if(c.verb==al::Verb::Load&&c.sceneRoute)for(size_t i=0;i<spawnerState->arenaLoads.size();++i)if(i!=which[0]&&spawnerState->arenaLoads[i].active){
             note("ARENALOAD scene route refused: the other boss's arena is loaded (the scene route is one at a time); nothing written\n");return al::Progress::Refused;}
         // farFight: a far fight borrows this load's territory (the unkeyed one: any territory, as before keyed fights).
         bool borrowing=farState.borrowed.active;   // (not `far`: a Windows macro)
@@ -405,7 +423,7 @@ namespace mod_runtime {
         al::Gate g{config.puppetProbe&&!cargoCommand.empty(),gameContext,
             cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13))),borrowing};
         g.kept=[this](uint64_t territory){for(const auto& k:farState.kept)if(k.territory==territory)return true;return false;};
-        g.poolLimit=std::max({al::MaxPool,fightCap.value,bossPoolAsk});   // pool N up to the lab's keyed-fight limit (multiboss cap) or the boss API's ask
+        g.poolLimit=std::max({al::MaxPool,fightCap.value,spawnerState->bossPoolAsk});   // pool N up to the lab's keyed-fight limit (multiboss cap) or the boss API's ask
         // The research's rule 3: C+0xc0 names the first fight's parameter until every record is gone.
         g.first=[this](uint64_t territory){return mod::multiboss::firstData(mod::multiboss::read(*sampler),mod::multiboss::parameterOf(*sampler,territory));};
         const auto log=[this,last](const std::string& row){note(row.c_str());if(last){auto r=row;while(!r.empty()&&r.back()=='\n')r.pop_back();const auto nl=r.rfind('\n');*last=nl==std::string::npos?r:r.substr(nl+1);}};
@@ -431,9 +449,9 @@ namespace mod_runtime {
         // A titan fight's release (catcherat_end 7|107) or its far fight's drop (catcherfar_drop 0): its entity, read
         // before, is taken out of the world after it (bosstrap.h TitanEntity), so no titan stays for a load to tear down.
         const uint64_t titan=gameContext?titanBefore(c):0;
-        spawnWhy.clear();spawnOk=true;runSpawnerLine(c,anchor,gameContext,retryUntil,queue);
-        if(spawnOk&&titan)titanLeave(titan);
-        return spawnOk;}
+        spawnerState->spawnWhy.clear();spawnerState->spawnOk=true;runSpawnerLine(c,anchor,gameContext,retryUntil,queue);
+        if(spawnerState->spawnOk&&titan)titanLeave(titan);
+        return spawnerState->spawnOk;}
     uint64_t Runtime::titanBefore(const mod::spawners::Command& c){
 #ifdef MOD_FAKE_NETWORK
         (void)c;return 0;
@@ -452,7 +470,7 @@ namespace mod_runtime {
         catch(const std::exception& e){noteLimited("multiboss-take",30000,std::string("BOSS fight list unreadable (no entity to take): ")+e.what());return 0;}
 #endif
     }
-    void Runtime::spawnRefused(const std::string& why){spawnOk=false;spawnWhy=why;}
+    void Runtime::spawnRefused(const std::string& why){spawnerState->spawnOk=false;spawnerState->spawnWhy=why;}
     void Runtime::runSpawnerLine(const mod::spawners::Command& c,const mod::puppet::Anchor& anchor,bool gameContext,uint64_t retryUntil,bool queue){
         auto log=[this](const std::string& row){note(row.c_str());};
         mod::spawners::Gate g;g.puppetProbe=config.puppetProbe&&!cargoCommand.empty();g.gameThread=gameContext;g.inWorld=inWorldNow();g.inEvent=inEvent;g.riding=cache.local.vehicle!=0;
@@ -541,9 +559,9 @@ namespace mod_runtime {
         if(auto why=mod::spawners::gate(g,c);!why.empty()){
             // A trap's cleanup is never lost: again on a later tick (after a load it finds nothing of the old world's).
             spawnRefused(why);
-            if(queue&&mod::spawners::cleanup(c)&&gameContext&&g.puppetProbe&&spawnRetry.size()<16){
+            if(queue&&mod::spawners::cleanup(c)&&gameContext&&g.puppetProbe&&spawnerState->spawnRetry.size()<16){
                 if(!retryUntil)log("SPAWN cleanup line waits: "+why+"\n");
-                spawnRetry.push_back({c,retryUntil?retryUntil:mod::nowMs()+SpawnRetryMs});return;}
+                spawnerState->spawnRetry.push_back({c,retryUntil?retryUntil:mod::nowMs()+SpawnRetryMs});return;}
             log("SPAWN refused: "+why+"\n");news(why);return;}
         std::optional<mod::spawners::Vec3> porter;if(anchor.pose.available)porter=mod::puppet::transform(anchor.pose).position;
         try{
@@ -630,29 +648,29 @@ namespace mod_runtime {
     }
     void Runtime::keepTerritory(uint64_t T,mod::bossapi::Kind k){
 #ifndef MOD_FAKE_NETWORK
-        if(!T||!sampler||keptRadius.count(T))return;
+        if(!T||!sampler||spawnerState->keptRadius.count(T))return;
         float r=0;if(!sampler->readStrict(T+mod::arenaload::TerritoryRadius,&r,4)||!std::isfinite(r)||r<=0)return;
         const float want=float(mod::bossapi::heldTerritory(r));if(want<=r)return;
-        keptRadius[T]={r,k};*reinterpret_cast<float*>(T+mod::arenaload::TerritoryRadius)=want;
+        spawnerState->keptRadius[T]={r,k};*reinterpret_cast<float*>(T+mod::arenaload::TerritoryRadius)=want;
         note(("BOSSAPI "+std::string(mod::bossapi::name(k))+" territory radius "+std::to_string(int(r))+" -> "+std::to_string(int(want))+" m while held (its fight ends when the porter leaves it)\n").c_str());
 #else
         (void)T;(void)k;
 #endif
     }
     void Runtime::giveTerritories(mod::bossapi::Kind k){
-        for(auto it=keptRadius.begin();it!=keptRadius.end();){
+        for(auto it=spawnerState->keptRadius.begin();it!=spawnerState->keptRadius.end();){
             if(it->second.second!=k){++it;continue;}
 #ifndef MOD_FAKE_NETWORK
             float now=0;if(sampler&&sampler->readStrict(it->first+mod::arenaload::TerritoryRadius,&now,4)&&now==float(mod::bossapi::heldTerritory(it->second.first)))
                 *reinterpret_cast<float*>(it->first+mod::arenaload::TerritoryRadius)=it->second.first;
 #endif
-            it=keptRadius.erase(it);}}
+            it=spawnerState->keptRadius.erase(it);}}
     void Runtime::tickPendingDrops(uint64_t now){
-        if(pendingDrops.empty()||now<pendingDropsNext)return;pendingDropsNext=now+250;
-        for(auto it=pendingDrops.begin();it!=pendingDrops.end();){
-            if(!farState.keyed.count(it->first)){it=pendingDrops.erase(it);continue;}
+        if(spawnerState->pendingDrops.empty()||now<spawnerState->pendingDropsNext)return;spawnerState->pendingDropsNext=now+250;
+        for(auto it=spawnerState->pendingDrops.begin();it!=spawnerState->pendingDrops.end();){
+            if(!farState.keyed.count(it->first)){it=spawnerState->pendingDrops.erase(it);continue;}
             mod::spawners::Command d;d.verb=mod::spawners::Verb::CatcherFarDrop;d.mode=0;d.keyed=true;d.trap=it->first;
-            if(runSpawner(d,anchorNow(),true,0,false)){note(("BOSSAPI "+mod::bosstrap::hexText(it->first)+" territory given back "+std::to_string(now-it->second)+" ms after the despawn\n").c_str());it=pendingDrops.erase(it);}
+            if(runSpawner(d,anchorNow(),true,0,false)){note(("BOSSAPI "+mod::bosstrap::hexText(it->first)+" territory given back "+std::to_string(now-it->second)+" ms after the despawn\n").c_str());it=spawnerState->pendingDrops.erase(it);}
             else ++it;}}
     bool Runtime::ghostCopyKept(){for(const auto& k:farState.kept)if(k.copy&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;return false;}
     bool Runtime::ghostSourceKept(){for(const auto& k:farState.kept)if(!k.copy&&(k.type==0||k.type==1)&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;return false;}
@@ -692,20 +710,20 @@ namespace mod_runtime {
         x.load=[this,command,arena](ba::Kind k,uint32_t pool,std::string& why){
             if(k==ba::Kind::Ghost){
                 if(pool>1){why="the ghost's unit is the area file's own, with a pool of 1";return R::Refused;}
-                if(ghostSourceKept()){ghostArena=false;return R::Ok;}   // an octopus or quad territory kept already: copied from it
+                if(ghostSourceKept()){spawnerState->ghostArena=false;return R::Ok;}   // an octopus or quad territory kept already: copied from it
                 // The octopus's own load (or the lab's) of the same arena: shared, its territory copied once it is kept (live bd1).
-                if(arenaLoads[arenaIndex(arena(k))].active){ghostArena=false;return R::Ok;}
+                if(spawnerState->arenaLoads[arenaIndex(arena(k))].active){spawnerState->ghostArena=false;return R::Ok;}
                 // The octopus arena with the octopus's own pool, so an octopus asked later shares this load (live bd1).
-                al::Command c=command(k,al::Verb::Load);c.templateRoute=true;c.pool=mod::bossapi::PoolHeadroom;bossPoolAsk=c.pool;
-                const auto p=runArenaLoad(c,true,&why);bossPoolAsk=0;
-                if(p!=al::Progress::Complete)return R::Refused;ghostArena=true;return R::Ok;}
+                al::Command c=command(k,al::Verb::Load);c.templateRoute=true;c.pool=mod::bossapi::PoolHeadroom;spawnerState->bossPoolAsk=c.pool;
+                const auto p=runArenaLoad(c,true,&why);spawnerState->bossPoolAsk=0;
+                if(p!=al::Progress::Complete)return R::Refused;spawnerState->ghostArena=true;return R::Ok;}
             // The octopus arena loaded for the ghost already (live bd1: the octopus waited behind it for ever): the octopus
             // takes that load over (the ghost keeps its copy), so either order works.
-            if(k==ba::Kind::Octopus&&ghostArena&&arenaLoads[arenaIndex(arena(k))].active){ghostArena=false;note("BOSSAPI octopus: the arena the ghost loaded is shared\n");return R::Ok;}
+            if(k==ba::Kind::Octopus&&spawnerState->ghostArena&&spawnerState->arenaLoads[arenaIndex(arena(k))].active){spawnerState->ghostArena=false;note("BOSSAPI octopus: the arena the ghost loaded is shared\n");return R::Ok;}
             al::Command c=command(k,al::Verb::Load);c.templateRoute=true;
-            c.pool=pool>1?pool:0;bossPoolAsk=pool;const auto p=runArenaLoad(c,true,&why);bossPoolAsk=0;return p==al::Progress::Complete?R::Ok:R::Refused;};
+            c.pool=pool>1?pool:0;spawnerState->bossPoolAsk=pool;const auto p=runArenaLoad(c,true,&why);spawnerState->bossPoolAsk=0;return p==al::Progress::Complete?R::Ok:R::Refused;};
         x.loaded=[this,command](ba::Kind k,std::string& why){
-            if(k==ba::Kind::Ghost&&!ghostArena&&ghostSourceKept()){   // the source is kept: the copy is all that is left
+            if(k==ba::Kind::Ghost&&!spawnerState->ghostArena&&ghostSourceKept()){   // the source is kept: the copy is all that is left
                 if(!ghostCopyKept()){sp::Command g;g.verb=sp::Verb::GhostKeep;runSpawner(g,anchorNow(),true,0,false);}
                 if(ghostCopyKept())return R::Ok;why="ghostkeep refused (the mod log says why)";return R::Refused;}
             const auto p=runArenaLoad(command(k,al::Verb::Loaded),true,&why);
@@ -725,12 +743,12 @@ namespace mod_runtime {
             auto farApi=sp::nativeFar(*sampler);size_t held=0;sp::giveBack(*sampler,sampler->base,farState,farApi,ba::catcherType(k),[this](const std::string& row){note(row.c_str());},&held);
             if(held){why=std::to_string(held)+" kept territory(ies) stay held";return R::Refused;}
             if(k==ba::Kind::Ghost){   // the copy freed above; the octopus arena only when it was loaded for the ghost
-                if(!ghostArena)return R::Ok;
+                if(!spawnerState->ghostArena)return R::Ok;
                 sp::giveBack(*sampler,sampler->base,farState,farApi,0,[this](const std::string& row){note(row.c_str());},&held);
                 if(held){why=std::to_string(held)+" octopus territory(ies) stay held";return R::Refused;}}
-            if(!arenaLoads[arenaIndex(arena(k))].active){if(k==ba::Kind::Ghost)ghostArena=false;return R::Ok;}
+            if(!spawnerState->arenaLoads[arenaIndex(arena(k))].active){if(k==ba::Kind::Ghost)spawnerState->ghostArena=false;return R::Ok;}
             const bool done=runArenaLoad(command(k,al::Verb::Unload),true,&why)==al::Progress::Complete;
-            if(done&&k==ba::Kind::Ghost)ghostArena=false;
+            if(done&&k==ba::Kind::Ghost)spawnerState->ghostArena=false;
             return done?R::Ok:R::Refused;};
         x.spawn=[this](uint32_t key,ba::Kind k,const ba::Vec3& at,ba::Behaviour b,std::string& why){
             // The ghost's territory has no scene record: catcherfar's stand-in (S 1) is set there for its fight.
@@ -742,7 +760,7 @@ namespace mod_runtime {
             if(const auto it=bosses.bosses().find(key);it!=bosses.bosses().end()&&k==ba::Kind::Titan){
                 if(it->second.follow)c.path=sp::PathMode::Follow;
                 else if(!it->second.route.empty()){c.path=sp::PathMode::Route;c.routeMode=it->second.routeMode;for(const auto& q:it->second.route)c.route.push_back({q[0],q[1],q[2]});}}
-            if(runSpawner(c,anchorNow(),true,0,false))return R::Ok;why=spawnWhy;return R::Refused;};
+            if(runSpawner(c,anchorNow(),true,0,false))return R::Ok;why=spawnerState->spawnWhy;return R::Refused;};
         x.entity=[record](uint32_t key)->uint64_t{const auto f=record(key);return f?f->entity:0;};
         x.fighting=[record](uint32_t key){return record(key).has_value();};
         // An instant despawn (owner direction 2026-11-25): the catcher actor released by id (its record ends by the game's
@@ -754,13 +772,13 @@ namespace mod_runtime {
             const auto f=record(key);const uint64_t body=f?f->entity:0;const unsigned type=f?f->type:255;
             if(id!=sp::NoActor)for(uint32_t r:sp::readFight(*sampler,sampler->base).ids)running=running||(r&sp::NoActor)==id;
             if(running){sp::Command c;c.verb=sp::Verb::CatcherAtEnd;c.mode=sp::NoSphere+sp::EndRelease;c.id=id;
-                if(!runSpawner(c,anchorNow(),true,0,false)){why=spawnWhy;return R::Refused;}
+                if(!runSpawner(c,anchorNow(),true,0,false)){why=spawnerState->spawnWhy;return R::Refused;}
                 if(body&&type!=3)bodyLeave(body);}
             else if(id!=sp::NoActor)spawnMade.forget(id);
             if(farState.keyed.count(key)){sp::Command d;d.verb=sp::Verb::CatcherFarDrop;d.mode=0;d.keyed=true;d.trap=key;
                 if(!runSpawner(d,anchorNow(),true,0,false)){
-                    if(!pendingDrops.count(key))note(("BOSSAPI "+mod::bosstrap::hexText(key)+" its territory is given back once the catcher manager lets go ("+spawnWhy+"); the boss is gone\n").c_str());
-                    pendingDrops.emplace(key,mod::nowMs());}}
+                    if(!spawnerState->pendingDrops.count(key))note(("BOSSAPI "+mod::bosstrap::hexText(key)+" its territory is given back once the catcher manager lets go ("+spawnerState->spawnWhy+"); the boss is gone\n").c_str());
+                    spawnerState->pendingDrops.emplace(key,mod::nowMs());}}
             return R::Ok;};
         x.whaleFix=[this,record](uint32_t key)->std::string{const auto f=record(key);if(!f||!f->entity)return "no entity";
             return ba::whaleFix(*sampler,f->entity,mod::multiboss::parameterOf(*sampler,f->territory),[](uint64_t at,uint64_t value){*reinterpret_cast<uint64_t*>(at)=value;});};
@@ -820,9 +838,9 @@ namespace mod_runtime {
             ba::Vec3 body{};if(!sampler->readStrict(b.entity+ba::EntityPosition,body.data(),24))continue;
             const auto to=ba::putBack(b.at,body,b.radius);if(!to)continue;
             const uint64_t B=sampler->base;
-            if(ba::placeAt(*sampler,b.entity,*to,[B](uint64_t e,const ba::Transform* t){reinterpret_cast<void(*)(uint64_t,const ba::Transform*)>(B+ba::SetTransform)(e,t);}).empty())++putBacks;}
-        if(putBacks!=putBacksSaid&&now>=putBackLogAt){putBackLogAt=now+10000;putBacksSaid=putBacks;
-            note(("BOSSAPI held bodies put back on their circle "+std::to_string(putBacks)+" time(s) so far\n").c_str());}
+            if(ba::placeAt(*sampler,b.entity,*to,[B](uint64_t e,const ba::Transform* t){reinterpret_cast<void(*)(uint64_t,const ba::Transform*)>(B+ba::SetTransform)(e,t);}).empty())++spawnerState->putBacks;}
+        if(spawnerState->putBacks!=spawnerState->putBacksSaid&&now>=spawnerState->putBackLogAt){spawnerState->putBackLogAt=now+10000;spawnerState->putBacksSaid=spawnerState->putBacks;
+            note(("BOSSAPI held bodies put back on their circle "+std::to_string(spawnerState->putBacks)+" time(s) so far\n").c_str());}
         // No held whale left (released, another world): the clamp table is emptied (its components name nothing now).
         {bool any=false;for(const auto& [k,b]:bosses.bosses())any=any||(b.anchored&&(b.state==ba::State::Fighting||b.state==ba::State::Releasing));
          if(!any&&mod::whaleclamp::held())mod::whaleclamp::releaseAll();
