@@ -15,6 +15,7 @@
 // without a named helper are left out. The copies follow the body's visibility, so a parked or hidden body shows no
 // gear. The source is the local porter: both porters share the story state, so their gear matches closely; sending
 // the partner's own gear over the wire is not done.
+#include "gamelayout.h"
 #include "discovery.h"
 #include "puppet.h"
 #include "../core/core.h"
@@ -31,7 +32,7 @@ namespace mod::gear {
 constexpr uint64_t FirstChild=0x78,NextSibling=0x80,Flags=0x88,Mover=0xb0,HelperName=0xb0;
 constexpr uint64_t FlagVisible=1ull<<1;
 // Image offsets of build 13300582 (live 2026-11-08, the porter's children).
-constexpr uint64_t EntityVtable=0x3d04050,BackpackVtable=0x3dcb9e0,HelperMoverVtable=0x3d0b140,BackpackMoverVtable=0x3ded730;
+constexpr uint64_t EntityVtable=game::Entity::Vtable,BackpackVtable=0x3dcb9e0,HelperMoverVtable=0x3d0b140,BackpackMoverVtable=0x3ded730;
 // DSWeaponEntity's vtable (binary: descriptor 0x4bdf5e0, 0xab0 bytes). The weapon system makes a slot's weapon entity
 // from its parameter's entity resource (0x291af40) and hangs it on its owner, the porter or a double, at a named helper
 // with the entity's own AttachToHelperMover (0x29396b0 re-parents with 0x235e990; 0x2911300 sets the helper with
@@ -161,7 +162,8 @@ private:
 // slot type, no stacks, no items, unknown to the cargo manager, so the copy draws no cargo. The carrier (+a0) and every
 // slot (+78) hold a Windows CRITICAL_SECTION the game enters (2c5ce00); a zeroed one faulted live (write to 0x24), so
 // both are initialised.
-constexpr uint64_t CarrierComponentVtable=0x3dd9750,ComponentCount=0x90,ComponentArray=0x98,ComponentCarrier=0x50;
+constexpr uint64_t CarrierComponentVtable=game::DSBaggage2CarrierComponent::Vtable,ComponentCount=game::Entity::ComponentCount,
+    ComponentArray=game::Entity::Components,ComponentCarrier=game::DSBaggage2CarrierComponent::Carrier;
 constexpr uint64_t CarrierLock=0xa0,SlotLock=0x78,LockSize=0x28;
 constexpr unsigned CarrierSlotTypes=32,MaxComponents=256;
 struct EmptyCarrier {

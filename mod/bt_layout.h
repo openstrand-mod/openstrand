@@ -57,6 +57,7 @@ namespace DSCatcherGameActorUnit { constexpr uint64_t Vtable=0x3daf530; }
 namespace DSCatcherBaseComponent {
 constexpr uint64_t Vtable=0x3daf340;
 constexpr uint64_t Full=0x138,Life=0x13c,Bar=0x140,Target=0x200,Holds=0x262,Annihilation=0x290;
+constexpr uint64_t Fight=0x50,Id=0x58,TimerDone=0x265,EndSent=0x274;
 }
 namespace DSCatcherTitanComponent { constexpr uint64_t Vtable=0x3dae7a0; }
 namespace DSCatcherTitanDamageComponent { constexpr uint64_t Vtable=0x3dac080; }
@@ -73,11 +74,6 @@ constexpr uint64_t Request=0x29fafb0,Notify=0x2a1c0e0,RecordEnd=0x2a6ad30,EndRea
     Unlist=0x2a270c0,CraterGrow=0x2a6a260,GazerSetup=0x2994b40,JellySetup=0x29aad00;
 }
 
-// ---- Additions while the migration runs (folded into the sections above afterwards) ---------------------------------
-// group-a additions
-namespace DSCatcherBaseComponent { constexpr uint64_t Fight=0x50,Id=0x58,TimerDone=0x265,EndSent=0x274; }
-
-// group-b additions
 // One crater record of the catcher manager's lists DSCatcherManager::Craters / Pending (no RTTI; named by its use,
 // game_offsets.md "Voidout craters"): position +0x18 (3 x f64), radius +0x30, activated byte +0x3c, id +0x48, area +0x50,
 // yaw +0x54, flags +0x58 (bit 0 disabled crater, bit 1 remove).
@@ -85,9 +81,4 @@ namespace CatcherCrater {
 constexpr uint64_t Stride=0x60;
 constexpr uint64_t Position=0x18,Radius=0x30,Activated=0x3c,Id=0x48,Area=0x50,Yaw=0x54,Flags=0x58;
 }
-
-// group-c additions
-
-// group-d additions
-
 }

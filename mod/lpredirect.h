@@ -86,14 +86,15 @@ bool forced(size_t i);
 // puppet context the porter's id may resolve to a stand-in actor (a copy of the porter's GameActor with the body's
 // entity at +0x68 and the body's place at +0x28). The hook learns the porter's id from the first resolve whose actor's
 // +0x68 is the porter's weak entity pointer. Prologue (14 bytes, no rip-relative) copied to a trampoline.
-constexpr uint64_t Resolve=0x22fa980,ResolveResume=0x22fa98e,ActorManagerSlot=0x7bbb8c0,ActorEntityWeak=0x68,ActorPlace=0x28,NoId=0xffffffff;
+constexpr uint64_t Resolve=game::GameActorManager::ActorById,ResolveResume=0x22fa98e,ActorManagerSlot=game::GameActorManager::Slot,
+    ActorEntityWeak=game::GameActor::EntityWeak,ActorPlace=game::GameActor::Place,NoId=0xffffffff;
 constexpr std::array<uint8_t,14> ResolveBytes{{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56}};
 constexpr size_t IdSlots=64;
 // "Who is the porter" by id (static research 2026-11-28): GameActorManager vt+0x40 0x2f0fe20(mgr, u32* out) writes
 // the porter's GameActorID (0, from the global 0x7bfcfc8) to *out; 34 MULE sites and 7 DS AI sites (two in the visual
 // filter) store or compare it. `lpredirect id on`: in a puppet context the getter answers FakeId (player kind, index
 // 1: no such actor natively) and the resolver turns FakeId into the body's stand-in actor in any context.
-constexpr uint64_t IdGetterSlot=0x3e1b448,IdGetterFn=0x2f0fe20,PorterIdGlobal=0x7bfcfc8;constexpr uint32_t FakeId=1;
+constexpr uint64_t IdGetterSlot=0x3e1b448,IdGetterFn=0x2f0fe20,PorterIdGlobal=game::PorterActor::IdSlot;constexpr uint32_t FakeId=1;
 struct Actors {
     std::atomic<uint64_t> porterWeak{0},porterActor{0},standin{0};std::atomic<uint32_t> porterId{NoId};std::atomic<bool> replace{false},fakeId{false};
     std::atomic<uint64_t> inContext{0},porterHits{0},replaced{0},idAsked{0},idFaked{0},fakeResolved{0},filtered{0},blinded{0};std::atomic<bool> blind{false};

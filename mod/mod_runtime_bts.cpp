@@ -17,7 +17,7 @@ namespace mod_runtime {
     struct Chain {bool ok=false;uint64_t ai=0,k=0;uint8_t state=0;};
     Chain chainOf(const mod::discovery::Sampler& s,uint64_t actor,uint64_t entity){
         Chain c;uint8_t live=0;uint64_t vt=0;
-        if(!actor||!entity||!s.read(actor+bp::ActorLive,&live,1)||!live||!s.read(actor,&vt,8)||vt!=s.base+bp::GazerActorVtable||mod::multitarget::actorEntity(s,actor)!=entity)return c;
+        if(!actor||!entity||!s.read(actor+mod::game::GameActor::Live,&live,1)||!live||!s.read(actor,&vt,8)||vt!=s.base+mod::game::DSGazerGameActor::Vtable||mod::multitarget::actorEntity(s,actor)!=entity)return c;
         bp::Ref r;r.kind=bp::Kind::Gazer;r.actor=actor;r.entity=entity;
         const bp::Bt b=bp::read(s,s.base,r,{},false);
         if(!b.ai.why.empty()||!b.ai.ai||!b.ai.sleep||!b.ai.classOk||!b.ai.agree)return c;
@@ -106,7 +106,7 @@ namespace mod_runtime {
         std::vector<bw::Look> looks;
         if(areaActive||!wbtWalkers.empty()||!wbtHeard.fresh(now).empty()){
             for(const auto& g:mod::bts::readGazers(*sampler,sampler->base)){bw::Look l;l.g=g;
-                std::array<double,3> at{};if(sampler->read(g.address+bp::ActorPlace,at.data(),24))l.at=at;else l.at={NAN,NAN,NAN};
+                std::array<double,3> at{};if(sampler->read(g.address+mod::game::GameActor::Place,at.data(),24))l.at=at;else l.at={NAN,NAN,NAN};
                 l.entity=mod::multitarget::actorEntity(*sampler,g.address)!=0;looks.push_back(l);}}
         // An empty list is taken as unread for a moment; with no area active for 3 s the game has unloaded them: what slept is
         // dropped without a call.
@@ -188,7 +188,7 @@ namespace mod_runtime {
         for(const auto& [key,entity]:wbtPuppetEntity){
             const auto i=wbtInfo.find(key);if(i==wbtInfo.end()||!i->second.placeOk||i->second.entity!=entity)continue;
             const uint64_t actor=i->second.actor;uint8_t live=0;uint64_t vt=0;
-            if(!sampler->read(actor+bp::ActorLive,&live,1)||!live||!sampler->read(actor,&vt,8)||vt!=sampler->base+bp::GazerActorVtable||mod::multitarget::actorEntity(*sampler,actor)!=entity)continue;
+            if(!sampler->read(actor+mod::game::GameActor::Live,&live,1)||!live||!sampler->read(actor,&vt,8)||vt!=sampler->base+mod::game::DSGazerGameActor::Vtable||mod::multitarget::actorEntity(*sampler,actor)!=entity)continue;
             std::array<double,3> at{};double heading=0;
             const auto h=animHeard.find(key);
             if(h!=animHeard.end()&&now<=h->second.at+AnimStaleMs)animPlaceAt(h->second,now,at,heading);
@@ -205,7 +205,7 @@ namespace mod_runtime {
             const auto i=wbtInfo.find(key);const auto* e=trapAuth.find(key);
             if(i==wbtInfo.end()||!e||e->player!=config.playerId||now>i->second.seenAt+WorldFreshMs)continue;
             std::array<double,3> at{};std::array<float,9> m{};
-            if(!sampler->read(i->second.actor+bp::ActorPlace,at.data(),24)||!sampler->read(i->second.actor+bp::ActorBasis,m.data(),36))continue;
+            if(!sampler->read(i->second.actor+mod::game::GameActor::Place,at.data(),24)||!sampler->read(i->second.actor+bp::ActorBasis,m.data(),36))continue;
             if(!std::isfinite(at[0])||!std::isfinite(at[1])||!std::isfinite(at[2])||std::fabs(at[0])>mod::enemyanim::PositionMax||std::fabs(at[1])>mod::enemyanim::PositionMax||std::fabs(at[2])>mod::enemyanim::PositionMax)continue;
             mod::enemyanim::Sample s;s.key=mod::authority::withEpoch(key,e->epoch);s.at=at;s.heading=std::remainder(bp::yawOf(m.data())*3.14159265358979323846/180.0,2*3.14159265358979323846);
             s.layout=0;s.records=0;   // [inf] a sample with no records carries the place and the heading alone
@@ -220,8 +220,8 @@ namespace mod_runtime {
             // Only a blow on a copy that is really here: the game unloading it resets its life and place (live 2026-12-02: 300 -> 100
             // at 0,0,0 as the porter left the area was said as a hit).
             uint8_t live=0;std::array<double,3> at{};
-            if(now>info.seenAt+WorldFreshMs||!info.entity||!sampler->read(info.actor+bp::ActorLive,&live,1)||!live||mod::multitarget::actorEntity(*sampler,info.actor)!=info.entity
-               ||!sampler->read(info.actor+bp::ActorPlace,at.data(),24)||!std::isfinite(at[0])||(at[0]==0&&at[1]==0)){info.lifeKnown=false;continue;}
+            if(now>info.seenAt+WorldFreshMs||!info.entity||!sampler->read(info.actor+mod::game::GameActor::Live,&live,1)||!live||mod::multitarget::actorEntity(*sampler,info.actor)!=info.entity
+               ||!sampler->read(info.actor+mod::game::GameActor::Place,at.data(),24)||!std::isfinite(at[0])||(at[0]==0&&at[1]==0)){info.lifeKnown=false;continue;}
             float life=0;if(!sampler->read(info.actor+bp::ActorLife,&life,4)||!std::isfinite(life)){info.lifeKnown=false;continue;}
             if(info.lifeKnown){const float d=mod::btworld::drop(info.lifeSeen,life);
                 if(d>0){eh::Hit h;h.key=key;h.life=d;h.condition=mod::enemies::Up;
@@ -252,7 +252,7 @@ namespace mod_runtime {
                <<" mine "<<(e&&e->player==config.playerId?"yes":"no")<<" puppet "<<(puppet?"yes":"no")<<" asleep "<<(asleep?"yes":"no")<<" wrapped "<<(i.wrapped?"yes":"no");
             float life=0;if(sampler&&sampler->read(i.actor+bp::ActorLife,&life,4)&&std::isfinite(life))o<<" life "<<int(life);else o<<" life -";
             o<<" interest_self "<<int(i.interest)<<" porter_m "<<int(i.metres);
-            {std::array<double,3> at{};if(sampler&&sampler->read(i.actor+bp::ActorPlace,at.data(),24)&&std::isfinite(at[0]))o<<std::fixed<<std::setprecision(2)<<" at "<<at[0]<<" "<<at[1]<<" "<<at[2];}
+            {std::array<double,3> at{};if(sampler&&sampler->read(i.actor+mod::game::GameActor::Place,at.data(),24)&&std::isfinite(at[0]))o<<std::fixed<<std::setprecision(2)<<" at "<<at[0]<<" "<<at[1]<<" "<<at[2];}
             o<<"\n";note(o.str().c_str());++n;}
         note(("WORLDBT "+std::to_string(n)+" member(s), this game player "+std::to_string(config.playerId)+", followed "+std::to_string(wbtFollowed.size())+", claims "+std::to_string(wbtStat.claims)
             +" sleeps "+std::to_string(wbtStat.sleeps)+" wakes "+std::to_string(wbtStat.wakes)+" forgotten "+std::to_string(wbtStat.forgotten)+" placed "+std::to_string(wbtStat.placed)

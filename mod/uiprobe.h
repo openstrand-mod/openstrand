@@ -122,7 +122,7 @@
 #include <vector>
 namespace mod::uiprobe {
 // ---- Pinned addresses ----
-constexpr uint64_t HubGlobal=0x7c00128;
+constexpr uint64_t HubGlobal=game::UIHub::Slot;
 constexpr uint64_t HubInfoLog=0x48,HubTracker=0x50,HubTimer=0x70,HubTelop=0xa0,HubGuide=0xa8,HubSubtitles=0xd0,HubOrders=0x188,HubInput=0x340;
 constexpr uint64_t HubSubtitleFlags=0x3f8,HubSubtitleBusy=0x420,TelopBusy=0xa8;constexpr uint32_t SubtitleBit=1u<<6;
 constexpr uint64_t InputHeld=0x1750,InputPressed=0x177c,InputReleased=0x17a8,InputHoldSeconds=0x1858;constexpr size_t InputWords=11,InputFunctions=331;
@@ -155,8 +155,9 @@ constexpr uint64_t SubtitleRva=0x30551a0,InfoAddRva=0x3084d10,MakeStringRva=0x19
 constexpr size_t MaxText=256,MaxInfoText=160,MaxStringRead=1024,MaxHudText=1024;
 constexpr double MaxSeconds=600;
 // Pause, menus and the common dialogue (the menus/input study).
-constexpr uint64_t GameStateGlobal=0x7bf6e88,GameStateBits=0x10,GameModuleGlobal=0x7be6318,PauseCounter=0x20,TimeScale=0xc4;constexpr uint64_t SystemPauseBit=1ull<<28;
-constexpr uint64_t HubMenuCurrent=0x390,HubMenuPending=0x398,HubDialog=0x2c0,HubPauseInfo=0x2a0,HubTopMenu=0x180,TopMenuBridge=0x29,MenuGlobal=0x57965f8;
+constexpr uint64_t GameStateGlobal=game::DSGameState::Slot,GameStateBits=game::DSGameState::Bits,
+    GameModuleGlobal=game::GameModule::Slot,PauseCounter=game::GameModule::PauseCounter,TimeScale=game::GameModule::TimeScale;constexpr uint64_t SystemPauseBit=1ull<<28;
+constexpr uint64_t HubMenuCurrent=0x390,HubMenuPending=0x398,HubDialog=0x2c0,HubPauseInfo=0x2a0,HubTopMenu=0x180,TopMenuBridge=0x29,MenuGlobal=game::Menu::Slot;
 constexpr uint64_t DlgUp=0x20,DlgRecord=0x30,DlgWaiting=0x78,DlgAnswer=0x88;
 constexpr uint64_t OpenPageRva=0x300d700,MenuResourceRva=0x3006410,PageDialog=0x218,FactOpened=0x3c8,CopyRecordRva=0x30dcaa0,FactContextRva=0x1b0a700,SetFactRva=0x2992f30;
 constexpr uint64_t BusyRva=0x3007d70,FillRecordRva=0x30e7c10,EmptyStringRva=0x191caa0,AssignRva=0x191caf0,AssignCharsRva=0x191cbc0,PauseOpenRva=0x3235df0,QuitMenuRva=0x1b1eb60;

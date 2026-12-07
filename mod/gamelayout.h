@@ -186,12 +186,20 @@ namespace DSBaggage2 {
 constexpr uint64_t Vtable=0x3dd8f60;
 constexpr uint64_t Handle=0x18,Holder=0x1c,Kind=0x20,Where=0x21,Item=0x28,Position=0x38,CarrierType=0x80,CarrierSlot=0x90,
     Mission=0xb0,Hash=0xc8,Unit=0xdc,Amount=0x100,Category=0x104;
+// Fields the cargo reader copies (no reflected members: named by what they hold).
+constexpr uint64_t Life=0x30,Rotation=0x50,CarrierId=0x84,CarrierName=0x88,Point=0xa0,Origin=0xde,Source=0xf0,ActorName=0xf4,
+    OriginActor=0xf8,OriginName=0xfc,Flags=0x204,Flags2=0x208;
 }
 // DSBaggage2CarrierComponent: the porter's is DSPlayerEntity::CarrierComponent; its carrier +0x50.
 namespace DSBaggage2CarrierComponent {
 constexpr uint64_t Vtable=0x3dd9750;
 constexpr uint64_t Carrier=0x50;
 }
+// A carrier slot object (DSBaggage2::CarrierSlot): its carrier component +0x28.
+namespace DSBaggage2CarrierSlot { constexpr uint64_t Carrier=0x28; }
+// DSGameBaggageListItem (0x70, RTTI), a record's item definition: NameCode +0x34, TypeOfCase +0x3b, TypeOfVolume +0x3e,
+// Amount +0x48, MissionId +0x64.
+namespace DSGameBaggageListItem { constexpr uint64_t NameCode=0x34,TypeOfCase=0x3b,TypeOfVolume=0x3e,Amount=0x48,MissionId=0x64; }
 namespace DSHoveringCartEntity { constexpr uint64_t Vtable=0x3d5fed0; }
 namespace MsgDSBaggage2SetWorldTransform { constexpr uint64_t Vtable=0x3dd96b8; }
 
@@ -210,6 +218,8 @@ namespace DSVehicleTruck { constexpr uint64_t Vtable=0x3e26790,GetRTTI=0x2f6bcb0
 namespace DSVehicleSpeedCar { constexpr uint64_t Vtable=0x3e274d8,GetRTTI=0x2f6bc10,Descriptor=0x4ca7660; }
 namespace DSVehicleMotorbikeGameActorUnit { constexpr uint64_t Vtable=0x3e261c0; }
 namespace DSVehicleTruckGameActorUnit { constexpr uint64_t Vtable=0x3e26b98; }
+namespace DSVehicleMotorbikeGameActor { constexpr uint64_t Vtable=0x3e26070; }
+namespace DSVehicleTruckGameActor { constexpr uint64_t Vtable=0x3e26a48; }
 
 // EVehicleType (RTTI enum): the game's numbering, at VehicleEntity::Type and in the vehicle manager's unit table.
 // The wire numbering is ds::VehicleKind (core.h: Motorbike 1, Truck 2, Car 3); convert only through these.
@@ -223,27 +233,5 @@ constexpr ds::VehicleKind vehicleKind(EVehicleType t) {
 constexpr uint32_t vehicleTypeValue(ds::VehicleKind k) {return uint32_t(vehicleType(k));}
 static_assert(vehicleKind(vehicleType(ds::Motorbike))==ds::Motorbike&&vehicleKind(vehicleType(ds::Truck))==ds::Truck
               &&vehicleKind(vehicleType(ds::Car))==ds::Car&&vehicleType(ds::OnFoot)==EVehicleType::None,"vehicle kinds round-trip");
-
-// ---- Additions while the migration runs (folded into the sections above afterwards) ---------------------------------
-// group-e additions
-// DSBaggage2 fields the cargo reader copies (no reflected members: named by what they hold).
-namespace DSBaggage2 {
-constexpr uint64_t Life=0x30,Rotation=0x50,CarrierId=0x84,CarrierName=0x88,Point=0xa0,Origin=0xde,Source=0xf0,ActorName=0xf4,
-    OriginActor=0xf8,OriginName=0xfc,Flags=0x204,Flags2=0x208;
-}
-// DSGameBaggageListItem (0x70, RTTI), a record's item definition: NameCode +0x34, TypeOfCase +0x3b, TypeOfVolume +0x3e,
-// Amount +0x48, MissionId +0x64.
-namespace DSGameBaggageListItem { constexpr uint64_t NameCode=0x34,TypeOfCase=0x3b,TypeOfVolume=0x3e,Amount=0x48,MissionId=0x64; }
-// A carrier slot object (DSBaggage2::CarrierSlot): its carrier component +0x28.
-namespace DSBaggage2CarrierSlot { constexpr uint64_t Carrier=0x28; }
-namespace DSVehicleMotorbikeGameActor { constexpr uint64_t Vtable=0x3e26070; }
-namespace DSVehicleTruckGameActor { constexpr uint64_t Vtable=0x3e26a48; }
-// group-a additions
-
-// group-b additions
-
-// group-c additions
-
-// group-d additions
 
 }
