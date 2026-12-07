@@ -64,6 +64,9 @@ with tempfile.TemporaryDirectory() as tmp:
         for f in (ROOT.parent/'core').glob('*'):
             if f.suffix in ('.h', '.cpp'):
                 (work/'core'/f.name).write_text(f.read_text())
+        (work/'common').mkdir()
+        for f in (ROOT.parent/'common').glob('*.h'):
+            (work/'common'/f.name).write_text(f.read_text())
         for file, before, after in edits:
             path = work/'mod'/file if not file.startswith('..') else work/'core'/Path(file).name
             text = path.read_text()

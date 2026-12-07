@@ -151,7 +151,8 @@ bool Relay::helloAllowed(uint32_t ip,uint64_t now){
 void Relay::hello(const RelayAddress& from,const bc::Hello& v2,uint64_t now){
     const Hello& h=v2.base;
 #ifndef MUTANT_RELAY_HELLO_FLOOD
-    if(!byAddress_.count(from)&&!helloAllowed(from.ip,now)){++stats_.helloDropped;return;}
+    // Loopback is exempt: it cannot arrive from the network, and several copies, tests and stand-ins share it.
+    if(!byAddress_.count(from)&&(from.ip>>24)!=127&&!helloAllowed(from.ip,now)){++stats_.helloDropped;return;}
 #endif
     if(!rightToken(h.token,h.id)){++stats_.badToken;return;}
     entered_.clear();

@@ -203,6 +203,8 @@ static void helloFlood(){
     s.now+=10000;asked=0;
     for(uint32_t i=0;i<500;++i)s.raw(RelayAddress{0x0a000000u+i,7000},helloFrom(9,"wrong",{0,0,0}));
     CHECK(asked==400);
+    // Loopback is never bounded: copies on one PC, tests and stand-ins all come from 127.x.
+    s.now+=10000;asked=0;for(int i=0;i<20;++i)s.raw(RelayAddress{0x7f000001u,7001},helloFrom(9,"wrong",{0,0,0}));CHECK(asked==20);
 }
 static void lateHello(){
     // A HELLO that arrives after a later one says where the player was: it must not bring him back.

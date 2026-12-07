@@ -148,7 +148,8 @@ default, so local games, the launcher and `openstrand-server call` over SSH are 
 most 4096 IPv4 addresses: idle entries are evicted when space is needed, blocked entries never early; when all 4096
 are active, new addresses are turned away. The UDP relay port has no per-address rate limit: it drops any datagram
 without a valid key or relay token. HELLOs from addresses that are not players yet are checked against the tokens at most
-8 at once and 4 a second per address, and 400 at once and 200 a second in all; more are dropped unanswered.
+8 at once and 4 a second per address, and 400 at once and 200 a second in all; more are dropped unanswered. Loopback
+(127.x, which cannot arrive from the network) is not bounded, so copies and stand-ins on the server's own PC all get in.
 
 The saved [policy settings](server-rules.md#presets-and-settings) also limit each player account to 20 HTTP
 requests/s (burst 200), across all addresses, and each address to 10 new accounts per 86400 s window.

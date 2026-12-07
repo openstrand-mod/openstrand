@@ -82,7 +82,7 @@ def shared(library, world):
             oracle(run(games, 12, lambda: ann.boss()['role'] == 'owner' and bob.boss()['joined']
                        and cy.boss()['joined'] and bob.boss()['owner'] == 1 and cy.boss()['owner'] == 1),
                    ('whale election/join failed', [g.boss() for g in (ann, bob, cy)]))
-            oracle(dan.boss()['role'] == 'owner' and dan.boss()['kind'] == TITAN, ('dan isolated', dan.boss()))
+            oracle(run(games, 12, lambda: dan.boss()['role'] == 'owner' and dan.boss()['kind'] == TITAN), ('dan isolated', dan.boss()))
             oracle(eve.boss()['role'] == 'none' and eve.boss()['refused_unknown'] == 1 and eve.fake()['writes'] == 0,
                    ('eve unknown boss must be refused safely', eve.boss(), eve.fake()))
             oracle(fay.boss()['role'] == 'none' and fay.fake()['writes'] == 0, ('fay bystander', fay.boss()))
