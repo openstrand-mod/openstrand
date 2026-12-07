@@ -781,7 +781,8 @@ static void raceRelay(){
 // JobEvent reaches Bob (near, shown her) and Di (a member, far), not Cy (near, not shown her), nor Ed (who joined convoy
 // 77 of the same job from 3 km: his own group), nor Gus (far, who only named 77 in a JobEvent); neither Ed's nor Gus's
 // events reach the convoy. Her JobJoin reaches Bob only. After Di's JobLeave her events stop reaching him. Job signals
-// have their own rate: a second one within JobEveryMs is refused, a ping beside it is not.
+// have their own rate: a second one within JobEveryMs (the player's spacing, brought closer on the way) is taken, a ninth
+// within JobBurstMs is refused, a ping beside it is not.
 static void jobRelay(){
     Sim s;
     auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{10,0,0});auto& c=s.add(3,"Cy",{20,0,0},buildOf(1),ds::GameBuild,bc::Show::Nobody);
@@ -807,16 +808,18 @@ static void jobRelay(){
     CHECK(got(a)==0&&got(b)==1&&got(d)==1);
     auto refused=s.relay->stats().signalsRefused;
     s.raw(a.address,signalRaw(1,bc::SignalKind::JobEvent,job,bc::jobTarget(77,2,4,2),{1,0,0}));s.step(10);   // within JobEveryMs
-    CHECK(s.relay->stats().signalsRefused==refused+1&&got(b)==1);
-    CHECK(a.client->signal(bc::SignalKind::Ping,5,0,{1,0,0},a.clock(s.now)));s.step(10);CHECK(got(b)==2);       // a ping is not held by it
-    s.step(300);CHECK(a.client->signal(bc::SignalKind::JobJoin,job,bc::jobTarget(77,1,2,0),{1,0,0},a.clock(s.now)));s.step(10);
-    CHECK(got(b)==3&&got(d)==1);
+    CHECK(s.relay->stats().signalsRefused==refused&&got(b)==2&&got(d)==2);
+    for(uint16_t q=3;q<=9;++q){s.raw(a.address,signalRaw(1,bc::SignalKind::JobEvent,job,bc::jobTarget(77,2,4,q),{1,0,0}));s.step(10);}
+    CHECK(s.relay->stats().signalsRefused==refused+1&&got(b)==8);   // the ninth within JobBurstMs
+    CHECK(a.client->signal(bc::SignalKind::Ping,5,0,{1,0,0},a.clock(s.now)));s.step(10);CHECK(got(b)==9);       // a ping is not held by it
+    s.step(bc::JobBurstMs);CHECK(a.client->signal(bc::SignalKind::JobJoin,job,bc::jobTarget(77,1,2,0),{1,0,0},a.clock(s.now)));s.step(10);
+    CHECK(got(b)==10&&got(d)==8);
     s.step(300);CHECK(d.client->signal(bc::SignalKind::JobLeave,job,bc::jobTarget(77,1,0,0),{3000,0,0},d.clock(s.now)));s.step(10);
-    CHECK(got(a)==1&&got(b)==4);   // his leave reaches his convoy
+    CHECK(got(a)==1&&got(b)==11);   // his leave reaches his convoy
     s.step(300);CHECK(a.client->signal(bc::SignalKind::JobEvent,job,bc::jobTarget(77,2,5,3),{1,0,0},a.clock(s.now)));s.step(10);
-    CHECK(got(b)==5&&got(d)==1);
+    CHECK(got(b)==12&&got(d)==8);
     s.step(300);s.raw(a.address,signalRaw(1,bc::SignalKind::JobEvent,job,bc::jobTarget(77,2,6,4),{900,0,0}));s.step(10);   // far from where she is
-    CHECK(got(b)==5);
+    CHECK(got(b)==12);
 }
 // Hostile mode (core/broadcast.h HostileHit 116, HostileAck 117): Ann shoves Bob (2 m, the same hostile convoy) only while
 // the policy `hostile` is on, at most one every HostileEveryMs; never Ed (the same convoy, 20 m away), Fay (1 m away, a

@@ -973,8 +973,9 @@ the sender. A JobJoin naming a convoy (at the countdown) makes its sender a memb
 or of a new group. A member's JobEvent and JobLeave go to the players near who are shown him and to every member of
 his group (anywhere on the server); a JobLeave ends his membership. Naming a convoy in a JobEvent does not join it:
 a non-member's events reach only the players near who are shown him, and the glue (`mod/jobrunner.cpp`) takes a
-convoy's events only from players whose JobJoin at the countdown named it. Their own rate: one every 250 ms and 120 a minute per player,
-apart from the pings' rate. Never across a link.
+convoy's events only from players whose JobJoin at the countdown named it. Their own rate: the mod sends one every 250 ms
+and 120 a minute; the server takes up to 8 in any second and 120 a minute per player (two that left 250 ms apart can
+arrive closer, and a refused JobEvent is lost to the convoy), apart from the pings' rate. Never across a link.
 
 **The mod's side** (`mod/jobrunner.h/.cpp`, the glue; `tickJobs` in `mod.cpp`). Config: `jobs` (off; on in test mode;
 needs the game provider and `game_thread`), `job` (a job to load at the start: a `DSJ1-` or `DSR1-` string, or a file
