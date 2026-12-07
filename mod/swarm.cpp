@@ -61,7 +61,7 @@
 #include "crowd.h"
 #include "groupsignals.h"
 #include "standin.h"
-#include "identity.h"
+#include "build/identity.h"
 #include "../core/relay.h"
 #include <chrono>
 #include <cstdio>

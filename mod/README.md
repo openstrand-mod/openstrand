@@ -40,7 +40,7 @@ tools. For contributors. The repository contains no game files. What the mod doe
 | `writewatch.*` | The lab write watch: hardware data and execute breakpoints on every game thread, a vectored handler counting each (RIP, caller), address helpers (`watch`, `watchreport`; [research](../research/write-watch.md)) |
 | `btareas.*` | Ordinary BTs in the open world: inventory (`btinv`), rain over a point that wakes a BT area (`btarea`, `btarea_drop`), single gazers and jellyfish (`btat`, `btrelease`); typed API (`btareas::Holder`) for jobs and the Strandbox |
 | `arenaplan.*`, `arenaload.*`, `arenakinds.*`, `bosstrap.*` | A boss arena loaded where the player is (lab commands), the catcher kinds it knows (titan and whale loadable; octopus, quad and ghost refused until their arena files are known; read-only `catcherloc`), and the driver that runs a job's titan or whale trap through it |
-| `identity.h`, `build_id.py` | The source identity (generated: run `python3 mod/build_id.py --write` after deliberate source changes) |
+| `build_id.py` | The source identity: generates `build/identity.h` (`mod::WireBuild`) from every source of `mod.dll` at build time; not committed |
 | `mod_probe.cpp`, `swarm.cpp`, `walk.cpp` | The standalone probe and the stand-in program `coop-swarm` with its scripted walk |
 | `*_test.cpp`, `unit.cpp`, `test_*.py`, `mutants.py`, `build_fight_fakes.py` | Game-free tests and their mutants |
 | `find_signatures.py`, `generate_discovery_signatures.py`, `find_*.py`, `read_actor_resources.py`, `analyse_*.py`, `probe_*.py` | Research and analysis tools |
@@ -105,7 +105,7 @@ game's destination (`Action::Arrive`: within 60 m of it and while the row is ope
 ```sh
 make -C mod -j3 all     # mod.dll, the probe and the stand-ins (MinGW cross build)
 make -C mod -j3 test    # the game-free suites and their mutants
-python3 mod/build_id.py --write
+python3 mod/build_id.py --print   # the wire identity of these sources (the build writes build/identity.h itself)
 ```
 
 The test tools, the sandbox, the Windows verifier and the live test commands are described in
@@ -116,7 +116,7 @@ The runtime is split for build time: an edit recompiles one part of the mod (abo
 part that holds a member, and its declaration in `runtime.h`. To bring a branch made before the split up to date, run
 `python3 tools/split_mod.py --source mod/mod.cpp --output mod` from the repository root. It reads that branch's
 class fragments too, preserves member bodies, and prints the member groups and line counts. Bring over the
-`SRC`/`HEADERS` additions in `Makefile` and the runtime file list in `build_id.py`, then regenerate `identity.h`.
+`SRC`/`HEADERS` additions in `Makefile`; the wire identity follows them.
 `--check` compares generated files with the output directory; its input must still be the unsplit source and
 fragments. `python3 -B tools/test_split_mod.py` checks extraction and reapplication to a member edit.
 

@@ -443,8 +443,8 @@ is cleared, the visitor's copy ends the same way.
 
 <a id="wire-identity"></a>**Wire identity** (aka build id, `WireBuild`, `ModBuild`): a 128-bit fingerprint of the
 mod's and core's source files. Two games only talk when their fingerprints match, so both players need the same
-build; the server's broadcast mode keeps different builds apart too. It changes whenever one of the listed sources
-changes and is updated deliberately with `python3 mod/build_id.py --write`. *Where:* `mod/identity.h`,
+build; the server's broadcast mode keeps different builds apart too. It changes whenever a source of `mod.dll`
+changes; the build generates it (`mod/build_id.py`, not committed). *Where:* `mod/build/identity.h`,
 `mod/build_id.py`, `core/build_id.h`.
 
 <a id="world-file"></a>**World file** (`world.json`): where an [OpenStrand server](#openstrand-server) keeps everything:

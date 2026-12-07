@@ -54,9 +54,9 @@ original private compiler DLL is also loaded from beside the proxy, and patched
 before invoking its export. Driver/native API coverage limits from the redirect
 README still apply. No real-game compatibility or loader-lock proof is claimed.
 
-`identity.h` pins a SHA-256/128 manifest over core and adapter production sources.
-`build_id.py` checks it, never silently updates it. On deliberate source changes,
-review then run `python3 mod/build_id.py --write`. The adapter
+`build/identity.h` holds a SHA-256/128 manifest over every source of `mod.dll` (the
+Makefile's `SRC` and `HEADERS`, core included). `build_id.py` generates it at build time;
+it is not committed, and is rewritten only when a source changed. The adapter
 puts this complete hash on wire and verifies it before translating to the core's
 unchanged hash. Checksum failures are preserved. Compiler flags are not in this
 source identity: mutant builds deliberately retain identity so only their intended

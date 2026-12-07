@@ -1,7 +1,7 @@
 #pragma once
 #include "adapters_win.h"
 #include "core.h"
-#include "../mod/identity.h"
+#include "../mod/build/identity.h"
 #include <cstdio>
 #include <cstring>
 #include <stdexcept>

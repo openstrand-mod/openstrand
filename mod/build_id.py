@@ -1,61 +1,70 @@
-"""Verify the complete production adapter + core source identity (not compiler flags)."""
-from pathlib import Path
+"""The adapter's wire identity (mod::WireBuild): SHA-256/128 over every source of mod.dll, generated at build time.
+
+    python3 mod/build_id.py [--write]     write build/identity.h (only when it changes) and print adapter_build=HEX
+    python3 mod/build_id.py --print       print adapter_build=HEX and the number of sources, write nothing
+
+The sources are the Makefile's `SRC` and `HEADERS` (every file mod.dll is built from), read from make, so a new source
+is in the identity as soon as it is in the build. Each one is hashed in sorted order as its name, a NUL byte, an 8-byte
+little-endian length and its bytes. The header is generated into build/ (not committed): two builds of the same
+sources always carry the same identity, and parallel branches no longer conflict on it. It is written only when its
+text changes, so only the files that include it (mod_runtime_presence.cpp, swarm.cpp, the launcher's net_win.h)
+recompile, and only when a source changed. `make -C mod build/identity.h` runs this.
+"""
 import hashlib
+import os
+import subprocess
 import sys
+from pathlib import Path
+
 root = Path(__file__).resolve().parent
-names = ['bossstate.h', 'bossstate.cpp', 'vehiclebody.h', 'vehiclebody.cpp', 'quickchat.h', 'quickchat.cpp', 'colours.h', 'colours.cpp', '../world/colours.h', 'board.h', 'board.cpp', '../world/board.h', 'structure_social.h', 'structure_social.cpp', 'livebuild.h', 'livebuild.cpp', '../common/diag_log.h', 'bugmark.h', '../core/core.h', '../core/core.cpp', '../core/build_id.h', 'controls.h', 'controls.cpp', 'voidout.h', 'voidout.cpp', 'guard_win.h', 'enemies.h', 'enemies.cpp', 'enemy_poses.h', 'enemy_poses.cpp', 'mule_goal.h', 'mule_goal.cpp', 'spawners.h', 'spawners.cpp', 'orders.h', 'orders.cpp', 'ordernames.h', 'ordernames.cpp', 'story.h', 'story.cpp', '../launcher/saves.h', '../launcher/saves.cpp', 'orderload.h', 'orderload.cpp', 'environment.h', 'environment.cpp', 'join.h', 'join.cpp', 'game_thread.h', 'game_thread.cpp', 'puppet.h', 'puppet.cpp', 'double.h', 'double.cpp', 'pad.h', 'pad.cpp', 'ui.h', 'ui.cpp', 'cargo.h', 'cargo.cpp', 'carry_visual.h', 'carry_visual.cpp', 'marker.h', 'marker.cpp', 'help.h', 'help.cpp', 'dialog.h', 'dialog.cpp', 'debugmenu.h', 'debugmenu.cpp', 'commands.h', 'commands.cpp', 'serverinfo.h', 'serverinfo.cpp', 'playerstats.h', 'playerstats.cpp', 'chat.h', 'chat.cpp', 'notice.h', 'notice.cpp', 'strand_notices.h', 'strand_notices.cpp', '../world/json.h', '../common/json.h', '../common/hash.h', '../common/random.h', '../common/http.h', '../common/http_client.h', '../common/fileio.h', '../common/utf8.h', '../common/win_include.h', '../core/api.h', 'online.h', 'online.cpp', 'vitals.h', 'vitals.cpp', 'structures.h', 'structures.cpp', 'vehicle.h', 'vehicle.cpp', 'discovery_options.h', 'discovery.h', 'discovery.cpp', 'discovery_signatures.h', 'timing.h', 'mod.h', 'mod.cpp', 'config.h', 'config.cpp', 'providers.h', 'providers.cpp', 'pose.h', 'pose.cpp', 'signature.h', 'signals.h', 'signals.cpp', '../core/relay.h', '../core/broadcast.h', '../core/broadcast_client.h', '../core/broadcast_client.cpp', 'others.h', 'others.cpp','death_pose.h','death_pose.cpp','photo_mode.h','photo_mode.cpp', 'crowd.h', 'crowd.cpp', 'fights.h', 'fights.cpp','storyboss.h','storyboss.cpp', 'route.h', 'route.cpp', 'testmode.h', 'testmode.cpp', 'grouppings.h', 'grouppings.cpp', 'ziplines.h', 'ziplines.cpp', 'zipline_levels.h', 'zipline_levels.cpp', 'groupsignals.h', 'groupsignals.cpp', 'carryplayer.h', 'carryplayer.cpp', 'rescue.h', 'rescue.cpp', 'travel.h', 'travel.cpp','spectate.h','spectate.cpp', 'groupvoidouts.h', 'groupvoidouts.cpp', 'groupevents.h', 'groupevents.cpp', '../world/voidouts.h', 'groupmules.h', 'groupmules.cpp', 'groupscan.h', 'groupscan.cpp', 'together.h', 'together.cpp', 'roster.h', 'roster.cpp']
-names += ['storycases.h', 'storycases.cpp', '../world/storycases.h']
-names += ['storyfinish.h', 'storyfinish.cpp', '../world/storyfinish_format.h', '../world/storysave_format.h']
-names += ['cutscenevote.h', 'cutscenevote.cpp', '../world/cutscenevote.h']
-h = hashlib.sha256()
-names += ['bossapi.h', 'bossapi.cpp', 'roomexit.h', 'roomexit.cpp', 'arenaplan.h', 'arenaplan.cpp', 'arenakinds.h', 'arenakinds.cpp', 'arenaload.h', 'arenaload.cpp', 'humanload.h', 'humanload.cpp', 'bosstrap.h', 'bosstrap.cpp', 'multiboss.h', 'multiboss.cpp', 'bodypool.h', 'bodypool.cpp', 'btareas.h', 'btareas.cpp']
-names += ['gestures.h', 'gestures.cpp', 'fast_timers.h']
-names += ['jobs.h', 'jobs.cpp', 'hostile.h', 'hostile.cpp', 'jobaction.h', 'jobaction.cpp', 'jobrunner.h', 'jobrunner.cpp', 'jobclient.h', 'jobclient.cpp', 'jobeditor.h', 'jobeditor.cpp']
-names += ['muleat.h', 'muleat.cpp', 'weaponslots.h', 'weaponslots.cpp', 'mulepool.h', 'mulepool.cpp', 'whaleclamp.h', 'whaleclamp.cpp', 'moverclamp.h', 'moverclamp.cpp']
-names += ['storyjobs.inc', 'jobboard.h', 'jobboard.cpp']
-names += ['unitcensus.h', 'unitcensus.cpp']
-names += ['census.h', 'tickcensus.h', 'entityreg.h']
-names += ['spawnkinds.h', 'spawnreg.h', 'spawnreg.cpp']
-names += ['writewatch.h', 'writewatch.cpp']
-names += ['mstate.h', 'mstate.cpp', 'mstate_glue.inc']
-names += ['labreads.h', 'labreads.cpp', 'labreads_glue.inc']
-names += ['patrolpath.h', 'patrolpath.cpp']
-# Enemy animation samples between the games of a trap (ACT payload).
-names += ['enemyanim.h', 'enemyanim.cpp', 'animmsg.h', 'animmsg.cpp']
-# The world's MULEs under the authority scheme: their keys ride in the same STEER and ACT payloads.
-names += ['worldmules.h', 'worldmules.cpp']
-names += ['enemyhit.h', 'enemyhit.cpp', 'enemypose.h', 'enemypose.cpp', 'posehook.h', 'posehook.cpp']
-names += ['bt_identity.h', 'bt_identity.cpp', 'bt_authority.h', 'bt_authority.cpp', 'bt_snapshot.h', 'bt_snapshot.cpp']
-# A MULE that notices a Sam: the notice, the sight rule and the keep-alive (the Say's engaged byte rides on the wire).
-names += ['muleengage.h', 'muleengage.cpp']
-# The game's own damage record on the wire (ACT hits section).
-names += ['mulehit.h', 'mulehit.cpp']
-# The resident feature-module loader (docs/design/hot-reload.md). The reloadable module (modfeat.cpp) is not part of
-# the wire identity: it is lab-only, carries nothing on the wire, and is replaced while the game runs.
-names += ['hotload.h', 'hotload.cpp', 'hotload_host.h', 'hotload_host.cpp', 'hotload_name.h', 'modfeat_abi.h']
-names += ['spawnfront.h', 'spawnfront.cpp', 'spawnwire.h', 'spawnwire.cpp', 'trapwants.h', 'trapwants.cpp']
-names += ['bossfront.h', 'bossfront.cpp', 'bossplace.h', 'bossplace.cpp']
-# The private runtime declaration and out-of-class feature definitions.
-names += ['runtime.h', 'mod_runtime_spawn.cpp', 'mod_runtime_registry.cpp', 'mod_runtime_world.cpp', 'mod_runtime_presence.cpp', 'mod_runtime_social.cpp', 'mod_runtime_interface.cpp', 'mod_runtime_events.cpp', 'mod_runtime_replay.cpp', 'mod_runtime_network.cpp', 'mod_runtime_tick.cpp', 'tarstructs_glue.inc']
-names += ['cargo_snapshot.h', 'cargo_snapshot.cpp', 'worldcargo.h', 'worldcargo.cpp']
-names += ['cutscene.h', 'cutscene.cpp']
-names += ['cutscene_game.h', 'cutscene_game.cpp', 'cutscene_native.cpp', 'mod_runtime_cutscene.cpp']
-names += ['earlyfinish.h', 'earlyfinish.cpp']
-names += ['../world/storystate.h', 'mod_runtime_storystate.cpp']
-names += ['btprobe.h', 'btprobe.cpp']
-names += ['promptlab.h', 'promptlab.cpp']
-names += ['uiprobe.h', 'uiprobe.cpp']
-names += ['hudrow.h', 'hudrow.cpp', 'handprompt.h', 'handprompt.cpp', 'handover.h', 'handover.cpp']
-names += ['handin_gate.h', 'handin_gate.cpp', 'handin_native.cpp', 'mod_runtime_handin.cpp']
-names += ['mulecargo.h', 'mulecargo.cpp', 'caseledger.h', 'caseledger.cpp', 'worldgen.h', 'worldgen.cpp', 'worldpost.h', 'worldpost.cpp', 'worldlab.h', 'worldlab.cpp', 'mod_runtime_cases.cpp', 'mod_runtime_worldlab.cpp', 'crystals.h', 'crystals.cpp']
-for name in names:
-    b = (root/name).read_bytes()
-    h.update(name.encode()+b'\0'+len(b).to_bytes(8, 'little')+b)
-identity = h.digest()[:16]
-s = '#pragma once\n#include <array>\nnamespace mod { constexpr std::array<unsigned char,16> WireBuild = {' + ','.join(str(x) for x in identity) + '}; }\n'
-p = root/'identity.h'
-if sys.argv[1:] == ['--write']:
-    p.write_text(s)
-elif not p.exists() or p.read_text() != s:
-    sys.exit('adapter identity stale: review changes, then python3 build_id.py --write')
-print('adapter_build=' + identity.hex())
+OUT = root / 'build' / 'identity.h'
+
+
+def sources():
+    """SRC and HEADERS from the Makefile, without the generated header itself."""
+    env = {k: v for k, v in os.environ.items() if k not in ('MAKEFLAGS', 'MFLAGS', 'MAKELEVEL', 'MAKEOVERRIDES')}
+    out = subprocess.run(['make', '--no-print-directory', '-s', '-C', str(root), '-f', 'Makefile', '-f', '-', 'print-identity-sources'],
+                         input='print-identity-sources:\n\t@echo $(SRC) $(HEADERS)\n', capture_output=True, text=True, env=env)
+    names = sorted(set(out.stdout.split()) - {'build/identity.h', 'identity.h'})
+    if out.returncode or not names:
+        sys.exit(f'build_id: could not read SRC and HEADERS from mod/Makefile: {out.stderr.strip()}')
+    return names
+
+
+def identity(names):
+    h = hashlib.sha256()
+    for name in names:
+        b = (root / name).read_bytes()
+        h.update(name.encode() + b'\0' + len(b).to_bytes(8, 'little') + b)
+    return h.digest()[:16]
+
+
+def header(digest):
+    return ('// Generated by mod/build_id.py from the sources of mod.dll; not committed, do not edit.\n#pragma once\n'
+            '#include <array>\nnamespace mod { constexpr std::array<unsigned char,16> WireBuild = {'
+            + ','.join(str(x) for x in digest) + '}; }\n')
+
+
+def write_if_changed(path, text):
+    """Replace the file only when its text differs (atomic, so parallel builds never read half a header)."""
+    if path.exists() and path.read_text() == text:
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f'.{path.name}.{os.getpid()}')
+    tmp.write_text(text)
+    os.replace(tmp, path)
+    return True
+
+
+def main(argv):
+    if argv not in ([], ['--write'], ['--print']):
+        sys.exit(__doc__)
+    names = sources()
+    digest = identity(names)
+    if argv != ['--print']:
+        write_if_changed(OUT, header(digest))
+    print(f'adapter_build={digest.hex()} ({len(names)} sources)')
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])
