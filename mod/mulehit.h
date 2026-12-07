@@ -140,6 +140,7 @@ constexpr uint32_t SlotReject=0xa8,SlotBuild=0x158,SlotCloseUpdate=0x18,SlotClos
 constexpr uint64_t FnBuild=0x2af89f0,FnReject=0x2afd7a0,FnAppend=0x2af1660,FnLink=0x191c790,FnUnlink=0x191c810,FnCloseEvent=0x2b459b0,FnCloseUpdate=0x2b53c20,FnThrowEvent=0x2b45900;
 constexpr uint32_t SwingEvent=0x471c03c7;   // the animation event that latches a close-combat or throw attack
 constexpr uint64_t DamageEntity=0x48,ActorDamage=0xe90,DamageQueue=0x50,WeaponOwner=0x8,ModeLatch=0x18,CloseModeAt=0x430,ThrowModeAt=0x410;
+constexpr uint64_t DamageLifeNow=0x1ec,DamageConsciousNow=0x1f0;   // the damage component's pools (full amounts at +0x1dc, +0x1e0)
 extern const codepins::Table Pins;
 extern const std::array<SlotPin,5> Slots;
 // "" when every pin and slot reads as pinned, else what differs.

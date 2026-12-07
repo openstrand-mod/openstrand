@@ -785,8 +785,11 @@ MULEs, Demens) defaults to `sync=authority`; `sync=owner` keeps the owner's plac
 - **Not yet exactly like the authority:** the remaining pose difference is the stream's delay (about 125 ms); legs and
   feet differ by a few degrees where each game's ground differs.
 - **Hand-over:** the game that claims a member wakes its copy (the `move.engage` wake call) from where the puppet
-  stood; the old authority hears the later epoch and puts its copy to sleep. Life is still shared by the trap's
-  `shared_life` (`traplife`).
+  stood; the old authority hears the later epoch and puts its copy to sleep. The woken copy was a puppet and took no
+  blow, so it starts from what the old authority last said of the member (life and stamina in permille, heard within
+  3 s): lowered to that, never raised (`ENEMYHIT carried key 0x.. from P life a -> b stamina a -> b`); without it a
+  member came back to full at every hand-over and the blows that made the hand-over (threat) were lost. Life is still
+  shared by the trap's `shared_life` (`traplife`).
 - **Lab:** `authority [tag K]` prints a line per member: `AUTHORITY tag:K group G KIND member M key 0x.. player P epoch
   E mine yes|no handovers N claims N pin P|- heard_ms N puppet yes|no asleep yes|no steps N snaps N sleeps N wakes N`,
   `threat_pP T` per Sam with a score, `cond`, `life` and `stamina` of the copy (now/full), then `AUTHORITY N member(s), this game player P,
