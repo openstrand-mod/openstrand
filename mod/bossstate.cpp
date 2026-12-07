@@ -30,27 +30,27 @@ bool pins(const discovery::Sampler& s){
 #endif
 }
 void components(const discovery::Sampler& s,Actor& a){
-    auto n=value<int32_t>(s,a.entity+0x90);uint64_t list=pointer(s,a.entity+0x98);
+    auto n=value<int32_t>(s,a.entity+game::Entity::ComponentCount);uint64_t list=pointer(s,a.entity+game::Entity::Components);
     if(!n||*n<0||*n>512||(*n&&!list))return;
     a.componentsKnown=true;
     for(int32_t i=0;i<*n;++i){
         uint64_t c=pointer(s,list+8*uint64_t(i)),vt=pointer(s,c);if(!c||!vt){a.componentsKnown=false;continue;}
         a.componentVtables.push_back(vt>=s.base?vt-s.base:vt);
-        if(vt!=s.base+BaseDamage&&vt!=s.base+TitanDamage)continue;
+        if(vt!=s.base+game::DSCatcherBaseComponent::Vtable&&vt!=s.base+game::DSCatcherTitanDamageComponent::Vtable)continue;
 #ifndef MUTANT_BOSSSTATE_OWNER
-        if(pointer(s,c+0x48)!=a.entity)continue;
-        if(vt==s.base+BaseDamage&&value<uint32_t>(s,c+0x58)!=std::optional<uint32_t>(a.id))continue;
+        if(pointer(s,c+game::EntityComponent::Owner)!=a.entity)continue;
+        if(vt==s.base+game::DSCatcherBaseComponent::Vtable&&value<uint32_t>(s,c+0x58)!=std::optional<uint32_t>(a.id))continue;
 #endif
-        if(vt==s.base+TitanDamage&&a.kind==3){
+        if(vt==s.base+game::DSCatcherTitanDamageComponent::Vtable&&a.kind==3){
             if(a.component){a.life.reset();a.lifeAddress=0;a.componentsKnown=false;return;}
             a.component=c;a.state=pointer(s,c+0x880);
             if(!a.state)continue;
             a.lifeAddress=a.state+0x50;a.life=life(s,a.lifeAddress,a.state+0x54);
             a.phaseFlags=value<uint32_t>(s,a.state+0x134);
             for(unsigned j=0;j<18;++j)a.parts.push_back(life(s,a.state+0x5c+12*j,a.state+0x60+12*j));
-        }else if(vt==s.base+BaseDamage&&a.kind!=3){
+        }else if(vt==s.base+game::DSCatcherBaseComponent::Vtable&&a.kind!=3){
             if(a.component){a.life.reset();a.lifeAddress=0;a.componentsKnown=false;return;}
-            a.component=c;a.lifeAddress=c+0x13c;a.life=life(s,a.lifeAddress,c+0x138);
+            a.component=c;a.lifeAddress=c+game::DSCatcherBaseComponent::Life;a.life=life(s,a.lifeAddress,c+game::DSCatcherBaseComponent::Full);
             // 0x2a6d110 saves the MsgDsAiAction hash and result pointer in either of two 0x18-byte slots.
             // +0x10 is an action wait timer (-1 sentinel), not a proven attack cooldown.
             for(unsigned j=0;j<2;++j){uint64_t slot=c+0x160+0x18*j;
@@ -101,27 +101,27 @@ std::string refusal(const Gate& g,bool hit){
 Snapshot read(const discovery::Sampler& s,uint64_t porter){
     Snapshot out;out.porter.entity=porter;
     if(porter){
-        auto& p=out.porter;p.id=value<uint32_t>(s,porter+0x314);p.destructibility=value<uint64_t>(s,porter+0xc0);
+        auto& p=out.porter;p.id=value<uint32_t>(s,porter+game::Entity::ActorId);p.destructibility=value<uint64_t>(s,porter+game::Entity::Destructibility);
         if(p.destructibility&&*p.destructibility){
             p.damage=number(s,*p.destructibility+0x68);p.extraLife=number(s,*p.destructibility+0x6c);
             uint64_t r=pointer(s,*p.destructibility+0x30);if(r)p.destructibilityFull=number(s,r+0x24);
         }
 #ifndef MUTANT_BOSSSTATE_BLOOD
-        uint64_t status=pointer(s,porter+0x54e0);if(status)p.blood=life(s,status+0xc0,status+0xc4);
+        uint64_t status=pointer(s,porter+game::DSPlayerEntity::LifeComponent);if(status)p.blood=life(s,status+game::DSPlayerLifeComponent::Blood,status+game::DSPlayerLifeComponent::BloodMax);
 #else
-        if(p.destructibility&&*p.destructibility){uint64_t status=pointer(s,porter+0x54e0);if(status)p.blood=life(s,status+0xc0,status+0xc4);}
+        if(p.destructibility&&*p.destructibility){uint64_t status=pointer(s,porter+game::DSPlayerEntity::LifeComponent);if(status)p.blood=life(s,status+game::DSPlayerLifeComponent::Blood,status+game::DSPlayerLifeComponent::BloodMax);}
 #endif
     }
-    uint64_t cm=pointer(s,s.base+0x7bee060),records=cm?pointer(s,cm+0x90):0;auto nr=cm?value<int32_t>(s,cm+0x88):std::nullopt;
+    uint64_t cm=pointer(s,s.base+game::DSCatcherManager::Slot),records=cm?pointer(s,cm+game::DSCatcherManager::Records):0;auto nr=cm?value<int32_t>(s,cm+game::DSCatcherManager::RecordCount):std::nullopt;
     if(nr&&*nr>=0&&*nr<=64&&(!*nr||records)){
         out.recordsKnown=true;
-        for(int32_t i=0;i<*nr;++i){uint64_t at=records+uint64_t(i)*0x110;Record r;r.address=at;
-            auto id=value<uint32_t>(s,at+0x20);auto kind=value<uint8_t>(s,at+0x28);auto inactive=value<uint8_t>(s,at+0xf0);auto weak=value<uint64_t>(s,at);
+        for(int32_t i=0;i<*nr;++i){uint64_t at=records+uint64_t(i)*game::CatcherRecord::Stride;Record r;r.address=at;
+            auto id=value<uint32_t>(s,at+game::CatcherRecord::Id);auto kind=value<uint8_t>(s,at+game::CatcherRecord::Type);auto inactive=value<uint8_t>(s,at+game::CatcherRecord::Ended);auto weak=value<uint64_t>(s,at);
             if(!id||!kind||!inactive||!weak){out.recordsKnown=false;continue;}
-            r.territory=pointer(s,at+0x30);r.id=*id;r.kind=*kind;r.active=!*inactive;r.entity=*weak>=0x20?*weak-0x20:0;r.percent=number(s,at+0xf4);out.records.push_back(r);
+            r.territory=pointer(s,at+game::CatcherRecord::Territory);r.id=*id;r.kind=*kind;r.active=!*inactive;r.entity=*weak>=game::WeakPtrRTTITarget::Bias?*weak-game::WeakPtrRTTITarget::Bias:0;r.percent=number(s,at+game::CatcherRecord::Percent);out.records.push_back(r);
         }
     }
-    uint64_t m=pointer(s,s.base+0x7bbb8c0),units=m?pointer(s,m+0x448):0;auto n=m?value<int32_t>(s,m+0x440):std::nullopt;
+    uint64_t m=pointer(s,s.base+game::GameActorManager::Slot),units=m?pointer(s,m+game::GameActorManager::Units):0;auto n=m?value<int32_t>(s,m+game::GameActorManager::UnitCount):std::nullopt;
     if(!n||!units||*n<=0)return out;
 #ifndef MUTANT_BOSSSTATE_BOUNDS
     if(*n>256)return out;
@@ -129,28 +129,28 @@ Snapshot read(const discovery::Sampler& s,uint64_t porter){
     out.actorsKnown=true;
     for(int32_t i=0;i<*n&&i<257;++i){
         auto u=value<uint64_t>(s,units+8*uint64_t(i));if(!u){out.actorsKnown=false;continue;}if(!*u)continue;
-        auto vt=value<uint64_t>(s,*u);if(!vt){out.actorsKnown=false;continue;}if(*vt!=s.base+ActorUnit)continue;
-        uint64_t pool=pointer(s,*u+0x48),r=pointer(s,*u+0x80);auto count=value<uint32_t>(s,*u+0x40),first=value<uint32_t>(s,*u+0x30);auto kind=r?value<uint8_t>(s,r+0x58):std::nullopt;
+        auto vt=value<uint64_t>(s,*u);if(!vt){out.actorsKnown=false;continue;}if(*vt!=s.base+game::DSCatcherGameActorUnit::Vtable)continue;
+        uint64_t pool=pointer(s,*u+game::GameActorUnit::Actors),r=pointer(s,*u+game::GameActorUnit::Resource);auto count=value<uint32_t>(s,*u+game::GameActorUnit::ActorCount),first=value<uint32_t>(s,*u+game::GameActorUnit::FirstId);auto kind=r?value<uint8_t>(s,r+game::BtUnitResource::CatcherType):std::nullopt;
         if(!count||!first||!kind||*count>8192||*first>=8192||*count>8192-*first||(*count&&!pool)){out.actorsKnown=false;continue;}
         for(uint32_t j=0;j<*count;++j){
             auto at=value<uint64_t>(s,pool+8*j);if(!at){out.actorsKnown=false;continue;}if(!*at)continue;
-            auto live=value<uint8_t>(s,*at+0x20);if(!live){out.actorsKnown=false;continue;}
+            auto live=value<uint8_t>(s,*at+game::GameActor::Live);if(!live){out.actorsKnown=false;continue;}
 #ifndef MUTANT_BOSSSTATE_ACTIVE
             if(!*live)continue;
 #endif
             Actor a;a.address=*at;a.unit=*u;a.kind=*kind;
-            auto id=value<uint32_t>(s,*at+8);
+            auto id=value<uint32_t>(s,*at+game::GameActor::Id);
 #ifndef MUTANT_BOSSSTATE_CLASS
-            if(pointer(s,*at)!=s.base+ActorClass||!id||(*id&NoActor)!=((7u<<13)|(*first+j))){out.actorsKnown=false;continue;}
+            if(pointer(s,*at)!=s.base+game::DSCatcherGameActor::Vtable||!id||(*id&NoActor)!=((7u<<13)|(*first+j))){out.actorsKnown=false;continue;}
 #endif
-            a.id=id.value_or(NoActor);a.lod=value<uint32_t>(s,*at+0x24);a.realizationFlags=value<uint64_t>(s,*at+0xe0);
+            a.id=id.value_or(NoActor);a.lod=value<uint32_t>(s,*at+game::GameActor::Lod);a.realizationFlags=value<uint64_t>(s,*at+0xe0);
             std::array<double,3> pos{};
 #ifndef MUTANT_BOSSSTATE_POSITION
-            if(s.read(*at+0x28,pos.data(),24)&&std::all_of(pos.begin(),pos.end(),[](double x){return std::isfinite(x)&&std::fabs(x)<=100000;}))a.position=pos;
+            if(s.read(*at+game::GameActor::Place,pos.data(),24)&&std::all_of(pos.begin(),pos.end(),[](double x){return std::isfinite(x)&&std::fabs(x)<=100000;}))a.position=pos;
 #else
             a.position=pos;
 #endif
-            uint64_t weak=pointer(s,*at+0x68);if(weak>=0x10000&&!(weak&7))a.entity=weak-0x20;
+            uint64_t weak=pointer(s,*at+game::GameActor::EntityWeak);if(weak>=0x10000&&!(weak&7))a.entity=weak-game::WeakPtrRTTITarget::Bias;
             if(a.entity)components(s,a);
             if(a.entity&&a.kind==3)a.mind=multiboss::titanMind(s,a.entity);
             out.actors.push_back(std::move(a));
@@ -202,7 +202,7 @@ Hit hit(const discovery::Sampler& s,uint64_t porter,const Gate& gate,const Owned
     if(auto why=refusal(gate,true);!why.empty())return no(why);
     if(!damage||damage>100)return no("N must be 1..100 percentage points");
 #ifndef MUTANT_BOSSSTATE_OWNED
-    if(!owned.farFight||owned.id==NoActor||!owned.territory||!porter||owned.porter!=porter||!owned.manager||owned.manager!=pointer(s,s.base+0x7bee060))return no("no owned far boss in this world");
+    if(!owned.farFight||owned.id==NoActor||!owned.territory||!porter||owned.porter!=porter||!owned.manager||owned.manager!=pointer(s,s.base+game::DSCatcherManager::Slot))return no("no owned far boss in this world");
 #endif
     if(!pins(s))return no("pinned boss functions differ");
     auto before=read(s,porter);const Actor* chosen=nullptr;
@@ -226,12 +226,12 @@ Hit hit(const discovery::Sampler& s,uint64_t porter,const Gate& gate,const Owned
     auto fresh=read(s,porter);auto same=std::find_if(fresh.actors.begin(),fresh.actors.end(),[&](const Actor& b){return b.id==a.id&&b.address==a.address&&b.entity==a.entity&&b.component==a.component&&b.state==a.state&&b.lifeAddress==a.lifeAddress&&b.life&&b.life->current==a.life->current&&b.life->full==a.life->full&&b.lod==a.lod;});
 #ifndef MUTANT_BOSSSTATE_STALE
     unsigned freshRecord=0;
-    for(auto& r:fresh.records)if(r.active&&(r.id&NoActor)==(a.id&NoActor)&&r.entity==a.entity&&r.kind==a.kind&&r.territory==owned.territory&&value<uint8_t>(s,r.address+0xf0)==std::optional<uint8_t>(0))++freshRecord;
+    for(auto& r:fresh.records)if(r.active&&(r.id&NoActor)==(a.id&NoActor)&&r.entity==a.entity&&r.kind==a.kind&&r.territory==owned.territory&&value<uint8_t>(s,r.address+game::CatcherRecord::Ended)==std::optional<uint8_t>(0))++freshRecord;
     bool recordOkay=freshRecord==1;
 #ifdef MUTANT_BOSSSTATE_RECORD
     recordOkay=true;
 #endif
-    if(!fresh.actorsKnown||!fresh.recordsKnown||same==fresh.actors.end()||!recordOkay||pointer(s,s.base+0x7bee060)!=owned.manager)return no("boss changed since read");
+    if(!fresh.actorsKnown||!fresh.recordsKnown||same==fresh.actors.end()||!recordOkay||pointer(s,s.base+game::DSCatcherManager::Slot)!=owned.manager)return no("boss changed since read");
 #else
     (void)same;
 #endif

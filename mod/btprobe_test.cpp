@@ -50,23 +50,23 @@ Gz addGazer(World& w,unsigned i,double x,double y,double z,uint8_t uuid){
     const uint64_t b=Heap+0x100000ull*(i+1);Gz g;g.actor=b;g.entity=b+0x10000;g.k=b+0x20000;g.aiComp=b+0x21000;g.ai=b+0x22000;g.model=b+0x23000;g.joints=b+0x24000;
     const uint64_t locator=b+0x30000,units=b+0x31000,unit=b+0x32000,actors=b+0x33000,anim=b+0x34000,slots=b+0x35000,comps=b+0x36000,skel=b+0x37000;
     const uint64_t M=Heap+0x1000;                                                   // the gazer manager (shared)
-    w.put<uint64_t>(Image+GazerManagerSlot,M);
+    w.put<uint64_t>(Image+mod::game::GameActorManager::Slot,M);
     const int32_t count=w.get<int32_t>(M+0x440);w.put<int32_t>(M+0x440,count+1);
-    if(!count){w.put<uint64_t>(M+0x448,units);w.put<uint64_t>(units,unit);w.put<uint64_t>(unit,Image+GazerUnitVtable);w.put<uint32_t>(unit+0x40,0);w.put<uint64_t>(unit+0x48,actors);}
+    if(!count){w.put<uint64_t>(M+0x448,units);w.put<uint64_t>(units,unit);w.put<uint64_t>(unit,Image+mod::game::DSGazerGameActorUnit::Vtable);w.put<uint32_t>(unit+0x40,0);w.put<uint64_t>(unit+0x48,actors);}
     else{const uint64_t u=w.get<uint64_t>(M+0x448);const uint64_t un=w.get<uint64_t>(u);(void)un;}
     const uint64_t U=w.get<uint64_t>(w.get<uint64_t>(M+0x448));const uint32_t n=w.get<uint32_t>(U+0x40);
     const uint64_t arr=w.get<uint64_t>(U+0x48);w.put<uint64_t>(arr+8*n,g.actor);w.put<uint32_t>(U+0x40,n+1);
     // The actor.
-    w.put<uint64_t>(g.actor,Image+GazerActorVtable);w.put<uint8_t>(g.actor+ActorLive,1);w.put<uint32_t>(g.actor+ActorLod,0);w.put<uint64_t>(g.actor+0x18,locator);
+    w.put<uint64_t>(g.actor,Image+mod::game::DSGazerGameActor::Vtable);w.put<uint8_t>(g.actor+mod::game::GameActor::Live,1);w.put<uint32_t>(g.actor+mod::game::GameActor::Lod,0);w.put<uint64_t>(g.actor+0x18,locator);
     w.put<uint8_t>(locator+8,uuid);w.put<uint8_t>(locator+9,0x42);
-    w.put<float>(g.actor+ActorLife,100);w.put<uint32_t>(g.actor+ActorFlags,0);w.put<uint64_t>(g.actor+ActorEntityLink,g.entity+0x20);
-    w.put<double>(g.actor+ActorPlace,x);w.put<double>(g.actor+ActorPlace+8,y);w.put<double>(g.actor+ActorPlace+16,z);
+    w.put<float>(g.actor+ActorLife,100);w.put<uint32_t>(g.actor+ActorFlags,0);w.put<uint64_t>(g.actor+mod::game::GameActor::EntityWeak,g.entity+0x20);
+    w.put<double>(g.actor+mod::game::GameActor::Place,x);w.put<double>(g.actor+mod::game::GameActor::Place+8,y);w.put<double>(g.actor+mod::game::GameActor::Place+16,z);
     for(int k=0;k<9;++k)w.put<float>(g.actor+ActorBasis+4*k,k%4==0?1.f:0.f);
     w.put<uint8_t>(g.actor+ActorPhase,1);w.put<float>(g.actor+ActorPhaseTimer,0.5f);w.put<float>(g.actor+ActorDistance,12.5f);w.put<uint32_t>(g.actor+ActorSuspend,0);
     // The entity.
     w.put<uint64_t>(g.entity,Image+Decoy);
-    w.put<double>(g.entity+EntityPlace,x);w.put<double>(g.entity+EntityPlace+8,y);w.put<double>(g.entity+EntityPlace+16,z);
-    for(int k=0;k<9;++k)w.put<float>(g.entity+EntityBasis+4*k,k%4==0?1.f:0.f);
+    w.put<double>(g.entity+mod::game::Entity::Position,x);w.put<double>(g.entity+mod::game::Entity::Position+8,y);w.put<double>(g.entity+mod::game::Entity::Position+16,z);
+    for(int k=0;k<9;++k)w.put<float>(g.entity+mod::game::Entity::Rotation+4*k,k%4==0?1.f:0.f);
     w.put<uint32_t>(g.entity+0x90,3);w.put<uint64_t>(g.entity+0x98,comps);w.put<uint64_t>(comps,g.k);w.put<uint64_t>(comps+8,g.aiComp);w.put<uint64_t>(comps+16,anim);
     // K.
     w.put<uint64_t>(g.k,Image+KnowledgeVtable);w.put<uint64_t>(g.k+KOwner,g.entity);w.put<float>(g.k+KRate,0.25f);w.put<uint8_t>(g.k+KSource,1);w.put<uint64_t>(g.k+KState,g.actor+ActorState);
@@ -79,15 +79,15 @@ Gz addGazer(World& w,unsigned i,double x,double y,double z,uint8_t uuid){
     for(int k=0;k<3;++k){const uint64_t t=b+0x38000+0x40*k;for(size_t c=0;c<=std::strlen(names[k]);++c)w.put<char>(t+c,names[k][c]);
         w.put<uint64_t>(slots+48*k,t);w.put<uint32_t>(slots+48*k+0x20,raw[k]);}
     // The skeleton: 4 joints, each a unit quaternion about z.
-    w.put<uint64_t>(g.entity+EntityModel,g.model);w.put<int32_t>(g.model+0x250,0);w.put<uint64_t>(g.model+0x190,skel);w.put<int32_t>(skel+0x20,4);w.put<uint64_t>(g.model+0x1a0,g.joints);
+    w.put<uint64_t>(g.entity+mod::game::Entity::Model,g.model);w.put<int32_t>(g.model+0x250,0);w.put<uint64_t>(g.model+0x190,skel);w.put<int32_t>(skel+0x20,4);w.put<uint64_t>(g.model+0x1a0,g.joints);
     for(int j=0;j<4;++j){const double a=0.2*j+0.1*i;float* q=reinterpret_cast<float*>(w.at(g.joints+0x30*j));(void)q;
         w.put<float>(g.joints+0x30*j,0);w.put<float>(g.joints+0x30*j+4,0);w.put<float>(g.joints+0x30*j+8,float(std::sin(a/2)));w.put<float>(g.joints+0x30*j+12,float(std::cos(a/2)));}
     return g;}
 void pins(World& w){
     w.put<uint64_t>(Image+KnowledgeVtable+SlotKnowledgeUpdate,Image+FnKnowledgeUpdate);w.bytes(FnKnowledgeUpdate,KnowledgeBytes,sizeof KnowledgeBytes);
-    w.put<uint64_t>(Image+GazerActorVtable+SlotActorUpdate,Image+FnActorUpdate);w.bytes(FnActorUpdate,ActorUpdateBytes,sizeof ActorUpdateBytes);
-    w.put<uint64_t>(Image+GazerActorVtable+SlotActorSuspended,Image+FnSuspended);w.bytes(FnSuspended,SuspendedBytes,sizeof SuspendedBytes);
-    w.put<uint64_t>(Image+GazerActorVtable+SlotActorPlace,Image+FnActorPlace);w.bytes(FnActorPlace,mod::moverclamp::ActorSetBytes.data(),mod::moverclamp::ActorSetBytes.size());
+    w.put<uint64_t>(Image+mod::game::DSGazerGameActor::Vtable+SlotActorUpdate,Image+FnActorUpdate);w.bytes(FnActorUpdate,ActorUpdateBytes,sizeof ActorUpdateBytes);
+    w.put<uint64_t>(Image+mod::game::DSGazerGameActor::Vtable+SlotActorSuspended,Image+FnSuspended);w.bytes(FnSuspended,SuspendedBytes,sizeof SuspendedBytes);
+    w.put<uint64_t>(Image+mod::game::DSGazerGameActor::Vtable+SlotActorPlace,Image+FnActorPlace);w.bytes(FnActorPlace,mod::moverclamp::ActorSetBytes.data(),mod::moverclamp::ActorSetBytes.size());
     w.bytes(FnEntityPlace,EntityPlaceBytes,sizeof EntityPlaceBytes);}
 struct Rig {
     World w;Probe p;Native n;unsigned entityPlaces=0,actorPlaces=0,sleeps=0,wakes=0,attaches=0,detaches=0;std::vector<uint64_t> skips;bool installFails=false;
@@ -97,8 +97,8 @@ struct Rig {
         w.cls(KnowledgeVtable,"DSGazerNoPerceptionKnowledgeComponent");w.cls(mod::mulegoal::DsComponentVtable,"DSAIIndividualComponent");w.cls(mod::mulegoal::AiVtable,"DSAIIndividual");
         w.cls(AnimVtable,"MorphemeAnimationManager");w.cls(Decoy,"DSGazerEntity");
         pins(w);
-        n.setEntity=[this](uint64_t e,const mod::bossapi::Transform* t){++entityPlaces;for(int i=0;i<3;++i)w.put<double>(e+EntityPlace+8*i,t->position[i]);for(int i=0;i<9;++i)w.put<float>(e+EntityBasis+4*i,t->basis[i]);};
-        n.setActor=[this](uint64_t a,const mod::bossapi::Transform* t){++actorPlaces;for(int i=0;i<3;++i)w.put<double>(a+ActorPlace+8*i,t->position[i]);for(int i=0;i<9;++i)w.put<float>(a+ActorBasis+4*i,t->basis[i]);};
+        n.setEntity=[this](uint64_t e,const mod::bossapi::Transform* t){++entityPlaces;for(int i=0;i<3;++i)w.put<double>(e+mod::game::Entity::Position+8*i,t->position[i]);for(int i=0;i<9;++i)w.put<float>(e+mod::game::Entity::Rotation+4*i,t->basis[i]);};
+        n.setActor=[this](uint64_t a,const mod::bossapi::Transform* t){++actorPlaces;for(int i=0;i<3;++i)w.put<double>(a+mod::game::GameActor::Place+8*i,t->position[i]);for(int i=0;i<9;++i)w.put<float>(a+ActorBasis+4*i,t->basis[i]);};
         n.sleep=[this](uint64_t ai){++sleeps;w.put<uint8_t>(ai+0x48,2);};n.wake=[this](uint64_t ai){++wakes;w.put<uint8_t>(ai+0x48,0);};
         n.poseAttach=[this](uint64_t,std::string&){++attaches;return size_t(2);};n.poseDetach=[this](uint64_t e,bool){++detaches;detached.push_back(e);};
         n.pauseInstall=[this]()->std::string{return installFails?"no":"";};n.pauseSet=[this](const std::vector<uint64_t>& v){skips=v;};
@@ -180,7 +180,7 @@ void pausing(){
      CHECK(!r.ok(r.run("pause 1 off")));}
     {Rig r;addGazer(r.w,0,10,0,0,1);r.run("list");r.w.put<uint8_t>(Image+FnKnowledgeUpdate+3,0x90);   // another build's bytes
      CHECK(!r.ok(r.run("pause 1 on"))&&r.skips.empty());}
-    {Rig r;addGazer(r.w,0,10,0,0,1);r.run("list");r.w.put<uint64_t>(Image+GazerActorVtable+SlotActorSuspended,Image+0x1234);
+    {Rig r;addGazer(r.w,0,10,0,0,1);r.run("list");r.w.put<uint64_t>(Image+mod::game::DSGazerGameActor::Vtable+SlotActorSuspended,Image+0x1234);
      CHECK(!r.ok(r.run("pause 1 on"))&&r.skips.empty());}
     {Rig r;const Gz a=addGazer(r.w,0,10,0,0,1);r.run("list");r.w.put<uint64_t>(a.k+KOwner,Heap+0x999);   // a K that is not this entity's
      CHECK(!r.ok(r.run("pause 1 on"))&&r.skips.empty());}
@@ -193,27 +193,27 @@ void pausing(){
 void placing(){
     {Rig r;const Gz a=addGazer(r.w,0,10,0,0,1);r.run("list");
      CHECK(r.ok(r.run("place 1 20 5 2 90")));
-     CHECK(r.w.get<double>(a.actor+ActorPlace)==20&&r.w.get<double>(a.entity+EntityPlace+8)==5&&r.entityPlaces==1&&r.actorPlaces==1);
+     CHECK(r.w.get<double>(a.actor+mod::game::GameActor::Place)==20&&r.w.get<double>(a.entity+mod::game::Entity::Position+8)==5&&r.entityPlaces==1&&r.actorPlaces==1);
      CHECK(std::fabs(yawOf(reinterpret_cast<const float*>(r.w.at(a.actor+ActorBasis)))-90)<0.01);
-     auto o=r.p.off(r.f,"asked");CHECK(Rig::words(o[0])["places_restored"]=="1"&&r.w.get<double>(a.actor+ActorPlace)==10&&r.w.get<double>(a.entity+EntityPlace)==10);}
+     auto o=r.p.off(r.f,"asked");CHECK(Rig::words(o[0])["places_restored"]=="1"&&r.w.get<double>(a.actor+mod::game::GameActor::Place)==10&&r.w.get<double>(a.entity+mod::game::Entity::Position)==10);}
     {Rig r;addGazer(r.w,0,10,0,0,1);r.run("list");CHECK(!r.ok(r.run("place 1 200000 0 0"))&&r.entityPlaces==0);}   // out of range
-    {Rig r;const Gz a=addGazer(r.w,0,10,0,0,1);r.run("list");r.w.put<uint64_t>(a.actor+ActorEntityLink,a.entity+0x20+0x5000);   // the actor owns another entity now
+    {Rig r;const Gz a=addGazer(r.w,0,10,0,0,1);r.run("list");r.w.put<uint64_t>(a.actor+mod::game::GameActor::EntityWeak,a.entity+0x20+0x5000);   // the actor owns another entity now
      CHECK(!r.ok(r.run("place 1 20 5 2"))&&r.entityPlaces==0&&r.actorPlaces==0);}
     {Rig r;const Gz a=addGazer(r.w,0,10,0,0,1);r.run("list");CHECK(r.ok(r.run("hold 1")));const unsigned e=r.entityPlaces;   // a hold whose actor is recycled stops and writes nothing
-     r.w.put<uint64_t>(a.actor+ActorEntityLink,a.entity+0x20+0x5000);r.f.nowMs+=16;auto o=r.p.frame(r.f);
+     r.w.put<uint64_t>(a.actor+mod::game::GameActor::EntityWeak,a.entity+0x20+0x5000);r.f.nowMs+=16;auto o=r.p.frame(r.f);
      CHECK(r.entityPlaces==e&&!o.empty()&&Rig::words(o[0])["result"]=="refused");}
-    {Rig r;const Gz a=addGazer(r.w,0,10,0,0,1);r.run("list");r.w.put<uint8_t>(a.actor+ActorLive,0);CHECK(!r.ok(r.run("place 1 20 5 2"))&&r.entityPlaces==0);}   // not live
-    {Rig r;addGazer(r.w,0,10,0,0,1);r.run("list");r.w.put<uint64_t>(Image+GazerActorVtable+SlotActorPlace,Image+0x777);CHECK(!r.ok(r.run("place 1 20 5 2"))&&r.entityPlaces==0);}   // a detour
+    {Rig r;const Gz a=addGazer(r.w,0,10,0,0,1);r.run("list");r.w.put<uint8_t>(a.actor+mod::game::GameActor::Live,0);CHECK(!r.ok(r.run("place 1 20 5 2"))&&r.entityPlaces==0);}   // not live
+    {Rig r;addGazer(r.w,0,10,0,0,1);r.run("list");r.w.put<uint64_t>(Image+mod::game::DSGazerGameActor::Vtable+SlotActorPlace,Image+0x777);CHECK(!r.ok(r.run("place 1 20 5 2"))&&r.entityPlaces==0);}   // a detour
     {Rig r;addGazer(r.w,0,10,0,0,1);r.run("list");r.w.put<uint8_t>(Image+FnEntityPlace,0x90);CHECK(!r.ok(r.run("place 1 20 5 2"))&&r.entityPlaces==0);}   // another build
 }
 void holding(){
     Rig r;const Gz a=addGazer(r.w,0,10,0,0,1);r.run("list");
     CHECK(r.ok(r.run("hold 1")));const unsigned base=r.entityPlaces;
     r.f.nowMs+=16;r.p.frame(r.f);CHECK(r.entityPlaces==base+1);   // placed again where it was; nothing moved it
-    r.w.put<double>(a.entity+EntityPlace,13);   // the game moves the entity (the actor not)
+    r.w.put<double>(a.entity+mod::game::Entity::Position,13);   // the game moves the entity (the actor not)
     r.f.nowMs+=1000;auto out=r.p.frame(r.f);bool line=false;
     for(auto& l:out){auto m=Rig::words(l);if(m["row"]=="hold"){line=true;CHECK(m["entity_moved"]=="1"&&m["actor_moved"]=="0"&&m["moved_frames"]=="1");}}
-    CHECK(line&&r.w.get<double>(a.entity+EntityPlace)==10);   // and put back
+    CHECK(line&&r.w.get<double>(a.entity+mod::game::Entity::Position)==10);   // and put back
 }
 void posing(){
     // The bend: 60 degrees about the joint's own x.
@@ -241,15 +241,15 @@ void copying(){
      for(int j=0;j<4;++j)r.w.put<float>(d.joints+0x30*j+8,0);
      const auto out=r.run("copy 1 2");CHECK(r.ok(out));
      CHECK(r.skips==std::vector<uint64_t>{d.k}&&(r.w.get<uint32_t>(d.actor+ActorSuspend)&SuspendBit)!=0&&r.sleeps==1&&r.w.get<uint8_t>(d.ai+0x48)==2);
-     r.w.put<double>(s.actor+ActorPlace,12);r.w.put<double>(s.actor+ActorPlace+8,3);
+     r.w.put<double>(s.actor+mod::game::GameActor::Place,12);r.w.put<double>(s.actor+mod::game::GameActor::Place+8,3);
      r.f.nowMs+=16;r.p.frame(r.f);
-     CHECK(r.w.get<double>(d.actor+ActorPlace)==18&&r.w.get<double>(d.actor+ActorPlace+8)==3&&r.w.get<double>(d.entity+EntityPlace)==18);   // SRC + 6 m east
+     CHECK(r.w.get<double>(d.actor+mod::game::GameActor::Place)==18&&r.w.get<double>(d.actor+mod::game::GameActor::Place+8)==3&&r.w.get<double>(d.entity+mod::game::Entity::Position)==18);   // SRC + 6 m east
      // The pose callback of the DST entity writes SRC's joints (the fake model buffer stays the DST's own: the diff shows it).
      std::vector<float> block(4*12,0);for(int k=0;k<4;++k)block[size_t(k)*12+3]=1;
      applyPose(d.entity,block.data(),4);CHECK(poseCounts(d.entity).copied==1);
      CHECK(std::fabs(block[12+2]-float(std::sin(0.1)))<1e-5);   // SRC's joint 1 (angle 0.2)
      r.f.nowMs+=1000;auto o=r.p.frame(r.f);bool line=false;for(auto& l:o){auto m=Rig::words(l);if(m["row"]=="copy"){line=true;CHECK(m["fails"]=="0"&&m["pose_diff_mean_deg"]!="-");}}CHECK(line);
-     auto off=r.p.off(r.f,"asked");CHECK(!r.p.active()&&r.skips.empty()&&r.wakes==1&&(r.w.get<uint32_t>(d.actor+ActorSuspend)&SuspendBit)==0&&r.w.get<double>(d.actor+ActorPlace)==30);
+     auto off=r.p.off(r.f,"asked");CHECK(!r.p.active()&&r.skips.empty()&&r.wakes==1&&(r.w.get<uint32_t>(d.actor+ActorSuspend)&SuspendBit)==0&&r.w.get<double>(d.actor+mod::game::GameActor::Place)==30);
      applyPose(d.entity,block.data(),4);CHECK(poseCounts(d.entity).calls==0);}
     {Rig r;addGazer(r.w,0,10,0,0,1);const Gz d=addGazer(r.w,1,30,0,0,2);r.run("list");   // a skeleton of other size
      const uint64_t skel=r.w.get<uint64_t>(d.model+0x190);r.w.put<int32_t>(skel+0x20,5);

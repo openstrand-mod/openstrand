@@ -42,6 +42,7 @@
 //
 // World change (a load, Game Over, another porter or manager): forgets the area and every owned actor id without a
 // write or a release (they name other objects in the new world).
+#include "bt_layout.h"
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -56,45 +57,37 @@ using Log=std::function<void(const std::string&)>;
 
 // ---- Pinned build 13300582 RVAs and offsets (from game_offsets.md) ----
 // Managers.
-constexpr uint64_t GazerManagerSlot=0x7bebec0;
-constexpr uint64_t HunterManagerSlot=0x7becbd0;
-constexpr uint64_t JellyfishManagerSlot=0x7becbc0;
-constexpr uint64_t CatcherManagerSlot=0x7bee060;
-constexpr uint64_t ActorManagerSlot=0x7bbb8c0;
 constexpr uint64_t WeatherStateSlot=0x7bf83b8;
 constexpr uint64_t StreamManagerSlot=0x7ae90e0;
 
 // Gazer manager G = *(image+0x7bebec0): live gazer ids +0x78/+0x80, sampled pos +0x118, timefall byte +0x238,
 // registered BT areas +0x320/+0x328, active BT areas +0x330/+0x338 (rebuilt every frame).
-constexpr uint64_t GazerLiveIds=0x78,GazerLiveIdArray=0x80,GazerSampledPos=0x118,GazerTimefall=0x238;
-constexpr uint64_t GazerAreas=0x320,GazerAreaArray=0x328,GazerActiveAreas=0x330,GazerActiveAreaArray=0x338;
+constexpr uint64_t GazerSampledPos=0x118,GazerActiveAreaArray=0x338;
+// The game's names, kept here for the code of other modules that still reads them as btareas:: (the spawn runtime,
+// writewatch and their tests); defined from the layout headers.
+constexpr uint64_t GazerManagerSlot=game::GazerManager::Slot,HunterManagerSlot=game::HunterManager::Slot,
+    ActorManagerSlot=game::GameActorManager::Slot,GazerLiveIds=game::GazerManager::IdCount,GazerTimefall=game::GazerManager::Timefall,
+    GazerActiveAreas=game::GazerManager::Active,GazerUnitVtable=game::DSGazerGameActorUnit::Vtable,UnitPool=game::GameActorUnit::ActorCount,
+    UnitActors=game::GameActorUnit::Actors,ActorLive=game::GameActor::Live,ActorPos=game::GameActor::Place;
 // Area object A (matches Scene layout: position +0x20, OriginalUUID +0x98, objects ref +0x158, stream +0x220,
 // ActivationRadius +0x22c, byte +0x29b, active state +0x2e8).
 constexpr uint64_t AreaPosition=0x20,AreaUuid=0x98,AreaObjectsRef=0x158,AreaStream=0x220,AreaRadius=0x22c,AreaFlag=0x29b,AreaActive=0x2e8;
 // Scene reflection descriptor (base class for type-id range check: u16 id +0x0, u16 range +0x2).
 constexpr uint64_t SceneTypeDesc=0x4b297f0,SceneClass=0x3d161d0,SceneResourceClass=0x3d15558;
-constexpr uint64_t TypeIdOffset=0x0,TypeRangeOffset=0x2;
 
 // Hunter manager H = *(image+0x7becbd0) (inferred by its use): +0x140 non-zero while a hunter crowd ("hands") is up.
-constexpr uint64_t HunterCrowd=0x140;
 
 // Actor manager M = *(image+0x7bbb8c0): units +0x440/+0x448.
-constexpr uint64_t Units=0x440,UnitArray=0x448;
-constexpr uint64_t GazerUnitVtable=0x3da58a8,JellyfishUnitVtable=0x3da81d8;
-constexpr uint64_t UnitFirst=0x30,UnitPool=0x40,UnitActors=0x48,UnitResource=0x80;
 constexpr uint64_t UnitInsertSlot=0x28,UnitKindSlot=0x38;
-constexpr uint64_t ResourcePool=0x20,ResourceEntities=0x24,ResourceBodyStream=0x38,ResourceUuid=0x40;
 // DSGazerGameActorUnitResource (reflection): DefaultConfig +0x58, StrayConfig +0x60, DefaultActivationCondition +0x68.
 // A gazer whose config is StrayConfig is a stray gazer (flag bit 20): the gazer unit's update releases it (0x29978b1..
 // 0x29978e2 while the global byte *(image+0x7bf6e88)+8 bit 3 is set, 0x29978f0..0x299790e once dead and without a body).
 constexpr uint64_t GazerDefaultConfig=0x58,GazerStrayConfig=0x60;
-constexpr uint64_t ActorId=0x8,ActorLocator=0x18,ActorLive=0x20,ActorLod=0x24,ActorPos=0x28,ActorBody=0x68,ActorSetupSlot=0xb8;
+constexpr uint64_t ActorSetupSlot=0xb8;
 // Live gazer state (game_offsets.md "BTs: what destroys a gazer"): life +0x180 (float), detection byte +0x1a8, flags
 // +0x1b4 (bit 3 dead, bit 20 a gazer made for the moment).
-constexpr uint64_t GazerLife=0x180,GazerDetect=0x1a8,GazerFlags=0x1b4;
 
 // Catcher manager C = *(image+0x7bee060): cleared spheres +0xa8/+0xb0 (4 floats: x, y, radius, seconds), territories +0x308.
-constexpr uint64_t ClearedCount=0xa8,ClearedArray=0xb0,TerritoryCount=0x308;
 
 // Streaming manager SM = *(image+0x7ae90e0): Location map at +0xa0 (buckets, stride 0x28) / +0xac (count).
 constexpr uint64_t StreamMap=0xa0,StreamMapSize=0xac,BucketSize=0x28,BucketCount=0x18,BucketEntries=0x20;
@@ -103,14 +96,13 @@ constexpr uint64_t CollectionClass=0x3ba7b40,CollectionCount=0x38,CollectionArra
 
 // Pinned native functions (16- or 32-byte prologues checked before any call).
 constexpr uint64_t WeatherRainFn=0x2e14f60,WeatherClearFn=0x2e14fa0;
-constexpr uint64_t GenericInsertFn=0x2dcff20,ActorByIdFn=0x22fa980,ActorReleaseFn=0x22fbd10;
+constexpr uint64_t GenericInsertFn=0x2dcff20,ActorReleaseFn=0x22fbd10;
 // The actors' setups vt[+0xb8], read in ds.exe: each tests the locator for null (game_offsets.md, "Ordinary BTs in the
 // open world"). btat refuses a unit whose free actor has another setup.
-constexpr uint64_t GazerSetupFn=0x2994b40,JellyfishSetupFn=0x29aad00;
 
 // Bounds & limits.
 // Read bounds (sanity, not caps): the unit pools themselves limit how many BTs exist.
-constexpr uint32_t NoActor=0x1fffff,MaxUnits=1024,MaxPool=8192,MaxAreas=256,MaxCleared=256,MaxDensity=MaxPool;
+constexpr uint32_t MaxUnits=1024,MaxPool=8192,MaxAreas=256,MaxCleared=256,MaxDensity=MaxPool;
 constexpr double MaxCoordinate=100000.0;
 constexpr float MinRadius=10.f,MaxRadius=500.f,RainLifetime=45.f,RainExpire=0.05f;
 constexpr uint64_t RenewMs=15000;
@@ -213,7 +205,7 @@ Api nativeApi(discovery::Sampler&);
 
 // ---- Owned runtime state ----
 struct OwnedActor {
-    uint32_t id=NoActor;
+    uint32_t id=game::GameActor::NoActor;
     Kind kind=Kind::Gazer;
     uint64_t actor=0,unit=0,resource=0;
     Vec3 at{};
@@ -280,7 +272,7 @@ constexpr std::array<uint8_t,16> HuntersDismissBytes{{0x40,0x57,0x48,0x83,0xec,0
 // +0x18..+0x2c then follow the porter; after our request +0x140 stayed empty. So handsAt attaches the crowd it asked for:
 // H+0x140 pointed at the kept object the engine's way (weakSet: unlink 0x191c810, store, link 0x191c790), and
 // handsRelease points it back to nothing before the give-back. Whether that brings the hands is the live question.
-constexpr uint64_t HuntersAttached=0x140,WeakLinkFn=0x191c790,WeakUnlinkFn=0x191c810;
+constexpr uint64_t WeakLinkFn=0x191c790,WeakUnlinkFn=0x191c810;
 constexpr std::array<uint8_t,16> WeakLinkBytes{{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0x48,0x8b,0x09,0x48,0x85,0xc9,0x74}};
 constexpr std::array<uint8_t,16> WeakUnlinkBytes{{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0x48,0x8b,0x09,0x48,0x85,0xc9,0x0f}};
 struct HandsApi {std::function<void(uint64_t manager,const Vec3&,float radius,bool flag)> request;std::function<void(uint64_t manager)> dismiss;

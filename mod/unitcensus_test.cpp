@@ -24,7 +24,7 @@ struct World {
     // A type object at `at` (absolute) with id/range and a name; a getter in the image returning it; a vtable naming it.
     uint64_t getterAt=B+0x100000;
     uint64_t typeObject(uint64_t at,uint16_t id,uint16_t range,const std::string& name){
-        zero(at,0x48);put(at+TypeId,id);put(at+TypeRange,range);const uint64_t n=alloc(name.size()+1);str(n,name);put(at+TypeName,n);return at;}
+        zero(at,0x48);put(at+mod::game::RTTI::TypeId,id);put(at+mod::game::RTTI::TypeRange,range);const uint64_t n=alloc(name.size()+1);str(n,name);put(at+mod::game::RTTI::TypeName,n);return at;}
     uint64_t vtableFor(uint64_t type,bool lea=true){
         const uint64_t fn=getterAt;getterAt+=0x10;
         const unsigned char code[8]={0x48,uint8_t(lea?0x8d:0x8b),0x05,0,0,0,0,0xc3};for(int i=0;i<8;++i)bytes[fn+i]=code[i];
@@ -33,31 +33,31 @@ struct World {
     uint64_t M=0,UA=0,C=0;uint32_t units=0;
     World(){
         // Family bases (ids given at start-up): GameActorUnit 1..+200; catcher 10+3, jellyfish 20, gazer 30, mule 40+5.
-        typeObject(B+GameActorUnitType,1,200,"GameActorUnit");
+        typeObject(B+mod::game::GameActorUnit::Descriptor,1,200,"GameActorUnit");
         for(const auto& f:families()){uint16_t id=uint16_t(60+2*unsigned(f.family)),range=0;
             if(f.family==Family::Catcher){id=10;range=3;}else if(f.family==Family::Jellyfish)id=20;else if(f.family==Family::Gazer)id=30;else if(f.family==Family::Mule){id=40;range=5;}
             typeObject(B+f.type,id,range,std::string("DS")+f.name+"GameActorUnit");}
-        M=alloc(0x450);put(B+ActorSlot,M);UA=alloc(8*64);put(M+UnitArray,UA);
-        C=alloc(0x320);put(B+CatcherSlot,C);put(C+RecordArray,alloc(RecordSize*4));put(C+TerritoryArray,alloc(8*8));
-        const uint64_t G=alloc(0x340);put(B+GazerSlot,G);put(G+GazerTimefall,uint8_t(1));put(G+GazerAreas,int32_t(25));put(G+GazerActive,int32_t(1));
-        const uint64_t ML=alloc(0xe0);put(B+MuleSlot,ML);put(ML+MuleCamps,int32_t(9));
+        M=alloc(0x450);put(B+mod::game::GameActorManager::Slot,M);UA=alloc(8*64);put(M+mod::game::GameActorManager::Units,UA);
+        C=alloc(0x320);put(B+mod::game::DSCatcherManager::Slot,C);put(C+mod::game::DSCatcherManager::Records,alloc(mod::game::CatcherRecord::Stride*4));put(C+mod::game::DSCatcherManager::Territories,alloc(8*8));
+        const uint64_t G=alloc(0x340);put(B+mod::game::GazerManager::Slot,G);put(G+mod::game::GazerManager::Timefall,uint8_t(1));put(G+mod::game::GazerManager::AreaCount,int32_t(25));put(G+mod::game::GazerManager::Active,int32_t(1));
+        const uint64_t ML=alloc(0xe0);put(B+mod::game::MuleManager::Slot,ML);put(ML+MuleCamps,int32_t(9));
         zero(B+ReinforceIds,16);
     }
     // A unit of `type` (absolute type object), pool `pool`, `live` live actors of which `realized` at LOD 2.
     uint64_t unit(uint64_t vtable,uint32_t pool,uint32_t live,uint32_t realized,uint8_t rtype,uint64_t resourceVtable=0){
         const uint64_t U=alloc(0x260),R=alloc(0x90),A=alloc(8*pool+8);
-        put(U,vtable);put(U+UnitFirst,uint32_t(100*units));put(U+UnitPool,pool);put(U+UnitActors,A);put(U+UnitResource,R);put(U+UnitExtra,uint32_t(2));
+        put(U,vtable);put(U+mod::game::GameActorUnit::FirstId,uint32_t(100*units));put(U+mod::game::GameActorUnit::ActorCount,pool);put(U+mod::game::GameActorUnit::Actors,A);put(U+mod::game::GameActorUnit::Resource,R);put(U+UnitExtra,uint32_t(2));
         if(resourceVtable){put(R,resourceVtable);}
         put(R+ResPool,pool);put(R+ResEntities,uint32_t(1));put(R+ResType,rtype);put(R+ResReinforceMax,int32_t(-1));
         for(int i=0;i<16;++i){bytes[R+ResUuid+i]=uint8_t(0x80+i+16*units);bytes[R+ResObjectUuid+i]=uint8_t(i+16*units);}
         const uint64_t h=alloc(16);put(R+ResBody,h);   // body stream handle: no entry (no link)
-        for(uint32_t k=0;k<pool;++k){const uint64_t a=alloc(0x380);put(A+8*k,a);put(a+ActorId,uint32_t((1u<<13)|(100*units+k)));
-            if(k<live){put(a+ActorLive,uint8_t(1));}
-            if(k<realized){put(a+ActorLod,uint32_t(2));}
+        for(uint32_t k=0;k<pool;++k){const uint64_t a=alloc(0x380);put(A+8*k,a);put(a+mod::game::GameActor::Id,uint32_t((1u<<13)|(100*units+k)));
+            if(k<live){put(a+mod::game::GameActor::Live,uint8_t(1));}
+            if(k<realized){put(a+mod::game::GameActor::Lod,uint32_t(2));}
             put(a+ActorCamp,uint32_t(0x1fffff));}
-        put(UA+8*units,U);put(M+Units,int32_t(++units));return U;}
-    uint64_t resourceOf(uint64_t U){uint64_t r=0;read(U+UnitResource,&r,8);return r;}
-    uint64_t actor(uint64_t U,uint32_t k){uint64_t a=0,arr=0;read(U+UnitActors,&arr,8);read(arr+8*k,&a,8);return a;}
+        put(UA+8*units,U);put(M+mod::game::GameActorManager::UnitCount,int32_t(++units));return U;}
+    uint64_t resourceOf(uint64_t U){uint64_t r=0;read(U+mod::game::GameActorUnit::Resource,&r,8);return r;}
+    uint64_t actor(uint64_t U,uint32_t k){uint64_t a=0,arr=0;read(U+mod::game::GameActorUnit::Actors,&arr,8);read(arr+8*k,&a,8);return a;}
 };
 static Census census(World& w,bool locations=true){auto s=w.sampler();return read(s,locations);}
 static std::string all(const std::vector<std::string>& v){std::string o;for(auto& l:v)o+=l;return o;}
@@ -73,8 +73,8 @@ int main(){
         // Gate: lab, game thread, settled world.
         CHECK(!refusal({false,true,true}).empty()&&!refusal({true,false,true}).empty()&&!refusal({true,true,false}).empty()&&refusal({true,true,true}).empty());
         {   // No actor manager, or an absurd unit count: refused, nothing listed.
-            World w;w.put(World::B+ActorSlot,uint64_t(0));auto c=census(w);CHECK(!c.known);CHECK(all(text(c,{})).find("UNITCENSUS refused: no actor manager")!=std::string::npos);
-            World x;x.put(x.M+Units,int32_t(MaxUnits+1));const uint64_t big=x.alloc(8*size_t(MaxUnits+1));x.put(x.M+UnitArray,big);x.zeros.push_back({big,big+8*uint64_t(MaxUnits+1)});
+            World w;w.put(World::B+mod::game::GameActorManager::Slot,uint64_t(0));auto c=census(w);CHECK(!c.known);CHECK(all(text(c,{})).find("UNITCENSUS refused: no actor manager")!=std::string::npos);
+            World x;x.put(x.M+mod::game::GameActorManager::UnitCount,int32_t(MaxUnits+1));const uint64_t big=x.alloc(8*size_t(MaxUnits+1));x.put(x.M+mod::game::GameActorManager::Units,big);x.zeros.push_back({big,big+8*uint64_t(MaxUnits+1)});
             CHECK(!census(x).known);
         }
         World w;
@@ -90,18 +90,18 @@ int main(){
         const uint64_t odd=w.unit(w.vtableFor(w.typeObject(w.alloc(0x48),40,0,"Fake"),false),1,0,0,0,0);(void)odd;
         // A unit with a pool beyond the bound: its actors are not read.
         const uint64_t huge=w.unit(w.vtableFor(World::B+0x4bf05b0),1,0,0,0);
-        {const uint64_t arr=w.alloc(8*size_t(MaxPool+1));w.put(huge+UnitPool,uint32_t(MaxPool+1));w.put(huge+UnitActors,arr);w.zeros.push_back({arr,arr+8*uint64_t(MaxPool+1)});}
+        {const uint64_t arr=w.alloc(8*size_t(MaxPool+1));w.put(huge+mod::game::GameActorUnit::ActorCount,uint32_t(MaxPool+1));w.put(huge+mod::game::GameActorUnit::Actors,arr);w.zeros.push_back({arr,arr+8*uint64_t(MaxPool+1)});}
         // Reinforcement ids: the Demens actor 1 was reinforced.
-        {const uint64_t ids=w.alloc(8);uint32_t id=0;w.read(w.actor(mule,1)+ActorId,&id,4);w.put(ids,id);
+        {const uint64_t ids=w.alloc(8);uint32_t id=0;w.read(w.actor(mule,1)+mod::game::GameActor::Id,&id,4);w.put(ids,id);
             w.put(World::B+ReinforceIds,int32_t(1));w.put(World::B+ReinforceIds+4,int32_t(1));w.put(World::B+ReinforceIds+8,ids);}
         // The MULE resource's body: linked and loaded, with its Location.
         {const uint64_t R=w.resourceOf(mule),h=w.alloc(16),e=w.alloc(0x30),loc=w.alloc(64),data=w.alloc(0x40);w.str(loc,"ds/entities/npc/mule/demens_body");
             w.put(R+ResBody,h);w.put(h,e);w.put(h+8,uint64_t(0x80)<<52);w.put(e,loc);w.put(e+EntryObject,data);for(int i=0;i<16;++i)w.bytes[e+EntryUuid+i]=uint8_t(0x11);}
         // A fight on a territory whose resource is the ghost's.
-        uint64_t T=w.alloc(0x200);{w.put(T+TerritoryResource,w.resourceOf(ghost));w.put(T+TerritoryRadius,230.f);w.put(T+TerritoryCentre,668.0);
-            uint64_t ta=0;w.read(w.C+TerritoryArray,&ta,8);w.put(ta,T);w.put(w.C+Territories,int32_t(1));
-            uint64_t ra=0;w.read(w.C+RecordArray,&ra,8);w.put(ra+RecordId,uint32_t(0xe001));w.put(ra+RecordType,uint8_t(4));w.put(ra+RecordTerritory,T);w.put(ra+RecordPercent,90.f);
-            w.put(w.C+Records,int32_t(1));}
+        uint64_t T=w.alloc(0x200);{w.put(T+mod::game::DSCatcherTerritoryLocator::Resource,w.resourceOf(ghost));w.put(T+mod::game::DSCatcherTerritoryLocator::Radius,230.f);w.put(T+mod::game::DSCatcherTerritoryLocator::Centre,668.0);
+            uint64_t ta=0;w.read(w.C+mod::game::DSCatcherManager::Territories,&ta,8);w.put(ta,T);w.put(w.C+mod::game::DSCatcherManager::TerritoryCount,int32_t(1));
+            uint64_t ra=0;w.read(w.C+mod::game::DSCatcherManager::Records,&ra,8);w.put(ra+mod::game::CatcherRecord::Id,uint32_t(0xe001));w.put(ra+mod::game::CatcherRecord::Type,uint8_t(4));w.put(ra+mod::game::CatcherRecord::Territory,T);w.put(ra+mod::game::CatcherRecord::Percent,90.f);
+            w.put(w.C+mod::game::DSCatcherManager::RecordCount,int32_t(1));}
         // Streaming map: one bucket, two entries; a collection holding [T, the MULE resource] with its Location.
         {const uint64_t SM=w.alloc(0xb0),buckets=w.alloc(BucketSize),list=w.alloc(16),e1=w.alloc(0x30),e2=w.alloc(0x30),coll=w.alloc(0x48),objs=w.alloc(24),loc=w.alloc(80),tmpl=w.alloc(0x50);
             w.put(World::B+StreamSlot,SM);w.put(SM+StreamMap,buckets);w.put(SM+StreamMapSize,uint32_t(1));

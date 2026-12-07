@@ -77,8 +77,7 @@ constexpr uint64_t SceneForced=0x330,SceneStep=0x331,SceneForceUnloadFact=0x370,
 // String at +0x0, target ObjectUUID at +0x10, the object while loaded at +0x20, links at +0x28.
 constexpr uint64_t EntryUuid=0x10,EntryObject=0x20,EntryLinks=0x28;
 // The catcher manager's territories and the streaming strategy's area, as spawners.h and roomexit.h read them.
-constexpr uint64_t CatcherSlot=0x7bee060,TerritoryCount=0x308,TerritoryArray=0x310,TerritoryResource=0x70,TerritoryScene=0x1e0,ResourceBody=0x38;
-constexpr uint64_t TerritoryCentre=0x20,TerritoryRadius=0x80;
+constexpr uint64_t TerritoryRadius=game::DSCatcherTerritoryLocator::Radius;   // also read by the spawn runtime
 // The streaming manager SM = *(image+0x7ae90e0) (vtable 0x3c1dec8): vt[+0x10] 0x1de3f30(SM, ref, {String, u32 hash}*,
 // UUID*) links a reference's handle to the entry of that Location and UUID (made when new); vt[+0x38] 0x1ddf0f0(SM,
 // ref, level) requests (0x1ddf180) or, with level 0, releases (0x1de6240); vt[+0x20] 0x1de6930(SM, ref) unlinks;
@@ -89,7 +88,7 @@ constexpr uint64_t StreamSlot=0x7ae90e0,StreamClass=0x3c1dec8,StreamLinkFn=0x1de
     StreamReleaseFn=0x1de6240,StreamUnlinkFn=0x1de6930,StreamDown=0x99,CollectionClass=0x3ba7b40,CollectionCount=0x38,CollectionArray=0x40;
 // The Location map at SM+0xa0: buckets (0x28 bytes: +0x0 a hash, 0 when empty, +0x18 count / +0x20 array of entries)
 // and their number at SM+0xac (0x1de0440). The file's territory is the class the catcher manager lists (0x2a1cc50).
-constexpr uint64_t StreamMap=0xa0,StreamMapSize=0xac,BucketSize=0x28,BucketCount=0x18,BucketEntries=0x20,TerritoryClass=0x3daf128;
+constexpr uint64_t StreamMap=0xa0,StreamMapSize=0xac,BucketSize=0x28,BucketCount=0x18,BucketEntries=0x20;
 constexpr uint8_t StreamLevel=8;constexpr uint64_t RecordSize=0x400,RecordPosition=0x20,RecordRadius=0x22c;
 constexpr uint64_t AreaSlot=0x7ae90e8,AreaId=0x48,AreaValid=0xa8;
 // Natives: Scene_ExportedSetForcedActivation(scene, ESceneForcedActiveState) and the re-evaluation it jumps to; the two
@@ -98,8 +97,7 @@ constexpr uint64_t ForceFn=0x241dec0,Reevaluate=0x241c790,ActivateLarge=0x33c701
 enum class Verb:uint8_t {Scene,Load,Loaded,Unload};
 struct Command {Verb verb=Verb::Scene;std::optional<Boss> boss;std::optional<Kind> kind;Uuid uuid{};uint32_t mode=0;bool sceneRoute=false,templateRoute=false;uint32_t pool=0;};
 constexpr uint32_t MaxPool=8,PoolCeiling=64;  // arenaload ... pool N: up to Gate::poolLimit (MaxPool unless raised), never above PoolCeiling
-constexpr uint64_t ResourcePool=0x20,ResourceEntities=0x24,ResourceType=0x58,ActorManagerSlot=0x7bbb8c0,Units=0x440,UnitArray=0x448,UnitPool=0x40,UnitResource=0x80,
-    UnitEntitySlots=0x250;   // the catcher unit's entity slots (count; array +0x258, 0x38 each), sized from R+0x24 at its init
+constexpr uint64_t UnitEntitySlots=0x250;   // the catcher unit's entity slots (count; array +0x258, 0x38 each), sized from R+0x24 at its init
 std::optional<Command> parse(const std::string&,const std::string& stamp);
 // The known objects of each arena (live, 2026-11-23): the Scene a kept territory names (T+0x1e0) and the territory.
 Uuid sceneUuid(Boss);Uuid territoryUuid(Boss);uint8_t catcherType(Boss);uint8_t catcherType(Kind);const char* kindName(Kind);

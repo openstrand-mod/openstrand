@@ -12,54 +12,54 @@ std::string hex(uint64_t v){std::ostringstream o;o<<"0x"<<std::hex<<v;return o.s
 uint64_t parameterOf(const discovery::Sampler& s,uint64_t territory){
     if(!territory)return 0;
 #ifdef MUTANT_MULTIBOSS_PARAMETER
-    return pointer(s,territory+TerritoryParameter);
+    return pointer(s,territory+game::DSCatcherTerritoryLocator::Param);
 #else
-    if(uint64_t p=pointer(s,territory+TerritoryParameter))return p;
-    const uint64_t r=pointer(s,territory+TerritoryResource);return r?pointer(s,r+ResourceParameter):0;
+    if(uint64_t p=pointer(s,territory+game::DSCatcherTerritoryLocator::Param))return p;
+    const uint64_t r=pointer(s,territory+game::DSCatcherTerritoryLocator::Resource);return r?pointer(s,r+game::BtUnitResource::Param):0;
 #endif
 }
 const char* typeName(unsigned t){static const char* n[]={"octopus","quad","whale","titan","ghost"};return t<5?n[t]:t==AnyType?"any":"unknown";}
 size_t Census::active() const {return size_t(std::count_if(fights.begin(),fights.end(),[](const Fight& f){return f.active;}));}
 Census read(const discovery::Sampler& s){
-    Census c;c.manager=pointer(s,s.base+CatcherSlot);if(!c.manager)return c;
-    const auto n=value<int32_t>(s,c.manager+Records);const uint64_t array=pointer(s,c.manager+RecordArray);
-    const auto started=value<uint32_t>(s,c.manager+Started),newest=value<uint32_t>(s,c.manager+Newest),running=value<uint32_t>(s,c.manager+Running);
-    const auto first=value<uint64_t>(s,c.manager+FirstParameter);const auto free=value<int32_t>(s,c.manager+FreeSlots),listed=value<int32_t>(s,c.manager+Territories);
+    Census c;c.manager=pointer(s,s.base+game::DSCatcherManager::Slot);if(!c.manager)return c;
+    const auto n=value<int32_t>(s,c.manager+game::DSCatcherManager::RecordCount);const uint64_t array=pointer(s,c.manager+game::DSCatcherManager::Records);
+    const auto started=value<uint32_t>(s,c.manager+Started),newest=value<uint32_t>(s,c.manager+Newest),running=value<uint32_t>(s,c.manager+game::DSCatcherManager::Running);
+    const auto first=value<uint64_t>(s,c.manager+game::DSCatcherManager::FirstParam);const auto free=value<int32_t>(s,c.manager+FreeSlots),listed=value<int32_t>(s,c.manager+game::DSCatcherManager::TerritoryCount);
     if(!n||*n<0||uint32_t(*n)>MaxRecords||(*n&&!array)||!started||!newest||!running||!first||!free||!listed)return c;
-    c.started=*started;c.newest=*newest&NoActor;c.running=*running;c.firstParameter=*first;c.freeSlots=uint32_t(std::max(0,*free));
+    c.started=*started;c.newest=*newest&game::GameActor::NoActor;c.running=*running;c.firstParameter=*first;c.freeSlots=uint32_t(std::max(0,*free));
     c.territories=uint32_t(std::max(0,*listed));
     for(int32_t i=0;i<*n;++i){
-        const uint64_t at=array+RecordSize*uint64_t(i);Fight f;f.record=at;
-        const auto weak=value<uint64_t>(s,at+RecordEntity);const auto id=value<uint32_t>(s,at+RecordId);const auto type=value<uint8_t>(s,at+RecordType);
-        const auto ended=value<uint8_t>(s,at+RecordEnded);const auto territory=value<uint64_t>(s,at+RecordTerritory);const auto slot=value<int32_t>(s,at+RecordSlot);
+        const uint64_t at=array+game::CatcherRecord::Stride*uint64_t(i);Fight f;f.record=at;
+        const auto weak=value<uint64_t>(s,at+game::CatcherRecord::Entity);const auto id=value<uint32_t>(s,at+game::CatcherRecord::Id);const auto type=value<uint8_t>(s,at+game::CatcherRecord::Type);
+        const auto ended=value<uint8_t>(s,at+game::CatcherRecord::Ended);const auto territory=value<uint64_t>(s,at+game::CatcherRecord::Territory);const auto slot=value<int32_t>(s,at+game::CatcherRecord::Slot);
         if(!weak||!id||!type||!ended||!territory||!slot)return c;
-        f.entity=*weak>=0x20?*weak-0x20:0;f.id=*id&NoActor;f.type=*type;f.territory=*territory;f.slot=*slot;f.percent=value<float>(s,at+RecordPercent);
+        f.entity=*weak>=game::WeakPtrRTTITarget::Bias?*weak-game::WeakPtrRTTITarget::Bias:0;f.id=*id&game::GameActor::NoActor;f.type=*type;f.territory=*territory;f.slot=*slot;f.percent=value<float>(s,at+game::CatcherRecord::Percent);
         f.active=*ended==0;f.parameter=parameterOf(s,f.territory);c.fights.push_back(f);
     }
     for(size_t i=0;i<c.fights.size();++i)if(c.fights[i].active&&c.firstParameter&&c.fights[i].parameter==c.firstParameter){c.firstOwner=int32_t(i);break;}
-    const uint64_t M=pointer(s,s.base+ActorSlot);const auto units=M?value<int32_t>(s,M+Units):std::nullopt;const uint64_t ua=M?pointer(s,M+UnitArray):0;
+    const uint64_t M=pointer(s,s.base+game::GameActorManager::Slot);const auto units=M?value<int32_t>(s,M+game::GameActorManager::UnitCount):std::nullopt;const uint64_t ua=M?pointer(s,M+game::GameActorManager::Units):0;
     if(!units||*units<0||uint32_t(*units)>MaxUnits||(*units&&!ua))return c;
     for(int32_t i=0;i<*units;++i){
-        const uint64_t u=pointer(s,ua+8*uint64_t(i));if(!u||pointer(s,u)!=s.base+CatcherUnitClass)continue;
-        Unit x;x.unit=u;x.resource=pointer(s,u+UnitResource);const auto pool=value<uint32_t>(s,u+UnitPool);const uint64_t actors=pointer(s,u+UnitActors);
+        const uint64_t u=pointer(s,ua+8*uint64_t(i));if(!u||pointer(s,u)!=s.base+game::DSCatcherGameActorUnit::Vtable)continue;
+        Unit x;x.unit=u;x.resource=pointer(s,u+game::GameActorUnit::Resource);const auto pool=value<uint32_t>(s,u+game::GameActorUnit::ActorCount);const uint64_t actors=pointer(s,u+game::GameActorUnit::Actors);
 #ifndef MUTANT_MULTIBOSS_ODD_UNIT
         if(!x.resource||!pool||*pool>MaxPool||(*pool&&!actors)){++c.oddUnits;continue;}   // one odd unit: left out, the rest stands
 #else
         if(!x.resource||!pool||*pool>MaxPool||(*pool&&!actors))return c;
 #endif
-        x.pool=*pool;x.type=value<uint8_t>(s,x.resource+ResourceType).value_or(255);x.resourcePool=value<uint32_t>(s,x.resource+ResourcePool).value_or(0);
-        for(uint32_t k=0;k<x.pool;++k){const uint64_t a=pointer(s,actors+8*uint64_t(k));if(a&&value<uint8_t>(s,a+ActorLive).value_or(0))++x.live;}
-        x.resourceEntities=value<uint32_t>(s,x.resource+ResourceEntities).value_or(0);
+        x.pool=*pool;x.type=value<uint8_t>(s,x.resource+game::BtUnitResource::CatcherType).value_or(255);x.resourcePool=value<uint32_t>(s,x.resource+game::BtUnitResource::Pool).value_or(0);
+        for(uint32_t k=0;k<x.pool;++k){const uint64_t a=pointer(s,actors+8*uint64_t(k));if(a&&value<uint8_t>(s,a+game::GameActor::Live).value_or(0))++x.live;}
+        x.resourceEntities=value<uint32_t>(s,x.resource+game::BtUnitResource::Entities).value_or(0);
         const auto slots=value<int32_t>(s,u+UnitSlots);const uint64_t sa=pointer(s,u+UnitSlotArray);
         if(slots&&*slots>=0&&uint32_t(*slots)<=MaxPool&&(!*slots||sa)){bool all=true;uint32_t used=0;
             for(int32_t k=0;k<*slots&&all;++k){const auto st=value<uint8_t>(s,sa+SlotSize*uint64_t(k)+SlotState);if(!st)all=false;else if(*st)++used;}
             if(all){x.slots=*slots;x.slotsUsed=used;}}
         c.units.push_back(x);
     }
-    if(const uint64_t weak=pointer(s,s.base+TitanPathSlot);weak>TitanPathWeak){
+    if(const uint64_t weak=pointer(s,s.base+game::DSCatcherTitanPath::Slot);weak>TitanPathWeak){
         TitanPath& p=c.titanPath;p.path=weak-TitanPathWeak;
         const auto n=value<int32_t>(s,p.path+TitanPathNodes);const uint64_t na=pointer(s,p.path+TitanPathNodeArray);
-        if(pointer(s,p.path)==s.base+TitanPathClass&&n&&*n>0&&uint32_t(*n)<=MaxPathNodes&&na){
+        if(pointer(s,p.path)==s.base+game::DSCatcherTitanPath::Vtable&&n&&*n>0&&uint32_t(*n)<=MaxPathNodes&&na){
             const uint64_t a=pointer(s,na),b=pointer(s,na+8*uint64_t(*n-1));
             p.known=a&&b&&s.read(a+NodePlace,p.first.data(),24)&&s.read(b+NodePlace,p.last.data(),24);p.nodes=uint32_t(*n);
             for(int32_t i=0;p.known&&i<*n;++i){Place at{};const uint64_t node=pointer(s,na+8*uint64_t(i));
@@ -69,18 +69,18 @@ Census read(const discovery::Sampler& s){
 }
 TitanMind titanMind(const discovery::Sampler& s,uint64_t entity){
     TitanMind m;m.entity=entity;
-    const auto n=value<int32_t>(s,entity+EntityComponents);const uint64_t list=pointer(s,entity+EntityComponentArray);
+    const auto n=value<int32_t>(s,entity+game::Entity::ComponentCount);const uint64_t list=pointer(s,entity+game::Entity::Components);
     if(!n||*n<0||uint32_t(*n)>MaxComponents||(*n&&!list))return m;
     for(int32_t i=0;i<*n;++i){const uint64_t c=pointer(s,list+8*uint64_t(i));
-        if(!c||pointer(s,c)!=s.base+TitanComponentClass)continue;
+        if(!c||pointer(s,c)!=s.base+game::DSCatcherTitanComponent::Vtable)continue;
 #ifndef MUTANT_MULTIBOSS_MIND_OWNER
-        if(pointer(s,c+ComponentEntity)!=entity)continue;
+        if(pointer(s,c+game::EntityComponent::Owner)!=entity)continue;
 #endif
         if(m.component){m.component=0;return m;}   // two: not this one's to name
         m.component=c;}
     if(!m.component)return m;
     const auto d=value<float>(s,m.component+TitanTargetDistance);const auto f=value<uint32_t>(s,m.component+TitanFlags);
-    if(!s.read(entity+EntityPlace,m.place.data(),24)||!s.read(m.component+TitanTarget,m.target.data(),24)||!d||!f)return m;
+    if(!s.read(entity+game::Entity::Position,m.place.data(),24)||!s.read(m.component+TitanTarget,m.target.data(),24)||!d||!f)return m;
     m.distance=*d;m.flags=*f;m.known=true;
     if((m.parameter=pointer(s,m.component+TitanParameterSlot))){m.startMove=value<float>(s,m.parameter+StartMoveDistance);m.endMove=value<float>(s,m.parameter+EndMoveDistance);}
     const uint64_t v=m.component+TitanVariables,indices=pointer(s,v+VariableIndices),graph=pointer(s,v+VariableGraph),values=graph?pointer(s,graph+GraphValues):0;
@@ -88,7 +88,7 @@ TitanMind titanMind(const discovery::Sampler& s,uint64_t entity){
         if(const auto b=value<uint8_t>(s,values+ValueSize*uint64_t(*k)+ValueAt))m.moving=*b!=0;
     const auto h=moveHelper(s,entity);m.helper=h.helper;m.helperPath=h.path;m.helperWhy=h.why;
     if(m.helper&&m.helperPath){
-        const uint64_t weak=pointer(s,s.base+TitanPathSlot);m.own=m.helperPath!=(weak>TitanPathWeak?weak-TitanPathWeak:0);
+        const uint64_t weak=pointer(s,s.base+game::DSCatcherTitanPath::Slot);m.own=m.helperPath!=(weak>TitanPathWeak?weak-TitanPathWeak:0);
         m.helperPlaces=routePlaces(s,m.helperPath);}
     return m;
 }
@@ -103,10 +103,10 @@ std::vector<Place> routePlaces(const discovery::Sampler& s,uint64_t path){
 }
 // The entity's component of the type, or of a type derived from it, as 0x22b2a60 finds it (0 none; why says why).
 uint64_t componentOfType(const discovery::Sampler& s,uint64_t entity,uint64_t type,std::string& why){
-    const auto id=value<uint16_t>(s,s.base+type+TypeId);const auto range=value<uint16_t>(s,s.base+type+TypeRange);
+    const auto id=value<uint16_t>(s,s.base+type+game::RTTI::TypeId);const auto range=value<uint16_t>(s,s.base+type+game::RTTI::TypeRange);
     if(!id||!range||*id==0xffff){why="the type's id at image+"+hex(type)+" is not given yet";return 0;}
-    const auto n=value<int32_t>(s,entity+EntityComponentIdCount);const uint64_t ids=pointer(s,entity+EntityComponentIds),list=pointer(s,entity+EntityComponentArray);
-    const auto listed=value<int32_t>(s,entity+EntityComponents);
+    const auto n=value<int32_t>(s,entity+EntityComponentIdCount);const uint64_t ids=pointer(s,entity+EntityComponentIds),list=pointer(s,entity+game::Entity::Components);
+    const auto listed=value<int32_t>(s,entity+game::Entity::ComponentCount);
     if(!n||*n<0||uint32_t(*n)>MaxComponents||(*n&&(!ids||!list))||!listed||*listed<*n){why="the entity's component ids are not readable";return 0;}
     for(int32_t i=0;i<*n;++i){const auto at=value<uint16_t>(s,ids+2*uint64_t(i));if(!at){why="the entity's component ids are not readable";return 0;}
 #ifndef MUTANT_MULTIBOSS_HELPER_TYPE
@@ -115,12 +115,12 @@ uint64_t componentOfType(const discovery::Sampler& s,uint64_t entity,uint64_t ty
         if(*at!=*id)continue;
 #endif
         const uint64_t c=pointer(s,list+8*uint64_t(i));
-        if(!c||pointer(s,c+ComponentEntity)!=entity){why="the matching component does not name the entity";return 0;}
+        if(!c||pointer(s,c+game::EntityComponent::Owner)!=entity){why="the matching component does not name the entity";return 0;}
         return c;}
     why="no component of type id "+std::to_string(*id)+" (+"+std::to_string(*range)+")";return 0;
 }
 std::string componentVtables(const discovery::Sampler& s,uint64_t entity){
-    const auto n=value<int32_t>(s,entity+EntityComponents);const uint64_t list=pointer(s,entity+EntityComponentArray);
+    const auto n=value<int32_t>(s,entity+game::Entity::ComponentCount);const uint64_t list=pointer(s,entity+game::Entity::Components);
     if(!n||*n<0||uint32_t(*n)>MaxComponents||(*n&&!list))return "unreadable";
     std::ostringstream o;
     for(int32_t i=0;i<*n;++i){const uint64_t c=pointer(s,list+8*uint64_t(i)),v=c?pointer(s,c):0;
@@ -133,7 +133,7 @@ MoveHelper moveHelper(const discovery::Sampler& s,uint64_t entity){
     const uint64_t c=componentOfType(s,entity,AIIndividualType,why);
     if(!c){h.why="no AIIndividualComponent (type 0x4e096b0 or derived): "+why+"; components "+componentVtables(s,entity);return h;}
     uint64_t found=0;
-    const uint64_t host=pointer(s,c+IndividualHost),agent=host?pointer(s,host+HostAgent):0;
+    const uint64_t host=pointer(s,c+game::AIIndividualComponent::Ai),agent=host?pointer(s,host+HostAgent):0;
     if(!agent||pointer(s,agent)!=s.base+AgentClass){h.why="the AI component "+hex(c)+" has no agent (vtable 0x3dc37f8) at +0x50 -> +0x3c50";return h;}
     const auto count=value<int32_t>(s,agent+AgentHelpers);const uint64_t array=pointer(s,agent+AgentHelperArray);
     if(!count||*count<0||uint32_t(*count)>MaxHelpers||(*count&&!array)){h.why="the agent "+hex(agent)+"'s helpers are not readable";return h;}

@@ -39,6 +39,7 @@
 // along the titan path from the titan's nearest path point towards the porter's (0x2aac560), starts only while the
 // porter is farther than the start distance and his nearest path point is more than 15 m from the titan, and stops
 // within the end distance of the porter or 15 m of that point.
+#include "bt_layout.h"
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -46,20 +47,29 @@
 #include <string>
 #include <vector>
 namespace mod::multiboss {
-constexpr uint64_t CatcherSlot=0x7bee060,ActorSlot=0x7bbb8c0,CatcherUnitClass=0x3daf530;
-constexpr uint64_t Records=0x88,RecordArray=0x90,Started=0x98,Newest=0x9c,Running=0xa0,FirstParameter=0xc0,
-    Slots=0xd0,FreeSlots=0xd8,FreeSlotArray=0xe0,Territories=0x308,TerritoryArray=0x310;
-constexpr uint64_t RecordSize=0x110,RecordEntity=0x0,RecordId=0x20,RecordType=0x28,RecordTerritory=0x30,RecordEnded=0xf0,
-    RecordPercent=0xf4,RecordSlot=0x104;
-constexpr uint64_t TerritoryResource=0x70,TerritoryParameter=0x88,ResourcePool=0x20,ResourceType=0x58,ResourceParameter=0x60;
-constexpr uint64_t Units=0x440,UnitArray=0x448,UnitFirst=0x30,UnitPool=0x40,UnitActors=0x48,UnitResource=0x80,ActorLive=0x20;
-constexpr uint64_t ResourceEntities=0x24,UnitSlots=0x250,UnitSlotArray=0x258,SlotSize=0x38,SlotState=0x30;
-constexpr uint64_t TitanPathSlot=0x7befe48,TitanPathWeak=0x90,TitanPathClass=0x3db4d88,TitanPathNodes=0x70,TitanPathNodeArray=0x78,NodePlace=0x20;
+// The game's names, kept here for the code of other modules that still reads them as multiboss:: (spawners, bossapi,
+// runtime.h and their tests); defined from the layout headers.
+constexpr uint64_t CatcherSlot=game::DSCatcherManager::Slot,ActorSlot=game::GameActorManager::Slot,
+    CatcherUnitClass=game::DSCatcherGameActorUnit::Vtable;
+constexpr uint64_t Records=game::DSCatcherManager::RecordCount,RecordArray=game::DSCatcherManager::Records,Running=game::DSCatcherManager::Running;
+constexpr uint64_t RecordSize=game::CatcherRecord::Stride,RecordEntity=game::CatcherRecord::Entity,RecordId=game::CatcherRecord::Id,
+    RecordType=game::CatcherRecord::Type,RecordTerritory=game::CatcherRecord::Territory,RecordEnded=game::CatcherRecord::Ended,
+    RecordPercent=game::CatcherRecord::Percent,RecordSlot=game::CatcherRecord::Slot;
+constexpr uint64_t Units=game::GameActorManager::UnitCount,UnitArray=game::GameActorManager::Units,UnitPool=game::GameActorUnit::ActorCount,
+    UnitActors=game::GameActorUnit::Actors,UnitResource=game::GameActorUnit::Resource,ActorLive=game::GameActor::Live,
+    ResourceType=game::BtUnitResource::CatcherType;
+constexpr uint64_t TitanComponentClass=game::DSCatcherTitanComponent::Vtable,EntityComponents=game::Entity::ComponentCount,
+    EntityComponentArray=game::Entity::Components,ComponentEntity=game::EntityComponent::Owner,EntityPlace=game::Entity::Position,
+    TypeId=game::RTTI::TypeId,TypeRange=game::RTTI::TypeRange,IndividualHost=game::AIIndividualComponent::Ai;
+constexpr uint32_t NoActor=game::GameActor::NoActor;
+constexpr uint64_t Started=0x98,Newest=0x9c,Slots=0xd0,FreeSlots=0xd8,FreeSlotArray=0xe0;
+constexpr uint64_t UnitSlots=0x250,UnitSlotArray=0x258,SlotSize=0x38,SlotState=0x30;
+constexpr uint64_t TitanPathWeak=0x90,TitanPathNodes=0x70,TitanPathNodeArray=0x78,NodePlace=0x20;
 constexpr uint32_t MaxPathNodes=256;
-constexpr uint32_t EffectSlots=4,MaxRecords=256,MaxUnits=256,MaxPool=64,MaxTerritories=512,NoActor=0x1fffff;
+constexpr uint32_t EffectSlots=4,MaxRecords=256,MaxUnits=256,MaxPool=64,MaxTerritories=512;
 enum Type:uint8_t {Octopus=0,Quad=1,Whale=2,Titan=3,Ghost=4,AnyType=8};
 const char* typeName(unsigned);
-struct Fight { uint64_t record=0,entity=0,territory=0,parameter=0; uint32_t id=NoActor; unsigned type=255; bool active=false;
+struct Fight { uint64_t record=0,entity=0,territory=0,parameter=0; uint32_t id=game::GameActor::NoActor; unsigned type=255; bool active=false;
     int32_t slot=-1; std::optional<float> percent; };
 struct Unit { uint64_t unit=0,resource=0; unsigned type=255; uint32_t pool=0,live=0,resourcePool=0;
     int32_t slots=-1;uint32_t slotsUsed=0,resourceEntities=0; };   // entity slots (unit+0x250; -1 unreadable), those not free, R+0x24
@@ -67,8 +77,7 @@ struct Unit { uint64_t unit=0,resource=0; unsigned type=255; uint32_t pool=0,liv
 struct TitanPath { uint64_t path=0; uint32_t nodes=0; std::array<double,3> first{},last{}; bool known=false;
     std::vector<std::array<double,3>> places; };   // every node's place when known
 using Place=std::array<double,3>;
-constexpr uint64_t TitanComponentClass=0x3dae7a0,EntityComponents=0x90,EntityComponentArray=0x98,ComponentEntity=0x48,EntityPlace=0xc8,
-    TitanTarget=0xe0,TitanFlags=0x214,TitanTargetDistance=0x22c,TitanVariables=0x250,TitanParameterSlot=0xdb8,
+constexpr uint64_t TitanTarget=0xe0,TitanFlags=0x214,TitanTargetDistance=0x22c,TitanVariables=0x250,TitanParameterSlot=0xdb8,
     VariableIndices=0x8,VariableGraph=0x40,GraphValues=0x58,ValueSize=0x30,ValueAt=0x20,
     StartMoveDistance=0x40,EndMoveDistance=0x44,NoMovePumpTarLevel=0x48;
 constexpr uint32_t TitanNoMove=1u<<3,MaxComponents=512,MaxVariable=4096;
@@ -84,8 +93,8 @@ constexpr double TitanNearPath=15,TitanSteerAhead=30;   // 225 at 0x3d84d20 (squ
 // the entity (the move action reads its place +0xc8 and rotation +0xe0), +0x80 its own weak reference to a titan path
 // (target = path+0x90; copied from the global slot by its init 0x2a0e010; the move action's start 0x2a47850 and update
 // 0x2a4ad40 read only this one), +0x98 the place it follows (component+0xe0, set by the notify 0x3dee0fdc).
-constexpr uint64_t AIIndividualType=0x4e096b0,TypeId=0x0,TypeRange=0x2,EntityComponentIdCount=0xa0,EntityComponentIds=0xa8,
-    AIIndividualClass=0x3dc9c10,IndividualHost=0x50,HostAgent=0x3c50,AgentClass=0x3dc37f8,AgentHelpers=0x18,AgentHelperArray=0x20,
+constexpr uint64_t AIIndividualType=0x4e096b0,EntityComponentIdCount=0xa0,EntityComponentIds=0xa8,
+    HostAgent=0x3c50,AgentClass=0x3dc37f8,AgentHelpers=0x18,AgentHelperArray=0x20,
     MoveHelperClass=0x3db1c50,HelperEntity=0x8,HelperPath=0x80,HelperFollows=0x98;
 constexpr uint32_t MaxHelpers=64;
 // The entity's titan move helper and the route its path reference names (path 0: none); helper 0 with why when none
@@ -112,7 +121,7 @@ Place along(const std::vector<Place>& path,double from,double to,double metres);
 std::string titanVerdict(const TitanMind&,const TitanPath&);
 struct Census {
     bool known=false;                 // the manager and every record were readable
-    uint64_t manager=0; uint32_t started=0,newest=NoActor,running=0; uint64_t firstParameter=0;
+    uint64_t manager=0; uint32_t started=0,newest=game::GameActor::NoActor,running=0; uint64_t firstParameter=0;
     int32_t firstOwner=-1;            // the active fight whose territory names C+0xc0; -1: none does (stale or 0)
     uint32_t freeSlots=0; std::vector<Fight> fights; std::vector<Unit> units; uint32_t territories=0; TitanPath titanPath;
     std::vector<TitanMind> titans;    // each active titan fight's controller (its entity known)

@@ -29,12 +29,12 @@ uint64_t typeOf(const discovery::Sampler& s,uint64_t vtable){
     int32_t d=0;for(int i=0;i<4;++i)d|=int32_t(uint32_t(b[3+i])<<(8*i));
     return fn+7+uint64_t(int64_t(d));
 }
-std::string typeName(const discovery::Sampler& s,uint64_t type){return type?cstr(s,pointer(s,type+TypeName),96):std::string();}
+std::string typeName(const discovery::Sampler& s,uint64_t type){return type?cstr(s,pointer(s,type+game::RTTI::TypeName),96):std::string();}
 // The game's test of a derived type: its id lies in the base's range (0x22b2a60). Before the ids are given (0xffff),
 // only the base's own type object matches.
 bool derives(const discovery::Sampler& s,uint64_t type,uint64_t base){
     if(!type||!base)return false;
-    const auto id=value<uint16_t>(s,type+TypeId),bid=value<uint16_t>(s,base+TypeId),br=value<uint16_t>(s,base+TypeRange);
+    const auto id=value<uint16_t>(s,type+game::RTTI::TypeId),bid=value<uint16_t>(s,base+game::RTTI::TypeId),br=value<uint16_t>(s,base+game::RTTI::TypeRange);
     if(!id||!bid||!br)return false;
     if(*bid==0xffff||*id==0xffff)return type==base;
 #ifndef MUTANT_UNITCENSUS_RANGE
@@ -47,7 +47,7 @@ Family familyOf(const discovery::Sampler& s,uint64_t type){
     Family best=Family::Unknown;uint32_t narrow=0x10000;
     for(const auto& f:families()){const uint64_t b=s.base+f.type;
         if(!derives(s,type,b))continue;
-        const uint32_t r=value<uint16_t>(s,b+TypeRange).value_or(0xffff);
+        const uint32_t r=value<uint16_t>(s,b+game::RTTI::TypeRange).value_or(0xffff);
         if(r<narrow){narrow=r;best=f.family;}}
     return best;
 }
@@ -125,10 +125,10 @@ void files(const discovery::Sampler& s,Census& c,Wanted& w){
 }
 void readUnit(const discovery::Sampler& s,Unit& u,const std::vector<uint32_t>& reinforced){
     u.vtable=pointer(s,u.address);u.type=u.vtable?typeOf(s,u.vtable):0;u.className=typeName(s,u.type);
-    if(u.type)u.typeId=value<uint16_t>(s,u.type+TypeId);
-    u.family=familyOf(s,u.type);u.actorUnit=derives(s,u.type,s.base+GameActorUnitType);
-    u.first=value<uint32_t>(s,u.address+UnitFirst);u.pool=value<uint32_t>(s,u.address+UnitPool);u.extra=value<uint32_t>(s,u.address+UnitExtra);
-    u.resource=pointer(s,u.address+UnitResource);
+    if(u.type)u.typeId=value<uint16_t>(s,u.type+game::RTTI::TypeId);
+    u.family=familyOf(s,u.type);u.actorUnit=derives(s,u.type,s.base+game::GameActorUnit::Descriptor);
+    u.first=value<uint32_t>(s,u.address+game::GameActorUnit::FirstId);u.pool=value<uint32_t>(s,u.address+game::GameActorUnit::ActorCount);u.extra=value<uint32_t>(s,u.address+UnitExtra);
+    u.resource=pointer(s,u.address+game::GameActorUnit::Resource);
     if(u.resource){
         u.resourceVtable=pointer(s,u.resource);u.resourceClass=typeName(s,u.resourceVtable?typeOf(s,u.resourceVtable):0);
         s.read(u.resource+ResUuid,u.originalUuid.data(),16);s.read(u.resource+ResObjectUuid,u.objectUuid.data(),16);
@@ -141,7 +141,7 @@ void readUnit(const discovery::Sampler& s,Unit& u,const std::vector<uint32_t>& r
             u.rReinforce=value<int32_t>(s,u.resource+ResReinforceMax);u.variation=pointer(s,u.resource+ResVariation);
         }else if(u.family==Family::Catcher)u.parameter=pointer(s,u.resource+ResConfig);
     }
-    const uint64_t actors=pointer(s,u.address+UnitActors);
+    const uint64_t actors=pointer(s,u.address+game::GameActorUnit::Actors);
 #ifndef MUTANT_UNITCENSUS_POOLCAP
     if(!u.pool||*u.pool>MaxPool||(*u.pool&&!actors))return;
 #else
@@ -150,9 +150,9 @@ void readUnit(const discovery::Sampler& s,Unit& u,const std::vector<uint32_t>& r
     std::vector<uint64_t> list(*u.pool);if(*u.pool&&!s.readOnce(actors,list.data(),8*list.size()))return;
     u.actorsKnown=true;std::vector<uint32_t> camps;
     for(uint64_t a:list){if(!a)continue;
-        const auto live=value<uint8_t>(s,a+ActorLive);if(!live||!*live)continue;
-        ++u.live;if(value<uint32_t>(s,a+ActorLod)==std::optional<uint32_t>(2))++u.realized;
-        const auto id=value<uint32_t>(s,a+ActorId);
+        const auto live=value<uint8_t>(s,a+game::GameActor::Live);if(!live||!*live)continue;
+        ++u.live;if(value<uint32_t>(s,a+game::GameActor::Lod)==std::optional<uint32_t>(2))++u.realized;
+        const auto id=value<uint32_t>(s,a+game::GameActor::Id);
         if(id&&std::find(reinforced.begin(),reinforced.end(),*id&0x1fffff)!=reinforced.end())++u.reinforced;
         if(u.family==Family::Mule){const auto camp=value<uint32_t>(s,a+ActorCamp);
             if(camp&&(*camp&0x1fffff)!=0x1fffff&&*camp&&std::find(camps.begin(),camps.end(),*camp)==camps.end())camps.push_back(*camp);}
@@ -186,13 +186,13 @@ const Unit* firstOf(const Census& c,Family f,int type=-1){
 }
 const std::vector<FamilyType>& families(){
     static const std::vector<FamilyType> all={
-        {Family::Catcher,"catcher",0x4c00950},{Family::Jellyfish,"jellyfish",0x4bfa4e0},{Family::Gazer,"gazer",0x4bf05b0},
-        {Family::Mule,"mule",0x4c0d9b0},{Family::MuleCamp,"mulecamp",0x4c169d0},{Family::Higgs,"higgs",0x4cac3d0},
-        {Family::Cliff,"cliff",0x4cae750},{Family::Amelie,"amelie",0x4cc05e0},{Family::Airplane,"airplane",0x4c762f0},
-        {Family::FixedGun,"fixedgun",0x4da9110},{Family::ShellLauncher,"shelllauncher",0x4c721f0},{Family::DeliveryBot,"deliverybot",0x4c1b9a0},
-        {Family::DeliveryPoint,"deliverypoint",0x4c39290},{Family::Baggage,"baggage",0x4c36f50},{Family::Cart,"cart",0x4bab950},
-        {Family::Truck,"truck",0x4ca6f70},{Family::Motorbike,"motorbike",0x4ca6790},{Family::SpeedCar,"speedcar",0x4ca7840},
-        {Family::Player,"player",0x4bc6c40}};
+        {Family::Catcher,"catcher",FamilyDescriptor::Catcher},{Family::Jellyfish,"jellyfish",FamilyDescriptor::Jellyfish},{Family::Gazer,"gazer",FamilyDescriptor::Gazer},
+        {Family::Mule,"mule",FamilyDescriptor::Mule},{Family::MuleCamp,"mulecamp",FamilyDescriptor::MuleCamp},{Family::Higgs,"higgs",FamilyDescriptor::Higgs},
+        {Family::Cliff,"cliff",FamilyDescriptor::Cliff},{Family::Amelie,"amelie",FamilyDescriptor::Amelie},{Family::Airplane,"airplane",FamilyDescriptor::Airplane},
+        {Family::FixedGun,"fixedgun",FamilyDescriptor::FixedGun},{Family::ShellLauncher,"shelllauncher",FamilyDescriptor::ShellLauncher},{Family::DeliveryBot,"deliverybot",FamilyDescriptor::DeliveryBot},
+        {Family::DeliveryPoint,"deliverypoint",FamilyDescriptor::DeliveryPoint},{Family::Baggage,"baggage",FamilyDescriptor::Baggage},{Family::Cart,"cart",FamilyDescriptor::Cart},
+        {Family::Truck,"truck",FamilyDescriptor::Truck},{Family::Motorbike,"motorbike",FamilyDescriptor::Motorbike},{Family::SpeedCar,"speedcar",FamilyDescriptor::SpeedCar},
+        {Family::Player,"player",FamilyDescriptor::Player}};
     return all;
 }
 const char* familyName(Family f){for(const auto& x:families())if(x.family==f)return x.name;return "unknown";}
@@ -239,9 +239,9 @@ std::string refusal(const Gate& g){
     return {};
 }
 Census read(const discovery::Sampler& s,bool locations){
-    const auto started=std::chrono::steady_clock::now();Census c;const uint64_t M=pointer(s,s.base+ActorSlot);
+    const auto started=std::chrono::steady_clock::now();Census c;const uint64_t M=pointer(s,s.base+game::GameActorManager::Slot);
     if(!M){c.why="no actor manager";return c;}
-    const auto n=value<int32_t>(s,M+Units);const uint64_t array=pointer(s,M+UnitArray);
+    const auto n=value<int32_t>(s,M+game::GameActorManager::UnitCount);const uint64_t array=pointer(s,M+game::GameActorManager::Units);
 #ifndef MUTANT_UNITCENSUS_UNITCAP
     if(!n||*n<0||uint32_t(*n)>MaxUnits||(*n&&!array)){c.why="actor manager's unit list unreadable";return c;}
 #else
@@ -258,31 +258,31 @@ Census read(const discovery::Sampler& s,bool locations){
         for(auto& id:reinforced)id&=0x1fffff;}
     for(uint64_t a:units){Unit u;u.address=a;if(a)readUnit(s,u,reinforced);c.units.push_back(u);}
     // Catcher manager.
-    c.catcher=pointer(s,s.base+CatcherSlot);
+    c.catcher=pointer(s,s.base+game::DSCatcherManager::Slot);
     if(c.catcher){
-        const auto nr=value<int32_t>(s,c.catcher+Records);const uint64_t recs=pointer(s,c.catcher+RecordArray);
-        const auto nt=value<int32_t>(s,c.catcher+Territories);const uint64_t terr=pointer(s,c.catcher+TerritoryArray);
+        const auto nr=value<int32_t>(s,c.catcher+game::DSCatcherManager::RecordCount);const uint64_t recs=pointer(s,c.catcher+game::DSCatcherManager::Records);
+        const auto nt=value<int32_t>(s,c.catcher+game::DSCatcherManager::TerritoryCount);const uint64_t terr=pointer(s,c.catcher+game::DSCatcherManager::Territories);
         if(nr&&*nr>=0&&*nr<=int32_t(MaxRecords)&&(!*nr||recs)&&nt&&*nt>=0&&*nt<=int32_t(MaxTerritories)&&(!*nt||terr)){
-            c.catcherKnown=true;c.firstParameter=pointer(s,c.catcher+FirstParameter);
-            c.running=value<uint32_t>(s,c.catcher+Running).value_or(0);c.cleared=value<int32_t>(s,c.catcher+Cleared).value_or(-1);
-            for(int32_t i=0;i<*nr;++i){Record r;r.address=recs+uint64_t(i)*RecordSize;r.entity=pointer(s,r.address+RecordEntity);
-                r.id=value<uint32_t>(s,r.address+RecordId).value_or(0);r.type=value<uint8_t>(s,r.address+RecordType).value_or(255);
-                r.territory=pointer(s,r.address+RecordTerritory);r.active=value<uint8_t>(s,r.address+RecordEnded)==std::optional<uint8_t>(0);
-                r.percent=value<float>(s,r.address+RecordPercent).value_or(NAN);r.slot=value<int32_t>(s,r.address+RecordSlot).value_or(-1);
+            c.catcherKnown=true;c.firstParameter=pointer(s,c.catcher+game::DSCatcherManager::FirstParam);
+            c.running=value<uint32_t>(s,c.catcher+game::DSCatcherManager::Running).value_or(0);c.cleared=value<int32_t>(s,c.catcher+game::DSCatcherManager::ClearedCount).value_or(-1);
+            for(int32_t i=0;i<*nr;++i){Record r;r.address=recs+uint64_t(i)*game::CatcherRecord::Stride;r.entity=pointer(s,r.address+game::CatcherRecord::Entity);
+                r.id=value<uint32_t>(s,r.address+game::CatcherRecord::Id).value_or(0);r.type=value<uint8_t>(s,r.address+game::CatcherRecord::Type).value_or(255);
+                r.territory=pointer(s,r.address+game::CatcherRecord::Territory);r.active=value<uint8_t>(s,r.address+game::CatcherRecord::Ended)==std::optional<uint8_t>(0);
+                r.percent=value<float>(s,r.address+game::CatcherRecord::Percent).value_or(NAN);r.slot=value<int32_t>(s,r.address+game::CatcherRecord::Slot).value_or(-1);
                 c.records.push_back(r);}
             for(int32_t i=0;i<*nt;++i){Territory t;t.address=pointer(s,terr+8*uint64_t(i));if(!t.address){c.territories.push_back(t);continue;}
-                s.read(t.address+TerritoryUuid,t.uuid.data(),16);s.read(t.address+TerritoryCentre,t.centre.data(),24);
-                t.radius=value<float>(s,t.address+TerritoryRadius).value_or(NAN);t.resource=pointer(s,t.address+TerritoryResource);
-                t.scene=pointer(s,t.address+TerritoryScene);if(t.resource)t.type=value<uint8_t>(s,t.resource+ResType);
+                s.read(t.address+game::DSCatcherTerritoryLocator::UUID,t.uuid.data(),16);s.read(t.address+game::DSCatcherTerritoryLocator::Centre,t.centre.data(),24);
+                t.radius=value<float>(s,t.address+game::DSCatcherTerritoryLocator::Radius).value_or(NAN);t.resource=pointer(s,t.address+game::DSCatcherTerritoryLocator::Resource);
+                t.scene=pointer(s,t.address+game::DSCatcherTerritoryLocator::Scene);if(t.resource)t.type=value<uint8_t>(s,t.resource+ResType);
                 for(auto& u:c.units)if(u.resource&&u.resource==t.resource)++u.territories;
                 c.territories.push_back(t);}
         }
     }
-    c.gazer=pointer(s,s.base+GazerSlot);
-    if(c.gazer){c.timefall=value<uint8_t>(s,c.gazer+GazerTimefall);c.btAreas=value<int32_t>(s,c.gazer+GazerAreas);c.btActive=value<int32_t>(s,c.gazer+GazerActive);}
-    c.mule=pointer(s,s.base+MuleSlot);if(c.mule)c.camps=value<int32_t>(s,c.mule+MuleCamps);
-    c.hunter=pointer(s,s.base+HunterSlot);if(c.hunter)c.hunterCrowd=value<uint32_t>(s,c.hunter+HunterCrowd);
-    c.jellyfish=pointer(s,s.base+JellyfishSlot);
+    c.gazer=pointer(s,s.base+game::GazerManager::Slot);
+    if(c.gazer){c.timefall=value<uint8_t>(s,c.gazer+game::GazerManager::Timefall);c.btAreas=value<int32_t>(s,c.gazer+game::GazerManager::AreaCount);c.btActive=value<int32_t>(s,c.gazer+game::GazerManager::Active);}
+    c.mule=pointer(s,s.base+game::MuleManager::Slot);if(c.mule)c.camps=value<int32_t>(s,c.mule+MuleCamps);
+    c.hunter=pointer(s,s.base+game::HunterManager::Slot);if(c.hunter)c.hunterCrowd=value<uint32_t>(s,c.hunter+game::HunterManager::CrowdWeak);
+    c.jellyfish=pointer(s,s.base+game::DSCatcherJellyfishManager::Slot);
     if(locations){
         c.locations=true;Wanted w;Uuid none{};
         for(const auto& u:c.units)if(u.resource){w.byAddress[u.resource];
