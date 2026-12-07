@@ -1,6 +1,7 @@
 #include "runtime.h"
 #include "../common/utf8.h"
 #include "../common/random.h"
+#include "../common/hash.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -11,7 +12,7 @@ const diag::Host* diagnosticHost=nullptr;
 std::string error;
 std::mutex lifecycle;
 void checksum(uint8_t* b,size_t n) {
-    uint32_t h=2166136261u;for(size_t i=0;i<n;++i) {h^=i>=120&&i<124?0:b[i];h*=16777619u;}
+    const uint32_t h=common::fnv1a32Masked(b,n,120,4);
     for(unsigned i=0;i<4;++i)b[120+i]=uint8_t(h>>(8*i));
 }
 void checksum(ds::Bytes& b) {checksum(b.data(),b.size());}

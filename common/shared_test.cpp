@@ -122,6 +122,9 @@ int main(){
         uint64_t seeded=1469598103934665603ull^0x5199ull;for(unsigned char c:std::string("p1")){seeded^=c;seeded*=1099511628211ull;}
         CHECK(common::fnv1a64Seeded("p1",0x5199)==seeded&&common::key52("p1",0x5199)==int64_t(seeded&((uint64_t(1)<<52)-1)));
         CHECK(common::key52("x")==int64_t(common::fnv1a64("x",common::Fnv64ShortBasis)&((uint64_t(1)<<52)-1))&&common::key52("x")<(int64_t(1)<<52));
+        {uint8_t p[130];for(size_t i=0;i<130;++i)p[i]=uint8_t(i*7+1);uint32_t h=2166136261u;
+         for(size_t i=0;i<130;++i){h^=(i>=120&&i<124)?0:p[i];h*=16777619u;}
+         CHECK(common::fnv1a32Masked(p,130,120,4)==h);p[121]^=0xff;CHECK(common::fnv1a32Masked(p,130,120,4)==h);}
         CHECK(std::strlen(common::Digits62)==62&&common::Digits62[10]=='A'&&common::Digits62[36]=='a');
     }
     // UTF-8: what the strict decoder refuses, the text rule, and cuts on a character boundary.

@@ -23,6 +23,10 @@ inline uint32_t fnv1a32Bytes(const void* data,size_t n,uint32_t h=Fnv32Basis){
     for(size_t i=0;i<n;++i){h^=p[i];h*=Fnv32Prime;}
     return h;}
 inline uint32_t fnv1a32(const std::string& s,uint32_t h=Fnv32Basis){return fnv1a32Bytes(s.data(),s.size(),h);}
+// The same with the bytes [from, from+count) read as zero: a checksum kept inside the bytes it covers (the wire packet's
+// at bytes 120..123, core/core.cpp, core/broadcast_client.cpp and the mod).
+inline uint32_t fnv1a32Masked(const uint8_t* b,size_t n,size_t from,size_t count){
+    uint32_t h=Fnv32Basis;for(size_t i=0;i<n;++i){h^=(i>=from&&i<from+count)?0:b[i];h*=Fnv32Prime;}return h;}
 // The short-basis hash with a seed mixed into the basis: object, road and mission ids, supply parties.
 inline uint64_t fnv1a64Seeded(const std::string& s,uint64_t seed){return fnv1a64(s,Fnv64ShortBasis^seed);}
 // A 52-bit key (exact in a JSON number read as a double) of a text: the level key of an object id the server and the
