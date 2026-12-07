@@ -22,6 +22,10 @@ class AuditTest(unittest.TestCase):
                         'c.cpp': '// VirtualProtect here\nconst char* s="VirtualFree";\n/* FlushInstructionCache */\n'}) as d:
             self.assertEqual(audit.uses(d), [])
 
+    def test_allowed_uses_are_counted(self):
+        found = [('safecopy.inc', 79, 'VirtualProtect'), ('safecopy.inc', 90, 'VirtualProtect'), ('x.cpp', 1, 'VirtualAlloc')]
+        self.assertEqual(audit.unexplained(found), [('safecopy.inc', 90, 'VirtualProtect'), ('x.cpp', 1, 'VirtualAlloc')])
+
 
 if __name__ == '__main__':
     unittest.main()

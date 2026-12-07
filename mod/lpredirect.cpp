@@ -1,4 +1,6 @@
 #include "lpredirect.h"
+#include "codepatch.h"
+#include <algorithm>
 #include <cstring>
 #include <new>
 #include <sstream>
@@ -187,7 +189,8 @@ namespace {
 constexpr uint32_t NoIndex=0xffffffff;
 uint32_t ctxIndex=NoIndex,framesIndex=NoIndex;
 uint8_t* code=nullptr;bool on=false;Targets at{};
-std::array<uint8_t,12> savedLookup{};std::array<uint8_t,13> savedTyped{};std::array<uint8_t,13> savedResolve{};std::array<uint64_t,Slots.size()> savedSlots{};
+std::array<uint64_t,Slots.size()> savedSlots{};
+codepatch::Group patches("lpredirect");   // the lookups, slots, getter, filter and resolver of one install (codepatch.h)
 // Read straight from the TEB (TlsGetValue would reset the thread's last error); an expansion slot (index >= 64) of a
 // thread that never set one reads 0. Written through TlsSetValue past 64 (it makes the thread's expansion block).
 uint64_t getTls(uint32_t i){
@@ -222,8 +225,8 @@ uint64_t resolveHook(uint64_t mgr,uint32_t id){
     if(r&&actors().porterId.load(std::memory_order_relaxed)==NoId&&actors().porterWeak.load(std::memory_order_relaxed))resolveAfter(id,r,*reinterpret_cast<const uint64_t*>(r+ActorEntityWeak));
     return r;
 }
-uint64_t porterIdAddress=0,savedIdGetter=0;
-using FilterFn=uint64_t(*)(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t*);FilterFn filterOriginal=nullptr;std::array<uint8_t,13> savedFilter{};
+uint64_t porterIdAddress=0;
+using FilterFn=uint64_t(*)(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t*);FilterFn filterOriginal=nullptr;
 uint64_t filterHook(uint64_t sensor,uint64_t stimulus,uint64_t kinds,uint64_t out,uint64_t* entityOut){
     if(stimulus&&blindReject(*reinterpret_cast<const uint32_t*>(stimulus+StimulusId),getTls(ctxIndex)!=0)){if(entityOut)*entityOut=0;return 0;}
     return filterOriginal(sensor,stimulus,kinds,out,entityOut);
@@ -238,9 +241,10 @@ uint64_t leaveHook(){
 #endif
     return fr.ret;
 }
-void writeCode(uint64_t a,const void* bytes,size_t n){
-    DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(a),n,PAGE_EXECUTE_READWRITE,&old))throw std::runtime_error("code cannot be written");
-    std::memcpy(reinterpret_cast<void*>(a),bytes,n);VirtualProtect(reinterpret_cast<void*>(a),n,old,&ignored);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(a),n);}
+// A 14-byte prologue moved to `tr`, then `jmp [rip]` back to `resume` (28 bytes).
+void trampolineTo(uint8_t* tr,const uint8_t* prologue,uint64_t resume){
+    std::memcpy(tr,prologue,14);const auto back=codepatch::jump(codepatch::Jump::Ind14,reinterpret_cast<uint64_t>(tr)+14,resume);
+    std::memcpy(tr+14,back.data(),back.size());codepatch::process().flush(tr,28);}
 constexpr size_t LookupAt=0,TypedAt=0x100,PostAt=0x200,EntryAt=0x300,EntryStride=0x100,ResolveAt=0xf00,CodeSize=0x1000;
 }
 uint32_t tlsIndex(){return ctxIndex;}
@@ -258,7 +262,8 @@ void install(const Targets& t){
     if(on)return;
     if(ctxIndex==NoIndex){ctxIndex=TlsAlloc();framesIndex=TlsAlloc();}
     if(ctxIndex==TLS_OUT_OF_INDEXES||framesIndex==TLS_OUT_OF_INDEXES)throw std::runtime_error("no TLS slot");
-    if(!code){code=static_cast<uint8_t*>(VirtualAlloc(nullptr,CodeSize,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE));if(!code)throw std::runtime_error("no memory for the stubs");}
+    if(t.idSlot&&!t.porterId)throw std::runtime_error("the porter-id getter needs the porter id's address");
+    if(!code){code=codepatch::arena().take(CodeSize);if(!code)throw std::runtime_error("no memory for the stubs");}
     auto& s=stats();
     auto place=[&](size_t where,const std::vector<uint8_t>& b,size_t room){if(b.size()>room)throw std::logic_error("stub too big");std::memcpy(code+where,b.data(),b.size());};
     place(LookupAt,lookupStub(ctxIndex,reinterpret_cast<uint64_t>(&s.lookups)),TypedAt-LookupAt);
@@ -266,24 +271,21 @@ void install(const Targets& t){
     place(PostAt,postThunk(reinterpret_cast<uint64_t>(&leaveHook)),EntryAt-PostAt);
     for(size_t i=0;i<Slots.size();++i){savedSlots[i]=*reinterpret_cast<const uint64_t*>(t.slots[i]);
         place(EntryAt+i*EntryStride,entryThunk(reinterpret_cast<uint64_t>(&enterHook),uint32_t(i),reinterpret_cast<uint64_t>(code+PostAt),savedSlots[i]),EntryStride);}
-    FlushInstructionCache(GetCurrentProcess(),code,CodeSize);
-    std::memcpy(savedLookup.data(),reinterpret_cast<const void*>(t.lookup),12);std::memcpy(savedTyped.data(),reinterpret_cast<const void*>(t.typed),13);
-    auto jump=[](uint64_t to,size_t n){std::vector<uint8_t> j{0x48,0xb8};for(int i=0;i<8;++i)j.push_back(uint8_t(to>>(8*i)));j.push_back(0xff);j.push_back(0xe0);while(j.size()<n)j.push_back(0x90);return j;};   // mov rax,to; jmp rax
-    const auto j1=jump(reinterpret_cast<uint64_t>(code+LookupAt),12),j2=jump(reinterpret_cast<uint64_t>(code+TypedAt),13);
-    writeCode(t.lookup,j1.data(),12);writeCode(t.typed,j2.data(),13);
-    for(size_t i=0;i<Slots.size();++i){const uint64_t fn=reinterpret_cast<uint64_t>(code+EntryAt+i*EntryStride);writeCode(t.slots[i],&fn,8);}
-    if(t.idSlot&&!t.porterId)throw std::runtime_error("the porter-id getter needs the porter id's address");
-    if(t.idSlot){porterIdAddress=t.porterId;savedIdGetter=*reinterpret_cast<const uint64_t*>(t.idSlot);const uint64_t fn=reinterpret_cast<uint64_t>(&idGetterHook);writeCode(t.idSlot,&fn,8);}
+    codepatch::process().flush(code,CodeSize);
+    // mov rax,to; jmp rax over each entry (nops after), the slots to their entry thunks: one group, all or none.
+    using codepatch::Jump;
+    auto jump=[](uint64_t from,uint64_t to,size_t n){return codepatch::jump(Jump::Rax12,from,to,n);};
+    std::vector<codepatch::Item> items={codepatch::code("lookup",t.lookup,jump(t.lookup,reinterpret_cast<uint64_t>(code+LookupAt),12)),
+                                        codepatch::code("typed lookup",t.typed,jump(t.typed,reinterpret_cast<uint64_t>(code+TypedAt),13))};
+    for(size_t i=0;i<Slots.size();++i)items.push_back(codepatch::code(std::string("slot ")+Slots[i].name,t.slots[i],codepatch::bytesOf(reinterpret_cast<uint64_t>(code+EntryAt+i*EntryStride))));
+    if(t.idSlot){porterIdAddress=t.porterId;items.push_back(codepatch::code("porter-id getter slot",t.idSlot,codepatch::bytesOf(reinterpret_cast<uint64_t>(&idGetterHook))));}
     if(t.filter){   // the visual filter: its 14-byte prologue to a trampoline 0x80 into the resolver's
-        uint8_t* tr=code+ResolveAt+0x80;std::memcpy(tr,FilterBytes.data(),FilterBytes.size());const uint8_t back[6]{0xff,0x25,0,0,0,0};std::memcpy(tr+14,back,6);std::memcpy(tr+20,&t.filterResume,8);
-        FlushInstructionCache(GetCurrentProcess(),tr,28);filterOriginal=reinterpret_cast<FilterFn>(tr);
-        std::memcpy(savedFilter.data(),reinterpret_cast<const void*>(t.filter),13);const auto j4=jump(reinterpret_cast<uint64_t>(&filterHook),13);writeCode(t.filter,j4.data(),13);}
+        uint8_t* tr=code+ResolveAt+0x80;trampolineTo(tr,FilterBytes.data(),t.filterResume);filterOriginal=reinterpret_cast<FilterFn>(tr);
+        items.push_back(codepatch::code("visual filter",t.filter,jump(t.filter,reinterpret_cast<uint64_t>(&filterHook),13)));}
     if(t.resolve){   // trampoline: the 14 displaced bytes, then jmp [rip] back past them
-        uint8_t* tr=code+ResolveAt;std::memcpy(tr,ResolveBytes.data(),ResolveBytes.size());
-        const uint8_t back[6]{0xff,0x25,0,0,0,0};std::memcpy(tr+14,back,6);std::memcpy(tr+20,&t.resolveResume,8);FlushInstructionCache(GetCurrentProcess(),tr,28);
-        resolveOriginal=reinterpret_cast<ResolveFn>(tr);
-        std::memcpy(savedResolve.data(),reinterpret_cast<const void*>(t.resolve),13);
-        const auto j3=jump(reinterpret_cast<uint64_t>(&resolveHook),13);writeCode(t.resolve,j3.data(),13);}
+        uint8_t* tr=code+ResolveAt;trampolineTo(tr,ResolveBytes.data(),t.resolveResume);resolveOriginal=reinterpret_cast<ResolveFn>(tr);
+        items.push_back(codepatch::code("actor resolver",t.resolve,jump(t.resolve,reinterpret_cast<uint64_t>(&resolveHook),13)));}
+    std::string why;if(!patches.apply(items,why))throw std::runtime_error(why);
     at=t;on=true;
 }
 void unforce(size_t);
@@ -291,30 +293,27 @@ void uninstall(){
     if(!on)return;
     for(size_t i=0;i<ForcedFns.size();++i)unforce(i);
     on=false;table().clear();
-    for(size_t i=0;i<Slots.size();++i)writeCode(at.slots[i],&savedSlots[i],8);
-    writeCode(at.lookup,savedLookup.data(),12);writeCode(at.typed,savedTyped.data(),13);
-    if(at.resolve)writeCode(at.resolve,savedResolve.data(),13);
-    if(at.idSlot)writeCode(at.idSlot,&savedIdGetter,8);
-    if(at.filter)writeCode(at.filter,savedFilter.data(),13);
+    patches.restore();
 }
 bool installed(){return on;}
-namespace {uint8_t* forcedCode=nullptr;std::array<bool,ForcedFns.size()> forcedOn{};std::array<uint64_t,ForcedFns.size()> forcedAt{};}
+namespace {uint8_t* forcedCode=nullptr;std::array<bool,ForcedFns.size()> forcedOn{};
+codepatch::Group& forcedPatch(size_t i){static std::vector<codepatch::Group> g(ForcedFns.size(),codepatch::Group("lpredirect forced"));return g[i];}}
 void force(size_t i,uint64_t fn,uint64_t base){
     if(!on)throw std::runtime_error("not installed");
     if(i>=ForcedFns.size())throw std::runtime_error("no such function");
     if(forcedOn[i])return;
     const auto& f=ForcedFns[i];
     if(std::memcmp(reinterpret_cast<const void*>(fn),f.bytes.data(),f.len))throw std::runtime_error(std::string(f.name)+": its bytes differ");
-    if(!forcedCode){forcedCode=static_cast<uint8_t*>(VirtualAlloc(nullptr,0x1000,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE));if(!forcedCode)throw std::runtime_error("no memory for the stubs");}
+    if(!forcedCode){forcedCode=codepatch::arena().take(0x1000);if(!forcedCode)throw std::runtime_error("no memory for the stubs");}
     uint8_t* tr=forcedCode+i*0x100+0xa0;const auto tb=trampoline(f,fn,base);if(tb.size()>0x60)throw std::logic_error("trampoline too big");std::memcpy(tr,tb.data(),tb.size());
     const auto th=entryThunk(reinterpret_cast<uint64_t>(&enterHook),uint32_t(Slots.size()+i),reinterpret_cast<uint64_t>(code+PostAt),reinterpret_cast<uint64_t>(tr));
     if(th.size()>0xa0)throw std::logic_error("thunk too big");
-    std::memcpy(forcedCode+i*0x100,th.data(),th.size());FlushInstructionCache(GetCurrentProcess(),forcedCode+i*0x100,0x100);
-    std::vector<uint8_t> j{0x48,0xb8};const uint64_t to=reinterpret_cast<uint64_t>(forcedCode+i*0x100);for(int k=0;k<8;++k)j.push_back(uint8_t(to>>(8*k)));j.push_back(0xff);j.push_back(0xe0);
-    while(j.size()<f.len)j.push_back(0x90);
-    writeCode(fn,j.data(),j.size());forcedAt[i]=fn;forcedOn[i]=true;
+    std::memcpy(forcedCode+i*0x100,th.data(),th.size());codepatch::process().flush(forcedCode+i*0x100,0x100);
+    const uint64_t to=reinterpret_cast<uint64_t>(forcedCode+i*0x100);
+    std::string why;if(!forcedPatch(i).apply({codepatch::code(f.name,fn,codepatch::jump(codepatch::Jump::Rax12,fn,to,std::max<size_t>(f.len,12)))},why))throw std::runtime_error(why);
+    forcedOn[i]=true;
 }
-void unforce(size_t i){if(i>=ForcedFns.size()||!forcedOn[i])return;forcedOn[i]=false;writeCode(forcedAt[i],ForcedFns[i].bytes.data(),ForcedFns[i].len);}
+void unforce(size_t i){if(i>=ForcedFns.size()||!forcedOn[i])return;forcedOn[i]=false;forcedPatch(i).restore();}
 bool forced(size_t i){return i<ForcedFns.size()&&forcedOn[i];}
 #else
 uint32_t tlsIndex(){return 0xffffffff;}

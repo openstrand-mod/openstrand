@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "codepatch.h"
 #include "gamelayout.h"
 
 namespace mod_runtime {
@@ -851,10 +852,10 @@ namespace mod_runtime {
         for(int i=0;i<200&&!poseLeft.empty();++i){poseRetry(mod::nowMs());if(!poseLeft.empty())std::this_thread::sleep_for(std::chrono::milliseconds(1));}   // a worker holds an entity's lock for the length of a dispatch
         if(!poseLeft.empty())fail("an entity's pose handlers are still wrapped (a worker holds its lock)");
         mod::posehook::callback(nullptr);
-        std::string w;
-        if(!mod::mulehit::uninstall(w))fail("hit wraps: "+w);
-        if(sampler){mod::animmsg::watch({});w.clear();if(!mod::animmsg::uninstall(sampler->base,w))fail("animation message wraps: "+w);
-            const auto e=mod::btprobe::uninstallPause(sampler->base);if(!e.empty())fail("knowledge wrap: "+e);}
+        mod::animmsg::watch({});
+        // Every code patch and slot still in place (the MULE hit and animation message wraps, the knowledge pause, and
+        // whatever a feature did not put back itself) goes back, newest first; one someone else wrote over stays.
+        for(const auto& c:mod::codepatch::restoreAll().conflicts)fail("code patch left in place: "+c);
         if(!mod::wrapguard::drained(200))fail("a wrapped call is still running in this module");
         return ok;}
     bool Runtime::poseProven(const mod::posehook::Attachment& a){

@@ -1,4 +1,5 @@
 #include "weaponslots.h"
+#include "codepatch.h"
 #include <atomic>
 #include <cstring>
 #include <mutex>
@@ -87,15 +88,15 @@ std::string text(const Stats& st){
 #ifdef _WIN32
 namespace {
 Pool pool;uint64_t imageBase=0;std::atomic<bool> on{false};std::atomic<uint32_t> taken{0};uint8_t* thunkCode=nullptr;
-std::array<uint8_t,12> savedEntry{};std::array<uint8_t,5> savedInline{};std::array<uint8_t,12> savedPad{};
+codepatch::Group patches("weaponslots");
 Ops nativeOps(){Ops o;
     o.id=[](uint64_t sl){return *reinterpret_cast<volatile uint8_t*>(sl+IdByte);};
-    o.newChunk=[]()->uint64_t{void* p=VirtualAlloc(nullptr,size_t(ChunkSlots)*Stride,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);if(!p)return 0;
+    o.newChunk=[]()->uint64_t{void* p=codepatch::dataPages(size_t(ChunkSlots)*Stride);if(!p)return 0;
         std::memset(p,0,size_t(ChunkSlots)*Stride);const auto ctor=reinterpret_cast<void(*)(uint64_t)>(imageBase+CtorFn);
         for(uint32_t i=0;i<ChunkSlots;++i)ctor(reinterpret_cast<uint64_t>(p)+uint64_t(i)*Stride);
         return reinterpret_cast<uint64_t>(p);};
     o.freeChunk=[](uint64_t c){const auto dtor=reinterpret_cast<void(*)(uint64_t)>(imageBase+DtorFn);
-        for(uint32_t i=0;i<ChunkSlots;++i)dtor(c+uint64_t(i)*Stride);VirtualFree(reinterpret_cast<void*>(c),0,MEM_RELEASE);};
+        for(uint32_t i=0;i<ChunkSlots;++i)dtor(c+uint64_t(i)*Stride);codepatch::releasePages(reinterpret_cast<void*>(c));};
     return o;}
 void lock(uint64_t system){reinterpret_cast<void(*)(uint64_t)>(imageBase+LockFn)(system+LockField);}
 void unlock(uint64_t system){reinterpret_cast<void(*)(uint64_t)>(imageBase+UnlockFn)(system+LockField);}
@@ -111,28 +112,26 @@ uint64_t allocate(uint64_t system,uint8_t id){
 }
 // Called by the thunk at the inline scan's exhausted branch: the game holds the lock, the 288 are taken.
 uint64_t overflowTake(uint64_t system){(void)system;const auto sl=pool.overflowTake(nativeOps());if(sl)taken.fetch_add(1);return sl;}
-void writeCode(uint64_t at,const void* bytes,size_t n){
-    DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(at),n,PAGE_EXECUTE_READWRITE,&old))throw std::runtime_error("code cannot be written");
-    std::memcpy(reinterpret_cast<void*>(at),bytes,n);VirtualProtect(reinterpret_cast<void*>(at),n,old,&ignored);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(at),n);}
-std::array<uint8_t,12> absJump(uint64_t to){std::array<uint8_t,12> j{{0x48,0xb8}};std::memcpy(j.data()+2,&to,8);j[10]=0xff;j[11]=0xe0;return j;}
 }
 void install(discovery::Sampler& s){
     if(on.load())return;
     if(auto why=verify(s);!why.empty())throw std::runtime_error(why);
     imageBase=s.base;
     const auto code=thunk(s.base,reinterpret_cast<uint64_t>(&overflowTake));
-    if(!thunkCode){thunkCode=static_cast<uint8_t*>(VirtualAlloc(nullptr,4096,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE));if(!thunkCode)throw std::runtime_error("no memory for the thunk");}
-    std::memcpy(thunkCode,code.data(),code.size());FlushInstructionCache(GetCurrentProcess(),thunkCode,code.size());
-    std::memcpy(savedEntry.data(),reinterpret_cast<void*>(s.base+Allocator),12);std::memcpy(savedInline.data(),reinterpret_cast<void*>(s.base+InlineSite),5);
-    std::memcpy(savedPad.data(),reinterpret_cast<void*>(s.base+Pad),12);
-    const auto pad=absJump(reinterpret_cast<uint64_t>(thunkCode));writeCode(s.base+Pad,pad.data(),12);
-    uint8_t jmp[5]={0xe9};const int32_t rel=int32_t(int64_t(Pad)-int64_t(InlineSite+5));std::memcpy(jmp+1,&rel,4);writeCode(s.base+InlineSite,jmp,5);
-    const auto entry=absJump(reinterpret_cast<uint64_t>(&allocate));writeCode(s.base+Allocator,entry.data(),12);
+    if(!thunkCode){thunkCode=codepatch::arena().take(code.size());if(!thunkCode)throw std::runtime_error("no memory for the thunk");}
+    std::memcpy(thunkCode,code.data(),code.size());codepatch::process().flush(thunkCode,code.size());
+    // The padding jumps to the thunk, the inline scan's exhausted branch to the padding, the allocator's entry to allocate().
+    using codepatch::Jump;using codepatch::jump;const uint64_t B=s.base;
+    std::string why;
+    if(!patches.apply({codepatch::code("pad",B+Pad,jump(Jump::Rax12,B+Pad,reinterpret_cast<uint64_t>(thunkCode))),
+                       codepatch::code("inline scan",B+InlineSite,jump(Jump::Rel5,B+InlineSite,B+Pad)),
+                       codepatch::code("allocator entry",B+Allocator,jump(Jump::Rax12,B+Allocator,reinterpret_cast<uint64_t>(&allocate)))},why))
+        throw std::runtime_error(why);
     on.store(true);
 }
 void uninstall(){
     if(!on.exchange(false))return;
-    writeCode(imageBase+Allocator,savedEntry.data(),12);writeCode(imageBase+InlineSite,savedInline.data(),5);writeCode(imageBase+Pad,savedPad.data(),12);
+    patches.restore();
 }
 bool installed(){return on.load();}
 Stats stats(const discovery::Sampler& s){Stats st;st.installed=on.load();uint64_t system=0;

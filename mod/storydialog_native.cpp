@@ -1,4 +1,5 @@
 #include "storydialog_native.h"
+#include "codepatch.h"
 #include "uiprobe.h"
 #include <algorithm>
 #include <atomic>
@@ -24,9 +25,9 @@ struct Shared {
 };
 Shared sh;std::mutex code;uint64_t base=0;bool decideIn=false,fillIn=false;std::atomic<bool> armed{false};
 using TextHolder=uint64_t;
-void writeCode(uint64_t at,const void* p,size_t n){
-    DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(at),n,PAGE_READWRITE,&old))throw std::runtime_error("the slot cannot be written");
-    std::memcpy(reinterpret_cast<void*>(at),p,n);VirtualProtect(reinterpret_cast<void*>(at),n,old,&ignored);}
+// OnDecide's method slot and the dialogue DataSource's fill slot while a dialogue of ours is up (codepatch.h): put back
+// when it closes, unless someone else wrote the slot since.
+codepatch::Group& slots(){static codepatch::Group g("story dialog");return g;}
 uint64_t slotValue(uint64_t at){uint64_t v=0;std::memcpy(&v,reinterpret_cast<const void*>(at),8);return v;}
 void setText(uint64_t ds,uint64_t node,const std::u16string& text){
     const auto make=reinterpret_cast<void(*)(TextHolder*,const char16_t*)>(base+MakeStringRva);const auto drop=reinterpret_cast<void(*)(TextHolder*)>(base+ReleaseRva);
@@ -70,9 +71,7 @@ const AnswerFn answerTable[1]={answeredFn};Answered answered{answerTable};
 bool restoreLocked(){
     bool any=false;if(!base)return false;
     armed.store(false,std::memory_order_release);
-    const uint64_t decide=base+DecideSlot,fill=base+DialogDsVtable+DsFillSlot;
-    if(decideIn){if(slotValue(decide)==reinterpret_cast<uint64_t>(&onDecide)){const uint64_t v=base+DecideThunk;writeCode(decide,&v,8);}decideIn=false;any=true;}
-    if(fillIn){if(slotValue(fill)==reinterpret_cast<uint64_t>(&dsFill)){const uint64_t v=base+DsFillRva;writeCode(fill,&v,8);}fillIn=false;any=true;}
+    any=decideIn||fillIn;slots().restore();decideIn=false;fillIn=false;
     {std::lock_guard<std::mutex> g(sh.m);sh.ds=0;sh.filled=0;sh.extra.clear();}
     return any;}
 class GamePort:public Port {
@@ -94,8 +93,11 @@ public:
             base=b_;
             {std::lock_guard<std::mutex> g2(sh.m);sh.chosen=-1;sh.cancelled=false;sh.ds=0;sh.filled=0;
              sh.extra.assign(rows.size()>3?rows.begin()+3:rows.end(),rows.end());}
-            try{if(cd!=myDecide)writeCode(decide,&myDecide,8);decideIn=true;if(cf!=myFill)writeCode(fill,&myFill,8);fillIn=true;}
-            catch(const std::exception& e){restoreLocked();return e.what();}
+            std::vector<codepatch::Item> items;
+            if(cd!=myDecide)items.push_back(codepatch::slot("OnDecide slot",decide,myDecide));
+            if(cf!=myFill)items.push_back(codepatch::slot("fill slot",fill,myFill));
+            if(std::string why;!slots().apply(items,why)){restoreLocked();return why;}
+            decideIn=true;fillIn=true;
             armed.store(true,std::memory_order_release);}
         using Text=uint64_t;
         const auto fillRec=reinterpret_cast<void(*)(uint64_t,void*,uint8_t)>(b_+FillRecordRva);

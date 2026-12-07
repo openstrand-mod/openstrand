@@ -20,6 +20,8 @@ HEADERS += cargo_snapshot.h
 HEADERS += modlog.h safecopy.h safecopy.inc codepins.h gamelayout.h bt_layout.h localplayer.h
 SRC += codepatch.cpp
 HEADERS += codepatch.h
+# What a test or module that patches code links (codepatch.h on the hot-reload patch table).
+CODEPATCH_LIB = codepatch.cpp hotload.cpp
 HEADERS += caseledger.h casecourier.h
 SRC += bt_identity.cpp bt_authority.cpp bt_snapshot.cpp btworld.cpp mod_runtime_bts.cpp
 HEADERS += bt_identity.h bt_authority.h bt_snapshot.h btworld.h
@@ -163,8 +165,8 @@ MODFEAT_FLAGS = -std=c++17 -O2 -Wall -Wextra -Wpedantic -fvisibility=hidden
 MODFEAT_WINFLAGS = $(MODFEAT_FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
 # The module holds the spawn registry while it is loaded (spawnfront.h) and runs the read-only unitcensus on its own reader.
 # It also answers the perception lab's reads (perception.h: `perc mgr|ais|ai|stims`) on its own reader.
-MODFEAT_SRC = modfeat.cpp bodypool.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp bossfront.cpp bossplace.cpp bossapi.cpp spawners.cpp multiboss.cpp enemy_poses.cpp enemies.cpp unitcensus.cpp perception.cpp discovery.cpp ../core/core.cpp
-MODFEAT_HEADERS = modfeat_abi.h bodypool.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h bossapi.h spawners.h multiboss.h spawnreg.h spawnkinds.h trapopts.h assets.h unitcensus.h perception.h discovery.h enemy_poses.h enemies.h gamelayout.h bt_layout.h
+MODFEAT_SRC = modfeat.cpp bodypool.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp bossfront.cpp bossplace.cpp bossapi.cpp spawners.cpp multiboss.cpp enemy_poses.cpp enemies.cpp unitcensus.cpp perception.cpp discovery.cpp ../core/core.cpp $(CODEPATCH_LIB)
+MODFEAT_HEADERS = codepatch.h modfeat_abi.h bodypool.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h bossapi.h spawners.h multiboss.h spawnreg.h spawnkinds.h trapopts.h assets.h unitcensus.h perception.h discovery.h enemy_poses.h enemies.h gamelayout.h bt_layout.h
 build/modfeat.dll: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
 	$(MINGW) $(MODFEAT_WINFLAGS) $(if $(MODFEAT_BUILD),'-DMODFEAT_BUILD="$(MODFEAT_BUILD)"') -shared $(MODFEAT_SRC) -o $@ -lbcrypt
 # Game-free tests: the resident core (hotload_test.cpp, its mutants), then the host loading, reloading and unloading
@@ -234,7 +236,6 @@ hotload-windows-test: build/hotload-host-test.exe build/hotload-spawn-test.exe $
 test: hotload-test
 # Code and slot patches (codepatch.h): store forms, jump encoder, groups all or none, restore, the arena; the Windows
 # backend on this process's own pages through interop; the audit that keeps page protection in codepatch.cpp.
-CODEPATCH_LIB = codepatch.cpp hotload.cpp
 CODEPATCH_SRC = codepatch_test.cpp $(CODEPATCH_LIB)
 CODEPATCH_MUTANTS = CODEPATCH_NEVER_ATOMIC CODEPATCH_REACH_UNCHECKED CODEPATCH_NO_ROLLBACK CODEPATCH_ALIGN_UNCHECKED CODEPATCH_ARENA_UNALIGNED CODEPATCH_RESTORE_ANY
 build/codepatch-test: $(CODEPATCH_SRC) codepatch.h hotload.h | build
@@ -1680,7 +1681,7 @@ test: enemyhit-test
 # The game's own damage record on a MULE, captured on puppets and replayed on the authority (mulehit.h): record, validation,
 # attack classes, wire form, attribution, watch set, ring, gate and pins (the vtable wraps and the replay are Windows-only and
 # live-checked); also built for Windows and run through WSL interop when there is one.
-MULEHIT_SRC = mulehit_test.cpp mulehit.cpp enemyhit.cpp enemyanim.cpp discovery.cpp
+MULEHIT_SRC = mulehit_test.cpp mulehit.cpp enemyhit.cpp enemyanim.cpp discovery.cpp $(CODEPATCH_LIB)
 MULEHIT_MUTANTS = MULEHIT_PIN_BYTES MULEHIT_PIN_SLOTS MULEHIT_CLASS_ALL MULEHIT_VALID_AMOUNT MULEHIT_VALID_JOINT MULEHIT_VALID_ID MULEHIT_ATTRIBUTE_RAW MULEHIT_TAKES_UNKNOWN MULEHIT_NO_ALLOW MULEHIT_CAPTURE_REJECTED MULEHIT_NO_REPEAT MULEHIT_ACCEPT MULEHIT_SILENCE_ALL MULEHIT_WATCH_SPLIT MULEHIT_ALLOW_SPLIT MULEHIT_RING_OVERWRITE MULEHIT_FROMHIT_NO_LIFE
 build/mulehit-test: $(MULEHIT_SRC) mulehit.h enemyhit.h enemyanim.h enemies.h discovery.h | build
 	$(CXX) $(FLAGS) $(MULEHIT_SRC) -o $@
@@ -1773,9 +1774,9 @@ endif
 test: bt-identity-test bt-authority-test bt-snapshot-test
 # Per-AI local-player redirect (lpredirect.h): the table, frames, selector, stand-in fill and parser here; the real
 # stubs and thunks on fake game functions on Windows (WSL interop; skipped without it), one mutant per protection.
-LPREDIRECT_SRC = lpredirect_test.cpp lpredirect.cpp
+LPREDIRECT_SRC = lpredirect_test.cpp lpredirect.cpp $(CODEPATCH_LIB)
 LPREDIRECT_MUTANTS = LPREDIRECT_ANY_INDEX LPREDIRECT_NO_RESTORE LPREDIRECT_ANY_SELECTOR LPREDIRECT_ACTOR_ALWAYS LPREDIRECT_ID_ALWAYS
-build/lpredirect-test: $(LPREDIRECT_SRC) lpredirect.h localplayer.h gamelayout.h | build
+build/lpredirect-test: $(LPREDIRECT_SRC) lpredirect.h localplayer.h gamelayout.h codepatch.h | build
 	$(CXX) $(FLAGS) $(LPREDIRECT_SRC) -o $@
 lpredirect-test: build/lpredirect-test
 	./build/lpredirect-test
