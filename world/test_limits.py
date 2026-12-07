@@ -3,7 +3,7 @@ loopback. Connections at once per address, the request rate (429), a block after
 a request that drips its bytes is cut off, and the admin's signed call (keygen, call) with kick and ban through it.
 Then the strict request framing (common/http.h): a second Content-Length, a length that is not digits and a header line
 without a colon end the connection unanswered; and with every --max-connections place held by idle connections, a new
-connection takes the place of the one idle longest. The drip, loose-framing and no-eviction mutants
+connection takes the place of the one idle longest, and the per-address gate comes before that cap (MUTANT_GATE_ORDER). The drip, loose-framing and no-eviction mutants
 (MUTANT_GATE_DRIP, MUTANT_HTTP_SERVER_LOOSE, MUTANT_CONN_EVICT) must fail their checks.
 
 usage: test_limits.py build/openstrand-server"""
@@ -101,6 +101,40 @@ def idle_gives_place(port):
     return code == 200 and first_closed
 
 
+def from_address(port, last):
+    """A connection whose source address is 127.0.0.LAST (Linux takes all of 127/8 for its own)."""
+    return socket.create_connection(('127.0.0.1', port), timeout=5, source_address=('127.0.0.%d' % last, 0))
+
+
+def gate_before_cap(port):
+    """Six places (--max-connections 6, two per address), all held idle by three addresses. One of them asks for a
+    third: the per-address gate turns it away and no other address's idle connection is sent away for it (the oldest,
+    the first address's, still answers); then a fourth address is served in the place of the one idle longest."""
+    held = {a: [from_address(port, a) for _ in range(2)] for a in (2, 3, 4)}
+    time.sleep(0.3)
+    flood = from_address(port, 4)
+    flood.settimeout(2)
+    try: refused_flood = flood.recv(1) == b''
+    except OSError: refused_flood = True
+    flood.close()
+    try: oldest_alive = request(held[2][0], '/k3y/coop/policy')[0] == 200
+    except OSError: oldest_alive = False
+    try:
+        with from_address(port, 5) as s: new_served = request(s, '/k3y/coop/policy')[0] == 200
+    except OSError: new_served = False
+    for hs in held.values():
+        for h in hs: h.close()
+    return refused_flood and oldest_alive and new_served
+
+
+def idle_ends(port):
+    """--idle-seconds 1: a connection that sends nothing is ended by the server within a few seconds."""
+    with connect(port) as s:
+        s.settimeout(4); began = time.time()
+        try: return s.recv(1) == b'' and time.time() - began < 3.5
+        except OSError: return False
+
+
 def mutant(macro, d):
     """The server built with -DMUTANT_<macro> (the objects of the normal build reused where the macro is not seen)."""
     exe = os.path.join(d, 'openstrand-server-' + macro.lower())
@@ -189,15 +223,29 @@ def main():
             check(idle_gives_place(port), 'with every place held idle, a new connection is served in the place of the one idle longest')
         finally:
             server.kill(); server.wait()
+        # Several addresses hold the places idle: the gate comes before the cap, and a new address is still served.
+        server = start(exe, port, os.path.join(d, 'world4.json'), ['--max-connections', '6', '--ip-connections', '2'])
+        try:
+            time.sleep(1)
+            check(gate_before_cap(port), 'three addresses holding every place idle: a third connection of one is refused without sending another address\'s away, a new address is served')
+        finally:
+            server.kill(); server.wait()
+        server = start(exe, port, os.path.join(d, 'world5.json'), ['--idle-seconds', '1', '--request-seconds', '30'])
+        try:
+            time.sleep(1)
+            check(idle_ends(port), '--idle-seconds ends a connection that sent nothing')
+        finally:
+            server.kill(); server.wait()
         # The mutants, built side by side: without the request deadline the drip is not cut off; with the old loose
         # framing a second Content-Length is taken; without eviction idle connections lock the next one out.
         built = {}
         def build(macro): built[macro] = mutant(macro, d)
-        threads = [threading.Thread(target=build, args=(m,)) for m in ('GATE_DRIP', 'HTTP_SERVER_LOOSE', 'CONN_EVICT')]
+        threads = [threading.Thread(target=build, args=(m,)) for m in ('GATE_DRIP', 'HTTP_SERVER_LOOSE', 'CONN_EVICT', 'GATE_ORDER')]
         for t in threads: t.start()
         for t in threads: t.join()
         for macro, probe, extra in (('GATE_DRIP', drip_cut, []), ('HTTP_SERVER_LOOSE', framing_strict, []),
-                                    ('CONN_EVICT', idle_gives_place, ['--max-connections', '3', '--ip-connections', '0'])):
+                                    ('CONN_EVICT', idle_gives_place, ['--max-connections', '3', '--ip-connections', '0']),
+                                    ('GATE_ORDER', gate_before_cap, ['--max-connections', '6', '--ip-connections', '2'])):
             server = start(built[macro], port, os.path.join(d, 'world-' + macro + '.json'), extra)
             try:
                 time.sleep(1)
