@@ -90,15 +90,6 @@ struct Timers {
     uint64_t groupWearGraceMs=60000;
     uint64_t groupWeatherResendMs=20000;
     uint64_t groupWeatherRenewMs=15000;
-    uint64_t groupMulesLookMs=200;
-    uint64_t groupMulesSendMs=500;
-    uint64_t groupMulesClaimStaleMs=1500;
-    uint64_t groupMulesRetargetMs=1000;
-    uint64_t enemyPosesSnapHoldMs=300;
-    uint64_t enemyPosesSnapCooldownMs=2000;
-    uint64_t enemyPosesPullIntervalMs=500;
-    uint64_t enemyPosesUnseenCooldownMs=1000;
-    uint64_t enemyPosesStuckMaxMs=60000;
     uint64_t fightsRejoinQuietMs=10000;
     uint64_t fightsReportAgainMs=1000;
     uint64_t storyBossHandOffHoldMs=2000;
@@ -237,15 +228,6 @@ inline const Timers& fastTimers(){
         /*groupWearGraceMs*/ 2000,
         /*groupWeatherResendMs*/ 1000,
         /*groupWeatherRenewMs*/ 1000,
-        /*groupMulesLookMs*/ 100,
-        /*groupMulesSendMs*/ 150,
-        /*groupMulesClaimStaleMs*/ 600,
-        /*groupMulesRetargetMs*/ 250,
-        /*enemyPosesSnapHoldMs*/ 100,
-        /*enemyPosesSnapCooldownMs*/ 400,
-        /*enemyPosesPullIntervalMs*/ 150,
-        /*enemyPosesUnseenCooldownMs*/ 250,
-        /*enemyPosesStuckMaxMs*/ 5000,
         /*fightsRejoinQuietMs*/ 1000,
         /*fightsReportAgainMs*/ 250,
         /*storyBossHandOffHoldMs*/ 400,

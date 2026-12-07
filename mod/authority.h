@@ -109,6 +109,14 @@ struct Step {bool move=false,snapped=false;Vec3 to{};double yaw=0;};
 // seen: whether this game's porter could see either end (1), neither (0) or is unknown (-1: the old rule). A move of more than
 // PuppetSlideM that is seen slides at PuppetMps (never put there); one that is not seen is put there at once.
 Step puppetStep(const Vec3& here,const Vec3& goal,uint64_t dtMs,double yaw,int seen=-1);
+// The porter's view for `seen`: the camera the HUD draws with (hudmarkers.h camera), its view direction the row of its
+// rotation that points most nearly at the porter (within 45 degrees, as an aimed ping takes it); none when no row does,
+// the rotation is not one or the porter is not within 50 m of the camera. A place is in view within ViewHalfDeg of that
+// direction (wider than the game's field of view: the camera turns between two looks) or within ViewNearM of the camera.
+constexpr double ViewHalfDeg=70,ViewNearM=3;
+struct View { Vec3 at{},forward{}; };
+std::optional<View> view(const Vec3& camera,const std::array<float,9>& rows,const Vec3& porter);
+bool seen(const View&,const Vec3& place);
 // Whether a player's presence flags (core.h Flag: Down, Caught, PrivateRoom, which a game or cutscene also sets) leave him a Sam
 // that can be fought.
 bool ableOfFlags(uint16_t flags);

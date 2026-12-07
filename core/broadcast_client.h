@@ -31,7 +31,7 @@
 // their own rate (JobEveryMs, JobsPerMinute), and
 // a JobEvent or JobLeave is taken from a player outside the roster too (a convoy's member anywhere; no name).
 //
-// MULE positions (group_enemy_positions): steer() sends this game's groups, at most one every SteerEveryMs;
+// Enemy poses (STEER; the mod's trap members and world enemies): steer() sends this game's groups, at most one every SteerEveryMs;
 // takeSteers() gives the groups the server passed on from players in the roster (anyone else's, and his own, dropped).
 #include "broadcast.h"
 #include "core.h"

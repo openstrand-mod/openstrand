@@ -3,6 +3,7 @@
 #include "enemy_key.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <map>
 namespace mod::worldmules {
 namespace {
@@ -143,4 +144,17 @@ std::vector<Presence::Entry> Presence::present(uint64_t now) const {
             v.push_back(e);
     return v;
 }
+void Herd::set(uint64_t key,const Vec3& at,bool standing){auto& m=mules_[key];m.at=at;m.standing=standing;}
+std::vector<enemies::Mule> Herd::mules() const {
+    std::vector<enemies::Mule> out;
+    for(const auto& [key,one]:mules_){
+        enemies::Mule m;m.address=0x10000+key*0x1000;m.id=uint32_t(key);std::memcpy(m.uuid.data(),&key,8);
+        m.state=one.standing?1:4;m.flags=one.standing?0:(uint32_t(enemies::Fainted)<<19);m.lod=2;m.position=one.at;m.rotation={1,0,0,0,1,0,0,0,1};
+        out.push_back(m);}
+    return out;
+}
+bool Herd::teleport(uint64_t key,const Vec3& to){auto it=mules_.find(key);if(it==mules_.end())return false;it->second.at=to;++teleports;return true;}
+std::optional<Vec3> Herd::at(uint64_t key) const {auto it=mules_.find(key);if(it==mules_.end())return std::nullopt;return it->second.at;}
+bool Herd::sleep(uint64_t key,bool a){auto it=mules_.find(key);if(it==mules_.end()||it->second.asleep==a)return false;it->second.asleep=a;a?++sleeps:++wakes;return true;}
+bool Herd::asleep(uint64_t key) const {auto it=mules_.find(key);return it!=mules_.end()&&it->second.asleep;}
 }

@@ -368,13 +368,10 @@ namespace mod_runtime {
     void Runtime::runAble(const mod::authority::Ask& a){
         ableOverride=a.ableSet;ableTailUntil=0;
         note(("AUTHORITY able "+std::string(a.ableSet<0?"auto":a.ableSet?"yes":"no")+": this game's Sam is "+(ownAble()?"able":"unable")+" to be fought\n").c_str());}
-    std::vector<ds::broadcast::SteerNews> Runtime::takeSteerNews(uint64_t now){   // the trap members' poses to trapMirror; the rest back
-        std::vector<ds::broadcast::SteerNews> rest;if(!crowd)return rest;
-        // The world's MULEs (group_enemy_authority: a key of that shape) go with the trap members, never to groupmules.h's holders.
+    void Runtime::takeSteerNews(uint64_t now){   // the members' poses (trap, and with group_enemy_authority the world's MULEs and BTs) to trapMirror
+        if(!crowd)return;
         const std::function<bool(uint64_t)> world=config.groupEnemyAuthority?std::function<bool(uint64_t)>([](uint64_t k){return mod::worldmules::isWorld(k)||mod::trapsteer::isBtKey(k);}):std::function<bool(uint64_t)>();
-        for(auto& n:crowd->client().takeSteers()){const auto t=mod::trapsteer::trapPart(n,true,world);if(!t.groups.empty()){authorityHeard(t,now);trapMirror.heard(t,now);}
-            auto r=mod::trapsteer::trapPart(n,false,world);if(!r.groups.empty())rest.push_back(r);}
-        return rest;}
+        for(auto& n:crowd->client().takeSteers()){const auto t=mod::trapsteer::trapPart(n,world);if(!t.groups.empty()){authorityHeard(t,now);trapMirror.heard(t,now);}}}
     std::optional<uint64_t> Runtime::trapMemberKey(uint32_t groupKey,size_t i){
         const auto& gs=spawnReg.groups();auto g=gs.find(groupKey);if(g==gs.end())return std::nullopt;
         auto t=trapSteerByOwner.find(g->second.p.owner);if(t==trapSteerByOwner.end())return std::nullopt;
@@ -409,7 +406,7 @@ namespace mod_runtime {
         trapSteerByOwner.clear();
         if(traps)for(const auto& t:jobGlue->steerTraps()){trapSteerByOwner[mod::spawnreg::ownerOfTag(t.key)]=t;trapMirror.owner(ts::trapOf(ts::memberKey(t.team,t.trigger,0)),t.owner);}
         if(trapSteerByOwner.empty()&&!world)return;
-        if(!config.groupEnemyPositions)takeSteerNews(now);   // otherwise tickGroupEnemyPositions takes them
+        takeSteerNews(now);
         std::optional<mod::bossstate::Snapshot> snap;
 #ifndef MOD_FAKE_NETWORK
         if(!trapSteerByOwner.empty())   // only the traps' members use it: world MULEs alone need no actor walk
@@ -455,12 +452,9 @@ namespace mod_runtime {
         tickWorldBts(now,mine,authKeys,sams,samsRead);
         trapAuth.keep(authKeys);
         auto& client=crowd->client();
-        if(!mine.empty()&&!client.nearby().empty())trapSayingAt=now;
-        if(!mine.empty()&&!client.nearby().empty()&&now>=muleSentAt+ds::broadcast::SteerEveryMs&&now>=trapSteerSentAt+ds::broadcast::SteerEveryMs){
-            const bool positions=config.groupEnemyPositions&&!muleSay.empty()&&now<muleSayAt+1000;   // said with these, in what room is left
-            auto groups=trapOwner.say(mine,now,positions?ds::broadcast::SteerPosesMax-ts::PositionsRoom:ds::broadcast::SteerPosesMax);
-            if(positions)groups=ts::with(std::move(groups),muleSay);
-            if(!groups.empty()&&client.steer(groups,now)){trapSteerSentAt=now;if(positions){muleSentAt=now;++muleSent;}if(++trapSteerSent%50==1)note(("TRAPSTEER says "+std::to_string(mine.size())+" member(s) of its trap(s) ("+std::to_string(trapSteerSent)+" STEERs so far)\n").c_str());}}
+        if(!mine.empty()&&!client.nearby().empty()&&now>=trapSteerSentAt+ds::broadcast::SteerEveryMs){
+            auto groups=trapOwner.say(mine,now);
+            if(!groups.empty()&&client.steer(groups,now)){trapSteerSentAt=now;if(++trapSteerSent%50==1)note(("TRAPSTEER says "+std::to_string(mine.size())+" member(s) of its trap(s) ("+std::to_string(trapSteerSent)+" STEERs so far)\n").c_str());}}
     }
     // ---- Enemy animation (enemyanim.h): the authority's copies' controls to the puppets --------------------------------
     bool Runtime::animBind(AnimBind& b,uint64_t actor){

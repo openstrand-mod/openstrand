@@ -2,6 +2,7 @@
 #include "discovery_options.h"
 #include <optional>
 #include <string>
+#include <vector>
 #include <cstdint>
 namespace mod {
 constexpr unsigned OthersMax=32;   // others.h MaxOthers
@@ -17,6 +18,7 @@ struct TestMode { bool on=false;unsigned materialsKey=0;bool stamina=false,blood
 // Escape, Enter and modifiers; the passenger key is checked against the config's own values.
 bool testKeyRefused(unsigned vk);
 struct Config {
+    std::vector<std::string> retiredKeys;   // keys of retired features this config still has: ignored, named in the mod log
     bool playerColours=false;
     unsigned slot=0;
     std::string nickname, provider;
@@ -104,7 +106,6 @@ struct Config {
     bool othersCarts=false;
     bool othersDeathPose=false;  // others_death_pose: collapse -> lying -> disappear/respawn lifecycle for downed players in group play (death_pose.h)
     bool groupEnemies=false;
-    bool groupEnemyPositions=false; // group_enemy_positions: MULEs in the same place, one game per enemy group says where (groupmules.h)
     bool groupGazerAuthority=false; // group_gazer_authority: the same for the world's gazers (btworld.h), with group_enemy_authority
     bool groupEnemyAuthority=false; // group_enemy_authority: the world's camp MULEs and Demens react to every Sam, each member run by the game of the Sam it engages (worldmules.h)
     bool groupVoidouts=false;    // group_voidouts: opt-in craters through the server, independently of group_enemies

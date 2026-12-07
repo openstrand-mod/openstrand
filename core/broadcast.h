@@ -98,11 +98,11 @@
 // carrier's heartbeat) name the other player and go under the like's rule (LikeReachMetres). Every kind counts against
 // the same rate as pings and likes. An older server refuses them as out of range.
 //
-// MULEs in the same place in group play (mod/README.md "MULEs in the same place in group play"; the mod's option
-// group_enemy_positions): the MULEs of one cell of a 128 m grid (an enemy group) are said by one game, the authority, and
-// the other games near walk their own MULEs of that cell there. A game that holds a group says it about twice a second;
-// the server passes it on (STEERED, the server's record of the sender as its source) to the players near who are shown
-// him, and to nobody else. Types 106 and 107 (above the range other features take their numbers from).
+// Enemies in the same place in group play (the mod's trap members, mod/trapsteer.h, and with its option
+// group_enemy_authority the world's camp MULEs and BTs, mod/worldmules.h): poses grouped by the cell of a 128 m grid
+// they stand in are said by the game that runs them, and the other games near put their own copies there. A game says
+// its poses about twice a second; the server passes them on (STEERED, the server's record of the sender as its source)
+// to the players near who are shown him, and to nobody else. Types 106 and 107 (above the range other features take their numbers from).
 //   STEER   106  player -> server: 8 u64 player id | 16 u32 sequence | 20 u8 groups (1..4) | 21 u8 poses (0..12)
 //                | 22 reserved[2] | 24 groups x 12 bytes: i32 cell x | i32 cell y | u16 the sender's distance to the
 //                cell's centre (decimetres, flat) | u8 poses of the group | u8 reserved; then the poses, group by group,
@@ -292,7 +292,7 @@ struct Mark { uint64_t player=0; uint32_t mark=0; };
 struct ScanMark { ScanMarkKind kind=ScanMarkKind::Bt; std::array<double,3> place{}; std::array<uint8_t,16> id{}; };
 struct Signal { uint64_t player=0; SignalKind kind=SignalKind::Ping; uint32_t serial=0; uint64_t target=0; std::array<double,3> place{};
                 uint16_t range=0; std::vector<ScanMark> marks; };
-// MULE positions of the groups one game holds: STEER up (player: the sender's own id) and STEERED down (player: the
+// Enemy poses one game says: STEER up (player: the sender's own id) and STEERED down (player: the
 // source). Positions in the game's axes (metres), heading in radians, distance in decimetres.
 struct SteerPose { uint64_t key=0; std::array<double,3> position{}; double heading=0; uint8_t flags=0;
     bool operator==(const SteerPose& o) const {return key==o.key&&position==o.position&&heading==o.heading&&flags==o.flags;} };

@@ -339,13 +339,13 @@ int main() {
       assert(!mod::parseConfig(token).parkedVehicles&&mod::parseConfig(withKeys(token,"\"parked_vehicles\":true")).parkedVehicles);
       assert(refused(withKeys(online,"\"parked_vehicles\":true"))&&refused(withKeys(game,"\"parked_vehicles\":true")));
       assert(!mod::parseConfig(withKeys(online,"\"parked_vehicles\":false")).parkedVehicles);
-      // MULEs in the same place (groupmules.h): with the world's enemies and the relay's broadcast mode, others drawn.
+      // MULEs in the same place by enemy group (group_enemy_positions) is retired: an old config that has it loads, whatever
+      // else it has, and the key is named as retired (the mod log says so).
       {auto relayed=withKeys(token,"\"others\":8,\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7");
        auto enemies=withKeys(relayed,"\"relay_mode\":\"broadcast\",\"group_enemies\":true");
-       assert(!mod::parseConfig(enemies).groupEnemyPositions&&mod::parseConfig(withKeys(enemies,"\"group_enemy_positions\":true")).groupEnemyPositions);
-       assert(refused(withKeys(relayed,"\"relay_mode\":\"broadcast\",\"group_enemy_positions\":true")));              // no group_enemies
-       assert(refused(withKeys(token,"\"group_enemies\":true,\"group_enemy_positions\":true")));                        // no relay
-       assert(refused(withKeys(enemies,"\"group_enemy_positions\":1"))&&!mod::parseConfig(withKeys(enemies,"\"group_enemy_positions\":false")).groupEnemyPositions);
+       assert(mod::parseConfig(enemies).retiredKeys.empty());
+       for(auto old:{withKeys(enemies,"\"group_enemy_positions\":true"),withKeys(enemies,"\"group_enemy_positions\":false"),withKeys(token,"\"group_enemy_positions\":true"),withKeys(enemies,"\"group_enemy_positions\":1")})
+           assert(!refused(old)&&mod::parseConfig(old).retiredKeys==std::vector<std::string>{"group_enemy_positions"});
        // The world's MULEs run by the game of the Sam each engages (worldmules.h): the same needs, off by default.
        assert(!mod::parseConfig(enemies).groupEnemyAuthority&&mod::parseConfig(withKeys(enemies,"\"group_enemy_authority\":true")).groupEnemyAuthority);
        assert(refused(withKeys(relayed,"\"relay_mode\":\"broadcast\",\"group_enemy_authority\":true")));              // no group_enemies

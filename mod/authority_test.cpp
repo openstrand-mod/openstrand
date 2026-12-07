@@ -2,7 +2,8 @@
 // others' poses one tick late, as the relay passes them. Checked: the member goes to the Sam it engages, every game
 // agrees, a Sam that is only a little nearer (hysteresis) or nearer for a moment (hold) takes nothing, two claims at
 // once settle on the lowest id, a silent authority is replaced by the nearest live game, a member with no Sam near
-// stays, a lab pin hands it over, the epoch survives the key, and a puppet walks in steps instead of jumping. Then the
+// stays, a lab pin hands it over, the epoch survives the key, a puppet walks in steps instead of jumping, and the porter's view
+// says which places he could see. Then the
 // threat model: a Sam that hit a member takes it within a second and gives it back as the threat decays, a Sam that
 // cannot fight is passed over, a trap's members share out between two Sams without flapping, a member nobody holds is
 // claimed at once, a handed-over member is kept a moment, and 200 seeded runs with delayed, lossy views, poses and hits
@@ -247,6 +248,13 @@ void puppet(){
     CHECK(!puppetStep({0,0,0},{0.2,0,0},50,1.5).move);
     CHECK(std::fabs(puppetStep({0,0,0},{0,5,0},50,1.5).yaw)<1e-9);   // walking +y: yaw 0
 }
+void camera(){
+    // The camera stands 4 m behind the porter and looks north (+y), rows: right, -up, forward. North of it is in view, south
+    // (behind) and far to the east are not, the camera's own spot is; not a rotation, or a porter 135 m off: no view.
+    auto v=view({192,211,2},{1,0,0, 0,0,-1, 0,1,0},{192,215,0});
+    CHECK(v&&std::fabs(v->forward[1]-1)<1e-6&&seen(*v,{200,240,0})&&seen(*v,{230,240,0})&&!seen(*v,{180,150,0})&&!seen(*v,{260,211,0})&&seen(*v,{192,209,2}));
+    CHECK(!view({192,211,2},{1,0,0, 0,0,1, 0,1,0.5f},{192,215,0})&&!view({192,80,2},{1,0,0, 0,0,-1, 0,1,0},{192,215,0}));
+}
 void ableFlags(){
     CHECK(ableOfFlags(0)&&ableOfFlags(ds::Sprint|ds::Crouch|ds::Cargo|ds::Vehicle|ds::Call|ds::Rest|ds::Passenger));
     CHECK(!ableOfFlags(ds::Down)&&!ableOfFlags(ds::Caught)&&!ableOfFlags(ds::PrivateRoom)&&!ableOfFlags(ds::Sprint|ds::Down));
@@ -295,7 +303,7 @@ void sources(){
     CHECK(!knownSource(9,1,roster)&&!knownSource(0,1,roster)&&!knownSource(4,1,{}));        // a stranger, nobody
 }
 int main(){sources();
-    worldFirst();slide();unseen();handover();hysteresis();tie();stale();farAway();pinned();unable();firstClaim();threatSteals();keepAgainstFlapping();spreadOut();spreadSteady();converge();wire();puppet();ableFlags();left();parsing();
+    worldFirst();slide();unseen();handover();hysteresis();tie();stale();farAway();pinned();unable();firstClaim();threatSteals();keepAgainstFlapping();spreadOut();spreadSteady();converge();wire();puppet();camera();ableFlags();left();parsing();
     if(failures){std::fprintf(stderr,"authority: %d failure(s)\n",failures);return 1;}
     std::puts("authority: dynamic authority over trap members holds (3 games)");
     return 0;

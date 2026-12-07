@@ -89,4 +89,21 @@ struct Release {std::vector<uint64_t> wake;     // slept copies to wake (their A
 // whose actor is not there is gone with the world's own despawn or a load, and nothing is called on it. With the look not readable
 // (`readable` false: the list came back empty) a slept member is kept for the next look, never forgotten.
 Release release(const std::vector<Kept>&,const std::set<uint64_t>& tracked,const std::vector<enemies::Mule>& look,bool readable,bool all);
+// A game without the game (the fake world, mod_test_mule_*): MULEs at places with their AI awake or asleep, and the teleport.
+// Each is listed as enemies::readMules gives one, with a body (LOD 2), its actor at 0x10000 + key * 0x1000 and the key in the
+// first 8 bytes of its locator UUID.
+class Herd {
+public:
+    void set(uint64_t key,const Vec3& at,bool standing=true);
+    std::vector<enemies::Mule> mules() const;
+    bool teleport(uint64_t key,const Vec3& to);
+    std::optional<Vec3> at(uint64_t key) const;
+    // Its AI asleep (MsgSleepAIIndividual) or awake: true when the call changed it.
+    bool sleep(uint64_t key,bool asleep);
+    bool asleep(uint64_t key) const;
+    uint64_t sleeps=0,wakes=0,teleports=0;
+private:
+    struct One { Vec3 at{}; bool standing=true,asleep=false; };
+    std::map<uint64_t,One> mules_;
+};
 }

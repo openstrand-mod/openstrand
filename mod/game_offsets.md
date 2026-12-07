@@ -1746,9 +1746,9 @@ Asked after the group play runs: a copy walked to the holder's places but could 
   like (a faster walk animation or a gait change) are unknown. Needed first: a read-only probe of `obj +0x298` and of
   those actor fields for walking and running MULEs.
 
-What the mod does (`mule_goal.h` `steer` with a gait, `groupmules.h` `gait`): with a forced destination in group play
-it also writes the move speed request 1 (run) when the holder's MULE goes faster than 2.2 m/s or the copy is 2 m behind
-one that moves, in the same flag byte as the destination; otherwise it writes no gait (the game's own stays).
+What the mod does: nothing since the retired `group_enemy_positions` (it wrote the move speed request 1, run, in the
+same flag byte as a forced destination, when the holder's MULE went faster than 2.2 m/s). `mule_goal.h` `steer` writes
+no gait (the game's own stays).
 
 ## Orders: the mission system
 

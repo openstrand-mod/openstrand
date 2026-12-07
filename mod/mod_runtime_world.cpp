@@ -11,7 +11,7 @@ namespace mod_runtime {
     std::string hexKey(uint64_t k){std::ostringstream o;o<<"0x"<<std::hex<<k;return o.str();}
     std::string uuidText(const std::array<uint8_t,16>& u){std::ostringstream o;o<<std::hex<<std::setfill('0');for(uint8_t b:u)o<<std::setw(2)<<unsigned(b);return o.str();}
 #ifdef MOD_FAKE_NETWORK
-    uint64_t herdKey(uint64_t actor){return actor>=0x10000?(actor-0x10000)/0x1000:0;}   // groupmules.h Herd::mules: address 0x10000 + key * 0x1000
+    uint64_t herdKey(uint64_t actor){return actor>=0x10000?(actor-0x10000)/0x1000:0;}   // worldmules.h Herd::mules: address 0x10000 + key * 0x1000
 #endif
     }
 #ifdef _WIN32
@@ -171,7 +171,7 @@ namespace mod_runtime {
         int seen=-1;
         if(puppetViewKnown&&puppetView){   // beyond SeenMaxM a jump is not noticed, a slide of 12 m/s is (live: 25 m at 110 m, first met)
             constexpr double SeenMaxM=60;
-            auto near=[&](const auto& x){return std::hypot(x[0]-puppetView->at[0],x[1]-puppetView->at[1])<=SeenMaxM&&mod::groupmules::seen(*puppetView,x);};
+            auto near=[&](const auto& x){return std::hypot(x[0]-puppetView->at[0],x[1]-puppetView->at[1])<=SeenMaxM&&mod::authority::seen(*puppetView,x);};
             seen=(near(*at)||near(m->at))?1:0;}
         const auto st=au::puppetStep(*at,m->at,w.puppetAt?now-w.puppetAt:au::PuppetEveryMs,w.puppetYaw,seen);w.puppetAt=now;
         if(!st.move)return;
@@ -189,9 +189,9 @@ namespace mod_runtime {
 #endif
         gate=now+mod::authority::PuppetEveryMs;
         puppetViewKnown=false;puppetView.reset();
-        if(worldOnly){   // the camera the HUD draws with, while a world copy may have to move far (the same read as groupmules' hidden snaps)
+        if(worldOnly){   // the camera the HUD draws with, while a world copy may have to move far
             puppetWantCamera=!worldWalkers.empty();
-            mod::hudmarkers::wantCamera(puppetWantCamera||muleWantCamera||groupPingPress.holding());
+            mod::hudmarkers::wantCamera(puppetWantCamera||groupPingPress.holding());
             const auto anchor=anchorNow();
             if(puppetWantCamera&&anchor.pose.available){const auto p=mod::puppet::transform(anchor.pose).position;
                 mod::hudmarkers::Camera cam;bool got=false;
@@ -200,7 +200,7 @@ namespace mod_runtime {
 #else
                 if(fakeCamera){cam=*fakeCamera;got=true;}
 #endif
-                if(got){puppetView=mod::groupmules::view(cam.at,cam.rot,{p[0],p[1],p[2]});puppetViewKnown=puppetView.has_value();}}}
+                if(got){puppetView=mod::authority::view(cam.at,cam.rot,{p[0],p[1],p[2]});puppetViewKnown=puppetView.has_value();}}}
         eachAuthMember(now,false,[&](const AuthMember& a){if(a.world==worldOnly)placePuppet(a.key,a.actor,*a.w,a.tag,now);});}
     // ---- The world's MULEs ---------------------------------------------------------------------------------------------------------
     // The world went (another porter entity): every actor, AI and entity the records name is the old world's; nothing is called.

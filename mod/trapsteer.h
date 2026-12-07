@@ -2,12 +2,12 @@
 // Trap members in the same place in every game of a convoy (docs/reference/features/jobs.md "Trap members in the same
 // place"). A spawn trap made in several games (its option games=all) is one trap: one game owns it (the option owner:
 // the game of who set it off, or the convoy's host) and says where each of its members is, about twice a second, through
-// the relay's STEER (core/broadcast.h types 106 and 107, the path group_enemy_positions uses for MULEs); every other game
+// the relay's STEER (core/broadcast.h types 106 and 107); every other game
 // moves its own copy of that member there with the steering its spawner already has (the forced destination for the
 // walking kinds, a placement for the bosses). Any number of games: each owner says its own traps, each mirror hears the
 // owner of each trap and nobody else.
 //
-// A member's key (on the wire, u56; one key space with the MULEs', told apart by KeyBit): the convoy's id (24 bits), the
+// A member's key (on the wire, u56; one key space with the world's MULEs and BTs, told apart by KeyBit): the convoy's id (24 bits), the
 // trap's trigger (6 bits), the member's index in the trap (8 bits: the registry's members in placement order).
 // Flags (4 bits): Alive, Attacking, Caught (it holds a porter). A member's target is whatever the owner's game chases
 // (its porter, or a remote player's body: Member::target, not on the wire): the mirrors follow the place, not the aim.
@@ -80,14 +80,7 @@ private:
     struct Seen { Member last,before;uint64_t at=0,beforeAt=0;bool two=false; };
     std::map<uint64_t,uint64_t> owners_,members_;std::map<uint64_t,Seen> seen_;
 };
-// The members' groups with the poses of group_enemy_positions (`more`) added, as one STEER: the client sends one STEER every
-// SteerEveryMs whoever asks, so two senders would take each other's turns (live 2026-12-02: 2.4 s without a word of a running
-// MULE). `more` fills what room is left (SteerPosesMax poses, SteerGroupsMax cells), its cell's distance is the one said, and
-// cells and keys stay in the wire's order. PositionsRoom: the poses a saying with `more` leaves to it.
-constexpr size_t PositionsRoom=2;
-std::vector<bc::SteerGroup> with(std::vector<bc::SteerGroup> members,const std::vector<bc::SteerGroup>& more);
-// Only the trap members of a STEERED (the rest: the MULEs of group_enemy_positions), and the rest without them. `world`
-// (given: group_enemy_authority) says which keys of the world's MULEs and BTs this game tracks (isWorldKey or isBtKey and a member of its
-// table): those go with the trap members, and never to the rest (groupmules.h's holders), whose keys are a MULE's own 52 bits.
-bc::SteerNews trapPart(const bc::SteerNews&,bool trap,const std::function<bool(uint64_t)>& world={});
+// Only the members of a STEERED: the trap members' keys, and the world's MULEs and BTs (isWorldKey or isBtKey) that `world`
+// (given: group_enemy_authority) accepts. Any other key (an older game's raw 52-bit MULE key) is dropped.
+bc::SteerNews trapPart(const bc::SteerNews&,const std::function<bool(uint64_t)>& world={});
 }

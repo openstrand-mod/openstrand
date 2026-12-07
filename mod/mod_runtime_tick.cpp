@@ -200,7 +200,7 @@ namespace mod_runtime {
             });
             stage="carry";stages.enter("carry",mod::nowUs());
             if(twin&&gameContext)FEATURE(tickCarry(now));   // what this porter carries, for the other players
-            if(gameContext){FEATURE(tickBoard(now));FEATURE(tickGroupEnemies(now));FEATURE(tickGroupEnemyPositions(now));FEATURE(tickGroupVoidouts(now));FEATURE(tickGroupOrders(now));FEATURE(tickGroupReplays(now));FEATURE(tickGroupRoads(now));FEATURE(tickGroupFootpaths(now));}
+            if(gameContext){FEATURE(tickBoard(now));FEATURE(tickGroupEnemies(now));FEATURE(tickGroupVoidouts(now));FEATURE(tickGroupOrders(now));FEATURE(tickGroupReplays(now));FEATURE(tickGroupRoads(now));FEATURE(tickGroupFootpaths(now));}
             if(gameContext)FEATURE(tickEntityListener(now));
             if(gameContext)FEATURE(tickGroupMaterials(now));
             if(gameContext)FEATURE(tickGroupTogether(now));

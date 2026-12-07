@@ -1,7 +1,7 @@
 // Trap members in the same place (trapsteer.h): three games of a convoy without a game. Ann's game owns the trap and
 // says its members; Bob's and Cid's copies walk (and snap when far) to where Ann's are; poses of the trap from a game
 // that does not own it move nothing; a member not heard any more is not moved; every member gets its turn on the wire;
-// the trap's keys are told apart from the MULEs'; the owner is the trigger player's or the host's.
+// the trap's keys are told apart from any other; the owner is the trigger player's or the host's.
 #include "trapsteer.h"
 #include <cmath>
 #include <set>
@@ -65,7 +65,7 @@ void keys(){
     CHECK(isTrapKey(k)&&keyTeam(k)==0xabcdef&&keyTrigger(k)==63&&keyMember(k)==255&&trapOf(k)==memberKey(0xabcdef,63,0)&&k<=bc::SteerKeyMax);
     CHECK(!isTrapKey(12345)&&ownerOf("host",7,9)==9&&ownerOf("trigger",7,9)==7&&ownerOf("",7,9)==7);
     bc::SteerNews n;n.source=4;bc::SteerGroup g;bc::SteerPose a;a.key=77;bc::SteerPose b;b.key=memberKey(1,1,1);g.poses={a,b};n.groups={g};
-    CHECK(trapPart(n,true).groups.size()==1&&trapPart(n,true).groups[0].poses[0].key==b.key&&trapPart(n,false).groups[0].poses[0].key==77);
+    CHECK(trapPart(n).groups.size()==1&&trapPart(n).groups[0].poses.size()==1&&trapPart(n).groups[0].poses[0].key==b.key);   // a raw key is dropped
 }
 }
 // A member with its own authority (authority.h): its poses come from that player, with the epoch in the key; the trap
@@ -78,7 +78,7 @@ void authorityMember(){
     CHECK(m.where(k0,1000)&&m.where(k0,1000)->at[0]==30);CHECK(m.dropped==2);
 }
 // The world's MULEs (worldmules.h): their keys travel in the same STEER, are said by the same Owner and followed from their
-// authority only; a tracked one goes with the trap members, an untracked or unknown one stays with the MULEs' own keys.
+// authority only; a tracked one goes with the trap members, an untracked or unknown one is dropped.
 void worldKeys(){
     const uint64_t k=WorldBit|0x123456789aULL,u=WorldBit|0x55;
     CHECK(isWorldKey(k)&&!isTrapKey(k)&&isWorldKey(mod::authority::withEpoch(k,200))&&!isWorldKey(memberKey(1,1,1))&&!isWorldKey(77)&&!isWorldKey(k|(uint64_t(1)<<49)));
@@ -93,10 +93,9 @@ void worldKeys(){
     mi.member(u,0);mi.heard(news(2,u,5),1000);CHECK(!mi.where(u,1000));
     bc::SteerNews n2;n2.source=4;bc::SteerGroup g;bc::SteerPose a,b,c;a.key=k;b.key=u;c.key=77;g.poses={a,b,c};n2.groups={g};
     auto tracked=[&](uint64_t x){return x==k;};
-    const auto in=trapPart(n2,true,tracked),out=trapPart(n2,false,tracked);
+    const auto in=trapPart(n2,tracked);
     CHECK(in.groups.size()==1&&in.groups[0].poses.size()==1&&in.groups[0].poses[0].key==k);
-    CHECK(out.groups.size()==1&&out.groups[0].poses.size()==2&&out.groups[0].poses[0].key==u&&out.groups[0].poses[1].key==77);
-    CHECK(trapPart(n2,true).groups.empty()&&trapPart(n2,false).groups[0].poses.size()==3);   // no world option: the old split
+    CHECK(trapPart(n2).groups.empty());   // no world option: none of them
 }
 // The world's BTs (btworld.h): bit 49 keys are said, heard from their authority only and go with the tracked members.
 void btKeys(){
@@ -109,27 +108,6 @@ void btKeys(){
     mi.heard(s,1000);CHECK(!mi.where(k,1000)&&mi.dropped==1);   // not its authority
     s.source=2;mi.heard(s,1000);CHECK(mi.where(k,1000)&&mi.where(k,1000)->at[0]==10);
     auto tracked=[&](uint64_t x){return mod::authority::bare(x)==k;};
-    CHECK(trapPart(s,true,tracked).groups.size()==1&&trapPart(s,false,tracked).groups.empty());
-    CHECK(trapPart(s,true).groups.empty()&&trapPart(s,false).groups.size()==1);
+    CHECK(trapPart(s,tracked).groups.size()==1&&trapPart(s).groups.empty());
 }
-// One STEER carries the members and the poses of group_enemy_positions: neither waits for the other's turn.
-void together(){
-    auto pose=[](uint64_t key,double x){bc::SteerPose p;p.key=key;p.position={x,0,0};return p;};
-    auto group=[](int32_t x,uint16_t d,std::vector<bc::SteerPose> v){bc::SteerGroup g;g.x=x;g.y=0;g.distance=d;g.poses=std::move(v);return g;};
-    const uint64_t a=WorldBit|5,b=WorldBit|9;
-    auto o=with({group(1,0,{pose(a,130),pose(b,140)})},{group(0,40,{pose(77,10)}),group(1,90,{pose(3,150)})});
-    CHECK(o.size()==2&&o[0].x==0&&o[0].distance==40&&o[1].distance==90&&o[1].poses.size()==3&&o[1].poses[0].key==3&&o[1].poses[2].key==b);
-    bc::Steer k;k.player=1;k.sequence=1;k.groups=o;CHECK(bc::detail::steerValid(k));
-    // Both halves are read back as if each had been said alone.
-    bc::SteerNews n;n.source=2;n.groups=o;auto world=[](uint64_t x){return isWorldKey(x);};
-    CHECK(trapPart(n,true,world).groups.size()==1&&trapPart(n,true,world).groups[0].poses.size()==2);
-    const auto rest=trapPart(n,false,world);CHECK(rest.groups.size()==2&&rest.groups[0].distance==40&&rest.groups[1].distance==90&&rest.groups[1].poses.size()==1);
-    // Never more than a STEER holds; the members stay whole, and a key is said once.
-    std::vector<bc::SteerPose> ten,five;for(uint64_t i=0;i<10;++i)ten.push_back(pose(WorldBit|(i+1),i));for(uint64_t i=0;i<5;++i)five.push_back(pose(i+1,i));
-    auto f=with({group(0,0,ten)},{group(0,7,five)});CHECK(f.size()==1&&f[0].poses.size()==bc::SteerPosesMax);k.groups=f;CHECK(bc::detail::steerValid(k));
-    std::vector<bc::SteerGroup> four;for(int i=0;i<4;++i)four.push_back(group(i,0,{pose(WorldBit|uint64_t(i+1),i)}));
-    auto c=with(four,{group(9,5,{pose(50,9)}),group(2,6,{pose(51,9)})});CHECK(c.size()==4&&c[2].poses.size()==2&&c[2].distance==6);k.groups=c;CHECK(bc::detail::steerValid(k));
-    auto once=with({group(0,0,{pose(8,1)})},{group(1,0,{pose(8,130)})});CHECK(once.size()==1&&once[0].poses.size()==1);
-    CHECK(with({},{group(0,1,{pose(5,1)})}).size()==1&&with({group(0,0,{pose(a,1)})},{}).size()==1);
-}
-int main(){three();turns();keys();authorityMember();worldKeys();btKeys();together();if(failures)return 1;std::puts("trap members in the same place: three games follow the owner's members, nobody else's");}
+int main(){three();turns();keys();authorityMember();worldKeys();btKeys();if(failures)return 1;std::puts("trap members in the same place: three games follow the owner's members, nobody else's");}

@@ -131,7 +131,6 @@ constexpr int INVALID_SOCKET=-1;
 #include "vehicleload.h"
 #include "othervehicles.h"
 #include "groupevents.h"
-#include "groupmules.h"
 #include "groupsupply.h"
 #include "groupwear.h"
 #include "grouporders.h"
@@ -865,7 +864,7 @@ struct Runtime final {
     // The words of the AUTHORITY line and the mstate/spawnmembers rows: engaged calm|suspicious|fighting, noticed yes|no, suspicion.
     struct EngageView {std::string engaged,noticed;double suspicion=0;};
     std::optional<EngageView> engageView(uint64_t key) const;
-    std::vector<ds::broadcast::SteerNews> takeSteerNews(uint64_t now);
+    void takeSteerNews(uint64_t now);   // every STEERED the client kept: the members' poses to trapMirror
     // A group's member i in its trap: its key (the trap's groups by key, each counted by its asked count, so every game
     // numbers them alike).
     std::optional<uint64_t> trapMemberKey(uint32_t groupKey,size_t i);
@@ -904,7 +903,7 @@ struct Runtime final {
     // engagement, the puppets' placing).
     struct WorldInfo {uint64_t actor=0,enemyKey=0,group=0,seenAt=0,ai=0;uint32_t id=0;std::array<uint8_t,16> uuid{};std::array<double,3> at{};double metres=0;bool body=false;};   // body: this game has a realized body (an entity) for it: only then it claims or says it
     mod::worldmules::Remote worldHeard;mod::worldmules::Presence nearSams;   // worldHeard: the poses of MULEs not followed yet; nearSams: the players near, with a grace
-    bool puppetViewKnown=false;std::optional<mod::groupmules::View> puppetView;bool puppetWantCamera=false;   // the camera of this tick, for a puppet's slide or snap
+    bool puppetViewKnown=false;std::optional<mod::authority::View> puppetView;bool puppetWantCamera=false;   // the camera of this tick, for a puppet's slide or snap
     std::map<uint64_t,Walker> worldWalkers;std::map<uint64_t,WorldInfo> worldInfo;
     std::set<uint64_t> worldFollowed,worldHandled;   // worldFollowed: the keys followed at the last look; worldHandled: of those, the MULEs (enemies::key) some game runs
     uint64_t worldPorter=0,worldLookAt=0,worldNoteAt=0,worldPuppetAt=0,enemyWorldIgnored=0;bool worldPaused=false;
@@ -2462,23 +2461,9 @@ struct Runtime final {
 #endif
     void tickGroupTogether(uint64_t now);
     void tickGroupEnemies(uint64_t now);
-    // --- MULEs in the same place in group play (groupmules.h): opt-in group_enemy_positions, with group_enemies. Every
-    // look this game's standing MULEs near its porter are sampled (enemyposes::Sampler); the enemy groups whose nearest
-    // porter is this one are said through the relay (STEER), and the MULEs of the groups held elsewhere are walked to the
-    // holder's places with the game's forced destination (mule_goal.h) and teleported from groupmules::SteerSnapM while
-    // they walk, from groupmules::SnapM when they do not take the walk.
-    mod::groupmules::Authority muleAuthority;mod::enemyposes::Sampler muleSampler;mod::enemyposes::Corrector muleCorrector;
-    std::map<uint64_t,uint64_t> muleSteered;std::map<std::string,uint64_t> muleRefusals;
-    std::function<bool(uint64_t,const mod::enemyposes::Place&)> muleMove;bool muleMoveTried=false,muleNoted=false;
-    std::vector<ds::broadcast::SteerGroup> muleSay;   // what tickGroupEnemyPositions wants said (muleSayAt)
-    uint64_t muleAt=0,muleSentAt=0,muleSayAt=0,trapSayingAt=0,mulePorter=0,muleLogAt=0,muleSent=0,muleWrites=0,muleRefused=0,muleSnaps=0,muleSnapRefused=0;size_t muleFollowing=0;
-    std::vector<double> muleErrors;   // since the last summary: each look, how far each followed MULE with a body is from the holder's
-    mod::groupmules::Aims muleAims;uint64_t muleKept=0;
-    bool muleWantCamera=false;uint64_t muleRuns=0,muleRanSeen=0,muleHiddenSnaps=0,muleViewLooks=0,muleLooks=0;std::map<uint64_t,uint64_t> muleRunAt;
 #ifdef MOD_FAKE_NETWORK
-    mod::groupmules::Herd fakeHerd;   // the fake world's MULEs (mod_test_mule_*)
+    mod::worldmules::Herd fakeHerd;   // the fake world's MULEs (mod_test_mule_*)
 #endif
-    void tickGroupEnemyPositions(uint64_t now);
     // Lab only (mule_goal.h): the repeated forced destination of "mulegoto", and the watch of the goal after it.
     struct MuleGoto { bool active=false,first=true; uint64_t key=0,until=0,watchUntil=0,logAt=0,writes=0,refusals=0; mod::mulegoal::Chain chain; mod::mulegoal::Vec3 destination{}; std::string stopped; } muleGoto;
     void tickMuleGoto(uint64_t now);

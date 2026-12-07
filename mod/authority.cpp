@@ -205,6 +205,34 @@ Step puppetStep(const Vec3& here,const Vec3& goal,uint64_t dtMs,double yaw,int s
     s.to={here[0]+dx*f,here[1]+dy*f,here[2]+dz*f};
     return s;
 }
+std::optional<View> view(const Vec3& camera,const std::array<float,9>& rows,const Vec3& porter){
+    for(double c:camera)if(!std::isfinite(c))return std::nullopt;
+    for(double c:porter)if(!std::isfinite(c))return std::nullopt;
+    Vec3 to{porter[0]-camera[0],porter[1]-camera[1],porter[2]-camera[2]};
+    const double d=std::sqrt(to[0]*to[0]+to[1]*to[1]+to[2]*to[2]);
+    if(!(d>=0.3&&d<=50))return std::nullopt;
+    View v;v.at=camera;double best=-2;
+    for(size_t i=0;i<3;++i){
+        Vec3 r{};double n=0;
+        for(size_t j=0;j<3;++j){r[j]=rows[3*i+j];if(!std::isfinite(r[j]))return std::nullopt;n+=r[j]*r[j];}
+        n=std::sqrt(n);if(n<0.9||n>1.1)return std::nullopt;
+        double dot=0;for(size_t j=0;j<3;++j)dot+=r[j]/n*to[j]/d;
+        for(int sign:{1,-1})if(sign*dot>best){best=sign*dot;for(size_t j=0;j<3;++j)v.forward[j]=sign*r[j]/n;}}
+    if(best<0.7)return std::nullopt;   // 45 degrees
+    return v;
+}
+bool seen(const View& v,const Vec3& p){
+    Vec3 to{p[0]-v.at[0],p[1]-v.at[1],p[2]-v.at[2]};
+    const double d=std::sqrt(to[0]*to[0]+to[1]*to[1]+to[2]*to[2]);
+    if(!std::isfinite(d))return true;
+    if(d<ViewNearM)return true;
+    const double c=(to[0]*v.forward[0]+to[1]*v.forward[1]+to[2]*v.forward[2])/d;
+#ifndef MUTANT_AUTHORITY_VIEW_NARROW
+    return c>=std::cos(ViewHalfDeg*3.14159265358979323846/180);
+#else
+    return c>=0.99;   // the mutant: only straight ahead counts as seen
+#endif
+}
 bool ableOfFlags(uint16_t flags){
 #ifndef MUTANT_AUTHORITY_FLAGS
     return !(flags&(ds::Down|ds::Caught|ds::PrivateRoom));

@@ -23,7 +23,7 @@ constexpr size_t SendQueueMax=64,PostsKept=16;
 // part of it when its porter is within ConvoyTrapMetres (flat) of the trap's place, the reach of a fight's offer
 // (bts::FightRange):
 // - a MULE trap: the same `mulereinforce N X Y Z K` in this game (its own MULEs at the same place: reinforcements have no
-//   locator UUID that group_enemies or group_enemy_positions could match across games), cleaned up as its own trap is
+//   locator UUID that group_enemies or group_enemy_authority could match across games), cleaned up as its own trap is
 //   (`mulerelease 0 K`, its own key, when the stage it fired in or the run ends);
 // - a catcher boss trap: no second fight. The member who set it off owns the fight and offers it (host_fights); this
 //   game joins it as a visitor (join_fights, fights.h) and shows its copy. When the trap's stage or the run ends, the
