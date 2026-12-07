@@ -3,7 +3,7 @@
 // in launcher.ini and in the game's config, and the server's list, publish and submit over a stand-in transport.
 // MUTANT_CHALLENGES_* and MUTANT_CONFIG_ROUTE_DROPPED must fail here.
 #include "challenges.h"
-#include "../world/json.h"
+#include "../common/json.h"
 #include <cstdio>
 #include <fstream>
 using namespace launcher;

@@ -1,7 +1,7 @@
 #include "testsaves.h"
 #include "saves.h"
 #include "core.h"
-#include "../world/json.h"
+#include "../common/json.h"
 #include <algorithm>
 #include <cstring>
 #include <fstream>

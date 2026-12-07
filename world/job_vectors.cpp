@@ -2,7 +2,7 @@
 // JavaScript port must answer the same way. Reads {"docs": [text], "routes": [[[x,y,z]]], "pastes": [text]} on standard
 // input and writes the verdicts, the limits and the spawn kinds as JSON; job_vectors.py builds the cases and
 // test_job_editor.js compares. Not part of the server.
-#include "json.h"
+#include "../common/json.h"
 #include "../mod/jobs.h"
 #include <iostream>
 #include <iterator>

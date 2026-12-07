@@ -1,6 +1,6 @@
 #include "install.h"
 #include "../dist/sha256.h"
-#include "../world/json.h"
+#include "../common/json.h"
 #include <algorithm>
 #include <cctype>
 #include <fstream>

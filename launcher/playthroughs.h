@@ -5,7 +5,7 @@
 // ever deleted or overwritten (a replaced set goes to history\, a deleted playthrough to trash\). Portable and
 // game-free: the window code and the transfer of the host's save only call this API.
 // Design and the on-disk layout: docs/reference/launcher.md "Playthroughs".
-#include "../world/json.h"
+#include "../common/json.h"
 #include <cstdint>
 #include <filesystem>
 #include <functional>

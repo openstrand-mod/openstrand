@@ -5,7 +5,7 @@
 // decisions, the typed blockers and the enumerated options once, here, for the mod and the server alike; document()
 // writes the JSON at read time, so ages and countdowns are those of the read, not of the build.
 // Players are named by their server party (partyOf: the number the server gives every event of theirs), never by account.
-#include "json.h"
+#include "../common/json.h"
 #include "storycases.h"
 #include <algorithm>
 #include <cstdint>

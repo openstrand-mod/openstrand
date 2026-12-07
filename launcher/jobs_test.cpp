@@ -1,7 +1,7 @@
 // The launcher's publishing opt-in: host/join preparation, signed identity, config and diagnostics. No game clients.
 #include "core.h"
 #include "strand.h"
-#include "../world/json.h"
+#include "../common/json.h"
 #include "../world/signatures.h"
 #include <chrono>
 #include <cctype>

@@ -1,5 +1,5 @@
 #include "challenges.h"
-#include "../world/json.h"
+#include "../common/json.h"
 #include <algorithm>
 #include <cmath>
 #include <fstream>

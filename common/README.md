@@ -1,3 +1,23 @@
+# Shared code
+
+The helpers every tree (the server in `world/`, the directory, the launcher, the mod and the proxy) includes from
+here, each in one place. Header-only, so a tree needs no new build step to use them:
+
+| Header | What |
+|---|---|
+| `json.h` | The JSON value and strict parser; `json::quote` writes a JSON string by hand |
+| `http.h` | HTTP/1.1 framing: request heads (servers), answers (clients), Content-Length, request and answer texts |
+| `http_client.h` | The blocking client: one request per connection, bounded in time and size, read through `http.h` |
+| `hash.h` | FNV-1a 64 and 32 (`Fnv64ShortBasis` is the basis of keys already on the wire), the base-62 digits |
+| `utf8.h` | `unicode::valid`, `validText` (no control characters), `cut` (never splits a character), conversions |
+| `fileio.h` | `common::replaceFile`: write, flush to the disk, move over the old file in one step |
+| `random.h` | The system's random generator (`osRandom`, `random64`, `randomHex`) |
+
+The API's paths and shared field names are in [../core/api.h](../core/api.h). `world/json.h` forwards to `json.h`
+for the mod's sources that still include it there. `make -C common shared-test` runs `shared_test.cpp`, its mutants
+and `../tools/check_shared.py`, which fails when a file outside these headers holds a new copy of a helper (budgets
+in the script only go down).
+
 # Shared diagnostics
 
 `diag_log.h` is the header-only UTF-8 logger used by the mod, proxy, launcher

@@ -1,5 +1,5 @@
 #include "jobs.h"
-#include "../world/json.h"
+#include "../common/json.h"
 #include <algorithm>
 #include <stdexcept>
 namespace launcher::jobs {

@@ -6,7 +6,7 @@ override CXX := $(strip $(OBJCACHE) $(CXX))
 FLAGS := -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread
 MONO := ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
 CRYPTO := ../world/identity.cpp ../world/signatures.cpp $(MONO)
-HEADERS := protocol.h http.h ../world/identity.h ../world/signatures.h ../world/json.h ../world/limits.h
+HEADERS := protocol.h http.h ../world/identity.h ../world/signatures.h ../common/json.h ../world/limits.h
 SOURCES := protocol_test.cpp protocol.cpp $(CRYPTO)
 build:
 	mkdir -p build

@@ -1,6 +1,6 @@
 #pragma once
 // Optional completion coverage. Checkpoints stay opaque to the server; only the authorised publisher supplies it.
-#include "json.h"
+#include "../common/json.h"
 #include <algorithm>
 #include <optional>
 #include <set>

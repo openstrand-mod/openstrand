@@ -5,7 +5,7 @@
 // players and what waits, and makes those calls: members, removing all of a player's objects, the review queue and
 // the rules. Portable (strand.h's transport), so the game-free tests run it against the built openstrand-server.
 #include "strand.h"
-#include "../world/json.h"
+#include "../common/json.h"
 namespace launcher::owner {
 // Whether this launcher holds the owner key of the session's server: it hosts that server, started with its own key.
 bool available(const Session&,const world::identity::Keys&);

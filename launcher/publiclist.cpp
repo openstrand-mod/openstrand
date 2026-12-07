@@ -1,7 +1,7 @@
 // The Public servers list core (publiclist.h). Mutants: MUTANT_PUBLIST_* (publiclist_test.cpp must fail on each).
 #include "publiclist.h"
 #include "strand.h"
-#include "../world/json.h"
+#include "../common/json.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdio>

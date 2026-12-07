@@ -3,7 +3,7 @@
 // as his game last said them, for the others' maps. Header only, so the server's builds need no new source. A set is
 // held in memory only (the player's own save keeps his pins), the newest replaces the last, and it goes when its game
 // stops saying it for FreshSeconds. No game object is made from it anywhere: the others' games draw it as map icons.
-#include "json.h"
+#include "../common/json.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>

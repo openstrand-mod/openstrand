@@ -1,6 +1,6 @@
 #pragma once
 // Story checkpoint transport: opaque bytes on the server; the receiving launcher validates the checkpoint.
-#include "json.h"
+#include "../common/json.h"
 #include "storyfinish_format.h"
 #include "../dist/sha256.h"
 #include <algorithm>

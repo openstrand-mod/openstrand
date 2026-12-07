@@ -12,7 +12,7 @@ FLAGS = -std=c++17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0602 -static-libgcc -stati
 # -static: MSYS2's toolchain otherwise links libwinpthread-1.dll dynamically and the binaries fail to start (0xC000007B).
 # Players' keys: ../world/identity.* on the vendored Monocypher (../vendor/monocypher).
 SRC = update.cpp publiclist.cpp jobs.cpp ../mod/jobs.cpp ../mod/route.cpp core.cpp group_features.cpp install.cpp strand.cpp owner.cpp saves.cpp testsaves.cpp ../mod/config.cpp ../redirect/path_map.cpp ../world/identity.cpp ../world/collection.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
-HEADERS = theme.h theme_win.h padnav.h padnav_win.h update.h publiclist.h publiclist_win.h jobs.h ../mod/jobs.h ../mod/storyjobs.inc ../mod/route.h group_features.h ../world/colours.h ../world/collection.h ../common/diag_log.h ../common/crash_handler.h core.h install.h ../dist/sha256.h strand.h owner.h testsaves.h testsaves_repairs.inc ../world/json.h ../world/identity.h ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h saves.h net_win.h adapters_win.h launch_win.h ../mod/config.h ../mod/identity.h ../redirect/startup_policy.h vendor/coop_invite.h
+HEADERS = theme.h theme_win.h padnav.h padnav_win.h update.h publiclist.h publiclist_win.h jobs.h ../mod/jobs.h ../mod/storyjobs.inc ../mod/route.h group_features.h ../world/colours.h ../world/collection.h ../common/diag_log.h ../common/crash_handler.h core.h install.h ../dist/sha256.h strand.h owner.h testsaves.h testsaves_repairs.inc ../common/json.h ../world/identity.h ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h saves.h net_win.h adapters_win.h launch_win.h ../mod/config.h ../mod/identity.h ../redirect/startup_policy.h vendor/coop_invite.h
 SRC += storysave.cpp advice.cpp
 HEADERS += storysave.h advice.h ../world/storysave_format.h
 SRC += playthroughs.cpp playflow.cpp
@@ -36,7 +36,7 @@ build/openstrand.exe: main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VO
 build/core-test: core_test.cpp $(SRC) $(HEADERS) ../world/signatures.cpp ../world/signatures.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror core_test.cpp $(SRC) ../world/signatures.cpp -o $@
 # The install core shared with Setup (install.h), in fake folders.
-build/install-test: install_test.cpp install.cpp install.h ../dist/sha256.h ../world/json.h | build
+build/install-test: install_test.cpp install.cpp install.h ../dist/sha256.h ../common/json.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror install_test.cpp install.cpp -o $@
 build/invite-test: vendor/tests/coop_invite_test.c vendor/coop_invite.h | build
 	cc -std=c99 -O1 -g -Wall -Wextra -Ivendor $< -o $@
@@ -135,7 +135,7 @@ test: jobboard-test
 
 # Update check: versions, the release list, the choice, the checksum and the download over a stand-in network.
 UPDATE_TEST_SRC = update_test.cpp update.cpp
-build/update-test: $(UPDATE_TEST_SRC) update.h ../dist/sha256.h ../world/json.h | build
+build/update-test: $(UPDATE_TEST_SRC) update.h ../dist/sha256.h ../common/json.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(UPDATE_TEST_SRC) -o $@
 update-test: build/update-test
 	./build/update-test
@@ -236,7 +236,7 @@ test: advice-test
 # under a journal, in a temporary tree with a file system that fails at every operation. Links only the save code.
 PLAYTHROUGHS_TEST_SRC = playthroughs_test.cpp playthroughs.cpp saves.cpp
 PLAYTHROUGHS_MUTANTS = PT_COPY_VERIFY PT_DECIDE_SILENT PT_DECIDE_UNKNOWN PT_DELETE_ACTIVE PT_DELETE_REMOVE PT_GAME_RUNNING PT_HISTORY_EMPTY PT_ID_PATH PT_ID_VALID PT_INDEX_LOST PT_INDEX_NEWER PT_JOURNAL_PATH PT_LINKED PT_LINKED_PARENT PT_MIGRATE_MOVES PT_NO_PROGRESS PT_OVERWRITE PT_PLAYTIME_LOOSE PT_PROFILE_MOVED PT_PRUNE_ALL PT_PRUNE_NONE PT_ROLLBACK_SKIP PT_TAKE_HISTORY PT_TAKE_IDEMPOTENT PT_TAKE_RESIGN PT_TAKE_VALIDATE PT_TAKE_READBACK PT_UNDO_LOSS PT_UNDO_NOOP PT_UNKNOWN_FIELDS
-build/playthroughs-test: $(PLAYTHROUGHS_TEST_SRC) playthroughs.h saves.h saves_vectors.h ../world/json.h | build
+build/playthroughs-test: $(PLAYTHROUGHS_TEST_SRC) playthroughs.h saves.h saves_vectors.h ../common/json.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(PLAYTHROUGHS_TEST_SRC) -o $@
 playthroughs-test: build/playthroughs-test
 	./build/playthroughs-test

@@ -3,7 +3,7 @@
 // install made under it, Steam library parsing. Every protection has a mutant in
 // test_mutants.py that must make this fail ("install oracle:" on stderr, exit 1).
 #include "install.h"
-#include "../world/json.h"
+#include "../common/json.h"
 #include <cstdlib>
 #include <fstream>
 #include <iostream>

@@ -12,7 +12,7 @@
 #include "identity.h"
 #include "stats.h"
 #include "colours.h"
-#include "json.h"
+#include "../common/json.h"
 #include "lostcargo.h"
 #include "wasted.h"
 #include "lockers.h"

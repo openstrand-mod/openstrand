@@ -9,7 +9,7 @@
 // Which missions are a locker's: a supply (mt "Supply": counted items left for others) or a mission that starts at a
 // place (`sid` a facility's construction id, the same in every game, or `dsi` a player structure's place): cases left in
 // a facility's shared locker, or in a postbox. Lost cargo lying in the open (no start place) is not handled here.
-#include "json.h"
+#include "../common/json.h"
 #include <algorithm>
 #include <cstdint>
 #include <functional>

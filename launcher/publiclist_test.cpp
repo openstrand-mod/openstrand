@@ -6,7 +6,7 @@
 #include "strand.h"
 #include "../directory/protocol.h"
 #include "../mod/config.h"
-#include "../world/json.h"
+#include "../common/json.h"
 #include <arpa/inet.h>
 #include <algorithm>
 #include <chrono>
