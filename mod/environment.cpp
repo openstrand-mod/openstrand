@@ -1,4 +1,5 @@
 #include "environment.h"
+#include "../common/hash.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -20,7 +21,7 @@ bool code(const discovery::Sampler& s,Code site) {
     if(!executable)return false;
     std::vector<unsigned char> bytes(site.size);
     if(!s.readStrict(at,bytes.data(),bytes.size()))return false;
-    uint64_t h=14695981039346656037ULL;for(auto b:bytes)h=(h^b)*1099511628211ULL;
+    const uint64_t h=common::fnv1a64Bytes(bytes.data(),bytes.size());
     return h==site.fingerprint;
 }
 struct Copies {

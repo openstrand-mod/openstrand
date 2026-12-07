@@ -1,4 +1,5 @@
 #include "bt_identity.h"
+#include "../common/hash.h"
 #include <algorithm>
 namespace mod::bt_identity {
 bool valid(Kind k){return k>=Kind::Gazer&&k<=Kind::Whale;}
@@ -12,13 +13,11 @@ bool validKey(uint64_t k){
 }
 uint64_t memberKey(const UUID& id){
     if(std::all_of(id.begin(),id.end(),[](uint8_t b){return b==0;}))return 0;
-    uint64_t h=14695981039346656037ull;
-    for(size_t i=0;i<id.size();++i){
+    size_t n=id.size();
 #ifdef MUTANT_BT_ID_TRUNCATE
-        if(i>=8)break;
+    n=std::min<size_t>(n,8);
 #endif
-        h=(h^id[i])*1099511628211ull;
-    }
+    const uint64_t h=common::fnv1a64Bytes(id.data(),n);
     return KeyBit|(h&HashMask);
 }
 bool compatible(const Record& a,const Record& b){

@@ -1,4 +1,5 @@
 #include "groupscan.h"
+#include "../common/hash.h"
 #include "fast_timers.h"
 #include "nametag.h"
 #include "signals.h"
@@ -118,11 +119,11 @@ std::vector<bc::ScanMark> compose(const std::array<double,3>& origin,uint16_t ra
 
 // --- Receiving ----------------------------------------------------------------------------------------------------------
 uint64_t markId(uint64_t sender,uint32_t serial,size_t index){
-    uint64_t h=1469598103934665603ull;
-    for(unsigned i=0;i<8;++i){h^=uint8_t(sender>>(8*i));h*=1099511628211ull;}
-    for(unsigned i=0;i<4;++i){h^=uint8_t(serial>>(8*i));h*=1099511628211ull;}
-    h^=0x53;h*=1099511628211ull;   // 'S': never the ping's own hash of the same sender and serial
-    for(unsigned i=0;i<2;++i){h^=uint8_t(index>>(8*i));h*=1099511628211ull;}
+    uint64_t h=common::Fnv64ShortBasis;
+    auto mix=[&](uint64_t v,unsigned n){unsigned char b[8];for(unsigned i=0;i<n;++i)b[i]=uint8_t(v>>(8*i));h=common::fnv1a64Bytes(b,n,h);};
+    mix(sender,8);mix(serial,4);
+    mix(0x53,1);   // 'S': never the ping's own hash of the same sender and serial
+    mix(index,2);
     return 0x5047000000000000ull|(h&0xffffffffffffull);
 }
 void Shown::expire(uint64_t now){
