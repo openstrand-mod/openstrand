@@ -14,7 +14,7 @@ int main() {
     for(auto p:std::vector<std::vector<int>>{{},{-1,-1},{256},{-2}}) {bool threw=false;try{uniqueSignature({},p);}catch(const std::invalid_argument&){threw=true;}assert(threw);}
     std::string good=R"({"slot":0,"nickname":"test","provider":"synthetic","session":123})";
     {std::string group=R"({"server":"127.0.0.1","others":8,"discovery_sha256":"9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b","slot":0,"nickname":"test","provider":"game","session":123,"required":true,"game_thread":true,"puppet_probe":true,"server_info":true,"relay":"127.0.0.1:8090","relay_key":"key","relay_mode":"broadcast","player_id":7,"online_server":"http://127.0.0.1:8089/auth/ds","strand_token":"abc","travel":true})";
-     auto travel=mod::parseConfig(group);assert(travel.travel);
+     auto travel=mod::parseConfig(group);assert(travel.travel&&!travel.playerStats&&!travel.playerMap&&mod::soloPresence(travel));   // travel goes to where a lone player is
      for(auto field:{std::string("server_info"),std::string("game_thread"),std::string("puppet_probe")}){auto bad=group;auto at=bad.find("\""+field+"\":true");bad.replace(at,field.size()+7,"\""+field+"\":false");bool refused=false;try{mod::parseConfig(bad);}catch(...){refused=true;}assert(refused);}
      for(auto pair:std::vector<std::pair<std::string,std::string>>{{"\"relay_mode\":\"broadcast\"","\"relay_mode\":\"pairs\""},{"\"strand_token\":\"abc\",",""}}){auto bad=group;auto at=bad.find(pair.first);bad.replace(at,pair.first.size(),pair.second);bool refused=false;try{mod::parseConfig(bad);}catch(...){refused=true;}assert(refused);}}
     auto c=mod::parseConfig(good);assert(!c.travel);assert(c.slot==0&&c.logging&&!c.serverAddress);
@@ -288,6 +288,15 @@ int main() {
       // Player statistics (playerstats.h): off by default; the server and its token, nothing else.
       {auto counted=mod::parseConfig(withKeys(online,"\"player_stats\":true,\"strand_token\":\"abcDEF123\""));assert(counted.playerStats&&!counted.chat&&!mod::parseConfig(online).playerStats);
        assert(refused(withKeys(online,"\"player_stats\":true"))&&refused(withKeys(game,"\"player_stats\":true,\"strand_token\":\"abc\""))&&refused(withKeys(online,"\"player_stats\":1,\"strand_token\":\"abc\"")));}
+      // Presence while nobody is near: the leaderboards count it, and the map (with its HUD markers) and travel place a lone
+      // player from it; without it the server keeps him where he last had someone near (live: playerhud, the map's place of a
+      // player 370 m from the other stayed at his teleport for 60 s while he walked 60 m on).
+      {auto map=mod::parseConfig(withKeys(online,"\"player_map\":true,\"strand_token\":\"abcDEF123\""));
+       assert(mod::soloPresence(map)&&!map.playerStats);
+       assert(mod::soloPresence(mod::parseConfig(withKeys(online,"\"player_map\":true,\"player_hud\":true,\"strand_token\":\"abcDEF123\""))));
+       assert(mod::soloPresence(mod::parseConfig(withKeys(online,"\"player_stats\":true,\"strand_token\":\"abcDEF123\""))));
+       assert(!mod::soloPresence(mod::parseConfig(withKeys(online,"\"chat\":true,\"strand_token\":\"abcDEF123\""))));
+       assert(!mod::soloPresence(mod::parseConfig(online)));}
       auto told=mod::parseConfig(withKeys(online,"\"strand_notices\":true,\"strand_token\":\"abcDEF123\""));
       assert(told.strandNotices&&told.strandToken=="abcDEF123"&&!mod::parseConfig(online).strandNotices);
       assert(refused(withKeys(game,"\"strand_notices\":true,\"strand_token\":\"abc\"")));                  // no online server

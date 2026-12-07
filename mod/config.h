@@ -181,6 +181,17 @@ struct Config {
 constexpr size_t ConfigMax=8192;   // 4096 until a route challenge (up to about 4000 characters) had to fit
 constexpr size_t RouteMax=4000;    // the longest `route` string (route.h BytesMax in base32 with its dashes)
 Config parseConfig(const std::string&);
+// Presence to the relay while nobody is near (the broadcast client's soloPresence). The server learns where a player is
+// only from his presence, and a game with nobody near sends none without it: the leaderboards' distances (player_stats),
+// the players' map and its HUD markers (player_map) and the place travel goes to would keep him where he last had
+// someone near.
+inline bool soloPresence(const Config& c){
+#ifndef MUTANT_CONFIG_SOLO_PRESENCE
+    return c.playerStats||c.playerMap||c.travel;
+#else
+    return c.playerStats;
+#endif
+}
 // A numeric IPv4 address a server or player may have: loopback 127.0.0.0/8, or any unicast address (LAN, a VPN such as
 // Tailscale, or public). Refuses names, 0.0.0.0/8, broadcast, multicast and reserved 240/4. Host byte order.
 std::optional<uint32_t> peerAddress(const std::string&);

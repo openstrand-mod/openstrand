@@ -16,6 +16,11 @@ label under the cursor is the player's name. The list comes from `GET .../coop/m
 crowded server answers with the nearest 128 on that map. The game asks every 2 s, or after the longer wait the server gives
 (at most 30 s); after three failed reads in a row it waits 15 s. Under `map` off nobody is listed.
 
+The server knows a player's place only from his presence to the relay, and a game with nobody near sends none unless it
+asks to (`soloPresence`, `config.h`): `player_map`, `player_stats` and `travel` each ask, so a player far from everyone
+still moves on the others' maps (before, a `player_map` config without `player_stats` left him where he last had someone
+near; test in `unit.cpp`, mutant `CONFIG_SOLO_PRESENCE`).
+
 The icons are added to the list the map menu builds at each update, through one retargeted call, and read from a lock-free
 copy, so the menu never waits for the network. Each carries a place, a kind and an id of the mod's; no marker, entity or
 mission is made, so nothing reaches the save or the world and walking to the place triggers nothing. If the game's code
