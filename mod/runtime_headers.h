@@ -143,7 +143,6 @@ constexpr int INVALID_SOCKET=-1;
 #include "groupwear.h"
 #include "grouporders.h"
 #include "storycases.h"
-#include "../world/storystate.h"
 #include "roadshare.h"
 #include "groupfootpaths.h"
 #include "freebuild.h"

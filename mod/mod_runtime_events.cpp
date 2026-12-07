@@ -1,4 +1,4 @@
-#include "runtime.h"
+#include "runtime_storystate.h"
 #include "gamelayout.h"
 #include "../core/api.h"
 #include "../common/fileio.h"

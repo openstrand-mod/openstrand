@@ -19,13 +19,9 @@ using Roster=std::map<uint64_t,unsigned>;
 std::optional<Roster> parse(const std::string&);   // atomic replacement; malformed/duplicate/oversized answers refused
 // The mod log's line for a roster: "COLOURS 2 players: 7=blue 9=teal" (ids in order), so a live run can compare clients.
 std::string describe(const Roster&);
-inline uint32_t lookup(const Roster& roster,uint64_t id){
-#ifndef MUTANT_COLOURS_LOOKUP
-    auto it=roster.find(id);return it==roster.end()?0:rgb(int(it->second));
-#else
-    (void)id;return roster.empty()?0:rgb(int(roster.begin()->second));
-#endif
-}
+// A player's colour by id (0: unknown). In colours.cpp, not inline: its mutant then reaches that file alone, not every
+// runtime part that reads this header.
+uint32_t lookup(const Roster& roster,uint64_t id);
 struct Result {int status=0;std::string body;};
 class Link {
 public:

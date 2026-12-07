@@ -35,6 +35,13 @@ std::string describe(const Roster& roster){
     return out+"\n";
 }
 Roster Link::roster() const {std::lock_guard<std::mutex> g(lock_);return roster_;}
+uint32_t lookup(const Roster& roster,uint64_t id){
+#ifndef MUTANT_COLOURS_LOOKUP
+    auto it=roster.find(id);return it==roster.end()?0:rgb(int(it->second));
+#else
+    (void)id;return roster.empty()?0:rgb(int(roster.begin()->second));
+#endif
+}
 uint32_t Link::get(uint64_t id) const {std::lock_guard<std::mutex> g(lock_);return lookup(roster_,id);}
 void Link::run(){
     std::unique_lock<std::mutex> g(lock_);

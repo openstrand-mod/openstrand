@@ -1793,9 +1793,11 @@ struct Runtime final {
     // The group story state (../world/storystate.h, docs/design/group-story-state.md): built at the end of each story look
     // (1 Hz, game thread) and published whole under storyViewLock; any thread takes the last one (storyStateDocument), and
     // its ages and countdowns are those of the read. A replay (puppet.storyview "replay FILE") is shown instead until "live".
-    struct StorySnapshot {world::storystate::State state;uint64_t revision=0;};
+    // The snapshot and the replay's frames (StorySnapshot, StoryReplayState) are in runtime_storystate.h, read by
+    // mod_runtime_storystate.cpp and mod_runtime_events.cpp alone; storyReplays is taken under storyViewLock only.
+    struct StorySnapshot;struct StoryReplayState;
     std::mutex storyViewLock;std::shared_ptr<const StorySnapshot> storyView;std::string storyViewKey;uint64_t storyViewRevision=0;
-    std::vector<world::storystate::Frame> storyReplay;uint64_t storyReplayStart=0;std::filesystem::path storyViewCommand;
+    mod::FeatureState<StoryReplayState> storyReplays;std::filesystem::path storyViewCommand;
     void publishStoryState(const mod::storycases::View&,const mod::storycases::Settings&,uint64_t now);
     json::Value storyStateDocument();
     void tickStoryView();   // the lab verbs of puppet.storyview: print, replay FILE, live
