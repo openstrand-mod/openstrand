@@ -174,10 +174,10 @@ MOD_API void mod_test_set_job_fight(int on) {std::lock_guard<std::mutex> lock(li
 static void fakeArenaOp(mod::bosstrap::Sandbox& a,int op,double v){
     switch(op){case 1:a.loaded=v!=0;break;case 2:a.worldChange();break;case 3:a.life=float(v);break;case 4:a.fight=v!=0;break;case 5:a.spawnable=v!=0;break;case 6:a.pollsToLoad=unsigned(v);break;case 7:a.loadable=v!=0;break;case 8:a.late=v!=0;break;default:break;}}
 MOD_API void mod_test_arena_trap(int op,double v) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
-    for(auto& a:r.fakeArenas)fakeArenaOp(a,op,v);}   // both bosses' arenas (one world)
+    for(size_t i=0;i<2;++i)fakeArenaOp(r.fakeArena(i),op,v);}   // both bosses' arenas (one world)
 // The same for one boss's arena (0 titan, 1 whale): its life, its fight, ...
 MOD_API void mod_test_arena_trap_boss(int boss,int op,double v) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime||boss<0||boss>1)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
-    fakeArenaOp(r.fakeArenas[size_t(boss)],op,v);}
+    fakeArenaOp(r.fakeArena(size_t(boss)),op,v);}
 MOD_API void mod_test_set_call(int on) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeCall=on!=0;}
 // The fake porter's Odradek scan (group_scan): his scan counter (pulse; -1 unreadable), the scanner's range (0: unknown) and
 // what the scan found, `count` rows of five numbers: kind (1 a BT, 2 cargo), x, y, z (the core's State axes, y up), and a
@@ -509,12 +509,7 @@ unsigned mod_status(char* out,unsigned cap) {
         o<<",\"bossstate_sample_ms\":"<<r.bossStateSampled<<",\"bossstate\":"<<r.bossStateJson;
         o<<",\"godmode\":"<<r.godmodeJson;
         o<<",\"job\":"<<(r.jobGlue?r.jobGlue->statusJson():std::string("{\"on\":false,\"state\":\"off\"}"));
-        {const size_t shown=r.arenaTraps[0].active()||!r.arenaTraps[1].active()?0:1;   // the active driver (the titan's first)
-         o<<",\"arena_trap\":"<<r.arenaTraps[shown].statusJson()<<",\"arena_traps\":["<<r.arenaTraps[0].statusJson()<<","<<r.arenaTraps[1].statusJson()<<"]";
-#ifdef MOD_FAKE_NETWORK
-         o<<",\"fake_arena\":"<<r.fakeArenas[shown].json()<<",\"fake_arenas\":["<<r.fakeArenas[0].json()<<","<<r.fakeArenas[1].json()<<"]";
-#endif
-        }
+        o<<r.arenaStatusJson();   // the active driver (the titan's first) and both
         o<<",\"job_caption\":{\"up\":"<<(r.jobCaption.up()?"true":"false")<<",\"shows\":"<<r.fakeJobShows<<",\"hides\":"<<r.fakeJobHides<<"}";
         o<<",\"strandbox\":"<<r.strandboxStatus();
         o<<",\"job_board\":"<<r.jobBoardStatus();

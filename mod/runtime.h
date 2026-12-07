@@ -185,15 +185,17 @@ struct Runtime final {
     // One driver per boss (index 0 titan, 1 whale, as arenaLoads): a titan trap's and a whale trap's fights may run at
     // once. A driver's fight is keyed (catcherfar ... K, catcherat_end 107 ID, catcherfar_drop 0 K) when another fight of
     // the spawner lines runs as it asks for its own; alone it takes the unkeyed lines, as before.
-    std::array<mod::bosstrap::Driver,2> arenaTraps;std::array<mod::jobrunner::ArenaWant,2> arenaWanted;std::vector<mod::bosstrap::News> arenaNews;
-    std::array<bool,2> arenaLost{};   // the job ended while the world is going (the boss won): the driver's Want::lost, once
-    std::array<std::optional<uint32_t>,2> arenaKey;std::array<mod::jobs::Sample::ArenaSeen,2> jobArenaSeen;   // the key of a driver's keyed far fight, until its drop
+    // The drivers, the wants and news, the keys, what the job saw and the fake world's arenas: ArenaState in
+    // runtime_arena.h, held in arena (featurestate.h) and read by mod_runtime_registry.cpp and mod_runtime_interface.cpp
+    // alone (arenaLoadMine and the refusal notes are in SpawnRegState).
+    struct ArenaState;mod::FeatureState<ArenaState> arena;
     static constexpr uint32_t ArenaKeyBase=0xfffff0;static constexpr uint8_t JobFights=2;   // the job default: two fights at once
     bool arenaAnyFight() const;
     // The catcher id of a driver's fight made in this world (NoActor: none).
     uint32_t arenaFightId(size_t i) const;
+    std::string arenaStatusJson();   // the status's arena_trap(s) (and fake_arena(s)) members, each with its leading comma
 #ifdef MOD_FAKE_NETWORK
-    std::array<mod::bosstrap::Sandbox,2> fakeArenas;   // the fake world's arenas, far fights and world (mod_test_arena_trap)
+    mod::bosstrap::Sandbox& fakeArena(size_t i);   // the fake world's arena of driver i (mod_test_arena_trap)
 #endif
     // The boss API (bossapi.h): titans, whales, octopuses and quads placed at will. Its Director is stepped on the game thread (tickBosses);
     // its executor is the lab lines' own functions, so every check of theirs applies.

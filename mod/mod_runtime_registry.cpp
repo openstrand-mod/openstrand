@@ -7,6 +7,7 @@
 #include "runtime_trapsteer.h"
 #include "runtime_spawners.h"
 #include "runtime_spawnreg.h"
+#include "runtime_arena.h"
 #include "codepatch.h"
 #include "gamelayout.h"
 
@@ -2093,6 +2094,21 @@ namespace mod_runtime {
         try{regState->patrolApi=mod::patrolpath::native(*sampler);return true;}
         catch(const std::exception& e){regState->patrolUnavailable=e.what();note(("PATROLPATH unavailable: "+regState->patrolUnavailable+"\n").c_str());return false;}}
 #endif
+    bool Runtime::arenaAnyFight() const {for(auto& t:arena->arenaTraps)if(t.phase()==mod::bosstrap::Phase::Fighting||t.fightMine())return true;return false;}
+    uint32_t Runtime::arenaFightId(size_t i) const {
+        if(arena->arenaKey[i]){auto it=spawnMade.fights.find(*arena->arenaKey[i]);return it==spawnMade.fights.end()?mod::spawners::NoActor:it->second.fight.id&mod::spawners::NoActor;}
+        return spawnMade.fight?spawnMade.fight->id&mod::spawners::NoActor:mod::spawners::NoActor;}
+    std::string Runtime::arenaStatusJson(){
+        std::ostringstream o;
+        const size_t shown=arena->arenaTraps[0].active()||!arena->arenaTraps[1].active()?0:1;   // the active driver (the titan's first)
+        o<<",\"arena_trap\":"<<arena->arenaTraps[shown].statusJson()<<",\"arena_traps\":["<<arena->arenaTraps[0].statusJson()<<","<<arena->arenaTraps[1].statusJson()<<"]";
+#ifdef MOD_FAKE_NETWORK
+        o<<",\"fake_arena\":"<<arena->fakeArenas[shown].json()<<",\"fake_arenas\":["<<arena->fakeArenas[0].json()<<","<<arena->fakeArenas[1].json()<<"]";
+#endif
+        return o.str();}
+#ifdef MOD_FAKE_NETWORK
+    mod::bosstrap::Sandbox& Runtime::fakeArena(size_t i){return arena->fakeArenas[i];}
+#endif
     uint32_t Runtime::mstatePresent(const mod::spawnreg::Group& g){
         const auto* k=mod::spawnkinds::find(g.p.kind);if(!k||k->family!=mod::spawnreg::Family::Boss)return 0;
         uint32_t n=0;namespace ba=mod::bossapi;
@@ -2304,10 +2320,10 @@ namespace mod_runtime {
     mod::bosstrap::Result Runtime::arenaStep(size_t i,mod::bosstrap::Step step,const mod::bosstrap::Want& w,std::string& why){
         namespace bt=mod::bosstrap;
 #ifdef MOD_FAKE_NETWORK
-        return fakeArenas[i].run(step,w.at,arenaTraps[i].boss(),why);
+        return arena->fakeArenas[i].run(step,w.at,arena->arenaTraps[i].boss(),why);
 #else
         using R=bt::Result;namespace al=mod::arenaload;namespace sp=mod::spawners;using P=al::Progress;
-        const al::Boss boss=arenaTraps[i].boss()==bt::Boss::Titan?al::Boss::Titan:al::Boss::Whale;const uint8_t type=bt::catcherType(arenaTraps[i].boss());
+        const al::Boss boss=arena->arenaTraps[i].boss()==bt::Boss::Titan?al::Boss::Titan:al::Boss::Whale;const uint8_t type=bt::catcherType(arena->arenaTraps[i].boss());
         try{
             switch(step){
             case bt::Step::Load:{al::Command c;c.verb=al::Verb::Load;c.boss=boss;c.templateRoute=true;c.uuid=al::sceneUuid(boss);
@@ -2324,7 +2340,7 @@ namespace mod_runtime {
                 const bool beside=spawnMade.fight||farState.borrowed.active||!spawnMade.fights.empty()||!farState.keyed.empty();
                 if(beside){c.keyed=true;c.trap=ArenaKeyBase+uint32_t(i);c.fights=JobFights;}
                 if(!runSpawner(c,anchorNow(),true,0,false)){why=spawnerState->spawnWhy;return R::Refused;}
-                if(beside)arenaKey[i]=c.trap;
+                if(beside)arena->arenaKey[i]=c.trap;
                 return R::Ok;}
             case bt::Step::End:{
                 const uint32_t id=arenaFightId(i);
@@ -2335,16 +2351,16 @@ namespace mod_runtime {
                 if(boss==al::Boss::Titan){std::vector<mod::bosstrap::SeenRecord> records;
                     for(const auto& f:mod::multiboss::read(*sampler).fights)records.push_back({f.id,f.type,f.active,f.entity});
                     entity=mod::bosstrap::entityToTake(records,id);}
-                sp::Command c;c.verb=sp::Verb::CatcherAtEnd;c.mode=sp::NoSphere+sp::EndRelease;if(arenaKey[i])c.id=id;   // this fight only
+                sp::Command c;c.verb=sp::Verb::CatcherAtEnd;c.mode=sp::NoSphere+sp::EndRelease;if(arena->arenaKey[i])c.id=id;   // this fight only
                 if(runSpawner(c,anchorNow(),true,0,false))return R::Ok;
                 why=spawnerState->spawnWhy;bool running=false;
                 for(uint32_t x:sp::readFight(*sampler,sampler->base).ids)running=running||(x&sp::NoActor)==id;
                 if(!running){note("ARENATRAP the trap's fight is over already: nothing to end\n");titanLeave(entity);
-                    if(arenaKey[i])spawnMade.forget(id);else{spawnMade.fight.reset();spawnMade.point.reset();}return R::Ok;}
+                    if(arena->arenaKey[i])spawnMade.forget(id);else{spawnMade.fight.reset();spawnMade.point.reset();}return R::Ok;}
                 return R::Refused;}
             case bt::Step::DropFar:{sp::Command c;c.verb=sp::Verb::CatcherFarDrop;c.mode=0;
-                if(arenaKey[i]){c.keyed=true;c.trap=*arenaKey[i];}
-                if(runSpawner(c,anchorNow(),true,0,false)){arenaKey[i].reset();return R::Ok;}why=spawnerState->spawnWhy;return R::Refused;}
+                if(arena->arenaKey[i]){c.keyed=true;c.trap=*arena->arenaKey[i];}
+                if(runSpawner(c,anchorNow(),true,0,false)){arena->arenaKey[i].reset();return R::Ok;}why=spawnerState->spawnWhy;return R::Refused;}
             case bt::Step::DropKept:{
                 sp::Gate g;g.puppetProbe=config.puppetProbe&&!cargoCommand.empty();g.gameThread=true;g.inWorld=true;g.loaded=cache.available&&!cache.gated;
                 if(auto no=sp::gate(g);!no.empty()){why=no;return R::Refused;}
@@ -2378,7 +2394,7 @@ namespace mod_runtime {
         if(!labOver.step(arenaLook(),now))return;
         std::vector<bt::MadeFight> made;
         for(const auto& [key,k]:spawnMade.fights)made.push_back({k.fight.id&sp::NoActor,key==ArenaKeyBase||key==ArenaKeyBase+1});
-        if(spawnMade.fight){bool driver=false;for(size_t i=0;i<arenaTraps.size();++i)driver=driver||(arenaTraps[i].fightMine()&&!arenaKey[i]);
+        if(spawnMade.fight){bool driver=false;for(size_t i=0;i<arena->arenaTraps.size();++i)driver=driver||(arena->arenaTraps[i].fightMine()&&!arena->arenaKey[i]);
             made.push_back({spawnMade.fight->id&sp::NoActor,driver});}
         std::vector<bt::SeenRecord> records;
         try{for(const auto& f:mod::multiboss::read(*sampler).fights)records.push_back({f.id,f.type,f.active,f.entity});}catch(const std::exception& e){noteLimited("multiboss-read",30000,std::string("BOSS fight list unreadable: ")+e.what());return;}
@@ -2390,16 +2406,16 @@ namespace mod_runtime {
     }
     void Runtime::tickArenaTrap(uint64_t now){
         namespace bt=mod::bosstrap;
-        for(size_t i=0;i<arenaTraps.size();++i){
-        auto& driver=arenaTraps[i];const auto& wanted=arenaWanted[i];
+        for(size_t i=0;i<arena->arenaTraps.size();++i){
+        auto& driver=arena->arenaTraps[i];const auto& wanted=arena->arenaWanted[i];
         bt::Want w;
         if(wanted.on)if(auto b=bt::of(wanted.boss)){w.on=true;w.boss=*b;w.fight=wanted.fight;w.serial=wanted.serial;
             w.at={wanted.at.x,wanted.at.z,wanted.at.y};}   // presence axes (y up) to the game's (z up)
-        w.lost=arenaLost[i];arenaLost[i]=false;
+        w.lost=arena->arenaLost[i];arena->arenaLost[i]=false;
         if(!w.on&&!driver.active())continue;
         bt::Look look;
 #ifdef MOD_FAKE_NETWORK
-        look=fakeArenas[i].look();if(!fakeArenas[i].late&&fakeJobFlagsKnown&&(fakeJobFlags&mod::jobs::FlagGameOver)){look.loaded=false;look.gameOver=!look.loading;}
+        look=arena->fakeArenas[i].look();if(!arena->fakeArenas[i].late&&fakeJobFlagsKnown&&(fakeJobFlags&mod::jobs::FlagGameOver)){look.loaded=false;look.gameOver=!look.loading;}
 #else
         if(!sampler)return;
         look=arenaLook();
@@ -2410,7 +2426,7 @@ namespace mod_runtime {
             static const char* const kinds[]={"loaded","load refused","fighting","fight refused","another world","released","ended before the load"};
             note(("ARENATRAP "+std::string(kinds[size_t(n.kind)])+" ("+bt::name(driver.boss())+(n.serial?", fight "+std::to_string(n.serial):std::string())+")"+(n.why.empty()?"":": "+n.why)+"\n").c_str());
             if(!n.serial&&wanted.fight)n.serial=wanted.serial;   // a load refused for a fight wanted: that fight's news
-            if(arenaNews.size()<32)arenaNews.push_back(n);}};
+            if(arena->arenaNews.size()<32)arena->arenaNews.push_back(n);}};
         tell();
         if(step!=bt::Step::None){
             std::string why;const auto r=arenaStep(i,step,w,why);driver.done(step,r,why,now);

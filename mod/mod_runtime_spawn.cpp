@@ -639,10 +639,6 @@ namespace mod_runtime {
                 auto ids=spawnMade.takeMules(c.trap);spawnMade.addMules(c.trap,mod::spawners::muleRelease(*sampler,sampler->base,c,api,ids,log));}
         }catch(const std::exception& e){log(std::string("SPAWN unavailable: ")+e.what()+"\n");news(std::string("unavailable: ")+e.what());spawnRefused(std::string("unavailable: ")+e.what());}
     }
-    bool Runtime::arenaAnyFight() const {for(auto& t:arenaTraps)if(t.phase()==mod::bosstrap::Phase::Fighting||t.fightMine())return true;return false;}
-    uint32_t Runtime::arenaFightId(size_t i) const {
-        if(arenaKey[i]){auto it=spawnMade.fights.find(*arenaKey[i]);return it==spawnMade.fights.end()?mod::spawners::NoActor:it->second.fight.id&mod::spawners::NoActor;}
-        return spawnMade.fight?spawnMade.fight->id&mod::spawners::NoActor:mod::spawners::NoActor;}
     uint8_t* Runtime::newParamPool(size_t n){   // committed read-write mod memory (the game reads it through the component)
         return mod::codepatch::dataPages(n);
     }
