@@ -44,12 +44,12 @@ Set apply(Style style,Set s) {
     c.enemyAuthority=d.enemyAuthority;   // on in every style
     if(style==Style::Own){
         // company only: the features that were not on before the new ones stay off, loading too
-        c.spectate=c.storyBosses=c.enemyPositions=false;s.quickChat=false;
+        c.spectate=c.storyBosses=false;s.quickChat=false;
         for(auto& e:extras()){const std::string k=e.key;c.*e.field=k=="group_materials"||k=="group_signs"||k=="story_panel"||k=="status_screen";}
         return s;
     }
     // every new feature on; the in-development modes and the unfinished stay off (extras() has them off)
-    c.storyEarly="ask";c.cutsceneSkip="majority";c.enemyPositions=d.enemyPositions;
+    c.storyEarly="ask";c.cutsceneSkip="majority";
     c.spectate=c.storyBosses=true;s.quickChat=true;
     for(auto& e:extras()){
 #ifndef MUTANT_ADVICE_UNFINISHED
@@ -85,9 +85,6 @@ const std::vector<Setting>& settings() {
                 {"majority","More than half vote to skip","One player cannot skip it for everyone, and one player cannot hold everyone up. Holding F10 for 3 seconds always skips it for you."},
                 {"all","Everyone votes to skip","Anyone who wants to watch decides for the group. Holding F10 for 3 seconds still skips it for you."},
                 {"host","The host decides","Only the host's vote counts. Holding F10 for 3 seconds still skips it for you."}}},
-            {"group_enemy_positions","MULEs in the same place","1",{
-                {"1","On","A camp looks the same to players near each other, so you can plan together."},
-                {"0","Off","Each of you has your own MULEs: a friend may be chased by someone you cannot see."}}},
             {"group_enemy_authority","MULEs react to every Sam","1",{
                 {"1","On","A camp's MULEs and Homo Demens share themselves out over the players near them, and your hits count for everyone."},
                 {"0","Off","Each of you fights your own camp: your MULEs never go for a friend."}}},
@@ -249,7 +246,7 @@ Upgrade upgradeDefaults(const std::string& ini) {
 #ifndef MUTANT_UPGRADE_OWN
     if(styleOf(Set{groupChoicesFromIni(ini),strand::iniGet(ini,"launcher","quick_chat")!="0"})==Style::Own)return u;   // Own pace is a way to play, not a leftover
 #endif
-    std::vector<std::string> keys{"spectate","group_bosses","quick_chat","group_enemy_positions","group_enemy_authority"};
+    std::vector<std::string> keys{"spectate","group_bosses","quick_chat","group_enemy_authority"};
     for(auto& e:extras())if(e.on)keys.push_back(e.key);
     for(auto& k:keys){
         if(exemptFromUpgrade(k)||strand::iniGet(ini,"launcher",k)!="0")continue;

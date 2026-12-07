@@ -17,7 +17,7 @@ struct GroupChoices {
     std::string storyEarly="allow";           // story_early_finish: allow | ask | all
     std::string cutsceneSkip="each";          // cutscene_skip: each | majority | all | host
     unsigned cutsceneVote=60;                 // cutscene_vote_seconds, 10..120
-    bool spectate=true,storyBosses=true,hostFights=false,joinFights=false,enemyPositions=true;
+    bool spectate=true,storyBosses=true,hostFights=false,joinFights=false;
     bool enemyAuthority=true;                 // group_enemy_authority: on unless the player turned it off
     bool storyDialogs=true;                   // story_dialogs: questions to the group as dialogs of the game's own; on unless the player turned it off (launcher.ini only)
     unsigned bodyDetail=30,bodyHide=0;        // body_detail_metres, body_hide_metres (0: never); the mod's defaults
