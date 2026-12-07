@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """check_shared: each shared helper exists once (common/README.md "Shared code").
 
+The same count runs over the tests (TEST_KINDS): a test uses common/test_support.h (CHECK, the failure counter, write_file,
+TempDir, put_le, testsup::Memory) and the Python fixtures in tools/servertest.py and mod/fakeworld.py, and does not
+define its own again or import another test module.
+
 The helpers in common/ (http.h, http_client.h, hash.h, utf8.h, json.h, fileio.h, random.h) and core/api.h replaced
 copies in every tree. This check counts what a new copy looks like in the C++ sources (tests and vendor/ left out) and
 fails when a file holds more of it than its budget below: a budget may only go down. A file not listed has a budget of
@@ -52,6 +56,53 @@ KINDS = {
 }
 
 
+# Tests: name: (what a test's own copy looks like, where the one copy lives, {file: what is left, with why}). Matched
+# line by line in every *_test.cpp, core/tests/*.cpp and test_*.py; a budget may only go down.
+TEST_KINDS = {
+    'cpp-check-macro': (re.compile(r'^\s*#\s*define\s+(CHECK|REQUIRE|REQUIRE_EXIT|CHECK_MSG)\b'), 'cpp',
+                        ['common/test_support.h'], {}),
+    'cpp-failure-counter': (re.compile(r'^\s*(?:static\s+)?(?:unsigned|int)\s+failures\s*='), 'cpp', ['common/test_support.h'], {}),
+    'cpp-check-function': (re.compile(r'^\s*(?:static\s+)?(?:inline\s+)?void\s+check\('), 'cpp', ['common/test_support.h'], {}),
+    'cpp-includes-a-test': (re.compile(r'#\s*include\s+"[^"]*_test\.cpp"'), 'cpp', [], {}),
+    # A fake process memory with no testsup base: a new one derives from testsup::Memory/RegionMemory/FlatMemory.
+    'cpp-own-memory': (re.compile(r'^\s*struct\s+(?:Memory|Mem|Fake)\s*\{'), 'cpp', ['common/test_support.h'], {
+                      'mod/mstate_test.cpp': 1, 'mod/groupwear_test.cpp': 1, 'mod/labreads_test.cpp': 1,   # fakes of game logic
+                      'mod/roads_test.cpp': 1, 'mod/muleat_test.cpp': 1,   # page-backed: unwritten bytes in a page read as zero
+                      'mod/vehiclebody_test.cpp': 1, 'mod/weaponslots_test.cpp': 1, 'mod/spawners_test.cpp': 1,
+                      'launcher/core_test.cpp': 1,   # a fake HTTP transport, not a memory
+                  }),
+    'cpp-write-file': (re.compile(r'^\s*static\s+void\s+(?:write|put|writeFile)\(const\s+fs::path&'), 'cpp', ['common/test_support.h'], {
+                      'launcher/storysave_test.cpp': 1,   # no parent folders made: the test makes them itself
+                  }),
+}
+
+
+def test_sources(kind):
+    for tree in TREES + ('tools', 'deploy', 'directory'):
+        for p in sorted((ROOT / tree).rglob('*')):
+            if not p.is_file():
+                continue
+            rel = p.relative_to(ROOT).as_posix()
+            if '/build/' in rel or '/vendor/' in rel:
+                continue
+            if kind == 'cpp' and (rel.endswith('_test.cpp') or rel.startswith('core/tests/')):
+                yield rel, p.read_text(encoding='utf-8', errors='replace')
+            elif kind == 'py' and p.suffix == '.py' and (p.name.startswith('test_') or p.name.endswith('_test.py')):
+                yield rel, p.read_text(encoding='utf-8', errors='replace')
+
+
+def test_counts():
+    out = {k: {} for k in TEST_KINDS}
+    for kind, (pattern, language, home, _) in TEST_KINDS.items():
+        for rel, text in test_sources(language):
+            if rel in home:
+                continue
+            n = sum(1 for line in text.split('\n') if pattern.search(line))
+            if n:
+                out[kind][rel] = n
+    return out
+
+
 def sources():
     for tree in TREES:
         for p in sorted((ROOT / tree).rglob('*')):
@@ -77,7 +128,12 @@ def counts():
 
 def main(argv):
     found = counts()
+    found_tests = test_counts()
     if '--report' in argv:
+        for kind, files in found_tests.items():
+            print(f'{kind}: {sum(files.values())} in tests')
+            for rel, n in sorted(files.items()):
+                print(f'  {rel}: {n}')
         for kind, files in found.items():
             print(f'{kind}: {sum(files.values())} outside its home')
             for rel, n in sorted(files.items()):
@@ -89,10 +145,16 @@ def main(argv):
         for rel, n in sorted(files.items()):
             if n > budget.get(rel, 0):
                 bad.append(f'{kind}: {rel} has {n}, budget {budget.get(rel, 0)} (use {" or ".join(KINDS[kind][1])})')
+    for kind, files in found_tests.items():
+        budget = TEST_KINDS[kind][3]
+        for rel, n in sorted(files.items()):
+            if n > budget.get(rel, 0):
+                bad.append(f'{kind}: {rel} has {n}, budget {budget.get(rel, 0)} (use {" or ".join(TEST_KINDS[kind][2]) or "the shared test modules"})')
     if bad:
         print('check_shared: a shared helper was copied again:\n  ' + '\n  '.join(bad))
         return 1
-    print('check_shared: every shared helper exists once (' + ', '.join(f'{k} {sum(v.values())} left' for k, v in found.items()) + ')')
+    print('check_shared: every shared helper exists once (' + ', '.join(f'{k} {sum(v.values())} left' for k, v in found.items()) + '; tests: '
+          + ', '.join(f'{k} {sum(v.values())}' for k, v in found_tests.items()) + ')')
     return 0
 
 

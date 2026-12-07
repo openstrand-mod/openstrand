@@ -13,14 +13,7 @@
 #include <vector>
 #include "../common/test_support.h"
 using namespace mod::ziplines;
-struct Memory {
-    std::map<uint64_t,std::vector<unsigned char>> blocks;
-    unsigned char* at(uint64_t a,size_t n){
-        for(auto& b:blocks)if(a>=b.first&&a+n<=b.first+b.second.size())return b.second.data()+(a-b.first);
-        return nullptr;}
-    void block(uint64_t a,size_t n){blocks[a].assign(n,0);}
-    template<class T> void put(uint64_t a,T v){std::memcpy(at(a,sizeof v),&v,sizeof v);}
-    bool read(uint64_t a,void* p,size_t n){auto q=at(a,n);if(!q)return false;std::memcpy(p,q,n);return true;}
+struct Memory : testsup::RegionMemory {
     uint64_t next=0x30000000;
     uint64_t take(size_t n){uint64_t a=next;next+=(n+0xff)&~uint64_t(0xff);block(a,n);return a;}
     uint64_t string(const std::string& s){uint64_t a=take(0x10+s.size()+1);put<uint32_t>(a+8,uint32_t(s.size()));std::memcpy(at(a+0x10,s.size()),s.data(),s.size());return a+0x10;}

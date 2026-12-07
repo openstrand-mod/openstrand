@@ -72,7 +72,7 @@ int main(){try{
     CHECK(s.call(nullptr,"GET","story-save?player=group-member").status==200);
     policy.identity="keys";s.w.setPolicy(policy);CHECK(s.call(nullptr,"GET","story-save?player=group-member").status==403);
     {Server rate;auto p=rate.w.policy();p.playerRate=1;p.playerBurst=2;rate.w.setPolicy(p);CHECK(rate.get(&rate.member).status==200);CHECK(rate.get(&rate.member).status==200);CHECK(rate.get(&rate.member).status==429);}
-    auto dir=fs::temp_directory_path()/("story-save-test-"+id::newNonce());fs::create_directories(dir);auto path=dir/"world.json";
+    testsup::TempDir temp("story-save");const auto dir=temp.path;auto path=dir/"world.json";
     {Server disk;disk.f.storySaves.open(path);CHECK(disk.publish(1,"one").status==200);CHECK(disk.begin(2,"partial").status==200);CHECK(disk.chunk(2,"partial",0,"par").status==200);}
     {Server disk;disk.f.storySaves.open(path);CHECK(generation(disk.get(&disk.member))==1);CHECK(disk.publish(2,"two").status==200);CHECK(disk.publish(3,"three").status==200);CHECK(disk.publish(4,"four").status==200);}
     {std::ifstream f(path.string()+".story-save",std::ios::binary);std::string head;std::getline(f,head);if(!head.empty()){auto saved=json::parse(head).get("saves");CHECK(saved.items().size()==3);if(saved.items().size()==3)CHECK(saved.items()[0].get("generation").integer()==4&&saved.items()[2].get("generation").integer()==2);}else CHECK(false);}
@@ -84,7 +84,6 @@ int main(){try{
     {Server disk;disk.f.storySaves.open(path);CHECK(generation(disk.get(&disk.member))==0);CHECK(disk.begin(4,"stale").status==409);CHECK(disk.publish(6,"new").status==200);}
     {std::ofstream f(path.string()+".story-save",std::ios::binary|std::ios::trunc);f<<"damaged store";}
     {Server disk;bool failed=false;try{disk.f.storySaves.open(path);}catch(const std::exception&){failed=true;}CHECK(failed);CHECK(disk.get(&disk.member).status==503);CHECK(disk.call(nullptr,"GET","policy").status==200);}
-    fs::remove_all(dir);
     return failures?1:0;
     }catch(const std::exception& e){std::fprintf(stderr,"story save oracle: unexpected exception: %s\n",e.what());return 1;}
 }

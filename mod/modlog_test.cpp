@@ -19,14 +19,7 @@ static std::string read(const fs::path& p){
 #endif
 }
 int main(){
-    auto dir=fs::temp_directory_path()/("modlog-test-"+std::to_string(
-#ifdef _WIN32
-        GetCurrentProcessId()
-#else
-        getpid()
-#endif
-    ));
-    fs::remove_all(dir);fs::create_directories(dir);
+    testsup::TempDir temp("modlog");const auto dir=temp.path;
     {
         mod::modlog::File log;const auto path=dir/"mod-1.log";
         CHECK(!log.ready()&&!log.write("x\n",2));

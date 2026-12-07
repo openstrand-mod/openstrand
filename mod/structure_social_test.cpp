@@ -5,13 +5,8 @@
 #include <map>
 #include "../common/test_support.h"
 using namespace mod::structure_social;
-struct Memory {
+struct Memory : testsup::RegionMemory {
     static constexpr uint64_t Object=0x10000,String=0x20000,Base=0x140000000;
-    std::map<uint64_t,std::vector<uint8_t>> blocks;
-    uint8_t* at(uint64_t a,size_t n){for(auto& b:blocks)if(a>=b.first&&a-b.first<=b.second.size()&&n<=b.second.size()-(a-b.first))return b.second.data()+a-b.first;return nullptr;}
-    template<class T> void put(uint64_t a,T v){std::memcpy(at(a,sizeof v),&v,sizeof v);}
-    template<class T> T get(uint64_t a){T v{};std::memcpy(&v,at(a,sizeof v),sizeof v);return v;}
-    bool read(uint64_t a,void* p,size_t n){auto* q=at(a,n);if(!q)return false;std::memcpy(p,q,n);return true;}
     unsigned resolved=0,bound=0,updated=0,released=0;uint32_t user=7,total=0;bool bindOk=true;
     std::string creator,name;
     mod::own_strand::Structure st;

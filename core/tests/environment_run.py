@@ -7,5 +7,5 @@ subprocess.run([exe], check=True)
 names = sys.argv[2:] or ['environmentRange']
 for name in names:
     result = subprocess.run([exe, name], capture_output=True, text=True)
-    assert result.returncode == 1 and f'FAIL {name}\n' in result.stderr, (name, result.stdout, result.stderr)
+    assert result.returncode == 1 and f' oracle: {name}\n' in result.stderr, (name, result.stdout, result.stderr)
     print('KILLED core mutant:', name)

@@ -13,27 +13,19 @@ import http.client,json,os,socket,struct,subprocess,sys,tempfile,time
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 PREFIX='w77'
-def oracle(ok,what):
-    if not ok:raise AssertionError('collections oracle: '+str(what))
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
-def free_port(kind=socket.SOCK_STREAM): return _testports.free_port(kind)
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'))
+import servertest  # tools/servertest.py: race-free ports (tools/testports.py), the server's start-up and its calls
+from servertest import free_port
+oracle=servertest.oracle_for('collections')
 def hello(player,key,sequence,position):
     # Broadcast HELLO (version 2): the position in centimetres in the relay's axes (x, up, y), then game, build, t0.
     return struct.pack('<4sHBBQ32sIIIIB3xiii32s',b'DSR1',2,1,0,player,key,sequence,0,0,0,1,*[int(round(x*100)) for x in position],b'bob')+struct.pack('<I16sQ',13300582,bytes(16),0)
-class Server:
+class Home(servertest.Server):
+    """One server of the pair (north, south): its own relay port and world file."""
     def __init__(self,exe,folder,name):
-        self.port,self.relay=free_port(),free_port(socket.SOCK_DGRAM)
-        self.p=subprocess.Popen([exe,'--port',str(self.port),'--prefix',PREFIX,'--relay-port',str(self.relay),'--data',os.path.join(folder,name+'.json')],
-                                stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
-        for _ in range(4):
-            if 'listening' in self.p.stdout.readline():break
-        else:raise AssertionError('openstrand-server did not start')
-    def stop(self):self.p.kill();self.p.wait()
-    def call(self,method,path,body=None,headers=None):
-        h=http.client.HTTPConnection('127.0.0.1',self.port,timeout=10)
-        try:
-            h.request(method,'/'+PREFIX+path,body=json.dumps(body) if body is not None else None,headers=headers or {});r=h.getresponse();return r.status,json.loads(r.read() or b'{}')
-        finally:h.close()
+        self.relay=free_port(socket.SOCK_DGRAM)
+        servertest.Server.__init__(self,exe,free_port(),'--prefix',PREFIX,'--relay-port',str(self.relay),'--data',os.path.join(folder,name+'.json'),prefix=PREFIX)
+        self.start()
     def game(self,name):
         status,auth=self.call('GET','/k/%s/auth/ds?provider=steam&display_name=%s&code=00'%(name,name));oracle(status==200,auth);return auth['session']['token']
     def gate(self,session,call,body):
@@ -49,7 +41,7 @@ def place(o):return tuple(v/10**o['exp'] for v in o['l'])
 def near(a,b,metres=0.05):return all(abs(x-y)<=metres for x,y in zip(a,b))
 def run(exe):
     with tempfile.TemporaryDirectory(prefix='ds-collections-') as d:
-        a,b=Server(exe,d,'north'),Server(exe,d,'south')
+        a,b=Home(exe,d,'north'),Home(exe,d,'south')
         try:
             ann=a.game('ann')
             ladder=a.upload(ann,'l',1000,2000,30,rz=45);cairn=a.upload(ann,'e',1030,2000,30,si={'r':1});bridge=a.upload(ann,'b',1000,2040,30,st='30',bi={'a':-111525})

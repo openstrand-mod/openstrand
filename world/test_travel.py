@@ -17,13 +17,10 @@ import tempfile
 import time
 
 
-def oracle(ok, what):
-    if not ok:
-        raise AssertionError('travel socket oracle: ' + str(what))
-
-
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
-def free_port(kind=socket.SOCK_STREAM): return _testports.free_port(kind)
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'))
+import servertest  # tools/servertest.py: race-free ports (tools/testports.py), the server's start-up and its calls
+oracle = servertest.oracle_for('travel socket')
+from servertest import free_port
 
 
 def hello(player, token, seq, area, pos, name):
@@ -35,19 +32,8 @@ def hello(player, token, seq, area, pos, name):
 
 
 def start(exe, port, relay, data, *extra):
-    p = subprocess.Popen(
-        [exe, '--port', str(port), '--relay-port', str(relay), '--prefix', 'trv',
-         '--data', data, '--policy', 'public', *extra],
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
-    )
-    for _ in range(100):
-        try:
-            socket.create_connection(('127.0.0.1', port), timeout=0.2).close()
-            return p
-        except OSError:
-            time.sleep(0.05)
-    p.kill()
-    raise AssertionError('openstrand-server did not start')
+    return servertest.start(exe, '--port', str(port), '--relay-port', str(relay), '--prefix', 'trv',
+                            '--data', data, '--policy', 'public', *extra, port=port)
 
 
 def signed(exe, key, port, method, call, body=''):

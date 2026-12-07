@@ -7,7 +7,6 @@ presence link (the other two get none); and that a player of one sees a player o
 other server. Players are written byte by byte as in world/test_presence.py (layout in core/broadcast.h)."""
 import json
 import math
-import os
 import pathlib
 import select
 import socket
@@ -20,7 +19,7 @@ import urllib.error
 import urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'tools'))
-import testports
+import servertest
 
 GAME, BUILD, TOKEN = 13300582, bytes(range(0xa0, 0xb0)), b'abc'
 DOT = ' · '
@@ -35,15 +34,7 @@ def get(port, path):
 
 
 def until(what, seconds):
-    end = time.time() + seconds
-    while time.time() < end:
-        try:
-            if what():
-                return True
-        except (OSError, ValueError):
-            pass
-        time.sleep(.1)
-    return what()
+    return servertest.until(what, seconds, tolerate=(OSError, ValueError))
 
 
 def name_blob(text):
@@ -143,7 +134,7 @@ def play(players, seconds, stop=lambda: False):
 
 def main():
     directory, server = map(lambda p: str(pathlib.Path(p).resolve()), sys.argv[1:3])
-    dport = testports.free_port()
+    dport = servertest.free_port()
     processes = []
     # Options that are refused: the server does not start (a group needs the directory options and a relay).
     for wrong in (['--region-group', 'a-group-secret-one'], ['--region-every', '5'], ['--relay-port', '2', '--region-group', 'a-group-secret-one']):
@@ -158,7 +149,7 @@ def main():
             class Node:
                 def __init__(self, name, region, group, capacity):
                     self.name, self.region, self.group = name, region, group
-                    self.port, self.relay = testports.free_port(), testports.free_port(socket.SOCK_DGRAM)
+                    self.port, self.relay = servertest.free_port(), servertest.free_port(socket.SOCK_DGRAM)
                     self.key, self.log = work / (name + '.key'), work / (name + '.log')
                     self.pub = subprocess.check_output([server, 'keygen', '--out', str(self.key)], text=True).strip()
                     args = [server, '--port', str(self.port), '--relay-port', str(self.relay), '--relay-players', str(capacity),

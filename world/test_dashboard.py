@@ -2,7 +2,6 @@
 import http.client
 import json
 from pathlib import Path
-import socket
 import subprocess
 import sys
 import tempfile
@@ -12,9 +11,9 @@ exe = str(Path(sys.argv[1]).resolve())
 
 
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'tools'))
-import testports as _testports  # race-free ports (tools/testports.py)
+import servertest  # tools/servertest.py: race-free ports (tools/testports.py), the server's start-up and its calls
 def port():
-    return _testports.free_port()
+    return servertest.free_port()
 
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -24,9 +23,9 @@ with tempfile.TemporaryDirectory() as tmp:
     p = port()
     trace = root / 'trace.log'
     log = (root / 'server.log').open('w')
-    server = subprocess.Popen([exe, '--port', str(p), '--prefix', 'group', '--owner', pub,
-                               '--trace', str(trace), '--limit-loopback', '--ip-rate', '20', '--ip-burst', '100',
-                               '--ip-strikes', '0', '--relay-port', str(p)], stdout=log, stderr=log)
+    server = servertest.start(exe, '--port', str(p), '--prefix', 'group', '--owner', pub,
+                              '--trace', str(trace), '--limit-loopback', '--ip-rate', '20', '--ip-burst', '100',
+                              '--ip-strikes', '0', '--relay-port', str(p), stdout=log, port=p)
 
     def request(path, token='', method='GET', headers=None):
         h = dict(headers or {})
@@ -45,14 +44,6 @@ with tempfile.TemporaryDirectory() as tmp:
                               capture_output=True, text=True, check=True).stdout
 
     try:
-        for _ in range(100):
-            try:
-                if request('/group/coop/policy')[0] == 200:
-                    break
-            except OSError:
-                time.sleep(.05)
-        else:
-            raise AssertionError('dashboard server did not start')
         status, headers, html = request('/group/dashboard')
         assert status == 200 and headers['Content-Type'].startswith('text/html')
         assert headers['Cache-Control'] == 'no-store' and headers['X-Content-Type-Options'] == 'nosniff'

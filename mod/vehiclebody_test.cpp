@@ -5,12 +5,7 @@
 #include "../common/test_support.h"
 using namespace mod;
 using namespace vehiclebody;
-struct Memory {
-    std::map<uint64_t,uint8_t> bytes;uint64_t blocked=0;
-    void zero(uint64_t a,size_t n){for(size_t i=0;i<n;++i)bytes[a+i]=0;}
-    template<class T>void put(uint64_t a,T v){auto p=reinterpret_cast<const uint8_t*>(&v);for(size_t i=0;i<sizeof v;++i)bytes[a+i]=p[i];}
-    bool read(uint64_t a,void* p,size_t n){for(size_t i=0;i<n;++i){if(a+i==blocked||!bytes.count(a+i))return false;static_cast<uint8_t*>(p)[i]=bytes[a+i];}return true;}
-};
+using Memory=testsup::Memory;
 struct Fake {
     static constexpr uint64_t B=0x10000000,M=0x20000000,U=0x20001000,A=0x20002000,R=0x20003000,H=0x20004000,O=0x20005000,D=0x20006000,E=0x20007000,
                               Body=0x20008000,Array=0x2000a000,Id=0x2000b008,Flow=0x2000c000,State=0x2000d000;
@@ -84,7 +79,7 @@ static void nativeSequence(){
         case 8:f.mem.put<uint32_t>(Fake::State+0x8c,12);break;
         case 9:f.mem.put(Fake::State+0x40,100.);break;
         case 10:f.mem.put<uint8_t>(Fake::State+0x58,1);break;
-        case 11:f.mem.blocked=Fake::State+0xc7;break;
+        case 11:f.mem.deny(Fake::State+0xc7,1);break;
         case 12:f.mem.put(Fake::A+0x140,Fake::State+1);break;}
         CHECK(!f.run().empty()&&f.made==0&&f.resolved==0);}
     {Fake f(1);f.mem.put<uint32_t>(Fake::A+0x198,0x20001000|(8u<<22));f.mem.put<uint32_t>(Fake::State+8,44);
@@ -98,8 +93,8 @@ static void nativeSequence(){
         case 6:f.calls.resolve=[](uint64_t){return uint64_t(0);};break;}
         CHECK(!f.run().empty()&&f.made==0);}
     for(uint16_t scene:{201,0xffff}){Fake f;f.scene=scene;CHECK(!f.run().empty()&&f.made==0);}
-    {Fake f;f.mem.blocked=Fake::A+0x140;CHECK(!f.run().empty()&&f.made==0);}
-    {Fake f;f.mem.blocked=Fake::A+0x18;CHECK(!f.run().empty()&&f.made==0);}
+    {Fake f;f.mem.deny(Fake::A+0x140,1);CHECK(!f.run().empty()&&f.made==0);}
+    {Fake f;f.mem.deny(Fake::A+0x18,1);CHECK(!f.run().empty()&&f.made==0);}
     {Fake f;f.calls.promote={};CHECK(!f.run().empty()&&f.made==0&&f.resolved==0);}
     {Fake f;f.v.kind=3;CHECK(!f.run().empty()&&f.made==0);}
     {Fake f;f.mem.zero(Fake::Array,8192);f.mem.put(Fake::Array,Fake::A);f.mem.put<uint32_t>(Fake::U+0x40,513);

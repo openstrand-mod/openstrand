@@ -4,37 +4,23 @@ and a builder from the other server as "Name · Home": the other server's own na
 the link to it; a long name is cut so the whole label stays within 24 characters and 32 bytes and the home still shows.
 The name is in the policy the launcher reads and in the world file, every import's home too, and `origins` prints it.
 Argument: openstrand-server."""
-import http.client,json,os,socket,subprocess,sys,tempfile,time
+import http.client,json,os,socket,sys,tempfile
 exe=sys.argv[1]
 DOT=' · '
 def check(ok,what):
     if not ok:
         sys.stderr.write('names socket oracle: %s\n'%what);sys.exit(1)
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
-def free_port(): return _testports.free_port()
-def run(*args):
-    r=subprocess.run([exe,*args],capture_output=True,text=True,timeout=30);return r.returncode,r.stdout+r.stderr
-def until(what,seconds=20):
-    end=time.time()+seconds
-    while time.time()<end:
-        if what():return True
-        time.sleep(.1)
-    return False
-class Server:
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'))
+import servertest  # tools/servertest.py: race-free ports (tools/testports.py), the server's start-up and its calls
+from servertest import free_port
+from functools import partial
+run=partial(servertest.run,exe)
+from servertest import until
+class Home(servertest.Server):
+    """One server of the linked pair: started with the arguments the test gives it."""
     def __init__(self,folder,name):
-        self.port=free_port();self.data=os.path.join(folder,name+'.json');self.p=None
-    def start(self,*args):
-        self.p=subprocess.Popen([exe,'--port',str(self.port),'--data',self.data,'--save-delay-ms','0',*args],stdout=subprocess.DEVNULL)
-        def up():
-            try:socket.create_connection(('127.0.0.1',self.port),timeout=1).close();return True
-            except OSError:return False
-        check(until(up),'the server started')
-    def stop(self):
-        if self.p:self.p.kill();self.p.wait();self.p=None
-    def call(self,method,path,body=None,headers=None):
-        c=http.client.HTTPConnection('127.0.0.1',self.port,timeout=10)
-        c.request(method,path,body=body,headers=headers or {});r=c.getresponse();text=r.read();c.close()
-        return r.status,json.loads(text or b'{}')
+        self.data=os.path.join(folder,name+'.json')
+        servertest.Server.__init__(self,exe,free_port(),'--data',self.data,'--save-delay-ms','0',ready='port')
     def sign_in(self,key,name):
         status,auth=self.call('GET','/k/%s/auth/ds?provider=steam&display_name=%s&code=00'%(key,name));check(status==200,'sign-in');return auth['session']['token'],auth['user']['id']
     def gate(self,token,name,body):
@@ -44,7 +30,7 @@ class Server:
 for wrong in (' North','North ','abcdefghijklm','a\tb',''):
     code,text=run('--port','1','--name',wrong);check(code==2,'--name %r is refused: %s'%(wrong,text))
 with tempfile.TemporaryDirectory() as d:
-    north,south=Server(d,'north'),Server(d,'south')
+    north,south=Home(d,'north'),Home(d,'south')
     KEY='key-of-north-and-south'
     north.start('--name','North','--link','south','--link-key',KEY,'--link-url','http://127.0.0.1:%d'%south.port,'--link-export','all','--link-import','all','--link-every','1')
     south.start('--link','north','--link-key',KEY,'--link-url','http://127.0.0.1:%d'%north.port,'--link-export','all','--link-import','all','--link-every','1')

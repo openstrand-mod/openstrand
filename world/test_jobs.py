@@ -5,7 +5,6 @@ import hashlib
 import http.client
 import json
 from pathlib import Path
-import socket
 import struct
 import subprocess
 import sys
@@ -13,7 +12,7 @@ import tempfile
 import time
 import os as _os
 sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'tools'))
-import testports as _testports  # race-free ports (tools/testports.py)
+import servertest  # tools/servertest.py: race-free ports (tools/testports.py), the server's start-up and its calls
 from dsroute import base32, route
 
 
@@ -21,7 +20,7 @@ def main(executable):
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         data, trace, log = root/'world.json', root/'trace.log', root/'server.log'
-        port = _testports.free_port()
+        port = servertest.free_port()
         key = root/'owner.key'
         owner = subprocess.check_output([executable, 'keygen', '--out', str(key)], text=True).strip()
         server = None
@@ -48,19 +47,13 @@ def main(executable):
         def start():
             nonlocal server
             output = log.open('a')
-            server = subprocess.Popen([executable, '--port', str(port), '--prefix', 'group', '--data', str(data),
-                                       '--owner', owner, '--trace', str(trace)], stdout=output, stderr=output)
-            output.close()
-            for _ in range(100):
-                try:
-                    if call('GET', 'policy')[0] == 200:
-                        return
-                except OSError:
-                    pass
-                if server.poll() is not None:
-                    raise AssertionError(log.read_text())
-                time.sleep(.05)
-            raise AssertionError('server did not start')
+            try:
+                server = servertest.start(executable, '--port', str(port), '--prefix', 'group', '--data', str(data),
+                                          '--owner', owner, '--trace', str(trace), stdout=output, port=port)
+            except AssertionError:
+                raise AssertionError(log.read_text())
+            finally:
+                output.close()
 
         def stop():
             if server is not None and server.poll() is None:

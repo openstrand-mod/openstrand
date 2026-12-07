@@ -11,8 +11,9 @@ import collections,math,select,socket,struct,subprocess,sys,time
 exe=sys.argv[1];swarm=sys.argv[2] if len(sys.argv)>2 else None
 GAME,BUILD=13300582,bytes(range(0xa0,0xb0))
 FULL,INTERVAL,ANIMATION,BUDGET,FLUSH=30,200,50,600,25
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
-def free_port(kind=socket.SOCK_STREAM): return _testports.free_port(kind)
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'))
+import servertest  # tools/servertest.py: race-free ports (tools/testports.py), the server's start-up and its calls
+from servertest import free_port
 def refused(args):
     r=subprocess.run([exe,*args],capture_output=True,text=True,timeout=20);return r.returncode==2
 def cm(position):return [int(round(x*100)) for x in position]

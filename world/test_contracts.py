@@ -7,18 +7,12 @@ restart, changes no answer under `contracts=off` (set on the stopped world), and
 """
 import http.client,json,os,socket,subprocess,sys,tempfile
 exe=sys.argv[1]
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
-def free_port(): return _testports.free_port()
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'))
+import servertest  # tools/servertest.py: race-free ports (tools/testports.py), the server's start-up and its calls
+from servertest import free_port, terminate as stop
 def start(data):
     port=free_port()
-    p=subprocess.Popen([exe,'--port',str(port),'--data',data,'--prefix','abc'],stdout=subprocess.PIPE,text=True)
-    for _ in range(4):
-        if 'listening' in p.stdout.readline():return p,port
-    p.kill();raise AssertionError('server did not start')
-def stop(p):
-    p.terminate()
-    try:p.wait(timeout=10)
-    except subprocess.TimeoutExpired:p.kill();p.wait()
+    return servertest.start(exe,'--port',str(port),'--data',data,'--prefix','abc',merge=False),port
 class Game:
     def __init__(self,port,name):
         self.c=http.client.HTTPConnection('127.0.0.1',port,timeout=5)

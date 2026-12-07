@@ -11,17 +11,11 @@ exe,swarm=sys.argv[1],sys.argv[2]
 GAME,BUILD=13300582,bytes(range(0xa0,0xb0))
 KEY='key-of-north-and-south'
 DOT=' · '
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
-def free_port(kind=socket.SOCK_STREAM): return _testports.free_port(kind)
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'))
+import servertest  # tools/servertest.py: race-free ports (tools/testports.py), the server's start-up and its calls
+from servertest import free_port, until
 def ms():return time.monotonic()*1000
-def until(what,seconds):
-    end=time.time()+seconds
-    while time.time()<end:
-        if what():return True
-        time.sleep(.05)
-    return what()
-def refused(args):
-    r=subprocess.run([exe,*args],capture_output=True,text=True,timeout=20);return r.returncode==2
+def refused(args):return servertest.run(exe,*args,timeout=20)[0]==2
 
 # ---- The name state as the mod posts it (mod/crowd.h, mod/nametag.cpp): one 27-byte event of type 10 per 9 bytes.
 def name_blob(text):
@@ -50,15 +44,16 @@ for wrong in (['--link','n','--link-key',KEY,'--link-presence','yes'],          
               ['--relay-port','2','--link-presence','yes']):
     assert refused(['--port','1',*wrong]),wrong
 
-class Server:
+class Home(servertest.Server):
+    """One server of the linked pair: its own relay port and log; started with the links the test gives it, then
+    waited for until its log says the relay speaks."""
     def __init__(self,folder,name,*args):
-        self.name,self.port,self.relay=name,free_port(),free_port(socket.SOCK_DGRAM);self.log=os.path.join(folder,name+'.log');self.args=args;self.p=None
+        self.name,self.relay=name,free_port(socket.SOCK_DGRAM);self.log=os.path.join(folder,name+'.log')
+        servertest.Server.__init__(self,exe,free_port(),'--relay-port',str(self.relay),'--prefix','abc','--log',self.log,*args,ready=None)
     def start(self,*links):
         if os.path.exists(self.log):os.remove(self.log)
-        self.p=subprocess.Popen([exe,'--port',str(self.port),'--relay-port',str(self.relay),'--prefix','abc','--log',self.log,*self.args,*links],stdout=subprocess.DEVNULL)
+        servertest.Server.start(self,*links)
         assert until(lambda:'openstrand-server relay speaks' in self.text(),10),self.text()
-    def stop(self):
-        if self.p:self.p.kill();self.p.wait();self.p=None
     def text(self):return open(self.log,encoding='utf-8').read() if os.path.exists(self.log) else ''
 
 class Player:
@@ -124,7 +119,7 @@ def swarms(north,south,seconds,count_north=4,extra=()):
     out=a.communicate(timeout=seconds+30)[0],b.communicate(timeout=seconds+30)[0];return out
 
 with tempfile.TemporaryDirectory() as d:
-    north,south=Server(d,'north'),Server(d,'south')
+    north,south=Home(d,'north'),Home(d,'south')
     # The north knows the south's relay; the south learns the north's from its first HELLO with the right tag.
     north_link=['--link','south','--link-key',KEY,'--link-presence','yes','--link-relay','127.0.0.1:%d'%south.relay,'--link-presence-budget','20000']
     south_link=['--link','north','--link-key',KEY,'--link-presence','yes']

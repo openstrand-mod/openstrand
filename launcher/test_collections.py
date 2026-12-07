@@ -5,27 +5,23 @@ handed both. Ann's launcher makes another of everything within 100 m of where he
 relay); Bob imports that one here, from a chat line pasted into a file. A string changed on the way is refused by the
 launcher itself, before anything is sent, and the server makes nothing. Arguments: the launcher's test program
 (build/core-test), openstrand-server."""
-import http.client,json,os,socket,struct,subprocess,sys,tempfile,time
+import json,os,socket,struct,sys,tempfile,time
 helper,world=sys.argv[1:3]
 PREFIX='w88'
 def check(ok,what):
     if not ok:
         sys.stderr.write('launcher collections oracle: %s\n'%what);sys.exit(1)
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
-def free_port(kind=socket.SOCK_STREAM): return _testports.free_port(kind)
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'))
+import servertest  # tools/servertest.py: race-free ports (tools/testports.py), the server's start-up and its calls
+from servertest import free_port
 def hello(player,key,sequence,position):
     return struct.pack('<4sHBBQ32sIIIIB3xiii32sI16sQ',b'DSR1',2,1,0,player,key,sequence,0,0,0,1,*[int(round(x*100)) for x in position],b'game',1,b'test',1)   # the broadcast envelope (version 2)
-class Server:
+class Home(servertest.Server):
+    """One server of the pair (north, south): its own relay port and world file."""
     def __init__(self,folder,name):
-        self.port,self.relay=free_port(),free_port(socket.SOCK_DGRAM)
-        self.p=subprocess.Popen([world,'--port',str(self.port),'--prefix',PREFIX,'--relay-port',str(self.relay),'--data',os.path.join(folder,name+'.json')],
-                                stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
-        for _ in range(4):
-            if 'listening' in self.p.stdout.readline():break
-    def call(self,method,path,body=None,headers=None):
-        h=http.client.HTTPConnection('127.0.0.1',self.port,timeout=10)
-        try:h.request(method,'/'+PREFIX+path,body=json.dumps(body) if body is not None else None,headers=headers or {});r=h.getresponse();return r.status,json.loads(r.read() or b'{}')
-        finally:h.close()
+        self.relay=free_port(socket.SOCK_DGRAM)
+        servertest.Server.__init__(self,world,free_port(),'--prefix',PREFIX,'--relay-port',str(self.relay),'--data',os.path.join(folder,name+'.json'),prefix=PREFIX)
+        self.start()
     def game(self,name):
         status,auth=self.call('GET','/k/%s/auth/ds?provider=steam&display_name=%s&code=00'%(name,name));check(status==200,auth);return auth['session']['token']
     def upload(self,session,kind,x,y,z,area=226):
@@ -35,16 +31,12 @@ class Server:
         status,out=self.call('POST','/gate/e/findQpidObjects',{'q':area,'o':{'ct':{'l':5,'e':5}}},{'Authorization':'Bearer '+session});check(status==200,out)
         return {o['id']:o for o in out['n']['oa']}
     def launcher(self,*args):
-        r=subprocess.run([helper,*args[:1],'127.0.0.1',str(self.port),PREFIX,*args[1:]],capture_output=True,text=True,timeout=60)
-        check(r.returncode==0,'the launcher helper ran: %r %s'%(args,r.stderr))
-        out={}
-        for line in r.stdout.splitlines():
-            key,_,value=line.partition(' ');out.setdefault(key,[]).append(value)
+        code,err,out=servertest.helper_output([helper,*args[:1],'127.0.0.1',str(self.port),PREFIX,*args[1:]])
+        check(code==0,'the launcher helper ran: %r %s'%(args,err))
         return out
-    def stop(self):self.p.kill();self.p.wait()
 with tempfile.TemporaryDirectory(prefix='ds-launcher-collections-') as d:
     folder=os.path.join(d,'collections')
-    a,b=Server(d,'north'),Server(d,'south')
+    a,b=Home(d,'north'),Home(d,'south')
     try:
         ann=a.game('ann');ladder=a.upload(ann,'l',1000,2000,30);cairn=a.upload(ann,'e',1030,2000,30)
         # The selected rows: the clipboard text and a .dsk file in the collections folder.

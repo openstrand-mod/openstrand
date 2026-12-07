@@ -11,11 +11,7 @@
 #include "../common/test_support.h"
 using namespace mod::writewatch;
 namespace {
-struct Memory {
-    std::map<uint64_t,unsigned char> bytes;
-    template<class T> void put(uint64_t at,T v){auto p=reinterpret_cast<const unsigned char*>(&v);for(size_t i=0;i<sizeof v;++i)bytes[at+i]=p[i];}
-    bool read(uint64_t at,void* p,size_t n){for(size_t i=0;i<n;++i){auto b=bytes.find(at+i);if(b==bytes.end())return false;static_cast<unsigned char*>(p)[i]=b->second;}return true;}
-};
+using Memory=testsup::Memory;
 Hit hitAt(uint64_t rip,uint64_t caller,uint64_t value,uint32_t tid=7){
     Hit h;h.rip=rip;h.stack[0]=rip;h.stack[1]=caller;h.stack[2]=0x140000300;h.depth=3;h.value=value;h.tid=tid;
     for(unsigned k=0;k<Regs;++k)h.regs[k]=0x100+k+value;

@@ -4,23 +4,20 @@
 #include <map>
 #include "../common/test_support.h"
 using namespace mod::cutscene;
-struct Fake {
+struct Fake : testsup::Memory {
     const uint64_t base=0x140000000,gs=0x100000,menu=0x110000,pages=0x120000,layers=0x130000,page=0x140000,menuRes=0x150000;
     const uint64_t module=0x200000,movieRes=0x210000,queuedRes=0x220000,request=0x230000,queue=0x240000;
     const uint64_t seq=0x300000,child=0x310000,seqRes=0x320000,stream=0x330000,entry=0x340000,children=0x350000;
     const uint64_t event=0x400000,policy=0x410000,events=0x420000,u=0x500000,skip=0x510000,demo=0x520000;
     const uint64_t tags=0x600000,fn=0x610000,tag=0x620000,chars=0x700000;
-    std::map<uint64_t,uint8_t> mem;uint64_t deny=0,reads=0;bool torn=false;
+    bool torn=false;
     mod::discovery::Sampler sampler;
     Fake():sampler([this](uint64_t a,void* o,size_t n){
-        ++reads;if(deny&&a<=deny&&deny-a<n)return false;
-        for(size_t i=0;i<n;++i){auto it=mem.find(a+i);if(it==mem.end())return false;static_cast<uint8_t*>(o)[i]=it->second;}
+        if(!read(a,o,n))return false;
         if(torn&&n==16)static_cast<uint8_t*>(o)[0]^=uint8_t(reads&1);
         return true;
     },base){}
-    template<class T> void put(uint64_t a,T v){auto* p=reinterpret_cast<const uint8_t*>(&v);for(size_t i=0;i<sizeof v;++i)mem[a+i]=p[i];}
     void q(uint64_t a,uint64_t v){put(a,v);}void d(uint64_t a,int32_t v){put(a,v);}void b(uint64_t a,uint8_t v){put(a,v);}
-    void zero(uint64_t a,size_t n){for(size_t i=0;i<n;++i)mem[a+i]=0;}
     void str(uint64_t owner,uint64_t off,const std::string& text,uint64_t at){q(owner+off,at);put(at-8,uint32_t(text.size()));for(size_t i=0;i<text.size();++i)b(at+i,uint8_t(text[i]));}
     void res(uint64_t p,bool movie){q(p,base+(movie?MovieResourceClass:SequenceResourceClass));zero(p+8,16);b(p+8,0xab);
         if(!movie)d(p+0x20,0x12345678);
@@ -49,7 +46,7 @@ struct Fake {
 int main(){
     Fake f;auto& s=f.sampler;
     auto missing=read(s);CHECK(!missing.ui.flagsKnown&&!missing.requested.known&&!missing.fast.bits&&!missing.master&&!missing.stopMovie);
-    f.setup();const auto original=f.mem;auto good=read(s);CHECK(f.mem==original);
+    f.setup();const auto original=f.bytes;auto good=read(s);CHECK(f.bytes==original);
     CHECK(good.ui.flagsKnown&&good.ui.menuKnown&&good.ui.phase==2&&good.ui.layerA==1&&good.ui.pageId==2&&good.ui.pageName=="DemoPauseMenuPage");
     CHECK(good.requested.known&&good.requested.uuid[0]==0xab&&good.current.known&&good.queued.address==f.queuedRes&&good.menuMovie.known);
     CHECK(!good.current.hash&&good.current.name=="movies/intro.bk2"&&good.moviePause==3&&good.stopMovie==1);
@@ -61,7 +58,7 @@ int main(){
     CHECK(describe(good).find("all-playing=unknown")!=std::string::npos&&describe(good).find("NotSkippable")!=std::string::npos);
     // Wrong classes at every typed boundary, not just the root.
     for(auto p:{f.module,f.module+mod::game::GameModule::Movie,f.movieRes,f.seq,f.child,f.seqRes,f.event,f.policy,f.u,f.skip,f.demo,f.fn,f.tag,f.layers,f.page,f.menuRes}){
-        auto saved=f.mem;f.q(p,0xdeadbeef);auto bad=read(s);
+        auto saved=f.bytes;f.q(p,0xdeadbeef);auto bad=read(s);
         if(p==f.module||p==f.module+mod::game::GameModule::Movie||p==f.movieRes)CHECK(!bad.requested.known);
         if(p==f.movieRes)CHECK(!bad.current.known&&!bad.menuMovie.known);
         if(p==f.seq)CHECK(bad.sequences.empty()&&!bad.sequencesComplete);
@@ -74,11 +71,11 @@ int main(){
         if(p==f.fn||p==f.tag||p==f.layers)CHECK(!bad.stopMovie);
         if(p==f.page)CHECK(bad.ui.pageId==-1&&bad.ui.pageName=="?");
         if(p==f.menuRes)CHECK(bad.ui.pageId==-1);
-        f.mem=std::move(saved);
+        f.bytes=std::move(saved);
     }
     // Deny pages along each chain; successful parts remain usable and failures never masquerade as zero.
     for(auto p:{f.movieRes+8,f.movieRes+0x50,f.chars+f.movieRes,f.seq+0x378,f.children,f.events,f.policy+0x30,f.skip+0x20,f.tags,f.tag+0x108}){
-        f.deny=p;auto bad=read(s);
+        f.denied.clear();f.deny(p,1);auto bad=read(s);
         if(p==f.movieRes+8)CHECK(!bad.current.known);
         if(p==f.movieRes+0x50||p==f.chars+f.movieRes)CHECK(bad.current.name=="unknown");
         if(p==f.seq+0x378)CHECK(!bad.sequences.front().frame);
@@ -87,7 +84,7 @@ int main(){
         if(p==f.policy+0x30)CHECK(!bad.policies.front().behavior);
         if(p==f.skip+0x20)CHECK(!bad.fast.bits);
         if(p==f.tags||p==f.tag+0x108)CHECK(!bad.stopMovie);
-    }f.deny=0;
+    }f.denied.clear();
     f.str(f.movieRes,0x50,std::string(MaxName+1,'a'),f.chars+f.movieRes);CHECK(read(s).current.name=="unknown(long)");
     f.str(f.movieRes,0x50,std::string(MaxName,'a'),f.chars+f.movieRes);CHECK(read(s).current.name.size()==MaxName);
     f.str(f.movieRes,0x50,"bad\nname|\"",f.chars+f.movieRes);CHECK(read(s).current.name=="bad_name__");
@@ -126,8 +123,8 @@ int main(){
     CHECK(w.sample(s,2400,Callback::Frame).empty());
     // A different state, then its restoration within the limit: only the final state is described.
     f.d(f.seq+0x378,24);CHECK(w.sample(s,2410,Callback::Tick).empty());f.d(f.seq+0x378,23);CHECK(w.sample(s,2500,Callback::Frame).empty());
-    f.b(f.skip+0x20,3);CHECK(w.sample(s,2510,Callback::Frame).empty());f.deny=f.skip+0x20;CHECK(w.sample(s,2520,Callback::Tick).empty());
-    f.deny=0;f.b(f.skip+0x20,1);auto unknown=w.sample(s,2600,Callback::Frame);CHECK(unknown.find("last_set_to_clear_callbacks=2")!=std::string::npos); // did not invent a consumption
+    f.b(f.skip+0x20,3);CHECK(w.sample(s,2510,Callback::Frame).empty());f.deny(f.skip+0x20,1);CHECK(w.sample(s,2520,Callback::Tick).empty());
+    f.denied.clear();f.b(f.skip+0x20,1);auto unknown=w.sample(s,2600,Callback::Frame);CHECK(unknown.find("last_set_to_clear_callbacks=2")!=std::string::npos); // did not invent a consumption
     CHECK(w.command("cutscene off 1-2\n","1-2")&&!w.enabled());before=f.reads;CHECK(w.sample(s,3000,Callback::Tick).empty()&&before==f.reads);
     // Requested state also causes a heartbeat before the flags latch.
     f.q(f.gs+8,0);f.q(f.gs+16,mod::ui::bit(49));CHECK(w.command("cutscene on 1-2\n","1-2"));CHECK(!w.sample(s,0,Callback::Frame).empty());CHECK(!w.sample(s,1000,Callback::Tick).empty());

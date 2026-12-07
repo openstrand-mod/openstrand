@@ -9,21 +9,16 @@ world file the scores are still there; started with --policy-set rankings=off th
 import http.client
 import json
 import os
-import socket
-import subprocess
 import sys
 import tempfile
 
 exe=sys.argv[1]
-def oracle(ok,what):
-    if not ok:raise AssertionError('rankings oracle: '+str(what))
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
-def free_port(): return _testports.free_port()
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'))
+import servertest  # tools/servertest.py: race-free ports (tools/testports.py), the server's start-up and its calls
+from servertest import free_port
+oracle=servertest.oracle_for('rankings')
 def start(port,data,*more):
-    p=subprocess.Popen([exe,'--port',str(port),'--data',data,'--save-delay-ms','0','--prefix','abc',*more],stdout=subprocess.PIPE,text=True)
-    for _ in range(4):
-        if 'listening' in p.stdout.readline():return p
-    p.kill();raise AssertionError('server did not start')
+    return servertest.start(exe,'--port',str(port),'--data',data,'--save-delay-ms','0','--prefix','abc',*more,merge=False)
 class Client:
     def __init__(self,port):self.c=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
     def request(self,method,path,body=None,headers=None):

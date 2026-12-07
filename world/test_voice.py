@@ -13,8 +13,9 @@ from pathlib import Path
 EXE = str(Path(sys.argv[1]).resolve())
 BUILD = bytes(range(16))
 
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
-def free_port(kind): return _testports.free_port(kind)
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'))
+import servertest  # tools/servertest.py: race-free ports (tools/testports.py), the server's start-up and its calls
+from servertest import free_port
 
 def wire(kind, player, session, stamp=0, sequence=0, gain=0, stream=0, payload=b''):
     return struct.pack('<4sHBBQQQIHHQ', b'DSV1', 1, kind, 0, player, session, stamp, sequence, gain, 0, stream) + payload
@@ -54,20 +55,11 @@ class Player:
 with tempfile.TemporaryDirectory() as directory:
     for policy in ('off', 'on'):
         port, relay = free_port(socket.SOCK_STREAM), free_port(socket.SOCK_DGRAM)
-        server = subprocess.Popen([EXE, '--port', str(port), '--relay-port', str(relay), '--prefix', 'abc',
-                                   '--data', str(Path(directory)/('world-'+policy+'.json')), '--policy-set', 'voice='+policy],
-                                  stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        server = servertest.start(EXE, '--port', str(port), '--relay-port', str(relay), '--prefix', 'abc',
+                                  '--data', str(Path(directory)/('world-'+policy+'.json')), '--policy-set', 'voice='+policy,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, port=port)
         players = []
         try:
-            end = time.monotonic()+10
-            while True:
-                try:
-                    with socket.create_connection(('127.0.0.1', port), timeout=.1):
-                        break
-                except OSError:
-                    assert server.poll() is None, server.stderr.read()
-                    assert time.monotonic()<end, 'server startup timeout'
-                    time.sleep(.02)
             # Source, half volume, boundary, far, different area, build, hidden, no position, no microphone.
             for ident, args in enumerate(((0,), (15,), (30,), (100,), (1, 1), (1, 0, bytes([255])*16),
                                           (1, 0, BUILD, 2), (1, 0, BUILD, 0, False), (1,)), 1):

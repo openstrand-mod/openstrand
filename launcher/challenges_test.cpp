@@ -10,30 +10,29 @@
 using namespace launcher;
 namespace rt=mod::route;
 namespace fs=std::filesystem;
-static void write(const fs::path& p,const std::string& s){fs::create_directories(p.parent_path());std::ofstream(p,std::ios::binary)<<s;}
 static rt::Route ridge(double to=300){rt::Route r;r.name="Ridge";r.author="Ann";r.points={{0,0,0},{to/2,30,0},{to,0,0}};return r;}
 
 static void local(const fs::path& data){
     const std::string a=rt::encode(ridge()),b=rt::encode(ridge(500));
-    write(challenges::folder(data)/"recorded-20261118-101500.txt",a+"\n");
-    write(challenges::folder(data)/"recorded-20261118-111500.txt",b+"\n");
-    write(challenges::folder(data)/"recorded-20261118-121500.txt","not a route\n");
-    write(challenges::folder(data)/"other.txt",a);
+    testsup::write_file(challenges::folder(data)/"recorded-20261118-101500.txt",a+"\n");
+    testsup::write_file(challenges::folder(data)/"recorded-20261118-111500.txt",b+"\n");
+    testsup::write_file(challenges::folder(data)/"recorded-20261118-121500.txt","not a route\n");
+    testsup::write_file(challenges::folder(data)/"other.txt",a);
     auto rec=challenges::recordings(data);
     CHECK(rec.size()==2&&rec[0].text==b&&rec[1].text==a&&rec[0].route.points.size()==3);
     // Results: a finished and a failed run; a damaged file is left out.
-    write(challenges::folder(data)/"result-20261118-101600-0000.json","{\"route\":\""+a+"\",\"outcome\":\"finished\",\"ms\":754500,\"reason\":\"\",\"cases_verified\":true,\"track\":\"DST1-X\"}\n");
-    write(challenges::folder(data)/"result-20261118-101700-0000.json","{\"route\":\""+a+"\",\"outcome\":\"failed\",\"ms\":1000,\"reason\":\"left the corridor\",\"cases_verified\":false,\"track\":\"\"}\n");
-    write(challenges::folder(data)/"result-20261118-101800-0000.json","{\"route\":\"nope\"}");
+    testsup::write_file(challenges::folder(data)/"result-20261118-101600-0000.json","{\"route\":\""+a+"\",\"outcome\":\"finished\",\"ms\":754500,\"reason\":\"\",\"cases_verified\":true,\"track\":\"DST1-X\"}\n");
+    testsup::write_file(challenges::folder(data)/"result-20261118-101700-0000.json","{\"route\":\""+a+"\",\"outcome\":\"failed\",\"ms\":1000,\"reason\":\"left the corridor\",\"cases_verified\":false,\"track\":\"\"}\n");
+    testsup::write_file(challenges::folder(data)/"result-20261118-101800-0000.json","{\"route\":\"nope\"}");
     auto res=challenges::results(data);
     CHECK(res.size()==2&&res[0].outcome=="failed"&&res[1].outcome=="finished"&&res[1].ms==754500&&res[1].track=="DST1-X");
     CHECK(challenges::describe(res[1])=="Ridge: finished in 12:34.5"&&challenges::describe(res[0])=="Ridge: failed (left the corridor), cases unverified");
     // The test-mode mark: from the file's "test_mode", or from the track itself; an older file has none.
     {rt::Track t{rt::id(a),754500,{{0,{0,0,0},false},{2000,{150,0,0},false}}};t.testMode=true;const std::string marked=rt::encodeTrack(t,rt::decode(a)->points.front());
      t.testMode=false;const std::string plain=rt::encodeTrack(t,rt::decode(a)->points.front());
-     write(challenges::folder(data)/"result-20261118-101900-0000.json","{\"route\":\""+a+"\",\"outcome\":\"finished\",\"ms\":900,\"reason\":\"\",\"cases_verified\":true,\"track\":\"DST1-X\",\"test_mode\":true}\n");
-     write(challenges::folder(data)/"result-20261118-102000-0000.json","{\"route\":\""+a+"\",\"outcome\":\"finished\",\"ms\":800,\"reason\":\"\",\"cases_verified\":true,\"track\":\""+marked+"\"}\n");
-     write(challenges::folder(data)/"result-20261118-102100-0000.json","{\"route\":\""+a+"\",\"outcome\":\"finished\",\"ms\":700,\"reason\":\"\",\"cases_verified\":true,\"track\":\""+plain+"\"}\n");
+     testsup::write_file(challenges::folder(data)/"result-20261118-101900-0000.json","{\"route\":\""+a+"\",\"outcome\":\"finished\",\"ms\":900,\"reason\":\"\",\"cases_verified\":true,\"track\":\"DST1-X\",\"test_mode\":true}\n");
+     testsup::write_file(challenges::folder(data)/"result-20261118-102000-0000.json","{\"route\":\""+a+"\",\"outcome\":\"finished\",\"ms\":800,\"reason\":\"\",\"cases_verified\":true,\"track\":\""+marked+"\"}\n");
+     testsup::write_file(challenges::folder(data)/"result-20261118-102100-0000.json","{\"route\":\""+a+"\",\"outcome\":\"finished\",\"ms\":700,\"reason\":\"\",\"cases_verified\":true,\"track\":\""+plain+"\"}\n");
      auto more=challenges::results(data);
      CHECK(more.size()==5&&more[0].ms==700&&!more[0].testMode&&more[1].ms==800&&more[1].testMode&&more[2].ms==900&&more[2].testMode);
      CHECK(!more[3].testMode&&!more[4].testMode);   // the older files

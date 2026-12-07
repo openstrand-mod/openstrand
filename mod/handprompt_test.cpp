@@ -23,13 +23,9 @@ Choice good(){return choose(std::nullopt,{record()});}
 Choice empty(){return choose(std::nullopt,{});}
 Entry offer(const std::string& id,const std::string& from,uint64_t to){Entry e;e.id=id;e.state="open";e.from=from;e.to=to;e.hash=7;e.at=here;e.area=1;return e;}
 void readOffers(Desk& d,const std::vector<Entry>& entries,uint64_t now){Answer a;a.read=true;a.forme=entries;d.read(a,now);d.step({record()},here,1,now);}
-struct Memory {
-    std::map<uint64_t,uint8_t> bytes;
-    template<class T> void put(uint64_t at,const T& value){const auto* p=reinterpret_cast<const uint8_t*>(&value);for(size_t i=0;i<sizeof value;++i)bytes[at+i]=p[i];}
-    template<class T> T get(uint64_t at){T t{};read(at,&t,sizeof t);return t;}
-    bool read(uint64_t at,void* out,size_t n){for(size_t i=0;i<n;++i){auto p=bytes.find(at+i);if(p==bytes.end())return false;static_cast<uint8_t*>(out)[i]=p->second;}return true;}
-    discovery::Sampler sampler(){return discovery::Sampler([this](uint64_t a,void* p,size_t n){return read(a,p,n);},B);}
+struct Memory : testsup::Memory {
     static constexpr uint64_t B=0x140000000;
+    discovery::Sampler sampler(){return discovery::Sampler(reader(),B);}
 };
 constexpr uint64_t B=Memory::B,U=0x20000000,A=0x21000000,L=0x22000000,P=0x23000000,D=0x24000000,Device=0x25000000,M=0x26000000,H=0x27000000;
 struct Hud {

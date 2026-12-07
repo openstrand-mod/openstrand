@@ -12,21 +12,12 @@ namespace rp=mod::recprobe;
 namespace discovery=mod::discovery;
 static bool has(const std::string& s,const std::string& t){return s.find(t)!=std::string::npos;}
 
-struct Memory {
+struct Memory : testsup::FlatMemory {
     static constexpr uint64_t Base=0x100000,Manager=Base+0x1000,Vtable=0xabcdef,Item=Base+0x300,ConstManager=Base+0x100,
         GenManager=Base+0x10,Slots=Base+0x600000,Resources=Base+0x620000,Resource0=Base+0x621000,Nodes=Base+0x622000,MissionSystem=Base+0x630000;
     // The game's globals sit at image+0x7bf/0x7c0xxxx: that 0x30000-byte window of the image is mapped at the end of the table.
-    std::vector<uint8_t> bytes=std::vector<uint8_t>(0x680000);
-    static uint64_t off(uint64_t a){const uint64_t o=a-Base;return o>=0x7bf0000&&o<0x7c20000?o-0x7bf0000+0x640000:o;}
-    std::vector<std::pair<uint64_t,size_t>> denied;
-    discovery::Sampler s{[this](uint64_t a,void* out,size_t n){
-        if(a<Base)return false;
-        const uint64_t o=off(a);if(o>bytes.size()||n>bytes.size()-o)return false;
-        for(auto [b,size]:denied)if(a<b+size&&b<a+n)return false;
-        std::memcpy(out,bytes.data()+o,n);return true;},Base};
-    Memory(){put(Manager,Vtable);}
-    template<class T> void put(uint64_t a,T v){std::memcpy(bytes.data()+off(a),&v,sizeof v);}
-    template<class T> T get(uint64_t a){T v;std::memcpy(&v,bytes.data()+off(a),sizeof v);return v;}
+    discovery::Sampler s{reader(),Base};
+    Memory():FlatMemory(Base,0x680000){window(0x7bf0000,0x7c20000,0x640000);put(Manager,Vtable);}
     static uint64_t rec(unsigned i){return Manager+0x20+0x240ull*i;}
     static uint64_t object(uint32_t index){return ConstManager+mod::worldpost::ArrayBase+uint64_t(index)*mod::worldpost::Stride;}
     // A crate lying in the world (kind 7, loc 1), with a GUID when given.

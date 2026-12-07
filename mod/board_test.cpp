@@ -4,12 +4,10 @@
 #include <cstring>
 #include <iostream>
 #include <map>
+#include "../common/test_support.h"
 using namespace mod::board;
-struct Memory {
-    std::map<uint64_t,uint8_t> bytes;
-    template<class T>void put(uint64_t at,T v){for(size_t i=0;i<sizeof v;++i)bytes[at+i]=reinterpret_cast<uint8_t*>(&v)[i];}
-    void zero(uint64_t at,size_t n){for(size_t i=0;i<n;++i)bytes[at+i]=0;}
-    mod::discovery::Sampler sampler(){return mod::discovery::Sampler([this](uint64_t at,void* out,size_t n){for(size_t i=0;i<n;++i){auto f=bytes.find(at+i);if(f==bytes.end())return false;static_cast<uint8_t*>(out)[i]=f->second;}return true;},0x100000);}
+struct Memory : testsup::Memory {
+    mod::discovery::Sampler sampler(){return mod::discovery::Sampler(reader(),0x100000);}
 };
 int main(){
     Changes c;const std::string a="{\"orders\":[]}",b="{\"orders\":[1]}";

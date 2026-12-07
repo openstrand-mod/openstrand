@@ -19,7 +19,6 @@ namespace strand=launcher::strand;
 namespace wire=world::storysave;
 namespace id=world::identity;
 #define VEC(v) std::string(v,sizeof(v)-1)
-static void put(const fs::path& p,const std::string& b){fs::create_directories(p.parent_path());std::ofstream f(p,std::ios::binary|std::ios::trunc);f.write(b.data(),std::streamsize(b.size()));}
 static std::string pct(const std::string& s){std::string o;char b[4];for(unsigned char c:s){if(isalnum(c)||c=='-'||c=='.'||c==':')o+=char(c);else{std::snprintf(b,sizeof b,"%%%02X",c);o+=b;}}return o;}
 // A checkpoint with the header the game writes; `tag` makes the bytes distinct.
 static std::string mk(const std::string& title,const std::string& detail,unsigned long long ticks,int tag=0){
@@ -117,10 +116,10 @@ struct Tree {
         c.newId=[this]{char b[32];std::snprintf(b,sizeof b,"p-%012x",unsigned(++counter));return std::string(b);};return c;}
 };
 static void blocker() {
-    Tree t("blocker");put(t.account()/"manualsave0"/"checkpoint.dat",save(10,1));
+    Tree t("blocker");testsup::write_file(t.account()/"manualsave0"/"checkpoint.dat",save(10,1));
     {pt::Store s(t.cfg());s.open();CHECK(s.ok()&&pf::startBlocker(s).empty());}
     {pt::Store s(t.cfg());CHECK(!pf::startBlocker(s).empty());}                       // never opened
-    put(t.data/"playthroughs"/"index.json","{not json");
+    testsup::write_file(t.data/"playthroughs"/"index.json","{not json");
     pt::Store bad(t.cfg());bad.open();auto why=pf::startBlocker(bad);
     CHECK(!bad.ok()&&why.find(bad.error())!=std::string::npos&&why.find("not started")!=std::string::npos&&!banned(why));
     pf::Plan plan;plan.serverStory=true;plan.act=pf::Plan::Take;bool fetched=false;
@@ -174,7 +173,7 @@ static void rules_and_plans() {
 static std::vector<std::string> names(pt::Store& s){std::vector<std::string> v;for(auto& p:s.list())v.push_back(p.name);return v;}
 static void enacting() {
     Tree t("join");const std::string server="abcdef12345";
-    auto mineSave=save(28,5,"Capital Knot City");put(t.account()/"manualsave0"/"checkpoint.dat",mineSave);
+    auto mineSave=save(28,5,"Capital Knot City");testsup::write_file(t.account()/"manualsave0"/"checkpoint.dat",mineSave);
     pt::Store s(t.cfg());s.open();CHECK(s.ok()&&s.list().size()==1);auto first=s.active();
     auto hostSave=save(10,9);auto host=looked(1,"Order In Progress: No. 9 \"Delivery\" - 10:05:09");
     auto fetchHost=[&](std::string& b,std::string&){b=hostSave;return true;};
@@ -259,7 +258,7 @@ struct Server {
 static void sharing() {
     Tree t("share");auto dir=t.data/"host";
     auto a=save(10,1),b=save(11,2);
-    auto file=dir/"checkpoint.dat";put(file,a);sv::Checkpoint c{"manualsave0",a,""};
+    auto file=dir/"checkpoint.dat";testsup::write_file(file,a);sv::Checkpoint c{"manualsave0",a,""};
     for(bool old:{false,true}){Server s;ss::Publisher pub;auto coverage=world::storyfinish::document(world::storyfinish::Coverage{"host1","shared1",s.w.serverId(),"host1-0",1,{10}});
         auto transport=s.fetch();ss::Fetch fetch=[&](const auto& method,const auto& path,const auto& headers,const auto& body,strand::Http& h){
             bool ok=transport(method,path,headers,body,h);if(old&&path.find("/coop/policy")!=std::string::npos&&h.status==200){auto v=json::parse(h.body);v.erase("story_finish_host");h.body=v.dump();}return ok;};
@@ -276,17 +275,17 @@ static void sharing() {
         auto before=s.posts;r=pf::publishRound(pub,s.t,s.fetch(),c,file,now+4,false,false);
         CHECK(r.what==pf::Shared::Unchanged&&pf::settled(r.what)&&s.posts==before&&r.message.find("newest save")!=std::string::npos);   // nothing sent twice
         // the game runs and the save changes: at most once in two minutes
-        put(file,b);sv::Checkpoint c2{"manualsave0",b,""};
+        testsup::write_file(file,b);sv::Checkpoint c2{"manualsave0",b,""};
         r=pf::publishRound(pub,s.t,s.fetch(),c2,file,now+10,true,false);CHECK(r.what==pf::Shared::Waiting);
         r=pf::publishRound(pub,s.t,s.fetch(),c2,file,now+12,true,false);CHECK(r.what==pf::Shared::Waiting&&s.posts==before);   // inside the two minutes
         r=pf::publishRound(pub,s.t,s.fetch(),c2,file,now+130,true,false);CHECK(r.what==pf::Shared::Uploaded&&r.meta.hash==wire::hash(b));
         // after the game exits: at once
-        auto d=save(12,3);put(file,d);sv::Checkpoint c3{"manualsave0",d,""};
+        auto d=save(12,3);testsup::write_file(file,d);sv::Checkpoint c3{"manualsave0",d,""};
         r=pf::publishRound(pub,s.t,s.fetch(),c3,file,now+140,false,true);r=pf::publishRound(pub,s.t,s.fetch(),c3,file,now+142,false,true);
         CHECK(r.what==pf::Shared::Uploaded&&r.meta.hash==wire::hash(d));
     }
     {   // the rule off: said once, nothing sent, nothing the player must do
-        Server s;s.rule("story_save=off");ss::Publisher pub;put(file,a);
+        Server s;s.rule("story_save=off");ss::Publisher pub;testsup::write_file(file,a);
         auto r=pf::publishRound(pub,s.t,s.fetch(),c,file,1000,false,false);r=pf::publishRound(pub,s.t,s.fetch(),c,file,1002,false,false);
         CHECK(r.what==pf::Shared::RuleOff&&pf::settled(r.what)&&s.posts==0&&r.message.find("rules")!=std::string::npos&&!banned(r.message));
     }
@@ -299,7 +298,7 @@ static void sharing() {
         auto r=pf::publishRound(pub,s.t,dead,c,file,1000,false,false);CHECK(r.what==pf::Shared::Failed&&!pf::settled(r.what)&&r.message.find("tries again")!=std::string::npos);
     }
     {   // a file that is not a save is never sent
-        Server s;ss::Publisher pub;put(file,VEC(VectorProfile));sv::Checkpoint bad{"manualsave0",VEC(VectorProfile),""};
+        Server s;ss::Publisher pub;testsup::write_file(file,VEC(VectorProfile));sv::Checkpoint bad{"manualsave0",VEC(VectorProfile),""};
         auto r=pf::publishRound(pub,s.t,s.fetch(),bad,file,1000,false,false);r=pf::publishRound(pub,s.t,s.fetch(),bad,file,1002,false,false);CHECK(r.what!=pf::Shared::Uploaded&&s.posts==0);
     }
 }

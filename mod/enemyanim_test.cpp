@@ -102,11 +102,10 @@ void encodeRefuses(){
     CHECK(bad([](Sample& s){for(uint8_t i=0;i<9;++i)s.blocks.push_back({i,{1}});}));   // too many
     CHECK(throws([&]{Sample s=ok;s.key=0;encode({s},1);}));   // refused even when it would not have fitted
 }
-void putLe(std::vector<uint8_t>& o,uint64_t v,int n){for(int i=0;i<n;++i)o.push_back(uint8_t(v>>(8*i)));}
 std::vector<uint8_t> raw(uint64_t key,uint8_t records,std::vector<std::vector<uint8_t>> values,std::vector<uint8_t> rose,uint8_t aim=0){
-    std::vector<uint8_t> o;putLe(o,key,7);putLe(o,100,4);putLe(o,0,4);putLe(o,0,4);putLe(o,0,2);putLe(o,1,4);
+    std::vector<uint8_t> o;testsup::put_le(o,key,7);testsup::put_le(o,100,4);testsup::put_le(o,0,4);testsup::put_le(o,0,4);testsup::put_le(o,0,2);testsup::put_le(o,1,4);
     o.push_back(records);o.push_back(uint8_t(values.size()));for(auto& v:values)o.insert(o.end(),v.begin(),v.end());
-    o.push_back(uint8_t(rose.size()));for(uint8_t r:rose)o.push_back(r);o.push_back(aim);if(aim==1)putLe(o,0,12);o.push_back(0);return o;}   // no blocks
+    o.push_back(uint8_t(rose.size()));for(uint8_t r:rose)o.push_back(r);o.push_back(aim);if(aim==1)testsup::put_le(o,0,12);o.push_back(0);return o;}   // no blocks
 std::vector<uint8_t> payload(uint8_t ver,uint8_t count,std::vector<std::vector<uint8_t>> s){
     std::vector<uint8_t> o{ver,count};for(auto& x:s)o.insert(o.end(),x.begin(),x.end());return o;}
 void decodeRefuses(){

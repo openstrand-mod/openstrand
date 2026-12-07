@@ -11,16 +11,13 @@ helper,world,swarm=sys.argv[1:4]
 def check(ok,what):
     if not ok:
         sys.stderr.write('group server oracle: %s\n'%what);sys.exit(1)
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
-def free_port(): return _testports.free_port()
-slot=_testports.take_slot(49100,15)
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'))
+import servertest  # tools/servertest.py: race-free ports (tools/testports.py), the server's start-up and its calls
+from servertest import free_port
+slot=servertest.take_slot(49100,15)
 TICKET='14000000aabbccddeeff00117856341201001001'+'0'*40
 def strand(*args):
-    r=subprocess.run([helper,*args],capture_output=True,text=True,timeout=60)
-    check(r.returncode==0,'the strand helper ran: %r %s'%(args,r.stderr))
-    out={}
-    for line in r.stdout.splitlines():
-        key,_,value=line.partition(' ');out.setdefault(key,[]).append(value)
+    code,err,out=servertest.helper_output([helper,*args]);check(code==0,'the strand helper ran: %r %s'%(args,err))
     return out
 with tempfile.TemporaryDirectory(prefix='ds-launcher-group-') as d:
     lines=subprocess.run([helper,'--group',str(49000+slot),'305419896',os.path.join(d,'world.json'),'public'],capture_output=True,text=True,check=True).stdout.splitlines()
@@ -86,7 +83,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-group-') as d:
     # A full server does not take a new player's choices: the game is not started.
     solo_port=free_port();solo=subprocess.Popen([world,'--port',str(solo_port),'--prefix','wsolo','--data',os.path.join(d,'solo.json'),'--policy','solo'],stdout=subprocess.PIPE,text=True)
     try:
-        check('listening' in solo.stdout.readline(),'the solo server starts')
+        servertest.wait_ready(solo)   # the solo server starts
         c=http.client.HTTPConnection('127.0.0.1',solo_port,timeout=5);c.request('GET','/wsolo/k/owner/auth/ds?provider=steam&display_name=Owner&code=00');r=c.getresponse();r.read();c.close()
         j=strand('--strand','127.0.0.1',str(solo_port),'wsolo','p78',ini)
         check(j['fetched']==['0'] and j['start']==['0'] and 'all its players' in j['message'][0],'choices a full server does not take: not joined: %r'%j)

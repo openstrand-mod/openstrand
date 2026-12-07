@@ -27,13 +27,9 @@ Want preload(Boss b=Boss::Titan){Want w;w.on=true;w.boss=b;return w;}
 Want fight(uint32_t serial,Boss b=Boss::Titan){Want w;w.on=true;w.fight=true;w.boss=b;w.at={1185,295,149};w.serial=serial;return w;}
 const Want none{};
 // A titan's entity, its components and its three children (bosstrap.h, leave::).
-struct Mem {
+struct Mem : testsup::Memory {
     static constexpr uint64_t B=0x140000000,E=0x500000,L=0x501000,C=0x502000,K=0x510000;
-    std::map<uint64_t,unsigned char> bytes;
-    template<class T> void put(uint64_t at,T v){auto p=reinterpret_cast<const unsigned char*>(&v);for(size_t i=0;i<sizeof v;++i)bytes[at+i]=p[i];}
-    template<class T> T get(uint64_t at){T v{};for(size_t i=0;i<sizeof v;++i)reinterpret_cast<unsigned char*>(&v)[i]=bytes[at+i];return v;}
-    bool read(uint64_t at,void* p,size_t n){for(size_t i=0;i<n;++i){auto b=bytes.find(at+i);if(b==bytes.end())return false;static_cast<unsigned char*>(p)[i]=b->second;}return true;}
-    mod::discovery::Sampler sampler(){return {[this](uint64_t a,void* p,size_t n){return read(a,p,n);},B};}
+    mod::discovery::Sampler sampler(){return {reader(),B};}
     uint64_t child(size_t k) const {return K+0x1000*k;}
     Mem(){using namespace leave;
         put(E+mod::game::Entity::Flags,InWorld|1);put(E+mod::game::Entity::ComponentCount,int32_t(3));put(E+mod::game::Entity::Components,L);

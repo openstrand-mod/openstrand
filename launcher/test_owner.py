@@ -12,16 +12,13 @@ helper,world=sys.argv[1:3]
 def check(ok,what):
     if not ok:
         sys.stderr.write('owner oracle: %s\n'%what);sys.exit(1)
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'))
+import servertest  # tools/servertest.py: race-free ports (tools/testports.py), the server's start-up and its calls
 def run(*args):
-    r=subprocess.run([helper,*args],capture_output=True,text=True,timeout=60)
-    check(r.returncode==0,'the helper ran: %r %s'%(args,r.stderr))
-    out={}
-    for line in r.stdout.splitlines():
-        key,_,value=line.partition(' ');out.setdefault(key,[]).append(value)
+    code,err,out=servertest.helper_output([helper,*args]);check(code==0,'the helper ran: %r %s'%(args,err))
     return out
 def one(d,key):return d[key][0]
-slot=_testports.take_slot(49100,15)
+slot=servertest.take_slot(49100,15)
 port,secret=49100+slot,'305419896';prefix='w'+secret
 TICKET='14000000aabbccddeeff00117856341201001001'+'0'*40
 with tempfile.TemporaryDirectory(prefix='ds-launcher-owner-') as d:

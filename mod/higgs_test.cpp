@@ -17,13 +17,11 @@ constexpr uint64_t B=0x140000000,M=0x20000000,U=M+0x1000,R=M+0x2000,A=M+0x3000,C
     // The weapon system: parameters 0 (None), 0x3c (rifle: magazine 5 -> projectile 9 -> attack 0x77, an entity resource) and 0x4e (knife).
     WS=M+0x30000,WTab=M+0x31000,WNone=M+0x32000,WRifle=M+0x33000,WKnife=M+0x34000,WMag=M+0x35000,WProj=M+0x36000,WAtk=M+0x37000,WEnt=M+0x38000,WBytes=M+0x39000,
     LocSet=M+0x60000,LocRows=M+0x61000;
-struct Fake {
-    std::map<uint64_t,uint8_t> mem;uint64_t next=M+0x100000;
+struct Fake : testsup::Memory {
+    uint64_t next=M+0x100000;
     template<class T> void put(uint64_t at,T value){write(at,&value,sizeof value);}
-    void write(uint64_t at,const void* value,size_t n){for(size_t i=0;i<n;++i)mem[at+i]=static_cast<const uint8_t*>(value)[i];}
-    void zero(uint64_t at,size_t n){for(size_t i=0;i<n;++i)mem[at+i]=0;}
-    template<class T> T get(uint64_t at){T v{};for(size_t i=0;i<sizeof v;++i)reinterpret_cast<uint8_t*>(&v)[i]=mem[at+i];return v;}
-    mod::discovery::Sampler sampler(){return mod::discovery::Sampler([this](uint64_t at,void* out,size_t n){for(size_t i=0;i<n;++i){auto it=mem.find(at+i);if(it==mem.end())return false;static_cast<uint8_t*>(out)[i]=it->second;}return true;},B);}
+    void write(uint64_t at,const void* value,size_t n){put_bytes(at,value,n);}
+    mod::discovery::Sampler sampler(){return mod::discovery::Sampler(reader(),B);}
     void type(uint64_t vt,uint64_t descriptor){uint64_t fn=Getter+(vt&0xffff);put<uint64_t>(B+vt,fn);
         uint8_t bytes[8]={0x48,0x8d,0x05,0,0,0,0,0xc3};int32_t d=int32_t(B+descriptor-(fn+7));std::memcpy(bytes+3,&d,4);write(fn,bytes,8);}
     void object(uint64_t at,uint64_t vt){zero(at,0x200);put<uint64_t>(at,B+vt);put<uint32_t>(at+RefCount,3);}

@@ -9,11 +9,11 @@ import pathlib
 import subprocess
 import sys
 import tempfile
-import time
 import urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'tools'))
-import testports
+import servertest
+from servertest import wait_for
 
 
 def get(port, path):
@@ -21,22 +21,9 @@ def get(port, path):
         return reply.status, reply.read()
 
 
-def wait_for(predicate, seconds=20):
-    deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        try:
-            result = predicate()
-            if result:
-                return result
-        except (OSError, ValueError):
-            pass
-        time.sleep(.05)
-    raise AssertionError('service did not become ready')
-
-
 def main():
     test, directory, server = (str(pathlib.Path(p).resolve()) for p in sys.argv[1:4])
-    directory_port = testports.free_port()
+    directory_port = servertest.free_port()
     processes = []
 
     def run(args, what):
@@ -53,7 +40,7 @@ def main():
                 wait_for(lambda: get(directory_port, '/v1/info')[0] == 200)
 
                 def start(name, region):
-                    port = testports.free_port()
+                    port = servertest.free_port()
                     key = work / (name.replace(' ', '-') + '.key')
                     pub = subprocess.check_output([server, 'keygen', '--out', str(key)], text=True).strip()
                     process = subprocess.Popen([server, '--port', str(port), '--relay-port', str(port), '--owner', pub,

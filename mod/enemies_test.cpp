@@ -8,9 +8,10 @@ using namespace mod::enemies;
 static Mule mule(uint8_t n,uint32_t state,uint32_t flags=0){Mule m;m.address=0x1000+n;m.uuid[0]=n;m.uuid[9]=n;m.state=state;m.flags=flags;return m;}
 // A clone of the mod's (muleat.cpp): the locator UUID "openstra" and a serial in bytes 8-15, so every clone has one key().
 static Mule clone(uint8_t n,uint32_t state,uint32_t flags=0){Mule m;m.address=0x3000+n;std::memcpy(m.uuid.data(),"openstra",8);m.uuid[8]=n;m.state=state;m.flags=flags;m.clone=true;return m;}
-struct Mem { std::map<uint64_t,std::vector<uint8_t>> at; void put(uint64_t a,const void* p,size_t n){auto& v=at[a];v.assign(static_cast<const uint8_t*>(p),static_cast<const uint8_t*>(p)+n);}
-    template<class T> void put(uint64_t a,T v){put(a,&v,sizeof v);}
-    bool read(uint64_t a,void* out,size_t n) const {for(auto& [b,v]:at)if(a>=b&&a-b+n<=v.size()){std::memcpy(out,v.data()+(a-b),n);return true;}return false;} };
+struct Mem : testsup::RegionMemory {
+    void put(uint64_t a,const void* p,size_t n){place(a,p,n);}
+    template<class T> void put(uint64_t a,T v){place(a,&v,sizeof v);}
+};
 // readMules over a fake actor manager: one MULE unit with a native MULE and a clone.
 static void readMulesMarksClones(){
     Mem mem;

@@ -12,11 +12,13 @@ here, each in one place. Header-only, so a tree needs no new build step to use t
 | `utf8.h` | `unicode::valid`, `validText` (no control characters), `cut` (never splits a character), conversions |
 | `fileio.h` | `common::replaceFile`: write, flush to the disk, move over the old file in one step |
 | `random.h` | The system's random generator (`osRandom`, `random64`, `randomHex`) |
+| `test_support.h` | For the game-free tests of every tree: `CHECK` (counts a failure in `failures`), `REQUIRE` (throws), `REQUIRE_EXIT`, the message forms `check_msg`, `require_msg`, `require_exit_msg`, `testsup::write_file`, `TempDir`, `put_le` and the fake process memory `testsup::Memory` |
 
 The API's paths and shared field names are in [../core/api.h](../core/api.h). `world/json.h` forwards to `json.h`
 for the mod's sources that still include it there. `make -C common shared-test` runs `shared_test.cpp`, its mutants
-and `../tools/check_shared.py`, which fails when a file outside these headers holds a new copy of a helper (budgets
-in the script only go down).
+and `../tools/check_shared.py`, which fails when a file outside these headers holds a new copy of a helper, or a test defines its own
+`CHECK`, failure counter, `check` function, file writer, includes another test's `.cpp`, or (Python) defines its own
+fake-world or server harness or imports another test module (budgets in the script only go down).
 
 # Shared diagnostics
 

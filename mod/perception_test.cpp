@@ -17,17 +17,12 @@ namespace pc=mod::perception;
 static bool has(const std::string& s,const std::string& part){return s.find(part)!=std::string::npos;}
 
 // A sparse address space: mapped regions, reads and writes inside one region only.
-struct Mem {
-    std::map<uint64_t,std::vector<uint8_t>> r;uint64_t next=0x20000000;unsigned writes=0;
-    uint64_t alloc(size_t n){const uint64_t a=next;r[a].assign(n,0);next+=((n+0xfff)&~uint64_t(0xfff))+0x1000;return a;}
-    void map(uint64_t a,size_t n){r[a].assign(n,0);}
-    std::vector<uint8_t>* at(uint64_t a,size_t n,uint64_t& off){
-        auto it=r.upper_bound(a);if(it==r.begin())return nullptr;--it;if(a<it->first||a+n>it->first+it->second.size())return nullptr;off=a-it->first;return &it->second;}
-    bool read(uint64_t a,void* o,size_t n){uint64_t off=0;auto* v=at(a,n,off);if(!v)return false;std::memcpy(o,v->data()+off,n);return true;}
-    bool write(uint64_t a,const void* i,size_t n){uint64_t off=0;auto* v=at(a,n,off);if(!v)return false;std::memcpy(v->data()+off,i,n);++writes;return true;}
+struct Mem : testsup::RegionMemory {
+    uint64_t next=0x20000000;unsigned writes=0;
+    uint64_t alloc(size_t n){const uint64_t a=next;block(a,n);next+=((n+0xfff)&~uint64_t(0xfff))+0x1000;return a;}
+    void map(uint64_t a,size_t n){block(a,n);}
+    bool write(uint64_t a,const void* i,size_t n){if(!RegionMemory::write(a,i,n))return false;++writes;return true;}
     template<class T> void put(uint64_t a,T v){CHECK(write(a,&v,sizeof v));}
-    template<class T> T get(uint64_t a){T v{};read(a,&v,sizeof v);return v;}
-    pc::Read reader(){return [this](uint64_t a,void* o,size_t n){return read(a,o,n);};}
     pc::Write writer(){return [this](uint64_t a,const void* i,size_t n){return write(a,i,n);};}
 };
 constexpr uint64_t Base=0x140000000;
@@ -165,14 +160,14 @@ static void mute(){
     pc::Mutes m;auto alloc=[&](size_t n,bool){return reinterpret_cast<uint8_t*>(W.m.alloc(n));};
     // the thunk and the copy live in the fake space too: the test reads them back from there
     std::vector<std::vector<uint8_t>> keep;
-    auto hostAlloc=[&](size_t n,bool){keep.emplace_back(n,0);const uint64_t a=uint64_t(keep.back().data());W.m.r[a]=std::vector<uint8_t>(n,0);return reinterpret_cast<uint8_t*>(a);};
+    auto hostAlloc=[&](size_t n,bool){keep.emplace_back(n,0);const uint64_t a=uint64_t(keep.back().data());W.m.blocks[a]=std::vector<uint8_t>(n,0);return reinterpret_cast<uint8_t*>(a);};
     (void)alloc;
     // writes land in the fake space: copy them there before the install reads them back
     uint64_t found=0;
     const auto why=pc::muteInstall(m,Base,W.ais[0],actor,pc::Mode::Count,r,wr,[&](size_t n,bool x){uint8_t* p=hostAlloc(n,x);return p;},&found);
     CHECK(why.empty()&&found==comp&&m[0].live);
     // the install wrote the code and the copy through plain memory (memcpy): mirror them into the fake space
-    W.m.r[uint64_t(m[0].code)].assign(m[0].code,m[0].code+pc::ThunkSize);W.m.r[uint64_t(m[0].copy)].assign(m[0].copy,m[0].copy+8*(pc::NoPercSlots+1));
+    W.m.blocks[uint64_t(m[0].code)].assign(m[0].code,m[0].code+pc::ThunkSize);W.m.blocks[uint64_t(m[0].copy)].assign(m[0].copy,m[0].copy+8*(pc::NoPercSlots+1));
     CHECK(W.m.get<uint64_t>(comp)==uint64_t(m[0].copy)+8);
     CHECK(W.m.get<uint64_t>(uint64_t(m[0].copy)+8+8*pc::NoPercSlot)==uint64_t(m[0].code));
     CHECK(W.m.get<uint64_t>(uint64_t(m[0].copy))==0x1000&&W.m.get<uint64_t>(uint64_t(m[0].copy)+8)==0x1001);

@@ -2,14 +2,13 @@
 #include <cassert>
 #include <cstring>
 #include <iostream>
+#include "../common/test_support.h"
 using namespace mod::cutscene;
 namespace {
-struct Fake {
-    std::map<uint64_t,uint8_t> bytes;bool refuse=false;unsigned writes=0;
-    template<class T> void put(uint64_t a,const T& v){auto p=reinterpret_cast<const uint8_t*>(&v);for(size_t i=0;i<sizeof v;++i)bytes[a+i]=p[i];}
+struct Fake : testsup::Memory {
+    bool refuse=false;unsigned writes=0;
     template<class T> T get(uint64_t a){T v{};assert(read(a,&v,sizeof v));return v;}
-    bool read(uint64_t a,void* out,size_t n){auto p=static_cast<uint8_t*>(out);for(size_t i=0;i<n;++i){auto f=bytes.find(a+i);if(f==bytes.end())return false;p[i]=f->second;}return true;}
-    Memory memory(){return {[this](uint64_t a,void* o,size_t n){return read(a,o,n);},
+    mod::cutscene::Memory memory(){return {[this](uint64_t a,void* o,size_t n){return read(a,o,n);},
         [this](uint64_t a,const void* in,size_t n){if(refuse)return false;++writes;auto p=static_cast<const uint8_t*>(in);for(size_t i=0;i<n;++i)bytes[a+i]=p[i];return true;},
         [](uint64_t a,size_t){return a>=0x9000&&a<0xa000;}};}
     void table(uint64_t vt){put(vt-8,uint64_t(0x8888));for(unsigned i=0;i<MenuHook::Slots;++i)put(vt+i*8,uint64_t(0x9000+i));}

@@ -16,7 +16,6 @@ static std::string big(size_t extra,unsigned seed){
     std::string out;for(size_t v:{meta,picture,block.size()}){auto t=std::to_string(v);t.resize(8,'\0');out+=t;}
     return out+a.substr(24,meta+picture)+block;
 }
-static void write(const fs::path& p,const std::string& b){fs::create_directories(p.parent_path());std::ofstream f(p,std::ios::binary);f.write(b.data(),std::streamsize(b.size()));}
 template<class F> static bool throws(F f){try{f();}catch(const std::exception&){return true;}return false;}
 int main(){
     // Files: the one account of the copy's own tree, and its newest checkpoint.
@@ -28,8 +27,8 @@ int main(){
       auto acc=account(modFolder);CHECK(acc.id==id&&fs::equivalent(acc.folder,mine));
       CHECK(!newest(acc.folder));
       const std::string A=VEC(VectorA),userMine=saves::userForAccount(id);
-      write(mine/"autosave0"/"checkpoint.dat",saves::resign(A,userMine));write(mine/"manualsave0"/"checkpoint.dat",saves::resign(big(100,3),userMine));
-      write(mine/"notasave"/"checkpoint.dat","x");
+      testsup::write_file(mine/"autosave0"/"checkpoint.dat",saves::resign(A,userMine));testsup::write_file(mine/"manualsave0"/"checkpoint.dat",saves::resign(big(100,3),userMine));
+      testsup::write_file(mine/"notasave"/"checkpoint.dat","x");
       fs::last_write_time(mine/"autosave0"/"checkpoint.dat",fs::file_time_type::clock::now()+std::chrono::hours(1));
       auto n=newest(acc.folder);CHECK(n&&n->folder=="autosave0"&&n->size==A.size());
       fs::create_directories(game/"777");CHECK(throws([&]{account(modFolder);}));        // two accounts: which one is unknown

@@ -2,16 +2,14 @@
 #include <cassert>
 #include <cstring>
 #include <iostream>
+#include "../common/test_support.h"
 #include <map>
 using namespace mod::handin;
 namespace {
-struct Fake {
-    std::map<uint64_t,uint8_t> bytes;bool refuse=false;unsigned writes=0;
-    void zero(uint64_t at,size_t n){for(size_t i=0;i<n;++i)bytes[at+i]=0;}
-    template<class T> void put(uint64_t at,T value){auto p=reinterpret_cast<uint8_t*>(&value);for(size_t i=0;i<sizeof value;++i)bytes[at+i]=p[i];}
-    template<class T> T get(uint64_t at){T out{};assert(read(at,&out,sizeof out));return out;}
-    bool read(uint64_t at,void* out,size_t n){auto p=static_cast<uint8_t*>(out);for(size_t i=0;i<n;++i){auto f=bytes.find(at+i);if(f==bytes.end())return false;p[i]=f->second;}return true;}
-    Memory memory(){return {[this](uint64_t at,void* out,size_t n){return read(at,out,n);},
+struct Fake : testsup::Memory {
+    bool refuse=false;unsigned writes=0;
+    template<class T> T get(uint64_t a){T v{};assert(read(a,&v,sizeof v));return v;}
+    mod::handin::Memory memory(){return {[this](uint64_t at,void* out,size_t n){return read(at,out,n);},
         [this](uint64_t at,const void* in,size_t n){if(refuse)return false;++writes;auto p=static_cast<const uint8_t*>(in);for(size_t i=0;i<n;++i)bytes[at+i]=p[i];return true;},
         [](uint64_t at,size_t){return at>=0x9000&&at<0xa000;}};}
     void batch(){zero(0x1000,0x18);put(0x1000,uint32_t(7));put(0x1008,uint32_t(1));put(0x1010,uint64_t(0x2000));

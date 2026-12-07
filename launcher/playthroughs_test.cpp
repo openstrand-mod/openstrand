@@ -16,6 +16,7 @@
 #include <sstream>
 #include <unistd.h>
 #include "../common/test_support.h"
+#include "../common/test_support.h"
 namespace fs=std::filesystem;
 // The launcher's atomicWrite (core.cpp) without the rest of core.cpp: this test links only the save code.
 namespace launcher {void atomicWrite(const fs::path& path,const std::string& bytes){
@@ -27,7 +28,6 @@ namespace sv=launcher::saves;
 template<class F> static bool throws(F f){try{f();}catch(const std::exception&){return true;}return false;}
 #define VEC(v) std::string(v,sizeof(v)-1)
 
-static void put(const fs::path& p,const std::string& b){fs::create_directories(p.parent_path());std::ofstream f(p,std::ios::binary);f.write(b.data(),std::streamsize(b.size()));}
 static std::string get(const fs::path& p){std::ifstream f(p,std::ios::binary);return std::string((std::istreambuf_iterator<char>(f)),{});}
 static std::string pct(const std::string& s){std::string o;char b[4];for(unsigned char c:s){if(isalnum(c)||c=='-'||c=='.'||c==':')o+=char(c);else{std::snprintf(b,sizeof b,"%%%02X",c);o+=b;}}return o;}
 // A checkpoint with the header the game writes (Title, SubTitle, Detail, UserParam, ModificationTime). `tag` makes the
@@ -77,9 +77,9 @@ struct World {
 // The first player's saves: two accounts, a profile and a folder that is not a checkpoint.
 static void populate(World& w) {
     auto t=w.tree();
-    put(t/"1001"/"manualsave0"/"checkpoint.dat",save(10,1));put(t/"1001"/"autosave1"/"checkpoint.dat",save(11,2));
-    put(t/"1001"/"profile"/"profile.dat",VEC(VectorProfile));put(t/"1001"/"notes.txt","keep");
-    put(t/"2002"/"quicksave3"/"checkpoint.dat",save(3,3));
+    testsup::write_file(t/"1001"/"manualsave0"/"checkpoint.dat",save(10,1));testsup::write_file(t/"1001"/"autosave1"/"checkpoint.dat",save(11,2));
+    testsup::write_file(t/"1001"/"profile"/"profile.dat",VEC(VectorProfile));testsup::write_file(t/"1001"/"notes.txt","keep");
+    testsup::write_file(t/"2002"/"quicksave3"/"checkpoint.dat",save(3,3));
 }
 static std::map<std::string,std::string> files(const fs::path& dir,bool all=true) {   // relative path -> bytes
     std::map<std::string,std::string> out;std::error_code ec;
@@ -188,14 +188,14 @@ static void unknown_fields_and_bad_files() {
     v.set("future_setting",json::Value("keep me"));
     json::Value items=json::Value::array();
     for(auto& e:v.get("playthroughs").items()){auto x=e;x.set("future_tag",json::Value(42));items.push(x);}
-    v.set("playthroughs",items);put(index,v.dump());
+    v.set("playthroughs",items);testsup::write_file(index,v.dump());
     {Store s(w.cfg());s.open();CHECK(s.ok());s.rename(s.active(),"Renamed");}
     auto after=json::Parser::parse(get(index));
     CHECK(after.get("future_setting").string()=="keep me"&&after.get("playthroughs").items()[0].get("future_tag").integer()==42&&after.get("playthroughs").items()[0].get("name").string()=="Renamed");
     // files this version must not touch: newer, corrupt, unsafe ids, unknown values
     auto saves=allCheckpoints(w.data);auto base=files(w.data);
     auto bad=[&](const std::string& text,const char* why){
-        put(index,text);auto snapshot=files(w.data);
+        testsup::write_file(index,text);auto snapshot=files(w.data);
         Store s(w.cfg());s.open();
         CHECK(!s.ok()&&!s.error().empty());
         CHECK(throws([&]{s.create("x",Kind::Own);})&&throws([&]{s.activate("p-000000000001");})&&throws([&]{s.rename("p-000000000001","x");}));
@@ -214,7 +214,7 @@ static void unknown_fields_and_bad_files() {
     {auto n=v;json::Value it=json::Value::array();auto e=v.get("playthroughs").items()[0];e.set("server_id","../x");it.push(e);n.set("playthroughs",it);bad(n.dump(),"unsafe server id");}
     (void)good;(void)base;
     // a missing index next to a journal is not a fresh start
-    fs::remove(index);put(w.data/"playthroughs"/"journal.json","{}");
+    fs::remove(index);testsup::write_file(w.data/"playthroughs"/"journal.json","{}");
     {Store s(w.cfg());s.open();CHECK(!s.ok()&&!s.error().empty()&&!fs::exists(index));}
 }
 
@@ -225,7 +225,7 @@ static void activation() {
     auto B=s.create("Second story",Kind::Own);
     // B has saves of its own, for one of the accounts
     auto bdir=w.data/"playthroughs"/B/"saves";
-    put(bdir/"1001"/"manualsave2"/"checkpoint.dat",save(40,9));put(bdir/"1001"/"autosave5"/"checkpoint.dat",save(41,10));put(bdir/"3003"/"manualsave1"/"checkpoint.dat",save(5,11));
+    testsup::write_file(bdir/"1001"/"manualsave2"/"checkpoint.dat",save(40,9));testsup::write_file(bdir/"1001"/"autosave5"/"checkpoint.dat",save(41,10));testsup::write_file(bdir/"3003"/"manualsave1"/"checkpoint.dat",save(5,11));
     auto setB=files(bdir);saves=allCheckpoints(w.data);
     CHECK(s.hasProgress(B)&&s.progress(B).playSeconds==41*3600+5*60+9);
     // refusals change nothing
@@ -250,12 +250,12 @@ static void activation() {
     Store again(w.cfg());again.open();CHECK(again.active()==A&&again.list().size()==2);
     CHECK(conserved(saves,w.data));
     // a set that is already stored where the active one must go: refused, nothing changes
-    put(w.data/"playthroughs"/A/"saves"/"1001"/"manualsave0"/"checkpoint.dat","someone else's");
+    testsup::write_file(w.data/"playthroughs"/A/"saves"/"1001"/"manualsave0"/"checkpoint.dat","someone else's");
     auto snap=files(w.data);
     CHECK(throws([&]{s.activate(B);})&&files(w.data)==snap);
     fs::remove_all(w.data/"playthroughs"/A/"saves");
     // a linked folder in the active set, in the stored set, an account folder that is a link
-    auto outside=w.data/"outside";put(outside/"checkpoint.dat","x");
+    auto outside=w.data/"outside";testsup::write_file(outside/"checkpoint.dat","x");
     fs::create_directory_symlink(outside,w.tree()/"1001"/"autosave9");
     snap=files(w.data);CHECK(throws([&]{s.activate(B);})&&s.active()==A&&files(w.data)==snap);
     fs::remove(w.tree()/"1001"/"autosave9");
@@ -266,7 +266,7 @@ static void activation() {
     CHECK(throws([&]{s.activate(B);})&&s.active()==A);
     fs::remove(bdir/"4004");
     {   // a hard-linked checkpoint file
-        auto f=w.tree()/"1001"/"autosave8"/"checkpoint.dat";put(f,save(1,77));fs::create_hard_link(f,w.data/"hardlink.dat");
+        auto f=w.tree()/"1001"/"autosave8"/"checkpoint.dat";testsup::write_file(f,save(1,77));fs::create_hard_link(f,w.data/"hardlink.dat");
         CHECK(throws([&]{s.activate(B);})&&s.active()==A);fs::remove_all(w.tree()/"1001"/"autosave8");fs::remove(w.data/"hardlink.dat");
     }
     {auto nolink=w.data/"playthroughs"/B/"saves";(void)nolink;}
@@ -276,7 +276,7 @@ static void activation() {
 static void imports_follow_the_active_set() {
     World w("import");populate(w);Store s(w.cfg());s.open();auto A=s.active();auto B=s.create("B",Kind::Own);
     // what importOrdinary writes into the active tree belongs to the active playthrough
-    auto from=w.data/"ordinary"/"1001";put(from/"autosave3"/"checkpoint.dat",save(77,5));
+    auto from=w.data/"ordinary"/"1001";testsup::write_file(from/"autosave3"/"checkpoint.dat",save(77,5));
     auto n=sv::importOrdinary(from,w.tree()/"1001",w.data/"backups"/"x");CHECK(n==1);
     s.refresh(A);CHECK(s.get(A)->last.playSeconds==77*3600+5*60+9);
     s.activate(B);s.activate(A);
@@ -315,7 +315,7 @@ static void sweep(const char* name,const std::function<void(World&,Store&,std::s
 static void sweeps() {
     auto buildTwo=[](World& w,Store& s,std::string& A,std::string& B){
         A=s.active();B=s.create("B",Kind::Own);auto b=w.data/"playthroughs"/B/"saves";
-        put(b/"1001"/"manualsave2"/"checkpoint.dat",save(40,9));put(b/"1001"/"autosave5"/"checkpoint.dat",save(41,10));put(b/"3003"/"manualsave1"/"checkpoint.dat",save(5,11));
+        testsup::write_file(b/"1001"/"manualsave2"/"checkpoint.dat",save(40,9));testsup::write_file(b/"1001"/"autosave5"/"checkpoint.dat",save(41,10));testsup::write_file(b/"3003"/"manualsave1"/"checkpoint.dat",save(5,11));
     };
     // activate: the tree is the old set with that playthrough active, or the new set with the other
     std::string oldTree,oldB;
@@ -368,7 +368,7 @@ static void locked_folders() {
     // A rename refused for one folder: the folder is copied, compared, put in place, and the original goes to kept\.
     {
         World w("locked");populate(w);Store s(w.cfg());s.open();auto A=s.active();auto B=s.create("B",Kind::Own);
-        put(w.data/"playthroughs"/B/"saves"/"1001"/"manualsave2"/"checkpoint.dat",save(40,9));
+        testsup::write_file(w.data/"playthroughs"/B/"saves"/"1001"/"manualsave2"/"checkpoint.dat",save(40,9));
         auto saves=allCheckpoints(w.data);auto setA=files(w.tree());
         w.fs_.lock=[](const fs::path& a,const fs::path& b){return a.filename()=="manualsave0"&&b.generic_string().find("/kept/")==std::string::npos;};   // only the direct move is refused
         s.activate(B);
@@ -383,7 +383,7 @@ static void locked_folders() {
     // the folder cannot be renamed at all (not even to kept\): the change is undone, nothing is lost
     {
         World w("locked2");populate(w);Store s(w.cfg());s.open();auto A=s.active();auto B=s.create("B",Kind::Own);
-        put(w.data/"playthroughs"/B/"saves"/"1001"/"manualsave2"/"checkpoint.dat",save(40,9));
+        testsup::write_file(w.data/"playthroughs"/B/"saves"/"1001"/"manualsave2"/"checkpoint.dat",save(40,9));
         auto saves=allCheckpoints(w.data);auto setA=files(w.tree());
         bool failed=false;
         // block the move to kept\ as well by refusing every rename out of the tree of that folder
@@ -402,7 +402,7 @@ static void locked_folders() {
 static void bad_copy_is_not_trusted() {
     // the rename is refused and the copy that stands in for it differs: it is thrown away, the original stays, nothing is lost
     World w("badcopy");populate(w);Store s(w.cfg());s.open();auto A=s.active();auto B=s.create("B",Kind::Own);
-    put(w.data/"playthroughs"/B/"saves"/"1001"/"manualsave2"/"checkpoint.dat",save(40,9));
+    testsup::write_file(w.data/"playthroughs"/B/"saves"/"1001"/"manualsave2"/"checkpoint.dat",save(40,9));
     auto saves=allCheckpoints(w.data);auto setA=files(w.tree());
     w.fs_.lock=[](const fs::path& a,const fs::path& b){return a.filename()=="manualsave0"&&b.generic_string().find("/kept/")==std::string::npos;};w.fs_.corruptCopy=true;
     CHECK(throws([&]{s.activate(B);})&&s.active()==A);
@@ -410,7 +410,7 @@ static void bad_copy_is_not_trusted() {
 }
 static void journals_are_not_trusted() {
     World w("journal");populate(w);{Store s(w.cfg());s.open();}
-    put(w.data/"playthroughs"/"stray.txt","stray");   // exists, so a journal that names it would really move it
+    testsup::write_file(w.data/"playthroughs"/"stray.txt","stray");   // exists, so a journal that names it would really move it
     auto snap=files(w.data);auto saves=allCheckpoints(w.data);
     auto j=w.data/"playthroughs"/"journal.json";
     for(auto text:{
@@ -423,13 +423,13 @@ static void journals_are_not_trusted() {
         R"({"format":1,"op":"activate","time":1,"done":5,"steps":[],"active":"","patch":{},"remove":[]})",
         R"({"format":1,"op":"activate","time":1,"done":0,"steps":[],"active":"../x","patch":{},"remove":[]})",
         R"({"format":2,"steps":[]})","garbage"}) {
-        put(j,text);Store s(w.cfg());s.open();
+        testsup::write_file(j,text);Store s(w.cfg());s.open();
         CHECK(!s.error().empty()&&throws([&]{s.create("x",Kind::Own);}));
         auto now=files(w.data);now.erase("playthroughs/journal.json");auto base=snap;
         CHECK(now==base&&fs::exists(j)&&conserved(saves,w.data));
     }
     // an interrupted switch while the game runs waits
-    put(j,R"({"format":1,"op":"activate","time":1,"done":0,"steps":[],"active":"","patch":{},"remove":[]})");
+    testsup::write_file(j,R"({"format":1,"op":"activate","time":1,"done":0,"steps":[],"active":"","patch":{},"remove":[]})");
     w.running=true;{Store s(w.cfg());s.open();CHECK(!s.error().empty()&&fs::exists(j));}
     w.running=false;{Store s(w.cfg());s.open();CHECK(s.error().empty()&&!fs::exists(j)&&!s.note().empty());}
 }
@@ -469,7 +469,7 @@ static void host_saves() {
     auto again=s.takeHostSave(A,1001,host);
     CHECK(again.outcome==TakeResult::Unchanged&&files(w.data)==snap&&w.fs_.renames==renames&&s.history(A).size()==1);
     // played on since: the save is taken again, what was played goes to history (and is not a copy of the host's)
-    put(w.tree()/"1001"/"manualsave0"/"checkpoint.dat",save(31,21));
+    testsup::write_file(w.tree()/"1001"/"manualsave0"/"checkpoint.dat",save(31,21));
     auto played=s.takeHostSave(A,1001,host);
     CHECK(played.outcome==TakeResult::Installed&&played.replacedProgress&&s.history(A).size()==2);
     // undo: the set before comes back, the one in place goes to history
@@ -500,14 +500,14 @@ static void history_pruning() {
     // the player plays on between takes: every set is progress, so nothing is pruned
     {
         World w("prune2");populate(w);Store s(w.cfg());s.open();auto A=s.active();auto saves=allCheckpoints(w.data);
-        for(int i=0;i<13;++i){s.takeHostSave(A,1001,save(30+i,100+i));put(w.tree()/"1001"/"manualsave0"/"checkpoint.dat",save(50+i,200+i));saves.insert(save(50+i,200+i));}
+        for(int i=0;i<13;++i){s.takeHostSave(A,1001,save(30+i,100+i));testsup::write_file(w.tree()/"1001"/"manualsave0"/"checkpoint.dat",save(50+i,200+i));saves.insert(save(50+i,200+i));}
         CHECK(int(s.history(A).size())==13);
         CHECK(conserved(saves,w.data));
     }
 }
 static void delete_and_trash() {
     World w("delete");populate(w);Store s(w.cfg());s.open();auto A=s.active();auto B=s.create("B",Kind::Own);
-    put(w.data/"playthroughs"/B/"saves"/"1001"/"manualsave2"/"checkpoint.dat",save(40,9));
+    testsup::write_file(w.data/"playthroughs"/B/"saves"/"1001"/"manualsave2"/"checkpoint.dat",save(40,9));
     auto saves=allCheckpoints(w.data);
     CHECK(throws([&]{s.remove(A);})&&s.list().size()==2&&files(w.tree(),false).size()==3);
     CHECK(throws([&]{s.remove("p-ffffffffffff");}));
@@ -536,7 +536,7 @@ static void failed_take_leaves_no_history() {
 }
 static void linked_parents_and_lost_index() {
     World w("linkparent");populate(w);Store s(w.cfg());s.open();auto A=s.active();auto B=s.create("B",Kind::Own);
-    put(w.data/"playthroughs"/B/"saves"/"1001"/"manualsave2"/"checkpoint.dat",save(40,9));
+    testsup::write_file(w.data/"playthroughs"/B/"saves"/"1001"/"manualsave2"/"checkpoint.dat",save(40,9));
     auto saves=allCheckpoints(w.data);
     // the folder that holds the stored sets is a link (to a copy elsewhere): nothing moves
     auto real=w.data/"playthroughs"/B/"saves";auto elsewhere=w.data/"elsewhere";fs::rename(real,elsewhere);fs::create_directory_symlink(elsewhere,real);
@@ -561,7 +561,7 @@ static void progress_reading() {
     // the newest file names the title, the furthest play time counts for "ahead"
     fs::last_write_time(w.tree()/"1001"/"manualsave0"/"checkpoint.dat",fs::file_time_type::clock::now()-std::chrono::hours(5));
     auto p=s.progress(A);CHECK(p.known&&p.playSeconds==11*3600+5*60+9&&(p.title.find("No. 2")!=std::string::npos||p.title.find("No. 3")!=std::string::npos));
-    put(w.tree()/"1001"/"autosave2"/"checkpoint.dat","garbage");   // a damaged file is passed over
+    testsup::write_file(w.tree()/"1001"/"autosave2"/"checkpoint.dat","garbage");   // a damaged file is passed over
     CHECK(s.progress(A).playSeconds==p.playSeconds);
 }
 

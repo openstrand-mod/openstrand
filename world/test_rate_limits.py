@@ -11,7 +11,8 @@ import tempfile
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tools'))
-from testports import free_port
+import servertest
+from servertest import free_port
 
 
 def request(port, account, source='127.0.0.1'):
@@ -27,20 +28,10 @@ def request(port, account, source='127.0.0.1'):
 
 def run(exe, folder, name, flags, check):
     port = free_port()
-    server = subprocess.Popen([exe, '--port', str(port), '--data', str(Path(folder) / (name + '.json')),
-                               '--prefix', 'secret', '--no-ip-limits', *flags],
-                              stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    server = servertest.start(exe, '--port', str(port), '--data', str(Path(folder) / (name + '.json')),
+                              '--prefix', 'secret', '--no-ip-limits', *flags,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, port=port)
     try:
-        for _ in range(100):
-            if server.poll() is not None:
-                raise AssertionError('server exited: ' + server.stderr.read())
-            try:
-                with socket.create_connection(('127.0.0.1', port), timeout=0.1):
-                    break
-            except OSError:
-                time.sleep(0.05)
-        else:
-            raise AssertionError('server did not start')
         check(port)
     finally:
         server.kill()

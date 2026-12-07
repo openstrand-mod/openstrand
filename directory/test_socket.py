@@ -7,12 +7,12 @@ import subprocess
 import sys
 import tempfile
 import threading
-import time
 import urllib.error
 import urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'tools'))
-import testports
+import servertest
+from servertest import wait_for
 
 
 def call(port, path, body=None, headers=None):
@@ -24,22 +24,9 @@ def call(port, path, body=None, headers=None):
         return error.code, error.read()
 
 
-def wait_for(predicate, seconds=20):
-    deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        try:
-            result = predicate()
-            if result:
-                return result
-        except (OSError, ValueError):
-            pass
-        time.sleep(.05)
-    raise AssertionError('service did not become ready')
-
-
 def main():
     directory, server = map(lambda p: str(pathlib.Path(p).resolve()), sys.argv[1:])
-    directory_port, server_port, proxy_port = (testports.free_port() for _ in range(3))
+    directory_port, server_port, proxy_port = (servertest.free_port() for _ in range(3))
     captured = []
 
     class Proxy(http.server.BaseHTTPRequestHandler):

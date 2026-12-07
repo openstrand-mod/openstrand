@@ -2,6 +2,7 @@
 The same relay ids on both homes remain distinct. Directional event filters, local policy/party authority,
 structure-level id translation, a wrong key, expiry, and a restart are read back through the mod's real HTTP APIs.
 """
+from functools import partial
 import http.client
 import json
 import os
@@ -10,25 +11,18 @@ import socket
 import subprocess
 import sys
 import tempfile
-import time
 
 exe, swarm = sys.argv[1:3]
 KEY = 'north-south-events-key'
 
 
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'tools'))
-import testports as _testports  # race-free ports (tools/testports.py)
+import servertest  # tools/servertest.py: race-free ports (tools/testports.py), the server's start-up and its calls
 def port(kind=socket.SOCK_STREAM):
-    return _testports.free_port(kind)
+    return servertest.free_port(kind)
 
 
-def until(test, seconds=15):
-    end = time.monotonic() + seconds
-    while time.monotonic() < end:
-        if test():
-            return True
-        time.sleep(.1)
-    return test()
+until = partial(servertest.until, seconds=15)
 
 
 def level_key(online_id):
@@ -38,41 +32,14 @@ def level_key(online_id):
     return h & ((1 << 52) - 1)
 
 
-class Server:
+class Home(servertest.Server):
+    """One server of the linked pair: its own relay port, world file and log."""
     def __init__(self, folder, name):
-        self.name, self.port, self.relay = name, port(), port(socket.SOCK_DGRAM)
+        self.name, self.relay = name, port(socket.SOCK_DGRAM)
         self.log = os.path.join(folder, name + '.log')
         self.data = os.path.join(folder, name + '.json')
-        self.process = None
-        self.args = []
-
-    def start(self):
-        self.process = subprocess.Popen([exe, '--port', str(self.port), '--relay-port', str(self.relay),
-                                         '--prefix', 'secret', '--data', self.data, '--log', self.log,
-                                         '--ip-rate', '1000', *self.args], stdout=subprocess.DEVNULL)
-
-        def up():
-            try:
-                with socket.create_connection(('127.0.0.1', self.port), timeout=1):
-                    return True
-            except OSError:
-                return False
-        assert until(up), self.name + ' failed to start'
-
-    def stop(self):
-        if self.process:
-            self.process.kill()
-            self.process.wait()
-            self.process = None
-
-    def call(self, method, path, body=None, headers=None):
-        c = http.client.HTTPConnection('127.0.0.1', self.port, timeout=10)
-        try:
-            c.request(method, '/secret' + path, json.dumps(body) if body is not None else None, headers or {})
-            r = c.getresponse()
-            return r.status, json.loads(r.read() or b'{}')
-        finally:
-            c.close()
+        servertest.Server.__init__(self, exe, port(), '--relay-port', str(self.relay), '--prefix', 'secret', '--data', self.data,
+                                   '--log', self.log, '--ip-rate', '1000', prefix='secret', ready='port', what=name)
 
     def player(self):
         status, d = self.call('GET', f'/k/{self.name}/auth/ds?provider=steam&display_name=Sam&code=00')
@@ -109,12 +76,12 @@ for wrong in (['--link-events-import', 'all'],
     assert r.returncode == 2, (wrong, r.returncode)
 
 with tempfile.TemporaryDirectory() as folder:
-    a, b = Server(folder, 'north'), Server(folder, 'south')
-    a.args = ['--link', 'south', '--link-key', KEY, '--link-url', f'http://127.0.0.1:{b.port}/secret',
+    a, b = Home(folder, 'north'), Home(folder, 'south')
+    a.extra = ['--link', 'south', '--link-key', KEY, '--link-url', f'http://127.0.0.1:{b.port}/secret',
               '--link-every', '1', '--link-presence', 'yes', '--link-relay', f'127.0.0.1:{b.relay}', '--link-signals', 'yes',
               '--link-export', 'types=ladder', '--link-import', 'all',
               '--link-events-export', 'all', '--link-events-import', 'all']
-    b.args = ['--link', 'north', '--link-key', KEY, '--link-url', f'http://127.0.0.1:{a.port}/secret',
+    b.extra = ['--link', 'north', '--link-key', KEY, '--link-url', f'http://127.0.0.1:{a.port}/secret',
               '--link-every', '1', '--link-presence', 'yes', '--link-signals', 'yes', '--link-export', 'all', '--link-import', 'areas=226',
               '--link-events-export', 'camp,mule,rain,order,unit', '--link-events-import', 'mule,level,order,unit']
     children = []

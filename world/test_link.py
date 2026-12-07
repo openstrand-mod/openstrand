@@ -2,33 +2,19 @@
 file that is refused), then two servers on loopback that take from each other with filters: new, changed and removed
 objects follow, nothing comes back to where it was built, the wrong key gets nothing, requests in the wrong form are
 refused, and either side catches up after it was away."""
-import http.client,itertools,json,os,socket,subprocess,sys,tempfile,time
+import http.client,itertools,json,os,socket,sys,tempfile,time
 exe=sys.argv[1]
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
-def free_port(): return _testports.free_port()
-def run(*args):
-    r=subprocess.run([exe,*args],capture_output=True,text=True,timeout=30);return r.returncode,r.stdout+r.stderr
-def until(what,seconds=20):
-    end=time.time()+seconds
-    while time.time()<end:
-        if what():return True
-        time.sleep(.1)
-    return False
-class Server:
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'))
+import servertest  # tools/servertest.py: race-free ports (tools/testports.py), the server's start-up and its calls
+from servertest import free_port
+from functools import partial
+run=partial(servertest.run,exe)
+from servertest import until
+class Home(servertest.Server):
+    """One server of the linked pair: its world file and log in the folder; started when the test says so."""
     def __init__(self,folder,name,*args,prefix=''):
-        self.port=free_port();self.data=os.path.join(folder,name+'.json');self.log=os.path.join(folder,name+'.log');self.args=args;self.prefix=prefix;self.p=None
-    def start(self):
-        self.p=subprocess.Popen([exe,'--port',str(self.port),'--data',self.data,'--save-delay-ms','0','--log',self.log,*(['--prefix',self.prefix] if self.prefix else []),*self.args],stdout=subprocess.DEVNULL)
-        def up():
-            try:socket.create_connection(('127.0.0.1',self.port),timeout=1).close();return True
-            except OSError:return False
-        assert until(up),'server did not start'
-    def stop(self):
-        if self.p:self.p.kill();self.p.wait();self.p=None
-    def call(self,method,path,body=None,headers=None):
-        c=http.client.HTTPConnection('127.0.0.1',self.port,timeout=10)
-        c.request(method,('/'+self.prefix if self.prefix else '')+path,body=body,headers=headers or {});r=c.getresponse();text=r.read();c.close()
-        return r.status,json.loads(text or b'{}')
+        self.data=os.path.join(folder,name+'.json');self.log=os.path.join(folder,name+'.log')
+        servertest.Server.__init__(self,exe,free_port(),'--data',self.data,'--save-delay-ms','0','--log',self.log,*(['--prefix',prefix] if prefix else []),prefix=prefix,ready='port');self.extra=list(args)
     def sign_in(self,name):
         status,auth=self.call('GET','/k/%s/auth/ds?provider=steam&display_name=%s&code=00'%(name,name));assert status==200,status;return auth['session']['token']
     def gate(self,token,name,body):
@@ -51,7 +37,7 @@ for wrong in (['export'],['export','--data','x'],['import','--data','x'],['forge
 with tempfile.TemporaryDirectory() as d:
     path=lambda name:os.path.join(d,name)
     # ---- Offline: two world files and a file between them.
-    one=Server(d,'one');one.start()
+    one=Home(d,'one');one.start()
     try:
         ann=one.sign_in('ann');bob=one.sign_in('bob')
         ladder=one.make(ann,'l',226);one.make(ann,'r',226);one.make(ann,'e',300);one.make(bob,'l',226)
@@ -83,10 +69,10 @@ with tempfile.TemporaryDirectory() as d:
     code,text=run('forget','--data',two,'--server',one_id);assert code==0 and text.startswith('forgot 1 objects'),text
     assert json.load(open(two))['objects']==[]
     # ---- Live: A gives B its ladders and ropes and takes everything; B gives everything and takes area 226 only.
-    a=Server(d,'a',prefix='abc');b=Server(d,'b')
-    a.args=['--link','b','--link-key',KEY,'--link-url','http://127.0.0.1:%d'%b.port,'--link-export','types=l,r','--link-import','all','--link-every','1']
-    b.args=['--link','a','--link-key',KEY,'--link-url','http://127.0.0.1:%d/abc'%a.port,'--link-export','all','--link-import','areas=226','--link-every','1']
-    c=Server(d,'c');c.args=['--link','a','--link-key','not-the-right-key','--link-url','http://127.0.0.1:%d/abc'%a.port,'--link-import','all','--link-every','1']
+    a=Home(d,'a',prefix='abc');b=Home(d,'b')
+    a.extra=['--link','b','--link-key',KEY,'--link-url','http://127.0.0.1:%d'%b.port,'--link-export','types=l,r','--link-import','all','--link-every','1']
+    b.extra=['--link','a','--link-key',KEY,'--link-url','http://127.0.0.1:%d/abc'%a.port,'--link-export','all','--link-import','areas=226','--link-every','1']
+    c=Home(d,'c');c.extra=['--link','a','--link-key','not-the-right-key','--link-url','http://127.0.0.1:%d/abc'%a.port,'--link-import','all','--link-every','1']
     a.start();b.start();c.start()
     try:
         ann=a.sign_in('ann');bea=b.sign_in('bea')
@@ -124,14 +110,14 @@ with tempfile.TemporaryDirectory() as d:
         assert [o['origin']['id'] for o in b.saved()['objects'] if 'origin' in o]==[third]
         assert until(lambda:a.found(ann,226)==['e']) and count(a)==(3,1)
         # A linked server asking does not keep a server alive that should leave when no game asks.
-        idle=Server(d,'idle');idle.args=['--idle-exit','2','--link','x','--link-key',KEY,'--link-export','all'];idle.start()
+        idle=Home(d,'idle');idle.extra=['--idle-exit','2','--link','x','--link-key',KEY,'--link-export','all'];idle.start()
         end=time.time()+25
-        while idle.p.poll() is None and time.time()<end:
+        while idle.process.poll() is None and time.time()<end:
             try:idle.call('POST','/link/pull',ask,right)
             except OSError:pass
             time.sleep(.3)
-        assert idle.p.poll()==0,idle.p.poll()
-        idle.p=None
+        assert idle.process.poll()==0,idle.process.poll()
+        idle.process=None
     finally:
         for server in (a,b,c):server.stop()
         if 'idle' in dir():idle.stop()

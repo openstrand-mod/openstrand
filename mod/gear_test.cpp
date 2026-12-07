@@ -14,14 +14,14 @@
 using namespace mod::gear;
 namespace {
 constexpr uint64_t Image=0x140000000,CargoVtable=0x3dd8cc8,OdradekVtable=0x3da2ee8,OtherMover=0x3deddd8;
-struct Mem {
-    uint64_t base=0x10000000;std::vector<unsigned char> mem=std::vector<unsigned char>(0x100000);uint64_t next=0x1000;
-    template<class T> void put(uint64_t a,T v){std::memcpy(mem.data()+(a-base),&v,sizeof v);}
+struct Mem : testsup::FlatMemory {
+    uint64_t next=0x1000;
+    Mem():FlatMemory(0x10000000,0x100000){}
     uint64_t alloc(size_t n){uint64_t a=base+next;next+=(n+15)&~size_t(15);return a;}
-    mod::discovery::Sampler sampler{[this](uint64_t a,void* p,size_t n){if(a<base||a-base>mem.size()||n>mem.size()-(a-base))return false;std::memcpy(p,mem.data()+(a-base),n);return true;},Image};
+    mod::discovery::Sampler sampler{reader(),Image};
     uint64_t entity(uint64_t vtable,bool visible){uint64_t e=alloc(0x100);put(e,Image+vtable);put<uint64_t>(e+Flags,visible?0x8032844453:0x8031850551);return e;}
     void helper(uint64_t e,uint64_t moverVtable,const char* name){uint64_t m=alloc(0xc0),t=alloc(64);put(m,Image+moverVtable);
-        std::memcpy(mem.data()+(t-base),name,std::strlen(name)+1);put(m+HelperName,t);put(e+Mover,m);}
+        put_bytes(t,name,std::strlen(name)+1);put(m+HelperName,t);put(e+Mover,m);}
     void children(uint64_t parent,const std::vector<uint64_t>& kids){
         put<uint64_t>(parent+FirstChild,kids.empty()?0:kids[0]);
         for(size_t i=0;i<kids.size();++i)put<uint64_t>(kids[i]+NextSibling,i+1<kids.size()?kids[i+1]:0);}
@@ -101,8 +101,8 @@ int main(){
     {
         auto before=p.m.sampler.reads;auto again=snapshot(p.m.sampler,p.porter);auto cost=p.m.sampler.reads-before;
         CHECK(again.size()==nodes.size()&&cost<=3*nodes.size()+1);
-        Porter f;mod::discovery::Sampler narrow{[&f](uint64_t a,void* out,size_t n){if(n>8||a<f.m.base||a-f.m.base+n>f.m.mem.size())return false;
-            std::memcpy(out,f.m.mem.data()+(a-f.m.base),n);return true;},Image};
+        Porter f;mod::discovery::Sampler narrow{[&f](uint64_t a,void* out,size_t n){if(n>8||a<f.m.base||a-f.m.base+n>f.m.bytes.size())return false;
+            std::memcpy(out,f.m.bytes.data()+(a-f.m.base),n);return true;},Image};
         auto slow=snapshot(narrow,f.porter);CHECK(slow.size()==nodes.size());
         for(size_t i=0;i<slow.size()&&i<nodes.size();++i)CHECK(slow[i].vtable==nodes[i].vtable&&slow[i].flags==nodes[i].flags&&slow[i].parent==nodes[i].parent&&slow[i].moverVtable==nodes[i].moverVtable);
     }
@@ -118,8 +118,8 @@ int main(){
     {
         Porter c;c.m.put<uint64_t>(c.item+NextSibling,c.corpse);c.m.put<uint64_t>(c.pouch+FirstChild,c.pouch);
         auto n=snapshot(c.m.sampler,c.porter);CHECK(n.size()<=MaxNodes);
-        Porter u;uint64_t mv=0;std::memcpy(&mv,u.m.mem.data()+(u.cuff+Mover-u.m.base),8);uint64_t t=u.m.alloc(128);
-        std::memset(u.m.mem.data()+(t-u.m.base),'A',128);u.m.put(mv+HelperName,t);
+        Porter u;uint64_t mv=0;std::memcpy(&mv,u.m.bytes.data()+(u.cuff+Mover-u.m.base),8);uint64_t t=u.m.alloc(128);
+        std::memset(u.m.bytes.data()+(t-u.m.base),'A',128);u.m.put(mv+HelperName,t);
         auto un=snapshot(u.m.sampler,u.porter);for(auto& x:un)if(x.entity==u.cuff)CHECK(x.helper.empty());
         CHECK(plan(un,Image).size()==1);
         CHECK(snapshot(u.m.sampler,0).empty());

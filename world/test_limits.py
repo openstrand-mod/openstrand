@@ -13,8 +13,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 
 
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
-def free_port(): return _testports.free_port()
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'))
+import servertest  # tools/servertest.py: race-free ports (tools/testports.py), the server's start-up and its calls
+from servertest import free_port
 
 
 def request(sock, path, method='GET', body=b''):
@@ -49,14 +50,9 @@ def served(port, path='/k3y/coop/policy'):
 
 
 def start(exe, port, data, extra=()):
-    p = subprocess.Popen([exe, '--port', str(port), '--data', data, '--prefix', 'k3y', '--limit-loopback',
-                          '--ip-connections', '3', '--ip-rate', '5', '--ip-burst', '10', '--ip-strikes', '5',
-                          '--ip-block', '3', '--request-seconds', '2', *extra],
-                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    for _ in range(100):
-        try: socket.create_connection(('127.0.0.1', port), timeout=0.2).close(); return p
-        except OSError: time.sleep(0.05)
-    p.kill(); raise SystemExit('server did not start')
+    return servertest.start(exe, '--port', str(port), '--data', data, '--prefix', 'k3y', '--limit-loopback',
+                            '--ip-connections', '3', '--ip-rate', '5', '--ip-burst', '10', '--ip-strikes', '5',
+                            '--ip-block', '3', '--request-seconds', '2', *extra, port=port)
 
 
 def drip_cut(port):

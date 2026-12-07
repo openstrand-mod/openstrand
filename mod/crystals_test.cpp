@@ -10,25 +10,17 @@ using namespace mod::crystals;
 namespace discovery=mod::discovery;
 static bool has(const std::string& s,const std::string& t){return s.find(t)!=std::string::npos;}
 
-struct Memory {
+struct Memory : testsup::RegionMemory {
     static constexpr uint64_t Base=0x140000000,Manager=0x20000000,Config=0x21000000,Entities=0x22000000;
-    std::map<uint64_t,std::vector<uint8_t>> regions;
-    std::vector<std::pair<uint64_t,size_t>> denied;
-    discovery::Sampler s{[this](uint64_t a,void* out,size_t n){
-        for(auto [b,size]:denied)if(a<b+size&&b<a+n)return false;
-        for(auto& [start,bytes]:regions)
-            if(a>=start&&a-start<=bytes.size()&&n<=bytes.size()-(a-start)){std::memcpy(out,bytes.data()+(a-start),n);return true;}
-        return false;},Base};
+    discovery::Sampler s{reader(),Base};
     Memory(){
-        regions[Base+ManagerRva-0x8]=std::vector<uint8_t>(0x20);
-        regions[Manager]=std::vector<uint8_t>(0x32490);
-        regions[Config]=std::vector<uint8_t>(0x240);
-        regions[Entities]=std::vector<uint8_t>(0x10000);
+        block(Base+ManagerRva-0x8,0x20);
+        block(Manager,0x32490);
+        block(Config,0x240);
+        block(Entities,0x10000);
         put(Base+ManagerRva,Manager);put(Manager,Base+ManagerVtable);put(Manager+mod::crystals::Config,Config);
         const float v[6]={1,3,4,8,10,20};
         for(int k=0;k<3;++k){put(Config+ConfigValue+ConfigValueStride*k,v[2*k]);put(Config+ConfigValue+ConfigValueStride*k+4,v[2*k+1]);}}
-    uint8_t* at(uint64_t a){for(auto& [start,bytes]:regions)if(a>=start&&a<start+bytes.size())return bytes.data()+(a-start);std::abort();}
-    template<class T> void put(uint64_t a,T v){std::memcpy(at(a),&v,sizeof v);}
     static uint64_t entry(unsigned i){return Manager+Entries+EntrySize*i;}
     static uint64_t slot(unsigned k){return Manager+Slots+SlotSize*k;}
     static uint64_t entity(unsigned k){return Entities+0x400*k;}

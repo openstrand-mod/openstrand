@@ -5,10 +5,10 @@ import socket
 import subprocess
 import sys
 import tempfile
-import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tools'))
-from testports import free_port
+import servertest
+from servertest import free_port
 
 server, client = map(lambda x: str(Path(x).resolve()), sys.argv[1:])
 owner = subprocess.check_output([client, '--owner-public'], text=True).strip()
@@ -16,20 +16,11 @@ with tempfile.TemporaryDirectory(prefix='story-save-socket-') as folder:
     root = Path(folder)
     for mode in ('--socket', '--socket-read'):
         port = free_port()
-        process = subprocess.Popen([server, '--port', str(port), '--data', str(root / 'world.json'),
-                                    '--owner', owner, '--prefix', 'secret', '--no-ip-limits',
-                                    '--trace', str(root / 'trace.txt'), '--log', str(root / 'events.txt')],
-                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        process = servertest.start(server, '--port', str(port), '--data', str(root / 'world.json'),
+                                   '--owner', owner, '--prefix', 'secret', '--no-ip-limits',
+                                   '--trace', str(root / 'trace.txt'), '--log', str(root / 'events.txt'),
+                                   stderr=subprocess.PIPE, port=port)
         try:
-            for _ in range(100):
-                assert process.poll() is None, process.communicate()
-                try:
-                    with socket.create_connection(('127.0.0.1', port), timeout=0.1):
-                        break
-                except OSError:
-                    time.sleep(0.05)
-            else:
-                raise AssertionError('server did not listen')
             # A path without the group key has no listing; a player of the group asking before the first game start has.
             for path, status in (('/coop/story-save?player=guest', 404),
                                  ('/secret/coop/story-save?player=guest', 200)):

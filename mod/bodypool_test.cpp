@@ -8,13 +8,10 @@
 using namespace mod::bodypool;
 namespace {
 constexpr uint64_t B=0x140000000,M=0x20000000,U=M+0x1000,Pool0=M+0x2000,Pending0=M+0x3000,E1=M+0x10000,E2=M+0x11000,E3=M+0x12000,A1=M+0x20000,A2=M+0x21000,UVt=B+0x3e2b878;
-struct Fake {
-    std::map<uint64_t,uint8_t> mem;std::vector<std::pair<uint64_t,uint64_t>> destroyed;bool destroyWorks=true;std::string rows;
+struct Fake : testsup::Memory {
+    std::vector<std::pair<uint64_t,uint64_t>> destroyed;bool destroyWorks=true;std::string rows;
     std::map<uint32_t,uint64_t> actors;
-    template<class T> void put(uint64_t at,T v){for(size_t i=0;i<sizeof v;++i)mem[at+i]=reinterpret_cast<const uint8_t*>(&v)[i];}
-    template<class T> T get(uint64_t at){T v{};for(size_t i=0;i<sizeof v;++i)reinterpret_cast<uint8_t*>(&v)[i]=mem[at+i];return v;}
-    void zero(uint64_t at,size_t n){for(size_t i=0;i<n;++i)mem[at+i]=0;}
-    mod::discovery::Sampler sampler(){return mod::discovery::Sampler([this](uint64_t at,void* out,size_t n){for(size_t i=0;i<n;++i){auto it=mem.find(at+i);if(it==mem.end())return false;static_cast<uint8_t*>(out)[i]=it->second;}return true;},B);}
+    mod::discovery::Sampler sampler(){return mod::discovery::Sampler(reader(),B);}
     Fake(){zero(U,0x100);put<uint64_t>(U,UVt);put<uint64_t>(U+UnitBodies,Pool0);put<uint64_t>(U+UnitPending,Pending0);zero(Pool0,0x100);zero(Pending0,0x100);
         for(auto e:{E1,E2,E3}){zero(e,0x400);put<uint32_t>(e+BodyActorId,NoActor);}
         for(auto a:{A1,A2})zero(a,0x100);}

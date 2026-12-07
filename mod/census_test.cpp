@@ -13,14 +13,12 @@
 #include "../common/test_support.h"
 using namespace mod;
 namespace {
-struct Mem {
-    std::map<uint64_t,std::vector<uint8_t>> at;
-    void put(uint64_t a,const void* p,size_t n){auto& v=at[a];v.assign(static_cast<const uint8_t*>(p),static_cast<const uint8_t*>(p)+n);}
-    template<class T> void put(uint64_t a,T v){put(a,&v,sizeof v);}
-    void erase(uint64_t a){at.erase(a);}
+struct Mem : testsup::RegionMemory {
+    void put(uint64_t a,const void* p,size_t n){place(a,p,n);}
+    template<class T> void put(uint64_t a,T v){place(a,&v,sizeof v);}
+    void erase(uint64_t a){blocks.erase(a);}
     // A field inside a block put before (the block keeps its size).
-    template<class T> void set(uint64_t block,uint64_t off,T v){auto& b=at.at(block);std::memcpy(b.data()+off,&v,sizeof v);}
-    bool read(uint64_t a,void* out,size_t n) const {for(auto& [b,v]:at)if(a>=b&&a-b+n<=v.size()){std::memcpy(out,v.data()+(a-b),n);return true;}return false;}
+    template<class T> void set(uint64_t block,uint64_t off,T v){auto& b=blocks.at(block);std::memcpy(b.data()+off,&v,sizeof v);}
 };
 constexpr uint64_t Base=0x10000000,Manager=0x20000000,List=0x21000000;
 uint64_t unitAt(int i){return 0x30000000+uint64_t(i)*0x1000;}

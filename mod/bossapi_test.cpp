@@ -42,14 +42,11 @@ struct Run {Director d;Game g;uint64_t now=10000;Look look{true,P,M};Run(){d.lin
     size_t in(State s){size_t n=0;for(const auto& [k,b]:d.bosses())if(b.state==s)++n;return n;}
 };
 // A fake whale entity with its controller component.
-struct Mem {
-    std::map<uint64_t,uint8_t> m;
-    template<class T> void put(uint64_t a,T v){for(size_t i=0;i<sizeof v;++i)m[a+i]=reinterpret_cast<uint8_t*>(&v)[i];}
-    template<class T> T get(uint64_t a){T v{};for(size_t i=0;i<sizeof v;++i)reinterpret_cast<uint8_t*>(&v)[i]=m[a+i];return v;}
-    mod::discovery::Sampler sampler(){return mod::discovery::Sampler([this](uint64_t a,void* o,size_t n){for(size_t i=0;i<n;++i){auto it=m.find(a+i);if(it==m.end())return false;static_cast<uint8_t*>(o)[i]=it->second;}return true;},B);}
+struct Mem : testsup::Memory {
+    mod::discovery::Sampler sampler(){return mod::discovery::Sampler(reader(),B);}
     static constexpr uint64_t B=0x140000000,G=B+0x1100000,E=0x30000000,A=E+0x1000,C=E+0x2000,X=E+0x3000,PO=E+0x4000,PT=E+0x5000,PQ=E+0x6000;
-    void type(uint64_t vt,uint64_t d){uint64_t fn=G+(vt&0xffff);put<uint64_t>(B+vt,fn);uint8_t b[8]={0x48,0x8d,0x05,0,0,0,0,0xc3};int32_t x=int32_t(B+d-(fn+7));std::memcpy(b+3,&x,4);for(int i=0;i<8;++i)m[fn+uint64_t(i)]=b[i];}
-    void object(uint64_t at,uint64_t vt){for(uint64_t i=0;i<0x100;++i)m[at+i]=0;put<uint64_t>(at,B+vt);}
+    void type(uint64_t vt,uint64_t d){uint64_t fn=G+(vt&0xffff);put<uint64_t>(B+vt,fn);uint8_t b[8]={0x48,0x8d,0x05,0,0,0,0,0xc3};int32_t x=int32_t(B+d-(fn+7));std::memcpy(b+3,&x,4);put_bytes(fn,b,8);}
+    void object(uint64_t at,uint64_t vt){zero(at,0x100);put<uint64_t>(at,B+vt);}
     Mem(){type(0x3e00000,ControllerType);type(0x3e00100,0x4c00000);type(0x3e00200,0x4d00000);
         object(E,0x3f00000);put<int32_t>(E+0x90,2);put<uint64_t>(E+0x98,A);put<uint64_t>(A,X);put<uint64_t>(A+8,C);
         object(X,0x3f00010);object(C,0x3e00000);put<uint64_t>(C+0x48,E);put<uint8_t>(C+ControllerPending,0);put<uint64_t>(C+ControllerParameter,PT);
@@ -60,12 +57,12 @@ struct Mem {
 // result checked; a wrong pin, a missing component, a message not taken: refused.
 void anchorChecks(){
     Mem m;const uint64_t W=Mem::E+0x7000;
-    m.type(0x3e00300,WhaleType);m.object(W,0x3e00300);for(uint64_t i=0x100;i<0x160;++i)m.m[W+i]=0;m.put<uint64_t>(W+0x48,Mem::E);
+    m.type(0x3e00300,WhaleType);m.object(W,0x3e00300);for(uint64_t i=0x100;i<0x160;++i)m.bytes[W+i]=0;m.put<uint64_t>(W+0x48,Mem::E);
     m.put<int32_t>(Mem::E+0x90,3);m.put<uint64_t>(Mem::A+16,W);
-    for(int i=0;i<24;++i)m.m[Mem::E+mod::game::Entity::Position+uint64_t(i)]=0;for(int i=0;i<36;++i)m.m[Mem::E+mod::game::Entity::Rotation+uint64_t(i)]=0;m.put<float>(Mem::E+mod::game::Entity::Rotation,1.f);
+    for(int i=0;i<24;++i)m.bytes[Mem::E+mod::game::Entity::Position+uint64_t(i)]=0;for(int i=0;i<36;++i)m.bytes[Mem::E+mod::game::Entity::Rotation+uint64_t(i)]=0;m.put<float>(Mem::E+mod::game::Entity::Rotation,1.f);
     const uint8_t handler[]={0x3d,0x54,0x0a,0x13,0x7e,0x0f,0x85,0x75,0x03,0x00,0x00,0x80,0x7a,0x18,0x00,0x74,0x55,0x48,0x8b,0x52,0x20};
-    for(size_t i=0;i<sizeof handler;++i)m.m[Mem::B+OverrideHandler+i]=handler[i];
-    const uint8_t sender[]={0x4c,0x8b,0xdc,0x53,0x55,0x57,0x48,0x83,0xec,0x50};for(size_t i=0;i<sizeof sender;++i)m.m[Mem::B+SendNotify+i]=sender[i];
+    for(size_t i=0;i<sizeof handler;++i)m.bytes[Mem::B+OverrideHandler+i]=handler[i];
+    const uint8_t sender[]={0x4c,0x8b,0xdc,0x53,0x55,0x57,0x48,0x83,0xec,0x50};for(size_t i=0;i<sizeof sender;++i)m.bytes[Mem::B+SendNotify+i]=sender[i];
     m.put<uint64_t>(Mem::B+NotifyVtable,Mem::B+NotifyType);
     // The game's handler, as the binary does it: +0x18 set copies 0x3c bytes into W+0xa0 and sets W+0x158; marks +0x8.
     NotifyMessage seen;double seenPos[3]{};float seenBasis0=0;bool take=true;
@@ -81,13 +78,13 @@ void anchorChecks(){
     take=false;CHECK(whaleAnchor(s,Mem::E,{1,2,3},true,send).find("did not take")!=std::string::npos);take=true;
     // placeAt: the setter's prologue checked, the entity's own basis kept, the point as position, read back.
     {const uint8_t head[]={0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x99,0x88,0x02,0x00,0x00};
-     for(size_t i=0;i<sizeof head;++i)m.m[Mem::B+SetTransform+i]=head[i];
+     for(size_t i=0;i<sizeof head;++i)m.bytes[Mem::B+SetTransform+i]=head[i];
      float basis0=0;auto set=[&](uint64_t e,const Transform* tr){for(int i=0;i<3;++i)m.put<double>(e+mod::game::Entity::Position+8*uint64_t(i),tr->position[i]);basis0=tr->basis[0];};
      CHECK(placeAt(s,Mem::E,{1211,315,149},set).empty()&&m.get<double>(Mem::E+mod::game::Entity::Position)==1211&&basis0==1.f);
      CHECK(placeAt(s,Mem::E,{1211,315,149},[](uint64_t,const Transform*){}).empty());   // already there: reads back
      CHECK(placeAt(s,Mem::E,{900,315,149},[](uint64_t,const Transform*){}).find("read the point back")!=std::string::npos);
-     m.m[Mem::B+SetTransform+2]=0;CHECK(placeAt(s,Mem::E,{1,2,3},set).find("differs")!=std::string::npos);}
-    m.m[Mem::B+OverrideHandler+3]=0x14;CHECK(whaleAnchor(s,Mem::E,{1,2,3},true,send).find("differs")!=std::string::npos);m.m[Mem::B+OverrideHandler+3]=0x13;
+     m.bytes[Mem::B+SetTransform+2]=0;CHECK(placeAt(s,Mem::E,{1,2,3},set).find("differs")!=std::string::npos);}
+    m.bytes[Mem::B+OverrideHandler+3]=0x14;CHECK(whaleAnchor(s,Mem::E,{1,2,3},true,send).find("differs")!=std::string::npos);m.bytes[Mem::B+OverrideHandler+3]=0x13;
     m.object(W,0x3e00100);m.put<uint64_t>(W+0x48,Mem::E);CHECK(whaleAnchor(s,Mem::E,{1,2,3},true,send).find("DSCatcherWhaleComponent")!=std::string::npos);
 }
 // The quad trace: armed at the first frame, a line for each move over 0.5 m with the changed fields, a verdict at the end.
@@ -270,7 +267,7 @@ void checks(){
 void ghostTrace(){
     namespace mb=mod::multiboss;Mem w;const uint64_t B=Mem::B,C=0x31000000,RA=C+0x1000,EN=0x32000000,CA=EN+0x1000,CO=EN+0x2000,T=0x33000000,
         M=0x34000000,UA=M+0x1000,U=M+0x2000,R=M+0x3000,AA=M+0x4000,ACT=M+0x5000,SL=M+0x6000;
-    for(uint64_t a:{C,RA,EN,CO,T,M,U,R,ACT,SL})for(uint64_t i=0;i<0x300;++i)w.m[a+i]=0;
+    for(uint64_t a:{C,RA,EN,CO,T,M,U,R,ACT,SL})for(uint64_t i=0;i<0x300;++i)w.bytes[a+i]=0;
     w.put<uint64_t>(B+mb::CatcherSlot,C);w.put<int32_t>(C+mb::Records,2);w.put<uint64_t>(C+mb::RecordArray,RA);
     w.put<uint32_t>(RA+mb::RecordId,0xd000);w.put<uint32_t>(RA+mb::RecordSize+mb::RecordId,0xe000);w.put<uint64_t>(RA+mb::RecordSize+mb::RecordEntity,EN+0x20);
     w.put<uint64_t>(RA+mb::RecordSize+mb::RecordTerritory,T);w.put<uint64_t>(T+mod::game::DSCatcherTerritoryLocator::Scene,0x5000);
@@ -297,11 +294,11 @@ void ghostTrace(){
 // A placed fight's cleared sphere taken out (its point spawnable again); the others kept, in order.
 void spheres(){
     namespace sp=mod::spawners;Mem w;const uint64_t B=Mem::B,C=0x31000000,D=C+0x1000;
-    for(uint64_t i=0;i<0x200;++i){w.m[C+i]=0;w.m[D+i]=0;}
+    for(uint64_t i=0;i<0x200;++i){w.bytes[C+i]=0;w.bytes[D+i]=0;}
     w.put<uint64_t>(B+mod::game::DSCatcherManager::Slot,C);w.put<int32_t>(C+mod::game::DSCatcherManager::ClearedCount,3);w.put<uint64_t>(C+mod::game::DSCatcherManager::Cleared,D);
     const sp::Sphere a{700.f,252.f,260.f,290.f},b{100.f,100.f,230.f,120.f},c{700.5f,252.2f,140.f,10.f};
     w.put(D,a);w.put(D+16,b);w.put(D+32,c);
-    auto poke=[&](uint64_t at,const void* from,size_t n){for(size_t i=0;i<n;++i)w.m[at+i]=static_cast<const uint8_t*>(from)[i];};
+    auto poke=[&](uint64_t at,const void* from,size_t n){for(size_t i=0;i<n;++i)w.bytes[at+i]=static_cast<const uint8_t*>(from)[i];};
     CHECK(removeSpheresAt(w.sampler(),{},poke)==0);
     CHECK(removeSpheresAt(w.sampler(),{Vec3{700,252,160}},poke)==2&&w.get<int32_t>(C+mod::game::DSCatcherManager::ClearedCount)==1&&w.get<sp::Sphere>(D)==b);
     CHECK(removeSpheresAt(w.sampler(),{Vec3{700,252,160}},poke)==0);

@@ -5,17 +5,10 @@
 #include "../common/test_support.h"
 using namespace mod::worldgen;
 static constexpr size_t MaxLines=Watch::MaxLines;
-struct Memory {
+struct Memory : testsup::FlatMemory {
     static constexpr uint64_t Base=0x100000,GenManager=Base+0x10,Slots=Base+0x1000,Nodes=Base+0x4000;
-    std::vector<uint8_t> bytes=std::vector<uint8_t>(0x30000);
-    static uint64_t off(uint64_t a){const uint64_t o=a-Base;return o>=0x7c00000&&o<0x7c20000?o-0x7c00000+0x6000:o;}
-    std::vector<std::pair<uint64_t,size_t>> denied;
-    mod::discovery::Sampler s{[this](uint64_t a,void* out,size_t n){
-        if(a<Base)return false;
-        const uint64_t o=off(a);if(o>bytes.size()||n>bytes.size()-o)return false;
-        for(auto [b,size]:denied)if(a<b+size&&b<a+n)return false;
-        std::memcpy(out,bytes.data()+o,n);return true;},Base};
-    template<class T> void put(uint64_t a,T v){std::memcpy(bytes.data()+off(a),&v,sizeof v);}
+    mod::discovery::Sampler s{reader(),Base};
+    Memory():FlatMemory(Base,0x30000){window(0x7c00000,0x7c20000,0x6000);}
     void wire(int slots){put(Base+GeneratorManagerRva,GenManager);put(GenManager+0x50,int32_t(slots));put(GenManager+0x58,Slots);}
     void slot(unsigned i,uint64_t head,uint32_t seed,uint32_t uid,uint16_t flags){auto a=Slots+0x20ull*i;put(a,head);put(a+8,seed);put(a+0xc,uid);put(a+0x16,flags);}
     // A history node at Nodes+0x40*i: its next pointer and the handle of the record it made.

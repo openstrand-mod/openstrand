@@ -4,12 +4,7 @@
 #include <map>
 #include "../common/test_support.h"
 using namespace mod::commands;
-struct Memory {
-    std::map<uint64_t,unsigned char> data;unsigned reads=0;
-    template<class T> void put(uint64_t at,T v){auto p=reinterpret_cast<unsigned char*>(&v);for(size_t i=0;i<sizeof(v);++i)data[at+i]=p[i];}
-    bool read(uint64_t at,void* out,size_t n){++reads;auto p=static_cast<unsigned char*>(out);for(size_t i=0;i<n;++i){auto it=data.find(at+i);if(it==data.end())return false;p[i]=it->second;}return true;}
-    DebugRead reader(){return [this](uint64_t at,void* p,size_t n){return read(at,p,n);};}
-};
+using Memory=testsup::Memory;
 int main(){
     auto parse=[](const char* line){return parseDebug(line,"s");};
     CHECK(parse("porter.heal s\n"));CHECK(parse("porter.stamina s"));CHECK(parse("porter.battery s"));

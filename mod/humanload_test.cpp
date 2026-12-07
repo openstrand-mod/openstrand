@@ -21,20 +21,18 @@ constexpr uint64_t SMO=X+0x1000,REF=X+0x2000,HANDLE=X+0x2100,LOC=X+0x2200,LTXT=X
     PP=X+0xb000,PT=X+0xb400,SCFG=X+0xc000,SIDS=X+0xc400,CCFG=X+0xc800,NEST1=X+0xd000,NEST2=X+0xd400,GTXT=X+0xd800,GL=X+0x11000,GENT=X+0x14000;
 constexpr uint64_t CLocVt=0x3e2a4b8,CResVt=0x3e2a888,CCfgVt=0x3e2a280,LocatorVt=0x3e2a350,HResVt=0x3e2b9d8,HCfgVt=sp::HiggsConfigVtable,MResVt=0x3db4f58,MCfgVt=0x3db5000,ParamVt=0x3f00200,MagVt=0x3f00300,ProjVt=0x3f00400,AtkVt=0x3f00500,JunkVt=0x3f00600;
 const char* Path="levels/worlds/test/human_resource";const char* Path2="levels/worlds/test/human_weapons";
-struct Fake {
-    std::map<uint64_t,uint8_t> mem;Kind kind;
+struct Fake : testsup::Memory {
+    Kind kind;
     std::string rows;std::vector<std::string> calls,asked;bool listWorks=true,pokeWorks=true,linkWrong=false;
     State state;
     template<class T> void put(uint64_t at,T v){write(at,&v,sizeof v);}
-    void write(uint64_t at,const void* p,size_t n){for(size_t i=0;i<n;++i)mem[at+i]=static_cast<const uint8_t*>(p)[i];}
-    void zero(uint64_t at,size_t n){for(size_t i=0;i<n;++i)mem[at+i]=0;}
-    template<class T> T get(uint64_t at){T v{};for(size_t i=0;i<sizeof v;++i)reinterpret_cast<uint8_t*>(&v)[i]=mem[at+i];return v;}
-    void text(uint64_t at,const char* t){for(size_t i=0;i<=std::strlen(t);++i)mem[at+i]=uint8_t(t[i]);}
-    mod::discovery::Sampler sampler(){mod::discovery::Sampler s([this](uint64_t at,void* out,size_t n){for(size_t i=0;i<n;++i){auto it=mem.find(at+i);if(it==mem.end())return false;static_cast<uint8_t*>(out)[i]=it->second;}return true;},B);s.sections.push_back({B,0x3b00000,true});return s;}   // the pinned code (codepins.h checks it lies in an executable section)
+    void write(uint64_t at,const void* p,size_t n){put_bytes(at,p,n);}
+    void text(uint64_t at,const char* t){for(size_t i=0;i<=std::strlen(t);++i)bytes[at+i]=uint8_t(t[i]);}
+    mod::discovery::Sampler sampler(){mod::discovery::Sampler s(reader(),B);s.sections.push_back({B,0x3b00000,true});return s;}   // the pinned code (codepins.h checks it lies in an executable section)
     void type(uint64_t vt,uint64_t descriptor){uint64_t fn=Getter+(vt&0xffff);put<uint64_t>(B+vt,fn);
         uint8_t b[8]={0x48,0x8d,0x05,0,0,0,0,0xc3};int32_t d=int32_t(B+descriptor-(fn+7));std::memcpy(b+3,&d,4);write(fn,b,8);}
     void object(uint64_t at,uint64_t vt,uint8_t uuid){zero(at,0x200);put<uint64_t>(at,B+vt);put<uint32_t>(at+sp::RefCount,2);put<uint8_t>(at+8,uuid);}
-    void pin(uint64_t rva,std::initializer_list<uint8_t> bytes){uint64_t at=B+rva;for(uint8_t b:bytes)mem[at++]=b;}
+    void pin(uint64_t rva,std::initializer_list<uint8_t> list){uint64_t at=B+rva;for(uint8_t b:list)bytes[at++]=b;}
     void table(uint64_t off,const std::vector<uint64_t>& objects){put<int32_t>(WS+off,int32_t(objects.size()));put<int32_t>(WS+off+4,16);put<uint64_t>(WS+off+8,WTab+off*0x10);
         for(size_t i=0;i<16;++i)put<uint64_t>(WTab+off*0x10+8*i,i<objects.size()?objects[i]:0);}
     std::vector<uint64_t> entries(uint64_t off){std::vector<uint64_t> v;for(int32_t i=0;i<get<int32_t>(WS+off);++i)v.push_back(get<uint64_t>(WTab+off*0x10+8*uint64_t(i)));return v;}
@@ -133,7 +131,7 @@ struct Fake {
         if(ownLocator){
             // The native: a locator of Cliff's class, the file's config, a copy of the file's battle point at his place.
             a.locator=[this](const sp::Vec3& at,uint64_t file)->uint64_t{calls.push_back("C");const uint64_t p=OwnLoc+0x400*uint64_t(cliffLocators++);
-                object(p,CLocVt,0x51);put<uint8_t>(p+15,uint8_t(cliffLocators));write(p+sp::LocatorOriginal,&mem[p+8],0);put<uint8_t>(p+sp::LocatorOriginal,0x51);put<uint8_t>(p+sp::LocatorOriginal+7,uint8_t(cliffLocators));
+                object(p,CLocVt,0x51);put<uint8_t>(p+15,uint8_t(cliffLocators));write(p+sp::LocatorOriginal,&bytes[p+8],0);put<uint8_t>(p+sp::LocatorOriginal,0x51);put<uint8_t>(p+sp::LocatorOriginal+7,uint8_t(cliffLocators));
                 put<uint64_t>(p+CliffLocatorConfig,get<uint64_t>(file+CliffLocatorConfig));
                 if(const uint64_t point0=get<uint64_t>(file+CliffLocatorBattlePoint)){const uint64_t copy=p+0x200;for(uint64_t i=0;i<BattlePointSize;++i)put<uint8_t>(copy+i,get<uint8_t>(point0+i));
                     const sp::Vec3 place=badPoint?sp::Vec3{25,-92.8,86.4}:at;write(copy+BattlePointPlace,place.data(),24);put<uint64_t>(p+CliffLocatorBattlePoint,copy);}
@@ -176,7 +174,7 @@ struct Fake {
     ActorApi actorApi(){ActorApi a;auto c=cliffApi();a.find=c.find;a.release=c.release;a.insert=c.insert;a.ground=groundFn;a.destroyBody=c.destroyBody;
         a.poke=[this](uint64_t at,const void* from,size_t n){calls.push_back("P");if(placeSticks)write(at,from,n);};
         a.gunLocator=[this](uint64_t resource,const sp::Vec3& at,float)->uint64_t{calls.push_back("G");const uint64_t p=GL+0x200*uint64_t(gunLocators++);
-            object(p,0x3f10100,0x30);put<uint8_t>(p+15,uint8_t(gunLocators));if(!badGunLocator)write(p+sp::LocatorOriginal,&mem[p+8],0),put<uint8_t>(p+sp::LocatorOriginal,0x30),put<uint8_t>(p+sp::LocatorOriginal+7,uint8_t(gunLocators));
+            object(p,0x3f10100,0x30);put<uint8_t>(p+15,uint8_t(gunLocators));if(!badGunLocator)write(p+sp::LocatorOriginal,&bytes[p+8],0),put<uint8_t>(p+sp::LocatorOriginal,0x30),put<uint8_t>(p+sp::LocatorOriginal+7,uint8_t(gunLocators));
             put<uint64_t>(p+GunLocatorUnit,resource);write(p+sp::LocatorPlace,at.data(),24);return p;};
         a.destroyLocator=[this](uint64_t){calls.push_back("D");++destroyed;};return a;}
     size_t gunLocators=0,destroyed=0;bool badGunLocator=false;
@@ -487,9 +485,9 @@ void checks(){
     {Fake f;f.ask();f.arrive();f.bodyIn();f.poll();
      f.put<uint64_t>(SMO+al::StreamMap,X+0xd000);f.put<uint32_t>(SMO+al::StreamMapSize,1);f.zero(X+0xd000,al::BucketSize);f.put<uint32_t>(X+0xd000,5);
      f.put<int32_t>(X+0xd000+al::BucketCount,1);f.put<uint64_t>(X+0xd000+al::BucketEntries,X+0xd100);f.put<uint64_t>(X+0xd100,SE);
-     const auto before=f.mem;Command c;c.verb=Verb::Scene;c.kind=Kind::Higgs;auto s=f.sampler();f.rows.clear();
+     const auto before=f.bytes;Command c;c.verb=Verb::Scene;c.kind=Kind::Higgs;auto s=f.sampler();f.rows.clear();
      scene(s,c,true,{},[&](const std::string& r){f.rows+=r;});
-     CHECK(f.mem==before&&f.said("humanload candidate levels/worlds/test/human_resource 61000000000000000000000000000000")&&f.said("objects referencing")&&f.said("weapon parameter 0x3c"));}
+     CHECK(f.bytes==before&&f.said("humanload candidate levels/worlds/test/human_resource 61000000000000000000000000000000")&&f.said("objects referencing")&&f.said("weapon parameter 0x3c"));}
     // humanscene ... weapons: an object no collection holds, reached through an array of an entry's object (Higgs's
     // weapon parameters, live cen2: held by no loaded collection or scene).
     {auto c=parse("humanscene higgs weapons run","run");CHECK(c&&c->deep&&c->kind==Kind::Higgs);CHECK(!parse("humanscene higgs deep run","run"));}
@@ -499,8 +497,8 @@ void checks(){
      f.zero(E3,0x40);f.put<uint64_t>(E3,X+0xd280);f.text(X+0xd280,"ds/entities/npc/higgs/higgs_game_actor");f.put<uint64_t>(E3+al::EntryObject,P1);
      for(uint64_t o:{P1,P2,T})f.object(o,JunkVt,0x61);f.zero(P1+0x10,0xf0);f.zero(P2+0x10,0xf0);f.zero(ARR,8);
      f.put<uint64_t>(P1+0x20,1|(uint64_t(1)<<32));f.put<uint64_t>(P1+0x28,ARR);f.put<uint64_t>(ARR,P2);f.put<uint64_t>(P2+0x30,T);
-     const auto before=f.mem;Command c;c.verb=Verb::Scene;c.address=T;c.deep=true;auto s=f.sampler();f.rows.clear();scene(s,c,true,{},[&](const std::string& r){f.rows+=r;});
-     CHECK(f.mem==before&&f.said("reached from entry \"ds/entities/npc/higgs/higgs_game_actor\"")&&f.said("at depth 2"));}
+     const auto before=f.bytes;Command c;c.verb=Verb::Scene;c.address=T;c.deep=true;auto s=f.sampler();f.rows.clear();scene(s,c,true,{},[&](const std::string& r){f.rows+=r;});
+     CHECK(f.bytes==before&&f.said("reached from entry \"ds/entities/npc/higgs/higgs_game_actor\"")&&f.said("at depth 2"));}
 }
 }
 int main(){checks();if(failures)return 1;std::puts("humanload tests passed");}

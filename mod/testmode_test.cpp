@@ -10,14 +10,11 @@
 using namespace mod;
 using namespace mod::testmode;
 // Sparse fake process memory: any address, bytes default to unreadable.
-struct Memory {
-    std::map<uint64_t,uint8_t> bytes;unsigned pokes=0;
-    template<class T> void put(uint64_t at,T v){uint8_t b[sizeof v];std::memcpy(b,&v,sizeof v);for(size_t i=0;i<sizeof v;++i)bytes[at+i]=b[i];}
-    template<class T> T get(uint64_t at){uint8_t b[sizeof(T)];for(size_t i=0;i<sizeof(T);++i)b[i]=bytes[at+i];T v;std::memcpy(&v,b,sizeof v);return v;}
-    bool read(uint64_t at,void* to,size_t n){for(size_t i=0;i<n;++i){auto it=bytes.find(at+i);if(it==bytes.end())return false;static_cast<uint8_t*>(to)[i]=it->second;}return true;}
-    discovery::Sampler sampler(uint64_t base){return discovery::Sampler([this](uint64_t a,void* p,size_t n){return read(a,p,n);},base);}
+struct Memory : testsup::Memory {
+    unsigned pokes=0;
+    discovery::Sampler sampler(uint64_t base){return discovery::Sampler(reader(),base);}
     Writable writable(){return [this](uint64_t at,size_t n){for(size_t i=0;i<n;++i)if(!bytes.count(at+i))return false;return true;};}
-    Poke poke(){return [this](uint64_t at,const void* from,size_t n){++pokes;for(size_t i=0;i<n;++i)bytes[at+i]=static_cast<const uint8_t*>(from)[i];};}
+    Poke poke(){return [this](uint64_t at,const void* from,size_t n){++pokes;put_bytes(at,from,n);};}
 };
 constexpr uint64_t Image=0x140000000,Manager=0x200000,List=0x210000,Player=0x220000,Other=0x230000,Porter=0x300000,Status=0x500000;
 static void world(Memory& m,uint64_t owner=Porter){

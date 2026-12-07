@@ -20,10 +20,9 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include "../common/test_support.h"
 
 namespace {
-int failures=0;
-void check(bool ok,const std::string& what){if(!ok){++failures;std::printf("FAIL: %s\n",what.c_str());}}
 std::string readFile(const char* path){std::ifstream f(path,std::ios::binary);return std::string(std::istreambuf_iterator<char>(f),{});}
 std::set<std::string> matches(const std::string& text,const std::regex& re,size_t group=1){
     std::set<std::string> out;
@@ -41,59 +40,59 @@ bool endsWithSentence(const std::string& s){return !s.empty()&&(s.back()=='.'||s
 int main(int argc,char** argv){
     namespace op=launcher::optiontext;
     std::string main_=argc>1?readFile(argv[1]):std::string();
-    check(main_.size()>10000,"main.cpp is read (give its path as the argument)");
+    check_msg(main_.size()>10000,"main.cpp is read (give its path as the argument)");
 
     // ---- the entries themselves
     std::set<std::string> controls,inis;
     for(auto& o:op::all()){
         std::string name=std::string(o.control)+"/"+o.ini;
-        check(*o.control||*o.ini,"an entry names a control or a launcher.ini key: "+std::string(o.label));
-        check(*o.label&&*o.what,"an entry has a label and a text: "+name);
-        check(std::string(o.label).size()<=40,"label short enough for a tooltip title: "+name);
-        check(endsWithSentence(o.what),"the text is whole sentences: "+name);
-        check(!jargon(o.label)&&!jargon(o.what),"no internal names or jargon: "+name);
+        check_msg(*o.control||*o.ini,"an entry names a control or a launcher.ini key: "+std::string(o.label));
+        check_msg(*o.label&&*o.what,"an entry has a label and a text: "+name);
+        check_msg(std::string(o.label).size()<=40,"label short enough for a tooltip title: "+name);
+        check_msg(endsWithSentence(o.what),"the text is whole sentences: "+name);
+        check_msg(!jargon(o.label)&&!jargon(o.what),"no internal names or jargon: "+name);
         auto h=op::help(o);
-        check(h.size()<=op::MaxHelp,"help fits the help line ("+std::to_string(h.size())+" characters): "+name);
+        check_msg(h.size()<=op::MaxHelp,"help fits the help line ("+std::to_string(h.size())+" characters): "+name);
         const auto tag=op::badge(o);
-        check(h.find(o.what)!=std::string::npos&&(tag.empty()||o.status==op::Status::Unfinished?h.find(o.what)==0:h.find("["+tag+"] "+o.what)==0),"help has what the option does, after its tag in brackets: "+name);
-        check(h.find("Takes effect")!=std::string::npos||h.find("Applies only")!=std::string::npos||h.find("Happens when")!=std::string::npos,"help says when it applies: "+name);
-        check(h.find("Affects only you")!=std::string::npos||h.find("Everyone in the group")!=std::string::npos||h.find("The host decides")!=std::string::npos,"help says who it affects: "+name);
+        check_msg(h.find(o.what)!=std::string::npos&&(tag.empty()||o.status==op::Status::Unfinished?h.find(o.what)==0:h.find("["+tag+"] "+o.what)==0),"help has what the option does, after its tag in brackets: "+name);
+        check_msg(h.find("Takes effect")!=std::string::npos||h.find("Applies only")!=std::string::npos||h.find("Happens when")!=std::string::npos,"help says when it applies: "+name);
+        check_msg(h.find("Affects only you")!=std::string::npos||h.find("Everyone in the group")!=std::string::npos||h.find("The host decides")!=std::string::npos,"help says who it affects: "+name);
         // Every option has a status, and the player sees it (owner, 2026-12-04): New (a story co-op feature to test), In development (not ready for testing), Unfinished (a part missing), or finished and untagged.
-        check(tag.empty()==(o.status==op::Status::Plain),"a tag exactly when the option is not finished: "+name);
-        check(o.status!=op::Status::New||tag=="New \xe2\x80\x94 please test","the tag of a new option: "+name);
-        check(o.status!=op::Status::InDevelopment||tag=="In development \xe2\x80\x94 not ready for testing","the tag of an option in development: "+name);
-        check((o.status==op::Status::Unfinished)==(h.find("Unfinished: ")!=std::string::npos),"help says Unfinished exactly when it is: "+name);
-        check(o.status!=op::Status::Unfinished||(*o.missing&&std::string(o.missing).size()>=20&&h.find(std::string("Unfinished: ")+o.missing+".")!=std::string::npos),"an unfinished option says what is missing: "+name);
-        check(o.status==op::Status::Unfinished||!*o.missing,"only an unfinished option has a missing part: "+name);
+        check_msg(tag.empty()==(o.status==op::Status::Plain),"a tag exactly when the option is not finished: "+name);
+        check_msg(o.status!=op::Status::New||tag=="New \xe2\x80\x94 please test","the tag of a new option: "+name);
+        check_msg(o.status!=op::Status::InDevelopment||tag=="In development \xe2\x80\x94 not ready for testing","the tag of an option in development: "+name);
+        check_msg((o.status==op::Status::Unfinished)==(h.find("Unfinished: ")!=std::string::npos),"help says Unfinished exactly when it is: "+name);
+        check_msg(o.status!=op::Status::Unfinished||(*o.missing&&std::string(o.missing).size()>=20&&h.find(std::string("Unfinished: ")+o.missing+".")!=std::string::npos),"an unfinished option says what is missing: "+name);
+        check_msg(o.status==op::Status::Unfinished||!*o.missing,"only an unfinished option has a missing part: "+name);
         {std::string low=std::string(o.what)+" "+o.label;for(auto& ch:low)ch=char(std::tolower(static_cast<unsigned char>(ch)));
-         for(auto w:{"experimental","in development","not yet tried","not tried","tried with","worked in a test","may still fail"})check(low.find(w)==std::string::npos,std::string("the status is in the tag, not in the words (")+w+"): "+name);}
-        check((o.who==op::Who::Group)==(h.find("must choose the same")!=std::string::npos),"help says the group must agree exactly when it must: "+name);
-        if(*o.control)check(controls.insert(o.control).second,"one entry per control: "+name);
-        if(*o.ini)check(inis.insert(o.ini).second,"one entry per launcher.ini key: "+name);
+         for(auto w:{"experimental","in development","not yet tried","not tried","tried with","worked in a test","may still fail"})check_msg(low.find(w)==std::string::npos,std::string("the status is in the tag, not in the words (")+w+"): "+name);}
+        check_msg((o.who==op::Who::Group)==(h.find("must choose the same")!=std::string::npos),"help says the group must agree exactly when it must: "+name);
+        if(*o.control)check_msg(controls.insert(o.control).second,"one entry per control: "+name);
+        if(*o.ini)check_msg(inis.insert(o.ini).second,"one entry per launcher.ini key: "+name);
     }
-    check(op::all().size()>=100,"the table has its entries");
-    check(op::forControl("Port")&&op::forIni(op::forControl("Port")->ini)==op::forControl("Port"),"a control and its key find the same entry");
-    check(!op::forControl("NoSuchControl")&&!op::forControl("")&&!op::forIni("no_such_key")&&!op::forIni(""),"an unknown name finds nothing");
-    check(op::helpLine("NoSuchControl").empty()&&op::helpLine("Name").find(std::string(op::forControl("Name")->label)+": ")==0,"the help line is the label, then the help");
+    check_msg(op::all().size()>=100,"the table has its entries");
+    check_msg(op::forControl("Port")&&op::forIni(op::forControl("Port")->ini)==op::forControl("Port"),"a control and its key find the same entry");
+    check_msg(!op::forControl("NoSuchControl")&&!op::forControl("")&&!op::forIni("no_such_key")&&!op::forIni(""),"an unknown name finds nothing");
+    check_msg(op::helpLine("NoSuchControl").empty()&&op::helpLine("Name").find(std::string(op::forControl("Name")->label)+": ")==0,"the help line is the label, then the help");
 
     // ---- every control of the window
     auto found=matches(main_,std::regex(R"re(\bcontrol\(\w+,(\w+),L"(?:BUTTON|EDIT|COMBOBOX|LISTBOX)")re"));
     for(auto& c:matches(main_,std::regex(R"re(\bpopupControl\(h,(Pt\w+),L"(?:BUTTON|EDIT|COMBOBOX|LISTBOX)")re")))found.insert(c);   // the Playthroughs window's controls
-    check(found.size()>=80,"the controls of main.cpp are found ("+std::to_string(found.size())+")");
-    for(auto& c:found)check(controls.count(c)>0,"control without an explanation: "+c);
-    for(auto& c:controls)check(found.count(c)>0,"explanation for a control that does not exist: "+c);
+    check_msg(found.size()>=80,"the controls of main.cpp are found ("+std::to_string(found.size())+")");
+    for(auto& c:found)check_msg(controls.count(c)>0,"control without an explanation: "+c);
+    for(auto& c:controls)check_msg(found.count(c)>0,"explanation for a control that does not exist: "+c);
 
     // ---- every launcher.ini key
     std::set<std::string> keys;
     {   // main.cpp: the pairs writeSettings writes, and every key it reads
         auto at=main_.find("std::vector<std::pair<std::string,std::string>> pairs{");
         auto end=at==std::string::npos?at:main_.find("};",at);
-        check(at!=std::string::npos&&end!=std::string::npos,"writeSettings is found in main.cpp");
+        check_msg(at!=std::string::npos&&end!=std::string::npos,"writeSettings is found in main.cpp");
         if(at!=std::string::npos&&end!=std::string::npos)for(auto& k:matches(main_.substr(at,end-at),std::regex(R"re(\{"([a-z_]+)",)re")))keys.insert(k);
         for(auto& k:matches(main_,std::regex(R"re(L"launcher",L"([a-z_]+)")re")))keys.insert(k);
         for(auto& k:matches(main_,std::regex(R"re((?:read|settingNumber)\(L"([a-z_]+)")re")))keys.insert(k);
     }
-    check(keys.size()>=15,"the launcher.ini keys of main.cpp are found ("+std::to_string(keys.size())+")");
+    check_msg(keys.size()>=15,"the launcher.ini keys of main.cpp are found ("+std::to_string(keys.size())+")");
     auto add=[&](const std::vector<std::pair<std::string,std::string>>& pairs){for(auto& kv:pairs)keys.insert(kv.first);};
     add(launcher::update::settingsPairs(launcher::update::Settings{}));
     add(ds::voice::settingsPairs(ds::voice::Settings{}));
@@ -106,83 +105,83 @@ int main(int argc,char** argv){
         ini=launcher::challenges::choose(ini,"");
         for(auto& k:matches(ini,std::regex(R"(\n?([a-z_]+)=)")))keys.insert(k);
     }
-    for(auto& k:keys)check(inis.count(k)>0,"launcher.ini key without an explanation: "+k);
-    for(auto& k:inis)check(keys.count(k)>0,"explanation for a launcher.ini key nothing writes or reads: "+k);
+    for(auto& k:keys)check_msg(inis.count(k)>0,"launcher.ini key without an explanation: "+k);
+    for(auto& k:inis)check_msg(keys.count(k)>0,"explanation for a launcher.ini key nothing writes or reads: "+k);
 
     // ---- the options added with the Group settings page
     for(auto key:{"cutscene_skip","cutscene_vote_seconds"}){   // built, the whole group must choose the same, no label
         auto o=op::forIni(key);
-        check(o&&o->who==op::Who::Group&&o->status!=op::Status::Unfinished,std::string("the cutscene choices are built and the group's: ")+key);
+        check_msg(o&&o->who==op::Who::Group&&o->status!=op::Status::Unfinished,std::string("the cutscene choices are built and the group's: ")+key);
     }
-    {auto o=op::forIni("cutscene_skip");check(o&&std::string(o->what).find("F10")!=std::string::npos&&std::string(o->what).find("3 seconds")!=std::string::npos,"the skip help names the real key");}
-    check(!op::forControl("CutsceneTogether")&&!op::forIni("cutscene_together"),"the unwired cutscene wait is not offered");
-    {auto o=op::forIni("cutscene_skip");check(o&&std::string(o->what).find("The host may have set this")!=std::string::npos&&o->control==std::string("CutsceneSkip"),"the cutscene rule explains the host rule");}
+    {auto o=op::forIni("cutscene_skip");check_msg(o&&std::string(o->what).find("F10")!=std::string::npos&&std::string(o->what).find("3 seconds")!=std::string::npos,"the skip help names the real key");}
+    check_msg(!op::forControl("CutsceneTogether")&&!op::forIni("cutscene_together"),"the unwired cutscene wait is not offered");
+    {auto o=op::forIni("cutscene_skip");check_msg(o&&std::string(o->what).find("The host may have set this")!=std::string::npos&&o->control==std::string("CutsceneSkip"),"the cutscene rule explains the host rule");}
     for(auto key:{"story_finish","story_early_finish"}){
         auto o=op::forIni(key);
-        check(o&&std::string(o->what).find("The host may have set this.")!=std::string::npos,std::string("story choices explain the host rule: ")+key);
-        check(o&&o->who==op::Who::Group,std::string("the story choices say the whole group must agree: ")+key);
-        check(o&&o->status!=op::Status::Unfinished,std::string("the story choices are built, so not labelled: ")+key);
+        check_msg(o&&std::string(o->what).find("The host may have set this.")!=std::string::npos,std::string("story choices explain the host rule: ")+key);
+        check_msg(o&&o->who==op::Who::Group,std::string("the story choices say the whole group must agree: ")+key);
+        check_msg(o&&o->status!=op::Status::Unfinished,std::string("the story choices are built, so not labelled: ")+key);
     }
-    {auto o=op::forIni("story_early_finish");check(o&&o->status==op::Status::New&&o->who==op::Who::Group&&o->control==std::string("StoryEarly")&&std::string(o->what).find("The host may have set this.")!=std::string::npos&&std::string(o->what).find("F10")!=std::string::npos,"the early finish names its key and the host rule, and has no label");}
-    {auto o=op::forIni("story_finish");check(o&&o->status==op::Status::New&&o->who==op::Who::Group,"the finish style affects the group");
-     check(o&&std::string(o->what).find("not ready yet")!=std::string::npos,"the host value says it is in development");
-     check(o&&std::string(o->what).find("next start")!=std::string::npos&&std::string(o->what).find("save")!=std::string::npos,"the host finish says the host's save is offered at the next start");}
+    {auto o=op::forIni("story_early_finish");check_msg(o&&o->status==op::Status::New&&o->who==op::Who::Group&&o->control==std::string("StoryEarly")&&std::string(o->what).find("The host may have set this.")!=std::string::npos&&std::string(o->what).find("F10")!=std::string::npos,"the early finish names its key and the host rule, and has no label");}
+    {auto o=op::forIni("story_finish");check_msg(o&&o->status==op::Status::New&&o->who==op::Who::Group,"the finish style affects the group");
+     check_msg(o&&std::string(o->what).find("not ready yet")!=std::string::npos,"the host value says it is in development");
+     check_msg(o&&std::string(o->what).find("next start")!=std::string::npos&&std::string(o->what).find("save")!=std::string::npos,"the host finish says the host's save is offered at the next start");}
     // Split story cargo is always on in group play (owner, 2026-12-04): it has no control, and no story choice says it needs one.
-    check(!op::forIni("share_story_cases")&&!op::forControl("StoryCases"),"split story cargo is not a choice");
-    for(auto key:{"story_finish","story_early_finish"}){auto o=op::forIni(key);check(o&&std::string(o->what).find("Split story cargo")==std::string::npos,std::string("a story choice does not ask for a switch that is gone: ")+key);}
-    for(auto key:{"cutscene_vote_seconds","cutscene_window_seconds"}){auto o=op::forIni(key);check(o&&std::string(o->what).find("Does nothing while everyone skips alone.")!=std::string::npos,std::string("a vote setting says when it does nothing: ")+key);}
+    check_msg(!op::forIni("share_story_cases")&&!op::forControl("StoryCases"),"split story cargo is not a choice");
+    for(auto key:{"story_finish","story_early_finish"}){auto o=op::forIni(key);check_msg(o&&std::string(o->what).find("Split story cargo")==std::string::npos,std::string("a story choice does not ask for a switch that is gone: ")+key);}
+    for(auto key:{"cutscene_vote_seconds","cutscene_window_seconds"}){auto o=op::forIni(key);check_msg(o&&std::string(o->what).find("Does nothing while everyone skips alone.")!=std::string::npos,std::string("a vote setting says when it does nothing: ")+key);}
     {std::vector<std::string> order;for(auto& o:op::all())if(std::string(o.ini).rfind("story_",0)==0)order.push_back(o.ini);
-     check(order==std::vector<std::string>({"story_finish","story_early_finish","story_dialogs","story_panel"}),"the story choices are listed in the order the page shows them");}
+     check_msg(order==std::vector<std::string>({"story_finish","story_early_finish","story_dialogs","story_panel"}),"the story choices are listed in the order the page shows them");}
     for(auto key:{"spectate","host_fights","join_fights","group_bosses","group_enemy_positions","group_enemy_authority"}){
-        auto o=op::forIni(key);check(o&&o->status!=op::Status::Unfinished,std::string("a built group option has no label: ")+key);}
-    check(op::forIni("body_detail_metres")&&op::forIni("body_hide_metres"),"the far-character distances are explained");
+        auto o=op::forIni(key);check_msg(o&&o->status!=op::Status::Unfinished,std::string("a built group option has no label: ")+key);}
+    check_msg(op::forIni("body_detail_metres")&&op::forIni("body_hide_metres"),"the far-character distances are explained");
 
     // ---- the Play page's host choices and the Playthroughs window
-    for(auto c:{"LegacyLobby","YourColour","OthersDeath","NewGroupFeatures","TestModeBox"})check(!op::forControl(c),std::string("a removed control has no entry: ")+c);
-    for(auto k:{"your_colour","others_death_pose","new_group_features","test_mode"})check(!op::forIni(k),std::string("a removed key has no entry: ")+k);
-    for(auto c:{"Rows","Leave","Ready","HostSave","HostLegacy","Lan","Tailscale","Privacy","World"})check(!op::forControl(c),std::string("the retired two-player lobby has no entry: ")+c);
-    for(auto k:{"lan","tailscale","privacy","world","legacy_lobby"})check(!op::forIni(k),std::string("a retired lobby key has no entry: ")+k);
-    for(auto c:{"HostShared","HostOwn","PlayChange","PtList","PtStart","PtNew","PtUse","PtUndo","BuildReceived","OthersDrawn"}){auto o=op::forControl(c);check(o&&o->status==op::Status::Plain,std::string("a finished option has no tag: ")+c);}
+    for(auto c:{"LegacyLobby","YourColour","OthersDeath","NewGroupFeatures","TestModeBox"})check_msg(!op::forControl(c),std::string("a removed control has no entry: ")+c);
+    for(auto k:{"your_colour","others_death_pose","new_group_features","test_mode"})check_msg(!op::forIni(k),std::string("a removed key has no entry: ")+k);
+    for(auto c:{"Rows","Leave","Ready","HostSave","HostLegacy","Lan","Tailscale","Privacy","World"})check_msg(!op::forControl(c),std::string("the retired two-player lobby has no entry: ")+c);
+    for(auto k:{"lan","tailscale","privacy","world","legacy_lobby"})check_msg(!op::forIni(k),std::string("a retired lobby key has no entry: ")+k);
+    for(auto c:{"HostShared","HostOwn","PlayChange","PtList","PtStart","PtNew","PtUse","PtUndo","BuildReceived","OthersDrawn"}){auto o=op::forControl(c);check_msg(o&&o->status==op::Status::Plain,std::string("a finished option has no tag: ")+c);}
     // owner, 2026-12-04: the testing focus is story co-op; every other new mode is in development
-    for(auto c:{"StoryFinish","StoryEarly","CutsceneSkip","CutsceneVote","StoryBosses","EnemyPos","EnemyAuth","GroupLoad","HandoverKey","GroupRoster","RiderPose","GroupSignals","GroupRescue","GroupMaterials","GroupSigns","LostCargoNotices","StoryPanel","CaseMarkers"}){auto o=op::forControl(c);check(o&&o->status==op::Status::New,std::string("a story co-op feature to test: ")+c);}
-    for(auto c:{"ChRecorded","ChRun","JList","JMode","PublishJobs","StrandboxKey","HostileKey","BoardKey","GroupReplays","BossReplays","FightsHost","FightsJoin","FightHandoff","PubChoice","Strand","Owner"}){auto o=op::forControl(c);check(o&&o->status==op::Status::InDevelopment,std::string("a mode that is not ready: ")+c);}
-    check(!op::forIni("group"),"the earlier group server key is not an option any more (playflow migrates it)");
-    for(auto c:{"HostShared","HostOwn"}){auto o=op::forControl(c);check(o&&o->who==op::Who::Host&&op::help(*o).find("The host decides")!=std::string::npos,std::string("a host choice shows that the host decides: ")+c);}
-    {auto o=op::forControl("HostShared");check(o&&o->status==op::Status::Plain&&std::string(o->ini)=="host_story","the shared story is finished (released in 0.3.0)");}
-    for(auto c:{"PlayChange","PtList","PtStart","PtName","PtNew","PtRename","PtUse","PtUndo","PtRemove"}){auto o=op::forControl(c);check(o&&o->status!=op::Status::Unfinished,std::string("a playthrough control is built: ")+c);}
-    {auto o=op::forControl("PtStart");check(o&&std::string(o->what).find("the host decides")!=std::string::npos,"the start choice says that a server's host can decide");}
+    for(auto c:{"StoryFinish","StoryEarly","CutsceneSkip","CutsceneVote","StoryBosses","EnemyPos","EnemyAuth","GroupLoad","HandoverKey","GroupRoster","RiderPose","GroupSignals","GroupRescue","GroupMaterials","GroupSigns","LostCargoNotices","StoryPanel","CaseMarkers"}){auto o=op::forControl(c);check_msg(o&&o->status==op::Status::New,std::string("a story co-op feature to test: ")+c);}
+    for(auto c:{"ChRecorded","ChRun","JList","JMode","PublishJobs","StrandboxKey","HostileKey","BoardKey","GroupReplays","BossReplays","FightsHost","FightsJoin","FightHandoff","PubChoice","Strand","Owner"}){auto o=op::forControl(c);check_msg(o&&o->status==op::Status::InDevelopment,std::string("a mode that is not ready: ")+c);}
+    check_msg(!op::forIni("group"),"the earlier group server key is not an option any more (playflow migrates it)");
+    for(auto c:{"HostShared","HostOwn"}){auto o=op::forControl(c);check_msg(o&&o->who==op::Who::Host&&op::help(*o).find("The host decides")!=std::string::npos,std::string("a host choice shows that the host decides: ")+c);}
+    {auto o=op::forControl("HostShared");check_msg(o&&o->status==op::Status::Plain&&std::string(o->ini)=="host_story","the shared story is finished (released in 0.3.0)");}
+    for(auto c:{"PlayChange","PtList","PtStart","PtName","PtNew","PtRename","PtUse","PtUndo","PtRemove"}){auto o=op::forControl(c);check_msg(o&&o->status!=op::Status::Unfinished,std::string("a playthrough control is built: ")+c);}
+    {auto o=op::forControl("PtStart");check_msg(o&&std::string(o->what).find("the host decides")!=std::string::npos,"the start choice says that a server's host can decide");}
     // ---- the built features that had no control (group_features.h extras()), and the key choices
     {
         std::set<std::string> listed;
         for(auto& e:launcher::extras()){
             auto o=op::forIni(e.key);listed.insert(e.key);
-            check(o&&*o->control,std::string("a built feature has a control: ")+e.key);
-            check(o&&o->who!=op::Who::Host,std::string("a group feature is not the host's choice: ")+e.key);
-            check(o&&(o->when==op::When::NextGame),std::string("a group feature applies the next game start: ")+e.key);
+            check_msg(o&&*o->control,std::string("a built feature has a control: ")+e.key);
+            check_msg(o&&o->who!=op::Who::Host,std::string("a group feature is not the host's choice: ")+e.key);
+            check_msg(o&&(o->when==op::When::NextGame),std::string("a group feature applies the next game start: ")+e.key);
             // a feature that needs another choice, the server or other players shown says so in its own text
-            if(o)check(std::string(o->what).find("Needs")!=std::string::npos||std::string(o->what).find("must allow")!=std::string::npos||std::string(o->what).find("Group play only")!=std::string::npos,std::string("it says what it needs: ")+e.key);
+            if(o)check_msg(std::string(o->what).find("Needs")!=std::string::npos||std::string(o->what).find("must allow")!=std::string::npos||std::string(o->what).find("Group play only")!=std::string::npos,std::string("it says what it needs: ")+e.key);
         }
-        check(listed.size()==27,"twenty-seven group features have a box");
-        auto load=op::forIni("group_load");check(load&&std::string(load->what).find("keeps the cases")!=std::string::npos,"load needs the server that keeps the cases, and says so");
-        auto br=op::forIni("group_boss_replays");check(br&&std::string(br->what).find("Story bosses together")!=std::string::npos,"the boss on demand needs the story bosses, and says so");
-        auto ho=op::forIni("fight_handoff");check(ho&&std::string(ho->what).find("Offer my fights")!=std::string::npos,"the hand-off needs offered fights, and says so");
-        auto zip=op::forIni("group_ziplines");check(zip&&std::string(zip->what).find("Build other players")!=std::string::npos,"ziplines need the received structures, and say so");
-        for(auto key:{"route_record_key","job_board_key","hostile_key","handover_key","strandbox_key"}){auto o=op::forIni(key);check(o&&*o->control&&o->who==op::Who::Me,std::string("a key choice: ")+key);}
-        {auto o=op::forIni("job_board_key");check(o&&std::string(o->what).find("Needs jobs")!=std::string::npos,"the job board key says it needs jobs");}
-        {auto o=op::forIni("handover_key");check(o&&std::string(o->what).find("H is the default")!=std::string::npos&&std::string(o->what).find("carries")!=std::string::npos&&std::string(o->what).find("hands over")!=std::string::npos&&std::string(o->what).find("New group-play features")==std::string::npos,"the hand-over key names its default and says how it shares H with carrying");
-         auto carry=op::forIni("group_carry");check(carry&&std::string(carry->what).find("hands over")!=std::string::npos,"the carry box says how it shares H with the hand-over");}
-        {auto o=op::forIni("strandbox_key");check(o&&std::string(o->what).find("F6 is the default")!=std::string::npos&&std::string(o->what).find("Publish jobs from Strandbox")!=std::string::npos&&std::string(o->what).find("Off keeps F7 only")!=std::string::npos,"the Strandbox key names its default, what it needs and what off does");}
-        {auto o=op::forIni("route_record_key");check(o&&std::string(o->what).find("hand-over key")!=std::string::npos,"the route key says the hand-over key cannot be used");}
-        {auto o=op::forIni("hostile_key");check(o&&std::string(o->what).find("hostile")!=std::string::npos,"the shove key says it needs a hostile job");}
+        check_msg(listed.size()==27,"twenty-seven group features have a box");
+        auto load=op::forIni("group_load");check_msg(load&&std::string(load->what).find("keeps the cases")!=std::string::npos,"load needs the server that keeps the cases, and says so");
+        auto br=op::forIni("group_boss_replays");check_msg(br&&std::string(br->what).find("Story bosses together")!=std::string::npos,"the boss on demand needs the story bosses, and says so");
+        auto ho=op::forIni("fight_handoff");check_msg(ho&&std::string(ho->what).find("Offer my fights")!=std::string::npos,"the hand-off needs offered fights, and says so");
+        auto zip=op::forIni("group_ziplines");check_msg(zip&&std::string(zip->what).find("Build other players")!=std::string::npos,"ziplines need the received structures, and say so");
+        for(auto key:{"route_record_key","job_board_key","hostile_key","handover_key","strandbox_key"}){auto o=op::forIni(key);check_msg(o&&*o->control&&o->who==op::Who::Me,std::string("a key choice: ")+key);}
+        {auto o=op::forIni("job_board_key");check_msg(o&&std::string(o->what).find("Needs jobs")!=std::string::npos,"the job board key says it needs jobs");}
+        {auto o=op::forIni("handover_key");check_msg(o&&std::string(o->what).find("H is the default")!=std::string::npos&&std::string(o->what).find("carries")!=std::string::npos&&std::string(o->what).find("hands over")!=std::string::npos&&std::string(o->what).find("New group-play features")==std::string::npos,"the hand-over key names its default and says how it shares H with carrying");
+         auto carry=op::forIni("group_carry");check_msg(carry&&std::string(carry->what).find("hands over")!=std::string::npos,"the carry box says how it shares H with the hand-over");}
+        {auto o=op::forIni("strandbox_key");check_msg(o&&std::string(o->what).find("F6 is the default")!=std::string::npos&&std::string(o->what).find("Publish jobs from Strandbox")!=std::string::npos&&std::string(o->what).find("Off keeps F7 only")!=std::string::npos,"the Strandbox key names its default, what it needs and what off does");}
+        {auto o=op::forIni("route_record_key");check_msg(o&&std::string(o->what).find("hand-over key")!=std::string::npos,"the route key says the hand-over key cannot be used");}
+        {auto o=op::forIni("hostile_key");check_msg(o&&std::string(o->what).find("hostile")!=std::string::npos,"the shove key says it needs a hostile job");}
         // what is unfinished, from the code and docs/status/features.toml (the Odradek reveal is not made; the colour is not drawn)
         std::set<std::string> unfinished;
         for(auto& o:op::all())if(o.status==op::Status::Unfinished)unfinished.insert(*o.ini?o.ini:o.control);
-        check(unfinished==std::set<std::string>({"group_scan"}),"the unfinished options are exactly the ones the code says (the Odradek reveal is not shown)");
+        check_msg(unfinished==std::set<std::string>({"group_scan"}),"the unfinished options are exactly the ones the code says (the Odradek reveal is not shown)");
         // keys the mod does not read at all are not offered
-        for(auto key:{"cutscene_together","share_story_orders"})check(!op::forIni(key),std::string("an option the mod does not act on is not offered: ")+key);
+        for(auto key:{"cutscene_together","share_story_orders"})check_msg(!op::forIni(key),std::string("an option the mod does not act on is not offered: ")+key);
     }
     for(auto& o:op::all()){std::string l=std::string(o.what)+" "+o.label;for(auto& ch:l)ch=char(std::tolower(static_cast<unsigned char>(ch)));
-        for(auto w:{"checkpoint","fingerprint","opaque"})check(l.find(w)==std::string::npos,std::string("a word the style keeps out: ")+w+" in "+o.label);}
+        for(auto w:{"checkpoint","fingerprint","opaque"})check_msg(l.find(w)==std::string::npos,std::string("a word the style keeps out: ")+w+" in "+o.label);}
 
     if(failures){std::printf("%d failures\n",failures);return 1;}
     std::printf("options text: %zu entries, %zu controls, %zu launcher.ini keys\n",op::all().size(),found.size(),keys.size());

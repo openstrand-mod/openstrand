@@ -6,16 +6,10 @@
 #include "../common/test_support.h"
 using namespace mod;
 using namespace mod::cargosnapshot;
-struct Memory {
+struct Memory : testsup::FlatMemory {
     static constexpr uint64_t Base=0x100000,Manager=Base+0x100,Vtable=0xabcdef,Item=Base+0x480000;
-    std::vector<uint8_t> bytes=std::vector<uint8_t>(0x490000);
-    std::vector<std::pair<uint64_t,size_t>> denied;
-    discovery::Sampler s{[this](uint64_t a,void* out,size_t n){
-        if(a<Base||a-Base>bytes.size()||n>bytes.size()-(a-Base))return false;
-        for(auto [b,size]:denied)if(a<b+size&&b<a+n)return false;
-        std::memcpy(out,bytes.data()+a-Base,n);return true;},Base};
-    Memory(){put(Manager,Vtable);put(Item+0x34,uint32_t(0x12345678));}
-    template<class T> void put(uint64_t a,T v){std::memcpy(bytes.data()+a-Base,&v,sizeof v);}
+    discovery::Sampler s{reader(),Base};
+    Memory():FlatMemory(Base,0x490000){put(Manager,Vtable);put(Item+0x34,uint32_t(0x12345678));}
     static uint64_t at(unsigned index){return Manager+0x20+0x240ull*index;}
     void record(unsigned i){auto a=at(i);put(a+0x28,Item);put(a+0x18,uint64_t(0x1234000000000000ull+i));
         put(a+0x20,uint32_t(0x107));put(a+0xc8,uint32_t(0x42));put(a+0x84,uint32_t(100+i));put(a+0xf8,uint32_t(200+i));

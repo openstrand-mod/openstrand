@@ -5,8 +5,9 @@ other through it and connects every pair with the real protocol core. Stand-ins 
 written here) walk at its speed and send its animation samples, and the ones they meet read them."""
 import json,os,re,shutil,socket,struct,subprocess,sys,tempfile
 exe,swarm=sys.argv[1],sys.argv[2]
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
-def free_port(kind=socket.SOCK_STREAM): return _testports.free_port(kind)
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'))
+import servertest  # tools/servertest.py: race-free ports (tools/testports.py), the server's start-up and its calls
+from servertest import free_port
 def hello(player,key,sequence=1,position=(0,0,0),version=2):
     b=struct.pack('<4sHBBQ32sIIIIB3xiii32s',b'DSR1',version,1,0,player,key,sequence,0,0,0,1,*[int(x*100) for x in position],b'py')
     return b+struct.pack('<I16sQ',13300582,bytes(range(0xa0,0xb0)),0) if version==2 else b

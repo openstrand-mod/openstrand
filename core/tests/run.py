@@ -15,7 +15,7 @@ mutants = ['version', 'range', 'build', 'magic', 'checksum', 'reserved', 'time',
 bad = 0
 for mutant in mutants:
     result = subprocess.run([exe, mutant], text=True, capture_output=True)
-    caught = result.returncode == 1 and f'FAIL {mutant}\n' in result.stderr
+    caught = result.returncode == 1 and f' oracle: {mutant}\n' in result.stderr
     print(f'{"KILLED" if caught else "SURVIVED"} {mutant}')
     if not caught:
         print(result.stdout + result.stderr)

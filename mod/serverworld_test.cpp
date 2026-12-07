@@ -13,10 +13,11 @@ static const std::string Key="abcd1234";
 static std::string tagged(const char* body){std::string id=std::string(body)+"0000";idtag::stamp(Key,id);return id;}
 static bool ask(const Filter& f,uint8_t owner,const std::string& id,uint32_t record=5){return f.allows(owner,id.empty()?nullptr:id.data(),uint32_t(id.size()),record);}
 constexpr uint64_t Base=0x140000000;
-struct Memory {
-    std::map<uint64_t,uint8_t> bytes;int writes=0,failAt=-1;
-    void put(uint64_t at,const void* p,size_t n){auto* b=static_cast<const uint8_t*>(p);for(size_t i=0;i<n;++i)bytes[at+i]=b[i];}
-    Read reader(){return [this](uint64_t at,uint8_t* out,size_t n){for(size_t i=0;i<n;++i){auto f=bytes.find(at+i);if(f==bytes.end())return false;out[i]=f->second;}return true;};}
+struct Memory : testsup::Memory {
+    int writes=0,failAt=-1;
+    using testsup::Memory::put;
+    void put(uint64_t at,const void* p,size_t n){put_bytes(at,p,n);}
+    Read reader(){return [this](uint64_t at,uint8_t* out,size_t n){return read(at,out,n);};}
 };
 // apply() through a group over the fake's bytes (write number failAt refused), with a table of its own.
 static State patch(Memory& m,uint64_t gate,uint64_t load,uint64_t save){

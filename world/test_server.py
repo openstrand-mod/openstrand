@@ -5,16 +5,14 @@ apart, the same ones again after newer ones came and after a restart); the launc
 materials between players (roads paved together), kept over a restart and taken back by remove-player."""
 import http.client,json,math,os,socket,subprocess,sys,tempfile,time
 exe=sys.argv[1]
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
-def free_port(): return _testports.free_port()
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'))
+import servertest  # tools/servertest.py: race-free ports (tools/testports.py), the server's start-up and its calls
+from servertest import free_port
 TICKET='14000000aabbccddeeff00117856341201001001'+'0'*40
 with tempfile.TemporaryDirectory() as d:
     data=os.path.join(d,'world.json')
     def start(port,*more,path=None):
-        p=subprocess.Popen([exe,'--port',str(port),'--data',path or data,'--save-delay-ms','0','--prefix','abc',*more],stdout=subprocess.PIPE,text=True)
-        for _ in range(4):
-            if 'listening' in p.stdout.readline():return p
-        p.kill();raise AssertionError('server did not start')
+        return servertest.start(exe,'--port',str(port),'--data',path or data,'--save-delay-ms','0','--prefix','abc',*more,merge=False)
     port=free_port();p=start(port)
     try:
         c=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
@@ -266,10 +264,8 @@ with tempfile.TemporaryDirectory() as d:
     # The default way to save (--save-delay-ms 2000): in the background, without a request to start it, and once more on
     # a stop signal (systemd stops the VPS server so), which then ends the server with 0.
     later=os.path.join(d,'later.json')
-    port=free_port();p=subprocess.Popen([exe,'--port',str(port),'--data',later,'--prefix','abc'],stdout=subprocess.PIPE,text=True)
+    port=free_port();p=servertest.start(exe,'--port',str(port),'--data',later,'--prefix','abc',merge=False)
     try:
-        for _ in range(4):
-            if 'listening' in p.stdout.readline():break
         c=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
         c.request('GET','/abc/auth/ds?provider=steam&display_name=Ann&code='+TICKET);r=c.getresponse();token=json.loads(r.read())['session']['token']
         def make():

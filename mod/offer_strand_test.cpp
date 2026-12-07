@@ -9,14 +9,7 @@
 using namespace mod::offer_strand;
 namespace own_strand=mod::own_strand;
 // Sparse fake process memory: blocks at fixed addresses, a read must fall inside one block.
-struct Memory {
-    std::map<uint64_t,std::vector<unsigned char>> blocks;
-    unsigned char* at(uint64_t a,size_t n){
-        for(auto& b:blocks)if(a>=b.first&&a+n<=b.first+b.second.size())return b.second.data()+(a-b.first);
-        return nullptr;}
-    void block(uint64_t a,size_t n){blocks[a].assign(n,0);}
-    template<class T> void put(uint64_t a,T v){std::memcpy(at(a,sizeof v),&v,sizeof v);}
-    bool read(uint64_t a,void* p,size_t n){auto q=at(a,n);if(!q)return false;std::memcpy(p,q,n);return true;}
+struct Memory : testsup::RegionMemory {
     uint64_t next=0x30000000;
     uint64_t string(const std::string& s,uint32_t length=0){   // an engine string: length 8 bytes before the characters
         uint64_t a=next;next+=0x100;block(a,0x10+std::max<size_t>(s.size(),length)+1);put<uint32_t>(a+8,length?length:uint32_t(s.size()));

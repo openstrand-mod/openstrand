@@ -8,7 +8,7 @@
 using namespace mod::arenakinds;
 namespace al = mod::arenaload;
 
-struct Fake {
+struct Fake : testsup::Memory {
     static constexpr uint64_t B = 0x140000000;
     static constexpr uint64_t CM = 0x400000, TA = 0x410000;
     static constexpr uint64_t T_OCT = 0x420000, R_OCT = 0x430000, SC_OCT = 0x440000;
@@ -29,27 +29,19 @@ struct Fake {
     static constexpr uint64_t DerivedSceneVt = 0x3d19900, DerivedSceneFn = 0x2001100, DerivedSceneRtti = 0x4b29900;
     static constexpr uint64_t TXT = 0x700000;
 
-    std::map<uint64_t, uint8_t> mem;
     uint64_t nextText = TXT;
 
-    template <class V> void put(uint64_t at, const V& v) {
-        auto p = reinterpret_cast<const uint8_t*>(&v);
-        for (size_t i = 0; i < sizeof v; ++i) mem[at + i] = p[i];
-    }
     template <class V> V get(uint64_t at) const {
         V v{};
         auto p = reinterpret_cast<uint8_t*>(&v);
-        for (size_t i = 0; i < sizeof v; ++i) p[i] = mem.at(at + i);
+        for (size_t i = 0; i < sizeof v; ++i) p[i] = bytes.at(at + i);
         return v;
     }
     uint64_t putStr(const char* s) {
         uint64_t at = nextText;
-        for (size_t i = 0; i <= std::strlen(s); ++i) mem[at + i] = uint8_t(s[i]);
+        for (size_t i = 0; i <= std::strlen(s); ++i) bytes[at + i] = uint8_t(s[i]);
         nextText += (std::strlen(s) + 16) & ~size_t(15);
         return at;
-    }
-    void zero(uint64_t at, uint64_t n) {
-        for (uint64_t i = 0; i < n; ++i) mem[at + i] = 0;
     }
     void putRttiGetter(uint64_t vtRva, uint64_t fnRva, uint64_t rttiRva, uint16_t typeId, uint16_t range) {
         put(B + vtRva, B + fnRva);
@@ -241,21 +233,14 @@ struct Fake {
     }
 
     mod::discovery::Sampler sampler() const {
-        mod::discovery::Sampler s{[this](uint64_t a, void* p, size_t n) {
-            for (size_t i = 0; i < n; ++i) {
-                auto it = mem.find(a + i);
-                if (it == mem.end()) return false;
-                static_cast<uint8_t*>(p)[i] = it->second;
-            }
-            return true;
-        }, B};
+        mod::discovery::Sampler s{reader(), B};
         s.sections.push_back({B, 0x3b00000, true});   // the pinned code (codepins.h checks it lies in an executable section)
         return s;
     }
 };
 
 // Minimal fake world for generalized arenaload KIND template [pool N] testing (octopus / quad / ghost).
-struct StreamWorld {
+struct StreamWorld : testsup::Memory {
     static constexpr uint64_t B = 0x140000000;
     static constexpr uint64_t MG = 0x100000, RA = 0x110000, AA = 0x118000, ROOT = 0x200000;
     static constexpr uint64_t CM = 0x400000, TA = 0x410000, T = 0x420000, RES = 0x430000;
@@ -264,24 +249,19 @@ struct StreamWorld {
     static constexpr uint64_t AM = 0x600000, UL = 0x601000;
     static constexpr uint64_t DerivedVt = 0x3dbf900, DerivedFn = 0x2001000, DerivedRtti = 0x4c09900;
 
-    std::map<uint64_t, uint8_t> mem;
     KindInfo custom{};
     al::State state{};
     std::string order, logged;
 
-    template <class V> void put(uint64_t at, const V& v) {
-        auto p = reinterpret_cast<const uint8_t*>(&v);
-        for (size_t i = 0; i < sizeof v; ++i) mem[at + i] = p[i];
-    }
     template <class V> V get(uint64_t at) const {
         V v{};
         auto p = reinterpret_cast<uint8_t*>(&v);
-        for (size_t i = 0; i < sizeof v; ++i) p[i] = mem.at(at + i);
+        for (size_t i = 0; i < sizeof v; ++i) p[i] = bytes.at(at + i);
         return v;
     }
-    void pin(uint64_t rva, std::initializer_list<uint8_t> bytes) {
+    void pin(uint64_t rva, std::initializer_list<uint8_t> list) {
         uint64_t at = B + rva;
-        for (uint8_t b : bytes) mem[at++] = b;
+        for (uint8_t b : list) bytes[at++] = b;
     }
 
     StreamWorld(Kind k, const char* path, const Uuid& objUuid, uint8_t ctype, bool derivedTerritory = false) {
@@ -306,7 +286,7 @@ struct StreamWorld {
         put(AM + mod::game::GameActorManager::Units, UL);
 
         put(B + al::StreamSlot, SMO);
-        for (uint64_t i = 0; i < 0x100; ++i) mem[SMO + i] = 0;
+        for (uint64_t i = 0; i < 0x100; ++i) bytes[SMO + i] = 0;
         put(SMO, B + al::StreamClass);
         put(B + al::StreamClass + 0x10, B + al::StreamLinkFn);
         put(B + al::StreamClass + 0x20, B + al::StreamUnlinkFn);
@@ -322,8 +302,8 @@ struct StreamWorld {
         put(HANDLE + 8, uint64_t(0));
         put(LOC, LTXT);
         put(LOC + 8, uint64_t(0xffffffff));
-        for (size_t i = 0; i <= std::strlen(path); ++i) mem[LTXT + i] = uint8_t(path[i]);
-        for (uint64_t i = 0; i < al::RecordSize; ++i) mem[REC + i] = 0;
+        for (size_t i = 0; i <= std::strlen(path); ++i) bytes[LTXT + i] = uint8_t(path[i]);
+        for (uint64_t i = 0; i < al::RecordSize; ++i) bytes[REC + i] = 0;
 
         if (derivedTerritory) {
             put(B + TerritoryType + mod::game::RTTI::TypeId, uint16_t(100));
@@ -341,18 +321,18 @@ struct StreamWorld {
     void arrive(uint32_t initPool, uint32_t initEnt, bool derivedTerritory = false) {
         put(HANDLE + 8, (uint64_t(0xf8) << 52) | SMO);
         put(SE + EntryObject, COLL);
-        for (uint64_t i = 0; i < 0x60; ++i) mem[COLL + i] = 0;
+        for (uint64_t i = 0; i < 0x60; ++i) bytes[COLL + i] = 0;
         put(COLL, B + CollectionClass);
         put(COLL + CollectionCount, int32_t(1));
         put(COLL + CollectionArray, OA);
         put(OA, T);
-        for (uint64_t i = 0; i < 0x200; ++i) mem[T + i] = 0;
+        for (uint64_t i = 0; i < 0x200; ++i) bytes[T + i] = 0;
         put(T, B + (derivedTerritory ? DerivedVt : mod::game::DSCatcherTerritoryLocator::Vtable));
         put(T + 8, Uuid{{0x77, custom.catcherType}});
         put(T + mod::game::DSCatcherTerritoryLocator::Resource, RES);
         put(T + mod::game::DSCatcherTerritoryLocator::Centre, std::array<double, 3>{10.0, 20.0, 30.0});
         put(T + mod::game::DSCatcherTerritoryLocator::Radius, 180.0f);
-        for (uint64_t i = 0; i < 0x80; ++i) mem[RES + i] = 0;
+        for (uint64_t i = 0; i < 0x80; ++i) bytes[RES + i] = 0;
         put(RES + mod::game::BtUnitResource::Pool, initPool);
         put(RES + mod::game::BtUnitResource::Entities, initEnt);
         put(RES + mod::game::BtUnitResource::CatcherType, custom.catcherType);
@@ -369,14 +349,7 @@ struct StreamWorld {
         put(BE + EntryObject, BODY);
     }
     mod::discovery::Sampler sampler() const {
-        mod::discovery::Sampler s{[this](uint64_t a, void* p, size_t n) {
-            for (size_t i = 0; i < n; ++i) {
-                auto it = mem.find(a + i);
-                if (it == mem.end()) return false;
-                static_cast<uint8_t*>(p)[i] = it->second;
-            }
-            return true;
-        }, B};
+        mod::discovery::Sampler s{reader(), B};
         s.sections.push_back({B, 0x3b00000, true});   // the pinned code (codepins.h checks it lies in an executable section)
         return s;
     }
@@ -464,15 +437,15 @@ int main() {
             REQUIRE(sc && sc->sceneRoute && !sc->boss);
             // Default table: an unknown Location (the ghost's) refuses cleanly with zero writes.
             StreamWorld sw(*c->kind, "dummy", Uuid{{1}}, info(*c->kind).catcherType);
-            const auto before = sw.mem;
+            const auto before = sw.bytes;
             auto s = sw.sampler();
             if (*c->kind == Kind::Ghost) {
                 REQUIRE(!al::load(s, *c, {true, true, true}, sw.api(false), sw.state, [&](const std::string& r) { sw.logged += r; }));
-                REQUIRE(sw.order.empty() && sw.mem == before && !sw.state.active && sw.logged.find("catcherloc") != std::string::npos);
+                REQUIRE(sw.order.empty() && sw.bytes == before && !sw.state.active && sw.logged.find("catcherloc") != std::string::npos);
             }
             // Scene route refused for non-mission-plan kinds.
             REQUIRE(!al::load(s, *sc, {true, true, true}, sw.api(false), sw.state, [&](const std::string& r) { sw.logged += r; }));
-            REQUIRE(sw.order.empty() && sw.mem == before);
+            REQUIRE(sw.order.empty() && sw.bytes == before);
         }
 
         // 3. Full arenaload KIND template [pool N] -> arenaloaded -> arenaunload for octopus, quad (DERIVED territory!), ghost.
@@ -529,7 +502,7 @@ int main() {
         // 5. `catcherloc` gate protections (lab, thread, loaded).
         {
             Fake f;
-            const auto before = f.mem;
+            const auto before = f.bytes;
             auto s = f.sampler();
             for (int i = 0; i < 3; ++i) {
                 Gate g{true, true, true};
@@ -538,7 +511,7 @@ int main() {
                 if (i == 2) g.loaded = false;
                 std::string out;
                 REQUIRE(!probe(s, {}, g, [&](const std::string& r) { out += r; }));
-                REQUIRE(out.find("refused") != std::string::npos && f.mem == before);
+                REQUIRE(out.find("refused") != std::string::npos && f.bytes == before);
             }
         }
 
@@ -556,10 +529,10 @@ int main() {
         // 7. `catcherloc` full read-only scan: base + DERIVED territories & scenes, units, streaming map holders, table-rows.
         {
             Fake f;
-            const auto before = f.mem;
+            const auto before = f.bytes;
             std::string out;
             REQUIRE(probe(f.sampler(), {}, {true, true, true}, [&](const std::string& r) { out += r; }));
-            REQUIRE(f.mem == before);
+            REQUIRE(f.bytes == before);
             REQUIRE(out.find("area 200") != std::string::npos);
             REQUIRE(out.find("scn_00130_bt_catcher") != std::string::npos);
             REQUIRE(out.find("pe_cto_octopus") != std::string::npos);

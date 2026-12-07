@@ -8,20 +8,11 @@
 using namespace mod::worldpost;
 namespace discovery=mod::discovery;
 
-struct Memory {
+struct Memory : testsup::FlatMemory {
     static constexpr uint64_t Base=0x100000,Manager=Base+0x1000,Vtable=0xabcdef,Item=Base+0x300,ConstManager=Base+0x4000;
     // The construction manager's global sits at image+0x7bf4960, outside the low table: map that window to 0x700000.
-    std::vector<uint8_t> bytes=std::vector<uint8_t>(0x1000000);
-    static uint64_t off(uint64_t a){const uint64_t o=a-Base;return o>=0x7bf0000&&o<0x7c20000?o-0x7bf0000+0x700000:o;}
-    std::vector<std::pair<uint64_t,size_t>> denied;
-    discovery::Sampler s{[this](uint64_t a,void* out,size_t n){
-        if(a<Base)return false;
-        const uint64_t o=off(a);if(o>bytes.size()||n>bytes.size()-o)return false;
-        for(auto [b,size]:denied)if(a<b+size&&b<a+n)return false;
-        std::memcpy(out,bytes.data()+o,n);return true;},Base};
-    Memory(){put(Manager,Vtable);}
-    template<class T> void put(uint64_t a,T v){std::memcpy(bytes.data()+off(a),&v,sizeof v);}
-    template<class T> T get(uint64_t a){T v;std::memcpy(&v,bytes.data()+off(a),sizeof v);return v;}
+    discovery::Sampler s{reader(),Base};
+    Memory():FlatMemory(Base,0x1000000){window(0x7bf0000,0x7c20000,0x700000);put(Manager,Vtable);}
     static uint64_t rec(unsigned i){return Manager+0x20+0x240ull*i;}
     static uint64_t object(uint32_t index){return ConstManager+ArrayBase+uint64_t(index)*Stride;}
     void wire(){put(Base+mod::game::DSConstructionPointManager::Slot,ConstManager);}

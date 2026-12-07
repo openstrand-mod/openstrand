@@ -10,13 +10,7 @@
 using namespace mod::groupsupply;
 static Set set(int32_t a=0,int32_t b=0,int32_t c=0,int32_t d=0,int32_t e=0,int32_t f=0){return Set{a,b,c,d,e,f};}
 static Structure structure(int64_t key,uint8_t owner,uint32_t level=1,uint32_t top=3){Structure s;s.key=key;s.owner=owner;s.level=level;s.top=top;s.object=0x1000+uint64_t(key);s.type=15;return s;}
-struct Memory {
-    std::map<uint64_t,std::vector<unsigned char>> blocks;
-    unsigned char* at(uint64_t a,size_t n){for(auto& b:blocks)if(a>=b.first&&a+n<=b.first+b.second.size())return b.second.data()+(a-b.first);return nullptr;}
-    void block(uint64_t a,size_t n){blocks[a].assign(n,0);}
-    template<class T> void put(uint64_t a,T v){std::memcpy(at(a,sizeof v),&v,sizeof v);}
-    bool read(uint64_t a,void* p,size_t n){auto q=at(a,n);if(!q)return false;std::memcpy(p,q,n);return true;}
-};
+using Memory=testsup::RegionMemory;
 int main(){
     // What a porter says he put in: his own counts; for his own structure the contributors list (his save's) too.
     {Structure own=structure(1,1),net=structure(2,2);own.own=set(100);own.listed=set(0,0,300);net.own=set(50);net.listed=set(400);net.repair=set(0,10);

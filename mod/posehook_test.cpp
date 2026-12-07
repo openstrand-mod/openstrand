@@ -18,17 +18,11 @@
 using namespace mod::posehook;
 namespace {
 constexpr uint64_t Base=0x100000;
-struct Mem {
-    std::vector<unsigned char> b=std::vector<unsigned char>(0x20000);
-    std::set<uint64_t> blocked;
-    bool read(uint64_t a,void* p,size_t n) const {
-        if(a<Base||n>b.size()||a-Base>b.size()-n)return false;
-        for(uint64_t x:blocked)if(x>=a&&x<a+n)return false;
-        std::memcpy(p,b.data()+(a-Base),n);return true;
-    }
-    void put(uint64_t a,const void* p,size_t n){std::memcpy(b.data()+(a-Base),p,n);}
-    template<class T> void put(uint64_t a,const T& v){put(a,&v,sizeof v);}
-    void block(uint64_t a){blocked.insert(a);}
+struct Mem : testsup::FlatMemory {
+    Mem():FlatMemory(Base,0x20000){}
+    using FlatMemory::put;
+    void put(uint64_t a,const void* p,size_t n){put_bytes(a,p,n);}
+    void block(uint64_t a){deny(a,1);}
 };
 template<class M> auto readOf(M& m){return [&](uint64_t a,void* p,size_t n){return m.read(a,p,n);};}
 
