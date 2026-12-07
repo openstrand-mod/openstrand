@@ -558,15 +558,11 @@ struct Runtime final {
     // component's update is skipped (btprobe.h "Pause"); it is placed every frame from the authority's samples and its joints come with
     // the pose stream. wbtMineEntity / wbtPuppetEntity: member -> entity of the awake copies this game says and of the slept puppets
     // it writes (the pose stream and the animation samples read them).
-    uint64_t wbtEmptySince=0;
-    struct WbtInfo {uint64_t unheldSince=0;uint64_t actor=0,entity=0,k=0,ai=0,seenAt=0,chainAt=0;std::array<uint8_t,16> uuid{};std::array<double,3> at{};double metres=0,interest=0;
-        float life=0,lifeSeen=0;bool lifeKnown=false,wrapped=false,placeOk=false;uint32_t lifeSaid=0;};
-    mod::worldmules::Remote wbtHeard;mod::btworld::Speeds wbtSpeeds;mod::bt_authority::Table wbtAuth{trapAuth};
-    std::map<uint64_t,Walker> wbtWalkers;std::map<uint64_t,WbtInfo> wbtInfo;std::set<uint64_t> wbtFollowed;
-    std::map<uint64_t,uint64_t> wbtMineEntity,wbtPuppetEntity;
-    std::optional<mod::btprobe::Native> wbtNative;bool wbtNativeTried=false,wbtPaused=false;
-    uint64_t wbtPorter=0,wbtNoteAt=0,wbtTickedAt=0;
-    struct WbtStat {uint64_t looks=0,claims=0,sleeps=0,wakes=0,forgotten=0,placed=0,hitsSaid=0,hitsApplied=0,refused=0;} wbtStat;
+    // Their state (WbtInfo, the walkers, what was heard, the native calls, the counters): WorldBtState in runtime_worldbts.h,
+    // held in wbt (featurestate.h) and read by mod_runtime_bts.cpp and mod_runtime_registry.cpp alone. wbtAuth stays here:
+    // it is made on trapAuth.
+    struct WbtInfo;struct WorldBtState;mod::FeatureState<WorldBtState> wbt;
+    mod::bt_authority::Table wbtAuth{trapAuth};
     void tickWorldBts(uint64_t now,std::vector<mod::trapsteer::Member>& mine,std::set<uint64_t>& authKeys,std::vector<mod::authority::Sam>& sams,bool& samsRead);
     void wbtForget(const char* why);                // the world went: nothing is read or called, everything forgotten
     void wbtWake(const std::vector<uint64_t>& keys,const char* why);   // slept copies woken (when their AI still reads as asleep), their suppression lifted, their records dropped

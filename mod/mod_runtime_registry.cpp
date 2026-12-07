@@ -2,6 +2,7 @@
 #include "runtime_engage.h"
 #include "runtime_hits.h"
 #include "runtime_enemyanim.h"
+#include "runtime_worldbts.h"
 #include "codepatch.h"
 #include "gamelayout.h"
 
@@ -536,7 +537,7 @@ namespace mod_runtime {
         for(const auto& g:n.groups)for(const auto& p:g.poses){const uint64_t k=mod::authority::bare(p.key);
             if(!trapAuth.find(k)){   // a world MULE this game does not track (yet): its authority's last word, for worldmules::select
                 if(config.groupEnemyAuthority&&mod::worldmules::isWorld(k))worldHeard.note(k,n.source,mod::authority::epochOf(p.key),p.position,now);
-                else if(config.groupGazerAuthority&&mod::trapsteer::isBtKey(k))wbtHeard.note(k,n.source,mod::authority::epochOf(p.key),p.position,now);   // a world gazer this game does not track (yet)
+                else if(config.groupGazerAuthority&&mod::trapsteer::isBtKey(k))wbt->wbtHeard.note(k,n.source,mod::authority::epochOf(p.key),p.position,now);   // a world gazer this game does not track (yet)
                 continue;}
             const uint64_t was=trapAuth.of(k);
             if(mod::trapsteer::isBtKey(k))wbtAuth.heard(k,n.source,mod::authority::epochOf(p.key),now);   // a pinned grab keeps its victim's game
@@ -609,7 +610,7 @@ namespace mod_runtime {
         namespace ts=mod::trapsteer;
         // The registry's traps (jobs) and the world's MULEs (group_enemy_authority) share the table, the mirror and the STEER.
         const bool traps=jobGlue&&crowd&&sampler&&spawnRegReady;
-        const bool world=crowd&&sampler&&(config.groupEnemyAuthority||!worldWalkers.empty()||!worldFollowed.empty()||!wbtWalkers.empty()||!wbtFollowed.empty());
+        const bool world=crowd&&sampler&&(config.groupEnemyAuthority||!worldWalkers.empty()||!worldFollowed.empty()||!wbt->wbtWalkers.empty()||!wbt->wbtFollowed.empty());
         if(!traps&&!world){if(!trapSteerByOwner.empty()){trapSteerByOwner.clear();trapMirror.forget();trapOwner.forget();trapAuth.forget();}return;}
         if(now<trapSteerAt)return;trapSteerAt=now+200;
         trapSteerByOwner.clear();
@@ -1032,8 +1033,8 @@ namespace mod_runtime {
     // the world gazers'.
     std::map<uint64_t,uint64_t> Runtime::poseEntities(bool mine) const{
         std::map<uint64_t,uint64_t> v;
-        if(mine){for(const auto& [k,m]:animState->animMine)if(m.b.entity)v[k]=m.b.entity;v.insert(wbtMineEntity.begin(),wbtMineEntity.end());}
-        else{for(const auto& [k,p]:animState->animPuppets)if(p.entity)v[k]=p.entity;v.insert(wbtPuppetEntity.begin(),wbtPuppetEntity.end());}
+        if(mine){for(const auto& [k,m]:animState->animMine)if(m.b.entity)v[k]=m.b.entity;v.insert(wbt->wbtMineEntity.begin(),wbt->wbtMineEntity.end());}
+        else{for(const auto& [k,p]:animState->animPuppets)if(p.entity)v[k]=p.entity;v.insert(wbt->wbtPuppetEntity.begin(),wbt->wbtPuppetEntity.end());}
         return v;}
     void Runtime::poseSay(mod::enemyact::Payload& pl,uint64_t now){
         if(!animState->poseOn)return;
@@ -1068,7 +1069,7 @@ namespace mod_runtime {
     uint64_t Runtime::poseActorOf(uint64_t key){
         if(const auto p=animState->animPuppets.find(key);p!=animState->animPuppets.end())return p->second.actor;
         if(const auto m=animState->animMine.find(key);m!=animState->animMine.end())return m->second.b.actor;
-        if(const auto w=wbtInfo.find(key);w!=wbtInfo.end())return w->second.actor;
+        if(const auto w=wbt->wbtInfo.find(key);w!=wbt->wbtInfo.end())return w->second.actor;
         return 0;}
     void Runtime::poseLetGo(const mod::posehook::Attachment& a,uint64_t now){
         poseBoard().clear(a.entity);
@@ -1109,7 +1110,7 @@ namespace mod_runtime {
     void Runtime::poseFrame(uint64_t now){
         if(animState->poseAttached.empty())return;
         // Written through entities the tick bound: nothing while neither the tick nor the gazers' look has seen them lately.
-        if(!mod::enemyanim::fresh(now,animState->animTickedAt)&&!mod::enemyanim::fresh(now,wbtTickedAt)){for(const auto& [mk,at]:animState->poseAttached)poseBoard().clear(at.entity);return;}
+        if(!mod::enemyanim::fresh(now,animState->animTickedAt)&&!mod::enemyanim::fresh(now,wbt->wbtTickedAt)){for(const auto& [mk,at]:animState->poseAttached)poseBoard().clear(at.entity);return;}
         std::vector<mod::enemypose::Quat> q;mod::enemypose::Vec3f hips{};float weight=0;std::vector<bool> known;uint8_t hipsJoint=0;
         // The board holds BoardSlots poses: the nearest puppets first, the ones beyond its room are taken off it before the rest publish.
         std::vector<std::pair<double,uint64_t>> order;
@@ -1393,7 +1394,7 @@ namespace mod_runtime {
                     for(const auto& s:hitSams)if(s.player==n.player&&(s.at[0]!=0||s.at[1]!=0||s.at[2]!=0)&&std::isfinite(s.at[0])){from={s.at[0],s.at[1],s.at[2]};placed=true;o.known=true;}
                     std::array<double,3> at{};bool where=false;
                     if(const auto ha=hits->hitActors.find(key);ha!=hits->hitActors.end())where=sampler&&sampler->read(ha->second.actor+mod::spawners::ActorPosition,at.data(),24)&&std::isfinite(at[0]);
-                    else if(const auto wi=wbtInfo.find(key);wi!=wbtInfo.end()){at=wi->second.at;where=std::isfinite(at[0]);}
+                    else if(const auto wi=wbt->wbtInfo.find(key);wi!=wbt->wbtInfo.end()){at=wi->second.at;where=std::isfinite(at[0]);}
                     if(placed&&where){o.placeKnown=true;o.metres=std::sqrt(std::pow(at[0]-from[0],2)+std::pow(at[1]-from[1],2)+std::pow(at[2]-from[2],2));}
                     return o;};
                 std::vector<mod::enemyhit::Hit> screened;
@@ -1537,7 +1538,7 @@ namespace mod_runtime {
             double d=std::remainder(H.s.heading-H.prev.heading,2*3.14159265358979);heading=H.prev.heading+d*t;}}
     void Runtime::enemyAnimFrame(){
         namespace ea=mod::enemyanim;
-        if(sampler&&!wbtPuppetEntity.empty())wbtFrame(mod::nowMs());   // the world gazers' puppets: placed every frame
+        if(sampler&&!wbt->wbtPuppetEntity.empty())wbtFrame(mod::nowMs());   // the world gazers' puppets: placed every frame
         if(!sampler)return;
         if(animState->animMine.empty()&&animState->animPuppets.empty()){if(!animState->poseAttached.empty())poseFrame(mod::nowMs());return;}   // only world gazers: their final poses still go out
         const uint64_t now=mod::nowMs();
