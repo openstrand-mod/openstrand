@@ -2,6 +2,7 @@
 // made into objects of the player who imports it, as his game's uploads would be, under the policy.
 #include "world.h"
 #include "idtag.h"
+#include "../common/hash.h"
 #include "collection.h"
 #include <algorithm>
 #include <cmath>
@@ -12,7 +13,6 @@ using json::Value;
 constexpr double Pi=3.14159265358979323846;
 constexpr int64_t MaxGameCoordinate=2147483647;   // the game's px, py, pz are 32-bit: metres x 10^5
 [[noreturn]] void refuse(int status,const std::string& why){throw Refused(status,why);}
-uint64_t fnv(const std::string& s,uint64_t seed){uint64_t h=1469598103934665603ull^seed;for(unsigned char c:s){h^=c;h*=1099511628211ull;}return h;}
 // An object's place in centimetres (the game's reading: l / 10^exp, an exp of zero or less counts as 2).
 bool placeOf(const Value& p,int64_t& x,int64_t& y,int64_t& z){
     if(!p.get("px").isInt()||!p.get("py").isInt()||!p.get("pz").isInt())return false;
@@ -65,11 +65,11 @@ bool itemOf(const Value& p,const collection::Collection& c,collection::Item& i,s
     return true;}
 }
 std::string World::freshId(const std::string& type,const std::string& creator){
-    const char* digits="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+    const char* digits=common::Digits62;
     std::string id;
     while(id.empty()||objects_.count(id)){
-        id=type;uint64_t h=fnv(creator,nextObject_++*0x9e3779b97f4a7c15ull);
-        for(int i=0;i<12;++i){id+=digits[h%62];h/=62;if(i==5)h^=fnv(id,nextObject_);}
+        id=type;uint64_t h=common::fnv1a64Seeded(creator,nextObject_++*0x9e3779b97f4a7c15ull);
+        for(int i=0;i<12;++i){id+=digits[h%62];h/=62;if(i==5)h^=common::fnv1a64Seeded(id,nextObject_);}
 #ifndef MUTANT_COLLECTION_ID_UNTAGGED
         idtag::stamp(serverId_,id);
 #endif

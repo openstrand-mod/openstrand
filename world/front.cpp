@@ -1,4 +1,5 @@
 #include "front.h"
+#include "../core/api.h"
 #include "api.h"
 #include "dashboard.h"
 #include "dashboard_editor.h"
@@ -80,111 +81,111 @@ Reply Front::handle(const Request& r,int64_t now){
             return world_.linkEvents(link->eventExport,link->exportFilter,r.body,now);}
         return world_.linkPull(link->exportFilter,r.body,now);}
     // Mod credentials share the launcher's and game's bucket. A credential never takes its account from the body.
-    if(auto t=r.headers.find("x-coop-token");t!=r.headers.end()&&path!="/coop/dashboard"&&path!="/coop/story-state"&&path.compare(0,9,"/coop/job")!=0)
+    if(auto t=r.headers.find("x-coop-token");t!=r.headers.end()&&path!=api::Dashboard&&path!=api::StoryState&&path.compare(0,9,api::Job)!=0)
         if(!charge(world_.requestAccount(t->second,"notice",now)))return rateLimited();
     // The mod's read of its player's own objects (world.h notices): its notice token is the only credential it has,
     // in a header (never in the address, which --trace writes), and the token reads and does nothing else.
-    if(path=="/coop/notices"){
+    if(path==api::Notices){
         if(r.method!="GET")return notFound();
         auto token=r.headers.find("x-coop-token");
         return world_.notices(token==r.headers.end()?std::string():token->second,query(q,"since"),now);}
     // Text chat from the mod (world.h chatRead, chatSay): the same token, in the same header; it reads the lines and says one.
-    if(path=="/coop/colours"){
+    if(path==api::Colours){
         if(r.method!="GET")return notFound();
         auto t=r.headers.find("x-coop-token");return world_.playerColours(t==r.headers.end()?std::string():t->second,now);
     }
-    if(path=="/coop/chat"){
+    if(path==api::Chat){
         auto token=r.headers.find("x-coop-token");const std::string t=token==r.headers.end()?std::string():token->second;
         if(r.method=="GET")return world_.chatRead(t,query(q,"since"),now);
         if(r.method=="POST")return world_.chatSay(t,r.body,now);
         return notFound();}
     // The other players for the map (world.h mapRead): the same token.
-    if(path=="/coop/stats"){
+    if(path==api::Stats){
         if(r.method!="GET")return notFound();
         auto token=r.headers.find("x-coop-token");
         return world_.statsRead(token==r.headers.end()?std::string():token->second,now);}
     // The game's leaderboards with names (world.h rankingsRead): the same token; `all=1` every board.
-    if(path=="/coop/rankings"){
+    if(path==api::Rankings){
         if(r.method!="GET")return notFound();
         auto token=r.headers.find("x-coop-token");
         return world_.rankingsRead(token==r.headers.end()?std::string():token->second,query(q,"all")=="1",now);}
-    if(path=="/coop/travel"){
+    if(path==api::Travel){
         if(r.method!="GET"&&r.method!="POST")return notFound();
         auto token=r.headers.find("x-coop-token");
         return world_.travelCall(token==r.headers.end()?std::string():token->second,r.method,r.body,now);}
-    if(path=="/coop/map"){
+    if(path==api::Map){
         if(r.method!="GET")return notFound();
         auto token=r.headers.find("x-coop-token");
         return world_.mapRead(token==r.headers.end()?std::string():token->second,now,query(q,"x"),query(q,"y"),query(q,"area"));}
     // Map markers shared (world.h pinsSay, pinsRead): the same token; it says this player's pins and reads the others'.
-    if(path=="/coop/pins"){
+    if(path==api::Pins){
         auto token=r.headers.find("x-coop-token");const std::string t=token==r.headers.end()?std::string():token->second;
         if(r.method=="GET")return world_.pinsRead(t,now,query(q,"x"),query(q,"y"),query(q,"area"));
         if(r.method=="POST")return world_.pinsSay(t,r.body,now);
         return notFound();}
     // What a game needs to show only this server's structures (world.h worldIds): the same token.
-    if(path=="/coop/world-ids"){
+    if(path==api::WorldIds){
         if(r.method!="GET")return notFound();
         auto token=r.headers.find("x-coop-token");
         return world_.worldIds(token==r.headers.end()?std::string():token->second,now);}
     // What happens to the world's enemies (world.h eventSay, eventRead): the same token.
-    if(path=="/coop/board"){
+    if(path==api::Board){
         if(r.method!="GET"&&r.method!="POST")return notFound();
         auto t=r.headers.find("x-coop-token");
         return world_.boardCall(t==r.headers.end()?std::string():t->second,r.method,r.body,now);}
-    if(path=="/coop/events"){
+    if(path==api::Events){
         auto token=r.headers.find("x-coop-token");const std::string t=token==r.headers.end()?std::string():token->second;
         if(r.method=="GET")return world_.eventRead(t,query(q,"since"),now);
         if(r.method=="POST")return world_.eventSay(t,r.body,now);
         return notFound();}
     // Footpaths walked together (world.h footpathRead): the same token.
-    if(path=="/coop/footpaths"){
+    if(path==api::Footpaths){
         if(r.method!="GET")return notFound();
         auto token=r.headers.find("x-coop-token");
         return world_.footpathRead(token==r.headers.end()?std::string():token->second,query(q,"since"),now);}
-    if(path=="/coop/cases"){
+    if(path==api::Cases){
         auto token=r.headers.find("x-coop-token");const std::string t=token==r.headers.end()?std::string():token->second;
         if(r.method=="POST")return world_.casesSay(t,r.body,now);
         if(r.method=="GET")return world_.casesRead(t,query(q,"since"),query(q,"area"),query(q,"x"),query(q,"z"),query(q,"r"),now);
         return notFound();}
     // Cargo handed from one player to another (world.h handoverSay, handoverRead): the same token.
-    if(path=="/coop/handover"){
+    if(path==api::Handover){
         auto token=r.headers.find("x-coop-token");const std::string t=token==r.headers.end()?std::string():token->second;
         if(r.method=="GET")return world_.handoverRead(t,query(q,"relay"),now);
         if(r.method=="POST")return world_.handoverSay(t,r.body,now);
         return notFound();}
     // Lost cargo of his that other players delivered (world.h lostRead): the same token.
-    if(path=="/coop/lost"){
+    if(path==api::Lost){
         if(r.method!="GET")return notFound();
         auto token=r.headers.find("x-coop-token");
         return world_.lostRead(token==r.headers.end()?std::string():token->second,query(q,"since"),now);}
     // Vehicles left for the others (world.h vehicleSay, vehicleRead): the same token.
-    if(path=="/coop/vehicles"){
+    if(path==api::Vehicles){
         auto token=r.headers.find("x-coop-token");const std::string t=token==r.headers.end()?std::string():token->second;
         if(r.method=="GET")return world_.vehicleRead(t,query(q,"since"),now);
         if(r.method=="POST")return world_.vehicleSay(t,r.body,now);
         return notFound();}
     // Deliveries made together (world.h togetherSay, togetherRead): the same token.
-    if(path=="/coop/together"){
+    if(path==api::Together){
         auto token=r.headers.find("x-coop-token");const std::string t=token==r.headers.end()?std::string():token->second;
         if(r.method=="GET")return world_.togetherRead(t,query(q,"since"),query(q,"me"),now);
         if(r.method=="POST")return world_.togetherSay(t,r.body,now);
         return notFound();}
     // What other players built, read while the game plays (world.h built): the same token.
-    if(path=="/coop/built"){
+    if(path==api::Built){
         if(r.method!="GET")return notFound();
         auto token=r.headers.find("x-coop-token");
         return world_.built(token==r.headers.end()?std::string():token->second,query(q,"since"),now);}
     // Signs other players put up, read while the game plays (world.h signs): the same token.
-    if(path=="/coop/signs"){
+    if(path==api::Signs){
         if(r.method!="GET")return notFound();
         auto token=r.headers.find("x-coop-token");
         return world_.signs(token==r.headers.end()?std::string():token->second,query(q,"since"),now);}
     // The launcher's API (api.h): under the prefix, never under /k/NAME, never the game's.
-    if(path.compare(0,6,"/coop/")==0){
+    if(path.compare(0,6,api::Coop)==0){
         // A signed call is checked whole (identity.h) before the API sees it: the signer is the player it may act for.
         std::string signer,why;
-        if(signatures_.check(r.headers,r.method,r.target,r.body,world_.serverId(),now,signer,why)==identity::Checker::Result::Bad){
+        if(signatures_.check(r.headers,r.method,r.target,r.body,world_.serverId(),now,signer,why,r.source.address)==identity::Checker::Result::Bad){
             if(world_.log)world_.log("signed call refused: "+why);
             Reply e;e.status=401;json::Value v=json::Value::object();v.set("status","401");v.set("code",401);v.set("message",why);e.body=v.dump();return e;}
         const std::string call=path.substr(6);

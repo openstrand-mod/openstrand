@@ -9,6 +9,7 @@
 // and an administrator's call over SSH). Thread-safe; the clock is the caller's (milliseconds).
 #include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <string>
@@ -169,5 +170,43 @@ private:
         Entry e;e.tokens=c_.burst;e.filled=now;e.seen=now;e.windowStart=now;
         return &entries_.emplace(ip,e).first->second;}
     GateConfig c_;mutable std::mutex lock_;std::map<uint32_t,Entry> entries_;
+};
+// The server's connections at once (--max-connections), with the one each is waiting for. When every place is taken,
+// a new connection takes the place of the one that has waited longest for its next request (an idle keep-alive, or a
+// connection that never sent anything): connections held open and idle cannot lock every player out (review X5).
+// A connection in the middle of a request is never taken (--request-seconds bounds that). Thread-safe; the clock is
+// the caller's (milliseconds).
+class Connections {
+public:
+    using Id=uint64_t;
+    explicit Connections(size_t most):most_(most){}
+    // A place for a new connection with `handle` (its socket): its id, or 0 when every place is busy in a request.
+    // `evict(handle)` is called, under the table's lock, for the idle connection whose place it takes: it must make
+    // that connection end (shutdown), never close the handle (its own thread does, after close()).
+    Id open(int64_t handle,uint64_t now,const std::function<void(int64_t)>& evict){
+        std::lock_guard<std::mutex> g(lock_);
+        size_t live=0;for(auto& e:entries_)live+=!e.second.evicted;
+        if(live>=most_){
+#ifndef MUTANT_CONN_EVICT
+            auto victim=entries_.end();
+            for(auto e=entries_.begin();e!=entries_.end();++e)
+                if(!e->second.evicted&&e->second.idleSince&&(victim==entries_.end()||e->second.idleSince<victim->second.idleSince))victim=e;
+            if(victim==entries_.end())return 0;
+            victim->second.evicted=true;evict(victim->second.handle);++evicted_;
+            // The evicted one keeps its entry (not counted) until its own thread has ended and closed it.
+#else
+            (void)evict;return 0;
+#endif
+        }
+        const Id id=++next_;entries_.emplace(id,Entry{handle,now?now:1,false});return id;}
+    // Waiting for the next request (idle) since `now`, or in one (busy).
+    void idle(Id id,uint64_t now){std::lock_guard<std::mutex> g(lock_);auto it=entries_.find(id);if(it!=entries_.end())it->second.idleSince=now?now:1;}
+    void busy(Id id){std::lock_guard<std::mutex> g(lock_);auto it=entries_.find(id);if(it!=entries_.end())it->second.idleSince=0;}
+    void close(Id id){std::lock_guard<std::mutex> g(lock_);entries_.erase(id);}
+    size_t count() const {std::lock_guard<std::mutex> g(lock_);size_t n=0;for(auto& e:entries_)n+=!e.second.evicted;return n;}
+    uint64_t evicted() const {std::lock_guard<std::mutex> g(lock_);return evicted_;}
+private:
+    struct Entry {int64_t handle;uint64_t idleSince;bool evicted;};   // idleSince 0: busy in a request
+    size_t most_;Id next_=0;uint64_t evicted_=0;mutable std::mutex lock_;std::map<Id,Entry> entries_;
 };
 }

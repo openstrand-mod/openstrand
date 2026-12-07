@@ -28,8 +28,8 @@ void World::footpathsPrune(int64_t now){
 std::string World::roadId(const std::string& creator){
     std::string id;
     while(id.empty()||roads_.count(id)){
-        id="o";uint64_t h=fnv(creator,nextObject_++*0x9e3779b97f4a7c15ull);
-        for(int i=1;i<int(footpaths::IdChars);++i){id+=Digits62[h%62];h/=62;if(i%10==0)h=fnv(id,h^nextObject_);}}
+        id="o";uint64_t h=common::fnv1a64Seeded(creator,nextObject_++*0x9e3779b97f4a7c15ull);
+        for(int i=1;i<int(footpaths::IdChars);++i){id+=Digits62[h%62];h/=62;if(i%10==0)h=common::fnv1a64Seeded(id,h^nextObject_);}}
     return id;
 }
 json::Value World::footpathAnswer(const Player& me,const footpaths::Ask& ask,int64_t now){

@@ -8,6 +8,8 @@
 #include <filesystem>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <vector>
 #ifdef _WIN32
 #include "win_include.h"
 #include <io.h>
@@ -44,11 +46,11 @@ inline bool moveOver(const std::filesystem::path& from,const std::filesystem::pa
 #endif
 }
 }
-// Replaces `path` with `text`. False with `why`, and `path` as it was, when the text is over `maxBytes` or any step
-// fails; the .tmp is not left behind.
-inline bool replaceFile(const std::filesystem::path& path,const std::string& text,std::string& why,size_t maxBytes=SIZE_MAX){
+// Replaces `path` with `parts` one after the other (a big file written without first joining it).
+inline bool replaceFileParts(const std::filesystem::path& path,const std::vector<std::string_view>& parts,std::string& why,size_t maxBytes=SIZE_MAX){
+    size_t total=0;for(auto p:parts)total+=p.size();
 #ifndef MUTANT_FILE_SIZE
-    if(text.size()>maxBytes){why="the file would be "+std::to_string(text.size())+" bytes, over the "+std::to_string(maxBytes)+" it may have";return false;}
+    if(total>maxBytes){why="the file would be "+std::to_string(total)+" bytes, over the "+std::to_string(maxBytes)+" it may have";return false;}
 #else
     (void)maxBytes;
 #endif
@@ -59,8 +61,10 @@ inline bool replaceFile(const std::filesystem::path& path,const std::string& tex
     std::FILE* f=std::fopen(tmp.c_str(),"wb");
 #endif
     if(!f){why="cannot write "+tmp.u8string();return false;}
-    const size_t want=text.size()<fileFaults().writeAfter?text.size():fileFaults().writeAfter;
-    bool good=std::fwrite(text.data(),1,want,f)==want&&want==text.size();
+    bool good=true;size_t written=0;
+    for(auto p:parts){
+        const size_t room=fileFaults().writeAfter>written?fileFaults().writeAfter-written:0,want=p.size()<room?p.size():room;
+        good=good&&std::fwrite(p.data(),1,want,f)==want&&want==p.size();written+=want;}
     good=std::fflush(f)==0&&good;
     good=good&&detail::flushToDisk(f);
     good=std::fclose(f)==0&&good;
@@ -76,6 +80,10 @@ inline bool replaceFile(const std::filesystem::path& path,const std::string& tex
     detail::flushFolder(path);
     return true;
 }
+// Replaces `path` with `text`. False with `why`, and `path` as it was, when the text is over `maxBytes` or any step
+// fails; the .tmp is not left behind.
+inline bool replaceFile(const std::filesystem::path& path,const std::string& text,std::string& why,size_t maxBytes=SIZE_MAX){
+    return replaceFileParts(path,{std::string_view(text)},why,maxBytes);}
 // The same, for callers that report a failure by exception.
 inline void replaceFileOrThrow(const std::filesystem::path& path,const std::string& text,size_t maxBytes=SIZE_MAX){
     std::string why;if(!replaceFile(path,text,why,maxBytes))throw std::runtime_error(why);}

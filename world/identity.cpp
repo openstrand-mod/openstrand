@@ -2,23 +2,12 @@
 #include "../vendor/monocypher/monocypher-ed25519.h"
 #include <cstdio>
 #include <stdexcept>
-#ifdef _WIN32
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#include <bcrypt.h>
-#endif
+#include "../common/random.h"
 namespace world::identity {
 namespace {
 const std::string Magic="coop-world request 1";
 }
-bool randomBytes(uint8_t* out,size_t n){
-#ifdef _WIN32
-    return BCryptGenRandom(nullptr,out,ULONG(n),BCRYPT_USE_SYSTEM_PREFERRED_RNG)==0;
-#else
-    FILE* f=std::fopen("/dev/urandom","rb");if(!f)return false;
-    bool ok=std::fread(out,1,n,f)==n;std::fclose(f);return ok;
-#endif
-}
+bool randomBytes(uint8_t* out,size_t n){return common::osRandom(out,n);}
 Keys keysFromSeed(const Seed& seed){
     Keys k;k.seed=seed;uint8_t secret[64],copy[32];
     for(size_t i=0;i<32;++i)copy[i]=seed[i];   // the library wipes the seed it is given

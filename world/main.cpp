@@ -17,7 +17,7 @@
 //   openstrand-server keygen --out FILE                                       a key pair for signed calls (README, "Administration over SSH")
 //   openstrand-server call --key FILE --port N [--prefix SECRET] METHOD CALL [BODY]   one signed call to this PC's server
 // Limits per address (README, "Limits per address", limits.h): --max-connections N --ip-connections N --ip-rate N
-// --ip-burst N --ip-strikes N --ip-block SECONDS --request-seconds N [--limit-loopback | --no-ip-limits].
+// --ip-burst N --ip-strikes N --ip-block SECONDS --request-seconds N --idle-seconds N [--limit-loopback | --no-ip-limits].
 //   openstrand-server pubkey --key FILE                                       the public half of a key file
 // Plain HTTP/1.1 with keep-alive, one thread per connection, bounded sizes. Outgoing HTTP is limited to explicitly
 // configured linked servers (--link-url) and the opt-in server directory (--directory-url).
@@ -30,6 +30,9 @@
 #include "persist.h"
 #include "relay.h"
 #include "../directory/http.h"
+#include "../common/http_client.h"
+#include "../common/random.h"
+#include "../core/api.h"
 #include <algorithm>
 #include <memory>
 #include <set>
@@ -62,10 +65,12 @@ static void closeSocket(sock_t s){close(s);}
 #endif
 #include "../common/crash_handler.h"
 namespace {
-constexpr size_t MaxHeader=16*1024,MaxBody=4*1024*1024;constexpr int IdleSeconds=60;
-int maxConnections=32,requestSeconds=30;
+constexpr size_t MaxHeader=common::http::MaxHeadBytes,MaxBody=4*1024*1024;
+// --idle-seconds: how long a connection may wait for its next request (keep-alive) before the server ends it. When
+// every --max-connections place is taken, the connection idle longest gives its place to a new one (limits.h).
+int maxConnections=32,requestSeconds=30,idleSeconds=60;
 std::mutex dashboardLock;json::Value dashboardRelay=json::Value::object();
-std::mutex outLock;std::atomic<int> connections{0};std::atomic<int64_t> lastRequest{0};
+std::mutex outLock;std::unique_ptr<world::Connections> connections;std::atomic<int64_t> lastRequest{0};
 diag::Session* diagnostic=new diag::Session; // worker threads may still run at process exit
 std::unique_ptr<world::Gate> gate;   // limits per address (limits.h)
 std::unique_ptr<directory::Publisher> directoryPublisher;
@@ -106,48 +111,53 @@ void watchStopSignals(){SetConsoleCtrlHandler(stopEvent,TRUE);}
 #endif
 bool sendAll(sock_t s,const std::string& data){
     size_t at=0;while(at<data.size()){auto n=send(s,data.data()+at,int(data.size()-at),0);if(n<=0)return false;at+=size_t(n);}return true;}
-const char* reason(int status){return status==200?"OK":status==400?"Bad Request":status==401?"Unauthorized":status==403?"Forbidden":status==404?"Not Found":status==413?"Payload Too Large":status==429?"Too Many Requests":"Error";}
 uint64_t steadyMs(){return uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());}
 std::string ipText(uint32_t ip){return std::to_string(ip>>24)+"."+std::to_string((ip>>16)&255)+"."+std::to_string((ip>>8)&255)+"."+std::to_string(ip&255);}
-void serve(sock_t s,uint32_t ip,bool limitLoopback,world::Front& front,world::World& w){
+const char* SecurityHeaders="Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'none'\r\n";
+// One connection: requests one after another (keep-alive) until the client closes, asks to close, or breaks a rule.
+// The framing is common/http.h's strict one; a head or body it refuses ends the connection unanswered.
+void serve(sock_t s,world::Connections::Id id,uint32_t ip,bool limitLoopback,world::Front& front,world::World& w){
     std::string buffer;char chunk[8192];
     while(true){
         size_t headEnd;
         // A request has requestSeconds from its first byte to its last (a sender who drips bytes keeps no connection).
         uint64_t started=0;
+        if(buffer.empty())connections->idle(id,steadyMs());
         while((headEnd=buffer.find("\r\n\r\n"))==std::string::npos){
             if(buffer.size()>MaxHeader)return;
             if(!buffer.empty()&&!started)started=steadyMs();
             auto n=recv(s,chunk,sizeof chunk,0);if(n<=0)return;buffer.append(chunk,size_t(n));
-            if(!started)started=steadyMs();
+            if(!started){started=steadyMs();connections->busy(id);}
 #ifndef MUTANT_GATE_DRIP
             if(steadyMs()-started>uint64_t(requestSeconds)*1000)return;
 #endif
         }
-        if(!started)started=steadyMs();
-        world::Request r;std::istringstream head(buffer.substr(0,headEnd));std::string version,row;
-        head>>r.method>>r.target>>version;std::getline(head,row);
-        size_t length=0;bool close=false;
-        while(std::getline(head,row)){
-            if(!row.empty()&&row.back()=='\r')row.pop_back();
-            auto colon=row.find(':');if(colon==std::string::npos)continue;
-            std::string name=row.substr(0,colon),value=row.substr(colon+1);
-            for(auto& c:name)c=char(std::tolower(static_cast<unsigned char>(c)));
-            while(!value.empty()&&value.front()==' ')value.erase(0,1);
-            r.headers[name]=value;
-            if(name=="content-length"){try{length=std::stoul(value);}catch(const std::exception&){return;}}
-            if(name=="connection"&&(value=="close"||value=="Close"))close=true;}
-        if(r.method.empty()||r.target.empty()||length>MaxBody||r.headers.count("transfer-encoding"))return;
+        if(!started){started=steadyMs();connections->busy(id);}
+        if(headEnd>MaxHeader)return;
+        common::http::RequestHead head;size_t length=0;
+#ifndef MUTANT_HTTP_SERVER_LOOSE
+        if(!common::http::parseRequestHead(buffer.substr(0,headEnd),head)||common::http::bodyLength(head.headers,MaxBody,length)!=common::http::Length::Ok)return;
+#else
+        {std::istringstream h(buffer.substr(0,headEnd));h>>head.method>>head.target;std::string row;std::getline(h,row);
+         while(std::getline(h,row)){if(!row.empty()&&row.back()=='\r')row.pop_back();auto colon=row.find(':');if(colon==std::string::npos)continue;
+             std::string name=row.substr(0,colon),value=row.substr(colon+1);for(auto& c:name)c=char(std::tolower(static_cast<unsigned char>(c)));
+             while(!value.empty()&&value.front()==' ')value.erase(0,1);head.headers[name]=value;
+             if(name=="content-length"){try{length=std::stoul(value);}catch(const std::exception&){return;}}}
+         if(head.method.empty()||head.target.empty()||length>MaxBody||head.headers.count("transfer-encoding"))return;}
+#endif
         buffer.erase(0,headEnd+4);
+        bool close=false;
+        if(auto c=head.headers.find("connection");c!=head.headers.end()){std::string v=c->second;for(auto& ch:v)ch=char(std::tolower(static_cast<unsigned char>(ch)));close=v=="close";}
+        // Over its rate (or blocked meanwhile): 429 and the connection ends, before its body is read; nothing is handled.
+        if(gate&&!gate->request(ip,steadyMs())){sendAll(s,common::http::responseText(429,"application/json","","{}",true));return;}
         while(buffer.size()<length){auto n=recv(s,chunk,sizeof chunk,0);if(n<=0)return;buffer.append(chunk,size_t(n));
             if(steadyMs()-started>uint64_t(requestSeconds)*1000)return;}
+        world::Request r;r.method=std::move(head.method);r.target=std::move(head.target);r.headers=std::move(head.headers);
         r.body=buffer.substr(0,length);buffer.erase(0,length);
         r.source={ip,limitLoopback,nowSeconds()};r.receivedMs=steadyMs();
-        // Over its rate (or blocked meanwhile): 429 and the connection ends; nothing is handled.
-        if(gate&&!gate->request(ip,steadyMs())){sendAll(s,"HTTP/1.1 429 Too Many Requests\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}");return;}
         world::Reply reply;
         // A linked server asking is not a game asking: two servers that ask each other would never be idle.
-        const bool directoryAnswer=directoryPublisher&&r.target.find("/coop/directory?")!=std::string::npos;
+        const bool directoryAnswer=directoryPublisher&&r.target.find(std::string(api::Directory)+"?")!=std::string::npos;
         if(r.target.find("/link/")==std::string::npos&&!directoryAnswer)lastRequest=nowSeconds();
         try{
             if(directoryAnswer){auto answer=directoryPublisher->answer({r.method,r.target,r.body,r.headers});reply.status=answer.status;reply.body=answer.body;reply.contentType=answer.type;}
@@ -161,61 +171,27 @@ void serve(sock_t s,uint32_t ip,bool limitLoopback,world::Front& front,world::Wo
             auto target=r.target;if(auto code=target.find("code=");code!=std::string::npos)target.resize(code+5);
             if(auto t=target.find("/t/");t!=std::string::npos){auto end=target.find('/',t+3);target.replace(t+3,(end==std::string::npos?target.size():end)-t-3,"<ticket>");}
             // The answers that hand out a ticket or a token (a mod's notice token travels in a header, which is not written).
-            bool pass=false;for(const char* call:{"/coop/ticket","/coop/relay-token","/coop/notice-token","/coop/dashboard-token","/coop/job-token"})pass=pass||target.find(call)!=std::string::npos;
+            bool pass=false;for(const char* call:{api::Ticket,api::RelayToken,api::NoticeToken,api::DashboardToken,api::JobToken})pass=pass||target.find(call)!=std::string::npos;
             std::lock_guard<std::mutex> g(outLock);std::ofstream f(tracePath,std::ios::app);
             f<<nowSeconds()<<' '<<r.method<<' '<<target<<' '<<r.body.substr(0,4000)<<" -> "<<reply.status<<' '<<(pass?std::string("<pass>"):reply.body.substr(0,600))<<'\n';}
-        std::string out="HTTP/1.1 "+std::to_string(reply.status)+" "+reason(reply.status)+"\r\nContent-Type: "+reply.contentType+"\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'none'\r\nContent-Length: "+std::to_string(reply.body.size())+"\r\n"+(close?"Connection: close\r\n":"")+"\r\n"+reply.body;
-        if(!sendAll(s,out)||close)return;}
+        if(!sendAll(s,common::http::responseText(reply.status,reply.contentType,SecurityHeaders,reply.body,close))||close)return;}
 }
-void setTimeouts(sock_t s,int seconds){
-#ifdef _WIN32
-    DWORD t=DWORD(seconds)*1000;setsockopt(s,SOL_SOCKET,SO_RCVTIMEO,reinterpret_cast<const char*>(&t),sizeof t);setsockopt(s,SOL_SOCKET,SO_SNDTIMEO,reinterpret_cast<const char*>(&t),sizeof t);
-#else
-    timeval t{seconds,0};setsockopt(s,SOL_SOCKET,SO_RCVTIMEO,&t,sizeof t);setsockopt(s,SOL_SOCKET,SO_SNDTIMEO,&t,sizeof t);
-#endif
-}
-// One request to a linked server's /link/pull, on a connection of its own. Only a 200 with exactly the body its
-// Content-Length names, within the size a request body may have here, is an answer.
-bool linkPost(const world::LinkEndpoint& e,const std::string& key,const std::string& body,std::string& out,const std::string& path="/link/pull"){
-    sockaddr_in a{};a.sin_family=AF_INET;a.sin_port=htons(uint16_t(e.port));
-    if(inet_pton(AF_INET,e.host.c_str(),&a.sin_addr)!=1)return false;
-    sock_t s=socket(AF_INET,SOCK_STREAM,0);
-#ifdef _WIN32
-    if(s==INVALID_SOCKET)return false;
-#else
-    if(s<0)return false;
-#endif
-    setTimeouts(s,10);
-    std::string in;
-    if(connect(s,reinterpret_cast<sockaddr*>(&a),sizeof a)==0&&
-       sendAll(s,"POST "+(e.prefix.empty()?std::string():"/"+e.prefix)+path+" HTTP/1.1\r\nHost: "+e.host+":"+std::to_string(e.port)+"\r\nAuthorization: Link "+key+
-                 "\r\nContent-Type: application/json\r\nContent-Length: "+std::to_string(body.size())+"\r\nConnection: close\r\n\r\n"+body)){
-        char chunk[8192];
-        while(in.size()<=MaxHeader+MaxBody){auto n=recv(s,chunk,sizeof chunk,0);if(n<=0)break;in.append(chunk,size_t(n));}}
-    closeSocket(s);
-    size_t headEnd=in.find("\r\n\r\n");
-    if(headEnd==std::string::npos||headEnd>MaxHeader||in.compare(0,13,"HTTP/1.1 200 ")!=0)return false;
-    std::istringstream head(in.substr(0,headEnd));std::string row;size_t length=0;bool have=false;
-    std::getline(head,row);
-    while(std::getline(head,row)){
-        if(!row.empty()&&row.back()=='\r')row.pop_back();
-        auto colon=row.find(':');if(colon==std::string::npos)continue;
-        std::string name=row.substr(0,colon),value=row.substr(colon+1);
-        for(auto& c:name)c=char(std::tolower(static_cast<unsigned char>(c)));
-        while(!value.empty()&&value.front()==' ')value.erase(0,1);
-        if(name=="content-length"){
-            if(have||value.empty()||value.size()>9)return false;
-            for(char c:value)if(c<'0'||c>'9')return false;
-            length=std::stoul(value);have=true;}}
-    if(!have||length>MaxBody||in.size()-headEnd-4!=length)return false;
-    out=in.substr(headEnd+4);return true;
+// One request to a linked server's /link/pull, on a connection of its own (common/http_client.h). Only a 200 with
+// exactly the body its Content-Length names, within the size a request body may have here, is an answer.
+bool linkPost(const world::LinkEndpoint& e,const std::string& key,const std::string& body,std::string& out,const char* path=api::LinkPull){
+    in_addr a{};if(inet_pton(AF_INET,e.host.c_str(),&a)!=1)return false;
+    common::http::ClientLimits limits;limits.connectMs=10000;limits.totalMs=30000;limits.maxBody=MaxBody;   // was 10 s for each wait, none in all
+    common::http::Response r;
+    if(!common::http::exchange(ntohl(a.s_addr),unsigned(e.port),common::http::requestText("POST",(e.prefix.empty()?std::string():"/"+e.prefix)+path,
+            e.host+":"+std::to_string(e.port),{{"Authorization","Link "+key}},body),limits,r)||r.status!=200)return false;
+    out=std::move(r.body);return true;
 }
 // One linked server this one asks: a round every few seconds, a log line when the state of the link changes or
 // objects came, went or changed.
 void serveLink(world::World& w,world::LinkConfig c,world::LinkEndpoint e){
     using Result=world::Puller::Result;
     world::Puller puller(w,c,[e,key=c.key](const std::string& ask,std::string& answer){return linkPost(e,key,ask,answer);});
-    world::EventPuller events(w,c,[e,key=c.key](const std::string& ask,std::string& answer){return linkPost(e,key,ask,answer,"/link/events");});
+    world::EventPuller events(w,c,[e,key=c.key](const std::string& ask,std::string& answer){return linkPost(e,key,ask,answer,api::LinkEvents);});
     bool eventsFirst=true,eventsGood=false;std::string eventsWhy;
     bool first=true,wasGood=false;Result last=Result::Same;
     while(true){
@@ -335,25 +311,10 @@ int startPolicy(world::World& w,const std::string& preset,const std::vector<std:
 }
 // One request to the server on this PC (127.0.0.1 only): the status, or 0 when there was no answer.
 int localRequest(int port,const std::string& method,const std::string& target,const std::vector<std::pair<std::string,std::string>>& headers,const std::string& body,std::string& out){
-    sockaddr_in a{};a.sin_family=AF_INET;a.sin_port=htons(uint16_t(port));a.sin_addr.s_addr=htonl(0x7f000001);
-    sock_t s=socket(AF_INET,SOCK_STREAM,0);
-#ifdef _WIN32
-    if(s==INVALID_SOCKET)return 0;
-#else
-    if(s<0)return 0;
-#endif
-    setTimeouts(s,10);
-    std::string request=method+" "+target+" HTTP/1.1\r\nHost: 127.0.0.1:"+std::to_string(port)+"\r\n";
-    for(auto& h:headers)request+=h.first+": "+h.second+"\r\n";
-    request+="Content-Type: application/json\r\nContent-Length: "+std::to_string(body.size())+"\r\nConnection: close\r\n\r\n"+body;
-    std::string in;
-    if(connect(s,reinterpret_cast<sockaddr*>(&a),sizeof a)==0&&sendAll(s,request)){
-        char chunk[8192];
-        while(in.size()<=MaxHeader+MaxBody){auto n=recv(s,chunk,sizeof chunk,0);if(n<=0)break;in.append(chunk,size_t(n));}}
-    closeSocket(s);
-    size_t headEnd=in.find("\r\n\r\n");
-    if(headEnd==std::string::npos||in.compare(0,9,"HTTP/1.1 ")!=0)return 0;
-    out=in.substr(headEnd+4);return std::atoi(in.c_str()+9);
+    common::http::ClientLimits limits;limits.connectMs=10000;limits.totalMs=30000;limits.maxBody=MaxBody;
+    common::http::Response r;
+    if(!common::http::exchange(0x7f000001,unsigned(port),common::http::requestText(method,target,"127.0.0.1:"+std::to_string(port),headers,body),limits,r))return 0;
+    out=std::move(r.body);return r.status;
 }
 // A key file: the secret half (the seed) in 64 hex digits, alone on its line. Never printed.
 bool readKey(const std::string& path,world::identity::Keys& keys){
@@ -390,7 +351,7 @@ int keyCommand(int argc,char** argv){
     if(command=="pubkey"){std::cout<<id::hex(k.pub)<<"\n";return 0;}
     if(port<1||port>65535||rest.size()<2||rest.size()>3||(rest[0]!="GET"&&rest[0]!="POST")){std::cerr<<"usage: openstrand-server call --key FILE --port N [--prefix SECRET] GET|POST CALL [BODY]\n";return 2;}
     for(char c:prefix)if(!std::isalnum(static_cast<unsigned char>(c))&&c!='-'&&c!='_'){std::cerr<<"--prefix: letters, digits, - and _ only\n";return 2;}
-    const std::string base=prefix.empty()?"/coop/":"/"+prefix+"/coop/",target=base+rest[1],body=rest.size()>2?rest[2]:"";
+    const std::string base=prefix.empty()?api::Coop:"/"+prefix+api::Coop,target=base+rest[1],body=rest.size()>2?rest[2]:"";
 #ifdef _WIN32
     WSADATA wsa;if(WSAStartup(MAKEWORD(2,2),&wsa)!=0){std::cerr<<"winsock unavailable\n";return 1;}
 #endif
@@ -573,6 +534,7 @@ int main(int argc,char** argv){
         else if(a=="--ip-strikes")gateConfig.strikes=int(std::min(std::max(std::atol(next().c_str()),0L),1000000L));
         else if(a=="--ip-block")gateConfig.blockMs=uint64_t(std::min(std::max(std::atol(next().c_str()),1L),604800L))*1000;
         else if(a=="--request-seconds")requestSeconds=int(std::min(std::max(std::atol(next().c_str()),1L),300L));
+        else if(a=="--idle-seconds")idleSeconds=int(std::min(std::max(std::atol(next().c_str()),1L),3600L));
         else if(a=="--limit-loopback")gateConfig.loopback=true;else if(a=="--no-ip-limits")limits=false;
         else if(a=="--owner"){owner=world::identity::AccountPrefix+next();if(!world::identity::accountIsKey(owner)){std::cerr<<"--owner: the owner's public key, 64 hex digits\n";return 2;}}
         else if(a=="--default-name"){defaultName=next();if(!world::serverNameText(defaultName))defaultName.clear();}
@@ -581,7 +543,7 @@ int main(int argc,char** argv){
                         "                  [--policy friends|solo|public] [--policy-set KEY=VALUE]...\n"
                         "                  [--directory-url http://IPv4:PORT --directory-key FILE --directory-address IPv4 --directory-region TEXT --directory-version VERSION\n"
                         "                   [--region-group SECRET [--region-links N] [--region-every SECONDS]]]\n"
-                        "                  [--max-connections N] [--ip-connections N] [--ip-rate N] [--ip-burst N] [--ip-strikes N] [--ip-block SECONDS] [--request-seconds N] [--limit-loopback | --no-ip-limits]\n"
+                        "                  [--max-connections N] [--ip-connections N] [--ip-rate N] [--ip-burst N] [--ip-strikes N] [--ip-block SECONDS] [--request-seconds N] [--idle-seconds N] [--limit-loopback | --no-ip-limits]\n"
                         "                  [--relay-port N [--relay-key TEXT] [--relay-enter METRES] [--relay-leave METRES] [--relay-timeout SECONDS] [--relay-players N]]\n"
                         "                   [--broadcast-full METRES] [--broadcast-interval MS] [--broadcast-animation METRES] [--broadcast-budget BYTES]\n"
                         "                   [--broadcast-flush MS] [--broadcast-rate N] [--broadcast-build GAME:HEX] [--broadcast-near N]\n"
@@ -668,7 +630,7 @@ int main(int argc,char** argv){
     world::Front front(w,prefix,links);
     try{if(!dataPath.empty())front.storySaves.open(dataPath);}catch(const std::exception&){/* An unavailable checkpoint store does not stop other server features. */}
     front.dashboardHealth=[] {std::lock_guard<std::mutex> g(dashboardLock);auto h=json::Value::object();
-        h.set("connections",connections.load());h.set("relay",dashboardRelay);return h;};
+        h.set("connections",connections?int64_t(connections->count()):int64_t(0));h.set("relay",dashboardRelay);return h;};
     front.jobs=[&w](const world::Request& r,const std::string& call,const std::string& q,const std::string& signer,int64_t){
         auto header=[&](const char* name){auto i=r.headers.find(name);return i==r.headers.end()?std::string():i->second;};
         auto token=header("x-coop-job-token");if(token.empty())token=header("x-coop-token");
@@ -687,7 +649,7 @@ int main(int argc,char** argv){
         if(relayPort<1||relayPort>65535){std::cerr<<"--relay-port 1..65535\n";return 2;}
         relayConfig.token=haveRelayKey?relayKey:prefix;
         if(relayConfig.token.empty()&&(ntohl(address.sin_addr.s_addr)>>24)!=127){std::cerr<<"the relay needs --relay-key (or --prefix) when it listens beyond loopback\n";return 2;}
-        relayConfig.seed=std::random_device{}();relayConfig.serverId=w.serverId();
+        relayConfig.seed=common::random32();relayConfig.serverId=w.serverId();
         // Who may say HELLO for a player id: the group's key, or under identity keys a relay token of that player.
         relayConfig.admit=[&w,key=relayConfig.token](uint64_t id,const std::string& token){return w.relayAdmit(id,token,key,nowSeconds());};
         relayConfig.evicted=[&w]{return world::relayEvictions(w);};   // the owner's kick and ban (README, "Kick and ban")
@@ -797,23 +759,32 @@ int main(int argc,char** argv){
     line(policyText(w.policy(),false)+policyNote);
     if(!w.owner().empty())line("owner key "+w.owner().substr(8,16)+"... (signed calls of this key are the owner's)");
     if(!w.name().empty())line("server name "+w.name()+" (the home of its builders on linked servers)");
-    line("limits: "+std::to_string(maxConnections)+" connections"+(gate?", per address "+std::to_string(gateConfig.connections)+" at once, "+std::to_string(int(gateConfig.rate))+" requests a second (burst "
+    line("limits: "+std::to_string(maxConnections)+" connections (idle "+std::to_string(idleSeconds)+" s; when full the one idle longest gives its place)"+(gate?", per address "+std::to_string(gateConfig.connections)+" at once, "+std::to_string(int(gateConfig.rate))+" requests a second (burst "
          +std::to_string(int(gateConfig.burst))+"), blocked "+std::to_string(gateConfig.blockMs/1000)+" s after "+std::to_string(gateConfig.strikes)+" unknown paths in a minute"+(gateConfig.loopback?", loopback too":", loopback exempt"):std::string(", none per address")));
+    connections=std::make_unique<world::Connections>(size_t(maxConnections));
     while(true){
         sockaddr_in from{};socklen_t fromSize=sizeof from;
         sock_t s=accept(listener,reinterpret_cast<sockaddr*>(&from),&fromSize);
 #ifdef _WIN32
         if(s==INVALID_SOCKET)continue;
-        DWORD timeout=IdleSeconds*1000;setsockopt(s,SOL_SOCKET,SO_RCVTIMEO,reinterpret_cast<const char*>(&timeout),sizeof timeout);
+        DWORD timeout=DWORD(idleSeconds)*1000;setsockopt(s,SOL_SOCKET,SO_RCVTIMEO,reinterpret_cast<const char*>(&timeout),sizeof timeout);
 #else
         if(s<0)continue;
-        timeval timeout{IdleSeconds,0};setsockopt(s,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof timeout);
+        timeval timeout{idleSeconds,0};setsockopt(s,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof timeout);
 #endif
         setsockopt(s,IPPROTO_TCP,TCP_NODELAY,reinterpret_cast<const char*>(&yes),sizeof yes);
-        if(connections.load()>=maxConnections){closeSocket(s);continue;}
         const uint32_t ip=from.sin_family==AF_INET?ntohl(from.sin_addr.s_addr):0;
-        // Limits per address: one address cannot hold every connection, nor come back while it is blocked.
+        // Limits per address first: one address cannot hold every connection, nor come back while it is blocked, nor
+        // take others' idle places beyond its own share.
         if(gate&&gate->open(ip,steadyMs())!=world::Gate::Open::Ok){closeSocket(s);continue;}
-        ++connections;
-        std::thread([s,ip,limitLoopback=gateConfig.loopback,&front,&w]{serve(s,ip,limitLoopback,front,w);closeSocket(s);if(gate)gate->close(ip);--connections;}).detach();}
+        // Then a place in all: when they are taken, the connection idle longest ends and gives its place.
+        const auto id=connections->open(int64_t(s),steadyMs(),[](int64_t other){
+#ifdef _WIN32
+            shutdown(sock_t(other),SD_BOTH);
+#else
+            shutdown(sock_t(other),SHUT_RDWR);
+#endif
+        });
+        if(!id){closeSocket(s);if(gate)gate->close(ip);continue;}
+        std::thread([s,id,ip,limitLoopback=gateConfig.loopback,&front,&w]{serve(s,id,ip,limitLoopback,front,w);connections->close(id);closeSocket(s);if(gate)gate->close(ip);}).detach();}
 }

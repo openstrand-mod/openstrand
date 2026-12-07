@@ -1,10 +1,13 @@
 """Limits per address over real sockets (README, "Limits per address"): the built server with small limits applied to
 loopback. Connections at once per address, the request rate (429), a block after too many unknown paths and its end,
 a request that drips its bytes is cut off, and the admin's signed call (keygen, call) with kick and ban through it.
-Then the drip mutant (MUTANT_GATE_DRIP) must fail its check.
+Then the strict request framing (common/http.h): a second Content-Length, a length that is not digits and a header line
+without a colon end the connection unanswered; and with every --max-connections place held by idle connections, a new
+connection takes the place of the one idle longest. The drip, loose-framing and no-eviction mutants
+(MUTANT_GATE_DRIP, MUTANT_HTTP_SERVER_LOOSE, MUTANT_CONN_EVICT) must fail their checks.
 
 usage: test_limits.py build/openstrand-server"""
-import json, os, socket, subprocess, sys, tempfile, time
+import json, os, socket, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -69,6 +72,48 @@ def drip_cut(port):
         time.sleep(0.2)
         if time.time() - began > 6: break
     s.close(); return False
+
+
+def refused(port, head):
+    """True when the server ends a request with this head unanswered."""
+    try:
+        with connect(port) as s:
+            s.sendall(head); s.settimeout(3)
+            return s.recv(100) == b''
+    except OSError:
+        return True
+
+
+def framing_strict(port):
+    """A second Content-Length, a length that is not digits, a header line without a colon: each refused."""
+    good = refused(port, b'GET /k3y/coop/policy HTTP/1.1\r\nHost: x\r\n\r\n')
+    return (not good and refused(port, b'POST /k3y/coop/policy HTTP/1.1\r\nContent-Length: 2\r\nContent-Length: 0\r\n\r\n{}')
+            and refused(port, b'POST /k3y/coop/policy HTTP/1.1\r\nContent-Length: +2\r\n\r\n{}')
+            and refused(port, b'GET /k3y/coop/policy HTTP/1.1\r\nHost x\r\n\r\n'))
+
+
+def idle_gives_place(port):
+    """Three places (--max-connections 3), all held by connections that sent nothing: a fourth is served, and the one
+    idle longest has been closed."""
+    held = [connect(port) for _ in range(3)]
+    time.sleep(0.3)
+    code = served(port)
+    held[0].settimeout(2)
+    try: first_closed = held[0].recv(1) == b''
+    except OSError: first_closed = True
+    for h in held: h.close()
+    return code == 200 and first_closed
+
+
+def mutant(macro, d):
+    """The server built with -DMUTANT_<macro> (the objects of the normal build reused where the macro is not seen)."""
+    exe = os.path.join(d, 'openstrand-server-' + macro.lower())
+    mono = [str(ROOT / '../vendor/monocypher' / f) for f in ('monocypher.c', 'monocypher-ed25519.c')]
+    cache = [sys.executable, '-B', str(ROOT / '../tools/objcache.py')] if os.name == 'posix' else []
+    subprocess.run([*cache, 'g++', '-std=c++17', '-O1', '-pthread', '-DMUTANT_' + macro,
+                    *[str(ROOT / f) for f in ('../directory/protocol.cpp', '../directory/http.cpp', 'main.cpp', 'persist.cpp', 'front.cpp', 'travel.cpp', 'dashboard.cpp','api.cpp', 'link_events.cpp', 'link.cpp', 'world.cpp', 'stats.cpp', 'collections.cpp', 'collection.cpp', 'relay.cpp','voice.cpp',
+                                              'identity.cpp', 'signatures.cpp', 'challenges.cpp', 'jobs.cpp', 'job_document.cpp', '../mod/jobs.cpp', '../mod/route.cpp')], *mono, '-o', exe], check=True)
+    return exe
 
 
 def main():
@@ -136,22 +181,34 @@ def main():
             time.sleep(3.5)
             check(served(port) == 200, 'the block ends')
             check(drip_cut(port), 'a request that drips its bytes is cut off')
+            check(framing_strict(port), 'a second Content-Length, a length not in digits, a line without a colon: refused')
             log = ''
         finally:
             server.kill(); log = server.communicate()[0]
         check('blocked: too many requests for paths' in log, 'the block is logged')
-        # The mutant: without the request deadline the drip is not cut off.
-        mutant = os.path.join(d, 'openstrand-server-drip')
-        mono = [str(ROOT / '../vendor/monocypher' / f) for f in ('monocypher.c', 'monocypher-ed25519.c')]
-        subprocess.run(['g++', '-std=c++17', '-O1', '-pthread', '-DMUTANT_GATE_DRIP',
-                        *[str(ROOT / f) for f in ('../directory/protocol.cpp', '../directory/http.cpp', 'main.cpp', 'persist.cpp', 'front.cpp', 'travel.cpp', 'dashboard.cpp','api.cpp', 'link_events.cpp', 'link.cpp', 'world.cpp', 'stats.cpp', 'collections.cpp', 'collection.cpp', 'relay.cpp','voice.cpp',
-                                                  'identity.cpp', 'signatures.cpp', 'challenges.cpp', 'jobs.cpp', 'job_document.cpp', '../mod/jobs.cpp', '../mod/route.cpp')], *mono, '-o', mutant], check=True)
-        server = start(mutant, port, os.path.join(d, 'world2.json'))
+        # Every place held by idle connections: the one idle longest gives its place (review X5).
+        server = start(exe, port, os.path.join(d, 'world3.json'), ['--max-connections', '3', '--ip-connections', '0'])
         try:
-            survived = drip_cut(port)
+            time.sleep(1)
+            check(idle_gives_place(port), 'with every place held idle, a new connection is served in the place of the one idle longest')
         finally:
             server.kill(); server.wait()
-        check(not survived, 'KILLED MUTANT_GATE_DRIP')
+        # The mutants, built side by side: without the request deadline the drip is not cut off; with the old loose
+        # framing a second Content-Length is taken; without eviction idle connections lock the next one out.
+        built = {}
+        def build(macro): built[macro] = mutant(macro, d)
+        threads = [threading.Thread(target=build, args=(m,)) for m in ('GATE_DRIP', 'HTTP_SERVER_LOOSE', 'CONN_EVICT')]
+        for t in threads: t.start()
+        for t in threads: t.join()
+        for macro, probe, extra in (('GATE_DRIP', drip_cut, []), ('HTTP_SERVER_LOOSE', framing_strict, []),
+                                    ('CONN_EVICT', idle_gives_place, ['--max-connections', '3', '--ip-connections', '0'])):
+            server = start(built[macro], port, os.path.join(d, 'world-' + macro + '.json'), extra)
+            try:
+                time.sleep(1)
+                survived = probe(port)
+            finally:
+                server.kill(); server.wait()
+            check(not survived, 'KILLED MUTANT_' + macro)
     if failures: print(f'{len(failures)} limits checks failed'); sys.exit(1)
     print('limits over sockets: ok')
 

@@ -54,7 +54,7 @@ families=[('link_events_test.cpp',['front.cpp','api.cpp','link.cpp','world.cpp',
           ('together_test.cpp',['front.cpp','dashboard.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],
            ['TOGETHER_FAR','TOGETHER_TWICE','TOGETHER_RULE','TOGETHER_TOKEN','TOGETHER_SELF','TOGETHER_AWAY','TOGETHER_OTHERS','TOGETHER_FOREVER','TOGETHER_SAVE_LOST','TOGETHER_UNLIMITED']),
           ('identity_test.cpp',['identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],
-           ['SIGN_NO_VERIFY','SIGN_REPLAY','SIGN_WINDOW','SIGN_BODY','SIGN_TARGET','SIGN_SERVER','SIGN_NONCE_CAP']),
+           ['SIGN_NO_VERIFY','SIGN_REPLAY','SIGN_WINDOW','SIGN_BODY','SIGN_TARGET','SIGN_SERVER','SIGN_NONCE_CAP','SIGN_STRANGERS']),
           ('keys_test.cpp',['front.cpp','dashboard.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','relay.cpp','../core/broadcast_client.cpp','../core/core.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],
            ['IDENTITY_NAME_SIGN_IN','IDENTITY_KEY_NAME','IDENTITY_OLD_SESSION','TICKET_EXPIRY','TICKET_REUSE','TICKET_REPLACE','RELAY_TOKEN_ID',
             'RELAY_TOKEN_GROUP_KEY','RELAY_TOKEN_EXPIRY','RELAY_ADMIT','RELAY_EVICT','BAN_RELAY_KEEP','API_UNSIGNED','API_SIGNER_PLAYER','API_OWNER','API_FRIENDS_ANY','TICKET_NAME','TICKET_STEAM_NAME']),
@@ -65,7 +65,7 @@ families=[('link_events_test.cpp',['front.cpp','api.cpp','link.cpp','world.cpp',
           ('collections_test.cpp',['front.cpp','dashboard.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],
            ['COLLECTION_ID_UNTAGGED','COLLECTION_CREATOR_SELF','COLLECTION_UNSHARED_HIDDEN','COLLECTION_LOOKUP_NAME','COLLECTION_OWNER_LOST','COLLECTION_OTHERS','COLLECTION_IMPORT_ANYONE','COLLECTION_NO_TURN',
             'COLLECTION_CAP','COLLECTION_SPREAD','COLLECTION_SAVE_LOST','COLLECTION_SPOT_AXES']),
-          ('limits_test.cpp',[],['GATE_BLOCK','GATE_CONNECTIONS','GATE_RATE','GATE_STRIKES','GATE_UNBOUNDED']),
+          ('limits_test.cpp',[],['GATE_BLOCK','GATE_CONNECTIONS','GATE_RATE','GATE_STRIKES','GATE_UNBOUNDED','CONN_EVICT']),
           ('relay_test.cpp',['relay.cpp','../core/broadcast_client.cpp','../core/core.cpp'],['RELAY_NO_TOKEN','RELAY_REBIND','RELAY_NO_HYSTERESIS','RELAY_AREA','RELAY_NO_POSITION',
                                            'RELAY_NO_TIMEOUT','RELAY_NO_LEAVE','RELAY_NO_RATE','RELAY_PLAYER_CAP','RELAY_HELLO_STALE','RELAY_ROSTER_ONCE','RELAY_SPOT_NO_POSITION','RELAY_ONLINE_STALE']),
           ('broadcast_test.cpp',['relay.cpp','../core/broadcast_client.cpp','../core/core.cpp'],['RELAY_BCAST_BUILD','RELAY_BCAST_SPOOF','RELAY_BCAST_ORDER','RELAY_BCAST_STAMP',
@@ -87,7 +87,7 @@ families.append(('jobs_test.cpp',['jobs.cpp','job_document.cpp','../mod/jobs.cpp
  ['JOB_FIELDS','JOB_SIGNER','JOB_TOKEN_EXPIRY','JOB_TOKEN_PUBLISH','JOB_SCOPE','JOB_POLICY','JOB_PUBLISH_RATE','JOB_AUTHOR','JOB_LIMITS','JOB_VERSIONS','JOB_TIER','JOB_SAVES','JOB_FALLBACK','JOB_LIKES','JOB_UNLIKE','JOB_LIKE_TYPE','JOB_DIGEST','JOB_RUN_SCOPE','JOB_EVENT_RATE','JOB_EVENT_ORDER','JOB_RESULT_ONCE','JOB_VERIFY','JOB_CLOCK','JOB_RELAY','JOB_BEST','JOB_PUBLIC_BOARD','JOB_BOARD_OFF','JOB_RESTORE','JOB_FINISH_STAMP','JOB_TEAM_MIN','JOB_REFUSED_OPEN',
   'JOB_NAME','JOB_EVENTS_KEPT','JOB_REMOVED_STICKY','JOB_DOC_BYTES','JOB_PURGE','JOB_LIKES_MAX','JOB_START_RATE','JOB_START_BLOCKS','JOB_TRACK_KEPT','JOB_TRACK_CANONICAL',
   'JOB_EVENTS_REFUSED','JOB_CLAIM_FLOOR','JOB_RELAY_SPAN','JOB_CONVOY_CAP','JOB_BOARD_STRIP','JOB_BOARD_ROWS','JOB_REWARD_RATE','JOB_REWARD_ONCE','JOB_RESTORE_STRICT','JOB_HOSTILE_POLICY','JOB_HOSTILE_ALONE','JOB_SCORE_BOUNDS','JOB_HOSTILE_RULES','JOB_DASH_ANY','JOB_DASH_EXPIRED','JOB_DASH_OFF','JOB_DASH_POLICY']))
-families.append(('persist_test.cpp',['persist.cpp','world.cpp','collections.cpp','collection.cpp'],['PERSIST_SIZE','PERSIST_UNCHECKED','PERSIST_REMOVE_FIRST','SAVE_GENERATION','SAVER_NEVER','SAVER_STOP_UNSAVED']))
+families.append(('persist_test.cpp',['persist.cpp','world.cpp','collections.cpp','collection.cpp'],['FILE_SIZE','FILE_UNCHECKED','FILE_REMOVE_FIRST','SAVE_GENERATION','SAVER_NEVER','SAVER_STOP_UNSAVED']))
 families.append(('rate_limits_test.cpp',['front.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],
  ['PLAYER_RATE','PLAYER_ADDRESS','PLAYER_CREDENTIALS','PLAYER_EXPIRED','PLAYER_TRACKED','PLAYER_LOOPBACK','ACCOUNT_CAP','ACCOUNT_WINDOW','ACCOUNT_TRACKED','ACCOUNT_LOOPBACK']))
 families.append(('cutscenevote_test.cpp',['../mod/cutscenevote.cpp','../mod/groupevents.cpp','front.cpp','dashboard.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],

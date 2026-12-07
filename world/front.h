@@ -29,7 +29,8 @@ std::string steamIdOf(const std::string& ticketHex);
 class Front {
 public:
     // `links`: the servers that may ask this one for objects, each known by its key. None: /link/ does not exist.
-    Front(World& w,std::string prefix,std::vector<LinkConfig> links={}):world_(w),prefix_(std::move(prefix)),links_(std::move(links)){}
+    Front(World& w,std::string prefix,std::vector<LinkConfig> links={}):world_(w),prefix_(std::move(prefix)),links_(std::move(links)){
+        signatures_.known=[&w](const std::string& account){return w.knownAccount(account);};}
     Reply handle(const Request&,int64_t nowSeconds);
     // Route challenges (challenges.h): the /coop/ calls challengeCall() names go here, after the signature check, when
     // set (openstrand-server sets it; without it they are not found).

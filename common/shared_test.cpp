@@ -119,6 +119,9 @@ int main(){
         static_assert(common::fnv1a32c("a")==0xe40c292cu,"constexpr FNV-1a 32");
         uint64_t h=1469598103934665603ull;for(unsigned char c:std::string("player")){h^=c;h*=1099511628211ull;}
         CHECK(common::fnv1a64("player",common::Fnv64ShortBasis)==h);
+        uint64_t seeded=1469598103934665603ull^0x5199ull;for(unsigned char c:std::string("p1")){seeded^=c;seeded*=1099511628211ull;}
+        CHECK(common::fnv1a64Seeded("p1",0x5199)==seeded&&common::key52("p1",0x5199)==int64_t(seeded&((uint64_t(1)<<52)-1)));
+        CHECK(common::key52("x")==int64_t(common::fnv1a64("x",common::Fnv64ShortBasis)&((uint64_t(1)<<52)-1))&&common::key52("x")<(int64_t(1)<<52));
         CHECK(std::strlen(common::Digits62)==62&&common::Digits62[10]=='A'&&common::Digits62[36]=='a');
     }
     // UTF-8: what the strict decoder refuses, the text rule, and cuts on a character boundary.
@@ -154,6 +157,11 @@ int main(){
         CHECK(!common::replaceFile(path,std::string(101,'x'),why,100)&&why.find("101")!=std::string::npos&&read(path)=="second");
         CHECK(common::replaceFile(path,std::string(100,'x'),why,100)&&read(path)==std::string(100,'x'));
         CHECK(!common::replaceFile(folder/"no"/"such"/"world.json","x",why));
+        CHECK(common::replaceFileParts(path,{"head\n","one","two"},why,100)&&read(path)=="head\nonetwo");
+        common::fileFaults().writeAfter=7;   // the disk fills in the second part
+        CHECK(!common::replaceFileParts(path,{"head\n","one","two"},why,100)&&read(path)=="head\nonetwo");
+        common::fileFaults().writeAfter=SIZE_MAX;
+        CHECK(!common::replaceFileParts(path,{std::string(60,'a'),std::string(41,'b')},why,100)&&read(path)=="head\nonetwo");
         bool threw=false;try{common::replaceFileOrThrow(folder/"no"/"such","x");}catch(const std::exception&){threw=true;}CHECK(threw);
         std::filesystem::remove_all(folder);
     }

@@ -11,9 +11,8 @@
 #include <string>
 #include <vector>
 namespace world::persist {
-// Replaces `path` with `text`: written to `path`.tmp, flushed to the disk, then renamed over `path` (and the folder
-// flushed, where the system allows). False with `why`, and `path` as it was, when the text is over `maxBytes` or any
-// step fails.
+// Replaces `path` with `text` (common/fileio.h: written to `path`.tmp, flushed to the disk, then moved over `path`).
+// False with `why`, and `path` as it was, when the text is over `maxBytes` or any step fails.
 bool replaceFile(const std::string& path,const std::string& text,size_t maxBytes,std::string& why);
 // One more part of the world file beside the world (challenges, jobs): whether it has unsaved changes, its snapshot
 // with the change count it holds (a null value: not written), and the mark that the file holds it up to that count.
@@ -41,8 +40,8 @@ private:
     std::function<void()> save_;unsigned delayMs_;
     std::mutex lock_,stopLock_;std::condition_variable wake_;bool stopping_=false,stopped_=false;std::thread thread_;
 };
-// Test-only faults: a write that fails after this many bytes (a full disk), a rename that fails,
-// and a call between the snapshot and the write (a change made meanwhile).
-struct Faults {size_t writeAfter=SIZE_MAX;bool rename=false;std::function<void()> duringSave;};
+// Test-only fault: a call between the snapshot and the write (a change made meanwhile). A full disk and a failed move
+// are common::fileFaults().
+struct Faults {std::function<void()> duringSave;};
 extern Faults testFaults;
 }

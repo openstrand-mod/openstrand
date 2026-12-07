@@ -23,6 +23,11 @@ inline uint32_t fnv1a32Bytes(const void* data,size_t n,uint32_t h=Fnv32Basis){
     for(size_t i=0;i<n;++i){h^=p[i];h*=Fnv32Prime;}
     return h;}
 inline uint32_t fnv1a32(const std::string& s,uint32_t h=Fnv32Basis){return fnv1a32Bytes(s.data(),s.size(),h);}
+// The short-basis hash with a seed mixed into the basis: object, road and mission ids, supply parties.
+inline uint64_t fnv1a64Seeded(const std::string& s,uint64_t seed){return fnv1a64(s,Fnv64ShortBasis^seed);}
+// A 52-bit key (exact in a JSON number read as a double) of a text: the level key of an object id the server and the
+// mod both make (seed 0), a player's supply party (seed 0x5199, plus one).
+inline int64_t key52(const std::string& s,uint64_t seed=0){return int64_t(fnv1a64Seeded(s,seed)&((uint64_t(1)<<52)-1));}
 // A compile-time 32-bit FNV-1a of a C string (switch labels, table keys).
 constexpr uint32_t fnv1a32c(const char* s,uint32_t h=Fnv32Basis){return *s?fnv1a32c(s+1,(h^uint8_t(*s))*Fnv32Prime):h;}
 // The 62 digits of the game's object ids and ours: 0-9, A-Z, a-z.
