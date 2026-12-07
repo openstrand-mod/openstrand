@@ -201,6 +201,8 @@ static_assert(sizeof(SleepMessage)==0x18);
 // Whale notifies (DSCatcherWhaleComponent's MsgDsNotify 0x2a31050): EnableAutoSinking, SetRising, SetFlyMode; their
 // argument at +0x18.
 constexpr uint32_t EnableAutoSinking=0x7dadb3f3,SetRising=0x75a4d8e3,SetFlyMode=0x4838d007;
+// The whale component's own bytes for them (read back for the trap report): dive flag and fly mode.
+constexpr uint64_t WhaleDiveFlag=0x154,WhaleFlyMode=0x157;
 // The entity's one component of exactly that reflected type (0: none or more than one, why set).
 uint64_t componentOf(const discovery::Sampler&,uint64_t entity,uint64_t type,std::string& why);
 // A parameter's size when it is a DSCatcherParameterBaseResource (or of a class with it as a direct base); 0 with why.
