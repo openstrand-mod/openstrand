@@ -789,7 +789,7 @@ MULEs, Demens) defaults to `sync=authority`; `sync=owner` keeps the owner's plac
   `shared_life` (`traplife`).
 - **Lab:** `authority [tag K]` prints a line per member: `AUTHORITY tag:K group G KIND member M key 0x.. player P epoch
   E mine yes|no handovers N claims N pin P|- heard_ms N puppet yes|no asleep yes|no steps N snaps N sleeps N wakes N`,
-  `threat_pP T` per Sam with a score, `cond` and `life` of the copy, then `AUTHORITY N member(s), this game player P,
+  `threat_pP T` per Sam with a score, `cond`, `life` and `stamina` of the copy (now/full), then `AUTHORITY N member(s), this game player P,
   poses ignored N, able yes|no`. `authority give tag K [member M] PLAYER|me|auto` pins the authority (run it in every
   game; `auto` unpins). `authority able yes|no|auto` overrides whether this game's Sam can be fought (the other games
   hear it). `enemyhit tag K member M LIFE STAMINA KIND [up|knocked|fainted|asleep|dead] STAMP` simulates this game's
@@ -800,7 +800,7 @@ MULEs, Demens) defaults to `sync=authority`; `sync=owner` keeps the owner's plac
 - **Tests:** `make -C mod authority-test` (three games: hand-over after the hold, every game agrees, hysteresis, a
   moment nearer, two claims at once, a silent authority, nobody near, the lab pin, the epoch in the key, puppet steps,
   threat, able, the lab verbs; 22 mutants); `enemyhit-test` (the container and its able section, resend, once-only
-  application, threat-only hits, hit detection, the plan for a hit, conditions, the lab verb; 34 mutants); `muleengage-test` (the state from the fields, the notice byte by byte, the sight rule, terrain, the keep-alive, the pinned calls on fake memory, the lab verbs; 24 mutants); `trapsteer-test` (a member's poses from its own authority; mutant `TRAPSTEER_MEMBER_IGNORED`).
+  application, threat-only hits, hit detection, the plan for a hit, the pools carried at a hand-over, conditions, the lab verb; 34 mutants); `muleengage-test` (the state from the fields, the notice byte by byte, the sight rule, terrain, the keep-alive, the pinned calls on fake memory, the lab verbs; 24 mutants); `trapsteer-test` (a member's poses from its own authority; mutant `TRAPSTEER_MEMBER_IGNORED`).
 
 ### Titan and whale traps
 
