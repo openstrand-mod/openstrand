@@ -14,3 +14,7 @@ MOD_MUTANT_OTHERS_EVENT_BODIES
 MOD_MUTANT_OTHERS_EVENT_GEAR
 MUTANT_ENEMYANIM_NO_WRITE
 MUTANT_ENEMYHIT_CLAIM_FALLEN
+
+# The game's own MULE defeat (enemies.cpp nativeDefeat, Windows only, a call into the game): no game-free test reaches it.
+# It counted as run only because a removed test (test_mules_group.py) happened to have the words "enemy" and "nobody".
+MUTANT_ENEMY_NOBODY
