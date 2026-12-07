@@ -96,6 +96,11 @@ static void badEntries(){
     for(auto& x:all)if(x.address!=actorAt(gazers,0))CHECK(x.uuid==(std::array<uint8_t,16>{}));
     const auto cs=enemies::readCamps(c);CHECK(cs.size()==1&&cs[0].phase==5);
     CHECK(c.decodes()==3);
+    // By id as the game finds it: the gazer class's index 8 with pool index 0, though the unit is 4th in the list (the
+    // spawners' actorOf took the index as the list position); a dead or null slot, or an id the actor does not hold, is 0.
+    CHECK(c.actorById(8u<<13)==actorAt(gazers,0)&&c.actorById((8u<<13)|1u)==actorAt(gazers,1));
+    CHECK(c.actorById((1u<<13)|8u)==actorAt(mules,0)&&!c.actorById((1u<<13)|9u)&&!c.actorById((1u<<13)|10u));
+    CHECK(!c.actorById((2u<<13)|8u)&&!c.actorById(game::GameActor::NoActor)&&c.actorById((2u<<13)|0u)==actorAt(camps,0));
     // The census's forms and the sampler's forms agree.
     CHECK(enemies::readMules(s,Base).size()==1&&bts::readGazers(s,Base).size()==1&&groupscan::readGazers(s,Base).size()==1&&enemies::readCamps(s,Base).size()==1);
 }

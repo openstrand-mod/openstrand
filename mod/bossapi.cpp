@@ -1,6 +1,7 @@
 #include "bossapi.h"
 #include "spawners.h"
 #include "multiboss.h"
+#include "census.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -472,10 +473,10 @@ template<class T> bool rdv(const discovery::Sampler& s,uint64_t at,T& v){return 
 std::string hexs(uint64_t v){std::ostringstream o;o<<"0x"<<std::hex<<v;return o.str();}
 }
 uint64_t catcherActor(const discovery::Sampler& s,uint32_t id,uint8_t type){
-    namespace mb=multiboss;uint64_t M=0,units=0;int32_t un=0;
-    if(!rdv(s,s.base+mb::ActorSlot,M)||!M||!rdv(s,M+mb::Units,un)||un<=0||un>int32_t(mb::MaxUnits)||!rdv(s,M+mb::UnitArray,units)||!units)return 0;
-    for(int32_t i=0;i<un;++i){uint64_t u=0,vt=0,R=0,actors=0;uint8_t t=0xff;uint32_t pool=0;
-        if(!rdv(s,units+8*uint64_t(i),u)||!rdv(s,u,vt)||vt!=s.base+mb::CatcherUnitClass||!rdv(s,u+mb::UnitResource,R)||!rdv(s,R+mb::ResourceType,t)||t!=type)continue;
+    namespace mb=multiboss;
+    const auto list=census::Census::take(s,s.base);   // the actor census's one walk and bound (census.h)
+    for(const auto& e:list.units()){const uint64_t u=e.address;uint64_t R=0,actors=0;uint8_t t=0xff;uint32_t pool=0;
+        if(!u||e.kind!=census::Kind::Catcher||!rdv(s,u+mb::UnitResource,R)||!rdv(s,R+mb::ResourceType,t)||t!=type)continue;
         if(!rdv(s,u+mb::UnitPool,pool)||pool>64||!rdv(s,u+mb::UnitActors,actors)||!actors)continue;
         for(uint32_t k=0;k<pool;++k){uint64_t a=0;uint32_t aid=0;if(rdv(s,actors+8*uint64_t(k),a)&&a&&rdv(s,a+game::GameActor::Id,aid)&&(aid&mb::NoActor)==(id&mb::NoActor))return a;}}
     return 0;
@@ -493,13 +494,12 @@ QuadFrame readQuadFrame(const discovery::Sampler& s,uint64_t entity,uint32_t id,
         for(int32_t i=0;i<records;++i){const uint64_t r=array+uint64_t(i)*mb::RecordSize;uint32_t rid=0;
             if(!rdv(s,r+mb::RecordId,rid)||(rid&mb::NoActor)!=(id&mb::NoActor))continue;
             f.rec.resize(mb::RecordSize/8);if(s.readStrict(r,f.rec.data(),mb::RecordSize))f.record=true;else f.rec.clear();break;}
-    uint64_t M=0,units=0;int32_t un=0;
-    if(rdv(s,s.base+mb::ActorSlot,M)&&M&&rdv(s,M+mb::Units,un)&&un>0&&un<=int32_t(mb::MaxUnits)&&rdv(s,M+mb::UnitArray,units)&&units)
-        for(int32_t i=0;i<un&&!f.actor;++i){uint64_t u=0,vt=0,R=0,actors=0;uint8_t type=0xff;uint32_t pool=0;
-            if(!rdv(s,units+8*uint64_t(i),u)||!rdv(s,u,vt)||vt!=s.base+mb::CatcherUnitClass||!rdv(s,u+mb::UnitResource,R)||!rdv(s,R+mb::ResourceType,type)||type!=mb::Quad)continue;
+    {const auto list=census::Census::take(s,s.base);   // census.h
+        for(size_t i=0;i<list.units().size()&&!f.actor;++i){const uint64_t u=list.units()[i].address;uint64_t R=0,actors=0;uint8_t type=0xff;uint32_t pool=0;
+            if(!u||list.units()[i].kind!=census::Kind::Catcher||!rdv(s,u+mb::UnitResource,R)||!rdv(s,R+mb::ResourceType,type)||type!=mb::Quad)continue;
             if(!rdv(s,u+mb::UnitPool,pool)||pool>64||!rdv(s,u+mb::UnitActors,actors)||!actors)continue;
             for(uint32_t k=0;k<pool;++k){uint64_t a=0;uint32_t aid=0;if(!rdv(s,actors+8*uint64_t(k),a)||!a||!rdv(s,a+game::GameActor::Id,aid)||(aid&mb::NoActor)!=(id&mb::NoActor))continue;
-                if(s.readStrict(a+game::GameActor::Place,f.actorPos,24))f.actor=true;break;}}
+                if(s.readStrict(a+game::GameActor::Place,f.actorPos,24))f.actor=true;break;}}}
     return f;
 }
 std::vector<std::string> QuadTrace::step(const QuadFrame& f,uint64_t now){
@@ -553,10 +553,9 @@ GhostFrame readGhostFrame(const discovery::Sampler& s,uint32_t id){
                 f.component=true;rdv(s,c+game::DSCatcherBaseComponent::Fight,f.componentFight);rdv(s,c+game::DSCatcherBaseComponent::Id,f.componentId);rdv(s,c+game::DSCatcherBaseComponent::TimerDone,f.timerDone);
                 rdv(s,c+game::DSCatcherBaseComponent::EndSent,f.endSent);rdv(s,c+game::DSCatcherBaseComponent::Annihilation,f.timer);break;}}
     // The ghost unit (the one catcher unit whose resource's type byte is 4): its first actor and that actor's entity slot.
-    uint64_t M=0,units=0;int32_t un=0;
-    if(rdv(s,s.base+mb::ActorSlot,M)&&M&&rdv(s,M+mb::Units,un)&&un>0&&un<=int32_t(mb::MaxUnits)&&rdv(s,M+mb::UnitArray,units)&&units)
-        for(int32_t i=0;i<un;++i){uint64_t u=0,vt=0,R=0,actors=0;uint8_t type=0xff;
-            if(!rdv(s,units+8*uint64_t(i),u)||!rdv(s,u,vt)||vt!=s.base+mb::CatcherUnitClass||!rdv(s,u+mb::UnitResource,R)||!rdv(s,R+mb::ResourceType,type)||type!=mb::Ghost)continue;
+    const auto list=census::Census::take(s,s.base);   // census.h
+    for(const auto& e:list.units()){const uint64_t u=e.address;uint64_t R=0,actors=0;uint8_t type=0xff;
+            if(!u||e.kind!=census::Kind::Catcher||!rdv(s,u+mb::UnitResource,R)||!rdv(s,R+mb::ResourceType,type)||type!=mb::Ghost)continue;
             if(rdv(s,u+mb::UnitActors,actors)&&actors&&rdv(s,actors,f.actor)&&f.actor){rdv(s,f.actor+mb::ActorLive,f.actorLive);rdv(s,f.actor+ActorFlags,f.actorFlags);}
             int32_t slots=0;uint64_t sa=0;uint8_t st=0;
             if(rdv(s,u+mb::UnitSlots,slots)&&slots>0&&rdv(s,u+mb::UnitSlotArray,sa)&&sa&&rdv(s,sa+mb::SlotState,st))f.slotState=st;

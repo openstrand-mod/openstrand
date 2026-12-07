@@ -63,7 +63,7 @@ struct World {
         put<uint64_t>(Pool1,Actors);
         put<uint64_t>(U2,Image+mod::game::DSMuleGameActorUnit::Vtable);put<uint32_t>(U2+mod::game::GameActorUnit::FirstId,8);put<uint32_t>(U2+mod::game::GameActorUnit::ActorCount,4);put<uint64_t>(U2+mod::game::GameActorUnit::Actors,Pool2);put<uint64_t>(U2+mod::game::GameActorUnit::Resource,RM);
         put<int32_t>(U2+UnitReinforced,2);put<uint8_t>(RM+ResourceDefault,1);put<int32_t>(RM+ResourceReinforceMax,6);put<uint8_t>(RM+mod::game::BtUnitResource::Original,0xee);
-        for(uint64_t j=0;j<4;++j){put<uint64_t>(Pool2+8*j,Actors+0x100*(j+1));put<uint8_t>(Actors+0x100*(j+1)+mod::game::GameActor::Live,j<2);vec(Actors+0x100*(j+1)+mod::game::GameActor::Place,1,2,3);}
+        for(uint64_t j=0;j<4;++j){put<uint64_t>(Pool2+8*j,Actors+0x100*(j+1));put<uint8_t>(Actors+0x100*(j+1)+mod::game::GameActor::Live,j<2);put<uint32_t>(Actors+0x100*(j+1)+mod::game::GameActor::Id,(1u<<13)|uint32_t(8+j));vec(Actors+0x100*(j+1)+mod::game::GameActor::Place,1,2,3);}
         // Two patrol paths; B's first node is nearer the MULE trap at 2000,2000.
         put<uint32_t>(PathA+PathNodes,3);put<uint64_t>(PathA+PathNodeArray,Nodes);put<uint64_t>(Nodes,NodeA);vec(NodeA+NodePosition,0,0,0);
         put<uint32_t>(PathB+PathNodes,2);put<uint64_t>(PathB+PathNodeArray,Nodes+0x100);put<uint64_t>(Nodes+0x100,NodeB);vec(NodeB+NodePosition,1900,2050,5);
@@ -330,10 +330,13 @@ void warriors(){
     g.inEvent=true;g.riding=true;CHECK(!gate(g,command).empty());CHECK(gate(g,cmd("warriorrelease")).empty());CHECK(gate(g,cmd("humaninv")).empty());
     {WarriorWorld x;x.spawn();CHECK(x.requests==1&&x.moves==1&&x.state.owned.size()==1);
         CHECK(x.order==std::vector<std::string>({"paths","poke","request","poke","lookup","move"})); auto s=x.w.sampler();   // node 0 at the point for the request, then back
-        // Array index 2, kind 1: legacy actorOf cannot find the new actor. Inventory must use native lookup outside any replay.
-        CHECK(!actorOf(s,Image,(1u<<13)|64));logged.clear();humanInventory(s,Image,x.api(),{},log());
+        // Array index 2, kind 1: actorOf finds the new actor by the class's index as the game does (it took the index as the
+        // list position and missed it). Inventory uses the native lookup outside any replay.
+        CHECK(actorOf(s,Image,(1u<<13)|64)!=0);logged.clear();humanInventory(s,Image,x.api(),{},log());
         CHECK(logged.find("matchesPool yes")!=std::string::npos&&logged.find("MuleType 4")!=std::string::npos);
         const auto before=x.w.pages;humanInventory(s,Image,x.api(),{},log());CHECK(before==x.w.pages);
+        // What it reports is the game's own lookup's answer, not the mod's.
+        x.badLookup=true;logged.clear();humanInventory(s,Image,x.api(),{},log());x.badLookup=false;CHECK(logged.find("matchesPool no/unknown")!=std::string::npos&&logged.find("matchesPool yes")==std::string::npos);
         warriorRelease(s,Image,x.api(),x.state,log());CHECK(x.state.owned.empty()&&x.releases==1&&listed(s,Image,(1u<<13)|64)<0&&mapSlot(s,Image+ReinforceRoutes,RouteEntry,(1u<<13)|64)<0);
         auto release=std::find(x.order.begin(),x.order.end(),"release"),erase=std::find(x.order.begin(),x.order.end(),"erase");CHECK(release<erase);
         x.spawn();CHECK(x.state.owned.size()==1&&x.requests==2);}

@@ -141,6 +141,23 @@ public:
         }
         return *out;
     }
+    // The live actor with this game actor id, found as the game's ActorById (0x22fa980) finds it: in a unit whose pool
+    // holds the id's index (id & 0x1fff), the actor there whose own id (+0x8) is this one. The id's upper part is the
+    // unit class's index (vt+0x38, shared by every unit of the class), not a place in the list. 0 when none.
+    uint64_t actorById(uint32_t id) const {
+        id&=game::GameActor::NoActor;if(!s_||id==game::GameActor::NoActor)return 0;
+        const uint32_t index=id&(IdSpan-1);
+        for(size_t i=0;i<units_.size();++i){
+            const auto& p=pool(i);if(!p.known||index<p.first||index-p.first>=p.count)continue;
+            const uint64_t a=p.actors[index-p.first];uint32_t own=0;uint8_t live=0;
+#ifndef MUTANT_CENSUS_BYPOSITION
+            if(a&&s_->read(a+game::GameActor::Id,&own,4)&&(own&game::GameActor::NoActor)==id&&s_->read(a+game::GameActor::Live,&live,1)&&live)return a;
+#else
+            if(a&&i==(id>>13)&&s_->read(a+game::GameActor::Live,&live,1)&&live)return a;
+#endif
+        }
+        return 0;
+    }
     unsigned decodes() const {return decodes_;}      // kinds decoded (tests: each at most once per census)
 private:
     const discovery::Sampler* s_=nullptr;uint64_t base_=0,manager_=0;int32_t count_=0;bool readable_=false;

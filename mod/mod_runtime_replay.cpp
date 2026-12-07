@@ -269,10 +269,9 @@ namespace mod_runtime {
         auto fightsNow=mod::bts::readFights(*sampler,sampler->base);
         if(fightsNow.active>0){o<<"; catchers";for(auto& c:mod::bts::readCatchers(*sampler,sampler->base))o<<" "<<c.percent<<"% (type "<<int(c.type)<<")";}
         o<<"\n";note(o.str().c_str());
-        uint64_t manager=0,units=0;int32_t count=0;std::ostringstream u;
-        if(sampler->read(sampler->base+mod::game::GameActorManager::Slot,&manager,8)&&manager&&sampler->read(manager+mod::game::GameActorManager::UnitCount,&count,4)&&sampler->read(manager+mod::game::GameActorManager::Units,&units,8)&&units&&count>0&&count<=256)
-            for(int32_t i=0;i<count;++i){uint64_t unit=0,vt=0;uint32_t n=0;
-                if(sampler->read(units+8*uint64_t(i),&unit,8)&&unit&&sampler->read(unit,&vt,8)&&sampler->read(unit+mod::game::GameActorUnit::ActorCount,&n,4))u<<" "<<std::hex<<(vt-sampler->base)<<std::dec<<":"<<n;}
+        std::ostringstream u;
+        for(const auto& e:censusNow().units(*sampler).units()){uint32_t n=0;   // the tick's actor census (tickcensus.h)
+            if(e.address&&e.vtableKnown&&sampler->read(e.address+mod::game::GameActorUnit::ActorCount,&n,4))u<<" "<<std::hex<<(e.vtable-sampler->base)<<std::dec<<":"<<n;}
         if(u.str()!=bossUnitsNoted){bossUnitsNoted=u.str();note(("BOSSLIFE actor units (vtable:actors)"+bossUnitsNoted+"\n").c_str());}
     }
     void Runtime::tickReplayWatch(uint64_t now){

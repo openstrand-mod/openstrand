@@ -1,4 +1,5 @@
 #include "spawners.h"
+#include "census.h"
 #include "bodypool.h"
 #include "multiboss.h"
 #include <algorithm>
@@ -246,12 +247,10 @@ std::string gate(const Gate& g,const Command& c){
 
 // ---- Reads ----
 std::vector<Unit> readUnits(const discovery::Sampler& s,uint64_t base){
-    std::vector<Unit> out;const uint64_t M=get<uint64_t>(s,base+game::GameActorManager::Slot);if(!M)return out;
-    const int32_t n=get<int32_t>(s,M+game::GameActorManager::UnitCount);const uint64_t array=get<uint64_t>(s,M+game::GameActorManager::Units);
-    if(n<=0||!array)return out;
-    for(int32_t i=0;i<n&&i<int32_t(MaxUnits);++i){
-        Unit u;u.address=get<uint64_t>(s,array+8*uint64_t(i));if(!u.address)continue;
-        u.index=uint32_t(i);u.vtable=get<uint64_t>(s,u.address);if(u.vtable)u.vtable-=base;u.first=get<uint32_t>(s,u.address+game::GameActorUnit::FirstId);u.pool=std::min(get<uint32_t>(s,u.address+game::GameActorUnit::ActorCount),MaxPool);
+    std::vector<Unit> out;const auto list=census::Census::take(s,base);   // the actor census's one walk and bound (census.h)
+    for(size_t i=0;i<list.units().size();++i){const auto& e=list.units()[i];
+        Unit u;u.address=e.address;if(!u.address)continue;
+        u.index=uint32_t(i);u.vtable=e.vtableKnown?e.vtable:0;if(u.vtable)u.vtable-=base;u.first=get<uint32_t>(s,u.address+game::GameActorUnit::FirstId);u.pool=std::min(get<uint32_t>(s,u.address+game::GameActorUnit::ActorCount),MaxPool);
         const uint64_t actors=get<uint64_t>(s,u.address+game::GameActorUnit::Actors);
         for(uint32_t j=0;j<u.pool&&actors;++j){uint64_t a=get<uint64_t>(s,actors+8*uint64_t(j));if(a&&get<uint8_t>(s,a+game::GameActor::Live))++u.live;}
         u.resource=get<uint64_t>(s,u.address+game::GameActorUnit::Resource);
@@ -298,16 +297,8 @@ Fight readFight(const discovery::Sampler& s,uint64_t base){
     f.picked=get<uint64_t>(s,f.manager+game::DSCatcherManager::Picked);
     return f;
 }
-uint64_t actorOf(const discovery::Sampler& s,uint64_t base,uint32_t id){
-    const uint64_t M=get<uint64_t>(s,base+game::GameActorManager::Slot);if(!M||(id&game::GameActor::NoActor)==game::GameActor::NoActor)return 0;
-    const uint32_t unitIndex=(id>>13)&0xff,index=id&0x1fff;
-    if(int32_t(unitIndex)>=get<int32_t>(s,M+game::GameActorManager::UnitCount))return 0;
-    const uint64_t unit=get<uint64_t>(s,get<uint64_t>(s,M+game::GameActorManager::Units)+8*uint64_t(unitIndex));if(!unit)return 0;
-    const uint32_t first=get<uint32_t>(s,unit+game::GameActorUnit::FirstId),pool=get<uint32_t>(s,unit+game::GameActorUnit::ActorCount);
-    if(index<first||index-first>=pool||pool>MaxPool)return 0;
-    const uint64_t actor=get<uint64_t>(s,get<uint64_t>(s,unit+game::GameActorUnit::Actors)+8*uint64_t(index-first));
-    return actor&&get<uint8_t>(s,actor+game::GameActor::Live)?actor:0;
-}
+// The id's upper part is the unit class's index, not the unit's list position: found as the game's ActorById finds it.
+uint64_t actorOf(const discovery::Sampler& s,uint64_t base,uint32_t id){return census::Census::take(s,base).actorById(id);}
 uint64_t territoryParameter(const discovery::Sampler& s,uint64_t territory,uint64_t resource){
     uint64_t p=0;
     if(!territory||!s.read(territory+game::DSCatcherTerritoryLocator::Param,&p,8))return 0;
@@ -703,11 +694,10 @@ constexpr uint32_t CatcherUnitKind=7; // unit vt[+0x38] = 0x19be0d0, returns 7 (
 struct BossPool { uint64_t unit=0; uint32_t first=0; std::vector<uint64_t> actors; std::vector<uint32_t> live; };
 // Unlike the diagnostic reader, an unreadable slot is never counted as dead here.
 std::optional<BossPool> bossPool(const discovery::Sampler& s,uint64_t base,const Kept& k){
-    uint64_t m=0,array=0;int32_t n=0;BossPool out;
-    if(!s.read(base+game::GameActorManager::Slot,&m,8)||!m||!s.read(m+game::GameActorManager::UnitCount,&n,4)||n<=0||n>int32_t(MaxUnits)
-       ||!s.read(m+game::GameActorManager::Units,&array,8)||!array)return {};
-    for(int32_t i=0;i<n;++i){
-        uint64_t u=0,r=0;if(!s.read(array+8*uint64_t(i),&u,8))return {};
+    BossPool out;const auto list=census::Census::take(s,base);   // census.h
+    if(!list.readable()||list.units().empty())return {};
+    for(const auto& e:list.units()){
+        const uint64_t u=e.address;uint64_t r=0;
         if(!u)continue;
         if(!s.read(u+game::GameActorUnit::Resource,&r,8))return {};
         if(r!=k.resource)continue;
@@ -1995,15 +1985,13 @@ struct WarriorPool {Unit unit;std::vector<uint64_t> actors;std::vector<uint32_t>
 // Strict read: never count an unreadable slot as free. UUID uniqueness matters because native unit selection uses it.
 WarriorPool warriorPool(const discovery::Sampler& s,uint64_t base,uint64_t resource){
     auto fail=[](const char* why)->void{throw std::runtime_error(why);};
-    uint64_t m=0,array=0;int32_t count=0;WarriorPool p;
-    if(!s.read(base+game::GameActorManager::Slot,&m,8)||!m||!s.read(m+game::GameActorManager::UnitCount,&count,4)||count<=0||count>int32_t(MaxUnits)
-       ||!s.read(m+game::GameActorManager::Units,&array,8)||!array)fail("actor manager/unit list unreadable");
+    WarriorPool p;const auto list=census::Census::take(s,base);   // census.h
+    if(!list.readable()||list.units().empty())fail("actor manager/unit list unreadable");
     if(!resource)fail("no selected resource");
     std::array<uint8_t,16> uuid{};
     if(!s.read(resource+game::BtUnitResource::Original,uuid.data(),16)||uuid==std::array<uint8_t,16>{})fail("resource UUID unreadable or empty");
-    for(int32_t i=0;i<count;++i){
-        uint64_t u=0,r=0;std::array<uint8_t,16> id{};
-        if(!s.read(array+8*uint64_t(i),&u,8))fail("unit list unreadable");
+    for(size_t i=0;i<list.units().size();++i){
+        const uint64_t u=list.units()[i].address;uint64_t r=0;std::array<uint8_t,16> id{};
         if(!u)continue;
         if(!s.read(u+game::GameActorUnit::Resource,&r,8)||!r||!s.read(r+game::BtUnitResource::Original,id.data(),16))fail("unit resource identity unreadable");
         if(id!=uuid)continue;
@@ -2520,12 +2508,10 @@ namespace {
 // many units carry its UUID (0x22fac00, the reinforcement request's lookup, matches by UUID). False when unreadable.
 struct WarriorUnits { uint64_t unit=0;uint32_t sameUuid=0,pool=0,live=0; };
 bool warriorUnits(const discovery::Sampler& s,uint64_t base,uint64_t resource,const std::array<uint8_t,16>& uuid,WarriorUnits& out){
-    uint64_t m=0,array=0;int32_t count=0;out={};
-    if(!s.read(base+game::GameActorManager::Slot,&m,8)||!m||!s.read(m+game::GameActorManager::UnitCount,&count,4)||count<0||count>int32_t(MaxUnits)
-       ||!s.read(m+game::GameActorManager::Units,&array,8)||(count&&!array))return false;
-    for(int32_t i=0;i<count;++i){
-        uint64_t u=0,r=0;std::array<uint8_t,16> id{};
-        if(!s.read(array+8*uint64_t(i),&u,8))return false;
+    out={};const auto list=census::Census::take(s,base);   // census.h
+    if(!list.readable())return false;
+    for(const auto& e:list.units()){
+        const uint64_t u=e.address;uint64_t r=0;std::array<uint8_t,16> id{};
         if(!u)continue;
         if(!s.read(u+game::GameActorUnit::Resource,&r,8))return false;
         if(!r)continue;
@@ -3620,7 +3606,7 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
             higgsRequire(state.owned.size()<MaxHiggsUnits,std::to_string(state.owned.size())+" Higgs owned: at most "+std::to_string(MaxHiggsUnits)+" at once (each his own unit, 3 weapon slots per body)");
 #endif
             const auto units=readUnits(s,b);
-            higgsRequire(units.size()<MaxUnits,"actor manager unit list full ("+std::to_string(units.size())+" of "+std::to_string(MaxUnits)+")");
+            higgsRequire(census::Census::take(s,b).readable()&&units.size()<MaxUnits,"actor manager unit list unreadable or full ("+std::to_string(units.size())+" of "+std::to_string(MaxUnits)+")");
             uint32_t end=0;
             for(const auto& u:units)if(u.vtable==HiggsUnitVtable)end=std::max(end,u.first+u.pool);
 #ifndef MUTANT_HIGGS_CLONE_RANGE

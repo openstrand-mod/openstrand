@@ -194,6 +194,7 @@
 #include <string>
 #include <vector>
 #include "bt_layout.h"
+#include "census.h"
 namespace mod::spawners {
 using Vec3=std::array<double,3>;
 using Log=std::function<void(const std::string&)>;
@@ -248,7 +249,7 @@ constexpr uint64_t ResourceDefault=0x30,ResourceUuid=game::BtUnitResource::Origi
 // A patrol path: nodes +0x80 (count) / +0x88 (array of node pointers); a node's position +0x20.
 constexpr uint64_t PathNodes=0x80,PathNodeArray=0x88,NodePosition=0x20;
 constexpr uint8_t AnyType=8;
-constexpr uint32_t NoActor=game::GameActor::NoActor,MaxMules=8,MaxWarriors=8192,MaxUnits=256,MaxPool=8192,MaxTerritories=512;
+constexpr uint32_t NoActor=game::GameActor::NoActor,MaxMules=8,MaxWarriors=8192,MaxUnits=census::MaxUnits,MaxPool=8192,MaxTerritories=512;
 constexpr double MaxCoordinate=100000,RingMetres=2.5;
 constexpr float ExpireSeconds=0.05f,TimerLow=5.f,TimerHigh=10.f;
 constexpr uint32_t NoSphere=100;           // catcherat_end 100 + command: the cleared spheres the end adds are taken out

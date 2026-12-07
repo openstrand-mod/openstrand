@@ -1,4 +1,5 @@
 #include "arenaload.h"
+#include "census.h"
 #include "codepins.h"
 #include <algorithm>
 #include <iomanip>
@@ -76,15 +77,13 @@ bool tree(const discovery::Sampler& s,Tree& t,std::string& why){
 }
 // The actor manager's unit that names this resource object (unit+0x80; 0x22facd0 makes none while one does): 0 when none.
 uint64_t unitOf(const discovery::Sampler& s,uint64_t resource,uint32_t* pool){
-    uint64_t M=0,array=0;int32_t n=0;
-    if(!rd(s,s.base+game::GameActorManager::Slot,M)||!M||!rd(s,M+game::GameActorManager::UnitCount,n)||!rd(s,M+game::GameActorManager::Units,array)||n<0||n>4096)return 0;
-    for(int32_t i=0;i<n;++i){uint64_t u=0,r=0;if(rd(s,array+8*uint64_t(i),u)&&u&&rd(s,u+game::GameActorUnit::Resource,r)&&r==resource){if(pool)rd(s,u+game::GameActorUnit::ActorCount,*pool);return u;}}
+    const auto list=census::Census::take(s,s.base);   // the actor census's one walk and bound (census.h)
+    for(const auto& e:list.units()){const uint64_t u=e.address;uint64_t r=0;if(u&&rd(s,u+game::GameActorUnit::Resource,r)&&r==resource){if(pool)rd(s,u+game::GameActorUnit::ActorCount,*pool);return u;}}
     return 0;
 }
 // True when the unit list is readable and no unit names the resource.
 bool unitless(const discovery::Sampler& s,uint64_t resource,std::string& why){
-    uint64_t M=0,array=0;int32_t n=0;
-    if(!rd(s,s.base+game::GameActorManager::Slot,M)||!M||!rd(s,M+game::GameActorManager::UnitCount,n)||!rd(s,M+game::GameActorManager::Units,array)||n<0||n>4096){why="the actor manager's units are unreadable";return false;}
+    if(!census::Census::take(s,s.base).readable()){why="the actor manager's units are unreadable";return false;}
     if(const uint64_t u=unitOf(s,resource,nullptr)){why="catcher unit "+hex(u)+" already names the resource";return false;}
     return true;
 }

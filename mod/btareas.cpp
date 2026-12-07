@@ -328,12 +328,12 @@ Snapshot readSnapshot(const discovery::Sampler& s){
         }
     }
     if(rd(s,s.base+game::GameActorManager::Slot,snap.actorManager)&&snap.actorManager){
-        int32_t n=0;uint64_t arr=0;
-        if(rd(s,snap.actorManager+game::GameActorManager::UnitCount,n)&&n>0&&uint32_t(n)<=MaxUnits&&rd(s,snap.actorManager+game::GameActorManager::Units,arr)&&arr){
+        const auto list=census::Census::take(s,s.base);   // the actor census's one walk and bound (census.h)
+        if(list.readable()&&!list.units().empty()){
             snap.readable=true;
-            for(int32_t i=0;i<n;++i){
-                uint64_t u=0,vt=0;Kind kind=Kind::Gazer;
-                if(!rd(s,arr+8*uint64_t(i),u)||!u||!rd(s,u,vt))continue;
+            for(const auto& e:list.units()){
+                const uint64_t u=e.address,vt=e.vtable;Kind kind=Kind::Gazer;
+                if(!u||!e.vtableKnown)continue;
                 if(!matchUnitClass(s,u,vt,kind))continue;
                 BtUnitInfo info;info.kind=kind;info.unit=u;
                 if(vt>=s.base&&vt-s.base<MaxImageSpan){
@@ -856,11 +856,11 @@ HandsApi nativeHands(const discovery::Sampler& s){
 #endif
 }
 std::optional<Hunter> nearestHunter(const discovery::Sampler& s,const Vec3& porter){
-    uint64_t M=0;int32_t n=0;uint64_t array=0;
-    if(!rd(s,s.base+game::GameActorManager::Slot,M)||!M||!rd(s,M+game::GameActorManager::UnitCount,n)||n<=0||n>512||!rd(s,M+game::GameActorManager::Units,array)||!array)return std::nullopt;
+    const auto list=census::Census::take(s,s.base);   // census.h
+    if(!list.readable()||list.units().empty())return std::nullopt;
     std::optional<Hunter> best;
-    for(int32_t i=0;i<n;++i){uint64_t u=0,vt=0,actors=0;uint32_t pool=0;
-        if(!rd(s,array+8*uint64_t(i),u)||!u||!rd(s,u,vt)||vt!=s.base+game::DSGazerGameActorUnit::Vtable||!rd(s,u+game::GameActorUnit::ActorCount,pool)||!rd(s,u+game::GameActorUnit::Actors,actors)||!actors)continue;
+    for(const auto& e:list.units()){const uint64_t u=e.address;uint64_t actors=0;uint32_t pool=0;
+        if(!u||e.kind!=census::Kind::Gazer||!rd(s,u+game::GameActorUnit::ActorCount,pool)||!rd(s,u+game::GameActorUnit::Actors,actors)||!actors)continue;
         for(uint32_t j=0;j<pool&&j<1024;++j){uint64_t a=0;uint8_t live=0;uint32_t state=0;Vec3 at{};
             if(!rd(s,actors+8*uint64_t(j),a)||!a||!rd(s,a+game::GameActor::Live,live)||!live||!rd(s,a+GazerState,state)||!rd(s,a+game::GameActor::Place,at))continue;
 #ifndef MUTANT_BTAREA_HUNT_ANY

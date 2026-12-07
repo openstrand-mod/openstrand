@@ -96,10 +96,9 @@ void world(State& state,const Gate& g,const Log& log){
     state.porter=g.loaded?g.porter:0;state.manager=g.loaded?g.manager:0;
 }
 std::vector<uint64_t> units(const discovery::Sampler& s){
-    const auto m=read<uint64_t>(s,s.base+sp::ActorManagerSlot);require(m!=0,"no actor manager");
-    const auto n=read<int32_t>(s,m+sp::Units);require(n>=0&&n<=int32_t(IndexLimit),"unit list invalid");
-    const auto data=read<uint64_t>(s,m+sp::UnitArray);std::vector<uint64_t> out;
-    for(int32_t i=0;i<n;++i){const auto u=read<uint64_t>(s,data+8*uint64_t(i));require(u!=0,"null unit");out.push_back(u);}return out;
+    const auto list=census::Census::take(s,s.base);   // the actor census's one walk and bound (census.h)
+    require(list.manager()!=0,"no actor manager");require(list.readable(),"unit list invalid");
+    std::vector<uint64_t> out;for(const auto& e:list.units()){require(e.address!=0,"null unit");out.push_back(e.address);}return out;
 }
 uint64_t unitOf(const discovery::Sampler& s,uint64_t resource){
     uint64_t found=0;for(auto u:units(s))if(read<uint64_t>(s,u+sp::UnitResource)==resource){require(!found,"duplicate unit for resource");found=u;}return found;

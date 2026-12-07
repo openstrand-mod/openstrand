@@ -2,6 +2,7 @@
 #include "writewatch.h"
 #include "gamelayout.h"
 #include "btareas.h"
+#include "census.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -447,10 +448,9 @@ std::vector<Gazer> gazers(const discovery::Sampler& s,const std::array<double,3>
     namespace bt=mod::btareas;
     std::vector<Gazer> v;
     auto rd=[&](uint64_t at,auto& x){return s.read(at,&x,sizeof x);};
-    uint64_t M=0,array=0;int32_t n=0;
-    if(!rd(s.base+game::GameActorManager::Slot,M)||!M||!rd(M+game::GameActorManager::UnitCount,n)||n<=0||n>512||!rd(M+game::GameActorManager::Units,array)||!array)return v;
-    for(int32_t i=0;i<n;++i){uint64_t u=0,vt=0,actors=0;uint32_t pool=0;
-        if(!rd(array+8*uint64_t(i),u)||!u||!rd(u,vt)||vt!=s.base+bt::GazerUnitVtable||!rd(u+bt::UnitPool,pool)||!rd(u+bt::UnitActors,actors)||!actors)continue;
+    const auto list=census::Census::take(s,s.base);   // the actor census's one walk and bound (census.h)
+    for(const auto& e:list.units()){const uint64_t u=e.address;uint64_t actors=0;uint32_t pool=0;
+        if(!u||e.kind!=census::Kind::Gazer||!rd(u+bt::UnitPool,pool)||!rd(u+bt::UnitActors,actors)||!actors)continue;
         for(uint32_t j=0;j<pool&&j<1024;++j){uint64_t a=0;uint8_t live=0;uint32_t state=0;std::array<double,3> at{};
             if(!rd(actors+8*uint64_t(j),a)||!a||!rd(a+bt::ActorLive,live)||!live||!rd(a+bt::GazerState,state)||!rd(a+bt::ActorPos,at))continue;
 #ifndef MUTANT_WRITEWATCH_GAZER_STATE

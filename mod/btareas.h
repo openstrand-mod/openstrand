@@ -43,6 +43,7 @@
 // World change (a load, Game Over, another porter or manager): forgets the area and every owned actor id without a
 // write or a release (they name other objects in the new world).
 #include "bt_layout.h"
+#include "census.h"
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -102,7 +103,7 @@ constexpr uint64_t GenericInsertFn=0x2dcff20,ActorReleaseFn=0x22fbd10;
 
 // Bounds & limits.
 // Read bounds (sanity, not caps): the unit pools themselves limit how many BTs exist.
-constexpr uint32_t MaxUnits=1024,MaxPool=8192,MaxAreas=256,MaxCleared=256,MaxDensity=MaxPool;
+constexpr uint32_t MaxUnits=mod::census::MaxUnits,MaxPool=8192,MaxAreas=256,MaxCleared=256,MaxDensity=MaxPool;
 constexpr double MaxCoordinate=100000.0;
 constexpr float MinRadius=10.f,MaxRadius=500.f,RainLifetime=45.f,RainExpire=0.05f;
 constexpr uint64_t RenewMs=15000;
