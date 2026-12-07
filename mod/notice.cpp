@@ -127,9 +127,9 @@ Api nativeApi(discovery::Sampler& s){
         // The UI owner (0x30125a0 returns this global), its info-log HUD logic (+0x48, as 0x307a4f0 reads it), checked
         // by its vtable and by a plausible item table; the UI clock gives the entry's time, as the game stamps its own.
         uint64_t owner=0,hud=0,vtable=0,table=0,clock=0;int32_t count=0;double now=0;
-        if(!q(base+UiOwnerSlot,owner)||!q(owner+0x48,hud)||!q(hud,vtable)||vtable!=base+HudVtable)return false;
+        if(!q(base+game::UIHub::Slot,owner)||!q(owner+0x48,hud)||!q(hud,vtable)||vtable!=base+HudVtable)return false;
         if(!q(hud+0x20,table)||!sp->read(table+0x20,&count,4)||count<=0||count>4096)return false;
-        if(!q(base+UiClockSlot,clock)||!sp->read(clock+0xd0,&now,8)||!(now>=0&&now<1e9))return false;
+        if(!q(base+game::GameModule::Slot,clock)||!sp->read(clock+game::GameModule::UiClock,&now,8)||!(now>=0&&now<1e9))return false;
         uint32_t states=States;
         // The game takes this slim reader/writer lock around its own adds (0x3092bae..0x3092cf4).
         auto* lock=reinterpret_cast<SRWLOCK*>(hud+QueueLock);

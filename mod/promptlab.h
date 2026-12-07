@@ -60,6 +60,7 @@
 //
 // Pure: parse, the block, the Lab state machine on injected calls and a sampler. Windows only: native().
 #include "discovery.h"
+#include "gamelayout.h"
 #include "hudrow.h"
 #include <array>
 #include <atomic>
@@ -76,7 +77,7 @@ using namespace mod::hudrow;
 using Vec3=std::array<double,3>;
 // The pinned functions: `RegisterRva` and `UnregisterRva` are one-jump thunks (the first to 0x26e9ae0, the second to 0x26ead80).
 constexpr uint64_t RegisterRva=0x26e6fb0,UnregisterRva=0x26e75a0,RegisterBodyRva=0x26e9ae0,UnregisterBodyRva=0x26ead80,ProjectRva=0x26ec300;
-constexpr uint64_t PlayerSystemGlobal=0x7be7980,ListCount=0x206a0,ListCapacity=0x206a4,ListArray=0x206a8;
+constexpr uint64_t ListCount=0x206a0,ListCapacity=0x206a4,ListArray=0x206a8;
 // The pinned bytes of the two thunks (movzx eax,[rsp+0x30]; mov [rsp+0x30],al; jmp 0x26e9ae0 / jmp 0x26ead80).
 constexpr uint8_t RegisterBytes[]={0x0f,0xb6,0x44,0x24,0x30,0x88,0x44,0x24,0x30,0xe9,0x22,0x2b,0x00,0x00};
 constexpr uint8_t UnregisterBytes[]={0xe9,0xdb,0x37,0x00,0x00};
@@ -94,7 +95,7 @@ constexpr uint32_t SpecialId=0x265fb434,MaxSlot=0x4a,MaxLabel=0xe8,SkipLabel=0xb
 constexpr uint64_t BlockAngle=0x38;
 // The player-action object: porter entity E -> controller C = *(E+0x5460) -> player state P = *(C+0x54a0) -> A = *(P+0x828).
 constexpr uint64_t PorterController=0x5460,ControllerState=0x54a0,StateAction=0x828;
-constexpr uint64_t ControllerVtable=0x3d6f488,StateVtable=0x3d82348,ActionVtable=0x3d82080;
+constexpr uint64_t ActionVtable=0x3d82080;
 constexpr uint64_t ActRecord=0xbc8,ActSlot=0xbd0,ActAction=0xbd4,ActSelectCount=0xbf0;
 // The selector's other inputs (research "R1"): S = the player-action object.
 constexpr uint64_t ActController=0x28,ActPorterEntity=0x30,ActContextHolder=0x50,ActPad=0x60,ActCooldown=0xc24;

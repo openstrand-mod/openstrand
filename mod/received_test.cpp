@@ -126,7 +126,7 @@ int main(){
     CHECK(!active(true,false,false)&&!active(true,true,false)&&!active(true,false,true));
 
     Memory m;
-    m.block(Base+own::ConstructionGlobal,8);m.put(Base+own::ConstructionGlobal,Manager);
+    m.block(Base+mod::game::DSConstructionPointManager::Slot,8);m.put(Base+mod::game::DSConstructionPointManager::Slot,Manager);
     const uint64_t lo=Manager+mod::structures::TableEnd-uint64_t(mod::structures::MaxRecords)*mod::structures::Stride;
     m.block(lo,size_t(mod::structures::MaxRecords)*mod::structures::Stride);
     uint64_t bridge=m.string("bQ1w2E3r4T5y6"),shelter=m.string("nA1s2D3f4G5h6"),mine=m.string("lZ9x8C7v6B5n4"),stage=m.string("pM1n2B3v4C5x6"),

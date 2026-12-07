@@ -1,4 +1,5 @@
 #include "roads.h"
+#include "gamelayout.h"
 #include "codepins.h"
 #include <cmath>
 #include <cstring>
@@ -72,7 +73,7 @@ Set room(const Set& need,const Set& held,float factor,bool uncapped){
 }
 std::vector<Paver> readPavers(const discovery::Sampler& s,uint64_t base){
     std::vector<Paver> out;uint64_t manager=0,list=0;int32_t count=0;
-    if(!s.read(base+0x7bf4960,&manager,8)||!manager||!s.read(manager+0x56a258,&count,4)||!s.read(manager+0x56a260,&list,8)||!list||count<=0||count>8192)return out;
+    if(!s.read(base+game::DSConstructionPointManager::Slot,&manager,8)||!manager||!s.read(manager+game::DSConstructionPointManager::ObjectCount,&count,4)||!s.read(manager+game::DSConstructionPointManager::Objects,&list,8)||!list||count<=0||count>8192)return out;
     std::vector<uint64_t> all;all.resize(size_t(count));if(!s.read(list,all.data(),all.size()*8))return out;
     for(auto object:all){
         uint8_t type=0;Paver p;
@@ -118,7 +119,7 @@ Api nativeApi(discovery::Sampler& s){
         if(any)api.give(object,need);
     };
     api.deliver=[&s,status,own,queue,paver](uint64_t object,const Set& mats){
-        uint64_t manager=0;if(!paver(object)||!s.read(s.base+0x7bf4960,&manager,8)||!manager)return;
+        uint64_t manager=0;if(!paver(object)||!s.read(s.base+game::DSConstructionPointManager::Slot,&manager,8)||!manager)return;
         Set copy=mats,need{},have{};own(object,copy.data());
         if(status(object,need.data(),have.data())==0)queue(manager,object);
     };
@@ -161,7 +162,7 @@ Levels nativeLevels(discovery::Sampler& s){
         if(!lacking(object,level,need,why)){
             // Nothing lacking (the partner's deliveries arrived first): only the level-up is still to come.
             uint32_t now=0;uint64_t manager=0;
-            if(why.rfind("needs",0)==0&&why.find("nonsense")==std::string::npos&&s.read(object+0x84,&now,4)&&now<level&&s.read(s.base+0x7bf4960,&manager,8)&&manager){
+            if(why.rfind("needs",0)==0&&why.find("nonsense")==std::string::npos&&s.read(object+0x84,&now,4)&&now<level&&s.read(s.base+game::DSConstructionPointManager::Slot,&manager,8)&&manager){
                 queue(manager,object);return why+": already supplied, level-up queued";}
             return why+": nothing given";
         }
@@ -175,7 +176,7 @@ Levels nativeLevels(discovery::Sampler& s){
         why+=", after giving has";for(size_t k=0;k<need.size();++k)why+=" "+std::to_string(have[k]+net[k]);
         Set still{};std::string unused;
         if(lacking(object,level,still,unused)){own(object,still.data());why+=" (not counted: delivered as this player)";}
-        if(s.read(s.base+0x7bf4960,&manager,8)&&manager){queue(manager,object);return why+": level-up queued";}
+        if(s.read(s.base+game::DSConstructionPointManager::Slot,&manager,8)&&manager){queue(manager,object);return why+": level-up queued";}
         return why+": no manager";
     };
     auto construction=[&s](uint64_t object){uint64_t first=0,config=0;return object&&s.read(object,&first,8)&&first>=s.base&&s.read(object+0x90,&config,8)&&config;};
@@ -185,7 +186,7 @@ Levels nativeLevels(discovery::Sampler& s){
     };
     l.deliver=[own,construction](uint64_t object,const Set& mats){if(!construction(object)||!sane(mats))return;Set copy=mats;own(object,copy.data());};
     l.upgrade=[&s,own,queue,lacking](uint64_t object,uint32_t level){
-        Set need{};uint64_t manager=0;std::string why;if(!lacking(object,level,need,why)||!s.read(s.base+0x7bf4960,&manager,8)||!manager)return why+": nothing delivered";
+        Set need{};uint64_t manager=0;std::string why;if(!lacking(object,level,need,why)||!s.read(s.base+game::DSConstructionPointManager::Slot,&manager,8)||!manager)return why+": nothing delivered";
         own(object,need.data());queue(manager,object);return why+": delivered, level-up queued";
     };
     return l;

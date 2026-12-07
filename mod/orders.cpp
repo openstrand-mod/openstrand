@@ -25,7 +25,7 @@ std::vector<Order> readOrders(const discovery::Sampler& s,const Table& t,std::ma
 }
 std::vector<Unit> readUnits(const discovery::Sampler& s,uint64_t base){
     std::vector<Unit> out;uint64_t system=0,table=0,rows=0;uint32_t capacity=0;
-    if(!s.read(base+0x7c0aff8,&system,8)||!system||!s.read(system+0x18,&table,8)||!table||!s.read(table+8,&rows,8)||!rows||!s.read(table+0x14,&capacity,4)||!capacity||capacity>65536)return out;
+    if(!s.read(base+game::DSMissionSystem::Slot,&system,8)||!system||!s.read(system+0x18,&table,8)||!table||!s.read(table+8,&rows,8)||!rows||!s.read(table+0x14,&capacity,4)||!capacity||capacity>65536)return out;
     std::vector<uint8_t> blob(size_t(capacity)*0x38);
     if(!s.readOnce(rows,blob.data(),blob.size()))return out;
     for(uint32_t i=0;i<capacity;++i){
@@ -84,7 +84,7 @@ std::function<bool(uint64_t,uint8_t)> nativeRequest(discovery::Sampler& s){
     for(auto& site:sites){uint8_t got[16]{};if(!s.read(s.base+site.rva,got,16)||std::memcmp(got,site.bytes,16))throw std::runtime_error("order request function differs");}
     const uint64_t base=s.base;auto* sp=&s;
     return [base,sp](uint64_t id,uint8_t what)->bool{
-        uint64_t system=0;if(!sp->read(base+0x7c0aff8,&system,8)||!system||!id)return false;
+        uint64_t system=0;if(!sp->read(base+game::DSMissionSystem::Slot,&system,8)||!system||!id)return false;
         auto* sys=reinterpret_cast<void*>(system);
         if(what==Start)return reinterpret_cast<uint8_t(*)(void*,uint64_t,uint8_t,uint8_t)>(base+0x33b80a0)(sys,id,0,0)!=0;
         if(what==Success){reinterpret_cast<void(*)(void*,uint64_t,uint8_t,uint8_t)>(base+0x33b82d0)(sys,id,0,0);return true;}
@@ -209,8 +209,8 @@ FinishResult finishOrder(const discovery::Sampler& s,uint64_t base,const FinishA
     if(!id)return refuse("no order id");
     if(!finishSitesOk(s))return refuse("a function's first bytes differ from this build's");
     uint64_t system=0,graphs=0;
-    if(!s.read(base+0x7c0aff8,&system,8)||!system||!s.read(system+0x30,&graphs,8)||!graphs)return refuse("mission system or graph manager not readable");
-    uint64_t rec=calls.record(system+0xa8,id);
+    if(!s.read(base+game::DSMissionSystem::Slot,&system,8)||!system||!s.read(system+0x30,&graphs,8)||!graphs)return refuse("mission system or graph manager not readable");
+    uint64_t rec=calls.record(system+game::DSMissionSystem::Records,id);
     if(!rec)return refuse("no such order");
     uint64_t key=0,resource=0,instance=0;uint16_t state=0;
     if(!s.read(rec+0x38,&key,8)||key!=id)return refuse("the record does not carry that id");

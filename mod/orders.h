@@ -3,6 +3,7 @@
 // (UnitSync), the goals and the game's own finish and request calls (game_offsets.md, "Orders"). Which orders a group
 // shares is grouporders.h.
 #include "discovery.h"
+#include "gamelayout.h"
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -21,7 +22,6 @@ inline bool story(const Order& o){return o.detail==0||o.detail==1;}
 // The static order table of the game's mission system, as one bulk copy: image+0x7c0aff8 -> +0x108 {count i32, data
 // pointer}, records of 0xa0 bytes (+0 resource, +0x2a result, +0x2c state, +0x30 flags, +0x38 id). Every reader of the
 // orders walks such a copy (board.h, together.h, ordernames.h too); Snapshot below shares one between them.
-constexpr uint64_t MissionSystemSlot=0x7c0aff8;
 constexpr size_t RecordBytes=0xa0;
 constexpr int32_t TableMax=8192;
 struct Table {
@@ -31,7 +31,7 @@ struct Table {
 // ok: the table was readable (count may be 0).
 inline Table readTable(const discovery::Sampler& s,uint64_t base){
     Table t;uint64_t array=0;
-    if(!s.read(base+MissionSystemSlot,&t.system,8)||!t.system||!s.read(t.system+0x108,&array,8)||!array||!s.read(array,&t.count,4)||
+    if(!s.read(base+game::DSMissionSystem::Slot,&t.system,8)||!t.system||!s.read(t.system+0x108,&array,8)||!array||!s.read(array,&t.count,4)||
        !s.read(array+8,&t.data,8)||t.count<0||t.count>TableMax||(t.count&&!t.data)){t.count=0;return t;}
     t.blob.resize(size_t(t.count)*RecordBytes);
     t.ok=!t.count||s.readOnce(t.data,t.blob.data(),t.blob.size());

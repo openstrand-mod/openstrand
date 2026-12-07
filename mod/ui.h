@@ -21,13 +21,14 @@
 //    Resource's PageElementResource_* order).
 // The highlighted entry's list index is reported as the focused tag's place among its parent's children.
 #include "discovery.h"
+#include "gamelayout.h"
 #include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
 namespace mod::ui {
-constexpr uint64_t GameState=0x7bf6e88, GameStateVtable=0x3dfedb0, FlagsNow=0x8, FlagsNext=0x10;
-constexpr uint64_t Menu=0x57965f8, MenuVtable=0x3bbd988, MenuResource=0x20, MenuPhase=0x98, MenuPages=0xb0, MenuLayers=0xb8;
+constexpr uint64_t FlagsNow=0x8, FlagsNext=0x10;
+constexpr uint64_t MenuVtable=0x3bbd988, MenuResource=0x20, MenuPhase=0x98, MenuPages=0xb0, MenuLayers=0xb8;
 constexpr uint64_t PagesVtable=0x3bc8820, Owner=0x8, PagesCurrent=0x10;
 constexpr uint64_t LayersVtable=0x3bc88d8, LayerCountA=0x10, LayerArrayA=0x18, LayerCountB=0x20, LayerArrayB=0x28;
 constexpr uint64_t ResourceVtable=0x3e67750, PageTable=0x1e8, PageIdentity=0x8, PageName=0x20;
@@ -35,7 +36,7 @@ constexpr unsigned PageCount=19, MaxLayers=64, MaxName=48;
 constexpr uint64_t PathStride=0x18, TagEmbedded=0x40, ModalDialog=0x38;
 constexpr uint64_t TagChildCount=0x20, TagChildren=0x28, TagParent=0x30, TagResource=0x50, ElementName=0x20;
 constexpr uint64_t TextTagVtable=0x3bc9aa0, TextTagText=0x100, WideLength=0x8, WideChars=0x10;
-constexpr uint64_t Hub=0x7c00128, HubVtable=0x3e37280, HubDevice=0x150, DeviceVtable=0x3e6aaa8, DeviceSubPage=0x63;
+constexpr uint64_t DeviceVtable=0x3e6aaa8, DeviceSubPage=0x63;
 constexpr unsigned SubPageCount=37, MaxChildren=256, MaxElementName=64, MaxTextNodes=64, MaxTexts=4, MaxTextChars=120, MaxShownText=120;
 constexpr int PagePhotoMode=16;   // EDSUIMenuPageId::PhotoModeMenu (game_offsets.md)
 // The mask of the game's own "an event is stopping the game" test (0x2dd3760).

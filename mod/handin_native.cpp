@@ -1,4 +1,5 @@
 #include "handin_gate.h"
+#include "gamelayout.h"
 #include "ui.h"
 #include <mutex>
 #include <sstream>
@@ -26,7 +27,7 @@ void fail(){if(!bad)say("validation failed; native commands pass",true);bad=true
 bool live(const discovery::Sampler& s){auto ui=mod::ui::read(s,s.base,false);
     return ui.flagsKnown&&!((ui.flags|ui.next)&ui::LoadingMask);}
 bool owned(uint64_t h,uint64_t q){return h&&q&&ptr(h+0x178)==q&&ptr(q+0x30)==h;}
-Batch batch(){auto system=ptr(base+Missions);return system?readBatch(read,system+0x815c8):Batch{};}
+Batch batch(){auto system=ptr(base+game::DSMissionSystem::Slot);return system?readBatch(read,system+0x815c8):Batch{};}
 void changed(){uint8_t value=255;
     if(!owner||!read(owner+0x22,&value,1)){result=-1;return;}
     if(result!=value){if(tracing)say("result H+0x22="+std::to_string(value));result=value;}}
@@ -87,9 +88,9 @@ void shutdown(){std::lock_guard<std::recursive_mutex> guard(lock);if(tracing&&ho
 std::string state(const discovery::Sampler& s){
     std::lock_guard<std::recursive_mutex> guard(lock);
     uint64_t u=0,h=0,q=0,system=0;uint8_t mode=255,r=255;
-    if(s.read(s.base+Ui,&u,8)&&u&&ptr(u)==s.base+UiClass&&s.read(u+0x1c8,&h,8)&&h){
+    if(s.read(s.base+game::UIHub::Slot,&u,8)&&u&&ptr(u)==s.base+game::UIHub::Vtable&&s.read(u+0x1c8,&h,8)&&h){
         s.read(h+0x20,&mode,1);s.read(h+0x178,&q,8);s.read(h+0x22,&r,1);}
-    s.read(s.base+Missions,&system,8);
+    s.read(s.base+game::DSMissionSystem::Slot,&system,8);
     return "HANDIN installed="+std::to_string(bool(hook.object()))+" healthy="+std::to_string(!bad)+" mode="+std::to_string(mode)
         +" q="+std::to_string(q)+" result="+std::to_string(r)+" "+summary(system?readBatch([&s](uint64_t at,void* out,size_t n){return s.read(at,out,n);},system+0x815c8):Batch{});
 }

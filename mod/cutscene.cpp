@@ -39,12 +39,12 @@ std::string name(const discovery::Sampler& s,uint64_t p,uint64_t off){
 }
 ui::State screen(const discovery::Sampler& s){
     // The UI reader's layout, with an additional MenuPage class check before decoding its String.
-    ui::State r;auto state=ptr(s,s.base,ui::GameState);
-    if(object(s,state,ui::GameStateVtable)){
+    ui::State r;auto state=ptr(s,s.base,game::DSGameState::Slot);
+    if(object(s,state,game::DSGameState::Vtable)){
         auto now=rd<uint64_t>(s,state,ui::FlagsNow),next=rd<uint64_t>(s,state,ui::FlagsNext);
         if(now&&next){r.flagsKnown=true;r.flags=*now;r.next=*next;}
     }
-    auto menu=ptr(s,s.base,ui::Menu);if(!object(s,menu,ui::MenuVtable))return r;
+    auto menu=ptr(s,s.base,game::Menu::Slot);if(!object(s,menu,ui::MenuVtable))return r;
     auto pages=ptr(s,menu,ui::MenuPages),layers=ptr(s,menu,ui::MenuLayers);
     if(!object(s,pages,ui::PagesVtable)||!object(s,layers,ui::LayersVtable))return r;
 #ifndef MUTANT_CUTSCENE_OWNER
@@ -163,17 +163,17 @@ void menuMovie(const discovery::Sampler& s,State& out){
 }
 }
 Fast readFast(const discovery::Sampler& s){
-    Fast r;r.consumed=rd<uint8_t>(s,s.base,Consumed);auto u=ptr(s,s.base,Ui);
-    if(!object(s,u,UiClass))return r;
+    Fast r;r.consumed=rd<uint8_t>(s,s.base,Consumed);auto u=ptr(s,s.base,game::UIHub::Slot);
+    if(!object(s,u,game::UIHub::Vtable))return r;
     auto skip=ptr(s,u,0x2b0);if(object(s,skip,SkipClass)){r.skip=skip;r.bits=rd<uint8_t>(s,skip,0x20);}
     auto demo=ptr(s,u,0x298);if(object(s,demo,DemoClass)){r.demo=rd<uint8_t>(s,demo,0x28);r.done=rd<uint8_t>(s,demo,0x29);}
     return r;
 }
 State read(const discovery::Sampler& s){
     State r;r.ui=screen(s);r.fast=readFast(s);r.moviePause=rd<int32_t>(s,s.base,MoviePause);
-    auto module=ptr(s,s.base,Module);
-    if(object(s,module,ModuleClass)&&module<=UINT64_MAX-Movie&&object(s,module+Movie,MovieClass))
-        r.requested=identity(s,ptr(s,module+Movie,0x10),true);
+    auto module=ptr(s,s.base,game::GameModule::Slot);
+    if(object(s,module,game::GameModule::Vtable)&&module<=UINT64_MAX-game::GameModule::Movie&&object(s,module+game::GameModule::Movie,MovieClass))
+        r.requested=identity(s,ptr(s,module+game::GameModule::Movie,0x10),true);
     // Native request records contain a lock, not a vtable. Only their documented resource pointer is followed;
     // its MovieResource vtable and UUID must validate, as for GameMovie and MovieTag.
     r.current=identity(s,ptr(s,ptr(s,s.base,CurrentRequest),0x10),true);

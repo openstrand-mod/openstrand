@@ -29,19 +29,19 @@ struct Fake {
     void sequence(uint64_t p){q(p,base+SequenceClass);b(p+0x341,1);d(p+0x378,23);d(p+0x33c,900);d(p+0x3d8,2);b(p+0xa01,0);b(p+0xa02,0);
         q(p+0x450,0);q(p+0x58,stream);d(p+0x430,0);q(p+0x438,0);d(p+0x3a8,0);q(p+0x3b0,0);}
     void setup(){
-        q(base+mod::ui::GameState,gs);q(gs,base+mod::ui::GameStateVtable);q(gs+8,0);q(gs+16,0);
-        q(base+mod::ui::Menu,menu);q(menu,base+mod::ui::MenuVtable);q(menu+0xb0,pages);q(menu+0xb8,layers);d(menu+0x98,2);
+        q(base+mod::game::DSGameState::Slot,gs);q(gs,base+mod::game::DSGameState::Vtable);q(gs+8,0);q(gs+16,0);
+        q(base+mod::game::Menu::Slot,menu);q(menu,base+mod::ui::MenuVtable);q(menu+0xb0,pages);q(menu+0xb8,layers);d(menu+0x98,2);
         q(pages,base+mod::ui::PagesVtable);q(pages+8,menu);q(pages+0x10,page);q(layers,base+mod::ui::LayersVtable);d(layers+0x10,1);d(layers+0x20,0);
         q(page,base+PageClass);str(page,0x20,"DemoPauseMenuPage",chars+page);q(menu+0x20,menuRes);q(menuRes,base+mod::ui::ResourceVtable);
         zero(menuRes+mod::ui::PageTable,mod::ui::PageCount*8);q(menuRes+mod::ui::PageTable+16,page);
-        q(base+Module,module);q(module,base+ModuleClass);q(module+Movie,base+MovieClass);q(module+Movie+0x10,movieRes);
+        q(base+mod::game::GameModule::Slot,module);q(module,base+mod::game::GameModule::Vtable);q(module+mod::game::GameModule::Movie,base+MovieClass);q(module+mod::game::GameModule::Movie+0x10,movieRes);
         res(movieRes,true);res(queuedRes,true);q(base+CurrentRequest,request);q(request+0x10,movieRes);q(base+QueuedRequest,queue);q(queue+0x10,queuedRes);d(base+MoviePause,3);
         q(base+Master,seq+0x20);sequence(seq);sequence(child);res(seqRes,false);q(stream,entry);q(stream+8,uint64_t(1)<<59);q(entry+0x20,seqRes);
         d(seq+0x430,1);q(seq+0x438,children);zero(children,24);q(children,child+0x20);q(child+0x450,seq+0x20);
         d(seq+0x3a8,1);q(seq+0x3b0,events);q(events,event);q(event,base+SkipEventClass);d(event+0x34,1);q(event+0x38,policy);q(event+0x40,seq);
         q(policy,base+SkipResourceClass);zero(policy+8,16);d(policy+0x20,10);d(policy+0x28,800);d(policy+0x30,2);
         b(policy+0x34,1);b(policy+0x35,0);b(policy+0x36,1);b(policy+0x3c,3);b(policy+0x3d,2);q(policy+0x40,0x76543210);
-        q(base+Ui,u);q(u,base+UiClass);q(u+0x2b0,skip);q(u+0x298,demo);q(skip,base+SkipClass);b(skip+0x20,1);
+        q(base+mod::game::UIHub::Slot,u);q(u,base+mod::game::UIHub::Vtable);q(u+0x2b0,skip);q(u+0x298,demo);q(skip,base+SkipClass);b(skip+0x20,1);
         q(demo,base+DemoClass);b(demo+0x28,4);b(demo+0x29,0);b(base+Consumed,0);
         d(layers+0x64,1);q(layers+0x58,tags);zero(tags,32);d(tags,0x12345);q(tags+0x18,fn);q(fn,base+MovieFunctionClass);q(fn+0xc0,tag);
         q(tag,base+MovieTagClass);q(tag+0x100,movieRes);b(tag+0x108,1);
@@ -61,9 +61,9 @@ int main(){
     CHECK(good.policies.size()==1);if(!good.policies.empty()){auto& p=good.policies[0];CHECK(p.behavior==2&&p.stop==800&&p.autoFact==0x76543210&&p.confirmation==1&&p.loading==1&&p.context==2);}
     CHECK(describe(good).find("all-playing=unknown")!=std::string::npos&&describe(good).find("NotSkippable")!=std::string::npos);
     // Wrong classes at every typed boundary, not just the root.
-    for(auto p:{f.module,f.module+Movie,f.movieRes,f.seq,f.child,f.seqRes,f.event,f.policy,f.u,f.skip,f.demo,f.fn,f.tag,f.layers,f.page,f.menuRes}){
+    for(auto p:{f.module,f.module+mod::game::GameModule::Movie,f.movieRes,f.seq,f.child,f.seqRes,f.event,f.policy,f.u,f.skip,f.demo,f.fn,f.tag,f.layers,f.page,f.menuRes}){
         auto saved=f.mem;f.q(p,0xdeadbeef);auto bad=read(s);
-        if(p==f.module||p==f.module+Movie||p==f.movieRes)CHECK(!bad.requested.known);
+        if(p==f.module||p==f.module+mod::game::GameModule::Movie||p==f.movieRes)CHECK(!bad.requested.known);
         if(p==f.movieRes)CHECK(!bad.current.known&&!bad.menuMovie.known);
         if(p==f.seq)CHECK(bad.sequences.empty()&&!bad.sequencesComplete);
         if(p==f.child)CHECK(bad.sequences.size()==1&&!bad.sequencesComplete);

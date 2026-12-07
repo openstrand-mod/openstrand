@@ -36,7 +36,7 @@ struct Memory {
         put(a+0x38,x);put(a+0x40,y);put(a+0x48,z);put(a+0x104,uint8_t(0));
         if(guid){auto g=*rp::parseGuid(guid);std::memcpy(bytes.data()+(a + 0xde - Base),g.data(),16);}}
     void wire(){   // generator manager, resources and the mission system
-        put(Base+GeneratorManagerRva,GenManager);put(Base+GeneratorArrayRva,Resources);put(Base+MissionSystemRva,MissionSystem);
+        put(Base+GeneratorManagerRva,GenManager);put(Base+GeneratorArrayRva,Resources);put(Base+mod::game::DSMissionSystem::Slot,MissionSystem);
         put(Resources,Resource0);put(Resources+8,Resource0+0x100);}
     static void slotAt(Memory& m,unsigned i,uint64_t head,uint32_t seed,uint32_t uid,uint16_t gen,uint16_t nodes,uint16_t flags,uint32_t time){
         auto a=Slots+0x20ull*i;m.put(a,head);m.put(a+8,seed);m.put(a+0xc,uid);m.put(a+0x10,gen);m.put(a+0x12,nodes);m.put(a+0x16,flags);m.put(a+0x18,time);}
@@ -184,8 +184,8 @@ static void generatorsAndCounter(){
     Memory c;c.wire();c.put(Memory::MissionSystem+0xa8,uint32_t(1234));c.put(Memory::MissionSystem+0xac,uint32_t(98765));
     counter(c.s,c.log());CHECK(c.lines.size()==1&&has(c.lines[0],"counter=1234 timebase=98765 next_id=0x2000000000989b52"));
     Memory z;z.lines.clear();counter(z.s,z.log());CHECK(has(z.end(),"unavailable"));
-    z.wire();z.put(Memory::Base+MissionSystemRva,uint64_t(0x1000));z.lines.clear();counter(z.s,z.log());CHECK(has(z.end(),"counter=? timebase=?\n"));   // a pointer into nothing: both reads refuse
-    z.lines.clear();z.put(Memory::Base+MissionSystemRva,uint64_t(Memory::MissionSystem));z.denied={{Memory::MissionSystem+0xa8,4}};counter(z.s,z.log());CHECK(has(z.end(),"counter=? timebase=0\n")&&!has(z.end(),"next_id"));
+    z.wire();z.put(Memory::Base+mod::game::DSMissionSystem::Slot,uint64_t(0x1000));z.lines.clear();counter(z.s,z.log());CHECK(has(z.end(),"counter=? timebase=?\n"));   // a pointer into nothing: both reads refuse
+    z.lines.clear();z.put(Memory::Base+mod::game::DSMissionSystem::Slot,uint64_t(Memory::MissionSystem));z.denied={{Memory::MissionSystem+0xa8,4}};counter(z.s,z.log());CHECK(has(z.end(),"counter=? timebase=0\n")&&!has(z.end(),"next_id"));
 }
 static void tagging(){
     Memory m;m.crate(20,0x51,50,60,5);m.crate(21,0x52,51,60,5,G1);m.crate(22,0x53,52,60,5);m.crate(23,0x54,53,60,5);m.crate(24,0x55,54,60,5);
@@ -241,7 +241,7 @@ static void muleCensus(){
 static void postsCensus(){
     Memory m;
     const uint64_t slotPtr=Memory::Base+0x8000;
-    m.put(Memory::Base+mod::worldpost::ConstructionManagerRva,Memory::ConstManager);
+    m.put(Memory::Base+mod::game::DSConstructionPointManager::Slot,Memory::ConstManager);
     m.put(Memory::object(0x105)+0x30,uint32_t(4242));
     m.put(slotPtr+1,uint8_t(mod::worldpost::SlotPublic));
     // A map item (GUID) on a MULE post, and an order item on another post; an ordinary world record is not listed.
@@ -312,13 +312,13 @@ static void taking(){
     constexpr uint64_t Entity=Memory::Base+0x9000,Comp=Memory::Base+0x9100,Carrier=Memory::Base+0x9200,SlotArr=Memory::Base+0x9300,BackSlot=Memory::Base+0x9400,
         OtherSlot=Memory::Base+0x9500,PostCarrier=Memory::Base+0xa000,PostSlot=Memory::Base+0xa100;
     Memory m;
-    m.put(Entity+PorterComponent,Comp);m.put(Comp,Memory::Base+PorterComponentVtable);m.put(Comp+ComponentCarrier,Carrier);
+    m.put(Entity+mod::game::DSPlayerEntity::CarrierComponent,Comp);m.put(Comp,Memory::Base+mod::game::DSBaggage2CarrierComponent::Vtable);m.put(Comp+mod::game::DSBaggage2CarrierComponent::Carrier,Carrier);
     m.put(Carrier+0x10,int32_t(2));m.put(Carrier+0x18,SlotArr);m.put(SlotArr,OtherSlot);m.put(SlotArr+8,BackSlot);
     m.put(OtherSlot,uint8_t(1));m.put(OtherSlot+1,uint8_t(6));m.put(OtherSlot+0x28,Carrier);m.put(BackSlot,uint8_t(1));m.put(BackSlot+1,uint8_t(1));
     m.put(PostSlot,uint8_t(9));m.put(PostSlot+1,uint8_t(20));m.put(PostSlot+0x28,PostCarrier);
     const auto port=porterBack(m.s,Entity);CHECK(port&&port->carrier==Carrier&&port->slot==BackSlot);
     CHECK(!porterBack(m.s,0)&&!porterBack(m.s,Entity+8));
-    {Memory bad;bad.put(Entity+PorterComponent,Comp);bad.put(Comp,uint64_t(1));CHECK(!porterBack(bad.s,Entity));}   // not the carrier component's vtable
+    {Memory bad;bad.put(Entity+mod::game::DSPlayerEntity::CarrierComponent,Comp);bad.put(Comp,uint64_t(1));CHECK(!porterBack(bad.s,Entity));}   // not the carrier component's vtable
     m.put(BackSlot,uint8_t(9));CHECK(!porterBack(m.s,Entity));m.put(BackSlot,uint8_t(1));   // a slot of another carrier type is not the back
     m.crate(3,77,10,0,0);auto a=Memory::rec(3);m.put(a+0x104,uint8_t(4));
     m.put(a+0x21,uint8_t(2));m.put(a+0x80,uint8_t(9));m.put(a+0x84,uint32_t(0x105));m.put(a+0x90,PostSlot);

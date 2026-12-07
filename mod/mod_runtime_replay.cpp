@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "bt_layout.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -18,7 +19,7 @@ namespace mod_runtime {
 #ifdef _WIN32
         if(!sampler)return -1;
         if(replayUsable<0)replayUsable=replayCallsUsable()?1:0;
-        uint64_t s=0;if(!replayUsable||!sampler->read(sampler->base+0x7c0aff8,&s,8)||!s)return -1;
+        uint64_t s=0;if(!replayUsable||!sampler->read(sampler->base+mod::game::DSMissionSystem::Slot,&s,8)||!s)return -1;
         return reinterpret_cast<bool(*)(uint64_t,uint8_t)>(sampler->base+0x33acd40)(s,12)?1:0;
 #else
         return -1;
@@ -125,7 +126,7 @@ namespace mod_runtime {
             if(!mod::ui::privateRoomSettled(u.flagsKnown,u.flags)){note(("REPLAY private room exit refused: the room is not settled ("+mod::ui::flagNames(u.flags)+")\n").c_str());return false;}}
         if(!sampler->read(sampler->base+0x3411950,a,16)||std::memcmp(a,req,16)||!sampler->read(sampler->base+0x2c57cf0,b,16)||std::memcmp(b,look,16)){note("REPLAY private room: the functions differ\n");return false;}
         uint64_t facility=0,player=0,table=0;uint32_t handle=0x1fffff;
-        if(enter&&sampler->read(sampler->base+0x7be7980,&player,8)&&player&&sampler->read(player+0xfeb4,&handle,4)&&sampler->read(sampler->base+0x7bf4960,&table,8)&&table)
+        if(enter&&sampler->read(sampler->base+mod::game::DSPlayerSystem::Slot,&player,8)&&player&&sampler->read(player+0xfeb4,&handle,4)&&sampler->read(sampler->base+mod::game::DSConstructionPointManager::Slot,&table,8)&&table)
             facility=reinterpret_cast<uint64_t(*)(uint64_t,uint32_t,bool)>(sampler->base+0x2c57cf0)(table,handle,false);
         reinterpret_cast<void(*)(uint64_t,uint32_t,int32_t,uint64_t)>(sampler->base+0x3411950)(g,enter?0x3a1bb216u:0x303767f9u,-1,facility);
         std::ostringstream o;o<<"REPLAY private room "<<(enter?"entry":"exit")<<" asked (facility handle 0x"<<std::hex<<handle<<", facility "<<(facility?"found":"none")<<")\n";note(o.str().c_str());
@@ -269,9 +270,9 @@ namespace mod_runtime {
         if(fightsNow.active>0){o<<"; catchers";for(auto& c:mod::bts::readCatchers(*sampler,sampler->base))o<<" "<<c.percent<<"% (type "<<int(c.type)<<")";}
         o<<"\n";note(o.str().c_str());
         uint64_t manager=0,units=0;int32_t count=0;std::ostringstream u;
-        if(sampler->read(sampler->base+0x7bbb8c0,&manager,8)&&manager&&sampler->read(manager+0x440,&count,4)&&sampler->read(manager+0x448,&units,8)&&units&&count>0&&count<=256)
+        if(sampler->read(sampler->base+mod::game::GameActorManager::Slot,&manager,8)&&manager&&sampler->read(manager+mod::game::GameActorManager::UnitCount,&count,4)&&sampler->read(manager+mod::game::GameActorManager::Units,&units,8)&&units&&count>0&&count<=256)
             for(int32_t i=0;i<count;++i){uint64_t unit=0,vt=0;uint32_t n=0;
-                if(sampler->read(units+8*uint64_t(i),&unit,8)&&unit&&sampler->read(unit,&vt,8)&&sampler->read(unit+0x40,&n,4))u<<" "<<std::hex<<(vt-sampler->base)<<std::dec<<":"<<n;}
+                if(sampler->read(units+8*uint64_t(i),&unit,8)&&unit&&sampler->read(unit,&vt,8)&&sampler->read(unit+mod::game::GameActorUnit::ActorCount,&n,4))u<<" "<<std::hex<<(vt-sampler->base)<<std::dec<<":"<<n;}
         if(u.str()!=bossUnitsNoted){bossUnitsNoted=u.str();note(("BOSSLIFE actor units (vtable:actors)"+bossUnitsNoted+"\n").c_str());}
     }
     void Runtime::tickReplayWatch(uint64_t now){
@@ -280,7 +281,7 @@ namespace mod_runtime {
         if(!(replayWatch||config.groupReplays||bossLifeSurvey)||!sampler||now<replayCheckAt)return;replayCheckAt=now+1000;
 #ifdef _WIN32
         uint64_t g=0,flags=0;
-        if(sampler->read(sampler->base+0x7bf6e88,&g,8)&&g)sampler->read(g+8,&flags,8);
+        if(sampler->read(sampler->base+mod::game::DSGameState::Slot,&g,8)&&g)sampler->read(g+8,&flags,8);
         const int fact=replayFact();const int room=inPrivateRoom();
         replayRunning=fact==1;
         if(!replayWatch)return;
@@ -491,7 +492,7 @@ namespace mod_runtime {
         }catch(const std::exception& e){note((std::string("VOIDOUTSRV unavailable: ")+e.what()+"\n").c_str());}}
         if(!voidAdd||!groupVoidArea)return;
         auto anchor=anchorNow();if(!anchor.entity||!anchor.pose.available)return;
-        uint64_t manager=0;if(!sampler->read(sampler->base+0x7bee060,&manager,8)||!manager)return;
+        uint64_t manager=0;if(!sampler->read(sampler->base+mod::game::DSCatcherManager::Slot,&manager,8)||!manager)return;
         auto step=groupVoids.step(mod::voidout::read(*sampler,sampler->base,true),anchor.entity^manager,groupVoidArea(),
             mod::puppet::transform(anchor.pose).position,now,voidAdd);
         for(auto& e:step.say)note(("VOIDOUTSRV a crater appeared here -> server, key "+std::to_string(e.key)+"\n").c_str());
@@ -689,7 +690,7 @@ namespace mod_runtime {
     void Runtime::tickMuleGoto(uint64_t now) {
         auto& g=muleGoto;if(!g.active||!sampler)return;
         if(now>=g.watchUntil){g.active=false;std::ostringstream o;o<<"MULEGOAL test: forced end key "<<std::hex<<g.key<<std::dec<<" writes "<<g.writes<<" refusals "<<g.refusals<<" last "<<(g.stopped.empty()?"ok":g.stopped)<<"\n";note(o.str().c_str());return;}
-        mod::mulegoal::Vec3 mule{};bool placed=sampler->read(g.chain.actor+0x28,mule.data(),24);
+        mod::mulegoal::Vec3 mule{};bool placed=sampler->read(g.chain.actor+mod::game::GameActor::Place,mule.data(),24);
         if(now<g.until){
             auto anchor=anchorNow();std::string why="porter or MULE position unreadable";
             if(placed&&anchor.pose.available)why=mod::mulegoal::force(*sampler,sampler->base,g.chain,mule,mod::puppet::transform(anchor.pose).position,g.destination,g.first,mod::mulegoal::nativeWritable(),mod::mulegoal::nativePoke());

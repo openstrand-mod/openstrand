@@ -8,13 +8,13 @@
 // Every read is bounded and fails closed: a failed read, a null/non-canonical pointer, a length over TextMax or a text
 // that is neither UTF-8 nor UTF-16 leaves no name (and says why in Order::why).
 #include "discovery.h"
+#include "gamelayout.h"
 #include "orders.h"
 #include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
 namespace mod::ordernames {
-constexpr uint64_t MissionSystem=0x7c0aff8;       // the static mission system (image+0x7c0aff8)
 constexpr uint64_t LocalizedTextVtable=0x3c1e730; // LocalizedTextResource's vtable (image+0x3c1e730)
 constexpr uint64_t ScanBytes=0x200;               // the resource's first bytes searched for the name member
 constexpr size_t TextMax=1024;                    // a longer text is not a name (the report's bound)

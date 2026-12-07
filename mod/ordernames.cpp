@@ -124,7 +124,7 @@ const char* categoryName(int category){
     }
 }
 uint64_t generation(const discovery::Sampler& s,uint64_t base){
-    uint64_t system=0;return s.read(base+MissionSystem,&system,8)?system:0;
+    uint64_t system=0;return s.read(base+game::DSMissionSystem::Slot,&system,8)?system:0;
 }
 std::vector<Order> Reader::read(const discovery::Sampler& s,uint64_t base,const std::vector<uint64_t>& wanted){return read(s,base,orders::readTable(s,base),wanted);}
 std::vector<Order> Reader::read(const discovery::Sampler& s,uint64_t base,const orders::Table& table,const std::vector<uint64_t>& wanted){

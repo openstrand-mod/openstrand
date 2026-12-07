@@ -4,6 +4,7 @@
 // The game's info-log queue takes a finished text (game_offsets.md "Info log"); the mod adds an entry there and nothing
 // else: no table item, no saved state.
 #include "discovery.h"
+#include "gamelayout.h"
 #include "colours.h"
 #include <cstdint>
 #include <deque>
@@ -60,7 +61,7 @@ private:
 // queue (100 entries of 0x28 bytes, count at +0xfa0) and the slim lock (SRWLOCK) the game takes around an add. A notice
 // looks like the game's plain messages ("20 minutes have passed."): icon 0 (3 for a like), colour 0, sound 3, shown in the same
 // states; NoticeId is the id the mod's entries carry (no table item has it).
-constexpr uint64_t UiOwnerSlot=0x7c00128,UiClockSlot=0x7be6318,HudVtable=0x3e53850,Queue=0x28,QueueLock=0xfd0;
+constexpr uint64_t UiClockSlot=game::GameModule::Slot,HudVtable=0x3e53850,Queue=0x28,QueueLock=0xfd0;
 constexpr uint8_t Colour=0,Sound=3;constexpr uint32_t States=0x8201,NoticeId=0x434f4f50;
 // The game's info-log queue for the pinned build (signatures checked); throws when it cannot be verified.
 Api nativeApi(discovery::Sampler&);

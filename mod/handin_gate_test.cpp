@@ -23,7 +23,7 @@ struct Fake {
 };
 void readers(){
     Fake f;f.batch();auto m=f.memory();auto b=readBatch(m.read,0x1000);assert(b.known&&complete(b)&&b.groups.size()==1);
-    f.put(0x100000+Ui,uint64_t(0x7000));f.put(0x7000,uint64_t(0x100000+UiClass));f.put(0x71c8,uint64_t(0x8000));
+    f.put(0x100000+mod::game::UIHub::Slot,uint64_t(0x7000));f.put(0x7000,uint64_t(0x100000+mod::game::UIHub::Vtable));f.put(0x71c8,uint64_t(0x8000));
     f.put(0x8020,uint8_t(0));f.put(0x8178,uint64_t(0x4000));f.put(0x4030,uint64_t(0x8000));
     auto p=readPage(m.read,0x100000);assert(p.known&&p.owner==0x8000&&p.object==0x4000);
     f.put(0x4030,uint64_t(0x7000));assert(!readPage(m.read,0x100000).known);f.put(0x4030,uint64_t(0x8000));

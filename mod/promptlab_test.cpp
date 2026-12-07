@@ -26,10 +26,10 @@ struct World {
     // The fake game: the thunks as pinned, the player system with an empty list, the player-action object chain.
     void game(){
         bytes(ProjectRva,ProjectBytes,sizeof ProjectBytes);bytes(RegisterRva,RegisterBytes,sizeof RegisterBytes);bytes(UnregisterRva,UnregisterBytes,sizeof UnregisterBytes);
-        put<uint64_t>(Image+PlayerSystemGlobal,System);put<int32_t>(System+ListCount,0);put<int32_t>(System+ListCapacity,64);put<uint64_t>(System+ListArray,ArrayAt);
+        put<uint64_t>(Image+mod::game::DSPlayerSystem::Slot,System);put<int32_t>(System+ListCount,0);put<int32_t>(System+ListCapacity,64);put<uint64_t>(System+ListArray,ArrayAt);
         put<uint64_t>(ArrayAt,0);   // a page that reads
-        put<uint64_t>(Porter+PorterController,Controller);put<uint64_t>(Controller,Image+ControllerVtable);put<uint64_t>(Controller+ControllerState,State);
-        put<uint64_t>(State,Image+StateVtable);put<uint64_t>(State+StateAction,Action);put<uint64_t>(Action,Image+ActionVtable);}
+        put<uint64_t>(Porter+PorterController,Controller);put<uint64_t>(Controller,Image+mod::game::DSPlayerController::Vtable);put<uint64_t>(Controller+ControllerState,State);
+        put<uint64_t>(State,Image+mod::game::DSPlayerState::Vtable);put<uint64_t>(State+StateAction,Action);put<uint64_t>(Action,Image+ActionVtable);}
     int32_t count(){return get<int32_t>(System+ListCount);}
     uint32_t idAt(int i){return get<uint32_t>(ArrayAt+uint64_t(i)*RecordSize);}
     // 0x26e9ae0: a second register of an id does nothing; the block's first 24 bytes go to +0x08, its +0x38 to +0x40, the limit +0x50 starts at 45 degrees.
@@ -165,7 +165,7 @@ int main(){
      r.w.put<uint8_t>(Image+RegisterRva+9,0xe9);CHECK(check(r.s,Image).empty());
      r.w.put<uint8_t>(Image+UnregisterRva+1,0);CHECK(check(r.s,Image).find("unregister")!=std::string::npos);
      r.w.put<uint8_t>(Image+UnregisterRva+1,0xdb);
-     r.w.put<uint64_t>(Image+PlayerSystemGlobal,0);CHECK(!check(r.s,Image).empty());
+     r.w.put<uint64_t>(Image+mod::game::DSPlayerSystem::Slot,0);CHECK(!check(r.s,Image).empty());
      const auto out=r.say("prompt reg 1 9 0 0 0",r.frame());CHECK(has(out,"refused")&&has(out,"function check failed")&&r.regs==0);}
     // ---- reg, the list and the block ----
     {Rig r;const auto f=r.frame();
@@ -243,8 +243,8 @@ int main(){
      r.w.put<uint64_t>(Action+ActRecord,ArrayAt+0x1234);out=r.say("prompt dump",f);CHECK(has(out,"(not in the list)"));
      r.w.put<uint64_t>(Action,Image+0x1234);out=r.say("prompt dump",f);CHECK(has(out,"action object not reached")&&has(out,"list above is all")&&has(out,"rec 0 id=1"));   // the list alone
      r.w.put<uint64_t>(Action,Image+ActionVtable);r.w.put<uint64_t>(State,0);out=r.say("prompt dump",f);CHECK(has(out,"not reached")&&has(out,"DSPlayerState"));
-     r.w.put<uint64_t>(State,Image+StateVtable);r.w.put<uint64_t>(Controller,1);out=r.say("prompt dump",f);CHECK(has(out,"not reached"));
-     r.w.put<uint64_t>(Controller,Image+ControllerVtable);
+     r.w.put<uint64_t>(State,Image+mod::game::DSPlayerState::Vtable);r.w.put<uint64_t>(Controller,1);out=r.say("prompt dump",f);CHECK(has(out,"not reached"));
+     r.w.put<uint64_t>(Controller,Image+mod::game::DSPlayerController::Vtable);
      Frame noPorter=f;noPorter.porter=0;out=r.say("prompt dump",noPorter);CHECK(has(out,"not reached")&&has(out,"no porter entity"));
      // a long list shows its first MaxDump records
      Rig big;const Block blank{};for(uint32_t i=1;i<=40;++i)big.w.add(&blank,1000+i,1,0,0,false);
