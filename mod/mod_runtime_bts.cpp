@@ -1,5 +1,6 @@
 #include "runtime.h"
 #include "runtime_worldbts.h"
+#include "runtime_trapsteer.h"
 
 // The world's own gazers under the authority and puppets scheme (btworld.h; docs/reference/features/enemies.md "MULEs that react to every
 // Sam"): the members' selection and authority each look, the AI's sleep and wake, the suppression of a puppet's detection, the puppets'
@@ -127,7 +128,7 @@ namespace mod_runtime {
             if(s.player==config.playerId)own=obs.back();}
         auto remote=wbt->wbtHeard.fresh(now);   // what others say of gazers not followed here, and of those that are (a copy without a body here is kept by it)
         for(auto key:wbt->wbtFollowed){const auto* e=trapAuth.find(key);if(!e||!e->player||e->player==config.playerId)continue;
-            if(const auto at=trapMirror.where(key,now)){mod::worldmules::Heard h;h.key=key;h.player=e->player;h.epoch=e->epoch;h.at=at->at;remote.push_back(h);}}
+            if(const auto at=steer->trapMirror.where(key,now)){mod::worldmules::Heard h;h.key=key;h.player=e->player;h.epoch=e->epoch;h.at=at->at;remote.push_back(h);}}
         const auto picks=bw::select(looks,here,wbt->wbtFollowed,following,areaActive,otherM,remote,config.playerId);
         std::set<uint64_t> now_;wbt->wbtMineEntity.clear();wbt->wbtPuppetEntity.clear();
         for(const auto& pk:picks){const auto& l=looks[pk.index];
@@ -138,13 +139,13 @@ namespace mod_runtime {
             const std::string head="WORLDBT "+hexKey(pk.key)+" "+uuidText(l.g.uuid);
             wbtAuth.track(pk.key,0,now);
             if(pk.remote&&trapAuth.of(pk.key)==0){   // another game's gazer said near this porter: its authority is taken as heard, its place goes to the mirror
-                wbtAuth.heard(pk.key,pk.player,pk.epoch,now);trapMirror.member(pk.key,trapAuth.of(pk.key));
+                wbtAuth.heard(pk.key,pk.player,pk.epoch,now);steer->trapMirror.member(pk.key,trapAuth.of(pk.key));
                 ds::broadcast::SteerNews n;n.source=pk.player;ds::broadcast::SteerGroup g;ds::broadcast::SteerPose sp;sp.key=pk.key;sp.position=pk.at;sp.flags=ts::Alive;g.poses.push_back(sp);n.groups.push_back(g);
-                trapMirror.heard(n,now);
+                steer->trapMirror.heard(n,now);
                 note((head+": followed for the place player "+std::to_string(pk.player)+" says ("+std::to_string(int(std::hypot(pk.at[0]-l.at[0],pk.at[1]-l.at[1])))+" m from this game's copy)\n").c_str());}
             wbt->wbtHeard.forget(pk.key);
             au::Vec3 place=l.at;   // this game's own copy, when it runs it (or nobody does)
-            if(!trapAuth.mine(pk.key,config.playerId)){if(const auto at=trapMirror.where(pk.key,now))place=at->at;}
+            if(!trapAuth.mine(pk.key,config.playerId)){if(const auto at=steer->trapMirror.where(pk.key,now))place=at->at;}
             if(own.player)info.interest=mod::bt_authority::interest(bi::Kind::Gazer,place,own);
             // The nearer Sam's game may not have it (its body is only near him, or beyond its twelve): nobody having claimed it
             // for UnheldMs, a game that follows it does.
@@ -155,7 +156,7 @@ namespace mod_runtime {
             const auto why=!info.entity?au::Why::None:wbtAuth.decide(pk.key,bi::Kind::Gazer,place,alone?std::vector<mod::bt_authority::Observation>{own}:obs,config.playerId,now);
             if(why!=au::Why::None){++wbt->wbtStat.claims;
                 note((head+": this game takes it ("+au::name(why)+", epoch "+std::to_string(trapAuth.find(pk.key)->epoch)+", interest "+std::to_string(int(info.interest))+")\n").c_str());}
-            trapMirror.member(pk.key,trapAuth.of(pk.key));
+            steer->trapMirror.member(pk.key,trapAuth.of(pk.key));
             const auto* e=trapAuth.find(pk.key);
             const bool asleep=wbtAi(pk.key,w,info,head,now);
             if(e&&e->player==config.playerId&&info.entity){
@@ -193,7 +194,7 @@ namespace mod_runtime {
             std::array<double,3> at{};double heading=0;
             const auto* h=animHeardOf(key);
             if(h&&now<=h->at+AnimStaleMs)animPlaceAt(*h,now,at,heading);
-            else if(const auto m=trapMirror.where(key,now)){at=m->at;if(h)heading=h->s.heading;}   // no sample lately: where the STEER says
+            else if(const auto m=steer->trapMirror.where(key,now)){at=m->at;if(h)heading=h->s.heading;}   // no sample lately: where the STEER says
             else continue;
             if(!std::isfinite(at[0])||!std::isfinite(at[1])||!std::isfinite(at[2])||std::fabs(at[0])>bp::PlaceMaxM||std::fabs(at[1])>bp::PlaceMaxM||std::fabs(at[2])>bp::PlaceMaxM)continue;
             mod::bossapi::Transform t{};for(int c=0;c<3;++c)t.position[c]=at[size_t(c)];

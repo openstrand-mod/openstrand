@@ -1,5 +1,6 @@
 #include "runtime.h"
 #include "runtime_worldmules.h"
+#include "runtime_trapsteer.h"
 
 // The world's own camp MULEs and Demens under the authority and puppets scheme (worldmules.h; docs/reference/features/enemies.md
 // "MULEs that react to every Sam"), and the parts of the trap members' code that both share: the iteration over every member
@@ -166,7 +167,7 @@ namespace mod_runtime {
         namespace au=mod::authority;
         if(!w.puppet||!w.actor||trapAuth.mine(key,config.playerId))return;   // authorityAi wakes it
         if(enemyAnimPlaces(key,now))return;   // its authority's animation samples place it, every frame
-        const auto m=trapMirror.where(key,now);if(!m)return;
+        const auto m=steer->trapMirror.where(key,now);if(!m)return;
         const auto at=actorAt(actor);if(!at)return;
         // Seen by this porter (either end in his view): a long move slides; not seen: put there at once. No camera read: the old rule.
         int seen=-1;
@@ -182,7 +183,7 @@ namespace mod_runtime {
     // sync=authority's puppets (authority.h): each copy of another game's member placed toward the authority's place
     // (trapsteer::Mirror::where, carried forward by its speed) in small steps every PuppetEveryMs, its AI asleep.
     void Runtime::tickPuppets(uint64_t now,bool worldOnly){
-        uint64_t& gate=worldOnly?worldMules->worldPuppetAt:puppetTickAt;
+        uint64_t& gate=worldOnly?worldMules->worldPuppetAt:steer->puppetTickAt;
         if(!sampler||now<gate)return;
         ensureLeashApis();
 #ifndef MOD_FAKE_NETWORK
@@ -279,17 +280,17 @@ namespace mod_runtime {
 #endif
             trapAuth.track(pk.key,0,now,pk.group,au::WorldFirstM);
             if(pk.remote&&trapAuth.of(pk.key)==0){   // another game's MULE said near this porter: its authority is taken as heard, its place goes to the mirror
-                trapAuth.heard(pk.key,pk.player,pk.epoch,now);trapMirror.member(pk.key,trapAuth.of(pk.key));
+                trapAuth.heard(pk.key,pk.player,pk.epoch,now);steer->trapMirror.member(pk.key,trapAuth.of(pk.key));
                 ds::broadcast::SteerNews n;n.source=pk.player;ds::broadcast::SteerGroup g;ds::broadcast::SteerPose sp;sp.key=pk.key;sp.position=pk.at;sp.flags=ts::Alive;g.poses.push_back(sp);n.groups.push_back(g);
-                trapMirror.heard(n,now);
+                steer->trapMirror.heard(n,now);
                 note(("WORLDMULE "+hexKey(pk.key)+" "+uuidText(m.uuid)+": followed for the place player "+std::to_string(pk.player)+" says ("+std::to_string(int(std::hypot(pk.at[0]-m.position[0],pk.at[1]-m.position[1])))+" m from this game's copy)\n").c_str());}
             worldMules->worldHeard.forget(pk.key);
             std::optional<au::Vec3> place=m.position;   // this game's own copy, when its authority is silent or nobody's
-            if(!trapAuth.mine(pk.key,config.playerId)){if(const auto at=trapMirror.where(pk.key,now))place=at->at;}
+            if(!trapAuth.mine(pk.key,config.playerId)){if(const auto at=steer->trapMirror.where(pk.key,now))place=at->at;}
             const auto why=info.body?trapAuth.decide(pk.key,place,sams,config.playerId,now):au::Why::None;   // no body here: followed, never claimed
             if(why!=au::Why::None){++worldMules->worldStat.claims;
                 note(("WORLDMULE "+hexKey(pk.key)+" "+uuidText(m.uuid)+": this game takes it ("+au::name(why)+", epoch "+std::to_string(trapAuth.find(pk.key)->epoch)+authorityScores(pk.key,sams,now)+")\n").c_str());}
-            trapMirror.member(pk.key,trapAuth.of(pk.key));
+            steer->trapMirror.member(pk.key,trapAuth.of(pk.key));
             const auto* e=trapAuth.find(pk.key);
             if(e&&e->player==config.playerId&&info.body){ts::Member s;s.key=au::withEpoch(pk.key,e->epoch);s.at=m.position;s.flags=ts::Alive;mine.push_back(s);}
             authorityAi(pk.key,m.address,w,true,"WORLDMULE "+hexKey(pk.key)+" "+uuidText(m.uuid),now);}

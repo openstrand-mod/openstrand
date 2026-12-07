@@ -351,12 +351,14 @@ struct Runtime final {
     // Trap members in the same place (trapsteer.h): a convoy trap made in every game (games=all) is said by its owner
     // (the trigger player's game or the host's) through STEER, twice a second, and followed by the others: the walking
     // kinds by the forced destination (leashGroups), bosses placed at the owner's place when far off (tickTrapSteer).
-    mod::trapsteer::Owner trapOwner;mod::trapsteer::Mirror trapMirror;uint64_t trapSteerAt=0,trapSteerSentAt=0,trapSteerSent=0,trapSnaps=0;
-    std::map<std::string,mod::jobrunner::Glue::SteerTrap> trapSteerByOwner;   // the registry's owner ("tag:K") -> its trap
+    // Their state (the owner and the mirror, the traps by owner, the clocks and counters) and the authority's (who is able,
+    // the players near): TrapSteerState in runtime_trapsteer.h, held in steer (featurestate.h) and read by the registry,
+    // world and BT parts alone.
+    struct TrapSteerState;mod::FeatureState<TrapSteerState> steer;
     // sync=authority (authority.h): each member's authority, the game of the Sam it engages. Its copy there is awake and
     // says its place; every other game's copy is a puppet (AI asleep, placed by tickPuppets). authorityHeard feeds the
     // table before the mirror, so a hand-over's first pose is already taken from the new authority.
-    mod::authority::Table trapAuth;uint64_t puppetTickAt=0;
+    mod::authority::Table trapAuth;
     // Enemy animation (enemyanim.h, sync=authority): every game frame the animation records of this game's awake
     // authority copies are gathered (enemyAnimFrame); once a tick they are said with their places through ACT
     // (tickEnemyAnim). A puppet is written from the latest sample its authority said, every frame, and placed between its
@@ -427,8 +429,7 @@ struct Runtime final {
     // in a private room or loading (the presence flags he sends, ownLoading from tickSpawnReg, inEvent); `authority able
     // yes|no|auto` (lab) overrides it. Another player's: his presence flags (no protocol change), and the ACT able section
     // when he says it (ableHeard, fresh for AbleFreshMs): the lab override and what the flags cannot show (loading).
-    int ableOverride=-1;bool ownLoading=false;uint64_t ableTailUntil=0;static constexpr uint64_t AbleFreshMs=3000;
-    std::map<uint64_t,std::pair<bool,uint64_t>> ableHeard;
+    int ableOverride=-1;static constexpr uint64_t AbleFreshMs=3000;
     bool ownAble();
     std::string authorityScores(uint64_t key,const std::vector<mod::authority::Sam>& sams,uint64_t now);   // ", player P threat T [unable]" per Sam, for the AUTHORITY lines
     // Hits on the copies, their authority's conditions, and threat (enemyhit.h; sync=authority). A hit by this game's player on
@@ -526,7 +527,6 @@ struct Runtime final {
     // Their state (WorldInfo, the walkers, what was heard, the camera of the tick, the counters): WorldMuleState in
     // runtime_worldmules.h, held in worldMules (featurestate.h) and read by mod_runtime_world.cpp and mod_runtime_registry.cpp alone.
     struct WorldInfo;struct WorldMuleState;mod::FeatureState<WorldMuleState> worldMules;
-    mod::worldmules::Presence nearSams;   // the players near, with a grace (the registry's liveSams)
     bool puppetWantCamera=false;          // the camera of this tick is wanted, for a puppet's slide or snap (the HUD's job reads it)
     std::set<uint64_t> worldHandled;      // of the world MULEs followed, the ones (enemies::key) some game runs
     uint64_t enemyWorldIgnored=0;
