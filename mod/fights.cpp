@@ -1,4 +1,5 @@
 #include "fights.h"
+#include "../common/random.h"
 #include "fast_timers.h"
 #include <algorithm>
 #include <cmath>
@@ -189,7 +190,7 @@ void Fights::visit(const Local& l,bc::Client& client,uint64_t now){
     bool again=lastVisit_==std::make_pair(best->owner,best->info.fight);
     role_=Role::Visitor;owner_=best->owner;fight_=best->info.fight;joined_=false;commanded_=shownOnce_=false;state_.reset();
     if(!again){mine_=Report{};sent_=Report{};
-        {std::random_device random;do{mine_.token=(uint64_t(random())<<32)^random();}while(!mine_.token);}}
+        mine_.token=common::random64();}
     lastVisit_={owner_,fight_};sentOnce_=false;last_.clear();caught_=l.caught;alive_.clear();
     for(auto& g:l.gazers)alive_[bts::key(g.uuid)]=g.life>0;
     log_("FIGHT joining the fight of player "+std::to_string(owner_)+"\n");
