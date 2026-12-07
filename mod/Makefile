@@ -800,8 +800,8 @@ build/zipline-levels-test: zipline_levels_test.cpp zipline_levels.cpp zipline_le
 	$(CXX) $(FLAGS) zipline_levels_test.cpp zipline_levels.cpp ziplines.cpp groupevents.cpp own_strand.cpp structures.cpp discovery.cpp -o $@
 build/ziplines-test: ziplines_test.cpp ziplines.cpp ziplines.h own_strand.cpp own_strand.h structures.cpp structures.h discovery.cpp | build
 	$(CXX) $(FLAGS) ziplines_test.cpp ziplines.cpp own_strand.cpp structures.cpp discovery.cpp -o $@
-build/serverworld-test: serverworld_test.cpp serverworld.cpp serverworld.h ../world/idtag.h ../world/json.h discovery.cpp | build
-	$(CXX) $(FLAGS) -pthread serverworld_test.cpp serverworld.cpp discovery.cpp -o $@
+build/serverworld-test: serverworld_test.cpp serverworld.cpp serverworld.h ../world/idtag.h ../world/json.h discovery.cpp codepatch.h codepatch_fake.h $(CODEPATCH_LIB) | build
+	$(CXX) $(FLAGS) -pthread serverworld_test.cpp serverworld.cpp discovery.cpp $(CODEPATCH_LIB) -o $@
 build/freebuild-test: freebuild_test.cpp freebuild.cpp freebuild.h | build
 	$(CXX) $(FLAGS) freebuild_test.cpp freebuild.cpp -o $@
 build/groupreplay-test: groupreplay_test.cpp groupreplay.cpp groupreplay.h | build
@@ -1401,7 +1401,7 @@ test: photo-mode-test
 
 # TEST-ONLY fast-timers mode (../docs/reference/fast-timers.md): default off, shrinks mod timers when enabled, refused
 # in COOP_RELEASE.
-FAST_TIMERS_SRC = fast_timers_test.cpp config.cpp strand_notices.cpp lostcargo.cpp serverworld.cpp chat.cpp serverinfo.cpp playerstats.cpp dialog.cpp mapicons.cpp colours.cpp board.cpp groupmarkers.cpp marker.cpp groupfootpaths.cpp groupevents.cpp groupsigns.cpp livebuild.cpp parked.cpp handover.cpp vehicleload.cpp together.cpp online.cpp offer_strand.cpp own_strand.cpp received.cpp structures.cpp groupwear.cpp groupsupply.cpp groupweather.cpp weather.cpp environment.cpp groupmules.cpp enemy_poses.cpp enemies.cpp fights.cpp bts.cpp storyboss.cpp ui.cpp groupreplay.cpp grouporders.cpp orders.cpp groupscan.cpp groupsignals.cpp signals.cpp rescue.cpp carryplayer.cpp testmode.cpp roster.cpp notice.cpp nametag.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp
+FAST_TIMERS_SRC = fast_timers_test.cpp config.cpp strand_notices.cpp lostcargo.cpp serverworld.cpp chat.cpp serverinfo.cpp playerstats.cpp dialog.cpp mapicons.cpp colours.cpp board.cpp groupmarkers.cpp marker.cpp groupfootpaths.cpp groupevents.cpp groupsigns.cpp livebuild.cpp parked.cpp handover.cpp vehicleload.cpp together.cpp online.cpp offer_strand.cpp own_strand.cpp received.cpp structures.cpp groupwear.cpp groupsupply.cpp groupweather.cpp weather.cpp environment.cpp groupmules.cpp enemy_poses.cpp enemies.cpp fights.cpp bts.cpp storyboss.cpp ui.cpp groupreplay.cpp grouporders.cpp orders.cpp groupscan.cpp groupsignals.cpp signals.cpp rescue.cpp carryplayer.cpp testmode.cpp roster.cpp notice.cpp nametag.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp $(CODEPATCH_LIB)
 build/fast-timers-test: $(FAST_TIMERS_SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) $(FAST_TIMERS_SRC) -o $@
 fast-timers-test: build/fast-timers-test
@@ -1794,9 +1794,9 @@ endif
 test: lpredirect-test
 # Enemy perception lab (perception.h): lines, gate, reads on a fake AI manager, the filter's decision and put-back, the
 # mute's thunks and vtable copy, the body's stimulus; on Windows (WSL interop) the real filter and both thunks executed.
-PERCEPTION_SRC = perception_test.cpp perception.cpp perception_hooks.cpp
+PERCEPTION_SRC = perception_test.cpp perception.cpp perception_hooks.cpp $(CODEPATCH_LIB)
 PERCEPTION_MUTANTS = PERCEPTION_RELEASE PERCEPTION_PICK_ANY PERCEPTION_FOLLOW_ANY PERCEPTION_SWAP_NONE PERCEPTION_BLOCK_NONE PERCEPTION_RESTORE_ANY PERCEPTION_THUNK_TARGET PERCEPTION_NODE_ANY
-build/perception-test: $(PERCEPTION_SRC) perception.h perception_hooks.h localplayer.h gamelayout.h | build
+build/perception-test: $(PERCEPTION_SRC) perception.h perception_hooks.h localplayer.h gamelayout.h codepatch.h | build
 	$(CXX) $(FLAGS) $(PERCEPTION_SRC) -o $@
 perception-test: build/perception-test
 	./build/perception-test
@@ -2051,7 +2051,7 @@ storysave-test:
 
 # The interaction-prompt lab verb (promptlab.h; lab only): the parser, the 0x40-byte input block, the pins, register/move/clear/
 # dump/follow against a fake player system, the refusals and the world change; one mutant per protection.
-PROMPTLAB_SRC = promptlab_test.cpp promptlab.cpp hudrow.cpp discovery.cpp ../core/core.cpp
+PROMPTLAB_SRC = promptlab_test.cpp promptlab.cpp hudrow.cpp discovery.cpp ../core/core.cpp $(CODEPATCH_LIB)
 PROMPTLAB_MUTANTS = PROMPTLAB_GATE PROMPTLAB_PINS PROMPTLAB_BLOCK_ANGLE PROMPTLAB_ANGLE PROMPTLAB_RANGE PROMPTLAB_MAX PROMPTLAB_FOREIGN PROMPTLAB_WORLD PROMPTLAB_GAME PROMPTLAB_SPECIAL PROMPTLAB_SLOT PROMPTLAB_LABEL PROMPTLAB_LIMIT PROMPTLAB_HEADING PROMPTLAB_WRAP PROMPTLAB_ARB PROMPTLAB_PROJECT_PIN PROMPTLAB_UNKNOWN PROMPTLAB_ROW_RANGE PROMPTLAB_ROW_LABEL PROMPTLAB_ROW_FUNCTION PROMPTLAB_ROW_OWN PROMPTLAB_ROW_FULL PROMPTLAB_ROW_PLANAR PROMPTLAB_ROW_RANGE_TEST PROMPTLAB_ROW_FACING PROMPTLAB_ROW_TOKEN PROMPTLAB_ROW_SPECIAL PROMPTLAB_ROW_DEVICE PROMPTLAB_ROW_SOURCE PROMPTLAB_ROW_SITE
 PROMPTLAB_MUTANTS += PROMPTLAB_TEXT_UTF16 PROMPTLAB_KEY_DOMAIN PROMPTLAB_RENDER_PIN PROMPTLAB_RENDER_OWN PROMPTLAB_RENDER_SOURCE PROMPTLAB_RENDER_MODE PROMPTLAB_RENDER_TYPE PROMPTLAB_RENDER_STRING PROMPTLAB_RENDER_TEXT PROMPTLAB_RENDER_RESTORE PROMPTLAB_RENDER_TABLE PROMPTLAB_RENDER_LOADED
 PROMPTLAB_MUTANTS += PROMPTLAB_KEY_TAG PROMPTLAB_KEY_REPORT_ONCE PROMPTLAB_ROWS_CAPACITY PROMPTLAB_ROWS_ORDER PROMPTLAB_ROWS_DISTINCT PROMPTLAB_ROWS_OFF PROMPTLAB_ROWS_TEXT
@@ -2124,12 +2124,12 @@ storycards-test: build/storycards-test
 	python3 -B mutants.py --sources "$(STORYCARDS_SRC)" --prefix build/mutant-storycards- $(STORYCARDS_MUTANTS) && echo KILLED $(words $(STORYCARDS_MUTANTS)) storycards mutants
 test: storycards-test
 
-HANDPROMPT_SRC = handprompt_test.cpp handprompt.cpp hudrow.cpp handover.cpp nametag.cpp carry_visual.cpp discovery.cpp ../core/core.cpp config.cpp
+HANDPROMPT_SRC = handprompt_test.cpp handprompt.cpp hudrow.cpp handover.cpp nametag.cpp carry_visual.cpp discovery.cpp ../core/core.cpp config.cpp $(CODEPATCH_LIB)
 HANDPROMPT_MUTANTS = HANDPROMPT_INPUT HANDPROMPT_OWNER HANDPROMPT_HEADING HANDPROMPT_STOP HANDPROMPT_WORLD HANDPROMPT_REMIND HANDPROMPT_SOURCE HANDPROMPT_PAIR HANDPROMPT_ATOMIC HANDPROMPT_PRIORITY HANDPROMPT_WAIT HANDPROMPT_CONFIG
 HANDPROMPT_MUTANTS += HANDPROMPT_COUNT
 HANDPROMPT_MUTANTS += HANDPROMPT_COUNT_BOUND HANDPROMPT_INPUT_TYPE
-HANDPROMPT_MUTANTS += HANDPROMPT_ROLLBACK HANDPROMPT_QWERTY
-build/handprompt-test: $(HANDPROMPT_SRC) handprompt.h hudrow.h handover.h config.h cargo.h carry_visual.h nametag.h discovery.h ../world/json.h | build
+HANDPROMPT_MUTANTS += CODEPATCH_NO_ROLLBACK HANDPROMPT_QWERTY
+build/handprompt-test: $(HANDPROMPT_SRC) handprompt.h hudrow.h codepatch.h codepatch_fake.h handover.h config.h cargo.h carry_visual.h nametag.h discovery.h ../world/json.h | build
 	$(CXX) $(FLAGS) $(HANDPROMPT_SRC) -o $@
 .PHONY: handprompt-test handover-test
 handprompt-test: build/handprompt-test

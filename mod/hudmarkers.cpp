@@ -5,9 +5,7 @@
 #include <cstring>
 #include <stdexcept>
 #include <string>
-#ifdef _WIN32
-#include <windows.h>
-#endif
+#include "codepatch.h"
 namespace mod::hudmarkers {
 uint64_t iconId(uint64_t player){
     uint64_t h=1469598103934665603ull;for(unsigned char c:std::to_string(player)){h^=c;h*=1099511628211ull;}
@@ -242,11 +240,7 @@ void hook(void* list){
     }
     sort(list);
 }
-void writeCode(uint64_t at,const void* bytes,size_t n){
-    DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(at),n,PAGE_EXECUTE_READWRITE,&old))throw std::runtime_error("HUD code cannot be written");
-    if(n==4){uint32_t v=0;std::memcpy(&v,bytes,4);*reinterpret_cast<volatile uint32_t*>(at)=v;}   // one store (inside one cache line)
-    else std::memcpy(reinterpret_cast<void*>(at),bytes,n);
-    VirtualProtect(reinterpret_cast<void*>(at),n,old,&ignored);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(at),n);}
+codepatch::Group patches("hudmarkers");
 }
 void install(discovery::Sampler& s,const Board& b){
     static const uint8_t site[8]={0x48,0x8b,0xce,0xe8,0x3a,0xcf,0xff,0xff};
@@ -268,8 +262,10 @@ void install(discovery::Sampler& s,const Board& b){
     if(!s.read(s.base+Stub,pad,12))throw std::runtime_error("HUD padding unreadable");for(auto x:pad)if(x!=0xcc)throw std::runtime_error("HUD padding in use");
     imageBase=s.base;sort=reinterpret_cast<SortFn>(s.base+Sort);add=reinterpret_cast<AddFn>(s.base+Add);
     assign=reinterpret_cast<AssignFn>(s.base+Assign);shown=reinterpret_cast<ShownFn>(s.base+Shown);board.store(&b,std::memory_order_release);
-    uint8_t stub[12]={0x48,0xb8,0,0,0,0,0,0,0,0,0xff,0xe0};void* target=reinterpret_cast<void*>(hook);std::memcpy(stub+2,&target,8);writeCode(s.base+Stub,stub,12);
-    const int32_t rel=int32_t(int64_t(Stub)-int64_t(CallSite+5));writeCode(s.base+CallSite+1,&rel,4);
+    const auto rel=codepatch::rel32(s.base+CallSite+5,s.base+Stub);if(!rel)throw std::runtime_error("HUD code cannot be written");
+    std::string why;   // the call's four displacement bytes: one store inside one cache line
+    if(!patches.apply({codepatch::code("HUD stub",s.base+Stub,codepatch::jump(codepatch::Jump::Rax12,s.base+Stub,reinterpret_cast<uint64_t>(hook))),
+        codepatch::code("HUD call",s.base+CallSite+1,codepatch::bytesOf(*rel))},why))throw std::runtime_error(why);
 }
 void attach(const Board& b){pings.store(&b,std::memory_order_release);}
 void attachHelp(const Board& b){help.store(&b,std::memory_order_release);}

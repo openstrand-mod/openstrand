@@ -6,9 +6,7 @@
 #include <chrono>
 #include <cstring>
 #include <stdexcept>
-#ifdef _WIN32
-#include <windows.h>
-#endif
+#include "codepatch.h"
 namespace mod::serverworld {
 Answer parse(const std::string& body){
     Answer a;
@@ -101,27 +99,22 @@ bool isPadding(const Read& read,uint64_t base,uint32_t at){
     std::array<uint8_t,12> got{};if(!read(base+at,got.data(),12))return false;
     return std::all_of(got.begin(),got.end(),[](uint8_t c){return c==0xcc;});}
 }
-State apply(uint64_t base,uint64_t gateHook,uint64_t loadHook,uint64_t saveHook,const Read& read,const Write& write){
+State apply(uint64_t base,uint64_t gateHook,uint64_t loadHook,uint64_t saveHook,const Read& read,codepatch::Group& group){
 #ifndef MUTANT_SERVERWORLD_NOCHECK
     for(uint32_t s:GateSites)if(!callsTo(read,base,s,Gate))return State::Differs;
     if(!callsTo(read,base,LoadSite,Load)||!callsTo(read,base,SaveSite,Save))return State::Differs;
     std::array<uint8_t,12> head{};if(!read(base+Gate,head.data(),12)||head!=GateHead)return State::Differs;
     if(!isPadding(read,base,GateStub)||!isPadding(read,base,LoadStub)||!isPadding(read,base,SaveStub))return State::Differs;
 #endif
-    struct Done {uint64_t at;std::array<uint8_t,12> was;size_t size;};std::vector<Done> done;
-    auto put=[&](uint64_t at,const uint8_t* bytes,size_t size){
-        Done d{at,{},size};if(!read(at,d.was.data(),size)||!write(at,bytes,size))return false;
-        done.push_back(d);return true;};
-    auto undo=[&]{
-#ifndef MUTANT_SERVERWORLD_ROLLBACK
-        for(auto d=done.rbegin();d!=done.rend();++d)write(d->at,d->was.data(),d->size);
-#endif
-        return State::Failed;};
+    // The stubs first, then the calls that lead to them: one group, all of them or none.
+    std::vector<codepatch::Item> items;
+    auto put=[&](const char* what,uint64_t at,const uint8_t* bytes,size_t size){items.push_back(codepatch::code(what,at,std::vector<uint8_t>(bytes,bytes+size)));};
     const auto a=stubTo(gateHook),b=stubTo(loadHook),v=stubTo(saveHook);
-    if(!put(base+GateStub,a.data(),a.size())||!put(base+LoadStub,b.data(),b.size())||!put(base+SaveStub,v.data(),v.size()))return undo();
-    for(uint32_t s:GateSites){const int32_t r=rel(s,GateStub);if(!put(base+s+1,reinterpret_cast<const uint8_t*>(&r),4))return undo();}
-    const int32_t r=rel(LoadSite,LoadStub);if(!put(base+LoadSite+1,reinterpret_cast<const uint8_t*>(&r),4))return undo();
-    const int32_t w=rel(SaveSite,SaveStub);if(!put(base+SaveSite+1,reinterpret_cast<const uint8_t*>(&w),4))return undo();
+    put("gate stub",base+GateStub,a.data(),a.size());put("load stub",base+LoadStub,b.data(),b.size());put("save stub",base+SaveStub,v.data(),v.size());
+    for(uint32_t s:GateSites){const int32_t r=rel(s,GateStub);put("gate call",base+s+1,reinterpret_cast<const uint8_t*>(&r),4);}
+    const int32_t r=rel(LoadSite,LoadStub);put("load call",base+LoadSite+1,reinterpret_cast<const uint8_t*>(&r),4);
+    const int32_t w=rel(SaveSite,SaveStub);put("save call",base+SaveSite+1,reinterpret_cast<const uint8_t*>(&w),4);
+    std::string why;if(!group.apply(items,why))return State::Failed;
     return State::On;
 }
 uint64_t delayAfter(const Answer& a,const std::string& key,unsigned& failures){
@@ -185,11 +178,9 @@ uint64_t saveHook(void* manager,void* stream,void* r8,void* r9){
 void install(discovery::Sampler& s,Filter& f){
     gateOriginal=reinterpret_cast<GateFn>(s.base+Gate);loadOriginal=reinterpret_cast<LoadFn>(s.base+Load);saveOriginal=reinterpret_cast<SaveFn>(s.base+Save);gameBase=s.base;active.store(&f,std::memory_order_release);
     auto* sp=&s;
+    static codepatch::Group group("serverworld");
     const State st=apply(s.base,reinterpret_cast<uint64_t>(&gateHook),reinterpret_cast<uint64_t>(&loadHook),reinterpret_cast<uint64_t>(&saveHook),
-        [sp](uint64_t at,uint8_t* out,size_t n){return sp->read(at,out,n);},
-        [](uint64_t at,const uint8_t* bytes,size_t n){
-            DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(at),n,PAGE_EXECUTE_READWRITE,&old))return false;
-            std::memcpy(reinterpret_cast<void*>(at),bytes,n);VirtualProtect(reinterpret_cast<void*>(at),n,old,&ignored);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(at),n);return true;});
+        [sp](uint64_t at,uint8_t* out,size_t n){return sp->read(at,out,n);},group);
     if(st!=State::On){active.store(nullptr,std::memory_order_release);throw std::runtime_error(std::string("the game's code ")+label(st));}
 }
 Stats stats(){return {asked.load(std::memory_order_relaxed),refused.load(std::memory_order_relaxed),loads.load(std::memory_order_relaxed),saves.load(std::memory_order_relaxed),leftOut.load(std::memory_order_relaxed)};}

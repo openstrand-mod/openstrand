@@ -4,9 +4,7 @@
 #include <cstring>
 #include <mutex>
 #include <stdexcept>
-#ifdef _WIN32
-#include <windows.h>
-#endif
+#include "codepatch.h"
 namespace mod::replayhooks {
 namespace {
 std::atomic<bool> on{false};std::atomic<int64_t> mission{-1};std::atomic<int32_t> code{-1};
@@ -33,10 +31,7 @@ uint64_t start(uint64_t s,uint64_t id,uint64_t r8,uint64_t r9){
     if(ok)mission.store(int64_t(id));
     keep({Kind::Start,id,ok?1u:0u,0});
     return result;}
-void writeCode(uint64_t at,const void* bytes,size_t n){
-    DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(at),n,PAGE_EXECUTE_READWRITE,&old))throw std::runtime_error("code cannot be written");
-    if(n==4){uint32_t v=0;std::memcpy(&v,bytes,4);*reinterpret_cast<volatile uint32_t*>(at)=v;}else std::memcpy(reinterpret_cast<void*>(at),bytes,n);
-    VirtualProtect(reinterpret_cast<void*>(at),n,old,&ignored);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(at),n);}
+codepatch::Group patches("replayhooks");
 struct Site { uint64_t call,target,pad; uint8_t head[8]; Fn* original; void* hook; };
 #endif
 }
@@ -60,10 +55,13 @@ void install(discovery::Sampler& s){
         if(!s.read(s.base+site.pad,pad,12))throw std::runtime_error("padding unreadable");
         for(auto b:pad)if(b!=0xcc)throw std::runtime_error("padding in use");}
     imageBase=s.base;
+    std::vector<codepatch::Item> items;
     for(auto& site:sites){
         *site.original=reinterpret_cast<Fn>(s.base+site.target);
-        uint8_t abs[12]={0x48,0xb8,0,0,0,0,0,0,0,0,0xff,0xe0};std::memcpy(abs+2,&site.hook,8);writeCode(s.base+site.pad,abs,12);
-        const int32_t to=int32_t(int64_t(site.pad)-int64_t(site.call+5));writeCode(s.base+site.call+1,&to,4);}
+        const auto to=codepatch::rel32(s.base+site.call+5,s.base+site.pad);if(!to)throw std::runtime_error("code cannot be written");
+        items.push_back(codepatch::code("replay stub",s.base+site.pad,codepatch::jump(codepatch::Jump::Rax12,s.base+site.pad,reinterpret_cast<uint64_t>(site.hook))));
+        items.push_back(codepatch::code("replay call",s.base+site.call+1,codepatch::bytesOf(*to)));}
+    std::string why;if(!patches.apply(items,why))throw std::runtime_error(why);
     on.store(true);
 }
 #else

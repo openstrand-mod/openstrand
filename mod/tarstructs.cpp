@@ -6,9 +6,7 @@
 #include <cstring>
 #include <sstream>
 #include <stdexcept>
-#ifdef _WIN32
-#include <windows.h>
-#endif
+#include "codepatch.h"
 namespace mod::tarstructs {
 namespace ms=mod::mstate;
 bool spares(const std::string& kind,const trapopts::Options& o){
@@ -97,9 +95,7 @@ float hook(const double* p,uint64_t entity){
 }
 #ifdef _WIN32
 namespace {
-void writeCode(uint64_t at,const void* bytes,size_t n){
-    DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(at),n,PAGE_EXECUTE_READWRITE,&old))throw std::runtime_error("structure tick code cannot be written");
-    std::memcpy(reinterpret_cast<void*>(at),bytes,n);VirtualProtect(reinterpret_cast<void*>(at),n,old,&ignored);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(at),n);}
+codepatch::Group patches("tarstructs");
 }
 void install(discovery::Sampler& s){
     if(installed())return;
@@ -109,8 +105,12 @@ void install(discovery::Sampler& s){
     if(!s.read(s.base+Stub,pad,sizeof pad))throw std::runtime_error("the padding is unreadable");
     for(auto c:pad)if(c!=0xcc)throw std::runtime_error("the padding is in use");
     tarOriginal=reinterpret_cast<TarFn>(s.base+TarValue);
-    uint8_t stub[12]={0x48,0xb8,0,0,0,0,0,0,0,0,0xff,0xe0};void* target=reinterpret_cast<void*>(hook);std::memcpy(stub+2,&target,8);writeCode(s.base+Stub,stub,12);
-    const int32_t rel=int32_t(int64_t(Stub)-int64_t(Site+5));writeCode(s.base+Site+1,&rel,4);   // one store within one cache line
+    using codepatch::Jump;using codepatch::jump;const uint64_t B=s.base;
+    const auto rel=codepatch::rel32(B+Site+5,B+Stub);if(!rel)throw std::runtime_error("structure tick code cannot be written");
+    const std::vector<codepatch::Item> items={
+        codepatch::code("stub",B+Stub,jump(Jump::Rax12,B+Stub,reinterpret_cast<uint64_t>(hook))),
+        codepatch::code("call",B+Site+1,codepatch::bytesOf(*rel))};   // one store within one cache line
+    std::string why;if(!patches.apply(items,why))throw std::runtime_error(why);
     hooked.store(true,std::memory_order_release);
 }
 #else

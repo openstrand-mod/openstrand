@@ -1,6 +1,7 @@
 #pragma once
 // Native action-HUD rows for build 13300582. Shared by the product hand-over prompt and promptlab.
 // Presentation only: no input dispatch, mission notification or cargo calls. Every native target is pinned.
+#include "codepatch.h"
 #include "discovery.h"
 #include "gamelayout.h"
 #include <array>
@@ -186,9 +187,9 @@ std::vector<std::string> rowDumpLines(const discovery::Sampler&,uint64_t base);
 // The hook's installation, injected (Windows: the call site rewritten to the mod's function).
 struct RowHook {std::function<std::string(RowBoard&)> install;std::function<void()> uninstall;std::string unavailable;};
 RowHook rowHook(const discovery::Sampler&);   // throws off Windows
-using CodeWrite=std::function<void(uint64_t,const void*,size_t)>;
-// Install as one transaction. A write refusal restores the original sites and padding before returning its reason.
-std::string patchHooks(const discovery::Sampler&,uint64_t base,uint64_t producer,uint64_t renderer,const CodeWrite&);
+// Install as one transaction (one codepatch::Group): a write refusal puts back the sites and padding written before it
+// and returns its reason.
+std::string patchHooks(const discovery::Sampler&,uint64_t base,uint64_t producer,uint64_t renderer,codepatch::Group&);
 std::vector<std::string> rowShutdown();         // restores hooks/opacity and returns cleanup reports for the caller's log
 constexpr double RowRemindS=60;
 // Read-only player-controller/state/action chain, with exact vtables. Unknown returns SourceNone.

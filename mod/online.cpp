@@ -6,9 +6,7 @@
 #include <memory>
 #include <stdexcept>
 #include <vector>
-#ifdef _WIN32
-#include <windows.h>
-#endif
+#include "codepatch.h"
 namespace mod::online {
 bool Requester::tick(uint64_t now,const State& s){
     if(!s.present)return false;
@@ -44,13 +42,11 @@ void(*assignString)(void*,void*)=nullptr;
 bool plainBody(int,void* in,void* out){assignString(out,in);return true;}
 bool same(discovery::Sampler& s,uint64_t rva,const std::vector<uint8_t>& bytes){
     std::vector<uint8_t> got(bytes.size());return s.read(s.base+rva,got.data(),got.size())&&got==bytes;}
-bool redirect(uint64_t address,void* target){
-    uint8_t jump[12]={0x48,0xb8,0,0,0,0,0,0,0,0,0xff,0xe0};   // mov rax, target; jmp rax
-    std::memcpy(jump+2,&target,8);DWORD old=0,ignored=0;
-    if(!VirtualProtect(reinterpret_cast<void*>(address),sizeof jump,PAGE_EXECUTE_READWRITE,&old))return false;
-    std::memcpy(reinterpret_cast<void*>(address),jump,sizeof jump);
-    VirtualProtect(reinterpret_cast<void*>(address),sizeof jump,old,&ignored);
-    FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(address),sizeof jump);return true;}
+// Both body functions become `mov rax, plainBody; jmp rax`, together or not at all.
+bool redirectBoth(uint64_t a,uint64_t b){
+    static codepatch::Group group("online plain bodies");
+    const uint64_t to=reinterpret_cast<uint64_t>(&plainBody);
+    std::string why;return group.apply({codepatch::code("read body",a,codepatch::jump(codepatch::Jump::Rax12,a,to)),codepatch::code("write body",b,codepatch::jump(codepatch::Jump::Rax12,b,to))},why);}
 }
 #endif
 Api nativeApi(discovery::Sampler& s){
@@ -94,7 +90,7 @@ Api nativeApi(discovery::Sampler& s){
         return true;};
     a.plain=[base,readRva,writeRva,assignRva]{
         assignString=reinterpret_cast<void(*)(void*,void*)>(base+assignRva);
-        return redirect(base+readRva,reinterpret_cast<void*>(&plainBody))&&redirect(base+writeRva,reinterpret_cast<void*>(&plainBody));};
+        return redirectBoth(base+readRva,base+writeRva);};
     a.resume=[sp,base,taskSlot]{
         uint64_t task=0;uint32_t ts=0;uint8_t step=0;
         if(!sp->read(base+taskSlot,&task,8)||!task||!sp->read(task+8,&ts,4)||!sp->read(task+0x38,&step,1)||ts!=3||step!=3)return false;

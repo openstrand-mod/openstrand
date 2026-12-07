@@ -1,4 +1,5 @@
 #include "mulehit.h"
+#include "codepatch.h"
 #include "gamelayout.h"
 #include "wrapguard.h"
 #include <algorithm>
@@ -306,25 +307,13 @@ void wrapThrowEvent(uint64_t self,const uint32_t* hash,uint8_t a,uint8_t b){
     const wrapguard::Scope inside;
     uint32_t h=0;if(plain(reinterpret_cast<uint64_t>(hash),&h,4)&&h==SwingEvent&&gate().silence(entityOfMode(self,ThrowModeAt))){gate().stats.swings.fetch_add(1,std::memory_order_relaxed);return;}
     origThrow(self,hash,a,b);}
-bool swap(uint64_t vtable,uint32_t offset,uint64_t fn,std::string& why){
-    auto* slot=reinterpret_cast<std::atomic<uint64_t>*>(vtable+offset);DWORD old=0,back=0;
-    if(!VirtualProtect(slot,8,PAGE_READWRITE,&old)){why="VirtualProtect refused";return false;}
-    slot->store(fn,std::memory_order_release);VirtualProtect(slot,8,old,&back);return true;}
+// The five slots, one group: swapped all or none, put back together (a slot someone else wrote since is left alone).
+codepatch::Group& slots(){static codepatch::Group g("mulehit");return g;}
 }
 bool installed(){return installed_;}
 bool uninstall(std::string& why){
     if(!installed_)return true;
-    struct Put {uint32_t vtable,offset;uint64_t wrap,fn;};
-    const Put puts[]={{DamageVtable,SlotBuild,reinterpret_cast<uint64_t>(&wrapBuild),FnBuild},{DamageVtable,SlotReject,reinterpret_cast<uint64_t>(&wrapReject),FnReject},
-        {CloseVtable,SlotCloseUpdate,reinterpret_cast<uint64_t>(&wrapCloseUpdate),FnCloseUpdate},{CloseVtable,SlotCloseEvent,reinterpret_cast<uint64_t>(&wrapCloseEvent),FnCloseEvent},
-        {ThrowVtable,SlotThrowEvent,reinterpret_cast<uint64_t>(&wrapThrowEvent),FnThrowEvent}};
-    bool all=true;
-    for(const auto& p:puts){auto* slot=reinterpret_cast<std::atomic<uint64_t>*>(image_+p.vtable+p.offset);
-        const uint64_t now=slot->load(std::memory_order_acquire);
-        if(now==image_+p.fn)continue;                           // already the original
-        if(now!=p.wrap){all=false;why="a slot holds another function than this module's wrap";continue;}   // someone else's: left alone
-        DWORD old=0,back=0;if(!VirtualProtect(slot,8,PAGE_READWRITE,&old)){all=false;why="VirtualProtect refused";continue;}
-        slot->store(image_+p.fn,std::memory_order_release);VirtualProtect(slot,8,old,&back);}
+    const bool all=slots().restore(why);
     gate().watch.set({});
     if(all)installed_=false;
     return all;}
@@ -336,9 +325,13 @@ bool install(const discovery::Sampler& s,std::string& why){
     image_=base;
     origReject=reinterpret_cast<RejectFn>(base+FnReject);origBuild=reinterpret_cast<BuildFn>(base+FnBuild);
     origUpdate=reinterpret_cast<UpdateFn>(base+FnCloseUpdate);origClose=reinterpret_cast<EventFn>(base+FnCloseEvent);origThrow=reinterpret_cast<EventFn>(base+FnThrowEvent);
-    if(!swap(base+DamageVtable,SlotBuild,reinterpret_cast<uint64_t>(&wrapBuild),why)||!swap(base+DamageVtable,SlotReject,reinterpret_cast<uint64_t>(&wrapReject),why)
-       ||!swap(base+CloseVtable,SlotCloseUpdate,reinterpret_cast<uint64_t>(&wrapCloseUpdate),why)||!swap(base+CloseVtable,SlotCloseEvent,reinterpret_cast<uint64_t>(&wrapCloseEvent),why)
-       ||!swap(base+ThrowVtable,SlotThrowEvent,reinterpret_cast<uint64_t>(&wrapThrowEvent),why))return false;   // a half swap still calls the originals: harmless
+    const std::vector<codepatch::Item> items={
+        codepatch::slot("damage build",base+DamageVtable+SlotBuild,reinterpret_cast<uint64_t>(&wrapBuild)),
+        codepatch::slot("damage reject",base+DamageVtable+SlotReject,reinterpret_cast<uint64_t>(&wrapReject)),
+        codepatch::slot("close update",base+CloseVtable+SlotCloseUpdate,reinterpret_cast<uint64_t>(&wrapCloseUpdate)),
+        codepatch::slot("close event",base+CloseVtable+SlotCloseEvent,reinterpret_cast<uint64_t>(&wrapCloseEvent)),
+        codepatch::slot("throw event",base+ThrowVtable+SlotThrowEvent,reinterpret_cast<uint64_t>(&wrapThrowEvent))};
+    if(!slots().apply(items,why))return false;
     installed_=true;return true;}
 bool watchSet(const std::vector<std::pair<uint64_t,Role>>& v){return gate().watch.set(v);}
 void allow(uint64_t entity,uint32_t ms){const uint32_t now=GetTickCount();gate().allow.grant(entity,now+ms,now);}

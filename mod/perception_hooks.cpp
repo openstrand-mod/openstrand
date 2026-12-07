@@ -1,5 +1,6 @@
 // perception_hooks.h: the notice filter the game calls, guarded memory, never-freed memory and the stimulus export.
 #include "perception_hooks.h"
+#include "codepatch.h"
 #include <cstring>
 #if defined(_WIN32)&&!defined(COOP_RELEASE)
 #include <windows.h>
@@ -28,8 +29,7 @@ bool perceptionNoticeFilter(uint8_t kind,uint64_t entry,uint64_t n,uint64_t ctx)
 }
 bool available(std::string&){return true;}
 uint64_t filterFunction(){return reinterpret_cast<uint64_t>(&perceptionNoticeFilter);}
-uint8_t* allocate(size_t n,bool executable){
-    return static_cast<uint8_t*>(VirtualAlloc(nullptr,n,MEM_COMMIT|MEM_RESERVE,executable?PAGE_EXECUTE_READWRITE:PAGE_READWRITE));}
+uint8_t* allocate(size_t n,bool executable){return executable?codepatch::arena().take(n):codepatch::dataPages(n);}
 bool createStimulus(uint64_t base,uint64_t resource,uint64_t entity,std::string& why){
     std::array<uint8_t,CreateBytes.size()> pin{};
     if(!peek(base+CreateVisualStimulus,pin.data(),pin.size())||pin!=CreateBytes){why="the stimulus export's first bytes differ";return false;}
