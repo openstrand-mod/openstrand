@@ -10,6 +10,7 @@
 #include "jobs.h"
 #include "playflow.h"
 #include "publiclist.h"
+#include "settings.h"
 #include "update.h"
 #include "voice_client.h"
 #include <cstdio>
@@ -84,11 +85,8 @@ int main(int argc,char** argv){
 
     // ---- every launcher.ini key
     std::set<std::string> keys;
-    {   // main.cpp: the pairs writeSettings writes, and every key it reads
-        auto at=main_.find("std::vector<std::pair<std::string,std::string>> pairs{");
-        auto end=at==std::string::npos?at:main_.find("};",at);
-        check_msg(at!=std::string::npos&&end!=std::string::npos,"writeSettings is found in main.cpp");
-        if(at!=std::string::npos&&end!=std::string::npos)for(auto& k:matches(main_.substr(at,end-at),std::regex(R"re(\{"([a-z_]+)",)re")))keys.insert(k);
+    {   // settings.h: the pairs the launcher writes for its own values; main.cpp: every key it reads
+        for(auto& kv:launcher::settings::pairs(launcher::settings::Values{},"",""))keys.insert(kv.first);
         for(auto& k:matches(main_,std::regex(R"re(L"launcher",L"([a-z_]+)")re")))keys.insert(k);
         for(auto& k:matches(main_,std::regex(R"re((?:read|settingNumber)\(L"([a-z_]+)")re")))keys.insert(k);
     }

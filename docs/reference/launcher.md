@@ -482,7 +482,7 @@ make all                # mod, both proxies, launcher and Windows fixtures
 
 - **Unit, fuzz and socket suites:** `core_test.cpp` (config round trip, group/strand/keys/notice-token/owner/test-mode/
   quick-chat/colour/new-group-features checks against `mod::parseConfig`), `install_test.cpp`, `saves_test.cpp`
-  (`saves_vectors.h`), `testsaves_test.cpp` + `test_testsaves.py`, `playthroughs_test.cpp` (`make -C launcher playthroughs-test`, 30 `PT_*` mutants), `playflow_test.cpp` (`make -C launcher playflow-test`: host settings and migration, the join plans against the real store, the words, sharing and the download's cancel against the server's own code; 15 mutants), `challenges_test.cpp` (3 mutants), `invite-test`
+  (`saves_vectors.h`), `testsaves_test.cpp` + `test_testsaves.py`, `playthroughs_test.cpp` (`make -C launcher playthroughs-test`, 31 `PT_*` mutants), `playflow_test.cpp` (`make -C launcher playflow-test`: host settings and migration, the join plans against the real store, the words, sharing and the download's cancel against the server's own code; 15 mutants), `settings_test.cpp` (`make -C launcher settings-test`: the launcher.ini save, the diagnostics header and exporter command, the swallowed-failure log line; 7 mutants), `challenges_test.cpp` (3 mutants), `invite-test`
   (20,000 fuzz rounds), `test_group.py` (real `openstrand-server` + `coop-swarm` with
   `identity=none`), `test_identity.py` (real `openstrand-server` with `identity=keys`), `test_owner.py`,
   `test_collections.py` (mutant `LAUNCHER_COLLECTION_UNCHECKED`), `voice-test` (see [voice.md](voice.md)).

@@ -23,6 +23,9 @@
 #include "owner_rules.h"
 #include "playflow.h"
 #include "finishflow.h"
+#include "settings.h"
+#include "diagnose.h"
+#include "swallow.h"
 #include <map>
 #include <algorithm>
 #include "portmap_win.h"
@@ -43,12 +46,15 @@ namespace th=launcher::theme;
 std::string playStatus="Choose Host, Join or Play solo.";   // what the Play page says it is doing (its status line)
 LaunchOptions options;
 fs::path settingsFile,executable;
-int selectedTab=0,choice=0;
-unsigned othersDrawn=GroupOthers;   // Settings: other players drawn as full bodies
+int selectedTab=0;
+// The scalar settings kept in launcher.ini (settings.h): one object, the names below refer to its members.
+launcher::settings::Values saved;
+int& choice=saved.choice;
+unsigned& othersDrawn=saved.othersDrawn;   // Settings: other players drawn as full bodies
 launcher::GroupChoices groupChoices;   // the Group settings page (group_features.h)
-bool styleForAll=true,styleWasSet=false;   // as host: everyone who joins uses this launcher's group settings; whether this launcher set the server's rule
+bool &styleForAll=saved.styleForAll,&styleWasSet=saved.styleWasSet;   // as host: everyone who joins uses this launcher's group settings; whether this launcher set the server's rule
 std::string styleNote;                    // what came of it, for the status line
-bool showAll=false,showAdvanced=false;   // every setting of the Group settings page / the advanced ones of Settings
+bool &showAll=saved.showAll,&showAdvanced=saved.showAdvanced;   // every setting of the Group settings page / the advanced ones of Settings
 // Playthroughs (playthroughs.h, playflow.h, ../docs/reference/launcher.md "Playthroughs on the Play page"): one save set per
 // story, exactly one active. The store is opened before anything reads or changes a save, and it recovers what a crash left half done.
 namespace pf=launcher::playflow;namespace pt=launcher::playthroughs;
@@ -62,14 +68,14 @@ std::string uiPreview;     // --ui-preview NAME (see preview())
 std::string playLine;       // "Playing: <name> - <place>, 0:27:51" on the Play page
 void afterSavesChanged();
 void requireStart();
-bool buildReceived=true,quickChat=true,publishJobs=false,pasteGroup=false,initializing=true;
+bool &buildReceived=saved.buildReceived,&quickChat=saved.quickChat,&publishJobs=saved.publishJobs,pasteGroup=false,initializing=true;
 HWND ringControl=nullptr;   // the control the pad last moved to: the windows frame it (padnav_win.h drawRing)
-unsigned port=49000;
+unsigned& port=saved.port;
 std::wstring player=L"Porter",gameFolder;
 std::string pasted,lastState,saveNote;   // saveNote: what happened to the joiner's saves and the host's rules
-uint32_t groupSecret=0;   // groupSecret: the key of the group this player hosts (settings)
-uint64_t playerNumber=0;                                // this player's number on a group's relay (core.h playerId; settings)
-std::string groupPolicy="friends";                      // the rules the host's launcher gives a new group world (settings)
+uint32_t& groupSecret=saved.groupSecret;   // groupSecret: the key of the group this player hosts (settings)
+uint64_t& playerNumber=saved.playerNumber;                                // this player's number on a group's relay (core.h playerId; settings)
+std::string& groupPolicy=saved.groupPolicy;                      // the rules the host's launcher gives a new group world (settings)
 // Updates (update.h): the settings, the background job, what the last check found and the release on offer.
 update::Settings updateSettings;update::Job updateJob;update::Outcome updateSeen;update::Download updateGot;
 // The Public servers list (publiclist.h, ../docs/reference/features/public-servers-list.md): the directory address is the
@@ -85,14 +91,14 @@ void updateShow();
 // starts, renewed while the launcher runs, removed when it closes (or the box is cleared) and, after a crash, at the
 // next start from the state file.
 enum class PortTask {None,Open,Renew,Close,Cleanup};
-bool portMapping=false,portMapped=false,portPending=false;portmap::WinNet portNet;update::Job portJob;portmap::Outcome portOutcome;PortTask portTask=PortTask::None;
+bool &portMapping=saved.portMapping,portMapped=false,portPending=false;portmap::WinNet portNet;update::Job portJob;portmap::Outcome portOutcome;PortTask portTask=PortTask::None;
 int64_t portRenewAt=0;std::vector<unsigned> portPorts;std::string portNote,portRenewFailed;portmap::Outcome portRenewed;bool portClosed=false;
 Session strandSession;bool haveStrand=false;            // the group server this launcher last hosted or joined: "My strand on this server"
 world::identity::Keys keys;                             // this install's key pair (player.key beside launcher.ini; core.h playerKeys)
 // The tabs (STANDARD.md A1: Play, Saves, the game's own tab, Settings, About).
 enum Page {PagePlay=0,PageSaves,PageChallenges,PageJobs,PageSettings,PageGroup,PageAbout,Pages};
 std::vector<HWND> controls[Pages];
-std::string challenge;   // the route challenge the next game runs (../docs/ROUTES.md; launcher.ini challenge=, Session::route)
+std::string& challenge=saved.challenge;   // the route challenge the next game runs (../docs/ROUTES.md; launcher.ini challenge=, Session::route)
 ds::voice::Settings voiceSettings;
 ds::voice::VoiceWorker voiceWorker;
 bool voiceMuted=false,voiceDeafened=false,voiceSawGame=false,voiceDevicesLoaded=false;
@@ -209,7 +215,7 @@ uint32_t steamAccount(){
     return 0;
 }
 fs::path coopAccount(){auto id=steamAccount();if(!id)throw std::runtime_error("Your Steam account is not known yet. Start Steam, then try again.");return coopGame()/std::to_string(id);}
-std::optional<saves::Checkpoint> ownSave(){try{return saves::newest(coopAccount());}catch(const std::exception&){return std::nullopt;}}
+std::optional<saves::Checkpoint> ownSave(){try{return saves::newest(coopAccount());}catch(const std::exception& e){launcher::logSwallow("reading the own save",e);return std::nullopt;}}
 void importSaves(HWND h){
     if(!backupAllowed(gameRunning(gameFolder)))throw std::runtime_error("Close the game before copying saves.");
     auto id=steamAccount();if(!id)throw std::runtime_error("Your Steam account is not known yet. Start Steam, then try again.");
@@ -339,7 +345,7 @@ int setupVerb(int argc,wchar_t** argv,const install::Migration& migration){
     catch(const std::exception& e){out(se,std::string(e.what())+"\n");return install::Failed;}
 }
 // launcher.ini: the [launcher] settings, and a [server-ID] section per group server with the player's choices there.
-std::string readIni(){std::ifstream f(settingsFile,std::ios::binary);return std::string((std::istreambuf_iterator<char>(f)),{});}
+std::string readIni(){return launcher::settings::read(settingsFile);}
 // The file as a read-modify-write caller needs it: an unreadable launcher.ini throws, so nothing is written back from "" (the
 // saved servers and the job queue would be dropped). readIni() is for readers, which fall back to their defaults.
 std::string readIniForChange(){return readSettingsFile(settingsFile);}
@@ -349,22 +355,19 @@ void jobLaunched(const Session& s){
     }catch(const std::exception& e){diagnostic.Line(std::string("job queue not updated: ")+e.what());}
 }
 void writeSettings(){
-    std::string name=utf8(player),game=utf8(gameFolder);
-    if(name.find_first_of("\r\n")!=std::string::npos||game.find_first_of("\r\n")!=std::string::npos){diagnostic.Line("settings not saved: the name or the game folder holds a line break");return;}
-    std::vector<std::pair<std::string,std::string>> pairs{{"name",name},{"game",game},{"choice",std::to_string(choice)},{"port",std::to_string(port)},
-        {"others_drawn",std::to_string(othersDrawn)},{"group_secret",std::to_string(groupSecret)},{"player_id",std::to_string(playerNumber)},{"group_policy",groupPolicy},{"build_received",std::to_string(buildReceived)},{"quick_chat",std::to_string(quickChat)},{"challenge",challenge},{"publish_jobs",std::to_string(publishJobs)},{"port_mapping",std::to_string(portMapping)},{"show_all_settings",std::to_string(showAll)},{"show_advanced",std::to_string(showAdvanced)},{"style_for_all",std::to_string(styleForAll)},{"style_was_set",std::to_string(styleWasSet)}};
-    for(auto& kv:pf::hostPairs(hostSet))pairs.push_back(std::move(kv));
-    for(auto& kv:pl::settingPairs(directorySetting))pairs.push_back(std::move(kv));
-    for(auto& kv:ds::voice::settingsPairs(voiceSettings))pairs.push_back(std::move(kv));
-    for(auto& kv:update::settingsPairs(updateSettings))pairs.push_back(std::move(kv));
-    for(auto& kv:launcher::groupChoicesPairs(groupChoices))pairs.push_back(std::move(kv));
-    try{atomicWrite(settingsFile,settingsText(readIniForChange(),pairs));}
-    catch(const std::exception& e){diagnostic.Line(std::string("settings not saved: ")+e.what());}
+    launcher::settings::Pairs more;
+    for(auto& kv:pf::hostPairs(hostSet))more.push_back(std::move(kv));
+    for(auto& kv:pl::settingPairs(directorySetting))more.push_back(std::move(kv));
+    for(auto& kv:ds::voice::settingsPairs(voiceSettings))more.push_back(std::move(kv));
+    for(auto& kv:update::settingsPairs(updateSettings))more.push_back(std::move(kv));
+    for(auto& kv:launcher::groupChoicesPairs(groupChoices))more.push_back(std::move(kv));
+    auto done=launcher::settings::save(settingsFile,saved,utf8(player),utf8(gameFolder),std::move(more));
+    if(!done.ok)diagnostic.Line(done.note);
 }
 void saveSettings(){if(!initializing)writeSettings();}
 // A headless report (one line of JSON): to standard output for "-", else to that file.
 void writeReport(const std::string& where,const std::string& line){
-    if(where=="-"){DWORD n=0;HANDLE out=GetStdHandle(STD_OUTPUT_HANDLE);if(out&&out!=INVALID_HANDLE_VALUE)WriteFile(out,line.data(),DWORD(line.size()),&n,nullptr);return;}
+    if(where=="-"){DWORD n=0;HANDLE out=GetStdHandle(STD_OUTPUT_HANDLE);if(out&&out!=INVALID_HANDLE_VALUE&&!WriteFile(out,line.data(),DWORD(line.size()),&n,nullptr))launcher::logSwallow("headless report: writing to standard output","Windows error "+std::to_string(GetLastError()));return;}
     std::ofstream f(where,std::ios::binary|std::ios::trunc);f<<line;if(!f)throw std::runtime_error("Cannot write the report file.");}
 // Group play: this launcher's player number, made once and kept (never the Steam id), and the key of the group this
 // player hosts, made the first time it is needed and kept, so the group's invite stays good between sessions.
@@ -1060,7 +1063,7 @@ bool joinStory(const Session& s,const strand::Policy& rules,std::string& said){
     auto joined=pf::enactJoin(*store,plan,answer,pf::JoinTarget{rules.server,rules.name,hash,steamAccount()},spoof,[&](std::string& bytes,std::string& why){return downloadStory(t,look.meta,bytes,why);});
     if(joined.start&&look.meta.generation>0){
         // Every take is remembered (covered or not), and so is "use my own" to the offered finished save: it is not offered again.
-        for(auto& field:ff::recordFields(ff::recordAfter(plan,answer,finishedOffer),look.meta))try{store->setField(joined.playthrough,field.first,field.second);}catch(const std::exception&){}
+        for(auto& field:ff::recordFields(ff::recordAfter(plan,answer,finishedOffer),look.meta))try{store->setField(joined.playthrough,field.first,field.second);}catch(const std::exception& e){launcher::logSwallow("finished story: recording a field on the playthrough",e);}
     }
     refreshPlayLine();
     said=(plan.note.empty()?std::string():plan.note+" ")+joined.status;
@@ -1075,7 +1078,7 @@ bool finishMode(const strand::Policy& rules,const Session& s){auto mode=rules.va
 // One launcher line for a reason the feature stays idle; the Play page shows it with the status.
 void finishSay(const std::string& text){finishNote=text;lastState.clear();if(!text.empty()&&playStatus.find(text)==std::string::npos)playStatus+=(playStatus.empty()?"":" ")+text;}
 fs::path finishMod(){return options.data/"redirect-data"/"mod";}
-void writeFinishSession(){if(finishContext.instance.empty())return;try{atomicWrite(finishMod()/"story-finish-session.json",world::storyfinish::document(finishContext).dump());}catch(const std::exception&){}}
+void writeFinishSession(){if(finishContext.instance.empty())return;try{atomicWrite(finishMod()/"story-finish-session.json",world::storyfinish::document(finishContext).dump());}catch(const std::exception& e){launcher::logSwallow("finished story: writing story-finish-session.json",e);}}
 void prepareFinishContext(const Session& s,const strand::Policy& rules,bool publisher){
     // No waiting on the window's thread: a job of the earlier context that is still running drops its result (the epoch).
     ++finishEpoch;
@@ -1102,7 +1105,7 @@ void prepareFinishContext(const Session& s,const strand::Policy& rules,bool publ
         finishTaken=ff::readTaken([&](const std::string& key){return store->field(p->id,key);});
         // An offer staged by an earlier run is kept, neither fetched nor announced again.
         if(finishContext.shared)if(auto staged=ff::loadStaged(options.data/"playthroughs"/p->id/"finish-staging",steamAccount())){
-            finishStaged=staged->generation;try{atomicWrite(mod/"story-finish-offer.json",ff::document(*staged,finishContext).dump());}catch(const std::exception&){}}
+            finishStaged=staged->generation;try{atomicWrite(mod/"story-finish-offer.json",ff::document(*staged,finishContext).dump());}catch(const std::exception& e){launcher::logSwallow("finished story: writing story-finish-offer.json",e);}}
     }
     writeFinishSession();
 }
@@ -1128,7 +1131,7 @@ void finishHostTick(){
         }
     }
     if(!finishHostPending||finishHostJob.busy()||GetTickCount()<finishHostNext||!haveStrand||strandSession.group!=Group::Host)return;
-    auto c=finishContext;c.publisher=true;auto session=strandSession;const auto epoch=finishEpoch;const auto mod=finishMod();fs::path account;try{account=coopAccount();}catch(const std::exception&){}
+    auto c=finishContext;c.publisher=true;auto session=strandSession;const auto epoch=finishEpoch;const auto mod=finishMod();fs::path account;try{account=coopAccount();}catch(const std::exception& e){launcher::logSwallow("finished story: finding the co-op account",e);}
     finishHostJob.start([c,session,epoch,mod,account]{
         FinishHostResult r;r.epoch=epoch;
         try{
@@ -1137,12 +1140,12 @@ void finishHostTick(){
             if(r.authorised){
                 std::string why;storysave::Description d;std::optional<world::storyfinish::Coverage> server,ready;
                 bool looked=storysave::describe(t,fetch,d,why);
-                if(looked&&d.finished)try{server=world::storyfinish::coverage(d.finished->coverage);}catch(const std::exception&){}
-                json::Value covered;if(!account.empty()&&ff::exact(mod,account,c,covered))try{ready=world::storyfinish::coverage(covered);}catch(const std::exception&){}
+                if(looked&&d.finished)try{server=world::storyfinish::coverage(d.finished->coverage);}catch(const std::exception& e){launcher::logSwallow("finished story: reading the server coverage",e);}
+                json::Value covered;if(!account.empty()&&ff::exact(mod,account,c,covered))try{ready=world::storyfinish::coverage(covered);}catch(const std::exception& e){launcher::logSwallow("finished story: reading the ready coverage",e);}
                 r.plan=ff::planStart(c,server,ready);
                 r.done=looked&&(!r.plan.forget||storysave::forgetFinished(t,fetch,why));
             }
-        }catch(const std::exception&){}
+        }catch(const std::exception& e){launcher::logSwallow("finished story: host check",e);}
         finishHostGot=r;});
 }
 void finishGuestTick(){
@@ -1165,7 +1168,7 @@ void finishGuestTick(){
             atomicWrite(folder/"offer.json",ff::document(staged,c).dump());
             atomicWrite(data/"redirect-data"/"mod"/"story-finish-offer.json",ff::document(staged,c).dump());finishGuestGot=m.generation;
             std::error_code ec;fs::remove(part,ec);
-        }catch(const std::exception&){} });
+        }catch(const std::exception& e){launcher::logSwallow("finished story: guest download",e);} });
 }
 struct Share {bool active=false,seenGame=false,exitDone=false,startDone=false;DWORD next=0,since=0;std::string line;bool exiting=false;int rounds=0;pf::Shared last=pf::Shared::Waiting;} share;
 void beginSharing(){
@@ -1203,7 +1206,7 @@ void shareTick(){
 // The game starts and stops: sharing follows it, and the Play line and the index follow the saves.
 void watchGame(){
     static DWORD last=0;auto now=GetTickCount();if(now-last<2000||gameFolder.empty())return;last=now;
-    bool up=false;try{up=gameRunning(gameFolder,!options.direct);}catch(const std::exception&){return;}
+    bool up=false;try{up=gameRunning(gameFolder,!options.direct);}catch(const std::exception& e){launcher::logSwallow("looking for the game (finished story)",e);return;}
     if(up&&!gameWasUp){gameWasUp=true;share.seenGame=true;share.exiting=false;share.exitDone=false;share.next=0;}
     else if(!up&&gameWasUp){
         gameWasUp=false;afterSavesChanged();
@@ -1239,7 +1242,7 @@ void playthroughsView(){
     auto show=[&]{
         auto p=selected();
         if(!p){SetWindowTextW(item(PtDetail),L"");canUndo=false;state();return;}
-        size_t history=0;try{history=store->history(p->id).size();}catch(const std::exception&){}
+        size_t history=0;try{history=store->history(p->id).size();}catch(const std::exception& e){launcher::logSwallow("playthroughs: reading the history",e);}
         canUndo=history>0;
         SetWindowTextW(item(PtDetail),wtext(crlf(pf::detailText(*p,store->progress(p->id),p->id==store->active(),history,offset()))).c_str());
         SetWindowTextW(item(PtName),wtext(p->name).c_str());
@@ -1422,15 +1425,13 @@ std::wstring primaryLabel(){
 // The report for a bug report (core.h `diagnostics`), saved in the co-op data folder. The header is what only the
 // launcher can tell: its version, the game folder, whether its executable is the supported build, the installed parts.
 fs::path saveDiagnostics(){
-    std::error_code ec;fs::path game=gameFolder,exe=game/"ds.exe";std::string build="missing",running="unknown";
-    if(fs::is_regular_file(exe,ec)){try{build=fileHash(exe)==mod::discovery::PinnedHash?"supported build 13300582":"another build (unsupported)";}catch(const std::exception&){build="unreadable";}}
-    if(!gameFolder.empty()){try{running=gameRunning(game)?"yes":"no";}catch(const std::exception&){}}
-    std::string head="launcher: OpenStrand " COOP_VERSION "\ngame folder: "+(gameFolder.empty()?std::string("(not set)"):utf8(gameFolder))+"\nds.exe: "+build
-        +"\navrt.dll in the game folder: "+(fs::is_regular_file(game/"avrt.dll",ec)?"present":"missing")
-        +"\nmod.dll: "+(fs::is_regular_file(options.data/"redirect-data/mod/mod.dll",ec)?"present":"missing")
-        +"\ngame running: "+running+"\nsaved (UTC seconds): "+std::to_string(std::time(nullptr))+"\n";
+    std::error_code ec;fs::path game=gameFolder,exe=game/"ds.exe";
+    launcher::diagnose::Facts facts;facts.version=COOP_VERSION;facts.gameFolder=utf8(gameFolder);
+    if(fs::is_regular_file(exe,ec)){try{facts.build=fileHash(exe)==mod::discovery::PinnedHash?"supported build 13300582":"another build (unsupported)";}catch(const std::exception& e){facts.build="unreadable";launcher::logSwallow("diagnostics: hashing ds.exe",e);}}
+    if(!gameFolder.empty()){try{facts.running=gameRunning(game)?"yes":"no";}catch(const std::exception& e){launcher::logSwallow("diagnostics: looking for the game",e);}}
+    facts.avrt=fs::is_regular_file(game/"avrt.dll",ec);facts.modDll=fs::is_regular_file(options.data/"redirect-data/mod/mod.dll",ec);facts.savedAt=std::time(nullptr);
     auto file=options.data/("diagnostics-"+std::to_string(std::time(nullptr))+".txt");
-    atomicWrite(file,diagnostics(options.data,head));return file;
+    atomicWrite(file,diagnostics(options.data,launcher::diagnose::header(facts)));return file;
 }
 bool elevated(){
     HANDLE token=nullptr;if(!OpenProcessToken(GetCurrentProcess(),TOKEN_QUERY,&token))return false;
@@ -1460,17 +1461,8 @@ fs::path saveDiagnosticsZip(){
         }
         wchar_t system[MAX_PATH];if(!GetSystemDirectoryW(system,MAX_PATH))throw std::runtime_error("Windows system folder is unavailable.");
         auto powershell=fs::path(system)/L"WindowsPowerShell/v1.0/powershell.exe";
-        auto quoted=[](const fs::path& p){
-            std::wstring out=L"\"";size_t slashes=0;
-            for(auto c:p.wstring()){
-                if(c==L'\\'){++slashes;continue;}
-                out.append(c==L'"'?2*slashes+1:slashes,L'\\');out+=c;slashes=0;
-            }
-            out.append(2*slashes,L'\\');return out+L"\"";
-        };
-        auto command=quoted(powershell)+L" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "+quoted(run/"diag.ps1")
-            +L" -Version "+quoted(wtext(COOP_VERSION))+L" -DataDir "+quoted(options.data)+L" -ReportFile "+quoted(report)+L" -ResultFile "+quoted(run/"result.txt")+L" -NoOpen";
-        if(!gameFolder.empty())command+=L" -GameDir "+quoted(gameFolder);
+        launcher::diagnose::Command cmd{powershell.wstring(),(run/"diag.ps1").wstring(),wtext(COOP_VERSION),options.data.wstring(),report.wstring(),(run/"result.txt").wstring(),gameFolder};
+        auto command=launcher::diagnose::exporterCommand(cmd);
         STARTUPINFOW startup{};startup.cb=sizeof(startup);startup.dwFlags=STARTF_USESHOWWINDOW;startup.wShowWindow=SW_HIDE;
         // What PowerShell prints is the only reason left when the script itself never runs (a policy, an antivirus).
         SECURITY_ATTRIBUTES inherit{sizeof(inherit),nullptr,TRUE};
@@ -1499,7 +1491,7 @@ fs::path saveDiagnosticsZip(){
         if(!got.ok)throw failed(got.reason);
         noted("saved in "+std::to_string(GetTickCount64()-startedAt)+" ms, exit code "+std::to_string(code)+": "+got.zip);
         auto zip=fs::path(wtext(got.zip));cleanup();
-        ShellExecuteW(window,L"open",L"explorer.exe",(L"/select,\""+zip.wstring()+L"\"").c_str(),nullptr,SW_SHOWNORMAL);
+        if(reinterpret_cast<INT_PTR>(ShellExecuteW(window,L"open",L"explorer.exe",(L"/select,\""+zip.wstring()+L"\"").c_str(),nullptr,SW_SHOWNORMAL))<=32)launcher::logSwallow("diagnostics: showing the zip in Explorer","ShellExecute refused");
         return zip;
     }catch(...){cleanup();throw;}
 }
@@ -2050,7 +2042,7 @@ void primary(){
 // Updates (update.h, update_win.h, ../docs/reference/features/auto-updates.md): one request a day to the release page
 // (and About's button), an offer the player accepts or not, a download checked against the release's SHA-256, then
 // the new Setup is started and this launcher closes. Never while a game runs; quiet when the PC is offline.
-bool gameBusy(){try{return gameRunning({},true);}catch(const std::exception&){return true;}}   // an unreadable process list counts as busy
+bool gameBusy(){try{return gameRunning({},true);}catch(const std::exception& e){launcher::logSwallow("looking for the game (counted as running)",e);return true;}}   // an unreadable process list counts as busy
 void updateShow(){
     set(UpdateNote,wtext(updateNote));
     bool idle=!updateJob.busy();
@@ -2236,7 +2228,7 @@ void timer(){
     portTick();
     watchGame();shareTick();
     if(voiceWorker.running()&&!gameFolder.empty()){
-        bool up=false;try{up=gameRunning(gameFolder);}catch(const std::exception&){}
+        bool up=false;try{up=gameRunning(gameFolder);}catch(const std::exception& e){launcher::logSwallow("looking for the game",e);}
         if(up)voiceSawGame=true;
         else if(voiceSawGame)stopVoice();
     }
@@ -2658,13 +2650,14 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         auto maxMb=GetPrivateProfileIntW(L"launcher",L"max_log_mb",diag::DefaultMaxLogMb,settingsFile.c_str());
         if(!diag::ValidMaxLogMb(maxMb))maxMb=diag::DefaultMaxLogMb;
         if(diagnostic.Open(diag::DefaultLogsDir(),"launcher",maxMb))diag::crash::Install(diagnostic);
+        launcher::swallowed().sink([](const std::string& line){diagnostic.Line(line);});   // every failure the launcher carries on after (swallow.h)
         {using M=install::Migration::Result;
          if(migration.result!=M::Nothing)diagnostic.Line("data folder: "+migration.message);
          if(!headless&&(migration.result==M::Busy||migration.result==M::Refused)){MessageBoxW(nullptr,wtext(migration.message).c_str(),L"OpenStrand",MB_OK|MB_ICONWARNING);return 1;}
          if(!headless&&migration.result==M::Partial&&!migration.moved.empty())MessageBoxW(nullptr,wtext(migration.message).c_str(),L"OpenStrand",MB_OK|MB_ICONINFORMATION);}
         // launcher.ini is UTF-8 (writeSettings): read as such, not through GetPrivateProfileStringW, which reads a file
         // without a byte-order mark in the ANSI code page (a game folder in D:\Spiele\Ä came back as D:\Spiele\Ã„).
-        auto read=[&](const wchar_t* key,const wchar_t* fallback){try{auto v=strand::iniGet(readIni(),"launcher",utf8(key));return v.empty()?std::wstring(fallback):wtext(v);}catch(const std::exception&){return std::wstring(fallback);}};
+        auto read=[&](const wchar_t* key,const wchar_t* fallback){try{auto v=strand::iniGet(readIni(),"launcher",utf8(key));return v.empty()?std::wstring(fallback):wtext(v);}catch(const std::exception& e){launcher::logSwallow(std::string("launcher.ini: reading ")+utf8(key),e);return std::wstring(fallback);}};
         player=read(L"name",L"Porter");gameFolder=read(L"game",steamGame().c_str());
         choice=int(GetPrivateProfileIntW(L"launcher",L"choice",0,settingsFile.c_str()));if(choice<0||choice>3)choice=0;
         port=GetPrivateProfileIntW(L"launcher",L"port",49000,settingsFile.c_str());if(port<launcher::MinHostPort||port>launcher::MaxHostPort)port=49000;
@@ -2678,7 +2671,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         }
         quickChat=strand::iniGet(readIni(),"launcher","quick_chat")!="0";   // on unless turned off
         othersDrawn=std::min(unsigned(GetPrivateProfileIntW(L"launcher",L"others_drawn",int(GroupOthers),settingsFile.c_str())),32u);
-        try{challenge=challenges::chosen(readIni());if(!challenge.empty())challenge=challenges::canonical(challenge);}catch(const std::exception&){challenge.clear();}   // a damaged one is dropped
+        try{challenge=challenges::chosen(readIni());if(!challenge.empty())challenge=challenges::canonical(challenge);}catch(const std::exception& e){launcher::logSwallow("launcher.ini: the saved challenge was dropped",e);challenge.clear();}   // a damaged one is dropped
         publishJobs=GetPrivateProfileIntW(L"launcher",L"publish_jobs",0,settingsFile.c_str())!=0;
         portMapping=GetPrivateProfileIntW(L"launcher",L"port_mapping",0,settingsFile.c_str())!=0;   // off unless turned on
         directorySetting=utf8(read(L"directory",L""));
@@ -2765,7 +2758,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
                 :testsaves::useCommand(testPackPath(),useTest,options.data,known(FOLDERID_LocalAppData),steamAccount(),backupAllowed(gameRunning(gameFolder)),std::time(nullptr));
             afterSavesChanged();
             auto line=o.message+(o.message.empty()||o.message.back()=='\n'?"":"\n");DWORD n=0;HANDLE out=GetStdHandle(STD_OUTPUT_HANDLE);
-            if(out&&out!=INVALID_HANDLE_VALUE)WriteFile(out,line.data(),DWORD(line.size()),&n,nullptr);
+            if(out&&out!=INVALID_HANDLE_VALUE&&!WriteFile(out,line.data(),DWORD(line.size()),&n,nullptr))launcher::logSwallow("headless report: writing to standard output","Windows error "+std::to_string(GetLastError()));
             return o.code;
         }
         settingsFile=options.data/"launcher.ini";
@@ -2800,7 +2793,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
                     const char* names[]={"ok","old","wrong-key","unreachable","bad"};
                     json::Value report=json::Value::object();report.set("fetched",names[int(j.fetched)]);report.set("start",j.start);report.set("message",j.message);report.set("account",j.target.account);report.set("keyed",j.keyed);
                     json::Value chosen=json::Value::object();chosen.set("offer_builds",j.choices.offerBuilds);chosen.set("offer_old",j.choices.offerOld);report.set("choices",chosen);
-                    json::Value policy;try{if(!j.raw.empty())policy=json::parse(j.raw);}catch(const std::exception&){}
+                    json::Value policy;try{if(!j.raw.empty())policy=json::parse(j.raw);}catch(const std::exception& e){launcher::logSwallow("reading the server rules of a join",e);}
                     report.set("policy",policy);writeReport(strandReport,report.dump()+"\n");}
                 if(!j.start)return 3;   // refused: no game, no dialog
                 strand::usePolicy(s,j.policy);

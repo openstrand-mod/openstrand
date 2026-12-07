@@ -18,8 +18,8 @@ SRC += storysave.cpp advice.cpp
 HEADERS += storysave.h advice.h ../world/storysave_format.h
 SRC += playthroughs.cpp playflow.cpp
 HEADERS += playthroughs.h playflow.h
-SRC += finishflow.cpp
-HEADERS += finishflow.h ../world/storyfinish_format.h
+SRC += finishflow.cpp settings.cpp diagnose.cpp
+HEADERS += finishflow.h ../world/storyfinish_format.h settings.h diagnose.h swallow.h
 # The release version (tools/release.sh passes the tag): the About page and the VERSIONINFO resource.
 VERSION ?= 0.1.0-dev
 all: build/openstrand.exe build/net-fixture.exe
@@ -236,7 +236,7 @@ test: advice-test
 # Playthroughs (playthroughs.h, ../docs/reference/launcher.md "Playthroughs"): the save sets of each story, switched
 # under a journal, in a temporary tree with a file system that fails at every operation. Links only the save code.
 PLAYTHROUGHS_TEST_SRC = playthroughs_test.cpp playthroughs.cpp saves.cpp
-PLAYTHROUGHS_MUTANTS = PT_COPY_VERIFY PT_DECIDE_SILENT PT_DECIDE_UNKNOWN PT_DELETE_ACTIVE PT_DELETE_REMOVE PT_GAME_RUNNING PT_HISTORY_EMPTY PT_ID_PATH PT_ID_VALID PT_INDEX_LOST PT_INDEX_NEWER PT_JOURNAL_PATH PT_LINKED PT_LINKED_PARENT PT_MIGRATE_MOVES PT_NO_PROGRESS PT_OVERWRITE PT_PLAYTIME_LOOSE PT_PROFILE_MOVED PT_PRUNE_ALL PT_PRUNE_NONE PT_ROLLBACK_SKIP PT_TAKE_HISTORY PT_TAKE_IDEMPOTENT PT_TAKE_RESIGN PT_TAKE_VALIDATE PT_TAKE_READBACK PT_UNDO_LOSS PT_UNDO_NOOP PT_UNKNOWN_FIELDS
+PLAYTHROUGHS_MUTANTS = PT_COPY_VERIFY PT_DECIDE_SILENT PT_DECIDE_UNKNOWN PT_DELETE_ACTIVE PT_DELETE_REMOVE PT_GAME_RUNNING PT_HISTORY_EMPTY PT_ID_PATH PT_ID_VALID PT_INDEX_LOST PT_INDEX_NEWER PT_JOURNAL_PATH PT_LINKED PT_LINKED_PARENT PT_MIGRATE_MOVES PT_NO_PROGRESS PT_OVERWRITE PT_PLAYTIME_LOOSE PT_PROFILE_MOVED PT_PRUNE_ALL PT_PRUNE_NONE PT_SWALLOW_SILENT PT_ROLLBACK_SKIP PT_TAKE_HISTORY PT_TAKE_IDEMPOTENT PT_TAKE_RESIGN PT_TAKE_VALIDATE PT_TAKE_READBACK PT_UNDO_LOSS PT_UNDO_NOOP PT_UNKNOWN_FIELDS
 build/playthroughs-test: $(PLAYTHROUGHS_TEST_SRC) playthroughs.h saves.h saves_vectors.h ../common/json.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(PLAYTHROUGHS_TEST_SRC) -o $@
 playthroughs-test: build/playthroughs-test
@@ -257,3 +257,15 @@ playflow-test: build/playflow-test
 	python3 -B ../mod/mutants.py --sources "$(PLAYFLOW_TEST_SRC)" --prefix build/mutant-playflow- $(PLAYFLOW_MUTANTS) && echo KILLED $(words $(PLAYFLOW_MUTANTS)) launcher playflow mutants
 test: playflow-test
 .PHONY: playflow-test
+
+# The launcher.ini save, the diagnostics header and exporter command and the swallowed-failure log line (settings.h, diagnose.h,
+# swallow.h), moved out of main.cpp so they run without a window.
+SETTINGS_TEST_SRC = settings_test.cpp $(SRC) ../world/signatures.cpp
+SETTINGS_MUTANTS = SETTINGS_LINEBREAK SETTINGS_UNREADABLE DIAG_QUOTE_SLASHES DIAG_HEADER_RUNNING DIAG_NO_GAMEDIR SWALLOW_REPEAT SWALLOW_NO_CLEAR
+build/settings-test: $(SETTINGS_TEST_SRC) $(HEADERS) | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(SETTINGS_TEST_SRC) -o $@
+settings-test: build/settings-test
+	./build/settings-test
+	python3 -B ../mod/mutants.py --sources "$(SETTINGS_TEST_SRC)" --prefix build/mutant-settings- $(SETTINGS_MUTANTS) && echo KILLED $(words $(SETTINGS_MUTANTS)) launcher settings mutants
+test: settings-test
+.PHONY: settings-test
