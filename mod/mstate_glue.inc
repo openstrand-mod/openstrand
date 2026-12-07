@@ -88,7 +88,7 @@
                      if(!sampler->read(comps+8*uint64_t(c),&comp,8)||!comp||!sampler->read(comp,&vt,8)||vt!=sampler->base+sr::GroundMovementVtable)continue;
                      if(const auto s=f32(comp+sr::MoveScale))m.speedPct=*s*100.0;
                      break;}}}
-        {const auto mind=mod::multitarget::readMind(*sampler,sampler->base,mod::multitarget::actorEntity(*sampler,actor));
+        {const auto mind=mod::actorlayout::aiState(*sampler,sampler->base,mod::actorlayout::actorEntity(*sampler,actor));
          if(mind.alert)m.aiAlert=*mind.alert;
          if(mind.wanted)m.aiWanted=*mind.wanted;
          if(mind.target)m.aiTarget=!*mind.target?"none":porterObject&&*mind.target==porterObject?"porter":"other";}

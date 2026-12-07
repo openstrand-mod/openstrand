@@ -61,7 +61,7 @@ command file such as `puppet.job` or `puppet.ride`; `sleep S` waits; `pad LINE|L
 after the setup before the reads), `asserts` and `cleanup`. Each assert names a `read` and an `expect`:
 
 - `read` is a lab line whose answer is state (`spawned`, `bosses`, `bossstate`, `groundz X Y`, `btarea_state`,
-  `targetinfo N`, `puppet.environment read`, ...), or `status:PATH`, a field of `mod_status` read from the process.
+  `puppet.environment read`, ...), or `status:PATH`, a field of `mod_status` read from the process.
   Never an incidental log line or a picture.
 - `expect` is `{"line": REGEX, "op": "count>=" | "count==", "value": N}` over the read's lines; or
   `{"json_line": PREFIX, "path": P, "op": OP, "value": V}` over the JSON after PREFIX on a line; or

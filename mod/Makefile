@@ -13,8 +13,8 @@ ifeq ($(COOP_RELEASE),1)
 FLAGS += -DCOOP_RELEASE
 endif
 WINFLAGS = $(FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
-SRC = casemarkers.cpp bodypool.cpp hotload.cpp hotload_host.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp bossfront.cpp bossplace.cpp trapsteer.cpp authority.cpp worldmules.cpp enemyanim.cpp muleengage.cpp enemyhit.cpp posehook.cpp mulehit.cpp enemypose.cpp animmsg.cpp groundz.cpp moverclamp.cpp whaleclamp.cpp mulepool.cpp weaponslots.cpp spawnreg.cpp btareas.cpp muleat.cpp bossapi.cpp unitcensus.cpp godmode.cpp multiboss.cpp bosstrap.cpp humanload.cpp arenakinds.cpp arenaload.cpp arenaplan.cpp bossstate.cpp roomexit.cpp vehiclebody.cpp death_pose.cpp photo_mode.cpp groupmules.cpp quickchat.cpp colours.cpp carryplayer.cpp board.cpp roster.cpp together.cpp parked.cpp groupscan.cpp zipline_levels.cpp ziplines.cpp groupvoidouts.cpp travel.cpp spectate.cpp structure_social.cpp groupmarkers.cpp groupfootpaths.cpp groupsignals.cpp handover.cpp vehicleload.cpp lostcargo.cpp groupsupply.cpp groupwear.cpp groupsigns.cpp rescue.cpp bodylod.cpp groupreplay.cpp replayhooks.cpp grouporders.cpp storycases.cpp cutscenevote.cpp grouppings.cpp roadshare.cpp groupevents.cpp othervehicles.cpp recprobe.cpp livebuild.cpp serverworld.cpp mapicons.cpp hudmarkers.cpp reptrace.cpp repguard.cpp groupweather.cpp route.cpp jobs.cpp hostile.cpp jobaction.cpp jobrunner.cpp jobclient.cpp jobboard.cpp jobeditor.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c testmode.cpp offer_strand.cpp received.cpp own_strand.cpp strand_notices.cpp others.cpp crowd.cpp fights.cpp storyboss.cpp ../core/broadcast_client.cpp mule_goal.cpp spawners.cpp patrolpath.cpp enemy_poses.cpp signals.cpp ui.cpp orderload.cpp carts.cpp controls.cpp voidout.cpp passenger.cpp carry_place.cpp roads.cpp bts.cpp enemies.cpp orders.cpp ordernames.cpp story.cpp ../launcher/saves.cpp vitals.cpp online.cpp notice.cpp help.cpp dialog.cpp debugmenu.cpp commands.cpp serverinfo.cpp playerstats.cpp chat.cpp nametag.cpp likes.cpp cargo_stack.cpp weather.cpp ride.cpp environment.cpp join.cpp game_thread.cpp puppet.cpp double.cpp body.cpp gear.cpp pad.cpp cargo.cpp carry_visual.cpp marker.cpp structures.cpp vehicle.cpp discovery.cpp mod.cpp config.cpp providers.cpp pose.cpp ../core/core.cpp freebuild.cpp gestures.cpp multitarget.cpp writewatch.cpp mstate.cpp tarstructs.cpp labreads.cpp mod_runtime_spawn.cpp mod_runtime_registry.cpp mod_runtime_world.cpp mod_runtime_presence.cpp mod_runtime_social.cpp mod_runtime_interface.cpp mod_runtime_events.cpp mod_runtime_replay.cpp mod_runtime_network.cpp mod_runtime_tick.cpp lpredirect.cpp perception.cpp perception_hooks.cpp caseledger.cpp casecourier.cpp mod_runtime_cases.cpp pickuptarget.cpp
-HEADERS = census.h tickcensus.h entityreg.h wrapguard.h bodypool.h hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h trapsteer.h worldmules.h enemyanim.h muleengage.h enemyhit.h posehook.h mulehit.h enemypose.h animmsg.h authority.h moverclamp.h whaleclamp.h mulepool.h weaponslots.h spawnreg.h spawnkinds.h trapopts.h assets.h btareas.h muleat.h bossapi.h unitcensus.h godmode.h multiboss.h bosstrap.h humanload.h arenakinds.h arenaload.h arenaplan.h bossstate.h roomexit.h vehiclebody.h fast_timers.h death_pose.h photo_mode.h groupmules.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h storycases.h cutscenevote.h ../world/cutscenevote.h ../world/storycases.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h jobeditor.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h patrolpath.h enemy_poses.h signals.h ui.h orderload.h carts.h controls.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h ordernames.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h multitarget.h writewatch.h mstate.h mstate_glue.inc tarstructs.h tarstructs_glue.inc labreads.h labreads_glue.inc runtime.h lpredirect.h perception.h perception_hooks.h
+SRC = casemarkers.cpp bodypool.cpp hotload.cpp hotload_host.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp bossfront.cpp bossplace.cpp trapsteer.cpp authority.cpp worldmules.cpp enemyanim.cpp muleengage.cpp enemyhit.cpp posehook.cpp mulehit.cpp enemypose.cpp animmsg.cpp groundz.cpp moverclamp.cpp whaleclamp.cpp mulepool.cpp weaponslots.cpp spawnreg.cpp btareas.cpp muleat.cpp bossapi.cpp unitcensus.cpp godmode.cpp multiboss.cpp bosstrap.cpp humanload.cpp arenakinds.cpp arenaload.cpp arenaplan.cpp bossstate.cpp roomexit.cpp vehiclebody.cpp death_pose.cpp photo_mode.cpp groupmules.cpp quickchat.cpp colours.cpp carryplayer.cpp board.cpp roster.cpp together.cpp parked.cpp groupscan.cpp zipline_levels.cpp ziplines.cpp groupvoidouts.cpp travel.cpp spectate.cpp structure_social.cpp groupmarkers.cpp groupfootpaths.cpp groupsignals.cpp handover.cpp vehicleload.cpp lostcargo.cpp groupsupply.cpp groupwear.cpp groupsigns.cpp rescue.cpp bodylod.cpp groupreplay.cpp replayhooks.cpp grouporders.cpp storycases.cpp cutscenevote.cpp grouppings.cpp roadshare.cpp groupevents.cpp othervehicles.cpp recprobe.cpp livebuild.cpp serverworld.cpp mapicons.cpp hudmarkers.cpp reptrace.cpp repguard.cpp groupweather.cpp route.cpp jobs.cpp hostile.cpp jobaction.cpp jobrunner.cpp jobclient.cpp jobboard.cpp jobeditor.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c testmode.cpp offer_strand.cpp received.cpp own_strand.cpp strand_notices.cpp others.cpp crowd.cpp fights.cpp storyboss.cpp ../core/broadcast_client.cpp mule_goal.cpp spawners.cpp patrolpath.cpp enemy_poses.cpp signals.cpp ui.cpp orderload.cpp carts.cpp controls.cpp voidout.cpp passenger.cpp carry_place.cpp roads.cpp bts.cpp enemies.cpp orders.cpp ordernames.cpp story.cpp ../launcher/saves.cpp vitals.cpp online.cpp notice.cpp help.cpp dialog.cpp debugmenu.cpp commands.cpp serverinfo.cpp playerstats.cpp chat.cpp nametag.cpp likes.cpp cargo_stack.cpp weather.cpp ride.cpp environment.cpp join.cpp game_thread.cpp puppet.cpp double.cpp body.cpp gear.cpp pad.cpp cargo.cpp carry_visual.cpp marker.cpp structures.cpp vehicle.cpp discovery.cpp mod.cpp config.cpp providers.cpp pose.cpp ../core/core.cpp freebuild.cpp gestures.cpp actor_layout.cpp writewatch.cpp mstate.cpp tarstructs.cpp labreads.cpp mod_runtime_spawn.cpp mod_runtime_registry.cpp mod_runtime_world.cpp mod_runtime_presence.cpp mod_runtime_social.cpp mod_runtime_interface.cpp mod_runtime_events.cpp mod_runtime_replay.cpp mod_runtime_network.cpp mod_runtime_tick.cpp caseledger.cpp casecourier.cpp mod_runtime_cases.cpp pickuptarget.cpp
+HEADERS = census.h tickcensus.h entityreg.h wrapguard.h bodypool.h hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h trapsteer.h worldmules.h enemyanim.h muleengage.h enemyhit.h posehook.h mulehit.h enemypose.h animmsg.h authority.h moverclamp.h whaleclamp.h mulepool.h weaponslots.h spawnreg.h spawnkinds.h trapopts.h assets.h btareas.h muleat.h bossapi.h unitcensus.h godmode.h multiboss.h bosstrap.h humanload.h arenakinds.h arenaload.h arenaplan.h bossstate.h roomexit.h vehiclebody.h fast_timers.h death_pose.h photo_mode.h groupmules.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h storycases.h cutscenevote.h ../world/cutscenevote.h ../world/storycases.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h jobeditor.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h patrolpath.h enemy_poses.h signals.h ui.h orderload.h carts.h controls.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h ordernames.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h actor_layout.h writewatch.h mstate.h mstate_glue.inc tarstructs.h tarstructs_glue.inc labreads.h labreads_glue.inc runtime.h
 SRC += cargo_snapshot.cpp
 HEADERS += cargo_snapshot.h ../common/test_support.h
 HEADERS += modlog.h safecopy.h safecopy.inc codepins.h gamelayout.h bt_layout.h localplayer.h
@@ -164,9 +164,8 @@ build/mod.dll: $(SRC) $(HEADERS) | build
 MODFEAT_FLAGS = -std=c++17 -O2 -Wall -Wextra -Wpedantic -fvisibility=hidden
 MODFEAT_WINFLAGS = $(MODFEAT_FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
 # The module holds the spawn registry while it is loaded (spawnfront.h) and runs the read-only unitcensus on its own reader.
-# It also answers the perception lab's reads (perception.h: `perc mgr|ais|ai|stims`) on its own reader.
-MODFEAT_SRC = modfeat.cpp bodypool.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp bossfront.cpp bossplace.cpp bossapi.cpp spawners.cpp multiboss.cpp enemy_poses.cpp enemies.cpp unitcensus.cpp perception.cpp discovery.cpp ../core/core.cpp $(CODEPATCH_LIB)
-MODFEAT_HEADERS = census.h modfeat_abi.h bodypool.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h bossapi.h spawners.h multiboss.h spawnreg.h spawnkinds.h trapopts.h assets.h unitcensus.h perception.h discovery.h enemy_poses.h enemies.h gamelayout.h bt_layout.h codepatch.h
+MODFEAT_SRC = modfeat.cpp bodypool.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp bossfront.cpp bossplace.cpp bossapi.cpp spawners.cpp multiboss.cpp enemy_poses.cpp enemies.cpp unitcensus.cpp discovery.cpp ../core/core.cpp $(CODEPATCH_LIB)
+MODFEAT_HEADERS = census.h modfeat_abi.h bodypool.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h bossapi.h spawners.h multiboss.h spawnreg.h spawnkinds.h trapopts.h assets.h unitcensus.h discovery.h enemy_poses.h enemies.h gamelayout.h bt_layout.h codepatch.h
 build/modfeat.dll: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
 	$(MINGW) $(MODFEAT_WINFLAGS) $(if $(MODFEAT_BUILD),'-DMODFEAT_BUILD="$(MODFEAT_BUILD)"') -shared $(MODFEAT_SRC) -o $@ -lbcrypt
 # Game-free tests: the resident core (hotload_test.cpp, its mutants), then the host loading, reloading and unloading
@@ -977,16 +976,16 @@ roomexit-test: build/roomexit-test
 	./build/roomexit-test
 	python3 -B mutants.py --sources "$(ROOMEXIT_SRC)" --prefix build/mutant-roomexit- $(ROOMEXIT_MUTANTS) && echo KILLED $(words $(ROOMEXIT_MUTANTS)) room exit mutants
 test: roomexit-test
-# Multi-Sam targeting lab tooling (targetinfo, aitarget): one mutant for each guard and reader check.
-MULTITARGET_SRC = multitarget_test.cpp multitarget.cpp discovery.cpp ../core/core.cpp
-MULTITARGET_MUTANTS = MULTITARGET_NAME_CODE MULTITARGET_COMPONENT MULTITARGET_INUSE MULTITARGET_LAB MULTITARGET_THREAD MULTITARGET_LISTED MULTITARGET_OBJECT MULTITARGET_DSCOMPONENT MULTITARGET_OWNER MULTITARGET_DEAD MULTITARGET_AGREE MULTITARGET_AI_VTABLE MULTITARGET_SAME MULTITARGET_LAST
-build/multitarget-test: $(MULTITARGET_SRC) multitarget.h discovery.h | build
-	$(CXX) $(FLAGS) $(MULTITARGET_SRC) -o $@
-.PHONY: multitarget-test
-multitarget-test: build/multitarget-test
-	./build/multitarget-test
-	python3 -B mutants.py --sources "$(MULTITARGET_SRC)" --prefix build/mutant-multitarget- $(MULTITARGET_MUTANTS) && echo KILLED $(words $(MULTITARGET_MUTANTS)) multitarget mutants
-test: multitarget-test
+# An actor's entity, reflected class names and an entity's AI state (actor_layout.h): one mutant for each check.
+ACTOR_LAYOUT_SRC = actor_layout_test.cpp actor_layout.cpp discovery.cpp ../core/core.cpp
+ACTOR_LAYOUT_MUTANTS = ACTOR_LAYOUT_NAME_CODE ACTOR_LAYOUT_ENTITY ACTOR_LAYOUT_COMPONENT
+build/actor-layout-test: $(ACTOR_LAYOUT_SRC) actor_layout.h gamelayout.h discovery.h | build
+	$(CXX) $(FLAGS) $(ACTOR_LAYOUT_SRC) -o $@
+.PHONY: actor-layout-test
+actor-layout-test: build/actor-layout-test
+	./build/actor-layout-test
+	python3 -B mutants.py --sources "$(ACTOR_LAYOUT_SRC)" --prefix build/mutant-actor-layout- $(ACTOR_LAYOUT_MUTANTS) && echo KILLED $(words $(ACTOR_LAYOUT_MUTANTS)) actor layout mutants
+test: actor-layout-test
 # The live matrix's state lines (mstate, mreset): the format, the lab lines, the timings and the reset's bookkeeping.
 MSTATE_SRC = mstate_test.cpp mstate.cpp spawnreg.cpp
 MSTATE_MUTANTS = MSTATE_GONE_MEMBERS MSTATE_DELTA_UNREAD MSTATE_STALLED_OURS MSTATE_SPACES MSTATE_UNREAD_ZERO MSTATE_PCT_INVERTED MSTATE_DIST_3D MSTATE_READY_COMING MSTATE_DESPAWN_REGISTRY MSTATE_PRELOAD_PARTIAL MSTATE_PARSE_STAMP MSTATE_ALL_GROUPS MSTATE_RESET_WORLD MSTATE_RESET_SPHERES MSTATE_RESET_PATHS MSTATE_RESET_UNSTABLE MSTATE_RESET_FOREVER MSTATE_AI_UNREAD_AWAKE MSTATE_TAG_ANY MSTATE_OVER_EVERY_TICK MSTATE_PATH_UNREAD MSTATE_NODE_UNREAD MSTATE_LEASHED_OURS MSTATE_ENGAGED_PLAN MSTATE_PUTS_UNREAD
@@ -1536,7 +1535,7 @@ test: vehiclebody-test
 
 # Lab write watch (writewatch.h): DR7/DR6 encoding, merge with other users, slots, aggregation, limits, sweeps.
 WRITEWATCH_SRC = writewatch_test.cpp writewatch.cpp discovery.cpp ../core/core.cpp
-WRITEWATCH_MUTANTS = WRITEWATCH_LEN WRITEWATCH_ENABLE WRITEWATCH_RW WRITEWATCH_BS WRITEWATCH_DR6 WRITEWATCH_FOREIGN WRITEWATCH_DISARM WRITEWATCH_RF WRITEWATCH_STAMP WRITEWATCH_EXEC_LEN WRITEWATCH_DEREF WRITEWATCH_USER WRITEWATCH_ALIGN WRITEWATCH_LAB WRITEWATCH_RELEASE WRITEWATCH_IDLE WRITEWATCH_LIMIT WRITEWATCH_SHADOW WRITEWATCH_KEY WRITEWATCH_ROWS WRITEWATCH_DUP WRITEWATCH_SLOTS WRITEWATCH_CLEAR WRITEWATCH_TIMEOUT WRITEWATCH_HITS WRITEWATCH_RATE WRITEWATCH_SWEEP WRITEWATCH_SETTLED WRITEWATCH_GAZER_STATE WRITEWATCH_STALE WRITEWATCH_ORDER WRITEWATCH_SELFTEST_TYPE WRITEWATCH_VERDICT WRITEWATCH_RW_READ
+WRITEWATCH_MUTANTS = WRITEWATCH_LEN WRITEWATCH_ENABLE WRITEWATCH_RW WRITEWATCH_BS WRITEWATCH_DR6 WRITEWATCH_FOREIGN WRITEWATCH_DISARM WRITEWATCH_RF WRITEWATCH_STAMP WRITEWATCH_EXEC_LEN WRITEWATCH_DEREF WRITEWATCH_USER WRITEWATCH_ALIGN WRITEWATCH_LAB WRITEWATCH_RELEASE WRITEWATCH_IDLE WRITEWATCH_LIMIT WRITEWATCH_SHADOW WRITEWATCH_KEY WRITEWATCH_ROWS WRITEWATCH_DUP WRITEWATCH_SLOTS WRITEWATCH_CLEAR WRITEWATCH_TIMEOUT WRITEWATCH_HITS WRITEWATCH_RATE WRITEWATCH_SWEEP WRITEWATCH_SETTLED WRITEWATCH_GAZER_STATE WRITEWATCH_STALE WRITEWATCH_ORDER WRITEWATCH_SELFTEST_TYPE WRITEWATCH_VERDICT WRITEWATCH_RW_READ WRITEWATCH_LAST
 build/writewatch-test: $(WRITEWATCH_SRC) writewatch.h btareas.h discovery.h | build
 	$(CXX) $(FLAGS) $(WRITEWATCH_SRC) -o $@
 .PHONY: writewatch-test
@@ -1792,45 +1791,6 @@ else
 endif
 .PHONY: bt-identity-test bt-authority-test bt-snapshot-test
 test: bt-identity-test bt-authority-test bt-snapshot-test
-# Per-AI local-player redirect (lpredirect.h): the table, frames, selector, stand-in fill and parser here; the real
-# stubs and thunks on fake game functions on Windows (WSL interop; skipped without it), one mutant per protection.
-LPREDIRECT_SRC = lpredirect_test.cpp lpredirect.cpp $(CODEPATCH_LIB)
-LPREDIRECT_MUTANTS = LPREDIRECT_ANY_INDEX LPREDIRECT_NO_RESTORE LPREDIRECT_ANY_SELECTOR LPREDIRECT_ACTOR_ALWAYS LPREDIRECT_ID_ALWAYS
-build/lpredirect-test: $(LPREDIRECT_SRC) lpredirect.h localplayer.h gamelayout.h codepatch.h | build
-	$(CXX) $(FLAGS) $(LPREDIRECT_SRC) -o $@
-lpredirect-test: build/lpredirect-test
-	./build/lpredirect-test
-ifeq ($(SKIP_WINDOWS_TESTS),1)
-	@echo "lpredirect windows test: skipped (SKIP_WINDOWS_TESTS=1)"
-else
-	$(MINGW) $(WINFLAGS) $(LPREDIRECT_SRC) -o build/lpredirect-test.exe
-	@./build/lpredirect-test.exe >/dev/null 2>&1; code=$$?; if test $$code -eq 126 -o $$code -eq 127; then echo "lpredirect windows test: no Windows interop, skipped"; exit 0; fi; \
-	 ./build/lpredirect-test.exe || exit 1; ./build/lpredirect-test.exe --expansion || exit 1; \
-	 for m in $(LPREDIRECT_MUTANTS); do $(MINGW) $(WINFLAGS) -D$$m $(LPREDIRECT_SRC) -o build/mutant-lpredirect-$$m.exe || exit 1; \
-	  for a in "" --expansion; do ./build/mutant-lpredirect-$$m.exe $$a >/dev/null 2>build/mutant-lpredirect-$$m.err; code=$$?; \
-	  if test $$code -ne 1 || ! grep -q oracle build/mutant-lpredirect-$$m.err; then echo "SURVIVED $$m $$a (exit $$code)"; exit 1; fi; done; done; \
-	 echo KILLED $(words $(LPREDIRECT_MUTANTS)) lpredirect mutants
-endif
-.PHONY: lpredirect-test
-test: lpredirect-test
-# Enemy perception lab (perception.h): lines, gate, reads on a fake AI manager, the filter's decision and put-back, the
-# mute's thunks and vtable copy, the body's stimulus; on Windows (WSL interop) the real filter and both thunks executed.
-PERCEPTION_SRC = perception_test.cpp perception.cpp perception_hooks.cpp $(CODEPATCH_LIB)
-PERCEPTION_MUTANTS = PERCEPTION_RELEASE PERCEPTION_PICK_ANY PERCEPTION_FOLLOW_ANY PERCEPTION_SWAP_NONE PERCEPTION_BLOCK_NONE PERCEPTION_RESTORE_ANY PERCEPTION_THUNK_TARGET PERCEPTION_NODE_ANY
-build/perception-test: $(PERCEPTION_SRC) perception.h perception_hooks.h localplayer.h gamelayout.h codepatch.h | build
-	$(CXX) $(FLAGS) $(PERCEPTION_SRC) -o $@
-perception-test: build/perception-test
-	./build/perception-test
-	python3 -B mutants.py --sources "$(PERCEPTION_SRC)" --prefix build/mutant-perception- $(PERCEPTION_MUTANTS) && echo KILLED $(words $(PERCEPTION_MUTANTS)) perception mutants
-ifeq ($(SKIP_WINDOWS_TESTS),1)
-	@echo "perception windows test: skipped (SKIP_WINDOWS_TESTS=1)"
-else
-	$(MINGW) $(WINFLAGS) $(PERCEPTION_SRC) -o build/perception-test.exe
-	@./build/perception-test.exe >/dev/null 2>&1; code=$$?; if test $$code -eq 126 -o $$code -eq 127; then echo "perception windows test: no Windows interop, skipped"; exit 0; fi; \
-	 ./build/perception-test.exe || exit 1
-endif
-.PHONY: perception-test
-test: perception-test
 # Dynamic authority over trap members (authority.h): three games without a game; the engaged Sam's game owns a member.
 AUTHORITY_SRC = authority_test.cpp authority.cpp
 AUTHORITY_MUTANTS = AUTHORITY_FIRST_REACH AUTHORITY_SLIDE_SNAPS AUTHORITY_LEFT_ANY AUTHORITY_EPOCH_IGNORED AUTHORITY_TIE_HIGHEST AUTHORITY_NEVER_STALE AUTHORITY_FAR_TAKES AUTHORITY_NO_HYSTERESIS AUTHORITY_NO_HOLD AUTHORITY_PUPPET_JUMP AUTHORITY_UNSEEN_TAKES AUTHORITY_UNABLE_CANDIDATE AUTHORITY_UNABLE_STAYS AUTHORITY_THREAT_NONE AUTHORITY_THREAT_NO_DECAY AUTHORITY_THREAT_NO_CAP AUTHORITY_THREAT_NO_REACH AUTHORITY_THREAT_SLOW_HOLD AUTHORITY_NO_MINKEEP AUTHORITY_MINKEEP_ALL AUTHORITY_NO_SPREAD AUTHORITY_SPREAD_UNCAPPED AUTHORITY_FIRST_HOLD AUTHORITY_ABLE_PARSE AUTHORITY_FLAGS AUTHORITY_ANY_SOURCE
@@ -2163,9 +2123,9 @@ test: handprompt-test
 
 # The BT lab probe (btprobe.h; lab only): the near list, the AI sleep chain, the pause pins, placement and its undo, the hold,
 # the pose table and the copy on fake memory, one mutant per protection.
-BTPROBE_SRC = btprobe_test.cpp btprobe.cpp spawnreg.cpp bts.cpp enemyanim.cpp multitarget.cpp mule_goal.cpp mstate.cpp posehook.cpp discovery.cpp ../core/core.cpp
+BTPROBE_SRC = btprobe_test.cpp btprobe.cpp spawnreg.cpp bts.cpp enemyanim.cpp actor_layout.cpp mule_goal.cpp mstate.cpp posehook.cpp discovery.cpp ../core/core.cpp
 BTPROBE_MUTANTS = BTPROBE_GATE BTPROBE_NEAR BTPROBE_AI_CLASS BTPROBE_AGREE BTPROBE_OWNER BTPROBE_PINS BTPROBE_UNDO BTPROBE_RANGE BTPROBE_STALE BTPROBE_BEND BTPROBE_COPY_COUNT BTPROBE_COPY_JOINTS
-build/btprobe-test: $(BTPROBE_SRC) btprobe.h bossapi.h bts.h multitarget.h mule_goal.h mstate.h posehook.h enemyanim.h moverclamp.h discovery.h | build
+build/btprobe-test: $(BTPROBE_SRC) btprobe.h bossapi.h bts.h actor_layout.h mule_goal.h mstate.h posehook.h enemyanim.h moverclamp.h discovery.h | build
 	$(CXX) $(FLAGS) $(BTPROBE_SRC) -o $@
 .PHONY: btprobe-test
 btprobe-test: build/btprobe-test

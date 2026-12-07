@@ -73,7 +73,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "enemy_poses.h"
 #include "groundz.h"
 #include "mule_goal.h"
-#include "multitarget.h"
+#include "actor_layout.h"
 #include "writewatch.h"
 #include "orders.h"
 #include "ordernames.h"
@@ -196,8 +196,6 @@ constexpr int INVALID_SOCKET=-1;
 #include "enemypose.h"
 #include "posehook.h"
 #include "wrapguard.h"
-#include "lpredirect.h"
-#include "perception_hooks.h"
 #include "bosstrap.h"
 #include "multiboss.h"
 #include "arenaplan.h"
@@ -998,7 +996,6 @@ struct Runtime final {
                 auto& w=ws[i];const uint32_t aid=actors[i].first;const uint64_t a=actors[i].second;sr::Vec3 at{};uint8_t live=0;
                 w.steering=w.engaged=false;
                 if(!a||!sampler->read(a+sp::ActorLive,&live,1)||!live||!sampler->read(a+sp::ActorPosition,at.data(),24)||!std::isfinite(at[0]))continue;
-                if(lpFreeSteer&&lpWatch&&std::find(lpWatch->actors.begin(),lpWatch->actors.end(),a)!=lpWatch->actors.end())continue;   // lpredirect free: its own AI only
                 if(w.actor!=a){w=Walker{};w.actor=a;
                     if(!patrolPaths.forGroup(key)){
                         if(route)w.patrol=sr::routePatrol(g.p.route,routeMode,i,actors.size());
@@ -1139,11 +1136,6 @@ struct Runtime final {
         note(("AUTHORITY "+std::to_string(n)+" member(s), this game player "+std::to_string(config.playerId)+", poses ignored "+std::to_string(trapAuth.ignored)+", able "+(ownAble()?"yes":"no")+(ableOverride>=0?" (lab override)":"")+"\n").c_str());
     }
 #endif
-    // Multi-Sam targeting, lab tooling (multitarget.h): `targetinfo [N]` reads the porter (body 0), the N nearest other-
-    // player bodies and the AI of the nearest walking groups; `aitarget GROUP BODY` (EXPERIMENTAL) alerts every member
-    // of registry group GROUP for body BODY of the last targetinfo, the minds logged again 1 s and 5 s after.
-    std::vector<mod::multitarget::Target> targetBodies;
-    struct AiTargetWatch {uint32_t group=0;size_t body=0;std::vector<uint64_t> members;uint64_t at1=0,at5=0;};std::optional<AiTargetWatch> aiTargetWatch;
     std::vector<std::pair<std::string,uint64_t>> playerBodies();
     std::vector<uint64_t> groupActors(uint32_t key,const mod::spawnreg::Group& g);
     // `animvars` (lab, read only): every animation variable of the nearest live walking group's members (the entity's
@@ -1194,48 +1186,6 @@ struct Runtime final {
     mod::uiprobe::Frame uiProbeFrame();
     void runUiProbe(const mod::uiprobe::Command&,bool gameContext);
     void tickUiProbe(bool gameContext);
-    // `perceive off|on` (lab, game thread): the nearest live walking group's members stop (off) or start again (on)
-    // perceiving players and cargo with their visual sensor. Each MULE's sensor list (AI +0x3ad8 * +0x40: int count, int
-    // capacity, items; each item's first dword an id the filter 0x2521960 looks for: 1 player, 4 cargo) has its 1 and 4
-    // rewritten to ids no stimulus has (0x40000001, 0x40000004), and back. For a puppet that walks (authority.h).
-    void runPerceive(bool on,bool gameContext);
-    // `dummyai on|off` (lab, game thread, PROBE ONLY): the IsDummyAi byte of the nearest walking group's AI resource
-    // (*(AI+0x40)+0xb8; the AI update 0x22ed320 then runs only 0x25bfaa0: no sensors, knowledge, planner or combat).
-    // The resource is SHARED by every AI of the kind: this flips it for all of them until `dummyai off`.
-    void runDummyAi(bool on,bool gameContext);
-    // `seqflag on|off` (lab, game thread, PROBE ONLY): bit 0x1000 of the nearest walking group's actors at +0x124 and
-    // +0xea8, the bits the game's 0x2b2fa40 sets for a MULE in a sequence (research/multi-sam-authority.md).
-    void runSeqFlag(bool on,bool gameContext);
-    void runTargetInfo(uint32_t n);
-    void runAiTarget(const mod::multitarget::Ask& ask,bool gameContext);
-    // Per-AI local-player redirect, lab (lpredirect.h, research/multi-sam-authority.md): `lpredirect GROUP|last BODY`
-    // makes every member of a registry group ask for body BODY of the last targetinfo whenever its AI, actor or MULE
-    // components look up the local player; `lpredirect off`; `lpredirect` prints the counters. The stand-in Players are
-    // refreshed each tick; members' distances to the porter and the body are logged 1, 5, 10 and 20 s after.
-    struct LpStandin {uint64_t body=0;uint8_t* block=nullptr;};
-    uint8_t* lpActorBlock=nullptr;size_t lpActorCopied=0;uint64_t lpActorBody=0;   // the porter's GameActor copy for the body (lpredirect actor on)
-    bool lpSwap=false;uint64_t lpSwaps=0;   // lpredirect swap on: AI+0x30 list entries naming the porter written as the body
-    bool lpFreeSteer=false;   // lpredirect free on: the watched group's members are not steered by leashGroups (their own AI)
-    std::vector<LpStandin> lpStandins;
-    struct LpWatch {uint32_t group=0;uint64_t body=0,standin=0,since=0,registerAt=0;bool redirect=false;std::vector<uint64_t> actors;unsigned told=0;};std::optional<LpWatch> lpWatch;
-    uint64_t lpRealPlayer();
-    std::optional<std::array<double,3>> lpPlace(uint64_t entity);
-    void runLpRedirect(const mod::lpredirect::Ask& ask);
-    // `lpredirect seen`: for each slot, the sampled `this` values that lie inside a registered key's object (key + off)
-    // or hold a pointer to one in their first 0x400 bytes (this + off = key); the counts of the rest.
-    void lpSeen();
-    // `lpredirect scan`: every qword in a watched member's AI (0x6000 bytes), actor (0x2000), entity (0x1000) and each
-    // component (0x600) that holds the porter: his entity (or + 0x20), his GameActor, the real Player or its status block.
-    void lpScan();
-    // Every member's actor, entity and AI as keys of the watched group's stand-in (members realized later join).
-    void lpRegister();
-    void tickLpRedirect(uint64_t now);
-    void tickAiTargetWatch(uint64_t now);
-    // Enemy perception lab (perception.h, research/enemy-perception.md): `perc ...` reads and reversible writes (the
-    // notice filter, the no-perception mute, a body's timed visual stimulus, which tickPerception makes again each second).
-    mod::perception::StimState percStim;uint8_t* percResource=nullptr;
-    void runPerception(const mod::perception::Ask& a,bool gameContext);
-    void tickPerception(uint64_t now);
     // Write watch, lab tooling (writewatch.h, research/write-watch.md): `watch ADDR [LEN] [w|rw|x] [SECS] [HITS]` arms a
     // debug register on every thread of the game, `watch off|list`, `watchreport`. The handler only counts into the
     // engine's table; new rows, timeouts and the hit limit are told here twice a second.

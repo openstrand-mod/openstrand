@@ -198,8 +198,6 @@ text = the command.
 
 Not moved yet, and why (the [order](#moving-features-into-the-module) continues with them):
 
-- `targetinfo`, the `aitarget` watch (step 8): they read the resident's list of other players' bodies and keep watch state
-  the resident's tick advances; `aitarget` writes the AI's target.
 - `bossstate`: `bossstate hit` writes, and the resident's tick samples the boss state for the status file.
 - `mstate`, `mreset`'s reads: each row reads the actors the families' spawners own (`warriorMade`, `spawnMules`,
   `spawnMade`), resident objects with no typed read service yet. `mreset`'s release already goes through the module.
@@ -289,7 +287,6 @@ named. "Into the DLL" means the patched bytes jump to, call or point at code or 
 | MULE and human loads (`muleat`, `humanload`) | Resources, units, actors, locators | Their release and drop verbs | Yes; their storage is heap kept for the process |
 | BT areas (`btareas`) | Area, owned actors | `btrelease`, `btarea_drop` | Mostly; the rain owner key is an address in the runtime |
 | Bodies (`others`, `double`, `puppet`) | Entity addresses | Body removal | Yes |
-| Targeting (`multitarget`) | Entity snapshots | Nothing to release | Yes |
 
 ## What stays resident
 
@@ -316,8 +313,7 @@ hand-over kinds and a test that reloads it with objects alive.
    the lab proxy's trust, `reload`, `featunload`, `featstatus`, and the `feat` verbs.
 2. **In part (2026-11-25): read-only lab diagnostics.** `unitcensus` runs in the module on its own reader
    (`host->read`) with the resident's gate (`world`); `spawned` and `bosses` are the censuses of the lent registry and
-   Director. The resident keeps its verbs for when no module is loaded. `targetinfo`, `aitarget`, `bossstate` and
-   `mstate` stay resident ([why](#what-reloads-today)).
+   Director. The resident keeps its verbs for when no module is loaded. `bossstate` and `mstate` stay resident ([why](#what-reloads-today)).
 3. **Done (2026-11-25): resident service table** (ABI 2, services version 1): `world`, the registry's spawners by
    family and op, weapon slots; data hand-over; `modfeat_call` for the module's services. Not yet: ground height, the
    trap-option writers.
@@ -337,7 +333,6 @@ hand-over kinds and a test that reloads it with objects alive.
    original target before the module is detached. Game bytes then never point into a module.
 7. **Memory the game holds**: arena slots, the far stand-in record and similar move from DLL statics to blocks the
    resident allocates and lends through the host table, so they survive any module.
-8. **Multi-target targeting** (`multitarget` `aitarget`): its watch state parks as `aitarget`.
 
 ## Tests
 

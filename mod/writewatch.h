@@ -17,7 +17,7 @@
 // ADDR, then optional steps: `+0xN` / `-0xN` add, `*` reads the 8-byte pointer there (a chain: `porter +0x178 * +0x6c`):
 //   0xADDRESS | image+0xRVA | porter | group G|last member M [actor|entity] | body N | gazer N | hunter N | hit S REG
 //   group: a spawn-registry group's member (actor by default; a boss's actor is its catcher actor, its entity its body);
-//   body: as `targetinfo` numbers them (0 the porter, then other-player bodies nearest first); gazer: the Nth nearest
+//   body: 0 the porter, then the other-player bodies nearest first; gazer: the Nth nearest
 //   live gazer actor not hunting (+0x24 != 2), hunter: the Nth nearest hunting; hit S REG: register REG (rax rbx rcx
 //   rdx rsi rdi r8 r9) at the first hit of slot S's first row, to chain a second watch from what the first one saw
 //   (refused while that slot has no hit since it was armed in this run).
@@ -88,6 +88,18 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp);
 // The steps from a base address (each `*` a guarded 8-byte read); nothing (and why) on a failed read or a null pointer.
 using Read8=std::function<bool(uint64_t,uint64_t&)>;
 std::optional<uint64_t> follow(uint64_t start,const std::vector<Step>&,const Read8&,std::string& why);
+// `group last`: the newest (highest key) group `alive` accepts, 0 when none (a group's key grows over a game session, so
+// a fixed key in a script names a group long gone).
+template<class Groups,class Alive> uint32_t newestLive(const Groups& groups,Alive alive){
+    uint32_t key=0;
+    for(const auto& [k,g]:groups)if(alive(g)){
+#ifndef MUTANT_WRITEWATCH_LAST
+        key=k>key?k:key;
+#else
+        if(!key)key=k;
+#endif
+    }
+    return key;}
 // "" when the address can be watched: non-zero, user space, aligned to LEN.
 std::string check(uint64_t address,unsigned len,Type);
 struct Gate {bool lab=false,release=false,engine=true;std::string engineWhy;};

@@ -47,7 +47,6 @@ KINDS = {
     'json-quote': (re.compile(r"""c=='"'\|\|c=='\\\\'"""), ['common/json.h'], {
                       'launcher/core.cpp': 1,      # a name rule that refuses quotes, not a quote
                       'mod/modstatus.cpp': 1,      # ASCII-only status text (other bytes become '?')
-                      'mod/perception.cpp': 1,     # ASCII-only log text (other bytes are dropped)
                   }),
     'os-random': (re.compile(r'BCryptGenRandom\(|/dev/urandom|random_device'), ['common/random.h'], {
                       'redirect/redirect.cpp': 1,  # a call never taken that keeps the import bound; no random number
