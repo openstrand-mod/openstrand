@@ -1,4 +1,6 @@
 #include "runtime.h"
+#include "lostcargo.h"
+#include "othervehicles.h"
 #include "gamelayout.h"
 #include "../core/api.h"
 

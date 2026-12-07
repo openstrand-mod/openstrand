@@ -2,6 +2,17 @@
 // The runtime (Runtime): one game's mod state and its tick, implemented in the mod_runtime_*.cpp parts and mod.cpp.
 // Every header those parts read is in runtime_headers.h (precompiled; keep it the first line of code here).
 #include "runtime_headers.h"
+// The types the runtime holds only through a unique_ptr, declared here so that their headers stay out of
+// runtime_headers.h: the parts that use one include its header (and so do mod.cpp, which makes the Runtime, and
+// mod_runtime_tick.cpp, which ends it).
+namespace mod::board {class Link;}
+namespace mod::body {class Probe;}
+namespace mod::environment {class Reader;}
+namespace mod::groupreplay {class Group;}
+namespace mod::hotload {struct Loader;class Host;}
+namespace mod::lostcargo {class Reader;}
+namespace mod::othervehicles {class Fleet;}
+namespace mod::serverinfo {class Screen;}
 // A one-off job on its own thread: the signature checks behind each native API read the whole code section (about
 // 200 ms each, live 2026-11-09), which stalled the game thread when a feature first ran. They only read memory, so they
 // run beside the game; the feature starts on the tick after its check is done.

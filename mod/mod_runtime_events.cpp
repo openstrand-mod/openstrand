@@ -1,5 +1,8 @@
 #include "runtime_storystate.h"
 #include "runtime_others.h"
+#include "board.h"
+#include "environment.h"
+#include "serverinfo.h"
 #include "gamelayout.h"
 #include "../core/api.h"
 #include "../common/fileio.h"

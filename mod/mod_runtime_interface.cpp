@@ -1,5 +1,8 @@
 #include "runtime.h"
 #include "runtime_arena.h"
+#include "environment.h"
+#include "lostcargo.h"
+#include "serverinfo.h"
 #include "../core/api.h"
 #include "../common/hash.h"
 
