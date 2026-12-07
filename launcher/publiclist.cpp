@@ -331,7 +331,7 @@ Session join(const Server& s,Session mine,const Options& options) {
     if(!why.empty())throw std::runtime_error(why);
     if(!publicAddress(s.address,options.loopback)||s.port<1||s.port>65535||s.relayPort<1||s.relayPort>65535||!token(s.prefix,0,64)||!hex(s.id,16))
         throw std::runtime_error("This listing is not a public server's. It is not joined.");
-    mine.group=Group::Join;mine.host=false;mine.solo=false;
+    mine.group=Group::Join;
     mine.server=s.address;
     uint32_t key=uint32_t(std::stoul(s.id.substr(0,8),nullptr,16));   // the session number of the game's config: names the listing, grants nothing
     mine.secret=key?key:1;

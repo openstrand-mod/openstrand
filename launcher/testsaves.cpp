@@ -219,7 +219,7 @@ std::optional<std::string> repaired(const std::string& file,const std::vector<Da
     return std::nullopt;
 }
 // The set becomes the account's co-op saves. Here and not in saves.cpp, which is part of the mod's wire identity
-// (mod/build_id.py): the same rules as saves::install (checkpoints only, re-signed for the account, the saves that
+// (mod/build_id.py): the rules for taking another account's save (checkpoints only, re-signed for the account, the saves that
 // were there moved aside and never deleted, linked save folders refused), for several checkpoints.
 namespace {
 bool linked(const fs::path& p) {
@@ -370,7 +370,7 @@ Outcome useCommand(const std::optional<fs::path>& where,const std::string& id,co
         auto pack=Pack::open(*where);
         auto set=pack.find(id);if(!set){o.message="The test save pack has no test save called \""+clean(id,48,false)+"\".";return o;}
 #ifndef MUTANT_TESTSAVES_RUNNING
-        if(!allowed){o.code=ExitRunning;o.message="Leave the lobby and close the game before using a test save.";return o;}
+        if(!allowed){o.code=ExitRunning;o.message="Close the game before using a test save.";return o;}
 #else
         (void)allowed;
 #endif

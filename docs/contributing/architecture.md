@@ -22,8 +22,8 @@ The Winsock transport binds loopback only, nonblocking, with a 64-datagram budge
 per iteration and a bounded 256-entry receive-delay queue. It filters both source
 IP and port, rejects truncated/oversized packets and counts drops. This research
 skeleton only permits numeric `127.0.0.1`; remote machines/authentication are later
-work. Ports are `ds::portForSlot(slot) = 49000 + slot` (0..15), independently for
-local and peer; no port is configured separately. No game slot allocation or
+work. Ports are `ds::portForSlot(slot) = 49000 + slot` (0..15), for the
+retired two-player link and the standalone probe; no port is configured separately. No game slot allocation or
 research gate is enabled. Slot numbers here select **standalone probe ports**.
 Socket, bind, thread and log errors are explicit failures, never dummy success.
 

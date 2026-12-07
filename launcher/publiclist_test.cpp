@@ -240,14 +240,13 @@ static void joining() {
     CHECK(throws([&]{pl::join(server,mine);}));                    // not pinged
     server.reached=true;server.pingMs=30;
     auto s=pl::join(server,mine);
-    CHECK(s.group==Group::Join&&!s.host&&!s.solo&&s.server=="203.0.114.10"&&s.listed.on&&s.listed.port==49100&&s.listed.relayPort==49101&&s.listed.prefix=="public-group");
+    CHECK(s.group==Group::Join&&s.server=="203.0.114.10"&&s.listed.on&&s.listed.port==49100&&s.listed.relayPort==49101&&s.listed.prefix=="public-group");
     CHECK(s.secret==0x01234567u&&worldPort(s)==49100&&relayPort(s)==49101&&worldPrefix(s)=="public-group"&&relayAddress(s)=="203.0.114.10:49101"&&networkPeers(s)=="203.0.114.10");
     // The listing sets the server and nothing else.
     CHECK(s.name==mine.name&&s.colour==mine.colour&&s.port==mine.port&&s.playerId==mine.playerId&&s.policy==mine.policy&&s.buildReceived==mine.buildReceived&&s.testMode==mine.testMode&&
-          s.othersDrawn==mine.othersDrawn&&s.ownerKey.empty()&&s.signInTicket.empty()&&s.relayToken.empty()&&s.noticeToken.empty()&&s.jobToken.empty()&&!s.sharedWorld&&!s.serverTestMode&&!s.serverFreeBuild);
+          s.othersDrawn==mine.othersDrawn&&s.ownerKey.empty()&&s.signInTicket.empty()&&s.relayToken.empty()&&s.noticeToken.empty()&&s.jobToken.empty()&&!s.serverTestMode&&!s.serverFreeBuild);
     auto c=mod::parseConfig(config(s));
     CHECK(c.relay=="203.0.114.10:49101"&&c.relayKey=="public-group"&&c.onlineServer=="http://203.0.114.10:49100/public-group/auth/ds"&&c.server=="203.0.114.10"&&c.nickname=="Porter One"&&c.playerId==4242&&c.session==s.secret);
-    CHECK(c.peer.empty()&&c.group);
     // A server without a prefix: the path has no empty part, and the relay key comes from its token.
     auto bare=server;bare.prefix.clear();
     auto b=pl::join(bare,mine);CHECK(worldAddress(b)=="http://203.0.114.10:49100/auth/ds"&&strand::target(b,1).prefix.empty());

@@ -14,7 +14,7 @@ now and their names (at most 12, then "and N more"), who is near this porter, th
 to a page (**Next page**, **Close**, Esc). The page is read when the key is pressed, from `GET .../coop/policy` under the
 prefix of `online_server`, on a thread of its own, waiting at most 3 s; if nothing comes it opens and says the server did not
 answer. A server older than this page does not report who is connected: the page then gives the number of players it knows.
-Without `online_server` it names the partner. Text from the server is stripped of control characters. The key is not taken
+Text from the server is stripped of control characters. The key is not taken
 when the config gives P to another feature. `serverinfo.h`; `mod_status` has `server_info` (`ready`, `open`, `opens`, `page`,
 `pages`, `answered`).
 

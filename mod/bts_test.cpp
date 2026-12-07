@@ -56,25 +56,6 @@ int main(){
     { GazerSync s;s.observe({gazer(1,300),gazer(2,300)});s.applied(key(gazer(1,1).uuid));
       auto d=s.observe({gazer(1,0),gazer(2,0)});CHECK(d.size()==1&&d[0]==key(gazer(2,1).uuid));
       s.observe({gazer(1,300)});CHECK(s.observe({gazer(1,0)}).size()==1); }
-    // Fights: a start is news at once and again while it runs; a newly cleared sphere is news; the first look learns.
-    { FightSync s;Fights idle{true,0,2},on{true,1,2},won{true,0,3},fewer{true,0,1},blind{};
-      CHECK(s.observe(on).empty());CHECK(s.observe(idle).empty());
-      auto a=s.observe(on);CHECK(a.size()==1&&a[0]==FightOn);
-      int repeats=0;for(int i=0;i<FightSync::RepeatLooks*2;++i)for(auto w:s.observe(on))if(w==FightOn)++repeats;
-      CHECK(repeats==2);
-      CHECK(s.observe(blind).empty());
-      auto b=s.observe(won);CHECK(b.size()==1&&b[0]==AreaCleared);CHECK(s.observe(won).empty());
-      CHECK(s.observe(fewer).empty());CHECK(s.observe(idle).size()==1); }
-    // A fight that stops without a cleared sphere (a voidout here) keeps the partner's fight news away for a while.
-    { FightSync s;Fights idle{true,0,2},on{true,1,2},won{true,0,3};
-      s.observe(idle,1000);s.observe(on,2000);CHECK(!s.resting(2000));
-      s.observe(idle,3000);CHECK(s.resting(3000)&&s.resting(3000+FightSync::LostQuietMs-1)&&!s.resting(3000+FightSync::LostQuietMs));
-      FightSync w;w.observe(idle,1000);w.observe(on,2000);w.observe(won,3000);CHECK(!w.resting(3000)); }
-    // What the partner's news asks: a fight only when none runs here and the partner is near; an end only of a running one.
-    { Fights idle{true,0,0},on{true,1,0},blind{};
-      CHECK(FightSync::wanted(idle,FightOn,FightRange));CHECK(!FightSync::wanted(idle,FightOn,FightRange+1));CHECK(!FightSync::wanted(on,FightOn,10));
-      CHECK(FightSync::wanted(on,AreaCleared,1e9));CHECK(!FightSync::wanted(idle,AreaCleared,0));
-      CHECK(!FightSync::wanted(blind,FightOn,0));CHECK(!FightSync::wanted(on,GazerDead,0)); }
     // One health bar: what one catcher loses is news once; what is taken off for the partner is not sent back; a
     // catcher is never taken to zero from outside; a new fight learns first.
     { auto c=[](float p,uint32_t id=1){Catcher x;x.life=0x5000+id;x.percent=p;x.id=id;x.key=catcherKey({},0,uint8_t(id-1));return x;};

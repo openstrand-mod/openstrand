@@ -20,7 +20,6 @@ marker, from the first frame of a load. If the code is not what the mod expects 
 | The game's own (owner 0: delivery terminals, road rebuilders) | always |
 | With an id that carries this server's tag (`world/idtag.h`), or one the server lists | yes |
 | Any other with an id: the save's, another server's | no |
-| Another player's, no id (the mod's copies in two-player play) | yes |
 | The player's, no id | only if built since the save was loaded |
 
 The list is read from `GET .../coop/world-ids` on a thread of its own, at the pace the server asks. A structure built on this

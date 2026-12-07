@@ -67,7 +67,7 @@ When active, the proxy patches the import address tables (IATs) of every loaded 
 - **Per-copy kernel objects (`objects.h`):** listed named kernel objects (such as the game's single-instance mutex)
   receive a per-copy suffix so two copies can run side by side.
 - **Network policy (`network_policy.h`):** defaults to `enforce`. Only loopback and explicitly listed IPv4 addresses
-  (`COOP_NETWORK_PEERS`: the partner or the OpenStrand server) are reachable. All other sockets, DNS lookups and
+  (`COOP_NETWORK_PEERS`: the OpenStrand server) are reachable. All other sockets, DNS lookups and
   WinHTTP connections fail as if offline, keeping the modded game off the publisher's online service. `log-only`
   records without refusing and is for read-only discovery runs only; never run memory-writing features under `log-only`.
 - **Module snapshot safety (`module_hold.h`):** toolhelp module snapshots retry on `ERROR_BAD_LENGTH` (concurrent
@@ -78,7 +78,7 @@ When active, the proxy patches the import address tables (IATs) of every loaded 
 - **Mod bootstrap:** starts `redirect-data\mod\mod.dll` (configured by `redirect-data\mod\mod.json`) after the OS
   loader returns, never inside `DllMain`. A refused config or any other exception of the bootstrap writes
   `MOD_CONFIG_REFUSED<TAB><path of mod.json><TAB><the exact reason>` to the audit log before the process ends (for
-  example `partner requires peer (a partner)`); the final `redirect: invalid mod config or mod bootstrap exception` line
+  example `relay requires others`); the final `redirect: invalid mod config or mod bootstrap exception` line
   follows it. The reason is the parser's own text (`mod/config.cpp`); more lines for diagnosis: [logs.md](logs.md).
 
 ## Player proxy startup (`avrt.dll`)

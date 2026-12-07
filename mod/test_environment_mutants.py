@@ -5,11 +5,7 @@ import mutants as runner
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MUTANTS = [
-    ('enable', 'MUTANT_ENV_ENABLE'), ('thread', 'MUTANT_ENV_THREAD'),
-    ('gameplay', 'MUTANT_ENV_GAMEPLAY'), ('rate', 'MUTANT_ENV_RATE'),
-    ('setter_signature', 'MUTANT_ENV_SIGNATURE'), ('local_read', 'MUTANT_ENV_READ'),
-]
+MUTANTS = []
 EDITS = [
     ('sampler', 'require(s.signatures.size()==6,"sampler not validated");', ''),
     ('section', 'require(s.region(s.base+p.application,8,true),"application slot outside image data");', ''),
@@ -25,9 +21,6 @@ EDITS = [
     ('weather_channel', 'require(std::isfinite(z)&&z>=0&&z<=1,"weather channel invalid");', ''),
     ('read', 'channel*4-2', 'channel'),
     ('read', 'cell*factor-.5f', 'cell*factor+.5f'),
-    ('host_range', 'if(in.host->timeOfDayMs>=ds::EnvironmentDayMs)', 'if(false)'),
-    ('drift', 'if(std::abs(std::remainder(double(local.hour)-hour,24.))<=.01)', 'if(false)'),
-    ('midnight', 'std::min(std::nextafter(24.f,0.f),float(in.host->timeOfDayMs)/3600000.f)', 'float(in.host->timeOfDayMs)/3600000.f'),
     ('stamp', 'content=="read "+runStamp+"\\n"', 'true'),
 ]
 
@@ -36,7 +29,7 @@ def main():
         work = Path(directory)
         common = ['g++', '-std=c++17', '-O1', '-pthread', '-I', str(ROOT)]
         objects = []
-        for name in ('environment_test.cpp', 'config.cpp', 'discovery.cpp'):
+        for name in ('environment_test.cpp', 'discovery.cpp'):
             obj = work / (name + '.o')
             subprocess.run(common + ['-c', str(ROOT / name), '-o', str(obj)], check=True, capture_output=True)
             objects.append(str(obj))

@@ -12,7 +12,7 @@ FLAGS = -std=c++17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0602 -static-libgcc -stati
 # -static: MSYS2's toolchain otherwise links libwinpthread-1.dll dynamically and the binaries fail to start (0xC000007B).
 # Players' keys: ../world/identity.* on the vendored Monocypher (../vendor/monocypher).
 SRC = update.cpp publiclist.cpp jobs.cpp ../mod/jobs.cpp ../mod/route.cpp core.cpp group_features.cpp install.cpp strand.cpp owner.cpp saves.cpp testsaves.cpp ../mod/config.cpp ../redirect/path_map.cpp ../world/identity.cpp ../world/collection.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
-HEADERS = theme.h theme_win.h padnav.h padnav_win.h update.h publiclist.h publiclist_win.h jobs.h ../mod/jobs.h ../mod/storyjobs.inc ../mod/route.h group_features.h ../world/colours.h ../world/collection.h ../common/diag_log.h ../common/crash_handler.h core.h install.h ../dist/sha256.h strand.h owner.h testsaves.h testsaves_repairs.inc ../world/json.h ../world/identity.h ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h saves.h net_win.h launch_win.h firewall_win.h ../mod/config.h ../mod/identity.h ../redirect/startup_policy.h vendor/coop_invite.h vendor/coop_discover.h vendor/coop_discover_win.h
+HEADERS = theme.h theme_win.h padnav.h padnav_win.h update.h publiclist.h publiclist_win.h jobs.h ../mod/jobs.h ../mod/storyjobs.inc ../mod/route.h group_features.h ../world/colours.h ../world/collection.h ../common/diag_log.h ../common/crash_handler.h core.h install.h ../dist/sha256.h strand.h owner.h testsaves.h testsaves_repairs.inc ../world/json.h ../world/identity.h ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h saves.h net_win.h adapters_win.h launch_win.h ../mod/config.h ../mod/identity.h ../redirect/startup_policy.h vendor/coop_invite.h
 SRC += storysave.cpp advice.cpp
 HEADERS += storysave.h advice.h ../world/storysave_format.h
 SRC += playthroughs.cpp playflow.cpp
@@ -21,7 +21,7 @@ SRC += finishflow.cpp
 HEADERS += finishflow.h ../world/storyfinish_format.h
 # The release version (tools/release.sh passes the tag): the About page and the VERSIONINFO resource.
 VERSION ?= 0.1.0-dev
-all: build/openstrand.exe build/net-fixture.exe build/discover-win-test.exe
+all: build/openstrand.exe build/net-fixture.exe
 build:
 	mkdir -p build
 build/version.rc: FORCE | build
@@ -39,8 +39,6 @@ build/core-test: core_test.cpp $(SRC) $(HEADERS) ../world/signatures.cpp ../worl
 build/install-test: install_test.cpp install.cpp install.h ../dist/sha256.h ../world/json.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror install_test.cpp install.cpp -o $@
 build/invite-test: vendor/tests/coop_invite_test.c vendor/coop_invite.h | build
-	cc -std=c99 -O1 -g -Wall -Wextra -Ivendor $< -o $@
-build/discover-test: vendor/tests/coop_discover_test.c vendor/coop_discover.h | build
 	cc -std=c99 -O1 -g -Wall -Wextra -Ivendor $< -o $@
 build/saves-test: saves_test.cpp saves_vectors.h $(SRC) $(HEADERS) | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror saves_test.cpp $(SRC) -o $@
@@ -70,7 +68,7 @@ test: jobs-test
 ../mod/build/coop-swarm: FORCE
 	$(MAKE) -C ../mod build/coop-swarm
 FORCE:
-test: build/core-test build/install-test build/saves-test build/testsaves-test build/invite-test build/discover-test ../world/build/openstrand-server ../mod/build/coop-swarm
+test: build/core-test build/install-test build/saves-test build/testsaves-test build/invite-test ../world/build/openstrand-server ../mod/build/coop-swarm
 	python3 -B test_core.py
 	$(MAKE) challenges-test
 	python3 -B test_testsaves.py build/testsaves-test
@@ -79,7 +77,6 @@ test: build/core-test build/install-test build/saves-test build/testsaves-test b
 	python3 -B test_owner.py build/core-test ../world/build/openstrand-server
 	python3 -B test_collections.py build/core-test ../world/build/openstrand-server
 	./build/invite-test 20000
-	./build/discover-test 10000
 	python3 -B test_mutants.py
 .PHONY: all test FORCE
 
@@ -99,11 +96,8 @@ storysave-socket-test: build/storysave-test ../world/build/openstrand-server
 .PHONY: storysave-test storysave-mutants storysave-socket-test
 test: storysave-test storysave-mutants storysave-socket-test
 
-build/net-fixture.exe: net_fixture.cpp saves_vectors.h net_win.h $(SRC) $(HEADERS) | build
+build/net-fixture.exe: net_fixture.cpp net_win.h adapters_win.h $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) net_fixture.cpp $(SRC) -o $@ -lws2_32 -liphlpapi -lbcrypt
-
-build/discover-win-test.exe: vendor/tests/coop_discover_win_test.c $(HEADERS) | build
-	x86_64-w64-mingw32-gcc -std=c99 -O1 -Wall -Wextra -Ivendor $< -o $@ -lws2_32 -liphlpapi
 
 # Proximity voice: pure codec, PTT/VAD, anti-aliased resampler, clock sync, bounded jitter/mixing,
 # MinGW cross-compilation of the WASAPI adapter, mutants and real-socket loopback test against openstrand-server.
@@ -224,7 +218,7 @@ build/options-text-test: $(OPTIONS_TEST_SRC) options_text.h group_features.h mai
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(OPTIONS_TEST_SRC) -o $@
 options-text-test: build/options-text-test
 	./build/options-text-test main.cpp
-	python3 -B ../mod/mutants.py --sources "$(OPTIONS_TEST_SRC)" --prefix build/mutant-options- OPTIONS_TABLE_SHORT OPTIONS_NO_STATUS OPTIONS_NO_WHO OPTIONS_NO_WHEN OPTIONS_EMPTY_TEXT OPTIONS_JARGON OPTIONS_LONG OPTIONS_MISSING_INI OPTIONS_MISSING_CONTROL OPTIONS_STORY_STATUS OPTIONS_STORY_WHO OPTIONS_STORY_HOST OPTIONS_NEW_PLAIN OPTIONS_LEGACY_PLAIN OPTIONS_SHARED_NEW OPTIONS_SCAN_NO_MISSING OPTIONS_TRIED_WORDS OPTIONS_GROUP_LOAD_NEEDS OPTIONS_BUILT_LABELLED OPTIONS_BADGE_WORDS OPTIONS_STORY_NEEDS OPTIONS_HANDOVER_DEFAULT --args "main.cpp" && echo KILLED 22 launcher option text mutants
+	python3 -B ../mod/mutants.py --sources "$(OPTIONS_TEST_SRC)" --prefix build/mutant-options- OPTIONS_TABLE_SHORT OPTIONS_NO_STATUS OPTIONS_NO_WHO OPTIONS_NO_WHEN OPTIONS_EMPTY_TEXT OPTIONS_JARGON OPTIONS_LONG OPTIONS_MISSING_INI OPTIONS_MISSING_CONTROL OPTIONS_STORY_STATUS OPTIONS_STORY_WHO OPTIONS_STORY_HOST OPTIONS_NEW_PLAIN OPTIONS_SHARED_NEW OPTIONS_SCAN_NO_MISSING OPTIONS_TRIED_WORDS OPTIONS_GROUP_LOAD_NEEDS OPTIONS_BUILT_LABELLED OPTIONS_BADGE_WORDS OPTIONS_STORY_NEEDS OPTIONS_HANDOVER_DEFAULT --args "main.cpp" && echo KILLED 21 launcher option text mutants
 test: options-text-test
 .PHONY: options-text-test
 
@@ -254,7 +248,7 @@ test: playthroughs-test
 # the migration of the earlier check box, which save a join uses (against the real playthrough store), the words, and what
 # the host shares (against the server's own code), without a window.
 PLAYFLOW_TEST_SRC = playflow_test.cpp $(SRC) ../world/front.cpp ../world/dashboard.cpp ../world/travel.cpp ../world/api.cpp ../world/link_events.cpp ../world/link.cpp ../world/world.cpp ../world/stats.cpp ../world/collections.cpp ../world/signatures.cpp
-PLAYFLOW_MUTANTS = PLAYFLOW_MIGRATE PLAYFLOW_FRESH PLAYFLOW_SHARED PLAYFLOW_AHEAD PLAYFLOW_RULE PLAYFLOW_OFFER PLAYFLOW_RULE_OFF PLAYFLOW_SERVER PLAYFLOW_BLOCKER PLAYFLOW_PLAYING PLAYFLOW_NOSAVE PLAYFLOW_NOTICE PLAYFLOW_NAME_USED PLAYFLOW_SPOOF PLAYFLOW_SPOOF_FIND STORYCLIENT_INTERVAL PLAYFLOW_HOST_COVERAGE PLAYFLOW_HOST_OLD
+PLAYFLOW_MUTANTS = PLAYFLOW_SHARED PLAYFLOW_AHEAD PLAYFLOW_RULE PLAYFLOW_OFFER PLAYFLOW_RULE_OFF PLAYFLOW_SERVER PLAYFLOW_BLOCKER PLAYFLOW_PLAYING PLAYFLOW_NOSAVE PLAYFLOW_NAME_USED PLAYFLOW_SPOOF PLAYFLOW_SPOOF_FIND STORYCLIENT_INTERVAL PLAYFLOW_HOST_COVERAGE PLAYFLOW_HOST_OLD
 build/playflow-test: $(PLAYFLOW_TEST_SRC) $(HEADERS) ../world/storysave.h ../world/front.h ../world/world.h saves_vectors.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror -pthread $(PLAYFLOW_TEST_SRC) -o $@
 playflow-test: build/playflow-test

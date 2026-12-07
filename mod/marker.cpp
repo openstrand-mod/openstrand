@@ -2,7 +2,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <sstream>
 #include <stdexcept>
 #ifdef _WIN32
 #include <windows.h>
@@ -10,9 +9,9 @@
 namespace mod::marker {
 namespace {
 constexpr uint64_t BlockOffset=0x5ef8;
+#ifdef _WIN32
 void require(bool ok,const char* message){if(!ok)throw std::runtime_error(message);}
-std::string where(const std::array<float,3>& p){std::ostringstream o;o<<p[0]<<","<<p[1]<<","<<p[2];return o.str();}
-bool sameXY(const std::array<float,3>& a,const std::array<float,3>& b){return a[0]==b[0]&&a[1]==b[1];}
+#endif
 // The fingerprint: a keyed hash of the three coordinates' bit patterns with its top FingerprintBits bits zero.
 constexpr unsigned FingerprintBits=18;
 bool marked(const std::array<float,3>& p){
@@ -57,112 +56,6 @@ bool KeyEdge::pressed(bool down,uint64_t now){
     bool edge=down&&!was_;was_=down;
     if(!edge||(fired_&&now-last_<Cooldown))return false;
     fired_=true;last_=now;return true;
-}
-
-Markers::Markers(Api api,std::function<void(const std::string&)> log,uint8_t partnerGroup,uint8_t pingGroup)
-    :api_(std::move(api)),log_(std::move(log)){
-    require(partnerGroup<Groups&&pingGroup<Groups&&partnerGroup!=pingGroup,"marker groups must be distinct, 0..4");
-    partner_.group=partnerGroup;ping_.group=pingGroup;
-}
-void Markers::enable(bool on){
-    if(on==enabled_)return;
-    if(!on)clear();
-    enabled_=on;swept_=false;takenNoted_=false;
-    log_(on?"MARKER on\n":"MARKER off\n");
-}
-// Ours: the record the mod set last in this slot (by id once seen, by its stamped place while the set is fresh).
-static bool ours(bool placed,bool pending,uint64_t id,const std::array<float,3>& at,uint8_t group,const Record& r){
-    if(!r.used||r.group!=group)return false;
-    return (placed&&r.id==id)||(pending&&r.point==0&&sameXY(r.position,at));
-}
-void Markers::sync(Slot& s,const std::vector<Record>& records){
-    if(!s.placed&&!s.pending)return;
-    auto it=std::find_if(records.begin(),records.end(),[&](const Record& r){return ours(s.placed,s.pending,s.id,s.at,s.group,r);});
-    if(it!=records.end()){s.placed=true;s.pending=false;s.id=it->id;s.index=it->index;return;}
-    if(s.pending)log_("MARKER the game did not take a marker in group "+std::to_string(s.group)+"\n");
-    else log_("MARKER a marker in group "+std::to_string(s.group)+" is gone (removed by the game or the player)\n");
-    s.placed=s.pending=false;s.id=0;
-}
-bool Markers::foreign(const Slot& s,const std::vector<Record>& records) const {
-#ifdef MUTANT_MARKER_FOREIGN
-    (void)s;(void)records;return false;
-#else
-    // A player's pin or route point in this group: the group is the player's; never write to it.
-    return std::any_of(records.begin(),records.end(),[&](const Record& r){
-        return r.used&&r.group==s.group&&!stamped(r.position)&&!ours(s.placed,s.pending,s.id,s.at,s.group,r);});
-#endif
-}
-void Markers::place(Slot& s,const std::array<double,3>& goal,uint64_t now){
-    s.at=stamp(goal);s.goal=goal;api_.set(s.at,s.group,0);s.setAt=now;s.everSet=true;s.pending=true;s.placed=false;s.id=0;++sets_;
-}
-void Markers::drop(Slot& s,const std::vector<Record>& records){
-    for(auto& r:records)if(ours(s.placed,s.pending,s.id,s.at,s.group,r)){api_.remove(r.index);++removals_;break;}
-    s.placed=s.pending=false;s.id=0;
-}
-void Markers::tick(uint64_t now,const std::optional<std::array<double,3>>& partner,bool hidden,const std::optional<std::array<double,3>>& local){
-    if(!enabled_)return;
-    auto records=api_.read();if(records.empty())return;   // no manager (title screen, loading): nothing to do
-    sync(partner_,records);sync(ping_,records);
-    // A stamped marker in our groups that is not the one we hold: left over from an earlier session (saved and
-    // reloaded). Removed; a player's pin is never stamped.
-    bool removed=false;
-    for(auto& r:records)
-        if(r.used&&(r.group==partner_.group||r.group==ping_.group)&&stamped(r.position)
-           &&!ours(partner_.placed,partner_.pending,partner_.id,partner_.at,partner_.group,r)&&!ours(ping_.placed,ping_.pending,ping_.id,ping_.at,ping_.group,r)){
-            api_.remove(r.index);++removals_;removed=true;
-            log_("MARKER removed a leftover mod marker in group "+std::to_string(r.group)+" at "+where(r.position)+"\n");}
-    if(removed)return;   // read again next tick (a removal can close up a route)
-    // The partner: shown while he is in this world and this porter is not hidden; moved at most once a second.
-    bool close=false;
-#ifndef MUTANT_MARKER_NEAR
-    if(partner&&local)close=std::hypot((*partner)[0]-(*local)[0],(*partner)[1]-(*local)[1],(*partner)[2]-(*local)[2])<Near;
-#endif
-    bool want=partner&&!hidden&&!close;
-#ifdef MUTANT_MARKER_LEFT
-    want=true;if(!partner)return;   // never takes the marker away
-#endif
-    if(!want){if(partner_.placed||partner_.pending){drop(partner_,records);log_(hidden?"MARKER partner marker removed (event or private room here)\n":close?"MARKER partner marker removed (partner near)\n":"MARKER partner marker removed (partner gone)\n");}}
-    else if(foreign(partner_,records)){
-        if(!takenNoted_)log_("MARKER group "+std::to_string(partner_.group)+" holds the player's markers: partner marker not shown\n");
-        takenNoted_=true;}
-    else {
-        takenNoted_=false;
-        bool shown=partner_.placed||partner_.pending;
-        double moved=std::hypot((*partner)[0]-partner_.goal[0],(*partner)[1]-partner_.goal[1],(*partner)[2]-partner_.goal[2]);
-#ifdef MUTANT_MARKER_RATE
-        bool due=true;(void)moved;
-#else
-        bool due=!shown?(!partner_.everSet||now-partner_.setAt>=Refresh):(now-partner_.setAt>=Refresh&&moved>Moved);
-#endif
-        if(due){place(partner_,*partner,now);if(!shown)log_("MARKER partner marker at "+where(partner_.at)+"\n");}
-    }
-    // Pings: one at a time (a new one replaces the last), gone after PingLife, never shown while hidden.
-    if((ping_.placed||ping_.pending)&&(hidden||now-pingAt_>=PingLife)){drop(ping_,records);log_("MARKER ping removed\n");}
-    if(pendingPing_&&now-pingAt_>=PingLife)pendingPing_.reset();
-    if(pendingPing_&&!hidden&&!foreign(ping_,records)){
-        place(ping_,pendingPing_->position,now);
-        std::ostringstream o;o<<"MARKER ping "<<pendingPing_->ref<<" at "<<where(ping_.at)<<"\n";log_(o.str());pendingPing_.reset();
-    }
-}
-void Markers::partnerPing(const Ping& p,uint64_t now){
-    if(!enabled_){log_("MARKER partner ping ignored (off)\n");return;}
-#ifndef MUTANT_MARKER_TWICE
-    if(std::find(seen_.begin(),seen_.end(),p.ref)!=seen_.end()){++duplicates_;log_("MARKER partner ping "+std::to_string(p.ref)+" already shown: ignored\n");return;}
-#endif
-    seen_.push_back(p.ref);while(seen_.size()>256)seen_.pop_front();
-    pendingPing_=p;pingAt_=now;
-}
-std::optional<Ping> Markers::localPing(const std::array<double,3>& at,uint64_t now){
-    if(!enabled_)return std::nullopt;
-    Ping p;p.ref=(++nextRef_)&((uint64_t(1)<<53)-1);if(!p.ref)p.ref=nextRef_=1;p.position=at;
-    seen_.push_back(p.ref);while(seen_.size()>256)seen_.pop_front();
-    pendingPing_=p;pingAt_=now;return p;
-}
-void Markers::clear(){
-    pendingPing_.reset();
-    if(!partner_.placed&&!partner_.pending&&!ping_.placed&&!ping_.pending)return;
-    auto records=api_.read();
-    drop(partner_,records);drop(ping_,records);log_("MARKER cleared\n");
 }
 
 bool keyDown(unsigned vk){

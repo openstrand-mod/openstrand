@@ -124,7 +124,6 @@ namespace mod_runtime {
         if(!reptraceWanted||!sampler)return;
         if(!mod::reptrace::installed()){try{mod::reptrace::install(*sampler);note("REPTRACE on\n");}catch(const std::exception& e){note((std::string("REPTRACE unavailable: ")+e.what()+"\n").c_str());reptraceWanted=false;return;}}
         std::vector<uint64_t> es;if(otherBodies)for(auto& w:othersPlan.wants)if(auto e=otherBodies->entity(w.key))es.push_back(e);
-        if(ownEntity)es.push_back(ownEntity);   // the partner's body
         uint64_t r=0;if(anchor.entity)sampler->read(anchor.entity+0x60,&r,8);
         mod::reptrace::watch(es,r);
         if(now<reptraceNotedAt+10000)return;reptraceNotedAt=now;
@@ -139,7 +138,6 @@ namespace mod_runtime {
         std::vector<uint64_t> es;
         if(otherBodies)for(auto& w:othersPlan.wants)if(auto e=otherBodies->entity(w.key))es.push_back(e);
         if(crowdBodies)for(size_t i=0;i<crowdBodies->size()&&i<64;++i)if(auto e=crowdBodies->entity(i))es.push_back(e);
-        if(ownEntity)es.push_back(ownEntity);
         mod::repguard::bodies(es);
         if(!repGuardTried){repGuardTried=true;   // before any body's first update
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
@@ -244,105 +242,13 @@ namespace mod_runtime {
         if(orderCaseTried||!sampler)return;
         orderCaseTried=true;try{orderCaseCreate=mod::orderload::nativeCreate(*sampler);}catch(const std::exception& e){note((std::string("ORDERLOAD unavailable: ")+e.what()+"\n").c_str());
             health.unavailable("order_cargo","cannot make a friend's dropped case here (the game's cargo function differs); cases still reach you when you take them",mod::nowMs());}}
-    void Runtime::tickCargo(uint64_t now) {
-        // Watch the world even while the partner is away: what is placed or taken meanwhile is queued by the core and
-        // sent when the partner connects (the core keeps undelivered events across reconnects).
-        if(!core)return;
-        // Shared ids below 2^53 (a wire t-field): 32 random bits above a 20-bit counter.
-        if(!cargoIdsSet){cargoSync.setIdBase((nonce()>>32)<<20);cargoIdsSet=true;}
-        auto incoming=core->takeCargo();
-        bool coop=partnerMode()&&cargoCreate&&cargoManagerSlot;
-        for(auto& e:incoming) {
-            if(e.type==mod::carry::WireType){if(config.carryVisual)carry.incoming(e,carrySink);continue;}
-            if(e.type==mod::carryplace::WireType){                                       // where the partner's cases sit (tickStack)
-                if(config.carryVisual)if(auto list=placeRx.feed(e)){placeShown=std::move(*list);note(("CARRY the partner's "+std::to_string(placeShown->size())+" cases have their places\n").c_str());}
-                continue;}   // ds3: tickCarry
-            if(e.type==mod::carryplace::CartWireType){                                   // the cases on the partner's cart (tickStack)
-                if(config.partnerCart)if(auto list=cartPlaceRx.feed(e)){cartPlaceShown=std::move(*list);note(("CART the partner's cart carries "+std::to_string(cartPlaceShown->size())+" cases\n").c_str());}
-                continue;}
-            if(e.type==3){structIn.push_back(e);continue;}   // a structure (tickStructures)
-            if(e.type==mod::enemies::WireType){enemyIn.push_back(e);continue;}
-            if(e.type==mod::bts::WireType){btIn.push_back(e);continue;}
-            if(e.type==mod::roads::WireType){roadIn.push_back(e);continue;}
-            if(e.type==mod::voidout::WireType){voidIn.push_back(e);continue;}            // a voidout crater (tickVoidouts)
-            if(e.type==LevelWire){levelIn.push_back(e);continue;}                      // a structure reached a level (tickStructures)             // road news (tickRoads)                // BT news (tickBts)   // a MULE went down (tickEnemies)
-            if(e.type==mod::orders::WireType){orderIn.push_back(e);continue;}    // an order changed (tickOrders)
-            if(e.type==5){pingIn.push_back(e);continue;}     // a ping (tickMarkers, marker.h)
-            if(e.type==mod::signals::EventWireType){signalIn.push_back(e);continue;}   // a shout or a scan (tickSignals)
-            if(e.type==mod::signals::VitalsWireType){if(!vitalsRx.feed(e))note("SIGNAL vitals refused: malformed\n");continue;}
-            if(e.type==mod::likes::WireType){likeIn.push_back(e);continue;}   // a like (tickLikes, likes.h)
-            if(e.type==mod::nametag::WireType){if(auto n=nameRx.feed(e)){partnerName=*n;note(("TAG partner name "+std::to_string(n->size())+" bytes\n").c_str());}continue;}   // nametag.h
-            if(e.type==mod::outfit::WireType){               // the partner's art parts (tickGear, outfit.h)
-                if(auto p=mod::outfit::decode(e)){if(!partnerParts||*partnerParts!=*p)note(("OUTFIT the partner wears "+std::to_string(__builtin_popcountll(p->enabled))+" of "+std::to_string(p->count)+" parts\n").c_str());partnerParts=*p;}
-                continue;
-            }
-            if(e.type==mod::gear::GearWireType){             // the gear the partner shows (tickGear, gear.h)
-                if(auto s=wornRx.feed(e)){bool changed=!partnerWorn||*partnerWorn!=*s;partnerWorn=*s;
-                    if(changed)note(("GEAR the partner shows "+std::to_string(s->size())+" pieces\n").c_str());}
-                continue;
-            }
-            if(!coop){note("CARGO partner event ignored (not in peer mode)\n");continue;}
-            if(e.type==4) {   // the partner dismantled a structure: by ref, or by type and place when the ref is unknown here
-                if(netCopies.known(e.ref))netCopies.dismantled(e.ref,now);
-                else if(auto net=mod::structures::netVariant(uint8_t(e.item)))netCopies.dismantledAt(*net,{e.position[0],e.position[2],e.position[1]},now);
-                continue;
-            }
-            if(e.type==2) {
-                // The partner picked up (or used) a shared item: remove our copy if it lies in the world here.
-                std::array<double,3> at{e.position[0],e.position[2],e.position[1]};   // adapter -> game axes
-                auto index=cargoSync.partnerTook(e.ref,e.item,at);std::ostringstream o;
-                if(index&&cargoDelete){cargoDelete(*index);++cargoRemoved;o<<"CARGO partner took "<<e.ref<<": removed record "<<*index<<"\n";}
-                else o<<"CARGO partner took "<<e.ref<<": nothing to remove here\n";
-                note(o.str().c_str());continue;
-            }
-            if(e.type!=1){note("CARGO unknown partner event type ignored\n");continue;}
-            auto t=mod::puppet::fromState(e.position,e.yaw);
-            cargoSync.expect({e.item,t.position,e.ref},now);cargoCreate(e.item,t);++cargoMade;
-            std::ostringstream o;o<<"CARGO created partner item "<<e.item<<" ref "<<e.ref<<" at "<<t.position[0]<<","<<t.position[1]<<","<<t.position[2]<<"\n";note(o.str().c_str());
-        }
-        if(!coop||now-cargoReadAt<250)return;
-        cargoReadAt=now;uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8))return;
-        auto anchor=anchorNow();if(!anchor.entity||!anchor.pose.available)return;
-        bool full=false;auto scanStart=mod::nowUs();
-        const auto records=cargoSnap.take(*sampler,manager,cargoManagerVtable,now,mod::activeTimers().cargoFullScanMs,&full);if(records.empty())return;
-        if(full&&cargoSnap.limit()!=cargoLimit){std::ostringstream o;o<<"CARGO full scan: "<<records.size()<<" records in use, quick scans to "<<cargoSnap.limit()
-                <<", took "<<(mod::nowUs()-scanStart)/1000.<<" ms\n";note(o.str().c_str());cargoLimit=cargoSnap.limit();}
-        for(auto& p:cargoSync.observe(records,anchor.pose.position,now)) {
-            ds::CargoEvent e;e.type=1;e.item=p.hash;e.ref=p.id;e.position={p.position[0],p.position[2],p.position[1]};   // game -> adapter axes
-            core->queueCargo(e);++cargoSent;
-            std::ostringstream o;o<<"CARGO placed item "<<p.hash<<" ref "<<p.id<<" at "<<p.position[0]<<","<<p.position[1]<<","<<p.position[2]<<" -> partner\n";note(o.str().c_str());
-        }
-        for(auto index:cargoSync.takeDoomed()) {
-            // The partner took this item before our copy of it appeared: remove the copy now.
-            if(cargoDelete){cargoDelete(index);++cargoRemoved;note(("CARGO removed a copy taken before it appeared (record "+std::to_string(index)+")\n").c_str());}
-        }
-        for(auto& k:cargoSync.takeKept()) {
-            std::ostringstream o;o<<"CARGO not shared: item "<<k.hash<<" kind "<<unsigned(k.kind)<<(k.pickedUp?" picked up":" put down")<<"\n";note(o.str().c_str());
-        }
-        for(auto& tk:cargoSync.takeTaken()) {
-            ds::CargoEvent e;e.type=2;e.ref=cargoSync.wireRef(tk);e.item=tk.hash;e.position={tk.position[0],tk.position[2],tk.position[1]};   // game -> adapter axes
-            core->queueCargo(e);++cargoTaken;
-            note(("CARGO took item "+std::to_string(tk.hash)+(tk.id?" shared "+std::to_string(tk.id):std::string(" (no shared id)"))+" -> partner\n").c_str());
-        }
-    }
-    void Runtime::makeRide() {
-#ifdef MOD_FAKE_NETWORK
-        note("RIDE unavailable: the fake world has no vehicles\n");
-#else
-        try{ride=std::make_unique<mod::ride::PartnerVehicle>(mod::ride::nativeApi(*sampler),[this](const std::string& row){note(row.c_str());});}
-        catch(const std::exception& e){note((std::string("RIDE unavailable: ")+e.what()+"\n").c_str());}
-#ifdef _WIN32
-        try{rideTeleport=mod::join::nativeTeleport(*sampler);}catch(const std::exception& e){note((std::string("RIDE goto unavailable: ")+e.what()+"\n").c_str());}
-#endif
-#endif
-    }
     bool Runtime::sampleControls(){
         ++gameFrames;   // every game frame (the frame rate, logged each minute: FRAMES)
         if(!controlsWanted.load(std::memory_order_acquire)||!sampler)return false;
         std::unique_lock<std::mutex> g(controlsLock,std::try_to_lock);if(!g||!controlEntity)return false;
         std::array<uint8_t,ds::AnimationBoolBytes> held{};std::array<float,ds::AnimationFloats> floats{};
         if(!mod::controls::readPorter(*sampler,controlEntity,animatorVtable,controlBinding,held,floats))return false;
-        controlGather.add(held,floats);if(othersControls.load(std::memory_order_relaxed))othersGather.add(held,floats);++frameSamples;return true;}
+        if(othersControls.load(std::memory_order_relaxed))othersGather.add(held,floats);++frameSamples;return true;}
     void Runtime::movePassenger(){
         if(!heldSeat||!rider.riding()||!heldPorter||!passengerApi.move||!sampler)return;
         // Where the ridden thing is now: a cart by its carrier record, another player's vehicle by where the mod last
@@ -420,99 +326,6 @@ namespace mod_runtime {
             default:break;
         }
     }
-    void Runtime::tickPassenger(const mod::puppet::Anchor& anchor,bool connected,uint64_t now){
-        // In group play the rider is tickGroupPassenger's: this partner path, with no partner, would let him go.
-        if(config.othersVehicles&&!partnerMode())return;
-        heldPorter=anchor.entity;
-        if(!config.passengerKey||!ride||!anchor.entity)return;
-        if(!passengerTried){passengerTried=true;try{passengerApi=mod::passenger::nativeApi(*sampler);note("PASSENGER ready: the passenger key gets on and off the partner's truck or bike\n");}catch(const std::exception& e){note((std::string("PASSENGER unavailable: ")+e.what()+"\n").c_str());}}
-        if(!passengerApi.attach)return;
-        const auto& r=cache.remote;mod::passenger::Look l;
-        l.permitted=connected&&partnerMode()&&!inEvent&&(rider.riding()||!cache.local.vehicle);
-        uint64_t truck=ride->entity();
-        auto seat=mod::passenger::seat(r.state.vehicle,config.riderPose);   // a truck's side (its cab with rider_pose), or behind the driver of a bike
-        if(seat&&seatTest){seat->right=(*seatTest)[0];seat->forward=(*seatTest)[1];seat->up=(*seatTest)[2];}
-        l.partnerInTruck=r.visible&&seat&&truck&&ride->kind()==r.state.vehicle;
-        l.truck=l.partnerInTruck?truck:0;
-        auto here=anchor.pose.available?std::optional<mod::puppet::Transform>(mod::puppet::transform(anchor.pose)):std::nullopt;
-        std::optional<mod::puppet::Transform> at;
-        if(truck){auto p=mod::puppet::readEntityPose(*sampler,truck);if(p.available)at=mod::puppet::transform(p);}
-        if(here&&at){double dx=here->position[0]-at->position[0],dy=here->position[1]-at->position[1],dz=here->position[2]-at->position[2];l.distance=std::sqrt(dx*dx+dy*dy+dz*dz);}
-        l.key=passengerEdge.pressed(modKey(config.passengerKey),now);
-        if(l.key&&localVehicle.riding)l.key=false;   // driving: the key tows (tickTow)
-        l.mover=passengerApi.state(anchor.entity);
-        if(l.key&&!rider.riding()&&!(l.permitted&&l.partnerInTruck&&l.distance<=mod::passenger::Reach&&l.mover==mod::passenger::Free)){
-            std::ostringstream o;o<<"PASSENGER key: not now (permitted "<<l.permitted<<", partner in a truck or on a bike "<<l.partnerInTruck<<", distance "<<l.distance<<" m, mover "<<int(l.mover)<<")\n";note(o.str().c_str());}
-        switch(rider.tick(l)){
-            case mod::passenger::Do::GetOn:
-                if(seat&&(seat->place?(at&&passengerApi.hold(anchor.entity,mod::passenger::seatPlace(*at,*seat))):passengerApi.attach(anchor.entity,rider.truck(),*seat))){if(seat->place)heldSeat=*seat;}
-                if(seat&&passengerApi.state(anchor.entity)!=mod::passenger::Free){seatedAt=now;if(at)ridden.see(*at,r.state.vehicle);riderHeight.reset();note(r.state.vehicle==ds::Truck?"PASSENGER on the partner's truck\n":"PASSENGER on the partner's bike\n");seatRider(anchor.entity,r.state.vehicle);}
-                else{rider.forget();note("PASSENGER refused by the game\n");}
-                break;
-            case mod::passenger::Do::GetOff:{
-                heldSeat.reset();passengerApi.release(anchor.entity);standRider(anchor.entity);
-                // Set down beside the truck on the ground (passenger.h setDownPlaces), never at the height he hung.
-                setDownBeside(ridden.vehicle(at),ridden.kind()?ridden.kind():r.state.vehicle,here,anchor.entity);ridden.clear();
-                note(("PASSENGER off: "+rider.why()+"\n").c_str());break;}
-            default:break;
-        }
-        if(rider.riding()&&seatedAt&&now-seatedAt>=2000&&here&&at){seatedAt=0;   // where he ended up, in the vehicle's own axes (and from its driver)
-            double d[3]={here->position[0]-at->position[0],here->position[1]-at->position[1],here->position[2]-at->position[2]};auto dot=[&](int row){return d[0]*at->rotation[size_t(3*row)]+d[1]*at->rotation[size_t(3*row+1)]+d[2]*at->rotation[size_t(3*row+2)];};
-            auto driver=mod::puppet::fromState(r.state.position,r.state.yaw);double e[3]={here->position[0]-driver.position[0],here->position[1]-driver.position[1],here->position[2]-driver.position[2]};
-            auto dotE=[&](int row){return e[0]*at->rotation[size_t(3*row)]+e[1]*at->rotation[size_t(3*row+1)]+e[2]*at->rotation[size_t(3*row+2)];};
-            std::ostringstream o;o<<"PASSENGER held at right "<<dot(0)<<" forward "<<dot(1)<<" up "<<dot(2)<<" of the vehicle; right "<<dotE(0)<<" forward "<<dotE(1)<<" up "<<dotE(2)<<" of its driver\n";note(o.str().c_str());}
-        if(rider.riding()&&at)ridden.see(*at,ride->kind());
-        if(!rider.riding()){heldSeat.reset();standRider(anchor.entity);}
-        movePassenger();
-        keepSeatHeight(anchor,here,at,ride->kind(),l.mover,now);
-        if(!rider.riding()&&!rider.why().empty()&&rider.why()=="the game let go"){note("PASSENGER off: the game let go\n");rider.forget();ridden.clear();}
-        // Not riding: kept out of the partner's truck, which has no collision of its own.
-        auto keepBox=truck?mod::passenger::box(ride->kind()):std::nullopt;
-        auto now_=here;if(here){auto p=mod::puppet::readEntityPose(*sampler,anchor.entity);if(p.available)now_=mod::puppet::transform(p);}   // after a set-down this tick
-        if(!rider.riding()&&keepBox&&now_&&at&&connected&&!inEvent&&!cache.local.vehicle){
-            if(auto out=mod::passenger::pushOut(*at,now_->position,*keepBox)){
-#ifdef _WIN32
-                try{auto porter=mod::join::readPorter(*sampler);
-                    if(porter.readable){if(!keepOut)keepOut=mod::join::nativeTeleportExact(*sampler);mod::puppet::Transform t=*now_;t.position=*out;keepOut(porter.player,t);
-                        if(now-keptOutNoted>=10000){keptOutNoted=now;note(ride->kind()==ds::Truck?"PASSENGER kept out of the partner's truck\n":"PASSENGER kept out of the partner's bike\n");}}}
-                catch(const std::exception& e){if(now-keptOutNoted>=10000){keptOutNoted=now;note((std::string("PASSENGER keep-out failed: ")+e.what()+"\n").c_str());}}
-#endif
-            }
-        }
-    }
-    std::string Runtime::passengerTest(const std::string& args,const mod::puppet::Anchor& anchor){
-#ifdef _WIN32
-        if(!sampler||!anchor.entity)return "PASSENGER refused: no porter\n";
-        auto same=[&](uint64_t rva,std::initializer_list<uint8_t> want){std::vector<uint8_t> got(want.size());return sampler->read(sampler->base+rva,got.data(),got.size())&&std::equal(want.begin(),want.end(),got.begin());};
-        if(!same(0x26bcfa0,{0x40,0x53,0x55,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x20})||!same(0x2696c50,{0xc5,0xfa,0x11,0x89,0x30,0x07,0x00,0x00})
-           ||!same(0x190aa00,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9})||!same(0x190ad20,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x19})
-           ||!same(0x191c790,{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0x48,0x8b,0x09}))return "PASSENGER refused: the functions differ\n";
-        uint64_t mover=0,vtable=0;
-        if(!sampler->read(anchor.entity+0xb0,&mover,8)||!mover||!sampler->read(mover,&vtable,8)||vtable!=sampler->base+0x3d6f018)return "PASSENGER refused: no player mover\n";
-        uint8_t state=0;sampler->read(mover+0x720,&state,1);
-        auto parent=reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t)>(sampler->base+0x235e990);
-        if(args=="off"){
-            reinterpret_cast<void(*)(uint64_t,float)>(sampler->base+0x2696c50)(mover,0.0f);
-            if(passengerParent){parent(anchor.entity,0,0);passengerParent=0;}
-            return "PASSENGER released (state was "+std::to_string(state)+")\n";
-        }
-        char helper[64]{};char extra[16]{};int n=std::sscanf(args.c_str(),"on %63s %15s",helper,extra);
-        uint64_t vehicle=ride?ride->entity():0;
-        if(n<1||!vehicle)return "PASSENGER refused: say on HELPER, with the mod's vehicle made (lead 2, park)\n";
-        alignas(16) uint8_t name[32]{};alignas(16) uint64_t slot[4]{vehicle+0x20,0,0,0};
-        alignas(16) float local[16]={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
-        uint32_t joint=0;sampler->read(anchor.entity+0x934,&joint,4);
-        if(n>=2&&std::string(extra)=="parent"){parent(anchor.entity,vehicle,0);passengerParent=vehicle;}
-        reinterpret_cast<void(*)(void*,const char*)>(sampler->base+0x190aa00)(name,helper);
-        reinterpret_cast<void(*)(void*)>(sampler->base+0x191c790)(slot);
-        reinterpret_cast<void(*)(uint64_t,uint32_t,void*,void*,float*,float)>(sampler->base+0x26bcfa0)(mover,joint,slot,name,local,0.0f);
-        reinterpret_cast<void(*)(void*)>(sampler->base+0x190ad20)(name);
-        uint8_t after=0;sampler->read(mover+0x720,&after,1);passengerSeen=0xff;
-        std::ostringstream o;o<<"PASSENGER on "<<helper<<(passengerParent?" (parented)":"")<<" joint "<<joint<<": state "<<int(state)<<" -> "<<int(after)<<"\n";return o.str();
-#else
-        (void)args;(void)anchor;return "PASSENGER needs the game\n";
-#endif
-    }
     void Runtime::watchPassenger(const mod::puppet::Anchor& anchor){
         uint64_t mover=0;uint8_t state=0;
         if(!sampler||!anchor.entity||!sampler->read(anchor.entity+0xb0,&mover,8)||!mover||!sampler->read(mover+0x720,&state,1))return;
@@ -538,35 +351,22 @@ namespace mod_runtime {
     void Runtime::tickRide(const mod::puppet::Anchor& anchor,uint64_t now) {
         watchPassenger(anchor);watchGoto(now);
         auto stamp=" "+mod::runStamp()+"\n";
-        if(config.partnerVehicle&&!rideConfigDone){rideConfigDone=true;if(!ride)makeRide();rideOn=ride!=nullptr;if(rideOn)note("RIDE partner vehicle on (config)\n");}
         if(commandWaiting(rideCommand)) {
             auto text=takeCommand(rideCommand,"ride");
-            if(text=="on"+stamp){if(!ride)makeRide();rideOn=ride!=nullptr;rideLead=0;}
-            else if(text=="off"+stamp){rideOn=false;rideLead=0;}
-            else if(text=="park"+stamp){rideLead=0xff;}   // test: the lead vehicle stops where it is
-            else if(text=="rider"+stamp){rideHideRider=!rideHideRider;}
-            else if(float r=0,f=0,u=0;text.size()>stamp.size()&&text.compare(text.size()-stamp.size(),stamp.size(),stamp)==0&&std::sscanf(text.c_str(),"seat %f %f %f",&r,&f,&u)==3){
-                seatTest=std::array<float,3>{r,f,u};note("RIDE seat offset set for the next ride along\n");}   // lab: where the rider is held, from the helper
-            else if(text=="notice"+stamp){noticeTest=true;}           // test: one line in the game's info log
+            if(text=="notice"+stamp){noticeTest=true;}           // test: one line in the game's info log
             else if(text=="continue"+stamp){continueAgain=true;}      // test: load the last save again (from the title screen)
-            else if(text=="tag on"+stamp){tagTest=true;}              // test: a name over the partner body
+            else if(text=="tag on"+stamp){tagTest=true;}              // test: names over the other players' bodies
             else if(text=="tag off"+stamp){tagTest=false;}
             else if(text=="tag all"+stamp){tagLimit=0;note("TAG test: a label for every shown body (no limit)\n");}   // lab: not run live
-            else if(text=="tag near"+stamp){tagLimit=mod::nametag::LabelsAtOnce;note("TAG test: labels for the partner and the nearest others only\n");}
-            else if(unsigned v=0;text.size()>stamp.size()&&text.compare(text.size()-stamp.size(),stamp.size(),stamp)==0&&std::sscanf(text.c_str(),"voice %u",&v)==1){voiceTest=int(v);}   // lab: one sentence container on the partner body
-            else if(text=="pulse"+stamp){pulseTest=true;}             // lab: the scanner pulse variables at the partner body
-            else if(text=="vitals"+stamp){vitalsTest=true;}           // lab: this porter's scan counter and status pairs, logged once
-            else if(text=="stack off"+stamp){stackTest=-2;}            // test: no cases drawn
-            else if(text=="stack auto"+stamp){stackTest=-1;}           // the partner's summary (the default)
+            else if(text=="tag near"+stamp){tagLimit=mod::nametag::LabelsAtOnce;note("TAG test: labels for the nearest others only\n");}
             else if(text.rfind("stack ",0)==0&&text.size()>stamp.size()&&text.compare(text.size()-stamp.size(),stamp.size(),stamp)==0){
-                // Lab test: `stack N` draws N plain cases on the body whatever the partner carries; `stack at ox oy oz ux uy uz`
-                // moves them and sets the stacking direction (anchor axes right, forward, up; metres).
-                mod::stack::Layout l;int n=0;
+                // Lab test: `stack at ox oy oz ux uy uz` moves the cases drawn on the other players' backpacks and sets the
+                // stacking direction (anchor axes right, forward, up; metres); `stack across AX AY AZ COLUMNS` their columns.
+                mod::stack::Layout l;
                 if(std::sscanf(text.c_str()+6,"at %lf %lf %lf %lf %lf %lf",&l.offset[0],&l.offset[1],&l.offset[2],&l.up[0],&l.up[1],&l.up[2])==6){
                     auto now=stackLayout.value_or(mod::stack::Layout{});now.offset=l.offset;now.up=l.up;stackLayout=now;if(stacks)stacks->layout=now;}
                 else if(unsigned cols=0;std::sscanf(text.c_str()+6,"across %lf %lf %lf %u",&l.across[0],&l.across[1],&l.across[2],&cols)==4&&cols>=1&&cols<=4){
                     auto now=stackLayout.value_or(mod::stack::Layout{});now.across=l.across;now.columns=cols;stackLayout=now;if(stacks)stacks->layout=now;}
-                else if(std::sscanf(text.c_str()+6,"%d",&n)==1&&n>=0&&n<=int(mod::stack::Stack::MaxCases))stackTest=n;
                 else {note("RIDE stack refused\n");return;}}
             else if(text.rfind("place ",0)==0&&text.size()>stamp.size()&&text.compare(text.size()-stamp.size(),stamp.size(),stamp)==0){
                 // Lab test: put this porter exactly at X Y Z (game axes) facing HEADING degrees (0 = +x, 90 = +y), no ground placement.
@@ -583,8 +383,7 @@ namespace mod_runtime {
                 return;}
             else if(text.rfind("goto ",0)==0&&text.size()>stamp.size()&&text.compare(text.size()-stamp.size(),stamp.size(),stamp)==0){
                 // Lab test: move this porter with the game's own player teleport (join.h), once, in normal gameplay. The
-                // teleport is checked here when nothing made it yet (it came only with `on` or the passenger key before;
-                // live gn164: the debug menu's goto without `on` did nothing).
+                // teleport is checked here when nothing made it yet.
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
                 if(!rideTeleport){try{rideTeleport=mod::join::nativeTeleport(*sampler);}catch(const std::exception& e){note((std::string("RIDE goto unavailable: ")+e.what()+"\n").c_str());}}
 #endif
@@ -594,51 +393,17 @@ namespace mod_runtime {
                     gotoAsked=t;gotoUntil=now+mod::join::GotoWatchMs;note("RIDE goto done\n");}
                 else note("RIDE goto refused\n");
                 return;}
-            else if(text.rfind("passenger ",0)==0&&text.size()>stamp.size()&&text.compare(text.size()-stamp.size(),stamp.size(),stamp)==0){
-                // Lab test (research-passenger): "passenger on HELPER [parent]" holds this porter at HELPER of the mod's
-                // vehicle with the game's own follow-a-helper mode of the player mover (0x26bcfa0); "passenger off"
-                // releases him (0x2696c50). The mover's state (+0x720: 0 off, 1 blending in, 2 attached) is logged.
-                std::string rest=text.substr(10,text.size()-10-stamp.size());note(passengerTest(rest,anchor).c_str());
-                return;}
-            else if(auto k=mod::puppet::parseCargoCommand(text,mod::runStamp(),"lead");k&&*k<=3){if(!ride)makeRide();rideOn=ride!=nullptr;rideLead=uint8_t(*k);}
             else {note("RIDE ignored command for another process\n");return;}
-            note(("RIDE command "+text.substr(0,text.find(' '))+(rideLead?" "+std::to_string(rideLead):std::string())+"\n").c_str());
+            note(("RIDE command "+text.substr(0,text.find(' '))+"\n").c_str());
         }
-        if(!ride)return;
-        if(anchor.entity!=ridePorter){if(ridePorter)ride->forget("world changed");ridePorter=anchor.entity;rider.forget();}
-        if(!rideOn){ride->tick(now,false,0,nullptr);return;}
-        if(rideLead==0xff){ride->tick(now,true,0,nullptr);return;}
-        if(rideLead){
-            bool ok=anchor.entity&&anchor.pose.available&&anchor.pose.coherent&&!inEvent;
-            if(!ok){ride->tick(now,true,0,nullptr);return;}
-            auto t=mod::puppet::transform(anchor.pose);
-            // Forward is the rotation's second row (game axes, z up).
-            for(int i=0;i<3;++i)t.position[i]+=8*double(t.rotation[3+i]);
-            ride->tick(now,true,rideLead,&t);return;
-        }
-        bool connected=core&&core->connected();
-        const auto& r=cache.remote;
-        tickPassenger(anchor,connected,now);
-        if(!connected||inEvent){ride->tick(now,false,0,nullptr);return;}
-        if(!r.visible||!r.state.vehicle){ride->tick(now,true,0,nullptr);return;}
-        auto t=mod::ride::vehicleTransform(r.state.position,r.state.vehicleOffset,r.state.vehicleAngles);
-        ride->tick(now,true,r.state.vehicle,&t,{r.state.vehicleVariant,r.state.vehicleLook});
-#ifdef _WIN32
-        // His wheels, as his game posed them (wheels.h): only on the vehicle of his kind.
-        if(ride->entity()&&ride->kind()==r.state.vehicle&&!partnerJoints.empty()){
-            bool done=mod::wheels::write(*sampler,ride->entity(),partnerSkeleton,partnerJoints);
-            if(!wheelsWriteNoted){wheelsWriteNoted=true;note(done?"WHEELS the partner's wheels turn on his vehicle\n":"WHEELS refused: the partner's vehicle has another model or no pose\n");}}
-#endif
     }
     std::vector<mod::stack::Item> Runtime::backpackItems(const std::optional<mod::carry::Summary>& s){
         std::vector<mod::stack::Item> out;if(s)for(auto& e:*s)if(e.slot==1)for(unsigned i=0;i<e.count;++i)out.push_back({e.hash,e.variant});   // 1: BackPack
         return out;}
-    void Runtime::tickStack(uint64_t body,const mod::puppet::Anchor& anchor) {
-        bool on=(config.carryVisual&&stackTest!=-2)||stackTest>=0;
+    void Runtime::tickStack(const mod::puppet::Anchor& anchor) {
         bool forOthers=config.othersCarry&&others&&otherBodies&&gears;
-        // Off: the partner's stack keeps itself (and its count of refusals) with no cases, as the single stack did;
-        // any other player's goes.
-        if(!on&&!forOthers){if(stacks)stacks->tick({mod::stack::Load{}});return;}
+        // Off: every other player's stack goes.
+        if(!forOthers){if(stacks)stacks->tick({});return;}
 #ifndef MOD_FAKE_NETWORK
         if(!stacks&&!stackTried){
             auto* sp=&*sampler;if(!stackJob.ready([sp]{return mod::stack::nativeApi(*sp);}))return;   // checked beside the game
@@ -666,13 +431,11 @@ namespace mod_runtime {
 #endif
         if(anchor.entity!=stackPorter){if(stackPorter)stacks->forget("world changed");stackPorter=anchor.entity;}
         std::vector<mod::stack::Load> loads;
-        // The partner's (key 0), listed first: not permitted means his cases go.
-        {mod::stack::Load partner;if(on)partnerLoad(body,partner);loads.push_back(std::move(partner));}
         // The other players': the nearest few carriers, each on the copy of the backpack that player's body wears.
-        if(forOthers){
+        {
             auto viewer=others->here();
             for(auto& c:mod::others::carriers(othersShown,*otherBodies,[this](uint64_t id){return gears->copyAt(id,"HLP_Backpack");},!(inEvent&&!photoGuard.paused()),viewer?&*viewer:nullptr,config.othersCarry,othersNearest)){
-                // As the partner's: a hidden body or an unreadable backpack copy has no cases this tick (its stack stays).
+                // A hidden body or an unreadable backpack copy has no cases this tick (its stack stays).
                 mod::stack::Load l;l.key=c.key;
                 uint64_t flags=0;bool shown=sampler->read(c.body+mod::gear::Flags,&flags,8)&&(flags&mod::gear::FlagVisible);
                 auto pose=packPose(c.pack,c.body);
@@ -681,57 +444,6 @@ namespace mod_runtime {
             }
         }
         stacks->tick(loads);
-    }
-    void Runtime::partnerLoad(uint64_t body,mod::stack::Load& load) {
-        auto wanted=stackTest>=0?std::vector<mod::stack::Item>(size_t(stackTest)):backpackItems(carrySink.shown);
-        if(!(core&&core->connected())){placeShown.reset();placeRx.reset();cartPlaceShown.reset();cartPlaceRx.reset();}
-        uint64_t flags=0;bool shown=body&&sampler->read(body+mod::gear::Flags,&flags,8)&&(flags&mod::gear::FlagVisible);
-        bool permitted=shown&&!inEvent&&(stackTest>=0||(partnerMode()&&core&&core->connected()));
-        // On the copy of the backpack the body wears when there is one (it moves with the body's back), else the body.
-        uint64_t on_=gears?gears->copyAt(0,"HLP_Backpack"):0;
-        auto pose=on_?packPose(on_,body):mod::puppet::readEntityPose(*sampler,body);
-        if(!permitted||!(pose.available&&pose.coherent))return;
-        auto t=mod::puppet::transform(pose);load.permitted=true;load.anchor=t;
-        // With the partner's measured places and a backpack copy to hang them on: every case exactly there. The cases in
-        // his hands follow (relative to his root, as his mirrored arms hold them), after the others so the stack stays.
-        bool cartCases=config.partnerCart&&cartPlaceShown&&!cartPlaceShown->empty()&&cartDisplay.idAt(0);
-        if(stackTest<0&&(placeShown||!partnerHands.empty()||cartCases)&&on_){
-            std::vector<mod::stack::Item> items;std::vector<mod::puppet::Transform> places;
-            if(placeShown)for(auto& c:*placeShown){items.push_back({c.item,c.variant});places.push_back(c.rel);}
-            auto root=mod::puppet::readEntityPose(*sampler,body);
-            if(root.available&&root.coherent)for(auto& h:partnerHands){
-                auto world=mod::carryplace::compose(mod::puppet::transform(root),h.rel);
-                items.push_back({h.item,h.variant});places.push_back(mod::carryplace::relative(t,world));}
-            // The cases on his cart, on the cart drawn here for it (carts.h), as many as the stack still draws.
-            if(cartCases)for(auto& c:mod::carts::read(*sampler,sampler->base))if(c.id==cartDisplay.idAt(0)){
-                mod::puppet::Transform cart;cart.position=c.position;cart.rotation=c.rotation;
-                for(auto& p:*cartPlaceShown){if(items.size()>=mod::stack::Stack::MaxPlaced)break;
-                    items.push_back({p.item,p.variant});places.push_back(mod::carryplace::relative(t,mod::carryplace::compose(cart,p.rel)));}
-                break;}
-            load.items=std::move(items);load.placed=std::move(places);return;
-        }
-        load.items=std::move(wanted);
-    }
-    void Runtime::tickLikes(uint64_t now) {
-        if(!config.partnerLikes||!core){likeIn.clear();return;}
-#ifndef MOD_FAKE_NETWORK
-        if(!likesTried){
-            auto* sp=&*sampler;if(!likesJob.ready([sp]{return mod::likes::nativeApi(*sp);})){likeIn.clear();return;}
-            likesTried=true;
-            try{likesApi=likesJob.job.get();note("LIKE on (config), key L\n");}
-            catch(const std::exception& e){note((std::string("LIKE unavailable: ")+e.what()+"\n").c_str());}}
-#endif
-        bool coop=partnerMode()&&core->connected()&&!inEvent;
-        if(likeEdge.pressed(coop&&modKey(0x4c),now))
-            if(auto e=likeTx.press(now,coop)){core->queueCargo(*e);++likesSent;note("LIKE sent to the partner\n");}
-        for(auto& e:likeIn){
-            auto n=mod::likes::decode(e);if(!n){note("LIKE refused: malformed\n");continue;}
-            if(!coop||!likesApi){note("LIKE dropped: not in play\n");continue;}
-            if(!likeRx.accept(now)){note("LIKE dropped: too many\n");continue;}
-            if(likesApi->give(*n)){++likesGiven;note("LIKE received from the partner\n");if(notices)notices->event(mod::notice::Kind::Liked,partnerName,now);}
-            else note("LIKE dropped: no likes state\n");
-        }
-        likeIn.clear();
     }
 
 #ifndef _WIN32

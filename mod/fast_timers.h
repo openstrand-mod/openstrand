@@ -92,7 +92,6 @@ struct Timers {
     uint64_t groupWeatherRenewMs=15000;
     uint64_t weatherRenewMs=15000;
     uint64_t weatherCheckMs=2000;
-    uint64_t environmentPeriodMs=30000;
     uint64_t groupMulesLookMs=200;
     uint64_t groupMulesSendMs=500;
     uint64_t groupMulesClaimStaleMs=1500;
@@ -242,7 +241,6 @@ inline const Timers& fastTimers(){
         /*groupWeatherRenewMs*/ 1000,
         /*weatherRenewMs*/ 1000,
         /*weatherCheckMs*/ 250,
-        /*environmentPeriodMs*/ 1000,
         /*groupMulesLookMs*/ 100,
         /*groupMulesSendMs*/ 150,
         /*groupMulesClaimStaleMs*/ 600,

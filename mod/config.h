@@ -14,32 +14,26 @@ constexpr unsigned TestMaterialsKey=0x55;   // U: free in the game's default bin
 constexpr unsigned StrandboxKey=0x75;       // F6: Strandbox's own key; not in the recorded default bindings (F8 is), not one of the mod's keys
 struct TestMode { bool on=false;unsigned materialsKey=0;bool stamina=false,blood=false,battery=false; };
 // Keys test mode may not take: the mod's own (F1 guide, F2 bug mark, F3 switches, F7 debug menu, P server page, X quick chat, Y chat, Tab, B ping, L like, N blood) and the mouse buttons,
-// Escape, Enter and modifiers; the partner's passenger and catch-up keys are checked against the config's own values.
+// Escape, Enter and modifiers; the passenger key is checked against the config's own values.
 bool testKeyRefused(unsigned vk);
 struct Config {
     bool playerColours=false;
-    unsigned slot=0, peerSlot=1;
-    unsigned udpPort=0, peerUdpPort=0;   // the partner link's UDP ports (udp_port, peer_udp_port); 0: 49000 + slot
-    std::string role="none", peer, nickname, provider, fault="none", bind;   // bind: local IPv4 for a non-loopback peer (empty = the route's)
-    uint32_t peerAddress=0x7f000001, bindAddress=0;                       // host byte order; 0 = choose the route's local address
+    unsigned slot=0;
+    std::string nickname, provider;
     uint64_t session=0;
-    // Group play: a config without `peer` has no partner. The direct socket is never opened and nothing is sent to a
-    // partner; other players are met through the players' own server (`server`, `relay`, `others`).
-    bool group=false;
+    // Other players are met through the players' own server (`server`, `relay`, `others`); a config without a server
+    // plays alone (the launcher's Play solo).
     bool travel=false; // Opt-in travel through the server page; requires a notice token and group play.
     bool spectate=false; // Opt-in watching another player's delivery (spectate.h); requires group play, others, relay, game_thread and puppet_probe.
-    // The players' own server when it is not on this PC or the partner's: a numeric IPv4 address that `relay` and
+    // The players' own server when it is not on this PC: a numeric IPv4 address that `relay` and
     // `online_server` may then name. The proxy's network policy must list it too (COOP_NETWORK_PEERS). 0 = none.
     std::string server;uint32_t serverAddress=0;
-    bool logging=true, required=false, impairment=false, discovery=false, selfTick=false, gameThread=false, puppetProbe=false, virtualPad=false, autoContinue=false;
-    // How the partner is shown from the start, without a test command: "off" (default), "peer" (the game's resident
-    // double) or "own" (a Sam the mod makes; the double until it exists). Requires puppet_probe and an explicit role.
-    std::string partner="off";
+    bool logging=true, required=false, discovery=false, selfTick=false, gameThread=false, puppetProbe=false, virtualPad=false, autoContinue=false;
     std::string relay,relayKey;uint32_t relayAddress=0;uint16_t relayPort=0;uint64_t playerId=0;   // the relay for other players (core/relay.h); empty = none
     // Broadcast: who this player sees of the players near, "everyone" (at most the server's cap), "friends" (his friend
     // list on the server) or "nobody". Sent in every HELLO; the server's record of his choice comes first.
     std::string showOthers="everyone";
-    unsigned others=0;         // the most other players shown besides the partner, presence only (others.h); 0: off
+    unsigned others=0;         // the most other players shown, presence only (others.h); 0: off
     // Fights with visitors (fights.h; broadcast only; not run live): a catcher fight in this game is offered to the
     // players near (host_fights), and this game joins one it is offered as a visitor (join_fights).
     bool hostFights=false,joinFights=false,fightHandoff=false;
@@ -58,46 +52,30 @@ struct Config {
     // player's body (gear.h, planFor): "" off, a helper name (HLP_...), or "holster" (where this porter's own hangs).
     // Config "hand" is HLP_R_Hand. Only coop-swarm's stand-ins send one; a copied weapon entity has no weapon slot.
     std::string othersWeapon;
-    bool partnerVehicle=false; // the partner's vehicle drawn under him while he rides (ride.h)
-    bool partnerTag=false;     // the partner's name (their nickname) over the partner body (nametag.h)
+    bool partnerTag=false;     // partner_tag: each other player's name over his body (nametag.h); the key keeps its old name
+    unsigned partnerShoutVoice=0; // partner_shout_voice: which of a body's sentence containers a group shout plays (0..15)
     bool helpPage=false;       // hold F1: the co-op keys on the game's common telop (help.h)
     bool debugMenu=false;      // debug_menu: F7 opens the debug menu (debugmenu.h, docs/debug-menu.md); test mode opens it too
     std::string serverWorld;   // this server's id: only its structures stand in the world (serverworld.h); "": the save's stay
     bool freeBuild=false;      // every rule on where a structure may stand is off (freebuild.h); the server's rule
     bool playerHud=false;      // other players beyond the bodies drawn here as HUD markers (hudmarkers.h); needs player_map
     bool playerMap=false;      // the other players on the game's map (mapicons.h); needs online_server and strand_token
-    bool groupMarkers=false;   // group_markers: this player's map pins said to the server, the others' drawn on his map (groupmarkers.h); online_server and strand_token, no peer
+    bool groupMarkers=false;   // group_markers: this player's map pins said to the server, the others' drawn on his map (groupmarkers.h); online_server and strand_token
     bool chat=false;           // Y: text chat through the server (chat.h); needs online_server and strand_token
     bool playerStats=false;    // player_stats: P shows the server's leaderboards; presence to the relay while alone (playerstats.h)
     bool quickChat=false;      // X (hold): quick-chat wheel of fixed lines (quickchat.h); needs chat
     bool serverInfo=false;     // P: the server, who is on it and its rules, on the game's common dialogue (serverinfo.h)
-    bool shareOrderUnits=false; // with share_orders: a cargo unit one player hands in is delivered for the partner too (a split delivery); not yet run with a real partial hand-in
-    unsigned passengerKey=0x4a;      // with partner_vehicle: next to the partner's truck this key gets on and off (passenger.h); 0: off
-    bool partnerAnimation=true;
-    bool partnerCart=false;          // the floating carriers the partner tows, made and moved here by the game's own calls (carts.h)
-    bool recordAnimation=false;      // lab: every animation sample sent also goes into the presence log (coop-partner --replay-animation)      // the partner's own animation controls on his body (controls.h, core ANIMATION)
-    bool partnerPoses=true;          // a downed or caught partner in the game's own collapse and BT-drag poses (double.h DeadPoseBit); false: laid flat
+    unsigned passengerKey=0x4a;      // with others_vehicles: next to another player's truck this key gets on and off (passenger.h); 0: off
+    bool partnerAnimation=true;      // partner_animation: the other players' own animation controls on their bodies (controls.h)
+    bool recordAnimation=false;      // lab: every animation sample sent also goes into the presence log (coop-swarm --replay --with-animation)
+    bool partnerPoses=true;          // partner_poses: a downed or caught player in the game's own collapse and BT-drag poses (double.h DeadPoseBit); false: laid flat
     bool bodyRepGuard=true;          // the mod's bodies never run the inventory display for this porter's cargo (repguard.h); false only to compare
     unsigned bodyDetailMetres=30;    // the other players' bodies beyond this many metres cast no shadow and run no cloth simulation (bodylod.h); 0: never
     unsigned bodyHideMetres=0;       // the other players' bodies beyond this many metres are hidden and shown as far players on the HUD (bodylod.h); 0: never
-    bool shareSavedStructures=false; // on joining, the structures this player's save already has are built in the partner's world too (structures.h)
-    bool shareRoads=false;     // what a player delivers to an auto-paver, and a road it builds, also counts in the partner's game (roads.h)
-    bool shareOrders=false;    // a standard order one player takes on, completes or gives up does the same for the partner (orders.h)
-    bool shareEnemies=false;   // a MULE one player puts down is down in the partner's game too (enemies.h)
-    bool notices=false;        // session notices in the game's info log: partner joined / left / nobody yet (notice.h)
-    bool partnerShout=false;   // the partner's shout is a voice line from his body here (signals.h); unverified live
-    unsigned partnerShoutVoice=0; // which of the body's sentence containers a shout plays (0..15)
     // mule_actor_pool: the MULE manager's actor pool (mulepool.h), set at start-up; 0: the default (512 with puppet_probe
     // or the Strandbox, else the game's 256); clamped to what the game's object registry holds (mulepool::Max).
     unsigned muleActorPool=0;
     bool spawnPreload=true;unsigned spawnPool=32,spawnBossPool=16;   // spawn_preload, spawn_pool, spawn_boss_pool (config.cpp)
-    std::string partnerScan="off"; // the partner's Odradek scan: "notice" (a line in the info log) or "pulse" (also the game's scanner pulse; unverified live)
-    bool partnerVitals=false;  // blood, stamina, overloaded and off balance after the name on the partner's tag (signals.h)
-    bool partnerLikes=false;   // L gives the partner a like; the partner's likes arrive as the game's likes (likes.h)
-    bool partnerMarker=false; // the partner's map pin and the partner's pings from the start (marker.h); no ping key
-    bool partnerGear=false;   // the porter's visible gear copied onto the partner's own body (gear.h)
-    bool carryVisual=false;   // ds3: send what the porter carries, show what the partner carries (carry_visual.h)
-    std::string link="none";   // a stand-in link between two copies on one PC: "internet" or "poor" (link.h)
     std::string onlineServer;  // a private server's sign-in address for the game's online layer (online.h); empty = none
     // What the game is told (strand_notices.h): with online_server, a line in the game's info log when something this
     // player built is not shared on that server (held, kept, waiting) and when it becomes shared. The mod reads his
@@ -118,7 +96,7 @@ struct Config {
     bool othersVehicles=false;
     // rider_pose: a porter riding along (J) gets the game's own riding pose (Is_Vehicle and Vehicle_Type on his own
     // animation records) and sits in the truck's cab instead of hanging on its side (passenger.h Pose, CabSeat).
-    // Needs partner_vehicle or others_vehicles and the passenger key. Not run live.
+    // Needs others_vehicles and the passenger key. Not run live.
     bool riderPose=false;
     // vehicle_push: driving into another player's vehicle (it has no collision) moves this porter's own vehicle out of
     // its box with the game's entity placement (othervehicles.h push). Needs others_vehicles. Not run live.
@@ -193,7 +171,6 @@ struct Config {
     std::string jobToken;      // job_token: the server's job token (jobclient.h): the server's policy, jobs by id, run reports, likes, publishing
     unsigned presenceLogMaxMiB=8;
     unsigned maxLogMb=200;
-    std::string shareEnvironment="off"; // "host": the host's time and rain; "rain": its rain only (weather.h)
     TestMode testMode;                  // off unless the config has a test_mode object (game provider and game_thread)
     bool testFastTimers=false;          // TEST-ONLY (docs/FAST-TIMERS.md): off by default; refused in release/player builds
     discovery::Options discoveryOptions;
@@ -202,14 +179,14 @@ struct Config {
 constexpr size_t ConfigMax=8192;   // 4096 until a route challenge (up to about 4000 characters) had to fit
 constexpr size_t RouteMax=4000;    // the longest `route` string (route.h BytesMax in base32 with its dashes)
 Config parseConfig(const std::string&);
-// A numeric IPv4 address a co-op peer may have: loopback 127.0.0.0/8, or any unicast address (LAN, a VPN such as
+// A numeric IPv4 address a server or player may have: loopback 127.0.0.0/8, or any unicast address (LAN, a VPN such as
 // Tailscale, or public). Refuses names, 0.0.0.0/8, broadcast, multicast and reserved 240/4. Host byte order.
 std::optional<uint32_t> peerAddress(const std::string&);
-// A private online server's sign-in address: "http://A.B.C.D:PORT/path" with A.B.C.D loopback (127/8), exactly
-// `peer`, or exactly `server` when one is listed (host byte order; 0 = none), and a path of letters, digits and
-// / _ - . only. Returns it unchanged, or nullopt.
+// A private online server's sign-in address: "http://A.B.C.D:PORT/path" with A.B.C.D loopback (127/8) or exactly
+// `server` when one is listed (host byte order; 0 = none), and a path of letters, digits and / _ - . only. Returns it
+// unchanged, or nullopt.
 constexpr size_t OnlineAddressMax=120;
-std::optional<std::string> onlineAddress(const std::string& url,uint32_t peer,uint32_t server=0);
+std::optional<std::string> onlineAddress(const std::string& url,uint32_t server=0);
 // The server's API path of an online_server address: the part before the sign-in, "[/PREFIX][/k/NAME|/t/TICKET]/auth/ds",
 // without the account: "/PREFIX", or "" without a prefix. nullopt for an address of another form.
 std::optional<std::string> serverApiBase(const std::string& url);

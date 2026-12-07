@@ -73,9 +73,8 @@ bool allowedUrl(const std::string& url);
 // plain file name part.
 std::string stagedName(const std::string& tag);
 
-// Why an update must wait, one sentence for the player; empty when it can go ahead. Never during a game, and not
-// with a lobby or a group's launcher work open.
-std::string blocked(bool gameRunning,bool lobbyOpen);
+// Why an update must wait, one sentence for the player; empty when it can go ahead. Never during a game.
+std::string blocked(bool gameRunning);
 
 // One HTTPS GET: true with the final status and body (at most `maxBytes`, more is a failure), false when the
 // network or TLS failed.

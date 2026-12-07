@@ -14,27 +14,27 @@ An audit of every option of OpenStrand: the keys of `mod.json`, the server rules
 
 | Column | Meaning |
 |---|---|
-| Audience | Player (changes how the player's own game behaves), host (runs or administers a server), developer (lab, research, test or frozen two-player experiment) |
+| Audience | Player (changes how the player's own game behaves), host (runs or administers a server), developer (lab, research or test) |
 | In the launcher | A control (page and name), automatic (the launcher writes the key without a control of its own, from a server rule or because group play needs it), file only (`launcher.ini`, no control), or not exposed |
 | Status | In the tables of mod keys: the status of the feature in [STATUS.md](../../STATUS.md) (Supported, Experimental, In development, Planned, with the date of its latest live check), which tracks verification for developers. "not tracked" means the key has no row of its own |
-| Label | In the tables of launcher controls: the tag the player sees on the control and in its help line. "none" for a finished feature. "New — please test" for a story co-op feature that is built and not yet tried live with players (the testing focus of the release). "Legacy" for the two-player lobby (kept working, not developed). "In development — not ready for testing" for a mode that is still being built (Strandbox, jobs, challenges, public servers, voice, fights, MULE options and similar). "Unfinished: ..." for a feature with a part that is not wired or a known fault, with what is missing |
+| Label | In the tables of launcher controls: the tag the player sees on the control and in its help line. "none" for a finished feature. "New — please test" for a story co-op feature that is built and not yet tried live with players (the testing focus of the release). "In development — not ready for testing" for a mode that is still being built (Strandbox, jobs, challenges, public servers, voice, fights, MULE options and similar). "Unfinished: ..." for a feature with a part that is not wired or a known fault, with what is missing |
 | Who must have it | me (only this player's game), everyone (every player of the group, or the options do not fit together), host (the server's owner decides) |
 
 The launcher shows every option that is built, each with its status tag (owner decision, 2026-12-04: it must be clear what is legacy, what is new and to be tested, and what is not ready). The options and their tags are in `launcher/options_text.cpp`; the check `options-text-test` fails when an option has no status. Verification detail is in [STATUS.md](../../STATUS.md). A key the mod does not act on is not offered (see [What the launcher leaves out](#what-the-launcher-leaves-out)).
 
-The default of every option is the one in [configuration.md](configuration.md) and the launcher. A launcher that was never started (no `player_id`, no `story_finish` in `launcher.ini`) begins with the recommended play style instead (`launcher/advice.*`); saved choices are never changed. The launcher writes a key only in the sessions it applies to: group keys only in group play, two-player keys only in a lobby.
+The default of every option is the one in [configuration.md](configuration.md) and the launcher. A launcher that was never started (no `player_id`, no `story_finish` in `launcher.ini`) begins with the recommended play style instead (`launcher/advice.*`); saved choices are never changed. The launcher writes a key only in the sessions it applies to: group keys only in group play.
 
 ## Summary
 
 | Group | Count |
 |---|---|
-| Launcher controls with an explanation | 153 |
-| `launcher.ini` keys with an explanation | 80 |
-| Mod configuration keys listed | 166 |
+| Launcher controls with an explanation | 145 |
+| `launcher.ini` keys with an explanation | 79 |
+| Mod configuration keys listed | 129 |
 | Keys with a control of their own | 54 |
-| Keys the launcher writes automatically | 44 |
-| Developer, lab and research keys (never exposed) | 29 |
-| Frozen two-player link keys (not exposed) | 39 |
+| Keys the launcher writes automatically | 43 |
+| Developer, lab and research keys (never exposed) | 26 |
+| Old key names kept in group play (not exposed) | 6 |
 | Server rules | 49 |
 
 Keys added to the launcher with this audit: 11 controls (the Group settings page: split story cargo and its two choices, the quick chat wheel, watching deliveries, story bosses together, MULEs in the same place, offering and joining fights, and the two distances for far characters). Added afterwards: 23 controls (the 19 built features that had none, the route, job board and shove keys, and the time within which players entering a cutscene vote together).
@@ -48,13 +48,12 @@ Every row is a control of the launcher window or a key of `launcher.ini`, or bot
 | Option | Key | What it does | Applies | Who | Label |
 |---|---|---|---|---|---|
 | Your name | `name` | The name the other players see with your character. | next game start | me | none |
-| Host a game |  | Start a game for friends to join on a group server: a shared story or each our own story. The older two-player lobby is under Legacy. | now | me | none |
-| Join a friend |  | Join a game a friend hosts with their invite code, link or address. | now | me | none |
+| Host a game |  | Start a game for friends to join on a group server: a shared story or each our own story. | now | me | none |
+| Join a friend |  | Join a game a friend hosts with their group invite (`DSG-...`) code or link. | now | me | none |
 | Play solo |  | Start the game with OpenStrand but nobody else. Nothing waits for another player. | now | me | none |
 | Public servers |  | The servers of the list, with their players and how quickly they answered. Select one and use the main button. | when clicked | me | In development — not ready for testing |
-| Invite or address |  | Where to join. Paste a friend's invite code, an OpenStrand link, an address or a Tailscale name. | when clicked | me | none |
-| Two-player lobbies (legacy) |  | The two-player lobbies found on your network or Tailscale. Group servers are not listed here: use an invite. Select one, then use the main button. | when clicked | me | Legacy |
-| Main button |  | Does what the chosen mode says: opens a lobby, joins, starts solo play or joins the selected public server. | when clicked | me | none |
+| Invite or address |  | Where to join. Paste a friend's group invite (`DSG-...`) code or an OpenStrand link. An old `DS-` invite, an address or empty text gives "paste a group invite (DSG-)". | when clicked | me | none |
+| Main button |  | Does what the chosen mode says: hosts, joins, starts solo play or joins the selected public server. | when clicked | me | none |
 | List address | `directory` | The address of the list of public servers. No list is built in: paste the address of one you trust. Only the request for the list is sent. | now | me | In development — not ready for testing |
 | Refresh |  | Asks the list for its servers again and measures how quickly each one answers. | when clicked | me | In development — not ready for testing |
 | Region |  | Shows only the servers of one region. The best-server button chooses among them. | now | me | In development — not ready for testing |
@@ -67,12 +66,8 @@ Every row is a control of the launcher window or a key of `launcher.ini`, or bot
 | Server owner |  | Opens the controls of the server you host: its players, what waits for your review and its rules. | when clicked | host | In development — not ready for testing |
 | Invite code |  | The code friends paste under Join a friend to join you. Anyone who has it can join, so share it only with people you want. | now | host | none |
 | Copy invite |  | Copies your invite code so you can send it to your friends. | when clicked | me | none |
-| Leave lobby |  | Legacy two-player lobby. Closes the lobby, or leaves the one you joined, without starting the game. | when clicked | me | Legacy |
-| Ready |  | Tells the host you are ready to start. Click it again to take it back. | when clicked | me | Legacy |
-| Start from the host's save |  | Starts your game from the host's co-op save instead of your own. Your own co-op saves are kept in a backup folder. | next game start | me | Legacy |
 | Shared story | `host_story` | This PC runs the group server and everyone plays the same story. A friend who joins starts from your newest save the first time, then continues their own. Your newest save is kept on the server. | only as host | host | none |
 | Each our own story |  | This PC runs the group server and everyone plays their own story with their own saves. Players who are near each other see each other. | only as host | host | none |
-| Two players, direct connection (legacy) | `legacy_lobby` | The older way for two players: a lobby over a direct connection with no server. It works as before but is not developed further. Group servers are the way to play. | only as host | host | Legacy |
 | Change playthrough |  | Opens the list of your playthroughs. A playthrough is one story with its own saves. You can switch, start a new one, rename, remove, or undo the last host save. | when clicked | me | none |
 
 ### Saves
@@ -152,13 +147,8 @@ Opened by **Change...** on **Play**.
 | Game folder | `game` | The folder of the game that OpenStrand starts. With Steam it must be the folder Steam has registered. | next launcher start | me | none |
 | Other players shown | `others_drawn` | How many of the nearest other players are drawn as full characters, from 0 to 32. More cost frame rate. The rest show on the map. | next game start | me | none |
 | Game port | `port` | The network port a game you host uses, with the next one; a group server you host uses the port 100 higher. Change it only if another program needs the default. | next game start | me | none |
-| Find games on my network | `lan` | Legacy two-player lobby: lets the launcher look for lobbies on your own network, and lets players there find yours. Turn it off if you share the network with strangers. | now | me | Legacy |
-| Find friends on Tailscale | `tailscale` | Legacy two-player lobby: lets the launcher look for lobbies among your Tailscale friends, and lets them find yours. | now | me | Legacy |
-| Invite only | `privacy` | When you host a two-player lobby, nobody can join from the list of games found. Friends need your invite code. | only as host | host | Legacy |
-| Shared world | `world` | In a two-player lobby, uses the game's own online layer through your own server, so you see each other's ladders and cairns. | only as host | host | Legacy |
-| Two players, direct connection (legacy) | `legacy_lobby` | The older way for two players: a lobby over a direct connection with no server. It works as before but is not developed further. Group servers are the way to play. | only as host | host | Legacy |
 | Build other players' structures | `build_received` | Builds the structures the server hands your game at once, even where the game's own spacing and area checks would stop them. One may overlap something in your world. | next game start | me | none |
-| Show advanced settings | `show_advanced` | Shows the settings few players need: ports, the legacy two-player lobby, test mode, jobs and the rules of a new world. | now | me | none |
+| Show advanced settings | `show_advanced` | Shows the settings few players need: ports, test mode, jobs and the rules of a new world. | now | me | none |
 | Publish jobs from Strandbox | `publish_jobs` | Lets your game publish jobs to the group server and report runs. The start fails if the server refuses. | next game start | me | In development — not ready for testing |
 | Open my router's port | `port_mapping` | While you host, asks your router to forward the port so friends outside your home can join. The router is asked to close it again when you stop. | only as host | host | In development — not ready for testing |
 | Rules of a new group world | `group_policy` | Which rules a new group world starts with: friends share everything, a solo archive keeps one player, public asks for members and review. A world that exists keeps its rules. | only as host | host | none |
@@ -378,7 +368,6 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `help_page` | false | always on in group play (hold F1, P) | Supported 2026-11-19 | me |
 | `server_info` | false | always on in group play (hold F1, P) | Supported 2026-11-19 | me |
 | `player_stats` | false | on with the notice token; the server rule decides whose | In development | me |
-| `notices` | false | on in two-player play, off solo | Supported 2026-11-10 | me |
 | `route_together` | false | on in group play | In development | everyone |
 | `job_actions` | 'enemies'; 'boss' in test mode | written from the server rules (job_actions, job_saves, job_fallback, hostile) | not tracked | host |
 | `job_saves` | false | written from the server rules (job_actions, job_saves, job_fallback, hostile) | not tracked | host |
@@ -422,9 +411,6 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `mule_actor_pool` | 0 | lab or research switch | not tracked | n/a |
 | `virtual_pad` | false | lab or research switch | not tracked | n/a |
 | `auto_continue` | false | lab or research switch | not tracked | n/a |
-| `impairment` | false | lab or research switch | not tracked | n/a |
-| `link` | 'none' | lab or research switch | not tracked | n/a |
-| `fault` | 'none' | lab or research switch | not tracked | n/a |
 | `record_animation` | false | lab or research switch | not tracked | n/a |
 | `test_fast_timers` | false | lab or research switch | In development | n/a |
 | `discovery` | false | lab or research switch | not tracked | n/a |
@@ -445,50 +431,30 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `group_boss_higgs_unit_rva` | 65190008 ('0x3e2b878') | research readers with game addresses | not tracked | n/a |
 | `group_boss_cliff_unit_rva` | 65185968 ('0x3e2a8b0') | research readers with game addresses | not tracked | n/a |
 
-### Frozen two-player link keys
+### Old key names kept in group play
+
+The keys of the two-player link were retired on 2026-12-07 ([Retired keys](configuration.md#retired-keys): accepted by the mod and ignored, never written by the launcher). These keep their old names and are used by group play. None has a control.
 
 | Key | Default | In the launcher | Status | Who must have it |
 |---|---|---|---|---|
-| `udp_port` | slot ports | set by the launcher for the two-player lobby; never typed | not tracked | n/a |
-| `peer_udp_port` | slot ports | set by the launcher for the two-player lobby; never typed | not tracked | n/a |
-| `slot` | required | set by the launcher for the two-player lobby; never typed | not tracked | n/a |
-| `peer` | absent | set by the launcher for the two-player lobby; never typed | not tracked | n/a |
-| `peer_slot` | required with 'peer' | set by the launcher for the two-player lobby; never typed | not tracked | n/a |
-| `role` | 'none' | set by the launcher for the two-player lobby; never typed | not tracked | n/a |
-| `bind` | the route's local address | set by the launcher for the two-player lobby; never typed | not tracked | n/a |
-| `partner` | 'off' | written by the launcher for a two-player lobby; not an option | not tracked | n/a |
-| `partner_marker` | false | written by the launcher for a two-player lobby; not an option | Supported 2026-11-08 | n/a |
-| `partner_vehicle` | false | written by the launcher for a two-player lobby; not an option | Supported 2026-11-14 | n/a |
-| `passenger_key` | 74 (J) | two-player link experiment (frozen); not exposed | not tracked | n/a |
-| `partner_cart` | false | written by the launcher for a two-player lobby; not an option | Supported 2026-11-14 | n/a |
-| `partner_gear` | false | written by the launcher for a two-player lobby; not an option | Supported 2026-11-08 | n/a |
-| `carry_visual` | false | written by the launcher for a two-player lobby; not an option | Supported 2026-11-13 | n/a |
-| `partner_tag` | false | written by the launcher for a two-player lobby; not an option | Supported 2026-11-09 | n/a |
-| `partner_likes` | false | two-player link experiment (frozen); not exposed | Experimental 2026-11-09 | n/a |
-| `partner_poses` | true | two-player link experiment (frozen); not exposed | Supported 2026-11-14 | n/a |
-| `partner_animation` | true | two-player link experiment (frozen); not exposed | Supported 2026-11-14 | n/a |
-| `partner_shout` | false | two-player link experiment (frozen); not exposed | Experimental partly 2026-11-15 | n/a |
-| `partner_shout_voice` | 0 | two-player link experiment (frozen); not exposed | not tracked | n/a |
-| `partner_scan` | 'off' | two-player link experiment (frozen); not exposed | Experimental partly 2026-11-15 | n/a |
-| `partner_vitals` | false | two-player link experiment (frozen); not exposed | Experimental partly 2026-11-15 | n/a |
-| `share_enemies` | false | written by the launcher for a two-player lobby; not an option | Supported 2026-11-12 | n/a |
-| `share_orders` | false | written by the launcher for a two-player lobby; not an option | Supported 2026-11-12 | n/a |
-| `share_order_units` | false | written by the launcher for a two-player lobby; not an option | Supported 2026-11-12 | n/a |
-| `share_roads` | false | written by the launcher for a two-player lobby; not an option | Supported 2026-11-13 | n/a |
-| `share_saved_structures` | false | written by the launcher for a two-player lobby; not an option | Supported 2026-11-14 | n/a |
-| `share_environment` | 'off' | written by the launcher for a two-player lobby; not an option | Supported 2026-11-12 | n/a |
+| `slot` | required | the launcher always writes it; not an option | not tracked | n/a |
+| `partner_tag` | false | written by the launcher in group play; not an option | Supported 2026-11-09 | n/a |
+| `passenger_key` | 74 (J) | not written; the mod's default; not exposed | not tracked | n/a |
+| `partner_poses` | true | not written; the mod's default; not exposed | Supported 2026-11-14 | n/a |
+| `partner_animation` | true | not written; the mod's default; not exposed | Supported 2026-11-14 | n/a |
+| `partner_shout_voice` | 0 | not written; the mod's default; not exposed | not tracked | n/a |
 
 ## The four lists
 
 ### Exposed and fine
 
-The controls of Play, Saves, Challenges, Jobs, About, and in Settings: **Your name**, **Game folder**, **Find games on my network**, **Find friends on Tailscale**, **Invite only**, **Game port**, **Other players shown**, **Rules of a new group world**, **Build other players' structures**, **Publish jobs from Strandbox** and the voice controls. Each says in the help line what it does, to whom and when. Server rules are all in **Server owner**, each with the server's own explanation.
+The controls of Play, Saves, Challenges, Jobs, About, and in Settings: **Your name**, **Game folder**, **Game port**, **Other players shown**, **Rules of a new group world**, **Build other players' structures**, **Publish jobs from Strandbox** and the voice controls. Each says in the help line what it does, to whom and when. Server rules are all in **Server owner**, each with the server's own explanation.
 
 ### Exposed but unclear (now explained, with open points)
 
 - **New group-play features** (`new_group_features`) was dissolved on 2026-12-04. Cargo hand-over (`group_handover`, `handover_key`) and **Load cargo onto a friend's vehicle** are on in every group session that has the server's notice token and other players drawn. Materials and repairs and signs are on by default. Signals, shouts, blood rescue and lost-cargo notices are their own boxes under **New — please test** on Group settings, off by default. An old `new_group_features=1` is read once: those boxes start ticked; the key is never written again.
-- **Test mode** has no control any more (removed 2026-12-04): in group play the server's rule decides, and the launcher never turns it on for a solo or two-player game. An old `test_mode` line in `launcher.ini` is ignored.
-- **Two players, direct (legacy)** is the Play choice under the heading **Legacy: two-player lobby**; the duplicate Settings box was removed (the `legacy_lobby` key stays and is read as before). **Find games on my network**, **Find friends on Tailscale**, **Invite only** and **Shared world** sit under **Legacy: two-player lobby** in Settings. **Shared world** runs the game's online layer between two players. An earlier `group` setting is read once.
+- **Test mode** has no control any more (removed 2026-12-04): in group play the server's rule decides, and the launcher never turns it on for a solo game. An old `test_mode` line in `launcher.ini` is ignored.
+- **The two-player lobby** was retired on 2026-12-07: **Two players, direct connection (legacy)**, the lobby list, **Leave lobby**, **Ready**, **Start from the host's save**, **Find games on my network**, **Find friends on Tailscale**, **Invite only** and **Shared world** are gone. Their `launcher.ini` keys (`legacy_lobby`, `lan`, `tailscale`, `privacy`, `world`) are ignored and left in the file; `legacy_lobby=1` lands on group **Host a game**. An earlier `group` setting is read once.
 - **Your colour** and **Death animation of others** were removed (2026-12-04): the game draws neither. Old `your_colour` and `others_death_pose` lines are ignored; the launcher sends the automatic colour.
 - **Share Odradek scans** is labelled Unfinished: the other players get a message and marks on their screen, not the game's own scan reveal ([Odradek scans in group play](features/odradek-scan.md)).
 - **Public servers** has no list built in: the player pastes the address of a directory ([Public servers list](features/public-servers-list.md)); the help line says so.
@@ -519,9 +485,9 @@ A key the mod does not act on must not look as if it works, so it has no control
 
 | What | Why |
 |---|---|
-| Lab and research switches (`self_tick`, `lab_godmode`, `mule_actor_pool`, `virtual_pad`, `auto_continue`, `impairment`, `link`, `fault`, `record_animation`, `test_fast_timers`, `discovery*`, `presence_log_max_mib`) | They break or bypass the player build's protections or only serve a test; some are refused in release builds |
+| Lab and research switches (`self_tick`, `lab_godmode`, `mule_actor_pool`, `virtual_pad`, `auto_continue`, `record_animation`, `test_fast_timers`, `discovery*`, `presence_log_max_mib`) | They break or bypass the player build's protections or only serve a test; some are refused in release builds |
 | `group_boss_higgs`, `group_boss_cliff` and their `*_unit_rva` addresses, `others_weapon`, `body_rep_guard`, `job_arena_bosses`, `job_arena_preload_metres`, `debug_menu`, `test_mode.*` | Research readers with game addresses, comparison switches and developer tools; a wrong value crashes or corrupts a game |
-| The two-player link keys (`partner*`, `share_*` except story cases, `passenger_key`) | Frozen experiments of the two-player link; the product direction is group play on a server. The launcher writes the working ones for a lobby and offers none as an option |
+| The retired keys of the two-player link (`partner*` except the old names kept in group play, `share_*` except story cases) | Accepted by the mod and ignored since 2026-12-07; the launcher never writes them and offers none as an option |
 | `provider`, `required`, `logging`, `discovery_sha256`, `game_thread`, `puppet_probe`, `server`, `session`, `player_id`, `relay*`, `online_server`, `strand_token` | The launcher's own plumbing: a wrong value is a broken or unsafe session, not a preference |
 | The network policy (`enforce`) and every key that would let a game reach the publisher's service | Rule 3 of AGENTS.md: never weakened by a setting |
 

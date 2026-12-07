@@ -251,15 +251,13 @@ other, as read from `world/`, `core/relay.h` and `launcher/core.cpp`.
 
 ### Relayed, never direct
 
-In group play (**Join group** with a `DSG-` invite), `mod.json` contains no peer address and the launcher sets the
+In group play (**Join group** with a `DSG-` invite), the launcher sets the
 proxy's network policy (`networkPeers`, `enforce`) to the server's address alone. The game cannot open a connection to
 another player even if instructed to do so. Nearby players exchange presence only through the relay, which stamps every
 datagram with the server's sender record.
 
-By contrast, a two-player lobby (**Host a game** / **Join a friend** with a `DS-` invite) connects the two PCs directly:
-each sees the other's IP address, and the invite contains the host's LAN and VPN addresses. Players who do not know each
-other must use only the server's `DSG-` group invite (see [Testing OpenStrand](../players/testers.md)). The launcher
-also answers lobby probes on its local LAN (invite-only replies hide the host name); these do not leave the LAN.
+Each player's PC talks to the server only. It does not see the other players' IP addresses; the host, who runs the
+server, sees every player's address (see [Testing OpenStrand](../players/testers.md)).
 
 ### What a stranger can and cannot do
 

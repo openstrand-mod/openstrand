@@ -5,7 +5,7 @@ builds only. Checked from the game's status (the lines its info log took, in ord
 the game started; a held ladder told once, in the right words; a held cairn told once; nothing for another player's
 upload; after the owner made the player a member, accepted the ladder and started the server again, "now shared" for the
 ladder and nothing again for the cairn; nothing for an upload that is shared at once. Without strand_notices: no line
-and no read of the server at all. With offer_strand alone (partner notices on): the server is read with the token for
+and no read of the server at all. With offer_strand alone: the server is read with the token for
 its word on the player's older strand (yes, then no after his choice changes in the launcher's API), and nothing about
 his builds is told.
 
@@ -100,7 +100,7 @@ class Game:
     def close(self):self.lib.mod_shutdown()
 
 def told(library,world):
-    """Ann's game with strand_notices and no partner notices (group play)."""
+    """Ann's game with strand_notices (group play)."""
     with tempfile.TemporaryDirectory() as folder:
         port=free_port();server=Server(world,folder,port);game=None
         try:
@@ -133,12 +133,12 @@ def told(library,world):
             server.stop()
 
 def off(library,world):
-    """Without strand_notices (partner notices on, group play): no line, and the server is never read."""
+    """Without strand_notices (group play): no line, and the server is never read."""
     with tempfile.TemporaryDirectory() as folder:
         port=free_port();server=Server(world,folder,port);game=None
         try:
             ann,_=server.sign_in('ann')
-            game=Game(folder,library,'Ann',port,dict(notices=True))
+            game=Game(folder,library,'Ann',port,dict())
             game.pump(2);server.upload(ann,'l',30);game.pump(12)
             oracle(game.shown()==[] and not game.status()['strand']['on'],('told without strand_notices',game.shown(),game.status()['strand']))
             oracle(server.reads()==0,('the server was read without strand_notices',server.trace.read_text()[-600:]))
@@ -147,13 +147,13 @@ def off(library,world):
             server.stop()
 
 def offered(library,world):
-    """offer_strand without strand_notices (partner notices on): the server's word on his older strand is read, nothing told."""
+    """offer_strand without strand_notices (chat on, so the info log is in use): the server's word on his older strand is read, nothing told."""
     with tempfile.TemporaryDirectory() as folder:
         port=free_port();server=Server(world,folder,port);game=None
         try:
             ann,_=server.sign_in('ann')
             status,me=server.call('POST','/coop/choices',{'player':'ann','offer_old':'yes'});oracle(status==200 and me['applies']['offer_old']=='yes',me)
-            game=Game(folder,library,'Ann',port,dict(notices=True,offer_strand=True,strand_token=server.notice_token('ann')))
+            game=Game(folder,library,'Ann',port,dict(chat=True,offer_strand=True,strand_token=server.notice_token('ann')))
             oracle(game.pump(10,lambda:game.status()['strand']['offer_old']=='yes'),('the server\'s yes was not read',game.status()['strand'],game.log()[-800:]))
             server.upload(ann,'l',30)                                                # held for her: strand_notices would tell it
             status,me=server.call('POST','/coop/choices',{'player':'ann','offer_old':'no'});oracle(status==200,me)
@@ -167,7 +167,7 @@ def offered(library,world):
             server.stop()
 
 PROPERTIES=dict(told=told,off=off,offered=offered)
-MUTANTS=[('fake-strand-once.so','told'),('fake-strand-partner.so','told'),('fake-strand-off.so','off'),('fake-offer-lines.so','offered')]
+MUTANTS=[('fake-strand-once.so','told'),('fake-strand-gate.so','told'),('fake-strand-off.so','off'),('fake-offer-lines.so','offered')]
 if __name__=='__main__':
     world=str(Path(sys.argv[1]).resolve())
     if len(sys.argv)==4:

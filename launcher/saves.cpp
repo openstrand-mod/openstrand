@@ -13,7 +13,7 @@ constexpr uint32_t Magic=0xC0391E1D;
 constexpr uint8_t KeyMaterial[16]={0x46,0x3F,0xBB,0xBC,0x7B,0x6F,0x57,0xED,0x9B,0x41,0x7D,0x36,0xE3,0x26,0x12,0xBC};
 [[noreturn]] void bad() {throw std::runtime_error("This is not a Death Stranding save.");}
 uint32_t le32(const std::string& b,size_t at) {if(at+4>b.size())bad();uint32_t v;memcpy(&v,b.data()+at,4);return v;}
-void put32(std::string& b,uint32_t v) {for(int k=0;k<4;++k)b+=char(v>>(8*k));}
+[[maybe_unused]] void put32(std::string& b,uint32_t v) {for(int k=0;k<4;++k)b+=char(v>>(8*k));}
 uint64_t rotl(uint64_t x,int r) {return (x<<r)|(x>>(64-r));}
 uint64_t fmix(uint64_t k) {k^=k>>33;k*=0xFF51AFD7ED558CCDull;k^=k>>33;k*=0xC4CEB9FE1A85EC53ull;k^=k>>33;return k;}
 // MurmurHash3 x64-128 (seed 0x2A) over the block's four salt bytes followed by twelve fixed ones.
@@ -128,18 +128,6 @@ void moveAside(const fs::path& account,const fs::path& aside,int& moved) {
         fs::rename(folder,aside/folder.filename());++moved;
     }
 }
-constexpr char Wire[4]={'D','S','S','1'};
-enum : uint8_t {Query=1,Offer,Get,Chunk};
-std::string head(uint8_t kind,uint32_t secret,uint32_t nonce) {std::string b(Wire,4);b+=char(kind);put32(b,secret);put32(b,nonce);return b;}
-constexpr size_t Head=13;
-bool ours(const std::string& d,uint8_t kind,uint32_t secret,uint32_t nonce) {
-#ifdef MUTANT_SAVE_SECRET
-    (void)secret;
-    return d.size()>=Head&&!memcmp(d.data(),Wire,4)&&uint8_t(d[4])==kind&&le32(d,9)==nonce;
-#else
-    return secret&&nonce&&d.size()>=Head&&!memcmp(d.data(),Wire,4)&&uint8_t(d[4])==kind&&le32(d,5)==secret&&le32(d,9)==nonce;
-#endif
-}
 }
 
 uint32_t crc32(const std::string& bytes) {
@@ -211,24 +199,6 @@ std::optional<Checkpoint> named(const fs::path& account,const std::string& folde
         c.title=info.title;return c;
     } catch(const std::exception& e) {if(why)*why=e.what();return std::nullopt;}
 }
-int install(const fs::path& account,uint32_t accountId,const std::string& hostFile,const fs::path& aside) {
-    if(!accountId)throw std::runtime_error("Your Steam account is not known yet. Start Steam, or play solo once, then join again.");
-    if(!inspect(hostFile).checkpoint)bad();
-    auto mine=resign(hostFile,userForAccount(accountId));
-    if(linked(account))throw std::runtime_error("Refusing linked save folders.");
-    auto target=account/InstallFolder/"checkpoint.dat";
-    auto present=checkpoints(account);std::error_code ec;
-    if(present.size()==1&&lower(present[0].filename().string())==InstallFolder&&!linked(present[0])&&fs::is_regular_file(present[0]/"checkpoint.dat",ec)
-       &&readFile(present[0]/"checkpoint.dat")==mine)return -1;
-    int moved=0;
-#ifndef MUTANT_SAVE_KEEP
-    moveAside(account,aside,moved);
-#else
-    (void)aside;for(auto& folder:present){fs::remove_all(folder);++moved;}
-#endif
-    atomicWrite(target,mine);
-    return moved;
-}
 int importOrdinary(const fs::path& from,const fs::path& to,const fs::path& aside) {
     std::error_code ec;
     if(!fs::is_directory(from,ec))throw std::runtime_error("No ordinary Death Stranding saves were found for this account.");
@@ -251,58 +221,5 @@ int importOrdinary(const fs::path& from,const fs::path& to,const fs::path& aside
             atomicWrite(mine/lower(it->path().filename().string()),readFile(it->path()));
         }
     return int(files.size());
-}
-
-void Sender::offer(const std::optional<Checkpoint>& c) {
-    file.clear();title.clear();sum=0;
-    if(!c||c->bytes.empty()||c->bytes.size()>MaxSave)return;
-    file=c->bytes;title=c->title.substr(0,TitleMax);sum=crc32(file);
-}
-std::string Sender::answer(const std::string& d,uint32_t secret,uint32_t nonce) const {
-    if(ours(d,Query,secret,nonce)&&d.size()==Head) {
-        auto b=head(Offer,secret,nonce);put32(b,uint32_t(file.size()));put32(b,sum);b+=char(title.size());b+=title;return b;
-    }
-    if(ours(d,Get,secret,nonce)&&d.size()==Head+8&&!file.empty()&&le32(d,Head)==sum) {
-        uint32_t index=le32(d,Head+4);size_t at=size_t(index)*ChunkBytes;
-        if(at>=file.size())return {};
-        auto b=head(Chunk,secret,nonce);put32(b,sum);put32(b,index);b.append(file,at,ChunkBytes);return b;
-    }
-    return {};
-}
-std::vector<std::string> Receiver::poll(uint32_t secret,uint32_t nonce,bool wanted,int budget) {
-    std::vector<std::string> out;
-    if(!secret||!nonce)return out;
-    if(!offered){out.push_back(head(Query,secret,nonce));return out;}
-    if(!wanted||done||!size)return out;
-    for(size_t looked=0;looked<have.size()&&int(out.size())<budget;++looked) {
-        uint32_t index=cursor;cursor=uint32_t((cursor+1)%have.size());
-        if(have[index])continue;
-        auto b=head(Get,secret,nonce);put32(b,sum);put32(b,index);out.push_back(b);
-    }
-    return out;
-}
-void Receiver::take(const std::string& d,uint32_t secret,uint32_t nonce) {
-    if(ours(d,Offer,secret,nonce)&&d.size()>=Head+9) {
-        uint32_t n=le32(d,Head),crc=le32(d,Head+4);size_t len=uint8_t(d[Head+8]);
-        if(n>MaxSave||len>TitleMax||d.size()!=Head+9+len)return;
-        if(offered&&n==size&&crc==sum)return;
-        offered=true;done=false;size=n;sum=crc;title=d.substr(Head+9,len);
-        for(auto& c:title)if(static_cast<unsigned char>(c)<0x20||c==0x7f)c=' ';
-        got=0;cursor=0;file.assign(n,'\0');have.assign((size_t(n)+ChunkBytes-1)/ChunkBytes,0);
-        return;
-    }
-    if(!offered||done||!size||!ours(d,Chunk,secret,nonce)||d.size()<Head+8||le32(d,Head)!=sum)return;
-    uint32_t index=le32(d,Head+4);
-    if(index>=have.size()||have[index])return;
-    size_t at=size_t(index)*ChunkBytes,want=std::min(ChunkBytes,size_t(size)-at);
-    if(d.size()!=Head+8+want)return;
-    memcpy(&file[at],d.data()+Head+8,want);have[index]=1;
-    if(++got<have.size())return;
-    bool good=crc32(file)==sum;(void)good;
-#ifndef MUTANT_SAVE_CHECKSUM
-    if(good){try{good=inspect(file).checkpoint;}catch(...){good=false;}}
-    if(!good){got=0;std::fill(have.begin(),have.end(),0);return;}   // damaged on the way: fetch it again
-#endif
-    done=true;
 }
 }

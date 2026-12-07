@@ -26,9 +26,9 @@ What each one looks like is not known: the message names are not in the executab
 and requests 5 and 6 also set two camera fields of the porter's (local only).
 
 Nothing else is written: the porter plays the gesture with his own animation network, and the controls every player
-already mirrors (`partner_animation`; the section on the partner's animation above) carry it: `Is_InGameGesture` (held),
+already mirrors (`partner_animation`) carry it: `Is_InGameGesture` (held),
 `InGameGesture_Type` (stepped, never blended) and the entry's one-frame pulses `Action_Rewind` and `Action_Rewind_Long`
-(kept as "rose" bits between sends, and merged across skipped samples in broadcast mode). So the partner's body and every
+(kept as "rose" bits between sends, and merged across skipped samples in broadcast mode). So every
 other player's body (within the server's animation distance) play it. A press is refused while this porter is not in
 play (loading, cutscene, game event), while his controls cannot be read, or while they show him busy (riding, in the air,
 down or caught, resting, in a private room, already gesturing, hit, dodging, picking up, using something, holding a gun,

@@ -75,38 +75,6 @@ Fights readFights(const discovery::Sampler& s,uint64_t base){
     for(int32_t i=0;i<n;++i){uint8_t off=1;if(records&&s.read(records+0x110*uint64_t(i)+0xf0,&off,1)&&!off)++f.active;}
     f.readable=true;return f;
 }
-std::vector<uint32_t> FightSync::observe(const Fights& f,uint64_t nowMs){
-    std::vector<uint32_t> out;if(!f.readable)return out;
-    bool active=f.active>0;
-    if(primed_){
-#ifndef MUTANT_BT_LOST_ECHO
-        if(active_&&!active&&f.cleared<=cleared_)lostAt_=nowMs?nowMs:1;
-#endif
-#ifndef MUTANT_BT_CLEARED_ANY
-        if(f.cleared>cleared_)out.push_back(AreaCleared);
-#else
-        if(f.cleared!=cleared_)out.push_back(AreaCleared);
-#endif
-        if(active&&!active_){out.push_back(FightOn);looks_=0;}
-        else if(active&&++looks_>=RepeatLooks){out.push_back(FightOn);looks_=0;}
-    }
-    primed_=true;cleared_=f.cleared;active_=active;
-    return out;
-}
-bool FightSync::wanted(const Fights& f,uint32_t what,double distance){
-    if(!f.readable)return false;
-#ifndef MUTANT_BT_FAR
-    if(what==FightOn)return f.active==0&&distance<=FightRange;
-#else
-    (void)distance;if(what==FightOn)return f.active==0;
-#endif
-#ifndef MUTANT_BT_END_IDLE
-    if(what==AreaCleared)return f.active>0;
-#else
-    if(what==AreaCleared)return true;
-#endif
-    return false;
-}
 uint64_t catcherKey(const std::array<uint8_t,16>& territory,uint8_t type,uint8_t nth){
     uint64_t h=0xcbf29ce484222325ULL;
     for(uint8_t b:territory){h^=b;h*=0x100000001b3ULL;}

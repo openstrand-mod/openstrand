@@ -11,10 +11,9 @@ others](../server-api.md#cargo-vehicles-hand-overs-and-deliveries). Configuratio
 Configuration: `others_vehicles` (on in the launcher's group play).
 
 Every presence sample through the relay carries the vehicle its player sits on (kind, offset, angles, variant, paint).
-For each other player drawn here who rides, this world shows a truck or bike of that kind under him, made and moved as
-the partner's is in two-player play (`ride.h`): one per player, each with a pool of its own, at most 16 at once; it
+For each other player drawn here who rides, this world shows a truck or bike of that kind under him, made and moved (`ride.h`): one per player, each with a pool of its own, at most 16 at once; it
 stays parked where he got off and goes with him when he leaves. **Riding along:** next to another player's truck or
-bike while he drives, J (`passenger_key`) holds this porter on it, as on the partner's truck; the nearest one being
+bike while he drives, J (`passenger_key`) holds this porter on it; the nearest one being
 driven within 4.5 m; he is let go when the driver gets out or leaves. Log lines `VEHICLES`, `PASSENGER`.
 **Height:** the vehicle is chosen across the ground, and the game's hold does not bring a porter down from a roof
 (live: held 9.5 m above a carrier's seat). Within 1.5 m of the seat's height he is held as before; up to 20 m above or
@@ -24,15 +23,13 @@ refused (`PASSENGER key: not now (... m above the seat ...)`). **Set down:** a r
 the driver getting out or the vehicle going is put beside the vehicle's place, or its last known place when the event
 or the fleet took it in the same tick, at the vehicle's height plus 1 m with the ground placement, never at the height
 he hung (`PASSENGER set down beside the vehicle`). Tests: `passenger_test.cpp` (mutants HIGH, CLIMB, DROP, FORGET).
-The partner's truck and bike in two-player play keep their own rules (their reach is measured in 3D).
 Whether he is above or below is measured from the vehicle's own height (its wheels' ground), not the seat's.
 **Set down on the ground:** each place is tried with the game's ground placement (2 m up and down) and read back: one
 left at the asked height found no ground. Beside the vehicle on his side, then the other side, behind and in front;
 the first that stands within 2.5 m below to 2 m above the vehicle's height is kept, else he is put beside it at the
-vehicle's own height exactly (`PASSENGER set down beside the vehicle (place N of 4) ... on the ground`). The partner's
-truck and bike in two-player play are set down the same way now (before, at the height he hung).
+vehicle's own height exactly (`PASSENGER set down beside the vehicle (place N of 4) ... on the ground`).
 **Solid:** none of these vehicles has collision of its own, so a porter on foot found inside the box of any of them,
-driven or parked, is put just outside its nearest side, as by the partner's truck (`PASSENGER kept out of another
+driven or parked, is put just outside its nearest side (`PASSENGER kept out of another
 player's vehicle`). **Driving into one** (`vehicle_push`, off by default, not run live): this porter's own vehicle is
 moved out of the box it overlaps most deeply, across the ground, with the game's entity placement
 (`Entity_ExportedPlaceOnWorldTransform`, no ground placement; its velocity is left to the game, so it may stop at
@@ -87,7 +84,7 @@ the game that anyone may drive away, and whoever gets in first has it (`parked.h
   by its id: still on the server, it is followed again; no longer there and never driven by this porter, it is released;
   driven by him, it stays his.
 
-Requires `online_server`, `strand_token`, `game_thread` and `puppet_probe`, and no `peer`. The launcher writes
+Requires `online_server`, `strand_token`, `game_thread` and `puppet_probe`. The launcher writes
 it when it is chosen on Group settings (with the notice token). Log lines `PARKED on`, `PARKED this porter left his vehicle: told to the server`, `PARKED left
 vehicle E is ID on the server`, `PARKED asked the game for another player's truck ID at X,Y,Z`, `PARKED this porter took
 the vehicle ID`, `PARKED this porter drives his vehicle ID again`, `PARKED removed the copy of ID: …`, `PARKED given up:
@@ -103,8 +100,7 @@ prompt, its battery, and whether a load keeps the copy's id.
 
 Configuration: `others_carts` (on in the launcher's group play).
 
-The carts a player tows (at most two) go in his animation samples to the others, as to the partner in two-player
-play, and each other player's are made here at his body and moved with him (`carts.h`: one display per player). A
+The carts a player tows (at most two) go in his animation samples to the others, and each other player's are made here at his body and moved with him (`carts.h`: one display per player). A
 copy this porter attaches is taken back and made again at its owner. **Riding on one:** J next to another player's
 cart while he pulls it holds this porter standing on it (a place seat 0.85 m up, `passenger.h` CartKind), and
 carries him. Lab: `cartlink 0|1|2|3` (the game's link routine 0x265a260 on the nearest cart: let go, to this porter,

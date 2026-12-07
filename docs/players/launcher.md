@@ -10,7 +10,7 @@ For saves and test saves, see [test-saves.md](test-saves.md). For proximity voic
 - [Joining a public server](#joining-a-public-server)
 - [Managing your strand and who you see](#managing-your-strand-and-who-you-see)
 - [Hosting a group server](#hosting-a-group-server)
-- [Two-player lobby and solo play](#two-player-lobby-and-solo-play)
+- [Solo play](#solo-play)
 - [Playthroughs](#playthroughs)
 - [Challenges and collections](#challenges-and-collections)
 - [Jobs](#jobs)
@@ -18,7 +18,7 @@ For saves and test saves, see [test-saves.md](test-saves.md). For proximity voic
 - [Group settings](#group-settings)
 - [What an option does](#what-an-option-does)
 - [Installing, updating and removing the mod](#installing-updating-and-removing-the-mod)
-- [Bug reports, firewall and other programs](#bug-reports-firewall-and-other-programs)
+- [Bug reports and other programs](#bug-reports-and-other-programs)
 
 ## First launch and keyboard controls
 
@@ -28,8 +28,7 @@ For saves and test saves, see [test-saves.md](test-saves.md). For proximity voic
    folders may have any name, including letters outside English (a Windows user name like `José` or `Müller`, a
    library in `D:\Spiele\Ä`).
 
-Keyboard shortcuts in the launcher: **Enter** confirms the focused button, **Esc** returns to **Play** (asking before
-leaving a lobby), and **F1** opens the quick guide.
+Keyboard shortcuts in the launcher: **Enter** confirms the focused button, **Esc** returns to **Play**, and **F1** opens the quick guide.
 
 ## Using a controller
 
@@ -42,7 +41,7 @@ reads the pad only while its own window is in front.
 | **A** | Presses the focused button or box; opens a drop-down; opens the on-screen keyboard on a text field |
 | **B** | Back to **Play**; closes a popup or message box; **Play** itself is left alone |
 | **LB**, **RB** | Previous and next page |
-| **Start** | Goes to **Play**; on **Play**, presses the main button (Open lobby, Host, Join or Play solo) |
+| **Start** | Goes to **Play**; on **Play**, presses the main button (Host, Join or Play solo) |
 
 On **Public servers** every control works with the pad: the address (on-screen keyboard), **Refresh**, the region
 drop-down, the quick join button, the list (Up and Down move through the rows, **A** joins the selected server) and
@@ -143,7 +142,7 @@ Structures brought in across an OpenStrand link from another server are not list
 
 1. In **Settings**, **Show advanced settings**, choose **Rules of a new group world**: **Friends** (everything shared), **Solo archive** (one
    player) or **Public** (members' builds only, owner review, 200-object limit per player, withdrawn objects stay as
-   remnants, player keys). **Host a game** runs a group server unless you choose **Two players, direct connection (legacy)**.
+   remnants, player keys).
 2. In **Play**, choose **Host a game** and answer one question:
    - **Shared story** (the default in a new launcher): everyone plays the same story. Your newest save is kept on the server, and a friend who joins
      starts from it the first time and then continues their own.
@@ -172,22 +171,14 @@ server's owner key):
 - **Rules:** select a rule, enter a new value and choose **Set selected rule**, or pick a preset and choose **Use this
   preset**. Changes apply to new uploads. Choose **Refresh** to update the window.
 
-## Two-player lobby and solo play
+## Solo play
 
-Two-player lobbies connect two PCs directly (legacy mode) and share your IP address with the other player; use a group
-server when playing with people you do not know. To use one, choose **Two players, direct connection (legacy)** under
-**Host a game**, in the area titled **Legacy: two-player lobby**. **Host a game** runs a group server for
-everyone otherwise, also on a launcher that opened the lobby before; **Play** says so once.
+**Play solo** starts the game with isolated co-op saves and nobody else. Ordinary Steam launches outside the
+launcher keep OpenStrand off and use your ordinary saves.
 
-- **Host a game** → **Open lobby:** copy the `DS-...` invite, wait for your partner to join and click **Ready**, then
-  click **Start game**.
-- **Join a friend:** pick a discovered LAN or Tailscale host or paste a `DS-...` invite, link, IPv4 address or
-  hostname, then click **Ready**.
-  - **Start from the host's save** (on by default): downloads the host's newest co-op checkpoint, backs up your prior
-    co-op saves to `backups\before-join-<time>`, and re-signs the host's checkpoint for your Steam account. Untick to
-    keep your own co-op save.
-- **Play solo:** starts the game with isolated co-op saves and nobody else. Ordinary Steam launches outside the
-  launcher keep OpenStrand off and use your ordinary saves.
+The two-player lobby (a direct connection between two PCs, with `DS-` invites and discovery on your network or
+Tailscale) was retired on 2026-12-07. To play with a friend, use a group server: **Host a game** or **Join a friend**
+with a `DSG-...` invite. Pasting an old `DS-` invite, an address or empty text gives "paste a group invite (DSG-)".
 
 ## Playthroughs
 
@@ -233,17 +224,13 @@ See [Jobs](jobs.md#launcher-jobs-tab) for the queue and server policy rules.
 
 ## Settings
 
-Settings save immediately when changed. Tick **Show advanced settings** for the ones few players need (ports, the
-legacy two-player lobby, jobs, the rules of a new world, invite links).
+Settings save immediately when changed. Tick **Show advanced settings** for the ones few players need (ports, jobs, the rules of a new world, invite links).
 
 Every option carries a tag, in its caption and in its help line: **New — please test** (a story co-op feature that is built and not yet tried live
-with players), **Legacy** (the two-player lobby: kept working, not developed), **In development — not ready for testing**
+with players), **In development — not ready for testing**
 (Strandbox, jobs, challenges, public servers, voice, fights and similar), **Unfinished** (a part is missing; the tag says what),
 and no tag for a finished feature.
 
-- **Legacy: two-player lobby:** **Find games on my network**, **Find friends on Tailscale**, **Invite only** and **Shared world**
-  only matter for the older two-player lobby, which **Host a game** opens when you pick **Two players, direct connection
-  (legacy)** on **Play** (`legacy_lobby`). Group play on a server is the way to play.
 - **Rules of a new group world:** the preset for a new world a group server starts.
 - **Build other players' structures when they arrive (group servers):** on by default (`build_received`). Bridges and
   rain shelters the server hands your game are built at once; otherwise the game holds another player's bridge back
@@ -254,7 +241,6 @@ and no tag for a finished feature.
 - **Publish jobs from Strandbox on group servers (opt-in):** off by default (`publish_jobs`). Takes a job token from
   the group server before the game starts, so your game can publish jobs, open them by id and report runs
   ([Strandbox](strandbox.md#requirements)). A server that refuses or does not support it stops the start.
-- **Shared world:** off by default; starts an OpenStrand server for a legacy two-player lobby.
 - **Voice chat:** see [voice.md](voice.md).
 - **Register invite links (`openstrand://`):** registers the protocol handler for the current Windows user
   only (`openstrand.exe --register-protocol`).
@@ -353,14 +339,11 @@ updates**; the daily check can be switched off there): [Update and repair](insta
 To remove OpenStrand from the game folder while keeping your co-op saves and settings, open **About** and choose
 **Remove OpenStrand from the game**, or run `OpenStrand-Setup.exe` and choose **Uninstall**.
 
-## Bug reports, firewall and other programs
+## Bug reports and other programs
 
 - **Send diagnostics:** press **F2** in the game when an issue occurs, then open **About** → **Send diagnostics** (or
   run `openstrand.exe --diagnostics-zip`). This saves a redacted diagnostics zip on your Desktop and highlights
   it in Explorer. Nothing is uploaded automatically; inspect it before sharing.
-- **Windows Firewall status:** the launcher reads your `ds.exe` firewall rules automatically (without administrator
-  rights) and reports in the lobby and diagnostics whether two-player UDP traffic is allowed, blocked or has no rule
-  yet (`openstrand.exe --firewall-status`).
 - **Allowing a required third-party DLL (`extra-modules.txt`):** OpenStrand blocks unknown DLL load requests cleanly
   and logs the exact path in a `MODULE_REFUSE` line of the proxy audit log. If you need an input method, screen reader
   or overlay to load into the game, create `extra-modules.txt` in `%LOCALAPPDATA%\OpenStrand\` with one full

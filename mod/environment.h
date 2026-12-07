@@ -1,6 +1,5 @@
 #pragma once
 #include "discovery.h"
-#include "../core/core.h"
 #include <functional>
 #include <optional>
 #include <string>
@@ -31,27 +30,7 @@ class Reader {
 public:
     explicit Reader(const discovery::Sampler& s,Sites sites={}):memory_(s),sites_(sites) {}
     Observation read(const std::array<double,3>& gamePosition) const;
-    bool setterVerified() const;
-    uint64_t setterAddress() const {return memory_.base+sites_.setTime.rva;}
 };
-struct Input {
-    bool enabled=false,guest=false,gameThread=false,networkEnforced=false,gameplay=false,connected=false;
-    uint64_t nowMs=0;
-    std::optional<ds::Environment> host; // Core has authenticated host/session/nonce/sequence/time and bounds.
-    std::array<double,3> gamePosition{};
-};
-// The callback is injected for host tests. Production supplies only the reviewed native export.
-// No direct data writes and no weather setter: regional forecast ownership is still unknown.
-class Sync {
-    Reader reader_;std::function<void(float,float)> setter_;
-    bool applied_=false;uint64_t last_=0;
-public:
-    static constexpr uint64_t PeriodMs=30000;
-    Sync(const discovery::Sampler& s,std::function<void(float,float)> setter,Sites sites={}):reader_(s,sites),setter_(std::move(setter)) {}
-    std::string tick(const Input&); // Empty if gated/not due; one ENVIRONMENT applied/refused row otherwise.
-};
-// Strict stand-in fixture parser: finite decimal hours [0,24), including no trailing text.
-uint32_t fixedTime(const std::string&);
 bool readCommand(const std::string& content,const std::string& runStamp);
 std::string row(const Observation&);
 }

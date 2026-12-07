@@ -32,7 +32,7 @@ OpenStrand has two parts, and features that serve both:
 Features are shown in four groups, one table each: **New — please test** (the story co-op features this release asks
 testers to try, most important first), **Working**, **In development — not ready for testing** (built or planned, kept,
 outside the testing focus: Strandbox, jobs, challenges and routes, hostile mode, convoys, boss replays, public servers
-and the directory, voice) and **Legacy (kept, not developed)** (the two-player direct lobby and what only it uses). The
+and the directory, voice) and **Legacy (kept, not developed)** (only the record of the two-player lobby, retired on 2026-12-07). The
 Part column says where a feature belongs: Story (shared or side by side), Post-story, Both or Foundation.
 
 **Verified live** gives the date of the latest check in the real game. "Partly" means part of the feature passed.
@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 22 | 36 | 0 | 58 |
+| [New — please test](#new--please-test) | 0 | 22 | 35 | 0 | 57 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 29 | 27 | 19 | 75 |
-| [Legacy (kept, not developed)](#legacy-kept-not-developed) | 22 | 3 | 0 | 0 | 25 |
-| All | 64 | 62 | 63 | 19 | 208 |
+| [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
+| All | 43 | 59 | 62 | 19 | 183 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -122,7 +122,6 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="server-rules"></a>Server rules: presets, limits, review, withdrawal, removing a player's builds | Foundation | Experimental | 2026-11-17 | [record](docs/VERIFICATION.md#server-policy) |
 | <a id="crash-recorder"></a>Crash and hang recorder | <a id="foundation-tools"></a>Foundation | Experimental | 2026-11-08 | [record](docs/VERIFICATION.md#crash-and-hang-recorder) |
 | <a id="help-page-group-keys"></a>The F1 page explains the new group-play keys | Foundation | In development | — | [record](docs/VERIFICATION.md#finding-the-group-play-features) |
-| <a id="undressable-body"></a>A body that cannot be dressed falls back to the resident double | <a id="foundation-engineering"></a>Foundation | In development | — | [record](docs/VERIFICATION.md#a-partner-body-that-cannot-be-dressed) |
 
 ## Working
 
@@ -163,7 +162,7 @@ Verified in the real game and part of the normal setup, or verified and needing 
 | <a id="graphics-settings"></a>Graphics settings kept between launches | Foundation | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#graphics-settings-kept) |
 | <a id="overlays"></a>Overlays and capture tools (such as Discord's) no longer end the game | Foundation | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#discords-overlay-and-clips) |
 | <a id="extra-modules"></a>A refused module no longer ends the game; `extra-modules.txt` | Foundation | Supported | 2026-11-15 | [record](docs/VERIFICATION.md#a-refused-module-no-longer-ends-the-game-and-a) |
-| <a id="player-proxy"></a>Player proxy `avrt.dll`: adds a file, replaces none | Foundation | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#release-proxy-name-avrtdll) |
+| <a id="player-proxy"></a>Player proxy `avrt.dll`: adds a file, replaces none | <a id="foundation-engineering"></a>Foundation | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#release-proxy-name-avrtdll) |
 | <a id="network-policy"></a>Network policy: no contact with the publisher's online service | Foundation | Supported | Yes (undated) | [record](docs/VERIFICATION.md#modded-copies-stay-off-the-publishers-service) |
 | <a id="coop-saves"></a>Co-op saves kept apart from ordinary saves | Foundation | Supported | Yes (undated) | [record](docs/VERIFICATION.md#disposable-test-copies-with-their-own-saves) |
 | <a id="pose-exchange"></a>Reading the local player's pose; exchanging poses | Foundation | Supported | Yes (undated) | [record](docs/VERIFICATION.md#exchange-poses-between-two-copies) |
@@ -269,35 +268,18 @@ The two-player direct lobby and what only it uses. Kept working; no new work.
 
 | Feature | Part | Status | Verified live | Record |
 |---|---|---|---|---|
-| <a id="two-player-lobby"></a>Two-player lobby, invite and Steam launch, also across two PCs | <a id="story-session"></a>Story (shared) | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
-| <a id="notices"></a>Session notices in the game's info log (`notices`) | Story (shared) | Supported | 2026-11-10 | [record](docs/VERIFICATION.md#session-notices-in-the-games-info-log) |
-| <a id="slow-link"></a>A slow or lossy link | Story (shared) | Supported | 2026-11-12 | [record](docs/VERIFICATION.md#a-slow-or-lossy-link) |
-| <a id="title-screen-reload"></a>Return to the title screen and load again while connected | Story (shared) | Supported | 2026-11-10 | [record](docs/VERIFICATION.md#return-to-the-title-screen-and-load-again-while) |
-| <a id="host-save-handoff"></a>The guest starts from the host's save (launcher) | Story (shared) | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#the-guest-starts-from-the-hosts-save) |
-| <a id="partner-own-body"></a>The partner's own body, shown without commands | <a id="story-meeting"></a>Story (shared) | Supported | 2026-11-08 | [record](docs/VERIFICATION.md#the-partners-own-body) |
-| <a id="partner-gear"></a>The partner's gear (`partner_gear`) | Story (shared) | Supported | 2026-11-08 | [record](docs/VERIFICATION.md#the-partners-gear) |
-| <a id="carry-visual"></a>The partner's carried cargo on back, hips and arms (`carry_visual`) | Story (shared) | Supported | 2026-11-13 | [record](docs/VERIFICATION.md#the-partners-cargo-sits-where-the-game-packed) |
-| <a id="partner-tag"></a>The partner's name (`partner_tag`) | Story (shared) | Supported | 2026-11-09 | [record](docs/VERIFICATION.md#the-partners-name) |
-| <a id="partner-vehicle"></a>The partner's vehicle, wheels and steering (`partner_vehicle`) | Story (shared) | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#the-partners-vehicle-turns-its-wheels) |
-| <a id="partner-ride-along"></a>Riding along on the partner's bike or truck, J | Story (shared) | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#riding-along-on-the-partners-bike) |
-| <a id="partner-truck-keep-out"></a>The partner's truck keeps this porter out | Story (shared) | Supported | 2026-11-13 | [record](docs/VERIFICATION.md#the-partners-truck-keeps-this-porter-out) |
-| <a id="partner-cart"></a>The partner's floating carriers (`partner_cart`) | Story (shared) | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#the-partners-floating-carriers) |
-| <a id="partner-down-caught"></a>The partner down, caught or calling out | Story (shared) | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#the-partner-is-down-or-caught-by-bts) |
-| <a id="partner-shout-scan-vitals"></a>Shout, scan and vitals (`partner_shout`, `partner_scan`, `partner_vitals`) | Story (shared) | Experimental | Partly, 2026-11-15 | [record](docs/VERIFICATION.md#shout-scan-and-vitals-for-the-partner) |
-| <a id="partner-likes"></a>Likes for the partner, L (`partner_likes`) | Story (shared) | Experimental | 2026-11-09 | [record](docs/VERIFICATION.md#likes-for-the-partner) |
-| <a id="partner-marker"></a>The partner on the map, and pings (`partner_marker`) | Story (shared) | Supported | 2026-11-08 | [record](docs/VERIFICATION.md#the-partner-on-the-map-and-pings) |
-| <a id="shared-structures"></a>Shared structures: built, dismantled, upgraded, saved ones on joining (`share_saved_structures`) | <a id="story-world"></a>Story (shared) | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#structure-upgrades-are-shared-in-both-directions) |
-| <a id="share-roads"></a>Roads: paver deliveries and built roads (`share_roads`) | Story (shared) | Supported | 2026-11-13 | [record](docs/VERIFICATION.md#roads-paver-deliveries-and-built-roads-are) |
-| <a id="share-environment"></a>Shared rain and timefall; BT areas follow it (`share_environment`) | <a id="story-enemies"></a>Story (shared) | Supported | 2026-11-12 | [record](docs/VERIFICATION.md#shared-rain-and-timefall) |
-| <a id="share-enemies-mules"></a>MULEs down and camps alarmed (`share_enemies`) | Story (shared) | Supported | 2026-11-12 | [record](docs/VERIFICATION.md#a-mule-one-player-puts-down-is-down-for-the) |
-| <a id="share-enemies-bts"></a>BT kills, the catcher fight and cleared areas (`share_enemies`) | Story (shared) | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#bts-kills-the-boss-fight-and-the-cleared-area) |
-| <a id="share-enemies-voidouts"></a>Voidout craters (`share_enemies`) | Story (shared) | Supported | 2026-11-13 | [record](docs/VERIFICATION.md#voidout-craters-are-shared) |
-| <a id="share-orders"></a>Standard orders shared (`share_orders`) | Story (shared) | Supported | 2026-11-12 | [record](docs/VERIFICATION.md#a-standard-order-one-player-takes-on-is-the) |
-| <a id="share-order-units"></a>Split deliveries (`share_order_units`) | Story (shared) | Experimental | 2026-11-12 | [record](docs/VERIFICATION.md#a-split-delivery) |
+| <a id="two-player-lobby"></a>Two-player lobby (retired 2026-12-07; the record is kept as history) | <a id="story-session"></a>Story (shared) | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
+
+## Retired on 2026-12-07
+
+The two-player direct link and lobby (the partner link, its `partner_*` and `share_*` features, session notices and the
+launcher's lobby) were retired. Group play on a server is the way to play. Their configuration keys are accepted and
+ignored ([configuration.md](docs/reference/configuration.md#retired-keys)); their records stay in
+[VERIFICATION.md](docs/VERIFICATION.md) as history.
 
 ## Removed in 0.3.5
 
-Group play on a server is the way to play; the two-player direct lobby stays as legacy. Removed, with their configuration
+Removed, with their configuration
 keys (an older config that still has one loads; the key is ignored): crate sharing (`group_cargo`) and the pre-ledger story
 cargo transport (`story_take_cases`, `story_last_case`, `story_delivered_cargo`), story catch-up in a session
 (`story_resync`, `story_key`, `share_story_orders`), shared order loads and rewards between two copies, MULE position sync

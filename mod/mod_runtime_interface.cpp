@@ -696,7 +696,7 @@ namespace mod_runtime {
             else if(verb=="at"){helpPage->close();helpPage->place=p;std::ostringstream o;o<<"HELP at "<<p.pivot<<" "<<p.x<<" "<<p.y<<"\n";note(o.str().c_str());}
             else if(verb=="show"||verb=="hide")helpHeld=verb=="show";
         }
-        mod::help::Facts f;f.ping=pingKey?pingKey:(config.groupPings&&crowd?mod::grouppings::PingKey:0);f.pingAim=!pingKey&&config.groupPings&&crowd;f.like=partnerMode()||(config.groupPings&&crowd);f.likeNear=!partnerMode()&&config.groupPings&&crowd;f.gestures=config.gestures;f.rescue=(config.groupRescue||config.groupPullFree)&&crowd&&keyFree(mod::rescue::Key)?mod::rescue::Key:0;f.pullFree=config.groupPullFree;f.ride=ride?config.passengerKey:0;f.route=config.routeRecordKey;
+        mod::help::Facts f;f.ping=config.groupPings&&crowd?mod::grouppings::PingKey:0;f.pingAim=config.groupPings&&crowd;f.like=config.groupPings&&crowd;f.gestures=config.gestures;f.rescue=(config.groupRescue||config.groupPullFree)&&crowd&&keyFree(mod::rescue::Key)?mod::rescue::Key:0;f.pullFree=config.groupPullFree;f.route=config.routeRecordKey;
         f.handover=config.groupHandover&&crowd&&keyFree(config.handoverKey)?config.handoverKey:0;
         f.carry=config.groupCarry&&crowd&&keyFree(mod::carryplayer::Key)?mod::carryplayer::Key:0;
         f.load=config.groupLoad&&config.groupHandover&&crowd&&keyFree(config.handoverKey)?config.handoverKey:0;
@@ -707,7 +707,7 @@ namespace mod_runtime {
         helpPage->tick(helpHeld||modKey(mod::help::Key),cache.available&&!cache.gated&&gameEvent&&!gameEvent(),f,now);
     }
     void Runtime::tickNotices(uint64_t now) {
-        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!jobTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether&&!config.groupCarry&&!config.groupBosses&&!config.groupPullFree&&!config.spectate&&storyLines.empty()&&(!notices||!notices->pending()))return;
+        if(!noticeTest&&!config.strandNotices&&!routeTold&&!jobTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether&&!config.groupCarry&&!config.groupBosses&&!config.groupPullFree&&!config.spectate&&storyLines.empty()&&(!notices||!notices->pending()))return;
 #ifndef MOD_FAKE_NETWORK
         if(!noticeApi&&!noticeTried){
             auto* sp=&*sampler;if(!noticeJob.ready([sp]{return mod::notice::nativeApi(*sp);}))return;   // checked beside the game
@@ -720,13 +720,13 @@ namespace mod_runtime {
 #endif
         if(!noticeApi)return;
         if(noticeTest){noticeTest=false;note(noticeApi->show(u"OpenStrand: test notice.",mod::notice::PlainIcon)?"NOTICE test shown\n":"NOTICE test refused: no info log now\n");}
-#ifndef MOD_MUTANT_STRAND_PARTNER
-        if(!config.notices&&!config.strandNotices&&!routeTold&&!jobTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether&&!config.groupCarry&&!config.groupBosses&&!config.groupPullFree&&!config.spectate&&storyLines.empty()&&(!notices||!notices->pending()))return;
+#ifndef MOD_MUTANT_STRAND_GATE
+        if(!config.strandNotices&&!routeTold&&!jobTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether&&!config.groupCarry&&!config.groupBosses&&!config.groupPullFree&&!config.spectate&&storyLines.empty()&&(!notices||!notices->pending()))return;
 #else
-        if(!config.notices&&!config.testMode.on)return;   // the mutant: strand lines only beside the partner's notices
+        if(!config.testMode.on)return;   // the mutant: strand lines only in test mode
 #endif
         if(!notices){notices=std::make_unique<mod::notice::Notifier>(*noticeApi,[this](const std::string& row){note(row.c_str());});
-            if(config.group||!config.notices)notices->partnerless();}   // nobody is expected: no "No partner yet"
+            notices->partnerless();}   // nobody is expected: no "No partner yet"
         {for(auto& line:routeLines)notices->route(line,now);routeLines.clear();}   // the route challenge's lines (tickRoute)
         {for(auto& line:jobLines)notices->route(line,now);jobLines.clear();}   // the job's lines (tickJobs)
         {for(auto& line:replayLines)notices->route(line,now);replayLines.clear();}   // boss replays together (replayStep), finished lines
@@ -763,15 +763,7 @@ namespace mod_runtime {
 #endif
         if(lostReader){for(auto& row:lostReader->logs())note(row.c_str());for(auto& line:lostReader->lines())notices->strand(line,now);}   // lost cargo delivered (lostStart)
         const bool noticeWorld=poseAvailable&&!inEvent&&!worldGoing().second;
-        if(!config.notices){notices->tick(now,noticeWorld,false,{});return;}
-        bool connected=core&&core->connected();
-        // Away: he reports an event or private room, or no pose of his has arrived (his game is at the title screen or
-        // loading: without this a join was told at once, then "away" and "back" while he loaded).
-        notices->call(now,connected,connected&&(cache.remote.state.flags&ds::Call));
-        notices->link(now,connected,connected?core->presentationDelayMs():0);
-        notices->status(now,connected,connected&&(cache.remote.state.flags&ds::Down),connected&&(cache.remote.state.flags&ds::Caught));
-        notices->tick(now,noticeWorld,connected,partnerName,connected&&((cache.remote.state.flags&ds::PrivateRoom)||!cache.remote.visible));
-        notices->progress(now,connected,connected&&core->progressStatus()==ds::ProgressStatus::Mismatch);
+        notices->tick(now,noticeWorld,false,{});
     }
     std::string Runtime::keyName(unsigned vk){
         if((vk>='A'&&vk<='Z')||(vk>='0'&&vk<='9'))return std::string(1,char(vk));
@@ -1065,7 +1057,7 @@ namespace mod_runtime {
         if(!debugPanel){
             mod::debugmenu::Facts f;
             if(config.testMode.on){f.stamina=&testStamina;f.blood=&testBlood;f.battery=&testBattery;f.materialsKey=config.testMode.materialsKey;}
-            f.handoverKey=config.groupHandover?config.handoverKey:0x48;f.passengerKey=config.partnerVehicle||config.othersVehicles?config.passengerKey:0;
+            f.handoverKey=config.groupHandover?config.handoverKey:0x48;f.passengerKey=config.othersVehicles?config.passengerKey:0;
             f.routeKey=config.routeRecordKey;f.materials=mod::testmode::knownHashes();
             f.strandbox=editor!=nullptr;f.jobBoard=jobBoard!=nullptr;
             mod::debugmenu::Hooks h;h.stamp=mod::runStamp();

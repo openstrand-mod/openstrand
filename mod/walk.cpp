@@ -1,33 +1,9 @@
-#include "partner.h"
-#include "identity.h"
+#include "walk.h"
 #include <algorithm>
 #include <cstdlib>
 #include <sstream>
 #include <stdexcept>
-namespace mod::partner {
-uint32_t progressValue(const std::string& value) {
-    if(value=="unknown")return ds::UnknownProgress;
-    if(value.empty()||value.size()>10||value.find_first_not_of("0123456789")!=std::string::npos)throw std::invalid_argument("progress requires a decimal u32 or unknown");
-    auto n=std::stoull(value);
-#ifndef MUTANT_PARTNER_PROGRESS_RANGE
-    if(n>=ds::UnknownProgress)throw std::invalid_argument("progress outside u32 range (use unknown)");
-#endif
-    return uint32_t(n);
-}
-std::optional<ds::State> offsetTarget(const std::optional<ds::State>& porter,const std::array<double,3>& offset) {
-    #ifndef MUTANT_PARTNER_OFFSET_RANGE
-    for(double x:offset)if(!std::isfinite(x)||std::abs(x)>10000)throw std::invalid_argument("follow offset must be finite, within 10 km per axis");
-#endif
-    if(!porter)return {};
-    auto target=*porter;
-#ifndef MUTANT_PARTNER_OFFSET
-    for(unsigned i=0;i<3;++i)target.position[i]+=offset[i];
-#else
-    (void)offset;
-#endif
-    return target;
-}
-
+namespace mod::walk {
 namespace {
 // Position just after `"key"` and its colon (whitespace allowed around the colon), or npos.
 size_t value(const std::string& line,const char* key,size_t from=0){
@@ -92,14 +68,14 @@ long AnimationCursor::due(const std::vector<std::pair<double,ds::Animation>>& sa
     double turn=std::floor(ms/span),t=ms-turn*span;
     if(turn!=loop){loop=turn;at=-1;}
     long i=at;while(i+1<long(samples.size())&&samples[size_t(i+1)].first<=t)++i;
-#ifndef MUTANT_PARTNER_CURSOR_ONCE
+#ifndef MUTANT_WALK_CURSOR_ONCE
     return i>at?i:-1;
 #else
     return i;
 #endif
 }
 ds::Animation controlsOnly(const ds::Animation& a){
-#ifndef MUTANT_PARTNER_CONTROLS_ONLY
+#ifndef MUTANT_WALK_CONTROLS_ONLY
     ds::Animation x;x.held=a.held;x.rose=a.rose;x.floats=a.floats;return x;
 #else
     return a;
@@ -108,7 +84,7 @@ ds::Animation controlsOnly(const ds::Animation& a){
 ds::State CircleWalker::step(double speed,double dt){
     if(!(radius_>0)||!(speed>0)||!std::isfinite(speed))speed=0;
     if(!(dt>0)||!std::isfinite(dt))dt=0;
-#ifndef MUTANT_PARTNER_CIRCLE_SPEED
+#ifndef MUTANT_WALK_CIRCLE_SPEED
     double v=speed;
 #else
     double v=speed>0?Walk:0;
@@ -119,47 +95,5 @@ ds::State CircleWalker::step(double speed,double dt){
     if(v>0){s.velocity={v*cs,0,-v*sn};yaw_=std::atan2(cs,-sn);if(v>Run+.1)s.flags|=ds::Sprint;}
     s.yaw=yaw_;
     return s;
-}
-namespace {
-void rechecksum(uint8_t* b){
-    uint32_t h=2166136261u;for(size_t i=0;i<ds::WireSize;++i){h^=i>=120&&i<124?0:b[i];h*=16777619u;}
-    for(unsigned i=0;i<4;++i)b[120+i]=uint8_t(h>>(8*i));
-}
-bool checksumOK(const uint8_t* b){
-    ds::Bytes c;std::copy(b,b+ds::WireSize,c.begin());rechecksum(c.data());return std::equal(c.begin()+120,c.begin()+124,b+120);
-}
-}
-void toWireLong(std::vector<uint8_t>& b){
-    if(b.size()<ds::WireSize)return;
-    std::copy(mod::WireBuild.begin(),mod::WireBuild.end(),b.begin()+16);
-    uint32_t h=2166136261u;for(size_t i=0;i<b.size();++i){h^=i>=120&&i<124?0:b[i];h*=16777619u;}
-    for(unsigned i=0;i<4;++i)b[120+i]=uint8_t(h>>(8*i));
-}
-bool fromWireLong(std::vector<uint8_t>& b){
-    if(b.size()<=ds::WireSize||b.size()>ds::AnimationWireMax)return false;
-#ifndef MUTANT_PARTNER_WIRE_LONG_ANY
-    if(!std::equal(mod::WireBuild.begin(),mod::WireBuild.end(),b.begin()+16))return false;
-#endif
-    // Like the mod: only a checksum-valid frame is given the core's identity, so a damaged one still fails in the core.
-    auto sum=[&](uint8_t out[4]){uint32_t h=2166136261u;for(size_t i=0;i<b.size();++i){h^=i>=120&&i<124?0:b[i];h*=16777619u;}for(unsigned i=0;i<4;++i)out[i]=uint8_t(h>>(8*i));};
-    uint8_t have[4];sum(have);
-    if(std::equal(have,have+4,b.begin()+120)){std::copy(ds::ModBuild.begin(),ds::ModBuild.end(),b.begin()+16);sum(have);std::copy(have,have+4,b.begin()+120);}
-    return true;
-}
-void toWire(ds::Bytes& b){
-#ifndef MUTANT_PARTNER_WIRE
-    std::copy(mod::WireBuild.begin(),mod::WireBuild.end(),b.begin()+16);rechecksum(b.data());
-#else
-    (void)b;
-#endif
-}
-bool fromWire(uint8_t* b,size_t n){
-    if(n!=ds::WireSize)return false;
-#ifndef MUTANT_PARTNER_WIRE_ANY
-    if(!std::equal(mod::WireBuild.begin(),mod::WireBuild.end(),b+16))return false;
-#endif
-    // Like the mod: rewrite only checksum-valid frames, so a damaged frame still fails the core's checksum.
-    if(checksumOK(b)){std::copy(ds::ModBuild.begin(),ds::ModBuild.end(),b+16);rechecksum(b);}
-    return true;
 }
 }

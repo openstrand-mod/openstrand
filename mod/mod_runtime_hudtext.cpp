@@ -180,7 +180,7 @@ void Runtime::tickStatusScreen(uint64_t now,const mod::storypanel::Facts& f){
              v.online=v.configured&&crowd&&crowd->client().online();
              if(v.online&&crowd->client().rttMs()>=0)v.pingMs=int(std::lround(crowd->client().rttMs()));
              v.players=statusPlayers;v.near=statusNear;}
-            s.mode=!config.peer.empty()?"two-player lobby":config.onlineServer.empty()?"solo":config.shareStoryCases?"shared story":"side by side";
+            s.mode=config.onlineServer.empty()?"solo":config.shareStoryCases?"shared story":"side by side";
             statusPages=mod::modstatus::pages(health.entries(now),s);}}
     const auto next=mod::modstatus::step(statusScreen,{pressed,escape,mod::modstatus::allowedNow(f.inWorld,f.cutscene,f.loading,f.paused,f.photoMode)},statusPages.size());
     const bool changed=next.open!=statusScreen.open||next.page!=statusScreen.page||(next.open&&refreshed);

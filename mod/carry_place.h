@@ -34,12 +34,6 @@ std::array<float,9> unpackRotation(uint64_t);
 struct SlotCache {uint64_t carrier=0,array=0,at=0;std::vector<uint64_t> slots;};
 std::optional<std::vector<Placed>> readPlaced(const discovery::Sampler&,uint64_t porterEntity,uint64_t componentVtable,uint64_t manager,const Transform& anchor,bool hands=false,
                                               SlotCache* slots=nullptr,uint64_t now=0);
-// A case in a hand relative to the porter's root, as the animation sample carries it (millimetres, packed rotation;
-// tag = slot type | variant << 7), and back.
-// The cases on any carrier (a floating carrier's: every slot), relative to `anchor`, within `reach` m.
-std::optional<std::vector<Placed>> readCarrier(const discovery::Sampler&,uint64_t carrier,uint64_t manager,const Transform& anchor,double reach=4.0);
-ds::HeldCase toHeld(const Placed&);
-Placed fromHeld(const ds::HeldCase&);
 // Wire: one event per case (none carried: one event with total 0). item = the item id; ref = rotation (47 bits),
 // index (5), variant (1); position = the relative position in units of 0.1 mm... sent times 100 (the wire keeps
 // centimetres); yaw carries total (5 bits) and the list's generation (8) as a whole number of wire steps.

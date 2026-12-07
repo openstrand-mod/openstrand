@@ -1,4 +1,4 @@
-// A private server's address (online.h): only a numeric loopback or partner address is accepted, and the game is
+// A private server's address (online.h): only a numeric loopback or listed server address is accepted, and the game is
 // asked to sign in only while its login task is idle, a bounded number of times.
 #include "online.h"
 #include <cstdio>
@@ -6,20 +6,20 @@ using namespace mod::online;
 unsigned failures=0;
 #define CHECK(x) do{if(!(x)){std::fprintf(stderr,"online oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 int main(){
-    const uint32_t peer=0xc0a80114;   // 192.168.1.20
-    CHECK(mod::onlineAddress("http://127.0.0.1:8089/auth/ds",peer));
-    CHECK(mod::onlineAddress("http://192.168.1.20:8089/auth/ds",peer));
-    CHECK(!mod::onlineAddress("http://192.168.1.21:8089/auth/ds",peer));           // not the partner
+    const uint32_t server=0xc0a80114;   // 192.168.1.20, the listed server
+    CHECK(mod::onlineAddress("http://127.0.0.1:8089/auth/ds",server));
+    CHECK(mod::onlineAddress("http://192.168.1.20:8089/auth/ds",server));
+    CHECK(!mod::onlineAddress("http://192.168.1.21:8089/auth/ds",server));           // not the listed server
     CHECK(!mod::onlineAddress("http://8.8.8.8:80/auth",0x7f000001));
-    CHECK(!mod::onlineAddress("https://127.0.0.1:8089/auth/ds",peer));             // no TLS to a private server
-    CHECK(!mod::onlineAddress("http://prod-pc-15.wws-gs2.com:80/auth/ds",peer));   // names are refused
-    CHECK(!mod::onlineAddress("http://127.0.0.1/auth/ds",peer));                   // a port is required
-    CHECK(!mod::onlineAddress("http://127.0.0.1:0/auth",peer));
-    CHECK(!mod::onlineAddress("http://127.0.0.1:65536/auth",peer));
-    CHECK(!mod::onlineAddress("http://127.0.0.1:8089",peer));                      // a path is required
-    CHECK(!mod::onlineAddress("http://127.0.0.1:8089/a@8.8.8.8/x",peer));          // nothing that could redirect the host
-    CHECK(!mod::onlineAddress("http://127.0.0.1:8089/a?b=c",peer));
-    CHECK(!mod::onlineAddress("http://127.0.0.1:8089/"+std::string(mod::OnlineAddressMax,'a'),peer));
+    CHECK(!mod::onlineAddress("https://127.0.0.1:8089/auth/ds",server));             // no TLS to a private server
+    CHECK(!mod::onlineAddress("http://prod-pc-15.wws-gs2.com:80/auth/ds",server));   // names are refused
+    CHECK(!mod::onlineAddress("http://127.0.0.1/auth/ds",server));                   // a port is required
+    CHECK(!mod::onlineAddress("http://127.0.0.1:0/auth",server));
+    CHECK(!mod::onlineAddress("http://127.0.0.1:65536/auth",server));
+    CHECK(!mod::onlineAddress("http://127.0.0.1:8089",server));                      // a path is required
+    CHECK(!mod::onlineAddress("http://127.0.0.1:8089/a@8.8.8.8/x",server));          // nothing that could redirect the host
+    CHECK(!mod::onlineAddress("http://127.0.0.1:8089/a?b=c",server));
+    CHECK(!mod::onlineAddress("http://127.0.0.1:8089/"+std::string(mod::OnlineAddressMax,'a'),server));
     State none;Requester r;CHECK(!r.tick(1000,none));CHECK(r.asks()==0);
     State idle;idle.present=true;
     CHECK(r.tick(1000,idle));CHECK(!r.tick(1000+Requester::Every-1,idle));CHECK(r.tick(1000+Requester::Every,idle));

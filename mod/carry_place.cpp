@@ -92,7 +92,6 @@ bool collect(const discovery::Sampler& s,uint64_t carrier,const std::vector<uint
 }
 bool bodySlot(uint8_t t){return t>=1&&t<=5;}   // back, arms, hips
 bool handSlot(uint8_t t){return t==6||t==7;}
-bool anySlot(uint8_t){return true;}
 }
 std::optional<std::vector<Placed>> readPlaced(const discovery::Sampler& s,uint64_t entity,uint64_t vtable,uint64_t manager,const Transform& anchor,bool hands,SlotCache* cache,uint64_t now){
     using namespace mod::carry;
@@ -107,23 +106,6 @@ std::optional<std::vector<Placed>> readPlaced(const discovery::Sampler& s,uint64
     if(!collect(s,carrier,slots,manager,anchor,hands?handSlot:bodySlot,3.0,out,hands?&handSlots:nullptr))return std::nullopt;
     if(hands&&cache&&!cached)*cache={carrier,slotArray,now,handSlots};
     return out;
-}
-std::optional<std::vector<Placed>> readCarrier(const discovery::Sampler& s,uint64_t carrier,uint64_t manager,const Transform& anchor,double reach){
-    using namespace mod::carry;
-    int32_t slotCount=0;uint64_t slotArray=0;std::vector<uint64_t> slots;std::vector<Placed> out;
-    if(!carrier||!load(s,carrier+Slots,slotCount)||!load(s,carrier+SlotArray,slotArray)||!pointers(s,slotArray,slotCount,MaxSlots,slots))return std::nullopt;
-    if(!collect(s,carrier,slots,manager,anchor,anySlot,reach,out,nullptr))return std::nullopt;
-    return out;
-}
-ds::HeldCase toHeld(const Placed& p){
-    ds::HeldCase h;h.item=p.item;h.tag=uint8_t((p.slot&0x7f)|(p.variant?0x80:0));
-    for(int k=0;k<3;++k)h.position[k]=int16_t(std::clamp<long>(std::lround(p.rel.position[k]*1000),-ds::AnimationHandMaxMm,ds::AnimationHandMaxMm));
-    h.rotation=packRotation(p.rel.rotation);return h;
-}
-Placed fromHeld(const ds::HeldCase& h){
-    Placed p;p.item=h.item;p.slot=uint8_t(h.tag&0x7f);p.variant=(h.tag&0x80)!=0;
-    for(int k=0;k<3;++k)p.rel.position[k]=h.position[k]/1000.;
-    p.rel.rotation=unpackRotation(h.rotation&((1ull<<48)-1));return p;
 }
 static constexpr double YawStep=3.14159265358979323846/32767.;
 std::vector<ds::CargoEvent> encode(const std::vector<Placed>& list,uint8_t generation,uint8_t type){

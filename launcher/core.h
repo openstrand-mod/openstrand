@@ -2,7 +2,7 @@
 #include <filesystem>
 #include <string>
 #include <vector>
-#include "vendor/coop_discover.h"
+#include "vendor/coop_invite.h"
 #include "group_features.h"
 #include "../mod/config.h"
 #include "../redirect/startup_policy.h"
@@ -11,9 +11,10 @@
 namespace launcher {
 inline constexpr const char* GameId="DSDC";
 inline constexpr const char* Prefix="DS";
-inline constexpr const char* GroupPrefix="DSG";   // a group invite: DSG-..., the same payload as a lobby invite
-// Group play (README "A group on one server"): no partner and no lobby. One player hosts the group's server
-// (openstrand-server with its relay); every player's game talks to that server only, and plays its own save.
+inline constexpr const char* GroupPrefix="DSG";   // a group invite: DSG-...
+// Group play (README "A group on one server"): One player hosts the group's server (openstrand-server with
+// its relay); every player's game talks to that server only, and plays its own save. None: nobody else (Play solo): the
+// game is started with no server at all.
 enum class Group : uint8_t {None,Host,Join};
 inline constexpr unsigned GroupOthers=15;        // other players drawn at once (each is a full body): the nearest; a server holds far more
 inline constexpr unsigned GroupCarried=4;        // the nearest players whose carried cases are drawn (a full load is many meshes)
@@ -31,16 +32,11 @@ inline uint64_t playerId(uint64_t random) {
 }
 struct Session {
     std::string colour="auto";   // palette name, or keep this server's assignment
-    bool host=true;
-    std::string peer="127.0.0.1",name="Porter";
+    std::string name="Porter";
     unsigned port=49000;
     unsigned serverPort=0;   // group Join: the invite's server port when it is not port + 100 (worldPort); 0: port + 100
     uint32_t secret=1;
-    bool solo=false;   // "Play solo": nobody is expected, so the session notices (and their "no partner yet" hint) stay off
-    // Opt-in: the game's own online layer (other players' structures, signs, likes) on the group's own server
-    // (world/README.md). The host's launcher runs the server; both games get its address as `online_server`.
-    bool sharedWorld=false;
-    // Group play. `secret` is the group's key (session number, server path and relay key all come from it), `port`
+    // Group play (`group` None: solo, and the server fields below are not used). `secret` is the group's key (session number, server path and relay key all come from it), `port`
     // the server's port - 100 (its TCP and UDP port is port + 100), `server` the address this game reaches the
     // server at (Join; the host's own game uses loopback) and `playerId` this player's number on the relay.
     Group group=Group::None;
@@ -76,7 +72,7 @@ struct Session {
     // `route`, in every kind of session; "" none.
     std::string route;
     // Test mode (../mod/README.md "Test mode": material crates on U, unlimited stamina and blood). testMode: the player's
-    // own choice for his solo and two-player games (the launcher has no box for it any more, so it stays off). serverTestMode: in group play the
+    // own choice for his solo game (the launcher has no box for it any more, so it stays off). serverTestMode: in group play the
     // server's rules decide (the policy setting test_mode, read before the game starts: strand::usePolicy); the
     // player's own choice does not count there.
     bool testMode=false,serverTestMode=false;
@@ -96,13 +92,13 @@ inline constexpr const char* TestModeConfig=",\"test_mode\":{}";
 // sent anywhere; the public half is the player on servers that take keys. A file that is there but cannot be read is
 // an error, never replaced (a new key would be a new player).
 world::identity::Keys playerKeys(const std::filesystem::path& file);
-// The addresses the proxy's network policy lists for the session (COOP_NETWORK_PEERS): the partner, or in group play
-// the server and nothing else.
+// The addresses the proxy's network policy lists for the session (COOP_NETWORK_PEERS): the group's server and nothing
+// else; loopback for a solo game (the list is never empty).
 std::string networkPeers(const Session&);
 // Group play: the relay's address for the mod ("ADDRESS:PORT", UDP, the same number as the server's TCP port) and
 // the relay key (the server's secret path element).
 std::string relayAddress(const Session&);
-// A group invite: "DSG-" and the lobby invite's payload, with the group's key as the secret, the server's port
+// A group invite: "DSG-" and the invite payload (coop_invite.h), with the group's key as the secret, the server's port
 // (1024..65535, TCP and UDP) and the addresses the host can be reached at, best first. Empty when it cannot be made.
 std::string groupInvite(uint32_t secret,unsigned serverPort,const std::vector<ci_route>& routes);
 // One pasted text (the kit's recogniser): `group` says a group invite (DSG-...), otherwise as coop_recognise for DS.
@@ -115,29 +111,19 @@ int groupRoute(const ci_invite&,const std::vector<bool>& answered);
 // The joiner's session from a group invite and the chosen route (name and player id from `mine`). Throws on an invite
 // that is not a group's (port outside 1024..65535, no such route, no key).
 Session groupJoin(const ci_invite&,int route,Session mine);
-// The shared world's server for a session: its TCP port (the session's port + 100), the secret path element both
-// players derive from the session secret, the address a game signs in to (the host's game on loopback, the guest's at
-// the host; on one PC, where both games are the same Steam account, the address names the player), and the server's
-// command line (host only; it listens beyond loopback only when the partner is on another PC). In group play the
-// host's command line also turns the relay on, with the same key, and listens on every address; a joiner on the
-// host's own PC (one Steam account) signs in under a name made from its player id.
+// The group server for a session: its TCP port (the session's port + 100), the secret path element all players derive
+// from the session secret, the address a game signs in to (the host's game on loopback, a joiner's at the host; a joiner
+// on the host's own PC, one Steam account, signs in under a name made from its player id), and the server's command
+// line (host only: it turns the relay on, with the same key, and listens on every address).
 unsigned worldPort(const Session&);
-// A host's UDP port (the default 49000): 1024..65435, so that the group server's port (+ 100) and the guest's (+ 1) are valid too.
+// A host's base port (the default 49000): 1024..65435, so that the group server's port (+ 100) is valid too.
 inline constexpr unsigned MinHostPort=1024,MaxHostPort=65435,ServerPortOffset=100;
 unsigned relayPort(const Session&);   // the relay's UDP port: the server's own port, unless the public list says another
 std::string worldPrefix(const Session&);
 std::string worldAddress(const Session&);
 std::string worldName(const std::string& playerName);   // the player's name as the display name of a server without one: at most 12 characters and 16 bytes of UTF-8, "" when it cannot be one
 std::vector<std::string> worldArguments(const Session&,const std::string& dataFile);
-// The session's shared-world choice is the host's: a guest takes it from the host's lobby packets, whatever its own
-// setting says.
-inline bool sessionWorld(bool host,bool ownSetting,bool hostSaid) {
-#ifdef MUTANT_WORLD_GUEST_DECIDES
-    (void)host;(void)hostSaid;return ownSetting;
-#else
-    return host?ownSetting:hostSaid;
-#endif
-}
+// The game's mod.json for the session: solo (no server, nothing networked) or a group's, checked by mod::parseConfig.
 std::string config(const Session&);
 // launcher.ini with the [launcher] settings set to `values`, every other section (the choices kept per server,
 // strand.h) as it was.
@@ -154,14 +140,6 @@ void backup(const std::filesystem::path& data,const std::filesystem::path& desti
 // files in the co-op data folder and the ends of the newest mod, proxy and crash logs. Nothing private leaves in it:
 // the session secret and invite codes are hidden, other people's addresses keep their first two numbers only, and the
 // Windows user name in paths becomes <user>. At most DiagnosticsMax bytes. Reads only inside `data`.
-// Will Windows Firewall let the game receive the partner's packets? Rules as Windows lists them; the verdict follows
-// Windows: among the enabled inbound rules that name the game's executable, UDP (or any protocol), the port and
-// an active network profile, a block rule wins over an allow rule; with no such rule Windows asks when the game first
-// listens (and blocks until answered).
-enum class Firewall : uint8_t {Unknown,Off,Allowed,Blocked,NoRule};
-struct FirewallRule {std::string application;bool enabled=false,allow=false,inbound=false;int protocol=256;std::string localPorts;unsigned profiles=0;};
-Firewall firewallVerdict(const std::vector<FirewallRule>& rules,const std::string& gameExe,bool firewallOn,unsigned activeProfiles,unsigned port);
-const char* firewallText(Firewall);   // one sentence for the player
 inline constexpr size_t DiagnosticsMax=256*1024;
 std::string redact(const std::string& text);
 std::string diagnostics(const std::filesystem::path& data,const std::string& header);
@@ -169,20 +147,14 @@ std::string diagnostics(const std::filesystem::path& data,const std::string& hea
 // then "NOTE ..." lines. `output` is what PowerShell itself printed, all there is when the script never ran.
 struct DiagnosticsResult {bool ok=false;std::string zip,reason;std::vector<std::string> notes;};
 DiagnosticsResult diagnosticsResult(unsigned long code,const std::string& result,const std::string& output);
-// Tiny launcher-only two-player rendezvous; CPQ2/CPS2 remains the standard discovery wire.
-enum class Kind : uint8_t { join=1, accepted, ready, start, started, leave };
-struct Packet { Kind kind=Kind::join;uint32_t secret=0,nonce=0;unsigned port=49000;bool ready=false;
-    bool world=false; };   // world: the sender's "Shared world" setting; the host's decides for the session
-std::string packet(const Packet&);
-bool parsePacket(const std::string&,Packet&);
-bool allowJoin(const Packet&,uint32_t secret,bool inviteOnly,bool occupied);
 // Setup from the launcher (offer to install, About "Remove OpenStrand from the game") and Setup itself share one install
 // logic: install.h.
-inline bool backupAllowed(bool inLobby,bool running) {
+// Saves are copied or replaced only while the game is closed.
+inline bool backupAllowed(bool running) {
 #ifdef MUTANT_BACKUP_RUNNING
-    (void)running;return !inLobby;
+    (void)running;return true;
 #else
-    return !inLobby&&!running;
+    return !running;
 #endif
 }
 }

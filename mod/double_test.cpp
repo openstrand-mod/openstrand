@@ -224,13 +224,6 @@ void ownBody(){
      // A world with no event at all: made at once, as before.
      OwnBody f(api,[&](const std::string&){});Anchor p8=porter;p8.entity=0xbb8;CHECK(f.tick(p8,false)!=0&&w->creates==c0+4);}
 }
-void ownCommand(){
-    CHECK(parseOwnCommand("own S1\n"," S1\n")==DressArtPartsInPlace);CHECK(parseOwnCommand("own9 S1\n"," S1\n")==9u);
-    CHECK(parseOwnCommand("own0 S1\n"," S1\n")==0u);CHECK(parseOwnCommand("own10 S1\n"," S1\n")==0x10u);
-    CHECK(parseOwnCommand("own4a S1\n"," S1\n")==0x4au);
-    for(const char* bad:{"ownA S1\n","own1A S1\n","own100 S1\n","own10 S2\n","owng S1\n","own S1","peer S1\n","own-1 S1\n",""})
-        CHECK(!parseOwnCommand(bad," S1\n"));
-}
 // A made body (0xb000) and the resident double (0xa000) in fake memory; the double wears the 52-part art-parts resource
 // 0xa400, which its model resource 0xa200 builds; the made body wears its entity resource's one-part 0xb400.
 struct Wardrobe {
@@ -307,9 +300,6 @@ void inPlaceSwap(){
      w.f.put<uint64_t>(0xc000,w.B+0xc100);auto t=w.f.sampler();CHECK(readStreamingDouble(t,w.B+0xc000)==0);
      w.f.put<uint64_t>(0xc100+0x30,w.B+0xa020);auto u=w.f.sampler();CHECK(readStreamingDouble(u,w.B+0xc000)==w.B+0xa000);
      CHECK(readStreamingDouble(u,w.B+0xfffff0)==0);}
-    // The new bit is its own: own80 and ownc0 parse, the default stays 8.
-    CHECK(parseOwnCommand("own80 S1\n"," S1\n")==DressArtPartsInPlace);CHECK(parseOwnCommand("ownc0 S1\n"," S1\n")==(DressArtPartsInPlace|DressReport));
-    CHECK(parseOwnCommand("own S1\n"," S1\n")==DressArtPartsInPlace);   // the default own dress is the in-place swap
 }
 // The porter's boots on a made body (Boots): a copy of his boots entity hung on the body, its boots states kept equal to
 // his, shown with the body, dressed like his boots, removed with the body only when the mod removes it.
@@ -651,7 +641,7 @@ void guards(){
 int main(){
     guards();
     triggerLiveness();
-    lifecycle();mirror();mover();animation();network();refusedUpgrade();actions();effects();releasedByGame();cargoCommand();privateRoom();ownBody();ownCommand();modelSwap();inPlaceSwap();bootsOnBody();bodyReport();resumeGraceTest();
+    lifecycle();mirror();mover();animation();network();refusedUpgrade();actions();effects();releasedByGame();cargoCommand();privateRoom();ownBody();modelSwap();inPlaceSwap();bootsOnBody();bodyReport();resumeGraceTest();
     try{transient();}catch(const std::exception& e){std::fprintf(stderr,"double oracle: transient threw %s\n",e.what());++failures;}
     hold();busy();yields(true);yields(false);identity();unconfirmed();tree();ownParts();conversion();
     if(!failures)std::puts("double borrow, yield, release and pointer-path checks passed");

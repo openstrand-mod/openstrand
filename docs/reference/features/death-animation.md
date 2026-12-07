@@ -8,7 +8,7 @@ Configuration: `others_death_pose`.
 
 Built and tested without a game; the first live run (2026-11-22) showed no death (below, fixed since; not run live
 again). `"others_death_pose": true` opts into a staged death, lying, and
-respawn transition for other players' shown bodies in group play (no `peer`, requires `puppet_probe` and `others`;
+respawn transition for other players' shown bodies in group play (requires `puppet_probe` and `others`;
 off by default; the launcher writes it when it is chosen on Group settings). No new wire kinds are used: it reacts to the existing `ds::Down`
 presence flag.
 
@@ -42,7 +42,7 @@ out of his mirrored sample after a death until his sample shows it released; fro
 mod's own pose writes (`Is_Dead`, `Temporary_Bool0`) are cleared whenever the body is hidden or released.
 
 The dying player needs no setting beyond group play: `ds::Down` is in every porter's presence (`vitals.h`, read with
-`game_thread` and `puppet_probe`); `partner_vitals` and `group_signals` are not involved. Only the watcher needs
+`game_thread` and `puppet_probe`); `group_signals` is not involved. Only the watcher needs
 `others_death_pose` (and `partner_poses` for the game's dead pose on the body).
 
 Logs `DEATH player <id> collapsing|lying|hidden_dead|respawning|alive`; `mod_status` reports `death_pose`

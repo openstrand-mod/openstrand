@@ -137,7 +137,7 @@ int main(int argc,char** argv) {
     check(coopAccount(data,local,accountB)==coop,"test saves go into the co-op account folder");
     {   // refused before anything changes
         const auto before=tree(data);
-        check(useCommand(packZip,"ep1",data,local,accountB,false,1000).code==ExitRunning,"the game or the lobby open: exit 4");
+        check(useCommand(packZip,"ep1",data,local,accountB,false,1000).code==ExitRunning,"the game running: exit 4");
         check(tree(data)==before,"and nothing changed");
         check(useCommand(std::nullopt,"ep1",data,local,accountB,true,1000).code==ExitPack,"no pack: exit 3");
         check(useCommand(packZip,"nope",data,local,accountB,true,1000).code==ExitFailed,"an unknown id: exit 1");

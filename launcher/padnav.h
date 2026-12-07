@@ -71,7 +71,7 @@ int firstFocus(const std::vector<Rect>& items);
 int focusAfterLoss(const std::vector<Rect>& items,const Rect& lost);
 
 // What kind of control has the focus, and (for a list or a read-only text) whether it is at its first or last line.
-// JoinList is a list whose entries are joined with A: the Play page's hosts and its public servers.
+// JoinList is a list whose entries are joined with A: the Play page's public servers.
 enum class Widget {Button,Toggle,Edit,List,JoinList,Combo,ComboOpen,Text};
 struct Edge {bool first=false,last=false;};
 // Where the pad is used: a page of the launcher, a popup the launcher opened, a message box, the on-screen keyboard.
@@ -89,7 +89,7 @@ struct Action {
         Close,                       // the popup, message box or keyboard closes without choosing (Esc)
         ShowPlay,                    // back to the Play page
         Page,                        // the page `delta` away
-        PressPlay,                   // the Play page's main button (Host, Join, Play solo or Open lobby)
+        PressPlay,                   // the Play page's main button (Host, Join, Public servers or Play solo)
         KeyErase,KeySpace,KeyDone,KeyShift
     };
     Kind kind=Kind::None;

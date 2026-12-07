@@ -20,17 +20,17 @@ How to take a task:
 game. Live tests run only on DEATH STRANDING DIRECTOR'S CUT, build 13300582.
 
 **New — please test** comes first: the story co-op tasks testers run, most important first. **In development — not ready
-for testing** lists contributor work only. Legacy (the two-player lobby) has no new work except a live check.
+for testing** lists contributor work only.
 
 Grids of the same work by piece: [Strandbox entities](status/entities.md), [story](status/story.md).
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 58 | 0 | 0 | 0 | 0 | 58 |
+| [New — please test](#new--please-test) | 57 | 0 | 0 | 0 | 0 | 57 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 47 | 2 | 13 | 6 | 1 | 69 |
-| [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 0 | 1 |
-| All | 118 | 2 | 13 | 6 | 2 | 141 |
+| [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
+| All | 116 | 2 | 13 | 6 | 2 | 139 |
 
 ## New — please test
 
@@ -208,9 +208,6 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **The F1 page explains the new group-play keys** (id `help-page-group-keys`): In development; needs the game. [status](../STATUS.md#help-page-group-keys) · [record](VERIFICATION.md#finding-the-group-play-features)
   - Task: Hold F1 in group play with and without the new group-play features and check that the H and N lines appear only when those keys are on (not run live).
   - Test: Setup: the default settings (play style **Story with friends**); join a group server (**Play**, **Join a friend**, **Join group**). Do: hold **F1** in the game. Expect: the page explains **H** (hand over held cargo) and **N** (give blood).
-- **A body that cannot be dressed falls back to the resident double** (id `undressable-body`): In development; needs two PCs. [status](../STATUS.md#undressable-body) · [record](VERIFICATION.md#a-partner-body-that-cannot-be-dressed)
-  - Task: Start a brand-new save (the prologue, where the porter wears a one-part set) with a partner connected and check that the game's resident double stands in until the porter is dressed (no prologue save has been tried).
-  - Test: Setup: two players in a two-player lobby, the host on a new game started in the prologue. Do: connect and look at each other before and after the porter gets his first outfit. Expect: the other player is shown (as the game's resident double) with no gear or name floating on an invisible body; after dressing, his own body appears.
 
 ## Working
 
@@ -424,9 +421,4 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
 
 ## Legacy (kept, not developed)
 
-<a id="legacy-live-test"></a>
-### Live tests wanted
-
-- **Two-player lobby, invite and Steam launch, also across two PCs** (id `two-player-lobby`) (shared): Supported; needs two PCs. [status](../STATUS.md#two-player-lobby) · [record](VERIFICATION.md#alpha-for-outside-testers)
-  - Task: Play a two-player lobby between two PCs in different homes (the lobby is a direct link, so over a VPN) and report whether both games start and meet; only two PCs in one home have done it.
-  - Test: Setup: two players on PCs in different homes, joined by a VPN. Do: one chooses **Play**, **Host a game**, **Open lobby** and sends the `DS-...` invite; the other chooses **Join a friend**, pastes it and **Ready**; the host chooses **Start game**. Expect: both games start and each player sees the other's Sam with his name. Press **F2** at any problem and send the diagnostics zip.
+No open tasks.

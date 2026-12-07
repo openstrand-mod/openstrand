@@ -1,5 +1,4 @@
 #include "environment.h"
-#include "config.h"
 #include "fake_memory.h"
 #include <cmath>
 #include <cstdio>
@@ -11,7 +10,7 @@ namespace {
 void check(bool ok,const char* text) {if(!ok)throw std::runtime_error(std::string("environment oracle: ")+text);}
 #define CHECK(x) check(bool(x),#x)
 struct World {
-    fakemem::Fake f;Sites sites;unsigned calls=0;
+    fakemem::Fake f;Sites sites;
     std::function<void(uint64_t,size_t)> after;
     mod::discovery::Sampler s;
     World():s([this](uint64_t a,void* p,size_t n){bool ok=f.read(a,p,n);if(after)after(a,n);return ok;},f.base) {
@@ -35,8 +34,6 @@ struct World {
     }
     Observation read() {return Reader(s,sites).read({101,201,30});}
     void refused() {auto o=read();CHECK(!o.available&&!o.weatherAvailable&&o.hour==0&&o.worldTime==0);}
-    Sync sync() {return Sync(s,[this](float hour,float seconds){CHECK(hour>=0&&hour<24&&seconds==0);++calls;f.put<float>(0x6020,hour);},sites);}
-    Input input() {Input in;in.enabled=in.guest=in.gameThread=in.networkEnforced=in.gameplay=in.connected=true;in.nowMs=1000;in.host=ds::Environment{43200000};in.gamePosition={101,201,30};return in;}
 };
 using Test=std::pair<const char*,std::function<void()>>;
 std::vector<Test> tests={
@@ -60,24 +57,7 @@ std::vector<Test> tests={
     {"weather_cache",[]{World w;w.f.put<float>(0x3620,0);CHECK(!w.read().weatherAvailable);}},
     {"weather_channel",[]{World w;w.f.put<float>(0xe008,std::nanf(""));CHECK(!w.read().weatherAvailable);}},
     {"weather_position",[]{World w;CHECK(!Reader(w.s,w.sites).read({std::nan(""),0,0}).weatherAvailable);}},
-    {"apply",[]{World w;auto sync=w.sync();CHECK(sync.tick(w.input()).find("ENVIRONMENT applied hour=12.")==0&&w.calls==1);}},
-    {"enable",[]{for(int field=0;field<2;++field){World w;auto sync=w.sync();auto in=w.input();(field?in.guest:in.enabled)=false;CHECK(sync.tick(in).empty()&&w.calls==0);}}},
-    {"thread",[]{for(int field=0;field<2;++field){World w;auto sync=w.sync();auto in=w.input();(field?in.networkEnforced:in.gameThread)=false;CHECK(sync.tick(in).empty()&&w.calls==0);}}},
-    {"gameplay",[]{for(int field=0;field<3;++field){World w;auto sync=w.sync();auto in=w.input();if(field==0)in.gameplay=false;if(field==1)in.connected=false;if(field==2)in.host.reset();CHECK(sync.tick(in).empty()&&w.calls==0);}}},
-    {"rate",[]{World w;auto sync=w.sync();auto in=w.input();sync.tick(in);CHECK(w.calls==1);in.host=ds::Environment{3600000};in.nowMs=30999;sync.tick(in);CHECK(w.calls==1);in.nowMs=999;sync.tick(in);CHECK(w.calls==1);in.nowMs=31000;sync.tick(in);CHECK(w.calls==2);}},
-    {"setter_signature",[]{for(bool body:{false,true}){World w;auto sync=w.sync();w.f.data[body?w.sites.setTimeBody.rva:w.sites.setTime.rva]^=1;CHECK(sync.tick(w.input()).find("refused")!=std::string::npos&&w.calls==0);}}},
-    {"local_read",[]{World w;auto sync=w.sync();w.f.put<uint64_t>(0x3600,0);sync.tick(w.input());CHECK(w.calls==0);}},
-    {"host_range",[]{World w;auto sync=w.sync();auto in=w.input();in.host=ds::Environment{ds::EnvironmentDayMs};sync.tick(in);CHECK(w.calls==0);}},
-    {"midnight",[]{World w;auto sync=w.sync();auto in=w.input();in.host=ds::Environment{ds::EnvironmentDayMs-1};sync.tick(in);CHECK(w.calls==1);}},
-    {"drift",[]{World w;auto sync=w.sync();auto in=w.input();in.host=ds::Environment{28800001};CHECK(sync.tick(in).empty()&&w.calls==0);}},
     {"stamp",[]{CHECK(readCommand("read 123-456\n","123-456"));for(auto x:{"read 123-457\n","read 123-456","watch 123-456\n","read 123-456\nextra"})CHECK(!readCommand(x,"123-456"));CHECK(!readCommand("read \n",""));}},
-    {"fixed",[]{CHECK(fixedTime("0")==0&&fixedTime("12.5")==45000000&&fixedTime("23.99999999")<ds::EnvironmentDayMs);for(auto x:{"","-1","24","nan","inf","12x","1e1","1.2.3"," 12","12 "}){bool refused=false;try{fixedTime(x);}catch(const std::exception&){refused=true;}CHECK(refused);}}},
-    {"config",[]{
-        const std::string base=R"({"role":"guest","peer":"127.0.0.1","slot":0,"peer_slot":1,"nickname":"test","provider":"game","session":123,"game_thread":true,"required":true,"puppet_probe":true,"discovery_sha256":")"+std::string(mod::discovery::PinnedHash)+"\"";
-        CHECK(mod::parseConfig(base+"}").shareEnvironment=="off");CHECK(mod::parseConfig(base+",\"share_environment\":\"host\"}").shareEnvironment=="host");CHECK(mod::parseConfig(base+",\"share_environment\":\"rain\"}").shareEnvironment=="rain");
-        for(auto value:{"true","1","\"on\"","\"guest\""}){bool refused=false;try{mod::parseConfig(base+",\"share_environment\":"+value+"}");}catch(const std::exception&){refused=true;}CHECK(refused);}
-        for(auto key:{"\"game_thread\":true","\"required\":true","\"puppet_probe\":true","\"role\":\"guest\""}){auto bad=base;auto at=bad.find(key);CHECK(at!=std::string::npos);bad.replace(at,std::strlen(key),std::string(key).substr(0,std::string(key).find(':')+1)+(std::string(key).find("role")!=std::string::npos?"\"none\"":"false"));bool refused=false;try{mod::parseConfig(bad+",\"share_environment\":\"host\"}");}catch(const std::exception&){refused=true;}CHECK(refused);}
-    }},
 };
 }
 int main(int argc,char** argv) {

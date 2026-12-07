@@ -52,7 +52,7 @@ std::string account(const Session& s,uint32_t steamAccount){
     return steamAccount?std::to_string(76561197960265728ull+steamAccount):std::string();
 }
 Target target(const Session& s,uint32_t steamAccount){
-    Target t;t.address=s.group==Group::Host?"127.0.0.1":s.group==Group::Join?s.server:s.host?"127.0.0.1":s.peer;
+    Target t;t.address=s.group==Group::Host?"127.0.0.1":s.group==Group::Join?s.server:"127.0.0.1";   // solo: nothing is sent to it
     t.port=worldPort(s);t.prefix=worldPrefix(s);t.account=account(s,steamAccount);t.name=s.name;t.colour=s.colour;t.relayId=s.playerId;t.publishJobs=s.publishJobs;t.playJobs=s.playJobs;return t;
 }
 std::string Policy::value(const std::string& key) const {for(auto& s:settings)if(s.key==key)return s.value;return {};}

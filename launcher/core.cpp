@@ -29,7 +29,7 @@ static void safeAncestors(const std::filesystem::path& path) {
 #endif
     }
 }
-static bool badHostPort(unsigned port){
+[[maybe_unused]] static bool badHostPort(unsigned port){
 #ifdef MUTANT_PORT_RANGE
     (void)port;return false;
 #else
@@ -56,43 +56,31 @@ std::string worldPrefix(const Session& s){
     return "w"+std::to_string(s.secret);
 }
 namespace {std::string pathOf(const std::string& prefix){return prefix.empty()?std::string():"/"+prefix;}}   // a listed server may have no prefix
-namespace {bool onePc(const Session& s){auto a=mod::peerAddress(s.peer);return a&&(*a>>24)==127;}}
 namespace {
 // Group play: where this game reaches the server (the host's own game on loopback), and whether that is the host's PC.
 std::string groupServer(const Session& s){return s.group==Group::Host?"127.0.0.1":s.server;}
 [[maybe_unused]] bool loopback(const std::string& address){auto a=mod::peerAddress(address);return a&&(*a>>24)==127;}
 }
-std::string networkPeers(const Session& s){
+std::string networkPeers([[maybe_unused]] const Session& s){
 #ifndef MUTANT_GROUP_PEERS
     if(s.group!=Group::None)return groupServer(s);
 #endif
-    return s.peer;
+    return "127.0.0.1";   // solo: nothing but this PC (the start ticket takes no empty value)
 }
 std::string relayAddress(const Session& s){return groupServer(s)+":"+std::to_string(relayPort(s));}
 std::string worldAddress(const Session& s){
-    if(s.group!=Group::None){
-        // A joiner who reaches the server on loopback is on the host's PC, so on the host's Steam account: the address
-        // names him by his player id. The host and everybody on another PC are their own Steam accounts.
-        std::string who;
+    if(s.group==Group::None)return {};   // solo: no server
+    // A joiner who reaches the server on loopback is on the host's PC, so on the host's Steam account: the address
+    // names him by his player id. The host and everybody on another PC are their own Steam accounts.
+    std::string who;
 #ifndef MUTANT_GROUP_SAME_PC
-        if(s.group==Group::Join&&loopback(s.server))who="/k/p"+std::to_string(s.playerId);
+    if(s.group==Group::Join&&loopback(s.server))who="/k/p"+std::to_string(s.playerId);
 #endif
 #ifndef MUTANT_GROUP_TICKET
-        // A server that takes keys: the ticket the launcher took names the player (never an address anyone can write).
-        if(!s.signInTicket.empty())who="/t/"+s.signInTicket;
+    // A server that takes keys: the ticket the launcher took names the player (never an address anyone can write).
+    if(!s.signInTicket.empty())who="/t/"+s.signInTicket;
 #endif
-        return "http://"+groupServer(s)+":"+std::to_string(worldPort(s))+pathOf(worldPrefix(s))+who+"/auth/ds";
-    }
-#ifndef MUTANT_WORLD_GUEST_ADDRESS
-    std::string at=s.host?"127.0.0.1":s.peer;
-#else
-    std::string at="127.0.0.1";
-#endif
-    std::string who;
-#ifndef MUTANT_WORLD_ONE_ACCOUNT
-    if(onePc(s))who=s.host?"/k/host":"/k/guest";
-#endif
-    return "http://"+at+":"+std::to_string(worldPort(s))+"/"+worldPrefix(s)+who+"/auth/ds";
+    return "http://"+groupServer(s)+":"+std::to_string(worldPort(s))+pathOf(worldPrefix(s))+who+"/auth/ds";
 }
 std::string worldName(const std::string& player){
     std::string out;size_t n=0;
@@ -128,14 +116,7 @@ std::vector<std::string> worldArguments(const Session& s,const std::string& data
         if(!s.ownerKey.empty())for(auto more:{std::string("--owner"),s.ownerKey})a.push_back(more);
         return a;
     }
-    if(s.group!=Group::None)return {};
-    if(!s.host||!s.sharedWorld||s.solo)return {};
-#ifndef MUTANT_WORLD_BIND
-    std::string bind=onePc(s)?"127.0.0.1":"0.0.0.0";
-#else
-    std::string bind="0.0.0.0";
-#endif
-    return {"--port",std::to_string(worldPort(s)),"--bind",bind,"--prefix",worldPrefix(s),"--data",dataFile,"--idle-exit","21600"};
+    return {};   // a joiner and a solo game run no server
 }
 // The chosen route challenge (Session::route) as a config key, or nothing. The mod checks the string's form when the
 // config is read and decodes it whole when it starts.
@@ -156,17 +137,16 @@ static std::string routeKey(const Session& s){
 #endif
 }
 std::string config(const Session& s) {
-    if(badHostPort(s.port))throw std::runtime_error("The host port must be 1024..65435.");
-    if(!s.secret||!mod::peerAddress(s.peer))throw std::runtime_error("Use a unicast IPv4 peer.");
+    if(!s.secret)throw std::runtime_error("A session needs a nonzero number.");
     if(s.name.empty()||s.name.size()>32)throw std::runtime_error("Your name must have 1..32 characters.");
     for(unsigned char c:s.name)if(c<32||c>126||c=='"'||c=='\\')throw std::runtime_error("Use a name with plain letters, numbers and spaces.");
-    // The mod's slot (0..15) names its UDP port 49000 + slot; a port outside 49000..49014 is given to it as udp_port instead.
-    bool slotPort=s.port>=49000&&s.port<=49014;
-    auto slot=slotPort?s.port-49000:0u;
 #ifndef MUTANT_GROUP_PEER
     if(s.group!=Group::None){
-        // Group play: no peer, no role and nothing shared over a two-player session. The server is the only address;
-        // the other players are shown (presence only) with their names; the shared world is the server's own.
+        if(badHostPort(s.port))throw std::runtime_error("The host port must be 1024..65435.");
+        // The mod's slot (0..15): 49000..49014 name it, any other port gives 0.
+        auto slot=s.port>=49000&&s.port<=49014?s.port-49000:0u;
+        // Group play: no peer. The server is the only address; the other players are shown (presence only) with their
+        // names; the shared world is the server's own.
         auto server=groupServer(s);
         if(!mod::peerAddress(server))throw std::runtime_error("The group server's address must be a numeric IPv4 address.");
         if(!playerIdValid(s.playerId))throw std::runtime_error("This launcher has no player number yet. Start it again.");
@@ -287,28 +267,14 @@ std::string config(const Session& s) {
         return json;
     }
 #endif
-#ifdef MUTANT_CONFIG_ROLE
-    bool host=!s.host;
-#else
-    bool host=s.host;
-#endif
-    // Play setup: the game-thread hook, the partner drawn as the mod's own Sam wearing the porter's gear, on his vehicle and
-    // with the floating carriers he tows,
-    // session notices in the game's info log, the host's rain and timefall shown in the guest's world, and shared
-    // cargo and structures, MULEs put down and camp alarms, and standard orders (mod/README.md). The network-only
-    // self_tick setup draws nothing.
+    // Solo: the game-thread hook and nothing networked: no server, no peer, no other player. The mod takes such a
+    // config as one that runs alone (mod/config.cpp). The network-only self_tick setup draws nothing.
 #ifndef MUTANT_CONFIG_PLAY
-    const std::string play="\"game_thread\":true,\"puppet_probe\":true,\"partner\":\"own\",\"partner_gear\":true,\"partner_marker\":true,\"partner_vehicle\":true,\"partner_cart\":true,\"carry_visual\":true,\"partner_tag\":true,\"help_page\":true,\"server_info\":true,\"notices\":"+std::string(s.solo?"false":"true")+",\"share_environment\":\"rain\",\"share_enemies\":true,\"share_orders\":true,\"share_order_units\":true,\"share_roads\":true,\"share_saved_structures\":true";
+    const std::string play="\"game_thread\":true,\"puppet_probe\":true,\"help_page\":true";
 #else
     const std::string play="\"self_tick\":true";
 #endif
-#ifndef MUTANT_WORLD_SOLO
-    const std::string world=s.sharedWorld&&!s.solo?",\"online_server\":\""+worldAddress(s)+"\"":"";
-#else
-    const std::string world=s.sharedWorld?",\"online_server\":\""+worldAddress(s)+"\"":"";
-#endif
-    std::string json="{\"role\":\""+std::string(host?"host":"client")+"\",\"peer\":\""+s.peer+"\",\"slot\":"+std::to_string(slot+(s.host?0:1))+",\"peer_slot\":"+std::to_string(slot+(s.host?1:0))
-        +(slotPort?std::string():",\"udp_port\":"+std::to_string(s.port+(s.host?0:1))+",\"peer_udp_port\":"+std::to_string(s.port+(s.host?1:0)))+",\"nickname\":\""+s.name+"\",\"provider\":\"game\",\"session\":"+std::to_string(s.secret)+",\"required\":true,\"logging\":true,"+play+world+routeKey(s)+(s.testMode?TestModeConfig:"")+",\"discovery_sha256\":\""+mod::discovery::PinnedHash+"\"}\n";
+    std::string json="{\"slot\":0,\"nickname\":\""+s.name+"\",\"provider\":\"game\",\"session\":"+std::to_string(s.secret)+",\"required\":true,\"logging\":true,"+play+routeKey(s)+(s.testMode?TestModeConfig:"")+",\"discovery_sha256\":\""+mod::discovery::PinnedHash+"\"}\n";
     {const std::string off=statusScreenConfig(s);if(!off.empty())json.insert(json.rfind('}'),off);}   // the mod status screen, turned off here
     mod::parseConfig(json); // Use the production schema before writing anything.
     return json;
@@ -452,61 +418,6 @@ std::string tail(const std::filesystem::path& file,size_t lines) {
     while(at>0){--at;if(clean[at]=='\n'&&at+1<clean.size()&&++seen>lines){++at;break;}}
     return clean.substr(at);
 }
-}
-namespace {
-std::string lowerPath(const std::string& s){std::string o;for(char c:s){if(c=='/')c='\\';if(c>='A'&&c<='Z')c=char(c+32);o+=c;}return o;}
-// "49000", "49000-49014", "80,49000-49014" (a rule's LocalPorts); "" and "*" mean every port; names such as RPC match none.
-bool portListed(const std::string& list,unsigned port){
-    if(list.empty()||list=="*")return true;
-    size_t i=0;
-    while(i<=list.size()){
-        size_t e=list.find(',',i);if(e==std::string::npos)e=list.size();
-        std::string part=list.substr(i,e-i);i=e+1;
-        while(!part.empty()&&part.front()==' ')part.erase(part.begin());
-        while(!part.empty()&&part.back()==' ')part.pop_back();
-        if(part.empty()||part.find_first_not_of("0123456789-")!=std::string::npos)continue;
-        auto dash=part.find('-');
-        try{
-            if(dash==std::string::npos){if(std::stoul(part)==port)return true;}
-            else if(dash>0&&dash+1<part.size()&&part.find('-',dash+1)==std::string::npos){
-                auto lo=std::stoul(part.substr(0,dash)),hi=std::stoul(part.substr(dash+1));if(lo<=port&&port<=hi)return true;}
-        }catch(const std::exception&){}
-    }
-    return false;
-}
-}
-Firewall firewallVerdict(const std::vector<FirewallRule>& rules,const std::string& gameExe,bool firewallOn,unsigned activeProfiles,unsigned port) {
-    if(!firewallOn)return Firewall::Off;
-    auto exe=lowerPath(gameExe);bool allowed=false;
-    for(auto& r:rules) {
-        if(!r.enabled||!r.inbound||!(r.profiles&activeProfiles))continue;
-        if(r.protocol!=17&&r.protocol!=256)continue;                      // UDP or any
-        // Only a rule that names the game decides. A rule without a program is nearly always scoped some other way this
-        // list does not show (a packaged app, a service, one interface such as a VPN's): counting those called every
-        // game "allowed" on a real PC (2026-11-12).
-#ifndef MUTANT_FIREWALL_ANY_PROGRAM
-        if(lowerPath(r.application)!=exe)continue;
-#else
-        if(!r.application.empty()&&lowerPath(r.application)!=exe)continue;
-#endif
-        if(!portListed(r.localPorts,port))continue;
-#ifndef MUTANT_FIREWALL_BLOCK_WINS
-        if(!r.allow)return Firewall::Blocked;
-        allowed=true;
-#else
-        allowed=allowed||r.allow;
-#endif
-    }
-    return allowed?Firewall::Allowed:Firewall::NoRule;
-}
-const char* firewallText(Firewall f) {
-    switch(f) {
-    case Firewall::Off:return "Windows Firewall is off for this network.";
-    case Firewall::Allowed:return "Windows Firewall lets the game receive your partner's data.";
-    case Firewall::Blocked:return "Windows Firewall BLOCKS the game: your partner's data cannot arrive. Allow ds.exe under Windows Security > Firewall & network protection > Allow an app through firewall.";
-    case Firewall::NoRule:return "Windows Firewall has no rule for the game yet: it will ask when a session starts. Choose Allow.";
-    default:return "Windows Firewall could not be read.";
-    }
 }
 std::string redact(const std::string& in) {
     std::string out;out.reserve(in.size());
@@ -696,35 +607,10 @@ Session groupJoin(const ci_invite& invite,int route,Session mine) {
     if(!invite.secret||invite.port<1024||(invite.flags&CI_FLAG_STEAM))throw std::runtime_error("This is not a group invite this version can use. Ask for a new one.");
     if(route<0||route>=invite.n)throw std::runtime_error("The group's server did not answer. Ask the host to start it, check the invite and the host's Windows Firewall, then try again.");
     auto& ip=invite.route[route].ip;
-    mine.group=Group::Join;mine.host=false;mine.solo=false;mine.secret=invite.secret;mine.serverPort=invite.port;
+    mine.group=Group::Join;mine.secret=invite.secret;mine.serverPort=invite.port;
     mine.port=invite.port>=MinHostPort+ServerPortOffset?unsigned(invite.port)-ServerPortOffset:49000;   // group play binds no port from it
     mine.server=std::to_string(ip[0])+"."+std::to_string(ip[1])+"."+std::to_string(ip[2])+"."+std::to_string(ip[3]);
     config(mine);   // the production schema decides
     return mine;
-}
-std::string packet(const Packet& p) {
-    if(badHostPort(p.port)||!p.nonce)throw std::runtime_error("Invalid lobby packet.");
-    std::string b="DSL1";b+=char(p.kind);b+=char((p.ready?1:0)|(p.world?2:0));b+=char(p.port);b+=char(p.port>>8);
-    for(auto n:{p.secret,p.nonce})for(unsigned k=0;k<4;++k)b+=char(n>>(k*8));
-    return b;
-}
-bool parsePacket(const std::string& b,Packet& out) {
-    if(b.size()!=16||b.substr(0,4)!="DSL1"||uint8_t(b[4])<1||uint8_t(b[4])>6||uint8_t(b[5])>3)return false;
-    Packet p;p.kind=Kind(uint8_t(b[4]));p.ready=b[5]&1;
-#ifndef MUTANT_LOBBY_WORLD_BIT
-    p.world=b[5]&2;
-#endif
-p.port=uint8_t(b[6])|(unsigned(uint8_t(b[7]))<<8);
-    p.secret=cd_le32(reinterpret_cast<const uint8_t*>(b.data()+8));p.nonce=cd_le32(reinterpret_cast<const uint8_t*>(b.data()+12));
-    if(badHostPort(p.port)||!p.nonce)return false;
-    out=p;return true;
-}
-bool allowJoin(const Packet& p,uint32_t secret,bool inviteOnly,bool occupied) {
-#ifdef MUTANT_LOBBY_SECRET
-    (void)inviteOnly;(void)secret;
-    return !occupied&&p.kind==Kind::join;
-#else
-    return !occupied&&p.kind==Kind::join&&(p.secret==secret||(!inviteOnly&&!p.secret));
-#endif
 }
 }

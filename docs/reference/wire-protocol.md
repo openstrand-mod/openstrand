@@ -5,6 +5,14 @@ The exact binary formats, state machines, timing rules and safety boundaries for
 developers implementing or auditing the wire layer. For build and test results, see
 [docs/verification/launcher-proxy.md](../verification/launcher-proxy.md#core-wire-protocol).
 
+The direct two-player link was retired on 2026-12-07. The mod no longer sends or accepts `HELLO`, `ACK`, `PING`,
+`PONG`, `BYE` or the other protocol 1 datagrams between two games, and the `ds::Core` class (the handshake, ping and
+delay state machine) is gone. What stays in `core/`: the protocol 1 codec (the 128-byte layout, `State`, flags, the
+`CARGO` event codec and the animation, environment and enemy samples), the relay envelope and the broadcast envelope.
+Group play uses the relay and broadcast envelopes (their payloads are protocol 1 presence, animation and event bytes).
+The sections from "Protocol 1 wire format" to "Several peers" describe the retired link's rules and are kept as the
+reference for the codec and as history.
+
 - [Scope and build identity](#scope-and-build-identity)
 - [Build and test commands](#build-and-test-commands)
 - [Protocol 1 wire format](#protocol-1-wire-format)
@@ -176,9 +184,7 @@ age, delay slew, `PONG`, environment and enemy rates) are ordered.
   liveness), then retries pairing with a fresh nonce.
 - `BYE` immediately clears state and rotates the nonce; explicit `disconnect` sends `BYE` once. No reliable delivery or
   close acknowledgement is promised for `BYE`. Repeated `BYE` or old-session traffic cannot affect the new connection.
-- **UDP ports:** `portForSlot(slot) = 49000 + slot` for slot `0..15` (invalid slots throw), giving range
-  `49000..49015/UDP`. A config may name the ports instead (`udp_port`, `peer_udp_port`, `1024..65535`). Each instance binds its slot's port and targets the partner slot's port. No fixed peer port or
-  runtime allocator is included in `core/`.
+- **UDP ports (retired with the link):** the link bound `49000 + slot` and the keys `udp_port` and `peer_udp_port` named other ports; both are ignored now.
 
 ## Frame sampling and safety boundary
 
@@ -346,7 +352,7 @@ adapter chose per-pair parameters:
   type `7`) and carried cargo (`others_carry`, types `6` and `16`). All other types (and disabled visual types) are
   acknowledged by the core so the ordered stream continues, then discarded by the adapter so another player cannot
   modify the local world.
-- **Teleport flag:** held per session until a `PRESENCE` carrying it has been sent to that peer, then cleared.
+- **Teleport flag:** held per session until a `PRESENCE` carrying it has been sent to that peer, then cleared (history: the pairs mode).
 
 Routing is performed by the carrier, which delivers each datagram tagged with its sender ID; unknown sender IDs are
 dropped. Upstream bandwidth scales linearly with the number of nearby players `N` (up to 20 Hz presence plus up to
@@ -714,15 +720,14 @@ headers expose no protection-disabling API.
 
 | Suite | Command | Mutants |
 |---|---|---:|
-| Presence core | `make -C core test` (`tests/test.cpp`, `tests/run.py`) | see below |
+| Codec | `make -C core test` (`tests/test.cpp`, `tests/run.py`) | see below |
 | Environment | `make -C core environment-test` | 5 |
 | Animation | `make -C core animation-test` | 3 |
 | Enemies | `make -C core enemies-test` | 6 |
 | Relay v1 | `make -C core relay-test` | 10 |
 | Broadcast v2 | `make -C core broadcast-test` | 33 |
-| Multi-peer | `mod/others_test.cpp` | none |
 
-- **Presence core:** parser/clamp/boundary, lifecycle/clock/sampler, progress handshake, 500 seeded lossy sessions
+- **Codec** (the history of this list: the link's lifecycle, handshake and lossy-session tests went with the `Core` class): parser/clamp/boundary, 500 seeded lossy sessions
   (20..150 ms delay, 10% loss, 5% dup, 3.5 s outage at t=6..9.5 s, 10,007..13,500 ms clock offset, compared against
   the analytic trajectory at `now - 120 ms`: error `< 2 m`, p99 `< 0.8 m`, final `< sqrt(0.001) m`), 150,000 random +
   150,000 checksum-valid mutated datagrams, reliable cargo fuzz. Named mutants cover version, range, teleport
@@ -742,8 +747,6 @@ headers expose no protection-disabling API.
 - **Broadcast v2:** byte-for-byte layout, 40,000 damaged datagrams, `Client`
   clock/roster/state/interpolation/fights/marks/signals/scans/steers; mutants `BCAST_WIRE_*`, `BCAST_CLIENT_*`,
   `BCAST_STATS_ALONE`.
-- **Multi-peer:** multi-player in-memory link with independent clocks, delay and loss, including an unchanged `Core`
-  peer.
 
 ### Adapter integration checklist
 

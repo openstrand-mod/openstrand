@@ -16,7 +16,7 @@ Configuration keys: [configuration.md](../configuration.md). Status: [STATUS.md]
 Configuration: `online_server` (off by default).
 
 `"online_server": "http://ADDRESS:PORT/path"` (game provider and `game_thread`) connects the game's own online layer to
-a server the players run (`world/README.md`). The address is numeric and loopback, the partner's (`peer`) or the
+a server the players run (`world/README.md`). The address is numeric and loopback or the
 listed `server` ([A group config](../configuration.md#a-group-config-no-partner)); anything else is refused when the config is read, and the proxy's network policy would refuse the connection anyway.
 The mod then does three things in the game (`online.h`; addresses in `game_offsets.md`, "Sign-in"):
 
@@ -78,7 +78,7 @@ With `"build_received": true` (needs `online_server`) the mod does two things:
   tick of the mod; the area check is what most likely took received shelters down after that (medium, static). The mod checks the code is this build's before it writes (the builder's first bytes and the 0x28
   bytes around the two), reads it back, puts it back if a write fails, and leaves it so for the run (answers only come
   from the server the config names). Only requests built from an answer are affected: the porter's builds, the save,
-  the mod's copies of a partner's structures and roads come from other code.
+  the mod's copies of other players' structures and roads come from other code.
 - **The scan.** While the game is signed in to that server, the mod looks at the construction records on the game
   thread at every tick (at most 20 times a second) and, for each record the game has just made from that server's
   answer, writes one byte: object `+0xaa` gets 0x10 (skip the range test) and loses 0x20 (skip the placement check).
@@ -98,7 +98,7 @@ by default; [Which objects a game is handed](../../hosting/server-rules.md#which
 What the scan changes: only records owned by another player (Net), in state 0, with `+0xaa` 0x20 set and 0x10 clear, not
 marked for removal (`+0xaa` 0x40, `+0xab` bit 0) and with an online id. Left alone: the porter's own (Player) and the
 game's (Stage) records, the records of the save (they carry 0x10 already), what the game has refused or built, and
-the Net copies the mod makes of a partner's structures (no online id). Each record once, by record id and online id.
+the Net copies the mod makes of other players' structures (no online id). Each record once, by record id and online id.
 The two flag bytes are read again just before the write, and nothing is written if they changed. Nothing without
 the option, without `online_server` or before the game is signed in.
 

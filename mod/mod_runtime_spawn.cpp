@@ -4,21 +4,8 @@ namespace mod_runtime {
 #ifndef _WIN32
 #pragma GCC visibility push(hidden)
 #endif
-    void Runtime::noteHandshake() {
-        if(!core->connected()||handshakeNoted==core->connectionSerial())return;
-        handshakeNoted=core->connectionSerial();progressRefusalNoted=false;
-        auto value=[](uint32_t v){return v==ds::UnknownProgress?std::string("unknown"):std::to_string(v);};
-        auto a=core->localProgress(),b=core->peerProgress();
-        std::ostringstream line;line<<"HANDSHAKE progress="<<ds::progressReason(core->progressStatus())
-            <<" local_episode="<<value(a.episode)<<" peer_episode="<<value(b.episode)
-            <<" local_progress="<<value(a.id)<<" peer_progress="<<value(b.id)<<" wire_build="<<std::hex<<std::setfill('0');
-        for(auto byte:mod::WireBuild)line<<std::setw(2)<<unsigned(byte);
-        line<<"; "<<(core->progressStatus()==ds::ProgressStatus::Mismatch?"WARNING presence allowed with progress-mismatch flag":"presence allowed")<<"\n";
-        note(line.str().c_str());
-    }
     mod::puppet::Anchor Runtime::anchorNow(){if(anchorTick!=tickId){anchorMemo=mod::puppet::readLocalAnchor(*sampler);anchorTick=tickId;}return anchorMemo;}
     bool Runtime::doubleBusy(uint64_t entity){if(!twin)return false;if(busyTick!=tickId||busyEntity!=entity){busyMemo=twin->gameUsesDouble(entity);busyTick=tickId;busyEntity=entity;}return busyMemo;}
-    bool Runtime::partnerMode() const {return twinMode==TwinMode::Peer||twinMode==TwinMode::Own;}
     size_t Runtime::arenaIndex(mod::arenakinds::Kind k){return size_t(k);}
     size_t Runtime::arenaIndex(mod::arenaload::Boss b){return size_t(mod::arenakinds::ofBoss(b));}
     mod::muleat::Gate Runtime::muleAtGate(bool gameContext){

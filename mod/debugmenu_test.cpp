@@ -116,7 +116,7 @@ void panelChecks(){
         p.run("cargo.ordercomplete",{68},120);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("order 1000000068 run42\n"));
         p.run("cargo.material",{0},130);CHECK(m.inbox.take("puppet.debug")==std::optional<std::string>("cargo.bytype 305441741 run42\n"));
         p.run("players.tagon",{},140);CHECK(m.inbox.take("puppet.ride")==std::optional<std::string>("tag on run42\n"));
-        p.run("players.peer",{},150);CHECK(m.inbox.take("puppet.double")==std::optional<std::string>("peer run42\n"));
+        p.run("players.crowd",{4},150);CHECK(m.inbox.take("puppet.double")==std::optional<std::string>("crowd 4 run42\n"));
         p.run("enemies.muledead",{},160);auto mule=m.inbox.take("puppet.cargo");CHECK(mule&&puppet::parseCargoCommand(*mule,"run42","mule")==std::optional<uint32_t>(3));
         p.run("bosses.catcherhit",{500},170);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("catcher 200 run42\n"));   // clamped to 100 %
         CHECK(p.runs()==13);
@@ -190,7 +190,7 @@ void panelChecks(){
         auto line=p.run("enemies.alarm",{},10);CHECK(line.find("not yet")!=std::string::npos&&!m.inbox.size());
         line=p.run("bosses.start",{},20);CHECK(line.find("not yet")!=std::string::npos&&!m.inbox.size());
         line=p.run("world.rain",{30},30);CHECK(line.find("off here (puppet_probe is off)")!=std::string::npos&&!m.inbox.size());
-        line=p.run("players.peer",{},40);CHECK(line=="-> puppet.double peer"&&m.inbox.size()==1);
+        line=p.run("players.crowd",{4},40);CHECK(line=="-> puppet.double crowd 4"&&m.inbox.size()==1);
         line=p.run("no.such",{},50);CHECK(line.find("no such action")!=std::string::npos);
         CHECK(p.refused()==4&&p.runs()==1);
         p.run("world.rain",{},60);p.tick(true,60);CHECK(has(m.drawn,u"(off here)")&&has(m.drawn,u"Off here: puppet_probe is off"));

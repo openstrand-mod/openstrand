@@ -1,8 +1,10 @@
-# core: presence core and relay envelopes
+# core: wire codec and relay envelopes
 
-Game-free C++17 networking library for OpenStrand: protocol 1 presence core (`core.h`, `core.cpp`, `build_id.h`),
-relay envelope version 1 (`relay.h`), and broadcast envelope version 2 (`broadcast.h`, `broadcast_client.*`). For
-contributors.
+Game-free C++17 networking library for OpenStrand: the protocol 1 wire types and codec (`core.h`, `core.cpp`,
+`build_id.h`: packet encode and decode, sanitising, the frame sampler, the optional animation, enemy and environment
+payloads), relay envelope version 1 (`relay.h`), and broadcast envelope version 2 (`broadcast.h`, `broadcast_client.*`).
+The retired two-player direct link (the `Core` class, with its handshake, ping and partner session) is gone; group
+play carries these packets through the relay and broadcast envelopes. For contributors.
 
 ## Build and test
 

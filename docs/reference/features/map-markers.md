@@ -9,12 +9,11 @@ shared](../server-api.md#chat-map-pins-travel-board-colours-and-statistics). Con
 Configuration: `group_markers` (off by default; the server's rule `map`).
 
 In group play the pins each player puts on his game's map appear on the other players' maps, labelled "Ann's marker", and
-go when he removes them. With `"group_markers": true`, `online_server` and `strand_token` in a group config (no `peer`;
-`groupmarkers.h`):
+go when he removes them. With `"group_markers": true`, `online_server` and `strand_token` in a group config (`groupmarkers.h`):
 
 - **His own pins.** About once a second, in the world only, the mod reads the game's 50 user-marker records (the pool the
   map menu's "place marker" writes: five groups of ten points, a group one pin or a route; `marker.h`), read only. The
-  pins in use, but for the partner path's own fingerprinted ones, are said whole to the server (`POST .../coop/pins` with
+  pins in use are said whole to the server (`POST .../coop/pins` with
   the notice token; [Map markers shared](../server-api.md#chat-map-pins-travel-board-colours-and-statistics)) when they change, at most once a second, and the same set
   again every 20 s so the server keeps it. A read that is not the whole block (a menu, a load) says nothing.
 - **The others' pins.** Read every 3 s (or the longer wait the server asks, at most 30 s) on a thread of its own, with

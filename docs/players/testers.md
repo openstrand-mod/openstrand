@@ -86,10 +86,6 @@ hosts.
   [rented-server.md](../hosting/rented-server.md).
 - **One PC, one copy of the game:** many tasks need one copy only (see **Needs** in the task list), and you can test
   them alone.
-- **Legacy, last: two players over a direct link.** The two-player lobby is kept working and no longer developed. One
-  chooses **Play**, **Host a game**, **Open lobby** and sends the `DS-...` invite; the other chooses **Join a friend**,
-  pastes it and **Ready**; the host chooses **Start game**. This links the two PCs directly: each player can see the
-  other's IP address, so use it only with someone you trust. Test it only to check that it still works.
 
 Use only a group server run by someone you know. The host sees every player's IP address.
 
@@ -103,7 +99,7 @@ under **Live tests wanted** the steps and the expected result.
   world and MULE cargo, finishing an order early), the story panel (F4), the status screen (F5), story cases on the map, cutscenes together, fights and bosses, signals, rescue, lockers and vehicles. **Working** lists
   features that already pass; a run on another PC or in another home is still useful. **In development — not ready for
   testing** (Strandbox, jobs, challenges and routes, hostile mode, convoys, boss replays, voice, public servers and the
-  directory) is not for testers yet: do not report these as bugs. **Legacy** is the two-player lobby. Terms:
+  directory) is not for testers yet: do not report these as bugs. The two-player lobby was retired on 2026-12-07. Terms:
   [GLOSSARY.md](../GLOSSARY.md#the-two-parts). The features of **New — please test** are on by default; the first start of a
   new version turns on any your launcher had off and says which, so there is nothing to switch on before a test.
 - **By what you have.** **One copy of the game:** you alone. **Two PCs:** two players, each in their own game, on
@@ -119,8 +115,7 @@ Only the live tests are for testers. The Test result form asks for the task id: 
 1. Start **OpenStrand**. In **Play**, set your name. Use a nickname: it is shown over your character.
 2. If the task names a test save, choose it in **Saves**, **Use this test save**, so every player starts in the same
    place. Your own co-op saves are kept in a backups folder.
-3. To join a group server, choose **Join a friend**, paste the `DSG-...` invite and choose **Join group**. For a
-   legacy lobby, follow [Find people to test with](#find-people-to-test-with).
+3. To join a group server, choose **Join a friend**, paste the `DSG-...` invite and choose **Join group**.
 4. The launcher shows the server's rules and asks two things: whether to share what you build there, and whether the
    server may take the structures already in your save. Choose, then **Join with these choices**. The game starts.
 
@@ -212,8 +207,6 @@ On a group server, kept by whoever runs it:
 - while you play: your position in the game and what you carry and wear, so nearby players can see it;
 - your IP address, in the server's log, so the host can block an address that attacks the server. Other players never
   see it. How long the log is kept depends on the host; the OpenStrand server keeps it 14 days.
-
-In a two-player lobby, no server is involved and each player's PC sees the other's IP address.
 
 The game sends its Steam sign-in data to the server it is given. The OpenStrand server does not store your Steam id and
 never shows it to other players. The README's [Privacy](../../README.md#privacy) section has the full list.

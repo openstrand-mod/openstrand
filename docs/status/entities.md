@@ -527,7 +527,7 @@ A mark links to the record of the check behind it when there is one.
 - **Voidout crater**, Despawns instantly: healing is the game's own
 - **Voidout crater**, Many at once: one per area list
 - **Voidout crater**, Placeable on a job route: saved and destructive
-- **Voidout crater**, Shown to other players: two-player link
+- **Voidout crater**, Shown to other players: legacy two-player link evidence (retired 2026-12-07)
 - **Firing Range targets**: Targets, MULEs, Demens, gazers, jellyfish and cargo of the Firing Range missions, in an area of their own; low value.
 - **Firing Range targets**, next: None planned; the open-world kinds above cover the same enemies.
 - **Firing Range targets**, Spawns in the open world: row 19

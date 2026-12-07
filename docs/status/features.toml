@@ -114,7 +114,7 @@ area = "jobs"
 
 [[feature]]
 id = "two-player-lobby"
-name = "Two-player lobby, invite and Steam launch, also across two PCs"
+name = "Two-player lobby (retired 2026-12-07; the record is kept as history)"
 pillar = "story"
 variant = ["shared"]
 area = "session"
@@ -122,50 +122,9 @@ legacy = true
 status = "Supported"
 verified = "2026-11-18"
 record = "docs/VERIFICATION.md#alpha-for-outside-testers"
-next = "live-test"
-task = "Play a two-player lobby between two PCs in different homes (the lobby is a direct link, so over a VPN) and report whether both games start and meet; only two PCs in one home have done it."
-test = "Setup: two players on PCs in different homes, joined by a VPN. Do: one chooses **Play**, **Host a game**, **Open lobby** and sends the `DS-...` invite; the other chooses **Join a friend**, pastes it and **Ready**; the host chooses **Start game**. Expect: both games start and each player sees the other's Sam with his name. Press **F2** at any problem and send the diagnostics zip."
-needs = "two-pcs"
-
-[[feature]]
-id = "notices"
-name = "Session notices in the game's info log"
-pillar = "story"
-variant = ["shared"]
-area = "session"
-legacy = true
-keys = ["notices"]
-status = "Supported"
-verified = "2026-11-10"
-record = "docs/VERIFICATION.md#session-notices-in-the-games-info-log"
-next = "none"
-
-[[feature]]
-id = "slow-link"
-name = "A slow or lossy link"
-pillar = "story"
-variant = ["shared"]
-area = "session"
-legacy = true
-status = "Supported"
-verified = "2026-11-12"
-record = "docs/VERIFICATION.md#a-slow-or-lossy-link"
-next = "none"
-
-[[feature]]
-id = "title-screen-reload"
-name = "Return to the title screen and load again while connected"
-pillar = "story"
-variant = ["shared"]
-area = "session"
-legacy = true
-status = "Supported"
-verified = "2026-11-10"
-record = "docs/VERIFICATION.md#return-to-the-title-screen-and-load-again-while"
 next = "none"
 
 # ---- Story mode: Story progress
-
 [[feature]]
 id = "cutscenes-together"
 name = "Cutscenes together, with a vote to skip"
@@ -199,254 +158,9 @@ task = "Host a shared story and join it from another home over the internet: the
 test = "Setup: two PCs, each with its own Steam account and the launcher; the host's server rule `story_save` is on. Do: the host chooses **Host a game**, **Shared story**, **Host the shared story and play**, plays and saves; the guest joins with the invite, then closes the game and joins again; then **Change...**, **Undo last host save**. Expect: the first join shows a progress window and starts from the host's save in a new playthrough named after the server; the second join continues the guest's own save; the guest's earlier story is untouched; the undo puts it back; **Play** on the host's PC says the server has the newest save."
 needs = "two-pcs"
 
-[[feature]]
-id = "host-save-handoff"
-name = "The guest starts from the host's save (launcher)"
-pillar = "story"
-variant = ["shared"]
-area = "story"
-legacy = true
-status = "Supported"
-verified = "2026-11-14"
-record = "docs/VERIFICATION.md#the-guest-starts-from-the-hosts-save"
-next = "none"
-
-[[feature]]
-id = "partner-own-body"
-name = "The partner's own body, shown without commands"
-pillar = "story"
-variant = ["shared"]
-area = "meeting"
-legacy = true
-status = "Supported"
-verified = "2026-11-08"
-record = "docs/VERIFICATION.md#the-partners-own-body"
-next = "none"
-
-[[feature]]
-id = "partner-gear"
-name = "The partner's gear"
-pillar = "story"
-variant = ["shared"]
-area = "meeting"
-legacy = true
-keys = ["partner_gear"]
-status = "Supported"
-verified = "2026-11-08"
-record = "docs/VERIFICATION.md#the-partners-gear"
-next = "none"
-
-[[feature]]
-id = "carry-visual"
-name = "The partner's carried cargo on back, hips and arms"
-pillar = "story"
-variant = ["shared"]
-area = "meeting"
-legacy = true
-keys = ["carry_visual"]
-status = "Supported"
-verified = "2026-11-13"
-record = "docs/VERIFICATION.md#the-partners-cargo-sits-where-the-game-packed"
-next = "none"
-
-[[feature]]
-id = "partner-tag"
-name = "The partner's name"
-pillar = "story"
-variant = ["shared"]
-area = "meeting"
-legacy = true
-keys = ["partner_tag"]
-status = "Supported"
-verified = "2026-11-09"
-record = "docs/VERIFICATION.md#the-partners-name"
-next = "none"
-
-[[feature]]
-id = "partner-vehicle"
-name = "The partner's vehicle, wheels and steering"
-pillar = "story"
-variant = ["shared"]
-area = "meeting"
-legacy = true
-keys = ["partner_vehicle"]
-status = "Supported"
-verified = "2026-11-14"
-record = "docs/VERIFICATION.md#the-partners-vehicle-turns-its-wheels"
-next = "none"
-
-[[feature]]
-id = "partner-ride-along"
-name = "Riding along on the partner's bike or truck, J"
-pillar = "story"
-variant = ["shared"]
-area = "meeting"
-legacy = true
-status = "Supported"
-verified = "2026-11-14"
-record = "docs/VERIFICATION.md#riding-along-on-the-partners-bike"
-next = "none"
-
-[[feature]]
-id = "partner-truck-keep-out"
-name = "The partner's truck keeps this porter out"
-pillar = "story"
-variant = ["shared"]
-area = "meeting"
-legacy = true
-status = "Supported"
-verified = "2026-11-13"
-record = "docs/VERIFICATION.md#the-partners-truck-keeps-this-porter-out"
-next = "none"
-
-[[feature]]
-id = "partner-cart"
-name = "The partner's floating carriers"
-pillar = "story"
-variant = ["shared"]
-area = "meeting"
-legacy = true
-keys = ["partner_cart"]
-status = "Supported"
-verified = "2026-11-14"
-record = "docs/VERIFICATION.md#the-partners-floating-carriers"
-next = "none"
-
-[[feature]]
-id = "partner-down-caught"
-name = "The partner down, caught or calling out"
-pillar = "story"
-variant = ["shared"]
-area = "meeting"
-legacy = true
-status = "Supported"
-verified = "2026-11-14"
-record = "docs/VERIFICATION.md#the-partner-is-down-or-caught-by-bts"
-next = "none"
-
-[[feature]]
-id = "partner-shout-scan-vitals"
-name = "Shout, scan and vitals"
-pillar = "story"
-variant = ["shared"]
-area = "meeting"
-legacy = true
-keys = ["partner_shout", "partner_scan", "partner_vitals"]
-status = "Experimental"
-verified = "partly 2026-11-15"
-record = "docs/VERIFICATION.md#shout-scan-and-vitals-for-the-partner"
-next = "none"
-
 # ---- Story mode: Playing together
-
-[[feature]]
-id = "partner-likes"
-name = "Likes for the partner, L"
-pillar = "story"
-variant = ["shared"]
-area = "together"
-legacy = true
-keys = ["partner_likes"]
-status = "Experimental"
-verified = "2026-11-09"
-record = "docs/VERIFICATION.md#likes-for-the-partner"
-next = "none"
-
-[[feature]]
-id = "partner-marker"
-name = "The partner on the map, and pings"
-pillar = "story"
-variant = ["shared"]
-area = "together"
-legacy = true
-keys = ["partner_marker"]
-status = "Supported"
-verified = "2026-11-08"
-record = "docs/VERIFICATION.md#the-partner-on-the-map-and-pings"
-next = "none"
-
 # ---- Story mode: The shared world
-
-[[feature]]
-id = "shared-structures"
-name = "Shared structures: built, dismantled, upgraded, saved ones on joining"
-pillar = "story"
-variant = ["shared"]
-area = "world"
-legacy = true
-keys = ["share_saved_structures"]
-status = "Supported"
-verified = "2026-11-14"
-record = "docs/VERIFICATION.md#structure-upgrades-are-shared-in-both-directions"
-next = "none"
-
-[[feature]]
-id = "share-roads"
-name = "Roads: paver deliveries and built roads"
-pillar = "story"
-variant = ["shared"]
-area = "world"
-legacy = true
-keys = ["share_roads"]
-status = "Supported"
-verified = "2026-11-13"
-record = "docs/VERIFICATION.md#roads-paver-deliveries-and-built-roads-are"
-next = "none"
-
 # ---- Story mode: Enemies, weather and fights
-
-[[feature]]
-id = "share-environment"
-name = "Shared rain and timefall; BT areas follow it"
-pillar = "story"
-variant = ["shared"]
-area = "enemies"
-legacy = true
-keys = ["share_environment"]
-status = "Supported"
-verified = "2026-11-12"
-record = "docs/VERIFICATION.md#shared-rain-and-timefall"
-next = "none"
-
-[[feature]]
-id = "share-enemies-mules"
-name = "MULEs down and camps alarmed"
-pillar = "story"
-variant = ["shared"]
-area = "enemies"
-legacy = true
-keys = ["share_enemies"]
-status = "Supported"
-verified = "2026-11-12"
-record = "docs/VERIFICATION.md#a-mule-one-player-puts-down-is-down-for-the"
-next = "none"
-
-[[feature]]
-id = "share-enemies-bts"
-name = "BT kills, the catcher fight and cleared areas"
-pillar = "story"
-variant = ["shared"]
-area = "enemies"
-legacy = true
-keys = ["share_enemies"]
-status = "Supported"
-verified = "2026-11-14"
-record = "docs/VERIFICATION.md#bts-kills-the-boss-fight-and-the-cleared-area"
-next = "none"
-
-[[feature]]
-id = "share-enemies-voidouts"
-name = "Voidout craters"
-pillar = "story"
-variant = ["shared"]
-area = "enemies"
-legacy = true
-keys = ["share_enemies"]
-status = "Supported"
-verified = "2026-11-13"
-record = "docs/VERIFICATION.md#voidout-craters-are-shared"
-next = "none"
-
 [[feature]]
 id = "group-bosses"
 name = "Story bosses together: the six Boss Battle bosses, BT and human"
@@ -464,32 +178,6 @@ test = "Developer test: a hand-written `mod.json` with `group_bosses` (and `grou
 needs = "two-pcs"
 
 # ---- Story mode: Orders and deliveries
-
-[[feature]]
-id = "share-orders"
-name = "Standard orders shared"
-pillar = "story"
-variant = ["shared"]
-area = "orders"
-legacy = true
-keys = ["share_orders"]
-status = "Supported"
-verified = "2026-11-12"
-record = "docs/VERIFICATION.md#a-standard-order-one-player-takes-on-is-the"
-next = "none"
-
-[[feature]]
-id = "share-order-units"
-name = "Split deliveries"
-pillar = "story"
-variant = ["shared"]
-area = "orders"
-legacy = true
-keys = ["share_order_units"]
-status = "Experimental"
-verified = "2026-11-12"
-record = "docs/VERIFICATION.md#a-split-delivery"
-next = "none"
 
 [[feature]]
 id = "group-replays"
@@ -2692,18 +2380,6 @@ status = "Experimental"
 verified = "partly 2026-11-13"
 record = "docs/VERIFICATION.md#two-faults-of-the-game-after-taking-an-order"
 next = "none"
-
-[[feature]]
-id = "undressable-body"
-name = "A body that cannot be dressed falls back to the resident double"
-pillar = "foundation"
-area = "engineering"
-status = "In development"
-record = "docs/VERIFICATION.md#a-partner-body-that-cannot-be-dressed"
-next = "live-test"
-task = "Start a brand-new save (the prologue, where the porter wears a one-part set) with a partner connected and check that the game's resident double stands in until the porter is dressed (no prologue save has been tried)."
-test = "Setup: two players in a two-player lobby, the host on a new game started in the prologue. Do: connect and look at each other before and after the porter gets his first outfit. Expect: the other player is shown (as the game's resident double) with no gear or name floating on an invisible body; after dressing, his own body appears."
-needs = "two-pcs"
 
 [[feature]]
 id = "test-fast-timers"

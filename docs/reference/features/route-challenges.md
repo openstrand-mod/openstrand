@@ -99,7 +99,7 @@ carried weight; rules the mod cannot check are not offered.
     (`%LOCALAPPDATA%\OpenStrand\redirect-data\mod\routes\` in player sessions; the game folder in fake-world
     tests), containing the `DSR1-...` string with default rules (10 m width, 10 m zones, 5 s grace, no limits) and the
     player's nickname as author.
-- **Requirements.** Needs the game position provider; does not require a partner, a server or `notices`.
+- **Requirements.** Needs the game position provider; does not require a server or other players.
 
 ## Running a challenge
 
@@ -109,8 +109,7 @@ provider). The mod decodes the string on startup and refuses to start with a rea
 
 During a run:
 
-- Info-log notices are emitted regardless of `notices`: the first route line brings the info log up without
-  `notices` and without the partner lines. Each is also written to the mod log as `ROUTE <kind>: <sentence>`
+- Info-log notices are emitted by the route itself: the first route line brings the info log up. Each is also written to the mod log as `ROUTE <kind>: <sentence>`
   (`notice.h` kind Route):
   `"Challenge <name>: go to the start (340 m)."`, `"At the start of <name>. Go when ready."`, `"<name> started."`,
   `"Leaving the corridor: 5 s. Corridor: 12 m to your left."`, `"Back in the corridor."`,
@@ -134,7 +133,7 @@ route are not drawn because the game's user markers are saved with the save file
 ## Starting together
 
 Config key `route_together` (off by default; enabled by the launcher in group play; needs the broadcast relay,
-others, no peer and **K**) lets nearby players running the same challenge start on one shared countdown.
+others and **K**) lets nearby players running the same challenge start on one shared countdown.
 
 - **Request.** When `route_together` is on and a challenge is loaded, **K** acts as the start-together key instead of
   the recorder. Pressing **K** while `ready` sends relay `SIGNAL` kind `RaceStart` (`111`) with the challenge's IEEE

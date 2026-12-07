@@ -1164,7 +1164,7 @@ multi_sam = { state = "n/a" }
 pathing = { state = "n/a" }
 options = { state = "n/a" }
 route = { state = "n/a", note = "saved and destructive" }
-synced = { state = "works", ref = "docs/VERIFICATION.md#voidout-craters-are-shared", note = "two-player link" }
+synced = { state = "works", ref = "docs/VERIFICATION.md#voidout-craters-are-shared", note = "legacy two-player link evidence (retired 2026-12-07)" }
 
 [[entity]]
 id = "firing-range-targets"

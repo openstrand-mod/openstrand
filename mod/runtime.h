@@ -42,7 +42,6 @@ constexpr int INVALID_SOCKET=-1;
 #include "puppet.h"
 #include "double.h"
 #include "controls.h"
-#include "wheels.h"
 #include "carts.h"
 #include "body.h"
 #include "vehicle.h"
@@ -79,7 +78,6 @@ constexpr int INVALID_SOCKET=-1;
 #include "orderload.h"
 #include "story.h"
 #include "guard_win.h"
-#include "link.h"
 #include "bugmark.h"
 #include "../common/diag_log.h"
 #include "nametag.h"
@@ -161,7 +159,6 @@ constexpr int INVALID_SOCKET=-1;
 #include "marker.h"
 #include "carry_visual.h"
 #include "gear.h"
-#include "outfit.h"
 #include "structures.h"
 #include "others.h"
 #include "death_pose.h"
@@ -246,8 +243,10 @@ template<class T> struct Background {
 
 // Every CARGO event type has one meaning: two features on one type swallow each other's events (cart cases once took
 // the voidout's 17; the bt regression caught it).
+// Retired types stay listed so that nothing reuses them while older builds may still send them: 8 (the partner's
+// outfit) and 15 (its structure levels).
 namespace wiretypes {
-constexpr uint8_t all[]={2,3,4,5,mod::carry::WireType,mod::gear::GearWireType,mod::outfit::WireType,mod::likes::WireType,mod::nametag::WireType,
+constexpr uint8_t all[]={2,3,4,5,mod::carry::WireType,mod::gear::GearWireType,8,mod::likes::WireType,mod::nametag::WireType,
     mod::enemies::WireType,mod::orders::WireType,mod::bts::WireType,mod::roads::WireType,15,mod::carryplace::WireType,mod::voidout::WireType,
     mod::carryplace::CartWireType,mod::signals::EventWireType,mod::signals::VitalsWireType,mod::bugmark::WireType};
 constexpr bool distinct(){for(size_t i=0;i<sizeof all;++i)for(size_t j=i+1;j<sizeof all;++j)if(all[i]==all[j])return false;return true;}
@@ -262,17 +261,10 @@ namespace mod_runtime {
 #pragma GCC visibility push(hidden)
 #endif
 struct PadShared {std::mutex lock;mod::pad::Player player;std::atomic<bool> enabled{false};std::atomic<uint64_t> calls{0},active{0};mod::spectate::ScriptedHold spectateHold;};
-struct Cache final:ds::StateProvider {
-    // Game-thread progress discovery precedes the first game-provider handshake.
-    ds::Progress story{};bool progressReady=true;
-    ds::Progress readProgress() const override {return story;}
-    bool readyForSession() const override {return progressReady;}
+// This porter as the provider read him this tick (what the other players are sent).
+struct Cache {
     uint64_t sampledAt=0;
-    uint64_t localSampleTime(uint64_t) const override {return sampledAt;}
-    ds::State local; ds::Render remote;bool available=false, gated=true, stickyTeleport=false;
-    bool readLocal(ds::State& s) override {s=local;return available;}
-    bool isInCutsceneOrLoading() const override {return gated;}
-    void applyRemote(const ds::Render& r) override {remote=r;}
+    ds::State local;bool available=false, gated=true;
 };
 extern const diag::Host* diagnosticHost;
 extern std::string error;
@@ -289,21 +281,18 @@ extern std::atomic<unsigned> menuKey;
 extern std::atomic<uint64_t> menuKeyFrom, menuKeyUntil;
 bool rawKeyDown(unsigned vk);
 bool modKey(unsigned vk);
-struct Runtime final:ds::Transport {
+struct Runtime final {
     mod::Config config;
     diag::Session diagnostic;mod::bugmark::Button bugButton;uint64_t flightAt=0;
     // Session progress and join-at-host: a decision and a log, plus one native move only with join_move native.
-    uint64_t nextProgressRead=0,handshakeNoted=0;bool progressRefusalNoted=false;std::string progressReason;uint64_t firstProgressRead=0;
-    void noteHandshake();
+    uint64_t nextProgressRead=0;std::string progressReason;
     // End session progress block.
     std::unique_ptr<mod::discovery::Worker> discovery;
     mod::TimerResolution timerResolution;
-    mod::Histogram networkTick, providerTick, sendInterval, sampleAge, receiveApply, deliveryLateness;
-    uint64_t lastNetwork=0,lastProvider=0,lastPresence=0,unappliedReceive=0;
-    uint64_t pingSent=0,pongReceived=0,firstPing=0,lastPing=0,firstPong=0,lastPong=0;
-    uint64_t observedClockStep=0;double measuredRtt=-1;
+    mod::Histogram networkTick, providerTick;
+    uint64_t lastNetwork=0,lastProvider=0;
+    uint64_t observedClockStep=0;
 
-    SOCKET socket=INVALID_SOCKET;sockaddr_in peer{};
     std::timed_mutex mutex;std::atomic<bool> running{false};std::thread worker;
     // Where the game-thread tick is, for a stall report: a native game call that faults is resumed by the game's own
     // exception handling above the mod, so the mod's lock stays held and the mod stops (live 2026-11-07).
@@ -337,17 +326,10 @@ struct Runtime final:ds::Transport {
     uint64_t gameRejected=0;bool dispatchVerified=false,staleCommandNoted=false;
     std::filesystem::path puppetCommand;
     std::unique_ptr<mod::puppet::Probe> puppet;
-    // The game's resident Sam double, borrowed as the partner's body (double.h). Armed only by a command for this process.
-    enum class TwinMode {None,Echo,Lead,Peer,Own};
-    std::filesystem::path twinCommand;std::unique_ptr<mod::puppet::Double> twin;TwinMode twinMode=TwinMode::None;
-    uint64_t peerCopied=~0ull;   // group play's `peer`: the other player the double copies (0: none shown; ~0: not copying)
-    // Own-body mode: the partner is drawn with a Sam the mod made (OwnBody), driven by a second Double backend.
-    std::unique_ptr<mod::puppet::OwnBody> own;std::unique_ptr<mod::puppet::Double> ownTwin;uint64_t ownEntity=0;unsigned dressMask=mod::puppet::DressArtPartsInPlace;
-    uint64_t ownWorld=0;unsigned ownQuietTicks=mod::others::Bodies::QuietTicks;
-#ifdef MOD_FAKE_NETWORK
-    unsigned fakeOwnMade=0,fakeOwnRemoved=0,fakeOwnBorrowed=0,fakeOwnBootsRemoved=0;bool fakeOwnBoots=false;
-#endif
-    bool partnerMode() const;
+    // The game's resident Sam double (double.h): never driven, kept to tell when the game itself uses it (a private room,
+    // doubleBusy). twinCommand: puppet.double, the lab's `crowd N`.
+    std::filesystem::path twinCommand;std::unique_ptr<mod::puppet::Double> twin;
+    unsigned dressMask=mod::puppet::DressArtPartsInPlace;   // how the other players' bodies are dressed (puppet.h nativeDress)
     std::filesystem::path cargoCommand;std::function<void(uint32_t,const mod::puppet::Transform&)> cargoCreate;
     mod::cargo::Refusals cargoIdRefusals;   // ids the game cannot make, refused before CreateBaggage/CreateAndAddBaggageToPlayer (cargo.h)
     // Open-world spawner lab commands (spawners.h, puppet.cargo): what they made in this world (the MULEs by trap key, the
@@ -1431,43 +1413,32 @@ struct Runtime final:ds::Transport {
     // Where the copy of a backpack is (the cases hang on it). The fake world's copies have no place of their own: the body's.
     mod::Pose packPose(uint64_t pack,uint64_t body);
     uint32_t gearChurnMode=0,gearChurnLeft=0;uint64_t gearChurnAt=0;
-    // The partner's own gear (gear.h, CARGO type 7): what they show, and what this porter shows sent to them.
-    // The partner's outfit (outfit.h, CARGO type 8): their enabled art parts, and this porter's sent to them.
-    std::optional<mod::outfit::Parts> partnerParts;mod::outfit::Sender outfitTx;uint64_t outfitAt=0;
-    std::optional<mod::gear::WornSet> partnerWorn;mod::gear::WornReceiver wornRx;mod::gear::WornSender wornTx;uint64_t wornReadAt=0;
+    uint64_t wornReadAt=0;   // this porter's gear, last read (tickGear)
     // Read-only vehicle diagnostics. No changes to presence or actor control (vehicle.h).
     std::filesystem::path vehicleCommand;std::unique_ptr<mod::vehicle::Monitor> vehicleMonitor;
     // Optional environment sampling and host time setter. Only the verified callback can call the export.
     std::filesystem::path environmentCommand;std::unique_ptr<mod::environment::Reader> environmentReader;
-    std::unique_ptr<mod::environment::Sync> environmentSync;uint64_t environmentReadAt=0,environmentApplyAt=0;bool environmentSend=false;std::string environmentLastRow;
-    std::unique_ptr<mod::weather::Share> weatherShare;std::optional<float> hostRain;uint64_t hostRainAt=0;   // guest: shared rain
     std::function<void(uint64_t,const mod::puppet::Transform&)> cargoPlace;   // record address, new place (research H7b)
     std::function<void(uint32_t)> cargoGive,cargoDelete;std::function<void(uint8_t,const mod::puppet::Transform&,bool)> construct;std::function<uint32_t(uint8_t,const mod::puppet::Transform&,const std::vector<uint16_t>&)> constructRequest;std::function<bool(uint64_t,unsigned,bool)> partToggle;
     std::function<void(const std::array<float,4>&,const std::array<float,4>&,const mod::puppet::Transform&,bool,bool,bool)> unconstruct;
     std::function<void()> continueLastSave;mod::AutoContinue autoContinue;bool autoNoted=false,continueAgain=false;
     std::function<bool()> gameEvent;bool inEvent=false;uint64_t eventOverAt=0;std::atomic<bool> fakeEvent{false};
-    // Shared cargo (cargo.h): placements read from the game's cargo map go to the partner; theirs are created here.
-    mod::cargo::Sync cargoSync;uint64_t cargoReadAt=0,cargoManagerSlot=0,cargoManagerVtable=0,cargoSent=0,cargoMade=0,cargoTaken=0,cargoRemoved=0;
+    // The game's cargo manager (cargo.h), found at start: the record table's owner.
+    uint64_t cargoManagerSlot=0,cargoManagerVtable=0;
     unsigned cargoLimit=mod::cargo::FirstRecords;   // the quick-scan mark last logged
-    mod::cargo::Snapshot cargoSnap;   // the record table, one read for the partner link, the case ledger and the hand-over (cargo.h)
+    mod::cargo::Snapshot cargoSnap;   // the record table, one read for the case ledger and the hand-over (cargo.h)
     bool cargoIdsSet=false;
     // The game's creator of an order's cargo, for the story cases (orderload.h).
     std::function<bool(const mod::orderload::Case&)> orderCaseCreate;bool orderCaseTried=false;
     void needOrderCaseCreate();
-    void tickCargo(uint64_t now);
-    // --- Map markers (marker.h): the partner on the map and pings. OFF until `puppet.marker` arms it for this process.
-    // --- The partner's vehicle (ride.h): opt-in (partner_vehicle, or `puppet.ride on`). `lead K` is a one-copy test: the
-    // vehicle of kind K drives 8 m ahead of this porter as if a partner rode it.
-    std::filesystem::path rideCommand;std::unique_ptr<mod::ride::PartnerVehicle> ride;bool rideOn=false,rideConfigDone=false;
-    uint8_t rideLead=0;uint64_t ridePorter=0;bool rideHideRider=false;   // test: `rider` hides the body while its vehicle is drawn
+    // puppet.ride: the lab's commands for this porter and the drawn bodies (tickRide).
+    std::filesystem::path rideCommand;
     std::function<void(uint64_t,const mod::puppet::Transform&)> rideTeleport;   // lab test: `goto X Y Z` (game axes)
-    void makeRide();
-    // Riding along on the partner's truck (passenger.h).
-    // This porter's own vehicle, as the provider last saw it (game axes): where a partner riding along is held.
+    // This porter's own vehicle, as the provider last saw it (game axes).
     struct LocalVehicle { bool riding=false; uint8_t kind=0; std::array<double,3> position{}; std::array<float,9> rotation{}; uint64_t at=0; uint64_t entity=0; };
-    LocalVehicle localVehicle;bool partnerAboard=false;mod::puppet::FloatVariable restVar;bool localResting=false;
-    // The porter's own animation controls (controls.h): read every frame, sent beside presence; echo keeps its own.
-    mod::controls::Binding controlBinding;mod::controls::Gather controlGather;bool echoOwn=false;uint64_t controlEntity=0;std::atomic<uint64_t> frameSamples{0};
+    LocalVehicle localVehicle;mod::puppet::FloatVariable restVar;bool localResting=false;
+    // The porter's own animation controls (controls.h): read every frame, sent to the other players.
+    mod::controls::Binding controlBinding;uint64_t controlEntity=0;std::atomic<uint64_t> frameSamples{0};
     // Every game frame between ticks (mod_game_thread_frame): the porter's controls only, so that a one-frame pulse is
     // seen. Reads only; the porter of the last tick (readPorter checks the manager still belongs to it).
     // Its own lock (the runtime's is held by the network thread every few milliseconds); the tick says whether it is wanted.
@@ -1475,14 +1446,11 @@ struct Runtime final:ds::Transport {
     std::atomic<uint64_t> gameFrames{0},gameFramesAt{0};
     bool sampleControls();
     mod::carryplace::SlotCache handSlots;uint8_t handsNoted=0;
-    std::vector<mod::carryplace::Placed> partnerHands;
-    // Floating carriers (carts.h): the partner's towed carts made here, and what this porter tows.
-    mod::carts::Display cartDisplay;std::optional<mod::carts::Api> cartApi;bool cartTried=false;size_t cartsNoted=0,partnerCartsNoted=0;
+    // Floating carriers (carts.h): what this porter tows.
+    std::optional<mod::carts::Api> cartApi;bool cartTried=false;size_t cartsNoted=0;
     // The world those displays' actor ids belong to: a load, a Game Over or another porter/actor manager forgets them
     // without removal (the game may reuse an id for an unrelated cart); inside one world they are removed normally.
     mod::carts::World cartWorld;void forgetCartsAtWorldChange();
-    std::vector<mod::wheels::Joint> partnerJoints;uint16_t partnerSkeleton=0;bool wheelsReadNoted=false,wheelsWriteNoted=false;   // the partner's wheels (tickRide)   // the cases in the partner's hands, relative to his root (tickStack)
-    std::deque<std::pair<uint64_t,ds::Animation>> echoControls;std::array<uint8_t,ds::AnimationBoolBytes> echoLast{};bool echoHave=false;
     std::function<void(uint64_t,const mod::puppet::Transform&)> keepOut;uint64_t keptOutNoted=0;
     mod::passenger::Rider rider;mod::passenger::Api passengerApi;bool passengerTried=false;mod::marker::KeyEdge passengerEdge;std::optional<std::array<float,3>> seatTest;std::optional<mod::passenger::Seat> heldSeat;uint64_t seatedAt=0;   // heldSeat: a `place` seat being ridden (moved every frame)uint64_t seatedAt=0;
     // A rider held at a place (the bike): the place follows the display vehicle. Every tick and every frame between.
@@ -1513,30 +1481,22 @@ struct Runtime final:ds::Transport {
     mod::puppet::Transform gotoAsked{};uint64_t gotoUntil=0;std::function<void(uint64_t,const mod::puppet::Transform&)> gotoExact;
     void watchGoto(uint64_t now);
     void tickRide(const mod::puppet::Anchor& anchor,uint64_t now);
-    // --- The partner's carried cargo drawn on the partner body (cargo_stack.h): with carry_visual, from the partner's
-    // carry summary (backpack slot); `puppet.ride` "stack N" / "stack auto" / "stack off" / "stack at ..." test it.
-    // One stack per body (cargo_stack.h, Stacks): key 0 is the partner's, a player's id another player's (config
-    // others_carry: the nearest N others who carry something and whose body wears a copy of the backpack).
+    // --- What the other players carry, drawn on their bodies (cargo_stack.h): one stack per body, by the player's id
+    // (config others_carry: the nearest N others who carry something and whose body wears a copy of the backpack).
+    // `puppet.ride` "stack at ..." / "stack across ..." move the cases.
     std::unique_ptr<mod::stack::Stacks> stacks;mod::others::Nearest othersNearest;
 #ifdef MOD_FAKE_NETWORK
     struct FakeCase {uint32_t item=0;std::array<double,3> at{};};std::map<uint64_t,FakeCase> fakeCases;uint64_t fakeCaseNext=0x50000000;
 #endif
-    bool stackTried=false;Background<mod::stack::Api> stackJob;int stackTest=-1;uint64_t stackPorter=0;
+    bool stackTried=false;Background<mod::stack::Api> stackJob;uint64_t stackPorter=0;
     std::optional<mod::stack::Layout> stackLayout;
-    // Where each case sits (carry_place.h): this porter's go out measured from his backpack; the partner's are drawn
-    // at the same places on the copy of the backpack the body wears.
-    mod::carryplace::Sender placeTx;mod::carryplace::Receiver placeRx;std::optional<std::vector<mod::carryplace::Placed>> placeShown;
-    mod::carryplace::Sender cartPlaceTx{mod::carryplace::CartWireType};mod::carryplace::Receiver cartPlaceRx{mod::carryplace::CartWireType};std::optional<std::vector<mod::carryplace::Placed>> cartPlaceShown;uint64_t cartPlaceReadAt=0;
-    uint64_t ownBackpack=0,placeReadAt=0,placeSent=0;
+    // Where each case sits (carry_place.h): this porter's go out measured from his backpack; the other players' are
+    // drawn at the same places on the copy of the backpack each body wears.
+    uint64_t ownBackpack=0,placeReadAt=0;
     static std::vector<mod::stack::Item> backpackItems(const std::optional<mod::carry::Summary>& s);
-    void tickStack(uint64_t body,const mod::puppet::Anchor& anchor);
-    // What the partner's body carries now (the partner path as it was; `load` stays not permitted when nothing is to show).
-    void partnerLoad(uint64_t body,mod::stack::Load& load);
-    // --- Likes for the partner (likes.h): opt-in partner_likes. L sends one like (at most one per 1.5 s); a like that
-    // arrives is given to this porter the game's way (at most one a second, ten a minute).
-    std::vector<ds::CargoEvent> likeIn;mod::likes::Sender likeTx;mod::likes::Receiver likeRx;mod::marker::KeyEdge likeEdge;
-    std::optional<mod::likes::Api> likesApi;bool likesTried=false;Background<mod::likes::Api> likesJob;uint64_t likesSent=0,likesGiven=0;
-    void tickLikes(uint64_t now);
+    void tickStack(const mod::puppet::Anchor& anchor);
+    // The game's own way to give this porter a like (likes.h), for the group's likes (tickGroupPings).
+    std::optional<mod::likes::Api> likesApi;bool likesTried=false;Background<mod::likes::Api> likesJob;
     // --- Pings and likes in group play (grouppings.h): opt-in group_pings, over the relay's broadcast mode (SIGNAL). B
     // pings where this porter stands, for the players near who see him and on his own HUD; L gives the nearest other
     // player within 25 m a like. The others' pings are HUD marks for 30 s (tickHudMarkers) and a line in the info log
@@ -1680,22 +1640,14 @@ struct Runtime final:ds::Transport {
     bool handKeyShared() const;
     void routeHandKey(uint64_t now);
     void tickGroupCarry(uint64_t now);
-    // --- Shout, scan and vitals for the partner (signals.h). Each key covers both directions: what this porter does
-    // is sent, and what the partner does is shown. `puppet.ride` "voice N", "pulse" and "vitals" try one piece alone.
-    std::vector<ds::CargoEvent> signalIn;mod::signals::EventSender signalTx;mod::signals::EventReceiver signalRx;
-    mod::signals::VitalsSender vitalsTx;mod::signals::VitalsReceiver vitalsRx;mod::signals::LabelPacer tagPacer;
-    std::optional<mod::signals::VoiceApi> voiceApi;std::optional<mod::signals::PulseApi> pulseApi;bool voiceTried=false,pulseTried=false;
-    Background<mod::signals::VoiceApi> voiceJob;Background<mod::signals::PulseApi> pulseJob;
-    uint64_t signalBody=0,signalReadAt=0,vitalsReadAt=0;int voiceTest=-1;bool pulseTest=false,vitalsTest=false,scanNoted=false;
-    mod::puppet::FloatVariable unbalanceVar,overVar;mod::signals::Vitals vitalsNoted;
-    bool playVoice(unsigned index,const char* why);
-    bool showPulse(const char* why);
-    void tickSignals(uint64_t now);
+    // A shout's voice line played from a caller's body (signals.h VoiceApi), for the group's shouts (tickGroupSignals).
+    std::optional<mod::signals::VoiceApi> voiceApi;bool voiceTried=false;Background<mod::signals::VoiceApi> voiceJob;
+    mod::puppet::FloatVariable unbalanceVar,overVar;   // this porter's balance and load, read for the group's signals
     // --- A private online server (online.h): opt-in `online_server`. The game's sign-in address is pointed at it as
     // soon as the image is checked, and the game is asked to sign in while its login task is idle.
     std::optional<mod::online::Api> onlineApi;bool onlineTried=false,onlinePointed=false;Background<mod::online::Api> onlineJob;
     mod::online::Requester onlineAsk;mod::online::Resumer onlineResume;mod::online::State onlineSeen;
-    mod::vitals::Reporter vitalsReport;mod::vitals::State vitalsSeen;uint64_t vitalsAt=0;uint16_t vitalsFlags=0;bool partnerLaid=false;
+    mod::vitals::Reporter vitalsReport;mod::vitals::State vitalsSeen;uint64_t vitalsAt=0;uint16_t vitalsFlags=0;
     mod::vitals::CallReporter callReport;mod::puppet::FloatVariable callTypeVar,callForceVar;bool callSeen=false;
     void tickOnline(uint64_t now);
     // --- Received structures built (received.h): opt-in `build_received`. While the game is signed in to the server
@@ -2238,7 +2190,6 @@ struct Runtime final:ds::Transport {
     // "tag all" lifts the limit (a label for every shown body; not run live), "tag near" puts it back.
     std::unique_ptr<mod::nametag::Tags> nameTags;bool tagTried=false,tagTest=false;Background<mod::nametag::Api> tagJob;uint64_t tagPorter=0;
     size_t tagLimit=mod::nametag::LabelsAtOnce;
-    mod::nametag::Sender nameTx;mod::nametag::Receiver nameRx;std::string partnerName;
 #ifdef MOD_FAKE_NETWORK
     struct FakeLabel {std::u16string name;std::array<double,3> at{};};std::map<uint64_t,FakeLabel> fakeLabels;uint64_t fakeLabelNext=0x100;
 #endif
@@ -2249,38 +2200,19 @@ struct Runtime final:ds::Transport {
     uint32_t playerColour(uint64_t id) const;
     mod::colours::Roster coloursLogged;
     void tickPlayerColours();
-    void tickTag(uint64_t body,const mod::puppet::Anchor& anchor);
-    std::filesystem::path markerCommand;std::unique_ptr<mod::marker::Markers> markers;std::vector<ds::CargoEvent> pingIn;
-    mod::marker::KeyEdge pingEdge;unsigned pingKey=0;bool markerConfigDone=false;Background<mod::marker::Api> markerJob;
-    void makeMarkers();
-    void tickMarkers(uint64_t now);
-    // --- end map markers
-    // --- ds3: what the partner carries (carry_visual.h); opt-in with carry_visual, read-only, the sink only logs ---
-    struct CarryLog final:mod::carry::Sink {
-        std::function<void(const std::string&)> log;explicit CarryLog(std::function<void(const std::string&)> f):log(std::move(f)){}
-        std::optional<mod::carry::Summary> shown;   // drawn by tickStack
-        void attach(const mod::carry::Summary& s) override {shown=s;log("CARRY partner shows "+mod::carry::describe(s)+"\n");}
-        void detach() override {shown.reset();log("CARRY partner shows nothing\n");}
-        void hold(uint32_t,uint8_t) override {log("CARRY refused: a cargo record on the partner body would be this porter's cargo\n");}
-    } carrySink{[this](const std::string& s){note(s.c_str());}};
-    mod::carry::Exchange carry;uint64_t carryReadAt=0,carrySent=0;std::string carryLast;
+    void tickTag(const mod::puppet::Anchor& anchor);
+    std::filesystem::path markerCommand;
+    // --- What this porter carries (carry_visual.h), read for the other players (others_carry) ---
+    uint64_t carryReadAt=0;std::string carryLast;
 #ifdef MOD_FAKE_NETWORK
     std::optional<mod::carry::Summary> fakeCarried;
 #endif
     void tickCarry(uint64_t now);
-    // --- end ds3 ---
-    // Shared structures (structures.h): what this porter builds goes to the partner; theirs appear here as Net structures.
-    // Upgrades (structures.h, LevelSync): event type 15, item = level, ref = the structure's ref.
-    static constexpr uint8_t LevelWire=15;
-    mod::structures::LevelSync levelSync;mod::structures::MaterialSync materialSync;mod::roads::Levels levelApi;std::vector<ds::CargoEvent> levelIn;std::map<uint64_t,std::pair<uint32_t,uint64_t>> levelWants;bool levelTried=false,levelTell=false;
-    mod::structures::Sync structSync{mod::structures::clockNow()};uint64_t structReadAt=0,structSent=0,structMade=0,structIdBase=0,imageSize=0,structPorter=0,structSettled=0;bool structTimed=false,structLinked=false,structTell=false;
-    void tickStructures(uint64_t now);
-    mod::structures::NetCopies netCopies;uint64_t structRemoved=0;
-    std::vector<ds::CargoEvent> structIn;
-    std::map<uint64_t,mod::structures::KindData> structKinds;bool structServedTried=false;   // the partner's per-kind data by ref, until its structure arrives
-    // Shared orders (orders.h): opt-in share_orders. Standard orders only.
-    mod::orders::UnitSync unitSync;
-    mod::orders::Sync orderSync;std::vector<ds::CargoEvent> orderIn;std::function<bool(uint64_t,uint8_t)> orderRequest;
+    // --- end ---
+    // Structure levels (roads.h Levels), for the group's levels (tickGroupRoads).
+    mod::roads::Levels levelApi;bool levelTried=false;
+    uint64_t imageSize=0;
+    std::function<bool(uint64_t,uint8_t)> orderRequest;   // the game's own request on an order (orders.h)
     mod::orders::Snapshot orderSnap;   // the order and unit tables, one read for every consumer in 200 ms (orders.h)
     uint64_t orderReadAt=0,orderSent=0,orderApplied=0;bool orderTried=false,orderLinked=false;
     // The story's saves for the lab commands (puppet.story, tickStory) and the host's finished-order capture (story.h).
@@ -2307,11 +2239,10 @@ struct Runtime final:ds::Transport {
     // update job: an unlocked write to another entity's queue of deferred calls from another worker, which is what
     // corrupted those queues (game_offsets.md, "Deferred rep calls"). The body has no inventory to show: the bit is
     // kept clear on the body.
-    uint64_t kukanBody=0,kukanComponent=0,kukanCleared=0,kukanNoted=0,kukanNotedAt=0;
-    void quietBodyInventory(uint64_t body,uint64_t now);
+    uint64_t kukanCleared=0,kukanNoted=0,kukanNotedAt=0;
     void quietInventoryOf(uint64_t body,uint64_t now,uint64_t& kukanBody,uint64_t& kukanComponent);
     // One tick of the crowd experiment (game thread, after the partner's body was driven).
-    void tickCrowd(const mod::puppet::Anchor& anchor,const mod::puppet::Transform* goal,const ds::Animation* sample,bool fresh,double speed,uint32_t actions,uint64_t now);
+    void tickCrowd(const mod::puppet::Anchor& anchor,uint64_t now);
     // The game thread's last tick, for the watchdog on the mod's own thread (guard_win.h, breakEndlessWalk).
     std::atomic<uint64_t> gameTickUs{0};uint64_t ringTriedUs=0;unsigned ringNoted=0;
     void watchRing(uint64_t clockUs);
@@ -2325,30 +2256,25 @@ struct Runtime final:ds::Transport {
     int64_t finishOfferSeen=0;std::optional<int64_t> finishAnnounced;uint64_t finishSessionAt=0;std::set<std::string> finishLogged;std::optional<mod::storyfinish::Manifest> finishAwait;
     // A unit of an order marked delivered here as the game's own hand-in leaves its row (the packed word and the cargo's
     // two condition values, then the state; only while the row still says not delivered), and this game's copy of that
-    // cargo lying in the world removed (never one on the porter). For the partner's hand-ins (tickOrders) and a party's
-    // (tickGroupOrders). Returns how many cargo records were removed.
+    // cargo lying in the world removed (never one on the porter). For a party's hand-ins (tickGroupOrders). Returns how
+    // many cargo records were removed.
     unsigned deliverUnitHere(const mod::orders::Unit& u,uint32_t packed,float l0,float l1,bool removeCopies=true);
-    void tickOrders(uint64_t now);
-    // Shared roads (roads.h): opt-in share_roads. What this player delivers to a paver goes to the partner's paver
-    // as delivered by others; a road built here is completed there.
-    mod::roads::Sync roadSync;std::vector<ds::CargoEvent> roadIn;mod::roads::Api roadApi;uint64_t roadReadAt=0,roadSent=0,roadApplied=0,roadPorter=0,roadSettled=0;bool roadTried=false,roadLinked=false,roadTell=false;
-    void tickRoads(uint64_t now);
-    // Shared voidouts (voidout.h), with share_enemies: a crater left in one world is added to the other.
-    mod::voidout::Sync voidSync;std::vector<ds::CargoEvent> voidIn;std::function<uint32_t(const mod::voidout::Crater&)> voidAdd;
-    uint64_t voidReadAt=0,voidPorter=0;bool voidTried=false;
-    void tickVoidouts(uint64_t now);
-    // Shared BTs (bts.h), with share_enemies: gazers destroyed, a catcher fight started, its area cleared.
-    mod::bts::GazerSync gazerSync;mod::bts::FightSync fightSync;bool btQuietTold=false;mod::bts::HealthSync healthSync;std::function<void(const mod::bts::Catcher&,float)> btHurt;std::vector<ds::CargoEvent> btIn;
-    std::function<void(uint64_t)> btDestroy;std::function<void(uint8_t)> btCatcher;uint64_t btReadAt=0,btSent=0,btApplied=0,btPorter=0,btSettled=0;bool btTried=false,btLinked=false,btTell=false;
-    void tickBts(uint64_t now);
+    // The game's own calls the world events apply with (roads.h, voidout.h, bts.h, enemies.h), and what the events
+    // saw go down here and were told already (enemies.h Sync, CampSync; bts.h GazerSync).
+    mod::roads::Api roadApi;bool roadTried=false;
+    std::function<uint32_t(const mod::voidout::Crater&)> voidAdd;
+    mod::bts::GazerSync gazerSync;std::function<void(const mod::bts::Catcher&,float)> btHurt;
+    std::function<void(uint64_t)> btDestroy;std::function<void(uint8_t)> btCatcher;uint64_t btApplied=0;bool btTried=false;
+    mod::enemies::Sync enemySync;std::function<void(uint64_t,uint8_t)> enemyDefeat;
+    mod::enemies::CampSync campSync;std::function<void(const std::array<uint8_t,16>&)> campAlert;
+    uint64_t enemyApplied=0;bool enemyTried=false;std::map<uint64_t,uint64_t> enemyRetry;
     // Fights with visitors (fights.h): config host_fights, join_fights, over the broadcast client's fight channel. Five
     // looks a second at this game's catcher fight (gazers only while owning or visiting one).
     std::unique_ptr<mod::fights::Fights> fights;uint64_t fightsReadAt=0;bool fightsTold=false;
 #ifdef MOD_FAKE_NETWORK
     mod::fights::Sandbox fakeBts;   // the fake world's catcher manager, gazers and porter (mod_test_bts_*)
 #endif
-    // While this game visits a fight (or still runs the copy it showed), its catcher fight is not its own: none of it
-    // goes to the partner, and the partner's fight news is not applied to it (tickBts).
+    // While this game visits a fight (or still runs the copy it showed), its catcher fight is not its own.
     bool fightVisiting() const;
     void tickFights(uint64_t now);
     // Story bosses fought together (storyboss.h): config `group_bosses`, over the broadcast client's fight channel
@@ -2360,12 +2286,6 @@ struct Runtime final:ds::Transport {
     mod::storyboss::Sandbox fakeBoss;
 #endif
     void tickStoryBoss(uint64_t now);
-    // Shared MULEs (enemies.h): opt-in share_enemies. Each look sends the MULEs this player's game saw go down and
-    // puts down the ones the partner reports, with the game's own defeat function.
-    mod::enemies::Sync enemySync;std::vector<ds::CargoEvent> enemyIn;std::function<void(uint64_t,uint8_t)> enemyDefeat;
-    mod::enemies::CampSync campSync;std::function<void(const std::array<uint8_t,16>&)> campAlert;
-    uint64_t enemyReadAt=0,enemySent=0,enemyApplied=0,enemyPorter=0,enemySettled=0;bool enemyTried=false,enemyTimed=false,enemyLinked=false,enemyTell=false;std::map<uint64_t,uint64_t> enemyRetry;
-    void tickEnemies(uint64_t now);
     // --- Roads paved together in group play (roadshare.h): every 10 s, what the server told the game the others put into
     // its pavers, less what the game took and what the mod gave before, given into the pavers still without their road.
     mod::roadshare::Ledger roadLedger;bool roadLedgerRead=false;uint64_t groupRoadAt=0;size_t roadAskedNoted=size_t(-1);
@@ -2534,7 +2454,6 @@ struct Runtime final:ds::Transport {
     // Lab only (mule_goal.h): the repeated forced destination of "mulegoto", and the watch of the goal after it.
     struct MuleGoto { bool active=false,first=true; uint64_t key=0,until=0,watchUntil=0,logAt=0,writes=0,refusals=0; mod::mulegoal::Chain chain; mod::mulegoal::Vec3 destination{}; std::string stopped; } muleGoto;
     void tickMuleGoto(uint64_t now);
-    std::deque<std::pair<uint64_t,ds::State>> echo;
     mod::puppet::ActionCache actionCache;uint64_t animatorVtable=0;
     std::filesystem::path padCommand;bool padRunning=false,posePublished=false,poseLogged=false;
     // pad.script: a stamp-guarded script (pad.h) that replaces any running one; consumed when read.
@@ -2568,13 +2487,8 @@ struct Runtime final:ds::Transport {
     void lookEarlyFinish(const mod::storycases::View&,const mod::storycases::Settings&,uint64_t now);
     // One line per change, so an outside driver can wait for gameplay by reading the log.
     void notePose();
-    Cache cache;std::unique_ptr<ds::StateProvider> provider;std::unique_ptr<ds::Core> core;
-    uint64_t sent=0,received=0,dropped=0,wrongAccepted=0,buildRefused=0,versionRefused=0,sessionRefused=0;
-    uint64_t animationSent=0,animationShown=0;bool animationNoted=false;
-    bool paired=false,failed=false;std::string failure;uint64_t startedAt=0;std::vector<double> errors;
-#ifdef MOD_FAKE_NETWORK
-    std::deque<ds::Bytes> outgoing;
-#endif
+    Cache cache;std::unique_ptr<ds::StateProvider> provider;
+    bool failed=false;std::string failure;uint64_t startedAt=0;
 #ifdef _WIN32
     HANDLE presenceLog=INVALID_HANDLE_VALUE;bool wsa=false;
 #else
@@ -2588,7 +2502,6 @@ struct Runtime final:ds::Transport {
 #ifdef MOD_FAKE_NETWORK
     void breakLogForTest();
 #endif
-    struct Pending {uint64_t receivedUs;uint64_t due;std::vector<uint8_t> b;size_t size;};std::vector<Pending> pending;mod::link::Profile linkProfile;uint64_t linkLost=0;uint32_t notedDelay=120;
     // The shared command path (commands.h): a command for one of the mod's command files comes from the debug menu's
     // inbox first, else from the file a test driver wrote; the handler parses both the same way. what: the
     // handler's name, given where a file that cannot be removed must stop the mod (it would be read again every tick).
@@ -2665,28 +2578,19 @@ struct Runtime final:ds::Transport {
     }
 #endif
     void note(const char* s);
-    // Group play (config without `peer`): there is no partner. The two-player core still runs, but nothing it asks to
-    // send leaves this process, by the direct socket (never opened, see init) or the test queue.
-    bool noPartner() const;
-    void send(const ds::Bytes& input) override;
-    // ANIMATION (core.h): the one longer packet, with the same identity rewrite.
-    void sendLong(const std::vector<uint8_t>& input) override;
-    void accept(Pending p,uint64_t now);
     void loop();
     void init(const std::filesystem::path& path);
     void openPresenceLog(const std::filesystem::path& path);
     bool writePresence(const std::string& line);
     std::unique_ptr<mod::discovery::Sampler> openSampler();
     // The body of mod_tick, shared with the self-tick thread. Takes only the runtime mutex (never the lifecycle lock).
-    // echo: the double replays the local porter one second late, two metres to the right (single-instance check).
-    // peer: the double shows the received partner. off: hand it back to the game. One command per file write.
     // Own-body experiment: "create <stamp>" asks the engine for a second Sam from the double's resource, 3 m to the
     // porter's right; "remove <stamp>" removes what it produced. One command per file write; the probe logs the rest.
     void tickBody();
-    // The porter's visible gear on the own body only (never on the game's resident double). "on <stamp>" / "off
-    // <stamp>" in puppet.gear; off removes the copies. The copies are hidden whenever the body is.
-    void tickGear(uint64_t bodyEntity,const mod::puppet::Anchor& anchor,uint64_t now);
-    void tickTwin(uint64_t now);
+    // This porter's visible gear on the other players' bodies (never on the game's resident double); puppet.gear
+    // "weapon ..." moves their weapon. The copies are hidden whenever the body is.
+    void tickGear(const mod::puppet::Anchor& anchor,uint64_t now);
+    void tickBodies(uint64_t now);
     bool tickOnce(std::string& err,bool gameContext=false);
     // One feature's part of a tick (FEATURE in mod_runtime_tick.cpp), contained: an exception stops that feature for the
     // session, said once in the log and on the status screen (unavailable); the other features and the link go on.

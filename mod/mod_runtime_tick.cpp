@@ -20,17 +20,13 @@ namespace mod_runtime {
             auto clock=mod::nowUs();auto now=clock/1000;
             if(gameContext)FEATURE(tickCutvote(now));
             if(gameContext)FEATURE(tickHandin());
-            if(core)for(auto& e:core->takeCargo(mod::bugmark::WireType))
-                if(auto mark=mod::bugmark::Decode(e))diagnostic.Bugmark(*mark);
             // Group play: the marks of the players near, passed on by the server (the sender's name as its roster gave it).
             if(crowd)for(auto& m:crowd->client().takeMarks())
                 diagnostic.Bugmark(m.mark,diag::UtcMs(),m.name.empty()?"player "+std::to_string(m.source):m.name);
             if(lastProvider)providerTick.add(clock-lastProvider);
             lastProvider=clock;++ticks;
-            if(auto mark=config.group?bugButton.press(modKey(mod::bugmark::Key),mod::bugmark::GroupPrefix(config.playerId),mod::bugmark::GroupBits)
-                                     :bugButton.press(modKey(mod::bugmark::Key),config.slot)) {
+            if(auto mark=bugButton.press(modKey(mod::bugmark::Key),mod::bugmark::GroupPrefix(config.playerId),mod::bugmark::GroupBits)) {
                 diagnostic.Bugmark(*mark);
-                if(core&&core->connected()&&!config.group)core->queueCargo(mod::bugmark::Encode(*mark));
                 // Group play over the broadcast relay: to the server (its log) and the players near who see this porter.
 #ifndef MOD_MUTANT_MARK_GROUP
                 if(crowd&&!crowd->client().mark(*mark,now))
@@ -38,16 +34,14 @@ namespace mod_runtime {
 #endif
             }
             if(now>=flightAt){flightAt=now+250;std::ostringstream row;
-                row<<"STATE presence="<<cache.available<<" gated="<<cache.gated<<" link="<<(core&&core->connected())
-                   <<" sent="<<sent<<" received="<<received<<" dropped="<<dropped
-                   <<" local="<<cache.local.position[0]<<","<<cache.local.position[1]<<","<<cache.local.position[2]
-                   <<" partner="<<cache.remote.state.position[0]<<","<<cache.remote.state.position[1]<<","<<cache.remote.state.position[2];
+                row<<"STATE presence="<<cache.available<<" gated="<<cache.gated
+                   <<" local="<<cache.local.position[0]<<","<<cache.local.position[1]<<","<<cache.local.position[2];
                 diagnostic.Flight(row.str());}
 
             stages.enter("provider",mod::nowUs());
             cache.sampledAt=now;cache.available=provider->readLocal(cache.local);cache.gated=provider->isInCutsceneOrLoading();
-            // Riding along on the partner's truck (passenger.h): the porter moves with the truck, not on his feet. The
-            // partner's game shows his body from these samples: with no speed it holds still at the truck's side
+            // Riding along on another player's truck (passenger.h): the porter moves with the truck, not on his feet. The
+            // driver's game shows his body from these samples: with no speed it holds still at the truck's side
             // instead of running beside it.
             if(cache.available&&rider.riding()){cache.local.velocity={0,0,0};cache.local.flags|=ds::Passenger;}
             // Sitting down to rest: the porter's own Is_TakeABreak (his rest state writes it).
@@ -65,12 +59,11 @@ namespace mod_runtime {
             // The porter's own animation controls (controls.h), every frame: a one-frame pulse is seen only so.
             stages.enter("controls",mod::nowUs());
             runFeature("controls",[&]{
-            bool othersUp=others&&others->connected();   // other players (others.h) get the controls too, at their own rate
+            bool othersUp=others&&others->connected();   // other players (others.h) get the controls, at their own rate
             othersControls.store(othersUp,std::memory_order_relaxed);
-            controlsWanted.store(config.partnerAnimation&&cache.available&&sampler&&core&&(core->connected()||othersUp),std::memory_order_release);
-            if(config.partnerAnimation&&cache.available&&sampler&&core&&(core->connected()||othersUp||twinMode==TwinMode::Echo)){auto a=anchorNow();
+            controlsWanted.store(config.partnerAnimation&&cache.available&&sampler&&othersUp,std::memory_order_release);
+            if(config.partnerAnimation&&cache.available&&sampler&&othersUp){auto a=anchorNow();
                 std::lock_guard<std::mutex> controlsGuard(controlsLock);
-                if(!othersUp&&othersGather.ready())othersGather.reset();
                 std::array<uint8_t,ds::AnimationBoolBytes> held{};std::array<float,ds::AnimationFloats> floats{};
                 controlEntity=a.entity;
                 if(a.entity&&mod::controls::readPorter(*sampler,a.entity,animatorVtable,controlBinding,held,floats)){
@@ -78,64 +71,24 @@ namespace mod_runtime {
                         o<<"CONTROLS the porter's animation manager has "<<controlBinding.count<<" controls; not mirrored ("<<controlBinding.unknown.size()<<"):";
                         for(auto& n:controlBinding.unknown)o<<" "<<n;
                         o<<"\n";note(o.str().c_str());}
-                    if(twinMode==TwinMode::Echo){ds::Animation e;e.held=held;e.floats=floats;
-                        if(echoHave)for(size_t k=0;k<held.size();++k)e.rose[k]=uint8_t(held[k]&~echoLast[k]);
-                        echoLast=held;echoHave=true;echoControls.emplace_back(now,e);}
-                    controlGather.add(held,floats);
                     // Lab (record_animation): a sent sample into the presence log, on its clock, for a stand-in to replay.
                     auto record=[this](const ds::Animation& sent){if(!config.recordAnimation||!presence||presence->stopped())return;
                         auto pay=ds::encodeAnimationPayload(sent);
                         static const char hex[]="0123456789abcdef";std::string h;h.reserve(pay.size()*2);for(auto b:pay){h+=hex[b>>4];h+=hex[b&15];}
                         writePresence("{\"t_us\":"+std::to_string(mod::nowUs())+",\"animation\":\""+h+"\"}\n");};
-                    if(othersUp){othersGather.add(held,floats);auto mine=othersGather.current();
-                        // The carts he tows, as in the partner's sample; the copies shown here for others stay out.
-                        if(config.othersCarts&&a.pose.available){
-                            auto towed=mod::carts::towed(mod::carts::read(*sampler,sampler->base),mod::puppet::transform(a.pose).position,otherCartIds());
-                            mine.cartCount=uint8_t(std::min(towed.size(),mine.carts.size()));for(size_t i=0;i<mine.cartCount;++i)mine.carts[i]=towed[i];
-                            if(towed.size()!=groupCartsNoted){groupCartsNoted=towed.size();note(("CART this porter tows "+std::to_string(groupCartsNoted)+" floating carriers (to the others)\n").c_str());}}
-                        if(others->animation(mine,now)&&!core->connected())record(mine);   // with no partner, what the others were sent
-                        othersGather.sent();}
-                    // What he holds in his hands, relative to his root: it moves with the mirrored arms (carry_visual).
-                    stages.enter("hands",mod::nowUs());
-                    {std::array<ds::HeldCase,ds::AnimationHands> hands{};uint8_t count=0;uint64_t manager=0;
-                     if(config.carryVisual&&cargoManagerSlot&&a.pose.available&&sampler->read(cargoManagerSlot,&manager,8)&&manager)
-                         if(auto inHands=mod::carryplace::readPlaced(*sampler,a.entity,sampler->base+mod::carry::ComponentVtable,manager,mod::puppet::transform(a.pose),true,&handSlots,now))
-                             for(auto& p:*inHands)if(count<hands.size())hands[count++]=mod::carryplace::toHeld(p);
-                     controlGather.hands(hands,count);
-                     if(count!=handsNoted){handsNoted=count;note(("CARRY this porter holds "+std::to_string(count)+" cases in his hands\n").c_str());}}
-                    // Driving: the vehicle's wheel joints as the game posed them (wheels.h); the controls stay out of that
-                    // sample (the partner does not mirror them on a vehicle, and the datagram must stay under the MTU).
-                    auto sample=controlGather.current();
-                    // The carts he tows, relative to his root (carts.h); the ones drawn here for the partner stay out.
-                    if(config.partnerCart&&a.pose.available){stages.enter("carts",mod::nowUs());
-                        auto towed=mod::carts::towed(mod::carts::read(*sampler,sampler->base),mod::puppet::transform(a.pose).position,cartDisplay.ids());
-                        sample.cartCount=uint8_t(towed.size());for(size_t i=0;i<towed.size();++i)sample.carts[i]=towed[i];
-                        if(towed.size()!=cartsNoted){cartsNoted=towed.size();note(("CART this porter tows "+std::to_string(cartsNoted)+" floating carriers\n").c_str());}}
-                    if(config.partnerVehicle&&localVehicle.riding&&localVehicle.entity&&localVehicle.at+1500>now){
-                        stages.enter("wheels",mod::nowUs());
-#ifdef _WIN32
-                        if(auto w=mod::wheels::read(*sampler,localVehicle.entity,localVehicle.kind)){
-                            sample.held={};sample.rose={};sample.floats={};sample.skeleton=w->skeleton;sample.jointCount=uint8_t(std::min(w->joints.size(),sample.joints.size()));
-                            for(size_t i=0;i<sample.jointCount;++i)sample.joints[i]=mod::wheels::toWire(w->joints[i]);
-                            if(!wheelsReadNoted){wheelsReadNoted=true;note(("WHEELS this porter's vehicle: "+std::to_string(sample.jointCount)+" joints of "+std::to_string(w->skeleton)+" sent\n").c_str());}}
-#endif
-                    }
-                    if(core->connected()&&core->sendAnimation(sample,now)){controlGather.sent();
-                        record(sample);}}}
+                    othersGather.add(held,floats);auto mine=othersGather.current();
+                    // The carts he tows; the copies shown here for others stay out.
+                    if(config.othersCarts&&a.pose.available){
+                        auto towed=mod::carts::towed(mod::carts::read(*sampler,sampler->base),mod::puppet::transform(a.pose).position,otherCartIds());
+                        mine.cartCount=uint8_t(std::min(towed.size(),mine.carts.size()));for(size_t i=0;i<mine.cartCount;++i)mine.carts[i]=towed[i];
+                        if(towed.size()!=groupCartsNoted){groupCartsNoted=towed.size();note(("CART this porter tows "+std::to_string(groupCartsNoted)+" floating carriers (to the others)\n").c_str());}}
+                    if(others->animation(mine,now))record(mine);   // what the others were sent
+                    othersGather.sent();}}
             });
             stages.enter("start",mod::nowUs());
             // A bounded, read-only observation; never writes story or save state.
             if(game&&cache.available&&sampler&&now>=nextProgressRead){
-                auto progress=mod::join::ProgressReader(*sampler).read();cache.story=progress.value;nextProgressRead=now+1000;
-                // Hold the first handshake until the episode is known (the first reads, before the world has loaded,
-                // return unknown), but never more than 20 s after the first read.
-                if(!firstProgressRead)firstProgressRead=now;
-#ifdef MOD_FAKE_NETWORK
-                constexpr uint64_t progressWaitMs=0;      // the fake world carries no story data: nothing to wait for
-#else
-                const uint64_t progressWaitMs=mod::activeTimers().progressWaitMs;
-#endif
-                cache.progressReady=progress.value.episode!=ds::UnknownProgress||now-firstProgressRead>=progressWaitMs;
+                auto progress=mod::join::ProgressReader(*sampler).read();nextProgressRead=now+1000;
                 if(progress.reason!=progressReason){progressReason=progress.reason;   // why an episode is (not) known, once per change
                     note(("PROGRESS episode="+(progress.value.episode==ds::UnknownProgress?std::string("unknown"):std::to_string(progress.value.episode))+" reason="+progress.reason+"\n").c_str());}
             }
@@ -165,12 +118,12 @@ namespace mod_runtime {
                 stages.enter("actions",mod::nowUs());
                 if(anchor.entity){auto a=mod::puppet::readActions(*sampler,anchor.entity,animatorVtable,actionCache);
                     cache.local.flags|=uint16_t(a&0xffff);cache.local.action=uint8_t((a>>16)&31);}
-                // In the private room the game uses this porter's own double: tell the partner, whose core then hides us.
-                // Same for a game event or cutscene: the partner hides us instead of showing a porter in a cutscene pose.
+                // In the private room the game uses this porter's own double: tell the other players, whose games then hide us.
+                // Same for a game event or cutscene: they hide us instead of showing a porter in a cutscene pose.
                 // In Photo Mode this porter is still standing in the world (do not mark PrivateRoom).
                 const bool eventNow=gameEvent?gameEvent():inEvent;
                 if(anchor.entity&&twin&&(doubleBusy(anchor.entity)||(eventNow&&!photoModeNow)))cache.local.flags|=ds::PrivateRoom;
-                // Down or caught by BTs (vitals.h), read ten times a second; the partner is told in his info log.
+                // Down or caught by BTs (vitals.h), read ten times a second; it goes out in this porter's presence.
                 if(now>=vitalsAt){
                     vitalsAt=now+100;auto v=mod::vitals::read(*sampler,anchor.entity);
 #ifdef MOD_FAKE_NETWORK
@@ -190,10 +143,6 @@ namespace mod_runtime {
                 stages.enter("start",mod::nowUs());
             }
             bool jumped=cache.available&&(cache.local.flags&ds::Teleport);   // the provider's own flag, on the tick it rose
-            if(cache.available) {
-                // A jump flag must survive until a presence packet carrying it has been sent.
-                if(cache.local.flags&ds::Teleport)cache.stickyTeleport=true;else if(cache.stickyTeleport)cache.local.flags|=ds::Teleport;
-            }
             // The other players' sessions read this porter from here (each keeps the jump until it has sent it).
             if(others){mod::others::Local l;l.state=cache.local;l.available=cache.available;l.gated=cache.gated;l.jumped=jumped;l.sampledAt=cache.sampledAt;l.area=gameArea;
                 if(gameContext&&cache.available)groupGaugesInto(l.state,now);   // group_signals: blood and stamina in presence (groupsignals.h)
@@ -212,13 +161,9 @@ namespace mod_runtime {
                 auto row=vehicleMonitor->tick(clock);if(!row.empty())note(row.c_str());
             }
             });
-            // Render at the actual apply time, not the preceding network iteration.
-            core->frame(now);provider->applyRemote(cache.remote);
-            // The delay follows the link (core): say so when it has moved, so a log shows what the link was like.
-            if(core->connected()){uint32_t d=core->presentationDelayMs();if(d>notedDelay+30||d+30<notedDelay){
-                std::ostringstream o;o<<"LINK partner shown "<<d<<" ms behind (was "<<notedDelay<<"), round trip "<<std::lround(core->rttMs())<<" ms\n";note(o.str().c_str());notedDelay=d;}}
             stage="cull wait";stages.enter("cull wait",mod::nowUs());
             if(twin&&gameContext)FEATURE(cullQuiet(now));
+            provider->applyRemote({});   // the presence log's row for this tick (providers.h); nobody is shown through it
             repTickStart();
             stage="puppet";stages.enter("puppet",mod::nowUs());
             runFeature("puppet",[&]{
@@ -239,80 +184,29 @@ namespace mod_runtime {
 #endif
             }
             });
-            stage="double";stages.enter("double",mod::nowUs());
-            if(twin&&gameContext)FEATURE(tickTwin(now));
-            // Environment dispatch: reads are optional; writes require the independently attested callback.
+            stage="bodies";stages.enter("bodies",mod::nowUs());
+            if(twin&&gameContext)FEATURE(tickBodies(now));
+            // Lab: one reading of the time and the weather where the porter stands (puppet.environment); read-only.
             runFeature("environment",[&]{
-            if(environmentReader&&(environmentSend||commandWaiting(environmentCommand))) {
-                bool requested=false;
-                if(commandWaiting(environmentCommand)) {
-                    auto command=takeCommand(environmentCommand,"environment");
-                    requested=mod::environment::readCommand(command,mod::runStamp());
-                    if(!requested)note("ENVIRONMENT ignored command for another process or malformed command\n");
-                }
-                auto anchor=environmentSend&&gameContext?anchorNow():mod::puppet::Anchor{};
-                bool gameplay=cache.available&&!cache.gated&&gameContext&&gameEvent&&!gameEvent()&&!(cache.local.flags&ds::PrivateRoom)&&
-                    anchor.entity&&twin&&!doubleBusy(anchor.entity);
+            if(environmentReader&&commandWaiting(environmentCommand)) {
+                auto command=takeCommand(environmentCommand,"environment");
+                if(!mod::environment::readCommand(command,mod::runStamp())){note("ENVIRONMENT ignored command for another process or malformed command\n");return;}
                 std::array<double,3> position{cache.local.position[0],cache.local.position[2],cache.local.position[1]};
                 if(!cache.available)position.fill(std::nan("")); // no stale porter position for a weather query in menus
-                if(requested||(environmentSend&&gameplay&&now>=environmentReadAt)) {
-                    auto observation=environmentReader->read(position);
-                    // A host reads every second: log a reading only when it changed (or a test asked for it), not 3600 lines an hour.
-                    auto envRow=mod::environment::row(observation);
-                    if(requested||envRow!=environmentLastRow){note(envRow.c_str());environmentLastRow=envRow;}
-                    environmentReadAt=now+1000;
-                    if(environmentSend&&gameplay&&observation.available&&config.role=="host"){
-                        ds::Environment sample{uint32_t(std::min<double>(ds::EnvironmentDayMs-1,std::llround(double(observation.hour)*3600000)))};
-                        if(observation.weatherAvailable&&std::isfinite(observation.rainFromMap)){sample.haveRain=true;sample.rain=std::clamp(observation.rainFromMap,-ds::EnvironmentRainMax,ds::EnvironmentRainMax);}
-                        core->sendEnvironment(sample,now);}
-                }
-                if(environmentSync&&gameContext&&now>=environmentApplyAt) {
-                    environmentApplyAt=now+1000;
-                    mod::environment::Input input;input.enabled=true;input.guest=config.role=="guest"||config.role=="client";
-                    input.gameThread=gameContext;input.networkEnforced=gameContext; // dispatch Gate requires network_enforced==1
-                    input.gameplay=gameplay;input.connected=core->connected();input.nowMs=now;input.host=core->latestEnvironment(now);input.gamePosition=position;
-                    auto line=environmentSync->tick(input);if(!line.empty())note(line.c_str());
-                }
-                // Shared rain (guest): the host's last rain sample (sent every 30 s) is used for 40 s, placed at the
-                // partner's position in this world.
-                if(weatherShare&&gameContext) {
-                    if(auto e=core->latestEnvironment(now);e&&e->haveRain){hostRain=e->rain;hostRainAt=now;}
-                    if(hostRain&&now-hostRainAt>40000)hostRain.reset();
-                    std::optional<std::array<double,3>> partnerAt;
-                    if(cache.remote.visible){auto& r=cache.remote.state.position;partnerAt=std::array<double,3>{r[0],r[2],r[1]};}
-                    weatherShare->tick(now,gameplay&&core->connected(),hostRain,partnerAt);
-                }
+                note(mod::environment::row(environmentReader->read(position)).c_str());
             }
             });
-            // End environment dispatch.
-            stage="cargo";stages.enter("cargo",mod::nowUs());
-            if(twin&&gameContext)FEATURE(tickCargo(now));
-            stage="carry";stages.enter("carry",mod::nowUs());   // ds3
-            if(twin&&gameContext)FEATURE(tickCarry(now));
-            stage="structures";stages.enter("structures",mod::nowUs());
-            if(twin&&gameContext)FEATURE(tickStructures(now));
-            stage="enemies";stages.enter("enemies",mod::nowUs());
-            if(twin&&gameContext)FEATURE(tickEnemies(now));
+            stage="carry";stages.enter("carry",mod::nowUs());
+            if(twin&&gameContext)FEATURE(tickCarry(now));   // what this porter carries, for the other players
             if(gameContext){FEATURE(tickBoard(now));FEATURE(tickGroupEnemies(now));FEATURE(tickGroupEnemyPositions(now));FEATURE(tickGroupVoidouts(now));FEATURE(tickGroupOrders(now));FEATURE(tickGroupReplays(now));FEATURE(tickGroupRoads(now));FEATURE(tickGroupFootpaths(now));}
             if(gameContext)FEATURE(tickGroupMaterials(now));
             if(gameContext)FEATURE(tickGroupTogether(now));
             if(gameContext)FEATURE(tickGroupWear(now));
             if(gameContext)FEATURE(tickMuleGoto(now));
-            stage="bts";stages.enter("bts",mod::nowUs());
-            if(twin&&gameContext)FEATURE(tickBts(now));
             if(gameContext){FEATURE(tickFights(now));FEATURE(tickStoryBoss(now));}
-            if(twin&&gameContext)FEATURE(tickVoidouts(now));
-            stage="roads";stages.enter("roads",mod::nowUs());
-            if(twin&&gameContext)FEATURE(tickRoads(now));
-            stage="orders";stages.enter("orders",mod::nowUs());
-            if(twin&&gameContext)FEATURE(tickOrders(now));
             stage="story";stages.enter("story",mod::nowUs());
             if(gameContext)FEATURE(tickStory(now));
             FEATURE(tickGuard());
-            stage="markers";stages.enter("markers",mod::nowUs());
-            if(twin&&gameContext)FEATURE(tickMarkers(now));
-            stage="likes";stages.enter("likes",mod::nowUs());
-            if(twin&&gameContext)FEATURE(tickLikes(now));
             if(gameContext)FEATURE(tickGroupPings(now));
             if(gameContext)FEATURE(tickGroupSignals(now));
             if(gameContext)FEATURE(routeHandKey(now));   // H: carrying or the hand-over, before either tick looks at it
@@ -321,8 +215,6 @@ namespace mod_runtime {
             if(gameContext)FEATURE(tickGestures(now));
             if(gameContext)FEATURE(tickGroupScan(now));
             if(gameContext)FEATURE(tickGroupCarry(now));
-            stage="signals";stages.enter("signals",mod::nowUs());
-            if(twin&&gameContext)FEATURE(tickSignals(now));
             stage="online";stages.enter("online",mod::nowUs());
             if(gameContext)FEATURE(tickOnline(now));
             stage="received";stages.enter("received",mod::nowUs());
@@ -664,9 +556,9 @@ namespace mod_runtime {
 #endif
                 }
                 else if(erase&&cargoDelete){cargoDelete(*erase);note(("CARGO delete id="+std::to_string(*erase)+"\n").c_str());}
-                else if(auto code=mod::puppet::parseCargoCommand(text,mod::runStamp(),"part");code&&partToggle&&ownEntity) {
-                    // Research: "part <index*2+on> <stamp>" switches one art part of the own body.
-                    bool ok=partToggle(ownEntity,*code/2,*code&1);
+                else if(auto code=mod::puppet::parseCargoCommand(text,mod::runStamp(),"part");code&&partToggle&&otherBodies&&!otherBodies->keys().empty()) {
+                    // Research: "part <index*2+on> <stamp>" switches one art part of the first other player's body.
+                    bool ok=partToggle(otherBodies->entity(otherBodies->keys().front()),*code/2,*code&1);
                     note(("PART "+std::to_string(*code/2)+(*code&1?" on":" off")+(ok?"\n":" failed\n")).c_str());
                 }
                 else if(auto stream=mod::puppet::parseCargoCommand(text,mod::runStamp(),"stream");stream) {
@@ -765,9 +657,9 @@ namespace mod_runtime {
                         try{auto add=mod::voidout::nativeAdd(*sampler,[this](const std::string& row){note(row.c_str());});auto t=mod::puppet::transform(anchor.pose);mod::voidout::Crater k;k.radius=float(*vo);
                             for(int i=0;i<3;++i)k.position[size_t(i)]=t.position[size_t(i)]+70*double(t.rotation[size_t(3+i)]);
                             k.area=mod::voidout::nativeArea(*sampler)();k.yaw=0.7f;o<<"VOIDOUT test: area "<<k.area<<"\n";
-                            // N >= 1000: a crater of N-1000 metres that the mod treats as this game's own voidout (sent to the partner).
+                            // N >= 1000: a crater of N-1000 metres (as it was when the partner link told the two apart).
                             bool own=*vo>=1000;if(own)k.radius=float(*vo-1000);
-                            auto id=add(k);if(id&&!own)voidSync.applied(id);o<<"VOIDOUT test: crater "<<id<<(id?" added":" refused")<<(own?" as this game's own":"")<<"\n";}
+                            auto id=add(k);o<<"VOIDOUT test: crater "<<id<<(id?" added":" refused")<<(own?" as this game's own":"")<<"\n";}
                         catch(const std::exception& e){o<<"VOIDOUT test unavailable: "<<e.what()<<"\n";}
                     }
                     note(o.str().c_str());
@@ -1107,7 +999,6 @@ namespace mod_runtime {
                 else if(auto snapshot=mod::cargosnapshot::parse(text,mod::runStamp());snapshot){
                     uint64_t manager=0;if(cargoManagerSlot)sampler->read(cargoManagerSlot,&manager,8);
                     mod::cargosnapshot::Context c;if(anchor.pose.available)c.porter=anchor.pose.position;
-                    c.made=[this](const mod::cargo::Record& r){return cargoSync.mirrored(r);};
                     // Only name a porter index when the existing selection and carried-record readers agree.
                     if(anchor.entity&&sampler->signatures.size()==6){auto slot=sampler->signatures[0].targets.find("player_manager_global");
                         uint64_t pm=0,entity=0;
@@ -1160,17 +1051,11 @@ namespace mod_runtime {
             FEATURE(tickUi());FEATURE(tickPad());FEATURE(notePose());
             repTickEnd(now);
             stage="idle";stages.enter("idle",mod::nowUs());
-            if(unappliedReceive) {receiveApply.add(clock-unappliedReceive);unappliedReceive=0;}
             if(gameContext){auto line=stages.report(mod::nowUs());if(!line.empty()){note(line.c_str());
                 note(("CONTROLS read between ticks: "+std::to_string(frameSamples.exchange(0))+" frames in the last minute\n").c_str());}
 }
             if(gameContext&&now>=gameFramesAt+15000){const uint64_t frames=gameFrames.exchange(0);if(gameFramesAt)note(("FRAMES "+std::to_string(frames)+" game frames in the last 15 s ("+std::to_string(frames/15)+" a second)\n").c_str());gameFramesAt=now;}
             if(!cache.available && !game) {err="provider unavailable during tick";note(err.c_str());return false;}
-            if(now-startedAt>1000 && config.provider=="synthetic" && cache.remote.visible && core->connected()) {
-                uint64_t behind=core->presentationDelayMs();auto truth=mod::trajectory(now>behind?now-behind:0,config.peerSlot);double e=0;
-                for(unsigned i=0;i<3;++i) e+=std::pow(cache.remote.state.position[i]-truth.position[i],2);
-                if(errors.size()<100000)errors.push_back(std::sqrt(e));
-            }
             return true;
         }catch(const std::exception& e){err=e.what();return false;}
     }
@@ -1223,12 +1108,11 @@ namespace mod_runtime {
         // All async readers must finish while their sampler, logs and Winsock
         // still exist (member destruction used to happen after Close/WSACleanup).
         stackJob.wait();likesJob.wait();rescueJob.wait();pullJob.wait();gestureJob.wait();rosterJob.wait();
-        voiceJob.wait();pulseJob.wait();onlineJob.wait();noticeJob.wait();dialogJob.wait();chatHudJob.wait();
+        voiceJob.wait();onlineJob.wait();noticeJob.wait();dialogJob.wait();chatHudJob.wait();
         spectateCamJob.wait();spectateStackJob.wait();spectateHudJob.wait();travelNativeJob.wait();helpJob.wait();
-        pinsApiJob.wait();tagJob.wait();markerJob.wait();
+        pinsApiJob.wait();tagJob.wait();
         discovery.reset();serverWorldLink.reset();liveReader.reset();handCourier.reset();
         mapLink.reset();rosterMapLink.reset();deliveryBoard.reset();enemyCourier.reset();deliveryCourier.reset();
-        if(core && socket!=INVALID_SOCKET) {try{core->disconnect(mod::nowMs());}catch(...){}}
         if(others){try{others->clear(mod::nowMs());}catch(...){}}
         relayStop();
         playerColours.reset();
@@ -1245,7 +1129,6 @@ namespace mod_runtime {
         signReader.reset();
         footpathPoller.reset(); // its thread ends within a read's time-outs, before logs and sockets go
         pinsLink.reset();   // the same for the map pins' link
-        if(socket!=INVALID_SOCKET)closesocket(socket);
         padShared.enabled=false;{std::lock_guard<std::mutex> l(padShared.lock);padShared.player.stop();}
         chatTyping=false;spectatingNow=false;
         diagnostic.Close();

@@ -48,7 +48,7 @@ devices.
   setting and friends list) and within 30 m in 3D distance.
 - Volume falls off linearly from full at 0 m to silent at 30 m.
 - You never hear your own voice.
-- Voice does not cross an OpenStrand link between servers and is not available in legacy two-player lobbies.
+- Voice does not cross an OpenStrand link between servers and is available in group play only.
 
 ## Limits and privacy
 

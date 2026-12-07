@@ -18,7 +18,7 @@ tools. For contributors. The repository contains no game files. What the mod doe
 | `runtime.h`, `mod_runtime_*.cpp` | The private runtime declaration and feature groups: spawners, registry, presence, social features, interface, events, replay, network and ticking |
 | `config.h`, `config.cpp` | The `mod.json` parser and its rules |
 | `providers.*`, `pose.*`, `discovery*`, `safecopy.*`, `signature.h`, `codepins.h`, `game_thread.*`, `timing.h`, `modlog.h` | Reading the game: signatures, pinned code checked by its bytes (`codepins.h`: use it for a new native call instead of a scan of the code section), the local pose, the game-thread hook, timing, the log file |
-| `double.*`, `puppet.*`, `body.*`, `others.*`, `crowd.*`, `gear.*`, `outfit.*`, `nametag.*`, `controls.*`, `bodylod.*`, `death_pose.*` | The bodies of the partner and of other players |
+| `double.*`, `puppet.*`, `body.*`, `others.*`, `crowd.*`, `gear.*`, `outfit.*`, `nametag.*`, `controls.*`, `bodylod.*`, `death_pose.*` | The bodies of other players |
 | `cargo*`, `caseledger.*`, `carry_*`, `structures.*`, `received.*`, `livebuild.*`, `roads.*`, `roadshare.*`, `enemies.*`, `bts.*`, `group*.*`, `storyboss.*`, `fights.*` | The shared world: cargo, structures, roads, enemies, bosses and the group-play features |
 | `vehicle.*`, `ride.*`, `passenger.*`, `carts.*`, `othervehicles.*`, `parked.*`, `vehiclebody.*`, `vehicleload.*` | Vehicles and floating carriers |
 | `ui.*`, `dialog.*`, `help.*`, `serverinfo.*`, `chat.*`, `quickchat.*`, `notice.*`, `hudmarkers.*`, `mapicons.*`, `marker.*`, `debugmenu.*`, `roster.*`, `spectate.*`, `photo_mode.*` | What the player sees and presses: pages, chat, notices, markers, the debug menu, watching |
@@ -41,7 +41,7 @@ tools. For contributors. The repository contains no game files. What the mod doe
 | `btareas.*` | Ordinary BTs in the open world: inventory (`btinv`), rain over a point that wakes a BT area (`btarea`, `btarea_drop`), single gazers and jellyfish (`btat`, `btrelease`); typed API (`btareas::Holder`) for jobs and the Strandbox |
 | `arenaplan.*`, `arenaload.*`, `arenakinds.*`, `bosstrap.*` | A boss arena loaded where the player is (lab commands), the catcher kinds it knows (titan and whale loadable; octopus, quad and ghost refused until their arena files are known; read-only `catcherloc`), and the driver that runs a job's titan or whale trap through it |
 | `identity.h`, `build_id.py` | The source identity (generated: run `python3 mod/build_id.py --write` after deliberate source changes) |
-| `mod_probe.cpp`, `partner*.cpp`, `swarm.cpp` | The standalone probe and the stand-in programs `coop-partner` and `coop-swarm` |
+| `mod_probe.cpp`, `swarm.cpp`, `walk.cpp` | The standalone probe and the stand-in program `coop-swarm` with its scripted walk |
 | `*_test.cpp`, `unit.cpp`, `test_*.py`, `mutants.py`, `build_fight_fakes.py` | Game-free tests and their mutants |
 | `find_signatures.py`, `generate_discovery_signatures.py`, `find_*.py`, `read_actor_resources.py`, `analyse_*.py`, `probe_*.py` | Research and analysis tools |
 | `game_offsets.md` | The game research record: addresses, layouts and evidence for build 13300582 |
@@ -126,8 +126,8 @@ fragments. `python3 -B tools/test_split_mod.py` checks extraction and reapplicat
 |---|---|
 | [docs/contributing/architecture.md](../docs/contributing/architecture.md) | The mod library, its transport, the proxy loading it, the source identity |
 | [docs/reference/configuration.md](../docs/reference/configuration.md) | Every `mod.json` key, its default and feature; the rules checked when it is read |
-| [docs/contributing/testing.md](../docs/contributing/testing.md) | Hot reload, the sandbox, the Windows verifier, `coop-swarm`, `coop-partner`, many bodies, live test commands |
-| [docs/reference/features/](../docs/reference/features/) | One design document per feature; the legacy two-player link in [two-player-link.md](../docs/reference/features/two-player-link.md) |
+| [docs/contributing/testing.md](../docs/contributing/testing.md) | Hot reload, the sandbox, the Windows verifier, `coop-swarm`, many bodies, live test commands |
+| [docs/reference/features/](../docs/reference/features/) | One design document per feature |
 | [game_offsets.md](game_offsets.md) | The game research record |
 | [docs/verification/mod.md](../docs/verification/mod.md) | Dated evidence moved from this file |
 
@@ -142,7 +142,7 @@ place; the old links to this file's sections still arrive here.
 | <a id="hot-reload-test-only"></a>Hot reload | [Hot reload](../docs/contributing/testing.md#hot-reload) |
 | <a id="config-paths-and-identity"></a>Config, paths and identity | [Logs and diagnostics](../docs/reference/configuration.md#logs-and-diagnostics) |
 | <a id="f2-bug-marks"></a>F2 bug marks | [F2 bug marks](../docs/reference/features/bug-marks.md) |
-| <a id="group-play-a-config-without-a-partner-built-2026-11-16-not-run-live"></a>Group play: a config without a partner | [A group config (no partner)](../docs/reference/configuration.md#a-group-config-no-partner) |
+| <a id="group-play-a-config-without-a-partner-built-2026-11-16-not-run-live"></a>Group play: a group config | [A group config](../docs/reference/configuration.md#a-group-config) |
 | <a id="pose-exchange-read-only"></a>Pose exchange | [Pose exchange](../docs/reference/features/presence.md#pose-exchange) |
 | <a id="reproduce-in-the-sandbox"></a>Reproduce in the sandbox | [Reproduce in the sandbox](../docs/contributing/testing.md#reproduce-in-the-sandbox) |
 | <a id="ordered-windows-verifier-commands-no-game-required"></a>Ordered Windows verifier commands | [Ordered Windows verifier commands](../docs/contributing/testing.md#ordered-windows-verifier-commands) |
@@ -154,9 +154,6 @@ place; the old links to this file's sections still arrive here.
 | <a id="experimental-game-thread-dispatch-and-one-shot-actor-probe"></a>Experimental game-thread dispatch and one-shot actor probe | [Game-thread dispatch and the one-shot actor probe](../docs/reference/features/presence.md#game-thread-dispatch-and-the-one-shot-actor-probe) |
 | <a id="read-only-actor-resource-discovery"></a>Read-only actor resource discovery | [Read-only actor resource discovery](../docs/reference/features/presence.md#read-only-actor-resource-discovery) |
 | <a id="many-stand-in-players-for-a-relay-coop-swarm"></a>Many stand-in players for a relay | [Many stand-in players for a relay (`coop-swarm`)](../docs/contributing/testing.md#many-stand-in-players-for-a-relay-coop-swarm) |
-| <a id="a-stand-in-partner-for-one-game-copy-coop-partner"></a>A stand-in partner for one game copy | [A stand-in partner for one game copy (`coop-partner`)](../docs/contributing/testing.md#a-stand-in-partner-for-one-game-copy-coop-partner) |
-| <a id="what-the-partner-carries-carry_visual-off-by-default"></a>What the partner carries | [What the partner carries](../docs/reference/features/two-player-link.md#what-the-partner-carries) |
-| <a id="session-notices-in-the-games-info-log-notices-off-by-default"></a>Session notices in the game's info log | [Session notices in the game's info log](../docs/reference/features/notices.md) |
 | <a id="test-mode-test_mode-off-by-default-built-2026-11-18-live-once-the-same-day"></a>Test mode | [Test mode](../docs/reference/features/test-mode.md) |
 | <a id="live-checklist-operator-nothing-of-this-has-run"></a>Live checklist | [Live checklist](../docs/reference/features/test-mode.md#live-checklist) |
 | <a id="the-f1-page-help_page-off-by-default-the-launcher-turns-it-on-live-2026-11-19"></a>The F1 page | [The F1 page](../docs/reference/features/help-page.md) |
@@ -189,12 +186,6 @@ place; the old links to this file's sections still arrive here.
 | <a id="timefall-wear-kept-in-step-group_wear-off-by-default-built-without-a-game-2026-11-21"></a>Timefall wear kept in step | [Timefall wear kept in step](../docs/reference/features/structure-upkeep.md#timefall-wear-kept-in-step) |
 | <a id="orders-taken-together-in-group-play-group_orders-off-by-default-the-servers-rule-cargo-not-run-in-a-game"></a>Orders taken together in group play | [Orders taken together in group play](../docs/reference/features/group-orders.md) |
 | <a id="strand-notices-strand_notices-off-by-default-live-once-2026-11-17"></a>Strand notices | [Strand notices](../docs/reference/features/strand-notices.md) |
-| <a id="shared-mules-bts-orders-and-roads-share_enemies-share_orders-share_order_units-share_roads-off-by-default"></a>Shared MULEs, BTs, orders and roads | [Shared MULEs, BTs, orders and roads](../docs/reference/features/two-player-link.md#shared-mules-bts-orders-and-roads) |
-| <a id="mule-test-commands"></a>MULE test commands | [MULE test commands](../docs/reference/features/two-player-link.md#mule-test-commands) |
-| <a id="story-within-a-session-share_story_orders-story_resync-experiments-off-by-default"></a>Story within a session | [Story within a session](../docs/reference/features/two-player-link.md#story-within-a-session) |
-| <a id="the-partners-name-over-his-body-partner_tag-off-by-default"></a>The partner's name over his body | [The partner's name over his body](../docs/reference/features/two-player-link.md#the-partners-name-over-his-body) |
-| <a id="riding-along-on-the-partners-truck-passenger_key-with-partner_vehicle"></a>Riding along on the partner's truck | [Riding along on the partner's truck](../docs/reference/features/two-player-link.md#riding-along-on-the-partners-truck) |
-| <a id="likes-for-the-partner-partner_likes-off-by-default"></a>Likes for the partner | [Likes for the partner](../docs/reference/features/two-player-link.md#likes-for-the-partner) |
 | <a id="pings-and-likes-in-group-play-group_pings-off-by-default-built-2026-11-20-not-run-in-a-game"></a>Pings and likes in group play | [Pings and likes in group play](../docs/reference/features/pings.md) |
 | <a id="gestures-gestures-off-by-default-built-2026-11-20-not-run-in-a-game"></a>Gestures | [Gestures](../docs/reference/features/gestures.md) |
 | <a id="jobs-jobs-off-on-in-test-mode-built-2026-11-23-not-run-in-a-game"></a>Jobs | [In the mod](../docs/reference/features/jobs.md#in-the-mod) |
@@ -205,30 +196,23 @@ place; the old links to this file's sections still arrive here.
 | <a id="deliveries-made-together-in-group-play-group_together-off-by-default-the-servers-rule-together-built-2026-11-21-not-run-in-a-game"></a>Deliveries made together in group play | [Deliveries made together in group play](../docs/reference/features/deliveries-together.md) |
 | <a id="the-player-list-in-group-play-group_roster-off-by-default-built-2026-11-21-not-run-in-a-game"></a>The player list in group play | [The player list in group play](../docs/reference/features/roster.md) |
 | <a id="carrying-another-player-in-group-play-group_carry-off-by-default-built-2026-11-21-not-run-in-a-game"></a>Carrying another player in group play | [Carrying another player in group play](../docs/reference/features/carrying-players.md) |
-| <a id="shout-scan-and-vitals-for-the-partner-partner_shout-partner_scan-partner_vitals-off-by-default"></a>Shout, scan and vitals for the partner | [Shout, scan and vitals for the partner](../docs/reference/features/two-player-link.md#shout-scan-and-vitals-for-the-partner) |
 | <a id="many-bodies-lab-command-crowd-n"></a>Many bodies | [Many bodies (`crowd N`)](../docs/contributing/testing.md#many-bodies-crowd-n) |
 | <a id="other-players-others-off-by-default-first-live-run-2026-11-16"></a>Other players | [Other players](../docs/reference/features/others.md) |
 | <a id="the-broadcast-mode-relay_mode-live-once-2026-11-16"></a>The broadcast mode | [The broadcast mode](../docs/reference/features/others.md#the-broadcast-mode) |
 | <a id="other-players-gear-and-carried-cases-others_gear-others_carry-on-in-the-launchers-group-play"></a>Other players' gear and carried cases | [Other players' gear and carried cases](../docs/reference/features/others.md#other-players-gear-and-carried-cases) |
 | <a id="bodies-far-away-body_detail_metres-default-30-body_hide_metres-default-0--off-built-2026-11-20-not-run-in-a-game"></a>Bodies far away | [Bodies far away](../docs/reference/features/others.md#bodies-far-away) |
 | <a id="fights-with-visitors-host_fights-join_fights-live-once-2026-11-17"></a>Fights with visitors | [Fights with visitors](../docs/reference/features/fights.md#fights-with-visitors) |
-| <a id="what-carries-over-from-the-two-player-sharing"></a>What carries over from the two-player sharing | [What carries over from the two-player sharing](../docs/reference/features/fights.md#what-carries-over-from-the-two-player-sharing) |
 | <a id="who-decides-what-a-visitor-shows-and-sends"></a>Who decides, what a visitor shows and sends | [Who decides, what a visitor shows and sends](../docs/reference/features/fights.md#who-decides-what-a-visitor-shows-and-sends) |
 | <a id="how-a-visit-ends"></a>How a visit ends | [How a visit ends](../docs/reference/features/fights.md#how-a-visit-ends) |
 | <a id="when-a-visitors-own-story-has-the-same-boss"></a>When a visitor's own story has the same boss | [When a visitor's own story has the same boss](../docs/reference/features/fights.md#when-a-visitors-own-story-has-the-same-boss) |
 | <a id="why-the-channel-carries-states-and-cumulative-reports"></a>Why the channel carries states and cumulative reports | [Why the channel carries states and cumulative reports](../docs/reference/features/fights.md#why-the-channel-carries-states-and-cumulative-reports) |
 | <a id="what-a-live-run-must-check-research-for-the-lead"></a>What a live run must check | [What a live run must check](../docs/reference/features/fights.md#what-a-live-run-must-check) |
-| <a id="the-partner-from-the-start-partner"></a>The partner from the start | [The partner from the start](../docs/reference/features/two-player-link.md#the-partner-from-the-start) |
-| <a id="the-partners-gear-partner_gear-off-by-default"></a>The partner's gear | [The partner's gear](../docs/reference/features/two-player-link.md#the-partners-gear) |
 | <a id="live-test-commands-per-process-stamp-guarded"></a>Live test commands | [Live test commands (per process, stamp-guarded)](../docs/contributing/testing.md#live-test-commands-per-process-stamp-guarded) |
-| <a id="shared-time-rain-and-environment-opt-in-rain-live-verified-2026-11-09"></a>Shared time, rain and environment | [Shared time, rain and environment](../docs/reference/features/two-player-link.md#shared-time-rain-and-environment) |
-| <a id="time-and-environment-research"></a>Time and environment research | [Time and environment research](../docs/reference/features/two-player-link.md#time-and-environment-research) |
 | <a id="a-private-online-server-online_server-off-by-default"></a>A private online server | [A private online server](../docs/reference/features/strand-server-client.md) |
 | <a id="shared-lockers-the-games-own-through-the-server-built-2026-11-20-not-run-in-a-game"></a>Shared lockers | [Shared lockers](../docs/reference/features/strand-server-client.md#shared-lockers) |
 | <a id="received-structures-built-build_received-off-by-default-live-for-bridges-and-rain-shelters-2026-11-17"></a>Received structures built | [Received structures built](../docs/reference/features/strand-server-client.md#received-structures-built) |
 | <a id="the-players-own-strand-own_strandh-a-reader-not-wired-into-the-mod"></a>The player's own strand | [The player's own strand](../docs/reference/features/strand-server-client.md#the-players-own-strand) |
 | <a id="offering-your-existing-strand-offer_strand-off-by-default-live-once-2026-11-17"></a>Offering your existing strand | [Offering your existing strand](../docs/reference/features/strand-server-client.md#offering-your-existing-strand) |
-| <a id="the-partner-is-down-or-caught-vitalsh-with-notices"></a>The partner is down or caught | [The partner is down or caught](../docs/reference/features/two-player-link.md#the-partner-is-down-or-caught) |
 | <a id="route-challenges-route-key-k-built-2026-11-18-not-run-in-a-game"></a>Route challenges | [Route challenges](../docs/reference/features/route-challenges.md) |
 | <a id="players-on-the-server-page"></a>Players on the server page | [Players on the server page](../docs/reference/features/server-page.md#players-on-the-server-page) |
 | <a id="go-to-another-player-game-free"></a>Go to another player | [Go to another player](../docs/reference/features/travel.md) |

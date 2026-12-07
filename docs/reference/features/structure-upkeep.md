@@ -12,7 +12,7 @@ step](../server-api.md#world-events). Configuration keys:
 Configuration: `group_materials` (off by default).
 
 Levels are shared with `group_enemies` (kind `level`, above). With `"group_materials": true` (needs `online_server`,
-`strand_token`, `game_thread`, no `peer`) what a porter puts into a structure short of a level, and what he repairs,
+`strand_token`, `game_thread`) what a porter puts into a structure short of a level, and what he repairs,
 reaches the same structure in the other players' games, through the server's world events ([Materials and repairs on shared structures](../server-api.md#world-events), kind `supply`). `game_offsets.md`, "Materials and repairs of a
 structure", has the fields and routines.
 
@@ -57,7 +57,7 @@ repair arrive). Materials as this porter: `upgrade 1000000+ID*10+M` (above).
 Configuration: `group_wear` (off by default).
 
 Repairs are shared (`group_materials`), but each game's timefall wears its own copy of a structure, so the copies'
-durability drifts apart. With `"group_wear": true` (needs `online_server`, `strand_token`, `game_thread`, no `peer`;
+durability drifts apart. With `"group_wear": true` (needs `online_server`, `strand_token`, `game_thread`;
 independent of `group_materials`, which it complements) one game's durability is the one the others follow, through
 the server's world events ([Timefall wear kept in step](../server-api.md#world-events), kind `wear`).
 

@@ -116,18 +116,15 @@ struct Packet {
     Animation animation{}; // ANIMATION only
     EnemyPoses enemies{}; // ENEMIES only
 };
-// A shared-world cargo event (adapter axes, like State). Delivered reliably and in order, at most once per connection:
-// the sender repeats the oldest unacknowledged event, the receiver accepts only the next sequence and acknowledges
-// it and any repeat. item is the game's cargo item hash; type 1 = cargo placed in the world, 2 = shared cargo taken
+// A shared-world cargo event (adapter axes, like State). item is the game's cargo item hash; type 1 = cargo placed in the world, 2 = shared cargo taken
 // (picked up or gone): the partner removes its copy; 3 = a structure built, 4 = a structure dismantled, 5 = a ping
 // (a map marker for the partner; ref = the ping's id) (mod-defined); 6 = one entry of what the porter carries (mod-defined). ref (t2, below 2^53) names the shared cargo across both worlds.
-// id is a stable nonzero identity chosen by the sender; the receiver delivers each id once for the lifetime of the
-// Core, so an event resent after a reconnection (its acknowledgement lost) is not delivered twice.
+// id is a stable nonzero identity chosen by the sender; a receiver delivers each id once.
 // CARGO event types 1..CargoTypeMax (2 pick-up, 3 structure, 4 dismantle, 5 ping, 6 carry summary, 7 gear, 8 outfit,
 // 9 like, 10 name, 11 an enemy went down, 12 an order changed, 13 BT news, 14 road news, 15 a structure reached a level, 16 where a carried case sits, 17 a voidout crater, 18 the cases on a cart, 19 an order case's tag, 20 a shout or a scan, 21 vitals, 22 story resync news, 23 a facility's connection total, 24 a diagnostic bug mark); a receiver refuses any other type as out of range.
 constexpr uint8_t CargoTypeMax=24;
 struct CargoEvent { uint32_t sequence=0; uint8_t type=1; uint32_t item=0; std::array<double,3> position{}; double yaw=0; uint64_t id=0, ref=0; };
-// Optional host-only sample, independent of presence/cargo and the handshake.
+// Optional host-only sample, independent of presence and cargo.
 // Milliseconds since midnight, not an elapsed world/forecast clock. Weather is unknown.
 constexpr uint32_t EnvironmentDayMs=86400000;
 // rain (optional): the host's native weather-map condition where it stands (4*z-2 of the game's rain map: lower is
@@ -136,18 +133,11 @@ constexpr float EnvironmentRainMax=2.5f;
 struct Environment { uint32_t timeOfDayMs=0; bool haveRain=false; float rain=0; };
 // Mutants exist only in test builds (-DDS_TESTING).
 struct Protection {
-    bool version=true, range=true, teleport=true, duplicate=true, delay=true, session=true, build=true;
-    bool magic=true, checksum=true, reserved=true, nonce=true, time=true, speed=true;
-    bool length=true, kind=true, role=true, handshake=true, ping=true, clamp=true, finite=true;
-    bool pingRetry=true, pingHistory=true, cargoOrder=true, cargoAck=true, cargoOnce=true;
-    bool progressReady=true, progress=true, progressUnknown=true, progressFlag=true, progressPolicy=true;
+    bool version=true, range=true, build=true, magic=true, checksum=true, reserved=true, time=true;
+    bool length=true, kind=true, role=true, clamp=true, finite=true;
     bool vehicle=true, vehicleLerp=true;
-    bool clockOrder=true;   // a time earlier than one already seen is no time passed (never an unsigned difference)
-    bool environmentRange=true, environmentRole=true, environmentOrder=true, environmentFresh=true, environmentRate=true;
-    bool animationRange=true, animationOrder=true, animationRose=true;
-    bool enemiesRange=true, enemiesRole=true, enemiesOrder=true, enemiesFresh=true, enemiesStale=true, enemiesRate=true;
-    bool floor=true, extrapolate=true, stale=true, gate=true, timeout=true, buffer=true, rate=true;
-    bool adapt=true, refine=true;
+    bool environmentRange=true, animationRange=true, enemiesRange=true;
+    bool floor=true, extrapolate=true, stale=true;
 };
 Bytes encode(Packet); // throws invalid_argument for nonfinite state
 std::vector<uint8_t> encodeAnimation(const Packet&); // throws invalid_argument for a nonfinite or out-of-range control
@@ -164,6 +154,15 @@ struct Snapshot { State state; uint64_t time=0; uint32_t sequence=0; };
 struct Render { State state; bool visible=false, stale=true, snapped=false, late=false; uint32_t delayMs=0; };   // late: shown past the newest sample (nothing to interpolate to)
 // Pure frame sampler. No interpolation across teleport, private room, any quantised Y change or >8 m gap.
 Render sample(const std::deque<Snapshot>&, uint64_t now, uint32_t delay=120, uint32_t extrapolate=150);
+#ifdef DS_TESTING
+Render sampleForTest(const std::deque<Snapshot>&, uint64_t now, uint32_t delay, uint32_t extrapolate, Protection);
+#endif
+// Presentation delay that follows the link (the broadcast client): the 95th percentile of how late the last DelayWindow
+// samples arrived plus DelayMarginMs, never over DelayMaxMs, moved by at most DelaySlew of elapsed time.
+constexpr uint32_t DelayMaxMs=500, DelayMarginMs=100; constexpr size_t DelayWindow=64, DelayWarmup=8; constexpr double DelaySlew=0.1;
+// Clock mapping: it moves toward the offset implied by the quickest of the last ClockWindow round trips, by at most
+// ClockSlew of elapsed time, so buffered samples keep their order.
+constexpr size_t ClockWindow=16; constexpr double ClockSlew=0.01;
 struct StateProvider {
     virtual ~StateProvider()=default;
     virtual bool readLocal(State&)=0;
@@ -173,92 +172,5 @@ struct StateProvider {
     virtual uint64_t localSampleTime(uint64_t now) const { return now; }
     virtual bool isInCutsceneOrLoading() const=0;
     virtual void applyRemote(const Render&)=0;
-};
-// One configured peer only. Adapter must filter source endpoint before invoking receive.
-struct Transport { virtual ~Transport()=default; virtual void send(const Bytes&)=0;
-    virtual void sendLong(const std::vector<uint8_t>&) {} }; // ANIMATION; a transport without it sends none
-// Presentation delay that follows the link: the 95th percentile of how late the last DelayWindow presence samples
-// arrived (against their own mapped time) plus DelayMarginMs (two send intervals: one lost packet is bridged by
-// interpolation), never under Config::delayMs, never over DelayMaxMs, moved by at most DelaySlew of elapsed time.
-constexpr uint32_t DelayMaxMs=500, DelayMarginMs=100; constexpr size_t DelayWindow=64, DelayWarmup=8; constexpr double DelaySlew=0.1;
-// Clock mapping: the first answered ping sets it; afterwards it moves toward the offset implied by the quickest of the
-// last ClockWindow round trips (the least lopsided one), by at most ClockSlew of elapsed time, so buffered samples keep
-// their order and playback speed changes by one percent at most.
-constexpr size_t ClockWindow=16; constexpr double ClockSlew=0.01;
-struct Config { Role role=Role::Host; uint64_t session=1, nonce=1; uint32_t delayMs=120; ProgressPolicy progressPolicy=ProgressPolicy::Warn; };
-uint16_t portForSlot(unsigned slot); // throws if slot outside 0..15
-class Core {
-public:
-    Core(Config, StateProvider&, Transport&);
-#ifdef DS_TESTING
-    void setProtections(Protection p) { protections_=p; }
-#endif
-    void tick(uint64_t now); // caller-supplied monotonic ms; serialize all calls, including receive/frame
-    Error receive(const uint8_t*,size_t,uint64_t now);
-    void frame(uint64_t now);
-    void disconnect(uint64_t now);
-    bool connected() const { return connected_; }
-    ProgressStatus progressStatus() const { return progressStatus_; }
-    Progress localProgress() const { return localProgress_; }
-    Progress peerProgress() const { return peerProgress_; }
-    uint64_t connectionSerial() const { return connectionSerial_; }
-    // Freshest accepted sample without presentation delay/extrapolation, for decisions.
-    Render latestPresence(uint64_t now) const;
-    Error lastError() const { return error_; }
-    size_t buffered() const { return snapshots_.size(); }
-    uint64_t accepted() const { return accepted_; }
-    double rttMs() const { return rtt_; }
-    double clockOffsetMs() const { return offset_; } // remote minus local
-    Render render(uint64_t now) const;
-    // How far behind the partner's own time the partner is shown right now. It starts at Config::delayMs (the least)
-    // and follows the link: late packets (latency, jitter, a clock mapping that is off) raise it up to DelayMaxMs,
-    // slowly enough that the change does not show.
-    uint32_t presentationDelayMs() const { return uint32_t(delay_+.5); }
-    void queueCargo(CargoEvent);              // sequence is assigned here
-    // onlyType=0 drains all; a typed consumer leaves other features' events queued.
-    std::vector<CargoEvent> takeCargo(uint8_t onlyType=0);
-    size_t cargoPending() const { return cargoOut_.size(); }
-    bool sendEnvironment(Environment,uint64_t now); // connected host only, at most once per 30 seconds
-    std::optional<Environment> latestEnvironment(uint64_t now) const; // expires after 2 s; cleared on reconnect
-    // Connected only, at most every 50 ms, an unchanged sample at most every 500 ms; true when it was sent (the caller
-    // then starts gathering rose again).
-    bool sendAnimation(const Animation&,uint64_t now);
-    // The sample due now on the presence timeline; nothing when none is due or the one due is over a second old.
-    std::optional<AnimationShown> takeAnimation(uint64_t now);
-    // Connected host only, at most every EnemySendMs; false (nothing sent) for a sample the wire cannot carry.
-    bool sendEnemies(const EnemyPoses&,uint64_t now);
-    // The guest's newest sample from the host; nothing once it is older than EnemyStaleMs or after a reconnection.
-    std::optional<EnemiesShown> latestEnemies(uint64_t now) const;
-private:
-    void send(Kind,uint64_t);
-    void reset(bool rotateNonce);
-    Config config_; StateProvider& provider_; Transport& transport_; Protection protections_;
-    std::deque<Snapshot> snapshots_;
-    std::deque<uint64_t> pendingPings_; // bounded outstanding probes; retries do not invalidate a late pong
-    bool connected_=false, sentHello_=false, haveSequence_=false, haveTeleport_=false, haveSent_=false, clockValid_=false;
-    uint64_t peer_=0, lastReceive_=0, nextHello_=0, nextSend_=0, nextPing_=0, lastTeleport_=0, lastStamp_=0, lastArrival_=0, accepted_=0;
-    uint64_t lastLocalSample_=0;
-    uint32_t outgoing_=0, incoming_=0;
-    double rtt_=-1, offset_=0;
-    std::deque<int32_t> lateness_; double delay_=0; uint64_t delayAt_=0;
-    std::deque<std::pair<double,double>> pongs_; uint64_t offsetAt_=0;   // (round trip, offset it implies), newest last
-    void adaptDelay(uint64_t now);
-    State sentState_{};
-    std::deque<CargoEvent> cargoOut_; std::vector<CargoEvent> cargoIn_;
-    uint32_t cargoNext_=0, cargoSeen_=0; uint64_t nextCargo_=0, cargoIds_=0;
-    std::deque<uint64_t> deliveredIds_;   // bounded memory of delivered event ids
-    void sendCargo(const CargoEvent&,uint64_t now);
-    Progress localProgress_{},peerProgress_{};
-    ProgressStatus progressStatus_=ProgressStatus::Unknown;
-    uint64_t connectionSerial_=0;
-    Environment environment_{}; bool haveEnvironment_=false, sentEnvironment_=false;
-    uint32_t environmentOut_=0, environmentIn_=0;
-    uint64_t environmentReceived_=0, environmentStamp_=0, environmentSent_=0;
-    struct AnimationSample { Animation animation; uint64_t time=0; uint32_t sequence=0; };
-    std::deque<AnimationSample> animations_; Animation sentAnimation_{}; bool sentAnimationOnce_=false;
-    uint32_t animationOut_=0, animationIn_=0, animationTaken_=0; uint64_t animationSent_=0, animationStamp_=0; bool haveAnimation_=false;
-    EnemyPoses enemies_{}; bool haveEnemies_=false, sentEnemies_=false;
-    uint32_t enemiesOut_=0, enemiesIn_=0; uint64_t enemiesStamp_=0, enemiesTime_=0, enemiesSent_=0;
-    Error error_=Error::None;
 };
 }

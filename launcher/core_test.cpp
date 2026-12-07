@@ -138,47 +138,30 @@ int main(int argc,char** argv) {
      unsigned calls=0;launcher::strand::Transport old=[&](const std::string&,const std::string&,const auto&,const std::string& body,launcher::strand::Http& out){++calls;bool named=json::parse(body).has("name");out.status=named?400:200;out.body=named?"{}":"{\"format\":1,\"token\":\"Ab12cd34Ab12cd34\"}";return true;};
      check(launcher::strand::takeNoticeToken(t,old,token,why)&&calls==2&&!token.empty(),"a server that does not know the name still gives a token");}
     check(argc==2,"temporary test root required");fs::path root=argv[1];fs::create_directories(root);
-    launcher::Session s;s.peer="100.90.1.2";s.name="Porter";s.port=49003;s.secret=0x12345678;
-    for(bool host:{false,true}) {s.host=host;launcher::writeConfig(root,s);
+    launcher::Session s;s.name="Porter";s.port=49003;s.secret=0x12345678;
+    // The retired two-player link's keys: no launcher config is written with one (the mod only reads them to ignore them).
+    const std::vector<std::string> retired{"peer","peer_slot","udp_port","peer_udp_port","role","bind","partner","partner_gear","partner_marker","partner_vehicle","partner_cart","partner_likes","partner_shout","partner_shout_voice","partner_scan","partner_vitals","carry_visual","notices","share_environment","share_enemies","share_orders","share_order_units","share_roads","share_saved_structures","link","impairment","fault"};
+    auto noRetired=[&](const std::string& text,const char* what){for(auto& k:retired)check(text.find("\""+k+"\"")==std::string::npos,std::string(what)+" writes the retired key "+k);};
+    {   // Play solo: the game-thread hook and nothing networked: no peer, no server, no relay, no online server.
+        launcher::writeConfig(root,s);
         std::ifstream f(root/"redirect-data/mod/mod.json");std::string bytes((std::istreambuf_iterator<char>(f)),{});auto c=mod::parseConfig(bytes);
-        check(c.role==(host?"host":"client")&&c.slot==(host?3:4)&&c.peerSlot==(host?4:3),"role and exact ports");
-        check(c.peer==s.peer&&c.session==s.secret&&c.required&&!c.selfTick&&c.gameThread&&c.puppetProbe&&c.partner=="own"&&c.partnerGear&&c.partnerMarker&&c.partnerVehicle&&c.notices&&c.shareEnvironment=="rain"&&c.shareEnemies&&c.shareOrders&&c.shareOrderUnits&&c.shareRoads&&c.shareSavedStructures&&!c.autoContinue&&!c.virtualPad,"session and play defaults");}
-    {auto solo=s;solo.solo=true;check(!mod::parseConfig(launcher::config(solo)).notices&&mod::parseConfig(launcher::config(s)).notices,"no session notices in a solo session");}
-    {   // Test mode in the player's own games, solo and two-player: his Settings choice, off by default.
+        check(c.slot==0&&c.session==s.secret&&c.nickname=="Porter"&&c.required&&!c.selfTick&&c.gameThread&&c.puppetProbe&&c.helpPage&&!c.autoContinue&&!c.virtualPad,"session and solo defaults");
+        check(c.server.empty()&&c.relay.empty()&&c.onlineServer.empty()&&c.playerId==0&&c.others==0&&!c.partnerTag&&!c.serverInfo&&!c.testMode.on,"a solo game has no server and meets nobody");
+        check(bytes.find("\"server\"")==std::string::npos&&bytes.find("\"relay\"")==std::string::npos&&bytes.find("\"online_server\"")==std::string::npos&&bytes.find("\"discovery_sha256\"")!=std::string::npos,"the solo config text");
+        noRetired(bytes,"a solo config");
+        check(launcher::worldArguments(s,"D").empty()&&launcher::networkPeers(s)=="127.0.0.1","a solo game runs no server and the proxy lists loopback only");
+        auto other=s;other.port=49000;check(launcher::config(other)==bytes,"a solo config does not depend on the host port");
+        other.port=1;check(launcher::config(other)==bytes,"or on a port that no group could use");}
+    {   // Test mode in the player's own solo game: his choice, off by default.
         check(!mod::parseConfig(launcher::config(s)).testMode.on,"no test mode by default");
-        auto t=s;t.testMode=true;check(mod::parseConfig(launcher::config(t)).testMode.on,"Settings: test mode in a two-player game");
-        auto solo=t;solo.solo=true;auto c=mod::parseConfig(launcher::config(solo)).testMode;check(c.on&&c.materialsKey==0x55,"and in a solo game");
-        auto server=s;server.serverTestMode=true;check(!mod::parseConfig(launcher::config(server)).testMode.on,"a server's rules do not reach a two-player game");}
-    {   // Shared world (opt-in): the host's game signs in on loopback, the guest's at the host; one secret path for both.
-        auto h=s;h.host=true;h.sharedWorld=true;auto g=h;g.host=false;
-        check(mod::parseConfig(launcher::config(s)).onlineServer.empty(),"no online server unless asked");
-        check(mod::parseConfig(launcher::config(h)).onlineServer=="http://127.0.0.1:49103/w305419896/auth/ds","host signs in on loopback");
-        check(mod::parseConfig(launcher::config(g)).onlineServer=="http://100.90.1.2:49103/w305419896/auth/ds","guest signs in at the host");
-        auto a=launcher::worldArguments(h,"D");
-        check(a==std::vector<std::string>{"--port","49103","--bind","0.0.0.0","--prefix","w305419896","--data","D","--idle-exit","21600"},"server command line");
-        check(launcher::worldArguments(g,"D").empty(),"only the host runs the server");
-        auto off=h;off.sharedWorld=false;check(launcher::worldArguments(off,"D").empty(),"no server unless asked");
-        auto solo=h;solo.solo=true;check(launcher::worldArguments(solo,"D").empty()&&mod::parseConfig(launcher::config(solo)).onlineServer.empty(),"no shared world in a solo session");
-        auto lh=h;lh.peer="127.0.0.1";auto lg=g;lg.peer="127.0.0.1";   // one PC: one Steam account, so the address names the player
-        check(mod::parseConfig(launcher::config(lh)).onlineServer=="http://127.0.0.1:49103/w305419896/k/host/auth/ds"&&mod::parseConfig(launcher::config(lg)).onlineServer=="http://127.0.0.1:49103/w305419896/k/guest/auth/ds","two players on one PC");
-        check(launcher::worldArguments(lh,"D")[3]=="127.0.0.1","loopback only on one PC");
-    }
-    {   // The lobby packets carry the sender's shared-world setting; the host's decides.
-        launcher::Packet p;p.kind=launcher::Kind::accepted;p.secret=7;p.nonce=9;p.port=49002;
-        for(bool ready:{false,true})for(bool world:{false,true}){p.ready=ready;p.world=world;launcher::Packet q;
-            check(launcher::parsePacket(launcher::packet(p),q)&&q.ready==ready&&q.world==world&&q.secret==7&&q.nonce==9&&q.port==49002,"lobby packet round trip");}
-        for(unsigned port:{1024u,50000u,65435u}){launcher::Packet p2;p2.kind=launcher::Kind::join;p2.secret=7;p2.nonce=9;p2.port=port;launcher::Packet q2;check(launcher::parsePacket(launcher::packet(p2),q2)&&q2.port==port,"lobby packet for any host port");}
-        for(unsigned port:{0u,1023u,65436u}){launcher::Packet p2;p2.secret=7;p2.nonce=9;p2.port=port;rejects([&]{launcher::packet(p2);});}
-        auto bytes=launcher::packet(p);bytes[5]=4;launcher::Packet q;check(!launcher::parsePacket(bytes,q),"unknown lobby flag refused");
-        check(launcher::sessionWorld(true,true,false)&&!launcher::sessionWorld(true,false,true),"the host's own setting");
-        check(launcher::sessionWorld(false,false,true)&&!launcher::sessionWorld(false,true,false),"a guest follows the host");
-    }
-    {   // Group play: no partner and no lobby. One player hosts the server (shared world and relay, one key); every
+        auto t=s;t.testMode=true;auto c=mod::parseConfig(launcher::config(t)).testMode;check(c.on&&c.materialsKey==0x55,"Settings: test mode in a solo game");
+        auto server=s;server.serverTestMode=true;check(!mod::parseConfig(launcher::config(server)).testMode.on,"a server's rules do not reach a solo game");}
+    {   // Group play: no partner. One player hosts the server (shared world and relay, one key); every
         // player's game names that server and nothing else; a group invite carries the key, the port and the routes.
         using launcher::Group;
         launcher::Session h;h.name="Porter";h.port=49003;h.secret=0x12345678;h.group=Group::Host;h.playerId=123456789012345ull;
         auto hc=mod::parseConfig(launcher::config(h));
-        check(hc.group&&hc.peer.empty()&&hc.role=="none"&&hc.server=="127.0.0.1"&&hc.slot==3,"a group player has no partner");
+        check(hc.server=="127.0.0.1"&&hc.slot==3,"a group player's server and slot");
         {auto few=h;few.othersDrawn=4;auto many=h;many.othersDrawn=40;check(mod::parseConfig(launcher::config(few)).others==4&&mod::parseConfig(launcher::config(many)).others==32,"the player's choice of bodies, at most 32");}
         check(hc.others==launcher::GroupOthers&&hc.relay=="127.0.0.1:49103"&&hc.relayKey=="w305419896"&&hc.playerId==h.playerId&&hc.partnerTag&&hc.session==h.secret&&hc.gameThread&&hc.puppetProbe&&hc.required,"group host config");
         check(hc.othersGear&&hc.othersCarry==launcher::GroupCarried,"a group game shows what other players wear and carry");
@@ -195,7 +178,7 @@ int main(int argc,char** argv) {
          auto rules=h;rules.serverTestMode=true;auto t=mod::parseConfig(launcher::config(rules)).testMode;
          check(t.on&&t.materialsKey==0x55&&t.stamina&&t.blood,"the server's rules put every game there in test mode (U, stamina, blood)");}
         check(hc.onlineServer=="http://127.0.0.1:49103/w305419896/auth/ds","the host's game signs in on loopback, as its own account");
-        check(hc.partner=="off"&&!hc.shareOrders&&!hc.shareEnemies&&!hc.shareRoads&&!hc.shareSavedStructures&&hc.shareEnvironment=="off"&&!hc.notices,"nothing of the two-player session in group play");
+        noRetired(launcher::config(h),"a group host's config");
         auto a=launcher::worldArguments(h,"D");
         check(a==std::vector<std::string>{"--port","49103","--bind","0.0.0.0","--prefix","w305419896","--data","D","--idle-exit","21600","--policy","friends","--relay-port","49103","--relay-key","w305419896","--default-name",h.name},"group server command line: shared world, rules and relay");
         {auto pub=h;pub.policy="public";auto b=launcher::worldArguments(pub,"D");check(b[10]=="--policy"&&b[11]=="public","the host's choice of rules for a new world");
@@ -203,7 +186,7 @@ int main(int argc,char** argv) {
         check(launcher::worldName("Anna")=="Anna"&&launcher::worldName("A very long name indeed")=="A very long"&&launcher::worldName("  Bo ")=="Bo"&&launcher::worldName("").empty()&&launcher::worldName("a\nb").empty()&&launcher::worldName("\xff").empty()
               &&launcher::worldName("\xc3\x84\xc3\x84\xc3\x84\xc3\x84\xc3\x84\xc3\x84\xc3\x84\xc3\x84\xc3\x84").size()==16,"a player's name as a server's name");
         check(a[a.size()-3]==hc.relayKey&&hc.onlineServer.find("/"+a[5]+"/")!=std::string::npos,"one key for the server and the games");
-        check(launcher::networkPeers(h)=="127.0.0.1"&&launcher::networkPeers(s)=="100.90.1.2","the proxy lists the server in group play, the partner otherwise");
+        check(launcher::networkPeers(h)=="127.0.0.1"&&launcher::networkPeers(s)=="127.0.0.1","the proxy lists the server in group play, loopback alone otherwise");
         std::vector<ci_route> routes{{CI_LAN,{192,168,1,20}},{CI_VPN,{100,70,1,2}}};
         auto code=launcher::groupInvite(h.secret,launcher::worldPort(h),routes);
         check(code.rfind("DSG-",0)==0,"group invite prefix");
@@ -213,18 +196,18 @@ int main(int argc,char** argv) {
             int kind=launcher::recognise(text,r,group);
             check((kind==CR_INVITE||kind==CR_LINK)&&group&&r.invite.secret==h.secret&&r.invite.port==49103&&r.invite.n==2&&r.invite.route[1].ip[0]==100,"group invite round trip");}
         ci_invite lobby{};lobby.secret=7;lobby.port=49000;lobby.n=1;lobby.route[0]={CI_LAN,{192,168,1,20}};char text[CI_CODE_MAX];
-        check(ci_encode(&lobby,"DS",text,sizeof(text))>0,"lobby invite");
-        {cr_result q{};bool g=true;check(launcher::recognise(text,q,g)==CR_INVITE&&!g&&q.invite.secret==7&&q.invite.port==49000,"a two-player lobby invite is still read as one");}
-        {ci_invite old{};const char* other=nullptr;check(ci_decode(code.data(),code.size(),"DS",&old,&other)==CI_WRONG_GAME,"a group invite is never taken for a lobby invite");}
+        check(ci_encode(&lobby,"DS",text,sizeof(text))>0,"an earlier DS invite");
+        {cr_result q{};bool g=true;check(launcher::recognise(text,q,g)==CR_INVITE&&!g&&q.invite.secret==7&&q.invite.port==49000,"an earlier two-player DS invite is read as one (and refused by the window: it is not a group's)");}
+        {ci_invite old{};const char* other=nullptr;check(ci_decode(code.data(),code.size(),"DS",&old,&other)==CI_WRONG_GAME,"a group invite is never taken for a DS invite");}
         check(ci_encode(&lobby,"MDK2",text,sizeof(text))>0,"another game's invite");
         {cr_result q{};bool g=true;check(launcher::recognise(text,q,g)==CR_ERROR&&!g&&q.error==CI_WRONG_GAME,"another game's invite is refused as before");}
         {auto damaged=code;damaged[8]=damaged[8]=='1'?'2':'1';cr_result q{};bool g=false;check(launcher::recognise(damaged,q,g)==CR_ERROR&&g&&q.error!=CI_WRONG_GAME,"a damaged group invite is refused as a group invite");}
         {cr_result q{};bool g=true;check(launcher::recognise("192.168.1.20:49000",q,g)==CR_ADDRESS&&!g,"addresses as before");}
         check(launcher::groupInvite(0,49103,routes).empty()&&launcher::groupInvite(1,1023,routes).empty()&&launcher::groupInvite(1,65536,routes).empty()&&launcher::groupInvite(1,49103,{}).empty(),"no invite without a key, a server port or a route");
         check(launcher::groupRoute(r.invite,{false,true})==1&&launcher::groupRoute(r.invite,{true,true})==0&&launcher::groupRoute(r.invite,{false,false})==-1&&launcher::groupRoute(r.invite,{})==-1,"the first route whose server answered");
-        launcher::Session me;me.name="Fragile";me.playerId=77;me.peer="10.9.9.9";
+        launcher::Session me;me.name="Fragile";me.playerId=77;
         auto j=launcher::groupJoin(r.invite,1,me);auto jc=mod::parseConfig(launcher::config(j));
-        check(jc.group&&jc.server=="100.70.1.2"&&jc.relay=="100.70.1.2:49103"&&jc.relayKey==hc.relayKey&&jc.session==hc.session&&jc.playerId==77&&jc.slot==3&&jc.nickname=="Fragile"&&jc.others==launcher::GroupOthers,"a joiner's config names the server from the invite");
+        check(jc.server=="100.70.1.2"&&jc.relay=="100.70.1.2:49103"&&jc.relayKey==hc.relayKey&&jc.session==hc.session&&jc.playerId==77&&jc.slot==3&&jc.nickname=="Fragile"&&jc.others==launcher::GroupOthers,"a joiner's config names the server from the invite");
         check(jc.onlineServer=="http://100.70.1.2:49103/w305419896/auth/ds","a joiner on another PC signs in as its own account");
         check(jc.buildReceived,"a joiner builds other players' structures too");
         {auto off=me;off.buildReceived=false;check(!mod::parseConfig(launcher::config(launcher::groupJoin(r.invite,1,off))).buildReceived,"a joiner's own setting");}
@@ -236,7 +219,7 @@ int main(int argc,char** argv) {
         {auto wrong=r.invite;wrong.port=1023;rejects([&]{launcher::groupJoin(wrong,0,me);});}
         // Any server port 1024..65535 joins, and is the world's port as given (not the old 49100..49114).
         for(unsigned port:{1024u,1100u,49115u,50100u,65535u}){auto any=r.invite;any.port=uint16_t(port);auto joined=launcher::groupJoin(any,0,me);
-            check(launcher::worldPort(joined)==port&&launcher::relayPort(joined)==port&&mod::parseConfig(launcher::config(joined)).group,"a group invite for any server port joins at that port");}
+            check(launcher::worldPort(joined)==port&&launcher::relayPort(joined)==port&&!mod::parseConfig(launcher::config(joined)).server.empty(),"a group invite for any server port joins at that port");}
         check(launcher::groupInvite(r.invite.secret,1024,routes)!=""&&launcher::groupInvite(r.invite.secret,65535,routes)!="","invites for the lowest and the highest port");
         {auto nobody=me;nobody.playerId=0;rejects([&]{launcher::groupJoin(r.invite,0,nobody);});}
         {auto local=r.invite;local.route[0]={CI_LAN,{127,0,0,1}};
@@ -357,7 +340,7 @@ int main(int argc,char** argv) {
          // What the game is told: a notice token for the same account, into the game's config with strand_notices.
          check(f.sent[2]=="POST /w305419896/coop/notice-token {\"player\":\"76561197960266962\",\"colour\":\"auto\",\"relay_id\":\"77\",\"name\":\"Porter\"}"&&j.passes.noticeToken=="n0t1ce5","a notice token for this account");
          {launcher::Session g=launcher::groupJoin(v,0,me);st::useNoticeToken(g,j.passes);auto gc=mod::parseConfig(launcher::config(g));
-          check(gc.strandNotices&&gc.strandToken=="n0t1ce5"&&!gc.notices,"the game's config reads its builds' states with it");check(gc.playerHud,"far players as HUD markers");check(gc.playerMap,"and shows the others on the map, through the server");check(gc.chat,"and has text chat, through the same token");check(gc.shareWorldCargo&&launcher::config(g).find("\"share_world_cargo\":true")!=std::string::npos,"and shares the lost cargo the game generates, through the same ledger");check(gc.caseLedger&&launcher::config(g).find("\"case_ledger\":true")!=std::string::npos,"and shares cargo through the server's case ledger (written, though the mod defaults to it), with the same token");check(gc.groupEnemies,"and the world's enemies");check(gc.groupRoads,"and roads paved together");check(gc.othersVehicles,"and shows the others' vehicles");check(gc.groupOrders,"and takes orders together");check(gc.groupTogether,"and credits deliveries made together");check(gc.groupPings,"and pings and likes");check(gc.playerStats,"and the server's player statistics");check(gc.travel,"and travel to another player, which the server's rule decides");check(gc.playerColours,"and each player's colour from the server");
+          check(gc.strandNotices&&gc.strandToken=="n0t1ce5","the game's config reads its builds' states with it");check(gc.playerHud,"far players as HUD markers");check(gc.playerMap,"and shows the others on the map, through the server");check(gc.chat,"and has text chat, through the same token");check(gc.shareWorldCargo&&launcher::config(g).find("\"share_world_cargo\":true")!=std::string::npos,"and shares the lost cargo the game generates, through the same ledger");check(gc.caseLedger&&launcher::config(g).find("\"case_ledger\":true")!=std::string::npos,"and shares cargo through the server's case ledger (written, though the mod defaults to it), with the same token");check(gc.groupEnemies,"and the world's enemies");check(gc.groupRoads,"and roads paved together");check(gc.othersVehicles,"and shows the others' vehicles");check(gc.groupOrders,"and takes orders together");check(gc.groupTogether,"and credits deliveries made together");check(gc.groupPings,"and pings and likes");check(gc.playerStats,"and the server's player statistics");check(gc.travel,"and travel to another player, which the server's rule decides");check(gc.playerColours,"and each player's colour from the server");
           check(gc.offerStrand,"and offers the save's older strand while the server says yes to it");
           check(gc.serverWorld.empty(),"the save's structures stay unless the server's rules say otherwise");
           {auto own=g;own.serverWorld="a1b2c3d4e5f6a7b8";check(mod::parseConfig(launcher::config(own)).serverWorld=="a1b2c3d4e5f6a7b8","the server's world reaches its game");}
@@ -531,14 +514,12 @@ int main(int argc,char** argv) {
          check(a.find("This is not a ban")!=std::string::npos&&b.find("This is not a ban")!=std::string::npos,"removal is not a ban, either way");
          auto rows=ow::rules(go);check(rows.size()==1&&rows[0]=="withdrawal = go (preset public: stay)   If you take back what you built, it is removed for everyone.","a rule's row: the value, the preset's where it differs, its words");}
     }
-    for(auto peer:{"0.0.0.0","example.com","255.255.255.255","192.168.01.2","224.0.0.1"}) {s.peer=peer;rejects([&]{launcher::config(s);});}s.peer="127.0.0.1";
-    for(auto port:{0u,1023u,65436u,65535u}) {s.port=port;rejects([&]{launcher::config(s);});}   // 65436: the server's port (+ 100) would not exist
-    // Any host port 1024..65435: slot ports as before, other ports named to the mod; the server's port is the host's + 100.
-    {s.port=49000;auto c=mod::parseConfig(launcher::config(s));check(c.slot==0&&c.peerSlot==1&&c.udpPort==0&&c.peerUdpPort==0&&launcher::worldPort(s)==49100,"the default port: slot ports as before");
-     s.port=49014;c=mod::parseConfig(launcher::config(s));check(c.slot==14&&c.peerSlot==15&&c.udpPort==0&&launcher::worldPort(s)==49114,"the last old port: slot ports as before");
-     for(auto port:{1024u,49015u,50000u,65435u}){s.port=port;s.host=true;auto h=mod::parseConfig(launcher::config(s));s.host=false;auto g=mod::parseConfig(launcher::config(s));s.host=true;
-        check(h.udpPort==port&&h.peerUdpPort==port+1&&g.udpPort==port+1&&g.peerUdpPort==port&&h.slot==0&&g.slot==1&&launcher::worldPort(s)==port+100,"a host port outside the old range: the mod's ports are named");}
-     s.port=49000;}
+    {auto g=s;g.group=launcher::Group::Host;g.playerId=5;
+     for(auto port:{0u,1023u,65436u,65535u}) {g.port=port;rejects([&]{launcher::config(g);});}   // 65436: the server's port (+ 100) would not exist
+     // Any host port 1024..65435: the slot is the port's place in 49000..49014 (else 0); the server's port is the host's + 100.
+     g.port=49000;check(mod::parseConfig(launcher::config(g)).slot==0&&launcher::worldPort(g)==49100,"the default port");
+     g.port=49014;check(mod::parseConfig(launcher::config(g)).slot==14&&launcher::worldPort(g)==49114,"the last slot port");
+     for(auto port:{1024u,49015u,50000u,65435u}){g.port=port;check(mod::parseConfig(launcher::config(g)).slot==0&&launcher::worldPort(g)==port+100,"a host port outside the slot range");}}
     for(auto name:{"", "x\"", "x\\", "x\n", "012345678901234567890123456789012"}){s.name=name;rejects([&]{launcher::config(s);});}s.name="Porter";
     ci_invite v{};v.secret=s.secret;v.port=49000;v.n=2;v.route[0]={CI_LAN,{192,168,1,20}};v.route[1]={CI_VPN,{100,70,1,2}};
     char code[CI_CODE_MAX];check(ci_encode(&v,"DS",code,sizeof(code))>0,"DS code encoding");
@@ -547,15 +528,6 @@ int main(int argc,char** argv) {
         auto t=launcher::handlerCode(text);cr_result r{};auto kind=coop_recognise(t.data(),t.size(),"DS",&r);check((kind==CR_INVITE||kind==CR_LINK)&&r.invite.secret==v.secret&&r.invite.port==49000&&r.invite.n==2,"DS invite round trip");}
     ci_invite other{};check(ci_decode(code,strlen(code),"WIT",&other,nullptr)==CI_WRONG_GAME,"wrong game rejected");
     code[6]=code[6]=='1'?'2':'1';check(ci_decode(code,strlen(code),"DS",&other,nullptr)!=CI_OK,"damaged DS invite rejected");
-    cd_host host{"DSDC","v-test","Porter",CD_IN_LOBBY,0,0,1,2};uint8_t query[13],reply[97];cd_reply parsed{};
-    cd_query(query,777,"DSDC",0);int n=cd_answer(query,sizeof(query),&host,reply);check(n&&cd_parse_reply(reply,n,777,"DSDC",&parsed),"DS discovery round trip");
-    check(!cd_parse_reply(reply,n,778,"DSDC",&parsed)&&!cd_parse_reply(reply,n,777,"WIT ",&parsed),"nonce and game isolation");
-    for(int k=0;k<n;k++)check(!cd_parse_reply(reply,k,777,"DSDC",&parsed),"truncated discovery packet");
-    launcher::Packet p;p.secret=123;p.nonce=678;p.port=49002;launcher::Packet q;
-    check(launcher::parsePacket(launcher::packet(p),q)&&q.secret==123&&q.nonce==678&&q.port==49002,"rendezvous round trip");
-    check(launcher::allowJoin(q,123,true,false)&&!launcher::allowJoin(q,124,true,false)&&!launcher::allowJoin(q,123,true,true),"lobby secret and capacity");
-    p.secret=0;check(launcher::allowJoin(p,123,false,false)&&!launcher::allowJoin(p,123,true,false),"open versus invite only");
-    auto b=launcher::packet(p);for(size_t i=0;i<b.size();++i)check(!launcher::parsePacket(b.substr(0,i),q),"rendezvous length");
     release_startup::Values values{{"COOP_MODULE_INSTANCE","C:\\Data"},{"COOP_REDIRECT_INSTANCE","C:\\Data\\redirect-data"},{"COOP_REDIRECT_STEAM","C:\\Steam"},
         {"COOP_REAL_LOCAL","C:\\Users\\P\\Local"},{"COOP_REAL_ROAMING","C:\\Users\\P\\Roaming"},{"COOP_REAL_DOCUMENTS","C:\\Users\\P\\Documents"},{"COOP_REAL_SAVEDGAMES","C:\\Users\\P\\Saved Games"},
         {"COOP_MODULE_POLICY","allowlist"},{"COOP_NETWORK_POLICY","enforce"},{"COOP_NETWORK_PEERS","100.90.1.2"}};
@@ -615,26 +587,8 @@ int main(int argc,char** argv) {
     fs::remove(root/"redirect-data/local/leak");fs::create_hard_link(root/"real/save",root/"redirect-data/local/hardlink");rejects([&]{launcher::backup(root,root/"backup3");});
     fs::remove(root/"redirect-data/local/hardlink");
     check(fs::file_size(root/"real/save")==18,"real save sentinel unchanged");
-    check(launcher::backupAllowed(false,false)&&!launcher::backupAllowed(false,true)&&!launcher::backupAllowed(true,false),"backup requires a closed game and lobby");
+    check(launcher::backupAllowed(false)&&!launcher::backupAllowed(true),"backup requires a closed game");
     fs::create_directory_symlink(root/"real",root/"linked");rejects([&]{launcher::atomicWrite(root/"linked/child/out","x");});check(!fs::exists(root/"real/child"),"no write through linked ancestor");
-    {   // Windows Firewall verdict for the game's incoming UDP, as Windows decides it.
-        using F=launcher::Firewall;using R=launcher::FirewallRule;const std::string exe="C:\\Games\\DS\\ds.exe";const unsigned Private=2,Public=4;
-        auto verdict=[&](std::vector<R> rules,unsigned active=2,unsigned port=49000,bool on=true){return launcher::firewallVerdict(rules,exe,on,active,port);};
-        R allowUdp{"c:/games/ds/DS.EXE",true,true,true,17,"*",Private|Public},blockUdp{exe,true,false,true,17,"",Private|Public};
-        check(verdict({})==F::NoRule&&verdict({},Private,49000,false)==F::Off,"no rule: Windows will ask; firewall off");
-        check(verdict({allowUdp})==F::Allowed,"allow rule for this program, any slash and case");
-        check(verdict({allowUdp,blockUdp})==F::Blocked&&verdict({blockUdp,allowUdp})==F::Blocked,"a block rule wins over an allow rule");
-        R tcp=allowUdp;tcp.protocol=6;R other=allowUdp;other.application="C:\\Games\\Other\\ds.exe";R off=allowUdp;off.enabled=false;R out=allowUdp;out.inbound=false;
-        check(verdict({tcp})==F::NoRule&&verdict({other})==F::NoRule&&verdict({off})==F::NoRule&&verdict({out})==F::NoRule,"TCP, another program, disabled and outbound rules do not count");
-        R priv=allowUdp;priv.profiles=Private;check(verdict({priv},Public)==F::NoRule&&verdict({priv},Private|Public)==F::Allowed,"a rule counts only on an active profile");
-        R ports=allowUdp;ports.localPorts="80, 49000-49014";check(verdict({ports},Private,49001)==F::Allowed&&verdict({ports},Private,49015)==F::NoRule,"port lists and ranges");
-        R named=allowUdp;named.localPorts="RPC";check(verdict({named})==F::NoRule,"named ports match none");
-        R any=allowUdp;any.protocol=256;check(verdict({any})==F::Allowed,"an any-protocol allow rule counts");
-        R nobody=allowUdp;nobody.application="";R nobodyBlocks=blockUdp;nobodyBlocks.application="";
-        check(verdict({nobody})==F::NoRule&&verdict({nobodyBlocks,allowUdp})==F::Allowed,"a rule that names no program does not decide (packaged apps, services, one interface)");
-        R oldBlock=blockUdp;oldBlock.localPorts="50000";check(verdict({oldBlock,allowUdp})==F::Allowed,"a block rule for another port does not count");
-        for(auto f:{F::Unknown,F::Off,F::Allowed,F::Blocked,F::NoRule})check(std::string(launcher::firewallText(f)).size()>20,"a sentence for every verdict");
-    }
     {   // Diagnostics report: what a bug report needs, without the session secret, invites, other people's addresses
         // or the Windows user name; the newest logs only, their ends only; bounded.
         const auto npos=std::string::npos;fs::path d=root/"diag";fs::create_directories(d/"redirect-data/mod");
@@ -730,10 +684,9 @@ int main(int argc,char** argv) {
                               &&parsed.handoverKey!=parsed.routeRecordKey,"handover_key is H and distinct from other keys");
             check(parsed.strandToken==(token?"Ab12cd34":""),"the group features reuse the available notice token");
         }
-        for(bool solo:{false,true})for(bool world:{false,true}){
-            launcher::Session one;one.solo=solo;one.sharedWorld=world;
+        {   launcher::Session one;
             auto before=launcher::config(one);one.choices.groupSignals=one.choices.groupRescue=true;
-            check(launcher::config(one)==before,"the group features leave solo and two-player config unchanged");
+            check(launcher::config(one)==before,"the group features leave a solo config unchanged");
         }
         // Zero bodies is already refused by the group's relay config. The fragment must add no body interactions.
         launcher::Session zero;zero.group=launcher::Group::Host;zero.playerId=77;
@@ -787,9 +740,8 @@ int main(int argc,char** argv) {
             s.choices.cutsceneVote=121;check(launcher::config(s)==before,"a limit above 120 s is not written");
         }
         {launcher::Session solo;solo.choices.spectate=solo.choices.hostFights=true;solo.choices.bodyDetail=90;
-         launcher::Session two=solo;two.sharedWorld=true;
-         launcher::Session plain,plain2;plain2.sharedWorld=true;
-         check(launcher::config(solo)==launcher::config(plain)&&launcher::config(two)==launcher::config(plain2),"group choices leave solo and two-player config unchanged");}
+         launcher::Session plain;
+         check(launcher::config(solo)==launcher::config(plain),"group choices leave a solo config unchanged");}
         launcher::GroupChoices set;set.spectate=set.storyBosses=set.hostFights=set.joinFights=set.enemyPositions=true;set.storyFinish="together";set.bodyDetail=75;set.bodyHide=900;set.cutsceneSkip="host";set.cutsceneVote=45;
         std::string ini;for(auto& kv:launcher::groupChoicesPairs(set))ini=launcher::strand::iniSet(ini,"launcher",kv.first,kv.second);
         auto back=launcher::groupChoicesFromIni(ini);
@@ -894,18 +846,17 @@ int main(int argc,char** argv) {
             all.choices.storyBosses=all.choices.hostFights=all.choices.joinFights=true;
             auto parsed=mod::parseConfig(launcher::config(all));
             bool every=true;for(auto& e:launcher::extras())every=every&&(std::string(e.key)=="status_screen"||mod_has(parsed,e.key));check(every,"every feature at once reaches the mod");}
-        {   // The mod status screen is on in the mod unless written false, in every session: solo, two players and group play alike.
-            for(auto mode:{0,1,2,3}){
+        {   // The mod status screen is on in the mod unless written false, in every session: solo and group play alike.
+            for(auto mode:{0,1,2}){
                 launcher::Session s;s.server="100.70.1.2";s.playerId=77;s.noticeToken="Ab12cd34";
-                if(mode==1)s.sharedWorld=true;else if(mode>=2)s.group=mode==2?Group::Host:Group::Join;
+                if(mode>=1)s.group=mode==1?Group::Host:Group::Join;
                 check(mod::parseConfig(launcher::config(s)).statusScreen&&launcher::config(s).find("status_screen")==std::string::npos,"the status screen is on by default and not written");
                 s.choices.statusScreen=false;
                 const std::string text=launcher::config(s);
                 check(text.find("\"status_screen\":false")!=std::string::npos&&!mod::parseConfig(text).statusScreen,"turned off, it reaches the mod in every kind of session");}}
-        {   // solo and two-player configs never get them
+        {   // a solo config never gets them
             launcher::Session solo;for(auto& e:launcher::extras())solo.choices.*e.field=true;launcher::Session plain;
-            check(launcher::config(solo)==launcher::config(plain),"the group features leave a solo config unchanged");
-            launcher::Session two=solo;two.sharedWorld=true;launcher::Session plain2;plain2.sharedWorld=true;check(launcher::config(two)==launcher::config(plain2),"and a two-player config");}
+            check(launcher::config(solo)==launcher::config(plain),"the group features leave a solo config unchanged");}
         {   // kept in launcher.ini, and an invalid value is the default
             GroupChoices set;for(auto& e:launcher::extras())set.*e.field=true;set.routeKey=0x77;set.jobBoardKey=0x4a;set.hostileKey=0x73;set.cutsceneWindow=300;
             std::string ini;for(auto& kv:launcher::groupChoicesPairs(set))ini=launcher::strand::iniSet(ini,"launcher",kv.first,kv.second);
@@ -995,5 +946,5 @@ int main(int argc,char** argv) {
          c=GroupChoices{};c.strandboxKey=0;check(launcher::keyNote(c).empty(),"Strandbox off needs no note");}
     }
     // Setup from the launcher: install_test.cpp (the shared install core).
-    std::cout<<"PASS: launcher config, DS invites, discovery, rendezvous, safe release startup, isolated backups and diagnostics\n";
+    std::cout<<"PASS: launcher solo and group config, invites, safe release startup, isolated backups and diagnostics\n";
 }

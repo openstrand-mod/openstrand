@@ -61,7 +61,7 @@ The job runner is off by default. It is on when one of these applies:
    The job loads at startup; go to its start to begin the countdown. **Clear queue** cancels the choice.
 
 The queue survives closing the launcher and clears after a successful group launch. A failed launch keeps it; solo
-and two-player launches leave it queued. The launcher checks the server's current rules again before loading it.
+and solo launches leave it queued. The launcher checks the server's current rules again before loading it.
 Forbidden modes and queue controls are hidden with a reason. A server with `job_board=off` hides results and ranks;
 its job list stays available. The `jobs` rule restricts publishing, so it does not prevent browsing or playing.
 Browsing and queuing do not turn on **Publish jobs from Strandbox on group servers (opt-in)**.

@@ -331,23 +331,6 @@ MOD_API void mod_test_set_ride_kind(int kind) {std::lock_guard<std::mutex> lock(
 MOD_API void mod_test_set_ground(double z,double cliffX) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
     r.fakeGround=z;r.fakeCliffX=cliffX;}
 MOD_API void mod_test_set_roof(double z) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeRoof=z;}
-MOD_API int mod_test_drain(unsigned char* bytes) {
-    std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;
-    auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
-    if(r.discovery) {if(r.discovery->failed()){error="read-only discovery failed; inspect discovery JSONL and debug output";return 0;}return 1;}
-    if(r.outgoing.empty())return 0;
-    memcpy(bytes,r.outgoing.front().data(),ds::WireSize);r.outgoing.pop_front();return 1;
-}
-MOD_API void mod_test_deliver(const unsigned char* bytes) {
-    std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;
-    auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);++r.received;
-    if(r.pending.size()>=256){++r.dropped;return;}
-    ds::Bytes b;memcpy(b.data(),bytes,b.size());
-    auto fate=mod::link::fate(r.linkProfile,r.config.impairment,r.received,b[6]==uint8_t(ds::Kind::Presence));
-    if(fate.lost){++r.linkLost;return;}
-    uint64_t delay=fate.delayMs;
-    r.pending.push_back({mod::nowUs(),mod::nowMs()+delay,std::vector<uint8_t>(b.begin(),b.end()),b.size()});
-}
 // The test is the relay socket (crowd.h). One datagram from the relay for the client, and the client's
 // next datagram for the relay (returns its size, 0 when there is nothing).
 MOD_API void mod_test_relay_deliver(const unsigned char* bytes,unsigned size) {
@@ -446,8 +429,7 @@ int mod_game_thread_frame(const mod_game_thread_context* context) {
     if(!r.config.gameThread||!r.dispatchVerified||!r.gameGate.accept(*context,currentThread()))return 0;
     if(r.failed)return 0;
     try{r.sampleCutscene(mod::cutscene::Callback::Frame);
-        if(r.config.group||r.config.cutsceneSkip!="each"||r.cutvoteLab||r.cutvoteScene.active){
-            std::unique_lock<std::timed_mutex> guard(r.mutex,std::try_to_lock);if(guard)r.tickCutvote(mod::nowMs());}
+        {std::unique_lock<std::timed_mutex> guard(r.mutex,std::try_to_lock);if(guard)r.tickCutvote(mod::nowMs());}
         r.movePassenger();r.moveCarried();r.applySpectateFrame();r.enemyAnimFrame();r.animCopyFrame();r.btProbeFrame();return r.sampleControls()?1:0;}catch(...){return 0;}
 }
 int mod_game_thread_tick(const mod_game_thread_context* context) {
@@ -482,12 +464,11 @@ unsigned mod_status(char* out,unsigned cap) {
     std::lock_guard<std::mutex> lock(lifecycle);std::string s="{}";
     if(runtime && runtime->discovery) {
         s=std::string("{\"discovery\":true,\"failed\":")+(runtime->discovery->failed()?"true":"false")+"}";
-    } else if(runtime) {auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);auto errors=r.errors;std::sort(errors.begin(),errors.end());
-        auto p=[&](double q){return errors.empty()?-1.:errors[size_t((errors.size()-1)*q)];};
-        std::ostringstream o;o<<"{\"handshake\":"<<(r.paired?"true":"false")<<",\"connected\":"<<(r.core->connected()?"true":"false")<<",\"sent\":"<<r.sent<<",\"received\":"<<r.received<<",\"dropped\":"<<r.dropped<<",\"link_lost\":"<<r.linkLost<<",\"accepted\":"<<r.core->accepted()<<",\"wrong_accepted\":"<<r.wrongAccepted<<",\"build_refused\":"<<r.buildRefused<<",\"version_refused\":"<<r.versionRefused<<",\"session_refused\":"<<r.sessionRefused<<",\"rtt_ms\":"<<r.measuredRtt<<",\"current_rtt_ms\":"<<r.core->rttMs()<<",\"samples\":"<<errors.size()<<",\"error_p50\":"<<p(.5)<<",\"error_p95\":"<<p(.95)<<",\"error_p99\":"<<p(.99)<<",\"error_max\":"<<p(1)<<",\"failed\":"<<(r.failed?"true":"false")<<",\"stopped_features\":"<<r.stoppedFeatures.size()<<",\"log_dropped\":"<<r.logDropped()<<",\"self_tick\":{\"enabled\":"<<(r.config.selfTick?"true":"false")<<",\"ticks\":"<<r.ticks<<"},\"pose\":{\"available\":"<<(r.poseAvailable?"true":"false")<<",\"reason\":\""<<r.poseReason<<"\"}";
+    } else if(runtime) {auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+        std::ostringstream o;o<<"{\"failed\":"<<(r.failed?"true":"false")<<",\"stopped_features\":"<<r.stoppedFeatures.size()<<",\"log_dropped\":"<<r.logDropped()<<",\"self_tick\":{\"enabled\":"<<(r.config.selfTick?"true":"false")<<",\"ticks\":"<<r.ticks<<"},\"pose\":{\"available\":"<<(r.poseAvailable?"true":"false")<<",\"reason\":\""<<r.poseReason<<"\"}";
         o<<",\"game_thread\":{\"enabled\":"<<(r.config.gameThread?"true":"false")<<",\"verified\":"<<(r.dispatchVerified?"true":"false")<<",\"thread_id\":"<<r.gameGate.thread()<<",\"rejected\":"<<r.gameRejected<<"},\"puppet\":{\"enabled\":"<<(r.puppet?"true":"false")<<",\"stage\":\""<<(r.puppet?r.puppet->stage():"disabled")<<"\",\"actor\":"<<(r.puppet?r.puppet->actor():0)<<"}";
         o<<",\"pad\":{\"enabled\":"<<(r.config.virtualPad?"true":"false")<<",\"running\":"<<(r.padRunning?"true":"false")<<",\"calls\":"<<padShared.calls.load()<<",\"active_calls\":"<<padShared.active.load()<<"}";
-        o<<",\"event\":"<<(r.inEvent?"true":"false")<<",\"cargo\":{\"sent\":"<<r.cargoSent<<",\"created\":"<<r.cargoMade<<",\"taken\":"<<r.cargoTaken<<",\"removed\":"<<r.cargoRemoved<<",\"shared\":"<<r.cargoSync.shared()<<",\"mirrored\":"<<r.cargoSync.mirrored()<<",\"structures_sent\":"<<r.structSent<<",\"structures_created\":"<<r.structMade<<",\"pending\":"<<(r.core?r.core->cargoPending():0)<<"}";
+        o<<",\"event\":"<<(r.inEvent?"true":"false");
         {mod::others::Counters k;if(r.others)k=r.others->counters();
          o<<",\"others\":{\"on\":"<<(r.others?"true":"false")<<",\"mode\":\""<<"broadcast"<<"\",\"near\":"<<(r.others?r.others->size():0)<<",\"connected\":"<<(r.others?r.others->connected():0)
           <<",\"bodies\":"<<(r.otherBodies?r.otherBodies->made():0)<<",\"shown\":"<<(r.otherBodies?r.otherBodies->driving():0)<<",\"removes\":"<<(r.otherBodies?r.otherBodies->removes():0)
@@ -758,22 +739,16 @@ unsigned mod_status(char* out,unsigned cap) {
          o<<"],\"staggers\":[";first=true;for(float g:sb.staggers()){o<<(first?"":",")<<g;first=false;}
          o<<"],\"writes\":"<<sb.writes<<",\"stagger_writes\":"<<sb.staggerWrites<<",\"unkillable\":"<<sb.unkillable<<",\"heals\":"<<sb.heals<<"}";}
 #endif
-        o<<",\"carry\":{\"enabled\":"<<(r.config.carryVisual?"true":"false")<<",\"events_sent\":"<<r.carrySent<<",\"shown_entries\":"<<r.carry.view().shown().size()<<"}";   // ds3
-        o<<",\"double\":{\"stage\":\""<<(r.twin?r.twin->name():"disabled")<<"\",\"mode\":\""<<(r.twinMode==Runtime::TwinMode::Echo?"echo":r.twinMode==Runtime::TwinMode::Lead?"lead":r.twinMode==Runtime::TwinMode::Peer?"peer":r.twinMode==Runtime::TwinMode::Own?"own":"none")<<"\",\"entity\":"<<(r.twin?r.twin->entity():0)<<"}";
-#ifdef MOD_FAKE_NETWORK
-        o<<",\"partner_body\":{\"entity\":"<<r.ownEntity<<",\"made\":"<<r.fakeOwnMade<<",\"removed\":"<<r.fakeOwnRemoved
-         <<",\"removed_borrowed\":"<<r.fakeOwnBorrowed<<",\"boots\":"<<(r.fakeOwnBoots?"true":"false")<<",\"boots_removed\":"<<r.fakeOwnBootsRemoved<<"}";
-#endif
+        o<<",\"double\":{\"stage\":\""<<(r.twin?r.twin->name():"disabled")<<"\",\"entity\":"<<(r.twin?r.twin->entity():0)<<"}";
         o<<",\"timing\":{\"clock\":\""
 #ifdef _WIN32
         <<"QueryPerformanceCounter"
 #else
         <<"steady_clock"
 #endif
-        <<"\",\"frequency_hz\":"<<mod::clockFrequency()<<",\"clock_quantum_us\":"<<1000000./mod::clockFrequency()<<",\"observed_step_us\":"<<r.observedClockStep<<",\"wire_quantum_us\":1000,\"interpolation_ms\":"<<r.core->presentationDelayMs()<<",\"extrapolation_cap_ms\":150,\"bucket_upper_us\":[";
+        <<"\",\"frequency_hz\":"<<mod::clockFrequency()<<",\"clock_quantum_us\":"<<1000000./mod::clockFrequency()<<",\"observed_step_us\":"<<r.observedClockStep<<",\"wire_quantum_us\":1000,\"extrapolation_cap_ms\":150,\"bucket_upper_us\":[";
         for(size_t i=0;i<mod::Histogram::limits.size();++i)o<<(i?",":"")<<mod::Histogram::limits[i];
-        o<<"],\"network_tick\":"<<r.networkTick.json()<<",\"provider_tick\":"<<r.providerTick.json()<<",\"presence_send\":"<<r.sendInterval.json()<<",\"sample_age\":"<<r.sampleAge.json()<<",\"receive_to_apply\":"<<r.receiveApply.json()<<",\"delivery_lateness\":"<<r.deliveryLateness.json()
-        <<",\"ping_sent\":"<<r.pingSent<<",\"pong_received\":"<<r.pongReceived<<",\"first_ping_ms\":"<<(r.pingSent?int64_t(r.firstPing):-1)<<",\"last_ping_ms\":"<<(r.pingSent?int64_t(r.lastPing):-1)<<",\"first_pong_ms\":"<<(r.pongReceived?int64_t(r.firstPong):-1)<<",\"last_pong_ms\":"<<(r.pongReceived?int64_t(r.lastPong):-1)<<"}}";s=o.str();}
+        o<<"],\"network_tick\":"<<r.networkTick.json()<<",\"provider_tick\":"<<r.providerTick.json()<<"}}";s=o.str();}
     if(out&&cap>=s.size()+1)memcpy(out,s.c_str(),s.size()+1);
     return unsigned(s.size()+1);
 }

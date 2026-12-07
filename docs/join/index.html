@@ -34,7 +34,7 @@ a.primary{background:var(--accent);color:var(--on)} button,a.ghost{background:tr
   };
   var card=document.getElementById('card');
   var code=decodeURIComponent((location.hash||'').slice(1)).trim().toUpperCase();
-  var m=code.match(/^(DSG|DS)-[0-9A-Z]{5}(-[0-9A-Z]{1,5})+$/);   // DS: a two-player lobby; DSG: a group's server
+  var m=code.match(/^(DSG|DS)-[0-9A-Z]{5}(-[0-9A-Z]{1,5})+$/);   // DS: an old two-player invite (retired 2026-12-07); DSG: a group's server
   function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
   if(!m){
     card.innerHTML='';

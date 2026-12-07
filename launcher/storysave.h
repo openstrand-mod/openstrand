@@ -1,6 +1,6 @@
 #pragma once
 // Portable shared-story client. Only `download` writes, and only to the caller's temporary file. Returned bytes are
-// complete, checksum checked checkpoints; saves::install replaces the encrypted host account id for the receiver.
+// complete, checksum checked checkpoints; playthroughs.h takeHostSave re-signs the host account id for the receiver.
 #include <functional>
 #include "strand.h"
 #include "saves.h"

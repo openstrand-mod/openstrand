@@ -30,7 +30,7 @@ OpenStrand has two parts, and features that serve both:
 Features are shown in four groups, one table each: **New — please test** (the story co-op features this release asks
 testers to try, most important first), **Working**, **In development — not ready for testing** (built or planned, kept,
 outside the testing focus: Strandbox, jobs, challenges and routes, hostile mode, convoys, boss replays, public servers
-and the directory, voice) and **Legacy (kept, not developed)** (the two-player direct lobby and what only it uses). The
+and the directory, voice) and **Legacy (kept, not developed)** (only the record of the two-player lobby, retired on 2026-12-07). The
 Part column says where a feature belongs: Story (shared or side by side), Post-story, Both or Foundation.
 
 **Verified live** gives the date of the latest check in the real game. "Partly" means part of the feature passed.

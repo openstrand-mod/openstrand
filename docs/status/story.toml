@@ -2,9 +2,8 @@
 # Data for contributors and testers; tools/status.py renders it. One [[piece]] per row.
 #
 # The two variants (both kept open):
-#   shared        One playthrough progressed together by the players. Starting point: the legacy two-player link
-#                 (the host's save is the story; standard orders, structures, MULEs and BTs shared over the link;
-#                 the later catch-up was removed in 0.3.5). Since v0.3.0 also a group server that keeps the host's save.
+#   shared        One playthrough progressed together by the players. Starting point: a group server that keeps the host's
+#                 save (since v0.3.0). The earlier two-player link (retired 2026-12-07) is only evidence history.
 #   side_by_side  Each player keeps their own save and story, and they play through it together: meeting in the
 #                 world, doing the same orders and bosses. Starting point: group play on an OpenStrand server
 #                 (relay, shared world, deliveries and orders together, story bosses together, fights with visitors).
@@ -13,7 +12,7 @@
 #   - A state comes only from this repository: docs/VERIFICATION.md (and docs/verification/), STATUS.md, the feature
 #     references under docs/reference/features/ and mod/game_offsets.md. Public knowledge of the game decides only the
 #     list of pieces, never a state.
-#   - Legacy two-player link evidence fills `shared` cells; group-play evidence fills `side_by_side` cells.
+#   - Legacy two-player link evidence (retired 2026-12-07) fills some `shared` cells; group-play evidence fills `side_by_side` cells.
 #   - works     verified live for this piece in this variant (a dated live record exists; `ref` points at it)
 #     partly    part of the piece verified live; `note` says which part
 #     built     built and tested without the game; not verified live

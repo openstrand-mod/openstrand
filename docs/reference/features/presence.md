@@ -5,6 +5,10 @@ Engineering reference. Paths are relative to the repository root; a file name wi
 Configuration keys: [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
+The direct two-player link that the pose exchange and timing sections below describe was retired on 2026-12-07. Those
+sections are kept as history of how the pose was read and timed; the link, its config and its tools are gone. In group
+play presence goes through the relay ([Other players](others.md)). The pose reading and the discovery worker stay.
+
 - [Pose exchange](#pose-exchange)
 - [Timing design, diagnosis and regression tests](#timing-design-diagnosis-and-regression-tests)
 - [Read-only live discovery](#read-only-live-discovery)
@@ -55,29 +59,19 @@ Pieces (all game-free tested with fake memory in `pose_test.cpp`, mutants in `te
   `local` (`available`; if available adapter-axis `x`, `y` up, `z`, `yaw_deg`, `speed`; otherwise `reason`) and `remote`
   (`visible`, `stale`, `snapped`, `delay_ms`, `late`; if visible `x`, `y`, `z`, `yaw_deg` of the interpolated render, `delay_ms` behind real time: 120 ms on a quick link, more on a slow one; `late` = shown past the newest sample).
 
-Config for slot 0 (host) and slot 1 (client); ports are `49000 + slot`; use one freshly generated nonzero `session` for both;
-copy `discovery_sha256` from the pinned executable entry in `profile.json`:
+Config for a slot (history: two copies on one PC exchanged poses over `127.0.0.1`; that link is retired and its keys
+`peer`, `role`, `peer_slot`, `impairment`, `link` and `fault` are ignored). A game now reads its pose with a config like
+this; copy `discovery_sha256` from the pinned executable entry in `profile.json`:
 
 ```json
-{"role":"host","peer":"127.0.0.1","slot":0,"peer_slot":1,"nickname":"porter0","provider":"game",
+{"server":"127.0.0.1","slot":0,"nickname":"porter0","provider":"game",
  "session":8127391,"required":true,"self_tick":true,"presence_log_max_mib":8,
  "discovery_sha256":"9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b"}
 ```
 
-```json
-{"role":"client","peer":"127.0.0.1","slot":1,"peer_slot":0,"nickname":"porter1","provider":"game",
- "session":8127391,"required":true,"self_tick":true,"presence_log_max_mib":8,
- "discovery_sha256":"9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b"}
-```
+The config goes to `instance/redirect-data/mod/mod.json` of its slot.
 
-Both go to `instance/redirect-data/mod/mod.json` of their slot. `fault` is synthetic-only; `impairment` (a 15..65 ms presence delivery delay) also works in a real game, for lab runs
-of two copies on one PC that stand in for an internet link. `link` (`"none"`, `"internet"`, `"poor"`; `link.h`) is the fuller stand-in: every
-received packet of every kind is lost or delayed by the profile (`internet`: 2 %, 40..80 ms; `poor`: 12 %, 100..300 ms), the same way in every
-run. The log says `LINK stand-in ...` at the start, `LINK ... lost N of M` every hundred losses, and `LINK partner shown N ms behind`
-whenever the presentation delay has moved by more than 30 ms (that line also appears on a real slow link). When the config names no
-profile, the environment variable `COOP_LINK` may name one, so a test run can put any setup on the stand-in link.
-
-**Live exit test (the verifier).** Start both instances with these configs and load a game in each. The owner walks Sam in slot 0
+**Live exit test (history, two-player link).** Start both instances and load a game in each. The owner walks Sam in slot 0
 (a straight line of at least 20 m, then a turn on the spot) while slot 1 stands still, then the reverse. Slot 1's
 `presence-<pid>.jsonl` must show slot 0's track: for every line with `remote.visible` true, `stale` false and `snapped` false,
 the remote `x`, `y`, `z` must be within 0.5 m and `yaw_deg` within 10 degrees of slot 0's `local` track at `t_us - 120000`
@@ -87,8 +81,7 @@ quantised height change as a jump (`snapped:true`, no interpolation), so walking
 send interval (about 0.2 m at a walk), which still passes the 0.5 m bound but is visible in the log.
 
 Game-free checks: `make -C mod pose-test` (PoseReader reasons, conversion, velocity, gate, presence log, schedule
-and 33 mutants), `test_probe.py` (the `game_provider_fake` case: two fake-memory game-provider mods, menu startup, gating, both
-directions of the track, return to the menu). The fake-memory case lives in the test-only `fake.so`; it is not available in
+and 33 mutants), `test_probe.py` (the `game_provider_fake` case: a fake-memory game-provider mod, menu startup, gating). The fake-memory case lives in the test-only `fake.so`; it is not available in
 production libraries and it is **not** a Windows run. `run_mod_probe.py` has no `game-provider-fake` mode: the Windows probe has no
 game memory to read, and the fake image is compiled only into the host test library.
 
@@ -182,7 +175,7 @@ can itself incur about a*t²/2 = 0.276 m curvature error; longer outages freeze,
 not extrapolate without limit. No-interpolation instead advances the target by
 120 ms, up to 1.78 m at maximum speed, so it must fail the same oracle.
 
-`make -C mod timing-test` runs 100 fixed seeds using a
+The `timing-test` (removed with the link) ran 100 fixed seeds using a
 fake clock, independent provider/network wakes, random scheduling delays and
 15..65 ms packet delay. Legacy mode reinstates 15.6 ms clock quantisation,
 coarse relative sleeps, send-time stamping and cached rendering; it must fail
@@ -214,10 +207,10 @@ must not unload the DLL without shutdown.
 
 Place the strict flat config at `instance/redirect-data/mod/mod.json` (the
 proxy's reviewed config location). Add these fields to the ordinary instance
-config, retaining role/peer/slot/peer_slot/nickname/session/required:
+config, retaining server/slot/nickname/session/required:
 
 ```json
-{"role":"host","peer":"127.0.0.1","slot":0,"peer_slot":1,
+{"server":"127.0.0.1","slot":0,
  "nickname":"discovery","provider":"game","session":123,"required":true,
  "discovery":true,
  "discovery_sha256":"9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b",

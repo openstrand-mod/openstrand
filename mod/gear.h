@@ -134,8 +134,6 @@ public:
     void tick(uint64_t body,uint64_t world,const std::function<std::vector<Piece>()>& pieces,const puppet::Transform& at,bool shown,unsigned* budget=nullptr);
     // Removes every copy still alive (the body stays). The next tick on a body makes them again.
     void clear();
-    // Test: every copy shown or hidden now (the next tick puts them back as the body is).
-    void flash(bool on){for(auto& m:made_)if(m.entity&&api_.alive(m.entity)){api_.visible(m.entity,on);m.shown=on;}}
     // While held nothing is read from the porter and no copy is made (a game event is on or only just over: the
     // porter's gear is being replaced). Copies that exist stay and keep following the body's visibility.
     void hold(bool on){hold_=on;}
@@ -200,7 +198,6 @@ inline constexpr uint32_t fnv(const char* s,uint32_t h=2166136261u){return *s?fn
 constexpr uint32_t WeaponHash=fnv(WeaponTag);
 std::vector<Piece> planFor(const std::vector<Node>&,uint64_t image,const WornSet&,const std::string& weaponAt={});
 size_t weapons(const std::vector<Node>&,uint64_t image);   // this porter's weapon entities (direct children)
-std::string describe(const WornSet&,const std::vector<Node>&);
 // One event per piece (an empty set is one event with total 0). item = helper hash; ref packs index (5 bits), total
 // (5), ordinal (4) and the set's generation (16).
 std::vector<ds::CargoEvent> encode(const WornSet&,uint16_t generation);

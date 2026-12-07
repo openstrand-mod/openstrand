@@ -33,17 +33,15 @@ something agreed but not built yet.
 | Enemies a job spawns when a player arrives | [trap](#trap) (boss trap, BT trap, MULE trap) | trigger, spawn |
 | Players competing on one job | [race](#race) | PvP |
 | Players able to act against each other | [hostile mode](#hostile-mode) | PvP mode |
-| The one other player in a two-player session | [partner](#partner) | double, stand-in |
-| The Sam the mod draws for the partner or another player | [body](#body) (the partner's body) | double, puppet |
+| The one other player of the retired two-player link | [partner](#partner) (retired) | double, stand-in |
+| The Sam the mod draws for another player | [body](#body) | double, puppet |
 | The game's spare Sam that the mod can borrow | [resident double](#resident-double) | partner |
-| A program that pretends to be the partner, for tests | [stand-in](#stand-in) (`coop-partner`); many of them: [swarm](#swarm) | partner, double |
+| A program that pretends to be players, for tests | [stand-in](#stand-in) (`coop-swarm`); many of them: [swarm](#swarm) | partner, double |
 | Other players in group play | [other players](#other-players) (in a boss fight: [visitors](#visitor)) | partners |
 | The DLL in a player's real game folder | [player proxy](#player-proxy) (`avrt.dll`) | redirect, lab proxy |
 | The DLL in a developer's disposable test copy | [lab proxy](#lab-proxy) (`d3dcompiler_47.dll`) | player proxy |
 | A group of structures one player shares with others as text | [collection](#collection) (its text: a [DSK string](#dsk-string)) | kit, blueprint |
 | The game company's own online servers | [the publisher's service](#publishers-service) | server, strand server |
-| The two players in a lobby | [host](#host) and [guest](#guest) | host and client |
-| The `role` field in `mod.json`, or the two ends of one core session | host and client ([role](#role)) | host and guest |
 | In group play, who runs the server, and everyone else | [host](#host) (of the group server) and [joiners](#joiner) | host and guest |
 | One file the game wrote to resume from | [checkpoint](#checkpoint) | save |
 | A player's whole set of save files and settings | [saves](#saves) (co-op saves or ordinary saves) | checkpoint |
@@ -120,10 +118,9 @@ Back up copies the co-op saves there, and the launcher moves co-op saves there i
 replaces them (joining with the host's save, copying in the ordinary saves). Player keys are not backed up. *Where:*
 `launcher/saves.cpp`.
 
-<a id="body"></a>**Body** (aka own body, partner body; older: puppet): the Sam the mod makes in your game to show the
-[partner](#partner) or an [other player](#other-players), moved every [tick](#tick) to their pose and dressed in
+<a id="body"></a>**Body** (aka own body; older: puppet): the Sam the mod makes in your game to show an [other player](#other-players), moved every [tick](#tick) to their pose and dressed in
 their [gear](#gear). It is the mod's own entity, made and removed by the mod.
-In `peer` mode the mod borrows the [resident double](#resident-double) instead. *Where:* `mod/body.h`,
+*Where:* `mod/body.h`,
 `mod/double.h`, `mod/puppet.h`.
 
 <a id="broadcast"></a>**Broadcast mode** (`relay_mode: "broadcast"`, the only mode): the [relay](#relay)'s way of carrying many players:
@@ -132,8 +129,7 @@ for group play. The earlier pairs mode, where every two players near each other 
 was removed in 0.3.5. *Where:* `core/broadcast.h`, `world/relay.h`, `mod/crowd.h`.
 
 <a id="bugmark"></a>**BUGMARK** (aka F2 marker): pressing F2 in the game writes a numbered `BUGMARK
-<n>` line into the game's [log](#logs) and keeps the last 60 seconds in a flight file beside it. The partner's game
-(two players) or the games of the players near (group play: `BUGMARK <n> from <name>`, and a line in the server's log)
+<n>` line into the game's [log](#logs) and keeps the last 60 seconds in a flight file beside it. The games of the players near (group play: `BUGMARK <n> from <name>`, and a line in the server's log)
 write the same number. When both players
 press F2 at the moment something goes wrong, the [diagnostics reader](#diagnostics) lines up their two timelines on
 that number. The reader already understands them: `tools/diag_report.py --align`.
@@ -166,8 +162,8 @@ recorded routes and runs of [challenges](#challenge) (`redirect-data\mod\routes\
 Uninstalling the mod keeps it. See also [redirect](#redirect).
 
 <a id="core"></a>**Core** (aka presence core, protocol 1): the game-free networking heart of the real-time layer:
-handshake, player snapshots, clock and [round-trip](#round-trip) estimates, smoothing and a reliable channel for
-events such as cargo. One core runs per pair of players. *Where:* `core/`, described in [wire-protocol.md](reference/wire-protocol.md).
+the codec of the 128-byte protocol (player state, animation and event samples) and the relay and broadcast envelopes. The
+handshake, clock and delay state machine of the two-player link (`ds::Core`) was removed on 2026-12-07. *Where:* `core/`, described in [wire-protocol.md](reference/wire-protocol.md).
 
 <a id="corridor"></a>**Corridor**: the part of the ground a [challenge](#challenge)'s runner must stay in: everything
 within half its width (2 to 100 m) of the recorded route's line, measured flat, so a corridor over a mountain is as
@@ -206,8 +202,7 @@ Every game function the mod calls is checked this way first. *Where:* `mod/disco
 `mod/discovery_signatures.h`; the research behind it is in `mod/game_offsets.md`.
 
 <a id="double"></a>**Double**: two meanings, so say which. The [resident double](#resident-double) is the game's
-spare Sam. `Double` in the code (`mod/double.h`) is the mod's driver that moves a [body](#body) to a pose. Neither is
-the [partner](#partner).
+spare Sam. `Double` in the code (`mod/double.h`) is the mod's driver that moves a [body](#body) to a pose. 
 
 <a id="enforce"></a>**Enforce**: the default and only shippable setting of the [network policy](#network-policy):
 the game reaches loopback and the listed [peers](#peers) and nothing else. Its opposite, `log-only`, records without
@@ -224,34 +219,29 @@ call any game function. The [proxy](#player-proxy)'s [observer](#observer) watch
 the mod at a safe moment. *Where:* `mod/game_thread.h`, [proxy.md](reference/proxy.md).
 
 <a id="gear"></a>**Gear**: what a porter visibly wears (backpack, cuff, boots, outfit parts). The mod copies the
-other player's gear onto the [body](#body) it shows. Config `partner_gear`, `others_gear`. *Where:* `mod/gear.h`,
+other player's gear onto the [body](#body) it shows. Config `others_gear`. *Where:* `mod/gear.h`,
 `mod/outfit.h`.
 
-<a id="group"></a>**Group** (aka group play, group server): play for any number of players on one [OpenStrand server](#openstrand-server): no partner and no lobby; each player plays their own save, and players who are near each
-other see each other. A `mod.json` without `peer` is a group config. Compare [lobby](#lobby). *Where:*
+<a id="group"></a>**Group** (aka group play, group server): play for any number of players on one [OpenStrand server](#openstrand-server): each player plays their own save, and players who are near each
+other see each other. *Where:*
 [Group play](reference/configuration.md#a-group-config-no-partner); [A group on one server](reference/launcher.md#group-play-on-an-openstrand-server).
 
 <a id="group-invite"></a>**Group invite** (aka group key, `DSG-...`): the code the group's host sends to everyone
 else. It holds the group's key (a random number, `group_secret` in `launcher.ini`), the server's port and the host's
-addresses. Whoever has it can join; it travels unencrypted, so share it only with people you play with. Compare the
-lobby [invite](#invite) (`DS-...`). *Where:* [launcher.md](reference/launcher.md).
+addresses. Whoever has it can join; it travels unencrypted, so share it only with people you play with. *Where:* [launcher.md](reference/launcher.md).
 
-<a id="guest"></a>**Guest**: in a two-player [lobby](#lobby), the player who joins. With "Start from the host's
-save" the guest's game starts from the host's newest [checkpoint](#checkpoint). In `mod.json` the guest's
-[role](#role) is `client`.
+<a id="guest"></a>**Guest** (retired 2026-12-07): in the former two-player lobby, the player who joined. Group play has
+[joiners](#joiner).
 
-<a id="host"></a>**Host**: in a two-player [lobby](#lobby), the player who opens it; in [group](#group) play, the
-player whose launcher runs the [OpenStrand server](#openstrand-server). In two-player play some things follow the host only,
-such as rain.
+<a id="host"></a>**Host**: in [group](#group) play, the player whose launcher runs the [OpenStrand server](#openstrand-server).
 
 <a id="identity-keys"></a>**Identity keys** (aka player keys, `identity keys`): a server rule (the Public preset)
 under which each player is known by their [player key](#player-key) instead of a name: the launcher's calls are
 signed, and the game signs in with a short-lived ticket the launcher took for it. Under `identity none` (Friends,
 Solo) anyone with the group's key can act as any player. *Where:* `world/identity.h`; [Identity](reference/server-api.md#identity-keys-and-request-signing).
 
-<a id="invite"></a>**Invite** (aka lobby invite, `DS-...`): the code a two-player host copies to their friend; also
-as an `openstrand://` link or a join page link. It carries the lobby's secret and the host's addresses.
-Compare [group invite](#group-invite). *Where:* `launcher/vendor/coop_invite.h`, `docs/join/`.
+<a id="invite"></a>**Invite** (aka lobby invite, `DS-...`; retired 2026-12-07 with the two-player lobby): the code a two-player host
+copied to their friend. See [group invite](#group-invite). *Where:* `launcher/vendor/coop_invite.h`, `docs/join/`.
 
 <a id="joiner"></a>**Joiner**: in [group](#group) play, any player who joins with the [group invite](#group-invite)
 rather than running the server. There is no Ready or Start: the game starts and meets the others on the server.
@@ -272,13 +262,10 @@ and only for that `ds.exe`. The [player proxy](#player-proxy) reads and deletes 
 valid ticket it stays a plain pass-through and co-op is off. *Where:* `launcher/launch_win.h`,
 `redirect/release_startup_win.h`.
 
-<a id="link"></a>**Link**: the network path between two players' PCs, or between a player and the server. In tests a
-link profile (`link`: `none`, `internet`, `poor`, or `COOP_LINK`) makes the mod lose and delay packets on purpose, so
-two copies on one PC behave like two PCs far apart. *Where:* `mod/link.h`. See [delay](#delay),
-[round trip](#round-trip).
+<a id="link"></a>**Link**: the network path between a player and the server. The test link profile (`link`, `COOP_LINK`) went with the
+two-player link. Not the [OpenStrand link](#openstrand-link) between servers. See [delay](#delay), [round trip](#round-trip).
 
-<a id="lobby"></a>**Lobby**: the two-player meeting place in Play: the host opens it, the guest joins with the
-[invite](#invite), both choose Ready, and Start starts both games. Group play has no lobby.
+<a id="lobby"></a>**Lobby** (retired 2026-12-07): the two-player meeting place in Play. Group play has no lobby.
 
 <a id="logs"></a>**Logs**: what the mod, proxy, launcher and server write while they run. Today they are in
 `redirect-data\` of the [co-op data folder](#co-op-data-folder): `mod\mod-<pid>-<start>.log`, the
@@ -288,7 +275,7 @@ started by the launcher also writes UTF-8 logs, each line numbered and chained s
 layouts.
 
 <a id="mod"></a>**Mod** (`mod.dll`): the part that runs inside the game: it reads the player's pose and state, talks
-to the partner, the relay and the server, and draws the other players. The proxy loads it from
+to the relay and the server, and draws the other players. The proxy loads it from
 `redirect-data\mod\mod.dll` once the game has started. *Where:* `mod/`.
 
 <a id="mod-json"></a>**mod.json** (aka the mod config): the mod's settings, beside `mod.dll`. The launcher writes it
@@ -306,9 +293,8 @@ game carries on without it. *Where:* `redirect/module_policy.h`.
 if the PC were offline, so the game never talks to [the publisher's service](#publishers-service). *Where:*
 `redirect/network_policy.h`.
 
-<a id="notices"></a>**Notices** (aka session notices): lines the mod adds to the game's own [info log](#info-log):
-the partner joined or left, is down, is calling out, nobody has arrived yet. Config `notices`. *Where:*
-`mod/notice.h`. Compare [strand notices](#strand-notices).
+<a id="notices"></a>**Notices** (aka session notices): lines the mod adds to the game's own [info log](#info-log). The two-player session notices (config `notices`) are
+retired; the way a line gets there stays. *Where:* `mod/notice.h`. Compare [strand notices](#strand-notices).
 
 <a id="observer"></a>**Observer** (aka message-thread observer, thread trace, `COOP_THREAD_TRACE`): the proxy's watch
 on the game's message loop. It records nothing about game objects; it is the heartbeat for the
@@ -329,14 +315,13 @@ gamepad steps the mod feeds to the game itself, so tests can drive a game copy w
 window focus. It needs `virtual_pad` in `mod.json` and `COOP_VIRTUAL_PAD=1`; it is off for players. *Where:*
 `mod/pad.h`, `redirect/virtual_pad.h`, `redirect/virtual_kbm.h`.
 
-<a id="partner"></a>**Partner**: the one other player in a two-player session (a `mod.json` with `peer`). Most
-`partner_*` settings act on the partner only: their [body](#body), name, map pin, vehicle, cargo, likes. The
-two-player link is the starting point of the shared variant of story mode ([STATUS.md](../STATUS.md#story-mode)). Compare
-[other players](#other-players), [stand-in](#stand-in). *Where:* `mod/partner.h`, `mod/partner_logic.cpp`.
+<a id="partner"></a>**Partner** (retired 2026-12-07): the one other player of the two-player link, which group play replaced. A few
+keys keep the name `partner_` (`partner_tag`, `partner_poses`, `partner_animation`, `partner_shout_voice`) and now act on the
+[other players](#other-players) of a group. Compare [stand-in](#stand-in).
 
 <a id="peers"></a>**Peers** (`COOP_NETWORK_PEERS`): the numeric IPv4 addresses the [network policy](#network-policy)
-lets the game reach besides loopback: the partner's PC, or the group's server. A `mod.json` naming a server that is
-not in this list refuses the start. Also `peer` in `mod.json`: the partner's address.
+lets the game reach besides loopback: the group's server. A `mod.json` naming a server that is
+not in this list refuses the start.
 
 <a id="player-id"></a>**Player id** (`player_id`): a player's number on the [relay](#relay), made once by the launcher
 from random bits and kept in `launcher.ini`; never the Steam id. Under [identity keys](#identity-keys) it is made from
@@ -372,16 +357,13 @@ near, 200 m to stop) and passes on their updates, to nobody else. It runs in [br
 *Where:* `world/relay.h`, `core/relay.h`.
 
 <a id="resident-double"></a>**Resident double** (the game's `DSPlayerAKukanEntity`): a second Sam the game itself keeps,
-parked and hidden, probably for the private room. In `partner: "peer"` mode the mod borrows it to show the partner;
-the launcher's setup uses `own` (a [body](#body) the mod makes) and falls back to the double only until that body
-exists. *Where:* `mod/double.h`; `mod/game_offsets.md`, "The resident Sam double".
+parked and hidden, probably for the private room. The mod shows other players with a [body](#body) it makes, not this double. *Where:* `mod/double.h`; `mod/game_offsets.md`, "The resident Sam double".
 
 <a id="review"></a>**Review**: under a policy that asks for it, a shared build waits until the server owner accepts
 it (launcher window Server owner).
 
-<a id="role"></a>**Role** (`role` in `mod.json`): `host` or `client` in a two-player session; the core requires the two
-ends to differ. Between other players in group play the lower player id is the host of the pair. It says nothing
-about who runs a server. See the table above.
+<a id="role"></a>**Role** (`role` in `mod.json`; retired 2026-12-07, the key is ignored): `host` or `client` in a two-player
+session. It said nothing about who runs a server.
 
 <a id="round-trip"></a>**Round trip** (aka RTT, ping): the time a packet takes to the other side and back, measured by
 the [core](#core) with its own pings and used to line up the two games' clocks. It is part of what a slow
@@ -412,17 +394,15 @@ Uninstall; for scripts it has the verbs `status`, `install` and `uninstall`. The
 package, runs the same install logic; About → Remove OpenStrand from the game takes it out, keeping saves. *Where:*
 `dist/`, `install/`, `launcher/install.*`.
 
-<a id="shared-world"></a>**Shared world** (setting): the two-player launcher setting that starts a
-[OpenStrand server](#openstrand-server) for a lobby session, so both games sign in to the players' own
-[strand server](#strand-server). For more players the setting is "Group server" ([group](#group)).
+<a id="shared-world"></a>**Shared world** (setting; retired 2026-12-07): the two-player launcher setting that started an
+[OpenStrand server](#openstrand-server) for a lobby session. The setting is now "Group server" ([group](#group)).
 
 <a id="solo"></a>**Solo** (Play solo): starting the game through the launcher from the co-op saves with nobody else.
 The proxy still redirects saves and enforces the network policy. Not the same as the server preset Solo (a world for
 one player's archive, [server policy](#server-policy)).
 
-<a id="stand-in"></a>**Stand-in** (`coop-partner.exe`): a test program that plays the partner's side of the protocol
-without a game: it follows the porter, replays a recorded walk, drops or carries cargo. It exists because two game
-copies on one GPU slow each other down. Never a real player. *Where:* `mod/partner.h`, built as `coop-partner`.
+<a id="stand-in"></a>**Stand-in** (`coop-swarm`): a test program that plays players of a relay without a game, with a scripted walk. It
+exists because game copies on one GPU slow each other down. Never a real player. *Where:* `mod/swarm.cpp`, `mod/walk.h`.
 
 <a id="strand-notices"></a>**Strand notices** (`strand_notices`): lines in the game's info log that tell a player
 what a [strand server](#strand-server) did with something they built ("Your ladder is not shared on North: ...").
@@ -439,7 +419,7 @@ and walk in circles, to test crowds without many games. *Where:* `mod/swarm.cpp`
 <a id="test-mode"></a>**Test mode** (`test_mode`; launcher: "Test mode (alpha)"): a sandbox for alpha testers, off by
 default. **U** drops a set of material crates behind the porter (one set every 5 s, at most 20 of his crates on the
 ground), and blood and stamina stay full. An [OpenStrand server](#openstrand-server)'s policy setting `test_mode` puts every game
-on that server in test mode (the rules before joining say so); for solo and two-player games it is the player's own
+on that server in test mode (the rules before joining say so); for solo games it is the player's own
 Settings choice. Not the same as the test saves ([saves](#saves)) or a test [copy](#copy). *Where:* `mod/testmode.h`,
 [Server policy](hosting/server-rules.md). See `docs/players/testers.md`.
 
@@ -522,27 +502,23 @@ an area asks the server for so many objects of each kind for it, and takes only 
 The server's calls name it with a "qpid" (`findQpidObjects`).
 
 <a id="auto-paver"></a>**Auto-paver** (aka paver): the machine that builds a stretch of road once enough materials are
-delivered to it. The mod can share paver deliveries between two players (`share_roads`) and the strand server adds up
+delivered to it. The strand server adds up
 every player's deliveries ("Roads paved together", not yet taken by a game).
 
 <a id="bt"></a>**BT** (Beached Thing): the invisible enemies of timefall areas. A BT area is active while it rains
-there. The mod shares BTs destroyed, being caught and the catcher fight between two players (`share_enemies`), and
-lets visitors join one game's catcher fight in group play ([fight channel](#fight-channel)). See [gazer](#gazer),
+there. The mod lets visitors join one game's catcher fight in group play ([fight channel](#fight-channel)). See [gazer](#gazer),
 [catcher](#catcher), [voidout](#voidout).
 
-<a id="camp"></a>**Camp**: a [MULE](#mule) base. With `share_enemies` a camp alerted in one game is alerted in the
-partner's.
+<a id="camp"></a>**Camp**: a [MULE](#mule) base. In group play a camp alerted in one game is alerted in the others'.
 
 <a id="cargo"></a>**Cargo** (aka baggage, the game's code word; case): what porters carry and deliver. A *case* is the
-container the game draws; the mod draws the partner's or other players' carried cargo as the game's own cases on their
-body (`carry_visual`, `others_carry`) without making any real cargo. Two-player cargo sharing moves real items put down
-or picked up. *Where:* `mod/cargo.h`, `mod/carry_visual.h`.
+container the game draws; the mod draws other players' carried cargo as the game's own cases on their
+body (`others_carry`) without making any real cargo. The case ledger moves real items put down or picked up. *Where:* `mod/cargo.h`, `mod/carry_visual.h`.
 
 <a id="catcher"></a>**Catcher**: the large BT that drags a caught porter into a boss fight in a tar pool. Its fight is
 the one the [fight channel](#fight-channel) shares.
 
 <a id="checkpoint"></a>**Checkpoint**: one save point the game writes and loads from (an autosave or a manual save).
-The launcher can hand the host's newest checkpoint to the guest, and the guest starts from it.
 Compare [saves](#saves).
 
 <a id="chiral-network"></a>**Chiral Network**: the game's network that the player extends by connecting facilities.
@@ -557,7 +533,7 @@ players when they are in different ones. Test saves are named by episode (Episod
 taken and delivered. Each has a connection level (stars) that rises with deliveries.
 
 <a id="gazer"></a>**Gazer**: the floating BTs that search a BT area and catch a porter they find. Destroying gazers is
-shared in two-player play; in a visited fight a visitor's destroyed gazers are reported to the owner.
+shared in group play; in a visited fight a visitor's destroyed gazers are reported to the owner.
 
 <a id="info-log"></a>**Info log**: the game's message feed in the corner of the screen. The mod's [notices](#notices)
 and [strand notices](#strand-notices) appear there as the game's own lines.
@@ -567,18 +543,16 @@ where the story starts; Lake Knot City is the central region's, where much of th
 garage for vehicles). The game's limits per area are often quoted for Lake Knot (5 cairns, no ladders).
 
 <a id="like"></a>**Like**: the game's thanks between players, counted and saved, part of a porter's rating. Likes for
-the partner (`partner_likes`, key L) are real saved likes, so they are off by default. The strand server stores likes
+other players (`group_pings`, key L) are real saved likes, so they are off by default. The strand server stores likes
 given to objects and names a builder's likes over a structure.
 
-<a id="mule"></a>**MULE**: the human enemies who steal cargo, in [camps](#camp). With `share_enemies` a MULE put down in
-one game is put down in the partner's; where MULEs walk is not shared in a two-player lobby (group play shares it with
-`group_enemy_positions`).
+<a id="mule"></a>**MULE**: the human enemies who steal cargo, in [camps](#camp). In group play a MULE put down in
+one game is put down in the others' (`group_enemies`); where MULEs walk is shared with `group_enemy_positions`.
 
-<a id="odradek"></a>**Odradek**: Sam's scanner on his shoulder. A scan can be shown to the partner (`partner_scan`).
+<a id="odradek"></a>**Odradek**: Sam's scanner on his shoulder. A scan can be shown to the players near (`group_scan`).
 
-<a id="order"></a>**Order** (the game's code: mission): a delivery job, standard or story (main). Two-player sharing
-can split an order's [units](#unit) between both players (`share_orders`, `share_order_units`); story and order
-progress are otherwise each player's own.
+<a id="order"></a>**Order** (the game's code: mission): a delivery job, standard or story (main). In group play
+the case ledger and `group_orders` share orders; story and order progress are otherwise each player's own.
 
 <a id="porter"></a>**Porter**: the game's word for a deliverer. In the mod's code and notes "the porter" is always
 the local player's own Sam, as opposed to the [body](#body) drawn for someone else.
@@ -608,7 +582,7 @@ they built and shared through a server ("My strand on this server" in the launch
 
 <a id="structure"></a>**Structure**: something a player builds into the world: ladder, climbing rope, bridge, rain
 (timefall) shelter, postbox, generator (charger), watchtower, safe house, zip-line, sign, and the cairns (stone piles; the game's `PileStone`) that the server hands out
-too. Two-player play shares structures and their levels; the strand server hands structures of other players to
+too. The strand server hands structures of other players to
 every game, and [build received](#build-received) builds them at once. *Where:* `mod/structures.h`, `mod/received.h`.
 
 <a id="supported-build"></a>**Supported build**: Steam app 1850570, build 13300582, identified by the SHA-256 of
@@ -617,18 +591,17 @@ every game, and [build received](#build-received) builds them at once. *Where:* 
 <a id="terminal"></a>**Terminal**: the delivery terminal at a [facility](#facility), where orders are taken and cargo
 handed in, and its menus. Paver deliveries the server counts come from a paver's terminal.
 
-<a id="timefall"></a>**Timefall**: the game's rain, which ages what it touches and wakes BT areas. Two-player play can
-share the host's rain with the guest (`share_environment: "rain"`). *Where:* `mod/environment.h`, `mod/weather.h`.
+<a id="timefall"></a>**Timefall**: the game's rain, which ages what it touches and wakes BT areas. *Where:* `mod/environment.h`, `mod/weather.h`.
 
 <a id="unit"></a>**Unit**: one cargo item of an order; an order is complete when all its units are delivered.
 *Where:* `mod/orders.h`.
 
-<a id="vehicle"></a>**Vehicle**: the bike (reverse trike) and the truck. The mod draws the partner's vehicle under them
-in its paint (`partner_vehicle`) and lets the other player ride along (key J). Floating carriers are the hovering
-carts (`partner_cart`). *Where:* `mod/vehicle.h`, `mod/ride.h`, `mod/carts.h`.
+<a id="vehicle"></a>**Vehicle**: the bike (reverse trike) and the truck. The mod draws another player's vehicle under them
+in its paint (`others_vehicles`) and lets the porter ride along (key J). Floating carriers are the hovering
+carts (`others_carts`). *Where:* `mod/vehicle.h`, `mod/ride.h`, `mod/carts.h`.
 
 <a id="voidout"></a>**Voidout**: the explosion when a BT takes a porter, leaving a crater. Sharing the crater between
-two players exists and is parked (opt-in).
+players is `group_voidouts`.
 
 ## Testing words
 

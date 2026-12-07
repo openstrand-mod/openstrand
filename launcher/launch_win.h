@@ -77,13 +77,12 @@ inline release_startup::Values launchValues(const LaunchOptions& o,const Session
     if(!equalPath(release_startup::wide(v.at("COOP_MODULE_INSTANCE")),o.data))throw std::runtime_error("The data folder differs from COOP_MODULE_INSTANCE. Choose the test copy's data folder.");
     put("COOP_REDIRECT_STEAM",steamRoot());
     put("COOP_REAL_LOCAL",known(FOLDERID_LocalAppData));put("COOP_REAL_ROAMING",known(FOLDERID_RoamingAppData));put("COOP_REAL_DOCUMENTS",known(FOLDERID_Documents));put("COOP_REAL_SAVEDGAMES",known(FOLDERID_SavedGames));
-    v["COOP_MODULE_POLICY"]="allowlist";v["COOP_NETWORK_POLICY"]="enforce";v["COOP_NETWORK_PEERS"]=networkPeers(s);   // the partner, or in group play the server
+    v["COOP_MODULE_POLICY"]="allowlist";v["COOP_NETWORK_POLICY"]="enforce";v["COOP_NETWORK_PEERS"]=networkPeers(s);   // the group's server (127.0.0.1 when playing solo)
     return v;
 }
 // `ready`: called after the group's server is started (when this launcher starts one) and before the game's config is
 // written; the host's launcher takes his game's sign-in ticket and relay token there on a server that takes keys.
-inline void launchGame(const LaunchOptions& o,Session s,bool solo=false,const std::function<void(Session&)>& ready={}) {
-    s.solo=solo;
+inline void launchGame(const LaunchOptions& o,Session s,const std::function<void(Session&)>& ready={}) {
     auto exe=o.game/L"ds.exe";
     if(gameRunning(o.game))throw std::runtime_error("This game copy is already running. Close it before starting a new session.");
     // Steam starts nothing while any copy of the app runs ("WaitingPrevProcess"), so the Steam path refuses them all.
@@ -91,15 +90,15 @@ inline void launchGame(const LaunchOptions& o,Session s,bool solo=false,const st
     if(fileHash(exe)!=mod::discovery::PinnedHash)throw std::runtime_error("This game build is unsupported. Use Steam Director's Cut build 13300582.");
     if(!o.direct&&!equalPath(o.game,steamGame()))throw std::runtime_error("Steam is registered to another game folder, or its install path is unavailable. Select the registered Steam install in Settings. Test copies require --dev-direct.");
     if(!fs::is_regular_file(o.data/"redirect-data/mod/mod.dll"))throw std::runtime_error("OpenStrand is missing. Install or repair the package first.");
-    // Solo is isolated too: a host with no partner. Ordinary Steam starts remain pass-through.
+    // Solo is isolated too: no server, no peer. Ordinary Steam starts remain pass-through.
     auto values=launchValues(o,s);
-    // Shared world, and group play: the host's launcher runs the group's server (a second start cannot take the port
+    // Group play: the host's launcher runs the group's server (a second start cannot take the port
     // and leaves; the one already running keeps serving). It starts first: on a server that takes keys the host's own
     // game needs a ticket from it before its config is written.
     // The server runs in the data folder's world folder and is given its file by name there: its narrow file names then
     // never spell the data folder (a user name outside the ANSI code page).
     if(auto arguments=worldArguments(s,"world.json");!arguments.empty()&&!o.prepareOnly) {
-        if(!fs::is_regular_file(o.world))throw std::runtime_error(s.group!=Group::None?"The group server (openstrand-server.exe) is missing beside the launcher. Repair the package.":"The shared-world server (openstrand-server.exe) is missing beside the launcher. Repair the package or turn the shared world off in Settings.");
+        if(!fs::is_regular_file(o.world))throw std::runtime_error("The group server (openstrand-server.exe) is missing beside the launcher. Repair the package.");
         fs::create_directories(o.data/"world");
         std::wstring command=L"\""+o.world.wstring()+L"\"";for(auto& a:arguments)command+=L" \""+wtext(a)+L"\"";
         STARTUPINFOW startup{};startup.cb=sizeof(startup);PROCESS_INFORMATION process{};

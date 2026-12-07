@@ -7,8 +7,7 @@ without a folder is in `mod/`. Configuration keys: [configuration.md](../configu
 Configuration: `group_carry` (off by default).
 
 A player who is down or caught by BTs can be carried by another. With `"group_carry": true` in a group config over the
-broadcast relay (the same rule as `group_pings`: `others`, `game_thread`, `puppet_probe`, no
-`peer`; `carryplayer.h`):
+broadcast relay (the same rule as `group_pings`: `others`, `game_thread`, `puppet_probe`; `carryplayer.h`):
 
 - **The key** is H (the hand-over key of "Handing cargo over"). Pressed within 3 m of a player shown here whose presence
   says Down or Caught (`vitals.h`, the flags every game already sends), on foot, in play, not down himself, it asks to

@@ -8,7 +8,7 @@ reference. Paths are relative to the repository root; a file name without a fold
 Configuration: `story_panel` (off by default; the launcher turns it on in group play), `story_panel_key` (F4), `story_card_terminal` and
 `story_card_cutscene` (both on with the display; they exist so a live run can turn one card off).
 
-Requires `game_thread` and no `peer` (group play). Nothing is drawn by the mod itself: every row is a text element of the
+Requires `game_thread`. Nothing is drawn by the mod itself: every row is a text element of the
 game's HUD, in the game's font, with the game's own button glyph (`<ds-ficon name=actc_Decide>` follows the player's
 binding and device) and one named colour. There is no overlay and no window of its own.
 

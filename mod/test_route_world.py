@@ -20,7 +20,7 @@ import sys
 import tempfile
 import time
 
-from test_others_partner import Game
+from fakegame import Game
 
 ROOT=Path(__file__).resolve().parent
 def oracle(ok,what):
@@ -28,7 +28,7 @@ def oracle(ok,what):
 
 def game(folder,library,name,state,extra):
     os.environ['XDG_STATE_HOME']=str(state)
-    return Game(folder,library,name,(0,0,5),partner=None,others=0,extra=dict(dict(notices=True,virtual_pad=True),**extra))
+    return Game(folder,library,name,(0,0,5),others=0,extra=dict(dict(virtual_pad=True),**extra))
 def log(g):return next(g.root.glob('mod-*.log')).read_text()
 def routes(g):return g.root/'routes'   # beside the mod's config (redirect-data\\mod in a game)
 

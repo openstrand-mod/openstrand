@@ -1,54 +1,9 @@
 #include "weather.h"
-#include "fast_timers.h"
 #include <algorithm>
 #include <cmath>
-#include <iomanip>
-#include <sstream>
 #include <stdexcept>
 #include <vector>
 namespace mod::weather {
-const char* name(Mode m){return m==Mode::Rain?"rain":m==Mode::Clear?"clear":"none";}
-Mode decide(Mode current,float host,std::optional<float> local){
-    if(!std::isfinite(host))return Mode::None;
-    bool wet=host<Wet,dry=host>Dry;
-#ifndef MUTANT_WEATHER_KEEP
-    if(current==Mode::Rain&&wet)return Mode::Rain;     // ours makes this world wet now: keep it while the host is
-    if(current==Mode::Clear&&dry)return Mode::Clear;
-#endif
-    if(!local||!std::isfinite(*local))return Mode::None;
-#ifndef MUTANT_WEATHER_MARGIN
-    if(wet&&*local>host+Margin)return Mode::Rain;
-    if(dry&&*local<host-Margin)return Mode::Clear;
-#else
-    if(wet)return Mode::Rain;
-    if(dry)return Mode::Clear;
-#endif
-    return Mode::None;
-}
-void Share::tick(uint64_t now,bool permitted,std::optional<float> host,const std::optional<std::array<double,3>>& at){
-    if(!permitted||!host||!at){
-        if(mode_!=Mode::None){log_(std::string("WEATHER ")+name(mode_)+" left to expire (no host sample)\n");mode_=Mode::None;}
-        return;}
-    const auto& t=mod::activeTimers();
-    if(checked_&&now>=lastCheck_&&now-lastCheck_<t.weatherCheckMs)return;
-    checked_=true;lastCheck_=now;
-    std::optional<float> local;
-    if(mode_==Mode::None)local=api_.conditionAt(*at);   // the base is only meaningful before ours is placed
-    auto want=decide(mode_,*host,local);
-    if(want!=mode_){
-        std::ostringstream o;o<<std::setprecision(3)<<"WEATHER "<<name(mode_)<<" -> "<<name(want)<<" host="<<*host;
-        if(local)o<<" here="<<*local;
-        o<<"\n";log_(o.str());
-        if(want==Mode::None){mode_=Mode::None;return;}   // the last influence lapses by itself
-        mode_=want;lastPlaced_=0;
-    }
-    if(mode_==Mode::None)return;
-#ifndef MUTANT_WEATHER_RENEW
-    if(lastPlaced_&&now>=lastPlaced_&&now-lastPlaced_<t.weatherRenewMs)return;
-#endif
-    if(api_.influence(mode_,*at,Radius,Lifetime,0)){lastPlaced_=now?now:1;++placed_;}
-    else{log_("WEATHER influence refused (no weather state)\n");mode_=Mode::None;}
-}
 #ifdef _WIN32
 namespace {
 void require(bool ok,const char* m){if(!ok)throw std::runtime_error(m);}

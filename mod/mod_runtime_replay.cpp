@@ -335,7 +335,7 @@ namespace mod_runtime {
             if(config.groupVoidouts)note("VOIDOUTSRV on: new craters are shared through the server\n");
             if(config.groupOrders)note("GROUPORDER on: standard orders are taken together by the players at one terminal, through the server\n");}
         for(auto& a:enemyCourier->reads()){
-            if(config.group){cutvote.hear(a,mod::nowMs());cutvoteGroup.hear(a);}
+            {cutvote.hear(a,mod::nowMs());cutvoteGroup.hear(a);}
             if(config.groupOrders){if(a.read)storyCasesOn=a.orders;storyCases.hear(a,mod::nowMs());
                 std::lock_guard<std::mutex> guard(earlyLock);earlyFinish.hear(a,mod::nowMs());}
             if(config.groupVoidouts)voidReads.push_back(a);
@@ -369,7 +369,7 @@ namespace mod_runtime {
         if(anchor.entity&&anchor.entity!=storyCasesPorter){
             if(!storyCases.underWay().empty()){std::ostringstream o;o<<"STORYCASES orders no longer under way: a load (the porter changed); orders";for(auto m:storyCases.underWay())o<<" "<<m;o<<"\n";note(o.str().c_str());}
             storyCases.reset();storyCasesPorter=anchor.entity;}
-        mod::storycases::View v;v.wall=uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count());v.connected=config.group&&crowd&&crowd->client().online();v.sharing=settings.sharing&&storyCasesOn&&!config.strandToken.empty();
+        mod::storycases::View v;v.wall=uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count());v.connected=crowd&&crowd->client().online();v.sharing=settings.sharing&&storyCasesOn&&!config.strandToken.empty();
         v.finish=settings.finish;
         const bool gated=!cache.available||cache.gated||!anchor.entity;
         v.loading=worldGoing().second;
@@ -791,13 +791,6 @@ namespace mod_runtime {
         const int unwritable=open("/dev/null",O_RDONLY);if(unwritable!=-1)log.adoptForTest(unwritable);
     }
 #endif
-    bool Runtime::noPartner() const {
-#ifdef MOD_MUTANT_GROUP_SENDS
-        return false;
-#else
-        return config.group;
-#endif
-    }
 
 #ifndef _WIN32
 #pragma GCC visibility pop

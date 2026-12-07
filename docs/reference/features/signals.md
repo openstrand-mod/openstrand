@@ -6,10 +6,9 @@ file name without a folder is in `mod/`. The server side: [Pings and likes](../s
 
 Configuration: `group_signals`, `group_shout` (off by default).
 
-The partner path's "is down", "caught by BTs", "calls out", shout voice and vitals on the tag ("The partner is down or
-caught", "Shout, scan and vitals for the partner") for every player near. With `"group_signals": true` in a group config
+A player's "is down", "caught by BTs", "calls out", shout voice and vitals on the tag, for every player near. With `"group_signals": true` in a group config
 over the broadcast relay (the same rule as `group_pings`: `others`, `game_thread`,
-`puppet_probe`, no `peer`; `groupsignals.h`):
+`puppet_probe`; `groupsignals.h`):
 
 - **No message of its own.** Every game already publishes its porter's presence flags Down, Caught and Call (`vitals.h`:
   raised after 0.4 s of the state, a call held 1.5 s) and Rest, and the server copies presence to every player near
@@ -24,14 +23,13 @@ over the broadcast relay (the same rule as `group_pings`: `others`, `game_thread
 - **The tags** (with `partner_tag`): each player's blood and stamina after his name, "Ann  B90 S30 heavy unsteady", a
   new text at most every 2 s per player (`signals.h` label and LabelPacer). This porter's own are published in the
   presence bytes the core has for health and stamina (92 and 93, 255 when not sent; [wire-protocol.md](../wire-protocol.md)): a percent in
-  bits 0..6 (127 when not read) and "carrying too much" / "off balance" in bit 7 (the partner path's `Is_Loading_Over`
+  bits 0..6 (127 when not read) and "carrying too much" / "off balance" in bit 7 (the game's `Is_Loading_Over`
   and `Unbalance_Rate` reads). They are read twice a second from the porter's status component (`S = *(entity +
   0x54e0)`: blood `S+0xc0` of `S+0xc4`, stamina `S+0x110` of `S+0x104`; `game_offsets.md`, "Blood, stamina and battery:
   the real values", live 2026-11-19), move only by 5 points or more (empty and full exactly), and a state counts after
-  0.6 s. A game that cannot read them sends 255 and shows nothing. Only with `group_signals`: the partner path's
-  presence is unchanged.
+  0.6 s. A game that cannot read them sends 255 and shows nothing. Only with `group_signals`.
 - **`group_shout`** (needs `group_signals`): a call that starts within 80 m plays a voice line from the caller's body
-  here, with the partner path's voice call (`signals.h` VoiceApi: the game's "play this body's sentence", container
+  here, with the game's voice call (`signals.h` VoiceApi: the game's "play this body's sentence", container
   `partner_shout_voice`, 0 by default; refused for an entity that is not the body class), at most once every 4 s per
   player and 12 a minute in all, only in play.
 - **The bodies' poses** were there before: a player who is down lies in the collapse, one caught by BTs is dragged,
@@ -63,7 +61,7 @@ stand-in beside one game ([The relay](../server-api.md#relay-udp-protocol)): its
 order, its gauges on its tag ("Sam 1001  B80 S50"), its call voiced; the live smoke test uses the same stand-in.
 
 Not run in a game. A live run must check: the lines in the info log of the others near (a real down and a real call:
-the flags are live in the partner path), the gauges on the tag following a sprint and a fall, and whether the voice
-line plays from another player's body (the partner path ran the call without a fault but nobody judged what was heard;
+the flags are read live), the gauges on the tag following a sprint and a fall, and whether the voice
+line plays from another player's body (the call ran without a fault in a test but nobody judged what was heard;
 which container holds a call-out is not known). The Odradek scan for the players near is its own option (`group_scan`,
 [Odradek scans in group play](odradek-scan.md)). Not built: a marker for a player who is down.

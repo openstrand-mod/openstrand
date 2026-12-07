@@ -23,7 +23,7 @@ that folder manually if you want to remove them.
 
 To continue from your existing story progress instead of starting a new co-op save:
 
-1. Close the game and any open lobby.
+1. Close the game.
 2. In the launcher, open **Saves** and choose **Copy my Steam saves into co-op**.
 
 The launcher reads your ordinary checkpoints without modifying them and copies them into your co-op folder. The game's
@@ -32,7 +32,7 @@ to `backups\before-import-<time>` inside `%LOCALAPPDATA%\OpenStrand\`.
 
 ## Backing up co-op saves
 
-1. Close the game and any open lobby.
+1. Close the game.
 2. In **Saves**, choose **Back up**.
 
 Backups are saved under `%LOCALAPPDATA%\OpenStrand\backups\`. Symbolic links, reparse points and hard-linked
@@ -47,7 +47,7 @@ zip beside each release (`openstrand-test-saves-<version>.zip`) and are never st
 1. In the launcher, open **Saves** and choose **Get test saves...** to open the releases page.
 2. Download `openstrand-test-saves-<version>.zip` and place it beside `openstrand.exe` (do not
    extract it; an extracted `test-saves\` folder beside the launcher is also accepted).
-3. Close the game and any open lobby. Select a save set in **Saves** and choose **Use this test save**.
+3. Close the game. Select a save set in **Saves** and choose **Use this test save**.
 4. Start the game from the launcher and choose **Continue**.
 
 What happens when you install a test save:

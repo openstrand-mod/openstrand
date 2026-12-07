@@ -1,6 +1,13 @@
+## Retired on 2026-12-07
+
+The two-player direct link and lobby (the partner link, its `partner_*` and `share_*` features, session notices and the
+launcher's lobby) were retired. Group play on a server is the way to play. Their configuration keys are accepted and
+ignored ([configuration.md](docs/reference/configuration.md#retired-keys)); their records stay in
+[VERIFICATION.md](docs/VERIFICATION.md) as history.
+
 ## Removed in 0.3.5
 
-Group play on a server is the way to play; the two-player direct lobby stays as legacy. Removed, with their configuration
+Removed, with their configuration
 keys (an older config that still has one loads; the key is ignored): crate sharing (`group_cargo`) and the pre-ledger story
 cargo transport (`story_take_cases`, `story_last_case`, `story_delivered_cargo`), story catch-up in a session
 (`story_resync`, `story_key`, `share_story_orders`), shared order loads and rewards between two copies, MULE position sync

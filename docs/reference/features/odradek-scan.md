@@ -7,12 +7,11 @@ without a folder is in `mod/`. Configuration keys: [configuration.md](../configu
 Configuration: `group_scan` (off by default).
 
 With `"group_scan": true` in a group config (it needs the same as `group_pings`: `others`,
-`game_thread`, `puppet_probe`, no `peer`), this porter's Odradek scan goes to the players near him, and theirs come to
+`game_thread`, `puppet_probe`), this porter's Odradek scan goes to the players near him, and theirs come to
 him (`groupscan.h`; `game_offsets.md`, "Odradek scan"; the wire: `core/broadcast.h`, a SIGNAL of kind 69 with its
 marks; the server: [Pings and likes](../server-api.md#signals-pings-likes-quick-chat-rescue-carry-scans-races-struggle-assist)). The launcher writes the key when it is chosen on Group settings (with other players shown).
 
-- **Sending.** The mod reads the porter's scan counter (read-only, ten times a second; the same counter as
-  `partner_scan`). When it goes up (never the first value seen, nor after an unreadable or lower one), it waits 3 s for
+- **Sending.** The mod reads the porter's scan counter (read-only, ten times a second). When it goes up (never the first value seen, nor after an unreadable or lower one), it waits 3 s for
   the scan's wave to spread, then reads what the scan found: the BTs it revealed (the porter's Odradek reaction points
   the pulse reached, each an actor of the gazer unit, sent by its locator UUID, which is the same in every game) and the
   cargo lying in the world within the scanner's range (the range the game wrote at the pulse, 100 m when unreadable;

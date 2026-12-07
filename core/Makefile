@@ -45,13 +45,13 @@ environment-test: $(BUILD)/environment-tests
 $(BUILD)/animation-tests: tests/animation.cpp core.cpp core.h build_id.h $(BUILD)/net.o | $(BUILD)
 	$(CXX) $(CXXFLAGS) -DDS_TESTING -I$(FUZZ)/include tests/animation.cpp core.cpp $(BUILD)/net.o -o $@
 animation-test: $(BUILD)/animation-tests
-	python3 tests/environment_run.py $(BUILD)/animation-tests animationRange animationOrder animationRose
+	python3 tests/environment_run.py $(BUILD)/animation-tests animationRange
 .PHONY: animation-test
 
 $(BUILD)/enemies-tests: tests/enemies.cpp core.cpp core.h build_id.h $(BUILD)/net.o | $(BUILD)
 	$(CXX) $(CXXFLAGS) -DDS_TESTING -I$(FUZZ)/include tests/enemies.cpp core.cpp $(BUILD)/net.o -o $@
 enemies-test: $(BUILD)/enemies-tests
-	python3 tests/environment_run.py $(BUILD)/enemies-tests enemiesRange enemiesRole enemiesOrder enemiesFresh enemiesStale enemiesRate
+	python3 tests/environment_run.py $(BUILD)/enemies-tests enemiesRange
 .PHONY: enemies-test
 
 # The relay envelope (relay.h, header only), with a mutant for every refusal.

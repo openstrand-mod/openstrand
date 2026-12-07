@@ -8,24 +8,7 @@
 void check(bool good,const char* why){if(!good)throw std::runtime_error(why);}
 std::string read(const diag::fs::path& p){std::ifstream f(p,std::ios::binary);return {(std::istreambuf_iterator<char>(f)),{}};}
 void put(const diag::fs::path& p,const std::string& text){std::ofstream(p,std::ios::binary)<<text;}
-struct Provider:ds::StateProvider {
-    bool readLocal(ds::State&)override{return true;}
-    bool isInCutsceneOrLoading()const override{return false;}
-    void applyRemote(const ds::Render&)override{}
-};
-struct Transport:ds::Transport {void send(const ds::Bytes&)override{}};
-void wireTest() {
-    Provider provider;Transport transport;ds::Core core({ds::Role::Host,42,100,120},provider,transport);core.tick(0);
-    ds::Packet p;p.role=ds::Role::Client;p.kind=ds::Kind::Ack;p.session=42;p.nonce=200;p.echo=100;
-    auto deliver=[&]{auto b=ds::encode(p);check(core.receive(b.data(),b.size(),100)==ds::Error::None,"wire receive");};
-    deliver();p.kind=ds::Kind::Cargo;p.sequence=1;p.state.action=1;p.t0=123;p.t1=1;deliver();
-    p.sequence=2;p.state.action=mod::bugmark::WireType;p.t0=17;p.t1=2;deliver();deliver();
-    auto marks=core.takeCargo(mod::bugmark::WireType);check(marks.size()==1&&mod::bugmark::Decode(marks[0])==17,"mark delivered once");
-    auto cargo=core.takeCargo();check(cargo.size()==1&&cargo[0].type==1&&cargo[0].item==123,"diagnostic leaves cargo queued");
-    check(core.takeCargo(mod::bugmark::WireType).empty(),"no echoed mark");
-}
 int main()try{
-    wireTest();
     unsigned hosted=0;const diag::Host host{&hosted,
         [](void* p,unsigned){++*static_cast<unsigned*>(p);return true;},
         [](void* p,const char*){++*static_cast<unsigned*>(p);return true;},

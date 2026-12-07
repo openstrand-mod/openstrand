@@ -20,7 +20,7 @@ inline constexpr int HistoryKeep=10;            // history entries kept per play
 inline constexpr size_t NameMax=60;
 inline constexpr int IndexFormat=1;
 
-// own: a story the player plays alone (or with a partner on their own save). shared: belongs to a group server.
+// own: a story the player plays alone. shared: belongs to a group server.
 enum class Kind {Own,Shared};
 // Which save a shared playthrough starts from: the host's the first time and then the player's own (default for
 // shared), the host's every time, always the player's own, or ask each time.

@@ -28,30 +28,14 @@ std::string placeAndTime(const pt::Summary& s){
 // ---- host settings ----
 HostSettings hostSettings(const std::string& ini) {
     HostSettings h;
-#ifndef MUTANT_PLAYFLOW_MIGRATE
-    if(strand::iniGet(ini,"launcher","legacy_lobby")=="1")h.mode=Mode::Legacy;
-#else
-    if(strand::iniGet(ini,"launcher","legacy_lobby")=="1"||(strand::iniGet(ini,"launcher","legacy_lobby").empty()&&strand::iniGet(ini,"launcher","group")=="0"))h.mode=Mode::Legacy;
-#endif
-#ifdef MUTANT_PLAYFLOW_FRESH
-    if(strand::iniGet(ini,"launcher","legacy_lobby").empty())h.mode=Mode::Legacy;
-#endif
     if(auto st=storyFrom(strand::iniGet(ini,"launcher","host_story")))h.story=*st;
 #ifndef MUTANT_PLAYFLOW_SHARED
     else if(strand::iniGet(ini,"launcher","host_story").empty()&&advice::fresh(ini))h.story=Story::Shared;   // a launcher that was never started; one that was used keeps what it did
 #endif
     return h;
 }
-std::string hostNotice(const std::string& ini) {
-#ifndef MUTANT_PLAYFLOW_NOTICE
-    if(strand::iniGet(ini,"launcher","group")!="0"||!strand::iniGet(ini,"launcher","legacy_lobby").empty())return {};
-#else
-    if(strand::iniGet(ini,"launcher","group")!="0")return {};
-#endif
-    return "Host a game now runs a group server. The older two-player connection is under Legacy.";
-}
 std::vector<std::pair<std::string,std::string>> hostPairs(const HostSettings& h) {
-    return {{"legacy_lobby",h.mode==Mode::Legacy?"1":"0"},{"host_story",text(h.story)}};
+    return {{"host_story",text(h.story)}};
 }
 const char* text(Story s) {return s==Story::Shared?"shared":"own";}
 std::optional<Story> storyFrom(const std::string& v) {
@@ -59,19 +43,15 @@ std::optional<Story> storyFrom(const std::string& v) {
     if(v=="own")return Story::Own;
     return std::nullopt;
 }
-const char* hostLabel(Mode m,Story s) {
-    if(m==Mode::Legacy)return "Two players, direct connection (legacy)";
+const char* hostLabel(Story s) {
     return s==Story::Shared?"Shared story":"Each our own story";
 }
-std::string hostDescription(Mode m,Story s) {
-    if(m==Mode::Legacy)
-        return "The older way for two players, over a direct connection with no server. It works as before. Open a lobby, copy its invite, then start when your friend is ready.";
+std::string hostDescription(Story s) {
     if(s==Story::Shared)
         return "Recommended for playing the story with friends. Everyone plays the same story. This PC runs the server and keeps your newest save on it: a friend who joins starts from your save the first time, then continues their own.";
     return "Everyone plays their own story with their own saves. This PC runs the server, and players who are near each other see each other.";
 }
-std::string primaryLabel(Mode m,Story s) {
-    if(m==Mode::Legacy)return "Open lobby";
+std::string primaryLabel(Story s) {
     return s==Story::Shared?"Host the shared story and play":"Host and play";
 }
 
