@@ -1842,8 +1842,9 @@ struct Runtime final {
     void tickGear(const mod::puppet::Anchor& anchor,uint64_t now);
     void tickBodies(uint64_t now);
     bool tickOnce(std::string& err,bool gameContext=false);
-    // One feature's part of a tick (FEATURE in mod_runtime_tick.cpp), contained: an exception stops that feature for the
-    // session, said once in the log and on the status screen (unavailable); the other features and the link go on.
+    // One feature's part of a tick (a row of the tick's table, or FEATURE, in mod_runtime_tick.cpp), contained: an
+    // exception stops that feature for the session, said once in the log and on the status screen (unavailable); the
+    // other features and the link go on.
     // `call` is the call's text ("tickCargo(now)") or a block's name; the feature's name is the text before "(".
     std::vector<std::string> stoppedFeatures;
 #ifdef MOD_FAKE_NETWORK

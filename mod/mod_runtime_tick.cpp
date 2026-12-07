@@ -13,8 +13,8 @@
 #include "recprobe.h"
 #include "worldlab.h"
 
-// One feature's part of the tick, contained (Runtime::runFeature): an exception stops that feature only. The call's text
-// names it in the log and on the status screen.
+// One feature's part of the tick outside the table below, contained (Runtime::runFeature): an exception stops that
+// feature only. The call's text names it in the log and on the status screen.
 #define FEATURE(call) runFeature(#call,[&]{call;})
 
 namespace mod_runtime {
@@ -103,6 +103,112 @@ namespace mod_runtime {
         note(("AUTHORITY "+std::to_string(n)+" member(s), this game player "+std::to_string(config.playerId)+", poses ignored "+std::to_string(trapAuth.ignored)+", able "+(ownAble()?"yes":"no")+(ableOverride>=0?" (lab override)":"")+"\n").c_str());
     }
 #endif
+    // ---- The tick's features, in the order they run: one row each, or a stage row that starts a block of the
+    // tick profiler (tickstages.h). Every feature row runs contained (runFeature: an exception stops that feature alone)
+    // and is a stage of its own, named by its row; a block's stage keeps the time between its features. `when`: Always,
+    // Game (the game thread) or Twin (the game thread with the partner's body, puppet::Double); `on`, when set, must
+    // hold too. A segment runs where tickOnce runs it, between the tick's own blocks (provider, controls, puppet and the
+    // lab commands, which are not features). Adding a feature is one row.
+    namespace {
+    enum class When:uint8_t {Always,Game,Twin};
+    struct TickRow {
+        const char* stage;   // a stage row: the profiler's block from here on (and the stall watch's `stage`)
+        const char* name;    // a feature row: its name in the log, the status screen and the TICK line
+        When when;
+        void(*run)(Runtime&,uint64_t now,bool gameContext);
+        bool(*on)(const Runtime&);
+    };
+    constexpr TickRow Stage(const char* stage){return {stage,nullptr,When::Always,nullptr,nullptr};}
+    constexpr TickRow Feature(const char* name,When when,void(*run)(Runtime&,uint64_t,bool),bool(*on)(const Runtime&)=nullptr){
+        return {nullptr,name,when,run,on};}
+#define TICK_ROW(name,when,call) Feature(#name,When::when,[](Runtime& r,uint64_t now,bool gameContext){(void)now;(void)gameContext;r.call;})
+    // Before the provider's read.
+    constexpr TickRow TickFirst[]={
+        TICK_ROW(tickCutvote,Game,tickCutvote(now)),
+        TICK_ROW(tickHandin,Game,tickHandin()),
+    };
+    constexpr TickRow TickProvider[]={
+        TICK_ROW(forgetCartsAtWorldChange,Game,forgetCartsAtWorldChange()),   // before any cart read or move this tick
+    };
+    constexpr TickRow TickJobs[]={
+        Stage("route"),TICK_ROW(tickRoute,Always,tickRoute(now)),
+        Stage("jobs"),TICK_ROW(tickJobs,Always,tickJobs(now)),TICK_ROW(tickStrandbox,Always,tickStrandbox(now)),TICK_ROW(tickJobBoard,Always,tickJobBoard(now)),
+    };
+    constexpr TickRow TickCull[]={Stage("cull wait"),TICK_ROW(cullQuiet,Twin,cullQuiet(now))};
+    constexpr TickRow TickBodies[]={Stage("bodies"),TICK_ROW(tickBodies,Twin,tickBodies(now))};
+    constexpr TickRow TickGroup[]={
+        Stage("carry"),
+        TICK_ROW(tickCarry,Twin,tickCarry(now)),   // what this porter carries, for the other players
+        TICK_ROW(tickBoard,Game,tickBoard(now)),TICK_ROW(tickGroupEnemies,Game,tickGroupEnemies(now)),TICK_ROW(tickGroupVoidouts,Game,tickGroupVoidouts(now)),
+        TICK_ROW(tickGroupOrders,Game,tickGroupOrders(now)),TICK_ROW(tickGroupReplays,Game,tickGroupReplays(now)),TICK_ROW(tickGroupRoads,Game,tickGroupRoads(now)),
+        TICK_ROW(tickGroupFootpaths,Game,tickGroupFootpaths(now)),TICK_ROW(tickEntityListener,Game,tickEntityListener(now)),
+        TICK_ROW(tickGroupMaterials,Game,tickGroupMaterials(now)),TICK_ROW(tickGroupTogether,Game,tickGroupTogether(now)),
+        TICK_ROW(tickGroupWear,Game,tickGroupWear(now)),TICK_ROW(tickMuleGoto,Game,tickMuleGoto(now)),
+        TICK_ROW(tickFights,Game,tickFights(now)),TICK_ROW(tickStoryBoss,Game,tickStoryBoss(now)),
+        Stage("story"),
+        TICK_ROW(tickStory,Game,tickStory(now)),TICK_ROW(tickGuard,Always,tickGuard()),
+        TICK_ROW(tickGroupPings,Game,tickGroupPings(now)),TICK_ROW(tickGroupSignals,Game,tickGroupSignals(now)),
+        TICK_ROW(routeHandKey,Game,routeHandKey(now)),   // H: carrying or the hand-over, before either tick looks at it
+        TICK_ROW(tickGroupHandover,Game,tickGroupHandover(now)),TICK_ROW(tickGroupRescue,Game,tickGroupRescue(now)),
+        TICK_ROW(tickGestures,Game,tickGestures(now)),TICK_ROW(tickGroupScan,Game,tickGroupScan(now)),TICK_ROW(tickGroupCarry,Game,tickGroupCarry(now)),
+        Stage("online"),TICK_ROW(tickOnline,Game,tickOnline(now)),
+        Stage("received"),
+        TICK_ROW(tickReceived,Game,tickReceived()),TICK_ROW(tickLiveBuild,Game,tickLiveBuild(now)),TICK_ROW(tickGroupSigns,Game,tickGroupSigns(now)),
+        TICK_ROW(tickCaseLedger,Game,tickCaseLedger(now)),TICK_ROW(tickHealth,Game,tickHealth(now)),TICK_ROW(tickParked,Game,tickParked(now)),
+    };
+    constexpr TickRow TickPanels[]={
+        Stage("ziplines"),TICK_ROW(tickGroupZiplines,Game,tickGroupZiplines(now)),
+        Stage("offer"),TICK_ROW(tickOffer,Game,tickOffer(now)),
+        Stage("test mode"),TICK_ROW(tickTestMode,Game,tickTestMode(now)),
+        Stage("debug menu"),
+        TICK_ROW(tickDebugMenu,Game,tickDebugMenu(now)),TICK_ROW(tickDebugPanel,Game,tickDebugPanel(now)),TICK_ROW(tickDebugActions,Game,tickDebugActions(now)),
+        TICK_ROW(tickVehicleBodies,Game,tickVehicleBodies(now,gameContext)),
+        Stage("server page"),TICK_ROW(tickServerInfo,Game,tickServerInfo(now)),TICK_ROW(tickTravel,Game,tickTravel(now)),
+    };
+    constexpr TickRow TickScreens[]={
+        Stage("map"),
+        TICK_ROW(tickArea,Game,tickArea()),TICK_ROW(tickPlayerMap,Game,tickPlayerMap(now)),TICK_ROW(tickGroupMarkers,Game,tickGroupMarkers(now)),
+        TICK_ROW(tickGroupRoster,Game,tickGroupRoster(now)),TICK_ROW(tickStoryPanel,Game,tickStoryPanel(now)),TICK_ROW(tickHudMarkers,Game,tickHudMarkers(now)),
+        TICK_ROW(tickCaseMarkers,Game,tickCaseMarkers(now)),TICK_ROW(tickServerWorld,Game,tickServerWorld(now)),TICK_ROW(tickTow,Game,tickTow(now)),
+        TICK_ROW(tickReplayWatch,Game,tickReplayWatch(now)),
+        TICK_ROW(tickPlayerColours,Always,tickPlayerColours()),TICK_ROW(tickServerFailures,Always,tickServerFailures(now)),
+        Stage("chat"),TICK_ROW(tickChat,Game,tickChat(now)),TICK_ROW(tickQuickChat,Game,tickQuickChat(now)),
+        Stage("spectate"),TICK_ROW(tickSpectate,Game,tickSpectate(now)),
+        Stage("notices"),TICK_ROW(tickNotices,Game,tickNotices(now)),
+        Stage("help"),TICK_ROW(tickHelp,Game,tickHelp(now)),
+        Stage("enemies"),
+        TICK_ROW(tickSpawners,Game,tickSpawners(now)),TICK_ROW(tickArenaTrap,Game,tickArenaTrap(now)),TICK_ROW(tickBosses,Game,tickBosses(now)),
+        TICK_ROW(tickSpawnReg,Game,tickSpawnReg(now)),TICK_ROW(tickTrapSteer,Game,tickTrapSteer(now)),
+        Feature("tickPuppets",When::Game,[](Runtime& r,uint64_t now,bool){r.tickPuppets(now,true);},[](const Runtime& r){return r.config.groupEnemyAuthority;}),
+        TICK_ROW(tickEnemyAnim,Game,tickEnemyAnim(now)),TICK_ROW(tickHandsWatch,Game,tickHandsWatch(now)),
+        Stage("lab"),
+#ifndef MOD_FAKE_NETWORK
+        TICK_ROW(tickLabTitans,Game,tickLabTitans(now)),
+#endif
+        TICK_ROW(tickAnimCopy,Game,tickAnimCopy(now,gameContext)),TICK_ROW(tickWriteWatch,Game,tickWriteWatch(now)),TICK_ROW(tickRoomExit,Game,tickRoomExit(now)),
+        TICK_ROW(tickBossState,Game,tickBossState(now,gameContext)),TICK_ROW(tickGodmode,Game,tickGodmode(now,gameContext)),
+        TICK_ROW(tickMuleAt,Game,tickMuleAt(now,gameContext)),TICK_ROW(tickBtAreas,Game,tickBtAreas(now,gameContext)),
+        TICK_ROW(tickBtProbe,Game,tickBtProbe(gameContext)),TICK_ROW(tickPromptLab,Game,tickPromptLab(gameContext)),
+#ifndef COOP_RELEASE
+        TICK_ROW(tickUiProbe,Always,tickUiProbe(gameContext)),   // the native-UI lab (uiprobe.h) is not in the player build
+#endif
+    };
+    constexpr TickRow TickLast[]={
+        Stage("body"),Feature("tickBody",When::Game,[](Runtime& r,uint64_t,bool){r.tickBody();},[](const Runtime& r){return bool(r.body);}),
+        Stage("pad"),TICK_ROW(tickUi,Always,tickUi()),TICK_ROW(tickPad,Always,tickPad()),TICK_ROW(notePose,Always,notePose()),
+    };
+#undef TICK_ROW
+    // One segment of the table, in order (game thread, under the runtime lock).
+    template<size_t N> void runTickRows(Runtime& r,const TickRow(&rows)[N],uint64_t now,bool gameContext){
+        for(auto& row:rows){
+            if(row.stage){r.stage=row.stage;r.stages.enter(row.stage,mod::nowUs());continue;}
+            if(row.when!=When::Always&&!gameContext)continue;
+            if(row.when==When::Twin&&!r.twin)continue;
+            if(row.on&&!row.on(r))continue;
+            r.runFeature(row.name,[&]{row.run(r,now,gameContext);});
+        }
+    }
+    }  // namespace
     bool Runtime::tickOnce(std::string& err,bool gameContext) {
         std::lock_guard<std::timed_mutex> guard(mutex);
         stages.tick("start",mod::nowUs());++tickId;
@@ -110,8 +216,7 @@ namespace mod_runtime {
         try {
             if(gameContext)sampleCutscene(mod::cutscene::Callback::Tick);
             auto clock=mod::nowUs();auto now=clock/1000;
-            if(gameContext)FEATURE(tickCutvote(now));
-            if(gameContext)FEATURE(tickHandin());
+            runTickRows(*this,TickFirst,now,gameContext);
             // Group play: the marks of the players near, passed on by the server (the sender's name as its roster gave it).
             if(crowd)for(auto& m:crowd->client().takeMarks())
                 diagnostic.Bugmark(m.mark,diag::UtcMs(),m.name.empty()?"player "+std::to_string(m.source):m.name);
@@ -141,13 +246,8 @@ namespace mod_runtime {
                 // A bool control's byte read as a float is a denormal, which the game's floating-point mode takes for zero: the bits.
                 uint32_t bits=0;if(v)std::memcpy(&bits,&*v,4);bool resting=(bits&0xff)!=0;if(resting)cache.local.flags|=ds::Rest;
                 if(resting!=localResting){localResting=resting;note(resting?"REST this porter sits down to rest\n":"REST this porter is up again\n");}}}
-            if(gameContext)FEATURE(forgetCartsAtWorldChange());   // before any cart read or move this tick
-            stages.enter("route",mod::nowUs());
-            FEATURE(tickRoute(now));
-            stages.enter("jobs",mod::nowUs());
-            FEATURE(tickJobs(now));
-            FEATURE(tickStrandbox(now));
-            FEATURE(tickJobBoard(now));
+            runTickRows(*this,TickProvider,now,gameContext);
+            runTickRows(*this,TickJobs,now,gameContext);
             // The porter's own animation controls (controls.h), every frame: a one-frame pulse is seen only so.
             stages.enter("controls",mod::nowUs());
             runFeature("controls",[&]{
@@ -253,8 +353,7 @@ namespace mod_runtime {
                 auto row=vehicleMonitor->tick(clock);if(!row.empty())note(row.c_str());
             }
             });
-            stage="cull wait";stages.enter("cull wait",mod::nowUs());
-            if(twin&&gameContext)FEATURE(cullQuiet(now));
+            runTickRows(*this,TickCull,now,gameContext);
             provider->applyRemote({});   // the presence log's row for this tick (providers.h); nobody is shown through it
             repTickStart();
             stage="puppet";stages.enter("puppet",mod::nowUs());
@@ -276,8 +375,7 @@ namespace mod_runtime {
 #endif
             }
             });
-            stage="bodies";stages.enter("bodies",mod::nowUs());
-            if(twin&&gameContext)FEATURE(tickBodies(now));
+            runTickRows(*this,TickBodies,now,gameContext);
             // Lab: one reading of the time and the weather where the porter stands (puppet.environment); read-only.
             runFeature("environment",[&]{
             if(environmentReader&&commandWaiting(environmentCommand)) {
@@ -288,66 +386,15 @@ namespace mod_runtime {
                 note(mod::environment::row(environmentReader->read(position)).c_str());
             }
             });
-            stage="carry";stages.enter("carry",mod::nowUs());
-            if(twin&&gameContext)FEATURE(tickCarry(now));   // what this porter carries, for the other players
-            if(gameContext){FEATURE(tickBoard(now));FEATURE(tickGroupEnemies(now));FEATURE(tickGroupVoidouts(now));FEATURE(tickGroupOrders(now));FEATURE(tickGroupReplays(now));FEATURE(tickGroupRoads(now));FEATURE(tickGroupFootpaths(now));}
-            if(gameContext)FEATURE(tickEntityListener(now));
-            if(gameContext)FEATURE(tickGroupMaterials(now));
-            if(gameContext)FEATURE(tickGroupTogether(now));
-            if(gameContext)FEATURE(tickGroupWear(now));
-            if(gameContext)FEATURE(tickMuleGoto(now));
-            if(gameContext){FEATURE(tickFights(now));FEATURE(tickStoryBoss(now));}
-            stage="story";stages.enter("story",mod::nowUs());
-            if(gameContext)FEATURE(tickStory(now));
-            FEATURE(tickGuard());
-            if(gameContext)FEATURE(tickGroupPings(now));
-            if(gameContext)FEATURE(tickGroupSignals(now));
-            if(gameContext)FEATURE(routeHandKey(now));   // H: carrying or the hand-over, before either tick looks at it
-            if(gameContext)FEATURE(tickGroupHandover(now));
-            if(gameContext)FEATURE(tickGroupRescue(now));
-            if(gameContext)FEATURE(tickGestures(now));
-            if(gameContext)FEATURE(tickGroupScan(now));
-            if(gameContext)FEATURE(tickGroupCarry(now));
-            stage="online";stages.enter("online",mod::nowUs());
-            if(gameContext)FEATURE(tickOnline(now));
-            stage="received";stages.enter("received",mod::nowUs());
-            if(gameContext){FEATURE(tickReceived());FEATURE(tickLiveBuild(now));FEATURE(tickGroupSigns(now));FEATURE(tickCaseLedger(now));FEATURE(tickHealth(now));FEATURE(tickParked(now));if(muleFixLogAt&&now>=muleFixLogAt){muleFixLogAt=0;muleFixDump(muleFixUuid,"later");}}
-            stage="ziplines";stages.enter("ziplines",mod::nowUs());
-            if(gameContext)FEATURE(tickGroupZiplines(now));
-            stage="offer";stages.enter("offer",mod::nowUs());
-            if(gameContext)FEATURE(tickOffer(now));
-            stage="test mode";stages.enter("test mode",mod::nowUs());
-            if(gameContext)FEATURE(tickTestMode(now));
-            stage="debug menu";stages.enter("debug menu",mod::nowUs());
-            if(gameContext){FEATURE(tickDebugMenu(now));FEATURE(tickDebugPanel(now));FEATURE(tickDebugActions(now));FEATURE(tickVehicleBodies(now,gameContext));}
-            stage="server page";stages.enter("server page",mod::nowUs());
-            if(gameContext){FEATURE(tickServerInfo(now));FEATURE(tickTravel(now));}
+            runTickRows(*this,TickGroup,now,gameContext);
+            if(gameContext&&muleFixLogAt&&now>=muleFixLogAt){muleFixLogAt=0;muleFixDump(muleFixUuid,"later");}
+            runTickRows(*this,TickPanels,now,gameContext);
             // The player's controls, locked while a dialogue of ours is up, back once it has closed and its keys are up (dialog.h Hold).
             // The story dialogs (storydialog.h) hold them the same way.
             if(gameContext&&((dialogState==1&&dialogApi&&dialogApi->settle)||storyDialogPort)){bool held=false;for(unsigned vk:mod::dialog::AnswerKeys)held=held||rawKeyDown(vk);
                 if(dialogState==1&&dialogApi&&dialogApi->settle)FEATURE(dialogApi->settle(held,now));
                 if(storyDialogPort)FEATURE(storyDialogs.settle(*storyDialogPort,held,now));}
-            stage="map";stages.enter("map",mod::nowUs());
-            if(gameContext){FEATURE(tickArea());FEATURE(tickPlayerMap(now));FEATURE(tickGroupMarkers(now));FEATURE(tickGroupRoster(now));FEATURE(tickStoryPanel(now));FEATURE(tickHudMarkers(now));FEATURE(tickCaseMarkers(now));FEATURE(tickServerWorld(now));FEATURE(tickTow(now));FEATURE(tickReplayWatch(now));}
-            FEATURE(tickPlayerColours());FEATURE(tickServerFailures(now));
-            stage="chat";stages.enter("chat",mod::nowUs());
-            if(gameContext){FEATURE(tickChat(now));FEATURE(tickQuickChat(now));}
-            stage="spectate";stages.enter("spectate",mod::nowUs());
-            if(gameContext)FEATURE(tickSpectate(now));
-            stage="notices";stages.enter("notices",mod::nowUs());
-            if(gameContext)FEATURE(tickNotices(now));
-            stage="help";stages.enter("help",mod::nowUs());
-            if(gameContext)FEATURE(tickHelp(now));
-            if(gameContext){FEATURE(tickSpawners(now));FEATURE(tickArenaTrap(now));FEATURE(tickBosses(now));FEATURE(tickSpawnReg(now));FEATURE(tickTrapSteer(now));
-                if(config.groupEnemyAuthority)FEATURE(tickPuppets(now,true));
-                FEATURE(tickEnemyAnim(now));FEATURE(tickHandsWatch(now));
-#ifndef MOD_FAKE_NETWORK
-                FEATURE(tickLabTitans(now));
-#endif
-                FEATURE(tickAnimCopy(now,gameContext));FEATURE(tickWriteWatch(now));FEATURE(tickRoomExit(now));FEATURE(tickBossState(now,gameContext));FEATURE(tickGodmode(now,gameContext));FEATURE(tickMuleAt(now,gameContext));FEATURE(tickBtAreas(now,gameContext));FEATURE(tickBtProbe(gameContext));FEATURE(tickPromptLab(gameContext));}
-#ifndef COOP_RELEASE
-                FEATURE(tickUiProbe(gameContext));   // the native-UI lab (uiprobe.h) is not in the player build
-#endif
+            runTickRows(*this,TickScreens,now,gameContext);
 #ifndef COOP_RELEASE
             stage="feature module";stages.enter("feature module",mod::nowUs());
             if(gameContext&&featHost)FEATURE(featHost->tick(mod::nowMs()));
@@ -1121,10 +1168,7 @@ namespace mod_runtime {
                 if(autoContinue.done()&&!autoNoted){autoNoted=true;note(("AUTO in game after "+std::to_string((now-startedAt)/1000)+" s, "+std::to_string(autoContinue.calls())+" requests\n").c_str());}
             }
             });
-            stage="body";stages.enter("body",mod::nowUs());
-            if(body&&gameContext)FEATURE(tickBody());
-            stage="pad";stages.enter("pad",mod::nowUs());
-            FEATURE(tickUi());FEATURE(tickPad());FEATURE(notePose());
+            runTickRows(*this,TickLast,now,gameContext);
             repTickEnd(now);
             stage="idle";stages.enter("idle",mod::nowUs());
             if(gameContext){auto line=stages.report(mod::nowUs());if(!line.empty()){note(line.c_str());

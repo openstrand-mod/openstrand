@@ -2,8 +2,8 @@
 // The tick profiler: the game-thread tick's time and memory reads by stage, logged once a minute as one TICK line.
 //
 // A stage is a block of the tick (Clock::enter with the block's name: "provider", "map", "help") or one feature's call
-// inside a block (Runtime::runFeature, FEATURE in mod_runtime_tick.cpp): the call is a stage of its own, named by its
-// text up to "(" ("tickSpawners"), and the block's stage goes on after it. A block's own stage keeps only the time
+// inside a block (Runtime::runFeature; the tick's table in mod_runtime_tick.cpp names both): the call is a stage of its
+// own, named by its text up to "(" ("tickSpawners"), and the block's stage goes on after it. A block's own stage keeps only the time
 // between its features. Every value is per tick: the segments of a stage within one tick (a block resumed after each
 // of its features, "start" entered three times) add up to one sample, so "avg" is the average tick that ran the stage.
 //
