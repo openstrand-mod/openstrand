@@ -490,16 +490,10 @@ struct Runtime final {
     // old authority said it was suspicious or fighting (or the claim came by threat); a copy that wakes calm gets the calm
     // reset first. The member's engagement (native state, or suspicious while noticed and not yet fighting) is said with its
     // condition (enemyhit Say::engaged). Every EngageEveryMs, after the hits of the tick (tickEnemyAnim).
-    // said, saidAt: what its authority last said while it was a puppet here; wakes: the walker's wake count seen; threat,
-    // threatAt: the porter's threat score against it at the last tick (a rise beyond its decay is a hit by this porter).
-    struct Engage {mod::muleengage::Sight sight;mod::muleengage::Keeper keeper;AnimBind bind;
-        uint64_t actor=0,ai=0,manager=0,saidAt=0,threatAt=0;uint32_t records=0,wakes=0;int idx[3]={-1,-1,-1};   // idx: Combat, CombatID, Posture_Alert
-        bool wasAsleep=false;std::optional<mod::muleengage::State> said;mod::muleengage::State native=mod::muleengage::State::Calm,told=mod::muleengage::State::Calm;
-        double threat=0;uint64_t noticed=0,injected=0;};
-    static constexpr uint64_t EngageEveryMs=200;
-    std::map<uint64_t,Engage> engage;std::optional<mod::muleengage::Api> engageApi;bool engageTried=false,engageOn=true;uint64_t engageAt=0,engageNoteAt=0;
-    std::vector<mod::muleengage::Ask> labEngageQueue;
-    struct EngageCounters {uint64_t noticed=0,lost=0,injected=0,refused=0,wakeNoticed=0,wakeCalm=0,hits=0,skipped=0,lab=0;} engageStat;
+    // Its state (each member's sight, keeper and native state; the AI calls; the lab lines; the counters): Engage and
+    // EngageState in runtime_engage.h, held in eng (featurestate.h) and read by mod_runtime_registry.cpp alone.
+    struct Engage;struct EngageState;mod::FeatureState<EngageState> eng;
+    void queueLabEngage(const mod::muleengage::Ask&);   // a lab line, for the next tickEngage
     void tickEngage(uint64_t now);
     mod::muleengage::State engageRead(Engage&,uint64_t actor);   // the member's native state (fields, animation records by name)
     void runLabEngage(const mod::muleengage::Ask&,uint64_t now);
