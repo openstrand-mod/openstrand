@@ -377,23 +377,21 @@ struct Runtime final {
     struct AnimMine {AnimBind b;mod::enemyanim::Gather gather;uint32_t shots=0;std::array<float,4> shotAim{};bool shotAimed=false;};
     // A puppet's shots still to fire (pressed one frame, released the next) and the aim point to fire them at.
     struct AnimShots {uint32_t pending=0;bool held=false;std::array<float,4> aim{};bool aimed=false;uint64_t fired=0,refused=0;};
-    std::map<uint64_t,AnimShots> animShots;uint64_t animShotsSaid=0,animShotsFired=0,animShotsRefused=0;
+    // The enemy animation's and the final pose's state (the bindings, what was heard, the shots, the encoder and player,
+    // the pose wraps, the lab switches, the counters): EnemyAnimState in runtime_enemyanim.h, held in animState
+    // (featurestate.h) and read by mod_runtime_registry.cpp alone.
+    struct EnemyAnimState;mod::FeatureState<EnemyAnimState> animState;
+    void runEnemyAnimLab(const std::string& line);      // the lab's enemyanim write|pose|dump|camera lines
     // The weapon state W of a DSMuleWeaponComponent: (*(comp+0x68))[*(u8*)(comp+0xa0)] (its vt+0xa0, 0x2baded0).
     uint64_t weaponState(uint64_t comp);
     struct AnimHeard {mod::enemyanim::Sample s,prev;uint64_t from=0,at=0,prevAt=0;bool two=false,pulsed=false,shotsTaken=false;};
-    std::map<uint64_t,AnimMine> animMine;std::map<uint64_t,AnimBind> animPuppets;std::map<uint64_t,AnimHeard> animHeard;
-    bool animMsgTried=false;uint64_t animEventsSaid=0,animEventsReplayed=0,animBlocksSaid=0,animBlocksWritten=0,animTickAt=0,animNoteAt=0,animSent=0,animHeardN=0,animRefused=0,animOps=0,animPlaces=0,animMismatch=0,animStale=0;
-    bool animSettersOk=false,animSettersTried=false,animWrites=true,animCameraCopied=true;   // animCameraCopied: the authority's Distance_To_Camera too (`enemyanim camera off|on`)
-    bool animSkipDirty=false;   // animWrites: `enemyanim write off` (lab): puppets placed only, the control
+    const AnimHeard* animHeardOf(uint64_t key) const;   // the latest sample heard for a member (nullptr: none)
     // Lab (puppet_probe): every 200 ms an ENEMYPOSE line per awake copy and puppet: its key, role and every joint's
     // rotation (the model's current pose record, game_offsets.md "final pose destination"), to compare the games' logs.
-    bool animDumpAll=false;   // `enemyanim dump all|off` (lab): the dumps below for every copy, not the two nearest this porter
-    uint64_t animDumpAt=0;std::set<uint64_t> animDescribed;   // entities whose ENEMYBIND line was written
     void enemyDescribe(uint64_t key,uint64_t entity,const char* role);   // ENEMYBIND: joint names and component vtables
     uint64_t lookAtOf(uint64_t entity);   // the entity's LookAtComponent (vtable image+0x3ef96d8), 0 when none
     bool readJoints(uint64_t entity,std::vector<float>& quats);
     static constexpr uint64_t AnimStaleMs=500;
-    uint64_t animWorld=0,animTickedAt=0,animRevoked=0;   // the porter the bindings were made in; when the tick last saw them; bindings found stale
     uint64_t animAimBody(uint64_t actor);        // the actor's AI body's aim block owner (body+0x10), 0 for none
     bool animStillBound(const AnimBind& b);      // its parts read again: the actor's entity, manager, weapon and AI body are the bound ones
     bool animFrameBound(AnimBind& b,uint64_t now);   // each frame: enemyanim::quickBound, and animStillBound every FullCheckMs
@@ -402,18 +400,12 @@ struct Runtime final {
     // pose handlers write them over what its own network made, on the game's animation workers (poseBoard). Off
     // (`enemyanim pose off`, or an unpinned build): the animation records alone, as before.
     struct PoseShape {uint32_t layout=0;uint16_t joints=0;uint8_t hips=0;std::vector<uint8_t> importance;};
-    std::map<uint64_t,PoseShape> poseShapes;   // by skeleton (cleared with the world)
     const PoseShape* poseShape(uint64_t entity);
-    mod::enemypose::Encoder poseEnc;mod::enemypose::Player posePlay;std::map<uint64_t,uint32_t> poseHeardLayout;
-    std::map<uint64_t,mod::posehook::Attachment> poseAttached;   // member -> its puppet entity (and the actor and class that prove it) whose handlers are wrapped here
-    std::set<uint64_t> poseEncKeys;                               // members the encoder holds a pose of
-    std::vector<mod::posehook::Attachment> poseLeft;             // detaches that did not finish (a worker held the entity's lock): asked again each tick
     bool poseProven(const mod::posehook::Attachment&);           // the entity is still the one wrapped: its actor owns it and it reads as the same class
     uint64_t poseActorOf(uint64_t key);                          // the actor a member's puppet entity belongs to (0: unknown)
     void poseLetGo(const mod::posehook::Attachment&,uint64_t now);
     void poseRetry(uint64_t now);
     void poseForget(const std::map<uint64_t,uint64_t>& mines,const std::map<uint64_t,uint64_t>& puppets);   // the pose maps keep only current members
-    bool poseOn=true,poseTold=false;uint64_t poseSaid=0,poseEntriesSaid=0,poseHeardN=0,poseShownN=0,poseRefused=0,poseMismatch=0;std::string poseWhy;
     void poseDrop();                            // every wrap undone (each entity is proven to be the wrapped one first; one that is not is only forgotten)
     // Game thread (reload, shutdown): every wrap and vtable slot of the pose, hit, animation-message and knowledge hooks put back and the workers drained.
     // False and why when something is left (the module must then stay loaded).

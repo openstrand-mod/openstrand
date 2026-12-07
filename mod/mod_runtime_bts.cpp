@@ -190,9 +190,9 @@ namespace mod_runtime {
             const uint64_t actor=i->second.actor;uint8_t live=0;uint64_t vt=0;
             if(!sampler->read(actor+mod::game::GameActor::Live,&live,1)||!live||!sampler->read(actor,&vt,8)||vt!=sampler->base+mod::game::DSGazerGameActor::Vtable||mod::actorlayout::actorEntity(*sampler,actor)!=entity)continue;
             std::array<double,3> at{};double heading=0;
-            const auto h=animHeard.find(key);
-            if(h!=animHeard.end()&&now<=h->second.at+AnimStaleMs)animPlaceAt(h->second,now,at,heading);
-            else if(const auto m=trapMirror.where(key,now)){at=m->at;if(const auto old=animHeard.find(key);old!=animHeard.end())heading=old->second.s.heading;}   // no sample lately: where the STEER says
+            const auto* h=animHeardOf(key);
+            if(h&&now<=h->at+AnimStaleMs)animPlaceAt(*h,now,at,heading);
+            else if(const auto m=trapMirror.where(key,now)){at=m->at;if(h)heading=h->s.heading;}   // no sample lately: where the STEER says
             else continue;
             if(!std::isfinite(at[0])||!std::isfinite(at[1])||!std::isfinite(at[2])||std::fabs(at[0])>bp::PlaceMaxM||std::fabs(at[1])>bp::PlaceMaxM||std::fabs(at[2])>bp::PlaceMaxM)continue;
             mod::bossapi::Transform t{};for(int c=0;c<3;++c)t.position[c]=at[size_t(c)];
