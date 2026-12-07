@@ -193,6 +193,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include "bt_layout.h"
 namespace mod::spawners {
 using Vec3=std::array<double,3>;
 using Log=std::function<void(const std::string&)>;
@@ -223,14 +224,13 @@ constexpr uint64_t HiggsActorVtable=0x3e2b738,HiggsConfigType=0x4cac550,HiggsCon
 constexpr uint64_t HiggsInsert=0x2dcff20,HiggsInit=0x2fc2610,HiggsPhase=0x2fe3320,GameRealloc=0x19d5770;
 constexpr uint64_t MuleResourceType=0x4c0dc60,HiggsResourceType=0x4cac490,CliffResourceType=0x4cae690;
 constexpr uint64_t HiggsResourceCtor=0x2faa840,HiggsResourceDtor=0x2646eb0;
-constexpr uint64_t WarriorActorVtable=0x3db7078,HiggsUnitVtable=0x3e2b878,CliffUnitVtable=0x3e2a8b0;
+constexpr uint64_t WarriorActorVtable=game::DSMuleGameActor::Vtable,HiggsUnitVtable=0x3e2b878,CliffUnitVtable=0x3e2a8b0;
 constexpr const char* MissionStart="missionstart";      // start a Boss Battle replay mission where the porter is (lab)
 
 // Build 13300582 (RVAs).
-constexpr uint64_t CatcherManagerSlot=0x7bee060,ActorManagerSlot=0x7bbb8c0;
-constexpr uint64_t FightRequest=0x29fafb0,FightRunning=0x2a15050,InClearedSphere=0x2a158e0,CatcherCommand=0x2a928c0;
-constexpr uint64_t ActorById=0x22fa980,KindOf=0x19f4770,CatcherKind=0x4c00660;
-constexpr uint64_t Reinforce=0x2b2dce0,ActorRelease=0x22fbd10,GameFree=0x19d5870,MapErase=0x1982ef0;
+constexpr uint64_t CatcherManagerSlot=game::DSCatcherManager::Slot,ActorManagerSlot=game::GameActorManager::Slot;
+constexpr uint64_t KindOf=0x19f4770,CatcherKind=0x4c00660;
+constexpr uint64_t Reinforce=0x2b2dce0,ActorRelease=0x22fbd10,MapErase=0x1982ef0;
 constexpr uint64_t RegistrySlot=0x578c120,RegistryQuery=0x1a8fab0,PatrolPathType=0x4c1aa30;
 // The reinforcement lists: arrays of {i32 count, i32 capacity, data} (ids u32, identifier hashes u32, lifetimes f32,
 // in step) and two maps keyed by id ({entries, i32 count at +8, i32 capacity at +0xc}; entry: u32 hash, u32 id, ...).
@@ -238,25 +238,22 @@ constexpr uint64_t ReinforceIds=0x7bf0fe0,ReinforceHashes=0x7bf0ff0,ReinforceLif
 constexpr uint64_t CampEntry=12,RouteEntry=24;
 // The catcher manager C: territories (count +0x308, array +0x310), fight records (+0x88/+0x90, stride 0x110, active
 // while +0xf0 is 0), cleared spheres (+0xa8/+0xb0: x, y, radius, seconds left), the territory the last request picked (+0x328).
-constexpr uint64_t TerritoryCount=0x308,TerritoryArray=0x310,TerritoryUuid=0x8,TerritoryCentre=0x20,TerritoryRadius=0x80,TerritoryResource=0x70;
 // A territory's parameters: its own (T+0x88) or its resource's (+0x60); the range for catcher spawn points at +0x20.
-constexpr uint64_t TerritoryParam=0x88,ResourceParam=0x60,ParamRange=0x20,TerritoryCheck=0x2a15c00;
-constexpr uint64_t RecordCount=0x88,RecordArray=0x90,RecordSize=0x110,RecordInactive=0xf0,ClearedCount=0xa8,ClearedArray=0xb0,PickedTerritory=0x328;
+constexpr uint64_t ParamRange=0x20;
 // The actor manager M: units (+0x440/+0x448); a unit: first index +0x30, pool +0x40, actors +0x48, resource +0x80,
 // reinforcements made +0x250; its resource: default unit byte +0x30, OriginalUUID +0x40, catcher type +0x58,
 // ReinforceMaxCount +0x78 (negative: no limit). An actor: live byte +0x20, position +0x28 (3 f64).
-constexpr uint64_t Units=0x440,UnitArray=0x448,UnitFirst=0x30,UnitPool=0x40,UnitActors=0x48,UnitResource=0x80,UnitReinforced=0x250;
-constexpr uint64_t ResourceDefault=0x30,ResourceUuid=0x40,ResourceCatcherType=0x58,ResourceReinforceMax=0x78,ActorLive=0x20,ActorPosition=0x28;
-constexpr uint64_t MuleUnitVtable=0x3db71b8;
+constexpr uint64_t Units=game::GameActorManager::UnitCount,UnitArray=game::GameActorManager::Units,UnitFirst=game::GameActorUnit::FirstId,UnitPool=game::GameActorUnit::ActorCount,UnitActors=game::GameActorUnit::Actors,UnitResource=game::GameActorUnit::Resource,UnitReinforced=0x250;
+constexpr uint64_t ResourceDefault=0x30,ResourceUuid=game::BtUnitResource::Original,ResourceCatcherType=game::BtUnitResource::CatcherType,ResourceReinforceMax=0x78,ActorLive=game::GameActor::Live,ActorPosition=game::GameActor::Place;
 // A patrol path: nodes +0x80 (count) / +0x88 (array of node pointers); a node's position +0x20.
 constexpr uint64_t PathNodes=0x80,PathNodeArray=0x88,NodePosition=0x20;
 constexpr uint8_t AnyType=8;
-constexpr uint32_t NoActor=0x1fffff,MaxMules=8,MaxWarriors=8192,MaxUnits=256,MaxPool=8192,MaxTerritories=512;
+constexpr uint32_t NoActor=game::GameActor::NoActor,MaxMules=8,MaxWarriors=8192,MaxUnits=256,MaxPool=8192,MaxTerritories=512;
 constexpr double MaxCoordinate=100000,RingMetres=2.5;
 constexpr float ExpireSeconds=0.05f,TimerLow=5.f,TimerHigh=10.f;
 constexpr uint32_t NoSphere=100;           // catcherat_end 100 + command: the cleared spheres the end adds are taken out
 constexpr uint32_t EndOne=2;               // catcherat_end 2 / 102 ID: the end message to that one fight (0x2a6cf20 with its id)
-constexpr uint64_t EndFight=0x2a6cf20;constexpr uint32_t EndReason=0x3dc0213f;   // 0x2a6cf20(C, id, &reason, 0, 0): id 0 the newest, -1 all
+constexpr uint32_t EndReason=0x3dc0213f;   // 0x2a6cf20(C, id, &reason, 0, 0): id 0 the newest, -1 all
 constexpr uint32_t EndRelease=7;           // catcherat_end 7 / 107: the fight's catcher actor released (0x22fbd10), its record ended by the game
 constexpr uint32_t CatcherUnitKind=7;      // an actor id is (unit kind << 13) | index; the catcher unit's kind (its vt[+0x38] 0x19be0d0)
 constexpr uint64_t KeepClearMs=60000;      // how long after such an end new cleared spheres are taken out
@@ -312,7 +309,6 @@ struct Territory { uint64_t address=0,resource=0,parameter=0; std::array<uint8_t
 std::vector<Territory> readTerritories(const discovery::Sampler&,uint64_t base,const std::vector<Unit>&);
 // ids: the catcher identifier (+0x20, the catcher's actor id) of each active record.
 struct Fight { uint64_t manager=0,picked=0; uint32_t records=0,active=0; std::vector<std::array<float,4>> cleared; std::vector<uint32_t> ids; };
-constexpr uint64_t RecordCatcher=0x20;
 Fight readFight(const discovery::Sampler&,uint64_t base);
 // Legacy diagnostic array-index shortcut. IDs encode kind, NOT manager-array index.
 // Never use this for human/warrior operations; use native lookup and exact pool membership.
@@ -340,7 +336,7 @@ struct CatcherApi {
 };
 struct CatcherResult {
     std::string refused;              // empty when a fight started
-    uint32_t id=NoActor;
+    uint32_t id=game::GameActor::NoActor;
     uint64_t territory=0,picked=0;    // the territory chosen here / the one the game's request picked (C+0x328)
     bool moved=false,restored=false;
     Vec3 original{};                  // the moved territory's own centre
@@ -424,13 +420,13 @@ constexpr uint32_t SpawnPointKey=0x2e8bd95a;
 // The catcher manager's loaded / removed objects handlers (its vtable 0x3daf2e8 / 0x3daf2f0), an object collection
 // (vtable 0x3b880f8: +0x18 count, +0x1c capacity, +0x20 data; 0x1c17b40 add (adds a reference), 0x1907da0 index,
 // 0x19064f0 destroy), the engine's release (0x19f5e50: a reference count in the low 22 bits of +0x18).
-constexpr uint64_t ListTerritories=0x2a1cc50,UnlistTerritories=0x2a270c0,CollectionVtable=0x3b880f8,CollectionAdd=0x1c17b40,CollectionIndex=0x1907da0,CollectionDestroy=0x19064f0,ObjectRelease=0x19f5e50;
+constexpr uint64_t CollectionVtable=0x3b880f8,CollectionAdd=0x1c17b40,CollectionIndex=0x1907da0,CollectionDestroy=0x19064f0,ObjectRelease=0x19f5e50;
 constexpr uint64_t RefCount=0x18;constexpr uint32_t RefMask=0x3fffff;
 // A territory's scene record (T+0x1e0, not reflected: after TarCubemapZoneList, before ActiveNavAreaUUID): the game's pick
 // tests each listed territory with 0x29fb820(T, at), which returns true at once when it is set and otherwise reads the
 // null record's +0x20/+0x28/+0x30 and +0x22c (live sf1: access violation at 0x29fb885 reading 0x30, a kept territory
 // listed again after its BT area had gone). A record keeps an area's position at +0x20 and radius at +0x22c.
-constexpr uint64_t TerritoryScene=0x1e0,SceneRecordPosition=0x20,SceneRecordRadius=0x22c,StandInSize=0x400;
+constexpr uint64_t SceneRecordPosition=0x20,SceneRecordRadius=0x22c,StandInSize=0x400;
 constexpr size_t MaxKept=8;   // titan, whale, octopus, quad and the ghost's copy kept at once (live pm1: the ghost was the fifth)
 // A reference the boss's parameter had in its arena: the slot (T+0x88 or R+0x60 naming P, or one of P's own references:
 // strand-object +0x28, hunter +0x30, the five difficulty parameters +0x38..+0x58) and the object it named. arenakeep
@@ -454,7 +450,7 @@ struct Kept { uint64_t territory=0,resource=0,vtable=0,resourceVtable=0,scene=0;
 // its radius (+ TitanPathMargin) of its own centre and no other far fight moved it; catcherfar_drop (and a refusal after
 // the move) puts each node back, only while the slot still names that path, its node pointers are the same and each
 // node is where the move put it.
-constexpr uint64_t TitanPathSlot=0x7befe48,TitanPathWeak=0x90,TitanPathClass=0x3db4d88,TitanPathNodes=0x70,TitanPathNodeArray=0x78,TitanNodePlace=0x20;
+constexpr uint64_t TitanPathWeak=0x90,TitanPathNodes=0x70,TitanPathNodeArray=0x78,TitanNodePlace=0x20;
 constexpr uint32_t MaxTitanPathNodes=256;constexpr double TitanPathMargin=50;
 // How the titan uses the path (game_offsets.md, "How a titan picks where to go"): its move action (update 0x2a4ad40)
 // steers to the point up to 30 m along the path from its own nearest path point towards the porter's nearest path
@@ -547,7 +543,6 @@ bool farWorld(const discovery::Sampler&,uint64_t base,FarState&,bool loaded,uint
 // Lab only: live sk3 (2026-11-24) the ghost's fight ran on the copy and the game crashed about 30 s later on a job
 // thread sampling an empty curve (0x32d5440 via 0x32d50e0); the spawn registry refuses the ghost.
 constexpr size_t CopyBytes=0x200,CopyAlloc=0x400;constexpr uint32_t CopyRefs=0x100000;constexpr uint8_t GhostType=4;
-constexpr uint64_t TerritoryParameter=0x88,ResourceTypeByte=0x58,ResourceParameter=0x60;
 // The ghost unit's resource: exactly one catcher unit whose resource's type byte is 4, with its body data loaded; why not.
 uint64_t ghostResource(const discovery::Sampler&,uint64_t base,std::string& why,uint32_t* live=nullptr);
 bool ghostKeep(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,const Log&);
@@ -639,7 +634,7 @@ bool catcherFarDrop(const discovery::Sampler&,uint64_t base,const Command&,const
 // The game reads a fact as 0x1afcc10(*(image+0x5794720), image+0x48887b0 (the current context's UUID, 0x1b0a700), fact) and
 // sets it as 0x1afd260(the same two, fact, u8 value) (FactDatabase_sExportedGet/SetBooleanFact 0x1b09ba0 / 0x1b0a380).
 constexpr uint64_t MissionSceneVtable=0x3ebe9e8,BooleanFactVtable=0x3bbaf58,MissionScene=0x20,ActivationFact=0x30,UnloadingFact=0x38;
-constexpr uint64_t FactDatabaseSlot=0x5794720,FactContext=0x48887b0,FactGet=0x1afcc10,FactSet=0x1afd260;
+constexpr uint64_t FactContext=0x48887b0,FactGet=0x1afcc10,FactSet=0x1afd260;
 struct FactApi { std::function<bool(uint64_t)> get; std::function<void(uint64_t,bool)> set; };
 // False when refused (not a mission scene resource, or its activation fact is not a BooleanFact).
 bool sceneFact(const discovery::Sampler&,uint64_t base,const Command&,const FactApi&,const Log&);
@@ -651,7 +646,7 @@ bool sceneFact(const discovery::Sampler&,uint64_t base,const Command&,const Fact
 // rec+0x2a is 4); then allowed when res+0x46 < 2 or res+0x44 == 4, else with flag when bit (res+0x48) is bit 0, without flag when bit 7 of res+0x74
 // (rec+0x38 bit 62 without res), bit (res+0x48) < 2, or bit 12 of res+0x74 (rec+0x38 bit 61); then rec+0x8's version
 // *(*(rec+0x8)+0x10)+0x2c must be 1; then 0x33a1890(S, id) (running S+0x81500 or queued S+0x814f0) must say no.
-constexpr uint64_t MissionSystemSlot=0x7c0aff8,MissionLookup=0x333b210,MissionCanStart=0x33b0bc0,MissionBusy=0x33a1890,MissionRecords=0xa8;
+constexpr uint64_t MissionLookup=0x333b210,MissionCanStart=0x33b0bc0,MissionBusy=0x33a1890;
 struct MissionApi { std::function<uint64_t(uint32_t)> lookup; std::function<bool(uint32_t,bool)> canStart; std::function<bool(uint32_t)> busy;
     std::function<bool(uint32_t)> replayId;      // 0x33cb020: one of the 17 replay ids
     std::function<void(uint64_t)> reset;         // 0x3348020(rec)
@@ -707,14 +702,14 @@ uint64_t reflectedType(const discovery::Sampler&,uint64_t base,uint64_t object);
 struct WarriorOwned;
 // owned: warriorat's ledger, to mark its actors (may be null).
 void humanInventory(const discovery::Sampler&,uint64_t base,const MuleApi&,const MissionApi&,const Log&,const std::vector<WarriorOwned>* owned=nullptr);
-struct WarriorOwned { uint32_t id=NoActor;uint64_t actor=0,unit=0,resource=0;std::array<uint8_t,16> uuid{};uint64_t locator=0;std::array<uint8_t,16> locatorKey{};bool privateUnit=false;uint32_t serial=0; };
+struct WarriorOwned { uint32_t id=game::GameActor::NoActor;uint64_t actor=0,unit=0,resource=0;std::array<uint8_t,16> uuid{};uint64_t locator=0;std::array<uint8_t,16> locatorKey{};bool privateUnit=false;uint32_t serial=0; };
 // Build 13300582, read in the pinned executable (game_offsets.md "Warriors in the open world").
 // The MULE unit resource owns a reference on +0x60 config, +0x68 unit config, +0x70 low-LOD data and +0x80 variation
 // (its destructor 0x2a9a920 releases each with 0x19f5e50). The MULE actor's setup 0x2aae2d0 stores the unit at +0x10,
 // &resource+0x38 at +0xb0, the config at +0xb8, the unit config at +0xc0 (both read at once, never tested for null), the
 // variation at +0xc8 (may be null) and a pending spawn record at +0xe58.
 constexpr uint64_t MuleConfig=0x60,MuleUnitConfig=0x68,MuleLowLod=0x70,MuleVariation=0x80,BodyStream=0x38,BodyEntityResource=0x38,BodySecondResource=0x40;
-constexpr uint64_t ActorUnit=0x10,ActorLod=0x24,ActorBody=0x68,ActorStream=0xb0,ActorConfig=0xb8,ActorUnitConfig=0xc0,ActorVariation=0xc8,ActorPending=0xe58,ActorFlags=0xea4,ActorNoLod=0x1086;
+constexpr uint64_t ActorUnit=game::GameActor::Unit,ActorLod=game::GameActor::Lod,ActorBody=game::GameActor::EntityWeak,ActorStream=0xb0,ActorConfig=0xb8,ActorUnitConfig=0xc0,ActorVariation=0xc8,ActorPending=0xe58,ActorFlags=0xea4,ActorNoLod=0x1086;
 // The actor manager's loaded / removed objects handlers (a collection holding unit resources), the LOD finish every
 // unit update uses (actor vt[+0x100], then LOD 2 when it returned true) and the MULE actor's vt[+0x100].
 constexpr uint64_t ListUnits=0x22facd0,UnlistUnits=0x22fb000,LodFinish=0x22f6e90,MuleBodyCreate=0x2ab4db0;

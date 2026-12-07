@@ -1,4 +1,5 @@
 #include "arenaplan.h"
+#include "gamelayout.h"
 #include <array>
 #include <iostream>
 #include <map>
@@ -11,7 +12,7 @@ struct World {
     unsigned calls=0;std::string logged;std::function<void(uint64_t)> hook;
     template<class T> void put(uint64_t at,const T& v){auto p=reinterpret_cast<const uint8_t*>(&v);for(size_t i=0;i<sizeof v;++i)memory[at+i]=p[i];}
     World(Boss boss=Boss::Titan,uint64_t klass=MainClass){
-        put(B+MissionSlot,S);put(R,M);put(M,B+klass);put(M+8,std::array<uint8_t,16>{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16});
+        put(B+mod::game::DSMissionSystem::Slot,S);put(R,M);put(M,B+klass);put(M+8,std::array<uint8_t,16>{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16});
         put(M+0x38,uint64_t(boss==Boss::Titan?20610:25640));put(M+0x88,uint16_t(400));put(M+(klass==FreeClass?0xb8:0x128),C);
         put(C,B+SceneClass);put(C+0x20,std::array<uint8_t,16>{16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1});
         put(C+0x30,F);put(C+0x38,uint64_t(0));put(F,B+FactClass);put(F+8,std::array<uint8_t,16>{0xaa});
@@ -20,7 +21,7 @@ struct World {
     bool read(uint64_t a,void* p,size_t n){if(hook)hook(a);for(size_t i=0;i<n;++i){auto it=memory.find(a+i);if(it==memory.end())return false;static_cast<uint8_t*>(p)[i]=it->second;}return true;}
     bool run(Boss boss=Boss::Titan,Gate gate={true,true,true}){
         mod::discovery::Sampler s{[this](uint64_t a,void* p,size_t n){return read(a,p,n);},B};
-        LookupFn lookup=[&](uint64_t records,uint64_t id,uint8_t kinds){++calls;CHECK(records==S+Records);CHECK(id==(boss==Boss::Titan?20610u:25640u));CHECK(kinds==0xff);return R;};
+        LookupFn lookup=[&](uint64_t records,uint64_t id,uint8_t kinds){++calls;CHECK(records==S+mod::game::DSMissionSystem::Records);CHECK(id==(boss==Boss::Titan?20610u:25640u));CHECK(kinds==0xff);return R;};
         return inspect(s,boss,gate,lookup,[this](const std::string& row){logged+=row;});
     }
 };
@@ -42,9 +43,9 @@ int main(){try{
     {World w;w.put(World::C,uint64_t(World::B+0x123456));CHECK(!w.run());}
     {World w;w.put(World::F,uint64_t(World::B+0x123456));CHECK(!w.run());}
     {World w;w.put(World::M+0x128,uint64_t(0));CHECK(w.run());CHECK(w.logged.find("mission scene absent, scene UUID unknown")!=std::string::npos);}
-    {World w;unsigned reads=0;w.hook=[&](uint64_t at){if(at==World::B+MissionSlot&&++reads>2)w.put(at,uint64_t(World::S+8));};CHECK(!w.run());CHECK(w.logged.find("roots changed")!=std::string::npos);}
+    {World w;unsigned reads=0;w.hook=[&](uint64_t at){if(at==World::B+mod::game::DSMissionSystem::Slot&&++reads>2)w.put(at,uint64_t(World::S+8));};CHECK(!w.run());CHECK(w.logged.find("roots changed")!=std::string::npos);}
     // Every required byte unreadable in turn must refuse (null pointers remain separately represented as absent).
-    for(auto at:{World::B+MissionSlot,World::B+Lookup,World::R,World::M,World::M+8,World::M+0x38,World::M+0x88,World::M+0x128,
+    for(auto at:{World::B+mod::game::DSMissionSystem::Slot,World::B+Lookup,World::R,World::M,World::M+8,World::M+0x38,World::M+0x88,World::M+0x128,
                  World::C,World::C+0x20,World::C+0x30,World::C+0x38,World::F,World::F+8}){
         World w;w.memory.erase(at);CHECK(!w.run());
     }

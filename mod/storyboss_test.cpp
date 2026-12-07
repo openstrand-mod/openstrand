@@ -6,6 +6,7 @@
 // under packet loss, safe refusal of unknown boss types (not while a fight is still starting), kind isolation, bystander refusal, and replay isolation.
 // Every protection has a mutant (MUTANT_STORYBOSS_*; mod/Makefile) that this test must fail.
 #include "storyboss.h"
+#include "bt_layout.h"
 #include "../world/relay.h"
 #include "ui.h"
 #include "config.h"
@@ -43,7 +44,7 @@ struct HumanWorld {
     explicit HumanWorld(uint8_t k):kind(k),flags(ui::bit(15)|ui::bit(k==bc::StoryBossHiggs?34:51)){
         settings.higgs=k==bc::StoryBossHiggs;settings.cliff=k==bc::StoryBossCliff;
         settings.higgsUnitRva=HiggsUnit;settings.cliffUnitRva=CliffUnit;
-        put(Base+storyboss::human::ActorManager,Manager);put(Manager+0x440,int32_t(1));put(Manager+0x448,Units);
+        put(Base+game::GameActorManager::Slot,Manager);put(Manager+game::GameActorManager::UnitCount,int32_t(1));put(Manager+game::GameActorManager::Units,Units);
         put(Units,Unit);put(Unit,Base+(k==bc::StoryBossHiggs?HiggsUnit:CliffUnit));
         put(Unit+0x40,uint32_t(1));put(Unit+0x48,Actors);put(Actors,Actor);
         put(Actor+0x20,uint8_t(1));put(Actor+0x24,uint32_t(2));put(Actor+0x68,Entity+0x20);
@@ -530,7 +531,7 @@ static void humanNativeReaders(){
      uint64_t large=HumanWorld::Manager+0x10000;w.put(HumanWorld::Unit+0x48,large);w.put(large,HumanWorld::Actor);
      for(uint64_t j=1;j<1025;++j)w.put(large+j*8,uint64_t(0));
      CHECK(!w.local().understood&&w.local().parts.empty());}
-    {HumanWorld w(bc::StoryBossHiggs);w.put(HumanWorld::Manager+0x440,int32_t(257));
+    {HumanWorld w(bc::StoryBossHiggs);w.put(HumanWorld::Manager+game::GameActorManager::UnitCount,int32_t(257));
      uint64_t other=HumanWorld::Manager+0x9000;w.put(other,HumanWorld::Base+0x106000);
      for(uint64_t j=1;j<257;++j)w.put(HumanWorld::Units+j*8,other);
      CHECK(!w.local().understood);}
@@ -607,7 +608,7 @@ struct TitanWorld {
         put(Entity+0xc8,10.0);put(Entity+0xd0,20.0);put(Entity+0xd8,3.0);
         // A titan component of another class with the same owner and a state-like block first in the list.
         put(Decoy,Base+0x3dae7a0);put(Decoy+0x48,Entity);put(Decoy+0x880,DecoyState);put(DecoyState+0x50,10.f);put(DecoyState+0x54,100.f);
-        put(Comp,Base+storyboss::titan::DamageComponent);put(Comp+0x48,Entity);put(Comp+0x880,State);
+        put(Comp,Base+game::DSCatcherTitanDamageComponent::Vtable);put(Comp+0x48,Entity);put(Comp+0x880,State);
         put(State+0x50,600.f);put(State+0x54,1000.f);
     }
     storyboss::Local local(){return storyboss::readLocal(sampler,Base,{10,3,10},0,true,false,true,ui::bit(15),true,true);}

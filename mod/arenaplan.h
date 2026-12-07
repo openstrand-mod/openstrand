@@ -7,7 +7,7 @@
 #include <string>
 namespace mod::arenaplan {
 enum class Boss:uint8_t {Titan,Whale};
-constexpr uint64_t MissionSlot=0x7c0aff8,Lookup=0x333b210,Records=0xa8;
+constexpr uint64_t Lookup=0x333b210;
 constexpr uint64_t MainClass=0x3ec7ad0,SubClass=0x3ec7f28,FreeClass=0x3ebf308;
 constexpr uint64_t SceneClass=0x3ebe9e8,FactClass=0x3bbaf58;
 struct Gate {bool lab=false,thread=false,loaded=false;};
@@ -25,4 +25,8 @@ struct Plan {uint64_t id=0,record=0,resource=0,klass=0,sceneOffset=0,scene=0,act
 std::optional<Plan> read(const discovery::Sampler&,Boss,const Gate&,const LookupFn&,std::string& why);
 std::string hexUuid(const Uuid&);
 LookupFn native(uint64_t base); // inspect checks the prologue before invoking this callback
+}
+#include "gamelayout.h"
+namespace mod::arenaplan {
+constexpr uint64_t MissionSlot=game::DSMissionSystem::Slot,Records=game::DSMissionSystem::Records;   // public: arenaload_test
 }

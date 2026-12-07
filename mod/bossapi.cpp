@@ -279,11 +279,11 @@ std::vector<Vec3> titanRoute(const std::vector<Vec3>& pts,bool loop){
 }
 uint64_t componentOf(const discovery::Sampler& s,uint64_t entity,uint64_t type,std::string& why){
     int32_t n=0;uint64_t array=0;
-    if(!rd(s,entity+0x90,n)||n<0||n>512||!rd(s,entity+0x98,array)||(n&&!array)){why="the entity's components are unreadable";return 0;}
+    if(!rd(s,entity+game::Entity::ComponentCount,n)||n<0||n>512||!rd(s,entity+game::Entity::Components,array)||(n&&!array)){why="the entity's components are unreadable";return 0;}
     uint64_t found=0;size_t count=0;
     for(int32_t i=0;i<n;++i){uint64_t c=0;if(!rd(s,array+8*uint64_t(i),c)||!c)continue;
         if(spawners::reflectedType(s,s.base,c)!=type)continue;
-        uint64_t back=0;if(!rd(s,c+0x48,back)||back!=entity)continue;++count;found=c;}
+        uint64_t back=0;if(!rd(s,c+game::EntityComponent::Owner,back)||back!=entity)continue;++count;found=c;}
     if(count!=1){why=std::to_string(count)+" component(s) of type "+hex(type)+" on the entity";return 0;}
     return found;
 }
@@ -355,12 +355,12 @@ std::string Director::census()const{
 
 WhaleController whaleController(const discovery::Sampler& s,uint64_t entity,uint64_t own){
     WhaleController w;w.own=own;int32_t n=0;uint64_t array=0;
-    if(!rd(s,entity+0x90,n)||n<0||n>512||!rd(s,entity+0x98,array)||(n&&!array)){w.why="the whale entity's components are unreadable";return w;}
+    if(!rd(s,entity+game::Entity::ComponentCount,n)||n<0||n>512||!rd(s,entity+game::Entity::Components,array)||(n&&!array)){w.why="the whale entity's components are unreadable";return w;}
     size_t found=0;
     for(int32_t i=0;i<n;++i){uint64_t c=0;
         if(!rd(s,array+8*uint64_t(i),c)||!c)continue;
         if(spawners::reflectedType(s,s.base,c)!=ControllerType)continue;
-        uint64_t back=0;if(!rd(s,c+0x48,back)||back!=entity)continue;   // the component's entity
+        uint64_t back=0;if(!rd(s,c+game::EntityComponent::Owner,back)||back!=entity)continue;   // the component's entity
         ++found;w.component=c;}
 #ifndef MUTANT_BOSSAPI_CONTROLLER_ONE
     if(found!=1){w.component=0;w.why=std::to_string(found)+" DSStrandObjectControllerComponent(s) on the whale entity";return w;}
@@ -391,13 +391,13 @@ std::string whaleFix(const discovery::Sampler& s,uint64_t entity,uint64_t own,co
 
 uint64_t whaleComponent(const discovery::Sampler& s,uint64_t entity,std::string& why){
     int32_t n=0;uint64_t array=0;
-    if(!rd(s,entity+0x90,n)||n<0||n>512||!rd(s,entity+0x98,array)||(n&&!array)){why="the whale entity's components are unreadable";return 0;}
+    if(!rd(s,entity+game::Entity::ComponentCount,n)||n<0||n>512||!rd(s,entity+game::Entity::Components,array)||(n&&!array)){why="the whale entity's components are unreadable";return 0;}
     uint64_t found=0;size_t count=0;
     for(int32_t i=0;i<n;++i){uint64_t c=0;if(!rd(s,array+8*uint64_t(i),c)||!c)continue;
 #ifndef MUTANT_BOSSAPI_ANCHOR_TYPE
         if(spawners::reflectedType(s,s.base,c)!=WhaleType)continue;
 #endif
-        uint64_t back=0;if(!rd(s,c+0x48,back)||back!=entity)continue;++count;found=c;}
+        uint64_t back=0;if(!rd(s,c+game::EntityComponent::Owner,back)||back!=entity)continue;++count;found=c;}
     if(count!=1){why=std::to_string(count)+" DSCatcherWhaleComponent(s) on the entity";return 0;}
     return found;
 }
@@ -418,7 +418,7 @@ std::string whaleAnchor(const discovery::Sampler& s,uint64_t entity,const Vec3& 
     if(auto why=anchorPins(s);!why.empty())return why;
     std::string why;const auto w=whaleComponent(s,entity,why);if(!w)return why;
     for(double v:at)if(!std::isfinite(v)||std::fabs(v)>100000)return "the point is out of range";
-    Transform t{};if(!s.readStrict(entity+EntityPosition,t.position,24)||!s.readStrict(entity+EntityBasis,t.basis,36))return "the entity's transform is unreadable";
+    Transform t{};if(!s.readStrict(entity+game::Entity::Position,t.position,24)||!s.readStrict(entity+game::Entity::Rotation,t.basis,36))return "the entity's transform is unreadable";
     for(size_t i=0;i<3;++i)t.position[i]=at[i];
     NotifyMessage m;m.vtable=s.base+NotifyVtable;m.hash=OverridePosition;m.payload=on?1:0;m.transform=on?reinterpret_cast<uint64_t>(&t):0;
     send(entity,&m);
@@ -435,10 +435,10 @@ std::string placeAt(const discovery::Sampler& s,uint64_t entity,const Vec3& at,c
     uint8_t got[sizeof head]{};if(!s.readStrict(s.base+SetTransform,got,sizeof got)||std::memcmp(got,head,sizeof got))return "the entity transform setter 0x22dff80 differs from build 13300582";
 #endif
     for(double v:at)if(!std::isfinite(v)||std::fabs(v)>100000)return "the point is out of range";
-    Transform t{};if(!s.readStrict(entity+EntityPosition,t.position,24)||!s.readStrict(entity+EntityBasis,t.basis,36))return "the entity's transform is unreadable";
+    Transform t{};if(!s.readStrict(entity+game::Entity::Position,t.position,24)||!s.readStrict(entity+game::Entity::Rotation,t.basis,36))return "the entity's transform is unreadable";
     for(size_t i=0;i<3;++i)t.position[i]=at[i];
     set(entity,&t);
-    double back[2]{};if(!s.readStrict(entity+EntityPosition,back,16)||std::fabs(back[0]-at[0])>0.01||std::fabs(back[1]-at[1])>0.01)return "the entity does not read the point back";
+    double back[2]{};if(!s.readStrict(entity+game::Entity::Position,back,16)||std::fabs(back[0]-at[0])>0.01||std::fabs(back[1]-at[1])>0.01)return "the entity does not read the point back";
     return {};
 }
 std::optional<Command> parse(const std::string& line,const std::string& stamp){
@@ -477,12 +477,12 @@ uint64_t catcherActor(const discovery::Sampler& s,uint32_t id,uint8_t type){
     for(int32_t i=0;i<un;++i){uint64_t u=0,vt=0,R=0,actors=0;uint8_t t=0xff;uint32_t pool=0;
         if(!rdv(s,units+8*uint64_t(i),u)||!rdv(s,u,vt)||vt!=s.base+mb::CatcherUnitClass||!rdv(s,u+mb::UnitResource,R)||!rdv(s,R+mb::ResourceType,t)||t!=type)continue;
         if(!rdv(s,u+mb::UnitPool,pool)||pool>64||!rdv(s,u+mb::UnitActors,actors)||!actors)continue;
-        for(uint32_t k=0;k<pool;++k){uint64_t a=0;uint32_t aid=0;if(rdv(s,actors+8*uint64_t(k),a)&&a&&rdv(s,a+0x8,aid)&&(aid&mb::NoActor)==(id&mb::NoActor))return a;}}
+        for(uint32_t k=0;k<pool;++k){uint64_t a=0;uint32_t aid=0;if(rdv(s,actors+8*uint64_t(k),a)&&a&&rdv(s,a+game::GameActor::Id,aid)&&(aid&mb::NoActor)==(id&mb::NoActor))return a;}}
     return 0;
 }
 QuadFrame readQuadFrame(const discovery::Sampler& s,uint64_t entity,uint32_t id,const Vec3& porter,uint64_t clamp){
     namespace mb=multiboss;QuadFrame f;f.clamp=clamp;for(int i=0;i<3;++i)f.porter[i]=porter[size_t(i)];
-    if(entity&&s.readStrict(entity+EntityPosition,f.pos,24))f.entity=true;
+    if(entity&&s.readStrict(entity+game::Entity::Position,f.pos,24))f.entity=true;
     if(entity){int32_t n=0;uint64_t comps=0;
         if(rdv(s,entity+mb::EntityComponents,n)&&n>0&&n<=int32_t(mb::MaxComponents)&&rdv(s,entity+mb::EntityComponentArray,comps)&&comps)
             for(int32_t i=0;i<n;++i){uint64_t c=0;if(!rdv(s,comps+8*uint64_t(i),c)||!c)continue;
@@ -498,8 +498,8 @@ QuadFrame readQuadFrame(const discovery::Sampler& s,uint64_t entity,uint32_t id,
         for(int32_t i=0;i<un&&!f.actor;++i){uint64_t u=0,vt=0,R=0,actors=0;uint8_t type=0xff;uint32_t pool=0;
             if(!rdv(s,units+8*uint64_t(i),u)||!rdv(s,u,vt)||vt!=s.base+mb::CatcherUnitClass||!rdv(s,u+mb::UnitResource,R)||!rdv(s,R+mb::ResourceType,type)||type!=mb::Quad)continue;
             if(!rdv(s,u+mb::UnitPool,pool)||pool>64||!rdv(s,u+mb::UnitActors,actors)||!actors)continue;
-            for(uint32_t k=0;k<pool;++k){uint64_t a=0;uint32_t aid=0;if(!rdv(s,actors+8*uint64_t(k),a)||!a||!rdv(s,a+0x8,aid)||(aid&mb::NoActor)!=(id&mb::NoActor))continue;
-                if(s.readStrict(a+ActorPositionField,f.actorPos,24))f.actor=true;break;}}
+            for(uint32_t k=0;k<pool;++k){uint64_t a=0;uint32_t aid=0;if(!rdv(s,actors+8*uint64_t(k),a)||!a||!rdv(s,a+game::GameActor::Id,aid)||(aid&mb::NoActor)!=(id&mb::NoActor))continue;
+                if(s.readStrict(a+game::GameActor::Place,f.actorPos,24))f.actor=true;break;}}
     return f;
 }
 std::vector<std::string> QuadTrace::step(const QuadFrame& f,uint64_t now){
@@ -542,16 +542,16 @@ GhostFrame readGhostFrame(const discovery::Sampler& s,uint32_t id){
     if(f.records>0&&f.records<=int32_t(mb::MaxRecords)&&rdv(s,C+mb::RecordArray,array)&&array)
         for(int32_t i=0;i<f.records;++i){const uint64_t r=array+uint64_t(i)*mb::RecordSize;uint32_t rid=0;
             if(!rdv(s,r+mb::RecordId,rid)||(rid&mb::NoActor)!=(id&mb::NoActor))continue;
-            uint64_t weak=0;f.record=true;rdv(s,r+mb::RecordEntity,weak);f.entity=weak?weak-0x20:0;rdv(s,r+mb::RecordTerritory,f.territory);
+            uint64_t weak=0;f.record=true;rdv(s,r+mb::RecordEntity,weak);f.entity=weak?weak-game::WeakPtrRTTITarget::Bias:0;rdv(s,r+mb::RecordTerritory,f.territory);
             rdv(s,r+mb::RecordEnded,f.ended);rdv(s,r+mb::RecordSlot,f.slot);rdv(s,r+mb::RecordPercent,f.percent);
-            if(f.territory)rdv(s,f.territory+TerritoryScene,f.scene);
+            if(f.territory)rdv(s,f.territory+game::DSCatcherTerritoryLocator::Scene,f.scene);
             break;}
     if(f.entity){int32_t n=0;uint64_t comps=0;
         if(rdv(s,f.entity+mb::EntityComponents,n)&&n>0&&n<=int32_t(mb::MaxComponents)&&rdv(s,f.entity+mb::EntityComponentArray,comps)&&comps)
             for(int32_t i=0;i<n;++i){uint64_t c=0,vt=0,owner=0;
-                if(!rdv(s,comps+8*uint64_t(i),c)||!rdv(s,c,vt)||vt!=s.base+ComponentBase||!rdv(s,c+mb::ComponentEntity,owner)||owner!=f.entity)continue;
-                f.component=true;rdv(s,c+ComponentFight,f.componentFight);rdv(s,c+ComponentId,f.componentId);rdv(s,c+ComponentTimerDone,f.timerDone);
-                rdv(s,c+ComponentEndSent,f.endSent);rdv(s,c+ComponentTimer,f.timer);break;}}
+                if(!rdv(s,comps+8*uint64_t(i),c)||!rdv(s,c,vt)||vt!=s.base+game::DSCatcherBaseComponent::Vtable||!rdv(s,c+mb::ComponentEntity,owner)||owner!=f.entity)continue;
+                f.component=true;rdv(s,c+game::DSCatcherBaseComponent::Fight,f.componentFight);rdv(s,c+game::DSCatcherBaseComponent::Id,f.componentId);rdv(s,c+game::DSCatcherBaseComponent::TimerDone,f.timerDone);
+                rdv(s,c+game::DSCatcherBaseComponent::EndSent,f.endSent);rdv(s,c+game::DSCatcherBaseComponent::Annihilation,f.timer);break;}}
     // The ghost unit (the one catcher unit whose resource's type byte is 4): its first actor and that actor's entity slot.
     uint64_t M=0,units=0;int32_t un=0;
     if(rdv(s,s.base+mb::ActorSlot,M)&&M&&rdv(s,M+mb::Units,un)&&un>0&&un<=int32_t(mb::MaxUnits)&&rdv(s,M+mb::UnitArray,units)&&units)
@@ -626,7 +626,7 @@ size_t removeSpheresAt(const discovery::Sampler& s,const std::vector<Vec3>& cent
     namespace sp=spawners;
     if(centres.empty()||!poke)return 0;
     uint64_t C=0,data=0;int32_t n=0;
-    if(!rdv(s,s.base+sp::CatcherManagerSlot,C)||!C||!rdv(s,C+sp::ClearedCount,n)||n<=0||n>256||!rdv(s,C+sp::ClearedArray,data)||!data)return 0;
+    if(!rdv(s,s.base+game::DSCatcherManager::Slot,C)||!C||!rdv(s,C+game::DSCatcherManager::ClearedCount,n)||n<=0||n>256||!rdv(s,C+game::DSCatcherManager::Cleared,data)||!data)return 0;
     const auto now=sp::clearedSpheres(s,s.base);
     if(now.size()!=size_t(n))return 0;   // unread entries: the list is left alone
     std::vector<sp::Sphere> keep;
@@ -639,7 +639,7 @@ size_t removeSpheresAt(const discovery::Sampler& s,const std::vector<Vec3>& cent
         if(!ours)keep.push_back(v);}
     if(keep.size()==now.size())return 0;
     for(size_t i=0;i<keep.size();++i)poke(data+16*i,keep[i].data(),16);
-    const int32_t k=int32_t(keep.size());poke(C+sp::ClearedCount,&k,4);
+    const int32_t k=int32_t(keep.size());poke(C+game::DSCatcherManager::ClearedCount,&k,4);
     return now.size()-keep.size();
 }
 std::vector<std::string> SceneFog::step(const std::vector<uint64_t>& params,const std::function<bool(uint64_t,uint8_t&)>& read,const std::function<void(uint64_t,uint8_t)>& write){

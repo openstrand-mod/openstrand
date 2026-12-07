@@ -118,8 +118,8 @@ bool isUnitOf(Kind k,const sp::Unit& u,const discovery::Sampler& s){
     case Family::Launcher:return u.vtable==LauncherUnitVtable;
     case Family::Plane:return u.vtable==PlaneUnitVtable;
     case Family::Soldier:break;}
-    if(*info(k).body)return u.vtable==sp::MuleUnitVtable&&type(s,u.resource)==sp::MuleResourceType&&bodyIs(s,u.resource,info(k).body);
-    return u.vtable==sp::MuleUnitVtable&&get<uint8_t>(s,u.resource+MuleTypeOffset,0xff)==4&&!bodyNamed(s,u.resource);
+    if(*info(k).body)return u.vtable==game::DSMuleGameActorUnit::Vtable&&type(s,u.resource)==sp::MuleResourceType&&bodyIs(s,u.resource,info(k).body);
+    return u.vtable==game::DSMuleGameActorUnit::Vtable&&get<uint8_t>(s,u.resource+MuleTypeOffset,0xff)==4&&!bodyNamed(s,u.resource);
 }
 bool isResourceOf(Kind k,const discovery::Sampler& s,uint64_t o){
     switch(family(k)){
@@ -233,7 +233,7 @@ std::string unknownWhy(Kind k){
         +" and fix its line in humanload.cpp kinds(), or give it here: humanload "+i.name+" LOCATION UUID32";
 }
 std::string bodyLocation(const discovery::Sampler& s,uint64_t resource){
-    const Ref r=reference(s,resource+sp::BodyStream);uint64_t text=0;
+    const Ref r=reference(s,resource+game::BtUnitResource::Body);uint64_t text=0;
     if(!r.readable||!r.entry||!rd(s,r.entry,text)||!text)return {};
     return al::cString(s,text);
 }
@@ -316,7 +316,7 @@ bool load(const discovery::Sampler& s,Kind kind,uint32_t pool,const std::vector<
     std::string why;const uint64_t M=al::streamingManager(s,why);
     if(!M)return refuse(why);
     uint64_t actors=0;
-    if(!rd(s,s.base+sp::ActorManagerSlot,actors)||!actors)return refuse("no actor manager (not in a world)");
+    if(!rd(s,s.base+game::GameActorManager::Slot,actors)||!actors)return refuse("no actor manager (not in a world)");
     // An open-world kind's unit in the world already (its region's area file is resident): taken as it is.
     if(info(kind).openWorld){
         std::vector<sp::Unit> mine;for(const auto& u:sp::readUnits(s,s.base))if(isUnitOf(kind,u,s))mine.push_back(u);
@@ -326,7 +326,7 @@ bool load(const discovery::Sampler& s,Kind kind,uint32_t pool,const std::vector<
         if(!mine.empty()){const auto& u=mine[0];
             if(sp::bodyStream(s,u.resource)!=2)return refuse("its unit "+hex(u.address)+" is in the world, its body data not loaded yet: try again");
             State next;next.active=true;next.resident=true;next.complete=true;next.kind=kind;next.manager=M;next.actors=actors;next.resource=u.resource;
-            next.resourceVtable=rva(s,u.resource);rd(s,u.resource+sp::ResourceUuid,next.uuid);
+            next.resourceVtable=rva(s,u.resource);rd(s,u.resource+game::BtUnitResource::Original,next.uuid);
             if(family(kind)==Family::Soldier){next.config=get<uint64_t>(s,u.resource+sp::MuleConfig);if(!next.config||!type(s,next.config))return refuse("the resident unit's config (+0x60) is null or not a reflected object");}
             state=next;
             log(head+"resident: unit "+hex(u.address)+" (resource "+hex(u.resource)+", pool "+std::to_string(u.pool)+", MuleType "+std::to_string(get<uint8_t>(s,u.resource+MuleTypeOffset,0xff))
@@ -374,7 +374,7 @@ Found search(const discovery::Sampler& s,Kind kind,const State& state){
     if(resources.size()>1&&*info(kind).resource){
         std::istringstream wants(info(kind).resource);const auto all=resources;
         for(std::string w;wants>>w;)if(w.size()==32){const Uuid want=uuidOf(w.c_str());
-            std::vector<uint64_t> known;for(uint64_t r:all){Uuid u{};if(rd(s,r+sp::ResourceUuid,u)&&u==want)known.push_back(r);}
+            std::vector<uint64_t> known;for(uint64_t r:all){Uuid u{};if(rd(s,r+game::BtUnitResource::Original,u)&&u==want)known.push_back(r);}
 #ifndef MUTANT_HUMANLOAD_RESOURCE_ORDER
             if(known.size()==1){resources=known;break;}}}
 #else
@@ -383,12 +383,12 @@ Found search(const discovery::Sampler& s,Kind kind,const State& state){
     // Several MULE units with the kind's body (the WW2 and Vietnam files hold warriors_ww2 / warriors_vw with pools 8 and
     // 128): MuleType 4 (the battle soldiers', as WW1's) first, then the smallest pool (WW1's battle unit has 8); every
     // candidate is logged with its MuleType and pool, so a live run shows the choice.
-    std::string list;for(uint64_t r:resources){Uuid u{};rd(s,r+sp::ResourceUuid,u);list+=" "+hex(r)+" UUID "+text(u)+" MuleType "+std::to_string(get<uint8_t>(s,r+MuleTypeOffset,0xff))+" pool "+std::to_string(get<uint32_t>(s,r+ResourcePool,0));}
+    std::string list;for(uint64_t r:resources){Uuid u{};rd(s,r+game::BtUnitResource::Original,u);list+=" "+hex(r)+" UUID "+text(u)+" MuleType "+std::to_string(get<uint8_t>(s,r+MuleTypeOffset,0xff))+" pool "+std::to_string(get<uint32_t>(s,r+game::BtUnitResource::Pool,0));}
     if(resources.size()>1&&*info(kind).body){
 #ifndef MUTANT_HUMANLOAD_BODY_CHOICE
         std::vector<uint64_t> four;for(uint64_t r:resources)if(get<uint8_t>(s,r+MuleTypeOffset,0xff)==4)four.push_back(r);
         if(!four.empty())resources=four;
-        std::stable_sort(resources.begin(),resources.end(),[&](uint64_t a,uint64_t b){return get<uint32_t>(s,a+ResourcePool,0)<get<uint32_t>(s,b+ResourcePool,0);});
+        std::stable_sort(resources.begin(),resources.end(),[&](uint64_t a,uint64_t b){return get<uint32_t>(s,a+game::BtUnitResource::Pool,0)<get<uint32_t>(s,b+game::BtUnitResource::Pool,0);});
         f.chose="chose "+hex(resources[0])+" among"+list;resources.resize(1);
 #endif
     }
@@ -461,7 +461,7 @@ std::string unregister(const discovery::Sampler& s,const Api& api,State& state){
 }
 bool world(const discovery::Sampler& s,State& state){
     if(!state.active||!(state.listed||state.resident)||state.stale)return false;
-    uint64_t now=0;rd(s,s.base+sp::ActorManagerSlot,now);
+    uint64_t now=0;rd(s,s.base+game::GameActorManager::Slot,now);
 #ifndef MUTANT_HUMANLOAD_WORLD
     if(now==state.actors)return false;
 #endif
@@ -526,9 +526,9 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
         const uint64_t R=f.resource;
         // One unit per unit resource (0x22facd0 / 0x22fac00 by UUID): refused, unless another load of the mod's listed this
         // very resource: then its unit is shared (no pool written, nothing registered or listed here).
-        {Uuid ru{};rd(s,R+sp::ResourceUuid,ru);
+        {Uuid ru{};rd(s,R+game::BtUnitResource::Original,ru);
          for(const auto& u:sp::readUnits(s,s.base)){
-            Uuid uu{};const bool same=u.resource==R||(rd(s,u.resource+sp::ResourceUuid,uu)&&uu==ru);
+            Uuid uu{};const bool same=u.resource==R||(rd(s,u.resource+game::BtUnitResource::Original,uu)&&uu==ru);
 #ifdef MUTANT_HUMANLOAD_UNIT
             (void)same;continue;
 #endif
@@ -538,7 +538,7 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
 #else
             if(g.shares)
 #endif
-            {   uint64_t actors=0;rd(s,s.base+sp::ActorManagerSlot,actors);
+            {   uint64_t actors=0;rd(s,s.base+game::GameActorManager::Slot,actors);
                 state.listed=true;state.shared=true;state.actors=actors;state.resource=R;state.config=f.config;state.locator=f.locator;state.locators=f.locators;
                 state.resourceVtable=rva(s,R);state.uuid=ru;
                 log(head+"unit "+hex(u.address)+" of resource "+hex(R)+" is another load's of the mod: shared (its pool "+std::to_string(u.pool)+" as that load made it; taken away only by that load)\n");
@@ -546,12 +546,12 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
             return refuse("a unit "+hex(u.address)+" of this resource (or of its UUID "+text(ru)+") is loaded already");}}
         if(!state.shared){
         if(!api.units.list||!api.poke32)return refuse("no listing adapter");
-        std::ostringstream out;Uuid u{};rd(s,R+sp::ResourceUuid,u);
+        std::ostringstream out;Uuid u{};rd(s,R+game::BtUnitResource::Original,u);
         {std::map<uint64_t,size_t> classes;for(uint64_t o:f.objects)++classes[rva(s,o)];
          std::vector<std::pair<size_t,uint64_t>> top;for(const auto& [c,n]:classes)top.push_back({n,c});std::sort(top.rbegin(),top.rend());
          out<<head<<"the files' objects by class (vtable RVA: count), "<<classes.size()<<" classes:";for(size_t i=0;i<top.size()&&i<16;++i)out<<" "<<hex(top[i].second)<<": "<<top[i].first;out<<"\n";}
         out<<head<<"files loaded: "<<f.objects.size()<<" objects with their references; unit resource "<<hex(R)<<" UUID "<<text(u)<<" class "<<hex(rva(s,R))
-           <<", config "<<hex(f.config)<<", body data stream: "<<al::referenceText(s,R+sp::BodyStream)<<"\n";
+           <<", config "<<hex(f.config)<<", body data stream: "<<al::referenceText(s,R+game::BtUnitResource::Body)<<"\n";
         // The weapon parameters the table lacks, from the files: registered with the game's own handler when complete.
         auto ids=weaponIds(s,kind,f.config);auto t=sp::weaponTables(s,s.base);
         // A fixed gun: the FixedGunWeaponId of each fixed gun entity resource among the files' objects (its body file's).
@@ -611,10 +611,10 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
             if(std::none_of(add.begin(),add.end(),[&](uint64_t o){return type(s,o)==sp::WeaponParameterType;}))add.clear();}
         // The class's id range (0x22facd0 skips a resource whose ids would pass 0x2000 and makes nothing): the open world's
         // units of the class (every MULE-class unit shares the soldiers' range) leave room for so many ids.
-        {const uint64_t cls=family(kind)==Family::Higgs?sp::HiggsUnitVtable:family(kind)==Family::Cliff?sp::CliffUnitVtable:family(kind)==Family::Soldier?sp::MuleUnitVtable
+        {const uint64_t cls=family(kind)==Family::Higgs?sp::HiggsUnitVtable:family(kind)==Family::Cliff?sp::CliffUnitVtable:family(kind)==Family::Soldier?game::DSMuleGameActorUnit::Vtable
             :family(kind)==Family::Gun?GunUnitVtable:family(kind)==Family::Launcher?LauncherUnitVtable:PlaneUnitVtable;
          uint32_t end=0;for(const auto& u:sp::readUnits(s,s.base))if(u.vtable==cls)end=std::max(end,u.first+u.pool);
-         const uint32_t want=(family(kind)==Family::Higgs&&state.pool>1)?(get<uint32_t>(s,R+ResourcePool,1)+state.pool):std::max(get<uint32_t>(s,R+ResourcePool,0),state.pool);
+         const uint32_t want=(family(kind)==Family::Higgs&&state.pool>1)?(get<uint32_t>(s,R+game::BtUnitResource::Pool,1)+state.pool):std::max(get<uint32_t>(s,R+game::BtUnitResource::Pool,0),state.pool);
 #ifndef MUTANT_HUMANLOAD_ID_RANGE
          if(end+uint64_t(want)>0x2000)return refuse("pool "+std::to_string(want)+" does not fit the class's ids: its units end at "+std::to_string(end)+", so at most "
              +std::to_string(end>=0x2000?0:0x2000-end)+" more (the listing would pass 0x2000 and make nothing); nothing written");
@@ -625,13 +625,13 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
         // at pool 1 (holding his body data loaded) while higgsat clones one private 1-actor unit per Higgs.
 #ifndef MUTANT_HUMANLOAD_HIGGS_POOL
         if(state.pool&&family(kind)==Family::Higgs){
-            out<<head<<"Higgs template unit kept at pool "<<get<uint32_t>(s,R+ResourcePool,0)<<" (each Higgs clones a private 1-actor unit; asked "<<state.pool<<")\n";
+            out<<head<<"Higgs template unit kept at pool "<<get<uint32_t>(s,R+game::BtUnitResource::Pool,0)<<" (each Higgs clones a private 1-actor unit; asked "<<state.pool<<")\n";
         }else
 #endif
         if(state.pool){
             uint32_t before=0;
             // A pool the file already has at N or more is kept (WW2 and Vietnam units read 128, live nk1): raised only when smaller.
-            if(!rd(s,R+ResourcePool,before)||before<1||before>PoolCeiling)return refuse("the unit resource's pool (R+0x20) reads "+std::to_string(before)+"; nothing written");
+            if(!rd(s,R+game::BtUnitResource::Pool,before)||before<1||before>PoolCeiling)return refuse("the unit resource's pool (R+0x20) reads "+std::to_string(before)+"; nothing written");
             auto raise=[&](uint64_t at,const char* what,bool always)->bool{
                 int32_t now=0;if(!rd(s,at,now))return false;
                 if(!always&&(now<0||uint32_t(now)>=state.pool)){out<<head<<what<<" "<<now<<" (enough"<<(now<0?": no limit":"")<<")\n";return true;}
@@ -641,11 +641,11 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
 #endif
                 state.poked.push_back({at,uint32_t(now),state.pool});out<<head<<what<<" "<<now<<" -> "<<back<<" (read back)\n";return true;};
 #ifndef MUTANT_HUMANLOAD_POOL_KEEP
-            if(!raise(R+ResourcePool,"pool (R+0x20 MaxInstanceCount)",false)
+            if(!raise(R+game::BtUnitResource::Pool,"pool (R+0x20 MaxInstanceCount)",false)
 #else
-            if(!raise(R+ResourcePool,"pool (R+0x20 MaxInstanceCount)",true)   // the mutant: written even over a larger pool
+            if(!raise(R+game::BtUnitResource::Pool,"pool (R+0x20 MaxInstanceCount)",true)   // the mutant: written even over a larger pool
 #endif
-               ||!raise(R+ResourceEntities,"entity count (R+0x24 MaxEntityCount)",false)
+               ||!raise(R+game::BtUnitResource::Entities,"entity count (R+0x24 MaxEntityCount)",false)
                ||(family(kind)==Family::Soldier&&!raise(R+sp::ResourceReinforceMax,"reinforcement limit (R+0x78 ReinforceMaxCount)",false))){
                 const auto back=pokeBack(s,api,state);return refuse("a pool value did not read back as written: written back:"+back+" not listed");}}
         if(!add.empty()){
@@ -658,13 +658,13 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
                    <<(weapon?std::string(" (")+sp::weaponName(get<uint8_t>(s,o+sp::WeaponParameterId))+")":std::string())<<" registered (0x29281f0): in the table "<<n<<" time(s)\n";}
             out<<head<<"weapon parameters "<<t.weapons.size()<<" -> "<<(now.read?std::to_string(now.weapons.size()):std::string("unreadable"))<<"\n";}
         api.units.list(R);
-        uint64_t actors=0;rd(s,s.base+sp::ActorManagerSlot,actors);const sp::Unit* made=nullptr;const auto units=sp::readUnits(s,s.base);
+        uint64_t actors=0;rd(s,s.base+game::GameActorManager::Slot,actors);const sp::Unit* made=nullptr;const auto units=sp::readUnits(s,s.base);
         for(const auto& x:units)if(x.resource==R)made=&x;
 #ifndef MUTANT_HUMANLOAD_LISTED
         if(!made){const auto w=unregister(s,api,state);const auto p=pokeBack(s,api,state);
             log(out.str());return refuse("no unit names the resource after 0x22facd0: weapons "+(w.empty()?std::string("unregistered"):w)+", pool written back:"+p);}
 #endif
-        state.listed=true;state.actors=actors;state.resource=R;state.config=f.config;state.locator=f.locator;state.locators=f.locators;state.resourceVtable=rva(s,R);rd(s,R+sp::ResourceUuid,state.uuid);
+        state.listed=true;state.actors=actors;state.resource=R;state.config=f.config;state.locator=f.locator;state.locators=f.locators;state.resourceVtable=rva(s,R);rd(s,R+game::BtUnitResource::Original,state.uuid);
         out<<head<<"unit "<<hex(made?made->address:0)<<" made (0x22facd0): pool "<<(made?made->pool:0)<<", first id "<<(made?made->first:0)<<"\n";
         log(out.str());}}
     const int body=sp::bodyStream(s,state.resource);
@@ -672,10 +672,10 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
     // shared empty entry, Location "", UUID 0): the airplane's entity is its locator's EntityResource (+0xb0).
     const bool bodiless=family(kind)==Family::Launcher||family(kind)==Family::Plane;
 #ifndef MUTANT_HUMANLOAD_BODILESS
-    if(bodiless&&body!=2&&al::cString(s,get<uint64_t>(s,get<uint64_t>(s,get<uint64_t>(s,state.resource+sp::BodyStream))))!="")
-        return wait("the unit's body data names a Location: "+al::referenceText(s,state.resource+sp::BodyStream));
+    if(bodiless&&body!=2&&al::cString(s,get<uint64_t>(s,get<uint64_t>(s,get<uint64_t>(s,state.resource+game::BtUnitResource::Body))))!="")
+        return wait("the unit's body data names a Location: "+al::referenceText(s,state.resource+game::BtUnitResource::Body));
 #endif
-    if(!bodiless&&body!=2)return wait(std::string("the unit's body data is ")+(body?"linked, not loaded":"not linked")+": "+al::referenceText(s,state.resource+sp::BodyStream));
+    if(!bodiless&&body!=2)return wait(std::string("the unit's body data is ")+(body?"linked, not loaded":"not linked")+": "+al::referenceText(s,state.resource+game::BtUnitResource::Body));
     state.complete=true;
     if(family(kind)==Family::Soldier)log(head+"unit resource "+hex(state.resource)+": MuleType "+std::to_string(get<uint8_t>(s,state.resource+MuleTypeOffset,0xff))
         +", body \""+bodyLocation(s,state.resource)+"\"\n");
@@ -779,7 +779,7 @@ void releaseSoldiers(const discovery::Sampler& s,const sp::MuleApi& api,sp::Warr
 
 std::optional<uint8_t> gunWeapon(const discovery::Sampler& s,uint64_t resource){
     const uint64_t body=sp::bodyData(s,resource);if(!body)return std::nullopt;
-    const uint64_t entity=get<uint64_t>(s,body+sp::BodyEntityResource);
+    const uint64_t entity=get<uint64_t>(s,body+game::BtUnitResource::Body);
     if(!entity||type(s,entity)!=GunEntityResourceType)return std::nullopt;
     return get<uint8_t>(s,entity+GunWeaponId);
 }
@@ -799,11 +799,11 @@ CliffPool cliffPool(const discovery::Sampler& s,uint64_t resource){
     for(const auto& u:sp::readUnits(s,s.base))if(u.resource==resource){++n;p.unit=u.address;p.first=u.first;p.pool=u.pool;}
     if(n!=1||rva(s,p.unit)!=sp::CliffUnitVtable){p.why=std::to_string(n)+" unit(s) name the Cliff resource, or not of Cliff's unit class";p.unit=0;return p;}
     if(!p.pool||p.pool>PoolCeiling||p.first+p.pool>0x2000){p.why="Cliff's pool reads "+std::to_string(p.pool);p.unit=0;return p;}
-    uint64_t actors=0;rd(s,p.unit+sp::UnitActors,actors);
+    uint64_t actors=0;rd(s,p.unit+game::GameActorUnit::Actors,actors);
     for(uint32_t i=0;i<p.pool;++i){CliffOwned x;x.unit=p.unit;uint8_t live=2;
-        if(!rd(s,actors+8*uint64_t(i),x.actor)||rva(s,x.actor)!=CliffActorVtable||!rd(s,x.actor+8,x.id)||(x.id&0x1fffff)!=((23u<<13)|(p.first+i))
-           ||!rd(s,x.actor+sp::ActorLive,live)||live>1||get<uint64_t>(s,x.actor+sp::ActorUnit)!=p.unit){p.why="Cliff pool actor "+std::to_string(i)+" class/id/live/unit contract differs";p.unit=0;return p;}
-        x.id&=0x1fffff;p.slots.push_back(x);p.live.push_back(live);}
+        if(!rd(s,actors+8*uint64_t(i),x.actor)||rva(s,x.actor)!=CliffActorVtable||!rd(s,x.actor+8,x.id)||(x.id&game::GameActor::NoActor)!=((23u<<13)|(p.first+i))
+           ||!rd(s,x.actor+game::GameActor::Live,live)||live>1||get<uint64_t>(s,x.actor+game::GameActor::Unit)!=p.unit){p.why="Cliff pool actor "+std::to_string(i)+" class/id/live/unit contract differs";p.unit=0;return p;}
+        x.id&=game::GameActor::NoActor;p.slots.push_back(x);p.live.push_back(live);}
     return p;
 }
 }
@@ -863,11 +863,11 @@ bool cliffAt(const discovery::Sampler& s,const State& state,const sp::Vec3& at,C
     cs.owned.push_back(o);   // ownership before the native call: a failure releases this slot only
     auto forget=[&]{cs.owned.erase(std::remove_if(cs.owned.begin(),cs.owned.end(),[&](const CliffOwned& x){return x.actor==o.actor;}),cs.owned.end());
         if(o.locator&&api.destroyLocator)api.destroyLocator(o.locator);};
-    uint32_t id=0x1fffff;bool inserted=false;
+    uint32_t id=game::GameActor::NoActor;bool inserted=false;
     try{inserted=api.insert(o.unit,at,locator,o.serial,id);}catch(const std::exception& e){log(std::string("HUMANLOAD cliffat: the insertion threw: ")+e.what()+"\n");}
-    const bool live=get<uint8_t>(s,o.actor+sp::ActorLive)==1;
+    const bool live=get<uint8_t>(s,o.actor+game::GameActor::Live)==1;
 #ifndef MUTANT_HUMANLOAD_CLIFF_VERIFY
-    if(!inserted||(id&0x1fffff)!=o.id||api.find(o.id)!=o.actor||!live||get<uint64_t>(s,o.actor+ActorLocator)!=locator||get<uint32_t>(s,o.actor+bodypool::ActorSerial)!=o.serial){
+    if(!inserted||(id&game::GameActor::NoActor)!=o.id||api.find(o.id)!=o.actor||!live||get<uint64_t>(s,o.actor+game::GameActor::Locator)!=locator||get<uint32_t>(s,o.actor+bodypool::ActorSerial)!=o.serial){
         if(live&&api.release(o.id)&&!api.find(o.id)){forget();return refuse("the insertion did not give the expected actor: released at once");}
         if(!live){forget();return refuse("the insertion made no actor");}
         return refuse("the insertion did not give the expected actor and its release was not verified: it stays owned for cliffrelease");}
@@ -885,19 +885,19 @@ bool cliffRelease(const discovery::Sampler& s,CliffState& cs,const CliffApi& api
     for(size_t i=cs.owned.size();i-->0;){const auto o=cs.owned[i];
 #ifndef MUTANT_HUMANLOAD_CLIFF_OWNED
         // The same id in a reused slot with another locator is another Cliff now (live mx4 with Higgs): never released here.
-        if(api.find(o.id)!=o.actor||rva(s,o.actor)!=CliffActorVtable||get<uint64_t>(s,o.actor+sp::ActorUnit)!=o.unit
-           ||(o.locator&&get<uint64_t>(s,o.actor+ActorLocator)!=o.locator)){
-            if(o.locator&&get<uint64_t>(s,o.actor+ActorLocator)!=o.locator&&type(s,o.locator)==CliffLocatorType&&get<Uuid>(s,o.locator+8)==o.locatorKey&&api.destroyLocator)api.destroyLocator(o.locator);
+        if(api.find(o.id)!=o.actor||rva(s,o.actor)!=CliffActorVtable||get<uint64_t>(s,o.actor+game::GameActor::Unit)!=o.unit
+           ||(o.locator&&get<uint64_t>(s,o.actor+game::GameActor::Locator)!=o.locator)){
+            if(o.locator&&get<uint64_t>(s,o.actor+game::GameActor::Locator)!=o.locator&&type(s,o.locator)==CliffLocatorType&&get<Uuid>(s,o.locator+8)==o.locatorKey&&api.destroyLocator)api.destroyLocator(o.locator);
             log("HUMANLOAD cliffrelease: id "+hex(o.id)+" no longer names the actor made here: nothing released, forgotten\n");cs.owned.erase(cs.owned.begin()+std::ptrdiff_t(i));continue;}
 #endif
 #ifndef MUTANT_HUMANLOAD_CLIFF_SET
         // His release erases his rows of the game's locator set unchecked (bodypool.h, live mx4): all must be there.
         if(const auto why=bodypool::releasable(s,o.actor);!why.empty()){all=false;log("HUMANLOAD cliffrelease: id "+hex(o.id)+" NOT released: "+why+"; still owned\n");continue;}
 #endif
-        const bool ok=api.release(o.id)&&!api.find(o.id)&&get<uint8_t>(s,o.actor+sp::ActorLive,1)==0;
+        const bool ok=api.release(o.id)&&!api.find(o.id)&&get<uint8_t>(s,o.actor+game::GameActor::Live,1)==0;
         // His own locator: its actor bookkeeping cleared and given back, only while it is still the one made for him.
         if(ok&&o.locator&&type(s,o.locator)==CliffLocatorType&&get<Uuid>(s,o.locator+8)==o.locatorKey){
-            const uint32_t none=0x1fffff;const uint8_t zero8=0;if(api.poke){api.poke(o.locator+sp::LocatorActorId,&none,4);api.poke(o.locator+sp::LocatorLive,&zero8,1);}
+            const uint32_t none=game::GameActor::NoActor;const uint8_t zero8=0;if(api.poke){api.poke(o.locator+sp::LocatorActorId,&none,4);api.poke(o.locator+sp::LocatorLive,&zero8,1);}
             if(api.destroyLocator)api.destroyLocator(o.locator);}
         if(ok){cs.owned.erase(cs.owned.begin()+std::ptrdiff_t(i));log("HUMANLOAD cliffrelease: id "+hex(o.id)+" released (lookup gone, live 0)\n");}
         else{all=false;log("HUMANLOAD cliffrelease: id "+hex(o.id)+" release NOT verified: still owned\n");}}
@@ -923,11 +923,11 @@ Pool poolOf(const discovery::Sampler& s,Kind kind,uint64_t resource){
     const Family f=family(kind);
     if(n!=1||rva(s,p.unit)!=unitVtable(f)){p.why=std::to_string(n)+" unit(s) name the resource, or not of the "+name(kind)+" unit class";p.unit=0;return p;}
     if(!pool||pool>4096){p.why="the pool reads "+std::to_string(pool);p.unit=0;return p;}
-    uint64_t actors=0;rd(s,p.unit+sp::UnitActors,actors);
+    uint64_t actors=0;rd(s,p.unit+game::GameActorUnit::Actors,actors);
     for(uint32_t i=0;i<pool;++i){Owned x;x.kind=kind;x.unit=p.unit;uint8_t live=2;
-        if(!rd(s,actors+8*uint64_t(i),x.actor)||rva(s,x.actor)!=actorVtable(f)||!rd(s,x.actor+8,x.id)||!rd(s,x.actor+sp::ActorLive,live)||live>1
-           ||get<uint64_t>(s,x.actor+sp::ActorUnit)!=p.unit){p.why="pool actor "+std::to_string(i)+" class/live/unit contract differs";p.unit=0;return p;}
-        x.id&=0x1fffff;p.slots.push_back(x);p.live.push_back(live);}
+        if(!rd(s,actors+8*uint64_t(i),x.actor)||rva(s,x.actor)!=actorVtable(f)||!rd(s,x.actor+8,x.id)||!rd(s,x.actor+game::GameActor::Live,live)||live>1
+           ||get<uint64_t>(s,x.actor+game::GameActor::Unit)!=p.unit){p.why="pool actor "+std::to_string(i)+" class/live/unit contract differs";p.unit=0;return p;}
+        x.id&=game::GameActor::NoActor;p.slots.push_back(x);p.live.push_back(live);}
     return p;
 }
 }
@@ -1005,11 +1005,11 @@ uint32_t actorsAt(const discovery::Sampler& s,const State& state,uint32_t count,
             o.locator=locator;o.locatorKey=get<Uuid>(s,locator+8);}
         as.owned.push_back(o);
         auto forget=[&]{as.owned.erase(std::remove_if(as.owned.begin(),as.owned.end(),[&](const Owned& x){return x.actor==o.actor;}),as.owned.end());if(o.locator)api.destroyLocator(o.locator);};
-        uint32_t id=0x1fffff;bool inserted=false;
+        uint32_t id=game::GameActor::NoActor;bool inserted=false;
         try{inserted=api.insert(o.unit,place,locator,o.serial,id);}catch(const std::exception& e){log(head+"the insertion threw: "+e.what()+"\n");}
-        const bool live=get<uint8_t>(s,o.actor+sp::ActorLive)==1;
+        const bool live=get<uint8_t>(s,o.actor+game::GameActor::Live)==1;
 #ifndef MUTANT_HUMANLOAD_ACTOR_VERIFY
-        if(!inserted||(id&0x1fffff)!=o.id||api.find(o.id)!=o.actor||!live||get<uint32_t>(s,o.actor+bodypool::ActorSerial)!=o.serial){
+        if(!inserted||(id&game::GameActor::NoActor)!=o.id||api.find(o.id)!=o.actor||!live||get<uint32_t>(s,o.actor+bodypool::ActorSerial)!=o.serial){
             if(live&&api.release(o.id)&&!api.find(o.id))forget(),refuse("the insertion did not give the expected actor: released at once");
             else if(!live)forget(),refuse("the insertion made no actor");
             else refuse("the insertion did not give the expected actor and its release was not verified: it stays owned for humanrelease");
@@ -1018,8 +1018,8 @@ uint32_t actorsAt(const discovery::Sampler& s,const State& state,uint32_t count,
         // The place and rotation the gun's initializer took from the locator (the file's authored place): set to ours,
         // as the actor's transform setter 0x22f8aa0 writes them (+0x28 three doubles, +0x40 nine floats), read back.
         const float r=yaw*3.14159265f/180,c=std::cos(r),si=std::sin(r);const float rot[9]={c,si,0,-si,c,0,0,0,1};
-        api.poke(o.actor+ActorPlace,place.data(),24);api.poke(o.actor+ActorRotation,rot,36);
-        sp::Vec3 back{};s.read(o.actor+ActorPlace,back.data(),24);
+        api.poke(o.actor+game::GameActor::Place,place.data(),24);api.poke(o.actor+ActorRotation,rot,36);
+        sp::Vec3 back{};s.read(o.actor+game::GameActor::Place,back.data(),24);
 #ifndef MUTANT_HUMANLOAD_ACTOR_PLACE
         if(back!=place){if(api.release(o.id)&&!api.find(o.id))forget();refuse("the place did not read back: released");break;}
 #endif
@@ -1035,15 +1035,15 @@ bool actorsRelease(const discovery::Sampler& s,std::optional<Kind> kind,ActorSta
     for(size_t i=as.owned.size();i-->0;){const auto o=as.owned[i];
         if(kind&&o.kind!=*kind)continue;
 #ifndef MUTANT_HUMANLOAD_ACTOR_OWNED
-        if(api.find(o.id)!=o.actor||rva(s,o.actor)!=actorVtable(family(o.kind))||get<uint64_t>(s,o.actor+sp::ActorUnit)!=o.unit){
+        if(api.find(o.id)!=o.actor||rva(s,o.actor)!=actorVtable(family(o.kind))||get<uint64_t>(s,o.actor+game::GameActor::Unit)!=o.unit){
             log("HUMANLOAD humanrelease: id "+hex(o.id)+" no longer names the actor made here: nothing released, forgotten\n");as.owned.erase(as.owned.begin()+std::ptrdiff_t(i));continue;}
 #endif
 #ifndef MUTANT_HUMANLOAD_ACTOR_SET
         if(const auto why=bodypool::releasable(s,o.actor);!why.empty()){all=false;log("HUMANLOAD humanrelease: id "+hex(o.id)+" NOT released: "+why+"; still owned\n");continue;}
 #endif
-        if(api.release(o.id)&&!api.find(o.id)&&get<uint8_t>(s,o.actor+sp::ActorLive,1)==0){
+        if(api.release(o.id)&&!api.find(o.id)&&get<uint8_t>(s,o.actor+game::GameActor::Live,1)==0){
             if(o.locator&&type(s,o.locator)==GunLocatorType&&get<Uuid>(s,o.locator+8)==o.locatorKey){
-                const uint32_t none=0x1fffff;const uint8_t zero8=0;if(api.poke){api.poke(o.locator+sp::LocatorActorId,&none,4);api.poke(o.locator+sp::LocatorLive,&zero8,1);}
+                const uint32_t none=game::GameActor::NoActor;const uint8_t zero8=0;if(api.poke){api.poke(o.locator+sp::LocatorActorId,&none,4);api.poke(o.locator+sp::LocatorLive,&zero8,1);}
                 if(api.destroyLocator)api.destroyLocator(o.locator);}
             as.owned.erase(as.owned.begin()+std::ptrdiff_t(i));++n;}
         else{all=false;log("HUMANLOAD humanrelease: id "+hex(o.id)+" release NOT verified: still owned\n");}}
@@ -1059,19 +1059,19 @@ ActorApi nativeActors(discovery::Sampler& s,Family f){
     auto q=[&](uint64_t r){uint64_t v=0;s.read(b+r,&v,8);return v;};
     static const codepins::Table pinned={
         {"actor insertion",sp::HiggsInsert,{0x48,0x89,0x5c,0x24,0x8,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}},
-        {"actor lookup",sp::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83}},
+        {"actor lookup",game::GameActorManager::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83}},
         {"actor release",sp::ActorRelease,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48}}};
     static codepins::Once checked;
     if(const auto why=checked.verify(s,pinned);!why.empty())throw std::runtime_error("the insertion, the actor's initializer or transform setter, the lookup or the release differ from the pinned image: "+why);
     if(q(unitVtable(f)+0x28)!=b+sp::HiggsInsert||q(actorVtable(f)+0xb8)!=b+(f==Family::Gun?GunInit:ShortInit)||q(actorVtable(f)+0x10)!=b+0x22f8aa0)
         throw std::runtime_error("the insertion, the actor's initializer or transform setter, the lookup or the release differ from the pinned image");
-    a.find=[b](uint32_t id){const uint64_t m=*reinterpret_cast<uint64_t*>(b+sp::ActorManagerSlot);return m?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(b+sp::ActorById)(m,id):0;};
-    a.release=[b](uint32_t id){const uint64_t m=*reinterpret_cast<uint64_t*>(b+sp::ActorManagerSlot);return m&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(b+sp::ActorRelease)(m,&id);};
+    a.find=[b](uint32_t id){const uint64_t m=*reinterpret_cast<uint64_t*>(b+game::GameActorManager::Slot);return m?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(b+game::GameActorManager::ActorById)(m,id):0;};
+    a.release=[b](uint32_t id){const uint64_t m=*reinterpret_cast<uint64_t*>(b+game::GameActorManager::Slot);return m&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(b+sp::ActorRelease)(m,&id);};
     a.insert=[&s,b](uint64_t unit,const sp::Vec3& at,uint64_t locator,uint32_t serial,uint32_t& id){
-        uint32_t freeId=0x1fffffu;const uint32_t pool=get<uint32_t>(s,unit+sp::UnitPool);const uint64_t actors=get<uint64_t>(s,unit+sp::UnitActors);
+        uint32_t freeId=game::GameActor::NoActor;const uint32_t pool=get<uint32_t>(s,unit+game::GameActorUnit::ActorCount);const uint64_t actors=get<uint64_t>(s,unit+game::GameActorUnit::Actors);
         for(uint32_t i=0;i<pool&&pool<=PoolCeiling&&actors;++i){const uint64_t act=get<uint64_t>(s,actors+8*uint64_t(i));
-            if(act&&get<uint8_t>(s,act+sp::ActorLive,1)==0){freeId=get<uint32_t>(s,act+8,0x1fffffu)&0x1fffffu;break;}}
-        if(freeId==0x1fffffu)throw std::runtime_error("machine pool has no free actor at native boundary");
+            if(act&&get<uint8_t>(s,act+game::GameActor::Live,1)==0){freeId=get<uint32_t>(s,act+8,game::GameActor::NoActor)&game::GameActor::NoActor;break;}}
+        if(freeId==game::GameActor::NoActor)throw std::runtime_error("machine pool has no free actor at native boundary");
         if(const auto why=bodypool::serialAvailable(s,freeId,serial);!why.empty())throw std::runtime_error("machine serial invalid at native boundary: "+why);
         alignas(16) std::array<uint8_t,0x58> setup{};std::memcpy(setup.data(),&serial,4);std::memcpy(setup.data()+8,at.data(),24);
         const float rotation[9]={1,0,0,0,1,0,0,0,1};std::memcpy(setup.data()+0x20,rotation,36);std::memcpy(setup.data()+0x48,&locator,8);
@@ -1088,7 +1088,7 @@ ActorApi nativeActors(discovery::Sampler& s,Family f){
             const uint64_t p=reinterpret_cast<uint64_t(*)(uint64_t)>(b+0x19f4830)(b+GunLocatorType);if(!p)return 0;
             wa.addRef(p);wa.poke(p+8,id.data(),16);wa.poke(p+sp::LocatorOriginal,id.data(),16);wa.poke(p+sp::LocatorPlace,at.data(),24);
             const float r=yaw*3.14159265f/180,c=std::cos(r),si=std::sin(r);const float rot[9]={c,si,0,-si,c,0,0,0,1};wa.poke(p+GunLocatorRotation,rot,36);
-            wa.addRef(resource);wa.poke(p+GunLocatorUnit,&resource,8);const uint32_t none=0x1fffff;wa.poke(p+sp::LocatorActorId,&none,4);return p;};
+            wa.addRef(resource);wa.poke(p+GunLocatorUnit,&resource,8);const uint32_t none=game::GameActor::NoActor;wa.poke(p+sp::LocatorActorId,&none,4);return p;};
         a.destroyLocator=[wa](uint64_t p){wa.release(p);};}
 #else
     (void)s;(void)f;throw std::runtime_error("the actor natives need the game (Windows)");
@@ -1157,23 +1157,23 @@ void scene(const discovery::Sampler& s,const Command& c,bool thread,const std::v
     const auto units=sp::readUnits(s,s.base);const auto t=sp::weaponTables(s,s.base);
     if(c.kind){
         for(const auto& u:units){
-            const bool higgs=u.vtable==sp::HiggsUnitVtable,cliff=u.vtable==sp::CliffUnitVtable,mule=u.vtable==sp::MuleUnitVtable&&get<uint8_t>(s,u.resource+MuleTypeOffset,0xff)>=3;
+            const bool higgs=u.vtable==sp::HiggsUnitVtable,cliff=u.vtable==sp::CliffUnitVtable,mule=u.vtable==game::DSMuleGameActorUnit::Vtable&&get<uint8_t>(s,u.resource+MuleTypeOffset,0xff)>=3;
             const Family want=family(*c.kind);const bool other=u.vtable==GunUnitVtable||u.vtable==LauncherUnitVtable||u.vtable==PlaneUnitVtable;
             if(want==Family::Higgs?!higgs:want==Family::Cliff?!cliff:want==Family::Soldier?!(cliff||mule):!other)continue;
             const std::string who=higgs?"Higgs":cliff?"Cliff":mule?"MuleType "+std::to_string(get<uint8_t>(s,u.resource+MuleTypeOffset)):u.vtable==GunUnitVtable?"fixed gun":u.vtable==LauncherUnitVtable?"shell launcher":"airplane";
-            out<<head<<who<<" unit "<<hex(u.address)<<" pool "<<u.pool<<" live "<<u.live<<" resource "<<hex(u.resource)<<" UUID "<<text(u.uuid)<<"; body data stream (R+0x38): "<<al::referenceText(s,u.resource+sp::BodyStream)<<"\n";
+            out<<head<<who<<" unit "<<hex(u.address)<<" pool "<<u.pool<<" live "<<u.live<<" resource "<<hex(u.resource)<<" UUID "<<text(u.uuid)<<"; body data stream (R+0x38): "<<al::referenceText(s,u.resource+game::BtUnitResource::Body)<<"\n";
             add(u.resource,who+" unit resource",true);
-            const uint64_t body=sp::bodyData(s,u.resource);add(body,who+" body data");add(get<uint64_t>(s,body+sp::BodyEntityResource),who+" body entity resource");
+            const uint64_t body=sp::bodyData(s,u.resource);add(body,who+" body data");add(get<uint64_t>(s,body+game::BtUnitResource::Body),who+" body entity resource");
             if(mule){add(get<uint64_t>(s,u.resource+sp::MuleConfig),who+" config (+0x60)");add(get<uint64_t>(s,u.resource+sp::MuleUnitConfig),who+" unit config (+0x68)");add(get<uint64_t>(s,u.resource+sp::MuleLowLod),who+" low-LOD data (+0x70)");}
-            uint64_t actors=0;rd(s,u.address+sp::UnitActors,actors);
+            uint64_t actors=0;rd(s,u.address+game::GameActorUnit::Actors,actors);
             // The live actors' locators (a pool of 36 or 128 airplanes: the first eight live ones), and what the locator
             // names at +0xb0: Higgs's and Cliff's config, an airplane's EntityResource, a launcher's ShellResource.
             {uint32_t shown=0;
              for(uint32_t i=0;i<u.pool&&i<4096&&shown<8&&!mule;++i){const uint64_t a=get<uint64_t>(s,actors+8*uint64_t(i));
 #ifndef MUTANT_HUMANLOAD_SCENE_LIVE
-                if(u.pool>8&&!get<uint8_t>(s,a+sp::ActorLive))continue;
+                if(u.pool>8&&!get<uint8_t>(s,a+game::GameActor::Live))continue;
 #endif
-                ++shown;const uint64_t loc=get<uint64_t>(s,a+ActorLocator);
+                ++shown;const uint64_t loc=get<uint64_t>(s,a+game::GameActor::Locator);
                 add(loc,who+" actor "+std::to_string(i)+"'s locator (+0x18)");
                 add(get<uint64_t>(s,loc+HiggsLocatorConfig),who+" actor "+std::to_string(i)+"'s locator's +0xb0 (config, EntityResource or ShellResource)");
                 if(higgs)add(get<uint64_t>(s,a+HiggsActorConfig),"Higgs actor "+std::to_string(i)+"'s config (+0x180)");}
@@ -1252,19 +1252,19 @@ CliffApi nativeCliff(discovery::Sampler& s){
     static const codepins::Table pinned={
         {"Cliff initializer",CliffInit,{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x30,0x48}},
         {"actor insertion",sp::HiggsInsert,{0x48,0x89,0x5c,0x24,0x8,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}},
-        {"actor lookup",sp::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83}},
+        {"actor lookup",game::GameActorManager::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83}},
         {"actor release",sp::ActorRelease,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48}}};
     static codepins::Once checked;
     if(const auto why=checked.verify(s,pinned);!why.empty())throw std::runtime_error("Cliff's insertion, initializer, lookup or release differ from the pinned image: "+why);
     if(q(sp::CliffUnitVtable+0x28)!=b+sp::HiggsInsert||q(CliffActorVtable+0xb8)!=b+CliffInit)
         throw std::runtime_error("Cliff's insertion, initializer, lookup or release differ from the pinned image");
-    a.find=[b](uint32_t id){const uint64_t m=*reinterpret_cast<uint64_t*>(b+sp::ActorManagerSlot);return m?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(b+sp::ActorById)(m,id):0;};
-    a.release=[b](uint32_t id){const uint64_t m=*reinterpret_cast<uint64_t*>(b+sp::ActorManagerSlot);return m&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(b+sp::ActorRelease)(m,&id);};
+    a.find=[b](uint32_t id){const uint64_t m=*reinterpret_cast<uint64_t*>(b+game::GameActorManager::Slot);return m?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(b+game::GameActorManager::ActorById)(m,id):0;};
+    a.release=[b](uint32_t id){const uint64_t m=*reinterpret_cast<uint64_t*>(b+game::GameActorManager::Slot);return m&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(b+sp::ActorRelease)(m,&id);};
     a.insert=[&s,b](uint64_t unit,const sp::Vec3& at,uint64_t locator,uint32_t serial,uint32_t& id){
-        uint32_t freeId=0x1fffffu;const uint32_t pool=get<uint32_t>(s,unit+sp::UnitPool);const uint64_t actors=get<uint64_t>(s,unit+sp::UnitActors);
+        uint32_t freeId=game::GameActor::NoActor;const uint32_t pool=get<uint32_t>(s,unit+game::GameActorUnit::ActorCount);const uint64_t actors=get<uint64_t>(s,unit+game::GameActorUnit::Actors);
         for(uint32_t i=0;i<pool&&pool<=PoolCeiling&&actors;++i){const uint64_t act=get<uint64_t>(s,actors+8*uint64_t(i));
-            if(act&&get<uint8_t>(s,act+sp::ActorLive,1)==0){freeId=get<uint32_t>(s,act+8,0x1fffffu)&0x1fffffu;break;}}
-        if(freeId==0x1fffffu)throw std::runtime_error("Cliff pool has no free actor at native boundary");
+            if(act&&get<uint8_t>(s,act+game::GameActor::Live,1)==0){freeId=get<uint32_t>(s,act+8,game::GameActor::NoActor)&game::GameActor::NoActor;break;}}
+        if(freeId==game::GameActor::NoActor)throw std::runtime_error("Cliff pool has no free actor at native boundary");
         if(const auto why=bodypool::serialAvailable(s,freeId,serial);!why.empty())throw std::runtime_error("Cliff serial invalid at native boundary: "+why);
         // The base setup (0x58 bytes): unique serial +0, position +8, rotation +0x20, locator +0x48 (the file's or his own).
         alignas(16) std::array<uint8_t,0x58> setup{};std::memcpy(setup.data(),&serial,4);std::memcpy(setup.data()+8,at.data(),24);
@@ -1288,7 +1288,7 @@ CliffApi nativeCliff(discovery::Sampler& s){
                 const uint32_t count=StandInReferences;std::memcpy(copy+sp::RefCount,&count,4);
                 std::memcpy(copy+BattlePointPlace,at.data(),24);std::memset(copy+BattlePointTarAreas,0,16);
                 const uint64_t point=reinterpret_cast<uint64_t>(copy);wa.poke(p+CliffLocatorBattlePoint,&point,8);}
-            const uint32_t none=0x1fffff;wa.poke(p+sp::LocatorActorId,&none,4);return p;};
+            const uint32_t none=game::GameActor::NoActor;wa.poke(p+sp::LocatorActorId,&none,4);return p;};
         a.destroyLocator=[wa](uint64_t p){wa.release(p);};}
 #else
     (void)s;throw std::runtime_error("Cliff's natives need the game (Windows)");

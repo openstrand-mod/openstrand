@@ -1,6 +1,7 @@
 #include "storyboss.h"
 #include "fast_timers.h"
 #include "ui.h"
+#include "bt_layout.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -727,8 +728,8 @@ Local readHumanBoss(const discovery::Sampler& s,uint64_t base,uint8_t kind,uint6
         l.refusalReason=std::string(kindName(kind))+": human actor-unit vtable RVA unknown or invalid (unverified)";return l;
     }
     uint64_t manager=0,units=0;int32_t count=0;
-    if(!s.read(base+human::ActorManager,&manager,8)||!manager||!s.read(manager+human::ManagerCount,&count,4)
-        ||!s.read(manager+human::ManagerUnits,&units,8)||!units)return l;
+    if(!s.read(base+game::GameActorManager::Slot,&manager,8)||!manager||!s.read(manager+game::GameActorManager::UnitCount,&count,4)
+        ||!s.read(manager+game::GameActorManager::Units,&units,8)||!units)return l;
 #ifndef MUTANT_STORYBOSS_HUMAN_BOUNDS
     if(count<=0||count>256)return l;
 #endif
@@ -739,7 +740,7 @@ Local readHumanBoss(const discovery::Sampler& s,uint64_t base,uint8_t kind,uint6
 #ifndef MUTANT_STORYBOSS_HUMAN_UNIT
         if(vt!=base+unitRva)continue;
 #endif
-        if(!s.read(unit+human::UnitCount,&n,4)||!s.read(unit+human::UnitActors,&actors,8))return l;
+        if(!s.read(unit+game::GameActorUnit::ActorCount,&n,4)||!s.read(unit+game::GameActorUnit::Actors,&actors,8))return l;
 #ifndef MUTANT_STORYBOSS_HUMAN_BOUNDS
         if(n>1024)return l;
 #endif
@@ -748,19 +749,19 @@ Local readHumanBoss(const discovery::Sampler& s,uint64_t base,uint8_t kind,uint6
             uint64_t actor=0,weak=0;uint8_t live=0;uint32_t lod=0;
             if(!s.read(actors+8*uint64_t(j),&actor,8))return l;
             if(!actor)continue;
-            if(!s.read(actor+human::ActorLive,&live,1)||!s.read(actor+human::ActorLod,&lod,4))return l;
+            if(!s.read(actor+game::GameActor::Live,&live,1)||!s.read(actor+game::GameActor::Lod,&lod,4))return l;
 #ifndef MUTANT_STORYBOSS_HUMAN_LIVE
             if(!live)continue;
             // An active actor without a body may be a boss in transition: do not select another actor instead.
             if(lod!=2)return l;
 #endif
-            if(!s.read(actor+human::ActorEntity,&weak,8)||weak<0x10000||(weak&7))return l;
-            uint64_t entity=weak-human::WeakBias;Part p;
+            if(!s.read(actor+game::GameActor::EntityWeak,&weak,8)||weak<0x10000||(weak&7))return l;
+            uint64_t entity=weak-game::WeakPtrRTTITarget::Bias;Part p;
             if(!humanPart(s,base,kind,actor,p))return l;
             p.humanActor=actor;p.humanEntity=entity;p.humanUnitRva=unitRva;p.humanKind=kind;
             parts.push_back(p);++candidates;
             double pos[3]{};
-            if(s.read(entity+human::EntityPosition,pos,sizeof pos)&&std::isfinite(pos[0])&&std::isfinite(pos[1])&&std::isfinite(pos[2])){
+            if(s.read(entity+game::Entity::Position,pos,sizeof pos)&&std::isfinite(pos[0])&&std::isfinite(pos[1])&&std::isfinite(pos[2])){
                 l.hasBossPos=true;l.bossPos={pos[0],pos[2],pos[1]};l.bossDistance=dist3(porterAt,l.bossPos);
             }
         }
@@ -803,9 +804,9 @@ bool titanHealth(const discovery::Sampler& s,uint64_t base,uint64_t comp,uint64_
     uint64_t vt=0,owner=0,state=0;
     if(!comp||!s.read(comp,&vt,8))return false;
 #ifndef MUTANT_STORYBOSS_TITAN_VTABLE
-    if(vt!=base+titan::DamageComponent)return false;
+    if(vt!=base+game::DSCatcherTitanDamageComponent::Vtable)return false;
 #endif
-    if(!s.read(comp+titan::Owner,&owner,8))return false;
+    if(!s.read(comp+game::EntityComponent::Owner,&owner,8))return false;
 #ifndef MUTANT_STORYBOSS_TITAN_OWNER
     if(owner!=entity)return false;
 #endif
@@ -822,7 +823,7 @@ std::optional<float> titanLifeFor(const discovery::Sampler& s,const Part& part,f
 #ifndef MUTANT_STORYBOSS_TITAN_ENTITY
     const uint64_t entity=part.titanEntity;   // the component must still belong to the titan that was read
 #else
-    uint64_t entity=0;s.read(part.titanDamage+titan::Owner,&entity,8);
+    uint64_t entity=0;s.read(part.titanDamage+game::EntityComponent::Owner,&entity,8);
 #endif
     if(!part.titanDamage||!entity)return {};
     if(!titanHealth(s,s.base,part.titanDamage,entity,life,now,full))return {};
@@ -859,14 +860,14 @@ std::function<void(const Part&,float)> nativeHurt(discovery::Sampler& s){
 std::vector<CatcherDetail> readStoryCatchers(const discovery::Sampler& s,uint64_t base){
     std::vector<CatcherDetail> out;
     uint64_t manager=0,records=0;int32_t n=0;
-    if(!s.read(base+0x7bee060,&manager,8)||!manager||!s.read(manager+0x88,&n,4)||!s.read(manager+0x90,&records,8)||!records||n<=0||n>64)return out;
+    if(!s.read(base+game::DSCatcherManager::Slot,&manager,8)||!manager||!s.read(manager+game::DSCatcherManager::RecordCount,&n,4)||!s.read(manager+game::DSCatcherManager::Records,&records,8)||!records||n<=0||n>64)return out;
     for(int32_t i=0;i<n;++i){
-        uint8_t r[0x110];uint64_t weak=0,list=0;uint32_t id=0;int32_t count=0;
-        if(!s.read(records+0x110*uint64_t(i),r,sizeof r)||r[0xf0])continue;
-        std::memcpy(&weak,r,8);std::memcpy(&id,r+0x20,4);
-        if(weak<0x20)continue;
-        const uint64_t entity=weak-0x20;
-        if(!s.read(entity+0x90,&count,4)||!s.read(entity+0x98,&list,8)||!list||count<=0||count>512)continue;
+        uint8_t r[game::CatcherRecord::Stride];uint64_t weak=0,list=0;uint32_t id=0;int32_t count=0;
+        if(!s.read(records+game::CatcherRecord::Stride*uint64_t(i),r,sizeof r)||r[game::CatcherRecord::Ended])continue;
+        std::memcpy(&weak,r,8);std::memcpy(&id,r+game::CatcherRecord::Id,4);
+        if(weak<game::WeakPtrRTTITarget::Bias)continue;
+        const uint64_t entity=weak-game::WeakPtrRTTITarget::Bias;
+        if(!s.read(entity+game::Entity::ComponentCount,&count,4)||!s.read(entity+game::Entity::Components,&list,8)||!list||count<=0||count>512)continue;
         std::vector<uint64_t> comps;comps.resize(size_t(count));
         if(!s.read(list,comps.data(),comps.size()*8))continue;
         for(auto comp:comps){
@@ -874,23 +875,23 @@ std::vector<CatcherDetail> readStoryCatchers(const discovery::Sampler& s,uint64_
             if(!comp||!s.read(comp,&vtable,8))continue;
             // The titan (type 3) has no catcher base component: its life is kept by its own damage component, which
             // also writes the record's percent (+0xf4). UNVERIFIED until a live read.
-            if(r[0x28]==3&&vtable!=base+0x3daf340){
+            if(r[game::CatcherRecord::Type]==3&&vtable!=base+game::DSCatcherBaseComponent::Vtable){
                 uint64_t at=0;float now=0,full=0;
                 if(!titanHealth(s,base,comp,entity,at,now,full))continue;
                 CatcherDetail d;d.catcher.life=at;d.catcher.percent=now/full*100.f;d.catcher.type=3;d.titanDamage=comp;d.titanEntity=entity;
                 double gpos[3]{};
-                if(s.read(entity+0xc8,gpos,24)&&std::isfinite(gpos[0])&&std::isfinite(gpos[1])&&std::isfinite(gpos[2])){
+                if(s.read(entity+game::Entity::Position,gpos,24)&&std::isfinite(gpos[0])&&std::isfinite(gpos[1])&&std::isfinite(gpos[2])){
                     d.hasPos=true;d.pos={gpos[0],gpos[2],gpos[1]};
                 }
                 out.push_back(d);break;
             }
-            if(vtable!=base+0x3daf340)continue;
-            if(!s.read(comp+0x48,&ownerEntity,8)||ownerEntity!=entity||!s.read(comp+0x58,&owner,4)||owner!=id||!s.read(comp+0x138,life,8))break;
+            if(vtable!=base+game::DSCatcherBaseComponent::Vtable)continue;
+            if(!s.read(comp+game::EntityComponent::Owner,&ownerEntity,8)||ownerEntity!=entity||!s.read(comp+game::DSCatcherBaseComponent::Id,&owner,4)||owner!=id||!s.read(comp+game::DSCatcherBaseComponent::Full,life,8))break;
             if(!(life[0]>0)||!(life[1]>=0)||life[1]>life[0])break;
             CatcherDetail d;
-            d.catcher.life=comp+0x13c;d.catcher.percent=life[1]/life[0]*100.f;d.catcher.type=r[0x28];
+            d.catcher.life=comp+game::DSCatcherBaseComponent::Life;d.catcher.percent=life[1]/life[0]*100.f;d.catcher.type=r[game::CatcherRecord::Type];
             double gpos[3]{};
-            if(s.read(entity+0xc8,gpos,24)&&std::isfinite(gpos[0])&&std::isfinite(gpos[1])&&std::isfinite(gpos[2])){
+            if(s.read(entity+game::Entity::Position,gpos,24)&&std::isfinite(gpos[0])&&std::isfinite(gpos[1])&&std::isfinite(gpos[2])){
                 d.hasPos=true;d.pos={gpos[0],gpos[2],gpos[1]};   // game (x,y,z-up) -> core (x,y-up,z)
             }
             out.push_back(d);break;
@@ -901,11 +902,11 @@ std::vector<CatcherDetail> readStoryCatchers(const discovery::Sampler& s,uint64_
 
 std::string actorUnitsSummary(const discovery::Sampler& s,uint64_t base){
     uint64_t manager=0,units=0;int32_t count=0;
-    if(!s.read(base+0x7bbb8c0,&manager,8)||!manager||!s.read(manager+0x440,&count,4)||!s.read(manager+0x448,&units,8)||!units||count<=0||count>256)return {};
+    if(!s.read(base+game::GameActorManager::Slot,&manager,8)||!manager||!s.read(manager+game::GameActorManager::UnitCount,&count,4)||!s.read(manager+game::GameActorManager::Units,&units,8)||!units||count<=0||count>256)return {};
     std::ostringstream o;
     for(int32_t i=0;i<count;++i){
         uint64_t unit=0,vt=0;uint32_t n=0;
-        if(s.read(units+8*uint64_t(i),&unit,8)&&unit&&s.read(unit,&vt,8)&&s.read(unit+0x40,&n,4)&&n>0)
+        if(s.read(units+8*uint64_t(i),&unit,8)&&unit&&s.read(unit,&vt,8)&&s.read(unit+game::GameActorUnit::ActorCount,&n,4)&&n>0)
             o<<" 0x"<<std::hex<<(vt-base)<<std::dec<<":"<<n;
     }
     return o.str();

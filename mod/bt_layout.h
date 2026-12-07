@@ -75,6 +75,7 @@ constexpr uint64_t Request=0x29fafb0,Notify=0x2a1c0e0,RecordEnd=0x2a6ad30,EndRea
 
 // ---- Additions while the migration runs (folded into the sections above afterwards) ---------------------------------
 // group-a additions
+namespace DSCatcherBaseComponent { constexpr uint64_t Fight=0x50,Id=0x58,TimerDone=0x265,EndSent=0x274; }
 
 // group-b additions
 

@@ -20,15 +20,15 @@
 //      requested (bit 2 of T+8), which the game's state scheduler runs at its next pass with the state's own cleanup.
 // Not covered: a mission's own failure that asks Game Over or Annihilation without a catch, scripted deaths. Off at any world change (another porter entity or parameter component, or a load); with the
 // config key it is switched on again in each settled world.
+#include "bt_layout.h"
 #include "discovery.h"
 #include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
 namespace mod::godmode {
-constexpr uint64_t PorterVtable=0x3d7d0d8,ParamsVtable=0x3d7cb10,LifeVtable=0x3d7cbb0;
-constexpr uint64_t PorterParams=0x54c0,PorterLife=0x54e0,ComponentOwner=0x48,LifeParams=0x98;
-constexpr uint64_t FlagWord=0x5c8,BloodValue=0xc0,BloodMax=0xc4;
+constexpr uint64_t LifeParams=0x98;
+constexpr uint64_t FlagWord=0x5c8;
 constexpr uint32_t NoDamage=1u<<23,NoDamageHit=1u<<24,NeverDead=1u<<25,Held=NoDamage|NoDamageHit|NeverDead;
 constexpr uint64_t GodSlot=0x7be6a50,GodField=0x24;
 constexpr int32_t GodOff=0,GodOn=1,GodInvulnerable=2;
@@ -65,7 +65,6 @@ bool release(const discovery::Sampler&,uint64_t entity,const FloatWrite&);
 // exit request bit 2 in T+8; false when there is no catch or anything changed.
 struct Catch { uint64_t state=0;uint32_t handle=0;uint8_t flags=0; };
 constexpr uint64_t DragContext=0xd8,ContextOffset=0x4a0,ContextHandle=0xc;
-constexpr uint32_t NoHandle=0x1fffff;
 std::optional<Catch> caught(const discovery::Sampler&,uint64_t entity);
 using ByteWrite=std::function<bool(uint64_t at,uint8_t value)>;
 bool letGo(const discovery::Sampler&,uint64_t entity,const ByteWrite&);
@@ -82,7 +81,6 @@ Branch eatBranch(const discovery::Sampler&);
 // The game state words (*(image+0x7bf6e88): current +8, requests +0x10) and the catcher manager's annihilation fields
 // (*(image+0x7bee060): +0x2c0, written 0x3a83126f just before the catcher's own request, +0x2c4, +0x2cc), read when the
 // Annihilation bit (17) rises, to tell which path asked it.
-constexpr uint64_t GameStateSlot=0x7bf6e88,CatcherManagerSlot=0x7bee060;
 constexpr uint64_t AnnihilationBit=1ull<<17,GameOverBit=1ull<<13;
 std::string annihilationSource(const discovery::Sampler&);
 
@@ -118,7 +116,7 @@ public:
     std::string lastOff;
 private:
     bool on_=false,auto_=false,dead_=false;uint64_t entity_=0,params_=0;uint32_t had_=0;
-    std::optional<int32_t> godBefore_;std::string autoWhy_;bool patched_=false,annihilating_=false;uint32_t sparedHandle_=NoHandle;
+    std::optional<int32_t> godBefore_;std::string autoWhy_;bool patched_=false,annihilating_=false;uint32_t sparedHandle_=game::GameActor::NoActor;
     void stop(const discovery::Sampler&,const Api&);
     void patch(const discovery::Sampler&,const Api&);   // god mode and the eat branch back; the flags are off's
 };
