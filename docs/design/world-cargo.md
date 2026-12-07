@@ -116,8 +116,8 @@ Consequences:
 
 **Identity.** Nothing in a MULE's cargo record is the same in two games, and two games roll different items whenever
 their story facts, unlocks, friendship or draw counts differ (hypothesis `M3`, likely). The MULE is the same: its
-locator's ObjectUUID is authored, and group play already names MULEs across games by it (`groupmules`, world MULE
-authority). So the ledger names **the MULE's loot round**: `m<locator uuid>.<k>`.
+locator's ObjectUUID is authored, and group play already names MULEs across games by it (world MULE
+authority, `worldmules`). So the ledger names **the MULE's loot round**: `m<locator uuid>.<k>`.
 
 **Flows.**
 - A porter takes an item from a MULE (after the knock-out drop, from its back, or the knock-out item): the game

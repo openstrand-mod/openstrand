@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 57 | 0 | 0 | 0 | 0 | 57 |
+| [New — please test](#new--please-test) | 56 | 0 | 0 | 0 | 0 | 56 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 47 | 2 | 13 | 6 | 1 | 69 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 116 | 2 | 13 | 6 | 2 | 139 |
+| All | 115 | 2 | 13 | 6 | 2 | 138 |
 
 ## New — please test
 
@@ -184,9 +184,6 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Map markers shared (`group_markers`)** (id `group-markers`): In development; needs two PCs. [status](../STATUS.md#group-markers) · [record](VERIFICATION.md#map-markers-shared-in-group-play)
   - Task: Check in two real games that a player's map pins appear on the other's map as a custom marker with his name (not run live); then add it to the launcher's group config.
   - Test: Developer test: the launcher does not write `group_markers` yet, so both games need it on in a hand-written group config. Do: player A puts a pin on his map; player B opens his map. Expect: within about 20 s B's map shows the pin labelled with A's name; removing it removes it for B.
-- **MULEs in the same place (`group_enemy_positions`)** (id `group-enemy-positions`): Experimental; needs two PCs. [status](../STATUS.md#group-enemy-positions) · [record](VERIFICATION.md#mules-in-the-same-place-in-group-play)
-  - Task: Run two games at one MULE camp again and measure how far apart the two games' MULEs are after the latest changes (6 m walking teleport, a new destination every 1 m or 1 s; not yet run live), including an alarmed MULE's walking speed (unknown).
-  - Test: Setup: two games on one group server with the default settings (the launcher writes `group_enemies` and `group_enemy_positions`). Do: both players stand at one MULE camp, then one alarms it. Expect: each MULE stands and walks in about the same place in both games.
 - **The world's gazers notice every Sam: each one is run by the game of the Sam it notices, the other games show an asleep copy that follows it (`group_gazer_authority`)** (id `group-enemy-authority-gazers`): In development (following and sleeping run live, hunts and grabs not); needs two PCs. [status](../STATUS.md#group-enemy-authority-gazers) · [reference](reference/features/enemies.md#gazers-that-notice-every-sam-group_gazer_authority)
   - Task: Run two games in one BT area (rain) with the option on and check that each gazer reacts to the Sam it can hear, that the copy in the other game sleeps, follows in place and pose and does not hunt or grab this game's Sam (the actor update's detection phase is unknown), the hand-over, a hit on a puppet, and that nothing stays asleep or wrapped when a game leaves.
   - Test: Developer test: a hand-written `mod.json` with `group_enemies`, `group_enemy_authority` and `group_gazer_authority` on in both games (the launcher does not write this key). Do: two players stand in one BT area, one walks toward a gazer while the other stays crouched and far, then the walker leaves. Expect: the gazer notices the walker in his game and floats the same way in the other game, the other game's copy does not attack its Sam, and it wakes when the walker leaves.

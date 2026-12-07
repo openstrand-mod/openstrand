@@ -1,9 +1,9 @@
 # The world's enemies in group play
 
-MULEs, BTs, roads, footpaths and structure levels shared through the server, and MULEs kept in the same place.
+MULEs, BTs, roads, footpaths and structure levels shared through the server, and MULEs run by one game for everyone.
 Engineering reference. Paths are relative to the repository root; a file name without a folder is in `mod/`. The
 server side: [What happens to the world's enemies](../server-api.md#world-events),
-[MULEs in the same place](../server-api.md#mule-steering), [Roads paved
+[MULE steering](../server-api.md#mule-steering), [Roads paved
 together](../server-api.md#roads-paved-together), [Footpaths walked
 together](../server-api.md#footpaths-walked-together). Configuration keys:
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
@@ -61,78 +61,15 @@ section), and campaign story bosses with `group_bosses` ([Story bosses together]
 
 ## MULEs in the same place in group play
 
-Configuration: `group_enemy_positions` (off by default).
-
-`group_enemies` shares who is down and which camp is alarmed; each game still walks its own MULEs, so two players raiding
-one camp saw its MULEs in different places. With `group_enemy_positions` (needs `group_enemies` and `others`) the MULEs of a camp stand in the same places for the players near it, through the
-relay (`groupmules.h`):
-
-- **Enemy groups.** The MULEs are grouped by the cell of a 128 m grid they stand in (the game's flat axes). Every 200 ms
-  the mod samples its standing MULEs within 80 m of its porter (100 m for one already sampled; at most 12, the nearest;
-  `enemy_poses.h` Sampler, so riders and fast MULEs are flagged).
-- **One authority per group: the nearest porter.** Only the game that holds a group says it: about twice a second a
-  STEER ([MULEs in the same place](../wire-protocol.md#mules-in-the-same-place), types 106 and 107) with each group it holds, its porter's distance
-  to the cell's centre and its MULEs there (locator UUID key, position, heading, flags), which the server passes to the
-  players near who are shown it. A game takes a group with MULEs near its porter when nobody holds it, or when its porter
-  is 15 m nearer the centre than the holder's (the hand-off's hysteresis). Two holders settle it at the next STEER: the
-  nearer keeps it, the lower player id on a tie. A holder lets a group go when none of its MULEs is near any more, and
-  holds nothing once silent for 1.5 s. Nobody near: nothing is sent.
-- **One MULE, one voice.** Live, the edge of two cells (x = 1408) ran through the camp and each of two porters 8 m apart
-  held one side; a MULE that patrols across the edge stood on one side in one game and on the other side in the other,
-  so both holders said it (and neither followed) or neither did (and nobody corrected it: 17 to 22 m apart for a
-  quarter of a minute). Now a holder also says the MULEs near it that stand in a group held elsewhere here when no
-  holder says them from the group they stand in there (in its own nearest group: the wire's poses need not stand in
-  their group's cell), and a MULE that two holders say is the better claim's (one said from the group it stands in
-  first, then the distance of the group it is said in, then the lower id): the other game follows it like any other.
-- **The others follow.** For each group held elsewhere, the MULEs with the same key walk to the holder's places with the
-  game's own forced destination (`mule_goal.h` steer), and are teleported with the
-  MULE actor's own teleport from 6 m off while they take the walk (`groupmules::SteerSnapM`; 10 m in an earlier live run left the
-  followers 4 to 6.6 m off in median, so accuracy was put before fewer jumps) and from 4 m off when
-  they do not (`groupmules::SnapM`: a MULE that stands in a wait step refuses the forced destination; live, one stood
-  4.5 to 13 m from the holder's for half a minute with 77 refusals under the earlier 15 m for both), after 0.3 s and at
-  most every 2 s; a MULE without a body here is simply put there. Live, a walking copy trailed the holder's 5 to 9 m
-  once the camp was alarmed (the forced walk is slower than an alarmed MULE), so a lag of 6 m is put right by a
-  teleport. Below 0.75 m nothing is done; a MULE within 3 m of this porter, one down, one that rides or runs like a
-  vehicle is left alone (enemy_poses.h Corrector, the same rules). A game never moves a MULE it says itself. A holder's
-  poses older than a second move nothing.
-- **Aimed ahead** (after the live run of 2026-11-22: a copy given the holder's newest place every STEER, under a metre
-  on each time, hardly moved while the holder's MULE walked 2 to 3 m). Each holder's MULE has a velocity from the last
-  two places heard (0.25 to 2 s apart; none above 9 m/s, a jump). The place followed is moved on by it for the pose's
-  age (at most 3 m: where it is now, for the error and a teleport), and the walk goes to where it will be 2 s later (at
-  most 6 m beyond). A copy walking to its last destination gets a new one only when that is 1 m from the last or 1 s
-  old (each new destination makes the walk claim it again; 2 m and 2 s in an earlier live run gave too few while the holder's
-  MULE turned). A MULE slower than 0.3 m/s is aimed at where it stands.
-- **Running.** With the destination the copy is asked to run (the game's own move speed request, `mule_goal.h`;
-  `game_offsets.md`, "The walk's gait") when the holder's MULE goes faster than 2.2 m/s or the copy is 2 m behind one
-  that moves; otherwise no gait is written. Whether the game keeps a run asked from outside while its walk task writes
-  its own is not known: the summary counts it.
-- **Out of view.** While it follows, the mod reads the camera the HUD draws with (the aimed ping's read, `hudmarkers.h`;
-  only when the HUD markers are on); its view direction is the rotation row that points most nearly at the porter. A
-  copy whose place here and whose holder's place are both outside 70 degrees of it (and over 3 m from the camera) is
-  teleported from 1.5 m; in view the distances above stay. Without a camera read everything counts as in view.
-- **Bytes.** A STEER is 24 bytes, 12 a group and 22 a MULE: a camp of 12 MULEs costs its holder about 600 bytes a
-  second up and each other player near the same down; nobody else sends anything for it (`groupmules_test.cpp` budget,
-  `world/broadcast_test.cpp` steerBudget; 10 players at one camp: one sender).
-
-Log lines `MULEPOS` (holds, gives up, lets go, follows, sent walking, teleported, a summary every 10 s with the bytes
-(`teleports T (out of view H) kept K runs R (taken N) camera C/L`: teleports, those out of view, new destinations
-not given because the last still stood, runs asked and how often the game's reader showed one taken, looks with a
-camera read of looks that followed) and, while it follows, `error median M m max X m (N samples)`: at each look, how far each followed MULE with a body is
-from the holder's newest pose, riders and the ones within 3 m left out; this is the number to judge a live run by, as
-it does not depend on reading two games at the same moment); status `group_mules`. Tests: `groupmules_test.cpp`
-(holders, hand-off, ties, silence, cells, the edge through a camp, a late holder, the budget, teleports, a standing copy, a copy
-behind a running MULE, aiming ahead, running, out of view, the fake herd; mutants TIE, STALE, RELEASE, KEEP, HANDOFF,
-OWN, ORPHAN, REGULAR, STANDSNAP, STEERSNAP, LEAD, AGE, RETARGET, RUN, VIEW; `mule_goal_test.cpp` the gait write, mutant
-MULEGOAL_SPEED),
-`test_mules_group.py` (three copies of the real mod in the
-fake world through the real `openstrand-server`: Bob's copies walk to Ann's places and the one 30 m off is teleported, Ann's
-and a far player's never move, the hand-off when Bob comes nearer, the bytes; mutant build `fake-groupmules-keep.so`);
-config mutant CONFIG_GROUP_ENEMY_POSITIONS. Not in the launcher's group config. Not done: truck patrols (riders are left
-to each game), a MULE that stands in a wait step cannot be made to walk (it is teleported from 4 m instead), what the
-MULEs do when they arrive, a MULE that runs at this porter in this game is put back every 2 s like a standing one,
-fights hand to hand (each game's own), whether the run request holds against the walk task's own, and whether a copy
-that walks to a far destination keeps its walk (the model the numbers come from assumes a new destination costs half
-a second of standing).
+Retired after v0.3.7. `group_enemy_positions` walked a camp's MULEs to the places of one holder per 128 m cell. It is
+superseded by [MULEs that react to every Sam](#mules-that-react-to-every-sam-group_enemy_authority), which runs the same
+camp MULEs and Homo Demens with one game per MULE and an asleep copy in the others. The key in an old `launcher.ini` or
+mod config is accepted and ignored: the mod logs `CONFIG group_enemy_positions: a retired feature's key, ignored`.
+What changed for a player with the default settings: nothing for the MULEs authority follows (the nearest 24 within
+110 m of a porter with another player within 250 m), for trap members (Homo Demens, MULEs, soldiers; [their own
+authority](jobs.md#authority-the-engaged-sams-game-owns-a-member)) or for riders (left to each game before and now). A
+25th MULE in reach, and the moment before a MULE's first claim, are no longer walked to another game's place; each game
+runs its own copy. Its live results stay in [VERIFICATION.md](../../VERIFICATION.md#mules-in-the-same-place-in-group-play).
 
 ## MULEs that react to every Sam (group_enemy_authority)
 
@@ -153,7 +90,7 @@ them (`mod/worldmules.h`, the engineering reference is `research/world-mule-auth
   without a body is left alone (its AI is not there to sleep and it has no joints to read).
 - **Its key.** Bit 50 set, bit 51 clear, the low 40 bits a hash of the 16 bytes of its UUID, bits 40 to 47 the epoch. The key
   travels through the same STEER and ACT as a trap member's ([wire-protocol.md](../wire-protocol.md#mules-in-the-same-place)); a pose
-  with such a key goes to the table (or, for a MULE not followed yet, to the heard-poses store) and never to `group_enemy_positions`' holders.
+  with such a key goes to the table (or, for a MULE not followed yet, to the heard-poses store); any other key that is not a trap member's is dropped.
 - **Its authority.** The same table and rules as a trap member's: the game of the nearest able Sam within 80 m (a hit counts for
   10 m a point, a Sam that cannot be fought is never chosen, 8 m of hysteresis, 1.5 s hold, the epoch settles two claims, a
   silent authority is replaced after 3 s). A MULE nobody is within 120 m of has no authority: it stays native and awake in every
@@ -165,7 +102,7 @@ them (`mod/worldmules.h`, the engineering reference is `research/world-mule-auth
   made of it, no reset).
 - **Every other game's copy** has its AI asleep (`MsgSleepAIIndividual`) and shows the authority's copy exactly as a trap member's
   puppet does: the animation records and joint poses through ACT, placed between the samples' places, or put toward the STEER place
-  by the MULE actor's teleport without samples. A move of more than 15 m that this porter could see (either end in the camera's view, the HUD's camera read as in `group_enemy_positions`' hidden snaps) slides at 12 m/s; one he cannot see is put there at once; without a camera read the old rule holds (put there beyond 40 m). Hits on it are forwarded natively to the authority, which applies them to its
+  by the MULE actor's teleport without samples. A move of more than 15 m that this porter could see (either end in the camera's view, the HUD's camera read: the view is the rotation row that points most nearly at the porter, 70 degrees either side, beyond 3 m; `authority::view`) slides at 12 m/s; one he cannot see is put there at once; without a camera read the old rule holds (put there beyond 40 m). Hits on it are forwarded natively to the authority, which applies them to its
   awake copy; its condition is said back and followed (`enemyhit.h`, `mulehit.h`). A hand-over wakes the new authority's copy and
   puts the old one to sleep. A sleeping copy's AI that comes back awake (its body was made again, the camp woke it) is put to sleep again.
 - **When a game stops following a MULE** (out of reach, no body, it rides, the option off, the other players gone, a load) a copy it
@@ -177,17 +114,17 @@ them (`mod/worldmules.h`, the engineering reference is `research/world-mule-auth
 - **With `group_enemies`.** A down heard for a MULE that some game runs this way (it has an authority) is ignored: the authority's
   condition decides, and the copy that follows it is put down by the game's own defeat with `enemySync` told, so it is not echoed as a
   new down. A MULE nobody runs, or that this game does not follow, is put down by UUID as before. The camp alarm events stay as
-  they are. With `group_enemy_positions` also on, the MULEs some game runs by authority are not walked to the holder's places.
-- **Saves.** Nothing save-backed is written: a puppet is asleep and placed with the MULE actor's teleport, as the positions option does.
+  they are.
+- **Saves.** Nothing save-backed is written: a puppet is asleep and placed with the MULE actor's teleport, as the retired positions option did.
   What the game's MULE manager saves of a MULE is unknown to change; `research/world-mule-authority.md` section 4 lists the question.
 - **Lab.** `worldmules STAMP` prints a `WORLDMULE key K uuid U actor A player P epoch E mine yes|no puppet yes|no asleep yes|no cond C
   engaged E porter_m M heard_ms N` line per MULE and a summary; the log has `WORLDMULE` lines for each claim, and for a MULE followed for another game's place, sleep and wake and a
   summary every 10 s (`followed N mine N puppets N claims sleeps wakes forgotten looks`), `AUTHORITY world MULE` for each hand-over.
   The `ENEMYANIM` and `ENEMYHIT` lines count them with the trap members. With `puppet_probe` the `ENEMYPOSE`, `ENEMYREC`, `ENEMYLOOK` and `ENEMYWPN` dumps cover the two copies nearest this porter; `enemyanim dump all|off STAMP` (lab) switches all copies on or off.
-- **Tests.** `worldmules_test.cpp` (keys, which MULEs, the release, three games running a camp's MULEs one each, a hand-over by a hit,
+- **Tests.** `worldmules_test.cpp` (the fake herd, keys, which MULEs, the release, three games running a camp's MULEs one each, a hand-over by a hit,
   a lone game, the option off, a MULE that leaves; mutants ALONE, NO_BODY, RIDERS, NO_KEEP, NO_OTHER_KEEP, NO_CAP, RELEASE_TRACKED, FORGET_SLEPT,
   WAKE_ANY; on Linux and as a Windows exe), `trapsteer_test.cpp` (the world keys through the owner, the mirror and the split; mutant
-  WORLD_LEAK), `test_mules_world.py` (three copies of the real mod in the fake world through the real `openstrand-server`: each MULE of a
+  WORLD_DROPPED), `authority_test.cpp` (the camera view; mutant VIEW_NARROW), `test_mules_world.py` (three copies of the real mod in the fake world through the real `openstrand-server`: each MULE of a
   camp has one authority, awake there and asleep in the other game and put at its authority's place, a far player follows nothing, a
   hand-over, a game that ends wakes every MULE; mutant build `fake-worldmules-forget.so`), config mutant CONFIG_GROUP_ENEMY_AUTHORITY.
 - **Not done, unknown.** Trucks and their riders (left native in every game). A MULE's stolen cargo and its postbox delivery (per game).
@@ -212,7 +149,7 @@ notices runs it awake and native, every other game's copy has its AI asleep and 
   gazer another game runs whose said place is within 60 m of this porter (80 m) is followed too, whatever its own copy's place or LOD
   here (it must be alive). A gazer without a locator (made for the moment by the game) is never followed.
 - **Its key.** Bit 49 set (`bt_identity::memberKey`), the low 40 bits a hash of the locator UUID, bits 40 to 47 the epoch. It travels
-  in the same STEER and ACT as the MULEs' keys and goes to the table, never to `group_enemy_positions`' holders.
+  in the same STEER and ACT as the MULEs' keys and goes to the table.
 - **Its authority.** The same table (hysteresis, hold, epoch, stale) with the interest `bt_authority.h` computes: a Sam is audible to a
   gazer within 12 m (6 m crouched, none with the breath held), 20 m per m/s of speed (half when crouched), 80 m in a vehicle; the nearest
   audible Sam wins; when none is audible the authority stays. A Sam that is down or caught is never chosen; a Sam a gazer holds keeps it

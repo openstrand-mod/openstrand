@@ -226,7 +226,7 @@ against the same bounds as the menu's. Each kind has a **tier** the server's pol
 **Who runs an action.** `where: "self"` (the game whose porter fired it), `"team"` (every member's own game: a rain,
 a message), or `"one"` (one game for everyone near: spawns). For `one` the game that fired it runs it and the others
 are told; an action that makes actors in one game only is useless to the others until the spawned actors can be
-matched across games (a job-scoped key, for `group_enemy_positions`; phase 2, see the risks).
+matched across games (a job-scoped key; the trap members' authority below).
 
 ### Modes
 
@@ -505,12 +505,12 @@ on the dashboard's coordinate map for polygons and checkpoints (the same JSON).
 
 **Spawns in co-op** are the hard part: each player's game is its own world. A spawn action with `where: "one"` runs in
 the game that fired it; the others need the same actors. Plan: every game in the team runs the spawn itself with a
-**job-scoped key** (job digest, trigger id, index) that `group_enemy_positions` uses instead of the locator UUID, so
-one game holds the group and the others follow (as for camp MULEs today), and `group_enemies` shares who is down by
-that key. Spawned actors are removed when the run ends, never saved.
+**job-scoped key** (job digest, trigger id, index) in place of the locator UUID, so one game holds each member and the
+others follow ([the trap members' authority](#authority-the-engaged-sams-game-owns-a-member)), and `group_enemies`
+shares who is down by that key. Spawned actors are removed when the run ends, never saved.
 
 Tests: each spawner's handler in the fake world (a stand-in actor list), the job-scoped keys through
-`groupmules_test.cpp`, the catalogue's entries parsed and refused for a save that is not far enough; live: spawn a
+`trapsteer_test.cpp`, the catalogue's entries parsed and refused for a save that is not far enough; live: spawn a
 group in two games and compare places (the MULE smoke's paired reads), a BT area's timefall in both.
 
 Risks: spawned actors that persist in the save or break a camp's script; a boss outside its arena (tar, paths);
@@ -604,8 +604,8 @@ and trigger). `jobrunner.h` (`Glue::handle`) makes this game's part only when it
 | Cleanup (the stage the trap fired in ends, or the run) | `catcherat_end 101`, `mulerelease 0 K` | `mulerelease 0 K` (its own key); `catcherat_end 101` only while this game shows a fight as a visitor |
 
 - **Why MULEs are made again, not shared:** MULEs of the reinforcement request (`0x2b2dce0`) belong to a unit's pool,
-  not to a locator, so they have no locator UUID that `group_enemies` (put down by UUID) or `group_enemy_positions`
-  (moved by UUID) could match in another game; the other games do not have them at all. Each member's game makes its
+  not to a locator, so they have no locator UUID that `group_enemies` (put down by UUID) or `group_enemy_authority`
+  (keyed by UUID) could match in another game; the other games do not have them at all. Each member's game makes its
   own at the trap's place instead. What one member does to his MULEs is not seen in the others' games.
 - **Why the boss is not made again:** two catcher fights would be two catchers with two lives. The fight one game owns
   is shared through fights with visitors, which already carry the catcher's life, the visitors' damage and the end.
@@ -666,7 +666,7 @@ TrapCleared, TrapGone and TrapDespawned name a trap, not a kind; TrapLife is for
 With `games` `all` one game owns the trap (`owner`: `trigger`, the member who set it off, the default; or `host`, who
 started the convoy) and says where each member is; every other game moves its own copy there (`mod/trapsteer.h`):
 
-- **On the wire:** the relay's STEER (types 106 and 107, the path of `group_enemy_positions`): at most 12 members a
+- **On the wire:** the relay's STEER (types 106 and 107, also used by `group_enemy_authority`): at most 12 members a
   STEER, one STEER every 400 ms, the members that were said longest ago first, so 12 members are said 2.5 times a
   second and more take turns. A member's key: the convoy's id, the trigger, its index in the trap (the trap's groups by
   key, each counted by its asked count); flags alive, attacking, caught. The server passes a STEER on only while its
