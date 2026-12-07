@@ -646,11 +646,14 @@ struct Runtime final {
     // answers how many Sams one game holds and nothing of it is on the wire. otherBodies are the other players' bodies.
     std::function<mod::others::BodyParts()> bodyParts;
     std::unique_ptr<mod::others::Bodies> crowdBodies,otherBodies;size_t crowdWanted=0;
-    uint64_t crowdNotedAt=0,crowdWorstUs=0,crowdSumUs=0,crowdTicks=0,crowdTickAt=0,crowdGapWorstMs=0;
+    // The plan's and the relay's state, the crowd's tick timings and the nearest-player pick: OthersState in
+    // runtime_others.h, held in othersState (featurestate.h) and read by mod_runtime_presence.cpp and
+    // mod_runtime_events.cpp alone.
+    struct OthersState;mod::FeatureState<OthersState> othersState;
     // Other players (others.h), presence only: a body each, besides the one partner. Config `others` is the most there
     // may be (0 = off). Through the relay's broadcast mode (`crowd`, crowd.h: one client for everybody); `others` is that
     // Crowd, and everything past the transport uses it.
-    std::unique_ptr<mod::others::Players> others;mod::crowd::Crowd* crowd=nullptr;mod::others::Plan othersPlan;uint64_t othersNotedAt=0;std::array<size_t,4> othersNoted{{~size_t(0),0,0,0}};
+    std::unique_ptr<mod::others::Players> others;mod::crowd::Crowd* crowd=nullptr;
     mod::deathpose::Tracker deathPose;mod::photomode::Guard photoGuard;bool photoModeNow=false,pauseOnlyNow=false;
 #ifdef MOD_FAKE_NETWORK
     std::atomic<bool> fakePhotoMode{false};std::atomic<uint64_t> fakeUiFlags{0};std::map<uint64_t,uint32_t> fakeOtherActions;
@@ -669,10 +672,7 @@ struct Runtime final {
     // of order"); one clock per pass stays the rule, so that lateness and delay are measured on one reading.
     // The relay (core/broadcast.h; config relay, relay_key, player_id): a second UDP socket connected to the players' own
     // server, which says who is near and copies the updates to them. Polled by the network thread under `mutex`.
-#ifndef MOD_FAKE_NETWORK
-    SOCKET relaySocket=INVALID_SOCKET;
-#endif
-    bool relayOnline=false;uint64_t relayIn=0,relayOut=0,relayNotedAt=0;
+    uint64_t relayIn=0;   // datagrams from the relay (the socket, its state and the other counters are in OthersState)
 #ifdef MOD_FAKE_NETWORK
     // The fake world has no relay socket: the test is the socket; it takes the client's datagrams for the relay from
     // relayOutgoing and hands over the relay's (mod_test_relay_*).
@@ -809,7 +809,7 @@ struct Runtime final {
     // --- What the other players carry, drawn on their bodies (cargo_stack.h): one stack per body, by the player's id
     // (config others_carry: the nearest N others who carry something and whose body wears a copy of the backpack).
     // `puppet.ride` "stack at ..." / "stack across ..." move the cases.
-    std::unique_ptr<mod::stack::Stacks> stacks;mod::others::Nearest othersNearest;
+    std::unique_ptr<mod::stack::Stacks> stacks;
 #ifdef MOD_FAKE_NETWORK
     struct FakeCase {uint32_t item=0;std::array<double,3> at{};};std::map<uint64_t,FakeCase> fakeCases;uint64_t fakeCaseNext=0x50000000;
 #endif
