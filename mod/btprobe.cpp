@@ -5,7 +5,7 @@
 #include "enemyanim.h"
 #include "moverclamp.h"
 #include "mule_goal.h"
-#include "multitarget.h"
+#include "actor_layout.h"
 #include "mstate.h"
 #include "posehook.h"
 #include "wrapguard.h"
@@ -25,9 +25,8 @@ std::string hex(uint64_t v){char t[24];std::snprintf(t,sizeof t,"0x%llx",(unsign
 bool sane(const Vec3& v){for(double x:v)if(!std::isfinite(x)||std::fabs(x)>PlaceMaxM)return false;return true;}
 double dist3(const Vec3& a,const Vec3& b){double d=0;for(int i=0;i<3;++i)d+=(a[size_t(i)]-b[size_t(i)])*(a[size_t(i)]-b[size_t(i)]);return std::sqrt(d);}
 std::optional<Vec3> vec(const discovery::Sampler& s,uint64_t at){Vec3 v{};if(!at||!s.read(at,v.data(),24)||!sane(v))return std::nullopt;return v;}
-// The entity of an actor: the weak link +0x68 less 0x20 [rec: multitarget.h actorEntity].
-uint64_t entityOf(const discovery::Sampler& s,uint64_t actor){
-    const auto link=q(s,actor+game::GameActor::EntityWeak);if(!link||*link<game::WeakPtrRTTITarget::Bias||!pointerLike(*link-game::WeakPtrRTTITarget::Bias))return 0;return *link-game::WeakPtrRTTITarget::Bias;}
+// The entity of an actor: the weak link +0x68 less 0x20.
+uint64_t entityOf(const discovery::Sampler& s,uint64_t actor){return actorlayout::actorEntity(s,actor);}
 }
 const char* kindName(Kind k){return k==Kind::Gazer?"gazer":k==Kind::Catcher?"catcher":"hands";}
 
@@ -93,7 +92,7 @@ std::optional<std::vector<Comp>> componentsOf(const discovery::Sampler& s,uint64
     if(!s.read(entity+game::Entity::ComponentCount,&n,4)||!array||(n&&!pointerLike(*array))||n>256)return std::nullopt;
     std::vector<Comp> out;
     for(uint32_t i=0;i<n;++i){auto p=q(s,*array+8*uint64_t(i));if(!p||!pointerLike(*p))continue;
-        Comp c;c.address=*p;if(auto v=q(s,*p)){c.vtable=*v;if(auto name=multitarget::className(s,base,*v))c.name=*name;}out.push_back(c);}
+        Comp c;c.address=*p;if(auto v=q(s,*p)){c.vtable=*v;if(auto name=actorlayout::className(s,base,*v))c.name=*name;}out.push_back(c);}
     return out;
 }
 const Comp* byName(const std::vector<Comp>& v,const char* name){for(const auto& c:v)if(c.name==name)return &c;return nullptr;}
@@ -118,7 +117,7 @@ Ai aiOf(const discovery::Sampler& s,uint64_t base,uint64_t entity,const std::vec
     for(const auto& k:comps)if(k.vtable==base+mulegoal::DsComponentVtable){c=&k;break;}
     if(!c){a.why=byName(comps,"AIIndividualComponent")?"only the base AIIndividualComponent (not the DS class)":"the entity has no DSAIIndividualComponent";return a;}
     a.component=c->address;
-    a.owner=q(s,c->address+multitarget::ComponentOwner)==std::optional<uint64_t>(entity);
+    a.owner=q(s,c->address+actorlayout::ComponentOwner)==std::optional<uint64_t>(entity);
     a.ai=q(s,c->address+mulegoal::ComponentAi);a.aiAgain=q(s,c->address+mulegoal::ComponentAiAgain);
     if(!a.ai||!pointerLike(*a.ai)){a.why="the AI pointer does not read";return a;}
 #ifndef MUTANT_BTPROBE_AGREE
@@ -133,7 +132,7 @@ Ai aiOf(const discovery::Sampler& s,uint64_t base,uint64_t entity,const std::vec
     a.classOk=true;
 #endif
     a.sleep=get<uint8_t>(s,*a.ai+mulegoal::AiState);
-    a.alert=get<int32_t>(s,*a.ai+multitarget::AiAlert);a.wanted=get<int32_t>(s,*a.ai+multitarget::AiWanted);a.target=q(s,*a.ai+multitarget::AiTarget);
+    a.alert=get<int32_t>(s,*a.ai+actorlayout::AiAlert);a.wanted=get<int32_t>(s,*a.ai+actorlayout::AiWanted);a.target=q(s,*a.ai+actorlayout::AiTarget);
     if(!a.owner)a.why="the component's owner is not this entity";
     else if(!a.agree)a.why="the component's two AI pointers differ";
     else if(!a.classOk)a.why="the AI is not a DSAIIndividual";
@@ -156,7 +155,7 @@ Bt read(const discovery::Sampler& s,uint64_t base,const Ref& r,const Vec3& porte
         if(s.read(base+posehook::Descriptor,&id,2)&&id){
             auto rd=[&](uint64_t at,void* out,size_t n){return s.read(at,out,n);};
             const auto hs=posehook::handlers(r.entity,id,rd);b.handlers=uint32_t(hs.size());
-            for(const auto& h:hs){std::string name="?";if(const auto vt=q(s,h.object))if(const auto c=multitarget::className(s,base,*vt))name=*c;
+            for(const auto& h:hs){std::string name="?";if(const auto vt=q(s,h.object))if(const auto c=actorlayout::className(s,base,*vt))name=*c;
                 b.handlerClasses.push_back(name+"@"+(h.fn>=base?hex(h.fn-base):hex(h.fn)));}}}
     if(r.kind==Kind::Gazer&&r.actor){
         const uint64_t a=r.actor;

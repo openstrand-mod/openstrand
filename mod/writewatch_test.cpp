@@ -204,6 +204,10 @@ int main(){
             mod::discovery::Sampler s([&](uint64_t at,void* p,size_t n){return m.read(at,p,n);},B);
             auto rest=gazers(s,{0,0,0},false);REQUIRE(rest.size()==2&&rest[0].actor==0x200003400&&rest[1].actor==0x200003000);
             auto hunt=gazers(s,{0,0,0},true);REQUIRE(hunt.size()==1&&hunt[0].actor==0x200003800&&hunt[0].state==2&&hunt[0].distance==30);}
+        // ---- `group last`: the newest live group (a live run named group 1 while its MULEs were group 14) ----
+        {const std::map<uint32_t,bool> groups{{1,false},{3,true},{14,true},{20,false}};
+            REQUIRE(newestLive(groups,[](bool alive){return alive;})==14);
+            REQUIRE(newestLive(std::map<uint32_t,bool>{{2,false}},[](bool alive){return alive;})==0);}
         // ---- formatting ----
         REQUIRE(where(0x140123000,game())=="image+0x123000"&&where(0x7ff800000010ull,game())=="mod.dll+0x16"&&where(0x1000,game())=="0x1000");
         // Off Windows there is no engine: it says so.

@@ -1,0 +1,426 @@
+#include "spawners.h"
+#include "codepatch.h"
+#include "census.h"
+#include "bodypool.h"
+#include "multiboss.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <exception>
+#include <iomanip>
+#include <memory>
+#include <sstream>
+#include <stdexcept>
+#ifdef _WIN32
+#include "enemy_poses.h"
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+#include "spawners_internal.h"
+namespace mod::spawners {
+using namespace detail;
+
+// ---- Natives ----
+#ifdef _WIN32
+namespace detail {
+void check(discovery::Sampler& s,uint64_t rva,std::initializer_list<uint8_t> want,const char* what){
+    std::vector<uint8_t> got(want.size());
+    if(!s.read(s.base+rva,got.data(),got.size())||!std::equal(got.begin(),got.end(),want.begin()))throw std::runtime_error(std::string(what)+" differs from the pinned image");
+}
+}
+#endif
+CatcherApi nativeCatcher(discovery::Sampler& s){
+#ifndef _WIN32
+    (void)s;throw std::runtime_error("the catcher natives need the game (Windows)");
+#else
+    check(s,game::CatcherNative::Request,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48},"the fight request 0x29fafb0");
+    check(s,game::CatcherNative::FightRuns,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x99,0xe8,0x00,0x00},"the running-fight guard 0x2a15050");
+    check(s,game::CatcherNative::InSphere,{0xc5,0xfb,0x10,0x52,0x10,0xc5,0xfb,0x10,0x4a,0x08,0xc5,0xfb,0x10,0x02,0x48,0x8b},"the cleared-sphere guard 0x2a158e0");
+    check(s,game::CatcherNative::Command,{0x40,0x55,0x48,0x8d,0x6c,0x24,0xa9,0x48,0x81,0xec,0xd0,0x00,0x00,0x00,0x48,0x8b},"the catcher command 0x2a928c0");
+    check(s,game::CatcherNative::Eligible,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56},"the territory check 0x2a15c00");
+    check(s,game::GameActorManager::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83},"the actor lookup 0x22fa980");
+    check(s,KindOf,{0x80,0x79,0x04,0x04,0x75,0x1e,0x80,0x7a,0x04,0x04,0x75,0x18,0x80,0x79,0x06,0x00},"the kind check 0x19f4770");
+    const uint64_t B=s.base;CatcherApi a;
+    auto manager=[B]{return *reinterpret_cast<uint64_t*>(B+game::DSCatcherManager::Slot);};
+    a.running=[B,manager]{const uint64_t C=manager();return C&&reinterpret_cast<bool(*)(uint64_t)>(B+game::CatcherNative::FightRuns)(C);};
+    a.cleared=[B,manager](const Vec3& p){const uint64_t C=manager();return !C||reinterpret_cast<bool(*)(uint64_t,const double*)>(B+game::CatcherNative::InSphere)(C,p.data());};
+    a.usable=[B,manager](uint64_t territory){const uint64_t C=manager();return C&&territory&&reinterpret_cast<bool(*)(uint64_t,uint64_t)>(B+game::CatcherNative::Eligible)(C,territory);};
+    a.request=[B,manager](const Vec3& p,uint8_t type)->uint32_t{
+        const uint64_t C=manager();if(!C)return game::GameActor::NoActor;
+        // puppet::Transform: 3 f64 and 9 f32; command 0 passes the identity rotation (image+0x4591d70).
+        alignas(16) uint8_t t[0x40]{};std::memcpy(t,p.data(),24);const float identity[9]={1,0,0,0,1,0,0,0,1};std::memcpy(t+24,identity,36);
+        return reinterpret_cast<uint32_t(*)(uint64_t,const uint8_t*,uint8_t,uint64_t,uint32_t)>(B+game::CatcherNative::Request)(C,t,type,0,1);};
+    a.mark=[B,manager](uint32_t id){
+        // Catcher command 0 after its request (0x2a92b85..0x2a92c0e): the actor's flag bit 47 at +0xe0 when it is of the
+        // catcher kind (image+0x4c00660), then C+0x112 = 1, and C+0x111 = 1 while C+0x110 is set.
+        const uint64_t M=*reinterpret_cast<uint64_t*>(B+game::GameActorManager::Slot);
+        if(M)if(uint64_t actor=reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(B+game::GameActorManager::ActorById)(M,id&game::GameActor::NoActor)){
+            auto* vt=*reinterpret_cast<uint64_t**>(actor);const uint64_t info=reinterpret_cast<uint64_t(*)(uint64_t)>(vt[0])(actor);
+            const uint16_t mine=*reinterpret_cast<uint16_t*>(info),lo=*reinterpret_cast<uint16_t*>(B+CatcherKind),span=*reinterpret_cast<uint16_t*>(B+CatcherKind+2);
+            const bool kind=int16_t(mine|lo)<0?reinterpret_cast<bool(*)(uint64_t,uint64_t)>(B+KindOf)(info,B+CatcherKind):uint16_t(mine-lo)<=span;
+            if(kind)*reinterpret_cast<uint64_t*>(actor+0xe0)|=0x800000000000ull;}
+        const uint64_t C=manager();
+        if(C){*reinterpret_cast<uint8_t*>(C+0x112)=1;if(*reinterpret_cast<uint8_t*>(C+0x110))*reinterpret_cast<uint8_t*>(C+0x111)=1;}};
+    a.command=[B](uint8_t k){reinterpret_cast<void(*)(uint8_t)>(B+game::CatcherNative::Command)(k);};
+    check(s,ActorRelease,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48},"the actor release 0x22fbd10");
+    a.find=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+game::GameActorManager::Slot);return M?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(B+game::GameActorManager::ActorById)(M,id&game::GameActor::NoActor):0;};
+    a.release=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+game::GameActorManager::Slot);return M&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(B+ActorRelease)(M,&id);};
+    // The end message to one fight (catcher command 1 calls it with id -1 at 0x2a92aa4): rcx C, edx the id, r8 a u32
+    // reason, r9d 0, [rsp+0x20] 0; it takes the manager's lock C+0xe8 itself.
+    check(s,game::CatcherNative::EndReason,{0x4c,0x8b,0xdc,0x55,0x53,0x49,0x8d,0x6b,0xa9,0x48,0x81,0xec,0xb8,0x00,0x00,0x00},"the fight end message 0x2a6cf20");
+    a.endOne=[B,manager](uint32_t id){
+        const uint64_t C=manager();if(!C||!id||id==0xffffffffu)return;   // never 0 (the newest) or -1 (every fight)
+        const uint32_t reason=EndReason;
+        reinterpret_cast<void(*)(uint64_t,uint32_t,const uint32_t*,uint32_t,uint32_t)>(B+game::CatcherNative::EndReason)(C,id,&reason,0,0);};
+    a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
+    return a;
+#endif
+}
+MuleApi nativeMules(discovery::Sampler& s){
+#ifndef _WIN32
+    (void)s;throw std::runtime_error("the MULE natives need the game (Windows)");
+#else
+    check(s,Reinforce,{0x4c,0x8b,0xdc,0x49,0x89,0x73,0x18,0x49,0x89,0x7b,0x20,0x41,0x55,0x41,0x56,0x41},"the reinforcement request 0x2b2dce0");
+    check(s,ActorRelease,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48},"the actor release 0x22fbd10");
+    check(s,game::Engine::Free,{0x48,0x83,0xec,0x28,0x4c,0x8b,0xc1,0x48,0x85,0xc9,0x0f,0x84,0xbb,0x00,0x00,0x00},"the game's free 0x19d5870");
+    check(s,RegistryQuery,{0x48,0x8b,0xc4,0x57,0x48,0x81,0xec,0x90,0x00,0x00,0x00,0x48,0x89,0x58,0x20,0x48},"the registry query 0x1a8fab0");
+    check(s,MapErase,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48},"the map erase 0x1982ef0");
+    check(s,game::GameActorManager::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83},"the actor lookup 0x22fa980");
+    auto teleport=mod::enemyposes::nativeTeleport(s);
+    const uint64_t B=s.base;MuleApi a;
+    a.objects=[B](uint64_t type){
+        // As 0x2b2dce0 finds them: a query {type, 0, 0, 1} on the world registry, an Array<ptr> freed with the game's free.
+        std::vector<uint64_t> out;const uint64_t registry=*reinterpret_cast<uint64_t*>(B+RegistrySlot);if(!registry)return out;
+        struct {uint64_t type,a,b;uint32_t one,pad;} query{B+type,0,0,1,0};
+        struct {int32_t count,capacity;uint64_t* data;} array{0,0,nullptr};
+        reinterpret_cast<void(*)(uint64_t,void*,void*,uint32_t)>(B+RegistryQuery)(registry,&query,&array,1);
+        for(int32_t i=0;i<array.count&&array.data;++i)out.push_back(array.data[i]);
+        if(array.data)reinterpret_cast<void(*)(void*)>(B+game::Engine::Free)(array.data);
+        return out;};
+    a.paths=[objects=a.objects]{return objects(PatrolPathType);};
+    a.findActor=[B](uint32_t id){const auto M=*reinterpret_cast<uint64_t*>(B+game::GameActorManager::Slot);
+        return M?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(B+game::GameActorManager::ActorById)(M,id):0;};
+    a.reinforceSelected=[B,&s](uint64_t path,uint32_t n,uint64_t resource){
+        return requestWarriors(s,B,reinterpret_cast<ReinforceFn>(B+Reinforce),reinterpret_cast<FreeFn>(B+game::Engine::Free),path,n,resource);};
+    a.reinforce=[B](uint64_t path,uint32_t n){return request(reinterpret_cast<ReinforceFn>(B+Reinforce),reinterpret_cast<FreeFn>(B+game::Engine::Free),path,n);};
+    a.move=[teleport](uint64_t actor,const Vec3& at){mod::enemyposes::Place p;p.position=at;p.rotation={1,0,0,0,1,0,0,0,1};return teleport(actor,p);};
+    a.release=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+game::GameActorManager::Slot);return M&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(B+ActorRelease)(M,&id);};
+    a.erase=[B](uint64_t map,int32_t slot){reinterpret_cast<void(*)(uint64_t,int32_t)>(B+MapErase)(map,slot);};
+    a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
+    return a;
+#endif
+}
+WarriorApi nativeWarriors(discovery::Sampler& s){
+#ifndef _WIN32
+    (void)s;throw std::runtime_error("the warrior natives need the game (Windows)");
+#else
+    check(s,ListUnits,{0x40,0x53,0x55,0x56,0x57,0x48,0x83,0xec,0x78,0x48,0x8b,0x05,0x50,0x63,0xc6,0x02},"the actor manager's loaded-objects handler 0x22facd0");
+    check(s,UnlistUnits,{0x4c,0x8b,0xdc,0x53,0x55,0x56,0x57,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x83,0xec},"the actor manager's removed-objects handler 0x22fb000");
+    check(s,LodFinish,{0x40,0x53,0x48,0x83,0xec,0x20,0x80,0x79,0x20,0x00,0x48,0x8b,0xd9,0x74,0x14,0x48},"the LOD finish 0x22f6e90");
+    check(s,MuleBodyCreate,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57},"the MULE actor's body creation 0x2ab4db0");
+    check(s,CollectionAdd,{0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x48,0x89,0x74,0x24,0x38,0x48},"the collection add 0x1c17b40");
+    check(s,CollectionIndex,{0x40,0x55,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x70,0x48,0x8d},"the collection index 0x1907da0");
+    check(s,CollectionDestroy,{0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48},"the collection destructor 0x19064f0");
+    check(s,ObjectRelease,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xb8,0xff,0xff,0xff,0xff,0xf0,0x0f},"the engine release 0x19f5e50");
+    check(s,StreamLink,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48},"the streaming manager's link 0x1ddb370");
+    check(s,StreamRequest,{0x48,0x8b,0x02,0x4c,0x8b,0x08,0x4d,0x85,0xc9,0x74,0x20,0x49,0x83,0x79,0x10,0x00},"the streaming manager's request 0x1ddf0f0");
+    check(s,StreamRefDestroy,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xe8,0x82,0xa1,0x00,0x00,0x48,0x8b},"the streaming reference's teardown 0x1dda190");
+    check(s,StreamHandleAlloc,{0xe9,0x7b,0x7c,0xfc,0xff,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc},"the streaming handle's allocator 0x1a0d9d0");
+    if(get<uint64_t>(s,s.base+StreamManagerVtable+0x38)!=s.base+StreamRequest)throw std::runtime_error("the streaming manager's request slot changed");
+    check(s,WeaponRegister,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57},"the weapon system's loaded-objects handler 0x29281f0");
+    check(s,WeaponUnregister,{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x6c,0x24,0x20,0x56,0x57,0x41,0x54,0x41,0x56},"the weapon system's removed-objects handler 0x292b820");
+    if(*reinterpret_cast<uint64_t*>(s.base+CollectionVtable)!=s.base+0x1906230)throw std::runtime_error("the object collection's vtable differs from the pinned image");
+    if(get<uint64_t>(s,s.base+game::DSMuleGameActor::Vtable+0x100)!=s.base+MuleBodyCreate)throw std::runtime_error("the MULE actor's body creation slot changed");
+    if(get<uint64_t>(s,s.base+StreamManagerVtable+0x18)!=s.base+StreamLink)throw std::runtime_error("the streaming manager's link slot changed");
+    const uint64_t B=s.base;WarriorApi a;
+    a.addRef=[](uint64_t object){__atomic_fetch_add(reinterpret_cast<uint32_t*>(object+RefCount),1u,__ATOMIC_SEQ_CST);};
+    a.release=[B](uint64_t object){reinterpret_cast<void(*)(uint64_t)>(B+ObjectRelease)(object);};
+    // A collection holding the unit resource, handed to the actor manager's handler as its file's load (or unload) does
+    // (the catcher manager's handler passes its collection on the same way, 0x2a1cf47 / 0x2a27700).
+    auto handle=[B](uint64_t handler,uint64_t resource){
+        const uint64_t M=*reinterpret_cast<uint64_t*>(B+game::GameActorManager::Slot);if(!M)return;
+        struct Collection{uint64_t vtable,index0,index1;int32_t count,capacity;uint64_t data;} c{B+CollectionVtable,0,0,0,0,0};
+        reinterpret_cast<void(*)(Collection*,uint64_t)>(B+CollectionAdd)(&c,resource);
+        reinterpret_cast<void(*)(Collection*)>(B+CollectionIndex)(&c);
+        try{reinterpret_cast<void(*)(uint64_t,Collection*)>(B+handler)(M,&c);}
+        catch(...){reinterpret_cast<void(*)(Collection*)>(B+CollectionDestroy)(&c);throw;}
+        reinterpret_cast<void(*)(Collection*)>(B+CollectionDestroy)(&c);};
+    // The same for the weapon system: its handlers take the weapon and projectile parameters of a collection
+    // (0x366b38b / 0x366b75a hand every loaded and removed collection to them).
+    auto weapons=[B](uint64_t handler,const std::vector<uint64_t>& objects){
+        const uint64_t system=*reinterpret_cast<uint64_t*>(B+WeaponSystemSlot);if(!system||objects.empty())return;
+        struct Collection{uint64_t vtable,index0,index1;int32_t count,capacity;uint64_t data;} c{B+CollectionVtable,0,0,0,0,0};
+        for(const auto object:objects)reinterpret_cast<void(*)(Collection*,uint64_t)>(B+CollectionAdd)(&c,object);
+        reinterpret_cast<void(*)(Collection*)>(B+CollectionIndex)(&c);
+        try{reinterpret_cast<void(*)(uint64_t,Collection*)>(B+handler)(system,&c);}
+        catch(...){reinterpret_cast<void(*)(Collection*)>(B+CollectionDestroy)(&c);throw;}
+        reinterpret_cast<void(*)(Collection*)>(B+CollectionDestroy)(&c);};
+    // A StreamingRef as its type's constructor 0x1dd55f0 makes it (a zeroed 16-byte handle from 0x1a0d9d0), in a
+    // cell of the mod's own: linked to the object (mode 0), then requested as a unit's start requests its body.
+    a.streamOpen=[B](uint64_t object)->uint64_t{
+        const uint64_t manager=*reinterpret_cast<uint64_t*>(B+StreamManagerSlot);
+        if(!manager||*reinterpret_cast<uint64_t*>(manager)!=B+StreamManagerVtable||!object)return 0;
+        auto* handle=reinterpret_cast<uint64_t*>(reinterpret_cast<uint64_t(*)(size_t)>(B+StreamHandleAlloc)(0x10));
+        if(!handle)return 0;
+        handle[0]=handle[1]=0;auto* cell=new uint64_t(reinterpret_cast<uint64_t>(handle));
+        reinterpret_cast<void(*)(uint64_t,uint64_t*,uint64_t,uint8_t)>(B+StreamLink)(manager,cell,object,0);
+        reinterpret_cast<void(*)(uint64_t,uint64_t*,uint8_t)>(B+StreamRequest)(manager,cell,7);
+        return reinterpret_cast<uint64_t>(cell);};
+    a.streamClose=[B](uint64_t ref){if(!ref)return;
+        auto* cell=reinterpret_cast<uint64_t*>(ref);
+        if(*cell)reinterpret_cast<void(*)(uint64_t*)>(B+StreamRefDestroy)(cell);
+        delete cell;};
+    a.registerWeapons=[weapons](const std::vector<uint64_t>& objects){weapons(WeaponRegister,objects);};
+    a.unregisterWeapons=[weapons](const std::vector<uint64_t>& objects){weapons(WeaponUnregister,objects);};
+    a.list=[handle](uint64_t r){handle(ListUnits,r);};
+    a.unlist=[handle](uint64_t r){handle(UnlistUnits,r);};
+    a.promote=[B](uint64_t actor){reinterpret_cast<void(*)(uint64_t)>(B+LodFinish)(actor);};
+    a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
+    // vt[+0x18](manager, ref, object, mode): links the reference to the object's stream entry; mode 0 requests nothing.
+    a.link=[B](uint64_t ref,uint64_t object){
+        const uint64_t manager=*reinterpret_cast<uint64_t*>(B+StreamManagerSlot);
+        if(!manager||*reinterpret_cast<uint64_t*>(manager)!=B+StreamManagerVtable)return;
+        reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,uint8_t)>(B+StreamLink)(manager,ref,object,0);};
+    return a;
+#endif
+}
+bool higgsPins(const discovery::Sampler& s,uint64_t b){
+#ifndef MUTANT_HIGGS_PINS
+    struct Pin {uint64_t rva;std::array<uint8_t,16> bytes;};
+    static const Pin pins[]={
+        {0x2fc58e0,{{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0xe8,0xc2,0x23,0x33,0xff,0x48,0x8b}}},
+        {0x22f8aa0,{{0xc5,0xf8,0x10,0x2,0xc5,0xf8,0x11,0x41,0x28,0xc5,0xfb,0x10,0x4a,0x10,0xc5,0xfb}}},
+        {0x2fdd890,{{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x50,0x48,0x8b,0x5,0x8f,0x37,0xf8}}},
+        {0x2dcffb0,{{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x41,0x48,0x48,0x8b}}},
+        {0x2dc9ed0,{{0x48,0x63,0x81,0x20,0x2,0x0,0x0,0x4c,0x8b,0xd1,0x85,0xc0,0x74,0x58,0x4c,0x8b}}},
+        {0x18e9b10,{{0xc2,0x0,0x0,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc}}},
+        {0x2dcff20,{{0x48,0x89,0x5c,0x24,0x8,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}}},
+        {0x2fc2610,{{0x40,0x53,0x55,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x50,0x4c,0x89,0x6c,0x24,0x48}}},
+        {0x2dc9210,{{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xe8,0x82,0xe9,0x52,0xff,0x48,0x8b}}},
+        {0x22f7ba0,{{0x48,0x89,0x5c,0x24,0x8,0x57,0x48,0x83,0xec,0x20,0x8b,0x2,0x48,0x8b,0xda,0x89}}},
+        {0x2dc9f40,{{0x40,0x53,0x48,0x83,0xec,0x20,0x83,0xb9,0x20,0x2,0x0,0x0,0x0,0x48,0x8b,0xda}}},
+        {0x2fc90d0,{{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xe8,0x32,0xa,0x92,0xfe,0x48,0x8b}}},
+        {0x2ff0010,{{0x40,0x56,0x48,0x83,0xec,0x30,0x80,0xb9,0x54,0x1,0x0,0x0,0x3,0x48,0x8b,0xf1}}},
+        {0x2fe3320,{{0x48,0x83,0xec,0x28,0x88,0x91,0x54,0x1,0x0,0x0,0xc6,0x81,0x72,0x1,0x0,0x0}}},
+        {0x19d5770,{{0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x65,0x48,0x8b,0x4,0x25,0x58}}},
+        {0x19d5870,{{0x48,0x83,0xec,0x28,0x4c,0x8b,0xc1,0x48,0x85,0xc9,0xf,0x84,0xbb,0x0,0x0,0x0}}},
+        {0x22fbd10,{{0x48,0x89,0x5c,0x24,0x8,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48}}},
+        {0x22fa980,{{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83}}},
+        {0x19f12f0,{{0x40,0x53,0x48,0x83,0xec,0x20,0xf,0xb6,0x51,0x4,0x33,0xdb,0x83,0xfa,0x6,0x77}}},
+        {0x2e3e130,{{0x48,0x89,0x5c,0x24,0x8,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}}},
+        {0x2b914b0,{{0x48,0x8b,0xc4,0x48,0x83,0xec,0x78,0x48,0x89,0x58,0xf8,0x41,0x8b,0xd8,0x48,0x89}}},
+        {0x2afa9c0,{{0x48,0x8d,0x41,0x50,0xb9,0x4,0x0,0x0,0x0,0xf,0x1f,0x80,0x0,0x0,0x0,0x0}}},
+        {0x19f4830,{{0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x44,0x0f,0xb6,0x49,0x04,0x4c}}},
+        {HiggsResourceCtor,{{0x48,0x85,0xd2,0x74,0x1f,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xca,0x48,0x8b,0xda}}},
+        {HiggsResourceDtor,{{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8d,0x4a,0x38,0x48,0x8b,0xda,0xe8,0xce,0x32}}},
+    };
+    for(const auto& p:pins){std::array<uint8_t,16> got{};if(!s.read(b+p.rva,got.data(),got.size())||got!=p.bytes)return false;}
+    for(auto slot:{std::pair<uint64_t,uint64_t>{HiggsUnitVtable+0x28,HiggsInsert},{HiggsUnitVtable+0x130,0x2dc9f40},
+        {HiggsActorVtable+0xb8,HiggsInit},{HiggsActorVtable+0xb0,0x2fc90d0},{HiggsActorVtable+0xe0,0x2ff0010},{HiggsActorVtable+0x10,0x22f8aa0},
+        {HiggsActorVtable+0x48,0x2fc58e0},{HiggsActorVtable+0x50,0x2fdd890},{HiggsUnitVtable+0x100,0x18e9b10},
+        {HiggsUnitVtable+0x30,0x2dcffb0},{HiggsUnitVtable+0x138,0x2dc9ed0},
+        {HiggsResourceType+0x20,HiggsResourceCtor},{HiggsResourceType+0x28,HiggsResourceDtor}})
+        if(get<uint64_t>(s,b+slot.first)!=b+slot.second)return false;
+#else
+    (void)s;(void)b;
+#endif
+    return true;
+}
+HiggsApi nativeHiggs(discovery::Sampler& s){
+#ifndef _WIN32
+    (void)s;throw std::runtime_error("Higgs natives need Windows");
+#else
+    if(!higgsPins(s,s.base))throw std::runtime_error("Higgs native prologue/vtable pins differ");
+    const auto b=s.base;HiggsApi a;a.resources=nativeWarriors(s);a.destroyBody=bodypool::native(s);
+    a.find=[&s,b](uint32_t id){if(!higgsPins(s,b))throw std::runtime_error("Higgs lookup pins changed");
+        const auto m=get<uint64_t>(s,b+game::GameActorManager::Slot);return m?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(b+game::GameActorManager::ActorById)(m,id):0;};
+    a.release=[&s,b](uint32_t id){if(!higgsPins(s,b))throw std::runtime_error("Higgs release pins changed");
+        const auto m=get<uint64_t>(s,b+game::GameActorManager::Slot);return m&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(b+ActorRelease)(m,&id);};
+    a.allocate=[&s,b](size_t n){if(!higgsPins(s,b))throw std::runtime_error("Higgs allocation pins changed");
+        return reinterpret_cast<uint64_t(*)(uint64_t,size_t)>(b+GameRealloc)(0,n);};
+    a.free=[&s,b](uint64_t p){if(!higgsPins(s,b))throw std::runtime_error("Higgs free pins changed");reinterpret_cast<void(*)(uint64_t)>(b+game::Engine::Free)(p);};
+    a.insert=[&s,b](uint64_t unit,const Vec3& at,uint64_t locator,uint32_t serial,uint32_t& id){
+        if(!higgsPins(s,b))throw std::runtime_error("Higgs insertion pins changed");
+        for(auto rva:{0x7bf29b8u,0x7bf9a48u,uint32_t(game::MuleManager::Slot),uint32_t(game::DSGameState::Slot)})
+            if(!get<uint64_t>(s,b+rva)||!imageObject(s,b,get<uint64_t>(s,b+rva)))throw std::runtime_error("Higgs initializer/update singleton missing");
+        KeptWarrior k;k.resource=get<uint64_t>(s,unit+game::GameActorUnit::Resource);k.uuid=uuidAt(s,k.resource+game::BtUnitResource::Original);
+        const auto p=higgsPool(s,b,k);higgsBody(s,b,k.resource);
+        const auto* freeSlot=p.free();
+        if(p.units.unit!=unit||!freeSlot||!finite(at))throw std::runtime_error("Higgs pool changed (no free actor) at native boundary");
+        if(const auto why=bodypool::serialAvailable(s,freeSlot->id,serial);!why.empty())throw std::runtime_error("Higgs serial invalid at native boundary: "+why);
+        alignas(16) std::array<uint8_t,0x58> setup{};
+        std::memcpy(setup.data(),&serial,4);std::memcpy(setup.data()+8,at.data(),24);
+        const float rotation[9]={1,0,0,0,1,0,0,0,1};std::memcpy(setup.data()+0x20,rotation,36);
+        // +0x48 the actor's own counted locator (higgsat made it), or null; +0x50 = 0.
+        std::memcpy(setup.data()+0x48,&locator,8);
+        return reinterpret_cast<bool(*)(uint64_t,const void*,uint32_t*)>(b+HiggsInsert)(unit,setup.data(),&id);};
+    // One private DSHiggsGameActorUnitResource clone per Higgs (0x19f4830 + 0x4cac490, ctor 0x2faa840): pool 1,
+    // IsDefaultUnit 0, unique ObjectUUID (+0x8) and OriginalUUID (+0x40), its own StreamingRef (+0x38) linked and
+    // requested at level 8 to Higgs's loaded body data (never memcpy'd from the template).
+    {auto wa=a.resources;
+     a.cloneUnit=[&s,b,wa](uint64_t source,uint64_t body)->uint64_t{
+         if(!higgsPins(s,b))throw std::runtime_error("Higgs clone pins changed");
+         const uint64_t sm=get<uint64_t>(s,b+StreamManagerSlot);
+         if(!sm||get<uint64_t>(s,sm)!=b+StreamManagerVtable||!source||!body)return 0;
+         const uint64_t r=reinterpret_cast<uint64_t(*)(uint64_t)>(b+0x19f4830)(b+HiggsResourceType);if(!r)return 0;
+         wa.addRef(r);
+         try{
+             // "higgsunt" and the new object's own address: unique among live objects, also after a hot reload
+             // (a counter restarts there while units listed before it still carry its UUIDs).
+             std::array<uint8_t,16> id{{0x68,0x69,0x67,0x67,0x73,0x75,0x6e,0x74}};std::memcpy(id.data()+8,&r,8);
+             wa.poke(r+8,id.data(),16);wa.poke(r+game::BtUnitResource::Original,id.data(),16);
+             const uint32_t one=1,impostors=get<uint32_t>(s,source+0x28),initial=get<uint32_t>(s,source+0x2c);
+             const uint8_t noDefault=0;
+             wa.poke(r+0x20,&one,4);wa.poke(r+0x24,&one,4);wa.poke(r+0x28,&impostors,4);wa.poke(r+0x2c,&initial,4);
+             wa.poke(r+ResourceDefault,&noDefault,1);
+             wa.link(r+BodyStream,body);
+             reinterpret_cast<void(*)(uint64_t,uint64_t,uint8_t)>(b+StreamRequest)(sm,r+BodyStream,8);
+             return r;
+         }catch(...){wa.release(r);throw;}};
+     a.destroyUnit=[wa](uint64_t r){if(r)wa.release(r);};}
+    // His own locator: the type factory 0x19f4830 with DSHiggsGameActorLocator (descriptor 0x4cac610, constructor
+    // 0x2faaec0 in its +0x20), counted once (the mod's reference), a new id in +0x8 and +0x88, the place, the config.
+    if(get<uint64_t>(s,b+0x4cac610+0x20)==b+0x2faaec0){
+         auto wa=a.resources;
+         a.locator=[b,wa](const Vec3& at,uint64_t config)->uint64_t{
+             static uint64_t serial=0;std::array<uint8_t,16> id{{0x68,0x75,0x6d,0x61,0x6e,0x6c,0x6f,0x63}};const uint64_t n=++serial;std::memcpy(id.data()+8,&n,8);
+             const uint64_t p=reinterpret_cast<uint64_t(*)(uint64_t)>(b+0x19f4830)(b+0x4cac610);if(!p)return 0;
+             wa.addRef(p);wa.poke(p+8,id.data(),16);wa.poke(p+LocatorOriginal,id.data(),16);wa.poke(p+LocatorPlace,at.data(),24);
+             wa.addRef(config);wa.poke(p+HiggsLocatorConfigSlot,&config,8);
+             const uint32_t none=game::GameActor::NoActor;wa.poke(p+LocatorActorId,&none,4);return p;};
+         a.destroyLocator=[wa](uint64_t p){wa.release(p);};}
+    return a;
+#endif
+}
+
+MissionApi nativeMissions(discovery::Sampler& s){
+#ifndef _WIN32
+    (void)s;throw std::runtime_error("the mission natives need the game (Windows)");
+#else
+    check(s,MissionCanStart,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57},"the mission start check 0x33b0bc0");
+    check(s,MissionLookup,{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x0f,0x5e,0xc2},"the mission lookup 0x333b210");
+    check(s,MissionBusy,{0x4c,0x63,0x81,0x00,0x15,0x08,0x00,0x45,0x85,0xc0,0x74,0x22,0x48,0x8b,0x81,0x08},"the running/queued check 0x33a1890");
+    const uint64_t B=s.base;MissionApi a;
+    auto S=[B]{return *reinterpret_cast<uint64_t*>(B+game::DSMissionSystem::Slot);};
+    a.lookup=[B,S](uint32_t id){const uint64_t s_=S();return s_?reinterpret_cast<uint64_t(*)(uint64_t,uint64_t,uint8_t)>(B+MissionLookup)(s_+game::DSMissionSystem::Records,uint64_t(id),0xff):0;};
+    a.canStart=[B,S](uint32_t id,bool flag){const uint64_t s_=S();return s_&&reinterpret_cast<bool(*)(uint64_t,uint64_t,bool)>(B+MissionCanStart)(s_,uint64_t(id),flag);};
+    a.busy=[B,S](uint32_t id){const uint64_t s_=S();return s_&&reinterpret_cast<bool(*)(uint64_t,uint64_t)>(B+MissionBusy)(s_,uint64_t(id));};
+    check(s,0x33cb020,{0x48,0x81,0xf9,0xa0,0x50,0x00,0x00},"the replay id table 0x33cb020");
+    a.replayId=[B](uint32_t id){return reinterpret_cast<bool(*)(uint64_t)>(B+0x33cb020)(uint64_t(id));};
+    check(s,MissionReset,{0x40,0x53,0x48,0x83,0xec,0x20,0x66,0x83,0x79,0x2c,0x40,0x48,0x8b,0xd9,0x0f,0x84},"the mission record reset 0x3348020");
+    check(s,MissionStartCall,{0x40,0x53,0x56,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x48,0x45,0x0f,0xb6,0xf8,0x45},"the mission start 0x33b80a0");
+    check(s,MissionFact,{0x48,0x83,0xec,0x28,0x0f,0xb6,0xc2,0xff,0xc8,0x83,0xf8,0x0c,0x0f,0x87,0xd3,0x01},"the mission fact read 0x33acd40");
+    a.reset=[B](uint64_t rec){reinterpret_cast<void(*)(uint64_t)>(B+MissionReset)(rec);};
+    a.start=[B,S](uint32_t id){const uint64_t s_=S();if(s_)reinterpret_cast<void(*)(uint64_t,uint64_t,uint8_t,uint8_t)>(B+MissionStartCall)(s_,uint64_t(id),0,0);};
+    a.replayRuns=[B,S]{const uint64_t s_=S();return s_?(reinterpret_cast<bool(*)(uint64_t,uint8_t)>(B+MissionFact)(s_,12)?1:0):-1;};
+    return a;
+#endif
+}
+FactApi nativeFacts(discovery::Sampler& s){
+#ifndef _WIN32
+    (void)s;throw std::runtime_error("the fact natives need the game (Windows)");
+#else
+    check(s,FactGet,{0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x59,0x18},"the fact read 0x1afcc10");
+    check(s,FactSet,{0x40,0x53,0x55,0x56,0x41,0x56,0x48,0x83,0xec,0x58,0x48,0x8b,0x05,0xbf,0x3d,0x46},"the fact write 0x1afd260");
+    check(s,0x1b0a700,{0x48,0x8d,0x05,0xa9,0xe0,0xd7,0x02,0xc3},"the current fact context 0x1b0a700");
+    const uint64_t B=s.base;FactApi a;
+    a.get=[B](uint64_t fact){const uint64_t db=*reinterpret_cast<uint64_t*>(B+game::FactDatabase::Slot);
+        return db&&reinterpret_cast<bool(*)(uint64_t,uint64_t,uint64_t)>(B+FactGet)(db,B+FactContext,fact);};
+    a.set=[B](uint64_t fact,bool v){const uint64_t db=*reinterpret_cast<uint64_t*>(B+game::FactDatabase::Slot);
+        if(db)reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,uint8_t)>(B+FactSet)(db,B+FactContext,fact,v?1:0);};
+    return a;
+#endif
+}
+FarApi nativeFar(discovery::Sampler& s){
+#ifndef _WIN32
+    (void)s;throw std::runtime_error("the far-fight natives need the game (Windows)");
+#else
+    check(s,game::CatcherNative::List,{0x4c,0x8b,0xdc,0x53,0x48,0x81,0xec,0xb0,0x00,0x00,0x00,0x48,0x8b,0x05,0xce,0x43},"the catcher manager's loaded-objects handler 0x2a1cc50");
+    check(s,game::CatcherNative::Unlist,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57},"the catcher manager's removed-objects handler 0x2a270c0");
+    check(s,CollectionAdd,{0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x48,0x89,0x74,0x24,0x38,0x48},"the collection add 0x1c17b40");
+    check(s,CollectionIndex,{0x40,0x55,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x70,0x48,0x8d},"the collection index 0x1907da0");
+    check(s,CollectionDestroy,{0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48},"the collection destructor 0x19064f0");
+    check(s,ObjectRelease,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xb8,0xff,0xff,0xff,0xff,0xf0,0x0f},"the engine release 0x19f5e50");
+    // The spawn-point query the territory check and the request make (0x2e69f10 jumps to 0x2e69c10).
+    check(s,0x2e69c10,{0x40,0x53,0x55,0x56,0x57,0x41,0x57,0x48,0x83,0xec,0x60,0x4c,0x89,0x44,0x24,0x30},"the spawn-point query 0x2e69c10");
+    if(*reinterpret_cast<uint64_t*>(s.base+CollectionVtable)!=s.base+0x1906230)throw std::runtime_error("the object collection's vtable differs from the pinned image");
+    check(s,ActorRelease,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48},"the actor release 0x22fbd10");
+    check(s,game::GameActorManager::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83},"the actor lookup 0x22fa980");
+    check(s,0x19be0d0,{0xb8,0x07,0x00,0x00,0x00,0xc3},"the catcher unit kind 7");
+    if(get<uint64_t>(s,s.base+game::DSCatcherGameActorUnit::Vtable+0x38)!=s.base+0x19be0d0)throw std::runtime_error("catcher unit kind vtable changed");
+    const uint64_t B=s.base;FarApi a;
+    a.findActor=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+game::GameActorManager::Slot);return M?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(B+game::GameActorManager::ActorById)(M,id):0;};
+    a.releaseActor=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+game::GameActorManager::Slot);return M&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(B+ActorRelease)(M,&id);};
+    a.addRef=[](uint64_t object){__atomic_fetch_add(reinterpret_cast<uint32_t*>(object+RefCount),1u,__ATOMIC_SEQ_CST);};
+    a.release=[B](uint64_t object){reinterpret_cast<void(*)(uint64_t)>(B+ObjectRelease)(object);};
+    // A collection holding the territory, handed to the catcher manager's handler as its file's load (or unload) does.
+    auto handle=[B](uint64_t handler,uint64_t territory){
+        const uint64_t C=*reinterpret_cast<uint64_t*>(B+game::DSCatcherManager::Slot);if(!C)return;
+        struct Collection{uint64_t vtable,index0,index1;int32_t count,capacity;uint64_t data;} c{B+CollectionVtable,0,0,0,0,0};
+        reinterpret_cast<void(*)(Collection*,uint64_t)>(B+CollectionAdd)(&c,territory);
+        reinterpret_cast<void(*)(Collection*)>(B+CollectionIndex)(&c);
+        try{reinterpret_cast<void(*)(uint64_t,Collection*)>(B+handler)(C,&c);}
+        catch(...){reinterpret_cast<void(*)(Collection*)>(B+CollectionDestroy)(&c);throw;}
+        reinterpret_cast<void(*)(Collection*)>(B+CollectionDestroy)(&c);};
+    a.list=[handle](uint64_t t){handle(game::CatcherNative::List,t);};
+    a.unlist=[handle](uint64_t t){handle(game::CatcherNative::Unlist,t);};
+    // One spawn-point group of one point, the manager's group array swapped for a copy with it for the call. Nothing of
+    // the game's is allocated or freed here; the game reads a group's name hash, count and points, and a point's transform
+    // and radius only (0x2e69c10, 0x2a01b00, 0x2a0db30).
+    struct Added{uint64_t manager=0,oldArray=0;int32_t oldCount=0;std::vector<uint64_t> array;alignas(16) uint8_t group[GroupSize]{},point[PointSize]{},name[32]{};uint64_t points[1]{};};
+    auto added=std::make_shared<std::optional<Added>>();
+    a.addPoint=[B,added](const Vec3& at){
+        const uint64_t Q=*reinterpret_cast<uint64_t*>(B+SpawnPointManagerSlot);if(!Q||*added)return;
+        added->emplace();Added& x=**added;x.manager=Q;
+        // The name String: text at +0x10, its hash cached 0xc before it, length 0.
+        const uint32_t hash=SpawnPointKey;std::memcpy(x.name+4,&hash,4);
+        const uint64_t text=uint64_t(x.name+0x10);std::memcpy(x.group+GroupName,&text,8);
+        std::memcpy(x.point+PointPosition,at.data(),24);const float identity[9]={1,0,0,0,1,0,0,0,1};std::memcpy(x.point+PointRotation,identity,36);
+        x.points[0]=uint64_t(x.point);const int32_t one=1;std::memcpy(x.group+GroupPoints,&one,4);std::memcpy(x.group+GroupPoints+4,&one,4);
+        const uint64_t pts=uint64_t(x.points);std::memcpy(x.group+GroupPointArray,&pts,8);
+        x.oldCount=*reinterpret_cast<int32_t*>(Q+GroupCount);x.oldArray=*reinterpret_cast<uint64_t*>(Q+GroupArray);
+        x.array.assign(reinterpret_cast<uint64_t*>(x.oldArray),reinterpret_cast<uint64_t*>(x.oldArray)+std::max(x.oldCount,0));
+        x.array.push_back(uint64_t(x.group));
+        *reinterpret_cast<uint64_t*>(Q+GroupArray)=uint64_t(x.array.data());*reinterpret_cast<int32_t*>(Q+GroupCount)=int32_t(x.array.size());};
+    a.removePoint=[added]{
+        if(!*added)return;
+        Added& x=**added;
+        *reinterpret_cast<uint64_t*>(x.manager+GroupArray)=x.oldArray;*reinterpret_cast<int32_t*>(x.manager+GroupCount)=x.oldCount;
+        added->reset();};
+    // One stand-in scene record at a time (a far fight's territory holds it until catcherfar_drop): zeroed, the place and
+    // the radius where 0x29fb820's null path would read them.
+    a.standIn=[](const Vec3& at,float radius)->uint64_t{
+        alignas(16) static uint8_t record[StandInSize];
+        std::memset(record,0,sizeof record);std::memcpy(record+SceneRecordPosition,at.data(),24);std::memcpy(record+SceneRecordRadius,&radius,4);
+        return uint64_t(record);};
+    a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
+    // ghostkeep's copy: pages of the mod's own (zeroed), given back whole (its bytes are not touched).
+    a.allocate=[](size_t n)->uint64_t{return uint64_t(codepatch::dataPages(n));};
+    a.freeCopy=[](uint64_t at){if(at)codepatch::releasePages(reinterpret_cast<void*>(at));};
+    return a;
+#endif
+}
+HoldApi nativeHold(discovery::Sampler& s){
+#ifndef _WIN32
+    (void)s;throw std::runtime_error("the hold natives need the game (Windows)");
+#else
+    check(s,WeakLink,{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0x48,0x8b,0x09,0x48,0x85,0xc9,0x74},"the weak reference link 0x191c790");
+    check(s,WeakUnlink,{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0x48,0x8b,0x09,0x48,0x85,0xc9,0x0f},"the weak reference unlink 0x191c810");
+    if(get<uint64_t>(s,s.base+multiboss::MoveHelperClass)!=s.base+0x29f9960||get<uint64_t>(s,s.base+multiboss::MoveHelperClass+8)!=s.base+0x2a0e010)
+        throw std::runtime_error("the titan move helper's vtable differs from the pinned image");
+    // The routes: memory of the mod's own, never freed, and not the DLL's image, so it stays mapped after a lab reload
+    // unloads the DLL (a helper's destructor unlinks itself from it at any time; a live titan reads it every update).
+    static const uint64_t routes=uint64_t(codepatch::dataPages(HoldBlocks*HoldBlockSize));
+    if(!routes)throw std::runtime_error("no memory for the hold routes");
+    const uint64_t B=s.base;HoldApi a;a.blocks=routes;
+    a.weakSet=[B](uint64_t ref,uint64_t target){   // as the helper's init 0x2a0e010 does it
+        reinterpret_cast<void(*)(uint64_t)>(B+WeakUnlink)(ref);
+        *reinterpret_cast<uint64_t*>(ref)=target;
+        reinterpret_cast<void(*)(uint64_t)>(B+WeakLink)(ref);};
+    a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
+    return a;
+#endif
+}
+}

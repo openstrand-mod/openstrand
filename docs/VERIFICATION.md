@@ -254,6 +254,12 @@ spawners".
 > cleared spheres, the kept territories, the stand-in scene record, the arena references, the mission checks, MULE
 > reinforcement and release; 38 mutants. Passed.
 
+> **2026-12-07, game-free.** `mod/spawners.cpp` is in parts (`spawners_internal.h`): the player part (`spawners.cpp`,
+> `spawners_mule.cpp`, `spawners_human.cpp`, `spawners_higgs.cpp`, `spawners_native.cpp`) and the lab verbs
+> (`spawners_lab.cpp`, lab builds only; `labOnly` lists them and a release build refuses them). `make -C mod
+> spawners-test higgs-test humanload-test muleat-test bossapi-test` pass; a release `mod.dll` links without the lab
+> part. Not run live since.
+
 > **2026-11-23, live.** A catcher fight at a BT area by `catcherat`, its end with `catcherat_end`, MULE reinforcements
 > and their release. The cleared sphere a trap fight leaves was found ({x, y, radius, seconds left}, a 300 s countdown)
 > and is now taken out (`catcherat_end 101`). A MULE let expire by the game was held while the porter lay knocked out
@@ -1276,6 +1282,8 @@ Built and tested without a game; not run live. Hold O (not Tab: the game binds T
 ### The group story display (`story_panel`; 2026-12-04)
 
 Built and tested without a game; not run live. The order strip and the group panel are the game's own HUD text (the technique the native-UI probe proved in the game: our own `HUDText` made with the element factory, listed as a top-level draw item, hidden then shown, text set through the game's setter, the pause-menu layer, `<ds-ficon name=actc_Decide>` and `<color name=...>` markup; see `mod/game_offsets.md`). Game-free: `hudtext-test` (layout, escaping, diffing, rebuild on a new canvas, element cap; 10 mutants), `storypanel-test` (the rows of every golden group story state, when each is shown; 10 mutants), `test_storypanel_group.py` (one fake game replaying the goldens: the strip, the held panel, cutscene and death hiding, decisions with countdowns, the key held, the feature off; 4 fake mutants), the config unit test (2 mutants) and the launcher's tests. Unknown until a live check: how the text looks at 1080p and 1440p, whether the strip overlaps the game's order tracker, what the HUD does during cutscenes, loading and photo mode (nothing is drawn while the mod's facts say so, but the HUD update must run to hide), and what a reload does to the elements.
+
+**2026-12-07, game-free.** The HUD text runs on `mod/ui_native.h` (the game's calls, their pins, the readers and the HUD tap), so the native-UI probe is built only into lab builds: `make -C mod ui-native-test` (4 mutants), `hudtext-test` (11), `storypanel-test` (11), `storycards-test` (9) and `uiprobe-test` (25) pass; a release `mod.dll` links without the probe. Not run live since.
 
 First live run (2026-12-04, one copy, replay of the recorded states): the rows were drawn in the game's font with the yellow colour, held F4 added the panel rows, the game survived; every row sat at the top-left edge on top of the others, because the game's layout gives an element with no parent an identity transform and ignores its position. Live since (sp3 to sa1): the text in a layer of our own is placed and readable at size 14, one element per row at a 34 pixel step (`<br>` blocks collided), shown in play only (under the pause menu it drew dimmed and sliced, so it is hidden there).
 

@@ -33,10 +33,10 @@ int main(){
      auto w=textWrites(i);std::map<uint64_t,std::vector<uint8_t>> by;for(auto& x:w)by[x.offset]=x.bytes;
      auto f32=[&](uint64_t at,int k){float v;std::memcpy(&v,by.at(at).data()+4*k,4);return v;};
      auto i32=[&](uint64_t at,int k){int32_t v;std::memcpy(&v,by.at(at).data()+4*k,4);return v;};
-     CHECK(w.size()==7&&by.at(mod::uiprobe::TrSnap)==std::vector<uint8_t>({0,0,0,0})&&f32(mod::uiprobe::TrPosition,0)==130&&f32(mod::uiprobe::TrPosition,1)==230);
-     CHECK(i32(mod::uiprobe::TrSize,0)==1300&&i32(mod::uiprobe::TrSize,1)==32&&i32(mod::uiprobe::TrFontSize,0)==26&&i32(mod::uiprobe::TrMode,0)==2&&by.at(mod::uiprobe::TrAlign)==std::vector<uint8_t>({1}));
-     CHECK(i32(mod::uiprobe::TrRefs,0)==int32_t(mod::uiprobe::RefCount));
-     i.anchor=Anchor::CenterTop;i.fontSize=0;w=textWrites(i);by.clear();for(auto& x:w)by[x.offset]=x.bytes;CHECK(by.at(mod::uiprobe::TrSnap)==std::vector<uint8_t>({5,0,0,0})&&i32(mod::uiprobe::TrFontSize,0)==26);}
+     CHECK(w.size()==7&&by.at(mod::uinative::TrSnap)==std::vector<uint8_t>({0,0,0,0})&&f32(mod::uinative::TrPosition,0)==130&&f32(mod::uinative::TrPosition,1)==230);
+     CHECK(i32(mod::uinative::TrSize,0)==1300&&i32(mod::uinative::TrSize,1)==32&&i32(mod::uinative::TrFontSize,0)==26&&i32(mod::uinative::TrMode,0)==2&&by.at(mod::uinative::TrAlign)==std::vector<uint8_t>({1}));
+     CHECK(i32(mod::uinative::TrRefs,0)==int32_t(mod::uinative::RefCount));
+     i.anchor=Anchor::CenterTop;i.fontSize=0;w=textWrites(i);by.clear();for(auto& x:w)by[x.offset]=x.bytes;CHECK(by.at(mod::uinative::TrSnap)==std::vector<uint8_t>({5,0,0,0})&&i32(mod::uinative::TrFontSize,0)==26);}
     // Escaping: '<' never reaches the parser as a tag; control characters and lone surrogates go.
     CHECK(escape(u("a<b>"))==u("a&lt;b>"));
     CHECK(escape(std::string("<color name=red>Bob"))==u("&lt;color name=red>Bob"));

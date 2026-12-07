@@ -5,7 +5,7 @@
 #include "mstate.h"
 #include "moverclamp.h"
 #include "mule_goal.h"
-#include "multitarget.h"
+#include "actor_layout.h"
 #include "posehook.h"
 #include <cmath>
 #include <cstdio>
@@ -70,7 +70,7 @@ Gz addGazer(World& w,unsigned i,double x,double y,double z,uint8_t uuid){
     // K.
     w.put<uint64_t>(g.k,Image+KnowledgeVtable);w.put<uint64_t>(g.k+KOwner,g.entity);w.put<float>(g.k+KRate,0.25f);w.put<uint8_t>(g.k+KSource,1);w.put<uint64_t>(g.k+KState,g.actor+ActorState);
     // The AI.
-    w.put<uint64_t>(g.aiComp,Image+mod::mulegoal::DsComponentVtable);w.put<uint64_t>(g.aiComp+mod::multitarget::ComponentOwner,g.entity);
+    w.put<uint64_t>(g.aiComp,Image+mod::mulegoal::DsComponentVtable);w.put<uint64_t>(g.aiComp+mod::actorlayout::ComponentOwner,g.entity);
     w.put<uint64_t>(g.aiComp+0x50,g.ai);w.put<uint64_t>(g.aiComp+0x80,g.ai);w.put<uint64_t>(g.ai,Image+mod::mulegoal::AiVtable);w.put<uint8_t>(g.ai+0x48,0);
     // The animation manager: three records (a bool, a float, a zero).
     w.put<uint64_t>(anim,Image+AnimVtable);w.put<uint64_t>(anim+0x48,g.entity);w.put<uint32_t>(anim+0x50,3);w.put<uint64_t>(anim+0x58,slots);
@@ -163,7 +163,7 @@ void sleeping(){
      CHECK(!r.ok(r.run("sleep 1"))&&r.sleeps==0);}
     {Rig r;const Gz a=addGazer(r.w,0,10,0,0,1);r.run("list");r.w.put<uint64_t>(a.aiComp+0x80,a.ai+0x100);   // the two pointers differ
      CHECK(!r.ok(r.run("sleep 1"))&&r.sleeps==0);}
-    {Rig r;const Gz a=addGazer(r.w,0,10,0,0,1);r.run("list");r.w.put<uint64_t>(a.aiComp+mod::multitarget::ComponentOwner,Heap+0x999);   // a component of another entity
+    {Rig r;const Gz a=addGazer(r.w,0,10,0,0,1);r.run("list");r.w.put<uint64_t>(a.aiComp+mod::actorlayout::ComponentOwner,Heap+0x999);   // a component of another entity
      CHECK(!r.ok(r.run("sleep 1"))&&r.sleeps==0);}
     {Rig r;const Gz a=addGazer(r.w,0,10,0,0,1);r.run("list");r.w.put<uint64_t>(a.aiComp,Image+Decoy);   // no DS AI component
      CHECK(!r.ok(r.run("sleep 1"))&&r.sleeps==0);}

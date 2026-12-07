@@ -111,6 +111,7 @@
 // calls. Windows only: native().
 #include "gamelayout.h"
 #include "discovery.h"
+#include "ui_native.h"
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -121,8 +122,10 @@
 #include <string>
 #include <vector>
 namespace mod::uiprobe {
+// The calls and layouts the player build shares (the hub, strings, menus, input locks, the HUD canvas, the text resource,
+// the tap) are ui_native.h's; the probe adds its lab-only ones here.
+using namespace mod::uinative;
 // ---- Pinned addresses ----
-constexpr uint64_t HubGlobal=game::UIHub::Slot;
 constexpr uint64_t HubInfoLog=0x48,HubTracker=0x50,HubTimer=0x70,HubTelop=0xa0,HubGuide=0xa8,HubSubtitles=0xd0,HubOrders=0x188,HubInput=0x340;
 constexpr uint64_t HubSubtitleFlags=0x3f8,HubSubtitleBusy=0x420,TelopBusy=0xa8;constexpr uint32_t SubtitleBit=1u<<6;
 constexpr uint64_t InputHeld=0x1750,InputPressed=0x177c,InputReleased=0x17a8,InputHoldSeconds=0x1858;constexpr size_t InputWords=11,InputFunctions=331;
@@ -135,59 +138,33 @@ constexpr uint64_t EntryKind=0x06,EntryLeft=0x10,EntryTotal=0x14,EntryShown=0x2c
 constexpr uint64_t GuideShowRva=0x3055140,GuideHideRva=0x3054ac0;
 constexpr uint64_t GroupVtable=0x3e56e30,ItemVtable=0x3e56dc8,TextVtable=0x3c1e730;
 constexpr uint64_t GuideCurrent=0x30,GuideHideAsked=0x122,GuideShownFlag=0x240;
-constexpr uint32_t RefCount=0x10000;   // RTTIRefObject +0x18 (the game masks 0x3fffff): never reaches zero
 constexpr uint32_t MaxFunction=0x14a,MaxStyle=2,PriorityCommon=2;constexpr size_t MaxGuides=16,MaxTimers=16;
 // Mission telop (the order tracker).
 constexpr uint64_t PlayerManager=game::PlayerManager::Slot,ManagerCount=game::PlayerManager::Count,ManagerList=game::PlayerManager::Players,
     PlayerNumber=game::Player::Number,PlayerView=game::PlayerGame::View,ViewHud=0x610,HudLogicCount=0x1a8,HudLogics=0x1b0;
-constexpr uint64_t TrackerVtable=0x3e56d58,HudTextVtable=0x3f1bc10,TextString=0x150,SetTextRva=0x3646c40;
+constexpr uint64_t TrackerVtable=0x3e56d58,TextString=0x150;   // HudTextVtable, SetTextRva: ui_native.h
 constexpr uint64_t TrackerState=0x680,TrackerMission=0x80,TrackerTodo=0xd0,MissionStride=0x1f8,TodoStride=0x88,TrackerTodoCount=0x268;
 constexpr uint64_t TodoText=0x28,TodoBg=0x30,MissionName=0x20,MissionNameBg=0x28;
 constexpr int Missions=3,Todos=3;
-// DataSource string tree (node 0x38 bytes: +0 u32 hash, +8 parent, +0x10 int count, +0x18 Node** children, +0x20 u32,
-// +0x28 UI string, +0x30 bool has value).
+// DataSource string tree (ui_native.h has the node layout).
 constexpr uint64_t OrdersVtable=0x3e82998,DsRoot=0x28,DsTop=0x90;constexpr uint32_t TopHash=0x47774140;
-constexpr uint64_t NodeHash=0x00,NodeParent=0x08,NodeCount=0x10,NodeChildren=0x18,NodeCache=0x20,NodeValue=0x28,NodeHasValue=0x30;
 constexpr size_t MaxNodes=4000,MaxDepth=16,MaxChildren=4096,MaxHits=64;
 constexpr uint64_t ScanBytesPerTick=32ull<<20,ScanChunk=4ull<<20,ScanTotalCap=16ull<<30;
 // Subtitle, info log, telop, strings.
-constexpr uint64_t SubtitleRva=0x30551a0,InfoAddRva=0x3084d10,MakeStringRva=0x191ca20,ReleaseRva=0x191cad0;
+constexpr uint64_t SubtitleRva=0x30551a0,InfoAddRva=0x3084d10;
 constexpr size_t MaxText=256,MaxInfoText=160,MaxStringRead=1024,MaxHudText=1024;
 constexpr double MaxSeconds=600;
-// Pause, menus and the common dialogue (the menus/input study).
-constexpr uint64_t GameStateGlobal=game::DSGameState::Slot,GameStateBits=game::DSGameState::Bits,
-    GameModuleGlobal=game::GameModule::Slot,PauseCounter=game::GameModule::PauseCounter,TimeScale=game::GameModule::TimeScale;constexpr uint64_t SystemPauseBit=1ull<<28;
-constexpr uint64_t HubMenuCurrent=0x390,HubMenuPending=0x398,HubDialog=0x2c0,HubPauseInfo=0x2a0,HubTopMenu=0x180,TopMenuBridge=0x29,MenuGlobal=game::Menu::Slot;
-constexpr uint64_t DlgUp=0x20,DlgRecord=0x30,DlgWaiting=0x78,DlgAnswer=0x88;
-constexpr uint64_t OpenPageRva=0x300d700,MenuResourceRva=0x3006410,PageDialog=0x218,FactOpened=0x3c8,CopyRecordRva=0x30dcaa0,FactContextRva=0x1b0a700,SetFactRva=0x2992f30;
-constexpr uint64_t BusyRva=0x3007d70,FillRecordRva=0x30e7c10,EmptyStringRva=0x191caa0,AssignRva=0x191caf0,AssignCharsRva=0x191cbc0,PauseOpenRva=0x3235df0,QuitMenuRva=0x1b1eb60;
-constexpr uint64_t DecideSlot=0x4d0bb18,DecideThunk=0x30d57b0,FnSelectView=0xa8,FocusedRva=0x1b46cf0;
-constexpr uint64_t DialogDsVtable=0x3e67b88,DsFillSlot=0x28,DsFillRva=0x30e4780,DsTree=0x20,DsRootNode=0x28,DsChanged=0x60,ChildRva=0x1b257d0;
-constexpr uint64_t NodeBool=0x20;constexpr uint32_t HashSlctItem=0x6c503fb2,HashIsVisible=0x27e7c41d,HashItemText=0x4b9927d9,MaxDialogRows=7;
-// Player input locks.
-constexpr uint64_t PlayerLink=0x70,LinkController=0x330,ControllerBack=0x20,LockSlots=0x4f88,LockStride=0x68,LockInUse=0x65,LockIntA=0x30;constexpr int LockCount=8;
-constexpr uint64_t LockAllRva=0x26ba720,LockMaskRva=0x26ba330,UnlockRva=0x26b6010;constexpr uint32_t LockId=0x55495052;   // 'UIPR'
+// Pause, menus, the common dialogue and the input locks: ui_native.h.
 constexpr uint64_t EffectMaskA=0x52d8,EffectIntA=0x5330,EffectMaskB=0x5304,EffectIntB=0x5334;
-// The HUD canvas H and its elements (G).
-constexpr uint64_t CanvasRoots=0x1e58,LayerStride=0x10,CanvasTexts=0x1f20;constexpr int Layers=2;
-constexpr uint64_t ElSize=0x20,ElResource=0x28,ElCanvas=0x30,ElChildCount=0x40,ElChildren=0x48,ElVisible=0x70,ElAncestorsVisible=0x71,ElAlpha=0x8c,ElFade=0xa8,ElPosition=0xf0;
+// The HUD canvas H and its elements (G; the layout the player build uses is ui_native.h's).
 constexpr uint64_t ElParent=0x38,ElListA=0x50,ElListB=0x60,ElFlag72=0x72,ElColor=0x80,ElOpacity=0xa0,ElScale=0xa4,ElFadeRate=0xac,ElDirty=0xd0,ElSnap=0xd4,ElUnits=0xd8,ElTransform=0x100;
 constexpr uint64_t TxTypeface=0x160,TxStyle=0x168,TxFontSize=0x170,TxLayout=0x1a0,TxBox=0x230;
-constexpr uint64_t CloneRva=0x36fb8b0,RemoveChildRva=0x3700750,PositionRva=0x3701e40,SizeSlot=0x30,InfoLogSlot0=0xa0;
+constexpr uint64_t CloneRva=0x36fb8b0,RemoveChildRva=0x3700750,PositionRva=0x3701e40,InfoLogSlot0=0xa0;
 constexpr uint64_t ResName=0x20;
 constexpr uint64_t VtHudElement=0x3f317a0,VtHudImage=0x3f1bcf0,VtHudLayer=0x3f1bba8,VtHudShader=0x3f31808;   // HudTextVtable above
-// The hook: the info-log logic's pre-update slot (DSUIHUDLogicBase handler 0x303dad0 calls vtbl+0x48 every update).
-constexpr uint64_t InfoLogVtable=0x3e50228,PreUpdateSlot=0x48,PreUpdateOriginal=0x18e9b10,LogicResource=0x08,LogicCanvas=0x18,InfoLogTextElement=0xc0;
-// The mod's text resource (HUDTextResource, 0x100) and the calls that make it an element on screen.
-constexpr uint64_t TextResVtable=0x3f1a740,TextResCtorRva=0x3638ca0,StringCopyRva=0x190adf0,FactoryRva=0x364f400,AddRootRva=0x36fc1b0,RemoveRootRva=0x3700820,ShowElementRva=0x37028c0;
-constexpr size_t TextResSize=0x100;
-constexpr uint64_t LayerResCtorRva=0x3636780,LrChildren=0x68;constexpr size_t LayerResSize=0xc0;constexpr float CanvasWidth=1920.f,CanvasHeight=1080.f;
-constexpr uint64_t TrRefs=0x18,TrSnap=0x28,TrPosition=0x40,TrSize=0x50,TrColor=0x80,TrTypeface=0xc0,TrStyle=0xc8,TrFontSize=0xd0,TrMode=0xe8,TrAlign=0xf8;
-constexpr size_t MaxHudNodes=5000,DefaultHudNodes=1500,MaxHudDepth=32,MaxHudElements=64;
 constexpr double HookIdleSeconds=1,DumpFallbackSeconds=2;
 
-// The first bytes of every function the probe calls (-1: any byte, a rip displacement).
-struct Pin {uint64_t rva;std::vector<int16_t> bytes;const char* name;};
+// The first bytes of every function the probe calls (-1: any byte, a rip displacement): its own and the player build's.
 const std::vector<Pin>& pins();
 // "" or the first pin whose bytes differ (or cannot be read).
 std::string checkPins(const discovery::Sampler&,uint64_t base);
@@ -238,8 +215,6 @@ bool timerListed(const discovery::Sampler&,uint64_t T,uint64_t e);
 // The DataSource check and its tree as log lines (`UIPROBE ds node ...`, then `UIPROBE ds end ...`).
 bool looksLikeDataSource(const discovery::Sampler&,uint64_t ds);
 std::vector<std::string> dumpTree(const discovery::Sampler&,uint64_t ds,size_t max);
-// Player 0's controller (the lock owner): *(*(P+0x70)+0x330)-0x20.
-std::optional<uint64_t> controller(const discovery::Sampler&,uint64_t base,std::string& why);
 // Its 8 lock slots as `id=... intA=... bits=N` items ("free" for an unused one).
 std::string lockTable(const discovery::Sampler&,uint64_t pc);
 // The masks the lock verb adds: every function (331 bits) and the D-pad set.
@@ -256,20 +231,8 @@ BitChange diffBits(const std::array<uint32_t,InputWords>& a,const std::array<uin
 // Element tree of both draw-root layers as log lines (`UIPROBE hud tree ...`, one `UIPROBE hud el ...` each, then
 // `UIPROBE hud tree end ...`); `from` names who read it. A cycle or a repeated element is listed once.
 std::vector<std::string> hudTree(const discovery::Sampler&,uint64_t base,uint64_t H,size_t max,const char* from);
-// Is el in H's draw-root list of layer?
-bool rootListed(const discovery::Sampler&,uint64_t H,int layer,uint64_t el);
-// A top-level element's layout (0x37036d0) writes an identity transform and ignores position and anchor when it has no
-// parent, so makeText wraps its text in a layer of our own (a HUDLayerResource with the text as its one child): the layer
-// is the draw root, the text is placed inside it. textOf gives the text of a root made that way (the root itself when it has no child).
-uint64_t textOf(const discovery::Sampler&,uint64_t root);
-// The resource (a HUDTextResource) of the first HUDText in the canvas, hidden or not, whose style name is `style` ("dropshadow" is
-// the order tracker's); 0: none. Its typeface and style are what a text of ours borrows to look like that one.
-uint64_t textResourceWithStyle(const discovery::Sampler&,uint64_t base,uint64_t H,const std::string& style,std::vector<std::string>* styleNames=nullptr);   // styleNames: every distinct style met
-void setBoxedText(bool on);   // lab: false makes the bare parentless text again, to compare
-
 // The writes that make a constructed HUDTextResource the probe's text box (after the constructor, before the factory):
 // the reference count, centre-top anchor, position, size, white, the font size, word wrap, centred.
-struct Write {uint64_t offset;std::vector<uint8_t> bytes;};
 std::vector<Write> textResourceWrites(int32_t fontSize);
 // The fields of one element that decide whether it is drawn, as {key, value} in a fixed order (HUDText: its text ones too).
 using Fields=std::vector<std::pair<std::string,std::string>>;
@@ -431,12 +394,6 @@ private:
     std::vector<std::string> unlock(const char* why);
     bool bridgeOn_=false;std::optional<uint8_t> bridgeSaved_;int bridgeLast_=-1;
 };
-// Puts the HUD update hook's slot and the dialogue's slots back (module unload); true when one was in.
+// The lab's HUD tap off (ui_native.h puts the slot back) and the dialogue's slots back (module unload); true when one was in.
 bool shutdown();
-// The production tap on the same HUD update (hudtext's glue, mod_runtime_hudtext.cpp): fn(ctx, logic) runs inside every HUD update
-// (the info log's pre-update, logic is its DSUIInfoLogHUDLogic: +0x18 the canvas, +0x08 its resource). The slot is put in once, by
-// this call or by the probe, whichever is first; hudTapOff stops the calls (the slot stays until shutdown()). "" or why not.
-using HudTap=void(*)(void* ctx,uint64_t logic);
-std::string hudTapOn(const discovery::Sampler&,HudTap fn,void* ctx);
-void hudTapOff();
 }

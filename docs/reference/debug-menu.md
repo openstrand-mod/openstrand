@@ -349,6 +349,9 @@ Lab commands of `puppet.cargo` (`mod/spawners.h`; the offsets in `mod/game_offse
 run only with `puppet_probe` on the game thread, in the world, not in a game event and not riding a vehicle (`SPAWN
 refused: ...` otherwise); `missioncheck`, `catcherkept`, `arenadrop`, `arenarestore` and `catcherfar_drop` also run in
 the private room. The direct MULE commands below log `MULEAT` and `MULECENSUS`; the other commands log `SPAWN`. Treat each as an experiment in a disposable copy.
+`humaninv`, `higgsinv`, `scenefact`, `missioncheck`, `missionstart`, `warriorkeep`, `warriorkept`, `warriorrestore`,
+`warriordrop`, `warriorbody`, `higgskeep`, `higgskept`, `higgsrestore` and `higgsdrop` are lab builds only
+(`mod/spawners_lab.cpp`, since 2026-12-07): a release build answers `SPAWN refused: a lab command, not in the player build`.
 
 | Command | What it does | Menu |
 |---|---|---|
@@ -378,8 +381,6 @@ the private room. The direct MULE commands below log `MULEAT` and `MULECENSUS`; 
 | `higgsrelease`, `higgsdrop` | Release the actor made here, then remove the restored unit and return holds | Enemies: release / return Higgs references |
 | `humaninv` | Logs the loaded Higgs, Cliff and warrior unit resources, their actors and the mission gates (read only; [notes](../../mod/game_offsets.md#human-inventory-and-warrior-reinforcement-commands)) | Enemies: log loaded human bosses, warriors and mission gates |
 | `spawn KIND N X Y Z [hold\|roam\|toward] [spread M] [yaw D] [tag K] [NAME=VALUE...]`, `spawned`, `despawn KEY\|all\|tag K` | The [spawn registry](features/spawn-registry.md): any boss or enemy kind placed at will, its unit streamed on demand, one group per key, given back by key, by a job trap's tag or all; refused kinds say why; `hands` only inside a registered BT area, once a gazer there hunts | Enemies: spawn any kind 20 m ahead (kind by number, count, behaviour); the registry's groups; give every group back |
-| `targetinfo [N]` | Read-only: the porter (body 0) and the N (default 4, at most 12) nearest other-player bodies (the others' bodies, the lab crowd), each with its class, `+0x170` object, faction and hostility bytes, controller and components; then the AI of the four nearest live registry groups of walking kinds (alert and wanted levels, current target, threat records), bodies named by index (`TARGETINFO`) | none |
-| `aitarget GROUP\|last BODY` | Experimental, lab only: the game's AlertForEntity with perfect threat info for every member of registry group GROUP (`last`: the newest live group) on body BODY of the last `targetinfo` (0 = the porter, the control); each member guarded and logged, its AI logged again 1 s and 5 s after (`AITARGET`) | none |
 | `handswatch on\|off` | Logs, on change and twice a second (at most 400 lines), the hunter manager (`*(image+0x7becbd0)`, its first 0x170 bytes), the crowd it attaches (`+0x140`, its entity's first 0x200 bytes), the BT state (timefall, active BT areas, live gazers), the porter's catch and the nearest live gazer (its first 0x200 bytes), whatever was spawned: the game's own hands sequence for comparison | none |
 | `huntnear` | The nearest live gazer already hunting (state `+0x24` 2, a registered BT area's own, within 300 m) put 2 m from the porter, so the game's own catch and hands can follow (lab) | none |
 | `spawnmode on\|off` | The spawn mode without the Strandbox (as opening it does): every kind's files loaded with their pools sized up front, the memory logged; off gives every idle load back | none |
@@ -615,7 +616,7 @@ release build and off Windows (`WATCH refused: ...`). Not in the menu. Lines sta
 | `watch list` | Each slot (address, what it was asked as, hits, time left) and the threads armed, failed, foreign and armed since |
 | `watchreport [SLOT]` | The table: one line per distinct (RIP, caller) with its count, threads, value before and after, registers and six stack frames |
 
-ADDR: `0xADDRESS`, `image+0xRVA`, `porter`, `group G|last member M [actor|entity]`, `body N` (as `targetinfo`),
+ADDR: `0xADDRESS`, `image+0xRVA`, `porter`, `group G|last member M [actor|entity]`, `body N` (0 the porter, then the other-player bodies nearest first),
 `gazer N` / `hunter N` (the Nth nearest resting or hunting gazer actor), `hit S REG` (a register at slot S's first
 hit in this run; refused before that hit). STEPS: `+0xN`, `-0xN`, `*` (read the pointer there).
 
@@ -683,7 +684,8 @@ is action then details; the widget stacks upward, with details above the action.
 
 ## Native UI probe (uiprobe)
 
-In development (2026-12-04). Lab commands of `puppet.cargo` (`mod/uiprobe.h`) that show text through native UI channels
+In development (2026-12-04). Lab commands of `puppet.cargo` (`mod/uiprobe.h`; lab builds only, not compiled into the
+player build since 2026-12-07; the calls the HUD text uses are `mod/ui_native.h`) that show text through native UI channels
 the mod does not use yet and read back what the game did, so one lab session can tell which channel works. Refused without
 `puppet_probe` and command files, in a release build, off the game thread, and when the first bytes of any function the
 probe calls differ from build 13300582 (one pinned list, checked when the first command binds the calls). Commands that

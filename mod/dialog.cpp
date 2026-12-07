@@ -2,7 +2,7 @@
 #include "gamelayout.h"
 #include "codepins.h"
 #ifdef _WIN32
-#include "uiprobe.h"
+#include "ui_native.h"
 #endif
 #include <algorithm>
 #include <array>
@@ -85,10 +85,10 @@ Api nativeApi(discovery::Sampler& s){
         {"dialogue string assign",0x191caf0,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x8b,0xfa,0x48,0x8b,0x09,0x48,0x3b,0x0a,0x74,0x22}},   // assign
         {"dialogue empty string",0x191caa0,{0xb8,0x01,0x00,0x00,0x00,0xf0,0x0f,0xc1,0x05,0x63,0x74,0xc4,0x02,0x48,0x8d,0x15,0x5c,0x74,0xc4,0x02,0x48,0x8b,0xc1,0x48}}};  // the empty string
     static codepins::Once checked;checked.require(s,entries,"dialogue functions");
-    // The unpaused show's calls (show() above): their first bytes as build 13300582 has them (uiprobe.h pins).
-    for(const auto& p:uiprobe::pins()){
-        if(p.rva!=uiprobe::CopyRecordRva&&p.rva!=uiprobe::MenuResourceRva&&p.rva!=uiprobe::OpenPageRva&&p.rva!=uiprobe::FactContextRva&&p.rva!=uiprobe::SetFactRva&&
-           p.rva!=uiprobe::LockAllRva&&p.rva!=uiprobe::UnlockRva)continue;
+    // The unpaused show's calls (show() above): their first bytes as build 13300582 has them (ui_native.h pins).
+    for(const auto& p:uinative::playerPins()){
+        if(p.rva!=uinative::CopyRecordRva&&p.rva!=uinative::MenuResourceRva&&p.rva!=uinative::OpenPageRva&&p.rva!=uinative::FactContextRva&&p.rva!=uinative::SetFactRva&&
+           p.rva!=uinative::LockAllRva&&p.rva!=uinative::UnlockRva)continue;
         std::vector<uint8_t> got(p.bytes.size());if(!s.read(s.base+p.rva,got.data(),got.size()))throw std::runtime_error("dialogue show call unreadable");
         for(size_t i=0;i<got.size();++i)if(p.bytes[i]>=0&&got[i]!=uint8_t(p.bytes[i]))throw std::runtime_error(std::string("dialogue show call differs: ")+p.name);}
     using Text=uint64_t;
@@ -99,11 +99,11 @@ Api nativeApi(discovery::Sampler& s){
     Game game;   // in process, on the game thread: plain memory and the game's own functions
     game.read=[](uint64_t at,void* out,size_t n){std::memcpy(out,reinterpret_cast<const void*>(at),n);return true;};
     game.write=[](uint64_t at,const void* p,size_t n){std::memcpy(reinterpret_cast<void*>(at),p,n);};
-    game.copyRecord=[b](uint64_t at,const void* r){reinterpret_cast<void(*)(uint64_t,const void*)>(b+uiprobe::CopyRecordRva)(at,r);};
-    game.resource=[b](uint64_t hub){return reinterpret_cast<uint64_t(*)(uint64_t)>(b+uiprobe::MenuResourceRva)(hub);};
-    game.openPage=[b](uint64_t hub,uint64_t d,uint64_t page,uint8_t pause){reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,uint8_t)>(b+uiprobe::OpenPageRva)(hub,d,page,pause);};
-    game.factContext=[b]{return reinterpret_cast<uint64_t(*)()>(b+uiprobe::FactContextRva)();};
-    game.setFact=[b](uint64_t fact,uint8_t on,uint64_t ctx){reinterpret_cast<void(*)(uint64_t,uint8_t,uint64_t)>(b+uiprobe::SetFactRva)(fact,on,ctx);};
+    game.copyRecord=[b](uint64_t at,const void* r){reinterpret_cast<void(*)(uint64_t,const void*)>(b+uinative::CopyRecordRva)(at,r);};
+    game.resource=[b](uint64_t hub){return reinterpret_cast<uint64_t(*)(uint64_t)>(b+uinative::MenuResourceRva)(hub);};
+    game.openPage=[b](uint64_t hub,uint64_t d,uint64_t page,uint8_t pause){reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,uint8_t)>(b+uinative::OpenPageRva)(hub,d,page,pause);};
+    game.factContext=[b]{return reinterpret_cast<uint64_t(*)()>(b+uinative::FactContextRva)();};
+    game.setFact=[b](uint64_t fact,uint8_t on,uint64_t ctx){reinterpret_cast<void(*)(uint64_t,uint8_t,uint64_t)>(b+uinative::SetFactRva)(fact,on,ctx);};
     auto* sp=&s;const uint64_t ownerSlot=s.base+game::UIHub::Slot,menuSlot=s.base+game::Menu::Slot;
     auto hub=[sp,ownerSlot]{uint64_t owner=0;return sp->read(ownerSlot,&owner,8)?owner:uint64_t(0);};
     auto box=[sp,hub]{uint64_t owner=hub(),dlg=0;return owner&&sp->read(owner+0x2c0,&dlg,8)?dlg:uint64_t(0);};
@@ -113,10 +113,10 @@ Api nativeApi(discovery::Sampler& s){
     constexpr uint32_t LockId=0x4d444c47;   // 'MDLG'
     auto lockedPc=std::make_shared<uint64_t>(0);
     Lock lock;
-    lock.take=[sp,b,lockedPc]{std::string why;const auto pc=uiprobe::controller(*sp,b,why);if(!pc)return false;
-        reinterpret_cast<void(*)(uint64_t,uint32_t,uint8_t)>(b+uiprobe::LockAllRva)(*pc,LockId,0);*lockedPc=*pc;return true;};
-    lock.give=[sp,b,lockedPc]{std::string why;const auto pc=uiprobe::controller(*sp,b,why);
-        if(pc&&*pc==*lockedPc)reinterpret_cast<void(*)(uint64_t,uint32_t)>(b+uiprobe::UnlockRva)(*pc,LockId);
+    lock.take=[sp,b,lockedPc]{std::string why;const auto pc=uinative::controller(*sp,b,why);if(!pc)return false;
+        reinterpret_cast<void(*)(uint64_t,uint32_t,uint8_t)>(b+uinative::LockAllRva)(*pc,LockId,0);*lockedPc=*pc;return true;};
+    lock.give=[sp,b,lockedPc]{std::string why;const auto pc=uinative::controller(*sp,b,why);
+        if(pc&&*pc==*lockedPc)reinterpret_cast<void(*)(uint64_t,uint32_t)>(b+uinative::UnlockRva)(*pc,LockId);
         *lockedPc=0;};
     auto hold=std::make_shared<Hold>(lock);
     Api a;

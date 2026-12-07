@@ -22,7 +22,7 @@ OUT = root / 'build' / 'identity.h'
 
 def sources():
     """SRC and HEADERS from the Makefile, without the generated header itself."""
-    env = {k: v for k, v in os.environ.items() if k not in ('MAKEFLAGS', 'MFLAGS', 'MAKELEVEL', 'MAKEOVERRIDES')}
+    env = {k: v for k, v in os.environ.items() if k not in ('MAKEFLAGS', 'MFLAGS', 'MAKELEVEL', 'MAKEOVERRIDES', 'COOP_RELEASE')}  # one identity for lab and release builds
     out = subprocess.run(['make', '--no-print-directory', '-s', '-C', str(root), '-f', 'Makefile', '-f', '-', 'print-identity-sources'],
                          input='print-identity-sources:\n\t@echo $(SRC) $(HEADERS)\n', capture_output=True, text=True, env=env)
     names = sorted(set(out.stdout.split()) - {'build/identity.h', 'identity.h'})

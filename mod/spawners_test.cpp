@@ -719,6 +719,14 @@ void keyedFights(){
 }
 int main(){
     warriors();warriorsKept();keyedFights();
+    {   // The lab's own verbs (spawners_lab.cpp, refused by a release build) and the ones the player build runs.
+        for(const char* lab:{"humaninv","higgsinv","higgskeep","higgskept","higgsrestore","higgsdrop","warriorkeep","warriorkept","warriordrop",
+                             "warriorrestore","warriorbody"}){auto c=parse(std::string(lab)+" run42","run42");CHECK(c&&labOnly(c->verb));}
+        for(Verb v:{Verb::SceneFact,Verb::MissionCheck,Verb::MissionStart})CHECK(labOnly(v));
+        for(Verb v:{Verb::CatcherAt,Verb::CatcherAtMove,Verb::CatcherAtEnd,Verb::MuleReinforce,Verb::MuleRelease,Verb::CatcherKeep,Verb::CatcherKept,
+                    Verb::CatcherFar,Verb::CatcherFarDrop,Verb::CatcherKeepNear,Verb::ArenaKeep,Verb::ArenaDrop,Verb::ArenaRestore,Verb::GhostKeep,
+                    Verb::WarriorAt,Verb::WarriorRelease,Verb::HiggsAt,Verb::HiggsRelease})CHECK(!labOnly(v));
+    }
     {   // Parsing: the verbs, their values and ranges, the stamp.
         auto c=cmd("catcherat 668.5 252 -10");CHECK(c.verb==Verb::CatcherAt&&c.hasAt&&c.at[0]==668.5&&c.at[2]==-10&&c.type==AnyType);
         c=cmd("catcherat_move 1 2 3 1");CHECK(c.verb==Verb::CatcherAtMove&&c.type==1);

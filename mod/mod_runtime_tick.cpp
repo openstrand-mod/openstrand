@@ -254,7 +254,10 @@ namespace mod_runtime {
 #ifndef MOD_FAKE_NETWORK
                 FEATURE(tickLabTitans(now));
 #endif
-                FEATURE(tickAiTargetWatch(now));FEATURE(tickLpRedirect(now));FEATURE(tickPerception(now));FEATURE(tickAnimCopy(now,gameContext));FEATURE(tickWriteWatch(now));FEATURE(tickRoomExit(now));FEATURE(tickBossState(now,gameContext));FEATURE(tickGodmode(now,gameContext));FEATURE(tickMuleAt(now,gameContext));FEATURE(tickBtAreas(now,gameContext));FEATURE(tickBtProbe(gameContext));FEATURE(tickPromptLab(gameContext));FEATURE(tickUiProbe(gameContext));}
+                FEATURE(tickAnimCopy(now,gameContext));FEATURE(tickWriteWatch(now));FEATURE(tickRoomExit(now));FEATURE(tickBossState(now,gameContext));FEATURE(tickGodmode(now,gameContext));FEATURE(tickMuleAt(now,gameContext));FEATURE(tickBtAreas(now,gameContext));FEATURE(tickBtProbe(gameContext));FEATURE(tickPromptLab(gameContext));}
+#ifndef COOP_RELEASE
+                FEATURE(tickUiProbe(gameContext));   // the native-UI lab (uiprobe.h) is not in the player build
+#endif
 #ifndef COOP_RELEASE
             stage="feature module";stages.enter("feature module",mod::nowUs());
             if(gameContext&&featHost)FEATURE(featHost->tick(mod::nowMs()));
@@ -393,14 +396,6 @@ namespace mod_runtime {
                 if(mod::labreads::parseWord(text,mod::runStamp(),"jobdoc"))runJobDoc();
                 if(mod::labreads::parseWord(text,mod::runStamp(),"boardstate"))runBoardState();
                 if(auto m=mod::labreads::parseMem(text,mod::runStamp()))runMemState(*m);
-                if(config.puppetProbe&&!cargoCommand.empty()){
-                    const std::string st=mod::runStamp();
-                    if(text.rfind("seqflag on",0)==0&&text.find(st)!=std::string::npos)runSeqFlag(true,gameContext);
-                    else if(text.rfind("seqflag off",0)==0&&text.find(st)!=std::string::npos)runSeqFlag(false,gameContext);
-                    if(text.rfind("dummyai on",0)==0&&text.find(st)!=std::string::npos)runDummyAi(true,gameContext);
-                    else if(text.rfind("dummyai off",0)==0&&text.find(st)!=std::string::npos)runDummyAi(false,gameContext);
-                    if(text.rfind("perceive off",0)==0&&text.find(st)!=std::string::npos)runPerceive(false,gameContext);
-                    else if(text.rfind("perceive on",0)==0&&text.find(st)!=std::string::npos)runPerceive(true,gameContext);}
                 {const std::string stamp=mod::runStamp();const std::string head="peekq ";   // lab, read only: N qwords at an absolute address
                  if(config.puppetProbe&&!cargoCommand.empty()&&sampler&&text.rfind(head,0)==0&&text.find(stamp)!=std::string::npos){
                     std::istringstream in(text.substr(head.size()));std::string a;unsigned n=0;uint64_t at=0;
@@ -422,20 +417,20 @@ namespace mod_runtime {
                     if(!(config.puppetProbe&&!cargoCommand.empty()))note("PROMPT refused: needs puppet_probe (the lab's command files)\n");
                     else if(const auto c=mod::promptlab::parse(text,stamp))runPromptLab(*c,gameContext);
                     else note((std::string("PROMPT usage: ")+mod::promptlab::usage()+"\n").c_str());}}
-                {const std::string stamp=mod::runStamp();const std::string head="uiprobe ";   // lab: native UI channels (uiprobe.h)
+                {const std::string stamp=mod::runStamp();const std::string head="uiprobe ";   // lab: native UI channels (uiprobe.h; not in the player build)
                  if(!stamp.empty()&&text.rfind(head,0)==0&&text.find(stamp)!=std::string::npos){
+#ifdef COOP_RELEASE
+                    note("UIPROBE refused: refused in a release build (lab only)\n");
+#else
                     if(!(config.puppetProbe&&!cargoCommand.empty()))note("UIPROBE refused: needs puppet_probe (the lab's command files)\n");
                     else if(const auto c=mod::uiprobe::parse(text,stamp))runUiProbe(*c,gameContext);
-                    else note((std::string("UIPROBE usage: ")+mod::uiprobe::usage()+"\n").c_str());}}
+                    else note((std::string("UIPROBE usage: ")+mod::uiprobe::usage()+"\n").c_str());
+#endif
+                    }}
                 {const std::string stamp=mod::runStamp();const std::string head="animcopy ";
                  if(config.puppetProbe&&!cargoCommand.empty()&&text.rfind(head,0)==0&&text.find(stamp)!=std::string::npos)runAnimCopy(text.substr(head.size()),gameContext);}
                 if(mod::labreads::parseWord(text,mod::runStamp(),"animvars")){
                     if(config.puppetProbe&&!cargoCommand.empty())runAnimVars();else note("ANIMVARS refused: needs puppet_probe (the lab's command files)\n");}
-                if(auto n=mod::multitarget::parseInfo(text,mod::runStamp())){
-                    if(config.puppetProbe&&!cargoCommand.empty())runTargetInfo(*n);else note("TARGETINFO refused: needs puppet_probe (the lab's command files)\n");}
-                if(auto a=mod::multitarget::parseTarget(text,mod::runStamp()))runAiTarget(*a,gameContext);
-                if(auto a=mod::lpredirect::parse(text,mod::runStamp()))runLpRedirect(*a);
-                if(auto a=mod::perception::parse(text,mod::runStamp()))runPerception(*a,gameContext);
                 if(auto c=mod::writewatch::parse(text,mod::runStamp()))runWriteWatch(*c);
                 if(auto t=mod::spawnreg::parseTrapLife(text,mod::runStamp())){if(config.puppetProbe&&!cargoCommand.empty())runTrapLife(*t);}
                 if(const auto mode=mod::spawnreg::parseSpawnMode(text,mod::runStamp())){
@@ -1097,8 +1092,11 @@ namespace mod_runtime {
         try{for(const auto& line:mod::hudrow::rowShutdown())note((line+"\n").c_str());}catch(...){}   // restore HUD hooks and glyph opacity before unload
         try{shutdownStoryDialogs();}catch(...){}   // a dialogue of ours closed, its two handler slots back
         try{if(dialogApi&&dialogApi->release)dialogApi->release();}catch(...){}   // the player's controls, if a dialogue of ours still holds them (dialog.h Hold)
-        try{shutdownStoryPanel();}catch(...){}   // the story display hidden and its HUD tap out before the probe puts the HUD slot back
-        try{for(const auto& line:uiProbe.shutdown())note((line+"\n").c_str());mod::uiprobe::shutdown();}catch(...){}   // the UI probe's input lock and its hook slots
+        try{shutdownStoryPanel();}catch(...){}   // the story display hidden and its HUD tap out before the HUD slot goes back
+#ifndef COOP_RELEASE
+        try{for(const auto& line:uiProbe.shutdown())note((line+"\n").c_str());mod::uiprobe::shutdown();}catch(...){}   // the UI probe's input lock, its HUD tap and dialogue slots
+#endif
+        try{if(mod::uinative::shutdown())std::this_thread::sleep_for(std::chrono::milliseconds(50));}catch(...){}   // the HUD slot back; a HUD update still inside returns through this module
         {std::string why;try{if(!restoreHooks(why))note(("shutdown: hooks left in place: "+why+"\n").c_str());}catch(...){}}   // the slots the game's workers call into this module go back first
         mod::cutscene::native::shutdown();
         mod::handin::native::shutdown();
@@ -1109,9 +1107,6 @@ namespace mod_runtime {
         try{stopEntityListener();}catch(...){}   // the world's listener list points into this module: out of it first
         if(mod::whaleclamp::installed())mod::whaleclamp::uninstall();
         if(mod::moverclamp::installed())mod::moverclamp::uninstall();
-        if(mod::lpredirect::installed()){mod::lpredirect::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));}   // the stubs' page stays: a thread may still return through it
-        // The perception lab's notice filters point into this module, its vtable copies at its thunks: put back first.
-        if(mod::perception::hooks::shutdown())std::this_thread::sleep_for(std::chrono::milliseconds(50));
         if(mod::weaponslots::installed()){mod::weaponslots::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));}
         // All async readers must finish while their sampler, logs and Winsock
         // still exist (member destruction used to happen after Close/WSACleanup).

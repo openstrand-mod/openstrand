@@ -1,17 +1,17 @@
 #pragma once
 // Text rows drawn with the game's own HUD text elements (build 13300582): the production layer over the technique the UI probe
-// proved live (uiprobe.h): our own HUDText made with the element factory, listed as a top-level draw item (layer 0: the HUD,
+// proved live (the native-UI lab; ui_native.h has the calls): our own HUDText made with the element factory, listed as a top-level draw item (layer 0: the HUD,
 // layer 1: over the pause menu), hidden then shown so its fade is 1, its text set through the game's setter, changed only inside
 // the HUD update. A Panel is N such rows at a place; the game gives each row a markup string.
 //
 // Pure: no game, no clock, no I/O. The game's calls come in as a Backend (the mod's glue, mod_runtime_hudtext.cpp, builds it over
-// uiprobe::native; the tests record the calls). What this file decides: where each row sits (layout), how player text becomes safe
+// uinative::calls; the tests record the calls). What this file decides: where each row sits (layout), how player text becomes safe
 // markup (escape, tag names, length), and what a HUD update does (apply: rows made once, text set only when it changed, hidden
 // rows hidden, everything rebuilt when the HUD canvas is a new one, an element the game took out of its list dropped).
 //
 // Threads: want() is called from the game thread, apply() inside the HUD update (any thread the game updates its HUD on); one
 // mutex that the game never takes. Nothing touches an element outside apply().
-#include "uiprobe.h"
+#include "ui_native.h"
 #include <cstdint>
 #include <functional>
 #include <mutex>
@@ -35,7 +35,7 @@ Item itemFor(const Place&,size_t row);
 Item blockItem(const Place&,size_t block,bool multi);   // block mode: the box of block `block`
 // The writes that make a constructed HUDTextResource the row's box (after the constructor and the borrowed typeface and style, before
 // the factory): reference count, anchor, position, size, font size, word wrap, left aligned.
-std::vector<uiprobe::Write> textWrites(const Item&);
+std::vector<uinative::Write> textWrites(const Item&);
 
 // ---- Markup ----
 // Player-typed text as safe markup: '<' becomes &lt; (the game's parser reports an unknown tag otherwise), control characters

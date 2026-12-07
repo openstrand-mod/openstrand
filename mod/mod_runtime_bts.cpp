@@ -17,7 +17,7 @@ namespace mod_runtime {
     struct Chain {bool ok=false;uint64_t ai=0,k=0;uint8_t state=0;};
     Chain chainOf(const mod::discovery::Sampler& s,uint64_t actor,uint64_t entity){
         Chain c;uint8_t live=0;uint64_t vt=0;
-        if(!actor||!entity||!s.read(actor+mod::game::GameActor::Live,&live,1)||!live||!s.read(actor,&vt,8)||vt!=s.base+mod::game::DSGazerGameActor::Vtable||mod::multitarget::actorEntity(s,actor)!=entity)return c;
+        if(!actor||!entity||!s.read(actor+mod::game::GameActor::Live,&live,1)||!live||!s.read(actor,&vt,8)||vt!=s.base+mod::game::DSGazerGameActor::Vtable||mod::actorlayout::actorEntity(s,actor)!=entity)return c;
         bp::Ref r;r.kind=bp::Kind::Gazer;r.actor=actor;r.entity=entity;
         const bp::Bt b=bp::read(s,s.base,r,{},false);
         if(!b.ai.why.empty()||!b.ai.ai||!b.ai.sleep||!b.ai.classOk||!b.ai.agree)return c;
@@ -188,7 +188,7 @@ namespace mod_runtime {
         for(const auto& [key,entity]:wbtPuppetEntity){
             const auto i=wbtInfo.find(key);if(i==wbtInfo.end()||!i->second.placeOk||i->second.entity!=entity)continue;
             const uint64_t actor=i->second.actor;uint8_t live=0;uint64_t vt=0;
-            if(!sampler->read(actor+mod::game::GameActor::Live,&live,1)||!live||!sampler->read(actor,&vt,8)||vt!=sampler->base+mod::game::DSGazerGameActor::Vtable||mod::multitarget::actorEntity(*sampler,actor)!=entity)continue;
+            if(!sampler->read(actor+mod::game::GameActor::Live,&live,1)||!live||!sampler->read(actor,&vt,8)||vt!=sampler->base+mod::game::DSGazerGameActor::Vtable||mod::actorlayout::actorEntity(*sampler,actor)!=entity)continue;
             std::array<double,3> at{};double heading=0;
             const auto h=animHeard.find(key);
             if(h!=animHeard.end()&&now<=h->second.at+AnimStaleMs)animPlaceAt(h->second,now,at,heading);
@@ -220,7 +220,7 @@ namespace mod_runtime {
             // Only a blow on a copy that is really here: the game unloading it resets its life and place (live 2026-12-02: 300 -> 100
             // at 0,0,0 as the porter left the area was said as a hit).
             uint8_t live=0;std::array<double,3> at{};
-            if(now>info.seenAt+WorldFreshMs||!info.entity||!sampler->read(info.actor+mod::game::GameActor::Live,&live,1)||!live||mod::multitarget::actorEntity(*sampler,info.actor)!=info.entity
+            if(now>info.seenAt+WorldFreshMs||!info.entity||!sampler->read(info.actor+mod::game::GameActor::Live,&live,1)||!live||mod::actorlayout::actorEntity(*sampler,info.actor)!=info.entity
                ||!sampler->read(info.actor+mod::game::GameActor::Place,at.data(),24)||!std::isfinite(at[0])||(at[0]==0&&at[1]==0)){info.lifeKnown=false;continue;}
             float life=0;if(!sampler->read(info.actor+bp::ActorLife,&life,4)||!std::isfinite(life)){info.lifeKnown=false;continue;}
             if(info.lifeKnown){const float d=mod::btworld::drop(info.lifeSeen,life);

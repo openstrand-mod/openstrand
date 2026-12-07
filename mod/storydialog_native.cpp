@@ -1,6 +1,6 @@
 #include "storydialog_native.h"
 #include "codepatch.h"
-#include "uiprobe.h"
+#include "ui_native.h"
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
@@ -16,7 +16,7 @@ std::unique_ptr<Port> makePort(const discovery::Sampler&,std::string& why){why="
 bool restoreSlots(){return false;}
 #else
 namespace {
-using namespace mod::uiprobe;
+using namespace mod::uinative;
 constexpr uint32_t HashCommon=0x063949d3,HashMessage=0x703e5228;
 std::string hexs(uint64_t v){char b[24];std::snprintf(b,sizeof b,"0x%llx",static_cast<unsigned long long>(v));return b;}
 // What the hooks share with the game thread (the menu update may not be the mod's tick).
@@ -163,7 +163,7 @@ private:
 };
 std::string checkDialogPins(const discovery::Sampler& s){
     static const uint64_t need[]={OpenPageRva,MenuResourceRva,CopyRecordRva,FactContextRva,SetFactRva,BusyRva,FillRecordRva,EmptyStringRva,AssignRva,AssignCharsRva,QuitMenuRva,FocusedRva,ChildRva,DecideThunk,DsFillRva,LockAllRva,UnlockRva};
-    for(const auto& p:pins()){
+    for(const auto& p:playerPins()){
         if(std::find(std::begin(need),std::end(need),p.rva)==std::end(need))continue;
         std::vector<uint8_t> got(p.bytes.size());
         if(!s.read(s.base+p.rva,got.data(),got.size()))return std::string(p.name)+" is not readable";
