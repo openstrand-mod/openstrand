@@ -975,7 +975,7 @@ static void arenaTraps(){
     // The glue.
     auto sample=[](uint64_t ms,double x,double z=0){Sample s;s.ms=ms;s.at={x,10,z};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;return s;};
     std::string near=replaceOnce(trapJob("titan","t1"),"[728,159.8,252.5]","[150,10,300]");
-    {Glue g(1);std::string why;CHECK(g.load(near,"race",f,&why));uint64_t ms=1000;g.tick(sample(ms,0),f,ms);
+    {Glue g(1);std::string why;CHECK(g.load(replaceOnce(near,"{\"defeat\":\"t1\"}","{\"follow\":true}"),"race",f,&why));uint64_t ms=1000;g.tick(sample(ms,0),f,ms);   // no defeat: its stage's
      CHECK(!g.arenaWant({0,10,0},0).on);                                   // no preload distance: loaded when the trap fires
      CHECK(!g.arenaWant({0,10,0},300).on);                                 // 335 m: not from 300 m
      auto w=g.arenaWant({0,10,0},500);CHECK(w.on&&!w.fight&&w.boss=="titan"&&w.serial==0);   // ... loaded ahead from 500 m
@@ -990,6 +990,27 @@ static void arenaTraps(){
      for(double x=150;x<=201;x+=0.6)g.tick(sample(ms+=100,x),f,ms);   // the Pass: stage 1 over
      CHECK(g.runner()->stage()==1&&!g.arenaWant({201,10,0},500).on);   // fired: nothing ahead, the fight over
      bool told=false;for(auto& l:g.takeLog())told|=l.find("JOB cleanup of boss_trap (titan or whale, fight 1)")!=std::string::npos;CHECK(told);}
+    // Set off by the checkpoint that ends stage 1, "defeat" it the objective of stage 2: the trap is stage 2's, whether the
+    // trigger's sample (10 Hz) is the one that reached the checkpoint (here: every sample is one, as in a hitch) or a later
+    // one. A titan's fight and a catcher's both stay until they are beaten, not given back in the sample that made them.
+    for(const std::string boss:{"titan","octopus"}){
+     std::string doc=replaceOnce(replaceOnce(trapJob(boss,"t1"),"[728,159.8,252.5]","[200,10,300]"),"\"when\":{\"enter\":\"a1\"}","\"when\":{\"checkpoint\":\"c2\"}");
+     Glue g(1);std::string why;CHECK(g.load(doc,"race",f,&why));uint64_t ms=1000;bool fired=false;
+     for(double x=0;x<=230&&!fired;x+=0.6){g.tick(sample(ms+=mod::jobs::TriggerEveryMs,x),f,ms);fired=g.runner()->convoy().firedBy(0,1);}
+     CHECK(fired&&g.runner()->stage()==1&&g.runner()->state()==State::Running);
+     for(int i=0;i<5;++i)g.tick(sample(ms+=mod::jobs::TriggerEveryMs,201),f,ms);
+     bool cleaned=false;for(auto& l:g.takeLog())cleaned|=l.find("cleanup of")!=std::string::npos;
+     std::vector<std::string> p;for(auto& x:g.takePosts())p.push_back(x.text);
+     auto has=[&p](const std::string& x){for(auto& l:p)if(l.rfind(x,0)==0)return true;return false;};
+     if(boss=="titan"){CHECK(!cleaned&&g.arenaWant({201,10,0},500).fight&&g.trapsOpen()==2);}
+     else{CHECK(has("catcherat 200 300 10 0")&&!has("catcherat_end 101")&&!cleaned&&g.trapsOpen()==2);}}   // the catcher, and the MULEs of its trigger
+    {Glue g(1);std::string why;CHECK(g.load(near,"race",f,&why));uint64_t ms=1000;   // fired in stage 1, passed by: stage 2 still has its fight to beat
+     for(double x=0;x<=201;x+=0.6)g.tick(sample(ms+=100,x),f,ms);
+     CHECK(g.runner()->stage()==1&&g.arenaWant({201,10,0},500).fight&&g.trapsOpen()==2);
+     g.arenaFight(1,true,"");
+     for(float life:{100.f,0.f}){Sample q=sample(ms+=100,201);q.arenas[arenaKey(0,"titan")]={true,life};g.tick(q,f,ms);}   // beaten: the run's last stage done, given back
+     bool told=false;for(auto& l:g.takeLog())told|=l.find("JOB cleanup of boss_trap (titan or whale, fight 1)")!=std::string::npos;
+     CHECK(told&&!g.arenaWant({201,10,0},500).on&&g.trapsOpen()==0);}
     {std::string pair=replaceOnce(both,"[728,159.8,252.5]","[150,10,300]");Glue g(1);std::string why;CHECK(g.load(pair,"race",f,&why));uint64_t ms=1000;
      for(double x=0;x<=150;x+=0.6)g.tick(sample(ms+=100,x),f,ms);
      auto w=g.arenaWants({150,10,0},500);CHECK(w[0].fight&&w[0].boss=="titan"&&w[1].fight&&w[1].boss=="whale"&&w[0].serial!=w[1].serial);   // a driver each, at once

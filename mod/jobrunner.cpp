@@ -229,7 +229,7 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
             for(auto& [serial,w]:arenaFights_)if(w.boss==d.action.boss)no="another "+d.action.boss+" trap's fight runs";
             if(!no.empty()){refused_.push_back(what+": "+no);if(refused_.size()>PostsKept)refused_.erase(refused_.begin());
                 say("A trap did not run ("+what+"): "+no+".",true);jobs::Out r;runner_->trapRefused(d.trigger,no,r);continue;}
-            Trap k{d.action.kind,d.trigger,d.stage,0,false,true,++arenaSerial_};traps_.push_back(k);
+            Trap k{d.action.kind,d.trigger,trapStage(d.trigger,d.stage),0,false,true,++arenaSerial_};traps_.push_back(k);
             arenaFights_[k.serial]=ArenaWant{true,true,d.action.boss,d.action.at,k.serial,d.trigger};
             const std::string place=jobaction::gamePlace(d.action.at);
             posted_.push_back("arena "+d.action.boss+" "+place);if(posted_.size()>PostsKept)posted_.erase(posted_.begin());
@@ -243,7 +243,7 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
 #else
         const unsigned own=runner_->stage();
 #endif
-        if(jobaction::cleanup(d.action.kind,key)){Trap k{d.action.kind,d.trigger,d.remote?remoteStage():own,key};
+        if(jobaction::cleanup(d.action.kind,key)){Trap k{d.action.kind,d.trigger,trapStage(d.trigger,d.remote?remoteStage():own),key};
             k.run=d.action.options.get("until.after")=="run";k.all=d.action.options.get("games")=="all";k.owner=d.action.options.get("owner");k.authority=k.all&&mod::trapopts::syncOf(d.action.options,d.action.kind==jobs::ActionKind::Spawn?d.action.spawn:std::string())=="authority";
 #ifdef MUTANT_JOB_TRAP_COPY_KEPT
             if(!d.remote)   // the mutant: a convoy member's copy is never cleaned up here
@@ -254,6 +254,18 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
 // The stage a convoy member's trap fired in: the convoy's, which this runner may not have taken yet (its stage moves on
 // the next sample; the member's StageDone came before the trigger).
 unsigned Glue::remoteStage() const {return std::max<unsigned>(runner_->stage(),unsigned(runner_->convoy().stagesDone()));}
+unsigned Glue::trapStage(unsigned trigger,unsigned fired) const {
+    unsigned stage=fired;
+#ifndef MUTANT_JOB_TRAP_DEFEAT_STAGE
+    const auto& j=runner_->job();
+    if(trigger<j.triggers.size())
+        for(unsigned s=fired;s<j.stages.size();++s)
+            for(const auto& o:j.stages[s].objectives)if(o.kind==jobs::ObjectiveKind::Defeat&&o.trigger==j.triggers[trigger].id)stage=s;
+#else
+    (void)trigger;   // the mutant: the stage it fired in only, so the sample that ends it gives the trap back at once
+#endif
+    return stage;
+}
 std::vector<Glue::SteerTrap> Glue::steerTraps() const {
     std::vector<SteerTrap> v;
     if(!runner_||runner_->mode()!=jobs::Mode::Coop||!runner_->team())return v;
