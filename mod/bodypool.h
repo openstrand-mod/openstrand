@@ -21,16 +21,17 @@
 // (an actor id that does not name a live actor of the unit holding this body) is waited for: the spawn is "coming".
 // The same sweep runs every tick for the units of mod-made human actors, so a body given back when one of them drops
 // to a lower detail level is gone before he comes back up.
+#include "gamelayout.h"
 #include "discovery.h"
 #include <cstdint>
 #include <functional>
 #include <string>
 #include <vector>
 namespace mod::bodypool {
-constexpr uint64_t UnitBodyCount=0x50,UnitBodies=0x58,UnitPendingCount=0x60,UnitPending=0x68,EntryStride=0x18,HandleOffset=0x20;
-constexpr uint64_t BodyActorId=0x314,ActorBody=0x68,ActorLive=0x20,ActorUnit=0x10;
+constexpr uint64_t UnitBodyCount=game::GameActorUnit::Bodies,UnitBodies=game::GameActorUnit::BodyArray,UnitPendingCount=0x60,UnitPending=0x68,EntryStride=0x18,HandleOffset=0x20;
+constexpr uint64_t BodyActorId=game::Entity::ActorId,ActorBody=game::GameActor::EntityWeak,ActorLive=game::GameActor::Live,ActorUnit=game::GameActor::Unit;
 constexpr uint64_t BodyDestroy=0x22f8360,UnitDestroySlot=0xd8;   // unit vt[+0xd8](unit, body)
-constexpr uint32_t NoActor=0x1fffff,MaxBodies=8192;
+constexpr uint32_t NoActor=game::GameActor::NoActor,MaxBodies=8192;
 enum class Kind:uint8_t {Linked,Free,Pending,Stale};
 const char* name(Kind);
 struct Body {uint64_t entity=0,handle=0;uint32_t actor=NoActor;Kind kind=Kind::Free;};
@@ -51,7 +52,7 @@ std::string text(const Pool&);
 // The unit's vt[+0xd8], called only when it is the pinned 0x22f8360 (its first 16 bytes and the unit's vtable slot).
 Destroy native(discovery::Sampler&);
 // The actor manager's lookup (0x22fa980 on *(image+0x7bbb8c0), its first 16 bytes pinned); empty off Windows.
-constexpr uint64_t ActorManagerSlot=0x7bbb8c0,ActorById=0x22fa980;
+constexpr uint64_t ActorManagerSlot=game::GameActorManager::Slot,ActorById=game::GameActorManager::ActorById;
 Find nativeFind(discovery::Sampler&);
 bool pinned(const discovery::Sampler&,uint64_t unit);
 
@@ -66,7 +67,7 @@ bool pinned(const discovery::Sampler&,uint64_t unit);
 // Hashes are CRC32C | 0x80000000 (an empty row has hash 0). So a mod-made actor is released only when every row its
 // release erases is there; otherwise the release is refused (the actor stays owned and the log says why).
 constexpr uint64_t LocatorSetSlot=0x7bf29b8,SetActors=0x68,SetSerials=0x38,SetUuids=0x48,TableCapacity=0xc;
-constexpr uint64_t ActorId=0x8,ActorSerial=0xc,ActorLocator=0x18,LocatorUuid=0x8,LocatorOriginalUuid=0x88;
+constexpr uint64_t ActorId=game::GameActor::Id,ActorSerial=0xc,ActorLocator=game::GameActor::Locator,LocatorUuid=0x8,LocatorOriginalUuid=0x88;
 constexpr uint32_t ActorRowSize=0x18,UuidRowSize=0x20,SetKindLocated=6,MaxRows=1u<<20;
 // S+0x68 key computed by 0x2b914b0 and 0x2b974d0: kind bits only (low 13-bit pool slot masked off) with u32 actor+0xc.
 constexpr uint64_t actorKey(uint32_t actorId,uint32_t serial){return (uint64_t(actorId&0x1fe000u)<<19)|serial;}

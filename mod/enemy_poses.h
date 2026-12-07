@@ -10,6 +10,7 @@
 // The move (game_offsets.md, "Moving a MULE"): the MULE game actor's own teleport, virtual +0x40 of its vtable
 // (image+0x3db7078 -> 0x2ad20a0), the call the game's script function TeleportNpc makes for its actors. It stores the
 // transform, puts the position on the navigation mesh, and at LOD 2 teleports the entity (0x235a010).
+#include "gamelayout.h"
 #include "discovery.h"
 #include "enemies.h"
 #include "../core/core.h"
@@ -89,5 +90,5 @@ struct Place { std::array<double,3> position{}; std::array<float,9> rotation{}; 
 std::function<bool(uint64_t actor,const Place&)> nativeTeleport(discovery::Sampler&);
 // The checks nativeTeleport makes on an actor, on any platform (the test runs them on fake memory).
 bool movable(const discovery::Sampler&,uint64_t base,uint64_t actor);
-constexpr uint64_t ActorVtable=0x3db7078,TeleportSlot=0x40,TeleportFunction=0x2ad20a0,BaseTeleport=0x22f8d90,EntityTeleport=0x235a010;
+constexpr uint64_t TeleportSlot=0x40,TeleportFunction=0x2ad20a0,BaseTeleport=0x22f8d90,EntityTeleport=0x235a010;
 }

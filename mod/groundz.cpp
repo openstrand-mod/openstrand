@@ -1,4 +1,5 @@
 #include "groundz.h"
+#include "gamelayout.h"
 #include <cstring>
 #include <sstream>
 #include <stdexcept>
@@ -57,7 +58,7 @@ Cast native(discovery::Sampler& s){
     const uint8_t wantFree[10]={0x48,0x83,0xec,0x28,0x4c,0x8b,0xc1,0x48,0x85,0xc9};
     uint8_t got[16]{};uint64_t slot=0;int32_t rel=0;uint8_t op=0;
     if(!s.read(s.base+QueryFn,got,16)||std::memcmp(got,want,16))throw std::runtime_error("the physics query 0x1c20ce0 differs");
-    if(!s.read(s.base+FreeFn,got,10)||std::memcmp(got,wantFree,10))throw std::runtime_error("the free 0x19d5870 differs");
+    if(!s.read(s.base+game::Engine::Free,got,10)||std::memcmp(got,wantFree,10))throw std::runtime_error("the free 0x19d5870 differs");
     if(!s.read(s.base+FilterVtable,&slot,8)||slot!=s.base+0x1a47ea0)throw std::runtime_error("the query filter's vtable differs");
     // The MULE ground projection calls the query as read (0x2dd5ab5) with this filter's vtable (0x2dd550e).
     if(!s.read(s.base+0x2dd5ab5,&op,1)||op!=0xe8||!s.read(s.base+0x2dd5ab6,&rel,4)||0x2dd5ab5+5+int64_t(rel)!=int64_t(QueryFn))throw std::runtime_error("the ground projection does not call the query");
@@ -74,7 +75,7 @@ Cast native(discovery::Sampler& s){
         using Query=int(*)(uint64_t,const double*,uint8_t*,uint32_t,uint8_t*,bool);
         const int n=reinterpret_cast<Query>(base+QueryFn)(world,ray,hits,MaxHits,filter,true);
         uint64_t data=0;std::memcpy(&data,filter+0x20,8);
-        if(data)reinterpret_cast<void(*)(uint64_t)>(base+FreeFn)(data);
+        if(data)reinterpret_cast<void(*)(uint64_t)>(base+game::Engine::Free)(data);
         if(n<0||uint32_t(n)>MaxHits)return std::nullopt;
         std::vector<Vec3> out;
         for(int i=0;i<n;++i){Vec3 p{};std::memcpy(p.data(),hits+size_t(i)*HitSize+HitPlace,24);out.push_back(p);}

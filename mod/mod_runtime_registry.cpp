@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "gamelayout.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -468,7 +469,7 @@ namespace mod_runtime {
         if(b.actor==actor&&b.entity==e&&b.manager&&animStillBound(b)){b.checkedAt=mod::nowMs();return true;}   // the parts are the game's: kept only while they check
         b=AnimBind{};b.actor=actor;b.entity=e;
         uint32_t components=0;uint64_t list=0;
-        if(!sampler->read(e+0x90,&components,4)||components>4096||!q(e+0x98,list))return false;
+        if(!sampler->read(e+mod::game::Entity::ComponentCount,&components,4)||components>4096||!q(e+mod::game::Entity::Components,list))return false;
         for(uint32_t i=0;i<components&&!b.manager;++i){uint64_t m=0,v=0,owner=0;if(q(list+8*i,m)&&q(m,v)&&v==animatorVtable&&q(m+0x48,owner)&&owner==e)b.manager=m;}
         uint32_t n=0;uint64_t slots=0;
         if(!b.manager||!sampler->read(b.manager+0x50,&n,4)||!n||n>mod::enemyanim::RecordsMax||!q(b.manager+0x58,slots)){b.manager=0;return false;}
@@ -482,7 +483,7 @@ namespace mod_runtime {
         return true;}
     uint64_t Runtime::animAimBody(uint64_t actor){
         auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
-        if(const auto c=mod::mulegoal::read(*sampler,sampler->base,actor);c.ai&&*c.ai){uint64_t body=0;if(q(*c.ai+0x3690,body)&&body)return body+0x10;}
+        if(const auto c=mod::mulegoal::read(*sampler,sampler->base,actor);c.ai&&*c.ai){uint64_t body=0;if(q(*c.ai+mod::mulegoal::AiRequests,body)&&body)return body+0x10;}
         return 0;}
     // The binding's parts are the game's and are freed or replaced with the world or the actor: read them again.
     bool Runtime::animStillBound(const AnimBind& b){
@@ -507,13 +508,13 @@ namespace mod_runtime {
         mod::mulehit::watchSet({});}   // the wraps leave every entity alone until the next bindings
     bool Runtime::readJoints(uint64_t e,std::vector<float>& quats){
         uint64_t m=0,sk=0,b=0;int32_t k=0,n=0;
-        if(!e||!sampler->read(e+0xb8,&m,8)||!m||!sampler->read(m+0x250,&k,4)||k<0||k>1||!sampler->read(m+0x190+0x70ull*uint64_t(k),&sk,8)||!sk
+        if(!e||!sampler->read(e+mod::game::Entity::Model,&m,8)||!m||!sampler->read(m+0x250,&k,4)||k<0||k>1||!sampler->read(m+0x190+0x70ull*uint64_t(k),&sk,8)||!sk
            ||!sampler->read(sk+0x20,&n,4)||n<=0||n>512||!sampler->read(m+0x1a0+0x70ull*uint64_t(k),&b,8)||!b)return false;
         std::vector<float> all(size_t(n)*12);if(!sampler->read(b,all.data(),all.size()*4))return false;
         quats.resize(size_t(n)*4);for(int32_t j=0;j<n;++j)std::memcpy(&quats[size_t(j)*4],&all[size_t(j)*12],16);return true;}
     uint64_t Runtime::lookAtOf(uint64_t e){
         auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
-        uint32_t n=0;uint64_t list=0;if(!e||!sampler->read(e+0x90,&n,4)||n>4096||!q(e+0x98,list))return 0;
+        uint32_t n=0;uint64_t list=0;if(!e||!sampler->read(e+mod::game::Entity::ComponentCount,&n,4)||n>4096||!q(e+mod::game::Entity::Components,list))return 0;
         for(uint32_t i=0;i<n;++i){uint64_t c=0,v=0;if(q(list+8*i,c)&&q(c,v)&&v==sampler->base+0x3ef96d8)return c;}
         return 0;}
     void Runtime::enemyDescribe(uint64_t key,uint64_t e,const char* role){
@@ -521,7 +522,7 @@ namespace mod_runtime {
         auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
         std::ostringstream o;o<<"ENEMYBIND key 0x"<<std::hex<<key<<std::dec<<" "<<role<<" entity "<<mod::bosstrap::hexText(e);
         uint64_t m=0,sk=0,joints=0;int32_t k=0,n=0;
-        if(q(e+0xb8,m)&&sampler->read(m+0x250,&k,4)&&k>=0&&k<=1&&q(m+0x190+0x70ull*uint64_t(k),sk)&&sampler->read(sk+0x20,&n,4)&&q(sk+0x28,joints)&&n>0&&n<=512){
+        if(q(e+mod::game::Entity::Model,m)&&sampler->read(m+0x250,&k,4)&&k>=0&&k<=1&&q(m+0x190+0x70ull*uint64_t(k),sk)&&sampler->read(sk+0x20,&n,4)&&q(sk+0x28,joints)&&n>0&&n<=512){
             o<<" joints "<<n<<":";for(int32_t j=0;j<n;++j){uint64_t name=0;char t[48]{};if(q(joints+0x10ull*uint64_t(j),name)&&sampler->read(name,t,sizeof t-1))o<<" "<<j<<"="<<t;else o<<" "<<j<<"=?";}}
         {uint64_t man=0;for(const auto& [k2,m]:animMine)if(m.b.entity==e)man=m.b.manager;for(const auto& [k2,p]:animPuppets)if(p.entity==e)man=p.manager;
          uint32_t rn=0;uint64_t slots=0;
@@ -529,7 +530,7 @@ namespace mod_runtime {
             for(uint32_t i=0;i<rn;++i){uint64_t nm=0;char t[48]{};uint8_t k=0;sampler->read(slots+48ull*i+0xd,&k,1);
                 if(q(slots+48ull*i,nm)&&sampler->read(nm,t,sizeof t-1))o<<" "<<i<<"="<<t<<"/"<<unsigned(k);}}}
         uint32_t c=0;uint64_t list=0;
-        if(sampler->read(e+0x90,&c,4)&&c<=4096&&q(e+0x98,list)){o<<" | components "<<c<<":";
+        if(sampler->read(e+mod::game::Entity::ComponentCount,&c,4)&&c<=4096&&q(e+mod::game::Entity::Components,list)){o<<" | components "<<c<<":";
             for(uint32_t i=0;i<c;++i){uint64_t comp=0,v=0;if(q(list+8*i,comp)&&q(comp,v))o<<" image+"<<std::hex<<(v-sampler->base)<<std::dec;}}
         o<<"\n";note(o.str().c_str());}
     uint64_t Runtime::weaponState(uint64_t comp){
@@ -550,7 +551,7 @@ namespace mod_runtime {
         // A realized copy's pools are its damage component's (life +0x1ec of +0x1dc, conscious +0x1f0 of +0x1e0); the actor's are
         // those of a copy without a body.
         {uint64_t d=0,vt=0;float lim[2]{},now2[2]{};
-         if(sampler->read(actor+0xe90,&d,8)&&d&&sampler->read(d,&vt,8)&&vt==sampler->base+0x3db9d28&&sampler->read(d+0x1dc,lim,8)&&sampler->read(d+0x1ec,now2,8)
+         if(sampler->read(actor+0xe90,&d,8)&&d&&sampler->read(d,&vt,8)&&vt==sampler->base+mod::mulehit::DamageVtable&&sampler->read(d+0x1dc,lim,8)&&sampler->read(d+0x1ec,now2,8)
             &&std::isfinite(lim[0])&&std::isfinite(lim[1])&&lim[0]>0&&lim[1]>0&&std::isfinite(now2[0])&&std::isfinite(now2[1])){
             v.life=now2[0];v.full=lim[0];v.stamina=now2[1];v.fullStamina=lim[1];}}
         if(!std::isfinite(v.full))v.full=0;
@@ -584,7 +585,7 @@ namespace mod_runtime {
         static const std::array<uint8_t,13> want{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x81,0x78,0x06,0x00,0x00};
         std::array<uint8_t,13> x{};uint64_t d=0,vt=0,owner=0;const auto v=readVitals(actor);
         if(!v||v->cond==mod::enemies::Dead||!sampler->read(sampler->base+0x2afb950,x.data(),x.size())||x!=want)return false;
-        if(!sampler->read(actor+0xe90,&d,8)||!d||!sampler->read(d,&vt,8)||vt!=sampler->base+0x3db9d28||!sampler->read(d+0x48,&owner,8)||owner!=mod::multitarget::actorEntity(*sampler,actor))return false;
+        if(!sampler->read(actor+0xe90,&d,8)||!d||!sampler->read(d,&vt,8)||vt!=sampler->base+mod::mulehit::DamageVtable||!sampler->read(d+0x48,&owner,8)||owner!=mod::multitarget::actorEntity(*sampler,actor))return false;
         reinterpret_cast<void(*)(uint64_t)>(sampler->base+0x2afb950)(d);return true;
 #else
         (void)actor;return false;
@@ -603,7 +604,7 @@ namespace mod_runtime {
         // The realized component's own pools (life +0x1ec, the conscious one +0x1f0; research/mule-hits.md): its update writes
         // them over the actor's (live 2026-12-02: 1500 -> 1200 was 1500 again at once).
         {uint64_t d=0,vt=0;float pool[2]{};
-         if(sampler->read(actor+0xe90,&d,8)&&d&&sampler->read(d,&vt,8)&&vt==sampler->base+0x3db9d28&&sampler->read(d+0x1ec,pool,8)&&std::isfinite(pool[0])&&std::isfinite(pool[1])){
+         if(sampler->read(actor+0xe90,&d,8)&&d&&sampler->read(d,&vt,8)&&vt==sampler->base+mod::mulehit::DamageVtable&&sampler->read(d+0x1ec,pool,8)&&std::isfinite(pool[0])&&std::isfinite(pool[1])){
             const float life=std::min(pool[0],std::max(pool[0]-h.life,eh::Epsilon)),con=std::min(pool[1],std::max(pool[1]-h.stamina,eh::Epsilon));
             if(life!=pool[0])poke(d+0x1ec,&life,4);
             if(con!=pool[1])poke(d+0x1f0,&con,4);}}
@@ -803,7 +804,7 @@ namespace mod_runtime {
     const Runtime::PoseShape* Runtime::poseShape(uint64_t e){
         auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
         uint64_t m=0,sk=0,joints=0;int32_t k=0,n=0;
-        if(!e||!q(e+0xb8,m)||!m||!sampler->read(m+0x250,&k,4)||k<0||k>1||!q(m+0x190+0x70ull*uint64_t(k),sk)||!sk)return nullptr;
+        if(!e||!q(e+mod::game::Entity::Model,m)||!m||!sampler->read(m+0x250,&k,4)||k<0||k>1||!q(m+0x190+0x70ull*uint64_t(k),sk)||!sk)return nullptr;
         if(auto it=poseShapes.find(sk);it!=poseShapes.end())return it->second.joints?&it->second:nullptr;
         auto& shape=poseShapes[sk];
         if(!sampler->read(sk+0x20,&n,4)||n<2||n>int32_t(mod::enemypose::JointsMax)||!q(sk+0x28,joints)||!joints)return nullptr;
@@ -836,7 +837,7 @@ namespace mod_runtime {
         std::vector<float> rec;
         for(const auto& [mk,entity]:mines){const auto* shape=poseShape(entity);if(!shape)continue;
             uint64_t md=0,b=0;int32_t k=0;
-            if(!sampler->read(entity+0xb8,&md,8)||!sampler->read(md+0x250,&k,4)||k<0||k>1||!sampler->read(md+0x1a0+0x70ull*uint64_t(k),&b,8)||!b)continue;
+            if(!sampler->read(entity+mod::game::Entity::Model,&md,8)||!sampler->read(md+0x250,&k,4)||k<0||k>1||!sampler->read(md+0x1a0+0x70ull*uint64_t(k),&b,8)||!b)continue;
             rec.resize(size_t(shape->joints)*12);if(!sampler->read(b,rec.data(),rec.size()*4))continue;
             mod::enemypose::Pose p;p.key=mk;p.layout=shape->layout;p.joints=shape->joints;p.hipsJoint=shape->hips;p.t=uint32_t(now);p.q.resize(shape->joints);
             for(size_t j=0;j<p.q.size();++j)std::memcpy(p.q[j].data(),&rec[12*j],16);
@@ -1285,7 +1286,7 @@ namespace mod_runtime {
             // the IK component's (vtable image+0x3dc97f8) right-arm mode +0x4d0, enables +0x664..+0x66b, +0xd68, quat +0x530.
             auto wpn=[&](uint64_t mk,const AnimBind& b,const char* role){if(!b.weapon)return;
                 uint64_t h=0;uint32_t f=0;const uint64_t W=weaponState(b.weapon);sampler->read(b.weapon+0x270,&h,8);if(W)sampler->read(W+0x450,&f,4);
-                uint64_t ik=0;{uint32_t n=0;uint64_t list=0;if(sampler->read(b.entity+0x90,&n,4)&&n<=4096&&sampler->read(b.entity+0x98,&list,8))
+                uint64_t ik=0;{uint32_t n=0;uint64_t list=0;if(sampler->read(b.entity+mod::game::Entity::ComponentCount,&n,4)&&n<=4096&&sampler->read(b.entity+mod::game::Entity::Components,&list,8))
                     for(uint32_t i=0;i<n&&!ik;++i){uint64_t c=0,v=0;if(sampler->read(list+8*i,&c,8)&&c&&sampler->read(c,&v,8)&&v==sampler->base+0x3dc97f8)ik=c;}}
                 std::ostringstream o;o<<"ENEMYWPN key 0x"<<std::hex<<mk<<" "<<role<<" handler "<<(h?h-b.weapon:0)<<" wflags "<<f;
                 if(ik){uint32_t mode=0;uint8_t en[8]{};uint32_t d68=0;float qt[4]{};sampler->read(ik+0x4d0,&mode,4);sampler->read(ik+0x664,en,8);sampler->read(ik+0xd68,&d68,4);sampler->read(ik+0x530,qt,16);
@@ -1459,7 +1460,7 @@ namespace mod_runtime {
         for(size_t j=0;j<actors.size()&&j<4;++j){
             const uint64_t e=mt::actorEntity(*sampler,actors[j]);if(!e)continue;
             uint32_t components=0;uint64_t list=0,manager=0;
-            if(!sampler->read(e+0x90,&components,4)||components>4096||!q(e+0x98,list))continue;
+            if(!sampler->read(e+mod::game::Entity::ComponentCount,&components,4)||components>4096||!q(e+mod::game::Entity::Components,list))continue;
             for(uint32_t i=0;i<components&&!manager;++i){uint64_t m=0,v=0,owner=0;if(q(list+8*i,m)&&q(m,v)&&v==animatorVtable&&q(m+0x48,owner)&&owner==e)manager=m;}
             uint32_t count=0;uint64_t slots=0;
             if(!manager||!sampler->read(manager+0x50,&count,4)||!count||count>4096||!q(manager+0x58,slots)){note(("ANIMVARS group "+std::to_string(best)+" member "+std::to_string(j)+" no animation manager\n").c_str());continue;}
@@ -1488,7 +1489,7 @@ namespace mod_runtime {
         size_t done=0;
         for(auto a:actors){const uint64_t e=mt::actorEntity(*sampler,a);if(!e)continue;
             uint32_t components=0;uint64_t list=0,manager=0;
-            if(!sampler->read(e+0x90,&components,4)||components>4096||!q(e+0x98,list))continue;
+            if(!sampler->read(e+mod::game::Entity::ComponentCount,&components,4)||components>4096||!q(e+mod::game::Entity::Components,list))continue;
             for(uint32_t i=0;i<components&&!manager;++i){uint64_t m=0,v=0,owner=0;if(q(list+8*i,m)&&q(m,v)&&v==animatorVtable&&q(m+0x48,owner)&&owner==e)manager=m;}
             uint32_t count=0;uint64_t slots=0;if(!manager||!sampler->read(manager+0x50,&count,4)||!count||count>4096||!q(manager+0x58,slots))continue;
             int handle=-1;for(uint32_t i=0;i<count&&handle<0;++i){uint64_t nm=0;char text[48]{};if(q(slots+48ull*i,nm)&&sampler->read(nm,text,sizeof text-1)&&name==text)handle=int(i);}
@@ -1515,7 +1516,7 @@ namespace mod_runtime {
         auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
         struct P{uint64_t joints=0;int32_t n=0;};
         auto rec=[&](uint64_t e)->std::optional<P>{uint64_t m=0,sk=0,b=0;int32_t k=0,n=0;
-            if(!q(e+0xb8,m)||!sampler->read(m+0x250,&k,4)||k<0||k>1||!q(m+0x190+0x70ull*uint64_t(k),sk)||!sampler->read(sk+0x20,&n,4)||n<=0||n>512||!q(m+0x1a0+0x70ull*uint64_t(k),b))return std::nullopt;
+            if(!q(e+mod::game::Entity::Model,m)||!sampler->read(m+0x250,&k,4)||k<0||k>1||!q(m+0x190+0x70ull*uint64_t(k),sk)||!sampler->read(sk+0x20,&n,4)||n<=0||n>512||!q(m+0x1a0+0x70ull*uint64_t(k),b))return std::nullopt;
             return P{b,n};};
         const auto a=rec(e1),b=rec(e2);if(!a||!b||a->n!=b->n)return std::nullopt;
         std::vector<float> x(size_t(a->n)*12),y(size_t(b->n)*12);
@@ -1544,7 +1545,7 @@ namespace mod_runtime {
         auto first=[&](uint32_t key)->uint64_t{auto g=spawnReg.groups().find(key);if(g==spawnReg.groups().end()||g->second.state!=sr::State::Alive)return 0;
             const auto as=groupActors(key,g->second);return as.empty()?0:as[0];};
         auto managerOf=[&](uint64_t e)->uint64_t{uint32_t components=0;uint64_t list=0;
-            if(!e||!sampler->read(e+0x90,&components,4)||components>4096||!q(e+0x98,list))return 0;
+            if(!e||!sampler->read(e+mod::game::Entity::ComponentCount,&components,4)||components>4096||!q(e+mod::game::Entity::Components,list))return 0;
             for(uint32_t i=0;i<components;++i){uint64_t m=0,v=0,owner=0;if(q(list+8*i,m)&&q(m,v)&&v==animatorVtable&&q(m+0x48,owner)&&owner==e)return m;}
             return 0;};
         auto stop=[&](const std::string& why){k.on=false;k.why=why;note(("ANIMCOPY stopped: "+why+"\n").c_str());};
@@ -1730,7 +1731,7 @@ namespace mod_runtime {
                 size_t n=0;for(size_t want:{size_t(0x800),size_t(0x400),size_t(0x200)})if(sampler->read(real,lpActorBlock,want)){n=want;break;}
                 if(!n){say(std::string(what)+" refused: the porter's actor is unreadable");return;}
                 lpActorCopied=n;}
-            const uint64_t weak=lpWatch->body+0x20;std::memcpy(lpActorBlock+lp::ActorEntityWeak,&weak,8);
+            const uint64_t weak=lpWatch->body+mod::game::WeakPtrRTTITarget::Bias;std::memcpy(lpActorBlock+lp::ActorEntityWeak,&weak,8);
             if(const auto at=lpPlace(lpWatch->body))std::memcpy(lpActorBlock+lp::ActorPlace,at->data(),24);
             lpActorBody=lpWatch->body;a.standin=uint64_t(lpActorBlock);if(ask.kind==lp::Ask::IdOn)a.fakeId=true;else a.replace=true;
             std::ostringstream o;o<<what<<": porter id 0x"<<std::hex<<a.porterId.load()<<" actor 0x"<<real<<" -> stand-in 0x"<<uint64_t(lpActorBlock)<<std::dec<<" ("<<lpActorCopied<<" bytes copied), body entity "<<mod::bosstrap::hexText(lpActorBody)
@@ -1755,7 +1756,7 @@ namespace mod_runtime {
              else{t.idSlot=0;say("porter-id getter not hooked: the live manager's vtable slot +0x40 is not 0x2f0fe20");}}
             if(auto why=lp::verify(t,fns);!why.empty()){say("refused: "+why);return;}
             try{lp::install(t);}catch(const std::exception& e){say(std::string("refused: install failed: ")+e.what());return;}
-            lp::actors().porterWeak=anchorNow().entity+0x20;   // the porter's actor holds his entity + 0x20 at +0x68 (mule_goal.h)
+            lp::actors().porterWeak=anchorNow().entity+mod::game::WeakPtrRTTITarget::Bias;   // the porter's actor holds his entity + 0x20 at +0x68 (mule_goal.h)
             say("installed (TLS index "+std::to_string(lp::tlsIndex())+", game thread "+std::to_string(currentThread())+")");}
         LpStandin* st=nullptr;for(auto& x:lpStandins)if(x.body==body)st=&x;
         if(!st){if(lpStandins.size()>=lp::MaxStandins){say("refused: stand-ins full");return;}
@@ -1778,7 +1779,7 @@ namespace mod_runtime {
             for(auto& x:lp::seen().v[i]){const uint64_t t=x.load();if(!t)continue;++n;
                 for(size_t k=0;k<keys.size();++k){if(t>=keys[k]&&t<keys[k]+0x8000){++inside;o<<" key"<<k<<"+0x"<<std::hex<<(t-keys[k])<<std::dec;}}
                 std::array<uint64_t,0x80> q{};if(sampler->read(t,q.data(),sizeof q))for(size_t j=0;j<q.size();++j)for(size_t k=0;k<keys.size();++k)
-                    if(q[j]==keys[k]||q[j]==keys[k]+0x20){++holds;o<<" [0x"<<std::hex<<t<<"+0x"<<8*j<<"]=key"<<std::dec<<k<<(q[j]!=keys[k]?"+0x20":"");}}
+                    if(q[j]==keys[k]||q[j]==keys[k]+mod::game::WeakPtrRTTITarget::Bias){++holds;o<<" [0x"<<std::hex<<t<<"+0x"<<8*j<<"]=key"<<std::dec<<k<<(q[j]!=keys[k]?"+0x20":"");}}
             note(("LPREDIRECT seen "+std::string(lp::Slots[i].name)+": "+std::to_string(n)+" distinct, inside "+std::to_string(inside)+", holding "+std::to_string(holds)+o.str()+"\n").c_str());}
         std::ostringstream o;for(size_t k=0;k<keys.size();++k)o<<" key"<<k<<" 0x"<<std::hex<<keys[k]<<std::dec;note(("LPREDIRECT seen keys (actor, entity, AI per member):"+o.str()+"\n").c_str());
         for(size_t c=0;c<lp::Slots.size();++c){if(std::string(lp::Slots[c].name)!="mulecp+e8")continue;
@@ -1826,7 +1827,7 @@ namespace mod_runtime {
                 for(auto& x:lp::seen().v[c]){const uint64_t cp=x.load();if(!cp||lp::table().find(cp)==w.standin)continue;
                     int32_t n=0;uint64_t arr=0;if(!sampler->read(cp+0x4c0,&n,4)||n<=0||n>256||!sampler->read(cp+0x4c8,&arr,8)||!arr)continue;
                     std::vector<uint64_t> items(static_cast<size_t>(n));if(!sampler->read(arr,items.data(),8*items.size()))continue;
-                    for(auto it:items){bool hit=false;for(auto k:keys)hit=hit||it==k||it==k+0x20;
+                    for(auto it:items){bool hit=false;for(auto k:keys)hit=hit||it==k||it==k+mod::game::WeakPtrRTTITarget::Bias;
                         if(hit&&lp::table().add(cp,w.standin)){++added;note(("LPREDIRECT camp 0x"+[&]{std::ostringstream o;o<<std::hex<<cp;return o.str();}()+" holds member actor "+mod::bosstrap::hexText(a)+" ("+std::to_string(n)+" camp MULEs): keyed\n").c_str());break;}}}}
             if(added)note(("LPREDIRECT member actor "+mod::bosstrap::hexText(a)+" entity "+(chain.entity?mod::bosstrap::hexText(*chain.entity):std::string("?"))
                 +" AI "+(chain.ai?mod::bosstrap::hexText(*chain.ai):std::string("?"))+": "+std::to_string(added)+" key(s) added\n").c_str());}
@@ -2258,7 +2259,7 @@ namespace mod_runtime {
         std::vector<ts::Row> rows;
 #ifndef MOD_FAKE_NETWORK
         uint64_t manager=0;
-        if(sampler&&sampler->read(sampler->base+0x7bf4960,&manager,8)&&manager){
+        if(sampler&&sampler->read(sampler->base+mod::game::DSConstructionPointManager::Slot,&manager,8)&&manager){
             if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
             for(const auto& r:mod::structures::readTable(*sampler,manager,sampler->base,imageSize)){
                 ts::Row w;w.id=r.id;w.type=r.type;w.category=r.category;w.state=r.state;w.level=r.level;w.recordAt=r.at.position;w.recordRot=r.at.rotation;
@@ -2267,7 +2268,7 @@ namespace mod_runtime {
                 if(r.object&&sampler->read(r.object+0xaa,&flags,1))w.inTar=(flags&4)!=0;
                 if(r.object&&sampler->read(r.object+0xd8,&durability,4))w.durability=durability;
                 std::array<double,3> at{};ts::Rotation rot{};
-                if(r.object&&sampler->read(r.object+0x88,&entity,8)&&entity&&sampler->read(entity+0xc8,at.data(),24)&&sampler->read(entity+0xe0,rot.data(),36)
+                if(r.object&&sampler->read(r.object+0x88,&entity,8)&&entity&&sampler->read(entity+mod::game::Entity::Position,at.data(),24)&&sampler->read(entity+mod::game::Entity::Rotation,rot.data(),36)
                    &&std::isfinite(at[0])&&std::isfinite(at[1])&&std::isfinite(at[2])){w.shownAt=at;w.shownRot=rot;}
                 rows.push_back(w);}}
 #endif

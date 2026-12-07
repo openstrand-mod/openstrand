@@ -165,15 +165,15 @@ static void units(){
       auto h=shown(p);std::vector<Move> steer;std::map<uint64_t,uint64_t> none;c.decide(v,&h,away,1000,false,&none,&steer);
       CHECK(steer.size()==SteersPerLook&&steer[0].key==keyOf(8)&&steer[SteersPerLook-1].key==keyOf(3)); }
     // The native move's checks on the actor: the MULE actor vtable with the teleport in its slot, and the live byte.
-    { const uint64_t base=0x100000,heap=0x9000000;std::vector<uint8_t> image(ActorVtable+0x100),mem(0x4000);
+    { const uint64_t base=0x100000,heap=0x9000000;std::vector<uint8_t> image(mod::game::DSMuleGameActor::Vtable+0x100),mem(0x4000);
       auto put=[&](uint64_t a,const void* v,size_t n){if(a>=heap)std::memcpy(&mem[a-heap],v,n);else std::memcpy(&image[a-base],v,n);};
       auto q=[&](uint64_t a,uint64_t v){put(a,&v,8);};
       mod::discovery::Sampler s{[&](uint64_t a,void* o,size_t n){
           if(a>=heap&&a+n<=heap+mem.size()){std::memcpy(o,&mem[a-heap],n);return true;}
           if(a>=base&&a+n<=base+image.size()){std::memcpy(o,&image[a-base],n);return true;}return false;},base};
-      q(base+ActorVtable+TeleportSlot,base+TeleportFunction);q(base+0x1000+TeleportSlot,base+TeleportFunction);
+      q(base+mod::game::DSMuleGameActor::Vtable+TeleportSlot,base+TeleportFunction);q(base+0x1000+TeleportSlot,base+TeleportFunction);
       uint64_t good=heap+0x100,other=heap+0x800,dead=heap+0x1000,patched=heap+0x1800;uint8_t one=1;
-      q(good,base+ActorVtable);put(good+0x20,&one,1);q(other,base+0x1000);put(other+0x20,&one,1);q(dead,base+ActorVtable);
+      q(good,base+mod::game::DSMuleGameActor::Vtable);put(good+0x20,&one,1);q(other,base+0x1000);put(other+0x20,&one,1);q(dead,base+mod::game::DSMuleGameActor::Vtable);
       CHECK(movable(s,base,good));CHECK(!movable(s,base,other));CHECK(!movable(s,base,dead));CHECK(!movable(s,base,0));CHECK(!movable(s,base,good+1));
       CHECK(!movable(s,base,heap+0x100000));
       q(patched,base+0x2000);put(patched+0x20,&one,1);CHECK(!movable(s,base,patched)); }                 // a vtable without the teleport

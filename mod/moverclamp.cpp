@@ -1,4 +1,5 @@
 #include "moverclamp.h"
+#include "gamelayout.h"
 #include <atomic>
 #include <cmath>
 #include <cstring>
@@ -49,7 +50,7 @@ bool clamp(uint64_t e,double* p){
 uint64_t clamped(){return moved.load();}
 bool catcherActor(const discovery::Sampler& s,uint64_t actor){
 #ifndef MUTANT_MOVERCLAMP_CLASS
-    uint64_t vt=0;return actor&&rd(s,actor,vt)&&vt==s.base+CatcherActorVtable;
+    uint64_t vt=0;return actor&&rd(s,actor,vt)&&vt==s.base+game::DSCatcherGameActor::Vtable;
 #else
     (void)s;return actor!=0;
 #endif
@@ -63,7 +64,7 @@ void setActor(uint64_t actor,const uint8_t* src){
 #endif
 }
 bool hasMover(const discovery::Sampler& s,uint64_t e){
-    int32_t n=0;uint64_t arr=0;if(!rd(s,e+0x90,n)||n<0||n>512||!rd(s,e+0x98,arr)||(n&&!arr))return false;
+    int32_t n=0;uint64_t arr=0;if(!rd(s,e+game::Entity::ComponentCount,n)||n<0||n>512||!rd(s,e+game::Entity::Components,arr)||(n&&!arr))return false;
     uint16_t lo=0xffff,span=0;rd(s,s.base+MoverType,lo);rd(s,s.base+MoverType+2,span);
     for(int32_t i=0;i<n;++i){uint64_t c=0;if(!rd(s,arr+8*uint64_t(i),c)||!c)continue;const uint64_t t=typeOf(s,c);if(!t)continue;
 #ifndef MUTANT_MOVERCLAMP_MOVER
@@ -94,9 +95,9 @@ std::string verify(const discovery::Sampler& s){
     if(!s.readStrict(s.base+OwnerEntityLoad,o3.data(),4)||std::memcmp(o3.data(),own3,4))return "rdi is not the owner entity at 0x22e97fa";
     std::array<uint8_t,0x32> as{};if(!s.readStrict(s.base+ActorSet,as.data(),as.size())||as!=ActorSetBytes)return "the actor transform setter 0x22f8aa0 differs";
     uint64_t slot=0,setup=0;
-    if(!rd(s,s.base+CatcherActorVtable+ActorSetSlot,slot)||slot!=s.base+ActorSet)return "the catcher actor class's setter slot is not 0x22f8aa0";
+    if(!rd(s,s.base+game::DSCatcherGameActor::Vtable+ActorSetSlot,slot)||slot!=s.base+ActorSet)return "the catcher actor class's setter slot is not 0x22f8aa0";
 #ifndef MUTANT_MOVERCLAMP_SLOT
-    if(!rd(s,s.base+CatcherActorVtable+CatcherSetupSlot,setup)||setup!=s.base+CatcherActorSetup)return "0x3daf3e8 is not the catcher actor class (its +0xb8 is not 0x2a0db30)";
+    if(!rd(s,s.base+game::DSCatcherGameActor::Vtable+CatcherSetupSlot,setup)||setup!=s.base+CatcherActorSetup)return "0x3daf3e8 is not the catcher actor class (its +0xb8 is not 0x2a0db30)";
 #endif
 #else
     (void)s;
@@ -170,7 +171,7 @@ void install(discovery::Sampler& s,Code& c){
         {const auto pad=padJump(thunkAt+512);patch(c,s.base+OwnerPad,pad.data(),pad.size());
          const auto call=callPad<8>(OwnerSite,OwnerPad);patch(c,s.base+OwnerSite,call.data(),call.size());}
         // The catcher actor class's setter slot (one aligned eight-byte store): no other class reaches setActor().
-        const uint64_t fn=reinterpret_cast<uint64_t>(&setActor);patch(c,s.base+CatcherActorVtable+ActorSetSlot,&fn,8);
+        const uint64_t fn=reinterpret_cast<uint64_t>(&setActor);patch(c,s.base+game::DSCatcherGameActor::Vtable+ActorSetSlot,&fn,8);
     }catch(...){undo(c);throw;}
     active=&c;on.store(true);
 }

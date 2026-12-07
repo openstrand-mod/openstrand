@@ -1,4 +1,5 @@
 #include "muleat.h"
+#include "gamelayout.h"
 #include "spawners.h"
 #include "arenaload.h"
 #include <cstring>
@@ -54,7 +55,7 @@ struct Fake {
         object(R,sp::MuleResourceType);put(R+8,key(Kind::Mule));put(R+0x58,uint32_t(0));put(R+0x20,uint32_t(1));
         object(C,0x5511000);put(R+0x60,C);put(R+0x68,C);put(R+0x70,C);put(R+0x80,uint64_t(0));put(C+0x20,uint32_t(1));auto ids=alloc();put(C+0x28,ids);put(ids,uint8_t(0));
         auto h=alloc(),e=alloc();put(R+0x38,h);put(h,e);put(h+8,(uint64_t(0x80)<<52)|uint64_t(0x1d0000));put(e+0x20,D);put(e+0x10,Uuid{{0x88}});object(D,0x4af0ee0);put(D+8,Uuid{{0x88}});put(D+0x38,C);
-        {const auto mm=alloc(),bits=alloc();put(B+MuleManagerSlot,mm);mulePool=bits;put(mm+ActorPool,int32_t(4));put(mm+ActorPool+0x10,bits);put(mm+ActorPool+0x18,int32_t(256));
+        {const auto mm=alloc(),bits=alloc();put(B+mod::game::MuleManager::Slot,mm);mulePool=bits;put(mm+ActorPool,int32_t(4));put(mm+ActorPool+0x10,bits);put(mm+ActorPool+0x18,int32_t(256));
          put(mm+SmallPool,int32_t(3));put(mm+SmallPool+0x10,bits+0x100);put(mm+SmallPool+0x18,int32_t(160));
          muleManager=mm;keptData=alloc();keptRecords=alloc(0x10000);put(mm+KeptMap,keptData);put(mm+KeptMap+12,int32_t(64));put(mm+KeptRecords,keptRecords);}
         auto ws=alloc(0x5f000),table=alloc(),par=alloc();weaponSystem=ws;slots(WeaponSlotCount);

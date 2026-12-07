@@ -21,6 +21,7 @@
 //   +0x58 position). The alert level +0x2d70, the wanted level +0x2d74 (an alert sets 3), +0x2d78 who raised it, the
 //   current target +0x2dd0 (K+0x2c50, written by 0x2550750, the HTN task SelectTarget's call).
 //   A record is only made when the AI's faction is hostile to the object's (0x2518030): the line says so.
+#include "gamelayout.h"
 #include "discovery.h"
 #include <algorithm>
 #include <array>
@@ -30,15 +31,15 @@
 #include <string>
 #include <vector>
 namespace mod::multitarget {
-constexpr uint64_t EntityFlags=0x88,EntityPosition=0xc8,EntityAiObject=0x170,EntityFaction=0x178,EntityController=0x330;
-constexpr uint64_t ControllerBias=0x20,AiObjectBack=0x8;
+constexpr uint64_t EntityFlags=game::Entity::Flags,EntityPosition=game::Entity::Position,EntityAiObject=0x170,EntityFaction=game::Entity::Faction,EntityController=0x330;
+constexpr uint64_t ControllerBias=game::WeakPtrRTTITarget::Bias,AiObjectBack=0x8;
 constexpr uint8_t DeadBit=0x80;
-constexpr uint64_t ComponentCount=0x90,ComponentArray=0x98,ComponentOwner=0x48,ComponentAi=0x50,ComponentAiAgain=0x80;
-constexpr uint64_t DsComponentVtable=0x3dca218,BaseComponentVtable=0x3dc9c10,AiVtable=0x3e11880;
+constexpr uint64_t ComponentCount=game::Entity::ComponentCount,ComponentArray=game::Entity::Components,ComponentOwner=game::EntityComponent::Owner,ComponentAi=game::AIIndividualComponent::Ai,ComponentAiAgain=game::AIIndividualComponent::AiAgain;
+constexpr uint64_t DsComponentVtable=game::DSAIIndividualComponent::Vtable,BaseComponentVtable=game::AIIndividualComponent::Vtable,AiVtable=game::DSAIIndividual::Vtable;
 constexpr uint64_t FactionIndex=0x28,FactionHostile=0x6c;
-constexpr uint64_t AiKnowledge=0x180,AiThreats=0xe50,ThreatSize=0xf0,ThreatState=0xc,ThreatFlags=0xc4,ThreatPosition=0x58;
+constexpr uint64_t AiKnowledge=0x180,AiThreats=game::DSAIIndividual::Threats,ThreatSize=game::DSAIIndividual::ThreatStride,ThreatState=game::AIThreat::State,ThreatFlags=0xc4,ThreatPosition=0x58;
 constexpr uint8_t ThreatInUse=0x2,ThreatPerfect=0x20;   // bits of +0xc4 and +0xc5
-constexpr uint64_t AiAlert=0x2d70,AiWanted=0x2d74,AiAlertBy=0x2d78,AiTarget=0x2dd0;
+constexpr uint64_t AiAlert=game::DSAIIndividual::Alert,AiWanted=0x2d74,AiAlertBy=0x2d78,AiTarget=game::DSAIIndividual::Target;
 constexpr uint32_t ThreatCount=32,MaxComponents=64,FactionSlots=16,MaxBodies=12,MaxGroups=4,MaxMembers=8,MaxName=64;
 constexpr uint32_t DefaultBodies=4;
 constexpr uint64_t ImageSpan=0x10000000;
