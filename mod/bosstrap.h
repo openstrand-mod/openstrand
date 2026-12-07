@@ -35,6 +35,7 @@
 // The actor's release alone leaves the titan's entity in the world (live tgo1: released, then the same crash in the
 // load), so every End of a titan fight also takes the titan's entity out of the world the engine's way (TitanEntity
 // below, mod.cpp): its MsgPrepareForRemoval then runs while its children are still there.
+#include "bt_layout.h"
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -100,12 +101,11 @@ private:
 // null check. DSCatcherTitanComponent: vtable 0x3dae7a0 among the entity's components (+0x90 count, +0x98 array),
 // component+0x48 the entity.
 namespace leave {
-constexpr uint64_t WorldSlot=0x7bc4e70,WorldClass=0x3d5d140,WorldRemove=0x20,WorldRemoveImpl=0x3587110,BaseRemove=0x237ae10,RemoveEntity=0x235b8f0;
+constexpr uint64_t WorldSlot=game::World::Slot,EntityFlags=game::Entity::Flags;   // public: runtime.h
+constexpr uint64_t WorldClass=0x3d5d140,WorldRemove=0x20,WorldRemoveImpl=0x3587110,BaseRemove=0x237ae10,RemoveEntity=0x235b8f0;
 // 0x235b8f0: mov rdx,rcx; xor r9d,r9d; mov rcx,[rip+0x5869573] (the world slot; a RIP-relative displacement, the same
 // at any image base); xor r8d,r8d; then jmp [rax+0x20].
 constexpr std::array<uint8_t,16> RemoveEntityBytes{{0x48,0x8b,0xd1,0x45,0x33,0xc9,0x48,0x8b,0x0d,0x73,0x95,0x86,0x05,0x45,0x33,0xc0}};
-constexpr uint64_t EntityFlags=0x88,EntityParent=0x70,EntityComponents=0x90,EntityComponentArray=0x98,ComponentEntity=0x48,
-    WeakTarget=0x20,TitanComponentClass=0x3dae7a0;
 constexpr uint64_t InWorld=1ull<<29,Leaving=1ull<<30,Removed=1ull<<31;
 constexpr std::array<uint64_t,3> Children{{0xd60,0xd78,0xd90}};
 constexpr uint32_t MaxComponents=512;
@@ -129,7 +129,7 @@ std::string removalPins(uint64_t base,const std::array<uint8_t,16>& bytes,uint64
 // A catcher fight record as read (multiboss census): which titan entity an end or a drop of fight `id` takes out after
 // it. 0 unless that record is a titan's with an entity and no other active record names the same entity (an old
 // record's entity may be another fight's by now).
-struct SeenRecord { uint32_t id=0x1fffff; unsigned type=255; bool active=false; uint64_t entity=0; };
+struct SeenRecord { uint32_t id=game::GameActor::NoActor; unsigned type=255; bool active=false; uint64_t entity=0; };
 uint64_t entityToTake(const std::vector<SeenRecord>&,uint32_t id);
 
 // ---- Lab titans in a Game Over (mod.cpp tickLabTitans) ----
@@ -145,7 +145,7 @@ public:
 private:
     bool between_=false,standing_=false,overSeen_=false;uint64_t porter_=0,manager_=0,retryAt_=0;
 };
-struct MadeFight { uint32_t id=0x1fffff; bool driver=false; };   // a fight the spawner lines made here; driver: a job driver's
+struct MadeFight { uint32_t id=game::GameActor::NoActor; bool driver=false; };   // a fight the spawner lines made here; driver: a job driver's
 std::vector<uint32_t> labTitansToEnd(const std::vector<MadeFight>&,const std::vector<SeenRecord>&);
 // A game without the game for the fake world and the tests: what each step finds and what it did, in order.
 class Sandbox {

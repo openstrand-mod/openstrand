@@ -2,6 +2,7 @@
 // release in order on every way out (the trap's stage over, the job gone, a refusal, a Game Over and the load after it,
 // another world), nothing run in a load, a refused release step tried again and never skipped.
 #include "bosstrap.h"
+#include "gamelayout.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -35,13 +36,13 @@ struct Mem {
     mod::discovery::Sampler sampler(){return {[this](uint64_t a,void* p,size_t n){return read(a,p,n);},B};}
     uint64_t child(size_t k) const {return K+0x1000*k;}
     Mem(){using namespace leave;
-        put(E+EntityFlags,InWorld|1);put(E+EntityComponents,int32_t(3));put(E+EntityComponentArray,L);
+        put(E+mod::game::Entity::Flags,InWorld|1);put(E+mod::game::Entity::ComponentCount,int32_t(3));put(E+mod::game::Entity::Components,L);
         put(L,uint64_t(0x503000));put(L+8,C);put(L+16,uint64_t(0x504000));
-        put(uint64_t(0x503000),B+0x3000000);put(uint64_t(0x503000)+ComponentEntity,E);put(uint64_t(0x504000),B+TitanComponentClass);put(uint64_t(0x504000)+ComponentEntity,uint64_t(0x777));   // another entity's
-        put(C,B+TitanComponentClass);put(C+ComponentEntity,E);
-        for(size_t k=0;k<3;++k){put(C+Children[k],child(k)+WeakTarget);put(child(k)+EntityParent,E);put(child(k)+EntityFlags,InWorld);}}
+        put(uint64_t(0x503000),B+0x3000000);put(uint64_t(0x503000)+mod::game::EntityComponent::Owner,E);put(uint64_t(0x504000),B+mod::game::DSCatcherTitanComponent::Vtable);put(uint64_t(0x504000)+mod::game::EntityComponent::Owner,uint64_t(0x777));   // another entity's
+        put(C,B+mod::game::DSCatcherTitanComponent::Vtable);put(C+mod::game::EntityComponent::Owner,E);
+        for(size_t k=0;k<3;++k){put(C+Children[k],child(k)+mod::game::WeakPtrRTTITarget::Bias);put(child(k)+mod::game::Entity::Parent,E);put(child(k)+mod::game::Entity::Flags,InWorld);}}
     // What the engine's removal does: out of the world, MsgPrepareForRemoval: the children removed, their references cleared.
-    void remove(){using namespace leave;put(E+EntityFlags,(get<uint64_t>(E+EntityFlags)&~InWorld)|Leaving|Removed);for(size_t k=0;k<3;++k)put(C+Children[k],uint64_t(0));}
+    void remove(){using namespace leave;put(E+mod::game::Entity::Flags,(get<uint64_t>(E+mod::game::Entity::Flags)&~InWorld)|Leaving|Removed);for(size_t k=0;k<3;++k)put(C+Children[k],uint64_t(0));}
 };
 }
 int main(){
@@ -113,12 +114,12 @@ int main(){
     // Another catcher's body (instant despawn): in the world with readable components, never a titan's.
     {Mem m;auto s=m.sampler();CHECK(bodyEntity(s,Mem::E).refused.find("titan's")!=std::string::npos);
      m.put(Mem::C,uint64_t(0x140000000+0x3d00000));const auto b=bodyEntity(s,Mem::E);CHECK(b.refused.empty()&&!b.gone&&b.entity==Mem::E);
-     m.put(Mem::E+leave::EntityFlags,uint64_t(leave::Leaving));CHECK(bodyEntity(s,Mem::E).gone);CHECK(!bodyEntity(s,0).refused.empty());}
+     m.put(Mem::E+mod::game::Entity::Flags,uint64_t(leave::Leaving));CHECK(bodyEntity(s,Mem::E).gone);CHECK(!bodyEntity(s,0).refused.empty());}
     {Mem m;auto s=m.sampler();m.put(Mem::C+leave::Children[1],uint64_t(0));const auto t=titanEntity(s,Mem::E);CHECK(t.refused.find("Higgs is gone already")!=std::string::npos);}
-    {Mem m;auto s=m.sampler();m.put(m.child(2)+leave::EntityParent,uint64_t(0));CHECK(titanEntity(s,Mem::E).refused.find("tar ball")!=std::string::npos);}
-    {Mem m;auto s=m.sampler();m.put(Mem::E+leave::EntityFlags,uint64_t(leave::Leaving));CHECK(titanEntity(s,Mem::E).refused.find("not in the world")!=std::string::npos);}
-    {Mem m;auto s=m.sampler();m.put(Mem::E+leave::EntityFlags,uint64_t(1));CHECK(titanEntity(s,Mem::E).refused.find("not in the world")!=std::string::npos);}
-    {Mem m;auto s=m.sampler();m.put(Mem::C+leave::ComponentEntity,uint64_t(0x888));CHECK(titanEntity(s,Mem::E).refused.find("no titan component")!=std::string::npos);
+    {Mem m;auto s=m.sampler();m.put(m.child(2)+mod::game::Entity::Parent,uint64_t(0));CHECK(titanEntity(s,Mem::E).refused.find("tar ball")!=std::string::npos);}
+    {Mem m;auto s=m.sampler();m.put(Mem::E+mod::game::Entity::Flags,uint64_t(leave::Leaving));CHECK(titanEntity(s,Mem::E).refused.find("not in the world")!=std::string::npos);}
+    {Mem m;auto s=m.sampler();m.put(Mem::E+mod::game::Entity::Flags,uint64_t(1));CHECK(titanEntity(s,Mem::E).refused.find("not in the world")!=std::string::npos);}
+    {Mem m;auto s=m.sampler();m.put(Mem::C+mod::game::EntityComponent::Owner,uint64_t(0x888));CHECK(titanEntity(s,Mem::E).refused.find("no titan component")!=std::string::npos);
      CHECK(!titanEntity(s,0).refused.empty());}
     // The removal's pins as the live image has them (tgo2: the world's own class, vtable image+0x3d5d140, whose vt[+0x20]
     // is image+0x3587110; the base class's 0x237ae10 was expected and the removal never ran).

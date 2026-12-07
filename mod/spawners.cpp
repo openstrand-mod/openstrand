@@ -17,7 +17,7 @@
 #include <windows.h>
 #endif
 namespace mod::spawners {
-static_assert(bodypool::ActorManagerSlot==ActorManagerSlot&&bodypool::ActorById==ActorById&&bodypool::ActorBody==ActorBody&&bodypool::ActorLive==ActorLive&&bodypool::ActorUnit==ActorUnit,"bodypool reads the actors as the spawners do");
+static_assert(bodypool::ActorManagerSlot==game::GameActorManager::Slot&&bodypool::ActorById==game::GameActorManager::ActorById&&bodypool::ActorBody==game::GameActor::EntityWeak&&bodypool::ActorLive==game::GameActor::Live&&bodypool::ActorUnit==game::GameActor::Unit,"bodypool reads the actors as the spawners do");
 namespace {
 template<class T> T get(const discovery::Sampler& s,uint64_t at,T fallback=T{}){T v{};return s.read(at,&v,sizeof v)?v:fallback;}
 double distance(const Vec3& a,const Vec3& b){double d=0;for(int i=0;i<3;++i)d+=(a[size_t(i)]-b[size_t(i)])*(a[size_t(i)]-b[size_t(i)]);return std::sqrt(d);}
@@ -113,8 +113,8 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
             if(k!=EndOne&&k!=EndRelease)return std::nullopt;
             const std::string& a=w[1];uint64_t v=0;
             if(a.size()>2&&!a.compare(0,2,"0x")){if(a.size()>8||a.find_first_not_of("0123456789abcdefABCDEF",2)!=std::string::npos)return std::nullopt;v=std::stoull(a.substr(2),nullptr,16);}
-            else{auto d=whole(a,NoActor);if(!d)return std::nullopt;v=*d;}
-            if(!v||v>=NoActor)return std::nullopt;
+            else{auto d=whole(a,game::GameActor::NoActor);if(!d)return std::nullopt;v=*d;}
+            if(!v||v>=game::GameActor::NoActor)return std::nullopt;
             c.id=uint32_t(v);}
         else if(k==EndOne)return std::nullopt;
         return c;}
@@ -246,34 +246,34 @@ std::string gate(const Gate& g,const Command& c){
 
 // ---- Reads ----
 std::vector<Unit> readUnits(const discovery::Sampler& s,uint64_t base){
-    std::vector<Unit> out;const uint64_t M=get<uint64_t>(s,base+ActorManagerSlot);if(!M)return out;
-    const int32_t n=get<int32_t>(s,M+Units);const uint64_t array=get<uint64_t>(s,M+UnitArray);
+    std::vector<Unit> out;const uint64_t M=get<uint64_t>(s,base+game::GameActorManager::Slot);if(!M)return out;
+    const int32_t n=get<int32_t>(s,M+game::GameActorManager::UnitCount);const uint64_t array=get<uint64_t>(s,M+game::GameActorManager::Units);
     if(n<=0||!array)return out;
     for(int32_t i=0;i<n&&i<int32_t(MaxUnits);++i){
         Unit u;u.address=get<uint64_t>(s,array+8*uint64_t(i));if(!u.address)continue;
-        u.index=uint32_t(i);u.vtable=get<uint64_t>(s,u.address);if(u.vtable)u.vtable-=base;u.first=get<uint32_t>(s,u.address+UnitFirst);u.pool=std::min(get<uint32_t>(s,u.address+UnitPool),MaxPool);
-        const uint64_t actors=get<uint64_t>(s,u.address+UnitActors);
-        for(uint32_t j=0;j<u.pool&&actors;++j){uint64_t a=get<uint64_t>(s,actors+8*uint64_t(j));if(a&&get<uint8_t>(s,a+ActorLive))++u.live;}
-        u.resource=get<uint64_t>(s,u.address+UnitResource);
-        if(u.resource){s.read(u.resource+ResourceUuid,u.uuid.data(),16);u.isDefault=get<uint8_t>(s,u.resource+ResourceDefault)!=0;u.reinforceMax=get<int32_t>(s,u.resource+ResourceReinforceMax,-1);}
+        u.index=uint32_t(i);u.vtable=get<uint64_t>(s,u.address);if(u.vtable)u.vtable-=base;u.first=get<uint32_t>(s,u.address+game::GameActorUnit::FirstId);u.pool=std::min(get<uint32_t>(s,u.address+game::GameActorUnit::ActorCount),MaxPool);
+        const uint64_t actors=get<uint64_t>(s,u.address+game::GameActorUnit::Actors);
+        for(uint32_t j=0;j<u.pool&&actors;++j){uint64_t a=get<uint64_t>(s,actors+8*uint64_t(j));if(a&&get<uint8_t>(s,a+game::GameActor::Live))++u.live;}
+        u.resource=get<uint64_t>(s,u.address+game::GameActorUnit::Resource);
+        if(u.resource){s.read(u.resource+game::BtUnitResource::Original,u.uuid.data(),16);u.isDefault=get<uint8_t>(s,u.resource+ResourceDefault)!=0;u.reinforceMax=get<int32_t>(s,u.resource+ResourceReinforceMax,-1);}
         u.reinforced=get<int32_t>(s,u.address+UnitReinforced);
         out.push_back(u);
     }
     return out;
 }
 std::vector<Territory> readTerritories(const discovery::Sampler& s,uint64_t base,const std::vector<Unit>& units){
-    std::vector<Territory> out;const uint64_t C=get<uint64_t>(s,base+CatcherManagerSlot);if(!C)return out;
-    const int32_t n=get<int32_t>(s,C+TerritoryCount);const uint64_t array=get<uint64_t>(s,C+TerritoryArray);
+    std::vector<Territory> out;const uint64_t C=get<uint64_t>(s,base+game::DSCatcherManager::Slot);if(!C)return out;
+    const int32_t n=get<int32_t>(s,C+game::DSCatcherManager::TerritoryCount);const uint64_t array=get<uint64_t>(s,C+game::DSCatcherManager::Territories);
     if(n<=0||!array)return out;
     for(int32_t i=0;i<n&&i<int32_t(MaxTerritories);++i){
         Territory t;t.address=get<uint64_t>(s,array+8*uint64_t(i));if(!t.address)continue;
-        s.read(t.address+TerritoryUuid,t.uuid.data(),16);s.read(t.address+TerritoryCentre,t.centre.data(),24);t.radius=get<float>(s,t.address+TerritoryRadius);
-        t.resource=get<uint64_t>(s,t.address+TerritoryResource);
-        { uint64_t param=get<uint64_t>(s,t.address+TerritoryParam);if(!param&&t.resource)param=get<uint64_t>(s,t.resource+ResourceParam);
+        s.read(t.address+game::DSCatcherTerritoryLocator::UUID,t.uuid.data(),16);s.read(t.address+game::DSCatcherTerritoryLocator::Centre,t.centre.data(),24);t.radius=get<float>(s,t.address+game::DSCatcherTerritoryLocator::Radius);
+        t.resource=get<uint64_t>(s,t.address+game::DSCatcherTerritoryLocator::Resource);
+        { uint64_t param=get<uint64_t>(s,t.address+game::DSCatcherTerritoryLocator::Param);if(!param&&t.resource)param=get<uint64_t>(s,t.resource+game::BtUnitResource::Param);
           t.parameter=param;t.pointRange=param?get<float>(s,param+ParamRange):t.radius; }
         if(t.resource){
-            t.type=get<uint8_t>(s,t.resource+ResourceCatcherType,0xff);
-            std::array<uint8_t,16> want{};s.read(t.resource+ResourceUuid,want.data(),16);
+            t.type=get<uint8_t>(s,t.resource+game::BtUnitResource::CatcherType,0xff);
+            std::array<uint8_t,16> want{};s.read(t.resource+game::BtUnitResource::Original,want.data(),16);
             // 0x22fac00 matches a unit by its resource's OriginalUUID, not by address.
             for(auto& u:units)if(u.resource&&u.uuid==want){
 #ifndef MUTANT_SPAWNERS_UNLOADED
@@ -289,36 +289,36 @@ std::vector<Territory> readTerritories(const discovery::Sampler& s,uint64_t base
     return out;
 }
 Fight readFight(const discovery::Sampler& s,uint64_t base){
-    Fight f;f.manager=get<uint64_t>(s,base+CatcherManagerSlot);if(!f.manager)return f;
-    const int32_t n=get<int32_t>(s,f.manager+RecordCount);const uint64_t records=get<uint64_t>(s,f.manager+RecordArray);
+    Fight f;f.manager=get<uint64_t>(s,base+game::DSCatcherManager::Slot);if(!f.manager)return f;
+    const int32_t n=get<int32_t>(s,f.manager+game::DSCatcherManager::RecordCount);const uint64_t records=get<uint64_t>(s,f.manager+game::DSCatcherManager::Records);
     for(int32_t i=0;i<n&&i<16&&records;++i){++f.records;
-        if(get<uint8_t>(s,records+RecordSize*uint64_t(i)+RecordInactive,1)==0){++f.active;f.ids.push_back(get<uint32_t>(s,records+RecordSize*uint64_t(i)+RecordCatcher,NoActor)&NoActor);}}
-    const int32_t k=get<int32_t>(s,f.manager+ClearedCount);const uint64_t spheres=get<uint64_t>(s,f.manager+ClearedArray);
+        if(get<uint8_t>(s,records+game::CatcherRecord::Stride*uint64_t(i)+game::CatcherRecord::Ended,1)==0){++f.active;f.ids.push_back(get<uint32_t>(s,records+game::CatcherRecord::Stride*uint64_t(i)+game::CatcherRecord::Id,game::GameActor::NoActor)&game::GameActor::NoActor);}}
+    const int32_t k=get<int32_t>(s,f.manager+game::DSCatcherManager::ClearedCount);const uint64_t spheres=get<uint64_t>(s,f.manager+game::DSCatcherManager::Cleared);
     for(int32_t i=0;i<k&&i<64&&spheres;++i){std::array<float,4> v{};if(s.read(spheres+16*uint64_t(i),v.data(),16))f.cleared.push_back(v);}
-    f.picked=get<uint64_t>(s,f.manager+PickedTerritory);
+    f.picked=get<uint64_t>(s,f.manager+game::DSCatcherManager::Picked);
     return f;
 }
 uint64_t actorOf(const discovery::Sampler& s,uint64_t base,uint32_t id){
-    const uint64_t M=get<uint64_t>(s,base+ActorManagerSlot);if(!M||(id&NoActor)==NoActor)return 0;
+    const uint64_t M=get<uint64_t>(s,base+game::GameActorManager::Slot);if(!M||(id&game::GameActor::NoActor)==game::GameActor::NoActor)return 0;
     const uint32_t unitIndex=(id>>13)&0xff,index=id&0x1fff;
-    if(int32_t(unitIndex)>=get<int32_t>(s,M+Units))return 0;
-    const uint64_t unit=get<uint64_t>(s,get<uint64_t>(s,M+UnitArray)+8*uint64_t(unitIndex));if(!unit)return 0;
-    const uint32_t first=get<uint32_t>(s,unit+UnitFirst),pool=get<uint32_t>(s,unit+UnitPool);
+    if(int32_t(unitIndex)>=get<int32_t>(s,M+game::GameActorManager::UnitCount))return 0;
+    const uint64_t unit=get<uint64_t>(s,get<uint64_t>(s,M+game::GameActorManager::Units)+8*uint64_t(unitIndex));if(!unit)return 0;
+    const uint32_t first=get<uint32_t>(s,unit+game::GameActorUnit::FirstId),pool=get<uint32_t>(s,unit+game::GameActorUnit::ActorCount);
     if(index<first||index-first>=pool||pool>MaxPool)return 0;
-    const uint64_t actor=get<uint64_t>(s,get<uint64_t>(s,unit+UnitActors)+8*uint64_t(index-first));
-    return actor&&get<uint8_t>(s,actor+ActorLive)?actor:0;
+    const uint64_t actor=get<uint64_t>(s,get<uint64_t>(s,unit+game::GameActorUnit::Actors)+8*uint64_t(index-first));
+    return actor&&get<uint8_t>(s,actor+game::GameActor::Live)?actor:0;
 }
 uint64_t territoryParameter(const discovery::Sampler& s,uint64_t territory,uint64_t resource){
     uint64_t p=0;
-    if(!territory||!s.read(territory+TerritoryParam,&p,8))return 0;
-    if(!p&&(!resource||!s.read(resource+ResourceParam,&p,8)))return 0;
+    if(!territory||!s.read(territory+game::DSCatcherTerritoryLocator::Param,&p,8))return 0;
+    if(!p&&(!resource||!s.read(resource+game::BtUnitResource::Param,&p,8)))return 0;
     return p;
 }
 std::string parameterGap(const discovery::Sampler& s,uint64_t territory,uint64_t resource,int type){
     if(type!=2&&type!=3)return {};
     uint64_t own=0,units=0;
-    if(!territory||!s.read(territory+TerritoryParam,&own,8))return "its parameter reference (T+0x88) is not readable";
-    if(!own&&(!resource||!s.read(resource+ResourceParam,&units,8)))return "its unit resource's parameter reference (R+0x60) is not readable";
+    if(!territory||!s.read(territory+game::DSCatcherTerritoryLocator::Param,&own,8))return "its parameter reference (T+0x88) is not readable";
+    if(!own&&(!resource||!s.read(resource+game::BtUnitResource::Param,&units,8)))return "its unit resource's parameter reference (R+0x60) is not readable";
     const uint64_t p=own?own:units;
     if(!p)return std::string("the ")+typeName(type)+" territory names no parameter resource (T+0x88 and R+0x60 are null): the game would make its actor with "
                  "a null actor+0xf0 (0x2a0db30), which its own components read unchecked (live re3: crash at 0x29be135)";
@@ -355,7 +355,7 @@ std::string room(const discovery::Sampler& s,const Command& c,uint8_t type,std::
         +std::to_string(census.freeSlots)+" free effect slot(s): "+(no.empty()?std::string("one more allowed"):"refused: "+no)+"\n");
     return no;
 }
-bool has(const std::vector<uint32_t>& ids,uint32_t id){return std::find(ids.begin(),ids.end(),id&NoActor)!=ids.end();}
+bool has(const std::vector<uint32_t>& ids,uint32_t id){return std::find(ids.begin(),ids.end(),id&game::GameActor::NoActor)!=ids.end();}
 }
 const Territory* movable(const std::vector<Territory>& all,const Vec3& at,uint8_t type){
     const Territory* best=nullptr;double bestD=1e300;
@@ -370,7 +370,7 @@ CatcherResult catcherAt(const discovery::Sampler& s,uint64_t base,const Command&
     if(c.verb!=Verb::CatcherAt&&!move)return refuse("not a catcher request");
     if(!c.hasAt||!finite(c.at))return refuse("no point");
     if(!typeOk(c.type))return refuse("catcher type "+std::to_string(c.type));
-    const uint64_t C=get<uint64_t>(s,base+CatcherManagerSlot);
+    const uint64_t C=get<uint64_t>(s,base+game::DSCatcherManager::Slot);
     if(!C)return refuse("no catcher manager (not in the world)");
     log(std::string("SPAWN ")+verb+" at "+text(c.at)+" type "+typeName(c.type)+": guards\n");
 #ifdef MUTANT_SPAWNERS_ORDER
@@ -406,13 +406,13 @@ CatcherResult catcherAt(const discovery::Sampler& s,uint64_t base,const Command&
                                             :"no territory of type "+std::string(typeName(c.type))+" with its catcher unit loaded and free to move");
         r.original=chosen->centre;r.moved=true;
         log("SPAWN moving territory "+uuidText(chosen->uuid)+" ("+typeName(chosen->type)+") from "+text(r.original)+" to "+text(c.at)+" for the call\n");
-        api.poke(chosen->address+TerritoryCentre,c.at.data(),24);
+        api.poke(chosen->address+game::DSCatcherTerritoryLocator::Centre,c.at.data(),24);
     }
     r.territory=chosen->address;
     auto restore=[&]{
         if(!r.moved||r.restored)return;
-        api.poke(chosen->address+TerritoryCentre,r.original.data(),24);
-        Vec3 now{};r.restored=s.read(chosen->address+TerritoryCentre,now.data(),24)&&now==r.original;
+        api.poke(chosen->address+game::DSCatcherTerritoryLocator::Centre,r.original.data(),24);
+        Vec3 now{};r.restored=s.read(chosen->address+game::DSCatcherTerritoryLocator::Centre,now.data(),24)&&now==r.original;
         log(std::string("SPAWN territory centre put back to ")+text(r.original)+(r.restored?"":" (READ BACK DIFFERS)")+"\n");};
     // A titan or whale is made only on a territory that names its parameter resource (the game's init stores a null one).
 #ifndef MUTANT_SPAWNERS_AT_PARAMETER
@@ -431,7 +431,7 @@ CatcherResult catcherAt(const discovery::Sampler& s,uint64_t base,const Command&
     try{r.id=api.request(c.at,c.type);}
     catch(...){restore();throw;}
 #ifdef MUTANT_SPAWNERS_RESTORE
-    if((r.id&NoActor)!=NoActor)
+    if((r.id&game::GameActor::NoActor)!=game::GameActor::NoActor)
 #endif
     restore();
     const Fight f=readFight(s,base);r.picked=f.picked;
@@ -442,15 +442,15 @@ CatcherResult catcherAt(const discovery::Sampler& s,uint64_t base,const Command&
 #ifndef MUTANT_SPAWNERS_KEYED_RECORD
     if(c.keyed)own=has(f.ids,r.id)&&!has(before,r.id);
 #endif
-    if((r.id&NoActor)==NoActor||!f.picked||!f.active||!own){
-        log("SPAWN no fight: the request made no catcher (id "+hex(r.id&NoActor)+", "+std::to_string(f.active)+" active record(s))\n");r.id=NoActor;
+    if((r.id&game::GameActor::NoActor)==game::GameActor::NoActor||!f.picked||!f.active||!own){
+        log("SPAWN no fight: the request made no catcher (id "+hex(r.id&game::GameActor::NoActor)+", "+std::to_string(f.active)+" active record(s))\n");r.id=game::GameActor::NoActor;
 #ifndef MUTANT_SPAWNERS_NO_FIGHT_RAN
         r.refused="the game's request made no catcher fight";
 #endif
         return r;}
     if(chosen->type==2||chosen->type==3){
         // Before the game updates the new actor: its parameter resource must be there (0x2a54210 hands it on unchecked).
-        const uint32_t id=r.id&NoActor;const uint64_t actor=api.find?api.find(id):0;uint64_t parameter=0;
+        const uint32_t id=r.id&game::GameActor::NoActor;const uint64_t actor=api.find?api.find(id):0;uint64_t parameter=0;
         const bool known=actor&&s.read(actor+ActorParameter,&parameter,8);
         log(std::string("SPAWN ")+verb+": "+typeName(chosen->type)+" actor "+hex(actor)+" parameter resource (actor+0xf0) "+(known?hex(parameter):std::string("not readable"))+"\n");
 #ifndef MUTANT_SPAWNERS_AT_ACTOR
@@ -462,9 +462,9 @@ CatcherResult catcherAt(const discovery::Sampler& s,uint64_t base,const Command&
                           +(released?"released":"NOT released (no release call, or it failed)")+", its fight record is the game's to end");}
 #endif
     }
-    api.mark(r.id&NoActor);
-    std::ostringstream o;o<<"SPAWN catcher fight started: actor id "<<hex(r.id&NoActor)<<", "<<f.active<<" active record(s)";
-    if(uint64_t actor=actorOf(s,base,r.id&NoActor)){Vec3 p{};if(s.read(actor+ActorPosition,p.data(),24))o<<", catcher at "<<text(p)<<", "<<int(distance(p,c.at))<<" m from the point";}
+    api.mark(r.id&game::GameActor::NoActor);
+    std::ostringstream o;o<<"SPAWN catcher fight started: actor id "<<hex(r.id&game::GameActor::NoActor)<<", "<<f.active<<" active record(s)";
+    if(uint64_t actor=actorOf(s,base,r.id&game::GameActor::NoActor)){Vec3 p{};if(s.read(actor+game::GameActor::Place,p.data(),24))o<<", catcher at "<<text(p)<<", "<<int(distance(p,c.at))<<" m from the point";}
     else o<<", the actor is not readable yet";
     log(o.str()+"\n");
     return r;
@@ -478,7 +478,7 @@ bool catcherEnd(const discovery::Sampler& s,uint64_t base,const Command& c,const
     if(!before.manager){log("SPAWN catcherat_end refused: no catcher manager (not in the world)\n");return false;}
     const uint32_t k=c.mode%NoSphere;bool sent=false;
     // With an ID the caller looked the fight up among those made here: `last` must be that one.
-    if(c.id!=NoActor&&(!last||(last->id&NoActor)!=c.id)){log("SPAWN catcherat_end refused: catcher "+hex(c.id)+" is not a fight the spawner lines made here; the game's fights are left alone\n");return false;}
+    if(c.id!=game::GameActor::NoActor&&(!last||(last->id&game::GameActor::NoActor)!=c.id)){log("SPAWN catcherat_end refused: catcher "+hex(c.id)+" is not a fight the spawner lines made here; the game's fights are left alone\n");return false;}
     if(k==1||k==4){
 #ifndef MUTANT_SPAWNERS_END_MANY
         // Command 1 sends 0x2a6cf20 with id -1 and command 4 messages the manager's entity: each ends EVERY fight.
@@ -486,20 +486,20 @@ bool catcherEnd(const discovery::Sampler& s,uint64_t base,const Command& c,const
                                  +" ends every one of them; catcherat_end 2 ID (or 7 ID) ends one\n");return false;}
 #endif
         // Only the fight the mod started: the game's command ends whatever catcher fight runs.
-        const uint32_t mine=last?last->id&NoActor:NoActor;
-        bool ours=mine!=NoActor&&std::find(before.ids.begin(),before.ids.end(),mine)!=before.ids.end();
+        const uint32_t mine=last?last->id&game::GameActor::NoActor:NoActor;
+        bool ours=mine!=game::GameActor::NoActor&&std::find(before.ids.begin(),before.ids.end(),mine)!=before.ids.end();
 #ifdef MUTANT_SPAWNERS_END_ANY
         ours=true;
 #endif
-        if(!ours){log("SPAWN catcherat_end refused: "+std::string(mine==NoActor?"no catcher fight made here":"the fight made here (catcher "+hex(mine)+") is not running")
+        if(!ours){log("SPAWN catcherat_end refused: "+std::string(mine==game::GameActor::NoActor?"no catcher fight made here":"the fight made here (catcher "+hex(mine)+") is not running")
                       +"; the game's fights are left alone\n");return false;}
         api.command(uint8_t(k));sent=true;log("SPAWN catcher command "+std::to_string(k)+(k==1?" (send it back)":" (force off, untested)")+" sent to catcher "+hex(mine)
                                                +(c.mode>=NoSphere?"; new cleared spheres are taken out for "+std::to_string(KeepClearMs/1000)+" s":"")+"\n");}
     if(k==EndOne){
         // 0x2a6cf20(C, id, &reason, 0, 0) with one fight's id: the record of that id (0x2a08960) gets the end message
         // command 1 gives every fight (reason 0x3dc0213f); id 0 would be the newest fight and -1 all of them.
-        const uint32_t mine=last?last->id&NoActor:NoActor;
-        if(mine==NoActor||!mine){log("SPAWN catcherat_end refused: no catcher fight made here; the game's fights are left alone\n");return false;}
+        const uint32_t mine=last?last->id&game::GameActor::NoActor:NoActor;
+        if(mine==game::GameActor::NoActor||!mine){log("SPAWN catcherat_end refused: no catcher fight made here; the game's fights are left alone\n");return false;}
 #ifndef MUTANT_SPAWNERS_END_ONE_OURS
         if(!has(before.ids,mine)){log("SPAWN catcherat_end refused: the fight made here (catcher "+hex(mine)+") has no active record\n");return false;}
 #endif
@@ -517,8 +517,8 @@ bool catcherEnd(const discovery::Sampler& s,uint64_t base,const Command& c,const
         // (0x2a6ad30(C, actor id): record +0xf0 = 1). For a boss whose AI does not answer command 1 (live re4, re5:
         // a recreated titan stayed at life 100 and its record active).
         auto refuse=[&](const std::string& why){log("SPAWN catcherat_end release refused: "+why+"\n");return false;};
-        const uint32_t mine=last?last->id&NoActor:NoActor;
-        if(mine==NoActor)return refuse("no catcher fight made here; the game's fights are left alone");
+        const uint32_t mine=last?last->id&game::GameActor::NoActor:NoActor;
+        if(mine==game::GameActor::NoActor)return refuse("no catcher fight made here; the game's fights are left alone");
 #ifndef MUTANT_SPAWNERS_END_KIND
         if(((mine>>13)&0xff)!=CatcherUnitKind)return refuse("id "+hex(mine)+" is not a catcher unit's actor");
 #endif
@@ -573,11 +573,11 @@ bool Made::world(uint64_t p){
     return true;
 }
 const Keyed* Made::byId(uint32_t id) const {
-    for(auto& [k,f]:fights)if((f.fight.id&NoActor)==(id&NoActor))return &f;
+    for(auto& [k,f]:fights)if((f.fight.id&game::GameActor::NoActor)==(id&game::GameActor::NoActor))return &f;
     return nullptr;
 }
 void Made::forget(uint32_t id){
-    for(auto it=fights.begin();it!=fights.end();++it)if((it->second.fight.id&NoActor)==(id&NoActor)){fights.erase(it);return;}
+    for(auto it=fights.begin();it!=fights.end();++it)if((it->second.fight.id&game::GameActor::NoActor)==(id&game::GameActor::NoActor)){fights.erase(it);return;}
 }
 void Made::addMules(uint32_t key,const std::vector<uint32_t>& ids){if(!ids.empty()){auto& v=mules[key];v.insert(v.end(),ids.begin(),ids.end());}}
 std::vector<uint32_t> Made::takeMules(uint32_t key){
@@ -590,15 +590,15 @@ std::vector<uint32_t> Made::takeMules(uint32_t key){
 size_t Made::muleCount() const {size_t n=0;for(auto& [k,v]:mules)n+=v.size();return n;}
 
 std::vector<Sphere> clearedSpheres(const discovery::Sampler& s,uint64_t base){
-    std::vector<Sphere> out;const uint64_t C=get<uint64_t>(s,base+CatcherManagerSlot);if(!C)return out;
-    const int32_t n=get<int32_t>(s,C+ClearedCount);const uint64_t data=get<uint64_t>(s,C+ClearedArray);
+    std::vector<Sphere> out;const uint64_t C=get<uint64_t>(s,base+game::DSCatcherManager::Slot);if(!C)return out;
+    const int32_t n=get<int32_t>(s,C+game::DSCatcherManager::ClearedCount);const uint64_t data=get<uint64_t>(s,C+game::DSCatcherManager::Cleared);
     for(int32_t i=0;i<n&&i<256&&data;++i){Sphere v{};if(s.read(data+16*uint64_t(i),v.data(),16))out.push_back(v);}
     return out;
 }
 size_t removeNewSpheres(const discovery::Sampler& s,uint64_t base,const std::vector<Sphere>& before,const Poke& poke){
-    const uint64_t C=get<uint64_t>(s,base+CatcherManagerSlot);if(!C)return 0;
-    const uint64_t data=get<uint64_t>(s,C+ClearedArray);const auto now=clearedSpheres(s,base);
-    if(!data||now.size()!=size_t(std::max(get<int32_t>(s,C+ClearedCount),0)))return 0;   // unread entries: leave the list alone
+    const uint64_t C=get<uint64_t>(s,base+game::DSCatcherManager::Slot);if(!C)return 0;
+    const uint64_t data=get<uint64_t>(s,C+game::DSCatcherManager::Cleared);const auto now=clearedSpheres(s,base);
+    if(!data||now.size()!=size_t(std::max(get<int32_t>(s,C+game::DSCatcherManager::ClearedCount),0)))return 0;   // unread entries: leave the list alone
     std::vector<Sphere> keep;
     for(auto& v:now){
 #ifdef MUTANT_SPAWNERS_SPHERES
@@ -610,7 +610,7 @@ size_t removeNewSpheres(const discovery::Sampler& s,uint64_t base,const std::vec
     }
     if(keep.size()==now.size())return 0;
     for(size_t i=0;i<keep.size();++i)poke(data+16*i,keep[i].data(),16);
-    const int32_t n=int32_t(keep.size());poke(C+ClearedCount,&n,4);
+    const int32_t n=int32_t(keep.size());poke(C+game::DSCatcherManager::ClearedCount,&n,4);
     return now.size()-keep.size();
 }
 
@@ -637,17 +637,17 @@ std::string intact(const discovery::Sampler& s,uint64_t base,const Kept& k){
 #else
     if(!k.territory||!k.resource)return "nothing kept";
     if(rvaOf(s,base,k.territory)!=k.vtable)return "the territory's vtable changed (freed or reused)";
-    if(uuidAt(s,k.territory+TerritoryUuid)!=k.uuid)return "the territory's UUID changed";
-    if(get<uint64_t>(s,k.territory+TerritoryResource)!=k.resource)return "the territory names another unit resource";
+    if(uuidAt(s,k.territory+game::DSCatcherTerritoryLocator::UUID)!=k.uuid)return "the territory's UUID changed";
+    if(get<uint64_t>(s,k.territory+game::DSCatcherTerritoryLocator::Resource)!=k.resource)return "the territory names another unit resource";
     if(rvaOf(s,base,k.resource)!=k.resourceVtable)return "the unit resource's vtable changed";
-    if(uuidAt(s,k.resource+ResourceUuid)!=k.resourceUuid)return "the unit resource's UUID changed";
+    if(uuidAt(s,k.resource+game::BtUnitResource::Original)!=k.resourceUuid)return "the unit resource's UUID changed";
     if(!refs(s,k.territory)||!refs(s,k.resource))return "a reference count is 0";
     return {};
 #endif
 }
 uint32_t listings(const discovery::Sampler& s,uint64_t base,uint64_t territory){
-    const uint64_t C=get<uint64_t>(s,base+CatcherManagerSlot);if(!C)return 0;
-    const int32_t n=get<int32_t>(s,C+TerritoryCount);const uint64_t array=get<uint64_t>(s,C+TerritoryArray);uint32_t found=0;
+    const uint64_t C=get<uint64_t>(s,base+game::DSCatcherManager::Slot);if(!C)return 0;
+    const int32_t n=get<int32_t>(s,C+game::DSCatcherManager::TerritoryCount);const uint64_t array=get<uint64_t>(s,C+game::DSCatcherManager::Territories);uint32_t found=0;
     for(int32_t i=0;i<n&&i<int32_t(MaxTerritories)&&array;++i)if(get<uint64_t>(s,array+8*uint64_t(i))==territory)++found;
     return found;
 }
@@ -655,7 +655,7 @@ void catcherKeep(const discovery::Sampler& s,uint64_t base,const Command& c,cons
     auto refuse=[&](const std::string& why){log("SPAWN catcherkeep refused: "+why+"\n");};
     if(c.verb!=Verb::CatcherKeep)return refuse("not a keep");
     if(!porter)return refuse("the porter's place is not readable");
-    if(!get<uint64_t>(s,base+CatcherManagerSlot))return refuse("no catcher manager (not in the world)");
+    if(!get<uint64_t>(s,base+game::DSCatcherManager::Slot))return refuse("no catcher manager (not in the world)");
     const auto units=readUnits(s,base);const auto all=readTerritories(s,base,units);
     const Territory* best=nullptr;double bestD=1e300;
     for(auto& t:all){
@@ -665,8 +665,8 @@ void catcherKeep(const discovery::Sampler& s,uint64_t base,const Command& c,cons
     for(auto& k:state.kept)if(k.territory==best->address){log("SPAWN catcherkeep: "+keptText(k)+" is kept already\n");return;}
     if(state.kept.size()>=MaxKept)return refuse(std::to_string(MaxKept)+" kept already (catcherfar_drop 1 gives them back)");
     Kept k;k.territory=best->address;k.resource=best->resource;k.vtable=rvaOf(s,base,k.territory);k.resourceVtable=rvaOf(s,base,k.resource);
-    k.uuid=best->uuid;k.resourceUuid=uuidAt(s,k.resource+ResourceUuid);k.type=best->type;k.centre=best->centre;k.radius=best->radius;
-    k.scene=get<uint64_t>(s,k.territory+TerritoryScene);
+    k.uuid=best->uuid;k.resourceUuid=uuidAt(s,k.resource+game::BtUnitResource::Original);k.type=best->type;k.centre=best->centre;k.radius=best->radius;
+    k.scene=get<uint64_t>(s,k.territory+game::DSCatcherTerritoryLocator::Scene);
     const uint32_t before=refs(s,k.territory),beforeR=refs(s,k.resource);
 #ifndef MUTANT_SPAWNERS_KEEP_REF
     api.addRef(k.territory);api.addRef(k.resource);
@@ -677,7 +677,7 @@ void catcherKeep(const discovery::Sampler& s,uint64_t base,const Command& c,cons
     log("SPAWN catcherkeep: scene record (T+0x1e0) "+sceneText(s,base,k.scene)+"\n");
 }
 uint64_t bodyData(const discovery::Sampler& s,uint64_t resource){
-    const uint64_t h=get<uint64_t>(s,resource+0x38);if(!h)return 0;
+    const uint64_t h=get<uint64_t>(s,resource+BodyStream);if(!h)return 0;
     const uint64_t entry=get<uint64_t>(s,h);const uint8_t flags=uint8_t(get<uint64_t>(s,h+8)>>52);
     return entry&&(flags&0x80)?get<uint64_t>(s,entry+0x20):0;
 }
@@ -697,30 +697,30 @@ void catcherKeepNear(const discovery::Sampler& s,uint64_t base,const Command& c,
     catcherKeep(s,base,k,porter,state,api,log);
 }
 namespace {
-constexpr uint64_t CatcherUnitVtable=0x3daf530,SceneVtable=0x3d161d0,ArenaCollectionVtable=0x3ba7b40,BodyDataVtable=0x3cfbc38;
+constexpr uint64_t SceneVtable=0x3d161d0,ArenaCollectionVtable=0x3ba7b40,BodyDataVtable=0x3cfbc38;
 constexpr uint64_t CatcherSlots=0x250,CatcherSlotArray=0x258,CatcherSlotSize=0x38,CatcherSlotActor=0x28;
 constexpr uint32_t CatcherUnitKind=7; // unit vt[+0x38] = 0x19be0d0, returns 7 (not its manager-array index)
 struct BossPool { uint64_t unit=0; uint32_t first=0; std::vector<uint64_t> actors; std::vector<uint32_t> live; };
 // Unlike the diagnostic reader, an unreadable slot is never counted as dead here.
 std::optional<BossPool> bossPool(const discovery::Sampler& s,uint64_t base,const Kept& k){
     uint64_t m=0,array=0;int32_t n=0;BossPool out;
-    if(!s.read(base+ActorManagerSlot,&m,8)||!m||!s.read(m+Units,&n,4)||n<=0||n>int32_t(MaxUnits)
-       ||!s.read(m+UnitArray,&array,8)||!array)return {};
+    if(!s.read(base+game::GameActorManager::Slot,&m,8)||!m||!s.read(m+game::GameActorManager::UnitCount,&n,4)||n<=0||n>int32_t(MaxUnits)
+       ||!s.read(m+game::GameActorManager::Units,&array,8)||!array)return {};
     for(int32_t i=0;i<n;++i){
         uint64_t u=0,r=0;if(!s.read(array+8*uint64_t(i),&u,8))return {};
         if(!u)continue;
-        if(!s.read(u+UnitResource,&r,8))return {};
+        if(!s.read(u+game::GameActorUnit::Resource,&r,8))return {};
         if(r!=k.resource)continue;
-        if(out.unit||rvaOf(s,base,u)!=CatcherUnitVtable)return {};
+        if(out.unit||rvaOf(s,base,u)!=game::DSCatcherGameActorUnit::Vtable)return {};
         out.unit=u;
     }
     uint32_t count=0;uint64_t actors=0;
-    if(!out.unit||!s.read(out.unit+UnitFirst,&out.first,4)||!s.read(out.unit+UnitPool,&count,4)
+    if(!out.unit||!s.read(out.unit+game::GameActorUnit::FirstId,&out.first,4)||!s.read(out.unit+game::GameActorUnit::ActorCount,&count,4)
        ||!count||count>MaxPool||out.first>=MaxPool||count>MaxPool-out.first
-       ||!s.read(out.unit+UnitActors,&actors,8)||!actors)return {};
+       ||!s.read(out.unit+game::GameActorUnit::Actors,&actors,8)||!actors)return {};
     for(uint32_t i=0;i<count;++i){
         uint64_t a=0;uint8_t live=0;
-        if(!s.read(actors+8*i,&a,8)||!a||!s.read(a+ActorLive,&live,1))return {};
+        if(!s.read(actors+8*i,&a,8)||!a||!s.read(a+game::GameActor::Live,&live,1))return {};
         out.actors.push_back(a);if(live)out.live.push_back((CatcherUnitKind<<13)|(out.first+i));
     }
     return out;
@@ -729,13 +729,13 @@ std::optional<BossPool> bossPool(const discovery::Sampler& s,uint64_t base,const
 // runtime actor or its entity anyway. No arbitrary pointer graph is followed; the retained roots are data objects.
 bool arenaDataOnly(const discovery::Sampler& s,uint64_t base,const Kept& k,const BossPool& pool){
     uint64_t scene=0,collection=0;int32_t n=0;uint64_t data=0;
-    if(!s.read(k.territory+TerritoryScene,&scene,8)||!scene||scene!=k.scene||rvaOf(s,base,scene)!=SceneVtable
+    if(!s.read(k.territory+game::DSCatcherTerritoryLocator::Scene,&scene,8)||!scene||scene!=k.scene||rvaOf(s,base,scene)!=SceneVtable
        ||!s.read(scene+SceneCollection,&collection,8)||rvaOf(s,base,collection)!=ArenaCollectionVtable
        ||!s.read(collection+0x38,&n,4)||n<0||n>100000||!s.read(collection+0x40,&data,8)||(n&&!data))return false;
     const uint64_t body=bodyData(s,k.resource);if(!body||rvaOf(s,base,body)!=BodyDataVtable)return false;
     std::vector<uint64_t> forbidden=pool.actors;
-    for(auto a:pool.actors){uint64_t weak=0;if(!s.read(a+0x68,&weak,8))return false;
-        if(weak){if(weak<0x20)return false;forbidden.push_back(weak-0x20);forbidden.push_back(weak);}}
+    for(auto a:pool.actors){uint64_t weak=0;if(!s.read(a+game::GameActor::EntityWeak,&weak,8))return false;
+        if(weak){if(weak<game::WeakPtrRTTITarget::Bias)return false;forbidden.push_back(weak-game::WeakPtrRTTITarget::Bias);forbidden.push_back(weak);}}
     auto bad=[&](uint64_t x){return std::find(forbidden.begin(),forbidden.end(),x)!=forbidden.end();};
     for(auto x:{k.territory,k.resource,scene,collection,body})if(bad(x))return false;
     // GameActorSpecificData owns two resources (+0x38/+0x40), not the pooled runtime actor (0x22f6550).
@@ -830,8 +830,8 @@ void arenaKeep(const discovery::Sampler& s,uint64_t base,const Command& c,FarSta
         for(auto id:pool->live){uint64_t parameter=0;
             if(s.read(pool->actors[(id&0x1fff)-pool->first]+ActorParameter,&parameter,8)&&parameter&&parameter!=k.parameter){k.parameter=parameter;k.links.clear();}}
         if(!k.parameter){k.parameter=territoryParameter(s,k.territory,k.resource);k.links.clear();}
-        log("SPAWN arenakeep: "+std::string(typeName(k.type))+" parameter resource "+hex(k.parameter)+" (actor+0xf0; the territory's T+0x88 "+hex(get<uint64_t>(s,k.territory+TerritoryParam))
-            +", the unit resource's R+0x60 "+hex(get<uint64_t>(s,k.resource+ResourceParam))+")\n");
+        log("SPAWN arenakeep: "+std::string(typeName(k.type))+" parameter resource "+hex(k.parameter)+" (actor+0xf0; the territory's T+0x88 "+hex(get<uint64_t>(s,k.territory+game::DSCatcherTerritoryLocator::Param))
+            +", the unit resource's R+0x60 "+hex(get<uint64_t>(s,k.resource+game::BtUnitResource::Param))+")\n");
         // Invalidate the receipt before each attempt; failed verification never authorizes an arena hold.
         k.arenaReleased=false;
 #ifdef MUTANT_SPAWNERS_ARENA_ORDER
@@ -882,8 +882,8 @@ void arenaKeep(const discovery::Sampler& s,uint64_t base,const Command& c,FarSta
         const uint64_t P=k.parameter;
         if(!hold(P,"parameter resource of "+keptText(k))||!k.links.empty())return;
         uint64_t v=0;
-        if(s.read(k.territory+TerritoryParam,&v,8)&&v==P)k.links.push_back({k.territory+TerritoryParam,P,ParamLink::InTerritory,false});
-        else if(s.read(k.resource+ResourceParam,&v,8)&&v==P)k.links.push_back({k.resource+ResourceParam,P,ParamLink::InResource,false});
+        if(s.read(k.territory+game::DSCatcherTerritoryLocator::Param,&v,8)&&v==P)k.links.push_back({k.territory+game::DSCatcherTerritoryLocator::Param,P,ParamLink::InTerritory,false});
+        else if(s.read(k.resource+game::BtUnitResource::Param,&v,8)&&v==P)k.links.push_back({k.resource+game::BtUnitResource::Param,P,ParamLink::InResource,false});
         else log("SPAWN arenakeep: neither T+0x88 nor R+0x60 names the actor's parameter resource: no reference to restore after an unload\n");
         for(uint64_t at=ParamStrandObject;at<ParamDifficulty+8*uint64_t(ParamDifficulties);at+=8){
             v=0;if(!s.read(P+at,&v,8)||!v)continue;
@@ -893,7 +893,7 @@ void arenaKeep(const discovery::Sampler& s,uint64_t base,const Command& c,FarSta
     for(auto& k:state.kept){
         if(!intact(s,base,k).empty())continue;
         if((k.type==2||k.type==3)&&!k.arenaReleased)return refuse("boss actor release was not verified");
-        const uint64_t scene=get<uint64_t>(s,k.territory+TerritoryScene);
+        const uint64_t scene=get<uint64_t>(s,k.territory+game::DSCatcherTerritoryLocator::Scene);
         hold(scene,"scene of "+keptText(k));
         if(scene)hold(get<uint64_t>(s,scene+SceneCollection),"its object collection");
         hold(bodyData(s,k.resource),"body data of resource "+hex(k.resource));
@@ -912,11 +912,11 @@ void arenaKeep(const discovery::Sampler& s,uint64_t base,const Command& c,FarSta
 
 // Another object of the catcher manager's list with the kept territory's UUID: this world loaded that arena itself.
 uint64_t listedTwin(const discovery::Sampler& s,uint64_t base,const Kept& k){
-    const uint64_t C=get<uint64_t>(s,base+CatcherManagerSlot);if(!C)return 0;
-    const int32_t n=get<int32_t>(s,C+TerritoryCount);const uint64_t array=get<uint64_t>(s,C+TerritoryArray);
+    const uint64_t C=get<uint64_t>(s,base+game::DSCatcherManager::Slot);if(!C)return 0;
+    const int32_t n=get<int32_t>(s,C+game::DSCatcherManager::TerritoryCount);const uint64_t array=get<uint64_t>(s,C+game::DSCatcherManager::Territories);
     for(int32_t i=0;i<n&&i<int32_t(MaxTerritories)&&array;++i){
         const uint64_t t=get<uint64_t>(s,array+8*uint64_t(i));
-        if(t&&t!=k.territory&&uuidAt(s,t+TerritoryUuid)==k.uuid)return t;}
+        if(t&&t!=k.territory&&uuidAt(s,t+game::DSCatcherTerritoryLocator::UUID)==k.uuid)return t;}
     return 0;
 }
 bool farWorld(const discovery::Sampler& s,uint64_t base,FarState& state,bool loaded,uint64_t porter,uint64_t manager,const Log& log,const FarApi* api){
@@ -943,7 +943,7 @@ bool farWorld(const discovery::Sampler& s,uint64_t base,FarState& state,bool loa
         log("SPAWN the ghost territory "+hex(copy)+" was the old world's: forgotten with its far fights and freed, not read or written\n");
         it=state.kept.erase(it);}
     // Keyed far fights: their ids were the old world's (the territories stay borrowed for catcherfar_drop K).
-    for(auto& [k,f]:state.keyed)f.id=NoActor;
+    for(auto& [k,f]:state.keyed)f.id=game::GameActor::NoActor;
     size_t same=0;for(auto& h:state.arena)if(rvaOf(s,base,h.object)==h.vtable&&refs(s,h.object))++same;
     size_t stale=0;for(auto& r:state.restored)if(!listings(s,base,r.territory))++stale;
     log("SPAWN held set after world change "+std::to_string(state.worlds)+" (a load): "+std::to_string(state.kept.size())+" kept, "+std::to_string(same)+" of "
@@ -958,17 +958,17 @@ void arenaRestore(const discovery::Sampler& s,uint64_t base,FarState& state,cons
     if(state.kept.empty()||state.arena.empty()){log("SPAWN arenarestore refused: nothing kept and held (catcherkeep and arenakeep in the arena first)\n");return;}
 #ifndef MUTANT_SPAWNERS_RESTORE_MANAGERS
     uint64_t manager=0,actors=0,array=0;int32_t count=0;
-    if(!s.read(base+CatcherManagerSlot,&manager,8)||!manager||!s.read(base+ActorManagerSlot,&actors,8)||!actors||
-       !s.read(manager+TerritoryCount,&count,4)||count<0||count>int32_t(MaxTerritories)||
-       !s.read(manager+TerritoryArray,&array,8)||(count&&!array)){
+    if(!s.read(base+game::DSCatcherManager::Slot,&manager,8)||!manager||!s.read(base+game::GameActorManager::Slot,&actors,8)||!actors||
+       !s.read(manager+game::DSCatcherManager::TerritoryCount,&count,4)||count<0||count>int32_t(MaxTerritories)||
+       !s.read(manager+game::DSCatcherManager::Territories,&array,8)||(count&&!array)){
         log("SPAWN arenarestore refused: current world's managers/list unavailable\n");return;}
 #endif
 #ifndef MUTANT_SPAWNERS_RESTORE_BUSY
-    const uint64_t fightManager=get<uint64_t>(s,base+CatcherManagerSlot);int32_t records=0;uint64_t data=0;
-    bool idle=fightManager&&s.read(fightManager+RecordCount,&records,4)&&records>=0&&records<=16&&
-        s.read(fightManager+RecordArray,&data,8)&&(!records||data);
+    const uint64_t fightManager=get<uint64_t>(s,base+game::DSCatcherManager::Slot);int32_t records=0;uint64_t data=0;
+    bool idle=fightManager&&s.read(fightManager+game::DSCatcherManager::RecordCount,&records,4)&&records>=0&&records<=16&&
+        s.read(fightManager+game::DSCatcherManager::Records,&data,8)&&(!records||data);
     for(int32_t i=0;idle&&i<records;++i){uint8_t inactive=0;
-        idle=s.read(data+RecordSize*uint64_t(i)+RecordInactive,&inactive,1)&&inactive!=0;}
+        idle=s.read(data+game::CatcherRecord::Stride*uint64_t(i)+game::CatcherRecord::Ended,&inactive,1)&&inactive!=0;}
     if(state.borrowed.active||!idle){log("SPAWN arenarestore refused: a borrowed territory/fight is active or fight state unreadable\n");return;}
 #endif
 #ifndef MUTANT_SPAWNERS_RESTORE_ROOTS
@@ -989,10 +989,10 @@ void arenaRestore(const discovery::Sampler& s,uint64_t base,FarState& state,cons
 #endif
         uint64_t record=0;
 #ifndef MUTANT_SPAWNERS_RESTORE_RECORD
-        if(!s.read(k.territory+TerritoryScene,&record,8)||(record&&record!=k.scene)){
+        if(!s.read(k.territory+game::DSCatcherTerritoryLocator::Scene,&record,8)||(record&&record!=k.scene)){
             log("SPAWN arenarestore refused: scene record unreadable or belongs to another scene\n");continue;}
 #else
-        record=get<uint64_t>(s,k.territory+TerritoryScene);
+        record=get<uint64_t>(s,k.territory+game::DSCatcherTerritoryLocator::Scene);
 #endif
         // A listing made before a load is gone with that world's manager: its receipt is used again, never doubled.
         Restored* old=nullptr;
@@ -1001,7 +1001,7 @@ void arenaRestore(const discovery::Sampler& s,uint64_t base,FarState& state,cons
 #endif
         Restored r;if(old)r=*old;r.territory=k.territory;
         if(old)log("SPAWN arenarestore: "+keptText(k)+" was listed before another world (a load) and is not listed in this one: listed again\n");
-        if(!record){const uint64_t scene=k.scene;api.poke(k.territory+TerritoryScene,&scene,8);r.sceneSet=true;}
+        if(!record){const uint64_t scene=k.scene;api.poke(k.territory+game::DSCatcherTerritoryLocator::Scene,&scene,8);r.sceneSet=true;}
 #ifndef MUTANT_SPAWNERS_RESTORE_PARAMETER
         restoreLinks(s,base,state,k,api,log);
 #endif
@@ -1013,7 +1013,7 @@ void arenaRestore(const discovery::Sampler& s,uint64_t base,FarState& state,cons
         state.restored.push_back(r);
 #endif
         const int64_t free=unitFree(s,base,k);const uint64_t body=bodyData(s,k.resource);
-        log("SPAWN arenarestore: "+keptText(k)+" scene record "+hex(get<uint64_t>(s,k.territory+TerritoryScene))+(r.sceneSet?" (set to the held scene)":"")
+        log("SPAWN arenarestore: "+keptText(k)+" scene record "+hex(get<uint64_t>(s,k.territory+game::DSCatcherTerritoryLocator::Scene))+(r.sceneSet?" (set to the held scene)":"")
             +", listed "+std::to_string(listings(s,base,k.territory))+", unit "+(free<0?std::string("not loaded"):"loaded, free "+std::to_string(free))
             +", body link "+(body?"loaded "+hex(body):std::string("not loaded yet"))+(state.worlds?", world change "+std::to_string(state.worlds)+" since the keep":std::string())+"\n");}
 }
@@ -1035,7 +1035,7 @@ void arenaDrop(const discovery::Sampler& s,uint64_t base,FarState& state,const F
 #ifndef MUTANT_SPAWNERS_RESTORE_UNLIST
         if(listings(s,base,r.territory))api.unlist(r.territory);
 #endif
-        if(r.sceneSet){const uint64_t none=0;api.poke(r.territory+TerritoryScene,&none,8);}
+        if(r.sceneSet){const uint64_t none=0;api.poke(r.territory+game::DSCatcherTerritoryLocator::Scene,&none,8);}
         log("SPAWN arenadrop: territory "+hex(r.territory)+" unlisted (listed now "+std::to_string(listings(s,base,r.territory))+")"+(r.sceneSet?", its scene record back to null":"")+"\n");}
     state.restored.clear();
     // The parameter references arenarestore set: null again and their reference given back, while the slot's owner is
@@ -1065,7 +1065,7 @@ void catcherKept(const discovery::Sampler& s,uint64_t base,const FarState& state
         std::ostringstream o;o<<"SPAWN kept "<<keptText(k)<<": "<<(why.empty()?"intact":why);
         if(why.empty()){const int64_t free=unitFree(s,base,k);
             o<<", references "<<refs(s,k.territory)<<"/"<<refs(s,k.resource)<<", listed "<<listings(s,base,k.territory)<<", unit "<<(free<0?std::string("not loaded"):"loaded, free "+std::to_string(free))
-             <<", scene record "<<sceneText(s,base,get<uint64_t>(s,k.territory+TerritoryScene))<<" (kept with "<<hex(k.scene)<<")";}
+             <<", scene record "<<sceneText(s,base,get<uint64_t>(s,k.territory+game::DSCatcherTerritoryLocator::Scene))<<" (kept with "<<hex(k.scene)<<")";}
         if(k.type==2||k.type==3)o<<", arena release verified "<<k.arenaReleased;
         log(o.str()+"\n");
         const uint64_t body=bodyData(s,k.resource);
@@ -1075,7 +1075,7 @@ void catcherKept(const discovery::Sampler& s,uint64_t base,const FarState& state
             for(auto& l:k.links){uint64_t now=0;if(l.set)++set;if(!slotOwned(s,base,state,k,l)||!s.read(l.slot,&now,8)||now!=l.object)++lost;}
             const std::string gap=why.empty()?parameterGap(s,k.territory,k.resource,k.type):std::string("territory not intact");
             log("SPAWN kept parameter of "+uuidText(k.uuid)+": "+(k.parameter?hex(k.parameter)+(heldNow(s,base,state,k.parameter)?" held, references "+std::to_string(refs(s,k.parameter)):std::string(" NOT held")):std::string("none recorded"))
-                +", T+0x88 "+hex(get<uint64_t>(s,k.territory+TerritoryParam))+", R+0x60 "+hex(get<uint64_t>(s,k.resource+ResourceParam))+", "+std::to_string(k.links.size())+" reference(s) recorded, "
+                +", T+0x88 "+hex(get<uint64_t>(s,k.territory+game::DSCatcherTerritoryLocator::Param))+", R+0x60 "+hex(get<uint64_t>(s,k.resource+game::BtUnitResource::Param))+", "+std::to_string(k.links.size())+" reference(s) recorded, "
                 +std::to_string(lost)+" not as in the arena, "+std::to_string(set)+" set by arenarestore; a fight "+(gap.empty()?"can be made":"would be refused: "+gap)+"\n");}}
     if(state.worlds)log("SPAWN catcherkept: "+std::to_string(state.worlds)+" world change(s) (loads) since the first keep\n");
     for(auto& h:state.arena){
@@ -1087,11 +1087,11 @@ namespace {
 struct TitanPathNow { uint64_t path=0; std::vector<uint64_t> nodes; std::vector<Vec3> places; std::string why; };
 TitanPathNow titanPathNow(const discovery::Sampler& s,uint64_t base){
     TitanPathNow p;uint64_t weak=0,vtable=0,array=0;int32_t n=0;
-    if(!s.read(base+TitanPathSlot,&weak,8)){p.why="the titan path slot (image+0x7befe48) is unreadable";return p;}
+    if(!s.read(base+game::DSCatcherTitanPath::Slot,&weak,8)){p.why="the titan path slot (image+0x7befe48) is unreadable";return p;}
     if(!weak){p.why="no titan path is registered (image+0x7befe48 is 0)";return p;}
     if(weak<=TitanPathWeak){p.why="the titan path slot reads "+hex(weak);return p;}
     const uint64_t path=weak-TitanPathWeak;
-    if(!s.read(path,&vtable,8)||vtable!=base+TitanPathClass){p.why="the titan path slot names "+hex(path)+", not a DSCatcherTitanPath";return p;}
+    if(!s.read(path,&vtable,8)||vtable!=base+game::DSCatcherTitanPath::Vtable){p.why="the titan path slot names "+hex(path)+", not a DSCatcherTitanPath";return p;}
     if(!s.read(path+TitanPathNodes,&n,4)||n<1||uint32_t(n)>MaxTitanPathNodes||!s.read(path+TitanPathNodeArray,&array,8)||!array){
         p.why="the titan path "+hex(path)+"'s nodes are unreadable or implausible";return p;}
     for(int32_t i=0;i<n;++i){uint64_t node=0;Vec3 at{};
@@ -1188,12 +1188,12 @@ void pathBack(const discovery::Sampler& s,uint64_t base,const PathMove& m,const 
 }
 // The active catcher fight record of that catcher actor: its entity (0 none yet) and type; false when none is active.
 bool fightOf(const discovery::Sampler& s,uint64_t base,uint32_t id,uint64_t& entity,uint8_t& type){
-    const uint64_t C=get<uint64_t>(s,base+CatcherManagerSlot);if(!C||(id&NoActor)==NoActor)return false;
-    const int32_t n=get<int32_t>(s,C+RecordCount,-1);const uint64_t records=get<uint64_t>(s,C+RecordArray);
+    const uint64_t C=get<uint64_t>(s,base+game::DSCatcherManager::Slot);if(!C||(id&game::GameActor::NoActor)==game::GameActor::NoActor)return false;
+    const int32_t n=get<int32_t>(s,C+game::DSCatcherManager::RecordCount,-1);const uint64_t records=get<uint64_t>(s,C+game::DSCatcherManager::Records);
     if(n<0||n>int32_t(multiboss::MaxRecords)||(n&&!records))return false;
-    for(int32_t i=0;i<n;++i){const uint64_t at=records+RecordSize*uint64_t(i);
-        if(get<uint8_t>(s,at+RecordInactive,1)!=0||(get<uint32_t>(s,at+RecordCatcher,NoActor)&NoActor)!=(id&NoActor))continue;
-        const uint64_t weak=get<uint64_t>(s,at+multiboss::RecordEntity);entity=weak>=0x20?weak-0x20:0;type=get<uint8_t>(s,at+multiboss::RecordType,255);return true;}
+    for(int32_t i=0;i<n;++i){const uint64_t at=records+game::CatcherRecord::Stride*uint64_t(i);
+        if(get<uint8_t>(s,at+game::CatcherRecord::Ended,1)!=0||(get<uint32_t>(s,at+game::CatcherRecord::Id,game::GameActor::NoActor)&game::GameActor::NoActor)!=(id&game::GameActor::NoActor))continue;
+        const uint64_t weak=get<uint64_t>(s,at+multiboss::RecordEntity);entity=weak>=game::WeakPtrRTTITarget::Bias?weak-game::WeakPtrRTTITarget::Bias:0;type=get<uint8_t>(s,at+multiboss::RecordType,255);return true;}
     return false;
 }
 std::vector<std::pair<std::string,Far*>> farFights(FarState& st){
@@ -1246,10 +1246,10 @@ void holdStep(const discovery::Sampler& s,uint64_t base,FarState& state,const Ho
         auto wait=[&](const std::string& why){if(why!=h.waiting)log(head+why+"; waiting\n");h.waiting=why;};
         auto over=[&](const std::string& why){h.gone=true;log(head+why+": the hold is over, nothing is written for it again (its route stays the mod's until no titan links it)\n");};
         if(!loaded||!porter){wait("a load, a Game Over or no porter");continue;}
-        const uint64_t C=get<uint64_t>(s,base+CatcherManagerSlot);
+        const uint64_t C=get<uint64_t>(s,base+game::DSCatcherManager::Slot);
 #ifndef MUTANT_SPAWNERS_HOLD_WORLD
         if(state.between||state.worlds!=h.worlds||C!=h.manager||(h.porter&&porter!=h.porter)){over("another world (a load, a Game Over or another porter)");continue;}
-        if((f.id&NoActor)==NoActor){over("its fight was another world's");continue;}
+        if((f.id&game::GameActor::NoActor)==game::GameActor::NoActor){over("its fight was another world's");continue;}
 #endif
         if(!h.porter)h.porter=porter;
         uint64_t entity=0;uint8_t type=255;
@@ -1342,7 +1342,7 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
     CatcherResult r;auto refuse=[&](const std::string& why){r.refused=why;log("SPAWN catcherfar refused: "+why+"\n");return r;};
     if(c.verb!=Verb::CatcherFar)return refuse("not a far request");
     if(!c.hasAt||!finite(c.at))return refuse("no point");
-    if(!get<uint64_t>(s,base+CatcherManagerSlot))return refuse("no catcher manager (not in the world)");
+    if(!get<uint64_t>(s,base+game::DSCatcherManager::Slot))return refuse("no catcher manager (not in the world)");
 #ifndef MUTANT_SPAWNERS_FAR_BUSY
     if(!c.keyed&&state.borrowed.active)return refuse("a far fight's territory is still borrowed (catcherfar_drop first)");
     if(!c.keyed&&!state.keyed.empty())return refuse("keyed far fights borrow territories (catcherfar_drop 0 K first)");
@@ -1394,9 +1394,9 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
     log("SPAWN territory listed "+std::to_string(listed)+", its catcher unit "+(free<0?std::string("not loaded"):"loaded, free "+std::to_string(free))+"\n");
     if(!listed||free<=0){unlist();return refuse(!listed?"the catcher manager did not list it":free<0?"no catcher unit from its resource (0x22facd0 made none)":"its catcher unit has no free actor");}
     // The game's pick (0x29fb820) reads the scene record of every listed territory around the point when T+0x1e0 is null.
-    const uint64_t scene=get<uint64_t>(s,k->territory+TerritoryScene);
+    const uint64_t scene=get<uint64_t>(s,k->territory+game::DSCatcherTerritoryLocator::Scene);
     log("SPAWN territory scene record (T+0x1e0) "+sceneText(s,base,scene)+"\n");
-    auto clearStandIn=[&]{if(f.standIn){const uint64_t none=0;farApi.poke(k->territory+TerritoryScene,&none,8);f.standIn=false;
+    auto clearStandIn=[&]{if(f.standIn){const uint64_t none=0;farApi.poke(k->territory+game::DSCatcherTerritoryLocator::Scene,&none,8);f.standIn=false;
         log("SPAWN territory scene record back to null\n");}};
 #ifndef MUTANT_SPAWNERS_FAR_SCENE
     if(!scene){
@@ -1418,7 +1418,7 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
 #endif
         const uint64_t record=farApi.standIn(c.at,k->radius);
         if(!record){unlist();return refuse("no stand-in scene record");}
-        farApi.poke(k->territory+TerritoryScene,&record,8);f.standIn=true;
+        farApi.poke(k->territory+game::DSCatcherTerritoryLocator::Scene,&record,8);f.standIn=true;
         log("SPAWN territory scene record set to a stand-in "+sceneText(s,base,record)+" while it is listed\n");}
 #endif
     // ak2: a whale or titan fights only with its body data loaded (arenarestore re-streams it; sf4 crashed without it).
@@ -1432,8 +1432,8 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
     const uint64_t heldParameter=boss&&heldNow(s,base,state,k->parameter)?k->parameter:0;
     if(boss){
         const uint64_t named=territoryParameter(s,k->territory,k->resource);const std::string gap=parameterGap(s,k->territory,k->resource,k->type);
-        log("SPAWN catcherfar: "+std::string(typeName(k->type))+" parameter resource: the territory names "+hex(named)+" (T+0x88 "+hex(get<uint64_t>(s,k->territory+TerritoryParam))
-            +", R+0x60 "+hex(get<uint64_t>(s,k->resource+ResourceParam))+"), arenakeep holds "+hex(heldParameter)+"\n");
+        log("SPAWN catcherfar: "+std::string(typeName(k->type))+" parameter resource: the territory names "+hex(named)+" (T+0x88 "+hex(get<uint64_t>(s,k->territory+game::DSCatcherTerritoryLocator::Param))
+            +", R+0x60 "+hex(get<uint64_t>(s,k->resource+game::BtUnitResource::Param))+"), arenakeep holds "+hex(heldParameter)+"\n");
 #ifndef MUTANT_SPAWNERS_FAR_PARAMETER
         if(!gap.empty()&&!(k->type==3&&heldParameter&&!named)){unlist();clearStandIn();return refuse(gap+(k->parameter?"; arenarestore sets the held one again":"; arenakeep 1 in its arena holds it"));}
 #endif
@@ -1455,7 +1455,7 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
 #endif
         log("SPAWN catcherfar: released boss, restored unit "+hex(pool?pool->unit:0)+", requesting a fresh actor (0x29fafb0)\n");
     }
-    s.read(k->territory+TerritoryCentre,f.original.data(),24);
+    s.read(k->territory+game::DSCatcherTerritoryLocator::Centre,f.original.data(),24);
     bool move=!f.shared;
 #ifdef MUTANT_SPAWNERS_FAR_SHARED_MOVE
     move=true;
@@ -1465,9 +1465,9 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
         if(!move)return;
         pathBack(s,base,f.path,farApi,log);f.path=PathMove{};
 #ifndef MUTANT_SPAWNERS_FAR_RESTORE
-        farApi.poke(k->territory+TerritoryCentre,f.original.data(),24);
+        farApi.poke(k->territory+game::DSCatcherTerritoryLocator::Centre,f.original.data(),24);
 #endif
-        Vec3 now{};r.restored=s.read(k->territory+TerritoryCentre,now.data(),24)&&now==f.original;
+        Vec3 now{};r.restored=s.read(k->territory+game::DSCatcherTerritoryLocator::Centre,now.data(),24)&&now==f.original;
         log(std::string("SPAWN territory centre put back to ")+text(f.original)+(r.restored?"":" (READ BACK DIFFERS)")+"\n");};
     if(!move){
         // The research's rule 7: the other fight's spawn point and area are around the moved centre; this one's point
@@ -1478,7 +1478,7 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
         log("SPAWN catcherfar: territory "+keptText(*k)+" is shared with another far fight: not moved (its centre stays at "+text(f.original)+")\n");}
     else{
     log("SPAWN moving territory "+keptText(*k)+" from "+text(f.original)+" to "+text(c.at)+" for the fight\n");
-    farApi.poke(k->territory+TerritoryCentre,c.at.data(),24);
+    farApi.poke(k->territory+game::DSCatcherTerritoryLocator::Centre,c.at.data(),24);
     movePath(s,base,*k,f.original,c.at,c.path,state,farApi,f.path,log);}
     // A catcher spawn point at the point while the game checks and makes the catcher, then taken out again.
     bool pointIn=false;
@@ -1501,12 +1501,12 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
 #ifndef MUTANT_SPAWNERS_KEYED_RECORD
     if(c.keyed)own=has(fight.ids,r.id)&&!has(before,r.id);
 #endif
-    if((r.id&NoActor)==NoActor||fight.picked!=k->territory||!fight.active||!own){
-        log("SPAWN no fight: the request made no catcher (id "+hex(r.id&NoActor)+", "+std::to_string(fight.active)+" active record(s))\n");
-        r.id=NoActor;r.refused="the game's request made no catcher fight";restore();unlist();clearStandIn();return r;}
+    if((r.id&game::GameActor::NoActor)==game::GameActor::NoActor||fight.picked!=k->territory||!fight.active||!own){
+        log("SPAWN no fight: the request made no catcher (id "+hex(r.id&game::GameActor::NoActor)+", "+std::to_string(fight.active)+" active record(s))\n");
+        r.id=game::GameActor::NoActor;r.refused="the game's request made no catcher fight";restore();unlist();clearStandIn();return r;}
     if(k->arenaReleased){
         const auto pool=bossPool(s,base,*k);
-        const uint32_t id=r.id&NoActor;
+        const uint32_t id=r.id&game::GameActor::NoActor;
         const uint64_t actor=farApi.findActor?farApi.findActor(id):0;
         const bool created=pool&&pool->live.size()==1&&pool->live[0]==id&&actor&&
             pool->actors[(id&0x1fff)-pool->first]==actor;
@@ -1521,7 +1521,7 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
     if(boss&&farApi.findActor){
         // Still inside the command, so before the game's next update of the new actor (its activation 0x22f6e90 hands
         // actor+0xf0 on unchecked): the parameter resource must be there.
-        const uint32_t id=r.id&NoActor;const uint64_t actor=farApi.findActor(id);uint64_t parameter=0;
+        const uint32_t id=r.id&game::GameActor::NoActor;const uint64_t actor=farApi.findActor(id);uint64_t parameter=0;
         bool known=actor&&s.read(actor+ActorParameter,&parameter,8);
         log("SPAWN catcherfar: new "+std::string(typeName(k->type))+" actor "+hex(actor)+" parameter resource (actor+0xf0) "+(known?hex(parameter):std::string("not readable"))+"\n");
         // Null, and the territory names none: what the game stored on this boss's actor in its arena is the held P.
@@ -1537,24 +1537,24 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
             const uint64_t still=farApi.findActor(id);
             log("SPAWN catcherfar: the new actor has no valid parameter resource: released at once (0x22fbd10) returned "+std::to_string(released)+", id resolves now to "+hex(still)+"\n");
             // The request's fight record and listing are the game's: the territory stays borrowed for the ordinary cleanup.
-            f.active=true;f.id=id;keep(f);r.id=NoActor;
+            f.active=true;f.id=id;keep(f);r.id=game::GameActor::NoActor;
             return refuse(std::string("the new ")+typeName(k->type)+" actor has no parameter resource (actor+0xf0) and none could be set; the actor was "
                           +(released&&!still?"released":"NOT verified released")+"; territory retained for catcherfar_drop");}
 #endif
     }
-    api.mark(r.id&NoActor);
-    f.active=true;f.id=r.id&NoActor;
+    api.mark(r.id&game::GameActor::NoActor);
+    f.active=true;f.id=r.id&game::GameActor::NoActor;
     if((c.path==PathMode::Hold||c.path==PathMode::Route||c.path==PathMode::Follow)&&k->type==3){
         // path=hold|route|follow: this fight's titan gets its own path once its entity is made (holdStep), in this world only.
-        f.hold.on=true;f.hold.worlds=state.worlds;f.hold.manager=get<uint64_t>(s,base+CatcherManagerSlot);
+        f.hold.on=true;f.hold.worlds=state.worlds;f.hold.manager=get<uint64_t>(s,base+game::DSCatcherManager::Slot);
         if(c.path==PathMode::Route){f.hold.route=c.route;f.hold.routeMode=c.routeMode;}
         f.hold.follow=c.path==PathMode::Follow;
         log("SPAWN catcherfar: path="+std::string(pathName(c.path))+": titan "+hex(f.id)+" gets its own path, "
             +(c.path==PathMode::Route?"the drawn route of "+std::to_string(c.route.size())+" points":c.path==PathMode::Follow?"a line to the porter laid again every "+std::to_string(FollowEveryMs/1000)+" s":"a ring of "+std::to_string(int(HoldRing))+" m around "+text(c.at))
             +", once its entity and move helper exist (holdStep)\n");}
     keep(f);
-    std::ostringstream o;o<<"SPAWN far catcher fight started: actor id "<<hex(r.id&NoActor)<<", "<<fight.active<<" active record(s), the territory stays at the point until catcherfar_drop";
-    if(uint64_t actor=actorOf(s,base,r.id&NoActor)){Vec3 p{};if(s.read(actor+ActorPosition,p.data(),24))o<<", catcher at "<<text(p)<<", "<<int(distance(p,c.at))<<" m from the point";}
+    std::ostringstream o;o<<"SPAWN far catcher fight started: actor id "<<hex(r.id&game::GameActor::NoActor)<<", "<<fight.active<<" active record(s), the territory stays at the point until catcherfar_drop";
+    if(uint64_t actor=actorOf(s,base,r.id&game::GameActor::NoActor)){Vec3 p{};if(s.read(actor+game::GameActor::Place,p.data(),24))o<<", catcher at "<<text(p)<<", "<<int(distance(p,c.at))<<" m from the point";}
     else o<<", the actor is not readable yet";
     log(o.str()+"\n");
     return r;
@@ -1564,8 +1564,8 @@ namespace {
 // record null again.
 void putBack(const discovery::Sampler& s,uint64_t base,const FarApi& farApi,const Far& f,const Log& log){
     pathBack(s,base,f.path,farApi,log);
-    Vec3 now{};farApi.poke(f.territory+TerritoryCentre,f.original.data(),24);
-    const bool back=s.read(f.territory+TerritoryCentre,now.data(),24)&&now==f.original;
+    Vec3 now{};farApi.poke(f.territory+game::DSCatcherTerritoryLocator::Centre,f.original.data(),24);
+    const bool back=s.read(f.territory+game::DSCatcherTerritoryLocator::Centre,now.data(),24)&&now==f.original;
     log("SPAWN catcherfar_drop: territory "+hex(f.territory)+" centre put back to "+text(f.original)+(back?"":" (READ BACK DIFFERS)")+"\n");
     bool listedNow=true;
 #ifndef MUTANT_SPAWNERS_UNLIST_GUARD
@@ -1577,7 +1577,7 @@ void putBack(const discovery::Sampler& s,uint64_t base,const FarApi& farApi,cons
         farApi.unlist(f.territory);
 #endif
         log("SPAWN catcherfar_drop: unlisted (0x2a270c0), listed now "+std::to_string(listings(s,base,f.territory))+"\n");}
-    if(f.standIn){const uint64_t none=0;farApi.poke(f.territory+TerritoryScene,&none,8);log("SPAWN catcherfar_drop: scene record back to null\n");}
+    if(f.standIn){const uint64_t none=0;farApi.poke(f.territory+game::DSCatcherTerritoryLocator::Scene,&none,8);log("SPAWN catcherfar_drop: scene record back to null\n");}
 }
 // catcherfar_drop [0|1] K: one keyed far fight's territory.
 bool keyedDrop(const discovery::Sampler& s,uint64_t base,const Command& c,const FarApi& farApi,FarState& state,const Log& log){
@@ -1630,7 +1630,7 @@ bool catcherFarDrop(const discovery::Sampler& s,uint64_t base,const Command& c,c
 uint64_t ghostResource(const discovery::Sampler& s,uint64_t base,std::string& why,uint32_t* live){
     uint64_t found=0;size_t n=0;
     for(const auto& u:readUnits(s,base)){
-        if(u.vtable!=CatcherUnitVtable||!u.resource||get<uint8_t>(s,u.resource+ResourceTypeByte,0xff)!=GhostType)continue;
+        if(u.vtable!=game::DSCatcherGameActorUnit::Vtable||!u.resource||get<uint8_t>(s,u.resource+game::BtUnitResource::CatcherType,0xff)!=GhostType)continue;
         ++n;found=u.resource;if(live)*live=u.live;}
 #ifndef MUTANT_SPAWNERS_GHOST_ONE
     if(n!=1){why=std::to_string(n)+" catcher unit(s) of type 4 (the ghost's) are loaded, not one";return 0;}
@@ -1638,7 +1638,7 @@ uint64_t ghostResource(const discovery::Sampler& s,uint64_t base,std::string& wh
     if(!n){why="none";return 0;}
 #endif
     if(!bodyData(s,found)){why="the ghost unit's body data is not loaded";return 0;}
-    if(!get<uint64_t>(s,found+ResourceParameter)){why="the ghost resource has no parameter (R+0x60)";return 0;}
+    if(!get<uint64_t>(s,found+game::BtUnitResource::Param)){why="the ghost resource has no parameter (R+0x60)";return 0;}
     return found;
 }
 std::vector<uint8_t> emptyPathStub(uint64_t target){
@@ -1706,18 +1706,18 @@ bool ghostKeep(const discovery::Sampler& s,uint64_t base,FarState& state,const F
     if(!s.readStrict(src->territory,bytes.data(),bytes.size()))return refuse("the source territory "+hex(src->territory)+" is not readable for "+hex(CopyBytes)+" bytes");
     auto put=[&](uint64_t at,const void* v,size_t n){std::memcpy(bytes.data()+at,v,n);};
     const uint64_t zero=0;
-    put(TerritoryResource,&R,8);put(TerritoryParameter,&zero,8);put(TerritoryScene,&zero,8);
-    bytes[TerritoryUuid+15]^=0x47;
+    put(game::DSCatcherTerritoryLocator::Resource,&R,8);put(game::DSCatcherTerritoryLocator::Param,&zero,8);put(game::DSCatcherTerritoryLocator::Scene,&zero,8);
+    bytes[game::DSCatcherTerritoryLocator::UUID+15]^=0x47;
     uint32_t count=0;std::memcpy(&count,bytes.data()+RefCount,4);count=(count&~RefMask)|CopyRefs;put(RefCount,&count,4);
     const uint64_t copy=api.allocate(CopyAlloc);
     if(!copy)return refuse("no mod memory for the copy");
     api.poke(copy,bytes.data(),bytes.size());
-    if(get<uint64_t>(s,copy+TerritoryResource)!=R||rvaOf(s,base,copy)!=src->vtable){api.freeCopy(copy);return refuse("the copy does not read back");}
+    if(get<uint64_t>(s,copy+game::DSCatcherTerritoryLocator::Resource)!=R||rvaOf(s,base,copy)!=src->vtable){api.freeCopy(copy);return refuse("the copy does not read back");}
     api.addRef(R);
-    Kept k;k.territory=copy;k.resource=R;k.vtable=src->vtable;k.resourceVtable=rvaOf(s,base,R);k.uuid=uuidAt(s,copy+TerritoryUuid);k.resourceUuid=uuidAt(s,R+ResourceUuid);
-    k.type=GhostType;k.centre=get<Vec3>(s,copy+TerritoryCentre,Vec3{});k.radius=get<float>(s,copy+TerritoryRadius,0.f);k.scene=0;k.copy=true;k.source=src->territory;
+    Kept k;k.territory=copy;k.resource=R;k.vtable=src->vtable;k.resourceVtable=rvaOf(s,base,R);k.uuid=uuidAt(s,copy+game::DSCatcherTerritoryLocator::UUID);k.resourceUuid=uuidAt(s,R+game::BtUnitResource::Original);
+    k.type=GhostType;k.centre=get<Vec3>(s,copy+game::DSCatcherTerritoryLocator::Centre,Vec3{});k.radius=get<float>(s,copy+game::DSCatcherTerritoryLocator::Radius,0.f);k.scene=0;k.copy=true;k.source=src->territory;
     state.kept.push_back(k);
-    log("SPAWN ghostkeep: territory "+hex(copy)+" (mod memory) copied from "+keptText(*src)+", naming the ghost resource "+hex(R)+" (parameter "+hex(get<uint64_t>(s,R+ResourceParameter))
+    log("SPAWN ghostkeep: territory "+hex(copy)+" (mod memory) copied from "+keptText(*src)+", naming the ghost resource "+hex(R)+" (parameter "+hex(get<uint64_t>(s,R+game::BtUnitResource::Param))
         +"); catcherfar X Y Z 4 1 [K] fights it; catcherfar_drop 1 frees it\n");
     return true;
 }
@@ -1764,7 +1764,7 @@ bool sceneFact(const discovery::Sampler& s,uint64_t base,const Command& c,const 
 #ifndef MUTANT_SPAWNERS_SCENE_FACT
     if(!fact||rvaOf(s,base,fact)!=BooleanFactVtable)return refuse("its activation fact "+hex(fact)+" is not a BooleanFact");
 #endif
-    const std::array<uint8_t,16> scene=uuidAt(s,c.address+MissionScene),id=uuidAt(s,fact+TerritoryUuid);
+    const std::array<uint8_t,16> scene=uuidAt(s,c.address+MissionScene),id=uuidAt(s,fact+game::DSCatcherTerritoryLocator::UUID);
     std::ostringstream o;o<<std::hex<<std::setfill('0');for(auto b:scene)o<<std::setw(2)<<int(b);
     std::ostringstream f;f<<std::hex<<std::setfill('0');for(auto b:id)f<<std::setw(2)<<int(b);
     const bool before=api.get(fact);
@@ -1779,7 +1779,7 @@ bool sceneFact(const discovery::Sampler& s,uint64_t base,const Command& c,const 
 MissionVerdict missionCheck(const discovery::Sampler& s,uint64_t base,const Command& c,const MissionApi& api,const Log& log){
     MissionVerdict v;const uint32_t id=uint32_t(c.address);const bool flag=c.mode==1;
     const std::string head="SPAWN missioncheck "+std::to_string(id)+" flag "+std::to_string(int(flag))+": ";
-    if(c.verb!=Verb::MissionCheck||!get<uint64_t>(s,base+MissionSystemSlot)){log(head+"refused: no mission system\n");return v;}
+    if(c.verb!=Verb::MissionCheck||!get<uint64_t>(s,base+game::DSMissionSystem::Slot)){log(head+"refused: no mission system\n");return v;}
     const uint64_t rec=api.lookup(id);v.found=rec!=0;
     if(!rec){log(head+"no record (0x333b210)\n");v.canStart=api.canStart(id,flag);log(head+"the game's check says "+(v.canStart?"yes":"no")+"\n");return v;}
     const uint64_t res=get<uint64_t>(s,rec);const uint64_t r38=get<uint64_t>(s,rec+0x38);
@@ -1803,7 +1803,7 @@ MissionVerdict missionCheck(const discovery::Sampler& s,uint64_t base,const Comm
     // ms1: started from the world, the id stayed "running or queued" with fact 12 0: where it stands. The start (0x33b80a0)
     // queues {id, u8 1, u8 flags} (16 bytes) at S+0x814f0 (count, +8 data), or at S+0x81530 while the porter is in a
     // facility whose +0xa9 bit 0 is set (and *(image+0x7c0d6c0)+0x58 bit 0); running ones are at S+0x81500 (16 bytes).
-    const uint64_t S=get<uint64_t>(s,base+MissionSystemSlot);
+    const uint64_t S=get<uint64_t>(s,base+game::DSMissionSystem::Slot);
     auto where=[&](uint64_t list)->std::string{
         const int32_t n=get<int32_t>(s,S+list);const uint64_t data=get<uint64_t>(s,S+list+8);
         for(int32_t i=0;i<n&&i<512&&data;++i)if(get<uint64_t>(s,data+16*uint64_t(i))==id){
@@ -1828,7 +1828,7 @@ bool missionStart(const discovery::Sampler& s,uint64_t base,const Command& c,con
     const uint32_t id=uint32_t(c.address);const std::string head="SPAWN missionstart "+std::to_string(id)+": ";
     auto refuse=[&](const std::string& why){log(head+"refused: "+why+"\n");return false;};
     if(c.verb!=Verb::MissionStart)return refuse("not a mission start");
-    if(!get<uint64_t>(s,base+MissionSystemSlot))return refuse("no mission system");
+    if(!get<uint64_t>(s,base+game::DSMissionSystem::Slot))return refuse("no mission system");
 #ifndef MUTANT_SPAWNERS_MISSION_REPLAY
     if(!api.replayId(id))return refuse("not one of the Boss Battle replay ids (0x33cb020)");
 #endif
@@ -1870,7 +1870,7 @@ std::optional<Path> nearestPath(const discovery::Sampler& s,const std::vector<ui
 }
 Room room(const std::vector<Unit>& units){
     Room r;
-    for(auto& u:units)if(u.isDefault&&u.resource&&!r.unit&&u.vtable==MuleUnitVtable)r.unit=&u;
+    for(auto& u:units)if(u.isDefault&&u.resource&&!r.unit&&u.vtable==game::DSMuleGameActorUnit::Vtable)r.unit=&u;
     if(!r.unit){r.refused="no default MULE unit loaded";return r;}
     uint32_t free=r.unit->pool>r.unit->live?r.unit->pool-r.unit->live:0;
 #ifndef MUTANT_SPAWNERS_ROOM
@@ -1882,7 +1882,7 @@ Room room(const std::vector<Unit>& units){
 std::vector<uint32_t> muleReinforce(const discovery::Sampler& s,uint64_t base,const Command& c,const MuleApi& api,const std::optional<Vec3>& porter,const Log& log){
     auto refuse=[&](const std::string& why){log("SPAWN mulereinforce refused: "+why+"\n");return std::vector<uint32_t>{};};
     if(c.verb!=Verb::MuleReinforce||!c.count||c.count>MaxMules)return refuse("count 1.."+std::to_string(MaxMules));
-    if(!get<uint64_t>(s,base+ActorManagerSlot))return refuse("no actor manager (not in the world)");
+    if(!get<uint64_t>(s,base+game::GameActorManager::Slot))return refuse("no actor manager (not in the world)");
     const Vec3 to=c.hasAt?c.at:porter?*porter:Vec3{};
     if(!c.hasAt&&!porter)return refuse("no place: give X Y Z, or stand in the world");
     const auto units=readUnits(s,base);const Room room_=room(units);
@@ -1900,19 +1900,19 @@ std::vector<uint32_t> muleReinforce(const discovery::Sampler& s,uint64_t base,co
     for(size_t i=0;i<ids.size();++i){
         const uint64_t actor=actorOf(s,base,ids[i]);Vec3 p{};
         if(!actor){log("SPAWN MULE "+hex(ids[i])+": no live actor\n");continue;}
-        s.read(actor+ActorPosition,p.data(),24);
+        s.read(actor+game::GameActor::Place,p.data(),24);
         if(!c.hasAt){log("SPAWN MULE "+hex(ids[i])+" at "+text(p)+"\n");continue;}
         // A ring around the point, so they do not stand in one another.
         const double a=6.283185307179586*double(i)/double(ids.size());Vec3 at=c.at;
         if(ids.size()>1){at[0]+=RingMetres*std::cos(a);at[1]+=RingMetres*std::sin(a);}
-        const bool ok=api.move(actor,at);Vec3 now{};s.read(actor+ActorPosition,now.data(),24);
+        const bool ok=api.move(actor,at);Vec3 now{};s.read(actor+game::GameActor::Place,now.data(),24);
         log("SPAWN MULE "+hex(ids[i])+" from "+text(p)+" to "+text(at)+(ok?" moved, now ":" NOT moved, at ")+text(now)+"\n");
     }
     return ids;
 }
 int32_t listed(const discovery::Sampler& s,uint64_t base,uint32_t id){
     const int32_t n=get<int32_t>(s,base+ReinforceIds);const uint64_t data=get<uint64_t>(s,base+ReinforceIds+8);
-    for(int32_t i=0;i<n&&i<4096&&data;++i)if(get<uint32_t>(s,data+4*uint64_t(i),NoActor)==id)return i;
+    for(int32_t i=0;i<n&&i<4096&&data;++i)if(get<uint32_t>(s,data+4*uint64_t(i),game::GameActor::NoActor)==id)return i;
     return -1;
 }
 uint32_t mapHash(uint32_t id){
@@ -1996,16 +1996,16 @@ struct WarriorPool {Unit unit;std::vector<uint64_t> actors;std::vector<uint32_t>
 WarriorPool warriorPool(const discovery::Sampler& s,uint64_t base,uint64_t resource){
     auto fail=[](const char* why)->void{throw std::runtime_error(why);};
     uint64_t m=0,array=0;int32_t count=0;WarriorPool p;
-    if(!s.read(base+ActorManagerSlot,&m,8)||!m||!s.read(m+Units,&count,4)||count<=0||count>int32_t(MaxUnits)
-       ||!s.read(m+UnitArray,&array,8)||!array)fail("actor manager/unit list unreadable");
+    if(!s.read(base+game::GameActorManager::Slot,&m,8)||!m||!s.read(m+game::GameActorManager::UnitCount,&count,4)||count<=0||count>int32_t(MaxUnits)
+       ||!s.read(m+game::GameActorManager::Units,&array,8)||!array)fail("actor manager/unit list unreadable");
     if(!resource)fail("no selected resource");
     std::array<uint8_t,16> uuid{};
-    if(!s.read(resource+ResourceUuid,uuid.data(),16)||uuid==std::array<uint8_t,16>{})fail("resource UUID unreadable or empty");
+    if(!s.read(resource+game::BtUnitResource::Original,uuid.data(),16)||uuid==std::array<uint8_t,16>{})fail("resource UUID unreadable or empty");
     for(int32_t i=0;i<count;++i){
         uint64_t u=0,r=0;std::array<uint8_t,16> id{};
         if(!s.read(array+8*uint64_t(i),&u,8))fail("unit list unreadable");
         if(!u)continue;
-        if(!s.read(u+UnitResource,&r,8)||!r||!s.read(r+ResourceUuid,id.data(),16))fail("unit resource identity unreadable");
+        if(!s.read(u+game::GameActorUnit::Resource,&r,8)||!r||!s.read(r+game::BtUnitResource::Original,id.data(),16))fail("unit resource identity unreadable");
         if(id!=uuid)continue;
 #ifndef MUTANT_WARRIOR_AMBIGUOUS
         if(p.unit.address||r!=resource)fail("ambiguous resource UUID/unit");
@@ -2015,7 +2015,7 @@ WarriorPool warriorPool(const discovery::Sampler& s,uint64_t base,uint64_t resou
     if(!p.unit.address)fail("selected resource has no loaded unit");
     uint64_t vt=0;uint8_t type=0xff;
 #ifndef MUTANT_WARRIOR_CLASS
-    if(!s.read(p.unit.address,&vt,8)||vt!=base+MuleUnitVtable||reflectedType(s,base,resource)!=MuleResourceType)fail("not an exact MULE unit/resource class");
+    if(!s.read(p.unit.address,&vt,8)||vt!=base+game::DSMuleGameActorUnit::Vtable||reflectedType(s,base,resource)!=MuleResourceType)fail("not an exact MULE unit/resource class");
 #else
     (void)vt;
 #endif
@@ -2026,15 +2026,15 @@ WarriorPool warriorPool(const discovery::Sampler& s,uint64_t base,uint64_t resou
 #endif
     uint64_t unitConfig=0;
 #ifndef MUTANT_WARRIOR_CONFIG
-    if(!s.read(resource+0x60,&p.config,8)||!p.config||!reflectedType(s,base,p.config)
-       ||!s.read(resource+0x68,&unitConfig,8)||!unitConfig||!reflectedType(s,base,unitConfig)
-       ||!s.read(resource+0x80,&p.variation,8)||(p.variation&&!reflectedType(s,base,p.variation)))fail("config/unit config/variation unreadable");
+    if(!s.read(resource+MuleConfig,&p.config,8)||!p.config||!reflectedType(s,base,p.config)
+       ||!s.read(resource+MuleUnitConfig,&unitConfig,8)||!unitConfig||!reflectedType(s,base,unitConfig)
+       ||!s.read(resource+MuleVariation,&p.variation,8)||(p.variation&&!reflectedType(s,base,p.variation)))fail("config/unit config/variation unreadable");
 #else
-    (void)unitConfig;p.config=get<uint64_t>(s,resource+0x60);p.variation=get<uint64_t>(s,resource+0x80);
+    (void)unitConfig;p.config=get<uint64_t>(s,resource+MuleConfig);p.variation=get<uint64_t>(s,resource+MuleVariation);
 #endif
 #ifndef MUTANT_WARRIOR_BODY
     const uint64_t body=bodyData(s,resource);uint64_t entity=0;
-    if(!body||rvaOf(s,base,body)!=BodyDataVtable||!s.read(body+0x38,&entity,8)||!entity||!reflectedType(s,base,entity))fail("body stream or entity resource is not loaded/readable");
+    if(!body||rvaOf(s,base,body)!=BodyDataVtable||!s.read(body+BodyStream,&entity,8)||!entity||!reflectedType(s,base,entity))fail("body stream or entity resource is not loaded/readable");
 #endif
 #ifndef MUTANT_WARRIOR_LOWLOD
     // 0x2aa42e0 (the actor's necrosis effect) reads *(resource+0x70)+0x28 with no test; an unload clears the slot.
@@ -2042,18 +2042,18 @@ WarriorPool warriorPool(const discovery::Sampler& s,uint64_t base,uint64_t resou
     if(!s.read(resource+MuleLowLod,&lowLod,8)||!lowLod||!rvaOf(s,base,lowLod)||rvaOf(s,base,lowLod)>=0x10000000)fail("low-LOD data (resource+0x70) is null or unreadable");
 #endif
     uint64_t actors=0;
-    if(!s.read(p.unit.address+UnitFirst,&p.unit.first,4)||!s.read(p.unit.address+UnitPool,&p.unit.pool,4)
+    if(!s.read(p.unit.address+game::GameActorUnit::FirstId,&p.unit.first,4)||!s.read(p.unit.address+game::GameActorUnit::ActorCount,&p.unit.pool,4)
        ||!p.unit.pool||p.unit.pool>MaxPool||p.unit.first>=MaxPool||p.unit.pool>MaxPool-p.unit.first
-       ||!s.read(p.unit.address+UnitActors,&actors,8)||!actors
+       ||!s.read(p.unit.address+game::GameActorUnit::Actors,&actors,8)||!actors
        ||!s.read(p.unit.address+UnitReinforced,&p.unit.reinforced,4)||p.unit.reinforced<0
        ||!s.read(resource+ResourceReinforceMax,&p.unit.reinforceMax,4))fail("pool/capacity unreadable or invalid");
-    for(uint32_t i=0;i<p.unit.pool;++i){uint64_t actor=0,avt=0;uint32_t id=NoActor;uint8_t live=0;
+    for(uint32_t i=0;i<p.unit.pool;++i){uint64_t actor=0,avt=0;uint32_t id=game::GameActor::NoActor;uint8_t live=0;
         if(!s.read(actors+8*i,&actor,8)||!actor||!s.read(actor,&avt,8)
 #ifndef MUTANT_WARRIOR_POOL
-           ||avt!=base+WarriorActorVtable
+           ||avt!=base+game::DSMuleGameActor::Vtable
 #endif
-           ||!s.read(actor+8,&id,4)||(id&NoActor)!=((1u<<13)|(p.unit.first+i))
-           ||!s.read(actor+ActorLive,&live,1)||live>1)fail("pool actor/class/id/live unreadable or inconsistent");
+           ||!s.read(actor+8,&id,4)||(id&game::GameActor::NoActor)!=((1u<<13)|(p.unit.first+i))
+           ||!s.read(actor+game::GameActor::Live,&live,1)||live>1)fail("pool actor/class/id/live unreadable or inconsistent");
         p.actors.push_back(actor);p.ids.push_back(id);p.live.push_back(live);p.unit.live+=live;
     }
     return p;
@@ -2116,7 +2116,7 @@ void releaseOwned(const discovery::Sampler& s,uint64_t base,const MuleApi& api,c
 #endif
     if(!api.release||!api.erase||!api.poke||!api.findActor)throw std::runtime_error("cleanup callbacks unavailable");
 #ifndef MUTANT_WARRIOR_RELEASE
-    if(!api.release(o.id)||api.findActor(o.id)||get<uint8_t>(s,o.actor+ActorLive,1))throw std::runtime_error("native release not confirmed; bookkeeping retained");
+    if(!api.release(o.id)||api.findActor(o.id)||get<uint8_t>(s,o.actor+game::GameActor::Live,1))throw std::runtime_error("native release not confirmed; bookkeeping retained");
 #else
     api.release(o.id);
 #endif
@@ -2180,7 +2180,7 @@ bool holdUnrealized(const discovery::Sampler& s,uint64_t actor,const std::functi
 // What the MULE actor's setup must have left in a new actor; empty when all of it is there.
 std::string badActor(const discovery::Sampler& s,const WarriorPool& pool,uint64_t actor){
     uint64_t unit=0,stream=0,config=0,unitConfig=0,wantUnitConfig=0,pending=0;
-    if(!s.read(actor+ActorUnit,&unit,8)||!s.read(actor+ActorStream,&stream,8)||!s.read(actor+ActorConfig,&config,8)
+    if(!s.read(actor+game::GameActor::Unit,&unit,8)||!s.read(actor+ActorStream,&stream,8)||!s.read(actor+ActorConfig,&config,8)
        ||!s.read(actor+ActorUnitConfig,&unitConfig,8)||!s.read(actor+ActorPending,&pending,8)
        ||!s.read(pool.unit.resource+MuleUnitConfig,&wantUnitConfig,8))return "actor fields unreadable";
     if(unit!=pool.unit.address)return "actor+0x10 is not the selected unit";
@@ -2393,7 +2393,7 @@ void warriorAt(const discovery::Sampler& s,uint64_t base,const Command& c,const 
         if(!resource&&state.kept)resource=state.kept->resource;
 #endif
         if(!resource){for(const auto& u:readUnits(s,base)){
-            if(u.vtable!=MuleUnitVtable||reflectedType(s,base,u.resource)!=MuleResourceType||get<uint8_t>(s,u.resource+0x58,0xff)!=4)continue;
+            if(u.vtable!=game::DSMuleGameActorUnit::Vtable||reflectedType(s,base,u.resource)!=MuleResourceType||get<uint8_t>(s,u.resource+0x58,0xff)!=4)continue;
             if(resource)throw std::runtime_error("multiple battle warrior resources; select a humaninv resource address");
             resource=u.resource;}}
 #ifndef MUTANT_WARRIOR_AT_KEPT
@@ -2401,7 +2401,7 @@ void warriorAt(const discovery::Sampler& s,uint64_t base,const Command& c,const 
         if(state.kept&&resource==state.kept->resource)if(auto why=warriorIntact(s,base,*state.kept);!why.empty())throw std::runtime_error("the kept warrior resource cannot be used: "+why);
 #endif
         const auto pool=warriorPool(s,base,resource);
-        log("SPAWN warriorat resource "+hex(resource)+" UUID "+fullUuid(s,resource+ResourceUuid)+" unit "+hex(pool.unit.address)+" pool "+std::to_string(pool.unit.pool)+" live "+std::to_string(pool.unit.live)+" free "+std::to_string(warriorFree(pool))+" config "+hex(pool.config)+" variation "+hex(pool.variation)+" body loaded\n");
+        log("SPAWN warriorat resource "+hex(resource)+" UUID "+fullUuid(s,resource+game::BtUnitResource::Original)+" unit "+hex(pool.unit.address)+" pool "+std::to_string(pool.unit.pool)+" live "+std::to_string(pool.unit.live)+" free "+std::to_string(warriorFree(pool))+" config "+hex(pool.config)+" variation "+hex(pool.variation)+" body loaded\n");
 #ifndef MUTANT_WARRIOR_ROOM
         if(c.count>warriorFree(pool))throw std::runtime_error("selected warrior unit lacks requested capacity");
 #endif
@@ -2465,7 +2465,7 @@ void warriorAt(const discovery::Sampler& s,uint64_t base,const Command& c,const 
         for(size_t i=0;i<fresh.size();++i){const auto id=fresh[i].id;const auto actor=fresh[i].actor;
             try{
 #ifndef MUTANT_WARRIOR_LOOKUP
-                if(api.findActor(id)!=actor||get<uint8_t>(s,actor+ActorLive)!=1||listed(s,base,id)<0){refuse("new ID lookup/live/reinforcement list mismatch; not moved, retained for cleanup: "+hex(id));continue;}
+                if(api.findActor(id)!=actor||get<uint8_t>(s,actor+game::GameActor::Live)!=1||listed(s,base,id)<0){refuse("new ID lookup/live/reinforcement list mismatch; not moved, retained for cleanup: "+hex(id));continue;}
 #endif
                 // Never leave an actor the game's own update would fault on: released at once, and when the release
                 // fails held without a LOD, so the unit's update makes no body for it.
@@ -2490,7 +2490,7 @@ void warriorAt(const discovery::Sampler& s,uint64_t base,const Command& c,const 
 #ifdef MUTANT_WARRIOR_LEDGER
                 state.owned.push_back(fresh[i]);
 #endif
-                log("SPAWN warriorat id "+hex(id)+" kind "+std::to_string((id>>13)&0xff)+" actor "+hex(actor)+" moved "+std::to_string(moved)+" LOD "+field<uint32_t>(s,actor+ActorLod)+" weak body "+pointerField(s,actor+ActorBody)+" config "+pointerField(s,actor+ActorConfig)+" unit config "+pointerField(s,actor+ActorUnitConfig)+" weapon ids "+idsText(byteArray(s,actor+ActorWeaponIds).value_or(std::vector<uint8_t>{}))+(needs.chosen?" (set to a world weapon)":needs.forced?" (set to the given weapon)":needs.set?" (set to the kept ids)":"")+"; the unit's own update realizes it within 680 m (236 m while a catcher fight runs): warriorbody after a few seconds\n");
+                log("SPAWN warriorat id "+hex(id)+" kind "+std::to_string((id>>13)&0xff)+" actor "+hex(actor)+" moved "+std::to_string(moved)+" LOD "+field<uint32_t>(s,actor+game::GameActor::Lod)+" weak body "+pointerField(s,actor+game::GameActor::EntityWeak)+" config "+pointerField(s,actor+ActorConfig)+" unit config "+pointerField(s,actor+ActorUnitConfig)+" weapon ids "+idsText(byteArray(s,actor+ActorWeaponIds).value_or(std::vector<uint8_t>{}))+(needs.chosen?" (set to a world weapon)":needs.forced?" (set to the given weapon)":needs.set?" (set to the kept ids)":"")+"; the unit's own update realizes it within 680 m (236 m while a catcher fight runs): warriorbody after a few seconds\n");
             }catch(const std::exception& e){refuse("id "+hex(id)+" not moved ("+e.what()+"); retained for cleanup");}
         }
         log("SPAWN warriorat requested "+std::to_string(c.count)+" returned "+std::to_string(ids.size())+"; owned key coop-warrior count "+std::to_string(state.owned.size())+"\n");
@@ -2521,22 +2521,22 @@ namespace {
 struct WarriorUnits { uint64_t unit=0;uint32_t sameUuid=0,pool=0,live=0; };
 bool warriorUnits(const discovery::Sampler& s,uint64_t base,uint64_t resource,const std::array<uint8_t,16>& uuid,WarriorUnits& out){
     uint64_t m=0,array=0;int32_t count=0;out={};
-    if(!s.read(base+ActorManagerSlot,&m,8)||!m||!s.read(m+Units,&count,4)||count<0||count>int32_t(MaxUnits)
-       ||!s.read(m+UnitArray,&array,8)||(count&&!array))return false;
+    if(!s.read(base+game::GameActorManager::Slot,&m,8)||!m||!s.read(m+game::GameActorManager::UnitCount,&count,4)||count<0||count>int32_t(MaxUnits)
+       ||!s.read(m+game::GameActorManager::Units,&array,8)||(count&&!array))return false;
     for(int32_t i=0;i<count;++i){
         uint64_t u=0,r=0;std::array<uint8_t,16> id{};
         if(!s.read(array+8*uint64_t(i),&u,8))return false;
         if(!u)continue;
-        if(!s.read(u+UnitResource,&r,8))return false;
+        if(!s.read(u+game::GameActorUnit::Resource,&r,8))return false;
         if(!r)continue;
-        if(!s.read(r+ResourceUuid,id.data(),16))return false;
+        if(!s.read(r+game::BtUnitResource::Original,id.data(),16))return false;
         if(id==uuid)++out.sameUuid;
         if(r!=resource)continue;
         if(out.unit)return false;
         uint64_t actors=0;out.unit=u;
-        if(!s.read(u+UnitPool,&out.pool,4)||out.pool>MaxPool||!s.read(u+UnitActors,&actors,8)||(out.pool&&!actors))return false;
+        if(!s.read(u+game::GameActorUnit::ActorCount,&out.pool,4)||out.pool>MaxPool||!s.read(u+game::GameActorUnit::Actors,&actors,8)||(out.pool&&!actors))return false;
         for(uint32_t j=0;j<out.pool;++j){uint64_t a=0;uint8_t live=0;
-            if(!s.read(actors+8*uint64_t(j),&a,8)||!a||!s.read(a+ActorLive,&live,1))return false;
+            if(!s.read(actors+8*uint64_t(j),&a,8)||!a||!s.read(a+game::GameActor::Live,&live,1))return false;
             if(live)++out.live;}
     }
     return true;
@@ -2586,7 +2586,7 @@ std::string slotText(const discovery::Sampler& s,uint64_t base,const KeptWarrior
 std::string warriorSame(const discovery::Sampler& s,uint64_t base,const KeptWarrior& k){
     if(!k.resource)return "nothing kept";
     if(rvaOf(s,base,k.resource)!=k.resourceVtable||reflectedType(s,base,k.resource)!=MuleResourceType)return "the unit resource's vtable changed (freed or reused)";
-    if(uuidAt(s,k.resource+ResourceUuid)!=k.uuid)return "the unit resource's UUID changed";
+    if(uuidAt(s,k.resource+game::BtUnitResource::Original)!=k.uuid)return "the unit resource's UUID changed";
     if(get<uint8_t>(s,k.resource+0x58,0xff)!=4)return "the unit resource is no longer Warriors_Battle";
     if(!refs(s,k.resource))return "the unit resource's reference count is 0";
     for(const auto& h:k.held)if(rvaOf(s,base,h.object)!=h.vtable||!refs(s,h.object))return h.what+" changed or lost its references";
@@ -2886,7 +2886,7 @@ void warriorKeep(const discovery::Sampler& s,uint64_t base,const Command& c,Warr
     try{
         uint64_t resource=c.address;
         if(!resource){for(const auto& u:readUnits(s,base)){
-            if(u.vtable!=MuleUnitVtable||reflectedType(s,base,u.resource)!=MuleResourceType||get<uint8_t>(s,u.resource+0x58,0xff)!=4)continue;
+            if(u.vtable!=game::DSMuleGameActorUnit::Vtable||reflectedType(s,base,u.resource)!=MuleResourceType||get<uint8_t>(s,u.resource+0x58,0xff)!=4)continue;
             if(resource)throw std::runtime_error("multiple battle warrior resources; give a humaninv resource address");
             resource=u.resource;}}
         // The same strict read warriorat makes: exact classes, type 4, config, unit config, variation, loaded body
@@ -2958,7 +2958,7 @@ void warriorKeep(const discovery::Sampler& s,uint64_t base,const Command& c,Warr
             const auto bad=weaponsMissing(s,base,{uint8_t(c.weapon)});
             log("SPAWN warriorkeep: fallback weapon "+weaponText(uint16_t(c.weapon&0xff))+" recorded (used by warriorat when the unit's own weapon has no complete parameter); here: "+(bad.empty()?std::string("complete"):bad)+"\n");}
         state.kept=k;
-        log("SPAWN warriorkeep ready: resource "+hex(resource)+" UUID "+fullUuid(s,resource+ResourceUuid)+", "+std::to_string(k.held.size())+" objects held, "+std::to_string(k.slots.size())+" references recorded; the replay may end (warriorrelease first)\n");
+        log("SPAWN warriorkeep ready: resource "+hex(resource)+" UUID "+fullUuid(s,resource+game::BtUnitResource::Original)+", "+std::to_string(k.held.size())+" objects held, "+std::to_string(k.slots.size())+" references recorded; the replay may end (warriorrelease first)\n");
     }catch(const std::exception& e){refuse(e.what());}
 }
 void warriorKeptRead(const discovery::Sampler& s,uint64_t base,const WarriorState& state,const Log& log){
@@ -3029,7 +3029,7 @@ void warriorRestore(const discovery::Sampler& s,uint64_t base,WarriorState& stat
     if(!get<uint64_t>(s,k.resource+BodyStream))return refuse("the body stream's handle (resource+0x38) is null or unreadable: the unit's start reads it untested");
 #endif
     uint64_t manager=0;WarriorUnits u;
-    if(!s.read(base+ActorManagerSlot,&manager,8)||!manager||!warriorUnits(s,base,k.resource,k.uuid,u))return refuse("the current world's actor manager or unit list is unreadable");
+    if(!s.read(base+game::GameActorManager::Slot,&manager,8)||!manager||!warriorUnits(s,base,k.resource,k.uuid,u))return refuse("the current world's actor manager or unit list is unreadable");
 #ifndef MUTANT_WARRIOR_RESTORE_UUID
     // The request finds its unit by UUID: a second unit with it (the replay loaded again) would be ambiguous.
     if(!u.unit&&u.sameUuid)return refuse("another loaded unit resource carries the kept UUID (the replay runs?); warriordrop, then keep that one");
@@ -3090,7 +3090,7 @@ void warriorRestore(const discovery::Sampler& s,uint64_t base,WarriorState& stat
     api.list(k.resource);
     k.listed=true;k.manager=manager;
     WarriorUnits after;
-    if(!warriorUnits(s,base,k.resource,k.uuid,after)||!after.unit||rvaOf(s,base,after.unit)!=MuleUnitVtable){
+    if(!warriorUnits(s,base,k.resource,k.uuid,after)||!after.unit||rvaOf(s,base,after.unit)!=game::DSMuleGameActorUnit::Vtable){
         if(warriorUnits(s,base,k.resource,k.uuid,after)&&!after.unit)k.listed=false;
         return refuse("the handler made no MULE unit for the kept resource (MaxInstanceCount over the id range, or the list is unreadable)");}
     stream=bodyStream(s,k.resource);
@@ -3110,7 +3110,7 @@ void warriorDrop(const discovery::Sampler& s,uint64_t base,WarriorState& state,c
 #endif
     if(k.listed){
         uint64_t manager=0;WarriorUnits u;const auto why=warriorSame(s,base,k);
-        if(!s.read(base+ActorManagerSlot,&manager,8)||!warriorUnits(s,base,k.resource,k.uuid,u))return refuse("the actor manager or unit list is unreadable: the restored unit stays, nothing given back");
+        if(!s.read(base+game::GameActorManager::Slot,&manager,8)||!warriorUnits(s,base,k.resource,k.uuid,u))return refuse("the actor manager or unit list is unreadable: the restored unit stays, nothing given back");
         if(manager!=k.manager||!u.unit){log("SPAWN warriordrop: the unit warriorrestore made is gone (another actor manager or unit list): nothing to unlist\n");k.listed=false;}
         else{
             // The unit reads the resource every frame: it goes before the references, and only as the kept object.
@@ -3146,19 +3146,19 @@ void warriorDrop(const discovery::Sampler& s,uint64_t base,WarriorState& state,c
 void warriorBody(const discovery::Sampler& s,uint64_t base,const MuleApi& api,const WarriorApi& wapi,WarriorState& state,const Log& log){
     if(state.owned.empty()){log("WARRIORBODY: no owned warriors\n");return;}
     auto line=[&](uint64_t actor){
-        const uint64_t weak=get<uint64_t>(s,actor+ActorBody);
-        return "LOD "+field<uint32_t>(s,actor+ActorLod)+" weak body "+hex(weak)+" body class "+hex(rvaOf(s,base,weak>=0x20?weak-0x20:0))+" flags "+hex(get<uint32_t>(s,actor+ActorFlags))+" state "+field<uint32_t>(s,actor+0xea0);};
+        const uint64_t weak=get<uint64_t>(s,actor+game::GameActor::EntityWeak);
+        return "LOD "+field<uint32_t>(s,actor+game::GameActor::Lod)+" weak body "+hex(weak)+" body class "+hex(rvaOf(s,base,weak>=game::WeakPtrRTTITarget::Bias?weak-game::WeakPtrRTTITarget::Bias:0))+" flags "+hex(get<uint32_t>(s,actor+ActorFlags))+" state "+field<uint32_t>(s,actor+0xea0);};
     for(const auto& o:state.owned){
         try{
             const auto pool=warriorPool(s,base,o.resource);const auto member=std::find(pool.ids.begin(),pool.ids.end(),o.id);
 #ifndef MUTANT_WARRIOR_BODY_OWNED
             if(pool.unit.address!=o.unit||member==pool.ids.end()||pool.actors[size_t(member-pool.ids.begin())]!=o.actor||!api.findActor||api.findActor(o.id)!=o.actor
-               ||get<uint8_t>(s,o.actor+ActorLive)!=1)throw std::runtime_error("owned actor identity changed or not live");
+               ||get<uint8_t>(s,o.actor+game::GameActor::Live)!=1)throw std::runtime_error("owned actor identity changed or not live");
 #else
             (void)member;
 #endif
             const int stream=bodyStream(s,o.resource);uint32_t lod=0xff,flags=0;uint64_t weak=0;uint8_t noLod=1;
-            if(!s.read(o.actor+ActorLod,&lod,4)||!s.read(o.actor+ActorBody,&weak,8)||!s.read(o.actor+ActorFlags,&flags,4)||!s.read(o.actor+ActorNoLod,&noLod,1))throw std::runtime_error("actor LOD/body unreadable");
+            if(!s.read(o.actor+game::GameActor::Lod,&lod,4)||!s.read(o.actor+game::GameActor::EntityWeak,&weak,8)||!s.read(o.actor+ActorFlags,&flags,4)||!s.read(o.actor+ActorNoLod,&noLod,1))throw std::runtime_error("actor LOD/body unreadable");
             log("WARRIORBODY id "+hex(o.id)+" actor "+hex(o.actor)+" before: "+line(o.actor)+" stream "+(stream==2?"loaded":stream==1?"linked, not loaded":"no link")+"\n");
             // What the body's realization reads untested: printed, and an actor that lacks it is never promoted and
             // is held without a LOD so that the unit's update makes no body for it either.
@@ -3184,8 +3184,8 @@ void warriorBody(const discovery::Sampler& s,uint64_t base,const MuleApi& api,co
 #endif
             if(!wapi.promote)throw std::runtime_error("the promotion native is missing");
             wapi.promote(o.actor);
-            const uint64_t now=get<uint64_t>(s,o.actor+ActorBody);
-            log("WARRIORBODY id "+hex(o.id)+" after 0x22f6e90: "+line(o.actor)+(now&&get<uint32_t>(s,o.actor+ActorLod)==2?"; promoted":"; NOT realized (the body creation returned nothing: entity pool or resource)")+"\n");
+            const uint64_t now=get<uint64_t>(s,o.actor+game::GameActor::EntityWeak);
+            log("WARRIORBODY id "+hex(o.id)+" after 0x22f6e90: "+line(o.actor)+(now&&get<uint32_t>(s,o.actor+game::GameActor::Lod)==2?"; promoted":"; NOT realized (the body creation returned nothing: entity pool or resource)")+"\n");
         }catch(const std::exception& e){log("WARRIORBODY refused id "+hex(o.id)+": "+e.what()+"\n");}
     }
 }
@@ -3219,7 +3219,7 @@ void higgsRequire(bool yes,const std::string& why){if(!yes)throw std::runtime_er
 // A released Higgs whose private unit still holds the body he gave back (pending on unit+0x68): the unit is unlisted
 // only once that body is given back and destroyed (bodypool.h), so he stays owned until then (higgsUnitSweep).
 struct HiggsUnitWaiting:std::runtime_error {using std::runtime_error::runtime_error;};
-struct HiggsSlot { uint64_t actor=0;uint32_t id=NoActor;uint8_t live=0; };
+struct HiggsSlot { uint64_t actor=0;uint32_t id=game::GameActor::NoActor;uint8_t live=0; };
 struct HiggsPool { WarriorUnits units;std::vector<HiggsSlot> slots;
     const HiggsSlot* free()const{for(const auto& x:slots)if(!x.live)return &x;return nullptr;}
     const HiggsSlot* alive()const{for(const auto& x:slots)if(x.live)return &x;return nullptr;}
@@ -3232,17 +3232,17 @@ HiggsPool higgsPool(const discovery::Sampler& s,uint64_t b,const KeptWarrior& k)
     higgsRequire(warriorUnits(s,b,k.resource,k.uuid,p.units)&&p.units.unit&&p.units.sameUuid==1,"missing/ambiguous Higgs unit or UUID");
     unit=p.units.unit;
 #ifndef MUTANT_HIGGS_POOL
-    higgsRequire(rvaOf(s,b,unit)==HiggsUnitVtable&&p.units.pool>=1&&p.units.pool<=MaxHiggsPool&&s.read(unit+UnitResource,&r,8)&&r==k.resource
-        &&s.read(unit+UnitFirst,&first,4)&&first+p.units.pool<=8192&&s.read(unit+UnitActors,&actors,8)&&actors,"Higgs unit/pool contract differs");
+    higgsRequire(rvaOf(s,b,unit)==HiggsUnitVtable&&p.units.pool>=1&&p.units.pool<=MaxHiggsPool&&s.read(unit+game::GameActorUnit::Resource,&r,8)&&r==k.resource
+        &&s.read(unit+game::GameActorUnit::FirstId,&first,4)&&first+p.units.pool<=8192&&s.read(unit+game::GameActorUnit::Actors,&actors,8)&&actors,"Higgs unit/pool contract differs");
     for(uint32_t i=0;i<p.units.pool;++i){HiggsSlot x;
         higgsRequire(s.read(actors+8*uint64_t(i),&x.actor,8)&&rvaOf(s,b,x.actor)==HiggsActorVtable
-            &&s.read(x.actor+8,&x.id,4)&&(x.id&NoActor)==((20u<<13)|(first+i))
-            &&s.read(x.actor+ActorLive,&x.live,1)&&x.live<=1&&get<uint64_t>(s,x.actor+ActorUnit)==unit,
+            &&s.read(x.actor+8,&x.id,4)&&(x.id&game::GameActor::NoActor)==((20u<<13)|(first+i))
+            &&s.read(x.actor+game::GameActor::Live,&x.live,1)&&x.live<=1&&get<uint64_t>(s,x.actor+game::GameActor::Unit)==unit,
             "Higgs pool actor "+std::to_string(i)+" class/id/live contract differs");
         p.slots.push_back(x);}
 #else
-    (void)r;(void)first;actors=get<uint64_t>(s,unit+UnitActors);
-    for(uint32_t i=0;i<p.units.pool&&i<MaxHiggsPool;++i){HiggsSlot x;x.actor=get<uint64_t>(s,actors+8*uint64_t(i));x.id=get<uint32_t>(s,x.actor+8);x.live=get<uint8_t>(s,x.actor+ActorLive);p.slots.push_back(x);}
+    (void)r;(void)first;actors=get<uint64_t>(s,unit+game::GameActorUnit::Actors);
+    for(uint32_t i=0;i<p.units.pool&&i<MaxHiggsPool;++i){HiggsSlot x;x.actor=get<uint64_t>(s,actors+8*uint64_t(i));x.id=get<uint32_t>(s,x.actor+8);x.live=get<uint8_t>(s,x.actor+game::GameActor::Live);p.slots.push_back(x);}
 #endif
     return p;
 }
@@ -3250,7 +3250,7 @@ void higgsSame(const discovery::Sampler& s,uint64_t b,const KeptHiggs& h,bool sl
     const auto& k=h.refs;
 #ifndef MUTANT_HIGGS_SAME
     higgsRequire(reflectedType(s,b,k.resource)==HiggsResourceType&&rvaOf(s,b,k.resource)==k.resourceVtable
-        &&uuidAt(s,k.resource+ResourceUuid)==k.uuid&&refs(s,k.resource),"held Higgs resource identity changed");
+        &&uuidAt(s,k.resource+game::BtUnitResource::Original)==k.uuid&&refs(s,k.resource),"held Higgs resource identity changed");
     for(const auto& hold:k.held)higgsRequire(rvaOf(s,b,hold.object)==hold.vtable&&refs(s,hold.object),hold.what+" changed or lost references");
     higgsRequire(reflectedType(s,b,h.config)==HiggsConfigType,"held config class changed");
 #endif
@@ -3332,7 +3332,7 @@ void higgsLocatorGone(const discovery::Sampler& s,uint64_t b,WarriorOwned& o,con
     if(!o.locator)return;
     const uint64_t loc=o.locator;
     if(reflectedType(s,b,loc)!=0x4cac610||uuidAt(s,loc+8)!=o.locatorKey||uuidAt(s,loc+LocatorOriginal)!=o.locatorKey||!refs(s,loc)){o.locator=0;return;}
-    const uint32_t none=NoActor;const uint8_t zero=0;api.resources.poke(loc+LocatorActorId,&none,4);api.resources.poke(loc+LocatorLive,&zero,1);
+    const uint32_t none=game::GameActor::NoActor;const uint8_t zero=0;api.resources.poke(loc+LocatorActorId,&none,4);api.resources.poke(loc+LocatorLive,&zero,1);
     if(api.destroyLocator)api.destroyLocator(loc);
     o.locator=0;
 }
@@ -3342,7 +3342,7 @@ void higgsLocatorGone(const discovery::Sampler& s,uint64_t b,WarriorOwned& o,con
 void higgsPrivateUnitGone(const discovery::Sampler& s,uint64_t b,WarriorOwned& o,const HiggsApi& api){
     if(!o.privateUnit||!o.resource)return;
     higgsRequire(reflectedType(s,b,o.resource)==HiggsResourceType&&uuidAt(s,o.resource+8)==o.uuid
-        &&uuidAt(s,o.resource+ResourceUuid)==o.uuid&&refs(s,o.resource),"private Higgs unit resource identity changed");
+        &&uuidAt(s,o.resource+game::BtUnitResource::Original)==o.uuid&&refs(s,o.resource),"private Higgs unit resource identity changed");
     WarriorUnits u;higgsRequire(warriorUnits(s,b,o.resource,o.uuid,u),"unreadable unit list");
     if(u.unit){
         higgsRequire(u.unit==o.unit&&u.live==0&&api.resources.unlist,"private Higgs unit still has a live actor or changed");
@@ -3375,8 +3375,8 @@ void higgsReleaseOne(const discovery::Sampler& s,uint64_t b,WarriorOwned& o,cons
     // Already gone: the game released him (no lookup, not live) or his slot holds another Higgs now (the same id, another
     // locator: live mx4, a gone group's member read the next group's Higgs). Nothing of ours is left to release: the
     // locator made for him is given back (no actor holds it), his private unit unlisted if empty, and he is forgotten.
-    {const bool reused=o.locator&&get<uint64_t>(s,o.actor+0x18)!=o.locator;
-     const bool gone=!api.find(o.id)&&get<uint8_t>(s,o.actor+ActorLive,1)==0;
+    {const bool reused=o.locator&&get<uint64_t>(s,o.actor+game::GameActor::Locator)!=o.locator;
+     const bool gone=!api.find(o.id)&&get<uint8_t>(s,o.actor+game::GameActor::Live,1)==0;
      if(reused||gone){
          higgsLocatorGone(s,b,o,api);
          if(o.privateUnit&&gone&&!reused)higgsPrivateUnitGone(s,b,o,api);
@@ -3392,7 +3392,7 @@ void higgsReleaseOne(const discovery::Sampler& s,uint64_t b,WarriorOwned& o,cons
 #endif
     const bool released=api.release(o.id);
 #ifndef MUTANT_HIGGS_RELEASE
-    higgsRequire(released&&!api.find(o.id)&&get<uint8_t>(s,o.actor+ActorLive,1)==0&&!get<uint64_t>(s,o.actor+ActorBody),"native release not verified; ownership retained");
+    higgsRequire(released&&!api.find(o.id)&&get<uint8_t>(s,o.actor+game::GameActor::Live,1)==0&&!get<uint64_t>(s,o.actor+game::GameActor::EntityWeak),"native release not verified; ownership retained");
 #else
     (void)released;
 #endif
@@ -3409,14 +3409,14 @@ void higgsReleaseOwned(const discovery::Sampler& s,uint64_t b,HiggsState& state,
     higgsRequire(failed.empty(),failed);
 }
 size_t higgsUnitsWaiting(const discovery::Sampler& s,const HiggsState& state,const HiggsApi& api){
-    size_t n=0;for(const auto& o:state.owned)if(o.privateUnit&&api.find&&!api.find(o.id)&&get<uint8_t>(s,o.actor+ActorLive,1)==0)++n;return n;
+    size_t n=0;for(const auto& o:state.owned)if(o.privateUnit&&api.find&&!api.find(o.id)&&get<uint8_t>(s,o.actor+game::GameActor::Live,1)==0)++n;return n;
 }
 }
 std::string higgsUnitSweep(const discovery::Sampler& s,uint64_t b,HiggsState& state,const HiggsApi& api){
     std::string out;if(!api.find)return out;
     for(size_t i=state.owned.size();i-->0;){
         auto& o=state.owned[i];
-        if(!o.privateUnit||api.find(o.id)||get<uint8_t>(s,o.actor+ActorLive,1)!=0)continue;   // only a Higgs already gone
+        if(!o.privateUnit||api.find(o.id)||get<uint8_t>(s,o.actor+game::GameActor::Live,1)!=0)continue;   // only a Higgs already gone
         const uint32_t id=o.id;const uint64_t unit=o.unit;
         try{higgsReleaseOne(s,b,o,api);state.owned.erase(state.owned.begin()+std::ptrdiff_t(i));
             out+="SPAWN Higgs "+hex(id)+": his body given back, his private unit "+hex(unit)+" unlisted and its resource released\n";}
@@ -3427,8 +3427,8 @@ std::string higgsUnitSweep(const discovery::Sampler& s,uint64_t b,HiggsState& st
 void higgsInventory(const discovery::Sampler& s,uint64_t b,const MuleApi& api,const MissionApi& missions,const Log& log){
     humanInventory(s,b,api,missions,log);
     for(const auto& u:readUnits(s,b))if(u.vtable==HiggsUnitVtable){
-        const auto actors=get<uint64_t>(s,u.address+UnitActors);
-        for(uint32_t i=0;i<u.pool;++i){const auto actor=get<uint64_t>(s,actors+8*i),config=get<uint64_t>(s,actor+0x180),locator=get<uint64_t>(s,actor+0x18);
+        const auto actors=get<uint64_t>(s,u.address+game::GameActorUnit::Actors);
+        for(uint32_t i=0;i<u.pool;++i){const auto actor=get<uint64_t>(s,actors+8*i),config=get<uint64_t>(s,actor+0x180),locator=get<uint64_t>(s,actor+game::GameActor::Locator);
             log("HIGGSINV actor "+hex(actor)+" locator "+hex(locator)+" locatorConfig "+pointerField(s,locator+0xb0)+" config "+hex(config)+" type "+hex(reflectedType(s,b,config))
                 +" P1/P2/P3 "+field<float>(s,config+0x40)+","+field<float>(s,config+0x44)+","+field<float>(s,config+0x48)+"\n");
             for(auto offset:{0x20u,0x30u,0x50u,0x78u,0x88u})log("HIGGSINV config array "+hex(offset)+" count "+field<int32_t>(s,config+offset)+" data "+pointerField(s,config+offset+8)+"\n");
@@ -3473,7 +3473,7 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
             k.resourceVtable=rvaOf(s,b,k.resource);const auto p=higgsPool(s,b,k);
             const auto* mission=p.alive();
             higgsRequire(mission&&api.find&&api.find(mission->id)==mission->actor,"keep needs the replay's live native Higgs actor");
-            h.config=get<uint64_t>(s,mission->actor+0x180);h.locator=get<uint64_t>(s,mission->actor+0x18);
+            h.config=get<uint64_t>(s,mission->actor+0x180);h.locator=get<uint64_t>(s,mission->actor+game::GameActor::Locator);
             higgsRequire(reflectedType(s,b,h.config)==HiggsConfigType&&rvaOf(s,b,h.config)==HiggsConfigVtable,"no exact arena config");
             higgsRequire(s.read(h.config+0x40,h.lives.data(),12)&&s.read(mission->actor+0x16c,&h.stamina,4)&&h.stamina>0&&h.stamina<100000000,"phase life/stamina unreadable");
             for(auto life:h.lives)higgsRequire(std::isfinite(life)&&life>0&&life<1e8,"invalid phase life");
@@ -3510,7 +3510,7 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
             higgsRequire(!units.live,"a live Higgs still uses this resource");
 #endif
             if(k.listed&&units.unit){
-                higgsRequire(rapi.unlist&&get<uint64_t>(s,b+ActorManagerSlot)==k.manager,"restored unit manager changed");higgsSame(s,b,h,true);
+                higgsRequire(rapi.unlist&&get<uint64_t>(s,b+game::GameActorManager::Slot)==k.manager,"restored unit manager changed");higgsSame(s,b,h,true);
                 rapi.unlist(k.resource);WarriorUnits after;
 #ifndef MUTANT_HIGGS_UNLIST
                 higgsRequire(warriorUnits(s,b,k.resource,k.uuid,after)&&!after.unit,"unit removal not verified; holds retained");
@@ -3569,7 +3569,7 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
 #ifndef MUTANT_HIGGS_WEAPON_RESTORE
             if(const auto why=weaponsRestore(s,b,k,rapi,c.mode==1?WeaponEntity::Held:WeaponEntity::None,log,HiggsRestore);!why.empty())say("weapons: "+why+"; higgsat refuses while a weapon id has no complete parameter");
 #endif
-            if(!units.unit){k.listed=true;k.manager=get<uint64_t>(s,b+ActorManagerSlot);rapi.list(k.resource);}
+            if(!units.unit){k.listed=true;k.manager=get<uint64_t>(s,b+game::GameActorManager::Slot);rapi.list(k.resource);}
             const auto p=higgsPool(s,b,k);say("unit "+hex(p.units.unit)+" pool "+std::to_string(p.units.pool)+" live "+std::to_string(p.live())+" body stream "+streamText(bodyStream(s,k.resource))+"; higgskept until loaded");return;}
         higgsRequire(c.verb==Verb::HiggsAt&&c.hasAt&&finite(c.at),"finite X Y Z required");
         // Lifted above the point (HiggsLift): placed or teleported below the terrain he falls through it (live sc4/sh1).
@@ -3642,7 +3642,7 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
             ok=ok&&get<uint8_t>(s,clone+ResourceDefault)==0;
 #endif
 #ifndef MUTANT_HIGGS_CLONE_UUID
-            ok=ok&&cloneUuid!=std::array<uint8_t,16>{}&&uuidAt(s,clone+ResourceUuid)==cloneUuid&&cloneUuid!=k.uuid&&!uuidTaken;
+            ok=ok&&cloneUuid!=std::array<uint8_t,16>{}&&uuidAt(s,clone+game::BtUnitResource::Original)==cloneUuid&&cloneUuid!=k.uuid&&!uuidTaken;
 #endif
             if(!ok){dropClone(clone);higgsRequire(false,"private Higgs unit clone contract invalid (pool 1, IsDefaultUnit 0, unique UUIDs, own loaded body stream)");}
             rapi.list(clone);
@@ -3710,15 +3710,15 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
         state.owned.push_back(o);
         auto forget=[&]{state.owned.erase(std::remove_if(state.owned.begin(),state.owned.end(),[&](const WarriorOwned& x){return x.id==o.id&&x.actor==o.actor;}),state.owned.end());};
         try{
-            uint32_t id=NoActor;const bool inserted=api.insert(p.units.unit,at,o.locator,o.serial,id);
-            higgsRequire(inserted&&id==o.id&&api.find(id)==o.actor&&get<uint8_t>(s,o.actor+ActorLive)==1&&get<uint32_t>(s,o.actor+bodypool::ActorSerial)==o.serial,"insert/out-ID/serial/native lookup mismatch");
+            uint32_t id=game::GameActor::NoActor;const bool inserted=api.insert(p.units.unit,at,o.locator,o.serial,id);
+            higgsRequire(inserted&&id==o.id&&api.find(id)==o.actor&&get<uint8_t>(s,o.actor+game::GameActor::Live)==1&&get<uint32_t>(s,o.actor+bodypool::ActorSerial)==o.serial,"insert/out-ID/serial/native lookup mismatch");
 #ifndef MUTANT_HIGGS_WEAPON_AFTER
             // Checked again with the actor made, before the game's update can realize it: the catch releases it.
             higgsRequire(weapons().empty(),"the body's weapon component would fault (0x293a5c1): "+weapons());
 #endif
             const auto fallback=get<uint64_t>(s,o.actor+0x180);
 #ifndef MUTANT_HIGGS_POINTERS
-            higgsRequire(get<uint64_t>(s,o.actor+ActorUnit)==o.unit&&get<uint64_t>(s,o.actor+0x18)==o.locator
+            higgsRequire(get<uint64_t>(s,o.actor+game::GameActor::Unit)==o.unit&&get<uint64_t>(s,o.actor+game::GameActor::Locator)==o.locator
                 &&fallback&&reflectedType(s,b,fallback)==HiggsConfigType&&(!o.locator||fallback==h.config),"initializer left invalid unit/locator/config");
 #endif
             // Without a locator the initializer made a default config: the arena's replaces it. With one it took the
@@ -3758,7 +3758,7 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
         }catch(...){
             const auto original=std::current_exception();
             auto& entry=state.owned.back();
-            if(!get<uint8_t>(s,o.actor+ActorLive)){higgsLocatorGone(s,b,entry,api);
+            if(!get<uint8_t>(s,o.actor+game::GameActor::Live)){higgsLocatorGone(s,b,entry,api);
                 // Owned until his unit can go (higgsUnitSweep); the creation's own error is what is said.
                 try{higgsPrivateUnitGone(s,b,entry,api);}catch(const HiggsUnitWaiting&){say("his private unit goes once its body is given back");std::rethrow_exception(original);}
                 forget();throw;}
@@ -3777,7 +3777,7 @@ std::string higgsFallGuard(const discovery::Sampler& s,uint64_t b,HiggsState& st
     state.startZ.erase(std::remove_if(state.startZ.begin(),state.startZ.end(),[&](const auto& z){
         return std::none_of(state.owned.begin(),state.owned.end(),[&](const WarriorOwned& o){return o.id==z.first;});}),state.startZ.end());
     for(size_t i=state.owned.size();i-->0;){
-        auto& o=state.owned[i];Vec3 at{};if(!s.read(o.actor+ActorPosition,at.data(),24)||!std::isfinite(at[2]))continue;
+        auto& o=state.owned[i];Vec3 at{};if(!s.read(o.actor+game::GameActor::Place,at.data(),24)||!std::isfinite(at[2]))continue;
         auto z=std::find_if(state.startZ.begin(),state.startZ.end(),[&](const auto& p){return p.first==o.id;});
         if(z==state.startZ.end()){state.startZ.push_back({o.id,at[2]});continue;}
 #ifndef MUTANT_HIGGS_FALL
@@ -3795,11 +3795,11 @@ std::string higgsFallGuard(const discovery::Sampler& s,uint64_t b,HiggsState& st
 std::string higgsWatch(const discovery::Sampler& s,uint64_t b,const HiggsState& state){
     std::string out;
     if(state.owned.empty())return "SPAWN higgswatch: no owned Higgs\n";
-    for(const auto& o:state.owned){Vec3 at{};s.read(o.actor+ActorPosition,at.data(),24);
-        out+="SPAWN higgswatch: id "+hex(o.id)+" actor "+hex(o.actor)+" class "+hex(rvaOf(s,b,o.actor))+" id now "+hex(get<uint32_t>(s,o.actor+8))+" live "+std::to_string(get<uint8_t>(s,o.actor+ActorLive,0xff))
-            +" LOD "+std::to_string(get<uint32_t>(s,o.actor+ActorLod,0xffffffff))+" body "+hex(get<uint64_t>(s,o.actor+ActorBody))+" life "+field<float>(s,o.actor+0x158)
+    for(const auto& o:state.owned){Vec3 at{};s.read(o.actor+game::GameActor::Place,at.data(),24);
+        out+="SPAWN higgswatch: id "+hex(o.id)+" actor "+hex(o.actor)+" class "+hex(rvaOf(s,b,o.actor))+" id now "+hex(get<uint32_t>(s,o.actor+8))+" live "+std::to_string(get<uint8_t>(s,o.actor+game::GameActor::Live,0xff))
+            +" LOD "+std::to_string(get<uint32_t>(s,o.actor+game::GameActor::Lod,0xffffffff))+" body "+hex(get<uint64_t>(s,o.actor+game::GameActor::EntityWeak))+" life "+field<float>(s,o.actor+0x158)
             +" phase "+std::to_string(get<uint8_t>(s,o.actor+0x154,0xff))+" pending "+std::to_string(get<uint8_t>(s,o.actor+0x188,0xff))+" at "+text(at)
-            +" locator "+hex(get<uint64_t>(s,o.actor+0x18))+(o.locator?" (ours "+hex(o.locator)+": actor id "+hex(get<uint32_t>(s,o.locator+LocatorActorId))+" live "+std::to_string(get<uint8_t>(s,o.locator+LocatorLive,0xff))+")":std::string(" (none)"))+"\n";}
+            +" locator "+hex(get<uint64_t>(s,o.actor+game::GameActor::Locator))+(o.locator?" (ours "+hex(o.locator)+": actor id "+hex(get<uint32_t>(s,o.locator+LocatorActorId))+" live "+std::to_string(get<uint8_t>(s,o.locator+LocatorLive,0xff))+")":std::string(" (none)"))+"\n";}
     return out;
 }
 void humanInventory(const discovery::Sampler& s,uint64_t base,const MuleApi& api,const MissionApi& missions,const Log& log,const std::vector<WarriorOwned>* owned){
@@ -3807,12 +3807,12 @@ void humanInventory(const discovery::Sampler& s,uint64_t base,const MuleApi& api
     const auto units=readUnits(s,base);size_t found=0;
     for(const auto& u:units){
         const auto type=reflectedType(s,base,u.resource);const auto muleType=get<uint8_t>(s,u.resource+0x58,0xff);
-        if(u.vtable!=HiggsUnitVtable&&u.vtable!=CliffUnitVtable&&!(u.vtable==MuleUnitVtable&&(muleType==3||muleType==4)))continue;
+        if(u.vtable!=HiggsUnitVtable&&u.vtable!=CliffUnitVtable&&!(u.vtable==game::DSMuleGameActorUnit::Vtable&&(muleType==3||muleType==4)))continue;
         ++found;
-        log("HUMANINV resource "+hex(u.resource)+" type "+hex(type)+" UUID "+fullUuid(s,u.resource+ResourceUuid)+" unit "+hex(u.address)+" unitClass "+hex(u.vtable)+" MuleType "+(u.vtable==MuleUnitVtable?std::to_string(muleType):"n/a")+" pool "+std::to_string(u.pool)+" live "+std::to_string(u.live)+" bodyHandle "+pointerField(s,u.resource+0x38)+" streamFlags "+pointerField(s,get<uint64_t>(s,u.resource+0x38)+8)+" bodyData "+hex(bodyData(s,u.resource))+" bodyDataClass "+hex(rvaOf(s,base,bodyData(s,u.resource)))+" config "+(u.vtable==MuleUnitVtable?pointerField(s,u.resource+0x60):"n/a")+" variation "+(u.vtable==MuleUnitVtable?pointerField(s,u.resource+0x80):"n/a")+" scene/nav unknown\n");
-        const auto actors=get<uint64_t>(s,u.address+UnitActors);
+        log("HUMANINV resource "+hex(u.resource)+" type "+hex(type)+" UUID "+fullUuid(s,u.resource+game::BtUnitResource::Original)+" unit "+hex(u.address)+" unitClass "+hex(u.vtable)+" MuleType "+(u.vtable==game::DSMuleGameActorUnit::Vtable?std::to_string(muleType):"n/a")+" pool "+std::to_string(u.pool)+" live "+std::to_string(u.live)+" bodyHandle "+pointerField(s,u.resource+0x38)+" streamFlags "+pointerField(s,get<uint64_t>(s,u.resource+0x38)+8)+" bodyData "+hex(bodyData(s,u.resource))+" bodyDataClass "+hex(rvaOf(s,base,bodyData(s,u.resource)))+" config "+(u.vtable==game::DSMuleGameActorUnit::Vtable?pointerField(s,u.resource+0x60):"n/a")+" variation "+(u.vtable==game::DSMuleGameActorUnit::Vtable?pointerField(s,u.resource+0x80):"n/a")+" scene/nav unknown\n");
+        const auto actors=get<uint64_t>(s,u.address+game::GameActorUnit::Actors);
         for(uint32_t i=0;i<u.pool;++i){const auto a=get<uint64_t>(s,actors+8*i);if(!a)continue;
-            const auto id=get<uint32_t>(s,a+8,NoActor);const auto live=field<uint8_t>(s,a+ActorLive);
+            const auto id=get<uint32_t>(s,a+8,game::GameActor::NoActor);const auto live=field<uint8_t>(s,a+game::GameActor::Live);
             std::string lookup="unknown";
 #ifndef MUTANT_WARRIOR_INVENTORY_LOOKUP
             if(api.findActor)lookup=hex(api.findActor(id));
@@ -3821,16 +3821,16 @@ void humanInventory(const discovery::Sampler& s,uint64_t base,const MuleApi& api
 #endif
             log("HUMANINV actor "+hex(a)+" class "+hex(rvaOf(s,base,a))+" id "+hex(id)+" kind "+std::to_string((id>>13)&0xff)+" poolSlot "+std::to_string(i)+" live "+live+" nativeLookup "+lookup+" matchesPool "+(lookup==hex(a)?"yes":"no/unknown")+" LOD "+field<uint32_t>(s,a+0x24)+" locator "+pointerField(s,a+0x18)+" weakBody "+pointerField(s,a+0x68)+" bodyClass "+hex(rvaOf(s,base,get<uint64_t>(s,a+0x68)>=0x20?get<uint64_t>(s,a+0x68)-0x20:0))+" components/weapon/target/AI unknown\n");
             if(u.vtable==HiggsUnitVtable)log("HUMANINV higgs "+hex(a)+" config "+pointerField(s,a+0x180)+" phase "+field<uint8_t>(s,a+0x154)+" life "+field<float>(s,a+0x158)+" pending "+field<int32_t>(s,a+0x188)+" fullLives "+field<float>(s,a+0x160)+","+field<float>(s,a+0x164)+","+field<float>(s,a+0x168)+" candidates "+field<int32_t>(s,a+0x130)+" marks "+field<int32_t>(s,a+0x140)+"\n");
-            if(u.vtable==MuleUnitVtable)log("HUMANINV warrior "+hex(a)+" state "+field<uint32_t>(s,a+0xea0)+" flags "+field<uint32_t>(s,a+0xea4)+" reinforcementIndex "+std::to_string(listed(s,base,id))+" campMapSlot "+std::to_string(mapSlot(s,base+ReinforceCamps,CampEntry,id))+" routeMapSlot "+std::to_string(mapSlot(s,base+ReinforceRoutes,RouteEntry,id))+" (-1 means absent or unreadable)\n");
+            if(u.vtable==game::DSMuleGameActorUnit::Vtable)log("HUMANINV warrior "+hex(a)+" state "+field<uint32_t>(s,a+0xea0)+" flags "+field<uint32_t>(s,a+0xea4)+" reinforcementIndex "+std::to_string(listed(s,base,id))+" campMapSlot "+std::to_string(mapSlot(s,base+ReinforceCamps,CampEntry,id))+" routeMapSlot "+std::to_string(mapSlot(s,base+ReinforceRoutes,RouteEntry,id))+" (-1 means absent or unreadable)\n");
             // Actor fields the setup 0x2aae2d0 and the request 0x2b2dce0 write, and those the LOD pass 0x2ad13b0 reads.
-            if(u.vtable==MuleUnitVtable&&get<uint8_t>(s,a+ActorLive))log("HUMANINV warrior "+hex(a)+" ai state11c "+field<uint32_t>(s,a+0x11c)+" flags120 "+pointerField(s,a+0x120)+" config "+pointerField(s,a+ActorConfig)+" unitConfig "+pointerField(s,a+ActorUnitConfig)+" variation "+pointerField(s,a+ActorVariation)+" stream "+pointerField(s,a+ActorStream)
+            if(u.vtable==game::DSMuleGameActorUnit::Vtable&&get<uint8_t>(s,a+game::GameActor::Live))log("HUMANINV warrior "+hex(a)+" ai state11c "+field<uint32_t>(s,a+0x11c)+" flags120 "+pointerField(s,a+0x120)+" config "+pointerField(s,a+ActorConfig)+" unitConfig "+pointerField(s,a+ActorUnitConfig)+" variation "+pointerField(s,a+ActorVariation)+" stream "+pointerField(s,a+ActorStream)
                 +" campEntry "+pointerField(s,a+0x350)+" campActor "+field<uint32_t>(s,a+0x374)+" timer "+field<float>(s,a+0x39c)+" lifetime "+field<float>(s,a+0x3a0)+" lodRank "+field<int32_t>(s,a+0x36c)+" noLod "+field<uint8_t>(s,a+ActorNoLod)+" pending "+pointerField(s,a+ActorPending)
                 +" owned "+(owned&&std::any_of(owned->begin(),owned->end(),[&](const WarriorOwned& o){return o.actor==a&&o.id==id;})?"yes":"no")+"; target/weapon: no actor offset established (the entity's AI holds them)\n");
             if(u.vtable==CliffUnitVtable)log("HUMANINV cliff "+hex(a)+" locator "+pointerField(s,a+0xb0)+" config "+pointerField(s,a+0xb8)+" battlePoint "+pointerField(s,a+0x170)+" nextPoint "+pointerField(s,a+0x178)+" camp "+pointerField(s,a+0xd8)+" life "+field<float>(s,a+0x160)+" escapes "+field<int32_t>(s,a+0x210)+"\n");
         }
     }
     log("HUMANINV registered human/warrior resources "+std::to_string(found)+"; unregistered resources unknown (no heap scan)\n");
-    const auto flags=get<uint64_t>(s,base+0x7bf6e88);
+    const auto flags=get<uint64_t>(s,base+game::DSGameState::Slot);
     log("HUMANINV gameFlags "+pointerField(s,flags+8)+" initialHiggsPhase "+field<int8_t>(s,base+0x7bff310)+" replayFact12 "+(missions.replayRuns?std::to_string(missions.replayRuns()):"unknown")+"\n");
     for(uint32_t id:{20615u,25320u}){Command c;c.verb=Verb::MissionCheck;c.address=id;
         if(missions.lookup&&missions.canStart&&missions.busy)missionCheck(s,base,c,missions,log);
@@ -3855,45 +3855,45 @@ CatcherApi nativeCatcher(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("the catcher natives need the game (Windows)");
 #else
-    check(s,FightRequest,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48},"the fight request 0x29fafb0");
-    check(s,FightRunning,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x99,0xe8,0x00,0x00},"the running-fight guard 0x2a15050");
-    check(s,InClearedSphere,{0xc5,0xfb,0x10,0x52,0x10,0xc5,0xfb,0x10,0x4a,0x08,0xc5,0xfb,0x10,0x02,0x48,0x8b},"the cleared-sphere guard 0x2a158e0");
-    check(s,CatcherCommand,{0x40,0x55,0x48,0x8d,0x6c,0x24,0xa9,0x48,0x81,0xec,0xd0,0x00,0x00,0x00,0x48,0x8b},"the catcher command 0x2a928c0");
-    check(s,TerritoryCheck,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56},"the territory check 0x2a15c00");
-    check(s,ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83},"the actor lookup 0x22fa980");
+    check(s,game::CatcherNative::Request,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48},"the fight request 0x29fafb0");
+    check(s,game::CatcherNative::FightRuns,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x99,0xe8,0x00,0x00},"the running-fight guard 0x2a15050");
+    check(s,game::CatcherNative::InSphere,{0xc5,0xfb,0x10,0x52,0x10,0xc5,0xfb,0x10,0x4a,0x08,0xc5,0xfb,0x10,0x02,0x48,0x8b},"the cleared-sphere guard 0x2a158e0");
+    check(s,game::CatcherNative::Command,{0x40,0x55,0x48,0x8d,0x6c,0x24,0xa9,0x48,0x81,0xec,0xd0,0x00,0x00,0x00,0x48,0x8b},"the catcher command 0x2a928c0");
+    check(s,game::CatcherNative::Eligible,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56},"the territory check 0x2a15c00");
+    check(s,game::GameActorManager::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83},"the actor lookup 0x22fa980");
     check(s,KindOf,{0x80,0x79,0x04,0x04,0x75,0x1e,0x80,0x7a,0x04,0x04,0x75,0x18,0x80,0x79,0x06,0x00},"the kind check 0x19f4770");
     const uint64_t B=s.base;CatcherApi a;
-    auto manager=[B]{return *reinterpret_cast<uint64_t*>(B+CatcherManagerSlot);};
-    a.running=[B,manager]{const uint64_t C=manager();return C&&reinterpret_cast<bool(*)(uint64_t)>(B+FightRunning)(C);};
-    a.cleared=[B,manager](const Vec3& p){const uint64_t C=manager();return !C||reinterpret_cast<bool(*)(uint64_t,const double*)>(B+InClearedSphere)(C,p.data());};
-    a.usable=[B,manager](uint64_t territory){const uint64_t C=manager();return C&&territory&&reinterpret_cast<bool(*)(uint64_t,uint64_t)>(B+TerritoryCheck)(C,territory);};
+    auto manager=[B]{return *reinterpret_cast<uint64_t*>(B+game::DSCatcherManager::Slot);};
+    a.running=[B,manager]{const uint64_t C=manager();return C&&reinterpret_cast<bool(*)(uint64_t)>(B+game::CatcherNative::FightRuns)(C);};
+    a.cleared=[B,manager](const Vec3& p){const uint64_t C=manager();return !C||reinterpret_cast<bool(*)(uint64_t,const double*)>(B+game::CatcherNative::InSphere)(C,p.data());};
+    a.usable=[B,manager](uint64_t territory){const uint64_t C=manager();return C&&territory&&reinterpret_cast<bool(*)(uint64_t,uint64_t)>(B+game::CatcherNative::Eligible)(C,territory);};
     a.request=[B,manager](const Vec3& p,uint8_t type)->uint32_t{
-        const uint64_t C=manager();if(!C)return NoActor;
+        const uint64_t C=manager();if(!C)return game::GameActor::NoActor;
         // puppet::Transform: 3 f64 and 9 f32; command 0 passes the identity rotation (image+0x4591d70).
         alignas(16) uint8_t t[0x40]{};std::memcpy(t,p.data(),24);const float identity[9]={1,0,0,0,1,0,0,0,1};std::memcpy(t+24,identity,36);
-        return reinterpret_cast<uint32_t(*)(uint64_t,const uint8_t*,uint8_t,uint64_t,uint32_t)>(B+FightRequest)(C,t,type,0,1);};
+        return reinterpret_cast<uint32_t(*)(uint64_t,const uint8_t*,uint8_t,uint64_t,uint32_t)>(B+game::CatcherNative::Request)(C,t,type,0,1);};
     a.mark=[B,manager](uint32_t id){
         // Catcher command 0 after its request (0x2a92b85..0x2a92c0e): the actor's flag bit 47 at +0xe0 when it is of the
         // catcher kind (image+0x4c00660), then C+0x112 = 1, and C+0x111 = 1 while C+0x110 is set.
-        const uint64_t M=*reinterpret_cast<uint64_t*>(B+ActorManagerSlot);
-        if(M)if(uint64_t actor=reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(B+ActorById)(M,id&NoActor)){
+        const uint64_t M=*reinterpret_cast<uint64_t*>(B+game::GameActorManager::Slot);
+        if(M)if(uint64_t actor=reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(B+game::GameActorManager::ActorById)(M,id&game::GameActor::NoActor)){
             auto* vt=*reinterpret_cast<uint64_t**>(actor);const uint64_t info=reinterpret_cast<uint64_t(*)(uint64_t)>(vt[0])(actor);
             const uint16_t mine=*reinterpret_cast<uint16_t*>(info),lo=*reinterpret_cast<uint16_t*>(B+CatcherKind),span=*reinterpret_cast<uint16_t*>(B+CatcherKind+2);
             const bool kind=int16_t(mine|lo)<0?reinterpret_cast<bool(*)(uint64_t,uint64_t)>(B+KindOf)(info,B+CatcherKind):uint16_t(mine-lo)<=span;
             if(kind)*reinterpret_cast<uint64_t*>(actor+0xe0)|=0x800000000000ull;}
         const uint64_t C=manager();
         if(C){*reinterpret_cast<uint8_t*>(C+0x112)=1;if(*reinterpret_cast<uint8_t*>(C+0x110))*reinterpret_cast<uint8_t*>(C+0x111)=1;}};
-    a.command=[B](uint8_t k){reinterpret_cast<void(*)(uint8_t)>(B+CatcherCommand)(k);};
+    a.command=[B](uint8_t k){reinterpret_cast<void(*)(uint8_t)>(B+game::CatcherNative::Command)(k);};
     check(s,ActorRelease,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48},"the actor release 0x22fbd10");
-    a.find=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+ActorManagerSlot);return M?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(B+ActorById)(M,id&NoActor):0;};
-    a.release=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+ActorManagerSlot);return M&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(B+ActorRelease)(M,&id);};
+    a.find=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+game::GameActorManager::Slot);return M?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(B+game::GameActorManager::ActorById)(M,id&game::GameActor::NoActor):0;};
+    a.release=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+game::GameActorManager::Slot);return M&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(B+ActorRelease)(M,&id);};
     // The end message to one fight (catcher command 1 calls it with id -1 at 0x2a92aa4): rcx C, edx the id, r8 a u32
     // reason, r9d 0, [rsp+0x20] 0; it takes the manager's lock C+0xe8 itself.
-    check(s,EndFight,{0x4c,0x8b,0xdc,0x55,0x53,0x49,0x8d,0x6b,0xa9,0x48,0x81,0xec,0xb8,0x00,0x00,0x00},"the fight end message 0x2a6cf20");
+    check(s,game::CatcherNative::EndReason,{0x4c,0x8b,0xdc,0x55,0x53,0x49,0x8d,0x6b,0xa9,0x48,0x81,0xec,0xb8,0x00,0x00,0x00},"the fight end message 0x2a6cf20");
     a.endOne=[B,manager](uint32_t id){
         const uint64_t C=manager();if(!C||!id||id==0xffffffffu)return;   // never 0 (the newest) or -1 (every fight)
         const uint32_t reason=EndReason;
-        reinterpret_cast<void(*)(uint64_t,uint32_t,const uint32_t*,uint32_t,uint32_t)>(B+EndFight)(C,id,&reason,0,0);};
+        reinterpret_cast<void(*)(uint64_t,uint32_t,const uint32_t*,uint32_t,uint32_t)>(B+game::CatcherNative::EndReason)(C,id,&reason,0,0);};
     a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
     return a;
 #endif
@@ -3904,10 +3904,10 @@ MuleApi nativeMules(discovery::Sampler& s){
 #else
     check(s,Reinforce,{0x4c,0x8b,0xdc,0x49,0x89,0x73,0x18,0x49,0x89,0x7b,0x20,0x41,0x55,0x41,0x56,0x41},"the reinforcement request 0x2b2dce0");
     check(s,ActorRelease,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48},"the actor release 0x22fbd10");
-    check(s,GameFree,{0x48,0x83,0xec,0x28,0x4c,0x8b,0xc1,0x48,0x85,0xc9,0x0f,0x84,0xbb,0x00,0x00,0x00},"the game's free 0x19d5870");
+    check(s,game::Engine::Free,{0x48,0x83,0xec,0x28,0x4c,0x8b,0xc1,0x48,0x85,0xc9,0x0f,0x84,0xbb,0x00,0x00,0x00},"the game's free 0x19d5870");
     check(s,RegistryQuery,{0x48,0x8b,0xc4,0x57,0x48,0x81,0xec,0x90,0x00,0x00,0x00,0x48,0x89,0x58,0x20,0x48},"the registry query 0x1a8fab0");
     check(s,MapErase,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48},"the map erase 0x1982ef0");
-    check(s,ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83},"the actor lookup 0x22fa980");
+    check(s,game::GameActorManager::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83},"the actor lookup 0x22fa980");
     auto teleport=mod::enemyposes::nativeTeleport(s);
     const uint64_t B=s.base;MuleApi a;
     a.objects=[B](uint64_t type){
@@ -3917,16 +3917,16 @@ MuleApi nativeMules(discovery::Sampler& s){
         struct {int32_t count,capacity;uint64_t* data;} array{0,0,nullptr};
         reinterpret_cast<void(*)(uint64_t,void*,void*,uint32_t)>(B+RegistryQuery)(registry,&query,&array,1);
         for(int32_t i=0;i<array.count&&array.data;++i)out.push_back(array.data[i]);
-        if(array.data)reinterpret_cast<void(*)(void*)>(B+GameFree)(array.data);
+        if(array.data)reinterpret_cast<void(*)(void*)>(B+game::Engine::Free)(array.data);
         return out;};
     a.paths=[objects=a.objects]{return objects(PatrolPathType);};
-    a.findActor=[B](uint32_t id){const auto M=*reinterpret_cast<uint64_t*>(B+ActorManagerSlot);
-        return M?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(B+ActorById)(M,id):0;};
+    a.findActor=[B](uint32_t id){const auto M=*reinterpret_cast<uint64_t*>(B+game::GameActorManager::Slot);
+        return M?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(B+game::GameActorManager::ActorById)(M,id):0;};
     a.reinforceSelected=[B,&s](uint64_t path,uint32_t n,uint64_t resource){
-        return requestWarriors(s,B,reinterpret_cast<ReinforceFn>(B+Reinforce),reinterpret_cast<FreeFn>(B+GameFree),path,n,resource);};
-    a.reinforce=[B](uint64_t path,uint32_t n){return request(reinterpret_cast<ReinforceFn>(B+Reinforce),reinterpret_cast<FreeFn>(B+GameFree),path,n);};
+        return requestWarriors(s,B,reinterpret_cast<ReinforceFn>(B+Reinforce),reinterpret_cast<FreeFn>(B+game::Engine::Free),path,n,resource);};
+    a.reinforce=[B](uint64_t path,uint32_t n){return request(reinterpret_cast<ReinforceFn>(B+Reinforce),reinterpret_cast<FreeFn>(B+game::Engine::Free),path,n);};
     a.move=[teleport](uint64_t actor,const Vec3& at){mod::enemyposes::Place p;p.position=at;p.rotation={1,0,0,0,1,0,0,0,1};return teleport(actor,p);};
-    a.release=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+ActorManagerSlot);return M&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(B+ActorRelease)(M,&id);};
+    a.release=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+game::GameActorManager::Slot);return M&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(B+ActorRelease)(M,&id);};
     a.erase=[B](uint64_t map,int32_t slot){reinterpret_cast<void(*)(uint64_t,int32_t)>(B+MapErase)(map,slot);};
     a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
     return a;
@@ -3952,7 +3952,7 @@ WarriorApi nativeWarriors(discovery::Sampler& s){
     check(s,WeaponRegister,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57},"the weapon system's loaded-objects handler 0x29281f0");
     check(s,WeaponUnregister,{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x6c,0x24,0x20,0x56,0x57,0x41,0x54,0x41,0x56},"the weapon system's removed-objects handler 0x292b820");
     if(*reinterpret_cast<uint64_t*>(s.base+CollectionVtable)!=s.base+0x1906230)throw std::runtime_error("the object collection's vtable differs from the pinned image");
-    if(get<uint64_t>(s,s.base+WarriorActorVtable+0x100)!=s.base+MuleBodyCreate)throw std::runtime_error("the MULE actor's body creation slot changed");
+    if(get<uint64_t>(s,s.base+game::DSMuleGameActor::Vtable+0x100)!=s.base+MuleBodyCreate)throw std::runtime_error("the MULE actor's body creation slot changed");
     if(get<uint64_t>(s,s.base+StreamManagerVtable+0x18)!=s.base+StreamLink)throw std::runtime_error("the streaming manager's link slot changed");
     const uint64_t B=s.base;WarriorApi a;
     a.addRef=[](uint64_t object){__atomic_fetch_add(reinterpret_cast<uint32_t*>(object+RefCount),1u,__ATOMIC_SEQ_CST);};
@@ -3960,7 +3960,7 @@ WarriorApi nativeWarriors(discovery::Sampler& s){
     // A collection holding the unit resource, handed to the actor manager's handler as its file's load (or unload) does
     // (the catcher manager's handler passes its collection on the same way, 0x2a1cf47 / 0x2a27700).
     auto handle=[B](uint64_t handler,uint64_t resource){
-        const uint64_t M=*reinterpret_cast<uint64_t*>(B+ActorManagerSlot);if(!M)return;
+        const uint64_t M=*reinterpret_cast<uint64_t*>(B+game::GameActorManager::Slot);if(!M)return;
         struct Collection{uint64_t vtable,index0,index1;int32_t count,capacity;uint64_t data;} c{B+CollectionVtable,0,0,0,0,0};
         reinterpret_cast<void(*)(Collection*,uint64_t)>(B+CollectionAdd)(&c,resource);
         reinterpret_cast<void(*)(Collection*)>(B+CollectionIndex)(&c);
@@ -4055,17 +4055,17 @@ HiggsApi nativeHiggs(discovery::Sampler& s){
     if(!higgsPins(s,s.base))throw std::runtime_error("Higgs native prologue/vtable pins differ");
     const auto b=s.base;HiggsApi a;a.resources=nativeWarriors(s);a.destroyBody=bodypool::native(s);
     a.find=[&s,b](uint32_t id){if(!higgsPins(s,b))throw std::runtime_error("Higgs lookup pins changed");
-        const auto m=get<uint64_t>(s,b+ActorManagerSlot);return m?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(b+ActorById)(m,id):0;};
+        const auto m=get<uint64_t>(s,b+game::GameActorManager::Slot);return m?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(b+game::GameActorManager::ActorById)(m,id):0;};
     a.release=[&s,b](uint32_t id){if(!higgsPins(s,b))throw std::runtime_error("Higgs release pins changed");
-        const auto m=get<uint64_t>(s,b+ActorManagerSlot);return m&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(b+ActorRelease)(m,&id);};
+        const auto m=get<uint64_t>(s,b+game::GameActorManager::Slot);return m&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(b+ActorRelease)(m,&id);};
     a.allocate=[&s,b](size_t n){if(!higgsPins(s,b))throw std::runtime_error("Higgs allocation pins changed");
         return reinterpret_cast<uint64_t(*)(uint64_t,size_t)>(b+GameRealloc)(0,n);};
-    a.free=[&s,b](uint64_t p){if(!higgsPins(s,b))throw std::runtime_error("Higgs free pins changed");reinterpret_cast<void(*)(uint64_t)>(b+GameFree)(p);};
+    a.free=[&s,b](uint64_t p){if(!higgsPins(s,b))throw std::runtime_error("Higgs free pins changed");reinterpret_cast<void(*)(uint64_t)>(b+game::Engine::Free)(p);};
     a.insert=[&s,b](uint64_t unit,const Vec3& at,uint64_t locator,uint32_t serial,uint32_t& id){
         if(!higgsPins(s,b))throw std::runtime_error("Higgs insertion pins changed");
-        for(auto rva:{0x7bf29b8u,0x7bf9a48u,0x7bf09d8u,0x7bf6e88u})
+        for(auto rva:{0x7bf29b8u,0x7bf9a48u,uint32_t(game::MuleManager::Slot),uint32_t(game::DSGameState::Slot)})
             if(!get<uint64_t>(s,b+rva)||!imageObject(s,b,get<uint64_t>(s,b+rva)))throw std::runtime_error("Higgs initializer/update singleton missing");
-        KeptWarrior k;k.resource=get<uint64_t>(s,unit+UnitResource);k.uuid=uuidAt(s,k.resource+ResourceUuid);
+        KeptWarrior k;k.resource=get<uint64_t>(s,unit+game::GameActorUnit::Resource);k.uuid=uuidAt(s,k.resource+game::BtUnitResource::Original);
         const auto p=higgsPool(s,b,k);higgsBody(s,b,k.resource);
         const auto* freeSlot=p.free();
         if(p.units.unit!=unit||!freeSlot||!finite(at))throw std::runtime_error("Higgs pool changed (no free actor) at native boundary");
@@ -4090,7 +4090,7 @@ HiggsApi nativeHiggs(discovery::Sampler& s){
              // "higgsunt" and the new object's own address: unique among live objects, also after a hot reload
              // (a counter restarts there while units listed before it still carry its UUIDs).
              std::array<uint8_t,16> id{{0x68,0x69,0x67,0x67,0x73,0x75,0x6e,0x74}};std::memcpy(id.data()+8,&r,8);
-             wa.poke(r+8,id.data(),16);wa.poke(r+ResourceUuid,id.data(),16);
+             wa.poke(r+8,id.data(),16);wa.poke(r+game::BtUnitResource::Original,id.data(),16);
              const uint32_t one=1,impostors=get<uint32_t>(s,source+0x28),initial=get<uint32_t>(s,source+0x2c);
              const uint8_t noDefault=0;
              wa.poke(r+0x20,&one,4);wa.poke(r+0x24,&one,4);wa.poke(r+0x28,&impostors,4);wa.poke(r+0x2c,&initial,4);
@@ -4109,7 +4109,7 @@ HiggsApi nativeHiggs(discovery::Sampler& s){
              const uint64_t p=reinterpret_cast<uint64_t(*)(uint64_t)>(b+0x19f4830)(b+0x4cac610);if(!p)return 0;
              wa.addRef(p);wa.poke(p+8,id.data(),16);wa.poke(p+LocatorOriginal,id.data(),16);wa.poke(p+LocatorPlace,at.data(),24);
              wa.addRef(config);wa.poke(p+HiggsLocatorConfigSlot,&config,8);
-             const uint32_t none=NoActor;wa.poke(p+LocatorActorId,&none,4);return p;};
+             const uint32_t none=game::GameActor::NoActor;wa.poke(p+LocatorActorId,&none,4);return p;};
          a.destroyLocator=[wa](uint64_t p){wa.release(p);};}
     return a;
 #endif
@@ -4123,8 +4123,8 @@ MissionApi nativeMissions(discovery::Sampler& s){
     check(s,MissionLookup,{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x0f,0x5e,0xc2},"the mission lookup 0x333b210");
     check(s,MissionBusy,{0x4c,0x63,0x81,0x00,0x15,0x08,0x00,0x45,0x85,0xc0,0x74,0x22,0x48,0x8b,0x81,0x08},"the running/queued check 0x33a1890");
     const uint64_t B=s.base;MissionApi a;
-    auto S=[B]{return *reinterpret_cast<uint64_t*>(B+MissionSystemSlot);};
-    a.lookup=[B,S](uint32_t id){const uint64_t s_=S();return s_?reinterpret_cast<uint64_t(*)(uint64_t,uint64_t,uint8_t)>(B+MissionLookup)(s_+MissionRecords,uint64_t(id),0xff):0;};
+    auto S=[B]{return *reinterpret_cast<uint64_t*>(B+game::DSMissionSystem::Slot);};
+    a.lookup=[B,S](uint32_t id){const uint64_t s_=S();return s_?reinterpret_cast<uint64_t(*)(uint64_t,uint64_t,uint8_t)>(B+MissionLookup)(s_+game::DSMissionSystem::Records,uint64_t(id),0xff):0;};
     a.canStart=[B,S](uint32_t id,bool flag){const uint64_t s_=S();return s_&&reinterpret_cast<bool(*)(uint64_t,uint64_t,bool)>(B+MissionCanStart)(s_,uint64_t(id),flag);};
     a.busy=[B,S](uint32_t id){const uint64_t s_=S();return s_&&reinterpret_cast<bool(*)(uint64_t,uint64_t)>(B+MissionBusy)(s_,uint64_t(id));};
     check(s,0x33cb020,{0x48,0x81,0xf9,0xa0,0x50,0x00,0x00},"the replay id table 0x33cb020");
@@ -4146,9 +4146,9 @@ FactApi nativeFacts(discovery::Sampler& s){
     check(s,FactSet,{0x40,0x53,0x55,0x56,0x41,0x56,0x48,0x83,0xec,0x58,0x48,0x8b,0x05,0xbf,0x3d,0x46},"the fact write 0x1afd260");
     check(s,0x1b0a700,{0x48,0x8d,0x05,0xa9,0xe0,0xd7,0x02,0xc3},"the current fact context 0x1b0a700");
     const uint64_t B=s.base;FactApi a;
-    a.get=[B](uint64_t fact){const uint64_t db=*reinterpret_cast<uint64_t*>(B+FactDatabaseSlot);
+    a.get=[B](uint64_t fact){const uint64_t db=*reinterpret_cast<uint64_t*>(B+game::FactDatabase::Slot);
         return db&&reinterpret_cast<bool(*)(uint64_t,uint64_t,uint64_t)>(B+FactGet)(db,B+FactContext,fact);};
-    a.set=[B](uint64_t fact,bool v){const uint64_t db=*reinterpret_cast<uint64_t*>(B+FactDatabaseSlot);
+    a.set=[B](uint64_t fact,bool v){const uint64_t db=*reinterpret_cast<uint64_t*>(B+game::FactDatabase::Slot);
         if(db)reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,uint8_t)>(B+FactSet)(db,B+FactContext,fact,v?1:0);};
     return a;
 #endif
@@ -4157,35 +4157,35 @@ FarApi nativeFar(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("the far-fight natives need the game (Windows)");
 #else
-    check(s,ListTerritories,{0x4c,0x8b,0xdc,0x53,0x48,0x81,0xec,0xb0,0x00,0x00,0x00,0x48,0x8b,0x05,0xce,0x43},"the catcher manager's loaded-objects handler 0x2a1cc50");
-    check(s,UnlistTerritories,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57},"the catcher manager's removed-objects handler 0x2a270c0");
+    check(s,game::CatcherNative::List,{0x4c,0x8b,0xdc,0x53,0x48,0x81,0xec,0xb0,0x00,0x00,0x00,0x48,0x8b,0x05,0xce,0x43},"the catcher manager's loaded-objects handler 0x2a1cc50");
+    check(s,game::CatcherNative::Unlist,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57},"the catcher manager's removed-objects handler 0x2a270c0");
     check(s,CollectionAdd,{0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x48,0x89,0x74,0x24,0x38,0x48},"the collection add 0x1c17b40");
     check(s,CollectionIndex,{0x40,0x55,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x70,0x48,0x8d},"the collection index 0x1907da0");
     check(s,CollectionDestroy,{0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48},"the collection destructor 0x19064f0");
     check(s,ObjectRelease,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xb8,0xff,0xff,0xff,0xff,0xf0,0x0f},"the engine release 0x19f5e50");
     // The spawn-point query the territory check and the request make (0x2e69f10 jumps to 0x2e69c10).
     check(s,0x2e69c10,{0x40,0x53,0x55,0x56,0x57,0x41,0x57,0x48,0x83,0xec,0x60,0x4c,0x89,0x44,0x24,0x30},"the spawn-point query 0x2e69c10");
-    if(*reinterpret_cast<uint64_t*>(s.base+0x3b880f8)!=s.base+0x1906230)throw std::runtime_error("the object collection's vtable differs from the pinned image");
+    if(*reinterpret_cast<uint64_t*>(s.base+CollectionVtable)!=s.base+0x1906230)throw std::runtime_error("the object collection's vtable differs from the pinned image");
     check(s,ActorRelease,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48},"the actor release 0x22fbd10");
-    check(s,ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83},"the actor lookup 0x22fa980");
+    check(s,game::GameActorManager::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83},"the actor lookup 0x22fa980");
     check(s,0x19be0d0,{0xb8,0x07,0x00,0x00,0x00,0xc3},"the catcher unit kind 7");
-    if(get<uint64_t>(s,s.base+CatcherUnitVtable+0x38)!=s.base+0x19be0d0)throw std::runtime_error("catcher unit kind vtable changed");
+    if(get<uint64_t>(s,s.base+game::DSCatcherGameActorUnit::Vtable+0x38)!=s.base+0x19be0d0)throw std::runtime_error("catcher unit kind vtable changed");
     const uint64_t B=s.base;FarApi a;
-    a.findActor=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+ActorManagerSlot);return M?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(B+ActorById)(M,id):0;};
-    a.releaseActor=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+ActorManagerSlot);return M&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(B+ActorRelease)(M,&id);};
+    a.findActor=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+game::GameActorManager::Slot);return M?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(B+game::GameActorManager::ActorById)(M,id):0;};
+    a.releaseActor=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+game::GameActorManager::Slot);return M&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(B+ActorRelease)(M,&id);};
     a.addRef=[](uint64_t object){__atomic_fetch_add(reinterpret_cast<uint32_t*>(object+RefCount),1u,__ATOMIC_SEQ_CST);};
     a.release=[B](uint64_t object){reinterpret_cast<void(*)(uint64_t)>(B+ObjectRelease)(object);};
     // A collection holding the territory, handed to the catcher manager's handler as its file's load (or unload) does.
     auto handle=[B](uint64_t handler,uint64_t territory){
-        const uint64_t C=*reinterpret_cast<uint64_t*>(B+CatcherManagerSlot);if(!C)return;
+        const uint64_t C=*reinterpret_cast<uint64_t*>(B+game::DSCatcherManager::Slot);if(!C)return;
         struct Collection{uint64_t vtable,index0,index1;int32_t count,capacity;uint64_t data;} c{B+CollectionVtable,0,0,0,0,0};
         reinterpret_cast<void(*)(Collection*,uint64_t)>(B+CollectionAdd)(&c,territory);
         reinterpret_cast<void(*)(Collection*)>(B+CollectionIndex)(&c);
         try{reinterpret_cast<void(*)(uint64_t,Collection*)>(B+handler)(C,&c);}
         catch(...){reinterpret_cast<void(*)(Collection*)>(B+CollectionDestroy)(&c);throw;}
         reinterpret_cast<void(*)(Collection*)>(B+CollectionDestroy)(&c);};
-    a.list=[handle](uint64_t t){handle(ListTerritories,t);};
-    a.unlist=[handle](uint64_t t){handle(UnlistTerritories,t);};
+    a.list=[handle](uint64_t t){handle(game::CatcherNative::List,t);};
+    a.unlist=[handle](uint64_t t){handle(game::CatcherNative::Unlist,t);};
     // One spawn-point group of one point, the manager's group array swapped for a copy with it for the call. Nothing of
     // the game's is allocated or freed here; the game reads a group's name hash, count and points, and a point's transform
     // and radius only (0x2e69c10, 0x2a01b00, 0x2a0db30).

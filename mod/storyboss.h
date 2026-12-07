@@ -143,11 +143,6 @@ struct Settings {
 };
 
 // UNVERIFIED for human bosses; evidence and live checklist: game_offsets.md, "Human story boss readers".
-namespace human {
-constexpr uint64_t ActorManager=0x7bbb8c0,ManagerCount=0x440,ManagerUnits=0x448;
-constexpr uint64_t UnitCount=0x40,UnitActors=0x48,ActorLive=0x20,ActorLod=0x24,ActorEntity=0x68,WeakBias=0x20;
-constexpr uint64_t EntityPosition=0xc8;
-}
 // Higgs's own health (static 2026-11-23, UNVERIFIED until a live read; game_offsets.md "Titan and Higgs health"): on
 // his DSHiggsGameActor, phase index +0x154 (0..2), life +0x158, the full life of phase i at +0x160 + 4 i.
 namespace higgs {
@@ -164,7 +159,7 @@ constexpr uint64_t UnitVtable=0x3e2a8b0,ActorVtable=0x3e2c958,Life=0x160,Config=
 // The titan's health (same section, UNVERIFIED): its DSCatcherTitanDamageComponent (vtable below, owner entity +0x48)
 // points at a state block (+0x880) with life +0x50 and full life +0x54 (the resource's MainLife).
 namespace titan {
-constexpr uint64_t DamageComponent=0x3dac080,Owner=0x48,State=0x880,Life=0x50,Full=0x54;
+constexpr uint64_t State=0x880,Life=0x50,Full=0x54;
 }
 bool humanEnabled(const Settings&,uint8_t kind);
 // Exact unit match and exactly one live LOD-2 actor; no nearest-NPC guess. No stagger until its layout is known.
