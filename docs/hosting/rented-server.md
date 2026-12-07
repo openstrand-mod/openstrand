@@ -80,7 +80,7 @@ The systemd unit starts `openstrand-server` with:
 ```sh
 openstrand-server --port 49100 --bind 0.0.0.0 --data /var/lib/openstrand-server/world.json --prefix wKEY --relay-port 49100 --relay-key wKEY \
            --policy public --policy-set identity=keys --owner OWNERKEY --name Alpha \
-           --max-connections 64 --ip-connections 8 --ip-rate 20 --ip-burst 200 --ip-strikes 30 --ip-block 900
+           --max-connections 64 --ip-connections 8 --ip-rate 20 --ip-burst 200 --ip-strikes 30 --ip-block 900 --idle-seconds 10
 ```
 
 ## Server rules
@@ -167,7 +167,7 @@ Loopback is exempt unless `--limit-loopback` is set. `--no-ip-limits` leaves the
 | `--request-seconds` deadline | Cuts off slow-drip senders that hold connections open. |
 | Bounded table, sticky blocks | Keeps memory bounded; eviction cannot clear an active block. |
 
-The systemd unit written by `install.sh` raises `--max-connections` to 64 and keeps the other defaults.
+The systemd unit written by `install.sh` raises `--max-connections` to 64 and lowers `--idle-seconds` to 10 (the mod's and launcher's own requests end their connection after the answer; only a kept-alive connection, such as the game's, waits less, and it opens a new one for its next request; not measured in a live group); it keeps the other defaults. The per-address cap is checked before the cap in all, so one address over its share never sends another address's idle connection away.
 
 ## Administration
 
