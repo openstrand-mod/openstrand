@@ -138,6 +138,15 @@ public:
             const uint8_t zero=0;std::memcpy(reinterpret_cast<void*>(dlg+DlgUp),&zero,1);}
         if(s_->read(b_+MenuGlobal,&menu,8)&&menu)reinterpret_cast<void(*)(uint64_t)>(b_+QuitMenuRva)(menu);}
     void restore() override {std::lock_guard<std::mutex> g(code);try{if(restoreLocked())Sleep(0);}catch(...){}}
+    // The game's input lock on player 0's controller (all functions), as dialog.cpp takes it for the mod's own dialogues,
+    // under an id of its own; given back only to the controller it was taken on (a load makes a new one, the lock goes with it).
+    bool lockControls() override {
+        std::string why;const auto pc=controller(*s_,b_,why);if(!pc)return false;
+        reinterpret_cast<void(*)(uint64_t,uint32_t,uint8_t)>(b_+LockAllRva)(*pc,ControlsLock,0);locked_=*pc;return true;}
+    void unlockControls() override {
+        std::string why;const auto pc=controller(*s_,b_,why);
+        if(pc&&*pc==locked_)reinterpret_cast<void(*)(uint64_t,uint32_t)>(b_+UnlockRva)(*pc,ControlsLock);
+        locked_=0;}
     Seen seen() override {
         Seen out;uint64_t U=0,dlg=0;
         if(!s_->read(b_+HubGlobal,&U,8)||!U||!s_->read(U+HubDialog,&dlg,8)||!dlg)return out;
@@ -147,10 +156,11 @@ public:
         {std::lock_guard<std::mutex> g(sh.m);out.chosen=sh.chosen;out.cancelled=sh.cancelled;}
         return out;}
 private:
-    const discovery::Sampler* s_;uint64_t b_;
+    static constexpr uint32_t ControlsLock=0x53444c47;   // 'SDLG'
+    const discovery::Sampler* s_;uint64_t b_;uint64_t locked_=0;
 };
 std::string checkDialogPins(const discovery::Sampler& s){
-    static const uint64_t need[]={OpenPageRva,MenuResourceRva,CopyRecordRva,FactContextRva,SetFactRva,BusyRva,FillRecordRva,EmptyStringRva,AssignRva,AssignCharsRva,QuitMenuRva,FocusedRva,ChildRva,DecideThunk,DsFillRva};
+    static const uint64_t need[]={OpenPageRva,MenuResourceRva,CopyRecordRva,FactContextRva,SetFactRva,BusyRva,FillRecordRva,EmptyStringRva,AssignRva,AssignCharsRva,QuitMenuRva,FocusedRva,ChildRva,DecideThunk,DsFillRva,LockAllRva,UnlockRva};
     for(const auto& p:pins()){
         if(std::find(std::begin(need),std::end(need),p.rva)==std::end(need))continue;
         std::vector<uint8_t> got(p.bytes.size());

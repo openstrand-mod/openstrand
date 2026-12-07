@@ -155,8 +155,11 @@ With `story_dialogs` (on by default with the split story cargo; `"story_dialogs"
 
 A dialog never opens over a cutscene, a loading screen, Game Over, the pause menu or another menu: it waits, in order,
 and one is up at a time. While a dialog is up its caption is not shown. The two handler slots the
-dialogue needs are put back as soon as it closes and when the mod unloads. If a pinned function differs, the questions
-stay captions and the key.
+dialogue needs are put back as soon as it closes and when the mod unloads. The game is not paused, so its own controls
+still read the keys: from the open until the dialog has closed and Esc, Enter, Space, Backspace and the mouse buttons have
+been up for 250 ms, the mod holds the game's input lock on the player's controls (the same hold as the mod's own menus,
+`dialog.h`), so the Esc that backs out of a dialog does not also open the pause menu. If a pinned function differs, the
+questions stay captions and the key.
 
 `mod/earlyfinish_test.cpp` covers the gate's answer, the question, the votes and the permission;
 `world/storycases_test.cpp` runs two and three players over the real event server with loss, duplicates and reordering,

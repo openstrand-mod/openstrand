@@ -2054,10 +2054,10 @@ uiprobe-test: build/uiprobe-test
 	./build/uiprobe-test
 	python3 -B mutants.py --sources "$(UIPROBE_SRC)" --prefix build/mutant-uiprobe- $(UIPROBE_MUTANTS) && echo KILLED $(words $(UIPROBE_MUTANTS)) uiprobe mutants
 test: uiprobe-test
-# The decision dialogs (storydialog.h): the open/queue/answer/close core with a fake port.
-STORYDIALOG_SRC = storydialog_test.cpp storydialog.cpp
-STORYDIALOG_MUTANTS = STORYDIALOG_ENV STORYDIALOG_MENU STORYDIALOG_RESTORE STORYDIALOG_ROW STORYDIALOG_INTERRUPT STORYDIALOG_LATER STORYDIALOG_STALE STORYDIALOG_TIMEOUT STORYDIALOG_RETITLE STORYDIALOG_PRIORITY
-build/storydialog-test: $(STORYDIALOG_SRC) storydialog.h | build
+# The decision dialogs (storydialog.h): the open/queue/answer/close core and the controls hold with a fake port.
+STORYDIALOG_SRC = storydialog_test.cpp storydialog.cpp dialog.cpp discovery.cpp
+STORYDIALOG_MUTANTS = STORYDIALOG_ENV STORYDIALOG_MENU STORYDIALOG_RESTORE STORYDIALOG_ROW STORYDIALOG_INTERRUPT STORYDIALOG_LATER STORYDIALOG_STALE STORYDIALOG_TIMEOUT STORYDIALOG_RETITLE STORYDIALOG_PRIORITY STORYDIALOG_NO_HOLD
+build/storydialog-test: $(STORYDIALOG_SRC) storydialog.h dialog.h | build
 	$(CXX) $(FLAGS) $(STORYDIALOG_SRC) -o $@
 .PHONY: storydialog-test storydialog-windows-test
 storydialog-test: build/storydialog-test

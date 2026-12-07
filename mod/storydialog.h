@@ -5,6 +5,9 @@
 // game-free: the callers say every tick what they want shown (wants), the Port opens, reads and closes the game's dialogue.
 // Nothing opens during a cutscene, a loading screen, Game Over, a pause or another menu (it waits instead, in order), only one
 // dialogue is up at a time, and the game's two handler slots (storydialog_native.cpp) are put back whenever it has closed.
+// Opened unpaused, the game's own controls still read the keys: the Esc that backs out of one is also the pause menu's key
+// (dialog.h Hold), so the player's controls are locked from the open until it has closed and its keys are up (settle).
+#include "dialog.h"
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -36,6 +39,10 @@ public:
     virtual void close()=0;                                                                           // the menu is quit
     virtual void restore()=0;                                                                         // the handler slots go back (idempotent)
     virtual Seen seen()=0;
+    // The game's input lock on the player's controls (dialog.h Lock): false when there is none to take. A port without one
+    // leaves the controls alone.
+    virtual bool lockControls(){return false;}
+    virtual void unlockControls(){}
 };
 enum class Outcome:uint8_t {Row,Later,Timeout};
 struct Result {std::string id;Outcome outcome=Outcome::Later;int row=-1;};
@@ -44,9 +51,15 @@ std::u16string wide(const std::string& utf8);
 bool mayOpen(const Env&,bool overMenu);
 class Dialogs {
 public:
+    Dialogs()=default;
+    Dialogs(const Dialogs&)=delete;Dialogs& operator=(const Dialogs&)=delete;   // the hold calls back into this object
     // One tick: what is wanted now (a want that is gone closes its dialogue), the screen, the game's dialogue. The answers.
     std::vector<Result> step(uint64_t now,const std::vector<Want>& wants,const Env&,Port&);
-    // Module unload: the dialogue is closed if it is up, the slots go back.
+    // Every tick while a port exists (also once nothing is wanted any more): the controls locked at an open are given back
+    // once the dialogue has closed and no answer key (held: one of dialog::AnswerKeys is down) has been down for a while.
+    void settle(Port&,bool held,uint64_t now);
+    bool holding() const {return hold_.locked();}
+    // Module unload: the dialogue is closed if it is up, the slots go back, the controls are given back.
     void shutdown(Port&);
     bool up() const {return active_;}
     const std::string& activeId() const {return id_;}
@@ -56,5 +69,7 @@ private:
     bool active_=false,closing_=false,seenCurrent_=false,overMenuFailed_=false;
     std::string id_,shown_;uint64_t openedAt_=0,retitled_=0,retryAt_=0,deadline_=0;bool over_=false;
     std::vector<std::string> log_;
+    Port* port_=nullptr;   // the port of the last call, for the hold's lock
+    dialog::Hold hold_{dialog::Lock{[this]{return port_&&port_->lockControls();},[this]{if(port_)port_->unlockControls();}}};
 };
 }

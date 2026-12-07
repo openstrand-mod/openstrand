@@ -30,7 +30,7 @@ void Dialogs::finish(Port& port,const char* why){
     active_=false;closing_=false;seenCurrent_=false;id_.clear();shown_.clear();
 }
 std::vector<Result> Dialogs::step(uint64_t now,const std::vector<Want>& wants,const Env& env,Port& port){
-    std::vector<Result> out;
+    std::vector<Result> out;port_=&port;
     if(active_){
         const Want* want=nullptr;
         for(auto& w:wants)if(w.id==id_){want=&w;break;}
@@ -98,12 +98,23 @@ std::vector<Result> Dialogs::step(uint64_t now,const std::vector<Want>& wants,co
     std::vector<std::u16string> rows;for(auto& r:best->rows)rows.push_back(wide(r));
     const std::string why=port.open(rows,wide(best->title),env.menu);
     if(!why.empty()){log_.push_back("STORYDIALOG refused id="+best->id+": "+why);retryAt_=now+RetryMs;port.restore();return out;}
+#ifndef MUTANT_STORYDIALOG_NO_HOLD
+    hold_.opened();
+#endif
     active_=true;closing_=false;seenCurrent_=port.seen().current;id_=best->id;shown_=best->title;openedAt_=now;retitled_=now;deadline_=best->deadline;over_=env.menu;
     log_.push_back("STORYDIALOG opened id="+id_+" rows="+std::to_string(best->rows.size())+(over_?" over a menu":""));
     return out;
 }
+void Dialogs::settle(Port& port,bool held,uint64_t now){
+    port_=&port;
+    if(!hold_.locked())return;
+    const Seen s=port.seen();
+    hold_.tick(s.up||s.current,held,now);
+}
 void Dialogs::shutdown(Port& port){
+    port_=&port;
     if(active_){port.close();finish(port,"unload");}
     else port.restore();
+    hold_.release();
 }
 }

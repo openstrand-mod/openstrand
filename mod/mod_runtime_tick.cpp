@@ -230,7 +230,10 @@ namespace mod_runtime {
             stage="server page";stages.enter("server page",mod::nowUs());
             if(gameContext){FEATURE(tickServerInfo(now));FEATURE(tickTravel(now));}
             // The player's controls, locked while a dialogue of ours is up, back once it has closed and its keys are up (dialog.h Hold).
-            if(gameContext&&dialogState==1&&dialogApi&&dialogApi->settle){bool held=false;for(unsigned vk:mod::dialog::AnswerKeys)held=held||rawKeyDown(vk);FEATURE(dialogApi->settle(held,now));}
+            // The story dialogs (storydialog.h) hold them the same way.
+            if(gameContext&&((dialogState==1&&dialogApi&&dialogApi->settle)||storyDialogPort)){bool held=false;for(unsigned vk:mod::dialog::AnswerKeys)held=held||rawKeyDown(vk);
+                if(dialogState==1&&dialogApi&&dialogApi->settle)FEATURE(dialogApi->settle(held,now));
+                if(storyDialogPort)FEATURE(storyDialogs.settle(*storyDialogPort,held,now));}
             stage="map";stages.enter("map",mod::nowUs());
             if(gameContext){FEATURE(tickArea());FEATURE(tickPlayerMap(now));FEATURE(tickGroupMarkers(now));FEATURE(tickGroupRoster(now));FEATURE(tickStoryPanel(now));FEATURE(tickHudMarkers(now));FEATURE(tickCaseMarkers(now));FEATURE(tickServerWorld(now));FEATURE(tickTow(now));FEATURE(tickReplayWatch(now));}
             FEATURE(tickPlayerColours());FEATURE(tickServerFailures(now));

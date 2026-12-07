@@ -5,7 +5,7 @@ using namespace mod::storydialog;
 static unsigned failures=0;
 #define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"storydialog oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 struct Fake:Port {
-    bool up=false,current=false,slotsIn=false,cancelled=false,overOpened=false;int chosen=-1;unsigned opens=0,restores=0,closes=0,titles=0;
+    bool up=false,current=false,slotsIn=false,cancelled=false,overOpened=false,controller=true;int chosen=-1;unsigned opens=0,restores=0,closes=0,titles=0,locks=0,unlocks=0;
     std::string refuse;std::vector<std::u16string> rows;std::u16string title;bool titleWorks=true;bool neverCurrent=false;
     std::string open(const std::vector<std::u16string>& r,const std::u16string& t,bool over) override {
         if(!refuse.empty())return refuse;
@@ -14,6 +14,8 @@ struct Fake:Port {
     void close() override {++closes;up=false;current=false;}
     void restore() override {++restores;slotsIn=false;}
     Seen seen() override {return {up,current,chosen,cancelled};}
+    bool lockControls() override {if(!controller)return false;++locks;return true;}
+    void unlockControls() override {++unlocks;}
     void pick(int row){chosen=row;up=false;current=false;}
     void backOut(){up=false;current=false;}
 };
@@ -76,6 +78,32 @@ static void ending(){
     {Dialogs d;Fake f;d.step(1000,{want("a")},ok(),f);d.shutdown(f);CHECK(!f.slotsIn&&f.closes==1&&!d.up());}
     {Dialogs d;Fake f;f.slotsIn=true;d.shutdown(f);CHECK(!f.slotsIn);}
 }
+// Opened unpaused, the Esc that backs out of a dialogue also reached the game's pause menu on its release: the player's
+// controls are locked from the open until the dialogue has closed and the answer keys have been up for Hold::SettleMs.
+static void holding(){
+    using mod::dialog::Hold;
+    {   // Esc backs out; it is still down when the dialogue has gone, then comes up.
+        Dialogs d;Fake f;d.step(1000,{want("a")},ok(),f);CHECK(d.holding()&&f.locks==1);
+        d.settle(f,false,1050);d.settle(f,true,1100);CHECK(d.holding());
+        f.backOut();d.settle(f,true,1110);auto r=d.step(1110,{want("a")},ok(),f);CHECK(r.size()==1&&r[0].outcome==Outcome::Later&&!d.up());
+        for(uint64_t t=1120;t<1400;t+=20)d.settle(f,true,t);
+        CHECK(d.holding()&&f.unlocks==0);   // closed, Esc still down: a release now would be a new tap
+        d.settle(f,false,1400);d.settle(f,false,1400+Hold::SettleMs-1);CHECK(d.holding());
+        d.settle(f,false,1400+Hold::SettleMs);CHECK(!d.holding()&&f.unlocks==1);
+        d.settle(f,false,9000);CHECK(f.unlocks==1&&f.locks==1);}
+    {   // A row chosen with Enter: the same, until Enter is up.
+        Dialogs d;Fake f;d.step(1000,{want("a")},ok(),f);f.pick(0);d.step(1100,{want("a")},ok(),f);d.settle(f,true,1100);
+        d.settle(f,true,2000);CHECK(d.holding());d.settle(f,false,2000);d.settle(f,false,2000+Hold::SettleMs);CHECK(!d.holding()&&f.unlocks==1);}
+    {   // A key that never reads up: given back MaxHeldMs after the close.
+        Dialogs d;Fake f;d.step(1000,{want("a")},ok(),f);f.backOut();d.settle(f,true,1100);
+        d.settle(f,true,1100+Hold::MaxHeldMs-1);CHECK(d.holding());d.settle(f,true,1100+Hold::MaxHeldMs);CHECK(!d.holding()&&f.unlocks==1);}
+    {   // Unload with a dialogue up: closed and the controls given back at once.
+        Dialogs d;Fake f;d.step(1000,{want("a")},ok(),f);d.shutdown(f);CHECK(!d.holding()&&f.unlocks==1);}
+    {   // A refused open takes nothing; no controller to lock: the dialogue still opens, nothing is given back.
+        Dialogs d;Fake f;f.refuse="busy";d.step(1000,{want("a")},ok(),f);CHECK(!d.holding()&&f.locks==0);
+        Dialogs e;Fake g;g.controller=false;e.step(1000,{want("a")},ok(),g);CHECK(g.opens==1&&!e.holding());
+        g.backOut();e.step(1100,{want("a")},ok(),g);e.settle(g,false,9000);CHECK(g.unlocks==0);}
+}
 static void titles(){
     Dialogs d;Fake f;auto w=want("a");d.step(1000,{w},ok(),f);
     w.title="Title a 40 s";d.step(1500,{w},ok(),f);CHECK(f.titles==0);   // at most one a second
@@ -86,7 +114,7 @@ static void titles(){
     CHECK(wide("a\xc3\xa9\xe2\x82\xac")==std::u16string(u"aé€")&&wide("\xf0\x9f\x98\x80")==std::u16string(u"\xd83d\xde00"));
 }
 int main(){
-    opening();screens();ending();titles();
+    opening();screens();ending();holding();titles();
     if(failures){std::fprintf(stderr,"%u storydialog oracle failures\n",failures);return 1;}
-    std::puts("storydialog: open, screens, answers, timeout, unload and titles passed");return 0;
+    std::puts("storydialog: open, screens, answers, timeout, unload, controls hold and titles passed");return 0;
 }
