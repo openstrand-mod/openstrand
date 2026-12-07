@@ -974,7 +974,7 @@ namespace mod_runtime {
         }
         auto records=handSeen;
 #ifndef MOD_FAKE_NETWORK
-        for(auto& r:records)if(mod::cargo::location(r)==mod::cargo::OnPorter&&mod::cargo::kind(r)==mod::cargo::PrivateKind&&r.def){
+        for(auto& r:records)if(mod::cargo::location(r)==mod::cargo::OnPorter&&mod::cargo::gearKind(mod::cargo::kind(r))&&r.def){
             uint8_t c=0;if(sampler->read(r.def+mod::cargo::CaseTypeInItem,&c,1))r.caseType=c;}
 #endif
         const auto choice=mod::handover::choose(handCarried(),records);

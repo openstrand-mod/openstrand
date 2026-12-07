@@ -40,14 +40,15 @@ inline uint8_t location(const Record& r){return uint8_t(r.state>>8);}
 // 0 Normal, 1 MainWeapon, 2 SubWeapon, 3 Item, 4 Cart, 5 Body, then 6 equipment and 7 raw-material contents). Not the
 // category (that is +104). Live census 2026-12-07 (283 records): 7 on exactly the raw materials, 0 or 3 on ordinary
 // cases, 0..2 on weapons, PCCs and ladders, 6 on equipment, 5 on the president's corpse (story cargo).
-constexpr uint8_t KindNormal=0,KindCart=4,KindBody=5,KindMaterial=7;
+constexpr uint8_t KindNormal=0,KindMainWeapon=1,KindSubWeapon=2,KindCart=4,KindBody=5,KindMaterial=7;
 // What the case ledger shares when a porter sets it down: every kind but a cart (its record makes a floating-carrier
 // actor of its own) and a body (story cargo: a copy, or one deleted because it was picked up elsewhere, could break a story).
 inline bool shareableKind(uint8_t kind){return kind!=KindCart&&kind!=KindBody;}
 // Raw materials: the kind the vehicle load takes.
 constexpr uint8_t SharedKind=KindMaterial;
-// The hand-over's gear (handover.h): kind 0 with a weapon, PCC, ladder or anchor case type.
-constexpr uint8_t PrivateKind=KindNormal;
+// The kinds the hand-over's gear has (handover.h: a weapon, PCC, ladder or anchor case type): the game gives weapons,
+// PCCs and ladders 1 (MainWeapon) or 2 (SubWeapon), a few weapons 0 (the census above).
+inline bool gearKind(uint8_t k){return k==KindNormal||k==KindMainWeapon||k==KindSubWeapon;}
 // DSGameBaggageListItem +0x3b TypeOfCase (EDSGameBaggageListItem_BaggageCaseType, static 2026-11-21): 0 Normal,
 // 1 LiquidOnly, 2 Weapon, 3 Item, 4 Equipment, 5 BBPod, 6 BodyBag, 7 Dummy, 8 Handcuffs, 9 Material, 10 Cart,
 // 11 ConstractionMachine (the PCC), 12 Ladder, 13 Delicate, 14 Rope (the climbing anchor), 15 Vehicle, 16 LivingThing,

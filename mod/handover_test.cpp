@@ -65,18 +65,25 @@ static void choosing(){
     c=choose(std::vector<mod::carry::Item>{item(6,1,0,0),item(2,14,0,0)},recs);CHECK(c.refused);   // a record in the world; a gear slot
     c=choose(std::vector<mod::carry::Item>{},recs);CHECK(c.refused&&std::string(c.refused)=="You carry no cargo to hand over.");
     c=choose(std::nullopt,recs);CHECK(!c.refused&&c.index==3);
-    // His own gear (kind 0): a weapon, a PCC, a ladder or a climbing anchor, from the back, an arm, the waist or a carrier;
-    // not from a hand, not when the carrier chain is not readable, and no other gear (an item, equipment, unknown).
-    auto gear=[](uint32_t index,uint32_t hash,uint8_t type){auto r=record(index,hash,mod::cargo::OnPorter,mod::cargo::PrivateKind);r.caseType=type;return r;};
-    std::vector<mod::cargo::Record> kit={gear(21,31,mod::cargo::CaseLadder),gear(22,32,mod::cargo::CaseItem),gear(23,33,mod::cargo::CaseWeapon),
-                                         gear(24,34,mod::cargo::CaseMachine),gear(25,35,mod::cargo::CaseRope),gear(26,36,mod::cargo::NoCase),gear(27,37,mod::cargo::CaseEquipment)};
+    // His own gear: a weapon, a PCC, a ladder or a climbing anchor, from the back, an arm, the waist or a carrier; not from
+    // a hand, not when the carrier chain is not readable, and no other gear (an item, equipment, unknown). The kinds are
+    // the live census's: ladders and PCCs 1 (MainWeapon), weapons 2 (SubWeapon), 1 or 0.
+    auto gear=[](uint32_t index,uint32_t hash,uint8_t type,uint8_t kind=mod::cargo::KindNormal){
+        auto r=record(index,hash,mod::cargo::OnPorter,kind);r.caseType=type;return r;};
+    std::vector<mod::cargo::Record> kit={gear(21,31,mod::cargo::CaseLadder,mod::cargo::KindMainWeapon),gear(22,32,mod::cargo::CaseItem),
+                                         gear(23,33,mod::cargo::CaseWeapon,mod::cargo::KindSubWeapon),gear(24,34,mod::cargo::CaseMachine,mod::cargo::KindMainWeapon),
+                                         gear(25,35,mod::cargo::CaseRope),gear(26,36,mod::cargo::NoCase),gear(27,37,mod::cargo::CaseEquipment),
+                                         gear(29,39,mod::cargo::CaseWeapon),gear(30,40,mod::cargo::CaseWeapon,mod::cargo::KindMainWeapon),
+                                         gear(41,51,mod::cargo::CaseWeapon,3),gear(42,52,4,6)};
     CHECK(equipment(mod::cargo::CaseLadder)&&equipment(mod::cargo::CaseWeapon)&&equipment(mod::cargo::CaseMachine)&&equipment(mod::cargo::CaseRope));
     CHECK(!equipment(mod::cargo::CaseItem)&&!equipment(mod::cargo::CaseEquipment)&&!equipment(mod::cargo::NoCase)&&!equipment(0));
-    for(uint32_t i:{21u,23u,24u,25u})for(uint8_t slot:{1,2,5,8,9}){
+    for(uint32_t i:{21u,23u,24u,25u,29u,30u})for(uint8_t slot:{1,2,5,8,9}){
         c=choose(std::vector<mod::carry::Item>{item(i,slot,0,0)},kit);CHECK(!c.refused&&c.index==i&&c.gear);}
     c=choose(std::vector<mod::carry::Item>{item(22,1,0,0)},kit);CHECK(c.refused&&std::string(c.refused).find("stays with you")!=std::string::npos);
     c=choose(std::vector<mod::carry::Item>{item(26,1,0,0)},kit);CHECK(c.refused);
     c=choose(std::vector<mod::carry::Item>{item(27,1,0,0)},kit);CHECK(c.refused);
+    c=choose(std::vector<mod::carry::Item>{item(41,1,0,0)},kit);CHECK(c.refused&&std::string(c.refused)=="This cargo cannot be handed over.");   // kind 3 (an item)
+    c=choose(std::vector<mod::carry::Item>{item(42,1,0,0)},kit);CHECK(c.refused&&std::string(c.refused)=="This cargo cannot be handed over.");   // kind 6 (equipment)
     c=choose(std::vector<mod::carry::Item>{item(21,6,0,0)},kit);CHECK(c.refused&&std::string(c.refused).find("on your back")!=std::string::npos);   // in a hand
     c=choose(std::vector<mod::carry::Item>{item(23,7,0,0)},kit);CHECK(c.refused);
     c=choose(std::vector<mod::carry::Item>{item(23,10,0,0)},kit);CHECK(c.refused&&std::string(c.refused)=="You carry no cargo to hand over.");   // a weapon slot: not cargo
@@ -222,7 +229,7 @@ static void courier(){
 // nothing handed over: never the other ladder.
 static void gear(){
     const uint32_t Ladder=0x5a5a;
-    auto ladder=[&](uint32_t index){auto r=record(index,Ladder,mod::cargo::OnPorter,mod::cargo::PrivateKind);r.caseType=mod::cargo::CaseLadder;return r;};
+    auto ladder=[&](uint32_t index){auto r=record(index,Ladder,mod::cargo::OnPorter,mod::cargo::KindMainWeapon);r.caseType=mod::cargo::CaseLadder;return r;};   // a live ladder's kind
     auto item=[](uint32_t index,uint8_t slot){mod::carry::Item i;i.index=index;i.slot=slot;return i;};
     {   Server s;Game ann("Ann",1,{0,0,0}),bob("Bob",2,{2,0,0});ann.records={ladder(5),ladder(9)};
         ann.pressCarried(s,{&bob},{item(9,6),item(5,1)});CHECK(ann.said(u"You offer Bob your cargo."));

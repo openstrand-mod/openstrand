@@ -18,6 +18,14 @@ std::u16string who(const std::string& name){
 const cargo::Record* recordAt(const std::vector<cargo::Record>& records,uint32_t index){
     for(auto& r:records)if(r.index==index)return &r;
     return nullptr;}
+// Gear's kinds (cargo.h): weapons, PCCs and ladders are 1 or 2 live, a few weapons 0.
+bool gearKind(uint8_t k){
+#ifndef MUTANT_HANDOVER_GEAR_KIND_ZERO
+    return cargo::gearKind(k);
+#else
+    return k==cargo::KindNormal;   // the mutant: only kind 0, which no live PCC or ladder has
+#endif
+}
 // May this record be handed over: on the porter, no order's, ordinary cargo or gear of the four kinds carried where
 // a hand is not using it (placed: in a cargo slot the carrier chain names; hand: a hand slot).
 const char* refusal(const cargo::Record& r,bool placed,bool hand){
@@ -26,7 +34,7 @@ const char* refusal(const cargo::Record& r,bool placed,bool hand){
 #endif
     const uint8_t k=cargo::kind(r);
     if(k==cargo::SharedKind)return nullptr;
-    if(k!=cargo::PrivateKind)return "This cargo cannot be handed over.";
+    if(!gearKind(k))return "This cargo cannot be handed over.";
 #ifndef MUTANT_HANDOVER_EQUIPMENT_ANY
     if(!equipment(r.caseType))return "This item stays with you: weapons, PCCs, ladders and climbing anchors can be handed over.";
 #endif
@@ -45,7 +53,7 @@ Choice choose(const std::optional<std::vector<carry::Item>>& carried,const std::
         const cargo::Record* r=recordAt(records,index);
         if(!r||cargo::location(*r)!=cargo::OnPorter)return false;
         if(const char* no=refusal(*r,placed,hand)){if(!why)why=no;return false;}
-        c.hash=r->hash;c.index=r->index;c.gear=cargo::kind(*r)==cargo::PrivateKind;return true;};
+        c.hash=r->hash;c.index=r->index;c.gear=gearKind(cargo::kind(*r));return true;};
     if(carried){
         // The hand first (what he holds), then the top of his back, then anything else on him.
         std::vector<carry::Item> order(carried->begin(),carried->end());
@@ -291,7 +299,7 @@ Step Desk::step(const std::vector<cargo::Record>& records,const std::array<doubl
             // Gear: only the record offered (its case and slot were checked then; another of the same item may be worn
             // or in a weapon slot). Cargo: the offered record, else another of the item on him (records move).
 #ifndef MUTANT_HANDOVER_GEAR_OTHER
-            if(o.gear){if(!onPorter(r,o.hash)||r->mission||cargo::kind(*r)!=cargo::PrivateKind)r=nullptr;}
+            if(o.gear){if(!onPorter(r,o.hash)||r->mission||!gearKind(cargo::kind(*r)))r=nullptr;}
 #else
             if(o.gear){if(!onPorter(r,o.hash))for(auto& x:records)if(x.hash==o.hash&&cargo::location(x)==cargo::OnPorter)r=&x;}   // the mutant: another of the item
 #endif
@@ -299,7 +307,7 @@ Step Desk::step(const std::vector<cargo::Record>& records,const std::array<doubl
             if(r){Act a;a.kind=Act::Remove;a.hash=o.hash;a.index=r->index;a.id=o.id;pending_.act.push_back(a);o.index=r->index;o.removed=true;o.phase=Phase::Removed;o.sentAt=now;
                 std::ostringstream n;n<<"HANDOVER "<<o.id<<": removing record "<<r->index<<" (item "<<o.hash<<")";note(n.str());}
 #ifndef MUTANT_HANDOVER_GEAR_ADOPTED
-            else if(o.adopted&&std::any_of(records.begin(),records.end(),[&](const cargo::Record& x){return x.hash==o.hash&&cargo::location(x)==cargo::OnPorter&&cargo::kind(x)==cargo::PrivateKind;})){
+            else if(o.adopted&&std::any_of(records.begin(),records.end(),[&](const cargo::Record& x){return x.hash==o.hash&&cargo::location(x)==cargo::OnPorter&&gearKind(cargo::kind(x));})){
                 // After a restart the offer's record is not known: gear of the item still on him may be the offered one or
                 // another (worn, in a weapon slot). Nothing is taken: the hand-over ends and he keeps it.
                 Say s;s.op=Op::Cannot;s.id=o.id;send(s);o.phase=Phase::Cannot;o.sentAt=now;note("HANDOVER "+o.id+": after a restart, gear of the item is still on the porter: not taken, nothing handed over");}

@@ -267,7 +267,7 @@ MOD_API int mod_test_set_carry(const char* spec) {
     auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeCarried=*summary;return 1;
 }
 // The fake porter's load for cargo handed over: "hash[,hash...]" (a trailing "o": an order's case), "none" for nothing.
-// "hash gCASE" is his own gear (kind 0) of that case type; "@SLOT" after any item puts it in that carrier slot (then
+// "hash gCASE" is his own gear of that case type, kind 0, or kind K with "kK" after it (live PCCs and ladders are 1); "@SLOT" after any item puts it in that carrier slot (then
 // the carrier is readable, the others in slot 1).
 MOD_API int mod_test_hand_set(const char* spec) {
     std::lock_guard<std::mutex> lock(lifecycle);if(!runtime||!spec)return 0;
@@ -277,7 +277,9 @@ MOD_API int mod_test_hand_set(const char* spec) {
             mod::cargo::Record x;x.index=index++;x.state=uint32_t(mod::cargo::OnPorter)<<8|mod::cargo::SharedKind;
             try{
                 if(auto at=item.find('@');at!=std::string::npos){slots[x.index]=uint8_t(std::stoul(item.substr(at+1)));item.resize(at);}
-                if(auto g=item.find('g');g!=std::string::npos){x.state=uint32_t(mod::cargo::OnPorter)<<8|mod::cargo::PrivateKind;x.caseType=uint8_t(std::stoul(item.substr(g+1)));item.resize(g);}
+                uint8_t kind=mod::cargo::KindNormal;
+                if(auto k=item.find('k');k!=std::string::npos){kind=uint8_t(std::stoul(item.substr(k+1)));item.resize(k);}
+                if(auto g=item.find('g');g!=std::string::npos){x.state=uint32_t(mod::cargo::OnPorter)<<8|kind;x.caseType=uint8_t(std::stoul(item.substr(g+1)));item.resize(g);}
                 if(!item.empty()&&item.back()=='o'){x.mission=77;item.pop_back();}
                 x.hash=uint32_t(std::stoul(item));}catch(const std::exception&){return 0;}
             if(!x.hash)return 0;

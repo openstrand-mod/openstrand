@@ -9281,7 +9281,8 @@ that path reads the item's case or contents type, so a weapon's, a PCC's, a ladd
 crate's (statically; the record's category and what the game draws for it are for a live run). The giver's side is the
 ordinary `DeleteBaggage` on the record offered (location byte 2 is accepted, above).
 
-What the mod does (`handover.h`): besides ordinary cargo (kind 7), the porter's own gear (kind 0) whose case type is
+What the mod does (`handover.h`): besides ordinary cargo (kind 7), the porter's own gear (kind 0, 1 or 2: the live census
+of 2026-12-07 found weapons, PCCs and ladders at 1 MainWeapon or 2 SubWeapon, a few weapons at 0) whose case type is
 Weapon, ConstractionMachine, Ladder or Rope may be handed over, only from a cargo slot the carrier chain names that is not a
 hand (slots 1..5, 8, 9: back, arms, waist, carriers; a weapon in slots 10..12, the weapon slots, is not cargo); only that
 record is taken out (after a restart of the giver's mod the record is not known, and the hand-over ends with the gear kept).

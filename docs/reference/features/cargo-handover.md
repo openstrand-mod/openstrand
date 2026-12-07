@@ -32,7 +32,8 @@ server's notice token (`handover.h`; the server's side [Cargo handed over](../se
   taker's, and a case without its order in the taker's world could not be delivered for either of them. The game's own
   way to have another porter deliver an order's cargo is lost cargo: set it down. Story cargo is refused too.
 - **His own gear of four kinds** goes too (2026-11-21, not run in a game): a weapon, a PCC, a ladder or a climbing anchor
-  (the record's kind 0, Private, and its item's case type Weapon, ConstractionMachine, Ladder or Rope; `game_offsets.md`,
+  (the record's kind 0, 1 or 2, as a live census found on weapons, PCCs and ladders, and its item's case type Weapon,
+  ConstractionMachine, Ladder or Rope; `game_offsets.md`,
   "Handing equipment over"), carried on the back, an arm, the waist or a carrier (not in a hand: "Put the equipment on
   your back first, then hand it over."; not when the carrier chain cannot be read). Only the record offered is taken out
   (another of the same item may be worn or in a weapon slot); after a restart of the giver's mod that record is not
@@ -41,8 +42,9 @@ server's notice token (`handover.h`; the server's side [Cargo handed over](../se
   bags, equipment) is refused: "This item stays with you: weapons, PCCs, ladders and climbing anchors can be handed
   over." The server's side does not change (it holds the item's hash). Log line `HANDOVER gear chosen: item H record I
   case type T`. Tests: `handover_test.cpp` (the choice; the offered record taken, never another; a moved record; a
-  restart), mutants `HANDOVER_EQUIPMENT_ANY`, `_EQUIPMENT_HAND`, `_GEAR_OTHER`, `_GEAR_ADOPTED`; `test_handover_group.py`
-  `equipment` (a ladder handed over through the real `openstrand-server`, an item kept; the fake load spec `HASHgCASE@SLOT`).
+  restart), mutants `HANDOVER_EQUIPMENT_ANY`, `_EQUIPMENT_HAND`, `_GEAR_OTHER`, `_GEAR_ADOPTED`, `_GEAR_KIND_ZERO`;
+  `test_handover_group.py` `equipment` (a kind 1 ladder handed over through the real `openstrand-server`, an item kept;
+  the fake load spec `HASHgCASE[kKIND]@SLOT`).
 
 **With `case_ledger` on**, H on a case of the [case ledger](../../design/case-ledger.md) (ordinary cargo, kind 7, no order) is not
 an offer: the porter's game sends the ledger's `give` for that case at once, to the nearest other player within 4 m (named by

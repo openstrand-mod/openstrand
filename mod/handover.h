@@ -12,7 +12,7 @@
 // whose hand-over went void after he took the item out (he released too late) gets it back in his load.
 //
 // What may be handed over: the cargo the porter holds in a hand, else the top case of his back, else any case on him;
-// ordinary cargo (record kind 7) that belongs to no order, and his own gear (kind 0, Private) of four kinds: a weapon, a
+// ordinary cargo (record kind 7) that belongs to no order, and his own gear (kind 0, 1 or 2) of four kinds: a weapon, a
 // PCC, a ladder or a climbing anchor (the item's case type, cargo.h), carried in a cargo slot that is not a hand (the
 // back, an arm, the waist or a carrier; a hand may be using it, and with the carrier chain not readable it is not known
 // where it is). An order's case stays with its porter: the order is in his save, not the taker's (the game's own way to

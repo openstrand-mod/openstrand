@@ -657,7 +657,7 @@ VEHICLELOAD_SRC = vehicleload_test.cpp vehicleload.cpp handover.cpp nametag.cpp 
 VEHICLELOAD_MUTANTS = LOAD_REACH LOAD_BLIND LOAD_RECEIVED_EARLY LOAD_RELEASE_EARLY LOAD_ACCEPT_ANY LOAD_RIDDEN_ANY LOAD_SLOT_ZERO
 build/vehicleload-test: $(VEHICLELOAD_SRC) vehicleload.h handover.h ../world/handover.h ../world/json.h cargo.h carry_visual.h nametag.h | build
 	$(CXX) $(FLAGS) -pthread $(VEHICLELOAD_SRC) -o $@
-HANDOVER_MUTANTS = HANDOVER_ORDER HANDOVER_REACH HANDOVER_KEEP_VOID HANDOVER_RELEASE_EARLY HANDOVER_RECEIVED_BLIND HANDOVER_GIVE_AGAIN HANDOVER_EQUIPMENT_ANY HANDOVER_EQUIPMENT_HAND HANDOVER_GEAR_OTHER HANDOVER_GEAR_ADOPTED
+HANDOVER_MUTANTS = HANDOVER_ORDER HANDOVER_REACH HANDOVER_KEEP_VOID HANDOVER_RELEASE_EARLY HANDOVER_RECEIVED_BLIND HANDOVER_GIVE_AGAIN HANDOVER_EQUIPMENT_ANY HANDOVER_EQUIPMENT_HAND HANDOVER_GEAR_OTHER HANDOVER_GEAR_ADOPTED HANDOVER_GEAR_KIND_ZERO
 build/handover-test: $(HANDOVER_SRC) handover.h ../world/handover.h ../world/json.h cargo.h carry_visual.h nametag.h | build
 	$(CXX) $(FLAGS) -pthread $(HANDOVER_SRC) -o $@
 # Lost cargo notices (lostcargo.h): the server's answer, the lines, the reader; three mutants.
@@ -1235,7 +1235,7 @@ game-thread-test: build/pickuptarget-test build/commands-test build/groupmules-t
 	$(MAKE) caseledger-test
 	$(MAKE) casecourier-test
 	./build/handover-test
-	python3 -B mutants.py --sources "$(HANDOVER_SRC)" --prefix build/mutant-handover- $(HANDOVER_MUTANTS) && echo KILLED 10 handover mutants
+	python3 -B mutants.py --sources "$(HANDOVER_SRC)" --prefix build/mutant-handover- $(HANDOVER_MUTANTS) && echo KILLED $(words $(HANDOVER_MUTANTS)) handover mutants
 	./build/vehicleload-test
 	python3 -B mutants.py --sources "$(VEHICLELOAD_SRC)" --prefix build/mutant-vehicleload- $(VEHICLELOAD_MUTANTS) && echo KILLED 7 vehicleload mutants
 	$(MAKE) lostcargo-test

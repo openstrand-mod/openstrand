@@ -89,7 +89,7 @@ def handover(library,world):
 
 LADDER,KIT=0x5a5a,0x6b6b
 def equipment(library,world):
-    """His own gear: Ann carries a ladder (gear of case type 12) under a blood bag (gear of case type 3, an item) on her
+    """His own gear: Ann carries a ladder (gear of case type 12, kind 1 as live) under a blood bag (gear of case type 3, an item) on her
     back, Bob stands 3 m from her. Ann's H offers the ladder (the item stays); Bob's H: the ladder leaves her load and is
     set down at his feet, once; her H again: the item stays with her."""
     with tempfile.TemporaryDirectory() as folder:
@@ -105,7 +105,7 @@ def equipment(library,world):
                                                                          'online_server':'http://127.0.0.1:%d/%s/k/%s/auth/ds'%(port,strand.PREFIX,name.lower())}))
             a,b=games
             for g in games:g.lib.mod_test_hand_set.argtypes=[c.c_char_p];g.lib.mod_test_hand_set.restype=c.c_int
-            oracle(a.lib.mod_test_hand_set(b'%dg12@1,%dg3@1'%(LADDER,KIT))==1,'the fake load')
+            oracle(a.lib.mod_test_hand_set(b'%dg12k1@1,%dg3@1'%(LADDER,KIT))==1,'the fake load')   # a live ladder's kind: 1
             broadcast_oracle(run(games,15,lambda:all(others(g.status())['bodies']==1 for g in games)),('the games never saw each other',[others(g.status()) for g in games]))
             oracle(run(games,10,lambda:all(hand(g.status())['on'] for g in games)),('hand-over on',[hand(g.status()) for g in games]))
             run(games,2)   # each shown to the other
