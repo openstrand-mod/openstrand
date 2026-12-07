@@ -2,6 +2,7 @@
 // spread, at most one in a gap, never an old one), which marks go (BTs first, nearest first, none beyond the range, none
 // twice, at most the wire's), how the others' scans are shown (once, never one's own, for ShowMs, a BT where this game has
 // it), the line naming the scanner, and the read-only readers over a fake process memory.
+#include "gamelayout.h"
 #include "groupscan.h"
 #include "signals.h"
 #include <cmath>
@@ -120,9 +121,9 @@ int main(){
         put64(state+StateOwner,other);CHECK(readRevealed(s,entity,8).empty());put64(state+StateOwner,entity);   // not this porter's
         put32(state+RevealCount,RevealMax+1);CHECK(readRevealed(s,entity,8).empty());put32(state+RevealCount,5);
         CHECK(readRevealed(s,0,8).empty());deny=true;CHECK(readRevealed(s,entity,8).empty());deny=false;
-        put64(base+PlayerSystem,system);putf(system+ScanRange,96.5f);CHECK(readRange(s,base)&&*readRange(s,base)==96.5f);
+        put64(base+mod::game::DSPlayerSystem::Slot,system);putf(system+ScanRange,96.5f);CHECK(readRange(s,base)&&*readRange(s,base)==96.5f);
         putf(system+ScanRange,0.f);CHECK(!readRange(s,base));putf(system+ScanRange,std::nanf(""));CHECK(!readRange(s,base));
-        put64(base+PlayerSystem,0);CHECK(!readRange(s,base));
+        put64(base+mod::game::DSPlayerSystem::Slot,0);CHECK(!readRange(s,base));
     }
     {   // The gazers: the gazer unit only (by its vtable), live actors with a locator, their id, UUID and place.
         put64(base+0x7bbb8c0,manager);put32(manager+0x440,2);put64(manager+0x448,units);

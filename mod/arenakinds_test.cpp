@@ -57,8 +57,8 @@ struct Fake {
         std::array<uint8_t, 8> code{{0x48, 0x8d, 0x05, 0, 0, 0, 0, 0xc3}};
         std::memcpy(code.data() + 3, &disp, 4);
         put(B + fnRva, code);
-        put(B + rttiRva + TypeIdOffset, typeId);
-        put(B + rttiRva + TypeRangeOffset, range);
+        put(B + rttiRva + mod::game::RTTI::TypeId, typeId);
+        put(B + rttiRva + mod::game::RTTI::TypeRange, range);
     }
     void putLink(uint64_t refAt, uint64_t handleAt, uint64_t entryAt, uint8_t flags, uint64_t obj, const char* loc,
                  const Uuid& u) {
@@ -73,10 +73,10 @@ struct Fake {
 
     Fake() {
         // Base RTTI ranges: TerritoryType id=100 span=5 (derived=103); SceneType id=200 span=4 (derived=202).
-        put(B + TerritoryType + TypeIdOffset, uint16_t(100));
-        put(B + TerritoryType + TypeRangeOffset, uint16_t(5));
-        put(B + SceneType + TypeIdOffset, uint16_t(200));
-        put(B + SceneType + TypeRangeOffset, uint16_t(4));
+        put(B + TerritoryType + mod::game::RTTI::TypeId, uint16_t(100));
+        put(B + TerritoryType + mod::game::RTTI::TypeRange, uint16_t(5));
+        put(B + SceneType + mod::game::RTTI::TypeId, uint16_t(200));
+        put(B + SceneType + mod::game::RTTI::TypeRange, uint16_t(4));
         putRttiGetter(DerivedTerritoryVt, DerivedTerritoryFn, DerivedTerritoryRtti, 103, 0);
         putRttiGetter(DerivedSceneVt, DerivedSceneFn, DerivedSceneRtti, 202, 0);
 
@@ -86,29 +86,29 @@ struct Fake {
         put(AR + AreaId, uint16_t(200));
 
         // Catcher manager: 2 listed territories (octopus base class, quad DERIVED class).
-        put(B + CatcherSlot, CM);
-        put(CM + TerritoryCount, int32_t(2));
-        put(CM + TerritoryArray, TA);
+        put(B + mod::game::DSCatcherManager::Slot, CM);
+        put(CM + mod::game::DSCatcherManager::TerritoryCount, int32_t(2));
+        put(CM + mod::game::DSCatcherManager::Territories, TA);
         put(TA, T_OCT);
         put(TA + 8, T_QUAD);
 
         // Octopus territory + resource + base Scene.
         zero(T_OCT, 0x200);
-        put(T_OCT, B + TerritoryClass);
-        put(T_OCT + TerritoryUuid, Uuid{{0x10, 0x01}});
-        put(T_OCT + TerritoryCentre, std::array<double, 3>{100.0, 200.0, 30.0});
-        put(T_OCT + TerritoryRadius, 150.0f);
-        put(T_OCT + TerritoryResource, R_OCT);
-        put(T_OCT + TerritoryParam, uint64_t(0x901000));
-        put(T_OCT + TerritoryScene, SC_OCT);
+        put(T_OCT, B + mod::game::DSCatcherTerritoryLocator::Vtable);
+        put(T_OCT + mod::game::DSCatcherTerritoryLocator::UUID, Uuid{{0x10, 0x01}});
+        put(T_OCT + mod::game::DSCatcherTerritoryLocator::Centre, std::array<double, 3>{100.0, 200.0, 30.0});
+        put(T_OCT + mod::game::DSCatcherTerritoryLocator::Radius, 150.0f);
+        put(T_OCT + mod::game::DSCatcherTerritoryLocator::Resource, R_OCT);
+        put(T_OCT + mod::game::DSCatcherTerritoryLocator::Param, uint64_t(0x901000));
+        put(T_OCT + mod::game::DSCatcherTerritoryLocator::Scene, SC_OCT);
 
         zero(R_OCT, 0x80);
         put(R_OCT + ResourceUuid, Uuid{{0x10, 0x02}});
-        put(R_OCT + ResourceOriginal, Uuid{{0x10, 0x03}});
-        put(R_OCT + ResourceType, uint8_t(0));
-        put(R_OCT + ResourcePool, uint32_t(1));
-        put(R_OCT + ResourceEntities, uint32_t(1));
-        putLink(R_OCT + ResourceBody, H_BO, E_BO, 0xf9, 0x801000, "ds/entities/npc/catchers/pe_cto_octopus",
+        put(R_OCT + mod::game::BtUnitResource::Original, Uuid{{0x10, 0x03}});
+        put(R_OCT + mod::game::BtUnitResource::CatcherType, uint8_t(0));
+        put(R_OCT + mod::game::BtUnitResource::Pool, uint32_t(1));
+        put(R_OCT + mod::game::BtUnitResource::Entities, uint32_t(1));
+        putLink(R_OCT + mod::game::BtUnitResource::Body, H_BO, E_BO, 0xf9, 0x801000, "ds/entities/npc/catchers/pe_cto_octopus",
                 Uuid{{0x10, 0x04}});
 
         zero(SC_OCT, 0x3a0);
@@ -121,20 +121,20 @@ struct Fake {
         // Quad territory (DERIVED class!) + resource + DERIVED Scene.
         zero(T_QUAD, 0x200);
         put(T_QUAD, B + DerivedTerritoryVt);
-        put(T_QUAD + TerritoryUuid, Uuid{{0x20, 0x01}});
-        put(T_QUAD + TerritoryCentre, std::array<double, 3>{668.0, 252.0, 150.0});
-        put(T_QUAD + TerritoryRadius, 230.0f);
-        put(T_QUAD + TerritoryResource, R_QUAD);
-        put(T_QUAD + TerritoryScene, SC_QUAD);
+        put(T_QUAD + mod::game::DSCatcherTerritoryLocator::UUID, Uuid{{0x20, 0x01}});
+        put(T_QUAD + mod::game::DSCatcherTerritoryLocator::Centre, std::array<double, 3>{668.0, 252.0, 150.0});
+        put(T_QUAD + mod::game::DSCatcherTerritoryLocator::Radius, 230.0f);
+        put(T_QUAD + mod::game::DSCatcherTerritoryLocator::Resource, R_QUAD);
+        put(T_QUAD + mod::game::DSCatcherTerritoryLocator::Scene, SC_QUAD);
 
         zero(R_QUAD, 0x80);
         put(R_QUAD + ResourceUuid, Uuid{{0x20, 0x02}});
-        put(R_QUAD + ResourceOriginal, Uuid{{0x20, 0x03}});
-        put(R_QUAD + ResourceType, uint8_t(1));
-        put(R_QUAD + ResourcePool, uint32_t(4));
-        put(R_QUAD + ResourceEntities, uint32_t(4));
-        put(R_QUAD + ResourceParam, uint64_t(0x902000));
-        putLink(R_QUAD + ResourceBody, H_BQ, E_BQ, 0xf9, 0x802000, "ds/entities/npc/catchers/pe_ctq_quad",
+        put(R_QUAD + mod::game::BtUnitResource::Original, Uuid{{0x20, 0x03}});
+        put(R_QUAD + mod::game::BtUnitResource::CatcherType, uint8_t(1));
+        put(R_QUAD + mod::game::BtUnitResource::Pool, uint32_t(4));
+        put(R_QUAD + mod::game::BtUnitResource::Entities, uint32_t(4));
+        put(R_QUAD + mod::game::BtUnitResource::Param, uint64_t(0x902000));
+        putLink(R_QUAD + mod::game::BtUnitResource::Body, H_BQ, E_BQ, 0xf9, 0x802000, "ds/entities/npc/catchers/pe_ctq_quad",
                 Uuid{{0x20, 0x04}});
 
         zero(SC_QUAD, 0x3a0);
@@ -146,49 +146,49 @@ struct Fake {
         // Ghost unit resource (not in C+0x308 yet, only in actor manager + streaming collection).
         zero(R_GHOST, 0x80);
         put(R_GHOST + ResourceUuid, Uuid{{0x40, 0x02}});
-        put(R_GHOST + ResourceOriginal, Uuid{{0x40, 0x03}});
-        put(R_GHOST + ResourceType, uint8_t(4));
-        put(R_GHOST + ResourcePool, uint32_t(1));
-        put(R_GHOST + ResourceEntities, uint32_t(1));
-        putLink(R_GHOST + ResourceBody, H_BG, E_BG, 0xf9, 0x804000, "ds/entities/npc/catchers/pe_ctg_ghost",
+        put(R_GHOST + mod::game::BtUnitResource::Original, Uuid{{0x40, 0x03}});
+        put(R_GHOST + mod::game::BtUnitResource::CatcherType, uint8_t(4));
+        put(R_GHOST + mod::game::BtUnitResource::Pool, uint32_t(1));
+        put(R_GHOST + mod::game::BtUnitResource::Entities, uint32_t(1));
+        putLink(R_GHOST + mod::game::BtUnitResource::Body, H_BG, E_BG, 0xf9, 0x804000, "ds/entities/npc/catchers/pe_ctg_ghost",
                 Uuid{{0x40, 0x04}});
 
         // Actor manager units: octopus, quad (pool 4, 1 live), ghost, and jellyfish.
-        put(B + ActorManagerSlot, AM);
-        put(AM + Units, int32_t(4));
-        put(AM + UnitArray, UA);
+        put(B + mod::game::GameActorManager::Slot, AM);
+        put(AM + mod::game::GameActorManager::UnitCount, int32_t(4));
+        put(AM + mod::game::GameActorManager::Units, UA);
         put(UA, U_OCT);
         put(UA + 8, U_QUAD);
         put(UA + 16, U_GHOST);
         put(UA + 24, U_JELLY);
 
         zero(U_OCT, 0x280);
-        put(U_OCT, B + CatcherUnitClass);
-        put(U_OCT + UnitPool, uint32_t(1));
-        put(U_OCT + UnitResource, R_OCT);
+        put(U_OCT, B + mod::game::DSCatcherGameActorUnit::Vtable);
+        put(U_OCT + mod::game::GameActorUnit::ActorCount, uint32_t(1));
+        put(U_OCT + mod::game::GameActorUnit::Resource, R_OCT);
         put(U_OCT + UnitEntitySlots, int32_t(1));
 
         zero(U_QUAD, 0x280);
-        put(U_QUAD, B + CatcherUnitClass);
-        put(U_QUAD + UnitPool, uint32_t(4));
-        put(U_QUAD + UnitActors, ACT_QUAD);
-        put(U_QUAD + UnitResource, R_QUAD);
+        put(U_QUAD, B + mod::game::DSCatcherGameActorUnit::Vtable);
+        put(U_QUAD + mod::game::GameActorUnit::ActorCount, uint32_t(4));
+        put(U_QUAD + mod::game::GameActorUnit::Actors, ACT_QUAD);
+        put(U_QUAD + mod::game::GameActorUnit::Resource, R_QUAD);
         put(U_QUAD + UnitEntitySlots, int32_t(4));
         put(ACT_QUAD, A0);
         put(ACT_QUAD + 8, A1);
         put(ACT_QUAD + 16, uint64_t(0));
         put(ACT_QUAD + 24, uint64_t(0));
-        put(A0 + ActorLive, uint8_t(1));
-        put(A1 + ActorLive, uint8_t(0));
+        put(A0 + mod::game::GameActor::Live, uint8_t(1));
+        put(A1 + mod::game::GameActor::Live, uint8_t(0));
 
         zero(U_GHOST, 0x280);
-        put(U_GHOST, B + CatcherUnitClass);
-        put(U_GHOST + UnitPool, uint32_t(1));
-        put(U_GHOST + UnitResource, R_GHOST);
+        put(U_GHOST, B + mod::game::DSCatcherGameActorUnit::Vtable);
+        put(U_GHOST + mod::game::GameActorUnit::ActorCount, uint32_t(1));
+        put(U_GHOST + mod::game::GameActorUnit::Resource, R_GHOST);
         put(U_GHOST + UnitEntitySlots, int32_t(1));
 
         zero(U_JELLY, 0x100);
-        put(U_JELLY, B + JellyfishUnitClass);
+        put(U_JELLY, B + mod::game::DSCatcherJellyfishGameActorUnit::Vtable);
 
         // File ObjectCollections in streaming manager map: each holds a template territory (including DERIVED quad!).
         zero(C_OCT, 0x60);
@@ -197,9 +197,9 @@ struct Fake {
         put(C_OCT + CollectionArray, OA_OCT);
         put(OA_OCT, TMPL_OCT);
         zero(TMPL_OCT, 0x200);
-        put(TMPL_OCT, B + TerritoryClass);
-        put(TMPL_OCT + TerritoryUuid, Uuid{{0x10, 0x99}});
-        put(TMPL_OCT + TerritoryResource, R_OCT);
+        put(TMPL_OCT, B + mod::game::DSCatcherTerritoryLocator::Vtable);
+        put(TMPL_OCT + mod::game::DSCatcherTerritoryLocator::UUID, Uuid{{0x10, 0x99}});
+        put(TMPL_OCT + mod::game::DSCatcherTerritoryLocator::Resource, R_OCT);
 
         zero(C_QUAD, 0x60);
         put(C_QUAD, B + CollectionClass);
@@ -208,8 +208,8 @@ struct Fake {
         put(OA_QUAD, TMPL_QUAD);
         zero(TMPL_QUAD, 0x200);
         put(TMPL_QUAD, B + DerivedTerritoryVt);
-        put(TMPL_QUAD + TerritoryUuid, Uuid{{0x20, 0x99}});
-        put(TMPL_QUAD + TerritoryResource, R_QUAD);
+        put(TMPL_QUAD + mod::game::DSCatcherTerritoryLocator::UUID, Uuid{{0x20, 0x99}});
+        put(TMPL_QUAD + mod::game::DSCatcherTerritoryLocator::Resource, R_QUAD);
 
         zero(C_GHOST, 0x60);
         put(C_GHOST, B + CollectionClass);
@@ -217,9 +217,9 @@ struct Fake {
         put(C_GHOST + CollectionArray, OA_GHOST);
         put(OA_GHOST, TMPL_GHOST);
         zero(TMPL_GHOST, 0x200);
-        put(TMPL_GHOST, B + TerritoryClass);
-        put(TMPL_GHOST + TerritoryUuid, Uuid{{0x40, 0x99}});
-        put(TMPL_GHOST + TerritoryResource, R_GHOST);
+        put(TMPL_GHOST, B + mod::game::DSCatcherTerritoryLocator::Vtable);
+        put(TMPL_GHOST + mod::game::DSCatcherTerritoryLocator::UUID, Uuid{{0x40, 0x99}});
+        put(TMPL_GHOST + mod::game::DSCatcherTerritoryLocator::Resource, R_GHOST);
 
         put(E_GHOST, putStr("levels/worlds/_l400_area04/leveldata/gl_ld/ghost_catcher_objects"));
         put(E_GHOST + EntryUuid, Uuid{{0x40, 0x06}});
@@ -298,12 +298,12 @@ struct StreamWorld {
         put(RA, ROOT);
         put(MG + al::AllCount, int32_t(0));
         put(MG + al::AllArray, AA);
-        put(B + al::CatcherSlot, CM);
-        put(CM + al::TerritoryCount, int32_t(0));
-        put(CM + al::TerritoryArray, TA);
-        put(B + al::ActorManagerSlot, AM);
-        put(AM + al::Units, int32_t(0));
-        put(AM + al::UnitArray, UL);
+        put(B + mod::game::DSCatcherManager::Slot, CM);
+        put(CM + mod::game::DSCatcherManager::TerritoryCount, int32_t(0));
+        put(CM + mod::game::DSCatcherManager::Territories, TA);
+        put(B + mod::game::GameActorManager::Slot, AM);
+        put(AM + mod::game::GameActorManager::UnitCount, int32_t(0));
+        put(AM + mod::game::GameActorManager::Units, UL);
 
         put(B + al::StreamSlot, SMO);
         for (uint64_t i = 0; i < 0x100; ++i) mem[SMO + i] = 0;
@@ -326,15 +326,15 @@ struct StreamWorld {
         for (uint64_t i = 0; i < al::RecordSize; ++i) mem[REC + i] = 0;
 
         if (derivedTerritory) {
-            put(B + TerritoryType + TypeIdOffset, uint16_t(100));
-            put(B + TerritoryType + TypeRangeOffset, uint16_t(5));
+            put(B + TerritoryType + mod::game::RTTI::TypeId, uint16_t(100));
+            put(B + TerritoryType + mod::game::RTTI::TypeRange, uint16_t(5));
             put(B + DerivedVt, B + DerivedFn);
             const int32_t disp = int32_t(int64_t(B + DerivedRtti) - int64_t(B + DerivedFn + 7));
             std::array<uint8_t, 8> code{{0x48, 0x8d, 0x05, 0, 0, 0, 0, 0xc3}};
             std::memcpy(code.data() + 3, &disp, 4);
             put(B + DerivedFn, code);
-            put(B + DerivedRtti + TypeIdOffset, uint16_t(104));
-            put(B + DerivedRtti + TypeRangeOffset, uint16_t(0));
+            put(B + DerivedRtti + mod::game::RTTI::TypeId, uint16_t(104));
+            put(B + DerivedRtti + mod::game::RTTI::TypeRange, uint16_t(0));
         }
     }
 
@@ -347,16 +347,16 @@ struct StreamWorld {
         put(COLL + CollectionArray, OA);
         put(OA, T);
         for (uint64_t i = 0; i < 0x200; ++i) mem[T + i] = 0;
-        put(T, B + (derivedTerritory ? DerivedVt : TerritoryClass));
+        put(T, B + (derivedTerritory ? DerivedVt : mod::game::DSCatcherTerritoryLocator::Vtable));
         put(T + 8, Uuid{{0x77, custom.catcherType}});
-        put(T + TerritoryResource, RES);
-        put(T + TerritoryCentre, std::array<double, 3>{10.0, 20.0, 30.0});
-        put(T + TerritoryRadius, 180.0f);
+        put(T + mod::game::DSCatcherTerritoryLocator::Resource, RES);
+        put(T + mod::game::DSCatcherTerritoryLocator::Centre, std::array<double, 3>{10.0, 20.0, 30.0});
+        put(T + mod::game::DSCatcherTerritoryLocator::Radius, 180.0f);
         for (uint64_t i = 0; i < 0x80; ++i) mem[RES + i] = 0;
-        put(RES + ResourcePool, initPool);
-        put(RES + ResourceEntities, initEnt);
-        put(RES + ResourceType, custom.catcherType);
-        put(RES + ResourceBody, BH);
+        put(RES + mod::game::BtUnitResource::Pool, initPool);
+        put(RES + mod::game::BtUnitResource::Entities, initEnt);
+        put(RES + mod::game::BtUnitResource::CatcherType, custom.catcherType);
+        put(RES + mod::game::BtUnitResource::Body, BH);
         put(BH, BE);
         put(BH + 8, uint64_t(0));
         put(BE, LTXT);
@@ -421,12 +421,12 @@ struct StreamWorld {
         };
         a.list = [this](uint64_t territory) {
             order += 'L';
-            put(CM + al::TerritoryCount, int32_t(1));
+            put(CM + mod::game::DSCatcherManager::TerritoryCount, int32_t(1));
             put(TA, territory);
         };
         a.unlist = [this](uint64_t) {
             order += 'U';
-            put(CM + al::TerritoryCount, int32_t(0));
+            put(CM + mod::game::DSCatcherManager::TerritoryCount, int32_t(0));
         };
         return a;
     }
@@ -495,15 +495,15 @@ int main() {
             CHECK(al::loaded(s, {true, true, true}, api, sw.state, log) == al::Progress::Waiting);
             sw.arrive(initPool, initPool, derived);
             CHECK(al::loaded(s, {true, true, true}, api, sw.state, log) == al::Progress::Waiting);
-            CHECK(sw.state.listed && sw.state.poolSet && sw.get<uint32_t>(StreamWorld::RES + ResourcePool) == askPool);
-            CHECK(sw.get<uint32_t>(StreamWorld::RES + ResourceEntities) == askPool);
+            CHECK(sw.state.listed && sw.state.poolSet && sw.get<uint32_t>(StreamWorld::RES + mod::game::BtUnitResource::Pool) == askPool);
+            CHECK(sw.get<uint32_t>(StreamWorld::RES + mod::game::BtUnitResource::Entities) == askPool);
             sw.bodyIn();
             CHECK(al::loaded(s, {true, true, true}, api, sw.state, log) == al::Progress::Complete);
             sw.order.clear();
             CHECK(al::unload(s, {true, true, true}, api, sw.state, log));
-            CHECK(!sw.state.active && sw.get<uint32_t>(StreamWorld::RES + ResourcePool) == initPool &&
-                  sw.get<uint32_t>(StreamWorld::RES + ResourceEntities) == initPool &&
-                  sw.get<uint64_t>(StreamWorld::T + TerritoryScene) == 0);
+            CHECK(!sw.state.active && sw.get<uint32_t>(StreamWorld::RES + mod::game::BtUnitResource::Pool) == initPool &&
+                  sw.get<uint32_t>(StreamWorld::RES + mod::game::BtUnitResource::Entities) == initPool &&
+                  sw.get<uint64_t>(StreamWorld::T + mod::game::DSCatcherTerritoryLocator::Scene) == 0);
         }
 
         // 4. `catcherloc` command parsing (stamp & type protections).
@@ -584,15 +584,15 @@ int main() {
         // 8. Bounds & managers protections.
         {
             Fake f;
-            f.put(Fake::CM + TerritoryCount, int32_t(MaxTerritories + 1));
+            f.put(Fake::CM + mod::game::DSCatcherManager::TerritoryCount, int32_t(MaxTerritories + 1));
             std::string out;
             CHECK(!probe(f.sampler(), {}, {true, true, true}, [&](const std::string& r) { out += r; }));
             CHECK(out.find("implausible") != std::string::npos);
         }
         {
             Fake f;
-            f.put(Fake::B + CatcherSlot, uint64_t(0));
-            f.put(Fake::B + ActorManagerSlot, uint64_t(0));
+            f.put(Fake::B + mod::game::DSCatcherManager::Slot, uint64_t(0));
+            f.put(Fake::B + mod::game::GameActorManager::Slot, uint64_t(0));
             f.put(Fake::B + StreamSlot, uint64_t(0));
             std::string out;
             CHECK(!probe(f.sampler(), {}, {true, true, true}, [&](const std::string& r) { out += r; }));

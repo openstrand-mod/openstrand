@@ -44,7 +44,7 @@ constexpr uint16_t DefaultRange=100;    // the range sent when the game's own co
 // it (the scan state machine clears it on every entry when a pulse fires). The player system *(image+0x7be7980) +0x205f0:
 // the scanner's range (float, metres) written when the pulse fires.
 constexpr uint64_t RevealCount=0x48d0,RevealList=0x48d8,RevealStride=0x40,RevealPoint=0x14,RevealPulse=0x28,RevealScanned=0x2d;
-constexpr uint64_t PlayerSystem=0x7be7980,ScanRange=0x205f0;
+constexpr uint64_t ScanRange=0x205f0;   // the player system's (game::DSPlayerSystem) scanner range
 constexpr int32_t RevealMax=512;
 // The game actor ids the given pulse's wave reached (actors, not script points); empty when unreadable.
 std::vector<uint32_t> readRevealed(const discovery::Sampler&,uint64_t porterEntity,uint32_t pulse);

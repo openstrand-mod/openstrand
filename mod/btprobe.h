@@ -56,6 +56,7 @@
 //
 // Pure: parse, enumerate, read, the pins, the Probe state machine on injected calls, the pose table. Windows only: native.
 #include "bossapi.h"
+#include "bt_layout.h"
 #include "discovery.h"
 #include <array>
 #include <atomic>
@@ -70,18 +71,15 @@ using Vec3=std::array<double,3>;
 constexpr double NearM=80,CopyOffsetM=6,BendDeg=60,MoveEpsM=0.05,PlaceMaxM=100000;
 constexpr uint32_t WatchEveryMs=100,StatusEveryMs=1000,AttachEveryMs=500,WatchMaxS=600;
 // The BT classes, vtables and slots (image offsets).
-constexpr uint64_t GazerActorVtable=0x3da5768,GazerUnitVtable=0x3da58a8,KnowledgeVtable=0x3da6648,CatcherActorVtable=0x3daf3e8,CatcherBaseVtable=0x3daf340;
-constexpr uint64_t GazerManagerSlot=0x7bbb8c0,CatcherManagerSlot=0x7bee060,HunterManagerSlot=0x7becbd0,HunterCrowd=0x140;
+constexpr uint64_t KnowledgeVtable=0x3da6648;
 constexpr uint64_t SlotActorPlace=0x10,SlotActorSuspended=0x60,SlotActorUpdate=0xe0,SlotKnowledgeUpdate=0x28;
 constexpr uint64_t FnActorPlace=0x22f8aa0,FnSuspended=0x22f7d40,FnActorUpdate=0x2995210,FnKnowledgeUpdate=0x29a84c0,FnEntityPlace=0x22dff80;
 // Offsets.
-constexpr uint64_t ActorLive=0x20,ActorLod=0x24,ActorPlace=0x28,ActorBasis=0x40,ActorEntityLink=0x68,ActorSuspend=0x88,ActorState=0xe8,ActorLife=0x180,
+constexpr uint64_t ActorBasis=0x40,ActorSuspend=0x88,ActorState=0xe8,ActorLife=0x180,
     ActorPhase=0x1a8,ActorPhaseTimer=0x1ac,ActorNpc=0x1b0,ActorFlags=0x1b4,ActorDistance=0x204,ActorState120=0x208,ActorState12c=0x214;
 constexpr uint32_t SuspendBit=2;
 constexpr uint64_t KRate=0x2c,KSource=0x34,KState=0x40,KOwner=0x48,KParam=0x50,KHistory=0x68,KRawBytes=0x70;
-constexpr uint64_t CatcherFull=0x138,CatcherLife=0x13c,CatcherShown=0x140,CatcherTarget=0x200;
 constexpr uint64_t CrowdState=0x108,CrowdCentre=0x90;
-constexpr uint64_t EntityPlace=0xc8,EntityBasis=0xe0,EntityModel=0xb8;
 constexpr uint32_t MaxRecords=4096,MaxJoints=512;
 
 enum class Kind:uint8_t {Gazer,Catcher,Hands};

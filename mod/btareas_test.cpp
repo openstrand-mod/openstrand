@@ -23,8 +23,8 @@ struct World {
     static constexpr uint64_t BodyHandle=0x3d0000,BodyEntry=0x3d1000,BodyObj=0x3d2000,BodyLocStr=0x3d3000;
     static constexpr uint64_t DerivedSceneVt=0x3d99000,DerivedSceneFn=0x100100,DerivedSceneType=0x4b29900;
     static constexpr uint64_t OtherTypeFn=0x100200,OtherTypeDesc=0x4b29f00;
-    static constexpr uint64_t GazerActorVt=0x3da5100,GazerSetupRva=GazerSetupFn;
-    static constexpr uint64_t JellyActorVt=0x3da8100,JellySetupRva=JellyfishSetupFn;
+    static constexpr uint64_t GazerActorVt=0x3da5100,GazerSetupRva=mod::game::CatcherNative::GazerSetup;
+    static constexpr uint64_t JellyActorVt=0x3da8100,JellySetupRva=mod::game::CatcherNative::JellySetup;
 
     std::map<uint64_t,uint8_t> mem;
     unsigned rainCalls=0;float lastRainLifetime=0.f;uint64_t lastOwner=0;Vec3 lastRainAt{};float lastRainRadius=0.f;
@@ -61,8 +61,8 @@ struct World {
         uint8_t code[8]={0x48,0x8d,0x05,0,0,0,0,0xc3};
         std::memcpy(code+3,&disp,4);
         putBytes(B+fnRva,code,8);
-        put(B+typeRva+TypeIdOffset,id);
-        put(B+typeRva+TypeRangeOffset,range);
+        put(B+typeRva+mod::game::RTTI::TypeId,id);
+        put(B+typeRva+mod::game::RTTI::TypeRange,range);
     }
 
     World(){
@@ -77,20 +77,20 @@ struct World {
         putBytes(B+WeatherRainFn,rainBytes,32);
         putBytes(B+WeatherClearFn,clearBytes,32);
         putBytes(B+GenericInsertFn,insBytes,16);
-        putBytes(B+ActorByIdFn,byIdBytes,16);
+        putBytes(B+mod::game::GameActorManager::ActorById,byIdBytes,16);
         putBytes(B+ActorReleaseFn,relBytes,16);
 
         // Reflection descriptors: Scene base [100..110], DerivedScene id=105, Unrelated id=200.
-        put(B+SceneTypeDesc+TypeIdOffset,uint16_t(100));
-        put(B+SceneTypeDesc+TypeRangeOffset,uint16_t(10));
+        put(B+SceneTypeDesc+mod::game::RTTI::TypeId,uint16_t(100));
+        put(B+SceneTypeDesc+mod::game::RTTI::TypeRange,uint16_t(10));
         installTypeGetter(DerivedSceneVt,DerivedSceneFn,DerivedSceneType,105,0);
         installTypeGetter(0x3d99100,OtherTypeFn,OtherTypeDesc,200,0);
 
         // Managers.
-        put(B+GazerManagerSlot,G);zero(G,0x400);put(G,B+0x3d99100);
-        put(G+GazerTimefall,uint8_t(0));put(G+GazerLiveIds,int32_t(1));
-        put(G+GazerAreas,int32_t(2));put(G+GazerAreaArray,AreaArr);
-        put(G+GazerActiveAreas,int32_t(1));put(G+GazerActiveAreaArray,ActiveArr);
+        put(B+mod::game::GazerManager::Slot,G);zero(G,0x400);put(G,B+0x3d99100);
+        put(G+mod::game::GazerManager::Timefall,uint8_t(0));put(G+mod::game::GazerManager::IdCount,int32_t(1));
+        put(G+mod::game::GazerManager::AreaCount,int32_t(2));put(G+mod::game::GazerManager::Areas,AreaArr);
+        put(G+mod::game::GazerManager::Active,int32_t(1));put(G+GazerActiveAreaArray,ActiveArr);
         put(AreaArr,Area1);put(AreaArr+8,Area2);
         put(ActiveArr,Area1); // Area1 is active, Area2 is inactive!
 
@@ -104,47 +104,47 @@ struct World {
         put(Area2+AreaPosition,Vec3{1500.0,1500.0,100.0});put(Area2+AreaRadius,200.f);
         put(Area2+AreaFlag,uint8_t(0));put(Area2+AreaUuid,Uuid{2,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17});
 
-        put(B+HunterManagerSlot,H);zero(H,0x200);put(H,B+0x3d99100);put(H+HunterCrowd,uint64_t(0));
-        put(B+JellyfishManagerSlot,J);zero(J,0x200);put(J,B+0x3d99100);
-        put(B+CatcherManagerSlot,C);zero(C,0x400);put(C+TerritoryCount,int32_t(1));
-        put(C+ClearedCount,int32_t(0));put(C+ClearedArray,ClearedArr);
+        put(B+mod::game::HunterManager::Slot,H);zero(H,0x200);put(H,B+0x3d99100);put(H+mod::game::HunterManager::CrowdWeak,uint64_t(0));
+        put(B+mod::game::DSCatcherJellyfishManager::Slot,J);zero(J,0x200);put(J,B+0x3d99100);
+        put(B+mod::game::DSCatcherManager::Slot,C);zero(C,0x400);put(C+mod::game::DSCatcherManager::TerritoryCount,int32_t(1));
+        put(C+mod::game::DSCatcherManager::ClearedCount,int32_t(0));put(C+mod::game::DSCatcherManager::Cleared,ClearedArr);
         put(B+WeatherStateSlot,W);zero(W,0x100);
         put(B+StreamManagerSlot,SM);zero(SM,0x100);
 
         // Actor manager & units.
-        put(B+ActorManagerSlot,M);zero(M,0x500);
-        put(M+Units,int32_t(2));put(M+UnitArray,UnitArr);
+        put(B+mod::game::GameActorManager::Slot,M);zero(M,0x500);
+        put(M+mod::game::GameActorManager::UnitCount,int32_t(2));put(M+mod::game::GameActorManager::Units,UnitArr);
         put(UnitArr,GazerUnit);put(UnitArr+8,JellyUnit);
 
         // Gazer unit vtable & setup.
-        put(B+GazerUnitVtable+UnitInsertSlot,B+GenericInsertFn);
-        put(B+GazerUnitVtable+UnitKindSlot,B+0x19be000);
+        put(B+mod::game::DSGazerGameActorUnit::Vtable+UnitInsertSlot,B+GenericInsertFn);
+        put(B+mod::game::DSGazerGameActorUnit::Vtable+UnitKindSlot,B+0x19be000);
         put(B+GazerActorVt+ActorSetupSlot,B+GazerSetupRva);
-        zero(GazerUnit,0x100);put(GazerUnit,B+GazerUnitVtable);
-        put(GazerUnit+UnitFirst,uint32_t(0));put(GazerUnit+UnitPool,uint32_t(2));
-        put(GazerUnit+UnitActors,GazerActors);put(GazerUnit+UnitResource,GazerRes);
+        zero(GazerUnit,0x100);put(GazerUnit,B+mod::game::DSGazerGameActorUnit::Vtable);
+        put(GazerUnit+mod::game::GameActorUnit::FirstId,uint32_t(0));put(GazerUnit+mod::game::GameActorUnit::ActorCount,uint32_t(2));
+        put(GazerUnit+mod::game::GameActorUnit::Actors,GazerActors);put(GazerUnit+mod::game::GameActorUnit::Resource,GazerRes);
         put(GazerActors,GazerA0);put(GazerActors+8,GazerA1);
-        zero(GazerA0,0x200);put(GazerA0,B+GazerActorVt);put(GazerA0+ActorId,uint32_t((5u<<13)|0));put(GazerA0+ActorLive,uint8_t(1));put(GazerA0+ActorLod,uint32_t(2));
-        zero(GazerA1,0x200);put(GazerA1,B+GazerActorVt);put(GazerA1+ActorId,uint32_t((5u<<13)|1));put(GazerA1+ActorLive,uint8_t(0));
+        zero(GazerA0,0x200);put(GazerA0,B+GazerActorVt);put(GazerA0+mod::game::GameActor::Id,uint32_t((5u<<13)|0));put(GazerA0+mod::game::GameActor::Live,uint8_t(1));put(GazerA0+mod::game::GameActor::Lod,uint32_t(2));
+        zero(GazerA1,0x200);put(GazerA1,B+GazerActorVt);put(GazerA1+mod::game::GameActor::Id,uint32_t((5u<<13)|1));put(GazerA1+mod::game::GameActor::Live,uint8_t(0));
         // Gazer unit resource with loaded body stream.
-        zero(GazerRes,0x100);put(GazerRes,B+0x3d99100);put(GazerRes+GazerDefaultConfig,uint64_t(0x3b9000));put(GazerRes+GazerStrayConfig,uint64_t(0x3b9800));put(GazerRes+ResourcePool,uint32_t(2));put(GazerRes+ResourceEntities,uint32_t(2));
-        put(GazerRes+ResourceUuid,Uuid{0xaa,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15});
-        put(GazerRes+ResourceBodyStream,BodyHandle);
+        zero(GazerRes,0x100);put(GazerRes,B+0x3d99100);put(GazerRes+GazerDefaultConfig,uint64_t(0x3b9000));put(GazerRes+GazerStrayConfig,uint64_t(0x3b9800));put(GazerRes+mod::game::BtUnitResource::Pool,uint32_t(2));put(GazerRes+mod::game::BtUnitResource::Entities,uint32_t(2));
+        put(GazerRes+mod::game::BtUnitResource::Original,Uuid{0xaa,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15});
+        put(GazerRes+mod::game::BtUnitResource::Body,BodyHandle);
         put(BodyHandle,BodyEntry);put(BodyHandle+8,(uint64_t(0xf9)<<52)|SM);
         zero(BodyEntry,0x40);put(BodyEntry,BodyLocStr);put(BodyEntry+EntryObject,BodyObj);
         putStr(BodyLocStr,"ds/entities/npc/gazers/pe_gazer");
 
         // Jellyfish unit.
-        put(B+JellyfishUnitVtable+UnitInsertSlot,B+GenericInsertFn);
-        put(B+JellyfishUnitVtable+UnitKindSlot,B+0x19be010);
+        put(B+mod::game::DSCatcherJellyfishGameActorUnit::Vtable+UnitInsertSlot,B+GenericInsertFn);
+        put(B+mod::game::DSCatcherJellyfishGameActorUnit::Vtable+UnitKindSlot,B+0x19be010);
         put(B+JellyActorVt+ActorSetupSlot,B+JellySetupRva);
-        zero(JellyUnit,0x100);put(JellyUnit,B+JellyfishUnitVtable);
-        put(JellyUnit+UnitFirst,uint32_t(0));put(JellyUnit+UnitPool,uint32_t(1));
-        put(JellyUnit+UnitActors,JellyActors);put(JellyUnit+UnitResource,JellyRes);
+        zero(JellyUnit,0x100);put(JellyUnit,B+mod::game::DSCatcherJellyfishGameActorUnit::Vtable);
+        put(JellyUnit+mod::game::GameActorUnit::FirstId,uint32_t(0));put(JellyUnit+mod::game::GameActorUnit::ActorCount,uint32_t(1));
+        put(JellyUnit+mod::game::GameActorUnit::Actors,JellyActors);put(JellyUnit+mod::game::GameActorUnit::Resource,JellyRes);
         put(JellyActors,JellyA0);
-        zero(JellyA0,0x200);put(JellyA0,B+JellyActorVt);put(JellyA0+ActorId,uint32_t((6u<<13)|0));put(JellyA0+ActorLive,uint8_t(0));
-        zero(JellyRes,0x100);put(JellyRes,B+0x3d99100);put(JellyRes+ResourcePool,uint32_t(1));put(JellyRes+ResourceEntities,uint32_t(1));
-        put(JellyRes+ResourceBodyStream,BodyHandle);
+        zero(JellyA0,0x200);put(JellyA0,B+JellyActorVt);put(JellyA0+mod::game::GameActor::Id,uint32_t((6u<<13)|0));put(JellyA0+mod::game::GameActor::Live,uint8_t(0));
+        zero(JellyRes,0x100);put(JellyRes,B+0x3d99100);put(JellyRes+mod::game::BtUnitResource::Pool,uint32_t(1));put(JellyRes+mod::game::BtUnitResource::Entities,uint32_t(1));
+        put(JellyRes+mod::game::BtUnitResource::Body,BodyHandle);
     }
 
     Api api(){
@@ -159,14 +159,14 @@ struct World {
         a.insert=[this](uint64_t unit,const Vec3& at,uint64_t config,uint32_t& outId){
             ++insertCalls;lastConfig=config;
             if(insertFails)return false;
-            const uint32_t pool=get<uint32_t>(unit+UnitPool);
-            const uint64_t arr=get<uint64_t>(unit+UnitActors);
+            const uint32_t pool=get<uint32_t>(unit+mod::game::GameActorUnit::ActorCount);
+            const uint64_t arr=get<uint64_t>(unit+mod::game::GameActorUnit::Actors);
             for(uint32_t i=0;i<pool;++i){
                 const uint64_t actor=get<uint64_t>(arr+8*uint64_t(i));
-                if(actor&&get<uint8_t>(actor+ActorLive)==0){
-                    put(actor+ActorLive,uint8_t(1));
-                    put(actor+ActorPos,at);
-                    outId=get<uint32_t>(actor+ActorId);
+                if(actor&&get<uint8_t>(actor+mod::game::GameActor::Live)==0){
+                    put(actor+mod::game::GameActor::Live,uint8_t(1));
+                    put(actor+mod::game::GameActor::Place,at);
+                    outId=get<uint32_t>(actor+mod::game::GameActor::Id);
                     nativeLookup[outId]=lookupWrongPool?0x999900:actor;
                     return true;
                 }
@@ -182,7 +182,7 @@ struct World {
             auto it=nativeLookup.find(id);
             if(it==nativeLookup.end())return false;
             const uint64_t actor=it->second;
-            if(actor!=0x999900)put(actor+ActorLive,uint8_t(0));
+            if(actor!=0x999900)put(actor+mod::game::GameActor::Live,uint8_t(0));
             nativeLookup.erase(it);
             return true;
         };
@@ -244,7 +244,7 @@ void testDerivedAndInv(){
 
 void testAreaRainClearedMoveAndDrop(){
     // Cleared sphere refusal.
-    {World w;w.put(World::C+ClearedCount,int32_t(1));
+    {World w;w.put(World::C+mod::game::DSCatcherManager::ClearedCount,int32_t(1));
      w.put(World::ClearedArr,std::array<float,4>{100.f,200.f,80.f,120.f});
      auto s=w.sampler();Holder h;
      CHECK(!h.run(s,World::Porter1,1000,*parse("btarea 110 210 50 100 s","s"),openGate(),w.api(),{}));
@@ -301,15 +301,15 @@ void testSingleBtsAndWorldReset(){
     // The typed API spawns without `force` and without the lab (a job caller); the gazer resource's R+0x24 is raised
     // by one per owned gazer and put back after the release.
     {World w;auto s=w.sampler();Holder h;auto api=w.api();Gate g=openGate();g.lab=false;g.job=true;
-     CHECK(w.get<uint32_t>(World::GazerRes+ResourceEntities)==2);
+     CHECK(w.get<uint32_t>(World::GazerRes+mod::game::BtUnitResource::Entities)==2);
      CHECK(h.spawn(s,World::Porter1,1000,Kind::Gazer,Vec3{10,20,30},g,api,{}));
      CHECK(w.lastConfig==0x3b9000);   // DefaultConfig, not a stray gazer
-     CHECK(h.owned().size()==1&&w.get<uint32_t>(World::GazerRes+ResourceEntities)==3&&h.raise().written==3);
+     CHECK(h.owned().size()==1&&w.get<uint32_t>(World::GazerRes+mod::game::BtUnitResource::Entities)==3&&h.raise().written==3);
      CHECK(h.releaseAll(s,World::Porter1,1100,g,api,{}));
-     CHECK(h.owned().empty()&&w.get<uint32_t>(World::GazerRes+ResourceEntities)==2&&!h.raise().resource);}
+     CHECK(h.owned().empty()&&w.get<uint32_t>(World::GazerRes+mod::game::BtUnitResource::Entities)==2&&!h.raise().resource);}
 
     // Wrong unit vt[+0x28] refused.
-    {World w;w.put(World::B+GazerUnitVtable+UnitInsertSlot,World::B+0x1111111);auto s=w.sampler();Holder h;
+    {World w;w.put(World::B+mod::game::DSGazerGameActorUnit::Vtable+UnitInsertSlot,World::B+0x1111111);auto s=w.sampler();Holder h;
      CHECK(!h.run(s,World::Porter1,1000,*parse("btat gazer 10 20 30 force s","s"),openGate(),w.api(),{}));
      CHECK(w.insertCalls==0);}
 
@@ -334,17 +334,17 @@ void testSingleBtsAndWorldReset(){
      CHECK(h.owned().size()==2); // ownership kept when release unverified
      w.releaseFails=false;
      CHECK(h.run(s,World::Porter1,1300,*parse("btrelease s","s"),openGate(),api,{}));
-     CHECK(h.owned().empty()&&w.get<uint8_t>(World::GazerA1+ActorLive)==0&&w.get<uint8_t>(World::JellyA0+ActorLive)==0);}
+     CHECK(h.owned().empty()&&w.get<uint8_t>(World::GazerA1+mod::game::GameActor::Live)==0&&w.get<uint8_t>(World::JellyA0+mod::game::GameActor::Live)==0);}
 
     // World change forgets moved area and owned actors WITHOUT writing to old area or releasing old ids!
     {World w;auto s=w.sampler();Holder h;auto api=w.api();
      CHECK(h.run(s,World::Porter1,1000,*parse("btarea 670 250 175 120 1 force s","s"),openGate(),api,{}));
-     CHECK(h.areaActive()&&h.owned().size()==1&&w.get<uint32_t>(World::GazerRes+ResourceEntities)==3);
+     CHECK(h.areaActive()&&h.owned().size()==1&&w.get<uint32_t>(World::GazerRes+mod::game::BtUnitResource::Entities)==3);
      const unsigned relBefore=w.releaseCalls;
      h.tick(s,World::Porter2,2000,openGate(),api,{});
      CHECK(!h.areaActive()&&h.owned().empty()&&h.worldResets()==1);
      CHECK(w.releaseCalls==relBefore); // never released old id in new world
-     CHECK(w.get<uint32_t>(World::GazerRes+ResourceEntities)==3);} // the raise is forgotten, not written back in another world
+     CHECK(w.get<uint32_t>(World::GazerRes+mod::game::BtUnitResource::Entities)==3);} // the raise is forgotten, not written back in another world
 }
 }
 
@@ -353,7 +353,7 @@ void testSingleBtsAndWorldReset(){
 void testHands(){
     World w;const uint64_t B=World::B,H=0x30000000ULL;
     w.putBytes(B+HuntersRequest,HuntersRequestBytes.data(),16);w.putBytes(B+HuntersDismiss,HuntersDismissBytes.data(),16);
-    w.put<uint64_t>(B+HunterManagerSlot,H);w.zero(H,0x200);
+    w.put<uint64_t>(B+mod::game::HunterManager::Slot,H);w.zero(H,0x200);
     Gate g;g.job=true;g.thread=true;g.loaded=true;g.inWorld=true;
     std::vector<std::string> calls;std::string logged;auto log=[&](const std::string& r){logged+=r;};
     HandsApi api;api.request=[&](uint64_t m,const Vec3& at,float r,bool){calls.push_back("request");CHECK(m==H&&r==45.f&&at[0]==10);w.put<uint64_t>(H+HuntersHeld,0x5000);};
@@ -362,35 +362,35 @@ void testHands(){
     auto s=w.sampler();
     // Attached as the game's own chain has it (live hw3: H+0x140 names the crowd), detached before the give-back.
     CHECK(handsAt(s,{10,20,30},g,api,log)&&calls.size()==2&&calls[1]=="weak"&&huntersHeld(s)==0x5000&&huntersAttached(s)==0x5000);
-    w.put<uint64_t>(H+HuntersAttached,0);CHECK(!handsAt(s,{10,20,30},g,api,log)&&calls.size()==2);w.put<uint64_t>(H+HuntersAttached,0x5000);   // one crowd held at a time
+    w.put<uint64_t>(H+mod::game::HunterManager::CrowdWeak,0);CHECK(!handsAt(s,{10,20,30},g,api,log)&&calls.size()==2);w.put<uint64_t>(H+mod::game::HunterManager::CrowdWeak,0x5000);   // one crowd held at a time
     CHECK(handsRelease(s,g,api,log)&&calls.back()=="dismiss"&&calls[2]=="weak"&&!huntersHeld(s)&&!huntersAttached(s));
     CHECK(handsRelease(s,g,api,log)&&calls.size()==4);         // nothing held: nothing asked
     Gate off=g;off.thread=false;CHECK(!handsAt(s,{10,20,30},off,api,log)&&calls.size()==4);
-    w.put<uint64_t>(H+HuntersAttached,0x7000);CHECK(!handsAt(s,{10,20,30},g,api,log)&&calls.size()==4);w.put<uint64_t>(H+HuntersAttached,0);   // the game's catch has one
+    w.put<uint64_t>(H+mod::game::HunterManager::CrowdWeak,0x7000);CHECK(!handsAt(s,{10,20,30},g,api,log)&&calls.size()==4);w.put<uint64_t>(H+mod::game::HunterManager::CrowdWeak,0);   // the game's catch has one
     w.put<uint8_t>(B+HuntersRequest+3,0x90);s=w.sampler();CHECK(!handsAt(s,{10,20,30},g,api,log)&&calls.size()==4&&logged.find("0x29b8b50")!=std::string::npos);
 }
 // huntNear: the nearest hunting gazer (+0x24 2) put 2 m from the porter (its three place copies); none hunting: refused.
 void testHuntNear(){
     World w;const uint64_t B=World::B,M=0x31000000ULL,UA=M+0x1000,U=M+0x2000,ACT=M+0x3000,G1=M+0x4000,G2=M+0x5000;
-    w.put<uint64_t>(B+ActorManagerSlot,M);w.zero(M,0x500);w.put<int32_t>(M+0x440,1);w.put<uint64_t>(M+0x448,UA);w.put<uint64_t>(UA,U);
-    w.zero(U,0x100);w.put<uint64_t>(U,B+GazerUnitVtable);w.put<uint32_t>(U+UnitPool,2);w.put<uint64_t>(U+UnitActors,ACT);w.put<uint64_t>(ACT,G1);w.put<uint64_t>(ACT+8,G2);
-    for(uint64_t g:{G1,G2}){w.zero(g,0x200);w.put<uint8_t>(g+ActorLive,1);}
-    w.put<Vec3>(G1+ActorPos,Vec3{110,0,5});w.put<Vec3>(G2+ActorPos,Vec3{150,0,5});w.put<uint32_t>(G2+GazerState,2);   // the nearer one does not hunt
+    w.put<uint64_t>(B+mod::game::GameActorManager::Slot,M);w.zero(M,0x500);w.put<int32_t>(M+0x440,1);w.put<uint64_t>(M+0x448,UA);w.put<uint64_t>(UA,U);
+    w.zero(U,0x100);w.put<uint64_t>(U,B+mod::game::DSGazerGameActorUnit::Vtable);w.put<uint32_t>(U+mod::game::GameActorUnit::ActorCount,2);w.put<uint64_t>(U+mod::game::GameActorUnit::Actors,ACT);w.put<uint64_t>(ACT,G1);w.put<uint64_t>(ACT+8,G2);
+    for(uint64_t g:{G1,G2}){w.zero(g,0x200);w.put<uint8_t>(g+mod::game::GameActor::Live,1);}
+    w.put<Vec3>(G1+mod::game::GameActor::Place,Vec3{110,0,5});w.put<Vec3>(G2+mod::game::GameActor::Place,Vec3{150,0,5});w.put<uint32_t>(G2+GazerState,2);   // the nearer one does not hunt
     Gate g;g.job=true;g.thread=true;g.loaded=true;g.inWorld=true;std::string logged;
     auto poke=[&](uint64_t at,const void* p,size_t n){w.putBytes(at,p,n);};auto s=w.sampler();
     CHECK(huntNear(s,{100,0,6},g,poke,[&](const std::string& r){logged+=r;}));
-    CHECK(w.get<Vec3>(G2+ActorPos)==(Vec3{102,0,6})&&w.get<Vec3>(G2+GazerPlaceCopy)==(Vec3{102,0,6})&&w.get<Vec3>(G2+GazerPlaceCopy2)==(Vec3{102,0,6})&&w.get<Vec3>(G1+ActorPos)==(Vec3{110,0,5}));
+    CHECK(w.get<Vec3>(G2+mod::game::GameActor::Place)==(Vec3{102,0,6})&&w.get<Vec3>(G2+GazerPlaceCopy)==(Vec3{102,0,6})&&w.get<Vec3>(G2+GazerPlaceCopy2)==(Vec3{102,0,6})&&w.get<Vec3>(G1+mod::game::GameActor::Place)==(Vec3{110,0,5}));
     // The registered area holding a point (hands need one).
-    {const uint64_t G=0x32000000ULL,AA=G+0x1000,A=G+0x2000;w.put<uint64_t>(B+GazerManagerSlot,G);w.zero(G,0x400);
-     w.put<int32_t>(G+GazerAreas,1);w.put<uint64_t>(G+GazerAreaArray,AA);w.put<uint64_t>(AA,A);w.zero(A,0x300);
+    {const uint64_t G=0x32000000ULL,AA=G+0x1000,A=G+0x2000;w.put<uint64_t>(B+mod::game::GazerManager::Slot,G);w.zero(G,0x400);
+     w.put<int32_t>(G+mod::game::GazerManager::AreaCount,1);w.put<uint64_t>(G+mod::game::GazerManager::Areas,AA);w.put<uint64_t>(AA,A);w.zero(A,0x300);
      w.put<Vec3>(A+AreaPosition,Vec3{668,252,160});w.put<float>(A+AreaRadius,80.f);s=w.sampler();
      CHECK(registeredAreaAt(s,{680,252,175})==A&&!registeredAreaAt(s,{900,252,175}));
      // Hands on demand: inside an area the hunting gazer comes to 2 m of the point; outside one, refused; none hunting, wait.
-     const uint64_t A2=G+0x2400;w.put<int32_t>(G+GazerAreas,2);w.put<uint64_t>(AA+8,A2);w.zero(A2,0x300);
+     const uint64_t A2=G+0x2400;w.put<int32_t>(G+mod::game::GazerManager::AreaCount,2);w.put<uint64_t>(AA+8,A2);w.zero(A2,0x300);
      w.put<Vec3>(A2+AreaPosition,Vec3{100,0,0});w.put<float>(A2+AreaRadius,80.f);s=w.sampler();
      auto r=handsByHunter(s,{120,0,6},g,poke,nullptr);
-     CHECK(r.call==HandsCall::Moved&&r.actor==G2&&w.get<Vec3>(G2+ActorPos)==(Vec3{122,0,6})&&handsGoing(w.sampler(),G2));
-     r=handsByHunter(w.sampler(),{300,0,6},g,poke,nullptr);CHECK(r.call==HandsCall::NoArea&&r.why==HandsNoArea&&w.get<Vec3>(G2+ActorPos)==(Vec3{122,0,6}));
+     CHECK(r.call==HandsCall::Moved&&r.actor==G2&&w.get<Vec3>(G2+mod::game::GameActor::Place)==(Vec3{122,0,6})&&handsGoing(w.sampler(),G2));
+     r=handsByHunter(w.sampler(),{300,0,6},g,poke,nullptr);CHECK(r.call==HandsCall::NoArea&&r.why==HandsNoArea&&w.get<Vec3>(G2+mod::game::GameActor::Place)==(Vec3{122,0,6}));
      w.put<uint32_t>(G2+GazerState,0);s=w.sampler();
      r=handsByHunter(s,{120,0,6},g,poke,nullptr);CHECK(r.call==HandsCall::NoHunter&&r.why==HandsNoHunter&&!handsGoing(s,G2));}
     CHECK(!huntNear(s,{100,0,6},g,poke,[&](const std::string& r){logged+=r;})&&logged.find("no live gazer in its hunting state")!=std::string::npos);

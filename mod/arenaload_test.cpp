@@ -47,7 +47,7 @@ struct World {
         pin(Reevaluate,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x50,0x48});
         pin(ActivateLarge,{0x40,0x53,0x57,0x41,0x56,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x10,0xa0,0xb9,0x01});
         pin(ActivateFree,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x48,0x83,0xec,0x50,0x48,0x8b,0x05,0xcd});
-        put(B+CatcherSlot,CM);put(CM+TerritoryCount,int32_t(0));put(CM+TerritoryArray,TA);put(TA,T);
+        put(B+mod::game::DSCatcherManager::Slot,CM);put(CM+mod::game::DSCatcherManager::TerritoryCount,int32_t(0));put(CM+mod::game::DSCatcherManager::Territories,TA);put(TA,T);
         put(B+AreaSlot,AR);put(AR+AreaValid,uint8_t(1));put(AR+AreaId,uint16_t(200));
         // The streaming manager and the mod's own storage (a clean handle, the Location, a zeroed record).
         put(B+StreamSlot,SMO);for(uint64_t i=0;i<0x100;++i)memory[SMO+i]=0;put(SMO,B+StreamClass);
@@ -71,21 +71,21 @@ struct World {
         put(OA,X1);put(OA+8,T);put(OA+16,X2);
         for(uint64_t x:{X1,X2}){put(x,B+0x3d00000+x%0x1000);put(x+8,Uuid{{0x42,uint8_t(x>>12)}});}
         for(uint64_t i=0;i<0x200;++i)memory[T+i]=0;
-        put(T,B+TerritoryClass);put(T+8,territoryUuid(boss));put(T+TerritoryResource,RES);put(T+TerritoryCentre,std::array<double,3>{-560.0,300.0,125.0});put(T+TerritoryRadius,280.0f);
-        put(RES+ResourceBody,BH);put(BH,BE);put(BH+8,uint64_t(0));put(BE,LTXT);put(BE+EntryUuid,Uuid{{0x62}});put(BE+EntryObject,uint64_t(0));put(BE+EntryLinks,uint32_t(1));
+        put(T,B+mod::game::DSCatcherTerritoryLocator::Vtable);put(T+8,territoryUuid(boss));put(T+mod::game::DSCatcherTerritoryLocator::Resource,RES);put(T+mod::game::DSCatcherTerritoryLocator::Centre,std::array<double,3>{-560.0,300.0,125.0});put(T+mod::game::DSCatcherTerritoryLocator::Radius,280.0f);
+        put(RES+mod::game::BtUnitResource::Body,BH);put(BH,BE);put(BH+8,uint64_t(0));put(BE,LTXT);put(BE+EntryUuid,Uuid{{0x62}});put(BE+EntryObject,uint64_t(0));put(BE+EntryLinks,uint32_t(1));
     }
     void bodyIn(){put(BH+8,uint64_t(0xf9)<<52);put(BE+EntryObject,BODY);}
     std::string order()const{std::string o;for(const auto& c:calls)o+=c.what;return o;}
     // The game's side of a finished load: the scenes loaded, the territory listed with its record, the body streamed.
     void streamed(){
         put(LARGE+SceneStream,uint8_t(2));put(LARGE+SceneActive,uint8_t(1));put(ARENA+SceneStream,uint8_t(2));put(ARENA+SceneActive,uint8_t(1));
-        put(CM+TerritoryCount,int32_t(1));put(T+8,territoryUuid(boss));put(T+TerritoryScene,ARENA);put(T+TerritoryResource,RES);
-        put(RES+ResourceBody,H+0x100);put(H+0x100,E+0x100);put(H+0x108,uint64_t(0xf9)<<52);
+        put(CM+mod::game::DSCatcherManager::TerritoryCount,int32_t(1));put(T+8,territoryUuid(boss));put(T+mod::game::DSCatcherTerritoryLocator::Scene,ARENA);put(T+mod::game::DSCatcherTerritoryLocator::Resource,RES);
+        put(RES+mod::game::BtUnitResource::Body,H+0x100);put(H+0x100,E+0x100);put(H+0x108,uint64_t(0xf9)<<52);
         put(E+0x100,TXT);put(E+0x100+EntryUuid,Uuid{{0x62}});put(E+0x100+EntryObject,BODY);put(E+0x100+EntryLinks,uint32_t(1));
         for(uint64_t i=0;i<0x60;++i){memory[COLL+i]=0;}
         put(COLL,B+CollectionClass);put(COLL+CollectionCount,int32_t(2));put(COLL+CollectionArray,OA);put(OA,X1);put(OA+8,T);
         for(uint64_t x:{T,TT})for(uint64_t i=0;i<0x200;++i)if(!memory.count(x+i))memory[x+i]=0;
-        put(T,B+TerritoryClass);put(TT,B+TerritoryClass);put(TT+8,Uuid{{0x99}});put(TT+TerritoryResource,RES);put(X1,B+0x3d00000);put(X1+8,Uuid{{0x42}});
+        put(T,B+mod::game::DSCatcherTerritoryLocator::Vtable);put(TT,B+mod::game::DSCatcherTerritoryLocator::Vtable);put(TT+8,Uuid{{0x99}});put(TT+mod::game::DSCatcherTerritoryLocator::Resource,RES);put(X1,B+0x3d00000);put(X1+8,Uuid{{0x42}});
         for(uint64_t i=0;i<0x60;++i){memory[FC+i]=0;memory[C3+i]=0;}
         put(FC,B+CollectionClass);put(FC+CollectionCount,int32_t(2));put(FC+CollectionArray,FOA);put(FOA,X1);put(FOA+8,TT);
         put(H+8,uint64_t(0xf8)<<52);put(E+EntryObject,FC);
@@ -108,8 +108,8 @@ struct World {
         a.unlink=[this](uint64_t ref){calls.push_back({'u',ref,0,{},false});put(HANDLE,uint64_t(0));};
         a.place=[this](uint64_t record,const std::array<double,3>& at,float radius){calls.push_back({'p',record,0,{},false});put(record+RecordPosition,at);put(record+RecordRadius,radius);};
         a.poke=[this](uint64_t at,uint64_t value){calls.push_back({'k',at,unsigned(value!=0),{},false});put(at,value);};
-        a.list=[this](uint64_t territory){calls.push_back({'L',territory,0,{},false});put(CM+TerritoryCount,int32_t(1));put(TA,territory);};
-        a.unlist=[this](uint64_t territory){calls.push_back({'U',territory,0,{},false});put(CM+TerritoryCount,int32_t(0));};
+        a.list=[this](uint64_t territory){calls.push_back({'L',territory,0,{},false});put(CM+mod::game::DSCatcherManager::TerritoryCount,int32_t(1));put(TA,territory);};
+        a.unlist=[this](uint64_t territory){calls.push_back({'U',territory,0,{},false});put(CM+mod::game::DSCatcherManager::TerritoryCount,int32_t(0));};
         a.poke32=[this](uint64_t at,uint32_t value){calls.push_back({'w',at,value,{},false});put(at,poolTakes||value==1?value:uint32_t(7));};
         return a;
     }
@@ -221,11 +221,11 @@ int main(){try{
      w.streamed();CHECK(w.poll()==Progress::Complete);CHECK(w.has("loaded: scene, territory 0x420000"));CHECK(w.calls.empty());
      w.put(World::LARGE+SceneStream,uint8_t(1));CHECK(w.poll()==Progress::Waiting);w.put(World::LARGE+SceneStream,uint8_t(2));
      w.put(World::ARENA+SceneStream,uint8_t(1));CHECK(w.poll()==Progress::Waiting);w.put(World::ARENA+SceneStream,uint8_t(2));
-     w.put(World::T+TerritoryScene,uint64_t(0));CHECK(w.poll()==Progress::Waiting);w.put(World::T+TerritoryScene,World::ARENA);
-     w.put(World::T+TerritoryResource,uint64_t(0));CHECK(w.poll()==Progress::Waiting);w.put(World::T+TerritoryResource,World::RES);
+     w.put(World::T+mod::game::DSCatcherTerritoryLocator::Scene,uint64_t(0));CHECK(w.poll()==Progress::Waiting);w.put(World::T+mod::game::DSCatcherTerritoryLocator::Scene,World::ARENA);
+     w.put(World::T+mod::game::DSCatcherTerritoryLocator::Resource,uint64_t(0));CHECK(w.poll()==Progress::Waiting);w.put(World::T+mod::game::DSCatcherTerritoryLocator::Resource,World::RES);
      w.put(World::H+0x108,uint64_t(0));CHECK(w.poll()==Progress::Waiting);w.put(World::H+0x108,uint64_t(0xf9)<<52);
      w.put(World::E+0x100+EntryObject,uint64_t(0));CHECK(w.poll()==Progress::Waiting);w.put(World::E+0x100+EntryObject,World::BODY);
-     w.put(World::CM+TerritoryCount,int32_t(0));CHECK(w.poll()==Progress::Waiting);w.put(World::CM+TerritoryCount,int32_t(1));
+     w.put(World::CM+mod::game::DSCatcherManager::TerritoryCount,int32_t(0));CHECK(w.poll()==Progress::Waiting);w.put(World::CM+mod::game::DSCatcherManager::TerritoryCount,int32_t(1));
      CHECK(w.poll()==Progress::Complete);CHECK(w.calls.empty());(void)before;}
     // Giving back: exactly what the load set, the forced state first.
     {World w;CHECK(w.ask());w.calls.clear();CHECK(w.giveBack());CHECK(w.calls.size()==2);
@@ -248,8 +248,8 @@ int main(){try{
         CHECK(w.has(std::string("Location \"")+objectsLocation(boss)+"\""));
         // progress: streaming, then the record and the listing, then the body data
         w.calls.clear();CHECK(w.poll()==Progress::Waiting);CHECK(w.calls.empty()&&w.has("the collection is streaming"));
-        w.arrive();CHECK(w.poll()==Progress::Waiting);CHECK(w.order()=="pkL");CHECK(w.calls[1].scene==World::T+TerritoryScene&&w.calls[2].scene==World::T);
-        CHECK(w.state.listed&&w.state.recordSet&&w.state.territory==World::T);CHECK(w.get<uint64_t>(World::T+TerritoryScene)==World::REC);
+        w.arrive();CHECK(w.poll()==Progress::Waiting);CHECK(w.order()=="pkL");CHECK(w.calls[1].scene==World::T+mod::game::DSCatcherTerritoryLocator::Scene&&w.calls[2].scene==World::T);
+        CHECK(w.state.listed&&w.state.recordSet&&w.state.territory==World::T);CHECK(w.get<uint64_t>(World::T+mod::game::DSCatcherTerritoryLocator::Scene)==World::REC);
         CHECK(w.get<double>(World::REC+RecordPosition)==-560.0&&w.get<float>(World::REC+RecordRadius)==280.0f&&w.get<uint8_t>(World::REC+SceneActive)==0);
         CHECK(w.has("body data is not loaded yet"));
         w.calls.clear();CHECK(w.poll()==Progress::Waiting);CHECK(w.calls.empty());
@@ -257,7 +257,7 @@ int main(){try{
         CHECK(w.probe());CHECK(w.has("the mod's own reference: handle 0x511000 entry 0x520000 flags 0xf8 loaded"));CHECK(w.calls.empty());
         // giving back: unlisted, the record nulled, the request released, the reference unlinked
         CHECK(w.giveBack());CHECK(w.order()=="Ukru");CHECK(w.calls[0].scene==World::T&&w.calls[1].value==0&&w.calls[2].value==0);
-        CHECK(!w.state.active&&w.get<uint64_t>(World::T+TerritoryScene)==0&&w.get<uint64_t>(World::HANDLE)==0);CHECK(w.poll()==Progress::Refused);}
+        CHECK(!w.state.active&&w.get<uint64_t>(World::T+mod::game::DSCatcherTerritoryLocator::Scene)==0&&w.get<uint64_t>(World::HANDLE)==0);CHECK(w.poll()==Progress::Refused);}
     auto streamRefused=[](std::function<void(World&)> change){
         World w=World::open();change(w);const auto before=w.memory;CHECK(!w.stream());CHECK(w.calls.empty());CHECK(w.memory==before);CHECK(!w.state.active);CHECK(w.has("nothing written"));};
     for(unsigned i=0;i<3;++i){World w=World::open();Gate g{true,true,true};if(i==0)g.lab=false;if(i==1)g.thread=false;if(i==2)g.loaded=false;const auto before=w.memory;CHECK(!w.stream(g));CHECK(w.calls.empty()&&w.memory==before);}
@@ -267,8 +267,8 @@ int main(){try{
     streamRefused([](World& w){w.put(World::SMO+StreamDown,uint8_t(1));});                                // shutting down
     streamRefused([](World& w){w.put(World::B+StreamSlot,uint64_t(0));});
     streamRefused([](World& w){w.list({World::ROOT,World::LARGE,World::ARENA});});                        // the scene is registered here
-    streamRefused([](World& w){w.arrive();w.put(World::HANDLE+8,uint64_t(0));w.put(World::CM+TerritoryCount,int32_t(1));});   // the territory is listed already
-    streamRefused([](World& w){w.put(World::B+CatcherSlot,uint64_t(0));});
+    streamRefused([](World& w){w.arrive();w.put(World::HANDLE+8,uint64_t(0));w.put(World::CM+mod::game::DSCatcherManager::TerritoryCount,int32_t(1));});   // the territory is listed already
+    streamRefused([](World& w){w.put(World::B+mod::game::DSCatcherManager::Slot,uint64_t(0));});
     streamRefused([](World& w){w.put(World::HANDLE,uint64_t(World::SE));w.put(World::SE+EntryUuid,Uuid{{1}});w.put(World::SE+EntryObject,uint64_t(0));});   // linked already
     streamRefused([](World& w){w.put(World::HANDLE+8,uint64_t(0xf8)<<52);});
     streamRefused([](World& w){w.memory[World::LTXT]='x';});                                             // not the arena's Location
@@ -284,26 +284,26 @@ int main(){try{
     {World w=World::open();CHECK(w.stream({true,true,true},true));CHECK(w.state.templated);w.arrive();w.put(World::T+8,Uuid{{5}});w.calls.clear();
      CHECK(w.poll()==Progress::Waiting);CHECK(w.order()=="pkL"&&w.state.listed&&w.state.territory==World::T&&w.state.territoryKey==Uuid{{5}});CHECK(w.has("taking the file's own territory object"));
      w.bodyIn();CHECK(w.poll()==Progress::Complete);w.calls.clear();CHECK(w.poll()==Progress::Complete);CHECK(w.calls.empty());
-     CHECK(w.giveBack());CHECK(w.order()=="Ukru");CHECK(w.get<uint64_t>(World::T+TerritoryScene)==0);}
+     CHECK(w.giveBack());CHECK(w.order()=="Ukru");CHECK(w.get<uint64_t>(World::T+mod::game::DSCatcherTerritoryLocator::Scene)==0);}
     // pool N: R+0x20 raised before the listing and read back, written back after the unlist; never while a unit names R.
     {auto c=parse("arenaload titan template pool 2 run","run");CHECK(c&&c->templateRoute&&c->pool==2);CHECK(!parse("arenaload titan template pool 65 run","run")&&!parse("arenaload titan template pool 0 run","run")&&!parse("arenaload titan template pool 1x run","run")&&!parse("arenaload titan scene pool 2 run","run"));
      auto ten=parse("arenaload titan template pool 10 run","run");CHECK(ten&&ten->pool==10);
      auto u=parse("arenaunload whale run","run");CHECK(u&&u->verb==Verb::Unload&&u->boss==Boss::Whale);CHECK(parse("arenaloaded titan run","run")&&!parse("arenaloaded other run","run"));}
     static constexpr uint64_t AM=0x600000,UL=0x601000,UNIT=0x602000;
-    auto pooled=[](World& w){w.put(World::B+ActorManagerSlot,AM);w.put(AM+Units,int32_t(0));w.put(AM+UnitArray,UL);w.put(UL,UNIT);w.put(UNIT+UnitResource,uint64_t(0));w.put(UNIT+UnitPool,uint32_t(2));
+    auto pooled=[](World& w){w.put(World::B+mod::game::GameActorManager::Slot,AM);w.put(AM+mod::game::GameActorManager::UnitCount,int32_t(0));w.put(AM+mod::game::GameActorManager::Units,UL);w.put(UL,UNIT);w.put(UNIT+mod::game::GameActorUnit::Resource,uint64_t(0));w.put(UNIT+mod::game::GameActorUnit::ActorCount,uint32_t(2));
         auto s=w.sampler();CHECK(load(s,w.command("arenaload titan template pool 2"),{true,true,true},w.api(),w.state,[&w](const std::string& r){w.logged+=r;}));
-        w.arrive();w.put(World::T+8,Uuid{{5}});w.put(World::RES+ResourcePool,uint32_t(1));w.put(World::RES+ResourceEntities,uint32_t(1));w.put(World::RES+ResourceType,uint8_t(3));w.calls.clear();};
+        w.arrive();w.put(World::T+8,Uuid{{5}});w.put(World::RES+mod::game::BtUnitResource::Pool,uint32_t(1));w.put(World::RES+mod::game::BtUnitResource::Entities,uint32_t(1));w.put(World::RES+mod::game::BtUnitResource::CatcherType,uint8_t(3));w.calls.clear();};
     // The entity slots too (R+0x24, MaxEntityCount): the unit's init sizes unit+0x250 from it and only an actor holding a
     // slot gets an entity (live mb4: pool 2 with one slot, the second titan never realized).
     {World w=World::open();pooled(w);
-     CHECK(w.poll()==Progress::Waiting);CHECK(w.order()=="wwpkL"&&w.get<uint32_t>(World::RES+ResourcePool)==2&&w.state.poolSet&&w.state.poolOriginal==1&&w.has("pool (R+0x20) 1 -> 2 (read back)"));
-     CHECK(w.get<uint32_t>(World::RES+ResourceEntities)==2&&w.state.entitiesSet&&w.state.entitiesOriginal==1&&w.has("entity slots (R+0x24 MaxEntityCount) 1 -> 2 (read back)"));
+     CHECK(w.poll()==Progress::Waiting);CHECK(w.order()=="wwpkL"&&w.get<uint32_t>(World::RES+mod::game::BtUnitResource::Pool)==2&&w.state.poolSet&&w.state.poolOriginal==1&&w.has("pool (R+0x20) 1 -> 2 (read back)"));
+     CHECK(w.get<uint32_t>(World::RES+mod::game::BtUnitResource::Entities)==2&&w.state.entitiesSet&&w.state.entitiesOriginal==1&&w.has("entity slots (R+0x24 MaxEntityCount) 1 -> 2 (read back)"));
      w.bodyIn();CHECK(w.poll()==Progress::Complete);w.calls.clear();
      Gate g{true,true,true};g.first=[](uint64_t){return std::string("C+0xc0 names its parameter");};const auto before=w.memory;
      CHECK(!w.giveBack(g));CHECK(w.calls.empty()&&w.state.active&&w.memory==before&&w.has("C+0xc0 names its parameter"));   // the first fight's data stays
-     CHECK(w.giveBack());CHECK(w.order()=="Uwwkru"&&w.get<uint32_t>(World::RES+ResourcePool)==1&&w.get<uint32_t>(World::RES+ResourceEntities)==1&&w.has("(restored)"));}
+     CHECK(w.giveBack());CHECK(w.order()=="Uwwkru"&&w.get<uint32_t>(World::RES+mod::game::BtUnitResource::Pool)==1&&w.get<uint32_t>(World::RES+mod::game::BtUnitResource::Entities)==1&&w.has("(restored)"));}
     // pool N above MaxPool only with the lab's keyed-fight limit raised (multiboss cap N: Gate::poolLimit), never above PoolCeiling.
-    {World w=World::open();w.put(World::B+ActorManagerSlot,AM);w.put(AM+Units,int32_t(0));w.put(AM+UnitArray,UL);w.put(UL,UNIT);w.put(UNIT+UnitResource,uint64_t(0));
+    {World w=World::open();w.put(World::B+mod::game::GameActorManager::Slot,AM);w.put(AM+mod::game::GameActorManager::UnitCount,int32_t(0));w.put(AM+mod::game::GameActorManager::Units,UL);w.put(UL,UNIT);w.put(UNIT+mod::game::GameActorUnit::Resource,uint64_t(0));
      auto s=w.sampler();const auto log=[&w](const std::string& r){w.logged+=r;};
      CHECK(!load(s,w.command("arenaload titan template pool 10"),{true,true,true},w.api(),w.state,log));
      CHECK(w.calls.empty()&&!w.state.active&&w.has("pool 10 is above 8"));
@@ -311,38 +311,38 @@ int main(){try{
      CHECK(!load(s,over,wide,w.api(),w.state,log));CHECK(w.calls.empty()&&!w.state.active&&w.has("pool 65 is above 64"));
      Gate ten{true,true,true};ten.poolLimit=10;
      CHECK(load(s,w.command("arenaload titan template pool 10"),ten,w.api(),w.state,log));CHECK(w.state.pool==10);
-     w.arrive();w.put(World::T+8,Uuid{{5}});w.put(World::RES+ResourcePool,uint32_t(1));w.put(World::RES+ResourceEntities,uint32_t(1));w.put(World::RES+ResourceType,uint8_t(3));w.calls.clear();
-     CHECK(w.poll(ten)==Progress::Waiting);CHECK(w.get<uint32_t>(World::RES+ResourcePool)==10&&w.get<uint32_t>(World::RES+ResourceEntities)==10&&w.state.poolSet);}
-    {World w=World::open();pooled(w);w.put(World::RES+ResourceEntities,uint32_t(2));                                          // enough slots already: left alone
+     w.arrive();w.put(World::T+8,Uuid{{5}});w.put(World::RES+mod::game::BtUnitResource::Pool,uint32_t(1));w.put(World::RES+mod::game::BtUnitResource::Entities,uint32_t(1));w.put(World::RES+mod::game::BtUnitResource::CatcherType,uint8_t(3));w.calls.clear();
+     CHECK(w.poll(ten)==Progress::Waiting);CHECK(w.get<uint32_t>(World::RES+mod::game::BtUnitResource::Pool)==10&&w.get<uint32_t>(World::RES+mod::game::BtUnitResource::Entities)==10&&w.state.poolSet);}
+    {World w=World::open();pooled(w);w.put(World::RES+mod::game::BtUnitResource::Entities,uint32_t(2));                                          // enough slots already: left alone
      CHECK(w.poll()==Progress::Waiting);CHECK(w.order()=="wpkL"&&!w.state.entitiesSet&&w.has("already enough"));
-     w.bodyIn();CHECK(w.poll()==Progress::Complete);w.calls.clear();CHECK(w.giveBack());CHECK(w.order()=="Uwkru"&&w.get<uint32_t>(World::RES+ResourceEntities)==2);}
-    {World w=World::open();pooled(w);w.put(World::RES+ResourceEntities,uint32_t(400));                                        // implausible: nothing stays written
-     CHECK(w.poll()==Progress::Refused);CHECK(w.order()=="ww"&&w.get<uint32_t>(World::RES+ResourcePool)==1&&!w.state.poolSet&&!w.state.listed);}
-    {World w=World::open();pooled(w);w.put(AM+Units,int32_t(1));w.put(UNIT+UnitResource,World::RES);const auto before=w.get<uint32_t>(World::RES+ResourcePool);   // a unit names R already
-     CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty()&&w.get<uint32_t>(World::RES+ResourcePool)==before&&!w.state.poolSet&&w.has("already names the resource"));}
+     w.bodyIn();CHECK(w.poll()==Progress::Complete);w.calls.clear();CHECK(w.giveBack());CHECK(w.order()=="Uwkru"&&w.get<uint32_t>(World::RES+mod::game::BtUnitResource::Entities)==2);}
+    {World w=World::open();pooled(w);w.put(World::RES+mod::game::BtUnitResource::Entities,uint32_t(400));                                        // implausible: nothing stays written
+     CHECK(w.poll()==Progress::Refused);CHECK(w.order()=="ww"&&w.get<uint32_t>(World::RES+mod::game::BtUnitResource::Pool)==1&&!w.state.poolSet&&!w.state.listed);}
+    {World w=World::open();pooled(w);w.put(AM+mod::game::GameActorManager::UnitCount,int32_t(1));w.put(UNIT+mod::game::GameActorUnit::Resource,World::RES);const auto before=w.get<uint32_t>(World::RES+mod::game::BtUnitResource::Pool);   // a unit names R already
+     CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty()&&w.get<uint32_t>(World::RES+mod::game::BtUnitResource::Pool)==before&&!w.state.poolSet&&w.has("already names the resource"));}
     {World w=World::open();pooled(w);w.poolTakes=false;                                                                          // the write does not read back
-     CHECK(w.poll()==Progress::Refused);CHECK(w.order()=="ww"&&w.get<uint32_t>(World::RES+ResourcePool)==1&&!w.state.poolSet&&!w.state.listed);}
-    {World w=World::open();pooled(w);w.put(World::RES+ResourceType,uint8_t(2));CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty());}   // not the titan's resource
-    {World w=World::open();CHECK(w.stream({true,true,true},true));w.arrive();w.put(World::T+8,Uuid{{5}});w.put(World::X2,uint64_t(World::B+TerritoryClass));w.calls.clear();
+     CHECK(w.poll()==Progress::Refused);CHECK(w.order()=="ww"&&w.get<uint32_t>(World::RES+mod::game::BtUnitResource::Pool)==1&&!w.state.poolSet&&!w.state.listed);}
+    {World w=World::open();pooled(w);w.put(World::RES+mod::game::BtUnitResource::CatcherType,uint8_t(2));CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty());}   // not the titan's resource
+    {World w=World::open();CHECK(w.stream({true,true,true},true));w.arrive();w.put(World::T+8,Uuid{{5}});w.put(World::X2,uint64_t(World::B+mod::game::DSCatcherTerritoryLocator::Vtable));w.calls.clear();
      CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty()&&!w.state.listed&&w.has("2 DSCatcherTerritoryLocator templates, not one"));}
     {World w=World::open();CHECK(w.stream({true,true,true},true));w.arrive();w.put(World::T,uint64_t(World::B+0x3d00000));w.put(World::T+8,Uuid{{5}});w.calls.clear();CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty());}
-    {World w=World::open();CHECK(w.stream());w.arrive();w.calls.clear();w.put(World::T+TerritoryResource,uint64_t(0));CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty());}
+    {World w=World::open();CHECK(w.stream());w.arrive();w.calls.clear();w.put(World::T+mod::game::DSCatcherTerritoryLocator::Resource,uint64_t(0));CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty());}
     {World w=World::open();CHECK(w.stream());w.arrive();w.calls.clear();                                                       // a twin listed by the world
-     w.put(World::X2+8,territoryUuid(Boss::Titan));w.put(World::X2+TerritoryScene,uint64_t(0));w.put(World::X2+TerritoryResource,uint64_t(0));w.put(World::TA,World::X2);w.put(World::CM+TerritoryCount,int32_t(1));
+     w.put(World::X2+8,territoryUuid(Boss::Titan));w.put(World::X2+mod::game::DSCatcherTerritoryLocator::Scene,uint64_t(0));w.put(World::X2+mod::game::DSCatcherTerritoryLocator::Resource,uint64_t(0));w.put(World::TA,World::X2);w.put(World::CM+mod::game::DSCatcherManager::TerritoryCount,int32_t(1));
      w.put(World::OA+16,World::X1);CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty()&&w.has("never two of one"));}
-    {World w=World::open();CHECK(w.stream());w.arrive();w.calls.clear();w.put(World::T+TerritoryScene,uint64_t(0x999000));                // a record of the game's own is left
-     CHECK(w.poll()==Progress::Waiting);CHECK(w.order()=="L"&&!w.state.recordSet&&w.state.listed);CHECK(w.get<uint64_t>(World::T+TerritoryScene)==0x999000);
-     w.bodyIn();CHECK(w.poll()==Progress::Complete);w.calls.clear();CHECK(w.giveBack());CHECK(w.order()=="Uru");CHECK(w.get<uint64_t>(World::T+TerritoryScene)==0x999000);}
+    {World w=World::open();CHECK(w.stream());w.arrive();w.calls.clear();w.put(World::T+mod::game::DSCatcherTerritoryLocator::Scene,uint64_t(0x999000));                // a record of the game's own is left
+     CHECK(w.poll()==Progress::Waiting);CHECK(w.order()=="L"&&!w.state.recordSet&&w.state.listed);CHECK(w.get<uint64_t>(World::T+mod::game::DSCatcherTerritoryLocator::Scene)==0x999000);
+     w.bodyIn();CHECK(w.poll()==Progress::Complete);w.calls.clear();CHECK(w.giveBack());CHECK(w.order()=="Uru");CHECK(w.get<uint64_t>(World::T+mod::game::DSCatcherTerritoryLocator::Scene)==0x999000);}
     {World w=World::open();CHECK(w.stream());w.arrive();w.calls.clear();w.put(World::HANDLE,uint64_t(World::SE+0x800));                   // the link changed under the mod
      CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty()&&w.has("calls nothing"));CHECK(w.giveBack());CHECK(w.calls.empty()&&!w.state.active);}
-    {World w=World::open();CHECK(w.stream());w.arrive();w.calls.clear();w.put(World::B+CatcherSlot,uint64_t(0));CHECK(w.poll()==Progress::Waiting);CHECK(w.calls.empty()&&!w.state.listed);}
+    {World w=World::open();CHECK(w.stream());w.arrive();w.calls.clear();w.put(World::B+mod::game::DSCatcherManager::Slot,uint64_t(0));CHECK(w.poll()==Progress::Waiting);CHECK(w.calls.empty()&&!w.state.listed);}
     // give-back refusals and leftovers
     auto ready=[]{World w=World::open();CHECK(w.stream());w.arrive();CHECK(w.poll()==Progress::Waiting);w.bodyIn();CHECK(w.poll()==Progress::Complete);w.calls.clear();return w;};
     {World w=ready();Gate g{true,true,true};g.farFight=true;const auto before=w.memory;CHECK(!w.giveBack(g));CHECK(w.calls.empty()&&w.state.active&&w.memory==before);}
     {World w=ready();Gate g{true,true,true};g.kept=[](uint64_t t){return t==World::T;};const auto before=w.memory;CHECK(!w.giveBack(g));CHECK(w.calls.empty()&&w.state.active&&w.memory==before);CHECK(w.has("catcherfar_drop 1 first"));
      g.kept=[](uint64_t){return false;};CHECK(w.giveBack(g));CHECK(w.order()=="Ukru");}
-    {World w=ready();w.put(World::T+TerritoryScene,uint64_t(0x999000));CHECK(w.giveBack());CHECK(w.order()=="Uru");CHECK(w.get<uint64_t>(World::T+TerritoryScene)==0x999000);}   // another's record is left
-    {World w=ready();w.put(World::CM+TerritoryCount,int32_t(0));CHECK(w.giveBack());CHECK(w.order()=="kru");}                                                         // another world's manager
+    {World w=ready();w.put(World::T+mod::game::DSCatcherTerritoryLocator::Scene,uint64_t(0x999000));CHECK(w.giveBack());CHECK(w.order()=="Uru");CHECK(w.get<uint64_t>(World::T+mod::game::DSCatcherTerritoryLocator::Scene)==0x999000);}   // another's record is left
+    {World w=ready();w.put(World::CM+mod::game::DSCatcherManager::TerritoryCount,int32_t(0));CHECK(w.giveBack());CHECK(w.order()=="kru");}                                                         // another world's manager
     {World w=ready();w.put(World::SE+EntryUuid,Uuid{{7}});const auto before=w.memory;CHECK(w.poll()==Progress::Refused);CHECK(w.has("no longer names"));   // the entry dropped at a load
      CHECK(w.giveBack());CHECK(w.calls.empty()&&!w.state.active&&w.memory==before);}
     {World w=ready();w.memory[World::LTXT]='x';CHECK(w.giveBack());CHECK(w.calls.empty()&&!w.state.active);}

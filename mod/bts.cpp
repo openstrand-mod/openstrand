@@ -1,4 +1,5 @@
 #include "bts.h"
+#include "bt_layout.h"
 #include <cstring>
 #include <stdexcept>
 namespace mod::bts {
@@ -7,21 +8,21 @@ uint64_t key(const std::array<uint8_t,16>& uuid){
 }
 std::vector<Gazer> readGazers(const discovery::Sampler& s,uint64_t base,bool dynamicToo){
     std::vector<Gazer> out;uint64_t manager=0,units=0;int32_t count=0;
-    if(!s.read(base+0x7bbb8c0,&manager,8)||!manager||!s.read(manager+0x440,&count,4)||!s.read(manager+0x448,&units,8)||!units||count<=0||count>256)return out;
+    if(!s.read(base+game::GameActorManager::Slot,&manager,8)||!manager||!s.read(manager+game::GameActorManager::UnitCount,&count,4)||!s.read(manager+game::GameActorManager::Units,&units,8)||!units||count<=0||count>256)return out;
     // The locators' UUIDs are remembered for a while (they do not change in a world; forgotten every 120 looks).
     static std::map<uint64_t,std::array<uint8_t,16>> uuids;static uint64_t uuidsFor=0;static unsigned looks=0;
     if(uuidsFor!=manager||++looks>=120){uuids.clear();uuidsFor=manager;looks=0;}
     for(int32_t i=0;i<count;++i){
         uint64_t unit=0,vtable=0,array=0;uint32_t n=0;
-        if(!s.read(units+8*uint64_t(i),&unit,8)||!unit||!s.read(unit,&vtable,8)||vtable!=base+0x3da58a8)continue;   // the gazer unit
-        if(!s.read(unit+0x40,&n,4)||!s.read(unit+0x48,&array,8)||!array||n>1024)continue;
+        if(!s.read(units+8*uint64_t(i),&unit,8)||!unit||!s.read(unit,&vtable,8)||vtable!=base+game::DSGazerGameActorUnit::Vtable)continue;   // the gazer unit
+        if(!s.read(unit+game::GameActorUnit::ActorCount,&n,4)||!s.read(unit+game::GameActorUnit::Actors,&array,8)||!array||n>1024)continue;
         std::vector<uint64_t> actors(n);if(n&&!s.read(array,actors.data(),size_t(n)*8))continue;
         // One copy per actor and the locator's UUID remembered (as for the MULEs, enemies.cpp).
         uint8_t block[0x1b8];
         for(uint32_t j=0;j<n;++j){
             uint64_t locator=0;Gazer g;
-            if(!actors[j]||!s.readOnce(actors[j],block,sizeof block)||!block[0x20])continue;
-            std::memcpy(&g.life,block+0x180,4);std::memcpy(&g.flags,block+0x1b4,4);std::memcpy(&g.lod,block+0x24,4);std::memcpy(&locator,block+0x18,8);
+            if(!actors[j]||!s.readOnce(actors[j],block,sizeof block)||!block[game::GameActor::Live])continue;
+            std::memcpy(&g.life,block+game::DSGazerGameActor::Life,4);std::memcpy(&g.flags,block+game::DSGazerGameActor::Flags,4);std::memcpy(&g.lod,block+game::GameActor::Lod,4);std::memcpy(&locator,block+game::GameActor::Locator,8);
             if(!locator){if(dynamicToo){g.address=actors[j];out.push_back(g);}continue;}
             auto known=uuids.find(locator);
             if(known==uuids.end()){std::array<uint8_t,16> u{};if(!s.read(locator+8,u.data(),16))continue;known=uuids.emplace(locator,u).first;}
@@ -70,9 +71,9 @@ const Gazer* GazerSync::wanted(const std::vector<Gazer>& gazers,uint64_t k){
 }
 Fights readFights(const discovery::Sampler& s,uint64_t base){
     Fights f;uint64_t manager=0,records=0;int32_t n=0;
-    if(!s.read(base+0x7bee060,&manager,8)||!manager||!s.read(manager+0x88,&n,4)||!s.read(manager+0x90,&records,8)||!s.read(manager+0xa8,&f.cleared,4))return f;
+    if(!s.read(base+game::DSCatcherManager::Slot,&manager,8)||!manager||!s.read(manager+game::DSCatcherManager::RecordCount,&n,4)||!s.read(manager+game::DSCatcherManager::Records,&records,8)||!s.read(manager+game::DSCatcherManager::ClearedCount,&f.cleared,4))return f;
     if(n<0||n>64||f.cleared<0||f.cleared>100000)return f;
-    for(int32_t i=0;i<n;++i){uint8_t off=1;if(records&&s.read(records+0x110*uint64_t(i)+0xf0,&off,1)&&!off)++f.active;}
+    for(int32_t i=0;i<n;++i){uint8_t off=1;if(records&&s.read(records+game::CatcherRecord::Stride*uint64_t(i)+game::CatcherRecord::Ended,&off,1)&&!off)++f.active;}
     f.readable=true;return f;
 }
 uint64_t catcherKey(const std::array<uint8_t,16>& territory,uint8_t type,uint8_t nth){
@@ -83,22 +84,22 @@ uint64_t catcherKey(const std::array<uint8_t,16>& territory,uint8_t type,uint8_t
 }
 std::vector<Catcher> readCatchers(const discovery::Sampler& s,uint64_t base){
     std::vector<Catcher> out;uint64_t manager=0,records=0;int32_t n=0;
-    if(!s.read(base+0x7bee060,&manager,8)||!manager||!s.read(manager+0x88,&n,4)||!s.read(manager+0x90,&records,8)||!records||n<=0||n>64)return out;
+    if(!s.read(base+game::DSCatcherManager::Slot,&manager,8)||!manager||!s.read(manager+game::DSCatcherManager::RecordCount,&n,4)||!s.read(manager+game::DSCatcherManager::Records,&records,8)||!records||n<=0||n>64)return out;
     for(int32_t i=0;i<n;++i){
-        uint8_t r[0x110];uint64_t weak=0,list=0;uint32_t id=0;int32_t count=0;
-        if(!s.read(records+0x110*uint64_t(i),r,sizeof r)||r[0xf0])continue;
-        std::memcpy(&weak,r,8);std::memcpy(&id,r+0x20,4);
-        if(weak<0x20||!s.read(weak-0x20+0x90,&count,4)||!s.read(weak-0x20+0x98,&list,8)||!list||count<=0||count>512)continue;
+        uint8_t r[game::CatcherRecord::Stride];uint64_t weak=0,list=0;uint32_t id=0;int32_t count=0;
+        if(!s.read(records+game::CatcherRecord::Stride*uint64_t(i),r,sizeof r)||r[game::CatcherRecord::Ended])continue;
+        std::memcpy(&weak,r,8);std::memcpy(&id,r+game::CatcherRecord::Id,4);
+        if(weak<game::WeakPtrRTTITarget::Bias||!s.read(weak-game::WeakPtrRTTITarget::Bias+game::Entity::ComponentCount,&count,4)||!s.read(weak-game::WeakPtrRTTITarget::Bias+game::Entity::Components,&list,8)||!list||count<=0||count>512)continue;
         std::vector<uint64_t> parts;parts.resize(size_t(count));if(!s.read(list,parts.data(),parts.size()*8))continue;
         for(auto part:parts){
             uint64_t vtable=0,entity=0;uint32_t owner=0;float life[2]{};
-            if(!part||!s.read(part,&vtable,8)||vtable!=base+0x3daf340)continue;          // the catcher's base component
-            if(!s.read(part+0x48,&entity,8)||entity!=weak-0x20||!s.read(part+0x58,&owner,4)||owner!=id||!s.read(part+0x138,life,8))break;
+            if(!part||!s.read(part,&vtable,8)||vtable!=base+game::DSCatcherBaseComponent::Vtable)continue;          // the catcher's base component
+            if(!s.read(part+game::EntityComponent::Owner,&entity,8)||entity!=weak-game::WeakPtrRTTITarget::Bias||!s.read(part+0x58,&owner,4)||owner!=id||!s.read(part+game::DSCatcherBaseComponent::Full,life,8))break;
             if(!(life[0]>0)||!(life[1]>=0)||life[1]>life[0])break;
-            Catcher c;c.life=part+0x13c;c.percent=life[1]/life[0]*100.f;c.type=r[0x28];c.id=id;
+            Catcher c;c.life=part+game::DSCatcherBaseComponent::Life;c.percent=life[1]/life[0]*100.f;c.type=r[game::CatcherRecord::Type];c.id=id;
             // The territory (record +0x30, the game tests it for null before it reads it): its UUID is the key's.
-            std::array<uint8_t,16> territory{};uint64_t t=0;std::memcpy(&t,r+0x30,8);
-            if(t<0x10000||!s.read(t+0x8,territory.data(),16))territory={};
+            std::array<uint8_t,16> territory{};uint64_t t=0;std::memcpy(&t,r+game::CatcherRecord::Territory,8);
+            if(t<0x10000||!s.read(t+game::DSCatcherTerritoryLocator::UUID,territory.data(),16))territory={};
             uint8_t nth=0;for(auto& o:out)if(o.type==c.type&&o.key>>8==catcherKey(territory,c.type,0)>>8)++nth;
             c.key=catcherKey(territory,c.type,nth);out.push_back(c);break;
         }
@@ -163,7 +164,7 @@ std::function<void(const Catcher&,float)> nativeHurt(discovery::Sampler& s){
 #ifdef _WIN32
     return [&s](const Catcher& c,float percent){
         float life[2]{};uint64_t vtable=0;
-        if(!c.life||!s.read(c.life-0x13c,&vtable,8)||vtable!=s.base+0x3daf340||!s.read(c.life-4,life,8)||!(life[0]>0)||!(life[1]>0))return;
+        if(!c.life||!s.read(c.life-game::DSCatcherBaseComponent::Life,&vtable,8)||vtable!=s.base+game::DSCatcherBaseComponent::Vtable||!s.read(c.life-4,life,8)||!(life[0]>0)||!(life[1]>0))return;
         float next=life[0]*percent/100.f;if(!(next>0)||next>=life[1])return;
         *reinterpret_cast<volatile float*>(c.life)=next;
     };
@@ -174,8 +175,8 @@ std::function<void(const Catcher&,float)> nativeHurt(discovery::Sampler& s){
 std::function<void(uint64_t)> nativeDestroy(discovery::Sampler& s){
 #ifdef _WIN32
     return [&s](uint64_t actor){
-        float life=0;if(!actor||!s.read(actor+0x180,&life,4)||!(life>0))return;
-        *reinterpret_cast<volatile float*>(actor+0x180)=0.f;
+        float life=0;if(!actor||!s.read(actor+game::DSGazerGameActor::Life,&life,4)||!(life>0))return;
+        *reinterpret_cast<volatile float*>(actor+game::DSGazerGameActor::Life)=0.f;
     };
 #else
     (void)s;throw std::runtime_error("native BTs need the game");
@@ -184,8 +185,8 @@ std::function<void(uint64_t)> nativeDestroy(discovery::Sampler& s){
 std::function<void(uint8_t)> nativeCatcher(discovery::Sampler& s){
 #ifdef _WIN32
     static const uint8_t want[7]={0x40,0x55,0x48,0x8d,0x6c,0x24,0xa9};uint8_t got[7]{};
-    if(!s.read(s.base+0x2a928c0,got,7)||std::memcmp(got,want,7))throw std::runtime_error("catcher command function differs");
-    auto f=reinterpret_cast<void(*)(uint8_t)>(s.base+0x2a928c0);
+    if(!s.read(s.base+game::CatcherNative::Command,got,7)||std::memcmp(got,want,7))throw std::runtime_error("catcher command function differs");
+    auto f=reinterpret_cast<void(*)(uint8_t)>(s.base+game::CatcherNative::Command);
     return [f](uint8_t command){f(command);};
 #else
     (void)s;throw std::runtime_error("native BTs need the game");

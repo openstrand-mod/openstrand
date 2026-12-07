@@ -234,8 +234,8 @@ bool isOfType(const discovery::Sampler& s, uint64_t object, uint64_t typeRva,
     if (!object || !rd(s, object, vt) || !vt) return false;
     if (const uint64_t rtti = rttiFromVtable(s, vt)) {
         uint16_t mine = 0xffff, lo = 0xffff, span = 0;
-        if (rd(s, rtti + TypeIdOffset, mine) && rd(s, s.base + typeRva + TypeIdOffset, lo) &&
-            rd(s, s.base + typeRva + TypeRangeOffset, span) && mine != 0xffff && lo != 0xffff) {
+        if (rd(s, rtti + game::RTTI::TypeId, mine) && rd(s, s.base + typeRva + game::RTTI::TypeId, lo) &&
+            rd(s, s.base + typeRva + game::RTTI::TypeRange, span) && mine != 0xffff && lo != 0xffff) {
             if (outTypeId) *outTypeId = mine;
 #ifndef MUTANT_ARENAKINDS_DERIVED
             if (uint16_t(mine - lo) <= span) return true;
@@ -250,7 +250,7 @@ bool isOfType(const discovery::Sampler& s, uint64_t object, uint64_t typeRva,
 }
 
 bool isTerritory(const discovery::Sampler& s, uint64_t object, uint16_t* outTypeId) {
-    return isOfType(s, object, TerritoryType, {TerritoryClass}, outTypeId);
+    return isOfType(s, object, TerritoryType, {game::DSCatcherTerritoryLocator::Vtable}, outTypeId);
 }
 
 bool isScene(const discovery::Sampler& s, uint64_t object, uint16_t* outTypeId) {
@@ -315,8 +315,8 @@ bool probe(const discovery::Sampler& s, const ProbeCommand& c, const Gate& g, co
     }
 
     uint64_t C = 0, M = 0, SM = 0;
-    const bool hasC = rd(s, s.base + CatcherSlot, C) && C != 0;
-    const bool hasM = rd(s, s.base + ActorManagerSlot, M) && M != 0;
+    const bool hasC = rd(s, s.base + game::DSCatcherManager::Slot, C) && C != 0;
+    const bool hasM = rd(s, s.base + game::GameActorManager::Slot, M) && M != 0;
     const bool hasSM = rd(s, s.base + StreamSlot, SM) && SM != 0;
 #ifndef MUTANT_ARENAKINDS_MANAGERS
     if (!hasC && !hasM && !hasSM) {
@@ -356,7 +356,7 @@ bool probe(const discovery::Sampler& s, const ProbeCommand& c, const Gate& g, co
     if (hasC) {
         int32_t n = 0;
         uint64_t arr = 0;
-        if (!rd(s, C + TerritoryCount, n) || !rd(s, C + TerritoryArray, arr) || n < 0 ||
+        if (!rd(s, C + game::DSCatcherManager::TerritoryCount, n) || !rd(s, C + game::DSCatcherManager::Territories, arr) || n < 0 ||
 #ifndef MUTANT_ARENAKINDS_BOUNDS
             uint32_t(n) > MaxTerritories ||
 #endif
@@ -374,20 +374,20 @@ bool probe(const discovery::Sampler& s, const ProbeCommand& c, const Gate& g, co
             uint64_t vt = 0;
             if (rd(s, T, vt) && vt >= s.base) st.vtRva = vt - s.base;
             isTerritory(s, T, &st.typeId);
-            rd(s, T + TerritoryUuid, st.uuid);
-            rd(s, T + TerritoryCentre, st.centre);
-            rd(s, T + TerritoryRadius, st.radius);
-            rd(s, T + TerritoryResource, st.resource);
-            rd(s, T + TerritoryParam, st.param);
-            rd(s, T + TerritoryScene, st.scene);
+            rd(s, T + game::DSCatcherTerritoryLocator::UUID, st.uuid);
+            rd(s, T + game::DSCatcherTerritoryLocator::Centre, st.centre);
+            rd(s, T + game::DSCatcherTerritoryLocator::Radius, st.radius);
+            rd(s, T + game::DSCatcherTerritoryLocator::Resource, st.resource);
+            rd(s, T + game::DSCatcherTerritoryLocator::Param, st.param);
+            rd(s, T + game::DSCatcherTerritoryLocator::Scene, st.scene);
             if (st.resource) {
                 rd(s, st.resource + ResourceUuid, st.resUuid);
-                rd(s, st.resource + ResourceOriginal, st.resOrig);
-                rd(s, st.resource + ResourceType, st.catcherType);
-                rd(s, st.resource + ResourcePool, st.pool);
-                rd(s, st.resource + ResourceEntities, st.entities);
-                if (!st.param) rd(s, st.resource + ResourceParam, st.param);
-                st.body = readLink(s, st.resource + ResourceBody);
+                rd(s, st.resource + game::BtUnitResource::Original, st.resOrig);
+                rd(s, st.resource + game::BtUnitResource::CatcherType, st.catcherType);
+                rd(s, st.resource + game::BtUnitResource::Pool, st.pool);
+                rd(s, st.resource + game::BtUnitResource::Entities, st.entities);
+                if (!st.param) rd(s, st.resource + game::BtUnitResource::Param, st.param);
+                st.body = readLink(s, st.resource + game::BtUnitResource::Body);
             }
             if (c.filterType && st.catcherType != *c.filterType) continue;
             if (st.scene) {
@@ -429,9 +429,9 @@ bool probe(const discovery::Sampler& s, const ProbeCommand& c, const Gate& g, co
                         Uuid tu{};
                         uint64_t tr = 0, tvt = 0;
                         uint8_t tt = 0xff;
-                        rd(s, objs[k] + TerritoryUuid, tu);
-                        rd(s, objs[k] + TerritoryResource, tr);
-                        if (tr) rd(s, tr + ResourceType, tt);
+                        rd(s, objs[k] + game::DSCatcherTerritoryLocator::UUID, tu);
+                        rd(s, objs[k] + game::DSCatcherTerritoryLocator::Resource, tr);
+                        if (tr) rd(s, tr + game::BtUnitResource::CatcherType, tt);
                         if (rd(s, objs[k], tvt) && tvt >= s.base) tvt -= s.base;
                         out << head << "  file template[" << k << "] " << hex(objs[k]) << " vt " << hex(tvt)
                             << " UUID " << arenaplan::hexUuid(tu) << " type " << typeName(tt) << " (" << unsigned(tt)
@@ -452,7 +452,7 @@ bool probe(const discovery::Sampler& s, const ProbeCommand& c, const Gate& g, co
     if (hasM) {
         int32_t n = 0;
         uint64_t arr = 0;
-        if (!rd(s, M + Units, n) || !rd(s, M + UnitArray, arr) || n < 0 ||
+        if (!rd(s, M + game::GameActorManager::UnitCount, n) || !rd(s, M + game::GameActorManager::Units, arr) || n < 0 ||
 #ifndef MUTANT_ARENAKINDS_BOUNDS
             uint32_t(n) > MaxUnits ||
 #endif
@@ -467,28 +467,28 @@ bool probe(const discovery::Sampler& s, const ProbeCommand& c, const Gate& g, co
             if (!rd(s, arr + 8 * uint64_t(i), u) || !u || !rd(s, u, vt)) continue;
             const uint64_t vtRva = vt >= s.base ? vt - s.base : vt;
             uint64_t R = 0;
-            rd(s, u + UnitResource, R);
-            if (vtRva == JellyfishUnitClass) {
+            rd(s, u + game::GameActorUnit::Resource, R);
+            if (vtRva == game::DSCatcherJellyfishGameActorUnit::Vtable) {
                 ++jellyfishUnits;
                 continue;
             }
             const bool knownRes = R && wantedResources.count(R) != 0;
-            if (vtRva != CatcherUnitClass && !knownRes) continue;
+            if (vtRva != game::DSCatcherGameActorUnit::Vtable && !knownRes) continue;
             uint8_t ctype = 0xff;
             uint32_t pool = 0, rPool = 0, rEnt = 0, live = 0;
             int32_t slots = -1;
             uint64_t actors = 0;
             Uuid rOrig{};
             StreamLink body{};
-            rd(s, u + UnitPool, pool);
-            rd(s, u + UnitActors, actors);
+            rd(s, u + game::GameActorUnit::ActorCount, pool);
+            rd(s, u + game::GameActorUnit::Actors, actors);
             rd(s, u + UnitEntitySlots, slots);
             if (R) {
-                rd(s, R + ResourceType, ctype);
-                rd(s, R + ResourcePool, rPool);
-                rd(s, R + ResourceEntities, rEnt);
-                rd(s, R + ResourceOriginal, rOrig);
-                body = readLink(s, R + ResourceBody);
+                rd(s, R + game::BtUnitResource::CatcherType, ctype);
+                rd(s, R + game::BtUnitResource::Pool, rPool);
+                rd(s, R + game::BtUnitResource::Entities, rEnt);
+                rd(s, R + game::BtUnitResource::Original, rOrig);
+                body = readLink(s, R + game::BtUnitResource::Body);
             }
             if (c.filterType && ctype != *c.filterType) continue;
             ++catcherUnits;
@@ -499,7 +499,7 @@ bool probe(const discovery::Sampler& s, const ProbeCommand& c, const Gate& g, co
             for (uint32_t j = 0; j < std::min(pool, MaxPool) && actors; ++j) {
                 uint64_t a = 0;
                 uint8_t isLive = 0;
-                if (rd(s, actors + 8 * uint64_t(j), a) && a && rd(s, a + ActorLive, isLive) && isLive) ++live;
+                if (rd(s, actors + 8 * uint64_t(j), a) && a && rd(s, a + game::GameActor::Live, isLive) && isLive) ++live;
             }
             out << head << "unit[" << i << "] " << hex(u) << " vt " << hex(vtRva) << " kind " << typeName(ctype)
                 << " (" << unsigned(ctype) << ") pool " << pool << " (R+0x20 " << rPool << ") slots " << slots
@@ -585,11 +585,11 @@ bool probe(const discovery::Sampler& s, const ProbeCommand& c, const Gate& g, co
                             uint64_t tr = 0;
                             uint8_t tt = 0xff;
                             Uuid tu{}, trOrig{};
-                            rd(s, o + TerritoryUuid, tu);
-                            rd(s, o + TerritoryResource, tr);
+                            rd(s, o + game::DSCatcherTerritoryLocator::UUID, tu);
+                            rd(s, o + game::DSCatcherTerritoryLocator::Resource, tr);
                             if (tr) {
-                                rd(s, tr + ResourceType, tt);
-                                rd(s, tr + ResourceOriginal, trOrig);
+                                rd(s, tr + game::BtUnitResource::CatcherType, tt);
+                                rd(s, tr + game::BtUnitResource::Original, trOrig);
                             }
                             const bool resHit = (tr && wantedResources.count(tr)) || matchesOrig(trOrig);
                             const bool typeHit = c.filterType ? (tt == *c.filterType) : (tt <= 4);
@@ -600,7 +600,7 @@ bool probe(const discovery::Sampler& s, const ProbeCommand& c, const Gate& g, co
                                 mt.res = tr;
                                 mt.uuid = tu;
                                 mt.ctype = tt;
-                                if (tr) mt.body = readLink(s, tr + ResourceBody);
+                                if (tr) mt.body = readLink(s, tr + game::BtUnitResource::Body);
                                 matchedTemplates.push_back(mt);
                             }
                         }
