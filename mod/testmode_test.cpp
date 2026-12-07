@@ -24,7 +24,7 @@ constexpr uint64_t Image=0x140000000,Manager=0x200000,List=0x210000,Player=0x220
 static void world(Memory& m,uint64_t owner=Porter){
     m.put<uint64_t>(Image+PlayerManagerSlot,Manager);m.put<int32_t>(Manager+0x38,2);m.put<uint64_t>(Manager+0x40,List);
     m.put<uint64_t>(List,Other);m.put<uint32_t>(Other+0x88,1);m.put<uint64_t>(Other+0x70,0x999000);   // not number zero
-    m.put<uint64_t>(List+8,Player);m.put<uint32_t>(Player+0x88,0);m.put<uint64_t>(Player+0x70,owner);
+    m.put<uint64_t>(List+8,Player);m.put<uint32_t>(Player+0x88,0);m.put<uint64_t>(Player+0x70,owner);m.put<uint16_t>(Player+0x78,1);
     m.put<uint64_t>(Porter+EntityStatus,Status);const uint64_t B=Status;
     m.put<float>(B+BloodValue,40);m.put<float>(B+BloodMax,100);m.put<float>(B+StaminaCeiling,70);m.put<float>(B+StaminaValue,30);m.put<float>(B+StaminaMax,90);
 }

@@ -1,4 +1,5 @@
 #include "replayhooks.h"
+#include "gamelayout.h"
 #include <atomic>
 #include <cstring>
 #include <mutex>
@@ -17,7 +18,7 @@ using Fn=uint64_t(*)(uint64_t,uint64_t,uint64_t,uint64_t);
 Fn acceptFn=nullptr,blackboardFn=nullptr,scriptFn=nullptr,startFn=nullptr;
 uint32_t word(uint64_t at){uint32_t v=0;if(at)std::memcpy(&v,reinterpret_cast<void*>(at),4);return v;}
 uint64_t qword(uint64_t at){uint64_t v=0;if(at)std::memcpy(&v,reinterpret_cast<void*>(at),8);return v;}
-uint64_t menuData(){const uint64_t owner=qword(imageBase+0x7c00128);return owner?qword(owner+0x318):0;}
+uint64_t menuData(){const uint64_t owner=qword(imageBase+game::UIHub::Slot);return owner?qword(owner+game::UIHub::MenuData):0;}
 uint64_t accept(uint64_t d,uint64_t r2,uint64_t r8,uint64_t r9){
     if(d){const uint32_t c=word(d+0x20);code.store(int32_t(c));keep({Kind::Accept,c,word(d+0x30),0});}
     return acceptFn(d,r2,r8,r9);}

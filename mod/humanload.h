@@ -44,6 +44,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include "bt_layout.h"
 namespace mod::humanload {
 using arenaplan::Uuid;
 using Log=std::function<void(const std::string&)>;
@@ -106,10 +107,10 @@ struct Command {Verb verb=Verb::Loaded;std::optional<Kind> kind;uint64_t address
 std::optional<Command> parse(const std::string&,const std::string& stamp);
 
 // ---- Reads and classes (build 13300582) ----
-constexpr uint64_t HiggsLocatorType=0x4cac610,HiggsLocatorConfig=0xb0,ActorLocator=0x18,HiggsActorConfig=0x180;
+constexpr uint64_t HiggsLocatorType=0x4cac610,HiggsLocatorConfig=0xb0,HiggsActorConfig=0x180;
 // GameActorUnitResource: MaxInstanceCount +0x20, MaxEntityCount +0x24; DSMuleGameActorUnitResource: MuleType +0x58,
 // ReinforceMaxCount +0x78 (spawners::ResourceReinforceMax; negative: no limit).
-constexpr uint64_t ResourcePool=0x20,ResourceEntities=0x24,MuleTypeOffset=0x58,ScanBytes=0x100;constexpr uint32_t ScanObjects=400000;
+constexpr uint64_t MuleTypeOffset=0x58,ScanBytes=0x100;constexpr uint32_t ScanObjects=400000;
 // Higgs's full stamina, as his initializer computes it for a locator without a config (0x2fc289c..0x2fc28b9):
 // P = *(image+0x7bf29b8); Q = *(P+0xe0), or P+0xe8 when that is null (0x2b7e290); the float *(*(Q+0x28)+4*0x6a)
 // (0x2b7e470 with 0x6a), truncated (vcvttss2si). Read only; the three code sites are pinned.
@@ -195,7 +196,7 @@ constexpr uint64_t CliffLocatorType=0x4cac190,CliffConfigType=0x4cae510,CliffAct
 // him to his next battle point, or this one, and reads it untested: a copy is always given when the file's has one.
 constexpr uint64_t CliffLocatorBattlePoint=0xb8,CliffLocatorConstructor=0x2fac750,BattlePointPlace=0x20,BattlePointTarAreas=0x88;
 constexpr size_t BattlePointSize=0xa0;
-struct CliffOwned {uint32_t id=0x1fffff;uint64_t actor=0,unit=0,locator=0;Uuid locatorKey{};uint32_t serial=0;};   // locator: his own (0: the file's)
+struct CliffOwned {uint32_t id=game::GameActor::NoActor;uint64_t actor=0,unit=0,locator=0;Uuid locatorKey{};uint32_t serial=0;};   // locator: his own (0: the file's)
 struct CliffState {std::vector<CliffOwned> owned;uint64_t porter=0,manager=0;uint32_t serialCounter=0;bool world(uint64_t porter,uint64_t manager,bool loaded);};
 struct CliffApi {std::function<uint64_t(uint32_t)> find;std::function<bool(uint32_t)> release;
     std::function<bool(uint64_t unit,const spawners::Vec3&,uint64_t locator,uint32_t serial,uint32_t& id)> insert;
@@ -223,9 +224,9 @@ constexpr uint64_t GunUnitVtable=0x3ea61b0,LauncherUnitVtable=0x3e03420,PlaneUni
 constexpr uint64_t GunActorVtable=0x3ea6058,LauncherActorVtable=0x3e032e0,PlaneActorVtable=0x3e036f0;
 constexpr uint64_t GunResourceType=0x4da8f70,LauncherResourceType=0x4c727f0,PlaneResourceType=0x4c763b0;
 constexpr uint64_t GunLocatorType=0x4da9030,LauncherLocatorType=0x4c728b0,PlaneLocatorType=0x4c72c00,GunLocatorUnit=0xb8;
-constexpr uint64_t GunInit=0x32b5e10,ShortInit=0x2713fc0,ActorPlace=0x28,ActorRotation=0x40;
+constexpr uint64_t GunInit=0x32b5e10,ShortInit=0x2713fc0,ActorRotation=0x40;
 constexpr uint32_t MaxAt=PoolCeiling;   // actors one line asks for (the pool decides how many fit)
-struct Owned {Kind kind=Kind::Gun;uint32_t id=0x1fffff;uint64_t actor=0,unit=0,locator=0;Uuid locatorKey{};uint32_t serial=0;};
+struct Owned {Kind kind=Kind::Gun;uint32_t id=game::GameActor::NoActor;uint64_t actor=0,unit=0,locator=0;Uuid locatorKey{};uint32_t serial=0;};
 // A fixed gun's own locator (live sk2: the resident guns have no locator in any file the mod holds; and one shared
 // locator would carry one actor id): DSFixedGunGameActorLocator made by the type factory 0x19f4830 (constructor
 // 0x32b85f0 in its descriptor's +0x20), counted, one new id as ObjectUUID (+0x8) and OriginalUUID (+0x88), the place

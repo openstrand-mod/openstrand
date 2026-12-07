@@ -1,5 +1,6 @@
 // Hardware write watch for research (writewatch.h; research/write-watch.md).
 #include "writewatch.h"
+#include "gamelayout.h"
 #include "btareas.h"
 #include <algorithm>
 #include <cctype>
@@ -447,7 +448,7 @@ std::vector<Gazer> gazers(const discovery::Sampler& s,const std::array<double,3>
     std::vector<Gazer> v;
     auto rd=[&](uint64_t at,auto& x){return s.read(at,&x,sizeof x);};
     uint64_t M=0,array=0;int32_t n=0;
-    if(!rd(s.base+bt::ActorManagerSlot,M)||!M||!rd(M+0x440,n)||n<=0||n>512||!rd(M+0x448,array)||!array)return v;
+    if(!rd(s.base+game::GameActorManager::Slot,M)||!M||!rd(M+game::GameActorManager::UnitCount,n)||n<=0||n>512||!rd(M+game::GameActorManager::Units,array)||!array)return v;
     for(int32_t i=0;i<n;++i){uint64_t u=0,vt=0,actors=0;uint32_t pool=0;
         if(!rd(array+8*uint64_t(i),u)||!u||!rd(u,vt)||vt!=s.base+bt::GazerUnitVtable||!rd(u+bt::UnitPool,pool)||!rd(u+bt::UnitActors,actors)||!actors)continue;
         for(uint32_t j=0;j<pool&&j<1024;++j){uint64_t a=0;uint8_t live=0;uint32_t state=0;std::array<double,3> at{};

@@ -75,6 +75,7 @@
 //        record this command tagged (same handle). The record is read back and logged. The game's own GUID check then sees the
 //        tag (docs/design/world-cargo.md, "Live checks").
 #include "discovery.h"
+#include "gamelayout.h"
 #include "mulecargo.h"
 #include <array>
 #include <cstdint>
@@ -84,7 +85,7 @@
 #include <string>
 namespace mod::worldlab {
 constexpr unsigned MaxRows=3000,MaxNodes=32,MaxSlots=20000;
-constexpr uint64_t GeneratorManagerRva=0x7c0e468,GeneratorArrayRva=0x7c0dd58,MissionSystemRva=0x7c0aff8;
+constexpr uint64_t GeneratorManagerRva=0x7c0e468,GeneratorArrayRva=0x7c0dd58;
 // "" when the lab commands may run, else why not (a release build first).
 const char* refusal(bool puppetProbe,bool release);
 
@@ -122,7 +123,7 @@ void gather(const discovery::Sampler&,uint64_t manager,uint64_t vtable,const Com
 // C10: taking a record off a MULE post onto the porter's back. The porter's BackPack slot (type 1 of the carrier component at
 // porter entity +0x54d0, vtable image+0x3dd9750, carrier at +0x50); 0 when not found.
 struct Port { uint64_t carrier=0,slot=0; };
-constexpr uint64_t PorterComponent=0x54d0,PorterComponentVtable=0x3dd9750,ComponentCarrier=0x50,RemoveRva=0x2c50150,AddRva=0x2c7dbd0,FitRva=0x2cd22c0;
+constexpr uint64_t RemoveRva=0x2c50150,AddRva=0x2c7dbd0,FitRva=0x2cd22c0;
 constexpr uint8_t BackPackSlot=1,MulePostCarrier=9,PlayerCarrier=1;
 std::optional<Port> porterBack(const discovery::Sampler&,uint64_t porterEntity);
 // The game's three calls; each is empty when the pinned image's bytes differ. fits: the fit test under the manager's lock;

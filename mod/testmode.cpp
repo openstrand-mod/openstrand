@@ -89,14 +89,14 @@ const char* refusal(const Gate& g){
     return "";
 }
 uint64_t infoBlock(const discovery::Sampler& s,uint64_t base,uint64_t entity){
-    uint64_t manager=0,list=0,player=0,owner=0;int32_t count=0;
-    if(!entity||!s.read(base+PlayerManagerSlot,&manager,8)||!manager||!s.read(manager+0x38,&count,4)||count<=0||count>16||!s.read(manager+0x40,&list,8)||!list)return 0;
-    for(int32_t i=0;i<count&&!player;++i){uint64_t p=0;uint32_t number=1;if(s.read(list+8ull*uint32_t(i),&p,8)&&p&&s.read(p+0x88,&number,4)&&number==0)player=p;}
-    if(!player||!s.read(player+0x70,&owner,8))return 0;
+    if(!entity)return 0;
+    (void)base;const auto local=localplayer::resolve(s);
+    const uint64_t player=local.record,owner=local.entity;
+    if(!local.found())return 0;
 #ifndef MUTANT_TESTMODE_OWNER
     if(owner!=entity)return 0;
 #endif
-    return player+PlayerInfo;
+    return player+game::PlayerGame::Info;
 }
 uint64_t statusComponent(const discovery::Sampler& s,uint64_t base,uint64_t entity){
     uint64_t status=0;

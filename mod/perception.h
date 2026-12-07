@@ -29,6 +29,7 @@
 //                                   copy of the porter's stimulus resource, Duration 1.5 s), made again every second for
 //                                   S s (default 30, at most 300), each node's GameActorID written as ID (default 1)
 //   perc stim off | perc stim       stop making them (the last expires by itself) | the counts
+#include "gamelayout.h"
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -40,25 +41,30 @@ namespace mod::perception {
 using Read=std::function<bool(uint64_t,void*,size_t)>;
 using Write=std::function<bool(uint64_t,const void*,size_t)>;
 // ---- the game's layout (static research, build 13300582) ----
-constexpr uint64_t AiManagerSlot=0x7be0d38,AiManagerGameSlot=0x7c2abc8,PlayerManagerSlot=0x7bc7568;
+constexpr uint64_t AiManagerSlot=game::AIManagerGame::Slot,AiManagerGameSlot=game::AIManagerGame::SlotAgain,
+    PlayerManagerSlot=game::PlayerManager::Slot;
 constexpr uint64_t MgrContext=0xca7e8,MgrAiCount=0xc97c8,MgrAiItems=0xc97d0,MgrRecords=0xca858,RecordStride=0x108,MgrStimHead=0x3c398,MgrPool=0x80;
 constexpr unsigned Records=8,MaxAis=4096,MaxStims=0x200;
-constexpr uint64_t PmList0Count=0x8,PmList0Items=0x10,PmList3Count=0x38,PmList3Items=0x40,PlayerIndex=0x88,PlayerEntity=0x70;
+constexpr uint64_t PmList0Count=0x8,PmList0Items=0x10,PmList3Count=game::PlayerManager::Count,PmList3Items=game::PlayerManager::Players,
+    PlayerIndex=game::Player::Number,PlayerEntity=game::Player::Entity;
 constexpr uint64_t RecPlayer=0x0,RecObject=0x10,RecSeen=0xa8,RecHeard=0xb8,RecIdentified=0xc8,RecKnowersCount=0xe0;
 // AI (DSAIIndividual)
-constexpr uint64_t AiVtable=0x3e11880,AiDirty=0x20,AiDepsCount=0x28,AiDeps=0x30,AiState=0x48,AiOwner=0x118,AiThreats=0xe50,ThreatStride=0xf0,
-    AiThreatCount=0x2c50,AiThreatList=0x2c60,AiAlert=0x2d70,AiTarget=0x2dd0,AiContext=0x3988,AiNotice=0x3ad8;
+constexpr uint64_t AiVtable=game::DSAIIndividual::Vtable,AiDirty=0x20,AiDepsCount=0x28,AiDeps=0x30,AiState=game::DSAIIndividual::State,
+    AiOwner=0x118,AiThreats=game::DSAIIndividual::Threats,ThreatStride=game::DSAIIndividual::ThreatStride,AiThreatCount=0x2c50,
+    AiThreatList=0x2c60,AiAlert=game::DSAIIndividual::Alert,AiTarget=game::DSAIIndividual::Target,AiContext=0x3988,AiNotice=0x3ad8;
 constexpr unsigned ThreatSlots=32;
-constexpr uint64_t ThreatObject=0x0,ThreatState=0xc;
+constexpr uint64_t ThreatObject=game::AIThreat::Object,ThreatState=game::AIThreat::State;
 // DSAINoticeAndKnowledge N
 constexpr uint64_t NAi=0x28,NChannelCount=0x40,NChannels=0x48,NFilter2=0x558,NFilter=0x560,NStore=0x568,StoreGroupCount=0x28,StoreGroups=0x30;
 constexpr uint64_t ChannelId=0x0,ChannelCount=0x8,ChannelItems=0x10,EntrySize=0x40,KnowledgeSize=0x80,KnowledgeKind=0x18,KnowledgeId=0x68,KnowledgeFlags=0x78;
 // visual stimulus node (pool 0xd0)
 constexpr uint64_t StimResource=0x8,StimSource=0x10,StimPosition=0x48,StimTime=0x60,StimDuration=0x80,StimId=0x88,StimNext=0xc8;
-constexpr uint32_t IdMask=0x1fffff,NoId=0x1fffff;
+constexpr uint32_t IdMask=0x1fffff,NoId=game::GameActor::NoActor;
 // entity, component
-constexpr uint64_t EntityFlags=0x88,EntityObject=0x170,EntityActorId=0x314,EntityPosition=0xc8,EntityComponentCount=0x90,EntityComponents=0x98,
-    ComponentOwner=0x48,ComponentResource=0x30,ComponentAi=0x50,ComponentAiAgain=0x80,VisualComponentStim=0x50,ComponentResStim=0x20;
+constexpr uint64_t EntityFlags=game::Entity::Flags,EntityObject=0x170,EntityActorId=game::Entity::ActorId,EntityPosition=game::Entity::Position,
+    EntityComponentCount=game::Entity::ComponentCount,EntityComponents=game::Entity::Components,ComponentOwner=game::EntityComponent::Owner,
+    ComponentResource=game::EntityComponent::Resource,ComponentAi=game::AIIndividualComponent::Ai,
+    ComponentAiAgain=game::AIIndividualComponent::AiAgain,VisualComponentStim=0x50,ComponentResStim=0x20;
 constexpr uint64_t VisualComponentVtable=0x3d19d18,VisualResourceVtable=0x3d4a550,ResourceDuration=0x2c,ResourceSize=0x50;
 constexpr uint64_t MuleFilter=0x2aff430,CreateVisualStimulus=0x25633f0;
 constexpr std::array<uint8_t,13> CreateBytes{{0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x81,0xec,0xb0,0x00,0x00,0x00}};

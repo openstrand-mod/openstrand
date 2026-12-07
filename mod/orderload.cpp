@@ -1,4 +1,5 @@
 #include "orderload.h"
+#include "gamelayout.h"
 #include "worldcargo.h"
 #include <cstring>
 #include <stdexcept>
@@ -16,7 +17,7 @@ std::function<bool(const Case&)> nativeCreate(discovery::Sampler& s){
     for(auto& site:sites){uint8_t got[16]{};if(!s.read(s.base+site.rva,got,16)||std::memcmp(got,site.bytes,16))throw std::runtime_error("order cargo creation function differs");}
     const uint64_t base=s.base;auto* sp=&s;
     return [base,sp](const Case& c)->bool{
-        uint64_t manager=0;if(!sp->read(base+0x7bf4968,&manager,8)||!manager)return false;
+        uint64_t manager=0;if(!sp->read(base+game::DSBaggage2Manager::Slot,&manager,8)||!manager)return false;
         alignas(16) uint8_t record[0x118]{};
         reinterpret_cast<void*(*)(void*)>(base+0x277fc90)(record);
         auto put=[&](size_t at,const void* v,size_t n){std::memcpy(record+at,v,n);};

@@ -13,6 +13,7 @@
 // online id. As a whole not wired into the running mod yet: a reader for the launcher's "My strand" and for a live
 // probe. Its structure reader is what `build_received` scans with (received.h).
 #include "discovery.h"
+#include "gamelayout.h"
 #include "structures.h"
 #include <array>
 #include <cstdint>
@@ -20,7 +21,7 @@
 #include <string>
 #include <vector>
 namespace mod::own_strand {
-constexpr uint64_t ConstructionGlobal=0x7bf4960,OnlineGlobal=0x7c1abf0;
+constexpr uint64_t OnlineGlobal=0x7c1abf0;
 constexpr uint32_t Self=1;                           // the user manager's id for the signed-in player
 constexpr uint8_t Game=0,Player=1,Net=2;             // owner byte at object +0xb2
 constexpr uint8_t NoKind=24;                         // EDSNetSyncObjectType "none"

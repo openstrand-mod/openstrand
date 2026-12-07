@@ -13,6 +13,7 @@
 // every frame: writing it changes nothing (seen live 2026-11-19). A value is set to its maximum only when below it, only
 // when both read as sane floats, only through the gate (the game thread, the porter readable, no game event, not dead
 // and not caught).
+#include "localplayer.h"
 #include "cargo.h"
 #include "discovery.h"
 #include "vitals.h"
@@ -58,12 +59,16 @@ private:
 };
 
 // Blood and stamina.
-constexpr uint64_t PlayerManagerSlot=0x7bc7568,PlayerInfo=0x2b0;   // as signals.h readInfo
-constexpr uint64_t EntityStatus=0x54e0,BloodValue=0xc0,BloodMax=0xc4,StaminaValue=0x110,StaminaMax=0x104,StaminaCeiling=0x108;
+// Names other modules use; the values are the layout headers' (DSPlayerEntity's life component, PlayerGame's info block).
+constexpr uint64_t PlayerManagerSlot=game::PlayerManager::Slot,PlayerInfo=game::PlayerGame::Info;
+constexpr uint64_t EntityStatus=game::DSPlayerEntity::LifeComponent,BloodValue=game::DSPlayerLifeComponent::Blood,
+    BloodMax=game::DSPlayerLifeComponent::BloodMax,StaminaValue=game::DSPlayerLifeComponent::Stamina,
+    StaminaMax=game::DSPlayerLifeComponent::StaminaMax,StaminaCeiling=game::DSPlayerLifeComponent::StaminaCeiling;
 // The porter's own battery (not a vehicle's): component E+0x54c8 of his entity; the charge is the float +0x4810, the full
 // charge +0x4814 (read live: 1000 of 1000). The game's own refill (DSPlayerSystem_sExportedRecoverBattery, 0x27e1010)
 // copies the second to the first and clears +0x47f8.
-constexpr uint64_t EntityBattery=0x54c8,BatteryValue=0x4810,BatteryMax=0x4814,BatteryClear=0x47f8;
+constexpr uint64_t EntityBattery=game::DSPlayerEntity::InventoryComponent,BatteryValue=game::DSPlayerInventoryComponent::Battery,
+    BatteryMax=game::DSPlayerInventoryComponent::BatteryMax,BatteryClear=game::DSPlayerInventoryComponent::BatteryClear;
 constexpr float GaugeCeiling=1e6f;   // a maximum above this is not a gauge
 // The value to write, or nothing: the maximum when value < maximum and both are finite, 0 <= value and 0 < maximum <=
 // GaugeCeiling.

@@ -1,5 +1,6 @@
 #include "cargo_stack.h"
 #include "codepins.h"
+#include "gamelayout.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -165,7 +166,7 @@ Api nativeApi(discovery::Sampler& s){
     auto find=reinterpret_cast<FindFn>(s.base+entries[3].rva);auto selectModel=reinterpret_cast<SelectFn>(s.base+entries[4].rva);
     auto selectLook=reinterpret_cast<SelectFn>(s.base+entries[5].rva);const uint64_t definitionsSlot=s.base+0x7c0dd98;
     const uint64_t base=s.base,iface=s.base+0x3dd92d0,typeGetter=s.base+0x2c5d2a0,meshType=s.base+0x4c36e70,
-                   msgInit=s.base+0x3ba7b28,msgUpdate=s.base+0x3badf50,managerSlot=s.base+0x7bf4968;
+                   msgInit=s.base+0x3ba7b28,msgUpdate=s.base+0x3badf50,managerSlot=s.base+game::DSBaggage2Manager::Slot;
     uint64_t first=0;require(q(s,iface,first)&&first==typeGetter,"stack mesh interface vtable differs");
     // Identity of each mesh made: its primary vtable and interface vtable when made.
     auto made=std::make_shared<std::unordered_map<uint64_t,uint64_t>>();auto* sp=&s;

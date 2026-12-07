@@ -32,7 +32,7 @@ struct World {
     bool read(uint64_t a,void* out,size_t n) {
         ++reads;if(a>=address(Vehicle)&&a<address(Vehicle+0x1120))++vehicleReads;
         bool ok=true;
-        if(a>=f.base&&a-f.base<f.data.size())ok=f.read(a,out,n);
+        if((a>=f.base&&a-f.base<f.data.size())||a==f.base+mod::game::PlayerManager::Slot)ok=f.read(a,out,n);
         else for(size_t i=0;i<n;++i) {auto it=image.find(a+i);if(it==image.end()){ok=false;break;}static_cast<unsigned char*>(out)[i]=it->second;}
         if(after)after(a,n);
         return ok;
@@ -71,7 +71,9 @@ std::vector<Test> tests={
     {"parent_alias",[]{World w;w.put<uint64_t>(World::Porter+0x70,w.address(World::Porter));w.refuse("parent aliases porter");}},
     {"sampler",[]{World w;w.sampler.signatures.pop_back();auto before=w.reads;w.refuse("sampler not validated");CHECK(w.reads==before);}},
     {"menu",[]{World w;w.f.menu();w.refuse();}},
-    {"selection",[]{World w;w.f.select(2,0);w.refuse();}},
+    // The porter is player number 0 of the manager's list (localplayer.h); the exported selection record is not read.
+    {"selection_ignored",[]{World w;w.f.select(2,0);Reader r(w.sampler);CHECK(r.read(1000000).available);}},
+    {"no_player_0",[]{World w;w.put<uint32_t>(fakemem::Fake::Player+0x88,1);w.refuse("no player 0");}},
     {"human",[]{World w;w.f.data[0x5079]=1;w.refuse();}},
     {"porter_type",[]{World w;w.put<uint64_t>(World::Porter,w.address(World::BikeTable));w.refuse();}},
     {"table_identity",[]{World w;w.code<uint64_t>(World::BikeTable,w.address(0x2711b40));w.refuse("vehicle type unverified");}},
@@ -84,8 +86,8 @@ std::vector<Test> tests={
     {"unreadable",[]{World w;w.f.blocked=w.address(World::Vehicle+0xe0);w.refuse("memory unreadable or torn");}},
     {"torn",[]{World w;w.after=[&](uint64_t a,size_t){if(a==w.address(World::Vehicle+0xc8))w.f.data[World::Vehicle+0xc8]^=1;};w.refuse();}},
     {"manager_changed",[]{World w;w.changeDuringPose([&]{w.f.menu();});w.refuse();}},
-    {"player_changed",[]{World w;w.changeDuringPose([&]{w.put<uint64_t>(0x4058,w.address(0x5100));});w.refuse();}},
-    {"selection_changed",[]{World w;w.changeDuringPose([&]{w.f.select(3);});w.refuse();}},
+    {"player_changed",[]{World w;w.changeDuringPose([&]{w.put<uint64_t>(fakemem::Fake::PlayerList,w.address(0x5100));});w.refuse();}},
+    {"list_changed",[]{World w;w.changeDuringPose([&]{w.put<uint64_t>(fakemem::Fake::Manager+0x40,w.address(0x7c00));});w.refuse();}},
     {"porter_changed",[]{World w;w.changeDuringPose([&]{w.put<uint64_t>(0x5070,w.address(World::Vehicle));});w.refuse();}},
     {"parent_changed",[]{World w;w.changeDuringPose([&]{w.put<uint64_t>(World::Porter+0x70,0);});w.refuse("observation changed");}},
     {"child_changed",[]{World w;w.changeDuringPose([&]{w.put<uint64_t>(World::Vehicle+0x78,0);});w.refuse("observation changed");}},

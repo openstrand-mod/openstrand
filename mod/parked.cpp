@@ -1,4 +1,5 @@
 #include "parked.h"
+#include "gamelayout.h"
 #include "vehiclebody.h"
 #include "fast_timers.h"
 #include "../world/json.h"
@@ -259,11 +260,10 @@ std::optional<UnitActor> arrival(const std::vector<UnitActor>& now,const std::se
 Api nativeApi(discovery::Sampler&){throw std::runtime_error("the game's vehicle requests need Windows");}
 #else
 namespace {
-constexpr uint64_t VehicleManager=0x7bfecc0,QueueRequest=0x2f654e0,ReleaseActor=0x2f69a70,StringFrom=0x190aa00,StringFree=0x190ad20;
-constexpr uint64_t BikeVtable=0x3e25db8,TruckVtable=0x3e26790,BikeUnitVtable=0x3e261c0,TruckUnitVtable=0x3e26b98;
+constexpr uint64_t QueueRequest=0x2f654e0,ReleaseActor=0x2f69a70,StringFrom=0x190aa00,StringFree=0x190ad20;
 // The unit's actors (GameActorUnit: count +0x40, array +0x48), an actor's live byte +0x20, source bits +0x198 (0x1800:
 // 0x1000 an online vehicle), its online id (engine string) +0x1b8, its entity reference +0x68 (the entity's +0x20).
-constexpr uint64_t UnitCount=0x40,UnitActors=0x48,ActorLive=0x20,ActorEntityRef=0x68,ActorFlags=0x198,ActorId=0x1b8;
+constexpr uint64_t ActorFlags=0x198,ActorId=0x1b8;
 constexpr uint32_t SourceMask=0x1800,SourceOnline=0x1000,UsedBit=0x80000000u;   // used: set by the driver registration (0x2f7c729)
 // The request (0x68 bytes, game_offsets.md): world transform +0, id string +0x40, parking controller +0x48, user handle
 // +0x50, paint +0x54, flags +0x60: (variant << 4) | 0xc0a, the online path's (0x34b4fa1..0x34b4fbd).
@@ -283,28 +283,28 @@ Api nativeApi(discovery::Sampler& s){
        ||!same(StringFrom,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9})||!same(StringFree,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x19}))
         throw std::runtime_error("the game's vehicle request or release differs from the pinned build");
     uint64_t g=0;
-    if(!q(s,b+BikeVtable,g)||g!=b+0x2f6bb60||!q(s,b+TruckVtable,g)||g!=b+0x2f6bcb0||!q(s,b+BikeUnitVtable,g)||g!=b+0x2f6bbb0||!q(s,b+TruckUnitVtable,g)||g!=b+0x2f6bd00)
+    if(!q(s,b+game::DSVehicleMotorbike::Vtable,g)||g!=b+game::DSVehicleMotorbike::GetRTTI||!q(s,b+game::DSVehicleTruck::Vtable,g)||g!=b+game::DSVehicleTruck::GetRTTI||!q(s,b+game::DSVehicleMotorbikeGameActorUnit::Vtable,g)||g!=b+0x2f6bbb0||!q(s,b+game::DSVehicleTruckGameActorUnit::Vtable,g)||g!=b+0x2f6bd00)
         throw std::runtime_error("vehicle tables differ from the pinned build");
     auto* sp=&s;
     auto unit=[sp,b](uint8_t kind)->uint64_t{   // the game's vehicle unit of this kind, its class checked
-        uint64_t manager=0,u=0,vt=0;const bool bike=kind==1;
-        if(kind!=1&&kind!=2)return 0;
-        if(!q(*sp,b+VehicleManager,manager)||!manager||!q(*sp,manager+0x28+8ull*(bike?3:2),u)||!u||!q(*sp,u,vt)||vt!=b+(bike?BikeUnitVtable:TruckUnitVtable))return 0;
+        uint64_t manager=0,u=0,vt=0;const bool bike=kind==ds::Motorbike;
+        if(kind!=ds::Motorbike&&kind!=ds::Truck)return 0;
+        if(!q(*sp,b+game::VehicleManager::Slot,manager)||!manager||!q(*sp,manager+game::VehicleManager::Units+8ull*game::vehicleTypeValue(bike?ds::Motorbike:ds::Truck),u)||!u||!q(*sp,u,vt)||vt!=b+(bike?game::DSVehicleMotorbikeGameActorUnit::Vtable:game::DSVehicleTruckGameActorUnit::Vtable))return 0;
         return u;};
     auto entityOf=[sp,b](uint64_t ref)->std::pair<uint64_t,uint8_t>{   // the entity behind a reference, if a bike or truck
         if(ref<0x10000||(ref&7))return {0,0};
-        uint64_t vt=0;const uint64_t e=ref-0x20;
+        uint64_t vt=0;const uint64_t e=ref-game::WeakPtrRTTITarget::Bias;
         if(!q(*sp,e,vt))return {0,0};
-        if(vt==b+BikeVtable)return {e,1};
-        if(vt==b+TruckVtable)return {e,2};
+        if(vt==b+game::DSVehicleMotorbike::Vtable)return {e,ds::Motorbike};
+        if(vt==b+game::DSVehicleTruck::Vtable)return {e,ds::Truck};
         return {0,0};};
     // Every online vehicle of this unit with an id the mod gave: id -> actor.
     auto actors=[sp,unit](uint8_t kind){
         std::map<std::string,std::pair<uint64_t,uint32_t>> out;const uint64_t u=unit(kind);uint32_t count=0;uint64_t array=0;   // id -> actor, flags
-        if(!u||!sp->read(u+UnitCount,&count,4)||count>MaxActors||!q(*sp,u+UnitActors,array)||!array)return out;
+        if(!u||!sp->read(u+game::GameActorUnit::ActorCount,&count,4)||count>MaxActors||!q(*sp,u+game::GameActorUnit::Actors,array)||!array)return out;
         std::vector<uint64_t> list(count);if(count&&!sp->read(array,list.data(),8ull*count))return out;
         for(auto a:list){uint8_t live=0;uint32_t flags=0;uint64_t id=0;
-            if(!a||!sp->read(a+ActorLive,&live,1)||!live||!sp->read(a+ActorFlags,&flags,4)||(flags&SourceMask)!=SourceOnline||!q(*sp,a+ActorId,id))continue;
+            if(!a||!sp->read(a+game::GameActor::Live,&live,1)||!live||!sp->read(a+ActorFlags,&flags,4)||(flags&SourceMask)!=SourceOnline||!q(*sp,a+ActorId,id))continue;
             auto t=text(*sp,id);if(!t.empty()&&t[0]=='y')out[t]={a,flags};}
         return out;};
     Api api;
@@ -313,18 +313,18 @@ Api nativeApi(discovery::Sampler& s){
     // The actor's place +0x28 (3 f64), as the actor manager's readers read it (kit actor reader, live gn192).
     api.unitActors=[sp,unit,entityOf](uint8_t kind){
         std::vector<UnitActor> out;const uint64_t u=unit(kind);uint32_t count=0;uint64_t array=0;
-        if(!u||!sp->read(u+UnitCount,&count,4)||count>MaxActors||!q(*sp,u+UnitActors,array)||!array)return out;
+        if(!u||!sp->read(u+game::GameActorUnit::ActorCount,&count,4)||count>MaxActors||!q(*sp,u+game::GameActorUnit::Actors,array)||!array)return out;
         std::vector<uint64_t> list(count);if(count&&!sp->read(array,list.data(),8ull*count))return out;
         for(auto a:list){uint8_t live=0;UnitActor r;r.actor=a;uint64_t ref=0,id=0;
-            if(!a||!sp->read(a+ActorLive,&live,1)||!live||!sp->read(a+0x28,r.at.data(),24))continue;
-            r.readable=sp->read(a+0x24,&r.lod,4);
-            if(q(*sp,a+ActorEntityRef,ref)){r.reference=ref;r.entity=entityOf(ref).first;}else r.readable=false;
+            if(!a||!sp->read(a+game::GameActor::Live,&live,1)||!live||!sp->read(a+game::GameActor::Place,r.at.data(),24))continue;
+            r.readable=sp->read(a+game::GameActor::Lod,&r.lod,4);
+            if(q(*sp,a+game::GameActor::EntityWeak,ref)){r.reference=ref;r.entity=entityOf(ref).first;}else r.readable=false;
             if(!sp->read(a+ActorFlags,&r.flags,4))r.readable=false;
             if(q(*sp,a+ActorId,id))r.id=text(*sp,id);else r.readable=false;
             out.push_back(r);}
         return out;};
     api.spawn=[sp,b,unit](const Vehicle& v)->bool{
-        const uint64_t u=unit(v.kind);uint64_t res=0;if(!u||!q(*sp,u+0x80,res)||!res||v.id.empty()||v.id.size()>64)return false;
+        const uint64_t u=unit(v.kind);uint64_t res=0;if(!u||!q(*sp,u+game::GameActorUnit::Resource,res)||!res||v.id.empty()||v.id.size()>64)return false;
         const auto look=ride::paint(v.kind,{v.look.variant,v.look.paint});
         alignas(16) unsigned char request[0x70]{};
         std::memcpy(request,v.at.position.data(),24);std::memcpy(request+0x18,v.at.rotation.data(),36);
@@ -336,18 +336,18 @@ Api nativeApi(discovery::Sampler& s){
         (void)sp;return true;};
     api.copies=[sp,actors,entityOf](){
         std::map<std::string,Copy> out;
-        for(uint8_t kind:{uint8_t(1),uint8_t(2)})for(auto& [id,actor]:actors(kind)){
-            uint64_t ref=0;Copy c;c.actor=actor.first;c.used=(actor.second&UsedBit)!=0;if(q(*sp,actor.first+ActorEntityRef,ref))c.entity=entityOf(ref).first;
+        for(uint8_t kind:{uint8_t(ds::Motorbike),uint8_t(ds::Truck)})for(auto& [id,actor]:actors(kind)){
+            uint64_t ref=0;Copy c;c.actor=actor.first;c.used=(actor.second&UsedBit)!=0;if(q(*sp,actor.first+game::GameActor::EntityWeak,ref))c.entity=entityOf(ref).first;
             out[id]=c;}
         return out;};
     api.remove=[b,actors](const std::string& id){
-        for(uint8_t kind:{uint8_t(1),uint8_t(2)}){auto all=actors(kind);auto f=all.find(id);
+        for(uint8_t kind:{uint8_t(ds::Motorbike),uint8_t(ds::Truck)}){auto all=actors(kind);auto f=all.find(id);
             if(f!=all.end()){reinterpret_cast<void(*)(uint64_t)>(b+ReleaseActor)(f->second.first);return true;}}
         return false;};
     api.where=[sp,entityOf](uint64_t e)->std::optional<Where>{
-        auto [entity,kind]=entityOf(e+0x20);if(!entity)return std::nullopt;
+        auto [entity,kind]=entityOf(e+game::WeakPtrRTTITarget::Bias);if(!entity)return std::nullopt;
         Where w;w.kind=kind;uint32_t variant=0;uint16_t paint=0;
-        if(!sp->read(e+0xc8,w.at.position.data(),24)||!sp->read(e+0xe0,w.at.rotation.data(),36)||!sp->read(e+0x4c8,&variant,4)||!sp->read(e+0x664,&paint,2))return std::nullopt;
+        if(!sp->read(e+game::Entity::Position,w.at.position.data(),24)||!sp->read(e+game::Entity::Rotation,w.at.rotation.data(),36)||!sp->read(e+game::VehicleEntity::Variant,&variant,4)||!sp->read(e+game::VehicleEntity::Appearance,&paint,2))return std::nullopt;
         for(double p:w.at.position)if(!std::isfinite(p))return std::nullopt;
         for(float r:w.at.rotation)if(!std::isfinite(r)||std::fabs(r)>1.01f)return std::nullopt;
         auto look=ride::paint(kind,{uint8_t(variant&0x3f),paint});w.look={look.variant,look.paint};

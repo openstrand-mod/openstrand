@@ -40,7 +40,7 @@ std::string at3(const Vec3& p){return "("+num(p[0])+","+num(p[1])+","+num(p[2])+
 bool pointerLike(uint64_t v){return v>=0x10000&&v<0x800000000000ULL;}
 // The ids of the game's list; false (and why) when it does not read as a list.
 bool readList(const discovery::Sampler& s,uint64_t base,uint64_t& array,uint32_t& count,std::string& why){
-    uint64_t G=0;if(!s.read(base+PlayerSystemGlobal,&G,8)||!pointerLike(G)){why="the player system is not readable";return false;}
+    uint64_t G=0;if(!s.read(base+game::DSPlayerSystem::Slot,&G,8)||!pointerLike(G)){why="the player system is not readable";return false;}
     int32_t n=0;if(!s.read(G+ListCount,&n,4)||!s.read(G+ListArray,&array,8)){why="the player system's list is not readable";return false;}
     if(n<0||uint32_t(n)>MaxList){why="the list count reads as "+std::to_string(n);return false;}
     if(n&&!pointerLike(array)){why="the list array is not a pointer";return false;}
@@ -231,7 +231,7 @@ std::string check(const discovery::Sampler& s,uint64_t base){
     if(!s.read(base+UnregisterRva,got,sizeof UnregisterBytes))return "the unregister export is not readable";
     if(std::memcmp(got,UnregisterBytes,sizeof UnregisterBytes))return "the unregister export's bytes differ from build 13300582";
 #endif
-    uint64_t G=0;if(!s.read(base+PlayerSystemGlobal,&G,8)||!pointerLike(G))return "the player system is not there yet";
+    uint64_t G=0;if(!s.read(base+game::DSPlayerSystem::Slot,&G,8)||!pointerLike(G))return "the player system is not there yet";
     return {};
 }
 
@@ -239,9 +239,9 @@ std::optional<uint64_t> actionObject(const discovery::Sampler& s,uint64_t base,u
     if(!porter){why="no porter entity";return std::nullopt;}
     uint64_t C=0,P=0,A=0,vt=0;
     if(!s.read(porter+PorterController,&C,8)||!pointerLike(C)){why="the porter's controller is not readable";return std::nullopt;}
-    if(!s.read(C,&vt,8)||vt!=base+ControllerVtable){why="the controller's vtable is not the player controller's";return std::nullopt;}
+    if(!s.read(C,&vt,8)||vt!=base+game::DSPlayerController::Vtable){why="the controller's vtable is not the player controller's";return std::nullopt;}
     if(!s.read(C+ControllerState,&P,8)||!pointerLike(P)){why="the player state is not readable";return std::nullopt;}
-    if(!s.read(P,&vt,8)||vt!=base+StateVtable){why="the player state's vtable is not DSPlayerState's";return std::nullopt;}
+    if(!s.read(P,&vt,8)||vt!=base+game::DSPlayerState::Vtable){why="the player state's vtable is not DSPlayerState's";return std::nullopt;}
     if(!s.read(P+StateAction,&A,8)||!pointerLike(A)){why="the player-action object is not readable";return std::nullopt;}
     if(!s.read(A,&vt,8)||vt!=base+ActionVtable){why="the player-action object's vtable is not 0x3d82080";return std::nullopt;}
     return A;}
@@ -287,7 +287,7 @@ std::vector<std::string> gatesLines(const discovery::Sampler& s,uint64_t base,ui
     const int step2=(mode&&(*mode==0||*mode==3))?1:ctxBit==1?1:(!mode||ctxBit<0)?-1:0;
     out.push_back("PROMPT gates context B="+(B?hex(*B):std::string("unknown"))+" ctx=*(B+428)="+(haveV?hex(Vp):vNull?std::string("0x0"):std::string("unknown"))+" +37c="+hx(vstate)+" +5b8="+hx(vflags)+" bit400000="+(ctxBit<0?"unknown":ctxBit?"set":"clear")+" (step 2 overall: "+tri(step2)+")");
     // step 9's first part: the player system's context list
-    uint64_t G=0;const bool haveG=s.read(base+PlayerSystemGlobal,&G,8)&&pointerLike(G);
+    uint64_t G=0;const bool haveG=s.read(base+game::DSPlayerSystem::Slot,&G,8)&&pointerLike(G);
     const auto cn=haveG?rd<int32_t>(s,G+PlayerCtxCount):std::nullopt;const auto ca=haveG?ptrAt(s,G+PlayerCtxArray):std::nullopt;
     std::string items;int has1c=-1;
     if(!cn||*cn<0||*cn>int32_t(MaxList)||(*cn>0&&!ca)){items=" (the list is not readable)";}

@@ -1,4 +1,5 @@
 #include "multitarget.h"
+#include "gamelayout.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -97,8 +98,8 @@ std::string describe(const Target& t,uint64_t base,const Vec3& porter){
     return o.str();
 }
 uint64_t actorEntity(const discovery::Sampler& s,uint64_t actor){
-    auto ref=q(s,actor+0x68);if(!ref||*ref<0x20||!pointerLike(*ref-0x20))return 0;
-    return *ref-0x20;
+    auto ref=q(s,actor+game::GameActor::EntityWeak);if(!ref||*ref<game::WeakPtrRTTITarget::Bias||!pointerLike(*ref-game::WeakPtrRTTITarget::Bias))return 0;
+    return *ref-game::WeakPtrRTTITarget::Bias;
 }
 Mind readMind(const discovery::Sampler& s,uint64_t base,uint64_t entity){
     Mind m;m.entity=entity;

@@ -9,8 +9,7 @@
 #include <string>
 #include <vector>
 namespace mod::bossstate {
-constexpr uint64_t ActorUnit=0x3daf530,ActorClass=0x3daf3e8,BaseDamage=0x3daf340,TitanDamage=0x3dac080;
-constexpr uint32_t NoActor=0x1fffff;
+constexpr uint32_t NoActor=game::GameActor::NoActor;   // also read by the runtime
 struct Command { bool hit=false; unsigned damage=0; };
 std::optional<Command> parse(const std::string&,const std::string& stamp);
 struct Gate { bool lab=false,thread=false,loaded=false,inWorld=false,event=false,riding=false; };

@@ -99,7 +99,6 @@ struct CameraApi {
 };
 
 // ---- The camera-stack route (game_offsets.md, "Pushing a camera for the watched player") --------------------------
-constexpr uint64_t PlayerManagerSlot=0x7bc7568;     // manager: i32 count at +0x38, players at +0x40 (signals.h)
 constexpr uint64_t StackCount=0xe8,StackEntries=0xf0,StackEntrySize=0x18,WeakBase=0x20;   // Player camera stack
 constexpr unsigned MaxStack=32;
 constexpr uint64_t CameraResourceVtable=0x3d19670;  // CameraEntityResource (slot 0: type getter 0x2429c60)
@@ -125,11 +124,11 @@ constexpr uint64_t FlyoverResourceVtable=0x3ee94f8,FlyoverCameraVtable=0x3ee95b8
 constexpr uint64_t CameraModeOffset=0x39c;          // 2 for the game's own player cameras (0x242c990), 0 for the mod's
 constexpr uint64_t ActivateCameraRva=0x23c3070,DeactivateCameraRva=0x23c4b30;
 
-// The local Player for `porter`: the player in the manager's list (`managerSlot` is image + PlayerManagerSlot) with
-// u32 +0x88 == 0, local human bytes (+0x78 != 0, +0x79 == 0) and +0x70 == porter. 0: none.
-uint64_t findPlayer(const discovery::Sampler&,uint64_t managerSlot,uint64_t porter);
-// Whether `player` is still one of the manager's local human players (any porter).
-bool playerLive(const discovery::Sampler&,uint64_t managerSlot,uint64_t player);
+// The local Player for `porter`: the local porter's record (localplayer.h: player number 0 of the manager's list) when
+// it is a local human (+0x78 != 0, +0x79 == 0) and its entity (+0x70) is `porter`. 0: none.
+uint64_t findPlayer(const discovery::Sampler&,uint64_t porter);
+// Whether `player` is still the local porter's record, a local human.
+bool playerLive(const discovery::Sampler&,uint64_t player);
 // The player's camera stack, bottom to top, as camera entity addresses (an emptied weak entry reads 0). nullopt when
 // unreadable or implausible (more than MaxStack).
 std::optional<std::vector<uint64_t>> readStack(const discovery::Sampler&,uint64_t player);

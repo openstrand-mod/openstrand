@@ -1,13 +1,14 @@
 #pragma once
 // Read-only diagnostics for build 13300582. Roots and field evidence: game_offsets.md, "Cutscenes".
 #include "ui.h"
+#include "gamelayout.h"
 #include <optional>
 namespace mod::cutscene {
-constexpr uint64_t Module=0x7be6318,ModuleClass=0x3d5ca18,Movie=0x880,MovieClass=0x3d5c9e8,MovieResourceClass=0x3f16f50;
+constexpr uint64_t MovieClass=0x3d5c9e8,MovieResourceClass=0x3f16f50;
 constexpr uint64_t CurrentRequest=0x7c26e18,QueuedRequest=0x7c26e20,MoviePause=0x7c33c60;
 constexpr uint64_t Master=0x7bd21c0,SequenceClass=0x3d293d8,SequenceResourceClass=0x3d270e8;
 constexpr uint64_t SkipEventClass=0x3efd6d0,SkipResourceClass=0x3efb4c8;
-constexpr uint64_t Ui=0x7c00128,UiClass=0x3e37280,SkipClass=0x3e94640,DemoClass=0x3e6b060,Consumed=0x7be630a;
+constexpr uint64_t SkipClass=0x3e94640,DemoClass=0x3e6b060,Consumed=0x7be630a;
 constexpr uint64_t MovieFunctionClass=0x3e90408,MovieTagClass=0x3f21ea8;
 constexpr uint64_t PageClass=0x3bc3c68;
 constexpr unsigned MaxName=160,MaxSequences=64,MaxChildren=64,MaxEvents=512,MaxPolicies=64,MaxTags=8192;

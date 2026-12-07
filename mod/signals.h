@@ -4,6 +4,7 @@
 // gauges, lines and tags is groupsignals.h; the two CARGO wire types below are the ones the core reserves for them.
 // Everything here but the native factory is game-free and pinned by signals_test.cpp.
 #include "discovery.h"
+#include "gamelayout.h"
 #include "../core/core.h"
 #include <array>
 #include <cstdint>
@@ -16,7 +17,8 @@ constexpr uint8_t EventWireType=20,VitalsWireType=21;
 // The porter's scan counter, read-only: the player's state object S = *(entity + 0x54c8), checked by its back pointer
 // (*(S + 0x60) == entity) and its scan state (u32 S + 0x4850, 0..8); the counter is the u32 at S + 0x4874, which the
 // game's scan state machine (ds.exe 0x282b530) increments when a pulse is fired (0x282c528).
-constexpr uint64_t PlayerState=0x54c8,StateOwner=0x60,ScanState=0x4850,ScanCount=0x4874;
+// PlayerState is the porter's DSPlayerEntity::InventoryComponent (the name stays: groupscan reads through it).
+constexpr uint64_t PlayerState=game::DSPlayerEntity::InventoryComponent,StateOwner=game::DSPlayerInventoryComponent::Owner;
 std::optional<uint32_t> readScanCount(const discovery::Sampler&,uint64_t porterEntity);
 
 // What a friend wants to see. blood, stamina: percent 0..100, Unknown when not read.

@@ -38,10 +38,6 @@ public:
     uint64_t pointer(uint64_t) const;
     void scan(const std::string& actual,const std::string& expected);
     std::string sample(uint64_t us,const Options&) const;
-    // H1 fast path, shared by the discovery sampler and the pose reader. reason is empty on success; otherwise one of
-    // "manager null", "selection unreadable", "slow selection path", "bad index", "player slot unreadable", "player null".
-    struct Selection { uint64_t slot=0,player=0; const char* reason=""; };
-    Selection selectPlayer(uint64_t manager) const;
 };
 // Windows only: hash the host executable read-only, then scan the mapped main module (throws on any failure).
 // Non-Windows builds throw; host tests use fake memory.

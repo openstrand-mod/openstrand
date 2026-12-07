@@ -1,29 +1,31 @@
 #include "carts.h"
+#include "gamelayout.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <map>
 using namespace mod::carts;
+namespace layout=mod::game;
 static int failures=0;
 #define CHECK(x) do{if(!(x)){std::fprintf(stderr,"carts oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
 int main(){
     // Fake memory: image at 0x100000 (the manager slot at +Manager), heap above it.
-    const uint64_t base=0x100000,heap=0x9000000;std::vector<uint8_t> image(Manager+16),mem(0x480000);
+    const uint64_t base=0x100000,heap=0x9000000;std::vector<uint8_t> image(layout::DSBaggage2Manager::Slot+16),mem(0x480000);
     auto put=[&](uint64_t a,const void* v,size_t n){if(a>=heap)std::memcpy(&mem[a-heap],v,n);else std::memcpy(&image[a-base],v,n);};
     auto q=[&](uint64_t a,uint64_t v){put(a,&v,8);};auto d=[&](uint64_t a,uint32_t v){put(a,&v,4);};
     mod::discovery::Sampler s{[&](uint64_t a,void* o,size_t n){
         if(a>=heap&&a+n<=heap+mem.size()){std::memcpy(o,&mem[a-heap],n);return true;}
         if(a>=base&&a+n<=base+image.size()){std::memcpy(o,&image[a-base],n);return true;}return false;},base};
     const uint64_t manager=heap+0x10000,list=heap+0x100;
-    q(base+Manager,manager);q(manager+CarrierCount,0);d(manager+CarrierCount,4);q(manager+CarrierArray,list);
+    q(base+layout::DSBaggage2Manager::Slot,manager);q(manager+layout::DSBaggage2Manager::CarrierCount,0);d(manager+layout::DSBaggage2Manager::CarrierCount,4);q(manager+layout::DSBaggage2Manager::Carriers,list);
     // Four carriers: an attached cart, a parked cart, a truck (type 3) and a cart whose entity is something else.
     auto cart=[&](int i,uint32_t type,uint32_t id,uint32_t flags,uint64_t vt,std::array<double,3> at){
         uint64_t c=heap+0x1000+0x400*uint64_t(i),e=heap+0x8000+0x400*uint64_t(i);q(list+8*uint64_t(i),c);
-        d(c,type);d(c+CarrierId,id);d(c+CarrierFlags,flags);q(c+CarrierEntity,e+0x20);q(e,vt);put(e+Position,at.data(),24);
-        std::array<float,9> r{0,0,1, 1,0,0, 0,1,0};put(e+Rotation,r.data(),36);};
-    cart(0,2,(9u<<13)|1,0x21,base+EntityVtable,{102,200,10});
-    cart(1,2,(9u<<13)|2,0x20,base+EntityVtable,{150,200,10});
-    cart(2,3,(9u<<13)|3,0x21,base+EntityVtable,{101,200,10});
+        d(c,type);d(c+CarrierId,id);d(c+CarrierFlags,flags);q(c+CarrierEntity,e+0x20);q(e,vt);put(e+layout::Entity::Position,at.data(),24);
+        std::array<float,9> r{0,0,1, 1,0,0, 0,1,0};put(e+layout::Entity::Rotation,r.data(),36);};
+    cart(0,2,(9u<<13)|1,0x21,base+layout::DSHoveringCartEntity::Vtable,{102,200,10});
+    cart(1,2,(9u<<13)|2,0x20,base+layout::DSHoveringCartEntity::Vtable,{150,200,10});
+    cart(2,3,(9u<<13)|3,0x21,base+layout::DSHoveringCartEntity::Vtable,{101,200,10});
     cart(3,2,(9u<<13)|4,0x21,base+0x1234,{101,200,10});
     auto all=read(s,base);
     CHECK(all.size()==2&&all[0].attached&&!all[1].attached&&std::fabs(all[0].position[0]-102)<1e-9);
@@ -67,9 +69,9 @@ int main(){
     {   // The carrier table: carts of Floating Carrier records the game made; the one asked for is the new one nearest
         // the place, within ClaimMetres, not there before and not another ask's.
         const uint64_t tab=heap+0x200000;q(manager+CarrierTable,tab);d(manager+CarrierTableCount,5);
-        auto rec=[&](unsigned i){return manager+Records+RecordStride*i;};
+        auto rec=[&](unsigned i){return manager+layout::DSBaggage2Manager::Records+layout::DSBaggage2Manager::RecordStride*i;};
         auto entry=[&](int k,uint32_t id,uint64_t record){d(tab+CarrierEntry*uint64_t(k),id);q(tab+CarrierEntry*uint64_t(k)+CarrierEntryRecord,record);};
-        auto record=[&](unsigned i,uint32_t hash,std::array<double,3> at){d(rec(i)+RecordHash,hash);put(rec(i)+RecordPosition,at.data(),24);};
+        auto record=[&](unsigned i,uint32_t hash,std::array<double,3> at){d(rec(i)+layout::DSBaggage2::Hash,hash);put(rec(i)+layout::DSBaggage2::Position,at.data(),24);};
         record(3,FloatingCarrier,{10,0,0});record(4,FloatingCarrier,{11,0,0});record(5,0x1234,{10,0,0});record(6,FloatingCarrier,{30,0,0});
         entry(0,(9u<<13)|11,rec(3));entry(1,(9u<<13)|12,rec(4));entry(2,(9u<<13)|13,rec(5));entry(3,(9u<<13)|14,rec(6));
         entry(4,(9u<<13)|15,rec(4)+8);   // not a record's start

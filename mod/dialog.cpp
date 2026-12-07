@@ -1,4 +1,5 @@
 #include "dialog.h"
+#include "gamelayout.h"
 #include "codepins.h"
 #ifdef _WIN32
 #include "uiprobe.h"
@@ -103,7 +104,7 @@ Api nativeApi(discovery::Sampler& s){
     game.openPage=[b](uint64_t hub,uint64_t d,uint64_t page,uint8_t pause){reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,uint8_t)>(b+uiprobe::OpenPageRva)(hub,d,page,pause);};
     game.factContext=[b]{return reinterpret_cast<uint64_t(*)()>(b+uiprobe::FactContextRva)();};
     game.setFact=[b](uint64_t fact,uint8_t on,uint64_t ctx){reinterpret_cast<void(*)(uint64_t,uint8_t,uint64_t)>(b+uiprobe::SetFactRva)(fact,on,ctx);};
-    auto* sp=&s;const uint64_t ownerSlot=s.base+0x7c00128,menuSlot=s.base+0x57965f8;
+    auto* sp=&s;const uint64_t ownerSlot=s.base+game::UIHub::Slot,menuSlot=s.base+game::Menu::Slot;
     auto hub=[sp,ownerSlot]{uint64_t owner=0;return sp->read(ownerSlot,&owner,8)?owner:uint64_t(0);};
     auto box=[sp,hub]{uint64_t owner=hub(),dlg=0;return owner&&sp->read(owner+0x2c0,&dlg,8)?dlg:uint64_t(0);};
     auto rows=std::make_shared<size_t>(0);

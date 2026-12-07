@@ -1,4 +1,5 @@
 #include "discovery.h"
+#include "localplayer.h"
 #include "timing.h"
 #include <algorithm>
 #include <array>
@@ -125,25 +126,6 @@ void Sampler::scan(const std::string& actual,const std::string& expected) {
     }
     require(signatures[0].targets.at("player_manager_global")==signatures[1].targets.at("player_manager_global"),"manager signatures disagree");
 }
-Sampler::Selection Sampler::selectPlayer(uint64_t manager) const {
-    Selection r;
-    if(signatures.size()!=6){r.reason="sampler not validated";return r;}
-    if(!manager){r.reason="manager null";return r;}
-    auto sel=signatures[1].targets.at("player_selection_state");
-    if(sel<4){r.reason="selection unreadable";return r;}
-    try {
-        auto index=load<int32_t>(*this,sel-4),mode=load<int32_t>(*this,sel),kind=load<int32_t>(*this,add(sel,4));
-        auto other=load<uint64_t>(*this,add(sel,0xc));
-        if(mode==1&&kind==2&&other==0&&index>=0&&index<64) {
-            auto slot=add(manager,0x48+8*uint64_t(index));
-            uint64_t p=0;
-            if(!read(slot,&p,sizeof p)){r.reason="player slot unreadable";return r;}
-            if(!p||p>=0x0000800000000000ULL){r.reason="player null";return r;}
-            r.slot=slot;r.player=p;
-        } else r.reason=(mode==1&&kind==2&&other==0)?"bad index":"slow selection path";
-    }catch(const std::exception&){r.slot=0;r.player=0;r.reason="selection unreadable";}
-    return r;
-}
 std::string Sampler::sample(uint64_t us,const Options& options) const {
     require(signatures.size()==6,"sampler not validated");
     std::ostringstream o;o<<"{\"type\":\"sample\",\"t_us\":"<<us<<",\"regions\":{";bool first=true;
@@ -161,19 +143,18 @@ std::string Sampler::sample(uint64_t us,const Options& options) const {
         roots[name]=p;
     }
     auto field=[&](const char* name,uint64_t p,uint64_t offset,size_t n){emit(name,p&&offset<=UINT64_MAX-p?p+offset:0,n);};
-    // H1 fast path, read from Player_sExportedGetLocalPlayer_impl (0x23ca2fc in the pinned build): the selection record
-    // starts 4 bytes before the signature's selection target: int32 index (-4), int32 mode (+0) == 1, int32 kind (+4) == 2,
-    // pointer (+0xc) == null; then player = *(manager + 0x48 + 8*index). Any other state is the slow path (a list walk with
-    // per-entry flags) and is not followed: the player stays null and the selection bytes are logged. An explicit
-    // discovery_player_rva still wins.
+    // The player: the local porter as every feature resolves it (localplayer.h: player number 0 of the manager's list),
+    // unless discovery_player_rva names a root. The exported GetLocalPlayer's selection record (signature 1's target
+    // minus 4: index, mode, kind, filter) is logged as it is; no feature reads it.
     uint64_t player_slot=0;
     {   auto sel=signatures[1].targets.at("player_selection_state");
         emit("selection",sel>=4?sel-4:0,24);
-        if(!roots["player"]&&roots["manager"]) {
-            auto chosen=selectPlayer(roots["manager"]);
-            if(chosen.player) {player_slot=chosen.slot;roots["player"]=chosen.player;}
+        auto named=options.roots.find("player");
+        if((named==options.roots.end()||!named->second)&&roots["manager"]) {
+            auto local=localplayer::resolve(*this);
+            if(local.record) {player_slot=local.slot;roots["player"]=local.record;}
         }
-        emit("player_from_selection_slot",player_slot,8);
+        emit("player_slot",player_slot,8);
     }
     auto player=roots["player"];emit("player",player,0x80);field("local_flags",player,0x78,2);
     uint64_t entity=0;try{if(player)entity=pointer(add(player,0x70));}catch(const std::exception&){}
@@ -214,7 +195,7 @@ std::string Sampler::sample(uint64_t us,const Options& options) const {
     for(auto link:nested)try{coherent&=pointer(link.first)==link.second;}catch(const std::exception&){coherent=false;}
     if(player_slot&&player)try{coherent&=pointer(player_slot)==player;}catch(const std::exception&){coherent=false;}
     if(player&&entity)try{coherent&=pointer(add(player,0x70))==entity;}catch(const std::exception&){coherent=false;}
-    o<<"},\"coherent\":"<<(coherent?"true":"false")<<",\"unknown\":[\"player type/lifetime and the slow selection path\",\"velocity virtual return values\",\"animation bounds/names\",\"vehicle composite predicate\",\"BB owner\",\"cutscene audio function result\",\"visual cutscene/loading gate\"]}";
+    o<<"},\"coherent\":"<<(coherent?"true":"false")<<",\"unknown\":[\"player type/lifetime\",\"velocity virtual return values\",\"animation bounds/names\",\"vehicle composite predicate\",\"BB owner\",\"cutscene audio function result\",\"visual cutscene/loading gate\"]}";
     return o.str();
 }
 #ifdef _WIN32

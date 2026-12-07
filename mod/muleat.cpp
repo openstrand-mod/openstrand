@@ -1,4 +1,5 @@
 #include "muleat.h"
+#include "gamelayout.h"
 #include "spawners.h"
 #include "arenaload.h"
 #include <algorithm>
@@ -171,7 +172,7 @@ void weapons(const discovery::Sampler& s,const std::vector<uint8_t>& ids){
 }
 void pointers(const discovery::Sampler& s,const Batch& b,uint64_t actor,uint64_t loc){
 #ifndef MUTANT_MULEAT_POINTERS
-    require(read<uint64_t>(s,actor+sp::ActorUnit)==b.unit&&read<uint64_t>(s,actor+0x18)==loc
+    require(read<uint64_t>(s,actor+sp::ActorUnit)==b.unit&&read<uint64_t>(s,actor+game::GameActor::Locator)==loc
         &&read<uint64_t>(s,actor+sp::ActorConfig)==read<uint64_t>(s,b.resource+0x60)
         &&read<uint64_t>(s,actor+sp::ActorUnitConfig)==read<uint64_t>(s,b.resource+0x68)
         &&read<uint64_t>(s,actor+sp::ActorStream)==b.resource+0x38&&read<uint64_t>(s,actor+sp::ActorPending),"new actor setup pointers invalid");
@@ -204,7 +205,7 @@ void releaseActor(const discovery::Sampler& s,const Api& api,const Batch& b,cons
        &&read<uint8_t>(s,o.actor+sp::ActorLive)==0){forgetKept(s,sp::mapHash(o.id)^0x6d756c65u,o.id,api,log);locatorActor(s,api,o,false);api.destroy(o.locator);return;}
 #ifndef MUTANT_MULEAT_OWNED
     require(api.find(o.id)==o.actor&&is(s,o.actor,Actor)&&read<uint32_t>(s,o.actor+8)==o.id
-        &&read<uint64_t>(s,o.actor+sp::ActorUnit)==b.unit&&read<uint64_t>(s,o.actor+0x18)==o.locator,"owned actor identity changed");
+        &&read<uint64_t>(s,o.actor+sp::ActorUnit)==b.unit&&read<uint64_t>(s,o.actor+game::GameActor::Locator)==o.locator,"owned actor identity changed");
 #endif
     require(api.release(o.id),"native actor release refused");
 #ifndef MUTANT_MULEAT_RELEASE
@@ -333,7 +334,7 @@ bool forgetKept(const discovery::Sampler& s,uint32_t nameKey,uint32_t id,const A
 #ifndef MUTANT_MULEAT_KEPT_PIN
         for(const auto& p:keptPins())require(read<std::array<uint8_t,16>>(s,s.base+p.rva)==p.bytes,"retained-state code differs at "+hex(p.rva));
 #endif
-        const auto m=read<uint64_t>(s,s.base+MuleManagerSlot);require(m!=0,"no MULE manager");
+        const auto m=read<uint64_t>(s,s.base+mod::game::MuleManager::Slot);require(m!=0,"no MULE manager");
         const auto map=m+KeptMap,data=read<uint64_t>(s,map);
         const auto used=read<int32_t>(s,map+8),capacity=read<int32_t>(s,map+12),count=read<int32_t>(s,m+KeptCount);
         require(capacity>=0&&capacity<=1<<20&&used>=0&&used<=capacity&&count>=0&&count<=1<<20
@@ -401,7 +402,7 @@ uint32_t paceUnit(const discovery::Sampler& s,uint64_t resource,const std::vecto
 }
 PoolRoom poolRoom(const discovery::Sampler& s,uint64_t pool){
     PoolRoom r;uint64_t m=0;int32_t words=0,count=0;uint64_t bits=0;
-    if(!s.readStrict(s.base+MuleManagerSlot,&m,8)||!m||!s.readStrict(m+pool,&words,4)||!s.readStrict(m+pool+0x18,&count,4)||!s.readStrict(m+pool+0x10,&bits,8))return r;
+    if(!s.readStrict(s.base+mod::game::MuleManager::Slot,&m,8)||!m||!s.readStrict(m+pool,&words,4)||!s.readStrict(m+pool+0x18,&count,4)||!s.readStrict(m+pool+0x10,&bits,8))return r;
     if(words<0||words>1024||count<0||count>words*64||(words&&!bits))return r;
     int64_t used=0;
     for(int32_t i=0;i<words;++i){uint64_t w=0;if(!s.readStrict(bits+8*uint64_t(i),&w,8))return r;

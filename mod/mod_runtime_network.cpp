@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "gamelayout.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -106,7 +107,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
                 auto api=mod::puppet::nativeApi(*sampler);
 #ifdef MOD_PUPPET_DOUBLE_RESOURCE
                 // Experiment builds only: create from the resident double's resource, which has no player controller.
-                {auto getResource=api.resource;auto* sp=&*sampler;uint64_t camera=sampler->base+0x3d198e8,akukan=sampler->base+0x3d7de48;
+                {auto getResource=api.resource;auto* sp=&*sampler;uint64_t camera=sampler->base+0x3d198e8,akukan=sampler->base+mod::game::DSPlayerAKukanEntity::Vtable;
                  api.resource=[getResource,sp,camera,akukan](uint64_t porter){auto d=mod::puppet::findDouble(*sp,porter,camera,akukan);return d?getResource(d):0;};
                  api.canCreate=[](uint64_t r){return r!=0;};}
 #endif
@@ -137,6 +138,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
                 twinApi.effects=[](uint64_t,bool){};
 #else
                 auto twinApi=mod::puppet::nativeDoubleApi(*sampler);
+                twinApi.local=[this]{return anchorNow();};   // the porter resolved once a tick, as everywhere (localplayer.h)
 #ifdef _WIN32
                 {   // the creation-callback guard (guard_win.h), once the call site is known to be the one read
                     const uint8_t want[8]={0xff,0xd0,0xb0,0x01,0x48,0x83,0xc4,0x28};uint8_t got[8]{};   // call rax; mov al,1; add rsp,0x28
@@ -157,7 +159,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
                 cargoDelete=mod::puppet::nativeCargoDelete(*sampler);try{cargoPlace=mod::puppet::nativeCargoPlace(*sampler);}catch(const std::exception& e){note((std::string("CARGO place unavailable: ")+e.what()+"\n").c_str());}construct=mod::puppet::nativeConstruct(*sampler);try{constructRequest=mod::puppet::nativeConstructRequest(*sampler);}catch(const std::exception& e){note((std::string("CONSTRUCT request unavailable: ")+e.what()+"\n").c_str());}partToggle=mod::puppet::nativePartToggle(*sampler);unconstruct=mod::puppet::nativeRemoveConstructions(*sampler);
                 gameEvent=mod::puppet::nativeGameEvent(*sampler);
                 if(config.autoContinue){continueLastSave=mod::puppet::nativeContinueLastSave(*sampler);autoContinue=mod::AutoContinue(true);}
-                body=std::make_unique<mod::body::Probe>(mod::body::nativeApi(*sampler),sampler->base+0x3d7de48,[this](const std::string& row){note(row.c_str());});
+                body=std::make_unique<mod::body::Probe>(mod::body::nativeApi(*sampler),sampler->base+mod::game::DSPlayerAKukanEntity::Vtable,[this](const std::string& row){note(row.c_str());});
 #endif
 #ifdef MOD_FAKE_NETWORK
                 gameEvent=[this]{return fakeEvent.load();};
@@ -166,12 +168,12 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
                 bodyParts=[this,twinApi]{
                     constexpr size_t First=0xd000,Each=0x400,Count=8;
                     mod::others::BodyParts p;auto at=[this](uint64_t e){return size_t(e-fake->base);};
-                    auto flag=[this,at](uint64_t e,uint64_t bit,bool on){fake->mutate([&]{uint64_t f=0;memcpy(&f,fake->data.data()+at(e)+0x88,8);fake->put<uint64_t>(at(e)+0x88,on?f|bit:f&~bit);});};
+                    auto flag=[this,at](uint64_t e,uint64_t bit,bool on){fake->mutate([&]{uint64_t f=0;memcpy(&f,fake->data.data()+at(e)+mod::game::Entity::Flags,8);fake->put<uint64_t>(at(e)+mod::game::Entity::Flags,on?f|bit:f&~bit);});};
                     p.own.resource=[this](uint64_t porter){return mod::puppet::findDouble(*sampler,porter,fake->base+0xff00,fake->base+0xff10)?fake->base+0x9000:0;};
                     p.own.create=[this](uint64_t,const mod::puppet::Transform& t)->uint64_t{
                         size_t slot=0;bool found=false;
                         fake->mutate([&]{for(size_t i=0;i<Count&&!found;++i){uint64_t v=0;memcpy(&v,fake->data.data()+First+i*Each,8);if(!v){slot=First+i*Each;found=true;}}
-                            if(found){fake->put<uint64_t>(slot,fake->base+0xff10);fake->put<uint64_t>(slot+0x88,mod::puppet::FlagVisible|0x453);}});
+                            if(found){fake->put<uint64_t>(slot,fake->base+0xff10);fake->put<uint64_t>(slot+mod::game::Entity::Flags,mod::puppet::FlagVisible|0x453);}});
                         if(!found)return 0;
                         fake->setEntityPose(slot,t.position.data(),t.rotation.data());return fake->base+slot;};
                     p.own.alive=[this](uint64_t b){uint64_t v=0;return sampler->read(b,&v,8)&&v==fake->base+0xff10;};
@@ -212,7 +214,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
                 twin->walk(true);   // borrow the porter's animation network (game_offsets.md)
 #ifndef MOD_FAKE_NETWORK
                 {
-                    auto* sp=&*sampler;uint64_t camera=sampler->base+0x3d198e8,akukan=sampler->base+0x3d7de48;
+                    auto* sp=&*sampler;uint64_t camera=sampler->base+0x3d198e8,akukan=sampler->base+mod::game::DSPlayerAKukanEntity::Vtable;
                     try{mod::puppet::nativeBootsApi(*sampler);}catch(const std::exception& e){note((std::string("BODY boots unavailable: ")+e.what()+"\n").c_str());}
                     // Another player's Sam, made from the resident double's resource and driven by a backend of its own (others.h).
                     bodyParts=[this,sp,camera,akukan]{
@@ -247,7 +249,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
             }
             presence=std::make_unique<mod::PresenceLog>([this](const std::string& line){return writePresence(line);},uint64_t(config.presenceLogMaxMiB)*1024*1024,[this](const char* s){note(s);});
             auto* raw=sampler.get();
-            auto g=std::make_unique<mod::GameProvider>([raw]{return mod::PoseReader(*raw).read();},mod::nowUs,presence.get());
+            auto g=std::make_unique<mod::GameProvider>([this,raw]{return mod::PoseReader(*raw).read(localNow());},mod::nowUs,presence.get());
             // What the porter rides travels in every presence packet (read-only; vehicle.h). Kind changes are logged.
             {auto rides=std::make_shared<mod::vehicle::Reader>(*raw);auto lastKind=std::make_shared<int>(-1);
              auto steerVar=std::make_shared<mod::puppet::FloatVariable>();
@@ -255,7 +257,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
 #ifdef MOD_FAKE_NETWORK
                 if(fakeRideKind){localVehicle={true,fakeRideKind,p.position,p.rotation,mod::nowMs(),FakeOwnVehicle};return mod::rideFrom(fakeRideKind,p.position,p.rotation,p.position);}   // mod_test_set_ride_kind
 #endif
-                auto o=rides->read(mod::nowUs());mod::Ride r;
+                auto o=rides->read(mod::nowUs(),localNow());mod::Ride r;
 #ifdef MOD_FAKE_NETWORK
                 if(fakeRide.kind){   // the fake porter rides (mod_test_set_ride_offset): his vehicle beside him, facing north
                     const std::array<double,3> at{p.position[0]+fakeRide.offset[0],p.position[1]+fakeRide.offset[1],p.position[2]+fakeRide.offset[2]};
@@ -278,7 +280,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
         if(config.puppetProbe)handinCommand=path.parent_path()/"puppet.handin";
         if(sampler)animatorVtable=sampler->base+0x3d09910;   // MorphemeAnimationManager (pinned build)
 #ifndef MOD_FAKE_NETWORK
-        if(sampler){cargoManagerSlot=sampler->base+0x7bf4968;cargoManagerVtable=sampler->base+0x3dd9338;}   // DSBaggage2Manager global, vtable
+        if(sampler){cargoManagerSlot=sampler->base+mod::game::DSBaggage2Manager::Slot;cargoManagerVtable=sampler->base+mod::game::DSBaggage2Manager::Vtable;}   // DSBaggage2Manager global, vtable
         if(sampler&&(config.testMode.on||config.debugMenu||config.hostile)){   // test mode (tickTestMode), hostile mode's stamina: the game's calls and memory
             testCreate=cargoCreate;
             testRecords=[this](unsigned limit){uint64_t manager=0;if(!cargoManagerSlot||!sampler->read(cargoManagerSlot,&manager,8))return std::vector<mod::cargo::Record>{};

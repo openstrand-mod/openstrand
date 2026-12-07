@@ -34,7 +34,7 @@ size_t annotate(const discovery::Sampler& s,std::vector<cargo::Record>& records,
     }
     if(!any)return 0;
     uint64_t manager=0;
-    if(!s.read(s.base+ConstructionManagerRva,&manager,8)||!manager||manager>=UserLimit){
+    if(!s.read(s.base+game::DSConstructionPointManager::Slot,&manager,8)||!manager||manager>=UserLimit){
         if(why)*why="the construction manager is not readable";
         return 0;}
     size_t named=0;

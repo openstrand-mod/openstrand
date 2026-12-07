@@ -7,6 +7,7 @@
 // target transform of the double's FixedPositionMover, which otherwise puts the double back where it rests every
 // frame (game_offsets.md). Everything it changes is restored on release.
 #include "puppet.h"
+#include "gamelayout.h"
 #include <array>
 #include <functional>
 #include <cmath>
@@ -17,7 +18,7 @@ namespace ds {struct Animation;}
 namespace mod::puppet {
 constexpr uint64_t FlagVisible=1ull<<1,FlagSleeping=1ull<<8;
 // Entity tree links, read by the engine's own transform propagation (0x235bf60).
-constexpr uint64_t ParentOffset=0x70,FirstChildOffset=0x78,NextSiblingOffset=0x80,FlagsOffset=0x88;
+constexpr uint64_t ParentOffset=game::Entity::Parent,FirstChildOffset=game::Entity::FirstChild,NextSiblingOffset=game::Entity::NextSibling,FlagsOffset=game::Entity::Flags;
 struct DoubleApi {
     std::function<Anchor()> local;
     std::function<uint64_t(uint64_t player)> find;   // 0 when absent or ambiguous
@@ -74,7 +75,7 @@ constexpr double MovingSpeed=.3;   // m/s; below this the double plays its stand
 // The trigger uses the same running-network check as the float/bool setters; host tests inject the export.
 using AnimationTrigger=std::function<void(uint64_t,int,float)>;
 AnimationTrigger animationTrigger(const discovery::Sampler&,AnimationTrigger);
-constexpr uint64_t MoverOffset=0xb0,MoverOwnerOffset=0x48,MoverTransformOffset=0x58;
+constexpr uint64_t MoverOffset=game::Entity::Mover,MoverOwnerOffset=game::EntityComponent::Owner,MoverTransformOffset=0x58;
 // Exactly one DSPlayerAKukanEntity among the children of the player's CameraEntity children,
 // every link checked back through the child's parent slot. Bounded walk; 0 otherwise.
 uint64_t findDouble(const discovery::Sampler&,uint64_t player,uint64_t cameraVtable,uint64_t doubleVtable);
@@ -167,7 +168,7 @@ constexpr unsigned DressModelExact=0x10,DressModelThenApply=0x20,DressReport=0x4
 // Layout used by the model swap (game_offsets.md): entity+b8 Model component, entity+180 the primary ArtPartsData,
 // entity+90/+98 the component count and list; every component keeps its owner at +48 and its resource at +30; a
 // ModelResource keeps its ArtPartsDataResource at +30.
-constexpr uint64_t EntityModelOffset=0xb8,EntityArtPartsOffset=0x180,ComponentOwnerOffset=0x48,ComponentResourceOffset=0x30,ModelArtPartsOffset=0x30;
+constexpr uint64_t EntityModelOffset=game::Entity::Model,EntityArtPartsOffset=0x180,ComponentOwnerOffset=game::EntityComponent::Owner,ComponentResourceOffset=game::EntityComponent::Resource,ModelArtPartsOffset=0x30;
 struct ModelSwapPlan {
     uint64_t model=0;      // the resident double's ModelResource to give the body; 0 = refused
     uint64_t builds=0;     // the art-parts resource that model builds (ModelResource+30)

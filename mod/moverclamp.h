@@ -15,6 +15,7 @@
 // transform setter 0x22dff80(E, &transform) (the whale override's, and seven catcher functions' way of placing a body):
 // its store `vmovups [rdi+0xc8],xmm0` at 0x22dffb6 (rdi = E from 0x22dff96) becomes a call through padding at 0x22d03bf
 // to a second thunk that clamps xmm0's x, y the same way. Both sites share the held table.
+#include "bt_layout.h"
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -37,8 +38,8 @@ constexpr uint64_t OwnerSite=0x22e988f,OwnerPad=0x22e0c9b,OwnerEntityLoad=0x22e9
 // 0x2a0db30) points to setActor(), which does the same copy (0x32 bytes checked first), then clamps +0x28's x, y for an
 // actor in the held table (actors and entities share the table: an address is either). Every other actor class still
 // calls 0x22f8aa0 itself, and its bytes are not touched.
-constexpr uint64_t ActorSet=0x22f8aa0,ActorPlace=0x28,ActorBasis=0x40;
-constexpr uint64_t CatcherActorVtable=0x3daf3e8,ActorSetSlot=0x10,CatcherActorSetup=0x2a0db30,CatcherSetupSlot=0xb8;
+constexpr uint64_t ActorSet=0x22f8aa0,ActorPlace=game::GameActor::Place,ActorBasis=0x40;
+constexpr uint64_t ActorSetSlot=0x10,CatcherActorSetup=0x2a0db30,CatcherSetupSlot=0xb8;
 // The object is a catcher actor (its vtable is the catcher actor class's): only those are held by the slot.
 bool catcherActor(const discovery::Sampler&,uint64_t actor);
 constexpr std::array<uint8_t,0x32> ActorSetBytes{{0xc5,0xf8,0x10,0x02,0xc5,0xf8,0x11,0x41,0x28,0xc5,0xfb,0x10,0x4a,0x10,0xc5,0xfb,0x11,0x49,0x38,0x48,0x83,

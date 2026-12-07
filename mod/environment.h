@@ -1,5 +1,6 @@
 #pragma once
 #include "discovery.h"
+#include "gamelayout.h"
 #include <functional>
 #include <optional>
 #include <string>
@@ -9,7 +10,7 @@ namespace mod::environment {
 // Fingerprints cover complete reviewed instruction spans, including branch/RIP targets.
 struct Code {uint64_t rva;size_t size;uint64_t fingerprint;};
 struct Sites {
-    uint64_t application=0x7be6318, weather=0x7bf83b8,mapScale=0x7bf8a10;
+    uint64_t application=game::GameModule::Slot, weather=0x7bf83b8,mapScale=0x7bf8a10;
     Code getTime{0x365d470,31,0x921c919d6e4d8b1dULL};
     Code getCycle{0x365d4a0,34,0x313753f8ebeb0ef4ULL};
     Code setTime{0x365d960,30,0x10a2614226f90e96ULL};

@@ -2,6 +2,7 @@
 #include "providers.h"
 #include "gear.h"
 #include "codepins.h"
+#include "gamelayout.h"
 #include <memory>
 #include <algorithm>
 #include <cmath>
@@ -15,11 +16,11 @@
 #include <windows.h>
 #endif
 namespace mod::ride {
-bool supported(uint8_t kind){return kind==1||kind==2;}
+bool supported(uint8_t kind){return kind==ds::Motorbike||kind==ds::Truck;}
 Look paint(uint8_t kind,Look w){
     Look out;
 #ifndef MUTANT_RIDE_PAINT
-    bool ordinary=(kind==2&&w.variant==0)||(kind==1&&(w.variant==0||w.variant==1));
+    bool ordinary=(kind==ds::Truck&&w.variant==0)||(kind==ds::Motorbike&&(w.variant==0||w.variant==1));
     if(!ordinary)return out;
     out.variant=w.variant;
     if((w.paint&0x3f)<30&&((w.paint>>6)&0x3f)<30&&!(w.paint>>12))out.paint=w.paint;
@@ -111,8 +112,8 @@ Api nativeApi(discovery::Sampler& s){
         // Pool record constructor (record).
         {"vehicle pool record",0x2f51e90,{0x48,0x8d,0x05,0x79,0x0a,0xed,0x00,0xc7,0x41,0x08,0x00,0x00,0x7a,0x44,0x48,0x89,0x01,0x33,0xc0,0x48,0x89,0x41,0x30,0x48}}};
     static codepins::Once checked;checked.require(s,entries,"ride functions");
-    const uint64_t bike=s.base+0x3e25db8,truck=s.base+0x3e26790,mover=s.base+0x3e28010;uint64_t g=0;
-    require(q(s,bike,g)&&g==s.base+0x2f6bb60&&q(s,truck,g)&&g==s.base+0x2f6bcb0&&q(s,mover,g)&&g==s.base+0x2f6be60,"vehicle vtables differ from pinned image");
+    const uint64_t bike=s.base+game::DSVehicleMotorbike::Vtable,truck=s.base+game::DSVehicleTruck::Vtable,mover=s.base+0x3e28010;uint64_t g=0;
+    require(q(s,bike,g)&&g==s.base+game::DSVehicleMotorbike::GetRTTI&&q(s,truck,g)&&g==s.base+game::DSVehicleTruck::GetRTTI&&q(s,mover,g)&&g==s.base+0x2f6be60,"vehicle vtables differ from pinned image");
     using CreateFn=uint64_t(*)(uint64_t,const uint16_t*,const Transform*,float);using RemoveFn=void(*)(uint64_t,uint64_t);
     using TargetFn=void(*)(uint64_t,const Transform*);using RecordFn=void(*)(uint64_t);
     auto create=reinterpret_cast<CreateFn>(s.base+entries[0].rva);auto remove=reinterpret_cast<RemoveFn>(s.base+entries[1].rva);
@@ -122,7 +123,7 @@ Api nativeApi(discovery::Sampler& s){
     auto pool=reinterpret_cast<uint64_t>(VirtualAlloc(nullptr,0x1000,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE));
     require(pool!=0,"ride pool allocation failed");
     for(unsigned i=0;i<4;++i)record(pool+0x40+0x50*i);
-    auto table=[bike,truck](uint8_t kind){return kind==1?bike:kind==2?truck:0;};
+    auto table=[bike,truck](uint8_t kind){return kind==ds::Motorbike?bike:kind==ds::Truck?truck:0;};
     auto* sp=&s;
     // The display vehicle skips the game's vehicle setup and has no cargo carrier (its DSBaggage2CarrierComponent +0x50
     // is null); the porter's cargo logic near a vehicle reads it (0x2796646 -> 0x2f66d80 -> 0x2c52010) and faulted live
@@ -145,11 +146,11 @@ Api nativeApi(discovery::Sampler& s){
         // The wrapper reads the unit table without null checks (0x2f6c86f, 0x2f532f3): before the story unlocks a vehicle
         // its unit (or the table) can be missing. Require the manager, the unit of the right class and its resource.
         uint64_t manager=0,unit=0,unitVtable=0,unitResource=0;
-        if(!q(*sp,sp->base+0x7bfecc0,manager)||!manager||!q(*sp,manager+0x28+8ull*(kind==1?3:2),unit)||!unit
-           ||!q(*sp,unit,unitVtable)||unitVtable!=sp->base+(kind==1?0x3e261c0:0x3e26b98)||!q(*sp,unit+0x80,unitResource)||!unitResource)return 0;
+        if(!q(*sp,sp->base+game::VehicleManager::Slot,manager)||!manager||!q(*sp,manager+game::VehicleManager::Units+8ull*game::vehicleTypeValue(kind==ds::Motorbike?ds::Motorbike:ds::Truck),unit)||!unit
+           ||!q(*sp,unit,unitVtable)||unitVtable!=sp->base+(kind==ds::Motorbike?game::DSVehicleMotorbikeGameActorUnit::Vtable:game::DSVehicleTruckGameActorUnit::Vtable)||!q(*sp,unit+game::GameActorUnit::Resource,unitResource)||!unitResource)return 0;
         // Unit type (truck 2, motorbike 3) | variant << 6, then the paint word (static: 0x2f532d2..0x2f5333c; the game's own
         // copy wrapper 0x2f533a0 passes a vehicle's actor variant and paint the same way).
-        alignas(8) uint16_t descriptor[2]={uint16_t((kind==1?3:2)|(uint16_t(look.variant&0x3f)<<6)),look.paint};
+        alignas(8) uint16_t descriptor[2]={uint16_t(game::vehicleTypeValue(kind==ds::Motorbike?ds::Motorbike:ds::Truck)|(uint16_t(look.variant&0x3f)<<6)),look.paint};
         auto e=create(pool,descriptor,&t,0.f);
         uint64_t v=0;if(!e||!q(*sp,e,v)||v!=table(kind))return 0;
         if(giveCarriers(e)<0)return 0;
@@ -167,12 +168,12 @@ Api nativeApi(discovery::Sampler& s){
         // The VehicleMover among the entity's components (count +0x90, array +0x98), owned by it (+0x48); the one
         // found last time is re-checked (2 reads) instead of walking every component each tick.
         uint64_t v=0,owner=0;
-        if(moverCache->first==e&&moverCache->second&&q(*sp,moverCache->second,v)&&v==mover&&q(*sp,moverCache->second+0x48,owner)&&owner==e){
+        if(moverCache->first==e&&moverCache->second&&q(*sp,moverCache->second,v)&&v==mover&&q(*sp,moverCache->second+game::EntityComponent::Owner,owner)&&owner==e){
             target(moverCache->second,&t);return true;}
         uint32_t count=0;uint64_t list=0;
-        if(!sp->read(e+0x90,&count,4)||!count||count>512||!q(*sp,e+0x98,list))return false;
+        if(!sp->read(e+game::Entity::ComponentCount,&count,4)||!count||count>512||!q(*sp,e+game::Entity::Components,list))return false;
         for(uint32_t i=0;i<count;++i){uint64_t c=0;
-            if(q(*sp,list+8*i,c)&&q(*sp,c,v)&&v==mover&&q(*sp,c+0x48,owner)&&owner==e){*moverCache={e,c};target(c,&t);return true;}}
+            if(q(*sp,list+8*i,c)&&q(*sp,c,v)&&v==mover&&q(*sp,c+game::EntityComponent::Owner,owner)&&owner==e){*moverCache={e,c};target(c,&t);return true;}}
         return false;};
     return api;
 #endif

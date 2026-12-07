@@ -29,6 +29,7 @@
 //
 // Lab: `bossplace titan|whale|octopus|quad N X Y Z [hold|roam|toward] [spread M] STAMP`, `bossrelease KEY|all STAMP`,
 // `bosses STAMP`. The spawn registry (spawnreg.h) is the front door for the Strandbox, the jobs and `spawn`.
+#include "bt_layout.h"
 #include "discovery.h"
 #include <array>
 #include <cstddef>
@@ -173,7 +174,7 @@ std::string whaleFix(const discovery::Sampler&,uint64_t entity,uint64_t ownParam
 // (0x2a33ff0). Each MsgPostSkinnedModelUpdate (0x2a50f10) with W+0x158 set starts from the saved position (with the
 // entity's own basis E+0xe0) and puts the entity there (0x22dff80, 0x2a510d0) before the animation's step goes to the
 // mover. MsgSetGameActorId clears W+0x158 (0x2a54761): the Director re-arms it.
-constexpr uint64_t WhaleType=0x4c00de0,WhaleOverride=0xa0,WhaleOverrideOn=0x158,EntityPosition=0xc8,EntityBasis=0xe0,NotifyVtable=0x3d603f0,NotifyType=0x264f560,
+constexpr uint64_t WhaleType=0x4c00de0,WhaleOverride=0xa0,WhaleOverrideOn=0x158,EntityPosition=game::Entity::Position,EntityBasis=game::Entity::Rotation,NotifyVtable=0x3d603f0,NotifyType=0x264f560,
     SendNotify=0x235c990,OverrideHandler=0x2a33c75;
 constexpr uint32_t OverridePosition=0x7e130a54;
 struct NotifyMessage {uint64_t vtable=0,consumed=0;uint32_t hash=0,pad=0;uint64_t payload=0,transform=0;};
@@ -188,8 +189,8 @@ uint64_t whaleComponent(const discovery::Sampler&,uint64_t entity,std::string& w
 // than ActiveAreaDistance (P+0x20) from its centre (0x2a576c5); it asks rain unless P+0xb7 (0x2a57206). A private copy of
 // the parameter (DSCatcherParameterBaseResource 0x4bf72e0 or derived, its own size) per fight carries a trap's life,
 // abandon distance and weather. The titan's damage component (type 0x4c03350) scales hits by +0x8e0 (0x2a5fa0c).
+constexpr uint64_t CompActor=game::DSCatcherBaseComponent::Fight,CompParam=0x60,CompParam2=0x488,CompLife=game::DSCatcherBaseComponent::Life,ActorParam=0xf0;   // public: runtime.h
 constexpr uint64_t BaseComponentType=0x4c00720,TitanDamageType=0x4c03350,ParamType=0x4bf72e0;
-constexpr uint64_t CompActor=0x50,CompParam=0x60,CompParam2=0x488,CompLife=0x13c,ActorParam=0xf0;
 constexpr uint64_t ParamActive=0x20,ParamMinSpawn=0x24,ParamMaxLife=0x60,ParamWeatherOff=0xb7,ParamSpawnAtEvent=0xbb,TitanScale=0x8e0;
 constexpr size_t ParamMax=0x400;
 // AI sleep (calm): MsgSleepAIIndividual (vtable 0x3d05e00; DSAIIndividualComponent's handler 0x2be3270 reads +0x10:
@@ -248,8 +249,7 @@ struct GhostFrame {
     bool component=false;uint64_t componentFight=0;uint32_t componentId=0;uint8_t timerDone=0,endSent=0;float timer=0;   // +0x50 +0x58 +0x265 +0x274 +0x290
     uint64_t actor=0;uint8_t actorLive=0;uint64_t actorFlags=0;int32_t slotState=-1;   // the ghost unit's actor: +0x20, +0xe0; its entity slot +0x30
 };
-constexpr uint64_t ComponentBase=0x3daf340,ComponentFight=0x50,ComponentId=0x58,ComponentTimerDone=0x265,ComponentEndSent=0x274,ComponentTimer=0x290,
-    ManagerFlag=0x2cc,TerritoryScene=0x1e0,ActorFlags=0xe0;
+constexpr uint64_t ManagerFlag=0x2cc,ActorFlags=0xe0;   // the catcher manager, a catcher actor
 GhostFrame readGhostFrame(const discovery::Sampler&,uint32_t id);
 class GhostTrace {
 public:
@@ -269,7 +269,7 @@ private:
 // fight record as qwords, the clamp's count and the porter. QuadTrace logs, for WindowMs after the hold, every frame the
 // entity moved more than MoveM: old and new place, the clamp's count, the porter's distance, the actor's place, and
 // which qwords of the component and the record changed; then a verdict naming the candidate writer.
-constexpr uint64_t QuadComponentType=0x4c01a80,QuadComponentBytes=0x400,ActorPositionField=0x28;
+constexpr uint64_t QuadComponentType=0x4c01a80,QuadComponentBytes=0x400;
 struct QuadFrame {bool entity=false,actor=false,component=false,record=false;double pos[3]{},actorPos[3]{};double porter[3]{};
     uint64_t clamp=0;std::vector<uint64_t> comp,rec;};
 QuadFrame readQuadFrame(const discovery::Sampler&,uint64_t entity,uint32_t id,const Vec3& porter,uint64_t clamp);
@@ -291,7 +291,7 @@ private:
 // fight's territory is moved to its point, so the sphere is at the point. PlacedSpheres keeps the centres of the placed
 // fights' territories while they fight and SphereKeepMs after; removeSpheresAt takes out every sphere centred within
 // SphereNear of one (the others keep their order). Forgotten at a world change (the spheres there are the save's).
-constexpr uint64_t SphereKeepMs=60000;constexpr double SphereNear=1.0;constexpr uint64_t TerritoryCentre=0x20;
+constexpr uint64_t SphereKeepMs=60000;constexpr double SphereNear=1.0;constexpr uint64_t TerritoryCentre=game::DSCatcherTerritoryLocator::Centre;   // public: runtime.h
 class PlacedSpheres {
 public:
     void mark(const Vec3& centre,uint64_t now);

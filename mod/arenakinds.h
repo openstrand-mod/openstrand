@@ -31,6 +31,7 @@
 //   catcherloc kinds STAMP       list the built-in kinds table (known vs unknown Locations and
 //                                where to run `catcherloc`).
 #include "arenaplan.h"
+#include "bt_layout.h"
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -46,16 +47,9 @@ using Log = std::function<void(const std::string&)>;
 enum class Kind : uint8_t { Titan = 0, Whale = 1, Octopus = 2, Quad = 3, Ghost = 4, Count = 5 };
 
 // Build 13300582 RVAs and member offsets, the same as arenaload.h / spawners.h / multiboss.h use (game_offsets.md).
-constexpr uint64_t CatcherSlot = 0x7bee060, TerritoryCount = 0x308, TerritoryArray = 0x310;
-constexpr uint64_t TerritoryUuid = 0x8, TerritoryCentre = 0x20, TerritoryResource = 0x70, TerritoryRadius = 0x80,
-    TerritoryParam = 0x88, TerritoryScene = 0x1e0;
-constexpr uint64_t TerritoryClass = 0x3daf128, TerritoryType = 0x4c003d0; // DSCatcherTerritoryLocator vtable & RTTI descriptor
-constexpr uint64_t ActorManagerSlot = 0x7bbb8c0, Units = 0x440, UnitArray = 0x448;
-constexpr uint64_t UnitFirst = 0x30, UnitPool = 0x40, UnitActors = 0x48, UnitResource = 0x80, UnitEntitySlots = 0x250,
-    ActorLive = 0x20;
-constexpr uint64_t CatcherUnitClass = 0x3daf530, JellyfishUnitClass = 0x3da81d8;
-constexpr uint64_t ResourceUuid = 0x8, ResourcePool = 0x20, ResourceEntities = 0x24, ResourceBody = 0x38,
-    ResourceOriginal = 0x40, ResourceType = 0x58, ResourceParam = 0x60;
+constexpr uint64_t TerritoryType = 0x4c003d0;   // DSCatcherTerritoryLocator RTTI descriptor
+constexpr uint64_t UnitEntitySlots = 0x250;
+constexpr uint64_t ResourceUuid = 0x8;
 constexpr uint64_t SceneClass = 0x3d161d0, SceneResourceClass = 0x3d15558, SceneType = 0x4b297f0; // Scene vtables & RTTI descriptor
 constexpr uint64_t SceneUuid = 0x8, SceneOwnCollection = 0x80, SceneOriginal = 0x98, SceneFixedCollection = 0x140,
     SceneObjects = 0x158, SceneGraph = 0x160;
@@ -64,7 +58,6 @@ constexpr uint64_t StreamSlot = 0x7ae90e0, StreamMap = 0xa0, StreamMapSize = 0xa
 constexpr uint64_t EntryUuid = 0x10, EntryObject = 0x20, EntryLinks = 0x28;
 constexpr uint64_t CollectionClass = 0x3ba7b40, CollectionCount = 0x38, CollectionArray = 0x40;
 constexpr uint64_t AreaSlot = 0x7ae90e8, AreaId = 0x48, AreaValid = 0xa8;
-constexpr uint64_t TypeIdOffset = 0x0, TypeRangeOffset = 0x2; // Decima RTTI descriptor u16 id and range (multiboss.h)
 constexpr uint32_t MaxTerritories = 512, MaxUnits = 256, MaxPool = 8192, MaxBuckets = 1u << 20, MaxBucketEntries = 4096,
     MaxCollectionObjects = 8192;
 

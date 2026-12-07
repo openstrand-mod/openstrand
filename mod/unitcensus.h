@@ -5,6 +5,7 @@
 // reinforcement limit, live and realized actors, body data and MULE-family references; the catcher manager's fight
 // records and territories; the gazer and MULE managers' counts. Nothing is written and no game code is called.
 // Build 13300582; game_offsets.md, "Unit census"; research/spawn-atlas.md, probe 1.
+#include "bt_layout.h"
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -14,13 +15,12 @@
 namespace mod::unitcensus {
 using Uuid=std::array<uint8_t,16>;
 // Globals (RVAs): actor manager, catcher manager, gazer manager, MULE manager, streaming manager, reinforcement ids.
-constexpr uint64_t ActorSlot=0x7bbb8c0,CatcherSlot=0x7bee060,GazerSlot=0x7bebec0,MuleSlot=0x7bf09d8,StreamSlot=0x7ae90e0,
-    HunterSlot=0x7becbd0,JellyfishSlot=0x7becbc0,ReinforceIds=0x7bf0fe0;
+constexpr uint64_t StreamSlot=0x7ae90e0,ReinforceIds=0x7bf0fe0;
 // Actor manager M: units count +0x440, array +0x448. A unit: first id +0x30, pool +0x40, actors +0x48, resource +0x80,
 // +0x250 (MULE family: reinforcements made; catcher: entity slots, array +0x258). An actor: id +0x8, live byte +0x20,
 // LOD +0x24 (2: has a body), MULE-family camp actor id +0x374.
-constexpr uint64_t Units=0x440,UnitArray=0x448,UnitFirst=0x30,UnitPool=0x40,UnitActors=0x48,UnitResource=0x80,UnitExtra=0x250;
-constexpr uint64_t ActorId=0x8,ActorLive=0x20,ActorLod=0x24,ActorCamp=0x374;
+constexpr uint64_t UnitExtra=0x250;
+constexpr uint64_t ActorCamp=0x374;
 // A unit resource R: object UUID +0x8, MaxInstanceCount +0x20, MaxEntityCount +0x24, default unit +0x30, body stream
 // (DefaultSpecificData) +0x38, OriginalUUID +0x40, type byte +0x58 (MuleType or EDSCatcherType); MULE family: config
 // +0x60, unit config +0x68, low-LOD data +0x70, ReinforceMaxCount +0x78 (negative: none), variation +0x80; catcher:
@@ -29,11 +29,15 @@ constexpr uint64_t ResObjectUuid=0x8,ResPool=0x20,ResEntities=0x24,ResDefault=0x
     ResConfig=0x60,ResUnitConfig=0x68,ResLowLod=0x70,ResReinforceMax=0x78,ResVariation=0x80;
 // A reflected type object (descriptor): u16 type id +0x0 and its range +0x2 (given at start-up; 0xffff in the file),
 // name +0x40. An object's type comes from its vtable[0], the getter `lea rax,[rip+descriptor]; ret`.
-constexpr uint64_t TypeId=0x0,TypeRange=0x2,TypeName=0x40;
 // The game's base class of every unit, and the family bases (unit type descriptors).
-constexpr uint64_t GameActorUnitType=0x4af0d60;
 enum class Family:uint8_t {Unknown,Catcher,Jellyfish,Gazer,Mule,MuleCamp,Higgs,Cliff,Amelie,Airplane,FixedGun,ShellLauncher,
     DeliveryBot,DeliveryPoint,Baggage,Cart,Truck,Motorbike,SpeedCar,Player};
+// The family bases' type descriptors (RTTI objects).
+namespace FamilyDescriptor {
+constexpr uint64_t Catcher=0x4c00950,Jellyfish=0x4bfa4e0,Gazer=0x4bf05b0,Mule=0x4c0d9b0,MuleCamp=0x4c169d0,Higgs=0x4cac3d0,
+    Cliff=0x4cae750,Amelie=0x4cc05e0,Airplane=0x4c762f0,FixedGun=0x4da9110,ShellLauncher=0x4c721f0,DeliveryBot=0x4c1b9a0,
+    DeliveryPoint=0x4c39290,Baggage=0x4c36f50,Cart=0x4bab950,Truck=0x4ca6f70,Motorbike=0x4ca6790,SpeedCar=0x4ca7840,Player=0x4bc6c40;
+}
 struct FamilyType { Family family; const char* name; uint64_t type; };
 const std::vector<FamilyType>& families();
 const char* familyName(Family);
@@ -43,11 +47,8 @@ const char* catcherTypeName(int);  // EDSCatcherType 0..8
 // ended +0xf0, percent +0xf4, effect slot +0x104), running +0xa0, cleared spheres +0xa8 count, first parameter +0xc0,
 // territories +0x308 / +0x310. A territory: UUID +0x8, centre +0x20 (3 f64), resource +0x70, radius +0x80 (f32), scene
 // record +0x1e0.
-constexpr uint64_t Records=0x88,RecordArray=0x90,RecordSize=0x110,RecordEntity=0x0,RecordId=0x20,RecordType=0x28,RecordTerritory=0x30,
-    RecordEnded=0xf0,RecordPercent=0xf4,RecordSlot=0x104,Running=0xa0,Cleared=0xa8,FirstParameter=0xc0,Territories=0x308,TerritoryArray=0x310;
-constexpr uint64_t TerritoryUuid=0x8,TerritoryCentre=0x20,TerritoryResource=0x70,TerritoryRadius=0x80,TerritoryScene=0x1e0;
 // Gazer manager G: timefall byte +0x238, BT areas +0x320, active +0x330. MULE manager: camps +0xd8. Hunter crowd +0x140.
-constexpr uint64_t GazerTimefall=0x238,GazerAreas=0x320,GazerActive=0x330,MuleCamps=0xd8,HunterCrowd=0x140;
+constexpr uint64_t MuleCamps=0xd8;
 // Streaming manager SM: Location map +0xa0 (buckets of 0x28 bytes: hash +0x0, count +0x18, entries +0x20), bucket count
 // +0xac. An entry: Location String +0x0, target UUID +0x10, object +0x20. A reference: handle *ref; entry *handle;
 // flags byte (*(handle+8)) >> 52, bit 7 loaded. An ObjectCollection (vtable 0x3ba7b40): objects +0x38 count / +0x40.

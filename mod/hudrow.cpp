@@ -24,11 +24,11 @@ float selectorAngle(double ex,double ey,float fx,float fy,double rx,double ry){
     a=std::fmod(a,float(2*Pi));if(a>float(Pi))a-=float(2*Pi);else if(a<-float(Pi))a+=float(2*Pi);return std::fabs(a);}
 }
 uint8_t inputSource(const discovery::Sampler& s,uint64_t base,uint64_t porter){
-    const auto controller=porter?ptrAt(s,porter+0x5460):std::nullopt;
-    if(!controller||rd<uint64_t>(s,*controller)!=base+0x3d6f488)return SourceNone;
-    const auto state=ptrAt(s,*controller+0x54a0);
+    const auto controller=porter?ptrAt(s,porter+game::DSPlayerEntity::Controller):std::nullopt;
+    if(!controller||rd<uint64_t>(s,*controller)!=base+game::DSPlayerController::Vtable)return SourceNone;
+    const auto state=ptrAt(s,*controller+game::DSPlayerController::State);
 #ifndef MUTANT_HANDPROMPT_INPUT_TYPE
-    if(!state||rd<uint64_t>(s,*state)!=base+0x3d82348)return SourceNone;
+    if(!state||rd<uint64_t>(s,*state)!=base+game::DSPlayerState::Vtable)return SourceNone;
 #else
     if(!state)return SourceNone;
 #endif

@@ -1,5 +1,6 @@
 #include "signals.h"
 #include "codepins.h"
+#include "gamelayout.h"
 #include <cmath>
 #include <cstdlib>
 #include <stdexcept>
@@ -10,11 +11,11 @@ bool q(const discovery::Sampler& s,uint64_t a,uint64_t& v){v=0;return a&&a<0x800
 }
 std::optional<uint32_t> readScanCount(const discovery::Sampler& s,uint64_t entity){
     uint64_t state=0,owner=0;uint32_t phase=0,count=0;
-    if(!entity||!q(s,entity+PlayerState,state)||!state||!q(s,state+StateOwner,owner))return std::nullopt;
+    if(!entity||!q(s,entity+game::DSPlayerEntity::InventoryComponent,state)||!state||!q(s,state+game::DSPlayerInventoryComponent::Owner,owner))return std::nullopt;
 #ifndef MUTANT_SIGNALS_SCAN_OWNER
     if(owner!=entity)return std::nullopt;
 #endif
-    if(!s.read(state+ScanState,&phase,4)||phase>8||!s.read(state+ScanCount,&count,4))return std::nullopt;
+    if(!s.read(state+game::DSPlayerInventoryComponent::ScanState,&phase,4)||phase>8||!s.read(state+game::DSPlayerInventoryComponent::ScanCount,&count,4))return std::nullopt;
     return count;
 }
 std::u16string label(const std::u16string& name,const Vitals* v){
@@ -38,7 +39,7 @@ VoiceApi nativeVoiceApi(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native voice API requires Windows");
 #else
-    const uint64_t bodyVtable=0x3d7de48;   // DSPlayerAKukanEntity (the partner body's class)
+    const uint64_t bodyVtable=game::DSPlayerAKukanEntity::Vtable;   // the partner body's class
     static const codepins::Table pins={{"voice play",0x273bb10,{0x4c,0x8b,0xdc,0x55,0x53,0x49,0x8d,0x6b,0xa1,0x48,0x81,0xec,0xb8,0x00,0x00,0x00,0x48,0x8b,0x05,0x09,0x55,0x82,0x02,0x48}}};
     static codepins::Once checked;checked.require(s,pins,"voice");
     auto play=reinterpret_cast<void(*)(uint64_t,int32_t)>(s.base+pins[0].rva);auto* sp=&s;const uint64_t vtable=s.base+bodyVtable;

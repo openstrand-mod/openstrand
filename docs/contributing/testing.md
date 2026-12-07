@@ -35,6 +35,12 @@ make -C redirect test all
 Makefile names must be reachable from it. A guard that is not run yet is listed in `mod/mutant_audit_known.txt`; the file
 only shrinks (a listed guard that now runs fails the audit). `test_mutant_audit.py` shows the audit catches an unlisted guard.
 
+It also includes `layout-audit` (`mod/layout_audit.py`): the game's globals, vtables and fields are named once, by the
+game's class names, in `mod/gamelayout.h` and `mod/bt_layout.h`. The audit counts the raw hex addresses and offsets in each
+non-test `mod/*.cpp` and the copies of a layout global written anywhere else in `mod/`, and fails when a count rises above
+`mod/layout_audit_baseline.json`. Name a new address or field in the layout headers instead; after removing raw ones,
+`python3 mod/layout_audit.py --update` lowers the baseline (it refuses to raise it). `test_layout_audit.py` covers the counting.
+
 The MinGW **posix** compiler variant is required for std::thread/std::mutex:
 `x86_64-w64-mingw32-g++-posix`. The system default win32-thread compiler does not
 provide these C++17 types. No compiler or package is installed by these commands.

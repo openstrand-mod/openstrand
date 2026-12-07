@@ -59,14 +59,17 @@ private:
 // entity teleport, and both class vtables' type getter and slot.
 struct MoveSites {
     uint64_t playerTeleport=0x2634f00, entityTeleport=0x235a010, placeOnGround=0x3737930;
-    uint64_t playerVtable=0x3d5c860, playerType=0x262b920, entityVtable=0x3d7d0d8, entityType=0x2711b40;
+    uint64_t playerVtable=game::PlayerGame::Vtable, playerType=game::PlayerGame::GetRTTI, entityVtable=game::DSPlayerEntity::Vtable,
+        entityType=game::DSPlayerEntity::GetRTTI;
     unsigned playerSlot=0xa8, entitySlot=0x20, callAt=0x7f;
 };
 // Empty when the image matches; otherwise the first reason it does not. Reads only.
 std::string verifyMoveCode(const discovery::Sampler&,const MoveSites& sites={});
-// The local porter through the validated player path (manager -> selected Player -> entity +0x70), with the
-// position (+0xc8, 3 x f64) and rotation (+0xe0, 9 x f32) read twice; unreadable or torn reads give readable=false.
+// The local porter (localplayer.h: manager -> player number 0 -> entity +0x70), with the position (+0xc8, 3 x f64)
+// and rotation (+0xe0, 9 x f32) read twice; unreadable or torn reads give readable=false. The second form takes the
+// porter resolved once this tick (Runtime::localNow) and checks its chain again after the copy.
 Porter readPorter(const discovery::Sampler&);
+Porter readPorter(const discovery::Sampler&,const localplayer::Local&);
 // Runtime identity of the objects passed to the teleport: the player is a PlayerGame and its entity a DSPlayerEntity.
 bool movableIdentity(const discovery::Sampler&,uint64_t player,uint64_t entity,const MoveSites& sites={});
 #ifdef _WIN32
@@ -79,7 +82,7 @@ std::function<void(uint64_t,const puppet::Transform&)> nativeTeleportExact(const
 // Read-only progress discovery for the pinned build. These sites describe statically reviewed code/data;
 // callers must use the hash-validated Sampler. Tests supply a small fake image with the identical layout.
 struct ProgressSites {
-    uint64_t missionSlot=0x7c0b000, factsSlot=0x5794720, scope=0x4dd9600;
+    uint64_t missionSlot=0x7c0b000, factsSlot=game::FactDatabase::Slot, scope=0x4dd9600;
     uint64_t missionCode=0x335f0f0, integerCode=0x1afc710;
 };
 struct ProgressObservation {

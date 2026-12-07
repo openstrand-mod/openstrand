@@ -165,7 +165,7 @@ uint64_t loadHook(void* a,void* b,uint64_t c){
     auto* f=active.load(std::memory_order_acquire);if(f)f->loadStarts();
     const uint64_t r=loadOriginal(a,b,c);
     loads.fetch_add(1,std::memory_order_relaxed);
-    if(f){uint32_t counter=0;if(auto m=*reinterpret_cast<uint8_t**>(gameBase+ManagerSlot))std::memcpy(&counter,m+OwnCounterAt,4);f->loadEnded(counter);}
+    if(f){uint32_t counter=0;if(auto m=*reinterpret_cast<uint8_t**>(gameBase+game::DSConstructionPointManager::Slot))std::memcpy(&counter,m+game::DSConstructionPointManager::OwnCounter,4);f->loadEnded(counter);}
     return r;
 }
 // The records' save writer (manager, stream): the server's records carry the writer's skip bit only while it runs.
@@ -173,7 +173,7 @@ uint64_t saveHook(void* manager,void* stream,void* r8,void* r9){
     std::vector<uint8_t*> marked;
     auto* f=active.load(std::memory_order_acquire);auto* m=static_cast<uint8_t*>(manager);
     if(f&&m){
-        uint32_t count=0;uint8_t** list=nullptr;std::memcpy(&count,m+ObjectsCountAt,4);std::memcpy(&list,m+ObjectsAt,8);
+        uint32_t count=0;uint8_t** list=nullptr;std::memcpy(&count,m+game::DSConstructionPointManager::ObjectCount,4);std::memcpy(&list,m+game::DSConstructionPointManager::Objects,8);
         if(list)for(uint32_t i=0;i<count&&i<0x10000;++i){uint8_t* o=list[i];if(o&&!(o[SkipAt]&SkipBit)&&f->fromServerObject(o)){o[SkipAt]|=SkipBit;marked.push_back(o);}}
     }
     const uint64_t r=saveOriginal(manager,stream,r8,r9);

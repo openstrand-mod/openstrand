@@ -1,4 +1,5 @@
 #include "uiprobe.h"
+#include "localplayer.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -292,12 +293,10 @@ std::optional<std::u16string> uiString(const discovery::Sampler& s,uint64_t hold
     return t;}
 
 namespace {
-std::optional<uint64_t> player0(const discovery::Sampler& s,uint64_t base,std::string& why){
-    const auto M=ptrAt(s,base+PlayerManager);if(!M){why="no player manager";return std::nullopt;}
-    const auto n=rd<int32_t>(s,*M+ManagerCount);const auto list=ptrAt(s,*M+ManagerList);
-    if(!n||*n<1||*n>16||!list){why="the player list does not read";return std::nullopt;}
-    for(int32_t i=0;i<*n;++i){const auto p=ptrAt(s,*list+8ull*uint64_t(i));if(!p)continue;const auto k=rd<uint32_t>(s,*p+PlayerNumber);if(k&&*k==0)return p;}
-    why="no player 0";return std::nullopt;}
+// Player 0 of the manager's list (localplayer.h), the HUD's and the controller's owner.
+std::optional<uint64_t> player0(const discovery::Sampler& s,uint64_t,std::string& why){
+    const auto l=localplayer::resolve(s);if(l.record)return l.record;
+    why=!l.manager?"no player manager":!l.list?"the player list does not read":"no player 0";return std::nullopt;}
 }
 std::optional<uint64_t> canvas(const discovery::Sampler& s,uint64_t base,std::string& why){
     const auto P=player0(s,base,why);if(!P)return std::nullopt;

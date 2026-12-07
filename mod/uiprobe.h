@@ -109,6 +109,7 @@
 //
 // Pure: the parser, the text conversion, the resource images, the readers on a Sampler, the scan and the Lab on injected
 // calls. Windows only: native().
+#include "gamelayout.h"
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -121,7 +122,7 @@
 #include <vector>
 namespace mod::uiprobe {
 // ---- Pinned addresses ----
-constexpr uint64_t HubGlobal=0x7c00128;
+constexpr uint64_t HubGlobal=game::UIHub::Slot;
 constexpr uint64_t HubInfoLog=0x48,HubTracker=0x50,HubTimer=0x70,HubTelop=0xa0,HubGuide=0xa8,HubSubtitles=0xd0,HubOrders=0x188,HubInput=0x340;
 constexpr uint64_t HubSubtitleFlags=0x3f8,HubSubtitleBusy=0x420,TelopBusy=0xa8;constexpr uint32_t SubtitleBit=1u<<6;
 constexpr uint64_t InputHeld=0x1750,InputPressed=0x177c,InputReleased=0x17a8,InputHoldSeconds=0x1858;constexpr size_t InputWords=11,InputFunctions=331;
@@ -137,7 +138,8 @@ constexpr uint64_t GuideCurrent=0x30,GuideHideAsked=0x122,GuideShownFlag=0x240;
 constexpr uint32_t RefCount=0x10000;   // RTTIRefObject +0x18 (the game masks 0x3fffff): never reaches zero
 constexpr uint32_t MaxFunction=0x14a,MaxStyle=2,PriorityCommon=2;constexpr size_t MaxGuides=16,MaxTimers=16;
 // Mission telop (the order tracker).
-constexpr uint64_t PlayerManager=0x7bc7568,ManagerCount=0x38,ManagerList=0x40,PlayerNumber=0x88,PlayerView=0xd0,ViewHud=0x610,HudLogicCount=0x1a8,HudLogics=0x1b0;
+constexpr uint64_t PlayerManager=game::PlayerManager::Slot,ManagerCount=game::PlayerManager::Count,ManagerList=game::PlayerManager::Players,
+    PlayerNumber=game::Player::Number,PlayerView=game::PlayerGame::View,ViewHud=0x610,HudLogicCount=0x1a8,HudLogics=0x1b0;
 constexpr uint64_t TrackerVtable=0x3e56d58,HudTextVtable=0x3f1bc10,TextString=0x150,SetTextRva=0x3646c40;
 constexpr uint64_t TrackerState=0x680,TrackerMission=0x80,TrackerTodo=0xd0,MissionStride=0x1f8,TodoStride=0x88,TrackerTodoCount=0x268;
 constexpr uint64_t TodoText=0x28,TodoBg=0x30,MissionName=0x20,MissionNameBg=0x28;
@@ -153,8 +155,9 @@ constexpr uint64_t SubtitleRva=0x30551a0,InfoAddRva=0x3084d10,MakeStringRva=0x19
 constexpr size_t MaxText=256,MaxInfoText=160,MaxStringRead=1024,MaxHudText=1024;
 constexpr double MaxSeconds=600;
 // Pause, menus and the common dialogue (the menus/input study).
-constexpr uint64_t GameStateGlobal=0x7bf6e88,GameStateBits=0x10,GameModuleGlobal=0x7be6318,PauseCounter=0x20,TimeScale=0xc4;constexpr uint64_t SystemPauseBit=1ull<<28;
-constexpr uint64_t HubMenuCurrent=0x390,HubMenuPending=0x398,HubDialog=0x2c0,HubPauseInfo=0x2a0,HubTopMenu=0x180,TopMenuBridge=0x29,MenuGlobal=0x57965f8;
+constexpr uint64_t GameStateGlobal=game::DSGameState::Slot,GameStateBits=game::DSGameState::Bits,
+    GameModuleGlobal=game::GameModule::Slot,PauseCounter=game::GameModule::PauseCounter,TimeScale=game::GameModule::TimeScale;constexpr uint64_t SystemPauseBit=1ull<<28;
+constexpr uint64_t HubMenuCurrent=0x390,HubMenuPending=0x398,HubDialog=0x2c0,HubPauseInfo=0x2a0,HubTopMenu=0x180,TopMenuBridge=0x29,MenuGlobal=game::Menu::Slot;
 constexpr uint64_t DlgUp=0x20,DlgRecord=0x30,DlgWaiting=0x78,DlgAnswer=0x88;
 constexpr uint64_t OpenPageRva=0x300d700,MenuResourceRva=0x3006410,PageDialog=0x218,FactOpened=0x3c8,CopyRecordRva=0x30dcaa0,FactContextRva=0x1b0a700,SetFactRva=0x2992f30;
 constexpr uint64_t BusyRva=0x3007d70,FillRecordRva=0x30e7c10,EmptyStringRva=0x191caa0,AssignRva=0x191caf0,AssignCharsRva=0x191cbc0,PauseOpenRva=0x3235df0,QuitMenuRva=0x1b1eb60;

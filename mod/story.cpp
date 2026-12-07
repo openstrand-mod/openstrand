@@ -1,4 +1,5 @@
 #include "story.h"
+#include "gamelayout.h"
 #include <cstring>
 #include <fstream>
 #include <stdexcept>
@@ -38,10 +39,10 @@ std::optional<Stamp> newest(const fs::path& account){
 // M = *(*(image+0x7c0d6b0)+8); M+0xc8 is the type of the save it is waiting to make (0xff: none).
 SaveState readSaveState(const discovery::Sampler& s,uint64_t base){
     SaveState out;uint64_t module=0,holder=0,manager=0;int32_t count=0;
-    if(!s.read(base+0x7be6318,&module,8))return out;
+    if(!s.read(base+game::GameModule::Slot,&module,8))return out;
     out.readable=true;if(!module)return out;
     out.inGame=true;
-    if(!s.read(module+0x2a0+0x88,&count,4)||!s.read(module+0x450,&out.module,1)){out.readable=false;return out;}
+    if(!s.read(module+game::GameModule::SaveSystem+0x88,&count,4)||!s.read(module+0x450,&out.module,1)){out.readable=false;return out;}
     out.requests=count>0;
     if(s.read(base+0x7c0d6b0,&holder,8)&&holder&&s.read(holder+8,&manager,8)&&manager&&s.read(manager+0xc8,&out.pendingType,1))out.pending=out.pendingType!=0xff;
     return out;
@@ -68,7 +69,7 @@ std::function<void()> nativeSave(discovery::Sampler& s){
     const uint64_t base=s.base;auto* sp=&s;
     return [base,sp]{
         uint64_t module=0,holder=0;
-        if(!sp->read(base+0x7be6318,&module,8)||!module||!sp->read(base+0x7c0d6b0,&holder,8)||!holder)return;
+        if(!sp->read(base+game::GameModule::Slot,&module,8)||!module||!sp->read(base+0x7c0d6b0,&holder,8)||!holder)return;
         // (type 4 = Automatic, three flag words 0, no demo flag, no activity): the game's own autosave, next slot.
         reinterpret_cast<void(*)(uint8_t,uint16_t,uint16_t,uint16_t,uint8_t,void*)>(base+0x365c560)(4,0,0,0,0,nullptr);
     };
@@ -89,7 +90,7 @@ std::function<int(uint8_t,uint8_t)> nativeLoad(discovery::Sampler& s){
     const uint64_t base=s.base;auto* sp=&s;
     return [base,sp](uint8_t type,uint8_t slot)->int{
         uint64_t module=0;
-        if(!sp->read(base+0x7be6318,&module,8)||!module)return 0;                    // no game running
+        if(!sp->read(base+game::GameModule::Slot,&module,8)||!module)return 0;                    // no game running
         if((type!=1&&type!=2&&type!=4)||slot>22)return 0;                             // a named type and a numbered slot only
         auto* app=reinterpret_cast<void*>(base+0x7be6330);
         if(!reinterpret_cast<uint8_t(*)(void*,uint8_t,uint8_t)>(base+0x26376e0)(app,type,slot))return 1;   // the game does not list that save

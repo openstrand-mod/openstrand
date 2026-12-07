@@ -25,7 +25,7 @@ struct Memory {
     template<class T> T get(uint64_t a){T v;std::memcpy(&v,bytes.data()+off(a),sizeof v);return v;}
     static uint64_t rec(unsigned i){return Manager+0x20+0x240ull*i;}
     static uint64_t object(uint32_t index){return ConstManager+ArrayBase+uint64_t(index)*Stride;}
-    void wire(){put(Base+ConstructionManagerRva,ConstManager);}
+    void wire(){put(Base+mod::game::DSConstructionPointManager::Slot,ConstManager);}
     void cargo(unsigned i,uint32_t hash,uint8_t carrier,uint32_t carrierId,uint64_t slotPtr=0){
         auto a=rec(i);put(a+0x28,Item);put(a+0x18,uint64_t(0x1000+i));put(a+0x20,uint8_t(7));put(a+0x21,uint8_t(2));put(a+0xc8,hash);
         put(a+0x80,carrier);put(a+0x84,carrierId);if(slotPtr)put(a+0x90,slotPtr);}

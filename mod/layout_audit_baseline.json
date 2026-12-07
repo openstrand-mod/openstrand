@@ -1,0 +1,439 @@
+{
+ "about": "layout_audit.py: counts that may only go down",
+ "totals": {
+  "addresses": 446,
+  "offsets": 1078,
+  "copies": 0
+ },
+ "files": {
+  "animmsg.cpp": [
+   8,
+   0
+  ],
+  "arenaload.cpp": [
+   0,
+   8
+  ],
+  "arenaplan.cpp": [
+   0,
+   6
+  ],
+  "board.cpp": [
+   0,
+   14
+  ],
+  "bodypool.cpp": [
+   0,
+   1
+  ],
+  "bossapi.cpp": [
+   0,
+   3
+  ],
+  "bossstate.cpp": [
+   0,
+   15
+  ],
+  "btareas.cpp": [
+   1,
+   2
+  ],
+  "btprobe.cpp": [
+   0,
+   9
+  ],
+  "bts.cpp": [
+   0,
+   1
+  ],
+  "cargo_stack.cpp": [
+   6,
+   27
+  ],
+  "carts.cpp": [
+   1,
+   2
+  ],
+  "casemarkers.cpp": [
+   0,
+   2
+  ],
+  "chat.cpp": [
+   0,
+   2
+  ],
+  "config.cpp": [
+   2,
+   0
+  ],
+  "controls.cpp": [
+   0,
+   3
+  ],
+  "cutscene.cpp": [
+   0,
+   1
+  ],
+  "cutscene_game.cpp": [
+   0,
+   2
+  ],
+  "cutscene_native.cpp": [
+   7,
+   5
+  ],
+  "debugmenu.cpp": [
+   1,
+   0
+  ],
+  "dialog.cpp": [
+   0,
+   8
+  ],
+  "double.cpp": [
+   52,
+   62
+  ],
+  "enemies.cpp": [
+   8,
+   5
+  ],
+  "enemy_poses.cpp": [
+   6,
+   1
+  ],
+  "enemyanim.cpp": [
+   0,
+   3
+  ],
+  "fights.cpp": [
+   0,
+   2
+  ],
+  "gear.cpp": [
+   4,
+   5
+  ],
+  "godmode.cpp": [
+   1,
+   3
+  ],
+  "groundz.cpp": [
+   4,
+   3
+  ],
+  "groupsigns.cpp": [
+   19,
+   21
+  ],
+  "groupsupply.cpp": [
+   7,
+   3
+  ],
+  "groupwear.cpp": [
+   1,
+   1
+  ],
+  "handin_gate.cpp": [
+   0,
+   10
+  ],
+  "handin_native.cpp": [
+   0,
+   9
+  ],
+  "help.cpp": [
+   0,
+   2
+  ],
+  "hudmarkers.cpp": [
+   8,
+   9
+  ],
+  "hudrow.cpp": [
+   1,
+   30
+  ],
+  "humanload.cpp": [
+   4,
+   12
+  ],
+  "join.cpp": [
+   0,
+   7
+  ],
+  "likes.cpp": [
+   1,
+   0
+  ],
+  "livebuild.cpp": [
+   0,
+   5
+  ],
+  "lpredirect.cpp": [
+   1,
+   2
+  ],
+  "mapicons.cpp": [
+   13,
+   6
+  ],
+  "marker.cpp": [
+   3,
+   2
+  ],
+  "mod.cpp": [
+   0,
+   13
+  ],
+  "mod_runtime_events.cpp": [
+   8,
+   9
+  ],
+  "mod_runtime_interface.cpp": [
+   0,
+   3
+  ],
+  "mod_runtime_network.cpp": [
+   7,
+   28
+  ],
+  "mod_runtime_presence.cpp": [
+   4,
+   7
+  ],
+  "mod_runtime_registry.cpp": [
+   24,
+   115
+  ],
+  "mod_runtime_replay.cpp": [
+   10,
+   4
+  ],
+  "mod_runtime_social.cpp": [
+   3,
+   7
+  ],
+  "mod_runtime_spawn.cpp": [
+   0,
+   5
+  ],
+  "mod_runtime_tick.cpp": [
+   23,
+   29
+  ],
+  "mod_runtime_world.cpp": [
+   0,
+   1
+  ],
+  "mod_runtime_worldlab.cpp": [
+   4,
+   2
+  ],
+  "modstatus.cpp": [
+   0,
+   1
+  ],
+  "mule_goal.cpp": [
+   0,
+   2
+  ],
+  "muleat.cpp": [
+   12,
+   55
+  ],
+  "mulecargo.cpp": [
+   0,
+   4
+  ],
+  "multitarget.cpp": [
+   1,
+   2
+  ],
+  "nametag.cpp": [
+   0,
+   2
+  ],
+  "notice.cpp": [
+   0,
+   3
+  ],
+  "offer_strand.cpp": [
+   0,
+   9
+  ],
+  "online.cpp": [
+   6,
+   4
+  ],
+  "orderload.cpp": [
+   4,
+   1
+  ],
+  "ordernames.cpp": [
+   0,
+   9
+  ],
+  "orders.cpp": [
+   17,
+   27
+  ],
+  "own_strand.cpp": [
+   0,
+   6
+  ],
+  "parked.cpp": [
+   6,
+   6
+  ],
+  "passenger.cpp": [
+   9,
+   6
+  ],
+  "patrolpath.cpp": [
+   0,
+   7
+  ],
+  "perception.cpp": [
+   1,
+   4
+  ],
+  "posehook.cpp": [
+   1,
+   0
+  ],
+  "puppet.cpp": [
+   0,
+   6
+  ],
+  "repguard.cpp": [
+   6,
+   2
+  ],
+  "replayhooks.cpp": [
+   8,
+   4
+  ],
+  "reptrace.cpp": [
+   10,
+   4
+  ],
+  "rescue.cpp": [
+   1,
+   11
+  ],
+  "ride.cpp": [
+   2,
+   6
+  ],
+  "roads.cpp": [
+   11,
+   37
+  ],
+  "roadshare.cpp": [
+   0,
+   4
+  ],
+  "roomexit.cpp": [
+   2,
+   50
+  ],
+  "spawners.cpp": [
+   32,
+   130
+  ],
+  "spectate.cpp": [
+   9,
+   4
+  ],
+  "story.cpp": [
+   6,
+   3
+  ],
+  "storyboss.cpp": [
+   0,
+   2
+  ],
+  "storydialog_native.cpp": [
+   1,
+   1
+  ],
+  "structure_social.cpp": [
+   14,
+   14
+  ],
+  "structures.cpp": [
+   0,
+   10
+  ],
+  "testmode.cpp": [
+   3,
+   0
+  ],
+  "together.cpp": [
+   0,
+   3
+  ],
+  "travel.cpp": [
+   0,
+   3
+  ],
+  "ui.cpp": [
+   0,
+   3
+  ],
+  "uiprobe.cpp": [
+   4,
+   35
+  ],
+  "unit.cpp": [
+   5,
+   0
+  ],
+  "vehiclebody.cpp": [
+   7,
+   32
+  ],
+  "vehicleload.cpp": [
+   6,
+   0
+  ],
+  "voidout.cpp": [
+   1,
+   0
+  ],
+  "weaponslots.cpp": [
+   1,
+   0
+  ],
+  "weather.cpp": [
+   1,
+   0
+  ],
+  "whaleclamp.cpp": [
+   1,
+   0
+  ],
+  "worldcargo.cpp": [
+   1,
+   7
+  ],
+  "worldgen.cpp": [
+   0,
+   2
+  ],
+  "worldlab.cpp": [
+   0,
+   16
+  ],
+  "worldpost.cpp": [
+   0,
+   1
+  ],
+  "ziplines.cpp": [
+   15,
+   3
+  ]
+ },
+ "values": {}
+}

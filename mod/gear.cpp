@@ -1,4 +1,5 @@
 #include "gear.h"
+#include "localplayer.h"
 #include "codepins.h"
 #include <algorithm>
 #include <cstdio>
@@ -528,14 +529,14 @@ Api nativeApi(discovery::Sampler& s,std::function<void(const std::string&)> log)
     const bool checked=backpackSignatures(s);
     BackpackApi ba;
     if(checked){
-        using Set=void(*)(uint64_t,uint64_t);using Player=uint64_t(*)(uint64_t,int);
+        using Set=void(*)(uint64_t,uint64_t);
         using Find=uint64_t(*)(uint64_t,const uint32_t*);using Add=void(*)(uint32_t,uint64_t,bool);using Erase=void(*)(uint32_t);
-        auto player=reinterpret_cast<Player>(s.base+0x23c60b0);auto find=reinterpret_cast<Find>(s.base+0x23c5d80);
+        auto find=reinterpret_cast<Find>(s.base+0x23c5d80);
         auto add=reinterpret_cast<Add>(s.base+0x283af00);auto erase=reinterpret_cast<Erase>(s.base+0x284a670);
         ba.set=reinterpret_cast<Set>(s.base+0x373fa50);
-        ba.find=[sp,player,find](uint32_t name)->std::optional<uint64_t>{uint64_t manager=0;
-            if(!q(*sp,sp->base+0x7bc7568,manager)||!manager)return std::nullopt;
-            uint64_t p=player(manager,0);if(!p)return std::nullopt;return find(p,&name);};
+        // The local porter's Player as the game's own lookup 0x23c60b0(manager, 0) finds it (localplayer.h), read.
+        ba.find=[sp,find](uint32_t name)->std::optional<uint64_t>{
+            const uint64_t p=localplayer::resolve(*sp).record;if(!p)return std::nullopt;return find(p,&name);};
         ba.add=[add](uint32_t name,uint64_t child){add(name,child,false);};
         ba.erase=erase;ba.alive=identity;
     }

@@ -1,5 +1,6 @@
 #pragma once
 #include "discovery.h"
+#include "localplayer.h"
 #include <array>
 #include <string>
 
@@ -7,6 +8,8 @@ namespace mod::vehicle {
 // Pinned build 13300582. See game_offsets.md, "Vehicles" (riding = the porter is a child entity of a vehicle, live 2026-11-08).
 // Read-only: no engine calls, heap scan, writes or actor creation.
 enum class Kind {Unknown, None, Motorbike, Truck, Car};
+// The wire's numbering of a kind (ds::VehicleKind; OnFoot for Unknown and None). The game's is game::vehicleType() of it.
+ds::VehicleKind wireKind(Kind);
 enum class Seat {Unknown, None, Driver, Passenger};
 struct Observation {
     bool available=false, coherent=false, riding=false, speedAvailable=false;
@@ -20,7 +23,7 @@ struct Observation {
     uint32_t variant=0;  // vehicle +0x4c8 (six-bit configuration), read when riding
     uint16_t appearance=0; // vehicle +0x664 (paint channels: bits 0-5 and 6-11), read when riding
     std::string reason="not read";
-    unsigned expectedKindValue() const; // vehicle+0x4c4 written by the constructors: bike 3, truck 2, car 1
+    unsigned expectedKindValue() const; // vehicle+0x4c4 (game::EVehicleType) written by the constructors: bike 3, truck 2, car 1
 };
 
 class Reader {
@@ -28,12 +31,13 @@ class Reader {
     uint64_t previousPorter_=0, previousVehicle_=0, previousTime_=0;
     std::array<double,3> previousPosition_{};
 public:
-    static constexpr uint64_t ParentOffset=0x70, FirstChildOffset=0x78, NextSiblingOffset=0x80;
+    static constexpr uint64_t ParentOffset=game::Entity::Parent, FirstChildOffset=game::Entity::FirstChild, NextSiblingOffset=game::Entity::NextSibling;
     static constexpr unsigned MaxChildren=64;
     static constexpr uint64_t MinGapUs=10000, MaxGapUs=500000;
     static constexpr double MaxSpeed=200; // Reject discontinuities; do not turn a teleport into speed.
     explicit Reader(const discovery::Sampler& s):sampler_(s) {}
-    Observation read(uint64_t monotonicUs);
+    Observation read(uint64_t monotonicUs);                                 // resolves the local porter itself
+    Observation read(uint64_t monotonicUs,const localplayer::Local&);       // the porter resolved this tick
     void reset();
 };
 

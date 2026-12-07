@@ -11,6 +11,7 @@
 //                            slot 0..22). The room's guards of the exit, no landing: the save's own place.
 //   roomexit_state STAMP     read only: the flow, the room listener, the room's facility, the porter's room/field
 //                            state and the world's load state, in the room or in the world.
+#include "gamelayout.h"
 #include "discovery.h"
 #include "ui.h"
 #include <array>
@@ -19,7 +20,7 @@
 #include <string>
 #include <cstddef>
 namespace mod::roomexit {
-constexpr uint64_t FlowSlot=0x7c0d6c0, MissionSlot=0x7c0aff8, PlayerSlot=0x7be7980;
+constexpr uint64_t FlowSlot=0x7c0d6c0, MissionSlot=game::DSMissionSystem::Slot, PlayerSlot=game::DSPlayerSystem::Slot;
 constexpr uint64_t RoomVtable=0x3ed5140, RoomHandler=0x340d6b0;
 constexpr uint64_t Prepare=0x341baf0, Dispatch=0x33bac50, ClearStay=0x33bbe50;
 // The native dispatcher copies 0x1c bytes, including the final reserved u16.
@@ -68,7 +69,8 @@ Api native(uint64_t base); // callbacks only; request verifies their pinned sign
 // P+0xfeb4, P = *(image+0x7be7980) (callers: the terminal's entry 0x289d165 and the script exit 0x33e60d2). The game
 // finds the facility by that id in the construction manager M = *(image+0x7bf4960) (0x2c57350: count M+0x56a258,
 // pointers M+0x56a260, id +0x30); its world transform is at +0x40 (3 f64), its area at +0x38 (u16), its type at +0x34.
-constexpr uint64_t FacilityManagerSlot=0x7bf4960,FacilityCount=0x56a258,FacilityArray=0x56a260;
+constexpr uint64_t FacilityManagerSlot=game::DSConstructionPointManager::Slot,
+    FacilityCount=game::DSConstructionPointManager::ObjectCount,FacilityArray=game::DSConstructionPointManager::Objects;
 constexpr uint64_t FacilityId=0x30,FacilityType=0x34,FacilityArea=0x38,FacilityPosition=0x40,RoomFacilityId=0xfeb0,RoomFacilityHandle=0xfeb4;
 constexpr int32_t MaxFacilities=65536;
 struct Facility { bool recorded=false,found=false;uint32_t id=0xffffffff,handle=0x1fffff;uint64_t object=0;uint8_t type=0;uint16_t area=0;Vec3 at{}; };

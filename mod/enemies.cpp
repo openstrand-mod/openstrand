@@ -1,4 +1,5 @@
 #include "enemies.h"
+#include "gamelayout.h"
 #include <cstring>
 #include <map>
 #include <stdexcept>
@@ -27,7 +28,7 @@ bool isClone(const std::array<uint8_t,16>& uuid){
 }
 bool rides(const discovery::Sampler& s,uint64_t entityRef){
     uint64_t parent=0;
-    if(entityRef<0x10000||(entityRef&7)||!s.read(entityRef-0x20+0x70,&parent,8))return false;
+    if(entityRef<0x10000||(entityRef&7)||!s.read(entityRef-game::WeakPtrRTTITarget::Bias+game::Entity::Parent,&parent,8))return false;
 #ifndef MUTANT_ENEMIES_RIDES
     return parent!=0;
 #else
@@ -36,14 +37,14 @@ bool rides(const discovery::Sampler& s,uint64_t entityRef){
 }
 std::vector<Mule> readMules(const discovery::Sampler& s,uint64_t base){
     std::vector<Mule> out;uint64_t manager=0,units=0;int32_t count=0;
-    if(!s.read(base+0x7bbb8c0,&manager,8)||!manager||!s.read(manager+0x440,&count,4)||!s.read(manager+0x448,&units,8)||!units||count<=0||count>256)return out;
+    if(!s.read(base+game::GameActorManager::Slot,&manager,8)||!manager||!s.read(manager+game::GameActorManager::UnitCount,&count,4)||!s.read(manager+game::GameActorManager::Units,&units,8)||!units||count<=0||count>256)return out;
     // The locators' UUIDs are remembered for a while (they do not change in a world; forgotten every 120 looks).
     static std::map<uint64_t,std::array<uint8_t,16>> uuids;static uint64_t uuidsFor=0;static unsigned looks=0;
     if(uuidsFor!=manager||++looks>=120){uuids.clear();uuidsFor=manager;looks=0;}
     for(int32_t i=0;i<count;++i){
         uint64_t unit=0,vtable=0,array=0;uint32_t first=0,n=0;
-        if(!s.read(units+8*uint64_t(i),&unit,8)||!unit||!s.read(unit,&vtable,8)||vtable!=base+0x3db71b8)continue;   // the MULE unit
-        if(!s.read(unit+0x30,&first,4)||!s.read(unit+0x40,&n,4)||!s.read(unit+0x48,&array,8)||!array||n>1024)continue;
+        if(!s.read(units+8*uint64_t(i),&unit,8)||!unit||!s.read(unit,&vtable,8)||vtable!=base+game::DSMuleGameActorUnit::Vtable)continue;   // the MULE unit
+        if(!s.read(unit+game::GameActorUnit::FirstId,&first,4)||!s.read(unit+game::GameActorUnit::ActorCount,&n,4)||!s.read(unit+game::GameActorUnit::Actors,&array,8)||!array||n>1024)continue;
         std::vector<uint64_t> actors(n);if(n&&!s.read(array,actors.data(),size_t(n)*8))continue;
         // One copy per actor (head and life state together) and the locator's UUID remembered: 150 MULEs were 450
         // double-checked reads every look. A state caught mid-change is harmless: a defeat counts at the second look.
@@ -52,9 +53,9 @@ std::vector<Mule> readMules(const discovery::Sampler& s,uint64_t base){
             uint64_t locator=0;
             if(!actors[j]||!s.readOnce(actors[j],block.data(),block.size())||!block[0x20])continue;
             Mule m;m.address=actors[j];m.id=(uint32_t(i)<<13)|(first+j);std::memcpy(&m.state,block.data()+0xea0,4);std::memcpy(&m.flags,block.data()+0xea4,4);
-            std::memcpy(&m.lod,block.data()+0x24,4);std::memcpy(m.position.data(),block.data()+0x28,24);std::memcpy(m.rotation.data(),block.data()+0x40,36);std::memcpy(&locator,block.data()+0x18,8);
+            std::memcpy(&m.lod,block.data()+game::GameActor::Lod,4);std::memcpy(m.position.data(),block.data()+game::GameActor::Place,24);std::memcpy(m.rotation.data(),block.data()+0x40,36);std::memcpy(&locator,block.data()+game::GameActor::Locator,8);
             if(!locator)continue;                                         // reinforcements have no locator: not shared
-            { uint64_t ref=0;std::memcpy(&ref,block.data()+0x68,8);m.rides=m.lod==2&&rides(s,ref); }
+            { uint64_t ref=0;std::memcpy(&ref,block.data()+game::GameActor::EntityWeak,8);m.rides=m.lod==2&&rides(s,ref); }
             auto known=uuids.find(locator);
             if(known==uuids.end()){std::array<uint8_t,16> u{};if(!s.read(locator+8,u.data(),16))continue;known=uuids.emplace(locator,u).first;}
             m.uuid=known->second;m.clone=isClone(m.uuid);out.push_back(m);
@@ -64,16 +65,16 @@ std::vector<Mule> readMules(const discovery::Sampler& s,uint64_t base){
 }
 std::vector<Camp> readCamps(const discovery::Sampler& s,uint64_t base){
     std::vector<Camp> out;uint64_t manager=0,units=0;int32_t count=0;
-    if(!s.read(base+0x7bbb8c0,&manager,8)||!manager||!s.read(manager+0x440,&count,4)||!s.read(manager+0x448,&units,8)||!units||count<=0||count>256)return out;
+    if(!s.read(base+game::GameActorManager::Slot,&manager,8)||!manager||!s.read(manager+game::GameActorManager::UnitCount,&count,4)||!s.read(manager+game::GameActorManager::Units,&units,8)||!units||count<=0||count>256)return out;
     for(int32_t i=0;i<count;++i){
         uint64_t unit=0,vtable=0,array=0;uint32_t n=0;
         if(!s.read(units+8*uint64_t(i),&unit,8)||!unit||!s.read(unit,&vtable,8)||vtable!=base+0x3dbe8d0)continue;   // the camp unit
-        if(!s.read(unit+0x40,&n,4)||!s.read(unit+0x48,&array,8)||!array||n>256)continue;
+        if(!s.read(unit+game::GameActorUnit::ActorCount,&n,4)||!s.read(unit+game::GameActorUnit::Actors,&array,8)||!array||n>256)continue;
         std::vector<uint64_t> actors(n);if(n&&!s.read(array,actors.data(),size_t(n)*8))continue;
         for(uint32_t j=0;j<n;++j){
             uint8_t head[0x28];uint64_t locator=0;Camp c;
-            if(!actors[j]||!s.read(actors[j],head,sizeof head)||!head[0x20]||!s.read(actors[j]+0x214,&c.phase,4))continue;
-            std::memcpy(&locator,head+0x18,8);if(!locator||!s.read(locator+8,c.uuid.data(),16))continue;
+            if(!actors[j]||!s.read(actors[j],head,sizeof head)||!head[game::GameActor::Live]||!s.read(actors[j]+0x214,&c.phase,4))continue;
+            std::memcpy(&locator,head+game::GameActor::Locator,8);if(!locator||!s.read(locator+8,c.uuid.data(),16))continue;
             c.address=actors[j];out.push_back(c);
         }
     }
@@ -195,7 +196,7 @@ std::function<void(uint64_t,uint8_t)> nativeDefeat(discovery::Sampler& s){
         if(!actor||kind>Dead)return;
         uint32_t lod=0;uint64_t component=0;
 #ifndef MUTANT_ENEMY_NOBODY
-        if(direct&&sp->read(actor+0x24,&lod,4)&&lod==2&&sp->read(actor+0xe90,&component,8)&&component){
+        if(direct&&sp->read(actor+game::GameActor::Lod,&lod,4)&&lod==2&&sp->read(actor+0xe90,&component,8)&&component){
             queue(reinterpret_cast<void*>(component),int(kind)+1,1);flush(reinterpret_cast<void*>(component));return;}
 #endif
         f(reinterpret_cast<void*>(actor),int(kind));};

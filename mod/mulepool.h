@@ -13,11 +13,12 @@
 // install(n): before the manager and the registry exist (both global slots still null: the proxy starts the mod at
 // the renderer's first shader call, which is checked here rather than assumed), both immediates read 0x100 exactly,
 // then both become n (clamped to Max). Otherwise nothing is written and the reason is returned.
+#include "gamelayout.h"
 #include "discovery.h"
 #include <cstdint>
 #include <string>
 namespace mod::mulepool {
-constexpr uint64_t CtorImm=0x2aedc9e,InitImm=0x2afc9c6,ManagerSlot=0x7bf09d8,RegistrySlot=0x7bfd940;
+constexpr uint64_t CtorImm=0x2aedc9e,InitImm=0x2afc9c6,RegistrySlot=0x7bfd940;
 constexpr uint32_t Default=256,RegistryCapacity=3000,RegistryUsedMeasured=2698,Margin=64;
 constexpr uint32_t Max=Default+RegistryCapacity-RegistryUsedMeasured-Margin;   // 494
 uint32_t clamp(uint32_t want);

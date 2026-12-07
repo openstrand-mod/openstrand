@@ -1,4 +1,5 @@
 #include "mulehit.h"
+#include "gamelayout.h"
 #include "wrapguard.h"
 #include <algorithm>
 #include <cmath>
@@ -327,7 +328,7 @@ bool uninstall(std::string& why){
     gate().watch.set({});
     if(all)installed_=false;
     return all;}
-uint32_t porterId(uint64_t base){uint32_t id=0xffffffffu;if(!safe(base+PorterIdGlobal,&id,4))return 0xffffffffu;return id;}
+uint32_t porterId(uint64_t base){uint32_t id=0xffffffffu;if(!safe(base+game::PorterActor::IdSlot,&id,4))return 0xffffffffu;return id;}
 bool install(const discovery::Sampler& s,std::string& why){
     if(installed_)return true;
     why=check(s);if(!why.empty())return false;
@@ -351,7 +352,7 @@ bool replay(uint64_t base,uint64_t actor,uint64_t entity,uint64_t body,const Mul
     alignas(16) uint8_t r[RecordBytes];MuleHit h=hit;h.source=NoSource;build(h,r);
     const auto append=reinterpret_cast<AppendFn>(base+FnAppend);const auto link=reinterpret_cast<WeakFn>(base+FnLink),unlink=reinterpret_cast<WeakFn>(base+FnUnlink);
     uint64_t live=0;const bool weak=body&&safe(body,&live,8)&&live;   // a body whose first word reads: a live entity
-    if(weak){const uint64_t at=body+0x20;std::memcpy(r+OffWeak,&at,8);link(r+OffWeak);}
+    if(weak){const uint64_t at=body+game::WeakPtrRTTITarget::Bias;std::memcpy(r+OffWeak,&at,8);link(r+OffWeak);}
     append(reinterpret_cast<void*>(d+DamageQueue),r);
     if(weak)unlink(r+OffWeak);
     gate().stats.replayed.fetch_add(1,std::memory_order_relaxed);

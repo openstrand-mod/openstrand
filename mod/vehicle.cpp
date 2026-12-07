@@ -1,4 +1,5 @@
 #include "vehicle.h"
+#include "localplayer.h"
 #include <cmath>
 #include <cstring>
 #include <iomanip>
@@ -10,10 +11,11 @@ namespace mod::vehicle {
 namespace {
 // These are checked loaded table/getter pairs, never callable function pointers.
 struct Type {uint64_t table, getter, metadata;};
-constexpr Type Porter{0x3d7d0d8,0x2711b40,0x4bc6e00};
-constexpr Type Bike{0x3e25db8,0x2f6bb60,0x4ca65a0};
-constexpr Type Truck{0x3e26790,0x2f6bcb0,0x4ca6d60};
-constexpr Type Car{0x3e274d8,0x2f6bc10,0x4ca7660};
+namespace g=game;
+constexpr Type Porter{g::DSPlayerEntity::Vtable,g::DSPlayerEntity::GetRTTI,g::DSPlayerEntity::Descriptor};
+constexpr Type Bike{g::DSVehicleMotorbike::Vtable,g::DSVehicleMotorbike::GetRTTI,g::DSVehicleMotorbike::Descriptor};
+constexpr Type Truck{g::DSVehicleTruck::Vtable,g::DSVehicleTruck::GetRTTI,g::DSVehicleTruck::Descriptor};
+constexpr Type Car{g::DSVehicleSpeedCar::Vtable,g::DSVehicleSpeedCar::GetRTTI,g::DSVehicleSpeedCar::Descriptor};
 void require(bool ok,const char* reason) {if(!ok)throw std::runtime_error(reason);}
 bool pointer(uint64_t p) {return p>=0x10000&&p<0x0000800000000000ULL&&p%8==0;}
 uint64_t add(uint64_t p,uint64_t offset) {
@@ -66,23 +68,22 @@ bool rotationValid(const std::array<float,9>& r) {
 void Reader::reset() {
     previousPorter_=previousVehicle_=previousTime_=0;previousPosition_={};
 }
-unsigned Observation::expectedKindValue() const {return kind==Kind::Motorbike?3u:kind==Kind::Truck?2u:kind==Kind::Car?1u:0u;}
-Observation Reader::read(uint64_t us) {
+ds::VehicleKind wireKind(Kind k) {return k==Kind::Motorbike?ds::Motorbike:k==Kind::Truck?ds::Truck:k==Kind::Car?ds::Car:ds::OnFoot;}
+unsigned Observation::expectedKindValue() const {return unsigned(game::vehicleType(wireKind(kind)));}
+Observation Reader::read(uint64_t us) {   // nothing is read through an unvalidated sampler
+    return read(us,sampler_.signatures.size()==6?localplayer::resolve(sampler_):localplayer::Local{});}
+Observation Reader::read(uint64_t us,const localplayer::Local& local) {
     Observation o;o.sampledAtUs=us;
     try {
         const auto& s=sampler_;
         require(s.signatures.size()==6,"sampler not validated");
-        auto target=s.signatures[0].targets.find("player_manager_global");
-        require(target!=s.signatures[0].targets.end(),"sampler not validated");
         Copies c{s,{}};
-        auto manager=c.value<uint64_t>(target->second);
-        require(pointer(manager),"manager unavailable");
-        auto selected=s.selectPlayer(manager);
-        require(!*selected.reason,selected.reason);
-        auto player=selected.player;
+        require(local.found(),local.reason);
+        require(pointer(local.manager),"manager unavailable");
+        auto player=local.record;
         require(pointer(player),"player unavailable");
-        require(c.value<uint16_t>(add(player,0x78))==1,"not local human");
-        o.porter=c.value<uint64_t>(add(player,0x70));
+        require(c.value<uint16_t>(add(player,g::Player::Local))==1,"not local human");
+        o.porter=c.value<uint64_t>(add(player,g::Player::Entity));
         require(c.type(o.porter,Porter),"porter type unverified");
         // Live 2026-11-08 (Episode 3, a truck): a seated porter is a child entity of the vehicle (porter+0x70 = parent,
         // vehicle+0x78 = first child, +0x80 = next sibling); on foot the parent is null. The static ride-component path
@@ -93,14 +94,13 @@ Observation Reader::read(uint64_t us) {
             require(pointer(parent),"parent pointer invalid");
             require(parent!=o.porter,"parent aliases porter");
             auto table=c.value<uint64_t>(parent);
-            unsigned expected=0;
-            if(table==s.base+Bike.table) {require(c.type(parent,Bike),"vehicle type unverified");o.kind=Kind::Motorbike;expected=3;}
-            else if(table==s.base+Truck.table) {require(c.type(parent,Truck),"vehicle type unverified");o.kind=Kind::Truck;expected=2;}
-            else if(table==s.base+Car.table) {require(c.type(parent,Car),"vehicle type unverified");o.kind=Kind::Car;expected=1;}
+            if(table==s.base+Bike.table) {require(c.type(parent,Bike),"vehicle type unverified");o.kind=Kind::Motorbike;}
+            else if(table==s.base+Truck.table) {require(c.type(parent,Truck),"vehicle type unverified");o.kind=Kind::Truck;}
+            else if(table==s.base+Car.table) {require(c.type(parent,Car),"vehicle type unverified");o.kind=Kind::Car;}
         }
         if(o.kind!=Kind::Unknown) {
             o.vehicle=parent;
-            require(c.value<uint32_t>(add(o.vehicle,0x4c4))==o.expectedKindValue(),"vehicle kind differs");
+            require(c.value<uint32_t>(add(o.vehicle,g::VehicleEntity::Type))==o.expectedKindValue(),"vehicle kind differs");
             // The vehicle must list the porter among its children (bounded walk).
             bool child=false;uint64_t next=c.value<uint64_t>(add(o.vehicle,FirstChildOffset));
             for(unsigned i=0;next&&i<MaxChildren;++i) {
@@ -110,15 +110,14 @@ Observation Reader::read(uint64_t us) {
             }
             require(child,"porter not among the vehicle's children");
             o.riding=true;o.seat=Seat::Driver;o.seatIndex=0; // A player always drives in this game (no passenger seats for players).
-            o.variant=c.value<uint32_t>(add(o.vehicle,0x4c8));o.appearance=c.value<uint16_t>(add(o.vehicle,0x664));
-            c.read(add(o.vehicle,0xc8),o.position.data(),sizeof(o.position));
-            c.read(add(o.vehicle,0xe0),o.rotation.data(),sizeof(o.rotation));
+            o.variant=c.value<uint32_t>(add(o.vehicle,g::VehicleEntity::Variant));o.appearance=c.value<uint16_t>(add(o.vehicle,g::VehicleEntity::Appearance));
+            c.read(add(o.vehicle,g::Entity::Position),o.position.data(),sizeof(o.position));
+            c.read(add(o.vehicle,g::Entity::Rotation),o.rotation.data(),sizeof(o.rotation));
             for(double x:o.position)require(std::isfinite(x),"vehicle position non-finite");
             require(rotationValid(o.rotation),"vehicle rotation invalid");
         } else {o.kind=Kind::None;o.seat=Seat::None;}
         require(c.unchanged(),"observation changed");
-        auto selectedAgain=s.selectPlayer(manager);
-        require(!*selectedAgain.reason&&selectedAgain.player==player&&selectedAgain.slot==selected.slot,"player selection changed");
+        require(localplayer::same(s,local)&&local.entity==o.porter,"player selection changed");
         o.available=o.coherent=true;o.reason=parent&&!o.riding?"parent is not a vehicle":"";
         if(!o.riding) {reset();return o;}
         if(previousPorter_==o.porter&&previousVehicle_==o.vehicle

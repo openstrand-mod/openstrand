@@ -149,15 +149,15 @@ TitanEntity titanEntity(const discovery::Sampler& s,uint64_t entity){
     using namespace leave;TitanEntity t;t.entity=entity;
     auto no=[&](const std::string& why){t.refused=why;return t;};
     if(!entity)return no("no entity for the fight");
-    const auto flags=at<uint64_t>(s,entity+EntityFlags);
+    const auto flags=at<uint64_t>(s,entity+game::Entity::Flags);
     if(!flags)return no("the entity "+hex(entity)+" is unreadable");
 #ifndef MUTANT_BOSSTRAP_LEAVE_WORLD
     if(!(*flags&InWorld)||(*flags&Leaving)){t.gone=true;return no("the entity "+hex(entity)+" is not in the world (flags "+hex(*flags)+")");}
 #endif
-    const auto n=at<int32_t>(s,entity+EntityComponents);const auto list=at<uint64_t>(s,entity+EntityComponentArray);
+    const auto n=at<int32_t>(s,entity+game::Entity::ComponentCount);const auto list=at<uint64_t>(s,entity+game::Entity::Components);
     if(!n||*n<=0||uint32_t(*n)>MaxComponents||!list||!*list)return no("the entity "+hex(entity)+"'s components are unreadable");
     for(int32_t i=0;i<*n;++i){const auto c=at<uint64_t>(s,*list+8*uint64_t(i));if(!c||!*c)continue;
-        if(at<uint64_t>(s,*c).value_or(0)!=s.base+TitanComponentClass||at<uint64_t>(s,*c+ComponentEntity).value_or(0)!=entity)continue;
+        if(at<uint64_t>(s,*c).value_or(0)!=s.base+game::DSCatcherTitanComponent::Vtable||at<uint64_t>(s,*c+game::EntityComponent::Owner).value_or(0)!=entity)continue;
         if(t.component)return no("the entity "+hex(entity)+" has two titan components");
         t.component=*c;}
     if(!t.component)return no("the entity "+hex(entity)+" has no titan component naming it");
@@ -165,13 +165,13 @@ TitanEntity titanEntity(const discovery::Sampler& s,uint64_t entity){
     for(size_t k=0;k<Children.size();++k){
         const uint64_t weak=at<uint64_t>(s,t.component+Children[k]).value_or(0);
 #ifndef MUTANT_BOSSTRAP_LEAVE_CHILDREN
-        if(weak<=WeakTarget)return no(std::string("its child ")+names[k]+" is gone already (component+"+hex(Children[k])+" "+hex(weak)+"): its removal would read it");
-        const uint64_t child=weak-WeakTarget;
-        if(at<uint64_t>(s,child+EntityParent).value_or(0)!=entity)return no(std::string("its child ")+names[k]+" "+hex(child)+" is not attached to it");
-        if(!(at<uint64_t>(s,child+EntityFlags).value_or(0)&InWorld))return no(std::string("its child ")+names[k]+" "+hex(child)+" is not in the world");
+        if(weak<=game::WeakPtrRTTITarget::Bias)return no(std::string("its child ")+names[k]+" is gone already (component+"+hex(Children[k])+" "+hex(weak)+"): its removal would read it");
+        const uint64_t child=weak-game::WeakPtrRTTITarget::Bias;
+        if(at<uint64_t>(s,child+game::Entity::Parent).value_or(0)!=entity)return no(std::string("its child ")+names[k]+" "+hex(child)+" is not attached to it");
+        if(!(at<uint64_t>(s,child+game::Entity::Flags).value_or(0)&InWorld))return no(std::string("its child ")+names[k]+" "+hex(child)+" is not in the world");
         t.children[k]=child;
 #else
-        t.children[k]=weak>WeakTarget?weak-WeakTarget:0;
+        t.children[k]=weak>game::WeakPtrRTTITarget::Bias?weak-game::WeakPtrRTTITarget::Bias:0;
 #endif
     }
     return t;
@@ -180,14 +180,14 @@ TitanEntity bodyEntity(const discovery::Sampler& s,uint64_t entity){
     using namespace leave;TitanEntity t;t.entity=entity;
     auto no=[&](const std::string& why){t.refused=why;return t;};
     if(!entity)return no("no entity for the fight");
-    const auto flags=at<uint64_t>(s,entity+EntityFlags);
+    const auto flags=at<uint64_t>(s,entity+game::Entity::Flags);
     if(!flags)return no("the entity "+hex(entity)+" is unreadable");
     if(!(*flags&InWorld)||(*flags&Leaving)){t.gone=true;return no("the entity "+hex(entity)+" is not in the world (flags "+hex(*flags)+")");}
-    const auto n=at<int32_t>(s,entity+EntityComponents);const auto list=at<uint64_t>(s,entity+EntityComponentArray);
+    const auto n=at<int32_t>(s,entity+game::Entity::ComponentCount);const auto list=at<uint64_t>(s,entity+game::Entity::Components);
     if(!n||*n<=0||uint32_t(*n)>MaxComponents||!list||!*list)return no("the entity "+hex(entity)+"'s components are unreadable");
 #ifndef MUTANT_BOSSTRAP_BODY_TITAN
     for(int32_t i=0;i<*n;++i){const auto c=at<uint64_t>(s,*list+8*uint64_t(i));
-        if(c&&*c&&at<uint64_t>(s,*c).value_or(0)==s.base+TitanComponentClass&&at<uint64_t>(s,*c+ComponentEntity).value_or(0)==entity)return no("the entity "+hex(entity)+" is a titan's (its children are checked first)");}
+        if(c&&*c&&at<uint64_t>(s,*c).value_or(0)==s.base+game::DSCatcherTitanComponent::Vtable&&at<uint64_t>(s,*c+game::EntityComponent::Owner).value_or(0)==entity)return no("the entity "+hex(entity)+" is a titan's (its children are checked first)");}
 #endif
     return t;
 }
@@ -207,7 +207,7 @@ std::string removalPins(uint64_t base,const std::array<uint8_t,16>& bytes,uint64
     return {};
 }
 std::string leftWorld(const discovery::Sampler& s,const TitanEntity& t){
-    using namespace leave;const auto flags=at<uint64_t>(s,t.entity+EntityFlags);
+    using namespace leave;const auto flags=at<uint64_t>(s,t.entity+game::Entity::Flags);
     if(!flags)return "unreadable after the call";
     unsigned gone=0;for(size_t k=0;k<Children.size();++k)gone+=at<uint64_t>(s,t.component+Children[k]).value_or(1)==0;
     const std::string kids=", "+std::to_string(gone)+" of 3 children's references cleared";
@@ -217,10 +217,10 @@ std::string leftWorld(const discovery::Sampler& s,const TitanEntity& t){
 }
 uint64_t entityToTake(const std::vector<SeenRecord>& records,uint32_t id){
     uint64_t entity=0;
-    for(const auto& r:records)if((r.id&0x1fffff)==(id&0x1fffff)&&r.type==3&&r.entity)entity=r.entity;
+    for(const auto& r:records)if((r.id&game::GameActor::NoActor)==(id&game::GameActor::NoActor)&&r.type==3&&r.entity)entity=r.entity;
     if(!entity)return 0;
 #ifndef MUTANT_BOSSTRAP_TAKE_SHARED
-    for(const auto& r:records)if((r.id&0x1fffff)!=(id&0x1fffff)&&r.active&&r.entity==entity)return 0;
+    for(const auto& r:records)if((r.id&game::GameActor::NoActor)!=(id&game::GameActor::NoActor)&&r.active&&r.entity==entity)return 0;
 #endif
     return entity;
 }
@@ -245,11 +245,11 @@ std::vector<uint32_t> labTitansToEnd(const std::vector<MadeFight>& made,const st
 #ifndef MUTANT_BOSSTRAP_LAB_DRIVER
         if(m.driver)continue;
 #endif
-        for(const auto& r:records)if((r.id&0x1fffff)==(m.id&0x1fffff)&&r.active
+        for(const auto& r:records)if((r.id&game::GameActor::NoActor)==(m.id&game::GameActor::NoActor)&&r.active
 #ifndef MUTANT_BOSSTRAP_LAB_TITAN
             &&r.type==3
 #endif
-            ){out.push_back(m.id&0x1fffff);break;}}
+            ){out.push_back(m.id&game::GameActor::NoActor);break;}}
     return out;
 }
 // ---- Sandbox ----

@@ -112,8 +112,8 @@ void readFocus(const discovery::Sampler& s,uint64_t base,State& out){
 // The device menu's current sub-page through the UI hub, -1 when unreadable.
 int deviceSubPage(const discovery::Sampler& s,uint64_t base){
     uint64_t hub=0,device=0,vtable=0;uint8_t sub=0;
-    if(!s.read(base+Hub,&hub,8)||!hub||!s.read(hub,&vtable,8)||vtable!=base+HubVtable)return -1;
-    if(!s.read(hub+HubDevice,&device,8)||!device||!s.read(device,&vtable,8)||vtable!=base+DeviceVtable||!s.read(device+DeviceSubPage,&sub,1))return -1;
+    if(!s.read(base+game::UIHub::Slot,&hub,8)||!hub||!s.read(hub,&vtable,8)||vtable!=base+game::UIHub::Vtable)return -1;
+    if(!s.read(hub+game::UIHub::Device,&device,8)||!device||!s.read(device,&vtable,8)||vtable!=base+DeviceVtable||!s.read(device+DeviceSubPage,&sub,1))return -1;
     return sub;
 }
 }
@@ -121,16 +121,16 @@ State read(const discovery::Sampler& s,uint64_t base,bool inWorld,bool focus){
     State out;out.inWorld=inWorld;out.focusRead=focus;
     // The state flags.
     uint64_t state=0,vtable=0;
-    if(s.read(base+GameState,&state,8)&&state&&s.read(state,&vtable,8)
+    if(s.read(base+game::DSGameState::Slot,&state,8)&&state&&s.read(state,&vtable,8)
 #ifndef MUTANT_UI_STATE_VTABLE
-       &&vtable==base+GameStateVtable
+       &&vtable==base+game::DSGameState::Vtable
 #endif
        &&s.read(state+FlagsNow,&out.flags,8)&&s.read(state+FlagsNext,&out.next,8))out.flagsKnown=true;
     else out.flags=out.next=0;
     out.kind=classify(out.flagsKnown,out.flags,inWorld);
     // The menu and its open page.
     uint64_t menu=0;
-    if(!s.read(base+Menu,&menu,8)||!menu||!s.read(menu,&vtable,8))return out;
+    if(!s.read(base+game::Menu::Slot,&menu,8)||!menu||!s.read(menu,&vtable,8))return out;
 #ifndef MUTANT_UI_MENU_VTABLE
     if(vtable!=base+MenuVtable)return out;
 #endif
@@ -186,7 +186,7 @@ std::vector<std::string> dump(const discovery::Sampler& s,uint64_t base,bool inW
     if(!state.menuKnown){
         // Say which link of the chain stopped the read, so a build or a screen that differs can be told apart.
         uint64_t menu=0,vtable=0,pages=0,owner=0,layers=0;int32_t a=-1,b=-1;
-        bool gotMenu=s.read(base+Menu,&menu,8)&&menu,gotVtable=gotMenu&&s.read(menu,&vtable,8);
+        bool gotMenu=s.read(base+game::Menu::Slot,&menu,8)&&menu,gotVtable=gotMenu&&s.read(menu,&vtable,8);
         std::snprintf(line,sizeof line,"UI dump chain: menu %llx vtable image+%llx (want +%llx)",(unsigned long long)menu,(unsigned long long)(gotVtable?vtable-base:0),(unsigned long long)MenuVtable);rows.push_back(line);
         if(gotVtable){
             uint64_t pv=0,lv=0;
@@ -219,7 +219,7 @@ std::vector<std::string> dump(const discovery::Sampler& s,uint64_t base,bool inW
         std::snprintf(line,sizeof line,"UI dump dialog tag %llx ",(unsigned long long)dialog);rows.push_back(line+(state.dialogTag?state.dialogName+" \""+state.dialogText+"\"":std::string("-")));
         if(dialog)hex("dialog",dialog,0x140);}
     {   uint64_t hub=0,device=0;uint8_t sub[6]{};
-        bool got=s.read(base+Hub,&hub,8)&&hub&&s.read(hub+HubDevice,&device,8)&&device&&s.read(device+0x60,sub,6);
+        bool got=s.read(base+game::UIHub::Slot,&hub,8)&&hub&&s.read(hub+game::UIHub::Device,&device,8)&&device&&s.read(device+0x60,sub,6);
         std::snprintf(line,sizeof line,"UI dump device menu %llx +0x60..+0x65%s %02x %02x %02x %02x %02x %02x (type, ?, requested, current, previous, ?)",
                       (unsigned long long)device,got?"":" unreadable",sub[0],sub[1],sub[2],sub[3],sub[4],sub[5]);rows.push_back(line);}
     return rows;

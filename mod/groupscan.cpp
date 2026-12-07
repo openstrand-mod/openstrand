@@ -1,3 +1,4 @@
+#include "bt_layout.h"
 #include "groupscan.h"
 #include "fast_timers.h"
 #include "nametag.h"
@@ -35,21 +36,21 @@ std::vector<uint32_t> readRevealed(const discovery::Sampler& s,uint64_t entity,u
 }
 std::optional<float> readRange(const discovery::Sampler& s,uint64_t base){
     uint64_t system=0;float r=0;
-    if(!q(s,base+PlayerSystem,system)||!system||!s.read(system+ScanRange,&r,4)||!std::isfinite(r)||r<1||r>1000)return std::nullopt;
+    if(!q(s,base+game::DSPlayerSystem::Slot,system)||!system||!s.read(system+ScanRange,&r,4)||!std::isfinite(r)||r<1||r>1000)return std::nullopt;
     return r;
 }
 std::vector<Gazer> readGazers(const discovery::Sampler& s,uint64_t base){
     std::vector<Gazer> out;uint64_t manager=0,units=0;int32_t count=0;
-    if(!q(s,base+0x7bbb8c0,manager)||!manager||!s.read(manager+0x440,&count,4)||!q(s,manager+0x448,units)||!units||count<=0||count>256)return out;
+    if(!q(s,base+game::GameActorManager::Slot,manager)||!manager||!s.read(manager+game::GameActorManager::UnitCount,&count,4)||!q(s,manager+game::GameActorManager::Units,units)||!units||count<=0||count>256)return out;
     for(int32_t i=0;i<count;++i){
         uint64_t unit=0,vtable=0,array=0;uint32_t n=0,first=0;
-        if(!q(s,units+8*uint64_t(i),unit)||!unit||!q(s,unit,vtable)||vtable!=base+0x3da58a8)continue;   // the gazer unit (bts.h)
-        if(!s.read(unit+0x30,&first,4)||!s.read(unit+0x40,&n,4)||!q(s,unit+0x48,array)||!array||n>1024)continue;
+        if(!q(s,units+8*uint64_t(i),unit)||!unit||!q(s,unit,vtable)||vtable!=base+game::DSGazerGameActorUnit::Vtable)continue;   // the gazer unit (bts.h)
+        if(!s.read(unit+game::GameActorUnit::FirstId,&first,4)||!s.read(unit+game::GameActorUnit::ActorCount,&n,4)||!q(s,unit+game::GameActorUnit::Actors,array)||!array||n>1024)continue;
         std::vector<uint64_t> actors(n);if(n&&!s.read(array,actors.data(),size_t(n)*8))continue;
         for(uint32_t j=0;j<n;++j){
             uint8_t block[0x40];uint64_t locator=0;Gazer g;
-            if(!actors[j]||!s.read(actors[j],block,sizeof block)||!block[0x20])continue;   // +0x20: live
-            std::memcpy(&locator,block+0x18,8);std::memcpy(g.at.data(),block+0x28,24);
+            if(!actors[j]||!s.read(actors[j],block,sizeof block)||!block[game::GameActor::Live])continue;   // +0x20: live
+            std::memcpy(&locator,block+game::GameActor::Locator,8);std::memcpy(g.at.data(),block+game::GameActor::Place,24);
             if(!locator||!finite(g.at)||!s.read(locator+8,g.uuid.data(),16))continue;
             if(g.uuid==std::array<uint8_t,16>{})continue;   // no identity the other games could find it by
             g.id=(uint32_t(i)<<13)|((first+j)&0x1fff);out.push_back(g);

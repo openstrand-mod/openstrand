@@ -21,18 +21,21 @@ play presence goes through the relay ([Other players](others.md)). The pose read
 
 Real poses over the existing presence transport. **Read-only: no game writes, no actor, no puppet, no hook, nothing beyond
 127.0.0.1.** `applyRemote` only logs the interpolated remote pose. This is research evidence code: the object lifetime across
-reload/death, vehicles, the slow selection path and the visual cutscene gate are still UNKNOWN (see `game_offsets.md`).
+reload/death, vehicles and the visual cutscene gate are still UNKNOWN (see `game_offsets.md`).
 
 Pieces (all game-free tested with fake memory in `pose_test.cpp`, mutants in `test_pose_mutants.py`):
 
-- `PoseReader` (`pose.h/.cpp`) is built on the discovery `Sampler`: the same hash-gated signature scan, guarded double-read
-  copies and chain recheck, and the same `Sampler::selectPlayer` H1 fast path as the discovery log. It returns
-  `{available, reason, position[3] f64, rotation[9] f32, coherent}` for: manager global -> selection record (index, mode 1,
-  kind 2, null pointer) -> `player = *(manager + 0x48 + 8*index)` -> local-human bytes `player+0x78/0x79 == 01 00` ->
+- `PoseReader` (`pose.h/.cpp`) is built on the discovery `Sampler` (hash-gated signature scan, guarded double-read copies)
+  and on the one local-player resolver every feature uses (`localplayer.h`, memoised per tick by `Runtime::localNow`). It
+  returns `{available, reason, position[3] f64, rotation[9] f32, coherent}` for: the manager global -> its player list
+  (count `+0x38`, 1..64; items `+0x40`) -> the player whose number (`+0x88`) is 0, as the game's own lookup `0x23c60b0`
+  finds its local porter (an unreadable entry is skipped) -> local-human bytes `player+0x78/0x79 == 01 00` ->
   `entity = *(player + 0x70)` -> position (3 x float64 at `entity+0xc8`) and rotation (3 x 3 float32 row-major at
-  `entity+0xe0`). `available` is false, with a reason, for: `manager null` (main menu), `manager unreadable`,
-  `slow selection path`, `bad index`, `selection unreadable`, `player null`, `player slot unreadable`, `player unreadable`,
-  `not local human`, `entity null`, `pose unreadable`, `non-finite pose`, `incoherent chain` (a pointer changed during the read).
+  `entity+0xe0`), then the chain read again. The exported GetLocalPlayer's selection record (`image+0x4b1acb8`) is constant
+  data in the pinned build (no write site), so its slow path never runs; it is not read. `available` is false, with a
+  reason, for: `manager null` (main menu), `manager unreadable`, `player list unreadable`, `no player 0`,
+  `player unreadable`, `not local human`, `entity null`, `pose unreadable`, `non-finite pose`, `incoherent chain` (a
+  pointer changed during the read).
   These are guarded copies off the game thread, not typed game calls, and not an atomic snapshot.
 - `GameProvider::readLocal` converts to `ds::State`: `position = (game x, game z, game y)` (the adapter has Y up, the game z up);
   yaw from the forward row (`rotation[3..5]` = m10, m11, m12, called "row 2" in `game_offsets.md`), `phase = 0`, `flags = 0`.

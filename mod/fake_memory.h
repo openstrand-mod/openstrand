@@ -2,6 +2,7 @@
 #pragma once
 #include "discovery.h"
 #include "game_thread.h"
+#include "gamelayout.h"
 #include <cstring>
 #include <mutex>
 #include <sstream>
@@ -20,10 +21,14 @@ struct Fake {
     template<class T> void put(size_t o,T v) {memcpy(data.data()+o,&v,sizeof v);}
     bool read(uint64_t a,void* p,size_t n) {
         ++calls;
-        if(boardSystem&&a==base+0x7c0aff8&&n==8){memcpy(p,&boardSystem,8);return true;}
+        if(boardSystem&&a==base+mod::game::DSMissionSystem::Slot&&n==8){memcpy(p,&boardSystem,8);return true;}
+        if(a==base+mod::game::PlayerManager::Slot&&n==8)a=base+ManagerSlot;   // the image's slot, kept at 0x3000 here
         if(deny||a<base||a-base>=data.size()||n>data.size()-(a-base)||(blocked&&a<=blocked&&blocked<a+n))return false;
         memcpy(p,data.data()+a-base,n);if(torn&&calls%2)static_cast<unsigned char*>(p)[0]^=1;return true;
     }
+    // The player manager (slot 0x3000 -> 0x4000) lists one player, number 0 (+0x88 zero): the record at 0x5000,
+    // its entity 0x6000. PlayerList holds the list's one entry (localplayer.h walks manager+0x38/+0x40).
+    static constexpr size_t ManagerSlot=0x3000,Manager=0x4000,PlayerList=0x4f00,Player=0x5000;
     Fake(){
         put<uint16_t>(0,0x5a4d);put<uint32_t>(0x3c,0x80);put<uint32_t>(0x80,0x4550);put<uint16_t>(0x84,0x8664);put<uint16_t>(0x86,2);put<uint16_t>(0x94,0xf0);put<uint16_t>(0x98,0x20b);put<uint32_t>(0x98+56,data.size());
         size_t h=0x188;put<uint32_t>(h+8,0x1000);put<uint32_t>(h+12,0x1000);put<uint32_t>(h+16,0x1000);put<uint32_t>(h+36,0x20000000);
@@ -34,9 +39,11 @@ struct Fake {
         }
         put<uint64_t>(0x3000,base+0x4000);put<uint64_t>(0x3300,base+0x4200);put<uint64_t>(0x3400,base+0x4600);put<uint64_t>(0x3500,base+0x4800);
         put<uint64_t>(0x3800,base+0x5000);put<uint64_t>(0x5070,base+0x6000);data[0x5078]=1;
+        put<int32_t>(Manager+0x38,1);put<uint64_t>(Manager+0x40,base+PlayerList);put<uint64_t>(PlayerList,base+Player);
         for(unsigned i=0;i<6;++i)put<float>(0x60c8+i*4,float(i+1));
     }
-    // Selection record of signature 1 (fake offset 0x3100, record starts 4 bytes earlier) and the player slot it picks.
+    // Selection record of signature 1 (fake offset 0x3100, record starts 4 bytes earlier) and the player slot it picks
+    // (the exported GetLocalPlayer's cache; localplayer.h does not read it, the discovery sample logs it).
     void select(int32_t index,int32_t mode=1,int32_t kind=2,uint64_t other=0) {
         put<int32_t>(0x30fc,index);put<int32_t>(0x3100,mode);put<int32_t>(0x3104,kind);put<uint64_t>(0x310c,other);
         if(index>=0&&index<64)put<uint64_t>(0x4000+0x48+8*size_t(index),base+0x5000);

@@ -12,6 +12,7 @@
 //   when the byte at D +0x4d24 is set; the forced destination at request +0x78, its bit 0x40 in request +0x238.
 // The write (`force`) is the plan's own `!ds_force_destination`, done from outside: three doubles and one bit, only
 // when every link is the object it should be and the memory from D to the end of the request is plain writable.
+#include "gamelayout.h"
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -19,9 +20,9 @@
 #include <optional>
 #include <string>
 namespace mod::mulegoal {
-constexpr uint64_t ActorEntity=0x68,EntityBias=0x20,EntityParent=0x70,ComponentCount=0x90,ComponentArray=0x98;
-constexpr uint64_t DsComponentVtable=0x3dca218,BaseComponentVtable=0x3dc9c10,ComponentAi=0x50,ComponentAiAgain=0x80;
-constexpr uint64_t AiVtable=0x3e11880,AiState=0x48,AiGoals=0x3720,AiRequests=0x3690;
+constexpr uint64_t ActorEntity=game::GameActor::EntityWeak,EntityBias=game::WeakPtrRTTITarget::Bias,EntityParent=game::Entity::Parent,ComponentCount=game::Entity::ComponentCount,ComponentArray=game::Entity::Components;
+constexpr uint64_t DsComponentVtable=game::DSAIIndividualComponent::Vtable,BaseComponentVtable=game::AIIndividualComponent::Vtable,ComponentAi=game::AIIndividualComponent::Ai,ComponentAiAgain=game::AIIndividualComponent::AiAgain;
+constexpr uint64_t AiVtable=game::DSAIIndividual::Vtable,AiState=game::DSAIIndividual::State,AiGoals=0x3720,AiRequests=0x3690;
 constexpr uint64_t WalkGoalKey=0x4c91610,GoalDestination=0x9e0,GoalDestinationCopy=0x850;
 constexpr uint64_t RequestIndex=0x4d20,RequestFixed=0x4d24,RequestFirst=0x520,RequestSize=0x240,RequestForced=0x78,RequestFlags=0x238;
 constexpr uint8_t ForcedBit=0x40;

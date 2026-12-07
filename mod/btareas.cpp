@@ -117,12 +117,12 @@ void dumpStreamHolders(const discovery::Sampler& s,std::ostream& out,const std::
     out<<"BTINV streaming map: "<<size<<" buckets, "<<entries<<" entries, "<<collections<<" collections, "<<found<<" holder(s) found\n";
 }
 bool matchUnitClass(const discovery::Sampler& s,uint64_t unit,uint64_t vt,Kind& kind){
-    if(vt==s.base+GazerUnitVtable){kind=Kind::Gazer;return true;}
-    if(vt==s.base+JellyfishUnitVtable){kind=Kind::Jellyfish;return true;}
+    if(vt==s.base+game::DSGazerGameActorUnit::Vtable){kind=Kind::Gazer;return true;}
+    if(vt==s.base+game::DSCatcherJellyfishGameActorUnit::Vtable){kind=Kind::Jellyfish;return true;}
     // Support derived unit classes if the base vtable's reflected type descriptor is readable.
-    const uint64_t gazerBase=tableType(s,s.base+GazerUnitVtable);
+    const uint64_t gazerBase=tableType(s,s.base+game::DSGazerGameActorUnit::Vtable);
     if(gazerBase&&isDerivedFrom(s,unit,gazerBase)){kind=Kind::Gazer;return true;}
-    const uint64_t jellyBase=tableType(s,s.base+JellyfishUnitVtable);
+    const uint64_t jellyBase=tableType(s,s.base+game::DSCatcherJellyfishGameActorUnit::Vtable);
     if(jellyBase&&isDerivedFrom(s,unit,jellyBase)){kind=Kind::Jellyfish;return true;}
     return false;
 }
@@ -225,8 +225,8 @@ bool isDerivedFrom(const discovery::Sampler& s,uint64_t object,uint64_t baseType
     return false;
 #else
     uint16_t id=0,baseId=0,baseRange=0;
-    if(!rd(s,s.base+objType+TypeIdOffset,id)||!rd(s,s.base+baseTypeRva+TypeIdOffset,baseId)
-       ||!rd(s,s.base+baseTypeRva+TypeRangeOffset,baseRange))return false;
+    if(!rd(s,s.base+objType+game::RTTI::TypeId,id)||!rd(s,s.base+baseTypeRva+game::RTTI::TypeId,baseId)
+       ||!rd(s,s.base+baseTypeRva+game::RTTI::TypeRange,baseRange))return false;
     return id>=baseId&&uint32_t(id)<=uint32_t(baseId)+uint32_t(baseRange);
 #endif
 }
@@ -250,7 +250,7 @@ bool actorPins(const discovery::Sampler& s){
 #else
     static const codepins::Table expected={
         {"actor insertion",GenericInsertFn,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}},
-        {"actor lookup",ActorByIdFn,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83}},
+        {"actor lookup",game::GameActorManager::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83}},
         {"actor release",ActorReleaseFn,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48}}};
     return codepins::check(s,expected).empty();
 #endif
@@ -267,23 +267,23 @@ bool inClearedSphere(const std::vector<std::array<float,4>>& spheres,const Vec3&
 Snapshot readSnapshot(const discovery::Sampler& s){
     Snapshot snap;
     rd(s,s.base+WeatherStateSlot,snap.weatherState);
-    if(rd(s,s.base+GazerManagerSlot,snap.gazerManager)&&snap.gazerManager){
+    if(rd(s,s.base+game::GazerManager::Slot,snap.gazerManager)&&snap.gazerManager){
         uint64_t vt=0;
         if(rd(s,snap.gazerManager,vt)&&vt>=s.base&&vt-s.base<MaxImageSpan)snap.gazerManagerVtable=vt-s.base;
         snap.gazerManagerType=reflectedType(s,snap.gazerManager);
-        rd(s,snap.gazerManager+GazerTimefall,snap.timefall);
+        rd(s,snap.gazerManager+game::GazerManager::Timefall,snap.timefall);
         rd(s,snap.gazerManager+GazerSampledPos,snap.sampledPos);
-        rd(s,snap.gazerManager+GazerLiveIds,snap.liveGazerIds);
+        rd(s,snap.gazerManager+game::GazerManager::IdCount,snap.liveGazerIds);
         std::vector<uint64_t> activeList;
         int32_t actN=0;uint64_t actArr=0;
-        if(rd(s,snap.gazerManager+GazerActiveAreas,actN)&&actN>0&&uint32_t(actN)<=MaxAreas
+        if(rd(s,snap.gazerManager+game::GazerManager::Active,actN)&&actN>0&&uint32_t(actN)<=MaxAreas
            &&rd(s,snap.gazerManager+GazerActiveAreaArray,actArr)&&actArr){
             activeList.resize(size_t(actN));
             if(!s.read(actArr,activeList.data(),8*size_t(actN)))activeList.clear();
         }
         int32_t regN=0;uint64_t regArr=0;
-        if(rd(s,snap.gazerManager+GazerAreas,regN)&&regN>=0&&uint32_t(regN)<=MaxAreas
-           &&rd(s,snap.gazerManager+GazerAreaArray,regArr)&&(regN==0||regArr)){
+        if(rd(s,snap.gazerManager+game::GazerManager::AreaCount,regN)&&regN>=0&&uint32_t(regN)<=MaxAreas
+           &&rd(s,snap.gazerManager+game::GazerManager::Areas,regArr)&&(regN==0||regArr)){
             snap.readable=true;
             for(int32_t i=0;i<regN;++i){
                 uint64_t a=0,avt=0;
@@ -307,29 +307,29 @@ Snapshot readSnapshot(const discovery::Sampler& s){
             }
         }
     }
-    if(rd(s,s.base+HunterManagerSlot,snap.hunterManager)&&snap.hunterManager){
+    if(rd(s,s.base+game::HunterManager::Slot,snap.hunterManager)&&snap.hunterManager){
         uint64_t vt=0;
         if(rd(s,snap.hunterManager,vt)&&vt>=s.base&&vt-s.base<MaxImageSpan)snap.hunterManagerVtable=vt-s.base;
         snap.hunterManagerType=reflectedType(s,snap.hunterManager);
-        rd(s,snap.hunterManager+HunterCrowd,snap.hunterCrowd);
+        rd(s,snap.hunterManager+game::HunterManager::CrowdWeak,snap.hunterCrowd);
     }
-    if(rd(s,s.base+JellyfishManagerSlot,snap.jellyfishManager)&&snap.jellyfishManager){
+    if(rd(s,s.base+game::DSCatcherJellyfishManager::Slot,snap.jellyfishManager)&&snap.jellyfishManager){
         uint64_t vt=0;
         if(rd(s,snap.jellyfishManager,vt)&&vt>=s.base&&vt-s.base<MaxImageSpan)snap.jellyfishManagerVtable=vt-s.base;
         snap.jellyfishManagerType=reflectedType(s,snap.jellyfishManager);
     }
-    if(rd(s,s.base+CatcherManagerSlot,snap.catcherManager)&&snap.catcherManager){
+    if(rd(s,s.base+game::DSCatcherManager::Slot,snap.catcherManager)&&snap.catcherManager){
         int32_t terr=0,cn=0;uint64_t carr=0;
-        if(rd(s,snap.catcherManager+TerritoryCount,terr)&&terr>=0)snap.territories=uint32_t(terr);
-        if(rd(s,snap.catcherManager+ClearedCount,cn)&&cn>0&&uint32_t(cn)<=MaxCleared
-           &&rd(s,snap.catcherManager+ClearedArray,carr)&&carr){
+        if(rd(s,snap.catcherManager+game::DSCatcherManager::TerritoryCount,terr)&&terr>=0)snap.territories=uint32_t(terr);
+        if(rd(s,snap.catcherManager+game::DSCatcherManager::ClearedCount,cn)&&cn>0&&uint32_t(cn)<=MaxCleared
+           &&rd(s,snap.catcherManager+game::DSCatcherManager::Cleared,carr)&&carr){
             snap.clearedSpheres.resize(size_t(cn));
             if(!s.read(carr,snap.clearedSpheres.data(),16*size_t(cn)))snap.clearedSpheres.clear();
         }
     }
-    if(rd(s,s.base+ActorManagerSlot,snap.actorManager)&&snap.actorManager){
+    if(rd(s,s.base+game::GameActorManager::Slot,snap.actorManager)&&snap.actorManager){
         int32_t n=0;uint64_t arr=0;
-        if(rd(s,snap.actorManager+Units,n)&&n>0&&uint32_t(n)<=MaxUnits&&rd(s,snap.actorManager+UnitArray,arr)&&arr){
+        if(rd(s,snap.actorManager+game::GameActorManager::UnitCount,n)&&n>0&&uint32_t(n)<=MaxUnits&&rd(s,snap.actorManager+game::GameActorManager::Units,arr)&&arr){
             snap.readable=true;
             for(int32_t i=0;i<n;++i){
                 uint64_t u=0,vt=0;Kind kind=Kind::Gazer;
@@ -343,31 +343,31 @@ Snapshot readSnapshot(const discovery::Sampler& s){
                     if(rd(s,vt+UnitKindSlot,kfn)&&kfn>=s.base&&kfn-s.base<MaxImageSpan)info.kindFnRva=kfn-s.base;
                 }
                 info.typeRva=reflectedType(s,u);
-                rd(s,u+UnitFirst,info.first);
-                rd(s,u+UnitPool,info.pool);
-                rd(s,u+UnitResource,info.resource);
+                rd(s,u+game::GameActorUnit::FirstId,info.first);
+                rd(s,u+game::GameActorUnit::ActorCount,info.pool);
+                rd(s,u+game::GameActorUnit::Resource,info.resource);
                 if(info.resource){
                     uint64_t rvt=0;
                     if(rd(s,info.resource,rvt)&&rvt>=s.base&&rvt-s.base<MaxImageSpan)info.resourceVtable=rvt-s.base;
                     info.resourceTypeRva=reflectedType(s,info.resource);
-                    rd(s,info.resource+ResourcePool,info.maxInstances);
-                    rd(s,info.resource+ResourceEntities,info.maxEntities);
-                    rd(s,info.resource+ResourceUuid,info.resourceUuid);
-                    const auto sl=readStreamLink(s,info.resource+ResourceBodyStream);
+                    rd(s,info.resource+game::BtUnitResource::Pool,info.maxInstances);
+                    rd(s,info.resource+game::BtUnitResource::Entities,info.maxEntities);
+                    rd(s,info.resource+game::BtUnitResource::Original,info.resourceUuid);
+                    const auto sl=readStreamLink(s,info.resource+game::BtUnitResource::Body);
                     if(sl.readable){
                         info.streamFlags=sl.flags;info.bodyObject=sl.object;
                         info.bodyLocation=sl.location;info.bodyUuid=sl.target;
                     }
                 }
                 uint64_t actors=0;
-                if(info.pool<=MaxPool&&rd(s,u+UnitActors,actors)&&actors){
+                if(info.pool<=MaxPool&&rd(s,u+game::GameActorUnit::Actors,actors)&&actors){
                     for(uint32_t j=0;j<info.pool;++j){
                         uint64_t a=0;uint8_t live=0;uint32_t lod=0;
                         if(!rd(s,actors+8*uint64_t(j),a)||!a)continue;
-                        if(!rd(s,a+ActorLive,live))continue;
+                        if(!rd(s,a+game::GameActor::Live,live))continue;
                         if(live){
                             ++info.live;
-                            if(rd(s,a+ActorLod,lod)&&lod>=2)++info.realized;
+                            if(rd(s,a+game::GameActor::Lod,lod)&&lod>=2)++info.realized;
                             if(!info.firstActor){
                                 info.firstActor=a;uint64_t avt=0,setup=0;
                                 if(rd(s,a,avt)&&avt>=s.base&&avt-s.base<MaxImageSpan){
@@ -396,8 +396,8 @@ bool Holder::checkWorld(const discovery::Sampler& s,uint64_t porter,bool loaded,
     (void)s;(void)porter;(void)loaded;(void)log;return false;
 #else
     uint64_t gm=0,am=0;
-    rd(s,s.base+GazerManagerSlot,gm);
-    rd(s,s.base+ActorManagerSlot,am);
+    rd(s,s.base+game::GazerManager::Slot,gm);
+    rd(s,s.base+game::GameActorManager::Slot,am);
     const bool hadState=area_.active||!owned_.empty()||raise_.resource;
     const bool changed=!loaded||(porter_&&porter&&porter!=porter_)||(gazerManager_&&gm&&gm!=gazerManager_)
                        ||(actorManager_&&am&&am!=actorManager_);
@@ -461,7 +461,7 @@ bool Holder::spawnOne(const discovery::Sampler& s,const Snapshot& snap,Kind kind
     // The setups read in ds.exe test the locator for null: gazer 0x2994b40 (0x2994b8b, 0x2994e60, 0x2994f54; with none it
     // takes the registered BT area that holds the point, else it is a gazer of the moment), jellyfish 0x29aad00 (0x29aad27).
     // Any other setup is not verified for a null locator.
-    const uint64_t setup=kind==Kind::Gazer?GazerSetupFn:JellyfishSetupFn;
+    const uint64_t setup=kind==Kind::Gazer?game::CatcherNative::GazerSetup:game::CatcherNative::JellySetup;
     if(unit->freeActorSetupRva!=setup)
         return refuse("not verified: the free actor's setup vt[+0xb8] is "+hex(unit->freeActorSetupRva)+", not "+hex(setup)
                       +" (the one read in ds.exe for a null locator); nothing written");
@@ -475,20 +475,20 @@ bool Holder::spawnOne(const discovery::Sampler& s,const Snapshot& snap,Kind kind
             return refuse("the gazer resource's DefaultConfig (R+0x58) is null or unreadable; nothing written");
 #endif
     }
-    uint32_t outId=NoActor;
+    uint32_t outId=game::GameActor::NoActor;
     const bool ok=api.insert(unit->unit,at,config,outId);
-    const uint32_t masked=outId&NoActor;
-    const uint64_t found=(ok&&masked!=NoActor&&outId!=0)?api.findActor(outId):0;
+    const uint32_t masked=outId&game::GameActor::NoActor;
+    const uint64_t found=(ok&&masked!=game::GameActor::NoActor&&outId!=0)?api.findActor(outId):0;
     // Verify `found` is actually inside this exact unit's pool and live == 1.
     bool inPool=false;uint8_t live=0;
     if(found){
         uint64_t actors=0;
-        if(rd(s,unit->unit+UnitActors,actors)&&actors){
+        if(rd(s,unit->unit+game::GameActorUnit::Actors,actors)&&actors){
             for(uint32_t j=0;j<unit->pool;++j){
                 uint64_t a=0;if(rd(s,actors+8*uint64_t(j),a)&&a==found){inPool=true;break;}
             }
         }
-        rd(s,found+ActorLive,live);
+        rd(s,found+game::GameActor::Live,live);
     }
 #ifndef MUTANT_BTAREA_POOL_VERIFY
     if(!ok||!found||!inPool||live!=1){
@@ -518,7 +518,7 @@ bool Holder::releaseLedger(const discovery::Sampler& s,bool areaOnly,const Api& 
         }
         const bool ret=api.releaseActor(o.id);
         const uint64_t after=api.findActor(o.id);
-        uint8_t live=1;const bool readLive=rd(s,o.actor+ActorLive,live);
+        uint8_t live=1;const bool readLive=rd(s,o.actor+game::GameActor::Live,live);
 #ifndef MUTANT_BTAREA_RELEASE_VERIFY
         if(!ret||after!=0||(readLive&&live!=0)){
             allOk=false;remaining.push_back(o);
@@ -686,13 +686,13 @@ void Holder::raiseEntities(const discovery::Sampler& s,const BtUnitInfo& unit,co
 #ifndef MUTANT_BTAREA_ENTITY_RAISE
     if(!unit.resource||!api.poke)return;
     if(raise_.resource&&raise_.resource!=unit.resource){if(log)log("BTAT gazer R+0x24 not raised: another gazer resource is raised already\n");return;}
-    uint32_t now=0;if(!rd(s,unit.resource+ResourceEntities,now))return;
+    uint32_t now=0;if(!rd(s,unit.resource+game::BtUnitResource::Entities,now))return;
     if(!raise_.resource){raise_.resource=unit.resource;raise_.original=now;}
     else if(now!=raise_.written){if(log)log("BTAT gazer R+0x24 reads "+std::to_string(now)+", not the "+std::to_string(raise_.written)+" written: left as it is\n");return;}
     uint32_t owned=0;for(const auto& o:owned_)if(o.kind==Kind::Gazer&&o.resource==unit.resource)++owned;
     const uint32_t want=raise_.original+owned;
     if(want<=now){raise_.written=now;return;}
-    if(!api.poke(unit.resource+ResourceEntities,&want,sizeof want)){if(log)log("BTAT gazer R+0x24 write refused\n");return;}
+    if(!api.poke(unit.resource+game::BtUnitResource::Entities,&want,sizeof want)){if(log)log("BTAT gazer R+0x24 write refused\n");return;}
     raise_.written=want;
     if(log)log("BTAT gazer R+0x24 (MaxEntityCount) "+std::to_string(now)+" -> "+std::to_string(want)+"\n");
 #else
@@ -703,8 +703,8 @@ void Holder::lowerEntities(const discovery::Sampler& s,const Api& api,const Log&
     if(!raise_.resource)return;
     for(const auto& o:owned_)if(o.kind==Kind::Gazer&&o.resource==raise_.resource)return;
     uint32_t now=0;
-    if(rd(s,raise_.resource+ResourceEntities,now)&&now==raise_.written&&now!=raise_.original&&api.poke
-       &&api.poke(raise_.resource+ResourceEntities,&raise_.original,sizeof raise_.original)){
+    if(rd(s,raise_.resource+game::BtUnitResource::Entities,now)&&now==raise_.written&&now!=raise_.original&&api.poke
+       &&api.poke(raise_.resource+game::BtUnitResource::Entities,&raise_.original,sizeof raise_.original)){
         if(log)log("BTRELEASE gazer R+0x24 put back "+std::to_string(now)+" -> "+std::to_string(raise_.original)+"\n");}
     else if(now!=raise_.written&&log)log("BTRELEASE gazer R+0x24 reads "+std::to_string(now)+", not the "+std::to_string(raise_.written)+" written: left as it is\n");
     raise_=EntityRaise{};
@@ -771,12 +771,12 @@ Api nativeApi(discovery::Sampler& s){
     a.poke=[](uint64_t at,const void* from,size_t n){return guardedWrite(at,from,n);};
     a.findActor=[sp,b](uint32_t id){
         if(!actorPins(*sp))return uint64_t(0);
-        uint64_t m=0;if(!rd(*sp,b+ActorManagerSlot,m)||!m)return uint64_t(0);
-        return reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(b+ActorByIdFn)(m,id);
+        uint64_t m=0;if(!rd(*sp,b+game::GameActorManager::Slot,m)||!m)return uint64_t(0);
+        return reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(b+game::GameActorManager::ActorById)(m,id);
     };
     a.releaseActor=[sp,b](uint32_t id){
         if(!actorPins(*sp))return false;
-        uint64_t m=0;if(!rd(*sp,b+ActorManagerSlot,m)||!m)return false;
+        uint64_t m=0;if(!rd(*sp,b+game::GameActorManager::Slot,m)||!m)return false;
         return reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(b+ActorReleaseFn)(m,&id);
     };
     a.insert=[sp,b](uint64_t unit,const Vec3& at,uint64_t config,uint32_t& outId){
@@ -803,17 +803,17 @@ std::string handsPins(const discovery::Sampler& s){
     return codepins::check(s,dismiss);
 }
 uint64_t huntersAttached(const discovery::Sampler& s){
-    uint64_t H=0,v=0;if(!s.read(s.base+HunterManagerSlot,&H,8)||!H||!s.read(H+HuntersAttached,&v,8))return 0;return v;
+    uint64_t H=0,v=0;if(!s.read(s.base+game::HunterManager::Slot,&H,8)||!H||!s.read(H+game::HunterManager::CrowdWeak,&v,8))return 0;return v;
 }
 uint64_t huntersHeld(const discovery::Sampler& s){
-    uint64_t H=0,held=0;if(!s.read(s.base+HunterManagerSlot,&H,8)||!H||!s.read(H+HuntersHeld,&held,8))return 0;return held;
+    uint64_t H=0,held=0;if(!s.read(s.base+game::HunterManager::Slot,&H,8)||!H||!s.read(H+HuntersHeld,&held,8))return 0;return held;
 }
 bool handsAt(const discovery::Sampler& s,const Vec3& at,const Gate& g,const HandsApi& api,const Log& log){
     auto refuse=[&](const std::string& why){if(log)log("HANDS refused: "+why+"; nothing asked\n");return false;};
     if(auto no=refusal(g,Verb::At);!no.empty())return refuse(no);
     for(double v:at)if(!std::isfinite(v)||std::fabs(v)>200000)return refuse("the point is not a finite place");
     if(auto no=handsPins(s);!no.empty())return refuse(no);
-    uint64_t H=0;if(!s.read(s.base+HunterManagerSlot,&H,8)||!H)return refuse("no hunter manager (*(image+0x7becbd0))");
+    uint64_t H=0;if(!s.read(s.base+game::HunterManager::Slot,&H,8)||!H)return refuse("no hunter manager (*(image+0x7becbd0))");
     if(huntersAttached(s))return refuse("a hunter crowd is attached already (the game's catch): nothing asked");
 #ifndef MUTANT_BTAREA_HANDS_ONE
     if(huntersHeld(s))return refuse("a hunter crowd is held already (the game's or ours): handsRelease first");
@@ -824,16 +824,16 @@ bool handsAt(const discovery::Sampler& s,const Vec3& at,const Gate& g,const Hand
     if(log)log("HANDS asked at "+std::to_string(at[0])+" "+std::to_string(at[1])+" "+std::to_string(at[2])+": crowd "+hex(held)+"\n");
     if(!held)return false;
 #ifndef MUTANT_BTAREA_HANDS_ATTACH
-    if(api.weakSet){api.weakSet(H+HuntersAttached,held);if(log)log("HANDS crowd attached at H+0x140: "+hex(huntersAttached(s))+"\n");}
+    if(api.weakSet){api.weakSet(H+game::HunterManager::CrowdWeak,held);if(log)log("HANDS crowd attached at H+0x140: "+hex(huntersAttached(s))+"\n");}
 #endif
     return true;
 }
 bool handsRelease(const discovery::Sampler& s,const Gate& g,const HandsApi& api,const Log& log){
     if(auto no=refusal(g,Verb::Release);!no.empty()){if(log)log("HANDS release refused: "+no+"\n");return false;}
-    uint64_t H=0;if(!s.read(s.base+HunterManagerSlot,&H,8)||!H||!huntersHeld(s))return true;   // nothing held
+    uint64_t H=0;if(!s.read(s.base+game::HunterManager::Slot,&H,8)||!H||!huntersHeld(s))return true;   // nothing held
     if(auto no=handsPins(s);!no.empty()){if(log)log("HANDS release refused: "+no+"\n");return false;}
     if(!api.dismiss)return false;
-    if(api.weakSet&&huntersAttached(s)==huntersHeld(s))api.weakSet(H+HuntersAttached,0);   // ours: detached first
+    if(api.weakSet&&huntersAttached(s)==huntersHeld(s))api.weakSet(H+game::HunterManager::CrowdWeak,0);   // ours: detached first
     api.dismiss(H);
     if(log)log(std::string("HANDS given back: ")+(huntersHeld(s)?"a crowd is still held":"none held")+"\n");
     return !huntersHeld(s);
@@ -857,12 +857,12 @@ HandsApi nativeHands(const discovery::Sampler& s){
 }
 std::optional<Hunter> nearestHunter(const discovery::Sampler& s,const Vec3& porter){
     uint64_t M=0;int32_t n=0;uint64_t array=0;
-    if(!rd(s,s.base+ActorManagerSlot,M)||!M||!rd(s,M+0x440,n)||n<=0||n>512||!rd(s,M+0x448,array)||!array)return std::nullopt;
+    if(!rd(s,s.base+game::GameActorManager::Slot,M)||!M||!rd(s,M+game::GameActorManager::UnitCount,n)||n<=0||n>512||!rd(s,M+game::GameActorManager::Units,array)||!array)return std::nullopt;
     std::optional<Hunter> best;
     for(int32_t i=0;i<n;++i){uint64_t u=0,vt=0,actors=0;uint32_t pool=0;
-        if(!rd(s,array+8*uint64_t(i),u)||!u||!rd(s,u,vt)||vt!=s.base+GazerUnitVtable||!rd(s,u+UnitPool,pool)||!rd(s,u+UnitActors,actors)||!actors)continue;
+        if(!rd(s,array+8*uint64_t(i),u)||!u||!rd(s,u,vt)||vt!=s.base+game::DSGazerGameActorUnit::Vtable||!rd(s,u+game::GameActorUnit::ActorCount,pool)||!rd(s,u+game::GameActorUnit::Actors,actors)||!actors)continue;
         for(uint32_t j=0;j<pool&&j<1024;++j){uint64_t a=0;uint8_t live=0;uint32_t state=0;Vec3 at{};
-            if(!rd(s,actors+8*uint64_t(j),a)||!a||!rd(s,a+ActorLive,live)||!live||!rd(s,a+GazerState,state)||!rd(s,a+ActorPos,at))continue;
+            if(!rd(s,actors+8*uint64_t(j),a)||!a||!rd(s,a+game::GameActor::Live,live)||!live||!rd(s,a+GazerState,state)||!rd(s,a+game::GameActor::Place,at))continue;
 #ifndef MUTANT_BTAREA_HUNT_ANY
             if(state!=GazerHunting)continue;
 #endif
@@ -878,13 +878,13 @@ bool huntNear(const discovery::Sampler& s,const Vec3& porter,const Gate& g,const
     if(!h)return refuse("no live gazer in its hunting state (+0x24 2) within 300 m: a registered BT area's own gazers hunt in its rain");
     if(!poke)return refuse("no adapter");
     const Vec3 to{porter[0]+HuntGap,porter[1],porter[2]};
-    for(uint64_t off:{ActorPos,GazerPlaceCopy,GazerPlaceCopy2})poke(h->actor+off,to.data(),24);
+    for(uint64_t off:{game::GameActor::Place,GazerPlaceCopy,GazerPlaceCopy2})poke(h->actor+off,to.data(),24);
     if(log)log("HUNTNEAR hunting gazer "+hex(h->actor)+" moved from "+std::to_string(int(h->distance))+" m to 2 m from the porter\n");
     return true;
 }
 uint64_t registeredAreaAt(const discovery::Sampler& s,const Vec3& at){
     uint64_t G=0,array=0;int32_t n=0;
-    if(!rd(s,s.base+GazerManagerSlot,G)||!G||!rd(s,G+GazerAreas,n)||n<=0||n>4096||!rd(s,G+GazerAreaArray,array)||!array)return 0;
+    if(!rd(s,s.base+game::GazerManager::Slot,G)||!G||!rd(s,G+game::GazerManager::AreaCount,n)||n<=0||n>4096||!rd(s,G+game::GazerManager::Areas,array)||!array)return 0;
     for(int32_t i=0;i<n;++i){uint64_t a=0;Vec3 c{};float r=0;
         if(!rd(s,array+8*uint64_t(i),a)||!a||!rd(s,a+AreaPosition,c)||!rd(s,a+AreaRadius,r)||!(r>0))continue;
 #ifndef MUTANT_BTAREA_HANDS_AREA
@@ -904,13 +904,13 @@ HandsResult handsByHunter(const discovery::Sampler& s,const Vec3& at,const Gate&
     const auto h=nearestHunter(s,at);
     if(!h){r.call=HandsCall::NoHunter;r.why=HandsNoHunter;return r;}
     const Vec3 to{at[0]+HuntGap,at[1],at[2]};
-    for(uint64_t off:{ActorPos,GazerPlaceCopy,GazerPlaceCopy2})poke(h->actor+off,to.data(),24);
+    for(uint64_t off:{game::GameActor::Place,GazerPlaceCopy,GazerPlaceCopy2})poke(h->actor+off,to.data(),24);
     if(log)log("HANDS hunting gazer "+hex(h->actor)+" moved from "+std::to_string(int(h->distance))+" m to 2 m from the point\n");
     r.call=HandsCall::Moved;r.actor=h->actor;return r;
 }
 bool handsGoing(const discovery::Sampler& s,uint64_t actor){
     if(huntersAttached(s))return true;
     uint8_t live=0;uint32_t state=0;
-    return actor&&rd(s,actor+ActorLive,live)&&live&&rd(s,actor+GazerState,state)&&state==GazerHunting;
+    return actor&&rd(s,actor+game::GameActor::Live,live)&&live&&rd(s,actor+GazerState,state)&&state==GazerHunting;
 }
 }

@@ -7,6 +7,7 @@
 // Ids: 10000..99999 are structures this porter built, 100000 and up "Net" structures (other players'), lower ids the
 // game's own (game_offsets.md, "Structures").
 #include "discovery.h"
+#include "gamelayout.h"
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -22,7 +23,7 @@ struct Record { uint32_t id=0; uint8_t type=0, category=0, state=0; Transform at
 constexpr uint32_t PlayerFirst=10000;
 // The manager's inline pool: slot i's object at manager + 0x80 + i*0x710, i < 3140, filled from the top (slot 3139, its
 // record at +0x5699c8) down; the list of every object at +0x56a258 (count) / +0x56a260 (pointers).
-constexpr uint64_t TableEnd=0x5699c8+0x710,Stride=0x710,PoolBase=0x80,ObjectsCountAt=0x56a258,ObjectsAt=0x56a260;
+constexpr uint64_t TableEnd=0x5699c8+0x710,Stride=0x710,PoolBase=0x80;
 constexpr unsigned PoolSlots=3140;
 constexpr unsigned MaxRecords=640;   // the window travel.h copies (readTable reads the whole pool)
 constexpr size_t RecordBytes=0x580;  // read of each record: the fields below and the per-kind data

@@ -4,6 +4,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <vector>
+#include "gamelayout.h"
 namespace mod::arenaplan {
 namespace {
 template<class T> bool read(const discovery::Sampler& s,uint64_t a,T& v){
@@ -59,14 +60,14 @@ std::optional<Plan> read(const discovery::Sampler& s,Boss boss,const Gate& g,con
 #endif
     (void)g;
     uint64_t system=0;
-    if(!read(s,s.base+MissionSlot,system)||!system)return refuse("mission system unavailable");
+    if(!read(s,s.base+game::DSMissionSystem::Slot,system)||!system)return refuse("mission system unavailable");
     if(!lookup)return refuse("no read-only lookup adapter");
 #ifndef MUTANT_ARENAPLAN_PIN
     if(!pin(s))return refuse("lookup 0x333b210 differs from the pinned image");
 #else
     (void)pin;
 #endif
-    p.record=lookup(system+Records,p.id,0xff);
+    p.record=lookup(system+game::DSMissionSystem::Records,p.id,0xff);
     if(!p.record)return refuse("mission record absent in this save");
     uint64_t vt=0,resourceId=0;
     if(!read(s,p.record,p.resource)||!p.resource||!read(s,p.resource,vt)||!read(s,p.resource+8,p.resourceKey)||
@@ -97,7 +98,7 @@ std::optional<Plan> read(const discovery::Sampler& s,Boss boss,const Gate& g,con
     p.activation=activation.object;p.activationKey=activation.key;p.unloading=unloading.object;p.unloadingKey=unloading.key;
     uint64_t afterSystem=0,afterResource=0,afterScene=0,afterId=0;
 #ifndef MUTANT_ARENAPLAN_SNAPSHOT
-    if(!read(s,s.base+MissionSlot,afterSystem)||afterSystem!=system||!read(s,p.record,afterResource)||afterResource!=p.resource||
+    if(!read(s,s.base+game::DSMissionSystem::Slot,afterSystem)||afterSystem!=system||!read(s,p.record,afterResource)||afterResource!=p.resource||
        !read(s,p.resource+0x38,afterId)||afterId!=resourceId||!read(s,p.resource+p.sceneOffset,afterScene)||afterScene!=p.scene)
         return refuse("mission/scene roots changed during inventory; retry when settled");
 #else

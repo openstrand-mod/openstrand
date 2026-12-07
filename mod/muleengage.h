@@ -17,6 +17,7 @@
 //
 // Pure (no game, socket or clock; the caller passes ms) except `native`, which calls the game's functions on Windows
 // and, off Windows or with other code than the pinned, throws. `bind` takes the calls as functions and is tested.
+#include "gamelayout.h"
 #include "discovery.h"
 #include <array>
 #include <cstddef>
@@ -34,7 +35,7 @@ std::optional<State> fromByte(uint8_t);                        // nullopt beyond
 // +0x374 the target's GameActorID (u32); +0xea0 the life state (3 dead, 4 down, 5 removed) [rec][dis].
 constexpr uint64_t ActorPhase=0x110,ActorPhaseTimer=0x114,ActorTarget=0x374,ActorLifeState=0xea0;
 constexpr int32_t PhasePreCaution=2,PhaseCaution=3,PhaseEvasion=4,PhaseAlert=5;
-constexpr uint32_t NoActor=0x1fffff;   // "no target" / "any target" in the game's notice calls
+constexpr uint32_t NoActor=game::GameActor::NoActor;   // "no target" / "any target" in the game's notice calls
 // What was read; an absent value was not readable (it counts for nothing). The animation records are read by name:
 // Combat, CombatID, Posture_Alert (bool or float records: a value over 0.5).
 struct Fields {std::optional<int32_t> phase,life;std::optional<float> combat,combatId,postureAlert;};

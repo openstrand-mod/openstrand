@@ -1,4 +1,5 @@
 #include "mulecargo.h"
+#include "gamelayout.h"
 #include <cmath>
 #include <set>
 #include <sstream>
@@ -18,7 +19,7 @@ std::vector<Mule> read(const discovery::Sampler& s,const std::vector<enemies::Mu
             m.carrier=0;
 #ifndef MUTANT_MULECARGO_CARRIER_PTR_IGNORED
             if(!s.read(a.address+0xe58,&m.carrierPtr,8))m.carrierPtr=0;
-            uint32_t id=0;if(m.carrierPtr&&m.carrierPtr<=UINT64_MAX-0x38&&s.read(m.carrierPtr+0x38,&id,4)&&id&&id<0x1fffff)m.carrier=id;
+            uint32_t id=0;if(m.carrierPtr&&m.carrierPtr<=UINT64_MAX-0x38&&s.read(m.carrierPtr+0x38,&id,4)&&id&&id<game::GameActor::NoActor)m.carrier=id;
 #endif
 #ifdef MUTANT_MULECARGO_LOCAL_ID
             m.carrier=a.id;

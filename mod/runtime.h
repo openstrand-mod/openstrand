@@ -309,9 +309,12 @@ struct Runtime final {
             for(auto& [k,t]:stats)if(t.max>1000){any=true;o<<' '<<k<<" max "<<t.max/1000.<<" ms avg "<<double(t.total)/t.n/1000.<<" ms "<<double(t.reads)/t.n<<" reads;";}
             stats.clear();since=us;return any?o.str()+"\n":std::string();}
     } stages;
-    // The local porter's anchor and whether the game uses its double, read once per tick (every stage used to read
-    // them again: hundreds of reads a tick; live 2026-11-09). tickId advances at the start of each tick.
-    uint64_t tickId=1,anchorTick=0,busyTick=0,busyEntity=0;mod::puppet::Anchor anchorMemo;bool busyMemo=false;
+    // The local porter (localplayer.h: record, entity, components), its anchor and whether the game uses its double,
+    // read once per tick (every stage used to read them again: hundreds of reads a tick; live 2026-11-09). tickId
+    // advances at the start of each tick.
+    uint64_t tickId=1,localTick=0,anchorTick=0,busyTick=0,busyEntity=0;mod::localplayer::Local localMemo;
+    mod::puppet::Anchor anchorMemo;bool busyMemo=false;
+    mod::localplayer::Local localNow();
     mod::puppet::Anchor anchorNow();
     bool doubleBusy(uint64_t entity);
     std::atomic<const char*> stage{"idle"};bool stallNoted=false;uint64_t ownedBody=0;std::function<void(uint64_t,bool)> parkSleep,parkVisible;

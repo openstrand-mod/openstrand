@@ -13,16 +13,12 @@ void require(bool ok,const char* message){if(!ok)throw std::runtime_error(messag
 bool valid(const Pose& p){if(!p.available||!p.coherent)return false;for(auto x:p.position)if(!std::isfinite(x))return false;for(auto x:p.rotation)if(!std::isfinite(x))return false;return true;}
 double distance(const std::array<double,3>& a,const std::array<double,3>& b){double d=0;for(unsigned i=0;i<3;++i)d+=(a[i]-b[i])*(a[i]-b[i]);return std::sqrt(d);}
 [[maybe_unused]] uint64_t pointer(const discovery::Sampler& s,uint64_t address){uint64_t p=0;require(s.read(address,&p,8)&&p&&p<0x800000000000ULL,"puppet pointer unreadable/null");return p;}
-Anchor local(discovery::Sampler& s){
-    auto managerSlot=s.signatures.at(0).targets.at("player_manager_global");
-    uint64_t manager=0;if(!s.read(managerSlot,&manager,8)||!manager)return {};
-    auto selected=s.selectPlayer(manager);if(!selected.player)return {};
-    uint64_t entity=0;if(!s.read(selected.player+0x70,&entity,8)||!entity)return {};
-    // The entity is reported whenever the pointer chain is coherent, even if this pose read is not: callers must tell
-    // "porter gone" (entity 0 or changed) from "pose unreadable this tick" (entity kept, pose not valid).
-    Anchor a;a.pose=PoseReader(s).read();a.entity=entity;if(!valid(a.pose)){a.pose.available=a.pose.coherent=false;}
-    uint64_t manager2=0,player2=0,entity2=0;
-    if(!s.read(managerSlot,&manager2,8)||manager2!=manager||!s.read(selected.slot,&player2,8)||player2!=selected.player||!s.read(selected.player+0x70,&entity2,8)||entity2!=entity)return {};
+// The entity is reported whenever the pointer chain is coherent, even if this pose read is not: callers must tell
+// "porter gone" (entity 0 or changed) from "pose unreadable this tick" (entity kept, pose not valid).
+Anchor local(discovery::Sampler& s,const localplayer::Local& l){
+    if(!l.found()||!l.entity)return {};
+    Anchor a;a.pose=PoseReader(s).read(l);a.entity=l.entity;if(!valid(a.pose)){a.pose.available=a.pose.coherent=false;}
+    if(!localplayer::same(s,l))return {};
     return a;
 }
 Pose read(discovery::Sampler& s,uint64_t entity){
@@ -31,7 +27,8 @@ Pose read(discovery::Sampler& s,uint64_t entity){
     p.available=p.coherent=true;if(!valid(p))p.available=p.coherent=false;return p;
 }
 }
-Anchor readLocalAnchor(discovery::Sampler& s){return local(s);}
+Anchor readLocalAnchor(discovery::Sampler& s){return local(s,localplayer::resolve(s));}
+Anchor readLocalAnchor(discovery::Sampler& s,const localplayer::Local& l){return local(s,l);}
 Pose readEntityPose(discovery::Sampler& s,uint64_t e){return read(s,e);}
 Transform transform(const Pose& pose){require(valid(pose),"puppet source pose unavailable");return {pose.position,pose.rotation};}
 Rotation padded(const Transform& t){Rotation r;for(unsigned i=0;i<3;++i)for(unsigned j=0;j<3;++j)r.rows[i][j]=t.rotation[3*i+j];return r;}
@@ -135,7 +132,7 @@ Api nativeApi(discovery::Sampler& s){
     auto check=[&s,identity](uint64_t e){
         require(e==identity->actor&&e&&pointer(s,e)==identity->vtable&&pointer(s,e+0x58)==identity->resourceRef,"puppet actor identity changed");
     };
-    return {[&s]{return local(s);},[&s,check](uint64_t e){check(e);return read(s,e);},
+    return {[&s]{return readLocalAnchor(s);},[&s,check](uint64_t e){check(e);return read(s,e);},
         [get](uint64_t e){return get(e);},
         [&s,identity,create](uint64_t resource,const Transform& t){
             auto vt=pointer(s,resource);require(s.region(vt+0x80,8,true),"puppet resource vtable outside image");

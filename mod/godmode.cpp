@@ -19,7 +19,7 @@ uint64_t component(const discovery::Sampler& s,uint64_t entity,uint64_t slot,uin
     uint64_t c=0,vt=0,owner=0;
     if(!q(s,entity+slot,c)||!q(s,c,vt))return 0;
 #ifndef MUTANT_GODMODE_PARAMS
-    if(vt!=s.base+vtable||!q(s,c+ComponentOwner,owner)||owner!=entity)return 0;
+    if(vt!=s.base+vtable||!q(s,c+game::EntityComponent::Owner,owner)||owner!=entity)return 0;
 #else
     (void)vtable;(void)owner;
 #endif
@@ -81,19 +81,19 @@ bool pins(const discovery::Sampler& s){
 std::optional<Porter> porter(const discovery::Sampler& s,uint64_t entity){
     uint64_t vt=0,link=0;
 #ifndef MUTANT_GODMODE_PORTER
-    if(!entity||!q(s,entity,vt)||vt!=s.base+PorterVtable)return std::nullopt;
+    if(!entity||!q(s,entity,vt)||vt!=s.base+game::DSPlayerEntity::Vtable)return std::nullopt;
 #else
     (void)vt;if(!entity)return std::nullopt;
 #endif
     Porter p;p.entity=entity;
-    p.params=component(s,entity,PorterParams,ParamsVtable);p.life=component(s,entity,PorterLife,LifeVtable);
+    p.params=component(s,entity,game::DSPlayerEntity::ParamComponent,game::DSPlayerParamComponent::Vtable);p.life=component(s,entity,game::DSPlayerEntity::LifeComponent,game::DSPlayerLifeComponent::Vtable);
     if(!p.params||!p.life)return std::nullopt;
 #ifndef MUTANT_GODMODE_LINK
     if(!q(s,p.life+LifeParams,link)||link!=p.params)return std::nullopt;   // the blood setter's own route to the flags
 #else
     (void)link;
 #endif
-    if(!s.read(p.params+FlagWord,&p.flags,4)||!s.read(p.life+BloodValue,&p.blood,4)||!s.read(p.life+BloodMax,&p.full,4))return std::nullopt;
+    if(!s.read(p.params+FlagWord,&p.flags,4)||!s.read(p.life+game::DSPlayerLifeComponent::Blood,&p.blood,4)||!s.read(p.life+game::DSPlayerLifeComponent::BloodMax,&p.full,4))return std::nullopt;
     if(!std::isfinite(p.blood)||!std::isfinite(p.full)||!(p.full>0)||p.full>GaugeCeiling||p.blood<0||p.blood>p.full)return std::nullopt;
     return p;
 }
@@ -128,7 +128,7 @@ std::optional<Catch> caught(const discovery::Sampler& s,uint64_t entity){
     if(!s.read(t+8,&out.flags,1)||(out.flags&5)!=1)return std::nullopt;   // active, its exit not asked yet
     if(!q(s,t+DragContext,ctx)||!s.read(ctx+ContextOffset+ContextHandle,&out.handle,4))return std::nullopt;
 #ifndef MUTANT_GODMODE_LETGO_HANDLE
-    if(out.handle==NoHandle||out.handle==0)return std::nullopt;   // the slot holds no catcher (a cord cut, a recovery)
+    if(out.handle==game::GameActor::NoActor||out.handle==0)return std::nullopt;   // the slot holds no catcher (a cord cut, a recovery)
 #endif
     return out;
 }
@@ -148,10 +148,10 @@ Branch eatBranch(const discovery::Sampler& s){
 }
 std::string annihilationSource(const discovery::Sampler& s){
     std::ostringstream o;uint64_t g=0,m=0,cur=0,req=0;uint32_t speed=0;float weight=0;uint8_t flag=0;
-    if(q(s,s.base+GameStateSlot,g)&&g&&s.read(g+8,&cur,8)&&s.read(g+0x10,&req,8))
+    if(q(s,s.base+game::DSGameState::Slot,g)&&g&&s.read(g+8,&cur,8)&&s.read(g+game::DSGameState::Bits,&req,8))
         o<<"game state 0x"<<std::hex<<cur<<" requests 0x"<<req<<std::dec<<" (Game Over "<<(((cur|req)&GameOverBit)?"yes":"no")<<")";
     else o<<"game state unreadable";
-    if(q(s,s.base+CatcherManagerSlot,m)&&m&&s.read(m+0x2c0,&speed,4)&&s.read(m+0x2c4,&weight,4)&&s.read(m+0x2cc,&flag,1))
+    if(q(s,s.base+game::DSCatcherManager::Slot,m)&&m&&s.read(m+0x2c0,&speed,4)&&s.read(m+0x2c4,&weight,4)&&s.read(m+0x2cc,&flag,1))
         o<<"; catcher manager +0x2c0 0x"<<std::hex<<speed<<std::dec<<" +0x2c4 "<<weight<<" +0x2cc "<<unsigned(flag)
          <<(speed==0x3a83126f?" (the catcher's eat path wrote these)":" (not the catcher's eat values)");
     else o<<"; catcher manager unreadable";
@@ -222,7 +222,7 @@ void Holder::tick(const discovery::Sampler& s,uint64_t entity,const Gate& g,cons
     if(!g.thread)return;
     // Which path asked an Annihilation: logged once each time the bit rises (the patch stays on through it).
     {uint64_t gs=0,cur=0,req=0;
-     const bool ann=q(s,s.base+GameStateSlot,gs)&&gs&&s.read(gs+8,&cur,8)&&s.read(gs+0x10,&req,8)&&((cur|req)&AnnihilationBit);
+     const bool ann=q(s,s.base+game::DSGameState::Slot,gs)&&gs&&s.read(gs+8,&cur,8)&&s.read(gs+game::DSGameState::Bits,&req,8)&&((cur|req)&AnnihilationBit);
      if(ann&&!annihilating_){++annihilations;if(log)log("GODMODE Annihilation asked, eat branch "+std::string(eatBranch(s)==Branch::Patched?"patched":"NOT patched")+": "+annihilationSource(s));}
      annihilating_=ann;}
     // A world change is a load or another porter; an unreadable porter (an Annihilation or a cutscene) only skips.
@@ -261,7 +261,7 @@ void Holder::tick(const discovery::Sampler& s,uint64_t entity,const Gate& g,cons
             if(log)log("GODMODE a catch kept: its catcher (handle "+hex(held->handle)+") is a placed boss whose fight is the catch; the eat branch stays patched");}
         return;}
 #endif
-    if(api.letGo&&api.letGo(entity)){++letGos;if(log)log("GODMODE a catch ended: the porter's caught state asked to exit (catcher handle "+hex(held?held->handle:NoHandle)+")");return;}
+    if(api.letGo&&api.letGo(entity)){++letGos;if(log)log("GODMODE a catch ended: the porter's caught state asked to exit (catcher handle "+hex(held?held->handle:game::GameActor::NoActor)+")");return;}
     if(api.release&&api.release(entity)){++releases;if(log)log("GODMODE a BT drag let go at its release threshold");}
 }
 std::string Holder::json(const discovery::Sampler& s) const {
@@ -293,7 +293,7 @@ Api nativeApi(discovery::Sampler& s){
     a.setGod=[](uint64_t at,int32_t v){return poke(at,v);};
     a.blood=[sp,set](uint64_t life,float value){
         float v=0,m=0;
-        if(!life||!sp->read(life+BloodValue,&v,4)||!sp->read(life+BloodMax,&m,4)||!std::isfinite(v)||!std::isfinite(m))return false;
+        if(!life||!sp->read(life+game::DSPlayerLifeComponent::Blood,&v,4)||!sp->read(life+game::DSPlayerLifeComponent::BloodMax,&m,4)||!std::isfinite(v)||!std::isfinite(m))return false;
         if(!(v>0)||!(value>v)||value>m||m>GaugeCeiling)return false;   // never the setter's zero path, never above the maximum
         set(life,value,0,0);return true;};
     a.release=[sp](uint64_t entity){return release(*sp,entity,[](uint64_t at,float v){return poke(at,v);});};

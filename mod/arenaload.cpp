@@ -77,14 +77,14 @@ bool tree(const discovery::Sampler& s,Tree& t,std::string& why){
 // The actor manager's unit that names this resource object (unit+0x80; 0x22facd0 makes none while one does): 0 when none.
 uint64_t unitOf(const discovery::Sampler& s,uint64_t resource,uint32_t* pool){
     uint64_t M=0,array=0;int32_t n=0;
-    if(!rd(s,s.base+ActorManagerSlot,M)||!M||!rd(s,M+Units,n)||!rd(s,M+UnitArray,array)||n<0||n>4096)return 0;
-    for(int32_t i=0;i<n;++i){uint64_t u=0,r=0;if(rd(s,array+8*uint64_t(i),u)&&u&&rd(s,u+UnitResource,r)&&r==resource){if(pool)rd(s,u+UnitPool,*pool);return u;}}
+    if(!rd(s,s.base+game::GameActorManager::Slot,M)||!M||!rd(s,M+game::GameActorManager::UnitCount,n)||!rd(s,M+game::GameActorManager::Units,array)||n<0||n>4096)return 0;
+    for(int32_t i=0;i<n;++i){uint64_t u=0,r=0;if(rd(s,array+8*uint64_t(i),u)&&u&&rd(s,u+game::GameActorUnit::Resource,r)&&r==resource){if(pool)rd(s,u+game::GameActorUnit::ActorCount,*pool);return u;}}
     return 0;
 }
 // True when the unit list is readable and no unit names the resource.
 bool unitless(const discovery::Sampler& s,uint64_t resource,std::string& why){
     uint64_t M=0,array=0;int32_t n=0;
-    if(!rd(s,s.base+ActorManagerSlot,M)||!M||!rd(s,M+Units,n)||!rd(s,M+UnitArray,array)||n<0||n>4096){why="the actor manager's units are unreadable";return false;}
+    if(!rd(s,s.base+game::GameActorManager::Slot,M)||!M||!rd(s,M+game::GameActorManager::UnitCount,n)||!rd(s,M+game::GameActorManager::Units,array)||n<0||n>4096){why="the actor manager's units are unreadable";return false;}
     if(const uint64_t u=unitOf(s,resource,nullptr)){why="catcher unit "+hex(u)+" already names the resource";return false;}
     return true;
 }
@@ -128,10 +128,10 @@ std::string describe(const discovery::Sampler& s,const Link& l){
 struct Territory {uint64_t at=0,scene=0,resource=0;uint32_t listed=0;Link body;};
 Territory territory(const discovery::Sampler& s,const Uuid& key){
     Territory t;uint64_t C=0,array=0;int32_t n=0;
-    if(!rd(s,s.base+CatcherSlot,C)||!C||!rd(s,C+TerritoryCount,n)||!rd(s,C+TerritoryArray,array)||!array)return t;
+    if(!rd(s,s.base+game::DSCatcherManager::Slot,C)||!C||!rd(s,C+game::DSCatcherManager::TerritoryCount,n)||!rd(s,C+game::DSCatcherManager::Territories,array)||!array)return t;
     for(int32_t i=0;i<n&&i<4096;++i){uint64_t T=0;Uuid u{};
         if(!rd(s,array+8*uint64_t(i),T)||!T||!rd(s,T+8,u)||u!=key)continue;
-        if(!t.listed++){t.at=T;rd(s,T+TerritoryScene,t.scene);rd(s,T+TerritoryResource,t.resource);if(t.resource)t.body=link(s,t.resource+ResourceBody);}}
+        if(!t.listed++){t.at=T;rd(s,T+game::DSCatcherTerritoryLocator::Scene,t.scene);rd(s,T+game::DSCatcherTerritoryLocator::Resource,t.resource);if(t.resource)t.body=link(s,t.resource+game::BtUnitResource::Body);}}
     return t;
 }
 bool area(const discovery::Sampler& s,uint16_t& id){
@@ -570,7 +570,7 @@ static bool loadStream(const discovery::Sampler& s,Kind kind,bool templated,uint
     if(!zero(info.sceneUuid)&&!find(s,t,info.sceneUuid).empty())return refuse(std::string("this world registers the arena's scene: its own load is `arenaload ")+info.name+" scene`");
 #endif
     uint64_t C=0;
-    if(!rd(s,s.base+CatcherSlot,C)||!C)return refuse("no catcher manager (not in the world)");
+    if(!rd(s,s.base+game::DSCatcherManager::Slot,C)||!C)return refuse("no catcher manager (not in the world)");
 #ifndef MUTANT_ARENALOAD_STREAMLISTED
     if(!zero(info.territoryUuid)&&territory(s,info.territoryUuid).listed)return refuse("the arena's territory is already listed here: catcherkeep takes it as it is");
 #endif
@@ -623,7 +623,7 @@ static Progress loadedStream(const discovery::Sampler& s,const Gate&,const Api& 
         std::vector<size_t> templates;std::ostringstream found;
         for(size_t i=0;i<all.size();++i){
             if(!all[i]||!arenakinds::isTerritory(s,all[i]))continue;
-            Uuid u{};uint64_t resource=0;std::array<double,3> at{};rd(s,all[i]+8,u);rd(s,all[i]+TerritoryResource,resource);rd(s,all[i]+TerritoryCentre,at);
+            Uuid u{};uint64_t resource=0;std::array<double,3> at{};rd(s,all[i]+8,u);rd(s,all[i]+game::DSCatcherTerritoryLocator::Resource,resource);rd(s,all[i]+game::DSCatcherTerritoryLocator::Centre,at);
             templates.push_back(i);found<<" index "<<i<<" "<<hex(all[i])<<" UUID "<<text(u)<<" unit resource "<<hex(resource)<<" at "<<num(at[0])<<" "<<num(at[1])<<" "<<num(at[2])<<";";}
         std::ostringstream classes;size_t shown=0;
         for(uint64_t o:all){uint64_t c=0;if(shown++<48&&o&&rd(s,o,c))classes<<" "<<hex(c-s.base);}
@@ -641,42 +641,42 @@ static Progress loadedStream(const discovery::Sampler& s,const Gate&,const Api& 
         if(!rd(s,T+8,key)||zero(key))return refuse("the template's UUID is unreadable");
         if(!state.listed)log(head+"taking the file's own territory object (a template, not a scene's instance):"+found.str()+"\n");}
     uint64_t R=0,record=0;
-    if(!rd(s,T+TerritoryResource,R)||!R||!rd(s,T+TerritoryScene,record))return refuse("territory "+hex(T)+" names no unit resource, or is unreadable");
+    if(!rd(s,T+game::DSCatcherTerritoryLocator::Resource,R)||!R||!rd(s,T+game::DSCatcherTerritoryLocator::Scene,record))return refuse("territory "+hex(T)+" names no unit resource, or is unreadable");
     Territory now=territory(s,key);
 #ifndef MUTANT_ARENALOAD_TWIN
     if(now.listed&&now.at!=T)return refuse("this world lists another territory "+hex(now.at)+" with that UUID: never two of one");
 #endif
     if(!now.listed&&!state.listed){
         uint64_t C=0;std::array<double,3> centre{};float radius=0;
-        if(!rd(s,s.base+CatcherSlot,C)||!C)return wait("no catcher manager now (a load): the territory is listed when the world is back");
-        if(!streamApi(api)||!rd(s,T+TerritoryCentre,centre)||!rd(s,T+TerritoryRadius,radius))return refuse("no adapter, or the territory's place is unreadable");
+        if(!rd(s,s.base+game::DSCatcherManager::Slot,C)||!C)return wait("no catcher manager now (a load): the territory is listed when the world is back");
+        if(!streamApi(api)||!rd(s,T+game::DSCatcherTerritoryLocator::Centre,centre)||!rd(s,T+game::DSCatcherTerritoryLocator::Radius,radius))return refuse("no adapter, or the territory's place is unreadable");
         if(state.pool&&!state.poolSet){
             // pool N: R+0x20 before the territory is listed, so the unit the listing makes has N actors (0x22f7110 reads
             // it once, at 0x22f713a). Only for this file's resource, of the boss's type, while no unit names it.
             uint32_t before=0,after=0;uint8_t type=0xff;std::string busy;
-            if(!rd(s,R+ResourcePool,before)||!rd(s,R+ResourceType,type))return refuse("the unit resource "+hex(R)+"'s pool (R+0x20) or type is unreadable; nothing written");
+            if(!rd(s,R+game::BtUnitResource::Pool,before)||!rd(s,R+game::BtUnitResource::CatcherType,type))return refuse("the unit resource "+hex(R)+"'s pool (R+0x20) or type is unreadable; nothing written");
             if(type!=info.catcherType)return refuse("the unit resource "+hex(R)+" is of catcher type "+std::to_string(type)+", not the "+info.name+"'s; nothing written");
             if(before<1||before>PoolCeiling)return refuse("the unit resource's pool reads "+std::to_string(before)+" (1.."+std::to_string(PoolCeiling)+" expected); nothing written");
 #ifndef MUTANT_ARENALOAD_POOL_UNIT
             if(!unitless(s,R,busy))return refuse(busy+": its pool was read when it was made; nothing written");
 #endif
             if(!api.poke32)return refuse("no adapter for the pool");
-            api.poke32(R+ResourcePool,state.pool);
-            const bool read=rd(s,R+ResourcePool,after);
+            api.poke32(R+game::BtUnitResource::Pool,state.pool);
+            const bool read=rd(s,R+game::BtUnitResource::Pool,after);
 #ifndef MUTANT_ARENALOAD_POOL_VERIFY
-            if(!read||after!=state.pool){api.poke32(R+ResourcePool,before);return refuse("the pool R+0x20 reads "+(read?std::to_string(after):std::string("unreadable"))+" after writing "+std::to_string(state.pool)+": written back to "+std::to_string(before)+", not listed");}
+            if(!read||after!=state.pool){api.poke32(R+game::BtUnitResource::Pool,before);return refuse("the pool R+0x20 reads "+(read?std::to_string(after):std::string("unreadable"))+" after writing "+std::to_string(state.pool)+": written back to "+std::to_string(before)+", not listed");}
 #endif
             // R+0x24 (MaxEntityCount): the unit's entity slots (0x2a00260 sizes unit+0x250 from it when the unit is made);
             // an actor without a slot never gets an entity (0x2a85f30): the pool alone makes a second boss that never acts.
             uint32_t entities=0,entitiesAfter=0;
-            if(!rd(s,R+ResourceEntities,entities)||entities>PoolCeiling){api.poke32(R+ResourcePool,before);
+            if(!rd(s,R+game::BtUnitResource::Entities,entities)||entities>PoolCeiling){api.poke32(R+game::BtUnitResource::Pool,before);
                 return refuse("the unit resource's entity count R+0x24 is unreadable or above "+std::to_string(PoolCeiling)+": the pool written back to "+std::to_string(before)+", not listed");}
             bool raised=false;
 #ifndef MUTANT_ARENALOAD_POOL_ENTITIES
             if(entities<state.pool){
-                api.poke32(R+ResourceEntities,state.pool);raised=true;
-                const bool back=rd(s,R+ResourceEntities,entitiesAfter);
-                if(!back||entitiesAfter!=state.pool){api.poke32(R+ResourceEntities,entities);api.poke32(R+ResourcePool,before);
+                api.poke32(R+game::BtUnitResource::Entities,state.pool);raised=true;
+                const bool back=rd(s,R+game::BtUnitResource::Entities,entitiesAfter);
+                if(!back||entitiesAfter!=state.pool){api.poke32(R+game::BtUnitResource::Entities,entities);api.poke32(R+game::BtUnitResource::Pool,before);
                     return refuse("the entity count R+0x24 reads "+(back?std::to_string(entitiesAfter):std::string("unreadable"))+" after writing "+std::to_string(state.pool)
                                   +": both written back ("+std::to_string(before)+", "+std::to_string(entities)+"), not listed");}}
 #endif
@@ -691,7 +691,7 @@ static Progress loadedStream(const discovery::Sampler& s,const Gate&,const Api& 
 #ifndef MUTANT_ARENALOAD_RECORD
         if(!record)
 #endif
-        {api.place(state.record,centre,radius);api.poke(T+TerritoryScene,state.record);state.recordSet=true;
+        {api.place(state.record,centre,radius);api.poke(T+game::DSCatcherTerritoryLocator::Scene,state.record);state.recordSet=true;
          out<<head<<"scene record (T+0x1e0) set to the mod's record "<<hex(state.record)<<" (its +0x2e8 is 0: the catcher manager's scene message 0x2415bf0 returns at once)\n";}
         state.territory=T;state.territoryKey=key;state.listed=true;
         api.list(T);
@@ -743,29 +743,29 @@ static bool unloadStream(const discovery::Sampler& s,const Gate& g,const Api& ap
     if(state.poolSet){
         // The pool back once the unit is gone with the listing (a unit made later takes the original again).
         uint32_t now=0;const uint64_t unit=unitOf(s,state.poolResource,nullptr);
-        if(rd(s,state.poolResource+ResourcePool,now)&&now==state.pool){
+        if(rd(s,state.poolResource+game::BtUnitResource::Pool,now)&&now==state.pool){
 #ifndef MUTANT_ARENALOAD_POOL_RESTORE
-            api.poke32(state.poolResource+ResourcePool,state.poolOriginal);
+            api.poke32(state.poolResource+game::BtUnitResource::Pool,state.poolOriginal);
 #endif
-            uint32_t back=0;const bool read=rd(s,state.poolResource+ResourcePool,back);
+            uint32_t back=0;const bool read=rd(s,state.poolResource+game::BtUnitResource::Pool,back);
             out<<head<<"unit resource "<<hex(state.poolResource)<<" pool (R+0x20) "<<now<<" -> "<<(read?std::to_string(back):std::string("unreadable"))<<(read&&back==state.poolOriginal?" (restored)":" (NOT RESTORED)")
                <<(unit?", a unit still names it: "+hex(unit):std::string(", no unit names it"))<<"\n";}
         else out<<head<<"the pool R+0x20 no longer reads "<<state.pool<<" ("<<now<<"): left alone\n";
         if(state.entitiesSet){uint32_t e=0;
-            if(rd(s,state.poolResource+ResourceEntities,e)&&e==state.pool){
+            if(rd(s,state.poolResource+game::BtUnitResource::Entities,e)&&e==state.pool){
 #ifndef MUTANT_ARENALOAD_POOL_RESTORE
-                api.poke32(state.poolResource+ResourceEntities,state.entitiesOriginal);
+                api.poke32(state.poolResource+game::BtUnitResource::Entities,state.entitiesOriginal);
 #endif
-                uint32_t back=0;const bool read=rd(s,state.poolResource+ResourceEntities,back);
+                uint32_t back=0;const bool read=rd(s,state.poolResource+game::BtUnitResource::Entities,back);
                 out<<head<<"unit resource "<<hex(state.poolResource)<<" entity slots (R+0x24) "<<e<<" -> "<<(read?std::to_string(back):std::string("unreadable"))
                    <<(read&&back==state.entitiesOriginal?" (restored)":" (NOT RESTORED)")<<"\n";}
             else out<<head<<"the entity count R+0x24 no longer reads "<<state.pool<<" ("<<e<<"): left alone\n";}}
     if(state.recordSet){uint64_t record=0;
 #ifndef MUTANT_ARENALOAD_STREAMFOREIGN
-        if(!rd(s,state.territory+TerritoryScene,record)||record!=state.record)out<<head<<"the territory's scene record reads "<<hex(record)<<", not the mod's: left alone\n";
+        if(!rd(s,state.territory+game::DSCatcherTerritoryLocator::Scene,record)||record!=state.record)out<<head<<"the territory's scene record reads "<<hex(record)<<", not the mod's: left alone\n";
         else
 #endif
-        {api.poke(state.territory+TerritoryScene,0);out<<head<<"scene record (T+0x1e0) back to null\n";}}
+        {api.poke(state.territory+game::DSCatcherTerritoryLocator::Scene,0);out<<head<<"scene record (T+0x1e0) back to null\n";}}
     api.request(state.ref,0);api.unlink(state.ref);
     const Mine after=mine(s,state.ref);
     out<<head<<"request released (0x1ddf0f0, level 0) and reference unlinked (0x1de6930): entry "<<hex(after.entry)<<" flags "<<hex(after.flags)<<"\n";

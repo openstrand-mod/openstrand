@@ -22,10 +22,10 @@ struct World {
     mod::discovery::Sampler sampler(){mod::discovery::Sampler s([this](uint64_t a,void* p,size_t n){return read(a,p,n);},B);s.sections.push_back({B,0x3b00000,true});return s;}   // the pinned code (codepins.h checks it lies in an executable section)
     World(unsigned kind=3){
         put(B+0x7bbb8c0,M);put(M+0x440,int32_t(1));put(M+0x448,Units);put(Units,U);
-        zero(U,0x88);put(U,B+ActorUnit);put(U+0x40,uint32_t(2));put(U+0x48,Pool);put(U+0x80,R);put(R+0x58,uint8_t(kind));put(Pool,A);put(Pool+8,Dead);
-        zero(A,0x190);put(A,B+ActorClass);put(A+8,Id);put(A+0x20,uint8_t(1));put(A+0x24,uint32_t(2));put(A+0x68,E+0x20);
+        zero(U,0x88);put(U,B+mod::game::DSCatcherGameActorUnit::Vtable);put(U+0x40,uint32_t(2));put(U+0x48,Pool);put(U+0x80,R);put(R+0x58,uint8_t(kind));put(Pool,A);put(Pool+8,Dead);
+        zero(A,0x190);put(A,B+mod::game::DSCatcherGameActor::Vtable);put(A+8,Id);put(A+0x20,uint8_t(1));put(A+0x24,uint32_t(2));put(A+0x68,E+0x20);
         put(A+0x28,12.25);put(A+0x30,-45.5);put(A+0x38,77.75);put(Dead+0x20,uint8_t(0));
-        put(E+0x90,int32_t(1));put(E+0x98,Comps);put(Comps,D);zero(D,0x8e8);put(D,B+(kind==3?TitanDamage:BaseDamage));put(D+0x48,E);put(D+0x58,Id);
+        put(E+0x90,int32_t(1));put(E+0x98,Comps);put(Comps,D);zero(D,0x8e8);put(D,B+(kind==3?mod::game::DSCatcherTitanDamageComponent::Vtable:mod::game::DSCatcherBaseComponent::Vtable));put(D+0x48,E);put(D+0x58,Id);
         zero(S,0x140);zero(S2,0x140);put(D+0x880,S);put(S+0x50,800.f);put(S+0x54,1000.f);put(S2+0x50,800.f);put(S2+0x54,1000.f);
         put(S+0x134,uint32_t(0x01000001));for(unsigned i=0;i<18;++i){put(S+0x5c+12*i,20.f);put(S+0x60+12*i,40.f);}
         put(D+0x13c,800.f);put(D+0x138,1000.f);put(D+0x160,uint32_t(0x444e7510));put(D+0x168,uint64_t(0x222000));put(D+0x170,2.5f);
@@ -82,7 +82,7 @@ void reader(){
         World q(2);auto t=q.sampler();CHECK(!read(t,World::P).actors[0].mind);}   // not a titan: none
     {World w;w.put(World::M+0x440,int32_t(257));for(unsigned i=1;i<257;++i)w.put(World::Units+8*i,uint64_t(0));auto s=w.sampler();CHECK(!read(s,World::P).actorsKnown);}
     {World w;w.put(World::U+0x40,uint32_t(8193));auto s=w.sampler();CHECK(!read(s,World::P).actorsKnown);}
-    {World w;w.put(World::A,World::B+ActorClass+8);auto s=w.sampler();CHECK(read(s,World::P).actors.empty());}
+    {World w;w.put(World::A,World::B+mod::game::DSCatcherGameActor::Vtable+8);auto s=w.sampler();CHECK(read(s,World::P).actors.empty());}
     for(unsigned k:{2u,3u}){
         {World w(k);w.put(World::D+0x48,World::P);auto s=w.sampler();CHECK(!read(s,World::P).actors[0].life);CHECK(!w.hit().changed&&w.writes==0);}
         if(k==2){World w(k);w.put(World::D+0x58,uint32_t(99));auto s=w.sampler();CHECK(!read(s,World::P).actors[0].life);}

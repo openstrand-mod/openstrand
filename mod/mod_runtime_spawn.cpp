@@ -4,7 +4,10 @@ namespace mod_runtime {
 #ifndef _WIN32
 #pragma GCC visibility push(hidden)
 #endif
-    mod::puppet::Anchor Runtime::anchorNow(){if(anchorTick!=tickId){anchorMemo=mod::puppet::readLocalAnchor(*sampler);anchorTick=tickId;}return anchorMemo;}
+    mod::localplayer::Local Runtime::localNow(){
+        if(!sampler)return {};
+        if(localTick!=tickId){localMemo=mod::localplayer::resolve(*sampler);localTick=tickId;}return localMemo;}
+    mod::puppet::Anchor Runtime::anchorNow(){if(anchorTick!=tickId){anchorMemo=mod::puppet::readLocalAnchor(*sampler,localNow());anchorTick=tickId;}return anchorMemo;}
     bool Runtime::doubleBusy(uint64_t entity){if(!twin)return false;if(busyTick!=tickId||busyEntity!=entity){busyMemo=twin->gameUsesDouble(entity);busyTick=tickId;busyEntity=entity;}return busyMemo;}
     size_t Runtime::arenaIndex(mod::arenakinds::Kind k){return size_t(k);}
     size_t Runtime::arenaIndex(mod::arenaload::Boss b){return size_t(mod::arenakinds::ofBoss(b));}
@@ -14,7 +17,7 @@ namespace mod_runtime {
         const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
         g.loaded=cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)));
         g.play=g.loaded&&inWorldNow()&&!inEvent&&!cache.local.vehicle;
-        g.porter=anchorNow().entity;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&g.manager,8);return g;}
+        g.porter=anchorNow().entity;sampler->read(sampler->base+mod::game::GameActorManager::Slot,&g.manager,8);return g;}
     void Runtime::ensureWeaponSlots(){
         if(weaponSlotsTried||!sampler)return;weaponSlotsTried=true;
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
@@ -25,7 +28,7 @@ namespace mod_runtime {
     }
     void Runtime::trimWeaponSlots(uint64_t now){
         if(!sampler||!mod::weaponslots::installed())return;
-        uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
+        uint64_t manager=0;sampler->read(sampler->base+mod::game::GameActorManager::Slot,&manager,8);
         const uint64_t world=anchorNow().entity^(manager<<1);
         if(world!=weaponSlotsWorld||now>=weaponSlotsTrimAt){weaponSlotsWorld=world;weaponSlotsTrimAt=now+60000;
             if(const auto n=mod::weaponslots::trim(*sampler))note(("WEAPONSLOTS "+std::to_string(n)+" overflow chunk(s) with no slot in use given back\n").c_str());}
@@ -78,7 +81,7 @@ namespace mod_runtime {
         if(c.verb==hl::Verb::CliffAt||c.verb==hl::Verb::CliffRelease){
             if(!gameContext){note("HUMANLOAD cliff refused: not on the game thread\n");return;}
             try{const auto api=hl::nativeCliff(*sampler);
-                uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
+                uint64_t manager=0;sampler->read(sampler->base+mod::game::GameActorManager::Slot,&manager,8);
                 const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
                 if(cliffMade.world(anchorNow().entity,manager,cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)))))note("HUMANLOAD Cliff ownership forgotten: another world\n");
                 // The first complete load of Cliff's family (WW1, WW2 or Vietnam).
@@ -89,7 +92,7 @@ namespace mod_runtime {
             return;}
         if(c.verb==hl::Verb::At||c.verb==hl::Verb::Release){
             if(!gameContext){note("HUMANLOAD humanat refused: not on the game thread\n");return;}
-            try{uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
+            try{uint64_t manager=0;sampler->read(sampler->base+mod::game::GameActorManager::Slot,&manager,8);
                 const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
                 if(actorMade.world(anchorNow().entity,manager,cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)))))note("HUMANLOAD humanat ownership forgotten: another world\n");
                 if(c.verb==hl::Verb::At){auto api=hl::nativeActors(*sampler,hl::family(*c.kind));api.ground=groundFn();hl::actorsAt(*sampler,humanLoads[humanIndex(*c.kind)],c.count,c.at,c.yaw,actorMade,api,log,c.shell);}
@@ -150,14 +153,14 @@ namespace mod_runtime {
                 if(now>=until){note("SPAWN cleanup line dropped: the gate refused it for 120 s\n");continue;}
                 runSpawner(c,anchorNow(),true,until);}}
         if(!warriorMade.owned.empty()){   // warriorat's ids name other actors after a load: forgotten, never released there
-            uint64_t warriorManager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&warriorManager,8);
+            uint64_t warriorManager=0;sampler->read(sampler->base+mod::game::GameActorManager::Slot,&warriorManager,8);
             const auto warriorUi=mod::ui::read(*sampler,sampler->base,cache.available);
             const bool warriorLoaded=cache.available&&warriorUi.flagsKnown&&!(warriorUi.flags&(mod::ui::LoadingMask|mod::ui::bit(13)));
             if((!cache.available||warriorUi.flagsKnown)&&warriorMade.world(anchorNow().entity,warriorManager,warriorLoaded))
                 note("SPAWN warrior ownership forgotten at load/world change; old ids never released in the new world\n");}
         if(warriorMade.kept&&warriorMade.kept->listed){   // the unit warriorrestore made belongs to that actor manager only
             uint64_t manager=0;
-            if(sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8)&&manager&&manager!=warriorMade.kept->manager){
+            if(sampler->read(sampler->base+mod::game::GameActorManager::Slot,&manager,8)&&manager&&manager!=warriorMade.kept->manager){
                 warriorMade.kept->listed=false;note("SPAWN the restored warrior unit's actor manager is gone (another world): the unit is forgotten, the references stay until warriordrop\n");}}
         if(higgsWatchUntil&&now>=higgsWatchNext){
             note(mod::spawners::higgsWatch(*sampler,sampler->base,higgsMade).c_str());
@@ -170,15 +173,15 @@ namespace mod_runtime {
             catch(const std::exception& e){note(("SPAWN Higgs fall guard unavailable: "+std::string(e.what())+"\n").c_str());higgsFallNext=now+60000;}}
         if(!higgsMade.owned.empty()){
             const auto u=mod::ui::read(*sampler,sampler->base,cache.available);uint64_t manager=0;
-            sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
+            sampler->read(sampler->base+mod::game::GameActorManager::Slot,&manager,8);
             if((!cache.available||u.flagsKnown)&&higgsMade.world(anchorNow().entity,manager,
                 cache.available&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)))))
                 note("SPAWN Higgs ownership forgotten at load/world change; references retained\n");}
-        if(!cliffMade.owned.empty()){uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
+        if(!cliffMade.owned.empty()){uint64_t manager=0;sampler->read(sampler->base+mod::game::GameActorManager::Slot,&manager,8);
             const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
             if((!cache.available||u.flagsKnown)&&cliffMade.world(anchorNow().entity,manager,cache.available&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)))))
                 note("HUMANLOAD Cliff ownership forgotten at load/world change\n");}
-        if(!actorMade.owned.empty()){uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
+        if(!actorMade.owned.empty()){uint64_t manager=0;sampler->read(sampler->base+mod::game::GameActorManager::Slot,&manager,8);
             const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
             if((!cache.available||u.flagsKnown)&&actorMade.world(anchorNow().entity,manager,cache.available&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)))))
                 note("HUMANLOAD humanat ownership forgotten at load/world change\n");}
@@ -193,7 +196,7 @@ namespace mod_runtime {
         for(const auto& kindInfo:mod::humanload::kinds())if(const auto k=kindInfo.kind;mod::humanload::world(*sampler,humanLoads[humanIndex(k)])){
             humanForget(k,humanLoads[humanIndex(k)].resource);note((std::string("HUMANLOAD ")+mod::humanload::name(k)+": the world changed: its unit is the old world's; humanunload gives the request back\n").c_str());}
         if(higgsMade.kept&&higgsMade.kept->refs.listed){
-            uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
+            uint64_t manager=0;sampler->read(sampler->base+mod::game::GameActorManager::Slot,&manager,8);
             if(manager&&manager!=higgsMade.kept->refs.manager)higgsMade.kept->refs.listed=false;}
         using S=mod::spawners::KeepClear::Step;
         auto& keep=spawnMade.keep;if(!keep.on())return;
@@ -335,7 +338,7 @@ namespace mod_runtime {
                     const auto missions=mod::spawners::nativeMissions(*sampler);
                     h.missionKnown=missions.lookup&&missions.lookup(20615)!=0;
                     h.mission20615=missions.busy&&missions.busy(20615);}
-                uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
+                uint64_t manager=0;sampler->read(sampler->base+mod::game::GameActorManager::Slot,&manager,8);
                 higgsMade.world(anchor.entity,manager,g.loaded);
                 // Kept is read-only and remains available even if a native prologue is damaged.
                 auto api=c.verb==V::HiggsKept?mod::spawners::HiggsApi{}:mod::spawners::nativeHiggs(*sampler);
@@ -358,7 +361,7 @@ namespace mod_runtime {
             if(c.verb==V::WarriorRestore){auto context=roomExitContext(gameContext);
                 if(auto why=mod::roomexit::restoreGate(context);!why.empty()){log("SPAWN warriorrestore refused: "+why+"\n");return;}}
             try{auto wapi=mod::spawners::nativeWarriors(*sampler);uint64_t manager=0;
-                sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
+                sampler->read(sampler->base+mod::game::GameActorManager::Slot,&manager,8);
                 if(warriorMade.world(anchor.entity,manager,g.loaded))log("SPAWN warrior identities reset for this world\n");
                 if(c.verb==V::WarriorKeep)mod::spawners::warriorKeep(*sampler,sampler->base,c,warriorMade,wapi,log);
                 else if(c.verb==V::WarriorRestore)mod::spawners::warriorRestore(*sampler,sampler->base,warriorMade,wapi,log);
@@ -458,7 +461,7 @@ namespace mod_runtime {
             else if(c.verb==V::CatcherFarDrop){auto farApi=mod::spawners::nativeFar(*sampler);if(!mod::spawners::catcherFarDrop(*sampler,sampler->base,c,farApi,farState,log))spawnRefused("catcherfar_drop refused");}
             else if(c.verb==V::WarriorAt||c.verb==V::WarriorRelease){
                 auto api=mod::spawners::nativeMules(*sampler);uint64_t manager=0;
-                sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
+                sampler->read(sampler->base+mod::game::GameActorManager::Slot,&manager,8);
                 if(warriorMade.world(anchor.entity,manager,g.loaded))log("SPAWN warrior identities reset for this world\n");
                 if(c.verb==V::WarriorAt)mod::spawners::warriorAt(*sampler,sampler->base,c,api,warriorMade,log);
                 else mod::spawners::warriorRelease(*sampler,sampler->base,api,warriorMade,log);}

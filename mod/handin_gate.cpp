@@ -12,7 +12,7 @@ bool array(uint64_t at,size_t n,size_t stride){return (!n||at)&&n<=std::numeric_
 }
 Page readPage(const Read& read,uint64_t base){
     Page p;uint64_t u=0,vt=0,owner=0;uint8_t mode=255;
-    if(!get(read,base+Ui,u)||!u||!get(read,u,vt)||vt!=base+UiClass||!get(read,u+0x1c8,p.owner)||!p.owner||
+    if(!get(read,base+game::UIHub::Slot,u)||!u||!get(read,u,vt)||vt!=base+game::UIHub::Vtable||!get(read,u+0x1c8,p.owner)||!p.owner||
        !get(read,p.owner+0x20,mode))return {};
     if(mode)return {true,0,0}; // another hand-over mode; never install its differently defined table
     if(!get(read,p.owner+0x178,p.object))return {};

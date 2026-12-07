@@ -25,7 +25,7 @@ double dist3(const Vec3& a,const Vec3& b){double d=0;for(int i=0;i<3;++i)d+=(a[s
 std::optional<Vec3> vec(const discovery::Sampler& s,uint64_t at){Vec3 v{};if(!at||!s.read(at,v.data(),24)||!sane(v))return std::nullopt;return v;}
 // The entity of an actor: the weak link +0x68 less 0x20 [rec: multitarget.h actorEntity].
 uint64_t entityOf(const discovery::Sampler& s,uint64_t actor){
-    const auto link=q(s,actor+ActorEntityLink);if(!link||*link<0x20||!pointerLike(*link-0x20))return 0;return *link-0x20;}
+    const auto link=q(s,actor+game::GameActor::EntityWeak);if(!link||*link<game::WeakPtrRTTITarget::Bias||!pointerLike(*link-game::WeakPtrRTTITarget::Bias))return 0;return *link-game::WeakPtrRTTITarget::Bias;}
 }
 const char* kindName(Kind k){return k==Kind::Gazer?"gazer":k==Kind::Catcher?"catcher":"hands";}
 
@@ -34,19 +34,19 @@ std::vector<Ref> enumerate(const discovery::Sampler& s,uint64_t base,const Catch
     std::vector<Ref> out;
     for(const auto& g:bts::readGazers(s,base,true)){Ref r;r.kind=Kind::Gazer;r.actor=g.address;r.entity=entityOf(s,g.address);r.uuid=g.uuid;r.hasUuid=g.uuid!=std::array<uint8_t,16>{};out.push_back(r);}
     uint64_t C=0,records=0;int32_t n=0;
-    if(s.read(base+CatcherManagerSlot,&C,8)&&C&&s.read(C+0x88,&n,4)&&s.read(C+0x90,&records,8)&&records&&n>0&&n<=64)
-        for(int32_t i=0;i<n;++i){uint8_t rec[0x110];if(!s.read(records+0x110*uint64_t(i),rec,sizeof rec)||rec[0xf0])continue;
-            uint64_t weak=0;uint32_t id=0;std::memcpy(&weak,rec,8);std::memcpy(&id,rec+0x20,4);
-            if(weak<0x20||!pointerLike(weak-0x20))continue;
-            Ref r;r.kind=Kind::Catcher;r.entity=weak-0x20;r.id=id;r.type=rec[0x28];r.actor=catcherActor?catcherActor(id,r.type):0;
+    if(s.read(base+game::DSCatcherManager::Slot,&C,8)&&C&&s.read(C+game::DSCatcherManager::RecordCount,&n,4)&&s.read(C+game::DSCatcherManager::Records,&records,8)&&records&&n>0&&n<=64)
+        for(int32_t i=0;i<n;++i){uint8_t rec[game::CatcherRecord::Stride];if(!s.read(records+game::CatcherRecord::Stride*uint64_t(i),rec,sizeof rec)||rec[game::CatcherRecord::Ended])continue;
+            uint64_t weak=0;uint32_t id=0;std::memcpy(&weak,rec,8);std::memcpy(&id,rec+game::CatcherRecord::Id,4);
+            if(weak<game::WeakPtrRTTITarget::Bias||!pointerLike(weak-game::WeakPtrRTTITarget::Bias))continue;
+            Ref r;r.kind=Kind::Catcher;r.entity=weak-game::WeakPtrRTTITarget::Bias;r.id=id;r.type=rec[game::CatcherRecord::Type];r.actor=catcherActor?catcherActor(id,r.type):0;
             out.push_back(r);}
     uint64_t H=0,weak=0;
-    if(s.read(base+HunterManagerSlot,&H,8)&&H&&s.read(H+HunterCrowd,&weak,8)&&weak>0x20&&pointerLike(weak-0x20)){Ref r;r.kind=Kind::Hands;r.entity=weak-0x20;out.push_back(r);}
+    if(s.read(base+game::HunterManager::Slot,&H,8)&&H&&s.read(H+game::HunterManager::CrowdWeak,&weak,8)&&weak>game::WeakPtrRTTITarget::Bias&&pointerLike(weak-game::WeakPtrRTTITarget::Bias)){Ref r;r.kind=Kind::Hands;r.entity=weak-game::WeakPtrRTTITarget::Bias;out.push_back(r);}
     return out;
 }
 std::optional<Vec3> placeOf(const discovery::Sampler& s,const Ref& r){
-    if(r.actor)if(auto p=vec(s,r.actor+ActorPlace))return p;
-    if(r.entity)return vec(s,r.entity+EntityPlace);
+    if(r.actor)if(auto p=vec(s,r.actor+game::GameActor::Place))return p;
+    if(r.entity)return vec(s,r.entity+game::Entity::Position);
     return std::nullopt;
 }
 
@@ -58,7 +58,7 @@ std::array<float,9> basisOf(double yawDeg){
 }
 std::optional<Skeleton> skeletonOf(const discovery::Sampler& s,uint64_t entity){
     uint64_t m=0,sk=0,b=0;int32_t k=0,n=0;
-    if(!entity||!s.read(entity+EntityModel,&m,8)||!pointerLike(m)||!s.read(m+0x250,&k,4)||k<0||k>1||!s.read(m+0x190+0x70ull*uint64_t(k),&sk,8)||!pointerLike(sk)
+    if(!entity||!s.read(entity+game::Entity::Model,&m,8)||!pointerLike(m)||!s.read(m+0x250,&k,4)||k<0||k>1||!s.read(m+0x190+0x70ull*uint64_t(k),&sk,8)||!pointerLike(sk)
        ||!s.read(sk+0x20,&n,4)||n<=0||n>int32_t(MaxJoints)||!s.read(m+0x1a0+0x70ull*uint64_t(k),&b,8)||!pointerLike(b))return std::nullopt;
     return Skeleton{uint32_t(n),b};
 }
@@ -87,8 +87,8 @@ std::optional<std::pair<double,double>> poseDiff(const discovery::Sampler& s,uin
 }
 namespace {
 std::optional<std::vector<Comp>> componentsOf(const discovery::Sampler& s,uint64_t base,uint64_t entity){
-    uint32_t n=0;auto array=q(s,entity+0x98);
-    if(!s.read(entity+0x90,&n,4)||!array||(n&&!pointerLike(*array))||n>256)return std::nullopt;
+    uint32_t n=0;auto array=q(s,entity+game::Entity::Components);
+    if(!s.read(entity+game::Entity::ComponentCount,&n,4)||!array||(n&&!pointerLike(*array))||n>256)return std::nullopt;
     std::vector<Comp> out;
     for(uint32_t i=0;i<n;++i){auto p=q(s,*array+8*uint64_t(i));if(!p||!pointerLike(*p))continue;
         Comp c;c.address=*p;if(auto v=q(s,*p)){c.vtable=*v;if(auto name=multitarget::className(s,base,*v))c.name=*name;}out.push_back(c);}
@@ -99,7 +99,7 @@ std::optional<Anim> animOf(const discovery::Sampler& s,uint64_t entity,const std
     for(const auto& c:comps){
         if(c.name.find("AnimationManager")==std::string::npos)continue;
         uint32_t n=0;uint64_t slots=0,owner=0;
-        if(!s.read(c.address+0x50,&n,4)||!n||n>MaxRecords||!s.read(c.address+0x58,&slots,8)||!pointerLike(slots)||!s.read(c.address+0x48,&owner,8)||owner!=entity)continue;
+        if(!s.read(c.address+0x50,&n,4)||!n||n>MaxRecords||!s.read(c.address+0x58,&slots,8)||!pointerLike(slots)||!s.read(c.address+game::EntityComponent::Owner,&owner,8)||owner!=entity)continue;
         Anim a;a.manager=c.address;a.name=c.name;a.records=n;std::vector<std::string> names(n);
         for(uint32_t i=0;i<n;++i){uint64_t nm=0;char t[48]{};uint32_t raw=0;
             if(q(s,slots+48ull*i).has_value()){nm=*q(s,slots+48ull*i);if(pointerLike(nm))s.read(nm,t,sizeof t-1);}
@@ -141,10 +141,10 @@ Ai aiOf(const discovery::Sampler& s,uint64_t base,uint64_t entity,const std::vec
 }
 Bt read(const discovery::Sampler& s,uint64_t base,const Ref& r,const Vec3& porter,bool porterKnown){
     Bt b;b.ref=r;
-    if(r.actor){b.actorPlace=vec(s,r.actor+ActorPlace);b.live=get<uint8_t>(s,r.actor+ActorLive);b.lod=get<uint32_t>(s,r.actor+ActorLod);
+    if(r.actor){b.actorPlace=vec(s,r.actor+game::GameActor::Place);b.live=get<uint8_t>(s,r.actor+game::GameActor::Live);b.lod=get<uint32_t>(s,r.actor+game::GameActor::Lod);
         float basis[9]{};if(s.read(r.actor+ActorBasis,basis,sizeof basis)&&std::isfinite(basis[0])&&std::isfinite(basis[3]))b.yaw=yawOf(basis);}
-    if(r.entity){b.entityPlace=vec(s,r.entity+EntityPlace);
-        if(!b.yaw){float basis[9]{};if(s.read(r.entity+EntityBasis,basis,sizeof basis)&&std::isfinite(basis[0])&&std::isfinite(basis[3]))b.yaw=yawOf(basis);}}
+    if(r.entity){b.entityPlace=vec(s,r.entity+game::Entity::Position);
+        if(!b.yaw){float basis[9]{};if(s.read(r.entity+game::Entity::Rotation,basis,sizeof basis)&&std::isfinite(basis[0])&&std::isfinite(basis[3]))b.yaw=yawOf(basis);}}
     if(porterKnown)if(const auto p=placeOf(s,r))b.distance=dist3(*p,porter);
     if(r.entity)b.components=componentsOf(s,base,r.entity);
     if(r.entity&&b.components){b.anim=animOf(s,r.entity,*b.components);b.ai=aiOf(s,base,r.entity,*b.components);}
@@ -172,11 +172,11 @@ Bt read(const discovery::Sampler& s,uint64_t base,const Ref& r,const Vec3& porte
             if(b.kValid){b.rate=get<float>(s,k->address+KRate);b.source=get<uint8_t>(s,k->address+KSource);b.kState=q(s,k->address+KState);
                 b.kStateIsActor=b.kState&&*b.kState==a+ActorState;b.kParam=q(s,k->address+KParam);b.kHistory=q(s,k->address+KHistory);
                 b.kRaw.resize(KRawBytes);if(!s.read(k->address,b.kRaw.data(),KRawBytes))b.kRaw.clear();}}}
-    if(r.kind==Kind::Catcher&&r.entity&&b.components)if(const Comp* c=[&]()->const Comp*{for(const auto& k:*b.components)if(k.vtable==base+CatcherBaseVtable)return &k;return nullptr;}()){
-        const auto owner=q(s,c->address+0x48);
-        if(owner==std::optional<uint64_t>(r.entity)){b.baseComponent=c->address;b.full=get<float>(s,c->address+CatcherFull);b.life=get<float>(s,c->address+CatcherLife);
-            b.shown=get<float>(s,c->address+CatcherShown);b.target=vec(s,c->address+CatcherTarget);}}
-    if(r.kind==Kind::Catcher&&r.actor){b.lod=get<uint32_t>(s,r.actor+ActorLod);}
+    if(r.kind==Kind::Catcher&&r.entity&&b.components)if(const Comp* c=[&]()->const Comp*{for(const auto& k:*b.components)if(k.vtable==base+game::DSCatcherBaseComponent::Vtable)return &k;return nullptr;}()){
+        const auto owner=q(s,c->address+game::EntityComponent::Owner);
+        if(owner==std::optional<uint64_t>(r.entity)){b.baseComponent=c->address;b.full=get<float>(s,c->address+game::DSCatcherBaseComponent::Full);b.life=get<float>(s,c->address+game::DSCatcherBaseComponent::Life);
+            b.shown=get<float>(s,c->address+game::DSCatcherBaseComponent::Bar);b.target=vec(s,c->address+game::DSCatcherBaseComponent::Target);}}
+    if(r.kind==Kind::Catcher&&r.actor){b.lod=get<uint32_t>(s,r.actor+game::GameActor::Lod);}
     if(r.kind==Kind::Hands&&r.entity&&b.components)for(const auto& c:*b.components)if(c.name=="DSHunterCrowdComponent"){
         b.baseComponent=c.address;b.crowdState=get<uint8_t>(s,c.address+CrowdState);b.centre=vec(s,c.address+CrowdCentre);break;}
     return b;
@@ -242,9 +242,9 @@ std::string pauseCheck(const discovery::Sampler& s,uint64_t base){
     uint64_t v=0;
     if(!s.read(base+KnowledgeVtable+SlotKnowledgeUpdate,&v,8))return "the knowledge class's vtable is unreadable";
     if(v!=base+FnKnowledgeUpdate)return "the knowledge update slot holds another function";
-    if(!s.read(base+GazerActorVtable+SlotActorUpdate,&v,8))return "the gazer actor's vtable is unreadable";
+    if(!s.read(base+game::DSGazerGameActor::Vtable+SlotActorUpdate,&v,8))return "the gazer actor's vtable is unreadable";
     if(v!=base+FnActorUpdate)return "the gazer actor update slot holds another function";
-    if(!s.read(base+GazerActorVtable+SlotActorSuspended,&v,8))return "the gazer actor's vtable is unreadable";
+    if(!s.read(base+game::DSGazerGameActor::Vtable+SlotActorSuspended,&v,8))return "the gazer actor's vtable is unreadable";
     if(v!=base+FnSuspended)return "the suspended-test slot holds another function";
 #ifndef MUTANT_BTPROBE_PINS
     if(!bytesAre(s,base+FnKnowledgeUpdate,KnowledgeBytes,sizeof KnowledgeBytes))return "the knowledge update's bytes differ from build 13300582";
@@ -479,8 +479,8 @@ std::string Probe::validate(const Ref& r,const Frame& f,bool needActor){
     else if(needActor&&!r.actor)return "the actor is not known (a catcher's actor is found by its fight id)";
     if(r.actor){
         uint8_t live=0;uint64_t vt=0;
-        if(!s.read(r.actor+ActorLive,&live,1)||!live)return "the actor is not live";
-        if(!s.read(r.actor,&vt,8)||vt!=f.base+(r.kind==Kind::Catcher?CatcherActorVtable:GazerActorVtable))return "the actor's class is not the expected one";
+        if(!s.read(r.actor+game::GameActor::Live,&live,1)||!live)return "the actor is not live";
+        if(!s.read(r.actor,&vt,8)||vt!=f.base+(r.kind==Kind::Catcher?game::DSCatcherGameActor::Vtable:game::DSGazerGameActor::Vtable))return "the actor's class is not the expected one";
 #ifndef MUTANT_BTPROBE_STALE
         if(entityOf(s,r.actor)!=r.entity||!r.entity)return "the actor no longer owns that entity";
 #endif
@@ -508,8 +508,8 @@ std::string Probe::doPlace(const Ref& r,const bossapi::Transform& t,const Frame&
     for(float v:t.basis)if(!std::isfinite(v)||std::fabs(v)>1.01f)return "the basis is out of range";
     if(remember){bool known=false;for(const auto& p:placed_)known=known||sameRef(p.ref,r);
         if(!known){Placed p;p.ref=r;
-            p.actorOk=readTransform(*f.s,r.actor+ActorPlace,r.actor+ActorBasis,p.actorT);
-            p.entityOk=readTransform(*f.s,r.entity+EntityPlace,r.entity+EntityBasis,p.entityT);
+            p.actorOk=readTransform(*f.s,r.actor+game::GameActor::Place,r.actor+ActorBasis,p.actorT);
+            p.entityOk=readTransform(*f.s,r.entity+game::Entity::Position,r.entity+game::Entity::Rotation,p.entityT);
             placed_.push_back(p);}}
     n_.setEntity(r.entity,&t);n_.setActor(r.actor,&t);   // the entity first: the actor update copies the entity's place into the actor
     return {};
@@ -613,7 +613,7 @@ std::vector<std::string> Probe::run(const Command& c,const Gate& g,const Frame& 
         if(std::string w=startPose(*b,-1,f);!w.empty()){out.push_back(say(verb,false,"DST's pose hook: "+w));return out;}
         copy_=Copy{};copy_.on=true;copy_.src=*a;copy_.dst=*b;copy_.joints=sa->joints;copy_.buf.resize(size_t(sa->joints)*0x30);
         // The place DST has now is put back by off.
-        {Placed p;p.ref=*b;p.actorOk=readTransform(s,b->actor+ActorPlace,b->actor+ActorBasis,p.actorT);p.entityOk=readTransform(s,b->entity+EntityPlace,b->entity+EntityBasis,p.entityT);placed_.push_back(p);}
+        {Placed p;p.ref=*b;p.actorOk=readTransform(s,b->actor+game::GameActor::Place,b->actor+ActorBasis,p.actorT);p.entityOk=readTransform(s,b->entity+game::Entity::Position,b->entity+game::Entity::Rotation,p.entityT);placed_.push_back(p);}
         std::vector<std::pair<Ref,int>> want;for(const auto& p:pose_)want.push_back({p.ref,p.bend});rebuildPose(want,&copy_.dst);
         out.push_back(say(verb,true,"DST paused (knowledge and actor), asleep "+asleep+"; copying "+std::to_string(sa->joints)+" joints each frame, offset "+*num(CopyOffsetM,1)+" m east"));
         return out;}
@@ -639,17 +639,17 @@ std::vector<std::string> Probe::run(const Command& c,const Gate& g,const Frame& 
         const std::string w=doPause(*r,c.on,c.actor,f);
         out.push_back(say(verb,w.empty(),w.empty()?std::string(c.on?(c.actor?"knowledge update skipped and the actor's suspended bit set":"knowledge update skipped"):"lifted"):w));break;}
     case Verb::Place:{
-        const auto cur=basisAt(s,r->actor?r->actor+ActorBasis:r->entity+EntityBasis);
+        const auto cur=basisAt(s,r->actor?r->actor+ActorBasis:r->entity+game::Entity::Rotation);
         if(!c.yaw&&!cur){out.push_back(say(verb,false,"the current basis does not read"));break;}
         const auto t=transformOf(c.at,c.yaw?basisOf(*c.yaw):*cur);
         const std::string w=doPlace(*r,t,f,true);
         if(!w.empty()){out.push_back(say(verb,false,w));break;}
-        const auto ap=vec(s,r->actor+ActorPlace),ep=vec(s,r->entity+EntityPlace);
+        const auto ap=vec(s,r->actor+game::GameActor::Place),ep=vec(s,r->entity+game::Entity::Position);
         std::string info="actor "+(ap?*pos(ap):std::string("unreadable"))+" entity "+(ep?*pos(ep):std::string("unreadable"));
         const bool ok=ap&&ep&&dist3(*ap,c.at)<0.01&&dist3(*ep,c.at)<0.01;
         out.push_back(say(verb,ok,ok?info:"read back differs from the point: "+info));break;}
     case Verb::Hold:{
-        const auto p=vec(s,r->actor?r->actor+ActorPlace:r->entity+EntityPlace);const auto m=basisAt(s,r->actor?r->actor+ActorBasis:r->entity+EntityBasis);
+        const auto p=vec(s,r->actor?r->actor+game::GameActor::Place:r->entity+game::Entity::Position);const auto m=basisAt(s,r->actor?r->actor+ActorBasis:r->entity+game::Entity::Rotation);
         if(!p||!m){out.push_back(say(verb,false,"the place does not read"));break;}
         const auto t=transformOf(*p,*m);
         if(std::string w=doPlace(*r,t,f,true);!w.empty()){out.push_back(say(verb,false,w));break;}
@@ -699,7 +699,7 @@ std::vector<std::string> Probe::frame(const Frame& f){
     for(auto it=held_.begin();it!=held_.end();){
         if(std::string w=validate(it->ref,f,true);!w.empty()){out.push_back(say("hold",false,"stopped: "+w));
             placed_.erase(std::remove_if(placed_.begin(),placed_.end(),[&](const Placed& p){return sameRef(p.ref,it->ref);}),placed_.end());it=held_.erase(it);continue;}
-        const auto ap=vec(s,it->ref.actor+ActorPlace),ep=vec(s,it->ref.entity+EntityPlace);
+        const auto ap=vec(s,it->ref.actor+game::GameActor::Place),ep=vec(s,it->ref.entity+game::Entity::Position);
         const Vec3 want{it->want.position[0],it->want.position[1],it->want.position[2]};
         const double da=ap?dist3(*ap,want):1e9,de=ep?dist3(*ep,want):1e9;
         ++it->frames;
@@ -732,11 +732,11 @@ std::vector<std::string> Probe::frame(const Frame& f){
         std::string w=validate(copy_.src,f,true);if(w.empty())w=validate(copy_.dst,f,true);
         if(!w.empty()){out.push_back(say("copy",false,"stopped: "+w));
             auto o=off(f,"copy stopped",false);out.insert(out.end(),o.begin(),o.end());return out;}
-        const auto sp=vec(s,copy_.src.actor+ActorPlace);const auto sm=basisAt(s,copy_.src.actor+ActorBasis);
+        const auto sp=vec(s,copy_.src.actor+game::GameActor::Place);const auto sm=basisAt(s,copy_.src.actor+ActorBasis);
         if(!sp||!sm){++copy_.fails;}
         else{
             const Vec3 target{(*sp)[0]+CopyOffsetM,(*sp)[1],(*sp)[2]};
-            if(const auto dp=vec(s,copy_.dst.actor+ActorPlace);dp&&copy_.frames)copy_.maxDrift=std::max(copy_.maxDrift,dist3(*dp,copy_.last));
+            if(const auto dp=vec(s,copy_.dst.actor+game::GameActor::Place);dp&&copy_.frames)copy_.maxDrift=std::max(copy_.maxDrift,dist3(*dp,copy_.last));
             const auto t=transformOf(target,*sm);copy_.last=target;
             if(const std::string e=doPlace(copy_.dst,t,f,false);!e.empty())++copy_.fails;
             const auto sk=skeletonOf(s,copy_.src.entity);
