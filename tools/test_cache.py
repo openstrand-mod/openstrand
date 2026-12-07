@@ -19,6 +19,7 @@ Add a path here when a suite starts reading one; a missing path is a wrong skip,
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -141,6 +142,215 @@ def plan(names=None, force=None, root=ROOT):
             result[name] = (False, f"unchanged since it passed at {hit.get('time', '?')} on {hit.get('branch', '?')}{how}; {count} files", key)
         else:
             result[name] = (True, f'no recorded pass for these {count} files and tool versions', key)
+    return result
+
+
+# ---- Per-unit keys (test_par --changed) ----
+# A unit (one make target that test_par runs) is keyed by what it really reads, so an edit reruns only the units that
+# build or run the edited file:
+#   - its commands: `make -n -B -w TARGET`, every command of the target and of all its prerequisites as if all were out
+#     of date (recursive makes included), with this checkout's path taken out so worktrees share records;
+#   - every source file those commands name, closed over C/C++ includes ("x" and <x> against -I folders), Python imports
+#     and path literals in the sources (a test's fixture, a module run with -m), each by content;
+#   - the suite's other files (fixtures, data, docs: anything but C/C++, Python and Makefiles under the suite's paths), the tool
+#     versions and the mutant settings, as for the suite key.
+# A unit whose Python lists folders (glob, iterdir, os.walk, git ls-files: the audits and checks that read every
+# source) cannot be scanned that way and takes the whole suite's files instead, as before. A glob for logs or other
+# data (`*.log`, `*.json`, ...: what a test reads back from its own temporary folder, or fixtures, which are in every
+# unit's key anyway) does not count; a glob for code (`*.cpp`, `*.h`, `*.py`, `*`) does.
+CODE_EXT = {'.cpp', '.cc', '.c', '.h', '.hpp', '.inc', '.py'}
+LISTS_FILES = re.compile(r'\.iterdir\(|\b(os\.walk|listdir|scandir|glob\.glob)\(|ls-files')
+GLOB = re.compile(r'\.r?glob\(\s*(?:[\'"]([^\'"]*)[\'"])?')
+# Build and test machinery that lists folders of its own (the object cache, temporary game folders) or every header only
+# to choose what to recompile (mutants.py); what it compiles is still in the unit's commands and includes.
+LISTS_OWN = {'tools/objcache.py', 'mod/mutants.py', 'mod/fakeworld.py'}
+INCLUDE = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]', re.M)
+LITERAL = re.compile(r'"([^"\\\n]{1,200})"|\'([^\'\\\n]{1,200})\'')
+IMPORT = re.compile(r'^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w.]+(?:\s*,\s*[\w.]+)*))', re.M)
+ENTER = re.compile(r"^make(?:\[\d+\])?: Entering directory '(.*)'$")
+TOKEN = re.compile(r'[\s"\';()|&<>,]+')
+TOP = {'', '.', '..'}
+
+
+def is_code(name):
+    """Code is followed through the commands; a Makefile through the commands it expands to (`make -n -B`)."""
+    return Path(name).suffix in CODE_EXT or Path(name).name == 'Makefile'
+
+
+def lists_code(text):
+    """Whether Python text lists folders for code: any iterdir/walk/listdir/ls-files, or a glob for code or for everything."""
+    if LISTS_FILES.search(text):
+        return True
+    for m in GLOB.finditer(text):
+        pattern = m.group(1)
+        if pattern is None or pattern.endswith('*') or Path(pattern).suffix in CODE_EXT:
+            return True
+    return False
+
+
+def dry_run(directory, target, root=ROOT):
+    """The commands of a make target and all its prerequisites as if everything were out of date, and the folders they run in."""
+    env = {k: v for k, v in os.environ.items() if k not in ('MAKEFLAGS', 'MFLAGS', 'MAKELEVEL', 'MAKEOVERRIDES', 'JOBS')}
+    out = subprocess.run(['make', '-n', '-B', '-w', '-C', str(Path(root) / directory), target], capture_output=True, text=True,
+                         env=env, stdin=subprocess.DEVNULL, timeout=120)
+    return out.stdout + (f'\nexit {out.returncode}\n{out.stderr}' if out.returncode else '')
+
+
+class Scanner:
+    """The closure of source files a unit's commands read, from one tree (tracked and untracked files, not ignored)."""
+
+    def __init__(self, root=ROOT):
+        self.root = Path(root).resolve()
+        self.known = set(files(['.'], self.root))
+        self.dirs = {}
+        for f in self.known:
+            parts = f.split('/')
+            for i in range(1, len(parts)):
+                self.dirs.setdefault('/'.join(parts[:i]), []).append(f)
+        self.parsed = {}
+
+    def rel(self, path):
+        try:
+            r = Path(os.path.normpath(path)).relative_to(self.root).as_posix()
+        except ValueError:
+            return None
+        return r
+
+    def resolve(self, name, bases, folders=False):
+        """Known files (and, for folders=True, the files under a known folder below the top level) that NAME names."""
+        found = []
+        for base in bases:
+            for candidate in (name, name + '.py'):
+                r = self.rel(Path(base) / candidate)
+                if r is None or r in TOP:
+                    continue
+                if r in self.known:
+                    found.append(r)
+                elif folders and r in self.dirs and '/' in r:
+                    found.extend(self.dirs[r])
+        return found
+
+    def parse(self, rel, cwds, includes):
+        """(files this file names, whether it lists folders)."""
+        memo = (rel, tuple(cwds), tuple(includes))
+        if memo in self.parsed:
+            return self.parsed[memo]
+        path = self.root / rel
+        ext = path.suffix
+        names, lists = [], False
+        if ext in CODE_EXT:
+            text = path.read_text(errors='replace')
+            here = [path.parent]
+            if ext == '.py':
+                lists = rel not in LISTS_OWN and lists_code(text)
+                for m in IMPORT.finditer(text):
+                    for module in (m.group(1) or m.group(2)).split(','):
+                        module = module.strip().split(' ')[0].split('.')[0]
+                        if module:
+                            names += self.resolve(module + '.py', here + [self.root / 'tools', self.root / 'mod'] + cwds)
+            else:
+                for kind, name in INCLUDE.findall(text):
+                    names += self.resolve(name, (here if kind == '"' else []) + includes)
+            for m in LITERAL.finditer(text):
+                lit = m.group(1) or m.group(2)
+                if ('/' in lit or '.' in lit or '_' in lit) and ' ' not in lit and '%' not in lit and '{' not in lit:
+                    names += self.resolve(lit, here + cwds + [self.root], folders=True)
+        self.parsed[memo] = (names, lists)
+        return self.parsed[memo]
+
+    def closure(self, text, directory):
+        """(sorted files, lists folders?) for the commands of one dry run started in DIRECTORY."""
+        cwd = self.root / directory
+        stack, cwds, includes, seeds = [cwd], [cwd], [], []
+        for line in text.splitlines():
+            m = ENTER.match(line)
+            if m:
+                stack.append(Path(m.group(1)))
+                cwds.append(stack[-1])
+                continue
+            if re.match(r'^make(?:\[\d+\])?: Leaving directory', line):
+                stack.pop() if len(stack) > 1 else None
+                continue
+            here = [stack[-1]]
+            tokens = [t for t in TOKEN.split(line) if t]
+            for i, t in enumerate(tokens):
+                if t == 'cd' and i + 1 < len(tokens):
+                    here.append((stack[-1] / tokens[i + 1]).resolve())
+            for t in tokens:
+                if t.startswith('-I') and len(t) > 2:
+                    includes.append((stack[-1] / t[2:]).resolve())
+                elif not t.startswith('-'):
+                    seeds += self.resolve(t, here)
+        seen, todo, lists = set(), list(seeds), False
+        cwds = list(dict.fromkeys(cwds))
+        includes = list(dict.fromkeys(includes))
+        while todo:
+            f = todo.pop()
+            if f in seen:
+                continue
+            seen.add(f)
+            names, l = self.parse(f, cwds, includes)
+            lists |= l
+            todo.extend(n for n in names if n not in seen)
+        return sorted(seen), lists
+
+
+def digests(names, root=ROOT):
+    names = [n for n in names if (Path(root) / n).is_file()]
+    if not names:
+        return {}
+    out = subprocess.run(['git', '-C', str(root), 'hash-object', '--stdin-paths'], input='\n'.join(names) + '\n',
+                         capture_output=True, text=True, check=True).stdout.split()
+    return dict(zip(names, out))
+
+
+def unit_keys(units, root=ROOT, versions=None, jobs=8):
+    """{unit name: (key, number of files, lists folders?)} for [(name, directory, target, suite), ...]."""
+    from concurrent.futures import ThreadPoolExecutor
+    root = Path(root).resolve()
+    scanner = Scanner(root)
+    with ThreadPoolExecutor(jobs) as pool:
+        texts = list(pool.map(lambda u: dry_run(u[1], u[2], root), units))
+    texts = [t.replace(str(root), '<root>') for t in texts]
+    closures = [scanner.closure(t.replace('<root>', str(root)), u[1]) for t, u in zip(texts, units)]
+    suites = sorted({u[3] for u in units})
+    suite_files = {s: [f for f in files(SUITES[s]['paths'], root)] for s in suites}
+    wanted = set(f for c in closures for f in c[0]) | set(f for fs in suite_files.values() for f in fs)
+    digest = digests(sorted(wanted), root)
+    versions = versions or {}
+    for s in suites:
+        for tool in SUITES[s]['tools']:
+            versions.setdefault(tool, tool_version(tool))
+    result = {}
+    for (name, directory, target, suite), text, (closure, lists) in zip(units, texts, closures):
+        h = hashlib.sha256(f'unit {directory} {target}\n{text}'.encode())
+        chosen = suite_files[suite] if lists else sorted(set(closure) | {f for f in suite_files[suite] if not is_code(f)})
+        for f in chosen:
+            h.update(f'{f}\0{digest.get(f, "absent")}\n'.encode())
+        for tool in SUITES[suite]['tools']:
+            h.update(f'\n{tool}={versions[tool]}'.encode())
+        result[name] = (h.hexdigest()[:24], len(chosen), lists)
+    return result
+
+
+def unit_record_name(name):
+    return 'units/' + name.replace('/', '__')
+
+
+def plan_units(units, force=None, root=ROOT, keys=None):
+    """{unit name: (run?, reason, key)}."""
+    force = bool(os.environ.get('FORCE')) if force is None else force
+    keys = keys or unit_keys(units, root)
+    result = {}
+    for u in units:
+        key, count, lists = keys[u[0]]
+        hit = None if force else lookup(unit_record_name(u[0]), key)
+        if force:
+            result[u[0]] = (True, 'FORCE', key)
+        elif hit:
+            result[u[0]] = (False, f"unchanged since it passed at {hit.get('time', '?')}; {count} files{' (whole suite)' if lists else ''}", key)
+        else:
+            result[u[0]] = (True, f"no recorded pass for these {count} files{' (whole suite)' if lists else ''}", key)
     return result
 
 
