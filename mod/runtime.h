@@ -1770,7 +1770,7 @@ struct Runtime final {
     // entry. A running script's waitui step is answered here.
     std::filesystem::path uiCommand;mod::ui::Watch uiWatch;bool uiOn=false;
     mod::cutscene::Watch cutsceneWatch;
-    mod::cutscene::Vote cutvote;mod::cutscene::Policy cutvotePolicy;mod::cutscene::Identify cutvoteIdentity;
+    mod::cutscene::Vote cutvote;mod::cutscene::Policy cutvotePolicy;mod::cutscene::Identify cutvoteIdentity{mod::cutscene::Identify::SettleMs};
     mod::cutscene::Trigger cutvoteTrigger;mod::cutscene::Scene cutvoteScene;mod::cutscene::Step cutvoteStep;
     mod::cutscene::GroupView cutvoteGroup;
     uint64_t cutvoteOrdersAt=0;bool cutvoteLab=false,cutvoteBypass=false,cutvoteWarned=false;

@@ -111,10 +111,10 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `free_build` | bool | false | Every rule on where a structure may stand is off | [doc](features/free-build.md) |
 | `chat` | bool | false | Y: text chat through the server | [doc](features/chat.md#text-chat) |
 | `quick_chat` | bool | false | Hold X: a wheel of eight fixed lines | [doc](features/chat.md#quick-chat-in-group-play) |
-| `player_map` | bool | false | The other players on the game's map | [doc](features/player-map.md#players-on-the-map) |
+| `player_map` | bool | false | The other players on the game's map; presence to the relay while alone | [doc](features/player-map.md#players-on-the-map) |
 | `player_hud` | bool | false | Far players as HUD markers | [doc](features/player-map.md#far-players-on-the-hud) |
 | `group_markers` | bool | false | Map pins shared between players | [doc](features/map-markers.md) |
-| `travel` | bool | false | **Go to player** on the server page | [doc](features/travel.md) |
+| `travel` | bool | false | **Go to player** on the server page; presence to the relay while alone | [doc](features/travel.md) |
 | `player_colours` | bool | false | A colour per player on names, chat and pings | [doc](features/player-colours.md) |
 
 ### Other players and the relay
