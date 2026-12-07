@@ -11,13 +11,12 @@ import ctypes as c
 from pathlib import Path
 import sys
 import tempfile
-import test_strand_notices as strand
-from test_testmode import Game,oracle
+from fakeworld import pump_all as pump, free_port, PREFIX, Server, SoloGame as Game, testmode_oracle as oracle
 TRUCK=0x51000
 def game(folder,server,name,player):   # player: a label only (player_id needs a relay)
     server.sign_in(name);t=server.notice_token(name);f=Path(folder)/name;f.mkdir()
     g=Game(f,Path(__file__).resolve().parent/'build/fake.so',dict(nickname=name,parked_vehicles=True,strand_notices=True,strand_token=t,
-                                                                   online_server='http://127.0.0.1:%d/%s/auth/ds'%(server.port,strand.PREFIX)))
+                                                                   online_server='http://127.0.0.1:%d/%s/auth/ds'%(server.port,PREFIX)))
     g.lib.mod_test_set_ride.argtypes=[c.c_uint64,c.c_int,c.POINTER(c.c_double)]
     g.lib.mod_test_parked.argtypes=[c.c_char_p,c.c_uint];g.lib.mod_test_parked.restype=c.c_uint
     return g
@@ -26,14 +25,9 @@ def copies(g):
     b=c.create_string_buffer(4000);g.lib.mod_test_parked(b,4000)
     return [(p[0],int(p[1]),int(p[2]),tuple(float(v) for v in p[3:6])) for p in (i.split(',') for i in b.value.decode().split(';') if i)]
 def state(g):return g.status()['parked_vehicles']
-def pump(games,seconds,until):
-    for _ in range(int(seconds/.05)):
-        for g in games:g.pump(.025)
-        if until():return True
-    return until()
 def main(world):
     with tempfile.TemporaryDirectory() as folder:
-        server=strand.Server(world,folder,strand.free_port());both=[]
+        server=Server(world,folder,free_port(),'--policy-set','build=members');both=[]
         try:
             ann=game(folder,server,'Ann',11);both.append(ann);bob=game(folder,server,'Bob',22);both.append(bob)
             oracle(pump(both,6,lambda:state(ann)['on'] and state(bob)['on'] and state(bob)['reads']>=1),('not on',state(ann),state(bob)))
@@ -70,7 +64,7 @@ def main(world):
             for g in both:g.close()
             server.stop()
     with tempfile.TemporaryDirectory() as folder:
-        server=strand.Server(world,folder,strand.free_port());server.stop();server.start('--name','North','--policy-set','cargo=off')
+        server=Server(world,folder,free_port(),'--policy-set','build=members');server.stop();server.start('--name','North','--policy-set','cargo=off')
         both=[]
         try:
             ann=game(folder,server,'Ann',11);both.append(ann);bob=game(folder,server,'Bob',22);both.append(bob)

@@ -13,14 +13,12 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-import test_strand_notices as strand
-from test_testmode import Game,oracle
-from test_chat import Server,free_port
+from fakeworld import pump_all as pump, free_port, PREFIX, Server, SoloGame as Game, testmode_oracle as oracle
 ROOT=Path(__file__).resolve().parent
 K=4242   # the structure's key (its online id's hash)
 def game(folder,library,server,name,owner):
     server.sign_in(name);t=server.notice_token(name);f=Path(folder)/name;f.mkdir()
-    g=Game(f,library,dict(nickname=name,group_wear=True,strand_notices=True,strand_token=t,online_server='http://127.0.0.1:%d/%s/auth/ds'%(server.port,strand.PREFIX)))
+    g=Game(f,library,dict(nickname=name,group_wear=True,strand_notices=True,strand_token=t,online_server='http://127.0.0.1:%d/%s/auth/ds'%(server.port,PREFIX)))
     lib=g.lib
     lib.mod_test_supply_add.argtypes=[c.c_int64,c.c_int,c.c_uint,c.c_uint,c.POINTER(c.c_int32),c.c_float]
     lib.mod_test_supply_wear.argtypes=[c.c_int64,c.c_float];lib.mod_test_supply_state.argtypes=[c.c_int64,c.POINTER(c.c_double)]
@@ -30,11 +28,6 @@ def durability(g):
     out=(c.c_double*21)();oracle(g.lib.mod_test_supply_state(K,out)==1,'state')
     return out[1]
 def wear(g,d):oracle(g.lib.mod_test_supply_wear(K,d)==1,'wear')
-def pump(games,seconds,until):
-    for _ in range(int(seconds/.05)):
-        for g in games:g.pump(.025)
-        if until():return True
-    return until()
 gw=lambda g:g.status()['group_wear']
 def run(world,library):
     with tempfile.TemporaryDirectory() as folder:

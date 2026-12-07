@@ -8,95 +8,24 @@ leaving and coming back, the stand-ins leaving, and that a game's traffic does n
   python3 test_others_broadcast.py WORLD SWARM                     the test, then its mutant build
   python3 test_others_broadcast.py WORLD SWARM LIBRARY PROPERTY    one property (crowd, standins) against another build
 """
-import ctypes as c
-import json
-from pathlib import Path
-import shutil
 import socket
 import subprocess
 import sys
 import tempfile
 import time
+from pathlib import Path
 
-ROOT=Path(__file__).resolve().parent
-PIN='9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b'
-KEY='test'
-class Context(c.Structure):
-    _fields_=[('size',c.c_uint32),('version',c.c_uint32),('thread_id',c.c_uint32),('depth',c.c_uint32),
-              ('caller_rva',c.c_uint64),('network_enforced',c.c_uint32),('reserved',c.c_uint32)]
-def oracle(ok,what):
-    if not ok:raise AssertionError('others-broadcast oracle: '+str(what))
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
-def free_port(kind=socket.SOCK_STREAM): return _testports.free_port(kind)
-
-class Game:
-    """One copy of the mod in its own folder, in a group config (no partner) with the relay in broadcast mode. The test
-    is its relay socket: what the client sends goes out of `sock`, what arrives there is handed back."""
-    def __init__(self,folder,library,name,position,player,slot,relay,extra=None):
-        self.name,self.player,self.root=name,player,Path(folder)/name
-        self.root.mkdir();shutil.copyfile(library,self.root/'mod.so')
-        lib=self.lib=c.CDLL(str(self.root/'mod.so'))
-        lib.mod_init.argtypes=[c.c_char_p];lib.mod_game_thread_tick.argtypes=[c.POINTER(Context)]
-        lib.mod_status.argtypes=[c.c_void_p,c.c_uint];lib.mod_last_error.restype=c.c_char_p
-        lib.mod_test_thread_id.restype=c.c_uint32;lib.mod_test_frame_caller.restype=c.c_uint64
-        lib.mod_test_set_pose.argtypes=[c.POINTER(c.c_double),c.POINTER(c.c_float),c.c_int]
-        lib.mod_test_relay_deliver.argtypes=[c.c_char_p,c.c_uint]
-        lib.mod_test_relay_drain.argtypes=[c.c_void_p,c.c_uint];lib.mod_test_relay_drain.restype=c.c_uint
-        lib.mod_test_set_gear.argtypes=[c.c_uint];lib.mod_test_set_carry.argtypes=[c.c_char_p]
-        config=dict(slot=slot,server='127.0.0.1',nickname=name,provider='game',session=46,required=True,game_thread=True,puppet_probe=True,
-                    discovery_sha256=PIN,partner_tag=True,others=8,relay='127.0.0.1:%d'%relay,relay_key=KEY,player_id=player,relay_mode='broadcast')
-        config.update(extra or {})
-        (self.root/'mod.json').write_text(json.dumps(config))
-        oracle(lib.mod_init(str(self.root/'mod.json').encode())==1,lib.mod_last_error())
-        self.ctx=Context(c.sizeof(Context),1,lib.mod_test_thread_id(),1,lib.mod_test_frame_caller(),1,0)
-        self.sock=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);self.sock.connect(('127.0.0.1',relay));self.sock.setblocking(False)
-        self.place(position)
-    def place(self,position):
-        self.position=position
-        self.lib.mod_test_set_pose((c.c_double*3)(*position),(c.c_float*9)(1,0,0,0,1,0,0,0,1),0)
-    def core(self):return (self.position[0],self.position[2],self.position[1])   # the wire's axes: x, y up, z
-    def pump(self):
-        oracle(self.lib.mod_game_thread_tick(c.byref(self.ctx))==1,self.lib.mod_last_error())
-        raw=c.create_string_buffer(2048)
-        while True:
-            n=self.lib.mod_test_relay_drain(raw,2048)
-            if not n:break
-            self.sock.send(raw.raw[:n])
-        while True:
-            try:d=self.sock.recv(2048)
-            except BlockingIOError:break
-            self.lib.mod_test_relay_deliver(d,len(d))
-    def status(self):
-        cap=self.lib.mod_status(None,0)
-        for _ in range(8):
-            out=c.create_string_buffer(cap);required=self.lib.mod_status(out,cap)
-            if required<=cap:return json.loads(out.value)
-            cap=required*2
-        raise AssertionError('status kept growing')
-    def wear(self,shown):self.lib.mod_test_set_gear(shown)                    # bit 0: the backpack, bit 1: the wrist cuff
-    def carry(self,spec):oracle(self.lib.mod_test_set_carry(spec.encode())==1,('carry spec',spec))
-    def log(self):return next(self.root.glob('mod-*.log')).read_text()
-    def close(self):self.lib.mod_shutdown();self.sock.close()
-
-def run(games,seconds,until=None):
-    end=time.monotonic()+seconds
-    while time.monotonic()<end:
-        for g in games:g.pump()
-        if until and until():return True
-        time.sleep(.01)
-    return until is None
-def labels(s):return sorted(s['label_names'])
-def others(s):return s['others']
+from fakeworld import Game, KEY, ROOT, broadcast_oracle as oracle, free_port, labels, others, relay_server, run, wait_ready
 
 def crowd(library,world,swarm):
     """Ann and Bob show gear and cases, Cee has neither setting; three stand-ins walk a circle around them."""
     port,relay=free_port(),free_port(socket.SOCK_DGRAM)
-    server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+    server=relay_server(world,port,relay)
     games=[];stand=None
     with tempfile.TemporaryDirectory() as folder:
         stop=Path(folder)/'stop'
         try:
-            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
+            wait_ready(server)
             show=dict(others_gear=True,others_carry=2)
             a=Game(folder,library,'Ann',(10,20,30),1,0,relay,show)
             b=Game(folder,library,'Bob',(13,20,30),2,1,relay,show)
@@ -161,12 +90,12 @@ def standins(library,world,swarm):
     hand, and its 2..5 cases; Bob (others_gear and others_carry only) the same without the weapon. When the stand-ins
     leave, every copy comes off before its body goes."""
     port,relay=free_port(),free_port(socket.SOCK_DGRAM)
-    server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+    server=relay_server(world,port,relay)
     games=[];stand=None
     with tempfile.TemporaryDirectory() as folder:
         stop=Path(folder)/'stop'
         try:
-            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
+            wait_ready(server)
             a=Game(folder,library,'Ann',(10,20,30),1,0,relay,dict(others=16,others_gear=True,others_carry=32,others_weapon='hand'))
             b=Game(folder,library,'Bob',(12,20,30),2,1,relay,dict(others=16,others_gear=True,others_carry=32))
             games=[a,b];a.wear(0);b.wear(0)                                    # the porters show nothing: only what the stand-ins name is made

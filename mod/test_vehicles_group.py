@@ -19,12 +19,10 @@ import socket
 import subprocess
 import sys
 import tempfile
-
-from test_others_broadcast import Game, KEY, free_port, run
+from fakeworld import free_port, Game, KEY, oracle_for, run, wait_ready
 
 ROOT=Path(__file__).resolve().parent
-def oracle(ok,what):
-    if not ok:raise AssertionError('vehicles-group oracle: '+str(what))
+oracle=oracle_for('vehicles-group')
 def rider(g):return g.status()['rider']
 def near(a,b,tolerance):return all(abs(x-y)<=tolerance for x,y in zip(a,b))
 
@@ -35,7 +33,7 @@ def vehicles(library,world):
         server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         games=[];before=os.environ.get('XDG_STATE_HOME')
         try:
-            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
+            wait_ready(server)
             for name,at,player,extra in [('Ann',(14,20,30),1,{'virtual_pad':True,'others_vehicles':True,'rider_pose':True,'vehicle_push':True}),
                                          ('Bob',(10,20,30),2,{'others_vehicles':True})]:
                 os.environ['XDG_STATE_HOME']=str(root/('state-'+name))

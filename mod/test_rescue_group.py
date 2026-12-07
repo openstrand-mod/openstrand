@@ -16,17 +16,11 @@ import socket
 import subprocess
 import sys
 import tempfile
-
-from test_others_broadcast import Game, KEY, free_port, oracle as broadcast_oracle, others, run
-from test_bugmark_group import logs, verify_chain
+from fakeworld import broadcast_oracle, gauges, free_port, Game, KEY, logs, oracle_for, others, run, verify_chain, wait_ready
 
 ROOT=Path(__file__).resolve().parent
-def oracle(ok,what):
-    if not ok:raise AssertionError('rescue-group oracle: '+str(what))
+oracle=oracle_for('rescue-group')
 def rescue(s):return s['group_rescue']
-def gauges(g):
-    four=(c.c_float*4)();g.lib.mod_test_gauges(four);return tuple(round(v,3) for v in four)
-
 def group_rescue(library,world):
     with tempfile.TemporaryDirectory() as folder:
         root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM)
@@ -34,7 +28,7 @@ def group_rescue(library,world):
         server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         games=[];before=os.environ.get('XDG_STATE_HOME');states={}
         try:
-            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
+            wait_ready(server)
             for name,at,player in [('Ann',(10,20,30),1),('Bob',(12,20,30),2),('Cee',(10,22,30),3),('Dee',(10,20,3000),4)]:
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
                 g=Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'group_rescue':True})

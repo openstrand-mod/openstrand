@@ -19,134 +19,18 @@ Asserts:
   python3 test_storyboss_group.py WORLD                     the test, then its mutant builds
   python3 test_storyboss_group.py WORLD LIBRARY PROPERTY    one property (shared) against another build
 """
-import ctypes as c
-import json
 import os
 from pathlib import Path
-import shutil
 import socket
 import subprocess
 import sys
 import tempfile
-import time
 
-from test_bugmark_group import logs, verify_chain
+from fakeworld import BossGame as Game, KEY, ROOT, free_port, logs, oracle_for, run, verify_chain, wait_ready
 
-ROOT = Path(__file__).resolve().parent
-PIN = '9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b'
-KEY = 'test'
 WHALE = 111
 TITAN = 112
-
-
-class Context(c.Structure):
-    _fields_ = [('size', c.c_uint32), ('version', c.c_uint32), ('thread_id', c.c_uint32), ('depth', c.c_uint32),
-                ('caller_rva', c.c_uint64), ('network_enforced', c.c_uint32), ('reserved', c.c_uint32)]
-
-
-def oracle(ok, what):
-    if not ok:
-        raise AssertionError('storyboss-group oracle: ' + str(what))
-
-
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
-def free_port(kind=socket.SOCK_STREAM): return _testports.free_port(kind)
-
-
-class Game:
-    def __init__(self, folder, library, name, position, player, slot, relay, extra=None):
-        self.name, self.player, self.root, self.closed = name, player, Path(folder) / name, False
-        self.root.mkdir()
-        shutil.copyfile(library, self.root / 'mod.so')
-        lib = self.lib = c.CDLL(str(self.root / 'mod.so'))
-        lib.mod_init.argtypes = [c.c_char_p]
-        lib.mod_game_thread_tick.argtypes = [c.POINTER(Context)]
-        lib.mod_status.argtypes = [c.c_void_p, c.c_uint]
-        lib.mod_last_error.restype = c.c_char_p
-        lib.mod_test_thread_id.restype = c.c_uint32
-        lib.mod_test_frame_caller.restype = c.c_uint64
-        lib.mod_test_set_pose.argtypes = [c.POINTER(c.c_double), c.POINTER(c.c_float), c.c_int]
-        lib.mod_test_relay_deliver.argtypes = [c.c_char_p, c.c_uint]
-        lib.mod_test_relay_drain.argtypes = [c.c_void_p, c.c_uint]
-        lib.mod_test_relay_drain.restype = c.c_uint
-        lib.mod_test_boss_start.argtypes = [c.c_uint, c.c_uint, c.c_int]
-        lib.mod_test_boss_start_unknown.argtypes = [c.c_char_p]
-        lib.mod_test_boss_hit.argtypes = [c.c_uint, c.c_float]
-        lib.mod_test_boss_stagger.argtypes = [c.c_uint, c.c_float]
-        lib.mod_test_boss_end.argtypes = [c.c_int]
-        lib.mod_test_boss_pos.argtypes = [c.c_double, c.c_double, c.c_double]
-        lib.mod_test_boss_dead.argtypes = [c.c_int]
-        lib.mod_test_boss_replay.argtypes = [c.c_int]
-        config = dict(slot=slot, server='127.0.0.1', nickname=name, provider='game', session=77, required=True,
-                      game_thread=True, puppet_probe=True, discovery_sha256=PIN, others=8,
-                      relay='127.0.0.1:%d' % relay, relay_key=KEY, player_id=player, relay_mode='broadcast')
-        config.update(extra or {})
-        (self.root / 'mod.json').write_text(json.dumps(config))
-        oracle(lib.mod_init(str(self.root / 'mod.json').encode()) == 1, lib.mod_last_error())
-        self.ctx = Context(c.sizeof(Context), 1, lib.mod_test_thread_id(), 1, lib.mod_test_frame_caller(), 1, 0)
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.sock.connect(('127.0.0.1', relay))
-        self.sock.setblocking(False)
-        self.set_pose(position)
-
-    def set_pose(self, position):
-        # pose in game axes (x, y, z-up); core axes are (x, z-up, y).
-        self.lib.mod_test_set_pose((c.c_double * 3)(position[0], position[2], position[1]),
-                                   (c.c_float * 9)(1, 0, 0, 0, 1, 0, 0, 0, 1), 0)
-
-    def pump(self):
-        if self.closed:
-            return
-        oracle(self.lib.mod_game_thread_tick(c.byref(self.ctx)) == 1, self.lib.mod_last_error())
-        raw = c.create_string_buffer(2048)
-        while True:
-            n = self.lib.mod_test_relay_drain(raw, 2048)
-            if not n:
-                break
-            self.sock.send(raw.raw[:n])
-        while True:
-            try:
-                d = self.sock.recv(2048)
-            except BlockingIOError:
-                break
-            self.lib.mod_test_relay_deliver(d, len(d))
-
-    def status(self):
-        cap = self.lib.mod_status(None, 0)
-        for _ in range(8):
-            out = c.create_string_buffer(cap)
-            required = self.lib.mod_status(out, cap)
-            if required <= cap:
-                return json.loads(out.value)
-            cap = required * 2
-        raise AssertionError('status kept growing')
-
-    def boss(self):
-        return self.status()['group_bosses']
-
-    def fake(self):
-        return self.status()['fake_boss']
-
-    def life(self):
-        l = self.fake()['lives']
-        return l[0] if l else None
-
-    def close(self):
-        if not self.closed:
-            self.closed = True
-            self.lib.mod_shutdown()
-            self.sock.close()
-
-
-def run(games, seconds, until=None):
-    end = time.monotonic() + seconds
-    while time.monotonic() < end:
-        for g in games:
-            g.pump()
-        if until and until():
-            return True
-        time.sleep(.01)
-    return until is None
+oracle = oracle_for('storyboss-group')
 
 
 def near(a, b, tol=.35):
@@ -164,7 +48,7 @@ def shared(library, world):
         before = os.environ.get('XDG_STATE_HOME')
         states = {}
         try:
-            oracle('listening' in server.stdout.readline(), 'openstrand-server did not start')
+            wait_ready(server)
             on = dict(group_bosses=True)
             specs = [
                 ('Ann', (5, 0, 0), 1, 0, on),     # 5 m from boss -> nearest!

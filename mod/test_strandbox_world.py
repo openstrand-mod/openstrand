@@ -28,14 +28,11 @@ import socket
 import subprocess
 import sys
 import tempfile
-
-from test_others_broadcast import Game, KEY, free_port, run
-from test_jobs_world import walk, stop
+from fakeworld import free_port, Game, KEY, oracle_for, run, stop, wait_ready, walk
 
 ROOT=Path(__file__).resolve().parent
 
-def oracle(ok,what):
-    if not ok:raise AssertionError('strandbox-world oracle: '+str(what))
+oracle=oracle_for('strandbox-world')
 def stamp(g):g.lib.mod_test_run_stamp.restype=c.c_char_p;return g.lib.mod_test_run_stamp().decode()
 def sb(g):return g.status()['strandbox']
 def edit(games,g,line,until=None):
@@ -58,7 +55,7 @@ def server(root):
     key=root/'owner.key';owner=subprocess.check_output([world,'keygen','--out',str(key)],text=True).strip()
     srv=subprocess.Popen([world,'--port',str(port),'--prefix','group','--relay-port',str(relay),'--relay-key',KEY,'--data',str(root/'world.json'),'--owner',owner],
                          stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=dict(os.environ,XDG_STATE_HOME=str(root/'state-world')))
-    oracle(any('listening' in srv.stdout.readline() for _ in range(2)),'openstrand-server did not start')
+    wait_ready(srv)
     def call(method,path,body=None):
         k=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
         try:

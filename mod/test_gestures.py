@@ -14,11 +14,9 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-from test_testmode import Game
-
+from fakeworld import oracle_for, SoloGame as Game
 ROOT=Path(__file__).resolve().parent
-def oracle(ok,what):
-    if not ok:raise AssertionError('gestures oracle: '+str(what))
+oracle=oracle_for('gestures')
 def gestures(game):return game.status()['gestures']
 
 def keys(library):

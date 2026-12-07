@@ -8,7 +8,7 @@ import sys
 import tempfile
 import threading
 import time
-from test_testmode import Game,oracle
+from fakeworld import SoloGame as Game, testmode_oracle as oracle
 ROOT=Path(__file__).resolve().parent
 class Answer(BaseHTTPRequestHandler):
     protocol_version='HTTP/1.1';seen=[];posts=[]

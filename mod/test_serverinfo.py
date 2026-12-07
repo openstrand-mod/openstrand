@@ -13,8 +13,7 @@ import subprocess
 import sys
 import tempfile
 import threading
-from test_testmode import Game,oracle
-
+from fakeworld import SoloGame as Game, testmode_oracle as oracle
 ROOT=Path(__file__).resolve().parent
 POLICY=dict(format=1,server='s',name='Bridges',preset='friends',players=dict(count=5,limit=16),online=dict(count=2,names=['Ann','Bob']),
             settings=[dict(text='Rule %d.'%i) for i in range(7)])

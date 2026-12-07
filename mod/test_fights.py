@@ -12,93 +12,22 @@ spheres as they were, nothing the visit made left running).
   python3 test_fights.py WORLD                     the test, then its mutant builds
   python3 test_fights.py WORLD LIBRARY PROPERTY    one property (visit) against another build
 """
-import ctypes as c
-import json
 from pathlib import Path
-import shutil
 import socket
 import subprocess
 import sys
 import tempfile
-import time
 
-ROOT=Path(__file__).resolve().parent
-PIN='9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b'
-KEY='test'
-class Context(c.Structure):
-    _fields_=[('size',c.c_uint32),('version',c.c_uint32),('thread_id',c.c_uint32),('depth',c.c_uint32),
-              ('caller_rva',c.c_uint64),('network_enforced',c.c_uint32),('reserved',c.c_uint32)]
-def oracle(ok,what):
-    if not ok:raise AssertionError('fights oracle: '+str(what))
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
-def free_port(kind=socket.SOCK_STREAM): return _testports.free_port(kind)
+from fakeworld import FightGame as Game, ROOT, free_port, near, oracle_for, relay_server, run, wait_ready
 
-class Game:
-    """One copy of the mod in a group config in broadcast mode; the test is its relay socket."""
-    def __init__(self,folder,library,name,position,player,slot,relay,extra=None):
-        self.name,self.player,self.root,self.closed=name,player,Path(folder)/name,False
-        self.root.mkdir();shutil.copyfile(library,self.root/'mod.so')
-        lib=self.lib=c.CDLL(str(self.root/'mod.so'))
-        lib.mod_init.argtypes=[c.c_char_p];lib.mod_game_thread_tick.argtypes=[c.POINTER(Context)]
-        lib.mod_status.argtypes=[c.c_void_p,c.c_uint];lib.mod_last_error.restype=c.c_char_p
-        lib.mod_test_thread_id.restype=c.c_uint32;lib.mod_test_frame_caller.restype=c.c_uint64
-        lib.mod_test_set_pose.argtypes=[c.POINTER(c.c_double),c.POINTER(c.c_float),c.c_int]
-        lib.mod_test_relay_deliver.argtypes=[c.c_char_p,c.c_uint]
-        lib.mod_test_relay_drain.argtypes=[c.c_void_p,c.c_uint];lib.mod_test_relay_drain.restype=c.c_uint
-        lib.mod_test_bts_start.argtypes=[c.c_uint];lib.mod_test_bts_hit.argtypes=[c.c_uint,c.c_float];lib.mod_test_bts_end.argtypes=[c.c_int]
-        lib.mod_test_bts_gazer.argtypes=[c.c_uint64,c.c_float];lib.mod_test_bts_kill.argtypes=[c.c_uint64]
-        lib.mod_test_bts_gazer_life.argtypes=[c.c_uint64];lib.mod_test_bts_gazer_life.restype=c.c_float
-        config=dict(slot=slot,server='127.0.0.1',nickname=name,provider='game',session=46,required=True,game_thread=True,puppet_probe=True,
-                    discovery_sha256=PIN,others=8,relay='127.0.0.1:%d'%relay,relay_key=KEY,player_id=player,relay_mode='broadcast')
-        config.update(extra or {})
-        (self.root/'mod.json').write_text(json.dumps(config))
-        oracle(lib.mod_init(str(self.root/'mod.json').encode())==1,lib.mod_last_error())
-        self.ctx=Context(c.sizeof(Context),1,lib.mod_test_thread_id(),1,lib.mod_test_frame_caller(),1,0)
-        self.sock=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);self.sock.connect(('127.0.0.1',relay));self.sock.setblocking(False)
-        lib.mod_test_set_pose((c.c_double*3)(*position),(c.c_float*9)(1,0,0,0,1,0,0,0,1),0)
-        for k in (0x501,0x502):lib.mod_test_bts_gazer(k,300)   # the same gazers in every world
-    def pump(self):
-        if self.closed:return
-        oracle(self.lib.mod_game_thread_tick(c.byref(self.ctx))==1,self.lib.mod_last_error())
-        raw=c.create_string_buffer(2048)
-        while True:
-            n=self.lib.mod_test_relay_drain(raw,2048)
-            if not n:break
-            self.sock.send(raw.raw[:n])
-        while True:
-            try:d=self.sock.recv(2048)
-            except BlockingIOError:break
-            self.lib.mod_test_relay_deliver(d,len(d))
-    def status(self):
-        cap=self.lib.mod_status(None,0)
-        for _ in range(8):
-            out=c.create_string_buffer(cap);required=self.lib.mod_status(out,cap)
-            if required<=cap:return json.loads(out.value)
-            cap=required*2
-        raise AssertionError('status kept growing')
-    def fights(self):return self.status()['fights']
-    def bts(self):return self.status()['fake_bts']
-    def life(self):l=self.bts()['lives'];return l[0] if l else None
-    def log(self):return next(self.root.glob('mod-*.log')).read_text()
-    def close(self):
-        if not self.closed:self.closed=True;self.lib.mod_shutdown();self.sock.close()
-
-def run(games,seconds,until=None):
-    end=time.monotonic()+seconds
-    while time.monotonic()<end:
-        for g in games:g.pump()
-        if until and until():return True
-        time.sleep(.01)
-    return until is None
-def near(a,b):return a is not None and abs(a-b)<=.06
-
+oracle=oracle_for('fights')
 def visit(library,world):
     port,relay=free_port(),free_port(socket.SOCK_DGRAM)
-    server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY,'--fight-visitors','2'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+    server=relay_server(world,port,relay,'--fight-visitors','2')
     games=[]
     with tempfile.TemporaryDirectory() as folder:
         try:
-            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
+            wait_ready(server)
             both=dict(host_fights=True,join_fights=True)
             o=Game(folder,library,'Ona',(0,0,0),1,0,relay,dict(host_fights=True))
             a=Game(folder,library,'Abe',(6,0,0),2,1,relay,both)          # a visitor that also hosts its own fights

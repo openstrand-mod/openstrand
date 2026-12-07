@@ -9,24 +9,16 @@ nothing is said or shown.
 """
 import ctypes as c
 from pathlib import Path
-import socket
 import subprocess
 import sys
 import tempfile
-import time
-import test_strand_notices as strand
-from test_testmode import Game,oracle
+from functools import partial
+from fakeworld import pump_all, free_port, PREFIX, Server, SoloGame as Game, testmode_oracle as oracle
 ROOT=Path(__file__).resolve().parent
-class Server(strand.Server):
-    def __init__(self,world,folder,port,*rules):
-        self.world,self.folder,self.port=world,Path(folder),port;self.data,self.trace=self.folder/'world.json',self.folder/'calls.log';self.process=None
-        self.start('--name','North',*rules)
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
-def free_port(): return _testports.free_port()
 LIBRARY=Path(__file__).resolve().parent/'build/fake.so'
 def game(folder,server,name,extra=None):
     server.sign_in(name);t=server.notice_token(name);f=Path(folder)/name;f.mkdir()
-    conf=dict(nickname=name,group_markers=True,strand_token=t,online_server='http://127.0.0.1:%d/%s/auth/ds'%(server.port,strand.PREFIX))
+    conf=dict(nickname=name,group_markers=True,strand_token=t,online_server='http://127.0.0.1:%d/%s/auth/ds'%(server.port,PREFIX))
     conf.update(extra or {})
     g=Game(f,LIBRARY,conf)
     g.lib.mod_test_pins.argtypes=[c.c_char_p,c.c_uint];g.lib.mod_test_pins.restype=c.c_uint
@@ -46,12 +38,7 @@ def pins(g):
         if i:x,y,z,area,label=i.split(',',4);out.append((float(x),float(y),float(z),int(area),label))
     return sorted(out)
 def mark(g,spec):oracle(g.lib.mod_test_set_user_markers(spec.encode())==1,('user markers refused',spec))
-def pump(games,seconds,until):
-    end=time.monotonic()+seconds
-    while time.monotonic()<end:
-        for g in games:g.pump(.03)
-        if until():return True
-    return until()
+pump=partial(pump_all,step=.03,timed=True)
 def main(world):
     with tempfile.TemporaryDirectory() as folder:
         server=Server(world,folder,free_port());ann=game(folder,server,'Ann');bob=game(folder,server,'Bob')

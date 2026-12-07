@@ -12,37 +12,26 @@ import ctypes as c
 import os
 from pathlib import Path
 import re
+import socket
 import subprocess
 import sys
 import tempfile
 import time
 
-from test_others_broadcast import Game, KEY, free_port, oracle as broadcast_oracle, others, run
-import socket
+from fakeworld import Game, KEY, ROOT, broadcast_oracle, free_port, logs, oracle_for, others, relay_server, run, verify_chain, wait_ready
 
-ROOT=Path(__file__).resolve().parent
-def oracle(ok,what):
-    if not ok:raise AssertionError('bugmark-group oracle: '+str(what))
-def verify_chain(path):
-    chain=2166136261
-    for expected,line in enumerate(path.read_text(encoding='utf-8').splitlines()):
-        number,utc,recorded,text=line.split(' ',3)
-        oracle(int(number)==expected and re.fullmatch('[0-9a-f]{8}',recorded),('chain line format',path.name))
-        for byte in f'{number} {utc} {text}'.encode():chain=((chain^byte)*16777619)&0xffffffff
-        oracle(chain==int(recorded,16),('continued FNV chain',path.name))
-def logs(folder,component):
-    return sorted((folder/'OpenStrand'/'logs').glob('*_%s_p*.log'%component))
+oracle=oracle_for('bugmark-group')
 def marks(text):return re.findall(r'^\d+ \d+ [0-9a-f]{8} (BUGMARK \d+(?: from .*)?)$',text,re.M)
 
 def group_marks(library,world,swarm):
     with tempfile.TemporaryDirectory() as folder:
         root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM)
         env=dict(os.environ,XDG_STATE_HOME=str(root/'state-world'))
-        server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
+        server=relay_server(world,port,relay,env=env)
         games=[];stand=None;stop=root/'stop';before=os.environ.get('XDG_STATE_HOME');states={}
         began=int(time.time()*1000)
         try:
-            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
+            wait_ready(server)
             # Group play: every player has the launcher's slot for the group's port (0 here), so the slot cannot tell
             # their marks apart.
             for name,at,player in [('Ann',(10,20,30),1),('Bob',(13,20,30),2),('Cee',(10,26,30),3),('Dee',(10,20,3000),4)]:
@@ -74,7 +63,7 @@ def group_marks(library,world,swarm):
         for name,state in states.items():
             files=logs(state,'game');oracle(len(files)==1,('one game log',name,files))
             found[name]=(files[0],files[0].read_text(encoding='utf-8'))
-            verify_chain(files[0])
+            verify_chain(files[0],oracle)
         own=marks(found['Ann'][1])
         oracle(len(own)==2 and all(re.fullmatch(r'BUGMARK \d+',m) for m in own),('Ann marks both presses in her own log',own))
         first,second=(int(m.split()[1]) for m in own)
@@ -89,7 +78,7 @@ def group_marks(library,world,swarm):
         oracle(f'BUGMARK {second} not sent to the server: at most one every 2 s' in found['Ann'][1],'the second press is held back by the rate')
         # The server's own log: exactly one line, under Ann's relay id, at a UTC time within the run.
         files=logs(root/'state-world','world');oracle(len(files)==1,('one server log',files))
-        verify_chain(files[0])
+        verify_chain(files[0],oracle)
         lines=re.findall(r'^\d+ \d+ [0-9a-f]{8} (bugmark .*)$',files[0].read_text(encoding='utf-8'),re.M)
         oracle(len(lines)==1,('one bugmark line in the server log',lines))
         m=re.fullmatch(r'bugmark (\d+) from 0000000000000001 \(Ann\) at (\d+)',lines[0])

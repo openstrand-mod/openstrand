@@ -16,14 +16,10 @@ import socket
 import subprocess
 import sys
 import tempfile
-
-import test_strand_notices as strand
-from test_others_broadcast import Game, KEY, free_port, oracle as broadcast_oracle, others, run
-from test_bugmark_group import logs, verify_chain
+from fakeworld import broadcast_oracle, free_port, Game, logs, oracle_for, others, PREFIX, run, Server, verify_chain
 
 ROOT=Path(__file__).resolve().parent
-def oracle(ok,what):
-    if not ok:raise AssertionError('quickchat oracle: '+str(what))
+oracle=oracle_for('quickchat')
 def qc(s):return s['quick_chat']
 def chat(s):return s['chat']
 def script(g,body):
@@ -33,24 +29,18 @@ def telop(g):
     g.lib.mod_test_telop.argtypes=[c.c_char_p,c.c_uint];g.lib.mod_test_telop.restype=c.c_uint
     b=c.create_string_buffer(800);g.lib.mod_test_telop(b,800);return b.value.decode()
 
-class Server(strand.Server):
-    def __init__(self,world,folder,port,relay,*rules):
-        self.world,self.folder,self.port,self.relay=world,Path(folder),port,relay
-        self.data,self.trace=self.folder/'world.json',self.folder/'calls.log'
-        self.process=None;self.start('--name','North','--relay-port',str(relay),'--relay-key',KEY,*rules)
-
 def quickchat_world(library,world):
     with tempfile.TemporaryDirectory() as folder:
         root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM)
         before=os.environ.get('XDG_STATE_HOME');states={};games=[]
         os.environ['XDG_STATE_HOME']=str(root/'state-world')
-        server=Server(world,folder,port,relay)
+        server=Server(world,folder,port,relay=relay)
         try:
             for name,at,player in [('Ann',(10,20,30),1),('Bob',(13,20,30),2),('Cee',(10,26,30),3),('Dee',(10,20,3000),4)]:
                 server.sign_in(name);tok=server.notice_token(name)
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
                 extra={'virtual_pad':True,'chat':True,'quick_chat':True,'strand_token':tok,
-                       'online_server':f'http://127.0.0.1:{port}/{strand.PREFIX}/auth/ds'}
+                       'online_server':f'http://127.0.0.1:{port}/{PREFIX}/auth/ds'}
                 games.append(Game(folder,library,name,at,player,0,relay,extra))
             a,b,cc,d=games
             broadcast_oracle(run(games,15,lambda:all(others(g.status())['bodies']==2 for g in (a,b,cc))
@@ -107,13 +97,13 @@ def chat_off(library,world):
         root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM)
         before=os.environ.get('XDG_STATE_HOME')
         os.environ['XDG_STATE_HOME']=str(root/'state-world')
-        server=Server(world,folder,port,relay,'--policy-set','chat=off')
+        server=Server(world,folder,port,'--policy-set','chat=off',relay=relay)
         g=None
         try:
             server.sign_in('Ann');tok=server.notice_token('Ann')
             os.environ['XDG_STATE_HOME']=str(root/'state-Ann')
             extra={'virtual_pad':True,'chat':True,'quick_chat':True,'strand_token':tok,
-                   'online_server':f'http://127.0.0.1:{port}/{strand.PREFIX}/auth/ds'}
+                   'online_server':f'http://127.0.0.1:{port}/{PREFIX}/auth/ds'}
             g=Game(folder,library,'Ann',(10,20,30),1,0,relay,extra)
             oracle(run([g],8,lambda:chat(g.status())['reads']>0),'no chat read')
             oracle(not chat(g.status())['on'],chat(g.status()))

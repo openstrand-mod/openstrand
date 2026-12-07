@@ -22,15 +22,13 @@ import socket
 import subprocess
 import sys
 import tempfile
-
-from test_others_broadcast import Game, KEY, free_port, others, run
+from fakeworld import free_port, Game, oracle_for, others, relay_server, run, wait_ready
 
 ROOT=Path(__file__).resolve().parent
 DEAD_POSE_BIT=1<<21
 DEAD_COLLAPSE_BIT=1<<28
 
-def oracle(ok,what):
-    if not ok:raise AssertionError('death-photo-group oracle: '+str(what))
+oracle=oracle_for('death-photo-group')
 
 def setup_extra_exports(g):
     g.lib.mod_test_set_vitals.argtypes=[c.c_int,c.c_int]
@@ -40,11 +38,11 @@ def setup_extra_exports(g):
 
 def death_pose(library,world):
     port,relay=free_port(),free_port(socket.SOCK_DGRAM)
-    server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+    server=relay_server(world,port,relay)
     games=[]
     with tempfile.TemporaryDirectory() as folder:
         try:
-            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
+            wait_ready(server)
             a=Game(folder,library,'Ann',(10,20,30),1,0,relay,{'others_death_pose':True})
             b=Game(folder,library,'Bob',(13,20,30),2,1,relay)
             cc=Game(folder,library,'Cee',(10,24,30),3,2,relay)
@@ -86,11 +84,11 @@ def death_in_event(library,world):
     before Down is raised. Ann (`others_death_pose`) still sees Cee collapse and lie where Cee was last seen, and when
     Cee is alive again inside the respawn cutscene, Cee's body hides (respawning) and comes back upright (alive)."""
     port,relay=free_port(),free_port(socket.SOCK_DGRAM)
-    server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+    server=relay_server(world,port,relay)
     games=[]
     with tempfile.TemporaryDirectory() as folder:
         try:
-            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
+            wait_ready(server)
             a=Game(folder,library,'Ann',(10,20,30),1,0,relay,{'others_death_pose':True})
             cc=Game(folder,library,'Cee',(10,24,30),3,1,relay)
             games=[a,cc]
@@ -125,11 +123,11 @@ def death_in_event(library,world):
 
 def photo_mode(library,world):
     port,relay=free_port(),free_port(socket.SOCK_DGRAM)
-    server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+    server=relay_server(world,port,relay)
     games=[]
     with tempfile.TemporaryDirectory() as folder:
         try:
-            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
+            wait_ready(server)
             a=Game(folder,library,'Ann',(10,20,30),1,0,relay,{'others_gear':True})
             b=Game(folder,library,'Bob',(13,20,30),2,1,relay,{'others_gear':True})
             games=[a,b]
@@ -181,11 +179,11 @@ CUTSCENE=1<<6
 
 def pause_menu(library,world):
     port,relay=free_port(),free_port(socket.SOCK_DGRAM)
-    server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+    server=relay_server(world,port,relay)
     games=[]
     with tempfile.TemporaryDirectory() as folder:
         try:
-            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
+            wait_ready(server)
             a=Game(folder,library,'Ann',(10,20,30),1,0,relay,{'others_gear':True})
             b=Game(folder,library,'Bob',(13,20,30),2,1,relay,{'others_gear':True})
             games=[a,b]

@@ -17,13 +17,10 @@ import socket
 import subprocess
 import sys
 import tempfile
-
-from test_others_broadcast import Game, KEY, free_port, oracle as broadcast_oracle, others, run
-from test_bugmark_group import logs, verify_chain
+from fakeworld import broadcast_oracle, free_port, Game, KEY, logs, oracle_for, others, run, verify_chain, wait_ready
 
 ROOT=Path(__file__).resolve().parent
-def oracle(ok,what):
-    if not ok:raise AssertionError('signals-group oracle: '+str(what))
+oracle=oracle_for('signals-group')
 def signals(s):return s['group_signals']
 def told(g,line):return g.status()['notices_shown'].count(line)
 
@@ -34,7 +31,7 @@ def group_signals(library,world):
         server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         games=[];before=os.environ.get('XDG_STATE_HOME');states={}
         try:
-            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
+            wait_ready(server)
             for name,at,player in [('Ann',(10,20,30),1),('Bob',(13,20,30),2),('Cee',(10,26,30),3),('Dee',(10,20,3000),4)]:
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
                 games.append(Game(folder,library,name,at,player,0,relay,{'group_signals':True,'group_shout':True}))
@@ -97,7 +94,7 @@ def swarm_signals(library,world):
         server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         stand=None;game=None;before=os.environ.get('XDG_STATE_HOME')
         try:
-            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
+            wait_ready(server)
             os.environ['XDG_STATE_HOME']=str(root/'state-Ann')
             game=Game(folder,library,'Ann',(10,20,30),1,0,relay,{'group_signals':True,'group_shout':True})
             # The stand-in two metres from her (the core's axes: x, y up, z), standing still.
@@ -131,7 +128,7 @@ def help_markers(library,world):
         DOWN,CAUGHT=0x4844,0x4843
         def marks(g):return [(m['tag'],[round(x) for x in m['at']]) for m in g.status()['group_help']]
         try:
-            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
+            wait_ready(server)
             for name,at,player in [('Ann',(10,20,30),1),('Bob',(13,20,30),2),('Cee',(10,26,30),3),('Dee',(10,20,3000),4)]:
                 os.environ['XDG_STATE_HOME']=str(root/('state-'+name))
                 games.append(Game(folder,library,name,at,player,0,relay,{'group_signals':True}))

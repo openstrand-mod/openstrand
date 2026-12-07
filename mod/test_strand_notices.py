@@ -12,97 +12,22 @@ his builds is told.
   python3 test_strand_notices.py WORLD                       the test, then its three mutant builds side by side
   python3 test_strand_notices.py WORLD LIBRARY PROPERTY      one property against another build
 """
-import ctypes as c
-import http.client
 import json
 from pathlib import Path
-import shutil
-import socket
 import subprocess
 import sys
 import tempfile
-import time
 import mutants
+from fakeworld import OnlineGame as Game, ROOT, Server, free_port, oracle_for
 
-ROOT=Path(__file__).resolve().parent
-PIN='9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b'
-PREFIX='w46'
+oracle=oracle_for('strand-notices')
 HELD_LADDER="Your ladder is not shared on North: only members' builds are shared here."
 HELD_CAIRN="Your cairn is not shared on North: only members' builds are shared here."
 SHARED_LADDER='Your ladder is now shared on North.'
-class Context(c.Structure):
-    _fields_=[('size',c.c_uint32),('version',c.c_uint32),('thread_id',c.c_uint32),('depth',c.c_uint32),
-              ('caller_rva',c.c_uint64),('network_enforced',c.c_uint32),('reserved',c.c_uint32)]
-def oracle(ok,what):
-    if not ok:raise AssertionError('strand-notices oracle: '+str(what))
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
-def free_port(): return _testports.free_port()
-
-class Server:
-    """The real openstrand-server on loopback, its world in a file; the test is the players' games and their launchers."""
-    def __init__(self,world,folder,port):
-        self.world,self.folder,self.port=world,Path(folder),port
-        self.data,self.trace=self.folder/'world.json',self.folder/'calls.log'
-        self.process=None;self.start('--name','North','--policy-set','build=members')
-    def start(self,*more):
-        self.process=subprocess.Popen([self.world,'--port',str(self.port),'--prefix',PREFIX,'--data',str(self.data),'--save-delay-ms','0','--trace',str(self.trace),*more],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
-        for _ in range(4):
-            if 'listening' in self.process.stdout.readline():return
-        raise AssertionError('openstrand-server did not start')
-    def stop(self):self.process.kill();self.process.wait()
-    def command(self,*args):
-        r=subprocess.run([self.world,*args,'--data',str(self.data)],capture_output=True,text=True,timeout=30);oracle(r.returncode==0,(args,r.stdout,r.stderr))
-    def call(self,method,path,body=None,headers=None):
-        h=http.client.HTTPConnection('127.0.0.1',self.port,timeout=5)
-        try:
-            h.request(method,'/'+PREFIX+path,body=json.dumps(body) if body is not None else None,headers=headers or {});r=h.getresponse();return r.status,json.loads(r.read() or b'{}')
-        finally:h.close()
-    def sign_in(self,name):
-        status,auth=self.call('GET','/k/%s/auth/ds?provider=steam&display_name=%s&code=00'%(name,name));oracle(status==200,auth);return auth['session']['token'],auth['user']['id']
-    def notice_token(self,name):
-        status,given=self.call('POST','/coop/notice-token',{'player':name});oracle(status==200,given);return given['token']
-    def upload(self,session,kind,x):
-        status,made=self.call('POST','/gate/e/createObject',{'t':kind,'q':226,'px':x,'py':2,'pz':3},{'Authorization':'Bearer '+session});oracle(status==200,made);return made['id']
-    def reads(self):return sum('/coop/notices' in row for row in self.trace.read_text().splitlines()) if self.trace.exists() else 0
-
-class Game:
-    """One copy of the mod in its own folder, in a group config with the server's address as online_server."""
-    def __init__(self,folder,library,name,port,extra):
-        self.root=Path(folder)/name;self.root.mkdir();shutil.copyfile(library,self.root/'mod.so')
-        lib=self.lib=c.CDLL(str(self.root/'mod.so'))
-        lib.mod_init.argtypes=[c.c_char_p];lib.mod_game_thread_tick.argtypes=[c.POINTER(Context)]
-        lib.mod_status.argtypes=[c.c_void_p,c.c_uint];lib.mod_last_error.restype=c.c_char_p
-        lib.mod_test_thread_id.restype=c.c_uint32;lib.mod_test_frame_caller.restype=c.c_uint64
-        lib.mod_test_set_pose.argtypes=[c.POINTER(c.c_double),c.POINTER(c.c_float),c.c_int]
-        config=dict(slot=0,server='127.0.0.1',nickname=name,provider='game',session=46,required=True,game_thread=True,discovery_sha256=PIN,
-                    online_server='http://127.0.0.1:%d/%s/k/%s/auth/ds'%(port,PREFIX,name.lower()))
-        config.update(extra)
-        (self.root/'mod.json').write_text(json.dumps(config))
-        oracle(lib.mod_init(str(self.root/'mod.json').encode())==1,lib.mod_last_error())
-        self.ctx=Context(c.sizeof(Context),1,lib.mod_test_thread_id(),1,lib.mod_test_frame_caller(),1,0)
-        lib.mod_test_set_pose((c.c_double*3)(10,20,30),(c.c_float*9)(1,0,0,0,1,0,0,0,1),0)   # in the world
-    def pump(self,seconds,until=None):
-        end=time.monotonic()+seconds
-        while time.monotonic()<end:
-            oracle(self.lib.mod_game_thread_tick(c.byref(self.ctx))==1,self.lib.mod_last_error())
-            if until and until():return True
-            time.sleep(.02)
-        return until is None
-    def status(self):
-        cap=self.lib.mod_status(None,0)
-        for _ in range(8):
-            out=c.create_string_buffer(cap);required=self.lib.mod_status(out,cap)
-            if required<=cap:return json.loads(out.value)
-            cap=required*2
-        raise AssertionError('status kept growing')
-    def shown(self):return self.status()['notices_shown']
-    def log(self):return next(self.root.glob('mod-*.log')).read_text()
-    def close(self):self.lib.mod_shutdown()
-
 def told(library,world):
     """Ann's game with strand_notices (group play)."""
     with tempfile.TemporaryDirectory() as folder:
-        port=free_port();server=Server(world,folder,port);game=None
+        port=free_port();server=Server(world,folder,port,'--policy-set','build=members');game=None
         try:
             ann,_=server.sign_in('ann');bob,_=server.sign_in('bob')
             server.upload(ann,'l',1)                                                 # built before this game started
@@ -135,7 +60,7 @@ def told(library,world):
 def off(library,world):
     """Without strand_notices (group play): no line, and the server is never read."""
     with tempfile.TemporaryDirectory() as folder:
-        port=free_port();server=Server(world,folder,port);game=None
+        port=free_port();server=Server(world,folder,port,'--policy-set','build=members');game=None
         try:
             ann,_=server.sign_in('ann')
             game=Game(folder,library,'Ann',port,dict())
@@ -149,7 +74,7 @@ def off(library,world):
 def offered(library,world):
     """offer_strand without strand_notices (chat on, so the info log is in use): the server's word on his older strand is read, nothing told."""
     with tempfile.TemporaryDirectory() as folder:
-        port=free_port();server=Server(world,folder,port);game=None
+        port=free_port();server=Server(world,folder,port,'--policy-set','build=members');game=None
         try:
             ann,_=server.sign_in('ann')
             status,me=server.call('POST','/coop/choices',{'player':'ann','offer_old':'yes'});oracle(status==200 and me['applies']['offer_old']=='yes',me)

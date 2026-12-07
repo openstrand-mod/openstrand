@@ -25,14 +25,13 @@ import subprocess
 import sys
 import tempfile
 
-from test_others_broadcast import Game, run
 from mutants import parallel
 import socket
+from fakeworld import Game, oracle_for, run
 
 ROOT=Path(__file__).resolve().parent
 GOLDEN=ROOT.parent/'world'/'testdata'/'storystate'
-def oracle(ok,what):
-    if not ok:raise AssertionError('storypanel oracle: '+str(what))
+oracle=oracle_for('storypanel')
 def golden(name):return json.loads((GOLDEN/(name+'.json')).read_text())
 def panel(g):return g.status()['story_panel']
 def strip(g):return panel(g)['strip']['rows']

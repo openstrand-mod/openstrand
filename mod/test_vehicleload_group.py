@@ -18,17 +18,13 @@ import socket
 import subprocess
 import sys
 import tempfile
+from fakeworld import broadcast_oracle, free_port, Game, logs, oracle_for, others, PREFIX, press, run, Server, verify_chain
 
-from test_others_broadcast import Game, KEY, free_port, oracle as broadcast_oracle, others, run
-from test_bugmark_group import logs, verify_chain
-from test_handover_group import Server, press
-import test_strand_notices as strand
 
 ROOT=Path(__file__).resolve().parent
 RESINS,METALS,ORDER=0x782598d,0x1111,0x1234
 TRUCK=16385   # Bob's truck's carrier id in his game
-def oracle(ok,what):
-    if not ok:raise AssertionError('vehicleload-group oracle: '+str(what))
+oracle=oracle_for('vehicleload-group')
 def load(s):return s['group_load']
 def hand(s):return s['group_handover']
 
@@ -40,13 +36,13 @@ def vehicleload(library,world,ledger=True):
         before=os.environ.get('XDG_STATE_HOME');states={};games=[];server=None
         try:
             os.environ['XDG_STATE_HOME']=str(root/'state-world')
-            (root/'server').mkdir();server=Server(world,root/'server',port,relay)
+            (root/'server').mkdir();server=Server(world,root/'server',port,relay=relay)
             for name,at,player in [('Ann',(11.5,20,30),1),('Bob',(14,20,30),2),('Cee',(11.5,16,30),3),('Dee',(10,20,3000),4)]:
                 server.sign_in(name);token=server.notice_token(name)
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
                 games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,**({} if ledger else {'case_ledger':False}),'group_handover':True,'group_load':True,'others_vehicles':True,
                                                                          'strand_notices':True,'strand_token':token,
-                                                                         'online_server':'http://127.0.0.1:%d/%s/k/%s/auth/ds'%(port,strand.PREFIX,name.lower())}))
+                                                                         'online_server':'http://127.0.0.1:%d/%s/k/%s/auth/ds'%(port,PREFIX,name.lower())}))
             a,b,cc,d=games
             for g in games:
                 g.lib.mod_test_hand_set.argtypes=[c.c_char_p];g.lib.mod_test_hand_set.restype=c.c_int

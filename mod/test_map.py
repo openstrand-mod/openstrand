@@ -11,17 +11,10 @@ import socket
 import subprocess
 import sys
 import tempfile
-import test_strand_notices as strand
-from test_testmode import Game,oracle
-class Server(strand.Server):
-    def __init__(self,world,folder,port,relay,*rules):
-        self.world,self.folder,self.port=world,Path(folder),port;self.data,self.trace=self.folder/'world.json',self.folder/'calls.log';self.process=None
-        self.start('--name','North','--relay-port',str(relay),'--relay-key',strand.PREFIX,*rules)
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
-def free_port(kind=socket.SOCK_STREAM): return _testports.free_port(kind)
+from fakeworld import free_port, PREFIX, Server, SoloGame as Game, testmode_oracle as oracle
 def game(folder,server,name):
     server.sign_in(name);t=server.notice_token(name);f=Path(folder)/name;f.mkdir()
-    g=Game(f,Path(__file__).resolve().parent/'build/fake.so',dict(nickname=name,player_map=True,strand_token=t,online_server='http://127.0.0.1:%d/%s/auth/ds'%(server.port,strand.PREFIX)))
+    g=Game(f,Path(__file__).resolve().parent/'build/fake.so',dict(nickname=name,player_map=True,strand_token=t,online_server='http://127.0.0.1:%d/%s/auth/ds'%(server.port,PREFIX)))
     g.lib.mod_test_map.argtypes=[c.c_char_p,c.c_uint];g.lib.mod_test_map.restype=c.c_uint;return g
 def icons(g):
     b=c.create_string_buffer(4000);g.lib.mod_test_map(b,4000);return [tuple(float(v) for v in i.split(',')) for i in b.value.decode().split(';') if i]
@@ -31,10 +24,10 @@ def pump(g,seconds,until):
         if until():return True
     return until()
 def swarm(tool,relay,count,seconds):
-    return subprocess.Popen([tool,'--relay','127.0.0.1:%d'%relay,'--key',strand.PREFIX,'--count',str(count),'--centre','100','7','-50','--radius','5','--mode','broadcast','--area','200','--seconds',str(seconds)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    return subprocess.Popen([tool,'--relay','127.0.0.1:%d'%relay,'--key',PREFIX,'--count',str(count),'--centre','100','7','-50','--radius','5','--mode','broadcast','--area','200','--seconds',str(seconds)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 def main(world,tool):
     with tempfile.TemporaryDirectory() as folder:
-        relay=free_port(socket.SOCK_DGRAM);server=Server(world,folder,free_port(),relay);ann=game(folder,server,'Ann');crowd=swarm(tool,relay,3,6)
+        relay=free_port(socket.SOCK_DGRAM);server=Server(world,folder,free_port(),relay=relay,relay_key=PREFIX);ann=game(folder,server,'Ann');crowd=swarm(tool,relay,3,6)
         try:
             state=lambda:ann.status()['player_map']
             oracle(pump(ann,8,lambda:state()['on'] and len(icons(ann))==3),('stand-ins not on the map',state(),icons(ann)))
@@ -43,7 +36,7 @@ def main(world,tool):
         finally:
             crowd.kill();ann.close();server.stop()
     with tempfile.TemporaryDirectory() as folder:
-        relay=free_port(socket.SOCK_DGRAM);server=Server(world,folder,free_port(),relay,'--policy-set','map=off');ann=game(folder,server,'Ann');crowd=swarm(tool,relay,2,5)
+        relay=free_port(socket.SOCK_DGRAM);server=Server(world,folder,free_port(),'--policy-set','map=off',relay=relay,relay_key=PREFIX);ann=game(folder,server,'Ann');crowd=swarm(tool,relay,2,5)
         try:
             state=lambda:ann.status()['player_map']
             oracle(pump(ann,4,lambda:state()['reads']>=2),('no reads',state()));oracle(not state()['on'] and icons(ann)==[],('rule off',state(),icons(ann)))

@@ -7,12 +7,9 @@ import tempfile
 import threading
 import time
 import unittest
+from fakeworld import Context, PIN
 
 ROOT=Path(__file__).resolve().parent
-PIN='9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b'
-class Context(c.Structure):
-    _fields_=[('size',c.c_uint32),('version',c.c_uint32),('thread_id',c.c_uint32),('depth',c.c_uint32),
-              ('caller_rva',c.c_uint64),('network_enforced',c.c_uint32),('reserved',c.c_uint32)]
 
 class Pad(c.Structure):
     _fields_=[('size',c.c_uint32),('buttons',c.c_uint16),('left_trigger',c.c_uint8),('right_trigger',c.c_uint8),

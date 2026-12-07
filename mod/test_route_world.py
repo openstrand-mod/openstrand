@@ -20,11 +20,11 @@ import sys
 import tempfile
 import time
 
-from fakegame import Game
+from fakeworld import PlainGame as Game
+from fakeworld import oracle_for
 
 ROOT=Path(__file__).resolve().parent
-def oracle(ok,what):
-    if not ok:raise AssertionError('route-world oracle: '+str(what))
+oracle=oracle_for('route-world')
 
 def game(folder,library,name,state,extra):
     os.environ['XDG_STATE_HOME']=str(state)

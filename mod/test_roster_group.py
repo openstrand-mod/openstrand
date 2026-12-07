@@ -15,25 +15,16 @@ import socket
 import subprocess
 import sys
 import tempfile
+from fakeworld import broadcast_oracle, free_port, Game, logs, oracle_for, others, PREFIX, run, Server, verify_chain
 
-from test_others_broadcast import Game, free_port, oracle as broadcast_oracle, others, run
-from test_bugmark_group import logs, verify_chain
-import test_strand_notices as strand
 
 ROOT=Path(__file__).resolve().parent
-def oracle(ok,what):
-    if not ok:raise AssertionError('roster-group oracle: '+str(what))
+oracle=oracle_for('roster-group')
 def roster(s):return s['group_roster']
-class Server(strand.Server):
-    """openstrand-server with its relay (its key the server's prefix, as test_map.py), the map rule on (the default)."""
-    def __init__(self,world,folder,port,relay):
-        self.world,self.folder,self.port=world,Path(folder),port;self.data,self.trace=self.folder/'world.json',self.folder/'calls.log';self.process=None
-        self.start('--name','North','--relay-port',str(relay),'--relay-key',strand.PREFIX)
-
 def group_roster(library,world):
     with tempfile.TemporaryDirectory() as folder:
         root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM)
-        server=Server(world,root,port,relay);games=[];states={};before=os.environ.get('XDG_STATE_HOME')
+        server=Server(world,root,port,relay=relay,relay_key=PREFIX);games=[];states={};before=os.environ.get('XDG_STATE_HOME')
         try:
             # Game axes (x east, y north, z up); Dee 2970 m above Ann: not near through the relay, on the map.
             for name,at,player in [('Ann',(10,20,30),1),('Bob',(40,20,30),2),('Cee',(10,60,30),3),('Dee',(10,20,3000),4)]:
@@ -41,8 +32,8 @@ def group_roster(library,world):
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
                 # Dee has no list, so no token: a token alone is refused (nothing of hers would use it); the server has her
                 # on its map through the relay.
-                served={'strand_token':token,'online_server':'http://127.0.0.1:%d/%s/auth/ds'%(port,strand.PREFIX)} if name!='Dee' else {}
-                games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'group_roster':name!='Dee','relay_key':strand.PREFIX,**served}))
+                served={'strand_token':token,'online_server':'http://127.0.0.1:%d/%s/auth/ds'%(port,PREFIX)} if name!='Dee' else {}
+                games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'group_roster':name!='Dee','relay_key':PREFIX,**served}))
             a,b,cc,d=games
             b.lib.mod_test_set_vitals.argtypes=[c.c_int,c.c_int];b.lib.mod_test_set_vitals(1,0)   # Bob is down
             broadcast_oracle(run(games,15,lambda:all(others(g.status())['bodies']==2 for g in (a,b,cc))),('the games never saw each other',[others(g.status()) for g in games]))

@@ -6,16 +6,12 @@ import ctypes as c
 from pathlib import Path
 import sys
 import tempfile
-import time
-
-from test_chat import Server, free_port
-from test_testmode import Game
+from functools import partial
+from fakeworld import pump_all, free_port, oracle_for, Server, SoloGame as Game
 
 ROOT = Path(__file__).resolve().parent
 
-def oracle(ok, why):
-    if not ok:
-        raise AssertionError('ziplines-world oracle: ' + str(why))
+oracle=oracle_for('ziplines-world')
 
 def game(root, library, server, name):
     server.sign_in(name)
@@ -34,15 +30,7 @@ def game(root, library, server, name):
 def put(g, slot, online, owner, level, x, state=2):
     g.lib.mod_test_zipline(slot, online.encode(), owner, level, x, state)
 
-def pump(games, seconds, until=lambda: False):
-    end = time.monotonic() + seconds
-    while time.monotonic() < end:
-        for g in games:
-            g.pump(.025)
-        if until():
-            return True
-    return until()
-
+pump=partial(pump_all,timed=True)
 def run(world, library):
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)

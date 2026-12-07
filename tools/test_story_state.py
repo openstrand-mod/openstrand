@@ -9,14 +9,13 @@ import threading
 import urllib.request
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import servertest  # noqa: E402
 import story_state as ss  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def oracle(ok, what):
-    if not ok:
-        raise AssertionError('story_state oracle: ' + str(what))
+oracle = servertest.oracle_for('story_state')
 
 
 def doc(revision, code):

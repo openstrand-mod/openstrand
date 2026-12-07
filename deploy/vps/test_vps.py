@@ -17,7 +17,7 @@ changed), then what a tester's launcher and game do through it, and what the own
     world, a move without the refusal).
 
 usage: test_vps.py OPENSTRAND_SERVER_LINUX COOP_SWARM VPS_INVITE"""
-import json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
+import json, os, re, shutil, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -38,12 +38,8 @@ def missing(unit):
 
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools'))
-import testports  # noqa: E402
+import servertest  # noqa: E402
 
-
-def free_port():
-    """A free port among the launcher's group ports, TCP and UDP."""
-    return 49100 + testports.take_slot(49100, 15)  # claimed against the other tests running at the same time
 
 
 def http(port, path, method='GET', body=None):
@@ -91,7 +87,7 @@ def main():
     exe, swarm, invite_tool = (os.path.abspath(a) for a in sys.argv[1:4])
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
-        port = free_port()
+        port = servertest.group_port()    # a free port among the launcher's group ports, TCP and UDP
         owner_key = d / 'owner.key'
         owner_pub = subprocess.run([exe, 'keygen', '--out', str(owner_key)], capture_output=True, text=True, check=True).stdout.strip()
         group = 3141592653
@@ -128,12 +124,9 @@ def main():
         argv[0] = exe
         argv[argv.index('--bind') + 1] = '127.0.0.1'
         argv[argv.index('--data') + 1] = str(d / 'world.json')
-        server = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        server = servertest.start(*argv, port=port)
         swarms = []
         try:
-            for _ in range(100):
-                try: socket.create_connection(('127.0.0.1', port), timeout=0.2).close(); break
-                except OSError: time.sleep(0.05)
             prefix = f'w{group}'
             status, body = http(port, f'/{prefix}/coop/policy')
             policy = json.loads(body) if status == 200 else {}

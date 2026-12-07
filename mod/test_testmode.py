@@ -13,67 +13,18 @@ the fake world over a minute and a half to fill.
   python3 test_testmode.py LIBRARY PROPERTY    one property against another build
 """
 import re
-import ctypes as c
-import json
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
 import time
 import mutants
+from fakeworld import ROOT, SoloGame as Game, oracle_for
 
-ROOT=Path(__file__).resolve().parent
-PIN='9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b'
 ON='Test mode is on: unlimited stamina and blood; U drops material crates.'
 DROPPED='Test mode: materials dropped.'
 RESINS=0x0ae5c9ac
-class Context(c.Structure):
-    _fields_=[('size',c.c_uint32),('version',c.c_uint32),('thread_id',c.c_uint32),('depth',c.c_uint32),
-              ('caller_rva',c.c_uint64),('network_enforced',c.c_uint32),('reserved',c.c_uint32)]
-def oracle(ok,what):
-    if not ok:raise AssertionError('test-mode oracle: '+str(what))
-
-class Game:
-    """One copy of the mod in its own folder, in a group config (no partner, no relay), in the world at (10, 20, 30)
-    facing +y."""
-    def __init__(self,folder,library,extra):
-        self.root=Path(folder)/'game';self.root.mkdir();shutil.copyfile(library,self.root/'mod.so')
-        lib=self.lib=c.CDLL(str(self.root/'mod.so'))
-        lib.mod_init.argtypes=[c.c_char_p];lib.mod_game_thread_tick.argtypes=[c.POINTER(Context)]
-        lib.mod_status.argtypes=[c.c_void_p,c.c_uint];lib.mod_last_error.restype=c.c_char_p
-        lib.mod_test_thread_id.restype=c.c_uint32;lib.mod_test_frame_caller.restype=c.c_uint64;lib.mod_test_run_stamp.restype=c.c_char_p
-        lib.mod_test_set_pose.argtypes=[c.POINTER(c.c_double),c.POINTER(c.c_float),c.c_int]
-        lib.mod_test_set_gauges.argtypes=[c.c_float]*4;lib.mod_test_gauges.argtypes=[c.POINTER(c.c_float)]
-        lib.mod_test_dialog_answer.argtypes=[c.c_uint];lib.mod_test_dialog_body.argtypes=[c.c_char_p,c.c_uint];lib.mod_test_dialog_body.restype=c.c_uint;lib.mod_test_set_vitals.argtypes=[c.c_int,c.c_int];lib.mod_test_set_event.argtypes=[c.c_int]
-        config=dict(slot=0,server='127.0.0.1',nickname='Ann',provider='game',session=46,required=True,game_thread=True,puppet_probe=True,
-                    virtual_pad=True,discovery_sha256=PIN)
-        config.update(extra)
-        (self.root/'mod.json').write_text(json.dumps(config))
-        oracle(lib.mod_init(str(self.root/'mod.json').encode())==1,lib.mod_last_error())
-        self.ctx=Context(c.sizeof(Context),1,lib.mod_test_thread_id(),1,lib.mod_test_frame_caller(),1,0)
-        # Facing +y: row 0..2 of the rotation are right, forward, up (the transform's forward is rotation[3], [4]).
-        lib.mod_test_set_pose((c.c_double*3)(10,20,30),(c.c_float*9)(1,0,0,0,1,0,0,0,1),0)
-    def pump(self,seconds,until=None):
-        end=time.monotonic()+seconds
-        while time.monotonic()<end:
-            oracle(self.lib.mod_game_thread_tick(c.byref(self.ctx))==1,self.lib.mod_last_error())
-            if until and until():return True
-            time.sleep(.02)
-        return until is None
-    def status(self):
-        cap=self.lib.mod_status(None,0)
-        for _ in range(8):
-            out=c.create_string_buffer(cap);required=self.lib.mod_status(out,cap)
-            if required<=cap:return json.loads(out.value)
-            cap=required*2
-        raise AssertionError('status kept growing')
-    def gauges(self):
-        four=(c.c_float*4)();self.lib.mod_test_gauges(four);return tuple(round(v,3) for v in four)
-    def low(self):self.lib.mod_test_set_gauges(40,100,30,90)
-    def script(self,text):(self.root/'pad.script').write_text('pad %s\n%s'%(self.lib.mod_test_run_stamp().decode(),text))
-    def log(self):return next(self.root.glob('mod-*.log')).read_text()
-    def close(self):self.lib.mod_shutdown()
+oracle=oracle_for('test-mode')
 
 def gauges(library):
     """Blood and stamina kept full through the gate; nothing without test_mode."""

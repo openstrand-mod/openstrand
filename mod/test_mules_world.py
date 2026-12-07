@@ -16,14 +16,11 @@ import socket
 import subprocess
 import sys
 import tempfile
-import time
-
-from test_others_broadcast import Game, KEY, free_port, others, run
+from fakeworld import free_port, Game, KEY, oracle_for, others, run, wait_ready
 
 ROOT=Path(__file__).resolve().parent
 KEYS=(11,12,13,14)
-def oracle(ok,what):
-    if not ok:raise AssertionError('mules-world oracle: '+str(what))
+oracle=oracle_for('mules-world')
 def at(g,key):
     out=(c.c_double*3)();oracle(g.lib.mod_test_mule_at(key,out)==1,('no such MULE',g.name,key));return tuple(out)
 def state(g,key):
@@ -38,7 +35,7 @@ def world_mules(library,world):
         server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         games=[];before=os.environ.get('XDG_STATE_HOME')
         try:
-            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
+            wait_ready(server)
             extra=dict(group_enemies=True,group_enemy_authority=True,strand_notices=True,strand_token='abcDEF123',online_server='http://127.0.0.1:%d/w46/auth/ds'%port)
             # The game's axes (x, y flat, z up). The camp stands at y = 130 (30 m from Ann and from Bob).
             for name,place,player in [('Ann',(192,100,0),1),('Bob',(192,160,0),2),('Dee',(192,100,3000),4)]:

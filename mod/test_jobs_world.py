@@ -43,25 +43,14 @@ import socket
 import subprocess
 import sys
 import tempfile
-import time
 import zlib
-
-from test_others_broadcast import Game, KEY, free_port, run
+from fakeworld import free_port, stop, walk, Game, KEY, oracle_for, run, wait_ready
+from dsroute import base32   # after fakeworld, which puts ../tools on sys.path
 
 ROOT=Path(__file__).resolve().parent
 
-def oracle(ok,what):
-    if not ok:raise AssertionError('jobs-world oracle: '+str(what))
+oracle=oracle_for('jobs-world')
 
-ALPHABET='0123456789ABCDEFGHJKMNPQRSTVWXYZ'
-def base32(b):
-    bits,acc,out=0,0,[]
-    for x in b:
-        acc=(acc<<8)|x;bits+=8
-        while bits>=5:out.append(ALPHABET[(acc>>(bits-5))&31]);bits-=5
-        acc&=(1<<bits)-1
-    if bits:out.append(ALPHABET[(acc<<(5-bits))&31])
-    return '-'.join(''.join(out[i:i+5]) for i in range(0,len(out),5))
 def paste(text):
     """DSJ1-: CRC-32 (LE) of the token stream, then the stream: literal runs only (a byte n, then n+1 bytes)."""
     raw=text.encode();stream=bytearray()
@@ -82,30 +71,10 @@ def jobs(s):return s['job']
 def stamp(g):g.lib.mod_test_run_stamp.restype=c.c_char_p;return g.lib.mod_test_run_stamp().decode()
 def command(g,line):(g.root/'puppet.job').write_text(f'{line} {stamp(g)}\n')
 def put(g,name,text):(g.root/'jobs').mkdir(exist_ok=True);(g.root/'jobs'/(name+'.dsjob.json')).write_text(text)
-def walk(games,paths,speed):
-    """Moves each game's porter along its path (game axes) at `speed` m/s in real time, all at once."""
-    began=time.monotonic();longest=max(sum(((b[0]-a[0])**2+(b[1]-a[1])**2)**.5 for a,b in zip(p,p[1:])) for p in paths)
-    while True:
-        travelled=(time.monotonic()-began)*speed
-        for g,p in zip(games,paths):
-            left=travelled
-            for a,b in zip(p,p[1:]):
-                d=((b[0]-a[0])**2+(b[1]-a[1])**2)**.5
-                if left<=d:f=left/d if d else 1;g.place(tuple(a[i]+(b[i]-a[i])*f for i in range(3)));break
-                left-=d
-            else:g.place(p[-1])
-        run(games,0.02)
-        if travelled>=longest:return
-
 def server(root,port,relay,extra=()):
     s=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY,'--data',str(root/'world.json'),*extra],
                        stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=dict(os.environ,XDG_STATE_HOME=str(root/'state-world')))
-    oracle('listening' in s.stdout.readline(),'openstrand-server did not start');return s
-def stop(s):
-    s.terminate()
-    try:s.wait(timeout=10)
-    except subprocess.TimeoutExpired:s.kill();s.wait()
-
+    wait_ready(s);return s
 def convoy(library,world_):
     global world;world=world_
     with tempfile.TemporaryDirectory() as folder:
@@ -288,7 +257,7 @@ def serverRound(library,world_):
         key=root/'owner.key';owner=subprocess.check_output([world,'keygen','--out',str(key)],text=True).strip()
         srv=subprocess.Popen([world,'--port',str(port),'--prefix','group','--relay-port',str(relay),'--relay-key',KEY,'--data',str(root/'world.json'),'--owner',owner],
                              stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=dict(os.environ,XDG_STATE_HOME=str(root/'state-world')))
-        oracle(any('listening' in srv.stdout.readline() for _ in range(2)),'openstrand-server did not start')
+        wait_ready(srv)
         def call(method,path,body=None):
             c_=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
             try:
@@ -355,7 +324,7 @@ def boardAndStory(library,world_):
         key=root/'owner.key';owner=subprocess.check_output([world,'keygen','--out',str(key)],text=True).strip()
         srv=subprocess.Popen([world,'--port',str(port),'--prefix','group','--relay-port',str(relay),'--relay-key',KEY,'--data',str(root/'world.json'),'--owner',owner],
                              stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=dict(os.environ,XDG_STATE_HOME=str(root/'state-world')))
-        oracle(any('listening' in srv.stdout.readline() for _ in range(2)),'openstrand-server did not start')
+        wait_ready(srv)
         def call(method,path,body=None):
             c_=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
             try:
@@ -444,7 +413,7 @@ def hostileRace(library,world_):
         root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM)
         srv=subprocess.Popen([world,'--port',str(port),'--prefix','group','--relay-port',str(relay),'--relay-key',KEY,'--data',str(root/'world.json'),'--policy-set','hostile=on'],
                              stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=dict(os.environ,XDG_STATE_HOME=str(root/'state-world')))
-        oracle(any('listening' in srv.stdout.readline() for _ in range(2)),'openstrand-server did not start')
+        wait_ready(srv)
         games=[];before=os.environ.get('XDG_STATE_HOME')
         try:
             def call(method,path,body=None,token=''):

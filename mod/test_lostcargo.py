@@ -14,12 +14,10 @@ import subprocess
 import sys
 import tempfile
 import mutants
-from test_strand_notices import Server,Game,free_port
-
+from fakeworld import free_port, OnlineGame as Game, oracle_for, Server
 ROOT=Path(__file__).resolve().parent
 TOLD='bob delivered your lost cargo: 1 case, 10 likes.'
-def oracle(ok,what):
-    if not ok:raise AssertionError('lost-cargo oracle: '+str(what))
+oracle=oracle_for('lost-cargo')
 def lost(server,session,nm):
     body={'ms':[{'mid':0,'qid':100,'mt':'LostObject','omt':'Private','aid':2,'sid':-1,'eid':-1,'b':[{'nm':nm,'ui':0,'x':100,'y':200,'z':300,'a':1.0,'am':[],'ret':0}]}]}
     status,made=server.call('POST','/gate/e/addMissions',body,{'Authorization':'Bearer '+session});oracle(status==200 and len(made['ms'])==1,made);return made['ms'][0]
@@ -29,18 +27,11 @@ def deliver(server,session,mission):
     for state in ('Progress','Success'):
         status,now=server.call('POST','/gate/e/setMissionProgress',{'cr':mission['cr'],'id':mission['id'],'pr':state,'bgs':[],'did':7,'qid':100},{'Authorization':'Bearer '+session})
         oracle(status==200 and now['pr']==state,now)
-class LostServer(Server):
-    """The real openstrand-server as test_strand_notices has it, under the friends rules (everyone's lost cargo shared)."""
-    def __init__(self,world,folder,port):
-        self.world,self.folder,self.port=world,Path(folder),port
-        self.data,self.trace=self.folder/'world.json',self.folder/'calls.log'
-        self.process=None;self.start('--name','North')
-def reads(server):return sum('/coop/lost' in row for row in server.trace.read_text().splitlines()) if server.trace.exists() else 0
 
 def told(library,world):
     """Ann's game with lost_cargo_notices (group play)."""
     with tempfile.TemporaryDirectory() as folder:
-        port=free_port();server=LostServer(world,folder,port);game=None
+        port=free_port();server=Server(world,folder,port);game=None
         try:
             ann,_=server.sign_in('ann');bob,_=server.sign_in('bob');carl,_=server.sign_in('carl')
             deliver(server,bob,lost(server,ann,11))                                # delivered before her game started
@@ -60,13 +51,13 @@ def told(library,world):
 def off(library,world):
     """Without lost_cargo_notices (strand notices on, group play): no lost cargo line, and /coop/lost is never read."""
     with tempfile.TemporaryDirectory() as folder:
-        port=free_port();server=LostServer(world,folder,port);game=None
+        port=free_port();server=Server(world,folder,port);game=None
         try:
             ann,_=server.sign_in('ann');bob,_=server.sign_in('bob')
             game=Game(folder,library,'Ann',port,dict(strand_notices=True,strand_token=server.notice_token('ann')))
             game.pump(2);deliver(server,bob,lost(server,ann,21));game.pump(12)
             oracle(not any('lost cargo' in line for line in game.shown()),('told without lost_cargo_notices',game.shown()))
-            oracle(reads(server)==0,('/coop/lost read without lost_cargo_notices',server.trace.read_text()[-600:]))
+            oracle(server.reads('/coop/lost')==0,('/coop/lost read without lost_cargo_notices',server.trace.read_text()[-600:]))
         finally:
             if game:game.close()
             server.stop()

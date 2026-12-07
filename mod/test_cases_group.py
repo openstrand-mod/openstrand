@@ -53,19 +53,14 @@ import subprocess
 import sys
 import tempfile
 
-from test_others_broadcast import Game, free_port, oracle as broadcast_oracle, others, run
-from test_bugmark_group import logs, verify_chain
-import test_strand_notices as strand
 from mutants import parallel
-from test_handover_group import Server as HandServer, press
-
+from fakeworld import broadcast_oracle, free_port, Game, logs, oracle_for, others, PREFIX, press, run, Server, verify_chain
 ROOT=Path(__file__).resolve().parent
 CRATE,CRATE2,CRATE3=0x1111,0x2222,0x3333
 ORDER=1000                       # a story order under way in both games (the static mission id)
 UNIT=[0x401,0x402,0x403]         # the item of each of its units, one each so a record can be told by it
 AREA=200   # every porter in the same map, as live (MAP area 200); the server's proximity needs the relay's area to match
-def oracle(ok,what):
-    if not ok:raise AssertionError('cases-group oracle: '+str(what))
+oracle=oracle_for('cases-group')
 def ledger(s):return s['group_cases']
 def command(g,text):oracle(g.lib.mod_test_cases(text.encode())==1,('fake cargo command',g.name,text))
 def have(g,hash,carried=None):
@@ -84,14 +79,14 @@ class World:
         root=Path(folder);self.root=root;port,relay=free_port(),free_port(socket.SOCK_DGRAM)
         self.before=os.environ.get('XDG_STATE_HOME');self.states={};self.games=[];self.tokens={};self.server=None
         os.environ['XDG_STATE_HOME']=str(root/'state-world')
-        (root/'server').mkdir();self.server=HandServer(world,root/'server',port,relay)
+        (root/'server').mkdir();self.server=Server(world,root/'server',port,relay=relay)
         for name,at,player in [('Ann',(10,20,30),1),('Bob',(12,20,30),2)]:
             self.server.sign_in(name)
             status,given=self.server.call('POST','/coop/notice-token',{'player':name,'relay_id':str(player)})   # the relay id: where the server finds his place
             oracle(status==200,given);token=given['token'];self.tokens[name]=token
             self.states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(self.states[name])
             conf={'virtual_pad':True,'strand_notices':True,'strand_token':token,
-                  'online_server':'http://127.0.0.1:%d/%s/k/%s/auth/ds'%(port,strand.PREFIX,name.lower())}
+                  'online_server':'http://127.0.0.1:%d/%s/k/%s/auth/ds'%(port,PREFIX,name.lower())}
             conf.update(extra or {})
             self.games.append(Game(folder,library,name,at,player,0,relay,conf))
         self.a,self.b=self.games

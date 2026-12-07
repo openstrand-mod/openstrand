@@ -8,14 +8,10 @@ import socket
 import subprocess
 import sys
 import tempfile
-from test_others_broadcast import Game, KEY, free_port, others, run
-from test_rescue_group import gauges
-
+from fakeworld import free_port, Game, gauges, KEY, oracle_for, others, run, wait_ready
 ROOT = Path(__file__).resolve().parent
 
-def oracle(ok, what):
-    if not ok:
-        raise AssertionError('pull-free oracle: ' + str(what))
+oracle=oracle_for('pull-free')
 
 def tap(g):
     g.lib.mod_test_run_stamp.restype = c.c_char_p
@@ -31,7 +27,7 @@ def pull_free(library, world):
         games = []
         previous = os.environ.get('XDG_STATE_HOME')
         try:
-            oracle('listening' in server.stdout.readline(), 'server did not start')
+            wait_ready(server)
             for name, at, player in [('Ann', (10,20,30), 1), ('Bob', (12,20,30), 2),
                                      ('Cee', (14,20,30), 3), ('Dee', (10,20,3000), 4)]:
                 os.environ['XDG_STATE_HOME'] = str(root / name)

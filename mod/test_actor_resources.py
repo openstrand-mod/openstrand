@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 import find_actor_types as types
 from read_actor_resources import scan, readable_private
-from test_find_message_calls import fixture
+from pefixture import fixture
 
 BASE = 0x140000000
 

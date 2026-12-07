@@ -71,6 +71,19 @@ TEST_KINDS = {
                       'mod/vehiclebody_test.cpp': 1, 'mod/weaponslots_test.cpp': 1, 'mod/spawners_test.cpp': 1,
                       'launcher/core_test.cpp': 1,   # a fake HTTP transport, not a memory
                   }),
+    # Python tests: the harness lives in tools/servertest.py, tools/testports.py and mod/fakeworld.py.
+    'py-harness-class': (re.compile(r'^\s*class\s+(?:Server|Game)\b'), 'py', ['tools/servertest.py', 'mod/fakeworld.py'], {
+                      'world/test_contracts.py': 1,   # an HTTP stand-in for the game, not the fake world's Game
+                  }),
+    'py-harness-function': (re.compile(r'^\s*def\s+(?:oracle|free_port)\('), 'py', ['tools/servertest.py', 'mod/fakeworld.py', 'tools/testports.py'], {
+                      'dist/test_dist.py': 1,   # an oracle over Setup's own results, not the harness's
+                  }),
+    'py-ready-loop': (re.compile(r"'listening'\s+in\b"), 'py', ['tools/servertest.py', 'mod/fakeworld.py'], {
+                      'world/test_relay.py': 1,   # asserts the exact start-up lines
+                  }),
+    'py-test-import': (re.compile(r'^\s*(?:from|import)\s+test_\w+'), 'py', [], {
+                      'tools/test_par.py': 1, 'tools/test_test_cache.py': 1,   # test_cache.py is a tool, not a test
+                  }),
     'cpp-write-file': (re.compile(r'^\s*static\s+void\s+(?:write|put|writeFile)\(const\s+fs::path&'), 'cpp', ['common/test_support.h'], {
                       'launcher/storysave_test.cpp': 1,   # no parent folders made: the test makes them itself
                   }),

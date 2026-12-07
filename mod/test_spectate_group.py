@@ -20,15 +20,12 @@ import sys
 import tempfile
 
 import mutants
-from test_others_broadcast import Game, KEY, free_port, oracle as broadcast_oracle, others, run
-from test_bugmark_group import logs, verify_chain
-
+from fakeworld import broadcast_oracle, free_port, Game, KEY, logs, oracle_for, others, run, verify_chain, wait_ready
 ROOT=Path(__file__).resolve().parent
 FOLLOW_DIST=4.5
 LOOK_HEIGHT=1.45
 
-def oracle(ok,what):
-    if not ok:raise AssertionError('spectate-group oracle: '+str(what))
+oracle=oracle_for('spectate-group')
 
 def dist(a,b):
     return math.sqrt(sum((x-y)**2 for x,y in zip(a,b)))
@@ -70,7 +67,7 @@ def spectate_flow(library,world):
         server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         games=[];before=os.environ.get('XDG_STATE_HOME');states={}
         try:
-            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
+            wait_ready(server)
             cfg_ann={'virtual_pad':True,'spectate':True,'test_mode':{}}
             cfg_bob={'virtual_pad':True}
             cfg_cee={'virtual_pad':True,'spectate':False}
@@ -162,7 +159,7 @@ def spectate_keys(library,world):
         server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         games=[];before=os.environ.get('XDG_STATE_HOME')
         try:
-            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
+            wait_ready(server)
             os.environ['XDG_STATE_HOME']=str(root/'state-Ann')
             a=bind_spectate(Game(folder,library,'Ann',(10,20,30),1,0,relay,{'virtual_pad':True,'spectate':True,'test_mode':{}}))
             os.environ['XDG_STATE_HOME']=str(root/'state-Bob')

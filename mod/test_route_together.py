@@ -11,7 +11,6 @@ counted. Every log's chain holds.
   python3 test_route_together.py WORLD                     the test, then its mutant build (fake-route-together.so)
   python3 test_route_together.py WORLD LIBRARY PROPERTY    one property (together) against another build
 """
-import ctypes as c
 import json
 import os
 from pathlib import Path
@@ -22,35 +21,13 @@ import sys
 import tempfile
 import time
 import urllib.request
-
-from test_others_broadcast import Game, KEY, free_port, oracle as broadcast_oracle, others, run
-from test_bugmark_group import logs, verify_chain
+from fakeworld import broadcast_oracle, free_port, Game, KEY, logs, oracle_for, others, press, run, verify_chain, wait_ready, walk
+from dsroute import route as make_route   # the DSR1 encoder written in Python (a second reading of the format; tools/dsroute.py)
 
 ROOT=Path(__file__).resolve().parent
-sys.path.insert(0,str(ROOT.parent/'world'))
-from test_challenges import route as make_route   # the DSR1 encoder written in Python (a second reading of the format)
 
-def oracle(ok,what):
-    if not ok:raise AssertionError('route-together oracle: '+str(what))
+oracle=oracle_for('route-together')
 def route(s):return s['route']
-
-def press(g,script):
-    g.lib.mod_test_run_stamp.restype=c.c_char_p
-    (g.root/'pad.script').write_text(f'pad {g.lib.mod_test_run_stamp().decode()}\n'+script)
-def walk(games,paths,speed):
-    """Moves each game's porter along its path (game axes, z up) at `speed` m/s in real time, all at once."""
-    began=time.monotonic();longest=max(sum(((b[0]-a[0])**2+(b[1]-a[1])**2)**.5 for a,b in zip(p,p[1:])) for p in paths)
-    while True:
-        travelled=(time.monotonic()-began)*speed
-        for g,p in zip(games,paths):
-            left=travelled
-            for a,b in zip(p,p[1:]):
-                d=((b[0]-a[0])**2+(b[1]-a[1])**2)**.5
-                if left<=d:f=left/d if d else 1;g.place(tuple(a[i]+(b[i]-a[i])*f for i in range(3)));break
-                left-=d
-            else:g.place(p[-1])
-        run(games,0.02)
-        if travelled>=longest:return
 
 def together(library,world):
     with tempfile.TemporaryDirectory() as folder:
@@ -63,7 +40,7 @@ def together(library,world):
         other,_=make_route('Other',[(0,5,0),(0,5,30),(0,5,60)])
         games=[];before=os.environ.get('XDG_STATE_HOME');states={}
         try:
-            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
+            wait_ready(server)
             for name,at,player,challenge in [('Ann',(0,0,5),1,line),('Bob',(3,0,5),2,line),('Cee',(2,3,5),3,other),('Dee',(0,300,5),4,line)]:
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
                 games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'notices':True,'route':challenge,'route_together':True}))
@@ -111,8 +88,7 @@ def together(library,world):
         mb=re.search(r'ROUTE result finished (\d+) ms track=(DST1-[0-9A-Z-]+)',text['Bob']);oracle(mb,('Bob\'s result line',text['Bob'][-800:]))
         server=subprocess.Popen([world,'--port',str(port),'--data',str(root/'world.json')],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         try:
-            seen=[server.stdout.readline() for _ in range(2)]   # a world file is loaded first ("world loaded: ...")
-            oracle(any('listening' in l for l in seen),('openstrand-server did not start again',seen))
+            wait_ready(server,lines=2)   # a world file is loaded first ("world loaded: ...")
             def coop(call,body):
                 req=urllib.request.Request(f'http://127.0.0.1:{port}/coop/{call}',data=json.dumps(body).encode(),method='POST',headers={'Content-Type':'application/json'})
                 with urllib.request.urlopen(req,timeout=5) as r:return json.loads(r.read())

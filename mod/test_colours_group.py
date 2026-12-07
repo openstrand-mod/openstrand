@@ -10,26 +10,17 @@ Bob's carries hers (the notice adapter gets the colour beside the text, never as
   python3 test_colours_group.py WORLD                     the test, then its mutant build
   python3 test_colours_group.py WORLD LIBRARY PROPERTY    one property (colours) against another build
 """
-import ctypes as c
 import os
 from pathlib import Path
 import socket
 import subprocess
 import sys
 import tempfile
-
-from test_others_broadcast import Game, free_port, oracle as broadcast_oracle, others, run
-from test_bugmark_group import logs, verify_chain
-import test_strand_notices as strand
-from test_handover_group import Server
+from fakeworld import broadcast_oracle, free_port, Game, logs, oracle_for, others, PREFIX, press, run, Server, verify_chain
 
 ROOT=Path(__file__).resolve().parent
 TEAL,ORANGE=0x5a9ba9,0xc17936   # palette 1, indices 7 and 1 (world/colours.h)
-def oracle(ok,what):
-    if not ok:raise AssertionError('colours-group oracle: '+str(what))
-def press(g,script):
-    g.lib.mod_test_run_stamp.restype=c.c_char_p
-    (g.root/'pad.script').write_text(f'pad {g.lib.mod_test_run_stamp().decode()}\n'+script)
+oracle=oracle_for('colours-group')
 def coloured(status,start):
     """The info-log lines that start with `start`, with the colour each was shown in."""
     return [(t,rgb) for t,rgb in zip(status['notices_shown'],status['notices_rgb']) if t.startswith(start)]
@@ -40,13 +31,13 @@ def colours(library,world):
         before=os.environ.get('XDG_STATE_HOME');states={};games=[];server=None
         try:
             os.environ['XDG_STATE_HOME']=str(root/'state-world')
-            (root/'server').mkdir();server=Server(world,root/'server',port,relay)
+            (root/'server').mkdir();server=Server(world,root/'server',port,relay=relay)
             for name,at,player,choice in [('Ann',(10,20,30),1,'teal'),('Bob',(13,20,30),2,'auto')]:
                 server.sign_in(name)
                 status,given=server.call('POST','/coop/notice-token',{'player':name,'colour':choice,'relay_id':str(player)});oracle(status==200,given)
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
                 games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'player_colours':True,'group_pings':True,'strand_notices':True,
-                                                                         'strand_token':given['token'],'online_server':'http://127.0.0.1:%d/%s/k/%s/auth/ds'%(port,strand.PREFIX,name.lower())}))
+                                                                         'strand_token':given['token'],'online_server':'http://127.0.0.1:%d/%s/k/%s/auth/ds'%(port,PREFIX,name.lower())}))
             a,b=games
             broadcast_oracle(run(games,15,lambda:all(others(g.status())['bodies']==1 for g in games)),('the games never saw each other',[others(g.status()) for g in games]))
             want={'1':7,'2':1}

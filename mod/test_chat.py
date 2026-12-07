@@ -8,30 +8,18 @@ whose rules say chat=off tells the player and takes no line; six lines at once: 
 """
 import ctypes as c
 from pathlib import Path
-import socket
 import subprocess
 import sys
 import tempfile
-import test_strand_notices as strand
-from test_testmode import Game,oracle
+from fakeworld import pump_all as pump, PREFIX, Server, SoloGame as Game, free_port, testmode_oracle as oracle
 ROOT=Path(__file__).resolve().parent
-class Server(strand.Server):
-    def __init__(self,world,folder,port,*rules):
-        self.world,self.folder,self.port=world,Path(folder),port;self.data,self.trace=self.folder/'world.json',self.folder/'calls.log';self.process=None;self.start('--name','North',*rules)
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'..','tools'));import testports as _testports  # race-free ports (tools/testports.py)
-def free_port(): return _testports.free_port()
 def game(folder,library,server,name,**extra):
     server.sign_in(name);t=server.notice_token(name);f=Path(folder)/name;f.mkdir()
-    g=Game(f,library,dict(extra,nickname=name,chat=True,strand_token=t,online_server='http://127.0.0.1:%d/%s/auth/ds'%(server.port,strand.PREFIX)))
+    g=Game(f,library,dict(extra,nickname=name,chat=True,strand_token=t,online_server='http://127.0.0.1:%d/%s/auth/ds'%(server.port,PREFIX)))
     g.lib.mod_test_telop.argtypes=[c.c_char_p,c.c_uint];g.lib.mod_test_telop.restype=c.c_uint;return g
 def command(g,text):(g.root/'puppet.chat').write_text('%s %s\n'%(text,g.lib.mod_test_run_stamp().decode()))
 def telop(g):
     b=c.create_string_buffer(400);g.lib.mod_test_telop(b,400);return b.value.decode()
-def pump(games,seconds,until):
-    for _ in range(int(seconds/.05)):
-        for g in games:g.pump(.025)
-        if until():return True
-    return until()
 shown=lambda g:g.status()['notices_shown']
 chat=lambda g:g.status()['chat']
 def say(g,others,word):

@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory() as directory:
     directory = Path(directory)
     names = ['find_actor_types.py', 'read_actor_resources.py', 'probe_puppet.py',
              'find_message_calls.py', 'find_signatures.py', 'test_actor_resources.py',
-             'test_find_message_calls.py']
+             'pefixture.py']
     for label, name, before, after in MUTANTS:
         for source in names:
             (directory/source).write_text((ROOT/source).read_text())

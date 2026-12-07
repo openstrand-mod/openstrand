@@ -25,17 +25,13 @@ import subprocess
 import sys
 import tempfile
 
-from test_others_broadcast import Game, free_port, run
-import test_strand_notices as strand
 from mutants import parallel
-from test_handover_group import KEY
-
+from fakeworld import free_port, Game, oracle_for, PREFIX, run, Server
 ROOT=Path(__file__).resolve().parent
 ORDER=1000
 BOB=(12,20,30)                  # the order's destination (game axes): Bob stands at it
 PLACES=[('Ann',(10,20,3000),1),('Bob',BOB,2),('Cy',(3000,20,30),3)]
-def oracle(ok,what):
-    if not ok:raise AssertionError('story-state oracle: '+str(what))
+oracle=oracle_for('story-state')
 def party(player_id):
     """The server's party of a player id (world.cpp supplyParty, storystate.h partyOf)."""
     h=1469598103934665603^0x5199
@@ -48,23 +44,18 @@ def by_party(o):return {p['party']:p for p in o['participants']}
 def codes(doc,mission=ORDER):return {b['code'] for b in doc['blockers'] if b['mission'] in (mission,None)}
 def options(doc):return {x['id'] for x in doc['options'] if x['enabled']}
 
-class Server(strand.Server):
-    def __init__(self,world,folder,port,relay):
-        self.world,self.folder,self.port=world,Path(folder),port;self.data,self.trace=self.folder/'world.json',self.folder/'calls.log';self.process=None
-        self.start('--name','North','--relay-port',str(relay),'--relay-key',KEY,'--policy-set','dashboard=players')
-
 class World:
     def __init__(self,library,world,folder):
         root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM)
         self.before=os.environ.get('XDG_STATE_HOME');self.games=[];self.tokens={};self.ids={};self.server=None
         os.environ['XDG_STATE_HOME']=str(root/'state-world')
-        (root/'server').mkdir();self.server=Server(world,root/'server',port,relay)
+        (root/'server').mkdir();self.server=Server(world,root/'server',port,'--policy-set','dashboard=players',relay=relay)
         for name,at,player in PLACES:
             _,self.ids[name]=self.server.sign_in(name)
             status,given=self.server.call('POST','/coop/notice-token',{'player':name,'relay_id':str(player)});oracle(status==200,given);self.tokens[name]=given['token']
             os.environ['XDG_STATE_HOME']=str(root/('state-'+name))
             self.games.append(Game(folder,library,name,at,player,0,relay,{'strand_notices':True,'strand_token':given['token'],'group_orders':True,'story_finish':'together',
-                'online_server':'http://127.0.0.1:%d/%s/k/%s/auth/ds'%(port,strand.PREFIX,name.lower())}))
+                'online_server':'http://127.0.0.1:%d/%s/k/%s/auth/ds'%(port,PREFIX,name.lower())}))
         for g in self.games:
             g.lib.mod_test_cases.argtypes=[c.c_char_p];g.lib.mod_test_cases.restype=c.c_int
             g.lib.mod_test_run_stamp.restype=c.c_char_p

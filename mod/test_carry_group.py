@@ -21,21 +21,14 @@ import socket
 import subprocess
 import sys
 import tempfile
-
-from test_others_broadcast import Game, KEY, free_port, oracle as broadcast_oracle, others, run
-from test_bugmark_group import logs, verify_chain
-import test_strand_notices as strand
-from test_handover_group import Server as HandServer, RESINS, LADDER
+from fakeworld import press as fakeworld_press, broadcast_oracle, free_port, Game, KEY, LADDER, logs, oracle_for, others, PREFIX, run, Server, verify_chain, wait_ready
 
 ROOT=Path(__file__).resolve().parent
-def oracle(ok,what):
-    if not ok:raise AssertionError('carry-group oracle: '+str(what))
+oracle=oracle_for('carry-group')
 def carry(s):return s['group_carry']
 def told(g,line):return g.status()['notices_shown'].count(line)
 def near(a,b,tol=0.05):return len(a)==len(b) and all(abs(x-y)<=tol for x,y in zip(a,b))
-def press(g):
-    g.lib.mod_test_run_stamp.restype=c.c_char_p
-    (g.root/'pad.script').write_text(f'pad {g.lib.mod_test_run_stamp().decode()}\nkey H 250\nwait 250\n')
+def press(g):fakeworld_press(g,'key H 250\nwait 250\n')
 
 def group_carry(library,world):
     with tempfile.TemporaryDirectory() as folder:
@@ -44,7 +37,7 @@ def group_carry(library,world):
         server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         games=[];before=os.environ.get('XDG_STATE_HOME');states={}
         try:
-            oracle('listening' in server.stdout.readline(),'openstrand-server did not start')
+            wait_ready(server)
             for name,at,player in [('Ann',(10,20,30),1),('Bob',(11,20,30),2),('Cee',(10,26,30),3)]:
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
                 games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'group_carry':True}))
@@ -104,12 +97,12 @@ def route(library,world):
         before=os.environ.get('XDG_STATE_HOME');states={};games=[];server=None
         try:
             os.environ['XDG_STATE_HOME']=str(root/'state-world')
-            (root/'server').mkdir();server=HandServer(world,root/'server',port,relay)
+            (root/'server').mkdir();server=Server(world,root/'server',port,relay=relay)
             for name,at,player in [('Ann',(10,20,30),1),('Bob',(11,20,30),2)]:
                 server.sign_in(name);token=server.notice_token(name)
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
                 games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'group_carry':True,'group_handover':True,'strand_notices':True,'strand_token':token,
-                                                                         'online_server':'http://127.0.0.1:%d/%s/k/%s/auth/ds'%(port,strand.PREFIX,name.lower())}))
+                                                                         'online_server':'http://127.0.0.1:%d/%s/k/%s/auth/ds'%(port,PREFIX,name.lower())}))
             a,b=games
             for g in games:
                 g.lib.mod_test_set_vitals.argtypes=[c.c_int,c.c_int]

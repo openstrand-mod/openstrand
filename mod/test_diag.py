@@ -6,17 +6,7 @@ from pathlib import Path
 import re
 import tempfile
 
-from fakegame import Game, World, oracle
-
-
-def verify_chain(path):
-    chain = 2166136261
-    for expected, line in enumerate(path.read_text(encoding='utf-8').splitlines()):
-        number, utc, recorded, text = line.split(' ', 3)
-        oracle(int(number) == expected and re.fullmatch('[0-9a-f]{8}', recorded), 'chain line format')
-        for byte in f'{number} {utc} {text}'.encode():
-            chain = ((chain ^ byte) * 16777619) & 0xffffffff
-        oracle(chain == int(recorded, 16), 'continued FNV chain')
+from fakeworld import PlainGame as Game, World, oracle, verify_chain
 
 
 def main():

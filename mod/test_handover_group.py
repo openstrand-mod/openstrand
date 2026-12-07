@@ -19,24 +19,11 @@ import subprocess
 import sys
 import tempfile
 
-from test_others_broadcast import Game, KEY, free_port, oracle as broadcast_oracle, others, run
-from test_bugmark_group import logs, verify_chain
-import test_strand_notices as strand
+from fakeworld import Game, KIT, LADDER, ORDER, PREFIX, RESINS, Server, broadcast_oracle, free_port, logs, oracle_for, others, press, run, verify_chain
 
 ROOT=Path(__file__).resolve().parent
-RESINS,ORDER=0x782598d,0x1234
-def oracle(ok,what):
-    if not ok:raise AssertionError('handover-group oracle: '+str(what))
+oracle=oracle_for('handover-group')
 def hand(s):return s['group_handover']
-
-class Server(strand.Server):
-    def __init__(self,world,folder,port,relay):
-        self.world,self.folder,self.port=world,Path(folder),port;self.data,self.trace=self.folder/'world.json',self.folder/'calls.log';self.process=None
-        self.start('--name','North','--relay-port',str(relay),'--relay-key',KEY)
-
-def press(g,script):
-    g.lib.mod_test_run_stamp.restype=c.c_char_p
-    (g.root/'pad.script').write_text(f'pad {g.lib.mod_test_run_stamp().decode()}\n'+script)
 
 def handover(library,world):
     with tempfile.TemporaryDirectory() as folder:
@@ -44,12 +31,12 @@ def handover(library,world):
         before=os.environ.get('XDG_STATE_HOME');states={};games=[];server=None
         try:
             os.environ['XDG_STATE_HOME']=str(root/'state-world')
-            (root/'server').mkdir();server=Server(world,root/'server',port,relay)
+            (root/'server').mkdir();server=Server(world,root/'server',port,relay=relay)
             for name,at,player in [('Ann',(10,20,30),1),('Bob',(13,20,30),2),('Cee',(10,26,30),3),('Dee',(10,20,3000),4)]:
                 server.sign_in(name);token=server.notice_token(name)
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
                 games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'case_ledger':False,'group_handover':True,'strand_notices':True,'strand_token':token,
-                                                                         'online_server':'http://127.0.0.1:%d/%s/k/%s/auth/ds'%(port,strand.PREFIX,name.lower())}))
+                                                                         'online_server':'http://127.0.0.1:%d/%s/k/%s/auth/ds'%(port,PREFIX,name.lower())}))
             a,b,cc,d=games
             for g in games:g.lib.mod_test_hand_set.argtypes=[c.c_char_p];g.lib.mod_test_hand_set.restype=c.c_int
             oracle(a.lib.mod_test_hand_set(b'%d,%do'%(RESINS,ORDER))==1 and d.lib.mod_test_hand_set(b'%d'%RESINS)==1,'the fake loads')
@@ -87,7 +74,6 @@ def handover(library,world):
         oracle('Nobody is near enough to hand cargo to.' in got['Dee']['notices_shown'] and h['Dee']['offered']==0,('nobody near Dee',got['Dee']['notices_shown']))
         oracle('HANDOVER offer ' in text['Ann'] and 'HANDOVER handed ' in text['Ann'] and 'HANDOVER received ' in text['Bob'],('the logs',text['Ann'][-1500:],text['Bob'][-1500:]))
 
-LADDER,KIT=0x5a5a,0x6b6b
 def equipment(library,world):
     """His own gear: Ann carries a ladder (gear of case type 12, kind 1 as live) under a blood bag (gear of case type 3, an item) on her
     back, Bob stands 3 m from her. Ann's H offers the ladder (the item stays); Bob's H: the ladder leaves her load and is
@@ -97,12 +83,12 @@ def equipment(library,world):
         before=os.environ.get('XDG_STATE_HOME');states={};games=[];server=None
         try:
             os.environ['XDG_STATE_HOME']=str(root/'state-world')
-            (root/'server').mkdir();server=Server(world,root/'server',port,relay)
+            (root/'server').mkdir();server=Server(world,root/'server',port,relay=relay)
             for name,at,player in [('Ann',(10,20,30),1),('Bob',(13,20,30),2)]:
                 server.sign_in(name);token=server.notice_token(name)
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
                 games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'group_handover':True,'strand_notices':True,'strand_token':token,
-                                                                         'online_server':'http://127.0.0.1:%d/%s/k/%s/auth/ds'%(port,strand.PREFIX,name.lower())}))
+                                                                         'online_server':'http://127.0.0.1:%d/%s/k/%s/auth/ds'%(port,PREFIX,name.lower())}))
             a,b=games
             for g in games:g.lib.mod_test_hand_set.argtypes=[c.c_char_p];g.lib.mod_test_hand_set.restype=c.c_int
             oracle(a.lib.mod_test_hand_set(b'%dg12k1@1,%dg3@1'%(LADDER,KIT))==1,'the fake load')   # a live ladder's kind: 1
