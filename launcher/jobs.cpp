@@ -1,3 +1,4 @@
+#include "../core/api.h"
 #include "jobs.h"
 #include "../common/json.h"
 #include <algorithm>
@@ -69,7 +70,7 @@ bool list(const strand::Target& t,const strand::Transport& io,const std::string&
 #ifndef MUTANT_JOBS_FILTER
     if((sort!="new"&&sort!="likes")||(!mode.empty()&&mode!="coop"&&mode!="race"&&mode!="hostile")){why="Choose New or Most liked, and a job mode.";return false;}
 #endif
-    V v;if(!answer(t,io,"GET","/coop/jobs?sort="+sort+"&mode="+mode,"",v,why))return false;
+    V v;if(!answer(t,io,"GET",api::Jobs+std::string("?sort=")+sort+"&mode="+mode,"",v,why))return false;
     try{
         if(v.get("format").integer()!=1||!v.get("jobs").isArray()||v.get("jobs").items().size()>500)bad("not a job list");
         std::vector<Listed> next;
@@ -91,7 +92,7 @@ bool list(const strand::Target& t,const strand::Transport& io,const std::string&
 }
 bool detail(const strand::Target& t,const strand::Transport& io,const Listed& row,Detail& out,std::string& why){
     if(!id(row.id)||!row.version){why="Invalid job selection.";return false;}
-    V v;if(!answer(t,io,"GET","/coop/job?id="+row.id+"&version="+std::to_string(row.version),"",v,why))return false;
+    V v;if(!answer(t,io,"GET",api::Job+std::string("?id=")+row.id+"&version="+std::to_string(row.version),"",v,why))return false;
     try{auto d=imported(v.get("paste").string());
 #ifndef MUTANT_JOBS_DETAIL_CHECK
         if(d.job.id!=row.id||d.job.version!=row.version||format::digestHex(d.job)!=v.get("digest").string())bad("wrong job version");
@@ -107,7 +108,7 @@ bool like(const strand::Target& t,const strand::Transport& io,const std::string&
     V b=V::object();b.set("id",d.job.id);b.set("player",t.account);b.set("liked",liked);
     // strand::call adds signatures; the token header is preserved by this thin transport adapter.
     auto withToken=[&](const std::string& method,const std::string& path,const strand::Headers& headers,const std::string& body,strand::Http& h){auto hs=headers;if(!token.empty())hs.emplace_back("X-Coop-Job-Token",token);return io(method,path,hs,body,h);};
-    V v;if(!answer(t,withToken,"POST","/coop/job-like",b.dump(),v,why))return false;
+    V v;if(!answer(t,withToken,"POST",api::JobLike,b.dump(),v,why))return false;
 #ifndef MUTANT_JOBS_LIKE_REPLY
     if(v.get("ok").kind()!=V::Bool||!v.get("ok").boolean()||!v.get("likes").isInt()||v.get("likes").integer()<0){why="The server did not confirm the like.";return false;}
 #endif

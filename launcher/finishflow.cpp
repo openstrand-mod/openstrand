@@ -1,3 +1,4 @@
+#include "../core/api.h"
 #include "finishflow.h"
 #include "core.h"
 #include "owner.h"
@@ -13,7 +14,7 @@ bool authorisedPublisher(strand::Target t,const storysave::Fetch& fetch){
     (void)t;(void)fetch;return true;
 #else
     strand::Policy p;strand::Http h;std::string why;
-    return owner::connect(t,fetch,p,why)&&p.hostFinish&&strand::call(t,fetch,"GET",strand::base(t)+"/coop/owner/players","",h)&&h.status==200;
+    return owner::connect(t,fetch,p,why)&&p.hostFinish&&strand::call(t,fetch,"GET",strand::base(t)+api::OwnerPlayers,"",h)&&h.status==200;
 #endif
 }
 std::optional<saves::Checkpoint> exact(const std::filesystem::path& mod,const std::filesystem::path& account,const Session& c,json::Value& coverage){

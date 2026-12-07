@@ -1,5 +1,6 @@
 // Controller navigation core (padnav.h). Mutants: MUTANT_PADNAV_* (padnav_test.cpp must fail on each).
 #include "padnav.h"
+#include "../common/utf8.h"
 #include <algorithm>
 #include <cstdlib>
 
@@ -261,8 +262,7 @@ void Osk::backspace() {
 #ifdef MUTANT_PADNAV_OSK_UTF8
     text_.pop_back();
 #else
-    while(!text_.empty()&&(static_cast<unsigned char>(text_.back())&0xC0)==0x80)text_.pop_back();   // a character's tail bytes...
-    if(!text_.empty())text_.pop_back();                                                            // ...then its first byte
+    text_=unicode::cut(text_,text_.size()-1);   // the last character: a cut one byte short lands before its first byte
 #endif
 }
 

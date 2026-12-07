@@ -1,4 +1,5 @@
 #include "saves.h"
+#include "../common/utf8.h"
 // The one thing this file needs from the launcher (core.cpp there); a program that links the saves alone brings its own.
 namespace launcher { void atomicWrite(const std::filesystem::path&,const std::string&); }
 #include <algorithm>
@@ -93,7 +94,7 @@ std::string titleOf(const std::string& meta) {
         out+=c;
     }
     auto first=out.find_first_not_of(' ');out=first==std::string::npos?"":out.substr(first);
-    if(out.size()>TitleMax){size_t n=TitleMax;while(n&&(static_cast<unsigned char>(out[n])&0xC0)==0x80)--n;out.resize(n);}
+    out=unicode::cut(out,TitleMax);
     return out;
 }
 std::string readFile(const fs::path& p) {

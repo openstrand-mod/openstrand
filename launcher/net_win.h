@@ -6,10 +6,10 @@
 #include <cstring>
 #include <stdexcept>
 #include <vector>
-#include <bcrypt.h>
+#include "../common/random.h"
 namespace launcher {
 inline std::string wireVersion() {std::string v;for(auto b:mod::WireBuild){v+="0123456789abcdef"[b>>4];v+="0123456789abcdef"[b&15];}return v;}
-inline uint32_t random32() {uint32_t n=0;if(BCryptGenRandom(nullptr,reinterpret_cast<PUCHAR>(&n),sizeof(n),BCRYPT_USE_SYSTEM_PREFERRED_RNG)||!n)throw std::runtime_error("Windows random generator failed. Try again.");return n;}
+inline uint32_t random32() {try{return common::random32();}catch(const std::exception&){throw std::runtime_error("Windows random generator failed. Try again.");}}
 inline std::string ipText(uint32_t ip) {char b[32];snprintf(b,sizeof(b),"%u.%u.%u.%u",ip>>24,(ip>>16)&255,(ip>>8)&255,ip&255);return b;}
 inline sockaddr_in endpoint(uint32_t ip,unsigned port) {sockaddr_in a{};a.sin_family=AF_INET;a.sin_addr.s_addr=htonl(ip);a.sin_port=htons(uint16_t(port));return a;}
 inline uint32_t ipOf(const uint8_t b[4]) {return uint32_t(b[0])<<24|uint32_t(b[1])<<16|uint32_t(b[2])<<8|b[3];}

@@ -1,5 +1,6 @@
 #include "playflow.h"
 #include "advice.h"
+#include "../common/utf8.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -191,7 +192,7 @@ std::string serverStoryName(const std::string& serverName,const std::string& id,
     std::string clean;   // markup and control characters out first, then the store's own cleaning, then at most 40 bytes on a character boundary
     for(unsigned char c:serverName){if(c<32||c==127||c=='<'||c=='>'||c=='&'||c=='"'||c=='`')continue;clean+=char(c);}
     clean=pt::Store::cleanName(clean);
-    if(clean.size()>40){size_t n=40;while(n>0&&(static_cast<unsigned char>(clean[n])&0xC0)==0x80)--n;clean.resize(n);}
+    clean=unicode::cut(clean,40);
     while(!clean.empty()&&clean.back()==' ')clean.pop_back();
     auto lower=[](std::string v){for(auto& c:v)c=char(std::tolower(static_cast<unsigned char>(c)));return v;};
     auto taken=[&](const std::string& n){for(auto& e:existing)if(lower(e)==lower(n))return true;return false;};

@@ -1,6 +1,7 @@
 #include "testsaves.h"
 #include "saves.h"
 #include "core.h"
+#include "../common/utf8.h"
 #include "../common/json.h"
 #include <algorithm>
 #include <cstring>
@@ -16,7 +17,7 @@ std::string lower(std::string s) {for(auto& c:s)if(c>='A'&&c<='Z')c=char(c+32);r
 // never cutting a UTF-8 character.
 std::string clean(std::string s,size_t max,bool lines) {
     for(auto& c:s)if((static_cast<unsigned char>(c)<0x20&&!(lines&&c=='\n'))||c==0x7f)c=' ';
-    if(s.size()>max){size_t n=max;while(n&&(static_cast<unsigned char>(s[n])&0xC0)==0x80)--n;s.resize(n);}
+    s=unicode::cut(s,max);
     return s;
 }
 bool idValid(const std::string& id) {

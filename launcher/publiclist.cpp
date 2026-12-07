@@ -1,7 +1,9 @@
 // The Public servers list core (publiclist.h). Mutants: MUTANT_PUBLIST_* (publiclist_test.cpp must fail on each).
+#include "../core/api.h"
 #include "publiclist.h"
 #include "strand.h"
 #include "../common/json.h"
+#include "../common/utf8.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -29,18 +31,9 @@ bool text(const json::Value& v,size_t max) {
     if(!v.isString()||v.string().empty()||v.string().size()>max)return false;
 #ifdef MUTANT_PUBLIST_TEXT
     return true;
+#else
+    return unicode::validText(v.string());   // the same rule as the directory's (common/utf8.h)
 #endif
-    const auto& s=v.string();
-    for(size_t i=0;i<s.size();) {
-        unsigned char c=static_cast<unsigned char>(s[i++]);
-        if(c<0x80){if(c<32||c==127)return false;continue;}
-        unsigned n=c>=0xc2&&c<=0xdf?1:c>=0xe0&&c<=0xef?2:c>=0xf0&&c<=0xf4?3:0;
-        if(!n||i+n>s.size())return false;
-        uint32_t code=c&((1u<<(6-n))-1);
-        for(unsigned k=0;k<n;++k){auto next=static_cast<unsigned char>(s[i++]);if((next&0xc0)!=0x80)return false;code=(code<<6)|(next&63);}
-        if((n==1&&code<0x80)||(n==2&&code<0x800)||(n==3&&code<0x10000)||code>0x10ffff||(code>=0xd800&&code<=0xdfff))return false;
-    }
-    return true;
 }
 std::string trimmed(const std::string& s) {
     auto a=s.find_first_not_of(" \t\r\n"),b=s.find_last_not_of(" \t\r\n");
@@ -196,7 +189,7 @@ Probe policyProbe(unsigned timeoutMs) {
         strand::Target t;t.address=s.address;t.port=s.port;t.prefix=s.prefix;
         auto send=strand::transport(t,timeoutMs,2*timeoutMs,64*1024);
         strand::Http h;
-        if(!strand::call(t,send,"GET",strand::base(t)+"/coop/policy","",h)||h.status!=200)return false;
+        if(!strand::call(t,send,"GET",strand::base(t)+api::Policy,"",h)||h.status!=200)return false;
         try{id=strand::parsePolicy(h.body).server;}catch(const std::exception&){return false;}
         return true;};
 }
