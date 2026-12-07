@@ -248,8 +248,41 @@ static void showChecks(){
     CHECK(calls==want);
     calls.clear();mem.erase(5000+dialog::PageDialog);paused=9;dialog::show(g,100,2000,record);CHECK(paused==9&&calls.size()==4);
 }
+// The player's controls while the dialogue is up (dialog::Hold): locked when it opens, and given back only after it has
+// closed and the key that answered it is up for SettleMs (the game opens its pause menu on an Esc released after the
+// page has gone; live 2026-12-07 the F3 menu's Esc did so).
+static void holdChecks(){
+    unsigned takes=0,gives=0;bool controller=true;
+    dialog::Lock l;l.take=[&]{if(!controller)return false;++takes;return true;};l.give=[&]{++gives;};
+    {   // Esc tapped: the dialogue closes on the press, the key comes up 120 ms later.
+        dialog::Hold h(l);h.opened();CHECK(h.locked()&&takes==1);
+        h.tick(true,false,1000);h.tick(true,true,1100);CHECK(h.locked());
+        h.tick(false,true,1110);h.tick(false,true,1200);CHECK(h.locked()&&gives==0);   // closed, Esc still down
+        h.tick(false,false,1230);h.tick(false,false,1230+dialog::Hold::SettleMs-1);CHECK(h.locked()&&gives==0);
+        h.tick(false,false,1230+dialog::Hold::SettleMs);CHECK(!h.locked()&&gives==1);
+        h.tick(false,false,9000);CHECK(gives==1);}
+    takes=gives=0;
+    {   // Esc held long after the close: still locked until it is up and settled.
+        dialog::Hold h(l);h.opened();h.tick(false,true,2000);
+        for(uint64_t t=2000;t<3500;t+=50)h.tick(false,true,t);
+        CHECK(h.locked()&&gives==0);
+        h.tick(false,false,3500);h.tick(false,false,3500+dialog::Hold::SettleMs);CHECK(!h.locked()&&gives==1);}
+    takes=gives=0;
+    {   // A dialogue answered and put up again at once (the F3 menu's Switch): one lock throughout, one give at the end.
+        dialog::Hold h(l);h.opened();h.tick(true,false,0);h.tick(false,true,100);h.opened();h.tick(true,false,120);
+        h.tick(true,false,900);CHECK(h.locked()&&takes==1&&gives==0);
+        h.tick(false,false,1000);h.tick(false,false,1000+dialog::Hold::SettleMs);CHECK(!h.locked()&&takes==1&&gives==1);
+        h.opened();CHECK(h.locked()&&takes==2);h.release();CHECK(!h.locked()&&gives==2);h.release();CHECK(gives==2);}
+    takes=gives=0;
+    {   // A key that never reads up: given back MaxHeldMs after the close.
+        dialog::Hold h(l);h.opened();h.tick(false,true,5000);h.tick(false,true,5000+dialog::Hold::MaxHeldMs-1);CHECK(h.locked());
+        h.tick(false,true,5000+dialog::Hold::MaxHeldMs);CHECK(!h.locked()&&gives==1);}
+    takes=gives=0;controller=false;
+    {   // No controller to lock: the dialogue still opens, nothing is given back.
+        dialog::Hold h(l);h.opened();CHECK(!h.locked());h.tick(false,false,0);h.tick(false,false,9000);h.release();CHECK(takes==0&&gives==0);}
+}
 int main(){
-    showChecks();
+    showChecks();holdChecks();
     CHECK(dialog::setting(1)==0&&dialog::setting(2)==3&&dialog::setting(3)==4&&dialog::setting(0)==0xff&&dialog::setting(4)==0xff);
     CHECK(dialog::rowOf(1,1)==0&&dialog::rowOf(1,4)==dialog::Dismissed&&dialog::rowOf(2,2)==0&&dialog::rowOf(2,3)==1&&dialog::rowOf(2,4)==dialog::Dismissed);
     CHECK(dialog::rowOf(3,2)==0&&dialog::rowOf(3,3)==1&&dialog::rowOf(3,4)==2&&dialog::rowOf(3,1)==dialog::Dismissed&&dialog::rowOf(3,9)==dialog::Dismissed);

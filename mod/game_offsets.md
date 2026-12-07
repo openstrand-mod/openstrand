@@ -8146,7 +8146,13 @@ server page was up), so the mod does its direct branch itself with 0 (`dialog::s
 `+0x3c8` set by `0x2992f30(fact, 1, 0x1b0a700())`. Replacing only the labels of setting 4
 keeps the types, so the three rows answer 2, 3 and 4; Esc answers 4. `dlg+0x20` is non-zero while it is up, `dlg+0x78`
 counts those waiting. `*(image+0x57965f8)` (the menu layers) is null in the world; when set, its `+0xb0` then `+0x10` is the
-open page. Opened that way the world is not paused (it was through `0x30f3540` until 2026-12-07). After an answer the next dialogue takes input about two seconds later.
+open page. Opened that way the world is not paused (it was through `0x30f3540` until 2026-12-07). After an answer the next dialogue takes input about two seconds later. Unpaused, the game's
+own controls still read the keys, and the pause menu opens on the release of a short Esc tap (a 2.5 s hold does not open
+it): the Esc that backs out of the dialogue released after the page had gone opened the pause menu (live 2026-12-07). The
+player input lock on player 0's controller (`0x26ba720(pc, id, 0)`, all functions; `pc` = `*(*(P+0x70)+0x330)-0x20`)
+stops that and leaves the dialogue its keys; removed with `0x26b6010(pc, id)` while Esc is still down, the release
+after it opens the pause menu again (live: 1.2 s lock, Esc held 1.3 and 1.6 s). So `dialog::Hold` takes the lock
+('MDLG') when the dialogue opens and gives it back once it has closed and no answer key has been down for 250 ms.
 
 ## Saving and loading on request
 

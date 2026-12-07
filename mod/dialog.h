@@ -17,6 +17,29 @@ struct Api {
     std::function<bool(const Request&)> open;       // false: not opened
     std::function<bool()> showing;                  // this game's dialogue is on the screen
     std::function<unsigned()> take;                 // the row answered since the last call, Dismissed, or NoAnswer
+    std::function<void(bool held,uint64_t now)> settle;   // every tick, game thread: held = a key of AnswerKeys is down (Hold::tick); may be empty
+    std::function<void()> release;                  // module unload: the player's controls given back at once; may be empty
+};
+// The player's controls while one of these dialogues is up. show() opens the page without pausing the game, so the
+// game's own controls still read the keys: the Esc that backs out of the dialogue is also the pause menu's key, and the
+// game opens its pause menu on that key's release (a tap) once the page has gone (live 2026-12-07: the F3 menu's Esc
+// opened the pause menu, and P then moved in its list). The game's input lock on player 0's controller (all functions)
+// stops that and leaves the dialogue its keys (live: under it Esc closed the dialogue and no pause menu opened). The lock
+// is given back only once the dialogue has closed and no answer key has been down for SettleMs: given back while the key
+// is still down, its release counts as a new tap (live: the pause menu opened). MaxHeldMs after the close it goes back
+// whatever the keys read, so a key that never reads up cannot hold the porter.
+constexpr unsigned AnswerKeys[]={0x1b,0x0d,0x20,0x08,0x01,0x02};   // Esc Enter Space Backspace, left and right mouse buttons
+struct Lock {std::function<bool()> take;std::function<void()> give;};   // take: false when there is no controller to lock
+class Hold {
+public:
+    static constexpr uint64_t SettleMs=250,MaxHeldMs=5000;
+    explicit Hold(Lock lock):lock_(std::move(lock)){}
+    void opened();                                   // a dialogue was put up: the controls are locked (once)
+    void tick(bool showing,bool held,uint64_t now);  // showing: the dialogue is up; held: an answer key is down
+    void release();                                  // given back now
+    bool locked() const {return locked_;}
+private:
+    Lock lock_;bool locked_=false,closed_=false,quiet_=false;uint64_t closedAt_=0,quietSince_=0;
 };
 // The game's dialogue setting for a number of rows (0 OK, 3 Yes/No, 4 Yes/No/Cancel; 0xff: no such dialogue), and the row
 // a button type stands for (the game's types: 1 OK, 2 Yes, 3 No, 4 Cancel). Our labels replace the game's on those rows.

@@ -37,6 +37,29 @@ void show(const Game& g,uint64_t hub,uint64_t dlg,const void* record){
     const uint64_t context=g.factContext();
     if(g.read(res+FactOpened,&fact,8))g.setFact(fact,1,context);
 }
+void Hold::opened(){
+    closed_=false;quiet_=false;
+#ifndef MUTANT_DIALOG_NO_LOCK
+    if(!locked_)locked_=lock_.take&&lock_.take();
+#endif
+}
+void Hold::tick(bool showing,bool held,uint64_t now){
+    if(!locked_)return;
+    if(showing){closed_=false;quiet_=false;return;}
+    if(!closed_){closed_=true;closedAt_=now;}
+    if(held)quiet_=false;else if(!quiet_){quiet_=true;quietSince_=now;}
+#ifndef MUTANT_DIALOG_HOLD_EARLY
+    const bool settled=quiet_&&now-quietSince_>=SettleMs;
+#else
+    const bool settled=true;
+#endif
+    if(settled||now-closedAt_>=MaxHeldMs)release();
+}
+void Hold::release(){
+    if(!locked_)return;
+    locked_=false;closed_=false;quiet_=false;
+    if(lock_.give)lock_.give();
+}
 #ifdef _WIN32
 namespace {
 // The game keeps a pointer to this and calls its first virtual function with the button type, on the game thread. It
@@ -63,7 +86,8 @@ Api nativeApi(discovery::Sampler& s){
     static codepins::Once checked;checked.require(s,entries,"dialogue functions");
     // The unpaused show's calls (show() above): their first bytes as build 13300582 has them (uiprobe.h pins).
     for(const auto& p:uiprobe::pins()){
-        if(p.rva!=uiprobe::CopyRecordRva&&p.rva!=uiprobe::MenuResourceRva&&p.rva!=uiprobe::OpenPageRva&&p.rva!=uiprobe::FactContextRva&&p.rva!=uiprobe::SetFactRva)continue;
+        if(p.rva!=uiprobe::CopyRecordRva&&p.rva!=uiprobe::MenuResourceRva&&p.rva!=uiprobe::OpenPageRva&&p.rva!=uiprobe::FactContextRva&&p.rva!=uiprobe::SetFactRva&&
+           p.rva!=uiprobe::LockAllRva&&p.rva!=uiprobe::UnlockRva)continue;
         std::vector<uint8_t> got(p.bytes.size());if(!s.read(s.base+p.rva,got.data(),got.size()))throw std::runtime_error("dialogue show call unreadable");
         for(size_t i=0;i<got.size();++i)if(p.bytes[i]>=0&&got[i]!=uint8_t(p.bytes[i]))throw std::runtime_error(std::string("dialogue show call differs: ")+p.name);}
     using Text=uint64_t;
@@ -83,6 +107,17 @@ Api nativeApi(discovery::Sampler& s){
     auto hub=[sp,ownerSlot]{uint64_t owner=0;return sp->read(ownerSlot,&owner,8)?owner:uint64_t(0);};
     auto box=[sp,hub]{uint64_t owner=hub(),dlg=0;return owner&&sp->read(owner+0x2c0,&dlg,8)?dlg:uint64_t(0);};
     auto rows=std::make_shared<size_t>(0);
+    // The player's controls while a dialogue of ours is up (Hold): the game's own lock on player 0's controller, given
+    // back only to the controller it was taken on (a load makes a new controller, and the old lock goes with it).
+    constexpr uint32_t LockId=0x4d444c47;   // 'MDLG'
+    auto lockedPc=std::make_shared<uint64_t>(0);
+    Lock lock;
+    lock.take=[sp,b,lockedPc]{std::string why;const auto pc=uiprobe::controller(*sp,b,why);if(!pc)return false;
+        reinterpret_cast<void(*)(uint64_t,uint32_t,uint8_t)>(b+uiprobe::LockAllRva)(*pc,LockId,0);*lockedPc=*pc;return true;};
+    lock.give=[sp,b,lockedPc]{std::string why;const auto pc=uiprobe::controller(*sp,b,why);
+        if(pc&&*pc==*lockedPc)reinterpret_cast<void(*)(uint64_t,uint32_t)>(b+uiprobe::UnlockRva)(*pc,LockId);
+        *lockedPc=0;};
+    auto hold=std::make_shared<Hold>(lock);
     Api a;
     a.free=[sp,menuSlot,box]{
         uint64_t dlg=box(),menu=0,stack=0,page=0;uint8_t up=1;int waiting=1;
@@ -107,10 +142,12 @@ Api nativeApi(discovery::Sampler& s){
         record[0x3a]=1;                                 // the back button leaves it
         Answered* callback=&answered;std::memcpy(record+0x40,&callback,8);
         answer.store(0,std::memory_order_release);*rows=r.rows.size();
-        show(game,hub(),dlg,record);
+        show(game,hub(),dlg,record);hold->opened();
         for(size_t at:{0x28,0x20,0x18,0x10})drop(field(at));
         return true;};
     a.take=[rows]{const unsigned v=answer.exchange(0,std::memory_order_acq_rel);return v?rowOf(*rows,uint8_t(v-1)):NoAnswer;};
+    a.settle=[hold,sp,box](bool held,uint64_t now){const uint64_t dlg=box();uint8_t up=0;hold->tick(dlg&&sp->read(dlg+DlgUp,&up,1)&&up,held,now);};
+    a.release=[hold]{hold->release();};
     return a;
 #endif
 }

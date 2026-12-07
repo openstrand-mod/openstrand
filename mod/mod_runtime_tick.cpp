@@ -229,6 +229,8 @@ namespace mod_runtime {
             if(gameContext){FEATURE(tickDebugMenu(now));FEATURE(tickDebugPanel(now));FEATURE(tickDebugActions(now));FEATURE(tickVehicleBodies(now,gameContext));}
             stage="server page";stages.enter("server page",mod::nowUs());
             if(gameContext){FEATURE(tickServerInfo(now));FEATURE(tickTravel(now));}
+            // The player's controls, locked while a dialogue of ours is up, back once it has closed and its keys are up (dialog.h Hold).
+            if(gameContext&&dialogState==1&&dialogApi&&dialogApi->settle){bool held=false;for(unsigned vk:mod::dialog::AnswerKeys)held=held||rawKeyDown(vk);FEATURE(dialogApi->settle(held,now));}
             stage="map";stages.enter("map",mod::nowUs());
             if(gameContext){FEATURE(tickArea());FEATURE(tickPlayerMap(now));FEATURE(tickGroupMarkers(now));FEATURE(tickGroupRoster(now));FEATURE(tickStoryPanel(now));FEATURE(tickHudMarkers(now));FEATURE(tickCaseMarkers(now));FEATURE(tickServerWorld(now));FEATURE(tickTow(now));FEATURE(tickReplayWatch(now));}
             FEATURE(tickPlayerColours());FEATURE(tickServerFailures(now));
@@ -1090,6 +1092,7 @@ namespace mod_runtime {
         stopHandPrompt("shutdown",mod::nowMs());
         try{for(const auto& line:mod::hudrow::rowShutdown())note((line+"\n").c_str());}catch(...){}   // restore HUD hooks and glyph opacity before unload
         try{shutdownStoryDialogs();}catch(...){}   // a dialogue of ours closed, its two handler slots back
+        try{if(dialogApi&&dialogApi->release)dialogApi->release();}catch(...){}   // the player's controls, if a dialogue of ours still holds them (dialog.h Hold)
         try{shutdownStoryPanel();}catch(...){}   // the story display hidden and its HUD tap out before the probe puts the HUD slot back
         try{for(const auto& line:uiProbe.shutdown())note((line+"\n").c_str());mod::uiprobe::shutdown();}catch(...){}   // the UI probe's input lock and its hook slots
         {std::string why;try{if(!restoreHooks(why))note(("shutdown: hooks left in place: "+why+"\n").c_str());}catch(...){}}   // the slots the game's workers call into this module go back first
