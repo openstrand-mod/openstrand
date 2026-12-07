@@ -99,7 +99,7 @@ namespace mod_runtime {
                     // The Sams this game decides with and their distance to the member's place as this game knows it (`!`: unable).
                     std::optional<mod::authority::Vec3> place;
                     if(e->player==config.playerId){if(const auto h=hitActorOf(*mk))place=actorAt(*h);}
-                    else if(const auto wh=trapMirror.where(*mk,mod::nowMs()))place=wh->at;
+                    else place=mirroredPlace(*mk,mod::nowMs());
                     o<<" sams ";
                     if(!place)o<<"noplace";
                     else{const auto sams=liveSams();if(sams.empty())o<<"none";

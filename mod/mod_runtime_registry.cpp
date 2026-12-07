@@ -594,6 +594,7 @@ namespace mod_runtime {
         if(before+i>255)return std::nullopt;
         return mod::trapsteer::memberKey(t->second.team,t->second.trigger,unsigned(before+i));}
     bool Runtime::trapMirrored(const std::string& owner){auto t=steer->trapSteerByOwner.find(owner);return t!=steer->trapSteerByOwner.end()&&t->second.owner!=config.playerId;}
+    std::optional<mod::authority::Vec3> Runtime::mirroredPlace(uint64_t key,uint64_t now){if(const auto m=steer->trapMirror.where(key,now))return m->at;return std::nullopt;}
     std::vector<std::pair<uint64_t,std::optional<mod::trapsteer::Vec3>>> Runtime::memberPlaces(uint32_t key,const mod::spawnreg::Group& g,const std::optional<mod::bossstate::Snapshot>& snap){
         std::vector<std::pair<uint64_t,std::optional<mod::trapsteer::Vec3>>> v;
         const auto* k=mod::spawnkinds::find(g.p.kind);if(!k||!sampler)return v;

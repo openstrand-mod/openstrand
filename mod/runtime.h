@@ -457,6 +457,8 @@ struct Runtime final {
     // numbers them alike).
     std::optional<uint64_t> trapMemberKey(uint32_t groupKey,size_t i);
     bool trapMirrored(const std::string& owner);
+    // Where this game last heard a mirrored trap member (trapMirror; nullopt: not heard or too old).
+    std::optional<mod::authority::Vec3> mirroredPlace(uint64_t key,uint64_t now);
     // Each member of a group: its actor (0: none) and place in the game's axes (nullopt: not read).
     std::vector<std::pair<uint64_t,std::optional<mod::trapsteer::Vec3>>> memberPlaces(uint32_t key,const mod::spawnreg::Group& g,const std::optional<mod::bossstate::Snapshot>& snap);
     void tickTrapSteer(uint64_t now);
