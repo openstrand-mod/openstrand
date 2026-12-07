@@ -1,7 +1,7 @@
 // The group story display in the mod (storypanel.h for the rows, hudtext.h for the elements; docs/reference/features/story-panel.md):
 // the order strip and the group panel, drawn with the game's own HUD text. The game thread decides the rows from the group story
 // state and the facts of the game; the elements are made, changed and hidden only inside the HUD update (the info log's pre-update,
-// uiprobe::hudTapOn), as the game itself changes its HUD. Fake builds (MOD_FAKE_NETWORK) apply the same panels from the tick with a
+// uinative::hudTapOn), as the game itself changes its HUD. Fake builds (MOD_FAKE_NETWORK) apply the same panels from the tick with a
 // backend that makes nothing, so a test reads the rows the game would draw.
 #include "runtime.h"
 #include "storycards.h"
@@ -43,7 +43,7 @@ mod::hudtext::Backend Runtime::storyBackend(){
 #else
     auto n=storyNative;auto* sp=sampler.get();
     b.make=[this,n,sp](const mod::hudtext::Item& it)->uint64_t{
-        namespace up=mod::uiprobe;
+        namespace up=mod::uinative;
         const uint64_t H=storyCanvas.load(),logic=storyLogic.load();if(!H||!logic)return 0;
         // The info log's text resource: its typeface and style are borrowed (the probe's way), and it must be one.
         uint64_t res=0,stock=0,vt=0;
@@ -58,18 +58,18 @@ mod::hudtext::Backend Runtime::storyBackend(){
         if(look){uint64_t lvt=0;if(sp->read(look,&lvt,8)&&lvt==sp->base+up::TextResVtable)stock=look;}
         const uint64_t el=n->makeText(H,stock,mod::hudtext::textWrites(it));if(!el)return 0;
         n->addRoot(H,it.layer,el);
-        // A draw root's fade is constructed 0 and only a visibility change sets it: hide, then show (uiprobe.h).
+        // A draw root's fade is constructed 0 and only a visibility change sets it: hide, then show (ui_native.h).
         n->showElement(el,false,0.f);n->showElement(el,true,0.f);return el;};
     b.setText=[n,sp](uint64_t el,const std::u16string& t){
-        n->setText(mod::uiprobe::textOf(*sp,el),t);};
+        n->setText(mod::uinative::textOf(*sp,el),t);};
     b.show=[n](uint64_t el,bool on){n->showElement(el,on,0.f);};
-    b.alive=[this,sp](uint64_t el,int layer){return mod::uiprobe::rootListed(*sp,storyCanvas.load(),layer,el);};
+    b.alive=[this,sp](uint64_t el,int layer){return mod::uinative::rootListed(*sp,storyCanvas.load(),layer,el);};
     b.destroy=[this,n](uint64_t el,int layer){n->showElement(el,false,0.f);n->removeRoot(storyCanvas.load(),layer,el);};
 #endif
     return b;}
 void Runtime::storyTap(uint64_t logic){
 #ifndef MOD_FAKE_NETWORK
-    uint64_t H=0;if(!sampler||!sampler->read(logic+mod::uiprobe::LogicCanvas,&H,8)||!H)return;
+    uint64_t H=0;if(!sampler||!sampler->read(logic+mod::uinative::LogicCanvas,&H,8)||!H)return;
     storyLogic.store(logic);storyCanvas.store(H);++storyTaps;
     if(storyStrip)storyStrip->apply(H);
     if(storyBoard)storyBoard->apply(H);
@@ -87,7 +87,7 @@ void Runtime::tickStoryPanel(uint64_t now){
         try{
 #ifndef MOD_FAKE_NETWORK
             if(!sampler)throw std::runtime_error("no game memory reader");
-            storyNative=std::make_shared<mod::uiprobe::Native>(mod::uiprobe::native(*sampler));   // checks the pinned bytes of every call
+            storyNative=std::make_shared<mod::uinative::Calls>(mod::uinative::calls(*sampler));   // checks the pinned bytes of every call
 #endif
             storyStrip=std::make_unique<mod::hudtext::Panel>(StripPlace,mod::storypanel::StripRows,storyBackend());
             storyBoard=std::make_unique<mod::hudtext::Panel>(BoardPlace,mod::storypanel::PanelRows,storyBackend());
@@ -95,7 +95,7 @@ void Runtime::tickStoryPanel(uint64_t now){
             storyVote=std::make_unique<mod::hudtext::Panel>(VotePlace,mod::storycards::VoteRows,storyBackend());
             statusPanel=std::make_unique<mod::hudtext::Panel>(StatusPlace,mod::modstatus::MaxPanelRows,storyBackend());
 #ifndef MOD_FAKE_NETWORK
-            const std::string why=mod::uiprobe::hudTapOn(*sampler,[](void* self,uint64_t logic){static_cast<Runtime*>(self)->storyTap(logic);},this);
+            const std::string why=mod::uinative::hudTapOn(*sampler,[](void* self,uint64_t logic){static_cast<Runtime*>(self)->storyTap(logic);},this);
             if(!why.empty())throw std::runtime_error(why);
 #endif
             storyPanelUp=true;
@@ -196,7 +196,7 @@ void Runtime::shutdownStoryPanel(){
     storyStrip->want({});storyBoard->want({});storyHand->want({});storyVote->want({});if(statusPanel)statusPanel->want({});
 #ifndef MOD_FAKE_NETWORK
     std::this_thread::sleep_for(std::chrono::milliseconds(120));
-    mod::uiprobe::hudTapOff();
+    mod::uinative::hudTapOff();
     std::this_thread::sleep_for(std::chrono::milliseconds(60));
 #endif
     storyPanelUp=false;}

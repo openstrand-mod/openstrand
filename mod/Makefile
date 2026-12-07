@@ -92,8 +92,12 @@ modstatus-test: build/modstatus-test
 test: modstatus-test
 SRC += promptlab.cpp hudrow.cpp handprompt.cpp
 HEADERS += promptlab.h hudrow.h handprompt.h
+# The game's UI calls the player build uses (ui_native.h); the native-UI lab on top of them (uiprobe.h) is lab only.
+SRC += ui_native.cpp
+HEADERS += ui_native.h uiprobe.h
+ifneq ($(COOP_RELEASE),1)
 SRC += uiprobe.cpp
-HEADERS += uiprobe.h
+endif
 SRC += storydialog.cpp storydialog_native.cpp
 HEADERS += storydialog.h
 SRC += hudtext.cpp storypanel.cpp storycards.cpp mod_runtime_hudtext.cpp
@@ -2051,9 +2055,9 @@ test: promptlab-test
 
 # The native-UI lab verb (uiprobe.h; lab only): the parser, the text conversion, the pins, the operation-guide resource image,
 # the readers, the timer's life against a fake TimerHUD, the tracker set's element check, the bit diff and the scan.
-UIPROBE_SRC = uiprobe_test.cpp uiprobe.cpp discovery.cpp ../core/core.cpp
+UIPROBE_SRC = uiprobe_test.cpp uiprobe.cpp ui_native.cpp discovery.cpp ../core/core.cpp
 UIPROBE_MUTANTS = UIPROBE_GATE UIPROBE_PINS UIPROBE_TEXT UIPROBE_REFCOUNT UIPROBE_TEXTLEN UIPROBE_LISTED UIPROBE_WORLD UIPROBE_TRACKER_VTABLE UIPROBE_DS_CHECK UIPROBE_NODES UIPROBE_DIFF UIPROBE_SCAN_ALIGN UIPROBE_CANVAS UIPROBE_STOCK UIPROBE_HUDCYCLE UIPROBE_HUDREMOVE UIPROBE_BRIDGE_RESTORE UIPROBE_DIALOG_RESTORE UIPROBE_LOCK_END UIPROBE_FADE UIPROBE_FIELDDIFF UIPROBE_FADERATE UIPROBE_CLONE_REMOVE UIPROBE_CONTROL UIPROBE_TIMER_HOLD
-build/uiprobe-test: $(UIPROBE_SRC) uiprobe.h discovery.h localplayer.h gamelayout.h | build
+build/uiprobe-test: $(UIPROBE_SRC) uiprobe.h ui_native.h discovery.h localplayer.h gamelayout.h | build
 	$(CXX) $(FLAGS) $(UIPROBE_SRC) -o $@
 .PHONY: uiprobe-test
 uiprobe-test: build/uiprobe-test
@@ -2061,6 +2065,18 @@ uiprobe-test: build/uiprobe-test
 	python3 -B mutants.py --sources "$(UIPROBE_SRC)" --prefix build/mutant-uiprobe- $(UIPROBE_MUTANTS) && echo KILLED $(words $(UIPROBE_MUTANTS)) uiprobe mutants
 test: uiprobe-test
 # The decision dialogs (storydialog.h): the open/queue/answer/close core and the controls hold with a fake port.
+# The game's UI calls the player build uses (ui_native.h): its pins, the HUD readers (draw roots, the text in our own layer, a
+# text resource by its style) on fake memory.
+UI_NATIVE_SRC = ui_native_test.cpp ui_native.cpp discovery.cpp ../core/core.cpp
+UI_NATIVE_MUTANTS = UINATIVE_PIN_BYTES UINATIVE_STYLE_ANY UINATIVE_TEXT_ROOT UINATIVE_LISTED
+build/ui-native-test: $(UI_NATIVE_SRC) ui_native.h discovery.h localplayer.h gamelayout.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(UI_NATIVE_SRC) -o $@
+.PHONY: ui-native-test
+ui-native-test: build/ui-native-test
+	./build/ui-native-test
+	python3 -B mutants.py --sources "$(UI_NATIVE_SRC)" --prefix build/mutant-ui-native- $(UI_NATIVE_MUTANTS) && echo KILLED $(words $(UI_NATIVE_MUTANTS)) ui_native mutants
+test: ui-native-test
+
 STORYDIALOG_SRC = storydialog_test.cpp storydialog.cpp dialog.cpp discovery.cpp
 STORYDIALOG_MUTANTS = STORYDIALOG_ENV STORYDIALOG_MENU STORYDIALOG_RESTORE STORYDIALOG_ROW STORYDIALOG_INTERRUPT STORYDIALOG_LATER STORYDIALOG_STALE STORYDIALOG_TIMEOUT STORYDIALOG_RETITLE STORYDIALOG_PRIORITY STORYDIALOG_NO_HOLD
 build/storydialog-test: $(STORYDIALOG_SRC) storydialog.h dialog.h | build
@@ -2077,7 +2093,7 @@ test: storydialog-test
 # rebuild on a new canvas) and the rows of the order strip and the group panel from the golden group story states.
 HUDTEXT_SRC = hudtext_test.cpp hudtext.cpp
 HUDTEXT_MUTANTS = HUDTEXT_PLACED HUDTEXT_ROWPOS HUDTEXT_ESCAPE HUDTEXT_CUT HUDTEXT_REBUILD HUDTEXT_GONE HUDTEXT_HIDE HUDTEXT_CAP HUDTEXT_DIFF HUDTEXT_ORDER HUDTEXT_ALIGN
-build/hudtext-test: $(HUDTEXT_SRC) hudtext.h uiprobe.h discovery.h | build
+build/hudtext-test: $(HUDTEXT_SRC) hudtext.h ui_native.h discovery.h | build
 	$(CXX) $(FLAGS) $(HUDTEXT_SRC) -o $@
 .PHONY: hudtext-test
 hudtext-test: build/hudtext-test
@@ -2086,7 +2102,7 @@ hudtext-test: build/hudtext-test
 test: hudtext-test
 STORYPANEL_SRC = storypanel_test.cpp storypanel.cpp hudtext.cpp
 STORYPANEL_MUTANTS = STORYPANEL_TITLE STORYPANEL_FACTS STORYPANEL_COUNTDOWN STORYPANEL_YOU STORYPANEL_ORDER STORYPANEL_OPTIONS STORYPANEL_STRIP_HELD STORYPANEL_PAUSE STORYPANEL_QUESTION STORYPANEL_PERMIT HUDTEXT_ESCAPE
-build/storypanel-test: $(STORYPANEL_SRC) storypanel.h hudtext.h uiprobe.h ../world/json.h ../world/testdata/storystate/shared_order_each.json | build
+build/storypanel-test: $(STORYPANEL_SRC) storypanel.h hudtext.h ui_native.h ../world/json.h ../world/testdata/storystate/shared_order_each.json | build
 	$(CXX) $(FLAGS) $(STORYPANEL_SRC) -o $@
 .PHONY: storypanel-test
 storypanel-test: build/storypanel-test
@@ -2097,7 +2113,7 @@ test: storypanel-test
 # The two cards of the story display (storycards.h): the hand-in card and the cutscene vote card from the golden states.
 STORYCARDS_SRC = storycards_test.cpp storycards.cpp storypanel.cpp hudtext.cpp
 STORYCARDS_MUTANTS = STORYCARDS_FRIENDS STORYCARDS_RULE STORYCARDS_NEEDED STORYCARDS_DECIDED STORYCARDS_SHOWN STORYCARDS_SWITCH STORYCARDS_EVENT STORYCARDS_ORDER HUDTEXT_ESCAPE
-build/storycards-test: $(STORYCARDS_SRC) storycards.h storypanel.h hudtext.h uiprobe.h ../world/json.h ../world/testdata/storystate/terminal_ask.json ../world/testdata/storystate/live_terminal_ask.json | build
+build/storycards-test: $(STORYCARDS_SRC) storycards.h storypanel.h hudtext.h ui_native.h ../world/json.h ../world/testdata/storystate/terminal_ask.json ../world/testdata/storystate/live_terminal_ask.json | build
 	$(CXX) $(FLAGS) $(STORYCARDS_SRC) -o $@
 .PHONY: storycards-test
 storycards-test: build/storycards-test

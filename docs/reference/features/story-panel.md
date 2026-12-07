@@ -36,7 +36,8 @@ binding and device) and one named colour. There is no overlay and no window of i
 
 ## How it is drawn
 
-`hudtext.h` is the layer over the technique the native-UI probe proved (`uiprobe.h`): a row is a `HUDText` made with the
+`hudtext.h` is the layer over the technique the native-UI probe proved (the game's calls are `ui_native.h`, in the player
+build; the probe, `uiprobe.h`, is lab only): a row is a `HUDText` made with the
 game's element factory from a resource that borrows the info log's typeface and style, listed as a top-level draw item of
 the HUD canvas (layer 0 for the strip, layer 1 for the panel), hidden then shown so its fade is 1, its text set through the
 game's setter. Rows are made once and reused; text is set only when it changed; a hidden row is hidden once. A new HUD canvas
@@ -61,8 +62,8 @@ block step was a guess, and blocks collided. `Place::blocks` and the block code 
 **Not over the pause menu.** Drawn on the HUD's second draw layer, the panel still came out dimmed and sliced under the pause menu's backdrop in every live try (added early, added again when the pause starts, made on layer 0 and moved to layer 1). So the strip and the panel are shown in play only: `storypanel::panelShown` is false while the pause menu is open (`Facts::paused`), as the strip's is. The log line `STORYPANEL facts ...` is written when the key or the pause changes.
 
 The game thread decides the rows (`mod_runtime_hudtext.cpp`, at most five times a second, at once when a fact changes) and
-hands them over; the elements are only touched inside the HUD update, through the probe's hook on the info log's pre-update
-(`uiprobe::hudTapOn`), as the game itself changes its HUD. Module unload hides the rows and takes the tap out first.
+hands them over; the elements are only touched inside the HUD update, through a tap on the info log's pre-update
+(`uinative::hudTapOn`), as the game itself changes its HUD. Module unload hides the rows and takes the tap out first.
 
 ## The two cards
 

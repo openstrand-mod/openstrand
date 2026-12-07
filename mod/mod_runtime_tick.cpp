@@ -254,7 +254,10 @@ namespace mod_runtime {
 #ifndef MOD_FAKE_NETWORK
                 FEATURE(tickLabTitans(now));
 #endif
-                FEATURE(tickAnimCopy(now,gameContext));FEATURE(tickWriteWatch(now));FEATURE(tickRoomExit(now));FEATURE(tickBossState(now,gameContext));FEATURE(tickGodmode(now,gameContext));FEATURE(tickMuleAt(now,gameContext));FEATURE(tickBtAreas(now,gameContext));FEATURE(tickBtProbe(gameContext));FEATURE(tickPromptLab(gameContext));FEATURE(tickUiProbe(gameContext));}
+                FEATURE(tickAnimCopy(now,gameContext));FEATURE(tickWriteWatch(now));FEATURE(tickRoomExit(now));FEATURE(tickBossState(now,gameContext));FEATURE(tickGodmode(now,gameContext));FEATURE(tickMuleAt(now,gameContext));FEATURE(tickBtAreas(now,gameContext));FEATURE(tickBtProbe(gameContext));FEATURE(tickPromptLab(gameContext));}
+#ifndef COOP_RELEASE
+                FEATURE(tickUiProbe(gameContext));   // the native-UI lab (uiprobe.h) is not in the player build
+#endif
 #ifndef COOP_RELEASE
             stage="feature module";stages.enter("feature module",mod::nowUs());
             if(gameContext&&featHost)FEATURE(featHost->tick(mod::nowMs()));
@@ -414,11 +417,16 @@ namespace mod_runtime {
                     if(!(config.puppetProbe&&!cargoCommand.empty()))note("PROMPT refused: needs puppet_probe (the lab's command files)\n");
                     else if(const auto c=mod::promptlab::parse(text,stamp))runPromptLab(*c,gameContext);
                     else note((std::string("PROMPT usage: ")+mod::promptlab::usage()+"\n").c_str());}}
-                {const std::string stamp=mod::runStamp();const std::string head="uiprobe ";   // lab: native UI channels (uiprobe.h)
+                {const std::string stamp=mod::runStamp();const std::string head="uiprobe ";   // lab: native UI channels (uiprobe.h; not in the player build)
                  if(!stamp.empty()&&text.rfind(head,0)==0&&text.find(stamp)!=std::string::npos){
+#ifdef COOP_RELEASE
+                    note("UIPROBE refused: refused in a release build (lab only)\n");
+#else
                     if(!(config.puppetProbe&&!cargoCommand.empty()))note("UIPROBE refused: needs puppet_probe (the lab's command files)\n");
                     else if(const auto c=mod::uiprobe::parse(text,stamp))runUiProbe(*c,gameContext);
-                    else note((std::string("UIPROBE usage: ")+mod::uiprobe::usage()+"\n").c_str());}}
+                    else note((std::string("UIPROBE usage: ")+mod::uiprobe::usage()+"\n").c_str());
+#endif
+                    }}
                 {const std::string stamp=mod::runStamp();const std::string head="animcopy ";
                  if(config.puppetProbe&&!cargoCommand.empty()&&text.rfind(head,0)==0&&text.find(stamp)!=std::string::npos)runAnimCopy(text.substr(head.size()),gameContext);}
                 if(mod::labreads::parseWord(text,mod::runStamp(),"animvars")){
@@ -1084,8 +1092,11 @@ namespace mod_runtime {
         try{for(const auto& line:mod::hudrow::rowShutdown())note((line+"\n").c_str());}catch(...){}   // restore HUD hooks and glyph opacity before unload
         try{shutdownStoryDialogs();}catch(...){}   // a dialogue of ours closed, its two handler slots back
         try{if(dialogApi&&dialogApi->release)dialogApi->release();}catch(...){}   // the player's controls, if a dialogue of ours still holds them (dialog.h Hold)
-        try{shutdownStoryPanel();}catch(...){}   // the story display hidden and its HUD tap out before the probe puts the HUD slot back
-        try{for(const auto& line:uiProbe.shutdown())note((line+"\n").c_str());mod::uiprobe::shutdown();}catch(...){}   // the UI probe's input lock and its hook slots
+        try{shutdownStoryPanel();}catch(...){}   // the story display hidden and its HUD tap out before the HUD slot goes back
+#ifndef COOP_RELEASE
+        try{for(const auto& line:uiProbe.shutdown())note((line+"\n").c_str());mod::uiprobe::shutdown();}catch(...){}   // the UI probe's input lock, its HUD tap and dialogue slots
+#endif
+        try{if(mod::uinative::shutdown())std::this_thread::sleep_for(std::chrono::milliseconds(50));}catch(...){}   // the HUD slot back; a HUD update still inside returns through this module
         {std::string why;try{if(!restoreHooks(why))note(("shutdown: hooks left in place: "+why+"\n").c_str());}catch(...){}}   // the slots the game's workers call into this module go back first
         mod::cutscene::native::shutdown();
         mod::handin::native::shutdown();

@@ -55,7 +55,10 @@ constexpr int INVALID_SOCKET=-1;
 #include "btprobe.h"
 #include "worldlab.h"
 #include "promptlab.h"
-#include "uiprobe.h"
+#ifndef COOP_RELEASE
+#include "uiprobe.h"   // the native-UI lab, not in the player build
+#endif
+#include "ui_native.h"
 #include "roads.h"
 #include "carry_place.h"
 #include "passenger.h"
@@ -1182,10 +1185,12 @@ struct Runtime final {
     void tickPromptLab(bool gameContext);
     // `uiprobe ...` (uiprobe.h; lab, game thread): native UI channels the mod does not use yet (telop markup, info-log colour,
     // timer rows, operation guide, order tracker, DataSource tree, prototype subtitle, the function bitset).
+#ifndef COOP_RELEASE
     mod::uiprobe::Lab uiProbe;
     mod::uiprobe::Frame uiProbeFrame();
     void runUiProbe(const mod::uiprobe::Command&,bool gameContext);
     void tickUiProbe(bool gameContext);
+#endif
     // Write watch, lab tooling (writewatch.h, research/write-watch.md): `watch ADDR [LEN] [w|rw|x] [SECS] [HITS]` arms a
     // debug register on every thread of the game, `watch off|list`, `watchreport`. The handler only counts into the
     // engine's table; new rows, timeouts and the hit limit are told here twice a second.
@@ -1556,12 +1561,12 @@ struct Runtime final {
     // tracker) while a shared order has something pending, and the group panel (layer 1, over the pause menu) while story_panel_key is
     // held, both the game's own HUD text built from the group story state (storyStateDocument). The game thread decides the rows
     // (tickStoryPanel, 5 times a second at most, at once when the facts change) and hands them over (Panel::want); the elements are
-    // only touched inside the HUD update (uiprobe::hudTapOn calls storyTap there). Fake builds apply from the tick and record.
+    // only touched inside the HUD update (uinative::hudTapOn calls storyTap there). Fake builds apply from the tick and record.
     std::unique_ptr<mod::hudtext::Panel> storyStrip,storyBoard,storyHand,storyVote;
     bool storyPanelTried=false,storyPanelUp=false;std::string storyPanelWhy;uint64_t storyPanelAt=0;
     mod::storypanel::Facts storyFacts;bool storyStripWanted=false,storyBoardWanted=false,storyHandWanted=false,storyVoteWanted=false;uint64_t voteDecidedAt=0;bool voteDecidedSeen=false;bool terminalNow=false;std::string storyCardsWhy;uint64_t storyPanelSets=0;int storyLookNotes=0;std::atomic<bool> storyLookFound{false};
     std::atomic<uint64_t> storyLogic{0},storyCanvas{0},storyTaps{0};
-    std::shared_ptr<mod::uiprobe::Native> storyNative;
+    std::shared_ptr<mod::uinative::Calls> storyNative;
     // The mod status screen (modstatus.h, config status_screen): a panel on the same HUD tap as the story display, opened by the key.
     std::unique_ptr<mod::hudtext::Panel> statusPanel;mod::modstatus::Screen statusScreen;std::vector<mod::modstatus::Page> statusPages;
     int statusPlayers=-1,statusNear=-1;   // the roster's count of players online and near (-1: the roster is off)

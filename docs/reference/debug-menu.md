@@ -681,7 +681,8 @@ is action then details; the widget stacks upward, with details above the action.
 
 ## Native UI probe (uiprobe)
 
-In development (2026-12-04). Lab commands of `puppet.cargo` (`mod/uiprobe.h`) that show text through native UI channels
+In development (2026-12-04). Lab commands of `puppet.cargo` (`mod/uiprobe.h`; lab builds only, not compiled into the
+player build since 2026-12-07; the calls the HUD text uses are `mod/ui_native.h`) that show text through native UI channels
 the mod does not use yet and read back what the game did, so one lab session can tell which channel works. Refused without
 `puppet_probe` and command files, in a release build, off the game thread, and when the first bytes of any function the
 probe calls differ from build 13300582 (one pinned list, checked when the first command binds the calls). Commands that

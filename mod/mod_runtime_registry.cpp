@@ -994,6 +994,7 @@ namespace mod_runtime {
         bool ok=false;const auto f=promptFrame(ok);if(!ok)return;
         if(promptLab.active())for(const auto& line:promptLab.frame(f))note((line+"\n").c_str());
         if(promptRow.active())for(const auto& line:promptRow.frame(f))note((line+"\n").c_str());}
+#ifndef COOP_RELEASE
     // ---- The native-UI lab (uiprobe.h) ---------------------------------------------------------------------------------------
     // The frame as the probe sees it: the porter entity as the world's identity, and the input device byte the action HUD's
     // producer reads (*(*(P+0x1158)+0x3d10)+5, P the porter's pad operator), when it reads.
@@ -1024,6 +1025,7 @@ namespace mod_runtime {
     void Runtime::tickUiProbe(bool gameContext){
         if(!gameContext||!sampler||!config.puppetProbe||!uiProbe.active())return;
         for(const auto& line:uiProbe.frame(uiProbeFrame()))note((line+"\n").c_str());}
+#endif
     // A member this game stops following: its entity is live (the caller checked), so the pose handlers get their originals back.
     void Runtime::poseRelease(uint64_t key){
         auto it=poseAttached.find(key);if(it==poseAttached.end())return;

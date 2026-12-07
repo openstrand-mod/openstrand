@@ -18,8 +18,8 @@ Item blockItem(const Place& p,size_t block,bool multi){
     i.y=multi?p.y+p.rowHeight*float(L*block):p.y;
     i.width=p.width;i.height=p.rowHeight*float(block==0?std::max(L,FallbackLines):L);i.fontSize=p.fontSize;i.layer=p.layer;return i;}
 
-std::vector<uiprobe::Write> textWrites(const Item& it){
-    using namespace uiprobe;
+std::vector<uinative::Write> textWrites(const Item& it){
+    using namespace uinative;
     std::vector<Write> w;
     auto put=[&](uint64_t at,auto v){std::vector<uint8_t> b(sizeof v);std::memcpy(b.data(),&v,sizeof v);w.push_back({at,b});};
     put(TrRefs,RefCount);
