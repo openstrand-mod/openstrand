@@ -4,6 +4,22 @@ namespace mod_runtime {
 #ifndef _WIN32
 #pragma GCC visibility push(hidden)
 #endif
+namespace {
+// One of the other players' bodies' game calls timed as a TICK stage of its own ("body create", "body dress", "body network",
+// "body boots"), then back to the stage it ran in. Making a body is spread over ticks (others.h Body::tick): a tick that still
+// makes two of the heavy calls (creation, dress, network) is counted and said at most once a minute. Game thread only.
+struct BodyCalls {uint64_t tick=0,shared=0;unsigned inTick=0;};
+BodyCalls bodyCalls;
+template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
+    struct Back {Runtime& r;const char* stage;~Back(){r.stages.enter(stage,mod::nowUs());}} back{r,r.stages.name};
+    r.stages.enter(stage,mod::nowUs());
+    if(heavy){
+        if(bodyCalls.tick!=r.tickId){bodyCalls.tick=r.tickId;bodyCalls.inTick=0;}
+        if(++bodyCalls.inTick==2){++bodyCalls.shared;r.noteLimited("bodyheavy",60000,"BODY a tick made more than one heavy body call ("+std::to_string(bodyCalls.shared)+" so far)");}
+    }
+    return f();
+}
+}
     void Runtime::loop() {
         try {
             mod::Cadence cadence(2000);
@@ -203,16 +219,19 @@ namespace mod_runtime {
                         mod::others::BodyParts p;auto made=mod::puppet::nativeApi(*sp);p.drive=mod::puppet::nativeDoubleApi(*sp,true);
                         auto resourceOf=made.resource;
                         p.own.resource=[resourceOf,sp,camera,akukan](uint64_t porter){auto d=mod::puppet::findDouble(*sp,porter,camera,akukan);return d?resourceOf(d):0;};
-                        p.own.create=made.create;p.own.remove=made.remove;
+                        p.own.create=[this,f=made.create](uint64_t r,const mod::puppet::Transform& t){return bodyCall(*this,"body create",true,[&]{return f(r,t);});};
+                        p.own.remove=made.remove;
+                        if(p.drive.upgrade)p.drive.upgrade=[this,f=p.drive.upgrade](uint64_t d,uint64_t from){return bodyCall(*this,"body network",true,[&]{return f(d,from);});};
                         p.own.alive=[sp,akukan](uint64_t b){uint64_t v=0;return sp->read(b,&v,8)&&v==akukan;};
                         auto hide=p.drive.visible;auto rest=p.drive.sleep;p.own.park=[hide,rest](uint64_t b){hide(b,false);rest(b,true);};
-                        p.own.dress=mod::puppet::nativeDress(*sp,[this]{return dressMask;},[this](const std::string& row){note(row.c_str());});
+                        p.own.dress=[this,f=mod::puppet::nativeDress(*sp,[this]{return dressMask;},[this](const std::string& row){note(row.c_str());})](uint64_t b){
+                            return bodyCall(*this,"body dress",true,[&]{return f(b);});};
                         p.own.ready=[sp](uint64_t porter){return mod::puppet::wornParts(*sp,porter,sp->base+0x3cf2b18)>1;};
                         p.own.dressable=[sp,camera,akukan](uint64_t porter){const uint64_t parts=sp->base+0x3cf2b18;if(mod::puppet::wornParts(*sp,porter,parts)>1)return true;
                             auto d=mod::puppet::findDouble(*sp,porter,camera,akukan);return d&&mod::puppet::wornParts(*sp,d,parts)>1;};
                         try{auto ba=mod::puppet::nativeBootsApi(*sp);ba.source=[sp](uint64_t porter){return mod::gear::bootsEntity(*sp,porter);};
                             auto boots=std::make_shared<mod::puppet::Boots>(std::move(ba),[this](const std::string& row){note(row.c_str());});
-                            p.own.boots=[boots](uint64_t body,uint64_t porter){return boots->tick(body,porter);};p.own.dropBoots=[boots](uint64_t){boots->drop();};}
+                            p.own.boots=[this,boots](uint64_t body,uint64_t porter){return bodyCall(*this,"body boots",false,[&]{return boots->tick(body,porter);});};p.own.dropBoots=[boots](uint64_t){boots->drop();};}
                         catch(const std::exception&){}   // said once above
                         // Its inventory component kept quiet (quietBodyInventory).
                         struct Kept{uint64_t quietBody=0,quietComponent=0;};auto kept=std::make_shared<Kept>();
