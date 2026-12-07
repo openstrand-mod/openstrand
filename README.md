@@ -104,8 +104,8 @@ paths also ran on two PCs through a rented server (2026-11-18), and the cargo le
   [Strandbox](docs/players/strandbox.md), route challenges, convoys, hostile mode, boss replays), voice, public
   servers and the server directory, linked servers. Built or planned and kept; do not test or report them yet. The
   [Strandbox entity grid](docs/status/entities.md) shows what each kind of enemy, boss and object can do.
-- **Legacy, kept and not developed.** The [two-player direct lobby](docs/players/launcher.md) (**Two players, direct
-  connection (legacy)** in the launcher) and its partner and `share_*` features.
+- **Retired.** The two-player direct lobby and its partner and `share_*` link keys were retired on 2026-12-07. Play with
+  friends on a group server ([launcher guide](docs/players/launcher.md)).
 - **Not built.** Encryption of server traffic and moderation are open ([roadmap](docs/ROADMAP.md#before-a-public-release)).
 
 The story grid shows how far each piece of the story works: [docs/status/story.md](docs/status/story.md).
@@ -142,7 +142,7 @@ unverified in the real game.
    [Test result form](https://github.com/openstrand-mod/openstrand/issues/new?template=test-result.yml). Report
    anything that broke as a [bug](#reporting-a-bug).
 5. Find someone to test with in **#looking-for-group** on the [Discord](https://discord.gg/cXVDf3dfSt); the
-   [tester guide](docs/players/testers.md) explains group servers and, last, the legacy two-player lobby.
+   [tester guide](docs/players/testers.md) explains group servers.
 
 ## Contribute
 

@@ -117,15 +117,15 @@ Source comments cite section titles of this file's earlier version:
 
 | Former section | Now in |
 |---|---|
-| <a id="play"></a>Play (the two-player lobby is retired: Host a game, Join a friend, Public servers, Play solo) | [launcher.md](../docs/reference/launcher.md#two-player-lobby-discovery-and-generated-config) |
-| <a id="shared-world"></a>Shared world (retired with the two-player lobby; a group server hosts the world) | [launcher.md](../docs/reference/launcher.md#shared-world-two-player-lobby) |
+| <a id="play"></a>Play (the two-player lobby is retired: Host a game, Join a friend, Public servers, Play solo) | [launcher.md](../docs/reference/launcher.md#generated-config-and-solo-play) |
+| <a id="shared-world"></a>Shared world (retired with the two-player lobby; a group server hosts the world) | [launcher.md](../docs/reference/launcher.md#generated-config-and-solo-play) |
 | <a id="a-group-on-one-server"></a>A group on one server | [launcher.md](../docs/reference/launcher.md#group-play-on-an-openstrand-server) |
 | <a id="player-keys"></a>Player keys | [launcher.md](../docs/reference/launcher.md#group-invite-dsg--player-id-and-player-keys) |
 | <a id="server-owner"></a>Server owner | [launcher.md](../docs/reference/launcher.md#server-owner-window-and-headless-cli-ownerh-ownercpp) |
 | <a id="your-colour"></a>Your colour (removed) | [launcher.md](../docs/reference/launcher.md#choices-my-strand-who-i-see-and-collections) |
 | <a id="challenges"></a>Challenges | [launcher.md](../docs/reference/launcher.md#challenges-tab) |
-| <a id="diagnostics-for-a-bug-report"></a>Diagnostics for a bug report | [launcher.md](../docs/reference/launcher.md#diagnostics-session-logs-and-firewall-check) |
-| <a id="session-diagnostics"></a>Session diagnostics | [launcher.md](../docs/reference/launcher.md#diagnostics-session-logs-and-firewall-check) |
+| <a id="diagnostics-for-a-bug-report"></a>Diagnostics for a bug report | [launcher.md](../docs/reference/launcher.md#diagnostics-and-session-logs) |
+| <a id="session-diagnostics"></a>Session diagnostics | [launcher.md](../docs/reference/launcher.md#diagnostics-and-session-logs) |
 | <a id="setup"></a>Setup | [launcher.md](../docs/reference/launcher.md#setup-integration) |
 | <a id="steam-and-data"></a>Steam and data | [launcher.md](../docs/reference/launcher.md#steam-launch-launcher-ticket-and-data-layout) |
 | <a id="test-saves"></a>Test saves | [launcher.md](../docs/reference/launcher.md#test-saves-pack-format-and-cli) |
