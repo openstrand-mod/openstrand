@@ -13,6 +13,7 @@
 // The save keeps only what is the player's: a structure the server handed (owner Net with an id of this server or one it
 // lists) is left out of every save written here (0x2ccec10 skips a record with bit 8 of +0xad, which is set on those
 // records only while it runs; game_offsets.md). The player's own records, and all records of the game, are saved whole.
+#include "codepatch.h"
 #include "discovery.h"
 #include "gamelayout.h"
 #include <array>
@@ -60,10 +61,10 @@ private:
 enum class State {On,Differs,Failed};
 const char* label(State);
 using Read=std::function<bool(uint64_t address,uint8_t* out,size_t size)>;
-using Write=std::function<bool(uint64_t address,const uint8_t* bytes,size_t size)>;
-// Every place is checked first and nothing is written unless all are as expected; a write that fails puts back what was
-// written. gateHook, loadHook and saveHook are the absolute addresses the three stubs jump to.
-State apply(uint64_t base,uint64_t gateHook,uint64_t loadHook,uint64_t saveHook,const Read&,const Write&);
+// Every place is checked first and nothing is written unless all are as expected; the writes are one codepatch::Group, so
+// a write that fails puts back what was written. gateHook, loadHook and saveHook are the absolute addresses the three
+// stubs jump to.
+State apply(uint64_t base,uint64_t gateHook,uint64_t loadHook,uint64_t saveHook,const Read&,codepatch::Group&);
 struct Result {int status=0;std::string body;};
 using Get=std::function<Result()>;
 // Reads the list on a thread of its own, at the pace the server asks for.

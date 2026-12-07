@@ -1,5 +1,6 @@
 #include "worldmules.h"
 #include "../common/hash.h"
+#include "enemy_key.h"
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -8,12 +9,7 @@ namespace {
 // Standing up: the game's life state and flags say Up.
 bool en_down(const enemies::Mule& m){return enemies::condition(m.state,m.flags)!=enemies::Up;}
 }
-uint64_t worldKey(const std::array<uint8_t,16>& uuid){
-    // FNV-1a 64 over the 16 bytes, folded to 40 bits (the high half mixed into the low).
-    uint64_t h=common::fnv1a64Bytes(uuid.data(),uuid.size());
-    h^=h>>40;
-    return trapsteer::WorldBit|(h&((uint64_t(1)<<40)-1));
-}
+uint64_t worldKey(const std::array<uint8_t,16>& uuid){return enemykey::hashKey(uuid,trapsteer::WorldBit,true);}   // folded to 40 bits
 uint64_t groupOf(const Vec3& at){
     const auto c=ds::broadcast::steerCell(at);
     return (uint64_t(1)<<62)|(uint64_t(uint32_t(c[0]))<<24^uint64_t(uint32_t(c[1])));

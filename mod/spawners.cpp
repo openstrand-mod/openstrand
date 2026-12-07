@@ -1,4 +1,5 @@
 #include "spawners.h"
+#include "codepatch.h"
 #include "bodypool.h"
 #include "multiboss.h"
 #include <algorithm>
@@ -1671,19 +1672,14 @@ std::string emptyPathPins(const discovery::Sampler& s){
 std::string installEmptyPathGuard(const discovery::Sampler& s){
     static bool done=false;if(done)return {};
     if(auto no=emptyPathPins(s);!no.empty())return no;
-    // An executable page within 2 GB of the call site, above the image.
-    uint8_t* page=nullptr;
-    for(uint64_t at=(s.base+0x8200000+0xffff)&~0xffffull;at<s.base+0x7f000000&&!page;at+=0x10000)
-        page=static_cast<uint8_t*>(VirtualAlloc(reinterpret_cast<void*>(at),0x1000,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));
-    if(!page)return "no executable page near the image";
-    const auto stub=emptyPathStub(s.base+PathSample);std::memcpy(page,stub.data(),stub.size());
-    FlushInstructionCache(GetCurrentProcess(),page,stub.size());
-    const int64_t rel=int64_t(uint64_t(page))-int64_t(s.base+PathSampleCall+5);
-    if(rel<INT32_MIN||rel>INT32_MAX)return "the stub is out of reach";
-    const int32_t to=int32_t(rel);const uint64_t at=s.base+PathSampleCall+1;DWORD old=0,back=0;
-    if(!VirtualProtect(reinterpret_cast<void*>(at),4,PAGE_EXECUTE_READWRITE,&old))return "the call site cannot be written";
-    __atomic_store_n(reinterpret_cast<uint32_t*>(at),uint32_t(to),__ATOMIC_SEQ_CST);
-    VirtualProtect(reinterpret_cast<void*>(at),4,old,&back);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(at),4);
+    // The stub in an executable piece within 2 GB of the call site (codepatch's arena, above the image), then the call's
+    // displacement to it: four bytes, one store.
+    uint8_t* stub=codepatch::arena().put(emptyPathStub(s.base+PathSample));
+    if(!stub)return "no executable page near the image";
+    const auto rel=codepatch::rel32(s.base+PathSampleCall+5,reinterpret_cast<uint64_t>(stub));
+    if(!rel)return "the stub is out of reach";
+    static codepatch::Group group("spawners empty path guard");
+    if(std::string why;!group.apply({codepatch::code("path sample call",s.base+PathSampleCall+1,codepatch::bytesOf(*rel))},why))return why;
     done=true;return {};
 }
 #else
@@ -4216,9 +4212,9 @@ FarApi nativeFar(discovery::Sampler& s){
         std::memset(record,0,sizeof record);std::memcpy(record+SceneRecordPosition,at.data(),24);std::memcpy(record+SceneRecordRadius,&radius,4);
         return uint64_t(record);};
     a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
-    // ghostkeep's copy: pages of the mod's own (zeroed), given back with VirtualFree (its bytes are not touched).
-    a.allocate=[](size_t n)->uint64_t{return uint64_t(VirtualAlloc(nullptr,n,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE));};
-    a.freeCopy=[](uint64_t at){if(at)VirtualFree(reinterpret_cast<void*>(at),0,MEM_RELEASE);};
+    // ghostkeep's copy: pages of the mod's own (zeroed), given back whole (its bytes are not touched).
+    a.allocate=[](size_t n)->uint64_t{return uint64_t(codepatch::dataPages(n));};
+    a.freeCopy=[](uint64_t at){if(at)codepatch::releasePages(reinterpret_cast<void*>(at));};
     return a;
 #endif
 }
@@ -4232,7 +4228,7 @@ HoldApi nativeHold(discovery::Sampler& s){
         throw std::runtime_error("the titan move helper's vtable differs from the pinned image");
     // The routes: memory of the mod's own, never freed, and not the DLL's image, so it stays mapped after a lab reload
     // unloads the DLL (a helper's destructor unlinks itself from it at any time; a live titan reads it every update).
-    static const uint64_t routes=uint64_t(VirtualAlloc(nullptr,HoldBlocks*HoldBlockSize,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE));
+    static const uint64_t routes=uint64_t(codepatch::dataPages(HoldBlocks*HoldBlockSize));
     if(!routes)throw std::runtime_error("no memory for the hold routes");
     const uint64_t B=s.base;HoldApi a;a.blocks=routes;
     a.weakSet=[B](uint64_t ref,uint64_t target){   // as the helper's init 0x2a0e010 does it

@@ -2,6 +2,7 @@
 #include <atomic>
 #include <cstring>
 #include <stdexcept>
+#include "codepatch.h"
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -42,13 +43,7 @@ void updating(uint64_t entity){
     update(entity);
     TlsSetValue(tls,before);
 }
-void writeCode(uint64_t at,const void* bytes,size_t n){
-    DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(at),n,PAGE_EXECUTE_READWRITE,&old))throw std::runtime_error("code cannot be written");
-    if(n==4){uint32_t v=0;std::memcpy(&v,bytes,4);*reinterpret_cast<volatile uint32_t*>(at)=v;}
-    else if(n==8){uint64_t v=0;std::memcpy(&v,bytes,8);*reinterpret_cast<volatile uint64_t*>(at)=v;}
-    else std::memcpy(reinterpret_cast<void*>(at),bytes,n);
-    VirtualProtect(reinterpret_cast<void*>(at),n,old,&ignored);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(at),n);}
-void stub(uint64_t at,void* target){uint8_t s[12]={0x48,0xb8,0,0,0,0,0,0,0,0,0xff,0xe0};std::memcpy(s+2,&target,8);writeCode(at,s,12);}
+codepatch::Group patches("reptrace");
 #endif
 }
 void watch(const std::vector<uint64_t>& b,uint64_t rep){
@@ -76,11 +71,13 @@ void install(discovery::Sampler& s){
     uint8_t pad[12]{};if(!s.read(s.base+0x23721fc,pad,12))throw std::runtime_error("padding unreadable");for(auto c:pad)if(c!=0xcc)throw std::runtime_error("padding in use");
     tls=TlsAlloc();if(tls==TLS_OUT_OF_INDEXES)throw std::runtime_error("no thread slot");
     imageBase.store(s.base);update=reinterpret_cast<UpdateFn>(s.base+0x2402750);
-    stub(s.base+0x23721fc,reinterpret_cast<void*>(updating));
-    for(auto site:sites){const int32_t rel=int32_t(int64_t(0x23721fc)-int64_t(site+5));writeCode(s.base+site+1,&rel,4);}
+    using codepatch::Jump;using codepatch::jump;const uint64_t B=s.base,stubAt=B+0x23721fc;
+    std::vector<codepatch::Item> items={codepatch::code("update stub",stubAt,jump(Jump::Rax12,stubAt,reinterpret_cast<uint64_t>(&updating)))};
+    for(auto site:sites){const auto rel=codepatch::rel32(B+site+5,stubAt);if(!rel)throw std::runtime_error("code cannot be written");items.push_back(codepatch::code("update call",B+site+1,codepatch::bytesOf(*rel)));}
     // The append's first bytes become a jump to the mod's copy: mov rax,imm64; jmp rax (12 bytes; the function is 16-aligned
     // and only reached by jumps from the game's own call path, which this tick does not run).
-    stub(s.base+0x237a3f0,reinterpret_cast<void*>(append));
+    {const uint64_t at=B+0x237a3f0;items.push_back(codepatch::code("append",at,jump(Jump::Rax12,at,reinterpret_cast<uint64_t>(&append))));}
+    std::string why;if(!patches.apply(items,why))throw std::runtime_error(why);
     on.store(true);
 }
 #else

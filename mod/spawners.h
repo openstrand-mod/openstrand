@@ -592,7 +592,7 @@ struct FarApi {
     std::function<uint64_t(const Vec3&,float)> standIn; // a mod-owned scene record at the place with the radius (one at a time)
     Poke poke;                                         // the territory centre and scene record
     std::function<uint64_t(size_t)> allocate;          // ghostkeep: zeroed mod memory for the copy (0: none)
-    std::function<void(uint64_t)> freeCopy;            // ... and its release (VirtualFree: the copy's bytes are not read or written)
+    std::function<void(uint64_t)> freeCopy;            // ... and its release (the pages given back: the copy's bytes are not read or written)
     std::optional<Vec3> porter;                        // the porter's place at the call (catcherfar path=toward); none: unreadable
 };
 void catcherKeepNear(const discovery::Sampler&,uint64_t base,const Command&,const std::optional<Vec3>& porter,FarState&,const FarApi&,const Log&);

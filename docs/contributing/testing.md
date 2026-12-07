@@ -41,6 +41,14 @@ non-test `mod/*.cpp` and the copies of a layout global written anywhere else in 
 `mod/layout_audit_baseline.json`. Name a new address or field in the layout headers instead; after removing raw ones,
 `python3 mod/layout_audit.py --update` lowers the baseline (it refuses to raise it). `test_layout_audit.py` covers the counting.
 
+And `codepatch-test` (`mod/codepatch.h`): every byte the mod writes over the game's code or a read-only table goes through
+one table and one Windows writer, in groups applied all or none, with thunks from one arena near the image. The test runs
+the groups, the jump encoder and the arena on fake memory with mutants, the Windows writer on the test's own pages
+(through Windows interop, skipped without it), and `mod/codepatch_audit.py`, which fails when `VirtualProtect`,
+`VirtualAlloc`, `VirtualFree` or `FlushInstructionCache` appears in a non-test `mod/` source other than `codepatch.cpp`
+(one allowed use: safecopy's fault handler re-arms a guard page). Patch through `codepatch::Group`, take thunk space from
+`codepatch::arena()` and buffers from `codepatch::dataPages()`.
+
 The MinGW **posix** compiler variant is required for std::thread/std::mutex:
 `x86_64-w64-mingw32-g++-posix`. The system default win32-thread compiler does not
 provide these C++17 types. No compiler or package is installed by these commands.

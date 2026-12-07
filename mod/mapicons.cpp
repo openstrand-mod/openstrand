@@ -9,9 +9,7 @@
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
-#ifdef _WIN32
-#include <windows.h>
-#endif
+#include "codepatch.h"
 namespace mod::mapicons {
 Answer parse(const std::string& body){
     Answer a;
@@ -131,9 +129,7 @@ void label(void* item,Text* title,Text* detail,uint8_t flag){
     if(!b->nameOf(id,name)){auto* e=extraBoard.load(std::memory_order_acquire);if(!e||!e->nameOf(id,name))return;}
     Text t=0;textMake(&t,name);textAssign(title,&t);textDrop(&t);
 }
-void writeCode(uint64_t at,const void* bytes,size_t n){
-    DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(at),n,PAGE_EXECUTE_READWRITE,&old))throw std::runtime_error("map code cannot be written");
-    std::memcpy(reinterpret_cast<void*>(at),bytes,n);VirtualProtect(reinterpret_cast<void*>(at),n,old,&ignored);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(at),n);}
+codepatch::Group patches("mapicons");
 }
 void install(discovery::Sampler& s,const Board& b){
     static const uint8_t site[13]={0xe8,0x08,0x2e,0x00,0x00,0x48,0x8b,0xcb,0xe8,0xe0,0x6f,0x00,0x00};uint8_t got[13]{},pad[12]{};
@@ -148,10 +144,16 @@ void install(discovery::Sampler& s,const Board& b){
     if(!s.read(s.base+0x191ca20,a,6)||std::memcmp(a,makeHead,6)||!s.read(s.base+0x191caf0,b2,5)||std::memcmp(b2,assignHead,5)||!s.read(s.base+0x191cad0,c2,5)||std::memcmp(c2,dropHead,5))throw std::runtime_error("game strings differ");
     labelOriginal=reinterpret_cast<LabelFn>(s.base+Label);textMake=reinterpret_cast<void(*)(Text*,const char16_t*)>(s.base+0x191ca20);textAssign=reinterpret_cast<void(*)(Text*,const Text*)>(s.base+0x191caf0);textDrop=reinterpret_cast<void(*)(Text*)>(s.base+0x191cad0);
     original=reinterpret_cast<GatherFn>(s.base+Gather);addItem=reinterpret_cast<AddFn>(s.base+AddItem);board.store(&b,std::memory_order_release);
-    uint8_t stub[12]={0x48,0xb8,0,0,0,0,0,0,0,0,0xff,0xe0};void* target=reinterpret_cast<void*>(hook);std::memcpy(stub+2,&target,8);writeCode(s.base+Stub,stub,12);
-    const int32_t rel=int32_t(int64_t(Stub)-int64_t(CallSite+5));writeCode(s.base+CallSite+1,&rel,4);   // four aligned bytes: one store
-    uint8_t stub2[12]={0x48,0xb8,0,0,0,0,0,0,0,0,0xff,0xe0};void* target2=reinterpret_cast<void*>(label);std::memcpy(stub2+2,&target2,8);writeCode(s.base+LabelStub,stub2,12);
-    const int32_t rel2=int32_t(int64_t(LabelStub)-int64_t(LabelSite+5));writeCode(s.base+LabelSite+1,&rel2,4);   // the map is closed now: nothing runs this
+    // Each padding becomes `mov rax, hook; jmp rax`, then the call's four displacement bytes (one store) point at it.
+    using codepatch::Jump;using codepatch::jump;const uint64_t B=s.base;
+    const auto rel=codepatch::rel32(B+CallSite+5,B+Stub),rel2=codepatch::rel32(B+LabelSite+5,B+LabelStub);
+    if(!rel||!rel2)throw std::runtime_error("map code cannot be written");
+    const std::vector<codepatch::Item> items={
+        codepatch::code("stub",B+Stub,jump(Jump::Rax12,B+Stub,reinterpret_cast<uint64_t>(hook))),
+        codepatch::code("call",B+CallSite+1,codepatch::bytesOf(*rel)),
+        codepatch::code("label stub",B+LabelStub,jump(Jump::Rax12,B+LabelStub,reinterpret_cast<uint64_t>(label))),   // the map is closed now: nothing runs the label call
+        codepatch::code("label call",B+LabelSite+1,codepatch::bytesOf(*rel2))};
+    std::string why;if(!patches.apply(items,why))throw std::runtime_error(why);
     hooked.store(true,std::memory_order_release);
 }
 void setKind(uint8_t k){kind.store(k,std::memory_order_relaxed);}

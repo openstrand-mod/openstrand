@@ -1,5 +1,6 @@
 // Product prompt selection, checked presentation and lifecycle, without a game client.
 #include "handprompt.h"
+#include "codepatch_fake.h"
 #include "config.h"
 #include <algorithm>
 #include <cstdio>
@@ -174,11 +175,11 @@ int main(){
         put(B+RowFeedback,RowFeedbackBytes,sizeof RowFeedbackBytes);put(B+RowProgress,RowProgressBytes,sizeof RowProgressBytes);
         put(B+RowRemove,RowRemoveBytes,sizeof RowRemoveBytes);
         for(const auto& p:RenderPins)put(B+p.rva,p.bytes.data(),p.bytes.size());
-        m.put(B+RowUpdateSlot,B+RowUpdate);unsigned writes=0;
-        const auto write=[&](uint64_t at,const void* b,size_t n){if(++writes==fail)throw std::runtime_error("write denied");put(at,static_cast<const uint8_t*>(b),n);};
-        if(!fail){m.put(B+RowSite,uint8_t(0));CHECK(!patchHooks(s,B,123,456,write).empty()&&writes==0);m.put(B+RowSite,uint8_t(0xe8));}
-        const auto why=patchHooks(s,B,123,456,write);
-        if(fail){CHECK(why=="write denied");CHECK(checkRowSite(s,B).empty()&&checkRowRenderer(s,B).empty());}
+        m.put(B+RowUpdateSlot,B+RowUpdate);
+        mod::codepatch::MapMemory code(m.bytes);code.failAt=int(fail)-1;mod::hotload::PatchTable table;mod::codepatch::Group group("hudrow",code,table);
+        if(!fail){m.put(B+RowSite,uint8_t(0));CHECK(!patchHooks(s,B,123,456,group).empty()&&code.writes==0);m.put(B+RowSite,uint8_t(0xe8));}
+        const auto why=patchHooks(s,B,123,456,group);
+        if(fail){CHECK(why.find("write at")!=std::string::npos);CHECK(checkRowSite(s,B).empty()&&checkRowRenderer(s,B).empty()&&table.all().empty());}
         else CHECK(why.empty()&&m.get<uint64_t>(B+RowUpdateSlot)==456&&m.get<uint8_t>(B+RowStub)==0x48);
     }
     // Config defaults follow group_handover; a custom hand-over key never changes the H glyph.

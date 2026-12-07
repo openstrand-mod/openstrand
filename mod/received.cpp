@@ -1,6 +1,7 @@
 #include "received.h"
 #include <cstdio>
 #include <cstring>
+#include "codepatch.h"
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -178,10 +179,7 @@ Builder::Write nativeCodeWrite(){
     return [](uint64_t at,uint8_t value){MEMORY_BASIC_INFORMATION info{};
         if(!at||at>=0x800000000000ULL||VirtualQuery(reinterpret_cast<void*>(at),&info,sizeof info)!=sizeof info
            ||info.State!=MEM_COMMIT||info.Type!=MEM_IMAGE||!(info.Protect&(PAGE_EXECUTE_READ|PAGE_EXECUTE_READWRITE)))return false;
-        DWORD old=0,ignored=0;void* p=reinterpret_cast<void*>(at);
-        if(!VirtualProtect(p,1,PAGE_EXECUTE_READWRITE,&old))return false;
-        *reinterpret_cast<volatile uint8_t*>(at)=value;
-        VirtualProtect(p,1,old,&ignored);FlushInstructionCache(GetCurrentProcess(),p,1);return true;};
+        return codepatch::process().write(at,&value,1);};   // callers put bytes back by writing them again, so no table entry
 #else
     return [](uint64_t,uint8_t){return false;};
 #endif

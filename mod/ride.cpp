@@ -1,4 +1,5 @@
 #include "ride.h"
+#include "codepatch.h"
 #include "providers.h"
 #include "gear.h"
 #include "codepins.h"
@@ -120,7 +121,7 @@ Api nativeApi(discovery::Sampler& s){
     auto target=reinterpret_cast<TargetFn>(s.base+entries[2].rva);auto record=reinterpret_cast<RecordFn>(s.base+entries[3].rva);
     // The mod's own four-slot pool, laid out like the game's (0x2f5af30): entities +0, sources +0x20, records +0x40
     // (0x50 each). Never freed: entities point at their record (+0x898) for as long as they exist.
-    auto pool=reinterpret_cast<uint64_t>(VirtualAlloc(nullptr,0x1000,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE));
+    auto pool=reinterpret_cast<uint64_t>(codepatch::dataPages(0x1000));
     require(pool!=0,"ride pool allocation failed");
     for(unsigned i=0;i<4;++i)record(pool+0x40+0x50*i);
     auto table=[bike,truck](uint8_t kind){return kind==ds::Motorbike?bike:kind==ds::Truck?truck:0;};

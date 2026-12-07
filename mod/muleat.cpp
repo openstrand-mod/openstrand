@@ -1,4 +1,5 @@
 #include "muleat.h"
+#include "enemy_key.h"
 #include "gamelayout.h"
 #include "spawners.h"
 #include "arenaload.h"
@@ -124,7 +125,7 @@ uint64_t residentFriendly(const discovery::Sampler& s){
         if(!r||!is(s,r,Resource)||read<uint32_t>(s,r+0x58)!=muleType(Kind::Friendly))continue;
         const auto id=read<Uuid>(s,r+8);
 #ifndef MUTANT_MULEAT_FRIENDLY_CLONE
-        if(std::memcmp(id.data(),"openstra",8)==0)continue;
+        if(enemykey::isClone(id))continue;
 #endif
         ++n;found=r;}
     require(n<=1,std::to_string(n)+" friendly MULE units in the world: which one is ambiguous");

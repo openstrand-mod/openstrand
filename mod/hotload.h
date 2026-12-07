@@ -42,6 +42,8 @@ public:
     // Puts the original bytes back. Refused when the bytes in the game are no longer the patch's (someone else wrote
     // there since): those are left alone and the patch stays in the table.
     bool remove(Memory&,uint32_t id,std::string& why);
+    // Drops a patch from the table without writing (its original bytes are back already). false: no such patch.
+    bool forget(uint32_t id);
     struct Restore {size_t restored=0;std::vector<std::string> conflicts;};
     // Every patch of `owner`, newest first (a later patch may sit on an earlier one's neighbourhood).
     Restore restoreOwner(Memory&,Owner);

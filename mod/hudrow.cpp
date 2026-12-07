@@ -646,24 +646,14 @@ std::vector<std::string> rowDumpLines(const discovery::Sampler& s,uint64_t base)
         out.push_back(line);}
     return out;}
 
-std::string patchHooks(const discovery::Sampler& s,uint64_t B,uint64_t producer,uint64_t renderer,const CodeWrite& write){
+std::string patchHooks(const discovery::Sampler& s,uint64_t B,uint64_t producer,uint64_t renderer,codepatch::Group& group){
     if(const auto why=checkRowSite(s,B);!why.empty())return why;
     if(const auto why=checkRowRenderer(s,B);!why.empty())return why;
-    try{
-        write(B+RowUpdateSlot,&renderer,8);
-        uint8_t stub[12]={0x48,0xb8,0,0,0,0,0,0,0,0,0xff,0xe0};std::memcpy(stub+2,&producer,8);
-        write(B+RowStub,stub,12);
-        const int32_t rel=int32_t(int64_t(RowStub)-int64_t(RowSite+5));write(B+RowSite+1,&rel,4);
-    }catch(const std::exception& e){
-#ifndef MUTANT_HANDPROMPT_ROLLBACK
-        try{
-            const int32_t rel=int32_t(int64_t(RowProducer)-int64_t(RowSite+5));write(B+RowSite+1,&rel,4);
-            const uint64_t original=B+RowUpdate;write(B+RowUpdateSlot,&original,8);
-            const uint8_t pad[12]={0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc};write(B+RowStub,pad,12);
-        }catch(const std::exception& restore){return std::string(e.what())+"; HUD hook rollback refused: "+restore.what();}
-#endif
-        return e.what();
-    }
+    // The renderer's slot, the stub `mov rax, producer; jmp rax` in the padding, then the producer call's target.
+    const int32_t rel=int32_t(int64_t(RowStub)-int64_t(RowSite+5));std::string why;
+    if(!group.apply({codepatch::slot("row update slot",B+RowUpdateSlot,renderer),
+                     codepatch::code("row stub",B+RowStub,codepatch::jump(codepatch::Jump::Rax12,B+RowStub,producer)),
+                     codepatch::code("row call",B+RowSite+1,codepatch::bytesOf(rel))},why))return why;
     return {};
 }
 #ifdef _WIN32
@@ -715,12 +705,7 @@ void rowFunction(void* P){
         if(!rq.on&&!hookShow.showing())return;
         hookShow.step(*hookSampler,hookBase,reinterpret_cast<uint64_t>(P),rq,b->picture(),hookNative,*b);
     }catch(...){}}
-void writeCode(uint64_t at,const void* bytes,size_t n){
-    DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(at),n,PAGE_EXECUTE_READWRITE,&old))throw std::runtime_error("HUD code cannot be written");
-    if(n==4){uint32_t v=0;std::memcpy(&v,bytes,4);*reinterpret_cast<volatile uint32_t*>(at)=v;}   // one store (inside one cache line)
-    else if(n==8){uint64_t v=0;std::memcpy(&v,bytes,8);*reinterpret_cast<volatile uint64_t*>(at)=v;}
-    else std::memcpy(reinterpret_cast<void*>(at),bytes,n);
-    VirtualProtect(reinterpret_cast<void*>(at),n,old,&ignored);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(at),n);}
+codepatch::Group& hookPatches(){static codepatch::Group g("hudrow");return g;}
 }
 std::vector<std::string> rowShutdown(){
     if(!hookInstalled)return {};
@@ -733,10 +718,7 @@ std::vector<std::string> rowShutdown(){
         if(A)for(int i=0;i<RowCount;++i){const auto token=rd<uint32_t>(*hookSampler,*A+RowsAt+RowStride*uint64_t(i));
             if(token&&(*token==ModToken||*token==DetailsToken))hookNative.remove(*A,i);}
         hookShow=RowShow{};}
-    const uint64_t original=hookBase+RowUpdate;writeCode(hookBase+RowUpdateSlot,&original,8);
-    const int32_t rel=int32_t(int64_t(RowProducer)-int64_t(RowSite+5));
-    writeCode(hookBase+RowSite+1,&rel,4);                                   // the original call first,
-    const uint8_t pad[12]={0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc};writeCode(hookBase+RowStub,pad,12);   // then the padding
+    if(std::string why;!hookPatches().restore(why))lines.push_back("PROMPT row hooks left in place: "+why);   // the original call first, then the padding and the slot
     hookInstalled=false;
     {std::lock_guard<std::mutex> lock(hookRenderMutex);
         hookGlyphs.restore(*hookSampler,hookBase,hookRenderNative);
@@ -787,7 +769,7 @@ RowHook rowHook(const discovery::Sampler& s){
         hookNative.progress=[B](uint64_t A,int i,float v){reinterpret_cast<void(*)(void*,int,float)>(B+RowProgress)(reinterpret_cast<void*>(A),i,v);};
         hookNative.remove=[B](uint64_t A,int i){reinterpret_cast<void(*)(void*,int)>(B+RowRemove)(reinterpret_cast<void*>(A),i);};
         hookBoard.store(&board,std::memory_order_release);
-        if(const auto why=patchHooks(s,B,reinterpret_cast<uint64_t>(&rowFunction),reinterpret_cast<uint64_t>(&renderFunction),writeCode);!why.empty()){
+        if(const auto why=patchHooks(s,B,reinterpret_cast<uint64_t>(&rowFunction),reinterpret_cast<uint64_t>(&renderFunction),hookPatches());!why.empty()){
             hookBoard.store(nullptr,std::memory_order_release);
             return why;}
         hookInstalled=true;return {};};

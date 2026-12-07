@@ -1,5 +1,6 @@
 // A world that is the server's (serverworld.h): which records stand, that the game's code is changed whole or not at all,
 // and the list read from the server.
+#include "codepatch_fake.h"
 #include "serverworld.h"
 #include "../world/idtag.h"
 #include <cstdio>
@@ -12,13 +13,16 @@ unsigned failures=0;
 static const std::string Key="abcd1234";
 static std::string tagged(const char* body){std::string id=std::string(body)+"0000";idtag::stamp(Key,id);return id;}
 static bool ask(const Filter& f,uint8_t owner,const std::string& id,uint32_t record=5){return f.allows(owner,id.empty()?nullptr:id.data(),uint32_t(id.size()),record);}
+constexpr uint64_t Base=0x140000000;
 struct Memory {
     std::map<uint64_t,uint8_t> bytes;int writes=0,failAt=-1;
     void put(uint64_t at,const void* p,size_t n){auto* b=static_cast<const uint8_t*>(p);for(size_t i=0;i<n;++i)bytes[at+i]=b[i];}
     Read reader(){return [this](uint64_t at,uint8_t* out,size_t n){for(size_t i=0;i<n;++i){auto f=bytes.find(at+i);if(f==bytes.end())return false;out[i]=f->second;}return true;};}
-    Write writer(){return [this](uint64_t at,const uint8_t* b,size_t n){if(writes++==failAt)return false;put(at,b,n);return true;};}
 };
-constexpr uint64_t Base=0x140000000;
+// apply() through a group over the fake's bytes (write number failAt refused), with a table of its own.
+static State patch(Memory& m,uint64_t gate,uint64_t load,uint64_t save){
+    mod::codepatch::MapMemory code(m.bytes);code.failAt=m.failAt;mod::hotload::PatchTable table;mod::codepatch::Group group("serverworld",code,table);
+    const State st=apply(Base,gate,load,save,m.reader(),group);m.writes+=code.writes;return st;}
 static void call(Memory& m,uint32_t site,uint32_t target){uint8_t c[5]={0xe8};int32_t r=int32_t(int64_t(target)-int64_t(site)-5);std::memcpy(c+1,&r,4);m.put(Base+site,c,5);}
 static Memory game(){
     Memory m;for(uint32_t s:GateSites)call(m,s,Gate);call(m,LoadSite,Load);call(m,SaveSite,Save);
@@ -61,7 +65,7 @@ int main(){
         const char* p=s.text;std::memcpy(object+OnlineIdAt,&p,8);object[OwnerAt]=OwnerNet;CHECK(f.fromServerObject(object));
         object[OwnerAt]=OwnerPlayer;CHECK(!f.fromServerObject(object));}
     {   // The code: all the calls lead to the stubs, the stubs to the hooks; each mismatch changes nothing.
-        auto m=game();CHECK(apply(Base,0x1111,0x2222,0x3333,m.reader(),m.writer())==State::On);
+        auto m=game();CHECK(patch(m,0x1111,0x2222,0x3333)==State::On);
         CHECK(target(m,SaveSite)==int64_t(SaveStub));
         for(uint32_t s:GateSites){CHECK(target(m,s)==int64_t(GateStub));}
         CHECK(target(m,LoadSite)==int64_t(LoadStub));
@@ -72,11 +76,11 @@ int main(){
         std::memcpy(&hook,b,8);CHECK(hook==0x2222);
         for(int i=0;i<8;++i){b[i]=m.bytes.at(Base+SaveStub+2+i);}
         std::memcpy(&hook,b,8);CHECK(hook==0x3333);
-        CHECK(apply(Base,1,2,3,m.reader(),m.writer())==State::Differs);   // once is enough: it is not done over itself
-        auto bad=[&](uint64_t at){auto g=game();const auto clean=g.bytes;g.bytes[at]^=0x40;auto was=g.bytes;CHECK(apply(Base,1,2,3,g.reader(),g.writer())==State::Differs&&g.bytes==was&&g.writes==0);(void)clean;};
+        CHECK(patch(m,1,2,3)==State::Differs);   // once is enough: it is not done over itself
+        auto bad=[&](uint64_t at){auto g=game();const auto clean=g.bytes;g.bytes[at]^=0x40;auto was=g.bytes;CHECK(patch(g,1,2,3)==State::Differs&&g.bytes==was&&g.writes==0);(void)clean;};
         for(uint32_t s:GateSites){bad(Base+s+2);}
         bad(Base+LoadSite+2);bad(Base+SaveSite+2);bad(Base+Gate+3);bad(Base+GateStub+5);bad(Base+LoadStub+5);bad(Base+SaveStub+5);
-        for(int fail=0;fail<11;++fail){auto g=game();const auto was=g.bytes;g.failAt=fail;CHECK(apply(Base,1,2,3,g.reader(),g.writer())==State::Failed);g.failAt=-1;CHECK(g.bytes==was);}}
+        for(int fail=0;fail<11;++fail){auto g=game();const auto was=g.bytes;g.failAt=fail;CHECK(patch(g,1,2,3)==State::Failed);g.failAt=-1;CHECK(g.bytes==was);}}
     {   // The server's answer, and how soon to ask again.
         auto a=parse(R"({"format":1,"server":"abcd1234","world":"server","wait_ms":60000,"untagged":["lPUBLISHER123","x",7]})");
         CHECK(a.read&&a.server==Key&&a.world=="server"&&a.waitMs==60000&&a.untagged==std::vector<std::string>{"lPUBLISHER123"});

@@ -1,5 +1,6 @@
 #include "worldcargo.h"
 #include "../common/hash.h"
+#include "codepatch.h"
 #include "../world/json.h"
 #include <atomic>
 #include <cstring>
@@ -79,11 +80,16 @@ uint64_t image=0;discovery::Sampler* reader=nullptr;uint8_t* createTrampoline=nu
 thread_local uint32_t jobUid=0,jobSeed=0;
 using Create=uint64_t(*)(uint64_t,uint8_t*);
 using Job=void(*)(uint64_t,uint8_t*);
-std::array<uint8_t,14> jump(uint64_t to){std::array<uint8_t,14> b{{0xff,0x25,0,0,0,0}};std::memcpy(b.data()+6,&to,8);return b;}
-void write(uint64_t at,const void* data,size_t n){DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(at),n,PAGE_EXECUTE_READWRITE,&old))throw std::runtime_error("world cargo hook memory is not writable");std::memcpy(reinterpret_cast<void*>(at),data,n);VirtualProtect(reinterpret_cast<void*>(at),n,old,&ignored);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(at),n);}
-uint8_t* trampoline(uint64_t at,const std::array<uint8_t,13>& bytes){auto* p=static_cast<uint8_t*>(VirtualAlloc(nullptr,64,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));if(!p)throw std::runtime_error("world cargo trampoline allocation failed");std::memcpy(p,bytes.data(),13);auto j=jump(at+13);std::memcpy(p+13,j.data(),j.size());FlushInstructionCache(GetCurrentProcess(),p,27);return p;}
+codepatch::Group entries("worldcargo");
+// The entry's first 13 bytes, then `jmp [rip]` back to the rest of it: an arena piece taken once and rewritten on each
+// install (it stays: a game job can still be returning through it after shutdown restored the entry).
+uint8_t* trampoline(uint8_t*& piece,uint64_t at,const std::array<uint8_t,13>& bytes){
+    if(!piece)piece=codepatch::arena().take(32);
+    if(!piece)throw std::runtime_error("world cargo trampoline allocation failed");
+    std::memcpy(piece,bytes.data(),13);const auto back=codepatch::jump(codepatch::Jump::Ind14,reinterpret_cast<uint64_t>(piece)+13,at+13);
+    std::memcpy(piece+13,back.data(),back.size());codepatch::process().flush(piece,13+back.size());return piece;}
 // Entry patches use mov rax,imm64; jmp rax; nop. The trampoline's tail preserves registers, including the prologue's r11 stack pointer.
-void patch(uint64_t at,uint64_t to){std::array<uint8_t,13> b{{0x48,0xb8}};std::memcpy(b.data()+2,&to,8);b[10]=0xff;b[11]=0xe0;b[12]=0x90;write(at,b.data(),b.size());}
+codepatch::Item patch(const char* what,uint64_t at,uint64_t to){return codepatch::code(what,at,codepatch::jump(codepatch::Jump::Rax12,at,to,13));}
 uint64_t create(uint64_t manager,uint8_t* record){
     Guid g{};std::memcpy(g.data(),record+0x84,16);const auto s=std::atomic_load(&state);
     // Only the job's direct creation call inherits its generator key. Nested mission work may create unrelated cargo.
@@ -99,12 +105,13 @@ void generate(uint64_t manager,uint8_t* job){
 void install(discovery::Sampler& s){
     if(installed())return;
     if(auto why=verify(s);!why.empty())throw std::runtime_error(why);
-    image=s.base;reader=&s;createTrampoline=trampoline(image+CreateRva,CreateBytes);generatorTrampoline=trampoline(image+GeneratorRva,GeneratorBytes);
-    patch(image+GeneratorRva,reinterpret_cast<uint64_t>(&generate));
-    try{patch(image+CreateRva,reinterpret_cast<uint64_t>(&create));}catch(...){write(image+GeneratorRva,GeneratorBytes.data(),13);throw;}
+    image=s.base;reader=&s;trampoline(createTrampoline,image+CreateRva,CreateBytes);trampoline(generatorTrampoline,image+GeneratorRva,GeneratorBytes);
+    std::string why;
+    if(!entries.apply({patch("generator entry",image+GeneratorRva,reinterpret_cast<uint64_t>(&generate)),patch("create entry",image+CreateRva,reinterpret_cast<uint64_t>(&create))},why))
+        throw std::runtime_error(why);
     hooked=true;
 }
-void uninstall(){if(!hooked.exchange(false))return;set(false,{});write(image+CreateRva,CreateBytes.data(),13);write(image+GeneratorRva,GeneratorBytes.data(),13);
+void uninstall(){if(!hooked.exchange(false))return;set(false,{});entries.restore();
     // Trampolines stay mapped: a game job can still be returning through one when shutdown restores the entry.
 }
 uint64_t createHook(){return hooked.load()?reinterpret_cast<uint64_t>(&create):0;}

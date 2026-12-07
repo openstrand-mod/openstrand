@@ -46,6 +46,11 @@ bool PatchTable::remove(Memory& memory,uint32_t id,std::string& why) {
     patches_.erase(it);
     return true;
 }
+bool PatchTable::forget(uint32_t id) {
+    auto it=std::find_if(patches_.begin(),patches_.end(),[&](const Patch& p){return p.id==id;});
+    if(it==patches_.end())return false;
+    patches_.erase(it);return true;
+}
 PatchTable::Restore PatchTable::restoreOwner(Memory& memory,Owner owner) {
     Restore r;
 #ifdef MUTANT_HOTLOAD_NO_RESTORE

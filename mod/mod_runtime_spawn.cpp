@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "codepatch.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -479,11 +480,7 @@ namespace mod_runtime {
         if(arenaKey[i]){auto it=spawnMade.fights.find(*arenaKey[i]);return it==spawnMade.fights.end()?mod::spawners::NoActor:it->second.fight.id&mod::spawners::NoActor;}
         return spawnMade.fight?spawnMade.fight->id&mod::spawners::NoActor:mod::spawners::NoActor;}
     uint8_t* Runtime::newParamPool(size_t n){   // committed read-write mod memory (the game reads it through the component)
-#ifdef _WIN32
-        return static_cast<uint8_t*>(VirtualAlloc(nullptr,n,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE));
-#else
-        return static_cast<uint8_t*>(std::calloc(1,n));
-#endif
+        return mod::codepatch::dataPages(n);
     }
     void Runtime::keepTerritory(uint64_t T,mod::bossapi::Kind k){
 #ifndef MOD_FAKE_NETWORK

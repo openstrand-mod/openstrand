@@ -1,4 +1,5 @@
 #include "godmode.h"
+#include "codepatch.h"
 #include "codepins.h"
 #include "rescue.h"
 #include <array>
@@ -298,14 +299,16 @@ Api nativeApi(discovery::Sampler& s){
         set(life,value,0,0);return true;};
     a.release=[sp](uint64_t entity){return release(*sp,entity,[](uint64_t at,float v){return poke(at,v);});};
     a.letGo=[sp](uint64_t entity){return letGo(*sp,entity,[](uint64_t at,uint8_t v){return poke(at,v);});};
-    // The six branch bytes in one aligned 8-byte exchange (EatBranch is 8-aligned), so no thread can see half of them.
-    a.eat=[sp](uint64_t at,const unsigned char* bytes){
-        if(at&7)return false;
-        DWORD old=0;if(!VirtualProtect(reinterpret_cast<void*>(at),8,PAGE_EXECUTE_READWRITE,&old))return false;
-        auto* word=reinterpret_cast<volatile LONG64*>(at);LONG64 was=*word,now=was;std::memcpy(&now,bytes,6);
-        InterlockedExchange64(word,now);
-        DWORD back=0;VirtualProtect(reinterpret_cast<void*>(at),8,old,&back);
-        FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(at),8);(void)sp;return true;};
+    // The six branch bytes in one aligned 8-byte exchange (EatBranch is 8-aligned; codepatch refuses any other), so no
+    // thread can see half of them. Ours is put back first (forgotten when the game's bytes are there already); bytes that
+    // differ from what is there then go in as the group's one patch.
+    a.eat=[](uint64_t at,const unsigned char* bytes){
+        static codepatch::Group group("godmode eat branch");
+        std::string why;if(!group.restore(why))return false;
+        unsigned char now[6]{};if(!codepatch::process().read(at,now,6))return false;
+        if(!std::memcmp(now,bytes,6))return true;
+        codepatch::Item item=codepatch::code("branch",at,std::vector<uint8_t>(bytes,bytes+6));item.atomic=true;
+        return group.apply({item},why);};
     return a;
 }
 #endif

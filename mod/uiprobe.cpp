@@ -1,4 +1,5 @@
 #include "uiprobe.h"
+#include "codepatch.h"
 #include "localplayer.h"
 #include <algorithm>
 #include <atomic>
@@ -1151,9 +1152,10 @@ std::atomic<Hud*> hud{nullptr};bool hudIn=false;
 std::atomic<HudTap> tap{nullptr};std::atomic<void*> tapCtx{nullptr};
 std::atomic<Dialog*> dialog{nullptr};bool decideIn=false,fillIn=false;
 }
-void writeCode(uint64_t at,const void* p,size_t n){
-    DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(at),n,PAGE_READWRITE,&old))throw std::runtime_error("the slot cannot be written");
-    std::memcpy(reinterpret_cast<void*>(at),p,n);VirtualProtect(reinterpret_cast<void*>(at),n,old,&ignored);}
+// The dialogue slots (OnDecide, the DataSource's fill) and the info log's pre-update slot (codepatch.h): each put back
+// when its hook goes, unless someone else wrote the slot since.
+codepatch::Group& dialogSlots(){static codepatch::Group g("uiprobe dialog");return g;}
+codepatch::Group& hudSlot(){static codepatch::Group g("uiprobe hud");return g;}
 uint64_t slotValue(uint64_t at){uint64_t v=0;std::memcpy(&v,reinterpret_cast<const void*>(at),8);return v;}
 void tapUpdate(uint64_t logic);
 void preUpdate(uint64_t logic,uint64_t){
@@ -1206,9 +1208,7 @@ void answeredFn(Answered*,uint8_t type){if(Dialog* d=hk::dialog.load())d->note("
 const AnswerFn answerTable[1]={answeredFn};Answered answered{answerTable};
 bool restoreDialogSlots(){
     bool any=false;const uint64_t b=hk::base;if(!b)return false;
-    const uint64_t decide=b+DecideSlot,fill=b+DialogDsVtable+DsFillSlot;
-    if(hk::decideIn){if(slotValue(decide)==reinterpret_cast<uint64_t>(&onDecide)){const uint64_t v=b+DecideThunk;writeCode(decide,&v,8);}hk::decideIn=false;any=true;}
-    if(hk::fillIn){if(slotValue(fill)==reinterpret_cast<uint64_t>(&dsFill)){const uint64_t v=b+DsFillRva;writeCode(fill,&v,8);}hk::fillIn=false;any=true;}
+    any=hk::decideIn||hk::fillIn;dialogSlots().restore();hk::decideIn=false;hk::fillIn=false;
     hk::dialog.store(nullptr);return any;}
 }
 #endif
@@ -1218,9 +1218,7 @@ bool shutdown(){
 #else
     std::lock_guard<std::mutex> g(hk::code);bool any=false;
     try{
-        if(hk::hudIn&&hk::base){const uint64_t slot=hk::base+InfoLogVtable+PreUpdateSlot;
-            if(slotValue(slot)==reinterpret_cast<uint64_t>(&preUpdate)){const uint64_t v=hk::base+PreUpdateOriginal;writeCode(slot,&v,8);}
-            hk::hudIn=false;any=true;}
+        if(hk::hudIn&&hk::base){hudSlot().restore();hk::hudIn=false;any=true;}
         hk::tap.store(nullptr);hk::hud.store(nullptr);
         any=restoreDialogSlots()||any;
     }catch(...){}
@@ -1239,7 +1237,7 @@ std::string hudTapOn(const discovery::Sampler& s,HudTap fn,void* ctx){
     hk::s=&s;hk::base=b;
     if(cur!=mine){
         if(cur!=b+PreUpdateOriginal)return "the pre-update slot holds "+hex(cur)+", not the game's";
-        try{writeCode(slot,&mine,8);}catch(const std::exception& e){return e.what();}}
+        if(std::string why;!hudSlot().apply({codepatch::slot("pre-update slot",slot,mine)},why))return why;}
     hk::hudIn=true;hk::tapCtx.store(ctx,std::memory_order_release);hk::tap.store(fn,std::memory_order_release);return "";
 #endif
 }
@@ -1284,7 +1282,7 @@ Native native(const discovery::Sampler& s){
         MEMORY_BASIC_INFORMATION m{};
         if(!at||(at&3)||!VirtualQuery(reinterpret_cast<void*>(at),&m,sizeof m)||m.State!=MEM_COMMIT||!(m.Protect&(PAGE_READWRITE|PAGE_EXECUTE_READWRITE)))return false;
         std::memcpy(reinterpret_cast<void*>(at),&v,4);return true;};
-    n.allocate=[](size_t bytes)->uint64_t{void* p=VirtualAlloc(nullptr,bytes,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);return reinterpret_cast<uint64_t>(p);};
+    n.allocate=[](size_t bytes)->uint64_t{void* p=codepatch::dataPages(bytes);return reinterpret_cast<uint64_t>(p);};
     n.writeBytes=[](uint64_t at,const std::vector<uint8_t>& v){std::memcpy(reinterpret_cast<void*>(at),v.data(),v.size());return true;};
     n.guideShow=[b](uint64_t g){reinterpret_cast<GuideShowFn>(b+GuideShowRva)(g);};
     n.guideHide=[b](uint64_t g){reinterpret_cast<GuideHideFn>(b+GuideHideRva)(g,0);};
@@ -1307,11 +1305,11 @@ Native native(const discovery::Sampler& s){
         hk::s=sp;hk::base=b;hk::hud.store(h,std::memory_order_release);
         if(cur==mine){hk::hudIn=true;return "";}
         if(cur!=b+PreUpdateOriginal){hk::hud.store(nullptr);return "the pre-update slot holds "+hex(cur)+", not the game's";}
-        try{writeCode(slot,&mine,8);}catch(const std::exception& e){hk::hud.store(nullptr);return e.what();}
+        if(std::string why;!hudSlot().apply({codepatch::slot("pre-update slot",slot,mine)},why)){hk::hud.store(nullptr);return why;}
         hk::hudIn=true;return "";};
     n.makeText=[b](uint64_t H,uint64_t stock,const std::vector<Write>& ws)->uint64_t{
         auto build=[&](uint64_t from)->uint64_t{
-            void* p=VirtualAlloc(nullptr,TextResSize,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);if(!p)return 0;const uint64_t r=reinterpret_cast<uint64_t>(p);
+            void* p=codepatch::dataPages(TextResSize);if(!p)return 0;const uint64_t r=reinterpret_cast<uint64_t>(p);
             reinterpret_cast<void(*)(uint64_t)>(b+TextResCtorRva)(r);
             for(const auto& w:ws)std::memcpy(reinterpret_cast<void*>(r+w.offset),w.bytes.data(),w.bytes.size());
             uint64_t tf=0;std::memcpy(&tf,reinterpret_cast<const void*>(from+TrTypeface),8);
@@ -1322,7 +1320,7 @@ Native native(const discovery::Sampler& s){
         const auto factory=reinterpret_cast<uint64_t(*)(uint64_t,uint64_t,uint64_t)>(b+FactoryRva);
         if(!boxedText.load())return factory(r,H,0);
         // Our own layer holding the text: its children array is {count,capacity,data} at +0x68 (the factory reads it that way).
-        void* lp=VirtualAlloc(nullptr,LayerResSize,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);void* ap=VirtualAlloc(nullptr,16,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
+        void* lp=codepatch::dataPages(LayerResSize);void* ap=codepatch::dataPages(16);
         if(!lp||!ap)return 0;
         const uint64_t lr=reinterpret_cast<uint64_t>(lp);
         reinterpret_cast<void(*)(uint64_t,uint64_t)>(b+LayerResCtorRva)(0,lr);
@@ -1355,8 +1353,11 @@ Native native(const discovery::Sampler& s){
             if(cd!=b+DecideThunk&&cd!=myDecide)return "OnDecide's method slot holds "+hex(cd);
             if(cf!=b+DsFillRva&&cf!=myFill)return "the dialogue DataSource's fill slot holds "+hex(cf);
             hk::s=sp;hk::base=b;d->want(rows);hk::dialog.store(d,std::memory_order_release);
-            try{if(cd!=myDecide)writeCode(decide,&myDecide,8);hk::decideIn=true;if(cf!=myFill)writeCode(fill,&myFill,8);hk::fillIn=true;}
-            catch(const std::exception& e){restoreDialogSlots();return e.what();}}
+            std::vector<codepatch::Item> items;
+            if(cd!=myDecide)items.push_back(codepatch::slot("OnDecide slot",decide,myDecide));
+            if(cf!=myFill)items.push_back(codepatch::slot("fill slot",fill,myFill));
+            if(std::string why;!dialogSlots().apply(items,why)){restoreDialogSlots();return why;}
+            hk::decideIn=true;hk::fillIn=true;}
         using Text=uint64_t;
         const auto fillRec=reinterpret_cast<void(*)(uint64_t,void*,uint8_t)>(b+FillRecordRva);
         const auto make=reinterpret_cast<void(*)(Text*,const char16_t*)>(b+MakeStringRva);const auto drop=reinterpret_cast<void(*)(Text*)>(b+ReleaseRva);

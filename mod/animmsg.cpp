@@ -1,4 +1,5 @@
 #include "animmsg.h"
+#include "codepatch.h"
 #include "wrapguard.h"
 #include <atomic>
 #include <cstring>
@@ -27,6 +28,8 @@ namespace {
 std::mutex lock_;std::set<uint64_t> watched_;std::map<uint64_t,std::vector<Event>> events_;std::atomic<uint64_t> recorded_{0};
 using StateFn=void(*)(uint64_t,int32_t);using MsgFn=uint64_t(*)(uint64_t,uint32_t,uint8_t);using NodeFn=uint64_t(*)(uint64_t,uint32_t,uint32_t,uint8_t);
 StateFn origState=nullptr;MsgFn origMsg=nullptr;NodeFn origNode=nullptr;bool installed_=false;
+// The three slots of the animation manager's vtable, one group (codepatch.h).
+codepatch::Group& group(){static codepatch::Group g("animmsg");return g;}
 void record(uint64_t m,const Event& e){
     std::lock_guard<std::mutex> g(lock_);if(!watched_.count(m))return;
     auto& v=events_[m];if(v.size()>=EventsMax)v.erase(v.begin());v.push_back(e);++recorded_;}
@@ -46,10 +49,7 @@ bool uninstall(uint64_t base,std::string& why){
     auto* slots=reinterpret_cast<uint64_t*>(base+0x3d09910);
     const struct {size_t at;uint64_t wrap,fn;} puts[]={{15,reinterpret_cast<uint64_t>(&wrapState),base+0x23999c0},{26,reinterpret_cast<uint64_t>(&wrapMsg),base+0x2399cb0},{27,reinterpret_cast<uint64_t>(&wrapNode),base+0x2399cf0}};
     for(const auto& p:puts)if(slots[p.at]!=p.wrap&&slots[p.at]!=p.fn){why="a slot of the animation manager's vtable holds another function than this module's wrap";return false;}
-    DWORD old=0;void* page=&slots[15];const size_t span=sizeof(uint64_t)*13;
-    if(!VirtualProtect(page,span,PAGE_READWRITE,&old)){why="VirtualProtect refused";return false;}
-    for(const auto& p:puts)slots[p.at]=p.fn;
-    DWORD back=0;VirtualProtect(page,span,old,&back);
+    if(!group().restore(why))return false;
     installed_=false;{std::lock_guard<std::mutex> g(lock_);watched_.clear();events_.clear();}
     return true;
 #endif
@@ -62,10 +62,11 @@ bool install(uint64_t base,std::string& why){
     const uint64_t vt=base+0x3d09910;auto* slots=reinterpret_cast<uint64_t*>(vt);
     if(slots[15]!=base+0x23999c0||slots[26]!=base+0x2399cb0||slots[27]!=base+0x2399cf0){why="the animation manager's vtable is not the pinned build's";return false;}
     origState=reinterpret_cast<StateFn>(slots[15]);origMsg=reinterpret_cast<MsgFn>(slots[26]);origNode=reinterpret_cast<NodeFn>(slots[27]);
-    DWORD old=0;void* page=&slots[15];const size_t span=sizeof(uint64_t)*13;
-    if(!VirtualProtect(page,span,PAGE_READWRITE,&old)){why="VirtualProtect refused";return false;}
-    slots[15]=reinterpret_cast<uint64_t>(&wrapState);slots[26]=reinterpret_cast<uint64_t>(&wrapMsg);slots[27]=reinterpret_cast<uint64_t>(&wrapNode);
-    DWORD back=0;VirtualProtect(page,span,old,&back);
+    const std::vector<codepatch::Item> items={
+        codepatch::slot("state",vt+8*15,reinterpret_cast<uint64_t>(&wrapState)),
+        codepatch::slot("message",vt+8*26,reinterpret_cast<uint64_t>(&wrapMsg)),
+        codepatch::slot("node message",vt+8*27,reinterpret_cast<uint64_t>(&wrapNode))};
+    if(!group().apply(items,why))return false;
     installed_=true;return true;
 #endif
 }

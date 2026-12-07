@@ -18,6 +18,10 @@ HEADERS = wrapguard.h bodypool.h hotload.h hotload_host.h hotload_name.h modfeat
 SRC += cargo_snapshot.cpp
 HEADERS += cargo_snapshot.h
 HEADERS += modlog.h safecopy.h safecopy.inc codepins.h gamelayout.h bt_layout.h localplayer.h
+SRC += codepatch.cpp
+HEADERS += codepatch.h enemy_key.h
+# What a test or module that patches code links (codepatch.h on the hot-reload patch table).
+CODEPATCH_LIB = codepatch.cpp hotload.cpp
 HEADERS += caseledger.h casecourier.h
 SRC += bt_identity.cpp bt_authority.cpp bt_snapshot.cpp btworld.cpp mod_runtime_bts.cpp
 HEADERS += bt_identity.h bt_authority.h bt_snapshot.h btworld.h
@@ -161,15 +165,15 @@ MODFEAT_FLAGS = -std=c++17 -O2 -Wall -Wextra -Wpedantic -fvisibility=hidden
 MODFEAT_WINFLAGS = $(MODFEAT_FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
 # The module holds the spawn registry while it is loaded (spawnfront.h) and runs the read-only unitcensus on its own reader.
 # It also answers the perception lab's reads (perception.h: `perc mgr|ais|ai|stims`) on its own reader.
-MODFEAT_SRC = modfeat.cpp bodypool.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp bossfront.cpp bossplace.cpp bossapi.cpp spawners.cpp multiboss.cpp enemy_poses.cpp enemies.cpp unitcensus.cpp perception.cpp discovery.cpp ../core/core.cpp
-MODFEAT_HEADERS = modfeat_abi.h bodypool.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h bossapi.h spawners.h multiboss.h spawnreg.h spawnkinds.h trapopts.h assets.h unitcensus.h perception.h discovery.h enemy_poses.h enemies.h gamelayout.h bt_layout.h
+MODFEAT_SRC = modfeat.cpp bodypool.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp bossfront.cpp bossplace.cpp bossapi.cpp spawners.cpp multiboss.cpp enemy_poses.cpp enemies.cpp unitcensus.cpp perception.cpp discovery.cpp ../core/core.cpp $(CODEPATCH_LIB)
+MODFEAT_HEADERS = codepatch.h modfeat_abi.h bodypool.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h bossapi.h spawners.h multiboss.h spawnreg.h spawnkinds.h trapopts.h assets.h unitcensus.h perception.h discovery.h enemy_poses.h enemies.h gamelayout.h bt_layout.h
 build/modfeat.dll: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
 	$(MINGW) $(MODFEAT_WINFLAGS) $(if $(MODFEAT_BUILD),'-DMODFEAT_BUILD="$(MODFEAT_BUILD)"') -shared $(MODFEAT_SRC) -o $@ -lbcrypt
 # Game-free tests: the resident core (hotload_test.cpp, its mutants), then the host loading, reloading and unloading
 # test builds of the module for real (hotload_host_test.cpp): with dlopen here, and as Windows DLLs through
 # LoadLibrary/FreeLibrary when this runs in WSL with Windows interop (skipped elsewhere).
 HOTLOAD_SRC = hotload_test.cpp hotload.cpp
-HOTLOAD_HOST_SRC = hotload_host_test.cpp hotload_host.cpp hotload.cpp
+HOTLOAD_HOST_SRC = hotload_host_test.cpp hotload_host.cpp hotload.cpp codepatch.cpp
 HOTLOAD_MUTANTS = HOTLOAD_NAME_ANY HOTLOAD_OVERLAP HOTLOAD_EXPECT_IGNORED HOTLOAD_RESTORE_BLIND HOTLOAD_NO_RESTORE HOTLOAD_NO_REFSCAN HOTLOAD_SCHEMA_ANY HOTLOAD_DETACH_SKIPPED HOTLOAD_UNLOAD_UNVERIFIED HOTLOAD_REENTRANT HOTLOAD_STAGE_AFTER_DETACH HOTLOAD_DATA_UNBOUNDED
 MODFEAT_SO = $(CXX) $(MODFEAT_FLAGS) -fPIC -fno-gnu-unique -shared -DMODFEAT_TEST
 MODFEAT_TEST_DLL = $(MINGW) $(MODFEAT_WINFLAGS) -shared -DMODFEAT_TEST
@@ -200,7 +204,7 @@ HOTLOAD_DLL = build/modfeat-test-a.dll build/modfeat-test-b.dll build/modfeat-te
 .PHONY: hotload-test hotload-windows-test
 # The spawn registry held by the module across real reloads (hotload_spawn_test.cpp), and a module build that does not
 # park the registry when it goes (MUTANT_MODFEAT_REGISTRY_NOT_PARKED: the test must fail on it).
-HOTLOAD_SPAWN_SRC = hotload_spawn_test.cpp hotload_host.cpp hotload.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp bossfront.cpp bossplace.cpp bossapi.cpp spawners.cpp multiboss.cpp enemy_poses.cpp enemies.cpp discovery.cpp ../core/core.cpp bodypool.cpp
+HOTLOAD_SPAWN_SRC = hotload_spawn_test.cpp hotload_host.cpp hotload.cpp codepatch.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp bossfront.cpp bossplace.cpp bossapi.cpp spawners.cpp multiboss.cpp enemy_poses.cpp enemies.cpp discovery.cpp ../core/core.cpp bodypool.cpp
 HOTLOAD_SPAWN_HEADERS = hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h spawnreg.h spawnkinds.h trapopts.h assets.h bossfront.h bossplace.h bossapi.h
 HOTLOAD_SPAWN_MUTANTS = HOTLOAD_NO_TAKEBACK SPAWNFRONT_STALE SPAWNFRONT_LEND_NOTHING BOSSFRONT_STALE BOSSFRONT_LEND_NOTHING
 build/hotload-spawn-test: $(HOTLOAD_SPAWN_SRC) $(HOTLOAD_SPAWN_HEADERS) | build
@@ -230,6 +234,22 @@ hotload-windows-test: build/hotload-host-test.exe build/hotload-spawn-test.exe $
 	  echo "windows: $$(tail -1 build/hotload-spawn-win.log)"; \
 	else echo "SKIP hotload windows host test: no Windows interop"; fi
 test: hotload-test
+# Code and slot patches (codepatch.h): store forms, jump encoder, groups all or none, restore, the arena; the Windows
+# backend on this process's own pages through interop; the audit that keeps page protection in codepatch.cpp.
+CODEPATCH_SRC = codepatch_test.cpp $(CODEPATCH_LIB)
+CODEPATCH_MUTANTS = CODEPATCH_NEVER_ATOMIC CODEPATCH_REACH_UNCHECKED CODEPATCH_NO_ROLLBACK CODEPATCH_ALIGN_UNCHECKED CODEPATCH_ARENA_UNALIGNED CODEPATCH_RESTORE_ANY
+build/codepatch-test: $(CODEPATCH_SRC) codepatch.h hotload.h | build
+	$(CXX) $(FLAGS) $(CODEPATCH_SRC) -o $@
+build/codepatch-win-test.exe: codepatch_win_test.cpp codepatch.cpp hotload.cpp codepatch.h hotload.h | build
+	$(MINGW) $(WINFLAGS) codepatch_win_test.cpp codepatch.cpp hotload.cpp -o $@
+.PHONY: codepatch-test
+codepatch-test: build/codepatch-test build/codepatch-win-test.exe
+	./build/codepatch-test
+	python3 -B mutants.py --sources "$(CODEPATCH_SRC)" --prefix build/mutant-codepatch- $(CODEPATCH_MUTANTS) && echo KILLED $(words $(CODEPATCH_MUTANTS)) code patch mutants
+	@if [ -x /mnt/c/Windows/System32/cmd.exe ]; then ./build/codepatch-win-test.exe; else echo "SKIP codepatch windows test: no Windows interop"; fi
+	python3 -B codepatch_audit.py
+	python3 -B -m unittest -q test_codepatch_audit
+test: codepatch-test
 # The spawn registry across a reload, in one process (spawnfront_test.cpp): its wire form, and a registry lent to a module
 # and reloaded every few steps behaving step for step like the resident's own.
 SPAWNFRONT_SRC = spawnfront_test.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp
@@ -781,8 +801,8 @@ build/zipline-levels-test: zipline_levels_test.cpp zipline_levels.cpp zipline_le
 	$(CXX) $(FLAGS) zipline_levels_test.cpp zipline_levels.cpp ziplines.cpp groupevents.cpp own_strand.cpp structures.cpp discovery.cpp -o $@
 build/ziplines-test: ziplines_test.cpp ziplines.cpp ziplines.h own_strand.cpp own_strand.h structures.cpp structures.h discovery.cpp | build
 	$(CXX) $(FLAGS) ziplines_test.cpp ziplines.cpp own_strand.cpp structures.cpp discovery.cpp -o $@
-build/serverworld-test: serverworld_test.cpp serverworld.cpp serverworld.h ../world/idtag.h ../world/json.h discovery.cpp | build
-	$(CXX) $(FLAGS) -pthread serverworld_test.cpp serverworld.cpp discovery.cpp -o $@
+build/serverworld-test: serverworld_test.cpp serverworld.cpp serverworld.h ../world/idtag.h ../world/json.h discovery.cpp codepatch.h codepatch_fake.h $(CODEPATCH_LIB) | build
+	$(CXX) $(FLAGS) -pthread serverworld_test.cpp serverworld.cpp discovery.cpp $(CODEPATCH_LIB) -o $@
 build/freebuild-test: freebuild_test.cpp freebuild.cpp freebuild.h | build
 	$(CXX) $(FLAGS) freebuild_test.cpp freebuild.cpp -o $@
 build/groupreplay-test: groupreplay_test.cpp groupreplay.cpp groupreplay.h | build
@@ -1382,7 +1402,7 @@ test: photo-mode-test
 
 # TEST-ONLY fast-timers mode (../docs/reference/fast-timers.md): default off, shrinks mod timers when enabled, refused
 # in COOP_RELEASE.
-FAST_TIMERS_SRC = fast_timers_test.cpp config.cpp strand_notices.cpp lostcargo.cpp serverworld.cpp chat.cpp serverinfo.cpp playerstats.cpp dialog.cpp mapicons.cpp colours.cpp board.cpp groupmarkers.cpp marker.cpp groupfootpaths.cpp groupevents.cpp groupsigns.cpp livebuild.cpp parked.cpp handover.cpp vehicleload.cpp together.cpp online.cpp offer_strand.cpp own_strand.cpp received.cpp structures.cpp groupwear.cpp groupsupply.cpp groupweather.cpp weather.cpp environment.cpp groupmules.cpp enemy_poses.cpp enemies.cpp fights.cpp bts.cpp storyboss.cpp ui.cpp groupreplay.cpp grouporders.cpp orders.cpp groupscan.cpp groupsignals.cpp signals.cpp rescue.cpp carryplayer.cpp testmode.cpp roster.cpp notice.cpp nametag.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp
+FAST_TIMERS_SRC = fast_timers_test.cpp config.cpp strand_notices.cpp lostcargo.cpp serverworld.cpp chat.cpp serverinfo.cpp playerstats.cpp dialog.cpp mapicons.cpp colours.cpp board.cpp groupmarkers.cpp marker.cpp groupfootpaths.cpp groupevents.cpp groupsigns.cpp livebuild.cpp parked.cpp handover.cpp vehicleload.cpp together.cpp online.cpp offer_strand.cpp own_strand.cpp received.cpp structures.cpp groupwear.cpp groupsupply.cpp groupweather.cpp weather.cpp environment.cpp groupmules.cpp enemy_poses.cpp enemies.cpp fights.cpp bts.cpp storyboss.cpp ui.cpp groupreplay.cpp grouporders.cpp orders.cpp groupscan.cpp groupsignals.cpp signals.cpp rescue.cpp carryplayer.cpp testmode.cpp roster.cpp notice.cpp nametag.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp $(CODEPATCH_LIB)
 build/fast-timers-test: $(FAST_TIMERS_SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) $(FAST_TIMERS_SRC) -o $@
 fast-timers-test: build/fast-timers-test
@@ -1661,7 +1681,7 @@ test: enemyhit-test
 # The game's own damage record on a MULE, captured on puppets and replayed on the authority (mulehit.h): record, validation,
 # attack classes, wire form, attribution, watch set, ring, gate and pins (the vtable wraps and the replay are Windows-only and
 # live-checked); also built for Windows and run through WSL interop when there is one.
-MULEHIT_SRC = mulehit_test.cpp mulehit.cpp enemyhit.cpp enemyanim.cpp discovery.cpp
+MULEHIT_SRC = mulehit_test.cpp mulehit.cpp enemyhit.cpp enemyanim.cpp discovery.cpp $(CODEPATCH_LIB)
 MULEHIT_MUTANTS = MULEHIT_PIN_BYTES MULEHIT_PIN_SLOTS MULEHIT_CLASS_ALL MULEHIT_VALID_AMOUNT MULEHIT_VALID_JOINT MULEHIT_VALID_ID MULEHIT_ATTRIBUTE_RAW MULEHIT_TAKES_UNKNOWN MULEHIT_NO_ALLOW MULEHIT_CAPTURE_REJECTED MULEHIT_NO_REPEAT MULEHIT_ACCEPT MULEHIT_SILENCE_ALL MULEHIT_WATCH_SPLIT MULEHIT_ALLOW_SPLIT MULEHIT_RING_OVERWRITE MULEHIT_FROMHIT_NO_LIFE
 build/mulehit-test: $(MULEHIT_SRC) mulehit.h enemyhit.h enemyanim.h enemies.h discovery.h | build
 	$(CXX) $(FLAGS) $(MULEHIT_SRC) -o $@
@@ -1720,6 +1740,16 @@ else
 	$(MAKE) build/bt-identity-test.exe
 	@./build/bt-identity-test.exe >/dev/null 2>&1; code=$$?; if test $$code -eq 126 -o $$code -eq 127; then echo "bt-identity-test (Windows): no Windows interop, built only"; exit 0; fi; ./build/bt-identity-test.exe
 endif
+# The enemy keys (enemy_key.h) and the five names that use them: the keys they gave before (the wire format).
+ENEMYKEY_SRC = enemy_key_test.cpp enemies.cpp bts.cpp groupscan.cpp signals.cpp nametag.cpp hudmarkers.cpp worldmules.cpp authority.cpp trapsteer.cpp enemyanim.cpp bt_identity.cpp discovery.cpp ../core/core.cpp
+ENEMYKEY_MUTANTS = ENEMYKEY_PREFIX_SHORT ENEMYKEY_NO_FOLD
+build/enemy-key-test: $(ENEMYKEY_SRC) enemy_key.h enemies.h bts.h groupscan.h worldmules.h bt_identity.h trapsteer.h | build
+	$(CXX) $(FLAGS) $(ENEMYKEY_SRC) -o $@
+.PHONY: enemy-key-test
+enemy-key-test: build/enemy-key-test
+	./build/enemy-key-test
+	python3 -B mutants.py --sources "$(ENEMYKEY_SRC)" --prefix build/mutant-enemy-key- $(ENEMYKEY_MUTANTS) && echo KILLED $(words $(ENEMYKEY_MUTANTS)) enemy key mutants
+test: enemy-key-test
 BT_AUTHORITY_SRC = bt_authority_test.cpp bt_authority.cpp bt_identity.cpp authority.cpp
 BT_AUTHORITY_MUTANTS = BT_AUTH_UNHELD BT_AUTH_SIGHT BT_AUTH_IDLE BT_AUTH_GRAB BT_AUTH_GRAB_HEARD BT_AUTH_UNABLE BT_AUTH_VOLUME AUTHORITY_EPOCH_IGNORED AUTHORITY_TIE_HIGHEST AUTHORITY_NEVER_STALE AUTHORITY_NO_HYSTERESIS AUTHORITY_NO_HOLD AUTHORITY_NO_MINKEEP AUTHORITY_THREAT_NONE AUTHORITY_THREAT_SLOW_HOLD
 build/bt-authority-test: $(BT_AUTHORITY_SRC) bt_authority.h bt_identity.h authority.h | build
@@ -1754,9 +1784,9 @@ endif
 test: bt-identity-test bt-authority-test bt-snapshot-test
 # Per-AI local-player redirect (lpredirect.h): the table, frames, selector, stand-in fill and parser here; the real
 # stubs and thunks on fake game functions on Windows (WSL interop; skipped without it), one mutant per protection.
-LPREDIRECT_SRC = lpredirect_test.cpp lpredirect.cpp
+LPREDIRECT_SRC = lpredirect_test.cpp lpredirect.cpp $(CODEPATCH_LIB)
 LPREDIRECT_MUTANTS = LPREDIRECT_ANY_INDEX LPREDIRECT_NO_RESTORE LPREDIRECT_ANY_SELECTOR LPREDIRECT_ACTOR_ALWAYS LPREDIRECT_ID_ALWAYS
-build/lpredirect-test: $(LPREDIRECT_SRC) lpredirect.h localplayer.h gamelayout.h | build
+build/lpredirect-test: $(LPREDIRECT_SRC) lpredirect.h localplayer.h gamelayout.h codepatch.h | build
 	$(CXX) $(FLAGS) $(LPREDIRECT_SRC) -o $@
 lpredirect-test: build/lpredirect-test
 	./build/lpredirect-test
@@ -1775,9 +1805,9 @@ endif
 test: lpredirect-test
 # Enemy perception lab (perception.h): lines, gate, reads on a fake AI manager, the filter's decision and put-back, the
 # mute's thunks and vtable copy, the body's stimulus; on Windows (WSL interop) the real filter and both thunks executed.
-PERCEPTION_SRC = perception_test.cpp perception.cpp perception_hooks.cpp
+PERCEPTION_SRC = perception_test.cpp perception.cpp perception_hooks.cpp $(CODEPATCH_LIB)
 PERCEPTION_MUTANTS = PERCEPTION_RELEASE PERCEPTION_PICK_ANY PERCEPTION_FOLLOW_ANY PERCEPTION_SWAP_NONE PERCEPTION_BLOCK_NONE PERCEPTION_RESTORE_ANY PERCEPTION_THUNK_TARGET PERCEPTION_NODE_ANY
-build/perception-test: $(PERCEPTION_SRC) perception.h perception_hooks.h localplayer.h gamelayout.h | build
+build/perception-test: $(PERCEPTION_SRC) perception.h perception_hooks.h localplayer.h gamelayout.h codepatch.h | build
 	$(CXX) $(FLAGS) $(PERCEPTION_SRC) -o $@
 perception-test: build/perception-test
 	./build/perception-test
@@ -1938,9 +1968,9 @@ mulepool-test: build/mulepool-test
 test: mulepool-test
 
 # The held whale's mover clamp (whaleclamp.h): the clamp, the table, the site checks, the thunk.
-WHALECLAMP_SRC = whaleclamp_test.cpp whaleclamp.cpp discovery.cpp
-WHALECLAMP_MUTANTS = WHALECLAMP_LOOKUP WHALECLAMP_MATH WHALECLAMP_BYTES WHALECLAMP_PARTIAL
-build/whaleclamp-test: $(WHALECLAMP_SRC) whaleclamp.h discovery.h | build
+WHALECLAMP_SRC = whaleclamp_test.cpp whaleclamp.cpp discovery.cpp $(CODEPATCH_LIB)
+WHALECLAMP_MUTANTS = WHALECLAMP_LOOKUP WHALECLAMP_MATH WHALECLAMP_BYTES CODEPATCH_NO_ROLLBACK
+build/whaleclamp-test: $(WHALECLAMP_SRC) whaleclamp.h discovery.h codepatch.h codepatch_fake.h | build
 	$(CXX) $(FLAGS) $(WHALECLAMP_SRC) -o $@
 whaleclamp-test: build/whaleclamp-test
 	./build/whaleclamp-test
@@ -1949,9 +1979,9 @@ whaleclamp-test: build/whaleclamp-test
 test: whaleclamp-test
 
 # The held catchers' mover clamp (moverclamp.h): the clamp, the table, the mover check, the site checks, the thunk.
-MOVERCLAMP_SRC = moverclamp_test.cpp moverclamp.cpp discovery.cpp
-MOVERCLAMP_MUTANTS = MOVERCLAMP_LOOKUP MOVERCLAMP_MATH MOVERCLAMP_BYTES MOVERCLAMP_MOVER MOVERCLAMP_ACTOR MOVERCLAMP_SLOT MOVERCLAMP_CLASS MOVERCLAMP_PARTIAL
-build/moverclamp-test: $(MOVERCLAMP_SRC) moverclamp.h discovery.h | build
+MOVERCLAMP_SRC = moverclamp_test.cpp moverclamp.cpp discovery.cpp $(CODEPATCH_LIB)
+MOVERCLAMP_MUTANTS = MOVERCLAMP_LOOKUP MOVERCLAMP_MATH MOVERCLAMP_BYTES MOVERCLAMP_MOVER MOVERCLAMP_ACTOR MOVERCLAMP_SLOT MOVERCLAMP_CLASS CODEPATCH_NO_ROLLBACK
+build/moverclamp-test: $(MOVERCLAMP_SRC) moverclamp.h discovery.h codepatch.h codepatch_fake.h | build
 	$(CXX) $(FLAGS) $(MOVERCLAMP_SRC) -o $@
 moverclamp-test: build/moverclamp-test
 	./build/moverclamp-test
@@ -2032,7 +2062,7 @@ storysave-test:
 
 # The interaction-prompt lab verb (promptlab.h; lab only): the parser, the 0x40-byte input block, the pins, register/move/clear/
 # dump/follow against a fake player system, the refusals and the world change; one mutant per protection.
-PROMPTLAB_SRC = promptlab_test.cpp promptlab.cpp hudrow.cpp discovery.cpp ../core/core.cpp
+PROMPTLAB_SRC = promptlab_test.cpp promptlab.cpp hudrow.cpp discovery.cpp ../core/core.cpp $(CODEPATCH_LIB)
 PROMPTLAB_MUTANTS = PROMPTLAB_GATE PROMPTLAB_PINS PROMPTLAB_BLOCK_ANGLE PROMPTLAB_ANGLE PROMPTLAB_RANGE PROMPTLAB_MAX PROMPTLAB_FOREIGN PROMPTLAB_WORLD PROMPTLAB_GAME PROMPTLAB_SPECIAL PROMPTLAB_SLOT PROMPTLAB_LABEL PROMPTLAB_LIMIT PROMPTLAB_HEADING PROMPTLAB_WRAP PROMPTLAB_ARB PROMPTLAB_PROJECT_PIN PROMPTLAB_UNKNOWN PROMPTLAB_ROW_RANGE PROMPTLAB_ROW_LABEL PROMPTLAB_ROW_FUNCTION PROMPTLAB_ROW_OWN PROMPTLAB_ROW_FULL PROMPTLAB_ROW_PLANAR PROMPTLAB_ROW_RANGE_TEST PROMPTLAB_ROW_FACING PROMPTLAB_ROW_TOKEN PROMPTLAB_ROW_SPECIAL PROMPTLAB_ROW_DEVICE PROMPTLAB_ROW_SOURCE PROMPTLAB_ROW_SITE
 PROMPTLAB_MUTANTS += PROMPTLAB_TEXT_UTF16 PROMPTLAB_KEY_DOMAIN PROMPTLAB_RENDER_PIN PROMPTLAB_RENDER_OWN PROMPTLAB_RENDER_SOURCE PROMPTLAB_RENDER_MODE PROMPTLAB_RENDER_TYPE PROMPTLAB_RENDER_STRING PROMPTLAB_RENDER_TEXT PROMPTLAB_RENDER_RESTORE PROMPTLAB_RENDER_TABLE PROMPTLAB_RENDER_LOADED
 PROMPTLAB_MUTANTS += PROMPTLAB_KEY_TAG PROMPTLAB_KEY_REPORT_ONCE PROMPTLAB_ROWS_CAPACITY PROMPTLAB_ROWS_ORDER PROMPTLAB_ROWS_DISTINCT PROMPTLAB_ROWS_OFF PROMPTLAB_ROWS_TEXT
@@ -2105,12 +2135,12 @@ storycards-test: build/storycards-test
 	python3 -B mutants.py --sources "$(STORYCARDS_SRC)" --prefix build/mutant-storycards- $(STORYCARDS_MUTANTS) && echo KILLED $(words $(STORYCARDS_MUTANTS)) storycards mutants
 test: storycards-test
 
-HANDPROMPT_SRC = handprompt_test.cpp handprompt.cpp hudrow.cpp handover.cpp nametag.cpp carry_visual.cpp discovery.cpp ../core/core.cpp config.cpp
+HANDPROMPT_SRC = handprompt_test.cpp handprompt.cpp hudrow.cpp handover.cpp nametag.cpp carry_visual.cpp discovery.cpp ../core/core.cpp config.cpp $(CODEPATCH_LIB)
 HANDPROMPT_MUTANTS = HANDPROMPT_INPUT HANDPROMPT_OWNER HANDPROMPT_HEADING HANDPROMPT_STOP HANDPROMPT_WORLD HANDPROMPT_REMIND HANDPROMPT_SOURCE HANDPROMPT_PAIR HANDPROMPT_ATOMIC HANDPROMPT_PRIORITY HANDPROMPT_WAIT HANDPROMPT_CONFIG
 HANDPROMPT_MUTANTS += HANDPROMPT_COUNT
 HANDPROMPT_MUTANTS += HANDPROMPT_COUNT_BOUND HANDPROMPT_INPUT_TYPE
-HANDPROMPT_MUTANTS += HANDPROMPT_ROLLBACK HANDPROMPT_QWERTY
-build/handprompt-test: $(HANDPROMPT_SRC) handprompt.h hudrow.h handover.h config.h cargo.h carry_visual.h nametag.h discovery.h ../world/json.h | build
+HANDPROMPT_MUTANTS += CODEPATCH_NO_ROLLBACK HANDPROMPT_QWERTY
+build/handprompt-test: $(HANDPROMPT_SRC) handprompt.h hudrow.h codepatch.h codepatch_fake.h handover.h config.h cargo.h carry_visual.h nametag.h discovery.h ../world/json.h | build
 	$(CXX) $(FLAGS) $(HANDPROMPT_SRC) -o $@
 .PHONY: handprompt-test handover-test
 handprompt-test: build/handprompt-test

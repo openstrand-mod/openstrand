@@ -1,5 +1,6 @@
 #include "btprobe.h"
 #include "../common/hash.h"
+#include "codepatch.h"
 #include "bts.h"
 #include "enemyanim.h"
 #include "moverclamp.h"
@@ -410,6 +411,8 @@ void wrapKnowledge(uint64_t k,float dt,uint64_t p3){
     skipped_.fetch_add(1,std::memory_order_relaxed);return;   // the mutant: every gazer's knowledge frozen
 #endif
     origKnowledge(k,dt,p3);}
+// The knowledge update slot of the gazers' vtable (codepatch.h).
+codepatch::Group& pauseSlot(){static codepatch::Group g("btprobe pause");return g;}
 bool safeRead(uint64_t at,void* out,size_t n){SIZE_T got=0;return at>=0x10000&&at<0x800000000000ULL&&ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<const void*>(at),out,n,&got)&&got==n;}
 }
 std::string installPause(uint64_t base){
@@ -417,9 +420,8 @@ std::string installPause(uint64_t base){
     discovery::Sampler s([](uint64_t a,void* o,size_t n){return safeRead(a,o,n);},base);
     const std::string why=pauseCheck(s,base);if(!why.empty())return why;
     origKnowledge=reinterpret_cast<KnowledgeFn>(base+FnKnowledgeUpdate);
-    auto* slot=reinterpret_cast<std::atomic<uint64_t>*>(base+KnowledgeVtable+SlotKnowledgeUpdate);DWORD old=0,back=0;
-    if(!VirtualProtect(slot,8,PAGE_READWRITE,&old))return "VirtualProtect refused";
-    slot->store(reinterpret_cast<uint64_t>(&wrapKnowledge),std::memory_order_release);VirtualProtect(slot,8,old,&back);
+    std::string no;
+    if(!pauseSlot().apply({codepatch::slot("knowledge update",base+KnowledgeVtable+SlotKnowledgeUpdate,reinterpret_cast<uint64_t>(&wrapKnowledge))},no))return no;
     pauseInstalled=true;return {};
 }
 std::string uninstallPause(uint64_t base){
@@ -427,9 +429,7 @@ std::string uninstallPause(uint64_t base){
     auto* slot=reinterpret_cast<std::atomic<uint64_t>*>(base+KnowledgeVtable+SlotKnowledgeUpdate);
     const uint64_t now=slot->load(std::memory_order_acquire);
     if(now!=reinterpret_cast<uint64_t>(&wrapKnowledge)&&now!=base+FnKnowledgeUpdate)return "the knowledge slot holds another function than this module's wrap";
-    if(now!=base+FnKnowledgeUpdate){DWORD old=0,back=0;
-        if(!VirtualProtect(slot,8,PAGE_READWRITE,&old))return "VirtualProtect refused";
-        slot->store(base+FnKnowledgeUpdate,std::memory_order_release);VirtualProtect(slot,8,old,&back);}
+    if(std::string no;!pauseSlot().restore(no))return no;
     knowledgeSkips().set({});pauseInstalled=false;return {};
 }
 Native native(discovery::Sampler& sm){

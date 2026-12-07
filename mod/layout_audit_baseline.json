@@ -1,8 +1,8 @@
 {
  "about": "layout_audit.py: counts that may only go down",
  "totals": {
-  "addresses": 446,
-  "offsets": 1078,
+  "addresses": 444,
+  "offsets": 1077,
   "copies": 0
  },
  "files": {
@@ -315,7 +315,7 @@
    4
   ],
   "reptrace.cpp": [
-   10,
+   9,
    4
   ],
   "rescue.cpp": [
@@ -339,8 +339,8 @@
    50
   ],
   "spawners.cpp": [
-   32,
-   130
+   31,
+   129
   ],
   "spectate.cpp": [
    9,

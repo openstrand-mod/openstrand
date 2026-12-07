@@ -3,9 +3,7 @@
 #include <atomic>
 #include <cstring>
 #include <stdexcept>
-#ifdef _WIN32
-#include <windows.h>
-#endif
+#include "codepatch.h"
 namespace mod::repguard {
 namespace {
 std::array<std::atomic<uint64_t>,MaxBodies> watched{};std::atomic<uint64_t> lent{0};std::atomic<bool> on{false};std::atomic<uint64_t> skips{0};
@@ -21,10 +19,7 @@ void guarded(uint64_t rep,uint64_t msg,uint64_t r8,uint64_t r9){
     if(isBody(entity)){skips.fetch_add(1,std::memory_order_relaxed);return;}
     handler(rep,msg,r8,r9);
 }
-void writeCode(uint64_t at,const void* bytes,size_t n){
-    DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(at),n,PAGE_EXECUTE_READWRITE,&old))throw std::runtime_error("code cannot be written");
-    if(n==4){uint32_t v=0;std::memcpy(&v,bytes,4);*reinterpret_cast<volatile uint32_t*>(at)=v;}else std::memcpy(reinterpret_cast<void*>(at),bytes,n);
-    VirtualProtect(reinterpret_cast<void*>(at),n,old,&ignored);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(at),n);}
+codepatch::Group patches("repguard");
 #endif
 }
 void bodies(const std::vector<uint64_t>& e){for(size_t i=0;i<MaxBodies;++i)watched[i].store(i<e.size()?e[i]:0,std::memory_order_relaxed);}
@@ -43,8 +38,9 @@ void install(discovery::Sampler& s){
     if(!s.read(s.base+Handler,head,13)||std::memcmp(head,want,13))throw std::runtime_error("rep update handler differs");
     if(!s.read(s.base+Stub,pad,12))throw std::runtime_error("padding unreadable");for(auto c:pad)if(c!=0xcc)throw std::runtime_error("padding in use");
     handler=reinterpret_cast<HandlerFn>(s.base+Handler);
-    uint8_t abs[12]={0x48,0xb8,0,0,0,0,0,0,0,0,0xff,0xe0};void* target=reinterpret_cast<void*>(guarded);std::memcpy(abs+2,&target,8);writeCode(s.base+Stub,abs,12);
-    const int32_t to=int32_t(int64_t(Stub)-int64_t(Jump+5));writeCode(s.base+Jump+1,&to,4);
+    const auto to=codepatch::rel32(s.base+Jump+5,s.base+Stub);if(!to)throw std::runtime_error("code cannot be written");
+    std::string why;if(!patches.apply({codepatch::code("guard stub",s.base+Stub,codepatch::jump(codepatch::Jump::Rax12,s.base+Stub,reinterpret_cast<uint64_t>(&guarded))),
+        codepatch::code("update jump",s.base+Jump+1,codepatch::bytesOf(*to))},why))throw std::runtime_error(why);
     on.store(true);
 }
 #else
