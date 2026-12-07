@@ -154,15 +154,6 @@ Central definitions live in [`world/fast_timers.h`](../../world/fast_timers.h) (
 | `mod.groupWeatherResendMs` | 20000 ms | 1000 ms | `mod/groupweather.cpp:28` |
 | `mod.groupWeatherRenewMs` | 15000 ms | 1000 ms | `mod/groupweather.cpp:46` |
 | `mod.environmentPeriodMs` | 30000 ms | 1000 ms | `mod/environment.cpp:112` |
-| `mod.groupMulesLookMs` | 200 ms | 100 ms | `mod/mod.cpp:5444` |
-| `mod.groupMulesSendMs` | 500 ms | 150 ms | `mod/mod.cpp:5466` |
-| `mod.groupMulesClaimStaleMs` | 1500 ms | 600 ms | `mod/groupmules.cpp:60` |
-| `mod.groupMulesRetargetMs` | 1000 ms | 250 ms | `mod/groupmules.cpp:167` |
-| `mod.enemyPosesSnapHoldMs` | 300 ms | 100 ms | `mod/enemy_poses.cpp:153` |
-| `mod.enemyPosesSnapCooldownMs` | 2000 ms | 400 ms | `mod/enemy_poses.cpp:156` |
-| `mod.enemyPosesPullIntervalMs` | 500 ms | 150 ms | `mod/enemy_poses.cpp:164` |
-| `mod.enemyPosesUnseenCooldownMs` | 1000 ms | 250 ms | `mod/enemy_poses.cpp:129` |
-| `mod.enemyPosesStuckMaxMs` | 60000 ms | 5000 ms | `mod/enemy_poses.cpp:94` |
 | `mod.fightsRejoinQuietMs` | 10000 ms | 1000 ms | `mod/fights.cpp:155` |
 | `mod.fightsReportAgainMs` | 1000 ms | 250 ms | `mod/fights.cpp:293` |
 | `mod.storyBossHandOffHoldMs` | 2000 ms | 400 ms | `mod/storyboss.cpp:443` |

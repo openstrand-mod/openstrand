@@ -283,7 +283,6 @@ already uses is named under the key lists.
 | **Story bosses together** | Players near each other fight a story boss together, with one health bar for all of them. | everyone | New — please test |
 | **Offer my fights** | A fight with catchers in your game is offered to the players near you, who may join as visitors. | everyone | In development — not ready for testing |
 | **Join offered fights** | Your game joins a fight that a player near you offers, as a visitor. | everyone | In development — not ready for testing |
-| **MULEs in the same place** | The players near each other see the MULEs of a camp in the same places. Needs the server to share enemies. | everyone | New — please test |
 | **Simple characters beyond** | Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies. This saves frame rate. | you | none |
 | **Hidden characters beyond** | Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides. This saves frame rate. | you | none |
 | **Help a caught player struggle free** | Press N next to a player caught by a BT to help him struggle free. Needs other players shown. | everyone | New — please test |

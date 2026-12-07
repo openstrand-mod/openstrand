@@ -547,7 +547,8 @@ other players (`group_pings`, key L) are real saved likes, so they are off by de
 given to objects and names a builder's likes over a structure.
 
 <a id="mule"></a>**MULE**: the human enemies who steal cargo, in [camps](#camp). In group play a MULE put down in
-one game is put down in the others' (`group_enemies`); where MULEs walk is shared with `group_enemy_positions`.
+one game is put down in the others' (`group_enemies`); with `group_enemy_authority` one game runs each MULE near
+several players and the others show its copy.
 
 <a id="odradek"></a>**Odradek**: Sam's scanner on his shoulder. A scan can be shown to the players near (`group_scan`).
 

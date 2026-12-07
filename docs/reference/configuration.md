@@ -159,7 +159,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `group_load` | bool | false | The hand-over key next to another player's vehicle loads the cargo onto it | [doc](features/cargo-handover.md#loading-cargo-onto-another-players-vehicle) |
 | `parked_vehicles` | bool | false | Vehicles left for the others, real and drivable there | [doc](features/vehicles.md#vehicles-left-for-the-others) |
 | `group_enemies` | bool | false | MULEs down and camps alarmed shared through the server | [doc](features/enemies.md#the-worlds-enemies-in-group-play) |
-| `group_enemy_positions` | bool | false | MULEs in the same place: one game per enemy group says where | [doc](features/enemies.md#mules-in-the-same-place-in-group-play) |
+| `group_enemy_positions` | bool | none | Retired after 0.3.7 (MULEs in the same place; `group_enemy_authority` runs the same camp MULEs); accepted and ignored so that an older config loads | [doc](features/enemies.md#mules-in-the-same-place-in-group-play) |
 | `group_gazer_authority` | bool | false | The world's gazers notice every Sam: each is run by the game of the Sam it notices | [doc](features/enemies.md#gazers-that-notice-every-sam-group_gazer_authority) |
 | `group_enemy_authority` | bool | false | The world's camp MULEs and Demens react to every Sam: each member is run by the game of the Sam it engages | [doc](features/enemies.md#mules-that-react-to-every-sam-group_enemy_authority) |
 | `group_voidouts` | bool | false | Voidout craters through the server | [doc](features/voidouts.md) |
@@ -319,7 +319,6 @@ Values and combinations:
 - `relay_key, relay_mode, show_others and player_id require relay`
 - `fight_handoff requires host_fights or join_fights`
 - `travel requires group play, game_thread, game provider and online_server`
-- `group_enemy_positions requires group_enemies and others (group play)`
 - `group_enemy_authority requires group_enemies and others (group play)`
 - `group_gazer_authority requires group_enemy_authority`
 - `spectate requires others, relay, game_thread and puppet_probe`
@@ -398,7 +397,9 @@ Escape, Shift, Ctrl, Alt, F1, F2, F3, F7, B, L, P, X, Y and N.
 `story_resync`, `story_key`, `share_story_orders`, `share_order_load`, `share_rewards`, `share_enemy_positions`,
 `enemy_position_pull`, `enemy_position_goal`, `join_at_host`, `join_move`, `progress_mismatch` and `body_update_link`
 are accepted and ignored since 0.3.5, so an old config still loads. `relay_mode` is accepted only with the value
-`broadcast`.
+`broadcast`. `group_enemy_positions` (MULEs in the same place) is accepted and ignored after 0.3.7; an old
+`launcher.ini` that has it loads too, and the launcher no longer writes it. The mod logs `CONFIG KEY: a retired
+feature's key, ignored` once at start for each retired key a config still has.
 
 The two-player link was retired on 2026-12-07. Old configs still load; these keys do nothing: `peer`, `peer_slot`,
 `udp_port`, `peer_udp_port`, `role`, `bind`, `partner`, `partner_gear`, `partner_marker`, `partner_vehicle`,
@@ -609,7 +610,7 @@ Windows socket path in a game (no direct socket, the relay alone).
 
 The launcher's **Group settings** page keeps the player's choices in `launcher.ini` and writes the matching keys into a group
 config only (never a solo config). A choice that needs a part of group play the session lacks is left out, not
-refused: the keys that need the server's notice token (`share_story_cases`, `group_enemy_positions`, `group_markers` and others) are written only with it.
+refused: the keys that need the server's notice token (`share_story_cases`, `group_enemy_authority`, `group_markers` and others) are written only with it.
 Every option is listed with its audience and status in [launcher-options.md](launcher-options.md).
 
 | `launcher.ini` key | Mod key | Written when |
@@ -622,7 +623,6 @@ Every option is listed with its audience and status in [launcher-options.md](lau
 | `quick_chat` (0) | `quick_chat` | on, with `chat` |
 | `spectate` (0), `group_bosses` (0) | the same names | on, with other players drawn |
 | `story_panel` (1) | the same name | on in group play (the launcher's default) |
-| `group_enemy_positions` (0) | the same name | on, with other players drawn and the notice token |
 | `group_enemy_authority` (1) | the same name | on, with other players drawn and the notice token |
 | `host_fights` (0), `join_fights` (0) | the same names | on |
 | `body_detail_metres` (30), `body_hide_metres` (0) | the same names | a value other than the default, 0..10000 |

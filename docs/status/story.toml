@@ -231,7 +231,7 @@ notes = "MULEs are matched by their locator UUID, the same in every game; MULE f
 record = "docs/VERIFICATION.md#the-worlds-enemies-in-group-play"
 task = "Check a story-placed camp (one a main order sends the porter through) in group play: alarms, MULEs down and positions with two copies; terrorist camps not checked at all."
 shared = { state = "partly", ref = "docs/VERIFICATION.md#a-mule-one-player-puts-down-is-down-for-the", note = "MULEs down and camps alarmed (live); positions from the host parked" }
-side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#mules-in-the-same-place-in-group-play", note = "MULEs down, camps alarmed (live) and MULEs in the same place (experimental, live)" }
+side_by_side = { state = "partly", ref = "docs/VERIFICATION.md#mules-that-react-to-every-sam-group_enemy_authority", note = "MULEs down, camps alarmed (live) and MULEs that react to every Sam (experimental, live with two copies)" }
 
 [[piece]]
 id = "sys-area-unlocks"

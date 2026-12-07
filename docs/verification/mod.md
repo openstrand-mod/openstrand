@@ -266,6 +266,7 @@ Document: [../reference/features/enemies.md](../reference/features/enemies.md).
 ### MULEs in the same place in group play
 
 Section: [MULEs in the same place in group play](../reference/features/enemies.md#mules-in-the-same-place-in-group-play).
+Retired after v0.3.7 (superseded by `group_enemy_authority`); the record below is historical.
 
 **Status in the former heading:** Built 2026-11-21, run live 2026-11-22.
 

@@ -128,7 +128,7 @@ struct World {
             for(auto key:r.forget)x.kept.erase(key);
             if(now>=x.sentAt+bc::SteerEveryMs&&!mine.empty()){x.sentAt=now;bc::SteerNews n;n.source=x.id;n.groups=x.owner.say(mine,now);if(!n.groups.empty())out.push_back(n);}}
         for(auto& n:out)for(auto& y:g)if(y.id!=n.source&&y.connected){
-            const auto t=ts::trapPart(n,true,[&](uint64_t k){return y.table.find(au::bare(k))!=nullptr;});
+            const auto t=ts::trapPart(n,[&](uint64_t k){return y.table.find(au::bare(k))!=nullptr;});
             if(t.groups.empty())continue;
             for(const auto& gr:t.groups)for(const auto& p:gr.poses)y.table.heard(au::bare(p.key),n.source,au::epochOf(p.key),now);
             for(const auto& gr:t.groups)for(const auto& p:gr.poses)y.mirror.member(au::bare(p.key),y.table.of(au::bare(p.key)));
@@ -228,4 +228,12 @@ void remote(){
 }
 // A copy with no realized body here is followed for its authority's place but never claimed or said.
 void bodies(){CHECK(!mod::worldmules::canRun(0)&&mod::worldmules::canRun(0x1234500));}
-int main(){bodies();presence();remote();keys();selecting();releasing();camp();alone();if(failures)return 1;std::puts("world MULEs: their keys, the MULEs a game follows, what it wakes when it stops, three games running a camp's MULEs one each");}
+void herd(){
+    // The fake world's MULEs: listed as readMules lists them, put elsewhere, put to sleep and woken (a repeat changes nothing).
+    Herd h;h.set(5,{0,0,0});h.set(6,{1,1,1},false);
+    auto m=h.mules();CHECK(m.size()==2&&en::key(m[0].uuid)==5&&m[0].lod==2&&m[0].address==0x10000+5*0x1000&&en::condition(m[0].state,m[0].flags)==en::Up);
+    CHECK(en::condition(m[1].state,m[1].flags)!=en::Up);
+    CHECK(h.teleport(5,{9,9,9})&&*h.at(5)==(Vec3{9,9,9})&&!h.teleport(7,{0,0,0})&&!h.at(7)&&h.teleports==1);
+    CHECK(h.sleep(5,true)&&h.asleep(5)&&!h.sleep(5,true)&&h.sleep(5,false)&&!h.asleep(5)&&h.sleeps==1&&h.wakes==1&&!h.sleep(7,true));
+}
+int main(){herd();bodies();presence();remote();keys();selecting();releasing();camp();alone();if(failures)return 1;std::puts("world MULEs: the fake herd, their keys, the MULEs a game follows, what it wakes when it stops, three games running a camp's MULEs one each");}

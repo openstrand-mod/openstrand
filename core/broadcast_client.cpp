@@ -474,7 +474,7 @@ void Client::signalled(const Signal& k){
 std::vector<SignalNews> Client::takeSignals(){auto n=std::move(signals_);signals_.clear();return n;}
 std::vector<ScanNews> Client::takeScans(){auto n=std::move(scans_);scans_.clear();return n;}
 
-// ---- MULE positions (group_enemy_positions) ---------------------------------------------------------------------------
+// ---- Enemy poses (STEER) ----------------------------------------------------------------------------------------------
 bool Client::steer(const std::vector<SteerGroup>& groups,uint64_t now){
     Steer k;k.player=config_.id;k.sequence=steerSequence_+1;k.groups=groups;
     if(!online_||!detail::steerValid(k)){++counters_.steersHeld;return false;}

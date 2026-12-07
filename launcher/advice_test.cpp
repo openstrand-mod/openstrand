@@ -39,7 +39,7 @@ int main(){
     check_msg(ad::styleOf(none)==S::Own,"everything off is Own pace");
     {   auto s=ad::apply(S::Story,none);
         check_msg(s.choices.storyFinish=="each"&&s.choices.storyEarly=="ask"
-              &&s.choices.cutsceneSkip=="majority"&&s.choices.enemyPositions&&s.choices.enemyAuthority&&s.choices.storyBosses&&s.quickChat&&s.choices.groupLoad&&s.choices.groupMaterials&&s.choices.groupSigns&&s.choices.groupSignals,"what Story with friends sets");
+              &&s.choices.cutsceneSkip=="majority"&&s.choices.enemyAuthority&&s.choices.storyBosses&&s.quickChat&&s.choices.groupLoad&&s.choices.groupMaterials&&s.choices.groupSigns&&s.choices.groupSignals,"what Story with friends sets");
         check_msg(ad::differences(s).empty(),"the recommended style differs in nothing");
         s.choices.storyEarly="allow";
         check_msg(ad::styleOf(s)==S::Custom,"one change is Custom");

@@ -6,13 +6,11 @@
 #include "carryplayer.h"
 #include "chat.h"
 #include "config.h"
-#include "enemy_poses.h"
 #include "fast_timers.h"
 #include "fights.h"
 #include "groupevents.h"
 #include "groupfootpaths.h"
 #include "groupmarkers.h"
-#include "groupmules.h"
 #include "grouporders.h"
 #include "groupreplay.h"
 #include "groupscan.h"
@@ -141,15 +139,6 @@ int main(){
     checkFaster(f.groupWearGraceMs,n.groupWearGraceMs);
     checkFaster(f.groupWeatherResendMs,n.groupWeatherResendMs);
     checkFaster(f.groupWeatherRenewMs,n.groupWeatherRenewMs);
-    checkFaster(f.groupMulesLookMs,n.groupMulesLookMs);
-    checkFaster(f.groupMulesSendMs,n.groupMulesSendMs);
-    checkFaster(f.groupMulesClaimStaleMs,n.groupMulesClaimStaleMs);
-    checkFaster(f.groupMulesRetargetMs,n.groupMulesRetargetMs);
-    checkFaster(f.enemyPosesSnapHoldMs,n.enemyPosesSnapHoldMs);
-    checkFaster(f.enemyPosesSnapCooldownMs,n.enemyPosesSnapCooldownMs);
-    checkFaster(f.enemyPosesPullIntervalMs,n.enemyPosesPullIntervalMs);
-    checkFaster(f.enemyPosesUnseenCooldownMs,n.enemyPosesUnseenCooldownMs);
-    checkFaster(f.enemyPosesStuckMaxMs,n.enemyPosesStuckMaxMs);
     checkFaster(f.fightsRejoinQuietMs,n.fightsRejoinQuietMs);
     checkFaster(f.fightsReportAgainMs,n.fightsReportAgainMs);
     checkFaster(f.storyBossHandOffHoldMs,n.storyBossHandOffHoldMs);
@@ -258,12 +247,6 @@ int main(){
         std::vector<mod::groupmarkers::Pin> pins2{{4,5,6,1,0,0}};
         assert(!ob.due(pins2,1000+t.groupMarkersRefreshMs+t.groupMarkersGapMs-1).has_value());
         assert(ob.due(pins2,1000+t.groupMarkersRefreshMs+t.groupMarkersGapMs).has_value());
-
-        // Group mules retarget gap.
-        mod::groupmules::Aims aims;
-        aims.wrote(1,{0,0,0},1000);
-        assert(!aims.due(1,{0,0,0},1000+t.groupMulesRetargetMs-1));
-        assert(aims.due(1,{0,0,0},1000+t.groupMulesRetargetMs));
 
         // Rescue ask & receive gaps.
         mod::rescue::Asker asker;

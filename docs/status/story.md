@@ -54,7 +54,7 @@ A mark links to the record of the check behind it when there is one.
 | <a id="sys-boss-other-story-point"></a>Fighting a boss another player's story has not reached | system | — | [🟡](../VERIFICATION.md#jobs) |
 | <a id="sys-bt-areas"></a>BT areas | system | [🟡](../VERIFICATION.md#bt-areas-follow-the-shared-rain) | [🟡](../VERIFICATION.md#fights-with-visitors) |
 | <a id="sys-timefall"></a>Timefall and rain | system | [✅](../VERIFICATION.md#shared-rain-and-timefall) | [✅](../VERIFICATION.md#timefall-shared-in-group-play) |
-| <a id="sys-mule-camps"></a>MULE camps and terrorist camps | system | [🟡](../VERIFICATION.md#a-mule-one-player-puts-down-is-down-for-the) | [🟡](../VERIFICATION.md#mules-in-the-same-place-in-group-play) |
+| <a id="sys-mule-camps"></a>MULE camps and terrorist camps | system | [🟡](../VERIFICATION.md#a-mule-one-player-puts-down-is-down-for-the) | [🟡](../VERIFICATION.md#mules-that-react-to-every-sam-group_enemy_authority) |
 | <a id="sys-area-unlocks"></a>Knot cities and region unlocks | system | [🟡](../VERIFICATION.md#the-guest-starts-from-the-hosts-save) | [❔](../VERIFICATION.md#go-to-another-player-in-group-play) |
 | <a id="sys-set-pieces"></a>Story set-piece sequences | system | ❔ | ❔ |
 | <a id="sys-join-mid-story"></a>Joining mid-story | system | [✅](../VERIFICATION.md#the-guest-starts-from-the-hosts-save) | [🟡](../VERIFICATION.md#group-play-config-and-launcher-for-many-players) |
@@ -132,7 +132,7 @@ A mark links to the record of the check behind it when there is one.
 - **MULE camps and terrorist camps**: MULEs are matched by their locator UUID, the same in every game; MULE fights and chases stay per game. ([record](../VERIFICATION.md#the-worlds-enemies-in-group-play))
 - **MULE camps and terrorist camps**, next: Check a story-placed camp (one a main order sends the porter through) in group play: alarms, MULEs down and positions with two copies; terrorist camps not checked at all.
 - **MULE camps and terrorist camps**, Shared story: MULEs down and camps alarmed (live); positions from the host parked
-- **MULE camps and terrorist camps**, Side by side: MULEs down, camps alarmed (live) and MULEs in the same place (experimental, live)
+- **MULE camps and terrorist camps**, Side by side: MULEs down, camps alarmed (live) and MULEs that react to every Sam (experimental, live with two copies)
 - **Knot cities and region unlocks**: The east, the central region and the west open with the story; a player may not yet be able to reach another. ([record](../VERIFICATION.md#go-to-another-player-in-group-play))
 - **Knot cities and region unlocks**, next: Side by side: decide whether a player may travel to another player in a region his story has not opened; then run travel to another player live.
 - **Knot cities and region unlocks**, Shared story: The guest takes the host's unlocked regions with the checkpoint (live)

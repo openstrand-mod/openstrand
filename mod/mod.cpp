@@ -353,11 +353,10 @@ MOD_API int mod_test_supply_state(int64_t key,double* out){std::lock_guard<std::
     auto* t=r.fakeSupply.find(key);if(!t)return 0;out[0]=t->s.level;out[1]=t->s.durability;out[2]=r.fakeSupply.levelUps;
     for(int k=0;k<mod::groupsupply::Kinds;++k){out[3+k]=t->s.own[size_t(k)];out[9+k]=t->s.net[size_t(k)];out[15+k]=t->s.repair[size_t(k)];}return 1;}
 // The fake world's BTs (fights.h Sandbox): a catcher fight that starts or ends by itself, this porter's own hits, gazers.
-// The fake world's MULEs (groupmules.h Herd): one put at a place (game axes; standing or down), and where one is now.
+// The fake world's MULEs (worldmules.h Herd): one put at a place (game axes; standing or down), and where one is now.
 MOD_API void mod_test_mule(uint64_t key,double x,double y,double z,int standing){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeHerd.set(key,{x,y,z},standing!=0);}
 MOD_API int mod_test_mule_at(uint64_t key,double* out){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
     auto at=r.fakeHerd.at(key);if(!at)return 0;for(int i=0;i<3;++i)out[i]=(*at)[size_t(i)];return 1;}
-MOD_API uint64_t mod_test_mule_moves(int teleports){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);return teleports?r.fakeHerd.teleports:r.fakeHerd.steers;}
 // The fake world's world-MULE authority (worldmules.h, group_enemy_authority) for the herd's MULE `key`: out = followed, holder (a
 // player id, 0 nobody), epoch, asleep, handled, puppet steps, herd sleeps, herd wakes. 0 when the herd has no such MULE.
 MOD_API int mod_test_world(uint64_t key,uint64_t* out){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
@@ -588,11 +587,6 @@ unsigned mod_status(char* out,unsigned cap) {
          o<<",\"group_help\":[";
          for(uint32_t i=0;i<help.count;++i)o<<(i?",":"")<<"{\"id\":"<<help.marks[i].id<<",\"tag\":"<<(help.marks[i].id>>48)<<",\"at\":["<<help.marks[i].x<<","<<help.marks[i].y<<","<<help.marks[i].z<<"]}";
          o<<"]";}
-        {auto& k=r.muleAuthority.counters();ds::broadcast::Counters c;if(r.crowd)c=r.crowd->client().counters();
-         o<<",\"group_mules\":{\"on\":"<<(r.config.groupEnemyPositions&&r.crowd?"true":"false")<<",\"held\":"<<r.muleAuthority.held()<<",\"following\":"<<r.muleFollowing
-          <<",\"sent\":"<<c.steers<<",\"sent_bytes\":"<<c.steerBytes<<",\"heard\":"<<c.steered<<",\"heard_bytes\":"<<c.steeredBytes<<",\"refused\":"<<c.steerRefused
-          <<",\"walks\":"<<r.muleWrites<<",\"walks_refused\":"<<r.muleRefused<<",\"teleports\":"<<r.muleSnaps<<",\"teleports_refused\":"<<r.muleSnapRefused
-          <<",\"taken\":"<<k.taken<<",\"lost\":"<<k.lost<<",\"released\":"<<k.released<<"}";}
         o<<",\"group_signals\":{\"on\":"<<(r.config.groupSignals&&r.crowd?"true":"false")<<",\"told\":"<<r.groupSignalsTold<<",\"dropped\":"<<r.groupWatch.dropped()
          <<",\"watched\":"<<r.groupWatch.watched()<<",\"voices\":"<<r.groupVoices<<",\"gauges\":["<<unsigned(r.groupGauges.first)<<","<<unsigned(r.groupGauges.second)<<"],\"voiced\":[";
         for(size_t i=0;i<r.groupVoiced.size();++i)o<<(i?",":"")<<r.groupVoiced[i];

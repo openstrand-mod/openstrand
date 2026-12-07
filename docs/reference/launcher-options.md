@@ -28,10 +28,10 @@ The default of every option is the one in [configuration.md](configuration.md) a
 
 | Group | Count |
 |---|---|
-| Launcher controls with an explanation | 145 |
-| `launcher.ini` keys with an explanation | 79 |
-| Mod configuration keys listed | 129 |
-| Keys with a control of their own | 54 |
+| Launcher controls with an explanation | 144 |
+| `launcher.ini` keys with an explanation | 78 |
+| Mod configuration keys listed | 128 |
+| Keys with a control of their own | 53 |
 | Keys the launcher writes automatically | 43 |
 | Developer, lab and research keys (never exposed) | 26 |
 | Old key names kept in group play (not exposed) | 6 |
@@ -181,7 +181,6 @@ Opened by **Change...** on **Play**.
 | Story bosses together | `group_bosses` | Players near each other fight a story boss together, with one health bar for all of them. | next game start | everyone in the group | New — please test |
 | Offer my fights | `host_fights` | A fight with catchers in your game is offered to the players near you, who may join as visitors. | next game start | everyone in the group | In development — not ready for testing |
 | Join offered fights | `join_fights` | Your game joins a fight that a player near you offers, as a visitor. | next game start | everyone in the group | In development — not ready for testing |
-| MULEs in the same place | `group_enemy_positions` | The players near each other see the MULEs of a camp in the same places. Needs the server to share enemies. | next game start | everyone in the group | New — please test |
 | MULEs react to every Sam | `group_enemy_authority` | The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone. Needs the server to share enemies and other players shown. | next game start | everyone in the group | New — please test |
 | Simple characters beyond | `body_detail_metres` | Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies. This saves frame rate. | next game start | me | none |
 | Hidden characters beyond | `body_hide_metres` | Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides. This saves frame rate. | next game start | me | none |
@@ -307,7 +306,6 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `body_hide_metres` | 0 | Group settings: Simplified / Hidden beyond (m) | not tracked | me |
 | `spectate` | false | Group settings: Watch other players' deliveries | Experimental 2026-11-22 | me |
 | `group_handover` | on (launcher) | written with the server\'s notice token and other players drawn; no setting | Experimental 2026-11-21 | everyone |
-| `group_enemy_positions` | false (launcher: on) | Group settings: MULEs in the same place | Experimental 2026-11-22 | everyone |
 | `group_enemy_authority` | false (launcher: on) | Group settings: MULEs react to every Sam | Experimental 2026-12-02 | everyone |
 | `group_bosses` | false | Group settings: Story bosses together | Experimental 2026-11-23 | everyone |
 | `group_materials` | on (launcher) | Group settings: its own box under New — please test | In development | everyone |
@@ -454,6 +452,7 @@ The controls of Play, Saves, Challenges, Jobs, About, and in Settings: **Your na
 
 - **New group-play features** (`new_group_features`) was dissolved on 2026-12-04. Cargo hand-over (`group_handover`, `handover_key`) and **Load cargo onto a friend's vehicle** are on in every group session that has the server's notice token and other players drawn. Materials and repairs and signs are on by default. Signals, shouts, blood rescue and lost-cargo notices are their own boxes under **New — please test** on Group settings, off by default. An old `new_group_features=1` is read once: those boxes start ticked; the key is never written again.
 - **Test mode** has no control any more (removed 2026-12-04): in group play the server's rule decides, and the launcher never turns it on for a solo game. An old `test_mode` line in `launcher.ini` is ignored.
+- **MULEs in the same place** (`group_enemy_positions`) was retired after 0.3.7: **MULEs react to every Sam** runs the same camp MULEs. An old `group_enemy_positions` line in `launcher.ini` is ignored and no longer saved or written into the config; the mod ignores the key in a config written by hand.
 - **The two-player lobby** was retired on 2026-12-07: **Two players, direct connection (legacy)**, the lobby list, **Leave lobby**, **Ready**, **Start from the host's save**, **Find games on my network**, **Find friends on Tailscale**, **Invite only** and **Shared world** are gone. Their `launcher.ini` keys (`legacy_lobby`, `lan`, `tailscale`, `privacy`, `world`) are ignored and left in the file; `legacy_lobby=1` lands on group **Host a game**. An earlier `group` setting is read once.
 - **Your colour** and **Death animation of others** were removed (2026-12-04): the game draws neither. Old `your_colour` and `others_death_pose` lines are ignored; the launcher sends the automatic colour.
 - **Share Odradek scans** is labelled Unfinished: the other players get a message and marks on their screen, not the game's own scan reveal ([Odradek scans in group play](features/odradek-scan.md)).

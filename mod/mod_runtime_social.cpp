@@ -61,7 +61,7 @@ namespace mod_runtime {
 #ifndef MOD_MUTANT_PINGS_GROUP
         // B: a tap pings where this porter stands, a hold (0.5 s) where the player looks (grouppings.h PingPress, aim).
         const auto press=groupPingPress.tick(keys&&keyFree(mod::grouppings::PingKey)&&modKey(mod::grouppings::PingKey),now);
-        mod::hudmarkers::wantCamera(groupPingPress.holding()||muleWantCamera);   // the HUD's job reads its camera while the key is held (or MULEs are followed)
+        mod::hudmarkers::wantCamera(groupPingPress.holding()||puppetWantCamera);   // the HUD's job reads its camera while the key is held (or world puppets may move)
         if(press!=mod::grouppings::PingPress::Kind::None){
             std::array<double,3> place=*here;std::string how;bool aimed=false;   // the core's State axes (y up)
             if(press==mod::grouppings::PingPress::Kind::Aimed){

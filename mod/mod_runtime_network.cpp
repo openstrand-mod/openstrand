@@ -59,6 +59,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
 #endif
         }
         if(mod::fastTimersEnabled())note("TEST-ONLY test_fast_timers enabled\n");
+        for(const auto& k:config.retiredKeys)note(("CONFIG "+k+": a retired feature's key, ignored\n").c_str());
         routeStart();   // a bad challenge string refuses the start with its reason
         jobStart();     // so does a job in the config that cannot be loaded
         strandboxStart();

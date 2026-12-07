@@ -71,7 +71,6 @@ Chain read(const discovery::Sampler& s,uint64_t base,uint64_t actor){
     if(!c.d||!pointerLike(*c.d))return c;
     uint64_t d=*c.d;
     c.dVtable=q(s,d);
-    float pace=0;if(s.read(d+DPace,&pace,4))c.pace=pace;
     int32_t index=0;uint8_t fixed=0;
     if(!s.read(d+RequestIndex,&index,4)||!s.read(d+RequestFixed,&fixed,1))return c;
     if(fixed)index=2;
@@ -153,10 +152,9 @@ std::string refusal(const discovery::Sampler& s,uint64_t base,const Chain& c,con
     return "";
 }
 Vec3 east(const Vec3& destination,uint32_t cm){Vec3 v=destination;v[0]+=double(cm)/100.;return v;}
-std::string force(const discovery::Sampler& s,uint64_t base,const Chain& was,const Vec3& mule,const Vec3& porter,const Vec3& destination,bool first,const Writable& writable,const Poke& poke,float gait){
+std::string force(const discovery::Sampler& s,uint64_t base,const Chain& was,const Vec3& mule,const Vec3& porter,const Vec3& destination,bool first,const Writable& writable,const Poke& poke){
     if(!poke)return "no writer";
     if(!sane(destination))return "destination not finite";
-    if(!(gait<0)&&!(gait==0||gait==1||gait==2))return "gait not 0, 1 or 2";
     Chain now=read(s,base,was.actor);
 #ifndef MUTANT_MULEGOAL_SAME
     if(now.entity!=was.entity||now.component!=was.component||now.ai!=was.ai||now.goal!=was.goal||now.d!=was.d)return "the MULE's objects changed";
@@ -167,20 +165,15 @@ std::string force(const discovery::Sampler& s,uint64_t base,const Chain& was,con
 #endif
     poke(*now.request+RequestForced,destination.data(),24);
     uint8_t flags=uint8_t(*now.flags&0xff)|ForcedBit;
-    if(!(gait<0)){
-#ifndef MUTANT_MULEGOAL_SPEED
-        poke(*now.request+RequestSpeed,&gait,4);flags|=SpeedBit;
-#endif
-    }
     poke(*now.request+RequestFlags,&flags,1);
     return "";
 }
-std::string steer(const discovery::Sampler& s,uint64_t base,const Chain& was,const Vec3& mule,const Vec3& porter,const Vec3& destination,bool first,const Writable& writable,const Poke& poke,float gait){
+std::string steer(const discovery::Sampler& s,uint64_t base,const Chain& was,const Vec3& mule,const Vec3& porter,const Vec3& destination,bool first,const Writable& writable,const Poke& poke){
 #ifndef MUTANT_MULEGOAL_PENDING
     Chain now=read(s,base,was.actor);
     if(now.flags&&(*now.flags&ForcedBit))return Pending;
 #endif
-    return force(s,base,was,mule,porter,destination,first,writable,poke,gait);
+    return force(s,base,was,mule,porter,destination,first,writable,poke);
 }
 Writable nativeWritable(){
 #ifdef _WIN32

@@ -42,7 +42,6 @@ inline constexpr Text Table[]={
     {"group_bosses","Story bosses together","Players near each other fight a story boss together, with one health bar for all of them.","Group settings"},
     {"host_fights","Offer my fights","A fight with catchers in your game is offered to the players near you, who may join as visitors.","Group settings"},
     {"join_fights","Join offered fights","Your game joins a fight that a player near you offers, as a visitor.","Group settings"},
-    {"group_enemy_positions","MULEs in the same place","The players near each other see the MULEs of a camp in the same places.","Group settings"},
     {"group_enemy_authority","MULEs react to every Sam","The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone.","Group settings"},
     {"body_detail_metres","Simple characters beyond","Beyond this distance, in metres, other players' characters cast no shadow and have no cloth.","Group settings"},
     {"body_hide_metres","Hidden characters beyond","Beyond this distance, in metres, other players' characters are hidden and shown as markers.","Group settings"},
