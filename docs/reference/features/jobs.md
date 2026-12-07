@@ -796,7 +796,9 @@ MULEs, Demens) defaults to `sync=authority`; `sync=owner` keeps the owner's plac
   for the awake one, both stayed asleep until the stale rule (3 s), and the late stale claim could land just as a fight began.
 - **Lab:** `authority [tag K]` prints a line per member: `AUTHORITY tag:K group G KIND member M key 0x.. player P epoch
   E mine yes|no handovers N claims N pin P|- heard_ms N puppet yes|no asleep yes|no steps N snaps N sleeps N wakes N`,
-  `threat_pP T` per Sam with a score, `cond`, `life` and `stamina` of the copy (now/full), then `AUTHORITY N member(s), this game player P,
+  `threat_pP T` per Sam with a score, `cond`, `life` and `stamina` of the copy (now/full), `sams pP:D,..` (the Sams this
+  game decides with and their distance in metres to the member's place as this game knows it, `!` unable; `noplace` when
+  it knows none), then `AUTHORITY N member(s), this game player P,
   poses ignored N, able yes|no`. `authority give tag K [member M] PLAYER|me|auto` pins the authority (run it in every
   game; `auto` unpins). `authority able yes|no|auto` overrides whether this game's Sam can be fought (the other games
   hear it). `enemyhit tag K member M LIFE STAMINA KIND [up|knocked|fainted|asleep|dead] STAMP` simulates this game's
