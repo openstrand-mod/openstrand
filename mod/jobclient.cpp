@@ -1,4 +1,5 @@
 #include "jobclient.h"
+#include "../core/api.h"
 #include "../world/json.h"
 #include <algorithm>
 namespace mod::jobclient {
@@ -6,7 +7,7 @@ namespace {
 std::optional<json::Value> parsed(const std::string& body){try{return json::parse(body);}catch(const std::exception&){return std::nullopt;}}
 std::string printable(const std::string& s){std::string o;for(unsigned char c:s)o+=char(c>=0x20&&c<0x7f&&c!='"'&&c!='\\'?c:'?');return o;}   // for the mod log
 }
-std::string quote(const std::string& s){return json::Value(s).dump();}
+using json::quote;
 std::string errorOf(const std::string& body){auto v=parsed(body);if(!v||!v->isObject())return {};return v->get("message").isString()?v->get("message").string():v->get("error").string();}   // the server: {"status","code","message"}
 std::optional<Policy> policyOf(const std::string& body){
     auto v=parsed(body);if(!v||!v->isObject()||!v->get("policy").isObject())return std::nullopt;
@@ -110,10 +111,10 @@ std::optional<Request> Reporter::next(uint64_t now){
 #else
         const uint32_t team=0;   // the mutant: a convoy's runs each start alone on the server
 #endif
-        return Request{"run-start","POST","/coop/job-run-start","{\"id\":"+quote(id_)+",\"version\":"+std::to_string(version_)+",\"digest\":"+quote(digest_)
+        return Request{"run-start","POST",api::JobRunStart,"{\"id\":"+quote(id_)+",\"version\":"+std::to_string(version_)+",\"digest\":"+quote(digest_)
                        +",\"mode\":"+quote(mode_)+",\"team\":"+std::to_string(team)+"}"};}
     if(!events_.empty()&&(!ended_||events_.size()>EventsPerCall)&&(!lastEvents_||now>=lastEvents_+std::max(EventEveryMs,backoff(eventFails_)))){
-        busy_=true;lastEvents_=now;return Request{"run-event","POST","/coop/job-run-event","{\"run\":"+quote(run_)+",\"events\":"+batch(EventsPerCall)+"}"};}
+        busy_=true;lastEvents_=now;return Request{"run-event","POST",api::JobRunEvent,"{\"run\":"+quote(run_)+",\"events\":"+batch(EventsPerCall)+"}"};}
 #ifndef MUTANT_JOB_RESULT_STORM
     const bool resultDue=!resultAt_||now>=resultAt_+backoff(resultFails_);
 #else
@@ -121,7 +122,7 @@ std::optional<Request> Reporter::next(uint64_t now){
 #endif
     if(ended_&&!resultSent_&&events_.size()<=EventsPerCall&&resultDue){
         busy_=true;resultSent_=true;
-        return Request{"run-result","POST","/coop/job-run-result","{\"run\":"+quote(run_)+",\"outcome\":"+quote(outcome_)+",\"ms\":"+std::to_string(ms_)
+        return Request{"run-result","POST",api::JobRunResult,"{\"run\":"+quote(run_)+",\"outcome\":"+quote(outcome_)+",\"ms\":"+std::to_string(ms_)
                        +",\"events\":"+batch(EventsPerCall)+",\"track\":"+quote(track_)+",\"score\":"+score_+"}"};}
     return std::nullopt;
 }
