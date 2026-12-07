@@ -19,11 +19,15 @@ struct Scene {
 };
 class Identify {
 public:
+    // A new fallback (story segment) scene counts once it held this long: see sample(). 0 counts it on its first sample.
+    static constexpr uint64_t SettleMs=500;
+    explicit Identify(uint64_t settleMs=0):settleMs_(settleMs){}
     void orders(const std::vector<orders::Order>&);
-    Scene sample(const State&);
+    Scene sample(const State&,uint64_t now=0);
 private:
     std::map<uint64_t,orders::Order> orders_;uint64_t story_=0,segment_=0,occurrence_=0;
     Scene previous_;std::array<uint8_t,16> resource_{};uint64_t fingerprint_=0;bool resourceKnown_=false,loading_=false;
+    uint64_t settleMs_=0,pendingAt_=0,pendingSig_=0;bool pending_=false;
 };
 struct Memory {
     discovery::Reader read;

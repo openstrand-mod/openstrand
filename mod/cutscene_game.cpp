@@ -49,7 +49,7 @@ void Identify::orders(const std::vector<mod::orders::Order>& rows){
         orders_[id]=o;
     }
 }
-Scene Identify::sample(const State& s){
+Scene Identify::sample(const State& s,uint64_t now){
     Scene out;const auto flags=s.ui.flags|s.ui.next;
     out.loading=!s.ui.flagsKnown||bool(flags&ui::LoadingMask);
     out.choice=s.ui.menuKnown&&s.ui.page&&s.ui.pageId==6;
@@ -73,7 +73,7 @@ Scene Identify::sample(const State& s){
 #endif
     if(!out.active){
         if(!out.loading&&s.ui.flagsKnown&&!(flags&(ui::StoppingMask|ui::CutsceneMask)))segment_=0;
-        previous_=out;resourceKnown_=false;loading_=out.loading;return out;
+        previous_=out;resourceKnown_=false;loading_=out.loading;pending_=false;return out;
     }
     const Identity* resource=nullptr;
     if(out.kind==Kind::Movie){
@@ -82,7 +82,7 @@ Scene Identify::sample(const State& s){
         resource=s.requested.known?&s.requested:s.current.known?&s.current:s.menuMovie.known?&s.menuMovie:nullptr;
         if(resource)out.source=IdSource::MovieUuid;
     }
-    if(out.kind==Kind::Movie&&!resource){out.active=false;previous_=out;return out;}
+    if(out.kind==Kind::Movie&&!resource){out.active=false;previous_=out;pending_=false;return out;}
     // The conditional master is not a verified scene/player root listing all playing sequences. Do not select a
     // seemingly playing child from it: real-time identity uses the explicitly labelled fallback until that is proven.
     if(!resource)out.source=IdSource::StorySegment;
@@ -94,17 +94,33 @@ Scene Identify::sample(const State& s){
 #ifdef MUTANT_CUTGAME_SEGMENT
     changed=!previous_.active;
 #endif
+    out.skippable=!(flags&(ui::bit(52)|ui::LoadingMask))&&!out.choice;
+    for(auto& p:s.policies)if(p.behavior&&*p.behavior==2)out.skippable=false;
+#ifdef MUTANT_CUTGAME_POLICY
+    out.skippable=true;
+#endif
+    // The fallback id numbers the segments of a chain, so both games must count the same ones. A state that lasts one
+    // frame (live: between the load after a skipped scene and the next movie, sampled by one game of two) would take a
+    // number in that game only, and every later fallback id of the chain would differ: no vote could be counted. A new
+    // fallback segment therefore counts once it held settleMs_; until then the scene before it (or none) stays.
+    if(changed&&!resource&&settleMs_){
+        const uint64_t sig=number(number(fingerprint,unsigned(out.kind)),story_);
+        if(!pending_||pendingSig_!=sig){pending_=true;pendingSig_=sig;pendingAt_=now;}
+#ifndef MUTANT_CUTGAME_SETTLE
+        if(now-pendingAt_<settleMs_){
+            if(previous_.active){out.id=previous_.id;out.occurrence=previous_.occurrence;out.kind=previous_.kind;out.source=previous_.source;}
+            else{out.active=false;out.source=IdSource::None;}
+            return out;
+        }
+#endif
+    }
+    pending_=false;
     if(changed){++segment_;++occurrence_;}
     out.occurrence=occurrence_;resourceKnown_=bool(resource);fingerprint_=fingerprint;if(resource)resource_=resource->uuid;
     if(resource)out.id=key(number(hash(resource->uuid.data(),resource->uuid.size()),unsigned(out.kind)),false);
     else out.id=key(number(number(story_,segment_),unsigned(out.kind)),true);
 #ifdef MUTANT_CUTGAME_STORY
     if(!resource)out.id=key(number(number(0,segment_),unsigned(out.kind)),true);
-#endif
-    out.skippable=!(flags&(ui::bit(52)|ui::LoadingMask))&&!out.choice;
-    for(auto& p:s.policies)if(p.behavior&&*p.behavior==2)out.skippable=false;
-#ifdef MUTANT_CUTGAME_POLICY
-    out.skippable=true;
 #endif
     previous_=out;loading_=false;return out;
 }
