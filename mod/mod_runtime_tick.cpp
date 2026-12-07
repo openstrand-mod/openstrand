@@ -15,7 +15,7 @@ namespace mod_runtime {
 #endif
     bool Runtime::tickOnce(std::string& err,bool gameContext) {
         std::lock_guard<std::timed_mutex> guard(mutex);
-        stages.enter("start",mod::nowUs());++tickId;
+        stages.tick("start",mod::nowUs());++tickId;
         if(failed) {err=failure;return false;}
         try {
             if(gameContext)sampleCutscene(mod::cutscene::Callback::Tick);

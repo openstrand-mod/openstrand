@@ -69,19 +69,9 @@ struct Runtime final {
     std::timed_mutex mutex;std::atomic<bool> running{false};std::thread worker;
     // Where the game-thread tick is, for a stall report: a native game call that faults is resumed by the game's own
     // exception handling above the mod, so the mod's lock stays held and the mod stops (live 2026-11-07).
-    // Time spent in each stage of the tick; once a minute, the stages whose slowest tick took over 1 ms are logged.
-    struct StageClock {
-        struct Stat{uint64_t n=0,total=0,max=0,reads=0;};
-        const char* name=nullptr;uint64_t at=0,since=0,readsAt=0;std::map<std::string,Stat> stats;const mod::discovery::Sampler* sampler=nullptr;
-        void enter(const char* next,uint64_t us){uint64_t r=sampler?sampler->reads:0;
-            if(name&&us>=at){auto& t=stats[name];auto d=us-at;++t.n;t.total+=d;t.max=std::max(t.max,d);t.reads+=r-readsAt;}
-            name=next;at=us;readsAt=r;if(!since)since=us;}
-        std::string report(uint64_t us){
-            if(!since||us<since||us-since<60000000)return {};
-            std::ostringstream o;bool any=false;o<<std::fixed<<std::setprecision(2)<<"TICK slow stages over 60 s:";
-            for(auto& [k,t]:stats)if(t.max>1000){any=true;o<<' '<<k<<" max "<<t.max/1000.<<" ms avg "<<double(t.total)/t.n/1000.<<" ms "<<double(t.reads)/t.n<<" reads;";}
-            stats.clear();since=us;return any?o.str()+"\n":std::string();}
-    } stages;
+    // Time and memory reads in each stage of the tick, and in each feature's call (runFeature) as a stage of its own
+    // (tickstages.h); once a minute, the stages whose slowest tick took over 1 ms are logged (TICK slow stages).
+    mod::tickstages::Clock stages;
     // The local porter (localplayer.h: record, entity, components), its anchor and whether the game uses its double,
     // read once per tick (every stage used to read them again: hundreds of reads a tick; live 2026-11-09). tickId
     // advances at the start of each tick.
@@ -2342,6 +2332,8 @@ struct Runtime final {
     void stopFeature(const char* call,const char* what);
     template<class F> void runFeature(const char* call,F&& f){
         if(!stoppedFeatures.empty()&&featureStopped(call))return;
+        // The call is a stage of the tick profiler of its own (named by the text before "("); its block goes on after it.
+        struct Stage {mod::tickstages::Clock& c;const char* outer;~Stage(){c.end(outer,mod::nowUs());}} timed{stages,stages.begin(call,mod::nowUs())};
 #ifndef MOD_MUTANT_FEATURE_UNCONTAINED
         try{
 #endif

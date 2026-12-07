@@ -73,7 +73,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
             // Real failures (cannot create the log, hash mismatch, signature scan failure) throw and refuse startup.
             // An unavailable pose (main menu, loading) is NORMAL: presence stays gated until a pose is available.
             openPresenceLog(path);
-            sampler=openSampler();stages.sampler=sampler.get();
+            sampler=openSampler();stages.reads=sampler?&sampler->reads:nullptr;
             worldCargoStart();
             // The MULE manager's actor pool (mulepool.h): written now or never, before the game builds the manager.
             {const unsigned want=config.muleActorPool?config.muleActorPool:(config.puppetProbe||config.strandbox)?512u:256u;uint32_t wrote=256;

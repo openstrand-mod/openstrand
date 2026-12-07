@@ -28,6 +28,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "mod.h"
 #include "config.h"
 #include "fast_timers.h"
+#include "tickstages.h"
 #include "board.h"
 #include "discovery.h"
 #include "cutscene.h"
