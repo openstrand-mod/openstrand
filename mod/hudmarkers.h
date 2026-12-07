@@ -11,6 +11,7 @@
 // drops records beyond its marker distance and shows at most 256 at once. The call runs in the HUD's own job, not on
 // the game thread: it reads a published picture and does not lock.
 #include "discovery.h"
+#include "../common/hash.h"
 #include "mapicons.h"
 #include <array>
 #include <atomic>
@@ -71,7 +72,8 @@ constexpr uint64_t HelpDownTag=0x4844,HelpCaughtTag=0x4843;
 constexpr uint64_t CaseTag=0x434d;
 constexpr uint8_t DownIcon=0x95,CaughtIcon=0x96;
 inline uint64_t helpId(uint64_t player,bool caught){
-    uint64_t h=1469598103934665603ull;for(unsigned i=0;i<8;++i){h^=uint8_t(player>>(8*i));h*=1099511628211ull;}
+    unsigned char b[8];for(unsigned i=0;i<8;++i)b[i]=uint8_t(player>>(8*i));
+    const uint64_t h=common::fnv1a64Bytes(b,8,common::Fnv64ShortBasis);
     return ((caught?HelpCaughtTag:HelpDownTag)<<48)|(h&0xffffffffffffull);
 }
 // A record of the mod's: a far player's mark (marks() ids, 0x4855...), a ping (grouppings::markId, 0x5047...), a job's

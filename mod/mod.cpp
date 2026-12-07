@@ -1,5 +1,6 @@
 #include "runtime.h"
 #include "../common/utf8.h"
+#include "../common/random.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -49,17 +50,7 @@ std::string readConfig(const std::filesystem::path& p) {
     return s;
 #endif
 }
-uint64_t nonce() {
-    uint64_t n=0;
-#ifdef _WIN32
-    if(BCryptGenRandom(nullptr,reinterpret_cast<PUCHAR>(&n),sizeof(n),BCRYPT_USE_SYSTEM_PREFERRED_RNG)!=0) throw std::runtime_error("OS entropy failed");
-#else
-    // The kernel's pool directly: std::random_device's default source returned 0 now and then under WSL (test builds).
-    for(int attempt=0;attempt<4&&!n;++attempt){std::random_device r("/dev/urandom");n=(uint64_t(r())<<32)^r();}
-#endif
-    if(!n) throw std::runtime_error("zero OS nonce");
-    return n;
-}
+uint64_t nonce() {return common::random64();}   // the system's generator; throws when it gives nothing
 uint32_t currentThread() {
 #ifdef _WIN32
     return GetCurrentThreadId();

@@ -1,4 +1,5 @@
 #include "mstate.h"
+#include "../common/json.h"
 #include <algorithm>
 #include <cstdio>
 #include <cmath>
@@ -182,14 +183,7 @@ Vec3 homeOf(const spawnreg::Placement& p,size_t index){
     const auto pts=spawnreg::points(p.at,p.count,p.spread<0?0:p.spread);
     return index<pts.size()?pts[index]:p.at;
 }
-std::string json(const std::string& t){
-    std::string o="\"";
-    for(char c:t){const unsigned char u=static_cast<unsigned char>(c);
-        if(c=='"'||c=='\\'){o+='\\';o+=c;}
-        else if(u<0x20){char b[8];std::snprintf(b,sizeof b,"\\u%04x",u);o+=b;}
-        else o+=c;}
-    return o+"\"";
-}
+std::string json(const std::string& t){return ::json::quote(t);}
 namespace {
 std::string jnum(std::optional<double> v,int decimals=2){
     if(!v||!std::isfinite(*v))return "null";

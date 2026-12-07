@@ -383,7 +383,7 @@ std::optional<Job> parse(const std::string& s,std::string* why){
 
 // ---- The canonical form -----------------------------------------------------------------------------------------------
 namespace {
-std::string quote(const std::string& s){V v(s);return v.dump();}
+using json::quote;
 std::string num(double d){
     char b[48];std::snprintf(b,sizeof b,"%.2f",std::round(d/Quantum)*Quantum);std::string s=b;
     if(s.find('.')!=std::string::npos){while(s.back()=='0')s.pop_back();if(s.back()=='.')s.pop_back();}

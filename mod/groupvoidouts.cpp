@@ -1,12 +1,13 @@
 #include "groupvoidouts.h"
+#include "../common/hash.h"
 #include "../world/voidouts.h"
 #include <algorithm>
 #include <cmath>
 namespace mod::groupvoidouts {
 groupevents::Event encode(const voidout::Crater& k){
     // Coordinates in centimetres and area give a stable 52-bit key across reloads.
-    uint64_t h=1469598103934665603ull;
-    auto mix=[&](int64_t n){for(unsigned i=0;i<8;++i){h^=uint8_t(uint64_t(n)>>(8*i));h*=1099511628211ull;}};
+    uint64_t h=common::Fnv64ShortBasis;
+    auto mix=[&](int64_t n){unsigned char b[8];for(unsigned i=0;i<8;++i)b[i]=uint8_t(uint64_t(n)>>(8*i));h=common::fnv1a64Bytes(b,8,h);};
     mix(k.area);for(double x:k.position)mix(std::llround(x*100));
     return {"voidout",int64_t(h&uint64_t(world::voidouts::MaxKey)),1,0,
         {k.position.begin(),k.position.end()},{double(k.radius),std::remainder(double(k.yaw),2*3.14159265358979323846),double(k.area|(uint32_t(k.disabled)<<16))}};

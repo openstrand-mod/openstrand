@@ -1,4 +1,5 @@
 #include "lostcargo.h"
+#include "../core/api.h"
 #include "fast_timers.h"
 #include "../world/json.h"
 #include <algorithm>
@@ -76,7 +77,7 @@ void Reader::run(){
     unsigned failures=0;bool wasDown=false,first=true;
     while(true){
         {std::lock_guard<std::mutex> g(lock_);if(stop_)return;}
-        auto got=fetch_(base_+"/coop/lost"+(tracker_.since().empty()?std::string():"?since="+tracker_.since()));
+        auto got=fetch_(base_+api::Lost+(tracker_.since().empty()?std::string():"?since="+tracker_.since()));
         std::optional<Answer> answer;if(got.status==200)answer=parse(got.body);
         std::vector<std::u16string> told;if(answer)told=tracker_.take(*answer);
         const uint64_t wait=schedule_(got.status,answer.has_value(),failures);

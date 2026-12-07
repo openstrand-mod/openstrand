@@ -1,4 +1,5 @@
 #include "worldcargo.h"
+#include "../common/hash.h"
 #include "../world/json.h"
 #include <atomic>
 #include <cstring>
@@ -36,7 +37,7 @@ bool veto(bool on,const std::set<std::string>& claimed,const Guid& g,uint32_t ui
 }
 std::string scope(const std::string& endpoint,const std::string& credential){
     // FNV-1a scopes the filename only; this is not authentication and never replaces the server credential.
-    uint64_t h=14695981039346656037ull;for(unsigned char c:endpoint+'\0'+credential){h^=c;h*=1099511628211ull;}return std::to_string(h);
+    return std::to_string(common::fnv1a64(endpoint+'\0'+credential));
 }
 std::string encode(const std::string& scope,const std::set<std::string>& ids){auto d=json::Value::object(),a=json::Value::array();for(auto& id:ids)a.push(id);d.set("scope",scope);d.set("format",1);d.set("ids",a);return d.dump();}
 bool decode(const std::string& text,const std::string& scope,std::set<std::string>& out){

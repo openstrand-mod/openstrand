@@ -1,11 +1,12 @@
 #include "cutscene_game.h"
+#include "../common/hash.h"
 #include <algorithm>
 #include <cstring>
 #include <cmath>
 namespace mod::cutscene {
 namespace {
-uint64_t hash(const void* bytes,size_t n,uint64_t h=14695981039346656037ull){
-    auto p=static_cast<const uint8_t*>(bytes);while(n--){h^=*p++;h*=1099511628211ull;}return h;
+uint64_t hash(const void* bytes,size_t n,uint64_t h=common::Fnv64Basis){
+    return common::fnv1a64Bytes(bytes,n,h);
 }
 uint64_t number(uint64_t h,uint64_t v){for(unsigned i=0;i<8;++i){uint8_t b=uint8_t(v>>(i*8));h=hash(&b,1,h);}return h;}
 uint64_t key(uint64_t h,bool fallback){
@@ -43,7 +44,7 @@ void Identify::orders(const std::vector<mod::orders::Order>& rows){
     std::map<uint64_t,mod::orders::Order> sorted;for(auto& o:rows)if(mod::orders::story(o))sorted[o.id]=o;
     for(auto& [id,o]:sorted){auto f=orders_.find(id);
         if(f!=orders_.end()&&(f->second.state!=o.state||f->second.result!=o.result)){
-            story_=number(number(number(14695981039346656037ull,id),o.state),o.result);
+            story_=number(number(number(common::Fnv64Basis,id),o.state),o.result);
         }
         orders_[id]=o;
     }

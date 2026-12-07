@@ -1,4 +1,5 @@
 #include "groupmarkers.h"
+#include "../common/hash.h"
 #include "fast_timers.h"
 #include "serverinfo.h"
 #include "../world/json.h"
@@ -82,8 +83,8 @@ std::u16string label(const std::string& name){
     return w+u"'s marker";
 }
 uint64_t iconId(const std::string& player,uint8_t group,uint8_t point){
-    uint64_t h=1469598103934665603ull;for(unsigned char c:player){h^=c;h*=1099511628211ull;}
-    h^=group;h*=1099511628211ull;h^=point;h*=1099511628211ull;
+    uint64_t h=common::fnv1a64(player,common::Fnv64ShortBasis);
+    h=common::fnv1a64Bytes(&group,1,h);h=common::fnv1a64Bytes(&point,1,h);
 #ifndef MUTANT_GROUPMARKERS_IDS
     return 0x4d4d000000000000ull|(h&0xffffffffffffull);
 #else
