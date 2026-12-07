@@ -297,12 +297,22 @@ void slide(){
     CHECK(!puppetStep(a,{10,0,0},50,0,0).snapped);                                                    // under 15 m: a step, seen or not
     CHECK(puppetStep(a,b,50,0).snapped&&!puppetStep(a,{20,0,0},50,0).snapped);                       // unknown: the old rule (beyond 40 m)
 }
+// A trap started again makes the same member keys. Game 1 kept the last run's authority (player 2, epoch 3), game 2
+// forgot it: tracked for the new spawn, both start over with the trap's owner at epoch 0 and agree at once, instead of each
+// taking the other for the authority (both asleep until the stale rule). The same spawn tracked again keeps its entry.
+void respawn(){
+    Table a,b;uint64_t now=1000;a.track(Key,1,now,0,0,37);a.heard(Key,2,3,now+100);CHECK(a.of(Key)==2&&a.find(Key)->epoch==3);
+    now=20000;b.track(Key,1,now,0,0,38);
+    CHECK(a.track(Key,1,now,0,0,38));CHECK(a.of(Key)==1&&a.find(Key)->epoch==0&&a.find(Key)->handovers==0);CHECK(a.of(Key)==b.of(Key));
+    a.heard(Key,2,1,now+100);CHECK(!a.track(Key,1,now+200,0,0,38));CHECK(a.of(Key)==2);   // the same spawn: kept
+    Table w;w.track(Key,0,now);w.heard(Key,2,1,now+100);CHECK(!w.track(Key,0,now+200));CHECK(w.of(Key)==2);   // no spawn (the world's): kept
+}
 void sources(){
     const std::set<uint64_t> roster{2,3};
     CHECK(knownSource(2,1,roster)&&knownSource(3,1,roster)&&knownSource(1,1,roster));   // the roster, and this game's own echo
     CHECK(!knownSource(9,1,roster)&&!knownSource(0,1,roster)&&!knownSource(4,1,{}));        // a stranger, nobody
 }
-int main(){sources();
+int main(){sources();respawn();
     worldFirst();slide();unseen();handover();hysteresis();tie();stale();farAway();pinned();unable();firstClaim();threatSteals();keepAgainstFlapping();spreadOut();spreadSteady();converge();wire();puppet();camera();ableFlags();left();parsing();
     if(failures){std::fprintf(stderr,"authority: %d failure(s)\n",failures);return 1;}
     std::puts("authority: dynamic authority over trap members holds (3 games)");

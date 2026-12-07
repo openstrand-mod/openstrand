@@ -424,6 +424,7 @@ struct Runtime final {
     bool fallenOrStruck(uint64_t key,uint64_t now);
     bool recoverCopy(uint64_t actor);
     void applyHit(uint64_t from,const mod::enemyhit::Hit&,uint64_t actor,uint64_t now);
+    void carryPools(uint64_t key,uint64_t actor,uint64_t now);   // a member that became this game's: its copy starts from the old authority's word
     void defeatCopy(uint64_t key,uint64_t actor,uint8_t kind,uint64_t now);
     void runLabHit(const mod::enemyhit::Ask&,uint64_t now);
     // Native hits (mulehit.h, research/mule-hits.md): the game's own damage record captured on the puppets' copies (and, for the

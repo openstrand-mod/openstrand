@@ -7,9 +7,15 @@
 namespace mod::authority {
 const char* name(Why w){switch(w){case Why::Nearer:return "nearer";case Why::Stale:return "stale";case Why::Pinned:return "pinned";
     case Why::Threat:return "threat";case Why::Unable:return "unable";case Why::First:return "first";default:return "none";}}
-bool Table::track(uint64_t key,uint64_t owner,uint64_t now,uint64_t group,double reach){
-    if(t_.count(key))return false;
-    Entry e;e.player=owner;e.heardAt=now;e.group=group;e.reach=reach;t_[key]=e;return true;
+bool Table::track(uint64_t key,uint64_t owner,uint64_t now,uint64_t group,double reach,uint64_t spawn){
+    if(auto it=t_.find(key);it!=t_.end()){
+#ifndef MUTANT_AUTHORITY_RESPAWN_KEEPS
+        if(!spawn||it->second.spawn==spawn)return false;   // the same spawn (or the world's): kept
+#else
+        return false;   // the mutant: a new spawn keeps the old one's authority
+#endif
+    }
+    Entry e;e.player=owner;e.heardAt=now;e.group=group;e.reach=reach;e.spawn=spawn;t_[key]=e;return true;
 }
 namespace {
 // A score at a later time: halved every ThreatHalfMs; a report that arrives from the past (delayed) does not grow it.

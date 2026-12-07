@@ -628,6 +628,18 @@ void planning(){
     h.life=0.1f;p=plan(3,50,h);CHECK(!p.defeat&&p.life>=Epsilon&&p.life<3);
     CHECK(permille(50,100)==500&&permille(0,100)==0&&permille(200,100)==1000&&permille(5,0)==1000&&permille(-1,100)==0);
 }
+void carrying(){
+    // A hand-over: the old authority's copy was hit to 1200 of 1500 life and 300 of 1500 stamina; the new authority's copy
+    // (a puppet until now: no blow taken) wakes at full and starts from that word.
+    Say s;s.key=1;s.life=800;s.stamina=200;
+    auto c=carried(1500,1500,1500,1500,s);CHECK(c.changed&&c.life==1200&&c.stamina==300);
+    c=carried(1000,1500,100,1500,s);CHECK(!c.changed&&c.life==1000&&c.stamina==100);   // never raised: the copy stood lower
+    s.life=1000;s.stamina=1000;c=carried(1500,1500,1500,1500,s);CHECK(!c.changed&&c.life==1500&&c.stamina==1500);   // nothing lost
+    s.life=0;s.stamina=0;c=carried(1500,1500,1500,1500,s);CHECK(c.changed&&c.life==Epsilon&&c.stamina==Epsilon);   // down: the defeat is the condition's
+    c=carried(0.2f,1500,1500,1500,s);CHECK(c.life==0.2f&&c.stamina==Epsilon);           // below Epsilon already: kept
+    s.life=500;c=carried(50,0,40,0,s);CHECK(!c.changed&&c.life==50&&c.stamina==40);       // unknown full amounts: left alone
+    c=carried(std::numeric_limits<float>::quiet_NaN(),100,40,100,s);CHECK(std::isnan(c.life)&&c.stamina==Epsilon);
+}
 Hit nativeHit(uint64_t key,uint16_t attack=0x117){
     Hit h=hit(key,3,0);h.flags=FlagNative;Native& n=h.native;n.attackId=attack;n.joint=-1;n.reaction=1.5f;n.conscious=4.25f;
     n.posCm[0]=-123456;n.posCm[1]=7;n.posCm[2]=2147483647;n.normal[0]=32767;n.normal[1]=-32767;n.normal[2]=0;n.impulse[0]=-1;n.impulse[1]=2;n.impulse[2]=3;
@@ -681,7 +693,7 @@ void native(){
     CHECK(!parse("enemyhit tag 3 member 1 1 1 0 attack run","run")&&!parse("enemyhit tag 3 member 1 1 1 0 attack 117","run"));
 }
 int main(){
-    native();detecting();planning();threatOnly();able();parsing();
+    native();detecting();planning();carrying();threatOnly();able();parsing();
     container();legacy();unknownSections();poses();malformed();fuzz();budget();points_();sender();merging();receiver();handover();forged();admission();conditions();engagement();deciding();
     for(unsigned seed=1;seed<=24;++seed)simulate(seed,3000+uint64_t(seed)*173);
     if(failures){std::fprintf(stderr,"enemyhit test: %d failure(s)\n",failures);return 1;}

@@ -95,7 +95,15 @@ namespace mod_runtime {
                 else o<<" player "<<e->player<<" epoch "<<int(e->epoch)<<" mine "<<(e->player==config.playerId?"yes":"no")<<" handovers "<<e->handovers<<" claims "<<e->claims
                     <<" pin "<<(e->pin?std::to_string(e->pin):std::string("-"))<<" heard_ms "<<(mod::nowMs()-e->heardAt);
                 if(e){o<<std::fixed<<std::setprecision(2);for(const auto& [p,th]:e->threats){const double t=trapAuth.threatOf(*mk,p,mod::nowMs());if(t>0.005)o<<" threat_p"<<p<<" "<<t;}
-                    if(const auto h=hitActorOf(*mk))if(const auto v=readVitals(*h))o<<" cond "<<mod::enemyhit::conditionName(v->cond)<<" life "<<v->life<<"/"<<v->full;}
+                    if(const auto h=hitActorOf(*mk))if(const auto v=readVitals(*h))o<<" cond "<<mod::enemyhit::conditionName(v->cond)<<" life "<<v->life<<"/"<<v->full<<" stamina "<<v->stamina<<"/"<<v->fullStamina;
+                    // The Sams this game decides with and their distance to the member's place as this game knows it (`!`: unable).
+                    std::optional<mod::authority::Vec3> place;
+                    if(e->player==config.playerId){if(const auto h=hitActorOf(*mk))place=actorAt(*h);}
+                    else if(const auto wh=trapMirror.where(*mk,mod::nowMs()))place=wh->at;
+                    o<<" sams ";
+                    if(!place)o<<"noplace";
+                    else{const auto sams=liveSams();if(sams.empty())o<<"none";
+                        for(size_t k=0;k<sams.size();++k)o<<(k?",":"")<<"p"<<sams[k].player<<":"<<std::hypot(sams[k].at[0]-(*place)[0],sams[k].at[1]-(*place)[1])<<(sams[k].able?"":"!");}}
                 if(const auto v=engageView(*mk))o<<" engaged "<<v->engaged<<" noticed "<<v->noticed<<" suspicion "<<std::fixed<<std::setprecision(2)<<v->suspicion;
                 if(w)o<<" puppet "<<(w->puppet?"yes":"no")<<" asleep "<<(w->slept||w->asleep?"yes":"no")<<" steps "<<w->puppetSteps<<" snaps "<<w->puppetSnaps<<" sleeps "<<w->sleeps<<" wakes "<<w->wakes;
                 else o<<" walker none";

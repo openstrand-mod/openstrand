@@ -639,7 +639,7 @@ namespace mod_runtime {
             if(auth&&!samsRead){sams=liveSams();samsRead=true;}
             for(size_t i=0;i<places.size();++i){const auto mk=trapMemberKey(key,i);if(!mk)continue;
                 if(auth){   // sync=authority: the engaged Sam's game says it (authority.h); puppets are placed by tickPuppets
-                    trapAuth.track(*mk,t->second.owner,now,ts::trapOf(*mk));authKeys.insert(*mk);
+                    trapAuth.track(*mk,t->second.owner,now,ts::trapOf(*mk),0,key);authKeys.insert(*mk);
                     std::optional<mod::authority::Vec3> place;
                     if(trapAuth.mine(*mk,config.playerId))place=places[i].second;else if(const auto w=steer->trapMirror.where(*mk,now))place=w->at;
                     const auto why=lying||fallenOrStruck(*mk,now)?mod::authority::Why::None:trapAuth.decide(*mk,place,sams,config.playerId,now);
@@ -826,6 +826,23 @@ namespace mod_runtime {
         // What was done here is not a hit by this game's porter: what was seen moves with it, and the copies hear the condition.
         auto& seen=hits->hitSeen[h.key];seen={true,p.life,p.stamina,cond};
         hits->hitSpeak.set(h.key,cond,eh::permille(p.life,v->full),eh::permille(p.stamina,v->fullStamina));}
+    // A hand-over: the copy this game wakes was a puppet and took no blow, while the old authority's copy lost what the hits took.
+    // It starts from what the old authority last said of the member (enemyhit::carried: lowered, never raised), written where
+    // applyHit writes: the actor's pools and a realized copy's damage component's (its update writes them over the actor's).
+    void Runtime::carryPools(uint64_t key,uint64_t actor,uint64_t now){
+        namespace eh=mod::enemyhit;namespace sr=mod::spawnreg;
+        const auto said=hits->hitConds.latest(key,now);if(!said)return;
+        const auto v=readVitals(actor);if(!v)return;
+        const auto c=eh::carried(v->life,v->full,v->stamina,v->fullStamina,said->say);if(!c.changed)return;
+        static const auto poke=mod::mulegoal::nativePoke();
+        poke(actor+sr::ActorLife,&c.life,4);poke(actor+sr::ActorStamina,&c.stamina,4);
+        {uint64_t d=0,vt=0;
+         if(sampler->read(actor+mod::mulehit::ActorDamage,&d,8)&&d&&sampler->read(d,&vt,8)&&vt==sampler->base+mod::mulehit::DamageVtable){
+            poke(d+mod::mulehit::DamageLifeNow,&c.life,4);poke(d+mod::mulehit::DamageConsciousNow,&c.stamina,4);}}
+        hits->hitSeen[key]={true,c.life,c.stamina,v->cond};   // not a hit by this game's player
+        hits->hitSpeak.set(key,v->cond,eh::permille(c.life,v->full),eh::permille(c.stamina,v->fullStamina));
+        std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"ENEMYHIT carried key "<<mod::bosstrap::hexText(key)<<" from "<<said->from<<" life "<<v->life<<" -> "<<c.life
+            <<" stamina "<<v->stamina<<" -> "<<c.stamina<<" (the old authority's word at a hand-over)\n";note(o.str().c_str());}
     // A hit by this game's player on its copy of a member (detected, or the lab's): the threat is recorded here at once; on
     // the authority's own copy it is told to the others as threat only; on a puppet it is sent to the authority, and the
     // puppet gets back what only the authority decides.
@@ -951,7 +968,7 @@ namespace mod_runtime {
         const uint64_t self=config.playerId;
         for(const auto& [mk,m]:hits->hitActors){const bool mine=trapAuth.mine(mk,self);const auto it=hits->hitWasMine.find(mk);
             hits->hitRecv.observe(mk,mine,now);
-            if(it!=hits->hitWasMine.end()&&!it->second&&mine)hits->hitConds.forget(mk);
+            if(it!=hits->hitWasMine.end()&&!it->second&&mine){carryPools(mk,m.actor,now);hits->hitConds.forget(mk);}
             if(it!=hits->hitWasMine.end()&&it->second&&!mine)hits->hitSpeak.forget(mk);
             hits->hitWasMine[mk]=mine;}}
     void Runtime::tickEnemyHits(uint64_t now,std::vector<mod::enemyhit::Hit>& out){
