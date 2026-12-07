@@ -44,6 +44,7 @@ Ann and Bob stand a few metres apart; each game's cargo is the fake porter's (mo
                                                         CASES_WIRE_NO_MOVE, CASES_WIRE_NO_ARRIVE, CASES_POKE_IGNORED,
                                                         CASES_POKE_NOT_SENT)
   python3 test_cases_group.py WORLD LIBRARY PROPERTY    one property against another build
+  python3 test_cases_group.py WORLD --part PART         one part (PARTS below: some properties and mutant runs, side by side)
 """
 import ctypes as c
 import os
@@ -668,9 +669,40 @@ def kill(args):
     r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build'/mutant),prop],capture_output=True,text=True,timeout=300)
     assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED '+mutant,prop,r.returncode,r.stderr[-800:])
     return 'KILLED '+mutant+' '+prop
+# The parts of the test, one make target each (`pytest-cases_group-PART`, mod/Makefile) so test-par runs them side by side: the
+# properties and the mutant runs ('MUTANT.so:PROPERTY') of one area. Every property and every (mutant, property) pair of
+# MUTANTS is in exactly one part (checked on every run, and against the Makefile's list by --check-parts).
+PARTS={'ground':['shared','race','near','fake-cases-no-delete.so:shared','fake-cases-no-delete.so:race','fake-cases-reserve-near.so:near'],
+       'poke_move':['poke','move','default_on','fake-cases-poke-ignored.so:poke','fake-cases-poke-not-sent.so:poke','fake-cases-no-move.so:move'],
+       'life':['life','ground_life','fake-cases-no-life.so:life','fake-cases-ground-life-up.so:ground_life'],
+       'amount_map':['amount','map_take','map_off','fake-cases-no-amount.so:amount','fake-cases-map-no-tag.so:map_take'],
+       'reload':['reload','vehicle','shelf','fake-cases-truck-porter.so:vehicle'],
+       'give_lose':['give','lose','fake-cases-no-give.so:give','fake-cases-no-lose.so:lose'],
+       'story':['story_take','story_down','story_deliver','fake-cases-no-arrive.so:story_deliver','fake-cases-no-delete.so:story_take'],
+       'world_take':['world_take','world_unlink','fake-cases-world-off.so:world_take','fake-cases-world-untouched-sent.so:world_take','fake-cases-no-delete.so:world_take'],
+       'world_race':['world_race','world_off','fake-cases-world-off.so:world_race']}
+def check_parts():
+    """Every property and every (mutant, property) pair in exactly one part, none unknown."""
+    items=[i for part in PARTS.values() for i in part]
+    want=list(PROPERTIES)+[m+':'+p for m,props in MUTANTS.items() for p in props]
+    assert sorted(items)==sorted(want),('the parts do not hold every property and mutant run once',sorted(set(want)-set(items)),sorted(i for i in set(items) if items.count(i)>1 or i not in want))
+def item(args):
+    """One property (alone, against the unmutated build) or one mutant run, in a process of its own."""
+    world,name=args
+    if ':' in name:
+        mutant,prop=name.split(':');return kill((world,mutant,prop))
+    r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake.so'),name],capture_output=True,text=True,timeout=300)
+    assert r.returncode==0,('FAILED '+name,r.returncode,r.stderr[-1500:])
+    return 'ok '+name
 if __name__=='__main__':
+    check_parts()
+    if sys.argv[1:2]==['--list-parts']:print(' '.join(PARTS));sys.exit(0)
+    if sys.argv[1:2]==['--check-parts']:
+        assert sorted(sys.argv[2].split())==sorted(PARTS),('mod/Makefile CASES_GROUP_PARTS and PARTS differ',sys.argv[2],list(PARTS));print('parts ok');sys.exit(0)
     world=str(Path(sys.argv[1]).resolve())
-    if len(sys.argv)==4:
+    if len(sys.argv)==4 and sys.argv[2]=='--part':
+        for result in parallel(item,[(world,name) for name in PARTS[sys.argv[3]]]):print(result,flush=True)
+    elif len(sys.argv)==4:
         PROPERTIES[sys.argv[3]](Path(sys.argv[2]).resolve(),world)
     else:
         for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',world);print('ok',name,flush=True)

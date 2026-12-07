@@ -7,8 +7,8 @@
     make test-changed             only the units whose own inputs changed since they last passed (tools/test_cache.py)
     make test-quick               test-changed with MUTANT_SAMPLE=0.2
 
-Every test target of the mod and the world (their `test` rules list one target each), the steps of `test-base` (one
-target each), `test-core` and `test-launcher` is a unit. First the files the units share (fake.so, the server, the swarm
+Every test target of the mod, the world and the launcher (their `test` rules list one target each; an aggregate that
+only lists parts counts as its parts), the steps of `test-base` (one target each) and `test-core` is a unit. First the files the units share (fake.so, the server, the swarm
 tool) are built once, JOBS compilers at a time, so no two units build the same file. Then the units run longest first
 (from the times of earlier runs in $OPENSTRAND_TESTCACHE/../testtimes.json), at most JOBS at once, and a unit is not
 started while less than TEST_PAR_MIN_FREE_MB (default 3000) of memory is available unless it would be the only one
@@ -45,7 +45,10 @@ BASE_SUITE = {'base-common': 'common', 'base-redirect': 'redirect', 'base-dist':
 # Run by the mod's own test list too (build/discovery-test would be built twice at once).
 BASE_SKIP = {'base-discovery'}
 # Built once up front when their suite runs, whichever unit needs them.
-SHARED = {'world': ['build/openstrand-server'], 'mod': ['build/coop-swarm'], 'launcher': []}
+# Targets with no recipe that only list parts (game-thread-test-N, ...) and other tests: their prerequisites run as units
+# instead (running the aggregate too would repeat every part).
+AGGREGATES = {'game-thread-test', 'pytest-cases_group', 'launcher-mutants-test'}
+SHARED = {'world': ['build/openstrand-server'], 'mod': ['build/coop-swarm'], 'launcher': ['../world/build/openstrand-server', '../mod/build/coop-swarm']}
 
 
 def times_path():
@@ -74,10 +77,18 @@ def units_of(suite):
         return [(t, '.', t) for t in steps if t not in BASE_SKIP and BASE_SUITE.get(t, 'base') == suite]
     if suite == 'core':
         return [('core', '.', 'test-core')]
-    if suite == 'launcher':
-        return [('launcher', '.', 'test-launcher')]
-    targets = make_shard.prerequisites(str(ROOT / suite), 'test')
+    targets = expand(suite, make_shard.prerequisites(str(ROOT / suite), 'test'))
     return [(f'{suite}/{t}', suite, t) for t in targets]
+
+
+def expand(suite, targets):
+    """The targets with every aggregate replaced by the targets it lists (built files left out: the units build them),
+    each once, in order."""
+    out = []
+    for t in targets:
+        more = expand(suite, [d for d in make_shard.prerequisites(str(ROOT / suite), t) if '/' not in d]) if t in AGGREGATES else [t]
+        out += [m for m in more if m not in out]
+    return out
 
 
 def command(directory, target):
@@ -87,7 +98,7 @@ def command(directory, target):
 def shared_targets(suite, seeds=None):
     """The file targets under a suite's test rule (or under the SEEDS targets only), so they are built once before the units run."""
     directory = ROOT / suite
-    db = subprocess.run(['make', '--no-print-directory', '-C', str(directory), '-pq', 'test'], capture_output=True, text=True).stdout.splitlines()
+    db = subprocess.run(['make', '--no-print-directory', '-C', str(directory), '-pq', 'test', 'MAKE=true'], capture_output=True, text=True).stdout.splitlines()
     start = db.index('# Files') if '# Files' in db else 0
     phony, rules, recipe = set(), {}, set()
     for i, line in enumerate(db[start:], start):
@@ -246,7 +257,7 @@ def main():
     if not a.no_build:
         for directory in [d for d in ('mod', 'world', 'launcher') if d in {u[3] for u in units}]:
             mine = [u[2] for u in units if u[3] == directory]
-            targets = shared_targets(directory, mine) if directory != 'launcher' else []
+            targets = shared_targets(directory, mine)
             targets += [t for t in SHARED[directory] if t not in targets and not cached]
             if not targets:
                 continue

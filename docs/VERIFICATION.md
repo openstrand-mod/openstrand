@@ -1325,6 +1325,16 @@ defaults to the machine's threads divided by the units running (2 to 8). Units r
 (`~/.cache/openstrand/testtimes.json`). Each unit's output is in its own log; the summary shows the end of every
 failed one.
 
+**Parts.** A test that runs long is split into parts so the units can spread over `JOBS`: the launcher's `test` rule lists one
+target per Python test and one per stage of `launcher/test_mutants.py` (`make -C launcher launcher-mutants-core`), the world's
+mutants run as eight shards of the flat mutant list (`python3 world/test_mutants.py 3/8`), the mod's game thread tests are
+`game-thread-test-N` (13 parts, its mutant sweep `test_game_thread_mutants.py i/4` in four of them) and the case ledger's
+fake-world test is `pytest-cases_group-PART` (`PARTS` in `mod/test_cases_group.py`, each part runs its properties and mutant
+runs side by side). Two checks run with them: `game-thread-test-parts` (`mod/test_game_thread_parts.py`: no recipe line in
+two parts, no two parts writing the same mutant files, each part builds what it runs, every sweep shard once) and
+`pytest-cases_group-parts` (every property and mutant run in exactly one part). The old target names remain and run every
+part (`game-thread-test`, `pytest-cases_group`, `launcher-mutants-test`); test-par runs their parts as units instead.
+
 **Isolation.** Units run in one checkout at the same time, so no test may use a fixed port, a fixed temporary path or a
 build output another unit writes. Ports come from [tools/testports.py](../tools/testports.py): a random port in
 20000-29999 (or from `TEST_PORT_BASE`), claimed with an exclusive lock file until the test process exits, checked

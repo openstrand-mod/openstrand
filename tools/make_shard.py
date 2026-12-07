@@ -14,8 +14,9 @@ import sys
 
 
 def prerequisites(directory, target):
-    # -p prints make's database, -q runs nothing.
-    out = subprocess.run(['make', '--no-print-directory', '-C', directory, '-pq', target],
+    # -p prints make's database, -q runs nothing. MAKE=true: a recipe line with $(MAKE) runs even under -q, and the
+    # sub-make's database (another Makefile's `test:`) would come first.
+    out = subprocess.run(['make', '--no-print-directory', '-C', directory, '-pq', target, 'MAKE=true'],
                          capture_output=True, text=True).stdout.splitlines()
     start = out.index('# Files') if '# Files' in out else 0  # rules follow; variables (and defines) come before
     for i, line in enumerate(out[start:], start):

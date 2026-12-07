@@ -1201,113 +1201,140 @@ route-test: build/route-test
 	./build/route-test
 	python3 -B mutants.py --sources "route_test.cpp route.cpp" --prefix build/mutant-route- $(ROUTE_MUTANTS) && echo KILLED 34 route mutants
 .PHONY: route-test
-game-thread-test: build/pickuptarget-test build/commands-test build/quickchat-test build/carryplayer-test build/roster-test build/together-test build/zipline-levels-test build/ziplines-test build/structure-social-test build/groupsignals-test build/handover-test build/vehicleload-test build/groupsupply-test build/rescue-test build/groupreplay-test build/grouppings-test build/groupmarkers-test build/groupweather-test build/hudmarkers-test build/casemarkers-test build/roadshare-test build/groupevents-test build/othervehicles-test build/parked-test build/caseledger-test build/recprobe-test build/lostcargo-test build/livebuild-test build/groupsigns-test build/serverworld-test build/mapicons-test build/ui-test build/guard-test build/carts-test build/controls-test build/voidout-test build/mule-goal-test build/passenger-test build/place-test build/roads-test build/own-strand-test build/offer-strand-test build/received-test build/bts-test build/enemies-test build/orders-test build/game-thread-test build/puppet-test build/double-test build/pad-test build/cargo-test build/carry-visual-test build/structures-test build/body-test build/auto-continue-test build/marker-test build/gear-test build/ride-test build/stack-test build/online-test build/vitals-test build/likes-test build/nametag-test build/notice-test build/help-test build/debugmenu-test build/serverinfo-test build/chat-test build/strand-notices-test build/signals-test build/story-test build/enemy-poses-test build/others-test build/crowd-test build/fights-test build/storyboss-test build/testmode-test build/freebuild-test build/grouporders-test build/bodylod-test build/gestures-test build/groupscan-test build/walk-test
-	./build/story-test
-	./build/game-thread-test
-	./build/puppet-test
-	./build/double-test
-	./build/pad-test
-	./build/ui-test
-	python3 -B mutants.py --sources "ui_test.cpp ui.cpp discovery.cpp" --prefix build/mutant-ui- $(UI_MUTANTS) && echo KILLED 7 ui mutants
-	./build/cargo-test
-	./build/carry-visual-test
-	python3 -B mutants.py --sources "carry_visual_test.cpp carry_visual.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-carry- CARRY_ITEM CARRY_ITEM_OWN && echo KILLED 2 carry item mutants
+# The game thread tests in parts, one target per group of test binaries and their mutants, so tools/test_par.py runs
+# them side by side; the mutant sweep of test_game_thread_mutants.py runs as four shards (i/4). game-thread-test runs
+# every part, and game-thread-test-parts (test_game_thread_parts.py) checks that no line runs in two parts, each
+# part builds the binaries it runs, and the shards are all there once.
+GAME_THREAD_PARTS = game-thread-test-1 game-thread-test-2 game-thread-test-3 game-thread-test-4 game-thread-test-5 game-thread-test-6 game-thread-test-7 game-thread-test-8 game-thread-test-9 game-thread-test-10 game-thread-test-11 game-thread-test-12 game-thread-test-13
+.PHONY: $(GAME_THREAD_PARTS) game-thread-test-parts
+game-thread-test-1: build/nametag-test
+	./build/nametag-test
+	$(MAKE) gear-windows-test
+	python3 -B test_game_thread_mutants.py 1/4
+game-thread-test-2: build/structures-test build/likes-test build/own-strand-test build/help-test build/groupweather-test build/othervehicles-test build/handover-test build/ziplines-test
 	./build/structures-test
-	./build/walk-test
-	./build/body-test
-	./build/auto-continue-test
-	./build/marker-test
-	./build/gear-test
-	./build/ride-test
-	./build/stack-test
 	./build/likes-test
-	./build/signals-test
-	./build/online-test
-	./build/vitals-test
-	./build/testmode-test
-	python3 -B mutants.py --sources "$(TESTMODE_SRC)" --prefix build/mutant-testmode- TESTMODE_SHARED_RECORD TESTMODE_FORGET TESTMODE_RATE TESTMODE_CAP TESTMODE_ABOVE TESTMODE_THREAD TESTMODE_EVENT TESTMODE_DEAD TESTMODE_OWNER TESTMODE_BATTERY_GATE TESTMODE_BATTERY_OWNER TESTMODE_BATTERY_CLEAR TESTMODE_CEILING && echo KILLED 13 test mode mutants
-	./build/controls-test
-	./build/voidout-test
-	./build/passenger-test
-	./build/place-test
-	python3 -B mutants.py --sources "carry_place_test.cpp carry_place.cpp structures.cpp discovery.cpp" --prefix build/mutant-place- CARRY_ITEM CARRY_ITEM_OWN && echo KILLED 2 placed item mutants
-	./build/roads-test
 	./build/own-strand-test
-	./build/received-test
-	./build/offer-strand-test
-	./build/bts-test
-	./build/carts-test
-	for m in CARTS_VTABLE CARTS_ANY CARTS_ECHO CARTS_MANY CARTS_PLACE_KEPT_OLD CARTS_FORGET_KEEPS CARTS_WORLD_KEEPS CARTS_ANY_RECORD CARTS_CLAIM_ANYWHERE CARTS_TICKET_IS_ID CARTS_MENU_MOVES CARTS_CLOSE_MOVES CARTS_NO_SETTLE CARTS_ABSENT_GOES; do $(CXX) $(FLAGS) -DMUTANT_$$m carts_test.cpp carts.cpp carry_place.cpp discovery.cpp -o build/carts-mutant && if ./build/carts-mutant >/dev/null 2>&1; then echo SURVIVED $$m; exit 1; else echo KILLED MUTANT_$$m; fi; done
-	./build/pickuptarget-test
-	for m in PICKUPTARGET_ANY_HANDLER PICKUPTARGET_UNALIGNED; do $(CXX) $(FLAGS) -DMUTANT_$$m pickuptarget_test.cpp pickuptarget.cpp discovery.cpp -o build/mutant-pickuptarget && if ./build/mutant-pickuptarget >/dev/null 2>&1; then echo "SURVIVED $$m"; exit 1; else echo "KILLED $$m"; fi; done
-	./build/enemies-test
-	./build/enemy-poses-test
-	python3 -B mutants.py --sources "$(ENEMYPOS_SRC)" --prefix build/mutant-enemypos- ENEMYPOS_VTABLE ENEMYPOS_LIVE ENEMIES_RIDES && echo KILLED 3 MULE move mutants
-	./build/bodylod-test
-	python3 -B mutants.py --sources "$(BODYLOD_SRC)" --prefix build/mutant-bodylod-unit- $(BODYLOD_MUTANTS) && echo KILLED 9 body detail mutants
-	./build/mule-goal-test
-	python3 -B mutants.py --sources "$(MULEGOAL_SRC)" --prefix build/mutant-mulegoal- MULEGOAL_COMPONENT MULEGOAL_CAPACITY MULEGOAL_KEY MULEGOAL_INDEX MULEGOAL_OFFSET MULEGOAL_NEAR MULEGOAL_DSCOMPONENT MULEGOAL_AGREE MULEGOAL_AI_VTABLE MULEGOAL_WALKING MULEGOAL_D_VTABLE MULEGOAL_WRITABLE MULEGOAL_SAME MULEGOAL_REACH MULEGOAL_RUNNING MULEGOAL_PENDING && echo KILLED 16 mule goal mutants
-	./build/others-test
-	python3 -B mutants.py --sources "$(OTHERS_SRC)" --prefix build/mutant-others- BODIES_ONE_NEW BODIES_EVENT_QUIET OTHERS_STALE BODIES_HIDE BODIES_REMOVE BODIES_WORLD_REMOVE BODIES_EVENT BODIES_CROWD_EVENT BODIES_ONCE BODIES_RATE BODIES_MIX OTHERS_LABEL_BODY OTHERS_LABEL_NAME OTHERS_WEAR_BODY OTHERS_WEAR_MIX OTHERS_CARRY_LIMIT OTHERS_CARRY_NEAREST OTHERS_CARRY_FLAP OTHERS_CARRY_HIDDEN OTHERS_CARRY_PACK OTHERS_CARRY_MIX OTHERS_UNDRESS BODIES_BUDGET BODIES_ACQUIRE_BUDGET && echo KILLED 24 others mutants
-	./build/crowd-test
-	$(MAKE) storyboss-test
-	python3 -B mutants.py --sources "$(CROWD_SRC)" --prefix build/mutant-crowd- CROWD_NO_CARTS CROWD_BLOB_LENGTH CROWD_BLOB_TYPE CROWD_BLOB_RANGE CROWD_WHOLE CROWD_EVENTS_OFF CROWD_SEND_OFF CROWD_MIX CROWD_CAP CROWD_LEFT CROWD_CARRY_LOST CROWD_CARRY_BACK CROWD_ROSE CROWD_GATED && echo KILLED 13 crowd mutants
-	./build/guard-test
-	./build/orders-test
-	python3 -B mutants.py --sources "$(ORDERS_SRC)" --prefix build/mutant-orders-finish- FINISH_VARIANT FINISH_SIGNATURE FINISH_CATEGORY FINISH_STATE FINISH_INSTANCE FINISH_REMARK FINISH_BRANCH FINISH_UNITS FINISH_ORDER FINISH_ASK FINISH_MARK && echo KILLED 11 finish mutants
-	./build/notice-test
 	./build/help-test
-	./build/debugmenu-test
-	./build/commands-test
-	./build/serverinfo-test
-	./build/chat-test
-	./build/quickchat-test
-	./build/mapicons-test
-	./build/hudmarkers-test
-	python3 -B mutants.py --sources "$(HUDMARKERS_SRC)" --prefix build/mutant-hudmarkers- HUDMARKERS_HELP_LOOK && echo KILLED 1 HUD markers mutant
-	./build/casemarkers-test
-	python3 -B mutants.py --sources "$(CASEMARKERS_SRC)" --prefix build/mutant-casemarkers- $(CASEMARKERS_MUTANTS) && echo KILLED $(words $(CASEMARKERS_MUTANTS)) case markers mutants
-	./build/grouppings-test
-	python3 -B mutants.py --sources "$(GROUPPINGS_SRC)" --prefix build/mutant-grouppings- GROUPPINGS_HOLD GROUPPINGS_AIM_AXIS GROUPPINGS_AIM_REACH && echo KILLED 3 aimed ping mutants
-	./build/groupsignals-test
-	python3 -B mutants.py --sources "$(GROUPSIGNALS_SRC)" --prefix build/mutant-groupsignals- $(GROUPSIGNALS_MUTANTS) && echo KILLED 16 group signals mutants
-	./build/rescue-test
-	python3 -B mutants.py --sources "rescue_test.cpp rescue.cpp vitals.cpp nametag.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-pull-free- PULL_FREE_STATE PULL_FREE_OLD_CHAIN && echo KILLED 2 pull-free mutants
-	./build/groupmarkers-test
-	./build/groupscan-test
-	python3 -B mutants.py --sources "$(GROUPSCAN_SRC)" --prefix build/mutant-groupscan- $(GROUPSCAN_MUTANTS) && echo KILLED $(words $(GROUPSCAN_MUTANTS)) group scan mutants
-	./build/together-test
-	python3 -B mutants.py --sources "$(TOGETHER_SRC)" --prefix build/mutant-together- $(TOGETHER_MUTANTS) && echo KILLED 8 deliveries together mutants
-	./build/roster-test
-	python3 -B mutants.py --sources "$(ROSTER_SRC)" --prefix build/mutant-roster- $(ROSTER_MUTANTS) && echo KILLED 19 roster mutants
-	./build/carryplayer-test
-	python3 -B mutants.py --sources "$(CARRYPLAYER_SRC)" --prefix build/mutant-carryplayer- $(CARRYPLAYER_MUTANTS) && echo KILLED 17 carry mutants
 	./build/groupweather-test
-	./build/groupreplay-test
-	./build/roadshare-test
-	./build/groupevents-test
-	./build/groupsupply-test
-	./build/grouporders-test
 	./build/othervehicles-test
 	$(MAKE) caseledger-test
 	$(MAKE) casecourier-test
 	./build/handover-test
 	python3 -B mutants.py --sources "$(HANDOVER_SRC)" --prefix build/mutant-handover- $(HANDOVER_MUTANTS) && echo KILLED $(words $(HANDOVER_MUTANTS)) handover mutants
+	./build/ziplines-test
+game-thread-test-3: build/walk-test build/signals-test build/received-test build/debugmenu-test build/roster-test build/groupreplay-test build/vehicleload-test build/structure-social-test build/zipline-levels-test
+	./build/walk-test
+	./build/signals-test
+	./build/received-test
+	./build/debugmenu-test
+	./build/roster-test
+	python3 -B mutants.py --sources "$(ROSTER_SRC)" --prefix build/mutant-roster- $(ROSTER_MUTANTS) && echo KILLED 19 roster mutants
+	./build/groupreplay-test
 	./build/vehicleload-test
 	python3 -B mutants.py --sources "$(VEHICLELOAD_SRC)" --prefix build/mutant-vehicleload- $(VEHICLELOAD_MUTANTS) && echo KILLED 7 vehicleload mutants
 	$(MAKE) lostcargo-test
 	./build/structure-social-test
-	./build/parked-test
-	./build/livebuild-test
-	./build/groupsigns-test
-	./build/ziplines-test
 	./build/zipline-levels-test
+game-thread-test-4: build/story-test build/body-test build/online-test build/offer-strand-test build/crowd-test build/commands-test build/casemarkers-test build/roadshare-test build/serverworld-test
+	./build/story-test
+	./build/body-test
+	./build/online-test
+	./build/offer-strand-test
+	./build/crowd-test
+	$(MAKE) storyboss-test
+	python3 -B mutants.py --sources "$(CROWD_SRC)" --prefix build/mutant-crowd- CROWD_NO_CARTS CROWD_BLOB_LENGTH CROWD_BLOB_TYPE CROWD_BLOB_RANGE CROWD_WHOLE CROWD_EVENTS_OFF CROWD_SEND_OFF CROWD_MIX CROWD_CAP CROWD_LEFT CROWD_CARRY_LOST CROWD_CARRY_BACK CROWD_ROSE CROWD_GATED && echo KILLED 13 crowd mutants
+	./build/commands-test
+	./build/casemarkers-test
+	python3 -B mutants.py --sources "$(CASEMARKERS_SRC)" --prefix build/mutant-casemarkers- $(CASEMARKERS_MUTANTS) && echo KILLED $(words $(CASEMARKERS_MUTANTS)) case markers mutants
+	./build/roadshare-test
 	./build/serverworld-test
+game-thread-test-5: build/hudmarkers-test build/carryplayer-test build/groupevents-test build/freebuild-test
+	python3 -B mutants.py --sources "$(ENEMYPOS_SRC)" --prefix build/mutant-enemypos- ENEMYPOS_VTABLE ENEMYPOS_LIVE ENEMIES_RIDES && echo KILLED 3 MULE move mutants
+	./build/hudmarkers-test
+	python3 -B mutants.py --sources "$(HUDMARKERS_SRC)" --prefix build/mutant-hudmarkers- HUDMARKERS_HELP_LOOK && echo KILLED 1 HUD markers mutant
+	./build/carryplayer-test
+	python3 -B mutants.py --sources "$(CARRYPLAYER_SRC)" --prefix build/mutant-carryplayer- $(CARRYPLAYER_MUTANTS) && echo KILLED 17 carry mutants
+	./build/groupevents-test
 	./build/freebuild-test
+game-thread-test-6: build/game-thread-test build/ui-test build/auto-continue-test build/vitals-test build/bts-test build/pickuptarget-test build/serverinfo-test build/grouppings-test build/groupsupply-test build/strand-notices-test
+	./build/game-thread-test
+	./build/ui-test
+	python3 -B mutants.py --sources "ui_test.cpp ui.cpp discovery.cpp" --prefix build/mutant-ui- $(UI_MUTANTS) && echo KILLED 7 ui mutants
+	./build/auto-continue-test
+	./build/vitals-test
+	./build/bts-test
+	./build/pickuptarget-test
+	for m in PICKUPTARGET_ANY_HANDLER PICKUPTARGET_UNALIGNED; do $(CXX) $(FLAGS) -DMUTANT_$$m pickuptarget_test.cpp pickuptarget.cpp discovery.cpp -o build/mutant-pickuptarget && if ./build/mutant-pickuptarget >/dev/null 2>&1; then echo "SURVIVED $$m"; exit 1; else echo "KILLED $$m"; fi; done
+	./build/serverinfo-test
+	./build/grouppings-test
+	python3 -B mutants.py --sources "$(GROUPPINGS_SRC)" --prefix build/mutant-grouppings- GROUPPINGS_HOLD GROUPPINGS_AIM_AXIS GROUPPINGS_AIM_REACH && echo KILLED 3 aimed ping mutants
+	./build/groupsupply-test
 	./build/strand-notices-test
-	./build/nametag-test
-	$(MAKE) gear-windows-test
-	python3 -B test_game_thread_mutants.py
+game-thread-test-7: build/puppet-test build/carry-visual-test build/marker-test build/controls-test build/enemies-test build/bodylod-test build/chat-test build/groupsignals-test build/grouporders-test
+	./build/puppet-test
+	./build/carry-visual-test
+	python3 -B mutants.py --sources "carry_visual_test.cpp carry_visual.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-carry- CARRY_ITEM CARRY_ITEM_OWN && echo KILLED 2 carry item mutants
+	./build/marker-test
+	./build/controls-test
+	./build/enemies-test
+	./build/bodylod-test
+	python3 -B mutants.py --sources "$(BODYLOD_SRC)" --prefix build/mutant-bodylod-unit- $(BODYLOD_MUTANTS) && echo KILLED 9 body detail mutants
+	./build/chat-test
+	./build/groupsignals-test
+	python3 -B mutants.py --sources "$(GROUPSIGNALS_SRC)" --prefix build/mutant-groupsignals- $(GROUPSIGNALS_MUTANTS) && echo KILLED 16 group signals mutants
+	./build/grouporders-test
+game-thread-test-8: build/double-test build/gear-test build/testmode-test build/voidout-test build/enemy-poses-test build/mule-goal-test build/quickchat-test build/rescue-test build/parked-test
+	./build/double-test
+	./build/gear-test
+	./build/testmode-test
+	python3 -B mutants.py --sources "$(TESTMODE_SRC)" --prefix build/mutant-testmode- TESTMODE_SHARED_RECORD TESTMODE_FORGET TESTMODE_RATE TESTMODE_CAP TESTMODE_ABOVE TESTMODE_THREAD TESTMODE_EVENT TESTMODE_DEAD TESTMODE_OWNER TESTMODE_BATTERY_GATE TESTMODE_BATTERY_OWNER TESTMODE_BATTERY_CLEAR TESTMODE_CEILING && echo KILLED 13 test mode mutants
+	./build/voidout-test
+	./build/enemy-poses-test
+	./build/mule-goal-test
+	python3 -B mutants.py --sources "$(MULEGOAL_SRC)" --prefix build/mutant-mulegoal- MULEGOAL_COMPONENT MULEGOAL_CAPACITY MULEGOAL_KEY MULEGOAL_INDEX MULEGOAL_OFFSET MULEGOAL_NEAR MULEGOAL_DSCOMPONENT MULEGOAL_AGREE MULEGOAL_AI_VTABLE MULEGOAL_WALKING MULEGOAL_D_VTABLE MULEGOAL_WRITABLE MULEGOAL_SAME MULEGOAL_REACH MULEGOAL_RUNNING MULEGOAL_PENDING && echo KILLED 16 mule goal mutants
+	./build/quickchat-test
+	./build/rescue-test
+	python3 -B mutants.py --sources "rescue_test.cpp rescue.cpp vitals.cpp nametag.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-pull-free- PULL_FREE_STATE PULL_FREE_OLD_CHAIN && echo KILLED 2 pull-free mutants
+	./build/parked-test
+game-thread-test-9: build/pad-test build/ride-test build/passenger-test build/place-test build/others-test build/guard-test build/mapicons-test build/groupscan-test build/livebuild-test
+	./build/pad-test
+	./build/ride-test
+	./build/passenger-test
+	./build/place-test
+	python3 -B mutants.py --sources "carry_place_test.cpp carry_place.cpp structures.cpp discovery.cpp" --prefix build/mutant-place- CARRY_ITEM CARRY_ITEM_OWN && echo KILLED 2 placed item mutants
+	./build/others-test
+	python3 -B mutants.py --sources "$(OTHERS_SRC)" --prefix build/mutant-others- BODIES_ONE_NEW BODIES_EVENT_QUIET OTHERS_STALE BODIES_HIDE BODIES_REMOVE BODIES_WORLD_REMOVE BODIES_EVENT BODIES_CROWD_EVENT BODIES_ONCE BODIES_RATE BODIES_MIX OTHERS_LABEL_BODY OTHERS_LABEL_NAME OTHERS_WEAR_BODY OTHERS_WEAR_MIX OTHERS_CARRY_LIMIT OTHERS_CARRY_NEAREST OTHERS_CARRY_FLAP OTHERS_CARRY_HIDDEN OTHERS_CARRY_PACK OTHERS_CARRY_MIX OTHERS_UNDRESS BODIES_BUDGET BODIES_ACQUIRE_BUDGET && echo KILLED 24 others mutants
+	./build/guard-test
+	./build/mapicons-test
+	./build/groupscan-test
+	python3 -B mutants.py --sources "$(GROUPSCAN_SRC)" --prefix build/mutant-groupscan- $(GROUPSCAN_MUTANTS) && echo KILLED $(words $(GROUPSCAN_MUTANTS)) group scan mutants
+	./build/livebuild-test
+game-thread-test-10: build/cargo-test build/stack-test build/roads-test build/carts-test build/orders-test build/notice-test build/groupmarkers-test build/together-test build/groupsigns-test
+	./build/cargo-test
+	./build/stack-test
+	./build/roads-test
+	./build/carts-test
+	for m in CARTS_VTABLE CARTS_ANY CARTS_ECHO CARTS_MANY CARTS_PLACE_KEPT_OLD CARTS_FORGET_KEEPS CARTS_WORLD_KEEPS CARTS_ANY_RECORD CARTS_CLAIM_ANYWHERE CARTS_TICKET_IS_ID CARTS_MENU_MOVES CARTS_CLOSE_MOVES CARTS_NO_SETTLE CARTS_ABSENT_GOES; do $(CXX) $(FLAGS) -DMUTANT_$$m carts_test.cpp carts.cpp carry_place.cpp discovery.cpp -o build/carts-mutant && if ./build/carts-mutant >/dev/null 2>&1; then echo SURVIVED $$m; exit 1; else echo KILLED MUTANT_$$m; fi; done
+	./build/orders-test
+	python3 -B mutants.py --sources "$(ORDERS_SRC)" --prefix build/mutant-orders-finish- FINISH_VARIANT FINISH_SIGNATURE FINISH_CATEGORY FINISH_STATE FINISH_INSTANCE FINISH_REMARK FINISH_BRANCH FINISH_UNITS FINISH_ORDER FINISH_ASK FINISH_MARK && echo KILLED 11 finish mutants
+	./build/notice-test
+	./build/groupmarkers-test
+	./build/together-test
+	python3 -B mutants.py --sources "$(TOGETHER_SRC)" --prefix build/mutant-together- $(TOGETHER_MUTANTS) && echo KILLED 8 deliveries together mutants
+	./build/groupsigns-test
+game-thread-test-11:
+	python3 -B test_game_thread_mutants.py 2/4
+game-thread-test-12:
+	python3 -B test_game_thread_mutants.py 3/4
+game-thread-test-13:
+	python3 -B test_game_thread_mutants.py 4/4
+game-thread-test-parts:
+	python3 -B test_game_thread_parts.py Makefile
+# game-thread-test runs every part (test-par runs them as units instead) and builds these as before (their own
+# targets run them).
+test: $(GAME_THREAD_PARTS) game-thread-test-parts
+game-thread-test: $(GAME_THREAD_PARTS) game-thread-test-parts build/caseledger-test build/recprobe-test build/lostcargo-test build/fights-test build/storyboss-test build/gestures-test
 .PHONY: game-thread-test
 
 build/puppet-test.exe: puppet_test.cpp puppet.cpp pose.cpp discovery.cpp puppet.h codepins.h | build
@@ -2016,7 +2043,16 @@ $(eval $(call world_test,bugmark_group,test_bugmark_group.py ../world/build/open
 $(eval $(call world_test,pings_group,test_pings_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,signals_group,test_signals_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,handover_group,test_handover_group.py ../world/build/openstrand-server))
-$(eval $(call world_test,cases_group,test_cases_group.py ../world/build/openstrand-server))
+# The case ledger test in parts (PARTS in test_cases_group.py, each runs its properties and mutant runs side by side):
+# one target each, so test-par runs them side by side; pytest-cases_group runs every part.
+CASES_GROUP_PARTS = ground poke_move life amount_map reload give_lose story world_take world_race
+.PHONY: pytest-cases_group $(CASES_GROUP_PARTS:%=pytest-cases_group-%) pytest-cases_group-parts
+$(CASES_GROUP_PARTS:%=pytest-cases_group-%): pytest-cases_group-%: $(call pytest_inputs,test_cases_group.py ../world/build/openstrand-server)
+	python3 -B test_cases_group.py ../world/build/openstrand-server --part $*
+pytest-cases_group-parts:
+	python3 -B test_cases_group.py --check-parts "$(CASES_GROUP_PARTS)"
+pytest-cases_group: pytest-cases_group-parts $(CASES_GROUP_PARTS:%=pytest-cases_group-%)
+test: pytest-cases_group-parts $(CASES_GROUP_PARTS:%=pytest-cases_group-%)
 $(eval $(call world_test,story_state_group,test_story_state_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,storypanel_group,test_storypanel_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,vehicleload_group,test_vehicleload_group.py ../world/build/openstrand-server))

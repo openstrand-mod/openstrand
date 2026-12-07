@@ -77,6 +77,13 @@ families.append(('storycases',['WALL','SCOPE','LOADING','SINGLE','MULTI_GOAL'],[
 families.append(('story_finish',['REFUSAL','POLICY_REFUSAL'],['groupevents_test.cpp','groupevents.cpp']))
 families.append(('early',['PARSE','REFUSAL'],['groupevents_test.cpp','groupevents.cpp']))
 families.append(('cargosnapshot',['FIRST511','STOP','SECOND','STAMP','AREA','MOD','SUMMARY','BOUNDS'],['cargo_snapshot_test.cpp','cargo_snapshot.cpp','cargo.cpp','discovery.cpp']))
+# A shard 'i/n' runs every n-th mutant of the flat list (family by family) from the i-th: `make -j` and test-par run the shards
+# side by side, each with a slice of every family. Family names select families instead.
+import re
+shard=[a for a in sys.argv[1:] if re.fullmatch(r'\d+/\d+',a)]
+if shard:
+    index,count=map(int,shard[0].split('/'));assert 1<=index<=count,'shard i/n needs 1 <= i <= n'
+    sys.argv=[a for a in sys.argv if a!=shard[0]]
 unknown=[a for a in sys.argv[1:] if a not in [f[0] for f in families]]
 if unknown:sys.exit('no such mutant family: '+' '.join(unknown))   # a misspelt name must not pass with nothing run
 families=[f for f in families if not sys.argv[1:] or f[0] in sys.argv[1:]]
@@ -94,5 +101,6 @@ with tempfile.TemporaryDirectory() as directory:
     for family,names,sources in families:keep.update(mutants.select(['MUTANT_'+family.upper()+'_'+n for n in names],[ROOT/s for s in sources],report=False))
     jobs=[j for j in jobs if 'MUTANT_'+j[0].upper()+'_'+j[1] in keep]
     if len(jobs)<total:print(f'mutants: ran {len(jobs)}, skipped {total-len(jobs)} of {total} (MUTANT_SAMPLE; see mutants.py)',flush=True)
+    if shard:jobs=jobs[index-1::count];print(f'mutants: shard {index}/{count} runs {len(jobs)} of them',flush=True)
     for macro in mutants.parallel(one,jobs):
         print('KILLED',macro,flush=True)
