@@ -17,7 +17,7 @@ SRC = casemarkers.cpp bodypool.cpp hotload.cpp hotload_host.cpp spawnfront.cpp s
 HEADERS = wrapguard.h bodypool.h hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h trapsteer.h worldmules.h enemyanim.h muleengage.h enemyhit.h posehook.h mulehit.h enemypose.h animmsg.h authority.h moverclamp.h whaleclamp.h mulepool.h weaponslots.h spawnreg.h spawnkinds.h trapopts.h assets.h btareas.h muleat.h bossapi.h unitcensus.h godmode.h multiboss.h bosstrap.h humanload.h arenakinds.h arenaload.h arenaplan.h bossstate.h roomexit.h vehiclebody.h fast_timers.h death_pose.h photo_mode.h groupmules.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h storycases.h cutscenevote.h ../world/cutscenevote.h ../world/storycases.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h jobeditor.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h patrolpath.h enemy_poses.h signals.h ui.h orderload.h carts.h controls.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h ordernames.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h multitarget.h writewatch.h mstate.h mstate_glue.inc tarstructs.h tarstructs_glue.inc labreads.h labreads_glue.inc runtime.h lpredirect.h perception.h perception_hooks.h
 SRC += cargo_snapshot.cpp
 HEADERS += cargo_snapshot.h
-HEADERS += modlog.h safecopy.h safecopy.inc codepins.h
+HEADERS += modlog.h safecopy.h safecopy.inc codepins.h gamelayout.h bt_layout.h
 HEADERS += caseledger.h casecourier.h
 SRC += bt_identity.cpp bt_authority.cpp bt_snapshot.cpp btworld.cpp mod_runtime_bts.cpp
 HEADERS += bt_identity.h bt_authority.h bt_snapshot.h btworld.h
@@ -162,7 +162,7 @@ MODFEAT_WINFLAGS = $(MODFEAT_FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static
 # The module holds the spawn registry while it is loaded (spawnfront.h) and runs the read-only unitcensus on its own reader.
 # It also answers the perception lab's reads (perception.h: `perc mgr|ais|ai|stims`) on its own reader.
 MODFEAT_SRC = modfeat.cpp bodypool.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp bossfront.cpp bossplace.cpp bossapi.cpp spawners.cpp multiboss.cpp enemy_poses.cpp enemies.cpp unitcensus.cpp perception.cpp discovery.cpp ../core/core.cpp
-MODFEAT_HEADERS = modfeat_abi.h bodypool.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h bossapi.h spawners.h multiboss.h spawnreg.h spawnkinds.h trapopts.h assets.h unitcensus.h perception.h discovery.h enemy_poses.h enemies.h
+MODFEAT_HEADERS = modfeat_abi.h bodypool.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h bossapi.h spawners.h multiboss.h spawnreg.h spawnkinds.h trapopts.h assets.h unitcensus.h perception.h discovery.h enemy_poses.h enemies.h gamelayout.h bt_layout.h
 build/modfeat.dll: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
 	$(MINGW) $(MODFEAT_WINFLAGS) $(if $(MODFEAT_BUILD),'-DMODFEAT_BUILD="$(MODFEAT_BUILD)"') -shared $(MODFEAT_SRC) -o $@ -lbcrypt
 # Game-free tests: the resident core (hotload_test.cpp, its mutants), then the host loading, reloading and unloading
@@ -569,6 +569,12 @@ mutant-audit:
 	python3 -B mutant_audit.py
 	python3 -B -m unittest -q test_mutant_audit
 test: mutant-audit
+# Raw game layout in the sources only goes down: name it in gamelayout.h / bt_layout.h (layout_audit.py).
+.PHONY: layout-audit
+layout-audit:
+	python3 -B layout_audit.py
+	python3 -B -m unittest -q test_layout_audit
+test: layout-audit
 .PHONY: all identity host test FORCE
 
 build/vehicle-test: vehicle_test.cpp vehicle.cpp vehicle.h discovery.cpp fake_memory.h discovery_signatures.h | build

@@ -1,0 +1,85 @@
+#pragma once
+// The BT (gazer, hunter, catcher, jellyfish) layout for the pinned build (13300582), one definition each, named after
+// the game's classes (RTTI where it has them; the managers have no RTTI and are named by their strings). Evidence: the
+// BT subsystem map's object model (sections 1-2 and 5.6) and mod/game_offsets.md. The actor manager and game actor
+// layout (units, actors, NoActor) are in gamelayout.h. layout_audit.py holds the line (see gamelayout.h).
+#include "gamelayout.h"
+#include <cstdint>
+
+namespace mod::game {
+
+// The four BT managers, ticked back to back by the DS game-system update 0x2e108b0.
+// Gazer manager G (0x19a0, vtable 0x3da5e08, no RTTI): ids +0x78/+0x80, timefall +0x238, areas +0x320/+0x328,
+// active +0x330.
+namespace GazerManager {
+constexpr uint64_t Slot=0x7bebec0,Vtable=0x3da5e08;
+constexpr uint64_t IdCount=0x78,Ids=0x80,Timefall=0x238,AreaCount=0x320,Areas=0x328,Active=0x330;
+}
+// Hunter manager H (0x250, built inline, no vtable): +0x140 an 8-byte weak link to the hand crowd.
+namespace HunterManager {
+constexpr uint64_t Slot=0x7becbd0;
+constexpr uint64_t CrowdWeak=0x140;
+}
+// "DSCatcherJellyfishManager" J (0x120, vtable 0x3e09388, no RTTI).
+namespace DSCatcherJellyfishManager { constexpr uint64_t Slot=0x7becbc0,Vtable=0x3e09388; }
+// "DSCatcherManager" C (0x4f0, vtable 0x3daf258, no RTTI; ctor 0x29f12c0): fight records +0x88 (count) / +0x90,
+// running +0xa0, cleared +0xa8 / +0xb0, first parameter +0xc0, lock +0xe8, craters +0x280, pending +0x290, crater
+// resource +0x2a0, counter +0x2a8, dirty +0x2ac, territory lock +0x300, territories +0x308 (count) / +0x310, picked
+// +0x328, eligible +0x330 (count) / +0x338.
+namespace DSCatcherManager {
+constexpr uint64_t Slot=0x7bee060,Vtable=0x3daf258;
+constexpr uint64_t RecordCount=0x88,Records=0x90,Running=0xa0,ClearedCount=0xa8,Cleared=0xb0,FirstParam=0xc0,Lock=0xe8,
+    Craters=0x280,Pending=0x290,CraterResource=0x2a0,CraterCounter=0x2a8,CraterDirty=0x2ac,TerritoryLock=0x300,
+    TerritoryCount=0x308,Territories=0x310,Picked=0x328,EligibleCount=0x330,Eligible=0x338;
+}
+// One catcher fight record (stride 0x110): entity +0x0, id +0x20 / +0x24, type +0x28, flags +0x2c, territory +0x30,
+// ended +0xf0, percent +0xf4, slot +0x104.
+namespace CatcherRecord {
+constexpr uint64_t Stride=0x110;
+constexpr uint64_t Entity=0x0,Id=0x20,Id2=0x24,Type=0x28,Flags=0x2c,Territory=0x30,Ended=0xf0,Percent=0xf4,Slot=0x104;
+}
+// DSCatcherTerritoryLocator: UUID +0x8, centre +0x20, resource +0x70, radius +0x80, annihilation radius +0x84,
+// parameter +0x88, scene +0x1e0.
+namespace DSCatcherTerritoryLocator {
+constexpr uint64_t Vtable=0x3daf128;
+constexpr uint64_t UUID=0x8,Centre=0x20,Resource=0x70,Radius=0x80,AnnihilationRadius=0x84,Param=0x88,Scene=0x1e0;
+}
+// A gazer actor (DSGazerGameActor): cause +0xcc, killer +0xd0, state +0xe8, life +0x180, detect +0x1a8, flags +0x1b4.
+namespace DSGazerGameActor {
+constexpr uint64_t Vtable=0x3da5768;
+constexpr uint64_t Cause=0xcc,Killer=0xd0,State=0xe8,Life=0x180,Detect=0x1a8,Flags=0x1b4;
+}
+namespace DSGazerGameActorUnit { constexpr uint64_t Vtable=0x3da58a8; }
+namespace DSCatcherJellyfishGameActorUnit { constexpr uint64_t Vtable=0x3da81d8; }
+namespace DSCatcherGameActor { constexpr uint64_t Vtable=0x3daf3e8; }
+namespace DSCatcherGameActorUnit { constexpr uint64_t Vtable=0x3daf530; }
+// DSCatcherBaseComponent: full +0x138, life +0x13c, bar +0x140, target +0x200, holds +0x262, annihilation +0x290.
+namespace DSCatcherBaseComponent {
+constexpr uint64_t Vtable=0x3daf340;
+constexpr uint64_t Full=0x138,Life=0x13c,Bar=0x140,Target=0x200,Holds=0x262,Annihilation=0x290;
+}
+namespace DSCatcherTitanComponent { constexpr uint64_t Vtable=0x3dae7a0; }
+namespace DSCatcherTitanDamageComponent { constexpr uint64_t Vtable=0x3dac080; }
+namespace DSCatcherTitanPath { constexpr uint64_t Slot=0x7befe48,Vtable=0x3db4d88; }
+// A BT unit's resource: pool +0x20, entities +0x24, body +0x38, original +0x40, catcher type byte +0x58 (catchers only:
+// a gazer's +0x58 is its DefaultConfig pointer), parameter +0x60.
+namespace BtUnitResource {
+constexpr uint64_t Pool=0x20,Entities=0x24,Body=0x38,Original=0x40,CatcherType=0x58,Param=0x60;
+}
+// The catcher natives (DSCatcherManager methods; prologues pinned in codepins.h where called).
+namespace CatcherNative {
+constexpr uint64_t Request=0x29fafb0,Notify=0x2a1c0e0,RecordEnd=0x2a6ad30,EndReason=0x2a6cf20,Command=0x2a928c0,
+    FightRuns=0x2a15050,InSphere=0x2a158e0,Eligible=0x2a15c00,InEligibleTerritory=0x2a15b40,List=0x2a1cc50,
+    Unlist=0x2a270c0,CraterGrow=0x2a6a260,GazerSetup=0x2994b40,JellySetup=0x29aad00;
+}
+
+// ---- Additions while the migration runs (folded into the sections above afterwards) ---------------------------------
+// group-a additions
+
+// group-b additions
+
+// group-c additions
+
+// group-d additions
+
+}
