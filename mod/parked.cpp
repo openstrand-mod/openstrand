@@ -283,7 +283,7 @@ Api nativeApi(discovery::Sampler& s){
        ||!same(StringFrom,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9})||!same(StringFree,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x19}))
         throw std::runtime_error("the game's vehicle request or release differs from the pinned build");
     uint64_t g=0;
-    if(!q(s,b+game::DSVehicleMotorbike::Vtable,g)||g!=b+0x2f6bb60||!q(s,b+game::DSVehicleTruck::Vtable,g)||g!=b+0x2f6bcb0||!q(s,b+game::DSVehicleMotorbikeGameActorUnit::Vtable,g)||g!=b+0x2f6bbb0||!q(s,b+game::DSVehicleTruckGameActorUnit::Vtable,g)||g!=b+0x2f6bd00)
+    if(!q(s,b+game::DSVehicleMotorbike::Vtable,g)||g!=b+game::DSVehicleMotorbike::GetRTTI||!q(s,b+game::DSVehicleTruck::Vtable,g)||g!=b+game::DSVehicleTruck::GetRTTI||!q(s,b+game::DSVehicleMotorbikeGameActorUnit::Vtable,g)||g!=b+0x2f6bbb0||!q(s,b+game::DSVehicleTruckGameActorUnit::Vtable,g)||g!=b+0x2f6bd00)
         throw std::runtime_error("vehicle tables differ from the pinned build");
     auto* sp=&s;
     auto unit=[sp,b](uint8_t kind)->uint64_t{   // the game's vehicle unit of this kind, its class checked

@@ -113,7 +113,7 @@ Api nativeApi(discovery::Sampler& s){
         {"vehicle pool record",0x2f51e90,{0x48,0x8d,0x05,0x79,0x0a,0xed,0x00,0xc7,0x41,0x08,0x00,0x00,0x7a,0x44,0x48,0x89,0x01,0x33,0xc0,0x48,0x89,0x41,0x30,0x48}}};
     static codepins::Once checked;checked.require(s,entries,"ride functions");
     const uint64_t bike=s.base+game::DSVehicleMotorbike::Vtable,truck=s.base+game::DSVehicleTruck::Vtable,mover=s.base+0x3e28010;uint64_t g=0;
-    require(q(s,bike,g)&&g==s.base+0x2f6bb60&&q(s,truck,g)&&g==s.base+0x2f6bcb0&&q(s,mover,g)&&g==s.base+0x2f6be60,"vehicle vtables differ from pinned image");
+    require(q(s,bike,g)&&g==s.base+game::DSVehicleMotorbike::GetRTTI&&q(s,truck,g)&&g==s.base+game::DSVehicleTruck::GetRTTI&&q(s,mover,g)&&g==s.base+0x2f6be60,"vehicle vtables differ from pinned image");
     using CreateFn=uint64_t(*)(uint64_t,const uint16_t*,const Transform*,float);using RemoveFn=void(*)(uint64_t,uint64_t);
     using TargetFn=void(*)(uint64_t,const Transform*);using RecordFn=void(*)(uint64_t);
     auto create=reinterpret_cast<CreateFn>(s.base+entries[0].rva);auto remove=reinterpret_cast<RemoveFn>(s.base+entries[1].rva);
