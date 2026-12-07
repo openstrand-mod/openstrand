@@ -141,8 +141,6 @@ int main(){
     checkFaster(f.groupWearGraceMs,n.groupWearGraceMs);
     checkFaster(f.groupWeatherResendMs,n.groupWeatherResendMs);
     checkFaster(f.groupWeatherRenewMs,n.groupWeatherRenewMs);
-    checkFaster(f.weatherRenewMs,n.weatherRenewMs);
-    checkFaster(f.weatherCheckMs,n.weatherCheckMs);
     checkFaster(f.groupMulesLookMs,n.groupMulesLookMs);
     checkFaster(f.groupMulesSendMs,n.groupMulesSendMs);
     checkFaster(f.groupMulesClaimStaleMs,n.groupMulesClaimStaleMs);

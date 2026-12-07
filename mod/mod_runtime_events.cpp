@@ -1125,15 +1125,13 @@ namespace mod_runtime {
         for(auto& a:reads)for(auto& e:a.events){
             if(e.kind!="level")continue;
             auto f=byKey.find(e.key);if(f==byKey.end()||int64_t(f->second->record.level)>=e.value)continue;
-            auto done=levelApi.raise(f->second->record.object,uint32_t(e.value));levelApplied[e.key]=uint32_t(e.value);levelSeen[e.key]=uint32_t(e.value);
+            // Seen at the raised level: the rise it makes here is not told back to the server.
+            auto done=levelApi.raise(f->second->record.object,uint32_t(e.value));levelSeen[e.key]=uint32_t(e.value);
             note(("LEVEL another player raised "+f->second->online+" to level "+std::to_string(e.value)+": "+done+"\n").c_str());}
         for(auto& [k,s]:byKey){
             const uint32_t lv=s->record.level;auto it=levelSeen.find(k);
             if(it==levelSeen.end()){levelSeen[k]=lv;continue;}
             if(lv>it->second){it->second=lv;
-#ifndef MUTANT_LEVEL_ECHO
-                if(levelApplied.count(k)&&levelApplied[k]>=lv)continue;
-#endif
                 if(levelPrimed){out.push_back({"level",k,int64_t(lv)});note(("LEVEL "+s->online+" rose to level "+std::to_string(lv)+" here -> server\n").c_str());}}}
         levelPrimed=true;
     }

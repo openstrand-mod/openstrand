@@ -153,8 +153,6 @@ Central definitions live in [`world/fast_timers.h`](../../world/fast_timers.h) (
 | `mod.groupWearGraceMs` | 60000 ms | 2000 ms | `mod/groupwear.cpp:26` |
 | `mod.groupWeatherResendMs` | 20000 ms | 1000 ms | `mod/groupweather.cpp:28` |
 | `mod.groupWeatherRenewMs` | 15000 ms | 1000 ms | `mod/groupweather.cpp:46` |
-| `mod.weatherRenewMs` | 15000 ms | 1000 ms | `mod/weather.cpp:46` |
-| `mod.weatherCheckMs` | 2000 ms | 250 ms | `mod/weather.cpp:33` |
 | `mod.environmentPeriodMs` | 30000 ms | 1000 ms | `mod/environment.cpp:112` |
 | `mod.groupMulesLookMs` | 200 ms | 100 ms | `mod/mod.cpp:5444` |
 | `mod.groupMulesSendMs` | 500 ms | 150 ms | `mod/mod.cpp:5466` |

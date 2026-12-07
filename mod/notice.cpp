@@ -11,26 +11,17 @@
 #include <windows.h>
 #endif
 namespace mod::notice {
-std::u16string text(Kind kind,const std::string& partnerName){
-    auto name=mod::nametag::fromUtf8(partnerName);
+std::u16string text(Kind kind,const std::string& playerName){
+    auto name=mod::nametag::fromUtf8(playerName);
     while(!name.empty()&&name.back()==u' ')name.pop_back();
     if(name.empty())name=u"Your partner";
     switch(kind){
-    case Kind::Joined:return name+u" joined your session.";
-    case Kind::Left:return name+u" left the session.";
-    case Kind::Alone:return u"No partner yet. If this lasts, check the firewall on both PCs.";
-    case Kind::Away:return name+u" is away (cutscene or private room).";
-    case Kind::Back:return name+u" is back.";
     case Kind::Liked:return name+u" sent you a like.";
     case Kind::Down:return name+u" is down.";
     case Kind::Up:return name+u" is back on his feet.";
     case Kind::Caught:return name+u" has been caught by BTs.";
     case Kind::Free:return name+u" got free.";
     case Kind::Call:return name+u" is calling out.";
-    case Kind::Slow:return u"The connection to "+name+u" is slow. You see each other a moment late.";
-    case Kind::Steady:return u"The connection to "+name+u" is steady again.";
-    case Kind::Episode:return name+u" is in a different episode. Start from the same save to share the story.";
-    case Kind::Scan:return name+u" scanned the area.";
     case Kind::Strand:return {};   // its line comes finished (Notifier::strand)
     case Kind::Route:return {};    // its line comes finished (Notifier::route)
     case Kind::Test:return {};     // its line comes finished (Notifier::test)
@@ -54,7 +45,7 @@ Notifier::Entry& Notifier::add(Kind kind,const std::string& name,uint64_t now,Pr
 #ifdef MUTANT_NOTICE_STORY_BOUND
     while(queue.size()>=MaxPending)queue.pop_front();
 #endif
-    Entry e;e.kind=kind;e.name=name;e.since=now;e.nextTry=now;e.named=kind!=Kind::Joined||!name.empty();queue.push_back(std::move(e));return queue.back();
+    Entry e;e.kind=kind;e.name=name;e.since=now;e.nextTry=now;queue.push_back(std::move(e));return queue.back();
 }
 void Notifier::story(const std::u16string& line,uint64_t now){
 #ifndef MUTANT_NOTICE_STORY_MERGE
@@ -62,106 +53,7 @@ void Notifier::story(const std::u16string& line,uint64_t now){
 #endif
     add(Kind::Story,{},now,Priority::Story).line=line;
 }
-void Notifier::status(uint64_t now,bool connected,bool down,bool caught){
-    if(!connected){down_=caught_=false;return;}
-#ifndef MUTANT_NOTICE_DOWN_ONCE
-    if(down!=down_){down_=down;add(down?Kind::Down:Kind::Up,lastName_,now);}
-#else
-    if(down){down_=true;add(Kind::Down,lastName_,now);}else if(down_){down_=false;add(Kind::Up,lastName_,now);}
-#endif
-    // Caught and then down is one story: "got free" is only told when he is not down.
-    if(caught!=caught_){
-        caught_=caught;
-        if(caught)add(Kind::Caught,lastName_,now);
-#ifndef MUTANT_NOTICE_FREE_DOWN
-        else if(!down)add(Kind::Free,lastName_,now);
-#else
-        else add(Kind::Free,lastName_,now);
-#endif
-    }
-}
-void Notifier::call(uint64_t now,bool connected,bool calling){
-    if(!connected){calling_=false;return;}
-    bool started=calling&&!calling_;calling_=calling;
-    if(!started)return;
-#ifndef MUTANT_NOTICE_CALL_GAP
-    if(callTold_&&now-lastCall_<CallGapMs)return;
-#endif
-    callTold_=true;lastCall_=now;add(Kind::Call,lastName_,now);
-}
-void Notifier::scan(uint64_t now,bool connected){
-    if(!connected)return;
-#ifndef MUTANT_NOTICE_SCAN_GAP
-    if(scanTold_&&now-lastScan_<ScanGapMs)return;
-#endif
-    scanTold_=true;lastScan_=now;add(Kind::Scan,lastName_,now);
-}
-void Notifier::link(uint64_t now,bool connected,uint32_t delayMs){
-    if(!connected){slow_=false;linkSince_=0;return;}
-    // Waiting for the other state: slow when not yet told slow, steady when told slow. The middle band keeps what was told.
-    bool other=slow_?delayMs<SteadyMs:delayMs>=SlowMs;
-    if(!other){linkSince_=0;return;}
-    if(!linkSince_)linkSince_=now;
-#ifndef MUTANT_NOTICE_LINK_HOLD
-    if(now-linkSince_<LinkHoldMs)return;
-#endif
-#ifndef MUTANT_NOTICE_LINK_ONCE
-    slow_=!slow_;linkSince_=0;add(slow_?Kind::Slow:Kind::Steady,lastName_,now);
-#else
-    add(Kind::Slow,lastName_,now);
-#endif
-}
-void Notifier::progress(uint64_t now,bool connected,bool mismatch){
-    if(!connected){episodeTold_=false;return;}
-    if(!mismatch)return;
-#ifndef MUTANT_NOTICE_EPISODE_ONCE
-    if(episodeTold_)return;
-#endif
-    episodeTold_=true;add(Kind::Episode,lastName_,now);
-}
-void Notifier::tick(uint64_t now,bool inWorld,bool connected,const std::string& partnerName,bool partnerAway){
-    if(!partnerName.empty())lastName_=partnerName;
-    if(!started_){started_=true;connected_=false;}
-    if(connected!=connected_){
-        connected_=connected;
-        if(connected){everConnected_=true;joining_=true;add(Kind::Joined,partnerName,now);}
-#ifndef MUTANT_NOTICE_LEFT
-        else add(Kind::Left,lastName_,now);
-#endif
-    }
-    // Away and back: only while connected, only after the state has lasted (a door transition is not worth a line),
-    // and "back" only when "away" was told. A partner who leaves while away just leaves.
-    // Until the join has been told, the partner's absence is his game loading: not an "away".
-    if(!connected)joining_=false;
-#ifndef MUTANT_NOTICE_JOIN_HOLD
-    bool away=connected&&partnerAway&&!joining_;
-#else
-    bool away=connected&&partnerAway;
-#endif
-    if(away!=away_){away_=away;awaySince_=now;}
-    if(!connected)awayTold_=false;
-#ifndef MUTANT_NOTICE_AWAY_SETTLE
-    if(away&&!awayTold_&&now-awaySince_>=AwayMs){awayTold_=true;add(Kind::Away,lastName_,now);}
-#else
-    if(away&&!awayTold_){awayTold_=true;add(Kind::Away,lastName_,now);}
-#endif
-#ifndef MUTANT_NOTICE_BACK_PAIRED
-    if(!away&&awayTold_&&connected){awayTold_=false;add(Kind::Back,lastName_,now);}
-#else
-    if(!away&&connected&&now==awaySince_&&everConnected_&&shown_){awayTold_=false;add(Kind::Back,lastName_,now);}
-#endif
-    if(inWorld!=inWorld_){inWorld_=inWorld;worldSince_=now;}
-    // Nobody yet: said once, after a continuous stretch in the world, never after a partner has been seen.
-#ifndef MUTANT_NOTICE_GROUP_ALONE
-    const bool expected=partner_;
-#else
-    const bool expected=true;
-#endif
-#ifndef MUTANT_NOTICE_ALONE_ONCE
-    if(expected&&!aloneTold_&&!everConnected_&&inWorld&&now-worldSince_>=AloneMs){aloneTold_=true;add(Kind::Alone,{},now);}
-#else
-    if(expected&&!everConnected_&&inWorld&&now-worldSince_>=AloneMs&&pending_.empty()){aloneTold_=true;add(Kind::Alone,{},now);}
-#endif
+void Notifier::tick(uint64_t now,bool inWorld){
     if(pending_.empty()&&story_.empty())return;
     auto& queue=
 #ifndef MUTANT_NOTICE_STORY_PRIORITY
@@ -170,19 +62,6 @@ void Notifier::tick(uint64_t now,bool inWorld,bool connected,const std::string& 
         !pending_.empty()?pending_:story_;
 #endif
     auto& e=queue.front();
-#ifndef MUTANT_NOTICE_JOIN_HOLD
-    // A partner whose game is still loading is announced when he is in the world (or after JoinHoldMs).
-    if(e.kind==Kind::Joined&&joining_&&connected&&partnerAway&&now-e.since<JoinHoldMs){e.held=true;return;}
-    if(e.held){e.held=false;e.since=now;e.nextTry=now;}   // the wait for the name and the retries count from here
-#endif
-    // A join told before the name arrived would say "Your partner": wait a little for it.
-    if(e.kind==Kind::Joined&&!e.named){
-        if(!partnerName.empty()){e.name=partnerName;e.named=true;}
-#ifndef MUTANT_NOTICE_NAME_WAIT
-        else if(now-e.since<NameMs)return;
-#endif
-        else e.named=true;
-    }
 #ifndef MUTANT_NOTICE_WORLD
 #ifndef MUTANT_NOTICE_STORY_WORLD
     if(!inWorld)return;
@@ -212,8 +91,8 @@ void Notifier::tick(uint64_t now,bool inWorld,bool connected,const std::string& 
     const bool shown=api_.show&&api_.show(line,icon(e.kind));
 #endif
     if(shown){
-        ++shown_;lastShown_=now;if(e.kind==Kind::Joined)joining_=false;
-        static const char* const names[]={"joined","left","alone","away","back","liked","down","up","caught","free","call","slow","steady","episode","scan","strand","route","test mode","chat","ping","story"};static_assert(sizeof(names)/sizeof(names[0])==size_t(Kind::Story)+1,"a name for every notice");
+        ++shown_;lastShown_=now;
+        static const char* const names[]={"liked","down","up","caught","free","call","strand","route","test mode","chat","ping","story"};static_assert(sizeof(names)/sizeof(names[0])==size_t(Kind::Story)+1,"a name for every notice");
         log_(std::string("NOTICE shown: ")+names[unsigned(e.kind)]+"\n");
         if(e.kind==Kind::Story&&e.offset+line.size()<fullSize){e.offset+=line.size();return;}
         queue.pop_front();return;
@@ -222,7 +101,7 @@ void Notifier::tick(uint64_t now,bool inWorld,bool connected,const std::string& 
 #ifndef MUTANT_NOTICE_STORY_EXPIRE
         &&e.kind!=Kind::Story
 #endif
-    ){if(e.kind==Kind::Joined)joining_=false;log_("NOTICE dropped: the game's info log did not take it\n");queue.pop_front();return;}
+    ){log_("NOTICE dropped: the game's info log did not take it\n");queue.pop_front();return;}
     e.nextTry=now+mod::activeTimers().noticeRetryMs;
 }
 Api nativeApi(discovery::Sampler& s){

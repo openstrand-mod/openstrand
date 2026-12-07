@@ -82,10 +82,6 @@ static void area(){Memory m;for(unsigned i=0;i<3;++i)m.record(i);
     lines=m.run(Ask{0},c);CHECK(lines.size()==2&&has(lines.back(),"total=1 "));
     lines=m.run(Ask{5});CHECK(lines.size()==2&&has(lines[0],"porter position unreadable")&&has(lines.back(),"total=?"));
 }
-static void provenance(){cargo::Record r;r.slot=17;r.index=1;r.hash=42;r.state=0x107;r.position={1,0,0};
-    cargo::Sync sync;CHECK(!sync.mirrored(r));sync.expect({42,{1,0,0},99},100);sync.observe({r},{0,0,0},200);
-    CHECK(sync.mirrored(r));auto other=r;other.hash=43;CHECK(!sync.mirrored(other));other=r;++other.index;CHECK(!sync.mirrored(other));
-}
-int main(){commands();counts();fields();failuresAndBounds();area();provenance();
+int main(){commands();counts();fields();failuresAndBounds();area();
     if(failures){std::fprintf(stderr,"%u cargosnapshot oracle failures\n",failures);return 1;}
     std::puts("cargo snapshot: ok");return 0;}

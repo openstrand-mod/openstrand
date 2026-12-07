@@ -1889,7 +1889,7 @@ struct Runtime final {
     std::filesystem::path routesDir() const;
     bool routeWrite(const std::string& name,const std::string& text);
     // Route lines reach the info log whether or not `notices` is on (group play has no partner notices): the first one
-    // brings the info log up, without a partner (Notifier::partnerless).
+    // brings the info log up.
     void routeSay(const std::string& line);
     void routeStart();
     // The porter's carried cases, read at most twice a second (carry_visual.h: cargo slots only); nullopt: unreadable.
@@ -2323,7 +2323,7 @@ struct Runtime final {
     // Structure levels (group play): a rise in this game is said under the hash of the structure's online id; another
     // player's rise raises the same structure here with the game's own routine (roads.h raise). A structure first seen
     // at some level is not said (it may come from the server so); what was raised for another player is not said back.
-    std::map<int64_t,uint32_t> levelSeen,levelApplied;bool levelPrimed=false;uint64_t levelAt=0;   // levelTried, levelApi: the partner's (shared)
+    std::map<int64_t,uint32_t> levelSeen;bool levelPrimed=false;uint64_t levelAt=0;   // each structure's level as last seen or raised here
     void levelsStep(const std::vector<mod::groupevents::Answer>& reads,uint64_t now,std::vector<mod::groupevents::Event>& out);
     std::unique_ptr<mod::groupevents::Courier> enemyCourier;uint64_t groupEnemyAt=0,groupEnemyPorter=0,groupEnemySettled=0;bool groupEnemyTell=false;
     // Timefall shared in group play (groupweather.h): where this porter's own map says rain, it is said for his cell;

@@ -725,8 +725,7 @@ namespace mod_runtime {
 #else
         if(!config.testMode.on)return;   // the mutant: strand lines only in test mode
 #endif
-        if(!notices){notices=std::make_unique<mod::notice::Notifier>(*noticeApi,[this](const std::string& row){note(row.c_str());});
-            notices->partnerless();}   // nobody is expected: no "No partner yet"
+        if(!notices){notices=std::make_unique<mod::notice::Notifier>(*noticeApi,[this](const std::string& row){note(row.c_str());});}
         {for(auto& line:routeLines)notices->route(line,now);routeLines.clear();}   // the route challenge's lines (tickRoute)
         {for(auto& line:jobLines)notices->route(line,now);jobLines.clear();}   // the job's lines (tickJobs)
         {for(auto& line:replayLines)notices->route(line,now);replayLines.clear();}   // boss replays together (replayStep), finished lines
@@ -763,7 +762,7 @@ namespace mod_runtime {
 #endif
         if(lostReader){for(auto& row:lostReader->logs())note(row.c_str());for(auto& line:lostReader->lines())notices->strand(line,now);}   // lost cargo delivered (lostStart)
         const bool noticeWorld=poseAvailable&&!inEvent&&!worldGoing().second;
-        notices->tick(now,noticeWorld,false,{});
+        notices->tick(now,noticeWorld);
     }
     std::string Runtime::keyName(unsigned vk){
         if((vk>='A'&&vk<='Z')||(vk>='0'&&vk<='9'))return std::string(1,char(vk));
