@@ -185,14 +185,13 @@ struct Runtime final {
     // One driver per boss (index 0 titan, 1 whale, as arenaLoads): a titan trap's and a whale trap's fights may run at
     // once. A driver's fight is keyed (catcherfar ... K, catcherat_end 107 ID, catcherfar_drop 0 K) when another fight of
     // the spawner lines runs as it asks for its own; alone it takes the unkeyed lines, as before.
-    std::array<mod::bosstrap::Driver,2> arenaTraps;std::array<mod::jobrunner::ArenaWant,2> arenaWanted;std::vector<mod::bosstrap::News> arenaNews;std::array<bool,2> arenaLoadMine{};
+    std::array<mod::bosstrap::Driver,2> arenaTraps;std::array<mod::jobrunner::ArenaWant,2> arenaWanted;std::vector<mod::bosstrap::News> arenaNews;
     std::array<bool,2> arenaLost{};   // the job ended while the world is going (the boss won): the driver's Want::lost, once
     std::array<std::optional<uint32_t>,2> arenaKey;std::array<mod::jobs::Sample::ArenaSeen,2> jobArenaSeen;   // the key of a driver's keyed far fight, until its drop
     static constexpr uint32_t ArenaKeyBase=0xfffff0;static constexpr uint8_t JobFights=2;   // the job default: two fights at once
     bool arenaAnyFight() const;
     // The catcher id of a driver's fight made in this world (NoActor: none).
     uint32_t arenaFightId(size_t i) const;
-    std::array<std::string,2> arenaWhyNoted;
 #ifdef MOD_FAKE_NETWORK
     std::array<mod::bosstrap::Sandbox,2> fakeArenas;   // the fake world's arenas, far fights and world (mod_test_arena_trap)
 #endif
@@ -240,7 +239,12 @@ struct Runtime final {
     // lab's gate); a job's spawn trap posts the same line with its key (jobaction.h) and `despawn tag K` at its end. Each
     // family's backend is the spawners' own guarded code: bossapi's Director (titan, whale, octopus, quad), humanload's
     // loads with warriorat / higgsat / humanat, muleat (one State per group), btareas (one Holder per group).
-    mod::spawnreg::Registry spawnReg;bool spawnRegReady=false;
+    mod::spawnreg::Registry spawnReg;
+    // The registry's own state (set up yet, the hands watch's bytes, the groups' MULE and BT holders, the patrol paths and
+    // their counters and calls, the ground cast, the soldiers' pace, the life configs, the walkers' leash, the spawn
+    // mode, the arena drivers' load and refusal notes, the live matrix's): SpawnRegState in runtime_spawnreg.h, held in
+    // regState (featurestate.h) and read by mod_runtime_registry.cpp alone. Each is described there.
+    struct SpawnRegState;mod::FeatureState<SpawnRegState> regState;
     // The front door (spawnfront.h): every place, release, step, preload, hold and census goes through it. Lab builds
     // lend the registry to the reloadable feature module while one holds it (docs/design/hot-reload.md, step 5); spawnReg
     // is then kept equal to the module's after each call, for every reader below. Otherwise it calls spawnReg directly.
@@ -249,17 +253,11 @@ struct Runtime final {
     bool handsWatchOn=false;unsigned handsWatchLog=0;uint64_t handsWatchNext=0;std::string handsWatchState;
     mod::spawnreg::ByteWatch handsWatchH,handsWatchCrowd,handsWatchGazerBytes;uint64_t handsWatchGazer=0;static constexpr unsigned HandsWatchMax=400;
     void tickHandsWatch(uint64_t now);
-    mod::spawnreg::ByteWatch handsManagerBytes,handsCrowdBytes;uint64_t handsWatchAt=0;unsigned handsWatchLines=0;static constexpr unsigned HandsWatchLines=80;
+    static constexpr unsigned HandsWatchLines=80;
     // The world going (the spawn registry's and the boss API's Look): a Game Over or an Annihilation (its flag, the
     // Game Over menu, PlayerDied: ui.h names, as arenaLook), and a load (the loading flags, only when read).
     std::pair<bool,bool> worldGoing();
-    std::map<uint32_t,mod::muleat::State> spawnMules;std::map<uint32_t,mod::btareas::Holder> spawnBts;
-    mod::patrolpath::Store patrolPaths;mod::patrolpath::VisitTracker patrolVisits;
-    // Since the last mreset: soldier placements that borrowed a world path, members whose native patrol stalled, and the
-    // registered DSPatrolPath count read just before the first mod-owned path was made (mstate's paths_delta).
-    size_t patrolBorrowed=0,patrolStalls=0;std::optional<int64_t> patrolBase;
 #ifndef MOD_FAKE_NETWORK
-    std::optional<mod::patrolpath::Api> patrolApi;bool patrolTried=false;std::string patrolUnavailable;
     mod::patrolpath::Gate patrolGate(bool gameContext){
         mod::patrolpath::Gate g;g.lab=config.puppetProbe&&!cargoCommand.empty();g.gameThread=gameContext;
 #ifdef COOP_RELEASE
@@ -272,12 +270,7 @@ struct Runtime final {
         sampler->read(sampler->base+mod::patrolpath::ActorManagerSlot,&g.manager,8);
         g.porter=anchorNow().entity;
         return g;}
-    bool ensurePatrolApi(){
-        if(patrolApi)return true;
-        if(patrolTried||!sampler)return false;
-        patrolTried=true;
-        try{patrolApi=mod::patrolpath::native(*sampler);return true;}
-        catch(const std::exception& e){patrolUnavailable=e.what();note(("PATROLPATH unavailable: "+patrolUnavailable+"\n").c_str());return false;}}
+    bool ensurePatrolApi();   // the patrol path calls, made once (a failure is said once)
     // route, or hold without follow: the members are switched onto the group's own path (soldiers on roam or follow get
     // one only to be made on: warriorat needs a registered path, and the forced destination steers them).
     static bool walksOwnPath(const mod::spawnreg::Group& g){const std::string mode=g.p.options.get("move.mode");
@@ -285,9 +278,6 @@ struct Runtime final {
     // walkAt: the path of a group with no patrol of its own (follow, or a convoy copy's roam), made on the first need
     // only to start a member's walk (spawnreg::unstick): a hold loop round that point (the member's target then).
     uint64_t ensureGroupPatrolPath(uint32_t key,const mod::spawnreg::Group& g,bool forSoldier,std::optional<mod::spawnreg::Vec3> walkAt=std::nullopt);
-#endif
-#ifdef MOD_FAKE_NETWORK
-    uint64_t fakeSpawnNext=1;
 #endif
     // ---- Beaten in a fight: each member's life (spawnreg.h life::), the registry's Backend::standing and `lifestate` ----
     struct LifeMember {uint32_t id=0;uint64_t actor=0;mod::spawnreg::life::Body body=mod::spawnreg::life::Body::Other;};
@@ -300,7 +290,6 @@ struct Runtime final {
     std::optional<uint32_t> standingOf(const mod::spawnreg::Group& g);
     void spawnRegSetup();
     // The ground under a point (groundz.h), on the game thread: the physics query the MULE's ground projection makes.
-    mod::groundz::Cast groundCast;bool groundTried=false;
     mod::groundz::Ground groundUnder(double x,double y,std::optional<double> hint);
     // A group's members on the ground under their own points, unless the trap keeps the given height (ground=keep).
     std::function<std::optional<double>(double,double,double)> groundFor(const mod::spawnreg::Placement& p);
@@ -459,7 +448,6 @@ struct Runtime final {
     void tickTrapSteer(uint64_t now);
     void runSpawnLine(const mod::spawnreg::Command& c);   // placed in this frame when its files are in
     // Soldiers (MULE-family bodies) made from a streamed humanload: their unit resource's R+0x24 paced like muleat's pools.
-    std::map<uint64_t,std::pair<uint32_t,bool>> soldierPace;
     void paceSoldiers(const std::function<void(const std::string&)>& log);
     // The walking kinds' movement and awareness (spawnreg.h patrols; mule_goal.h): soldiers, MULEs and Demens on hold walk
     // a small loop round their home, on move.mode=route the drawn route, on follow after the porter, each step the
@@ -478,8 +466,7 @@ struct Runtime final {
         // sync=authority: puppet (another game's member here: placed by tickPuppets), slept (its AI asleep by that rule,
         // woken when this game takes it); puppetAt, yaw: the last step; steps, snaps, sleeps, wakes: counters.
         bool puppet=false,slept=false;uint64_t puppetAt=0;double puppetYaw=0;uint32_t puppetSteps=0,puppetSnaps=0,sleeps=0,wakes=0;};
-    std::deque<std::array<uint8_t,mod::spawnreg::UnitConfigSize>> lifeConfigs;   // life (%): the groups' unit config copies (kept: an actor may point at one)
-    std::map<uint32_t,std::vector<Walker>> walkers;uint64_t leashAt=0;
+    std::map<uint32_t,std::vector<Walker>> walkers;
     // The world's own camp MULEs and Demens under the authority scheme (worldmules.h; config group_enemy_authority). Each MULE
     // within reach of this porter is a member of the same table as a trap's (trapAuth, a key with bit 50: worldmules::worldKey);
     // its walker lives in worldWalkers, what this game read of its actor in worldInfo. seenAt: the look that saw it (nothing is read
@@ -543,9 +530,7 @@ struct Runtime final {
     static void animPlaceAt(const AnimHeard&,uint64_t now,std::array<double,3>& at,double& heading);   // the place between the last two samples
     void runWorldBts();
     bool worldTracked(uint64_t key) const {return mod::worldmules::isWorld(key)&&trapAuth.find(mod::authority::bare(key))!=nullptr;}
-    struct WalkTold {bool mode=false,late=false;unsigned alerted=0,asleep=0,life=0,speed=0;uint64_t since=0;const uint8_t* config=nullptr;uint64_t from=0;};std::map<uint32_t,WalkTold> walkTold;
     std::function<bool(uint64_t,const mod::enemyposes::Place&)> leashTeleport;std::optional<mod::mulegoal::AwareApi> awareApi;bool leashTried=false;
-    std::map<uint32_t,unsigned> leashMoves,leashPulls,walkNudges;
     bool walkStart=true;   // `walkstart on|off` (lab): spawnreg::unstick's walk first, else putThere alone
 #ifndef MOD_FAKE_NETWORK
     void leashGroups(uint64_t now);
@@ -620,7 +605,7 @@ struct Runtime final {
     // The spawn mode (the Strandbox open, or a job under way; config spawn_preload): every spawnable kind's files loaded at
     // its start with their pools sized up front (spawn_pool, spawn_boss_pool) and held until it ends; then, or at a world
     // change, every idle load is given back at once. The process memory before and after is logged.
-    bool spawnModeOn=false,spawnModeTold=false,spawnModeLab=false,spawnModeFreeing=false;uint64_t spawnModeAt=0,spawnModePorter=0,spawnModeOffAt=0;double spawnModeMb=0,spawnModeOffMb=0;std::vector<std::string> spawnModeKinds;
+    bool spawnModeLab=false;   // the lab's spawnmode switch; the mode's state is in SpawnRegState
     static double processMb();
 #ifndef MOD_FAKE_NETWORK
     void tickSpawnMode(uint64_t now);

@@ -3,8 +3,7 @@
     // bosses and their options, spawnMules, spawnBts, the owned lists, the walkers) and the game, and prints one line per
     // group and member (mstate.h has the format). The only write is mreset's: the cleared spheres at the row's points
     // taken out (bossapi::removeSpheresAt, as tickPlacedSpheres does for placed fights). Nothing here changes a spawner.
-    mod::mstate::Timings mstateTimes;mod::mstate::Reset mstateReset;uint64_t mstateAt=0;uint32_t mstateRowFrom=1;
-    mod::mstate::PorterWatch porterWatch;   // porterstate: a catch seen between reads, Game Overs counted
+    // Its timings, reset, clock and porter watch are in SpawnRegState (runtime_spawnreg.h).
     // Members of a group still in the world: a boss whose fight is not gone yet (the registry's release asks the Director,
     // which ends the fight over the next ticks); every other family gives its members back within the release.
     uint32_t mstatePresent(const mod::spawnreg::Group& g);
