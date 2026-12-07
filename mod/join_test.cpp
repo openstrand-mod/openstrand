@@ -138,10 +138,10 @@ int main(){
     {Image i;auto s=i.sampler();s.signatures.clear();CHECK(!readPorter(s).readable);}
     // Pinned code identity on a fake image.
     {Image i;CHECK(i.verify().empty());}
-    {Image i;i.bytes[0x1210]^=1;CHECK(has(i.verify(),"PlayerGame teleport signature missing"));}
-    {Image i;std::copy(i.code[1].begin(),i.code[1].end(),i.bytes.begin()+0x1800);CHECK(has(i.verify(),"entity teleport signature moved"));}
+    {Image i;i.bytes[0x1210]^=1;CHECK(has(i.verify(),"PlayerGame teleport (0x1200) differs from the pinned build"));}
+    {Image i;i.sites.entityTeleport=0x2200;CHECK(has(i.verify(),"entity teleport (0x2200) is not in the game's code"));}
     {Image i;std::fill(i.bytes.begin()+0x1600,i.bytes.begin()+0x1628,0xcc);std::copy(i.code[2].begin(),i.code[2].end(),i.bytes.begin()+0x1700);
-        CHECK(has(i.verify(),"ground placement signature moved"));} // present once, but not where it is pinned
+        CHECK(has(i.verify(),"porter ground placement (0x1600) differs from the pinned build"));} // present, but not where it is pinned
     {Image i;i.put<int32_t>(0x1200+0x7f+1,0);CHECK(has(i.verify(),"calls something else"));}
     {Image i;i.bytes[0x1200+0x7f]=0x90;CHECK(has(i.verify(),"call site differs"));}
     {Image i;i.put<uint64_t>(0x2000+0xa8,i.base+0x1400);CHECK(has(i.verify(),"PlayerGame vtable differs"));}

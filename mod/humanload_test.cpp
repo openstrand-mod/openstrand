@@ -31,7 +31,7 @@ struct Fake {
     void zero(uint64_t at,size_t n){for(size_t i=0;i<n;++i)mem[at+i]=0;}
     template<class T> T get(uint64_t at){T v{};for(size_t i=0;i<sizeof v;++i)reinterpret_cast<uint8_t*>(&v)[i]=mem[at+i];return v;}
     void text(uint64_t at,const char* t){for(size_t i=0;i<=std::strlen(t);++i)mem[at+i]=uint8_t(t[i]);}
-    mod::discovery::Sampler sampler(){return mod::discovery::Sampler([this](uint64_t at,void* out,size_t n){for(size_t i=0;i<n;++i){auto it=mem.find(at+i);if(it==mem.end())return false;static_cast<uint8_t*>(out)[i]=it->second;}return true;},B);}
+    mod::discovery::Sampler sampler(){mod::discovery::Sampler s([this](uint64_t at,void* out,size_t n){for(size_t i=0;i<n;++i){auto it=mem.find(at+i);if(it==mem.end())return false;static_cast<uint8_t*>(out)[i]=it->second;}return true;},B);s.sections.push_back({B,0x3b00000,true});return s;}   // the pinned code (codepins.h checks it lies in an executable section)
     void type(uint64_t vt,uint64_t descriptor){uint64_t fn=Getter+(vt&0xffff);put<uint64_t>(B+vt,fn);
         uint8_t b[8]={0x48,0x8d,0x05,0,0,0,0,0xc3};int32_t d=int32_t(B+descriptor-(fn+7));std::memcpy(b+3,&d,4);write(fn,b,8);}
     void object(uint64_t at,uint64_t vt,uint8_t uuid){zero(at,0x200);put<uint64_t>(at,B+vt);put<uint32_t>(at+sp::RefCount,2);put<uint8_t>(at+8,uuid);}

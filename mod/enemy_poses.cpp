@@ -1,4 +1,5 @@
 #include "enemy_poses.h"
+#include "codepins.h"
 #include "fast_timers.h"
 #include <algorithm>
 #include <cmath>
@@ -210,11 +211,12 @@ std::function<bool(uint64_t,const Place&)> nativeTeleport(discovery::Sampler& s)
     (void)s;throw std::runtime_error("native enemy position API requires Windows");
 #else
     // The override, the base teleport it calls, and that call's own call to the entity teleport, as in the pinned image.
-    const uint8_t wantA[16]={0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x81,0xec,0xa0,0x00,0x00,0x00,0x48,0x8b,0x05};
-    const uint8_t wantB[16]={0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x01,0x48,0x8b,0xd9,0xff,0x50,0x10,0x83};
-    uint8_t got[16]{};int32_t rel=0;uint8_t op=0;
-    if(!s.read(s.base+TeleportFunction,got,16)||std::memcmp(got,wantA,16))throw std::runtime_error("MULE teleport function differs");
-    if(!s.read(s.base+BaseTeleport,got,16)||std::memcmp(got,wantB,16))throw std::runtime_error("actor teleport function differs");
+    static const codepins::Table mulePin={{"MULE teleport",TeleportFunction,{0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x81,0xec,0xa0,0x00,0x00,0x00,0x48,0x8b,0x05}}};
+    static const codepins::Table basePin={{"actor teleport",BaseTeleport,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x01,0x48,0x8b,0xd9,0xff,0x50,0x10,0x83}}};
+    static codepins::Once muleChecked,baseChecked;
+    muleChecked.require(s,mulePin,"MULE teleport function differs");
+    baseChecked.require(s,basePin,"actor teleport function differs");
+    int32_t rel=0;uint8_t op=0;
     if(!s.read(s.base+0x2ad216c,&op,1)||op!=0xe8||!s.read(s.base+0x2ad216d,&rel,4)||0x2ad216c+5+int64_t(rel)!=int64_t(BaseTeleport))throw std::runtime_error("MULE teleport does not call the actor teleport");
     if(!s.read(s.base+0x22f8dd5,&op,1)||op!=0xe8||!s.read(s.base+0x22f8dd6,&rel,4)||0x22f8dd5+5+int64_t(rel)!=int64_t(EntityTeleport))throw std::runtime_error("actor teleport does not call the entity teleport");
     uint64_t slot=0;if(!s.read(s.base+ActorVtable+TeleportSlot,&slot,8)||slot!=s.base+TeleportFunction)throw std::runtime_error("MULE actor vtable differs");

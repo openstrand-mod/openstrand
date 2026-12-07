@@ -96,7 +96,7 @@ struct World {
         put(ARENA+0x80,COLL);sceneAt(OTHER,Uuid{{0x77}},ARENA,2);put(ARENA+SceneChildCount,int32_t(1));put(ARENA+SceneChildCount+8,OA+0x100);put(OA+0x100,OTHER);
     }
     bool read(uint64_t a,void* p,size_t n){if(hook)hook(a);for(size_t i=0;i<n;++i){auto it=memory.find(a+i);if(it==memory.end())return false;static_cast<uint8_t*>(p)[i]=it->second;}return true;}
-    mod::discovery::Sampler sampler(){return {[this](uint64_t a,void* p,size_t n){return read(a,p,n);},B};}
+    mod::discovery::Sampler sampler(){mod::discovery::Sampler s([this](uint64_t a,void* p,size_t n){return read(a,p,n);},B);s.sections.push_back({B,0x3b00000,true});return s;}   // the pinned code (codepins.h checks it lies in an executable section)
     Api api(){
         Api a;a.lookup=[this](uint64_t records,uint64_t id,uint8_t kinds){++lookups;CHECK(records==S+plan::Records&&kinds==0xff);CHECK(id==(boss==Boss::Titan?20610u:25640u));return R;};
         a.force=[this](uint64_t scene,uint8_t value){calls.push_back({'f',scene,value,{},false});put(scene+SceneForced,value);};

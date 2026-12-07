@@ -1,4 +1,5 @@
 #include "marker.h"
+#include "codepins.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -9,9 +10,6 @@
 namespace mod::marker {
 namespace {
 constexpr uint64_t BlockOffset=0x5ef8;
-#ifdef _WIN32
-void require(bool ok,const char* message){if(!ok)throw std::runtime_error(message);}
-#endif
 // The fingerprint: a keyed hash of the three coordinates' bit patterns with its top FingerprintBits bits zero.
 constexpr unsigned FingerprintBits=18;
 bool marked(const std::array<float,3>& p){
@@ -72,19 +70,13 @@ Api nativeApi(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native marker API requires Windows");
 #else
-    auto unique=[&](const std::vector<uint8_t>& sig,uint64_t rva,const char* what){
-        unsigned count=0;
-        for(auto section:s.sections)if(section.executable){
-            std::vector<uint8_t> code(section.size);require(s.readOnce(section.address,code.data(),code.size()),"marker code unreadable");
-            for(auto at=code.begin();(at=std::search(at,code.end(),sig.begin(),sig.end()))!=code.end();++at){
-                ++count;require(section.address+size_t(at-code.begin())==s.base+rva,what);}
-        }
-        require(count==1,what);
-    };
+    // Each function's first bytes at its address, once per image (codepins.h): the executable is pinned by its SHA-256.
     // set (the map menu's own wrapper: it adds the floor value the game uses) and remove one record (game_offsets.md).
-    unique({0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0xe9,
-            0x41,0x8b,0xd9,0x48,0x8b},0x2f22c90,"marker set signature missing/moved/ambiguous");
-    unique({0x48,0x85,0xd2,0x0f,0x84,0x5a,0x02,0x00,0x00,0x48,0x89,0x5c,0x24,0x20,0x41,0x56},0x2f378b0,"marker remove signature missing/moved/ambiguous");
+    static const codepins::Table pins={
+        {"marker set",0x2f22c90,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0xe9,
+            0x41,0x8b,0xd9,0x48,0x8b}},
+        {"marker remove",0x2f378b0,{0x48,0x85,0xd2,0x0f,0x84,0x5a,0x02,0x00,0x00,0x48,0x89,0x5c,0x24,0x20,0x41,0x56}}};
+    static codepins::Once checked;checked.require(s,pins,"marker functions");
     using SetFn=void(*)(void*,const float*,uint32_t,uint32_t,uint8_t,uint8_t);
     using RemoveFn=void(*)(void*,void*);
     auto set=reinterpret_cast<SetFn>(s.base+0x2f22c90);auto remove=reinterpret_cast<RemoveFn>(s.base+0x2f378b0);

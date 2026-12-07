@@ -1,5 +1,6 @@
 #include "online.h"
 #include "fast_timers.h"
+#include "codepins.h"
 #include <algorithm>
 #include <cstring>
 #include <memory>
@@ -58,16 +59,8 @@ Api nativeApi(discovery::Sampler& s){
 #else
     // The login task's request function (task, force): what the title menu's OnLogin handler (0x322f830) calls.
     const uint64_t requestRva=0x346f690,taskSlot=0x7c16740,addressSlot=0x4dfa130;
-    const std::vector<uint8_t> bytes{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x0f,0xb6,0xfa,0x48,0x8b,0x0d,0x39,0x4b,0x7a,0x04,0x48};
-    unsigned count=0;
-    for(auto section:s.sections)if(section.executable){
-        if(section.size>128*1024*1024)throw std::runtime_error("online code size cap");
-        std::vector<uint8_t> code(section.size);if(!s.readOnce(section.address,code.data(),code.size()))throw std::runtime_error("online code unreadable");
-        auto at=code.begin();
-        while((at=std::search(at,code.end(),bytes.begin(),bytes.end()))!=code.end()){
-            ++count;if(section.address+size_t(at-code.begin())!=s.base+requestRva)throw std::runtime_error("login request signature moved/duplicated");++at;}
-    }
-    if(count!=1)throw std::runtime_error("login request signature missing/ambiguous");
+    static const codepins::Table pins={{"login request",0x346f690,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x0f,0xb6,0xfa,0x48,0x8b,0x0d,0x39,0x4b,0x7a,0x04,0x48}}};
+    static codepins::Once checked;checked.require(s,pins,"login request");
     // The address string the sign-in request is built from: a pointer to the characters, with the engine's string
     // header in front (reference count, hash or 0xffffffff for "not computed", length, capacity).
     const char* stock="https://prod-pc-15.wws-gs2.com/auth/ds";

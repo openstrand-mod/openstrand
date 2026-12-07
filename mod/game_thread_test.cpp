@@ -18,8 +18,8 @@ int main(){
     f.dispatchSites(sites);validateSites(s,sites);
     f.data[sites.peekCall]=0x90;CHECK(refused([&]{validateSites(s,sites);}));f.dispatchSites(sites);
     f.put<int32_t>(sites.peekCall+2,int32_t(sites.getIat-(sites.peekCall+6)));CHECK(refused([&]{validateSites(s,sites);}));f.dispatchSites(sites);
-    std::copy(f.data.begin()+sites.framePattern,f.data.begin()+sites.framePattern+24,f.data.begin()+0x1a00);
-    CHECK(refused([&]{validateSites(s,sites);}));
+    f.data[sites.framePattern+11]=0x10;CHECK(refused([&]{validateSites(s,sites);}));f.dispatchSites(sites);   // another vtable slot
+    validateSites(s,sites);
     if(!failures)std::puts("dispatch guards and mapped sites passed");
     return failures?1:0;
 }

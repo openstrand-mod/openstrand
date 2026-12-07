@@ -1,5 +1,6 @@
 #include "game_thread.h"
 #include "discovery.h"
+#include "codepins.h"
 #include <cstring>
 #include <stdexcept>
 namespace mod::dispatch {
@@ -12,19 +13,12 @@ bool executable(const discovery::Sampler& s,uint64_t address,size_t n){
 }
 void validateSites(const discovery::Sampler& s,const Sites& sites) {
     require(s.signatures.size()==6,"dispatch requires validated executable sampler");
-    const std::vector<int> pattern={0x48,0x8b,0x0d,-1,-1,-1,-1,0x48,0x8b,0x01,0xff,0x90,0xd8,0x01,0,0,0x84,0xc0,0x0f,0x85,-1,-1,-1,-1};
-    unsigned matches=0;
-    for(auto section:s.sections)if(section.executable) {
-        require(section.size<=128*1024*1024,"dispatch code size cap");
-        std::vector<uint8_t> code(section.size);require(s.readOnce(section.address,code.data(),code.size()),"dispatch code unreadable");
-        size_t count=0,match=0;
-        for(size_t at=0;at+pattern.size()<=code.size();++at){bool same=true;for(size_t i=0;i<pattern.size();++i)if(pattern[i]>=0&&code[at+i]!=pattern[i]){same=false;break;}if(same){if(!count)match=at;++count;}}
+    // The frame call's bytes at its pinned address (codepins.h; unique in the pinned build, proven offline): -1 is a rip
+    // displacement, checked below through `relative`.
+    const codepins::Table pins={{"dispatch frame call",sites.framePattern,{0x48,0x8b,0x0d,-1,-1,-1,-1,0x48,0x8b,0x01,0xff,0x90,0xd8,0x01,0,0,0x84,0xc0,0x0f,0x85,-1,-1,-1,-1}}};
 #ifndef MUTANT_DISPATCH_SIGNATURE
-        require(count<=1,"ambiguous dispatch signature");
+    if(auto why=codepins::check(s,pins);!why.empty())throw std::runtime_error("dispatch: "+why);
 #endif
-        if(count){++matches;require(section.address+match==s.base+sites.framePattern,"dispatch signature moved on pinned build");}
-    }
-    require(matches==1,"dispatch signature missing or duplicated");
     auto bytes=[&](uint64_t rva,std::initializer_list<uint8_t> expected){
         require(rva<=UINT64_MAX-s.base,"dispatch address overflow");auto address=s.base+rva;
         require(executable(s,address,expected.size()),"dispatch site not executable");

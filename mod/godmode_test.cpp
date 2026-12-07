@@ -18,7 +18,7 @@ struct World {
     template<class T> T get(uint64_t at){T v{};read(at,&v,sizeof v);return v;}
     void zero(uint64_t at,size_t n){for(size_t i=0;i<n;++i)bytes[at+i]=0;}
     bool read(uint64_t at,void* p,size_t n){if(hook)hook(at);for(size_t i=0;i<n;++i){auto b=bytes.find(at+i);if(b==bytes.end())return false;static_cast<unsigned char*>(p)[i]=b->second;}return true;}
-    mod::discovery::Sampler sampler(){return {[this](uint64_t a,void* p,size_t n){return read(a,p,n);},B};}
+    mod::discovery::Sampler sampler(){mod::discovery::Sampler s([this](uint64_t a,void* p,size_t n){return read(a,p,n);},B);s.sections.push_back({B,0x3b00000,true});return s;}   // the pinned code (codepins.h checks it lies in an executable section)
     void porter(uint64_t e,uint64_t params,uint64_t life){
         zero(e,0x5500);put(e,B+PorterVtable);put(e+PorterParams,params);put(e+PorterLife,life);
         zero(params,0x1200);put(params,B+ParamsVtable);put(params+ComponentOwner,e);put(params+0x1144,100.f);put(params+0x1160,100.f);

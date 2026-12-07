@@ -1,6 +1,7 @@
 #include "humanload.h"
 #include "arenaload.h"
 #include "bodypool.h"
+#include "codepins.h"
 #include <deque>
 #include <algorithm>
 #include <cmath>
@@ -35,17 +36,16 @@ uint32_t count(const std::vector<std::pair<uint16_t,uint64_t>>& table,uint64_t o
 const char* replayOf(Kind k){return info(k).replay;}
 // Cliff's weapon ids: inferred from the weapon id names (CliffRifle, CliffHandGun); his component's list was not read.
 constexpr uint8_t CliffRifle=0x4c,CliffHandGun=0x5b;
-struct Pin {uint64_t rva;std::array<uint8_t,16> bytes;};
 // Higgs's stamina: the call site in his initializer and the two getters (read only, never called).
-const Pin StaminaPins[]={
-    {0x2fc289c,{0x48,0x8b,0x0d,0x15,0x01,0xc3,0x04,0xe8,0xe8,0xb9,0xbb,0xff,0xba,0x6a,0x00,0x00}},
-    {0x2b7e290,{0x48,0x8b,0x81,0xe0,0x00,0x00,0x00,0x48,0x85,0xc0,0x75,0x07,0x48,0x8d,0x81,0xe8}},
-    {0x2b7e470,{0x48,0x8b,0x41,0x28,0x48,0x63,0xd2,0xc5,0xfa,0x10,0x04,0x90,0xc3,0xcc,0xcc,0xcc}}};
-bool pinned(const discovery::Sampler& s,const Pin& p){
+const codepins::Table StaminaPins={
+    {"Higgs stamina call site",0x2fc289c,{0x48,0x8b,0x0d,0x15,0x01,0xc3,0x04,0xe8,0xe8,0xb9,0xbb,0xff,0xba,0x6a,0x00,0x00}},
+    {"Higgs stamina getter",0x2b7e290,{0x48,0x8b,0x81,0xe0,0x00,0x00,0x00,0x48,0x85,0xc0,0x75,0x07,0x48,0x8d,0x81,0xe8}},
+    {"Higgs stamina table getter",0x2b7e470,{0x48,0x8b,0x41,0x28,0x48,0x63,0xd2,0xc5,0xfa,0x10,0x04,0x90,0xc3,0xcc,0xcc,0xcc}}};
+std::string staminaPins(const discovery::Sampler& s){   // "" when every pin is the pinned build's
 #ifdef MUTANT_HUMANLOAD_PIN
-    (void)s;(void)p;return true;
+    (void)s;return {};
 #else
-    std::array<uint8_t,16> got{};return s.read(s.base+p.rva,got.data(),16)&&got==p.bytes;
+    return codepins::check(s,StaminaPins);
 #endif
 }
 // A Location as the lab line takes it: a level-data path, lower case.
@@ -239,7 +239,7 @@ std::string bodyLocation(const discovery::Sampler& s,uint64_t resource){
 }
 Uuid soldierResourceUuid(){return uuidOf("2cacc35587dc4fc88cf4ea74912a639d");}
 std::optional<uint32_t> higgsStamina(const discovery::Sampler& s,std::string& why){
-    for(const auto& p:StaminaPins)if(!pinned(s,p)){why="Higgs's stamina code "+hex(p.rva)+" differs from the pinned image";return std::nullopt;}
+    if(const auto no=staminaPins(s);!no.empty()){why="Higgs's stamina code: "+no;return std::nullopt;}
     uint64_t P=0,Q=0,table=0;float value=0;
     if(!rd(s,s.base+PlayerParamSlot,P)||!P||!rd(s,P+PlayerParamOwn,Q)){why="the player parameters (*(image+0x7bf29b8)) are unreadable";return std::nullopt;}
     if(!Q)Q=P+PlayerParamInline;
@@ -247,7 +247,7 @@ std::optional<uint32_t> higgsStamina(const discovery::Sampler& s,std::string& wh
     if(!std::isfinite(value)||value<=0||value>=1e8f){why="Higgs's stamina parameter reads "+std::to_string(value);return std::nullopt;}
     return uint32_t(value);
 }
-bool pins(const discovery::Sampler& s){for(const auto& p:StaminaPins)if(!pinned(s,p))return false;std::string why;return al::streamingManager(s,why)!=0;}
+bool pins(const discovery::Sampler& s){if(!staminaPins(s).empty())return false;std::string why;return al::streamingManager(s,why)!=0;}
 
 std::optional<Command> parse(const std::string& line,const std::string& stamp){
     std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
@@ -1050,16 +1050,20 @@ bool actorsRelease(const discovery::Sampler& s,std::optional<Kind> kind,ActorSta
     log("HUMANLOAD humanrelease: "+std::to_string(n)+" released, "+std::to_string(as.owned.size())+" still owned\n");
     return all;
 }
+const codepins::Table TypeFactoryPin={{"type factory",0x19f4830,{0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x44,0x0f,0xb6,0x49,0x04,0x4c}}};   // pinned as muleat pins it
+codepins::Once TypeFactoryChecked;
 ActorApi nativeActors(discovery::Sampler& s,Family f){
     ActorApi a;
 #ifdef _WIN32
     const uint64_t b=s.base;
-    auto pinned16=[&](uint64_t r,std::initializer_list<uint8_t> want){std::array<uint8_t,16> got{};return s.read(b+r,got.data(),16)&&std::equal(want.begin(),want.end(),got.begin());};
     auto q=[&](uint64_t r){uint64_t v=0;s.read(b+r,&v,8);return v;};
-    if(!pinned16(sp::HiggsInsert,{0x48,0x89,0x5c,0x24,0x8,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48})||
-       !pinned16(sp::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83})||
-       !pinned16(sp::ActorRelease,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48})||
-       q(unitVtable(f)+0x28)!=b+sp::HiggsInsert||q(actorVtable(f)+0xb8)!=b+(f==Family::Gun?GunInit:ShortInit)||q(actorVtable(f)+0x10)!=b+0x22f8aa0)
+    static const codepins::Table pinned={
+        {"actor insertion",sp::HiggsInsert,{0x48,0x89,0x5c,0x24,0x8,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}},
+        {"actor lookup",sp::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83}},
+        {"actor release",sp::ActorRelease,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48}}};
+    static codepins::Once checked;
+    if(const auto why=checked.verify(s,pinned);!why.empty())throw std::runtime_error("the insertion, the actor's initializer or transform setter, the lookup or the release differ from the pinned image: "+why);
+    if(q(unitVtable(f)+0x28)!=b+sp::HiggsInsert||q(actorVtable(f)+0xb8)!=b+(f==Family::Gun?GunInit:ShortInit)||q(actorVtable(f)+0x10)!=b+0x22f8aa0)
         throw std::runtime_error("the insertion, the actor's initializer or transform setter, the lookup or the release differ from the pinned image");
     a.find=[b](uint32_t id){const uint64_t m=*reinterpret_cast<uint64_t*>(b+sp::ActorManagerSlot);return m?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(b+sp::ActorById)(m,id):0;};
     a.release=[b](uint32_t id){const uint64_t m=*reinterpret_cast<uint64_t*>(b+sp::ActorManagerSlot);return m&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(b+sp::ActorRelease)(m,&id);};
@@ -1076,7 +1080,7 @@ ActorApi nativeActors(discovery::Sampler& s,Family f){
     a.destroyBody=bodypool::native(s);
     if(f==Family::Gun){
         // The type factory 0x19f4830 (pinned as muleat pins it) with the gun locator's descriptor, whose +0x20 is its constructor.
-        if(!pinned16(0x19f4830,{0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x44,0x0f,0xb6,0x49,0x04,0x4c})||q(GunLocatorType+0x20)!=b+GunLocatorConstructor)
+        if(!TypeFactoryChecked.verify(s,TypeFactoryPin).empty()||q(GunLocatorType+0x20)!=b+GunLocatorConstructor)
             throw std::runtime_error("the type factory or the gun locator's constructor differ from the pinned image");
         const auto wa=sp::nativeWarriors(s);
         a.gunLocator=[b,wa](uint64_t resource,const sp::Vec3& at,float yaw)->uint64_t{
@@ -1244,13 +1248,15 @@ CliffApi nativeCliff(discovery::Sampler& s){
     CliffApi a;
 #ifdef _WIN32
     const uint64_t b=s.base;
-    auto pinned16=[&](uint64_t r,std::initializer_list<uint8_t> want){std::array<uint8_t,16> got{};return s.read(b+r,got.data(),16)&&std::equal(want.begin(),want.end(),got.begin());};
     auto q=[&](uint64_t r){uint64_t v=0;s.read(b+r,&v,8);return v;};
-    if(!pinned16(CliffInit,{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x30,0x48})||
-       !pinned16(sp::HiggsInsert,{0x48,0x89,0x5c,0x24,0x8,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48})||
-       !pinned16(sp::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83})||
-       !pinned16(sp::ActorRelease,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48})||
-       q(sp::CliffUnitVtable+0x28)!=b+sp::HiggsInsert||q(CliffActorVtable+0xb8)!=b+CliffInit)
+    static const codepins::Table pinned={
+        {"Cliff initializer",CliffInit,{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x30,0x48}},
+        {"actor insertion",sp::HiggsInsert,{0x48,0x89,0x5c,0x24,0x8,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}},
+        {"actor lookup",sp::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83}},
+        {"actor release",sp::ActorRelease,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48}}};
+    static codepins::Once checked;
+    if(const auto why=checked.verify(s,pinned);!why.empty())throw std::runtime_error("Cliff's insertion, initializer, lookup or release differ from the pinned image: "+why);
+    if(q(sp::CliffUnitVtable+0x28)!=b+sp::HiggsInsert||q(CliffActorVtable+0xb8)!=b+CliffInit)
         throw std::runtime_error("Cliff's insertion, initializer, lookup or release differ from the pinned image");
     a.find=[b](uint32_t id){const uint64_t m=*reinterpret_cast<uint64_t*>(b+sp::ActorManagerSlot);return m?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(b+sp::ActorById)(m,id):0;};
     a.release=[b](uint32_t id){const uint64_t m=*reinterpret_cast<uint64_t*>(b+sp::ActorManagerSlot);return m&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(b+sp::ActorRelease)(m,&id);};
@@ -1269,7 +1275,7 @@ CliffApi nativeCliff(discovery::Sampler& s){
     // His own locator (humanload.h, live mx2): the type factory 0x19f4830 with DSCliffGameActorLocator (constructor
     // 0x2fac750 in its descriptor's +0x20), counted once (the mod's reference), a new id as ObjectUUID and OriginalUUID,
     // his place, the file's config (counted) and a copy of the file's battle point at his place (never freed).
-    if(pinned16(0x19f4830,{0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x44,0x0f,0xb6,0x49,0x04,0x4c})&&q(CliffLocatorType+0x20)==b+CliffLocatorConstructor){
+    if(TypeFactoryChecked.verify(s,TypeFactoryPin).empty()&&q(CliffLocatorType+0x20)==b+CliffLocatorConstructor){
         const auto wa=sp::nativeWarriors(s);
         a.locator=[b,wa](const sp::Vec3& at,uint64_t file)->uint64_t{
             if(!file)return 0;

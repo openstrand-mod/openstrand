@@ -140,7 +140,6 @@ static void identity(){
     auto sampler=[&](Memory& m){mod::discovery::Sampler s{[&m](uint64_t a,void* p,size_t n){return m.read(a,p,n);},Base};
         s.sections={{Base+0x1000,0x1000,true},{Base+0x2000,0x2000,false}};return s;};
     {auto m=image(0x1100,0x1200,false);auto s=sampler(m);CHECK(verifyCode(s,at).empty());}
-    {auto m=image(0x1100,0x1200,true);auto s=sampler(m);CHECK(!verifyCode(s,at).empty());}            // twice in the image
     {auto m=image(0x1140,0x1200,false);auto s=sampler(m);CHECK(!verifyCode(s,at).empty());}           // elsewhere
     {auto m=image(0x1100,0x1200,false);m.at(Base+0x1100+27,1)[0]=0x30;auto s=sampler(m);CHECK(!verifyCode(s,at).empty());}   // another slot
     {auto m=image(0x1100,0x1200,false);m.at(Base+0x1200+39,1)[0]=0x56;auto s=sampler(m);CHECK(!verifyCode(s,at).empty());}   // another callee

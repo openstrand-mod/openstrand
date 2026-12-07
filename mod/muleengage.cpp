@@ -1,4 +1,5 @@
 #include "muleengage.h"
+#include "codepins.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -192,13 +193,12 @@ std::optional<Ask> parse(const std::string& line,const std::string& stamp){
 }
 Api bind(const discovery::Sampler& s,const Calls& calls){
     if(!calls.add||!calls.remove)throw std::runtime_error("no AI notice calls");
-    {uint8_t got[sizeof AddPin]{};
+    static const codepins::Table addPin={{"AddNotice",AddNotice,{0x48,0x89,0x5c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x60}}};
+    static const codepins::Table removePin={{"the notice removal",RemoveNotice,{0x4c,0x89,0x4c,0x24,0x20,0x55,0x57,0x41,0x54,0x41,0x55,0x41,0x57,0x48,0x83,0xec,0x20}}};
 #ifndef MUTANT_MULEENGAGE_PIN
-     if(!s.read(s.base+AddNotice,got,sizeof got)||std::memcmp(got,AddPin,sizeof got))throw std::runtime_error("AddNotice differs from the pinned image");
+    if(const auto why=codepins::check(s,addPin);!why.empty())throw std::runtime_error("AddNotice differs from the pinned image: "+why);
 #endif
-    }
-    {uint8_t got[sizeof RemovePin]{};
-     if(!s.read(s.base+RemoveNotice,got,sizeof got)||std::memcmp(got,RemovePin,sizeof got))throw std::runtime_error("the notice removal differs from the pinned image");}
+    if(const auto why=codepins::check(s,removePin);!why.empty())throw std::runtime_error("the notice removal differs from the pinned image: "+why);
     // The AI's store: a pointer whose vtable is DSAINoticeAndKnowledge's with the pinned create function.
     auto store=[s](uint64_t ai)->uint64_t{
         uint64_t n=0,vt=0,create=0;

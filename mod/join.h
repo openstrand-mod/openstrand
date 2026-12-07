@@ -54,8 +54,9 @@ private:
     MoveApi api_; Bounds bounds_; Stage stage_=Stage::Ready;
     uint64_t player_=0, entity_=0, settleAt_=0; std::array<double,3> target_{}, arrived_{};
 };
-// Code identity for the native move on the pinned build (ds.exe RVAs). Checked once at init against the loaded image:
-// unique code prefixes, the override's call into the entity teleport, and both class vtables' type getter and slot.
+// Code identity for the native move on the pinned build (ds.exe RVAs). Checked against the loaded image: the code
+// prefixes at their pinned addresses (codepins.h; each is unique in the pinned build), the override's call into the
+// entity teleport, and both class vtables' type getter and slot.
 struct MoveSites {
     uint64_t playerTeleport=0x2634f00, entityTeleport=0x235a010, placeOnGround=0x3737930;
     uint64_t playerVtable=0x3d5c860, playerType=0x262b920, entityVtable=0x3d7d0d8, entityType=0x2711b40;

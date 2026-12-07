@@ -41,16 +41,21 @@ inline std::string check(const discovery::Sampler& s,const Table& pins){
     }
     return {};
 }
-// Throws (what: the caller's words) unless the table was already proven for this image.
+// A table proven once per image. verify: "" when it was already proven for this image or is now, else why not (a
+// failed check is not remembered: the next call checks again). require: the same, thrown (what: the caller's words).
 class Once {
     std::atomic<uint64_t> base_{0};
 public:
-    void require(const discovery::Sampler& s,const Table& pins,const char* what){
+    std::string verify(const discovery::Sampler& s,const Table& pins){
 #ifndef MUTANT_CODEPINS_EVERY_CALL
-        if(base_.load(std::memory_order_acquire)==s.base&&s.base)return;
+        if(base_.load(std::memory_order_acquire)==s.base&&s.base)return {};
 #endif
-        if(auto why=check(s,pins);!why.empty())throw std::runtime_error(std::string(what)+": "+why);
-        base_.store(s.base,std::memory_order_release);
+        auto why=check(s,pins);
+        if(why.empty())base_.store(s.base,std::memory_order_release);
+        return why;
+    }
+    void require(const discovery::Sampler& s,const Table& pins,const char* what){
+        if(auto why=verify(s,pins);!why.empty())throw std::runtime_error(std::string(what)+": "+why);
     }
 };
 // The offline proof over a copy of one code section at `address`: "" when each pin's concrete bytes occur exactly

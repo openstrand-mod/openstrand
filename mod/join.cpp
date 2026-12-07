@@ -1,4 +1,5 @@
 #include "join.h"
+#include "codepins.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -69,7 +70,8 @@ std::string Mover::tick(uint64_t now) {
     return "JOIN settle check: porter holding, "+fixed(metres(p.position,target_))+" m from the target after "+std::to_string(SettleMs/1000)+" s\n";
 }
 namespace {
-// Pinned prefixes (40 bytes, each unique in the pinned image's code): see game_offsets.md, "Moving the porter".
+// Pinned prefixes (40 bytes, each unique in the pinned image's code, proven offline): see game_offsets.md, "Moving the
+// porter".
 const unsigned char PlayerTeleportCode[40]={0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x1d,0xc1,0x92,0x02,0x48,
     0x33,0xc4,0x48,0x89,0x44,0x24,0x38,0x48,0x8b,0x79,0x70,0x41,0x8b,0xd8,0x48,0x8b,0xea,0x48,0x8b,0xf1};
 const unsigned char EntityTeleportCode[40]={0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x48,0x89,0x70,0x20,0x55,0x57,0x41,0x56,0x48,0x8d,0xa8,0x48,0xff,
@@ -77,22 +79,16 @@ const unsigned char EntityTeleportCode[40]={0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0
 const unsigned char PlaceOnGroundCode[40]={0x40,0x53,0x56,0x57,0x41,0x56,0x41,0x57,0x48,0x81,0xec,0x10,0x02,0x00,0x00,0x48,0x8b,0x05,0xea,0x96,
     0x82,0x01,0x48,0x33,0xc4,0x48,0x89,0x84,0x24,0x00,0x02,0x00,0x00,0xc5,0xf8,0x10,0x15,0x07,0x0a,0x48};
 bool slot(const discovery::Sampler& s,uint64_t at,uint64_t& v){return s.readStrict(at,&v,8);}
+codepins::Pin pin(const char* name,uint64_t rva,const unsigned char (&code)[40]){return {name,rva,std::vector<int16_t>(code,code+40)};}
 }
 std::string verifyMoveCode(const discovery::Sampler& s,const MoveSites& m) {
-    struct Want{uint64_t rva;const unsigned char* bytes;const char* name;};
-    const Want wants[]={{m.playerTeleport,PlayerTeleportCode,"PlayerGame teleport"},{m.entityTeleport,EntityTeleportCode,"entity teleport"},{m.placeOnGround,PlaceOnGroundCode,"porter ground placement"}};
-    unsigned counts[3]={};
-    for(auto& section:s.sections)if(section.executable){
-        if(section.size>128ull*1024*1024)return "code section too large";
-        std::vector<unsigned char> code(section.size);if(!s.readOnce(section.address,code.data(),code.size()))return "code unreadable";
-        for(unsigned k=0;k<3;++k)for(auto at=code.begin();(at=std::search(at,code.end(),wants[k].bytes,wants[k].bytes+40))!=code.end();++at){
-            ++counts[k];
+    // The three prefixes are read at their pinned addresses (codepins.h): 120 bytes, where a search of the whole code
+    // section cost about 135 ms on the game thread at each `ride on` and each native move (live 2026-12-07).
+    const codepins::Table pins={pin("PlayerGame teleport",m.playerTeleport,PlayerTeleportCode),pin("entity teleport",m.entityTeleport,EntityTeleportCode),
+        pin("porter ground placement",m.placeOnGround,PlaceOnGroundCode)};
 #ifndef MUTANT_MOVE_SIGNATURE
-            if(section.address+uint64_t(at-code.begin())!=s.base+wants[k].rva)return std::string(wants[k].name)+" signature moved or duplicated";
+    if(auto why=codepins::check(s,pins);!why.empty())return why;
 #endif
-        }
-    }
-    for(unsigned k=0;k<3;++k)if(counts[k]!=1)return std::string(wants[k].name)+" signature missing or ambiguous";
     // The override calls the entity teleport directly (mode 2 path).
     unsigned char call[5]={};
     if(!s.readStrict(s.base+m.playerTeleport+m.callAt,call,5)||call[0]!=0xe8)return "PlayerGame teleport call site differs";

@@ -1,7 +1,7 @@
 #include "notice.h"
+#include "codepins.h"
 #include "fast_timers.h"
 #include "nametag.h"
-#include <algorithm>
 #include <array>
 #include <cstring>
 #include <stdexcept>
@@ -229,22 +229,13 @@ Api nativeApi(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native notice API requires Windows");
 #else
-    struct Entry{uint64_t rva;std::vector<uint8_t> bytes;};
     // The info-log queue's add (text, id, icon, colour, sound, expiry, flags, state mask) as 0x3092cda calls it, and
     // the native UI string from UTF-16 and its release (nametag.cpp uses the same two).
-    const std::array<Entry,3> entries={{
-        {0x3084d10,{0x44,0x88,0x4c,0x24,0x20,0x44,0x89,0x44,0x24,0x18,0x48,0x89,0x54,0x24,0x10,0x53,0x55,0x56,0x41,0x54,0x41,0x55,0x41,0x56}},
-        {0x191ca20,{0x40,0x53,0x48,0x83,0xec,0x20,0x45,0x33,0xc0,0x48,0x8b,0xd9,0x4c,0x89,0x01,0x66}},
-        {0x191cad0,{0x48,0x8b,0x09,0xb8,0xff,0xff,0xff,0xff,0xf0,0x0f,0xc1,0x01,0x83,0xf8,0x01,0x0f}}}};
-    std::array<unsigned,3> counts{};
-    for(auto section:s.sections)if(section.executable){
-        if(section.size>128*1024*1024)throw std::runtime_error("notice code size cap");
-        std::vector<uint8_t> code(section.size);if(!s.readOnce(section.address,code.data(),code.size()))throw std::runtime_error("notice code unreadable");
-        for(unsigned k=0;k<entries.size();++k){auto& e=entries[k];auto at=code.begin();
-            while((at=std::search(at,code.end(),e.bytes.begin(),e.bytes.end()))!=code.end()){
-                ++counts[k];if(section.address+size_t(at-code.begin())!=s.base+e.rva)throw std::runtime_error("notice function signature moved/duplicated");++at;}}
-    }
-    for(auto n:counts)if(n!=1)throw std::runtime_error("notice function signature missing/ambiguous");
+    static const codepins::Table entries={
+        {"notice add",0x3084d10,{0x44,0x88,0x4c,0x24,0x20,0x44,0x89,0x44,0x24,0x18,0x48,0x89,0x54,0x24,0x10,0x53,0x55,0x56,0x41,0x54,0x41,0x55,0x41,0x56}},
+        {"notice string from UTF-16",0x191ca20,{0x40,0x53,0x48,0x83,0xec,0x20,0x45,0x33,0xc0,0x48,0x8b,0xd9,0x4c,0x89,0x01,0x66}},
+        {"notice string release",0x191cad0,{0x48,0x8b,0x09,0xb8,0xff,0xff,0xff,0xff,0xf0,0x0f,0xc1,0x01,0x83,0xf8,0x01,0x0f}}};
+    static codepins::Once checked;checked.require(s,entries,"notice functions");
     using AddFn=void(*)(void* queue,void* text,uint32_t id,uint8_t icon,uint8_t colour,uint8_t sound,float expiry,uint32_t flags,uint32_t* states);
     using StrFn=void(*)(void*,const char16_t*);using ReleaseFn=void(*)(void*);
     auto add=reinterpret_cast<AddFn>(s.base+entries[0].rva);auto make=reinterpret_cast<StrFn>(s.base+entries[1].rva);

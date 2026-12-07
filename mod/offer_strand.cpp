@@ -1,6 +1,7 @@
 #include "offer_strand.h"
 #include "fast_timers.h"
 #include "received.h"
+#include "codepins.h"
 #include <algorithm>
 #include <cctype>
 #include <climits>
@@ -162,25 +163,16 @@ const unsigned char RecreateCode[40]={0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0x
     0x8b,0xfa,0xff,0x10,0x48,0x8d,0x4e,0x38,0x48,0x89,0x44,0x24,0x30,0x48,0x8d,0x54,0x24,0x30,0xe8,0x55};
 }
 std::string verifyCode(const discovery::Sampler& s,const Sites& m){
-    struct Want{uint64_t rva;const unsigned char* bytes;size_t size;const char* name;};
-    const Want wants[]={{m.upload,UploadCode,sizeof UploadCode,"upload call"},{m.recreate,RecreateCode,sizeof RecreateCode,"re-create queue"}};
-    unsigned counts[2]={};
-    for(auto& section:s.sections)if(section.executable){
-        if(section.size>128ull*1024*1024)return "code section too large";
-        std::vector<unsigned char> code(section.size);if(!s.readOnce(section.address,code.data(),code.size()))return "code unreadable";
-        for(unsigned k=0;k<2;++k)for(auto at=code.begin();(at=std::search(at,code.end(),wants[k].bytes,wants[k].bytes+wants[k].size))!=code.end();++at){
-            ++counts[k];
+    // Each site's first bytes at its address (codepins.h), not a scan of the whole code section: the executable is
+    // pinned by its SHA-256, so where the function starts is known. The table is built from the sites asked about, so
+    // it is checked every call (the caller, offer_strand, calls this once).
+    const codepins::Table pins={{"upload call",m.upload,std::vector<int16_t>(UploadCode,UploadCode+sizeof UploadCode)},
+                                {"re-create queue",m.recreate,std::vector<int16_t>(RecreateCode,RecreateCode+sizeof RecreateCode)}};
 #ifndef MUTANT_OFFER_SIGNATURE
-            if(section.address+uint64_t(at-code.begin())!=s.base+wants[k].rva)return std::string(wants[k].name)+" signature moved or duplicated";
-#endif
-        }
-    }
-#ifndef MUTANT_OFFER_SIGNATURE
-    for(unsigned k=0;k<2;++k)if(counts[k]!=1)return std::string(wants[k].name)+" signature missing or ambiguous";
+    return codepins::check(s,pins);
 #else
-    (void)counts;
+    (void)s;(void)pins;return {};
 #endif
-    return {};
 }
 uint64_t uploader(const discovery::Sampler& s,const Sites& m){
     uint64_t slot=0,o=0,vt=0,upload=0,recreate=0;

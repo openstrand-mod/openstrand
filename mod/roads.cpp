@@ -1,4 +1,5 @@
 #include "roads.h"
+#include "codepins.h"
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
@@ -84,12 +85,15 @@ std::vector<Paver> readPavers(const discovery::Sampler& s,uint64_t base){
 }
 Api nativeApi(discovery::Sampler& s){
 #ifdef _WIN32
-    auto same=[&s](uint64_t rva,std::initializer_list<uint8_t> want){
-        std::vector<uint8_t> got(want.size());return s.read(s.base+rva,got.data(),got.size())&&std::equal(want.begin(),want.end(),got.begin());};
-    if(!same(0x2c321a0,{0x40,0x53,0x57,0x41,0x57,0x48,0x83,0xec,0x40})||!same(0x2c59770,{0x40,0x55,0x53,0x56,0x57,0x41,0x56,0x48,0x8b,0xec})
-       ||!same(0x2c41540,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x41,0x54})||!same(0x2c69170,{0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20}))
-        throw std::runtime_error("road functions differ");
-    if(!same(0x3473fb0,{0x40,0x53,0x48,0x83,0xec,0x60}))throw std::runtime_error("highway queue function differs");
+    static const codepins::Table roadPins={
+        {"road give",0x2c321a0,{0x40,0x53,0x57,0x41,0x57,0x48,0x83,0xec,0x40}},
+        {"road status",0x2c59770,{0x40,0x55,0x53,0x56,0x57,0x41,0x56,0x48,0x8b,0xec}},
+        {"road own",0x2c41540,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x41,0x54}},
+        {"road queue",0x2c69170,{0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20}}};
+    static const codepins::Table highwayPins={{"highway queue",0x3473fb0,{0x40,0x53,0x48,0x83,0xec,0x60}}};
+    static codepins::Once roadsChecked,highwayChecked;
+    roadsChecked.require(s,roadPins,"road functions differ");
+    highwayChecked.require(s,highwayPins,"highway queue function differs");
     auto devote=reinterpret_cast<uint8_t(*)(uint64_t,int32_t,uint16_t,int32_t)>(s.base+0x3473fb0);
     auto give=reinterpret_cast<void(*)(uint64_t,uint64_t,const int32_t*,uint8_t,void*)>(s.base+0x2c321a0);
     auto status=reinterpret_cast<uint8_t(*)(uint64_t,int32_t*,int32_t*)>(s.base+0x2c59770);
@@ -131,8 +135,8 @@ Api nativeApi(discovery::Sampler& s){
 }
 Levels nativeLevels(discovery::Sampler& s){
 #ifdef _WIN32
-    static const uint8_t want[11]={0x40,0x55,0x56,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x48};uint8_t got[11]{};
-    if(!s.read(s.base+0x2c5d9d0,got,11)||std::memcmp(got,want,11))throw std::runtime_error("construction level function differs");
+    static const codepins::Table levelPins={{"construction level",0x2c5d9d0,{0x40,0x55,0x56,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x48}}};
+    static codepins::Once levelChecked;levelChecked.require(s,levelPins,"construction level function differs");
     nativeApi(s);                                                       // checks the routines shared with the pavers
     auto total=reinterpret_cast<void(*)(uint64_t,uint32_t,int32_t*)>(s.base+0x2c5d9d0);
     auto give=reinterpret_cast<void(*)(uint64_t,uint64_t,const int32_t*,uint8_t,void*)>(s.base+0x2c321a0);

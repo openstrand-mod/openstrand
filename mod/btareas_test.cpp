@@ -52,7 +52,7 @@ struct World {
         for(size_t i=0;i<n;++i){auto it=mem.find(at+i);if(it==mem.end())return false;p[i]=it->second;}
         return true;
     }
-    mod::discovery::Sampler sampler() const {return {[this](uint64_t a,void* p,size_t n){return read(a,p,n);},B};}
+    mod::discovery::Sampler sampler() const {mod::discovery::Sampler s([this](uint64_t a,void* p,size_t n){return read(a,p,n);},B);s.sections.push_back({B,0x3b00000,true});return s;}   // the pinned code (codepins.h checks it lies in an executable section)
 
     // Install a getter function `lea rax,[rip+disp32]; ret` at fnRva returning typeRva.
     void installTypeGetter(uint64_t vtRva,uint64_t fnRva,uint64_t typeRva,uint16_t id,uint16_t range){

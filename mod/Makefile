@@ -594,7 +594,7 @@ pose-test: build/pose-test
 	python3 -B test_pose_mutants.py
 .PHONY: pose-test
 
-build/game-thread-test: game_thread_test.cpp game_thread.cpp discovery.cpp game_thread.h mod.h fake_memory.h | build
+build/game-thread-test: game_thread_test.cpp game_thread.cpp discovery.cpp game_thread.h codepins.h mod.h fake_memory.h | build
 	$(CXX) $(FLAGS) game_thread_test.cpp game_thread.cpp discovery.cpp -o $@
 build/puppet-test: puppet_test.cpp puppet.cpp pose.cpp discovery.cpp puppet.h codepins.h | build
 	$(CXX) $(FLAGS) puppet_test.cpp puppet.cpp pose.cpp discovery.cpp -o $@
@@ -1257,7 +1257,7 @@ build/puppet-test.exe: puppet_test.cpp puppet.cpp pose.cpp discovery.cpp puppet.
 	$(MINGW) $(WINFLAGS) puppet_test.cpp puppet.cpp pose.cpp discovery.cpp -o $@ -lbcrypt -lwinmm
 
 # Join decisions and static read-only progress provider; no game or native move backend.
-build/join-test: join_test.cpp join.cpp join.h discovery.cpp ../core/core.cpp | build
+build/join-test: join_test.cpp join.cpp join.h codepins.h discovery.cpp ../core/core.cpp | build
 	$(CXX) $(FLAGS) join_test.cpp join.cpp discovery.cpp ../core/core.cpp -o $@
 join-test: build/join-test
 	./build/join-test

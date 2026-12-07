@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "codepins.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -65,15 +66,16 @@ namespace mod_runtime {
     bool Runtime::perfCallsUsable(){
         if(perfChecked)return perfUsable;perfChecked=true;
 #ifdef _WIN32
-        static const uint8_t rate[13]={0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x0f,0xb6,0xfa};
-        static const uint8_t shadow[9]={0x48,0x85,0xc9,0x0f,0x84,0x91,0x00,0x00,0x00};
-        static const uint8_t minLod[14]={0x3b,0x91,0xa0,0x01,0,0,0x74,0x10,0x89,0x91,0xa0,0x01,0,0};
-        static const uint8_t pbd[9]={0x48,0x85,0xc9,0x74,0x10,0xc5,0xf8,0x57,0xc0};
-        uint8_t a[13]{},b[9]{},c[14]{},d[9]{};
-        perfUsable=sampler&&sampler->read(sampler->base+0x235f5a0,a,13)&&sampler->read(sampler->base+0x234cfa0,b,9)&&!std::memcmp(a,rate,13)&&!std::memcmp(b,shadow,9)
-            &&sampler->read(sampler->base+0x237c930,c,14)&&sampler->read(sampler->base+0x239f5a0,d,9)&&!std::memcmp(c,minLod,14)&&!std::memcmp(d,pbd,9);
+        static const mod::codepins::Table perfPins={
+            {"PERF body rate",0x235f5a0,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x0f,0xb6,0xfa}},
+            {"PERF body shadow",0x234cfa0,{0x48,0x85,0xc9,0x0f,0x84,0x91,0x00,0x00,0x00}},
+            {"PERF min LOD",0x237c930,{0x3b,0x91,0xa0,0x01,0x00,0x00,0x74,0x10,0x89,0x91,0xa0,0x01,0x00,0x00}},
+            {"PERF cloth",0x239f5a0,{0x48,0x85,0xc9,0x74,0x10,0xc5,0xf8,0x57,0xc0}}};
+        const std::string why=sampler?mod::codepins::check(*sampler,perfPins):"no sampler";perfUsable=why.empty();
+#else
+        const std::string why="not the game";
 #endif
-        if(!perfUsable)note("PERF body rate, shadow and cloth calls unavailable: the functions differ (far bodies keep their shadows and cloth)\n");
+        if(!perfUsable)note(("PERF body rate, shadow and cloth calls unavailable: "+why+" (far bodies keep their shadows and cloth)\n").c_str());
         return perfUsable;}
     void Runtime::bodyLodTick(const mod::puppet::Anchor& anchor){
         std::vector<mod::bodylod::Body> bodies;bodies.reserve(othersPlan.wants.size());

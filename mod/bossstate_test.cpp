@@ -19,7 +19,7 @@ struct World {
     template<class T> void put(uint64_t at,T v){auto p=reinterpret_cast<const unsigned char*>(&v);for(size_t i=0;i<sizeof v;++i)bytes[at+i]=p[i];}
     void zero(uint64_t at,size_t n){for(size_t i=0;i<n;++i)bytes[at+i]=0;}
     bool read(uint64_t at,void* p,size_t n){if(hook)hook(at);for(size_t i=0;i<n;++i){auto b=bytes.find(at+i);if(b==bytes.end())return false;static_cast<unsigned char*>(p)[i]=b->second;}return true;}
-    mod::discovery::Sampler sampler(){return {[this](uint64_t a,void* p,size_t n){return read(a,p,n);},B};}
+    mod::discovery::Sampler sampler(){mod::discovery::Sampler s([this](uint64_t a,void* p,size_t n){return read(a,p,n);},B);s.sections.push_back({B,0x3b00000,true});return s;}   // the pinned code (codepins.h checks it lies in an executable section)
     World(unsigned kind=3){
         put(B+0x7bbb8c0,M);put(M+0x440,int32_t(1));put(M+0x448,Units);put(Units,U);
         zero(U,0x88);put(U,B+ActorUnit);put(U+0x40,uint32_t(2));put(U+0x48,Pool);put(U+0x80,R);put(R+0x58,uint8_t(kind));put(Pool,A);put(Pool+8,Dead);

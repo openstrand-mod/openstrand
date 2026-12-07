@@ -1,5 +1,6 @@
 #include "body.h"
 #include "discovery.h"
+#include "codepins.h"
 #include <algorithm>
 #include <iomanip>
 #include <sstream>
@@ -49,26 +50,14 @@ bool Probe::remove(){
     if(!entity_){log_("BODY remove: nothing spawned\n");return false;}
     api_.remove(entity_);log_("BODY removed\n");entity_=0;return true;
 }
-namespace {
-[[maybe_unused]] void require(bool ok,const char* m){if(!ok)throw std::runtime_error(m);}
-}
 Api nativeApi(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native body API requires Windows");
 #else
-    struct Entry{uint64_t rva;std::vector<uint8_t> bytes;};
-    const std::array<Entry,2> entries={{
-        {0x2380920,{0x40,0x53,0x55,0x56,0x57,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x48,0x48,0x8b,0x05,0xfc,0x06,0xbe,0x02}},
-        {0x2361c20,{0xe9,0x7b,0xae,0xfe,0xff,0xcc,0xcc,0xcc}}}};
-    std::array<unsigned,2> counts{};
-    for(auto section:s.sections)if(section.executable){
-        require(section.size<=128*1024*1024,"body code size cap");std::vector<uint8_t> code(section.size);
-        require(s.readOnce(section.address,code.data(),code.size()),"body code unreadable");
-        for(unsigned k=0;k<entries.size();++k){auto& e=entries[k];auto at=code.begin();
-            while((at=std::search(at,code.end(),e.bytes.begin(),e.bytes.end()))!=code.end()){
-                ++counts[k];require(section.address+size_t(at-code.begin())==s.base+e.rva,"body function signature moved/duplicated");++at;}}
-    }
-    for(auto n:counts)require(n==1,"body function signature missing/ambiguous");
+    static const codepins::Table entries={
+        {"body create",0x2380920,{0x40,0x53,0x55,0x56,0x57,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x48,0x48,0x8b,0x05,0xfc,0x06,0xbe,0x02}},
+        {"body remove",0x2361c20,{0xe9,0x7b,0xae,0xfe,0xff,0xcc,0xcc,0xcc}}};
+    static codepins::Once checked;checked.require(s,entries,"body functions");
     using CreateFn=uint64_t*(*)(uint64_t*,const Transform*,uint64_t,uint64_t,const uint64_t*);
     using RemoveFn=void(*)(uint64_t);
     auto create=reinterpret_cast<CreateFn>(s.base+entries[0].rva);auto remove=reinterpret_cast<RemoveFn>(s.base+entries[1].rva);

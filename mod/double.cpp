@@ -1,6 +1,7 @@
 #include "double.h"
 #include <atomic>
 #include "controls.h"
+#include "codepins.h"
 #include <algorithm>
 #include <cctype>
 #include <cstring>
@@ -747,14 +748,8 @@ std::function<void(uint32_t,const Transform&)> nativeCargoCreate(discovery::Samp
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native cargo API requires Windows");
 #else
-    const std::vector<uint8_t> sig={0x4c,0x8b,0xdc,0x48,0x81,0xec,0xc8,0,0,0,0x48,0x8b,0x05,0xff,0xa4,0x28};
-    unsigned count=0;
-    for(auto section:s.sections)if(section.executable){
-        std::vector<uint8_t> code(section.size);require(s.readOnce(section.address,code.data(),code.size()),"cargo code unreadable");
-        for(auto at=code.begin();(at=std::search(at,code.end(),sig.begin(),sig.end()))!=code.end();++at){
-            ++count;require(section.address+size_t(at-code.begin())==s.base+0x2cd6b20,"cargo function signature moved/duplicated");}
-    }
-    require(count==1,"cargo function signature missing/ambiguous");
+    static const codepins::Table pins={{"cargo function",0x2cd6b20,{0x4c,0x8b,0xdc,0x48,0x81,0xec,0xc8,0,0,0,0x48,0x8b,0x05,0xff,0xa4,0x28}}};
+    static codepins::Once checked;checked.require(s,pins,"cargo function");
     using CreateFn=void(*)(uint32_t,const Transform*);auto create=reinterpret_cast<CreateFn>(s.base+0x2cd6b20);
     return [create](uint32_t id,const Transform& t){create(id,&t);};
 #endif
@@ -764,14 +759,8 @@ std::function<bool(uint32_t)> nativeKnownItem(discovery::Sampler& s){
     (void)s;throw std::runtime_error("native cargo API requires Windows");
 #else
     // push rbx; mov r8,[rcx+0x158]; mov rbx,rcx; mov [rsp+0x10],rsi
-    const std::vector<uint8_t> sig={0x40,0x53,0x4c,0x8b,0x81,0x58,0x01,0x00,0x00,0x48,0x8b,0xd9,0x48,0x89,0x74,0x24};
-    unsigned count=0;
-    for(auto section:s.sections)if(section.executable){
-        std::vector<uint8_t> code(section.size);require(s.readOnce(section.address,code.data(),code.size()),"cargo code unreadable");
-        for(auto at=code.begin();(at=std::search(at,code.end(),sig.begin(),sig.end()))!=code.end();++at){
-            ++count;require(section.address+size_t(at-code.begin())==s.base+0x3439df0,"item lookup signature moved/duplicated");}
-    }
-    require(count==1,"item lookup signature missing/ambiguous");
+    static const codepins::Table pins={{"item lookup",0x3439df0,{0x40,0x53,0x4c,0x8b,0x81,0x58,0x01,0x00,0x00,0x48,0x8b,0xd9,0x48,0x89,0x74,0x24}}};
+    static codepins::Once checked;checked.require(s,pins,"item lookup");
     using LookupFn=uint64_t(*)(uint64_t,uint32_t);auto lookup=reinterpret_cast<LookupFn>(s.base+0x3439df0);
     const uint64_t table=s.base+0x7c0dd98;
     return [&s,lookup,table](uint32_t id){uint64_t t=0;if(!s.read(table,&t,8)||!t)return true;return lookup(t,id)!=0;};
@@ -781,14 +770,8 @@ std::function<void(uint32_t)> nativeCargoGive(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native cargo API requires Windows");
 #else
-    const std::vector<uint8_t> sig={0x4c,0x8b,0xdc,0x48,0x81,0xec,0xe8,0,0,0,0x48,0x8b,0x05,0xbf,0xa5,0x28};
-    unsigned count=0;
-    for(auto section:s.sections)if(section.executable){
-        std::vector<uint8_t> code(section.size);require(s.readOnce(section.address,code.data(),code.size()),"cargo code unreadable");
-        for(auto at=code.begin();(at=std::search(at,code.end(),sig.begin(),sig.end()))!=code.end();++at){
-            ++count;require(section.address+size_t(at-code.begin())==s.base+0x2cd6a60,"cargo give signature moved/duplicated");}
-    }
-    require(count==1,"cargo give signature missing/ambiguous");
+    static const codepins::Table pins={{"cargo give",0x2cd6a60,{0x4c,0x8b,0xdc,0x48,0x81,0xec,0xe8,0,0,0,0x48,0x8b,0x05,0xbf,0xa5,0x28}}};
+    static codepins::Once checked;checked.require(s,pins,"cargo give");
     using GiveFn=void(*)(uint32_t,bool);auto give=reinterpret_cast<GiveFn>(s.base+0x2cd6a60);
     return [give](uint32_t id){give(id,false);};
 #endif
@@ -797,14 +780,8 @@ std::function<void(uint32_t)> nativeCargoDelete(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native cargo API requires Windows");
 #else
-    const std::vector<uint8_t> sig={0x4c,0x8b,0xdc,0x48,0x81,0xec,0xe8,0,0,0,0x48,0x8b,0x05,0xdf,0xa2,0x28};
-    unsigned count=0;
-    for(auto section:s.sections)if(section.executable){
-        std::vector<uint8_t> code(section.size);require(s.readOnce(section.address,code.data(),code.size()),"cargo code unreadable");
-        for(auto at=code.begin();(at=std::search(at,code.end(),sig.begin(),sig.end()))!=code.end();++at){
-            ++count;require(section.address+size_t(at-code.begin())==s.base+0x2cd6d40,"cargo delete signature moved/duplicated");}
-    }
-    require(count==1,"cargo delete signature missing/ambiguous");
+    static const codepins::Table pins={{"cargo delete",0x2cd6d40,{0x4c,0x8b,0xdc,0x48,0x81,0xec,0xe8,0,0,0,0x48,0x8b,0x05,0xdf,0xa2,0x28}}};
+    static codepins::Once checked;checked.require(s,pins,"cargo delete");
     using DeleteFn=void(*)(uint32_t);auto erase=reinterpret_cast<DeleteFn>(s.base+0x2cd6d40);
     return [erase](uint32_t id){erase(id);};
 #endif
@@ -850,20 +827,11 @@ bool nativeMuleCargoReplace(discovery::Sampler& s,uint64_t managerSlot,uint64_t 
     if(refused)return false;
     if(!bound){
         try{
-            struct Fn{uint64_t rva;std::vector<uint8_t> sig;const char* name;};
-            const Fn fns[]={
-                {0x33c8ce0,{0x8b,0xd1,0x48,0x8b,0x0d,0xaf,0x50,0x84,0x04,0xe9,0x02,0x11,0x07,0x00},"catalogue lookup"},
-                {0x2ca00d0,{0x41,0x56,0x48,0x83,0xec,0x30,0x4c,0x8b,0x15,0x8b,0x48,0xf5,0x04,0x48,0x89,0x5c},"record delete"},
-                {0x2c47290,{0x4c,0x8b,0xdc,0x53,0x57,0x48,0x81,0xec,0x78,0x01,0,0,0x48,0x8b,0x05,0x8d},"MULE cargo creator"}};
-            for(auto& f:fns){
-                unsigned count=0;
-                for(auto section:s.sections)if(section.executable){
-                    std::vector<uint8_t> code(section.size);require(s.readOnce(section.address,code.data(),code.size()),"MULE cargo code unreadable");
-                    for(auto at=code.begin();(at=std::search(at,code.end(),f.sig.begin(),f.sig.end()))!=code.end();++at){
-                        ++count;if(section.address+size_t(at-code.begin())!=s.base+f.rva)throw std::runtime_error(std::string(f.name)+" signature moved/duplicated");}
-                }
-                if(count!=1)throw std::runtime_error(std::string(f.name)+" signature missing/ambiguous");
-            }
+            static const codepins::Table pins={
+                {"catalogue lookup",0x33c8ce0,{0x8b,0xd1,0x48,0x8b,0x0d,0xaf,0x50,0x84,0x04,0xe9,0x02,0x11,0x07,0x00}},
+                {"record delete",0x2ca00d0,{0x41,0x56,0x48,0x83,0xec,0x30,0x4c,0x8b,0x15,0x8b,0x48,0xf5,0x04,0x48,0x89,0x5c}},
+                {"MULE cargo creator",0x2c47290,{0x4c,0x8b,0xdc,0x53,0x57,0x48,0x81,0xec,0x78,0x01,0,0,0x48,0x8b,0x05,0x8d}}};
+            static codepins::Once checked;checked.require(s,pins,"MULE cargo functions");
             using LookupFn=uint64_t(*)(int);using EraseFn=void(*)(uint64_t,uint64_t);using CreateFn=int64_t(*)(uint64_t,uint64_t,int,int);
             auto lookup=reinterpret_cast<LookupFn>(s.base+0x33c8ce0);auto erase=reinterpret_cast<EraseFn>(s.base+0x2ca00d0);auto create=reinterpret_cast<CreateFn>(s.base+0x2c47290);
             auto* sp=&s;
@@ -904,14 +872,8 @@ std::function<void(uint64_t,const Transform&)> nativeCargoPlace(discovery::Sampl
     (void)s;throw std::runtime_error("native cargo API requires Windows");
 #else
     // mov r11,rsp; push rbp; push rdi; push r14; sub rsp,0x80; mov rax,[rip+cookie] (research/cargo-identity-re.md H7b)
-    const std::vector<uint8_t> sig={0x4c,0x8b,0xdc,0x55,0x57,0x41,0x56,0x48,0x81,0xec,0x80,0,0,0,0x48,0x8b,0x05,0x1b,0xe2,0x2a,0x02};
-    unsigned count=0;
-    for(auto section:s.sections)if(section.executable){
-        std::vector<uint8_t> code(section.size);require(s.readOnce(section.address,code.data(),code.size()),"cargo code unreadable");
-        for(auto at=code.begin();(at=std::search(at,code.end(),sig.begin(),sig.end()))!=code.end();++at){
-            ++count;require(section.address+size_t(at-code.begin())==s.base+0x2cb2e00,"cargo place signature moved/duplicated");}
-    }
-    require(count==1,"cargo place signature missing/ambiguous");
+    static const codepins::Table pins={{"cargo place",0x2cb2e00,{0x4c,0x8b,0xdc,0x55,0x57,0x41,0x56,0x48,0x81,0xec,0x80,0,0,0,0x48,0x8b,0x05,0x1b,0xe2,0x2a,0x02}}};
+    static codepins::Once checked;checked.require(s,pins,"cargo place");
     using PlaceFn=void(*)(uint64_t,const Transform*,char);auto place=reinterpret_cast<PlaceFn>(s.base+0x2cb2e00);
     return [place](uint64_t record,const Transform& t){place(record,&t,1);};
 #endif
@@ -920,14 +882,8 @@ std::function<void(uint8_t,const Transform&,bool)> nativeConstruct(discovery::Sa
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native construction API requires Windows");
 #else
-    const std::vector<uint8_t> sig={0x40,0x53,0x56,0x57,0x48,0x81,0xec,0x00,0x07,0x00,0x00,0x48,0x8b,0x05,0x1e,0xa4,0x28,0x02,0x48,0x33};
-    unsigned count=0;
-    for(auto section:s.sections)if(section.executable){
-        std::vector<uint8_t> code(section.size);require(s.readOnce(section.address,code.data(),code.size()),"construction code unreadable");
-        for(auto at=code.begin();(at=std::search(at,code.end(),sig.begin(),sig.end()))!=code.end();++at){
-            ++count;require(section.address+size_t(at-code.begin())==s.base+0x2cd6c00,"construction signature moved/duplicated");}
-    }
-    require(count==1,"construction signature missing/ambiguous");
+    static const codepins::Table pins={{"construction",0x2cd6c00,{0x40,0x53,0x56,0x57,0x48,0x81,0xec,0x00,0x07,0x00,0x00,0x48,0x8b,0x05,0x1e,0xa4,0x28,0x02,0x48,0x33}}};
+    static codepins::Once checked;checked.require(s,pins,"construction");
     using ConstructFn=void(*)(uint8_t,const Transform*,bool);auto make=reinterpret_cast<ConstructFn>(s.base+0x2cd6c00);
     return [make](uint8_t type,const Transform& t,bool flag){make(type,&t,flag);};
 #endif
@@ -993,14 +949,8 @@ std::function<void(const std::array<float,4>&,const std::array<float,4>&,const T
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native construction API requires Windows");
 #else
-    const std::vector<uint8_t> sig={0x4c,0x8b,0xdc,0x56,0x48,0x81,0xec,0xa0,0x00,0x00,0x00,0x48,0x8b,0x05,0xbe,0x78,0x28,0x02,0x48,0x33};
-    unsigned count=0;
-    for(auto section:s.sections)if(section.executable){
-        std::vector<uint8_t> code(section.size);require(s.readOnce(section.address,code.data(),code.size()),"construction code unreadable");
-        for(auto at=code.begin();(at=std::search(at,code.end(),sig.begin(),sig.end()))!=code.end();++at){
-            ++count;require(section.address+size_t(at-code.begin())==s.base+0x2cd9760,"construction removal signature moved/duplicated");}
-    }
-    require(count==1,"construction removal signature missing/ambiguous");
+    static const codepins::Table pins={{"construction removal",0x2cd9760,{0x4c,0x8b,0xdc,0x56,0x48,0x81,0xec,0xa0,0x00,0x00,0x00,0x48,0x8b,0x05,0xbe,0x78,0x28,0x02,0x48,0x33}}};
+    static codepins::Once checked;checked.require(s,pins,"construction removal");
     using RemoveFn=void(*)(const float*,const float*,const Transform*,bool,bool,bool);auto erase=reinterpret_cast<RemoveFn>(s.base+0x2cd9760);
     return [erase](const std::array<float,4>& lo,const std::array<float,4>& hi,const Transform& t,bool a,bool b,bool c){
         alignas(16) float l[4]={lo[0],lo[1],lo[2],lo[3]},h[4]={hi[0],hi[1],hi[2],hi[3]};erase(l,h,&t,a,b,c);};
@@ -1196,14 +1146,8 @@ std::function<void()> nativeContinueLastSave(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native continue API requires Windows");
 #else
-    const std::vector<uint8_t> sig={0x48,0x83,0x3d,0x10,0x39,0x5a,0x05,0x00,0x75,0x11,0x41,0xb0,0xff,0x48,0x8d,0x0d,0x1c,0x39,0x5a,0x05,0xb2,0x0f,0xe9,0x55,0x20,0xfe,0xff};
-    unsigned count=0;
-    for(auto section:s.sections)if(section.executable){
-        std::vector<uint8_t> code(section.size);require(s.readOnce(section.address,code.data(),code.size()),"continue code unreadable");
-        for(auto at=code.begin();(at=std::search(at,code.end(),sig.begin(),sig.end()))!=code.end();++at){
-            ++count;require(section.address+size_t(at-code.begin())==s.base+0x2642a00,"continue function signature moved/duplicated");}
-    }
-    require(count==1,"continue function signature missing/ambiguous");
+    static const codepins::Table pins={{"continue function",0x2642a00,{0x48,0x83,0x3d,0x10,0x39,0x5a,0x05,0x00,0x75,0x11,0x41,0xb0,0xff,0x48,0x8d,0x0d,0x1c,0x39,0x5a,0x05,0xb2,0x0f,0xe9,0x55,0x20,0xfe,0xff}}};
+    static codepins::Once checked;checked.require(s,pins,"continue function");
     using ContinueFn=void(*)();auto go=reinterpret_cast<ContinueFn>(s.base+0x2642a00);
     return [go]{go();};
 #endif
@@ -1212,14 +1156,8 @@ std::function<bool()> nativeGameEvent(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native game event API requires Windows");
 #else
-    const std::vector<uint8_t> sig={0x48,0x83,0xec,0x28,0x48,0x8b,0x05,0x1d,0x37,0xe2,0x04,0x48,0x85,0xc0,0x74,0x2d};
-    unsigned count=0;
-    for(auto section:s.sections)if(section.executable){
-        std::vector<uint8_t> code(section.size);require(s.readOnce(section.address,code.data(),code.size()),"event code unreadable");
-        for(auto at=code.begin();(at=std::search(at,code.end(),sig.begin(),sig.end()))!=code.end();++at){
-            ++count;require(section.address+size_t(at-code.begin())==s.base+0x2dd3760,"event function signature moved/duplicated");}
-    }
-    require(count==1,"event function signature missing/ambiguous");
+    static const codepins::Table pins={{"event function",0x2dd3760,{0x48,0x83,0xec,0x28,0x48,0x8b,0x05,0x1d,0x37,0xe2,0x04,0x48,0x85,0xc0,0x74,0x2d}}};
+    static codepins::Once checked;checked.require(s,pins,"event function");
     using EventFn=bool(*)();auto event=reinterpret_cast<EventFn>(s.base+0x2dd3760);
     return [event]{return event();};
 #endif
@@ -1243,33 +1181,22 @@ DoubleApi nativeDoubleApi(discovery::Sampler& s,bool ownBody){
 #ifndef _WIN32
     (void)s;(void)ownBody;throw std::runtime_error("native double API requires Windows");
 #else
-    struct Entry{uint64_t rva;std::vector<uint8_t> bytes;};
-    const std::array<Entry,9> entries={{
-        {0x2361e20,{0x48,0x85,0xc9,0x74,0x2f,0x48,0x8b,0x81,0x88,0,0,0,0x48,0xc1,0xe8,0x08,0x84,0xd2,0x74,0x12,0xa8,0x01,0x75,0x1c,0x48,0x8b,0x01,0x41,0x0f,0xb6,0xd0,0x48,0xff,0xa0,0xa0,0,0,0}},
-        {0x2361e90,{0x48,0x85,0xc9,0x0f,0x85,0xa7,0xd7,0xff,0xff,0xc3}},
-        {0x2361ea0,{0x48,0x85,0xc9,0x74,0x1c,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xe8,0xce,0xe0,0xf7,0xff,0x33,0xd2,0x48,0x8b,0xcb,0xe8,0xa4,0xa0,0xff,0xff}},
+    static const codepins::Table entries={
+        {"sleep",0x2361e20,{0x48,0x85,0xc9,0x74,0x2f,0x48,0x8b,0x81,0x88,0,0,0,0x48,0xc1,0xe8,0x08,0x84,0xd2,0x74,0x12,0xa8,0x01,0x75,0x1c,0x48,0x8b,0x01,0x41,0x0f,0xb6,0xd0,0x48,0xff,0xa0,0xa0,0,0,0}},
+        {"visible",0x2361e90,{0x48,0x85,0xc9,0x0f,0x85,0xa7,0xd7,0xff,0xff,0xc3}},
+        {"place",0x2361ea0,{0x48,0x85,0xc9,0x74,0x1c,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xe8,0xce,0xe0,0xf7,0xff,0x33,0xd2,0x48,0x8b,0xcb,0xe8,0xa4,0xa0,0xff,0xff}},
         // AnimationManager_Exported{Init,Set}{Bool,Float}AnimationVariable
-        {0x2397050,{0x40,0x53,0x48,0x83,0xec,0x40,0x48,0x8b,0xd9,0x48,0x85,0xc9,0x75,0x09,0x8d,0x41,0xff,0x48,0x83,0xc4,0x40,0x5b,0xc3,0x48,0x8d,0x4c,0x24,0x30,0xe8,0x8f}},
-        {0x23970b0,{0x40,0x53,0x48,0x83,0xec,0x40,0x48,0x8b,0xd9,0x48,0x85,0xc9,0x75,0x09,0x8d,0x41,0xff,0x48,0x83,0xc4,0x40,0x5b,0xc3,0x48,0x8d,0x4c,0x24,0x30,0xe8,0x2f}},
-        {0x2397220,{0x48,0x85,0xc9,0x74,0x33,0x48,0x63,0xc2,0x48,0x8d,0x14,0x40,0x48,0xc1,0xe2,0x04}},
-        {0x23971e0,{0x48,0x85,0xc9,0x74,0x2b,0x48,0x63,0xc2,0x48,0x8d,0x14,0x40,0x48,0xc1,0xe2,0x04}},
+        {"init bool variable",0x2397050,{0x40,0x53,0x48,0x83,0xec,0x40,0x48,0x8b,0xd9,0x48,0x85,0xc9,0x75,0x09,0x8d,0x41,0xff,0x48,0x83,0xc4,0x40,0x5b,0xc3,0x48,0x8d,0x4c,0x24,0x30,0xe8,0x8f}},
+        {"init float variable",0x23970b0,{0x40,0x53,0x48,0x83,0xec,0x40,0x48,0x8b,0xd9,0x48,0x85,0xc9,0x75,0x09,0x8d,0x41,0xff,0x48,0x83,0xc4,0x40,0x5b,0xc3,0x48,0x8d,0x4c,0x24,0x30,0xe8,0x2f}},
+        {"set float variable",0x2397220,{0x48,0x85,0xc9,0x74,0x33,0x48,0x63,0xc2,0x48,0x8d,0x14,0x40,0x48,0xc1,0xe2,0x04}},
+        {"set bool variable",0x23971e0,{0x48,0x85,0xc9,0x74,0x2b,0x48,0x63,0xc2,0x48,0x8d,0x14,0x40,0x48,0xc1,0xe2,0x04}},
         // MorphemeAnimationManager: (re)create its network instance from resource+d8 into manager+a0
-        {0x23a2fc0,{0x48,0x89,0x5c,0x24,0x18,0x55,0x48,0x8d,0x6c,0x24,0xc0,0x48,0x81,0xec,0x40,0x01,0,0,0xc5,0xf8,0x29,0xb4,0x24,0x30}},
+        {"network create",0x23a2fc0,{0x48,0x89,0x5c,0x24,0x18,0x55,0x48,0x8d,0x6c,0x24,0xc0,0x48,0x81,0xec,0x40,0x01,0,0,0xc5,0xf8,0x29,0xb4,0x24,0x30}},
         // AnimationManager_ExportedTriggerBoolAnimationVariable (manager, handle, seconds): true now, false when it expires.
-        {0x2397310,{0x48,0x83,0xec,0x38,0x48,0x85,0xc9,0x74,0x17,0xc5,0xea,0x5f,0x1d,0xef,0xf4,0x82,0x05,0x4c,0x8d,0x44}}}};
-    // The signatures are checked once per image (the code does not change while the game runs): a scan copies the whole
-    // code section (~62 MB) and searches it, 170..380 ms on the game thread, which every new body paid (live 2026-11-20).
-    static std::atomic<uint64_t> checkedFor{0};
-    if(checkedFor.load(std::memory_order_acquire)!=s.base){
-    std::array<unsigned,9> counts{};
-    for(auto section:s.sections)if(section.executable){
-        require(section.size<=128*1024*1024,"double code size cap");std::vector<uint8_t> code(section.size);
-        require(s.readOnce(section.address,code.data(),code.size()),"double code unreadable");
-        for(unsigned k=0;k<entries.size();++k){auto& e=entries[k];auto at=code.begin();while((at=std::search(at,code.end(),e.bytes.begin(),e.bytes.end()))!=code.end()){
-            ++counts[k];require(section.address+size_t(at-code.begin())==s.base+e.rva,"double function signature moved/duplicated");++at;}}
-    }
-    for(auto n:counts)require(n==1,"double function signature missing/ambiguous");
-    checkedFor.store(s.base,std::memory_order_release);}
+        {"trigger bool variable",0x2397310,{0x48,0x83,0xec,0x38,0x48,0x85,0xc9,0x74,0x17,0xc5,0xea,0x5f,0x1d,0xef,0xf4,0x82,0x05,0x4c,0x8d,0x44}}};
+    // Checked by their first bytes once per image (codepins.h): the code does not change while the game runs, and a scan
+    // of the whole code section (~62 MB) cost 170..380 ms on the game thread, which every new body paid (live 2026-11-20).
+    static codepins::Once checked;checked.require(s,entries,"double functions");
     // Slot 0 of each class vtable is its type getter; both must match the pinned image.
     const uint64_t camera=s.base+0x3d198e8,twin=s.base+0x3d7de48,mover=s.base+0x3d0d270;uint64_t g=0;
     require(q(s,camera,g)&&g==s.base+0x242daf0&&q(s,twin,g)&&g==s.base+0x2711a80&&q(s,mover,g)&&g==s.base+0x23b3e40,"double vtables differ from pinned image");

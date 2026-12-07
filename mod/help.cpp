@@ -1,5 +1,5 @@
 #include "help.h"
-#include <algorithm>
+#include "codepins.h"
 #include <array>
 #include <stdexcept>
 #include <vector>
@@ -79,20 +79,11 @@ Api nativeApi(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native help API requires Windows");
 #else
-    struct Entry{uint64_t rva;std::vector<uint8_t> bytes;};
     // DSUINodeGraphBindings_sShowCommonTelop (pivot, x, y, text, text, seconds) and its hide (kind, immediately).
-    const std::array<Entry,2> entries={{
-        {0x3055f40,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x10,0x48,0x89,0x70,0x18,0x57,0x48,0x81,0xec,0xa0,0x01,0x00,0x00,0xc5,0xf8,0x29,0x70,0xe8,0xc5,0xf8,0x29,0x78,0xd8,0x48,0x8b,0x05}},
-        {0x3054b10,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x0f,0xb6,0xda,0x8b,0xf9,0xe8,0x7c,0xda,0xfb,0xff}}}};
-    std::array<unsigned,2> counts{};
-    for(auto section:s.sections)if(section.executable){
-        if(section.size>128*1024*1024)throw std::runtime_error("help code size cap");
-        std::vector<uint8_t> code(section.size);if(!s.readOnce(section.address,code.data(),code.size()))throw std::runtime_error("help code unreadable");
-        for(unsigned k=0;k<entries.size();++k){auto& e=entries[k];auto at=code.begin();
-            while((at=std::search(at,code.end(),e.bytes.begin(),e.bytes.end()))!=code.end()){
-                ++counts[k];if(section.address+size_t(at-code.begin())!=s.base+e.rva)throw std::runtime_error("help function signature moved/duplicated");++at;}}
-    }
-    for(auto n:counts)if(n!=1)throw std::runtime_error("help function signature missing/ambiguous");
+    static const codepins::Table entries={
+        {"help show",0x3055f40,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x10,0x48,0x89,0x70,0x18,0x57,0x48,0x81,0xec,0xa0,0x01,0x00,0x00,0xc5,0xf8,0x29,0x70,0xe8,0xc5,0xf8,0x29,0x78,0xd8,0x48,0x8b,0x05}},
+        {"help hide",0x3054b10,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x0f,0xb6,0xda,0x8b,0xf9,0xe8,0x7c,0xda,0xfb,0xff}}};
+    static codepins::Once checked;checked.require(s,entries,"help functions");
     using ShowFn=void(*)(int,float,float,const char16_t*,const char16_t*,float);using HideFn=void(*)(int,uint8_t);
     auto show=reinterpret_cast<ShowFn>(s.base+entries[0].rva);auto hide=reinterpret_cast<HideFn>(s.base+entries[1].rva);
     auto* sp=&s;const uint64_t ownerSlot=s.base+0x7c00128;

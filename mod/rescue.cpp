@@ -1,4 +1,5 @@
 #include "rescue.h"
+#include "codepins.h"
 #include "fast_timers.h"
 #include "nametag.h"
 #include <algorithm>
@@ -188,26 +189,14 @@ bool assist(const discovery::Sampler& s,const Struggle& old,const PullWrite& wri
         &&write&&write(now->state+PullProgress,now->after);
 }
 #ifdef _WIN32
-namespace {
-// The setter's bytes occur exactly once in the executable sections, at its address (as signals.cpp checks its own).
-void verify(discovery::Sampler& s,uint64_t rva,const std::vector<uint8_t>& bytes){
-    unsigned count=0;
-    for(auto section:s.sections)if(section.executable){
-        if(section.size>128*1024*1024)throw std::runtime_error("rescue code size cap");
-        std::vector<uint8_t> code(section.size);if(!s.readOnce(section.address,code.data(),code.size()))throw std::runtime_error("rescue code unreadable");
-        auto at=code.begin();
-        while((at=std::search(at,code.end(),bytes.begin(),bytes.end()))!=code.end()){
-            ++count;if(section.address+size_t(at-code.begin())!=s.base+rva)throw std::runtime_error("rescue blood setter moved/duplicated");++at;}
-    }
-    if(count!=1)throw std::runtime_error("rescue blood setter missing/ambiguous");
-}
-}
 Api nativeApi(discovery::Sampler& s){
     // 0x27400f0(status, value, mode, noStat): the game's blood setter (game_offsets.md, "Blood for a downed or caught
     // player"); mode 0 keeps the ordinary maximum, noStat 0 lets a fall count as the game counts any loss.
+    // Its first bytes are at its address, checked once per image (codepins.h; the executable is pinned by its SHA-256).
     const uint64_t setter=0x27400f0;
-    verify(s,setter,{0x40,0x53,0x48,0x83,0xec,0x30,0x48,0x8b,0x81,0x98,0x00,0x00,0x00,0x48,0x8b,0xd9,0x8b,0x88,0xc8,0x05,
-                     0x00,0x00,0x0f,0xba,0xe1,0x19,0x72,0x0c,0xf7,0x80,0xcc,0x05,0x00,0x00,0x00,0x00,0x00,0x08,0x74,0x08});
+    static const codepins::Table pins={{"rescue blood setter",0x27400f0,{0x40,0x53,0x48,0x83,0xec,0x30,0x48,0x8b,0x81,0x98,0x00,0x00,0x00,0x48,0x8b,0xd9,0x8b,0x88,0xc8,0x05,
+                     0x00,0x00,0x0f,0xba,0xe1,0x19,0x72,0x0c,0xf7,0x80,0xcc,0x05,0x00,0x00,0x00,0x00,0x00,0x08,0x74,0x08}}};
+    static codepins::Once checked;checked.require(s,pins,"rescue blood setter");
     auto set=reinterpret_cast<void(*)(uint64_t,float,int32_t,int32_t)>(s.base+setter);auto* sp=&s;
     Api a;
     a.status=[sp](uint64_t entity){return testmode::statusComponent(*sp,sp->base,entity);};
@@ -222,10 +211,12 @@ Api nativeApi(discovery::Sampler& s){
 }
 PullApi nativePullApi(discovery::Sampler& s){
     // Guard both the native increment and its release test, not just an animation name.
-    verify(s,0x287fd96,{0xc5,0xfa,0x10,0x80,0x60,0x11,0,0,0xc5,0xfa,0x59,0x8e,0xc8,2,0,0,
-                       0xc5,0xf2,0x58,0x96,0xc8,3,0,0,0xc5,0xfa,0x11,0x96,0xc8,3,0,0});
-    verify(s,0x287fd26,{0x48,0x8b,0x46,0x38,0xc5,0xfa,0x10,0x86,0xc8,3,0,0,0xc5,0xf8,0x2f,0x80,0x44,0x11,0,0,
-                       0x72,0x0c,0xc6,0x86,0x40,1,0,0,0x0c});
+    static const codepins::Table pins={
+        {"pull progress",0x287fd96,{0xc5,0xfa,0x10,0x80,0x60,0x11,0,0,0xc5,0xfa,0x59,0x8e,0xc8,2,0,0,
+                       0xc5,0xf2,0x58,0x96,0xc8,3,0,0,0xc5,0xfa,0x11,0x96,0xc8,3,0,0}},
+        {"pull release test",0x287fd26,{0x48,0x8b,0x46,0x38,0xc5,0xfa,0x10,0x86,0xc8,3,0,0,0xc5,0xf8,0x2f,0x80,0x44,0x11,0,0,
+                       0x72,0x0c,0xc6,0x86,0x40,1,0,0,0x0c}}};
+    static codepins::Once checked;checked.require(s,pins,"rescue pull");
     auto* sp=&s;PullApi a;a.read=[sp](uint64_t e){return struggle(*sp,e);};
     a.apply=[sp](const Struggle& old){return assist(*sp,old,[](uint64_t at,float value){
         MEMORY_BASIC_INFORMATION m{};

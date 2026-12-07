@@ -187,7 +187,8 @@ struct World {
     mod::discovery::Sampler sampler(){
         mod::discovery::Sampler s([this](uint64_t at,void* out,size_t n){
             auto it=mem.find(at&~0xfffffULL);if(it==mem.end()||(at&0xfffff)+n>0x100000)return false;
-            std::memcpy(out,it->second.data()+(at&0xfffff),n);return true;},Image);return s;}
+            std::memcpy(out,it->second.data()+(at&0xfffff),n);return true;},Image);
+        s.sections.push_back({Image,0x3b00000,true});return s;}   // the pinned code (codepins.h checks it lies in an executable section)
     static constexpr uint64_t Ai=Heap+0x10000,Store=Heap+0x20000,Vtable=Heap+0x30000,Actor=Heap+0x40000;
     World(){
         put(Image+AddNotice,AddPin,sizeof AddPin);put(Image+RemoveNotice,RemovePin,sizeof RemovePin);

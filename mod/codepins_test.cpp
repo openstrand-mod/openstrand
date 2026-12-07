@@ -32,6 +32,11 @@ int main(){
     try{once.require(s,pins,"test");}catch(const std::runtime_error& e){threw=std::string(e.what()).find("test: ")==0;}
     CHECK(threw);
     image[0x1100]=0x48;
+    {   // verify: a refusal is returned and not remembered; once the bytes are back the table is proven
+        s.base=base;s.sections={{base,0x1000,false},{base+0x1000,0x1000,true},{base+0x2000,0x1000,false}};
+        Once v;image[0x1101]=0x00;CHECK(v.verify(s,pins)=="first (0x1100) differs from the pinned build");
+        CHECK(!v.verify(s,pins).empty());image[0x1101]=0x89;CHECK(v.verify(s,pins).empty());
+        const auto before=reads;CHECK(v.verify(s,pins).empty());CHECK(reads==before);}
 
     std::vector<uint8_t> code(image.begin()+0x1000,image.begin()+0x2000);
     CHECK(unique(code,base+0x1000,base,pins).empty());
