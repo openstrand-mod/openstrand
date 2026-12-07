@@ -133,7 +133,7 @@ static void addresses() {
                   "https://github.com/openstrand-mod/openstrand/releases/download/v1/OpenStrand-Setup.exe?id=7"})CHECK(!allowedUrl(bad));
     CHECK(stagedName("v0.3.0")=="OpenStrand-Setup-v0.3.0.exe");
     for(auto bad:{"","../x","a/b","a\\b","-x","v1..2","C:\\x"})CHECK(stagedName(bad).empty());
-    CHECK(blocked(true,false)!=""&&blocked(false,true)!=""&&blocked(true,true)!=""&&blocked(false,false).empty());
+    CHECK(blocked(true)!=""&&blocked(false).empty());
 }
 
 static void checking() {

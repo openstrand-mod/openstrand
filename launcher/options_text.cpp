@@ -10,14 +10,13 @@ using W=When;using H=Who;using S=Status;
 const std::vector<Option> base{
     // ---- Play
     {"Name","name","Your name","The name the other players see with your character.",W::NextGame,H::Me,S::Plain},
-    {"Host","","Host a game","Start a game for friends to join on a group server: a shared story or each our own story. The older two-player lobby is under Legacy.",W::Now,H::Me,S::Plain},
+    {"Host","","Host a game","Start a game for friends to join on a group server: a shared story or each our own story.",W::Now,H::Me,S::Plain},
     {"Join","","Join a friend","Join a game a friend hosts with their invite code, link or address.",W::Now,H::Me,S::Plain},
     {"Solo","","Play solo","Start the game with OpenStrand but nobody else. Nothing waits for another player.",W::Now,H::Me,S::Plain},
     {"PubChoice","","Public servers","Pick a server from a public list, see how quickly each one answers and join it.",W::Now,H::Me,S::InDevelopment},
     {"","choice","Last mode","Remembers whether you last chose to host, join, play solo or use a public server, so the launcher opens on it.",W::NextStart,H::Me,S::Plain},
-    {"Paste","","Invite or address","Where to join. Paste a friend's invite code, an OpenStrand link, an address or a Tailscale name.",W::Click,H::Me,S::Plain},
-    {"Rows","","Two-player lobbies (legacy)","The two-player lobbies found on your network or Tailscale. Group servers are not listed here: use an invite. Select one, then use the main button.",W::Click,H::Me,S::Legacy},
-    {"Primary","","Main button","Does what the chosen mode says: opens a lobby, joins, starts solo play or joins the selected public server.",W::Click,H::Me,S::Plain},
+    {"Paste","","Group invite","Where to join. Paste the group invite your friend sent you, or their OpenStrand link. Join starts your game on their server.",W::Click,H::Me,S::Plain},
+    {"Primary","","Main button","Does what the chosen mode says: hosts a group server and plays, joins a friend's group, starts solo play or joins the selected public server.",W::Click,H::Me,S::Plain},
     {"PubAddr","directory","List address","The address of the list of public servers. No list is built in: paste the address of one you trust. Only the request for the list is sent.",W::Now,H::Me,S::InDevelopment},
     {"PubRefresh","","Refresh","Asks the list for its servers again and measures how quickly each one answers.",W::Click,H::Me,S::InDevelopment},
     {"PubRegion","","Region","Shows only the servers of one region. The best-server button chooses among them.",W::Now,H::Me,S::InDevelopment},
@@ -30,12 +29,8 @@ const std::vector<Option> base{
     {"Owner","","Server owner","Opens the controls of the server you host: its players, what waits for your review and its rules.",W::Click,H::Host,S::InDevelopment},
     {"Invite","","Invite code","The code friends paste under Join a friend to join you. Anyone who has it can join, so share it only with people you want.",W::Now,H::Host,S::Plain},
     {"Copy","","Copy invite","Copies your invite code so you can send it to your friends.",W::Click,H::Me,S::Plain},
-    {"Leave","","Leave lobby","Legacy two-player lobby. Closes the lobby, or leaves the one you joined, without starting the game.",W::Click,H::Me,S::Legacy},
-    {"Ready","","Ready","Tells the host you are ready to start. Click it again to take it back.",W::Click,H::Me,S::Legacy},
-    {"HostSave","","Start from the host's save","Starts your game from the host's co-op save instead of your own. Your own co-op saves are kept in a backup folder.",W::NextGame,H::Me,S::Legacy},
     {"HostShared","host_story","Shared story","This PC runs the group server and everyone plays the same story. A friend who joins starts from your newest save the first time, then continues their own. Your newest save is kept on the server.",W::AsHost,H::Host,S::Plain},
     {"HostOwn","","Each our own story","This PC runs the group server and everyone plays their own story with their own saves. Players who are near each other see each other.",W::AsHost,H::Host,S::Plain},
-    {"HostLegacy","legacy_lobby","Two players, direct connection (legacy)","The older way for two players: a lobby over a direct connection with no server. It works as before but is not developed further. Group servers are the way to play.",W::AsHost,H::Host,S::Legacy},
     {"PlayChange","","Change playthrough","Opens the list of your playthroughs. A playthrough is one story with its own saves. You can switch, start a new one, rename, remove, or undo the last host save.",W::Click,H::Me,S::Plain},
     {"PtList","","Playthroughs","Your stories, each with its own saves: its kind, the place and play time of its newest save, and when you last played it. Select one to read about it.",W::Click,H::Me,S::Plain},
     {"PtStart","","When you join its server","For a story that belongs to a group server: which save it starts from. A server can decide this for all its players, and then the host decides.",W::NextGame,H::Me,S::Plain},
@@ -96,15 +91,11 @@ const std::vector<Option> base{
     {"GamePath","game","Game folder","The folder of the game that OpenStrand starts. With Steam it must be the folder Steam has registered.",W::NextStart,H::Me,S::Plain},
     {"OthersDrawn","others_drawn","Other players shown","How many of the nearest other players are drawn as full characters, from 0 to 32. More cost frame rate. The rest show on the map.",W::NextGame,H::Me,S::Plain},
     {"Port","port","Game port","The network port a game you host uses, with the next one; a group server you host uses the port 100 higher. Change it only if another program needs the default.",W::NextGame,H::Me,S::Plain},
-    {"Lan","lan","Find games on my network","Legacy two-player lobby: lets the launcher look for lobbies on your own network, and lets players there find yours. Turn it off if you share the network with strangers.",W::Now,H::Me,S::Legacy},
-    {"Tailscale","tailscale","Find friends on Tailscale","Legacy two-player lobby: lets the launcher look for lobbies among your Tailscale friends, and lets them find yours.",W::Now,H::Me,S::Legacy},
-    {"Privacy","privacy","Invite only","When you host a two-player lobby, nobody can join from the list of games found. Friends need your invite code.",W::AsHost,H::Host,S::Legacy},
-    {"World","world","Shared world","In a two-player lobby, uses the game's own online layer through your own server, so you see each other's ladders and cairns.",W::AsHost,H::Host,S::Legacy},
     {"","group_secret","Group key","A secret number that makes your group's invite the same every time. Do not change it, or your friends need a new invite.",W::AsHost,H::Host,S::Plain},
     {"","defaults_version","Defaults upgraded","Remembers that this launcher turned the new co-op features on once, so it does not do it again. Do not change it.",W::NextGame,H::Me,S::Plain},
     {"","player_id","Player number","A random number the launcher made once so servers can tell players apart. It says nothing about you. Do not change it.",W::NextGame,H::Me,S::Plain},
     {"BuildReceived","build_received","Build other players' structures","Builds the structures the server hands your game at once, even where the game's own spacing and area checks would stop them. One may overlap something in your world.",W::NextGame,H::Me,S::Plain},
-    {"AdvancedBox","show_advanced","Show advanced settings","Shows the settings few players need: ports, the legacy two-player lobby, test mode, jobs and the rules of a new world.",W::Now,H::Me,S::Plain},
+    {"AdvancedBox","show_advanced","Show advanced settings","Shows the settings few players need: ports, test mode, jobs and the rules of a new world.",W::Now,H::Me,S::Plain},
     {"PublishJobs","publish_jobs","Publish jobs from Strandbox","Lets your game publish jobs to the group server and report runs. The start fails if the server refuses.",W::NextGame,H::Me,S::InDevelopment},
     {"PortMapBox","port_mapping","Open my router's port","While you host, asks your router to forward the port so friends outside your home can join. The router is asked to close it again when you stop.",W::AsHost,H::Host,S::InDevelopment},
     {"GroupPolicy","group_policy","Rules of a new group world","Which rules a new group world starts with: friends share everything, a solo archive keeps one player, public asks for members and review. A world that exists keeps its rules.",W::AsHost,H::Host,S::Plain},
@@ -195,13 +186,13 @@ const std::vector<Option>& table(){
         for(auto& o:v){
             (void)o;
 #ifdef MUTANT_OPTIONS_EMPTY_TEXT
-            if(!std::strcmp(o.control,"Lan"))o.what="";
+            if(!std::strcmp(o.control,"Paste"))o.what="";
 #endif
 #ifdef MUTANT_OPTIONS_JARGON
             if(!std::strcmp(o.control,"Port"))o.what="The network port (udp_port) a game you host uses.";
 #endif
 #ifdef MUTANT_OPTIONS_LONG
-            if(!std::strcmp(o.control,"Name"))o.what="The name the other players see with your character, in every game you start from this launcher, in every lobby you open and on every server that you join, including servers that you have never heard of and servers that other people run for their friends, and the name stays until you change it again here or in the settings file of the launcher.";
+            if(!std::strcmp(o.control,"Name"))o.what="The name the other players see with your character, in every game you start from this launcher, on every server that you join, including servers that you have never heard of and servers that other people run for their friends, and the name stays until you change it again here or in the settings file of the launcher.";
 #endif
 #ifdef MUTANT_OPTIONS_MISSING_INI
             if(!std::strcmp(o.ini,"port_mapping"))o.ini="port_mapped";
@@ -211,9 +202,6 @@ const std::vector<Option>& table(){
 #endif
 #ifdef MUTANT_OPTIONS_NEW_PLAIN
             if(!std::strcmp(o.control,"GroupRescue"))o.status=Status::Plain;
-#endif
-#ifdef MUTANT_OPTIONS_LEGACY_PLAIN
-            if(!std::strcmp(o.control,"Tailscale"))o.status=Status::Plain;
 #endif
 #ifdef MUTANT_OPTIONS_SHARED_NEW
             if(!std::strcmp(o.control,"HostShared"))o.status=Status::New;
@@ -280,7 +268,6 @@ std::string statusText(const Option& o){
 std::string badge(const Option& o){
     switch(o.status){
     case Status::New:return "New \xe2\x80\x94 please test";
-    case Status::Legacy:return "Legacy";
     case Status::InDevelopment:return "In development \xe2\x80\x94 not ready for testing";
     case Status::Unfinished:return "Unfinished";
     case Status::Plain:break;

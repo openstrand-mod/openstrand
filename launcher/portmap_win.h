@@ -2,7 +2,7 @@
 // The Windows side of the router port mapping (portmap.h): plain sockets and the adapter list, nothing else. It only
 // ever talks to an address on the home network (the default gateway, a router that answered the SSDP search, the SSDP
 // multicast group); the core refuses everything else before a socket is opened, and this file checks again.
-#include "vendor/coop_discover_win.h"
+#include "adapters_win.h"
 #include "portmap.h"
 #include <bcrypt.h>
 #include <cctype>
@@ -47,10 +47,10 @@ public:
     }
     std::vector<std::pair<uint32_t,std::string>> ssdp(const std::string& request,unsigned ms) override {
         std::vector<std::pair<uint32_t,std::string>> out;if(!ready())return out;
-        cdw_adapter adapters[64];int n=cdw_adapters(adapters,64);
+        auto adapterList=adapters();int n=int(adapterList.size());
         std::vector<SOCKET> sockets;
         for(int i=0;i<n;++i) {                      // one search out of every home adapter: the multicast route may not be the right one
-            auto ip=adapters[i].a.ip;if(!homeAddress(ip))continue;
+            auto ip=adapterList[size_t(i)].ip;if(!homeAddress(ip))continue;
             SOCKET s=socket(AF_INET,SOCK_DGRAM,IPPROTO_UDP);if(s==INVALID_SOCKET)continue;
             auto local=at(ip,0);in_addr iface{};iface.s_addr=htonl(ip);unsigned char ttl=2;
             if(bind(s,reinterpret_cast<sockaddr*>(&local),sizeof(local))!=0||setsockopt(s,IPPROTO_IP,IP_MULTICAST_IF,reinterpret_cast<const char*>(&iface),sizeof(iface))!=0){closesocket(s);continue;}

@@ -87,7 +87,7 @@ is separately enabled. The launcher reuses the running game's token when browsin
 
 The queue is kept in `launcher.ini`, tied to the server id, and checked against freshly read rules before launch.
 The existing mod config `jobs` (off by default), `job` and `job_mode` load the selected paste string once at startup.
-A successful group launch clears the launcher queue; a failed launch keeps it. Solo and two-player launches leave it
+A successful group launch clears the launcher queue; a failed launch keeps it. Solo launches leave it
 queued. Queuing loads a job; it does not start a run. See [Jobs](../docs/players/jobs.md#launcher-jobs-tab).
 
 `jobboard-test` covers the core, real server sockets and one mutant for each new protection. Live acceptance must
@@ -96,8 +96,8 @@ forbidden modes with a reason, and one queued job loaded on the next group launc
 
 ## Play page and playthroughs
 
-`playflow.h` and `playflow.cpp` hold the portable rules of the Play page: what **Host a game** starts (and the migration of
-the earlier `group` setting to `legacy_lobby`), which save a join uses, the words, and what a shared-story host sends. The
+`playflow.h` and `playflow.cpp` hold the portable rules of the Play page: what **Host a game** starts (an earlier launcher.ini
+that chose the retired two-player lobby, or wrote `group`, is read as any other and its keys are left in the file), which save a join uses, the words, and what a shared-story host sends. The
 Playthroughs window and the join and share glue are in `main.cpp` (`playthroughsView`, `joinStory`, `downloadStory`,
 `shareTick`). `playthroughs.h` is the store. `playflow-test` runs against the real store and the server's own code and
 kills 11 mutants. See [Playthroughs on the Play page](../docs/reference/launcher.md#playthroughs-on-the-play-page).
@@ -117,8 +117,8 @@ Source comments cite section titles of this file's earlier version:
 
 | Former section | Now in |
 |---|---|
-| <a id="play"></a>Play | [launcher.md](../docs/reference/launcher.md#two-player-lobby-discovery-and-generated-config) |
-| <a id="shared-world"></a>Shared world | [launcher.md](../docs/reference/launcher.md#shared-world-two-player-lobby) |
+| <a id="play"></a>Play (the two-player lobby is retired: Host a game, Join a friend, Public servers, Play solo) | [launcher.md](../docs/reference/launcher.md#two-player-lobby-discovery-and-generated-config) |
+| <a id="shared-world"></a>Shared world (retired with the two-player lobby; a group server hosts the world) | [launcher.md](../docs/reference/launcher.md#shared-world-two-player-lobby) |
 | <a id="a-group-on-one-server"></a>A group on one server | [launcher.md](../docs/reference/launcher.md#group-play-on-an-openstrand-server) |
 | <a id="player-keys"></a>Player keys | [launcher.md](../docs/reference/launcher.md#group-invite-dsg--player-id-and-player-keys) |
 | <a id="server-owner"></a>Server owner | [launcher.md](../docs/reference/launcher.md#server-owner-window-and-headless-cli-ownerh-ownercpp) |

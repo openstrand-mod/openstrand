@@ -44,35 +44,30 @@ static bool banned(const std::string& s){   // the words STYLE.md keeps out of p
 
 // ---- the host settings and their migration ----
 static void settings() {
-    using pf::Mode;using pf::Story;
-    auto h=pf::hostSettings("");CHECK(h.mode==Mode::Group&&h.story==Story::Shared);                        // a fresh install: the group server
-    CHECK(pf::hostSettings("[launcher]\nname=Anna\nchoice=0\n").mode==Mode::Group);                    // no key at all
-    CHECK(pf::hostSettings("[launcher]\ngroup=0\n").mode==Mode::Group);                                 // every earlier launcher wrote group=0: it says nothing about a choice
-    CHECK(pf::hostSettings("[launcher]\ngroup=1\n").mode==Mode::Group);
+    using pf::Story;
+    auto h=pf::hostSettings("");CHECK(h.story==Story::Shared);                                          // a fresh install: the shared story
     // the shared story is the default of a launcher that was never started; one that was used keeps each our own
     CHECK(pf::hostSettings("[launcher]\nplayer_id=12\ngroup=1\n").story==Story::Own&&pf::hostSettings("[launcher]\nplayer_id=12\nhost_story=shared\n").story==Story::Shared&&pf::hostSettings("[launcher]\nhost_story=own\n").story==Story::Own);
     // the play time shown is the newest save's own, not the most of all the saves
     {launcher::playthroughs::Summary s;s.known=true;s.title="Order In Progress - 02:55:57";s.place="A place";s.playSeconds=11177;auto t=pf::saveLines(s,0);CHECK(t.find("3:06")==std::string::npos&&t.find("2:55")!=std::string::npos);}
-    CHECK(pf::hostSettings("[launcher]\ngroup=0\nlegacy_lobby=0\n").mode==Mode::Group);
-    CHECK(pf::hostSettings("[launcher]\ngroup=1\nlegacy_lobby=1\n").mode==Mode::Legacy);                 // the legacy radio is the only way to the lobby
-    CHECK(pf::hostSettings("[launcher]\nlegacy_lobby=maybe\ngroup=0\n").mode==Mode::Group);
-    // the one quiet line: only for the earlier group=0, before legacy_lobby has been written
-    CHECK(pf::hostNotice("[launcher]\ngroup=0\nname=A\n")=="Host a game now runs a group server. The older two-player connection is under Legacy.");
-    CHECK(pf::hostNotice("").empty()&&pf::hostNotice("[launcher]\ngroup=1\n").empty()&&pf::hostNotice("[launcher]\nname=A\n").empty());
-    CHECK(pf::hostNotice("[launcher]\ngroup=0\nlegacy_lobby=0\n").empty()&&pf::hostNotice("[launcher]\ngroup=0\nlegacy_lobby=1\n").empty());   // after the first write it is gone
-    {std::string ini="[launcher]\ngroup=0\n";for(auto& kv:pf::hostPairs(pf::hostSettings(ini)))ini+=kv.first+"="+kv.second+"\n";CHECK(pf::hostNotice(ini).empty());}
-    CHECK(pf::hostSettings("[other]\ngroup=0\n").mode==Mode::Group);                                    // another section's key is not the player's
+    // The two-player lobby is retired: an earlier launcher.ini that chose it (or wrote group=0) is read as any other, and
+    // the settings written never name it.
+    for(auto old:{"legacy_lobby=1\n","legacy_lobby=0\ngroup=0\n","group=0\n","legacy_lobby=maybe\n"}){
+        auto a=pf::hostSettings(std::string("[launcher]\nplayer_id=12\n")+old),b=pf::hostSettings("[launcher]\nplayer_id=12\n");
+        CHECK(a.story==b.story&&a.story==Story::Own);}
+    CHECK(pf::hostSettings("[launcher]\nlegacy_lobby=1\nhost_story=shared\n").story==Story::Shared);   // and lands on the group server with its story
     CHECK(pf::hostSettings("[launcher]\nhost_story=shared\n").story==Story::Shared&&pf::hostSettings("[launcher]\nhost_story=odd\n").story==Story::Own);
-    for(auto m:{Mode::Group,Mode::Legacy})for(auto s:{Story::Own,Story::Shared}){   // what is written is what is read
-        std::string ini="[launcher]\n";for(auto& kv:pf::hostPairs({m,s}))ini+=kv.first+"="+kv.second+"\n";
-        auto back=pf::hostSettings(ini);CHECK(back.mode==m&&back.story==s);}
-    CHECK(std::string(pf::hostLabel(Mode::Legacy,Story::Own))=="Two players, direct connection (legacy)");
-    CHECK(std::string(pf::hostLabel(Mode::Group,Story::Shared))=="Shared story"&&std::string(pf::hostLabel(Mode::Group,Story::Own))=="Each our own story");
-    for(auto m:{Mode::Group,Mode::Legacy})for(auto s:{Story::Own,Story::Shared}){
-        auto d=pf::hostDescription(m,s);CHECK(!d.empty()&&!banned(d)&&!banned(pf::hostLabel(m,s))&&!banned(pf::primaryLabel(m,s)));
-        CHECK((m==Mode::Legacy)==(std::string(pf::hostLabel(m,s)).find("legacy")!=std::string::npos));}
-    CHECK(pf::hostDescription(Mode::Group,Story::Shared).find("your save")!=std::string::npos&&pf::hostDescription(Mode::Group,Story::Own).find("own saves")!=std::string::npos);
-    CHECK(pf::primaryLabel(Mode::Legacy,Story::Own)=="Open lobby"&&pf::primaryLabel(Mode::Group,Story::Shared)!=pf::primaryLabel(Mode::Group,Story::Own));
+    CHECK(pf::hostSettings("[other]\nhost_story=shared\n[launcher]\nplayer_id=1\n").story==Story::Own);            // another section's key is not the player's
+    for(auto s:{Story::Own,Story::Shared}){   // what is written is what is read
+        std::string ini="[launcher]\n";for(auto& kv:pf::hostPairs({s}))ini+=kv.first+"="+kv.second+"\n";
+        CHECK(pf::hostPairs({s}).size()==1&&ini.find("legacy")==std::string::npos);
+        auto back=pf::hostSettings(ini);CHECK(back.story==s);}
+    CHECK(std::string(pf::hostLabel(Story::Shared))=="Shared story"&&std::string(pf::hostLabel(Story::Own))=="Each our own story");
+    for(auto s:{Story::Own,Story::Shared}){
+        auto d=pf::hostDescription(s);CHECK(!d.empty()&&!banned(d)&&!banned(pf::hostLabel(s))&&!banned(pf::primaryLabel(s)));
+        CHECK(std::string(pf::hostLabel(s)).find("legacy")==std::string::npos&&d.find("lobby")==std::string::npos&&pf::primaryLabel(s).find("lobby")==std::string::npos);}
+    CHECK(pf::hostDescription(Story::Shared).find("your save")!=std::string::npos&&pf::hostDescription(Story::Own).find("own saves")!=std::string::npos);
+    CHECK(pf::primaryLabel(Story::Shared)!=pf::primaryLabel(Story::Own));
 }
 
 // ---- words ----

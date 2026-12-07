@@ -207,7 +207,7 @@ static void decisions() {
     CHECK(D(Scene::Main,Widget::Button,mid,Intent::Activate)==act(K::Click)&&D(Scene::Popup,Widget::Toggle,mid,Intent::Activate)==act(K::Click));
     CHECK(D(Scene::Main,Widget::Edit,mid,Intent::Activate)==act(K::TypeInto)&&D(Scene::Popup,Widget::Edit,mid,Intent::Activate)==act(K::TypeInto));
     CHECK(D(Scene::Dialog,Widget::Button,mid,Intent::Activate)==act(K::Click));
-    // B: back to Play from another page, nothing on Play (it must not leave a lobby), closes a popup, box or keyboard.
+    // B: back to Play from another page, nothing on Play, closes a popup, box or keyboard.
     CHECK(D(Scene::Main,Widget::Button,mid,Intent::Back,0)==act(K::None));
     for(int p=1;p<6;++p)CHECK(D(Scene::Main,Widget::Button,mid,Intent::Back,p)==act(K::ShowPlay));
     for(auto s:{Scene::Popup,Scene::Dialog,Scene::Keyboard})CHECK(D(s,Widget::Button,mid,Intent::Back,0)==act(K::Close)&&D(s,Widget::Button,mid,Intent::Back,4)==act(K::Close));

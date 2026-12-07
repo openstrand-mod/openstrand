@@ -70,8 +70,8 @@ extern const std::vector<Damage> KnownDamage;                                // 
 int use(const Pack&,const Set&,const std::filesystem::path& account,uint32_t accountId,const std::filesystem::path& aside,
         const std::vector<Damage>& known=KnownDamage);
 
-// The command line (and the window's) steps: exit codes 0 done, 1 failed, 3 pack missing or damaged, 4 the game (or
-// a lobby) is open. `allowed` is backupAllowed(inLobby, gameRunning) from the caller. `now` names the backup folder.
+// The command line (and the window's) steps: exit codes 0 done, 1 failed, 3 pack missing or damaged, 4 the game is
+// running. `allowed` is backupAllowed(gameRunning) from the caller. `now` names the backup folder.
 inline constexpr int ExitOk=0,ExitFailed=1,ExitPack=3,ExitRunning=4;
 struct Outcome {int code=ExitFailed;std::string message;std::filesystem::path aside;int moved=0;};
 Outcome useCommand(const std::optional<std::filesystem::path>& pack,const std::string& id,const std::filesystem::path& data,

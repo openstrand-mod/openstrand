@@ -226,12 +226,11 @@ bool hashMatches(const std::string& bytes,const std::string& hex) {
     return hex==have;
 }
 
-std::string blocked(bool gameRunning,bool lobbyOpen) {
+std::string blocked(bool gameRunning) {
 #ifdef MUTANT_UPDATE_GAME
     gameRunning=false;
 #endif
     if(gameRunning)return "Close the game first. OpenStrand never updates while the game is running.";
-    if(lobbyOpen)return "Leave the lobby first, then update.";
     return {};
 }
 

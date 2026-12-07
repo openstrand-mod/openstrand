@@ -58,11 +58,9 @@ int main(int argc,char** argv){
         check(h.find(o.what)!=std::string::npos&&(tag.empty()||o.status==op::Status::Unfinished?h.find(o.what)==0:h.find("["+tag+"] "+o.what)==0),"help has what the option does, after its tag in brackets: "+name);
         check(h.find("Takes effect")!=std::string::npos||h.find("Applies only")!=std::string::npos||h.find("Happens when")!=std::string::npos,"help says when it applies: "+name);
         check(h.find("Affects only you")!=std::string::npos||h.find("Everyone in the group")!=std::string::npos||h.find("The host decides")!=std::string::npos,"help says who it affects: "+name);
-        // Every option has a status, and the player sees it (owner, 2026-12-04): New (a story co-op feature to test), Legacy (the
-        // two-player lobby), In development (not ready for testing), Unfinished (a part missing), or finished and untagged.
+        // Every option has a status, and the player sees it (owner, 2026-12-04): New (a story co-op feature to test), In development (not ready for testing), Unfinished (a part missing), or finished and untagged.
         check(tag.empty()==(o.status==op::Status::Plain),"a tag exactly when the option is not finished: "+name);
         check(o.status!=op::Status::New||tag=="New \xe2\x80\x94 please test","the tag of a new option: "+name);
-        check(o.status!=op::Status::Legacy||tag=="Legacy","the tag of a legacy option: "+name);
         check(o.status!=op::Status::InDevelopment||tag=="In development \xe2\x80\x94 not ready for testing","the tag of an option in development: "+name);
         check((o.status==op::Status::Unfinished)==(h.find("Unfinished: ")!=std::string::npos),"help says Unfinished exactly when it is: "+name);
         check(o.status!=op::Status::Unfinished||(*o.missing&&std::string(o.missing).size()>=20&&h.find(std::string("Unfinished: ")+o.missing+".")!=std::string::npos),"an unfinished option says what is missing: "+name);
@@ -74,9 +72,9 @@ int main(int argc,char** argv){
         if(*o.ini)check(inis.insert(o.ini).second,"one entry per launcher.ini key: "+name);
     }
     check(op::all().size()>=100,"the table has its entries");
-    check(op::forControl("Lan")&&op::forIni("lan")==op::forControl("Lan"),"a control and its key find the same entry");
+    check(op::forControl("Port")&&op::forIni(op::forControl("Port")->ini)==op::forControl("Port"),"a control and its key find the same entry");
     check(!op::forControl("NoSuchControl")&&!op::forControl("")&&!op::forIni("no_such_key")&&!op::forIni(""),"an unknown name finds nothing");
-    check(op::helpLine("NoSuchControl").empty()&&op::helpLine("Lan").find("Find games on my network: ")==0,"the help line is the label, then the help");
+    check(op::helpLine("NoSuchControl").empty()&&op::helpLine("Name").find(std::string(op::forControl("Name")->label)+": ")==0,"the help line is the label, then the help");
 
     // ---- every control of the window
     auto found=matches(main_,std::regex(R"re(\bcontrol\(\w+,(\w+),L"(?:BUTTON|EDIT|COMBOBOX|LISTBOX)")re"));
@@ -95,7 +93,7 @@ int main(int argc,char** argv){
         for(auto& k:matches(main_,std::regex(R"re(L"launcher",L"([a-z_]+)")re")))keys.insert(k);
         for(auto& k:matches(main_,std::regex(R"re((?:read|settingNumber)\(L"([a-z_]+)")re")))keys.insert(k);
     }
-    check(keys.size()>=20,"the launcher.ini keys of main.cpp are found ("+std::to_string(keys.size())+")");
+    check(keys.size()>=15,"the launcher.ini keys of main.cpp are found ("+std::to_string(keys.size())+")");
     auto add=[&](const std::vector<std::pair<std::string,std::string>>& pairs){for(auto& kv:pairs)keys.insert(kv.first);};
     add(launcher::update::settingsPairs(launcher::update::Settings{}));
     add(ds::voice::settingsPairs(ds::voice::Settings{}));
@@ -140,17 +138,16 @@ int main(int argc,char** argv){
     check(op::forIni("body_detail_metres")&&op::forIni("body_hide_metres"),"the far-character distances are explained");
 
     // ---- the Play page's host choices and the Playthroughs window
-    {auto o=op::forControl("HostLegacy");check(o&&std::string(o->ini)=="legacy_lobby"&&std::string(o->label).find("legacy")!=std::string::npos&&o->who==op::Who::Host,"the legacy lobby choice says it is legacy and the host's");}
     for(auto c:{"LegacyLobby","YourColour","OthersDeath","NewGroupFeatures","TestModeBox"})check(!op::forControl(c),std::string("a removed control has no entry: ")+c);
     for(auto k:{"your_colour","others_death_pose","new_group_features","test_mode"})check(!op::forIni(k),std::string("a removed key has no entry: ")+k);
-    for(auto c:{"Rows","Leave","Ready","HostSave","HostLegacy","Lan","Tailscale","Privacy","World"}){auto o=op::forControl(c);check(o&&o->status==op::Status::Legacy,std::string("the two-player lobby set is legacy: ")+c);}
+    for(auto c:{"Rows","Leave","Ready","HostSave","HostLegacy","Lan","Tailscale","Privacy","World"})check(!op::forControl(c),std::string("the retired two-player lobby has no entry: ")+c);
+    for(auto k:{"lan","tailscale","privacy","world","legacy_lobby"})check(!op::forIni(k),std::string("a retired lobby key has no entry: ")+k);
     for(auto c:{"HostShared","HostOwn","PlayChange","PtList","PtStart","PtNew","PtUse","PtUndo","BuildReceived","OthersDrawn"}){auto o=op::forControl(c);check(o&&o->status==op::Status::Plain,std::string("a finished option has no tag: ")+c);}
     // owner, 2026-12-04: the testing focus is story co-op; every other new mode is in development
     for(auto c:{"StoryFinish","StoryEarly","CutsceneSkip","CutsceneVote","StoryBosses","EnemyPos","EnemyAuth","GroupLoad","HandoverKey","GroupRoster","RiderPose","GroupSignals","GroupRescue","GroupMaterials","GroupSigns","LostCargoNotices","StoryPanel","CaseMarkers"}){auto o=op::forControl(c);check(o&&o->status==op::Status::New,std::string("a story co-op feature to test: ")+c);}
     for(auto c:{"ChRecorded","ChRun","JList","JMode","PublishJobs","StrandboxKey","HostileKey","BoardKey","GroupReplays","BossReplays","FightsHost","FightsJoin","FightHandoff","PubChoice","Strand","Owner"}){auto o=op::forControl(c);check(o&&o->status==op::Status::InDevelopment,std::string("a mode that is not ready: ")+c);}
     check(!op::forIni("group"),"the earlier group server key is not an option any more (playflow migrates it)");
-    {auto o=op::forControl("HostLegacy");check(o&&std::string(o->label).find("(legacy)")!=std::string::npos,"the legacy choice on Play is labelled legacy");}
-    for(auto c:{"HostShared","HostOwn","HostLegacy"}){auto o=op::forControl(c);check(o&&o->who==op::Who::Host&&op::help(*o).find("The host decides")!=std::string::npos,std::string("a host choice shows that the host decides: ")+c);}
+    for(auto c:{"HostShared","HostOwn"}){auto o=op::forControl(c);check(o&&o->who==op::Who::Host&&op::help(*o).find("The host decides")!=std::string::npos,std::string("a host choice shows that the host decides: ")+c);}
     {auto o=op::forControl("HostShared");check(o&&o->status==op::Status::Plain&&std::string(o->ini)=="host_story","the shared story is finished (released in 0.3.0)");}
     for(auto c:{"PlayChange","PtList","PtStart","PtName","PtNew","PtRename","PtUse","PtUndo","PtRemove"}){auto o=op::forControl(c);check(o&&o->status!=op::Status::Unfinished,std::string("a playthrough control is built: ")+c);}
     {auto o=op::forControl("PtStart");check(o&&std::string(o->what).find("the host decides")!=std::string::npos,"the start choice says that a server's host can decide");}

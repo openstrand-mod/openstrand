@@ -15,25 +15,21 @@
 
 namespace launcher::playflow {
 // ---- What "Host a game" starts -------------------------------------------------------------------------------------
-// Group: this PC runs the group server (the default). Legacy: the two-player lobby over a direct connection.
-enum class Mode {Group,Legacy};
+// Host a game runs this PC's group server. (The two-player lobby over a direct connection is retired: a launcher.ini
+// that still says `legacy_lobby=1` is read as any other, and the key is left in the file untouched.)
 // For a group server: everyone plays the host's story (starting from the host's save), or each player their own.
 enum class Story {Own,Shared};
-struct HostSettings {Mode mode=Mode::Group;Story story=Story::Own;};
-// Reads `legacy_lobby` and `host_story` from the [launcher] section. The group server is the default for everyone: only
-// `legacy_lobby=1` (the legacy choice, made on Play or in Settings) gives the lobby. The earlier check box (`group`) is
-// not read: launchers wrote `group=0` for every player, so it says nothing about a choice.
+struct HostSettings {Story story=Story::Own;};
+// Reads `host_story` from the [launcher] section. The earlier keys (`group`, `legacy_lobby`) are not read: they say
+// nothing about a choice any more.
 HostSettings hostSettings(const std::string& ini);
-// The one quiet line for a player whose launcher.ini has `group=0` and no `legacy_lobby` yet (the first start after the
-// change). The next write of the settings puts `legacy_lobby` in, so it shows once. "" otherwise.
-std::string hostNotice(const std::string& ini);
-std::vector<std::pair<std::string,std::string>> hostPairs(const HostSettings&);   // legacy_lobby, host_story
+std::vector<std::pair<std::string,std::string>> hostPairs(const HostSettings&);   // host_story
 const char* text(Story);                       // "own" / "shared"
 std::optional<Story> storyFrom(const std::string&);
-// The three choices of the Host page, as the player reads them.
-const char* hostLabel(Mode,Story);             // "Shared story", "Each our own story", "Two players, direct connection (legacy)"
-std::string hostDescription(Mode,Story);       // what that choice does, in a few sentences
-std::string primaryLabel(Mode,Story);          // the main button when Host is chosen
+// The two choices of the Host page, as the player reads them.
+const char* hostLabel(Story);                  // "Shared story", "Each our own story"
+std::string hostDescription(Story);            // what that choice does, in a few sentences
+std::string primaryLabel(Story);               // the main button when Host is chosen
 
 // ---- Words for saves and playthroughs ---------------------------------------------------------------------------------
 std::string playTime(int64_t seconds);                          // "0:27:51"; "" when negative
