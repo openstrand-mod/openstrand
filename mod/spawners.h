@@ -290,6 +290,9 @@ constexpr uint32_t MaxTrapKey=0xffffff;
 // The cleanup lines of a trap (catcherat_end, mulerelease): they run whenever the porter is in a loaded world, also while
 // riding or in a game event, so a trap never stays behind because of when its stage ended.
 bool cleanup(const Command&);
+// The lab's own verbs, not in the player build (spawners_lab.cpp; a release build refuses them): the inventories, the
+// mission scene facts and the mission check and start, keeping and restoring the warrior and Higgs resources.
+bool labOnly(Verb);
 // "VERB ARGS.. STAMP" as the lab command files carry it; nothing when the verb is not one of these or a value is out
 // of range (N 1..MaxMules, type 0..4 or 8, catcherat_end 0|1|4, mulerelease 0|1, catcherfar_drop 0|1, coordinates finite and within
 // MaxCoordinate). The values are refused here, before anything reads the game.

@@ -349,6 +349,9 @@ Lab commands of `puppet.cargo` (`mod/spawners.h`; the offsets in `mod/game_offse
 run only with `puppet_probe` on the game thread, in the world, not in a game event and not riding a vehicle (`SPAWN
 refused: ...` otherwise); `missioncheck`, `catcherkept`, `arenadrop`, `arenarestore` and `catcherfar_drop` also run in
 the private room. The direct MULE commands below log `MULEAT` and `MULECENSUS`; the other commands log `SPAWN`. Treat each as an experiment in a disposable copy.
+`humaninv`, `higgsinv`, `scenefact`, `missioncheck`, `missionstart`, `warriorkeep`, `warriorkept`, `warriorrestore`,
+`warriordrop`, `warriorbody`, `higgskeep`, `higgskept`, `higgsrestore` and `higgsdrop` are lab builds only
+(`mod/spawners_lab.cpp`, since 2026-12-07): a release build answers `SPAWN refused: a lab command, not in the player build`.
 
 | Command | What it does | Menu |
 |---|---|---|

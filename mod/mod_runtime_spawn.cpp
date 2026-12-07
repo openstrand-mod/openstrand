@@ -327,11 +327,16 @@ namespace mod_runtime {
             g.loaded=cache.available&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)));}
         const char* verb=c.verb==V::CatcherAt||c.verb==V::CatcherAtMove?"catcherat":c.verb==V::MuleReinforce?"mulereinforce":nullptr;
         auto news=[&](const std::string& refused){if(verb&&spawnNews.size()<16)spawnNews.push_back({verb,refused});};   // for a job's trap (tickJobs)
+#ifdef COOP_RELEASE
+        if(mod::spawners::labOnly(c.verb)){log("SPAWN refused: a lab command, not in the player build\n");spawnRefused("a lab command, not in the player build");return;}
+#endif
         if(mod::spawners::higgsCommand(c.verb)){
             if(auto why=mod::spawners::gate(g,c);!why.empty()){log("SPAWN Higgs refused: "+why+"\n");return;}
             try{
+#ifndef COOP_RELEASE
                 if(c.verb==V::HiggsInv){auto m=mod::spawners::nativeMules(*sampler);auto missions=mod::spawners::nativeMissions(*sampler);
                     mod::spawners::higgsInventory(*sampler,sampler->base,m,missions,log);return;}
+#endif
                 mod::spawners::HiggsContext h;h.gate=g;
                 const auto context=roomExitContext(gameContext);h.replay=context.replay;h.replayPending=context.replayPending;
                 h.settledWorld=mod::roomexit::restoreGate(context).empty();
@@ -350,6 +355,7 @@ namespace mod_runtime {
                 if(c.verb==V::HiggsAt&&higgsMade.owned.size()>ownedBefore){higgsWatchUntil=mod::nowMs()+60000;higgsWatchNext=mod::nowMs()+10000;}
             }catch(const std::exception& e){log(std::string("SPAWN Higgs unavailable: ")+e.what()+"\n");}
             return;}
+#ifndef COOP_RELEASE   // the lab verbs (spawners_lab.cpp; labOnly refused them above in a release build)
         if(c.verb==V::HumanInv){
             if(auto why=mod::spawners::gate(g,c);!why.empty()){log("SPAWN humaninv refused: "+why+"\n");return;}
             try{auto api=mod::spawners::nativeMules(*sampler);auto missions=mod::spawners::nativeMissions(*sampler);
@@ -376,6 +382,7 @@ namespace mod_runtime {
             try{auto m=mod::spawners::nativeMissions(*sampler);mod::spawners::missionCheck(*sampler,sampler->base,c,m,log);}
             catch(const std::exception& e){log(std::string("SPAWN unavailable: ")+e.what()+"\n");}
             return;}
+#endif
         if(c.verb==V::ArenaRestore){
             auto context=roomExitContext(gameContext);
             if(auto why=mod::roomexit::restoreGate(context);!why.empty()){log("SPAWN arenarestore refused: "+why+"\n");return;}
@@ -457,8 +464,10 @@ namespace mod_runtime {
                 auto r=mod::spawners::catcherFar(*sampler,sampler->base,c,api,farApi,farState,log);
                 if(r.refused.empty()&&c.keyed)spawnMade.fights[c.trap]={r,c.at};
                 else if(r.refused.empty()){spawnMade.fight=r;spawnMade.point=c.at;}else spawnRefused(r.refused);}
+#ifndef COOP_RELEASE
             else if(c.verb==V::MissionStart){auto m=mod::spawners::nativeMissions(*sampler);mod::spawners::missionStart(*sampler,sampler->base,c,m,log);}
             else if(c.verb==V::SceneFact){auto facts=mod::spawners::nativeFacts(*sampler);mod::spawners::sceneFact(*sampler,sampler->base,c,facts,log);}
+#endif
             else if(c.verb==V::CatcherFarDrop){auto farApi=mod::spawners::nativeFar(*sampler);if(!mod::spawners::catcherFarDrop(*sampler,sampler->base,c,farApi,farState,log))spawnRefused("catcherfar_drop refused");}
             else if(c.verb==V::WarriorAt||c.verb==V::WarriorRelease){
                 auto api=mod::spawners::nativeMules(*sampler);uint64_t manager=0;

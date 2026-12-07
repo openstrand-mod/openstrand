@@ -339,8 +339,28 @@
    50
   ],
   "spawners.cpp": [
-   31,
-   129
+   0,
+   4
+  ],
+  "spawners_higgs.cpp": [
+   2,
+   21
+  ],
+  "spawners_human.cpp": [
+   3,
+   6
+  ],
+  "spawners_lab.cpp": [
+   1,
+   66
+  ],
+  "spawners_mule.cpp": [
+   0,
+   1
+  ],
+  "spawners_native.cpp": [
+   22,
+   31
   ],
   "spectate.cpp": [
    9,

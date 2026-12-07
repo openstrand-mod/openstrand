@@ -254,6 +254,12 @@ spawners".
 > cleared spheres, the kept territories, the stand-in scene record, the arena references, the mission checks, MULE
 > reinforcement and release; 38 mutants. Passed.
 
+> **2026-12-07, game-free.** `mod/spawners.cpp` is in parts (`spawners_internal.h`): the player part (`spawners.cpp`,
+> `spawners_mule.cpp`, `spawners_human.cpp`, `spawners_higgs.cpp`, `spawners_native.cpp`) and the lab verbs
+> (`spawners_lab.cpp`, lab builds only; `labOnly` lists them and a release build refuses them). `make -C mod
+> spawners-test higgs-test humanload-test muleat-test bossapi-test` pass; a release `mod.dll` links without the lab
+> part. Not run live since.
+
 > **2026-11-23, live.** A catcher fight at a BT area by `catcherat`, its end with `catcherat_end`, MULE reinforcements
 > and their release. The cleared sphere a trap fight leaves was found ({x, y, radius, seconds left}, a 300 s countdown)
 > and is now taken out (`catcherat_end 101`). A MULE let expire by the game was held while the porter lay knocked out
