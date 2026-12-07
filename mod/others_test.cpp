@@ -27,15 +27,18 @@ struct World {
     struct Entity {uint64_t flags=0,key=0;mod::Pose pose;Transform mover;double speed=-1;uint32_t actions=0;float control=-1;unsigned mirrors=0,pulses=0,settles=0;};
     Anchor anchor;std::map<uint64_t,Entity> live;uint64_t next=0x10000;unsigned creates=0,removes=0;std::map<uint64_t,unsigned> createsOf;
     std::vector<uint64_t> createdAt;uint64_t clock=0;
+    // The heavy game calls (creation, dress, the animation network's upgrade, a first boots try), in all and since reset.
+    unsigned dresses=0,upgrades=0,heavy=0;bool boots=false;std::set<uint64_t> booted;
     World(){anchor.entity=0x1000;anchor.pose.available=anchor.pose.coherent=true;anchor.pose.position={0,0,0};anchor.pose.rotation={1,0,0,0,1,0,0,0,1};}
     BodyParts parts(uint64_t key){
         BodyParts p;
         p.own.resource=[](uint64_t){return uint64_t(0x9000);};
-        p.own.create=[this,key](uint64_t,const Transform& t){auto id=next+=0x100;auto& e=live[id];e.key=key;e.flags=FlagVisible|0x451;
+        p.own.create=[this,key](uint64_t,const Transform& t){++heavy;auto id=next+=0x100;auto& e=live[id];e.key=key;e.flags=FlagVisible|0x451;
             e.pose.available=e.pose.coherent=true;e.pose.position=t.position;e.pose.rotation=t.rotation;e.mover=t;++creates;++createsOf[key];createdAt.push_back(clock);return id;};
         p.own.alive=[this](uint64_t b){return live.count(b)!=0;};
         p.own.park=[this](uint64_t b){auto& e=live.at(b);e.flags=(e.flags|FlagSleeping)&~FlagVisible;};
-        p.own.dress=[](uint64_t){return true;};
+        p.own.dress=[this](uint64_t b){++heavy;++dresses;CHECK(live.count(b)&&!shown(b));return true;};   // never seen undressed
+        if(boots)p.own.boots=[this](uint64_t b,uint64_t){if(booted.insert(b).second)++heavy;return true;};
         p.own.remove=[this](uint64_t b){++removes;live.erase(b);};
         auto& d=p.drive;
         d.local=[this]{return anchor;};
@@ -46,7 +49,7 @@ struct World {
         d.place=[this](uint64_t e,const Transform& t){live.at(e).pose.position=t.position;};
         d.anchor=[this](uint64_t e,const Transform& t){live.at(e).mover=t;};
         d.animate=[this](uint64_t e,double v,uint32_t a){auto& x=live.at(e);x.speed=v;x.actions=a;};
-        d.upgrade=[](uint64_t,uint64_t){return uint64_t(0x500);};d.downgrade=[](uint64_t,uint64_t){};d.effects=[](uint64_t,bool){};
+        d.upgrade=[this](uint64_t,uint64_t){++heavy;++upgrades;return uint64_t(0x500);};d.downgrade=[](uint64_t,uint64_t){};d.effects=[](uint64_t,bool){};
         d.mirror=[this](uint64_t e,const ds::Animation* a,bool fresh){auto& x=live.at(e);
             if(!a){x.control=-1;return;}
             x.control=a->floats[Control];++x.mirrors;if(fresh&&mod::controls::bit(a->rose,Pulse))++x.pulses;};
@@ -133,8 +136,9 @@ void bodyEvents(){
         CHECK(world.creates==0&&bodies.made()==0);
         bodies.event(false);
         for(unsigned i=0;i+1<Bodies::QuietTicks;++i)bodies.drive({w},world.anchor,now+=20,false);
-        CHECK(world.creates==0);bodies.drive({w},world.anchor,now+=20,false);CHECK(world.creates==1);
-        auto body=bodies.entity(50);world.frame();bodies.drive({w},world.anchor,now+=20,true);
+        CHECK(world.creates==0);bodies.drive({w},world.anchor,now+=20,false);CHECK(world.creates==1&&bodies.entity(50)==0);
+        bodies.drive({w},world.anchor,now+=20,false);auto body=bodies.entity(50);CHECK(body!=0);   // dressed a tick later
+        world.frame();bodies.drive({w},world.anchor,now+=20,true);
         CHECK(bodies.entity(50)==body&&!world.shown(body)&&world.removes==0);
         // The runtime wants nobody while an event is on: the body goes (natively, in its own world) and is made again only
         // after QuietTicks of play; a one-tick flag drop between two scenes starts the wait over.
@@ -142,7 +146,8 @@ void bodyEvents(){
         for(unsigned i=0;i<Bodies::QuietTicks/2;++i)bodies.drive({w},world.anchor,now+=20,false);
         bodies.drive({},world.anchor,now+=20,true);now+=MakeEveryMs;
         for(unsigned i=0;i+1<Bodies::QuietTicks;++i)bodies.drive({w},world.anchor,now+=20,false);
-        CHECK(world.creates==1);bodies.drive({w},world.anchor,now+=20,false);CHECK(world.creates==2&&bodies.entity(50)!=0);
+        CHECK(world.creates==1);bodies.drive({w},world.anchor,now+=20,false);CHECK(world.creates==2&&bodies.entity(50)==0);
+        bodies.drive({w},world.anchor,now+=20,false);CHECK(world.creates==2&&bodies.entity(50)!=0);
     }
 }
 // Bodies are made one at a time, MakeEveryMs apart, however many players arrive together.
@@ -150,15 +155,42 @@ void making(){
     World world;unsigned objects=0;Bodies bodies([&](uint64_t key){++objects;return std::make_unique<Body>(world.parts(key),[](const std::string&){});});
     auto t=mod::puppet::fromState({5,0,0},0);Want a,b;a.key=1;b.key=2;a.goal=b.goal=&t;
     bodies.drive({a,b},world.anchor,1000);CHECK(world.creates==1&&objects==1&&bodies.size()==1);
-    bodies.drive({a,b},world.anchor,1020);CHECK(world.creates==1);
+    bodies.drive({a,b},world.anchor,1020);CHECK(world.creates==1&&world.dresses==1);
+    bodies.drive({a,b},world.anchor,1040);CHECK(world.creates==1&&world.upgrades==1);
+    bodies.drive({a,b},world.anchor,1060);CHECK(world.creates==1);   // nothing heavy left this tick: the pace alone holds
     bodies.drive({a,b},world.anchor,1000+MakeEveryMs+20);CHECK(world.creates==2);
+}
+// Making a body is spread over ticks (live 2026-12-07: creation, the 52-part dress and the animation network's creation in one
+// tick held the game thread about 120 ms): at most one heavy game call per drive over all bodies, and a body is never shown
+// before it is dressed and driven.
+void spreading(){
+    {World world;world.boots=true;Bodies bodies([&](uint64_t key){return std::make_unique<Body>(world.parts(key),[](const std::string&){});});
+     auto t=mod::puppet::fromState({5,0,0},0);std::vector<Want> wants;for(uint64_t k=1;k<=4;++k){Want w;w.key=k;w.goal=&t;wants.push_back(w);}
+     std::vector<unsigned> perDrive;uint64_t now=1000;
+     for(unsigned i=0;i<200;++i){world.heavy=0;bodies.drive(wants,world.anchor,now+=20);perDrive.push_back(world.heavy);world.frame();
+         CHECK(world.heavy<=1);}
+     CHECK(world.creates==4&&world.dresses==4&&world.upgrades==4&&world.booted.size()==4&&bodies.driving()==4);
+     // The first body: created, dressed, given its network and then its boots on four ticks in a row.
+     CHECK(perDrive[0]==1&&perDrive[1]==1&&perDrive[2]==1&&perDrive[3]==1);}
+    {   // Steps of two bodies that fall on one tick: the second waits a tick. A body made while its player is not shown gets
+        // its network when he is; that tick is also the next body's creation.
+        World world;Bodies bodies([&](uint64_t key){return std::make_unique<Body>(world.parts(key),[](const std::string&){});});
+        auto t=mod::puppet::fromState({5,0,0},0);Want a,b;a.key=1;b.key=2;uint64_t now=1000;
+        for(unsigned i=0;i<5;++i){world.heavy=0;bodies.drive({a},world.anchor,now+=20);CHECK(world.heavy<=1);}
+        CHECK(world.creates==1&&world.dresses==1&&world.upgrades==0&&bodies.entity(1)!=0);
+        a.goal=b.goal=&t;now+=MakeEveryMs;
+        world.heavy=0;bodies.drive({a,b},world.anchor,now+=20);CHECK(world.heavy==1&&world.upgrades==1&&world.creates==1);
+        world.heavy=0;bodies.drive({a,b},world.anchor,now+=20);CHECK(world.heavy==1&&world.creates==2);
+        for(unsigned i=0;i<5;++i){world.heavy=0;bodies.drive({a,b},world.anchor,now+=20);CHECK(world.heavy<=1);world.frame();}
+        CHECK(world.dresses==2&&world.upgrades==2&&world.shown(bodies.entity(1))&&world.shown(bodies.entity(2)));}
 }
 // Departure and world loss can happen in the same frame, including a frozen body; a loading/menu anchor (no porter) says
 // nothing about the world: the body is neither removed nor forgotten until a porter is read again.
 void goneBodies(){
     for(bool menu:{false,true})for(bool frozen:{false,true}){
         World world;Bodies bodies([&](uint64_t key){return std::make_unique<Body>(world.parts(key),[](const std::string&){});});
-        auto t=mod::puppet::fromState({5,0,0},0);Want w;w.key=50;w.goal=&t;bodies.drive({w},world.anchor,1000);CHECK(world.creates==1);
+        auto t=mod::puppet::fromState({5,0,0},0);Want w;w.key=50;w.goal=&t;bodies.drive({w},world.anchor,1000);bodies.drive({w},world.anchor,1010);
+        CHECK(world.creates==1&&bodies.entity(50)!=0);
         world.reload();auto there=world.anchor;
         if(menu){world.anchor.entity=0;world.anchor.pose.available=false;}
         if(frozen){w.freeze=true;bodies.drive({w},world.anchor,2000,true);if(!menu)CHECK(bodies.entity(50)==0);}
@@ -168,7 +200,7 @@ void goneBodies(){
     }
     // One torn read in the same world: the same body goes on, none is made or removed; gone while unread: removed after.
     World world;Bodies bodies([&](uint64_t key){return std::make_unique<Body>(world.parts(key),[](const std::string&){});});
-    auto t=mod::puppet::fromState({5,0,0},0);Want w;w.key=50;w.goal=&t;bodies.drive({w},world.anchor,1000);auto body=bodies.entity(50);CHECK(body!=0);
+    auto t=mod::puppet::fromState({5,0,0},0);Want w;w.key=50;w.goal=&t;bodies.drive({w},world.anchor,1000);bodies.drive({w},world.anchor,1010);auto body=bodies.entity(50);CHECK(body!=0);
     auto there=world.anchor,torn=there;torn.entity=0;torn.pose.available=false;
     bodies.drive({w},torn,1020);bodies.drive({w},there,1040);CHECK(bodies.entity(50)==body&&world.creates==1&&world.removes==0);
     bodies.drive({},torn,1060);CHECK(bodies.size()==1&&world.removes==0);bodies.drive({},there,1080);CHECK(bodies.size()==0&&world.removes==1);
@@ -345,7 +377,7 @@ void freezeAndGrace(){
 }
 }
 int main(){
-    bodyEvents();making();goneBodies();showing();labelling();wearing();undressing();carrying();freezeAndGrace();
+    bodyEvents();making();spreading();goneBodies();showing();labelling();wearing();undressing();carrying();freezeAndGrace();
     if(failures){std::fprintf(stderr,"others: %u failures\n",failures);return 1;}
     std::puts("others: bodies per player, labels, worn gear and carried cases hold");
     return 0;

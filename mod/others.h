@@ -47,15 +47,18 @@ public:
     // says so, then driven to goal with that speed, those actions and that animation sample. goal==nullptr: hidden and
     // asleep where it stands, still the mod's (no new acquire when it is shown again). Returns the body's entity, 0
     // while there is none.
-    uint64_t tick(const puppet::Anchor& porter,const puppet::Transform* goal,const ds::Animation* sample,bool fresh,double speed,uint32_t actions,uint64_t now,bool mayMake=true,bool freeze=false,bool grace=false,bool event=false);
+    // budget: no other heavy game call ran this tick (Bodies::drive). One heavy call per body tick at most: a step of making
+    // the body (OwnBody) or the first acquire of the porter's animation network for it (the Double's upgrade), never both.
+    uint64_t tick(const puppet::Anchor& porter,const puppet::Transform* goal,const ds::Animation* sample,bool fresh,double speed,uint32_t actions,uint64_t now,bool mayMake=true,bool freeze=false,bool grace=false,bool event=false,bool budget=true);
     void world(const puppet::Anchor& porter); // forget a lost world's body before even an unwanted/frozen tick
     uint64_t creations() const {return creations_;}   // entities the game made for this body (one per world)
     void remove();                          // handed back and removed by the game
     uint64_t entity() const {return entity_;}
     bool givenUp() const {return own_.exhausted();}
     bool driving() const {return drive_.stage()==puppet::Double::Stage::Driving;}
+    bool heavy() const {return heavy_;}     // the last tick made a heavy game call
 private:
-    std::function<void(uint64_t,uint64_t,uint64_t)> settle_;uint64_t entity_=0,porter_=0,creations_=0;
+    std::function<void(uint64_t,uint64_t,uint64_t)> settle_;uint64_t entity_=0,porter_=0,creations_=0;bool heavy_=false;
     puppet::OwnBody own_;puppet::Double drive_;
 };
 // What one body is to do this tick. The pointers must stay valid until drive() returns.
@@ -64,7 +67,8 @@ private:
 struct Want {uint64_t key=0;const puppet::Transform* goal=nullptr;const ds::Animation* sample=nullptr;bool fresh=false;double speed=0;uint32_t actions=0;bool freeze=false;bool grace=false;};
 // A set of bodies by key (a player id, or an index for the crowd). drive(): a body whose key is no longer wanted is
 // removed; a wanted key without a body gets one; every body is driven with its own Want and nothing else. The game is
-// asked for at most one new entity every MakeEveryMs, also when a new world needs every body made again.
+// asked for at most one new entity every MakeEveryMs, also when a new world needs every body made again, and at most one
+// heavy call is made per drive() over all bodies (Body::tick budget).
 class Bodies {
 public:
     using Make=std::function<std::unique_ptr<Body>(uint64_t key)>;

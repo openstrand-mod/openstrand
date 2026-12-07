@@ -21,19 +21,29 @@ void Body::world(const puppet::Anchor& porter){
     }
 #endif
 }
-uint64_t Body::tick(const puppet::Anchor& porter,const puppet::Transform* goal,const ds::Animation* sample,bool fresh,double speed,uint32_t actions,uint64_t now,bool mayMake,bool freeze,bool grace,bool event){
+uint64_t Body::tick(const puppet::Anchor& porter,const puppet::Transform* goal,const ds::Animation* sample,bool fresh,double speed,uint32_t actions,uint64_t now,bool mayMake,bool freeze,bool grace,bool event,bool budget){
+    heavy_=false;
     world(porter);
-    if(freeze){if(event)entity_=own_.tick(porter,true,false);return entity_;}
+    if(freeze){if(event)entity_=own_.tick(porter,true,false,false);return entity_;}
     // Observe events and count settled ticks even while another body's creation has priority.
-    uint64_t before=own_.body();
+    const uint64_t before=own_.made();
 #ifdef MUTANT_BODIES_EVENT
     event=false;
 #endif
-    entity_=own_.tick(porter,event,mayMake);if(porter.entity&&porter.pose.available)porter_=porter.entity;
-    if(entity_&&entity_!=before)++creations_;
+    entity_=own_.tick(porter,event,mayMake,budget);if(porter.entity&&porter.pose.available)porter_=porter.entity;
+    heavy_=own_.heavy();
+    if(own_.made()!=before)++creations_;
     if(event)goal=nullptr;
     if(!entity_){drive_.mirror(nullptr,false);drive_.resumeGrace(false);drive_.tick(true,nullptr);return 0;}
     drive_.resumeGrace(grace);
+    // A parked body's acquire builds its animation network (the Double's upgrade, a heavy call): it waits for a tick in
+    // which nothing else heavy ran, hidden as it is.
+    const bool acquire=goal&&drive_.stage()==puppet::Double::Stage::Parked;
+#ifndef MUTANT_BODIES_ACQUIRE_BUDGET
+    if(acquire&&(heavy_||!budget))goal=nullptr;
+    else
+#endif
+    if(acquire)heavy_=true;
     if(goal){drive_.mirror(sample,fresh);drive_.tick(true,goal,speed,actions,false);}
     else{
 #ifndef MUTANT_BODIES_HIDE
@@ -65,7 +75,7 @@ void Bodies::drive(const std::vector<Want>& wants,const puppet::Anchor& porter,u
 #endif
     made_=driving_=givenUp_=0;
     if(!make_)return;
-    bool newThisCall=false;
+    bool newThisCall=false,spent=false;
     for(const auto& w:wants){
         auto it=bodies_.find(w.key);
 #ifdef MUTANT_BODIES_ONCE
@@ -94,7 +104,10 @@ void Bodies::drive(const std::vector<Want>& wants,const puppet::Anchor& porter,u
 #else
         const Want& use=wants.front();
 #endif
-        if(body.tick(porter,use.goal,use.sample,use.fresh,use.speed,use.actions,now,mayMake,use.freeze,use.grace,event))++made_;
+        if(body.tick(porter,use.goal,use.sample,use.fresh,use.speed,use.actions,now,mayMake,use.freeze,use.grace,event,!spent))++made_;
+#ifndef MUTANT_BODIES_BUDGET
+        spent=spent||body.heavy();
+#endif
         if(body.creations()!=before){madeAt_=now;madeOnce_=true;++makes_;}
         if(body.givenUp())++givenUp_;
         if(body.driving())++driving_;

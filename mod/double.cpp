@@ -412,7 +412,8 @@ std::vector<BodyPart> readOwnParts(const discovery::Sampler& s,uint64_t body,uin
 #endif
     return out;
 }
-uint64_t OwnBody::tick(const Anchor& porter,bool event,bool mayMake){
+uint64_t OwnBody::tick(const Anchor& porter,bool event,bool mayMake,bool budget){
+    heavy_=false;
 #ifndef MUTANT_OWNBODY_EVENT
     // Record even an event during a load or while a body already exists: a lost body must wait after it too.
 #ifdef MUTANT_OWNBODY_EVENT_EXISTING
@@ -429,7 +430,7 @@ uint64_t OwnBody::tick(const Anchor& porter,bool event,bool mayMake){
 #ifndef MUTANT_OWNBODY_WORLD_SETTLE
         if(porter_)sincePlay_=0;
 #endif
-        porter_=porter.entity;body_=0;undressed_=false;
+        porter_=porter.entity;body_=0;undressed_=false;dressing_=false;
 #ifndef MUTANT_OWNBODY_WORLD_FAILURES
         failures_=0;   // a new world: refusals of the last one say nothing about it
 #endif
@@ -441,13 +442,23 @@ uint64_t OwnBody::tick(const Anchor& porter,bool event,bool mayMake){
     }
 #endif
 #ifndef MUTANT_OWNBODY_ALIVE
-    if(body_&&!api_.alive(body_)){record_("BODY lost: a new body will be made\n");body_=0;}
+    if(body_&&!api_.alive(body_)){record_("BODY lost: a new body will be made\n");body_=0;dressing_=false;}
 #endif
     bool settling=false;
 #ifndef MUTANT_OWNBODY_EVENT_SETTLE
     if(!event&&sincePlay_<EventSettleTicks){++sincePlay_;settling=true;}
 #endif
     if(eventWait_&&!event&&!settling){eventWait_=false;record_("BODY the game event is over: the body can be made\n");}
+    if(body_&&dressing_){
+        // Made and parked, not dressed yet: dressed on a later tick (never in the creation's), not during a game event nor
+        // before play has settled after one (the double may wear the event's clothes then), and only with the tick's budget.
+        if(event||settling)return 0;
+#ifndef MUTANT_OWNBODY_BUDGET
+        if(!budget)return 0;
+#endif
+        heavy_=true;dressing_=false;
+        return dress(porter.entity)?body_:0;
+    }
     if(body_){
         // The boots copy wears a set only the porter's own streaming keeps loaded. An event can change his boots, and the game
         // then unloads the old set: drawing it or taking it off afterwards crashed all three games at the end of order 2's
@@ -458,7 +469,7 @@ uint64_t OwnBody::tick(const Anchor& porter,bool event,bool mayMake){
         if(settling)return body_;
 #endif
 #endif
-        wearBoots(porter.entity);return body_;}
+        wearBoots(porter.entity,budget);return body_;}
     if(exhausted())return body_;
 #ifndef MUTANT_OWNBODY_EVENT
     // Never made or dressed during a game event or cutscene, and only after EventSettleTicks of play since one (the game
@@ -492,12 +503,26 @@ uint64_t OwnBody::tick(const Anchor& porter,bool event,bool mayMake){
     }
 #endif
     if(!mayMake)return 0;
+#ifndef MUTANT_OWNBODY_BUDGET
+    if(!budget)return 0;
+#endif
     auto resource=api_.resource(porter.entity);if(!resource)return 0;
     // Made 3 m in front of the porter (the placement tried live), then parked at once.
     auto t=transform(porter.pose);double l=std::hypot(t.rotation[3],t.rotation[4]);
     if(l>.5){t.position[0]+=3*t.rotation[3]/l;t.position[1]+=3*t.rotation[4]/l;}
-    body_=api_.create(resource,t);
+    body_=api_.create(resource,t);heavy_=true;
     if(!body_){++failures_;record_(exhausted()?"BODY creation refused; giving up, the resident double is used\n":"BODY creation refused\n");return 0;}
+    ++made_;
+#ifndef MUTANT_OWNBODY_PARK
+    api_.park(body_);   // created visible and awake: hidden at once, so it is never seen before it is dressed
+#endif
+    dressing_=true;
+#ifdef MUTANT_OWNBODY_SPREAD
+    dressing_=false;return dress(porter.entity)?body_:0;   // the mutant: dressed in the creation's tick, as before
+#endif
+    return 0;
+}
+bool OwnBody::dress(uint64_t porter){
 #ifndef MUTANT_OWNBODY_DRESS
     if(api_.dress){
         if(api_.dress(body_))record_("BODY model components built\n");
@@ -506,28 +531,35 @@ uint64_t OwnBody::tick(const Anchor& porter,bool event,bool mayMake){
             // Kept, it would be a body nobody can see with the gear and the name label floating on it.
             if(api_.dropBoots)api_.dropBoots(body_);api_.remove(body_);body_=0;undressed_=true;sinceRemoved_=0;
             record_("BODY model components could not be built: the body is removed, the resident double is used until the porter is dressed\n");
-            return 0;
+            return false;
         }
 #else
         else record_("BODY model components could not be built\n");
 #endif
     }
 #endif
-#ifndef MUTANT_OWNBODY_PARK
-    api_.park(body_);
-#endif
     std::ostringstream o;o<<"BODY own body 0x"<<std::hex<<body_<<" made and parked\n";record_(o.str());
-    booted_=false;bootsOn_=false;bootsTries_=0;bootsWait_=0;wearBoots(porter.entity);
-    return body_;
+    // The boots' first try waits a tick: the tick after this one is the caller's to give the body its animation network.
+    booted_=false;bootsOn_=false;bootsTries_=0;
+#ifndef MUTANT_OWNBODY_BOOTS_FIRST
+    bootsWait_=1;
+#else
+    bootsWait_=0;wearBoots(porter,true);
+#endif
+    (void)porter;
+    return true;
 }
-void OwnBody::wearBoots(uint64_t porter){
+void OwnBody::wearBoots(uint64_t porter,bool budget){
 #ifndef MUTANT_OWNBODY_BOOTS_OFF
     if(!api_.boots||!body_||(!booted_&&bootsTries_>=MaxBootsTries))return;
+#ifndef MUTANT_OWNBODY_BUDGET
+    if(!booted_&&!budget)return;   // a try makes the copy (a heavy call): it waits for a tick with the budget
+#endif
 #ifndef MUTANT_OWNBODY_BOOTS_PACE
     if(!booted_&&bootsWait_){--bootsWait_;return;}   // paced until the boots are on, then followed every tick
 #endif
     bootsWait_=BootsEveryTicks-1;
-    if(!booted_)++bootsTries_;
+    if(!booted_){++bootsTries_;heavy_=true;}
     bootsOn_=true;
     bool ok=api_.boots(body_,porter);
 #ifndef MUTANT_OWNBODY_BOOTS_FOLLOW
@@ -538,7 +570,7 @@ void OwnBody::wearBoots(uint64_t porter){
     if(!booted_&&bootsTries_>=MaxBootsTries)record_("BODY boots: given up; the body has bare feet\n");
 #endif
 }
-void OwnBody::remove(){if(body_){if(api_.dropBoots)api_.dropBoots(body_);api_.remove(body_);record_("BODY own body removed\n");body_=0;}}
+void OwnBody::remove(){if(body_){if(api_.dropBoots)api_.dropBoots(body_);api_.remove(body_);record_("BODY own body removed\n");body_=0;dressing_=false;}}
 namespace {
 // The entity's own components of one class (vtable), in list order; false when the list is unreadable.
 bool ownComponents(const discovery::Sampler& s,uint64_t entity,uint64_t vtable,std::vector<uint64_t>& out){

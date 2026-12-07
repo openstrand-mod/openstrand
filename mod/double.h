@@ -297,16 +297,25 @@ public:
     // game's): no body is made then, nor until EventSettleTicks of play after it. The double wears the event's own
     // clothes during one (the private room after the first mission); a body dressed from them was first shown when the
     // event ended, after the game had freed those meshes, and the game crashed building its face (2026-11-30).
-    uint64_t tick(const Anchor& porter,bool event=false,bool mayMake=true);
-    void forget(){body_=0;sincePlay_=0;}   // the world is gone: no native removal, including boots
+    // Making a body is spread over ticks, one heavy game call in each (live 2026-12-07: creation, the 52-part dress and
+    // the animation network's creation in one tick held the game thread about 120 ms): the creation (parked at once, so
+    // never seen undressed), the dress on a later tick, the boots' first try a tick after the body is returned (the tick
+    // between is left to the caller's acquire). The body is returned only once it is dressed. budget: false when another
+    // heavy call already ran this tick: no step is taken (mayMake only paces creations).
+    uint64_t tick(const Anchor& porter,bool event=false,bool mayMake=true,bool budget=true);
+    void forget(){body_=0;sincePlay_=0;dressing_=false;}   // the world is gone: no native removal, including boots
     void remove();   // leaving own-body mode: the game removes the body
     bool exhausted() const {return failures_>=MaxFailures;}
-    uint64_t body() const {return body_;}
+    uint64_t body() const {return dressing_?0:body_;}
     bool undressed() const {return undressed_;}   // the body could not be dressed and was removed: waiting for the porter to be dressed
+    bool heavy() const {return heavy_;}           // the last tick made a heavy game call (creation, dress, boots try)
+    uint64_t made() const {return made_;}         // entities the game made (counted at the creation)
 private:
-    OwnBodyApi api_;std::function<void(const std::string&)> record_;uint64_t porter_=0,body_=0;unsigned failures_=0;unsigned waited_=0,sinceRemoved_=0,sincePlay_=EventSettleTicks;bool undressed_=false,stalled_=false,anyway_=false,eventWait_=false;
+    OwnBodyApi api_;std::function<void(const std::string&)> record_;uint64_t porter_=0,body_=0,made_=0;unsigned failures_=0;unsigned waited_=0,sinceRemoved_=0,sincePlay_=EventSettleTicks;bool undressed_=false,stalled_=false,anyway_=false,eventWait_=false;
     bool booted_=false,bootsOn_=false;unsigned bootsTries_=0,bootsWait_=0;
-    void wearBoots(uint64_t porter);   // the porter's boots on body_ (OwnBodyApi::boots), paced and bounded
+    bool dressing_=false,heavy_=false;   // dressing_: made and parked, the dress still to come
+    bool dress(uint64_t porter);         // the dress step; false when the body was removed (could not be dressed)
+    void wearBoots(uint64_t porter,bool budget);   // the porter's boots on body_ (OwnBodyApi::boots), paced and bounded
 };
 class Double {
 public:

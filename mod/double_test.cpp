@@ -126,22 +126,25 @@ void cargoCommand(){
     CHECK(parseCargoCommand("construct 26 S1\n","S1","construct")==26u);
     CHECK(parseCargoCommand("list 0 S1\n","S1","list")==0u);CHECK(!parseCargoCommand("list 0 S2\n","S1","list"));
 }
+// Making a body takes two ticks (OwnBody::tick): the creation, parked at once, then the dress. make2: both; the second's body.
+uint64_t make2(OwnBody& o,const Anchor& porter,bool event=false){CHECK(o.tick(porter,event)==0&&o.body()==0);return o.tick(porter,event);}
 void ownBody(){
-    struct World{uint64_t made=0;unsigned creates=0,parks=0,removes=0;bool refuse=false,dead=false;uint64_t resource=0x500;};
+    struct World{uint64_t made=0,parked=0;unsigned creates=0,parks=0,removes=0;bool refuse=false,dead=false;uint64_t resource=0x500;};
     auto w=std::make_shared<World>();
     OwnBodyApi api;api.resource=[w](uint64_t){return w->resource;};
     api.create=[w](uint64_t r,const Transform&){CHECK(r==0x500);++w->creates;if(w->refuse)return uint64_t(0);w->dead=false;return w->made=0x9000+w->creates;};
-    api.alive=[w](uint64_t b){return b==w->made&&!w->dead;};api.park=[w](uint64_t){++w->parks;};api.remove=[w](uint64_t){++w->removes;};
-    auto dressed=std::make_shared<unsigned>(0);api.dress=[w,dressed](uint64_t b){CHECK(b==w->made&&w->parks<w->creates);++*dressed;return true;};   // before parking
+    api.alive=[w](uint64_t b){return b==w->made&&!w->dead;};api.park=[w](uint64_t b){++w->parks;w->parked=b;};api.remove=[w](uint64_t){++w->removes;};
+    auto dressed=std::make_shared<unsigned>(0);api.dress=[w,dressed](uint64_t b){CHECK(b==w->made&&w->parked==b);++*dressed;return true;};   // after parking: never seen undressed
     std::vector<std::string> rows;OwnBody o(api,[&](const std::string& r){rows.push_back(r);});
     Anchor porter;porter.entity=0x100;porter.pose.available=true;porter.pose.coherent=true;porter.pose.rotation={1,0,0,0,1,0,0,0,1};
     Anchor none;CHECK(o.tick(none)==0&&w->creates==0);                                   // no world yet: nothing made
-    auto b=o.tick(porter);CHECK(b==0x9001&&w->creates==1&&w->parks==1&&*dressed==1);     // made once, dressed, parked
-    CHECK(o.tick(porter)==b&&w->creates==1&&w->parks==1&&*dressed==1);                   // kept
-    w->dead=true;CHECK(o.tick(porter)==0x9002&&w->creates==2&&w->parks==2);              // lost: made again
+    CHECK(o.tick(porter)==0&&w->creates==1&&w->parks==1&&*dressed==0&&o.body()==0&&o.heavy()&&o.made()==1);   // made and parked
+    auto b=o.tick(porter);CHECK(b==0x9001&&w->creates==1&&w->parks==1&&*dressed==1&&o.heavy());          // dressed a tick later
+    CHECK(o.tick(porter)==b&&w->creates==1&&w->parks==1&&*dressed==1&&!o.heavy());      // kept
+    w->dead=true;CHECK(make2(o,porter)==0x9002&&w->creates==2&&w->parks==2);              // lost: made again
     Anchor next=porter;next.entity=0x200;
     for(unsigned i=0;i<OwnBody::EventSettleTicks;++i)CHECK(o.tick(next)==0&&w->creates==2);
-    CHECK(o.tick(next)==0x9003&&w->creates==3);     // a new world settles before it is dressed
+    CHECK(make2(o,next)==0x9003&&w->creates==3);     // a new world settles before it is dressed
     o.remove();CHECK(w->removes==1&&o.body()==0);
     // Refusals: given up after MaxFailures; the caller falls back to the resident double.
     w->refuse=true;OwnBody r(api,[&](const std::string&){});Anchor p2=porter;p2.entity=0x300;
@@ -156,7 +159,7 @@ void ownBody(){
     {auto ready=std::make_shared<bool>(false);OwnBodyApi a3=api;a3.ready=[ready](uint64_t){return *ready;};
      std::vector<std::string> lines;OwnBody g(a3,[&](const std::string& r){lines.push_back(r);});auto before=w->creates;w->refuse=false;
      for(unsigned i=0;i<20;++i)CHECK(g.tick(porter)==0);CHECK(w->creates==before&&lines.size()==1&&lines[0].find("waiting")!=std::string::npos);
-     *ready=true;CHECK(g.tick(porter)!=0&&w->creates==before+1);
+     *ready=true;CHECK(make2(g,porter)!=0&&w->creates==before+1);
      OwnBody h(a3,[&](const std::string&){});*ready=false;unsigned made=0;
      for(unsigned i=0;i<=OwnBody::ReadyWaitTicks+1;++i)made+=h.tick(porter)!=0;CHECK(made>0&&w->creates==before+2);}
     // A body that cannot be dressed (a brand-new save: the porter himself wears one part) is removed, not kept bare:
@@ -169,7 +172,7 @@ void ownBody(){
      CHECK(got==0&&u.body()==0&&u.undressed()&&!u.exhausted()&&w->creates==creates+1&&w->removes==removes+1);
      bool told=false;for(auto& l:lines)told=told||l.find("the body is removed")!=std::string::npos;CHECK(told);
      for(unsigned i=0;i<OwnBody::RemakeSettleTicks;++i)u.tick(porter);   // the removal's settle time (below)
-     *ready=true;*dress=true;auto b2=u.tick(porter);CHECK(b2!=0&&!u.undressed()&&w->creates==creates+2&&u.tick(porter)==b2&&w->creates==creates+2);
+     *ready=true;*dress=true;auto b2=make2(u,porter);CHECK(b2!=0&&!u.undressed()&&w->creates==creates+2&&u.tick(porter)==b2&&w->creates==creates+2);
      // A new world forgets the wait.
      OwnBody v(a4,[&](const std::string&){});*ready=false;*dress=false;for(unsigned i=0;i<=OwnBody::ReadyWaitTicks+5;++i)v.tick(porter);CHECK(v.undressed());
      *dress=true;Anchor other=porter;other.entity=0x777;uint64_t later=0;for(unsigned i=0;i<=OwnBody::ReadyWaitTicks+OwnBody::EventSettleTicks+5;++i)later|=v.tick(other);CHECK(later!=0&&!v.undressed());}
@@ -179,23 +182,23 @@ void ownBody(){
      a5.ready=[ready](uint64_t){return *ready;};a5.dress=[dress](uint64_t){return *dress;};a5.dressable=[can](uint64_t){return *can;};
      // Made again only after RemakeSettleTicks, however soon the porter is dressed.
      {OwnBody s(a5,[&](const std::string&){});Anchor p3=porter;p3.entity=0x880;
-      for(unsigned i=0;i<=OwnBody::ReadyWaitTicks;++i)s.tick(p3);CHECK(s.undressed());
+      for(unsigned i=0;i<=OwnBody::ReadyWaitTicks+1;++i)s.tick(p3);CHECK(s.undressed());
       auto c0=w->creates;*ready=true;*dress=true;
       for(unsigned i=0;i<OwnBody::RemakeSettleTicks;++i)CHECK(s.tick(p3)==0);CHECK(w->creates==c0&&s.undressed());
-      CHECK(s.tick(p3)!=0&&w->creates==c0+1);}
+      CHECK(make2(s,p3)!=0&&w->creates==c0+1);}
      // Each world waits for its own porter: a second world's undressed porter makes nothing for ReadyWaitTicks.
      {*ready=false;*dress=true;OwnBody t(a5,[&](const std::string&){});Anchor p4=porter;p4.entity=0x990;uint64_t got=0;
       for(unsigned i=0;i<=OwnBody::ReadyWaitTicks+1;++i)got|=t.tick(p4);CHECK(got!=0);   // the first world: made anyway
       Anchor p5=porter;p5.entity=0x991;auto c0=w->creates;
       for(unsigned i=0;i+1<OwnBody::ReadyWaitTicks;++i)CHECK(t.tick(p5)==0);CHECK(w->creates==c0);
-      *ready=true;CHECK(t.tick(p5)!=0&&w->creates==c0+1);}
+      *ready=true;CHECK(make2(t,p5)!=0&&w->creates==c0+1);}
      // Nothing dressed to copy from (neither the porter nor the resident double): no body at all, told once, until there is.
      {*ready=false;*dress=false;*can=false;std::vector<std::string> lines;OwnBody n(a5,[&](const std::string& r){lines.push_back(r);});
       Anchor p6=porter;p6.entity=0xaa0;auto c0=w->creates,r0=w->removes;
       for(unsigned i=0;i<OwnBody::ReadyWaitTicks+200;++i)CHECK(n.tick(p6)==0);
       CHECK(w->creates==c0&&w->removes==r0&&!n.undressed());
       unsigned still=0;for(auto& l:lines)still+=l.find("still waiting")!=std::string::npos;CHECK(still==1);
-      *can=true;*dress=true;CHECK(n.tick(p6)!=0&&w->creates==c0+1);}}
+      *can=true;*dress=true;CHECK(make2(n,p6)!=0&&w->creates==c0+1);}}
     // 2026-11-30 (a tester and live r3, the private room after the first mission): a body made and dressed during a game
     // event wore the double's event clothes; first shown when the event ended, after the game had freed them, it crashed
     // the game building its face. Nothing is made during an event, nor for EventSettleTicks of play after it.
@@ -209,20 +212,36 @@ void ownBody(){
      CHECK(w->creates==c0);
      for(unsigned i=0;i<OwnBody::EventSettleTicks;++i)CHECK(e.tick(p7,false)==0);   // play, settling
      CHECK(w->creates==c0);
-     auto made=e.tick(p7,false);CHECK(made!=0&&w->creates==c0+1&&*dressed==d0+1);
+     auto made=make2(e,p7);CHECK(made!=0&&w->creates==c0+1&&*dressed==d0+1);
      unsigned over=0;for(auto& l:lines)over+=l.find("event is over")!=std::string::npos;CHECK(over==1);
      // A body made in play is kept through a later event (the event hides it; it was dressed in the porter's clothes).
      CHECK(e.tick(p7,true)==made&&e.tick(p7,false)==made&&w->creates==c0+1);
      w->dead=true;
      for(unsigned i=1;i<OwnBody::EventSettleTicks;++i)CHECK(e.tick(p7,false)==0);
-     CHECK(w->creates==c0+1&&e.tick(p7,false)!=0&&w->creates==c0+2);
+     CHECK(w->creates==c0+1&&make2(e,p7)!=0&&w->creates==c0+2);
      // An event while no pose is readable is still remembered when play resumes.
      OwnBody loading(api,[](const std::string&){});Anchor unavailable=p7;unavailable.pose.available=false;
      CHECK(loading.tick(unavailable,true)==0);
      for(unsigned i=0;i<OwnBody::EventSettleTicks;++i)CHECK(loading.tick(p7)==0);
-     CHECK(loading.tick(p7)!=0&&w->creates==c0+3);
+     CHECK(make2(loading,p7)!=0&&w->creates==c0+3);
      // A world with no event at all: made at once, as before.
-     OwnBody f(api,[&](const std::string&){});Anchor p8=porter;p8.entity=0xbb8;CHECK(f.tick(p8,false)!=0&&w->creates==c0+4);}
+     OwnBody f(api,[&](const std::string&){});Anchor p8=porter;p8.entity=0xbb8;CHECK(make2(f,p8)!=0&&w->creates==c0+4);
+     // An event that starts between the creation and the dress: the parked body is not dressed during it, nor before play
+     // has settled after it (the double may wear the event's clothes), then it is, without a second creation.
+     OwnBody h(api,[&](const std::string&){});Anchor p9=porter;p9.entity=0xbc0;auto d1=*dressed;
+     CHECK(h.tick(p9)==0&&w->creates==c0+5);
+     for(unsigned i=0;i<20;++i)CHECK(h.tick(p9,true)==0);
+     for(unsigned i=0;i<OwnBody::EventSettleTicks;++i)CHECK(h.tick(p9)==0);
+     CHECK(*dressed==d1&&w->creates==c0+5);
+     CHECK(h.tick(p9)!=0&&*dressed==d1+1&&w->creates==c0+5);}
+    // One heavy call per tick: without the tick's budget no step is taken (neither the creation nor the dress), and the
+    // creation never shares a tick with the dress.
+    {World* ww=w.get();OwnBody o2(api,[](const std::string&){});Anchor q=porter;q.entity=0xcc0;auto c0=ww->creates,d0=*dressed;
+     for(unsigned i=0;i<5;++i)CHECK(o2.tick(q,false,true,false)==0&&!o2.heavy());
+     CHECK(ww->creates==c0);
+     CHECK(o2.tick(q)==0&&ww->creates==c0+1&&*dressed==d0&&o2.heavy());
+     CHECK(o2.tick(q,false,true,false)==0&&*dressed==d0&&!o2.heavy());
+     CHECK(o2.tick(q)!=0&&*dressed==d0+1&&ww->creates==c0+1&&o2.heavy());}
 }
 // A made body (0xb000) and the resident double (0xa000) in fake memory; the double wears the 52-part art-parts resource
 // 0xa400, which its model resource 0xa200 builds; the made body wears its entity resource's one-part 0xb400.
@@ -353,7 +372,7 @@ void bootsOnBody(){
     {BootsWorld w;w.stuckStates=true;auto b=w.make();CHECK(!b.tick(0x9000,0x100));}
     // No body: nothing.
     {BootsWorld w;auto b=w.make();CHECK(!b.tick(0,0x100)&&w.makes==0);}
-    // OwnBody: tried as soon as the body is made, then every BootsEveryTicks until it works, then every tick; a new body
+    // OwnBody: tried two ticks after the body is made, then every BootsEveryTicks until it works, then every tick; a new body
     // starts over; a body that never gets them is given up after MaxBootsTries, said once; dropBoots before the mod removes it.
     {uint64_t made=0;unsigned creates=0,drops=0;auto ok=std::make_shared<bool>(false);std::vector<uint64_t> asked;
      OwnBodyApi api;api.resource=[](uint64_t){return uint64_t(0x500);};api.create=[&](uint64_t,const Transform&){return made=0x9000+ ++creates;};
@@ -362,7 +381,10 @@ void bootsOnBody(){
      api.dropBoots=[&](uint64_t b){CHECK(b==made);++drops;};
      std::vector<std::string> rows;OwnBody o(api,[&](const std::string& r){rows.push_back(r);});
      Anchor porter;porter.entity=0x100;porter.pose.available=porter.pose.coherent=true;porter.pose.rotation={1,0,0,0,1,0,0,0,1};
-     CHECK(o.tick(porter)==0x9001&&asked.size()==1);
+     CHECK(make2(o,porter)==0x9001&&asked.empty());
+     o.tick(porter);CHECK(asked.empty()&&!o.heavy());          // the tick after the dress is left to the caller's acquire
+     o.tick(porter);CHECK(asked.size()==1&&o.heavy());
+     o.tick(porter,false,true,false);CHECK(asked.size()==1);   // without the tick's budget no try (nor a paced tick)
      for(unsigned i=0;i+1<OwnBody::BootsEveryTicks;++i)o.tick(porter);CHECK(asked.size()==1);
      o.tick(porter);CHECK(asked.size()==2);
      *ok=true;for(unsigned i=0;i<OwnBody::BootsEveryTicks;++i)o.tick(porter);CHECK(asked.size()==3);
@@ -375,13 +397,13 @@ void bootsOnBody(){
      o.tick(porter);CHECK(asked.size()==15);                                                           // on again: followed every tick
      *ok=false;for(unsigned i=0;i<(OwnBody::MaxBootsTries+3)*OwnBody::BootsEveryTicks;++i)o.tick(porter);  // a booted body is never given up
      CHECK(asked.size()==15+(OwnBody::MaxBootsTries+3)*OwnBody::BootsEveryTicks);
-     made=0;asked.clear();CHECK(o.tick(porter)==0x9002&&asked.size()==1);                              // lost: the new body is asked at once
+     made=0;asked.clear();CHECK(make2(o,porter)==0x9002&&asked.empty());o.tick(porter);o.tick(porter);CHECK(asked.size()==1);   // lost: a new body, asked as the first
      for(unsigned i=0;i<(OwnBody::MaxBootsTries+3)*OwnBody::BootsEveryTicks;++i)o.tick(porter);
      CHECK(asked.size()==OwnBody::MaxBootsTries);
      unsigned gave=0;for(auto& r:rows)gave+=r.find("given up")!=std::string::npos;CHECK(gave==1);
      o.remove();CHECK(drops==2&&made==0);
      // Without the hook nothing changes.
-     OwnBodyApi bare=api;bare.boots=nullptr;bare.dropBoots=nullptr;bare.remove=[](uint64_t){};OwnBody n(bare,[](const std::string&){});CHECK(n.tick(porter)!=0);}
+     OwnBodyApi bare=api;bare.boots=nullptr;bare.dropBoots=nullptr;bare.remove=[](uint64_t){};OwnBody n(bare,[](const std::string&){});CHECK(make2(n,porter)!=0);}
 }
 void modelSwap(){
     {Wardrobe w;auto s=w.f.sampler();
