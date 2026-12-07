@@ -177,13 +177,13 @@ build/broadcast-test: broadcast_test.cpp $(RELAY) $(PLAYER) | build
 build/fight-test: fight_test.cpp $(RELAY) $(PLAYER) | build
 	$(CXX) $(FLAGS) fight_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp -o $@
 # Linked servers' presence: two and three relays in memory with real players' sides.
-build/presence-test: presence_test.cpp $(RELAY) $(PLAYER) | build
+build/presence-test: presence_test.cpp presence_net.h $(RELAY) $(PLAYER) | build
 	$(CXX) $(FLAGS) presence_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp -o $@
-# Pings and likes across a link (README "Pings and likes across a link"): on presence_test.cpp's network in memory.
-build/link-signals-test: link_signals_test.cpp presence_test.cpp $(RELAY) $(PLAYER) | build
+# Pings and likes across a link (README "Pings and likes across a link"): on presence_net.h's network in memory.
+build/link-signals-test: link_signals_test.cpp presence_net.h $(RELAY) $(PLAYER) | build
 	$(CXX) $(FLAGS) link_signals_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp -o $@
-# Presence links added while running (a region's servers found through the directory): on presence_test.cpp's network in memory.
-build/region-link-test: region_link_test.cpp presence_test.cpp $(RELAY) $(PLAYER) | build
+# Presence links added while running (a region's servers found through the directory): on presence_net.h's network in memory.
+build/region-link-test: region_link_test.cpp presence_net.h $(RELAY) $(PLAYER) | build
 	$(CXX) $(FLAGS) region_link_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp -o $@
 JOB_SOURCES := jobs.cpp job_document.cpp ../mod/jobs.cpp ../mod/route.cpp
 JOBS := jobs.cpp jobs.h job_document.cpp ../mod/jobs.cpp ../mod/jobs.h ../mod/spawnkinds.h ../mod/trapopts.h ../mod/assets.h ../mod/storyjobs.inc ../mod/route.cpp ../mod/route.h
@@ -372,7 +372,7 @@ test: colours-test
 build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/openstrand-server build/openstrand-server-linux build/openstrand-server.exe: colours.h
 
 FIGHT_LINK_SOURCES = fight_link_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp ../mod/fights.cpp ../mod/bts.cpp ../mod/discovery.cpp
-build/fight-link-test: $(FIGHT_LINK_SOURCES) presence_test.cpp $(RELAY) $(PLAYER) ../mod/fights.h | build
+build/fight-link-test: $(FIGHT_LINK_SOURCES) presence_net.h $(RELAY) $(PLAYER) ../mod/fights.h | build
 	$(CXX) $(FLAGS) $(FIGHT_LINK_SOURCES) -o $@
 fight-link-test: build/fight-link-test
 	./build/fight-link-test

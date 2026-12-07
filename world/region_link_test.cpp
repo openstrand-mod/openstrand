@@ -1,11 +1,9 @@
 // Presence links added while running (relay.h, Relay::addLink and RelayConfig::regionLinks), as a region's servers get
-// them from the directory: two or three relays on presence_test.cpp's network in memory, with no link configured at
+// them from the directory: two or three relays on presence_net.h's network in memory, with no link configured at
 // the start. Links handed over at a tick bring the servers' broadcast players to each other as configured links do; the
 // same link again changes nothing, a server that moved takes the link to its new address, and nothing outside the
 // checks (a bad name or key, a name another link has, a full table, no address) adds a link.
-#define main presence_tests_main
-#include "presence_test.cpp"
-#undef main
+#include "presence_net.h"
 #include <utility>
 
 namespace {

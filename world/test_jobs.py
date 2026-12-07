@@ -14,7 +14,7 @@ import time
 import os as _os
 sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'tools'))
 import testports as _testports  # race-free ports (tools/testports.py)
-from test_challenges import base32, route
+from dsroute import base32, route
 
 
 def main(executable):

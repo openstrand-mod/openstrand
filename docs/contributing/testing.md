@@ -675,7 +675,7 @@ remapped ids and only with their structure's filter, paging taken whole, a key p
 repeated lists that do not make an event younger; mutants `LINK_EVENTS_EXPORT`, `LINK_EVENTS_IMPORT`,
 `LINK_EVENTS_POLICY_OUT`, `LINK_EVENTS_POLICY_IN`, `LINK_EVENTS_OBJECT_OUT`, `LINK_EVENTS_OBJECT_IN`,
 `LINK_EVENTS_AUTHORITY`, `LINK_EVENTS_LEADER`, `LINK_EVENTS_TIMEOUT`, `LINK_EVENTS_ATOMIC`, `LINK_EVENTS_PEER`.
-`link_signals_test.cpp`, on `presence_test.cpp`'s network: a ping and likes each way with the same id on both servers,
+`link_signals_test.cpp`, on the in-memory network of `presence_net.h`: a ping and likes each way with the same id on both servers,
 the receiving server's checks against link datagrams forged with the key (a far ping, a player it does not hold, likes
 for a player not shown, too far, far away, unknown or linked, the place it writes, its own rate), and both sides'
 switch; mutants `LINK_SIGNAL_SEND_OFF`, `LINK_SIGNAL_TAKE_OFF`, `LINK_SIGNAL_SOURCE`, `LINK_SIGNAL_RATE`,

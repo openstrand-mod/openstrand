@@ -1,13 +1,11 @@
 // Pings and likes across linked servers (relay.h, presence.h SIGNAL; README.md "Pings and likes across a link"), on
-// the in-memory network of presence_test.cpp: two relays with real players' sides. A ping of a player of one server
+// the in-memory network of presence_net.h: two relays with real players' sides. A ping of a player of one server
 // reaches the players of the other who are near and shown him, under his id there and with his server's name; a like
 // reaches the one player it names on the other server, with the place that server has the sender at. Each server is the
 // authority for its own players: the sender's checks his own player (rate, reach, a like's target near him), and the
 // receiver checks everything again by its own rules, also when the linked server sends what its rules would not (the
 // test forges such datagrams with the link's key). Nothing crosses unless both sides' link says signals.
-#define main presence_tests_main
-#include "presence_test.cpp"
-#undef main
+#include "presence_net.h"
 
 namespace {
 // A player whose game asks to be shown nobody.

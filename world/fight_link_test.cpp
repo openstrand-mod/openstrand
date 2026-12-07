@@ -1,7 +1,5 @@
 // Real relay/client/mod fight logic on two linked relays, including colliding home ids.
-#define main presence_tests_main
-#include "presence_test.cpp"
-#undef main
+#include "presence_net.h"
 #include "../mod/fights.h"
 namespace mf=mod::fights;
 struct Fighters {
