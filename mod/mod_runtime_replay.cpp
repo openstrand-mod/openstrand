@@ -1,5 +1,7 @@
 #include "runtime.h"
 #include "bt_layout.h"
+#include "../core/api.h"
+#include "../common/random.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -296,7 +298,7 @@ namespace mod_runtime {
         if(!groupReplay){
             if(!replayHooksTried){replayHooksTried=true;try{mod::replayhooks::install(*sampler);note("REPLAY hooks on\n");}catch(const std::exception& e){note((std::string("REPLAY unavailable: ")+e.what()+"\n").c_str());}}
             if(!mod::replayhooks::installed())return;
-            groupReplay=std::make_unique<mod::groupreplay::Group>(mod::groupreplay::Settings{true,!config.groupBossReplays},[]{static std::mt19937 r(std::random_device{}());return uint16_t(1+r()%65535);},
+            groupReplay=std::make_unique<mod::groupreplay::Group>(mod::groupreplay::Settings{true,!config.groupBossReplays},[]{return uint16_t(1+common::random32()%65535);},
                 [this](const std::string& s){note(s.c_str());});
             note("REPLAY group replays on: a boss replay started here is told to the group; one another player started is joined from the private room\n");
             if(config.groupBossReplays)note("REPLAY the boss's life is left to group_bosses (group_boss_replays)\n");}
@@ -327,7 +329,7 @@ namespace mod_runtime {
     mod::groupevents::Courier* Runtime::groupCourier(){
         if(!enemyCourier){
             auto at=serverAt();if(!at)return nullptr;
-            const std::string target=at->base+"/coop/events",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
+            const std::string target=at->base+api::Events,token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
             enemyCourier=std::make_unique<mod::groupevents::Courier>(
                 [=](const std::string& since){auto r=mod::strand::get(address,port,target+(since.empty()?std::string():"?since="+since),token,mod::strand::ConnectMs);return mod::groupevents::Result{r.status,r.body};},
                 [=](const std::string& body){auto r=mod::strand::post(address,port,target,token,body,mod::strand::ConnectMs);return mod::groupevents::Result{r.status,r.body};},
@@ -361,7 +363,7 @@ namespace mod_runtime {
         if(!storyPolicyRead.valid()&&now>=storyPolicyNext){
             storyPolicyNext=now+mod::storycases::PolicyReadMs;
             if(auto at=serverAt())storyPolicyRead=std::async(std::launch::async,[a=*at]{
-                return mod::strand::get(a.address,a.port,a.base+"/coop/policy",std::string(),mod::strand::ConnectMs);});
+                return mod::strand::get(a.address,a.port,a.base+api::Policy,std::string(),mod::strand::ConnectMs);});
         }
         auto settings=storyPolicy.settings(config.shareStoryCases,config.groupOrders,now,config.storyFinish,config.storyEarlyFinish);
         if(storyPolicy.noticeOrders(settings)){note("STORYCASES server requested sharing; group_orders is off, story sharing unavailable\n");}
@@ -505,7 +507,7 @@ namespace mod_runtime {
         if(!config.groupTogether||config.strandToken.empty()||!sampler)return;
         if(!deliveryCourier){
             auto at=serverAt();if(!at)return;
-            const std::string target=at->base+"/coop/together",token=config.strandToken,me="me="+std::to_string(config.playerId);const uint32_t address=at->address;const uint16_t port=at->port;
+            const std::string target=at->base+api::Together,token=config.strandToken,me="me="+std::to_string(config.playerId);const uint32_t address=at->address;const uint16_t port=at->port;
             deliveryCourier=std::make_unique<mod::together::Courier>(
                 [=](const std::string& since){auto r=mod::strand::get(address,port,target+"?"+me+(since.empty()?std::string():"&since="+since),token,mod::strand::ConnectMs);return mod::together::Result{r.status,r.body};},
                 [=](const std::string& body){auto r=mod::strand::post(address,port,target,token,body,mod::strand::ConnectMs);return mod::together::Result{r.status,r.body};},

@@ -2,7 +2,7 @@
 #include "update.h"
 #include <sstream>
 #include "../dist/sha256.h"
-#include "../world/json.h"
+#include "../common/json.h"
 #include <algorithm>
 #include <cctype>
 #include <stdexcept>

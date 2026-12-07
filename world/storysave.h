@@ -3,12 +3,9 @@
 #include "world.h"
 #include "api.h"
 #include "storysave_format.h"
+#include "../common/fileio.h"
 #include <filesystem>
 #include <fstream>
-#ifdef _WIN32
-#include <winsock2.h>
-#include <windows.h>
-#endif
 namespace world::storysave {
 class Store {
     struct Save { Meta meta;std::string bytes; };
@@ -23,7 +20,6 @@ class Store {
         (void)saves;(void)high;return true;
 #endif
         if(path_.empty())return true;
-        auto tmp=path_;tmp+=".tmp";
         auto doc=json::Value::object(),list=json::Value::array();doc.set("format",1);doc.set("high",high);
         size_t bytes=0;for(auto& s:saves){list.push(document(s.meta,s.meta.created));bytes+=s.bytes.size();}doc.set("saves",list);
         auto head=doc.dump()+"\n";std::error_code ec;uintmax_t used=0;
@@ -31,15 +27,9 @@ class Store {
 #ifndef MUTANT_STORYSAVE_DISK
         if(!saves.empty()&&used+head.size()+bytes>MaxWorldFileBytes)return false;
 #endif
-        {std::ofstream f(tmp,std::ios::binary|std::ios::trunc);f.write(head.data(),std::streamsize(head.size()));for(auto& s:saves)f.write(s.bytes.data(),std::streamsize(s.bytes.size()));f.flush();if(!f){f.close();std::filesystem::remove(tmp,ec);return false;}f.close();if(!f)return false;}
-        bool moved=false;
-#ifdef _WIN32
-        moved=MoveFileExW(tmp.c_str(),path_.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)!=0;
-#else
-        std::filesystem::rename(tmp,path_,ec);moved=!ec;
-#endif
-        if(!moved)std::filesystem::remove(tmp,ec);
-        return moved;
+        // One file, written whole or not at all (common/fileio.h); the old one stays when anything fails.
+        std::vector<std::string_view> parts{head};for(auto& s:saves)parts.push_back(s.bytes);
+        std::string why;return common::replaceFileParts(path_,parts,why);
     }
 public:
     // An empty path is the in-memory test store. A corrupt sidecar fails closed; never silently replaces it.

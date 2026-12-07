@@ -1,6 +1,9 @@
 #include "world.h"
 #include "voidouts.h"
 #include "idtag.h"
+#include "../common/hash.h"
+#include "../common/random.h"
+#include "../common/utf8.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -27,17 +30,9 @@ std::vector<std::string> askedIds(const Value& list,size_t most){
     return out;}
 Reply refuse(int status,const char* code,const std::string& message){
     Value e=Value::object();e.set("status",std::to_string(status));e.set("code",status);e.set("message",message+" ("+code+")");return Reply{status,e.dump()};}
-uint64_t fnv(const std::string& s,uint64_t seed){uint64_t h=1469598103934665603ull^seed;for(unsigned char c:s){h^=c;h*=1099511628211ull;}return h;}
 // Session tokens, sign-in tickets and relay tokens are secrets: each is drawn from the system's generator, never from a
 // generator whose state its earlier outputs give away.
-std::string defaultToken(){
-    static std::mutex m;std::lock_guard<std::mutex> g(m);
-#ifdef _WIN32
-    static std::random_device rd;
-#else
-    static std::random_device rd("/dev/urandom");
-#endif
-    const char* hex="0123456789abcdef";std::string t;for(int i=0;i<8;++i){uint32_t v=rd();for(int k=0;k<8;++k){t+=hex[v&15];v>>=4;}}return t;}
+std::string defaultToken(){return common::randomHex(64);}
 // The same time for any two texts of at most `most` bytes: no early exit on the first byte that differs.
 bool sameText(const std::string& a,const std::string& b,size_t most){
     unsigned char diff=a.size()>most||b.size()>most?1:0;
@@ -47,10 +42,8 @@ bool passText(const std::string& t){
     if(t.empty()||t.size()>PassBytes)return false;
     for(char c:t)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')))return false;
     return true;}
-std::string randomHex(size_t n){
-    static std::mutex m;static std::mt19937_64 rng{std::random_device{}()};std::lock_guard<std::mutex> g(m);
-    const char* hex="0123456789abcdef";std::string t;while(t.size()<n){uint64_t v=rng();for(int k=0;k<16&&t.size()<n;++k){t+=hex[v&15];v>>=4;}}return t;}
-const char* Digits62="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+using common::randomHex;   // the public server id and epoch: the system's generator too
+using common::Digits62;
 const char* DocumentKind="coop-world-objects";
 [[noreturn]] void bad(const std::string& why){throw std::runtime_error(why);}
 bool lettersAndDigits(const std::string& s,size_t least,size_t most,const char* also=""){
@@ -85,16 +78,10 @@ Value triple(const Value& post,const char* a,const char* b,const char* c){Value 
 // characters a text has.
 size_t charBytes(unsigned char c){return c<0x80?1:(c>>5)==6?2:(c>>4)==14?3:(c>>3)==30?4:1;}
 size_t chars(const std::string& s){size_t n=0;for(unsigned char c:s)if((c>>6)!=2)++n;return n;}
-// Well-formed UTF-8 without control characters.
-bool utf8Text(const std::string& s){
-    for(size_t i=0;i<s.size();){
-        unsigned char c=static_cast<unsigned char>(s[i]);size_t n=charBytes(c);
-        if(c<0x20||c==0x7f||(c>=0x80&&n==1)||i+n>s.size())return false;
-        for(size_t k=1;k<n;++k)if((static_cast<unsigned char>(s[i+k])>>6)!=2)return false;
-        i+=n;}
-    return true;}
+// Well-formed UTF-8 without control characters (the copy here let overlong forms and encoded surrogates through).
+bool utf8Text(const std::string& s){return unicode::validText(s);}
 }
-int64_t supplyParty(const std::string& id){return 1+int64_t(fnv(id,0x5199ull)&((uint64_t(1)<<52)-1));}
+int64_t supplyParty(const std::string& id){return 1+common::key52(id,0x5199ull);}
 bool serverNameText(const std::string& s){
     return !s.empty()&&s.front()!=' '&&s.back()!=' '&&s.size()<=MaxHomeBytes&&utf8Text(s)&&chars(s)<=MaxHomeChars;}
 std::string cutText(const std::string& s,size_t most,size_t bytes){
@@ -129,9 +116,9 @@ std::string unwrap(const std::string& body){
     return body;
 }
 std::string playerId(const std::string& key){
-    const char* digits="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+    const char* digits=common::Digits62;
     std::string id="zygo_";
-    for(uint64_t part=0;id.size()<32;++part){uint64_t h=fnv(key,part*0x9e3779b97f4a7c15ull);for(int i=0;i<9&&id.size()<32;++i){id+=digits[h%62];h/=62;}}
+    for(uint64_t part=0;id.size()<32;++part){uint64_t h=common::fnv1a64Seeded(key,part*0x9e3779b97f4a7c15ull);for(int i=0;i<9&&id.size()<32;++i){id+=digits[h%62];h/=62;}}
     return id;
 }
 std::string collectionBuilderId(const std::string& importer){return playerId(importer+"/collection");}
@@ -724,14 +711,14 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
 #endif
         Object o;o.id=given;
         while(o.id.empty()||(given.empty()&&objects_.count(o.id))){
-            const char* digits="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+            const char* digits=common::Digits62;
 #ifndef MUTANT_WORLD_ID_LETTER
             o.id=type;
 #else
             o.id="o";
 #endif
-            uint64_t h=fnv(me.id,nextObject_++*0x9e3779b97f4a7c15ull);
-            for(int i=0;i<12;++i){o.id+=digits[h%62];h/=62;if(i==5)h^=fnv(o.id,nextObject_);}
+            uint64_t h=common::fnv1a64Seeded(me.id,nextObject_++*0x9e3779b97f4a7c15ull);
+            for(int i=0;i<12;++i){o.id+=digits[h%62];h/=62;if(i==5)h^=common::fnv1a64Seeded(o.id,nextObject_);}
 #ifndef MUTANT_WORLD_ID_UNTAGGED
             idtag::stamp(serverId_,o.id);
 #endif
@@ -1450,7 +1437,7 @@ std::string World::importedId(char type,const std::pair<std::string,std::string>
     // origin gets the same id here every time, and an id that is taken (by anything) is stepped past.
     for(uint64_t n=0;;++n){
         std::string id(1,type);
-        uint64_t a=fnv(origin.first+"/"+origin.second,n*0x9e3779b97f4a7c15ull),b=fnv(origin.second+"/"+origin.first,~n*0xbf58476d1ce4e5b9ull);
+        uint64_t a=common::fnv1a64Seeded(origin.first+"/"+origin.second,n*0x9e3779b97f4a7c15ull),b=common::fnv1a64Seeded(origin.second+"/"+origin.first,~n*0xbf58476d1ce4e5b9ull);
         for(int i=0;i<6;++i){id+=Digits62[a%62];a/=62;}
         for(int i=0;i<6;++i){id+=Digits62[b%62];b/=62;}
         if(!objects_.count(id))return id;}

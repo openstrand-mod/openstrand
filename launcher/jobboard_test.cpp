@@ -1,6 +1,6 @@
 // Jobs tab oracle: real shared format/config readers, fake HTTP, signed requests; no game clients.
 #include "jobs.h"
-#include "../world/json.h"
+#include "../common/json.h"
 #include "../world/signatures.h"
 #include <cstdio>
 #include <cstdlib>

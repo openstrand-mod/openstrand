@@ -5,7 +5,8 @@
 // decisions, the typed blockers and the enumerated options once, here, for the mod and the server alike; document()
 // writes the JSON at read time, so ages and countdowns are those of the read, not of the build.
 // Players are named by their server party (partyOf: the number the server gives every event of theirs), never by account.
-#include "json.h"
+#include "../common/json.h"
+#include "../common/hash.h"
 #include "storycases.h"
 #include <algorithm>
 #include <cstdint>
@@ -27,8 +28,7 @@ constexpr size_t SoftBytes=8*1024,HardBytes=32*1024;   // a document is meant to
 // The server's party of a player id (world.cpp supplyParty): the same 52-bit FNV-1a number every event of his carries.
 inline int64_t partyOf(const std::string& playerId){
     if(playerId.empty())return 0;
-    uint64_t h=1469598103934665603ull^0x5199ull;for(unsigned char c:playerId){h^=c;h*=1099511628211ull;}
-    return 1+int64_t(h&((uint64_t(1)<<52)-1));
+    return 1+common::key52(playerId,0x5199ull);
 }
 
 // ---- the facts ------------------------------------------------------------------------------------------------------

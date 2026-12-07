@@ -123,28 +123,32 @@ out of the world, not off the TCP port (`world/limits.h`). These flags bound the
 ```sh
 openstrand-server --port 49100 --bind 0.0.0.0 ...
            [--max-connections 32] [--ip-connections 8] [--ip-rate 20] [--ip-burst 200]
-           [--ip-strikes 30] [--ip-block 900] [--request-seconds 30]
+           [--ip-strikes 30] [--ip-block 900] [--request-seconds 30] [--idle-seconds 60]
            [--limit-loopback | --no-ip-limits]
 ```
 
 | Option | Default | Effect |
 |---|---|---|
-| `--max-connections N` | `32` | Concurrent TCP connections across all addresses. |
+| `--max-connections N` | `32` | Concurrent TCP connections across all addresses; when all are taken, the one idle longest is closed for a new one. |
 | `--ip-connections N` | `8` | Concurrent TCP connections per address; more close unanswered (`0`: no cap). |
 | `--ip-rate N`, `--ip-burst N` | `20`, `200` | Requests per second per address, and burst; see below. |
 | `--ip-strikes N`, `--ip-block S` | `30`, `900` | `404` answers in a minute that block the address for `S` s. |
 | `--request-seconds N` | `30` | Seconds from the first byte to a complete request, on any connection. |
+| `--idle-seconds N` | `60` | Seconds a kept-alive connection may wait for its next request (1 to 3600). |
 | `--limit-loopback` | off | Apply the limits to `127.0.0.0/8` too. |
 | `--no-ip-limits` | off | Turn the address connection/rate/unknown-path gate off; account policy limits stay on. |
 
 - **`--ip-rate`:** a request over the rate is answered `429` and its connection closed; `--ip-rate 0` sets no cap.
 - **`--ip-strikes`:** `0` never blocks.
+- **Framing:** a request head with a header line without a colon, a header name given twice, a `Transfer-Encoding`, or a
+  `Content-Length` that is not 1 to 9 digits closes the connection unanswered.
 
 A blocked address's connections close unanswered; the block is logged once. Loopback (`127.0.0.0/8`) is exempt by
 default, so local games, the launcher and `openstrand-server call` over SSH are never limited. The address table holds at
 most 4096 IPv4 addresses: idle entries are evicted when space is needed, blocked entries never early; when all 4096
 are active, new addresses are turned away. The UDP relay port has no per-address rate limit: it drops any datagram
-without a valid key or relay token.
+without a valid key or relay token. HELLOs from addresses that are not players yet are checked against the tokens at most
+8 at once and 4 a second per address, and 400 at once and 200 a second in all; more are dropped unanswered.
 
 The saved [policy settings](server-rules.md#presets-and-settings) also limit each player account to 20 HTTP
 requests/s (burst 200), across all addresses, and each address to 10 new accounts per 86400 s window.
@@ -156,7 +160,8 @@ Loopback is exempt unless `--limit-loopback` is set. `--no-ip-limits` leaves the
 | Protection | Purpose |
 |---|---|
 | `--ip-connections` | Stops one address from taking all `--max-connections` slots. |
-| `429` and close over `--ip-rate` | Drops floods before the request is parsed. |
+| `429` and close over `--ip-rate` | Drops floods before the request body is read. |
+| Idle eviction | Connections that sent nothing cannot keep players out: the one idle longest gives its place. |
 | `404` strike block | Stops guessing the `--prefix` (1 in 2^32 for launcher invites) from one address. |
 | `--request-seconds` deadline | Cuts off slow-drip senders that hold connections open. |
 | Bounded table, sticky blocks | Keeps memory bounded; eviction cannot clear an active block. |

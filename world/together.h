@@ -8,7 +8,7 @@
 // credit carries likes from the porter, given in his like history (World::likes_, type "together"), and his mod reads
 // it (GET) to tell him in his info log. Credits are kept a week and saved with the world; the trails only in memory.
 // Header only, pure: no sockets, no clock (World's glue is in api.cpp: World::togetherSay, World::togetherRead).
-#include "json.h"
+#include "../common/json.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>

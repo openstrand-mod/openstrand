@@ -1,6 +1,6 @@
 #pragma once
 // Delivery board: transient summaries, one authenticated owner per row. No game state is changed.
-#include "json.h"
+#include "../common/json.h"
 #include <map>
 #include <set>
 #include <stdexcept>

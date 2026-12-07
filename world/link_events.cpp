@@ -49,7 +49,7 @@ EventFilter parseEventFilter(const std::string& s){
     return out;
 }
 int64_t linkedEventKeep(const std::string& k){return k=="level"?LevelKeepSeconds:k=="rain"?RainKeepSeconds:k=="replay"||k=="bosslife"?ReplayKeepSeconds:orders(k)?OrderKeepSeconds:EventKeepSeconds;}
-int64_t linkedLevelKey(const std::string& id){uint64_t h=1469598103934665603ull;for(unsigned char c:id){h^=c;h*=1099511628211ull;}return int64_t(h&((uint64_t(1)<<52)-1));}
+int64_t linkedLevelKey(const std::string& id){return common::key52(id);}
 
 Reply World::linkEvents(const EventFilter& filter,const Filter& objects,const std::string& body,int64_t now) const {
     std::lock_guard<std::mutex> g(lock_);

@@ -188,6 +188,23 @@ static void playerCap(){
     {RelayConfig x;x.token="not a token";bool refused=false;try{Relay r(x,[](const RelayAddress&,const uint8_t*,size_t){});}catch(const std::invalid_argument&){refused=true;}CHECK(refused);}
     {RelayConfig x;x.maxPlayers=RelayPlayersMax+1;bool refused=false;try{Relay r(x,[](const RelayAddress&,const uint8_t*,size_t){});}catch(const std::invalid_argument&){refused=true;}CHECK(refused);}
 }
+static void helloFlood(){
+    // HELLOs from addresses no player has are checked against the server's tokens (the world's lock in the server):
+    // each address has a share (8 at once, 4 a second) and all of them together 400 at once, 200 a second (review X6).
+    RelayConfig c;size_t asked=0;c.admit=[&asked](uint64_t,const std::string& t){++asked;return t=="group";};Sim s(c);
+    auto& a=s.add(1,"Ann",{0,0,0});s.run(1000);CHECK(s.relay->known(1));
+    const auto bad=s.relay->stats().badToken;asked=0;
+    for(int i=0;i<20;++i)s.raw(Stranger,helloFrom(9,"wrong",{0,0,0}));
+    CHECK(asked==8&&s.relay->stats().badToken==bad+8&&s.relay->stats().helloDropped==12);
+    // Another address still has its share, and a player's own HELLOs are never counted.
+    s.add(2,"Bob",{50,0,0});s.run(1000);CHECK(s.relay->known(2)&&a.sees(2)&&s.relay->stats().helloDropped==12);
+    // A second later the flooding address has four more.
+    asked=0;for(int i=0;i<10;++i)s.raw(Stranger,helloFrom(9,"wrong",{0,0,0}));CHECK(asked==4);
+    // Many addresses at once: 400 are checked, the rest dropped until the shared bucket fills again.
+    s.now+=10000;asked=0;
+    for(uint32_t i=0;i<500;++i)s.raw(RelayAddress{0x0a000000u+i,7000},helloFrom(9,"wrong",{0,0,0}));
+    CHECK(asked==400);
+}
 static void lateHello(){
     // A HELLO that arrives after a later one says where the player was: it must not bring him back.
     Sim s;auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{50,0,0});
@@ -264,7 +281,7 @@ static void onlineNames(){
     b.silent=true;s.run(s.config.timeoutMs+1000);CHECK(told.back()==(std::vector<std::string>{"Ann"}));
 }
 int main(){
-    onlineNames();spots();nearAndFar();updates();silenceAndBye();rateCap();playerCap();lateHello();restarts();hundred();
+    onlineNames();spots();nearAndFar();updates();silenceAndBye();rateCap();playerCap();helloFlood();lateHello();restarts();hundred();
     if(failures)return 1;
     std::puts("relay tests passed");return 0;
 }

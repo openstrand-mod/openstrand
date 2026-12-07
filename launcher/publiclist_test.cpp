@@ -6,7 +6,7 @@
 #include "strand.h"
 #include "../directory/protocol.h"
 #include "../mod/config.h"
-#include "../world/json.h"
+#include "../common/json.h"
 #include <arpa/inet.h>
 #include <algorithm>
 #include <chrono>
@@ -273,9 +273,9 @@ static int listenOnLoopback(unsigned& port) {
 static void hostileServers() {
     pl::Clock real=[]{return int64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());};
     pl::Server s=pl::parseList(listOf({with(goodRow(),"address","127.0.0.1")}),pl::Options{true}).servers[0];
-    {   // drips one byte at a time for up to 8 seconds
+    {   // drips one byte at a time for up to 8 seconds, under the 64 KB cap: only the deadline stops it (a longer length is refused at once)
         unsigned port=0;int fd=listenOnLoopback(port);CHECK(fd>=0);s.port=port;
-        std::thread t([fd]{int c=accept(fd,nullptr,nullptr);if(c<0)return;const char head[]="HTTP/1.1 200 OK\r\nContent-Length: 100000\r\n\r\n";send(c,head,sizeof head-1,MSG_NOSIGNAL);
+        std::thread t([fd]{int c=accept(fd,nullptr,nullptr);if(c<0)return;const char head[]="HTTP/1.1 200 OK\r\nContent-Length: 60000\r\n\r\n";send(c,head,sizeof head-1,MSG_NOSIGNAL);
             for(int i=0;i<40;++i){if(send(c,"{",1,MSG_NOSIGNAL)<0)break;usleep(200*1000);}close(c);});
         auto before=real();pl::ping(s,pl::policyProbe(400),real);auto took=real()-before;
         CHECK(!s.reached&&took<4000);

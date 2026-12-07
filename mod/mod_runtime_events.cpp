@@ -1,5 +1,8 @@
 #include "runtime.h"
 #include "gamelayout.h"
+#include "../core/api.h"
+#include "../common/fileio.h"
+#include "../common/hash.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -67,7 +70,7 @@ namespace mod_runtime {
         if(!travelPending.empty()){travelDecision.request(travelPending,now);travelEntity=anchorNow().entity;}
         const auto data=mod::travel::body(travelState(now),travelPending);const auto a=*at;const auto token=config.strandToken;
         travelNextPoll=now+mod::travel::pollMs(travelAnswer,!travelPending.empty());
-        travelRead=std::async(std::launch::async,[a,token,data]{return mod::strand::post(a.address,a.port,a.base+"/coop/travel",token,data,mod::strand::ConnectMs);});
+        travelRead=std::async(std::launch::async,[a,token,data]{return mod::strand::post(a.address,a.port,a.base+api::Travel,token,data,mod::strand::ConnectMs);});
     }
     bool Runtime::infoKeyFree() const {return keyFree(mod::serverinfo::Key);}
     void Runtime::tickChat(uint64_t now){
@@ -84,7 +87,7 @@ namespace mod_runtime {
         }
         if(!chatLink){
             auto at=serverAt();if(!at){note("CHAT unavailable: no server address\n");health.refuse("chat","text chat is not drawn here (the game's HUD differs); the quick chat wheel needs it too",mod::nowMs());config.chat=false;return;}
-            const std::string target=at->base+"/coop/chat",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
+            const std::string target=at->base+api::Chat,token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
             chatLink=std::make_unique<mod::chat::Link>(
                 [=](const std::string& since){auto r=mod::strand::get(address,port,target+(since.empty()?std::string():"?since="+since),token,mod::strand::ConnectMs);return mod::chat::Result{r.status,r.body};},
                 [=](const std::string& body){auto r=mod::strand::post(address,port,target,token,body,mod::strand::ConnectMs);return mod::chat::Result{r.status,r.body};});
@@ -299,7 +302,7 @@ namespace mod_runtime {
         }
         if(!mapLink){
             auto at=serverAt();if(!at){note("MAP unavailable: no server address\n");health.refuse("player_map","the other players are not on your map here (the game's map differs); markers on the HUD still work",mod::nowMs());config.playerMap=false;return;}
-            const std::string target=at->base+"/coop/map",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
+            const std::string target=at->base+api::Map,token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
             auto where=mapWhere;
             mapLink=std::make_unique<mod::mapicons::Link>([=]{std::string q;
                 if(where->known.load(std::memory_order_relaxed)){std::ostringstream o;o<<"?x="<<where->x.load(std::memory_order_relaxed)<<"&y="<<where->y.load(std::memory_order_relaxed);if(auto a=where->area.load(std::memory_order_relaxed))o<<"&area="<<a;q=o.str();}
@@ -392,7 +395,7 @@ namespace mod_runtime {
         }
         if(!pinsLink){
             auto at=serverAt();if(!at){note("PINS unavailable: no server address\n");health.refuse("group_markers","your friends' map pins are not shown here (the game's map differs)",mod::nowMs());config.groupMarkers=false;return;}
-            const std::string target=at->base+"/coop/pins",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;auto where=pinsWhere;
+            const std::string target=at->base+api::Pins,token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;auto where=pinsWhere;
             pinsLink=std::make_unique<mod::groupmarkers::Link>(
                 [=]{std::string q;
                     if(where->known.load(std::memory_order_relaxed)){std::ostringstream o;o<<"?x="<<where->x.load(std::memory_order_relaxed)<<"&y="<<where->y.load(std::memory_order_relaxed);if(auto a=where->area.load(std::memory_order_relaxed))o<<"&area="<<a;q=o.str();}
@@ -467,8 +470,8 @@ namespace mod_runtime {
             if(config.groupMarkers){mod::mapicons::Board::Picture p;rawPinsBoard().read(p);icons.assign(p.icons.begin(),p.icons.begin()+p.count);}
             for(auto& pin:pins){mod::mapicons::Icon n;n.x=float(pin.at[0]);n.y=float(pin.at[1]);n.z=float(pin.at[2]);n.area=pin.area;n.id=pin.key;
                 const size_t k=std::min(pin.label.size(),mod::mapicons::NameChars);std::memcpy(n.name,pin.label.data(),k*sizeof(char16_t));n.name[k]=0;icons.push_back(n);}
-            uint64_t sig=1469598103934665603ull;
-            auto mix=[&](const void* v,size_t n){auto* b=static_cast<const unsigned char*>(v);for(size_t i=0;i<n;++i){sig^=b[i];sig*=1099511628211ull;}};
+            uint64_t sig=common::Fnv64ShortBasis;
+            auto mix=[&](const void* v,size_t n){sig=common::fnv1a64Bytes(v,n,sig);};
             for(auto& n:icons){mix(&n.id,8);mix(&n.x,4);mix(&n.y,4);mix(&n.z,4);mix(&n.area,4);mix(n.name,sizeof n.name);}
             if(sig!=casePinsSignature){casePinsSignature=sig;pinsBoard().publish(icons);}};
         if(!on){
@@ -530,9 +533,9 @@ namespace mod_runtime {
         if(!deliveryBoard){
             auto at=serverAt();if(!at)return;
 #ifndef MUTANT_BOARD_BASE
-            const std::string target=at->base+"/coop/board";
+            const std::string target=at->base+api::Board;
 #else
-            const std::string target="/coop/board";
+            const std::string target=api::Board;
 #endif
             const auto token=config.strandToken;const auto a=*at;
             deliveryBoard=std::make_unique<mod::board::Link>(
@@ -550,15 +553,15 @@ namespace mod_runtime {
             if(config.travel)fetch.travel=[this]{travelOpen=true;};
             if(auto at=serverAt()){
 #ifndef MUTANT_SERVERINFO_BASE
-                const std::string target=at->base+"/coop/policy";
+                const std::string target=at->base+api::Policy;
 #else
-                const std::string target="/coop/policy";
+                const std::string target=api::Policy;
 #endif
                 // With player_stats: the leaderboards too, with the notice token (playerstats.h); both reads within WaitMs.
                 fetch.start=[this,a=*at,target,token=config.playerStats?config.strandToken:std::string()]{infoRead=std::async(std::launch::async,[a,target,token]{
                     auto policy=mod::strand::get(a.address,a.port,target,std::string(),token.empty()?mod::strand::ConnectMs:mod::playerstats::ReadMs);
                     if(policy.status==200&&!token.empty()){
-                        auto stats=mod::strand::get(a.address,a.port,a.base+"/coop/stats",token,mod::playerstats::ReadMs);
+                        auto stats=mod::strand::get(a.address,a.port,a.base+api::Stats,token,mod::playerstats::ReadMs);
                         if(stats.status==200)policy.body=mod::playerstats::withLeaderboard(policy.body,stats.body);
                     }
                     return policy;});};
@@ -587,7 +590,7 @@ namespace mod_runtime {
         if(!config.playerColours)return;
         if(playerColours){auto now=playerColours->roster();if(now!=coloursLogged){coloursLogged=std::move(now);note(mod::colours::describe(coloursLogged).c_str());}return;}
         if(auto at=serverAt()){
-            const auto target=at->base+"/coop/colours",token=config.strandToken;const auto address=at->address;const auto port=at->port;
+            const auto target=at->base+api::Colours,token=config.strandToken;const auto address=at->address;const auto port=at->port;
             playerColours=std::make_unique<mod::colours::Link>([=]{auto r=mod::strand::get(address,port,target,token,mod::strand::ConnectMs);return mod::colours::Result{r.status,r.body};});
         }
     }
@@ -785,14 +788,7 @@ namespace mod_runtime {
         // One mod-log line per reason, so a feature that stays idle says why without repeating itself.
         auto once=[&](const std::string& key,const std::string& text){if(finishLogged.insert(key).second)note(("STORYFINISH "+text+"\n").c_str());};
         auto put=[&](const std::filesystem::path& file,const std::string& text)->bool{
-            auto temp=file;temp+=".tmp";
-            try{{std::ofstream f(temp,std::ios::binary|std::ios::trunc);f.exceptions(std::ios::badbit|std::ios::failbit);f<<text;f.flush();}
-#ifdef _WIN32
-                return MoveFileExW(temp.c_str(),file.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)!=0;
-#else
-                std::filesystem::rename(temp,file);return true;
-#endif
-            }catch(const std::exception&){return false;}};
+            std::string why;return common::replaceFile(file,text,why);};
         auto slurp=[&](const std::filesystem::path& file){std::ifstream f(file,std::ios::binary);return std::string((std::istreambuf_iterator<char>(f)),{});};
         // The launcher may finish its checks (is this player the server's publisher?) after the game started: until this player
         // is the publisher the session file is read again.
@@ -1010,7 +1006,7 @@ namespace mod_runtime {
         }
     }
     std::filesystem::path Runtime::roadLedgerPath() const {
-        uint64_t h=1469598103934665603ull;for(unsigned char c:config.onlineServer){h^=c;h*=1099511628211ull;}
+        const uint64_t h=common::fnv1a64(config.onlineServer,common::Fnv64ShortBasis);
         std::ostringstream n;n<<"roads-given-"<<std::hex<<h<<".txt";return modFolder.empty()?std::filesystem::path():modFolder/n.str();}
     void Runtime::tickGroupRoads(uint64_t now){
         if(!config.groupRoads||!sampler||now<groupRoadAt+mod::activeTimers().groupRoadsStepMs)return;
@@ -1029,7 +1025,7 @@ namespace mod_runtime {
         if(!gives.empty()){auto p=roadLedgerPath();if(!p.empty()){std::ofstream f(p,std::ios::trunc);f<<roadLedger.dump();}}
     }
     std::filesystem::path Runtime::supplyLedgerPath() const {
-        uint64_t h=1469598103934665603ull;for(unsigned char c:config.onlineServer){h^=c;h*=1099511628211ull;}
+        const uint64_t h=common::fnv1a64(config.onlineServer,common::Fnv64ShortBasis);
         std::ostringstream n;n<<"repairs-applied-"<<std::hex<<h<<".txt";return modFolder.empty()?std::filesystem::path():modFolder/n.str();}
     void Runtime::tickGroupMaterials(uint64_t now){
         if(!config.groupMaterials||config.strandToken.empty()||!sampler)return;
@@ -1090,7 +1086,7 @@ namespace mod_runtime {
         if(!config.groupFootpaths||config.strandToken.empty()||!sampler)return;
         if(!footpathPoller){
             auto at=serverAt();if(!at)return;
-            const std::string target=at->base+"/coop/footpaths",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
+            const std::string target=at->base+api::Footpaths,token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
             footpathPoller=std::make_unique<mod::groupfootpaths::Poller>(
                 [=](const std::string& since){auto r=mod::strand::get(address,port,target+(since.empty()?std::string():"?since="+since),token,mod::strand::ConnectMs);return mod::groupfootpaths::Result{r.status,r.body};},
                 [this](const std::string& s){note(s.c_str());});

@@ -1,6 +1,6 @@
 #pragma once
 // Bounded aggregate counters for accepted reports on one server; no positions or account keys are serialized here.
-#include "json.h"
+#include "../common/json.h"
 #include <array>
 #include <deque>
 #include <map>

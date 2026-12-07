@@ -1,11 +1,12 @@
 #include "casemarkers.h"
+#include "../common/hash.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 namespace mod::casemarkers {
 namespace {
 // FNV-1a over the case id: the same case always gets the same marker and pin.
-uint64_t hash(const std::string& s){uint64_t h=1469598103934665603ull;for(unsigned char c:s){h^=c;h*=1099511628211ull;}return h;}
+uint64_t hash(const std::string& s){return common::fnv1a64(s,common::Fnv64ShortBasis);}
 std::u16string number(int64_t n){
     std::string s=std::to_string(n);std::u16string w;for(char c:s)w.push_back(char16_t(static_cast<unsigned char>(c)));return w;
 }

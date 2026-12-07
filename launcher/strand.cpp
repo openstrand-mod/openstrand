@@ -1,23 +1,12 @@
-#ifdef _WIN32
-#define WIN32_LEAN_AND_MEAN
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#else
-#include <arpa/inet.h>
-#include <cerrno>
-#include <fcntl.h>
-#include <netinet/in.h>
-#include <sys/select.h>
-#include <sys/socket.h>
-#include <sys/time.h>
-#include <unistd.h>
-#endif
+#include "../core/api.h"
+#include "../common/http_client.h"
+#include "../common/fileio.h"
 #include "strand.h"
 #include "advice.h"
 #include "../world/collection.h"
 #include <ctime>
 #include <fstream>
-#include "../world/json.h"
+#include "../common/json.h"
 #include <cctype>
 #include <chrono>
 #include <ctime>
@@ -95,61 +84,28 @@ Policy parsePolicy(const std::string& body){
     return p;
 }
 std::string request(const Target& t,const std::string& method,const std::string& path,const Headers& headers,const std::string& body){
-    std::string extra;for(auto& h:headers)extra+=h.first+": "+h.second+"\r\n";
-    return method+" "+path+" HTTP/1.1\r\nHost: "+t.address+":"+std::to_string(t.port)+"\r\nContent-Type: application/json\r\nContent-Length: "+std::to_string(body.size())
-           +"\r\n"+extra+"Connection: close\r\n\r\n"+body;
+    return common::http::requestText(method,path,t.address+":"+std::to_string(t.port),headers,body);
 }
 bool parseResponse(const std::string& raw,Http& out){
-    auto end=raw.find("\r\n\r\n");if(end==std::string::npos||end>16*1024||raw.compare(0,9,"HTTP/1.1 ")!=0||raw.size()<12)return false;
-    int status=0;for(size_t i=9;i<12;++i){if(raw[i]<'0'||raw[i]>'9')return false;status=status*10+(raw[i]-'0');}
-    std::istringstream head(raw.substr(0,end));std::string row;std::getline(head,row);size_t length=0;bool have=false;
-    while(std::getline(head,row)){
-        auto colon=row.find(':');if(colon==std::string::npos)continue;
-        std::string name=row.substr(0,colon),value=trim(row.substr(colon+1));for(auto& c:name)c=char(std::tolower(static_cast<unsigned char>(c)));
-        if(name=="content-length"){if(have||value.empty()||value.size()>9||value.find_first_not_of("0123456789")!=std::string::npos)return false;length=std::stoul(value);have=true;}}
-    if(!have||length>MaxAnswer||raw.size()-end-4!=length)return false;
-    out.status=status;out.body=raw.substr(end+4);return true;
+    common::http::Response r;if(!common::http::parseResponse(raw,MaxAnswer,r))return false;
+    out.status=r.status;out.body=std::move(r.body);return true;
 }
-#ifdef _WIN32
-using Sock=SOCKET;
-static const Sock NoSock=INVALID_SOCKET;
-static void closeSock(Sock s){closesocket(s);}
-static void blocking(Sock s,bool yes){u_long v=yes?0:1;ioctlsocket(s,FIONBIO,&v);}
-static bool connecting(){return WSAGetLastError()==WSAEWOULDBLOCK;}
-static void timeouts(Sock s,unsigned ms){DWORD t=ms;setsockopt(s,SOL_SOCKET,SO_RCVTIMEO,reinterpret_cast<const char*>(&t),sizeof t);setsockopt(s,SOL_SOCKET,SO_SNDTIMEO,reinterpret_cast<const char*>(&t),sizeof t);}
-#else
-using Sock=int;
-static const Sock NoSock=-1;
-static void closeSock(Sock s){close(s);}
-static void blocking(Sock s,bool yes){int f=fcntl(s,F_GETFL,0);fcntl(s,F_SETFL,yes?f&~O_NONBLOCK:f|O_NONBLOCK);}
-static bool connecting(){return errno==EINPROGRESS;}
-static void timeouts(Sock s,unsigned ms){timeval t{long(ms/1000),long(ms%1000)*1000};setsockopt(s,SOL_SOCKET,SO_RCVTIMEO,&t,sizeof t);setsockopt(s,SOL_SOCKET,SO_SNDTIMEO,&t,sizeof t);}
-#endif
 Transport transport(const Target& t,unsigned ms,unsigned totalMs,size_t maxBytes){
     return [t,ms,totalMs,maxBytes](const std::string& method,const std::string& path,const Headers& headers,const std::string& body,Http& out){
         auto ip=mod::peerAddress(t.address);if(!ip||!t.port||t.port>65535)return false;
-        Sock s=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);if(s==NoSock)return false;
-        sockaddr_in a{};a.sin_family=AF_INET;a.sin_port=htons(uint16_t(t.port));a.sin_addr.s_addr=htonl(*ip);
-        blocking(s,false);
-        if(connect(s,reinterpret_cast<sockaddr*>(&a),sizeof a)!=0){
-            if(!connecting()){closeSock(s);return false;}
-            fd_set writable,failed;FD_ZERO(&writable);FD_ZERO(&failed);FD_SET(s,&writable);FD_SET(s,&failed);timeval wait{long(ms/1000),long(ms%1000)*1000};
-            int error=0;socklen_t size=sizeof error;
-            if(select(int(s)+1,nullptr,&writable,&failed,&wait)<=0||!FD_ISSET(s,&writable)||getsockopt(s,SOL_SOCKET,SO_ERROR,reinterpret_cast<char*>(&error),&size)!=0||error){closeSock(s);return false;}}
-        blocking(s,true);timeouts(s,ms);
-        auto text=request(t,method,path,headers,body);size_t at=0;
-        while(at<text.size()){auto n=send(s,text.data()+at,int(text.size()-at),0);if(n<=0){closeSock(s);return false;}at+=size_t(n);}
-        std::string in;char chunk[8192];
-        const auto began=std::chrono::steady_clock::now();
-        const size_t limit=maxBytes?maxBytes:MaxAnswer+16*1024;
-        while(in.size()<=limit){
-            auto n=recv(s,chunk,sizeof chunk,0);if(n<=0)break;in.append(chunk,size_t(n));
-#ifndef MUTANT_PUBLIST_PING_DEADLINE
-            if(totalMs&&std::chrono::steady_clock::now()-began>std::chrono::milliseconds(totalMs)){closeSock(s);return false;}   // a server that drips its answer
+        common::http::ClientLimits limits;limits.connectMs=ms;
+        // `totalMs` bounds the whole exchange (connect included). 0 used to mean "no bound, each wait at most `ms`"; the
+        // shared client has one deadline, so 0 is now ten waits (at least 10 s): room for the largest answer a trusted
+        // server sends (a 512 KB story-save chunk) on a slow link, and a server that takes the connection and then says
+        // nothing costs the caller seconds, not minutes.
+        limits.totalMs=totalMs?totalMs:std::max(10u*ms,10000u);
+#ifdef MUTANT_PUBLIST_PING_DEADLINE
+        limits.totalMs=10u*60u*1000u;   // no deadline worth the name: a server that drips holds the ping
 #endif
-        }
-        if(maxBytes&&in.size()>maxBytes){closeSock(s);return false;}
-        closeSock(s);return parseResponse(in,out);};
+        limits.maxBody=maxBytes?maxBytes:MaxAnswer;
+        common::http::Response r;
+        if(!common::http::exchange(*ip,t.port,request(t,method,path,headers,body),limits,r))return false;
+        out.status=r.status;out.body=std::move(r.body);return true;};
 }
 const char* fetchText(Fetch f){
     switch(f){
@@ -161,7 +117,7 @@ const char* fetchText(Fetch f){
     }
 }
 Fetch fetchPolicy(const Target& t,const Transport& send,Policy& p,std::string* raw){
-    Http h;if(!call(t,send,"GET",base(t)+"/coop/policy","",h))return Fetch::Unreachable;
+    Http h;if(!call(t,send,"GET",base(t)+api::Policy,"",h))return Fetch::Unreachable;
     if(h.status==404){
         // No launcher API here. A gateway call without a session tells an older server (401: the key is right) from a
         // server that does not know the key (404).
@@ -192,7 +148,7 @@ bool takePasses(const Target& t,const Transport& send,Passes& out,std::string& w
     // The ticket names the player as the launcher shows him: other players see this name, not his Steam name.
     json::Value named=body;if(!t.name.empty())named.set("name",t.name);
     Http a,b;
-    if(!call(t,send,"POST",base(t)+"/coop/ticket",named.dump(),a)||!call(t,send,"POST",base(t)+"/coop/relay-token",body.dump(),b)){why="the server did not answer.";return false;}
+    if(!call(t,send,"POST",base(t)+api::Ticket,named.dump(),a)||!call(t,send,"POST",base(t)+api::RelayToken,body.dump(),b)){why="the server did not answer.";return false;}
     if(a.status!=200){why=message(a)+".";return false;}
     if(b.status!=200){why=message(b)+".";return false;}
     try{
@@ -246,9 +202,9 @@ bool takeNoticeToken(const Target& t,const Transport& send,std::string& token,st
 #endif
     // With the player's name, which a server without player keys has from nowhere else; an earlier server refuses the field.
     json::Value named=body;if(!t.name.empty())named.set("name",t.name);
-    Http h;bool said=call(t,send,"POST",base(t)+"/coop/notice-token",named.dump(),h);
+    Http h;bool said=call(t,send,"POST",base(t)+api::NoticeToken,named.dump(),h);
 #ifndef MUTANT_STRAND_NAME_OLD
-    if(said&&h.status==400&&!t.name.empty()){h=Http{};said=call(t,send,"POST",base(t)+"/coop/notice-token",body.dump(),h);}
+    if(said&&h.status==400&&!t.name.empty()){h=Http{};said=call(t,send,"POST",base(t)+api::NoticeToken,body.dump(),h);}
 #endif
     if(!said){why="the server did not answer.";return false;}
     if(h.status!=200){why=message(h)+".";return false;}
@@ -264,7 +220,7 @@ bool takeJobToken(const Target& t,const Transport& send,std::string& token,std::
     if(t.account.empty()){why="Your account on the server is not known.";return false;}
     json::Value body=json::Value::object();body.set("player",t.account);body.set("publish",t.publishJobs);
     Http h;
-    if(!call(t,send,"POST",base(t)+"/coop/job-token",body.dump(),h)){
+    if(!call(t,send,"POST",base(t)+api::JobToken,body.dump(),h)){
         why="The server did not answer the job credential request.";return false;}
     // Never include the response body in an error: it can contain the credential.
     if(h.status!=200){why="The server refused the job credential (HTTP "+std::to_string(h.status)+").";return false;}
@@ -351,7 +307,7 @@ bool sendChoices(const Target& t,const Transport& send,const Choices& c,std::str
     if(t.account.empty()){why="your Steam account is not known yet. Start Steam, then try again.";return false;}
     if(!validChoices(c)){why="these are not choices this server takes.";return false;}
     json::Value body=json::Value::object();body.set("player",t.account);body.set("offer_builds",c.offerBuilds);body.set("offer_old",c.offerOld);
-    Http h;if(!call(t,send,"POST",base(t)+"/coop/choices",body.dump(),h)){why="the server did not answer.";return false;}
+    Http h;if(!call(t,send,"POST",base(t)+api::Choices,body.dump(),h)){why="the server did not answer.";return false;}
     if(h.status!=200){why=message(h)+".";return false;}
     return true;
 }
@@ -407,7 +363,7 @@ std::string Object::text() const {
 }
 bool fetchMe(const Target& t,const Transport& send,Me& me,std::string& why){
     if(t.account.empty()){why="Your Steam account is not known yet. Start Steam, then try again.";return false;}
-    Http h;if(!call(t,send,"GET",base(t)+"/coop/me?player="+t.account,"",h)){why=fetchText(Fetch::Unreachable);return false;}
+    Http h;if(!call(t,send,"GET",base(t)+api::Me+std::string("?player=")+t.account,"",h)){why=fetchText(Fetch::Unreachable);return false;}
     if(h.status!=200){why=message(h);return false;}
     try{
         auto v=json::parseFile(h.body,MaxAnswer);if(!v.isObject())throw std::runtime_error("not an object");
@@ -421,7 +377,7 @@ bool fetchMe(const Target& t,const Transport& send,Me& me,std::string& why){
 }
 bool fetchMine(const Target& t,const Transport& send,std::vector<Object>& list,std::string& why){
     if(t.account.empty()){why="Your Steam account is not known yet. Start Steam, then try again.";return false;}
-    Http h;if(!call(t,send,"GET",base(t)+"/coop/mine?player="+t.account,"",h)){why=fetchText(Fetch::Unreachable);return false;}
+    Http h;if(!call(t,send,"GET",base(t)+api::Mine+std::string("?player=")+t.account,"",h)){why=fetchText(Fetch::Unreachable);return false;}
     if(h.status==404){why="This server has no list of your objects (an OpenStrand server from before the launcher could ask).";return false;}
     if(h.status!=200){why=message(h);return false;}
     try{
@@ -460,7 +416,7 @@ bool readFriends(const std::string& body,Friends& out){
 }
 bool fetchFriends(const Target& t,const Transport& send,Friends& out,std::string& why){
     if(t.account.empty()){why="Your Steam account is not known yet. Start Steam, then try again.";return false;}
-    Http h;if(!call(t,send,"GET",base(t)+"/coop/friends?player="+t.account,"",h)){why=fetchText(Fetch::Unreachable);return false;}
+    Http h;if(!call(t,send,"GET",base(t)+api::Friends+std::string("?player=")+t.account,"",h)){why=fetchText(Fetch::Unreachable);return false;}
     if(h.status==404){why="This server has no friend lists (an OpenStrand server from before them).";return false;}
     if(h.status!=200){why=message(h);return false;}
     if(!readFriends(h.body,out)){why=fetchText(Fetch::Bad);return false;}
@@ -472,7 +428,7 @@ bool changeFriends(const Target& t,const Transport& send,const std::vector<std::
     if(!add.empty()){json::Value a=json::Value::array();for(auto& x:add)a.push(x);body.set("add",a);}
     if(!remove.empty()){json::Value r=json::Value::array();for(auto& x:remove)r.push(x);body.set("remove",r);}
     if(!show.empty())body.set("show_others",show);
-    Http h;if(!call(t,send,"POST",base(t)+"/coop/friends",body.dump(),h)){why=fetchText(Fetch::Unreachable);return false;}
+    Http h;if(!call(t,send,"POST",base(t)+api::Friends,body.dump(),h)){why=fetchText(Fetch::Unreachable);return false;}
     if(h.status==404){why="This server has no friend lists (an OpenStrand server from before them).";return false;}
     if(h.status!=200){why=message(h);return false;}
     if(!readFriends(h.body,out)){why=fetchText(Fetch::Bad);return false;}
@@ -483,7 +439,7 @@ bool act(const Target& t,const Transport& send,const std::string& call,const std
     if(t.account.empty()){result="Your Steam account is not known yet. Start Steam, then try again.";return false;}
     json::Value body=json::Value::object();body.set("player",t.account);
     if(object.empty())body.set("all",true);else body.set("object",object);
-    Http h;if(!strand::call(t,send,"POST",base(t)+"/coop/"+call,body.dump(),h)){result=fetchText(Fetch::Unreachable);return false;}
+    Http h;if(!strand::call(t,send,"POST",base(t)+std::string(api::Coop)+call,body.dump(),h)){result=fetchText(Fetch::Unreachable);return false;}
     if(h.status!=200){result="Refused: "+message(h)+".";return false;}
     try{
         auto v=json::parseFile(h.body,MaxAnswer);
@@ -513,7 +469,7 @@ bool makeCollection(const Target& t,const Transport& send,const std::vector<std:
     else body.set("near",nearMetres);
     if(!name.empty())body.set("name",name);
     if(!t.sign&&relayId)body.set("relay_id",std::to_string(relayId));
-    Http h;if(!call(t,send,"POST",base(t)+"/coop/collection",body.dump(),h)){why=fetchText(Fetch::Unreachable);return false;}
+    Http h;if(!call(t,send,"POST",base(t)+api::Collection,body.dump(),h)){why=fetchText(Fetch::Unreachable);return false;}
     if(h.status==404&&h.body.find("not found")!=std::string::npos){why="This server makes no collections (an OpenStrand server from before them).";return false;}
     if(h.status!=200){why="Refused: "+message(h)+".";return false;}
     try{
@@ -530,7 +486,7 @@ bool importCollection(const Target& t,const Transport& send,const std::string& t
     std::string checked,description;if(!readCollection(text,checked,description,why))return false;
     json::Value body=json::Value::object();body.set("player",t.account);body.set("collection",checked);body.set("place",place);
     if(!t.sign&&relayId)body.set("relay_id",std::to_string(relayId));
-    Http h;if(!call(t,send,"POST",base(t)+"/coop/import",body.dump(),h)){why=fetchText(Fetch::Unreachable);return false;}
+    Http h;if(!call(t,send,"POST",base(t)+api::Import,body.dump(),h)){why=fetchText(Fetch::Unreachable);return false;}
     if(h.status==404&&h.body.find("not found")!=std::string::npos){why="This server takes no collections (an OpenStrand server from before them).";return false;}
     if(h.status!=200){why="Refused: "+message(h)+".";return false;}
     try{
@@ -571,9 +527,7 @@ std::string saveCollection(const std::filesystem::path& folder,const std::string
         std::filesystem::create_directories(folder);
         auto file=folder/collectionFileName(name,utc);
         for(int n=2;std::filesystem::exists(file)&&n<100;++n)file=folder/(collectionFileName(name,utc).substr(0,collectionFileName(name,utc).size()-4)+"-"+std::to_string(n)+".dsk");
-        auto temporary=file;temporary+=".tmp";
-        {std::ofstream f(temporary,std::ios::binary|std::ios::trunc);f<<checked<<"\r\n";f.close();if(!f)throw std::runtime_error("write");}
-        std::filesystem::rename(temporary,file);
+        common::replaceFileOrThrow(file,checked+"\r\n");
         return file.string();
     }catch(const std::exception&){why="Cannot write the collection file in "+folder.string()+".";return {};}
 }

@@ -1,4 +1,5 @@
 #include "worldmules.h"
+#include "../common/hash.h"
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -9,8 +10,7 @@ bool en_down(const enemies::Mule& m){return enemies::condition(m.state,m.flags)!
 }
 uint64_t worldKey(const std::array<uint8_t,16>& uuid){
     // FNV-1a 64 over the 16 bytes, folded to 40 bits (the high half mixed into the low).
-    uint64_t h=0xcbf29ce484222325ULL;
-    for(uint8_t b:uuid){h^=b;h*=0x100000001b3ULL;}
+    uint64_t h=common::fnv1a64Bytes(uuid.data(),uuid.size());
     h^=h>>40;
     return trapsteer::WorldBit|(h&((uint64_t(1)<<40)-1));
 }

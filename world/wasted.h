@@ -6,7 +6,7 @@
 // (../mod/game_offsets.md, "Wasted cargo"): OTGCWastesPutBody, OTGCWastesGetBody, OTGCWastesGetResponse,
 // OTGCWastesDeleteBody. Game-free and pure: the World keeps the cases and applies the policy; this is what one case
 // is, how a body is read, which cases a game is handed and how an answer looks.
-#include "json.h"
+#include "../common/json.h"
 #include <algorithm>
 #include <cstdint>
 #include <map>

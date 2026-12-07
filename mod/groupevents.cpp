@@ -1,4 +1,5 @@
 #include "groupevents.h"
+#include "../common/hash.h"
 #include "fast_timers.h"
 #include "../world/storycases.h"
 #include "../world/json.h"
@@ -62,7 +63,7 @@ Answer parse(const std::string& text){
     }catch(const std::exception&){a=Answer{};}
     return a;
 }
-int64_t levelKey(const std::string& online){uint64_t h=1469598103934665603ull;for(unsigned char c:online){h^=c;h*=1099511628211ull;}return int64_t(h&((uint64_t(1)<<52)-1));}
+int64_t levelKey(const std::string& online){return common::key52(online);}
 std::string body(const Event& e){json::Value v=json::Value::object();v.set("kind",e.kind);v.set("key",e.key);v.set("value",e.value);
     const bool finishing=world::storycases::finishKind(e.kind);
     if((e.kind=="caseready"||finishing)&&e.serial)v.set("serial",int64_t(e.serial));

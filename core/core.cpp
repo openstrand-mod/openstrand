@@ -1,4 +1,5 @@
 #include "core.h"
+#include "../common/hash.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -10,7 +11,7 @@ constexpr double Pi=3.14159265358979323846;
 void put(Bytes& b,size_t at,uint64_t v,size_t n) { for(size_t i=0;i<n;++i) b[at+i]=uint8_t(v>>(8*i)); }
 uint64_t get(const uint8_t* b,size_t at,size_t n) { uint64_t v=0; for(size_t i=0;i<n;++i) v|=uint64_t(b[at+i])<<(8*i); return v; }
 int64_t signedGet(const uint8_t* b,size_t at,size_t n) { uint64_t v=get(b,at,n); return (v & (uint64_t(1)<<(n*8-1))) ? int64_t(v)-int64_t(uint64_t(1)<<(n*8)) : int64_t(v); }
-uint32_t checksum(const uint8_t* b,size_t n=WireSize) { uint32_t h=2166136261u; for(size_t i=0;i<n;++i) { h^=(i>=120 && i<124)?0:b[i]; h*=16777619u; } return h; }
+uint32_t checksum(const uint8_t* b,size_t n=WireSize) { return common::fnv1a32Masked(b,n,120,4); }
 double distance(const State& a,const State& b) { double d=0; for(int i=0;i<3;++i) d+=std::pow(a.position[i]-b.position[i],2); return std::sqrt(d); }
 double speed(const State& a) { double v=0; for(double x:a.velocity) v+=x*x; return std::sqrt(v); }
 }

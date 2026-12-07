@@ -3,6 +3,7 @@
 // addresses that forgets idle ones first and turns new ones away when every one is busy.
 #include "limits.h"
 #include <cstdio>
+#include <vector>
 using namespace world;
 unsigned failures=0;
 #define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"limits oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
@@ -64,6 +65,18 @@ int main(){
         CHECK(h.answered(A,404,0));
         CHECK(h.open(B,10)==Gate::Open::Full);
         CHECK(h.blocked(A,10));}
+    {   // The server's connections at once (review X5): when full, a new connection takes the place of the one idle
+        // longest; one busy in a request is never taken, and with every place busy the new one is turned away.
+        Connections c(3);std::vector<int64_t> ended;auto end=[&](int64_t h){ended.push_back(h);};
+        const auto a=c.open(10,100,end),b=c.open(11,200,end),d=c.open(12,300,end);
+        CHECK(a&&b&&d&&c.count()==3&&ended.empty());
+        c.busy(a);c.idle(b,250);   // a is in a request; b and d wait for their next one, b since 250, d since 300
+        const auto e=c.open(13,400,end);
+        CHECK(e&&ended==std::vector<int64_t>{11}&&c.count()==3&&c.evicted()==1);   // b waited longest
+        c.close(b);c.busy(d);c.busy(e);
+        CHECK(c.open(14,500,end)==0&&ended.size()==1);                            // every place busy: turned away
+        c.idle(a,600);CHECK(c.open(15,700,end)!=0&&ended.back()==10);
+        c.close(a);c.close(d);CHECK(c.open(16,800,end)!=0&&c.count()==3);}
     if(failures){std::fprintf(stderr,"%u limits checks failed\n",failures);return 1;}
     std::puts("limits: ok");return 0;
 }

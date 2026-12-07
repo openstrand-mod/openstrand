@@ -1,4 +1,5 @@
 #include "roster.h"
+#include "../common/hash.h"
 #include "fast_timers.h"
 #include "../core/core.h"
 #include <algorithm>
@@ -188,9 +189,10 @@ WatchView watchView(bool spectateOn,bool cameraGaveUp){
 #endif
 }
 uint64_t markId(uint64_t key){
-    uint64_t h=1469598103934665603ull;
-    for(unsigned i=0;i<8;++i){h^=uint8_t(key>>(8*i));h*=1099511628211ull;}
-    h^=0x57;h*=1099511628211ull;   // 'W': nine bytes, never a ping's twelve
+    uint64_t h=common::Fnv64ShortBasis;
+    auto mix=[&](uint64_t v,unsigned n){unsigned char b[8];for(unsigned i=0;i<n;++i)b[i]=uint8_t(v>>(8*i));h=common::fnv1a64Bytes(b,n,h);};
+    mix(key,8);
+    mix(0x57,1);   // 'W': nine bytes, never a ping's twelve
     return 0x5047000000000000ull|(h&0xffffffffffffull);
 }
 void List::stopWatching(const char* why){

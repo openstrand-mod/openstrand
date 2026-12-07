@@ -1,4 +1,5 @@
 #include "worldlab.h"
+#include "../common/hash.h"
 #include "recprobe.h"
 #include "worldgen.h"
 #include "worldpost.h"
@@ -26,8 +27,8 @@ bool whole(const std::string& s,unsigned limit,unsigned& out){
     const unsigned long long v=std::stoull(s);if(v>=limit)return false;out=unsigned(v);return true;}
 std::ostringstream stream(){std::ostringstream o;o.imbue(std::locale::classic());return o;}
 uint64_t fnv(const std::vector<std::string>& lines){
-    uint64_t h=1469598103934665603ull;
-    for(const auto& l:lines){for(unsigned char c:l){h^=c;h*=1099511628211ull;}h^=0xff;h*=1099511628211ull;}
+    uint64_t h=common::Fnv64ShortBasis;
+    for(const auto& l:lines)h=common::fnv1a64(l+'\xff',h);
     return h;}
 std::string hex64(uint64_t v){std::ostringstream o;o<<std::hex<<std::setw(16)<<std::setfill('0')<<v;return o.str();}
 bool managerOk(const discovery::Sampler& s,uint64_t manager,uint64_t vtable){

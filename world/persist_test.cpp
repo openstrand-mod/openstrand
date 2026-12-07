@@ -1,6 +1,7 @@
 // Writing the world file (persist.h): the old file stays whole when a write fails, is cut short or is too large; it is
 // never missing while the new one is moved in; a change made while the file is written is saved by the next save.
 #include "persist.h"
+#include "../common/fileio.h"
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -22,13 +23,13 @@ int main(){
     CHECK(persist::replaceFile(path,"first",100,why)&&read(path)=="first");
     CHECK(persist::replaceFile(path,"second",100,why)&&read(path)=="second"&&!exists(path+".tmp"));
     // A full disk: the write stops part way. The old file stays as it was.
-    persist::testFaults.writeAfter=3;
+    common::fileFaults().writeAfter=3;
     CHECK(!persist::replaceFile(path,"a longer third text",100,why)&&!why.empty()&&read(path)=="second"&&!exists(path+".tmp"));
-    persist::testFaults.writeAfter=SIZE_MAX;
+    common::fileFaults().writeAfter=SIZE_MAX;
     // The move fails: the old file is still there, whole (it is never removed before the move).
-    persist::testFaults.rename=true;
+    common::fileFaults().move=true;
     CHECK(!persist::replaceFile(path,"fourth",100,why)&&read(path)=="second");
-    persist::testFaults.rename=false;
+    common::fileFaults().move=false;
     // Over the size a start reads: not written.
     CHECK(!persist::replaceFile(path,std::string(101,'x'),100,why)&&why.find("101")!=std::string::npos&&read(path)=="second");
     CHECK(persist::replaceFile(path,std::string(100,'x'),100,why)&&read(path)==std::string(100,'x'));
@@ -56,7 +57,7 @@ int main(){
         CHECK(third.written&&read(path).find(made)!=std::string::npos&&!w.dirty()&&extraChanges==extraSaved);
         // A failed write leaves the changes unsaved and the last file in place.
         w.signIn("steam-c","Cid","g");const auto before=read(path);
-        persist::testFaults.writeAfter=10;auto failed=persist::saveWorld(path,w,parts);persist::testFaults.writeAfter=SIZE_MAX;
+        common::fileFaults().writeAfter=10;auto failed=persist::saveWorld(path,w,parts);common::fileFaults().writeAfter=SIZE_MAX;
         CHECK(failed.tried&&!failed.written&&w.dirty()&&read(path)==before);
         CHECK(persist::saveWorld(path,w,parts).written&&!w.dirty());
         // The size of what was written decides whether the world takes new objects (FullWorldFileBytes).

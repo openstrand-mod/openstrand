@@ -1,4 +1,5 @@
 #include "btprobe.h"
+#include "../common/hash.h"
 #include "bts.h"
 #include "enemyanim.h"
 #include "moverclamp.h"
@@ -63,8 +64,8 @@ std::optional<Skeleton> skeletonOf(const discovery::Sampler& s,uint64_t entity){
     return Skeleton{uint32_t(n),b};
 }
 uint32_t poseHash(const std::vector<float>& j){
-    uint32_t h=2166136261u;
-    for(size_t i=0;i+3<j.size();i+=12)for(size_t c=0;c<4;++c){const long v=std::lround(double(j[i+c])*128);h=(h^uint32_t(uint8_t(int8_t(std::max(-128L,std::min(127L,v))))))*16777619u;}
+    uint32_t h=common::Fnv32Basis;
+    for(size_t i=0;i+3<j.size();i+=12)for(size_t c=0;c<4;++c){const long v=std::lround(double(j[i+c])*128);const uint8_t b=uint8_t(int8_t(std::max(-128L,std::min(127L,v))));h=common::fnv1a32Bytes(&b,1,h);}
     return h;
 }
 namespace {

@@ -1,12 +1,13 @@
 #include "grouppings.h"
+#include "../common/hash.h"
 #include "nametag.h"
 #include <algorithm>
 #include <cmath>
 namespace mod::grouppings {
 uint64_t markId(uint64_t sender,uint32_t serial){
-    uint64_t h=1469598103934665603ull;
-    for(unsigned i=0;i<8;++i){h^=uint8_t(sender>>(8*i));h*=1099511628211ull;}
-    for(unsigned i=0;i<4;++i){h^=uint8_t(serial>>(8*i));h*=1099511628211ull;}
+    uint64_t h=common::Fnv64ShortBasis;
+    auto mix=[&](uint64_t v,unsigned n){unsigned char b[8];for(unsigned i=0;i<n;++i)b[i]=uint8_t(v>>(8*i));h=common::fnv1a64Bytes(b,n,h);};
+    mix(sender,8);mix(serial,4);
 #ifndef MUTANT_GROUPPINGS_IDS
     return 0x5047000000000000ull|(h&0xffffffffffffull);
 #else

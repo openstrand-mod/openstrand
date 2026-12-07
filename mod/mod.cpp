@@ -1,5 +1,7 @@
 #include "runtime.h"
 #include "../common/utf8.h"
+#include "../common/random.h"
+#include "../common/hash.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -10,7 +12,7 @@ const diag::Host* diagnosticHost=nullptr;
 std::string error;
 std::mutex lifecycle;
 void checksum(uint8_t* b,size_t n) {
-    uint32_t h=2166136261u;for(size_t i=0;i<n;++i) {h^=i>=120&&i<124?0:b[i];h*=16777619u;}
+    const uint32_t h=common::fnv1a32Masked(b,n,120,4);
     for(unsigned i=0;i<4;++i)b[120+i]=uint8_t(h>>(8*i));
 }
 void checksum(ds::Bytes& b) {checksum(b.data(),b.size());}
@@ -49,17 +51,7 @@ std::string readConfig(const std::filesystem::path& p) {
     return s;
 #endif
 }
-uint64_t nonce() {
-    uint64_t n=0;
-#ifdef _WIN32
-    if(BCryptGenRandom(nullptr,reinterpret_cast<PUCHAR>(&n),sizeof(n),BCRYPT_USE_SYSTEM_PREFERRED_RNG)!=0) throw std::runtime_error("OS entropy failed");
-#else
-    // The kernel's pool directly: std::random_device's default source returned 0 now and then under WSL (test builds).
-    for(int attempt=0;attempt<4&&!n;++attempt){std::random_device r("/dev/urandom");n=(uint64_t(r())<<32)^r();}
-#endif
-    if(!n) throw std::runtime_error("zero OS nonce");
-    return n;
-}
+uint64_t nonce() {return common::random64();}   // the system's generator; throws when it gives nothing
 uint32_t currentThread() {
 #ifdef _WIN32
     return GetCurrentThreadId();

@@ -5,7 +5,7 @@
 // research in ../mod/game_offsets.md, "Strand contracts". Header only, so the server's builds need no new source.
 // A contract is one player's choice and says nothing to the other: it puts that builder's objects, locker cases and
 // lost cargo first in what the server hands the contracting player's game (world.cpp, `curate` and findMissions).
-#include "json.h"
+#include "../common/json.h"
 #include <algorithm>
 #include <cstdint>
 #include <functional>

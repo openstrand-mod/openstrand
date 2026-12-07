@@ -1,5 +1,6 @@
 #include "enemyanim.h"
 #include "gamelayout.h"
+#include "../common/hash.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -56,8 +57,8 @@ bool Sample::operator==(const Sample& o)const{
     return key==o.key&&at==o.at&&heading==o.heading&&layout==o.layout&&records==o.records&&values==o.values&&rose==o.rose&&aim==o.aim&&(!aim||aimAt==o.aimAt)&&blocks==o.blocks;}
 bool Op::operator==(const Op& o)const{return index==o.index&&op==o.op&&kind==o.kind&&raw==o.raw;}
 uint32_t layoutHash(const std::vector<std::string>& names){
-    uint32_t h=2166136261u;
-    for(const auto& n:names){for(unsigned char c:n){h^=c;h*=16777619u;}h^=0;h*=16777619u;}
+    uint32_t h=common::Fnv32Basis;
+    for(const auto& n:names)h=common::fnv1a32(n+'\0',h);
     return h;
 }
 void Gather::add(const std::vector<Record>& frame){

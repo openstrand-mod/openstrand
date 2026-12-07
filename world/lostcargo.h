@@ -6,7 +6,7 @@
 // (missions)"). Game-free and pure: the World keeps the missions and applies the policy; this is what one mission is,
 // how a body is read, which missions a game is handed, who may change one, and when a mission is already lying in the world
 // in the case ledger (cases.h), so that one case never arrives twice.
-#include "json.h"
+#include "../common/json.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>

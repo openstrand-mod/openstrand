@@ -1,12 +1,13 @@
 #include "playthroughs.h"
 #include "saves.h"
+#include "../common/utf8.h"
+#include "../common/random.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
 #include <fstream>
 #include <map>
-#include <random>
 #include <set>
 #include <stdexcept>
 #ifdef _WIN32
@@ -113,7 +114,7 @@ std::string trim(const std::string& s) {
 std::string printable(const std::string& s,size_t max) {   // control characters out, a cut never splits a character
     std::string out;for(unsigned char c:s)if(c>=0x20&&c!=0x7f)out+=char(c);
     out=trim(out);
-    if(out.size()>max){size_t n=max;while(n&&(static_cast<unsigned char>(out[n])&0xC0)==0x80)--n;out.resize(n);}
+    out=unicode::cut(out,max);
     return out;
 }
 std::map<std::string,std::string> headerFields(const std::string& file) {   // `file` has been through saves::inspect
@@ -246,8 +247,7 @@ std::string Store::cleanName(const std::string& s) {return printable(s,NameMax);
 
 namespace {
 std::string randomId() {
-    static std::random_device rd;char b[16];
-    std::snprintf(b,sizeof b,"p-%06x%06x",unsigned(rd()&0xffffff),unsigned(rd()&0xffffff));return b;
+    return "p-"+common::randomHex(12);
 }
 bool relOk(const std::string& r) {   // a path from a journal: inside redirect-data or playthroughs, no way out
 #ifdef MUTANT_PT_JOURNAL_PATH

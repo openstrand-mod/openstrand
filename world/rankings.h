@@ -16,7 +16,7 @@
 // this way is not confirmed (README, "Rankings", Unknown).
 //
 // The store is game-free and has no lock of its own: the World calls it under its lock. Times are the server's seconds.
-#include "json.h"
+#include "../common/json.h"
 #include <algorithm>
 #include <cstdint>
 #include <functional>

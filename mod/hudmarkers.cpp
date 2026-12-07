@@ -1,4 +1,5 @@
 #include "hudmarkers.h"
+#include "../common/hash.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -10,7 +11,7 @@
 #endif
 namespace mod::hudmarkers {
 uint64_t iconId(uint64_t player){
-    uint64_t h=1469598103934665603ull;for(unsigned char c:std::to_string(player)){h^=c;h*=1099511628211ull;}
+    const uint64_t h=common::fnv1a64(std::to_string(player),common::Fnv64ShortBasis);
     return 0x4d50000000000000ull|(h&0xffffffffffffull);
 }
 std::vector<Mark> marks(const mapicons::Board::Picture& p,uint32_t area,const std::set<uint64_t>& drawn,const std::array<double,3>* here,size_t limit){

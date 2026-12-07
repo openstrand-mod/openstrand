@@ -13,6 +13,7 @@ $(BUILD):
 	mkdir -p $@
 $(FUZZ)/%:
 	@echo "core: $@ is missing. Clone https://github.com/cranebeaker/coop-anything and pass HUB=<path to it>." >&2; exit 1
+$(BUILD)/core.o $(BUILD)/tests $(BUILD)/core-win64.o: ../common/hash.h   # the wire checksum
 $(BUILD)/core.o: core.cpp core.h build_id.h | $(BUILD)
 	$(CXX) $(CXXFLAGS) -c core.cpp -o $@
 $(BUILD)/net.o: $(FUZZ)/src/net.cpp $(FUZZ)/include/coopfuzz/net.h $(FUZZ)/include/coopfuzz/rng.h | $(BUILD)

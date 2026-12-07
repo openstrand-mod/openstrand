@@ -26,7 +26,7 @@
 #include <map>
 #include <algorithm>
 #include "portmap_win.h"
-#include "../world/json.h"
+#include "../common/json.h"
 #include "../common/crash_handler.h"
 #include <sstream>
 #include <memory>

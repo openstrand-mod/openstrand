@@ -1,6 +1,6 @@
 #pragma once
 // Socket-free directory protocol, shared by the directory and the server's opt-in publisher.
-#include "../world/json.h"
+#include "../common/json.h"
 #include "../world/signatures.h"
 #include <functional>
 

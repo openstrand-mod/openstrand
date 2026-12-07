@@ -2,7 +2,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include "voice_wasapi_win.h"
 #include <ws2tcpip.h>
-#include <bcrypt.h>
+#include "../common/random.h"
 #include <initguid.h>
 #include <objbase.h>
 #include <mmdeviceapi.h>
@@ -61,13 +61,9 @@ std::string toUtf8(const wchar_t* s) {
     return out;
 }
 
-uint64_t randomNonce() {
-    uint64_t v = 0;
-    for (int i = 0; i < 4 && !v; ++i) {
-        BCryptGenRandom(nullptr, reinterpret_cast<PUCHAR>(&v), sizeof(v), BCRYPT_USE_SYSTEM_PREFERRED_RNG);
-    }
-    if (!v) v = GetTickCount64() ^ (uint64_t(GetCurrentProcessId()) << 32) ^ 0x564f494345ull;
-    return v ? v : 1;
+// The session nonce is a secret of the voice handshake: the system's generator or no session (never a clock).
+bool randomNonce(uint64_t& v) {
+    try { v = common::random64(); return true; } catch (const std::exception&) { return false; }
 }
 
 bool parseMixFormat(const WAVEFORMATEX* wf, AudioFormat& out) {
@@ -393,7 +389,14 @@ void VoiceWorker::run() {
 
     ClientConfig clientCfg;
     clientCfg.playerId = cfg.playerId;
-    clientCfg.sessionNonce = randomNonce();
+    if (!randomNonce(clientCfg.sessionNonce)) {
+        closesocket(sock);
+        LockGuard g(lock_);
+        deviceNote_ = "random generator unavailable";
+        active_ = false;
+        if (needUninit) CoUninitialize();
+        return;
+    }
     clientCfg.serverIp = cfg.serverIp;
     clientCfg.serverPort = cfg.serverPort;
     clientCfg.token = cfg.token;

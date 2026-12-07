@@ -1,5 +1,6 @@
+#include "../core/api.h"
 #include "challenges.h"
-#include "../world/json.h"
+#include "../common/json.h"
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -105,7 +106,7 @@ std::vector<Listed> parseList(const std::string& body){
 }
 bool fetchList(const strand::Target& t,const strand::Transport& io,std::vector<Listed>& out,std::string& why){
     strand::Http h;
-    if(!strand::call(t,io,"GET",strand::base(t)+"/coop/challenges","",h)){why="The server did not answer.";return false;}
+    if(!strand::call(t,io,"GET",strand::base(t)+api::Challenges,"",h)){why="The server did not answer.";return false;}
     if(h.status==404){why="This server has no challenges (it is older than them).";return false;}
     if(h.status!=200){why=strand::message(h);return false;}
     try{out=parseList(h.body);}catch(const std::exception& e){why=e.what();return false;}
@@ -116,7 +117,7 @@ bool publish(const strand::Target& t,const strand::Transport& io,const std::stri
     try{route=canonical(text);}catch(const std::exception& e){why=e.what();return false;}
     json::Value b=json::Value::object();b.set("player",t.account);b.set("route",route);b.set("name",t.name);
     strand::Http h;
-    if(!strand::call(t,io,"POST",strand::base(t)+"/coop/challenge-publish",b.dump(),h)){why="The server did not answer.";return false;}
+    if(!strand::call(t,io,"POST",strand::base(t)+api::ChallengePublish,b.dump(),h)){why="The server did not answer.";return false;}
     if(h.status!=200){why=strand::message(h);return false;}
     try{id=json::parse(h.body).get("id").string();}catch(const std::exception&){id.clear();}
     if(id.empty()){why="The server's answer has no id.";return false;}
@@ -128,7 +129,7 @@ bool submit(const strand::Target& t,const strand::Transport& io,const std::strin
 #endif
     json::Value b=json::Value::object();b.set("player",t.account);b.set("challenge",id);b.set("track",r.track);b.set("name",t.name);
     strand::Http h;
-    if(!strand::call(t,io,"POST",strand::base(t)+"/coop/challenge-result",b.dump(),h)){why="The server did not answer.";return false;}
+    if(!strand::call(t,io,"POST",strand::base(t)+api::ChallengeResult,b.dump(),h)){why="The server did not answer.";return false;}
     if(h.status!=200){why=strand::message(h);return false;}
     try{auto a=json::parse(h.body);place=a.get("place").integer();if(testMode)*testMode=a.get("test_mode").boolean();}catch(const std::exception&){place=0;}
     return place>0||(why="The server's answer has no place.",false);

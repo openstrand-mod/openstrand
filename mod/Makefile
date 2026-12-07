@@ -828,7 +828,7 @@ notice-test: build/notice-test
 	./build/notice-test
 	python3 -B mutants.py --sources "notice_test.cpp notice.cpp nametag.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-notice- $(NOTICE_MUTANTS)
 .PHONY: notice-test
-build/strand-notices-test: strand_notices_test.cpp strand_notices.cpp strand_notices.h ../world/json.h nametag.cpp nametag.h discovery.cpp ../core/core.cpp | build
+build/strand-notices-test: strand_notices_test.cpp strand_notices.cpp strand_notices.h ../world/json.h ../common/http.h ../common/http_client.h ../core/api.h nametag.cpp nametag.h discovery.cpp ../core/core.cpp | build
 	$(CXX) $(FLAGS) strand_notices_test.cpp strand_notices.cpp nametag.cpp discovery.cpp ../core/core.cpp -o $@
 build/controls-test: controls_test.cpp controls.cpp controls.h discovery.cpp | build
 	$(CXX) $(FLAGS) controls_test.cpp controls.cpp discovery.cpp -o $@

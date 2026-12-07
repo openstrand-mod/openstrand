@@ -84,8 +84,7 @@ Reply World::dashboardRead(const std::string& token,const std::string& signer,in
         const auto* builder=playerById(o.creator);v.set("builder",!o.originServer.empty()?builderLabel(o.originName,homeLocked(o.originServer,o.home)):builder?builder->name:o.name);
         if(c.placed){v.set("x",c.x);v.set("y",c.y);v.set("z",c.z);}
         // Same 52-bit FNV-1a key as mod::groupevents::levelKey, for upgrades reported by the mod.
-        uint64_t hash=1469598103934665603ull;for(unsigned char ch:o.id){hash^=ch;hash*=1099511628211ull;}
-        auto level=events_.find({"level",int64_t(hash&((uint64_t(1)<<52)-1)),0});
+        auto level=events_.find({"level",common::key52(o.id),0});
         if(level!=events_.end()&&now>=level->second.at&&now-level->second.at<=LevelKeepSeconds)v.set("level",level->second.value);
 #ifdef MUTANT_DASH_RAW
         v.set("post",o.post);

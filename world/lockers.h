@@ -9,7 +9,8 @@
 // Which missions are a locker's: a supply (mt "Supply": counted items left for others) or a mission that starts at a
 // place (`sid` a facility's construction id, the same in every game, or `dsi` a player structure's place): cases left in
 // a facility's shared locker, or in a postbox. Lost cargo lying in the open (no start place) is not handled here.
-#include "json.h"
+#include "../common/json.h"
+#include "../common/hash.h"
 #include <algorithm>
 #include <cstdint>
 #include <functional>
@@ -240,10 +241,10 @@ private:
         for(auto it=missions_.begin();it!=missions_.end();++it)if(it->second.registered<oldest->second.registered)oldest=it;
         missions_.erase(oldest);}
     std::string freshId(const std::string& creator){
-        static const char* digits="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+        const char* digits=common::Digits62;
         std::string id;
-        do{uint64_t h=1469598103934665603ull^(next_++*0x9e3779b97f4a7c15ull);for(unsigned char c:creator){h^=c;h*=1099511628211ull;}
-           id="m";for(int i=0;i<12;++i){id+=digits[h%62];h/=62;if(i==5){h^=next_*0xbf58476d1ce4e5b9ull;h*=1099511628211ull;}}}
+        do{uint64_t h=common::fnv1a64Seeded(creator,next_++*0x9e3779b97f4a7c15ull);
+           id="m";for(int i=0;i<12;++i){id+=digits[h%62];h/=62;if(i==5){h^=next_*0xbf58476d1ce4e5b9ull;h*=common::Fnv64Prime;}}}
         while(missions_.count(id));
         return id;}
     // What is kept of a deposit: the game's own members of an added mission (OTGCAddMissionOrderBody), nothing else.

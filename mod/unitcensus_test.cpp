@@ -1,6 +1,7 @@
 // Fake actor, catcher, gazer, MULE and streaming managers: the unit census and its guards.
 // make unitcensus-test (the Makefile runs it and its mutants).
 #include "unitcensus.h"
+#include "../common/json.h"
 #include <cstring>
 #include <iostream>
 #include <map>
@@ -149,8 +150,14 @@ int main(){
         {Command k;k.lines=1;const std::string o=all(text(c,k));
             CHECK(o.find("UNITCENSUS unit #1 ")==std::string::npos&&o.find("UNITCENSUS truncated: 4 more")!=std::string::npos);}
         // JSON: one line.
-        {const std::string j=json(c,{});CHECK(j.rfind("UNITCENSUS json {",0)==0&&j.find('\n')==j.size()-1);
+        {const std::string j=mod::unitcensus::json(c,{});CHECK(j.rfind("UNITCENSUS json {",0)==0&&j.find('\n')==j.size()-1);
             CHECK(j.find("\"family\":\"mule\"")!=std::string::npos&&j.find("bt_area_668")!=std::string::npos&&j.find("\"r_type\":4")!=std::string::npos);}
+        // A control character in a location (a name read from game memory) must not break the JSON line.
+        {auto d=c;const std::string odd=std::string("a\"b\\c\nd\x01")+"e";d.units[0].file->location=odd;
+            const std::string j=mod::unitcensus::json(d,{});CHECK(j.find('\n')==j.size()-1);
+            const auto v=::json::parse(j.substr(std::string("UNITCENSUS json ").size()));
+            bool seen=false;for(auto& u:v.get("units").items())if(u.get("file").get("location").string()==odd)seen=true;
+            CHECK(seen);}
         // No location search: nothing found, said so.
         {auto n=census(w,false);CHECK(!n.locations&&!n.units[0].file);CHECK(all(text(n,{})).find("locations not searched")!=std::string::npos);}
         // The scan's bound: 70 visits of a 65536-object collection pass 4 million objects.

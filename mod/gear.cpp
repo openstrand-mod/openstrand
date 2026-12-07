@@ -1,5 +1,6 @@
 #include "gear.h"
 #include "localplayer.h"
+#include "../common/hash.h"
 #include "codepins.h"
 #include <algorithm>
 #include <cstdio>
@@ -131,7 +132,7 @@ uint64_t carrierComponent(const discovery::Sampler& s,uint64_t entity){
         if(q(s,array+8*i,c)&&c&&q(s,c,v)&&v==s.base+CarrierComponentVtable)return c;}
     return 0;
 }
-uint32_t helperHash(const std::string& s){uint32_t h=2166136261u;for(unsigned char c:s){h^=c;h*=16777619u;}return h;}
+uint32_t helperHash(const std::string& s){return common::fnv1a32(s);}
 namespace {
 bool copyable(const Node& n,uint64_t image){
     bool kind=n.vtable==image+EntityVtable||n.vtable==image+BackpackVtable;

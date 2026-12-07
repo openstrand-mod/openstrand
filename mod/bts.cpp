@@ -1,5 +1,6 @@
 #include "bts.h"
 #include "bt_layout.h"
+#include "../common/hash.h"
 #include <cstring>
 #include <stdexcept>
 namespace mod::bts {
@@ -77,9 +78,8 @@ Fights readFights(const discovery::Sampler& s,uint64_t base){
     f.readable=true;return f;
 }
 uint64_t catcherKey(const std::array<uint8_t,16>& territory,uint8_t type,uint8_t nth){
-    uint64_t h=0xcbf29ce484222325ULL;
-    for(uint8_t b:territory){h^=b;h*=0x100000001b3ULL;}
-    h^=type;h*=0x100000001b3ULL;h^=h>>44;
+    uint64_t h=common::fnv1a64Bytes(territory.data(),territory.size());
+    h=common::fnv1a64Bytes(&type,1,h);h^=h>>44;
     return (h&((uint64_t(1)<<44)-1))<<8|nth;
 }
 std::vector<Catcher> readCatchers(const discovery::Sampler& s,uint64_t base){

@@ -1,6 +1,6 @@
 #pragma once
 // Player colours, protocol palette 1. Append entries; saved indices must never change meaning.
-#include "json.h"
+#include "../common/json.h"
 #include <array>
 #include <cstdint>
 #include <set>

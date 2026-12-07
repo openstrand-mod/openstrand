@@ -1,4 +1,6 @@
 #include "protocol.h"
+#include "../common/utf8.h"
+#include "../core/api.h"
 #include <algorithm>
 #include <set>
 
@@ -11,18 +13,9 @@ bool token(const std::string& s,size_t min,size_t max){
     return true;
 }
 bool text(const std::string& s,size_t max){
-    if(s.empty()||s.size()>max)return false;
-    // Keep the whole list valid UTF-8 even when a hostile host signs malformed JSON string bytes.
-    for(size_t i=0;i<s.size();){
-        unsigned char c=static_cast<unsigned char>(s[i++]);
-        if(c<0x80){if(c<32||c==127)return false;continue;}
-        unsigned n=c>=0xc2&&c<=0xdf?1:c>=0xe0&&c<=0xef?2:c>=0xf0&&c<=0xf4?3:0;
-        if(!n||i+n>s.size())return false;
-        uint32_t code=c&((1u<<(6-n))-1);
-        for(unsigned k=0;k<n;++k){auto next=static_cast<unsigned char>(s[i++]);if((next&0xc0)!=0x80)return false;code=(code<<6)|(next&63);}
-        if((n==1&&code<0x80)||(n==2&&code<0x800)||(n==3&&code<0x10000)||code>0x10ffff||(code>=0xd800&&code<=0xdfff))return false;
-    }
-    return true;
+    // Keep the whole list valid UTF-8 even when a hostile host signs malformed JSON string bytes (the launcher's public
+    // list reads it with the same rule, common/utf8.h).
+    return !s.empty()&&s.size()<=max&&unicode::validText(s);
 }
 bool text(const json::Value& v,size_t max){return v.isString()&&text(v.string(),max);}
 bool hex(const std::string& s,size_t bytes){std::vector<uint8_t> b(bytes);return id::unhex(s,b.data(),b.size());}
@@ -76,7 +69,7 @@ bool listing(const json::Value& v,bool loopback){
 #endif
 }
 std::string answerTarget(const json::Value& v,const std::string& challenge,const std::string& digest){
-    return (v.get("prefix").string().empty()?"":"/"+v.get("prefix").string())+"/coop/directory?challenge="+challenge+"&digest="+digest;
+    return (v.get("prefix").string().empty()?"":"/"+v.get("prefix").string())+std::string(api::Directory)+"?challenge="+challenge+"&digest="+digest;
 }
 std::string answerText(const std::string& challenge,const std::string& digest){return "openstrand-directory-answer-v1\n"+challenge+"\n"+digest;}
 std::string groupTag(const std::string& secret){return id::sha512Hex("openstrand-region-group-v1\ntag\n"+secret).substr(0,16);}

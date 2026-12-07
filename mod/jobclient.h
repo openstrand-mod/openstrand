@@ -19,7 +19,7 @@
 namespace mod::jobclient {
 constexpr size_t EventsPerCall=64;constexpr uint64_t EventEveryMs=1100;   // the server: 64 a call, one call a second
 constexpr unsigned CallMs=3000;                                           // to connect and for each read
-struct Request { std::string tag,method,path,body; };    // path below the server's API base, "/coop/..."
+struct Request { std::string tag,method,path,body; };    // path below the server's API base (core/api.h)
 struct Answer { int status=0;std::string body; };         // status 0: no answer
 // The server's job policy (GET jobs "policy").
 struct Policy { std::string jobs="everyone";jobs::Tier actions=jobs::Tier::Boss;bool saves=false,fallback=false,board=true,hostile=false; };   // hostile: the server's `hostile`
@@ -36,7 +36,6 @@ struct Verdict { std::string verdict,reason;int64_t place=0,likes=0;std::vector<
 std::optional<Verdict> verdictOf(int status,const std::string& body);
 std::string text(const Verdict&);                         // "verified, place 1" / "refused: ..."
 std::string errorOf(const std::string& body);             // the server's {"error": ...}, or ""
-std::string quote(const std::string&);                    // a JSON string
 
 // One run's reports. The caller sends what next() gives and hands its answer to answer(). A call with no answer, a 429
 // or a 5xx is sent again with what it carried: after EventEveryMs, twice that after a second failure in a row, up to

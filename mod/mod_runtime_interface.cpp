@@ -1,4 +1,6 @@
 #include "runtime.h"
+#include "../core/api.h"
+#include "../common/hash.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -142,13 +144,13 @@ namespace mod_runtime {
             const uint32_t address=at->address;const uint16_t port=at->port;const std::string base=at->base,token=config.jobToken;
             jobWorker=std::make_unique<mod::jobclient::Worker>([=](const mod::jobclient::Request& r){
                 auto f=mod::strand::job(r.method.c_str(),address,port,base+r.path,token,r.body,mod::jobclient::CallMs);return mod::jobclient::Answer{f.status,f.body};});
-            jobWorker->post({"policy","GET","/coop/jobs?sort=new",""});note("JOBS server: reading its job policy\n");}
+            jobWorker->post({"policy","GET",std::string(api::Jobs)+"?sort=new",""});note("JOBS server: reading its job policy\n");}
     }
     std::string Runtime::jobServerCommand(const std::vector<std::string>& w){
         if(!jobWorker)return "no server (job_token and online_server)";
         auto& g=*jobGlue;
-        if(w[0]=="fetch"){if(!mod::jobclient::serverId(w[1]))return "not a server job id";jobWorker->post({"fetch:"+(w.size()==4?w[2]:std::string()),"GET","/coop/job?id="+w[1],""});return {};}
-        if(w[0]=="list"){jobWorker->post({"list","GET","/coop/jobs?sort=new",""});return {};}
+        if(w[0]=="fetch"){if(!mod::jobclient::serverId(w[1]))return "not a server job id";jobWorker->post({"fetch:"+(w.size()==4?w[2]:std::string()),"GET",std::string(api::Job)+"?id="+w[1],""});return {};}
+        if(w[0]=="list"){jobWorker->post({"list","GET",std::string(api::Jobs)+"?sort=new",""});return {};}
         const auto* r=g.runner();
         if(w[0]=="board"||w[0]=="like"){
             // "board ID DIGEST" and "like ID" (the job board's rows); bare: the loaded job.
@@ -157,8 +159,8 @@ namespace mod_runtime {
                 if(!mod::jobclient::serverId(id))return "not a server job id";
                 if(w[0]=="board"&&(digest.empty()||digest.size()>64||digest.find_first_not_of("0123456789abcdef")!=std::string::npos))return "the board needs the job's digest";}
             else{if(!r||!mod::jobclient::serverId(r->job().id))return "no server job loaded";id=r->job().id;digest=r->digest();}
-            if(w[0]=="board")jobWorker->post({"board:"+id,"GET","/coop/job-board?id="+id+"&digest="+digest,""});
-            else jobWorker->post({"like","POST","/coop/job-like","{\"id\":"+mod::jobclient::quote(id)+"}"});
+            if(w[0]=="board")jobWorker->post({"board:"+id,"GET",std::string(api::JobBoard)+"?id="+id+"&digest="+digest,""});
+            else jobWorker->post({"like","POST",api::JobLike,"{\"id\":"+::json::quote(id)+"}"});
             return {};}
         if(w[0]=="publish"){
             if(jobPolicy&&jobPolicy->jobs=="nobody")return "this server takes no jobs (its policy)";
@@ -167,7 +169,7 @@ namespace mod_runtime {
             auto file=modFolder/"jobs"/(name+".dsjob.json");std::error_code ec;
             if(!std::filesystem::is_regular_file(file,ec)||std::filesystem::file_size(file,ec)>mod::jobs::BytesMax)return "no file jobs/"+name+".dsjob.json";
             std::string why;auto j=mod::jobs::parse(readConfig(file),&why);if(!j)return why;
-            jobWorker->post({"publish","POST","/coop/job-publish","{\"job\":"+mod::jobclient::quote(mod::jobs::encodePaste(*j))+"}"});return {};}
+            jobWorker->post({"publish","POST",api::JobPublish,"{\"job\":"+::json::quote(mod::jobs::encodePaste(*j))+"}"});return {};}
         return "unknown command";
     }
     void Runtime::jobServerAnswers(uint64_t now){
@@ -383,7 +385,7 @@ namespace mod_runtime {
         // The next place and the job's own markers, drawn with the pings' set (tickHudMarkers).
         jobMarksNow.clear();
         for(auto& m:g.marks(now)){mod::hudmarkers::Mark k;k.x=float(m.at.x);k.y=float(m.at.z);k.z=float(m.at.y);   // game axes: z up
-            uint64_t h=1469598103934665603ull;for(char c:m.what){h^=uint8_t(c);h*=1099511628211ull;}k.id=(uint64_t(0x4a42)<<48)|(h&0xffffffffffffull);jobMarksNow.push_back(k);}
+            const uint64_t h=common::fnv1a64(m.what,common::Fnv64ShortBasis);k.id=(uint64_t(0x4a42)<<48)|(h&0xffffffffffffull);jobMarksNow.push_back(k);}
         std::string text=g.telop(s.at,now);std::u16string wide;for(unsigned char c:text)wide+=char16_t(c=='\n'?u'\n':(c>=0x20&&c<0x7f?c:'?'));
         jobTelop(now,wide);
     }
@@ -483,7 +485,7 @@ namespace mod_runtime {
             if(jobPolicy&&jobPolicy->jobs=="nobody"){strandboxSay("not published: this server takes no jobs (its policy)");break;}
             auto j=mod::jobs::parse(r.text);if(!j){strandboxSay("not published: the draft could not be read back");break;}
             // Tagged with the draft it is for: the answer names that draft, not whatever is open when it comes back.
-            jobWorker->post({"publish-sb:"+std::to_string(r.draft),"POST","/coop/job-publish","{\"job\":"+mod::jobclient::quote(mod::jobs::encodePaste(*j))+"}"});break;}
+            jobWorker->post({"publish-sb:"+std::to_string(r.draft),"POST",api::JobPublish,"{\"job\":"+::json::quote(mod::jobs::encodePaste(*j))+"}"});break;}
         case E::DryRun:{
             std::string why;
             if(const auto* x=jobGlue->runner();x&&(x->state()==mod::jobs::State::Running||x->state()==mod::jobs::State::Suspended||x->state()==mod::jobs::State::Held))why="a job is under way";
@@ -507,7 +509,7 @@ namespace mod_runtime {
         case E::OpenServer:
             if(!jobWorker){strandboxSay("not opened: a server job needs the job token (job_token) and online_server");break;}
             if(!mod::jobclient::serverId(r.text)){strandboxSay("not opened: "+r.text+" is not a server job id");break;}
-            jobWorker->post({"edit-fetch","GET","/coop/job?id="+r.text,""});break;
+            jobWorker->post({"edit-fetch","GET",std::string(api::Job)+"?id="+r.text,""});break;
         case E::OpenPaste:{
             std::string t=clipboardGet(),why;while(!t.empty()&&(t.back()=='\n'||t.back()=='\r'||t.back()==' '))t.pop_back();
             if(t.rfind("DSJ1-",0)!=0&&t.rfind("DSR1-",0)!=0)strandboxSay("not opened: the clipboard holds no DSJ1 string");
@@ -591,7 +593,7 @@ namespace mod_runtime {
         if(editor->active()&&!editorDry)for(auto& m:editor->marks(here)){
             if(jobMarksNow.size()>=mod::hudmarkers::MaxMarks)break;
             mod::hudmarkers::Mark k;k.x=float(m.at.x);k.y=float(m.at.z);k.z=float(m.at.y);   // game axes: z up
-            uint64_t h=1469598103934665603ull;for(char c:m.what){h^=uint8_t(c);h*=1099511628211ull;}k.id=(uint64_t(0x5342)<<48)|(h&0xffffffffffffull);jobMarksNow.push_back(k);}
+            const uint64_t h=common::fnv1a64(m.what,common::Fnv64ShortBasis);k.id=(uint64_t(0x5342)<<48)|(h&0xffffffffffffull);jobMarksNow.push_back(k);}
     }
     void Runtime::jobBoardKey(mod::debugmenu::Nav k){
         if(!jobBoard)return;using N=mod::debugmenu::Nav;using B=mod::jobboard::Key;

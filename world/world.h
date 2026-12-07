@@ -12,7 +12,8 @@
 #include "identity.h"
 #include "stats.h"
 #include "colours.h"
-#include "json.h"
+#include "../common/json.h"
+#include "../common/hash.h"
 #include "lostcargo.h"
 #include "wasted.h"
 #include "lockers.h"
@@ -357,6 +358,8 @@ public:
     // owner's actions in the API. Saved with the world.
     void setOwner(const std::string& account);
     std::string owner() const {std::lock_guard<std::mutex> g(lock_);return owner_;}
+    // A player of this world or its owner (signatures.h keeps the nonces of other keys apart).
+    bool knownAccount(const std::string& key) const {std::lock_guard<std::mutex> g(lock_);return players_.count(key)||(!owner_.empty()&&key==owner_);}
     // One gateway call: `name` is the last path element ("createObject"), `body` the request body as received.
     Reply call(const std::string& token,const std::string& name,const std::string& body,int64_t nowSeconds);
     json::Value snapshot(uint64_t* generation=nullptr) const;   // and the count of changes it holds

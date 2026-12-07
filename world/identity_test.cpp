@@ -100,6 +100,17 @@ static void checks(){
         for(size_t i=0;i<5;++i){auto one=makeKeys();for(size_t n=0;n<16;++n)taken+=run(all,signedCall(one,quick),1000000)==R::Ok;}
         CHECK(taken==64&&all.remembered()==64);
         Checker defaults;CHECK(NoncesMax>=NoncesPerKey*16&&NoncesPerKey>=256);}
+    {   // Throwaway keys (review X4): keys the server does not know fill a table of their own, each address a share of
+        // it, so the known players' signed calls are still taken when strangers have filled theirs.
+        Checker c(8,4,4,2);const std::string mine=account(k.pub);c.known=[&](const std::string& a){return a==mine;};Call quick;quick.body="";
+        auto stranger=[&](uint32_t address){std::string a,w;auto call=signedCall(makeKeys(),quick);return c.check(call.headers,call.method,call.target,call.body,call.server,1000000,a,w,address);};
+        CHECK(stranger(1)==R::Ok&&stranger(1)==R::Ok);
+        std::string why;{auto call=signedCall(makeKeys(),quick);std::string a;CHECK(c.check(call.headers,call.method,call.target,call.body,call.server,1000000,a,why,1)==R::Bad&&why.find("does not know")!=std::string::npos);}
+        CHECK(stranger(2)==R::Ok&&stranger(3)==R::Ok&&stranger(4)==R::Bad&&c.strangers()==4);   // the strangers' table is full
+        for(size_t i=0;i<4;++i)CHECK(run(c,signedCall(k,quick),1000000)==R::Ok);                 // a known player is not refused
+        CHECK(run(c,signedCall(k,quick),1000000)==R::Bad&&c.remembered()==8);                  // his own share stays bounded
+        // Room comes back as the strangers' times leave the window.
+        auto later=quick;later.time=1000000+WindowSeconds+1;{auto call=signedCall(makeKeys(),later);std::string a,w;CHECK(c.check(call.headers,call.method,call.target,call.body,call.server,1000000+WindowSeconds+1,a,w,1)==R::Ok&&c.strangers()==1);}}
 }
 int main(){
     vectors();forms();checks();

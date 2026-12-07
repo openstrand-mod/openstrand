@@ -1,7 +1,7 @@
 #pragma once
 // Opt-in world events between directly linked servers. This wire format is independent of the game and relay
 // envelopes. Only a server's own events travel; receiving one never creates a local player or a local event.
-#include "json.h"
+#include "../common/json.h"
 #include <cstdint>
 #include <functional>
 #include <map>

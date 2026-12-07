@@ -9,7 +9,7 @@
 // Pure logic for the server: the shape of an upload and of an ask, which stored roads an ask is answered with (the most
 // walked routes first, each player's walk fading with age), the bounds of the store, and a road's stored form. The
 // World (footpaths_world.h) holds them under its lock, applies the policy (`footpaths`, `footpath_days`) and answers.
-#include "json.h"
+#include "../common/json.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>

@@ -1,4 +1,5 @@
 #include "broadcast_client.h"
+#include "../common/hash.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -8,7 +9,7 @@ constexpr uint64_t LiveMs=3000,TeleportMs=5000,RebaseMs=1000,FetchGraceMs=300,Fe
 constexpr uint32_t IntervalCapMs=250,IntervalMarginMs=25;
 constexpr size_t Buffered=64,ClockSamples=16;
 // The core's checksum over a 128-byte frame (bytes 120..123 counted as zero).
-void checksum(Bytes& b){uint32_t h=2166136261u;for(size_t i=0;i<WireSize;++i){h^=(i>=120&&i<124)?0:b[i];h*=16777619u;}for(unsigned i=0;i<4;++i)b[120+i]=uint8_t(h>>(8*i));}
+void checksum(Bytes& b){const uint32_t h=common::fnv1a32Masked(b.data(),WireSize,120,4);for(unsigned i=0;i<4;++i)b[120+i]=uint8_t(h>>(8*i));}
 // The block a PUBLISH carries, from the core's own encoder (which clamps to the wire's envelope).
 Presence blockOf(const ds::State& s){Packet q;q.kind=ds::Kind::Presence;q.state=s;auto b=encode(q);return presenceOf(b.data());}
 // The core's decoder over a frame rebuilt around a block: every value is checked as the core checks a PRESENCE.

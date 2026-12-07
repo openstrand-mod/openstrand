@@ -1,4 +1,5 @@
 #include "unitcensus.h"
+#include "../common/json.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -159,7 +160,7 @@ void readUnit(const discovery::Sampler& s,Unit& u,const std::vector<uint32_t>& r
     }
     u.camps=unsigned(camps.size());
 }
-std::string quote(const std::string& t){std::string o="\"";for(char c:t){if(c=='"'||c=='\\')o+='\\';o+=c;}return o+"\"";}
+using ::json::quote;   // a control character in a location is escaped, so the census line stays valid JSON
 std::string place(const std::array<double,3>& p){std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);o<<p[0]<<","<<p[1]<<","<<p[2];return o.str();}
 std::string fileText(const std::optional<Holder>& h,bool searched){
     if(!searched){return "not searched";}

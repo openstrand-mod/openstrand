@@ -17,6 +17,7 @@
 // the partner's own gear over the wire is not done.
 #include "gamelayout.h"
 #include "discovery.h"
+#include "../common/hash.h"
 #include "puppet.h"
 #include "../core/core.h"
 #include <optional>
@@ -196,7 +197,7 @@ WornSet worn(const std::vector<Node>&,uint64_t image);   // what plan() would co
 // on the body at `weaponAt`: a helper name, or WeaponHolster for the helper the porter's own weapon hangs on. With
 // weaponAt empty (the default) a weapon in a set is ignored, as an older mod ignores a helper it does not have.
 constexpr const char* WeaponTag="@weapon";constexpr const char* WeaponHolster="holster";
-inline constexpr uint32_t fnv(const char* s,uint32_t h=2166136261u){return *s?fnv(s+1,(h^uint8_t(*s))*16777619u):h;}
+inline constexpr uint32_t fnv(const char* s,uint32_t h=common::Fnv32Basis){return common::fnv1a32c(s,h);}
 constexpr uint32_t WeaponHash=fnv(WeaponTag);
 std::vector<Piece> planFor(const std::vector<Node>&,uint64_t image,const WornSet&,const std::string& weaponAt={});
 size_t weapons(const std::vector<Node>&,uint64_t image);   // this porter's weapon entities (direct children)
