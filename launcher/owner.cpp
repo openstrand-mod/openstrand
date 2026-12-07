@@ -1,3 +1,4 @@
+#include "../core/api.h"
 #include "owner.h"
 #include <ctime>
 namespace launcher::owner {
@@ -13,7 +14,7 @@ std::string count(int64_t n,const char* one,const char* many){return std::to_str
 // One answer of the owner's calls: the parsed body, or why there is none.
 bool answer(const strand::Target& t,const strand::Transport& send,const std::string& method,const std::string& call,const std::string& body,Value& out,std::string& why){
     strand::Http h;
-    if(!strand::call(t,send,method,strand::base(t)+"/coop/owner/"+call,body,h)){why="The group's server did not answer.";return false;}
+    if(!strand::call(t,send,method,strand::base(t)+std::string(api::Owner)+call,body,h)){why="The group's server did not answer.";return false;}
 #ifndef MUTANT_OWNER_REFUSAL
     if(h.status!=200){why="Refused: "+strand::message(h)+".";return false;}
 #endif

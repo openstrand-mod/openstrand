@@ -4,6 +4,7 @@
 #include "strand.h"
 #include "owner.h"
 #include "../world/collection.h"
+#include "../common/fileio.h"
 #include <array>
 #include "../world/signatures.h"   // the server's check of a signed call, standing in for the server
 #include <chrono>
@@ -183,7 +184,7 @@ int main(int argc,char** argv) {
         check(a==std::vector<std::string>{"--port","49103","--bind","0.0.0.0","--prefix","w305419896","--data","D","--idle-exit","21600","--policy","friends","--relay-port","49103","--relay-key","w305419896","--default-name",h.name},"group server command line: shared world, rules and relay");
         {auto pub=h;pub.policy="public";auto b=launcher::worldArguments(pub,"D");check(b[10]=="--policy"&&b[11]=="public","the host's choice of rules for a new world");
          auto other=h;other.policy="club";rejects([&]{launcher::worldArguments(other,"D");});}
-        check(launcher::worldName("Anna")=="Anna"&&launcher::worldName("A very long name indeed")=="A very long"&&launcher::worldName("  Bo ")=="Bo"&&launcher::worldName("").empty()&&launcher::worldName("a\nb").empty()&&launcher::worldName("\xff").empty()
+        check(launcher::worldName("Anna")=="Anna"&&launcher::worldName("A very long name indeed")=="A very long"&&launcher::worldName("  Bo ")=="Bo"&&launcher::worldName("").empty()&&launcher::worldName("a\nb").empty()&&launcher::worldName("\xff").empty()&&launcher::worldName("\xc0\x80").empty()&&launcher::worldName("\xed\xa0\x80").empty()&&launcher::worldName("Ann\xed\xa0\x80").empty()
               &&launcher::worldName("\xc3\x84\xc3\x84\xc3\x84\xc3\x84\xc3\x84\xc3\x84\xc3\x84\xc3\x84\xc3\x84").size()==16,"a player's name as a server's name");
         check(a[a.size()-3]==hc.relayKey&&hc.onlineServer.find("/"+a[5]+"/")!=std::string::npos,"one key for the server and the games");
         check(launcher::networkPeers(h)=="127.0.0.1"&&launcher::networkPeers(s)=="127.0.0.1","the proxy lists the server in group play, loopback alone otherwise");
@@ -396,10 +397,11 @@ int main(int argc,char** argv) {
          f.answers["GET /w305419896/coop/mine?player=76561197960266962"]={404,"{}"};check(!st::fetchMine(t,fake(f),list,why)&&why.find("before the launcher")!=std::string::npos,"an older server has no list");}
         // HTTP in and out.
         check(st::request(t,"POST","/w1/coop/offer",{},"{}")=="POST /w1/coop/offer HTTP/1.1\r\nHost: 127.0.0.1:49103\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}","the request");
-        check(st::request(t,"GET","/w1/coop/me",{{"X-Coop-Key","ab"}},"")=="GET /w1/coop/me HTTP/1.1\r\nHost: 127.0.0.1:49103\r\nContent-Type: application/json\r\nContent-Length: 0\r\nX-Coop-Key: ab\r\nConnection: close\r\n\r\n","a signed request's headers");
+        check(st::request(t,"GET","/w1/coop/me",{{"X-Coop-Key","ab"}},"")=="GET /w1/coop/me HTTP/1.1\r\nHost: 127.0.0.1:49103\r\nX-Coop-Key: ab\r\nContent-Type: application/json\r\nContent-Length: 0\r\nConnection: close\r\n\r\n","a signed request's headers");
         st::Http got;check(st::parseResponse("HTTP/1.1 403 Forbidden\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}",got)&&got.status==403&&got.body=="{}","an answer");
-        for(auto wrong:{"HTTP/1.1 200 OK\r\n\r\n{}","HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n{}","HTTP/1.0 200 OK\r\nContent-Length: 2\r\n\r\n{}","HTTP/1.1 2x0 OK\r\nContent-Length: 2\r\n\r\n{}",
+        for(auto wrong:{"HTTP/1.1 200 OK\r\n\r\n{}","HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n{}","HTTP/1.1 200 OK\r\nContent-Length: 2\r\nNoColonLine\r\n\r\n{}","HTTP/1.1 200 OK\r\nX-A: 1\r\nx-a: 2\r\nContent-Length: 2\r\n\r\n{}","HTTP/1.1 2x0 OK\r\nContent-Length: 2\r\n\r\n{}",
                         "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Length: 2\r\n\r\n{}",""})check(!st::parseResponse(wrong,got),"an answer in no form this launcher reads");
+        check(st::parseResponse("HTTP/1.0 200 OK\r\nContent-Length: 2\r\n\r\n{}",got)&&got.status==200,"an HTTP/1.0 answer with its length");
         // A server that takes keys: every call signed with this install's key and checked as the server checks it, the
         // choices for the key's account, the game's passes taken; the secret half never in a request.
         namespace wid=world::identity;auto keys=wid::makeKeys();const std::string acct=wid::account(keys.pub);
@@ -589,6 +591,15 @@ int main(int argc,char** argv) {
     check(fs::file_size(root/"real/save")==18,"real save sentinel unchanged");
     check(launcher::backupAllowed(false)&&!launcher::backupAllowed(true),"backup requires a closed game");
     fs::create_directory_symlink(root/"real",root/"linked");rejects([&]{launcher::atomicWrite(root/"linked/child/out","x");});check(!fs::exists(root/"real/child"),"no write through linked ancestor");
+    {   // A full disk or a locked file never costs the settings file: the old text stays whole (the copy this replaced
+        // wrote straight into the .tmp, never checked the close and never flushed to the disk).
+        auto file=root/"settings-keep"/"launcher.ini";launcher::atomicWrite(file,"[launcher]\nname=Old\n");
+        common::fileFaults().writeAfter=4;rejects([&]{launcher::atomicWrite(file,"[launcher]\nname=New and longer\n");});common::fileFaults()={};
+        check(launcher::readSettingsFile(file)=="[launcher]\nname=Old\n"&&!fs::exists(root/"settings-keep"/"launcher.ini.tmp"),"a full disk leaves the old settings file whole and no .tmp");
+        common::fileFaults().move=true;rejects([&]{launcher::atomicWrite(file,"[launcher]\nname=New\n");});common::fileFaults()={};
+        check(launcher::readSettingsFile(file)=="[launcher]\nname=Old\n","a move that fails leaves the old settings file whole");
+        launcher::atomicWrite(file,"[launcher]\nname=New\n");check(launcher::readSettingsFile(file)=="[launcher]\nname=New\n","an ordinary write replaces it");
+    }
     {   // Diagnostics report: what a bug report needs, without the session secret, invites, other people's addresses
         // or the Windows user name; the newest logs only, their ends only; bounded.
         const auto npos=std::string::npos;fs::path d=root/"diag";fs::create_directories(d/"redirect-data/mod");
@@ -645,6 +656,9 @@ int main(int argc,char** argv) {
         auto second=st::saveCollection(folder/"collections",good,"Lake camp",1795000000,why);
         check(!second.empty()&&second!=file&&fs::exists(file),"a second save never overwrites the first");
         check(st::loadCollection(file,text,description,why)&&text==good,"loaded back");
+        {common::fileFaults().writeAfter=10;auto cut=st::saveCollection(folder/"collections",good,"Full disk",1795000100,why);common::fileFaults()={};
+         size_t files=0;for(auto& e:fs::directory_iterator(folder/"collections"))if(e.path().filename().string().find("Full-disk")==0)++files;
+         check(cut.empty()&&files==0&&why.find("Cannot write")==0,"a full disk saves no cut collection file and leaves no .tmp");}
         check(st::saveCollection(folder/"collections",changed,"x",0,why).empty(),"a bad collection is not saved");
         {std::ofstream(folder/"big.dsk",std::ios::binary)<<std::string(70000,'0');}
         check(!st::loadCollection(folder/"big.dsk",text,description,why)&&!st::loadCollection(folder/"none.dsk",text,description,why),"too big a file, and none");

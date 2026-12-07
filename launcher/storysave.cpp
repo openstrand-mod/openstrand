@@ -1,3 +1,4 @@
+#include "../core/api.h"
 #include "storysave.h"
 #include "owner.h"
 #include <fstream>
@@ -12,7 +13,7 @@ constexpr unsigned Attempts=3;
 constexpr unsigned Attempts=1;
 #endif
 bool exchange(const strand::Target& t,const Fetch& fetch,const std::string& method,const std::string& call,const std::string& body,strand::Http& h,std::string& why){
-    for(unsigned i=0;i<Attempts;++i){h={};if(strand::call(t,fetch,method,strand::base(t)+"/coop/"+call,body,h)){
+    for(unsigned i=0;i<Attempts;++i){h={};if(strand::call(t,fetch,method,strand::base(t)+std::string(api::Coop)+call,body,h)){
             if(h.status==200)return true;
             if(h.status!=429&&h.status<500){why=strand::message(h);return false;}}}
     why="The story checkpoint transfer did not complete.";return false;}
@@ -53,7 +54,7 @@ Download download(const strand::Target& t,const Fetch& fetch,const Meta& m,const
             while(bytes.size()<size_t(m.size)){
                 const size_t n=std::min(wire::ChunkBytes,size_t(m.size)-bytes.size());bool got=false;strand::Http h;
                 auto call="story-save-range"+query(t)+"&generation="+std::to_string(m.generation)+"&offset="+std::to_string(bytes.size())+"&size="+std::to_string(n);
-                for(unsigned i=0;i<Attempts&&!got;++i){h={};if(!strand::call(t,fetch,"GET",strand::base(t)+"/coop/"+call,"",h))continue;
+                for(unsigned i=0;i<Attempts&&!got;++i){h={};if(!strand::call(t,fetch,"GET",strand::base(t)+std::string(api::Coop)+call,"",h))continue;
                     if(h.status==409||h.status==403)return fail("The server's story checkpoint changed or is no longer available.");
                     got=h.status==200&&h.body.size()==n;}
                 if(!got)return fail("The story checkpoint download did not complete; it can resume.");
@@ -78,19 +79,19 @@ bool put(strand::Target t,const Fetch& fetch,const saves::Checkpoint& c,int64_t 
     strand::Policy p;if(!owner::connect(t,fetch,p,why))return false;
     const auto hash=wire::hash(c.bytes);Value begin=Value::object();begin.set("op","begin");begin.set("generation",gen);begin.set("size",int64_t(c.bytes.size()));begin.set("sha256",hash);begin.set("title",saves::inspect(c.bytes).title);
     if(!coverage.isNull()){if(!coverage.isObject()||coverage.dump().size()>world::storyfinish::MaxCoverage){why="Invalid completion coverage.";return false;}begin.set("coverage",coverage);}
-    strand::Http h;if(!exchange(t,fetch,"POST","owner/story-save",begin.dump(),h,why))return false;
+    strand::Http h;if(!exchange(t,fetch,"POST",api::callOf(api::OwnerStorySave),begin.dump(),h,why))return false;
     for(;;){
         Value state;try{state=json::parseFile(h.body,wire::HeaderBytes);}catch(const std::exception&){why="Invalid story upload answer.";return false;}
         if(state.get("complete").boolean()){
             if(!metadata(h.body,out)||out.hash!=hash||out.size!=int64_t(c.bytes.size())){why="Invalid story upload confirmation.";return false;}return true;}
         auto at=state.get("offset").integer();if(!state.get("offset").isInt()||at<0||at>=int64_t(c.bytes.size())){why="Invalid story upload offset.";return false;}
         Value chunk=Value::object();chunk.set("op","chunk");chunk.set("generation",gen);chunk.set("sha256",hash);chunk.set("offset",at);chunk.set("bytes",wire::hex(c.bytes.substr(size_t(at),wire::ChunkBytes)));
-        if(!exchange(t,fetch,"POST","owner/story-save",chunk.dump(),h,why))return false;
+        if(!exchange(t,fetch,"POST",api::callOf(api::OwnerStorySave),chunk.dump(),h,why))return false;
         try{auto next=json::parseFile(h.body,wire::HeaderBytes);if(!next.get("complete").boolean()&&next.get("offset").integer()<=at){why="The story upload made no progress.";return false;}}catch(const std::exception&){return false;}
     }
 }
-bool remove(strand::Target t,const Fetch& fetch,std::string& why){strand::Policy p;strand::Http h;return owner::connect(t,fetch,p,why)&&exchange(t,fetch,"POST","owner/story-save","{\"op\":\"remove\"}",h,why);}
-bool forgetFinished(strand::Target t,const Fetch& fetch,std::string& why){strand::Policy p;strand::Http h;return owner::connect(t,fetch,p,why)&&p.hostFinish&&exchange(t,fetch,"POST","owner/story-save","{\"op\":\"forget_finished\"}",h,why);}
+bool remove(strand::Target t,const Fetch& fetch,std::string& why){strand::Policy p;strand::Http h;return owner::connect(t,fetch,p,why)&&exchange(t,fetch,"POST",api::callOf(api::OwnerStorySave),"{\"op\":\"remove\"}",h,why);}
+bool forgetFinished(strand::Target t,const Fetch& fetch,std::string& why){strand::Policy p;strand::Http h;return owner::connect(t,fetch,p,why)&&p.hostFinish&&exchange(t,fetch,"POST",api::callOf(api::OwnerStorySave),"{\"op\":\"forget_finished\"}",h,why);}
 std::optional<saves::Checkpoint> Publisher::newestToPublish(const saves::Checkpoint& c,const std::filesystem::path& file,const Meta& server,int64_t now,bool running,bool exit){
     try{
         if(!std::filesystem::is_regular_file(std::filesystem::symlink_status(file))){observed_=false;return {};}

@@ -13,6 +13,7 @@ FLAGS = -std=c++17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0602 -static-libgcc -stati
 # Players' keys: ../world/identity.* on the vendored Monocypher (../vendor/monocypher).
 SRC = update.cpp publiclist.cpp jobs.cpp ../mod/jobs.cpp ../mod/route.cpp core.cpp group_features.cpp install.cpp strand.cpp owner.cpp saves.cpp testsaves.cpp ../mod/config.cpp ../redirect/path_map.cpp ../world/identity.cpp ../world/collection.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
 HEADERS = theme.h theme_win.h padnav.h padnav_win.h update.h publiclist.h publiclist_win.h jobs.h ../mod/jobs.h ../mod/storyjobs.inc ../mod/route.h group_features.h ../world/colours.h ../world/collection.h ../common/diag_log.h ../common/crash_handler.h core.h install.h ../dist/sha256.h strand.h owner.h testsaves.h testsaves_repairs.inc ../common/json.h ../world/identity.h ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h saves.h net_win.h adapters_win.h launch_win.h ../mod/config.h ../mod/identity.h ../redirect/startup_policy.h vendor/coop_invite.h
+HEADERS += ../common/http.h ../common/http_client.h ../common/fileio.h ../common/utf8.h ../common/random.h ../common/win_include.h ../core/api.h
 SRC += storysave.cpp advice.cpp
 HEADERS += storysave.h advice.h ../world/storysave_format.h
 SRC += playthroughs.cpp playflow.cpp
@@ -36,7 +37,7 @@ build/openstrand.exe: main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VO
 build/core-test: core_test.cpp $(SRC) $(HEADERS) ../world/signatures.cpp ../world/signatures.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror core_test.cpp $(SRC) ../world/signatures.cpp -o $@
 # The install core shared with Setup (install.h), in fake folders.
-build/install-test: install_test.cpp install.cpp install.h ../dist/sha256.h ../common/json.h | build
+build/install-test: install_test.cpp install.cpp install.h ../dist/sha256.h ../common/json.h ../common/fileio.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror install_test.cpp install.cpp -o $@
 build/invite-test: vendor/tests/coop_invite_test.c vendor/coop_invite.h | build
 	cc -std=c99 -O1 -g -Wall -Wextra -Ivendor $< -o $@
