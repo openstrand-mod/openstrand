@@ -72,17 +72,32 @@ test: jobs-test
 ../mod/build/identity.h: FORCE
 	$(MAKE) -C ../mod build/identity.h
 FORCE:
-test: build/core-test build/install-test build/saves-test build/testsaves-test build/invite-test ../world/build/openstrand-server ../mod/build/coop-swarm
+# The tests that used to be one recipe of `test`: one target each, so tools/test_par.py runs them side by side. `test`
+# itself has no recipe (tools/make_shard.py lists its prerequisites). Files they share are built by the rules above.
+LAUNCHER_PARTS = launcher-core-test challenges-test launcher-testsaves-test launcher-group-test launcher-identity-test launcher-owner-test launcher-collections-test launcher-invite-test
+launcher-core-test: build/core-test build/install-test build/saves-test
 	python3 -B test_core.py
-	$(MAKE) challenges-test
+launcher-testsaves-test: build/testsaves-test
 	python3 -B test_testsaves.py build/testsaves-test
+launcher-group-test: build/core-test ../world/build/openstrand-server ../mod/build/coop-swarm
 	python3 -B test_group.py build/core-test ../world/build/openstrand-server ../mod/build/coop-swarm
+launcher-identity-test: build/core-test ../world/build/openstrand-server
 	python3 -B test_identity.py build/core-test ../world/build/openstrand-server
+launcher-owner-test: build/core-test ../world/build/openstrand-server
 	python3 -B test_owner.py build/core-test ../world/build/openstrand-server
+launcher-collections-test: build/core-test ../world/build/openstrand-server
 	python3 -B test_collections.py build/core-test ../world/build/openstrand-server
+launcher-invite-test: build/invite-test
 	./build/invite-test 20000
-	python3 -B test_mutants.py
-.PHONY: all test FORCE
+# The mutants of core_test, the socket tests, the install core, saves, test saves and the invite header: one target per
+# stage of test_mutants.py (STAGE as its argument; no argument runs every stage in order).
+LAUNCHER_MUTANT_STAGES = core group identity owner collections install saves testsaves invite
+LAUNCHER_MUTANT_PARTS = $(LAUNCHER_MUTANT_STAGES:%=launcher-mutants-%)
+$(LAUNCHER_MUTANT_PARTS): launcher-mutants-%: ../world/build/openstrand-server ../mod/build/coop-swarm
+	python3 -B test_mutants.py $*
+launcher-mutants-test: $(LAUNCHER_MUTANT_PARTS)
+test: $(LAUNCHER_PARTS) $(LAUNCHER_MUTANT_PARTS)
+.PHONY: all test FORCE $(LAUNCHER_PARTS) $(LAUNCHER_MUTANT_PARTS) launcher-mutants-test
 
 STORYSAVE_SRC = storysave_test.cpp $(SRC) ../world/front.cpp ../world/dashboard.cpp ../world/travel.cpp ../world/api.cpp ../world/link_events.cpp ../world/link.cpp ../world/world.cpp ../world/stats.cpp ../world/collections.cpp ../world/signatures.cpp
 build/storysave-test: $(STORYSAVE_SRC) $(HEADERS) ../world/storysave.h ../world/front.h ../world/world.h saves_vectors.h | build

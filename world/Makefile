@@ -292,10 +292,15 @@ $(eval $(call wtest,test-jobs,build/openstrand-server,python3 -B test_jobs.py bu
 $(eval $(call wtest,test-collections,build/openstrand-server,python3 -B test_collections.py build/openstrand-server))
 $(eval $(call wtest,test-travel,build/openstrand-server,python3 -B test_travel.py build/openstrand-server))
 $(eval $(call wtest,test-contracts,build/openstrand-server,python3 -B test_contracts.py build/openstrand-server))
-$(eval $(call wtest,test-mutants-1,,python3 -B test_mutants.py 1/4))
-$(eval $(call wtest,test-mutants-2,,python3 -B test_mutants.py 2/4))
-$(eval $(call wtest,test-mutants-3,,python3 -B test_mutants.py 3/4))
-$(eval $(call wtest,test-mutants-4,,python3 -B test_mutants.py 4/4))
+# Eight shards of the flat mutant list (test_mutants.py i/8): a slice of every family each, about equally long.
+$(eval $(call wtest,test-mutants-1,,python3 -B test_mutants.py 1/8))
+$(eval $(call wtest,test-mutants-2,,python3 -B test_mutants.py 2/8))
+$(eval $(call wtest,test-mutants-3,,python3 -B test_mutants.py 3/8))
+$(eval $(call wtest,test-mutants-4,,python3 -B test_mutants.py 4/8))
+$(eval $(call wtest,test-mutants-5,,python3 -B test_mutants.py 5/8))
+$(eval $(call wtest,test-mutants-6,,python3 -B test_mutants.py 6/8))
+$(eval $(call wtest,test-mutants-7,,python3 -B test_mutants.py 7/8))
+$(eval $(call wtest,test-mutants-8,,python3 -B test_mutants.py 8/8))
 test: board-test
 all: build/openstrand-server.exe
 clean:

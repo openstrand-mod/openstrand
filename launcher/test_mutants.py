@@ -18,63 +18,80 @@ def run(args, **kwargs):
         args = shlex.split(os.environ.get('OBJCACHE', '')) + args
     return subprocess.run(args, cwd=ROOT, text=True, capture_output=True, **kwargs)
 
+# python3 test_mutants.py [STAGE ...]: the stages named (no argument: all, in order), so `make -j` can run them side by side.
+STAGES = ['core', 'group', 'identity', 'owner', 'collections', 'install', 'saves', 'testsaves', 'invite']
+stages = sys.argv[1:] or STAGES
+unknown = [s for s in stages if s not in STAGES]
+if unknown:
+    raise SystemExit('unknown stage %s (stages: %s)' % (unknown, ' '.join(STAGES)))
+
 with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
     work = Path(directory)
-    def one(name):
+    def core_exe(name):
+        """core_test built with -DMUTANT_name (the socket stages run it too, so each stage builds what it needs)."""
         exe = work/name
-        result = run(['g++', '-std=c++17', '-O1', '-Wall', '-Wextra', '-Werror', '-DMUTANT_'+name,
-                      'core_test.cpp', 'core.cpp', 'group_features.cpp', 'strand.cpp', 'owner.cpp', '../mod/config.cpp', '../redirect/path_map.cpp', *KEYS, '../world/signatures.cpp', '-o', str(exe)])
-        if result.returncode:
-            raise SystemExit(result.stderr)
+        if not exe.exists():
+            result = run(['g++', '-std=c++17', '-O1', '-Wall', '-Wextra', '-Werror', '-DMUTANT_'+name,
+                          'core_test.cpp', 'core.cpp', 'group_features.cpp', 'strand.cpp', 'owner.cpp', '../mod/config.cpp', '../redirect/path_map.cpp', *KEYS, '../world/signatures.cpp', '-o', str(exe)])
+            if result.returncode:
+                raise SystemExit(result.stderr)
+        return exe
+    def one(name):
+        exe = core_exe(name)
         with tempfile.TemporaryDirectory(dir=work) as fixture:
             result = run([str(exe), fixture])
         if result.returncode != 1 or 'launcher oracle:' not in result.stderr:
             raise SystemExit(f'SURVIVED or crashed {name}: {result.returncode}\n{result.stdout}\n{result.stderr}')
         return name
-    for name in mutants.parallel(one, ['GROUP_NO_NAME', 'STRAND_PLAY_STYLE', 'STRAND_NAME_OLD', 'COLOURS_LAUNCHER', 'CONFIG_PLAY', 'GROUP_PEER', 'GROUP_PEERS', 'GROUP_NO_RELAY', 'GROUP_KEY', 'GROUP_ID', 'GROUP_ROUTE', 'GROUP_INVITE_KIND', 'OPENSTRAND_SCHEME', 'GROUP_SAME_PC', 'DIAG_GROUP_KEY',
-                                      'GROUP_POLICY', 'STRAND_ACCOUNT', 'STRAND_PARSE', 'STRAND_WRONG_KEY', 'STRAND_OLD_SERVER', 'STRAND_SEND_FAIL', 'STRAND_FRIENDS_READ', 'STRAND_DEFAULTS', 'STRAND_PER_SERVER', 'STRAND_SETTINGS_KEEP', 'SETTINGS_UNREADABLE', 'BACKUP_LINKS', 'OUTPUT_LINKS',
-                                      'MISSING_CONFIG_CLOSES', 'TICKET_TARGET', 'TICKET_EXPIRY', 'TICKET_NETWORK', 'TICKET_LATIN1',
-                                      'KEYS_KEEP', 'STRAND_SERVER_WORLD', 'GROUP_NO_SERVER_WORLD', 'GROUP_NO_WORLD_CARGO', 'STRAND_SIGN', 'STRAND_NO_PASSES', 'GROUP_TICKET', 'GROUP_RELAY_TOKEN', 'DIAG_TICKET', 'GROUP_NOTICE_TOKEN', 'GROUP_NO_MAP', 'GROUP_NO_PINGS','GROUP_NO_HANDOVER','GROUP_NO_HANDOVER_KEY', 'GROUP_NO_ORDERS', 'GROUP_NO_COLOURS', 'GROUP_NO_TOGETHER', 'GROUP_NO_CASE_LEDGER', 'GROUP_NO_CASE_MARKERS', 'GROUP_NO_ENEMIES', 'GROUP_NO_ROADS', 'GROUP_NO_VEHICLES', 'GROUP_PAIRS', 'GROUP_NO_GEAR', 'GROUP_NO_HELP', 'GROUP_NO_CHAT', 'GROUP_QUICK_CHAT_ALWAYS', 'GROUP_NO_QUICK_CHAT', 'GROUP_NO_TRAVEL', 'GROUP_NO_STATS', 'GROUP_BUILD_RECEIVED', 'GROUP_BUILD_SETTING', 'GROUP_NO_BUILD_SOCIAL', 'GROUP_OFFER_STRAND', 'GROUP_TEST_OWN', 'STRAND_TEST_MODE', 'STRAND_NOTICE_FATAL', 'DIAG_NOTICE_TOKEN', 'STRAND_FREE_BUILD', 'STRAND_VOICE', 
-                                      'OWNER_UNSIGNED', 'OWNER_CLOCK', 'OWNER_REJECT_ALL', 'OWNER_REFUSAL', 'OWNER_REMOVE_TEXT', 'OWNER_HOST_ONLY', 'OWNER_PARSE',
-                                      'PORT_RANGE', 'BACKUP_RUNNING', 'NESTED_LAB', 'NESTED_RELEASE',
-                                      'DIAG_SECRET', 'DIAG_STEAM_ACCOUNT', 'DIAG_ADDRESS', 'DIAG_USER', 'DIAG_BOUND', 'DIAG_EXIT_CODE', 'DIAG_REASON', 'DIAG_OUTPUT', 
-                                      'LAUNCHER_COLLECTION_UNCHECKED', 'CHOICES_STORY_CASES', 'CHOICES_STORY_DIALOGS', 'CHOICES_STORY_FINISH', 'CHOICES_STORY_EARLY', 'CHOICES_STORY_OPTIONS','CHOICES_NEEDS', 'CHOICES_BODY_DEFAULT', 'CHOICES_CUTSCENE',
-                                      'CHOICES_EXTRA_NEEDS', 'CHOICES_EXTRA_OFF', 'STATUS_SCREEN_OFF_DROPPED', 'CHOICES_ROUTE_KEY_ANY', 'CHOICES_ROUTE_KEY_DROPPED', 'CHOICES_BOARD_KEY_ALWAYS', 'CHOICES_HOSTILE_KEY_ALWAYS', 'CHOICES_WINDOW_RANGE', 'CHOICES_HANDOVER_KEY_ANY', 'CHOICES_STRANDBOX_KEY_DROPPED', 'CHOICES_KEYS_CLASH', 'CHOICES_SHOUT_ALONE', 'CHOICES_HUMAN_BOSSES', 'UPGRADE_NEVER', 'UPGRADE_OWN', 'UPGRADE_FRESH_LISTS', 'UPGRADE_NO_WRITE']):
-        print('killed', name)
+    if 'core' in stages:
+        for name in mutants.parallel(one, ['GROUP_NO_NAME', 'STRAND_PLAY_STYLE', 'STRAND_NAME_OLD', 'COLOURS_LAUNCHER', 'CONFIG_PLAY', 'GROUP_PEER', 'GROUP_PEERS', 'GROUP_NO_RELAY', 'GROUP_KEY', 'GROUP_ID', 'GROUP_ROUTE', 'GROUP_INVITE_KIND', 'OPENSTRAND_SCHEME', 'GROUP_SAME_PC', 'DIAG_GROUP_KEY',
+                                          'GROUP_POLICY', 'STRAND_ACCOUNT', 'STRAND_PARSE', 'STRAND_WRONG_KEY', 'STRAND_OLD_SERVER', 'STRAND_SEND_FAIL', 'STRAND_FRIENDS_READ', 'STRAND_DEFAULTS', 'STRAND_PER_SERVER', 'STRAND_SETTINGS_KEEP', 'SETTINGS_UNREADABLE', 'BACKUP_LINKS', 'OUTPUT_LINKS',
+                                          'MISSING_CONFIG_CLOSES', 'TICKET_TARGET', 'TICKET_EXPIRY', 'TICKET_NETWORK', 'TICKET_LATIN1',
+                                          'KEYS_KEEP', 'STRAND_SERVER_WORLD', 'GROUP_NO_SERVER_WORLD', 'GROUP_NO_WORLD_CARGO', 'STRAND_SIGN', 'STRAND_NO_PASSES', 'GROUP_TICKET', 'GROUP_RELAY_TOKEN', 'DIAG_TICKET', 'GROUP_NOTICE_TOKEN', 'GROUP_NO_MAP', 'GROUP_NO_PINGS','GROUP_NO_HANDOVER','GROUP_NO_HANDOVER_KEY', 'GROUP_NO_ORDERS', 'GROUP_NO_COLOURS', 'GROUP_NO_TOGETHER', 'GROUP_NO_CASE_LEDGER', 'GROUP_NO_CASE_MARKERS', 'GROUP_NO_ENEMIES', 'GROUP_NO_ROADS', 'GROUP_NO_VEHICLES', 'GROUP_PAIRS', 'GROUP_NO_GEAR', 'GROUP_NO_HELP', 'GROUP_NO_CHAT', 'GROUP_QUICK_CHAT_ALWAYS', 'GROUP_NO_QUICK_CHAT', 'GROUP_NO_TRAVEL', 'GROUP_NO_STATS', 'GROUP_BUILD_RECEIVED', 'GROUP_BUILD_SETTING', 'GROUP_NO_BUILD_SOCIAL', 'GROUP_OFFER_STRAND', 'GROUP_TEST_OWN', 'STRAND_TEST_MODE', 'STRAND_NOTICE_FATAL', 'DIAG_NOTICE_TOKEN', 'STRAND_FREE_BUILD', 'STRAND_VOICE', 
+                                          'OWNER_UNSIGNED', 'OWNER_CLOCK', 'OWNER_REJECT_ALL', 'OWNER_REFUSAL', 'OWNER_REMOVE_TEXT', 'OWNER_HOST_ONLY', 'OWNER_PARSE',
+                                          'PORT_RANGE', 'BACKUP_RUNNING', 'NESTED_LAB', 'NESTED_RELEASE',
+                                          'DIAG_SECRET', 'DIAG_STEAM_ACCOUNT', 'DIAG_ADDRESS', 'DIAG_USER', 'DIAG_BOUND', 'DIAG_EXIT_CODE', 'DIAG_REASON', 'DIAG_OUTPUT', 
+                                          'LAUNCHER_COLLECTION_UNCHECKED', 'CHOICES_STORY_CASES', 'CHOICES_STORY_DIALOGS', 'CHOICES_STORY_FINISH', 'CHOICES_STORY_EARLY', 'CHOICES_STORY_OPTIONS','CHOICES_NEEDS', 'CHOICES_BODY_DEFAULT', 'CHOICES_CUTSCENE',
+                                          'CHOICES_EXTRA_NEEDS', 'CHOICES_EXTRA_OFF', 'STATUS_SCREEN_OFF_DROPPED', 'CHOICES_ROUTE_KEY_ANY', 'CHOICES_ROUTE_KEY_DROPPED', 'CHOICES_BOARD_KEY_ALWAYS', 'CHOICES_HOSTILE_KEY_ALWAYS', 'CHOICES_WINDOW_RANGE', 'CHOICES_HANDOVER_KEY_ANY', 'CHOICES_STRANDBOX_KEY_DROPPED', 'CHOICES_KEYS_CLASH', 'CHOICES_SHOUT_ALONE', 'CHOICES_HUMAN_BOSSES', 'UPGRADE_NEVER', 'UPGRADE_OWN', 'UPGRADE_FRESH_LISTS', 'UPGRADE_NO_WRITE']):
+            print('killed', name)
     # The socket test (test_group.py) must fail too when the games' key is not the server's, the server has no relay,
     # a joiner on the host's PC signs in or acts as the host's account, the host's rules do not reach a new world, or
     # a join goes on (or stops) when it should not. One at a time: each socket test takes the first free server port.
     def group(name):
-        result = run([sys.executable, '-B', 'test_group.py', str(work/name), '../world/build/openstrand-server', '../mod/build/coop-swarm'])
+        result = run([sys.executable, '-B', 'test_group.py', str(core_exe(name)), '../world/build/openstrand-server', '../mod/build/coop-swarm'])
         if result.returncode != 1 or 'group server oracle:' not in result.stderr:
             raise SystemExit(f'SURVIVED or crashed {name} (socket test): {result.returncode}\n{result.stdout}\n{result.stderr}')
         return name
-    for name in map(group, ['GROUP_KEY', 'GROUP_NO_RELAY', 'GROUP_SAME_PC', 'GROUP_POLICY', 'STRAND_ACCOUNT', 'STRAND_WRONG_KEY', 'STRAND_OLD_SERVER', 'STRAND_SEND_FAIL']):
-        print('killed', name, '(socket test)')
+    if 'group' in stages:
+        for name in map(group, ['GROUP_KEY', 'GROUP_NO_RELAY', 'GROUP_SAME_PC', 'GROUP_POLICY', 'STRAND_ACCOUNT', 'STRAND_WRONG_KEY', 'STRAND_OLD_SERVER', 'STRAND_SEND_FAIL']):
+            print('killed', name, '(socket test)')
     # Identity keys on the real server (test_identity.py): the game's ticket and relay token, the signed calls, the kept key.
     def keyed(name):
-        result = run([sys.executable, '-B', 'test_identity.py', str(work/name), '../world/build/openstrand-server'])
+        result = run([sys.executable, '-B', 'test_identity.py', str(core_exe(name)), '../world/build/openstrand-server'])
         if result.returncode != 1 or 'identity oracle:' not in result.stderr:
             raise SystemExit(f'SURVIVED or crashed {name} (identity socket test): {result.returncode}\n{result.stdout}\n{result.stderr}')
         return name
-    for name in map(keyed, ['GROUP_TICKET', 'GROUP_RELAY_TOKEN', 'STRAND_SIGN', 'KEYS_KEEP', 'GROUP_BUILD_RECEIVED', 'GROUP_OFFER_STRAND']):
-        print('killed', name, '(identity socket test)')
+    if 'identity' in stages:
+        for name in map(keyed, ['GROUP_TICKET', 'GROUP_RELAY_TOKEN', 'STRAND_SIGN', 'KEYS_KEEP', 'GROUP_BUILD_RECEIVED', 'GROUP_OFFER_STRAND']):
+            print('killed', name, '(identity socket test)')
     # The owner's calls on the real server (test_owner.py): signed with the owner key, one player's objects only, refusals.
     def owned(name):
-        result = run([sys.executable, '-B', 'test_owner.py', str(work/name), '../world/build/openstrand-server'])
+        result = run([sys.executable, '-B', 'test_owner.py', str(core_exe(name)), '../world/build/openstrand-server'])
         if result.returncode != 1 or 'owner oracle:' not in result.stderr:
             raise SystemExit(f'SURVIVED or crashed {name} (owner socket test): {result.returncode}\n{result.stdout}\n{result.stderr}')
         return name
-    for name in map(owned, ['OWNER_UNSIGNED', 'OWNER_REJECT_ALL', 'OWNER_REFUSAL']):
-        print('killed', name, '(owner socket test)')
+    if 'owner' in stages:
+        for name in map(owned, ['OWNER_UNSIGNED', 'OWNER_REJECT_ALL', 'OWNER_REFUSAL']):
+            print('killed', name, '(owner socket test)')
     # Collections on the real server (test_collections.py): a changed string never leaves the launcher.
     def collected(name):
-        result = run([sys.executable, '-B', 'test_collections.py', str(work/name), '../world/build/openstrand-server'])
+        result = run([sys.executable, '-B', 'test_collections.py', str(core_exe(name)), '../world/build/openstrand-server'])
         if result.returncode != 1 or 'launcher collections oracle:' not in result.stderr:
             raise SystemExit(f'SURVIVED or crashed {name} (collections socket test): {result.returncode}\n{result.stdout}\n{result.stderr}')
         return name
-    for name in map(collected, ['LAUNCHER_COLLECTION_UNCHECKED']):
-        print('killed', name, '(collections socket test)')
+    if 'collections' in stages:
+        for name in map(collected, ['LAUNCHER_COLLECTION_UNCHECKED']):
+            print('killed', name, '(collections socket test)')
     # The install core (install.h, shared with Setup): every protection of install_test.cpp has its mutant.
     def installer(name):
         exe = work/('install-'+name)
@@ -86,12 +103,13 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
         if result.returncode != 1 or 'install oracle:' not in result.stderr:
             raise SystemExit(f'SURVIVED or crashed install {name}: {result.returncode}\n{result.stdout}\n{result.stderr}')
         return name
-    for name in mutants.parallel(installer, ['OVERWRITE_FOREIGN', 'TRUSTS_EXISTENCE', 'RECEIPT_IGNORES_PENDING', 'NO_BUILD_CHECK', 'IGNORES_RUNNING',
-                                             'NO_PACKAGE_CHECK', 'STALE_KEPT', 'NO_ROLLBACK', 'UNINSTALL_DELETES_CHANGED', 'UNINSTALL_DELETES_FOREIGN',
-                                             'MANIFEST_ESCAPE', 'FOLLOWS_LINKS', 'VDF_ESCAPES', 'VDF_FIRST_ONLY', 'ACF_IGNORED', 'GAME_DUPLICATES',
-                                             'UNINSTALL_IGNORES_FAILURE', 'LEGACY_RECEIPT_REFUSED', 'MIGRATE_FOLLOWS_LINKS', 'MIGRATE_IGNORES_RUNNING',
-                                             'MIGRATE_NO_RECURSE', 'MIGRATE_OVERWRITES', 'MIGRATE_DROPS_OLD']):
-        print('killed install', name)
+    if 'install' in stages:
+        for name in mutants.parallel(installer, ['OVERWRITE_FOREIGN', 'TRUSTS_EXISTENCE', 'RECEIPT_IGNORES_PENDING', 'NO_BUILD_CHECK', 'IGNORES_RUNNING',
+                                                 'NO_PACKAGE_CHECK', 'STALE_KEPT', 'NO_ROLLBACK', 'UNINSTALL_DELETES_CHANGED', 'UNINSTALL_DELETES_FOREIGN',
+                                                 'MANIFEST_ESCAPE', 'FOLLOWS_LINKS', 'VDF_ESCAPES', 'VDF_FIRST_ONLY', 'ACF_IGNORED', 'GAME_DUPLICATES',
+                                                 'UNINSTALL_IGNORES_FAILURE', 'LEGACY_RECEIPT_REFUSED', 'MIGRATE_FOLLOWS_LINKS', 'MIGRATE_IGNORES_RUNNING',
+                                                 'MIGRATE_NO_RECURSE', 'MIGRATE_OVERWRITES', 'MIGRATE_DROPS_OLD']):
+            print('killed install', name)
     def save(name):
         exe = work/name
         result = run(['g++', '-std=c++17', '-O1', '-Wall', '-Wextra', '-Werror', '-DMUTANT_'+name,
@@ -103,8 +121,9 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
         if result.returncode != 1 or 'launcher oracle:' not in result.stderr:
             raise SystemExit(f'SURVIVED or crashed {name}: {result.returncode}\n{result.stdout}\n{result.stderr}')
         return name
-    for name in mutants.parallel(save, ['SAVE_LINKS', 'SAVE_RESIGN', 'SAVE_NAMED_OTHER', 'SAVE_PADDING', 'SAVE_TAIL']):
-        print('killed', name)
+    if 'saves' in stages:
+        for name in mutants.parallel(save, ['SAVE_LINKS', 'SAVE_RESIGN', 'SAVE_NAMED_OTHER', 'SAVE_PADDING', 'SAVE_TAIL']):
+            print('killed', name)
     # Test saves (testsaves.h): the pack against its manifest, checkpoints only, re-signed for the player, the co-op
     # saves moved aside first, never the ordinary saves, never while the game runs.
     def testsave(name):
@@ -118,26 +137,28 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
         if result.returncode != 1 or 'launcher oracle:' not in result.stderr:
             raise SystemExit(f'SURVIVED or crashed {name}: {result.returncode}\n{result.stdout}\n{result.stderr}')
         return name
-    for name in mutants.parallel(testsave, ['TESTSAVES_HASH', 'TESTSAVES_LEGACY_NAME', 'TESTSAVES_PATH', 'TESTSAVES_EXTRA', 'TESTSAVES_RESIGN', 'TESTSAVES_BACKUP', 'TESTSAVES_ORDINARY', 'TESTSAVES_RUNNING',
-                                             'REPAIR_ANY', 'REPAIR_UNVERIFIED', 'REPAIR_NO_BACKUP', 'REPAIR_LINKS', 'REPAIR_INSTALL']):
-        print('killed', name)
-    changes = [
-        ('invite-crc', 'coop_invite.h', ' || ci_crc8(b, n - 1) != b[n - 1]', '', 'coop_invite_test.c'),
-        ('invite-prefix', 'coop_invite.h', 'if (which != mine)', 'if (0 && which != mine)', 'coop_invite_test.c'),
-    ]
-    for name, header, before, after, test in changes:
-        mutant = work/name
-        shutil.copytree(ROOT/'vendor', mutant)
-        path = mutant/header
-        source = path.read_text()
-        if source.count(before) != 1:
-            raise SystemExit(f'mutant drift {name}: {source.count(before)}')
-        path.write_text(source.replace(before, after))
-        exe = mutant/'test'
-        result = run(['cc', '-std=c99', '-O1', '-I'+str(mutant), str(mutant/'tests'/test), '-o', str(exe)])
-        if result.returncode:
-            raise SystemExit(result.stderr)
-        result = run([str(exe), '1000'])
-        if result.returncode != 1 or 'FAIL' not in result.stdout:
-            raise SystemExit(f'SURVIVED or crashed {name}: {result.returncode}\n{result.stdout}\n{result.stderr}')
-        print('killed', name)
+    if 'testsaves' in stages:
+        for name in mutants.parallel(testsave, ['TESTSAVES_HASH', 'TESTSAVES_LEGACY_NAME', 'TESTSAVES_PATH', 'TESTSAVES_EXTRA', 'TESTSAVES_RESIGN', 'TESTSAVES_BACKUP', 'TESTSAVES_ORDINARY', 'TESTSAVES_RUNNING',
+                                                 'REPAIR_ANY', 'REPAIR_UNVERIFIED', 'REPAIR_NO_BACKUP', 'REPAIR_LINKS', 'REPAIR_INSTALL']):
+            print('killed', name)
+    if 'invite' in stages:
+        changes = [
+            ('invite-crc', 'coop_invite.h', ' || ci_crc8(b, n - 1) != b[n - 1]', '', 'coop_invite_test.c'),
+            ('invite-prefix', 'coop_invite.h', 'if (which != mine)', 'if (0 && which != mine)', 'coop_invite_test.c'),
+        ]
+        for name, header, before, after, test in changes:
+            mutant = work/name
+            shutil.copytree(ROOT/'vendor', mutant)
+            path = mutant/header
+            source = path.read_text()
+            if source.count(before) != 1:
+                raise SystemExit(f'mutant drift {name}: {source.count(before)}')
+            path.write_text(source.replace(before, after))
+            exe = mutant/'test'
+            result = run(['cc', '-std=c99', '-O1', '-I'+str(mutant), str(mutant/'tests'/test), '-o', str(exe)])
+            if result.returncode:
+                raise SystemExit(result.stderr)
+            result = run([str(exe), '1000'])
+            if result.returncode != 1 or 'FAIL' not in result.stdout:
+                raise SystemExit(f'SURVIVED or crashed {name}: {result.returncode}\n{result.stdout}\n{result.stderr}')
+            print('killed', name)

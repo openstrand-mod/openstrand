@@ -102,10 +102,12 @@ families.append(('cases_test.cpp',['front.cpp','api.cpp','link.cpp','world.cpp',
 with tempfile.TemporaryDirectory() as d:
     # Share unchanged objects between mutants, as the mod's runner does. MUTANT_JOBS bounds both compilation and
     # execution. Optional family filenames select a focused run; no arguments still checks every protection.
-    # A shard 'i/n' runs every n-th family from the i-th, so `make -j` can run the families side by side.
+    # A shard 'i/n' runs every n-th mutant of the flat list (family by family) from the i-th, so `make -j` can run the
+    # shards side by side: each shard gets a slice of every family and they come out about equally long whatever the
+    # families cost (round-robin by family made shards of 583, 526, 285 and 261 s).
     shard=[a for a in sys.argv[1:] if re.fullmatch(r'\d+/\d+',a)]
     if shard:
-        index,count=map(int,shard[0].split('/'));assert 1<=index<=count,'shard i/n needs 1 <= i <= n';families=families[index-1::count]
+        index,count=map(int,shard[0].split('/'));assert 1<=index<=count,'shard i/n needs 1 <= i <= n'
     elif sys.argv[1:]:
         wanted=set(sys.argv[1:]);families=[f for f in families if f[0] in wanted]
         assert {f[0] for f in families}==wanted,'unknown mutant family'
@@ -118,11 +120,13 @@ with tempfile.TemporaryDirectory() as d:
         total+=len(names)
         jobs.extend((test,sources,name) for name in select(names,[ROOT/x for x in [test,*sources]],report=False))
     if len(jobs)<total:print(f'mutants: ran {len(jobs)}, skipped {total-len(jobs)} of {total} (MUTANT_SAMPLE, MUTANT_SEED, MUTANT_BASE; see mod/mutants.py)',flush=True)
+    if shard:jobs=jobs[index-1::count]
     builds=MacroBuilds(d,[ROOT,ROOT.parent/'core',ROOT.parent/'common'])
     builds.prepare([ROOT/s for test,sources,name in jobs for s in [test,*sources]])
     def one(job):
-        test,sources,name=job;exe=Path(d)/name
-        builds.build('MUTANT_'+name,[ROOT/test,*[ROOT/s for s in sources]],exe)
+        test,sources,name=job;exe=Path(d)/(name+'-'+test.replace('.','_'))   # a macro two families name must not share a file
+        try:builds.build('MUTANT_'+name,[ROOT/test,*[ROOT/s for s in sources]],exe)
+        except subprocess.CalledProcessError as e:raise AssertionError(('BUILD FAILED',name,(e.stderr or b'')[-1200:].decode(errors='replace')))
         args=['--players','10','--seconds','20'] if test=='swarm_test.cpp' else []
         r=subprocess.run([str(exe),*args],text=True,capture_output=True,timeout=120)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED',name,r.returncode,r.stderr[-300:])
