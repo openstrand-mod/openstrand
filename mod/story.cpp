@@ -1,4 +1,5 @@
 #include "story.h"
+#include "../common/fileio.h"
 #include <cstring>
 #include <fstream>
 #include <stdexcept>
@@ -7,9 +8,7 @@ namespace fs=std::filesystem;
 namespace launcher {
 void atomicWrite(const fs::path& path,const std::string& bytes){
     fs::create_directories(path.parent_path());
-    auto temp=path;temp+=".tmp";std::error_code ec;fs::remove(temp,ec);
-    {std::ofstream f(temp,std::ios::binary|std::ios::trunc);f.exceptions(std::ios::badbit|std::ios::failbit);f.write(bytes.data(),std::streamsize(bytes.size()));f.flush();}
-    fs::rename(temp,path);
+    common::replaceFileOrThrow(path,bytes);   // flushed to the disk, moved over the old file in one step (also on Windows)
 }
 }
 namespace mod::story {

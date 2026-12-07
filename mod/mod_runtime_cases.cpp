@@ -3,6 +3,8 @@
 // the courier, and does its actions with the game's cargo calls. Axes: the core and the server use the wire's (x, y up, z);
 // the records and the game's calls use the game's (z up): swapped on the way in and out.
 #include "runtime.h"
+#include "../core/api.h"
+#include "../common/fileio.h"
 #include "pickuptarget.h"
 #include "worldgen.h"
 #include "worldpost.h"
@@ -33,13 +35,8 @@ namespace mod_runtime {
     }
     void Runtime::worldCargoSave(){
         if(worldCargoCache.empty())return;
-        try{safePath(worldCargoCache);auto temp=worldCargoCache;temp+=".tmp";safePath(temp);
-            {std::ofstream f(temp,std::ios::trunc);f<<mod::worldcargo::encode(worldCargoScope,worldCargoSet);f.close();if(!f)throw std::runtime_error("cache write failed");}
-#ifdef _WIN32
-            if(!MoveFileExW(temp.c_str(),worldCargoCache.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))throw std::runtime_error("cache replace failed");
-#else
-            std::filesystem::rename(temp,worldCargoCache);
-#endif
+        try{safePath(worldCargoCache);auto temp=worldCargoCache;temp.concat(".tmp");safePath(temp);   // the file replaceFile writes first
+            common::replaceFileOrThrow(worldCargoCache,mod::worldcargo::encode(worldCargoScope,worldCargoSet));
         }catch(const std::exception& e){noteLimited("wcache",60000,std::string("WCARGO cache unavailable: ")+e.what());}
     }
     bool Runtime::caseLog(const std::string& kind,uint64_t now,uint64_t everyMs){
@@ -246,7 +243,7 @@ namespace mod_runtime {
                 return false;};
 #endif
             auto at=serverAt();if(!at)return;
-            const std::string target=at->base+"/coop/cases",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
+            const std::string target=at->base+api::Cases,token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
             // Make refs of this run: milliseconds since 1970 times 1000 (a run makes far fewer than 1000 cases a millisecond).
             Config cc;cc.worldCargo=config.shareWorldCargo;cc.refBase=uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count())*1000;
             caseCore=std::make_unique<Core>(cc);
