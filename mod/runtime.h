@@ -523,14 +523,17 @@ struct Runtime final {
     // through an actor a look has not seen in WorldFreshMs: the world frees them). eachAuthMember gives both sources, the trap's
     // members and these, to the code that is the same for both (the sleep and wake, the animation bindings, the hits, the
     // engagement, the puppets' placing).
-    struct WorldInfo {uint64_t actor=0,enemyKey=0,group=0,seenAt=0,ai=0;uint32_t id=0;std::array<uint8_t,16> uuid{};std::array<double,3> at{};double metres=0;bool body=false;};   // body: this game has a realized body (an entity) for it: only then it claims or says it
-    mod::worldmules::Remote worldHeard;mod::worldmules::Presence nearSams;   // worldHeard: the poses of MULEs not followed yet; nearSams: the players near, with a grace
-    bool puppetViewKnown=false;std::optional<mod::authority::View> puppetView;bool puppetWantCamera=false;   // the camera of this tick, for a puppet's slide or snap
-    std::map<uint64_t,Walker> worldWalkers;std::map<uint64_t,WorldInfo> worldInfo;
-    std::set<uint64_t> worldFollowed,worldHandled;   // worldFollowed: the keys followed at the last look; worldHandled: of those, the MULEs (enemies::key) some game runs
-    uint64_t worldPorter=0,worldLookAt=0,worldNoteAt=0,worldPuppetAt=0,enemyWorldIgnored=0;bool worldPaused=false;
+    // Their state (WorldInfo, the walkers, what was heard, the camera of the tick, the counters): WorldMuleState in
+    // runtime_worldmules.h, held in worldMules (featurestate.h) and read by mod_runtime_world.cpp and mod_runtime_registry.cpp alone.
+    struct WorldInfo;struct WorldMuleState;mod::FeatureState<WorldMuleState> worldMules;
+    mod::worldmules::Presence nearSams;   // the players near, with a grace (the registry's liveSams)
+    bool puppetWantCamera=false;          // the camera of this tick is wanted, for a puppet's slide or snap (the HUD's job reads it)
+    std::set<uint64_t> worldHandled;      // of the world MULEs followed, the ones (enemies::key) some game runs
+    uint64_t enemyWorldIgnored=0;
     static constexpr uint64_t WorldFreshMs=600,WorldLookMs=200;
-    struct WorldStat {uint64_t looks=0,claims=0,sleeps=0,wakes=0,forgotten=0,dropped=0;} worldStat;
+#ifdef MOD_FAKE_NETWORK
+    void testWorldMule(uint64_t key,uint64_t* out);   // mod_test_world: followed, holder, epoch, handled, puppet steps of a herd MULE
+#endif
     struct AuthMember {uint64_t key=0,actor=0;Walker* w=nullptr;bool world=false;uint32_t groupKey=0;size_t index=0;const mod::spawnreg::Group* g=nullptr;std::string tag;};   // tag: "group K kind member I" or "world 0xKEY", for the log lines
     // Every member with an authority: the registry's trap members (sync=authority; `bodies`: also those whose bodies are kept
     // after the trap was beaten) and the world's followed MULEs; only those the table knows and whose actor was seen lately.

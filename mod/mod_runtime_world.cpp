@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "runtime_worldmules.h"
 
 // The world's own camp MULEs and Demens under the authority and puppets scheme (worldmules.h; docs/reference/features/enemies.md
 // "MULEs that react to every Sam"), and the parts of the trap members' code that both share: the iteration over every member
@@ -86,10 +87,10 @@ namespace mod_runtime {
                 AuthMember a;a.key=*mk;a.actor=w.actor;a.w=&w;a.groupKey=key;a.index=i;a.g=&g;
                 a.tag="group "+std::to_string(key)+" "+g.p.kind+" member "+std::to_string(i);
                 f(a);}}
-        for(auto& [key,w]:worldWalkers){
+        for(auto& [key,w]:worldMules->worldWalkers){
             if(!w.actor||!trapAuth.find(key))continue;
-            const auto it=worldInfo.find(key);   // an actor no look has seen lately may be freed: never read
-            if(it==worldInfo.end()||now>it->second.seenAt+WorldFreshMs)continue;
+            const auto it=worldMules->worldInfo.find(key);   // an actor no look has seen lately may be freed: never read
+            if(it==worldMules->worldInfo.end()||now>it->second.seenAt+WorldFreshMs)continue;
             AuthMember a;a.key=key;a.actor=w.actor;a.w=&w;a.world=true;a.tag="world "+hexKey(key);
             f(a);}}
     // ---- The game's AI and actor, or the fake world's herd ---------------------------------------------------------------------
@@ -148,17 +149,17 @@ namespace mod_runtime {
         const auto* e=trapAuth.find(key);if(!e)return false;
         const bool mine=e->player==config.playerId,nobody=world&&e->player==0;   // nobody: no Sam is near the MULE, it stays native in every game
         const auto ops=aiOps(actor);
-        auto info=world?worldInfo.find(key):worldInfo.end();
+        auto info=world?worldMules->worldInfo.find(key):worldMules->worldInfo.end();
         if(mine||nobody){w.puppet=false;
             if(w.slept){
-                if(ops.reach){aiWake(ops,actor);w.slept=false;++w.wakes;if(world)++worldStat.wakes;
+                if(ops.reach){aiWake(ops,actor);w.slept=false;++w.wakes;if(world)++worldMules->worldStat.wakes;
                     note((head+(nobody?" is nobody's (no Sam near it): woken, native\n":" is this game's (epoch "+std::to_string(e->epoch)+"): woken, its own AI\n")).c_str());}
                 else if(world)w.slept=false;}   // its AI is gone (the body left): nothing to wake
             return false;}
         if(!w.puppet){w.puppet=true;w.puppetAt=0;}
         // A world copy's AI can come back awake by itself (its body was made again, the camp woke it): asleep again.
-        if(world&&w.slept&&ops.reach&&info!=worldInfo.end()&&(ops.ai!=info->second.ai||(ops.state&&*ops.state==mod::mulegoal::AiRunning)))w.slept=false;
-        if(!w.slept&&ops.reach){aiSleep(ops,actor);w.slept=true;++w.sleeps;if(world){++worldStat.sleeps;if(info!=worldInfo.end())info->second.ai=ops.ai;}
+        if(world&&w.slept&&ops.reach&&info!=worldMules->worldInfo.end()&&(ops.ai!=info->second.ai||(ops.state&&*ops.state==mod::mulegoal::AiRunning)))w.slept=false;
+        if(!w.slept&&ops.reach){aiSleep(ops,actor);w.slept=true;++w.sleeps;if(world){++worldMules->worldStat.sleeps;if(info!=worldMules->worldInfo.end())info->second.ai=ops.ai;}
             note((head+" is player "+std::to_string(e->player)+"'s (epoch "+std::to_string(e->epoch)+"): asleep, a puppet\n").c_str());}
         return true;}
     void Runtime::placePuppet(uint64_t key,uint64_t actor,Walker& w,const std::string& tag,uint64_t now){
@@ -169,9 +170,9 @@ namespace mod_runtime {
         const auto at=actorAt(actor);if(!at)return;
         // Seen by this porter (either end in his view): a long move slides; not seen: put there at once. No camera read: the old rule.
         int seen=-1;
-        if(puppetViewKnown&&puppetView){   // beyond SeenMaxM a jump is not noticed, a slide of 12 m/s is (live: 25 m at 110 m, first met)
+        if(worldMules->puppetViewKnown&&worldMules->puppetView){   // beyond SeenMaxM a jump is not noticed, a slide of 12 m/s is (live: 25 m at 110 m, first met)
             constexpr double SeenMaxM=60;
-            auto near=[&](const auto& x){return std::hypot(x[0]-puppetView->at[0],x[1]-puppetView->at[1])<=SeenMaxM&&mod::authority::seen(*puppetView,x);};
+            auto near=[&](const auto& x){return std::hypot(x[0]-worldMules->puppetView->at[0],x[1]-worldMules->puppetView->at[1])<=SeenMaxM&&mod::authority::seen(*worldMules->puppetView,x);};
             seen=(near(*at)||near(m->at))?1:0;}
         const auto st=au::puppetStep(*at,m->at,w.puppetAt?now-w.puppetAt:au::PuppetEveryMs,w.puppetYaw,seen);w.puppetAt=now;
         if(!st.move)return;
@@ -181,16 +182,16 @@ namespace mod_runtime {
     // sync=authority's puppets (authority.h): each copy of another game's member placed toward the authority's place
     // (trapsteer::Mirror::where, carried forward by its speed) in small steps every PuppetEveryMs, its AI asleep.
     void Runtime::tickPuppets(uint64_t now,bool worldOnly){
-        uint64_t& gate=worldOnly?worldPuppetAt:puppetTickAt;
+        uint64_t& gate=worldOnly?worldMules->worldPuppetAt:puppetTickAt;
         if(!sampler||now<gate)return;
         ensureLeashApis();
 #ifndef MOD_FAKE_NETWORK
         if(!leashTeleport)return;
 #endif
         gate=now+mod::authority::PuppetEveryMs;
-        puppetViewKnown=false;puppetView.reset();
+        worldMules->puppetViewKnown=false;worldMules->puppetView.reset();
         if(worldOnly){   // the camera the HUD draws with, while a world copy may have to move far
-            puppetWantCamera=!worldWalkers.empty();
+            puppetWantCamera=!worldMules->worldWalkers.empty();
             mod::hudmarkers::wantCamera(puppetWantCamera||groupPingPress.holding());
             const auto anchor=anchorNow();
             if(puppetWantCamera&&anchor.pose.available){const auto p=mod::puppet::transform(anchor.pose).position;
@@ -200,45 +201,45 @@ namespace mod_runtime {
 #else
                 if(fakeCamera){cam=*fakeCamera;got=true;}
 #endif
-                if(got){puppetView=mod::authority::view(cam.at,cam.rot,{p[0],p[1],p[2]});puppetViewKnown=puppetView.has_value();}}}
+                if(got){worldMules->puppetView=mod::authority::view(cam.at,cam.rot,{p[0],p[1],p[2]});worldMules->puppetViewKnown=worldMules->puppetView.has_value();}}}
         eachAuthMember(now,false,[&](const AuthMember& a){if(a.world==worldOnly)placePuppet(a.key,a.actor,*a.w,a.tag,now);});}
     // ---- The world's MULEs ---------------------------------------------------------------------------------------------------------
     // The world went (another porter entity): every actor, AI and entity the records name is the old world's; nothing is called.
     void Runtime::worldForget(const char* why){
-        if(!worldWalkers.empty()||!worldInfo.empty()||!worldFollowed.empty())note(("WORLDMULE the world changed ("+std::string(why)+"): "+std::to_string(worldWalkers.size())+" member(s) forgotten, nothing woken\n").c_str());
-        worldStat.forgotten+=worldWalkers.size();
-        worldWalkers.clear();worldInfo.clear();worldFollowed.clear();worldHandled.clear();}
+        if(!worldMules->worldWalkers.empty()||!worldMules->worldInfo.empty()||!worldMules->worldFollowed.empty())note(("WORLDMULE the world changed ("+std::string(why)+"): "+std::to_string(worldMules->worldWalkers.size())+" member(s) forgotten, nothing woken\n").c_str());
+        worldMules->worldStat.forgotten+=worldMules->worldWalkers.size();
+        worldMules->worldWalkers.clear();worldMules->worldInfo.clear();worldMules->worldFollowed.clear();worldHandled.clear();}
     // Copies this game stopped following (or must give back): woken when asleep, their wraps undone, their records dropped.
     void Runtime::worldWake(const std::vector<uint64_t>& keys,const char* why,uint64_t now){
         (void)now;
-        for(auto key:keys){auto w=worldWalkers.find(key);auto i=worldInfo.find(key);
-            if(w==worldWalkers.end()||i==worldInfo.end()){worldWalkers.erase(key);worldInfo.erase(key);continue;}
+        for(auto key:keys){auto w=worldMules->worldWalkers.find(key);auto i=worldMules->worldInfo.find(key);
+            if(w==worldMules->worldWalkers.end()||i==worldMules->worldInfo.end()){worldMules->worldWalkers.erase(key);worldMules->worldInfo.erase(key);continue;}
             const auto ops=aiOps(w->second.actor);
             const bool asleep=ops.reach&&ops.state&&*ops.state!=mod::mulegoal::AiRunning;   // a new AI (the body came back) runs: nothing to wake
-            if(w->second.slept&&asleep){aiWake(ops,w->second.actor);++w->second.wakes;++worldStat.wakes;
+            if(w->second.slept&&asleep){aiWake(ops,w->second.actor);++w->second.wakes;++worldMules->worldStat.wakes;
                 note(("WORLDMULE "+hexKey(key)+" "+uuidText(i->second.uuid)+" is not followed any more ("+why+"): woken\n").c_str());}
             else if(w->second.slept)note(("WORLDMULE "+hexKey(key)+" "+uuidText(i->second.uuid)+" is not followed any more ("+why+"): its AI is not asleep any more, nothing to wake\n").c_str());
             poseRelease(key);
-            worldWalkers.erase(w);worldInfo.erase(i);}}
+            worldMules->worldWalkers.erase(w);worldMules->worldInfo.erase(i);}}
     void Runtime::worldRestore(uint64_t now){
-        if(worldWalkers.empty()||!sampler||worldPaused)return;
-        const auto anchor=anchorNow();if(!anchor.pose.available||anchor.entity!=worldPorter)return;
+        if(worldMules->worldWalkers.empty()||!sampler||worldMules->worldPaused)return;
+        const auto anchor=anchorNow();if(!anchor.pose.available||anchor.entity!=worldMules->worldPorter)return;
 #ifdef MOD_FAKE_NETWORK
         const auto mules=fakeHerd.mules();
 #else
         const auto mules=censusNow().mules(*sampler);
 #endif
         std::vector<mod::worldmules::Kept> kept;
-        for(const auto& [key,w]:worldWalkers){const auto i=worldInfo.find(key);if(i==worldInfo.end())continue;
+        for(const auto& [key,w]:worldMules->worldWalkers){const auto i=worldMules->worldInfo.find(key);if(i==worldMules->worldInfo.end())continue;
             mod::worldmules::Kept k;k.key=key;k.address=w.actor;k.id=i->second.id;k.uuid=i->second.uuid;k.slept=w.slept;kept.push_back(k);}
         const auto rel=mod::worldmules::release(kept,{},mules,!mules.empty(),true);
         worldWake(rel.wake,"the feature module is reloaded",now);
-        for(auto key:rel.forget){worldWalkers.erase(key);worldInfo.erase(key);}}
+        for(auto key:rel.forget){worldMules->worldWalkers.erase(key);worldMules->worldInfo.erase(key);}}
     void Runtime::tickWorldMules(uint64_t now,std::vector<mod::trapsteer::Member>& mine,std::set<uint64_t>& authKeys,std::vector<mod::authority::Sam>& sams,bool& samsRead){
         namespace wm=mod::worldmules;namespace au=mod::authority;namespace ts=mod::trapsteer;
         const bool want=config.groupEnemyAuthority&&crowd&&sampler;
-        if(!want&&worldWalkers.empty()&&worldInfo.empty()&&worldFollowed.empty()){worldHandled.clear();return;}
-        authKeys.insert(worldFollowed.begin(),worldFollowed.end());   // what stays tracked while this look reads nothing
+        if(!want&&worldMules->worldWalkers.empty()&&worldMules->worldInfo.empty()&&worldMules->worldFollowed.empty()){worldHandled.clear();return;}
+        authKeys.insert(worldMules->worldFollowed.begin(),worldMules->worldFollowed.end());   // what stays tracked while this look reads nothing
         if(!sampler)return;
         ensureLeashApis();
         const auto anchor=anchorNow();const uint64_t world=anchor.pose.available?anchor.entity:0;
@@ -249,10 +250,10 @@ namespace mod_runtime {
 #endif
         // No porter, loading, Game Over or a private room: nothing is read or written (the world frees its actors). What was put to
         // sleep stays recorded: it is woken once the same world is back and its actors are in the list, forgotten when it is another.
-        if(!world||going){worldPaused=true;return;}
-        if(worldPorter&&world!=worldPorter)worldForget("another porter");
-        worldPorter=world;worldPaused=false;
-        ++worldStat.looks;
+        if(!world||going){worldMules->worldPaused=true;return;}
+        if(worldMules->worldPorter&&world!=worldMules->worldPorter)worldForget("another porter");
+        worldMules->worldPorter=world;worldMules->worldPaused=false;
+        ++worldMules->worldStat.looks;
 #ifdef MOD_FAKE_NETWORK
         const auto mules=fakeHerd.mules();
 #else
@@ -264,11 +265,11 @@ namespace mod_runtime {
         if(!samsRead){sams=liveSams();samsRead=true;}
         std::optional<double> otherM;
         for(const auto& s:sams)if(s.player!=config.playerId){const double d=std::hypot(s.at[0]-here[0],s.at[1]-here[1]);if(!otherM||d<*otherM)otherM=d;}
-        const auto picks=wm::select(mules,here,worldFollowed,following,otherM,worldHeard.fresh(now),config.playerId);
+        const auto picks=wm::select(mules,here,worldMules->worldFollowed,following,otherM,worldMules->worldHeard.fresh(now),config.playerId);
         std::set<uint64_t> now_;
         for(const auto& pk:picks){const auto& m=mules[pk.index];
             now_.insert(pk.key);
-            auto& info=worldInfo[pk.key];auto& w=worldWalkers[pk.key];
+            auto& info=worldMules->worldInfo[pk.key];auto& w=worldMules->worldWalkers[pk.key];
             if(w.actor!=m.address){const bool was=w.actor!=0;w=Walker{};w.actor=m.address;if(was)info.ai=0;}
             info.actor=m.address;info.id=m.id;info.uuid=m.uuid;info.enemyKey=mod::enemies::key(m.uuid);info.group=pk.group;info.at=m.position;info.metres=pk.metres;info.seenAt=now;
 #ifdef MOD_FAKE_NETWORK
@@ -282,11 +283,11 @@ namespace mod_runtime {
                 ds::broadcast::SteerNews n;n.source=pk.player;ds::broadcast::SteerGroup g;ds::broadcast::SteerPose sp;sp.key=pk.key;sp.position=pk.at;sp.flags=ts::Alive;g.poses.push_back(sp);n.groups.push_back(g);
                 trapMirror.heard(n,now);
                 note(("WORLDMULE "+hexKey(pk.key)+" "+uuidText(m.uuid)+": followed for the place player "+std::to_string(pk.player)+" says ("+std::to_string(int(std::hypot(pk.at[0]-m.position[0],pk.at[1]-m.position[1])))+" m from this game's copy)\n").c_str());}
-            worldHeard.forget(pk.key);
+            worldMules->worldHeard.forget(pk.key);
             std::optional<au::Vec3> place=m.position;   // this game's own copy, when its authority is silent or nobody's
             if(!trapAuth.mine(pk.key,config.playerId)){if(const auto at=trapMirror.where(pk.key,now))place=at->at;}
             const auto why=info.body?trapAuth.decide(pk.key,place,sams,config.playerId,now):au::Why::None;   // no body here: followed, never claimed
-            if(why!=au::Why::None){++worldStat.claims;
+            if(why!=au::Why::None){++worldMules->worldStat.claims;
                 note(("WORLDMULE "+hexKey(pk.key)+" "+uuidText(m.uuid)+": this game takes it ("+au::name(why)+", epoch "+std::to_string(trapAuth.find(pk.key)->epoch)+authorityScores(pk.key,sams,now)+")\n").c_str());}
             trapMirror.member(pk.key,trapAuth.of(pk.key));
             const auto* e=trapAuth.find(pk.key);
@@ -294,37 +295,43 @@ namespace mod_runtime {
             authorityAi(pk.key,m.address,w,true,"WORLDMULE "+hexKey(pk.key)+" "+uuidText(m.uuid),now);}
         // What stopped being followed: slept copies woken (when their actor is in this look), the rest dropped.
         std::vector<mod::worldmules::Kept> kept;
-        for(const auto& [key,w]:worldWalkers){const auto i=worldInfo.find(key);if(i==worldInfo.end())continue;
+        for(const auto& [key,w]:worldMules->worldWalkers){const auto i=worldMules->worldInfo.find(key);if(i==worldMules->worldInfo.end())continue;
             mod::worldmules::Kept k;k.key=key;k.address=w.actor;k.id=i->second.id;k.uuid=i->second.uuid;k.slept=w.slept;kept.push_back(k);}
         const auto rel=wm::release(kept,now_,mules,readable,!following);
         if(!rel.wake.empty())worldWake(rel.wake,following?"out of reach, or no other player near":"the option is off or this game is not in play",now);
-        for(auto key:rel.forget){auto w=worldWalkers.find(key);
-            if(w!=worldWalkers.end()&&w->second.slept)note(("WORLDMULE "+hexKey(key)+": a slept copy is not in the list any more: dropped without a call\n").c_str());
-            ++worldStat.forgotten;worldWalkers.erase(key);worldInfo.erase(key);}
-        worldFollowed=now_;authKeys.insert(now_.begin(),now_.end());
+        for(auto key:rel.forget){auto w=worldMules->worldWalkers.find(key);
+            if(w!=worldMules->worldWalkers.end()&&w->second.slept)note(("WORLDMULE "+hexKey(key)+": a slept copy is not in the list any more: dropped without a call\n").c_str());
+            ++worldMules->worldStat.forgotten;worldMules->worldWalkers.erase(key);worldMules->worldInfo.erase(key);}
+        worldMules->worldFollowed=now_;authKeys.insert(now_.begin(),now_.end());
         worldHandled.clear();
-        for(const auto& key:now_)if(const auto* e=trapAuth.find(key);e&&e->player!=0){const auto i=worldInfo.find(key);if(i!=worldInfo.end())worldHandled.insert(i->second.enemyKey);}
-        if(now>=worldNoteAt&&(!now_.empty()||worldStat.sleeps||worldStat.wakes)){worldNoteAt=now+10000;
+        for(const auto& key:now_)if(const auto* e=trapAuth.find(key);e&&e->player!=0){const auto i=worldMules->worldInfo.find(key);if(i!=worldMules->worldInfo.end())worldHandled.insert(i->second.enemyKey);}
+        if(now>=worldMules->worldNoteAt&&(!now_.empty()||worldMules->worldStat.sleeps||worldMules->worldStat.wakes)){worldMules->worldNoteAt=now+10000;
             size_t mineN=0,puppetN=0;for(auto key:now_){const auto* e=trapAuth.find(key);if(e&&e->player==config.playerId)++mineN;else if(e&&e->player)++puppetN;}
-            note(("WORLDMULE followed "+std::to_string(now_.size())+" mine "+std::to_string(mineN)+" puppets "+std::to_string(puppetN)+" claims "+std::to_string(worldStat.claims)+" sleeps "+std::to_string(worldStat.sleeps)
-                +" wakes "+std::to_string(worldStat.wakes)+" forgotten "+std::to_string(worldStat.forgotten)+" looks "+std::to_string(worldStat.looks)+"\n").c_str());}
+            note(("WORLDMULE followed "+std::to_string(now_.size())+" mine "+std::to_string(mineN)+" puppets "+std::to_string(puppetN)+" claims "+std::to_string(worldMules->worldStat.claims)+" sleeps "+std::to_string(worldMules->worldStat.sleeps)
+                +" wakes "+std::to_string(worldMules->worldStat.wakes)+" forgotten "+std::to_string(worldMules->worldStat.forgotten)+" looks "+std::to_string(worldMules->worldStat.looks)+"\n").c_str());}
     }
     void Runtime::runWorldMules(){
         const uint64_t now=mod::nowMs();size_t n=0;
-        for(const auto& [key,i]:worldInfo){
-            const auto* e=trapAuth.find(key);const auto w=worldWalkers.find(key);
+        for(const auto& [key,i]:worldMules->worldInfo){
+            const auto* e=trapAuth.find(key);const auto w=worldMules->worldWalkers.find(key);
             std::ostringstream o;o<<"WORLDMULE key "<<hexKey(key)<<" uuid "<<uuidText(i.uuid)<<" actor "<<hexKey(i.actor);
-            if(!e){o<<" player - epoch - mine no native yes puppet no asleep "<<(w!=worldWalkers.end()&&w->second.slept?"yes":"no")<<" cond - engaged - porter_m "<<int(i.metres)<<" untracked";}
-            else{o<<" player "<<(e->player?std::to_string(e->player):std::string("-"))<<" native "<<(e->player?"no":"yes")<<" epoch "<<int(e->epoch)<<" mine "<<(e->player==config.playerId?"yes":"no")<<" puppet "<<(w!=worldWalkers.end()&&w->second.puppet?"yes":"no")
-                <<" asleep "<<(w!=worldWalkers.end()&&w->second.slept?"yes":"no");
+            if(!e){o<<" player - epoch - mine no native yes puppet no asleep "<<(w!=worldMules->worldWalkers.end()&&w->second.slept?"yes":"no")<<" cond - engaged - porter_m "<<int(i.metres)<<" untracked";}
+            else{o<<" player "<<(e->player?std::to_string(e->player):std::string("-"))<<" native "<<(e->player?"no":"yes")<<" epoch "<<int(e->epoch)<<" mine "<<(e->player==config.playerId?"yes":"no")<<" puppet "<<(w!=worldMules->worldWalkers.end()&&w->second.puppet?"yes":"no")
+                <<" asleep "<<(w!=worldMules->worldWalkers.end()&&w->second.slept?"yes":"no");
                 std::string cond="-";if(const auto h=hitActorOf(key))if(const auto v=readVitals(*h))cond=mod::enemyhit::conditionName(v->cond);
                 const auto eng=engageView(key);
                 o<<" cond "<<cond<<" engaged "<<(eng?eng->engaged:std::string("-"))<<" porter_m "<<int(i.metres)<<" heard_ms "<<(now-e->heardAt);}
             {std::array<double,3> at{};if(sampler->read(i.actor+mod::spawners::ActorPosition,at.data(),24)&&std::isfinite(at[0]))o<<std::fixed<<std::setprecision(2)<<" at "<<at[0]<<" "<<at[1]<<" "<<at[2];}
             o<<"\n";note(o.str().c_str());++n;}
-        note(("WORLDMULE "+std::to_string(n)+" member(s), this game player "+std::to_string(config.playerId)+", followed "+std::to_string(worldFollowed.size())+", handled "+std::to_string(worldHandled.size())
-            +", claims "+std::to_string(worldStat.claims)+" sleeps "+std::to_string(worldStat.sleeps)+" wakes "+std::to_string(worldStat.wakes)+" forgotten "+std::to_string(worldStat.forgotten)
-            +", down events ignored "+std::to_string(enemyWorldIgnored)+(worldPaused?" (paused: loading)":"")+(config.groupEnemyAuthority?"":" (option off)")+"\n").c_str());}
+        note(("WORLDMULE "+std::to_string(n)+" member(s), this game player "+std::to_string(config.playerId)+", followed "+std::to_string(worldMules->worldFollowed.size())+", handled "+std::to_string(worldHandled.size())
+            +", claims "+std::to_string(worldMules->worldStat.claims)+" sleeps "+std::to_string(worldMules->worldStat.sleeps)+" wakes "+std::to_string(worldMules->worldStat.wakes)+" forgotten "+std::to_string(worldMules->worldStat.forgotten)
+            +", down events ignored "+std::to_string(enemyWorldIgnored)+(worldMules->worldPaused?" (paused: loading)":"")+(config.groupEnemyAuthority?"":" (option off)")+"\n").c_str());}
+#ifdef MOD_FAKE_NETWORK
+    void Runtime::testWorldMule(uint64_t key,uint64_t* out){
+        for(const auto& [k,i]:worldMules->worldInfo)if(i.enemyKey==key){const auto* e=trapAuth.find(k);const auto w=worldMules->worldWalkers.find(k);
+            out[0]=worldMules->worldFollowed.count(k)?1:0;out[1]=e?e->player:0;out[2]=e?e->epoch:0;out[4]=worldHandled.count(key)?1:0;out[5]=w!=worldMules->worldWalkers.end()?w->second.puppetSteps:0;}
+    }
+#endif
 #ifndef _WIN32
 #pragma GCC visibility pop
 #endif

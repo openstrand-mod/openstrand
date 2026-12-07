@@ -3,6 +3,7 @@
 #include "runtime_hits.h"
 #include "runtime_enemyanim.h"
 #include "runtime_worldbts.h"
+#include "runtime_worldmules.h"
 #include "codepatch.h"
 #include "gamelayout.h"
 
@@ -536,7 +537,7 @@ namespace mod_runtime {
             return;}
         for(const auto& g:n.groups)for(const auto& p:g.poses){const uint64_t k=mod::authority::bare(p.key);
             if(!trapAuth.find(k)){   // a world MULE this game does not track (yet): its authority's last word, for worldmules::select
-                if(config.groupEnemyAuthority&&mod::worldmules::isWorld(k))worldHeard.note(k,n.source,mod::authority::epochOf(p.key),p.position,now);
+                if(config.groupEnemyAuthority&&mod::worldmules::isWorld(k))worldMules->worldHeard.note(k,n.source,mod::authority::epochOf(p.key),p.position,now);
                 else if(config.groupGazerAuthority&&mod::trapsteer::isBtKey(k))wbt->wbtHeard.note(k,n.source,mod::authority::epochOf(p.key),p.position,now);   // a world gazer this game does not track (yet)
                 continue;}
             const uint64_t was=trapAuth.of(k);
@@ -610,7 +611,7 @@ namespace mod_runtime {
         namespace ts=mod::trapsteer;
         // The registry's traps (jobs) and the world's MULEs (group_enemy_authority) share the table, the mirror and the STEER.
         const bool traps=jobGlue&&crowd&&sampler&&spawnRegReady;
-        const bool world=crowd&&sampler&&(config.groupEnemyAuthority||!worldWalkers.empty()||!worldFollowed.empty()||!wbt->wbtWalkers.empty()||!wbt->wbtFollowed.empty());
+        const bool world=crowd&&sampler&&(config.groupEnemyAuthority||!worldMules->worldWalkers.empty()||!worldMules->worldFollowed.empty()||!wbt->wbtWalkers.empty()||!wbt->wbtFollowed.empty());
         if(!traps&&!world){if(!trapSteerByOwner.empty()){trapSteerByOwner.clear();trapMirror.forget();trapOwner.forget();trapAuth.forget();}return;}
         if(now<trapSteerAt)return;trapSteerAt=now+200;
         trapSteerByOwner.clear();
@@ -770,7 +771,7 @@ namespace mod_runtime {
         if(mod::mulehit::installed())if(const uint64_t e=mod::actorlayout::actorEntity(*sampler,actor))mod::mulehit::allow(e,600);   // a puppet's own queue must take the authority's defeat
         enemyDefeat(actor,kind);
         // A world MULE: this is the authority's word, not a fall to tell the others of (group_enemies' down events would echo it).
-        if(mod::worldmules::isWorld(key)){const auto i=worldInfo.find(key);if(i!=worldInfo.end())enemySync.applied(i->second.enemyKey);}
+        if(mod::worldmules::isWorld(key)){const auto i=worldMules->worldInfo.find(key);if(i!=worldMules->worldInfo.end())enemySync.applied(i->second.enemyKey);}
         note(("ENEMYHIT condition key "+mod::bosstrap::hexText(key)+" down "+mod::enemyhit::conditionName(kind)+"\n").c_str());}
     bool Runtime::fallenOrStruck(uint64_t key,uint64_t now){
         const auto* e=trapAuth.find(key);if(!e||e->player==config.playerId||now>e->heardAt+mod::authority::StaleMs)return false;   // its own, or its authority is silent: the usual rule
