@@ -282,7 +282,7 @@ namespace mod_runtime {
         fakePlace(t,ground);return true;
 #elif defined(_WIN32)
         if(!sampler)return false;
-        auto porter=mod::join::readPorter(*sampler);if(!porter.readable)return false;
+        auto porter=mod::join::readPorter(*sampler,localNow());if(!porter.readable)return false;
         try{
             if(ground){if(!rideTeleport)return false;rideTeleport(porter.player,t);}
             else{if(!keepOut)keepOut=mod::join::nativeTeleportExact(*sampler);keepOut(porter.player,t);}
@@ -338,7 +338,7 @@ namespace mod_runtime {
     void Runtime::watchGoto(uint64_t now){
         if(!gotoUntil)return;
         if(now>=gotoUntil||inEvent){gotoUntil=0;return;}
-        auto porter=mod::join::readPorter(*sampler);if(!porter.readable)return;
+        auto porter=mod::join::readPorter(*sampler,localNow());if(!porter.readable)return;
         if(!mod::join::liftedOff(gotoAsked.position,porter.position))return;
         gotoUntil=0;
         std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);o<<"RIDE goto: lifted "<<porter.position[2]-gotoAsked.position[2]<<" m above the asked height";
@@ -373,7 +373,7 @@ namespace mod_runtime {
             else if(text.rfind("place ",0)==0&&text.size()>stamp.size()&&text.compare(text.size()-stamp.size(),stamp.size(),stamp)==0){
                 // Lab test: put this porter exactly at X Y Z (game axes) facing HEADING degrees (0 = +x, 90 = +y), no ground placement.
 #ifdef _WIN32
-                double x=0,y=0,z=0,h=0;auto porter=mod::join::readPorter(*sampler);
+                double x=0,y=0,z=0,h=0;auto porter=mod::join::readPorter(*sampler,localNow());
                 try{
                     if(std::sscanf(text.c_str()+6,"%lf %lf %lf %lf",&x,&y,&z,&h)==4&&std::isfinite(x)&&std::isfinite(y)&&std::isfinite(z)&&std::isfinite(h)&&porter.readable&&!inEvent){
                         auto exact=mod::join::nativeTeleportExact(*sampler);double r=h*3.14159265358979323846/180.0;float c=float(std::cos(r)),sn=float(std::sin(r));
@@ -389,7 +389,7 @@ namespace mod_runtime {
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
                 if(!rideTeleport){try{rideTeleport=mod::join::nativeTeleport(*sampler);}catch(const std::exception& e){note((std::string("RIDE goto unavailable: ")+e.what()+"\n").c_str());}}
 #endif
-                double x=0,y=0,z=0;auto porter=mod::join::readPorter(*sampler);
+                double x=0,y=0,z=0;auto porter=mod::join::readPorter(*sampler,localNow());
                 if(rideTeleport&&std::sscanf(text.c_str()+5,"%lf %lf %lf",&x,&y,&z)==3&&std::isfinite(x)&&std::isfinite(y)&&std::isfinite(z)
                    &&porter.readable&&!inEvent){mod::puppet::Transform t;t.position={x,y,z};t.rotation=porter.rotation;rideTeleport(porter.player,t);
                     gotoAsked=t;gotoUntil=now+mod::join::GotoWatchMs;note("RIDE goto done\n");}

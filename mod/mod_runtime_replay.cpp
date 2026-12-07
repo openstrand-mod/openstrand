@@ -95,7 +95,7 @@ namespace mod_runtime {
         const auto step=roomLanding.step(mod::roomexit::landLook(*sampler,sampler->base),ui,now);
         if(step==S::Off||step==S::Wait)return;
         if(step==S::Expired){log("ROOMEXIT landing expired: the porter was not moved\n");mod::roomexit::state(*sampler,sampler->base,ui,log);return;}
-        const auto porter=mod::join::readPorter(*sampler);
+        const auto porter=mod::join::readPorter(*sampler,localNow());
         if(step==S::Report){
             if(porter.readable)log(mod::roomexit::describe(mod::roomexit::arrival(roomLanding.at(),porter.position),porter.position));
             else log("ROOMEXIT landed: porter unreadable\n");

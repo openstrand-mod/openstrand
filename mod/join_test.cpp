@@ -72,13 +72,16 @@ struct Image {
         put<uint64_t>(0x2000,base+0x1800);put<uint64_t>(0x2000+0xa8,base+0x1200);
         put<uint64_t>(0x2100,base+0x1900);put<uint64_t>(0x2100+0x20,base+0x1600);
         put<uint64_t>(0x2800,base+0x2000);put<uint64_t>(0x2870,base+0x2a00);put<uint64_t>(0x2a00,base+0x2100); // player, player+0x70, entity
-        // Player path: manager slot -> manager, selection record (index 0, mode 1, kind 2), manager+0x48 -> player.
+        // Player path (localplayer.h): manager slot (the image's, read here at 0x2c00) -> manager, its list (count +0x38,
+        // items +0x40) -> the player whose number (+0x88) is 0. The selection record and cached pick +0x48 are not read.
         put<uint64_t>(0x2c00,base+0x2d00);put<uint64_t>(0x2d48,base+0x2800);
+        put<int32_t>(0x2d38,1);put<uint64_t>(0x2d40,base+0x2d80);put<uint64_t>(0x2d80,base+0x2800);put<uint32_t>(0x2888,0);
         put<int32_t>(0x2e00,0);put<int32_t>(0x2e04,1);put<int32_t>(0x2e08,2);put<uint64_t>(0x2e10,0);
         const double at[3]={1,2,3};const float r[9]={1,0,0,0,1,0,0,0,1};std::memcpy(bytes.data()+0x2ac8,at,24);std::memcpy(bytes.data()+0x2ae0,r,36);
     }
     mod::discovery::Sampler sampler(){
         mod::discovery::Sampler s([this](uint64_t at,void* out,size_t n){
+            if(at==base+mod::game::PlayerManager::Slot)at=base+0x2c00;
             if(at<base||at-base>=bytes.size()||n>bytes.size()-(at-base))return false;
             std::memcpy(out,bytes.data()+at-base,n);return true;},base);
         s.sections={{base+0x1000,0x1000,true},{base+0x2000,0x1000,false}};s.signatures.resize(6);
@@ -134,7 +137,10 @@ int main(){
     {Image i;auto s=i.sampler();auto p=readPorter(s);
         CHECK(p.readable&&p.player==i.base+0x2800&&p.entity==i.base+0x2a00&&p.position==std::array<double,3>({1,2,3})&&p.rotation[4]==1);}
     {Image i;i.put<double>(0x2ad0,std::numeric_limits<double>::quiet_NaN());auto s=i.sampler();auto p=readPorter(s);CHECK(!p.readable&&!p.player);}
-    {Image i;i.put<int32_t>(0x2e04,2);auto s=i.sampler();CHECK(!readPorter(s).readable);}
+    {Image i;i.put<int32_t>(0x2e04,2);auto s=i.sampler();CHECK(readPorter(s).readable);}   // the selection record does not decide
+    {Image i;i.put<uint32_t>(0x2888,1);auto s=i.sampler();CHECK(!readPorter(s).readable);}  // no player number 0
+    {Image i;auto s=i.sampler();auto l=mod::localplayer::resolve(s);i.put<uint64_t>(0x2d80,i.base+0x2900);   // the chain changed after resolving
+     CHECK(l.found()&&!readPorter(s,l).readable&&readPorter(s).readable==false);}
     {Image i;auto s=i.sampler();s.signatures.clear();CHECK(!readPorter(s).readable);}
     // Pinned code identity on a fake image.
     {Image i;CHECK(i.verify().empty());}

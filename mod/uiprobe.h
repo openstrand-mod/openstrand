@@ -109,6 +109,7 @@
 //
 // Pure: the parser, the text conversion, the resource images, the readers on a Sampler, the scan and the Lab on injected
 // calls. Windows only: native().
+#include "gamelayout.h"
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -137,7 +138,8 @@ constexpr uint64_t GuideCurrent=0x30,GuideHideAsked=0x122,GuideShownFlag=0x240;
 constexpr uint32_t RefCount=0x10000;   // RTTIRefObject +0x18 (the game masks 0x3fffff): never reaches zero
 constexpr uint32_t MaxFunction=0x14a,MaxStyle=2,PriorityCommon=2;constexpr size_t MaxGuides=16,MaxTimers=16;
 // Mission telop (the order tracker).
-constexpr uint64_t PlayerManager=0x7bc7568,ManagerCount=0x38,ManagerList=0x40,PlayerNumber=0x88,PlayerView=0xd0,ViewHud=0x610,HudLogicCount=0x1a8,HudLogics=0x1b0;
+constexpr uint64_t PlayerManager=game::PlayerManager::Slot,ManagerCount=game::PlayerManager::Count,ManagerList=game::PlayerManager::Players,
+    PlayerNumber=game::Player::Number,PlayerView=game::PlayerGame::View,ViewHud=0x610,HudLogicCount=0x1a8,HudLogics=0x1b0;
 constexpr uint64_t TrackerVtable=0x3e56d58,HudTextVtable=0x3f1bc10,TextString=0x150,SetTextRva=0x3646c40;
 constexpr uint64_t TrackerState=0x680,TrackerMission=0x80,TrackerTodo=0xd0,MissionStride=0x1f8,TodoStride=0x88,TrackerTodoCount=0x268;
 constexpr uint64_t TodoText=0x28,TodoBg=0x30,MissionName=0x20,MissionNameBg=0x28;

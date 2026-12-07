@@ -1,5 +1,6 @@
 #pragma once
 #include "discovery.h"
+#include "localplayer.h"
 #include <array>
 #include <string>
 namespace mod {
@@ -18,6 +19,7 @@ class PoseReader {
     const discovery::Sampler& sampler_;
 public:
     explicit PoseReader(const discovery::Sampler& sampler):sampler_(sampler) {}
-    Pose read() const;
+    Pose read() const;                                  // resolves the local porter itself (localplayer.h)
+    Pose read(const localplayer::Local&) const;         // the porter resolved once this tick (Runtime::localNow)
 };
 }

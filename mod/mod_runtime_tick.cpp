@@ -1001,15 +1001,12 @@ namespace mod_runtime {
                 else if(auto snapshot=mod::cargosnapshot::parse(text,mod::runStamp());snapshot){
                     uint64_t manager=0;if(cargoManagerSlot)sampler->read(cargoManagerSlot,&manager,8);
                     mod::cargosnapshot::Context c;if(anchor.pose.available)c.porter=anchor.pose.position;
-                    // Only name a porter index when the existing selection and carried-record readers agree.
-                    if(anchor.entity&&sampler->signatures.size()==6){auto slot=sampler->signatures[0].targets.find("player_manager_global");
-                        uint64_t pm=0,entity=0;
-                        if(slot!=sampler->signatures[0].targets.end()&&sampler->read(slot->second,&pm,8)&&pm){
-                            auto selected=sampler->selectPlayer(pm);
-                            if(selected.player&&sampler->read(selected.player+0x70,&entity,8)&&entity==anchor.entity)
-                                if(auto carried=mod::carry::readCarried(*sampler,anchor.entity,sampler->base+mod::carry::ComponentVtable,manager))
-                                    for(const auto& r:*carried)c.porters[r.index]=unsigned((selected.slot-pm-0x48)/8);
-                        }
+                    // Only name a porter index when the local player (number 0, localplayer.h) and the carried-record
+                    // readers agree on the porter.
+                    if(anchor.entity&&sampler->signatures.size()==6){const auto local=localNow();
+                        if(local.found()&&local.entity==anchor.entity)
+                            if(auto carried=mod::carry::readCarried(*sampler,anchor.entity,sampler->base+mod::carry::ComponentVtable,manager))
+                                for(const auto& r:*carried)c.porters[r.index]=0u;   // the local porter is player number 0
                     }
                     mod::cargosnapshot::scan(*sampler,manager,cargoManagerVtable,*snapshot,c,[this](const std::string& line){note(line.c_str());});
                 }

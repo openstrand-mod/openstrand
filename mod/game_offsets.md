@@ -417,8 +417,10 @@ pressed Continue; the manager global is null at the main menu. With the entity a
   - Decoding: `01 00` for the whole run
   - Evidence: matches the game's own predicate for the local human.
 
-Still UNVERIFIED: lifetime across reload and death, behaviour in vehicles, the slow selection path, and a world/region id
-(the transform has no extra word for it). H6 (WorldNode) is not needed for presence while H4/H5 hold.
+Still UNVERIFIED: lifetime across reload and death, behaviour in vehicles, and a world/region id (the transform has no
+extra word for it). The slow selection path never runs in this build: the selection record at `image+0x4b1acb8` is constant
+.data `{0, 1, 2, 0}` with no write site, so the mod no longer reads it and finds the porter as the game's own lookup
+`0x23c60b0(manager, 0)` does, player number 0 of the manager's list (`localplayer.h`). H6 (WorldNode) is not needed for presence while H4/H5 hold.
 
 ## Unknowns and required next evidence
 

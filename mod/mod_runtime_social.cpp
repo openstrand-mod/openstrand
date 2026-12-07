@@ -1256,7 +1256,7 @@ namespace mod_runtime {
         switch(rider.tick(l)){
             case mod::passenger::Do::GetOn:{
                 if(boardTo&&rideTeleport){   // the game's teleport with its ground placement (a dismount first), then the hold
-                    auto porter=mod::join::readPorter(*sampler);
+                    auto porter=mod::join::readPorter(*sampler,localNow());
                     try{if(porter.readable){rideTeleport(porter.player,*boardTo);std::ostringstream o;o<<"PASSENGER moved to the vehicle first ("<<std::fixed<<std::setprecision(1)
                         <<here->position[2]-at->position[2]<<" m above the vehicle) to "<<boardTo->position[0]<<","<<boardTo->position[1]<<","<<boardTo->position[2]<<"\n";note(o.str().c_str());}}
                     catch(const std::exception& e){note((std::string("PASSENGER move to the vehicle failed: ")+e.what()+"\n").c_str());}}

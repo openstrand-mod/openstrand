@@ -121,6 +121,7 @@ namespace mod_runtime {
                 twinApi.effects=[](uint64_t,bool){};
 #else
                 auto twinApi=mod::puppet::nativeDoubleApi(*sampler);
+                twinApi.local=[this]{return anchorNow();};   // the porter resolved once a tick, as everywhere (localplayer.h)
 #ifdef _WIN32
                 {   // the creation-callback guard (guard_win.h), once the call site is known to be the one read
                     const uint8_t want[8]={0xff,0xd0,0xb0,0x01,0x48,0x83,0xc4,0x28};uint8_t got[8]{};   // call rax; mov al,1; add rsp,0x28
@@ -228,7 +229,7 @@ namespace mod_runtime {
             }
             presence=std::make_unique<mod::PresenceLog>([this](const std::string& line){return writePresence(line);},uint64_t(config.presenceLogMaxMiB)*1024*1024,[this](const char* s){note(s);});
             auto* raw=sampler.get();
-            auto g=std::make_unique<mod::GameProvider>([raw]{return mod::PoseReader(*raw).read();},mod::nowUs,presence.get());
+            auto g=std::make_unique<mod::GameProvider>([this,raw]{return mod::PoseReader(*raw).read(localNow());},mod::nowUs,presence.get());
             // What the porter rides travels in every presence packet (read-only; vehicle.h). Kind changes are logged.
             {auto rides=std::make_shared<mod::vehicle::Reader>(*raw);auto lastKind=std::make_shared<int>(-1);
              auto steerVar=std::make_shared<mod::puppet::FloatVariable>();
@@ -236,7 +237,7 @@ namespace mod_runtime {
 #ifdef MOD_FAKE_NETWORK
                 if(fakeRideKind){localVehicle={true,fakeRideKind,p.position,p.rotation,mod::nowMs(),FakeOwnVehicle};return mod::rideFrom(fakeRideKind,p.position,p.rotation,p.position);}   // mod_test_set_ride_kind
 #endif
-                auto o=rides->read(mod::nowUs());mod::Ride r;
+                auto o=rides->read(mod::nowUs(),localNow());mod::Ride r;
 #ifdef MOD_FAKE_NETWORK
                 if(fakeRide.kind){   // the fake porter rides (mod_test_set_ride_offset): his vehicle beside him, facing north
                     const std::array<double,3> at{p.position[0]+fakeRide.offset[0],p.position[1]+fakeRide.offset[1],p.position[2]+fakeRide.offset[2]};

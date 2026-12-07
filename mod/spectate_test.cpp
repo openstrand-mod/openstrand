@@ -323,15 +323,17 @@ int main(){
     //    player, the stack bottom..top, the game's component lookup and the plain cameras whose resource may be copied.
     {
         fakemem::Fake g;
-        const uint64_t B=g.base,slot=B+0x8000,manager=B+0x8100,list=B+0x8200,p0=B+0x8300,p1=B+0x8400,porter=B+0x6000;
-        g.put<uint64_t>(0x8000,manager);g.put<int32_t>(0x8138,2);g.put<uint64_t>(0x8140,list);
+        // The fake's player manager (localplayer.h reads it through the image slot) lists p0, then p1.
+        const uint64_t B=g.base,list=B+0x8200,p0=B+0x8300,p1=B+0x8400,porter=B+0x6000;
+        g.put<int32_t>(fakemem::Fake::Manager+0x38,2);g.put<uint64_t>(fakemem::Fake::Manager+0x40,list);
         g.put<uint64_t>(0x8200,p0);g.put<uint64_t>(0x8208,p1);
         g.put<uint32_t>(0x8388,1);g.data[0x8378]=1;g.put<uint64_t>(0x8370,porter);          // p0: player number 1
         g.put<uint32_t>(0x8488,0);g.data[0x8478]=1;g.data[0x8479]=0;g.put<uint64_t>(0x8470,porter);
         auto s=g.sampler();
-        CHECK(findPlayer(s,slot,porter)==p1);
-        CHECK(findPlayer(s,slot,B+0x1234)==0);
-        CHECK(playerLive(s,slot,p1)&&!playerLive(s,slot,p0));
+        CHECK(findPlayer(s,porter)==p1);
+        CHECK(findPlayer(s,B+0x1234)==0);
+        CHECK(playerLive(s,p1)&&!playerLive(s,p0));
+        g.data[0x8479]=1;CHECK(findPlayer(s,porter)==0&&!playerLive(s,p1));g.data[0x8479]=0;   // not a local human
         // Stack: three weak entries (camera + 0x20), the middle one emptied by the game.
         const uint64_t camA=B+0x9000,camB=B+0x9400,camC=B+0x9800,camVt=B+0xff00,otherVt=B+0xff08,third=B+0xa000;
         g.put<int32_t>(0x84e8,3);g.put<uint64_t>(0x84f0,B+0x8800);

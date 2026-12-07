@@ -99,20 +99,19 @@ std::string verifyMoveCode(const discovery::Sampler& s,const MoveSites& m) {
     if(!slot(s,s.base+m.entityVtable,v)||v!=s.base+m.entityType||!slot(s,s.base+m.entityVtable+m.entitySlot,v)||v!=s.base+m.placeOnGround)return "DSPlayerEntity vtable differs";
     return {};
 }
-Porter readPorter(const discovery::Sampler& s) {
+Porter readPorter(const discovery::Sampler& s) {   // nothing is read through an unvalidated sampler
+    return readPorter(s,s.signatures.size()==6?localplayer::resolve(s):localplayer::Local{});}
+Porter readPorter(const discovery::Sampler& s,const localplayer::Local& local) {
+    namespace g=game;
     Porter p;
     try {
         if(s.signatures.size()!=6)return p;
-        auto managerSlot=s.signatures.at(0).targets.at("player_manager_global");
-        uint64_t manager=0,entity=0;if(!slot(s,managerSlot,manager)||!manager)return p;
-        auto selected=s.selectPlayer(manager);if(!selected.player)return p;
-        if(!slot(s,selected.player+0x70,entity)||!entity||entity>=0x0000800000000000ull)return p;
+        if(!local.found()||!local.entity)return p;
+        const uint64_t entity=local.entity;
         Porter a,b;
-        for(Porter* r:{&a,&b})if(!s.readStrict(entity+0xc8,r->position.data(),24)||!s.readStrict(entity+0xe0,r->rotation.data(),36))return p;
-        uint64_t manager2=0,player2=0,entity2=0;
-        if(!slot(s,managerSlot,manager2)||manager2!=manager||!slot(s,selected.slot,player2)||player2!=selected.player
-           ||!slot(s,selected.player+0x70,entity2)||entity2!=entity||a.position!=b.position||a.rotation!=b.rotation)return p;
-        p=a;p.player=selected.player;p.entity=entity;p.readable=finite(p);
+        for(Porter* r:{&a,&b})if(!s.readStrict(entity+g::Entity::Position,r->position.data(),24)||!s.readStrict(entity+g::Entity::Rotation,r->rotation.data(),36))return p;
+        if(!localplayer::same(s,local)||a.position!=b.position||a.rotation!=b.rotation)return p;
+        p=a;p.player=local.record;p.entity=entity;p.readable=finite(p);
         if(!p.readable)p.player=p.entity=0;
     } catch(const std::exception&) {return Porter{};}
     return p;
@@ -121,7 +120,7 @@ bool movableIdentity(const discovery::Sampler& s,uint64_t player,uint64_t entity
     uint64_t v=0,e=0;
     if(!player||player>=0x0000800000000000ull||!entity||entity>=0x0000800000000000ull)return false;
 #ifndef MUTANT_MOVE_IDENTITY
-    if(!slot(s,player,v)||v!=s.base+m.playerVtable||!slot(s,player+0x70,e)||e!=entity||!slot(s,entity,v)||v!=s.base+m.entityVtable)return false;
+    if(!slot(s,player,v)||v!=s.base+m.playerVtable||!slot(s,player+game::Player::Entity,e)||e!=entity||!slot(s,entity,v)||v!=s.base+m.entityVtable)return false;
 #endif
     return true;
 }
@@ -134,7 +133,7 @@ std::function<void(uint64_t,const puppet::Transform&)> nativeTeleport(const disc
     auto teleport=reinterpret_cast<TeleportFn>(s.base+MoveSites{}.playerTeleport);
     return [&s,teleport](uint64_t player,const puppet::Transform& t){
         uint64_t entity=0;
-        if(!slot(s,player+0x70,entity)||!movableIdentity(s,player,entity))throw std::runtime_error("join move: player identity changed");
+        if(!slot(s,player+game::Player::Entity,entity)||!movableIdentity(s,player,entity))throw std::runtime_error("join move: player identity changed");
         alignas(16) puppet::Transform copy=t;teleport(player,&copy,2,0);
     };
 }
@@ -145,7 +144,7 @@ std::function<void(uint64_t,const puppet::Transform&)> nativeTeleportExact(const
     auto teleport=reinterpret_cast<TeleportFn>(s.base+MoveSites{}.playerTeleport);
     return [&s,teleport](uint64_t player,const puppet::Transform& t){
         uint64_t entity=0;
-        if(!slot(s,player+0x70,entity)||!movableIdentity(s,player,entity))throw std::runtime_error("join move: player identity changed");
+        if(!slot(s,player+game::Player::Entity,entity)||!movableIdentity(s,player,entity))throw std::runtime_error("join move: player identity changed");
         alignas(16) puppet::Transform copy=t;teleport(player,&copy,0,0);
     };
 }

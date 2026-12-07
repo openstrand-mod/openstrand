@@ -205,8 +205,9 @@ constexpr uint64_t Units=0x28;
 namespace VehicleEntity {
 constexpr uint64_t Type=0x4c4,Variant=0x4c8,Appearance=0x664;
 }
-namespace DSVehicleMotorbike { constexpr uint64_t Vtable=0x3e25db8; }
-namespace DSVehicleTruck { constexpr uint64_t Vtable=0x3e26790; }
+namespace DSVehicleMotorbike { constexpr uint64_t Vtable=0x3e25db8,GetRTTI=0x2f6bb60,Descriptor=0x4ca65a0; }
+namespace DSVehicleTruck { constexpr uint64_t Vtable=0x3e26790,GetRTTI=0x2f6bcb0,Descriptor=0x4ca6d60; }
+namespace DSVehicleSpeedCar { constexpr uint64_t Vtable=0x3e274d8,GetRTTI=0x2f6bc10,Descriptor=0x4ca7660; }
 namespace DSVehicleMotorbikeGameActorUnit { constexpr uint64_t Vtable=0x3e261c0; }
 namespace DSVehicleTruckGameActorUnit { constexpr uint64_t Vtable=0x3e26b98; }
 

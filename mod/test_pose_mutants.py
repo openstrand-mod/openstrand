@@ -8,6 +8,7 @@ SOURCES = ['pose.cpp', 'providers.cpp', 'discovery.cpp', '../core/core.cpp']
 P = 'pose.cpp'
 V = 'providers.cpp'
 D = 'discovery.cpp'
+L = 'localplayer.h'   # the one local-player resolver every reader uses
 mutants = [
  # (mutant name, test to run, [(file, before, after)])
  ('axes not swapped', 'convert_axes', [(V, 's.position={p.position[0],p.position[2],p.position[1]};', 's.position={p.position[0],p.position[1],p.position[2]};')]),
@@ -27,21 +28,27 @@ mutants = [
  ('presence not rate limited', 'presence_rate', [(V, 'if(started_ && (us<last_ || us-last_<PeriodUs)) return false;', '')]),
  ('presence not size bounded', 'presence_cap', [(V, 'if(!budget_.append(text.size()))', 'if(false)')]),
  ('presence keeps writing after failure', 'presence_write_failure', [(V, 'if(!write_(text)) {stopped_=true;', 'if(!write_(text)) {stopped_=false;')]),
- ('manager null accepted', 'pose_manager_null', [(P, 'if(!manager||manager>=0x0000800000000000ULL) return fail("manager null");', ''), (D, 'if(!manager){r.reason="manager null";return r;}', '')]),
- ('slow selection path followed', 'pose_slow_path', [(D, 'mode==1&&kind==2&&other==0&&index>=0&&index<64) {\n            auto slot', 'index>=0&&index<64) {\n            auto slot')]),
- ('bad index accepted', 'pose_bad_index', [(D, 'mode==1&&kind==2&&other==0&&index>=0&&index<64) {\n            auto slot', 'mode==1&&kind==2&&other==0&&index>=0) {\n            auto slot')]),
- ('index ignored', 'pose_index_selects_slot', [(D, 'add(manager,0x48+8*uint64_t(index))', 'add(manager,0x48+16)')]),
- ('player null accepted', 'pose_player_null', [(D, 'if(!p||p>=0x0000800000000000ULL){r.reason="player null";return r;}', '')]),
- ('entity null accepted', 'pose_entity_null', [(P, 'if(!entity||entity>=0x0000800000000000ULL) return fail("entity null");', '')]),
+ ('manager null accepted', 'pose_manager_null', [(L, 'if(!pointerLike(l.manager)){l.manager=0;l.reason="manager null";return l;}', '')]),
+ ('selection record followed', 'pose_slow_selection', [(L, 'if(!read(s,l.manager+g::PlayerManager::Count,count)', 'int32_t sel[4]{};if(!s.read(s.base+g::PlayerManager::Selection,sel,16)||sel[1]!=1||sel[2]!=2||sel[3]!=0)count=0;else if(!read(s,l.manager+g::PlayerManager::Count,count)')]),
+ ('cached pick read', 'pose_cached_pick_ignored', [(L, 'l.slot=l.list+8ull*uint32_t(i);l.record=p;break;', 'l.slot=l.manager+g::PlayerManager::Cached+16;read(s,l.slot,l.record);break;')]),
+ ('missing player 0 accepted', 'pose_player_null', [(L, 'if(!l.record){l.reason="no player 0";return l;}', '')]),
+ ('any player number accepted', 'pose_no_player_0', [(L, 'if(number!=0)continue;', '')]),
+ ('first entry taken', 'pose_number_picks_entry', [(L, 'if(number!=0)continue;', 'if(number!=0){l.slot=l.list;l.record=p;break;}')]),
+ ('bad entry ends the walk', 'pose_bad_entry_skipped', [(L, '||!pointerLike(p)||!read(s,p+g::Player::Number,number))continue;', '||!pointerLike(p)||!read(s,p+g::Player::Number,number))break;')]),
+ ('player cap removed', 'pose_list_cap', [(L, 'count<1||count>MaxPlayers', 'count<1')]),
+ ('empty list accepted', 'pose_list_cap', [(L, 'count<1||count>MaxPlayers', 'count>MaxPlayers')]),
+ ('list null accepted', 'pose_list_null', [(L, '||!pointerLike(l.list)){', '){')]),
+ ('entity null accepted', 'pose_entity_null', [(P, 'if(!entity) return fail("entity null");', '')]),
  ('non-finite position accepted', 'pose_nonfinite_position', [(P, 'for(double v:p.position) if(!std::isfinite(v)) return fail("non-finite pose");', '')]),
  ('non-finite rotation accepted', 'pose_nonfinite_rotation', [(P, 'for(float v:p.rotation) if(!std::isfinite(v)) return fail("non-finite pose");', '')]),
  ('local-human flags unchecked', 'pose_not_human', [(P, 'if(human[0]!=1||human[1]!=0) return fail("not local human");', '')]),
  ('only the first human byte checked', 'pose_not_human', [(P, 'human[0]!=1||human[1]!=0', 'human[0]!=1')]),
- ('unreadable pose accepted', 'pose_unreadable', [(P, 'if(!s.read(entity+0xe0,p.rotation.data(),36)) return fail("pose unreadable");', 's.read(entity+0xe0,p.rotation.data(),36);')]),
- ('coherence recheck removed', 'pose_incoherent_entity', [(P, 'if(!same) return fail("incoherent chain");', '')]),
- ('entity recheck removed', 'pose_incoherent_entity', [(P, '&&entity2==entity', '')]),
- ('player recheck removed', 'pose_incoherent_player', [(P, '&&player2==player', '')]),
- ('manager recheck removed', 'pose_incoherent_manager', [(P, '&&manager2==manager', '')]),
+ ('unreadable pose accepted', 'pose_unreadable', [(P, 'if(!s.read(entity+g::Entity::Rotation,p.rotation.data(),36)) return fail("pose unreadable");', 's.read(entity+g::Entity::Rotation,p.rotation.data(),36);')]),
+ ('coherence recheck removed', 'pose_incoherent_entity', [(P, 'if(!localplayer::same(s,local)) return fail("incoherent chain");', '')]),
+ ('entity recheck removed', 'pose_incoherent_entity', [(L, '&&read(s,l.record+g::Player::Entity,entity)&&(pointerLike(entity)?entity:0)==l.entity', '')]),
+ ('player recheck removed', 'pose_incoherent_player', [(L, '&&read(s,l.slot,record)&&record==l.record', '')]),
+ ('list recheck removed', 'pose_incoherent_list', [(L, '&&read(s,l.manager+g::PlayerManager::Players,list)&&list==l.list', '')]),
+ ('manager recheck removed', 'pose_incoherent_manager', [(L, 'read(s,s.base+g::PlayerManager::Slot,manager)&&manager==l.manager', 'true')]),
  ('torn copies accepted', 'pose_torn', [(D, '||std::memcmp(x,y,n)!=0', '')]),
 ]
 with tempfile.TemporaryDirectory() as tmp:

@@ -1,4 +1,5 @@
 #include "spectate.h"
+#include "localplayer.h"
 #include "codepins.h"
 #include <algorithm>
 #include <atomic>
@@ -110,25 +111,18 @@ std::optional<puppet::Transform> followCamera(const std::array<double,3>& target
 }
 
 namespace {
-bool localHuman(const discovery::Sampler& s,uint64_t p){
-    uint32_t number=1;uint8_t human[2]{};
-    return p&&s.read(p+0x88,&number,4)&&number==0&&s.read(p+0x78,human,2)&&human[0]!=0&&human[1]==0;
-}
-template<class F> uint64_t eachPlayer(const discovery::Sampler& s,uint64_t managerSlot,F f){
-    uint64_t manager=0,list=0;int32_t count=0;
-    if(!q(s,managerSlot,manager)||!manager||!s.read(manager+0x38,&count,4)||count<=0||count>16||!q(s,manager+0x40,list)||!list)return 0;
-    for(int32_t i=0;i<count;++i){uint64_t p=0;if(q(s,list+8ull*uint32_t(i),p)&&localHuman(s,p)&&f(p))return p;}
-    return 0;
-}
 bool contains(const std::vector<uint64_t>& v,uint64_t x){return x&&std::find(v.begin(),v.end(),x)!=v.end();}
 }
 
-uint64_t findPlayer(const discovery::Sampler& s,uint64_t managerSlot,uint64_t porter){
+uint64_t findPlayer(const discovery::Sampler& s,uint64_t porter){
     if(!porter)return 0;
-    return eachPlayer(s,managerSlot,[&](uint64_t p){uint64_t owner=0;return q(s,p+0x70,owner)&&owner==porter;});
+    const auto l=localplayer::resolve(s);
+    return l.found()&&l.localHuman()&&l.entity==porter?l.record:0;
 }
-bool playerLive(const discovery::Sampler& s,uint64_t managerSlot,uint64_t player){
-    return player&&eachPlayer(s,managerSlot,[&](uint64_t p){return p==player;})==player;
+bool playerLive(const discovery::Sampler& s,uint64_t player){
+    if(!player)return false;
+    const auto l=localplayer::resolve(s);
+    return l.found()&&l.localHuman()&&l.record==player;
 }
 std::optional<std::vector<uint64_t>> readStack(const discovery::Sampler& s,uint64_t player){
     int32_t count=0;uint64_t entries=0;
@@ -803,11 +797,11 @@ StackApi nativeStackApi(discovery::Sampler& s,std::function<bool()> gameThread){
     auto made=std::make_shared<puppet::Api>(puppet::nativeApi(s));
     struct Mine{uint64_t camera=0,resourceRef=0,vtable=0;};auto mine=std::make_shared<Mine>();
     auto* sp=&s;
-    const uint64_t slot=s.base+PlayerManagerSlot,camVt=s.base+CameraVtable,resVt=s.base+CameraResourceVtable,third0=s.base+ThirdPersonType,third1=s.base+DSThirdPersonType;
+    const uint64_t camVt=s.base+CameraVtable,resVt=s.base+CameraResourceVtable,third0=s.base+ThirdPersonType,third1=s.base+DSThirdPersonType;
     const std::vector<uint64_t> third={third0,third1};
     StackApi api;
-    api.player=[sp,slot](uint64_t porter){return findPlayer(*sp,slot,porter);};
-    api.live=[sp,slot](uint64_t player){return playerLive(*sp,slot,player);};
+    api.player=[sp](uint64_t porter){return findPlayer(*sp,porter);};
+    api.live=[sp](uint64_t player){return playerLive(*sp,player);};
     api.stack=[sp](uint64_t player){return readStack(*sp,player);};
     auto ours=[sp,camVt,mine](uint64_t cam){
         uint64_t vt=0,ref=0;uint8_t mode=0xff;

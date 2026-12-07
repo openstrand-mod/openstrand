@@ -17,7 +17,7 @@ SRC = casemarkers.cpp bodypool.cpp hotload.cpp hotload_host.cpp spawnfront.cpp s
 HEADERS = wrapguard.h bodypool.h hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h trapsteer.h worldmules.h enemyanim.h muleengage.h enemyhit.h posehook.h mulehit.h enemypose.h animmsg.h authority.h moverclamp.h whaleclamp.h mulepool.h weaponslots.h spawnreg.h spawnkinds.h trapopts.h assets.h btareas.h muleat.h bossapi.h unitcensus.h godmode.h multiboss.h bosstrap.h humanload.h arenakinds.h arenaload.h arenaplan.h bossstate.h roomexit.h vehiclebody.h fast_timers.h death_pose.h photo_mode.h groupmules.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h storycases.h cutscenevote.h ../world/cutscenevote.h ../world/storycases.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h jobeditor.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h patrolpath.h enemy_poses.h signals.h ui.h orderload.h carts.h controls.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h ordernames.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h multitarget.h writewatch.h mstate.h mstate_glue.inc tarstructs.h tarstructs_glue.inc labreads.h labreads_glue.inc runtime.h lpredirect.h perception.h perception_hooks.h
 SRC += cargo_snapshot.cpp
 HEADERS += cargo_snapshot.h
-HEADERS += modlog.h safecopy.h safecopy.inc codepins.h gamelayout.h bt_layout.h
+HEADERS += modlog.h safecopy.h safecopy.inc codepins.h gamelayout.h bt_layout.h localplayer.h
 HEADERS += caseledger.h casecourier.h
 SRC += bt_identity.cpp bt_authority.cpp bt_snapshot.cpp btworld.cpp mod_runtime_bts.cpp
 HEADERS += bt_identity.h bt_authority.h bt_snapshot.h btworld.h
@@ -577,7 +577,7 @@ layout-audit:
 test: layout-audit
 .PHONY: all identity host test FORCE
 
-build/vehicle-test: vehicle_test.cpp vehicle.cpp vehicle.h discovery.cpp fake_memory.h discovery_signatures.h | build
+build/vehicle-test: vehicle_test.cpp vehicle.cpp vehicle.h discovery.cpp fake_memory.h discovery_signatures.h localplayer.h gamelayout.h | build
 	$(CXX) $(FLAGS) vehicle_test.cpp vehicle.cpp discovery.cpp -o $@
 vehicle-test: build/vehicle-test
 	./build/vehicle-test
@@ -586,7 +586,7 @@ vehicle-test: build/vehicle-test
 
 
 
-build/discovery-test: discovery_test.cpp discovery.cpp discovery.h discovery_signatures.h | build
+build/discovery-test: discovery_test.cpp discovery.cpp discovery.h discovery_signatures.h localplayer.h gamelayout.h | build
 	$(CXX) $(FLAGS) discovery_test.cpp discovery.cpp -o $@
 discovery-test: build/discovery-test
 	./build/discovery-test
@@ -602,9 +602,9 @@ pose-test: build/pose-test
 
 build/game-thread-test: game_thread_test.cpp game_thread.cpp discovery.cpp game_thread.h codepins.h mod.h fake_memory.h | build
 	$(CXX) $(FLAGS) game_thread_test.cpp game_thread.cpp discovery.cpp -o $@
-build/puppet-test: puppet_test.cpp puppet.cpp pose.cpp discovery.cpp puppet.h codepins.h | build
+build/puppet-test: puppet_test.cpp puppet.cpp pose.cpp discovery.cpp puppet.h codepins.h localplayer.h gamelayout.h | build
 	$(CXX) $(FLAGS) puppet_test.cpp puppet.cpp pose.cpp discovery.cpp -o $@
-build/double-test: double_test.cpp double.cpp puppet.cpp pose.cpp discovery.cpp double.h mulecargo.h controls.h puppet.h fake_memory.h | build
+build/double-test: double_test.cpp double.cpp puppet.cpp pose.cpp discovery.cpp double.h mulecargo.h controls.h puppet.h fake_memory.h localplayer.h gamelayout.h | build
 	$(CXX) $(FLAGS) double_test.cpp double.cpp puppet.cpp pose.cpp discovery.cpp -o $@
 double-test: build/double-test
 	./build/double-test
@@ -940,7 +940,7 @@ test: spawners-test
 # Native room exit event, with one mutant for each gate and transaction protection.
 ROOMEXIT_SRC = roomexit_test.cpp roomexit.cpp discovery.cpp
 ROOMEXIT_MUTANTS = ROOMEXIT_READ ROOMEXIT_LAB ROOMEXIT_THREAD ROOMEXIT_REPLAY ROOMEXIT_UI ROOMEXIT_RIDING ROOMEXIT_ROOM ROOMEXIT_ARENA ROOMEXIT_SIGNATURE ROOMEXIT_RECEIVER ROOMEXIT_IDLE ROOMEXIT_QUEUED ROOMEXIT_CONTROL ROOMEXIT_ORDER ROOMEXIT_PREPARED ROOMEXIT_LAYOUT ROOMEXIT_ACK ROOMEXIT_STAY ROOMEXIT_RESTORE_WORLD ROOMEXIT_DESTINATION ROOMEXIT_BOUNDS ROOMEXIT_FACILITY ROOMEXIT_LAND_ROOM ROOMEXIT_LAND_BUSY ROOMEXIT_LAND_LOADED ROOMEXIT_LAND_UI ROOMEXIT_LAND_ONCE ROOMEXIT_LAND_EXPIRE ROOMEXIT_LAND_LIFT ROOMEXIT_LOAD_ROOM ROOMEXIT_LOAD_ARENA ROOMEXIT_LOAD_SAVING ROOMEXIT_LOAD_SLOT
-build/roomexit-test: $(ROOMEXIT_SRC) roomexit.h ui.h discovery.h | build
+build/roomexit-test: $(ROOMEXIT_SRC) roomexit.h ui.h discovery.h localplayer.h gamelayout.h | build
 	$(CXX) $(FLAGS) $(ROOMEXIT_SRC) -o $@
 .PHONY: roomexit-test
 roomexit-test: build/roomexit-test
@@ -1030,7 +1030,7 @@ test: ordernames-test
 build/guard-test: guard_test.cpp guard_win.h | build
 	$(CXX) $(FLAGS) guard_test.cpp -o $@
 TESTMODE_SRC = testmode_test.cpp testmode.cpp vitals.cpp discovery.cpp ../core/core.cpp
-build/testmode-test: $(TESTMODE_SRC) testmode.h cargo.h vitals.h | build
+build/testmode-test: $(TESTMODE_SRC) testmode.h cargo.h vitals.h localplayer.h gamelayout.h | build
 	$(CXX) $(FLAGS) $(TESTMODE_SRC) -o $@
 build/vitals-test: vitals_test.cpp vitals.cpp vitals.h discovery.cpp ../core/core.cpp | build
 	$(CXX) $(FLAGS) vitals_test.cpp vitals.cpp discovery.cpp ../core/core.cpp -o $@
@@ -1105,7 +1105,7 @@ build/othervehicles-test: othervehicles_test.cpp othervehicles.cpp othervehicles
 	$(CXX) $(FLAGS) othervehicles_test.cpp othervehicles.cpp passenger.cpp ride.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o $@
 build/ride-test: ride_test.cpp ride.cpp ride.h codepins.h providers.cpp pose.cpp discovery.cpp ../core/core.cpp | build
 	$(CXX) $(FLAGS) ride_test.cpp ride.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o $@
-build/gear-test: gear_test.cpp gear.cpp gear.h puppet.cpp puppet.h pose.cpp discovery.cpp | build
+build/gear-test: gear_test.cpp gear.cpp gear.h puppet.cpp puppet.h pose.cpp discovery.cpp localplayer.h gamelayout.h | build
 	$(CXX) $(FLAGS) gear_test.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp -o $@
 gear-test: build/gear-test
 	./build/gear-test
@@ -1263,7 +1263,7 @@ build/puppet-test.exe: puppet_test.cpp puppet.cpp pose.cpp discovery.cpp puppet.
 	$(MINGW) $(WINFLAGS) puppet_test.cpp puppet.cpp pose.cpp discovery.cpp -o $@ -lbcrypt -lwinmm
 
 # Join decisions and static read-only progress provider; no game or native move backend.
-build/join-test: join_test.cpp join.cpp join.h codepins.h discovery.cpp ../core/core.cpp | build
+build/join-test: join_test.cpp join.cpp join.h codepins.h discovery.cpp ../core/core.cpp localplayer.h gamelayout.h | build
 	$(CXX) $(FLAGS) join_test.cpp join.cpp discovery.cpp ../core/core.cpp -o $@
 join-test: build/join-test
 	./build/join-test
@@ -1301,7 +1301,7 @@ test: travel-test
 
 SPECTATE_SOURCES := spectate_test.cpp spectate.cpp puppet.cpp pose.cpp discovery.cpp
 SPECTATE_MUTANTS := SPECTATE_CAMERA_PARENT SPECTATE_CAMERA_UNIQUE SPECTATE_CAMERA_IDENTITY SPECTATE_OFFSET SPECTATE_PITCH SPECTATE_FINITE SPECTATE_SELF SPECTATE_TARGET_VISIBLE SPECTATE_NO_BODY SPECTATE_BODY_GONE SPECTATE_BODY_CHANGED SPECTATE_LOCAL_GATE SPECTATE_WORLD SPECTATE_ESC SPECTATE_RESTORE SPECTATE_INPUT SPECTATE_SWITCH_SAVE SPECTATE_STAMP SPECTATE_PARSE SPECTATE_FRAME SPECTATE_OVERRIDE SPECTATE_COMPONENT_RANGE SPECTATE_PUSH_TOP SPECTATE_COVERED SPECTATE_POP_FOREIGN SPECTATE_POP_GONE SPECTATE_POP_TWICE SPECTATE_POP_RELEASE SPECTATE_TEMPLATE_TOP SPECTATE_TEMPLATE_PARENT SPECTATE_THIRD_DS SPECTATE_REFUSAL_MARKER SPECTATE_RESOURCE_THIRD SPECTATE_FLYOVER_EMPTY SPECTATE_SCRIPT_LATCH
-build/spectate-test: $(SPECTATE_SOURCES) spectate.h double.h puppet.h pose.h fake_memory.h | build
+build/spectate-test: $(SPECTATE_SOURCES) spectate.h double.h puppet.h pose.h fake_memory.h localplayer.h gamelayout.h | build
 	$(CXX) $(FLAGS) $(SPECTATE_SOURCES) -o $@
 spectate-test: build/spectate-test
 	./build/spectate-test
@@ -1756,7 +1756,7 @@ test: bt-identity-test bt-authority-test bt-snapshot-test
 # stubs and thunks on fake game functions on Windows (WSL interop; skipped without it), one mutant per protection.
 LPREDIRECT_SRC = lpredirect_test.cpp lpredirect.cpp
 LPREDIRECT_MUTANTS = LPREDIRECT_ANY_INDEX LPREDIRECT_NO_RESTORE LPREDIRECT_ANY_SELECTOR LPREDIRECT_ACTOR_ALWAYS LPREDIRECT_ID_ALWAYS
-build/lpredirect-test: $(LPREDIRECT_SRC) lpredirect.h | build
+build/lpredirect-test: $(LPREDIRECT_SRC) lpredirect.h localplayer.h gamelayout.h | build
 	$(CXX) $(FLAGS) $(LPREDIRECT_SRC) -o $@
 lpredirect-test: build/lpredirect-test
 	./build/lpredirect-test
@@ -1777,7 +1777,7 @@ test: lpredirect-test
 # mute's thunks and vtable copy, the body's stimulus; on Windows (WSL interop) the real filter and both thunks executed.
 PERCEPTION_SRC = perception_test.cpp perception.cpp perception_hooks.cpp
 PERCEPTION_MUTANTS = PERCEPTION_RELEASE PERCEPTION_PICK_ANY PERCEPTION_FOLLOW_ANY PERCEPTION_SWAP_NONE PERCEPTION_BLOCK_NONE PERCEPTION_RESTORE_ANY PERCEPTION_THUNK_TARGET PERCEPTION_NODE_ANY
-build/perception-test: $(PERCEPTION_SRC) perception.h perception_hooks.h | build
+build/perception-test: $(PERCEPTION_SRC) perception.h perception_hooks.h localplayer.h gamelayout.h | build
 	$(CXX) $(FLAGS) $(PERCEPTION_SRC) -o $@
 perception-test: build/perception-test
 	./build/perception-test
@@ -2053,7 +2053,7 @@ test: promptlab-test
 # the readers, the timer's life against a fake TimerHUD, the tracker set's element check, the bit diff and the scan.
 UIPROBE_SRC = uiprobe_test.cpp uiprobe.cpp discovery.cpp ../core/core.cpp
 UIPROBE_MUTANTS = UIPROBE_GATE UIPROBE_PINS UIPROBE_TEXT UIPROBE_REFCOUNT UIPROBE_TEXTLEN UIPROBE_LISTED UIPROBE_WORLD UIPROBE_TRACKER_VTABLE UIPROBE_DS_CHECK UIPROBE_NODES UIPROBE_DIFF UIPROBE_SCAN_ALIGN UIPROBE_CANVAS UIPROBE_STOCK UIPROBE_HUDCYCLE UIPROBE_HUDREMOVE UIPROBE_BRIDGE_RESTORE UIPROBE_DIALOG_RESTORE UIPROBE_LOCK_END UIPROBE_FADE UIPROBE_FIELDDIFF UIPROBE_FADERATE UIPROBE_CLONE_REMOVE UIPROBE_CONTROL UIPROBE_TIMER_HOLD
-build/uiprobe-test: $(UIPROBE_SRC) uiprobe.h discovery.h | build
+build/uiprobe-test: $(UIPROBE_SRC) uiprobe.h discovery.h localplayer.h gamelayout.h | build
 	$(CXX) $(FLAGS) $(UIPROBE_SRC) -o $@
 .PHONY: uiprobe-test
 uiprobe-test: build/uiprobe-test

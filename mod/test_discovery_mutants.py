@@ -26,8 +26,7 @@ mutants = [
  ('rate_cap', 'if(started&&(us<last||us-last<50000))return false;', 'if(false)return false;'),
  ('kill', 'require(!error,"cannot inspect discovery stop file");return exists;', 'require(!error,"cannot inspect discovery stop file");return false;'),
  ('chain', 'coherent&=pointer(add(player,0x70))==entity', 'coherent&=true'),
- ('selection', 'mode==1&&kind==2&&other==0&&index>=0&&index<64', 'index>=0&&index<64'),
- ('selection', '0x48+8*uint64_t(index)', '0x48'),
+ ('selection', 'if(local.record) {player_slot=local.slot;roots["player"]=local.record;}', ''),
  ('cargo', 'if(entity)cargo=follow(add(entity,0x54d0))', 'if(player)cargo=follow(add(player,0x54d0))'),
 ]
 with tempfile.TemporaryDirectory() as tmp:

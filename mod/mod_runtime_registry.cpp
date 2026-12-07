@@ -1692,11 +1692,7 @@ namespace mod_runtime {
         note(("AITARGET done: "+std::to_string(o.called)+" called, "+std::to_string(o.refused)+" refused; the minds again in 1 s and 5 s\n").c_str());
         if(o.called){AiTargetWatch w;w.group=key;w.body=ask.body;w.members=members;w.at1=mod::nowMs()+1000;w.at5=mod::nowMs()+5000;aiTargetWatch=w;}
     }
-    uint64_t Runtime::lpRealPlayer(){
-        namespace lp=mod::lpredirect;uint64_t pm=0,list=0;int32_t n=0;
-        if(!sampler->read(sampler->base+lp::PlayerManagerSlot,&pm,8)||!pm||!sampler->read(pm+lp::ManagerCount,&n,4)||n<=0||n>64||!sampler->read(pm+lp::ManagerList,&list,8)||!list)return 0;
-        for(int32_t i=0;i<n;++i){uint64_t p=0;uint32_t idx=1;if(sampler->read(list+8*uint64_t(i),&p,8)&&p&&sampler->read(p+lp::PlayerIndex,&idx,4)&&idx==0)return p;}
-        return 0;}
+    uint64_t Runtime::lpRealPlayer(){return sampler?localNow().record:0;}
     std::optional<std::array<double,3>> Runtime::lpPlace(uint64_t entity){std::array<double,3> v{};
         if(!entity||!sampler->read(entity+mod::lpredirect::EntityPosition,v.data(),24)||!std::isfinite(v[0]))return std::nullopt;
         return v;}

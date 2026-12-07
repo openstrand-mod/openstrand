@@ -39,7 +39,7 @@ struct World {
         put<uint8_t>(Flow+0x8c,0);put<uint8_t>(Flow+0x4e,0);put<uint8_t>(Flow+0x4f,1);
         for(uint64_t a:{0x814f0,0x81500,0x81530}){put<int32_t>(Mission+a,0);put<uint64_t>(Mission+a+8,0);}
         put<uint64_t>(Base+0x7bc7568,Players);put<int32_t>(Players+0x38,1);put<uint64_t>(Players+0x40,PlayerList);
-        put<uint64_t>(PlayerList,Player);put<int32_t>(Player+0x88,0);put<uint64_t>(Player+0x70,WeakOwner);
+        put<uint64_t>(PlayerList,Player);put<int32_t>(Player+0x88,0);put<uint64_t>(Player+0x70,WeakOwner);put<uint8_t>(Player+0x78,1);put<uint8_t>(Player+0x79,0);
         put<uint64_t>(WeakOwner+0x330,Porter+0x20);put<uint64_t>(Porter+0x5370,ControlList);
         put<uint64_t>(ControlList+40,Control);put<uint8_t>(Control+8,0x80);
         put<uint64_t>(Base+PlayerSlot,Player);put<uint64_t>(Player+0x207c8,Model);

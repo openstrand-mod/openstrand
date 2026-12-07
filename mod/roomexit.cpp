@@ -1,4 +1,5 @@
 #include "roomexit.h"
+#include "localplayer.h"
 #include <array>
 #include <cmath>
 #include <cstring>
@@ -170,14 +171,11 @@ bool request(const discovery::Sampler& s,uint64_t base,const Context& c,const Ap
         }
     }
     // 0x283ebe0 -> local entity; 0x2698090(entity,5) -> controls array[5]. Read rather than call unchecked getters.
-    uint64_t players=0,player=0,entity=0,controls=0,control=0,table=0,list=0;uint8_t controlFlags=0;
-    int32_t playersCount=0;
-    if(!read(s,base+0x7bc7568,players)||!players||!read(s,players+0x38,playersCount)||playersCount<1||playersCount>16||
-       !read(s,players+0x40,list)||!list)return refuse("local player list unreadable");
-    for(int32_t i=0;i<playersCount;++i){uint64_t p=0;int32_t index=-1;
-        if(!read(s,list+uint64_t(i)*8,p)||!p||!read(s,p+0x88,index))return refuse("local player record unreadable");
-        if(index==0){player=p;break;}}
-    if(!player||!read(s,player+0x70,entity)||!entity||!read(s,entity+0x330,entity)||entity<0x20)
+    uint64_t player=0,entity=0,controls=0,control=0,table=0;uint8_t controlFlags=0;
+    const auto local=localplayer::resolve(s);
+    if(!local.list)return refuse("local player list unreadable");
+    player=local.record;
+    if(!player||!local.entity||!read(s,local.entity+0x330,entity)||entity<0x20)
         return refuse("local porter entity unavailable");
     entity-=0x20;
     if(!read(s,entity+0x5370,controls)||!controls||!read(s,controls+5*8,control)||!control||
@@ -335,11 +333,8 @@ void state(const discovery::Sampler& s,uint64_t base,const ui::State& u,const Lo
     log("ROOMEXIT state player data "+hex(global)+": busy (P+0x206d3) "+value(global?global+PlayerBusy:0,1)+" (bit 2 holds the game's own landing), +0x560e "
         +value(global?global+0x560e:0,1)+", +0x560f "+value(global?global+0x560f:0,2)+", +0x10380 "+value(global?global+0x10380:0,1)+", model table (P+0x207c8) "+value(global?global+0x207c8:0,8)+"\n");
     // The local player record (index 0), its entity (+0x70) and the object that holds its control states.
-    uint64_t players=pointer(base+0x7bc7568),list=players?pointer(players+0x40):0,player=0,entity=0,holder=0;int32_t count=0;
-    if(players&&list&&s.read(players+0x38,&count,4)&&count>0&&count<=16)
-        for(int32_t i=0;i<count;++i){const uint64_t p=pointer(list+uint64_t(i)*8);int32_t index=-1;
-            if(p&&s.read(p+0x88,&index,4)&&index==0){player=p;break;}}
-    entity=player?pointer(player+0x70):0;holder=entity?pointer(entity+0x330):0;if(holder>=0x20)holder-=0x20;else holder=0;
+    const auto local=localplayer::resolve(s);
+    const uint64_t player=local.record,entity=local.entity;uint64_t holder=entity?pointer(entity+0x330):0;if(holder>=0x20)holder-=0x20;else holder=0;
     const uint64_t controls=holder?pointer(holder+0x5370):0,control5=controls?pointer(controls+5*8):0;
     {std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);
         o<<"ROOMEXIT state porter: player "<<hex(player)<<" entity "<<hex(entity)<<", room/terminal flag (entity+0x322) "<<value(entity?entity+0x322:0,1)

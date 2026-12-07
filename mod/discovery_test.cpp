@@ -36,12 +36,16 @@ int main(int argc,char** argv){
         run("overflow",[]{Fake f;auto m=f.sampler();unsigned char b;check(!m.read(UINT64_MAX,&b,2)&&f.calls==0,"overflow oracle");});
         run("save_count",[]{Fake f;auto m=f.sampler();m.scan(PinnedHash,PinnedHash);f.put<int32_t>(0x4200+0x328,65);f.put<uint64_t>(0x4200+0x330,f.base+0x8000);for(unsigned i=0;i<65;++i)f.put<uint64_t>(0x8000+i*8,f.base+0x9000);check(m.sample(1,{}).find("\"save_array_invalid\":null")!=std::string::npos,"save count oracle");});
         run("chain",[]{Fake f;bool changed=false;auto m=Sampler([&](uint64_t a,void* p,size_t n){bool ok=f.read(a,p,n);if(a==f.base+0x60c8){f.put<uint64_t>(0x5070,f.base+0x7000);changed=true;}return ok;},f.base);m.scan(PinnedHash,PinnedHash);Options o;o.roots["player"]=0x3800;check(m.sample(1,o).find("\"coherent\":false")!=std::string::npos&&changed,"chain recheck oracle");});
-        // H1 fast path: selection target of signature 1 is fake offset 0x3100 (k=1); the record starts 4 bytes before it.
-        auto selection=[](Fake& f,int32_t index,int32_t mode,int32_t kind,uint64_t other){f.put<int32_t>(0x30fc,index);f.put<int32_t>(0x3100,mode);f.put<int32_t>(0x3104,kind);f.put<uint64_t>(0x310c,other);f.put<uint64_t>(0x4000+0x48+8*2,f.base+0x5000);};
-        run("selection",[&]{Fake f;selection(f,2,1,2,0);auto m=f.sampler();m.scan(PinnedHash,PinnedHash);auto s=m.sample(1,{});
-            check(s.find("\"position_c8\":null")==std::string::npos,"selection oracle: fast path finds the player without a configured slot");check(s.find("\"coherent\":true")!=std::string::npos,"selection oracle: coherent");
-            for(auto bad:{std::array<int64_t,4>{2,0,2,0},{2,1,3,0},{2,1,2,1},{-1,1,2,0},{64,1,2,0}}){Fake g;selection(g,int32_t(bad[0]),int32_t(bad[1]),int32_t(bad[2]),uint64_t(bad[3]));auto n=g.sampler();n.scan(PinnedHash,PinnedHash);check(n.sample(1,{}).find("\"position_c8\":null")!=std::string::npos,"selection oracle: slow path or bad index is not followed");}
-            Fake h;selection(h,0,1,2,0);auto q=h.sampler();q.scan(PinnedHash,PinnedHash);check(q.sample(1,{}).find("\"position_c8\":null")!=std::string::npos,"selection oracle: the index selects the slot");});
+        // The player is the local porter as localplayer.h finds it: player number 0 of the manager's list, whatever the
+        // exported GetLocalPlayer's selection record (signature 1's target 0x3100, the record starts 4 bytes earlier) says.
+        auto selection=[](Fake& f,int32_t index,int32_t mode,int32_t kind,uint64_t other){f.put<int32_t>(0x30fc,index);f.put<int32_t>(0x3100,mode);f.put<int32_t>(0x3104,kind);f.put<uint64_t>(0x310c,other);};
+        run("selection",[&]{
+            for(auto odd:{std::array<int64_t,4>{2,1,2,0},{2,0,2,0},{2,1,3,0},{2,1,2,1},{-1,1,2,0},{64,1,2,0},{0,1,2,0}}){Fake g;selection(g,int32_t(odd[0]),int32_t(odd[1]),int32_t(odd[2]),uint64_t(odd[3]));
+                auto n=g.sampler();n.scan(PinnedHash,PinnedHash);auto s=n.sample(1,{});
+                check(s.find("\"position_c8\":null")==std::string::npos,"selection oracle: player number 0 is the porter whatever the selection record says");
+                check(s.find("\"coherent\":true")!=std::string::npos,"selection oracle: coherent");}
+            Fake h;h.put<uint32_t>(Fake::Player+0x88,1);auto q=h.sampler();q.scan(PinnedHash,PinnedHash);
+            check(q.sample(1,{}).find("\"position_c8\":null")!=std::string::npos,"selection oracle: no player number 0, no player");});
         run("cargo",[]{Fake f;auto m=f.sampler();m.scan(PinnedHash,PinnedHash);
             // The carrier component is at entity+0x54d0, never at Player+0x54d0 (the Player record is 0x6a0 bytes long).
             f.put<uint64_t>(0x6000+0x54d0,f.base+0x8000);f.put<uint64_t>(0x8000+0x50,f.base+0x8800);f.put<uint32_t>(0x8800+0xc8,0xcafe);

@@ -48,7 +48,8 @@ struct Api {
 };
 // Production factory verifies unique, pinned function prefixes. It never calls
 // the functions during init. Calls belong exclusively to the validated callback.
-Anchor readLocalAnchor(discovery::Sampler&);
+Anchor readLocalAnchor(discovery::Sampler&);                               // resolves the porter itself
+Anchor readLocalAnchor(discovery::Sampler&,const localplayer::Local&);   // the porter resolved this tick
 Pose readEntityPose(discovery::Sampler&,uint64_t);
 Api nativeApi(discovery::Sampler&);
 class Probe {

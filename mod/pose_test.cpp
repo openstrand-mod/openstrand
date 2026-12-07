@@ -39,18 +39,37 @@ int main(int argc,char** argv) {
             check(p.position[0]==1.5&&p.position[1]==-2.5&&p.position[2]==3.25,"pose oracle: position is 3 x float64 at entity+0xc8");
             check(p.rotation[3]==-0.131f&&p.rotation[4]==-0.991f&&p.rotation[8]==1.f,"pose oracle: rotation is 3x3 float32 at entity+0xe0");});
         run("pose_manager_null",[]{Fake f;world(f);f.menu();expectReason(f,"manager null","pose oracle: manager null (main menu)");});
-        run("pose_slow_path",[]{
-            for(auto bad:{std::array<int64_t,4>{2,0,2,0},{2,1,3,0},{2,1,2,1}}){Fake f;world(f);f.select(int32_t(bad[0]),int32_t(bad[1]),int32_t(bad[2]),uint64_t(bad[3]));expectReason(f,"slow selection path","pose oracle: slow selection path is not followed");}});
-        run("pose_bad_index",[]{for(int32_t index:{-1,64,1000}){Fake f;world(f);f.select(index);expectReason(f,"bad index","pose oracle: bad index");}});
-        run("pose_index_selects_slot",[]{Fake f;world(f);f.put<int32_t>(0x30fc,0);expectReason(f,"player null","pose oracle: the index selects the player slot");});
-        run("pose_player_null",[]{Fake f;world(f);f.put<uint64_t>(0x4000+0x48+16,0);expectReason(f,"player null","pose oracle: player null");});
+        // The local porter is player number 0 of the manager's list (localplayer.h), never the exported GetLocalPlayer's
+        // selection record or cached pick: a "slow" or odd selection used to refuse the porter here while the game, the
+        // registry and the room exit (all list walkers) still had him. Every caller now sees the same porter.
+        run("pose_slow_selection",[]{
+            for(auto odd:{std::array<int64_t,4>{2,0,2,0},{2,1,3,0},{2,1,2,1},{-1,1,2,0},{64,1,2,0},{0,1,2,0}}){Fake f;world(f);
+                f.select(int32_t(odd[0]),int32_t(odd[1]),int32_t(odd[2]),uint64_t(odd[3]));if(odd[0]>=0&&odd[0]<64)f.put<uint64_t>(0x4048+8*uint64_t(odd[0]),0);
+                auto p=read(f);check(p.available&&p.coherent&&p.position[0]==1.5,"pose oracle: the selection record does not decide the porter (player number 0 does)");}});
+        run("pose_cached_pick_ignored",[]{Fake f;world(f);f.put<uint64_t>(0x4000+0x48+16,f.base+0x7400);auto p=read(f);
+            check(p.available&&p.position[0]==1.5,"pose oracle: the cached pick is not read");});
+        run("pose_player_null",[]{Fake f;world(f);f.put<uint64_t>(Fake::PlayerList,0);expectReason(f,"no player 0","pose oracle: player null");});
+        run("pose_no_player_0",[]{Fake f;world(f);f.put<uint32_t>(Fake::Player+0x88,1);expectReason(f,"no player 0","pose oracle: only player number 0 is the local porter");});
+        run("pose_number_picks_entry",[]{Fake f;world(f);   // list {number 1 -> other entity, number 0 -> the porter}
+            f.put<uint32_t>(0x7400+0x88,1);f.put<uint64_t>(0x7400+0x70,f.base+0x7800);f.data[0x7478]=1;
+            f.put<int32_t>(Fake::Manager+0x38,2);f.put<uint64_t>(Fake::PlayerList,f.base+0x7400);f.put<uint64_t>(Fake::PlayerList+8,f.base+Fake::Player);
+            auto p=read(f);check(p.available&&p.position[0]==1.5,"pose oracle: the entry whose number is 0 is the porter, wherever it is in the list");});
+        run("pose_bad_entry_skipped",[]{Fake f;world(f);   // an unreadable and a non-pointer entry before player 0
+            f.put<int32_t>(Fake::Manager+0x38,3);f.put<uint64_t>(Fake::PlayerList,f.base+0x20000);f.put<uint64_t>(Fake::PlayerList+8,0xffff900000000000ull);
+            f.put<uint64_t>(Fake::PlayerList+16,f.base+Fake::Player);
+            auto p=read(f);check(p.available&&p.position[0]==1.5,"pose oracle: a bad entry is skipped, like the game never meets one");});
+        run("pose_list_cap",[]{
+            for(int32_t n:{0,-1,65,100000}){Fake f;world(f);f.put<int32_t>(Fake::Manager+0x38,n);expectReason(f,"player list unreadable","pose oracle: the list count is 1..64");}
+            Fake f;world(f);f.put<int32_t>(Fake::Manager+0x38,64);check(read(f).available,"pose oracle: 64 players is a list");});
+        run("pose_list_null",[]{Fake f;world(f);f.put<uint64_t>(Fake::Manager+0x40,0);expectReason(f,"player list unreadable","pose oracle: list null");});
         run("pose_entity_null",[]{Fake f;world(f);f.put<uint64_t>(0x5070,0);expectReason(f,"entity null","pose oracle: entity null");});
         run("pose_nonfinite_position",[]{Fake f;world(f);f.put<double>(0x60d0,std::nan(""));expectReason(f,"non-finite pose","pose oracle: non-finite position");});
         run("pose_nonfinite_rotation",[]{Fake f;world(f);f.put<float>(0x60e0+16,INFINITY);expectReason(f,"non-finite pose","pose oracle: non-finite rotation");});
         run("pose_not_human",[]{for(auto flags:{std::array<int,2>{0,0},{1,1},{2,0}}){Fake f;world(f);f.data[0x5078]=uint8_t(flags[0]);f.data[0x5079]=uint8_t(flags[1]);expectReason(f,"not local human","pose oracle: local-human flags must be 01 00");}});
         run("pose_unreadable",[]{Fake f;world(f);f.blocked=f.base+0x60e4;auto p=read(f);check(!p.available&&p.reason=="pose unreadable","pose oracle: unreadable pose");});
         run("pose_incoherent_entity",[]{incoherent([](Fake& f){f.put<uint64_t>(0x5070,f.base+0x7000);},"pose oracle: entity pointer changed during the read");});
-        run("pose_incoherent_player",[]{incoherent([](Fake& f){f.put<uint64_t>(0x4000+0x48+16,f.base+0x7400);},"pose oracle: player pointer changed during the read");});
+        run("pose_incoherent_player",[]{incoherent([](Fake& f){f.put<uint64_t>(Fake::PlayerList,f.base+0x7400);},"pose oracle: player pointer changed during the read");});
+        run("pose_incoherent_list",[]{incoherent([](Fake& f){f.put<uint64_t>(Fake::Manager+0x40,f.base+0x7c00);},"pose oracle: player list changed during the read");});
         run("pose_incoherent_manager",[]{incoherent([](Fake& f){f.put<uint64_t>(0x3000,f.base+0x7800);},"pose oracle: manager pointer changed during the read");});
         run("pose_torn",[]{Fake f;world(f);unsigned seen=0;   // the position block changes between the two guarded copies
             Sampler m([&](uint64_t a,void* p,size_t n){bool ok=f.read(a,p,n);if(a==f.base+0x60c8&&n==24&&(++seen%2))static_cast<unsigned char*>(p)[5]^=0x10;return ok;},f.base);

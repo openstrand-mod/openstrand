@@ -17,6 +17,7 @@
 // A stand-in Player is a permanent copy of the real PlayerGame (0x6a0 bytes, never freed: the PlayerInfo daemon and
 // the MULE CP locator keep the pointer) with +0x70 = the body entity, +0x520 = the body's place, status +0x10c =
 // no vehicle. refresh() rewrites those in place.
+#include "gamelayout.h"
 #include <array>
 #include <atomic>
 #include <cstddef>
@@ -25,15 +26,17 @@
 #include <string>
 #include <vector>
 namespace mod::lpredirect {
-constexpr uint64_t Lookup=0x23c60b0,LookupSize=0x2c;
+constexpr uint64_t Lookup=game::PlayerManager::NumberLookup,LookupSize=0x2c;
 constexpr std::array<uint8_t,LookupSize> LookupBytes{{0x48,0x8b,0x41,0x40,0x48,0x63,0x49,0x38,0x4c,0x8d,0x04,0xc8,0x49,0x3b,0xc0,0x74,0x14,
     0x48,0x8b,0x08,0x39,0x91,0x88,0x00,0x00,0x00,0x74,0x0c,0x48,0x83,0xc0,0x08,0x49,0x3b,0xc0,0x75,0xec,0x33,0xc0,0xc3,0x48,0x8b,0xc1,0xc3}};
-constexpr uint64_t Typed=0x23c5060,TypedResume=0x23c506d,LocalSelector=0x4b1acb8;
+constexpr uint64_t Typed=0x23c5060,TypedResume=0x23c506d,LocalSelector=game::PlayerManager::Selection;
 constexpr std::array<uint8_t,13> TypedBytes{{0x40,0x57,0x48,0x83,0xec,0x20,0x83,0x7a,0x04,0x01,0x48,0x8b,0xfa}};   // push rdi; sub rsp,0x20; cmp [rdx+4],1; mov rdi,rdx
-constexpr uint64_t PlayerManagerSlot=0x7bc7568,ManagerCount=0x38,ManagerList=0x40,PlayerIndex=0x88;
-constexpr uint64_t PlayerGameSize=0x6a0,PlayerEntity=0x70,PlayerPosition=0x520,PlayerStatus=0x2b0,StatusVehicle=0x10c;
-constexpr uint32_t NoActor=0x1fffff;
-constexpr uint64_t EntityPosition=0xc8,ComponentOwner=0x48,WeaponBaseOffset=0x50;
+constexpr uint64_t PlayerManagerSlot=game::PlayerManager::Slot,ManagerCount=game::PlayerManager::Count,
+    ManagerList=game::PlayerManager::Players,PlayerIndex=game::Player::Number;
+constexpr uint64_t PlayerGameSize=0x6a0,PlayerEntity=game::Player::Entity,PlayerPosition=0x520,PlayerStatus=game::PlayerGame::Info,
+    StatusVehicle=0x10c;
+constexpr uint32_t NoActor=game::GameActor::NoActor;
+constexpr uint64_t EntityPosition=game::Entity::Position,ComponentOwner=game::EntityComponent::Owner,WeaponBaseOffset=0x50;
 // How an entry's `this` names the thing registered: itself (an AI or an actor), a component's owner entity
 // (*(this + 0x48)), or a weapon component's secondary base (this - 0x50 is the component).
 enum class Owner : uint8_t {Self,Component,WeaponBase,Field};   // Field: *(this + Slot::off)
