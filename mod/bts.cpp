@@ -1,11 +1,10 @@
 #include "bts.h"
+#include "enemy_key.h"
 #include "bt_layout.h"
 #include <cstring>
 #include <stdexcept>
 namespace mod::bts {
-uint64_t key(const std::array<uint8_t,16>& uuid){
-    uint64_t v=0;std::memcpy(&v,uuid.data(),8);return v&((uint64_t(1)<<52)-1);
-}
+uint64_t key(const std::array<uint8_t,16>& uuid){return enemykey::prefixKey(uuid);}
 std::vector<Gazer> readGazers(const discovery::Sampler& s,uint64_t base,bool dynamicToo){
     std::vector<Gazer> out;uint64_t manager=0,units=0;int32_t count=0;
     if(!s.read(base+game::GameActorManager::Slot,&manager,8)||!manager||!s.read(manager+game::GameActorManager::UnitCount,&count,4)||!s.read(manager+game::GameActorManager::Units,&units,8)||!units||count<=0||count>256)return out;

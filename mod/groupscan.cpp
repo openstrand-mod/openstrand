@@ -1,4 +1,5 @@
 #include "bt_layout.h"
+#include "enemy_key.h"
 #include "groupscan.h"
 #include "fast_timers.h"
 #include "nametag.h"
@@ -192,5 +193,5 @@ std::u16string scanLine(const std::string& name,const Tally& t){
     if(what.empty())return n+u" scanned"+where+u": nothing found.";
     return n+u" scanned"+where+u": "+what+(t.close?u" near you.":u".");
 }
-uint64_t uuidKey(const std::array<uint8_t,16>& uuid){uint64_t v=0;std::memcpy(&v,uuid.data(),8);return v&((uint64_t(1)<<52)-1);}
+uint64_t uuidKey(const std::array<uint8_t,16>& uuid){return enemykey::prefixKey(uuid);}
 }

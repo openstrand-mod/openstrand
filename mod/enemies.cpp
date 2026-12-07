@@ -1,4 +1,5 @@
 #include "enemies.h"
+#include "enemy_key.h"
 #include "gamelayout.h"
 #include <cstring>
 #include <map>
@@ -16,12 +17,10 @@ uint8_t condition(uint32_t state,uint32_t flags){
     }
     return Up;   // 1, 2 standing; 5 removed from the world is not a defeat
 }
-uint64_t key(const std::array<uint8_t,16>& uuid){
-    uint64_t v=0;std::memcpy(&v,uuid.data(),8);return v&((uint64_t(1)<<52)-1);
-}
+uint64_t key(const std::array<uint8_t,16>& uuid){return enemykey::prefixKey(uuid);}
 bool isClone(const std::array<uint8_t,16>& uuid){
 #ifndef MUTANT_ENEMY_CLONE_FLAG
-    return std::memcmp(uuid.data(),"openstra",8)==0;
+    return enemykey::isClone(uuid);
 #else
     (void)uuid;return false;
 #endif

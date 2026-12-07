@@ -19,7 +19,7 @@ SRC += cargo_snapshot.cpp
 HEADERS += cargo_snapshot.h
 HEADERS += modlog.h safecopy.h safecopy.inc codepins.h gamelayout.h bt_layout.h localplayer.h
 SRC += codepatch.cpp
-HEADERS += codepatch.h
+HEADERS += codepatch.h enemy_key.h
 # What a test or module that patches code links (codepatch.h on the hot-reload patch table).
 CODEPATCH_LIB = codepatch.cpp hotload.cpp
 HEADERS += caseledger.h casecourier.h
@@ -1740,6 +1740,16 @@ else
 	$(MAKE) build/bt-identity-test.exe
 	@./build/bt-identity-test.exe >/dev/null 2>&1; code=$$?; if test $$code -eq 126 -o $$code -eq 127; then echo "bt-identity-test (Windows): no Windows interop, built only"; exit 0; fi; ./build/bt-identity-test.exe
 endif
+# The enemy keys (enemy_key.h) and the five names that use them: the keys they gave before (the wire format).
+ENEMYKEY_SRC = enemy_key_test.cpp enemies.cpp bts.cpp groupscan.cpp signals.cpp nametag.cpp hudmarkers.cpp worldmules.cpp authority.cpp trapsteer.cpp enemyanim.cpp bt_identity.cpp discovery.cpp ../core/core.cpp
+ENEMYKEY_MUTANTS = ENEMYKEY_PREFIX_SHORT ENEMYKEY_NO_FOLD
+build/enemy-key-test: $(ENEMYKEY_SRC) enemy_key.h enemies.h bts.h groupscan.h worldmules.h bt_identity.h trapsteer.h | build
+	$(CXX) $(FLAGS) $(ENEMYKEY_SRC) -o $@
+.PHONY: enemy-key-test
+enemy-key-test: build/enemy-key-test
+	./build/enemy-key-test
+	python3 -B mutants.py --sources "$(ENEMYKEY_SRC)" --prefix build/mutant-enemy-key- $(ENEMYKEY_MUTANTS) && echo KILLED $(words $(ENEMYKEY_MUTANTS)) enemy key mutants
+test: enemy-key-test
 BT_AUTHORITY_SRC = bt_authority_test.cpp bt_authority.cpp bt_identity.cpp authority.cpp
 BT_AUTHORITY_MUTANTS = BT_AUTH_UNHELD BT_AUTH_SIGHT BT_AUTH_IDLE BT_AUTH_GRAB BT_AUTH_GRAB_HEARD BT_AUTH_UNABLE BT_AUTH_VOLUME AUTHORITY_EPOCH_IGNORED AUTHORITY_TIE_HIGHEST AUTHORITY_NEVER_STALE AUTHORITY_NO_HYSTERESIS AUTHORITY_NO_HOLD AUTHORITY_NO_MINKEEP AUTHORITY_THREAT_NONE AUTHORITY_THREAT_SLOW_HOLD
 build/bt-authority-test: $(BT_AUTHORITY_SRC) bt_authority.h bt_identity.h authority.h | build
