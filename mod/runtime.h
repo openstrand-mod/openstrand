@@ -444,14 +444,14 @@ struct Runtime final {
     // then applyHit), says the copy's condition back (hitSpeak) and the puppet follows it (hitConds): down by the game's own
     // defeat; no native get-up is known, so an up is only counted (ups_unsupported). Every game records the threat of every
     // hit it hears (witness), this game's own at once. The authority's own hits on its awake copy are threat only.
-    // hitActors: each tracked member's copy here, rebuilt by tickEnemyAnim; hitSeen: the last life, stamina and condition polled.
-    mod::enemyhit::Sender hitSend{uint16_t(mod::nowMs())};mod::enemyhit::Receiver hitRecv;mod::enemyhit::Speaker hitSpeak;mod::enemyhit::Conditions hitConds;
-    struct HitActor {uint64_t actor=0;bool puppet=false;};
-    std::map<uint64_t,HitActor> hitActors;std::map<uint64_t,mod::enemyhit::Seen> hitSeen;std::map<uint64_t,bool> hitWasMine;
-    std::map<uint64_t,uint64_t> hitDownAt;std::set<uint64_t> hitUpWarned;std::vector<mod::enemyhit::Applied> hitQueue;std::vector<mod::enemyhit::Ask> labHitQueue;
+    mod::enemyhit::Sender hitSend{uint16_t(mod::nowMs())};
+    // The rest of its state (hitRecv, hitSpeak, hitConds, the copies, the queues, the admission, hitHold, the native
+    // records): HitState in runtime_hits.h, held in hits (featurestate.h) and read by mod_runtime_registry.cpp alone.
+    struct HitState;mod::FeatureState<HitState> hits;
+    std::optional<uint64_t> hitActorOf(uint64_t key) const;   // a tracked member's copy here (hitActors), nullopt: not tracked
+    void queueLabHit(const mod::enemyhit::Ask&);              // a lab hit, for the next tick
     // Who may hit and ack (enemyhit.h Admission, Receiver::heard): the member's authority (now or just left) is the only game whose acks count;
     // a hit is applied only from a known player within reach; a STEER claim only from a known player (authority.h knownSource).
-    mod::enemyhit::Admission hitAdmit;uint64_t hitRefusedLogged=0,authRefused=0,hitScreened=0;
     bool hitFromAuthority(uint64_t from,uint64_t key,uint64_t now);
     std::set<uint64_t> rosterIds();                       // the players this game shows or the relay lists near (this game's own id not included)
     void hitOwnership(uint64_t now);                      // who owns what, told to the receiver before any hit of the tick is judged
@@ -464,7 +464,6 @@ struct Runtime final {
     // also raised its threat, so his game took it as it died and its own copy, still up, became the one that counts. After a
     // hit the member is left with its authority until that game's word on it (Say) came, HitHoldMs at most.
     static constexpr uint64_t HitHoldMs=1200,LeftMs=2500;
-    std::map<uint64_t,std::pair<uint64_t,uint8_t>> hitHold;   // member -> until when, and the Say's rev heard when the hit was sent
     bool fallenOrStruck(uint64_t key,uint64_t now);
     bool recoverCopy(uint64_t actor);
     void applyHit(uint64_t from,const mod::enemyhit::Hit&,uint64_t actor,uint64_t now);
@@ -474,11 +473,6 @@ struct Runtime final {
     // threat, on this game's awake copies) through the damage component's vtable wraps, sent as hits with the record, and replayed
     // on the authority's awake copy. muleWatch tells the wraps which entities are whose (tickEnemyAnim, after the bindings);
     // drainMuleHits turns what they copied into hits (tickEnemyHits); polling (detect) runs only when the wraps are not installed.
-    // muleLast: the last five records; hitNative: a member whose record was replayed now and the pools it had then (its condition
-    // is not said before the game's own update has run: 100 ms or a change).
-    bool muleAsked=false,muleTried=false;std::string muleWhy;std::deque<std::string> muleLast;
-    struct NativeAt {uint64_t at=0;float life=0,stamina=0;};
-    std::map<uint64_t,NativeAt> hitNative;
     void muleWatch(const std::set<uint64_t>& mineKeys,const std::set<uint64_t>& puppetKeys);
     void drainMuleHits(uint64_t now);
     bool nativeReplay(uint64_t from,const mod::enemyhit::Hit&,uint64_t actor,const Vitals&,uint64_t now);

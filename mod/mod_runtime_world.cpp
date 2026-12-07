@@ -317,7 +317,7 @@ namespace mod_runtime {
             if(!e){o<<" player - epoch - mine no native yes puppet no asleep "<<(w!=worldWalkers.end()&&w->second.slept?"yes":"no")<<" cond - engaged - porter_m "<<int(i.metres)<<" untracked";}
             else{o<<" player "<<(e->player?std::to_string(e->player):std::string("-"))<<" native "<<(e->player?"no":"yes")<<" epoch "<<int(e->epoch)<<" mine "<<(e->player==config.playerId?"yes":"no")<<" puppet "<<(w!=worldWalkers.end()&&w->second.puppet?"yes":"no")
                 <<" asleep "<<(w!=worldWalkers.end()&&w->second.slept?"yes":"no");
-                std::string cond="-";const auto h=hitActors.find(key);if(h!=hitActors.end())if(const auto v=readVitals(h->second.actor))cond=mod::enemyhit::conditionName(v->cond);
+                std::string cond="-";if(const auto h=hitActorOf(key))if(const auto v=readVitals(*h))cond=mod::enemyhit::conditionName(v->cond);
                 const auto eng=engageView(key);
                 o<<" cond "<<cond<<" engaged "<<(eng?eng->engaged:std::string("-"))<<" porter_m "<<int(i.metres)<<" heard_ms "<<(now-e->heardAt);}
             {std::array<double,3> at{};if(sampler->read(i.actor+mod::spawners::ActorPosition,at.data(),24)&&std::isfinite(at[0]))o<<std::fixed<<std::setprecision(2)<<" at "<<at[0]<<" "<<at[1]<<" "<<at[2];}
