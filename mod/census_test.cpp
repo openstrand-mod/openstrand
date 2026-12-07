@@ -1,7 +1,12 @@
 // The actor census (census.h, tickcensus.h) over a fake actor manager: the one cap, bad entries, the projections the
-// features read (MULEs, camps, both gazer readers), and one build per tick shared by every reader.
+// features read (MULEs, camps, both gazer readers), and one build per tick shared by every reader. The entity registry
+// on it (entityreg.h): the identity rule, the world's events from several threads, the actor indexes per census, and
+// the listener's place in the world.
 #include "tickcensus.h"
+#include "entityreg.h"
 #include <cstdio>
+#include <set>
+#include <thread>
 #include <cstring>
 #include <map>
 #include <vector>
@@ -130,8 +135,69 @@ static void oncePerTick(){
     {std::vector<uint8_t> b(0x450);int32_t n=int32_t(w.list.size());uint64_t l=List;std::memcpy(b.data()+game::GameActorManager::UnitCount,&n,4);std::memcpy(b.data()+game::GameActorManager::Units,&l,8);w.m.put(Manager+0x1000,b.data(),b.size());}
     t.tick(4);CHECK(t.mules(s)[0].uuid[0]==0x77);
 }
+// The identity rule's order: a v3 entity UUID, the actor's locator UUID, the authority's net id; none otherwise.
+static void identity(){
+    namespace er=entityreg;er::Uuid v3{},v4{},loc{},net{};v3[0]=1;v3[6]=0x31;v4[0]=2;v4[6]=0x4a;loc[0]=3;net[0]=4;
+    CHECK(er::version(v3)==3&&er::version(v4)==4);
+    CHECK(er::identity(v3,&loc,&net)==(er::Key{er::Tier::Level,v3}));
+    CHECK(er::identity(v4,&loc,&net)==(er::Key{er::Tier::Locator,loc}));      // a runtime body: never its own v4 UUID
+    CHECK(er::identity(v4,nullptr,&net)==(er::Key{er::Tier::Net,net}));
+    const er::Uuid none{};CHECK(!er::identity(v4,&none,nullptr).valid()&&!er::identity(none,nullptr,nullptr).valid());
+}
+// Adds from the game thread and from workers, removals from the game thread, applied in their order on drain.
+static void events(){
+    namespace er=entityreg;er::Registry r;
+    auto uuid=[](uint64_t e){er::Uuid u{};std::memcpy(u.data(),&e,8);u[6]=uint8_t((e>>8)&1?0x31:0x41);return u;};   // odd ones: placed (v3)
+    std::vector<std::thread> workers;
+    for(uint64_t t=0;t<4;++t)workers.emplace_back([&r,&uuid,t]{for(uint64_t i=0;i<500;++i){const uint64_t e=0x100000+(t*500+i)*0x100;r.added(e,uuid(e),t==0);}});
+    for(auto& w:workers)w.join();
+    CHECK(r.drain()==2000&&r.size()==2000&&r.counts().gameAdds==500&&r.counts().workerAdds==1500);
+    const uint64_t placed=0x100000+0x100*1;CHECK(r.find({er::Tier::Level,uuid(placed)})&&r.find({er::Tier::Level,uuid(placed)})->entity==placed);
+    CHECK(!r.find({er::Tier::Level,uuid(0x100000)}));                          // a v4 entity has no identity of its own
+    // An add and its removal in one drain leave nothing; a removal forgets the key too.
+    r.added(0x900000,uuid(0x900001),false);r.removed(0x900000);r.removed(placed);CHECK(r.drain()==3);
+    CHECK(!r.entity(0x900000)&&!r.entity(placed)&&!r.find({er::Tier::Level,uuid(placed)})&&r.size()==1999);
+    // The authority's net id finds a v4 entity from then on.
+    er::Uuid net{};net[0]=0xab;CHECK(r.bind(0x100000,net)&&r.find({er::Tier::Net,net})->entity==0x100000&&!r.bind(0x900000,net));
+    // A full queue drops (and counts) the rest; a new world forgets everything.
+    for(size_t i=0;i<er::QueueMax+5;++i)r.added(0x2000000+i*8,er::Uuid{},true);
+    CHECK(r.counts().dropped==5&&r.drain()==er::QueueMax);
+    r.clear();CHECK(r.size()==0&&!r.find({er::Tier::Net,net}));
+}
+// The actor indexes: built once per census on first use, again for a census read anew in the same place.
+static void actorIndex(){
+    namespace er=entityreg;
+    World w;const int mules=w.unit(game::DSMuleGameActorUnit::Vtable,2);const int gazers=w.unit(game::DSGazerGameActorUnit::Vtable,1);w.writeList(int32_t(w.list.size()));
+    const uint64_t body=0x7a000000;
+    w.m.set<uint64_t>(actorAt(mules,0),game::GameActor::EntityWeak,body+game::WeakPtrRTTITarget::Bias);
+    w.m.set<uint64_t>(actorAt(mules,1),game::GameActor::EntityWeak,uint64_t(0x10));             // not a weak pointer
+    auto s=w.sampler();census::TickCensus t;er::Registry r;
+    t.tick(1);auto adopt=[&]{const auto& c=t.units(s);r.adopt(c,t.stats().builds);};adopt();
+    er::Uuid gu{};{uint8_t l[0x18]{};w.m.read(locatorAt(gazers,0),l,sizeof l);std::memcpy(gu.data(),l+8,16);}
+    CHECK(r.byLocator(gu)&&r.byLocator(gu)->address==actorAt(gazers,0)&&r.actor(actorAt(mules,1)));
+    CHECK(r.entityOf(actorAt(mules,0))==body&&r.entityOf(actorAt(mules,1))==0&&r.entityOf(0x1234)==0);
+    adopt();CHECK(r.byLocator(gu)&&r.indexes()==1);                  // the same census: kept
+    // The mod's own write: the census is read again in the same place, and the index with it.
+    w.m.set<uint64_t>(actorAt(mules,0),game::GameActor::EntityWeak,body+0x1000+game::WeakPtrRTTITarget::Bias);
+    t.invalidate();adopt();CHECK(r.entityOf(actorAt(mules,0))==body+0x1000&&r.indexes()==2);
+}
+// The listener's place: added to the world once, again in a new world (also one at the old world's address), taken
+// out of the world it is in before the mod lets go.
+static void placement(){
+    namespace er=entityreg;std::set<uint64_t> lists;int adds=0,removes=0;bool refuse=false;
+    er::WorldOps ops;ops.listed=[&](uint64_t w){return lists.count(w)!=0;};
+    ops.add=[&](uint64_t w){if(refuse)return false;++adds;lists.insert(w);return true;};ops.remove=[&](uint64_t w){++removes;lists.erase(w);return true;};
+    er::Placement p;
+    CHECK(!p.step(0,ops)&&!p.on()&&adds==0);
+    CHECK(p.step(0xa000,ops)&&p.on()&&adds==1);CHECK(!p.step(0xa000,ops)&&adds==1);
+    lists.clear();CHECK(p.step(0xa000,ops)&&p.on()&&adds==2);                    // a new world in the old one's place
+    CHECK(p.step(0xb000,ops)&&adds==3);CHECK(p.step(0,ops)&&!p.on());
+    p.step(0xc000,ops);p.stop(0xc000,ops);CHECK(removes==1&&!lists.count(0xc000)&&!p.on());
+    p.step(0xd000,ops);lists.clear();p.stop(0xd000,ops);CHECK(removes==1);        // its world already gone: nothing to take out
+    er::Placement q;refuse=true;q.step(0xe000,ops);CHECK(!q.on()&&q.failed());refuse=false;q.step(0xe000,ops);CHECK(!q.on());   // refused: not tried again
+}
 int main(){
-    cap();badEntries();oncePerTick();
+    cap();badEntries();oncePerTick();identity();events();actorIndex();placement();
     if(failures){std::fprintf(stderr,"%d census failures\n",failures);return 1;}
     std::puts("census tests passed");return 0;
 }

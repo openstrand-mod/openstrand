@@ -63,6 +63,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "groupvoidouts.h"
 #include "enemies.h"
 #include "tickcensus.h"
+#include "entityreg.h"
 #include "enemyhit.h"
 #include "muleengage.h"
 #include "mulehit.h"
@@ -329,6 +330,12 @@ struct Runtime final {
             if constexpr(std::is_void_v<decltype(f(a...))>){f(a...);censusMemo.invalidate();}
             else{auto r=f(a...);censusMemo.invalidate();return r;}});
     }
+    // The entity registry (entityreg.h) on this tick's census: an actor's entity by the census's read of its weak
+    // pointer (E4), and with entity_listener the world's adds and removals (E1; off by default, not proven live).
+    mod::entityreg::Registry entityReg;mod::entityreg::Placement entityPlace;uint64_t entityNoteAt=0;
+    uint64_t entityOfActor(uint64_t actor){const auto& c=censusNow().units(*sampler);entityReg.adopt(c,censusMemo.stats().builds);return entityReg.entityOf(actor);}
+    void tickEntityListener(uint64_t now);
+    void stopEntityListener();
     mod::localplayer::Local localNow();
     mod::puppet::Anchor anchorNow();
     bool doubleBusy(uint64_t entity);

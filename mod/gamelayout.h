@@ -150,7 +150,10 @@ namespace AIManagerGame { constexpr uint64_t Slot=0x7be0d38,SlotAgain=0x7c2abc8;
 
 // ---- The world -----------------------------------------------------------------------------------------------------
 // The world / entity manager: UUID map +0x2c0, listeners +0x420, ControlledEntity list +0x438.
-namespace World { constexpr uint64_t Slot=0x7bc4e70; }
+// Its lock (a critical section) +0x30; the listeners {count +0x420, data +0x428} (slot 0 OnAdded(this,
+// entity), slot 1 OnRemoved(this, entity)); a pointer array's append 0x1904030(array, value), the listener's removal
+// 0x237b7f0(world, listener) (it takes the lock). The DS world class: bosstrap.h leave::WorldClass.
+namespace World { constexpr uint64_t Slot=0x7bc4e70,Lock=0x30,Listeners=0x420,ListenerArray=0x428,ArrayAppend=0x1904030,RemoveListener=0x237b7f0; }
 // GameModule (0xc90, RTTI): pause counter +0x20, time scale +0xc4, UI clock (f64) +0xd0, save system +0x2a0, movie +0x880.
 namespace GameModule {
 constexpr uint64_t Slot=0x7be6318,Vtable=0x3d5ca18;

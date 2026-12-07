@@ -554,6 +554,7 @@ int main() {
     // TEST-ONLY fast-timers config key (docs/FAST-TIMERS.md): default false, boolean only, refused in COOP_RELEASE.
     {
         assert(!mod::parseConfig(good).testFastTimers);
+        assert(!mod::parseConfig(good).entityListener&&mod::parseConfig(withKeys(good,"\"entity_listener\":true")).entityListener&&refused(withKeys(good,"\"entity_listener\":1")));
         assert(!mod::parseConfig(withKeys(good,"\"test_fast_timers\":false")).testFastTimers);
         assert(refused(withKeys(good,"\"test_fast_timers\":\"true\""))&&refused(withKeys(good,"\"test_fast_timers\":1")));
 #ifdef COOP_RELEASE

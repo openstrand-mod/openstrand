@@ -14,6 +14,69 @@ namespace mod_runtime {
     uint64_t herdKey(uint64_t actor){return actor>=0x10000?(actor-0x10000)/0x1000:0;}   // groupmules.h Herd::mules: address 0x10000 + key * 0x1000
 #endif
     }
+#ifdef _WIN32
+    namespace {
+    // The world's listener (entity_listener; entityreg.h): the game calls slot 0 on every add (the game thread and its
+    // workers) and slot 1 on every removal, inside the world's lock. Each only posts to the registry's queue; nothing in
+    // it calls the game. Slots past 1 do nothing (the game is not known to call them). Static: as long as the module.
+    struct WorldListener;
+    void listenerAdded(WorldListener* self,uint64_t entity);
+    void listenerRemoved(WorldListener* self,uint64_t entity);
+    void listenerNothing(WorldListener*,uint64_t){}
+    const void* const listenerSlots[8]={reinterpret_cast<const void*>(&listenerAdded),reinterpret_cast<const void*>(&listenerRemoved),
+        reinterpret_cast<const void*>(&listenerNothing),reinterpret_cast<const void*>(&listenerNothing),reinterpret_cast<const void*>(&listenerNothing),
+        reinterpret_cast<const void*>(&listenerNothing),reinterpret_cast<const void*>(&listenerNothing),reinterpret_cast<const void*>(&listenerNothing)};
+    struct WorldListener { const void* const* vt=listenerSlots; std::atomic<mod::entityreg::Registry*> reg{nullptr}; std::atomic<uint32_t> game{0}; };
+    WorldListener worldListener;
+    void listenerAdded(WorldListener* self,uint64_t entity){
+        try{auto* r=self->reg.load();if(!r||!entity)return;mod::entityreg::Uuid u{};std::memcpy(u.data(),reinterpret_cast<const void*>(entity+mod::game::Entity::UUID),16);
+            r->added(entity,u,GetCurrentThreadId()==self->game.load());}catch(...){}}
+    void listenerRemoved(WorldListener* self,uint64_t entity){
+        try{auto* r=self->reg.load();if(r&&entity)r->removed(entity,GetCurrentThreadId()==self->game.load());}catch(...){}}
+    // Whether the listener is in this world's list (read, not locked: the list changes only when a listener is added or
+    // removed).
+    bool listenerListed(const mod::discovery::Sampler& s,uint64_t w,uint64_t self){
+        namespace W=mod::game::World;int32_t n=0;uint64_t data=0;
+        if(!s.read(w+W::Listeners,&n,4)||n<0||n>64||!s.read(w+W::ListenerArray,&data,8)||(n&&!data))return false;
+        std::vector<uint64_t> v(static_cast<size_t>(n));if(n&&!s.read(data,v.data(),8*v.size()))return false;
+        return std::find(v.begin(),v.end(),self)!=v.end();}
+    }
+#endif
+    void Runtime::tickEntityListener(uint64_t now){
+#ifdef _WIN32
+        if(!config.entityListener||!sampler)return;
+        namespace W=mod::game::World;const uint64_t base=sampler->base,self=reinterpret_cast<uint64_t>(&worldListener);
+        mod::entityreg::WorldOps ops;
+        ops.listed=[this,self](uint64_t w){return listenerListed(*sampler,w,self);};
+        ops.add=[this,base,self](uint64_t w){uint64_t vt=0;int32_t n=0;
+            if(!sampler->read(w,&vt,8)||vt!=base+mod::bosstrap::leave::WorldClass||!sampler->read(w+W::Listeners,&n,4)||n<0||n>64)return false;   // only the world class this build has
+            auto* cs=reinterpret_cast<CRITICAL_SECTION*>(w+W::Lock);EnterCriticalSection(cs);
+            reinterpret_cast<int32_t(*)(uint64_t,uint64_t)>(base+W::ArrayAppend)(w+W::Listeners,self);LeaveCriticalSection(cs);return true;};
+        ops.remove=[base,self](uint64_t w){reinterpret_cast<void(*)(uint64_t,uint64_t)>(base+W::RemoveListener)(w,self);return true;};
+        worldListener.game.store(gameGate.thread());worldListener.reg.store(&entityReg);
+        uint64_t world=0;if(!sampler->read(base+W::Slot,&world,8))world=0;
+        const bool wasFailed=entityPlace.failed();
+        if(entityPlace.step(world,ops)){entityReg.clear();if(entityPlace.on())note("ENTITYREG listening to the world's adds and removals\n");}
+        if(entityPlace.failed()&&!wasFailed)note("ENTITYREG the world is not of the class this build knows: not listening\n");
+        entityReg.drain();
+        if(now>=entityNoteAt){entityNoteAt=now+60000;const auto c=entityReg.counts();
+            note(("ENTITYREG "+std::to_string(entityReg.size())+" entities; adds "+std::to_string(c.gameAdds)+" on the game thread, "+std::to_string(c.workerAdds)
+                +" on others; removals "+std::to_string(c.removes)+"; dropped "+std::to_string(c.dropped)+"\n").c_str());}
+#else
+        (void)now;
+#endif
+    }
+    void Runtime::stopEntityListener(){
+#ifdef _WIN32
+        if(!sampler||!entityPlace.on())return;
+        namespace W=mod::game::World;const uint64_t base=sampler->base,self=reinterpret_cast<uint64_t>(&worldListener);
+        mod::entityreg::WorldOps ops;
+        ops.listed=[this,self](uint64_t w){return listenerListed(*sampler,w,self);};
+        ops.remove=[base,self](uint64_t w){reinterpret_cast<void(*)(uint64_t,uint64_t)>(base+W::RemoveListener)(w,self);return true;};
+        uint64_t world=0;if(!sampler->read(base+W::Slot,&world,8))world=0;
+        entityPlace.stop(world,ops);worldListener.reg.store(nullptr);
+#endif
+    }
     void Runtime::eachAuthMember(uint64_t now,bool bodies,const std::function<void(const AuthMember&)>& f){
         for(const auto& [key,g]:spawnReg.groups()){
             if((g.state!=mod::spawnreg::State::Alive&&!(bodies&&bodiesKept(g,now)))||!syncAuthority(g))continue;
@@ -211,7 +274,7 @@ namespace mod_runtime {
 #ifdef MOD_FAKE_NETWORK
             info.body=true;   // the fake world's actors have no memory to read
 #else
-            info.body=wm::canRun(mod::multitarget::actorEntity(*sampler,m.address));
+            info.body=wm::canRun(entityOfActor(m.address));   // the census's read of its body (entityreg.h)
 #endif
             trapAuth.track(pk.key,0,now,pk.group,au::WorldFirstM);
             if(pk.remote&&trapAuth.of(pk.key)==0){   // another game's MULE said near this porter: its authority is taken as heard, its place goes to the mirror

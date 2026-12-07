@@ -107,7 +107,7 @@ namespace mod_runtime {
         if(areaActive||!wbtWalkers.empty()||!wbtHeard.fresh(now).empty()){
             for(const auto& g:censusNow().gazers(*sampler)){bw::Look l;l.g=g;
                 std::array<double,3> at{};if(sampler->read(g.address+mod::game::GameActor::Place,at.data(),24))l.at=at;else l.at={NAN,NAN,NAN};
-                l.entity=mod::multitarget::actorEntity(*sampler,g.address)!=0;looks.push_back(l);}}
+                l.entity=entityOfActor(g.address)!=0;looks.push_back(l);}}
         // An empty list is taken as unread for a moment; with no area active for 3 s the game has unloaded them: what slept is
         // dropped without a call.
         if(!looks.empty()||areaActive)wbtEmptySince=0;else if(!wbtEmptySince)wbtEmptySince=now;
@@ -133,7 +133,7 @@ namespace mod_runtime {
             now_.insert(pk.key);
             auto& info=wbtInfo[pk.key];auto& w=wbtWalkers[pk.key];
             if(w.actor!=l.g.address){const bool was=w.actor!=0;w=Walker{};w.actor=l.g.address;if(was)info=WbtInfo{};}
-            info.actor=l.g.address;info.entity=mod::multitarget::actorEntity(*sampler,l.g.address);info.uuid=l.g.uuid;info.at=l.at;info.metres=pk.metres;info.seenAt=now;info.life=l.g.life;
+            info.actor=l.g.address;info.entity=entityOfActor(l.g.address);info.uuid=l.g.uuid;info.at=l.at;info.metres=pk.metres;info.seenAt=now;info.life=l.g.life;
             const std::string head="WORLDBT "+hexKey(pk.key)+" "+uuidText(l.g.uuid);
             wbtAuth.track(pk.key,0,now);
             if(pk.remote&&trapAuth.of(pk.key)==0){   // another game's gazer said near this porter: its authority is taken as heard, its place goes to the mirror

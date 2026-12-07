@@ -47,6 +47,7 @@ feature's design document.
 | `virtual_pad` | bool | false | Scripted input for test runs | [doc](../contributing/testing.md#live-test-commands-per-process-stamp-guarded) |
 | `auto_continue` | bool | false | From the title screen, continues the last save with no menu input | [doc](../contributing/testing.md#live-test-commands-per-process-stamp-guarded) |
 | `record_animation` | bool | false | Every animation sample sent also goes into the presence log | [doc](features/presence.md) |
+| `entity_listener` | bool | false | Developer: the entity registry listens to the world's entity adds and removals and logs their counts per thread once a minute (`ENTITYREG`); not yet proven in a live game | [doc](features/enemies.md#how-the-mod-reads-the-worlds-enemies-actor-census-entity-registry-entity_listener) |
 | `test_fast_timers` | bool | false | Shrinks the mod's polling, settle, retry and cooldown intervals; refused in release builds | [doc](fast-timers.md) |
 | `discovery` | bool | false | The read-only discovery worker (exclusive with `self_tick` and the presence log) | [doc](features/presence.md#read-only-live-discovery) |
 | `discovery_hz` | integer 1..20 | 10 | Discovery sampling rate | [doc](features/presence.md#read-only-live-discovery) |

@@ -201,6 +201,7 @@ namespace mod_runtime {
             stage="carry";stages.enter("carry",mod::nowUs());
             if(twin&&gameContext)FEATURE(tickCarry(now));   // what this porter carries, for the other players
             if(gameContext){FEATURE(tickBoard(now));FEATURE(tickGroupEnemies(now));FEATURE(tickGroupEnemyPositions(now));FEATURE(tickGroupVoidouts(now));FEATURE(tickGroupOrders(now));FEATURE(tickGroupReplays(now));FEATURE(tickGroupRoads(now));FEATURE(tickGroupFootpaths(now));}
+            if(gameContext)FEATURE(tickEntityListener(now));
             if(gameContext)FEATURE(tickGroupMaterials(now));
             if(gameContext)FEATURE(tickGroupTogether(now));
             if(gameContext)FEATURE(tickGroupWear(now));
@@ -1105,6 +1106,7 @@ namespace mod_runtime {
         mod::writewatch::engine::shutdown();
         // The weapon slot overflow's detours point into this module: the game's bytes go back before it unloads, then a
         // moment for a job thread still inside allocate(). Overflow slots in use stay (their memory is not the module's).
+        try{stopEntityListener();}catch(...){}   // the world's listener list points into this module: out of it first
         if(mod::whaleclamp::installed())mod::whaleclamp::uninstall();
         if(mod::moverclamp::installed())mod::moverclamp::uninstall();
         if(mod::lpredirect::installed()){mod::lpredirect::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));}   // the stubs' page stays: a thread may still return through it
