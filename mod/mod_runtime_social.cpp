@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "../core/api.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -434,7 +435,7 @@ namespace mod_runtime {
         // A separate map read: the list works without player_map and includes other regions (the device map's
         // request filters by this porter's region). The server's map policy and visibility choices still apply.
         if(!rosterMapLink&&!config.strandToken.empty())if(auto at=serverAt()){
-            const std::string target=at->base+"/coop/map",token=config.strandToken;
+            const std::string target=at->base+api::Map,token=config.strandToken;
             const uint32_t address=at->address;const uint16_t port=at->port;
             rosterMapLink=std::make_unique<mod::mapicons::Link>([=]{
                 auto r=mod::strand::get(address,port,target,token,mod::strand::ConnectMs);
@@ -629,7 +630,7 @@ namespace mod_runtime {
         if(!serverWorld)return;
         if(!serverWorldLink){
             auto at=serverAt();if(!at){note("SERVERWORLD: no server address, its older structures stay hidden\n");serverWorld=nullptr;return;}
-            const std::string target=at->base+"/coop/world-ids",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
+            const std::string target=at->base+api::WorldIds,token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
             serverWorldLink=std::make_unique<mod::serverworld::Link>([=]{auto r=mod::strand::get(address,port,target,token,mod::strand::ConnectMs);return mod::serverworld::Result{r.status,r.body};},*serverWorld,config.serverWorld,[this](const std::string& s){note(s.c_str());});
         }
         const auto seen=mod::serverworld::stats();
@@ -675,7 +676,7 @@ namespace mod_runtime {
         if(!config.buildReceived||config.strandToken.empty()||config.onlineServer.empty()||!sampler)return;
         if(!liveReader){
             auto at=serverAt();if(!at)return;
-            const std::string target=at->base+"/coop/built",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
+            const std::string target=at->base+api::Built,token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
             liveReader=std::make_unique<mod::livebuild::Reader>([=](const std::string& since){
                 auto r=mod::strand::get(address,port,target+(since.empty()?std::string():"?since="+since),token,mod::strand::ConnectMs);
                 return mod::livebuild::Result{r.status,r.body};},[this](const std::string& s){note(s.c_str());});
@@ -737,9 +738,9 @@ namespace mod_runtime {
         if(!signReader){
             auto at=serverAt();if(!at)return;
             #ifndef MOD_MUTANT_SIGNS_TOKEN
-            const std::string target=at->base+"/coop/signs",token=config.strandToken;
+            const std::string target=at->base+api::Signs,token=config.strandToken;
 #else
-            const std::string target=at->base+"/coop/signs",token;
+            const std::string target=at->base+api::Signs,token;
 #endif
             const uint32_t address=at->address;const uint16_t port=at->port;
             signReader=std::make_unique<mod::groupsigns::Reader>([=](const std::string& since){
@@ -921,7 +922,7 @@ namespace mod_runtime {
             handGive=[this](uint32_t hash){mod::cargo::Record r;r.index=fakeHandNext++;r.hash=hash;r.state=uint32_t(mod::cargo::OnPorter)<<8|mod::cargo::SharedKind;fakeHand.push_back(r);};
             handDrop=[this](uint32_t hash,const std::array<double,3>& p){mod::cargo::Record r;r.index=fakeHandNext++;r.hash=hash;r.position=p;r.state=uint32_t(mod::cargo::InWorld)<<8|mod::cargo::SharedKind;fakeHand.push_back(r);};
 #endif
-            const std::string target=at->base+"/coop/handover",token=config.strandToken,relay=mod::handover::hex(config.playerId);
+            const std::string target=at->base+api::Handover,token=config.strandToken,relay=mod::handover::hex(config.playerId);
             const uint32_t address=at->address;const uint16_t port=at->port;
             handCourier=std::make_unique<mod::handover::Courier>(
                 [=]{auto r=mod::strand::get(address,port,target+"?relay="+relay,token,mod::strand::ConnectMs);return mod::handover::Result{r.status,r.body};},
@@ -1029,7 +1030,7 @@ namespace mod_runtime {
         if(!parkedApi)return;
         if(!parkedCourier){
             auto at=serverAt();if(!at)return;
-            const std::string target=at->base+"/coop/vehicles",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
+            const std::string target=at->base+api::Vehicles,token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
             parkedPlan=std::make_unique<mod::parked::Plan>();
             parkedCourier=std::make_unique<mod::parked::Courier>(
                 [=](const std::string& since){auto r=mod::strand::get(address,port,target+(since.empty()?std::string():"?since="+since),token,mod::strand::ConnectMs);return mod::parked::Result{r.status,r.body};},
