@@ -1153,12 +1153,16 @@ namespace mod_runtime {
     // ---- The final pose (enemypose.h): the authority's joints over a puppet's own -------------------------------------
     namespace {
     mod::enemypose::Board& poseBoard(){static mod::enemypose::Board b;return b;}
+    mod::enemypose::Board& skeletonBoard(){static mod::enemypose::Board b;return b;}   // other players' bodies (skeleton.h)
     void poseApply(uint64_t entity,void* joints,uint32_t room){   // the game's animation workers (posehook.h)
         mod::btprobe::applyPose(entity,joints,room);   // the lab's probe (btprobe.h): a table lookup that finds nothing unless a lab command watches this entity
         thread_local mod::enemypose::Snapshot s;thread_local uint32_t have=0;   // one copy per worker, taken again only when the board's slot was published anew
         if(s.entity!=entity)have=0;
-        if(poseBoard().lookup(entity,s,&have)!=mod::enemypose::Board::Find::Yes||s.joints>room)return;
-        mod::enemypose::applyTo(static_cast<uint8_t*>(joints),s.joints,s);}
+        if(poseBoard().lookup(entity,s,&have)==mod::enemypose::Board::Find::Yes){if(s.joints<=room)mod::enemypose::applyTo(static_cast<uint8_t*>(joints),s.joints,s);return;}
+        thread_local mod::enemypose::Snapshot b;thread_local uint32_t haveB=0;   // a player's body
+        if(b.entity!=entity)haveB=0;
+        if(skeletonBoard().lookup(entity,b,&haveB)!=mod::enemypose::Board::Find::Yes||b.joints>room)return;
+        mod::enemypose::applyTo(static_cast<uint8_t*>(joints),b.joints,b);}
     }
     const Runtime::PoseShape* Runtime::poseShape(uint64_t e){
         auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
@@ -1207,8 +1211,9 @@ namespace mod_runtime {
     bool Runtime::restoreHooks(std::string& why){
         bool ok=true;auto fail=[&](const std::string& w){ok=false;if(why.empty())why=w;};
         poseDrop();   // each wrapped entity proven first; one that is not the wrapped one is forgotten, not touched
-        for(int i=0;i<200&&!animState->poseLeft.empty();++i){poseRetry(mod::nowMs());if(!animState->poseLeft.empty())std::this_thread::sleep_for(std::chrono::milliseconds(1));}   // a worker holds an entity's lock for the length of a dispatch
-        if(!animState->poseLeft.empty())fail("an entity's pose handlers are still wrapped (a worker holds its lock)");
+        skeletonDrop();
+        for(int i=0;i<200&&(!animState->poseLeft.empty()||skeletonLeft());++i){poseRetry(mod::nowMs());skeletonRetry(mod::nowMs());if(!animState->poseLeft.empty()||skeletonLeft())std::this_thread::sleep_for(std::chrono::milliseconds(1));}   // a worker holds an entity's lock for the length of a dispatch
+        if(!animState->poseLeft.empty()||skeletonLeft())fail("an entity's pose handlers are still wrapped (a worker holds its lock)");
         mod::posehook::callback(nullptr);
         mod::animmsg::watch({});
         // Every code patch and slot still in place (the MULE hit and animation message wraps, the knowledge pause, and
@@ -1284,6 +1289,111 @@ namespace mod_runtime {
             static mod::enemypose::Snapshot s;s.entity=e;s.joints=shape->joints;s.hipsJoint=hipsJoint;s.weight=weight;s.hips=hips;s.mask={};
             for(size_t j=1;j<q.size();++j)if(known[j])s.set(unsigned(j),q[j]);
             if(poseBoard().publish(e,s))++animState->poseShownN;}}
+    // ---- Other players' skeletons (skeleton.h) ---------------------------------------------------------------------------------
+    namespace {
+    // The joint records of an entity's model's current pose (12 floats a joint), as poseSay reads them.
+    bool skeletonRecords(mod::discovery::Sampler& m,uint64_t entity,uint16_t joints,std::vector<float>& rec){
+        uint64_t md=0,b=0;int32_t k=0;
+        if(!entity||!m.read(entity+mod::game::Entity::Model,&md,8)||!md||!m.read(md+0x250,&k,4)||k<0||k>1||!m.read(md+0x1a0+0x70ull*uint64_t(k),&b,8)||!b)return false;
+        rec.resize(size_t(joints)*12);return m.read(b,rec.data(),rec.size()*4);}
+    // The lab's line of a pose (kit skeleton comparison, the ENEMYPOSE format under another name).
+    std::string skeletonLine(uint64_t key,const char* role,uint64_t now,const std::vector<float>& rec,uint16_t joints){
+        std::ostringstream o;o<<"SKELPOSE key 0x"<<std::hex<<key<<std::dec<<" "<<role<<" t "<<now<<" joints "<<joints<<" q";o.precision(5);
+        for(size_t j=0;j<joints;++j)o<<" "<<rec[12*j]<<" "<<rec[12*j+1]<<" "<<rec[12*j+2]<<" "<<rec[12*j+3];
+        o<<"\n";return o.str();}
+    }
+    void Runtime::skeletonSay(uint64_t porter,ds::Animation& mine,uint64_t now){
+        auto& st=*animState;
+        if(!config.partnerSkeleton||!sampler||!porter)return;
+        const auto* shape=poseShape(porter);
+        if(!shape){int32_t n=0;uint64_t m=0,sk=0;int32_t k=0;
+            std::string why="its skeleton does not read";
+            if(sampler->read(porter+mod::game::Entity::Model,&m,8)&&m&&sampler->read(m+0x250,&k,4)&&k>=0&&k<=1&&sampler->read(m+0x190+0x70ull*uint64_t(k),&sk,8)&&sk&&sampler->read(sk+0x20,&n,4))
+                why="its skeleton has "+std::to_string(n)+" joints (at most "+std::to_string(mod::enemypose::JointsMax)+")";
+            if(why!=st.skelPorterWhy){st.skelPorterWhy=why;note(("SKELETON this porter's pose is not sent: "+why+"\n").c_str());}
+            ++st.skelUnreadable;return;}
+        std::vector<float> rec;
+        if(!skeletonRecords(*sampler,porter,shape->joints,rec)){++st.skelUnreadable;return;}
+        if(shape->layout!=st.skelPorterLayout){st.skelPorterLayout=shape->layout;st.skelPorterWhy.clear();
+            unsigned never=0,room=0;for(auto v:shape->importance){never+=v==mod::skeleton::Never;room+=v==mod::skeleton::Room;}
+            std::ostringstream o;o<<"SKELETON this porter's pose goes out: "<<shape->joints<<" joints (layout 0x"<<std::hex<<shape->layout<<std::dec<<", hips joint "<<unsigned(shape->hips)
+             <<"), "<<never<<" never sent (root and mount points), "<<room<<" fingers when there is room\n";note(o.str().c_str());}
+        const size_t base=ds::encodeAnimationPayload(mine).size()+2;
+        const size_t budget=base<ds::broadcast::AnimationMax?std::min(ds::broadcast::AnimationMax-base,ds::AnimationPoseMax):0;
+        auto p=mod::skeleton::fromRecords(rec.data(),shape->joints,shape->layout,shape->hips,shape->importance,budget);
+        if(!p){++st.skelNoRoom;mine.pose.clear();return;}
+        try{mine.pose=mod::skeleton::encode(*p);++st.skelSaid;}catch(const std::exception&){mine.pose.clear();++st.skelUnreadable;}
+        if(config.skeletonLog&&crowdSelf&&now>=st.skelLogAt+200){st.skelLogAt=now;
+            if(st.skelDescribed.insert(porter).second)enemyDescribe(crowdSelf,porter,"mine");
+            note(skeletonLine(crowdSelf,"mine",now,rec,shape->joints).c_str());}}
+    bool Runtime::skeletonLeft() const {return !animState->skelLeft.empty();}
+    void Runtime::skeletonRetry(uint64_t now){
+        auto& st=*animState;
+        for(auto it=st.skelLeft.begin();it!=st.skelLeft.end();){
+            const auto& a=it->second;uint64_t vt=0;
+            const bool alive=sampler&&otherBodies&&otherBodies->entity(it->first)==a.entity&&sampler->read(a.entity,&vt,8)&&vt==a.vtable;
+            if(!sampler||mod::posehook::detach(sampler->base,a.entity,alive,uint32_t(now)))it=st.skelLeft.erase(it);else ++it;}
+        mod::posehook::tick(uint32_t(now));}
+    void Runtime::skeletonDrop(){
+        auto& st=*animState;const uint64_t now=mod::nowMs();
+        for(auto& [id,b]:st.skelBodies)if(b.at.entity){skeletonBoard().clear(b.at.entity);st.skelLeft.push_back({id,b.at});}
+        st.skelBodies.clear();skeletonRetry(now);}
+    void Runtime::skeletonShow(uint64_t now){
+        auto& st=*animState;
+        if(!config.partnerSkeleton||!sampler||!otherBodies){if(!st.skelBodies.empty())skeletonDrop();else if(!st.skelLeft.empty())skeletonRetry(now);return;}
+        // Lab: `puppet.skeleton off|on` (this run's stamp): the bodies fade back to their controls alone, or show the poses again.
+        if(!modFolder.empty()&&now>=st.skelCommandAt+250){st.skelCommandAt=now;const auto command=modFolder/"puppet.skeleton";
+            if(commandWaiting(command)){const auto words=takeCommand(command,"skeleton");
+                if(words.find(mod::runStamp())==std::string::npos)note("SKELETON ignored command for another process\n");
+                else if(words.rfind("off",0)==0){st.skelLabOff=true;note("SKELETON lab: bodies show their controls alone\n");}
+                else if(words.rfind("on",0)==0){st.skelLabOff=false;note("SKELETON lab: bodies show their players' poses\n");}
+                else note(("SKELETON lab: unknown command "+words+"\n").c_str());}}
+        std::map<uint64_t,const mod::others::Shown*> by;for(const auto& s:othersShown)by[s.id]=&s;
+        std::set<uint64_t> wanted;
+        for(const auto& w:othersPlan.wants){
+            const uint64_t e=otherBodies->entity(w.key);if(!e)continue;
+            auto& b=st.skelBodies[w.key];
+            if(b.at.entity&&b.at.entity!=e){skeletonBoard().clear(b.at.entity);st.skelLeft.push_back({w.key,b.at});b=Runtime::EnemyAnimState::SkelBody{};}   // another body for this player
+            wanted.insert(w.key);
+            if(w.freeze)continue;   // Photo Mode: the body keeps the pose it shows
+            if(!w.goal){skeletonBoard().clear(e);b.fade.reset();b.last.reset();continue;}   // hidden
+            mod::posehook::callback(&poseApply);
+            std::string why;const size_t n=mod::posehook::attach(sampler->base,e,why);   // each tick: handlers come and go
+            if(!n){if(why!=st.skelWhy&&why!="Windows only"){st.skelWhy=why;note(("SKELETON a body's pose is left to its controls: "+why+"\n").c_str());}
+                skeletonBoard().clear(e);continue;}
+            if(!b.at.entity){b.at.entity=e;uint64_t vt=0;if(sampler->read(e,&vt,8))b.at.vtable=vt;}
+            bool have=false;
+            const auto s=by.find(w.key);
+            if(!st.skelLabOff&&s!=by.end()&&s->second->animation&&!s->second->animation->animation.pose.empty()){
+                const auto& shown=*s->second->animation;
+                auto a=mod::skeleton::decode(shown.animation.pose.data(),shown.animation.pose.size());
+                if(!a)++st.skelRefused;
+                else{
+                    const auto* shape=poseShape(e);
+                    if(shape&&shape->layout==a->layout&&shape->joints==a->joints){
+                        std::optional<mod::skeleton::Pose> next;
+                        if(shown.between&&!shown.next.pose.empty())next=mod::skeleton::decode(shown.next.pose.data(),shown.next.pose.size());
+                        b.last=mod::skeleton::blend(*a,next?&*next:nullptr,shown.fraction);have=true;}
+                    else{++st.skelMismatch;
+                        if(!b.mismatchTold){b.mismatchTold=true;std::ostringstream o;o<<"SKELETON player "<<w.key<<"'s pose does not fit his body here (sent layout 0x"<<std::hex<<a->layout<<std::dec<<" of "<<a->joints<<" joints, the body's "
+                            <<(shape?std::to_string(shape->joints):std::string("unreadable"))<<"): his controls alone move it\n";note(o.str().c_str());}}}}
+            const float weight=b.fade.step(have,now);
+            mod::enemypose::Snapshot snap;
+            if(weight>0&&b.last&&mod::skeleton::toSnapshot(*b.last,e,weight,snap)&&skeletonBoard().publish(e,snap))++st.skelShown;
+            else skeletonBoard().clear(e);
+            if(config.skeletonLog&&now>=st.skelLogAt+200){
+                if(const auto* shape=poseShape(e)){std::vector<float> rec;
+                    if(st.skelDescribed.insert(e).second)enemyDescribe(w.key,e,"puppet");
+                    if(skeletonRecords(*sampler,e,shape->joints,rec))note(skeletonLine(w.key,"puppet",now,rec,shape->joints).c_str());}}}
+        if(config.skeletonLog&&now>=st.skelLogAt+200)st.skelLogAt=now;
+        for(auto it=st.skelBodies.begin();it!=st.skelBodies.end();){
+            if(wanted.count(it->first)){++it;continue;}
+            if(it->second.at.entity){skeletonBoard().clear(it->second.at.entity);st.skelLeft.push_back({it->first,it->second.at});}
+            it=st.skelBodies.erase(it);}
+        skeletonRetry(now);
+        if(now>=st.skelNoteAt+30000&&(st.skelSaid||st.skelShown||st.skelMismatch||st.skelRefused)){st.skelNoteAt=now;std::ostringstream o;
+            o<<"SKELETON poses sent "<<st.skelSaid<<" (no room "<<st.skelNoRoom<<", unreadable "<<st.skelUnreadable<<"), shown "<<st.skelShown<<", bodies "<<st.skelBodies.size()
+             <<", mismatched "<<st.skelMismatch<<", refused "<<st.skelRefused<<", pose calls "<<mod::posehook::stats().calls.load()<<"\n";note(o.str().c_str());}}
     // ---- The BT probe (btprobe.h; lab) -----------------------------------------------------------------------------------------
     void Runtime::tickBtProbe(bool gameContext){
         if(!gameContext||!sampler||!config.puppetProbe)return;

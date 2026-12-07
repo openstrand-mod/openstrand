@@ -425,6 +425,7 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `virtual_pad` | false | lab or research switch | not tracked | n/a |
 | `auto_continue` | false | lab or research switch | not tracked | n/a |
 | `record_animation` | false | lab or research switch | not tracked | n/a |
+| `skeleton_log` | false | lab or research switch | not tracked | n/a |
 | `test_fast_timers` | false | lab or research switch | In development | n/a |
 | `discovery` | false | lab or research switch | not tracked | n/a |
 | `discovery_hz` | 10 | lab or research switch | not tracked | n/a |
@@ -455,6 +456,7 @@ The keys of the two-player link were retired on 2026-12-07 ([Retired keys](confi
 | `passenger_key` | 74 (J) | not written; the mod's default; not exposed | not tracked | n/a |
 | `partner_poses` | true | not written; the mod's default; not exposed | Supported 2026-11-14 | n/a |
 | `partner_animation` | true | not written; the mod's default; not exposed | Supported 2026-11-14 | n/a |
+| `partner_skeleton` | true | not written; the mod's default; not exposed | In development | n/a |
 | `partner_shout_voice` | 0 | not written; the mod's default; not exposed | not tracked | n/a |
 
 ## The four lists

@@ -49,6 +49,7 @@ feature's design document.
 | `virtual_pad` | bool | false | Scripted input for test runs | [doc](../contributing/testing.md#live-test-commands-per-process-stamp-guarded) |
 | `auto_continue` | bool | false | From the title screen, continues the last save with no menu input | [doc](../contributing/testing.md#live-test-commands-per-process-stamp-guarded) |
 | `record_animation` | bool | false | Every animation sample sent also goes into the presence log | [doc](features/presence.md) |
+| `skeleton_log` | bool | false | Lab: this porter's and every body's joint rotations in the log every 200 ms (`SKELPOSE`), for comparing the two games | [doc](features/others.md#other-players-skeletons) |
 | `entity_listener` | bool | false | Developer: the entity registry listens to the world's entity adds and removals and logs their counts per thread once a minute (`ENTITYREG`); not yet proven in a live game | [doc](features/enemies.md#how-the-mod-reads-the-worlds-enemies-actor-census-entity-registry-entity_listener) |
 | `test_fast_timers` | bool | false | Shrinks the mod's polling, settle, retry and cooldown intervals; refused in release builds | [doc](fast-timers.md) |
 | `discovery` | bool | false | The read-only discovery worker (exclusive with `self_tick` and the presence log) | [doc](features/presence.md#read-only-live-discovery) |
@@ -147,6 +148,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `partner_tag` | bool | false | Other players' names over their bodies; requires `puppet_probe` | [doc](features/others.md) |
 | `partner_poses` | bool | true | A downed or caught other player in the game's own poses; false: laid flat | [doc](features/others.md) |
 | `partner_animation` | bool | true | The other players' own animation controls on their bodies | [doc](features/others.md) |
+| `partner_skeleton` | bool | true (false without `partner_animation`) | Each other player's whole final skeleton pose, sent in his animation sample and written over his body's joints; requires `partner_animation` | [doc](features/others.md#other-players-skeletons) |
 | `partner_shout_voice` | integer 0..15 | 0 | Which of the body's sentence containers a group shout plays | [doc](features/signals.md) |
 | `passenger_key` | integer 0..254 | 74 (J) | Next to another player's vehicle (with `others_vehicles`), gets on and off; 0: off | [doc](features/vehicles.md) |
 | `others_carry` | integer 0..32 | 0 | Carried cases of the nearest N other players; 0: off | [doc](features/others.md#other-players-gear-and-carried-cases) |
@@ -415,6 +417,7 @@ Values and combinations:
 - `group_pull_free requires others, game_thread and puppet_probe`
 - `group_rescue requires others, game_thread and puppet_probe`
 - `gestures requires game_thread, puppet_probe and partner_animation (the others see a gesture through it)`
+- `partner_skeleton requires partner_animation (the pose goes in the animation sample)`
 - `group_scan requires others, game_thread and puppet_probe`
 - `group_together requires others, game_thread, puppet_probe, online_server and strand_token`
 - `group_roster requires others, game_thread and puppet_probe`

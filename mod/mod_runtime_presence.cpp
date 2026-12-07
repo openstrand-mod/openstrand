@@ -12,6 +12,7 @@ namespace mod_runtime {
 #endif
     void Runtime::crowdStart(uint64_t self,ds::broadcast::Client::Send send){
         if(!config.others||!self)return;
+        crowdSelf=self;
         mod::others::Settings s;s.self=self;s.cap=config.others;s.build=mod::WireBuild;s.nickname=config.nickname;
         s.gear=config.othersGear;s.outfit=config.othersLooks;s.held=config.othersHeld;s.gearLooks=config.othersGearLooks;s.carry=config.othersCarry!=0;
         ds::broadcast::ClientConfig c;c.soloPresence=mod::soloPresence(config);c.token=config.relayKey;c.nickname=ds::relay::nicknameText(config.nickname)?config.nickname:std::string();
@@ -284,6 +285,7 @@ namespace mod_runtime {
         tickCollision(anchor,event||cache.gated,shown,now);   // before the bodies move: each capsule goes where its body is
         otherBodies->loaded(storyWorld());   // a reload under the same porter pointer shows as the world going to zero and back: failed bodies try at once
         otherBodies->drive(othersState->othersPlan.wants,anchor,now,(event||cache.gated)&&!photoGuard.paused());
+        runFeature("skeletonShow",[&]{skeletonShow(now);});   // each body shows its player's own skeleton (skeleton.h)
         perfBodies(anchor,now);
         if(!photoGuard.paused()){
             tickOtherVehicles(anchor,event,now);

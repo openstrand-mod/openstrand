@@ -392,6 +392,15 @@ struct Runtime final {
     void poseSay(mod::enemyact::Payload&,uint64_t now);
     void poseTick(uint64_t now);                // wraps on this game's puppets, off the rest
     void poseFrame(uint64_t now);               // the pose to show now, published for the workers
+    // Other players' skeletons (skeleton.h, partner_skeleton): this porter's final pose goes into his animation sample
+    // (skeletonSay, in the controls pass), and each body shows its player's, written by its pose handlers on the animation
+    // workers from a board of its own (skeletonShow, after the bodies are driven). skeletonDrop: every wrap undone.
+    void skeletonSay(uint64_t porter,ds::Animation& mine,uint64_t now);
+    void skeletonShow(uint64_t now);
+    void skeletonDrop();
+    void skeletonRetry(uint64_t now);
+    bool skeletonLeft() const;
+    uint64_t crowdSelf=0;                       // this player's id among the others (crowdStart)
     void animDrop();                             // every binding and what was heard through it
     bool animBind(AnimBind& b,uint64_t actor);   // its entity, animation manager and layout; false while it has none
     void tickEnemyAnim(uint64_t now);            // game thread, each tick: who is whose, what was heard, ACT

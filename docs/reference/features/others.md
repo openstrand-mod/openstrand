@@ -12,6 +12,7 @@ Configuration keys: [configuration.md](../configuration.md). Status: [STATUS.md]
 - [The broadcast mode](#the-broadcast-mode)
 - [Other players' gear and carried cases](#other-players-gear-and-carried-cases)
 - [Gear looks and the BB pod light](#gear-looks-and-the-bb-pod-light)
+- [Other players' skeletons](#other-players-skeletons)
 - [Bodies far away](#bodies-far-away)
 
 Configuration: `others` (off by default).
@@ -252,6 +253,35 @@ stress tiers or a validated `GEARLOOKS_STRESS_PAD` for the pod light. The shared
 gear, so a single-baseline run reports the exact missing pair instead of claiming a change. The first candidate pair is
 `story-24-order15-taken` and `story-25-order15-done`. They start too far apart to see each other, so a run with two
 checkpoints first moves both players to the same open ground of map area 100.
+## Other players' skeletons
+
+Configuration: `partner_skeleton` (on by default; off without `partner_animation`). Status: In development (built and
+tested without the game; not yet verified in the real game).
+
+The animation controls move a body the way the game's network turns them into a pose, which is close but not the
+porter's own pose: the game's IK, aim and the rest of its changes after the network are not in the controls. With
+`partner_skeleton` each game also sends its porter's whole final skeleton pose, and the other games write it over the
+joints of his body (`skeleton.h`).
+
+- **What is read.** The porter's model's current pose record (the same record the enemy pose stream reads,
+  [game_offsets.md "final pose destination"](../../../mod/game_offsets.md)): every joint's local rotation and the hips'
+  translation, after the game's network, IK and the rest of its own changes. The root (joint 0) and the mount points
+  (`MTP_` joints, no mesh) are never sent; the fingers (`_H_` joints) only while the sample has room.
+- **What travels.** One whole keyframe in each animation sample (at most every 50 ms): the layout (FNV-1a of the joint
+  names), the joint count, the hips joint and translation (0.5 mm) and, per joint sent, a 32-bit smallest-three
+  quaternion (within 0.35 degrees). It is the sample's last part (core `Animation::pose`, 1..1024 bytes); the server
+  passes it on unread. The sample stays within the server's 1100 bytes: what the controls and carts leave is the pose's
+  budget, and a sample with no room for the pose's joints goes without it. A 77-joint pose is 329 bytes.
+- **What is shown.** The body shows the sample due at the presence's own presentation time, blended towards the next
+  one, so the pose and the position stay in step. A pose whose layout differs from the body's skeleton is not used
+  (`SKELETON player N's pose does not fit his body here`, once per player); the body then moves by its controls alone.
+  The pose is written by the body's pose handlers on the game's animation workers ([posehook.h](../../../mod/posehook.h)),
+  from a board of its own, as the enemy pose stream writes a puppet's. It fades in over 150 ms, holds the last pose
+  300 ms when samples stop, then fades back to the body's own animation over 250 ms. Photo Mode keeps the pose shown.
+- **Log.** `SKELETON this porter's pose goes out: N joints (layout ...)` once per skeleton; every 30 s `SKELETON poses
+  sent ... shown ... mismatched ... refused ...`. Lab: `skeleton_log` adds `SKELPOSE` lines (this porter's and each
+  body's joint rotations every 200 ms) and the command file `puppet.skeleton off|on` (with the run stamp) makes the
+  bodies show their controls alone or their poses again.
 
 ## Bodies far away
 

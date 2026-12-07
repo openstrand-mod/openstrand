@@ -250,6 +250,13 @@ int main() {
     {assert(!mod::parseConfig(probe).gestures&&mod::parseConfig(withKeys(probe,"\"gestures\":true")).gestures);
      assert(refused(withKeys(threaded,"\"gestures\":true"))&&refused(withKeys(probe,"\"gestures\":true,\"partner_animation\":false")));
      assert(refused(withKeys(probe,"\"gestures\":1")));}
+    // Other players' skeletons (skeleton.h): on by default with the mirrored animation controls, off without them; the lab
+    // log off by default.
+    {assert(mod::parseConfig(probe).partnerSkeleton&&!mod::parseConfig(probe).skeletonLog);
+     assert(!mod::parseConfig(withKeys(probe,"\"partner_animation\":false")).partnerSkeleton);
+     assert(!mod::parseConfig(withKeys(probe,"\"partner_skeleton\":false")).partnerSkeleton);
+     assert(refused(withKeys(probe,"\"partner_skeleton\":true,\"partner_animation\":false"))&&refused(withKeys(probe,"\"partner_skeleton\":1")));
+     assert(mod::parseConfig(withKeys(probe,"\"skeleton_log\":true")).skeletonLog);}
     // The relay for other players: numeric address on loopback (or the listed server's), a key, an id, and others on.
     {auto o=withKeys(probe,"\"others\":4");auto r=[&](const char* more){return withKeys(o,more);};
      auto c=mod::parseConfig(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"group-1\",\"player_id\":77"));

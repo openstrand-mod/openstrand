@@ -62,6 +62,24 @@ void parser() {
         bad=w;bad.push_back(0);bad[8]=uint8_t(bad.size());bad[9]=uint8_t(bad.size()>>8);rechecksum(bad);check_msg(decode(bad.data(),bad.size(),q)==Error::Length,"animation_carts_trailing");
         Packet far=c;far.animation.carts[1].offset[1]=AnimationCartMaxMm+1;bool threw=false;try{encodeAnimation(far);}catch(const std::invalid_argument&){threw=true;}check_msg(threw,"animation_encode_cart");
         Packet many=c;many.animation.cartCount=3;threw=false;try{encodeAnimation(many);}catch(const std::invalid_argument&){threw=true;}check_msg(threw,"animation_encode_carts");}
+    {   // The final skeleton pose: [u16 n][n bytes] after the carts, opaque to the core, 1..AnimationPoseMax bytes.
+        Packet c=p;c.animation.cartCount=1;c.animation.carts[0]={{10,20,30},5,1};c.animation.pose={1,2,3,250,0,7};
+        auto plain=c;plain.animation.pose.clear();auto base=encodeAnimation(plain);
+        auto w=encodeAnimation(c);check_msg(w.size()==base.size()+2+6,"animation_pose_size");
+        check_msg(decode(w.data(),w.size(),q)==Error::None&&q.animation==c.animation,"animation_pose_roundtrip");
+        check_msg(decode(base.data(),base.size(),q)==Error::None&&q.animation.pose.empty(),"animation_pose_absent");
+        auto resize=[&](std::vector<uint8_t> v){v[8]=uint8_t(v.size());v[9]=uint8_t(v.size()>>8);rechecksum(v);return v;};
+        const size_t at=base.size();   // the pose's length field
+        {auto bad=w;bad[at]=0;bad[at+1]=0;bad.resize(at+2);bad=resize(bad);check_msg(decodeForTest(bad.data(),bad.size(),q,protection)==Error::Length,"animationPose");}   // n = 0
+        {auto bad=w;bad.push_back(9);bad=resize(bad);check_msg(decodeForTest(bad.data(),bad.size(),q,protection)==Error::Length,"animationPose");}   // a byte past n
+        {auto bad=w;bad[at]=5;bad=resize(bad);check_msg(decodeForTest(bad.data(),bad.size(),q,protection)==Error::Length,"animationPose");}   // n short of the bytes
+        {auto bad=w;bad[at]=7;bad=resize(bad);check_msg(decode(bad.data(),bad.size(),q)==Error::Length,"animation_pose_past_end");}   // n past the datagram
+        {auto bad=base;bad.push_back(1);bad=resize(bad);check_msg(decode(bad.data(),bad.size(),q)==Error::Length,"animation_pose_half_length");}
+        {auto bad=base;const size_t n=AnimationPoseMax+1;bad.push_back(uint8_t(n));bad.push_back(uint8_t(n>>8));bad.resize(bad.size()+n,1);bad=resize(bad);
+         check_msg(bad.size()<=AnimationWireMax&&decodeForTest(bad.data(),bad.size(),q,protection)==Error::Length,"animationPose");}   // longer than AnimationPoseMax
+        {Packet big=c;big.animation.pose.assign(AnimationPoseMax+1,1);bool threw=false;try{encodeAnimationPayload(big.animation);}catch(const std::invalid_argument&){threw=true;}check_msg(threw,"animation_encode_pose");}
+        {Packet most=plain;most.animation.pose.assign(AnimationPoseMax,3);auto pay=encodeAnimationPayload(most.animation);Animation back;
+         check_msg(decodeAnimationPayload(pay.data(),pay.size(),back)&&back==most.animation,"animation_pose_most");}}
     {   // The payload alone, as a recording keeps it: the same bytes after the header, the same checks.
         auto pay=encodeAnimationPayload(p.animation);check_msg(pay.size()+WireSize==b.size()&&std::equal(pay.begin(),pay.end(),b.begin()+WireSize),"animation_payload_bytes");
         Animation back;check_msg(decodeAnimationPayload(pay.data(),pay.size(),back)&&back==p.animation,"animation_payload_roundtrip");
@@ -82,6 +100,8 @@ void roundtrips() {
             for(size_t i=0;i<a.jointCount;++i)a.joints[i]={uint16_t(i),{int16_t(rng.u32()),int16_t(rng.u32()),int16_t(rng.u32()),int16_t(rng.u32())},{int16_t(rng.u32()),int16_t(rng.u32()),int16_t(rng.u32())}};
             for(auto& x:a.floats){x=0;}}
         a.cartCount=uint8_t(rng.u32()%3);for(size_t i=0;i<a.cartCount;++i)a.carts[i]={{int32_t(rng.u32()%200001)-100000,int32_t(rng.u32()%200001)-100000,int32_t(rng.u32()%200001)-100000},uint64_t(rng.next())&((1ull<<48)-1),uint8_t(rng.u32())};
+        {const size_t room=AnimationWireMax-WireSize-encodeAnimationPayload(a).size();   // a pose in what the datagram leaves
+         if(room>2&&rng.u32()%2){a.pose.resize(1+rng.u32()%std::min<size_t>(room-2,AnimationPoseMax));for(auto& x:a.pose)x=uint8_t(rng.u32());}}
         auto w=encodeAnimation(p);Packet q;longest=std::max<unsigned>(longest,unsigned(w.size()));
         check_msg(w.size()<=AnimationWireMax&&decode(w.data(),w.size(),q)==Error::None&&q.animation==a&&q.sequence==p.sequence&&q.stamp==p.stamp,"animation_fuzz_roundtrip");
         auto pay=encodeAnimationPayload(a);Animation back;check_msg(decodeAnimationPayload(pay.data(),pay.size(),back)&&back==a,"animation_fuzz_payload");
@@ -93,6 +113,7 @@ int main(int argc,char** argv){
     std::string mutant=argc>1?argv[1]:"";
 #define MUTATE(name) if(mutant==#name)protection.name=false
     MUTATE(animationRange);
+    MUTATE(animationPose);
 #undef MUTATE
     parser();if(mutant.empty()&&!failures)roundtrips();
     std::printf("animation core failures=%u\n",failures);return failures?1:0;

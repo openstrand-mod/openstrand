@@ -132,7 +132,7 @@ private:
     void take(uint64_t id,Member&,uint64_t nowMs);
     bool post(ds::broadcast::StateKind,const std::vector<ds::CargoEvent>&);
     others::Settings settings_;std::function<void(const std::string&)> log_;ds::broadcast::Client client_;
-    others::Local local_;mutable others::Counters counters_;uint64_t dropped_=0,malformed_=0,taken_[2]{},full_=0;
+    others::Local local_;mutable others::Counters counters_;uint64_t dropped_=0,malformed_=0,taken_[2]{},full_=0,poseDropped_=0;
     std::map<uint64_t,Member> members_;std::deque<uint64_t> waiting_;
     std::array<uint8_t,ds::AnimationBoolBytes> rose_{};
     gear::WornSender wornTx_;looks::Sender looksTx_;gearlook::Sender gearLooksTx_;held::Sender heldTx_;carry::Sender carryTx_;carryplace::Sender placeTx_;

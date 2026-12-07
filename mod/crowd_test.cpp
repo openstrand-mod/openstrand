@@ -22,7 +22,7 @@ struct Player {
     uint64_t id=0;world::RelayAddress address;uint64_t offset=0;std::array<double,3> at{};bool frozen=false,gated=false;
     std::unique_ptr<crowd::Crowd> crowd;std::unique_ptr<bc::Client> bare;
     std::optional<gear::WornSet> worn;std::optional<looks::Looks> outfit;std::optional<gearlook::Looks> gearLooks;std::optional<held::Held> held;std::optional<carry::Summary> carried;std::optional<std::vector<carryplace::Placed>> placed;
-    std::map<uint64_t,others::Shown> seen;std::map<uint64_t,unsigned> pulsesFrom,cartsFrom;
+    std::map<uint64_t,others::Shown> seen;std::map<uint64_t,unsigned> pulsesFrom,cartsFrom;std::map<uint64_t,std::vector<uint8_t>> poseFrom;std::map<uint64_t,float> firstFloatFrom;
 };
 struct Sim {
     struct Datagram {bool up=false;world::RelayAddress address;std::vector<uint8_t> bytes;};
@@ -65,6 +65,8 @@ struct Sim {
             for(auto& v:p->crowd->frame(clock(*p))){
                 if(v.animation&&v.animation->fresh&&controls::bit(v.animation->animation.rose,Pulse))++p->pulsesFrom[v.id];
                 if(v.animation)p->cartsFrom[v.id]=std::max<unsigned>(p->cartsFrom[v.id],v.animation->animation.cartCount);
+                if(v.animation&&!v.animation->animation.pose.empty())p->poseFrom[v.id]=v.animation->animation.pose;
+                if(v.animation)p->firstFloatFrom[v.id]=v.animation->animation.floats[0];
                 p->seen[v.id]=v;}
         }
     }
@@ -248,6 +250,14 @@ void pulses(){
     ds::Animation towing;towing.floats[0]=0.25f;towing.cartCount=1;towing.carts[0].offset={1500,0,0};
     sim.step();sim.step();sim.step();CHECK(a.crowd->animation(towing,sim.clock(a)));
     sim.run(1500);CHECK(b.cartsFrom[1]==1);
+    // His skeleton pose travels with his controls through the server, byte for byte (skeleton.h reads it).
+    ds::Animation posed=towing;posed.floats[1]=0.75f;posed.pose.assign(400,0);for(size_t i=0;i<posed.pose.size();++i)posed.pose[i]=uint8_t(i*7);
+    sim.step();sim.step();sim.step();CHECK(a.crowd->animation(posed,sim.clock(a)));
+    sim.run(1500);CHECK(b.poseFrom[1]==posed.pose);
+    // One the server's limit would not carry with these controls goes without its pose; the controls still go.
+    ds::Animation heavy;for(size_t k=0;k<ds::AnimationFloats;++k)heavy.floats[k]=float(k+1);for(auto& x:heavy.held)x=0xff;heavy.pose.assign(ds::AnimationPoseMax,1);
+    b.poseFrom.clear();b.cartsFrom.clear();sim.step();sim.step();sim.step();CHECK(a.crowd->animation(heavy,sim.clock(a)));
+    sim.run(1500);CHECK(b.poseFrom.count(1)==0&&b.firstFloatFrom[1]==1.f);
 }
 
 // A blob is one complete sender output: two names in one are refused; one name alone is taken.
