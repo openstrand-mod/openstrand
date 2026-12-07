@@ -1,4 +1,5 @@
 #include "bts.h"
+#include "census.h"
 #include "bt_layout.h"
 #include <cstring>
 #include <stdexcept>
@@ -6,30 +7,23 @@ namespace mod::bts {
 uint64_t key(const std::array<uint8_t,16>& uuid){
     uint64_t v=0;std::memcpy(&v,uuid.data(),8);return v&((uint64_t(1)<<52)-1);
 }
-std::vector<Gazer> readGazers(const discovery::Sampler& s,uint64_t base,bool dynamicToo){
-    std::vector<Gazer> out;uint64_t manager=0,units=0;int32_t count=0;
-    if(!s.read(base+game::GameActorManager::Slot,&manager,8)||!manager||!s.read(manager+game::GameActorManager::UnitCount,&count,4)||!s.read(manager+game::GameActorManager::Units,&units,8)||!units||count<=0||count>256)return out;
-    // The locators' UUIDs are remembered for a while (they do not change in a world; forgotten every 120 looks).
-    static std::map<uint64_t,std::array<uint8_t,16>> uuids;static uint64_t uuidsFor=0;static unsigned looks=0;
-    if(uuidsFor!=manager||++looks>=120){uuids.clear();uuidsFor=manager;looks=0;}
-    for(int32_t i=0;i<count;++i){
-        uint64_t unit=0,vtable=0,array=0;uint32_t n=0;
-        if(!s.read(units+8*uint64_t(i),&unit,8)||!unit||!s.read(unit,&vtable,8)||vtable!=base+game::DSGazerGameActorUnit::Vtable)continue;   // the gazer unit
-        if(!s.read(unit+game::GameActorUnit::ActorCount,&n,4)||!s.read(unit+game::GameActorUnit::Actors,&array,8)||!array||n>1024)continue;
-        std::vector<uint64_t> actors(n);if(n&&!s.read(array,actors.data(),size_t(n)*8))continue;
-        // One copy per actor and the locator's UUID remembered (as for the MULEs, enemies.cpp).
-        uint8_t block[0x1b8];
-        for(uint32_t j=0;j<n;++j){
-            uint64_t locator=0;Gazer g;
-            if(!actors[j]||!s.readOnce(actors[j],block,sizeof block)||!block[game::GameActor::Live])continue;
-            std::memcpy(&g.life,block+game::DSGazerGameActor::Life,4);std::memcpy(&g.flags,block+game::DSGazerGameActor::Flags,4);std::memcpy(&g.lod,block+game::GameActor::Lod,4);std::memcpy(&locator,block+game::GameActor::Locator,8);
-            if(!locator){if(dynamicToo){g.address=actors[j];out.push_back(g);}continue;}
-            auto known=uuids.find(locator);
-            if(known==uuids.end()){std::array<uint8_t,16> u{};if(!s.read(locator+8,u.data(),16))continue;known=uuids.emplace(locator,u).first;}
-            g.uuid=known->second;g.address=actors[j];out.push_back(g);
-        }
+std::vector<Gazer> readGazers(const census::Census& c,bool dynamicToo){
+    std::vector<Gazer> out;
+    for(const auto& a:c.actors(census::Kind::Gazer)){
+        Gazer g;g.address=a.address;g.life=a.life;g.flags=a.flags;g.lod=a.lod;
+        if(!a.locator){if(dynamicToo)out.push_back(g);continue;}
+        if(!a.uuidRead)continue;
+        // A locator whose UUID is zero names nothing another game can find: such a gazer is listed only with the
+        // gazers that have no identity (dynamicToo), never under key 0, where every such gazer would be the same one.
+#ifndef MUTANT_BTS_UUIDLESS
+        if(!a.identified()){if(dynamicToo)out.push_back(g);continue;}
+#endif
+        g.uuid=a.uuid;out.push_back(g);
     }
     return out;
+}
+std::vector<Gazer> readGazers(const discovery::Sampler& s,uint64_t base,bool dynamicToo){
+    static census::LocatorUuids uuids;return readGazers(census::Census::take(s,base,&uuids),dynamicToo);
 }
 std::vector<uint64_t> GazerSync::observe(const std::vector<Gazer>& gazers){
     std::vector<uint64_t> out;std::map<uint64_t,bool> next;

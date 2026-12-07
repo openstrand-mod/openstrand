@@ -1,4 +1,5 @@
 #include "bossstate.h"
+#include "census.h"
 #include "codepins.h"
 #include <algorithm>
 #include <cmath>
@@ -98,8 +99,10 @@ std::string refusal(const Gate& g,bool hit){
 #endif
     return {};
 }
-Snapshot read(const discovery::Sampler& s,uint64_t porter){
-    Snapshot out;out.porter.entity=porter;
+Snapshot read(const discovery::Sampler& s,uint64_t porter){return read(census::Census::take(s,s.base),porter);}
+Snapshot read(const census::Census& c,uint64_t porter){
+    Snapshot out;out.porter.entity=porter;if(!c.sampler())return out;
+    const auto& s=*c.sampler();
     if(porter){
         auto& p=out.porter;p.id=value<uint32_t>(s,porter+game::Entity::ActorId);p.destructibility=value<uint64_t>(s,porter+game::Entity::Destructibility);
         if(p.destructibility&&*p.destructibility){
@@ -121,36 +124,36 @@ Snapshot read(const discovery::Sampler& s,uint64_t porter){
             r.territory=pointer(s,at+game::CatcherRecord::Territory);r.id=*id;r.kind=*kind;r.active=!*inactive;r.entity=*weak>=game::WeakPtrRTTITarget::Bias?*weak-game::WeakPtrRTTITarget::Bias:0;r.percent=number(s,at+game::CatcherRecord::Percent);out.records.push_back(r);
         }
     }
-    uint64_t m=pointer(s,s.base+game::GameActorManager::Slot),units=m?pointer(s,m+game::GameActorManager::Units):0;auto n=m?value<int32_t>(s,m+game::GameActorManager::UnitCount):std::nullopt;
-    if(!n||!units||*n<=0)return out;
+    // The catcher units of the actor census (census.h: the list read once, its one bound).
 #ifndef MUTANT_BOSSSTATE_BOUNDS
-    if(*n>256)return out;
+    if(!c.readable()||c.units().empty())return out;
 #endif
     out.actorsKnown=true;
-    for(int32_t i=0;i<*n&&i<257;++i){
-        auto u=value<uint64_t>(s,units+8*uint64_t(i));if(!u){out.actorsKnown=false;continue;}if(!*u)continue;
-        auto vt=value<uint64_t>(s,*u);if(!vt){out.actorsKnown=false;continue;}if(*vt!=s.base+game::DSCatcherGameActorUnit::Vtable)continue;
-        uint64_t pool=pointer(s,*u+game::GameActorUnit::Actors),r=pointer(s,*u+game::GameActorUnit::Resource);auto count=value<uint32_t>(s,*u+game::GameActorUnit::ActorCount),first=value<uint32_t>(s,*u+game::GameActorUnit::FirstId);auto kind=r?value<uint8_t>(s,r+game::BtUnitResource::CatcherType):std::nullopt;
-        if(!count||!first||!kind||*count>8192||*first>=8192||*count>8192-*first||(*count&&!pool)){out.actorsKnown=false;continue;}
-        for(uint32_t j=0;j<*count;++j){
-            auto at=value<uint64_t>(s,pool+8*j);if(!at){out.actorsKnown=false;continue;}if(!*at)continue;
-            auto live=value<uint8_t>(s,*at+game::GameActor::Live);if(!live){out.actorsKnown=false;continue;}
+    for(size_t i=0;i<c.units().size();++i){
+        const auto& u=c.units()[i];if(!u.address)continue;
+        if(!u.vtableKnown){out.actorsKnown=false;continue;}if(u.kind!=census::Kind::Catcher)continue;
+        const uint64_t r=pointer(s,u.address+game::GameActorUnit::Resource);auto kind=r?value<uint8_t>(s,r+game::BtUnitResource::CatcherType):std::nullopt;
+        const auto& pool=c.pool(i);   // the pool's own bound: first id + count <= 0x2000 (census::IdSpan)
+        if(!pool.known||!kind){out.actorsKnown=false;continue;}
+        for(uint32_t j=0;j<pool.count;++j){
+            const uint64_t at=pool.actors[j];if(!at)continue;
+            auto live=value<uint8_t>(s,at+game::GameActor::Live);if(!live){out.actorsKnown=false;continue;}
 #ifndef MUTANT_BOSSSTATE_ACTIVE
             if(!*live)continue;
 #endif
-            Actor a;a.address=*at;a.unit=*u;a.kind=*kind;
-            auto id=value<uint32_t>(s,*at+game::GameActor::Id);
+            Actor a;a.address=at;a.unit=u.address;a.kind=*kind;
+            auto id=value<uint32_t>(s,at+game::GameActor::Id);
 #ifndef MUTANT_BOSSSTATE_CLASS
-            if(pointer(s,*at)!=s.base+game::DSCatcherGameActor::Vtable||!id||(*id&NoActor)!=((7u<<13)|(*first+j))){out.actorsKnown=false;continue;}
+            if(pointer(s,at)!=s.base+game::DSCatcherGameActor::Vtable||!id||(*id&NoActor)!=((7u<<13)|(pool.first+j))){out.actorsKnown=false;continue;}
 #endif
-            a.id=id.value_or(NoActor);a.lod=value<uint32_t>(s,*at+game::GameActor::Lod);a.realizationFlags=value<uint64_t>(s,*at+0xe0);
+            a.id=id.value_or(NoActor);a.lod=value<uint32_t>(s,at+game::GameActor::Lod);a.realizationFlags=value<uint64_t>(s,at+0xe0);
             std::array<double,3> pos{};
 #ifndef MUTANT_BOSSSTATE_POSITION
-            if(s.read(*at+game::GameActor::Place,pos.data(),24)&&std::all_of(pos.begin(),pos.end(),[](double x){return std::isfinite(x)&&std::fabs(x)<=100000;}))a.position=pos;
+            if(s.read(at+game::GameActor::Place,pos.data(),24)&&std::all_of(pos.begin(),pos.end(),[](double x){return std::isfinite(x)&&std::fabs(x)<=100000;}))a.position=pos;
 #else
             a.position=pos;
 #endif
-            uint64_t weak=pointer(s,*at+game::GameActor::EntityWeak);if(weak>=0x10000&&!(weak&7))a.entity=weak-game::WeakPtrRTTITarget::Bias;
+            uint64_t weak=pointer(s,at+game::GameActor::EntityWeak);if(weak>=0x10000&&!(weak&7))a.entity=weak-game::WeakPtrRTTITarget::Bias;
             if(a.entity)components(s,a);
             if(a.entity&&a.kind==3)a.mind=multiboss::titanMind(s,a.entity);
             out.actors.push_back(std::move(a));

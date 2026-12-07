@@ -163,7 +163,7 @@ namespace mod_runtime {
 #ifdef MOD_FAKE_NETWORK
         const auto mules=fakeHerd.mules();
 #else
-        const auto mules=mod::enemies::readMules(*sampler,sampler->base);
+        const auto mules=censusNow().mules(*sampler);
 #endif
         std::vector<mod::worldmules::Kept> kept;
         for(const auto& [key,w]:worldWalkers){const auto i=worldInfo.find(key);if(i==worldInfo.end())continue;
@@ -193,7 +193,7 @@ namespace mod_runtime {
 #ifdef MOD_FAKE_NETWORK
         const auto mules=fakeHerd.mules();
 #else
-        const auto mules=mod::enemies::readMules(*sampler,sampler->base);
+        const auto mules=censusNow().mules(*sampler);
 #endif
         const bool readable=!mules.empty();
         const bool following=want&&cache.available&&!cache.gated;

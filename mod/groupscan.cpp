@@ -1,4 +1,5 @@
 #include "bt_layout.h"
+#include "census.h"
 #include "groupscan.h"
 #include "fast_timers.h"
 #include "nametag.h"
@@ -39,25 +40,24 @@ std::optional<float> readRange(const discovery::Sampler& s,uint64_t base){
     if(!q(s,base+game::DSPlayerSystem::Slot,system)||!system||!s.read(system+ScanRange,&r,4)||!std::isfinite(r)||r<1||r>1000)return std::nullopt;
     return r;
 }
-std::vector<Gazer> readGazers(const discovery::Sampler& s,uint64_t base){
-    std::vector<Gazer> out;uint64_t manager=0,units=0;int32_t count=0;
-    if(!q(s,base+game::GameActorManager::Slot,manager)||!manager||!s.read(manager+game::GameActorManager::UnitCount,&count,4)||!q(s,manager+game::GameActorManager::Units,units)||!units||count<=0||count>256)return out;
-    for(int32_t i=0;i<count;++i){
-        uint64_t unit=0,vtable=0,array=0;uint32_t n=0,first=0;
-        if(!q(s,units+8*uint64_t(i),unit)||!unit||!q(s,unit,vtable)||vtable!=base+game::DSGazerGameActorUnit::Vtable)continue;   // the gazer unit (bts.h)
-        if(!s.read(unit+game::GameActorUnit::FirstId,&first,4)||!s.read(unit+game::GameActorUnit::ActorCount,&n,4)||!q(s,unit+game::GameActorUnit::Actors,array)||!array||n>1024)continue;
-        std::vector<uint64_t> actors(n);if(n&&!s.read(array,actors.data(),size_t(n)*8))continue;
-        for(uint32_t j=0;j<n;++j){
-            uint8_t block[0x40];uint64_t locator=0;Gazer g;
-            if(!actors[j]||!s.read(actors[j],block,sizeof block)||!block[game::GameActor::Live])continue;   // +0x20: live
-            std::memcpy(&locator,block+game::GameActor::Locator,8);std::memcpy(g.at.data(),block+game::GameActor::Place,24);
-            if(!locator||!finite(g.at)||!s.read(locator+8,g.uuid.data(),16))continue;
-            if(g.uuid==std::array<uint8_t,16>{})continue;   // no identity the other games could find it by
-            g.id=(uint32_t(i)<<13)|((first+j)&0x1fff);out.push_back(g);
-        }
+std::vector<Gazer> readGazers(const census::Census& c){
+    // The gazers bts.cpp reads (census.h: one read per actor shared by both); here only those with a place and an identity.
+    std::vector<Gazer> out;
+    for(const auto& a:c.actors(census::Kind::Gazer)){
+        if(!a.locator||!finite(a.place)||!a.identified())continue;   // no identity the other games could find it by
+        // The game's actor id, as the scan's reaction points hold it (readRevealed): its index is the gazer class's (8),
+        // not the unit's place in the list, which the reader used before and matched only when the two were equal.
+        Gazer g;g.uuid=a.uuid;g.at=a.place;
+#ifndef MUTANT_GROUPSCAN_LISTID
+        g.id=a.id;
+#else
+        g.id=a.listId;
+#endif
+        out.push_back(g);
     }
     return out;
 }
+std::vector<Gazer> readGazers(const discovery::Sampler& s,uint64_t base){return readGazers(census::Census::take(s,base));}
 
 // --- Sending ------------------------------------------------------------------------------------------------------------
 std::optional<Pending> Sender::observe(uint64_t now,const std::optional<uint32_t>& pulse,const std::optional<std::array<double,3>>& here){

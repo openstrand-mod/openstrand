@@ -27,6 +27,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+namespace mod::census { class Census; }
 namespace mod::groupscan {
 namespace bc=ds::broadcast;
 constexpr uint64_t SettleMs=3000;       // the wave spreads for about two seconds; what it reached is read after it
@@ -50,9 +51,10 @@ constexpr int32_t RevealMax=512;
 std::vector<uint32_t> readRevealed(const discovery::Sampler&,uint64_t porterEntity,uint32_t pulse);
 // The scanner's range at the last pulse, when it is a believable one (1..1000 m).
 std::optional<float> readRange(const discovery::Sampler&,uint64_t base);
-// A gazer (BT) of the game's actor manager (bts.h): its actor id ((unit index << 13) | index), its locator UUID and where
+// A gazer (BT) of the game's actor manager (bts.h): its game actor id ((gazer class index 8 << 13) | index), its locator UUID and where
 // it is (game axes, z up).
 struct Gazer { uint32_t id=0; std::array<uint8_t,16> uuid{}; std::array<double,3> at{}; };
+std::vector<Gazer> readGazers(const census::Census&);
 std::vector<Gazer> readGazers(const discovery::Sampler&,uint64_t base);
 
 // --- Sending -----------------------------------------------------------------------------------------------------------

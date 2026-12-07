@@ -23,7 +23,7 @@ namespace mod_runtime {
                 const auto anchor=anchorNow();std::optional<std::array<double,3>> porter;if(anchor.pose.available)porter=anchor.pose.position;
                 wl::census(*sampler,manager,cargoManagerVtable,c,porter,log);break;}
             case wl::Command::Verb::Mule:{const auto a=anchorNow();std::optional<std::array<double,3>> porter;if(a.pose.available)porter=a.pose.position;
-                const auto raw=mod::enemies::readMules(*sampler,sampler->base);const auto ms=mod::mulecargo::read(*sampler,raw);
+                const auto raw=censusNow().mules(*sampler);const auto ms=mod::mulecargo::read(*sampler,raw);
                 // Why a MULE is left out: its locator UUID, the carrier id at +0xe58 and the name at +0xc, for the nearest few.
                 {unsigned shown=0;for(auto& m:raw){if(shown>=8)break;uint32_t id=0,name=0;const bool okId=sampler->read(m.address+0xe58,&id,4),okName=sampler->read(m.address+0xc,&name,4);
                     std::ostringstream o;o<<"WCARGO row=muleraw n="<<raw.size()<<" kept="<<ms.size()<<" uuid="<<(mod::mulecargo::uuid(m.uuid).empty()?"none":mod::mulecargo::uuid(m.uuid))<<std::hex<<" actor=0x"<<m.address<<" e58="<<(okId?"0x":"?")<<id<<" name="<<(okName?"0x":"?")<<name<<std::dec<<" at="<<m.position[0]<<","<<m.position[1]<<","<<m.position[2]<<"\n";note(o.str().c_str());++shown;}
@@ -31,7 +31,7 @@ namespace mod_runtime {
                 wl::mules(*sampler,manager,cargoManagerVtable,c,porter,ms,log);break;}
             case wl::Command::Verb::Gather:{
                 if(!gameContext){note("WCARGO row=gather refused: not on the game thread\n");break;}
-                const auto raw=mod::enemies::readMules(*sampler,sampler->base);const auto ms=mod::mulecargo::read(*sampler,raw);
+                const auto raw=censusNow().mules(*sampler);const auto ms=mod::mulecargo::read(*sampler,raw);
                 // The game's take-baggage method of the MULE actor (0x2acc050, bool(actor, record)): bound only when its first bytes
                 // are the pinned image's, as the other natives are (spawners.cpp check).
                 const wl::Take take=[this](uint64_t actor,uint64_t record)->std::optional<bool>{
@@ -83,7 +83,7 @@ namespace mod_runtime {
                 // The MULE's carried category 4/5 record, found the way the ledger finds it (the tracker's uuid association).
                 if(!manager){note("WCARGO refused: cargo manager unreadable\n");break;}
                 auto records=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,mod::cargo::MaxRecords);
-                const auto mules=mod::mulecargo::read(*sampler,mod::enemies::readMules(*sampler,sampler->base));
+                const auto mules=mod::mulecargo::read(*sampler,censusNow().mules(*sampler));
                 mod::mulecargo::Tracker tracker;tracker.annotate(records,mules,{});
                 const mod::cargo::Record* found=nullptr;
                 for(auto& r:records)if(r.mule==c.uuid&&(r.type==4||r.type==5)&&mod::cargo::location(r)==mod::cargo::OnPorter&&r.carrier==8){found=&r;break;}
@@ -110,7 +110,7 @@ namespace mod_runtime {
         namespace wl=mod::worldlab;
         uint64_t manager=0;if(!sampler||!cargoManagerSlot||!sampler->read(cargoManagerSlot,&manager,8)||!manager)return;
         auto records=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,mod::cargo::MaxRecords);
-        const auto mules=mod::mulecargo::read(*sampler,mod::enemies::readMules(*sampler,sampler->base));
+        const auto mules=mod::mulecargo::read(*sampler,censusNow().mules(*sampler));
         mod::mulecargo::Tracker tracker;tracker.annotate(records,mules,{});
         wl::muleFixRows(records,uuid,when,[this](const std::string& line){note(line.c_str());});
     }

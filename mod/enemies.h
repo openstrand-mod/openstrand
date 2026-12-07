@@ -9,6 +9,7 @@
 #include <functional>
 #include <map>
 #include <vector>
+namespace mod::census { class Census; }
 namespace mod::enemies {
 constexpr uint8_t WireType=11;                       // the ordered event stream's type for a MULE going down
 // How a MULE is down (the game's defeat kinds, the argument of its defeat function); Up = standing.
@@ -27,7 +28,9 @@ bool rides(const discovery::Sampler&,uint64_t entityRef);
 uint8_t condition(uint32_t state,uint32_t flags);
 // The wire key: 52 bits of the locator UUID (wire ids stay below 2^53).
 uint64_t key(const std::array<uint8_t,16>& uuid);
-// Every live MULE actor of the game's actor manager (image+0x7bbb8c0); empty when it is not there or unreadable.
+// Every live MULE actor of the game's actor manager (image+0x7bbb8c0) with a locator; empty when it is not there or
+// unreadable. The census form reads nothing the census has read already (census.h); the sampler form takes one.
+std::vector<Mule> readMules(const census::Census&);
 std::vector<Mule> readMules(const discovery::Sampler&,uint64_t base);
 struct Down { uint64_t key=0; uint8_t kind=Knocked; };
 // A MULE camp: its phase (the game's EDSMulePhase at +0x214: 0 normal, 1 return, 2 pre-caution, 3 caution, 4 evasion,
@@ -37,6 +40,7 @@ constexpr uint8_t CampAlert=100;                     // the event's kind for "th
 constexpr uint32_t AlertPhase=5;
 inline bool alarmed(uint32_t phase){return phase>=3&&phase<=5;}
 struct Camp { uint64_t address=0; std::array<uint8_t,16> uuid{}; uint32_t phase=0; };
+std::vector<Camp> readCamps(const census::Census&);
 std::vector<Camp> readCamps(const discovery::Sampler&,uint64_t base);
 class CampSync {
 public:

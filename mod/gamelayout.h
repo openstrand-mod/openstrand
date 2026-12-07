@@ -112,13 +112,23 @@ constexpr uint64_t FirstId=0x30,ActorCount=0x40,Actors=0x48,Bodies=0x50,BodyArra
 // GameActor (RTTI): id +0x8, unit +0x10, locator +0x18, live +0x20, LOD +0x24, place +0x28, the body's entity as a
 // weak pointer +0x68 (entity = *(actor+EntityWeak) - WeakPtrRTTITarget::Bias). NoActor: the game's "no actor" id.
 namespace GameActor {
-constexpr uint64_t Id=0x8,Unit=0x10,Locator=0x18,Live=0x20,Lod=0x24,Place=0x28,EntityWeak=0x68;
+constexpr uint64_t Id=0x8,Unit=0x10,Locator=0x18,Live=0x20,Lod=0x24,Place=0x28,Rotation=0x40,EntityWeak=0x68;
 constexpr uint32_t NoActor=0x1fffff;
 }
+// GameActorLocator (RTTIRefObject): the level object that places an actor; its ObjectUUID +0x8 names the actor in every
+// player's game (subsystem-entity map: equal across copies for MULEs and gazers, live 2026-11-12).
+namespace GameActorLocator { constexpr uint64_t UUID=0x8; }
 // The MULE manager (0xc50, no RTTI; made with the actor manager).
 namespace MuleManager { constexpr uint64_t Slot=0x7bf09d8; }
 namespace DSMuleGameActorUnit { constexpr uint64_t Vtable=0x3db71b8; }
-namespace DSMuleGameActor { constexpr uint64_t Vtable=0x3db7078; }
+// DSMuleGameActor: life state +0xea0 (1, 2 up; 4 down; 3 dead; 5 removed), its flags +0xea4 (the down kind in bits 19-21).
+namespace DSMuleGameActor {
+constexpr uint64_t Vtable=0x3db7078;
+constexpr uint64_t LifeState=0xea0,LifeFlags=0xea4,Head=0xea8;    // Head: the bytes up to and including the flags
+}
+// A MULE camp (CP: checkpoint): its unit and the camp actor's phase (EDSMulePhase, 0 normal .. 5 alert) +0x214.
+namespace DSMuleCPGameActorUnit { constexpr uint64_t Vtable=0x3dbe8d0; }
+namespace DSMuleCPGameActor { constexpr uint64_t Phase=0x214; }
 // The porter's GameActor id global.
 namespace PorterActor { constexpr uint64_t IdSlot=0x7bfcfc8; }
 

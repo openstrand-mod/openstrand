@@ -10,6 +10,7 @@
 #include <optional>
 #include <set>
 #include <vector>
+namespace mod::census { class Census; }
 namespace mod::bts {
 constexpr uint8_t WireType=13;                       // the ordered event stream's type for BT news
 constexpr double FightRange=300;                     // a fight starts for a player within this many metres
@@ -18,8 +19,10 @@ struct Gazer { uint64_t address=0; std::array<uint8_t,16> uuid{}; float life=0; 
 // Flag bit 20: a gazer the game made for the moment (it removes those itself when the rain stops): not shared.
 inline bool dynamic(uint32_t flags){return flags&(1u<<20);}
 uint64_t key(const std::array<uint8_t,16>& uuid);
-// Every live gazer actor with a locator (actor manager image+0x7bbb8c0; life +0x180, flags +0x1b4).
-// dynamicToo: those without a locator too (made by the mod or for the moment; uuid all zero).
+// Every live gazer actor with a locator whose UUID is not zero (actor manager image+0x7bbb8c0; life +0x180, flags
+// +0x1b4). dynamicToo: those without one too (made by the mod or for the moment; uuid all zero). The census form reads
+// nothing the census has read already (census.h).
+std::vector<Gazer> readGazers(const census::Census&,bool dynamicToo=false);
 std::vector<Gazer> readGazers(const discovery::Sampler&,uint64_t base,bool dynamicToo=false);
 class GazerSync {
 public:

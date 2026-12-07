@@ -81,7 +81,7 @@ namespace mod_runtime {
                     othersGather.add(held,floats);auto mine=othersGather.current();
                     // The carts he tows; the copies shown here for others stay out.
                     if(config.othersCarts&&a.pose.available){
-                        auto towed=mod::carts::towed(mod::carts::read(*sampler,sampler->base),mod::puppet::transform(a.pose).position,otherCartIds());
+                        auto towed=mod::carts::towed(censusNow().carts(*sampler),mod::puppet::transform(a.pose).position,otherCartIds());
                         mine.cartCount=uint8_t(std::min(towed.size(),mine.carts.size()));for(size_t i=0;i<mine.cartCount;++i)mine.carts[i]=towed[i];
                         if(towed.size()!=groupCartsNoted){groupCartsNoted=towed.size();note(("CART this porter tows "+std::to_string(groupCartsNoted)+" floating carriers (to the others)\n").c_str());}}
                     if(others->animation(mine,now))record(mine);   // what the others were sent
@@ -547,7 +547,7 @@ namespace mod_runtime {
                         &&sampler->read(anchor.entity+mod::game::DSPlayerEntity::CarrierComponent,&comp,8)&&comp&&sampler->read(comp,&vt,8)&&vt==sampler->base+mod::game::DSBaggage2CarrierComponent::Vtable&&sampler->read(comp+mod::game::DSBaggage2CarrierComponent::Carrier,&carrier,8)&&carrier
                         &&sampler->read(carrier+0x10,&count,4)&&count>0&&count<64&&sampler->read(carrier+0x18,&slots,8)&&slots;
                     uint64_t cart=0;double best=1e18;auto here=mod::puppet::transform(anchor.pose).position;
-                    for(auto& c:mod::carts::read(*sampler,sampler->base))if(c.attached){double d=0;for(int k=0;k<3;++k)d+=(c.position[k]-here[k])*(c.position[k]-here[k]);if(d<best){best=d;cart=c.carrier;}}
+                    for(auto& c:censusNow().carts(*sampler))if(c.attached){double d=0;for(int k=0;k<3;++k)d+=(c.position[k]-here[k])*(c.position[k]-here[k]);if(d<best){best=d;cart=c.carrier;}}
                     unsigned moved=0;
                     for(uint32_t n=0;ok&&cart&&n<*load;++n){uint64_t record=0;
                         for(int32_t i=0;i<count&&!record;++i){uint64_t slot=0;uint8_t type=0;int32_t stacks=0;uint64_t arr=0;
@@ -710,11 +710,11 @@ namespace mod_runtime {
                 else if(auto gz=mod::puppet::parseCargoCommand(text,mod::runStamp(),"gazer");gz&&anchor.pose.available) {
                     // Test: "gazer 1" destroys the nearest living gazer the way a partner's kill does ("gazer 2": the nearest with a body).
                     auto at=mod::puppet::transform(anchor.pose).position;double best=1e18;uint64_t pick=0;uint32_t lod=0;
-                    for(auto& g:mod::bts::readGazers(*sampler,sampler->base)){
+                    for(auto& g:censusNow().gazers(*sampler)){
                         double p[3]{};if(!(g.life>0)||mod::bts::dynamic(g.flags)||(*gz==2&&g.lod!=2)||!sampler->read(g.address+0x28,p,24))continue;
                         double d=(p[0]-at[0])*(p[0]-at[0])+(p[1]-at[1])*(p[1]-at[1]);if(d<best){best=d;pick=g.address;lod=g.lod;}
                     }
-                    try{if(pick)mod::bts::nativeDestroy(*sampler)(pick);}catch(const std::exception&){pick=0;}
+                    try{if(pick){mod::bts::nativeDestroy(*sampler)(pick);censusNow().invalidate();}}catch(const std::exception&){pick=0;}
                     std::ostringstream o;o<<"BT test: "<<(pick?"destroyed the nearest gazer":"no living gazer")<<" at "<<std::sqrt(best)<<" m lod "<<lod<<"\n";note(o.str().c_str());
                 }
                 else if(auto catcher=mod::puppet::parseCargoCommand(text,mod::runStamp(),"catcher");catcher) {
@@ -764,7 +764,7 @@ namespace mod_runtime {
                     // (+0x77c) are logged before and after.
 #ifdef _WIN32
                     uint8_t got[14]{};static const uint8_t want[14]={0x40,0x55,0x56,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xfa,0x48,0x8b,0xf1};
-                    const mod::carts::Cart* best=nullptr;double bestD=1e18;auto all=mod::carts::read(*sampler,sampler->base);auto here=mod::puppet::transform(anchor.pose).position;
+                    const mod::carts::Cart* best=nullptr;double bestD=1e18;auto all=censusNow().carts(*sampler);auto here=mod::puppet::transform(anchor.pose).position;
                     for(auto& c:all){double d=std::hypot(c.position[0]-here[0],c.position[1]-here[1]);if(c.entity&&d<bestD){bestD=d;best=&c;}}
                     uint64_t target=*link==1?anchor.entity:*link==2?(localVehicle.riding?localVehicle.entity:0):0;
                     if(*link==3){std::ostringstream o;o<<"CART list "<<all.size()<<" carts";
@@ -777,7 +777,7 @@ namespace mod_runtime {
                     else{
                         auto mode=[&]{uint32_t m=0,id=0;sampler->read(best->entity+0x698,&m,4);sampler->read(best->entity+0x77c,&id,4);std::ostringstream o;o<<"mode "<<m<<" puller 0x"<<std::hex<<id;return o.str();};
                         std::string before=mode();
-                        reinterpret_cast<void(*)(uint64_t,uint64_t,bool)>(sampler->base+0x265a260)(best->entity,target,false);
+                        reinterpret_cast<void(*)(uint64_t,uint64_t,bool)>(sampler->base+0x265a260)(best->entity,target,false);censusNow().invalidateCarts();
                         std::ostringstream o;o<<"CART link "<<*link<<" cart "<<best->id<<" at "<<int(bestD)<<" m: "<<before<<" -> "<<mode()<<"\n";note(o.str().c_str());}
 #else
                     note("CART link needs the game\n");
@@ -870,24 +870,25 @@ namespace mod_runtime {
                 else if(auto kind=mod::puppet::parseCargoCommand(text,mod::runStamp(),"mule");kind&&anchor.pose.available) {
                     // Test: "mule <kind>" puts the standing MULE nearest to the porter down (0 knocked, 1 fainted, 2 asleep, 3 dead).
                     try{
-                        auto defeat=mod::enemies::nativeDefeat(*sampler);auto mules=mod::enemies::readMules(*sampler,sampler->base);
+                        auto defeat=mod::enemies::nativeDefeat(*sampler);auto mules=censusNow().mules(*sampler);
                         auto here=mod::puppet::transform(anchor.pose).position;const mod::enemies::Mule* best=nullptr;double bestD=1e18;
                         for(auto& m:mules){if(mod::enemies::condition(m.state,m.flags)!=mod::enemies::Up||m.state==5)continue;
                             double dx=m.position[0]-here[0],dy=m.position[1]-here[1],d=dx*dx+dy*dy;if(d<bestD){bestD=d;best=&m;}}
                         if(*kind==9){
-                            auto alert=mod::enemies::nativeAlert(*sampler);auto camps=mod::enemies::readCamps(*sampler,sampler->base);
+                            auto alert=mod::enemies::nativeAlert(*sampler);auto camps=censusNow().camps(*sampler);
                             std::ostringstream o;o<<"MULE test: "<<camps.size()<<" camps, phases";for(auto& c:camps)o<<" "<<c.phase;
                             // the camp whose members are nearest is not known here: alert every calm camp (test only)
                             for(auto& c:camps)if(!mod::enemies::alarmed(c.phase))alert(c.uuid);
+                            censusNow().invalidate();
                             o<<"; all put on alert\n";note(o.str().c_str());
                         }
                         else if(!best||*kind>3)note("MULE test: none standing, or kind out of range\n");
-                        else{defeat(best->address,uint8_t(*kind));std::ostringstream o;o<<"MULE test: id "<<std::hex<<best->id<<std::dec<<" kind "<<*kind<<" lod "<<best->lod<<" at "<<best->position[0]<<","<<best->position[1]<<","<<best->position[2]<<" ("<<std::sqrt(bestD)<<" m)\n";note(o.str().c_str());}
+                        else{defeat(best->address,uint8_t(*kind));censusNow().invalidate();std::ostringstream o;o<<"MULE test: id "<<std::hex<<best->id<<std::dec<<" kind "<<*kind<<" lod "<<best->lod<<" at "<<best->position[0]<<","<<best->position[1]<<","<<best->position[2]<<" ("<<std::sqrt(bestD)<<" m)\n";note(o.str().c_str());}
                     }catch(const std::exception& e){note((std::string("MULE test unavailable: ")+e.what()+"\n").c_str());}
                 }
                 else if(auto count=mod::puppet::parseCargoCommand(text,mod::runStamp(),"muleat");count&&anchor.pose.available) {
                     // Test, read-only: "muleat <n>" logs the n MULEs nearest to the porter (at most 12) as the position sync sees them.
-                    auto mules=mod::enemies::readMules(*sampler,sampler->base);auto here=mod::puppet::transform(anchor.pose).position;
+                    auto mules=censusNow().mules(*sampler);auto here=mod::puppet::transform(anchor.pose).position;
                     auto metres=[&](const mod::enemies::Mule& m){double d=0;for(int k=0;k<3;++k)d+=(m.position[k]-here[k])*(m.position[k]-here[k]);return std::sqrt(d);};
                     std::sort(mules.begin(),mules.end(),[&](const mod::enemies::Mule& a,const mod::enemies::Mule& b){return metres(a)<metres(b);});
                     std::ostringstream o;o<<"MULEPOS test: "<<mules.size()<<" MULEs, porter at "<<here[0]<<","<<here[1]<<","<<here[2]<<"\n";
@@ -900,13 +901,13 @@ namespace mod_runtime {
                     // Test: "mulemove <cm>" moves the standing MULE nearest to the porter that many centimetres east with the
                     // MULE actor's own teleport (50 is one pull step, 500 a snap), and reads it back.
                     try{
-                        auto move=mod::enemyposes::nativeTeleport(*sampler);auto mules=mod::enemies::readMules(*sampler,sampler->base);
+                        auto move=mod::enemyposes::nativeTeleport(*sampler);auto mules=censusNow().mules(*sampler);
                         auto here=mod::puppet::transform(anchor.pose).position;const mod::enemies::Mule* best=nullptr;double bestD=1e18;
                         for(auto& m:mules){if(mod::enemies::condition(m.state,m.flags)!=mod::enemies::Up||m.state==5)continue;
                             double d=0;for(int k=0;k<3;++k)d+=(m.position[k]-here[k])*(m.position[k]-here[k]);if(d<bestD){bestD=d;best=&m;}}
                         if(!best||*cm>10000)note("MULEPOS test: none standing, or more than 100 m asked\n");
                         else{mod::enemyposes::Place p;p.position=best->position;p.position[0]+=double(*cm)/100.;p.rotation=mod::enemyposes::upright(mod::enemyposes::heading(best->rotation));
-                            bool ok=move(best->address,p);std::array<double,3> after{};sampler->read(best->address+0x28,after.data(),24);
+                            bool ok=move(best->address,p);censusNow().invalidate();std::array<double,3> after{};sampler->read(best->address+0x28,after.data(),24);
                             std::ostringstream o;o<<"MULEPOS test: key "<<std::hex<<mod::enemies::key(best->uuid)<<std::dec<<" lod "<<best->lod<<" "<<std::sqrt(bestD)<<" m away, from "<<best->position[0]<<","<<best->position[1]<<","<<best->position[2]
                                 <<" asked "<<p.position[0]<<","<<p.position[1]<<","<<p.position[2]<<" now "<<after[0]<<","<<after[1]<<","<<after[2]<<(ok?" moved":" REFUSED")<<"\n";note(o.str().c_str());}
                     }catch(const std::exception& e){note((std::string("MULEPOS test unavailable: ")+e.what()+"\n").c_str());}
@@ -915,7 +916,7 @@ namespace mod_runtime {
                     // Test, read-only (mule_goal.h): "mulegoal <n>" logs the movement goal of the n MULEs with a body nearest to
                     // the porter (at most 12): every link by guarded reads, `unreadable` for one that fails.
                     {
-                        auto mules=mod::enemies::readMules(*sampler,sampler->base);auto here=mod::puppet::transform(anchor.pose).position;
+                        auto mules=censusNow().mules(*sampler);auto here=mod::puppet::transform(anchor.pose).position;
                         auto metres=[&](const mod::enemies::Mule& m){double d=0;for(int k=0;k<3;++k)d+=(m.position[k]-here[k])*(m.position[k]-here[k]);return std::sqrt(d);};
                         mules.erase(std::remove_if(mules.begin(),mules.end(),[](const mod::enemies::Mule& m){return m.lod!=2;}),mules.end());
                         std::sort(mules.begin(),mules.end(),[&](const mod::enemies::Mule& a,const mod::enemies::Mule& b){return metres(a)<metres(b);});
@@ -936,7 +937,7 @@ namespace mod_runtime {
                     if(!wanted)note("MULEGOAL test: forced refused: offset over 5000 cm\n");
                     else if(muleGoto.active)note("MULEGOAL test: forced refused: the last mulegoto is still watched\n");
                     else{
-                        auto mules=mod::enemies::readMules(*sampler,sampler->base);auto here=mod::puppet::transform(anchor.pose).position;
+                        auto mules=censusNow().mules(*sampler);auto here=mod::puppet::transform(anchor.pose).position;
                         auto metres=[&](const mod::enemies::Mule& m){double d=0;for(int k=0;k<3;++k)d+=(m.position[k]-here[k])*(m.position[k]-here[k]);return std::sqrt(d);};
                         std::sort(mules.begin(),mules.end(),[&](const mod::enemies::Mule& a,const mod::enemies::Mule& b){return metres(a)<metres(b);});
                         auto writable=mod::mulegoal::nativeWritable();const mod::enemies::Mule* best=nullptr;mod::mulegoal::Chain chain;std::string last="no standing MULE with a body";unsigned looked=0;

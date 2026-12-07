@@ -1,3 +1,4 @@
+#include "census.h"
 // Fake memory has no UI/replay state: read actors in open world, independently of fight records.
 #include "bossstate.h"
 #include "../world/json.h"
@@ -80,7 +81,9 @@ void reader(){
         CHECK(ai.get("titan_controller").get("move_flag").isNull()&&snap.actors[0].life);
         CHECK(ai.get("titan_controller").get("move_helper").isNull()&&ai.get("titan_controller").get("path").isNull()&&!ai.get("titan_controller").get("own_path").boolean());   // no animation variables here; life as before
         World q(2);auto t=q.sampler();CHECK(!read(t,World::P).actors[0].mind);}   // not a titan: none
-    {World w;w.put(World::M+0x440,int32_t(257));for(unsigned i=1;i<257;++i)w.put(World::Units+8*i,uint64_t(0));auto s=w.sampler();CHECK(!read(s,World::P).actorsKnown);}
+    // Over the census's one bound (census::MaxUnits; the list's old bound here was 256): not known.
+    {World w;w.put(World::M+0x440,int32_t(mod::census::MaxUnits+1));for(unsigned i=1;i<=mod::census::MaxUnits;++i)w.put(World::Units+8*i,uint64_t(0));auto s=w.sampler();CHECK(!read(s,World::P).actorsKnown);}
+    {World w;w.put(World::M+0x440,int32_t(257));for(unsigned i=1;i<257;++i)w.put(World::Units+8*i,uint64_t(0));auto s=w.sampler();CHECK(read(s,World::P).actorsKnown&&read(s,World::P).actors.size()==1);}
     {World w;w.put(World::U+0x40,uint32_t(8193));auto s=w.sampler();CHECK(!read(s,World::P).actorsKnown);}
     {World w;w.put(World::A,World::B+mod::game::DSCatcherGameActor::Vtable+8);auto s=w.sampler();CHECK(read(s,World::P).actors.empty());}
     for(unsigned k:{2u,3u}){

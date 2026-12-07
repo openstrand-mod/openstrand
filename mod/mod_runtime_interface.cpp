@@ -326,7 +326,7 @@ namespace mod_runtime {
 #else
             if(sampler&&now>=jobFightAt+500){jobFightAt=now;
                 std::optional<mod::bossstate::Snapshot> snap;bool known=true;
-                try{snap=mod::bossstate::read(*sampler,anchorNow().entity);known=snap->recordsKnown;}catch(const std::exception&){known=false;}
+                try{snap=mod::bossstate::read(censusNow().units(*sampler),anchorNow().entity);known=snap->recordsKnown;}catch(const std::exception&){known=false;}
                 for(size_t i=0;i<arenaTraps.size();++i){auto& seen=jobArenaSeen[i];seen={};seen.fight=false;
                     const uint32_t id=arenaTraps[i].fightMine()?arenaFightId(i):mod::spawners::NoActor;
                     if(id==mod::spawners::NoActor)continue;

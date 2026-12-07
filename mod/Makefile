@@ -868,8 +868,18 @@ build/pickuptarget-test: pickuptarget_test.cpp pickuptarget.cpp pickuptarget.h d
 .PHONY: pickuptarget-test
 pickuptarget-test: build/pickuptarget-test
 	./build/pickuptarget-test
-build/bts-test: bts_test.cpp bts.cpp bts.h discovery.cpp | build
+build/bts-test: bts_test.cpp bts.cpp bts.h census.h discovery.cpp | build
 	$(CXX) $(FLAGS) bts_test.cpp bts.cpp discovery.cpp -o $@
+# The actor census (census.h, tickcensus.h): one cap, bad entries, the readers' forms, one build per tick.
+CENSUS_SRC = census_test.cpp enemies.cpp bts.cpp groupscan.cpp signals.cpp nametag.cpp hudmarkers.cpp carts.cpp carry_place.cpp discovery.cpp ../core/core.cpp
+CENSUS_MUTANTS = CENSUS_CAP CENSUS_SPAN TICKCENSUS_STALE TICKCENSUS_EVERY BTS_UUIDLESS GROUPSCAN_LISTID
+build/census-test: $(CENSUS_SRC) census.h tickcensus.h enemies.h bts.h groupscan.h carts.h | build
+	$(CXX) $(FLAGS) $(CENSUS_SRC) -o $@
+.PHONY: census-test
+census-test: build/census-test
+	./build/census-test
+	python3 -B mutants.py --sources "$(CENSUS_SRC)" --prefix build/mutant-census- $(CENSUS_MUTANTS) && echo KILLED $(words $(CENSUS_MUTANTS)) census mutants
+test: census-test
 
 # Shared BTs (bts.h): gazers, fights, catchers matched by key and kept at fixed places.
 BTS_MUTANTS = BT_UNSEEN BT_ECHO BT_DYNAMIC BT_MASS BT_ALL_ALIVE BT_HEAL BT_KILL BT_HURT_ECHO BT_ORDINAL BT_SLOTS
@@ -878,7 +888,7 @@ bts-test: build/bts-test
 	python3 -B mutants.py --sources "bts_test.cpp bts.cpp discovery.cpp" --prefix build/mutant-bts- $(BTS_MUTANTS) && echo KILLED $(words $(BTS_MUTANTS)) BT mutants
 game-thread-test: bts-test
 .PHONY: bts-test
-build/enemies-test: enemies_test.cpp enemies.cpp enemies.h discovery.cpp | build
+build/enemies-test: enemies_test.cpp enemies.cpp enemies.h census.h discovery.cpp | build
 	$(CXX) $(FLAGS) enemies_test.cpp enemies.cpp discovery.cpp -o $@
 # Shared MULE downs (enemies.h): the sync rules, and the mod's clones (one key for all) left out of them.
 ENEMIES_MUTANTS = ENEMY_KIND ENEMY_CAMP_ECHO ENEMY_ECHO ENEMY_HASTY ENEMY_ALL_UP ENEMY_TWICE ENEMY_CAMP_TWICE ENEMY_CLONES ENEMY_CLONE_FLAG
@@ -1040,8 +1050,8 @@ build/signals-test: signals_test.cpp signals.cpp signals.h discovery.cpp ../core
 	$(CXX) $(FLAGS) signals_test.cpp signals.cpp discovery.cpp ../core/core.cpp -o $@
 # Odradek scans in group play (groupscan.h): when a scan is sent and what it carries, the others' shown, the readers.
 GROUPSCAN_SRC = groupscan_test.cpp groupscan.cpp signals.cpp nametag.cpp hudmarkers.cpp discovery.cpp ../core/core.cpp
-GROUPSCAN_MUTANTS = GROUPSCAN_OWNER GROUPSCAN_STALE GROUPSCAN_LEARN GROUPSCAN_SETTLE GROUPSCAN_GAP GROUPSCAN_REACH GROUPSCAN_TWICE GROUPSCAN_ORDER GROUPSCAN_LIFE GROUPSCAN_OWN GROUPSCAN_DEDUPE GROUPSCAN_LOCAL GROUPSCAN_NEAR
-build/groupscan-test: $(GROUPSCAN_SRC) groupscan.h signals.h nametag.h hudmarkers.h ../core/broadcast.h | build
+GROUPSCAN_MUTANTS = GROUPSCAN_OWNER GROUPSCAN_STALE GROUPSCAN_LEARN GROUPSCAN_SETTLE GROUPSCAN_GAP GROUPSCAN_REACH GROUPSCAN_TWICE GROUPSCAN_ORDER GROUPSCAN_LIFE GROUPSCAN_OWN GROUPSCAN_DEDUPE GROUPSCAN_LOCAL GROUPSCAN_NEAR GROUPSCAN_LISTID
+build/groupscan-test: $(GROUPSCAN_SRC) groupscan.h census.h signals.h nametag.h hudmarkers.h ../core/broadcast.h | build
 	$(CXX) $(FLAGS) $(GROUPSCAN_SRC) -o $@
 # Deliveries made together (together.h): who was near, which completions are said, the record reader, the credits told.
 TOGETHER_SRC = together_test.cpp together.cpp orders.cpp nametag.cpp discovery.cpp ../core/core.cpp
@@ -1224,7 +1234,7 @@ game-thread-test: build/pickuptarget-test build/commands-test build/groupmules-t
 	python3 -B mutants.py --sources "rescue_test.cpp rescue.cpp vitals.cpp nametag.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-pull-free- PULL_FREE_STATE PULL_FREE_OLD_CHAIN && echo KILLED 2 pull-free mutants
 	./build/groupmarkers-test
 	./build/groupscan-test
-	python3 -B mutants.py --sources "$(GROUPSCAN_SRC)" --prefix build/mutant-groupscan- $(GROUPSCAN_MUTANTS) && echo KILLED 13 group scan mutants
+	python3 -B mutants.py --sources "$(GROUPSCAN_SRC)" --prefix build/mutant-groupscan- $(GROUPSCAN_MUTANTS) && echo KILLED $(words $(GROUPSCAN_MUTANTS)) group scan mutants
 	./build/together-test
 	python3 -B mutants.py --sources "$(TOGETHER_SRC)" --prefix build/mutant-together- $(TOGETHER_MUTANTS) && echo KILLED 8 deliveries together mutants
 	./build/roster-test
@@ -1529,7 +1539,7 @@ test: unitcensus-test
 # Replay-independent lab boss diagnostics and owned far-boss health probe.
 BOSSSTATE_SRC = bossstate_test.cpp bossstate.cpp multiboss.cpp discovery.cpp ../core/core.cpp
 BOSSSTATE_MUTANTS = BOSSSTATE_STAMP BOSSSTATE_ARITY BOSSSTATE_RANGE BOSSSTATE_LAB BOSSSTATE_THREAD BOSSSTATE_WORLD BOSSSTATE_BOUNDS BOSSSTATE_ACTIVE BOSSSTATE_CLASS BOSSSTATE_OWNER BOSSSTATE_LIFE BOSSSTATE_POSITION BOSSSTATE_BLOOD BOSSSTATE_OWNED BOSSSTATE_RECORD BOSSSTATE_PINS BOSSSTATE_FLOOR BOSSSTATE_STALE
-build/bossstate-test: $(BOSSSTATE_SRC) bossstate.h multiboss.h discovery.h | build
+build/bossstate-test: $(BOSSSTATE_SRC) bossstate.h census.h multiboss.h discovery.h | build
 	$(CXX) $(FLAGS) $(BOSSSTATE_SRC) -o $@
 .PHONY: bossstate-test
 bossstate-test: build/bossstate-test

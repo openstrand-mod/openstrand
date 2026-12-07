@@ -62,6 +62,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "voidout.h"
 #include "groupvoidouts.h"
 #include "enemies.h"
+#include "tickcensus.h"
 #include "enemyhit.h"
 #include "muleengage.h"
 #include "mulehit.h"
@@ -227,6 +228,7 @@ constexpr int INVALID_SOCKET=-1;
 #include <mutex>
 #include <random>
 #include <sstream>
+#include <type_traits>
 #include <future>
 #include <thread>
 // A one-off job on its own thread: the signature checks behind each native API read the whole code section (about
@@ -314,6 +316,19 @@ struct Runtime final {
     // advances at the start of each tick.
     uint64_t tickId=1,localTick=0,anchorTick=0,busyTick=0,busyEntity=0;mod::localplayer::Local localMemo;
     mod::puppet::Anchor anchorMemo;bool busyMemo=false;
+    // The actor census of this tick (tickcensus.h): the actor manager's units, the MULEs, camps and gazers and the
+    // floating carts, each read at most once per tick (under the tick lock) and shared by every stage. A stage that
+    // changes them itself (a defeat, an alert, a teleport, a destroyed gazer, a cart made or removed) invalidates it.
+    mod::census::TickCensus censusMemo;
+    mod::census::TickCensus& censusNow(){censusMemo.tick(tickId);return censusMemo;}
+    // A game call that changes what the census holds (a MULE's life state, a camp's phase, a gazer's life), wrapped so
+    // that each call invalidates this tick's census: a reader after it in the same tick reads the game again.
+    template<class F> F censusWriter(F f){
+        if(!f)return f;
+        return F([this,f](auto... a){
+            if constexpr(std::is_void_v<decltype(f(a...))>){f(a...);censusMemo.invalidate();}
+            else{auto r=f(a...);censusMemo.invalidate();return r;}});
+    }
     mod::localplayer::Local localNow();
     mod::puppet::Anchor anchorNow();
     bool doubleBusy(uint64_t entity);
@@ -1840,6 +1855,9 @@ struct Runtime final {
     std::function<bool(uint64_t,const mod::puppet::Transform&)> vehiclePlacer();
     // The floating carriers other players tow (carts.h): one display per player, from his samples, at his body.
     std::map<uint64_t,mod::carts::Display> otherCarts;size_t groupCartsNoted=0,otherCartsNoted=0;uint64_t otherCartsSummaryAt=0;
+    // The other player's cart this porter rides, as the tick last found it (entity and cart id): the frame's passenger
+    // move (movePassenger) takes the cart's place from it instead of walking the game's carriers every frame.
+    uint64_t riddenCartEntity=0;uint32_t riddenCartId=0;
     std::map<uint64_t,mod::carts::Absence> otherCartsAbsent;mod::carts::Hold cartsHold;uint64_t caseTargetAt=0;int32_t caseWatchIndex=-1;uint8_t caseWatchWhere=0;mod::carts::Absence partnerCartAbsent;
     // Towing: the passenger key while this porter drives a truck or bike hooks his nearest floating carrier within
     // TowReach of the vehicle to it, with the game's one link routine (0x265a260(cart, puller, false), as Attach Carrier

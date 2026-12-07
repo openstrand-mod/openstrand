@@ -105,7 +105,7 @@ namespace mod_runtime {
         {uint64_t g=0;int32_t n=0;areaActive=sampler->read(sampler->base+mod::btareas::GazerManagerSlot,&g,8)&&g&&sampler->read(g+mod::btareas::GazerActiveAreas,&n,4)&&n>0&&n<=64;}
         std::vector<bw::Look> looks;
         if(areaActive||!wbtWalkers.empty()||!wbtHeard.fresh(now).empty()){
-            for(const auto& g:mod::bts::readGazers(*sampler,sampler->base)){bw::Look l;l.g=g;
+            for(const auto& g:censusNow().gazers(*sampler)){bw::Look l;l.g=g;
                 std::array<double,3> at{};if(sampler->read(g.address+mod::game::GameActor::Place,at.data(),24))l.at=at;else l.at={NAN,NAN,NAN};
                 l.entity=mod::multitarget::actorEntity(*sampler,g.address)!=0;looks.push_back(l);}}
         // An empty list is taken as unread for a moment; with no area active for 3 s the game has unloaded them: what slept is
@@ -237,7 +237,7 @@ namespace mod_runtime {
         if(!sampler->read(actor+bp::ActorLife,&life,4)||!std::isfinite(life)||life<=0){++hitStat.dropped;return;}
         const float now=mod::btworld::lowered(life,a.hit.life);
         if(now<=0){
-            if(!btTried){btTried=true;try{btDestroy=mod::bts::nativeDestroy(*sampler);btHurt=mod::bts::nativeHurt(*sampler);btCatcher=mod::bts::nativeCatcher(*sampler);}catch(const std::exception& e){note((std::string("BT unavailable: ")+e.what()+"\n").c_str());}}
+            if(!btTried){btTried=true;try{btDestroy=censusWriter(mod::bts::nativeDestroy(*sampler));btHurt=mod::bts::nativeHurt(*sampler);btCatcher=mod::bts::nativeCatcher(*sampler);}catch(const std::exception& e){note((std::string("BT unavailable: ")+e.what()+"\n").c_str());}}
             if(btDestroy)btDestroy(actor);}
         else{static const auto poke=mod::mulegoal::nativePoke();poke(actor+bp::ActorLife,&now,4);}
         ++wbtStat.hitsApplied;++hitStat.applied;

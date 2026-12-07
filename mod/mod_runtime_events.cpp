@@ -954,7 +954,7 @@ namespace mod_runtime {
         mod::fights::Local l;l.fights=mod::bts::readFights(*sampler,sampler->base);l.at=at;l.area=gameArea;l.available=available;l.dead=vitalsSeen.dead;l.caught=vitalsSeen.caught;
         {auto u=mod::ui::read(*sampler,sampler->base,cache.available);l.boss=(u.flagsKnown&&(u.flags&(uint64_t(1)<<15)))||replayRunning;}   // BossBattle (ui.h), or a boss replay (fact 12)
         if(l.fights.active>0)l.catchers=mod::bts::readCatchers(*sampler,sampler->base);
-        if(fights->role()!=mod::fights::Role::None)l.gazers=mod::bts::readGazers(*sampler,sampler->base);
+        if(fights->role()!=mod::fights::Role::None)l.gazers=censusNow().gazers(*sampler);
 #endif
 #ifndef MOD_MUTANT_ARENA_TRAP_OFFERED
         if(arenaAnyFight())l.boss=true;   // a titan or whale trap's fight: never offered, never a visit (jobrunner.h)
