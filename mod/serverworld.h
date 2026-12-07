@@ -14,6 +14,7 @@
 // lists) is left out of every save written here (0x2ccec10 skips a record with bit 8 of +0xad, which is set on those
 // records only while it runs; game_offsets.md). The player's own records, and all records of the game, are saved whole.
 #include "discovery.h"
+#include "gamelayout.h"
 #include <array>
 #include <atomic>
 #include <condition_variable>
@@ -28,8 +29,7 @@ namespace mod::serverworld {
 constexpr uint32_t Gate=0x2c35fb0,GateStub=0x2c362f0,LoadSite=0x2e11b75,Load=0x2c9bc70,LoadStub=0x2c35420;
 inline constexpr std::array<uint32_t,6> GateSites={0x2c65993,0x2c8653b,0x2c87fee,0x2c88142,0x2c8a8b1,0x2c923d1};
 constexpr uint32_t SaveSite=0x2ccef1f,Save=0x2ccec10,SaveStub=0x2c92480;   // the one call of the records' save writer
-constexpr size_t ObjectsCountAt=0x56a258,ObjectsAt=0x56a260,SkipAt=0xad;constexpr uint8_t SkipBit=8;   // the manager's records; the writer's skip bit
-constexpr uint32_t ManagerSlot=0x7bf4960,OwnCounterAt=0x572d34;   // the manager; its count of the player's own records (saved)
+constexpr size_t SkipAt=0xad;constexpr uint8_t SkipBit=8;   // the manager's records; the writer's skip bit
 constexpr size_t OwnerAt=0xb2,OnlineIdAt=0xb8,RecordIdAt=0x30;    // in a construction object
 constexpr uint32_t OwnIdsFrom=10000;                              // the player's own records are numbered from here
 constexpr uint8_t OwnerGame=0,OwnerPlayer=1,OwnerNet=2;

@@ -1,4 +1,5 @@
 #include "mapicons.h"
+#include "gamelayout.h"
 #include "fast_timers.h"
 #include "serverinfo.h"
 #include "../world/json.h"
@@ -159,9 +160,9 @@ bool installed(){return hooked.load(std::memory_order_acquire);}
 Stats stats(){return {updates.load(std::memory_order_relaxed),taken.load(std::memory_order_relaxed),refused.load(std::memory_order_relaxed),shownArea.load(std::memory_order_relaxed),mode.load(std::memory_order_relaxed),extraTaken.load(std::memory_order_relaxed),extraRefused.load(std::memory_order_relaxed)};}
 std::function<uint32_t()> nativeArea(discovery::Sampler& s){
     static const uint8_t want[12]={0x48,0x83,0xec,0x28,0x48,0x8b,0x05,0x7d,0xe8,0x4b,0x05,0x48};uint8_t got[12]{};
-    if(!s.read(s.base+0x262a860,got,12)||std::memcmp(got,want,12))throw std::runtime_error("area function differs");
+    if(!s.read(s.base+game::GameModule::AreaId,got,12)||std::memcmp(got,want,12))throw std::runtime_error("area function differs");
     auto* sp=&s;const uint64_t base=s.base;
-    return [sp,base]()->uint32_t{uint64_t module=0;if(!sp->read(base+0x7be6318,&module,8)||!module)return 0;const uint32_t a=reinterpret_cast<uint16_t(*)(uint64_t)>(base+0x262a860)(module);return a==0xffff?0:a;};
+    return [sp,base]()->uint32_t{uint64_t module=0;if(!sp->read(base+game::GameModule::Slot,&module,8)||!module)return 0;const uint32_t a=reinterpret_cast<uint16_t(*)(uint64_t)>(base+game::GameModule::AreaId)(module);return a==0xffff?0:a;};
 }
 #else
 void install(discovery::Sampler&,const Board&){throw std::runtime_error("the map needs the game");}

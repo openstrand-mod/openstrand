@@ -319,9 +319,9 @@ void generators(const discovery::Sampler& s,uint64_t cargoManager,uint64_t cargo
 // ---- counter ----
 void counter(const discovery::Sampler& s,const Log& log){
     uint64_t sys=0;
-    if(!s.read(s.base+MissionSystemRva,&sys,8)||!sys||sys>=UserLimit){log("WCARGO row=counter unavailable: mission system unreadable\n");return;}
+    if(!s.read(s.base+game::DSMissionSystem::Slot,&sys,8)||!sys||sys>=UserLimit){log("WCARGO row=counter unavailable: mission system unreadable\n");return;}
     uint32_t n=0,t=0;
-    const bool rn=s.read(sys+0xa8,&n,4),rt=s.read(sys+0xac,&t,4);
+    const bool rn=s.read(sys+game::DSMissionSystem::Records,&n,4),rt=s.read(sys+0xac,&t,4);
     auto o=stream();
     o<<"WCARGO row=counter system=0x"<<std::hex<<sys<<std::dec<<" counter=";if(rn)o<<n;else o<<"?";
     o<<" timebase=";if(rt)o<<t;else o<<"?";
@@ -409,8 +409,8 @@ void gather(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const C
 // ---- take (C10) ----
 std::optional<Port> porterBack(const discovery::Sampler& s,uint64_t entity){
     uint64_t comp=0,vt=0,carrier=0,slots=0;int32_t n=0;
-    if(!entity||!s.readOnce(entity+PorterComponent,&comp,8)||!comp||!s.readOnce(comp,&vt,8)||vt!=s.base+PorterComponentVtable
-       ||!s.readOnce(comp+ComponentCarrier,&carrier,8)||!carrier||!s.readOnce(carrier+0x10,&n,4)||n<=0||n>64||!s.readOnce(carrier+0x18,&slots,8)||!slots)return std::nullopt;
+    if(!entity||!s.readOnce(entity+game::DSPlayerEntity::CarrierComponent,&comp,8)||!comp||!s.readOnce(comp,&vt,8)||vt!=s.base+game::DSBaggage2CarrierComponent::Vtable
+       ||!s.readOnce(comp+game::DSBaggage2CarrierComponent::Carrier,&carrier,8)||!carrier||!s.readOnce(carrier+0x10,&n,4)||n<=0||n>64||!s.readOnce(carrier+0x18,&slots,8)||!slots)return std::nullopt;
     for(int32_t i=0;i<n;++i){uint64_t slot=0;uint8_t type=0,category=0;
         if(!s.readOnce(slots+8ull*uint32_t(i),&slot,8)||!slot||!s.readOnce(slot,&category,1)||!s.readOnce(slot+1,&type,1))continue;
         if(type==BackPackSlot&&category==PlayerCarrier)return Port{carrier,slot};}

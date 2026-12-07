@@ -47,7 +47,7 @@ static uint64_t R(unsigned slot){return recordAt(slot);}
 static bool has(const std::vector<Pair>& v,unsigned from,unsigned to){return std::find(v.begin(),v.end(),Pair{R(from),R(to)})!=v.end();}
 int main(){
     Memory m;
-    m.block(Base+mod::own_strand::ConstructionGlobal,8);m.put(Base+mod::own_strand::ConstructionGlobal,Manager);
+    m.block(Base+mod::game::DSConstructionPointManager::Slot,8);m.put(Base+mod::game::DSConstructionPointManager::Slot,Manager);
     m.block(recordAt(mod::structures::MaxRecords),size_t(mod::structures::MaxRecords)*mod::structures::Stride);
     using mod::own_strand::Net;using mod::own_strand::Player;using mod::own_strand::Game;
     zipline(m,{1,23,2,Net,5,"zAAAAAAAAAAAA",0,0,7,350,{2,6}});             // two other players' ziplines, linked both ways

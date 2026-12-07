@@ -1,4 +1,5 @@
 #include "groupsupply.h"
+#include "gamelayout.h"
 #include "groupevents.h"
 #include "own_strand.h"
 #include <algorithm>
@@ -211,7 +212,7 @@ Api nativeApi(discovery::Sampler& s){
         Set left{};for(int k=0;k<Kinds;++k){int64_t l=int64_t(need[size_t(k)])-x.own[size_t(k)]-x.listed[size_t(k)]-x.net[size_t(k)];left[size_t(k)]=l>0?int32_t(l):0;}
         return left;};
     api.supplied=[status,construction](uint64_t object){Set need{},have{};return construction(object)&&status(object,need.data(),have.data())==0;};
-    api.levelUp=[&s,queue,construction](uint64_t object){uint64_t manager=0;if(construction(object)&&s.read(s.base+own_strand::ConstructionGlobal,&manager,8)&&manager)queue(manager,object);};
+    api.levelUp=[&s,queue,construction](uint64_t object){uint64_t manager=0;if(construction(object)&&s.read(s.base+game::DSConstructionPointManager::Slot,&manager,8)&&manager)queue(manager,object);};
     auto amount=[&s](uint64_t object,const Set& counts)->float{
         uint64_t config=0;float values[Kinds]{};
         if(!sane(counts)||!s.read(object+ConfigAt,&config,8)||!config||!s.read(config+RepairValueAt,values,sizeof values))return 0;

@@ -1,4 +1,5 @@
 #include "nametag.h"
+#include "gamelayout.h"
 #include "codepins.h"
 #include <algorithm>
 #include <cmath>
@@ -184,7 +185,7 @@ Api nativeApi(discovery::Sampler& s){
     auto construct=reinterpret_cast<RecFn>(s.base+entries[0].rva);auto destruct=reinterpret_cast<RecFn>(s.base+entries[1].rva);
     auto make=reinterpret_cast<StrFn>(s.base+entries[2].rva);auto assign=reinterpret_cast<AssignFn>(s.base+entries[3].rva);
     auto release=reinterpret_cast<ReleaseFn>(s.base+entries[4].rva);
-    const uint64_t listSlot=s.base+0x7c00128;auto* sp=&s;
+    const uint64_t listSlot=s.base+game::UIHub::Slot;auto* sp=&s;
     auto place=[](unsigned char* r,const std::array<double,3>& at){float v[4]={float(at[0]),float(at[1]),float(at[2]),0.f};std::memcpy(r,v,16);};
     Api a;
     // The list each record joined: a record is only unregistered from the list that is current now; one whose list

@@ -1,9 +1,9 @@
 #pragma once
 // Native hand-in command boundary, build 13300582. No voting or player policy. Layouts: game_offsets.md.
 #include "orders.h"
+#include "gamelayout.h"
 #include <array>
 namespace mod::handin {
-constexpr uint64_t Ui=0x7c00128,UiClass=0x3e37280,Missions=0x7c0aff8;
 constexpr uint64_t Table=0x3e7d280,Update=0x31a25d0,Destroy=0x3191b80;
 constexpr size_t MaxGroups=256,MaxUnits=64,MaxCommands=32;
 constexpr uint32_t Back=0xb;

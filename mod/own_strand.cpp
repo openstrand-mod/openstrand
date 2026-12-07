@@ -16,7 +16,7 @@ static std::string text(const discovery::Sampler& s,uint64_t p){
 }
 std::vector<Structure> readStructures(const discovery::Sampler& s,uint64_t base,uint64_t imageSize,Select select){
     std::vector<Structure> out;uint64_t manager=0;
-    if(!s.read(base+ConstructionGlobal,&manager,8)||!manager)return out;
+    if(!s.read(base+game::DSConstructionPointManager::Slot,&manager,8)||!manager)return out;
     for(auto& r:structures::readTable(s,manager,base,imageSize)){
         if(select.record&&!select.record(r))continue;
         Structure x;x.record=r;uint64_t id=0;unsigned char f[0x18];

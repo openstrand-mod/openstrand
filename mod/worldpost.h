@@ -6,6 +6,7 @@
 // 20 public, 22 supply). Reading it follows the game's own postbox path (0x2c692c0: manager + 0x80 + (id & 0x1fff)*0x710,
 // id at +0x30). Read only; game-free against a sampler.
 #include "cargo.h"
+#include "gamelayout.h"
 #include "discovery.h"
 #include <cstdint>
 #include <string>
@@ -14,7 +15,6 @@ namespace mod::worldpost {
 constexpr uint8_t CarrierMulePost=9;            // EDSBaggage2CarrierType::MulePost
 constexpr uint32_t CarrierIdNone=0x1fffff;      // +0x84 when the record is on no carrier
 constexpr uint8_t SlotPrivate=19,SlotPublic=20,SlotSupply=22;   // the slot object's type byte at +1
-constexpr uint64_t ConstructionManagerRva=0x7bf4960;
 constexpr uint64_t Stride=0x710,ArrayBase=0x80,ConstructionIdAt=0x30;
 // The ledger's carrier text for a record on a MULE post: "post-<construction>-<slot kind>", so two slots of one post are not
 // conflated and the local carrier id is never sent. Empty when the construction is not known: the caller keeps its own

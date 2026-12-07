@@ -32,7 +32,7 @@ static uint64_t element(Memory& m,uint64_t id,uint8_t kind,uint8_t state,uint32_
     uint64_t a=m.next;m.next+=0x100;m.block(a,0x28);m.put(a+8,id);m.put(a+0x10,kind);m.put(a+0x11,state);m.put(a+0x14,creator);return a;}
 int main(){
     Memory m;
-    m.block(Base+ConstructionGlobal,8);m.put(Base+ConstructionGlobal,Manager);
+    m.block(Base+mod::game::DSConstructionPointManager::Slot,8);m.put(Base+mod::game::DSConstructionPointManager::Slot,Manager);
     m.block(Base+OnlineGlobal,8);m.put(Base+OnlineGlobal,OnlineManager);
     const uint64_t lo=Manager+mod::structures::TableEnd-uint64_t(mod::structures::MaxRecords)*mod::structures::Stride;
     m.block(lo,size_t(mod::structures::MaxRecords)*mod::structures::Stride);

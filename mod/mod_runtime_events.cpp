@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "gamelayout.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -30,7 +31,7 @@ namespace mod_runtime {
                 if(!granted){chatLines.emplace_back(got.status==429?u"Travel is cooling down.":u"Travel refused or the server did not answer.");note(("TRAVEL request refused: HTTP "+std::to_string(got.status)+"\n").c_str());}
                 else{
                     std::vector<std::array<double,3>> positions;uint64_t manager=0;bool known=false;
-                    if(sampler->readStrict(sampler->base+0x7bf4960,&manager,8)&&manager){
+                    if(sampler->readStrict(sampler->base+mod::game::DSConstructionPointManager::Slot,&manager,8)&&manager){
                         // Refuse a partially readable table: readTable's normal per-record fallback is for display only.
                         std::vector<uint8_t> raw(mod::structures::MaxRecords*mod::structures::Stride);
                         known=sampler->readStrict(manager+mod::structures::TableEnd-raw.size(),raw.data(),raw.size());
@@ -685,7 +686,7 @@ namespace mod_runtime {
         uint64_t vtable=0;
         if(body!=kukanBody||!kukanComponent||!sampler->read(kukanComponent,&vtable,8)||vtable!=sampler->base+0x3d7eec8){
             kukanBody=body;kukanComponent=0;int32_t count=0;uint64_t list=0;
-            if(!sampler->read(body+0x90,&count,4)||!sampler->read(body+0x98,&list,8)||!list||count<=0||count>512)return;
+            if(!sampler->read(body+mod::game::Entity::ComponentCount,&count,4)||!sampler->read(body+mod::game::Entity::Components,&list,8)||!list||count<=0||count>512)return;
             std::vector<uint64_t> parts;parts.resize(size_t(count));if(!sampler->read(list,parts.data(),parts.size()*8))return;
             for(auto part:parts){uint64_t v=0;if(part&&sampler->read(part,&v,8)&&v==sampler->base+0x3d7eec8){kukanComponent=part;break;}}
             if(!kukanComponent)return;

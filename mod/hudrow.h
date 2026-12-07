@@ -2,6 +2,7 @@
 // Native action-HUD rows for build 13300582. Shared by the product hand-over prompt and promptlab.
 // Presentation only: no input dispatch, mission notification or cargo calls. Every native target is pinned.
 #include "discovery.h"
+#include "gamelayout.h"
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -33,7 +34,7 @@ constexpr uint8_t RowFeedbackBytes[18]={0x83,0xfa,0x08,0x7d,0x0c,0x48,0x63,0xc2,
 constexpr uint8_t RowProgressBytes[15]={0x83,0xfa,0x08,0x7d,0x23,0xc5,0xf8,0x57,0xc0,0xc5,0xf8,0x2f,0xc2,0x77,0x0c};
 constexpr uint8_t RowRemoveBytes[16]={0x83,0xfa,0x08,0x7d,0x57,0x45,0x33,0xc9,0x48,0x63,0xd2,0x48,0xc1,0xe2,0x06,0x48};
 // U = *(image+HudGlobal), A = *(U+HudActionSource): eight rows from A+0x20, stride 0x40; A+0x220 is the source mode (non-zero: special).
-constexpr uint64_t HudGlobal=0x7c00128,HudActionSource=0x58,RowsAt=0x20,RowStride=0x40,ActSpecialMode=0x220;constexpr int RowCount=8;
+constexpr uint64_t HudGlobal=game::UIHub::Slot,HudActionSource=game::UIHub::ActionSource,RowsAt=0x20,RowStride=0x40,ActSpecialMode=0x220;constexpr int RowCount=8;
 // Offsets inside a row: the 0x24-byte header (token, action, label, two 0xc descriptors {source u8, function u32 at +4, style u32 at +8}) then the state.
 constexpr uint64_t RowToken=0x00,RowAction=0x04,RowLabelAt=0x08,RowDesc1=0x0c,RowDesc2=0x18,RowProgressAt=0x24,RowActive=0x28,RowAvailable=0x29,RowExecuted=0x2a,RowFeedbackAt=0x2b;
 // The pad operator P: the producer draws only while *(*(P+0x1158)+0x5369)!=0, and reads the input source from *(*(P+0x1158)+0x3d10)+5 (a null device gives 7).

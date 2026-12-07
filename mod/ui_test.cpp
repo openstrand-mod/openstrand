@@ -21,7 +21,7 @@ int main(){
     CHECK(describe(read(s,base,true,true))=="unknown flags=unknown page=unknown world=1 item=unknown menu=unknown focus=unknown dialog=unknown");
     CHECK(!matches(none,"gameplay")&&!matches(none,"!paused")&&!matches(none,"!PauseMenu")&&!matches(none,"page:none")&&!matches(none,"!page:any"));
     // The state object.
-    q(base+GameState,state);q(state,base+GameStateVtable);q(state+FlagsNow,0);q(state+FlagsNext,0);
+    q(base+mod::game::DSGameState::Slot,state);q(state,base+mod::game::DSGameState::Vtable);q(state+FlagsNow,0);q(state+FlagsNext,0);
     auto play=read(s,base,true);
     CHECK(play.flagsKnown&&play.kind==Kind::Gameplay&&!play.menuKnown);
     CHECK(read(s,base,false).kind==Kind::Frontend);
@@ -45,10 +45,10 @@ int main(){
     CHECK(describe(term)=="menu flags=TerminalOperation next=TerminalOperation+PauseMenu page=unknown world=1 item=unknown");
     CHECK(matches(term,"TerminalOperation")&&matches(term,"menu+TerminalOperation")&&!matches(term,"menu+PauseMenu")&&matches(term,"paused|menu")&&!matches(term,"!menu"));
     // A state object of another class is not read.
-    q(state,base+GameStateVtable+8);CHECK(!read(s,base,true).flagsKnown&&read(s,base,true).kind==Kind::Unknown);q(state,base+GameStateVtable);
+    q(state,base+mod::game::DSGameState::Vtable+8);CHECK(!read(s,base,true).flagsKnown&&read(s,base,true).kind==Kind::Unknown);q(state,base+mod::game::DSGameState::Vtable);
     // The menu: no page open.
     zero(menu,0x130);zero(pages,0x60);zero(layers,0xa0);zero(page,0x240);
-    q(base+Menu,menu);q(menu,base+MenuVtable);q(menu+MenuResource,resource);d(menu+MenuPhase,0);q(menu+MenuPages,pages);q(menu+MenuLayers,layers);
+    q(base+mod::game::Menu::Slot,menu);q(menu,base+MenuVtable);q(menu+MenuResource,resource);d(menu+MenuPhase,0);q(menu+MenuPages,pages);q(menu+MenuLayers,layers);
     q(pages,base+PagesVtable);q(pages+Owner,menu);q(pages+PagesCurrent,0);
     q(layers,base+LayersVtable);d(layers+LayerCountA,0);d(layers+LayerCountB,0);q(layers+LayerArrayA,0);q(layers+LayerArrayB,0);
     q(resource,base+ResourceVtable);for(unsigned i=0;i<PageCount;++i)q(resource+PageTable+8*i,heap+0x10000+0x100*i);
@@ -96,9 +96,9 @@ int main(){
     q(list,page+0x40);q(layers+LayerArrayA,list);
     auto rows=dump(s,base);CHECK(rows.size()>8&&rows[0].find("UI dump state: paused")==0);
     bool sawIdentity=false;for(auto& r:rows)sawIdentity=sawIdentity||r=="UI dump page identity a0a1a2a3a4a5a6a7a8a9aaabacadaeaf";CHECK(sawIdentity);
-    q(base+Menu,0);{auto none=dump(s,base,true);CHECK(none.size()==3&&none[0].find("world=1")!=std::string::npos&&none[1].find("UI dump chain: menu 0 ")==0);}
+    q(base+mod::game::Menu::Slot,0);{auto none=dump(s,base,true);CHECK(none.size()==3&&none[0].find("world=1")!=std::string::npos&&none[1].find("UI dump chain: menu 0 ")==0);}
     // The terminal's screens (page 0 for all of them): the device menu's sub-page, the focus path and the in-page dialog.
-    {   q(base+Menu,menu);
+    {   q(base+mod::game::Menu::Slot,menu);
         const uint64_t device0=heap+0x20000,hub=heap+0x21000,device=heap+0x22000,tags=heap+0x30000,res=heap+0x60000,blocks=heap+0x80000,path=heap+0x90000,modal=heap+0x91000;
         const uint64_t itemVtable=base+0x3bc8db8;
         zero(device0,0x40);const char dname[]="ui_device_menu_view";q(device0+PageName,device0+0x30);d(device0+0x28,sizeof dname-1);put(device0+0x30,dname,sizeof dname-1);
@@ -136,7 +136,7 @@ int main(){
         CHECK(describe(noHub)=="menu flags=TerminalOperation page=0:ui_device_menu_view phase=0 layers=3/0 world=1 item=unknown menu=unknown focus=lst_item#2 "+shown+" dialog=none");
         CHECK(!matches(noHub,"menu:Mission")&&!matches(noHub,"!menu:Mission")&&matches(noHub,"focus:lst_item+dialog:none")&&!matches(noHub,"dialog:any"));
         // The hub's device menu: sub-page 3 (Mission).
-        zero(device,0x80);q(base+Hub,hub);q(hub,base+HubVtable);q(hub+HubDevice,device);q(device,base+DeviceVtable);mem[device+DeviceSubPage]=3;
+        zero(device,0x80);q(base+mod::game::UIHub::Slot,hub);q(hub,base+mod::game::UIHub::Vtable);q(hub+mod::game::UIHub::Device,device);q(device,base+DeviceVtable);mem[device+DeviceSubPage]=3;
         auto orders=read(s,base,true,true);
         CHECK(orders.subPage==3&&describe(orders).find(" menu=Mission focus=lst_item#2 ")!=std::string::npos);
         CHECK(matches(orders,"menu+menu:Mission+focus:lst_item")&&!matches(orders,"menu:Top")&&matches(orders,"!menu:Top")&&matches(orders,"focus:any+!focus:none"));
@@ -144,7 +144,7 @@ int main(){
         mem[device+DeviceSubPage]=0x25;CHECK(describe(read(s,base,true,true)).find(" menu=sub37 ")!=std::string::npos&&!matches(read(s,base,true,true),"menu:None"));
         mem[device+DeviceSubPage]=3;
         q(device,base+DeviceVtable+8);CHECK(read(s,base,true,true).subPage==-1);q(device,base+DeviceVtable);
-        q(hub,base+HubVtable+8);CHECK(read(s,base,true,true).subPage==-1);q(hub,base+HubVtable);
+        q(hub,base+mod::game::UIHub::Vtable+8);CHECK(read(s,base,true,true).subPage==-1);q(hub,base+mod::game::UIHub::Vtable);
         // Another page: the device menu's byte is not its screen.
         q(pages+PagesCurrent,page);{auto p=read(s,base,true,true);CHECK(p.pageId==3&&p.subPage==-1&&describe(p).find(" menu=- focus=lst_item#2 ")!=std::string::npos&&!matches(p,"menu:Mission"));}
         q(pages+PagesCurrent,device0);

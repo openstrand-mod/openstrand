@@ -1,4 +1,5 @@
 #include "help.h"
+#include "gamelayout.h"
 #include "codepins.h"
 #include <array>
 #include <stdexcept>
@@ -86,7 +87,7 @@ Api nativeApi(discovery::Sampler& s){
     static codepins::Once checked;checked.require(s,entries,"help functions");
     using ShowFn=void(*)(int,float,float,const char16_t*,const char16_t*,float);using HideFn=void(*)(int,uint8_t);
     auto show=reinterpret_cast<ShowFn>(s.base+entries[0].rva);auto hide=reinterpret_cast<HideFn>(s.base+entries[1].rva);
-    auto* sp=&s;const uint64_t ownerSlot=s.base+0x7c00128;
+    auto* sp=&s;const uint64_t ownerSlot=s.base+game::UIHub::Slot;
     auto ready=[sp,ownerSlot]{uint64_t owner=0,telops=0;return sp->read(ownerSlot,&owner,8)&&owner&&sp->read(owner+0xa0,&telops,8)&&telops;};
     Api a;
     a.show=[show,ready](const std::u16string& title,const std::u16string& text,const Place& p){

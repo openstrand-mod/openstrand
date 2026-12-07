@@ -13,7 +13,7 @@ namespace {
 // anything that is not a pool slot.
 unsigned window(const discovery::Sampler& s,uint64_t manager){
     int32_t count=0;uint64_t list=0;
-    if(!s.read(manager+ObjectsCountAt,&count,4)||!s.read(manager+ObjectsAt,&list,8)||count<0||count>int32_t(PoolSlots)||(count&&!list))return PoolSlots;
+    if(!s.read(manager+game::DSConstructionPointManager::ObjectCount,&count,4)||!s.read(manager+game::DSConstructionPointManager::Objects,&list,8)||count<0||count>int32_t(PoolSlots)||(count&&!list))return PoolSlots;
     if(!count)return 0;
     std::vector<uint64_t> objects(size_t(count),0);if(!s.read(list,objects.data(),objects.size()*8))return PoolSlots;
     unsigned lowest=PoolSlots;

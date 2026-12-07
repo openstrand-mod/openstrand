@@ -41,8 +41,8 @@ int main(){
           uint64_t b=manager+PoolBase+7ull*Stride-lo;float a=-.1745f;std::memcpy(&pool[b+0x528],&a,4); }
         int32_t count=int32_t(objects.size());
         auto reader=[&](uint64_t a,void* o,size_t n){
-            if(a==manager+ObjectsCountAt&&n==4){std::memcpy(o,&count,4);return true;}
-            if(a==manager+ObjectsAt&&n==8){std::memcpy(o,&list,8);return true;}
+            if(a==manager+mod::game::DSConstructionPointManager::ObjectCount&&n==4){std::memcpy(o,&count,4);return true;}
+            if(a==manager+mod::game::DSConstructionPointManager::Objects&&n==8){std::memcpy(o,&list,8);return true;}
             if(a>=lo&&a+n<=lo+pool.size()){std::memcpy(o,&pool[a-lo],n);return true;}
             if(a>=list&&a+n<=list+objects.size()*8){std::memcpy(o,reinterpret_cast<unsigned char*>(objects.data())+(a-list),n);return true;}
             return false;};
