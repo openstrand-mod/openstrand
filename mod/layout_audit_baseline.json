@@ -1,10 +1,5 @@
 {
  "about": "layout_audit.py: counts that may only go down",
- "totals": {
-  "addresses": 444,
-  "offsets": 1077,
-  "copies": 0
- },
  "files": {
   "animmsg.cpp": [
    8,
@@ -194,6 +189,10 @@
    0,
    3
   ],
+  "mod_runtime_lab.cpp": [
+   22,
+   29
+  ],
   "mod_runtime_network.cpp": [
    7,
    28
@@ -219,8 +218,8 @@
    5
   ],
   "mod_runtime_tick.cpp": [
-   23,
-   29
+   1,
+   0
   ],
   "mod_runtime_world.cpp": [
    0,
@@ -454,6 +453,11 @@
    15,
    3
   ]
+ },
+ "totals": {
+  "addresses": 444,
+  "copies": 0,
+  "offsets": 1077
  },
  "values": {}
 }
