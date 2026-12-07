@@ -3,10 +3,8 @@
 #include <atomic>
 #include <cmath>
 #include <cstring>
+#include <optional>
 #include <stdexcept>
-#ifdef _WIN32
-#include <windows.h>
-#endif
 namespace mod::moverclamp {
 namespace {
 struct Entry {std::atomic<uint64_t> entity{0};std::atomic<double> x{0},y{0},radius{0};};
@@ -134,63 +132,40 @@ std::vector<uint8_t> setThunk(uint64_t fn){
     return t;
 }
 namespace {
-std::atomic<bool> on{false};Code* active=nullptr;
-// The code writes of the install, in order, with the bytes each replaced.
-struct Patch {uint64_t at;std::vector<uint8_t> old;};std::vector<Patch> patches;
-void patch(Code& c,uint64_t at,const void* bytes,size_t n){
-    Patch p{at,std::vector<uint8_t>(n)};c.read(at,p.old.data(),n);
-    c.write(at,bytes,n);patches.push_back(std::move(p));}
-// Newest first; a restore that fails is skipped (the rest still go back).
-void undo(Code& c){
-#ifndef MUTANT_MOVERCLAMP_PARTIAL
-    for(auto it=patches.rbegin();it!=patches.rend();++it)try{c.write(it->at,it->old.data(),it->old.size());}catch(...){}
-#endif
-    patches.clear();}
+std::atomic<bool> on{false};std::optional<codepatch::Group> group;
 bool clampThunk(uint64_t e,double* p){return clamp(e,p);}
-// The 13-byte padding jump `mov r11, to; jmp r11`.
-std::array<uint8_t,13> padJump(uint64_t to){std::array<uint8_t,13> p{{0x49,0xbb}};std::memcpy(p.data()+2,&to,8);p[10]=0x41;p[11]=0xff;p[12]=0xe3;return p;}
-template<size_t N> std::array<uint8_t,N> callPad(uint64_t site,uint64_t pad){
-    std::array<uint8_t,N> c{};c.fill(0x90);c[0]=0xe8;const int32_t rel=int32_t(int64_t(pad)-int64_t(site+5));std::memcpy(c.data()+1,&rel,4);return c;}
 }
-void install(discovery::Sampler& s,Code& c){
+void install(discovery::Sampler& s,const Code& c){
     if(on.load())return;
     if(auto why=verify(s);!why.empty())throw std::runtime_error(why);
-    uint8_t* code=c.thunks();if(!code)throw std::runtime_error("no memory for the thunk");
+    uint8_t* code=c.thunks;if(!code)throw std::runtime_error("no memory for the thunk");
+    auto& memory=c.memory?*c.memory:codepatch::process();
     const auto t=thunk(reinterpret_cast<uint64_t>(&clampThunk)),t2=setThunk(reinterpret_cast<uint64_t>(&clampThunk));
     std::memcpy(code,t.data(),t.size());std::memcpy(code+256,t2.data(),t2.size());   // the setter's thunk 256 bytes in,
     std::memcpy(code+512,t2.data(),t2.size());                                       // and again for the owner setter's store
-#ifdef _WIN32
-    FlushInstructionCache(GetCurrentProcess(),code,1024);
-#endif
-    const uint64_t thunkAt=reinterpret_cast<uint64_t>(code);
-    try{
-        {const auto pad=padJump(thunkAt);patch(c,s.base+Pad,pad.data(),pad.size());
-         const auto call=callPad<9>(Site,Pad);patch(c,s.base+Site,call.data(),call.size());}
-        {const auto pad=padJump(thunkAt+256);patch(c,s.base+SetPad,pad.data(),pad.size());
-         const auto call=callPad<8>(SetSite,SetPad);patch(c,s.base+SetSite,call.data(),call.size());}
-        {const auto pad=padJump(thunkAt+512);patch(c,s.base+OwnerPad,pad.data(),pad.size());
-         const auto call=callPad<8>(OwnerSite,OwnerPad);patch(c,s.base+OwnerSite,call.data(),call.size());}
+    memory.flush(code,1024);
+    const uint64_t thunkAt=reinterpret_cast<uint64_t>(code),B=s.base;
+    using codepatch::Jump;using codepatch::jump;
+    // Each site becomes `call` its padding (`mov r11, thunk; jmp r11`) and nops over the rest of the store.
+    const std::vector<codepatch::Item> items={
+        codepatch::code("pad",B+Pad,jump(Jump::R11_13,B+Pad,thunkAt)),
+        codepatch::code("site",B+Site,jump(Jump::Call5,B+Site,B+Pad,SiteBytes.size())),
+        codepatch::code("setter pad",B+SetPad,jump(Jump::R11_13,B+SetPad,thunkAt+256)),
+        codepatch::code("setter site",B+SetSite,jump(Jump::Call5,B+SetSite,B+SetPad,SetSiteBytes.size())),
+        codepatch::code("owner pad",B+OwnerPad,jump(Jump::R11_13,B+OwnerPad,thunkAt+512)),
+        codepatch::code("owner site",B+OwnerSite,jump(Jump::Call5,B+OwnerSite,B+OwnerPad,SetSiteBytes.size())),
         // The catcher actor class's setter slot (one aligned eight-byte store): no other class reaches setActor().
-        const uint64_t fn=reinterpret_cast<uint64_t>(&setActor);patch(c,s.base+game::DSCatcherGameActor::Vtable+ActorSetSlot,&fn,8);
-    }catch(...){undo(c);throw;}
-    active=&c;on.store(true);
+        codepatch::slot("catcher actor setter slot",B+game::DSCatcherGameActor::Vtable+ActorSetSlot,reinterpret_cast<uint64_t>(&setActor))};
+    if(c.memory&&c.table)group.emplace("moverclamp",*c.memory,*c.table);else group.emplace("moverclamp");
+    std::string why;if(!group->apply(items,why))throw std::runtime_error(why);
+    on.store(true);
 }
-void uninstall(){if(!on.exchange(false))return;if(active)undo(*active);active=nullptr;releaseAll();}
+void uninstall(){if(!on.exchange(false))return;if(group)group->restore();releaseAll();}
 bool installed(){return on.load();}
 #ifdef _WIN32
-namespace {
-struct GameCode final:Code {
-    uint8_t* page=nullptr;
-    void read(uint64_t at,void* out,size_t n) override {std::memcpy(out,reinterpret_cast<const void*>(at),n);}
-    void write(uint64_t at,const void* bytes,size_t n) override {
-        DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(at),n,PAGE_EXECUTE_READWRITE,&old))throw std::runtime_error("code cannot be written");
-        std::memcpy(reinterpret_cast<void*>(at),bytes,n);VirtualProtect(reinterpret_cast<void*>(at),n,old,&ignored);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(at),n);}
-    uint8_t* thunks() override {
-        if(!page)page=static_cast<uint8_t*>(VirtualAlloc(nullptr,4096,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE));return page;}
-};
-GameCode gameCode;
-}
-void install(discovery::Sampler& s){install(s,gameCode);}
+void install(discovery::Sampler& s){
+    static uint8_t* thunks=codepatch::arena().take(1024);   // kept for the process: a thread may still be in a thunk
+    Code c;c.thunks=thunks;install(s,c);}
 #else
 void install(discovery::Sampler&){throw std::runtime_error("the mover clamp needs the game");}
 #endif

@@ -1,6 +1,7 @@
 // Feature-module hot reload, the resident host (hotload_host.h, docs/design/hot-reload.md).
 #include "hotload_host.h"
 #include "hotload_name.h"
+#include "codepatch.h"
 #include <algorithm>
 #include <chrono>
 #include <climits>
@@ -51,18 +52,12 @@ public:
         i=Image{};return true;
     }
 };
+// The module's patches are written by the mod's one code writer (codepatch.h); reads go through the host's guarded read.
 class WinMemory final : public Memory {
 public:
     explicit WinMemory(std::function<bool(uint64_t,void*,size_t)> r):read_(std::move(r)){}
     bool read(uint64_t a,void* out,size_t n) override {return read_&&read_(a,out,n);}
-    bool write(uint64_t a,const void* in,size_t n) override {
-        DWORD old=0;
-        if(!VirtualProtect(reinterpret_cast<void*>(a),n,PAGE_EXECUTE_READWRITE,&old))return false;
-        std::memcpy(reinterpret_cast<void*>(a),in,n);
-        DWORD unused=0;VirtualProtect(reinterpret_cast<void*>(a),n,old,&unused);
-        FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(a),n);
-        return true;
-    }
+    bool write(uint64_t a,const void* in,size_t n) override {return codepatch::process().write(a,in,n);}
 private:
     std::function<bool(uint64_t,void*,size_t)> read_;
 };

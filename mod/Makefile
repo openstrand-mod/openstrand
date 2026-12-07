@@ -18,6 +18,8 @@ HEADERS = wrapguard.h bodypool.h hotload.h hotload_host.h hotload_name.h modfeat
 SRC += cargo_snapshot.cpp
 HEADERS += cargo_snapshot.h
 HEADERS += modlog.h safecopy.h safecopy.inc codepins.h gamelayout.h bt_layout.h localplayer.h
+SRC += codepatch.cpp
+HEADERS += codepatch.h
 HEADERS += caseledger.h casecourier.h
 SRC += bt_identity.cpp bt_authority.cpp bt_snapshot.cpp btworld.cpp mod_runtime_bts.cpp
 HEADERS += bt_identity.h bt_authority.h bt_snapshot.h btworld.h
@@ -169,7 +171,7 @@ build/modfeat.dll: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
 # test builds of the module for real (hotload_host_test.cpp): with dlopen here, and as Windows DLLs through
 # LoadLibrary/FreeLibrary when this runs in WSL with Windows interop (skipped elsewhere).
 HOTLOAD_SRC = hotload_test.cpp hotload.cpp
-HOTLOAD_HOST_SRC = hotload_host_test.cpp hotload_host.cpp hotload.cpp
+HOTLOAD_HOST_SRC = hotload_host_test.cpp hotload_host.cpp hotload.cpp codepatch.cpp
 HOTLOAD_MUTANTS = HOTLOAD_NAME_ANY HOTLOAD_OVERLAP HOTLOAD_EXPECT_IGNORED HOTLOAD_RESTORE_BLIND HOTLOAD_NO_RESTORE HOTLOAD_NO_REFSCAN HOTLOAD_SCHEMA_ANY HOTLOAD_DETACH_SKIPPED HOTLOAD_UNLOAD_UNVERIFIED HOTLOAD_REENTRANT HOTLOAD_STAGE_AFTER_DETACH HOTLOAD_DATA_UNBOUNDED
 MODFEAT_SO = $(CXX) $(MODFEAT_FLAGS) -fPIC -fno-gnu-unique -shared -DMODFEAT_TEST
 MODFEAT_TEST_DLL = $(MINGW) $(MODFEAT_WINFLAGS) -shared -DMODFEAT_TEST
@@ -200,7 +202,7 @@ HOTLOAD_DLL = build/modfeat-test-a.dll build/modfeat-test-b.dll build/modfeat-te
 .PHONY: hotload-test hotload-windows-test
 # The spawn registry held by the module across real reloads (hotload_spawn_test.cpp), and a module build that does not
 # park the registry when it goes (MUTANT_MODFEAT_REGISTRY_NOT_PARKED: the test must fail on it).
-HOTLOAD_SPAWN_SRC = hotload_spawn_test.cpp hotload_host.cpp hotload.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp bossfront.cpp bossplace.cpp bossapi.cpp spawners.cpp multiboss.cpp enemy_poses.cpp enemies.cpp discovery.cpp ../core/core.cpp bodypool.cpp
+HOTLOAD_SPAWN_SRC = hotload_spawn_test.cpp hotload_host.cpp hotload.cpp codepatch.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp bossfront.cpp bossplace.cpp bossapi.cpp spawners.cpp multiboss.cpp enemy_poses.cpp enemies.cpp discovery.cpp ../core/core.cpp bodypool.cpp
 HOTLOAD_SPAWN_HEADERS = hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h spawnreg.h spawnkinds.h trapopts.h assets.h bossfront.h bossplace.h bossapi.h
 HOTLOAD_SPAWN_MUTANTS = HOTLOAD_NO_TAKEBACK SPAWNFRONT_STALE SPAWNFRONT_LEND_NOTHING BOSSFRONT_STALE BOSSFRONT_LEND_NOTHING
 build/hotload-spawn-test: $(HOTLOAD_SPAWN_SRC) $(HOTLOAD_SPAWN_HEADERS) | build
@@ -230,6 +232,23 @@ hotload-windows-test: build/hotload-host-test.exe build/hotload-spawn-test.exe $
 	  echo "windows: $$(tail -1 build/hotload-spawn-win.log)"; \
 	else echo "SKIP hotload windows host test: no Windows interop"; fi
 test: hotload-test
+# Code and slot patches (codepatch.h): store forms, jump encoder, groups all or none, restore, the arena; the Windows
+# backend on this process's own pages through interop; the audit that keeps page protection in codepatch.cpp.
+CODEPATCH_LIB = codepatch.cpp hotload.cpp
+CODEPATCH_SRC = codepatch_test.cpp $(CODEPATCH_LIB)
+CODEPATCH_MUTANTS = CODEPATCH_NEVER_ATOMIC CODEPATCH_REACH_UNCHECKED CODEPATCH_NO_ROLLBACK CODEPATCH_ALIGN_UNCHECKED CODEPATCH_ARENA_UNALIGNED CODEPATCH_RESTORE_ANY
+build/codepatch-test: $(CODEPATCH_SRC) codepatch.h hotload.h | build
+	$(CXX) $(FLAGS) $(CODEPATCH_SRC) -o $@
+build/codepatch-win-test.exe: codepatch_win_test.cpp codepatch.cpp hotload.cpp codepatch.h hotload.h | build
+	$(MINGW) $(WINFLAGS) codepatch_win_test.cpp codepatch.cpp hotload.cpp -o $@
+.PHONY: codepatch-test
+codepatch-test: build/codepatch-test build/codepatch-win-test.exe
+	./build/codepatch-test
+	python3 -B mutants.py --sources "$(CODEPATCH_SRC)" --prefix build/mutant-codepatch- $(CODEPATCH_MUTANTS) && echo KILLED $(words $(CODEPATCH_MUTANTS)) code patch mutants
+	@if [ -x /mnt/c/Windows/System32/cmd.exe ]; then ./build/codepatch-win-test.exe; else echo "SKIP codepatch windows test: no Windows interop"; fi
+	python3 -B codepatch_audit.py
+	python3 -B -m unittest -q test_codepatch_audit
+test: codepatch-test
 # The spawn registry across a reload, in one process (spawnfront_test.cpp): its wire form, and a registry lent to a module
 # and reloaded every few steps behaving step for step like the resident's own.
 SPAWNFRONT_SRC = spawnfront_test.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp
@@ -1938,9 +1957,9 @@ mulepool-test: build/mulepool-test
 test: mulepool-test
 
 # The held whale's mover clamp (whaleclamp.h): the clamp, the table, the site checks, the thunk.
-WHALECLAMP_SRC = whaleclamp_test.cpp whaleclamp.cpp discovery.cpp
-WHALECLAMP_MUTANTS = WHALECLAMP_LOOKUP WHALECLAMP_MATH WHALECLAMP_BYTES WHALECLAMP_PARTIAL
-build/whaleclamp-test: $(WHALECLAMP_SRC) whaleclamp.h discovery.h | build
+WHALECLAMP_SRC = whaleclamp_test.cpp whaleclamp.cpp discovery.cpp $(CODEPATCH_LIB)
+WHALECLAMP_MUTANTS = WHALECLAMP_LOOKUP WHALECLAMP_MATH WHALECLAMP_BYTES CODEPATCH_NO_ROLLBACK
+build/whaleclamp-test: $(WHALECLAMP_SRC) whaleclamp.h discovery.h codepatch.h codepatch_fake.h | build
 	$(CXX) $(FLAGS) $(WHALECLAMP_SRC) -o $@
 whaleclamp-test: build/whaleclamp-test
 	./build/whaleclamp-test
@@ -1949,9 +1968,9 @@ whaleclamp-test: build/whaleclamp-test
 test: whaleclamp-test
 
 # The held catchers' mover clamp (moverclamp.h): the clamp, the table, the mover check, the site checks, the thunk.
-MOVERCLAMP_SRC = moverclamp_test.cpp moverclamp.cpp discovery.cpp
-MOVERCLAMP_MUTANTS = MOVERCLAMP_LOOKUP MOVERCLAMP_MATH MOVERCLAMP_BYTES MOVERCLAMP_MOVER MOVERCLAMP_ACTOR MOVERCLAMP_SLOT MOVERCLAMP_CLASS MOVERCLAMP_PARTIAL
-build/moverclamp-test: $(MOVERCLAMP_SRC) moverclamp.h discovery.h | build
+MOVERCLAMP_SRC = moverclamp_test.cpp moverclamp.cpp discovery.cpp $(CODEPATCH_LIB)
+MOVERCLAMP_MUTANTS = MOVERCLAMP_LOOKUP MOVERCLAMP_MATH MOVERCLAMP_BYTES MOVERCLAMP_MOVER MOVERCLAMP_ACTOR MOVERCLAMP_SLOT MOVERCLAMP_CLASS CODEPATCH_NO_ROLLBACK
+build/moverclamp-test: $(MOVERCLAMP_SRC) moverclamp.h discovery.h codepatch.h codepatch_fake.h | build
 	$(CXX) $(FLAGS) $(MOVERCLAMP_SRC) -o $@
 moverclamp-test: build/moverclamp-test
 	./build/moverclamp-test

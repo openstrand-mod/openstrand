@@ -10,6 +10,7 @@
 // the argument registers, calls clamp(whale, transform) and then does what the nine bytes did (the mover returns past
 // the nops). clamp() moves the position back onto the circle of `radius` metres round the point (horizontally) only
 // for a whale component in the held table; every other whale and every other mover call is untouched.
+#include "codepatch.h"
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -29,16 +30,14 @@ size_t held();
 bool clamp(uint64_t whale,double* position);
 std::string verify(const discovery::Sampler&);   // "" when the site and the padding read as pinned
 std::vector<uint8_t> thunk(uint64_t clampFn,uint64_t returnSite);
-// Where install() reads and writes code and builds its thunk: the game's own code pages on Windows (install(Sampler&));
-// a test gives its own. A write that throws undoes, newest first, every write install() made before it, so a failed
-// install leaves no patch live (and installed() false); uninstall() undoes them all the same way.
+// Where install() writes code and builds its thunk: the game's (install(Sampler&): codepatch's process memory, table and
+// arena) or a test's. The two writes are one codepatch::Group: a write that fails puts back the one before it, so a
+// failed install leaves no patch live (and installed() false); uninstall() puts them both back.
 struct Code {
-    virtual ~Code()=default;
-    virtual void read(uint64_t at,void* out,size_t n)=0;
-    virtual void write(uint64_t at,const void* bytes,size_t n)=0;   // throws when it cannot
-    virtual uint8_t* thunks()=0;                                     // 4096 bytes, executable; null: none
+    codepatch::Memory* memory=nullptr;hotload::PatchTable* table=nullptr;   // null: the game's
+    uint8_t* thunks=nullptr;                                                // executable, at least the thunk's size
 };
-void install(discovery::Sampler&,Code&);   // `Code` must outlive the install (uninstall writes through it)
+void install(discovery::Sampler&,const Code&);
 void install(discovery::Sampler&);   // throws with the reason; nothing changed then
 void uninstall();
 bool installed();
