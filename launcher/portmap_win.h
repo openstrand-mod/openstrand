@@ -4,7 +4,8 @@
 // multicast group); the core refuses everything else before a socket is opened, and this file checks again.
 #include "adapters_win.h"
 #include "portmap.h"
-#include <bcrypt.h>
+#include "../common/random.h"
+#include <stdexcept>
 #include <cctype>
 #include <cstdlib>
 #include <atomic>
@@ -117,7 +118,8 @@ public:
         closesocket(s);return ok;
     }
     void random(uint8_t* out,size_t n) override {
-        if(BCryptGenRandom(nullptr,out,ULONG(n),BCRYPT_USE_SYSTEM_PREFERRED_RNG)!=0)for(size_t i=0;i<n;++i)out[i]=uint8_t(GetTickCount()>>(i%4)^(i*131));
+        // The nonce of a mapping request: the system's generator, never a clock (a throw ends the mapping job, which fails).
+        if(!common::osRandom(out,n))throw std::runtime_error("Windows random generator failed.");
     }
 };
 }
