@@ -1,5 +1,6 @@
 #include "enemies.h"
 #include "enemy_key.h"
+#include "census.h"
 #include "gamelayout.h"
 #include <cstring>
 #include <map>
@@ -34,51 +35,30 @@ bool rides(const discovery::Sampler& s,uint64_t entityRef){
     return false;
 #endif
 }
+std::vector<Mule> readMules(const census::Census& c){
+    std::vector<Mule> out;if(!c.sampler())return out;
+    // One copy per actor (head and life state together) and the locator's UUID remembered (census.h): 150 MULEs were
+    // 450 double-checked reads every look. A state caught mid-change is harmless: a defeat counts at the second look.
+    for(const auto& a:c.actors(census::Kind::Mule)){
+        if(!a.locator||!a.uuidRead)continue;                             // reinforcements have no locator: not shared
+        Mule m;m.address=a.address;m.id=a.listId;m.state=a.state;m.flags=a.flags;m.lod=a.lod;m.position=a.place;m.rotation=a.rotation;
+        m.rides=m.lod==2&&rides(*c.sampler(),a.entityRef);
+        m.uuid=a.uuid;m.clone=isClone(m.uuid);out.push_back(m);
+    }
+    return out;
+}
 std::vector<Mule> readMules(const discovery::Sampler& s,uint64_t base){
-    std::vector<Mule> out;uint64_t manager=0,units=0;int32_t count=0;
-    if(!s.read(base+game::GameActorManager::Slot,&manager,8)||!manager||!s.read(manager+game::GameActorManager::UnitCount,&count,4)||!s.read(manager+game::GameActorManager::Units,&units,8)||!units||count<=0||count>256)return out;
-    // The locators' UUIDs are remembered for a while (they do not change in a world; forgotten every 120 looks).
-    static std::map<uint64_t,std::array<uint8_t,16>> uuids;static uint64_t uuidsFor=0;static unsigned looks=0;
-    if(uuidsFor!=manager||++looks>=120){uuids.clear();uuidsFor=manager;looks=0;}
-    for(int32_t i=0;i<count;++i){
-        uint64_t unit=0,vtable=0,array=0;uint32_t first=0,n=0;
-        if(!s.read(units+8*uint64_t(i),&unit,8)||!unit||!s.read(unit,&vtable,8)||vtable!=base+game::DSMuleGameActorUnit::Vtable)continue;   // the MULE unit
-        if(!s.read(unit+game::GameActorUnit::FirstId,&first,4)||!s.read(unit+game::GameActorUnit::ActorCount,&n,4)||!s.read(unit+game::GameActorUnit::Actors,&array,8)||!array||n>1024)continue;
-        std::vector<uint64_t> actors(n);if(n&&!s.read(array,actors.data(),size_t(n)*8))continue;
-        // One copy per actor (head and life state together) and the locator's UUID remembered: 150 MULEs were 450
-        // double-checked reads every look. A state caught mid-change is harmless: a defeat counts at the second look.
-        std::vector<uint8_t> block(0xea8);
-        for(uint32_t j=0;j<n;++j){
-            uint64_t locator=0;
-            if(!actors[j]||!s.readOnce(actors[j],block.data(),block.size())||!block[0x20])continue;
-            Mule m;m.address=actors[j];m.id=(uint32_t(i)<<13)|(first+j);std::memcpy(&m.state,block.data()+0xea0,4);std::memcpy(&m.flags,block.data()+0xea4,4);
-            std::memcpy(&m.lod,block.data()+game::GameActor::Lod,4);std::memcpy(m.position.data(),block.data()+game::GameActor::Place,24);std::memcpy(m.rotation.data(),block.data()+0x40,36);std::memcpy(&locator,block.data()+game::GameActor::Locator,8);
-            if(!locator)continue;                                         // reinforcements have no locator: not shared
-            { uint64_t ref=0;std::memcpy(&ref,block.data()+game::GameActor::EntityWeak,8);m.rides=m.lod==2&&rides(s,ref); }
-            auto known=uuids.find(locator);
-            if(known==uuids.end()){std::array<uint8_t,16> u{};if(!s.read(locator+8,u.data(),16))continue;known=uuids.emplace(locator,u).first;}
-            m.uuid=known->second;m.clone=isClone(m.uuid);out.push_back(m);
-        }
+    static census::LocatorUuids uuids;return readMules(census::Census::take(s,base,&uuids));
+}
+std::vector<Camp> readCamps(const census::Census& c){
+    std::vector<Camp> out;
+    for(const auto& a:c.actors(census::Kind::Camp)){
+        if(!a.locator||!a.uuidRead)continue;
+        Camp x;x.address=a.address;x.uuid=a.uuid;x.phase=a.phase;out.push_back(x);
     }
     return out;
 }
-std::vector<Camp> readCamps(const discovery::Sampler& s,uint64_t base){
-    std::vector<Camp> out;uint64_t manager=0,units=0;int32_t count=0;
-    if(!s.read(base+game::GameActorManager::Slot,&manager,8)||!manager||!s.read(manager+game::GameActorManager::UnitCount,&count,4)||!s.read(manager+game::GameActorManager::Units,&units,8)||!units||count<=0||count>256)return out;
-    for(int32_t i=0;i<count;++i){
-        uint64_t unit=0,vtable=0,array=0;uint32_t n=0;
-        if(!s.read(units+8*uint64_t(i),&unit,8)||!unit||!s.read(unit,&vtable,8)||vtable!=base+0x3dbe8d0)continue;   // the camp unit
-        if(!s.read(unit+game::GameActorUnit::ActorCount,&n,4)||!s.read(unit+game::GameActorUnit::Actors,&array,8)||!array||n>256)continue;
-        std::vector<uint64_t> actors(n);if(n&&!s.read(array,actors.data(),size_t(n)*8))continue;
-        for(uint32_t j=0;j<n;++j){
-            uint8_t head[0x28];uint64_t locator=0;Camp c;
-            if(!actors[j]||!s.read(actors[j],head,sizeof head)||!head[game::GameActor::Live]||!s.read(actors[j]+0x214,&c.phase,4))continue;
-            std::memcpy(&locator,head+game::GameActor::Locator,8);if(!locator||!s.read(locator+8,c.uuid.data(),16))continue;
-            c.address=actors[j];out.push_back(c);
-        }
-    }
-    return out;
-}
+std::vector<Camp> readCamps(const discovery::Sampler& s,uint64_t base){return readCamps(census::Census::take(s,base));}
 std::vector<uint64_t> CampSync::observe(const std::vector<Camp>& camps){
     std::vector<uint64_t> out;std::map<uint64_t,uint32_t> next;
     for(auto& c:camps){

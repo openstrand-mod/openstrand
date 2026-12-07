@@ -66,7 +66,7 @@ constexpr uint64_t Started=0x98,Newest=0x9c,Slots=0xd0,FreeSlots=0xd8,FreeSlotAr
 constexpr uint64_t UnitSlots=0x250,UnitSlotArray=0x258,SlotSize=0x38,SlotState=0x30;
 constexpr uint64_t TitanPathWeak=0x90,TitanPathNodes=0x70,TitanPathNodeArray=0x78,NodePlace=0x20;
 constexpr uint32_t MaxPathNodes=256;
-constexpr uint32_t EffectSlots=4,MaxRecords=256,MaxUnits=256,MaxPool=64,MaxTerritories=512;
+constexpr uint32_t EffectSlots=4,MaxRecords=256,MaxPool=64,MaxTerritories=512;
 enum Type:uint8_t {Octopus=0,Quad=1,Whale=2,Titan=3,Ghost=4,AnyType=8};
 const char* typeName(unsigned);
 struct Fight { uint64_t record=0,entity=0,territory=0,parameter=0; uint32_t id=game::GameActor::NoActor; unsigned type=255; bool active=false;

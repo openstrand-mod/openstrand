@@ -1,4 +1,5 @@
 #include "storyboss.h"
+#include "census.h"
 #include "fast_timers.h"
 #include "ui.h"
 #include "bt_layout.h"
@@ -727,16 +728,14 @@ Local readHumanBoss(const discovery::Sampler& s,uint64_t base,uint8_t kind,uint6
     if((kind!=bc::StoryBossHiggs&&kind!=bc::StoryBossCliff)||!validUnitRva(unitRva)){
         l.refusalReason=std::string(kindName(kind))+": human actor-unit vtable RVA unknown or invalid (unverified)";return l;
     }
-    uint64_t manager=0,units=0;int32_t count=0;
-    if(!s.read(base+game::GameActorManager::Slot,&manager,8)||!manager||!s.read(manager+game::GameActorManager::UnitCount,&count,4)
-        ||!s.read(manager+game::GameActorManager::Units,&units,8)||!units)return l;
+    const auto list=census::Census::take(s,base);   // the actor census's one walk and bound (census.h)
 #ifndef MUTANT_STORYBOSS_HUMAN_BOUNDS
-    if(count<=0||count>256)return l;
+    if(!list.readable()||list.units().empty())return l;
 #endif
     unsigned candidates=0;std::vector<Part> parts;
-    for(int32_t i=0;i<count;++i){
-        uint64_t unit=0,vt=0,actors=0;uint32_t n=0;
-        if(!s.read(units+8*uint64_t(i),&unit,8)||!unit||!s.read(unit,&vt,8))return l;
+    for(const auto& e:list.units()){
+        const uint64_t unit=e.address,vt=e.vtable;uint64_t actors=0;uint32_t n=0;
+        if(!unit||!e.vtableKnown)return l;
 #ifndef MUTANT_STORYBOSS_HUMAN_UNIT
         if(vt!=base+unitRva)continue;
 #endif
@@ -901,13 +900,13 @@ std::vector<CatcherDetail> readStoryCatchers(const discovery::Sampler& s,uint64_
 }
 
 std::string actorUnitsSummary(const discovery::Sampler& s,uint64_t base){
-    uint64_t manager=0,units=0;int32_t count=0;
-    if(!s.read(base+game::GameActorManager::Slot,&manager,8)||!manager||!s.read(manager+game::GameActorManager::UnitCount,&count,4)||!s.read(manager+game::GameActorManager::Units,&units,8)||!units||count<=0||count>256)return {};
+    const auto list=census::Census::take(s,base);   // census.h
+    if(!list.readable()||list.units().empty())return {};
     std::ostringstream o;
-    for(int32_t i=0;i<count;++i){
-        uint64_t unit=0,vt=0;uint32_t n=0;
-        if(s.read(units+8*uint64_t(i),&unit,8)&&unit&&s.read(unit,&vt,8)&&s.read(unit+game::GameActorUnit::ActorCount,&n,4)&&n>0)
-            o<<" 0x"<<std::hex<<(vt-base)<<std::dec<<":"<<n;
+    for(const auto& e:list.units()){
+        uint32_t n=0;
+        if(e.address&&e.vtableKnown&&s.read(e.address+game::GameActorUnit::ActorCount,&n,4)&&n>0)
+            o<<" 0x"<<std::hex<<(e.vtable-base)<<std::dec<<":"<<n;
     }
     return o.str();
 }

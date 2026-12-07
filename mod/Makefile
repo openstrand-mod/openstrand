@@ -14,7 +14,7 @@ FLAGS += -DCOOP_RELEASE
 endif
 WINFLAGS = $(FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
 SRC = casemarkers.cpp bodypool.cpp hotload.cpp hotload_host.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp bossfront.cpp bossplace.cpp trapsteer.cpp authority.cpp worldmules.cpp enemyanim.cpp muleengage.cpp enemyhit.cpp posehook.cpp mulehit.cpp enemypose.cpp animmsg.cpp groundz.cpp moverclamp.cpp whaleclamp.cpp mulepool.cpp weaponslots.cpp spawnreg.cpp btareas.cpp muleat.cpp bossapi.cpp unitcensus.cpp godmode.cpp multiboss.cpp bosstrap.cpp humanload.cpp arenakinds.cpp arenaload.cpp arenaplan.cpp bossstate.cpp roomexit.cpp vehiclebody.cpp death_pose.cpp photo_mode.cpp groupmules.cpp quickchat.cpp colours.cpp carryplayer.cpp board.cpp roster.cpp together.cpp parked.cpp groupscan.cpp zipline_levels.cpp ziplines.cpp groupvoidouts.cpp travel.cpp spectate.cpp structure_social.cpp groupmarkers.cpp groupfootpaths.cpp groupsignals.cpp handover.cpp vehicleload.cpp lostcargo.cpp groupsupply.cpp groupwear.cpp groupsigns.cpp rescue.cpp bodylod.cpp groupreplay.cpp replayhooks.cpp grouporders.cpp storycases.cpp cutscenevote.cpp grouppings.cpp roadshare.cpp groupevents.cpp othervehicles.cpp recprobe.cpp livebuild.cpp serverworld.cpp mapicons.cpp hudmarkers.cpp reptrace.cpp repguard.cpp groupweather.cpp route.cpp jobs.cpp hostile.cpp jobaction.cpp jobrunner.cpp jobclient.cpp jobboard.cpp jobeditor.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c testmode.cpp offer_strand.cpp received.cpp own_strand.cpp strand_notices.cpp others.cpp crowd.cpp fights.cpp storyboss.cpp ../core/broadcast_client.cpp mule_goal.cpp spawners.cpp patrolpath.cpp enemy_poses.cpp signals.cpp ui.cpp orderload.cpp carts.cpp controls.cpp voidout.cpp passenger.cpp carry_place.cpp roads.cpp bts.cpp enemies.cpp orders.cpp ordernames.cpp story.cpp ../launcher/saves.cpp vitals.cpp online.cpp notice.cpp help.cpp dialog.cpp debugmenu.cpp commands.cpp serverinfo.cpp playerstats.cpp chat.cpp nametag.cpp likes.cpp cargo_stack.cpp weather.cpp ride.cpp environment.cpp join.cpp game_thread.cpp puppet.cpp double.cpp body.cpp gear.cpp pad.cpp cargo.cpp carry_visual.cpp marker.cpp structures.cpp vehicle.cpp discovery.cpp mod.cpp config.cpp providers.cpp pose.cpp ../core/core.cpp freebuild.cpp gestures.cpp multitarget.cpp writewatch.cpp mstate.cpp tarstructs.cpp labreads.cpp mod_runtime_spawn.cpp mod_runtime_registry.cpp mod_runtime_world.cpp mod_runtime_presence.cpp mod_runtime_social.cpp mod_runtime_interface.cpp mod_runtime_events.cpp mod_runtime_replay.cpp mod_runtime_network.cpp mod_runtime_tick.cpp lpredirect.cpp perception.cpp perception_hooks.cpp caseledger.cpp casecourier.cpp mod_runtime_cases.cpp pickuptarget.cpp
-HEADERS = wrapguard.h bodypool.h hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h trapsteer.h worldmules.h enemyanim.h muleengage.h enemyhit.h posehook.h mulehit.h enemypose.h animmsg.h authority.h moverclamp.h whaleclamp.h mulepool.h weaponslots.h spawnreg.h spawnkinds.h trapopts.h assets.h btareas.h muleat.h bossapi.h unitcensus.h godmode.h multiboss.h bosstrap.h humanload.h arenakinds.h arenaload.h arenaplan.h bossstate.h roomexit.h vehiclebody.h fast_timers.h death_pose.h photo_mode.h groupmules.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h storycases.h cutscenevote.h ../world/cutscenevote.h ../world/storycases.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h jobeditor.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h patrolpath.h enemy_poses.h signals.h ui.h orderload.h carts.h controls.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h ordernames.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h multitarget.h writewatch.h mstate.h mstate_glue.inc tarstructs.h tarstructs_glue.inc labreads.h labreads_glue.inc runtime.h lpredirect.h perception.h perception_hooks.h
+HEADERS = census.h tickcensus.h entityreg.h wrapguard.h bodypool.h hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h trapsteer.h worldmules.h enemyanim.h muleengage.h enemyhit.h posehook.h mulehit.h enemypose.h animmsg.h authority.h moverclamp.h whaleclamp.h mulepool.h weaponslots.h spawnreg.h spawnkinds.h trapopts.h assets.h btareas.h muleat.h bossapi.h unitcensus.h godmode.h multiboss.h bosstrap.h humanload.h arenakinds.h arenaload.h arenaplan.h bossstate.h roomexit.h vehiclebody.h fast_timers.h death_pose.h photo_mode.h groupmules.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h storycases.h cutscenevote.h ../world/cutscenevote.h ../world/storycases.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h jobeditor.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h patrolpath.h enemy_poses.h signals.h ui.h orderload.h carts.h controls.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h ordernames.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h multitarget.h writewatch.h mstate.h mstate_glue.inc tarstructs.h tarstructs_glue.inc labreads.h labreads_glue.inc runtime.h lpredirect.h perception.h perception_hooks.h
 SRC += cargo_snapshot.cpp
 HEADERS += cargo_snapshot.h
 HEADERS += modlog.h safecopy.h safecopy.inc codepins.h gamelayout.h bt_layout.h localplayer.h
@@ -166,7 +166,7 @@ MODFEAT_WINFLAGS = $(MODFEAT_FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static
 # The module holds the spawn registry while it is loaded (spawnfront.h) and runs the read-only unitcensus on its own reader.
 # It also answers the perception lab's reads (perception.h: `perc mgr|ais|ai|stims`) on its own reader.
 MODFEAT_SRC = modfeat.cpp bodypool.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp bossfront.cpp bossplace.cpp bossapi.cpp spawners.cpp multiboss.cpp enemy_poses.cpp enemies.cpp unitcensus.cpp perception.cpp discovery.cpp ../core/core.cpp $(CODEPATCH_LIB)
-MODFEAT_HEADERS = codepatch.h modfeat_abi.h bodypool.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h bossapi.h spawners.h multiboss.h spawnreg.h spawnkinds.h trapopts.h assets.h unitcensus.h perception.h discovery.h enemy_poses.h enemies.h gamelayout.h bt_layout.h
+MODFEAT_HEADERS = census.h modfeat_abi.h bodypool.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h bossapi.h spawners.h multiboss.h spawnreg.h spawnkinds.h trapopts.h assets.h unitcensus.h perception.h discovery.h enemy_poses.h enemies.h gamelayout.h bt_layout.h codepatch.h
 build/modfeat.dll: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
 	$(MINGW) $(MODFEAT_WINFLAGS) $(if $(MODFEAT_BUILD),'-DMODFEAT_BUILD="$(MODFEAT_BUILD)"') -shared $(MODFEAT_SRC) -o $@ -lbcrypt
 # Game-free tests: the resident core (hotload_test.cpp, its mutants), then the host loading, reloading and unloading
@@ -888,8 +888,18 @@ build/pickuptarget-test: pickuptarget_test.cpp pickuptarget.cpp pickuptarget.h d
 .PHONY: pickuptarget-test
 pickuptarget-test: build/pickuptarget-test
 	./build/pickuptarget-test
-build/bts-test: bts_test.cpp bts.cpp bts.h discovery.cpp | build
+build/bts-test: bts_test.cpp bts.cpp bts.h census.h discovery.cpp | build
 	$(CXX) $(FLAGS) bts_test.cpp bts.cpp discovery.cpp -o $@
+# The actor census (census.h, tickcensus.h) and the entity registry on it (entityreg.h): one cap, bad entries, the readers' forms, one build per tick, identities, world events, the listener's place.
+CENSUS_SRC = census_test.cpp enemies.cpp bts.cpp groupscan.cpp signals.cpp nametag.cpp hudmarkers.cpp carts.cpp carry_place.cpp discovery.cpp ../core/core.cpp
+CENSUS_MUTANTS = CENSUS_CAP CENSUS_SPAN CENSUS_BYPOSITION TICKCENSUS_STALE TICKCENSUS_EVERY BTS_UUIDLESS GROUPSCAN_LISTID ENTITYREG_ANY_VERSION ENTITYREG_UNBOUNDED ENTITYREG_RAW_REF ENTITYREG_STALE_INDEX ENTITYREG_TRUST_ADDRESS
+build/census-test: $(CENSUS_SRC) census.h tickcensus.h entityreg.h enemies.h bts.h groupscan.h carts.h | build
+	$(CXX) $(FLAGS) $(CENSUS_SRC) -o $@
+.PHONY: census-test
+census-test: build/census-test
+	./build/census-test
+	python3 -B mutants.py --sources "$(CENSUS_SRC)" --prefix build/mutant-census- $(CENSUS_MUTANTS) && echo KILLED $(words $(CENSUS_MUTANTS)) census mutants
+test: census-test
 
 # Shared BTs (bts.h): gazers, fights, catchers matched by key and kept at fixed places.
 BTS_MUTANTS = BT_UNSEEN BT_ECHO BT_DYNAMIC BT_MASS BT_ALL_ALIVE BT_HEAL BT_KILL BT_HURT_ECHO BT_ORDINAL BT_SLOTS
@@ -898,7 +908,7 @@ bts-test: build/bts-test
 	python3 -B mutants.py --sources "bts_test.cpp bts.cpp discovery.cpp" --prefix build/mutant-bts- $(BTS_MUTANTS) && echo KILLED $(words $(BTS_MUTANTS)) BT mutants
 game-thread-test: bts-test
 .PHONY: bts-test
-build/enemies-test: enemies_test.cpp enemies.cpp enemies.h discovery.cpp | build
+build/enemies-test: enemies_test.cpp enemies.cpp enemies.h census.h discovery.cpp | build
 	$(CXX) $(FLAGS) enemies_test.cpp enemies.cpp discovery.cpp -o $@
 # Shared MULE downs (enemies.h): the sync rules, and the mod's clones (one key for all) left out of them.
 ENEMIES_MUTANTS = ENEMY_KIND ENEMY_CAMP_ECHO ENEMY_ECHO ENEMY_HASTY ENEMY_ALL_UP ENEMY_TWICE ENEMY_CAMP_TWICE ENEMY_CLONES ENEMY_CLONE_FLAG
@@ -1018,7 +1028,7 @@ build/fights-test: $(FIGHTS_SRC) fights.h bts.h ../core/broadcast.h ../core/broa
 	$(CXX) $(FLAGS) $(FIGHTS_SRC) -o $@
 STORYBOSS_SRC = storyboss_test.cpp storyboss.cpp config.cpp bts.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
 STORYBOSS_MUTANTS = STORYBOSS_UNKNOWN_ALLOW STORYBOSS_KIND_MIX STORYBOSS_NO_BOSS_JOINS STORYBOSS_REPLAY_HOSTS STORYBOSS_REPLAY_OFF STORYBOSS_REPLAY_READ STORYBOSS_HEAL STORYBOSS_KILL_ZERO STORYBOSS_ECHO STORYBOSS_DOUBLE STORYBOSS_MIRROR_RATE STORYBOSS_MIRROR_THRESHOLD STORYBOSS_NO_HANDOFF STORYBOSS_HANDOFF_FLAP STORYBOSS_NO_MERGE STORYBOSS_HIGGS_OFF STORYBOSS_CLIFF_OFF STORYBOSS_HUMAN_UNIT STORYBOSS_HUMAN_BOUNDS STORYBOSS_HUMAN_LIVE STORYBOSS_HUMAN_AMBIGUOUS STORYBOSS_HUMAN_HEALTH STORYBOSS_HUMAN_STALE STORYBOSS_HUMAN_WRITE_SAFE STORYBOSS_HUMAN_CONFIG STORYBOSS_HUMAN_RVA STORYBOSS_START_REFUSES STORYBOSS_HUMAN_START_REFUSES STORYBOSS_HUMAN_ACTOR STORYBOSS_HIGGS_PHASE STORYBOSS_HIGGS_PHASE_CHANGE STORYBOSS_TITAN_VTABLE STORYBOSS_TITAN_OWNER STORYBOSS_TITAN_STALE STORYBOSS_TITAN_WRITE_SAFE STORYBOSS_PHASE_MIX STORYBOSS_MISREAD_DROPS STORYBOSS_TITAN_ENTITY
-build/storyboss-test: $(STORYBOSS_SRC) storyboss.h config.h bts.h ui.h fake_memory.h ../core/broadcast.h ../core/broadcast_client.h ../world/relay.h | build
+build/storyboss-test: $(STORYBOSS_SRC) storyboss.h census.h config.h bts.h ui.h fake_memory.h ../core/broadcast.h ../core/broadcast_client.h ../world/relay.h | build
 	$(CXX) $(FLAGS) $(STORYBOSS_SRC) -o $@
 .PHONY: storyboss-test
 storyboss-test: build/storyboss-test
@@ -1060,8 +1070,8 @@ build/signals-test: signals_test.cpp signals.cpp signals.h discovery.cpp ../core
 	$(CXX) $(FLAGS) signals_test.cpp signals.cpp discovery.cpp ../core/core.cpp -o $@
 # Odradek scans in group play (groupscan.h): when a scan is sent and what it carries, the others' shown, the readers.
 GROUPSCAN_SRC = groupscan_test.cpp groupscan.cpp signals.cpp nametag.cpp hudmarkers.cpp discovery.cpp ../core/core.cpp
-GROUPSCAN_MUTANTS = GROUPSCAN_OWNER GROUPSCAN_STALE GROUPSCAN_LEARN GROUPSCAN_SETTLE GROUPSCAN_GAP GROUPSCAN_REACH GROUPSCAN_TWICE GROUPSCAN_ORDER GROUPSCAN_LIFE GROUPSCAN_OWN GROUPSCAN_DEDUPE GROUPSCAN_LOCAL GROUPSCAN_NEAR
-build/groupscan-test: $(GROUPSCAN_SRC) groupscan.h signals.h nametag.h hudmarkers.h ../core/broadcast.h | build
+GROUPSCAN_MUTANTS = GROUPSCAN_OWNER GROUPSCAN_STALE GROUPSCAN_LEARN GROUPSCAN_SETTLE GROUPSCAN_GAP GROUPSCAN_REACH GROUPSCAN_TWICE GROUPSCAN_ORDER GROUPSCAN_LIFE GROUPSCAN_OWN GROUPSCAN_DEDUPE GROUPSCAN_LOCAL GROUPSCAN_NEAR GROUPSCAN_LISTID
+build/groupscan-test: $(GROUPSCAN_SRC) groupscan.h census.h signals.h nametag.h hudmarkers.h ../core/broadcast.h | build
 	$(CXX) $(FLAGS) $(GROUPSCAN_SRC) -o $@
 # Deliveries made together (together.h): who was near, which completions are said, the record reader, the credits told.
 TOGETHER_SRC = together_test.cpp together.cpp orders.cpp nametag.cpp discovery.cpp ../core/core.cpp
@@ -1244,7 +1254,7 @@ game-thread-test: build/pickuptarget-test build/commands-test build/groupmules-t
 	python3 -B mutants.py --sources "rescue_test.cpp rescue.cpp vitals.cpp nametag.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-pull-free- PULL_FREE_STATE PULL_FREE_OLD_CHAIN && echo KILLED 2 pull-free mutants
 	./build/groupmarkers-test
 	./build/groupscan-test
-	python3 -B mutants.py --sources "$(GROUPSCAN_SRC)" --prefix build/mutant-groupscan- $(GROUPSCAN_MUTANTS) && echo KILLED 13 group scan mutants
+	python3 -B mutants.py --sources "$(GROUPSCAN_SRC)" --prefix build/mutant-groupscan- $(GROUPSCAN_MUTANTS) && echo KILLED $(words $(GROUPSCAN_MUTANTS)) group scan mutants
 	./build/together-test
 	python3 -B mutants.py --sources "$(TOGETHER_SRC)" --prefix build/mutant-together- $(TOGETHER_MUTANTS) && echo KILLED 8 deliveries together mutants
 	./build/roster-test
@@ -1549,7 +1559,7 @@ test: unitcensus-test
 # Replay-independent lab boss diagnostics and owned far-boss health probe.
 BOSSSTATE_SRC = bossstate_test.cpp bossstate.cpp multiboss.cpp discovery.cpp ../core/core.cpp
 BOSSSTATE_MUTANTS = BOSSSTATE_STAMP BOSSSTATE_ARITY BOSSSTATE_RANGE BOSSSTATE_LAB BOSSSTATE_THREAD BOSSSTATE_WORLD BOSSSTATE_BOUNDS BOSSSTATE_ACTIVE BOSSSTATE_CLASS BOSSSTATE_OWNER BOSSSTATE_LIFE BOSSSTATE_POSITION BOSSSTATE_BLOOD BOSSSTATE_OWNED BOSSSTATE_RECORD BOSSSTATE_PINS BOSSSTATE_FLOOR BOSSSTATE_STALE
-build/bossstate-test: $(BOSSSTATE_SRC) bossstate.h multiboss.h discovery.h | build
+build/bossstate-test: $(BOSSSTATE_SRC) bossstate.h census.h multiboss.h discovery.h | build
 	$(CXX) $(FLAGS) $(BOSSSTATE_SRC) -o $@
 .PHONY: bossstate-test
 bossstate-test: build/bossstate-test

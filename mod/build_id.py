@@ -14,6 +14,7 @@ names += ['jobs.h', 'jobs.cpp', 'hostile.h', 'hostile.cpp', 'jobaction.h', 'joba
 names += ['muleat.h', 'muleat.cpp', 'weaponslots.h', 'weaponslots.cpp', 'mulepool.h', 'mulepool.cpp', 'whaleclamp.h', 'whaleclamp.cpp', 'moverclamp.h', 'moverclamp.cpp']
 names += ['storyjobs.inc', 'jobboard.h', 'jobboard.cpp']
 names += ['unitcensus.h', 'unitcensus.cpp']
+names += ['census.h', 'tickcensus.h', 'entityreg.h']
 names += ['spawnkinds.h', 'spawnreg.h', 'spawnreg.cpp']
 names += ['writewatch.h', 'writewatch.cpp']
 names += ['mstate.h', 'mstate.cpp', 'mstate_glue.inc']

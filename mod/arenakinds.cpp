@@ -450,21 +450,21 @@ bool probe(const discovery::Sampler& s, const ProbeCommand& c, const Gate& g, co
 
     // 2. Loaded catcher units in actor manager (M+0x440/+0x448).
     if (hasM) {
-        int32_t n = 0;
-        uint64_t arr = 0;
-        if (!rd(s, M + game::GameActorManager::UnitCount, n) || !rd(s, M + game::GameActorManager::Units, arr) || n < 0 ||
+        const auto list = census::Census::take(s, s.base);   // the actor census's one walk and bound (census.h)
+        const int32_t n = list.count();
 #ifndef MUTANT_ARENAKINDS_BOUNDS
-            uint32_t(n) > MaxUnits ||
+        if (!list.readable()) {
+#else
+        if (false) {
 #endif
-            (n && !arr)) {
             log(head + "refused: actor manager unit list unreadable or count implausible (" +
                 std::to_string(n) + ")\n");
             return false;
         }
         unsigned catcherUnits = 0, jellyfishUnits = 0;
-        for (int32_t i = 0; i < n && uint32_t(i) < MaxUnits; ++i) {
-            uint64_t u = 0, vt = 0;
-            if (!rd(s, arr + 8 * uint64_t(i), u) || !u || !rd(s, u, vt)) continue;
+        for (size_t i = 0; i < list.units().size(); ++i) {
+            const uint64_t u = list.units()[i].address, vt = list.units()[i].vtable;
+            if (!u || !list.units()[i].vtableKnown) continue;
             const uint64_t vtRva = vt >= s.base ? vt - s.base : vt;
             uint64_t R = 0;
             rd(s, u + game::GameActorUnit::Resource, R);

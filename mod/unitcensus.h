@@ -6,6 +6,7 @@
 // records and territories; the gazer and MULE managers' counts. Nothing is written and no game code is called.
 // Build 13300582; game_offsets.md, "Unit census"; research/spawn-atlas.md, probe 1.
 #include "bt_layout.h"
+#include "census.h"
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -59,7 +60,7 @@ constexpr uint32_t MaxScenes=65536,MaxNesting=4;
 constexpr uint64_t StreamMap=0xa0,StreamMapSize=0xac,BucketSize=0x28,BucketCount=0x18,BucketEntries=0x20,EntryUuid=0x10,EntryObject=0x20,
     CollectionClass=0x3ba7b40,CollectionCount=0x38,CollectionArray=0x40;
 // Bounds.
-constexpr uint32_t MaxUnits=1024,MaxPool=8192,MaxRecords=256,MaxTerritories=512,MaxBuckets=1u<<20,MaxBucketEntries=4096,
+constexpr uint32_t MaxUnits=mod::census::MaxUnits,MaxPool=8192,MaxRecords=256,MaxTerritories=512,MaxBuckets=1u<<20,MaxBucketEntries=4096,
     MaxCollectionObjects=1u<<16;
 constexpr uint64_t MaxScannedObjects=4000000;
 constexpr unsigned DefaultLines=300,MaxLines=2000;

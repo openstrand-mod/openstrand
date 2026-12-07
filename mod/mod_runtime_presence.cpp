@@ -258,9 +258,10 @@ namespace mod_runtime {
         // put it (the entities' own poses lag both: live), else the entity's pose.
         std::optional<mod::puppet::Transform> at;
         if(fleet)for(auto& v:fleet->vehicles())if(v.entity==rider.truck()){mod::puppet::Transform t;t.position=v.at.position;t.rotation=v.at.rotation;at=t;}
-        if(!at&&!otherCarts.empty())for(auto& c:mod::carts::read(*sampler,sampler->base))if(c.entity==rider.truck()){mod::puppet::Transform t;t.position=c.position;t.rotation=c.rotation;
-            for(auto& d:otherCarts)if(auto p=d.second.placed(c.id)){t.position=p->position;t.rotation=p->rotation;}   // where the mod put it last (the pose lags)
-            at=t;}
+        // A cart: where the mod put it last (the pose lags), by the cart id the tick found for the ridden entity
+        // (tickGroupPassenger); no walk of the game's carriers per frame. Otherwise its entity's pose, below.
+        if(!at&&!otherCarts.empty()&&riddenCartEntity&&riddenCartEntity==rider.truck())
+            for(auto& d:otherCarts)if(auto p=d.second.placed(riddenCartId)){mod::puppet::Transform t;t.position=p->position;t.rotation=p->rotation;at=t;}
         if(!at){auto p=mod::puppet::readEntityPose(*sampler,rider.truck());if(p.available)at=mod::puppet::transform(p);}
         if(at){const auto seat=mod::passenger::seatPlace(*at,*heldSeat);seatTarget=seat.position;seatMoved=passengerApi.move(heldPorter,seat);}
     }

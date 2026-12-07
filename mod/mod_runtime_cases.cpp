@@ -61,7 +61,7 @@ namespace mod_runtime {
     // those records written as WCARGO lines for the live check (what a pick-up does to the generator's node, whether and when it makes
     // the item again).
     void Runtime::worldCargoMark(std::vector<mod::cargo::Record>& records,bool full){
-        const auto mules=mod::mulecargo::read(*sampler,mod::enemies::readMules(*sampler,sampler->base));
+        const auto mules=mod::mulecargo::read(*sampler,censusNow().mules(*sampler));
         muleCargoTracker.annotate(records,mules,[this](const mod::enemies::Mule& m){
             const auto key=mod::worldmules::worldKey(m.uuid);const auto* owner=trapAuth.find(key);
             return !owner||owner->player==config.playerId;});

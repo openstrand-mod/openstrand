@@ -251,3 +251,25 @@ notices runs it awake and native, every other game's copy has its AI asleep and 
 - **Not done, unknown.** The catchers and the hunters' hands (not followed). Pitch and roll of a puppet (placed upright by heading).
   Whether the actor update's detection phase of a puppet has a visible or audible effect. Breath and scan as noise. Everything in the game:
   no run yet.
+
+## How the mod reads the world's enemies (actor census, entity registry; entity_listener)
+
+Configuration: `entity_listener` (off by default; developer). Status: the census is in every build; the listener is not yet proven in
+a live game.
+
+- **One read per tick.** The game's actor manager lists its units (MULEs, camps, gazers, catchers and the rest) and each unit its actors.
+  The mod reads that list at most once per tick (`mod/census.h`, `mod/tickcensus.h`), and every feature of the tick reads the MULEs,
+  camps, gazers and floating carts from it. The mod's own changes (a MULE put down, a camp alerted, a gazer destroyed, a cart made or
+  moved) read it again. One bound for every reader: 1024 units (the game grows the list without a limit; 18 to 19 units live), a pool's
+  ids within 0x2000 (the game's own limit). An actor's id is found as the game finds it: its upper part is the unit class's index
+  (MULE 1, camp 2, catcher 7, gazer 8), not the unit's place in the list.
+- **Identity** (`mod/entityreg.h`). In this order: an entity UUID of version 3 (placed in the level: equal on every copy); the actor's
+  locator UUID (equal on every copy); an id given by whoever made it; none otherwise.
+- **The world's listener.** With `entity_listener`, the mod adds one listener to the world's list and hears every entity added and
+  removed (adds come from worker threads too, so they are queued and taken on the next tick). Once a minute it logs
+  `ENTITYREG <n> entities; adds <a> on the game thread, <b> on others; removals <r>; dropped <d>`. It is taken out of the world before
+  the mod unloads, and added again in each new world.
+- **Tests.** `make -C mod census-test` (fake actor manager: the bound, bad entries, the readers' forms, one build per tick, by-id lookup,
+  the identity rule, adds from four threads, the actor indexes, the listener's place; 12 mutants).
+- **Not done, unknown.** The listener in a live game (whether the world calls anything else on a listener, and that removal before
+  unload is enough). The registry is not seeded with the entities already in the world when it starts listening.

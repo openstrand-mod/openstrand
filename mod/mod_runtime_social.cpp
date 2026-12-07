@@ -362,7 +362,7 @@ namespace mod_runtime {
         // The others' scans: told once each, shown for a while.
         auto arrived=client.takeScans();
         if(!arrived.empty()&&now>=groupScanGazersAt){groupScanGazersAt=now+2000;groupScanGazers.clear();   // this game's BTs, for their places here
-            for(auto& g:mod::groupscan::readGazers(*sampler,sampler->base))groupScanGazers[mod::groupscan::uuidKey(g.uuid)]=g.at;}
+            for(auto& g:censusNow().scanGazers(*sampler))groupScanGazers[mod::groupscan::uuidKey(g.uuid)]=g.at;}
         for(auto& n:arrived){
             mod::groupscan::Scan s;s.sender=n.source;s.serial=n.serial;s.origin=n.place;s.range=n.range;s.marks=n.marks;
             if(!groupScans->take(s,now))continue;
@@ -387,7 +387,7 @@ namespace mod_runtime {
 #ifndef MOD_FAKE_NETWORK
         range=mod::groupscan::rangeOf(mod::groupscan::readRange(*sampler,sampler->base));
         auto revealed=mod::groupscan::readRevealed(*sampler,anchor.entity,due->pulse);
-        if(!revealed.empty())for(auto& g:mod::groupscan::readGazers(*sampler,sampler->base))
+        if(!revealed.empty())for(auto& g:censusNow().scanGazers(*sampler))
             if(std::find(revealed.begin(),revealed.end(),g.id)!=revealed.end()){mod::groupscan::Found f;f.kind=ds::broadcast::ScanMarkKind::Bt;f.at=state(g.at);f.id=g.uuid;found.push_back(f);}
         uint64_t manager=0;
         if(cargoManagerSlot&&sampler->read(cargoManagerSlot,&manager,8)&&manager)
@@ -1143,12 +1143,12 @@ namespace mod_runtime {
         static const uint8_t want[14]={0x40,0x55,0x56,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xfa,0x48,0x8b,0xf1};uint8_t got[14]{};
         if(!sampler->read(sampler->base+0x265a260,got,14)||std::memcmp(got,want,14)){note("TOW unavailable: the link routine differs\n");health.refuse("others_carts","other players' carriers are not towed here (the game's link routine differs)",mod::nowMs());return true;}
         auto shown=otherCartIds();
-        const mod::carts::Cart* best=nullptr;double bestD=TowReach;auto all=mod::carts::read(*sampler,sampler->base);const auto& v=localVehicle.position;
+        const mod::carts::Cart* best=nullptr;double bestD=TowReach;auto all=censusNow().carts(*sampler);const auto& v=localVehicle.position;
         for(auto& c:all){if(!c.entity||shown.count(c.id))continue;double d=std::hypot(c.position[0]-v[0],c.position[1]-v[1],c.position[2]-v[2]);if(d<=bestD){bestD=d;best=&c;}}
         if(!best){note("TOW no floating carrier of yours within 8 m of the vehicle\n");return true;}
         uint32_t mode=0;sampler->read(best->entity+0x698,&mode,4);
         const bool letGo=mode==2;
-        reinterpret_cast<void(*)(uint64_t,uint64_t,bool)>(sampler->base+0x265a260)(best->entity,letGo?0:localVehicle.entity,false);
+        reinterpret_cast<void(*)(uint64_t,uint64_t,bool)>(sampler->base+0x265a260)(best->entity,letGo?0:localVehicle.entity,false);censusNow().invalidateCarts();
         uint32_t after=0,puller=0;sampler->read(best->entity+0x698,&after,4);sampler->read(best->entity+0x77c,&puller,4);
         std::ostringstream o;o<<"TOW "<<(letGo?"let go":"hooked")<<" floating carrier "<<best->id<<" at "<<std::fixed<<std::setprecision(1)<<bestD<<" m: mode "<<mode<<" -> "<<after<<" puller 0x"<<std::hex<<puller<<"\n";note(o.str().c_str());
         return true;
@@ -1179,7 +1179,7 @@ namespace mod_runtime {
         if(!cartApi)return;
         {const auto u=mod::ui::read(*sampler,sampler->base,cache.available);if(cartsHold.held(u.flagsKnown,u.flags|u.next,now))return;}   // carts.h Hold
         // A copy this porter attached is the other player's, not his: it goes (made again at its owner).
-        {auto shown=otherCartIds();if(!shown.empty())for(auto& c:mod::carts::read(*sampler,sampler->base))if(c.attached&&shown.count(c.id)){cartApi->remove(c.id);note("CART this porter took another player's cart: removed, made again at him\n");}}
+        {auto shown=otherCartIds();if(!shown.empty())for(auto& c:std::vector<mod::carts::Cart>(censusNow().carts(*sampler)))if(c.attached&&shown.count(c.id)){cartApi->remove(c.id);censusNow().invalidateCarts();note("CART this porter took another player's cart: removed, made again at him\n");}}
         std::set<uint64_t> here;size_t withAnimation=0,cartsSent=0;
         for(auto& s:othersShown){
             std::vector<mod::carts::Place> places;
@@ -1197,6 +1197,7 @@ namespace mod_runtime {
         if(now>=otherCartsSummaryAt+60000){otherCartsSummaryAt=now;std::ostringstream o;o<<"CART others: "<<othersShown.size()<<" drawn, "<<withAnimation<<" with animation, "<<cartsSent<<" carts in their samples\n";note(o.str().c_str());}
         size_t n=0;for(auto& d:otherCarts)n+=d.second.count();
         if(n!=otherCartsNoted){otherCartsNoted=n;note(("CART other players' floating carriers here: "+std::to_string(n)+"\n").c_str());}
+        censusNow().invalidateCarts();   // the carts shown for the others were made, moved or removed: read again after this
     }
     void Runtime::tickGroupPassenger(const mod::puppet::Anchor& anchor,bool event,uint64_t now){
         heldPorter=anchor.entity;
@@ -1226,8 +1227,9 @@ namespace mod_runtime {
             if(t.position==std::array<double,3>{}){auto p=mod::puppet::readEntityPose(*sampler,v.entity);if(!p.available)continue;t=mod::puppet::transform(p);}
             placed[v.entity]=t;cs.push_back({v.id*16+v.kind,v.entity,v.kind,v.driven,t.position});}
         // The floating carriers other players tow, shown here: each one a place to stand on while he pulls it.
-        if(!otherCarts.empty())for(auto& c:mod::carts::read(*sampler,sampler->base))for(auto& d:otherCarts)if(d.second.ids().count(c.id)&&c.entity)
-            {auto p=d.second.placed(c.id);mod::puppet::Transform t;t.position=p?p->position:c.position;t.rotation=p?p->rotation:c.rotation;placed[c.entity]=t;
+        if(!otherCarts.empty())for(auto& c:censusNow().carts(*sampler))for(auto& d:otherCarts)if(d.second.ids().count(c.id)&&c.entity)
+            {if(c.entity==rider.truck()){riddenCartEntity=c.entity;riddenCartId=c.id;}
+             auto p=d.second.placed(c.id);mod::puppet::Transform t;t.position=p?p->position:c.position;t.rotation=p?p->rotation:c.rotation;placed[c.entity]=t;
              cs.push_back({d.first*16+mod::passenger::CartKind,c.entity,mod::passenger::CartKind,true,t.position});}
         auto chosen=here?mod::othervehicles::choose(cs,here->position,rider.riding()?1e9:mod::passenger::Reach,rider.riding()?groupRideId:0):std::nullopt;
         mod::passenger::Look l;

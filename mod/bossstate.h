@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+namespace mod::census { class Census; }
 namespace mod::bossstate {
 constexpr uint32_t NoActor=game::GameActor::NoActor;   // also read by the runtime
 struct Command { bool hit=false; unsigned damage=0; };
@@ -39,6 +40,7 @@ struct Porter {
 };
 struct Snapshot { bool actorsKnown=false,recordsKnown=false;std::vector<Actor> actors;std::vector<Record> records;Porter porter; };
 Snapshot read(const discovery::Sampler&,uint64_t porter);
+Snapshot read(const census::Census&,uint64_t porter);   // the catcher units from a census read already (census.h)
 std::string json(const Snapshot&);
 // Same lowering writer as storybosshit: N percentage points, never zero/healing. The owning far-fight receipt,
 // its world, active record, actor identity, health chain and prologues must all still agree at the point of use.

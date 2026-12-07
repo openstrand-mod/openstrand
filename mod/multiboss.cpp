@@ -1,4 +1,5 @@
 #include "multiboss.h"
+#include "census.h"
 #include <algorithm>
 #include <cmath>
 #include <sstream>
@@ -37,10 +38,10 @@ Census read(const discovery::Sampler& s){
         f.active=*ended==0;f.parameter=parameterOf(s,f.territory);c.fights.push_back(f);
     }
     for(size_t i=0;i<c.fights.size();++i)if(c.fights[i].active&&c.firstParameter&&c.fights[i].parameter==c.firstParameter){c.firstOwner=int32_t(i);break;}
-    const uint64_t M=pointer(s,s.base+game::GameActorManager::Slot);const auto units=M?value<int32_t>(s,M+game::GameActorManager::UnitCount):std::nullopt;const uint64_t ua=M?pointer(s,M+game::GameActorManager::Units):0;
-    if(!units||*units<0||uint32_t(*units)>MaxUnits||(*units&&!ua))return c;
-    for(int32_t i=0;i<*units;++i){
-        const uint64_t u=pointer(s,ua+8*uint64_t(i));if(!u||pointer(s,u)!=s.base+game::DSCatcherGameActorUnit::Vtable)continue;
+    const auto list=census::Census::take(s,s.base);   // the actor census's one walk and bound (census.h)
+    if(!list.readable())return c;
+    for(const auto& entry:list.units()){
+        const uint64_t u=entry.address;if(!u||entry.kind!=census::Kind::Catcher)continue;
         Unit x;x.unit=u;x.resource=pointer(s,u+game::GameActorUnit::Resource);const auto pool=value<uint32_t>(s,u+game::GameActorUnit::ActorCount);const uint64_t actors=pointer(s,u+game::GameActorUnit::Actors);
 #ifndef MUTANT_MULTIBOSS_ODD_UNIT
         if(!x.resource||!pool||*pool>MaxPool||(*pool&&!actors)){++c.oddUnits;continue;}   // one odd unit: left out, the rest stands

@@ -286,7 +286,7 @@ namespace mod_runtime {
         (void)key;return std::nullopt;
 #else
         auto it=spawnMade.fights.find(key);if(!sampler||it==spawnMade.fights.end())return std::nullopt;
-        try{const auto snap=mod::bossstate::read(*sampler,anchorNow().entity);
+        try{const auto snap=mod::bossstate::read(censusNow().units(*sampler),anchorNow().entity);
             for(const auto& a:snap.actors)if((a.id&mod::bossstate::NoActor)==(it->second.fight.id&mod::spawners::NoActor)&&a.life&&a.life->full>0)return a.life->current/a.life->full*100.f;}
         catch(const std::exception& e){noteLimited("bossstate-life",30000,std::string("BOSSSTATE life read failed: ")+e.what());}
         return std::nullopt;
@@ -413,7 +413,7 @@ namespace mod_runtime {
         std::optional<mod::bossstate::Snapshot> snap;
 #ifndef MOD_FAKE_NETWORK
         if(!trapSteerByOwner.empty())   // only the traps' members use it: world MULEs alone need no actor walk
-        try{snap=mod::bossstate::read(*sampler,anchorNow().entity);}catch(const std::exception& e){noteLimited("bossstate-read",30000,std::string("BOSSSTATE read failed (the actors are not seen this tick): ")+e.what());}
+        try{snap=mod::bossstate::read(censusNow().units(*sampler),anchorNow().entity);}catch(const std::exception& e){noteLimited("bossstate-read",30000,std::string("BOSSSTATE read failed (the actors are not seen this tick): ")+e.what());}
 #endif
         std::vector<ts::Member> mine;std::set<uint64_t> authKeys;std::vector<mod::authority::Sam> sams;bool samsRead=false;
         for(const auto& [key,g]:spawnReg.groups()){
@@ -561,7 +561,7 @@ namespace mod_runtime {
         return v;}
     void Runtime::defeatCopy(uint64_t key,uint64_t actor,uint8_t kind,uint64_t now){
         (void)now;
-        if(!enemyTried){enemyTried=true;try{enemyDefeat=mod::enemies::nativeDefeat(*sampler);}catch(const std::exception& e){note((std::string("ENEMY unavailable: ")+e.what()+"\n").c_str());}}
+        if(!enemyTried){enemyTried=true;try{enemyDefeat=censusWriter(mod::enemies::nativeDefeat(*sampler));}catch(const std::exception& e){note((std::string("ENEMY unavailable: ")+e.what()+"\n").c_str());}}
         if(!enemyDefeat){note(("ENEMYHIT condition key "+mod::bosstrap::hexText(key)+" down "+mod::enemyhit::conditionName(kind)+": the game's defeat is unavailable\n").c_str());return;}
         if(mod::mulehit::installed())if(const uint64_t e=mod::multitarget::actorEntity(*sampler,actor))mod::mulehit::allow(e,600);   // a puppet's own queue must take the authority's defeat
         enemyDefeat(actor,kind);

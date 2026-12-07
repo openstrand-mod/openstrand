@@ -172,6 +172,7 @@ struct Config {
     unsigned presenceLogMaxMiB=8;
     unsigned maxLogMb=200;
     TestMode testMode;                  // off unless the config has a test_mode object (game provider and game_thread)
+    bool entityListener=false;          // entity_listener: the entity registry hears the world's adds and removals (entityreg.h); off by default, not proven live
     bool testFastTimers=false;          // TEST-ONLY (docs/FAST-TIMERS.md): off by default; refused in release/player builds
     discovery::Options discoveryOptions;
 };

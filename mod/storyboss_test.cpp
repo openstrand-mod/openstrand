@@ -7,6 +7,7 @@
 // Every protection has a mutant (MUTANT_STORYBOSS_*; mod/Makefile) that this test must fail.
 #include "storyboss.h"
 #include "bt_layout.h"
+#include "census.h"
 #include "../world/relay.h"
 #include "ui.h"
 #include "config.h"
@@ -531,10 +532,12 @@ static void humanNativeReaders(){
      uint64_t large=HumanWorld::Manager+0x10000;w.put(HumanWorld::Unit+0x48,large);w.put(large,HumanWorld::Actor);
      for(uint64_t j=1;j<1025;++j)w.put(large+j*8,uint64_t(0));
      CHECK(!w.local().understood&&w.local().parts.empty());}
-    {HumanWorld w(bc::StoryBossHiggs);w.put(HumanWorld::Manager+game::GameActorManager::UnitCount,int32_t(257));
-     uint64_t other=HumanWorld::Manager+0x9000;w.put(other,HumanWorld::Base+0x106000);
-     for(uint64_t j=1;j<257;++j)w.put(HumanWorld::Units+j*8,other);
-     CHECK(!w.local().understood);}
+    // The unit list's one bound is the actor census's (census.h): over it nothing is read; at it, the list is read.
+    for(uint32_t n:{mod::census::MaxUnits+1,mod::census::MaxUnits}){HumanWorld w(bc::StoryBossHiggs);w.put(HumanWorld::Manager+game::GameActorManager::UnitCount,int32_t(n));
+     uint64_t other=HumanWorld::Manager+0x9000,list=HumanWorld::Manager+0x100000;w.put(other,HumanWorld::Base+0x106000);
+     w.put(HumanWorld::Manager+game::GameActorManager::Units,list);w.put(list,HumanWorld::Unit);
+     for(uint64_t j=1;j<n;++j)w.put(list+j*8,other);
+     CHECK(w.local().understood==(n==mod::census::MaxUnits));}
     {HumanWorld w(bc::StoryBossCliff);w.put(HumanWorld::Unit+0x40,uint32_t(2));
      w.put(HumanWorld::Actors+8,HumanWorld::Actor);CHECK(!w.local().understood&&w.local().parts.empty());}
     for(auto field:{HumanWorld::Actor+0x68,HumanWorld::Actor+0xb8}){

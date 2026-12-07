@@ -1,5 +1,6 @@
 #include "unitcensus.h"
 #include "../common/json.h"
+#include "census.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -240,16 +241,13 @@ std::string refusal(const Gate& g){
     return {};
 }
 Census read(const discovery::Sampler& s,bool locations){
-    const auto started=std::chrono::steady_clock::now();Census c;const uint64_t M=pointer(s,s.base+game::GameActorManager::Slot);
-    if(!M){c.why="no actor manager";return c;}
-    const auto n=value<int32_t>(s,M+game::GameActorManager::UnitCount);const uint64_t array=pointer(s,M+game::GameActorManager::Units);
+    const auto started=std::chrono::steady_clock::now();Census c;
+    const auto list=mod::census::Census::take(s,s.base);   // the actor census's one walk and bound (census.h)
+    if(!list.manager()){c.why="no actor manager";return c;}
 #ifndef MUTANT_UNITCENSUS_UNITCAP
-    if(!n||*n<0||uint32_t(*n)>MaxUnits||(*n&&!array)){c.why="actor manager's unit list unreadable";return c;}
-#else
-    if(!n||*n<0||(*n&&!array)){c.why="actor manager's unit list unreadable";return c;}
+    if(!list.readable()){c.why="actor manager's unit list unreadable";return c;}
 #endif
-    c.unitCount=uint32_t(*n);std::vector<uint64_t> units(static_cast<size_t>(*n));
-    if(*n&&!s.read(array,units.data(),8*units.size())){c.why="actor manager's unit array unreadable";return c;}
+    c.unitCount=uint32_t(list.units().size());std::vector<uint64_t> units;for(const auto& e:list.units())units.push_back(e.address);
     c.known=true;
     // Reinforcement ids (MULE family): {i32 count, i32 capacity, data}.
     std::vector<uint32_t> reinforced;

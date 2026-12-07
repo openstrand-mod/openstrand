@@ -125,16 +125,17 @@ int main(){
         putf(system+ScanRange,0.f);CHECK(!readRange(s,base));putf(system+ScanRange,std::nanf(""));CHECK(!readRange(s,base));
         put64(base+mod::game::DSPlayerSystem::Slot,0);CHECK(!readRange(s,base));
     }
-    {   // The gazers: the gazer unit only (by its vtable), live actors with a locator, their id, UUID and place.
+    {   // The gazers: the gazer unit only (by its vtable), live actors with a locator, their game actor id (+0x8, the gazer
+        // class's index 8; the unit is second in the list), UUID and place.
         put64(base+0x7bbb8c0,manager);put32(manager+0x440,2);put64(manager+0x448,units);
         put64(units,base+0x13900);put64(base+0x13900,base+0x3db71b8);   // unit 0: the MULEs' (skipped)
         put64(units+8,unit);put64(unit,base+0x3da58a8);put32(unit+0x30,4);put32(unit+0x40,2);put64(unit+0x48,actors);
         put64(actors,actor0);put64(actors+8,actor1);
-        at(actor0+0x20)=1;put64(actor0+0x18,locator0);putd(actor0+0x28,10);putd(actor0+0x30,20);putd(actor0+0x38,3);
+        at(actor0+0x20)=1;put32(actor0+0x8,(8u<<13)|4u);put64(actor0+0x18,locator0);putd(actor0+0x28,10);putd(actor0+0x30,20);putd(actor0+0x38,3);
         at(actor1+0x20)=0;put64(actor1+0x18,locator1);
         auto u=uuid(5);putn(locator0+8,u.data(),16);for(unsigned i=0;i<16;++i)at(locator1+8+i)=0;
         auto g=readGazers(s,base);
-        CHECK(g.size()==1&&g[0].id==((1u<<13)|4u)&&g[0].uuid==u&&g[0].at[0]==10&&g[0].at[1]==20&&g[0].at[2]==3);
+        CHECK(g.size()==1&&g[0].id==((8u<<13)|4u)&&g[0].uuid==u&&g[0].at[0]==10&&g[0].at[1]==20&&g[0].at[2]==3);
         at(actor1+0x20)=1;CHECK(readGazers(s,base).size()==1);   // live, but its locator's UUID is zero: no identity to share
         put64(unit,base+0x3da58a0);CHECK(readGazers(s,base).empty());put64(unit,base+0x3da58a8);
         put64(base+0x7bbb8c0,0);CHECK(readGazers(s,base).empty());

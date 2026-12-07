@@ -105,9 +105,9 @@ namespace mod_runtime {
         {uint64_t g=0;int32_t n=0;areaActive=sampler->read(sampler->base+mod::btareas::GazerManagerSlot,&g,8)&&g&&sampler->read(g+mod::btareas::GazerActiveAreas,&n,4)&&n>0&&n<=64;}
         std::vector<bw::Look> looks;
         if(areaActive||!wbtWalkers.empty()||!wbtHeard.fresh(now).empty()){
-            for(const auto& g:mod::bts::readGazers(*sampler,sampler->base)){bw::Look l;l.g=g;
+            for(const auto& g:censusNow().gazers(*sampler)){bw::Look l;l.g=g;
                 std::array<double,3> at{};if(sampler->read(g.address+mod::game::GameActor::Place,at.data(),24))l.at=at;else l.at={NAN,NAN,NAN};
-                l.entity=mod::multitarget::actorEntity(*sampler,g.address)!=0;looks.push_back(l);}}
+                l.entity=entityOfActor(g.address)!=0;looks.push_back(l);}}
         // An empty list is taken as unread for a moment; with no area active for 3 s the game has unloaded them: what slept is
         // dropped without a call.
         if(!looks.empty()||areaActive)wbtEmptySince=0;else if(!wbtEmptySince)wbtEmptySince=now;
@@ -133,7 +133,7 @@ namespace mod_runtime {
             now_.insert(pk.key);
             auto& info=wbtInfo[pk.key];auto& w=wbtWalkers[pk.key];
             if(w.actor!=l.g.address){const bool was=w.actor!=0;w=Walker{};w.actor=l.g.address;if(was)info=WbtInfo{};}
-            info.actor=l.g.address;info.entity=mod::multitarget::actorEntity(*sampler,l.g.address);info.uuid=l.g.uuid;info.at=l.at;info.metres=pk.metres;info.seenAt=now;info.life=l.g.life;
+            info.actor=l.g.address;info.entity=entityOfActor(l.g.address);info.uuid=l.g.uuid;info.at=l.at;info.metres=pk.metres;info.seenAt=now;info.life=l.g.life;
             const std::string head="WORLDBT "+hexKey(pk.key)+" "+uuidText(l.g.uuid);
             wbtAuth.track(pk.key,0,now);
             if(pk.remote&&trapAuth.of(pk.key)==0){   // another game's gazer said near this porter: its authority is taken as heard, its place goes to the mirror
@@ -237,7 +237,7 @@ namespace mod_runtime {
         if(!sampler->read(actor+bp::ActorLife,&life,4)||!std::isfinite(life)||life<=0){++hitStat.dropped;return;}
         const float now=mod::btworld::lowered(life,a.hit.life);
         if(now<=0){
-            if(!btTried){btTried=true;try{btDestroy=mod::bts::nativeDestroy(*sampler);btHurt=mod::bts::nativeHurt(*sampler);btCatcher=mod::bts::nativeCatcher(*sampler);}catch(const std::exception& e){note((std::string("BT unavailable: ")+e.what()+"\n").c_str());}}
+            if(!btTried){btTried=true;try{btDestroy=censusWriter(mod::bts::nativeDestroy(*sampler));btHurt=mod::bts::nativeHurt(*sampler);btCatcher=mod::bts::nativeCatcher(*sampler);}catch(const std::exception& e){note((std::string("BT unavailable: ")+e.what()+"\n").c_str());}}
             if(btDestroy)btDestroy(actor);}
         else{static const auto poke=mod::mulegoal::nativePoke();poke(actor+bp::ActorLife,&now,4);}
         ++wbtStat.hitsApplied;++hitStat.applied;

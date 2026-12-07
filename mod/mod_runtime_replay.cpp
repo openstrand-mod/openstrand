@@ -159,7 +159,7 @@ namespace mod_runtime {
     void Runtime::sampleBossState(uint64_t now,bool gameContext){
         if(!sampler||!config.puppetProbe||!gameContext)return;
         auto g=bossStateGate(gameContext);bossStateSampled=now;
-        bossStateJson=mod::bossstate::refusal(g,false).empty()?mod::bossstate::json(mod::bossstate::read(*sampler,anchorNow().entity)):"null";
+        bossStateJson=mod::bossstate::refusal(g,false).empty()?mod::bossstate::json(mod::bossstate::read(censusNow().units(*sampler),anchorNow().entity)):"null";
     }
     void Runtime::tickBossState(uint64_t now,bool gameContext){
         if(now<bossStateAt)return;
@@ -260,7 +260,7 @@ namespace mod_runtime {
     void Runtime::tickBossLifeSurvey(uint64_t now){
         if(!bossLifeSurvey||!sampler||now<bossLifeAt)return;bossLifeAt=now+2000;
         auto anchor=anchorNow();std::ostringstream o;o<<"BOSSLIFE replay "<<replayFact()<<", BossBattle "<<(replayRunning?1:0);
-        const auto p=mod::bossstate::read(*sampler,anchor.entity).porter;
+        const auto p=mod::bossstate::read(censusNow().units(*sampler),anchor.entity).porter;
         if(p.destructibility){
             o<<"; porter destructibility "<<(*p.destructibility?"present":"absent");
             if(p.damage)o<<" damage "<<*p.damage;
@@ -271,10 +271,9 @@ namespace mod_runtime {
         auto fightsNow=mod::bts::readFights(*sampler,sampler->base);
         if(fightsNow.active>0){o<<"; catchers";for(auto& c:mod::bts::readCatchers(*sampler,sampler->base))o<<" "<<c.percent<<"% (type "<<int(c.type)<<")";}
         o<<"\n";note(o.str().c_str());
-        uint64_t manager=0,units=0;int32_t count=0;std::ostringstream u;
-        if(sampler->read(sampler->base+mod::game::GameActorManager::Slot,&manager,8)&&manager&&sampler->read(manager+mod::game::GameActorManager::UnitCount,&count,4)&&sampler->read(manager+mod::game::GameActorManager::Units,&units,8)&&units&&count>0&&count<=256)
-            for(int32_t i=0;i<count;++i){uint64_t unit=0,vt=0;uint32_t n=0;
-                if(sampler->read(units+8*uint64_t(i),&unit,8)&&unit&&sampler->read(unit,&vt,8)&&sampler->read(unit+mod::game::GameActorUnit::ActorCount,&n,4))u<<" "<<std::hex<<(vt-sampler->base)<<std::dec<<":"<<n;}
+        std::ostringstream u;
+        for(const auto& e:censusNow().units(*sampler).units()){uint32_t n=0;   // the tick's actor census (tickcensus.h)
+            if(e.address&&e.vtableKnown&&sampler->read(e.address+mod::game::GameActorUnit::ActorCount,&n,4))u<<" "<<std::hex<<(e.vtable-sampler->base)<<std::dec<<":"<<n;}
         if(u.str()!=bossUnitsNoted){bossUnitsNoted=u.str();note(("BOSSLIFE actor units (vtable:actors)"+bossUnitsNoted+"\n").c_str());}
     }
     void Runtime::tickReplayWatch(uint64_t now){
@@ -304,7 +303,7 @@ namespace mod_runtime {
             if(config.groupBossReplays)note("REPLAY the boss's life is left to group_bosses (group_boss_replays)\n");}
         for(auto& a:reads)for(auto& e:a.events)if(e.kind=="replay"||e.kind=="bosslife")groupReplay->heard({e.kind,e.key,e.value},now);
         if(now<replayStepAt)return;replayStepAt=now+250;
-        if(!btTried){btTried=true;try{btDestroy=mod::bts::nativeDestroy(*sampler);btHurt=mod::bts::nativeHurt(*sampler);btCatcher=mod::bts::nativeCatcher(*sampler);}catch(const std::exception& e){note((std::string("BT unavailable: ")+e.what()+"\n").c_str());}}
+        if(!btTried){btTried=true;try{btDestroy=censusWriter(mod::bts::nativeDestroy(*sampler));btHurt=mod::bts::nativeHurt(*sampler);btCatcher=mod::bts::nativeCatcher(*sampler);}catch(const std::exception& e){note((std::string("BT unavailable: ")+e.what()+"\n").c_str());}}
         mod::groupreplay::Local l;
         auto u=mod::ui::read(*sampler,sampler->base,cache.available);
         l.available=u.flagsKnown&&!(u.flags&(uint64_t(1)<<22));   // the game runs and is not loading
@@ -548,8 +547,8 @@ namespace mod_runtime {
     }
     void Runtime::tickGroupEnemies(uint64_t now){
         if(!config.groupEnemies||config.strandToken.empty()||!sampler)return;
-        if(!enemyTried){try{campAlert=mod::enemies::nativeAlert(*sampler);}catch(const std::exception& e){note((std::string("ENEMY camp alert call unavailable: ")+e.what()+"\n").c_str());}}
-        if(!enemyTried){enemyTried=true;try{enemyDefeat=mod::enemies::nativeDefeat(*sampler);}catch(const std::exception& e){note((std::string("ENEMY unavailable: ")+e.what()+"\n").c_str());}}
+        if(!enemyTried){try{campAlert=censusWriter(mod::enemies::nativeAlert(*sampler));}catch(const std::exception& e){note((std::string("ENEMY camp alert call unavailable: ")+e.what()+"\n").c_str());}}
+        if(!enemyTried){enemyTried=true;try{enemyDefeat=censusWriter(mod::enemies::nativeDefeat(*sampler));}catch(const std::exception& e){note((std::string("ENEMY unavailable: ")+e.what()+"\n").c_str());}}
         if(!enemyDefeat)return;
         if(!groupCourier())return;
         auto reads=std::exchange(enemyReads,{});
@@ -558,12 +557,12 @@ namespace mod_runtime {
         if(reads.empty()&&now-groupEnemyAt<mod::activeTimers().groupEnemyStepMs)return;
         groupEnemyAt=now;
         if(!cache.available||cache.gated||inEvent)return;
-        if(!btTried){btTried=true;try{btDestroy=mod::bts::nativeDestroy(*sampler);btHurt=mod::bts::nativeHurt(*sampler);btCatcher=mod::bts::nativeCatcher(*sampler);}catch(const std::exception& e){note((std::string("BT unavailable: ")+e.what()+"\n").c_str());}}
-        auto gazers=btDestroy?mod::bts::readGazers(*sampler,sampler->base):std::vector<mod::bts::Gazer>{};
+        if(!btTried){btTried=true;try{btDestroy=censusWriter(mod::bts::nativeDestroy(*sampler));btHurt=mod::bts::nativeHurt(*sampler);btCatcher=mod::bts::nativeCatcher(*sampler);}catch(const std::exception& e){note((std::string("BT unavailable: ")+e.what()+"\n").c_str());}}
+        auto gazers=btDestroy?censusNow().gazers(*sampler):std::vector<mod::bts::Gazer>{};
         for(auto& a:reads)for(auto& e:a.events)if(e.kind=="gazer"&&btDestroy)
             if(auto* g=mod::bts::GazerSync::wanted(gazers,uint64_t(e.key))){gazerSync.applied(uint64_t(e.key));btDestroy(g->address);++btApplied;note("BT another player destroyed a gazer: gone here too\n");}
-        auto mules=mod::enemies::readMules(*sampler,sampler->base);
-        auto camps=campAlert?mod::enemies::readCamps(*sampler,sampler->base):std::vector<mod::enemies::Camp>{};
+        auto mules=censusNow().mules(*sampler);
+        auto camps=campAlert?censusNow().camps(*sampler):std::vector<mod::enemies::Camp>{};
         for(auto& a:reads)for(auto& e:a.events){
             if(e.kind=="camp"){if(auto* c=campSync.wanted(camps,uint64_t(e.key))){campSync.applied(uint64_t(e.key));campAlert(c->uuid);++enemyApplied;note("ENEMY another player's camp alarm: this game's camp is put on alert\n");}continue;}
             if(e.kind!="mule")continue;
@@ -610,7 +609,7 @@ namespace mod_runtime {
 #ifdef MOD_FAKE_NETWORK
         auto mules=fakeHerd.mules();
 #else
-        auto mules=mod::enemies::readMules(*sampler,sampler->base);
+        auto mules=censusNow().mules(*sampler);
 #endif
         // The MULEs a game runs by the authority scheme (group_enemy_authority, worldmules.h) are not walked here.
         if(!worldHandled.empty())mules.erase(std::remove_if(mules.begin(),mules.end(),[this](const mod::enemies::Mule& m){return worldHandled.count(mod::enemies::key(m.uuid))!=0;}),mules.end());

@@ -32,6 +32,7 @@
 //                                where to run `catcherloc`).
 #include "arenaplan.h"
 #include "bt_layout.h"
+#include "census.h"
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -58,7 +59,7 @@ constexpr uint64_t StreamSlot = 0x7ae90e0, StreamMap = 0xa0, StreamMapSize = 0xa
 constexpr uint64_t EntryUuid = 0x10, EntryObject = 0x20, EntryLinks = 0x28;
 constexpr uint64_t CollectionClass = 0x3ba7b40, CollectionCount = 0x38, CollectionArray = 0x40;
 constexpr uint64_t AreaSlot = 0x7ae90e8, AreaId = 0x48, AreaValid = 0xa8;
-constexpr uint32_t MaxTerritories = 512, MaxUnits = 256, MaxPool = 8192, MaxBuckets = 1u << 20, MaxBucketEntries = 4096,
+constexpr uint32_t MaxTerritories = 512, MaxUnits = census::MaxUnits, MaxPool = 8192, MaxBuckets = 1u << 20, MaxBucketEntries = 4096,
     MaxCollectionObjects = 8192;
 
 struct KindInfo {
