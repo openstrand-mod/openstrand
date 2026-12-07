@@ -74,7 +74,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "muleengage.h"
 #include "mulehit.h"
 #include "worldmules.h"
-#include "btworld.h"
+#include "bt_authority.h"
 #include <set>
 #include "enemy_poses.h"
 #include "groundz.h"
@@ -154,7 +154,6 @@ constexpr int INVALID_SOCKET=-1;
 #include "ui.h"
 #include "storyfinish.h"
 #include "cargo.h"
-#include "worldgen.h"
 #include "mulecargo.h"
 #include "modstatus.h"
 #include "marker.h"

@@ -4,6 +4,7 @@
 // alone. The core, the courier, the account, the counters and pokes the status reads, the orders the replays read and the
 // fake world's load stay in runtime.h, where the rules are (above caseCore).
 #include "runtime.h"
+#include "worldgen.h"
 
 namespace mod_runtime {
 #ifndef _WIN32

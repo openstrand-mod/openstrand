@@ -3,6 +3,7 @@
 // Runtime::wbt: read only by mod_runtime_bts.cpp and mod_runtime_registry.cpp, so a change here recompiles those parts
 // alone. The rules are in runtime.h above tickWorldBts; wbtAuth (made on trapAuth) stays there.
 #include "runtime.h"
+#include "btworld.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
