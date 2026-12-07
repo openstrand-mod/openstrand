@@ -16,6 +16,7 @@ tools. For contributors. The repository contains no game files. What the mod doe
 |---|---|
 | `mod.h`, `mod.cpp` | The C ABI (`mod_init`, `mod_tick`, `mod_shutdown`, `mod_status`, `mod_last_error`) and process globals |
 | `runtime.h`, `mod_runtime_*.cpp` | The private runtime declaration and feature groups: spawners, registry, presence, social features, interface, events, replay, network and ticking |
+| `runtime_headers.h`, `runtime_<feature>.h`, `featurestate.h`, `tickstages.h` | Every header the runtime reads (precompiled by the compiler launcher); a feature's state kept out of `runtime.h` (engage, hits, enemyanim so far); the holder for it; the tick profiler (TICK lines, one stage per feature call) |
 | `config.h`, `config.cpp` | The `mod.json` parser and its rules |
 | `providers.*`, `pose.*`, `discovery*`, `safecopy.*`, `signature.h`, `codepins.h`, `game_thread.*`, `timing.h`, `modlog.h` | Reading the game: signatures, pinned code checked by its bytes (`codepins.h`: use it for a new native call instead of a scan of the code section), the local pose, the game-thread hook, timing, the log file |
 | `double.*`, `puppet.*`, `body.*`, `others.*`, `crowd.*`, `gear.*`, `outfit.*`, `nametag.*`, `controls.*`, `bodylod.*`, `death_pose.*` | The bodies of other players |
@@ -113,7 +114,9 @@ The test tools, the sandbox, the Windows verifier and the live test commands are
 
 The runtime is split for build time: an edit recompiles one part of the mod (about 8 s) instead of all of the old
 `mod.cpp` (about 30 s), and each fake-world mutant only the part that holds its macro. Edit the `mod_runtime_*.cpp`
-part that holds a member, and its declaration in `runtime.h`. To bring a branch made before the split up to date, run
+part that holds a member, and its declaration in `runtime.h`. A feature's state that only its own part reads goes in a `runtime_<feature>.h`
+(a nested `Runtime::<Feature>State`, held by `mod::FeatureState` in `runtime.h`): an edit to it then recompiles that part
+only, where a member of `Runtime` recompiles all eighteen. To bring a branch made before the split up to date, run
 `python3 tools/split_mod.py --source mod/mod.cpp --output mod` from the repository root. It reads that branch's
 class fragments too, preserves member bodies, and prints the member groups and line counts. Bring over the
 `SRC`/`HEADERS` additions in `Makefile`; the wire identity follows them.
