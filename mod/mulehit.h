@@ -16,6 +16,7 @@
 //
 // Pure: record, validation, classes of attack, wire conversion, attribution, Watch, Allow, Ring, Gate, pins. Windows only:
 // install, replay.
+#include "codepins.h"
 #include "enemyhit.h"
 #include <array>
 #include <atomic>
@@ -130,8 +131,8 @@ private:
     bool repeated(uint64_t entity,const MuleHit&);
 };
 // ---- Pins ------------------------------------------------------------------------------------------------------------------
-// The pinned build's leading bytes and vtable slots; a mismatch fails closed.
-struct Pin {uint64_t rva;uint8_t n;uint8_t bytes[16];const char* name;};
+// The pinned build's leading bytes (codepins.h: each in the game's code, checked by its bytes) and vtable slots; a mismatch fails
+// closed.
 struct SlotPin {uint64_t vtable;uint32_t offset;uint64_t fn;const char* name;};
 constexpr uint64_t DamageVtable=0x3db9d28,CloseVtable=0x3dba370,ThrowVtable=0x3dba310;
 constexpr uint32_t SlotReject=0xa8,SlotBuild=0x158,SlotCloseUpdate=0x18,SlotCloseEvent=0x38,SlotThrowEvent=0x38;
@@ -139,26 +140,14 @@ constexpr uint64_t FnBuild=0x2af89f0,FnReject=0x2afd7a0,FnAppend=0x2af1660,FnLin
 constexpr uint32_t SwingEvent=0x471c03c7;   // the animation event that latches a close-combat or throw attack
 constexpr uint64_t DamageEntity=0x48,ActorDamage=0xe90,DamageQueue=0x50,WeaponOwner=0x8,ModeLatch=0x18,CloseModeAt=0x430,ThrowModeAt=0x410;
 constexpr uint64_t PorterIdGlobal=0x7bfcfc8;
-extern const std::array<Pin,8> Pins;
+extern const codepins::Table Pins;
 extern const std::array<SlotPin,5> Slots;
-// "" when every pin and slot reads as pinned, else what differs. read(addr,out,n) false: unreadable.
-template<class Read> std::string check(uint64_t base,const Read& read){
-    for(const auto& p:Pins){uint8_t got[16]{};if(!read(base+p.rva,got,p.n))return std::string(p.name)+" is unreadable";
-#ifndef MUTANT_MULEHIT_PIN_BYTES
-        for(size_t i=0;i<p.n;++i)if(got[i]!=p.bytes[i])return std::string(p.name)+"'s bytes differ";
-#endif
-    }
-    for(const auto& s:Slots){uint64_t got=0;if(!read(base+s.vtable+s.offset,&got,8))return std::string(s.name)+" is unreadable";
-#ifndef MUTANT_MULEHIT_PIN_SLOTS
-        if(got!=base+s.fn)return std::string(s.name)+" holds another function";
-#endif
-    }
-    return {};
-}
+// "" when every pin and slot reads as pinned, else what differs.
+std::string check(const discovery::Sampler&);
 // ---- Windows ---------------------------------------------------------------------------------------------------------------
 Gate& gate();
 // Checks the pins, then swaps the five slots once (false and why on a mismatch); idempotent.
-bool install(uint64_t imageBase,std::string& why);
+bool install(const discovery::Sampler&,std::string& why);
 bool installed();
 // Puts the five slots back to the game's functions (game thread; the caller then waits for wrapguard::drained). False and why when
 // a slot holds something that is not this module's wrap (it is left as it is): the module must then stay loaded.

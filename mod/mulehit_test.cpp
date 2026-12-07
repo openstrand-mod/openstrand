@@ -3,6 +3,7 @@
 // threads), the gate the vtable wraps call (puppet rejection, capture, repeats, awake copies, silenced swings) and the pins.
 // The wraps and the replay themselves are Windows-only and live-checked.
 #include "mulehit.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -216,21 +217,26 @@ struct Image {
     void put64(uint64_t a,uint64_t v){put(a,reinterpret_cast<const uint8_t*>(&v),8);}
     bool read(uint64_t a,void* out,size_t n) const {for(size_t i=0;i<n;++i){auto it=m.find(a+i);if(it==m.end())return false;static_cast<uint8_t*>(out)[i]=it->second;}return true;}
 };
-Image pinned(uint64_t base){Image im;for(const auto& p:Pins)im.put(base+p.rva,p.bytes,p.n);for(const auto& s:Slots)im.put64(base+s.vtable+s.offset,base+s.fn);return im;}
+Image pinned(uint64_t base){Image im;for(const auto& p:Pins)for(size_t i=0;i<p.bytes.size();++i)im.m[base+p.rva+i]=uint8_t(p.bytes[i]);for(const auto& s:Slots)im.put64(base+s.vtable+s.offset,base+s.fn);return im;}
+// The image as the runtime's sampler reads it, with its code section (codepins.h: a pin must lie in executable code).
+mod::discovery::Sampler sampler(const Image& im,uint64_t base,uint64_t code=0x3b00000){
+    mod::discovery::Sampler s([&im](uint64_t a,void* o,size_t n){return im.read(a,o,n);},base);s.sections.push_back({base,code,true});return s;}
 void pins(){
-    const uint64_t base=0x140000000ull;auto rd=[](const Image& im){return [&im](uint64_t a,void* o,size_t n){return im.read(a,o,n);};};
-    Image im=pinned(base);CHECK(check(base,rd(im)).empty());
-    for(const auto& p:Pins){Image bad=im;for(uint8_t i:{uint8_t(0),uint8_t(p.n-1)}){bad=im;bad.m[base+p.rva+i]^=1;CHECK(!check(base,rd(bad)).empty());}}   // first and last byte of each pin
-    for(const auto& s:Slots){Image bad=im;bad.put64(base+s.vtable+s.offset,base+s.fn+0x10);CHECK(!check(base,rd(bad)).empty());}
-    Image gone=im;gone.m.erase(base+Pins[2].rva+3);CHECK(!check(base,rd(gone)).empty());
-    Image noslot=im;noslot.m.erase(base+Slots[4].vtable+Slots[4].offset);CHECK(!check(base,rd(noslot)).empty());
+    const uint64_t base=0x140000000ull;
+    Image im=pinned(base);CHECK(check(sampler(im,base)).empty());
+    for(const auto& p:Pins){Image bad=im;for(size_t i:{size_t(0),p.bytes.size()-1}){bad=im;bad.m[base+p.rva+i]^=1;CHECK(!check(sampler(bad,base)).empty());}}   // first and last byte of each pin
+    for(const auto& s:Slots){Image bad=im;bad.put64(base+s.vtable+s.offset,base+s.fn+0x10);CHECK(!check(sampler(bad,base)).empty());}
+    Image gone=im;gone.m.erase(base+Pins[2].rva+3);CHECK(!check(sampler(gone,base)).empty());
+    Image noslot=im;noslot.m.erase(base+Slots[4].vtable+Slots[4].offset);CHECK(!check(sampler(noslot,base)).empty());
+    CHECK(!check(sampler(im,base,0x2af0000)).empty());   // the pins outside the code section: refused
     // the table is the research's, byte for byte (docs: research/mule-hits.md "Byte checks"; the throw event is from the disassembly)
-    CHECK(Pins[0].rva==0x2af89f0&&Pins[0].n==13&&Pins[0].bytes[0]==0x40&&Pins[0].bytes[12]==0x28);
+    CHECK(Pins.size()==8);
+    CHECK(Pins[0].rva==0x2af89f0&&Pins[0].bytes.size()==13&&Pins[0].bytes[0]==0x40&&Pins[0].bytes[12]==0x28);
     CHECK(Pins[1].rva==0x2afd7a0&&Pins[1].bytes[0]==0x48&&Pins[1].bytes[9]==0x30);
-    CHECK(Pins[2].rva==0x2af1660&&Pins[2].n==14&&Pins[2].bytes[13]==0x08);
+    CHECK(Pins[2].rva==0x2af1660&&Pins[2].bytes.size()==14&&Pins[2].bytes[13]==0x08);
     CHECK(Pins[5].rva==0x2b459b0&&Pins[5].bytes[2]==0xc7&&Pins[5].bytes[12]==0xc3);
     CHECK(Slots[0].offset==0xa8&&Slots[1].offset==0x158&&Slots[0].vtable==0x3db9d28&&Slots[2].vtable==0x3dba370&&Slots[4].vtable==0x3dba310);
-    for(const auto& p:Pins)CHECK(p.n>0&&p.n<=16&&p.name&&*p.name);
+    for(const auto& p:Pins)CHECK(!p.bytes.empty()&&p.bytes.size()<=16&&p.name&&*p.name&&std::none_of(p.bytes.begin(),p.bytes.end(),[](int16_t b){return b<0;}));
 }
 }
 int main(){

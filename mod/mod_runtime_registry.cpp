@@ -667,7 +667,7 @@ namespace mod_runtime {
         namespace mh=mod::mulehit;
         if(!sampler)return;
         if(!muleTried&&(!mineKeys.empty()||!puppetKeys.empty()||muleAsked)){muleTried=true;
-            mh::install(sampler->base,muleWhy);
+            mh::install(*sampler,muleWhy);
             note(mh::installed()?"MULEHIT installed: the damage component's record builder and rejection and the attack modes are wrapped\n"
                 :("MULEHIT unavailable ("+muleWhy+"): hits on the copies are found by polling\n").c_str());}
         if(!mh::installed())return;
