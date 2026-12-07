@@ -72,23 +72,11 @@ def units_of(suite):
     if suite == 'launcher':
         return [('launcher', '.', 'test-launcher')]
     targets = make_shard.prerequisites(str(ROOT / suite), 'test')
-    if suite == 'mod':
-        # The mod's tool and fake-world tests (pytest-*) list $(TEST_INPUTS) as prerequisites, built files and test
-        # targets alike: run one by one, each would rerun those tests. They run once as units of their own and the
-        # pytest-* units run with TEST_INPUTS empty (see command()).
-        targets += [t for t in test_inputs() if '/' not in t and '.' not in t and t not in targets]
     return [(f'{suite}/{t}', suite, t) for t in targets]
 
 
-def test_inputs():
-    out = subprocess.run(['make', '--no-print-directory', '-s', '-C', str(ROOT / 'mod'), '-f', 'Makefile', '-f', '-', 'print-test-inputs'],
-                         input='print-test-inputs:\n\t@echo $(TEST_INPUTS)\n', capture_output=True, text=True).stdout
-    return out.split()
-
-
 def command(directory, target):
-    extra = ['TEST_INPUTS='] if directory == 'mod' and target.startswith('pytest-') else []
-    return ['make', '--no-print-directory', '-C', str(ROOT / directory), target, *extra]
+    return ['make', '--no-print-directory', '-C', str(ROOT / directory), target]
 
 
 def shared_targets(suite):

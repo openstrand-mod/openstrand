@@ -558,9 +558,8 @@ FORCE:
 build/unit: unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp $(HEADERS) | build
 	$(CXX) $(FLAGS) unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o $@
 host: identity build/mod.so build/mod_probe build/unit
-# What the tool and fake-world tests at the end of this file need (unit-test needs only build/unit; test-par runs each test target here as a unit of its own).
-TEST_INPUTS = build/fake-cases-truck-porter.so build/fake-cases-world-off.so build/fake-cases-world-untouched-sent.so board-test build/fake-board-base.so footpaths-test route-test environment-test join-test vehicle-test game-thread-test discovery-test pose-test host build/fake.so build/fake-others-undressed.so build/fake-mark-group.so build/fake-pings-group.so build/fake-gestures-event.so build/fake-groupmarkers-stamped.so build/fake-signals-group.so build/fake-carry-group.so build/fake-carry-route.so build/fake-colours-lookup.so build/fake-roster-group.so build/fake-together-group.so build/fake-scan-group.so build/fake-handover-group.so build/fake-cases-no-delete.so build/fake-cases-reserve-near.so build/fake-cases-no-move.so build/fake-cases-no-life.so build/fake-cases-no-amount.so build/fake-vehicleload-group.so build/fake-vehicleload-precedence.so build/fake-signs-token.so build/fake-rescue-group.so build/fake-pull-free-group.so build/fake-route-axes.so build/fake-route-together.so build/fake-strand-once.so build/fake-strand-gate.so build/fake-strand-off.so build/fake-offer-lines.so build/fake-lost-first.so build/fake-supply-adds.so build/fake-death-pose-off.so build/fake-photo-hides.so build/fake-spectate-gone.so build/fake-spectate-keys.so build/fake-wear-threshold.so build/fake-groupmules-keep.so build/fake-worldmules-forget.so $(FIGHT_FAKES) $(STORYBOSS_FAKES) $(TESTMODE_FAKES) $(VEHICLE_FAKES) build/coop-swarm ../world/build/openstrand-server build/fake-cases-no-give.so build/fake-cases-no-lose.so build/fake-cases-no-arrive.so build/fake-cases-ground-life-up.so build/fake-cases-poke-ignored.so build/fake-cases-poke-not-sent.so build/fake-pause-flag.so build/fake-pause-cutscene.so
-TEST_INPUTS += $(STORYSTATE_FAKES)
+# Test targets that once ran only as prerequisites of the fake-world tests (each pytest-* now names its own inputs).
+test: board-test footpaths-test route-test environment-test join-test vehicle-test game-thread-test discovery-test pose-test host
 # The status screen (test_storypanel_group.py, property status, must fail on each): the strip left under it, a page after the last that does not close, Escape ignored, a warning without its colour.
 STATUS_FAKES = $(addprefix build/fake-status-,strip.so noclose.so escape.so yellow.so)
 build/fake-status-strip.so: $(SRC) $(HEADERS) | build
@@ -571,9 +570,6 @@ build/fake-status-escape.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_MODSTATUS_ESCAPE_IGNORED -fPIC -shared $(SRC) -o $@
 build/fake-status-yellow.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_MODSTATUS_NO_YELLOW -fPIC -shared $(SRC) -o $@
-TEST_INPUTS += $(STATUS_FAKES)
-TEST_INPUTS += $(STORYPANEL_FAKES)
-TEST_INPUTS += build/casemarkers-test
 .PHONY: unit-test
 unit-test: build/unit
 	./build/unit
@@ -784,7 +780,6 @@ worldcargo-test: build/worldcargo-test
 test: worldcargo-test
 .PHONY: worldcargo-test
 WORLDCARGO_FLOW_SRC = worldcargo_flow_test.cpp caseledger.cpp worldcargo.cpp worldpost.cpp discovery.cpp
-TEST_INPUTS += build/fake-cases-map-no-tag.so
 build/worldcargo-flow-test: $(WORLDCARGO_FLOW_SRC) caseledger.h mulecargo.h worldcargo.h worldpost.h ../world/cases.h | build
 	$(CXX) $(FLAGS) $(WORLDCARGO_FLOW_SRC) -o $@
 worldcargo-flow-test: build/worldcargo-flow-test
@@ -2017,9 +2012,15 @@ test: patrolpath-test
 # The tool and fake-world tests: one target each, so `make -j` runs them side by side with each other and with the
 # other suites (each test starts its servers on free ports and keeps its files in a temporary folder). They come last
 # so the long suites above start first. A new test is one more line here.
+# Each pytest-NAME needs only what it uses: the built files on its command line (the server, the swarm tool) and, from
+# its scripts, build/X for every fake build they name (fake.so, fake-*.so) and build/coop-swarm. A new mutant .so named
+# in a script is a prerequisite with no second list here; it needs only its build rule.
+PYTEST_REFS := $(shell grep -oH -e 'fake[-a-z0-9]*\.so' -e 'build/coop-swarm' test_*.py /dev/null | sort -u)
+pytest_scripts = $(wildcard $(addsuffix .py,$(basename $(filter test_%,$(1)))))
+pytest_inputs = $(sort $(filter ../world/build/% build/%,$(1)) $(foreach s,$(call pytest_scripts,$(1)),$(addprefix build/,$(patsubst build/%,%,$(patsubst $(s):%,%,$(filter $(s):%,$(PYTEST_REFS)))))))
 define world_test
 .PHONY: pytest-$(1)
-pytest-$(1): $$(TEST_INPUTS)
+pytest-$(1): $(call pytest_inputs,$(2))
 	python3 -B $(2)
 test: pytest-$(1)
 endef
