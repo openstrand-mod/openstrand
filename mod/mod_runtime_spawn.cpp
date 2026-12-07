@@ -5,6 +5,143 @@ namespace mod_runtime {
 #ifndef _WIN32
 #pragma GCC visibility push(hidden)
 #endif
+#ifndef MOD_FAKE_NETWORK
+    void Runtime::tickBossOptions(uint64_t now){
+        namespace ba=mod::bossapi;if(!sampler)return;const uint64_t B=sampler->base;
+        for(auto it=optStates.begin();it!=optStates.end();){const auto b=bosses.bosses().find(it->first);
+            if(b==bosses.bosses().end()||b->second.state==ba::State::Gone||b->second.state==ba::State::Refused)it=optStates.erase(it);else ++it;}
+        auto send=[B](uint64_t e,void* m){reinterpret_cast<void(*)(uint64_t,void*,int)>(B+ba::SendNotify)(e,m,0);};
+        auto say=[this](uint32_t key,const ba::Boss& b,const std::string& what){note(("BOSSOPT "+mod::bosstrap::hexText(key)+" "+ba::name(b.kind)+": "+what+"\n").c_str());};
+        for(const auto& [key,b]:bosses.bosses()){
+            if(b.state!=ba::State::Fighting||!b.entity)continue;
+            const bool held=b.behaviour==ba::Behaviour::Hold&&b.kind!=ba::Kind::Titan;
+            if(!b.opts.any()&&!held)continue;
+            auto& st=optStates[key];
+            if(st.entity!=b.entity){st=OptState{};st.entity=b.entity;st.since=now;}
+            if(now<st.next)continue;st.next=now+1000;
+            if(now-st.since<2000)continue;   // the fight's actor bound to its components first (MsgSetGameActorId)
+            mod::bossapi::Vec3 place{};sampler->readStrict(b.entity+ba::EntityPosition,place.data(),24);
+            if(!st.applied){st.applied=true;st.at=place;st.checkAt=now+10000;std::string why;
+                if(b.kind!=ba::Kind::Titan){   // the private parameter: life, abandon distance (held: the porter may go 400 m), weather
+                    const uint64_t c=ba::componentOf(*sampler,b.entity,ba::BaseComponentType,why);uint64_t P=0,actor=0;
+                    if(c&&sampler->readStrict(c+ba::CompParam,&P,8)&&P&&sampler->readStrict(c+ba::CompActor,&actor,8)){
+                        const size_t size=ba::paramSize(*sampler,P,why);
+                        if(size&&(paramPool||(paramPool=newParamPool(ParamSlots*ba::ParamMax)))&&paramUsed<ParamSlots){
+                            std::vector<uint8_t> bytes(size);
+                            if(sampler->readStrict(P,bytes.data(),size)){
+                                const auto what=ba::privateParam(bytes,b.opts,held?ba::HeldTerritoryM:0);
+                                uint8_t* mine=paramPool+ba::ParamMax*paramUsed++;std::memcpy(mine,bytes.data(),size);const uint64_t M=reinterpret_cast<uint64_t>(mine);
+                                *reinterpret_cast<uint64_t*>(c+ba::CompParam)=M;*reinterpret_cast<uint64_t*>(c+ba::CompParam2)=M;
+                                if(actor)*reinterpret_cast<uint64_t*>(actor+ba::ActorParam)=M;st.param=M;st.from=P;
+                                say(key,b,"its own parameter "+mod::bosstrap::hexText(M)+" (from "+mod::bosstrap::hexText(P)+"): "+what);}
+                            else say(key,b,"options NOT applied: its parameter is unreadable");}
+                        else say(key,b,"options NOT applied: "+(why.empty()?std::string("no room for another private parameter"):why));}
+                    else say(key,b,"options NOT applied: "+(why.empty()?std::string("its catcher component has no parameter or actor"):why));}
+                else if(b.opts.life!=100){   // the titan: its damage scale, after MsgSetGameActorId wrote 1/LifeScale
+                    const uint64_t c=ba::componentOf(*sampler,b.entity,ba::TitanDamageType,why);float s=0;
+                    if(c&&sampler->readStrict(c+ba::TitanScale,&s,4)&&std::isfinite(s)&&s>0){st.scale0=s;st.scale=ba::titanScale(s,b.opts.life);*reinterpret_cast<float*>(c+ba::TitanScale)=st.scale;
+                        say(key,b,"life "+std::to_string(b.opts.life)+" %: damage scale "+std::to_string(s)+" -> "+std::to_string(st.scale));}
+                    else say(key,b,"life NOT applied: "+(why.empty()?std::string("its damage scale is unreadable"):why));}
+                if(b.opts.calm){   // its AI asleep (MsgSleepAIIndividual) until hurt or the porter within engage
+                    ba::SleepMessage m;m.vtable=B+ba::SleepVtable;m.asleep=1;send(b.entity,&m);st.asleep=true;
+                    say(key,b,"calm: AI sleep sent"+(b.opts.engage?", woken by a hit or the porter within "+std::to_string(b.opts.engage)+" m":", woken by a hit"));}}
+            if(b.kind==ba::Kind::Titan&&st.scale>0){   // unknown: does the game write the scale again (a difficulty change)?
+                const uint64_t c=[&]{std::string w;return ba::componentOf(*sampler,b.entity,ba::TitanDamageType,w);}();float s=0;
+                if(c&&sampler->readStrict(c+ba::TitanScale,&s,4)&&s!=st.scale){say(key,b,"life: the game wrote the damage scale again ("+std::to_string(s)+"); applied again");
+                    st.scale0=s;st.scale=ba::titanScale(s,b.opts.life);*reinterpret_cast<float*>(c+ba::TitanScale)=st.scale;}}
+            if(st.asleep&&!st.woken){   // wake: hurt (the life bar below 100), or the porter within engage
+                bool hurt=false;std::string w;
+                if(b.kind!=ba::Kind::Titan){const uint64_t c=ba::componentOf(*sampler,b.entity,ba::BaseComponentType,w);float l=100;if(c&&sampler->readStrict(c+ba::CompLife,&l,4))hurt=l<100;}
+                const auto a=anchorNow();double away=1e9;if(a.entity&&a.pose.available)away=std::hypot(a.pose.position[0]-place[0],a.pose.position[1]-place[1]);
+                if(hurt||(b.opts.engage&&away<=b.opts.engage)){ba::SleepMessage m;m.vtable=B+ba::SleepVtable;m.asleep=0;send(b.entity,&m);st.woken=true;
+                    say(key,b,std::string("calm: woken (")+(hurt?"hurt":"the porter "+std::to_string(int(away))+" m away")+")");}}
+            if(b.kind==ba::Kind::Whale&&(b.opts.dive==0||b.opts.fly==0)){   // kept surfaced / out of flight, sent every second
+                ba::NotifyMessage m;m.vtable=B+ba::NotifyVtable;
+                if(b.opts.dive==0){m.hash=ba::EnableAutoSinking;m.payload=0;m.consumed=0;send(b.entity,&m);m.hash=ba::SetRising;m.payload=1;m.consumed=0;send(b.entity,&m);}
+                if(b.opts.fly==0){m.hash=ba::SetFlyMode;m.payload=0;m.consumed=0;send(b.entity,&m);}}
+            if(!st.checked&&now>=st.checkAt){st.checked=true;   // one line per unknown, 10 s after the options took
+                std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);
+                o<<"10 s on: moved "<<std::hypot(place[0]-st.at[0],place[1]-st.at[1])<<" m, height "<<place[2];
+                if(st.param){std::string w;const uint64_t c=ba::componentOf(*sampler,b.entity,ba::BaseComponentType,w);uint64_t P=0;float l=-1;
+                    if(c){sampler->readStrict(c+ba::CompParam,&P,8);sampler->readStrict(c+ba::CompLife,&l,4);}
+                    o<<"; its parameter "<<(P==st.param?"still its own":"REPLACED by the game ("+mod::bosstrap::hexText(P)+")")<<", life bar "<<l;}
+                if(st.asleep)o<<"; calm: "<<(st.woken?"woken":"still asleep")<<" (did it stay surfaced and idle? the picture says)";
+                if(b.kind==ba::Kind::Whale&&(b.opts.dive==0||b.opts.fly==0)){std::string w;const uint64_t W=ba::whaleComponent(*sampler,b.entity,w);uint8_t dv=0,fl=0;
+                    if(W){sampler->readStrict(W+0x154,&dv,1);sampler->readStrict(W+0x157,&fl,1);}o<<"; whale dive flag (W+0x154) "<<int(dv)<<", fly mode (W+0x157) "<<int(fl);}
+                say(key,b,o.str());}}
+    }
+#endif
+#ifndef MOD_FAKE_NETWORK
+    void Runtime::tickPlacedSpheres(uint64_t now){
+        if(!sampler||now<placedSpheresAt)return;placedSpheresAt=now+250;
+        namespace mb=mod::multiboss;
+        const auto going=worldGoing();const uint64_t porter=anchorNow().entity;
+        if(going.first||going.second||porter!=placedSpheresPorter){placedSpheres.forget();sceneFog.forget();quadPatch.forget();mercyOurs=false;placedSpheresPorter=porter;return;}
+        // What the groups' boss options want (trapwants.h: the feature module's policy while it holds the registry).
+        const auto wants=spawnFront.wants();
+        sceneFog.want(sceneFogLab||wants.weatherOff);   // weather=off (trapopts.h) of a group not gone yet
+        std::vector<uint64_t> params;std::map<uint32_t,uint64_t> paramOf;   // the placed fights' parameters, by boss key
+        uint64_t C=0,array=0;int32_t n=0;
+        if(sampler->read(sampler->base+mb::CatcherSlot,&C,8)&&C&&sampler->read(C+mb::Records,&n,4)&&n>0&&n<=int32_t(mb::MaxRecords)&&sampler->read(C+mb::RecordArray,&array,8)&&array)
+            for(const auto& [key,b]:bosses.bosses()){
+                auto it=spawnMade.fights.find(key);if(it==spawnMade.fights.end())continue;
+                const uint32_t id=it->second.fight.id&mb::NoActor;
+                for(int32_t i=0;i<n;++i){const uint64_t r=array+uint64_t(i)*mb::RecordSize;uint32_t rid=0;uint64_t T=0;uint8_t ended=1;mod::bossapi::Vec3 c{};
+                    if(!sampler->read(r+mb::RecordId,&rid,4)||(rid&mb::NoActor)!=id||!sampler->read(r+mb::RecordEnded,&ended,1)||ended||!sampler->read(r+mb::RecordTerritory,&T,8)||!T)continue;
+                    if(sampler->read(T+mod::bossapi::TerritoryCentre,c.data(),24)&&std::isfinite(c[0])&&std::isfinite(c[1]))placedSpheres.mark(c,now);
+                    if(const uint64_t P=mb::parameterOf(*sampler,T)){params.push_back(P);paramOf[key]=P;}}}
+        // kind.reinforce=false (quads) and mercy, by the registry groups whose bosses fight now.
+        {std::vector<uint64_t> keep;bool mercy=false;
+         auto r32=[this](uint64_t at,uint32_t& v){return sampler->read(at,&v,4);};auto w32=[](uint64_t at,uint32_t v){*reinterpret_cast<volatile uint32_t*>(at)=v;};
+         for(const auto& [k,g]:spawnReg.groups()){if(g.state!=mod::spawnreg::State::Alive)continue;
+             for(auto key:g.members){auto pit=paramOf.find(uint32_t(key));if(pit==paramOf.end())continue;
+                 if(mod::trapwants::listed(wants.mercy,k))mercy=true;
+                 if(mod::trapwants::listed(wants.quiet,k))
+                     for(const auto& [at,v]:mod::bossapi::quadNoReinforce(pit->second,[this](uint64_t a,uint64_t& v){return sampler->read(a,&v,8);})){
+                         keep.push_back(at);if(quadPatch.set(at,v,r32,w32))note(("SPAWNREG group "+std::to_string(k)+" quad: kind.reinforce=false: "+mod::bosstrap::hexText(at)+" set to "+std::to_string(v)+"\n").c_str());}}}
+         if(const size_t back=quadPatch.keep(keep,r32,w32))note(("SPAWNREG quad reinforcements: "+std::to_string(back)+" parameter value(s) put back\n").c_str());
+         const auto branch=mod::godmode::eatBranch(*sampler);
+         const auto step=mod::bossapi::mercyStep(mercy,branch==mod::godmode::Branch::Original,branch==mod::godmode::Branch::Patched,mercyOurs,godmode.isOn());
+         if(step!=mod::bossapi::MercyStep::None&&godReady()){
+             const bool patch=step==mod::bossapi::MercyStep::Patch;
+             if(godApi->eat&&godApi->eat(sampler->base+mod::godmode::EatBranch,patch?mod::godmode::EatPatched:mod::godmode::EatOriginal)){mercyOurs=patch;
+                 note(patch?"SPAWNREG mercy: a placed catcher's catch never kills (its eat event sent to holds-nobody)\n":"SPAWNREG mercy: no mercy group fights: the eat event put back\n");}}}
+        for(const auto& row:sceneFog.step(params,[this](uint64_t at,uint8_t& v){return sampler->read(at,&v,1);},[](uint64_t at,uint8_t v){*reinterpret_cast<volatile uint8_t*>(at)=v;}))note(row.c_str());
+        const auto centres=placedSpheres.centres(now);
+        if(const size_t k=mod::bossapi::removeSpheresAt(*sampler,centres,[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);})){
+            placedSpheres.taken+=k;note(("BOSSAPI took out "+std::to_string(k)+" cleared sphere(s) at a placed fight's point (spawnable there again)\n").c_str());}}
+#endif
+#ifndef MOD_FAKE_NETWORK
+    void Runtime::titanLeave(uint64_t entity){
+        namespace bt=mod::bosstrap;namespace lv=mod::bosstrap::leave;
+        if(!entity||!sampler)return;
+        const auto t=bt::titanEntity(*sampler,entity);
+        if(t.gone){note(("SPAWN titan entity "+bt::hexText(entity)+" is out of the world already\n").c_str());return;}
+        if(!t.refused.empty()){note(("SPAWN titan entity "+bt::hexText(entity)+" left in the world: "+t.refused+"\n").c_str());return;}
+        std::array<uint8_t,16> got{};uint64_t world=0,vtable=0,remove=0;const uint64_t B=sampler->base;
+        sampler->read(B+lv::RemoveEntity,got.data(),16);sampler->read(B+lv::WorldSlot,&world,8);
+        if(world&&sampler->read(world,&vtable,8)&&vtable)sampler->read(vtable+lv::WorldRemove,&remove,8);
+        if(const auto no=bt::removalPins(B,got,world,vtable,remove);!no.empty()){
+            note(("SPAWN titan entity "+bt::hexText(entity)+" left in the world: "+no+"\n").c_str());return;}
+        reinterpret_cast<void(*)(uint64_t)>(B+lv::RemoveEntity)(entity);
+        note(("SPAWN titan entity "+bt::hexText(entity)+" (component "+bt::hexText(t.component)+", children "+bt::hexText(t.children[0])+" "+bt::hexText(t.children[1])+" "+bt::hexText(t.children[2])
+              +") taken out of the world: "+bt::leftWorld(*sampler,t)+"\n").c_str());}
+#endif
+#ifndef MOD_FAKE_NETWORK
+    void Runtime::bodyLeave(uint64_t entity){
+        namespace bt=mod::bosstrap;namespace lv=mod::bosstrap::leave;
+        if(!entity||!sampler)return;
+        const auto t=bt::bodyEntity(*sampler,entity);
+        if(t.gone)return;
+        if(!t.refused.empty()){note(("SPAWN catcher body "+bt::hexText(entity)+" left to the game: "+t.refused+"\n").c_str());return;}
+        std::array<uint8_t,16> got{};uint64_t world=0,vtable=0,remove=0;const uint64_t B=sampler->base;
+        sampler->read(B+lv::RemoveEntity,got.data(),16);sampler->read(B+lv::WorldSlot,&world,8);
+        if(world&&sampler->read(world,&vtable,8)&&vtable)sampler->read(vtable+lv::WorldRemove,&remove,8);
+        if(const auto no=bt::removalPins(B,got,world,vtable,remove);!no.empty()){note(("SPAWN catcher body "+bt::hexText(entity)+" left to the game: "+no+"\n").c_str());return;}
+        reinterpret_cast<void(*)(uint64_t)>(B+lv::RemoveEntity)(entity);
+        uint64_t flags=0;sampler->read(entity+lv::EntityFlags,&flags,8);
+        note(("SPAWN catcher body "+bt::hexText(entity)+" taken out of the world: "+((flags&lv::Removed)?"removed":(flags&lv::InWorld)?"STILL IN THE WORLD":"queued for the world's next pass")+"\n").c_str());}
+#endif
     mod::localplayer::Local Runtime::localNow(){
         if(!sampler)return {};
         if(localTick!=tickId){localMemo=mod::localplayer::resolve(*sampler);localTick=tickId;}return localMemo;}

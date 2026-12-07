@@ -13,6 +13,88 @@ namespace mod_runtime {
 #ifndef _WIN32
 #pragma GCC visibility push(hidden)
 #endif
+#ifndef COOP_RELEASE
+    bool Runtime::featOffer(const std::string& line){
+        const auto verbArgs=mod::hotload::unstamped(line,mod::runStamp());
+        if(verbArgs.empty())return false;
+        if(!featHost){
+            std::istringstream in(verbArgs);std::string verb;in>>verb;
+            if(verb!="reload"&&verb!="featstatus"&&verb!="featunload")return false;
+            if(!(config.puppetProbe&&!cargoCommand.empty())||!sampler){note("FEAT refused: the feature module needs puppet_probe (the lab's command files)\n");return true;}
+            auto read=[this](uint64_t a,void* o,size_t n){return sampler&&sampler->read(a,o,n);};
+            featLoader=mod::hotload::nativeLoader();featMemory=mod::hotload::processMemory(read);
+            mod::hotload::Services s;
+            // Never an exception into the module's frames: a log that cannot be written is the resident's failure
+            // (its next own note fails the same way).
+            s.log=[this](const std::string& l){try{note(l.c_str());}catch(...){}};
+            s.post=[this](const std::string& f,const std::string& l){
+                try{const auto t=mod::commands::line(l,mod::runStamp());return !t.empty()&&commandInbox.post(f,t,mod::nowMs());}catch(...){return false;}};
+            s.read=read;
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+            // Data writes into game memory the guarded reader can read (code goes through the patch table).
+            s.write=[this](uint64_t a,const void* in,size_t n){
+                std::vector<uint8_t> probe(n);if(!sampler||!sampler->read(a,probe.data(),n))return false;
+                std::memcpy(reinterpret_cast<void*>(a),in,n);return true;};
+#endif
+            s.now=[]{return mod::nowMs();};
+            s.imageBase=sampler->base;
+            // ABI 2: the typed services. The world as the resident's own lab gates read it (the command and tick stages
+            // that call the module run on the game thread only).
+            s.world=[this](modfeat_world& w){
+                const auto g=bossStateGate(true);w.lab=g.lab;w.thread=1;w.settled=g.loaded;
+                const auto anchor=anchorNow();w.porter=anchor.entity;
+                if(anchor.pose.available){w.porter_known=1;const auto at=mod::puppet::transform(anchor.pose).position;for(int i=0;i<3;++i)w.porter_at[i]=at[size_t(i)];}
+                return true;};
+            // The spawn registry's spawners for the module that holds the registry (spawnfront.h): the resident's own.
+            s.spawnerHas=[this](uint32_t f){spawnRegSetup();return mod::spawnfront::spawnerHas(spawnReg,f);};
+            s.spawner=[this](uint32_t f,uint32_t op,const std::string& in,std::string& out){return mod::spawnfront::serveSpawner(spawnReg,f,op,in,out);};
+            s.weaponSlots=[this]()->int64_t{return spawnReg.slots?spawnReg.slots():INT64_MIN;};
+            s.slotsText=[this](std::string& t){if(!spawnReg.slotsText)return false;t=spawnReg.slotsText();return true;};
+            // The Director's Exec of the step the module runs now (bossfront.h).
+            s.boss=[this](uint32_t op,const std::string& in,std::string& out){return mod::bossfront::serveExec(bossFront.exec(),op,in,out);};
+            bossFront.note=[this](const std::string& l){note(l.c_str());};
+            spawnFront.companion=[this](const std::string& st){bossFront.restored(st);};
+            // Lent before a change of module, taken back after it when no module claimed it.
+            s.beforeChange=[this]{spawnRegSetup();
+                bossFront.beforeChange([this](const std::string& st){mod::hotload::Entry e;e.kind=mod::bossfront::Kind;e.schema=mod::bossfront::Schema;e.data=st;
+                    std::string why;if(featHost->park(e,why))return true;note(("BOSSAPI not lent to the feature module: "+why+"\n").c_str());return false;});
+                spawnFront.beforeChange([this](const std::string& st){mod::hotload::Entry e;e.kind=mod::spawnreg::wire::Kind;e.schema=mod::spawnreg::wire::Schema;e.data=st;
+                    std::string why;if(featHost->park(e,why))return true;note(("SPAWNREG not lent to the feature module: "+why+"\n").c_str());return false;});};
+            s.afterChange=[this]{
+                {std::optional<std::string> left;for(auto& e:featHost->claim(mod::bossfront::Kind,mod::bossfront::Schema))left=std::move(e.data);
+                 const auto line=bossFront.afterChange(left,featHost->running(),[this](const std::string& svc,const std::string& in,std::string& out){return featHost->call(svc,in,out);});
+                 if(!line.empty())note(line.c_str());}
+                std::optional<std::string> left;for(auto& e:featHost->claim(mod::spawnreg::wire::Kind,mod::spawnreg::wire::Schema))left=std::move(e.data);
+                const auto line=spawnFront.afterChange(left,featHost->running(),[this](const std::string& svc,const std::string& in,std::string& out){return featHost->call(svc,in,out);});
+                if(!line.empty())note(line.c_str());};
+            featHost=std::make_unique<mod::hotload::Host>(*featLoader,*featMemory,std::move(s),cargoCommand.parent_path(),mod::runStamp());
+        }
+        return featHost->command(verbArgs);
+    }
+#endif
+#ifndef MOD_FAKE_NETWORK
+    void Runtime::runAuthority(const mod::authority::Ask& a){
+        size_t n=0;
+        for(const auto& [key,g]:spawnReg.groups()){
+            if(!syncAuthority(g)||(a.tag&&g.p.owner!=mod::spawnreg::ownerOfTag(*a.tag)))continue;
+            auto ws=walkers.find(key);const size_t count=ws!=walkers.end()?ws->second.size():g.p.count;
+            for(size_t i=0;i<count;++i){const auto mk=trapMemberKey(key,i);if(!mk)continue;
+                if(a.member&&mod::trapsteer::keyMember(*mk)!=*a.member)continue;
+                if(a.give)trapAuth.pin(*mk,a.me?config.playerId:a.player);
+                const auto* e=trapAuth.find(*mk);const Walker* w=ws!=walkers.end()&&i<ws->second.size()?&ws->second[i]:nullptr;
+                std::ostringstream o;o<<"AUTHORITY "<<g.p.owner<<" group "<<key<<" "<<g.p.kind<<" member "<<mod::trapsteer::keyMember(*mk)<<" key 0x"<<std::hex<<*mk<<std::dec;
+                if(!e)o<<" untracked";
+                else o<<" player "<<e->player<<" epoch "<<int(e->epoch)<<" mine "<<(e->player==config.playerId?"yes":"no")<<" handovers "<<e->handovers<<" claims "<<e->claims
+                    <<" pin "<<(e->pin?std::to_string(e->pin):std::string("-"))<<" heard_ms "<<(mod::nowMs()-e->heardAt);
+                if(e){o<<std::fixed<<std::setprecision(2);for(const auto& [p,th]:e->threats){const double t=trapAuth.threatOf(*mk,p,mod::nowMs());if(t>0.005)o<<" threat_p"<<p<<" "<<t;}
+                    if(const auto* h=hitActors.count(*mk)?&hitActors.at(*mk):nullptr;h)if(const auto v=readVitals(h->actor))o<<" cond "<<mod::enemyhit::conditionName(v->cond)<<" life "<<v->life<<"/"<<v->full;}
+                if(const auto v=engageView(*mk))o<<" engaged "<<v->engaged<<" noticed "<<v->noticed<<" suspicion "<<std::fixed<<std::setprecision(2)<<v->suspicion;
+                if(w)o<<" puppet "<<(w->puppet?"yes":"no")<<" asleep "<<(w->slept||w->asleep?"yes":"no")<<" steps "<<w->puppetSteps<<" snaps "<<w->puppetSnaps<<" sleeps "<<w->sleeps<<" wakes "<<w->wakes;
+                else o<<" walker none";
+                o<<(a.give?" (pinned)":"")<<"\n";note(o.str().c_str());++n;}}
+        note(("AUTHORITY "+std::to_string(n)+" member(s), this game player "+std::to_string(config.playerId)+", poses ignored "+std::to_string(trapAuth.ignored)+", able "+(ownAble()?"yes":"no")+(ableOverride>=0?" (lab override)":"")+"\n").c_str());
+    }
+#endif
     bool Runtime::tickOnce(std::string& err,bool gameContext) {
         std::lock_guard<std::timed_mutex> guard(mutex);
         stages.tick("start",mod::nowUs());++tickId;
