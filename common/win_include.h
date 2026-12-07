@@ -6,4 +6,8 @@
 #include <winsock2.h>
 #endif
 #include <windows.h>
+// The 16-bit pointer words windows.h still defines as empty macros: a variable named `near` or `far` (the server's
+// world.cpp has one) would not compile.
+#undef near
+#undef far
 #endif
