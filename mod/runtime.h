@@ -1028,57 +1028,38 @@ struct Runtime final {
     // through the courier, its actions are done with the game's cargo calls (or the fake world's).
     // The feature health table (modstatus.h, docs/design/mod-status-screen.md): the story and cargo features report here next to their
     // log lines; tickHealth sets what is asked for and what each is doing; the status document carries it as `health`.
-    mod::modstatus::Health health;uint64_t healthAt=0;bool worldCargoVetoUp=false;
+    mod::modstatus::Health health;
     void tickHealth(uint64_t now);
     std::unique_ptr<mod::caseledger::Core> caseCore;std::unique_ptr<mod::caseledger::Courier> caseCourier;
-    uint64_t caseLoads=0;bool caseLoadingNow=false;uint64_t caseReadAt=0,caseFullAt=0;bool caseUnavailableNoted=false,caseFeedNoted=false;
+    // The ledger's own state (the reads, the requests sent, the gives, the log throttles, the poke's clock, the repeats and
+    // refusals, the game's cargo calls, the world cargo set, the tags, the MULE cargo tracker, the world watch, the hand-over
+    // and loss watches, the fake world's generators and load): CaseState in runtime_cases.h, held in cases
+    // (featurestate.h) and read by mod_runtime_cases.cpp alone. Each is described there.
+    struct CaseState;mod::FeatureState<CaseState> cases;
     std::string caseAccount;   // this porter's account on the server, learned from an answer (a make's owner, a hello's kept case)
-    struct CaseSent {mod::caseledger::Op op=mod::caseledger::Op::Take;std::string id;size_t count=0;};   // a life batch: its first id and how many
-    std::map<uint64_t,CaseSent> caseSent;                              // request tag -> what it was, for the log
-    struct CaseGive {std::string id;uint32_t hash=0;uint64_t at=0;};
-    std::vector<CaseGive> caseGives;                                   // AddToPorter done, the record not seen yet (8 s, then addFailed)
-    std::map<std::string,uint64_t> caseLogAt;                          // log throttle by line kind
     // The poke (docs/design/case-ledger.md "The poke"): after the server answers 200 to one of this porter's reserve, release,
     // take, put, give, deliver, lose, gone or make, one CasesChanged signal goes over the relay to the players near (at most
     // one in CasePokeEveryMs: requests answered in between are one poke); on one from another player the courier reads the
     // feed at once (Courier::readNow).
     static constexpr uint64_t CasePokeEveryMs=250;
-    bool casePokePending=false;uint64_t casePokeAt=0;uint32_t casePokeSerial=0;uint64_t casePokesSent=0,casePokesGot=0;
+    uint64_t casePokesSent=0,casePokesGot=0;
     void casePokeWanted(mod::caseledger::Op op);   // an answer to this request came back 200
     void tickCasePoke(uint64_t now);               // sends the pending poke; reads the feed for the ones that came in
-    struct CaseRepeat {uint64_t start=0;unsigned count=0;bool told=false;};
-    std::map<std::string,CaseRepeat> caseRepeats;                      // actions repeating for one case (log only)
     void caseRepeated(const char* what,const std::string& id,uint64_t now);   // counts an action; says when it repeats for the same case
-    std::map<std::string,uint32_t> caseRefusals;   // refused creations per case id: logged at the 1st, 2nd, 4th, 8th... (a refusal repeats every planner pass)
     struct CaseCounts {uint64_t sent=0,fed=0,created=0,added=0,deleted=0,unapplied=0,notices=0,failed=0,vetoes=0,moves=0,setlife=0,setamount=0,arrived=0;} caseCount;
-    std::function<std::vector<mod::cargo::Record>(bool)> caseRecords;
-    std::function<void(uint32_t,const std::array<double,3>&)> caseMake;     // CreateBaggage(hash, game axes)
-    std::function<void(uint32_t)> caseAdd,caseRemove;                       // CreateAndAddBaggageToPlayer(hash); DeleteBaggage(index)
-    std::function<bool(uint32_t,uint64_t,bool)> caseVeto;
-    std::function<bool(uint32_t,uint64_t,const std::array<double,3>&)> caseMove;   // record index, its slot handle, the place (game axes): lying cases only
-    std::function<bool(uint32_t,uint64_t,unsigned,const float*)> caseWrite; // guarded record writes: +30/+34 condition, +100 amount
-    // A unit of an order (Create with a tag, Arrive): made with the order's own creator (orderload.h), game axes.
-    std::function<bool(const mod::caseledger::Action&,const std::array<double,3>&)> caseMakeUnit;
     // The orders of this game's story under way that the ledger keeps (tickStoryCases, from the rows it reads): their delivered units and
     // destination, game axes. Empty unless Shared story is on with the ledger.
     std::map<uint64_t,mod::caseledger::Mission> caseMissions;
     std::set<uint64_t> caseCompleted;   // orders seen to complete in this game while the ledger had them (caseledger.h, Tick::completed)
-    std::string caseMissionsNoted;   // the log line for the last set of orders given to the core
     void tickCaseLedger(uint64_t now);
     void worldCargoMark(std::vector<mod::cargo::Record>&,bool full);   // generated lost cargo: the generator of each record (share_world_cargo)
-    std::set<std::string> worldCargoSet,worldCargoSnapshot;bool worldCargoSnapshotPending=false;std::filesystem::path worldCargoCache;std::string worldCargoScope;bool worldCargoOn=true;uint64_t worldCargoDenied=0;
     void worldCargoStart();void worldCargoSave();
-    std::function<bool(uint32_t,uint64_t,const mod::worldcargo::Guid&)> caseTag;
-    mod::mulecargo::Tracker muleCargoTracker;
-    mod::worldgen::Watch worldWatch;bool worldGenNoted=false;
     // Hand-over, loss and use through the ledger (docs/design/case-ledger.md "What becomes of today's features"): H on a ledger case
     // is the ledger's `give` to the nearest player (caseHandOver, called by tickGroupHandover; other cases keep the Desk); a
     // carried ledger case whose record is freed within 30 s of the porter going down was made lost cargo by the game (`lose`),
     // any other one was used up (`gone`, the core's own default).
     bool caseHandOver(const mod::handover::Choice&,const std::optional<mod::handover::Near>& target,uint64_t now);
     void caseLoseWatch(const std::vector<mod::cargo::Record>&,uint64_t now);
-    std::map<uint64_t,std::string> caseGiveTo;                         // give request tag -> the receiver's name, for the line when it is done
-    std::set<uint64_t> caseCarried;uint64_t caseDeadAt=0;              // the slots of the ledger cases on his back at the last read; when he last was down
     bool caseLog(const std::string& kind,uint64_t now,uint64_t everyMs);
     // One log line per key at most every everyMs (safe from any thread): a failure that is swallowed and tried again every tick still leaves a trace.
     void noteLimited(const std::string& key,uint64_t everyMs,const std::string& text);
@@ -1086,9 +1067,7 @@ struct Runtime final {
     uint64_t serverFailuresAt=0;
     std::mutex noteLimitedLock;std::map<std::string,uint64_t> noteLimitedAt;
 #ifdef MOD_FAKE_NETWORK
-    struct FakeGen {uint32_t hash=0,seed=0;std::array<double,3> at{};};std::map<uint32_t,FakeGen> fakeGens;   // the fake world's lost-cargo generators: what each last made (mod_test_cases gen / regen)
-    std::map<std::string,mod::cargo::Record> fakeLocators;
-    std::vector<mod::cargo::Record> fakeLedger;uint32_t fakeLedgerNext=3000;uint64_t fakeLedgerSlot=0x5000;   // the fake porter's load and the world's cargo near him
+    std::vector<mod::cargo::Record> fakeLedger;   // the fake porter's load and the world's cargo near him
     std::map<uint64_t,mod::caseledger::Mission> fakeMissions;                                                 // the fake game's orders under way (game axes)
     std::map<uint64_t,int> fakeStoryUnits;                                                                    // of those, the story orders its story look reads: their unit count
     std::map<uint64_t,mod::storycases::OrderText> fakeStoryTexts;                                             // of those, the order text the fake report carries ("order M story N no X cat C name S")
@@ -1165,7 +1144,7 @@ struct Runtime final {
     // The other player's cart this porter rides, as the tick last found it (entity and cart id): the frame's passenger
     // move (movePassenger) takes the cart's place from it instead of walking the game's carriers every frame.
     uint64_t riddenCartEntity=0;uint32_t riddenCartId=0;
-    std::map<uint64_t,mod::carts::Absence> otherCartsAbsent;mod::carts::Hold cartsHold;uint64_t caseTargetAt=0;int32_t caseWatchIndex=-1;uint8_t caseWatchWhere=0;mod::carts::Absence partnerCartAbsent;
+    std::map<uint64_t,mod::carts::Absence> otherCartsAbsent;mod::carts::Hold cartsHold;mod::carts::Absence partnerCartAbsent;
     // Towing: the passenger key while this porter drives a truck or bike hooks his nearest floating carrier within
     // TowReach of the vehicle to it, with the game's one link routine (0x265a260(cart, puller, false), as Attach Carrier
     // calls it; live 2026-11-20: linked to the truck it reads mode 2 and the truck's id as puller, and follows it as

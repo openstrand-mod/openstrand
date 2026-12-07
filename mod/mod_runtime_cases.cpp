@@ -3,6 +3,7 @@
 // the courier, and does its actions with the game's cargo calls. Axes: the core and the server use the wire's (x, y up, z);
 // the records and the game's calls use the game's (z up): swapped on the way in and out.
 #include "runtime.h"
+#include "runtime_cases.h"
 #include "gamelayout.h"
 #include "../core/api.h"
 #include "../common/fileio.h"
@@ -25,32 +26,32 @@ namespace mod_runtime {
     }
     void Runtime::worldCargoStart(){
         if(!config.caseLedger||!config.shareWorldCargo||config.onlineServer.empty()||config.strandToken.empty())return;
-        worldCargoScope=mod::worldcargo::scope(config.onlineServer,config.strandToken);worldCargoCache=modFolder/("world-cargo-"+worldCargoScope+".json");
-        try{safePath(worldCargoCache);std::ifstream f(worldCargoCache);if(f){std::string text((std::istreambuf_iterator<char>(f)),{});if(!mod::worldcargo::decode(text,worldCargoScope,worldCargoSet))note("WCARGO cache unreadable; awaiting server feed\n");}}
+        cases->worldCargoScope=mod::worldcargo::scope(config.onlineServer,config.strandToken);cases->worldCargoCache=modFolder/("world-cargo-"+cases->worldCargoScope+".json");
+        try{safePath(cases->worldCargoCache);std::ifstream f(cases->worldCargoCache);if(f){std::string text((std::istreambuf_iterator<char>(f)),{});if(!mod::worldcargo::decode(text,cases->worldCargoScope,cases->worldCargoSet))note("WCARGO cache unreadable; awaiting server feed\n");}}
         catch(const std::exception& e){note((std::string("WCARGO cache unavailable: ")+e.what()+"\n").c_str());}
-        mod::worldcargo::set(true,worldCargoSet);
+        mod::worldcargo::set(true,cases->worldCargoSet);
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
-        if(sampler)try{mod::worldcargo::install(*sampler);worldCargoVetoUp=true;note("WCARGO creation veto installed before world load\n");}catch(const std::exception& e){note((std::string("WCARGO creation veto unavailable: ")+e.what()+"; census reconciliation remains on\n").c_str());
+        if(sampler)try{mod::worldcargo::install(*sampler);cases->worldCargoVetoUp=true;note("WCARGO creation veto installed before world load\n");}catch(const std::exception& e){note((std::string("WCARGO creation veto unavailable: ")+e.what()+"; census reconciliation remains on\n").c_str());
             health.unavailable("world_cargo_veto","cannot stop the game making its own copy of shared lost cargo here; extra copies are removed afterwards instead",mod::nowMs());}
 #endif
     }
     void Runtime::worldCargoSave(){
-        if(worldCargoCache.empty())return;
-        try{safePath(worldCargoCache);auto temp=worldCargoCache;temp.concat(".tmp");safePath(temp);   // the file replaceFile writes first
-            common::replaceFileOrThrow(worldCargoCache,mod::worldcargo::encode(worldCargoScope,worldCargoSet));
+        if(cases->worldCargoCache.empty())return;
+        try{safePath(cases->worldCargoCache);auto temp=cases->worldCargoCache;temp.concat(".tmp");safePath(temp);   // the file replaceFile writes first
+            common::replaceFileOrThrow(cases->worldCargoCache,mod::worldcargo::encode(cases->worldCargoScope,cases->worldCargoSet));
         }catch(const std::exception& e){noteLimited("wcache",60000,std::string("WCARGO cache unavailable: ")+e.what());}
     }
     bool Runtime::caseLog(const std::string& kind,uint64_t now,uint64_t everyMs){
-        auto& at=caseLogAt[kind];if(at&&now-at<everyMs)return false;at=now;return true;}
+        auto& at=cases->caseLogAt[kind];if(at&&now-at<everyMs)return false;at=now;return true;}
     // An action on the same case that keeps coming back (live 2026-12-02: a case's condition was rewritten every 5 s) is the sign of two sides
     // disagreeing. Counted per case and kind over 60 s windows: said when it reaches 5, and the window's total when it ends with more.
     void Runtime::caseRepeated(const char* what,const std::string& id,uint64_t now){
         constexpr uint64_t WindowMs=60000;constexpr unsigned Threshold=5;
-        auto& r=caseRepeats[std::string(what)+" "+id];
+        auto& r=cases->caseRepeats[std::string(what)+" "+id];
         if(!r.start||now-r.start>=WindowMs){
             if(r.count>Threshold)note(("CASES "+id+" "+what+" "+std::to_string(r.count)+" times in "+std::to_string((now-r.start)/1000)+" s\n").c_str());
-            r=CaseRepeat{now,0,false};
-            if(caseRepeats.size()>512)for(auto it=caseRepeats.begin();it!=caseRepeats.end();)if(it->second.count<Threshold&&now-it->second.start>=WindowMs)it=caseRepeats.erase(it);else ++it;}
+            r=CaseState::CaseRepeat{now,0,false};
+            if(cases->caseRepeats.size()>512)for(auto it=cases->caseRepeats.begin();it!=cases->caseRepeats.end();)if(it->second.count<Threshold&&now-it->second.start>=WindowMs)it=cases->caseRepeats.erase(it);else ++it;}
         if(++r.count==Threshold&&!r.told){r.told=true;
             note(("CASES "+id+" "+what+" "+std::to_string(r.count)+" times in "+std::to_string((now-r.start)/1000)+" s (repeating: the game and the ledger keep disagreeing about this case)\n").c_str());}
     }
@@ -62,7 +63,7 @@ namespace mod_runtime {
     // the item again).
     void Runtime::worldCargoMark(std::vector<mod::cargo::Record>& records,bool full){
         const auto mules=mod::mulecargo::read(*sampler,censusNow().mules(*sampler));
-        muleCargoTracker.annotate(records,mules,[this](const mod::enemies::Mule& m){
+        cases->muleCargoTracker.annotate(records,mules,[this](const mod::enemies::Mule& m){
             const auto key=mod::worldmules::worldKey(m.uuid);const auto* owner=trapAuth.find(key);
             return !owner||owner->player==config.playerId;});
         // A record in a MULE post is named by the post's construction and slot, not its local carrier id (worldpost.h).
@@ -73,16 +74,16 @@ namespace mod_runtime {
          else health.available("mule_cargo",mod::nowMs());}
         if(!config.shareWorldCargo)return; // MULE identities above are also needed for stolen ledger cases.
         std::string why;auto origins=mod::worldgen::read(*sampler,&why);
-        if(origins.empty()&&!why.empty()){if(!worldGenNoted){worldGenNoted=true;note(("WCARGO generators unavailable: "+why+" (generated lost cargo stays per game)\n").c_str());}
+        if(origins.empty()&&!why.empty()){if(!cases->worldGenNoted){cases->worldGenNoted=true;note(("WCARGO generators unavailable: "+why+" (generated lost cargo stays per game)\n").c_str());}
             health.unavailable("share_world_cargo","cannot read the game's lost cargo spots, so lost cargo made in the open world stays per game; story cases are shared as usual",mod::nowMs());return;}
         health.available("share_world_cargo",mod::nowMs());
         mod::worldgen::annotate(records,origins);
-        for(auto& line:worldWatch.update(records,origins,full))note((line+"\n").c_str());
+        for(auto& line:cases->worldWatch.update(records,origins,full))note((line+"\n").c_str());
     }
     // The health table's asked-for states and "now" texts for the story and cargo features (modstatus.h). The refusals and the
     // failures are reported at their own sites; this says what is asked for and what each is doing, once a second.
     void Runtime::tickHealth(uint64_t now){
-        if(now<healthAt+1000)return;healthAt=now;
+        if(now<cases->healthAt+1000)return;cases->healthAt=now;
         health.ask("case_ledger",config.caseLedger,now);
         health.ask("order_cargo",config.caseLedger,now);
         health.ask("case_markers",config.caseMarkers,now);
@@ -109,9 +110,9 @@ namespace mod_runtime {
             {"host_fights",config.hostFights||config.joinFights},{"group_gazer_authority",config.groupGazerAuthority}};
          for(auto& a:asked)health.ask(a.first,a.second,now);}
         health.waiting("case_ledger",config.caseLedger&&!caseCore?"waiting for the server":"",now);
-        health.waiting("world_cargo_veto",config.shareWorldCargo&&!worldCargoVetoUp?"waiting for the server":"",now);
+        health.waiting("world_cargo_veto",config.shareWorldCargo&&!cases->worldCargoVetoUp?"waiting for the server":"",now);
         health.waiting("story_panel",config.storyPanel&&!storyPanelUp&&storyPanelWhy.empty()?"waiting for the game world":"",now);
-        health.waiting("share_world_cargo",config.shareWorldCargo&&caseCore&&!worldCargoOn?"this server does not share lost cargo":"",now);
+        health.waiting("share_world_cargo",config.shareWorldCargo&&caseCore&&!cases->worldCargoOn?"this server does not share lost cargo":"",now);
         if(caseCore)health.nowText("case_ledger",std::to_string(caseCore->mapped())+" cases shared");
         health.nowText("order_cargo",orderCaseCreate?"ready":"ready when a friend drops a case");
         health.nowText("case_markers",std::to_string(caseMarksNow.size())+(caseMarksNow.size()==1?" case marked, ":" cases marked, ")+std::to_string(casePinsNow.size())+(casePinsNow.size()==1?" map pin":" map pins"));
@@ -121,7 +122,7 @@ namespace mod_runtime {
         // The one-time notice (modstatus.h): a feature that stops working says so once through the game's own notice line.
         health.setKeyName(mod::modstatus::keyLabel(config.statusKey));
         for(auto& n:health.takeNotices())if(config.statusScreen)storyLines.push_back(mod::debugmenu::wide(n));
-        health.nowText("share_world_cargo",worldCargoSet.empty()?"no lost cargo known yet":std::to_string(worldCargoSet.size())+" lost cargo shared");
+        health.nowText("share_world_cargo",cases->worldCargoSet.empty()?"no lost cargo known yet":std::to_string(cases->worldCargoSet.size())+" lost cargo shared");
         health.nowText("mule_cargo","MULE loot kept the same for the group");
     }
     void Runtime::tickServerFailures(uint64_t now){
@@ -131,7 +132,7 @@ namespace mod_runtime {
     // pending; tickCasePoke sends it, at most one in CasePokeEveryMs. A refused or failed request changed nothing.
     void Runtime::casePokeWanted(mod::caseledger::Op op){
         using mod::caseledger::Op;
-        switch(op){case Op::Reserve:case Op::Release:case Op::Take:case Op::Put:case Op::Give:case Op::Deliver:case Op::Lose:case Op::Gone:case Op::Make:case Op::Fix:casePokePending=true;break;default:break;}
+        switch(op){case Op::Reserve:case Op::Release:case Op::Take:case Op::Put:case Op::Give:case Op::Deliver:case Op::Lose:case Op::Gone:case Op::Make:case Op::Fix:cases->casePokePending=true;break;default:break;}
     }
     void Runtime::tickCasePoke(uint64_t now){
         if(!caseCourier)return;
@@ -143,12 +144,12 @@ namespace mod_runtime {
             caseCourier->readNow();
 #endif
         }
-        if(!casePokePending||!crowd||(casePokeAt&&now-casePokeAt<CasePokeEveryMs))return;
+        if(!cases->casePokePending||!crowd||(cases->casePokeAt&&now-cases->casePokeAt<CasePokeEveryMs))return;
         if(!cache.available)return;
-        if(crowd->client().signal(ds::broadcast::SignalKind::CasesChanged,++casePokeSerial,0,cache.local.position,now)){
-            casePokePending=false;casePokeAt=now;++casePokesSent;
+        if(crowd->client().signal(ds::broadcast::SignalKind::CasesChanged,++cases->casePokeSerial,0,cache.local.position,now)){
+            cases->casePokePending=false;cases->casePokeAt=now;++casePokesSent;
             if(caseLog("poke",now,10000))note(("CASES poke sent ("+std::to_string(casePokesSent)+" so far, "+std::to_string(casePokesGot)+" heard)\n").c_str());}
-        else if(!crowd->client().online())casePokePending=false;   // alone on the server: nobody to tell
+        else if(!crowd->client().online())cases->casePokePending=false;   // alone on the server: nobody to tell
     }
     void Runtime::tickCaseLedger(uint64_t now){
         using namespace mod::caseledger;
@@ -156,15 +157,15 @@ namespace mod_runtime {
         if(!caseCourier){
 #ifndef MOD_FAKE_NETWORK
             if(!cargoCreate||!cargoGive||!cargoDelete||!cargoManagerSlot){
-                if(!caseUnavailableNoted){caseUnavailableNoted=true;note("CASES unavailable: the game's cargo calls were not found\n");
+                if(!cases->caseUnavailableNoted){cases->caseUnavailableNoted=true;note("CASES unavailable: the game's cargo calls were not found\n");
                     health.unavailable("case_ledger","cannot find the game's cargo functions, so story cases and cargo are not shared; your own cargo works as usual",mod::nowMs());}
                 return;}
-            caseRecords=[this](bool full){
+            cases->caseRecords=[this](bool full){
                 uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager)return std::vector<mod::cargo::Record>{};
                 bool whole=false;auto r=cargoSnap.take(*sampler,manager,cargoManagerVtable,mod::nowMs(),mod::activeTimers().cargoFullScanMs,&whole);(void)full;
                 if(!r.empty())worldCargoMark(r,whole);
                 return r;};
-            caseTag=[this](uint32_t index,uint64_t slot,const mod::worldcargo::Guid& g){
+            cases->caseTag=[this](uint32_t index,uint64_t slot,const mod::worldcargo::Guid& g){
                 uint64_t manager=0,vtable=0,handle=0,item=0;mod::worldcargo::Guid before{},after{};
                 if(index>=mod::cargo::MaxRecords||!sampler->read(cargoManagerSlot,&manager,8)||!manager||!sampler->read(manager,&vtable,8)||vtable!=cargoManagerVtable||
                    !mod::cargo::readRecordField(*sampler,manager,index,mod::game::DSBaggage2::Handle,&handle,8)||handle!=slot||!mod::cargo::readRecordField(*sampler,manager,index,mod::game::DSBaggage2::Item,&item,8)||!item||
@@ -176,10 +177,10 @@ namespace mod_runtime {
                 return false;
 #endif
             };
-            caseMake=[this](uint32_t hash,const std::array<double,3>& p){mod::puppet::Transform t;t.position=p;t.rotation={1,0,0,0,1,0,0,0,1};cargoCreate(hash,t);};
-            caseAdd=[this](uint32_t hash){cargoGive(hash);};
-            caseRemove=[this](uint32_t index){cargoDelete(index);};
-            caseWrite=[this](uint32_t index,uint64_t slot,unsigned offset,const float* values){
+            cases->caseMake=[this](uint32_t hash,const std::array<double,3>& p){mod::puppet::Transform t;t.position=p;t.rotation={1,0,0,0,1,0,0,0,1};cargoCreate(hash,t);};
+            cases->caseAdd=[this](uint32_t hash){cargoGive(hash);};
+            cases->caseRemove=[this](uint32_t index){cargoDelete(index);};
+            cases->caseWrite=[this](uint32_t index,uint64_t slot,unsigned offset,const float* values){
                 if(index>=mod::cargo::MaxRecords||(offset!=mod::game::DSBaggage2::Life&&offset!=mod::game::DSBaggage2::Amount)||!std::isfinite(values[0])||
                    (offset==mod::game::DSBaggage2::Life&&!std::isfinite(values[1]))||(offset==mod::game::DSBaggage2::Amount&&(values[0]<=0||values[0]>1e6f)))return false;
                 uint64_t manager=0,vtable=0;
@@ -193,7 +194,7 @@ namespace mod_runtime {
                 return false;
 #endif
             };
-            caseMove=[this](uint32_t index,uint64_t slot,const std::array<double,3>& at){
+            cases->caseMove=[this](uint32_t index,uint64_t slot,const std::array<double,3>& at){
                 // The game's placing call (2cb2e00, research H7b): place and entity together; the case keeps its rotation.
                 if(!cargoPlace||index>=mod::cargo::MaxRecords)return false;
                 uint64_t manager=0,vtable=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager||!sampler->read(manager,&vtable,8)||vtable!=cargoManagerVtable)return false;
@@ -202,12 +203,12 @@ namespace mod_runtime {
                 if(handle!=slot||!item||head[mod::game::DSBaggage2::Where]!=mod::cargo::InWorld)return false;
                 mod::puppet::Transform t;t.position=at;std::memcpy(t.rotation.data(),head+mod::game::DSBaggage2::Rotation,36);
                 cargoPlace(manager+mod::game::DSBaggage2Manager::Records+mod::game::DSBaggage2Manager::RecordStride*index,t);return true;};
-            caseMakeUnit=[this](const mod::caseledger::Action& a,const std::array<double,3>& at){
+            cases->caseMakeUnit=[this](const mod::caseledger::Action& a,const std::array<double,3>& at){
                 needOrderCaseCreate();if(!orderCaseCreate)return false;
                 mod::orderload::Case c;c.tag.mission=a.mission;c.tag.unit=uint8_t(a.unit);c.tag.type=a.type;c.tag.flags=a.flags;c.tag.item=a.item;
                 c.tag.life[0]=a.life[0];c.tag.life[1]=a.life[1];c.name=a.hash;c.id=mod::orderload::handle(a.mission,uint8_t(a.unit));
                 c.position=at;c.rotation={1,0,0,0,1,0,0,0,1};return orderCaseCreate(c);};
-            caseVeto=[this](uint32_t index,uint64_t slot,bool on){
+            cases->caseVeto=[this](uint32_t index,uint64_t slot,bool on){
                 // The game's candidate scans (E, grab, the cargo menu) skip a record with +204 bit 31 (research H4b, live
                 // 2026-12-02). Written in place on the game thread, only to the record that still has this handle.
                 if(index>=mod::cargo::MaxRecords)return false;
@@ -223,21 +224,21 @@ namespace mod_runtime {
 #endif
             };
 #else
-            caseRecords=[this](bool){return fakeLedger;};
-            caseTag=[this](uint32_t index,uint64_t slot,const mod::worldcargo::Guid& g){
+            cases->caseRecords=[this](bool){return fakeLedger;};
+            cases->caseTag=[this](uint32_t index,uint64_t slot,const mod::worldcargo::Guid& g){
                 for(auto& r:fakeLedger)if(r.index==index&&r.slot==slot)return mod::worldcargo::tag(r.origin,g);
                 return false;};
-            caseMake=[this](uint32_t hash,const std::array<double,3>& p){
-                mod::cargo::Record r;r.slot=fakeLedgerSlot+=0x10;r.index=fakeLedgerNext++;r.hash=hash;r.position=p;r.state=uint32_t(mod::cargo::InWorld)<<8|mod::cargo::SharedKind;fakeLedger.push_back(r);};
-            caseAdd=[this](uint32_t hash){
-                mod::cargo::Record r;r.slot=fakeLedgerSlot+=0x10;r.index=fakeLedgerNext++;r.hash=hash;r.position=swapAxes(cache.local.position);r.state=uint32_t(mod::cargo::OnPorter)<<8|mod::cargo::SharedKind;r.carrier=mod::cargo::CarrierPlayer;r.carrierId=0;fakeLedger.push_back(r);};
-            caseRemove=[this](uint32_t index){for(auto it=fakeLedger.begin();it!=fakeLedger.end();++it)if(it->index==index){fakeLedger.erase(it);break;}};
-            caseMove=[this](uint32_t index,uint64_t slot,const std::array<double,3>& at){for(auto& r:fakeLedger)if(r.index==index&&r.slot==slot&&mod::cargo::location(r)==mod::cargo::InWorld){r.position=at;return true;}return false;};
-            caseMakeUnit=[this](const mod::caseledger::Action& a,const std::array<double,3>& at){
-                mod::cargo::Record r;r.slot=fakeLedgerSlot+=0x10;r.index=fakeLedgerNext++;r.hash=a.hash;r.position=at;r.state=uint32_t(mod::cargo::InWorld)<<8|5;
+            cases->caseMake=[this](uint32_t hash,const std::array<double,3>& p){
+                mod::cargo::Record r;r.slot=cases->fakeLedgerSlot+=0x10;r.index=cases->fakeLedgerNext++;r.hash=hash;r.position=p;r.state=uint32_t(mod::cargo::InWorld)<<8|mod::cargo::SharedKind;fakeLedger.push_back(r);};
+            cases->caseAdd=[this](uint32_t hash){
+                mod::cargo::Record r;r.slot=cases->fakeLedgerSlot+=0x10;r.index=cases->fakeLedgerNext++;r.hash=hash;r.position=swapAxes(cache.local.position);r.state=uint32_t(mod::cargo::OnPorter)<<8|mod::cargo::SharedKind;r.carrier=mod::cargo::CarrierPlayer;r.carrierId=0;fakeLedger.push_back(r);};
+            cases->caseRemove=[this](uint32_t index){for(auto it=fakeLedger.begin();it!=fakeLedger.end();++it)if(it->index==index){fakeLedger.erase(it);break;}};
+            cases->caseMove=[this](uint32_t index,uint64_t slot,const std::array<double,3>& at){for(auto& r:fakeLedger)if(r.index==index&&r.slot==slot&&mod::cargo::location(r)==mod::cargo::InWorld){r.position=at;return true;}return false;};
+            cases->caseMakeUnit=[this](const mod::caseledger::Action& a,const std::array<double,3>& at){
+                mod::cargo::Record r;r.slot=cases->fakeLedgerSlot+=0x10;r.index=cases->fakeLedgerNext++;r.hash=a.hash;r.position=at;r.state=uint32_t(mod::cargo::InWorld)<<8|5;
                 r.mission=a.mission;r.unit=uint8_t(a.unit);r.item=a.item;r.type=a.type;r.flags=1u<<20;fakeLedger.push_back(r);return true;};
-            caseVeto=[this](uint32_t index,uint64_t slot,bool on){for(auto& r:fakeLedger)if(r.index==index&&r.slot==slot){r.flags=on?(r.flags|0x80000000u):(r.flags&0x7fffffffu);return true;}return false;};
-            caseWrite=[this](uint32_t index,uint64_t slot,unsigned offset,const float* values){
+            cases->caseVeto=[this](uint32_t index,uint64_t slot,bool on){for(auto& r:fakeLedger)if(r.index==index&&r.slot==slot){r.flags=on?(r.flags|0x80000000u):(r.flags&0x7fffffffu);return true;}return false;};
+            cases->caseWrite=[this](uint32_t index,uint64_t slot,unsigned offset,const float* values){
                 for(auto& r:fakeLedger)if(r.index==index&&r.slot==slot){
                     if(offset==0x30){r.life[0]=values[0];r.life[1]=values[1];return true;}
                     if(offset==0x100){r.amount=values[0];return true;}}
@@ -256,7 +257,7 @@ namespace mod_runtime {
         }
         // The answers and feeds that came in since the last tick, whatever the game is doing.
         for(auto& a:caseCourier->answers()){
-            auto sent=caseSent.find(a.tag);CaseSent what;if(sent!=caseSent.end()){what=sent->second;caseSent.erase(sent);}
+            auto sent=cases->caseSent.find(a.tag);CaseState::CaseSent what;if(sent!=cases->caseSent.end()){what=sent->second;cases->caseSent.erase(sent);}
             ++caseCount.sent;
             const std::string line=std::string(opName(what.op));
 #ifndef MOD_MUTANT_CASES_POKE_NOT_SENT
@@ -277,24 +278,24 @@ namespace mod_runtime {
                 const bool chatty=what.op==Op::Reserve||what.op==Op::Release||what.op==Op::Life;
                 if(a.status!=200||!chatty||caseLog(line+what.id,now,10000))
                     note(("CASES "+line+" "+(what.id.empty()&&r.hasCase?r.c.id:what.id)+(what.op==Op::Life?" ("+std::to_string(what.count)+" cases)":std::string())+" -> status "+std::to_string(a.status)+(r.code.empty()?"":" ("+r.code+")")+(a.status==200?std::string():": "+a.body.substr(0,160))+"\n").c_str());}
-            if(what.op==Op::Give){auto g=caseGiveTo.find(a.tag);
-                if(g!=caseGiveTo.end()){if(a.status==200){const std::string t="You handed your cargo to "+g->second+".";storyLines.push_back(std::u16string(t.begin(),t.end()));}caseGiveTo.erase(g);}}
+            if(what.op==Op::Give){auto g=cases->caseGiveTo.find(a.tag);
+                if(g!=cases->caseGiveTo.end()){if(a.status==200){const std::string t="You handed your cargo to "+g->second+".";storyLines.push_back(std::u16string(t.begin(),t.end()));}cases->caseGiveTo.erase(g);}}
             caseCore->reply(a.tag,a.status,a.body,now);
-            auto reply=parseReply(a.status,a.body);if(reply.hasCase&&!reply.c.id.empty()&&(reply.c.id[0]=='w'||reply.c.id[0]=='g')&&worldCargoSet.insert(reply.c.id).second){mod::worldcargo::set(config.shareWorldCargo&&worldCargoOn,worldCargoSet);worldCargoSave();}}
+            auto reply=parseReply(a.status,a.body);if(reply.hasCase&&!reply.c.id.empty()&&(reply.c.id[0]=='w'||reply.c.id[0]=='g')&&cases->worldCargoSet.insert(reply.c.id).second){mod::worldcargo::set(config.shareWorldCargo&&cases->worldCargoOn,cases->worldCargoSet);worldCargoSave();}}
         for(auto& f:caseCourier->feeds()){
-            if(f.status==403){if(!worldCargoSet.empty()){worldCargoSet.clear();worldCargoSave();}worldCargoOn=false;mod::worldcargo::set(false,{});Feed off;off.read=true;off.on=false;off.worldOn=false;caseCore->feed(off,now);}
+            if(f.status==403){if(!cases->worldCargoSet.empty()){cases->worldCargoSet.clear();worldCargoSave();}cases->worldCargoOn=false;mod::worldcargo::set(false,{});Feed off;off.read=true;off.on=false;off.worldOn=false;caseCore->feed(off,now);}
             ++caseCount.fed;
-            if(!caseFeedNoted&&f.feed.read){caseFeedNoted=true;note(("CASES the server lists "+std::to_string(f.feed.cases.size())+" cases near this porter"+(f.feed.on?"":" (cargo is off there)")+"\n").c_str());}
+            if(!cases->caseFeedNoted&&f.feed.read){cases->caseFeedNoted=true;note(("CASES the server lists "+std::to_string(f.feed.cases.size())+" cases near this porter"+(f.feed.on?"":" (cargo is off there)")+"\n").c_str());}
             if(f.feed.read&&!f.feed.me.empty())caseAccount=f.feed.me;   // a porter who has only been given cases knows his account from the read
-            if(f.feed.read){worldCargoOn=f.feed.on&&f.feed.worldOn;
+            if(f.feed.read){cases->worldCargoOn=f.feed.on&&f.feed.worldOn;
                 if(f.feed.worldSetKnown){
-                    if(f.feed.full){worldCargoSnapshot.clear();worldCargoSnapshotPending=true;}
-                    bool changed=false;for(auto& id:f.feed.worldSet)changed=worldCargoSet.insert(id).second||changed;
-                    if(worldCargoSnapshotPending){worldCargoSnapshot.insert(f.feed.worldSet.begin(),f.feed.worldSet.end());if(!f.feed.more){changed=changed||worldCargoSet!=worldCargoSnapshot;worldCargoSet=std::move(worldCargoSnapshot);worldCargoSnapshotPending=false;}}
+                    if(f.feed.full){cases->worldCargoSnapshot.clear();cases->worldCargoSnapshotPending=true;}
+                    bool changed=false;for(auto& id:f.feed.worldSet)changed=cases->worldCargoSet.insert(id).second||changed;
+                    if(cases->worldCargoSnapshotPending){cases->worldCargoSnapshot.insert(f.feed.worldSet.begin(),f.feed.worldSet.end());if(!f.feed.more){changed=changed||cases->worldCargoSet!=cases->worldCargoSnapshot;cases->worldCargoSet=std::move(cases->worldCargoSnapshot);cases->worldCargoSnapshotPending=false;}}
                     if(changed)worldCargoSave();}
-                mod::worldcargo::set(config.shareWorldCargo&&worldCargoOn,worldCargoSet);}
-            caseCore->feed(f.feed,now);caseReadAt=0;}
-        const auto denied=mod::worldcargo::denied();if(denied!=worldCargoDenied){worldCargoDenied=denied;noteLimited("wveto",5000,"WCARGO creation veto: "+std::to_string(denied)+" claimed or retired creations suppressed");}
+                mod::worldcargo::set(config.shareWorldCargo&&cases->worldCargoOn,cases->worldCargoSet);}
+            caseCore->feed(f.feed,now);cases->caseReadAt=0;}
+        const auto denied=mod::worldcargo::denied();if(denied!=cases->worldCargoDenied){cases->worldCargoDenied=denied;noteLimited("wveto",5000,"WCARGO creation veto: "+std::to_string(denied)+" claimed or retired creations suppressed");}
         tickCasePoke(now);
 #ifndef MOD_FAKE_NETWORK
         // Count the game's loading screens (rising edges) on every call: the ledger tick below may not run during a load, and
@@ -303,8 +304,8 @@ namespace mod_runtime {
             const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
             if(u.flagsKnown){
                 const bool loading=((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)))!=0;
-                if(loading&&!caseLoadingNow)++caseLoads;
-                caseLoadingNow=loading;}}
+                if(loading&&!cases->caseLoadingNow)++cases->caseLoads;
+                cases->caseLoadingNow=loading;}}
 #endif
         // Nothing is done to the game while it is not in play.
         if(!cache.available||cache.gated||inEvent)return;
@@ -315,28 +316,28 @@ namespace mod_runtime {
             if(sampler&&sampler->read(cargoManagerSlot,&manager,8)&&manager)t=mod::pickuptarget::read(*sampler,sampler->base,anchorNow().entity,manager,why);
             else why="the cargo manager is not readable";
             uint8_t where=0;
-            if(caseWatchIndex>=0&&manager&&sampler->read(manager+mod::game::DSBaggage2Manager::Records+mod::game::DSBaggage2Manager::RecordStride*uint64_t(caseWatchIndex)+mod::game::DSBaggage2::Where,&where,1)){
-                if(caseWatchWhere==mod::cargo::InWorld&&where==mod::cargo::OnPorter){caseReadAt=0;
-                    if(caseLog("pickedup",now,5000))note(("CASES picked up record "+std::to_string(caseWatchIndex)+": the ledger runs at once\n").c_str());}
-                caseWatchWhere=where;}
-            if(t&&t->candidate>=0&&t->candidate!=caseWatchIndex){caseWatchIndex=t->candidate;caseWatchWhere=0;
+            if(cases->caseWatchIndex>=0&&manager&&sampler->read(manager+mod::game::DSBaggage2Manager::Records+mod::game::DSBaggage2Manager::RecordStride*uint64_t(cases->caseWatchIndex)+mod::game::DSBaggage2::Where,&where,1)){
+                if(cases->caseWatchWhere==mod::cargo::InWorld&&where==mod::cargo::OnPorter){cases->caseReadAt=0;
+                    if(caseLog("pickedup",now,5000))note(("CASES picked up record "+std::to_string(cases->caseWatchIndex)+": the ledger runs at once\n").c_str());}
+                cases->caseWatchWhere=where;}
+            if(t&&t->candidate>=0&&t->candidate!=cases->caseWatchIndex){cases->caseWatchIndex=t->candidate;cases->caseWatchWhere=0;
                 // What the porter's E would take, for a live check of a pick-up that does nothing: the record's item, category, condition and
                 // the game's own flags (+204: bit 31 is the veto, 0x300 hides it from the scans) and the case it is.
-                if(manager){uint32_t hash=0,flags=0;uint8_t cat=0,loc=0;float life[2]{};const uint64_t rec=manager+mod::game::DSBaggage2Manager::Records+mod::game::DSBaggage2Manager::RecordStride*uint64_t(caseWatchIndex);
+                if(manager){uint32_t hash=0,flags=0;uint8_t cat=0,loc=0;float life[2]{};const uint64_t rec=manager+mod::game::DSBaggage2Manager::Records+mod::game::DSBaggage2Manager::RecordStride*uint64_t(cases->caseWatchIndex);
                     sampler->read(rec+mod::game::DSBaggage2::Hash,&hash,4);sampler->read(rec+mod::game::DSBaggage2::Flags,&flags,4);sampler->read(rec+mod::game::DSBaggage2::Category,&cat,1);sampler->read(rec+mod::game::DSBaggage2::Where,&loc,1);sampler->read(rec+mod::game::DSBaggage2::Life,life,8);
                     std::string id;if(caseCore){uint64_t h=0;if(sampler->read(rec+mod::game::DSBaggage2::Handle,&h,8))id=caseCore->caseOf(h);}
-                    char line[256];std::snprintf(line,sizeof line,"CASES pickup candidate record %d item %u cat %u loc %u life %g,%g flags 0x%x case %s\n",caseWatchIndex,hash,unsigned(cat),unsigned(loc),life[0],life[1],flags,id.empty()?"-":id.c_str());
+                    char line[256];std::snprintf(line,sizeof line,"CASES pickup candidate record %d item %u cat %u loc %u life %g,%g flags 0x%x case %s\n",cases->caseWatchIndex,hash,unsigned(cat),unsigned(loc),life[0],life[1],flags,id.empty()?"-":id.c_str());
                     if(caseLog("candidate",now,1000))note(line);}}
-            if(!t&&caseTargetAt++==0)note(("CASES pickup target unknown: "+why+"\n").c_str());
+            if(!t&&cases->caseTargetAt++==0)note(("CASES pickup target unknown: "+why+"\n").c_str());
         }
 #endif
-        if(now-caseReadAt<250)return;
-        caseReadAt=now;
-        const bool full=!caseFullAt||now-caseFullAt>=mod::activeTimers().cargoFullScanMs;if(full)caseFullAt=now;   // the fake world's reader; the game's is cargoSnap's
+        if(now-cases->caseReadAt<250)return;
+        cases->caseReadAt=now;
+        const bool full=!cases->caseFullAt||now-cases->caseFullAt>=mod::activeTimers().cargoFullScanMs;if(full)cases->caseFullAt=now;   // the fake world's reader; the game's is cargoSnap's
 #ifndef MOD_FAKE_NETWORK
         {auto anchor=anchorNow();if(!anchor.entity||!anchor.pose.available)return;}
 #endif
-        Tick in;in.records=caseRecords(full);
+        Tick in;in.records=cases->caseRecords(full);
 #ifndef MOD_FAKE_NETWORK
         if(in.records.empty())return;
 #endif
@@ -348,8 +349,8 @@ namespace mod_runtime {
 #endif
         for(auto& [m,x]:in.missions)x.destination=swapAxes(x.destination);
         {std::string line;for(auto& [m,x]:in.missions){line+=" "+std::to_string(m)+"("+std::to_string(x.delivered.size())+" delivered"+(x.hasDestination?", destination known":"")+")";}
-         if(line!=caseMissionsNoted){caseMissionsNoted=line;note(("CASES orders under way:"+(line.empty()?std::string(" none"):line)+"\n").c_str());}}
-        in.porter=cache.local.position;in.porterKnown=true;in.area=int64_t(gameArea);in.account=caseAccount;in.now=now;in.world=anchorNow().entity;in.loads=caseLoads;
+         if(line!=cases->caseMissionsNoted){cases->caseMissionsNoted=line;note(("CASES orders under way:"+(line.empty()?std::string(" none"):line)+"\n").c_str());}}
+        in.porter=cache.local.position;in.porterKnown=true;in.area=int64_t(gameArea);in.account=caseAccount;in.now=now;in.world=anchorNow().entity;in.loads=cases->caseLoads;
 #ifndef MOD_FAKE_NETWORK
 #endif
 #ifdef MOD_FAKE_NETWORK
@@ -359,15 +360,15 @@ namespace mod_runtime {
 #endif
         caseCourier->place(in.area,in.porter[0],in.porter[2]);
         // An item given to the porter that no record shows after 8 s: put on the ground at his feet instead.
-        for(auto it=caseGives.begin();it!=caseGives.end();){
+        for(auto it=cases->caseGives.begin();it!=cases->caseGives.end();){
             bool seen=false;for(auto& r:in.records)if(caseCore->caseOf(r.slot)==it->id)seen=true;
-            if(seen){it=caseGives.erase(it);continue;}
-            if(now-it->at>=AddWaitMs){++caseCount.failed;health.fail("case_ledger","a case given to you did not appear in the game",mod::nowMs());note(("CASES no record of "+it->id+" appeared after 8 s: set down at his feet\n").c_str());caseCore->addFailed(it->id,now);it=caseGives.erase(it);continue;}
+            if(seen){it=cases->caseGives.erase(it);continue;}
+            if(now-it->at>=AddWaitMs){++caseCount.failed;health.fail("case_ledger","a case given to you did not appear in the game",mod::nowMs());note(("CASES no record of "+it->id+" appeared after 8 s: set down at his feet\n").c_str());caseCore->addFailed(it->id,now);it=cases->caseGives.erase(it);continue;}
             ++it;}
         caseLoseWatch(in.records,now);
         auto out=caseCore->tick(in);
         for(auto& q:out.requests){
-            caseSent[q.tag]={q.op,q.op==Op::Life&&!q.lives.empty()?q.lives[0].id:q.id,q.op==Op::Life?q.lives.size():0};
+            cases->caseSent[q.tag]={q.op,q.op==Op::Life&&!q.lives.empty()?q.lives[0].id:q.id,q.op==Op::Life?q.lives.size():0};
             if(q.op==Op::Hello)note(("CASES hello sent: "+std::to_string(q.held.size())+" carried items\n").c_str());}
         caseCourier->send(std::move(out.requests));
         for(auto& a:out.actions){
@@ -378,23 +379,23 @@ namespace mod_runtime {
                 if(!mod::puppet::nativeMuleCargoReplace(*sampler,cargoManagerSlot,cargoManagerVtable,r,[this](const char* s){note(s);}))health.fail("mule_cargo","a MULE's cargo could not be replaced",mod::nowMs());break;}
             case Action::Create:{
                 const auto at=a.atFeet?swapAxes(in.porter):swapAxes(a.at);
-                if(a.unit>=0){if(!caseMakeUnit||!caseMakeUnit(a,at)){++caseCount.failed;health.fail("order_cargo","the game refused to make a friend's case",mod::nowMs());{const auto n=++caseRefusals[a.id];if(!(n&(n-1)))note(("CASES create "+a.id+" refused by the game's order cargo creator"+(n>1?" ("+std::to_string(n)+" times)":"")+"\n").c_str());}break;}}
-                else caseMake(a.hash,at);
+                if(a.unit>=0){if(!cases->caseMakeUnit||!cases->caseMakeUnit(a,at)){++caseCount.failed;health.fail("order_cargo","the game refused to make a friend's case",mod::nowMs());{const auto n=++cases->caseRefusals[a.id];if(!(n&(n-1)))note(("CASES create "+a.id+" refused by the game's order cargo creator"+(n>1?" ("+std::to_string(n)+" times)":"")+"\n").c_str());}break;}}
+                else cases->caseMake(a.hash,at);
                 ++caseCount.created;
                 o<<"CASES create "<<a.id<<" item "<<a.hash<<" at "<<at[0]<<","<<at[1]<<","<<at[2]<<(a.atFeet?" (his feet)":"")<<(a.unit>=0?" (unit of its order)":"")<<"\n";note(o.str().c_str());break;}
             case Action::Arrive:{
                 const auto at=swapAxes(a.at);
 #ifndef MOD_MUTANT_CASES_WIRE_NO_ARRIVE
-                if(!caseMakeUnit||!caseMakeUnit(a,at)){++caseCount.failed;health.fail("order_cargo","the game refused to make a friend's case",mod::nowMs());{const auto n=++caseRefusals[a.id];if(!(n&(n-1)))note(("CASES arrive "+a.id+" refused by the game's order cargo creator"+(n>1?" ("+std::to_string(n)+" times)":"")+"\n").c_str());}break;}
+                if(!cases->caseMakeUnit||!cases->caseMakeUnit(a,at)){++caseCount.failed;health.fail("order_cargo","the game refused to make a friend's case",mod::nowMs());{const auto n=++cases->caseRefusals[a.id];if(!(n&(n-1)))note(("CASES arrive "+a.id+" refused by the game's order cargo creator"+(n>1?" ("+std::to_string(n)+" times)":"")+"\n").c_str());}break;}
 #endif
                 ++caseCount.arrived;
                 o<<"CASES arrive "<<a.id<<" at "<<at[0]<<","<<at[1]<<","<<at[2]<<": the group delivered it, this game's copy waits at the destination\n";note(o.str().c_str());break;}
             case Action::AddToPorter:
-                caseAdd(a.hash);++caseCount.added;caseGives.push_back({a.id,a.hash,now});
+                cases->caseAdd(a.hash);++caseCount.added;cases->caseGives.push_back({a.id,a.hash,now});
                 o<<"CASES add "<<a.id<<" item "<<a.hash<<" to his load\n";note(o.str().c_str());break;
             case Action::Delete:
 #ifndef MOD_MUTANT_CASES_WIRE_NO_DELETE
-                caseRemove(a.index);
+                cases->caseRemove(a.index);
 #endif
                 ++caseCount.deleted;caseRepeated("deleted",a.id.empty()?"record "+std::to_string(a.index):a.id,now);
                 if(caseLog("delete"+std::to_string(a.slot),now,5000)){o<<"CASES delete record "<<a.index<<" item "<<a.hash<<"\n";note(o.str().c_str());}
@@ -402,32 +403,32 @@ namespace mod_runtime {
             case Action::Move:{
 #ifndef MOD_MUTANT_CASES_WIRE_NO_MOVE
                 const auto at=swapAxes(a.at);
-                if(caseMove(a.index,a.slot,at)){++caseCount.moves;caseRepeated("moved",a.id.empty()?"record "+std::to_string(a.index):a.id,now);
+                if(cases->caseMove(a.index,a.slot,at)){++caseCount.moves;caseRepeated("moved",a.id.empty()?"record "+std::to_string(a.index):a.id,now);
                     if(caseLog("move"+std::to_string(a.slot),now,5000)){o<<"CASES move "<<a.id<<" record "<<a.index<<" to "<<at[0]<<","<<at[1]<<","<<at[2]<<"\n";note(o.str().c_str());}}
                 else if(caseLog("movemiss",now,5000))note("CASES move not applied: the record changed or no place call\n");
 #endif
                 break;}
             case Action::Veto:
 #ifndef MOD_MUTANT_CASES_WIRE_NO_VETO
-                if(caseVeto(a.index,a.slot,a.on)){++caseCount.vetoes;caseRepeated("veto set",a.id.empty()?"record "+std::to_string(a.index):a.id,now);
+                if(cases->caseVeto(a.index,a.slot,a.on)){++caseCount.vetoes;caseRepeated("veto set",a.id.empty()?"record "+std::to_string(a.index):a.id,now);
                     if(caseLog("veto"+std::to_string(a.slot),now,5000)){o<<"CASES veto record "<<a.index<<(a.on?" on":" off")<<"\n";note(o.str().c_str());}}
                 else if(caseLog("vetomiss",now,5000))note("CASES veto not applied: the record changed\n");
 #endif
                 break;
             case Action::SetLife:
 #ifndef MOD_MUTANT_CASES_WIRE_NO_LIFE
-                if(caseWrite(a.index,a.slot,0x30,a.life)){++caseCount.setlife;caseRepeated("life written",a.id.empty()?"record "+std::to_string(a.index):a.id,now);
+                if(cases->caseWrite(a.index,a.slot,0x30,a.life)){++caseCount.setlife;caseRepeated("life written",a.id.empty()?"record "+std::to_string(a.index):a.id,now);
                     if(caseLog("setlife"+std::to_string(a.slot),now,5000)){o<<"CASES setlife "<<a.id<<" record "<<a.index<<" life "<<a.life[0]<<","<<a.life[1]<<"\n";note(o.str().c_str());}}
                 else if(caseLog("lifemiss",now,5000))note("CASES setlife not applied: the record changed or condition is invalid\n");
 #endif
                 break;
             case Action::Tag:{
-                mod::worldcargo::Guid g{};if(mod::worldcargo::guid(a.id,g)&&caseTag&&caseTag(a.index,a.slot,g))noteLimited("tag"+a.id,5000,"WCARGO tag verified "+a.id+" record "+std::to_string(a.index));
+                mod::worldcargo::Guid g{};if(mod::worldcargo::guid(a.id,g)&&cases->caseTag&&cases->caseTag(a.index,a.slot,g))noteLimited("tag"+a.id,5000,"WCARGO tag verified "+a.id+" record "+std::to_string(a.index));
                 else noteLimited("tagmiss"+a.id,5000,"WCARGO tag not verified "+a.id+"; reconciliation remains on");
                 break;}
             case Action::SetAmount:
 #ifndef MOD_MUTANT_CASES_WIRE_NO_AMOUNT
-                if(caseWrite(a.index,a.slot,0x100,&a.amount)){++caseCount.setamount;
+                if(cases->caseWrite(a.index,a.slot,0x100,&a.amount)){++caseCount.setamount;
                     o<<"CASES setamount "<<a.id<<" record "<<a.index<<" amount "<<a.amount<<"\n";note(o.str().c_str());}
                 else if(caseLog("amountmiss",now,5000))note("CASES setamount not applied: the record changed or amount is invalid\n");
 #endif
@@ -453,7 +454,7 @@ namespace mod_runtime {
         auto q=caseCore->give(slot,"","porter",now);
         if(!q){say("This cargo is being moved: try again in a moment.");return true;}
         q->toRelay=mod::handover::hex(target->id);
-        caseSent[q->tag]={q->op,q->id,0};caseGiveTo[q->tag]=target->name.empty()?std::string("the other porter"):target->name;
+        cases->caseSent[q->tag]={q->op,q->id,0};cases->caseGiveTo[q->tag]=target->name.empty()?std::string("the other porter"):target->name;
         note(("CASES give "+q->id+" to "+q->toRelay+"\n").c_str());
         std::vector<Request> one;one.push_back(*q);caseCourier->send(std::move(one));
 #else
@@ -463,16 +464,16 @@ namespace mod_runtime {
     }
     void Runtime::caseLoseWatch(const std::vector<mod::cargo::Record>& rs,uint64_t now){
         constexpr uint64_t DownWindowMs=30000;
-        if(vitalsSeen.known&&vitalsSeen.dead)caseDeadAt=now;
+        if(vitalsSeen.known&&vitalsSeen.dead)cases->caseDeadAt=now;
         std::set<uint64_t> here;for(auto& r:rs)here.insert(r.slot);
-        const bool down=caseDeadAt&&now-caseDeadAt<=DownWindowMs;
-        for(auto slot:caseCarried)if(!here.count(slot)&&down){
+        const bool down=cases->caseDeadAt&&now-cases->caseDeadAt<=DownWindowMs;
+        for(auto slot:cases->caseCarried)if(!here.count(slot)&&down){
 #ifndef MOD_MUTANT_CASES_WIRE_NO_LOSE
             caseCore->lost(slot);
 #endif
             if(caseLog("lost"+std::to_string(slot),now,5000))note("CASES a carried case was made lost cargo by the game\n");}
-        caseCarried.clear();
-        for(auto& r:rs)if(mod::cargo::location(r)==mod::cargo::OnPorter&&!caseCore->caseOf(r.slot).empty())caseCarried.insert(r.slot);
+        cases->caseCarried.clear();
+        for(auto& r:rs)if(mod::cargo::location(r)==mod::cargo::OnPorter&&!caseCore->caseOf(r.slot).empty())cases->caseCarried.insert(r.slot);
     }
 #ifdef MOD_FAKE_NETWORK
     // The fake world's cargo (mod_test_cases): "add HASH ground X Y Z" (game axes), "add HASH carried", "pick HASH" (the
@@ -483,19 +484,19 @@ namespace mod_runtime {
         const auto here=swapAxes(cache.local.position);
         // A record with a mission and unit is a unit of an order (the game's story cargo: kind 5, the order's tag in its fields).
         auto fresh=[&](uint32_t hash,uint8_t where,const std::array<double,3>& at,uint64_t mission=0,int unit=-1){
-            mod::cargo::Record r;r.slot=fakeLedgerSlot+=0x10;r.index=fakeLedgerNext++;r.hash=hash;r.position=at;r.state=uint32_t(where)<<8|(unit>=0?5:mod::cargo::SharedKind);
+            mod::cargo::Record r;r.slot=cases->fakeLedgerSlot+=0x10;r.index=cases->fakeLedgerNext++;r.hash=hash;r.position=at;r.state=uint32_t(where)<<8|(unit>=0?5:mod::cargo::SharedKind);
             if(where==mod::cargo::OnPorter){r.carrier=mod::cargo::CarrierPlayer;r.carrierId=0;}
             if(unit>=0){r.mission=mission;r.unit=uint8_t(unit);r.item=5;r.type=1;r.flags=1u<<20;}
             fakeLedger.push_back(r);};
         if(verb=="place"){
             std::string id;uint32_t hash=0;std::array<double,3> at{};in>>id>>hash>>at[0]>>at[1]>>at[2];mod::worldcargo::Guid g{};
             if(in.fail()||!hash||!mod::worldcargo::guid("w"+id,g))return 0;
-            mod::cargo::Record r;r.origin=g;r.hash=hash;r.position=at;r.state=uint32_t(mod::cargo::InWorld)<<8;fakeLocators["w"+id]=r;return 1;}
+            mod::cargo::Record r;r.origin=g;r.hash=hash;r.position=at;r.state=uint32_t(mod::cargo::InWorld)<<8;cases->fakeLocators["w"+id]=r;return 1;}
         if(verb=="stream"){
-            for(auto& kv:fakeLocators){bool exists=false;for(auto& r:fakeLedger)if(r.origin==kv.second.origin)exists=true;
-                if(exists||mod::worldcargo::veto(config.caseLedger&&config.shareWorldCargo&&worldCargoOn,worldCargoSet,kv.second.origin))continue;
-                auto r=kv.second;r.slot=fakeLedgerSlot+=0x10;r.index=fakeLedgerNext++;fakeLedger.push_back(r);}return 1;}
-        if(verb=="loadscreen"){++caseLoads;return 1;}   // a loading screen of the game with nothing else changed (the same save loaded again)
+            for(auto& kv:cases->fakeLocators){bool exists=false;for(auto& r:fakeLedger)if(r.origin==kv.second.origin)exists=true;
+                if(exists||mod::worldcargo::veto(config.caseLedger&&config.shareWorldCargo&&cases->worldCargoOn,cases->worldCargoSet,kv.second.origin))continue;
+                auto r=kv.second;r.slot=cases->fakeLedgerSlot+=0x10;r.index=cases->fakeLedgerNext++;fakeLedger.push_back(r);}return 1;}
+        if(verb=="loadscreen"){++cases->caseLoads;return 1;}   // a loading screen of the game with nothing else changed (the same save loaded again)
         if(verb=="add"){
             uint32_t hash=0;std::string where;in>>hash>>where;if(!hash)return 0;
             std::array<double,3> at=here;if(where!="carried"){in>>at[0]>>at[1]>>at[2];if(where!="ground"||in.fail())return 0;}
@@ -569,17 +570,17 @@ namespace mod_runtime {
         // "unlink UID": the game's node of that generator lets go of its record (the record stays).
         if(verb=="gen"||verb=="regen"){
             uint32_t uid=0;in>>uid;if(!uid)return 0;
-            FakeGen g;
+            CaseState::FakeGen g;
             if(verb=="gen"){in>>g.seed>>g.hash>>g.at[0]>>g.at[1]>>g.at[2];if(in.fail()||!g.hash)return 0;}
-            else{auto old=fakeGens.find(uid);if(old==fakeGens.end())return 0;g=old->second;uint32_t seed=0;if(in>>seed)g.seed=seed;
+            else{auto old=cases->fakeGens.find(uid);if(old==cases->fakeGens.end())return 0;g=old->second;uint32_t seed=0;if(in>>seed)g.seed=seed;
                 for(auto& r:fakeLedger)if(r.generator==uid)return 0;}
-            fakeGens[uid]=g;
-            if(mod::worldcargo::veto(config.caseLedger&&config.shareWorldCargo&&worldCargoOn,worldCargoSet,{},uid,g.seed))return 1;
-            mod::cargo::Record r;r.slot=fakeLedgerSlot+=0x10;r.index=fakeLedgerNext++;r.hash=g.hash;r.position=g.at;r.state=uint32_t(mod::cargo::InWorld)<<8;r.generator=uid;r.round=g.seed;
+            cases->fakeGens[uid]=g;
+            if(mod::worldcargo::veto(config.caseLedger&&config.shareWorldCargo&&cases->worldCargoOn,cases->worldCargoSet,{},uid,g.seed))return 1;
+            mod::cargo::Record r;r.slot=cases->fakeLedgerSlot+=0x10;r.index=cases->fakeLedgerNext++;r.hash=g.hash;r.position=g.at;r.state=uint32_t(mod::cargo::InWorld)<<8;r.generator=uid;r.round=g.seed;
             fakeLedger.push_back(r);return 1;}
         if(verb=="unlink"){uint32_t uid=0;in>>uid;bool any=false;for(auto& r:fakeLedger)if(r.generator==uid){r.generator=0;r.round=0;any=true;}return any?1:0;}
-        if(verb=="reload"){for(auto& r:fakeLedger)r.slot=fakeLedgerSlot+=0x10;return 1;}
-        if(verb=="cache-reload"){worldCargoSet.clear();worldCargoStart();return 1;}
+        if(verb=="reload"){for(auto& r:fakeLedger)r.slot=cases->fakeLedgerSlot+=0x10;return 1;}
+        if(verb=="cache-reload"){cases->worldCargoSet.clear();worldCargoStart();return 1;}
         if(verb=="clear"){fakeLedger.clear();return 1;}
         return 0;
     }
