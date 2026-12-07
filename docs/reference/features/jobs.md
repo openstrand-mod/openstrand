@@ -790,6 +790,10 @@ MULEs, Demens) defaults to `sync=authority`; `sync=owner` keeps the owner's plac
   3 s): lowered to that, never raised (`ENEMYHIT carried key 0x.. from P life a -> b stamina a -> b`); without it a
   member came back to full at every hand-over and the blows that made the hand-over (threat) were lost. Life is still
   shared by the trap's `shared_life` (`traplife`).
+- **A trap started again:** its members get the same keys as the last run's. Each member's authority belongs to the
+  spawn that made it, so a new spawn starts over with the trap's owner at epoch 0 in every game. Before this, a game
+  that still held the last run's authority took the other game's copy for the awake one while that game took its copy
+  for the awake one, both stayed asleep until the stale rule (3 s), and the late stale claim could land just as a fight began.
 - **Lab:** `authority [tag K]` prints a line per member: `AUTHORITY tag:K group G KIND member M key 0x.. player P epoch
   E mine yes|no handovers N claims N pin P|- heard_ms N puppet yes|no asleep yes|no steps N snaps N sleeps N wakes N`,
   `threat_pP T` per Sam with a score, `cond`, `life` and `stamina` of the copy (now/full), then `AUTHORITY N member(s), this game player P,
@@ -802,7 +806,7 @@ MULEs, Demens) defaults to `sync=authority`; `sync=owner` keeps the owner's plac
   rows carry `auth`, `auth_epoch`, `auth_mine`, `puppet`, `puppet_steps`, `cond`, `engaged`, `noticed`, `suspicion`.
 - **Tests:** `make -C mod authority-test` (three games: hand-over after the hold, every game agrees, hysteresis, a
   moment nearer, two claims at once, a silent authority, nobody near, the lab pin, the epoch in the key, puppet steps,
-  threat, able, the lab verbs; 22 mutants); `enemyhit-test` (the container and its able section, resend, once-only
+  threat, able, the lab verbs, a trap started again; 28 mutants); `enemyhit-test` (the container and its able section, resend, once-only
   application, threat-only hits, hit detection, the plan for a hit, the pools carried at a hand-over, conditions, the lab verb; 34 mutants); `muleengage-test` (the state from the fields, the notice byte by byte, the sight rule, terrain, the keep-alive, the pinned calls on fake memory, the lab verbs; 24 mutants); `trapsteer-test` (a member's poses from its own authority; mutant `TRAPSTEER_MEMBER_IGNORED`).
 
 ### Titan and whale traps

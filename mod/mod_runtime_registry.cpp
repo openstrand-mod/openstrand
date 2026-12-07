@@ -633,7 +633,7 @@ namespace mod_runtime {
             if(auth&&!samsRead){sams=liveSams();samsRead=true;}
             for(size_t i=0;i<places.size();++i){const auto mk=trapMemberKey(key,i);if(!mk)continue;
                 if(auth){   // sync=authority: the engaged Sam's game says it (authority.h); puppets are placed by tickPuppets
-                    trapAuth.track(*mk,t->second.owner,now,ts::trapOf(*mk));authKeys.insert(*mk);
+                    trapAuth.track(*mk,t->second.owner,now,ts::trapOf(*mk),0,key);authKeys.insert(*mk);
                     std::optional<mod::authority::Vec3> place;
                     if(trapAuth.mine(*mk,config.playerId))place=places[i].second;else if(const auto w=trapMirror.where(*mk,now))place=w->at;
                     const auto why=lying||fallenOrStruck(*mk,now)?mod::authority::Why::None:trapAuth.decide(*mk,place,sams,config.playerId,now);
