@@ -35,6 +35,9 @@ static bool fits(const std::string& label){return label.size()<=MaxLabelBytes&&c
 static void text(){
     for(const char* good:{"North","abcdefghijkl","\xC3\x86r\xC3\xB8 Nord","s\xC3\xBC\x64","\xF0\x9F\x8C\x8D Earth"})CHECK(serverNameText(good));
     for(const char* wrong:{""," North","North ","a\nb","abcdefghijklm","\xC3\x86\xC3\x86\xC3\x86\xC3\x86\xC3\x86\xC3\x86\xC3\x86\xC3\x86\xC3\x86","\xC3","\xFF\x41","a\x7f"})CHECK(!serverNameText(wrong));
+    // Not well-formed UTF-8 although each byte has the right shape (the server's own copy of the check let these through):
+    // an overlong "/", an encoded surrogate half, a code point above U+10FFFF.
+    for(const char* wrong:{"a\xC0\xAF","\xED\xA0\x80x","\xF4\x90\x80\x80"})CHECK(!serverNameText(wrong));
     CHECK(cutText("Porter",3,32)=="Por"&&cutText("Porter",10,4)=="Port"&&cutText("ab cd",3,32)=="ab"&&cutText("",5,5).empty());
     CHECK(cutText("\xC3\x86\xC3\x86\xC3\x86",5,5)=="\xC3\x86\xC3\x86");   // never half a character
     // The label: name and home, the name only without a home.

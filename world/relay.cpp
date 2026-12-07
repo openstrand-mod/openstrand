@@ -134,8 +134,25 @@ bool Relay::compatible(const Player& p,const Player& q) const {
 #endif
     return true;
 }
+bool Relay::helloAllowed(uint32_t ip,uint64_t now){
+    auto take=[now](HelloBucket& b,double rate,double burst){
+        if(now>b.at)b.tokens=std::min(burst,b.tokens+double(now-b.at)*rate/1000.);
+        b.at=std::max(b.at,now);
+        if(b.tokens<1)return false;
+        b.tokens-=1;return true;};
+    auto it=helloBuckets_.find(ip);
+    if(it==helloBuckets_.end()){
+        if(helloBuckets_.size()>=HelloAddresses)   // forget the addresses whose share is whole again
+            for(auto b=helloBuckets_.begin();b!=helloBuckets_.end();)b=b->second.tokens+double(now>b->second.at?now-b->second.at:0)*HelloRate/1000.>=HelloBurst?helloBuckets_.erase(b):std::next(b);
+        if(helloBuckets_.size()>=HelloAddresses)return false;
+        it=helloBuckets_.emplace(ip,HelloBucket{HelloBurst,now}).first;}
+    return take(it->second,HelloRate,HelloBurst)&&take(hellos_,HellosRate,HellosBurst);
+}
 void Relay::hello(const RelayAddress& from,const bc::Hello& v2,uint64_t now){
     const Hello& h=v2.base;
+#ifndef MUTANT_RELAY_HELLO_FLOOD
+    if(!byAddress_.count(from)&&!helloAllowed(from.ip,now)){++stats_.helloDropped;return;}
+#endif
     if(!rightToken(h.token,h.id)){++stats_.badToken;return;}
     entered_.clear();
     auto it=players_.find(h.id);

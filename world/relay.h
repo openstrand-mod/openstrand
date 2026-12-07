@@ -193,6 +193,7 @@ inline void applyFastTimers(RelayConfig& c,bool timeoutGiven=false,bool interval
 }
 struct RelayStats {
     uint64_t received=0,malformed=0,badToken=0,unknownSource=0,rateDropped=0,notNear=0,refused=0,timedOut=0;
+    uint64_t helloDropped=0;     // a HELLO from an address no player has, over its share or all strangers' (review X6)
     uint64_t wrongMode=0;        // a datagram of version 1 (the retired pairs mode), from anyone: dropped, never answered
     uint64_t spoofed=0;          // a PUBLISH, STATE or FETCH naming another player than its address belongs to
     uint64_t published=0,staleUpdates=0,badStamps=0;   // updates taken; refused for their order; for their stamp
@@ -380,6 +381,12 @@ private:
     void note(const std::string& s) const {if(log)log(s);}
     RelayConfig config_;Timers timers_;Send send_;RelayStats stats_;uint32_t streams_=0;
     std::vector<std::pair<uint64_t,uint64_t>> entered_;   // (to, from) pairs that came near in this HELLO: states to hand out
+    // HELLOs from addresses no player has: each is checked against the server's tokens (the world's lock), so they are
+    // bounded before that, per IPv4 address and in all (a spoofed flood cannot hold the lock the HTTP side needs).
+    struct HelloBucket {double tokens=0;uint64_t at=0;};
+    static constexpr double HelloRate=4,HelloBurst=8,HellosRate=200,HellosBurst=400;static constexpr size_t HelloAddresses=4096;
+    std::map<uint32_t,HelloBucket> helloBuckets_;HelloBucket hellos_{HellosBurst,0};
+    bool helloAllowed(uint32_t ip,uint64_t now);
     std::map<uint64_t,Player> players_;std::map<RelayAddress,uint64_t> byAddress_;ds::relay::Buffer out_;
     std::vector<std::string> onlineSaid_;bool onlineTold_=false;
     std::vector<Link> links_;size_t remotes_=0;uint64_t now_=0;   // the latest time given (receive, tick)

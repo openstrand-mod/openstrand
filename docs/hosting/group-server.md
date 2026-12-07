@@ -91,7 +91,7 @@ openstrand-server --port 8089 [--bind 127.0.0.1] [--data world.json] [--prefix S
            [--owner KEY] [--name TEXT] [--max-log-mb 200]
            [--policy friends|solo|public] [--policy-set KEY=VALUE]...
            [--max-connections 32] [--ip-connections 8] [--ip-rate 20] [--ip-burst 200]
-           [--ip-strikes 30] [--ip-block 900] [--request-seconds 30]
+           [--ip-strikes 30] [--ip-block 900] [--request-seconds 30] [--idle-seconds 60]
            [--limit-loopback | --no-ip-limits]
 ```
 
@@ -131,7 +131,7 @@ openstrand-server --port 8089 [--bind 127.0.0.1] [--data world.json] [--prefix S
 - **`--test-fast-timers`:** shrinks polling hints, rate windows, cooldowns, relay heartbeats and link intervals for
   automated smokes ([fast timers](../reference/fast-timers.md)).
 
-Per-address limits (`--max-connections`, `--ip-*`, `--request-seconds`) are documented in
+Per-address limits (`--max-connections`, `--ip-*`, `--request-seconds`, `--idle-seconds`) are documented in
 [Hosting on a rented Linux server](rented-server.md#limits-per-address). Policy flags (`--policy`, `--policy-set`) are
 documented in [Server rules and policy](server-rules.md).
 

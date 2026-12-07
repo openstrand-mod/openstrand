@@ -66,7 +66,7 @@ families=[('link_events_test.cpp',['front.cpp','api.cpp','link.cpp','world.cpp',
            ['COLLECTION_ID_UNTAGGED','COLLECTION_CREATOR_SELF','COLLECTION_UNSHARED_HIDDEN','COLLECTION_LOOKUP_NAME','COLLECTION_OWNER_LOST','COLLECTION_OTHERS','COLLECTION_IMPORT_ANYONE','COLLECTION_NO_TURN',
             'COLLECTION_CAP','COLLECTION_SPREAD','COLLECTION_SAVE_LOST','COLLECTION_SPOT_AXES']),
           ('limits_test.cpp',[],['GATE_BLOCK','GATE_CONNECTIONS','GATE_RATE','GATE_STRIKES','GATE_UNBOUNDED','CONN_EVICT']),
-          ('relay_test.cpp',['relay.cpp','../core/broadcast_client.cpp','../core/core.cpp'],['RELAY_NO_TOKEN','RELAY_REBIND','RELAY_NO_HYSTERESIS','RELAY_AREA','RELAY_NO_POSITION',
+          ('relay_test.cpp',['relay.cpp','../core/broadcast_client.cpp','../core/core.cpp'],['RELAY_NO_TOKEN','RELAY_HELLO_FLOOD','RELAY_REBIND','RELAY_NO_HYSTERESIS','RELAY_AREA','RELAY_NO_POSITION',
                                            'RELAY_NO_TIMEOUT','RELAY_NO_LEAVE','RELAY_NO_RATE','RELAY_PLAYER_CAP','RELAY_HELLO_STALE','RELAY_ROSTER_ONCE','RELAY_SPOT_NO_POSITION','RELAY_ONLINE_STALE']),
           ('broadcast_test.cpp',['relay.cpp','../core/broadcast_client.cpp','../core/core.cpp'],['RELAY_BCAST_BUILD','RELAY_BCAST_SPOOF','RELAY_BCAST_ORDER','RELAY_BCAST_STAMP',
                                            'RELAY_BCAST_ANIMATION_FAR','RELAY_BCAST_TELEPORT','RELAY_BCAST_INTEREST','RELAY_BCAST_ROSE','RELAY_BCAST_BUDGET','RELAY_BCAST_ENTER_STATE',
@@ -118,7 +118,7 @@ with tempfile.TemporaryDirectory() as d:
         total+=len(names)
         jobs.extend((test,sources,name) for name in select(names,[ROOT/x for x in [test,*sources]],report=False))
     if len(jobs)<total:print(f'mutants: ran {len(jobs)}, skipped {total-len(jobs)} of {total} (MUTANT_SAMPLE, MUTANT_SEED, MUTANT_BASE; see mod/mutants.py)',flush=True)
-    builds=MacroBuilds(d,[ROOT,ROOT.parent/'core'])
+    builds=MacroBuilds(d,[ROOT,ROOT.parent/'core',ROOT.parent/'common'])
     builds.prepare([ROOT/s for test,sources,name in jobs for s in [test,*sources]])
     def one(job):
         test,sources,name=job;exe=Path(d)/name
