@@ -1,4 +1,5 @@
 #include "enemyanim.h"
+#include "gamelayout.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -190,7 +191,7 @@ bool word(const discovery::Sampler& s,uint64_t at,uint64_t& v){v=0;return at&&at
 // Whether `part` is one of the entity's components (count +0x90, array +0x98, bounded as animBind reads them).
 bool component(const discovery::Sampler& s,uint64_t entity,uint64_t part){
     uint32_t n=0;uint64_t list=0;
-    if(!part||!s.read(entity+0x90,&n,4)||n>4096||!word(s,entity+0x98,list))return false;
+    if(!part||!s.read(entity+game::Entity::ComponentCount,&n,4)||n>4096||!word(s,entity+game::Entity::Components,list))return false;
     for(uint32_t i=0;i<n;++i){uint64_t c=0;if(word(s,list+8*i,c)&&c==part)return true;}
     return false;
 }

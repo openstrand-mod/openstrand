@@ -1,4 +1,5 @@
 #include "mulepool.h"
+#include "gamelayout.h"
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -21,7 +22,7 @@ std::string check(const discovery::Sampler& s){
     for(uint64_t at:{CtorImm,InitImm}){std::array<uint8_t,5> b{};if(!s.readStrict(s.base+at,b.data(),5)||b!=Imm256)return "the pool size at "+std::to_string(at)+" is not `mov edx,0x100`";}
 #endif
 #ifndef MUTANT_MULEPOOL_EARLY
-    for(uint64_t slot:{ManagerSlot,RegistrySlot}){uint64_t v=1;if(!s.readStrict(s.base+slot,&v,8))return "a global slot is unreadable";
+    for(uint64_t slot:{game::MuleManager::Slot,RegistrySlot}){uint64_t v=1;if(!s.readStrict(s.base+slot,&v,8))return "a global slot is unreadable";
         if(v)return "too late: the MULE manager or the object registry exists already (the patch must land before the game's init)";}
 #endif
     return {};

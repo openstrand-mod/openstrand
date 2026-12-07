@@ -16,6 +16,7 @@
 //
 // Pure: record, validation, classes of attack, wire conversion, attribution, Watch, Allow, Ring, Gate, pins. Windows only:
 // install, replay.
+#include "gamelayout.h"
 #include "enemyhit.h"
 #include <array>
 #include <atomic>
@@ -29,8 +30,8 @@ namespace mod::mulehit {
 constexpr size_t RecordBytes=0x90;
 constexpr size_t OffLife=0,OffConscious=4,OffReaction=8,OffAttack=0x0c,OffPos=0x10,OffNormal=0x30,OffImpulse=0x40,OffEvent=0x50,OffFlag=0x58,OffJoint=0x60,
     OffSource=0x64,OffWeak=0x68,OffB80=0x80;
-constexpr uint32_t NoSource=0x1fffff;   // the default source actor id (and "no actor")
-constexpr uint32_t SourceMask=0x1fffff;
+constexpr uint32_t NoSource=game::GameActor::NoActor;   // the default source actor id (and "no actor")
+constexpr uint32_t SourceMask=game::GameActor::NoActor;
 constexpr float AmountMax=enemyhit::LifeMax;
 constexpr double WorldMax=1e7;          // metres
 struct MuleHit {
@@ -138,7 +139,6 @@ constexpr uint32_t SlotReject=0xa8,SlotBuild=0x158,SlotCloseUpdate=0x18,SlotClos
 constexpr uint64_t FnBuild=0x2af89f0,FnReject=0x2afd7a0,FnAppend=0x2af1660,FnLink=0x191c790,FnUnlink=0x191c810,FnCloseEvent=0x2b459b0,FnCloseUpdate=0x2b53c20,FnThrowEvent=0x2b45900;
 constexpr uint32_t SwingEvent=0x471c03c7;   // the animation event that latches a close-combat or throw attack
 constexpr uint64_t DamageEntity=0x48,ActorDamage=0xe90,DamageQueue=0x50,WeaponOwner=0x8,ModeLatch=0x18,CloseModeAt=0x430,ThrowModeAt=0x410;
-constexpr uint64_t PorterIdGlobal=0x7bfcfc8;
 extern const std::array<Pin,8> Pins;
 extern const std::array<SlotPin,5> Slots;
 // "" when every pin and slot reads as pinned, else what differs. read(addr,out,n) false: unreadable.

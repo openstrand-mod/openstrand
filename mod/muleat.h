@@ -45,7 +45,7 @@ constexpr uint8_t WeaponSlotFree=0x5d;
 // 0x2aeae90, at 0x2aae494) and keeps it at actor+0x358 (null when none is free); the body's setup writes through it
 // untested (0x2adce98..0x2adcead). The 160 (actor+0x350, kinds 0..2 only) is tested by its users. So live MULE-family
 // actors (camps, soldiers and the mod's together) are bounded by 256: muleat and the registry's soldiers ask for room.
-constexpr uint64_t MuleManagerSlot=0x7bf09d8,ActorPool=0x150,SmallPool=0x120;
+constexpr uint64_t ActorPool=0x150,SmallPool=0x120;
 constexpr uint32_t ActorPoolReserve=8;
 struct PoolRoom {int64_t free=-1,count=0;};
 // The 256-entry pool (ActorPool) or the 160 (SmallPool): free entries and its size; free -1 when unreadable.

@@ -13,6 +13,7 @@
 // groundAt casts from a point TopM above the hint (or SkyZ when no height is given) down to DownM below it (or FloorZ)
 // and takes the highest hit at or below the ray's top: the surface a body dropped there would land on. Nothing when no
 // hit (ground not streamed in, open water...): the caller keeps the given height and says so.
+#include "gamelayout.h"
 #include "discovery.h"
 #include <array>
 #include <cmath>
@@ -23,7 +24,7 @@
 #include <vector>
 namespace mod::groundz {
 using Vec3=std::array<double,3>;
-constexpr uint64_t QueryFn=0x1c20ce0,FilterVtable=0x3ba8938,FreeFn=0x19d5870,WorldSlot=0x578c140;
+constexpr uint64_t QueryFn=0x1c20ce0,FilterVtable=0x3ba8938,WorldSlot=0x578c140;
 constexpr uint32_t MuleLayer=0x4f,MaxHits=0x30;constexpr size_t HitSize=0x40,HitPlace=0x08,FilterSize=0x28;
 constexpr double TopM=60,DownM=400,SkyZ=3000,FloorZ=-1000,Limit=200000;
 // The native cast: the ray (from, to), the places of its hits (at most MaxHits); nothing when it could not run.

@@ -15,6 +15,7 @@
 //   4. Drop the mod's final reference via 0x19f5e50(path) (1 -> 0, running ~DSPatrolPath and freeing path + nodes).
 //   5. Refill DSPatrolPathManager's cache from W (0x2bc7280), now without the path.
 // On a world change (load, Game Over, W tearing down or changed), handles are discarded without native calls.
+#include "gamelayout.h"
 #include "discovery.h"
 #include "spawnreg.h"
 #include <array>
@@ -42,10 +43,9 @@ constexpr uint64_t BucketStride = 0x20, BucketType = 0x08, BucketCount = 0x10;
 
 constexpr uint64_t PatrolManagerSlot = 0x7bf3538;  // DSPatrolPathManager*
 constexpr uint64_t PatrolManagerCache = 0xa8;      // Array<DSPatrolPath*> (raw pointers!)
-constexpr uint64_t ActorManagerSlot = 0x7bbb8c0;
+constexpr uint64_t ActorManagerSlot = game::GameActorManager::Slot;
 
 constexpr uint64_t GameAlloc = 0x19d5650;          // void*(*)(uint64_t size), 16-byte aligned internally
-constexpr uint64_t GameFree = 0x19d5870;           // void(*)(void* ptr)
 constexpr uint64_t ObjectRelease = 0x19f5e50;      // void(*)(uint64_t obj)
 constexpr uint64_t RegistryAdd = 0x1a8d7b0;        // void(*)(uint64_t W, uint64_t obj, uint32_t activate)
 constexpr uint64_t RegistryRemove = 0x1a95430;     // void(*)(uint64_t W, uint64_t obj, uint32_t deactivate)
@@ -56,7 +56,6 @@ constexpr uint64_t NodeCtorWrap = 0x2b6d290;       // RTTI factory ctor: void(*)
 constexpr uint64_t ClearCache = 0x2bc70f0;         // void(*)(): resets PM+0xa8/+0xb8 (requires PM != 0)
 constexpr uint64_t UpdateCache = 0x2bc7280;        // void(*)(uint8_t flag) (requires PM != 0 && W != 0)
 constexpr uint64_t ActorSendMsg = 0x22fb870;       // void(*)(uint64_t M, uint32_t actorId, const void* msg, uint8_t flag)
-constexpr uint64_t ActorById = 0x22fa980;          // uint64_t(*)(uint64_t M, uint32_t actorId)
 constexpr uint64_t MsgDtor = 0x19f0360;            // void(*)(void* msg)
 constexpr uint64_t ClaimPath = 0x2bbb780;          // void(*)(uint64_t PM, const uint32_t* actorId, uint64_t path)
 constexpr uint64_t UnclaimPath = 0x2baa3f0;        // void(*)(uint64_t PM, const uint32_t* actorId, uint64_t path)
@@ -78,8 +77,8 @@ constexpr uint64_t PathTypeOffset = 0xa0, PathBackAndForth = 0xa1;
 constexpr uint64_t NodePosition = 0x20, NodeMoveType = 0x90;
 
 // Actor and patrol component readback offsets
-constexpr uint64_t ActorLive = 0x20, ActorLod = 0x24, ActorEntity = 0x68, ActorPatrolPath = 0x348, ActorSavedNode = 0xef8;
-constexpr uint64_t EntityBias = 0x20, ComponentCount = 0x90, ComponentArray = 0x98;
+constexpr uint64_t ActorLive = game::GameActor::Live, ActorLod = game::GameActor::Lod, ActorEntity = game::GameActor::EntityWeak, ActorPatrolPath = 0x348, ActorSavedNode = 0xef8;
+constexpr uint64_t EntityBias = game::WeakPtrRTTITarget::Bias, ComponentCount = game::Entity::ComponentCount, ComponentArray = game::Entity::Components;
 constexpr uint64_t CompPrimaryRoute = 0x70, CompPoiRoute = 0x78, CompPoiMode = 0x95;
 constexpr uint64_t RouteAssigned = 0x08, RouteActive = 0x10, RouteNodeIndex = 0x18;
 

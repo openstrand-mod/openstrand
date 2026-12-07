@@ -1,5 +1,6 @@
 #pragma once
 // MULE cargo identity, read only, build 13300582. Reuses enemies::Mule's locator UUID, never the local carrier id.
+#include "gamelayout.h"
 #include "cargo.h"
 #include "enemies.h"
 #include <functional>
@@ -73,7 +74,7 @@ struct AmountNative {
 void amountTick(std::vector<AmountWatch>&,const AmountNative&,const std::function<void(const char*)>& note);
 struct Mule {
     enemies::Mule actor;
-    uint32_t carrier=0x1fffff,name=0;
+    uint32_t carrier=game::GameActor::NoActor,name=0;
     uint64_t carrierPtr=0;   // *(actor+0xe58): the MULE's carrier component; a carried record's *(*(rec+0x90)+0x28) is the same pointer
 };
 std::string uuid(const std::array<uint8_t,16>&);

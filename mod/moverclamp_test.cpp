@@ -34,7 +34,7 @@ int main(){try{
     put(B+SetSite,SetSiteBytes.data(),8);put(B+SetPad,cc,13);const uint8_t ent[3]={0x48,0x8b,0xf9};put(B+SetEntityLoad,ent,3);
     put(B+ActorSet,ActorSetBytes.data(),ActorSetBytes.size());
     put(B+OwnerSite,SetSiteBytes.data(),8);put(B+OwnerPad,cc,13);const uint8_t own3[4]={0x48,0x8b,0x79,0x48};put(B+OwnerEntityLoad,own3,4);
-    put64(B+CatcherActorVtable+ActorSetSlot,B+ActorSet);put64(B+CatcherActorVtable+CatcherSetupSlot,B+CatcherActorSetup);
+    put64(B+mod::game::DSCatcherGameActor::Vtable+ActorSetSlot,B+ActorSet);put64(B+mod::game::DSCatcherGameActor::Vtable+CatcherSetupSlot,B+CatcherActorSetup);
     CHECK(verify(s).empty());mem[B+Pad+4]=0;CHECK(verify(s).find("padding")!=std::string::npos);mem[B+Pad+4]=0xcc;
     mem[B+Site+5]=0xd0;CHECK(verify(s).find("commit")!=std::string::npos);mem[B+Site+5]=0xc8;
     mem[B+SetSite+3]=0x86;CHECK(verify(s).find("setter")!=std::string::npos);mem[B+SetSite+3]=0x87;
@@ -51,9 +51,9 @@ int main(){try{
     mem[B+OwnerEntityLoad+3]=0x40;CHECK(verify(s).find("0x22e97fa")!=std::string::npos);mem[B+OwnerEntityLoad+3]=0x48;CHECK(verify(s).empty());
     mem[B+ActorSet+7]=0x30;CHECK(verify(s).find("actor transform setter")!=std::string::npos);mem[B+ActorSet+7]=0x41;CHECK(verify(s).empty());
     // The catcher actor class's slot: it must be the setter now, and the class must be the catcher actor's.
-    put64(B+CatcherActorVtable+ActorSetSlot,B+0x22f8ae0);CHECK(verify(s).find("setter slot")!=std::string::npos);put64(B+CatcherActorVtable+ActorSetSlot,B+ActorSet);
-    put64(B+CatcherActorVtable+CatcherSetupSlot,B+0x2fc2610);CHECK(verify(s).find("catcher actor class")!=std::string::npos);   // the Higgs actor's setup
-    put64(B+CatcherActorVtable+CatcherSetupSlot,B+CatcherActorSetup);CHECK(verify(s).empty());
+    put64(B+mod::game::DSCatcherGameActor::Vtable+ActorSetSlot,B+0x22f8ae0);CHECK(verify(s).find("setter slot")!=std::string::npos);put64(B+mod::game::DSCatcherGameActor::Vtable+ActorSetSlot,B+ActorSet);
+    put64(B+mod::game::DSCatcherGameActor::Vtable+CatcherSetupSlot,B+0x2fc2610);CHECK(verify(s).find("catcher actor class")!=std::string::npos);   // the Higgs actor's setup
+    put64(B+mod::game::DSCatcherGameActor::Vtable+CatcherSetupSlot,B+CatcherActorSetup);CHECK(verify(s).empty());
     // install through a fake code space: seven writes; one that fails undoes those before it (nothing stays patched,
     // installed() is false), and uninstall() puts every byte back.
     {struct FakeCode final:Code {
@@ -72,7 +72,7 @@ int main(){try{
      CHECK(mem[B+Pad]==0x49&&mem[B+Site]==0xe8&&mem[B+SetSite]==0xe8&&mem[B+OwnerSite]==0xe8);
      uninstall();CHECK(!installed()&&mem==before);}
     // Only catcher actors are held (live sc4: a Higgs and soldiers share the setter): a Higgs-class actor is not one.
-    {const uint64_t Cat=0x21000000,Hig=0x21001000;put64(Cat,B+CatcherActorVtable);put64(Hig,B+0x3e2b738);
+    {const uint64_t Cat=0x21000000,Hig=0x21001000;put64(Cat,B+mod::game::DSCatcherGameActor::Vtable);put64(Hig,B+0x3e2b738);
      CHECK(catcherActor(s,Cat));CHECK(!catcherActor(s,Hig));CHECK(!catcherActor(s,0));}
     // A non-catcher actor through setActor (were it ever to reach it) with a held point nearby: the same bytes as the game's copy.
     {alignas(16) uint8_t other[0x80],ref[0x80];alignas(16) uint8_t src[0x40];for(int i=0;i<0x80;++i)other[i]=ref[i]=uint8_t(i*7);
