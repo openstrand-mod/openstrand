@@ -1,5 +1,6 @@
 #include "carts.h"
 #include "carry_place.h"
+#include "gamelayout.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -12,19 +13,19 @@
 namespace mod::carts {
 std::vector<Cart> read(const discovery::Sampler& s,uint64_t base){
     std::vector<Cart> out;uint64_t manager=0,list=0;int32_t count=0;
-    if(!s.read(base+Manager,&manager,8)||!manager||!s.read(manager+CarrierCount,&count,4)||!s.read(manager+CarrierArray,&list,8)||!list
+    if(!s.read(base+game::DSBaggage2Manager::Slot,&manager,8)||!manager||!s.read(manager+game::DSBaggage2Manager::CarrierCount,&count,4)||!s.read(manager+game::DSBaggage2Manager::Carriers,&list,8)||!list
        ||count<=0||count>int32_t(MaxCarriers))return out;
     std::vector<uint64_t> carriers(static_cast<size_t>(count));
     if(!s.read(list,carriers.data(),carriers.size()*8))return out;
     for(auto c:carriers){
         uint32_t type=0,id=0,flags=0;uint64_t inner=0,vt=0;
         if(!c||!s.read(c,&type,4)||type!=CarrierCart||!s.read(c+CarrierId,&id,4)||!cartId(id)||!s.read(c+CarrierFlags,&flags,4)
-           ||!s.read(c+CarrierEntity,&inner,8)||inner<0x20)continue;
-        Cart cart;cart.id=id;cart.carrier=c;cart.entity=inner-0x20;cart.attached=(flags&Attached)!=0;
+           ||!s.read(c+CarrierEntity,&inner,8)||inner<game::WeakPtrRTTITarget::Bias)continue;
+        Cart cart;cart.id=id;cart.carrier=c;cart.entity=inner-game::WeakPtrRTTITarget::Bias;cart.attached=(flags&Attached)!=0;
 #ifndef MUTANT_CARTS_VTABLE
-        if(!s.read(cart.entity,&vt,8)||vt!=base+EntityVtable)continue;
+        if(!s.read(cart.entity,&vt,8)||vt!=base+game::DSHoveringCartEntity::Vtable)continue;
 #endif
-        if(!s.read(cart.entity+Position,cart.position.data(),24)||!s.read(cart.entity+Rotation,cart.rotation.data(),36))continue;
+        if(!s.read(cart.entity+game::Entity::Position,cart.position.data(),24)||!s.read(cart.entity+game::Entity::Rotation,cart.rotation.data(),36))continue;
         bool sane=true;for(auto v:cart.position)sane=sane&&std::isfinite(v)&&std::fabs(v)<1e6;
         for(auto v:cart.rotation)sane=sane&&std::isfinite(v)&&std::fabs(v)<=1.01f;
         if(sane)out.push_back(cart);
@@ -62,14 +63,14 @@ std::vector<Entry> table(const discovery::Sampler& s,uint64_t manager){
     if(!manager||!s.read(manager+CarrierTableCount,&count,4)||!s.read(manager+CarrierTable,&list,8)||!list||count<=0||count>int32_t(MaxCarriers))return out;
     std::vector<uint8_t> raw(size_t(count)*CarrierEntry);
     if(!s.read(list,raw.data(),raw.size()))return out;
-    const uint64_t first=manager+Records,end=first+RecordStride*MaxRecords;
+    const uint64_t first=manager+game::DSBaggage2Manager::Records,end=first+game::DSBaggage2Manager::RecordStride*game::DSBaggage2Manager::RecordCount;
     for(int32_t i=0;i<count;++i){
         Entry e;uint64_t record=0;std::memcpy(&e.id,&raw[size_t(i)*CarrierEntry],4);std::memcpy(&record,&raw[size_t(i)*CarrierEntry+CarrierEntryRecord],8);
         if(!cartId(e.id))continue;
 #ifndef MUTANT_CARTS_ANY_RECORD
-        if(record>=first&&record<end&&(record-first)%RecordStride==0)
+        if(record>=first&&record<end&&(record-first)%game::DSBaggage2Manager::RecordStride==0)
 #endif
-        {e.index=int32_t((record-first)/RecordStride);s.read(record+RecordHash,&e.hash,4);s.read(record+RecordPosition,e.position.data(),24);}
+        {e.index=int32_t((record-first)/game::DSBaggage2Manager::RecordStride);s.read(record+game::DSBaggage2::Hash,&e.hash,4);s.read(record+game::DSBaggage2::Position,e.position.data(),24);}
         out.push_back(e);
     }
     return out;
@@ -135,7 +136,7 @@ Api nativeApi(discovery::Sampler& s,std::function<void(uint32_t,const Place&)> c
     const uint64_t send=s.base+0x235c990;
     if(!create||!erase)throw std::runtime_error("cargo create/delete unavailable");
     if(!same(s,send,{0x4c,0x8b,0xdc,0x53,0x55,0x57,0x48,0x83}))throw std::runtime_error("cart teleport function differs from the pinned image");
-    const uint64_t teleport=s.base+0x3dd96b8,managerSlot=s.base+Manager;
+    const uint64_t teleport=s.base+game::MsgDSBaggage2SetWorldTransform::Vtable,managerSlot=s.base+game::DSBaggage2Manager::Slot;
     // Tickets: one per cart asked for. A ticket removed before its cart came stays as `dropped` and its record is
     // deleted when the cart comes (or forgotten after 15 s), so no cart is left behind in the world.
     struct Ticket { uint32_t cart=0; int32_t index=-1; std::array<double,3> at{}; std::set<uint32_t> before; uint64_t asked=0; };

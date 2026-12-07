@@ -1,4 +1,5 @@
 #include "double.h"
+#include "gamelayout.h"
 #include <atomic>
 #include "controls.h"
 #include "codepins.h"
@@ -32,11 +33,11 @@ uint64_t readFlags(const discovery::Sampler& s,uint64_t e){uint64_t f=0;require(
 uint32_t readActions(const discovery::Sampler& s,uint64_t e,uint64_t animator,ActionCache& c){
     uint32_t components=0;uint64_t list=0,manager=0;
     // The manager found last time, if it is still this entity's (2 reads instead of a walk over every component).
-    if(c.manager&&c.entity==e){uint64_t v=0,owner=0;if(q(s,c.manager,v)&&v==animator&&q(s,c.manager+0x48,owner)&&owner==e)manager=c.manager;}
-    if(!manager&&(!s.read(e+0x90,&components,4)||components>4096||!q(s,e+0x98,list)))return 0;
+    if(c.manager&&c.entity==e){uint64_t v=0,owner=0;if(q(s,c.manager,v)&&v==animator&&q(s,c.manager+game::EntityComponent::Owner,owner)&&owner==e)manager=c.manager;}
+    if(!manager&&(!s.read(e+game::Entity::ComponentCount,&components,4)||components>4096||!q(s,e+game::Entity::Components,list)))return 0;
     for(uint32_t i=0;i<components&&!manager;++i){uint64_t m=0,v=0,owner=0;
 #ifndef MUTANT_DOUBLE_ACTION_OWNER
-        if(q(s,list+8*i,m)&&q(s,m,v)&&v==animator&&q(s,m+0x48,owner)&&owner==e)manager=m;
+        if(q(s,list+8*i,m)&&q(s,m,v)&&v==animator&&q(s,m+game::EntityComponent::Owner,owner)&&owner==e)manager=m;
 #else
         if(q(s,list+8*i,m)&&q(s,m,v)&&v==animator)manager=m;
 #endif
@@ -56,10 +57,10 @@ uint32_t readActions(const discovery::Sampler& s,uint64_t e,uint64_t animator,Ac
 }
 std::optional<float> readFloatVariable(const discovery::Sampler& s,uint64_t e,uint64_t animator,const char* want,FloatVariable& c){
     uint32_t components=0;uint64_t list=0,manager=0;
-    if(c.manager&&c.entity==e){uint64_t v=0,owner=0;if(q(s,c.manager,v)&&v==animator&&q(s,c.manager+0x48,owner)&&owner==e)manager=c.manager;}
-    if(!manager&&(!s.read(e+0x90,&components,4)||components>4096||!q(s,e+0x98,list)))return std::nullopt;
+    if(c.manager&&c.entity==e){uint64_t v=0,owner=0;if(q(s,c.manager,v)&&v==animator&&q(s,c.manager+game::EntityComponent::Owner,owner)&&owner==e)manager=c.manager;}
+    if(!manager&&(!s.read(e+game::Entity::ComponentCount,&components,4)||components>4096||!q(s,e+game::Entity::Components,list)))return std::nullopt;
     for(uint32_t i=0;i<components&&!manager;++i){uint64_t m=0,v=0,owner=0;
-        if(q(s,list+8*i,m)&&q(s,m,v)&&v==animator&&q(s,m+0x48,owner)&&owner==e)manager=m;}
+        if(q(s,list+8*i,m)&&q(s,m,v)&&v==animator&&q(s,m+game::EntityComponent::Owner,owner)&&owner==e)manager=m;}
     uint32_t count=0;uint64_t slots=0;
     if(!manager||!s.read(manager+0x50,&count,4)||!count||count>4096||!q(s,manager+0x58,slots))return std::nullopt;
     if(c.manager!=manager||c.count!=count||c.entity!=e){
@@ -94,7 +95,7 @@ uint64_t findDouble(const discovery::Sampler& s,uint64_t player,uint64_t cameraV
 #endif
     return ok&&count==1?found:0;
 }
-float vehicleAnimationType(uint32_t kind){return kind==1?0.f:kind==2?1.f:kind==3?3.f:-1.f;}
+float vehicleAnimationType(uint32_t kind){return kind==ds::Motorbike?0.f:kind==ds::Truck?1.f:kind==ds::Car?3.f:-1.f;}
 Transform fromState(const std::array<double,3>& p,double yaw){
     require(std::isfinite(p[0])&&std::isfinite(p[1])&&std::isfinite(p[2])&&std::isfinite(yaw),"double target not finite");
     float c=float(std::cos(yaw)),n=float(std::sin(yaw));
@@ -543,7 +544,7 @@ namespace {
 // The entity's own components of one class (vtable), in list order; false when the list is unreadable.
 bool ownComponents(const discovery::Sampler& s,uint64_t entity,uint64_t vtable,std::vector<uint64_t>& out){
     uint32_t count=0;uint64_t list=0;
-    if(!s.read(entity+0x90,&count,4)||count>4096||!q(s,entity+0x98,list))return false;
+    if(!s.read(entity+game::Entity::ComponentCount,&count,4)||count>4096||!q(s,entity+game::Entity::Components,list))return false;
     for(uint32_t i=0;i<count;++i){uint64_t c=0,v=0,owner=0;
         if(!q(s,list+8*i,c))return false;
         if(q(s,c,v)&&v==vtable&&q(s,c+ComponentOwnerOffset,owner)&&owner==entity)out.push_back(c);}
@@ -592,7 +593,7 @@ bool dressedLike(const discovery::Sampler& s,uint64_t body,uint64_t artParts,uin
 }
 std::string describeBody(const discovery::Sampler& s,const char* label,uint64_t entity,uint64_t artParts,unsigned part){
     std::ostringstream o;uint32_t count=0;uint64_t list=0;
-    if(!entity||!s.read(entity+0x90,&count,4)||count>4096||!q(s,entity+0x98,list)){o<<"BODY report "<<label<<" unreadable\n";return o.str();}
+    if(!entity||!s.read(entity+game::Entity::ComponentCount,&count,4)||count>4096||!q(s,entity+game::Entity::Components,list)){o<<"BODY report "<<label<<" unreadable\n";return o.str();}
     o<<"BODY report "<<label<<" "<<hex(entity)<<" components "<<count<<" model "<<hex(ownSlot(s,entity,EntityModelOffset,0))
      <<" artparts "<<hex(ownSlot(s,entity,EntityArtPartsOffset,artParts))<<"\n";
     for(uint32_t i=0;i<count;++i){
@@ -705,9 +706,9 @@ void Boots::drop(){
 }
 uint64_t readStreamingDouble(const discovery::Sampler& s,uint64_t global){
     uint64_t object=0,ref=0;
-    if(!q(s,global,object)||!object||!q(s,object+StreamingDoubleRef,ref)||ref<0x20)return 0;
+    if(!q(s,global,object)||!object||!q(s,object+StreamingDoubleRef,ref)||ref<game::WeakPtrRTTITarget::Bias)return 0;
 #ifndef MUTANT_OWNBODY_STREAMING_REF
-    return ref-0x20;   // a reference points at entity+20
+    return ref-game::WeakPtrRTTITarget::Bias;   // a reference points at entity+20
 #else
     return ref;
 #endif
@@ -805,11 +806,11 @@ void nativeMuleAmountTick(discovery::Sampler& s,uint64_t managerSlot,uint64_t ma
     n.write=[&](const mulecargo::AmountSeen& seen,float value,float* back)->bool{
         const auto m=manager();uint64_t handle=0,item=0;uint32_t hash=0,carrier=0;uint8_t type=0;
         if(!m||seen.index>=cargo::MaxRecords||!std::isfinite(value)||value<=0||value>1e6f||
-           !cargo::readRecordField(s,m,seen.index,0x18,&handle,8)||handle!=seen.handle||!cargo::readRecordField(s,m,seen.index,0x28,&item,8)||!item||
-           !cargo::readRecordField(s,m,seen.index,0xc8,&hash,4)||hash!=seen.hash||!cargo::readRecordField(s,m,seen.index,0x104,&type,1)||type!=seen.type||
-           !cargo::readRecordField(s,m,seen.index,0x84,&carrier,4)||carrier!=seen.carrier)return false;
-        std::memcpy(reinterpret_cast<void*>(m+0x20+uint64_t(0x240)*seen.index+0x100),&value,4);
-        return cargo::readRecordField(s,m,seen.index,0x100,back,4);};
+           !cargo::readRecordField(s,m,seen.index,game::DSBaggage2::Handle,&handle,8)||handle!=seen.handle||!cargo::readRecordField(s,m,seen.index,game::DSBaggage2::Item,&item,8)||!item||
+           !cargo::readRecordField(s,m,seen.index,game::DSBaggage2::Hash,&hash,4)||hash!=seen.hash||!cargo::readRecordField(s,m,seen.index,game::DSBaggage2::Category,&type,1)||type!=seen.type||
+           !cargo::readRecordField(s,m,seen.index,game::DSBaggage2::CarrierId,&carrier,4)||carrier!=seen.carrier)return false;
+        std::memcpy(reinterpret_cast<void*>(m+game::DSBaggage2Manager::Records+uint64_t(game::DSBaggage2Manager::RecordStride)*seen.index+game::DSBaggage2::Amount),&value,4);
+        return cargo::readRecordField(s,m,seen.index,game::DSBaggage2::Amount,back,4);};
     mulecargo::amountTick(watches,n,note);
 #endif
 }
@@ -841,7 +842,7 @@ bool nativeMuleCargoReplace(discovery::Sampler& s,uint64_t managerSlot,uint64_t 
             n.item=[sp,lookup](uint32_t hash)->uint64_t{
                 const uint64_t item=lookup(int(hash));uint32_t name=0,mission=1;
                 // The creator runs no catalogue filter: only an ordinary item (no mission) whose name is the asked hash.
-                return item&&sp->read(item+0x34,&name,4)&&name==hash&&sp->read(item+0x64,&mission,4)&&mission==0?item:0;};
+                return item&&sp->read(item+game::DSGameBaggageListItem::NameCode,&name,4)&&name==hash&&sp->read(item+game::DSGameBaggageListItem::MissionId,&mission,4)&&mission==0?item:0;};
             n.carrier=[sp](const mulecargo::Replacement& r)->uint64_t{
                 const auto dot=r.id.find('.');if(r.id.size()<2||dot==std::string::npos)return 0;
                 const auto who=r.id.substr(1,dot-1);
@@ -850,10 +851,10 @@ bool nativeMuleCargoReplace(discovery::Sampler& s,uint64_t managerSlot,uint64_t 
                 return 0;};
             n.record=[manager,sp](const mulecargo::Replacement& r)->uint64_t{
                 const auto m=manager();uint64_t handle=0,item=0;
-                if(!m||r.index>=cargo::MaxRecords||!cargo::readRecordField(*sp,m,r.index,0x18,&handle,8)||handle!=r.handle||
-                   !cargo::readRecordField(*sp,m,r.index,0x28,&item,8)||!item)return 0;
-                return m+0x20+0x240ull*r.index;};
-            n.slotType=[sp](uint64_t item)->uint8_t{uint8_t volume=0;sp->read(item+0x3e,&volume,1);return volume==0?3:0x18;};
+                if(!m||r.index>=cargo::MaxRecords||!cargo::readRecordField(*sp,m,r.index,game::DSBaggage2::Handle,&handle,8)||handle!=r.handle||
+                   !cargo::readRecordField(*sp,m,r.index,game::DSBaggage2::Item,&item,8)||!item)return 0;
+                return m+game::DSBaggage2Manager::Records+game::DSBaggage2Manager::RecordStride*r.index;};
+            n.slotType=[sp](uint64_t item)->uint8_t{uint8_t volume=0;sp->read(item+game::DSGameBaggageListItem::TypeOfVolume,&volume,1);return volume==0?3:0x18;};
             n.erase=[manager,erase](uint64_t record){if(const auto m=manager())erase(m,record);};
             n.create=[create](uint64_t carrier,uint64_t item,uint8_t slot,bool friendly)->uint64_t{
                 return uint64_t(create(carrier,item,slot,friendly?1:0));};
@@ -905,11 +906,11 @@ void checkConstructRequest(discovery::Sampler& s){
 // (request +0x68, an engine string: the queue's copy 0x28abf70 adds a reference and the destructor 0x28aca00 drops ours),
 // with +0x63e set as the received structures' answers set it (the area check counted as done; received.h).
 uint32_t queueConstruct(uint64_t base,discovery::Sampler* sp,uint8_t type,const Transform& t,const std::vector<uint16_t>& flags,const char* online,const std::array<float,4>* rope){
-    uint64_t manager=0;if(!sp->read(base+0x7bf4960,&manager,8)||!manager)return 0;
+    uint64_t manager=0;if(!sp->read(base+game::DSConstructionPointManager::Slot,&manager,8)||!manager)return 0;
     alignas(32) static uint8_t request[0x6c8+0x40];std::memset(request,0,sizeof request);
     reinterpret_cast<void(*)(void*)>(base+0x277fde0)(request);
     request[0]=type;std::memcpy(request+8,t.position.data(),24);std::memcpy(request+0x20,t.rotation.data(),36);
-    uint16_t word=reinterpret_cast<uint16_t(*)(void*)>(base+0x262a860)(*reinterpret_cast<void**>(base+0x7be6318));std::memcpy(request+2,&word,2);
+    uint16_t word=reinterpret_cast<uint16_t(*)(void*)>(base+game::GameModule::AreaId)(*reinterpret_cast<void**>(base+game::GameModule::Slot));std::memcpy(request+2,&word,2);
     uint8_t kind=reinterpret_cast<uint8_t(*)(uint8_t)>(base+0x2ccf1d0)(type);
     uint32_t id=reinterpret_cast<uint32_t(*)(void*,uint8_t)>(base+0x2c5bd80)(reinterpret_cast<void*>(manager),kind);std::memcpy(request+0x48,&id,4);
     // Request +0x645 is the game's "wait for the build effect": its own build menu sets it and then plays the effect;
@@ -966,10 +967,10 @@ std::function<bool(uint64_t,unsigned,bool)> nativePartToggle(discovery::Sampler&
     const uint64_t artParts=s.base+0x3cf2b18;
     return [&s,toggle,artParts](uint64_t body,unsigned index,bool on){
         uint32_t count=0;uint64_t list=0,model=0;
-        if(!s.read(body+0x90,&count,4)||count>4096||!q(s,body+0x98,list)||!q(s,body+0xb8,model))return false;
+        if(!s.read(body+game::Entity::ComponentCount,&count,4)||count>4096||!q(s,body+game::Entity::Components,list)||!q(s,body+game::Entity::Model,model))return false;
         for(uint32_t i=0;i<count;++i){
             uint64_t c=0,v=0,owner=0,arr=0,part=0;uint32_t parts=0;
-            if(!q(s,list+8*i,c)||!q(s,c,v)||v!=artParts||!q(s,c+0x48,owner)||owner!=body||!s.read(c+0x100,&parts,4)||parts<2)continue;
+            if(!q(s,list+8*i,c)||!q(s,c,v)||v!=artParts||!q(s,c+game::EntityComponent::Owner,owner)||owner!=body||!s.read(c+0x100,&parts,4)||parts<2)continue;
             if(index>=parts||!q(s,c+0x108,arr)||!q(s,arr+8*index,part)||!part)return false;
             // Part +2c bit 0 is the enabled request; the worker re-applies the part on every call, so only call it on a change.
             uint8_t state=0;if(!s.read(part+0x2c,&state,1))return false;
@@ -1015,14 +1016,14 @@ BootsApi nativeBootsApi(discovery::Sampler& s){
     using VisibleFn=void(*)(uint64_t,bool);auto setVisible=reinterpret_cast<VisibleFn>(s.base+entries[5].rva);
     auto getResource=reinterpret_cast<GetResourceFn>(s.base+entries[6].rva);auto create=reinterpret_cast<CreateFn>(s.base+entries[7].rva);
     auto removeEntity=reinterpret_cast<RemoveFn>(s.base+entries[8].rva);
-    const uint64_t artParts=s.base+0x3cf2b18,plain=s.base+0x3d04050,bootsComponent=s.base+0x3d831f0;
+    const uint64_t artParts=s.base+0x3cf2b18,plain=s.base+game::Entity::Vtable,bootsComponent=s.base+0x3d831f0;
     auto* sp=&s;
     struct Copy{uint64_t vtable=0,resourceRef=0;};auto copies=std::make_shared<std::map<uint64_t,Copy>>();
     auto identity=[sp,copies](uint64_t e){auto it=copies->find(e);uint64_t v=0,r=0;
-        return it!=copies->end()&&q(*sp,e,v)&&v==it->second.vtable&&q(*sp,e+0x58,r)&&r==it->second.resourceRef;};
+        return it!=copies->end()&&q(*sp,e,v)&&v==it->second.vtable&&q(*sp,e+game::Entity::Resource,r)&&r==it->second.resourceRef;};
     // The entity's own DSPlayerBootsComponent (component list +90/+98, owner +48), 0 when none.
     auto component=[sp,bootsComponent](uint64_t e){uint32_t n=0;uint64_t list=0;
-        if(!e||!sp->read(e+0x90,&n,4)||n>256||!q(*sp,e+0x98,list))return uint64_t(0);
+        if(!e||!sp->read(e+game::Entity::ComponentCount,&n,4)||n>256||!q(*sp,e+game::Entity::Components,list))return uint64_t(0);
         for(uint32_t i=0;i<n;++i){uint64_t c=0,v=0,owner=0;if(q(*sp,list+8*i,c)&&c&&q(*sp,c,v)&&v==bootsComponent&&q(*sp,c+ComponentOwnerOffset,owner)&&owner==e)return c;}
         return uint64_t(0);};
     BootsApi a;
@@ -1032,7 +1033,7 @@ BootsApi nativeBootsApi(discovery::Sampler& s){
         auto pose=readEntityPose(*sp,body);if(!(pose.available&&pose.coherent))return uint64_t(0);
         uint64_t e=invokeCreate(create,resource,transform(pose));
         uint64_t v=0;if(!e||!q(*sp,e,v)||v!=plain){if(e)invokeRemove(removeEntity,e);return uint64_t(0);}
-        Copy c;c.vtable=v;q(*sp,e+0x58,c.resourceRef);(*copies)[e]=c;
+        Copy c;c.vtable=v;q(*sp,e+game::Entity::Resource,c.resourceRef);(*copies)[e]=c;
         parentTo(e,body,true);
         // The inventory's set-up of the porter's boots, replayed (gear.h history, live 2026-11-29: the copy's node flags
         // then match the porter's boots): shader variable 1.0 on the set's component, render-node flags pushed.
@@ -1046,7 +1047,7 @@ BootsApi nativeBootsApi(discovery::Sampler& s){
     a.alive=identity;
     a.remove=[identity,removeEntity,copies](uint64_t e){if(identity(e)){invokeRemove(removeEntity,e);copies->erase(e);}};
     a.visible=[identity,setVisible](uint64_t e,bool on){if(identity(e))setVisible(e,on);};
-    a.shown=[sp](uint64_t body){uint64_t f=0;if(!q(*sp,body+0x88,f))return std::optional<bool>{};return std::optional<bool>{bool(f&FlagVisible)};};
+    a.shown=[sp](uint64_t body){uint64_t f=0;if(!q(*sp,body+game::Entity::Flags,f))return std::optional<bool>{};return std::optional<bool>{bool(f&FlagVisible)};};
     a.states=[sp,component](uint64_t e){uint64_t c=component(e);BootsStates st{};
         if(!c||!sp->read(c+BootsStatesOffset,st.data(),st.size()))return std::optional<BootsStates>{};return std::optional<BootsStates>{st};};
     a.setStates=[identity,component](uint64_t e,const BootsStates& st){uint64_t c=identity(e)?component(e):0;if(!c)return false;
@@ -1073,7 +1074,7 @@ std::function<bool(uint64_t)> nativeDress(discovery::Sampler& s,std::function<un
     const std::vector<uint8_t> applySig={0x48,0x83,0xec,0x28,0x48,0x85,0xc9,0x74,0x19,0x48,0x85,0xd2,0x74,0x14,0x41,0xb0,0x01,0xe8,0x7a,0xed,0x08,0x00};
     {std::vector<uint8_t> at(applySig.size());require(s.read(s.base+0x22bc100,at.data(),at.size())&&at==applySig,"apply variation signature differs");}
     using ApplyFn=void(*)(uint64_t,uint64_t);auto apply=reinterpret_cast<ApplyFn>(s.base+0x22bc100);
-    const uint64_t camera=s.base+0x3d198e8,twin=s.base+0x3d7de48;
+    const uint64_t camera=s.base+0x3d198e8,twin=s.base+game::DSPlayerAKukanEntity::Vtable;
     using MakeFn=uint64_t(*)(uint64_t);
     std::array<MakeFn,3> make;for(unsigned i=0;i<3;++i)make[i]=reinterpret_cast<MakeFn>(s.base+entries[i].rva);
     // Entity SetModel (235e010: entity, ModelResource, blend): the engine's own model swap. Under the entity lock it takes
@@ -1110,7 +1111,7 @@ std::function<bool(uint64_t)> nativeDress(discovery::Sampler& s,std::function<un
             return report(dressByModel(s,body,resident(),artParts,m,calls,say));
         }
         uint64_t x=0,v=0,owner=0;
-        if(!q(s,body+0x180,x)||!x||!q(s,x,v)||v!=artParts||!q(s,x+0x48,owner)||owner!=body)return report(false);
+        if(!q(s,body+0x180,x)||!x||!q(s,x,v)||v!=artParts||!q(s,x+game::EntityComponent::Owner,owner)||owner!=body)return report(false);
         if(m&8){
             auto res0=resident();
             uint64_t rx=0,rv=0,res=0;
@@ -1124,7 +1125,7 @@ std::function<bool(uint64_t)> nativeDress(discovery::Sampler& s,std::function<un
                 const std::vector<uint8_t> toggleSig={0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x41,0x54,0x41,0x57,0x48,0x83,0xec,0x30,0x0f,0xb6,0x59,0x2c,0x4d};
                 std::vector<uint8_t> at(toggleSig.size());if(!s.read(s.base+0x22b8fe0,at.data(),at.size())||at!=toggleSig)return report(false);
                 uint32_t count=0;uint64_t arr=0,part=0,model=0;
-                if(!s.read(old+0x100,&count,4)||count!=1||!q(s,old+0x108,arr)||!q(s,arr,part)||!part||!q(s,body+0xb8,model))return report(false);
+                if(!s.read(old+0x100,&count,4)||count!=1||!q(s,old+0x108,arr)||!q(s,arr,part)||!part||!q(s,body+game::Entity::Model,model))return report(false);
                 using ToggleFn=void(*)(uint64_t,bool,uint64_t,uint64_t,uint64_t);reinterpret_cast<ToggleFn>(s.base+0x22b8fe0)(part,false,body,model,old);
             }
             // The apply adds a second ArtPartsData (from the porter's resource) that builds the model components itself.
@@ -1198,7 +1199,7 @@ DoubleApi nativeDoubleApi(discovery::Sampler& s,bool ownBody){
     // of the whole code section (~62 MB) cost 170..380 ms on the game thread, which every new body paid (live 2026-11-20).
     static codepins::Once checked;checked.require(s,entries,"double functions");
     // Slot 0 of each class vtable is its type getter; both must match the pinned image.
-    const uint64_t camera=s.base+0x3d198e8,twin=s.base+0x3d7de48,mover=s.base+0x3d0d270;uint64_t g=0;
+    const uint64_t camera=s.base+0x3d198e8,twin=s.base+game::DSPlayerAKukanEntity::Vtable,mover=s.base+0x3d0d270;uint64_t g=0;
     require(q(s,camera,g)&&g==s.base+0x242daf0&&q(s,twin,g)&&g==s.base+0x2711a80&&q(s,mover,g)&&g==s.base+0x23b3e40,"double vtables differ from pinned image");
     using SleepFn=void(*)(uint64_t,bool,uint8_t);using VisibleFn=void(*)(uint64_t,bool);
     using InitFn=int(*)(uint64_t,const char*);using SetFloatFn=void(*)(uint64_t,int,float);using SetBoolFn=void(*)(uint64_t,int,bool);
@@ -1232,10 +1233,10 @@ DoubleApi nativeDoubleApi(discovery::Sampler& s,bool ownBody){
     auto managerCache=std::make_shared<std::pair<uint64_t,uint64_t>>(0,0);   // entity, its manager
     auto managerOf=[&s,animator,managerCache](uint64_t e)->uint64_t{
         if(managerCache->first==e&&managerCache->second){uint64_t v=0,owner=0;auto m=managerCache->second;
-            if(q(s,m,v)&&v==animator&&q(s,m+0x48,owner)&&owner==e)return m;}
+            if(q(s,m,v)&&v==animator&&q(s,m+game::EntityComponent::Owner,owner)&&owner==e)return m;}
         uint32_t count=0;uint64_t list=0;
-        require(s.read(e+0x90,&count,4)&&count<=4096&&q(s,e+0x98,list),"entity components unreadable");
-        for(uint32_t i=0;i<count;++i){uint64_t c=0,v=0,owner=0;if(q(s,list+8*i,c)&&q(s,c,v)&&v==animator&&q(s,c+0x48,owner)&&owner==e){*managerCache={e,c};return c;}}
+        require(s.read(e+game::Entity::ComponentCount,&count,4)&&count<=4096&&q(s,e+game::Entity::Components,list),"entity components unreadable");
+        for(uint32_t i=0;i<count;++i){uint64_t c=0,v=0,owner=0;if(q(s,list+8*i,c)&&q(s,c,v)&&v==animator&&q(s,c+game::EntityComponent::Owner,owner)&&owner==e){*managerCache={e,c};return c;}}
         return 0;
     };
     auto writable=[](uint64_t at,size_t n){MEMORY_BASIC_INFORMATION info{};

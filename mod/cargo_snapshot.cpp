@@ -1,4 +1,5 @@
 #include "cargo_snapshot.h"
+#include "gamelayout.h"
 #include <cmath>
 #include <iomanip>
 #include <locale>
@@ -31,7 +32,7 @@ std::optional<Ask> parse(const std::string& line,const std::string& stamp){
 void scan(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const Ask& ask,const Context& context,
           const std::function<void(const std::string&)>& log){
     uint64_t vt=0;
-    if(!manager||!s.read(manager,&vt,8)||vt!=vtable||manager>UINT64_MAX-0x20-0x240ull*cargo::MaxRecords){
+    if(!manager||!s.read(manager,&vt,8)||vt!=vtable||manager>UINT64_MAX-game::DSBaggage2Manager::Records-game::DSBaggage2Manager::RecordStride*cargo::MaxRecords){
         log("CARGO snapshot unavailable: cargo manager unreadable or different\n");
         log("CARGO snapshot summary total=? no_id=? distinct_ids=? duplicates=?\n");return;
     }
@@ -60,7 +61,7 @@ void scan(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const Ask
         if(porter!=context.porters.end())held="porter index="+std::to_string(porter->second);
         const bool made=context.made&&context.made(r);
         // The item definition is outside the record table; its id uses the same guarded sampler as readRecords.
-        uint32_t item=0;const bool itemRead=r.def&&r.def<=UINT64_MAX-0x38&&s.read(r.def+0x34,&item,4);
+        uint32_t item=0;const bool itemRead=r.def&&r.def<=UINT64_MAX-game::DSGameBaggageListItem::NameCode-4&&s.read(r.def+game::DSGameBaggageListItem::NameCode,&item,4);
         std::ostringstream o;o.imbue(std::locale::classic());
         o<<"CARGO snapshot index="<<r.index<<" slot/handle=0x"<<std::hex<<r.slot<<" persistent="<<hex(id)<<" copy="<<hex(copy)
          <<" item_hash=0x"<<r.hash<<" item_id="<<hex(itemRead?std::optional<uint32_t>(item):std::nullopt)

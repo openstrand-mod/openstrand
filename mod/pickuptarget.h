@@ -6,13 +6,13 @@
 // facing cone, fit). The game does not clear it when nothing is in reach, so a caller also asks for the record to be
 // within reach. Read only; game-free here (a Sampler in tests).
 #include "discovery.h"
+#include "gamelayout.h"
 #include <cstdint>
 #include <optional>
 #include <string>
 namespace mod::pickuptarget {
-constexpr uint64_t PorterController=0x5460,ControllerState=0x54a0,StateHandler=0x8d8,HandlerCandidate=0x220;
-constexpr uint64_t ControllerVtable=0x3d6f488,StateVtable=0x3d82348,HandlerVtable=0x3d81e58;
-constexpr uint64_t Records=0x20,RecordStride=0x240;constexpr unsigned MaxRecords=0x1e98;
+constexpr uint64_t StateHandler=0x8d8,HandlerCandidate=0x220;
+constexpr uint64_t HandlerVtable=0x3d81e58;
 // The candidate as a record index, -1 when the handler holds none (null, or a pointer that is not a record of this manager).
 // (+0x228, the record a started pick-up works on, was never seen set for an E pick-up live, 2026-12-03: not read.)
 struct Target { int32_t candidate=-1; };

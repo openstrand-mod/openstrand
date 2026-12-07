@@ -24,6 +24,7 @@
 // group_pull_free adds bounded struggle progress in the active drag, leaving escape and cleanup to the game.
 // See game_offsets.md, "Assisting the BT struggle"; the cord-cut sub-state is never requested.
 #include "vitals.h"
+#include "gamelayout.h"
 #include "../core/core.h"
 #include <array>
 #include <cstdint>
@@ -107,8 +108,9 @@ namespace mod::rescue {
 // 2026-11-22): porter entity E, controller C = *(E+0x5460), player state P = *(C+0x54a0), T = *(P+0x8a0) (state slot 16
 // of P's slots at +0x820), each by its vtable; back links P+0x30 = E, P+0x418 = C, T+0x28 = C, T+0x30 = E and
 // T+0x38 = *(E+0x54c0) (the porter's parameters, where the threshold is). E+0x54c8 is the inventory, not P.
-constexpr uint64_t PorterVtable=0x3d7d0d8,ControllerVtable=0x3d6f488,StateVtable=0x3d82348;
-constexpr uint64_t PorterController=0x5460,PorterParams=0x54c0,ControllerState=0x54a0;
+// Aliases of the layout header: godmode and its test use these names.
+constexpr uint64_t PorterVtable=game::DSPlayerEntity::Vtable,ControllerVtable=game::DSPlayerController::Vtable,StateVtable=game::DSPlayerState::Vtable;
+constexpr uint64_t PorterController=game::DSPlayerEntity::Controller,ControllerState=game::DSPlayerController::State;
 constexpr uint64_t StatePorter=0x30,StateController=0x418,StateDrag=0x8a0;
 constexpr uint64_t DragController=0x28,DragPorter=0x30,DragParams=0x38;
 constexpr uint64_t PullVtable=0x3d841f8,DragRoutine=0x287f250,PullProgress=0x3c8;

@@ -1,6 +1,7 @@
 #include "vehicleload.h"
 #include "fast_timers.h"
 #include "nametag.h"
+#include "gamelayout.h"
 #include "../core/core.h"
 #include <algorithm>
 #include <cmath>
@@ -69,7 +70,7 @@ std::optional<Carrier> own(Dest dest,const std::array<double,3>& place,const std
 }
 std::vector<Carrier> readCarriers(const discovery::Sampler& s,uint64_t base){
     std::vector<Carrier> out;uint64_t manager=0,array=0;int32_t count=0;
-    if(!s.read(base+Manager,&manager,8)||!manager||!s.read(manager+CarrierCount,&count,4)||!s.read(manager+CarrierArray,&array,8))return out;
+    if(!s.read(base+game::DSBaggage2Manager::Slot,&manager,8)||!manager||!s.read(manager+game::DSBaggage2Manager::CarrierCount,&count,4)||!s.read(manager+game::DSBaggage2Manager::Carriers,&array,8))return out;
     if(count<=0||unsigned(count)>MaxCarriers||!array)return out;
     std::vector<uint64_t> list(static_cast<size_t>(count));
     if(!s.read(array,list.data(),list.size()*8))return out;
@@ -85,17 +86,17 @@ std::vector<Carrier> readCarriers(const discovery::Sampler& s,uint64_t base){
 #else
         for(auto t:c.slots)if(t!=PassengerSeat&&t){c.slot=t;break;}   // the mutant: a truck's bed (type 0) taken for none
 #endif
-        if(s.read(a+CarrierEntity,&link,8)&&link>0x20){
-            c.entity=link-0x20;
-            if(s.read(c.entity+EntityPosition,c.at.data(),24)&&sane(c.at))c.placed=true;}
+        if(s.read(a+CarrierEntity,&link,8)&&link>game::WeakPtrRTTITarget::Bias){
+            c.entity=link-game::WeakPtrRTTITarget::Bias;
+            if(s.read(c.entity+game::Entity::Position,c.at.data(),24)&&sane(c.at))c.placed=true;}
         out.push_back(c);}
     return out;
 }
 std::vector<uint64_t> entityCarriers(const discovery::Sampler& s,uint64_t entity){
     std::vector<uint64_t> out;uint32_t n=0;uint64_t array=0;
-    if(!entity||!s.read(entity+ComponentCount,&n,4)||!s.read(entity+ComponentArray,&array,8)||!array)return out;
+    if(!entity||!s.read(entity+game::Entity::ComponentCount,&n,4)||!s.read(entity+game::Entity::Components,&array,8)||!array)return out;
     for(uint32_t i=0;i<n&&i<MaxComponents;++i){uint64_t c=0,v=0,carrier=0;
-        if(s.read(array+8ull*i,&c,8)&&c&&s.read(c,&v,8)&&v==s.base+CarrierComponentVtable&&s.read(c+ComponentCarrier,&carrier,8)&&carrier)out.push_back(carrier);}
+        if(s.read(array+8ull*i,&c,8)&&c&&s.read(c,&v,8)&&v==s.base+game::DSBaggage2CarrierComponent::Vtable&&s.read(c+game::DSBaggage2CarrierComponent::Carrier,&carrier,8)&&carrier)out.push_back(carrier);}
     return out;
 }
 std::optional<Carrier> ridden(Dest dest,const std::vector<uint64_t>& addresses,const std::vector<Carrier>& all){
@@ -118,7 +119,7 @@ std::string describe(const std::vector<Carrier>& all,const std::vector<uint64_t>
         if(!listed)o<<" (not listed)";}
     return o.str();
 }
-uint64_t recordAddress(uint64_t manager,uint32_t index){return manager+RecordBase+uint64_t(index&MaxRecords)*RecordStride;}
+uint64_t recordAddress(uint64_t manager,uint32_t index){return manager+game::DSBaggage2Manager::Records+uint64_t(index&MaxRecords)*game::DSBaggage2Manager::RecordStride;}
 uint64_t slotOf(const discovery::Sampler& s,const Carrier& c,uint8_t type){
     int32_t n=0;uint64_t slots=0;
     if(!s.read(c.address+CarrierSlotCount,&n,4)||n<=0||unsigned(n)>MaxSlots||!s.read(c.address+CarrierSlots,&slots,8)||!slots)return 0;
@@ -128,7 +129,7 @@ uint64_t slotOf(const discovery::Sampler& s,const Carrier& c,uint8_t type){
 }
 std::optional<uint32_t> holder(const discovery::Sampler& s,uint64_t manager,uint32_t index){
     const uint64_t r=recordAddress(manager,index);uint8_t type=0;uint64_t slot=0,carrier=0;uint32_t id=0;
-    if(!s.read(r+RecordHolderType,&type,1)||!type||!s.read(r+RecordHolderSlot,&slot,8)||!slot||!s.read(slot+SlotCarrier,&carrier,8)||!carrier||!s.read(carrier+CarrierId,&id,4))
+    if(!s.read(r+game::DSBaggage2::CarrierType,&type,1)||!type||!s.read(r+game::DSBaggage2::CarrierSlot,&slot,8)||!slot||!s.read(slot+game::DSBaggage2CarrierSlot::Carrier,&carrier,8)||!carrier||!s.read(carrier+CarrierId,&id,4))
         return std::nullopt;
     return id;
 }
@@ -155,7 +156,7 @@ Native nativeLoad(discovery::Sampler& s){
         reinterpret_cast<Lock>(base+0x1943a30)(base+0x7bf49e8);
         return ok;};
     n.queue=[base](const Request& r){
-        uint64_t manager=*reinterpret_cast<const uint64_t*>(base+Manager);if(!manager)return;
+        uint64_t manager=*reinterpret_cast<const uint64_t*>(base+game::DSBaggage2Manager::Slot);if(!manager)return;
         Request copy=r;reinterpret_cast<void(*)(uint64_t,void*)>(base+0x2c2a9c0)(manager+Queue,copy.data());};
     return n;
 }

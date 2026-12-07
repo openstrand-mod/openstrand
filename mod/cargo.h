@@ -6,6 +6,7 @@
 // a carrier (porter, vehicle, cart or storage; research H7a). DeleteBaggage takes the record's index in the manager's
 // array.
 #include "discovery.h"
+#include "gamelayout.h"
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -53,14 +54,13 @@ inline bool gearKind(uint8_t k){return k==KindNormal||k==KindMainWeapon||k==Kind
 // 1 LiquidOnly, 2 Weapon, 3 Item, 4 Equipment, 5 BBPod, 6 BodyBag, 7 Dummy, 8 Handcuffs, 9 Material, 10 Cart,
 // 11 ConstractionMachine (the PCC), 12 Ladder, 13 Delicate, 14 Rope (the climbing anchor), 15 Vehicle, 16 LivingThing,
 // 17 SmallDelicate, 18 ToxicGas.
-constexpr uint64_t CaseTypeInItem=0x3b;
 constexpr uint8_t CaseWeapon=2,CaseItem=3,CaseEquipment=4,CaseMachine=11,CaseLadder=12,CaseRope=14;
 inline uint8_t kind(const Record& r){return uint8_t(r.state);}
 inline bool shareable(const Record& r){return shareableKind(kind(r));}
 // Every record in use. Empty when the manager is absent or does not look like one (wrong vtable).
 // The game scans 0x1e98 records (0x2c55180) and a late save used records past 511 (live 2026-11-09: index 557).
 // limit: how many records to read (at most MaxRecords); read in chunks to keep the copies few.
-constexpr unsigned MaxRecords=0x1e98, FirstRecords=511;
+constexpr unsigned MaxRecords=game::DSBaggage2Manager::RecordCount, FirstRecords=511;   // MaxRecords: used by the runtime, tests and worldlab
 // unreadable: research scan only; recover each record after a failed chunk and report skipped indexes. Ordinary
 // scans keep their existing bulk-copy behaviour. readRecordField bounds every field to the inline table.
 // buffer: the chunk copy's storage, kept by a caller that reads often (Snapshot) instead of 295 KB allocated per call.

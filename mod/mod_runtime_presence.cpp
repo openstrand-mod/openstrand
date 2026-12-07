@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "gamelayout.h"
 #include "codepins.h"
 
 namespace mod_runtime {
@@ -106,7 +107,7 @@ namespace mod_runtime {
             // Shadow and cloth: the policy's, the lab's switches over it.
             const auto look=mod::bodylod::look(bodyLod.state(w.key),mod::bodylod::Lab{perfShadow,perfPbd},distant);
             uint64_t m=0;std::optional<float> cloth;
-            if(sampler->read(e+0xb8,&m,8)&&m){float v=0;if(sampler->read(m+0x384,&v,4))cloth=v;}
+            if(sampler->read(e+mod::game::Entity::Model,&m,8)&&m){float v=0;if(sampler->read(m+0x384,&v,4))cloth=v;}
             const auto change=a.look.step(look,cloth);
             if(change.shadow)reinterpret_cast<void(*)(uint64_t,bool,bool)>(sampler->base+0x234cfa0)(e,*change.shadow,true);
             if(change.cloth&&m)reinterpret_cast<void(*)(uint64_t,float)>(sampler->base+0x239f5a0)(m,*change.cloth);
@@ -330,7 +331,7 @@ namespace mod_runtime {
     }
     void Runtime::watchPassenger(const mod::puppet::Anchor& anchor){
         uint64_t mover=0;uint8_t state=0;
-        if(!sampler||!anchor.entity||!sampler->read(anchor.entity+0xb0,&mover,8)||!mover||!sampler->read(mover+0x720,&state,1))return;
+        if(!sampler||!anchor.entity||!sampler->read(anchor.entity+mod::game::Entity::Mover,&mover,8)||!mover||!sampler->read(mover+0x720,&state,1))return;
         if(state!=passengerSeen&&passengerSeen!=0xfe){
             if(passengerSeen!=0xff||state)note(("PASSENGER mover state "+std::to_string(state)+"\n").c_str());
             passengerSeen=state;}

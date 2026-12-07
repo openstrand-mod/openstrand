@@ -6,7 +6,7 @@ namespace mod::vehiclebody {
 using Log=std::function<void(const std::string&)>;
 constexpr uint64_t DurationMs=20000,PeriodMs=1000;
 // UNVERIFIED live; recovered statically for build 13300582. Evidence: game_offsets.md, vehicle body promotion.
-constexpr uint64_t Promote=0x22f6e90,Create=0x2f68b70,Resolve=0x1dde990,Scene=0x262a860;
+constexpr uint64_t Promote=0x22f6e90,Create=0x2f68b70,Resolve=0x1dde990;
 struct Gate { bool enabled=false,probe=false,thread=false,world=false,safe=false; };
 std::string gate(const Gate&);
 struct Calls {

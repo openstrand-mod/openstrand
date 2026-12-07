@@ -224,6 +224,19 @@ static_assert(vehicleKind(vehicleType(ds::Motorbike))==ds::Motorbike&&vehicleKin
               &&vehicleKind(vehicleType(ds::Car))==ds::Car&&vehicleType(ds::OnFoot)==EVehicleType::None,"vehicle kinds round-trip");
 
 // ---- Additions while the migration runs (folded into the sections above afterwards) ---------------------------------
+// group-e additions
+// DSBaggage2 fields the cargo reader copies (no reflected members: named by what they hold).
+namespace DSBaggage2 {
+constexpr uint64_t Life=0x30,Rotation=0x50,CarrierId=0x84,CarrierName=0x88,Point=0xa0,Origin=0xde,Source=0xf0,ActorName=0xf4,
+    OriginActor=0xf8,OriginName=0xfc,Flags=0x204,Flags2=0x208;
+}
+// DSGameBaggageListItem (0x70, RTTI), a record's item definition: NameCode +0x34, TypeOfCase +0x3b, TypeOfVolume +0x3e,
+// Amount +0x48, MissionId +0x64.
+namespace DSGameBaggageListItem { constexpr uint64_t NameCode=0x34,TypeOfCase=0x3b,TypeOfVolume=0x3e,Amount=0x48,MissionId=0x64; }
+// A carrier slot object (DSBaggage2::CarrierSlot): its carrier component +0x28.
+namespace DSBaggage2CarrierSlot { constexpr uint64_t Carrier=0x28; }
+namespace DSVehicleMotorbikeGameActor { constexpr uint64_t Vtable=0x3e26070; }
+namespace DSVehicleTruckGameActor { constexpr uint64_t Vtable=0x3e26a48; }
 // group-a additions
 
 // group-b additions

@@ -6,6 +6,7 @@
 // (left on the server, never said received); the owner's game started again; the giver gone (he keeps it); taken back;
 // an offer that is not his or a server with cargo off (never taken). Every run ends with exactly one item.
 #include "vehicleload.h"
+#include "gamelayout.h"
 #include "../world/handover.h"
 #include "../core/core.h"
 #include <cmath>
@@ -99,14 +100,14 @@ static void carriers(){
 // The vehicle he rides (live 2026-11-22: the truck he sat in had no carrier `own` could place): its entity's carrier
 // components name the carrier, matched with the manager's list; carriers and components read from fake memory.
 static void rides(){
-    const uint64_t base=0x100000,heap=0x9000000;std::vector<uint8_t> image(Manager+16),mem(0x480000);
+    const uint64_t base=0x100000,heap=0x9000000;std::vector<uint8_t> image(mod::game::DSBaggage2Manager::Slot+16),mem(0x480000);
     auto put=[&](uint64_t a,const void* v,size_t n){if(a>=heap)std::memcpy(&mem[a-heap],v,n);else std::memcpy(&image[a-base],v,n);};
     auto q=[&](uint64_t a,uint64_t v){put(a,&v,8);};auto d=[&](uint64_t a,uint32_t v){put(a,&v,4);};auto b=[&](uint64_t a,uint8_t v){put(a,&v,1);};
     mod::discovery::Sampler s{[&](uint64_t a,void* o,size_t n){
         if(a>=heap&&a+n<=heap+mem.size()){std::memcpy(o,&mem[a-heap],n);return true;}
         if(a>=base&&a+n<=base+image.size()){std::memcpy(o,&image[a-base],n);return true;}return false;},base};
     const uint64_t manager=heap+0x8000,list=heap+0x100,vehicle=heap+0x4000,components=heap+0x200;
-    q(base+Manager,manager);d(manager+CarrierCount,3);q(manager+CarrierArray,list);
+    q(base+mod::game::DSBaggage2Manager::Slot,manager);d(manager+mod::game::DSBaggage2Manager::CarrierCount,3);q(manager+mod::game::DSBaggage2Manager::Carriers,list);
     // Three trucks' carriers, none placed (no entity link): 11 a parked truck, 12 the one he rides, 13 its twin whose
     // only slot is a passenger seat. Each with slot types at +0x18: a truck's bed is type 0 (Default), as read live.
     auto carrier=[&](int i,uint32_t id,std::vector<uint8_t> types){
@@ -116,8 +117,8 @@ static void rides(){
         return c;};
     carrier(0,11,{0,PassengerSeat});const uint64_t his=carrier(1,12,{0,PassengerSeat});const uint64_t seats=carrier(2,13,{PassengerSeat});
     // The vehicle: another component, then its carrier component (+0x50 his carrier).
-    const uint64_t other=heap+0x3000,comp=heap+0x3100;q(other,base+0x1234);q(comp,base+CarrierComponentVtable);q(comp+ComponentCarrier,his);
-    d(vehicle+ComponentCount,2);q(vehicle+ComponentArray,components);q(components,other);q(components+8,comp);
+    const uint64_t other=heap+0x3000,comp=heap+0x3100;q(other,base+0x1234);q(comp,base+mod::game::DSBaggage2CarrierComponent::Vtable);q(comp+mod::game::DSBaggage2CarrierComponent::Carrier,his);
+    d(vehicle+mod::game::Entity::ComponentCount,2);q(vehicle+mod::game::Entity::Components,components);q(components,other);q(components+8,comp);
     auto all=readCarriers(s,base);CHECK(all.size()==3&&!all[0].placed&&all[1].slot==0&&all[2].slot==NoSlot);
     CHECK(!own(Dest::Vehicle,{0,0,0},all));                                         // what gn113 met: none placed
     auto rode=entityCarriers(s,vehicle);CHECK(rode.size()==1&&rode[0]==his);

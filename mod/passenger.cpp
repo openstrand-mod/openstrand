@@ -1,4 +1,5 @@
 #include "passenger.h"
+#include "gamelayout.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -29,13 +30,13 @@ Do Rider::tick(const Look& l){
 }
 std::optional<Seat> seat(uint8_t kind,bool seated){
 #ifndef MUTANT_PASSENGER_CAB
-    if(kind==2&&seated)return CabSeat;
+    if(kind==ds::Truck&&seated)return CabSeat;
 #else
     (void)seated;
 #endif
-    if(kind==2)return Seat{"HLP_Enemy",0,0,0};
+    if(kind==ds::Truck)return Seat{"HLP_Enemy",0,0,0};
 #ifndef MUTANT_PASSENGER_BIKE
-    if(kind==1)return Seat{"",0,float(-(BikeDriverBehind+BikeBehind)),0.1f,true};
+    if(kind==ds::Motorbike)return Seat{"",0,float(-(BikeDriverBehind+BikeBehind)),0.1f,true};
 #endif
 #ifndef MUTANT_PASSENGER_CART
     if(kind==CartKind)return Seat{"",0,0,0.85f,true};
@@ -44,11 +45,11 @@ std::optional<Seat> seat(uint8_t kind,bool seated){
 }
 std::optional<Pose> pose(uint8_t kind){
 #ifndef MUTANT_PASSENGER_POSE
-    if(kind==2)return Pose{1.0f};       // a truck with doors (0x2774483: vtable +0x120 true selects 1.0)
+    if(kind==ds::Truck)return Pose{1.0f};       // a truck with doors (0x2774483: vtable +0x120 true selects 1.0)
 #else
-    if(kind==2)return Pose{0.0f};
+    if(kind==ds::Truck)return Pose{0.0f};
 #endif
-    if(kind==1)return Pose{0.0f};       // the motorbike (kind 3 in the game: the zero branch at 0x2774418)
+    if(kind==ds::Motorbike)return Pose{0.0f};       // the motorbike (kind 3 in the game: the zero branch at 0x2774418)
     if(kind==CartKind)return Pose{10.0f};   // riding a floating carrier (0x2779931: the constant 10.0)
     return std::nullopt;
 }
@@ -72,8 +73,8 @@ Transform seatPlace(const Transform& v,const Seat& s){
     return t;
 }
 std::optional<Box> box(uint8_t kind){
-    if(kind==2)return Box{};
-    if(kind==1)return Box{0.45,1.25,1.5,0.15};
+    if(kind==ds::Truck)return Box{};
+    if(kind==ds::Motorbike)return Box{0.45,1.25,1.5,0.15};
     return std::nullopt;
 }
 std::optional<std::array<double,3>> pushOut(const Transform& t,const std::array<double,3>& p,const Box& b){
@@ -197,13 +198,13 @@ Api nativeApi(discovery::Sampler& s){
        ||!same(0x190aa00,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9})||!same(0x190ad20,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x19})
        ||!same(0x191c790,{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0x48,0x8b,0x09}))throw std::runtime_error("passenger functions differ");
     uint64_t base=s.base;
-    auto mover=[&s,base](uint64_t porter){uint64_t m=0,v=0;return porter&&s.read(porter+0xb0,&m,8)&&m&&s.read(m,&v,8)&&v==base+0x3d6f018?m:uint64_t(0);};
+    auto mover=[&s,base](uint64_t porter){uint64_t m=0,v=0;return porter&&s.read(porter+game::Entity::Mover,&m,8)&&m&&s.read(m,&v,8)&&v==base+game::DSPlayerMover::Vtable?m:uint64_t(0);};
     Api a;
     a.state=[&s,mover](uint64_t porter){uint8_t st=0;uint64_t m=mover(porter);if(m)s.read(m+0x720,&st,1);return st;};
     a.attach=[&s,base,mover](uint64_t porter,uint64_t vehicle,const Seat& seat){
         uint64_t m=mover(porter),model=0;uint32_t joint=0;
-        if(!m||!vehicle||!s.read(vehicle+0xb8,&model,8)||!model||!s.read(porter+0x934,&joint,4))return false;
-        alignas(16) uint8_t name[32]{};alignas(16) uint64_t slot[4]{vehicle+0x20,0,0,0};
+        if(!m||!vehicle||!s.read(vehicle+game::Entity::Model,&model,8)||!model||!s.read(porter+0x934,&joint,4))return false;
+        alignas(16) uint8_t name[32]{};alignas(16) uint64_t slot[4]{vehicle+game::WeakPtrRTTITarget::Bias,0,0,0};
         alignas(16) float local[16]={1,0,0,0, 0,1,0,0, 0,0,1,0, seat.right,seat.forward,seat.up,1};
         reinterpret_cast<void(*)(void*,const char*)>(base+0x190aa00)(name,seat.helper);
         reinterpret_cast<void(*)(void*)>(base+0x191c790)(slot);                  // the attach releases this slot itself
