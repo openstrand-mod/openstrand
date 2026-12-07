@@ -1,4 +1,5 @@
 #include "controls.h"
+#include "gamelayout.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -78,10 +79,10 @@ bool q(const discovery::Sampler& s,uint64_t a,uint64_t& v){return a&&a<0x8000000
 bool readPorter(const discovery::Sampler& s,uint64_t e,uint64_t animator,Binding& b,
                 std::array<uint8_t,ds::AnimationBoolBytes>& held,std::array<float,ds::AnimationFloats>& floats){
     uint64_t manager=0;
-    if(b.manager&&b.entity==e){uint64_t v=0,owner=0;if(q(s,b.manager,v)&&v==animator&&q(s,b.manager+0x48,owner)&&owner==e)manager=b.manager;}
+    if(b.manager&&b.entity==e){uint64_t v=0,owner=0;if(q(s,b.manager,v)&&v==animator&&q(s,b.manager+game::EntityComponent::Owner,owner)&&owner==e)manager=b.manager;}
     if(!manager){uint32_t components=0;uint64_t list=0;
-        if(!s.read(e+0x90,&components,4)||components>4096||!q(s,e+0x98,list))return false;
-        for(uint32_t i=0;i<components&&!manager;++i){uint64_t m=0,v=0,owner=0;if(q(s,list+8*i,m)&&q(s,m,v)&&v==animator&&q(s,m+0x48,owner)&&owner==e)manager=m;}}
+        if(!s.read(e+game::Entity::ComponentCount,&components,4)||components>4096||!q(s,e+game::Entity::Components,list))return false;
+        for(uint32_t i=0;i<components&&!manager;++i){uint64_t m=0,v=0,owner=0;if(q(s,list+8*i,m)&&q(s,m,v)&&v==animator&&q(s,m+game::EntityComponent::Owner,owner)&&owner==e)manager=m;}}
     uint32_t count=0;uint64_t slots=0;
     if(!manager||!s.read(manager+0x50,&count,4)||!count||count>4096||!q(s,manager+0x58,slots))return false;
     if(b.manager!=manager||b.count!=count||b.entity!=e){

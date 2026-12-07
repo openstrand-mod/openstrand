@@ -1,4 +1,6 @@
 #include "runtime.h"
+#include "gamelayout.h"
+#include "bt_layout.h"
 #include "cargo_snapshot.h"
 #include "recprobe.h"
 #include "worldlab.h"
@@ -284,7 +286,7 @@ namespace mod_runtime {
                     else{replayWatch=true;
 #ifdef _WIN32
                         uint64_t s=0;
-                        if(*v&&sampler->read(sampler->base+0x7c0aff8,&s,8)&&s){reinterpret_cast<void(*)(uint64_t,uint64_t,bool,bool)>(sampler->base+0x33b80a0)(s,uint64_t(*v),false,false);note(("REPLAY asked the game to start mission "+std::to_string(*v)+"\n").c_str());}
+                        if(*v&&sampler->read(sampler->base+mod::game::DSMissionSystem::Slot,&s,8)&&s){reinterpret_cast<void(*)(uint64_t,uint64_t,bool,bool)>(sampler->base+0x33b80a0)(s,uint64_t(*v),false,false);note(("REPLAY asked the game to start mission "+std::to_string(*v)+"\n").c_str());}
 #endif
                         note("REPLAY watching\n");}}
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"replaylog")){
@@ -299,16 +301,16 @@ namespace mod_runtime {
                         note("CARGO rec: no cargo manager\n");
                     else if(!readRec())note("CARGO rec: unreadable\n");
                     else{
-                        std::memcpy(&item,rec+0x28,8);
+                        std::memcpy(&item,rec+mod::game::DSBaggage2::Item,8);
                         if(rp->move){
                             // The game's own placing call keeps the record and its entity together (a written +38 snaps back).
-                            if(!item||rec[0x21]!=1||!cargoPlace)note("CARGO move: not a case lying in the world, or no place call\n");
-                            else{mod::puppet::Transform t;for(int k=0;k<3;++k)t.position[k]=rp->at[k];std::memcpy(t.rotation.data(),rec+0x50,36);
-                                cargoPlace(manager+0x20+uint64_t(mod::recprobe::RecordSize)*rp->index,t);note("CARGO move done\n");readRec();}}
+                            if(!item||rec[mod::game::DSBaggage2::Where]!=1||!cargoPlace)note("CARGO move: not a case lying in the world, or no place call\n");
+                            else{mod::puppet::Transform t;for(int k=0;k<3;++k)t.position[k]=rp->at[k];std::memcpy(t.rotation.data(),rec+mod::game::DSBaggage2::Rotation,36);
+                                cargoPlace(manager+mod::game::DSBaggage2Manager::Records+uint64_t(mod::recprobe::RecordSize)*rp->index,t);note("CARGO move done\n");readRec();}}
                         else if(rp->write&&!item)note("CARGO field: record not in use, nothing written\n");
                         else if(rp->write){
 #ifdef _WIN32
-                            auto* field=reinterpret_cast<uint8_t*>(manager+0x20+uint64_t(mod::recprobe::RecordSize)*rp->index+rp->offset);
+                            auto* field=reinterpret_cast<uint8_t*>(manager+mod::game::DSBaggage2Manager::Records+uint64_t(mod::recprobe::RecordSize)*rp->index+rp->offset);
                             switch(rp->type){
                                 case mod::recprobe::Type::U8:{uint8_t v=uint8_t(rp->value);std::memcpy(field,&v,1);break;}
                                 case mod::recprobe::Type::U32:{uint32_t v=uint32_t(rp->value);std::memcpy(field,&v,4);break;}
@@ -319,8 +321,8 @@ namespace mod_runtime {
                             note("CARGO field: writes need the game\n");
 #endif
                             readRec();}
-                        uint32_t amount=0;int64_t itemAmount=item&&sampler->read(item+0x48,&amount,4)?int64_t(amount):-1;
-                        uint32_t own=0;int64_t itemHash=item&&sampler->read(item+0x34,&own,4)?int64_t(own):-1;
+                        uint32_t amount=0;int64_t itemAmount=item&&sampler->read(item+mod::game::DSGameBaggageListItem::Amount,&amount,4)?int64_t(amount):-1;
+                        uint32_t own=0;int64_t itemHash=item&&sampler->read(item+mod::game::DSGameBaggageListItem::NameCode,&own,4)?int64_t(own):-1;
                         note(mod::recprobe::dump(rec,rp->index,itemAmount,itemHash).c_str());}
                 }
                 if(const auto wc=mod::worldlab::parse(text,mod::runStamp()))runWorldLab(*wc,gameContext);   // lab: shared world cargo readers (worldlab.h)
@@ -518,7 +520,7 @@ namespace mod_runtime {
                     static const uint8_t removeHead[8]={0x40,0x53,0x48,0x83,0xec,0x30,0x48,0x89},insertHead[8]={0x48,0x89,0x5c,0x24,0x10,0x55,0x56,0x57};
                     uint8_t got[8]{},got2[8]{};uint64_t comp=0,vt=0,carrier=0,slots=0,record=0;int32_t count=0;
                     bool ok=sampler->read(sampler->base+0x2c50150,got,8)&&!std::memcmp(got,removeHead,8)&&sampler->read(sampler->base+0x2c7dbd0,got2,8)&&!std::memcmp(got2,insertHead,8)
-                        &&sampler->read(anchor.entity+0x54d0,&comp,8)&&comp&&sampler->read(comp,&vt,8)&&vt==sampler->base+0x3dd9750&&sampler->read(comp+0x50,&carrier,8)&&carrier
+                        &&sampler->read(anchor.entity+mod::game::DSPlayerEntity::CarrierComponent,&comp,8)&&comp&&sampler->read(comp,&vt,8)&&vt==sampler->base+mod::game::DSBaggage2CarrierComponent::Vtable&&sampler->read(comp+mod::game::DSBaggage2CarrierComponent::Carrier,&carrier,8)&&carrier
                         &&sampler->read(carrier+0x10,&count,4)&&count>0&&count<64&&sampler->read(carrier+0x18,&slots,8)&&slots;
                     for(int32_t i=0;ok&&i<count&&!record;++i){uint64_t slot=0;uint8_t type=0;int32_t stacks=0;uint64_t arr=0;
                         if(!sampler->read(slots+8ull*uint32_t(i),&slot,8)||!slot||!sampler->read(slot+1,&type,1)||type!=1)continue;
@@ -539,7 +541,7 @@ namespace mod_runtime {
                     static const uint8_t removeHead[8]={0x40,0x53,0x48,0x83,0xec,0x30,0x48,0x89},insertHead[8]={0x48,0x89,0x5c,0x24,0x10,0x55,0x56,0x57};
                     uint8_t got[8]{},got2[8]{};uint64_t comp=0,vt=0,carrier=0,slots=0;int32_t count=0;
                     bool ok=sampler->read(sampler->base+0x2c50150,got,8)&&!std::memcmp(got,removeHead,8)&&sampler->read(sampler->base+0x2c7dbd0,got2,8)&&!std::memcmp(got2,insertHead,8)
-                        &&sampler->read(anchor.entity+0x54d0,&comp,8)&&comp&&sampler->read(comp,&vt,8)&&vt==sampler->base+0x3dd9750&&sampler->read(comp+0x50,&carrier,8)&&carrier
+                        &&sampler->read(anchor.entity+mod::game::DSPlayerEntity::CarrierComponent,&comp,8)&&comp&&sampler->read(comp,&vt,8)&&vt==sampler->base+mod::game::DSBaggage2CarrierComponent::Vtable&&sampler->read(comp+mod::game::DSBaggage2CarrierComponent::Carrier,&carrier,8)&&carrier
                         &&sampler->read(carrier+0x10,&count,4)&&count>0&&count<64&&sampler->read(carrier+0x18,&slots,8)&&slots;
                     uint64_t cart=0;double best=1e18;auto here=mod::puppet::transform(anchor.pose).position;
                     for(auto& c:mod::carts::read(*sampler,sampler->base))if(c.attached){double d=0;for(int k=0;k<3;++k)d+=(c.position[k]-here[k])*(c.position[k]-here[k]);if(d<best){best=d;cart=c.carrier;}}
@@ -607,7 +609,7 @@ namespace mod_runtime {
                     // Test: "upgrade 0" lists this porter's and the partner's structures with their levels;
                     // "upgrade ID" takes structure ID one level up as its menu would (materials delivered, level-up queued).
                     try{
-                        uint64_t manager=0;sampler->read(sampler->base+0x7bf4960,&manager,8);if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+                        uint64_t manager=0;sampler->read(sampler->base+mod::game::DSConstructionPointManager::Slot,&manager,8);if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
                         auto all=mod::structures::readTable(*sampler,manager,sampler->base,imageSize);auto api=mod::roads::nativeLevels(*sampler);std::ostringstream o;
                         for(auto& r:all){
                             if(r.id<mod::structures::PlayerFirst)continue;
@@ -624,7 +626,7 @@ namespace mod_runtime {
                     // ID*10 + M" (10000000 + ID*10 + M for an ID of 100000 or more) repairs structure ID with 50 of material M as this porter (the menu's routines);
                     // "supply 3000000 + ID" wears it to half its durability (a lab write, to see a repair arrive).
                     try{
-                        uint64_t manager=0;sampler->read(sampler->base+0x7bf4960,&manager,8);if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+                        uint64_t manager=0;sampler->read(sampler->base+mod::game::DSConstructionPointManager::Slot,&manager,8);if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
                         auto table=mod::structures::readTable(*sampler,manager,sampler->base,imageSize);auto all=mod::groupsupply::read(*sampler,sampler->base,imageSize);std::ostringstream o;
                         auto idOf=[&](uint64_t object){for(auto& r:table)if(r.object==object)return r.id;return 0u;};
                         auto list=[&](const mod::groupsupply::Set& s){std::string x;for(auto v:s)x+=" "+std::to_string(v);return x;};
@@ -715,14 +717,14 @@ namespace mod_runtime {
                 else if(auto catcher=mod::puppet::parseCargoCommand(text,mod::runStamp(),"catcher");catcher) {
                     // Research: the game's catcher (boss BT) control command: 0 bring at the player, 1 return, 4 force off.
                     uint8_t got[7]{};static const uint8_t want[7]={0x40,0x55,0x48,0x8d,0x6c,0x24,0xa9};
-                    if(sampler->read(sampler->base+0x2a928c0,got,7)&&!std::memcmp(got,want,7)){
+                    if(sampler->read(sampler->base+mod::game::CatcherNative::Command,got,7)&&!std::memcmp(got,want,7)){
                         if(*catcher>=100){
                             // "catcher 100+N": takes N percent off this game's first catcher, as a hit here would.
                             auto all=mod::bts::readCatchers(*sampler,sampler->base);
                             if(!all.empty()){float next=std::max(all[0].percent-float(*catcher-100),mod::bts::HealthSync::Floor);mod::bts::nativeHurt(*sampler)(all[0],next);}
                             note(all.empty()?"BT test: no catcher with a body\n":("BT test: catcher at "+std::to_string(all[0].percent)+" % hurt by "+std::to_string(*catcher-100)+"\n").c_str());
                         }else{
-                        reinterpret_cast<void(*)(uint8_t)>(sampler->base+0x2a928c0)(uint8_t(*catcher));
+                        reinterpret_cast<void(*)(uint8_t)>(sampler->base+mod::game::CatcherNative::Command)(uint8_t(*catcher));
                         note(("BT test: catcher command "+std::to_string(*catcher)+"\n").c_str());
                         }
                     }else note("BT test: catcher command function differs\n");
@@ -731,7 +733,7 @@ namespace mod_runtime {
                     // Research: remove a GameActor by id the way the cargo manager removes a cart whose record went away
                     // (0x2c94a1b): 0x22fbd10(GameActor manager *(image+0x7bbb8c0), &id) -> true when its unit removed it.
                     uint64_t actors=0;uint8_t got[8]{};static const uint8_t want[8]={0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c};
-                    if(sampler->read(sampler->base+0x7bbb8c0,&actors,8)&&actors&&sampler->read(sampler->base+0x22fbd10,got,8)&&!std::memcmp(got,want,8)){
+                    if(sampler->read(sampler->base+mod::game::GameActorManager::Slot,&actors,8)&&actors&&sampler->read(sampler->base+0x22fbd10,got,8)&&!std::memcmp(got,want,8)){
                         uint32_t id=*del;bool ok=reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(sampler->base+0x22fbd10)(actors,&id);
                         note(("CART test: remove actor "+std::to_string(id)+(ok?" done\n":" not found\n")).c_str());
                     }else note("CART test: removal function differs\n");
@@ -740,14 +742,14 @@ namespace mod_runtime {
                     // Research: every floating carrier (a cargo-manager carrier of type 2, entity = carrier +0x20 - 0x20,
                     // vtable image+0x3d5fed0) put N m east of this porter with the game's SetWorldTransform (0x2361ea0).
                     uint64_t manager=0,list=0;int32_t count=0;unsigned moved=0;
-                    if(sampler->read(sampler->base+0x7bf4968,&manager,8)&&manager&&sampler->read(manager+0x46d280,&count,4)&&sampler->read(manager+0x46d288,&list,8)&&list&&count>0&&count<4096){
+                    if(sampler->read(sampler->base+mod::game::DSBaggage2Manager::Slot,&manager,8)&&manager&&sampler->read(manager+mod::game::DSBaggage2Manager::CarrierCount,&count,4)&&sampler->read(manager+mod::game::DSBaggage2Manager::Carriers,&list,8)&&list&&count>0&&count<4096){
                         for(int32_t i=0;i<count;++i){uint64_t c=0,inner=0,vt=0;uint32_t type=0;
                             if(!sampler->read(list+8ull*i,&c,8)||!c||!sampler->read(c,&type,4)||type!=2||!sampler->read(c+0x20,&inner,8)||!inner)continue;
-                            uint64_t e=inner-0x20;if(!sampler->read(e,&vt,8)||vt!=sampler->base+0x3d5fed0)continue;
+                            uint64_t e=inner-mod::game::WeakPtrRTTITarget::Bias;if(!sampler->read(e,&vt,8)||vt!=sampler->base+mod::game::DSHoveringCartEntity::Vtable)continue;
                             auto t=mod::puppet::transform(anchor.pose);t.position[0]+=double(*move);
                             // The game's own cart placement (0x2cb2e00) teleports the entity with a message (vtable
                             // image+0x3dd96b8, +8 byte 0, +0x10 position, +0x28 rotation) sent by 0x235c990(entity, &msg, 0).
-                            alignas(16) uint8_t msg[0x60]{};uint64_t mv=sampler->base+0x3dd96b8;std::memcpy(msg,&mv,8);
+                            alignas(16) uint8_t msg[0x60]{};uint64_t mv=sampler->base+mod::game::MsgDSBaggage2SetWorldTransform::Vtable;std::memcpy(msg,&mv,8);
                             std::memcpy(msg+0x10,t.position.data(),24);std::memcpy(msg+0x28,t.rotation.data(),36);
                             reinterpret_cast<void(*)(uint64_t,uint8_t*,uint32_t)>(sampler->base+0x235c990)(e,msg,0);++moved;}}
                     note(("CART test: moved "+std::to_string(moved)+" carts\n").c_str());
@@ -791,8 +793,8 @@ namespace mod_runtime {
                     // Research: the game's end-of-fight message to every active catcher (0x2a6cf20(manager, -1, &reason,
                     // 0, 0)); the reasons it is called with differ in what the fight leaves (a cleared sphere or not).
                     uint8_t got[8]{};static const uint8_t want[8]={0x4c,0x8b,0xdc,0x55,0x53,0x49,0x8d,0x6b};uint64_t manager=0;
-                    if(sampler->read(sampler->base+0x2a6cf20,got,8)&&!std::memcmp(got,want,8)&&sampler->read(sampler->base+0x7bee060,&manager,8)&&manager){
-                        uint32_t hash=*reason;reinterpret_cast<void(*)(uint64_t,int32_t,const uint32_t*,uint32_t,uint32_t)>(sampler->base+0x2a6cf20)(manager,-1,&hash,0,0);
+                    if(sampler->read(sampler->base+mod::game::CatcherNative::EndReason,got,8)&&!std::memcmp(got,want,8)&&sampler->read(sampler->base+mod::game::DSCatcherManager::Slot,&manager,8)&&manager){
+                        uint32_t hash=*reason;reinterpret_cast<void(*)(uint64_t,int32_t,const uint32_t*,uint32_t,uint32_t)>(sampler->base+mod::game::CatcherNative::EndReason)(manager,-1,&hash,0,0);
                         note(("BT test: catcher end reason "+std::to_string(hash)+"\n").c_str());
                     }else note("BT test: catcher end function differs\n");
                 }

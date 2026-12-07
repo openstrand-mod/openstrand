@@ -27,14 +27,11 @@
 #include <set>
 #include <vector>
 namespace mod::carts {
-constexpr uint64_t Manager=0x7bf4968, CarrierCount=0x46d280, CarrierArray=0x46d288;
-constexpr uint64_t CarrierId=0x38, CarrierFlags=0x88, CarrierEntity=0x20, EntityVtable=0x3d5fed0, Position=0xc8, Rotation=0xe0;
+constexpr uint64_t CarrierId=0x38, CarrierFlags=0x88, CarrierEntity=0x20;
 constexpr uint32_t CarrierCart=2, CartUnit=9, Attached=1;
 constexpr unsigned MaxCarriers=4096;
 // The cargo manager's carrier table and its records (cargo.cpp: records inline at +0x20, 0x240 bytes each).
 constexpr uint64_t CarrierTableCount=0x46d360, CarrierTable=0x46d368, CarrierEntry=0x30, CarrierEntryRecord=0x18;
-constexpr uint64_t Records=0x20, RecordStride=0x240, RecordPosition=0x38, RecordHash=0xc8;
-constexpr unsigned MaxRecords=0x1e98;
 constexpr uint32_t FloatingCarrier=0x7c9c0525;   // Floating Carrier (Lv. 1); 0x1d551e51 is Lv. 2 (0x2c85678)
 constexpr double ClaimMetres=4;                  // a new cart this near the place asked for is the one asked for
 inline bool cartId(uint32_t id){return ((id>>13)&0xff)==CartUnit;}

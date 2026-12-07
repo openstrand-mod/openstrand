@@ -1,4 +1,5 @@
 #include "vehiclebody.h"
+#include "gamelayout.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -28,6 +29,8 @@ std::string gate(const Gate& g){
     return {};
 }
 namespace {
+// The vehicle manager's unit-table slot of a vehicle kind (the game numbers them by EVehicleType).
+constexpr uint64_t unitSlot(ds::VehicleKind k){return game::VehicleManager::Units+8*uint64_t(game::vehicleTypeValue(k));}
 void need(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
 template<class T>T read(const discovery::Sampler& s,uint64_t at){T v{};
     const bool ok=s.read(at,&v,sizeof v);
@@ -68,9 +71,9 @@ std::string pendingState(const discovery::Sampler& s,uint64_t a,uint64_t p,uint8
     const auto entity=read<uint64_t>(s,p+0x20);const auto owner=read<uint32_t>(s,p+0x38);
     const auto bits=read<uint8_t>(s,p+0x88);const auto pending=read<uint32_t>(s,p+0x8c);
     const auto variant=(flags>>22)&63;
-    bool transform=true;for(size_t i=0;i<0x3c;++i)if(read<uint8_t>(s,p+0x40+i)!=read<uint8_t>(s,a+0x28+i))transform=false;
-    if(type==(kind==1?4:3)&&count==(kind==1?(variant==8?44u:12u):266u)&&!used&&!entity
-       &&owner==read<uint32_t>(s,a+8)&&bits==(kind==1?(variant==8?0x28:0x20):0)&&pending==4&&transform)return {};
+    bool transform=true;for(size_t i=0;i<0x3c;++i)if(read<uint8_t>(s,p+0x40+i)!=read<uint8_t>(s,a+game::GameActor::Place+i))transform=false;
+    if(type==(kind==ds::Motorbike?4:3)&&count==(kind==ds::Motorbike?(variant==8?44u:12u):266u)&&!used&&!entity
+       &&owner==read<uint32_t>(s,a+game::GameActor::Id)&&bits==(kind==ds::Motorbike?(variant==8?0x28:0x20):0)&&pending==4&&transform)return {};
     std::ostringstream o;o<<field("type","state+0x0",type)<<", "<<field("count","state+0x8",count)
         <<", "<<field("used","state+0xc",used)<<", "<<field("entity reference","state+0x20",entity)
         <<", "<<field("actor id","state+0x38",owner)<<", "<<field("flags","state+0x88",bits)
@@ -90,37 +93,37 @@ std::string promote(const discovery::Sampler& s,const parked::Vehicle& v,const p
         for(auto& fp:fingerprints()){std::vector<uint8_t> got(fp.bytes.size());need(s.read(s.base+fp.rva,got.data(),got.size())&&got==fp.bytes,"vehicle body instruction fingerprint differs");}
 #endif
 #ifndef MUTANT_VBODY_IDENTITY
-        need(v.kind==1||v.kind==2,"vehicle body kind unsupported");
+        need(v.kind==ds::Motorbike||v.kind==ds::Truck,"vehicle body kind unsupported");
 #endif
         const uint64_t b=s.base,a=observed.actor;
-        const auto manager=ptr(s,b+0x7bfecc0),u=ptr(s,manager+(v.kind==1?0x40:0x38));
-        const uint64_t unitTable=b+(v.kind==1?0x3e261c0:0x3e26b98),actorTable=b+(v.kind==1?0x3e26070:0x3e26a48);
+        const auto manager=ptr(s,b+game::VehicleManager::Slot),u=ptr(s,manager+(v.kind==ds::Motorbike?unitSlot(ds::Motorbike):unitSlot(ds::Truck)));
+        const uint64_t unitTable=b+(v.kind==ds::Motorbike?game::DSVehicleMotorbikeGameActorUnit::Vtable:game::DSVehicleTruckGameActorUnit::Vtable),actorTable=b+(v.kind==ds::Motorbike?game::DSVehicleMotorbikeGameActor::Vtable:game::DSVehicleTruckGameActor::Vtable);
 #ifndef MUTANT_VBODY_CLASS
-        need(read<uint64_t>(s,u)==unitTable&&read<uint64_t>(s,a)==actorTable&&read<uint64_t>(s,a+0x10)==u,"vehicle body unit/actor class or owner differs");
-        need(read<uint64_t>(s,actorTable+0x100)==b+0x2f72cc0&&read<uint64_t>(s,actorTable+0x148)==b+(v.kind==1?0x2f6c740:0x2f6c780)
+        need(read<uint64_t>(s,u)==unitTable&&read<uint64_t>(s,a)==actorTable&&read<uint64_t>(s,a+game::GameActor::Unit)==u,"vehicle body unit/actor class or owner differs");
+        need(read<uint64_t>(s,actorTable+0x100)==b+0x2f72cc0&&read<uint64_t>(s,actorTable+0x148)==b+(v.kind==ds::Motorbike?0x2f6c740:0x2f6c780)
              &&read<uint64_t>(s,unitTable+0xc0)==b+0x22f71e0&&read<uint64_t>(s,unitTable+0x118)==b+0x22f72d0,"vehicle body virtual call chain differs");
 #else
         (void)unitTable;(void)actorTable;
 #endif
-        const auto count=read<uint32_t>(s,u+0x40);
+        const auto count=read<uint32_t>(s,u+game::GameActorUnit::ActorCount);
 #ifndef MUTANT_VBODY_BOUNDS
         need(count>0&&count<=512,"vehicle body pool count invalid");
 #endif
-        const auto array=ptr(s,u+0x48);bool member=false;
+        const auto array=ptr(s,u+game::GameActorUnit::Actors);bool member=false;
         for(uint32_t i=0;i<count;++i)if(read<uint64_t>(s,array+8ull*i)==a)member=true;
 #ifndef MUTANT_VBODY_MEMBER
         need(member,"vehicle body actor no longer in the unit pool");
 #else
         (void)member;
 #endif
-        const auto flags=read<uint32_t>(s,a+0x198),lod=read<uint32_t>(s,a+0x24);
+        const auto flags=read<uint32_t>(s,a+0x198),lod=read<uint32_t>(s,a+game::GameActor::Lod);
 #ifndef MUTANT_VBODY_IDENTITY
-        need(!v.id.empty()&&actorId(s,a)==v.id&&read<uint8_t>(s,a+0x20)&&!read<uint64_t>(s,a+0x68)&&lod<2
+        need(!v.id.empty()&&actorId(s,a)==v.id&&read<uint8_t>(s,a+game::GameActor::Live)&&!read<uint64_t>(s,a+game::GameActor::EntityWeak)&&lod<2
              &&(flags&0x80001800u)==0x1000&&((flags>>22)&63)!=7,"vehicle body id, live state, source, LOD or variant changed");
 #else
         (void)lod;
 #endif
-        const auto locator=read<uint64_t>(s,a+0x18),record=read<uint64_t>(s,a+0x140),parking=read<uint64_t>(s,a+0x148);
+        const auto locator=read<uint64_t>(s,a+game::GameActor::Locator),record=read<uint64_t>(s,a+0x140),parking=read<uint64_t>(s,a+0x148);
         const auto attachments=read<uint32_t>(s,a+0x160),attachmentId=read<uint32_t>(s,a+0x158);
         const auto release=read<uint8_t>(s,a+0x19e);
         const auto context=field("locator","actor+0x18",locator)+", "+field("state","actor+0x140",record)+", "
@@ -142,11 +145,11 @@ std::string promote(const discovery::Sampler& s,const parked::Vehicle& v,const p
         if(!unsafe.empty())throw std::runtime_error("vehicle body unsafe preconditions: "+unsafe);
 #endif
         log("state actor+0x140 accepted: matching unbound pending body record (state+0x8c=0x4)");
-        double distance=0;for(size_t k=0;k<3;++k){auto p=read<double>(s,a+0x28+8*k);distance+=(p-v.at.position[k])*(p-v.at.position[k]);}
+        double distance=0;for(size_t k=0;k<3;++k){auto p=read<double>(s,a+game::GameActor::Place+8*k);distance+=(p-v.at.position[k])*(p-v.at.position[k]);}
 #ifndef MUTANT_VBODY_PLACE
         need(std::isfinite(distance)&&distance<=parked::ArrivalMetres*parked::ArrivalMetres,"vehicle body moved away from the request");
 #endif
-        const auto res=ptr(s,u+0x80),ref=ptr(s,res+0x38);
+        const auto res=ptr(s,u+game::GameActorUnit::Resource),ref=ptr(s,res+0x38);
         // ResolveReference dereferences this header, then the loaded object's +0x20. Never call it on an absent header.
         const auto owner=ptr(s,ref);const auto tagged=read<uint64_t>(s,ref+8);
 #ifndef MUTANT_VBODY_RESOURCE
@@ -163,20 +166,20 @@ std::string promote(const discovery::Sampler& s,const parked::Vehicle& v,const p
 #endif
         const auto entityResource=ptr(s,data+0x38);
 #ifndef MUTANT_VBODY_RESOURCE
-        need(read<uint64_t>(s,entityResource)==b+(v.kind==1?0x3e246b8:0x3e266b8),"vehicle body EntityResource class differs");
+        need(read<uint64_t>(s,entityResource)==b+(v.kind==ds::Motorbike?0x3e246b8:0x3e266b8),"vehicle body EntityResource class differs");
 #endif
-        const auto sceneManager=ptr(s,b+0x7be6318);const auto current=f.scene(sceneManager),actorScene=read<uint16_t>(s,a+0x1a4);
+        const auto sceneManager=ptr(s,b+game::GameModule::Slot);const auto current=f.scene(sceneManager),actorScene=read<uint16_t>(s,a+0x1a4);
 #ifndef MUTANT_VBODY_SCENE
         need(current!=0xffff&&current==actorScene,"vehicle body scene differs or unavailable");
 #endif
         std::ostringstream o;o<<"resources ready: unit 0x"<<std::hex<<u<<", DefaultSpecificData 0x"<<data<<", EntityResource 0x"<<entityResource<<", source bits 0x"<<flags<<std::dec<<", scene "<<current<<"/"<<actorScene;
         log(o.str());log("calling UNVERIFIED actor body creator RVA 0x2f68b70 once");
         f.create(a);
-        const auto createdRef=read<uint64_t>(s,a+0x68);bool created=false;
-        if(createdRef>=0x10020&&!(createdRef&7)){const auto e=createdRef-0x20;
-            created=read<uint64_t>(s,e)==b+(v.kind==1?0x3e25db8:0x3e26790)&&read<uint64_t>(s,e+0x8a8)==a&&read<uint64_t>(s,e+0x898)==a+0xb0;}
-        std::ostringstream made;made<<"creator returned: LOD "<<read<uint32_t>(s,a+0x24)<<", reference 0x"<<std::hex<<createdRef
-            <<", entity 0x"<<(createdRef>=0x10020?createdRef-0x20:0)<<", source bits 0x"<<read<uint32_t>(s,a+0x198)<<", typed body/back-links "<<(created?"yes":"no");log(made.str());
+        const auto createdRef=read<uint64_t>(s,a+game::GameActor::EntityWeak);bool created=false;
+        if(createdRef>=0x10020&&!(createdRef&7)){const auto e=createdRef-game::WeakPtrRTTITarget::Bias;
+            created=read<uint64_t>(s,e)==b+(v.kind==ds::Motorbike?game::DSVehicleMotorbike::Vtable:game::DSVehicleTruck::Vtable)&&read<uint64_t>(s,e+0x8a8)==a&&read<uint64_t>(s,e+0x898)==a+0xb0;}
+        std::ostringstream made;made<<"creator returned: LOD "<<read<uint32_t>(s,a+game::GameActor::Lod)<<", reference 0x"<<std::hex<<createdRef
+            <<", entity 0x"<<(createdRef>=0x10020?createdRef-game::WeakPtrRTTITarget::Bias:0)<<", source bits 0x"<<read<uint32_t>(s,a+0x198)<<", typed body/back-links "<<(created?"yes":"no");log(made.str());
         // The native +0x100 returns true even on failed creation; invoking its wrapper then would publish LOD 2 with
         // a null body. Enter the wrapper only AFTER the creator published a typed, linked entity.
 #ifndef MUTANT_VBODY_CREATE
@@ -185,10 +188,10 @@ std::string promote(const discovery::Sampler& s,const parked::Vehicle& v,const p
         log("calling UNVERIFIED native LOD promotion RVA 0x22f6e90 once; body already linked");
         f.promote(a);
         // Do not treat the wrapper's LOD write as success: the vehicle's +0x100 returns true even if creation failed.
-        const auto afterLod=read<uint32_t>(s,a+0x24),afterFlags=read<uint32_t>(s,a+0x198);const auto refAfter=read<uint64_t>(s,a+0x68);
+        const auto afterLod=read<uint32_t>(s,a+game::GameActor::Lod),afterFlags=read<uint32_t>(s,a+0x198);const auto refAfter=read<uint64_t>(s,a+game::GameActor::EntityWeak);
         bool linked=false;uint64_t entity=0;
-        if(refAfter>=0x10020&&!(refAfter&7)){entity=refAfter-0x20;
-            linked=read<uint64_t>(s,entity)==b+(v.kind==1?0x3e25db8:0x3e26790)&&read<uint64_t>(s,entity+0x8a8)==a&&read<uint64_t>(s,entity+0x898)==a+0xb0;}
+        if(refAfter>=0x10020&&!(refAfter&7)){entity=refAfter-game::WeakPtrRTTITarget::Bias;
+            linked=read<uint64_t>(s,entity)==b+(v.kind==ds::Motorbike?game::DSVehicleMotorbike::Vtable:game::DSVehicleTruck::Vtable)&&read<uint64_t>(s,entity+0x8a8)==a&&read<uint64_t>(s,entity+0x898)==a+0xb0;}
         std::ostringstream after;after<<"returned: LOD "<<afterLod<<", entity 0x"<<std::hex<<entity<<", reference 0x"<<refAfter<<", source bits 0x"<<afterFlags<<", typed body/back-links "<<(linked?"yes":"no");log(after.str());
 #ifndef MUTANT_VBODY_READBACK
         need(linked&&afterLod==2,"vehicle body promotion returned without LOD 2 and a typed, linked body; no retry");
@@ -198,7 +201,7 @@ std::string promote(const discovery::Sampler& s,const parked::Vehicle& v,const p
 }
 Calls nativeCalls(uint64_t b){
 #ifdef _WIN32
-    return {reinterpret_cast<uint64_t(*)(uint64_t)>(b+Resolve),reinterpret_cast<uint16_t(*)(uint64_t)>(b+Scene),
+    return {reinterpret_cast<uint64_t(*)(uint64_t)>(b+Resolve),reinterpret_cast<uint16_t(*)(uint64_t)>(b+game::GameModule::AreaId),
             reinterpret_cast<void(*)(uint64_t)>(b+Create),reinterpret_cast<void(*)(uint64_t)>(b+Promote)};
 #else
     (void)b;return {};

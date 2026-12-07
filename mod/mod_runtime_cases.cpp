@@ -3,6 +3,7 @@
 // the courier, and does its actions with the game's cargo calls. Axes: the core and the server use the wire's (x, y up, z);
 // the records and the game's calls use the game's (z up): swapped on the way in and out.
 #include "runtime.h"
+#include "gamelayout.h"
 #include "pickuptarget.h"
 #include "worldgen.h"
 #include "worldpost.h"
@@ -169,11 +170,11 @@ namespace mod_runtime {
             caseTag=[this](uint32_t index,uint64_t slot,const mod::worldcargo::Guid& g){
                 uint64_t manager=0,vtable=0,handle=0,item=0;mod::worldcargo::Guid before{},after{};
                 if(index>=mod::cargo::MaxRecords||!sampler->read(cargoManagerSlot,&manager,8)||!manager||!sampler->read(manager,&vtable,8)||vtable!=cargoManagerVtable||
-                   !mod::cargo::readRecordField(*sampler,manager,index,0x18,&handle,8)||handle!=slot||!mod::cargo::readRecordField(*sampler,manager,index,0x28,&item,8)||!item||
-                   !mod::cargo::readRecordField(*sampler,manager,index,0xde,before.data(),16)||(!mod::worldcargo::id(before).empty()&&before!=g))return false;
+                   !mod::cargo::readRecordField(*sampler,manager,index,mod::game::DSBaggage2::Handle,&handle,8)||handle!=slot||!mod::cargo::readRecordField(*sampler,manager,index,mod::game::DSBaggage2::Item,&item,8)||!item||
+                   !mod::cargo::readRecordField(*sampler,manager,index,mod::game::DSBaggage2::Origin,before.data(),16)||(!mod::worldcargo::id(before).empty()&&before!=g))return false;
 #ifdef _WIN32
-                std::memcpy(reinterpret_cast<void*>(manager+0x20+0x240ull*index+0xde),g.data(),16);
-                return mod::cargo::readRecordField(*sampler,manager,index,0xde,after.data(),16)&&after==g;
+                std::memcpy(reinterpret_cast<void*>(manager+mod::game::DSBaggage2Manager::Records+mod::game::DSBaggage2Manager::RecordStride*index+mod::game::DSBaggage2::Origin),g.data(),16);
+                return mod::cargo::readRecordField(*sampler,manager,index,mod::game::DSBaggage2::Origin,after.data(),16)&&after==g;
 #else
                 return false;
 #endif
@@ -182,14 +183,14 @@ namespace mod_runtime {
             caseAdd=[this](uint32_t hash){cargoGive(hash);};
             caseRemove=[this](uint32_t index){cargoDelete(index);};
             caseWrite=[this](uint32_t index,uint64_t slot,unsigned offset,const float* values){
-                if(index>=mod::cargo::MaxRecords||(offset!=0x30&&offset!=0x100)||!std::isfinite(values[0])||
-                   (offset==0x30&&!std::isfinite(values[1]))||(offset==0x100&&(values[0]<=0||values[0]>1e6f)))return false;
+                if(index>=mod::cargo::MaxRecords||(offset!=mod::game::DSBaggage2::Life&&offset!=mod::game::DSBaggage2::Amount)||!std::isfinite(values[0])||
+                   (offset==mod::game::DSBaggage2::Life&&!std::isfinite(values[1]))||(offset==mod::game::DSBaggage2::Amount&&(values[0]<=0||values[0]>1e6f)))return false;
                 uint64_t manager=0,vtable=0;
                 if(!sampler->read(cargoManagerSlot,&manager,8)||!manager||!sampler->read(manager,&vtable,8)||vtable!=cargoManagerVtable)return false;
                 uint64_t handle=0,item=0;
-                if(!mod::cargo::readRecordField(*sampler,manager,index,0x18,&handle,8)||!mod::cargo::readRecordField(*sampler,manager,index,0x28,&item,8)||handle!=slot||!item)return false;
+                if(!mod::cargo::readRecordField(*sampler,manager,index,mod::game::DSBaggage2::Handle,&handle,8)||!mod::cargo::readRecordField(*sampler,manager,index,mod::game::DSBaggage2::Item,&item,8)||handle!=slot||!item)return false;
 #ifdef _WIN32
-                std::memcpy(reinterpret_cast<void*>(manager+0x20+uint64_t(0x240)*index+offset),values,offset==0x30?8:4);
+                std::memcpy(reinterpret_cast<void*>(manager+mod::game::DSBaggage2Manager::Records+uint64_t(mod::game::DSBaggage2Manager::RecordStride)*index+offset),values,offset==mod::game::DSBaggage2::Life?8:4);
                 return true;
 #else
                 return false;
@@ -200,10 +201,10 @@ namespace mod_runtime {
                 if(!cargoPlace||index>=mod::cargo::MaxRecords)return false;
                 uint64_t manager=0,vtable=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager||!sampler->read(manager,&vtable,8)||vtable!=cargoManagerVtable)return false;
                 uint8_t head[0x78]{};if(!mod::cargo::readRecordField(*sampler,manager,index,0,head,sizeof head))return false;
-                uint64_t handle=0,item=0;std::memcpy(&handle,head+0x18,8);std::memcpy(&item,head+0x28,8);
-                if(handle!=slot||!item||head[0x21]!=mod::cargo::InWorld)return false;
-                mod::puppet::Transform t;t.position=at;std::memcpy(t.rotation.data(),head+0x50,36);
-                cargoPlace(manager+0x20+0x240ull*index,t);return true;};
+                uint64_t handle=0,item=0;std::memcpy(&handle,head+mod::game::DSBaggage2::Handle,8);std::memcpy(&item,head+mod::game::DSBaggage2::Item,8);
+                if(handle!=slot||!item||head[mod::game::DSBaggage2::Where]!=mod::cargo::InWorld)return false;
+                mod::puppet::Transform t;t.position=at;std::memcpy(t.rotation.data(),head+mod::game::DSBaggage2::Rotation,36);
+                cargoPlace(manager+mod::game::DSBaggage2Manager::Records+mod::game::DSBaggage2Manager::RecordStride*index,t);return true;};
             caseMakeUnit=[this](const mod::caseledger::Action& a,const std::array<double,3>& at){
                 needOrderCaseCreate();if(!orderCaseCreate)return false;
                 mod::orderload::Case c;c.tag.mission=a.mission;c.tag.unit=uint8_t(a.unit);c.tag.type=a.type;c.tag.flags=a.flags;c.tag.item=a.item;
@@ -215,9 +216,9 @@ namespace mod_runtime {
                 if(index>=mod::cargo::MaxRecords)return false;
                 uint64_t manager=0,vtable=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager||!sampler->read(manager,&vtable,8)||vtable!=cargoManagerVtable)return false;
                 uint64_t handle=0,item=0;
-                if(!mod::cargo::readRecordField(*sampler,manager,index,0x18,&handle,8)||!mod::cargo::readRecordField(*sampler,manager,index,0x28,&item,8)||handle!=slot||!item)return false;
+                if(!mod::cargo::readRecordField(*sampler,manager,index,mod::game::DSBaggage2::Handle,&handle,8)||!mod::cargo::readRecordField(*sampler,manager,index,mod::game::DSBaggage2::Item,&item,8)||handle!=slot||!item)return false;
 #ifdef _WIN32
-                auto* flags=reinterpret_cast<uint32_t*>(manager+0x20+uint64_t(0x240)*index+0x204);
+                auto* flags=reinterpret_cast<uint32_t*>(manager+mod::game::DSBaggage2Manager::Records+uint64_t(mod::game::DSBaggage2Manager::RecordStride)*index+mod::game::DSBaggage2::Flags);
                 *flags=on?(*flags|0x80000000u):(*flags&0x7fffffffu);
                 return true;
 #else
@@ -317,16 +318,16 @@ namespace mod_runtime {
             if(sampler&&sampler->read(cargoManagerSlot,&manager,8)&&manager)t=mod::pickuptarget::read(*sampler,sampler->base,anchorNow().entity,manager,why);
             else why="the cargo manager is not readable";
             uint8_t where=0;
-            if(caseWatchIndex>=0&&manager&&sampler->read(manager+mod::pickuptarget::Records+mod::pickuptarget::RecordStride*uint64_t(caseWatchIndex)+0x21,&where,1)){
+            if(caseWatchIndex>=0&&manager&&sampler->read(manager+mod::game::DSBaggage2Manager::Records+mod::game::DSBaggage2Manager::RecordStride*uint64_t(caseWatchIndex)+mod::game::DSBaggage2::Where,&where,1)){
                 if(caseWatchWhere==mod::cargo::InWorld&&where==mod::cargo::OnPorter){caseReadAt=0;
                     if(caseLog("pickedup",now,5000))note(("CASES picked up record "+std::to_string(caseWatchIndex)+": the ledger runs at once\n").c_str());}
                 caseWatchWhere=where;}
             if(t&&t->candidate>=0&&t->candidate!=caseWatchIndex){caseWatchIndex=t->candidate;caseWatchWhere=0;
                 // What the porter's E would take, for a live check of a pick-up that does nothing: the record's item, category, condition and
                 // the game's own flags (+204: bit 31 is the veto, 0x300 hides it from the scans) and the case it is.
-                if(manager){uint32_t hash=0,flags=0;uint8_t cat=0,loc=0;float life[2]{};const uint64_t rec=manager+mod::pickuptarget::Records+mod::pickuptarget::RecordStride*uint64_t(caseWatchIndex);
-                    sampler->read(rec+0xc8,&hash,4);sampler->read(rec+0x204,&flags,4);sampler->read(rec+0x104,&cat,1);sampler->read(rec+0x21,&loc,1);sampler->read(rec+0x30,life,8);
-                    std::string id;if(caseCore){uint64_t h=0;if(sampler->read(rec+0x18,&h,8))id=caseCore->caseOf(h);}
+                if(manager){uint32_t hash=0,flags=0;uint8_t cat=0,loc=0;float life[2]{};const uint64_t rec=manager+mod::game::DSBaggage2Manager::Records+mod::game::DSBaggage2Manager::RecordStride*uint64_t(caseWatchIndex);
+                    sampler->read(rec+mod::game::DSBaggage2::Hash,&hash,4);sampler->read(rec+mod::game::DSBaggage2::Flags,&flags,4);sampler->read(rec+mod::game::DSBaggage2::Category,&cat,1);sampler->read(rec+mod::game::DSBaggage2::Where,&loc,1);sampler->read(rec+mod::game::DSBaggage2::Life,life,8);
+                    std::string id;if(caseCore){uint64_t h=0;if(sampler->read(rec+mod::game::DSBaggage2::Handle,&h,8))id=caseCore->caseOf(h);}
                     char line[256];std::snprintf(line,sizeof line,"CASES pickup candidate record %d item %u cat %u loc %u life %g,%g flags 0x%x case %s\n",caseWatchIndex,hash,unsigned(cat),unsigned(loc),life[0],life[1],flags,id.empty()?"-":id.c_str());
                     if(caseLog("candidate",now,1000))note(line);}}
             if(!t&&caseTargetAt++==0)note(("CASES pickup target unknown: "+why+"\n").c_str());

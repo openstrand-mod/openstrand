@@ -18,16 +18,18 @@
 // left to a Sink; the mod's sink only logs until a purely visual attachment is proven live.
 #include "discovery.h"
 #include "../core/core.h"
+#include "gamelayout.h"
 #include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
 namespace mod::carry {
-constexpr uint64_t PorterCarrier=0x54d0, CarrierObject=0x50, Slots=0x10, SlotArray=0x18, SlotType=0x1,
+constexpr uint64_t PorterCarrier=game::DSPlayerEntity::CarrierComponent, CarrierObject=game::DSBaggage2CarrierComponent::Carrier, Slots=0x10, SlotArray=0x18, SlotType=0x1,
                    Stacks=0x18, StackArray=0x20, Items=0x10, ItemArray=0x18,
-                   RecordBase=0x20, RecordStride=0x240, RecordHash=0xc8, RecordKind=0x20, RecordHolder=0x90,   // see SlotCarrier
-                   RecordItem=0x28, ItemId=0x34;   // the record's list item and its id (the item's NameCode)
+                   RecordBase=game::DSBaggage2Manager::Records, RecordStride=game::DSBaggage2Manager::RecordStride, RecordHash=game::DSBaggage2::Hash,
+                   RecordKind=game::DSBaggage2::Kind, RecordHolder=game::DSBaggage2::CarrierSlot,   // see SlotCarrier
+                   RecordItem=game::DSBaggage2::Item, ItemId=game::DSGameBaggageListItem::NameCode;   // the record's list item and its id (the item's NameCode)
 // What a record is drawn as: its list item's id. Its own id (+c8) is that id only for a case made by item hash (0 on some):
 // an order's cargo, and what a terminal hands out, has the case's own name hash there (game_offsets.md "Order cargo: how
 // a cargo record becomes an order's"; live: four ladders, four values, one item). No definition has that hash, so the
@@ -45,14 +47,15 @@ inline uint32_t itemName(const discovery::Sampler& s,uint64_t record,uint32_t ow
 #endif
     return own;
 }
-constexpr uint64_t ComponentVtable=0x3dd9750;   // image offset of DSBaggage2CarrierComponent's vtable
 // The game scans 0x1e98 records (0x2c55180); live 2026-11-09 the porter's stack used records up to index 557.
-constexpr unsigned RecordCount=0x1e98;
+// ComponentVtable and RecordCount stay as aliases of the layout header: carry_place.cpp, the runtime and the tests of other modules use them.
+constexpr uint64_t ComponentVtable=game::DSBaggage2CarrierComponent::Vtable;
+constexpr unsigned RecordCount=game::DSBaggage2Manager::RecordCount;
 // A record's holder (+0x90) is its SLOT, whose +0x28 is the carrier (native append 0x2c2b530; live 2026-11-09).
-constexpr uint64_t SlotCarrier=0x28;
+constexpr uint64_t SlotCarrier=game::DSBaggage2CarrierSlot::Carrier;
 // Record +204 bit 5: the case's variant (its darker model and look; 0x2c488c0 passes it to the model selectors). Live
 // 2026-11-09 every carried record of the Episode 3 save had it.
-constexpr uint64_t RecordFlags=0x204;constexpr uint32_t RecordVariant=0x20;
+constexpr uint64_t RecordFlags=game::DSBaggage2::Flags;constexpr uint32_t RecordVariant=0x20;
 constexpr size_t MaxSlots=48, MaxStacks=16, MaxLevels=32, MaxItems=64, MaxEntries=16;
 constexpr uint8_t WireType=6;
 // Slots that hold cargo on the body (EDSBaggage2SlotType 1..9); gear slots (weapons, shoes, suit, gloves, mask) and

@@ -1,5 +1,6 @@
 #include "rescue.h"
 #include "codepins.h"
+#include "gamelayout.h"
 #include "fast_timers.h"
 #include "nametag.h"
 #include <algorithm>
@@ -146,17 +147,17 @@ std::optional<Chain> chain(const discovery::Sampler& s,uint64_t entity){
     auto q=[&](uint64_t at,uint64_t& out){return at&&at<0x800000000000ULL&&s.read(at,&out,8);};
     Chain c;uint64_t vt=0,link=0;
 #ifndef MUTANT_PULL_FREE_OLD_CHAIN
-    if(!entity||!q(entity,vt)||vt!=s.base+PorterVtable
-       ||!q(entity+PorterController,c.controller)||!c.controller||!q(c.controller,vt)||vt!=s.base+ControllerVtable
-       ||!q(c.controller+ControllerState,c.player)||!c.player||!q(c.player,vt)||vt!=s.base+StateVtable
+    if(!entity||!q(entity,vt)||vt!=s.base+game::DSPlayerEntity::Vtable
+       ||!q(entity+game::DSPlayerEntity::Controller,c.controller)||!c.controller||!q(c.controller,vt)||vt!=s.base+game::DSPlayerController::Vtable
+       ||!q(c.controller+game::DSPlayerController::State,c.player)||!c.player||!q(c.player,vt)||vt!=s.base+game::DSPlayerState::Vtable
        ||!q(c.player+StatePorter,link)||link!=entity||!q(c.player+StateController,link)||link!=c.controller
-       ||!q(entity+PorterParams,c.params)||!c.params
+       ||!q(entity+game::DSPlayerEntity::ParamComponent,c.params)||!c.params
        ||!q(c.player+StateDrag,c.state)||!c.state||!q(c.state,vt)||vt!=s.base+PullVtable
        ||!q(c.state+DragController,link)||link!=c.controller||!q(c.state+DragPorter,link)||link!=entity
        ||!q(c.state+DragParams,link)||link!=c.params)return std::nullopt;
 #else
     // The chain before the live probe: E+0x54c8 (the inventory) taken for P, owner P+0x60, T+0x28 taken for the porter.
-    if(!entity||!q(entity+0x54c8,c.player)||!c.player||!q(c.player+0x60,link)||link!=entity
+    if(!entity||!q(entity+game::DSPlayerEntity::InventoryComponent,c.player)||!c.player||!q(c.player+game::DSPlayerInventoryComponent::Owner,link)||link!=entity
        ||!q(c.player+0x8a0,c.state)||!c.state||!q(c.state,vt)||vt!=s.base+PullVtable||!q(c.state+0x28,link)||link!=entity
        ||!q(c.state+0x38,c.params)||!c.params)return std::nullopt;
 #endif

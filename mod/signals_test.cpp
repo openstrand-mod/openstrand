@@ -14,10 +14,10 @@ int main(){
     auto put64=[&](uint64_t at,uint64_t v){put(at,&v,8);};auto put32=[&](uint64_t at,uint32_t v){put(at,&v,4);};
     {   // The scan counter: only from a state object that points back at this porter and has a plausible scan state.
         CHECK(!readScanCount(s,entity));
-        put64(entity+PlayerState,state);put64(state+StateOwner,entity);put32(state+ScanState,4);put32(state+ScanCount,41);
+        put64(entity+PlayerState,state);put64(state+StateOwner,entity);put32(state+mod::game::DSPlayerInventoryComponent::ScanState,4);put32(state+mod::game::DSPlayerInventoryComponent::ScanCount,41);
         CHECK(readScanCount(s,entity)&&*readScanCount(s,entity)==41);
         put64(state+StateOwner,other);CHECK(!readScanCount(s,entity));put64(state+StateOwner,entity);
-        put32(state+ScanState,900);CHECK(!readScanCount(s,entity));put32(state+ScanState,0);
+        put32(state+mod::game::DSPlayerInventoryComponent::ScanState,900);CHECK(!readScanCount(s,entity));put32(state+mod::game::DSPlayerInventoryComponent::ScanState,0);
         CHECK(!readScanCount(s,0));deny=true;CHECK(!readScanCount(s,entity));deny=false;
     }
     {   // The receiver and the name tag's text.

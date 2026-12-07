@@ -8,12 +8,13 @@
 //   field INDEX OFFSET TYPE VALUE STAMP   writes one field: TYPE u8, u32, u64 (VALUE decimal or 0x hex) or f32
 //   move INDEX X Y Z STAMP                places a case lying in the world at X Y Z (game axes) with the game's own call
 // Game-free here: the parse, the bounds and the dump of a copied record. The runtime reads and writes the game.
+#include "gamelayout.h"
 #include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
 namespace mod::recprobe {
-constexpr unsigned RecordSize=0x240,MaxIndex=0x1e98,FirstWritable=0x18;   // the vtable and header below +18 stay as they are
+constexpr unsigned RecordSize=game::DSBaggage2Manager::RecordStride,MaxIndex=game::DSBaggage2Manager::RecordCount,FirstWritable=0x18;   // the vtable and header below +18 stay as they are
 enum class Type { U8, U32, U64, F32 };
 struct Command { bool write=false, move=false; unsigned index=0, offset=0; Type type=Type::U32; uint64_t value=0; float real=0;
                  double at[3]{}; };

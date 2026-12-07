@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "gamelayout.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -849,7 +850,7 @@ namespace mod_runtime {
             const uint64_t vehicle=riding?localVehicle.entity:loadRidden;std::vector<uint64_t> rode;
             if(d==mod::vehicleload::Dest::Vehicle&&vehicle){
                 std::array<double,3> at=localVehicle.position;
-                const bool near=riding||(sampler->read(vehicle+mod::vehicleload::EntityPosition,at.data(),24)&&std::isfinite(at[0])&&std::isfinite(at[1])&&std::isfinite(at[2])
+                const bool near=riding||(sampler->read(vehicle+mod::game::Entity::Position,at.data(),24)&&std::isfinite(at[0])&&std::isfinite(at[1])&&std::isfinite(at[2])
                                           &&std::hypot(at[0]-place[0],at[1]-place[1],at[2]-place[2])<=mod::vehicleload::OwnReachMetres);
                 if(near)rode=mod::vehicleload::entityCarriers(*sampler,vehicle);
                 if(auto c=mod::vehicleload::ridden(d,rode,all)){said(*c,riding?" (the vehicle he rides)":" (the vehicle he last rode)");return mod::vehicleload::Own{c->placed?c->at:at,c->id,c->slot};}}
@@ -975,7 +976,7 @@ namespace mod_runtime {
         auto records=handSeen;
 #ifndef MOD_FAKE_NETWORK
         for(auto& r:records)if(mod::cargo::location(r)==mod::cargo::OnPorter&&mod::cargo::gearKind(mod::cargo::kind(r))&&r.def){
-            uint8_t c=0;if(sampler->read(r.def+mod::cargo::CaseTypeInItem,&c,1))r.caseType=c;}
+            uint8_t c=0;if(sampler->read(r.def+mod::game::DSGameBaggageListItem::TypeOfCase,&c,1))r.caseType=c;}
 #endif
         const auto choice=mod::handover::choose(handCarried(),records);
         // Share the exact vehicle priority with the key; carried gear always goes to a player.
@@ -1122,7 +1123,7 @@ namespace mod_runtime {
         if(!same(0x2361c00,{0x48,0x85,0xc9,0x74,0x08,0x45,0x33,0xc9,0xe9,0x03,0x84,0xff,0xff})||!same(0x235a010,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x48,0x89,0x70,0x20,0x55,0x57,0x41,0x56}))return {};
         return [this](uint64_t vehicle,const mod::puppet::Transform& t){
             uint64_t vt=0;if(!sampler->read(vehicle,&vt,8))return false;
-            const uint64_t b=sampler->base;if(vt!=b+0x3e25db8&&vt!=b+0x3e26790&&vt!=b+0x3e274d8)return false;   // motorbike, truck, speed car
+            const uint64_t b=sampler->base;if(vt!=b+mod::game::DSVehicleMotorbike::Vtable&&vt!=b+mod::game::DSVehicleTruck::Vtable&&vt!=b+0x3e274d8)return false;   // motorbike, truck, speed car
             for(double x:t.position)if(!std::isfinite(x))return false;
             alignas(16) mod::puppet::Transform copy=t;
             reinterpret_cast<void(*)(uint64_t,const mod::puppet::Transform*,bool)>(b+0x2361c00)(vehicle,&copy,false);
