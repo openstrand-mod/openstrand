@@ -8,8 +8,14 @@
 The small project checks that a launched build makes the same binary as the direct command, that a -DMUTANT_X build
 (or -DMODFEAT_X, -DCOOP_X) compiles only the sources that mention the macro (or include a header that does), that a
 header or source edit recompiles its users, that warnings come back when an object is reused, and that MUTANT_OPT
-(-O0 by default) changes only the sources a mutant macro reaches. Three mutants of the launcher must fail it: one that
-ignores header contents, one that ignores every -D macro and one that compiles every source of a mutant build at -O0."""
+(-O0 by default) changes only the sources a mutant macro reaches. With OBJCACHE_PCH it checks the precompiled header: the
+binary equals the direct build's, a source that starts with the header (directly or through a header that starts with it)
+uses it and one that does not is left alone, an edit of a header only the precompiled copy holds rebuilds it and its
+users, a macro it mentions and other flags get a copy of their own, the compiler never refuses it. Six mutants of the
+launcher must fail it: one that ignores header contents, one that ignores every -D macro, one that compiles every source of
+a mutant build at -O0, one whose objects do not list the precompiled header's headers, one that precompiles for a source
+whose first line is not the header and one that keys the precompiled header without the flags. A header that starts with
+a long comment is read in a moment (a regular expression once backtracked on one for minutes)."""
 from pathlib import Path
 import os
 import shutil
@@ -20,6 +26,19 @@ import time
 
 ROOT = Path(__file__).resolve().parent.parent
 LAUNCHER = ROOT / 'tools' / 'objcache.py'
+
+PCH_FILES = {
+    'deep.h': '#pragma once\ninline int deep(){ return 4; }\n',
+    'pre.h': '#pragma once\n#include "deep.h"\ninline int pre(){ return deep() + 1; }\n#ifdef MOD_TWEAK\nconstexpr int tweak = 1000;\n#else\nconstexpr int tweak = 0;\n#endif\n',
+    'top.h': '#pragma once\n// starts with the precompiled header\n#include "pre.h"\ninline int top(){ return pre() * 10; }\n',
+    'u.cpp': '/* a user,\n   through top.h */\n#include "top.h"\nint u(){ return top() + tweak; }\n',
+    'v.cpp': '#define MOD_TWEAK 1\n#include "pre.h"\nint v(){ return tweak; }\n',
+    'm.cpp': 'int u(); int v();\nint main(){ return (u() + v()) % 256; }\n',
+    # A header that starts with a comment holding a long run of spaces, then code: the launcher reads its first line of
+    # code in a moment (a regular expression once backtracked over such a run for hours: 2^40 ways to split it).
+    'slow.h': '#pragma once\n// a step\n//' + ' ' * 40 + 'and its comment\ninline int slow(){ return 3; }\n',
+    'w.cpp': '#include "slow.h"\nint w(){ return slow(); }\n',
+}
 
 FILES = {
     'a.cpp': '#include "h.h"\nint a(){\n#ifdef MUTANT_A\n return 7;\n#elif defined(MODFEAT_BUILD)\n return sizeof(MODFEAT_BUILD);\n#else\n return 1;\n#endif\n}\n',
@@ -114,6 +133,56 @@ def run_suite(launcher, work):
     check(r.returncode != 0 and 'bad.cpp' in r.stderr and not (project / 'never').exists(), 'a compile error fails the build')
 
 
+def run_pch(launcher, work):
+    """The precompiled header (OBJCACHE_PCH=pre.h) in a small project; raises Failed on the first property that does not hold."""
+    project = work / 'pch'; shutil.rmtree(project, ignore_errors=True); project.mkdir(parents=True)
+    for name, text in PCH_FILES.items(): (project / name).write_text(text)
+    env = dict(os.environ, OBJCACHE_DIR=str(work / 'pcache'), OBJCACHE_LOG=str(work / 'plog'), MUTANT_OPT='', OBJCACHE_PCH='pre.h')
+    shutil.rmtree(work / 'pcache', ignore_errors=True)
+    sources = ['u.cpp', 'v.cpp', 'w.cpp', 'm.cpp']
+
+    def build(out, *extra, wrapped=True):
+        time.sleep(0.1)
+        log = work / 'plog'; log.unlink(missing_ok=True)
+        cmd = ['g++', '-std=c++17', '-O2', '-Wall', *extra, *sources, '-o', out]
+        try:
+            r = subprocess.run(([sys.executable, '-B', str(launcher)] if wrapped else []) + cmd, cwd=project, env=env, capture_output=True, text=True, timeout=120)
+        except subprocess.TimeoutExpired:
+            raise Failed(f'pch build {out} {extra} took over 120 s')
+        check(r.returncode == 0, f'pch build {out} {extra}: {r.stderr[-500:]}')
+        check('.gch' not in r.stderr, f'the compiler refused the precompiled header ({out} {extra}): {r.stderr[-500:]}')
+        lines = log.read_text().splitlines() if log.exists() else []
+        return {line.split()[-1]: line.split()[1] for line in lines}
+
+    def code(out):
+        return subprocess.run(['./' + out], cwd=project).returncode
+
+    seen = build('p')
+    check(seen.get('pre.h') == 'pch-miss' and seen.get('u.cpp') == 'miss', f'u.cpp (through top.h) gets pre.h precompiled: {seen}')
+    check(code('p') == (50 + 1000) % 256, 'a source whose first line is not the header compiles without it')
+    build('p-direct', wrapped=False)
+    check((project / 'p').read_bytes() == (project / 'p-direct').read_bytes(), 'with a precompiled header the binary equals the direct one')
+    seen = build('p2')
+    check(all(seen.get(s) == 'hit' for s in sources), f'a second build reuses every object: {seen}')
+    (project / 'deep.h').write_text(PCH_FILES['deep.h'].replace('4', '6'))
+    seen = build('p3')
+    check(seen.get('pre.h') == 'pch-miss' and seen.get('u.cpp') == 'miss', f'a header only the precompiled copy holds rebuilds it and its users: {seen}')
+    check(code('p3') == (70 + 1000) % 256, 'the edit of a precompiled header reaches the binary')
+    (project / 'top.h').write_text(PCH_FILES['top.h'].replace('* 10', '* 2'))
+    seen = build('p4')
+    check(seen.get('pre.h') == 'pch-hit' and seen.get('u.cpp') == 'miss', f'a header outside it reuses the precompiled copy: {seen}')
+    check(code('p4') == (14 + 1000) % 256, 'the edit of the outer header reaches the binary')
+    seen = build('p5', '-DMOD_TWEAK')
+    check(seen.get('pre.h') == 'pch-miss' and code('p5') == (14 + 1000 + 1000) % 256, f'a macro the header mentions gets a copy of its own: {seen}')
+    seen = build('p6', '-O0')
+    check(seen.get('pre.h') == 'pch-miss' and code('p6') == (14 + 1000) % 256, f'other flags get a copy of their own: {seen}')
+    seen = build('p7')
+    check(all(seen.get(s) == 'hit' for s in sources) and code('p7') == (14 + 1000) % 256, f'the first copy is still there: {seen}')
+    (project / 'pre.h').write_text('#pragma once\ninline int pre( {\n')
+    r = subprocess.run([sys.executable, '-B', str(launcher), 'g++', '-std=c++17', *sources, '-o', 'never'], cwd=project, env=env, capture_output=True, text=True)
+    check(r.returncode != 0 and 'pre.h' in r.stderr and not (project / 'never').exists(), 'a broken precompiled header fails the build with its error')
+
+
 MUTANTS = {
     'header contents ignored': ("if any(self.files.read(p)[0] != h for p, h in meta['deps']):",
                                 "if any(self.files.read(p)[0] != h for p, h in meta['deps'][:1]):"),
@@ -121,6 +190,11 @@ MUTANTS = {
                        "relevant = meta['macros']"),
     'mutant optimisation on every source': ("if not self.estimate(os.path.join(self.root, 'o', normal[:2], normal), source, mutant):",
                                             "if False:"),
+    'precompiled headers not listed by their objects': ("if made: deps += [p for p, _ in made[1] if p not in deps]", "if False: pass"),
+    'precompiled before any first line': ("                return None   # the first line of code is not an include",
+                                          "                i = data.find(b'\\n', i) + 1 or n; continue"),
+    'precompiled header keyed without the flags': ("base = digest(json.dumps([CACHE_VERSION, 'pch', self.compiler_id, keep, folder, name]))",
+                                                   "base = digest(json.dumps([CACHE_VERSION, 'pch', self.compiler_id, folder, name]))"),
 }
 
 
@@ -162,7 +236,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix='objcache-test-') as tmp:
         tmp = Path(tmp)
         run_suite(LAUNCHER, tmp)
-        print('objcache: small project OK')
+        run_pch(LAUNCHER, tmp)
+        print('objcache: small project OK (with a precompiled header)')
         for name, (old, new) in MUTANTS.items():
             text = LAUNCHER.read_text()
             assert text.count(old) == 1, name
@@ -170,6 +245,7 @@ def main():
             mutant.write_text(text.replace(old, new))
             try:
                 run_suite(mutant, tmp / 'm')
+                run_pch(mutant, tmp / 'm')
             except Failed as e:
                 print(f'KILLED objcache mutant: {name} ({e})'); continue
             print(f'SURVIVED objcache mutant: {name}'); return 1

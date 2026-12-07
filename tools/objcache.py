@@ -20,6 +20,13 @@ OBJCACHE_LOG=FILE appends one line per object (hit/miss, seconds).
 A source that a mutant macro (a -D name containing MUTANT) reaches is compiled with MUTANT_OPT (default -O0; not for MinGW) in place
 of the command's -O flag: a mutant only has to behave differently, and mod.cpp compiles at -O0 in ~60% of the -O2 time.
 MUTANT_OPT= keeps the command's flag (then a mutant binary is byte for byte the direct build's).
+OBJCACHE_PCH=NAMES (the mod Makefile sets runtime_headers.h): a source that starts with `#include "NAME"` (its first line
+of code, or the first line of code of the header its first line includes, up to four deep) compiles with that header
+precompiled for its flags (-include of a cached .gch; the object is byte for byte the one without it). The
+precompiled header is cached like an object (its compiler, flags, the macros it mentions and every header it read, by
+content), so it is rebuilt when any of them changes and never used stale; the objects made with it list its headers as
+their own. If the compiler refuses it, it reads the header itself (-Winvalid-pch says so). Kept apart from the objects,
+trimmed to OBJCACHE_PCH_MAX_GB (default 4; one is ~0.5 GB), never while a build uses it.
 Anything it does not understand (-E, -M.., -x, no -o, no source) runs the compiler unchanged."""
 import hashlib
 import json
@@ -43,6 +50,35 @@ UNHANDLED = ('-E', '-S', '-M', '-x', '-include', '-imacros', '-fsyntax-only', '-
 DROPPABLE = re.compile(r'(?:MOD_|MODFEAT_|MUTANT_|DS_|COOP_)[A-Za-z0-9_]*\Z')
 MENTION = re.compile(rb'\b(?:MOD_|MODFEAT_|MUTANT_|DS_|COOP_)[A-Za-z0-9_]*')
 BIG_SOURCE = 512 * 1024
+DIRECTIVE = re.compile(rb'#[ \t]*(?:include[ \t]*"([^"\n]+)"|pragma[ \t]+once\b)')
+
+
+def first_include(data):
+    """The name a file's first line of code includes (`#include "NAME"`; blank lines, comments and #pragma once
+    skipped), or None when its first line of code is anything else. A plain scan: a regular expression with a repeated
+    group of comments and spaces backtracked for minutes over a header that starts with a long comment."""
+    i, n = 0, len(data)
+    while i < n:
+        if data[i:i + 1].isspace():
+            i += 1
+        elif data.startswith(b'//', i):
+            j = data.find(b'\n', i)
+            i = n if j < 0 else j + 1
+        elif data.startswith(b'/*', i):
+            j = data.find(b'*/', i + 2)
+            if j < 0:
+                return None
+            i = j + 2
+        else:
+            m = DIRECTIVE.match(data, i)
+            if not m:
+                return None   # the first line of code is not an include
+            if m.group(1):
+                return m.group(1).decode(errors='replace')
+            i = m.end()
+    return None
+
+
 # Part of every cache key: change it when the meaning of a stored entry changes (version 2: MODFEAT_ and COOP_ macros
 # became droppable, so entries whose mention lists were read without them must not be found).
 CACHE_VERSION = 2
@@ -175,8 +211,10 @@ def dep_list(text):
 class Builder:
     def __init__(self, compiler, args):
         self.compiler, self.args = compiler, args
-        self.root = cache_dir()
+        self.root = os.path.abspath(cache_dir())
         self.files = Files()
+        self.pch_names = set((os.environ.get('OBJCACHE_PCH') or '').split())
+        self.pch_lock, self.pch_made, self.pch_holds, self.pch_shown = threading.Lock(), {}, [], set()
         cpus = os.cpu_count() or 4
         self.slots = Slots(self.root, 'cc', int(os.environ.get('OBJCACHE_SLOTS') or max(2, cpus // 2)))
         self.big = Slots(self.root, 'big', int(os.environ.get('OBJCACHE_BIG_SLOTS') or 3))
@@ -196,7 +234,7 @@ class Builder:
         with self.out_lock, open(self.log, 'a') as f:
             f.write(f'{time.strftime("%H:%M:%S")} {what} {seconds:.1f}s {os.getcwd()} {source}\n')
 
-    def lookup(self, folder, droppable):
+    def lookup(self, folder, droppable, suffix='.o'):
         try:
             names = [n for n in os.listdir(folder) if n.endswith('.json')]
         except OSError:
@@ -214,7 +252,7 @@ class Builder:
             relevant = {n: a for n, a in droppable.items() if n in meta['mentioned']}
             if relevant != meta['macros']:
                 continue
-            obj = os.path.join(folder, name[:-5] + '.o')
+            obj = os.path.join(folder, name[:-5] + suffix)
             if not os.path.exists(obj):
                 continue
             try: os.utime(os.path.join(folder, name))
@@ -258,7 +296,8 @@ class Builder:
 
     def compile(self, source, keep, droppable):
         keep = self.mutant_opt(source, keep, droppable)
-        base = digest(json.dumps([CACHE_VERSION, self.compiler_id, keep, source] + ([os.getcwd()] if any(a.startswith('-g') for a in keep) else [])))
+        pch = self.pch_for(source)
+        base = digest(json.dumps([CACHE_VERSION, self.compiler_id, keep + (['pch:' + pch[0]] if pch else []), source] + ([os.getcwd()] if any(a.startswith('-g') for a in keep) else [])))
         folder = os.path.join(self.root, 'o', base[:2], base)
         guard = locked(os.path.join(self.root, 'locks', digest(base, *self.estimate(folder, source, droppable))[:32] + '.lock'))
         try:
@@ -269,10 +308,12 @@ class Builder:
                     with self.out_lock: sys.stderr.write(meta['stderr']); sys.stderr.flush()
                 self.note(source, 'hit', 0)
                 return obj, 0
+            made = self.precompile(pch[0], pch[1], keep, droppable) if pch else None
             os.makedirs(folder, exist_ok=True)
             work = tempfile.mkdtemp(dir=folder, prefix='.build-')
             obj, dep = os.path.join(work, 'out.o'), os.path.join(work, 'out.d')
-            cmd = [self.compiler] + keep + list(droppable.values()) + ['-c', source, '-o', obj, '-MMD', '-MF', dep]
+            extra = ['-iquote', pch[1], '-include', made[0], '-Winvalid-pch'] if made else []
+            cmd = [self.compiler] + keep + list(droppable.values()) + extra + ['-c', source, '-o', obj, '-MMD', '-MF', dep]
             slot = self.slots.take()
             big = self.big.take() if os.path.getsize(source) >= BIG_SOURCE else None
             started = time.time()
@@ -288,13 +329,18 @@ class Builder:
             if done.returncode:
                 shutil.rmtree(work, ignore_errors=True)
                 return None, done.returncode
-            with open(dep) as f: deps = dep_list(f.read())
+            with open(dep) as f: deps = [p for p in dep_list(f.read()) if not self.in_cache(p)]
             if source not in deps: deps.insert(0, source)
+            # The headers the precompiled header holds are this object's too (the compiler does not list them).
+            if made: deps += [p for p, _ in made[1] if p not in deps]
             changed = False
             for p in deps:
                 try: changed |= os.stat(p).st_mtime > started - 0.05
                 except OSError: changed = True
             read = [(p, self.files.read(p, fresh=True)) for p in deps]
+            if made:   # a header edited after its precompiled copy was made: this object saw the old one
+                then = dict(made[1])
+                changed |= any(p in then and h != then[p] for p, (h, _) in read)
             mentioned = sorted({m for _, (_, ms) in read for m in ms})
             macros = {n: a for n, a in droppable.items() if n in mentioned}
             meta = {'deps': [(p, h) for p, (h, _) in read], 'mentioned': mentioned, 'macros': macros,
@@ -314,6 +360,162 @@ class Builder:
             return final, 0
         finally:
             guard.close()
+
+    def in_cache(self, path):
+        return os.path.abspath(path).startswith(self.root + os.sep)
+
+    def pch_for(self, source):
+        """(header, the folder its #include is resolved from) when OBJCACHE_PCH names the header this C++ source starts
+        with: its first line of code includes it, or includes a header that starts with it (runtime.h starts with
+        runtime_headers.h), up to four deep. Precompiled, it then comes in before the source's first line, as it would."""
+        if not self.pch_names or source.endswith('.c'):
+            return None
+        path = source
+        for _ in range(4):
+            try:
+                with open(path, 'rb') as f: name = first_include(f.read(1 << 16))
+            except OSError:
+                return None
+            if not name:
+                return None
+            folder = os.path.dirname(path) or '.'
+            path = os.path.normpath(os.path.join(folder, name))
+            if not os.path.isfile(path):
+                return None
+            if name in self.pch_names:
+                return name, folder
+        return None
+
+    def precompile(self, name, folder, keep, droppable):
+        """The header precompiled for these flags and macros, made at most once per run: (wrapper to -include, the
+        headers it read as [(path, hash)]) or None when it cannot be made (the source then compiles without it)."""
+        key = json.dumps([name, folder, keep, sorted(droppable.items())])
+        with self.pch_lock:
+            entry = self.pch_made.setdefault(key, {'lock': threading.Lock()})
+        with entry['lock']:
+            if 'made' not in entry:
+                entry['made'] = self.precompile_once(name, folder, keep, droppable)
+            return entry['made']
+
+    def hold(self, where, entry, wrapper):
+        """A shared lock on a cached precompiled header until this run ends (trim_pch never removes a held one);
+        False when it was removed between the lookup and the lock."""
+        import fcntl
+        f = open(os.path.join(where, entry + '.use'), 'a'); fcntl.flock(f, fcntl.LOCK_SH)
+        if os.path.isfile(wrapper) and os.path.isfile(wrapper + '.gch'):
+            self.pch_holds.append(f); return True
+        f.close(); return False
+
+    def show_pch(self, wrapper, text):
+        with self.out_lock:
+            if text and wrapper not in self.pch_shown: sys.stderr.write(text); sys.stderr.flush()
+            self.pch_shown.add(wrapper)
+
+    def precompile_once(self, name, folder, keep, droppable):
+        base = digest(json.dumps([CACHE_VERSION, 'pch', self.compiler_id, keep, folder, name]))
+        where = os.path.join(self.root, 'pch', base[:2], base)
+        wrap_name = 'pch-' + os.path.basename(name)
+        guard = locked(os.path.join(self.root, 'locks', digest(base, *sorted(droppable.values()))[:32] + '.lock'))
+        try:
+            hit = self.lookup(where, droppable, suffix='')
+            if hit:
+                path, meta = hit
+                wrapper = os.path.join(path, wrap_name)
+                if self.hold(where, os.path.basename(path), wrapper):
+                    self.note(name, 'pch-hit', 0)
+                    self.show_pch(wrapper, meta.get('stderr'))
+                    return wrapper, meta['deps']
+            os.makedirs(where, exist_ok=True)
+            work = tempfile.mkdtemp(dir=where, prefix='.build-')
+            wrapper, dep = os.path.join(work, wrap_name), os.path.join(work, 'out.d')
+            with open(wrapper, 'w') as f: f.write(f'#include "{name}"\n')
+            cmd = [self.compiler] + keep + list(droppable.values()) + ['-iquote', folder, '-x', 'c++-header', wrapper,
+                                                                         '-o', wrapper + '.gch', '-MMD', '-MF', dep]
+            slot, big = self.slots.take(), self.big.take()   # as much compiler memory as the biggest source
+            started = time.time()
+            try:
+                done = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            finally:
+                big.close(); slot.close()
+            took = time.time() - started
+            if done.returncode:   # the sources that include it report the error themselves
+                shutil.rmtree(work, ignore_errors=True)
+                self.note(name, 'pch-failed', took)
+                return None
+            out = done.stdout.decode(errors='replace') + done.stderr.decode(errors='replace')
+            with open(dep) as f: deps = [p for p in dep_list(f.read()) if not self.in_cache(p)]
+            changed = False
+            for p in deps:
+                try: changed |= os.stat(p).st_mtime > started - 0.05
+                except OSError: changed = True
+            read = [(p, self.files.read(p, fresh=True)) for p in deps]
+            mentioned = sorted({m for _, (_, ms) in read for m in ms})
+            macros = {n: a for n, a in droppable.items() if n in mentioned}
+            meta = {'deps': [(p, h) for p, (h, _) in read], 'mentioned': mentioned, 'macros': macros,
+                    'stderr': out, 'time': time.time(), 'seconds': round(took, 2)}
+            if changed or any(h is None for _, (h, _) in read):
+                self.temporary.append(work)   # a header changed while it compiled: for this run only
+                self.note(name, 'pch-nostore', took)
+                self.show_pch(wrapper, out)
+                return wrapper, meta['deps']
+            entry = digest(base, json.dumps(meta['deps']), json.dumps(sorted(macros.items())))[:40]
+            final = os.path.join(where, entry)
+            if os.path.isdir(final):
+                shutil.rmtree(work, ignore_errors=True)
+            else:
+                os.replace(work, final)
+            write_atomic(os.path.join(where, entry + '.json'), json.dumps(meta).encode())
+            wrapper = os.path.join(final, wrap_name)
+            if not self.hold(where, entry, wrapper):
+                return None
+            self.note(name, 'pch-miss', took)
+            self.show_pch(wrapper, out)
+            self.trim_pch()
+            return wrapper, meta['deps']
+        finally:
+            guard.close()
+
+    def trim_pch(self):
+        """The cached precompiled headers down to 80% of OBJCACHE_PCH_MAX_GB once over it, least recently used first,
+        never one a build holds; build folders older than a day go too."""
+        import fcntl
+        top, entries, total = os.path.join(self.root, 'pch'), [], 0
+        for dirpath, dirs, names in os.walk(top):
+            if os.path.basename(dirpath).startswith('.build-'):
+                try:
+                    if time.time() - os.stat(dirpath).st_mtime > 86400: shutil.rmtree(dirpath, ignore_errors=True)
+                except OSError: pass
+                continue
+            for n in names:
+                p = os.path.join(dirpath, n)
+                try: size = os.stat(p).st_size
+                except OSError: continue
+                total += size
+                if n.endswith('.json'):
+                    try: entries.append((os.stat(p).st_mtime, dirpath, n[:-5]))
+                    except OSError: pass
+        limit = float(os.environ.get('OBJCACHE_PCH_MAX_GB') or 4) * 1e9
+        if total <= limit:
+            return
+        for _, where, entry in sorted(entries):
+            if total <= 0.8 * limit: break
+            f = open(os.path.join(where, entry + '.use'), 'a')
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                f.close(); continue
+            try:
+                os.remove(os.path.join(where, entry + '.json'))   # first, so no lookup finds it any more
+                for top_, _, names in os.walk(os.path.join(where, entry)):
+                    for n in names:
+                        try: total -= os.stat(os.path.join(top_, n)).st_size
+                        except OSError: pass
+                shutil.rmtree(os.path.join(where, entry), ignore_errors=True)
+                os.remove(os.path.join(where, entry + '.use'))
+            except OSError:
+                pass
+            finally:
+                f.close()
 
     def trim(self):
         import fcntl
@@ -360,6 +562,7 @@ class Builder:
             return self.build(sources, keep, droppable, output, compile_c, order)
         finally:
             for work in self.temporary: shutil.rmtree(work, ignore_errors=True)
+            for f in self.pch_holds: f.close()
 
     def build(self, sources, keep, droppable, output, compile_c, order):
         objects = {}

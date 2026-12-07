@@ -1350,6 +1350,19 @@ takes every file of its suite instead. A test edit therefore reruns only its own
 include it; a source of `mod.dll` still reruns every fake-world test, since each one loads a build of all of them. The
 shared build before the units builds only what the units that run need.
 
+**Compiler launcher.** Every mod build goes through [tools/objcache.py](../tools/objcache.py): each source becomes an
+object cached by its compiler, flags, the macros it mentions and the content of every header it read. The runtime parts
+and `mod.cpp` start with `runtime.h`, which starts with `mod/runtime_headers.h` (every header the runtime reads); the
+launcher precompiles that header once per flag set (`OBJCACHE_PCH` in `mod/Makefile`; `OBJCACHE_PCH=` compiles without
+it) and caches it the same way, so an edit of any header it holds rebuilds it, and the objects made with it list its
+headers as their own. The binaries are byte for byte the ones built without it (`mod.dll` and `fake.so` compared).
+
+> **2026-12-07, one PC under load (another full test run beside it).** One member added to `Runtime` (`runtime.h`,
+> 18 runtime parts recompiled): `fake.so` 168 s of compiles without the precompiled header, 120-126 s with it (wall
+> 24-33 s -> 22-30 s); `mod.dll` (MinGW) 214 s -> 166-184 s (wall 58-64 s -> 41 s). One runtime part edited
+> (`mod_runtime_cutscene.cpp`): `fake.so` 15.9 s -> 8.8 s of compiles (wall 12.8 s -> 7.3 s), `mod.dll` 17.1 s -> 11.4 s
+> (wall 12.1 s -> 9.2 s). The wall time of a header edit is set by the longest part, `mod_runtime_tick.cpp`.
+
 Each `pytest-*` target in `mod/Makefile` builds only what its test uses: the built files on its command line and the
 fake builds (`fake.so`, `fake-*.so`) and `build/coop-swarm` its scripts name. A new mutant `.so` named in a test needs
 only its build rule.
