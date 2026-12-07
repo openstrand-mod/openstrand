@@ -18,8 +18,9 @@ first, four at a time: the Net variant at the server's place and rotation, with 
 the area check counted as done, as received structures are made (`received.h`), and the per-kind data the game's own
 builder takes from the server's record: a climbing rope's line (`ri`; without it the game's 30 m along x) and a
 bridge's, chiral bridge's or jump stand's angle (`bi`; without it flat). A structure already there with that
-online id (the game's own copy, or the player's) is left alone. One that does not appear within 10 s is asked again,
-and given up after three asks. What the server lists as removed, or what a full read no longer lists, is taken down:
+online id (the game's own copy, or the player's) is left alone. One that does not appear within 10 s, or that the game
+takes down again within 30 s of the ask (a jump stand at a near-flat angle), is asked again, and given up after three
+asks. What the server lists as removed, or what a full read no longer lists, is taken down:
 the Net copies only, a 3 m box around it. Under a world that is the server's the copies carry this server's id, so they
 stand, the save leaves them out, and the next load builds them again.
 

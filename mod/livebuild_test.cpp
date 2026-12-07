@@ -124,6 +124,18 @@ static void plan(){
     unsigned built=1;
     for(uint64_t t=500;t<60000;t+=500){auto st=r.step({removing("r")},here,true,t);built+=unsigned(st.build.size());}
     CHECK(built==TriesPerPiece);
+    // Standing a moment after each ask, then dropped by the game (a near-flat jump stand whose ground rays miss, live
+    // 2026-12-07: built again at every retry): given up after three asks too.
+    {   Plan j;j.take(full({piece("j",1)}));uint64_t last=0;unsigned made=0;
+        for(uint64_t t=0;t<300000;t+=250){
+            std::vector<Seen> records;if(made&&t<last+1500)records.push_back(seen("j"));
+            auto st=j.step(records,here,true,t);if(!st.build.empty()){last=t;++made;}}
+        CHECK(made==TriesPerPiece);}
+    // One that stood a while (past KeptAfterWaits retry waits) was kept: taken down later, it is asked again at once.
+    {   Plan k;k.take(full({piece("k",1)}));CHECK(ids(k.step({},here,true,0).build)==std::vector<std::string>{"k"});
+        unsigned made=1;
+        for(uint64_t t=250;t<40000;t+=250)made+=unsigned(k.step({seen("k")},here,true,t).build.size());
+        made+=unsigned(k.step({},here,true,40000).build.size());CHECK(made==2);}
     // One copy standing beside one being taken down: it stands.
     Plan u;u.take(full({piece("u",1)}));u.step({},here,true,0);
     CHECK(u.step({removing("u"),seen("u")},here,true,20000).build.empty());

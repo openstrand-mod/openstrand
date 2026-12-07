@@ -186,7 +186,14 @@ Step Plan::step(const std::vector<Seen>& records,const std::array<double,3>& por
     // Built: what is wanted and not held, nearest first, within reach of the porter.
     std::vector<std::pair<double,const Piece*>> order;
     for(auto& w:wanted_){
-        if(standing.count(w.first)){tries_.erase(w.first);askedAt_.erase(w.first);continue;}   // it stands (ours, or the game's own)
+        if(standing.count(w.first)){   // it stands (ours, or the game's own); kept once it has stood a while since asked
+            auto a=askedAt_.find(w.first);
+#ifndef MUTANT_LIVEBUILD_STOOD_ONCE_KEPT
+            if(a!=askedAt_.end()&&now<a->second+KeptAfterWaits*mod::activeTimers().liveBuildRetryMs)continue;
+#else
+            (void)a;
+#endif
+            tries_.erase(w.first);askedAt_.erase(w.first);continue;}
         if(held.count(w.first)&&!askedAt_.count(w.first))continue;   // the game's own being taken down: not ours to make
         double d=0;
         if(porterKnown){double dx=w.second.at.position[0]-porter[0],dy=w.second.at.position[1]-porter[1];d=std::sqrt(dx*dx+dy*dy);

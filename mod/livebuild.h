@@ -63,8 +63,11 @@ struct Seen { std::string online; uint8_t owner=0,state=0; std::array<double,3> 
 // under its point (DSFieldRopeConstructionPoint's update 0x2d23d70 casts 1 m down; game_offsets.md "A climbing rope's
 // line"), as when the builder's anchor stood on something this player's world lacks. Such a record is not standing: the
 // plan asks again after the retry wait and gives the piece up after TriesPerPiece asks, instead of building it again
-// every few seconds.
+// every few seconds. A structure counts as kept only once it has stood KeptAfterWaits retry waits since it was last
+// asked for: one the game drops a moment after it appears (a jump stand whose ground rays miss at a near-flat angle,
+// DSJumpStandConstructionPoint's settle 0x2cf5700, live 2026-12-07: built again at each retry) is given up the same way.
 constexpr uint8_t Removing=3;
+constexpr unsigned KeptAfterWaits=3;
 // extra: copies the mod made of a structure the game now holds twice (its own find built the same online id again, live
 // 2026-12-07): the mod's record goes, exactly that object (takeDown), the game's stays (it carries the creator, the
 // angle, the materials, and the game refreshes it). With no copy of the game's, one of the mod's stays.
