@@ -1287,6 +1287,10 @@ Built and tested without a game; not run live. The order strip and the group pan
 
 First live run (2026-12-04, one copy, replay of the recorded states): the rows were drawn in the game's font with the yellow colour, held F4 added the panel rows, the game survived; every row sat at the top-left edge on top of the others, because the game's layout gives an element with no parent an identity transform and ignores its position. Live since (sp3 to sa1): the text in a layer of our own is placed and readable at size 14, one element per row at a 34 pixel step (`<br>` blocks collided), shown in play only (under the pause menu it drew dimmed and sliced, so it is hidden there).
 
+### The lab interpreter's verb table (2026-12-08)
+
+Game-free; not run live. The `puppet.cargo` lab interpreter left `tickOnce` for `mod/mod_runtime_lab.cpp`; `mod/labverbs.h` routes a line by its first word to the handlers that read it (a line is parsed once per handler, not by 47 chained parsers). `make -C mod labverbs-test` (3 mutants: the second word decides, a prefix match, an unknown verb reaching every handler) checks each word once, the order and the refusal of an unknown verb; the fake and Windows builds compile, and every verb the debug menu, the job actions and the kit send routes. Live checks not run: a kit probe driving `puppet.cargo` verbs (for example `list 0`, `rain 60`, `mstate`, `catcherat_end 101`) must answer as before.
+
 <a id="carrying-another-player-in-group-play"></a>
 ### Carrying another player in group play (opt-in `group_carry`, key H; 2026-11-21)
 
