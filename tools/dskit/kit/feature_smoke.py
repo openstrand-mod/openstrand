@@ -1,0 +1,484 @@
+"""Game-free CLI/plans and checked lifecycle for the group feature smokes.
+
+Importing this module does not import kitenv, inspect slots or invoke Windows.
+The feature scripts retain their own scenarios; plans list symbolic ds calls.
+"""
+import argparse
+import ast
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import time
+import sys
+
+# What entry() was asked (group_live.Live reads it): warm (attach to `dskit warm up`'s session), from_stage (warm
+# only: rerun from that stage, the earlier ones kept from the last report), soft (True/False/None = the default: on
+# in a warm run, off in a cold one; a non-essential require records and goes on).
+OPTIONS = dict(warm=False, from_stage=None, soft=None)
+
+FEATURES = {
+    'deathphoto': ('others_death_pose', 'B collapses, lies and respawns; Photo Mode holds bodies for 15 s without removals or relay LEAVE.'),
+    'spectate': ('spectate', 'A follows B at 4.5 m or stops cleanly when the game drives the camera; Esc and range loss release input.'),
+    'pullfree': ('group_pull_free', 'N adds one bounded native struggle kick without blood; a second press within 10 s adds no assist; release is observed only.'),
+    'together': ('route_together', 'K starts both challenge countdowns; route.together clocks agree within 300 ms; native rankings optional.'),
+    'fights2': ('fight_handoff', 'Each catcher hit is applied once and ownership transfers with health intact.'),
+    'jobconvoy': ('jobs', 'A convoy job\'s traps set off by one copy reach the other: its catcher fight joined as a visitor, its MULEs '
+                  'made in both games, each game cleaning up its part.'),
+    'convoytraps': ('jobs', 'A convoy job of two whose spawn traps say which games make them (games all, trigger, player): '
+                    'listed per copy; a MULE moved in the owner\'s copy followed in the other (or not, with the server rule enemies '
+                    'off); one boss life; cleared and given back once for the convoy. CONVOYTRAPS_STAGES picks stages.'),
+    'mulesam': ('jobs', 'One MULE (or four) with sync=authority in two copies: the engaged Sam\'s game owns it (awake, the other a sleeping '
+                'puppet within 1.5 m), authority follows the nearer Sam within 4 s, a hit, an unable Sam or a lost one; the Sam not '
+                'targeted stays 25 m away (asserted). MULESAM_STAGES picks stages.'),
+    'launcherjobs': ('jobs', 'The launcher\'s Jobs tab in its real window against a real server (list, like, copy, import, a forbidden '
+                     'job\'s reason, queue), then the queued job in s0\'s launcher-written config loaded by the mod exactly once.'),
+    'mulepos': ('group_enemy_positions', 'The same standing MULE locator ids match within 0.75 m at one camp.'),
+    'wasted': ('group_wear', 'Seeded wasted gateway exchange and process-read shared structure durability.'),
+    'contracts': ('strand_notices', 'Server-only setStrand/getRelationships and /coop/contracts agree.'),
+    'groupextras': ('quick_chat', 'Optional chat, aimed ping, carry, board, colour roster and vehicle load; skips explicit.'),
+    'groupcarry': ('group_carry', 'A caught (or fallen) porter gets a help marker at the other, is carried at his back by H and set down by H.'),
+    'bosses': ('group_bosses', 'Both copies in the same campaign BT story boss (not a replay): one owner, one visitor, each hit '
+               'reaches both games once.'),
+    'hostile': ('hostile', 'A hostile race started together by both copies: the other racer shown and placed; one shove lands once on '
+                'the other porter (stamina drained, never below 20 %) and a second within the immunity is refused. HOSTILE_PARTS '
+                '(default all) adds: the job published with its own rules and fetched by job token, a battery drain (40 % of '
+                'the maximum, stamina untouched, refused inside the immunity), the result\'s score in both logs and on the '
+                'server\'s board, and a job without rules that sends no battery drain.'),
+    'groupload': ('group_load', 'A carried case is loaded by H onto the other player\'s truck: removed once, made once and read back on his carrier.'),
+    'handover': ('group_handover', 'A carried case moves from giver to receiver once; server handover is done.'),
+    'lockers': ('group_cargo', 'Locker missions reach game memory; first take wins and the owner receives a like.'),
+    'lostcargo': ('lost_cargo_notices', 'Seeded lost missions reach game memory; delivery produces one owner notice.'),
+    'mappins': ('group_markers', 'Three pins and route removal reach the other map without writing its user pins.'),
+    'supply': ('group_materials', 'Materials and repairs reach both construction records once, with correct ownership.'),
+    'parked': ('parked_vehicles', 'A parked truck is made, withdrawn, then taken and driven in the other game.'),
+    'rescue': ('group_rescue', 'A caught porter gains blood, the donor pays, and a second transfusion is refused.'),
+    'signs': ('group_signs', 'A served sign appears once with its kind and phrases, gets likes and is removed.'),
+    'zipline': ('group_ziplines', 'Own and two other builders\' ziplines link both ways; deletion removes stale links.'),
+    'gestures': ('gestures', 'Played gestures reach the visitor body with matching animation controls and end.'),
+    'vehicles2': ('rider_pose', 'A porter is kept out of another player\'s truck, seated in its cab, carried, put back on the seat, '
+                  'set down on the ground; optionally his own vehicle is pushed out of the other\'s box (vehicle_push).'),
+    'storycases': ('share_story_cases', 'Two players split the four cases of main order 10 (the ep1 autosave1 terminal): holds, a partial '
+                   'hand-in shared to the other game with the order still under way, the last player completes at his own terminal, the '
+                   'first player finishes with the one case left to him; no crash, no error line. --players 3 runs three copies.'),
+    'caseledger': ('case_ledger', 'One crate across two games through the server\'s case ledger: one copy in the other game, vetoed while the first stands at it, taken once it walks away (the copy deleted), one record in the end.'),
+    'storyledger': ('case_ledger', 'Story units in the case ledger, two games on order 10: one game holds the four units, sets one down (the other shows it lying), the other takes it, the first hands in the three as a partial delivery (arrived copies in the other game), the other completes the order, then the first with the arrived copy.'),
+    'ledgerstorage': ('case_ledger', 'A ledger case in the porter\'s own storage across two games: the crate on his back, loaded onto his truck, taken back, stored in a terminal locker (the load and the locker put run only with their pad scripts), the server\'s place and holder, no copy in the other game, the same after a reload.'),
+    'handprompt': ('handover_prompt', 'The game\'s own action HUD shows what H does: the giver row only with another player within 4 m (none 20 m apart), the offer shown as Take Back to the giver and Take Cargo to the taker, none after the hand-over; the HANDPROMPT lines, the status and a cropped picture of each HUD.'),
+    'ledgerdeath': ('case_ledger', 'A ledger case through its porter\'s death across two games: the crate on his back, the deathphoto fatal fall and respawn, then what the server and both games say of it (put, lose or gone, its place, the copies) recorded; at most one live case and one record in each game, no CASES refusal, no fault.'),
+    'ledgerplaces': ('case_ledger', 'A ledger case in more places across two games: the crate on a real floating carrier (the test verb tocart; the server says cart) and back on the porter, carried into the private room (the ledger sends nothing; left by the number keys and the camera), then donated to the share locker (the case is gone); each stage runs only with its pad script, else a marked skip; at most one live case, no copy in the other game.'),
+    'cutvote': ('cutscene_skip', 'Two players in order 1\'s cutscene chain under the server rule cutscene_skip (--rule majority|all|host|each): the same identity in both, '
+                'one vote does not skip, the other player\'s agreement does, a held F10 skips alone, each skips at once; no crash, no error line.'),
+    # The backlog smokes (2026-11-29): features of docs/status/features.toml with next = live-test that had no smoke. Each is a
+    # group_live.Live script (BACKLOG_SMOKES below); the text is what it proves (README "Backlog smokes").
+    'groupscan': ('group_scan', 'A scans near BTs and lost cargo: B logs the scan with the counts and holds HUD marks for 20 s.'),
+    'groupfootpaths': ('group_footpaths', 'A walks a route repeatedly: the path reaches the server and B receives and draws it.'),
+    'groupvoidouts': ('group_voidouts', 'A voidout in one game: the crater at the same place in the other, the player named in its info log.'),
+    'grouptogether': ('group_together', 'A hand-in with the helper within 30 m: the server credits the helper once, his game logs it.'),
+    'travel': ('travel', 'With travel=everyone A goes to B by the P page: on the ground near B, B told, a second try refused in the cooldown.'),
+    'buildsocial': ('build_social', 'A received structure shows its builder and likes; B\'s like reaches A.'),
+    'playermap': ('player_map', 'The map\'s player list holds the other player at his place and follows his moves (stand-ins make the crowd).'),
+    'playerhud': ('player_hud', 'A far player listed on the map gets a HUD marker, pinned to the edge off screen, gone when he is drawn as a body.'),
+    'playerstats': ('player_stats', 'Deliveries, builds and walking counted by the server match what the porters did and the Players pages show.'),
+    'routepub': ('route', 'K records a line, the challenge is published to the server and chosen, the run is checked and counted on the board.'),
+    'serverrules': ('online_server', 'Public rules: B\'s ladder appears after the host accepts, B withdraws it, the host removes all of B\'s builds.'),
+    'dashboard': ('online_server', 'A browser token opens the dashboard pages; its players, structures and events match the games and the server.'),
+    'bugmarks': ('online_server', 'F2 in several games leaves marks in each log and diagnostics that diag_report.py --align lines up.'),
+    'playerkeys': ('online_server', 'On player keys with a short ticket lifetime the game signs in again and still receives a structure.'),
+    'crowd': ('others', 'Stand-in players around two real games: every one drawn with its name, no game stops, group features used at once.'),
+}
+# Smokes written on group_live.Live for the live-proof backlog (backlog.json): plan() adds group_live's shared setup to theirs.
+BACKLOG_SMOKES = {'groupscan', 'groupfootpaths', 'groupvoidouts', 'grouptogether', 'travel', 'buildsocial', 'playermap', 'playerhud',
+                  'playerstats', 'routepub', 'serverrules', 'dashboard', 'bugmarks', 'playerkeys', 'crowd'}
+# Smokes that take a picture for the record (never judged: no check reads it).
+RECORD_SHOTS = {'handprompt', 'vehicles2', 'lockers', 'bosses', 'hostile', 'storycases', 'cutvote'}   # lockers: only in its LOCKER_DISCOVER=1 mode
+GROUP_BATCH = {'fights2', 'mulepos', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'convoytraps', 'mulesam', 'storycases', 'cutvote', 'caseledger', 'storyledger', 'ledgerstorage', 'ledgerdeath', 'handprompt', 'ledgerplaces'}
+# Save baselines other than ep3-28h (savebase.py arguments after the slot). bosses: candidate checkpoints of the `full` baseline,
+# tried in turn (BOSSES_SAVE, comma-separated, at most three): quicksave21 (71:24, order 68, the black-screen checkpoint
+# between Port Knot's terminal and the beach), then quicksave22 (72:15, order 69, M650Beach) with the walk-forward trigger.
+# BOSSES_MAP=1 and BOSSES_REPLAY=CODE use the private room's Boss Battle replays instead (group_boss_replays): a `full` baseline
+# checkpoint at a facility, BOSSES_ROOM_SAVE (default autosave6: 160:31, after the story, inside the distribution centre
+# west of Capital Knot City, beside its terminal; every boss beaten, so every Boss Battle row is open).
+def bosses_baseline(env=os.environ):
+    if env.get('BOSSES_MAP') == '1' or env.get('BOSSES_REPLAY'):
+        return 'full --only ' + env.get('BOSSES_ROOM_SAVE', 'autosave6')
+    return 'full --only ' + env.get('BOSSES_SAVE', 'quicksave21,quicksave22')
+BASELINES = {'bosses': bosses_baseline(), 'storycases': 'ep1 --only autosave1', 'storyledger': 'ep1 --only autosave1', 'cutvote': 'ep1 --only autosave1'}
+
+
+def config_keys(source):
+    """Keys of the actual C++ parser's unknown-key guard, not guesses from prose."""
+    match = re.search(r'std::set<std::string>\s*\{([^}]+)\}\.count\(kv.first\)', source)
+    if not match:
+        raise ValueError('cannot locate config.cpp unknown-key guard')
+    return set(re.findall(r'"(\w+)"', match[1]))
+
+
+_SOURCE_LINES = {}
+
+
+def _segment(source, node):
+    """ast.get_source_segment without re-splitting the whole source for every node (it did, ~0.9 s per plan)."""
+    lines = _SOURCE_LINES.get(source)
+    if lines is None:
+        lines = _SOURCE_LINES[source] = ast._splitlines_no_ff(source)
+    try:
+        lineno, end_lineno = node.lineno - 1, node.end_lineno - 1
+        col, end_col = node.col_offset, node.end_col_offset
+    except AttributeError:
+        return None
+    if end_lineno is None or end_col is None:
+        return None
+    if end_lineno == lineno:
+        return lines[lineno].encode()[col:end_col].decode()
+    first = lines[lineno].encode()[col:].decode()
+    last = lines[end_lineno].encode()[:end_col].decode()
+    return ''.join([first, *lines[lineno + 1:end_lineno], last])
+
+
+def plan(name, source):
+    shared = Path(__file__).with_name('group_play_smoke.py')
+    if name in {'deathphoto', 'spectate', 'pullfree', 'together', 'groupcarry', 'hostile'}:
+        source += '\n' + shared.read_text()
+    tree = ast.parse(source)
+    keys = set()
+    commands = []
+    checks = []
+    optional = []
+    skips = []
+    configuration = []
+    stages = []
+    soft = []
+    nodes = [(n, source) for n in ast.walk(tree)]
+    if name in GROUP_BATCH or name in BACKLOG_SMOKES:
+        # The shared setup is part of these plans and the config-key preflight.
+        shared = Path(__file__).with_name('group_live.py').read_text()
+        nodes += [(n, shared) for n in ast.walk(ast.parse(shared))]
+    for node, node_source in nodes:
+        if isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name) and node.func.value.id == 'c' and node.func.attr == 'update':
+                keys.update(k.arg for k in node.keywords if k.arg)
+                configuration.append(ast.unparse(node))
+            if (isinstance(node.func, ast.Name) and node.func.id == 'ds') or (isinstance(node.func, ast.Attribute) and node.func.attr == 'ds'):
+                commands.append(_segment(node_source, node))
+            if ((isinstance(node.func, ast.Name) and node.func.id == 'check') or (isinstance(node.func, ast.Attribute) and node.func.attr in ('check', 'require'))) and node.args:
+                checks.append(ast.unparse(node.args[0]))
+            if isinstance(node.func, ast.Name) and node.func.id == 'judge' and node.args:
+                optional.append(ast.unparse(node.args[0]))   # counted only when the smoke's option says so
+            if isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name) and node.func.value.id == 'live':
+                if node.func.attr in ('http', 'gateway', 'reader'):
+                    commands.append(ast.unparse(node))
+                if node.func.attr == 'require' and node.args:
+                    checks.append(ast.unparse(node.args[0]))
+                    if any(k.arg == 'essential' and isinstance(k.value, ast.Constant) and k.value.value is False for k in node.keywords):
+                        soft.append(ast.unparse(node.args[0]))
+                if node.func.attr == 'run_stages' and node.args and isinstance(node.args[0], (ast.List, ast.Tuple)):
+                    stages.extend(e.elts[0].value for e in node.args[0].elts
+                                  if isinstance(e, ast.Tuple) and e.elts and isinstance(e.elts[0], ast.Constant))
+                if node.func.attr == 'stage' and node.args and isinstance(node.args[0], ast.Constant):
+                    stages.append(node.args[0].value)
+                if node.func.attr == 'optional' and node.args:
+                    optional.append(ast.unparse(node.args[0]))
+                if node.func.attr == 'skip' and node.args:
+                    skips.append(ast.unparse(node))
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name) and target.value.id == 'c' and isinstance(target.slice, ast.Constant) and isinstance(target.slice.value, str):
+                    keys.add(target.slice.value)
+    # Extra dicts passed to configure (lostcargo) are not c.update keyword arguments.
+    keys.add(FEATURES[name][0])
+    return dict(feature=name, baseline=BASELINES.get(name, 'ep3-28h'), proves=FEATURES[name][1], config_keys=sorted(keys),
+                configuration=configuration, commands=commands, assertions=checks, optional_assertions=optional,
+                skips=skips, live_verified=False, stages=list(dict.fromkeys(stages)), soft_requires=soft,
+                ending=['stop recorded games', 'stop run helper', 'restore configs', 'check current crash records',
+                        'compare saves', 'verify both slots', 'restore ep1'])
+
+
+def entry(name, description, source_path, extra=None):
+    """extra: a game-free callable whose dict is added to the --dry plan (a smoke's optional mode, from its environment)."""
+    parser = argparse.ArgumentParser(description=description,
+        epilog='Requires DS_MOD (the mod checkout under test; default: the checkout this kit is in). --dry/--plan is game-free and needs neither.')
+    parser.add_argument('tag', nargs='?', help='fresh evidence tag (letters, digits, underscore, dash)')
+    parser.add_argument('--dry', '--plan', action='store_true', dest='dry', help='print the symbolic scenario/config plan; no slot, game, Windows or session access')
+    parser.add_argument('--warm', action='store_true', help='attach to the warm session (dskit warm up) instead of setup and '
+                        'launch; no standard ending (dskit warm down makes it). Also DSKIT_WARM=1.')
+    parser.add_argument('--from', dest='from_stage', metavar='STAGE', help='warm only: rerun from STAGE; the earlier stages '
+                        'keep their values from the last report of this smoke in the warm session')
+    parser.add_argument('--soft', action='store_true', help='a failed non-essential require is recorded and the run goes on '
+                        '(DSKIT_SOFT=1; the default in a warm run)')
+    parser.add_argument('--strict', action='store_true', help='every require stops the run (DSKIT_SOFT=0; the default in a cold run)')
+    args = parser.parse_args()
+    if args.tag and not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}', args.tag):
+        parser.error('tag must be 1..64 letters, digits, underscores or dashes, starting with a letter or digit')
+    warm = args.warm or os.environ.get('DSKIT_WARM') == '1'
+    if args.from_stage and not warm:
+        parser.error('--from needs --warm: a cold run stops the games at its end, so there is nothing to resume')
+    if args.soft and args.strict:
+        parser.error('--soft or --strict, not both')
+    soft = {'1': True, '0': False}.get(os.environ.get('DSKIT_SOFT', ''))
+    OPTIONS.update(warm=warm, from_stage=args.from_stage, soft=True if args.soft else False if args.strict else soft)
+    if args.dry:
+        result = plan(name, Path(source_path).read_text())
+        result.update(extra() if extra else {})
+        import fast
+        if fast.enabled():   # DSKIT_FAST=1: what the run adds and which of its waits get shorter
+            result['fast_timers'] = dict(fast.record(name), refused=fast.refusal(name))
+        if args.from_stage and result['stages'] and args.from_stage not in result['stages']:
+            parser.error(f"--from {args.from_stage}: this smoke's stages are {', '.join(result['stages'])}")
+        if warm:
+            result['warm'] = warm_plan(result, args.from_stage)
+        print(json.dumps(result, indent=2))
+        raise SystemExit(0)
+    if not args.tag:
+        parser.error('TAG is required for a live smoke')
+    if warm and not os.environ.get('DSKIT_WARM_SESSION'):
+        parser.error('--warm runs through dskit (`dskit smoke NAME TAG --warm`): it checks the warm session and holds its use lock')
+    # Existing scenarios use argv[1] for the tag.
+    sys.argv[:] = [sys.argv[0], args.tag]
+    def interrupted(signum, frame):
+        raise SystemExit(f'smoke interrupted by signal {signum}')
+    signal.signal(signal.SIGTERM, interrupted)
+    signal.signal(signal.SIGINT, interrupted)
+
+
+def warm_plan(result, from_stage=None):
+    """What a warm run of this plan does instead of setup/launch and the standard ending (game-free)."""
+    stages = result['stages']
+    start = stages.index(from_stage) if from_stage in stages else 0
+    return dict(
+        attach='the warm session (dskit warm up): its server, games, configs and baseline; no savebase, no launch',
+        refuses=['config keys or values the session does not have (dskit warm relaunch --for NAME)', 'another baseline',
+                 'other server arguments or rankings', 'a smoke that launches the games itself or seeds before launch'],
+        reset='reset_to_world: Esc out of menus to gameplay, settle' + (' (skipped: resuming)' if start else ''),
+        run_stages=stages[start:], kept_from_last_report=stages[:start],
+        soft=sorted(set(result['soft_requires'])),
+        ending=['between smokes: both games alive', 'no fault records',
+                'the standard ending only at dskit warm down (or the idle timeout)'])
+
+
+def parallel(actions):
+    """Run the callables at once (threads: each one waits on a subprocess); results in order, the first error raised."""
+    actions = list(actions)
+    if len(actions) < 2 or os.environ.get('DSKIT_SERIAL') == '1':
+        return [a() for a in actions]
+    with ThreadPoolExecutor(len(actions)) as pool:
+        futures = [pool.submit(a) for a in actions]
+        return [f.result() for f in futures]
+
+
+class Runtime:
+    warm, relaunching = None, False   # a cold run unless __init__ (or warm.py) says otherwise
+    slots = (0, 1)                    # the copies of the run (trio.py: (0, 1, 2)); pairs by default
+
+    @staticmethod
+    def config(original):
+        config = json.loads(original)
+        conflicts = {'peer', 'role', 'peer_slot', 'bind', 'partner', 'join_at_host',
+                     'online_server', 'server_world', 'strand_token', 'parked_vehicles',
+                     'gestures', 'handover_key', 'route', 'route_record_key', 'test_mode',
+                     'story_resync', 'partner_marker', 'host_fights', 'join_fights'}
+        return {k: v for k, v in config.items()
+                if k not in conflicts and not k.startswith(('share_', 'group_'))}
+
+    def __init__(self, name, base, notes, ds, tools, mod, lab, helper_run, warm=None, keys=None, slots=None):
+        """warm: a warm session (warm.py): its games are attached, never launched or stopped by this smoke, and the
+        standard ending is the session's (cleanup() makes the between-smokes check). keys: the config keys needed when
+        NAME is not a feature smoke (the warm session itself)."""
+        self.name, self.base = name, base
+        self.notes, self.cwd, self.tools, self.mod, self.lab = notes, ds, tools, mod, lab
+        self.ev = Path(notes + '-live')
+        self.active, self.started, self.helpers = {}, [], []
+        self.ending = {}   # what a failed stop printed (a smoke puts it in its report)
+        self.warm, self.relaunching = warm, False
+        if slots is not None:
+            self.slots = tuple(slots)
+        if warm is None and helper_run.exists():
+            raise RuntimeError('helper run directory used before: ' + str(helper_run))
+        for suffix in ('', 'a', 'b', 'c'):
+            for slot in self.slots:
+                if self.runfile(slot, base + suffix).exists():
+                    raise RuntimeError('tag used before: ' + str(self.runfile(slot, base + suffix)))
+        if keys is None:
+            keys = plan(name, (tools / (name + '_smoke.py')).read_text())['config_keys']
+        import fast
+        if fast.enabled():   # DSKIT_FAST=1: ds.py puts the switch in every launched copy's mod.json
+            keys = set(keys) | {fast.KEY}
+        missing = set(keys) - config_keys((mod / 'mod/config.cpp').read_text())
+        if missing:
+            raise RuntimeError('mod checkout is missing config keys (integrate feature first): ' + ', '.join(sorted(missing)))
+        if not (mod / 'world/build/openstrand-server.exe').is_file():
+            raise RuntimeError('build world/build/openstrand-server.exe in DS_MOD first')
+
+    def runfile(self, slot, tag):
+        return self.ev / (f'run-{tag}.json' if slot == 0 else f'run-{tag}-s{slot}.json')
+
+    def run(self, slot):
+        return json.loads(self.runfile(slot, self.active[slot]).read_text())
+
+    def ds(self, slot, tag, *args, timeout=600):
+        if args[0] == 'launch':
+            if self.warm is not None and not self.relaunching:
+                raise RuntimeError('a warm session\'s games are launched by dskit warm up/relaunch, never by a smoke: '
+                                   'run this smoke (or this mode of it) without --warm')
+            if self.runfile(slot, tag).exists():
+                raise RuntimeError('tag used before: ' + str(self.runfile(slot, tag)))
+            self.active[slot] = tag
+            self.started.append((slot, tag))  # launch may write identity and then fail
+        else:
+            tag = self.active.get(slot, tag)
+        result = subprocess.run(['python3', '-B', str(self.tools / 'ds.py'), str(slot), tag, *args],
+            capture_output=True, text=True, timeout=timeout, cwd=self.cwd,
+            env=dict(os.environ, DS_BACKGROUND_FPS='0', DS_EXTRA_ENV='COOP_CRASH_RECORD=2', **self.peer_env(slot)))
+        text = (result.stdout + result.stderr).strip()
+        if result.returncode:
+            raise RuntimeError(f'ds s{slot} {args[0]} failed ({result.returncode}): {text[-500:]}')
+        return text
+
+    def others(self, slot):
+        return [s for s in self.slots if s != slot]
+
+    def peer_env(self, slot):
+        """ds.py's peers of SLOT: nothing for the pair (it pairs slot ^ 1 itself), DS_PEERS for any other set of copies."""
+        return {} if tuple(self.slots) == (0, 1) else {'DS_PEERS': ','.join(map(str, self.others(slot)))}
+
+    def spawn(self, args, seeded=False, **kwargs):
+        run = Path(kwargs['cwd'])
+        # A server's world file must be fresh, too. No previous helper is adopted. SEEDED: the caller put a test save's
+        # world there on purpose (trio up from a baseline with server-world.json).
+        if (run / 'world.json').exists() and not seeded:
+            raise RuntimeError('helper run directory used before: ' + str(run))
+        import fast
+        if fast.enabled():   # DSKIT_FAST=1: every openstrand-server this smoke starts runs its test-only fast timers
+            args = fast.with_flag(args)
+        child = subprocess.Popen(args, **kwargs)
+        self.helpers.append((child, run / 'openstrand-server.exe'))
+        return child
+
+    def reader(self, slot, reader, *args, timeout=90):
+        target = subprocess.check_output(['wslpath', '-w', str(self.tools / reader)], text=True).strip()
+        result = subprocess.run([*__import__('kitenv').WINPY, target, str(self.run(slot)['pid']), *map(str, args)],
+                                capture_output=True, text=True, timeout=timeout)
+        if result.returncode:
+            raise RuntimeError(f'{reader} failed: {result.stderr[-500:]}')
+        return json.loads(result.stdout)
+
+    def cleanup(self, mods, originals, check):
+        """Attempt every ending check even when an earlier stop/restore fails. Independent parts run at once (the two
+        slots' stops; the real-save compare with its settle wait beside both slots' verify and ep1 restore); the checks
+        are reported in the same order as before. In a warm run: only the between-smokes check (warm down ends it)."""
+        if self.warm is not None:
+            return self.between(check)
+        results = {}
+        def attempt(name, action):
+            try:
+                results[name] = bool(action())
+            except Exception:
+                results[name] = False
+        order = []
+        stops = {}
+        for slot, tag in reversed(self.started):
+            if self.runfile(slot, tag).exists():
+                order.append(f'stop_s{slot}_{tag}')
+                stops.setdefault(slot, []).append(tag)
+        def stop_slot(slot):
+            for tag in stops[slot]:   # the newest launch first; another slot's at the same time
+                attempt(f'stop_s{slot}_{tag}', lambda tag=tag: self.stop(slot, tag))
+        parallel([lambda slot=slot: stop_slot(slot) for slot in stops])
+        for child, executable in self.helpers:
+            def stop_helper(child=child, executable=executable):
+                if child.poll() is not None:
+                    return True
+                path = subprocess.check_output(['wslpath', '-w', str(executable)], text=True).strip().replace("'", "''")
+                # Unique fresh directory; exact image path, never a name-wide kill.
+                script = f"Get-Process openstrand-server -ErrorAction SilentlyContinue | Where-Object {{ $_.Path -eq '{path}' }} | Stop-Process -Force -ErrorAction Stop"
+                return subprocess.run(['powershell.exe', '-NoProfile', '-Command', script], capture_output=True, timeout=60).returncode == 0
+            order.append('helper_stopped'); attempt('helper_stopped', stop_helper)
+        for slot, (path, original) in enumerate(zip(mods, originals)):
+            def restore(path=path, original=original):
+                temp = path.with_suffix('.tmp'); temp.write_text(original); temp.replace(path); return True
+            order.append(f'config_restored_s{slot}'); attempt(f'config_restored_s{slot}', restore)
+        for slot in self.slots:
+            order.append(f'no_fault_records_s{slot}')
+            attempt(f'no_fault_records_s{slot}', lambda slot=slot: self.no_faults(slot, self.started))
+        def saves():
+            r = subprocess.run(['python3', '-B', 'snapshot_saves.py', '--compare', self.notes + '-save-before.json',
+                 '--settle-seconds', os.environ.get('DSKIT_SETTLE', '0')], cwd=self.cwd, capture_output=True, text=True, timeout=180)
+            return r.returncode == 0 and json.loads(r.stdout).get('changes') == []
+        def verify(slot):
+            peers = [a for s in self.others(slot) for a in ('--peer-instance', str(self.lab / f's{s}'))]
+            return subprocess.run(['python3', '-B', 'prepare_instances.py', '--verify', str(self.lab / f's{slot}'), *peers],
+                                  cwd=self.cwd, capture_output=True, timeout=120).returncode == 0
+        def ep1(slot):
+            return subprocess.run(['python3', str(self.tools / 'savebase.py'), f's{slot}', 'ep1'], capture_output=True, timeout=120).returncode == 0
+        def slots():   # both verifies, then both restores (a verify reads its peer's folder)
+            parallel([lambda slot=slot: attempt(f'verify_s{slot}', lambda: verify(slot)) for slot in self.slots])
+            parallel([lambda slot=slot: attempt(f'ep1_restored_s{slot}', lambda: ep1(slot)) for slot in self.slots])
+        order += ['saves_unchanged'] + [f'{n}_s{s}' for s in self.slots for n in ('verify', 'ep1_restored')]
+        parallel([lambda: attempt('saves_unchanged', saves), slots])
+        for _, executable in self.helpers:
+            order.append('trace_deleted')
+            attempt('trace_deleted', lambda executable=executable: self._delete_trace(executable.parent / 'calls.log'))
+        for name in dict.fromkeys(order):
+            check(name, results.get(name, False))
+
+    def stop(self, slot, tag):
+        result = subprocess.run(['python3', '-B', str(self.tools / 'ds.py'), str(slot), tag, 'stop'],
+                                capture_output=True, text=True, cwd=self.cwd, timeout=180)
+        if result.returncode:
+            self.ending[f'stop_s{slot}_{tag}'] = (result.stdout + result.stderr).strip()[-400:]
+        return result.returncode == 0
+
+    def no_faults(self, slot, launches):
+        for started_slot, tag in launches:
+            if started_slot != slot:
+                continue
+            r = json.loads(self.runfile(slot, tag).read_text())
+            path = self.lab / f's{slot}/redirect-data' / f"crash-{r['pid']}-{r['created']:016x}.log"
+            # Include every launch, even one followed by a successful restart.
+            if not path.exists() or re.search(r'^(CRASH|HANG)\b', path.read_bytes().decode('utf-16-le', 'replace').lstrip('\ufeff'), re.M):
+                return False
+        return True
+
+    def process_alive(self, slot, tag, tries=3):
+        """Windows' answer for the recorded process (ds.py alive: pid, creation time and image), asked again when it
+        could not be asked or the call failed (warm_alive_s1 false for a game that was running and stopped
+        normally at warm down), then tasklist by pid. Never a command to the mod, which may not tick on a load."""
+        for attempt in range(tries):
+            try:
+                answer = self.ds(slot, tag, 'alive', timeout=60)
+                if answer in ('True', 'False'):
+                    return answer == 'True'
+            except Exception:
+                pass
+            if attempt + 1 < tries:
+                time.sleep(5)
+        try:
+            pid = self.run(slot)['pid'] if self.active.get(slot) == tag else json.loads(self.runfile(slot, tag).read_text())['pid']
+            result = subprocess.run(['python3', '-c', f'import winproc; print(winproc.running({int(pid)}))'], cwd=self.cwd,
+                                    capture_output=True, text=True, timeout=60)
+            return result.stdout.strip() == 'True'
+        except Exception:
+            return False
+
+    def between(self, check):
+        """A warm run's end: both games still answer and wrote no fault record. Nothing is stopped or restored."""
+        results = {}
+        def one(slot):
+            tag = self.active[slot]
+            results[f'warm_alive_s{slot}'] = self.process_alive(slot, tag)
+            try:
+                results[f'warm_no_fault_records_s{slot}'] = self.no_faults(slot, [(slot, tag)])
+            except Exception:
+                results[f'warm_no_fault_records_s{slot}'] = False
+        parallel([lambda slot=slot: one(slot) for slot in self.slots])
+        for name in [f'{n}_s{s}' for s in self.slots for n in ('warm_alive', 'warm_no_fault_records')]:
+            check(name, results[name])
+        self.ending['warm'] = 'between-smokes check only: the standard ending runs at dskit warm down (or the idle timeout)'
+
+    @staticmethod
+    def _delete_trace(path):
+        path.unlink(missing_ok=True)
+        return True
