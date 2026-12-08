@@ -10,6 +10,7 @@ contributors.
 - [Many stand-in players for a relay (`coop-swarm`)](#many-stand-in-players-for-a-relay-coop-swarm)
 - [Many bodies (`crowd N`)](#many-bodies-crowd-n)
 - [Live test commands (per process, stamp-guarded)](#live-test-commands-per-process-stamp-guarded)
+- [Two copies on one PC (tools/dskit)](#two-copies-on-one-pc-toolsdskit)
 - [Game-free suites of the core, launcher and server](#game-free-suites-of-the-core-launcher-and-server)
 
 ## Hot reload
@@ -193,6 +194,14 @@ the porter is in the world (`AUTO in game after N s` in the log), so it never lo
 attempt, and with it the offline notices of an isolated copy.
 
 The mod log records `POSE available|unavailable reason=...` on every change, so an outside driver can wait for gameplay.
+
+## Two copies on one PC (tools/dskit)
+
+`tools/dskit` runs two or three disposable copies of the game with the mod on one Windows PC from WSL: it deploys the
+build, starts and drives the copies without the desktop, reads the mod log and the game's memory, and runs the live
+regressions (`dskit smoke NAME TAG`, `dskit prepush TAG`), probes, warm sessions and hot reload. The kit needs the game
+on Steam, a settings file and the copies; its game-free tests run with `python3 tools/dskit/kit/runtests.py`. Setup,
+commands, the list of regressions and safety rules: [tools/dskit/README.md](../../tools/dskit/README.md).
 
 ## Game-free suites of the core, launcher and server
 

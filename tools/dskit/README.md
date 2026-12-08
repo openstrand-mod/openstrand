@@ -1,0 +1,495 @@
+# dskit: two copies of the game on one PC
+
+The live test kit of OpenStrand: scripts that make disposable copies of DEATH STRANDING DIRECTOR'S CUT (PC, Steam build
+13300582) on one Windows PC, start two or three of them with the mod, drive them without touching the desktop, read what
+the mod and the game did from logs and process memory, and judge it. For mod developers and contributors. It contains
+no game files; every copy is made from your own installation. Most tests of the repository need no game and no
+kit: see [docs/contributing/testing.md](../../docs/contributing/testing.md).
+
+- [What the kit is](#what-the-kit-is)
+- [Requirements](#requirements)
+- [One-time setup](#one-time-setup)
+- [Safety rules](#safety-rules)
+- [The loop for one feature](#the-loop-for-one-feature)
+- [Commands](#commands)
+- [Driving a copy](#driving-a-copy)
+- [Regressions (smokes)](#regressions-smokes)
+- [Probes](#probes)
+- [Warm sessions and hot reload](#warm-sessions-and-hot-reload)
+- [Fast timers](#fast-timers)
+- [Three copies (trio)](#three-copies-trio)
+- [Story drivers](#story-drivers)
+- [Reading state: readers and records](#reading-state-readers-and-records)
+- [Reverse-engineering tools](#reverse-engineering-tools)
+- [The one-scenario harness (live/)](#the-one-scenario-harness-live)
+- [Game-free tests of the kit](#game-free-tests-of-the-kit)
+- [Gotchas](#gotchas)
+
+## What the kit is
+
+| Part | Where | What it does |
+|---|---|---|
+| Settings | `dsconfig.py`, `dskit.example.json` | Where the copies, Steam, Windows Python and the kit's state are: the one place paths come from |
+| Entry point | `kit/dskit` | `dskit build`, `deploy`, `smoke`, `probe`, `warm`, `trio`, `prepush`, `status`; any other tool by name |
+| Copy preparation | `prepare_instances.py`, `deploy_redirect.py`, `snapshot_saves.py`, `launch_instance.py`, `stop_instance.py` | Make a copy, put the lab proxy and the mod in it, start and stop it by identity, compare the real saves |
+| One-copy driver | `kit/ds.py`, `kit/solo.py`, `kit/start2.sh`, `kit/stop2.sh` | Launch, wait for a log line, read the log, take a picture, press keys, send mod commands, stop |
+| Regressions | `kit/*_smoke.py`, `kit/peer_free.py` | One scenario each; a JSON report; exit 0 only on pass |
+| Probes | `kit/probe_*.py`, `kit/probekit.py`, `kit/matrix.py` | Reads and first calls of a new feature, many checks in one launch |
+| Sessions | `kit/warm.py`, `kit/trio.py`, `kit/reload.py` | Keep copies running between runs; three copies; swap the feature module in a running game |
+| Readers | `kit/*_read.py`, `kit/memread.py` and others | Read a running game's memory: records, entities, progress, boss parts |
+| RE tools | `kit/re/`, `kit/pe.py`, `kit/xref.c` | Static research on `ds.exe`: code database, reflection data |
+| Harness | `live/` | One scenario with detectors for crash, hang, stall and error dialog |
+| Tests | `tests/`, `kit/runtests.py` | Game-free tests of the kit itself |
+
+Terms: the copies are `s0`, `s1` and `s2` (host first). The *lab proxy* is `d3dcompiler_47.dll` in a copy, see
+[GLOSSARY.md](../../docs/GLOSSARY.md#lab-proxy) and [docs/reference/proxy.md](../../docs/reference/proxy.md). A *tag* names
+one run; evidence goes to a folder named from the tag.
+
+## Requirements
+
+| Requirement | Detail |
+|---|---|
+| Windows PC | The game installed through Steam, owned, build 13300582, with space for one full copy of the game folder per copy (the large archives are hard-linked, the executable and DLLs are copied) |
+| WSL | Python 3, and the repository's build toolchain for the mod, the proxy and the server: see [Building from source](../../README.md#building-from-source) and [Reproduce in the sandbox](../../docs/contributing/testing.md#reproduce-in-the-sandbox) |
+| Native Windows Python | A `python.exe` (Python 3) for the readers that call Win32 directly; its path is the `windows_python` setting |
+| Memory | Enough RAM and GPU to run the game twice at once (three times for [trio](#three-copies-trio)) |
+| Steam | Running and signed in with the account that owns the game |
+
+The kit runs from WSL and reaches the Windows side through `/mnt/c`. Nothing in it needs the desktop: input reaches a
+copy whether or not its window has the focus.
+
+## One-time setup
+
+1. **Settings file.** Copy `tools/dskit/dskit.example.json` to `~/.config/openstrand-dskit/dskit.json` (or point
+   `DSKIT_CONFIG` at it) and change what differs on this PC. Every key is optional.
+
+   | Key | Default | Meaning |
+   |---|---|---|
+   | `copies` | `C:\OpenStrandTest\deathstranding` | Windows folder holding the copies `s0`, `s1`, `s2` |
+   | `run_root` | `run` beside `copies` | Windows folder for per-run files (pids, pictures, server folders) |
+   | `steam_root` | `C:\Program Files (x86)\Steam` | Steam folder |
+   | `steam_account` | empty | Digits of your Steam `userdata` folder; set it to include the game's Steam Cloud folder in the save snapshot |
+   | `local_appdata` | asked from Windows once | `%LOCALAPPDATA%` |
+   | `windows_python` | `C:\Python311\python.exe` | A native Windows Python |
+   | `state` | `~/.local/state/openstrand-dskit` | Linux folder for baselines, evidence and locks |
+   | `live_lock` | `live.lock` in `state` | The lock that allows one live run on the copies at a time |
+
+   `python3 tools/dskit/dsconfig.py` prints what the kit resolved. `DSKIT_SESSION` names the evidence of a run
+   (default `local`).
+2. **The mod checkout.** The kit tests the checkout it lives in. `DS_MOD=/path/to/checkout` selects another one; the
+   checkout is also the current directory's git root when you start `dskit` inside it.
+3. **Link the entry point:** `ln -s "$PWD/tools/dskit/kit/dskit" ~/.local/bin/dskit`.
+4. **Make the copies.** `prepare_instances.py --slot N --dry-run` plans copy `sN` without running any program and
+   prints the commands to review; run them on Windows, then `--verify-plan` checks the result against the plan.
+   `prepare_instances.py --verify COPY --peer-instance OTHER` checks a copy later. A copy holds private copies of
+   the executable and DLLs and hard links to the large archives; a game write through a link would change the real
+   installation, so every run verifies the links, sizes and hashes again. `identify_build.py` confirms the Steam build
+   against the pinned one in `profile.json`; a different build needs re-pinning, never an automatic pin.
+5. **Network policy and firewall.** The lab proxy's network policy allows connections to loopback and to the peers in
+   each copy's configuration, nothing else. `firewall_block.py install` adds a Windows Firewall outbound
+   rule for the copies' `ds.exe` (one elevation prompt); `firewall_block.py check` and `control` run the fixture that
+   shows the rule, not the proxy, refuses an outside connection.
+6. **Save baselines from your own saves.** A baseline is a folder `<state>/save-baselines/NAME/` of checkpoint folders
+   (`autosaveN`, `manualsaveN`, `quicksaveN`). The smokes name the baselines they expect: `ep1` (a new game's start,
+   one per copy as `sN-ep1-DATE`) and `ep3-28h` (a save in Episode 3). Make them by copying checkpoint folders from your own
+   save folder and re-signing them for the copy's account id: `dsresign.py resign IN OUT USER_ID`; `dsresign.py
+   check FILE` says whether the game will take a file. `dskit trio snapshot NAME` makes a baseline from a running
+   copy. `dskit savebase.py SLOT NAME` puts a baseline into a copy; `dskit savebase.py status` lists them.
+7. **Check.** `dskit init` writes the save baseline of the real folders and prints the copies' state; `dskit status`
+   shows running games, the lock, and the hashes deployed against the hashes built.
+
+## Safety rules
+
+- The real installation is never a test copy. Only a copy's `ds.exe` blocks a deploy; the real game may run beside the
+  kit. The real installation may carry OpenStrand's player proxy (`avrt.dll` and its receipt); every other new file
+  there stops the checks.
+- Saves are redirected into each copy. The lab proxy maps every save, settings and profile path of the real folders to
+  the copy's `redirect-data`; writes outside the copy are refused. `dskit init` snapshots the real folders and every
+  run compares them after it stops: a change is reported as a warning in the report.
+- Modded copies stay off the publisher's online service. The network policy and the firewall rule above keep them to
+  loopback and the listed peers. The mod's own servers (`openstrand-server`) run on loopback.
+- A copy starts only through `launch_instance.py` (suspended, with a private `steam_appid.txt`), and stops only by
+  recorded process id, creation time and image: no kill by process name.
+- No game files or saves go into the repository. Evidence folders can hold account names and tickets: do not publish them.
+
+## The loop for one feature
+
+1. Write the game-free test and the code in the checkout; `make test` stays green (mutants included).
+2. `dskit deploy TAG` builds the Windows binaries and puts `mod.dll` into the stopped copies. When the built proxy
+   differs from the deployed one (any change under `redirect/`, or to `mod/config.*`, which the proxy embeds) it deploys
+   the proxy too and reruns the probes of each copy. The build (`make -j3 all`; `DSKIT_BUILD_JOBS` changes the 3) runs
+   before the live lock is taken and is skipped when the sources and built binaries match the last successful build
+   (`DSKIT_REBUILD=1` builds anyway). The last line prints the hashes and the seconds of build, proxy and mod copy.
+3. Start two copies in the play setup and drive them (see [Driving a copy](#driving-a-copy)):
+   `dskit start2 TAG` (`EXTRA_JSON`, `EXTRA_JSON_S0` and `EXTRA_JSON_S1` add configuration keys),
+   `dskit ds SLOT TAG log 200`, `dskit ds SLOT TAG shot NAME`, `dskit ds SLOT TAG pad 'tap E'`,
+   `dskit ds SLOT TAG cmd FILE VERB..`, then `dskit stop2 TAG`.
+4. Read the state: the mod log (`ds.py log`), the presence log, the readers of [Reading state](#reading-state-readers-and-records).
+5. Add the feature to a regression: a new `*_smoke.py` (or a check in an existing one) that reads state from the
+   processes or the mod log, registered in the `SMOKE` table of `kit/dskit`.
+6. `dskit prepush TAG` runs `make test`, deploys and runs the default regressions. Publish only on `prepush: PASS`.
+
+A tag names one run and is used once: a launch, a smoke or a probe refuses a tag whose evidence exists (exit 2).
+Evidence goes to `<state>/runs/<session>-live/`, the real-save snapshot to `<state>/runs/<session>-save-before.json`.
+
+## Commands
+
+`dskit` takes the checkout from `DS_MOD`, else from the current directory.
+
+| Command | Does |
+|---|---|
+| `dskit init` | Evidence folder, real-save snapshot, state of copies, baselines and deployment |
+| `dskit status` | Running copies, the lock holder, warm session, baselines, deployed against built hashes |
+| `dskit build` | The Windows binaries of the checkout (`make all`) |
+| `dskit deploy TAG` | Build, then `mod.dll` (and the proxy when it differs) into the stopped copies |
+| `dskit smoke NAME TAG` | One regression; report in `<evidence>/smoke-TAG-NAME.json`, exit 0 only on pass |
+| `dskit smoke NAME TAG --dry` | The plan of a group feature smoke, without a game, a lock or Windows (also `--help`, `--plan`) |
+| `dskit smoke NAME TAG --warm [--from STAGE] [--soft\|--strict]` | A group smoke on a warm session |
+| `dskit prepush TAG [NAME..]` | `make test`, deploy, then the regressions (default: the list in [Regressions](#regressions-smokes) marked default) |
+| `dskit repeat N TAG [NAME..]` | Every regression N times with what is deployed: pass counts show flaky checks |
+| `dskit probe NAME TAG [--steps a,b] [--dry]` | A one-copy probe; `dskit probe NAME --list` lists its steps |
+| `dskit probe NAME TAG --keep \| --warm [--reset 'LINE;..']` | Leave the copy running, or probe on the kept copy |
+| `dskit warm up TAG [--for NAME,..] [--baseline ARGS] [--config-features K,..] [--idle MIN]` | Two copies and a server left running |
+| `dskit warm status \| relaunch [--for NAME,..] [--deploy TAG] \| down` | Inspect, restart from the save, or end a warm session |
+| `dskit reload SLOT TAG [--no-build] [--timeout S]` | Swap the feature module into a running copy |
+| `dskit trio deploy TAG \| up TAG [..] \| status \| down \| snapshot NAME [--slot N]` | Three copies in group play |
+| `dskit backlog [--only REGEX] [--dry] TAG` | Every smoke and probe listed in `kit/backlog.json`, one unattended batch (`--dry` plans and times it) |
+| `dskit TOOL ARG..` | Any tool of `kit/` by name: `ds`, `start2`, `walkto.py`, `savebase.py`, `memread.py` ... |
+| `--fast` (any command) | Test-only fast timers, see [Fast timers](#fast-timers) |
+
+Live commands hold one lock (`live_lock`) for the whole machine: a second caller exits with 3 (BUSY) and prints the
+holder. Nothing waits. Manual `start2` and `stop2` runs do not take the lock: check `dskit status` first.
+
+| Environment | Effect |
+|---|---|
+| `DS_MOD` | The checkout under test |
+| `DSKIT_CONFIG`, `DSKIT_SESSION` | Settings file; name of the run's evidence |
+| `DSKIT_BUILD_JOBS`, `DSKIT_REBUILD`, `DSKIT_NO_BUILD` | Compile jobs (3); build anyway; use the binaries as they are |
+| `DSKIT_SMOKE_TIMEOUT`, `DSKIT_PROBE_TIMEOUT` | Seconds a smoke or probe may run (defaults: 1500; 2700 for group smokes and probes) |
+| `DSKIT_PROBE_DEPLOY=refuse\|asis` | A probe refuses a stale copy, or runs what is deployed (default: deploy first) |
+| `DSKIT_SOFT`, `DSKIT_WARM`, `DSKIT_FAST` | Soft requires; warm mode; fast timers |
+| `DSKIT_SETTLE` | Seconds to wait for late writes before comparing real saves (0) |
+| `DS_BACKGROUND_FPS` | Frame cap of a copy without the focus (`0` removes it) |
+
+## Driving a copy
+
+`kit/ds.py SLOT TAG VERB..` (`dskit ds ...`) drives one copy.
+
+| Verb | Does |
+|---|---|
+| `launch`, `stop` | Start the copy under TAG; stop only the recorded process |
+| `wait TEXT SECONDS` | Wait for a mod log line (`AUTO in game`: the world is loaded) |
+| `log N` | The last N lines of the copy's mod log |
+| `shot NAME` | A picture of the copy's window, also when it has no focus (`<evidence>/TAG-NAME.png`) |
+| `pad LINE..` | Write a `pad.script`: `key W+SHIFT 1500`, `mouse 800 0 400`, `tap E`, `click L`, `wait 500`, `waitui STATE MS` (grammar in `mod/pad.h`) |
+| `keys STEP..` | The older step syntax `tap:KEY[:ms] hold:KEY:ms wait:ms look:dx:dy click:L`, translated to a pad script |
+| `cmd FILE VERB..` | One mod command file (for example `puppet.cargo`, `puppet.ride`); the answer lines are printed |
+| `double MODE`, `alive` | Stand-in partner modes; whether the process is alive |
+
+Input needs no desktop. The proxy feeds scripted keyboard and mouse input to the game as raw input on its own game thread
+(`redirect/virtual_kbm.h`), so two copies are driven at once and your keyboard and mouse are left alone. The selection
+wheels read the pointer, not raw motion: while a script holds a key the proxy tells the game the pointer is in the middle
+of the window, pushed the way the scripted mouse moves (`key 1 900 mouse -3000 -1700`, then the release). `DS_REAL_KEYS=1`
+forces real `SendInput` (needs the focus; only for steps with no scripted form). The game's keys are in the copy's
+`profile/bindings.cfg`; the keys left free for the mod include B, H, J, K, L, M, N, O, P, U, X and Y.
+
+Other drivers:
+
+| Tool | Does |
+|---|---|
+| `walkto.py SLOT TAG X Y [TOL] [FACE]` | Walk the porter to a game-axis point by feedback from the presence log |
+| `walkin.py`, `camyaw.py`, `gazerbody.py` | Walk into a circle on foot; read the camera yaw from memory; hold a gazer with `btprobe`, aim and throw |
+| `solo.py TAG start\|stop` | One copy with the stand-in partner (`mod/build/coop-partner.exe`) |
+| `partnerview.py`, `own_ab.sh`, `own_try.sh`, `pg.sh` | Frame or soak the partner's body, with screenshots and hang watch |
+| `ridesolo.sh`, `totruck.sh`, `gear_soak.sh`, `gear_x.sh`, `x_combo.sh`, `part_scan.sh`, `parts_off.sh`, `cargo_cmd.sh` | Scenario scripts for vehicles, gear and cargo; each source `kitenv.sh` |
+| `throttle.py`, `pausepid.py` | Give the focused copy the whole GPU; pause a process |
+| `shot.py`, `pngcrop.py`, `montage.py`, `linediff.cpp`, `dark.py`, `region.py` | Window capture, crop, contact sheets, pixel difference, share of dark or white pixels in a picture area |
+| `fg.py get\|set HWND` | The foreground window; hand the focus back |
+| `dropcache.py DIR..` | Drop the page cache of a folder's files (frees WSL memory) |
+| `avrt_check.sh TAG` | Switch one copy to the release proxy layout (`avrt.dll`), probe, launch, check the proxy log, switch back |
+| `launcher_ui.py`, `launcherpair.py` | Drive the real launcher window by window messages, no focus |
+
+## Regressions (smokes)
+
+`dskit smoke NAME TAG` runs one regression and writes `<evidence>/smoke-TAG-NAME.json` with every check; exit 0 only when
+all pass. The default of `dskit prepush` is the ones marked default. Smokes of group play use two copies, their own
+loopback `openstrand-server` and a named baseline.
+
+Group feature smokes also answer `dskit smoke NAME TAG --dry` (the config, the calls, the assertions and the ending as
+JSON, nothing launched). Their default timeout is 45 minutes.
+
+### Plain play with the stand-in partner or two copies
+
+| Smoke | Checks |
+|---|---|
+| `input` (default) | Scripted keyboard and mouse input without the window focus |
+| `move2` (default) | Both porters move at the same time, neither focused |
+| `rejoin` (default) | The partner quits and comes back |
+| `reload` (default) | One copy returns to the title and loads its save while connected |
+| `launcher` (default) | Two copies started from the configuration the real launcher writes |
+| `notice` (default) | The session notices in the game's info log |
+| `ride` (default) | The partner's vehicle, one copy and the stand-in |
+| `solo` (default) | The double, cargo and structures with the stand-in |
+| `peer` (default) | Two copies: bodies and gear, both stopped at once |
+| `drive` (default) | Two copies, one drives a real truck |
+| `speed` | A long, fast drive |
+| `weather` (default) | Shared rain |
+| `stack` (default) | Carried cargo cases, name tags, a like |
+| `mirror` (default) | The partner's body carries its own animation controls |
+| `handoff` | The guest starts from the host's save |
+| `lan` (default) | Two copies over the PC's LAN address instead of loopback |
+| `link` (default) | Walking over the mod's stand-in poor link; the partner stays inside the budget |
+| `capture` | A real BT capture between two copies |
+
+### Shared world and the server
+
+| Smoke | Checks |
+|---|---|
+| `online` (default) | The game signs in to the checkout's own server on loopback |
+| `shared`, `world` (default) | A structure another player built is shown in the game's own list; the launcher regression with the shared world |
+| `exchange` (default) | A bridge built in one copy stands in the other |
+| `build`, `share`, `road`, `bt`, `terminal`, `passenger` (default) | Structures, MULE and order sharing, roads, a BT area, a terminal order, riding along |
+| `serverworld`, `livebuild`, `cargosrv`, `freebuild`, `levels`, `grouproads` | A world that is the server's; builds, cargo, free build, structure levels, roads paved together |
+| `vehicles`, `carts`, `tow`, `groupenemies`, `rain`, `groupbt`, `pings`, `signals`, `orders` | Vehicles, carriers, MULEs, rain, BTs, pings and likes, signals, orders taken together |
+| `group`, `broadcast`, `linked`, `fight`, `strand`, `collection` | Group play on the server's relay; broadcast mode; two linked servers; fights with visitors; the strand server; collections |
+| `loadtest`, `bodyperf`, `bodies*`, `reptrace`, `upgrade`, `replay` | Load with many stand-ins or structures; body cost; upgrade and boss replay probes |
+
+### Group features
+
+All use two copies, a loopback server with friends rules and baseline `ep3-28h` unless the docstring says otherwise.
+
+| Smoke | Checks |
+|---|---|
+| `handover`, `groupload`, `groupcarry` | A carried case changes hands once; a case loaded onto another player's truck; carrying a downed player |
+| `lockers`, `lostcargo`, `wasted`, `supply` | Shared lockers, lost cargo, wasted cargo, materials and repairs reach both games once |
+| `mappins`, `playermap`, `playerhud` | Map pins; other players on the map; far players as HUD markers |
+| `parked`, `vehicles2`, `vehdrive` | A parked truck; a rider seated in and kept out of a vehicle; a truck and a bike from the debug menu |
+| `rescue`, `pullfree`, `deathphoto`, `spectate` | Transfusion; capture struggle assist; Photo Mode with bodies; watching another player |
+| `signs`, `zipline`, `gestures`, `buildsocial` | Served signs; ziplines linking both ways; gestures; builder names and likes |
+| `together`, `grouptogether`, `groupscan`, `groupfootpaths`, `groupvoidouts` | Route challenge together; deliveries together; scans; footpaths; void-outs |
+| `contracts`, `groupextras`, `travel`, `serverrules`, `dashboard`, `bugmarks`, `playerkeys`, `playerstats`, `routepub`, `crowd` | Strand contracts; chat, colours and board; travel to a player; public rules; the live dashboard; F2 marks in diagnostics; player-key sign-in; statistics; published routes; stand-in crowds |
+| `fights2`, `mulepos`, `bosses`, `mulesam`, `spawnfar` | One catcher fight with hand-off; MULE positions within the deadband; story bosses together; one authority MULE; a fight far from every BT area |
+| `hostile`, `jobconvoy`, `convoytraps`, `jobs`, `strandbox`, `launcherjobs` | Hostile mode; a convoy job; its spawn traps; the mod's jobs; the editor; the launcher's Jobs tab |
+| `storycases`, `cutvote`, `caseledger`, `storyledger`, `ledgerstorage`, `ledgerplaces`, `ledgerdeath`, `handprompt` | Splitting an order's cases; skipping a cutscene together; the case ledger on the ground, in storage, on a cart, in the private room, through a death; the native hand-over prompt |
+
+### One copy, reads before writes
+
+| Smoke | Checks |
+|---|---|
+| `ui` (default) | In-game pages in group play; gauges and dialogue read from game memory |
+| `story`, `rewards`, `orderload`, `orderput`, `extramod` | Story catch-up by key; facility points; one load per order; a case of a shared order changing hands; the player's extra modules file |
+| `enemypos`, `enemygoal`, `vitals` | MULE positions; the guest's forced destination for MULEs; which status pair is stamina and which is blood |
+| `debugmenu`, `spawnprobe`, `spawntest` | The in-game debug menu; what an open-world spawner finds; the mod's spawner commands |
+
+## Probes
+
+A probe is not a regression: it automates the one-copy steps of a feature's live checklist, reads before anything
+writes, each new native call once and alone, and records what the mod logged. `dskit probe NAME TAG` runs
+`kit/probe_NAME.py` under the live lock; the probes are `ui story orderload signals rewards mule perception labcmd
+showcase census matrix`. `--list` prints a probe's steps, `--dry` every `ds.py` call and the config without launching.
+
+- Report `<evidence>/probe-TAG-NAME.json`, written after every record, and `probe-TAG-NAME.log`. A record has `step`,
+  `command`, the log `lines`, a `verdict` (`ok`, `unexpected`, `no line`, `skipped`), `native` and `faults`.
+- A probe stops at the first fault record, `STALL` line, dead game or native call that did not answer `ok`. A read that
+  shows something other than the checklist expects is `unexpected` and the run goes on: that line is the finding.
+- The deploy guard (`deployguard.py`) compares the deployed `mod.dll` and proxy with the checkout's build and deploys first
+  when they differ (`DSKIT_PROBE_DEPLOY`).
+- `probe matrix TAG` runs every row of the matrix files in one launch and prints a table of PASS, FAIL, ERROR, SKIP and
+  NOT RUN. A row is `{id, setup, wait_s, asserts: [{read, expect}], cleanup}`; before each row `mreset` returns every
+  registry group and waits until the world is clean. The grammar and options (`MATRIX_ONLY`, `MATRIX_FILE`) are in
+  `matrix.py` and `probe_matrix.py`.
+- `probe labcmd` sends the `LABCMD` lines (`spawn mule 2 1160 300;sleep 20`) through the mod's lab commands;
+  `probe showcase` places one scene of every boss and enemy kind with stand-ins around it; `probe census` reads the
+  game's unit census at several stops with `spawners_read.py`.
+
+## Warm sessions and hot reload
+
+A cold run pays the launch, the load and the standard ending every time. A warm session keeps the copies running.
+
+```sh
+export BOSSES_REPLAY=287
+dskit warm up w1 --for bosses            # a server and both copies, configured for the smoke
+dskit smoke bosses b1 --warm             # attach, reset to the world, run the stages; no launch, no ending
+dskit smoke bosses b2 --warm --from hits # only the stage that failed, the earlier stages' results kept
+dskit warm relaunch --deploy d2          # fresh games from their save, same server, a new build
+dskit warm down                          # the standard ending once; the lock is free again
+```
+
+- `warm up` takes the live lock and hands it to a holder process until `warm down`; any other live command is BUSY. After
+  `--idle` minutes (30) without a run the holder ends the session. A warm run takes a use lock of its own.
+- The mod reads `mod.json` once, at launch. A smoke that needs a key or value the session's games lack, another baseline,
+  server arguments or rankings is refused before it touches anything; `warm relaunch --for NAME` keeps the server.
+- Smokes built on `group_live.Live` have stages (`live.run_stages`), reported as `stages.NAME`; `--from STAGE` takes the
+  earlier stages' values from the last report. A *soft require* records a failed non-essential check and goes on (default
+  in a warm run; `--strict` turns it off), so one run finds every independent problem.
+- Between runs `reset_to_world()` presses Esc out of menus and waits out loads and cutscenes. Positions, carried cargo,
+  vehicles and a sitting porter stay as the last run left them: a smoke whose start needs a clean state declares its first
+  stage `fresh`.
+- `dskit probe NAME TAG --keep` leaves the copy running as a warm probe session and `--warm` probes on it (`labcmd` only).
+  Each warm probe pays only its commands.
+
+**Hot reload.** `dskit reload SLOT TAG` swaps the mod's reloadable feature module (`modfeat.dll`) into a copy that is
+already running, in seconds ([design](../../docs/design/hot-reload.md)). It builds the module with a fresh build text
+(skipped when sources and the last staged build match), copies it as `modfeat-BUILD.dll`, sends `reload` and waits for
+`FEAT loaded|reloaded` in the mod log, then checks that the game is alive and wrote no new crash record. Exit 0 on pass,
+1 on a failed reload or a dead game, 2 on usage or a copy that is not running. `--no-build` sends what is built. TAG is
+the copy's launch tag (`dskit warm status` shows it). Only code in the feature module reloads; a change to `mod.dll`
+needs a relaunch. The copy needs `puppet_probe`.
+
+## Fast timers
+
+`--fast` (or `DSKIT_FAST=1`) on `smoke`, `probe` and `warm up` runs the test-only fast timers of the mod and the server
+([reference](../../docs/reference/fast-timers.md)): `"test_fast_timers": true` in the copies' `mod.json` and
+`--test-fast-timers` on every `openstrand-server` the run starts. Polling waits end sooner; fixed sleeps stay.
+`fast.py preflight` refuses a run when the checkout's config, built `mod.dll` or server, or the `mod.dll` deployed in the
+copies does not know the switch. The report carries `fast_timers`. A smoke whose assertion depends on a real clock is
+refused (`fast.CONFLICTS`; `DSKIT_FAST_FORCE=1` runs it anyway).
+
+## Three copies (trio)
+
+`dskit trio` drives `s0` (host), `s1` and `s2` in group play on one server with the broadcast relay, for whole-story play.
+
+```sh
+dskit trio deploy TAG                                  # mod.dll, and the proxy with fresh probes when it differs
+dskit trio up TAG [--baseline NAME [--only SAVE]] [--config JSON] [--server-args 'ARGS'] [--keep-on-fail]
+dskit trio status
+dskit trio down
+dskit trio snapshot NAME [--slot N] [--note TEXT]
+```
+
+- `up` takes the live lock and hands it to a holder until `down`. It restores the clean configs, puts the same baseline
+  (default `ep3-28h`) on every copy, starts the server and three configs, launches the copies one after the other and waits
+  until each shows the other two. A failed `up` ends what it started.
+- `down` stops only the recorded games and the server, restores every config and baseline, verifies each copy against the
+  other two and reads the crash records of every launch (`trio-TAG-down.json`).
+- `snapshot` copies the `autosave`, `manualsave` and `quicksave` folders of a running copy into
+  `<state>/save-baselines/story-NAME/` when the files did not change during the copy; a name is never overwritten.
+- `TRIO_SLOTS=0,1` brings up two copies the same way.
+
+## Story drivers
+
+| Tool | Does |
+|---|---|
+| `storydrive.py SLOT TAG VERB` | Takes a running copy through the story from its own mod log: `skip`, `orders`, `goto`, `start`, `success`, `giveup`, `interact`, `watch`, `wait`, `step FILE` |
+| `storyplay.py TAG VERB` | A playthrough of a running trio: `ui`, `esc`, `leave`, `orders`, `take`, `deliver`, `travel`, `recycle`, `fabricate`, `catcher`, `crystal`, `shot`, `cmd` |
+| `missions.py`, `objectives.py`, `progress_read.py`, `worldcargo_live1.py` | Orders with their state; an order's mission facts and todo nodes; every facility's level and the porter's likes and grade; the world cargo checks of two copies (checklist in its docstring) |
+
+`storydrive.py` prints JSON per verb and exits 0 (done), 1 (failed or timed out), 2 (usage), 3 (the game crashed, exited
+or shows an error dialog) or 4 (stuck on an unrecognised UI state). It never presses an unrecognised state; teach it one
+with `--rules FILE` (`[{"match": "ui_result_menu_view", "pad": ["tap ENTER", "wait 1500"]}]`). Every wait runs the crash
+oracle: `ds.py alive`, this process's own crash log (a `CRASH` line fails; `HANG` alone is reported), and an error dialog.
+Nothing here completes an order by request except `start`, `success` and `giveup`, which send the mod's queued order
+requests.
+
+## Reading state: readers and records
+
+The readers read a running copy's memory and print JSON or lines; they change nothing. The Windows ones run on the native
+Windows Python in isolated mode (`$WINPY -I tool.py PID`): isolated mode leaves the script's folder off `sys.path`, so a
+reader that imports a kit module puts its folder there itself. Most tools start with a usage line; a few small ones (`padmem.py`, `findval.py`, `strat.py`) only take `PID` and hex arguments. Offsets are for build
+13300582 and documented in [mod/game_offsets.md](../../mod/game_offsets.md).
+
+| Tool | Reads |
+|---|---|
+| `memread.py`, `modbase.py`, `strat.py`, `padmem.py`, `findval.py`, `findref.py`, `findpos.py`, `findx.py`, `findcargo.py`, `meshscan.py` | Raw memory, a module's base address, values, references, positions, cargo and meshes |
+| `ent.py`, `actors.py`, `comps.py`, `compcmp.py`, `children.py`, `gear.py`, `joints.py`, `anim.py`, `parts.py`, `part20.py`, `partsx.py`, `facial.py`, `partnames.py`, `partmask.py`, `parthash.py` (with `crcnames.txt`, a table of name hashes) | The porter's entity, the actor manager, components, attached children, skeleton joints, animation controls, body parts |
+| `records.py`, `recdump.py`, `conrec.py`, `contable.py`, `conwatch.py`, `world_records.py`, `zipline_records.py`, `rope_line.py` | Construction records, structure tables, ziplines, a climbing rope |
+| `carrydump.py`, `cargo.py`, `cargomodel.py`, `stacks.py`, `listitems.py`, `lockers_read.py` | Carrier slots and cases, cargo stacks, item lists, shared lockers |
+| `online.py`, `syncobj.py`, `infolog.py`, `ui_game.py`, `dialog.py`, `likes.py` | The online manager and its objects, the info log, gauges and dialogue, error dialogs, like counters |
+| `spawners_read.py`, `bossdata_read.py`, `bossprobe_read.py`, `group_features_read.py`, `group_play_read.py`, `vehicles2_read.py` | Spawner classes and patrol paths, boss and catcher parts, group feature state, camera stacks, rider and vehicle poses |
+| `bt.py` | BT state: gazer and catcher managers, fight records |
+| `threads.py`, `stacks.py`, `hot.py`, `pausepid.py` | Hang diagnosis: every thread's RIP and stack, where the window thread spends its time |
+| `enemypose.py` | Pose comparison of one enemy between two copies' mod logs (per joint angle at the best lag) |
+| `dsresign.py` | Save encryption and user-id rewrite: `info`, `resign`, `check`, `repair`. A port of the format logic of an MIT-licensed save re-signer named in its docstring |
+| `apd.py`, `chain.py` | Differing qwords of two art-part components; follow qword chains (`b+7bfecc0 *,38 *,80`) |
+| `terminalgear.py`, `group_play_route.py` | Game-free helpers of two smokes: the gear rule of the terminal smoke; a small DSR1 route encoder |
+
+## Reverse-engineering tools
+
+All of them work on your own copy of `ds.exe`; no game data is stored in the repository. Build the data once per
+pinned build.
+
+| Tool | Does |
+|---|---|
+| `kit/re/codedb.py [IMAGE] [--db OUT]` | Builds a SQLite database of the executable: functions, calls, rip-relative references, strings, vtables, jump tables, memory operands (about 235 MB, 18 s) |
+| `kit/re/rtti_dump.py` | Dumps the game's reflection data: all types with size, bases, members, enums, handlers, constructors, vtables |
+| `kit/re/names.py` | Joins both: names for functions and vtables (run after `codedb.py` or `rtti_dump.py`) |
+| `kit/re/code.py CMD` | Queries: `func`, `callers`, `callees`, `refs`, `str`, `vslot`, `vtable`, `disp`, `dis`, `vcall`, `jtab`, `path`, `imm`, `name`, `who`, `info` |
+| `kit/re/re.py CMD` | Queries of the reflection data: `type`, `field-at`, `find`, `enum`, `derived`, `desc` |
+| `dis.sh START END`, `callers.py RVA..`, `xref.c`, `pe.py`, `vtname.py`, `otgc.py [PREFIX]` | Static helpers without the database: objdump of an RVA range, call sites, references, strings, class names, reflected classes |
+
+The databases are written under `<state>`. Never put `kit/re` on `sys.path`: `re.py` would shadow the standard `re`.
+`xref.c` reads the executable named by `DS_EXE`.
+
+## The one-scenario harness (live/)
+
+`python3 tools/dskit/live/run.py SCENARIO --tag TAG` runs one scenario (`solo_smoke`, `peer_free`, `own_ab`, `keys`, `idle`)
+with one lifecycle: the save snapshot before the launch, launch and stop by identity, a snapshot after the stop and after
+a settle wait, and `verify_sources` for every copy. Options: `--mod DLL`, `--proxy DLL`, `--slots 0,1`, `--watch-s N`,
+`--env K=V`, `--mode peer|own|own8|owna`, `--partner EXE`, `--replay FILE`, `--steps FILE`, `--allow-focus`,
+`--settle-s 30`.
+
+- Output: `<evidence>/TAG/verdict.json`, the run files, the mod log, presence, pictures and the partner log.
+- Verdict: `{scenario, tag, pass, checks{}, crash, hang, stall, saves_unchanged, slots_verify, durations, artifacts[]}`.
+  A run passes only when every check is true, every required check of the scenario exists, no detector fired and every
+  copy verifies. Exit 0 on pass, 1 when it ran and failed, 2 when refused before the launch.
+- Detectors run about every 2.5 s: the game's error dialog, a Not Responding window (two polls), the mod's `STALL` line,
+  process exit. On any, the dialog text, module map, stacks and a picture are saved and the run ends normally.
+- Keyboard steps need the copy's window in the foreground. A Windows Firewall prompt in the foreground gets its Cancel
+  pressed (cancel blocks) and is recorded; any other foreground refuses the input. `focus` steps need `--allow-focus`.
+- `--proxy` selects the layout from the DLL's name: `d3dcompiler_47.dll` (the lab proxy; renames the game's DLL) or
+  `avrt.dll` (the release layout: the game's own DLL stays, beside a private `avrt.dll`).
+
+## Game-free tests of the kit
+
+```sh
+python3 tools/dskit/kit/runtests.py
+```
+
+runs every `tests/test_*.py` of the kit in parallel worker processes, one per `TestCase` class, longest first, each with
+its own `TMPDIR`; the tests use no real ports and no game. It prints failures with tracebacks, then the slowest tests, and
+exits 1 on any failure.
+
+| Option | Effect |
+|---|---|
+| `-j N` | Workers (default 6) |
+| `-k PATTERN` | Only tests whose id contains the text or matches an fnmatch pattern |
+| `--changed [REF]` | Only the tests the changed files can affect (against REF, default `main`); anything it cannot place runs everything |
+| `--list` | The units with their last durations |
+
+One module runs with `cd tools/dskit/tests && python3 -B -m unittest test_NAME`. The tests set their own settings: a
+temporary `DSKIT_CONFIG` with a temporary state folder, never the one of this PC. Tests that need your baselines skip
+when there are none (`DSKIT_SAVE_BASELINES` points at another folder).
+
+## Gotchas
+
+Technical facts about the game and the kit that cost a run each.
+
+- A copy's clean `mod.json` is kept in `<state>/slot-config/sN-mod.json`. Every `dskit` run puts it back first when an
+  earlier run left the copy's config changed; to change the clean config on purpose, edit that file.
+- Never rebuild binaries while a regression runs: it launches what is on disk at that moment. A regression reads the
+  kit's Python files when it starts each tool, so a kit edit mid-run takes effect mid-run.
+- After a failed proxy probe a second `dskit deploy` prints "deployed" because the files are in place, but
+  `.ds-probe.json` is stale and every launch fails with "matching successful probe required": compare its
+  `proxy_sha256` with the deployed DLL. `dskit deploy | tail` hides a failed build; check that the "deployed mod" hash changed.
+- A tag prefix must be unique in the `SMOKE` table; a hand-run tool needs a tag no prefix can make, or it reads an old
+  run's log.
+- `[WinError 31]` from the stop helper means the process already exited (a finished game's process object lives on while a
+  handle is held); `stop` reports `already exited` and still checks saves and sources.
+- A game that hangs: run with `COOP_CRASH_RECORD=2` (the kit's default) and read the newest `redirect-data/crash-*.log`.
+- Walking runs write autosaves into the copy and move its start: `dskit savebase.py status`, and
+  `dskit savebase.py s0 ep1` puts a baseline back (regressions do this themselves).
+- A porter standing inside an enemy camp is attacked and wakes at the nearest knot: stand 60 m or more away. An idle
+  porter sits down to rest after a few minutes; `tap C` stands him up, but a C for a standing porter crouches him.
+- `openstrand-server` keeps one session per player: the game's own sign-in ends the session a smoke obtained for that
+  account before launch. A smoke that calls the server as a game's player reads the current token from the server's
+  `world.json`.
+- Signed in is the login task's step 7 (`*(image+0x7c16740)`, step byte `+0x38`); the second copy's Steam ticket answer can
+  knock the first copy's login task back to step 3 until the mod puts step 7 back, so the copies launch one after the
+  other (`DSKIT_PARALLEL_LAUNCH=1` launches both at once for configurations where the games do not both sign in).
+- Config strings are printable ASCII only. A new `CARGO` event type needs the core's `CargoTypeMax` raised, or the ordered
+  cargo stream stalls. A change to a file in `mod/build_id.py`'s list changes the wire identity: run
+  `python3 mod/build_id.py --write`, and use a stand-in (`coop-partner.exe`) from the same build.
+- A Windows executable started from a script keeps the caller's pipe open: start it with `setsid nohup ... < /dev/null`.
+- A native reader started through `$WINPY` runs in isolated mode and does not see its own folder; stat-heavy tools are slow
+  on the Windows drive from WSL (about 2 ms a file), so the kit reads one run's own log by name and not the newest of a folder.
+- In shell, never `export A=x B=$A` on one line: `B` expands empty.
