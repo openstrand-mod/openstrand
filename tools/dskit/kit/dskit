@@ -1,0 +1,274 @@
+#!/bin/bash
+# Death Stranding live kit: one entry point for the live tools (settings: dsconfig.py, ~/.config/openstrand-dskit/dskit.json).
+#   dskit init                 evidence folder, real-save baseline, slot/baseline/deployment status
+#   dskit build                Windows binaries of the mod checkout (make all)
+#   dskit deploy TAG           build, then put mod.dll in both stopped slots; the proxy too (with fresh probes) when it differs
+#   dskit smoke NAME TAG       one regression: input move2 rejoin reload launcher notice ride solo peer drive weather stack online shared world exchange lan link build share bt road terminal passenger mirror capture speed serverworld livebuild cargosrv freebuild
+#   dskit smoke NAME TAG --dry symbolic plan for group feature smokes (also --help, --plan; no session)
+#   dskit warm up TAG [--for NAME,..] [--baseline ARGS] [--config-features K,..] [--idle MIN]   both copies and a server left running
+#   dskit smoke NAME TAG --warm [--from STAGE] [--soft|--strict]   a group smoke on the warm session: no setup, launch or ending
+#   dskit warm status | relaunch [--for NAME,..] [--deploy TAG] | down   (down: the standard ending once, the lock freed)
+#   dskit prepush TAG [NAME..] make test + deploy + the regressions (default: all but capture and speed)
+#   dskit probe NAME TAG [--steps a,b] [--dry] | dskit probe NAME --list   one-copy probe of a new feature: ui story orderload signals rewards mule perception labcmd showcase census matrix
+#                              (builds; a stale s0 is deployed first: DSKIT_PROBE_DEPLOY=refuse|asis, deployguard.py)
+#   dskit probe NAME TAG --keep [--idle MIN] | --warm [--reset 'LINE;..']   s0 left up as a warm probe session | a probe on it (labcmd)
+#   dskit repeat N TAG [NAME..] every regression N times with what is deployed: pass counts (flake rate)
+#   dskit status               running copies, baselines, deployed against built hashes
+#   dskit reload SLOT TAG [--no-build] [--timeout S]   build the feature module, swap it into that running copy (no restart)
+#   dskit backlog [--only REGEX] [--dry] TAG   every live-test feature's smokes once, one batch (backlog.json; --dry: plan and time, no session)
+#   dskit TOOL ARG..           any tool of this folder (ds.py, start2.sh, walkto.py, savebase.py, memread.py ...)
+# Live commands hold one lock ($DSKIT_LIVE_LOCK; two runs cannot share the copies): a busy lock exits 3, nothing waits.
+# The mod checkout is DS_MOD, else the git checkout of the current directory, else the one this kit is in.
+#   dskit savebase.py capture SLOT NAME   make the save baseline NAME from what a copy has saved (ep1, ep3-28h, full ...); savebase.py SLOT NAME switches to it
+#   dskit smoke NAME TAG --fast | dskit warm up TAG --fast          test-only fast timers of the mod and server (fast.py; DSKIT_FAST=1)
+#   dskit trio deploy TAG | up TAG [--baseline NAME [--only SAVE]] [--config JSON] | status | down | snapshot NAME [--slot N] [--note TEXT]   three copies s0 s1 s2 in group play (trio.py)
+args=()   # the global options, taken out wherever they stand
+while [ $# -gt 0 ]; do case "$1" in
+  --fast) export DSKIT_FAST=1; shift ;;
+  *) args+=("$1"); shift ;;
+esac; done
+set -- "${args[@]}"
+case "$1" in ''|-h|--help|help) sed -n '2,24p' "$0"; exit 0 ;; esac
+kit="$(dirname "$(readlink -f "$0")")"
+declare -A SMOKE=([ride]="ride_smoke.py r" [solo]="solo_smoke.py s" [peer]="peer_free.py p" [drive]="drive_smoke.py d" [weather]="weather_smoke.py w" [stack]="stack_smoke.py k" [input]="input_smoke.py i" [move2]="move2_smoke.py m" [rejoin]="rejoin_smoke.py j" [launcher]="launcher_smoke.py l" [handoff]="handoff_smoke.py ho" [notice]="notice_smoke.py n" [reload]="reload_smoke.py o" [online]="online_smoke.py q" [shared]="shared_smoke.py h" [world]="world_smoke.py y" [exchange]="exchange_smoke.py e" [lan]="lan_smoke.py a" [link]="link_smoke.py x" [build]="build_smoke.py b" [share]="share_smoke.py g" [bt]="bt_smoke.py t" [road]="road_smoke.py z" [terminal]="terminal_smoke.py c" [passenger]="passenger_smoke.py u" [serverworld]="serverworld_smoke.py 9w" [livebuild]="livebuild_smoke.py 9u" [cargosrv]="cargo_smoke.py 9q" [freebuild]="freebuild_smoke.py 9z" [loadtest]="loadtest_probe.py lt" [vehicles]="vehicles_smoke.py 9v" [carts]="carts_smoke.py 9c2" [upgrade]="upgrade_probe.py up" [groupenemies]="enemies_smoke.py 9e" [grouproads]="roads_group_smoke.py 9r" [levels]="levels_smoke.py 9l2" [tow]="tow_probe.py tw" [rain]="rain_smoke.py rn" [groupbt]="groupbt_smoke.py gb" [pings]="pings_smoke.py pg" [signals]="signals_smoke.py sg" [orders]="orders_smoke.py od" [replay]="replay_probe.py rp" [terminalnolink]="terminal_smoke.py tn nolink" [bodyperf]="bodyperf_probe.py bp" [bodyperfnolink]="bodyperf_probe.py bn nolink" [reptrace]="bodyperf_probe.py rt nolink trace" [bodies]="bodyperf_probe.py bq nolink trace" [bodieslinked]="bodyperf_probe.py bl linked" [bodiesdefault]="bodyperf_probe.py bd" [ui]="ui_smoke.py ui" [mirror]="mirror_smoke.py f" [story]="story_smoke.py st" [rewards]="rewards_smoke.py rw" [orderload]="orderload_smoke.py ol" [orderput]="orderput_smoke.py od" [extramod]="extramod_smoke.py xm" [enemypos]="enemypos_smoke.py ep" [enemygoal]="enemygoal_smoke.py eq" [vitals]="vitals_smoke.py vt" [capture]="capture_smoke.py cp" [group]="group_smoke.py 9g" [broadcast]="broadcast_smoke.py 9b" [linked]="linked_smoke.py 9k" [fight]="fight_smoke.py 9f" [strand]="strand_smoke.py 9s" [collection]="collection_smoke.py 9c" [launchergroup]="launchergroup_smoke.py 9l" [speed]="speed_smoke.py v" [handover]="handover_smoke.py 9ho" [lockers]="lockers_smoke.py 9lk" [lostcargo]="lostcargo_smoke.py 9lc" [mappins]="mappins_smoke.py 9mp" [supply]="supply_smoke.py 9su" [parked]="parked_smoke.py 9pk" [rescue]="rescue_smoke.py 9rs" [signs]="signs_smoke.py 9sg" [zipline]="zipline_smoke.py 9zl" [gestures]="gestures_smoke.py 9gs" [vehicles2]="vehicles2_smoke.py 9x" [deathphoto]="deathphoto_smoke.py 9dp" [spectate]="spectate_smoke.py 9sp" [pullfree]="pullfree_smoke.py 9pf" [together]="together_smoke.py 9tg" [fights2]="fights2_smoke.py 9f2" [mulepos]="mulepos_smoke.py 9mu" [wasted]="wasted_smoke.py 9wa" [contracts]="contracts_smoke.py 9co" [groupextras]="groupextras_smoke.py 9gx" [groupcarry]="groupcarry_smoke.py 9cr" [groupload]="groupload_smoke.py 9ld" [bosses]="bosses_smoke.py 9bo" [debugmenu]="debugmenu_smoke.py 9dm" [spawnprobe]="spawnprobe_smoke.py 9ow" [spawntest]="spawntest_smoke.py 9ot" [spawnfar]="spawnfar_smoke.py 9of" [jobs]="jobs_smoke.py 9jb" [strandbox]="strandbox_smoke.py 9sb" [vehdrive]="vehdrive_smoke.py 9vd" [hostile]="hostile_smoke.py 9hs" [jobconvoy]="jobconvoy_smoke.py 9jc" [convoytraps]="convoytraps_smoke.py 9ct" [mulesam]="mulesam_smoke.py 9ms" [launcherjobs]="launcherjobs_smoke.py 9lj" [groupscan]="groupscan_smoke.py gsc" [groupfootpaths]="groupfootpaths_smoke.py gfp" [groupvoidouts]="groupvoidouts_smoke.py gvo" [grouptogether]="grouptogether_smoke.py gto" [travel]="travel_smoke.py 9tr" [buildsocial]="buildsocial_smoke.py 9bs" [playermap]="playermap_smoke.py 9pm" [playerhud]="playerhud_smoke.py 9ph" [playerstats]="playerstats_smoke.py 9ps" [routepub]="routepub_smoke.py 9rc" [serverrules]="serverrules_smoke.py 9sr" [dashboard]="dashboard_smoke.py 9wd" [bugmarks]="bugmarks_smoke.py 9bm" [playerkeys]="playerkeys_smoke.py 9ky" [crowd]="crowd_smoke.py 9cw" [storycases]="storycases_smoke.py 9sc" [cutvote]="cutvote_smoke.py cv" [caseledger]="caseledger_smoke.py 9cl" [storyledger]="storyledger_smoke.py 9sl" [ledgerstorage]="ledgerstorage_smoke.py 9ls" [ledgerdeath]="ledgerdeath_smoke.py 9ldh" [handprompt]="handprompt_smoke.py 9hp" [ledgerplaces]="ledgerplaces_smoke.py 9lpl")
+FEATURE_SMOKES=" handover lockers lostcargo mappins supply parked rescue signs zipline gestures vehicles2 deathphoto spectate pullfree together fights2 mulepos wasted contracts groupextras groupcarry groupload bosses hostile jobconvoy convoytraps mulesam launcherjobs groupscan groupfootpaths groupvoidouts grouptogether travel buildsocial playermap playerhud playerstats routepub serverrules dashboard bugmarks playerkeys crowd storycases cutvote caseledger storyledger ledgerstorage ledgerdeath handprompt ledgerplaces "
+# The smokes built on group_live.Live: they can attach to a warm session (dskit warm up; README "Fast iteration").
+WARM_SMOKES=" bosses fights2 mulepos wasted contracts groupextras groupload convoytraps mulesam storycases "
+# Help/plans are handled before kitenv, state, baselines, locks or slot_config.
+if [ "$1" = smoke ] && [[ "$FEATURE_SMOKES" == *" $2 "* ]]; then
+  case " $* " in
+    *" --help "*|*" -h "*|*" --dry "*|*" --plan "*)
+      spec=(${SMOKE[$2]}); exec python3 -B "$kit/${spec[0]}" "${@:3}" ;;
+  esac
+fi
+if [ "$1" = backlog ]; then   # plan, list, help, check: no session, no Windows, no lock (backlog.py)
+  case " $* " in *" --dry "*|*" --list "*|*" --help "*|*" -h "*|" backlog check "*) exec python3 -B "$kit/backlog.py" "${@:2}" ;; esac
+fi
+. "$kit/kitenv.sh"
+state="$DSKIT_STATE"; mkdir -p "$state"
+live_holder="${DSKIT_LIVE_LOCK%.*}.holder"   # who holds the live lock (dsconfig.LIVE_HOLDER)
+sha() { sha256sum "$1" 2>/dev/null | cut -c1-16; }
+# The kit's copies only (image path inside the copies' folder): the real install's game does not block a deploy. ? = Windows could not be asked.
+running() { python3 -B "$kit/../winproc.py" labcount 2>/dev/null || echo '?'; }
+locked() {   # locked CMD..: run under the live lock, held by this process tree only
+  if [ -n "$DSKIT_LOCKED" ]; then "$@"; return; fi
+  exec 9>"$DSKIT_LIVE_LOCK"
+  if ! flock -n 9; then echo "dskit: BUSY: another live run holds the copies ($(cat "$live_holder" 2>/dev/null))" >&2; exit 3; fi
+  local text="$DSKIT_SESSION $* (since $(date '+%F %T'))"; echo "$text" > "$live_holder"
+  # DSKIT_LIVE_FD: the open lock, for a probe --keep that hands it to warm.py's holder (its text then stays).
+  DSKIT_LOCKED=1 DSKIT_LIVE_FD=9 "$@"; local e=$?
+  [ "$(cat "$live_holder" 2>/dev/null)" = "$text" ] && : > "$live_holder"
+  return $e
+}
+wants_warm() { [ "${DSKIT_WARM:-}" = 1 ] || [[ " $* " == *" --warm "* ]]; }
+warm_use() {   # warm_use NAME TAG ARG..: one smoke on the warm session. Its holder keeps the live lock; this takes the
+  # session's use lock (a second smoke at the same time is BUSY, exit 3) and leaves the games running at the end.
+  local name=$1 tag=$2 session; shift 2
+  [[ "$WARM_SMOKES" == *" $name "* ]] || { echo "dskit: $name has no warm mode (warm smokes:$WARM_SMOKES)" >&2; return 2; }
+  session=$(python3 -B "$T/warm.py" check) || return $?
+  exec 8>"$state/warm/use.lock"
+  if ! flock -n 8; then echo "dskit: BUSY: the warm session is running another smoke ($(cat "$state/warm/use.holder" 2>/dev/null))" >&2; exec 8>&-; return 3; fi
+  echo "$DSKIT_SESSION smoke $name $tag (since $(date '+%F %T'))" > "$state/warm/use.holder"
+  DSKIT_LOCKED=1 DSKIT_WARM_SESSION="$session" smoke "$name" "$tag" "$@"; local e=$?
+  python3 -B "$T/warm.py" touch "$name" "$tag" "$e" > /dev/null; : > "$state/warm/use.holder"; exec 8>&-; return $e
+}
+# Each copy's clean mod.json is kept in the kit's state (slot-config/sN-mod.json, made from the copy on first use). Tools
+# change a copy's config only for their own run; a run that died in between must not leave its config for the next.
+slot_config() {
+  [ "$(running)" = 0 ] || return 0
+  mkdir -p "$state/slot-config"
+  for s in 0 1; do local m=$SLOTS/s$s/redirect-data/mod/mod.json c="$state/slot-config/s$s-mod.json"
+    [ -f "$c" ] || { cp "$m" "$c"; echo "dskit: kept s$s mod.json as its clean config ($c)" >&2; }
+    cmp -s "$m" "$c" || { cp "$m" "$EV/left-over-s$s-mod-$(date +%H%M%S).json"; cp "$c" "$m.restore" && mv "$m.restore" "$m"; echo "dskit: s$s mod.json was left changed by an earlier run: clean config restored" >&2; }
+  done
+}
+baseline() { [ -f "$SAVE_BEFORE" ] || (cd "$DS_LAB" && python3 -B snapshot_saves.py --output "$SAVE_BEFORE" > /dev/null) || echo "dskit: warning: cannot write the real-save baseline (the save comparisons will warn)" >&2; }
+status() {
+  echo "session   $DSKIT_SESSION"; echo "mod       $W ($(git -C "$W" rev-parse --short HEAD 2>/dev/null) $(git -C "$W" status --short 2>/dev/null | wc -l) changed)"
+  echo "evidence  $EV"; echo "running   $(running) ds.exe"; echo "lock      $(cat "$live_holder" 2>/dev/null)"
+  python3 -B "$T/warm.py" status
+  python3 -B "$T/savebase.py" status | sed 's/^/saves     /'
+  for s in 0 1; do echo "slot s$s   mod $(sha $SLOTS/s$s/redirect-data/mod/mod.dll) proxy $(sha $SLOTS/s$s/d3dcompiler_47.dll)"; done
+  echo "built     mod $(sha "$W/mod/build/mod.dll") proxy $(sha "$W/redirect/build/d3dcompiler_47.dll")"
+}
+# The binaries the live tools take from the checkout: with the sources, the build stamp.
+BUILT=(mod/build/mod.dll redirect/build/d3dcompiler_47.dll redirect/build/redirect_probe.exe redirect/build/redirect_probe_module.dll redirect/build/net_probe.exe world/build/openstrand-server.exe mod/build/coop-partner.exe mod/build/coop-swarm.exe launcher/build/openstrand.exe)
+source_digest() {   # the checkout's sources: HEAD tree, tracked changes, untracked files
+  (cd "$W" && { git rev-parse 'HEAD^{tree}' && git diff HEAD --binary && git ls-files -o --exclude-standard -z | xargs -0 -r sha256sum; }) 2>&1 | sha256sum | cut -c1-32
+}
+build_fingerprint() {   # build_fingerprint SOURCE_DIGEST: with the built binaries; empty when one is missing
+  local f; for f in "${BUILT[@]}"; do [ -f "$W/$f" ] || return 0; done
+  { echo "$1"; (cd "$W" && sha256sum "${BUILT[@]}"); } | sha256sum | cut -c1-32
+}
+# make all, DSKIT_BUILD_JOBS (3) at a time; the checkout's Makefiles keep each object in a cache
+# (tools/objcache.py), so only changed sources compile. Skipped when the sources and binaries are those of the last
+# successful build of this checkout (DSKIT_REBUILD=1 builds anyway).
+build() {
+  local stamp="$state/build-stamps/$(printf %s "$W" | sha256sum | cut -c1-16)" src fp t0=$SECONDS
+  src=$(source_digest); fp=$(build_fingerprint "$src")
+  if [ -z "${DSKIT_REBUILD:-}" ] && [ -n "$fp" ] && [ "$(cat "$stamp" 2>/dev/null)" = "$fp" ]; then
+    echo "dskit: build skipped: sources and binaries unchanged since the last build" >&2; BUILD_SECONDS=0; return 0; fi
+  make -j"${DSKIT_BUILD_JOBS:-3}" -C "$W" all > "$EV/build.log" 2>&1 || { rm -f "$stamp"; echo "dskit: build failed, see $EV/build.log" >&2; tail -20 "$EV/build.log" >&2; return 1; }
+  BUILD_SECONDS=$((SECONDS - t0)); mkdir -p "$(dirname "$stamp")"; build_fingerprint "$src" > "$stamp"
+  echo "dskit: built in ${BUILD_SECONDS} s" >&2
+}
+deploy() {   # deploy TAG (DSKIT_NO_BUILD=1: the binaries already in the checkout)
+  local tag=$1 f t0 tp=0 tm=0; BUILD_SECONDS=${BUILD_SECONDS:-0}
+  if [ "${DSKIT_NO_BUILD:-}" = 1 ]; then
+    for f in mod/build/mod.dll redirect/build/d3dcompiler_47.dll; do [ -f "$W/$f" ] || { echo "dskit: no $W/$f (DSKIT_NO_BUILD)" >&2; return 1; }; done
+  else build || return 1; fi
+  [ "$(running)" = 0 ] || { echo "dskit: a test copy's ds.exe is running (or Windows could not be asked): stop the copies first" >&2; return 1; }
+  if [ "$(sha $SLOTS/s0/d3dcompiler_47.dll)" != "$(sha "$W/redirect/build/d3dcompiler_47.dll")" ] || [ "$(sha $SLOTS/s1/d3dcompiler_47.dll)" != "$(sha "$W/redirect/build/d3dcompiler_47.dll")" ]; then
+    t0=$SECONDS
+    (cd "$T" && python3 -B deploy-proxy.py "$tag-$$" && python3 -B slot-probes.py 0 "$tag-$$" && python3 -B slot-probes.py 1 "$tag-$$") || { echo "dskit: proxy deploy or probes failed" >&2; return 1; }
+    tp=$((SECONDS - t0))
+  fi
+  if [ "$(sha $SLOTS/s0/redirect-data/mod/mod.dll)" != "$(sha "$W/mod/build/mod.dll")" ] || [ "$(sha $SLOTS/s1/redirect-data/mod/mod.dll)" != "$(sha "$W/mod/build/mod.dll")" ]; then
+    t0=$SECONDS
+    (cd "$T" && python3 -B deploy-mod.py "$tag-$$") || { echo "dskit: mod deploy failed" >&2; return 1; }
+    tm=$((SECONDS - t0))
+  fi
+  echo "deployed mod $(sha $SLOTS/s0/redirect-data/mod/mod.dll) proxy $(sha $SLOTS/s0/d3dcompiler_47.dll) (build ${BUILD_SECONDS} s, proxy+probes $tp s, mod $tm s)"
+}
+smoke() {   # smoke NAME TAG -> exit 0 only on pass; report in $EV/smoke-TAG-NAME.json
+  local name=$1 tag=$2 spec=(${SMOKE[$1]}); shift 2; [ -n "${spec[0]}" ] || { echo "dskit: unknown smoke '$name' (${!SMOKE[*]})" >&2; return 2; }
+  local out="$EV/smoke-$tag-$name.json"
+  # A tag runs once. A second run would keep the first one's report from being overwritten only by luck: its launch is
+  # refused (the run file exists), yet the log checks then match the FIRST run's mod logs and the end checks (alive,
+  # stop) ask about games that run no more.
+  used_tag "$out" "$EV/run-${spec[1]}$tag.json" "$EV/run-${spec[1]}$tag-s1.json" || return 2
+  if [[ "$FEATURE_SMOKES" == *" $name "* ]]; then
+    local suffix
+    for suffix in a b c; do
+      used_tag "$EV/run-${spec[1]}$tag$suffix.json" "$EV/run-${spec[1]}$tag$suffix-s1.json" || return 2
+    done
+  fi
+  slot_config
+  local fastnote=""; if [ "${DSKIT_FAST:-}" = 1 ]; then fast_check "$name" || return 2; fastnote=" (fast timers)"; fi
+  local limit=1500; local timeout_options=()
+  if [[ "$FEATURE_SMOKES" == *" $name "* ]]; then limit=2700; timeout_options=(-k 600); fi
+  [ "$name" = loadtest ] && limit=2700   # nine steps of 0-600 stand-ins/structures/crates: about 1400 s
+  (cd "$T" && timeout "${timeout_options[@]}" "${DSKIT_SMOKE_TIMEOUT:-$limit}" python3 -B "${spec[0]}" "${spec[1]}$tag" "${spec[@]:2}" "$@") > "$out" 2>&1; local e=$?
+  timed_out $e && stop_leftovers "${spec[1]}$tag"
+  [ -n "$fastnote" ] && fast_after "$out" "$name"
+  if [ $e = 0 ]; then echo "$name: PASS$fastnote"; else echo "$name: FAIL$fastnote (exit $e) $(grep -E ': false' "$out" | tr -d '\n ' | cut -c1-300) -> $out"; fi
+  return $e
+}
+fast_check() {   # fast_check NAME: fast timers may run (fast.py refuse), and every binary of the run knows the switch
+  python3 -B "$T/fast.py" refuse "$1" || return 2
+  python3 -B "$T/fast.py" preflight "$W" "$SLOTS/s0/redirect-data/mod/mod.dll" "$SLOTS/s1/redirect-data/mod/mod.dll" || return 2
+}
+fast_after() {   # fast_after REPORT NAME: fast_timers in the report; a copy's config left with only the switch made clean
+  python3 -B "$T/fast.py" stamp "$1" "$2"
+  [ "$(running)" = 0 ] && python3 -B "$T/fast.py" restore "$state" "$SLOTS"
+  return 0
+}
+timed_out() { [ "$1" = 124 ] || [ "$1" = 137 ]; }   # timeout's own exit, or its -k kill
+stop_leftovers() {   # stop_leftovers BASE: a run killed by its timeout skips its own cleanup (SIGTERM ends Python without its
+  # finally), so its games and servers keep the copies: stop each game a run file run-BASE*.json names (ds.py stop: the
+  # recorded pid only), then the run's servers by their exact folder under this session's run directory.
+  local f t s
+  for f in "$EV"/run-"$1"*.json; do
+    [ -e "$f" ] || continue
+    case "$f" in *.start.json|*.cleanup.json) continue ;; esac
+    t=$(basename "$f" .json); t=${t#run-}; s=0
+    if [[ $t =~ -s([0-9])$ ]]; then s=${BASH_REMATCH[1]}; t=${t%-s$s}; fi
+    (cd "$T" && timeout 180 python3 -B ds.py "$s" "$t" stop) > /dev/null 2>&1 && echo "dskit: stopped s$s ($t) left running by the timeout" >&2
+  done
+  [ -n "$DSKIT_SESSION" ] && powershell.exe -NoProfile -Command "Get-Process openstrand-server -ErrorAction SilentlyContinue | Where-Object { \$_.Path -like '*\\$DSKIT_SESSION\\*-$1*\\openstrand-server.exe' } | Stop-Process -Force -ErrorAction SilentlyContinue" > /dev/null 2>&1
+  return 0
+}
+used_tag() {   # used_tag FILE..: refuse (status 1) when any of these evidence files exists
+  local f; for f in "$@"; do [ -e "$f" ] && { echo "dskit: tag used before ($f exists): pick a new tag" >&2; return 1; }; done; return 0
+}
+PROBES="ui story orderload signals rewards mule perception labcmd showcase census matrix"
+probe() {   # probe NAME TAG [--steps a,b]: a probe_NAME.py run; it writes $EV/probe-TAG-NAME.json itself (progress in the .log beside it)
+  local name=$1 tag=$2; shift 2; local out="$EV/probe-$tag-$name"
+  used_tag "$out.json" "$out.log" || return 2
+  slot_config
+  if [ "${DSKIT_FAST:-}" = 1 ]; then fast_check "$name" || return 2; fi
+  # The deploy guard (deployguard.py): a cold or --keep probe runs the checkout's build (stale s0: deploy first, or
+  # DSKIT_PROBE_DEPLOY=refuse|asis); a --warm one only warns. Its record goes into the probe's report (DSKIT_PROBE_BUILD).
+  local guard; guard=$(python3 -B "$T/deployguard.py" "$SLOTS" "$W" "$name" "$tag" $(wants_warm "$@" && echo --warm)) || return $?
+  export DSKIT_PROBE_BUILD="$guard"
+  local limit=2700; [ "$name" = census ] && limit=6600   # census: about 70 min with every stop and twelve replays
+  [ "$name" = matrix ] && limit=${MATRIX_LIMIT:-7200}    # matrix: every row of its files in one launch (about 30 s a row)
+  if [ "$name" = showcase ]; then local hold=${SHOWCASE_HOLD:-3600}; [[ $hold =~ ^[0-9]+$ ]] || hold=3600; limit=$((hold + 5400)); fi   # its hold plus setup
+  (cd "$T" && timeout -k 240 "${DSKIT_PROBE_TIMEOUT:-$limit}" python3 -B "probe_$name.py" "$tag" "$@") > "$out.log" 2>&1; local e=$?
+  timed_out $e && ! wants_warm "$@" && stop_leftovers "$tag-$name"   # a warm probe's copies are warm.py's to keep
+  if { [ $e = 2 ] || [ $e = 3 ]; } && [ ! -e "$out.json" ]; then   # refused or BUSY before anything ran (--warm, --keep): the tag stays free
+    grep -h '^dskit' "$out.log" >&2; rm -f "$out.log"; return $e; fi
+  [ "${DSKIT_FAST:-}" = 1 ] && fast_after "$out.json" "$name"
+  [ "$name" = matrix ] && [ -f "$EV/matrix-$tag.txt" ] && cat "$EV/matrix-$tag.txt"   # the green/red table, one line a row
+  if [ $e = 0 ]; then echo "$name: COMPLETE -> $out.json"; else echo "$name: STOPPED (exit $e) $(grep -o '"stopped": "[^"]*"' "$out.json" 2>/dev/null | head -1 | cut -c1-200) -> $out.json, $out.log"; fi
+  return $e
+}
+prepush() {   # prepush TAG [NAME..]
+  local tag=$1; shift; local names=("$@"); [ ${#names[@]} -gt 0 ] || names=(input move2 rejoin reload launcher notice ride solo peer drive weather stack online shared world exchange lan link build share bt road terminal passenger mirror ui)
+  local out="$EV/prepush-$tag.txt" fail=0; echo "prepush $tag $(git -C "$W" rev-parse --short HEAD) $(date '+%F %T')" > "$out"
+  if [ -z "$SKIP_MAKE" ]; then (cd "$W" && make test > "$EV/make-test-$tag.log" 2>&1); local e=$?
+    echo "make_test: $([ $e = 0 ] && echo PASS || echo "FAIL (exit $e)") survived $(grep -c SURVIVED "$EV/make-test-$tag.log")" | tee -a "$out"; [ $e = 0 ] || fail=1; fi
+  deploy "$tag" 2>&1 | tail -1 | tee -a "$out"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "deploy: FAIL" | tee -a "$out"; return 1; }
+  python3 "$T/savebase.py" s0 ep1 > /dev/null; python3 "$T/savebase.py" s1 ep1 > /dev/null
+  # Each regression compares the real saves when it stops (a warning only, no settle wait).
+  export DSKIT_SETTLE=0
+  for n in "${names[@]}"; do smoke "$n" "$tag" | tee -a "$out"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+  # Information only: a change to the real saves warns, it does not fail the prepush, and nothing waits for late writes.
+  if (cd "$DS_LAB" && python3 -B snapshot_saves.py --compare "$SAVE_BEFORE" | grep -q '"ok": true'); then echo "saves_settled: PASS" | tee -a "$out"; else echo "saves_settled: WARNING (real saves changed or not comparable; not a failure)" | tee -a "$out"; fi
+  echo "prepush: $([ $fail = 0 ] && echo PASS || echo FAIL)" | tee -a "$out"; return $fail
+}
+repeat() {   # repeat COUNT TAG NAME..: each regression COUNT times; a pass count per regression (flake rate)
+  local count=$1 tag=$2; shift 2; local names=("$@") out="$EV/repeat-$tag.txt" fail=0; declare -A passed
+  [ ${#names[@]} -gt 0 ] || names=(input move2 rejoin reload launcher notice ride solo peer drive weather stack online shared world exchange lan link)
+  echo "repeat $tag x$count $(git -C "$W" rev-parse --short HEAD) $(date '+%F %T')" > "$out"
+  python3 "$T/savebase.py" s0 ep1 > /dev/null; python3 "$T/savebase.py" s1 ep1 > /dev/null
+  for i in $(seq 1 "$count"); do for n in "${names[@]}"; do
+    smoke "$n" "$tag-$i" >> "$out"; [ $? = 0 ] && passed[$n]=$(( ${passed[$n]:-0} + 1 )) || fail=1; done; done
+  for n in "${names[@]}"; do echo "$n: ${passed[$n]:-0}/$count" | tee -a "$out"; done
+  return $fail
+}
+cmd=$1; shift
+case "$cmd" in
+  init) baseline; slot_config; status ;;
+  status) status ;;
+  build) build && echo "built mod $(sha "$W/mod/build/mod.dll") proxy $(sha "$W/redirect/build/d3dcompiler_47.dll")" ;;
+  # The build needs no copy: it runs before the live lock is taken, so a build never holds the copies.
+  deploy) baseline; if [ "${DSKIT_NO_BUILD:-}" != 1 ] && [ -z "$DSKIT_LOCKED" ]; then build || exit 1; DSKIT_NO_BUILD=1; fi
+          slot_config; locked deploy "${1:?TAG}" ;;
+  smoke) baseline
+         if wants_warm "$@"; then warm_use "${1:?NAME}" "${2:?TAG}" "${@:3}"; else slot_config; locked smoke "${1:?NAME}" "${2:?TAG}" "${@:3}"; fi ;;
+  warm) case "${1:-status}" in   # warm.py takes the live lock itself (up) or works under the holder's (relaunch, down)
+          up) baseline; slot_config; python3 -B "$T/warm.py" "$@" ;;
+          down|status|relaunch) python3 -B "$T/warm.py" "${@:-status}" ;;
+          *) echo "dskit: warm up TAG [..] | status | relaunch [..] | down" >&2; exit 2 ;;
+        esac ;;
+  probe) case " $PROBES " in *" ${1:?NAME} "*) ;; *) echo "dskit: unknown probe '$1' ($PROBES)" >&2; exit 2 ;; esac
+         case " $* " in *" --list "*|*" --dry "*) exec python3 -B "$T/probe_$1.py" "${@:2}" ;; esac   # nothing launched: no lock, no baseline
+         # --warm: on the warm session's s0 (the holder keeps the live lock; probekit takes its use lock, BUSY = exit 3).
+         # --keep: a cold run under the live lock whose game stays up; probekit hands the lock to warm.py's holder.
+         # A cold probe builds first, before the live lock (as deploy): the deploy guard compares s0 with this build.
+         if wants_warm "$@"; then baseline; probe "$1" "${2:?TAG}" "${@:3}"
+         else baseline; slot_config; if [ "${DSKIT_NO_BUILD:-}" != 1 ]; then build || exit 1; fi; locked probe "$1" "${2:?TAG}" "${@:3}"; fi ;;
+  # The live-proof backlog (backlog.py, README "Live-proof backlog"): --dry/--list/check start nothing and need no session. A
+  # run builds once before the lock, then holds the live lock for the whole batch; its units (dskit smoke/probe, deploy) run
+  # under it (DSKIT_LOCKED) without a rebuild (DSKIT_NO_BUILD); one failing unit never stops it.
+  backlog) baseline; slot_config
+           if [ "${DSKIT_NO_BUILD:-}" != 1 ] && [ -z "$DSKIT_LOCKED" ]; then build || exit 1; fi
+           export DSKIT_NO_BUILD=1 EV; locked python3 -B "$T/backlog.py" "$@" ;;
+  # Three copies (trio.py, README "Three copies"): deploy builds before the lock and runs under it; up takes the live lock itself and
+  # hands it to a holder until down (as warm up); status, down and snapshot need no lock of their own (snapshot only reads a copy).
+  trio) case "${1:-status}" in
+          deploy) baseline; if [ "${DSKIT_NO_BUILD:-}" != 1 ] && [ -z "$DSKIT_LOCKED" ]; then build || exit 1; fi
+                  locked python3 -B "$T/trio.py" deploy "${2:?TAG}" ;;
+          up) baseline; python3 -B "$T/trio.py" "$@" ;;
+          down|status|snapshot) python3 -B "$T/trio.py" "${@:-status}" ;;
+          *) echo "dskit: trio deploy TAG | up TAG [..] | status | down | snapshot NAME [..]" >&2; exit 2 ;;
+        esac ;;
+  # No launch, no deploy, no lock: it swaps the feature module of a copy that already runs (a probe's or a warm one).
+  reload) exec python3 -B "$T/reload.py" "$@" ;;
+  prepush) baseline; slot_config; locked prepush "${1:?TAG}" "${@:2}" ;;
+  repeat) baseline; slot_config; locked repeat "${1:?COUNT}" "${2:?TAG}" "${@:3}" ;;
+  *) f=""; for c in "$cmd" "$cmd.py" "$cmd.sh"; do [ -f "$T/$c" ] && { f="$T/$c"; break; }; done
+     [ -n "$f" ] || { echo "dskit: no command or tool '$cmd'" >&2; exit 2; }
+     baseline; case "$f" in *.py) exec python3 -B "$f" "$@" ;; *) exec bash "$f" "$@" ;; esac ;;
+esac
