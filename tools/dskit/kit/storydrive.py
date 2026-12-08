@@ -65,6 +65,23 @@ def classify(line, rules=()):
     if 'ui_game_over_menu_view' in line or re.search(r' flags=\S*\bGameOver\b', line): return 'gameover', None
     if 'ui_common_dialogue' in line or 'CommonDialogue' in line or re.search(r' page=6\b', line): return 'dialogue', None
     if line.startswith('UI state: loading') or 'ui_loading_screen_menu_view' in line or re.search(r' flags=\S*\bLoading\b', line): return 'loading', None
+    # Every terminal menu carries the game's Cutscene flag (bit 6): with the device menu page up it is a menu, never clicked
+    # (skip pressed through an open terminal 31 times reached 'Cancel the selected order?'). A terminal hologram
+    # scene has no page (page=unknown) and stays a cutscene.
+    # The delivery Results page (flag Result, order 7): 'Skip' is a left click.
+    if re.search(r' flags=\S*\bResult\b', line): return 'result', None
+    # A tutorial page inside a terminal (menu fields as the UI state line shows them; Wind Farm: 'Chiral Bandwidth' on QpidResult):
+    # OK is a click; a narrated page has no OK until its line ends (the click then does nothing, the next tick retries).
+    if 'dialog=pnl_tutorial' in line: return 'tutorial', None
+    # 'Chiral Network Coverage / New strand established' after a facility joins (Wind Farm): Next is a click.
+    if 'menu=QpidResult' in line and 'dialog=none' in line: return 'qpid', None
+    # 'Deliver Requested Cargo' summary (Port Knot City, a partial 1/4): 'Next' is a click; a partial hand-in goes through.
+    if 'menu=HandOver' in line and 'dialog=none' in line: return 'handover', None
+    # The order reward screen after a hand-in (order 8: Select Cargo with 'Reward' on the shelf, Subspace set, no
+    # Delivery page): ESC leaves it and the reward stays on the shelf (it goes to the private locker).
+    if 'TerminalOperation' in line and 'BaggageSelect' in line and 'Subspace' in line and 'menu=Delivery' not in line:
+        return 'reward', None
+    if 'TerminalOperation' in line and 'ui_device_menu_view' in line: return 'unrecognised', None
     if 'Cutscene' in line or line.startswith('UI state: cutscene'): return 'cutscene', None
     if any(w in line for w in ('TerminalOperation', 'PauseMenu', 'SystemPause')) or line.startswith(('UI state: menu', 'UI state: paused', 'UI state: frontend')):
         return 'unrecognised', None
@@ -80,6 +97,11 @@ def action_for(kind, info, attempt):
     if kind == 'cutscene': return [SKIP if attempt % 2 == 0 else SKIP_HELD, 'wait 1000']
     if kind == 'loading': return [RESUME, 'wait 1000']
     if kind in ('dialogue', 'gameover'): return list(CONFIRM)
+    if kind == 'result': return ['click L', 'wait 1500']
+    if kind == 'tutorial': return ['point 0.866 0.74 1200 LMB', 'wait 3000']
+    if kind == 'qpid': return ['point 0.852 0.843 1200 LMB', 'wait 3000']
+    if kind == 'handover': return ['point 0.32 0.765 1500 LMB', 'wait 4000']
+    if kind == 'reward': return ['tap ESC 150', 'wait 3000']
     return []
 
 

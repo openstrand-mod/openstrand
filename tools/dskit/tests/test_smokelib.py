@@ -154,7 +154,9 @@ class Ratchet(unittest.TestCase):
                ('ds.py', 'modlog'),          # ds.py itself: the path of its own copy's log
                ('showcase_keep.py', 'ds'),   # a one-copy wrapper that refuses other slots and raises the not-ticking mark
                ('showcase_keep.py', 'log'),  # p.log() of the probe it drives
-               ('group_smoke.py', 'own_log')}
+               ('group_smoke.py', 'own_log'),
+               ('storyplay.py', 'ds'),       # the story tools' order (TAG first) over ds_process, raising on a failed command
+               ('storyplay.py', 'log')}      # the whole log over smokelib.log_path, read again on ENOMEM
     COPIES = ("DS_EXTRA_ENV='COOP_CRASH_RECORD=2'",)   # the environment line of every copied ds()
 
     def defs(self, tree):

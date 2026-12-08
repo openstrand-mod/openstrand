@@ -3,7 +3,7 @@
 one account each, so a whole-story co-op playthrough can be driven and tested (README "Three copies: trio").
 
   dskit trio deploy TAG                      mod.dll (and the proxy, with fresh probes, when it differs) into s0 s1 s2
-  dskit trio up TAG [--baseline NAME [--only SAVE]] [--config JSON] [--server-args 'ARGS'] [--no-shown] [--keep-on-fail]
+  dskit trio up TAG [--baseline NAME [--only SAVE] [--per-slot]] [--config JSON] [--server-args 'ARGS'] [--no-shown] [--keep-on-fail]
                                              server, saves, three configs (group_live.standard_config, player ids 201..203,
                                              mod slots 0 1 2), the games launched one after the other, each waited for 'AUTO in game'
   dskit trio status                          the session, each copy's recorded game, deployed hashes, configs
@@ -133,7 +133,26 @@ def baseline_args(args):
         if not args.baseline:
             raise Refused('--only needs --baseline NAME')
         base += ['--only', args.only]
+    if getattr(args, 'per_slot', False):
+        if not args.baseline:
+            raise Refused('--per-slot needs --baseline NAME')
+        base += ['--per-slot']
     return base
+
+
+def world_seed(args, base=None):
+    """The server world a trio starts with: --world FILE, else the baseline's server-world.json (trio snapshot keeps it
+    with slot 0's copy), else none (a fresh server)."""
+    if getattr(args, 'world', None):
+        if not Path(args.world).is_file():
+            raise Refused(f'--world {args.world}: no such file')
+        return Path(args.world)
+    if args.baseline:
+        import savebase
+        kept = Path(base or savebase.BASE) / args.baseline / 'server-world.json'
+        if kept.is_file():
+            return kept
+    return None
 
 
 def config_object(text):
@@ -192,6 +211,7 @@ def up_locked(args, places, environ, fd, baseline, extra, server_args, live_fact
         live_factory = lambda: Live('trio', tag, PORT, keys=set(extra), slots=SLOTS)
     live = live_factory()
     live.wait_shown = not getattr(args, 'no_shown', False)
+    live.world_seed = world_seed(args)
     live.report['plan'] = dict(baseline=baseline, config=extra, server_args=server_args, slots=list(SLOTS))
     try:
         live.setup(configure_with(extra), server_args, baseline=baseline)
@@ -432,10 +452,13 @@ def tree_sizes(root):
     return {str(p.relative_to(root)): p.stat().st_size for p in sorted(root.rglob('*')) if p.is_file()} if root.is_dir() else {}
 
 
-def snapshot(name, slot=0, note='', base=None, acct_dir=None, mod=None, tmp_root=None, tries=6, pause=1.0, sleep=time.sleep, now=None):
+def snapshot(name, slot=0, note='', base=None, acct_dir=None, mod=None, tmp_root=None, tries=6, pause=1.0, sleep=time.sleep, now=None, world=None):
     """The copy's current checkpoint folders (autosaveN, manualsaveN, quicksaveN) into BASE/story-NAME/, with SOURCE.txt (the
     note, the mod commit, the time). While the game runs a save can be mid-write: the folders are copied to a temp folder and
-    kept only when the source's sizes did not change during the copy and match the copy's (asked again up to TRIES times)."""
+    kept only when the source's sizes did not change during the copy and match the copy's (asked again up to TRIES times).
+    WORLD (the running trio's server world.json, given for slot 0) is kept beside them as server-world.json: the shared
+    state of a group (the case ledger: who carries which order case, what was delivered) lives on the server, so a test
+    save of three games is only whole with it (a fresh server forgets the friends' hand-ins)."""
     import savebase
     if not NAME.match(name or ''):
         raise Refused('NAME: letters, digits, . _ - (it becomes save-baselines/story-NAME)')
@@ -471,6 +494,8 @@ def snapshot(name, slot=0, note='', base=None, acct_dir=None, mod=None, tmp_root
                  f'mod commit: {mod_commit(mod) if mod else "unknown"}', f'taken: {time.strftime("%F %T", time.localtime(now))}',
                  f'checkpoints: {", ".join(saves)}', f'digest: {savebase.digest(str(copy))}',
                  'use: dskit savebase.py sN story-' + name + ' [--only SAVE], or dskit trio up TAG --baseline story-' + name]
+        if world and Path(world).is_file():
+            shutil.copy(world, copy / 'server-world.json'); lines.append('server world: server-world.json (trio up seeds the server with it)')
         (copy / 'SOURCE.txt').write_text('\n'.join(lines) + '\n')
         copy.replace(target)
     finally:
@@ -487,9 +512,11 @@ def parser():
     u = sub.add_parser('up'); u.add_argument('tag')
     u.add_argument('--baseline', help='savebase.py NAME applied to all three copies (default ep3-28h)')
     u.add_argument('--only', help='keep just this checkpoint folder (A,B keeps both)')
+    u.add_argument('--per-slot', action='store_true', help='copy N > 0 gets NAME-sN (the per-game snapshots)')
     u.add_argument('--config', metavar='JSON', help='config keys and values for all three copies')
     u.add_argument('--server-args', help="the server's extra arguments")
     u.add_argument('--no-shown', action='store_true', help='do not wait until every game shows the others (a save that starts in a cutscene)')
+    u.add_argument('--world', metavar='FILE', help="the server's world.json to start from (default: the baseline's server-world.json, if it has one)")
     u.add_argument('--keep-on-fail', action='store_true', help='a failed up leaves the games running as a broken session (down ends it)')
     sub.add_parser('status'); sub.add_parser('down')
     s = sub.add_parser('snapshot'); s.add_argument('name')
@@ -518,7 +545,10 @@ def main(argv=None, environ=os.environ):
                 if fd is not None: os.close(fd)
         if args.command == 'snapshot':
             import kitenv
-            return snapshot(args.name, args.slot, args.note, mod=kitenv.W)
+            world = None
+            if args.slot == 0 and places.session.exists() and load(places.session).get('status') == 'up':
+                world = Path(load(places.session).get('run') or '') / 'world.json'
+            return snapshot(args.name, args.slot, args.note, mod=kitenv.W, world=world)
     except Busy as e:
         print(f'dskit: BUSY: {e}', file=sys.stderr); return 3
     except Refused as e:

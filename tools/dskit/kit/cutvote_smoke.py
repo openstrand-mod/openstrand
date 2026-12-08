@@ -1065,6 +1065,9 @@ def configure(c, slot):
     # story unit once for the group, so the game that says hello second lost its four cases and stage `see` (all four carried in both,
     # each hands in alone) failed start_ready_s0 (zq/zb runs). The server's cutscene_skip rule is the only rule in force.
     c.update(group_orders=True, share_story_cases=False)
+    if os.environ.get('CUTVOTE_CONFIG'):   # extra config keys for this run (JSON), e.g. the story panel for the vote card
+        import json
+        c.update(json.loads(os.environ['CUTVOTE_CONFIG']))
 
 
 class LiveIO:

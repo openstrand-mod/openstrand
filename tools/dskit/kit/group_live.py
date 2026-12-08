@@ -300,17 +300,23 @@ class Live:
         return out
 
     def savebase(self, baseline):
+        # '--per-slot' (trio up --per-slot): slot N > 0 gets NAME-sN, the per-game test saves `trio snapshot --slot N` keeps.
+        per_slot = '--per-slot' in baseline
+        base = [b for b in baseline if b != '--per-slot']
         for slot in self.slots:   # one after the other: savebase keeps an unknown state as a baseline of its own
-            subprocess.run(['python3', str(self.tools / 'savebase.py'), f's{slot}', *baseline], check=True, capture_output=True)
+            mine = [f'{base[0]}-s{slot}', *base[1:]] if per_slot and slot != 0 else base
+            subprocess.run(['python3', str(self.tools / 'savebase.py'), f's{slot}', *mine], check=True, capture_output=True)
 
     def start_server(self, server_args=(), rankings=False):
         self.run.mkdir(parents=True, exist_ok=False)
         shutil.copy(self.mod / 'world/build/openstrand-server.exe', self.run / 'openstrand-server.exe')
+        if getattr(self, 'world_seed', None):   # trio up: the test save's server world (trio.world_seed)
+            shutil.copy(self.world_seed, self.run / 'world.json')
         with open(self.run / 'server.out', 'w') as output:
             self.runtime.spawn(['./openstrand-server.exe', '--port', str(self.port), '--data', 'world.json', '--log', 'events.log',
                 '--trace', 'calls.log', '--prefix', self.key, '--relay-port', str(self.relay), '--relay-key', self.key,
                 '--name', 'Smoke', *server_policy(rankings), *server_args], cwd=self.run, stdin=subprocess.DEVNULL,
-                stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
+                stdout=output, stderr=subprocess.STDOUT, start_new_session=True, seeded=bool(getattr(self, 'world_seed', None)))
         self.require('server_listening', until(lambda: 'listening' in (self.run / 'server.out').read_text(), 15, .4))
         for i, account in enumerate(ALL_ACCOUNTS[:len(self.slots)]):
             auth = self.http('GET', f'/k/{account}/auth/ds?provider=steam&display_name=' + ALL_NAMES[i].replace(' ', '%20') + '&code=00')
@@ -339,11 +345,13 @@ class Live:
         `live.start_server = live.start_keys_server`; `live.passes[slot]` holds them, `live.keys_configure` writes them."""
         self.run.mkdir(parents=True, exist_ok=False)
         shutil.copy(self.mod / 'world/build/openstrand-server.exe', self.run / 'openstrand-server.exe')
+        if getattr(self, 'world_seed', None):   # trio up: the test save's server world (trio.world_seed)
+            shutil.copy(self.world_seed, self.run / 'world.json')
         with open(self.run / 'server.out', 'w') as output:
             self.runtime.spawn(['./openstrand-server.exe', '--port', str(self.port), '--data', 'world.json', '--log', 'events.log',
                 '--trace', 'calls.log', '--prefix', self.key, '--relay-port', str(self.relay), '--relay-key', self.key,
                 '--name', 'Smoke', *server_policy(rankings), *server_args], cwd=self.run, stdin=subprocess.DEVNULL,
-                stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
+                stdout=output, stderr=subprocess.STDOUT, start_new_session=True, seeded=bool(getattr(self, 'world_seed', None)))
         self.require('server_listening', until(lambda: 'listening' in (self.run / 'server.out').read_text(), 15, .4))
         exe = self.run / 'openstrand-server.exe'
         self.passes = {}

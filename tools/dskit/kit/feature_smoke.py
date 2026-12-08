@@ -342,10 +342,11 @@ class Runtime:
         """ds.py's peers of SLOT: nothing for the pair (it pairs slot ^ 1 itself), DS_PEERS for any other set of copies."""
         return {} if tuple(self.slots) == (0, 1) else {'DS_PEERS': ','.join(map(str, self.others(slot)))}
 
-    def spawn(self, args, **kwargs):
+    def spawn(self, args, seeded=False, **kwargs):
         run = Path(kwargs['cwd'])
-        # A server's world file must be fresh, too. No previous helper is adopted.
-        if (run / 'world.json').exists():
+        # A server's world file must be fresh, too. No previous helper is adopted. SEEDED: the caller put a test save's
+        # world there on purpose (trio up from a baseline with server-world.json).
+        if (run / 'world.json').exists() and not seeded:
             raise RuntimeError('helper run directory used before: ' + str(run))
         import fast
         if fast.enabled():   # DSKIT_FAST=1: every openstrand-server this smoke starts runs its test-only fast timers

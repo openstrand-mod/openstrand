@@ -32,6 +32,7 @@ kit: see [docs/contributing/testing.md](../../docs/contributing/testing.md).
 |---|---|
 | [docs/group-smokes.md](docs/group-smokes.md) | What each group feature smoke asserts and how to run it; `bosses`, `mulesam`, `cutvote`, the case ledger smokes, the live-proof backlog |
 | [docs/bts-carts.md](docs/bts-carts.md) | The one-copy spawner, job, vehicle and editor smokes; held arenas, warriors and Higgs in `bosses`; the weapon wheel and floating carriers |
+| [docs/story.md](docs/story.md) | The story playthrough driver `storyplay.py`; the world cargo live session 1 (`worldcargo_live1.py`) |
 | [docs/probes.md](docs/probes.md) | How a probe runs; `showcase`, `census`, the live matrix, the deploy guard; group play and server smokes; exact placement |
 | [docs/warm-and-fast.md](docs/warm-and-fast.md) | Warm sessions, stages, warm probes, hot reload, fast timers, fast source verify |
 | [docs/re-atlas.md](docs/re-atlas.md) | The static research tools on `ds.exe` |
@@ -342,7 +343,7 @@ refused (`fast.CONFLICTS`; `DSKIT_FAST_FORCE=1` runs it anyway). Which waits get
 
 ```sh
 dskit trio deploy TAG                                  # mod.dll, and the proxy with fresh probes when it differs
-dskit trio up TAG [--baseline NAME [--only SAVE]] [--config JSON] [--server-args 'ARGS'] [--keep-on-fail]
+dskit trio up TAG [--baseline NAME [--only SAVE] [--per-slot]] [--config JSON] [--server-args 'ARGS'] [--world FILE] [--keep-on-fail]
 dskit trio status
 dskit trio down
 dskit trio snapshot NAME [--slot N] [--note TEXT]
@@ -355,6 +356,9 @@ dskit trio snapshot NAME [--slot N] [--note TEXT]
   other two and reads the crash records of every launch (`trio-TAG-down.json`).
 - `snapshot` copies the `autosave`, `manualsave` and `quicksave` folders of a running copy into
   `<state>/save-baselines/story-NAME/` when the files did not change during the copy; a name is never overwritten.
+- `snapshot --slot 0` of a running trio also keeps the server's `world.json` as `server-world.json`; `up --baseline` starts the
+  server from it (`--world FILE` names another), so the group's shared state (the case ledger) survives. `--per-slot` gives
+  copy N > 0 the baseline `NAME-sN` (the per-game snapshots).
 - `TRIO_SLOTS=0,1` brings up two copies the same way.
 
 ## Story drivers
@@ -363,6 +367,8 @@ dskit trio snapshot NAME [--slot N] [--note TEXT]
 |---|---|
 | `storydrive.py SLOT TAG VERB` | Takes a running copy through the story from its own mod log: `skip`, `orders`, `goto`, `start`, `success`, `giveup`, `interact`, `watch`, `wait`, `step FILE` |
 | `missions.py` | Orders with their state |
+| `storyplay.py TAG VERB` | Drives a running trio through orders in all three games: terminals, pick-ups, hand-ins, recycling, fabricating, catchers ([docs/story.md](docs/story.md#story-playthrough-driver)) |
+| `walkin.py`, `gazerbody.py`, `camyaw.py` | On-foot walk into a circle, a gazer throw, the camera's heading; they import `storyplay.py` |
 
 `storydrive.py` prints JSON per verb and exits 0 (done), 1 (failed or timed out), 2 (usage), 3 (the game crashed, exited
 or shows an error dialog) or 4 (stuck on an unrecognised UI state). It never presses an unrecognised state; teach it one
@@ -386,7 +392,10 @@ reader that imports a kit module puts its folder there itself. Most tools start 
 | `carrydump.py`, `cargo.py`, `cargomodel.py`, `stacks.py`, `listitems.py`, `lockers_read.py` | Carrier slots and cases, cargo stacks, item lists, shared lockers |
 | `online.py`, `syncobj.py`, `infolog.py`, `ui_game.py`, `dialog.py`, `likes.py` | The online manager and its objects, the info log, gauges and dialogue, error dialogs, like counters |
 | `spawners_read.py`, `bossdata_read.py`, `bossprobe_read.py`, `group_features_read.py`, `group_play_read.py`, `vehicles2_read.py` | Spawner classes and patrol paths, boss and catcher parts, group feature state, camera stacks, rider and vehicle poses |
-| `bt.py` | BT state: gazer and catcher managers, fight records |
+| `bt.py PID [all]` | BT state: gazer and catcher managers, fight records (`all`: every live gazer, not the 8 near ones) |
+| `progress_read.py PID`, `progress_read.py compare PID PID PID` | Every facility's connection level with its points, floor, cap and level cap, the porter's likes and grade totals, and the chiral crystals and other material crates carried; `compare` prints three copies side by side and ends with the differences. Pinned build only; its facility-material section (terminal carriers, slots 19..22) is best effort |
+| `objectives.py PID [mission=0x7f] [fact=NAME ..]`, `rope_line.py PID ONLINE_ID DX DY DZ` | An order's objective state and facts; a climbing rope's line in a construction object (disposable copy only) |
+| `dropcache.py DIR..` | Drops the host's cached pages of every file under DIR (Linux side; after a big read of game files) |
 | `threads.py`, `stacks.py`, `hot.py`, `pausepid.py` | Hang diagnosis: every thread's RIP and stack, where the window thread spends its time |
 | `enemypose.py` | Pose comparison of one enemy between two copies' mod logs (per joint angle at the best lag) |
 | `dsresign.py` | Save encryption and user-id rewrite: `info`, `resign`, `check`, `repair`. A port of the format logic of an MIT-licensed save re-signer named in its docstring |

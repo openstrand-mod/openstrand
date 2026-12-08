@@ -21,7 +21,7 @@
 # The mod checkout is DS_MOD, else the git checkout of the current directory, else the one this kit is in.
 #   dskit savebase.py capture SLOT NAME   make the save baseline NAME from what a copy has saved (ep1, ep3-28h, full ...); savebase.py SLOT NAME switches to it
 #   dskit smoke NAME TAG --fast | dskit warm up TAG --fast          test-only fast timers of the mod and server (fast.py; DSKIT_FAST=1)
-#   dskit trio deploy TAG | up TAG [--baseline NAME [--only SAVE]] [--config JSON] | status | down | snapshot NAME [--slot N] [--note TEXT]   three copies s0 s1 s2 in group play (trio.py)
+#   dskit trio deploy TAG | up TAG [--baseline NAME [--only SAVE] [--per-slot]] [--config JSON] [--world FILE] | status | down | snapshot NAME [--slot N] [--note TEXT]   three copies s0 s1 s2 in group play (trio.py)
 args=()   # the global options, taken out wherever they stand
 while [ $# -gt 0 ]; do case "$1" in
   --fast) export DSKIT_FAST=1; shift ;;
