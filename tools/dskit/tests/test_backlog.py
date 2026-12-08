@@ -23,7 +23,8 @@ KIT = TESTS.parent / 'kit'
 sys.path.insert(0, str(KIT)); sys.path.insert(0, str(TESTS.parent)); sys.path.insert(0, str(TESTS))
 import backlog as bl
 
-MOD_FEATURES = Path(os.environ.get('DS_MOD') or Path(__file__).resolve().parents[3]) / 'docs' / 'status' / 'features.toml'
+import modref
+MOD_FEATURES = modref.mod_checkout() / 'docs' / 'status' / 'features.toml'
 
 # The fake dskit: a script that answers like the real one for the commands the backlog runs. FAKE_PLAN (a JSON file) says per
 # unit name: exit code, seconds to sleep, whether it writes its report; every call is appended to FAKE_LOG with its times.

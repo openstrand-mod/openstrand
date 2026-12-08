@@ -22,20 +22,11 @@ def check(name, value):
     global ok
     report[name] = value; ok = ok and (bool(value) or name == 'saves_unchanged')   # real saves: a warning, never a failure
     if name == 'saves_unchanged' and not value: report.setdefault('warnings', []).append('the real saves changed or could not be compared (not a failure)')
-def ds(slot, *a, timeout=600):
-    r = subprocess.run(['python3', '-B', str(TOOLS / 'ds.py'), str(slot), tag, *a], capture_output=True, text=True, timeout=timeout, cwd=DS,
-                       env=dict(os.environ, DS_BACKGROUND_FPS='0', DS_EXTRA_ENV='COOP_CRASH_RECORD=2'))
-    return (r.stdout + r.stderr).strip()
-def until(pred, secs, step=1.0):
-    end = time.time() + secs
-    while time.time() < end:
-        v = pred()
-        if v: return v
-        time.sleep(step)
-    return None
-def modlog(slot):
-    logs = sorted((LAB / f's{slot}/redirect-data/mod').glob('mod-*.log'), key=lambda p: p.stat().st_mtime)
-    return logs[-1].read_text(errors='replace') if logs else ''
+import smokelib
+ds = smokelib.ds_runner(lambda: tag)
+until = smokelib.until_every(1.0)
+run = smokelib.run_reader(EV, lambda: tag)
+modlog = smokelib.Logs(run)
 def out(name): p = RUN / name / 'server.out'; return p.read_text(errors='replace') if p.exists() else ''
 def stop(name=None):
     pat = f'*\\linked-{tag}\\{name}\\*' if name else f'*\\linked-{tag}\\*'

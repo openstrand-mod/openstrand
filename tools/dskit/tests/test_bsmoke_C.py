@@ -18,7 +18,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bsmoke_fake import World, run_smoke, KIT
 import feature_smoke as smoke
 
-MOD = Path(__file__).resolve().parents[3]
+import modref
+MOD = modref.mod_checkout()
 NAMES = {'201': 'Host Sam', '202': 'Visiting Sam'}
 
 

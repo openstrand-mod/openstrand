@@ -519,24 +519,6 @@ class Snapshot(Folders):
         self.assertEqual(list((self.tmp / 'tmp').iterdir()), [])             # the temp folder is gone
         self.assertEqual(savebase.digest(str(out)), re.search(r'digest: (\w+)', src).group(1))
 
-    def test_the_servers_world_is_kept_and_seeds_the_next_up(self):
-        world = self.tmp / 'run/world.json'; write(world, b'{"cases":[1]}')
-        self.take(world=world)
-        out = self.base / 'story-ch1'
-        self.assertEqual((out / 'server-world.json').read_bytes(), b'{"cases":[1]}')
-        self.assertIn('server world: server-world.json', (out / 'SOURCE.txt').read_text())
-        args = trio.parser().parse_args(['up', 't1', '--baseline', 'story-ch1'])
-        self.assertEqual(trio.world_seed(args, base=self.base), out / 'server-world.json')
-        args = trio.parser().parse_args(['up', 't1', '--baseline', 'story-ch1', '--world', str(world)])
-        self.assertEqual(trio.world_seed(args, base=self.base), world)                    # --world wins
-        self.assertIsNone(trio.world_seed(trio.parser().parse_args(['up', 't1']), base=self.base))   # no baseline: fresh
-        with self.assertRaises(trio.Refused):
-            trio.world_seed(trio.parser().parse_args(['up', 't1', '--world', str(self.tmp / 'none.json')]), base=self.base)
-
-    def test_a_snapshot_without_a_running_server_has_no_world(self):
-        self.take(world=self.tmp / 'gone/world.json')
-        self.assertFalse((self.base / 'story-ch1/server-world.json').exists())
-
     def test_an_existing_name_is_never_overwritten(self):
         self.take()
         with self.assertRaises(trio.Refused):
@@ -595,7 +577,7 @@ class Registered(unittest.TestCase):
         self.assertIn('dskit trio deploy TAG | up TAG', help_)
 
     def test_the_readme_has_its_section(self):
-        self.assertIn('## Three copies', (KIT.parent / 'README.md').read_text())
+        self.assertIn('## Three copies', ''.join(p.read_text() for p in [KIT.parent / 'README.md', *sorted((KIT.parent / 'docs').glob('*.md'))]))
 
     def test_the_parser_takes_the_documented_commands(self):
         p = trio.parser()

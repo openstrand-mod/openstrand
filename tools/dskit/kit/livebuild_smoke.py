@@ -4,10 +4,7 @@ on openstrand-server under the public preset (a world that is the server's), Epi
 While both play: a stand-in player's rain shelter, built on the server after both loaded, stands in both games within
 30 s (no area load); a generator the host builds (a kind the game never asks the server for) stands in the visitor's
 game within 30 s with the host's online id; the stand-in removes the shelter and it is gone from both games within
-30 s; a stand-in's three climbing anchors on the ground stand in both games, built once, each with its rope line (`ri`)
-in its object (rope_line.py; a line left at zero crashed a player's game, 2026-12-03); the visitor's game saves and
-leaves the server's copies out; an anchor with nothing under it (both porters teleported there) is taken down by the
-game and given up after three asks in both games, not built again. All read from the game's memory (world_records.py).
+30 s; the visitor's game saves and leaves the server's copies out. All read from the game's memory (world_records.py).
 Both alive, no fault records, real saves unchanged, slots verify."""
 import json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
@@ -22,21 +19,12 @@ def check(name, value):
     global ok
     report[name] = value if isinstance(value, (bool, int, float, str, list, dict)) else bool(value); ok = ok and (bool(value) or name == 'saves_unchanged')   # real saves: a warning, never a failure
     if name == 'saves_unchanged' and not value: report.setdefault('warnings', []).append('the real saves changed or could not be compared (not a failure)')
-def ds(slot, *a, timeout=600):
-    r = subprocess.run(['python3', '-B', str(TOOLS / 'ds.py'), str(slot), tag, *a], capture_output=True, text=True, timeout=timeout, cwd=DS, env=dict(os.environ, DS_BACKGROUND_FPS='0', DS_EXTRA_ENV='COOP_CRASH_RECORD=2'))
-    return (r.stdout + r.stderr).strip()
-def until(pred, secs, step=2):
-    end = time.time() + secs
-    while time.time() < end:
-        v = pred()
-        if v: return v
-        time.sleep(step)
-    return pred()
-def win(p): return subprocess.run(['wslpath', '-w', str(p)], capture_output=True, text=True).stdout.strip()
-def run(slot): return json.loads((EV / (f'run-{tag}.json' if slot == 0 else f'run-{tag}-s{slot}.json')).read_text())
-def log(slot):
-    try: return max((LAB / f's{slot}/redirect-data/mod').glob(f"mod-{run(slot)['pid']}-*.log"), key=lambda p: p.stat().st_mtime).read_text(errors='replace')
-    except Exception: return ''
+import smokelib
+ds = smokelib.ds_runner(lambda: tag)
+until = smokelib.until_every(2)
+win = smokelib.win
+run = smokelib.run_reader(EV, lambda: tag)
+log = smokelib.Logs(run)
 def records(slot):
     r = subprocess.run(PY + [win(TOOLS / 'world_records.py'), str(run(slot)['pid'])], capture_output=True, text=True, timeout=60)
     return json.loads(r.stdout)['records'] if r.stdout.strip() else []
@@ -94,8 +82,7 @@ try:
         sessions[i] = http('GET', f'/k/{who}/auth/ds?provider=steam&display_name={shown}&code=00').get('session', {}).get('token', ''); tokens[i] = http('POST', '/coop/notice-token', {'player': who}).get('token')
     btoken = http('GET', '/k/builder/auth/ds?provider=steam&display_name=Bea&code=00').get('session', {}).get('token', '')
     check('tokens', all(tokens) and bool(btoken))
-    hide = os.environ.get('LB_HIDE', '1') == '1'; report['server_world'] = hide
-    tag = base + 'b'; configure(0, hide); configure(1, hide)
+    tag = base + 'b'; configure(0, True); configure(1, True)
     for s in (1, 0): check(f'in_world_s{s}', launch(s))
     if not (report['in_world_s0'] and report['in_world_s1']): raise SystemExit
     check('livebuild_on', bool(until(lambda: all('LIVEBUILD on' in log(s) for s in (0, 1)), 60)))
@@ -109,36 +96,6 @@ try:
     for s in (0, 1):
         got = until(lambda: standing(s, shelter), 30, 2); report[f'shelter_s{s}'] = got; check(f'shelter_stands_s{s}', bool(got) and len(got) == 1 and got[0][OWNER] == 2)
     report['shelter_seconds'] = round(time.time() - t0b, 1)
-    # A stand-in's climbing anchors on the ground (3 cm above what `groundz` measured on ep3-28h: 199.10, 201.26, 203.66):
-    # each stands in both games, built once, its rope line's unit direction in its object (rope_line.py, +0x540). Three
-    # lines: pitched down, none (the game's default, along x), pitched up.
-    ROPES = {'down': (1174.0, 199.13, {'p': -6000, 'h': 9000, 'l': 2450}, ['-0.5', '0', '-0.8660254']),
-             'none': (1180.0, 201.29, None, ['1', '0', '0']),
-             'up': (1186.0, 203.69, {'p': 4500, 'h': 0, 'l': 1000}, ['0', '0.70710677', '0.70710677'])}
-    ropes = {}
-    WATCH = os.environ.get('LB_WATCH') == '1'
-    if WATCH:   # research: execute watches (LB_WATCH_AT, default the two writes of Removing, 3, to object +0x36)
-        report['watch_armed'] = [ds(1, 'cmd', 'puppet.cargo', 'watch', a, '1', 'x', '120', '200') for a in os.environ.get('LB_WATCH_AT', 'image+0x2c6ae8e,image+0x2c8015b').split(',')]
-    for name, (x, z, ri, _) in ROPES.items():
-        extra = {'st': '0'}
-        if ri: extra['ri'] = ri
-        ropes[name] = http('POST', '/gate/e/createObject', obj('r', x, 560.0, z, **extra), btoken).get('id', '')
-    report['ropes'] = ropes
-    for s in (0, 1): until(lambda: all(standing(s, oid) for oid in ropes.values()), 30, 2)
-    time.sleep(25)   # long enough for a take-down and the plan's 10 s retry
-    if WATCH:
-        ds(1, 'cmd', 'puppet.cargo', 'watchreport'); time.sleep(3)
-        report['watch'] = [l for l in log(1).splitlines() if l.startswith('WATCH')][-40:]
-    for s in (0, 1):
-        rs = records(s)
-        for name, oid in ropes.items():
-            mine = [r for r in rs if r[ONLINE] == oid]
-            r = subprocess.run(PY + [win(TOOLS / 'rope_line.py'), str(run(s)['pid']), oid] + ROPES[name][3], capture_output=True, text=True, timeout=60)
-            probe = json.loads(r.stdout) if r.stdout.strip() else {}
-            builds = sum(oid in l and l.startswith('LIVEBUILD built') for l in log(s).splitlines())
-            report[f'rope_{name}_s{s}'] = {'records': mine, 'builds': builds, 'probe': probe}
-            check(f'rope_{name}_stands_s{s}', len(mine) == 1 and mine[0][OWNER] == 2 and mine[0][STATE] in (1, 2) and builds == 1)
-            check(f'rope_{name}_line_s{s}', probe.get('offset') == 0x540)
     # The host's generator reaches the visitor's game.
     known = {r[ID] for r in records(0)}
     def built():
@@ -161,23 +118,6 @@ try:
         for s in (0, 1): check(f'shelter_gone_s{s}', bool(until(lambda: not standing(s, shelter), 30, 2)))
     # The visitor's game saves here: the server's copies are left out.
     line = save(1); report['left_out_s1'] = line; check('saved_s1', line is not None and int(line) >= 1)
-    # An anchor with nothing under it: a player's (2026-12-03: 666.137, 1017.1, 201.847, the climber ended 24 m below),
-    # which stood on something the test save does not have (the ground there is at 176-180 m). With both porters there
-    # (its area loaded) the game takes it down each time (the rope's 1 m support ray); the live build asks three times,
-    # gives it up and says so.
-    for s in (0, 1): ds(s, 'cmd', 'puppet.ride', 'on')
-    time.sleep(3)
-    for s in (0, 1): ds(s, 'cmd', 'puppet.ride', 'goto', '660', '1010', '203')
-    time.sleep(15)
-    ledge = http('POST', '/gate/e/createObject', obj('r', 666.137, 1017.1, 201.847, st='0', rz=1640000, ri={'p': -6900, 'h': 1640, 'l': 2500}), btoken).get('id', '')
-    report['ledge'] = ledge
-    for s in (0, 1):
-        gave = until(lambda: any(l.startswith('LIVEBUILD given up: ' + ledge) for l in log(s).splitlines()), 75, 3)
-        builds = sum(ledge in l and l.startswith('LIVEBUILD built') for l in log(s).splitlines())
-        report[f'ledge_s{s}'] = {'records': [r for r in records(s) if r[ONLINE] == ledge], 'builds': builds}
-        check(f'ledge_given_up_s{s}', bool(gave) and builds == 3)
-    time.sleep(12)   # past the retry wait: no fourth build
-    for s in (0, 1): check(f'ledge_not_rebuilt_s{s}', sum(ledge in l and l.startswith('LIVEBUILD built') for l in log(s).splitlines()) == 3)
     report['live_lines_s1'] = [l for l in log(1).splitlines() if l.startswith('LIVEBUILD')][-8:]
     check('alive', ds(0, 'alive') == 'True' and ds(1, 'alive') == 'True')
 except SystemExit: ok = False

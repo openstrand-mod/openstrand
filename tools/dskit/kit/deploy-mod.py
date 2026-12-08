@@ -2,6 +2,7 @@
 from pathlib import Path
 import sys,shutil,os,subprocess
 sys.path.insert(0,__import__('kitenv').DS+'')
+import dllstore
 from common import load_profile,digest,safe_destination
 from redirect_support import load_state
 from prepare_instances import verify_group
@@ -15,7 +16,7 @@ verify_group([load_state(slot) for slot in slots],profile)   # both slots, one s
 for i,slot in zip(nums,slots):
  target=safe_destination(slot/'redirect-data/mod/mod.dll',profile)
  assert target.is_file() and target.stat().st_nlink==1 and not target.is_symlink()
- with (evidence/f's{i}-mod-before-{tag}.dll').open('xb') as dst,target.open('rb') as src:shutil.copyfileobj(src,dst)
+ dllstore.archive(target,evidence,f's{i}-mod-before-{tag}.dll')   # stored once by content hash; the run folder keeps a .ref record
  temp=safe_destination(target.with_name('mod-upgrade.tmp'),profile)
  with temp.open('xb') as dst,source.open('rb') as src:shutil.copyfileobj(src,dst)
  assert digest(temp)==digest(source);os.replace(temp,target);print('mod',i,digest(target)[:16],flush=True)

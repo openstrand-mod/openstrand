@@ -22,7 +22,8 @@ REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(KIT))
 import feature_smoke
 
-MOD_CONFIG = REPO / 'mod/config.cpp'
+import modref
+MOD_CONFIG = modref.mod_checkout() / 'mod/config.cpp'
 HOST, VISIT = 'zygo_host', 'zygo_visit'
 
 

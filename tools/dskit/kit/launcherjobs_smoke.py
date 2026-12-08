@@ -42,6 +42,7 @@ The end: the window closed (killed by its own pid and image if it stays), the cl
 files put back byte for byte, then the standard ending (games stopped, servers stopped, configs restored, fault
 records, saves compared, both slots verified, ep1)."""
 import json
+import smokelib
 import os
 import re
 import subprocess
@@ -275,7 +276,7 @@ def main():
     ini_before = [p.read_bytes() if p.exists() else None for p in inis]
     report['steps'] = []; report['soft_failed'] = []; report['gaps'] = list(GAPS)
     state = dict(pid=None, clipboard=None, clipboard_read=False)
-    win = lambda p: subprocess.check_output(['wslpath', '-w', str(p)], text=True).strip()
+    win = smokelib.win
 
     def step(name, ok, **evidence):
         """A soft step: recorded with its evidence; a failure is named in soft_failed and the run goes on."""

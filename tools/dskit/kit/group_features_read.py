@@ -13,7 +13,7 @@ import re
 import struct
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from groupstate import Process, pointer, count, unpack, supply
+from groupstate import Process, pointer, count, unpack, supply, porter
 
 
 def bt_areas(read, base):
@@ -209,6 +209,32 @@ def higgs(read, base):
     return found[0] if found else None
 
 
+# The local porter's action flags (EDSPlayerActionFlagExported, 262 values): bit N of the bitset at Params+0x5b0, Params =
+# *(porter entity+0x54c0), the DSPlayerParamComponent (mod/godmode.h: NO_DAMAGE 0xd7 is bit 23 of the word at +0x5c8).
+ACTION_PARAMS, ACTION_BITS, ACTION_BYTES = 0x54c0, 0x5b0, 33
+ACTION_NAMES = {21: 'COMBO_MISS', 22: 'COMBO_ATTACKING', 23: 'COMBO_ATTACK_STATE', 24: 'COMBO_STATE', 78: 'ATTACK_MODE',
+                91: 'TAKE_A_BREAK', 92: 'TAKE_A_BREAK_SLEEPING_STATE', 93: 'TAKE_A_BREAK_SLEEPING', 94: 'TAKE_A_BREAK_NAP',
+                95: 'TAKE_A_BREAK_IS_CROUCH', 96: 'TAKE_A_BREAK_IS_SITDOWN'}
+RESTING = (91, 92, 93, 94)          # sitting or asleep on the ground: no strike starts from there
+NAPPING = (92, 93, 94)              # asleep: the take-a-break key (C) wakes him to sitting first; a move key does nothing
+STRIKING = (22, 23, 24)             # a melee combo runs (live 2026-12-08: the Melee key gives 23+24 at once, 22 for ~0.15 s)
+
+
+def porter_action(read, base):
+    """The local porter's action flags: {'flags': [set bit numbers], 'named': [names of the set ones we know], 'resting': bool,
+    'napping': bool, 'striking': bool}. Live 2026-12-08 (mulesam lrm1, lrm4): an idle porter sits down and naps by himself
+    (91, 93, 94), and the game's Melee key does nothing until he stands up; asleep, `key W` does not wake him, `tap C` does
+    (to sitting, 91 only), then `key W 800` stands him up."""
+    entity = porter(read, base)
+    params = pointer(read, entity + ACTION_PARAMS)
+    if not params:
+        raise ValueError('porter parameter component missing')
+    bits = int.from_bytes(read(params + ACTION_BITS, ACTION_BYTES), 'little')
+    flags = [b for b in range(ACTION_BYTES * 8) if bits >> b & 1]
+    return dict(flags=flags, named=[ACTION_NAMES[b] for b in flags if b in ACTION_NAMES],
+                resting=any(b in flags for b in RESTING), napping=any(b in flags for b in NAPPING), striking=any(b in flags for b in STRIKING))
+
+
 def first_life(snapshot):
     """The first boss part's life in percent (the one `catcher 100+N` or `storybosshit 100+N` hurts): the first catcher,
     else Higgs or Cliff; None when there is none."""
@@ -258,7 +284,7 @@ def compare_mules(a, b, tolerance=.75):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('pid', type=int)
-    parser.add_argument('kind', choices=('fights', 'structure', 'bt_areas', 'gazers', 'boss'))
+    parser.add_argument('kind', choices=('fights', 'structure', 'bt_areas', 'gazers', 'boss', 'porter_action'))
     parser.add_argument('record', nargs='?', type=int)
     args = parser.parse_args()
     if args.kind == 'structure' and args.record is None:
@@ -268,7 +294,7 @@ def main():
         if args.kind == 'structure':
             value = structure(process.read, process.base, args.record)
         else:
-            value = {'fights': fights, 'bt_areas': bt_areas, 'gazers': gazers, 'boss': boss}[args.kind](process.read, process.base)
+            value = {'fights': fights, 'bt_areas': bt_areas, 'gazers': gazers, 'boss': boss, 'porter_action': porter_action}[args.kind](process.read, process.base)
         print(json.dumps(value))
     finally:
         process.close()

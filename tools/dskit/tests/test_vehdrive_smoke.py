@@ -168,6 +168,8 @@ class Summary(unittest.TestCase):
 class Registration(unittest.TestCase):
     def test_dskit_registers_it(self):
         self.assertIn('[vehdrive]="vehdrive_smoke.py 9vd"', (KIT / 'dskit').read_text())
+        readme = ''.join(p.read_text() for p in [KIT.parent / 'README.md', *sorted((KIT.parent / 'docs').glob('*.md'))])
+        self.assertIn('`vehdrive`', readme)
 
 
 if __name__ == '__main__':

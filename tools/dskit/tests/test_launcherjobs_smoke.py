@@ -88,7 +88,7 @@ class Plan(unittest.TestCase):
         r = subprocess.run([str(KIT / 'dskit'), 'smoke', 'launcherjobs', 'x', '--dry'], capture_output=True, text=True, timeout=10,
                            env={k: v for k, v in os.environ.items() if not k.startswith(('COOP_', 'DS_'))})
         self.assertEqual(json.loads(r.stdout)['feature'], 'launcherjobs', r.stderr)
-        self.assertIn('`launcherjobs`', (KIT.parent / 'README.md').read_text())
+        self.assertIn('`launcherjobs`', ''.join(p.read_text() for p in [KIT.parent / 'README.md', *sorted((KIT.parent / 'docs').glob('*.md'))]))
 
     def test_window_helper_compiles_and_never_uses_input_or_focus(self):
         source = (KIT / 'launcher_ui.py').read_text()

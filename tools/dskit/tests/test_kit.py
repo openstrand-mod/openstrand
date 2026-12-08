@@ -156,7 +156,7 @@ class RealSaveWarnings(unittest.TestCase):
     def test_every_smoke_that_checks_saves_unchanged_keeps_it_out_of_its_verdict(self):
         import re
         smokes = [p for p in KIT.glob('*.py') if "check('saves_unchanged'" in p.read_text()]
-        self.assertGreater(len(smokes), 30)
+        self.assertGreater(len(smokes), 30)   # 39 after the two-player link's smokes left (2026-12-07)
         for path in smokes:
             text = path.read_text()
             self.assertIn("name == 'saves_unchanged'", text, path.name)   # its own check() leaves it out of ok and warns
@@ -373,7 +373,7 @@ class Showcase(unittest.TestCase):
         lay, _ = s.plan(s.lineup('titan:2'), 29, C, 3)
         for spot in [tuple(p) for p in lay['spots']] + [(C[0], C[1] + 70), (C[0] + 70, C[1]), (C[0], C[1] - 70), (C[0] - 70, C[1] + 1e-3)]:
             (ox, oy), r, metres = s.walk(spot, C)
-            # partner_logic.cpp CircleWalker: start at angle 0, walk `metres` (angle += v/r dt); core (x, y up, z) =
+            # walk.cpp CircleWalker: start at angle 0, walk `metres` (angle += v/r dt); core (x, y up, z) =
             # O + r (sin a, 0, cos a), walking direction (cos a, 0, -sin a); core z is game y.
             a = metres / r; end = (ox + r * math.sin(a), oy + r * math.cos(a)); faces = (math.cos(a), -math.sin(a))
             self.assertLess(math.dist(end, spot), 1e-6, spot)

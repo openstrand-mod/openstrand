@@ -107,7 +107,6 @@ class Copy:
         tmp = target.with_suffix('.tmp'); tmp.write_text(body); tmp.replace(target)
 
     def pad(self, lines): self.command('pad.script', f'pad {self.stamp()}\n' + ''.join(l + '\n' for l in lines))
-    def double(self, mode): self.command('puppet.double', f'{mode} {self.stamp()}\n')
     def cargo(self, line): self.command('puppet.cargo', f'{line} {self.stamp()}\n')
     def body(self, line): self.command('puppet.body', f'{line} {self.stamp()}\n')
 

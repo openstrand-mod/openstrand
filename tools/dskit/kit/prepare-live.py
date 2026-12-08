@@ -16,12 +16,14 @@ for i,slot in enumerate(slots):
  for name in ('d3dcompiler_47.dll','.ds-redirect.json'):
   path=slot/name
   if path.exists():
-   with (evidence/(f's{i}-before-'+name)).open('xb') as dst,path.open('rb') as src:shutil.copyfileobj(src,dst)
+   if name.endswith('.dll'):__import__('dllstore').archive(path,evidence,f's{i}-before-'+name)   # stored once by content hash
+   else:
+    with (evidence/(f's{i}-before-'+name)).open('xb') as dst,path.open('rb') as src:shutil.copyfileobj(src,dst)
  result=upgrade_proxy(profile,slot,source/'redirect/build/d3dcompiler_47.dll',[slots[1-i]],True)
  print('proxy upgraded',i,result['deployment']['proxy_sha256'],flush=True)
  target=safe_destination(slot/'redirect-data/mod/mod.dll',profile)
  assert target.is_file() and target.stat().st_nlink==1 and not target.is_symlink()
- with (evidence/f's{i}-mod-before.dll').open('xb') as dst,target.open('rb') as src:shutil.copyfileobj(src,dst)
+ __import__('dllstore').archive(target,evidence,f's{i}-mod-before.dll')
  temp=safe_destination(target.with_name('mod-pad-upgrade.tmp'),profile)
  with temp.open('xb') as dst,(source/'mod/build/mod.dll').open('rb') as src:shutil.copyfileobj(src,dst)
  assert digest(temp)==digest(source/'mod/build/mod.dll')

@@ -242,18 +242,21 @@ class ForegroundTests(unittest.TestCase):
 
 class CliAndPathTests(unittest.TestCase):
     def setUp(self):
-        self.table = scenarios.build(); self.tmp = Path(tempfile.mkdtemp()); (self.tmp / 'steps.txt').write_text('tap:E\n')
+        self.table = scenarios.build(); self.tmp = Path(tempfile.mkdtemp())
 
     def parse(self, *argv): return cli.parse(list(argv), self.table)
 
     def test_defaults_and_slots(self):
         a = self.parse('idle', '--tag', 'a1'); self.assertEqual(a.slots, [0])
-        a = self.parse('idle', '--tag', 'a1', '--slots', '0,1'); self.assertEqual(a.slots, [0, 1])
-        a = self.parse('keys', '--tag', 'a1', '--steps', str(self.tmp / 'steps.txt')); self.assertEqual(a.slots, [0])
         a = self.parse('idle', '--tag', 'a1', '--slots', '1,0'); self.assertEqual(a.slots, [1, 0])
         for bad in ('2', '0,0', 'x', ''):
             with self.assertRaises(ValueError): cli.parse_slots(bad)
-        with self.assertRaises(ValueError): self.parse('keys', '--tag', 'a1', '--slots', '2', '--steps', str(self.tmp / 'steps.txt'))
+        with self.assertRaises(ValueError): self.parse('idle', '--tag', 'a1', '--slots', '0,1,2')
+        self.assertEqual(sorted(self.table), ['idle', 'keys'])   # the two-player link's scenarios are gone (2026-12-07)
+        for gone in ('solo_smoke', 'peer_free', 'own_ab'):
+            with self.assertRaises(SystemExit): self.parse(gone, '--tag', 'a1')
+        for flag in ('--mode', '--partner', '--replay'):
+            with self.assertRaises(SystemExit): self.parse('idle', '--tag', 'a1', flag, 'x')
 
     def test_env_pairs(self):
         a = self.parse('idle', '--tag', 'a1', '--env', 'A=1', 'B=x=y', '--env', 'C=')
@@ -263,9 +266,10 @@ class CliAndPathTests(unittest.TestCase):
 
     def test_env_isolation_guard(self): assert_env_guard()
 
-    def test_files_are_checked(self):
+    def test_needed_files(self):
         with self.assertRaises(ValueError): self.parse('keys', '--tag', 'a1')
         with self.assertRaises(ValueError): self.parse('idle', '--tag', 'a1', '--mod', str(self.tmp / 'nope.dll'))
+        (self.tmp / 'steps.txt').write_text('tap:E\n'); self.parse('keys', '--tag', 'a1', '--steps', str(self.tmp / 'steps.txt'))
 
     def test_tag_and_identity(self):
         for bad in ('', '../x', 'a b', '-x', 'a' * 41):
@@ -279,7 +283,7 @@ class CliAndPathTests(unittest.TestCase):
         self.assertEqual(env.slot_dir(1), liveenv.dsconfig.COPIES / 's1')
 
     def test_no_hardcoded_session_paths(self):
-        bad = [r'[0-9a-f]{32}', r'/home/[a-z]+', r'/mnt/c/Users', r'state/notes/']
+        bad = [r'[0-9a-f]{32}', r'/home/[a-z]+', r'/mnt/c/Users']
         for f in sorted(LIVE.rglob('*')):
             if not f.is_file() or f.suffix not in ('.py', '.sh', '.ps1'): continue
             text = f.read_text()

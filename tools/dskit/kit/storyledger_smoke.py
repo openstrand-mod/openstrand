@@ -339,7 +339,7 @@ def drive_to_calm(slot, esc_terminal=False, limit=None):
 
 
 def hand_in(slot, mode, mine, key):
-    """The terminal recipe of storycases_smoke (proven 2026-11-30): F held, ENTER twice, tutorial boxes, (partial: the command popup and Partial
+    """The terminal recipe of the retired storycases smoke (proven 2026-11-30): F held, ENTER twice, tutorial boxes, (partial: the command popup and Partial
     Delivery), then the state is judged from the processes and only then confirmed. Never confirmed when it would not be what the stage means."""
     v = V.setdefault(key, {})
     opened = None

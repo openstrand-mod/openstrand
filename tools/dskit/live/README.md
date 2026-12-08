@@ -6,6 +6,8 @@ One entry point drives one or two disposable game copies through a scenario and 
         [--mod DLL] [--proxy DLL] [--slots 0,1] [--watch-s N] [--env K=V ...]
         [--steps FILE] [--allow-focus] [--settle-s 30]
 
+The scenarios are `keys` and `idle`; group play is tested with the kit's group smokes (`dskit smoke group`, `dskit warm up`).
+
 Everything PC-specific comes from `tools/dskit/dsconfig.py` (the copies' folder, Steam, the Windows Python, the state
 folder, `DSKIT_SESSION`); slot folders are `s0`, `s1` under the copies' folder. Output:
 `<state>/runs/<session>-live/<tag>/` (`verdict.json`, run files, dialog/module map/stacks on a finding, mod log, presence,

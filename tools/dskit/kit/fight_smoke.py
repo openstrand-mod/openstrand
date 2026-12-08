@@ -18,20 +18,12 @@ def check(name, value):
     global ok
     report[name] = value; ok = ok and (bool(value) or name == 'saves_unchanged')   # real saves: a warning, never a failure
     if name == 'saves_unchanged' and not value: report.setdefault('warnings', []).append('the real saves changed or could not be compared (not a failure)')
-def win(p): return subprocess.run(['wslpath', '-w', str(p)], capture_output=True, text=True).stdout.strip()
-def ds(slot, *a, timeout=600):
-    r = subprocess.run(['python3', '-B', str(TOOLS / 'ds.py'), str(slot), tag, *a], capture_output=True, text=True, timeout=timeout, cwd=DS,
-                       env=dict(os.environ, DS_BACKGROUND_FPS='0', DS_EXTRA_ENV='COOP_CRASH_RECORD=2'))
-    return (r.stdout + r.stderr).strip()
-def log(slot): return ds(slot, 'log', '100000')
-def until(pred, secs, step=1.5):
-    end = time.time() + secs
-    while time.time() < end:
-        v = pred()
-        if v: return v
-        time.sleep(step)
-    return None
-run = lambda slot: json.loads((EV / (f'run-{tag}.json' if slot == 0 else f'run-{tag}-s1.json')).read_text())
+import smokelib
+win = smokelib.win
+ds = smokelib.ds_runner(lambda: tag)
+until = smokelib.until_every(1.5)
+run = smokelib.run_reader(EV, lambda: tag)
+log = smokelib.Logs(run)
 def bt(slot): return subprocess.run(PY + [win(TOOLS / 'bt.py'), str(run(slot)['pid'])], capture_output=True, text=True, errors='replace', timeout=90).stdout
 def life(slot):
     m = re.search(r'catcher record 0 type \d+ active 1 life ([\d.]+)', bt(slot)); return float(m.group(1)) if m else None

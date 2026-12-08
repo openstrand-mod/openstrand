@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Unattended regression of group play (no partner link, only the players' own server and its relay).
-Usage: group_smoke.py TAG. Starts the checkout's openstrand-server.exe with the relay on loopback, gives s0 and s1 group
+Usage: group_smoke.py TAG (GROUP_MODE: broadcast, the default and the only mode since 0.3.5). Starts the checkout's openstrand-server.exe with the relay on loopback, gives s0 and s1 group
 configs (no `peer`; `server`, `relay`, `relay_key`, `player_id`, `others`, `partner_tag`; s1 records the animation
 it sends), lets both continue the ep3-28h save, walks s1 a little, then starts GROUP_SWARM (default 12) coop-swarm
 stand-ins replaying s1's recorded animation in a circle around s0.
@@ -16,7 +16,9 @@ from pathlib import Path
 import kitenv
 N = kitenv.N; DS = kitenv.DS; TOOLS = Path(kitenv.TOOLS); W = Path(kitenv.W)
 LAB = kitenv.LAB; EV = Path(N + '-live')
-tag = sys.argv[1]; MODE = 'broadcast'; swarm = int(os.environ.get('GROUP_SWARM', '12'))   # broadcast: the relay's only mode (pairs was retired in 0.3.5)
+tag = sys.argv[1]; MODE = os.environ.get('GROUP_MODE', 'broadcast'); swarm = int(os.environ.get('GROUP_SWARM', '12'))
+# Broadcast is the relay's only mode: the mod refuses relay_mode pairs and coop-swarm has no --only/--session since 0.3.5.
+if MODE != 'broadcast': raise SystemExit(f'group_smoke: GROUP_MODE={MODE}: the pairs mode was removed in 0.3.5 (broadcast only)')
 PORT = 47895; RPORT = 47896; KEY = 'group' + re.sub(r'\W', '', tag)
 RUN = kitenv.run_dir(f'group-{tag}')
 report = {'tag': tag, 'mode': MODE}; t0 = time.time(); ok = True
@@ -24,21 +26,11 @@ def check(name, value):
     global ok
     report[name] = value; ok = ok and (bool(value) or name == 'saves_unchanged')   # real saves: a warning, never a failure
     if name == 'saves_unchanged' and not value: report.setdefault('warnings', []).append('the real saves changed or could not be compared (not a failure)')
-def ds(slot, *a, timeout=600):
-    r = subprocess.run(['python3', '-B', str(TOOLS / 'ds.py'), str(slot), tag, *a], capture_output=True, text=True, timeout=timeout, cwd=DS,
-                       env=dict(os.environ, DS_BACKGROUND_FPS='0', DS_EXTRA_ENV='COOP_CRASH_RECORD=2'))
-    return (r.stdout + r.stderr).strip()
-def until(pred, secs, step=1.0):
-    end = time.time() + secs
-    while time.time() < end:
-        v = pred()
-        if v: return v
-        time.sleep(step)
-    return None
-def run(slot): return json.loads((EV / (f'run-{tag}.json' if slot == 0 else f'run-{tag}-s1.json')).read_text())
-def modlog(slot):
-    logs = sorted((LAB / f's{slot}/redirect-data/mod').glob('mod-*.log'), key=lambda p: p.stat().st_mtime)
-    return logs[-1].read_text(errors='replace') if logs else ''
+import smokelib
+ds = smokelib.ds_runner(lambda: tag)
+until = smokelib.until_every(1.0)
+run = smokelib.run_reader(EV, lambda: tag)
+modlog = smokelib.Logs(run)
 def last(slot):
     p = max((LAB / f's{slot}/redirect-data/mod').glob(f"presence-{run(slot)['pid']}-*.jsonl"), key=lambda p: p.stat().st_mtime)
     for line in reversed(p.read_text(errors='replace').splitlines()[-200:]):
@@ -47,7 +39,7 @@ def last(slot):
             if 'local' in d: return d
         except Exception: pass
 PY = list(kitenv.WINPY); FLOOR = 0x3d7db80; ARM = 0x3da2ee8; VISIBLE = 2
-def win(p): return subprocess.run(['wslpath', '-w', str(p)], capture_output=True, text=True).stdout.strip()
+win = smokelib.win
 def own_log(slot):
     try: logs = list((LAB / f's{slot}/redirect-data/mod').glob(f"mod-{run(slot)['pid']}-*.log"))
     except Exception: return ''
@@ -137,8 +129,9 @@ try:
         time.sleep(1); report['back_tree'] = body_tree(0, body); check('parts_back_with_body', report['back_tree']['shown'] and report['back_tree']['arm_shown'])
     if swarm and ok:
         at = last(0)['local']; mark = len(modlog(0))
+        area = (re.findall(r'^MAP area (\d+)$', modlog(0), re.M) or ['0'])[-1]; report['swarm_area'] = area   # broadcast is near per area: s0's (ep3 is 200), not coop-swarm's default 0
         subprocess.Popen(['./coop-swarm.exe', '--relay', f'127.0.0.1:{RPORT}', '--key', KEY, '--count', str(swarm), '--centre', str(at['x']), str(at['y']), str(at['z']),
-                          '--radius', os.environ.get('GROUP_RADIUS', '5'), '--seconds', '70'] + (['--mode', 'broadcast'] if MODE == 'broadcast' else ['--only', '101', '--session', str(session)]) +
+                          '--radius', os.environ.get('GROUP_RADIUS', '5'), '--seconds', '70', '--mode', 'broadcast', '--area', area] +
                          ['--replay', 'walk.jsonl', '--with-animation'],
                          cwd=RUN, stdin=subprocess.DEVNULL, stdout=open(RUN / 'swarm.out', 'w'), stderr=subprocess.STDOUT, start_new_session=True)
         want = rf'OTHERS near {swarm + 1} connected {swarm + 1} bodies made {swarm + 1} shown {swarm + 1}'

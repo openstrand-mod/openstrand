@@ -3,6 +3,7 @@
 Usage: launcherpair.py SLOT OP [JSON|-]   OP start takes {args:[..]} (exe, --dev-direct, --game-dir, --data-dir added).
 The launcher is the copy in LAUNCHERPAIR_DIR (a Windows folder as WSL sees it). Control ids by name: "id": "StyleOwn" (launcher/main.cpp of DS_MOD, or ids.json here)."""
 import json, os, re, subprocess, sys
+import smokelib
 from pathlib import Path
 KIT = Path(__file__).resolve().parent
 sys.path.insert(0, str(KIT)); sys.path.insert(0, str(KIT.parent))
@@ -11,7 +12,7 @@ from common import load_profile
 from redirect_support import redirect_env
 slot, op = int(sys.argv[1]), sys.argv[2]
 a = json.loads(sys.stdin.read() if len(sys.argv) > 3 and sys.argv[3] == '-' else sys.argv[3] if len(sys.argv) > 3 else '{}')
-win = lambda p: subprocess.check_output(['wslpath', '-w', str(p)], text=True).strip()
+win = smokelib.win
 D = Path(os.environ['LAUNCHERPAIR_DIR']); inst = kitenv.LAB / f's{slot}'
 ids = json.loads((D / 'ids.json').read_text())
 one = lambda v: ids[v] if isinstance(v, str) and v in ids else v

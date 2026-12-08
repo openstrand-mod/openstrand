@@ -11,19 +11,11 @@ import kitenv
 N = kitenv.N; DS = kitenv.DS; TOOLS = Path(kitenv.TOOLS); W = Path(kitenv.W)
 LAB = kitenv.LAB; EV = Path(N + '-live')
 tag = sys.argv[1]; report = {'tag': tag}; t0 = time.time()
-win = lambda p: subprocess.check_output(['wslpath', '-w', str(p)], text=True).strip()
+import smokelib
+win = smokelib.win
 PY = list(kitenv.WINPY)
-def ds(*a, timeout=600):
-    r = subprocess.run(['python3', '-B', str(TOOLS / 'ds.py'), '0', tag, *a], capture_output=True, text=True, timeout=timeout, cwd=DS,
-                       env=dict(os.environ, DS_BACKGROUND_FPS='0', DS_EXTRA_ENV='COOP_CRASH_RECORD=2'))
-    return (r.stdout + r.stderr).strip()
-def until(pred, secs, step=1.0):
-    end = time.time() + secs
-    while time.time() < end:
-        v = pred()
-        if v: return v
-        time.sleep(step)
-    return None
+ds = smokelib.ds_runner(lambda: tag, slot=0)
+until = smokelib.until_every(1.0)
 ok = True
 def check(name, value):
     global ok

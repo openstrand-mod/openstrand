@@ -895,7 +895,6 @@ class GroupBatch(unittest.TestCase):
                             'gone_s1_given_back'),
             'mulesam': ('jobs', 'switch_authority_in_4s', 'threat_authority_in_2s', 'hit_authority_down_in_2s', 'hit_beaten_one_both',
                         'spread_no_double_claim', 'unable_pass_in_4s', 'lost_s0_takes_all_in_5s'),
-            'storycases': ('share_story_cases', 'both_see_each_other', 'holds_split', 'alive', 'no_crash_records', 'no_error_lines'),
             'caseledger': ('case_ledger', 'ledger_on', 'hello_answered', 'server_has_one_ground_case', 's1_made_copy', 'veto_bit31', 's1_carries_it', 'server_porter_is_s1', 'ledger_one_live_case', 'no_crash_records'),
             'storyledger': ('case_ledger', 'ledger_on', 'hello_answered', 'one_holder_in_40s', 'holder_set_one_down', 'other_shows_it_lying_in_20s', 'server_says_ground', 'other_carries_it', 'server_porter_is_other', 'holder_rows_delivered', 'server_delivered_three', 'other_has_arrived_copies', 'holder_has_arrived_copy_of_unit', 'no_cases_refusals', 'no_crash_records'),
             'ledgerstorage': ('case_ledger', 'ledger_on', 'hello_answered', 'server_porter_is_s0', 's1_copy_gone_in_40s', 'hello_answered_again', 'server_unchanged_after_reload', 'no_cases_refusals', 'no_crash_records'),
@@ -991,6 +990,24 @@ class GroupBatch(unittest.TestCase):
         with self.assertRaises(OSError):
             reader.fights(Memory().read, 0)
         self.assertFalse(reader.at_health(dict(active=0, catchers=[], cleared=0), 60))
+
+    def test_porter_action_reads_the_local_porters_flag_bits(self):
+        import group_features_read as reader
+        m = Memory(); m.local()                                       # porter entity 0x4000
+        m.pointer(0x4000 + 0x54c0, 0x9000)
+        bits = (1 << 5) | (1 << 91) | (1 << 94) | (1 << 215)          # standing flags, TAKE_A_BREAK, _NAP, NO_DAMAGE
+        m.put(0x9000 + 0x5b0, bits.to_bytes(reader.ACTION_BYTES, 'little'))
+        a = reader.porter_action(m.read, 0)
+        self.assertEqual((a['flags'], a['named'], a['resting'], a['napping'], a['striking']), ([5, 91, 94, 215], ['TAKE_A_BREAK', 'TAKE_A_BREAK_NAP'], True, True, False))
+        m.put(0x9000 + 0x5b0, ((1 << 5) | (1 << 91)).to_bytes(reader.ACTION_BYTES, 'little'))                  # sitting, awake
+        a = reader.porter_action(m.read, 0)
+        self.assertEqual((a['resting'], a['napping']), (True, False))
+        m.put(0x9000 + 0x5b0, ((1 << 5) | (1 << 23) | (1 << 24)).to_bytes(reader.ACTION_BYTES, 'little'))   # a melee combo, standing
+        a = reader.porter_action(m.read, 0)
+        self.assertEqual((a['resting'], a['striking'], a['named']), (False, True, ['COMBO_ATTACK_STATE', 'COMBO_STATE']))
+        m.pointer(0x4000 + 0x54c0, 0)
+        with self.assertRaisesRegex(ValueError, 'parameter component'): reader.porter_action(m.read, 0)
+        with self.assertRaises(OSError): reader.porter_action(Memory().read, 0)
 
     def test_titan_life_comes_from_its_damage_component_state_block(self):
         import group_features_read as reader

@@ -73,7 +73,7 @@ class Settings(unittest.TestCase):
 
     def test_new_stage_settings(self):
         S = H.settings({})
-        self.assertEqual((S['punch_button'], S['camp'], S['camp_at']), ('X', False, [1370.0, 216.0, 150.0]))
+        self.assertEqual((S['punch_button'], S['camp'], S['camp_at']), ('V', False, [1370.0, 216.0, 150.0]))   # the game's Melee key
         self.assertEqual(H.STAGES[-4:], ('punch', 'swing', 'camp', 'lost'))                      # lost last: it drops s1's link
         self.assertEqual(H.settings({'MULESAM_PUNCH_BUTTON': 'RB'})['punch_button'], 'RB')
         self.assertEqual(H.settings({'MULESAM_PUNCH_BUTTON': 'A+B'})['punch_button'], 'A+B')
@@ -143,10 +143,14 @@ class Plan(unittest.TestCase):
     def test_plan_of_the_new_stages(self):
         p = H.plan({})['mulesam']['stages']
         punch = ' | '.join(p['punch']['commands'])
-        self.assertIn('s1: pad press X 120;wait 180', punch)                 # 120 ms held + 200 ms gap + 180 ms = 500 ms apart
+        self.assertIn('s1: pad tap V 120;wait 180', punch)                   # 120 ms held + 200 ms gap + 180 ms = 500 ms apart
+        self.assertIn('s1: pad key W 800', punch)                            # stands a sitting porter up
+        self.assertIn('s1: pad tap C 150', punch)                            # wakes a napping one
+        self.assertIn('reader porter_action', punch)
         self.assertIn('s1: puppet.ride place {PUNCHAT}', punch)
         self.assertIn('puppet.cargo mulehit stats', punch)
         self.assertIn('press RB 120;wait 180', ' '.join(H.plan({'MULESAM_PUNCH_BUTTON': 'RB'})['mulesam']['stages']['punch']['commands']))
+        self.assertIn('s1: pad click L 120;wait 180', ' '.join(H.plan({'MULESAM_PUNCH_BUTTON': 'LMB'})['mulesam']['stages']['punch']['commands']))
         swing = ' | '.join(p['swing']['commands'])
         self.assertIn('s0: puppet.cargo authority give tag {K0} member 0 {ID0}', swing)
         self.assertIn('s1: puppet.cargo authority give tag {K1} member 0 {ID0}', swing)
@@ -235,8 +239,24 @@ class Lines(unittest.TestCase):
     def test_rows_threat_and_falls(self):
         r = lambda life, cond='up', **k: dict(member=0, life=f'{life}/100', cond=cond, **k)
         self.assertEqual(H.row_life(r(90.5)), 90.5); self.assertIsNone(H.row_life({})); self.assertIsNone(H.row_life(None))
-        self.assertTrue(H.row_hurt([r(100)], [r(90)]) and H.row_hurt([r(100)], [r(100, 'knocked')]))
-        self.assertFalse(H.row_hurt([r(100)], [r(100)]) or H.row_hurt([r(100)], []) or H.row_hurt([], [r(100)]))
+        self.assertEqual(H.row_stamina(dict(stamina='1050.00/1500.00')), 1050.0); self.assertIsNone(H.row_stamina(r(5)))
+        # the authority's copy: the row that says mine, read by read; a fall counts only within one owner and epoch
+        o = lambda life, st=100, mine=(True, False), epoch=2, cond='up': tuple(   # the values on the row that says mine (or s0's)
+            [dict(member=0, mine=mine[s], epoch=epoch, cond=cond if s == (1 if mine == (False, True) else 0) else 'up',
+                  **(dict(life=f'{life}/100', stamina=f'{st}/100') if s == (1 if mine == (False, True) else 0) else dict(life='100/100', stamina='100/100')))]
+            for s in (0, 1))
+        self.assertEqual(H.owner_sample(*o(90)), dict(slot=0, epoch=2, life=90.0, stamina=100.0, cond='up'))
+        self.assertIsNone(H.owner_sample(*o(90, mine=(True, True)))); self.assertIsNone(H.owner_sample(*o(90, mine=(False, False))))
+        self.assertEqual(H.owner_sample(*o(90, mine=(False, True)))['slot'], 1)
+        s = lambda *a, **k: H.owner_sample(*o(*a, **k))
+        self.assertFalse(H.owner_hurt([s(100), s(100), None, s(100)])['ok'])
+        self.assertTrue(H.owner_hurt([s(100), s(100, 70)])['ok'])                          # stamina (fists) only
+        self.assertTrue(H.owner_hurt([s(100), s(94)])['ok'])
+        self.assertTrue(H.owner_hurt([s(100), s(100, cond='knocked')])['ok'])
+        # s0's copy fell to 60, then s1's game took it (its own copy at 100): no fall of s1's copy yet, none across owners
+        self.assertFalse(H.owner_hurt([s(100, 60), s(100, 100, mine=(False, True), epoch=3), s(100, 100, mine=(False, True), epoch=3)])['ok'])
+        self.assertTrue(H.owner_hurt([s(100, 100, mine=(False, True), epoch=3), s(100, 70, mine=(False, True), epoch=3)])['ok'])
+        self.assertFalse(H.owner_hurt([s(100), s(90, epoch=4)])['ok'])                     # another epoch: another copy
         self.assertEqual(H.threat_max([dict(threat_p202='0.50'), dict(threat_p202='2.25', threat_p201='9')], 202), 2.25)
         self.assertEqual((H.threat_max([dict(member=0)], 202), H.threat_max([], 202)), (0.0, 0.0))
         self.assertTrue(H.fighting([r(1, engaged='fighting')]) and not H.fighting([r(1, engaged='calm')]) and not H.fighting([]))
@@ -363,7 +383,10 @@ class FakeWorld:
         self.hold = hold = {}
         self.stage = lambda: None
         self.stats = [dict(builds=0, captured=0, rejected=0, passed=0, foreign=0, duplicates=0, mine=0, swings_cut=0, replayed=0) for _ in (0, 1)]
-        self.god, self.heading, self.seq, self.swing_acc, self.punch_button = [True, True], [0.0, 0.0], 0, [0.0, 0.0], 'RB' if mutant == 'button_rb' else 'X'
+        self.god, self.heading, self.seq, self.swing_acc, self.punch_button = [True, True], [0.0, 0.0], 0, [0.0, 0.0], 'RB' if mutant == 'button_rb' else 'V'
+        # The porters' action state: an idle porter sits down and naps by himself (s1 waits idle while the MULE fights s0); a
+        # strike starts only from standing; the copy that is not the foreground window does not read the gamepad.
+        self.resting, self.napping, self.strike_until = [False, True], [False, True], [0.0, 0.0]
         self.camp_x = 1370.0
         self.camp = [dict(key=0x8000e6c4d0000 + i, pos=[self.camp_x + dx, 216.0, 150.0], holder=None, epoch=0, since=None, slept1=False,
                           view={0: (None, 0), 1: (None, 0)}) for i, dx in enumerate((-12.0, -6.0, 6.0, 12.0))]
@@ -384,12 +407,19 @@ class FakeWorld:
         return math.hypot(self.porter[slot][0] - m['pos'][0], self.porter[slot][1] - m['pos'][1])
 
     # the mod's authority rule
-    def claim(self, m, slot, epoch_step=1):
+    def claim(self, m, slot, epoch_step=1, why='nearer'):
+        old = m['owner']
+        if old != slot and self.mutant != 'no_carry' and 'life' in m:   # the woken copy starts from the old authority's word
+            for pool in ('life', 'stamina'): m[pool][slot] = min(m[pool][slot], m[pool][old])
         m['owner'] = slot; m['epoch'] += 0 if self.mutant == 'epoch_stuck' else epoch_step; m['since'] = None; m['n'] += 1
         e, o = m['epoch'], 1 - slot
         m['view'][slot] = (slot, e)
         late = 2.5 if self.mutant == 'double_claim' else self.SYNC
-        self.later(late, lambda: m['view'].__setitem__(o, (slot, e)))
+        self.say(slot, f'AUTHORITY group 1 mule member {self.members.index(m)}: this game takes it ({why}, epoch {e})')
+        def heard():
+            m['view'].__setitem__(o, (slot, e))
+            self.say(o, f'AUTHORITY member {self.members.index(m)} of trap tag 0: player {201 + slot} took it (epoch {e}, was {201 + old})')
+        self.later(late, heard)
 
     def auth_step(self, dt):
         for m in self.members:
@@ -473,23 +503,35 @@ class FakeWorld:
         t = 0.0
         for line in lines:
             w = line.split()
-            if w[0] == 'press':
-                self.later(t, lambda b=w[1]: self.press(slot, b)); t += (int(w[2]) + 200) / 1000
+            if w[0] == 'tap' and w[1] == 'C':       # take a break: wakes a napping porter to sitting
+                if self.napping[slot] and self.mutant != 'rest_stays': self.later(t + 0.8, lambda: self.napping.__setitem__(slot, False))
+                t += (int(w[2]) + 200) / 1000
+            elif w[0] in ('press', 'tap', 'click'):   # a pad button, a key, a mouse button: held, then 200 ms released
+                b = 'LMB' if w[0] == 'click' and w[1] == 'L' else w[1]
+                pad = w[0] == 'press' and self.mutant != 'button_rb'      # (button_rb: a copy that reads its pad, RB its melee)
+                self.later(t, lambda b=b, pad=pad: None if pad else self.press(slot, b)); t += (int(w[2]) + 200) / 1000
+            elif w[0] == 'key':
+                if w[1] == 'W' and int(w[2]) >= 500 and not self.napping[slot] and self.mutant != 'rest_stays':   # asleep: W does nothing
+                    self.later(t + 0.8, lambda: self.resting.__setitem__(slot, False))
+                t += int(w[2]) / 1000
             elif w[0] == 'wait': t += int(w[1]) / 1000
         self.later(t, lambda: self.say(slot, 'PAD script finished'))
 
     def hurt(self, m, slot, source, native):
-        old = m['life'][slot]; new = old if self.mutant == 'no_hurt' else old - 6.0; m['life'][slot] = new
+        refused = self.mutant in ('no_hurt', 'replays_refused', 'owner_unhurt')   # (the fight: the MULE's predicate refuses the replay)
+        old = m['life'][slot]; new = old if refused else old - 6.0; m['life'][slot] = new
         self.seq += 1
         if not native:
             src = 999 if self.mutant == 'replay_wrong_player' else 201 + source
             self.say(slot, f"ENEMYHIT replayed key 0x8000e6c4d8000 from {src} seq {self.seq} attack 0x1a joint 7 life {new:.1f} stamina 100.0 body")
         self.later(0.4, lambda: self.say(slot, f"ENEMYHIT settled key 0x8000e6c4d8000 after 400.0 ms life {old:.1f} -> {new:.1f} of 100.0 "
                                                f"stamina 100.0 -> 100.0 of 100.0 cond up"))
-        if self.mutant != 'no_hurt': self.later(0.7, lambda: m['life'].__setitem__(1 - slot, min(m['life'][1 - slot], m['life'][slot])))
+        if not refused: self.later(0.7, lambda: m['life'].__setitem__(1 - slot, min(m['life'][1 - slot], m['life'][slot])))
 
     def press(self, slot, button):
-        if button != self.punch_button or not self.members: return
+        if button != self.punch_button or self.resting[slot]: return
+        if self.mutant != 'no_strike_flags': self.strike_until[slot] = self.now + 1.5
+        if not self.members: return
         m = self.members[0]; at = self.place(slot, m); me = self.porter[slot]
         bearing = math.degrees(math.atan2(at[1] - me[1], at[0] - me[0])) % 360
         if math.hypot(at[0] - me[0], at[1] - me[1]) > 2.2 or abs((bearing - self.heading[slot] + 180) % 360 - 180) > 60: return   # air
@@ -497,8 +539,14 @@ class FakeWorld:
         if self.mutant != 'no_capture': st['captured'] += 1
         if self.mutant != 'no_threat': m['threat'][slot] += 1.0
         who = m['view'][slot][0]
-        if who == slot: st['mine'] += 1; self.hurt(m, slot, slot, True)
+        fight = self.mutant in ('replays_refused', 'owner_unhurt')
+        if who == slot and fight:
+            st['mine'] += 1
+            if self.mutant != 'owner_unhurt': m['stamina'][slot] -= 30.0
+        elif who == slot: st['mine'] += 1; self.hurt(m, slot, slot, True)
         else:
+            if fight and m['threat'][slot] >= 4 and not m.get('taken_by_threat'):
+                m['taken_by_threat'] = True; self.later(0.3, lambda: self.claim(m, slot))
             st['rejected'] += 1
             if self.mutant == 'copy_early': m['life'][slot] -= 6.0
             if self.mutant != 'no_replay':
@@ -542,7 +590,7 @@ class FakeWorld:
         sp = self.jobs[0]['triggers'][0]['do'][0]['spawn']
         base = presence_to_game(sp['at']); n = sp['count']
         self.members = [dict(pos=[base[0] + (i - (n - 1) / 2) * 12.0, base[1], base[2]], owner=0, epoch=0, since=None, n=0, pin_until=0,
-                             view={0: (0, 0), 1: (0, 0)}, down_at={}, pin=None, life={0: 100.0, 1: 100.0}, threat={0: 0.0, 1: 0.0}) for i in range(n)]
+                             view={0: (0, 0), 1: (0, 0)}, down_at={}, pin=None, life={0: 100.0, 1: 100.0}, stamina={0: 100.0, 1: 100.0}, threat={0: 0.0, 1: 0.0}) for i in range(n)]
         for slot in (0, 1):
             remote = ' (from the convoy)' if slot else ''
             self.next_tag[slot] += 1; self.tags[slot] = self.next_tag[slot]
@@ -644,7 +692,7 @@ class FakeWorld:
                 fight = who == slot and self.dist(slot, m) <= 15 and self.mutant != 'never_fights'
                 lines.append(f"AUTHORITY tag:{w[2]} group 7 MULE member {i} key 0x{0x8000e6c4d8000 | (epoch << 40):x} player {who + 201} epoch {epoch} "
                              f"mine {'yes' if mine else 'no'} handovers {m['n']} claims 0 pin {m['pin'] or '-'} heard_ms 40{threats} "
-                             f"cond up life {m['life'][slot]:.1f}/100 engaged {'fighting' if fight else 'calm'} noticed {'yes' if fight else 'no'} suspicion 1.00 "
+                             f"cond up life {m['life'][slot]:.1f}/100 stamina {m['stamina'][slot]:.1f}/100 engaged {'fighting' if fight else 'calm'} noticed {'yes' if fight else 'no'} suspicion 1.00 "
                              f"puppet {'no' if mine else 'yes'} asleep {'no' if mine else 'yes'} steps 0 snaps 0 sleeps 0 wakes 0")
             self.say(slot, *lines, f'AUTHORITY {len(self.members)} member(s), this game player {slot + 201}, poses ignored 0, able yes')
         elif c == 'lifestate':
@@ -660,8 +708,12 @@ class FakeWorld:
                 m['down_at'][1 - slot] = self.now + (3.0 if self.mutant == 'hit_slow' else 0.4)
                 m['down_at'][slot] = self.now + (60.0 if self.mutant == 'hit_one_side' else 1.0)
             else:
-                self.later(5.0 if self.mutant == 'threat_slow' else 0.4, lambda: self.claim(m, slot))
+                if m['owner'] != slot: m['life'][m['owner']] = max(1.0, m['life'][m['owner']] - float(w[5]))   # applied by the authority
+                self.say(slot, 'ENEMYHIT lab hit queued for the next tick')
+                self.later(5.0 if self.mutant == 'threat_slow' else 0.4, lambda: self.claim(m, slot, why='threat'))
                 m['pin_until'] = self.now + 3.0
+        elif c == 'muleengage':
+            self.say(slot, f'MULEENGAGE sight {w[1]} (lab)')
         elif c == 'relaydrop':
             self.lost.add(slot)
         else:
@@ -692,6 +744,13 @@ class FakeLive(group_live.Live):
 
     def log(self, slot):
         self.w.tick(); return self.w.logs[slot]
+
+    def reader(self, slot, kind, *args):
+        self.w.tick(0.4)
+        assert kind == 'porter_action', kind
+        striking = self.w.now < self.w.strike_until[slot]
+        flags = ([91, 93, 94] if self.w.resting[slot] else [5, 7]) + ([23, 24] if striking else [])
+        return dict(flags=flags, named=[], resting=self.w.resting[slot], napping=self.w.napping[slot], striking=striking)
 
     def pictures(self, name):
         self.w.tick(0.1)
@@ -837,6 +896,7 @@ class Scenario(unittest.TestCase):
                 ('epoch_stuck', 'switch', {'switch_epoch_up'}),
                 ('pose_unrelated', 'switch', {'switch_pose_follows'}),
                 ('threat_slow', 'threat', {'threat_authority_in_2s'}),
+                ('no_carry', 'threat', {'threat_damage_carried'}),
                 ('hit_slow', 'hit', {'hit_authority_down_in_2s'}),
                 ('hit_one_side', 'hit', {'hit_condition_same', 'hit_beaten_one_both'}),
                 ('flap', 'spread', {'spread_handovers_max_6'}),
@@ -873,7 +933,9 @@ class Scenario(unittest.TestCase):
         self.assertGreaterEqual(v['replaced'], 2)                                   # the MULE walks away: s1 is put again, not only once
         self.assertLessEqual(v['replaced'], 12)
         pads = [x for x in w.sent if isinstance(x, tuple) and x[2] == 'pad' and x[0] == 'punch']
-        self.assertEqual(({x[3] for x in pads}, len(pads)), ({'press X 120;wait 180'}, 12))
+        self.assertEqual(({x[3] for x in pads}, len(pads)), ({'tap V 120;wait 180', 'tap C 150', 'key W 800'}, 14))
+        self.assertLess([x[3] for x in pads].index('tap C 150'), [x[3] for x in pads].index('key W 800'))   # asleep: woken, then stood up
+        self.assertEqual((v['woken'], v['s1_action_before']['napping'], v['s1_action_standing']['resting'], v['strikes_seen']), (2, True, False, 12))
         self.assertTrue(all(x[1] == 1 for x in pads))                               # only s1 punches
         self.assertEqual(v['mulehit_after'][1]['counters']['captured'], 12)
         self.assertEqual(v['mulehit_after'][0]['counters']['replayed'], 12)
@@ -892,12 +954,40 @@ class Scenario(unittest.TestCase):
         self.assertEqual(w.god, [True, True])                                       # the lab's godmode is back
         self.assertGreaterEqual(w.now - 1000, 20)
 
+    def test_punch_reads_the_authoritys_copy_after_the_hand_over(self):
+        # live lrm3 (2026-12-08): s0's fighting copy refused the replayed fists, s1's threat took the member after 4 presses and
+        # his fists then hit his own awake copy (stamina): the member was hurt, in the copy that counts
+        w, live, code = play('replays_refused', {'MULESAM_STAGES': 'punch'})
+        v = live.report['values']['punch']
+        self.assertEqual((code, failed(live)), (0, set()))
+        self.assertTrue(v['passed_to_s1'] and not v['settled_hurt'])
+        self.assertEqual((v['owner_hurt']['slot'], v['owner_hurt']['by'].split()[0]), (1, 'stamina'))
+        self.assertEqual(v['lives'][0][-1], 100)                                   # s0's copy (the old check's only read) never fell
+
+    def test_the_threat_hit_is_timed_from_its_command_and_its_damage_carried(self):
+        w, live, code = play(env={'MULESAM_STAGES': 'threat'})
+        v = live.report['values']['threat']
+        self.assertEqual((code, failed(live)), (0, set()))
+        self.assertLess(v['carried']['s0_copy'], 100); self.assertLessEqual(v['carried']['s1_copy'], v['carried']['s0_copy'] + 1)
+        self.assertGreaterEqual(v['passed_to_s1']['seconds_from_send'], 0)
+        self.assertIsNotNone(v['passed_to_s1']['in_game'])   # timed by the games' own lines
+
+    def test_the_hand_over_is_read_from_the_games_lines(self):
+        s1 = 'AUTHORITY group 6 mule member 0: this game takes it (threat, epoch 1, player 202 threat 3.61)\n'
+        s0 = '4 1990 0 AUTHORITY member 0 of trap tag 0: player 202 took it (epoch 1, was 201)\n'   # a game log's prefix is fine too
+        self.assertTrue(H.handover_lines(s0, s1))
+        self.assertFalse(H.handover_lines('', s1)); self.assertFalse(H.handover_lines(s0, ''))   # one side only
+        self.assertFalse(H.handover_lines(s0, s1.replace('(threat', '(nearer')))                 # a claim by distance is not the hit's
+
     def test_the_punch_button_is_the_one_asked_for(self):
         w, live, code = play('button_rb', {'MULESAM_STAGES': 'punch', 'MULESAM_PUNCH_BUTTON': 'RB'})
         self.assertEqual((code, failed(live)), (0, set()))
-        w, live, code = play(env={'MULESAM_STAGES': 'punch', 'MULESAM_PUNCH_BUTTON': 'Y'}, options=SOFT)           # the mod's melee is X: nothing lands
-        self.assertEqual(code, 1)
-        self.assertEqual(failed(live), {'punch_s1_captured_grew', 'punch_s0_replayed_grew', 'punch_replayed_from_s1', 'punch_member_hurt', 'punch_threat_s1_both'})
+        nothing = {'punch_s1_struck', 'punch_s1_captured_grew', 'punch_s0_replayed_grew', 'punch_replayed_from_s1', 'punch_member_hurt', 'punch_threat_s1_both'}
+        w, live, code = play(env={'MULESAM_STAGES': 'punch', 'MULESAM_PUNCH_BUTTON': 'LMB'}, options=SOFT)          # the melee is V: nothing lands
+        self.assertEqual((code, failed(live)), (1, nothing))
+        # the gamepad's X (the old default): an unfocused copy never reads its pad (live 2026-12-08): no strike, nothing lands
+        w, live, code = play(env={'MULESAM_STAGES': 'punch', 'MULESAM_PUNCH_BUTTON': 'X'}, options=SOFT)
+        self.assertEqual((code, failed(live)), (1, nothing))
 
     def test_punch_and_swing_do_not_apply_the_far_sam_rule(self):
         w, live, code = play(env={'MULESAM_STAGES': 'punch,swing'})
@@ -984,10 +1074,14 @@ class Scenario(unittest.TestCase):
                 ('no_replay', 'punch', {'punch_s0_replayed_grew', 'punch_replayed_from_s1', 'punch_member_hurt'}),
                 ('replay_wrong_player', 'punch', {'punch_replayed_from_s1'}),
                 ('no_hurt', 'punch', {'punch_member_hurt'}),
+                ('owner_unhurt', 'punch', {'punch_member_hurt'}),     # the live fight, and s1's own fists after the hand-over do not land
                 ('copy_early', 'punch', {'punch_s1_copy_not_early'}),
                 ('no_threat', 'punch', {'punch_threat_s1_both'}),
                 ('threat_one_side', 'punch', {'punch_threat_s1_both'}),
                 ('never_fights', 'punch', {'punch_s0_fighting'}),
+                ('rest_stays', 'punch', {'punch_s1_standing', 'punch_s1_struck', 'punch_s1_captured_grew', 'punch_s0_replayed_grew',
+                                         'punch_replayed_from_s1', 'punch_member_hurt', 'punch_threat_s1_both'}),
+                ('no_strike_flags', 'punch', {'punch_s1_struck'}),
                 ('swings_hurt', 'swing', {'swing_s1_blood_kept', 'swing_swings_cut_or_not_hurt'}),
                 ('swing_steal', 'swing', {'swing_authority_stays_s0'}),
                 ('never_fights', 'swing', {'swing_s0_fighting'})):

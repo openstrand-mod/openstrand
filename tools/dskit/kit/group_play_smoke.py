@@ -12,17 +12,12 @@ import re
 import shutil
 import subprocess
 import time
+import smokelib
 from feature_smoke import Runtime
 from group_live import server_policy, SHOWN
 
 
-def until(predicate, seconds, step=.5):
-    end = time.monotonic() + seconds
-    while time.monotonic() < end:
-        value = predicate()
-        if value: return value
-        time.sleep(step)
-    return predicate()
+until = smokelib.until_every(.5)
 
 
 class GroupRun:
@@ -55,7 +50,10 @@ class GroupRun:
         return self.lab / f's{slot}/redirect-data/mod' / f"{stem}-{run['pid']}-{run['created']:016x}.{suffix}"
 
     def log(self, slot):
-        try: return self.file(slot, 'mod', 'log').read_text(errors='replace')
+        path = self.file(slot, 'mod', 'log')
+        tails = self.__dict__.setdefault('tails', {}); t = tails.get(slot)
+        if t is None or t.path != path: t = tails[slot] = smokelib.LogTail(path)
+        try: return t.read()   # only the bytes appended since the last call
         except OSError: return ''
 
     def status(self, slot):

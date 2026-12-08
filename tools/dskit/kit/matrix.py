@@ -43,7 +43,7 @@ REFUSED = r'^(MSTATE|SPAWNMEMBERS|PORTER|MRESET|BOSSSTATE|SPAWNREG) refused'
 # The reads and commands this build of the mod answers (a row naming a token of the spec's missing_reads that is not
 # here is SKIP). MATRIX_READS adds more (comma separated).
 KNOWN = {'mstate', 'structstate', 'mreset', 'spawnmembers', 'porterstate', 'spawned', 'spawn', 'despawn', 'bosses', 'bossstate', 'groundz',
-         'targetinfo', 'aitarget', 'spawnmode', 'spawnpreload', 'godmode', 'scenefog', 'puppet.environment', 'puppet.job',
+         'spawnmode', 'spawnpreload', 'godmode', 'scenefog', 'puppet.environment', 'puppet.job',
          'puppet.ride', 'puppet.menu', 'puppet.double', 'sleep', 'pad'}
 OPS = {'==', '!=', '<', '<=', '>', '>=', 'in', 'contains', 'matches', 'count==', 'count>=', 'count<=', 'all==', 'all>=',
        'all<=', 'near', 'within_m', 'near_m', 'all_within_m', 'visited_m', 'covers', 'collinear_spacing_m'}
@@ -51,30 +51,7 @@ RESET_S, READ_S, GRACE_S, POLL_S = 90, 15, 20, 2.0
 ANCHOR_M, ANCHOR_READ_S = 3.0, 5   # a row starts without a goto when the porter is this close to the anchor (x, y)
 
 
-class LogTail:
-    """A growing log read like Path.read_text(errors='replace') (universal newlines), but only its appended bytes each
-    time: a cursor, an incremental decoder (a character or CRLF split across reads is joined). A log that shrank or
-    was replaced (another file id) is read again whole."""
-    def __init__(self, path, encoding=None):
-        import codecs, io, locale
-        self.path, self.encoding = Path(path), encoding or locale.getpreferredencoding(False)
-        self._codecs, self._io = codecs, io
-        self.reset()
-
-    def reset(self):
-        self.offset, self.ident, self.text = 0, None, ''
-        self.decoder = self._io.IncrementalNewlineDecoder(self._codecs.getincrementaldecoder(self.encoding)('replace'), True)
-
-    def read(self):
-        """The whole text so far; raises OSError when the log cannot be read."""
-        with open(self.path, 'rb') as f:
-            st = os.fstat(f.fileno()); ident = (st.st_dev, st.st_ino)
-            if ident != self.ident or st.st_size < self.offset:
-                self.reset(); self.ident = ident
-            f.seek(self.offset); data = f.read()
-        self.offset += len(data)
-        if data: self.text += self.decoder.decode(data)
-        return self.text
+from smokelib import LogTail   # the one incremental log reader (smokelib.py); matrix.LogTail stays its name here
 
 
 class Crash(Exception):

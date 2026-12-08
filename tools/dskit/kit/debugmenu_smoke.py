@@ -11,6 +11,9 @@ on, so one run reports every step (a step that throws is `STEP_ran: false` with 
     game axes, y north) within 1.5 m, east unchanged within 1.5 m. A second picture (`menu-log`, the menu's log lines).
  3. `run world.rain 60`: DEBUGMENU -> puppet.cargo rain 60, WEATHER test ... placed, and the weather smoke's reader
     (puppet.environment read, rain_from_map) below -0.5 within 60 s.
+ 5. `run players.crowd 2`: DEBUGMENU -> puppet.double crowd 2, CROWD wanted 2, and the mod's crowd line with at least one
+    body made within 30 s; `run players.crowd 0` after it (recorded). It replaced `players.peer` (the double of the
+    retired two-player link, gone from the menu on 2026-12-07).
  6. `run diag.ui`: a `UI state:` line after the menu's line.
  7. `run enemies.alarm` (an action the menu lists as not built yet, NOT_YET): refused "not yet", posted unchanged, refused +1.
  8. `run group.ping`: the menu closes (pressed key 0x42), PING sent on s0 and PING from Host Sam on s1 (groupextras).
@@ -64,6 +67,7 @@ check, report, ds, log = live.check, live.report, live.ds, live.log
 record = report.setdefault('record', {})
 RAIN_S = 60
 NORTH_M = 10
+CROWD = 2   # lab crowd bodies the players.crowd step asks for
 # mod testmode.cpp Materials: chiral crystals, metals, ceramics, chemicals, special alloys, resins (the largest crates)
 MATERIALS = (0x3325515b, 0x485b9f46, 0x09e6bb84, 0x2b555a36, 0x0f0cdc02, 0x0ae5c9ac)
 RESINS = 0x0782598d   # Resins (40), made live by the cargo smoke
@@ -183,6 +187,19 @@ def rain():
         v = rain_here(); readings.append(v); return v is not None and v < -0.5
     check('rain_map_wet', until(wet, RAIN_S, 3))
     report['rain_readings'] = readings[-8:]
+
+
+def crowd():
+    mark = len(log(0))
+    ds(0, 'cmd', 'puppet.menu', 'run', 'players.crowd', str(CROWD))
+    check('crowd_posted', after(0, mark, rf'^DEBUGMENU -> puppet\.double crowd {CROWD}$'))
+    check('crowd_taken', after(0, mark, rf'^CROWD wanted {CROWD}$'))
+    made = after(0, mark, rf'^CROWD wanted {CROWD} made [1-9].*$', 30)
+    check('crowd_made', made)
+    report['crowd'] = made
+    mark = len(log(0))
+    ds(0, 'cmd', 'puppet.menu', 'run', 'players.crowd', '0')
+    report['crowd_off'] = after(0, mark, r'^CROWD wanted 0$')
 
 
 def ui_line():
@@ -423,7 +440,7 @@ try:
     check('menu_ready', until(lambda: 'DEBUGMENU panel on: F7' in log(0), 60))
     first = menu()
     check('menu_on', first['on'] and first['ready'])
-    for name, body in (('f7', opens_with_f7), ('moveby', move_by), ('rain', rain), ('ui', ui_line),
+    for name, body in (('f7', opens_with_f7), ('moveby', move_by), ('rain', rain), ('crowd', crowd), ('ui', ui_line),
                        ('notyet', not_yet), ('ping', ping), ('nav', navigate), ('keyboard', keyboard_and_pad),
                        ('game_functions', game_functions), ('porter', porter_gauges), ('crates', crates),
                        ('vehicles', vehicles)):

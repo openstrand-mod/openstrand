@@ -20,6 +20,7 @@ import sys
 import traceback
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # dsconfig: beside the kit
 import dsconfig  # noqa: E402
+import smokelib
 from feature_smoke import Runtime, OPTIONS, parallel
 import fast
 
@@ -53,19 +54,7 @@ RUN_KEYS = {'tag', 'pass', 'live_verified', 'seconds', 'error', 'ending', 'warm'
             'resumed_from', 'log_marks', 'warnings'}
 
 
-def until(pred, seconds, step=None):
-    """PRED's first truthy value, or its last value after SECONDS. step None: as fast as PRED allows: a cheap predicate
-    (a log read) is asked again after 0.25 s, an expensive one (a native reader, a ds call, HTTP) after about as long
-    as it took, at most 2 s. An explicit step is kept (a fixed cadence on purpose)."""
-    end = time.monotonic() + seconds
-    while True:
-        asked = time.monotonic()
-        value = pred()
-        now = time.monotonic()
-        if value or now >= end:
-            return value
-        wait = step if step is not None else min(2.0, max(0.25, now - asked))
-        time.sleep(max(0.0, min(wait, end - now)))
+until = smokelib.until   # the one polling loop (smokelib.until: adaptive step, a last ask at the deadline)
 
 
 def level_key(oid):
@@ -175,7 +164,10 @@ class Live:
 
     def log(self, slot):
         path = self.log_path(slot)
-        return path.read_text(errors='replace') if path.exists() else ''
+        tails = self.__dict__.setdefault('tails', {}); t = tails.get(slot)
+        if t is None or t.path != path: t = tails[slot] = smokelib.LogTail(path)
+        try: return t.read()   # only the bytes appended since the last call
+        except OSError: return ''
 
     def since(self, slot):
         """This smoke's part of a game's log: from where it stood when the smoke attached (a warm session's log holds
@@ -308,23 +300,17 @@ class Live:
         return out
 
     def savebase(self, baseline):
-        # '--per-slot' (trio up --per-slot): slot N > 0 gets NAME-sN, the per-game test saves `trio snapshot --slot N` keeps.
-        per_slot = '--per-slot' in baseline
-        base = [b for b in baseline if b != '--per-slot']
         for slot in self.slots:   # one after the other: savebase keeps an unknown state as a baseline of its own
-            mine = [f'{base[0]}-s{slot}', *base[1:]] if per_slot and slot != 0 else base
-            subprocess.run(['python3', str(self.tools / 'savebase.py'), f's{slot}', *mine], check=True, capture_output=True)
+            subprocess.run(['python3', str(self.tools / 'savebase.py'), f's{slot}', *baseline], check=True, capture_output=True)
 
     def start_server(self, server_args=(), rankings=False):
         self.run.mkdir(parents=True, exist_ok=False)
         shutil.copy(self.mod / 'world/build/openstrand-server.exe', self.run / 'openstrand-server.exe')
-        if getattr(self, 'world_seed', None):   # trio up: the test save's server world (trio.world_seed)
-            shutil.copy(self.world_seed, self.run / 'world.json')
         with open(self.run / 'server.out', 'w') as output:
             self.runtime.spawn(['./openstrand-server.exe', '--port', str(self.port), '--data', 'world.json', '--log', 'events.log',
                 '--trace', 'calls.log', '--prefix', self.key, '--relay-port', str(self.relay), '--relay-key', self.key,
                 '--name', 'Smoke', *server_policy(rankings), *server_args], cwd=self.run, stdin=subprocess.DEVNULL,
-                stdout=output, stderr=subprocess.STDOUT, start_new_session=True, seeded=bool(getattr(self, 'world_seed', None)))
+                stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
         self.require('server_listening', until(lambda: 'listening' in (self.run / 'server.out').read_text(), 15, .4))
         for i, account in enumerate(ALL_ACCOUNTS[:len(self.slots)]):
             auth = self.http('GET', f'/k/{account}/auth/ds?provider=steam&display_name=' + ALL_NAMES[i].replace(' ', '%20') + '&code=00')
@@ -335,7 +321,7 @@ class Live:
     passes = {}   # slot -> ticket, relay token and id, notice token, account; made by start_keys_server
 
     def win(self, path):
-        return subprocess.run(['wslpath', '-w', str(path)], capture_output=True, text=True).stdout.strip()
+        return smokelib.win(path)
 
     def call(self, who, method, name, body):
         """One signed call of a launcher (`openstrand-server call`), its JSON answer."""
@@ -353,13 +339,11 @@ class Live:
         `live.start_server = live.start_keys_server`; `live.passes[slot]` holds them, `live.keys_configure` writes them."""
         self.run.mkdir(parents=True, exist_ok=False)
         shutil.copy(self.mod / 'world/build/openstrand-server.exe', self.run / 'openstrand-server.exe')
-        if getattr(self, 'world_seed', None):   # trio up: the test save's server world (trio.world_seed)
-            shutil.copy(self.world_seed, self.run / 'world.json')
         with open(self.run / 'server.out', 'w') as output:
             self.runtime.spawn(['./openstrand-server.exe', '--port', str(self.port), '--data', 'world.json', '--log', 'events.log',
                 '--trace', 'calls.log', '--prefix', self.key, '--relay-port', str(self.relay), '--relay-key', self.key,
                 '--name', 'Smoke', *server_policy(rankings), *server_args], cwd=self.run, stdin=subprocess.DEVNULL,
-                stdout=output, stderr=subprocess.STDOUT, start_new_session=True, seeded=bool(getattr(self, 'world_seed', None)))
+                stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
         self.require('server_listening', until(lambda: 'listening' in (self.run / 'server.out').read_text(), 15, .4))
         exe = self.run / 'openstrand-server.exe'
         self.passes = {}

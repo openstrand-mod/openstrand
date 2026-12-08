@@ -4,7 +4,7 @@
 // functions, calls (direct call/jmp rel), refs (every rip-relative operand), icalls
 // (call/jmp [reg+disp]), consts (large immediates), strings (ASCII/UTF-16), strrefs,
 // dptr (data pointers to function starts / strings), vtables + vslots, mem (every [base+index*scale+disp] operand with a
-// nonzero displacement: member accesses; rsp/rbp-based frame accesses only with --frame), jtab (MSVC/clang switch jump
+// nonzero displacement: member accesses; rsp-based frame accesses only with --frame; rbp-based ones always, flagged frame=1 when the function's rbp is a frame pointer), jtab (MSVC/clang switch jump
 // tables: case -> target) and functions.stub (bare ret / xor eax,eax;ret / mov al,1;ret stubs). All addresses are RVAs.
 // Build: see codedb.py (links capstone x86 + sqlite3). Static analysis only; never runs the game.
 #include <stdio.h>
@@ -120,6 +120,14 @@ static int jtab_try(csh cs,Hist*h,int n,uint32_t jaddr,uint32_t root,int jreg,sq
     sqlite3_bind_int64(sJ,5,k+bias);sqlite3_bind_int(sJ,6,tg[k]);sqlite3_bind_int(sJ,7,rel+2*byt);if(byt)sqlite3_bind_int64(sJ,8,T);else sqlite3_bind_null(sJ,8);stepreset(sJ); }
   return ok; }
 
+// Is operand o of this instruction a store destination? Capstone reports the memory operand of vmovss/vmovaps/... stores as READ,
+// so the mov family (and the other store-only forms) is classified by operand position: memory in operand 0 = written.
+static int store_form(const char*m,int nops){
+  if(nops<2&&strncmp(m,"set",3)&&strncmp(m,"stos",4)) return 0;
+  return !strncmp(m,"mov",3)||!strncmp(m,"vmov",4)||!strncmp(m,"vmaskmov",8)||!strncmp(m,"vpmaskmov",9)||!strncmp(m,"vextract",8)
+    ||!strncmp(m,"vpextr",6)||!strncmp(m,"pextr",5)||!strcmp(m,"extractps")||!strcmp(m,"vextractps")||!strncmp(m,"stos",4)||!strncmp(m,"set",3)
+    ||!strncmp(m,"vcompress",9)||!strncmp(m,"vpcompress",10)||!strncmp(m,"vpscatter",9)||!strncmp(m,"vscatter",8); }
+
 int main(int argc,char**argv){
   if(argc<3) die("usage: codedb IMAGE OUT.sqlite [--frame]");
   for(int i=3;i<argc;i++) if(!strcmp(argv[i],"--frame")) want_frame=1;
@@ -225,23 +233,26 @@ int main(int argc,char**argv){
     "CREATE TABLE dptr(at INTEGER, target INTEGER, kind INTEGER);"                                                         // kind 0 func start, 1 string
     "CREATE TABLE vtables(rva INTEGER PRIMARY KEY, nslots INTEGER);"
     "CREATE TABLE vslots(vtable INTEGER, slot INTEGER, func INTEGER);"
-    "CREATE TABLE mem(from_insn INTEGER, from_func INTEGER, disp INTEGER, base INTEGER, idx INTEGER, scale INTEGER, size INTEGER, kind INTEGER);" // base/idx 0..15 = rax..r15, NULL none; kind 0 read 1 write 2 lea 3 read+write
+    "CREATE TABLE mem(from_insn INTEGER, from_func INTEGER, disp INTEGER, base INTEGER, idx INTEGER, scale INTEGER, size INTEGER, kind INTEGER, frame INTEGER);" // frame 1 = rsp-based, or rbp-based in a function whose prologue makes rbp from rsp (a local/arg slot, not a member); base/idx 0..15 = rax..r15, NULL none; kind 0 read 1 write 2 lea 3 read+write
     "CREATE TABLE jtab(jmp_insn INTEGER, from_func INTEGER, tbl INTEGER, idx INTEGER, caseval INTEGER, target INTEGER, kind INTEGER, tbl2 INTEGER);"); // tbl = the table indexed by the case (the byte table for kind 2/3), tbl2 = the dword table behind it; kind 0 dword RVAs, 1 relative to the table, 2 byte index + dword RVAs
   SQ(db,"BEGIN");
   sqlite3_stmt *sC=prep(db,"INSERT INTO calls VALUES(?,?,?,?,?)"), *sR=prep(db,"INSERT INTO refs VALUES(?,?,?,?,?,?)"),
     *sI=prep(db,"INSERT INTO icalls VALUES(?,?,?,?,?,?)"), *sK=prep(db,"INSERT INTO consts VALUES(?,?,?,?,?)"),
     *sSR=prep(db,"INSERT INTO strrefs VALUES(?,?,?)"), *sF=prep(db,"INSERT INTO functions VALUES(?,?,?,?,?,?,?,?,?,?,?)"),
-    *sM2=prep(db,"INSERT INTO mem VALUES(?,?,?,?,?,?,?,?)"), *sJ=prep(db,"INSERT INTO jtab VALUES(?,?,?,?,?,?,?,?)");
+    *sM2=prep(db,"INSERT INTO mem VALUES(?,?,?,?,?,?,?,?,?)"), *sJ=prep(db,"INSERT INTO jtab VALUES(?,?,?,?,?,?,?,?)");
   size_t ncalls=0,nrefs=0,nic=0,nk=0,nsr=0,ninsn=0,nbad=0,nmem=0,njt=0,njsites=0,nstub=0,njreg=0;
-  Hist hist[NH]; int nh=0;
+  Hist hist[NH]; int nh=0; uint8_t*rbpfl=calloc(nF?nF:1,1);
   static const char*constops[]={"cmp","mov","movabs","test","and","or","xor","add","sub","imul","push",0};
   for(size_t fi=0;fi<nF;fi++){ Func*f=&F[fi]; uint32_t root=f->parent; size_t fin=0;
-    uint32_t a=f->start; nh=0;
+    uint32_t a=f->start; nh=0; long ri=findF(root); uint8_t*rbpf=&rbpfl[ri>=0?ri:fi]; int rbpframe=*rbpf||(ri>=0&&F[ri].frame==5); // unwind info names rbp as the frame register, or the prologue made it
     while(a<f->end){ const uint8_t*p=img+a; size_t n=f->end-a; uint64_t ad=imagebase+a;
       if(!cs_disasm_iter(cs,&p,&n,&ad,ins)){ a++; nbad++; continue; }
       fin++; cs_x86*x=&ins->detail->x86; uint32_t iaddr=a; a+=ins->size;
       const char*m=ins->mnemonic;
       int isc=(ins->id==X86_INS_CALL), isj=(ins->id==X86_INS_JMP);
+      if(x->op_count==2&&x->operands[0].type==X86_OP_REG&&canon(cs,x->operands[0].reg)==5){   // rbp becomes a frame pointer: mov rbp,rsp / lea rbp,[rsp+X]
+        if(ins->id==X86_INS_MOV&&x->operands[1].type==X86_OP_REG&&canon(cs,x->operands[1].reg)==4) rbpframe=1;
+        else if(ins->id==X86_INS_LEA&&x->operands[1].type==X86_OP_MEM&&canon(cs,x->operands[1].mem.base)==4) rbpframe=1; }
       if((isc||isj)&&x->op_count==1&&x->operands[0].type==X86_OP_IMM){ uint64_t t=x->operands[0].imm; if(t>=imagebase&&t<imagebase+imgsize){ uint32_t to=(uint32_t)(t-imagebase); long tf=findF(to); uint32_t tfs=tf>=0?F[tf].parent:0;
           if(isc||tfs!=root){ sqlite3_bind_int(sC,1,iaddr);sqlite3_bind_int(sC,2,root);sqlite3_bind_int(sC,3,to);if(tf>=0)sqlite3_bind_int(sC,4,tfs);else sqlite3_bind_null(sC,4);sqlite3_bind_int(sC,5,isj);stepreset(sC);ncalls++; } } }
       if(isj&&x->op_count==1&&x->operands[0].type==X86_OP_REG){ njreg++; int e=jtab_try(cs,hist,nh,iaddr,root,canon(cs,x->operands[0].reg),sJ); if(e){njt+=e;njsites++;} else if(getenv("CODEDB_DEBUG")) fprintf(stderr,"nojt %x\n",iaddr); }
@@ -251,14 +262,15 @@ int main(int argc,char**argv){
       for(int o=0;o<x->op_count;o++){ cs_x86_op*op=&x->operands[o];
         if(op->type==X86_OP_MEM&&op->mem.base!=X86_REG_RIP&&!isc&&!isj&&op->mem.disp!=0&&!op->mem.segment&&ins->id!=X86_INS_NOP&&(op->mem.base||op->mem.index)){
           int bc=canon(cs,op->mem.base), ic=canon(cs,op->mem.index);
-          if(want_frame||(bc!=4&&bc!=5)){ int acc=(op->access&CS_AC_READ?1:0)|(op->access&CS_AC_WRITE?2:0); int mk=ins->id==X86_INS_LEA?2:acc==2?1:acc==3?3:0;
+          if(want_frame||bc!=4){ int acc=(op->access&CS_AC_READ?1:0)|(op->access&CS_AC_WRITE?2:0); if(o==0&&store_form(m,x->op_count)) acc=2; int mk=ins->id==X86_INS_LEA?2:acc==2?1:acc==3?3:0;
+            int isframe=bc==4||(bc==5&&rbpframe);
             sqlite3_bind_int(sM2,1,iaddr);sqlite3_bind_int(sM2,2,root);sqlite3_bind_int64(sM2,3,op->mem.disp);
             if(bc>=0)sqlite3_bind_int(sM2,4,bc);else sqlite3_bind_null(sM2,4);
             if(ic>=0)sqlite3_bind_int(sM2,5,ic);else sqlite3_bind_null(sM2,5);
-            sqlite3_bind_int(sM2,6,ic>=0?op->mem.scale:0);sqlite3_bind_int(sM2,7,op->size);sqlite3_bind_int(sM2,8,mk);stepreset(sM2);nmem++; } }
+            sqlite3_bind_int(sM2,6,ic>=0?op->mem.scale:0);sqlite3_bind_int(sM2,7,op->size);sqlite3_bind_int(sM2,8,mk);sqlite3_bind_int(sM2,9,isframe);stepreset(sM2);nmem++; } }
         if(op->type==X86_OP_MEM){
           if(op->mem.base==X86_REG_RIP){ int64_t t=(int64_t)(imagebase+iaddr+ins->size)+op->mem.disp-(int64_t)imagebase; if(t>=0&&t<(int64_t)imgsize){
-              sqlite3_bind_int(sR,1,iaddr);sqlite3_bind_int(sR,2,root);sqlite3_bind_int64(sR,3,t);sqlite3_bind_int(sR,4,kind);sqlite3_bind_int(sR,5,op->size);sqlite3_bind_int(sR,6,(op->access&CS_AC_WRITE)?1:0);stepreset(sR);nrefs++;
+              sqlite3_bind_int(sR,1,iaddr);sqlite3_bind_int(sR,2,root);sqlite3_bind_int64(sR,3,t);sqlite3_bind_int(sR,4,kind);sqlite3_bind_int(sR,5,op->size);sqlite3_bind_int(sR,6,((op->access&CS_AC_WRITE)||(o==0&&store_form(m,x->op_count)))?1:0);stepreset(sR);nrefs++;
               long si=findS((uint32_t)t); if(si>=0){ sqlite3_bind_int64(sSR,1,S[si].rva);sqlite3_bind_int(sSR,2,iaddr);sqlite3_bind_int(sSR,3,root);stepreset(sSR);nsr++; } } }
           else if((isc||isj)&&o==0){ sqlite3_bind_int(sI,1,iaddr);sqlite3_bind_int(sI,2,root);sqlite3_bind_int64(sI,3,op->mem.disp);
             if(op->mem.base)sqlite3_bind_text(sI,4,cs_reg_name(cs,op->mem.base),-1,SQLITE_STATIC);else sqlite3_bind_null(sI,4);
@@ -267,7 +279,7 @@ int main(int argc,char**argv){
         else if(op->type==X86_OP_IMM && !isc && !isj){ int ok=0; for(int c=0;constops[c];c++) if(!strcmp(m,constops[c])){ok=1;break;}
           int64_t v=op->imm; if(ok&&(v>=0x10000||v<=-0x10000)){ uint64_t u=(uint64_t)v; int sz=op->size; if(sz==4)u&=0xffffffffu; else if(sz==2)u&=0xffff;
             sqlite3_bind_int(sK,1,iaddr);sqlite3_bind_int(sK,2,root);sqlite3_bind_int64(sK,3,(int64_t)u);sqlite3_bind_text(sK,4,m,-1,SQLITE_STATIC);sqlite3_bind_int(sK,5,sz);stepreset(sK);nk++; } } } }
-    ninsn+=fin;
+    *rbpf=(uint8_t)rbpframe; ninsn+=fin;
     sqlite3_bind_int(sF,1,f->start);sqlite3_bind_int(sF,2,f->end);sqlite3_bind_int(sF,3,f->unwind);sqlite3_bind_int(sF,4,f->flags);sqlite3_bind_int(sF,5,f->prolog);sqlite3_bind_int(sF,6,f->frame);sqlite3_bind_int(sF,7,f->handler);sqlite3_bind_int(sF,8,f->parent);sqlite3_bind_int(sF,9,f->kind);sqlite3_bind_int(sF,10,(int)fin);
     { int sk=(f->parent==f->start&&f->end-f->start<=8)?stub_kind(img+f->start,f->end-f->start):0; if(sk) nstub++; sqlite3_bind_int(sF,11,sk); }
     stepreset(sF);

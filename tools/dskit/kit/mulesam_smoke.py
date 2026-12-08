@@ -27,7 +27,12 @@ switch        engaged s0 (8 m), s1 40 m; then s1 is put 6 m from the member and 
               <= 6 degrees over 10 s).
 threat        s0 engaged at 10 m, s1 at 30 m; s1 lands a simulated hit on its puppet (HIT_VERB `enemyhit tag K member M LIFE
               STAMINA KIND`, NOT yet in the mod: the stage is skipped, with the reason, when the mod answers unknown or nothing):
-              authority passes to s1 within 2 s in both games.
+              authority passes to s1 within 2 s in both games (the mod's sight rule is off in both, `muleengage off`, given back
+              after: with it a MULE that saw s0 charged him, and once it fights s0 in melee the rule rightly keeps it there, as
+              s1 30 m off is never 8 m nearer even at the 4-point threat cap; full runs lsm1 and lsm3 2026-12-08), counted from the moment the hit's command is in s1's mod folder
+              (the kit's own subprocess and the first wait are not the mod's); the copy s1's game woke starts from what s0's copy
+              had left (the mod carries the old authority's last said life and stamina at a hand-over): s1's row life within 1% of
+              full of s0's copy, not back to full.
 hit           the same layout; the hit is a knock-out: the authority's copy (s0) is down within 2 s (`lifestate`), then both copies
               show down with the same condition and both groups count one beaten (`mstate`).
 spread        4 MULEs, both Sams MULESAM_SPREAD_M (20) apart among them: after 15 s each Sam has at least one member (by each
@@ -46,13 +51,25 @@ punch         (native hits: `mulehit stats`, `ENEMYHIT replayed`/`settled`; the 
               from it, s1's 40 m; the MULE fights s0 (s0's `authority` row says `engaged fighting`); then s1's porter is put
               PUNCH_M (1.4 m) from the member's CURRENT place (s1's `spawnmembers`, the member walks: read again before every
               press and put again when more than 2 m off) facing it (`puppet.ride place X Y Z HEADING`) and presses the punch
-              button (MULESAM_PUNCH_BUTTON, default X = melee on the pad) 12 times, 120 ms each, 500 ms apart (`pad`). Before
+              button (MULESAM_PUNCH_BUTTON, default V = the game's Melee key) 12 times, 120 ms each, 500 ms apart (`pad`).
+              Live 2026-12-08 (lrw1): the scripted GAMEPAD does not reach s1's game (not the foreground window: a 4 s stick
+              moved him 0.00 m while `key W` walked him), so X/RB/RT never struck; and an idle porter sits down and naps by
+              himself (action flags TAKE_A_BREAK, _SLEEPING, _NAP), where the Melee key does nothing. So before the presses
+              s1's action flags are read (group_features_read.py porter_action) and a resting porter is stood up: asleep,
+              `tap C 150` wakes him to sitting (W does nothing then), sitting, `key W 800` stands him up (up to 4 steps);
+              after each press the flags are read again: COMBO_* set = Sam struck. Before
               and after, in both copies: `mulehit stats` (`MULEHIT installed yes watched N builds N captured N rejected N passed
               N foreign N duplicates N mine N swings_cut N replayed N ...`, `MULEHIT last ..`), s0's `ENEMYHIT replayed` and
               `ENEMYHIT settled ... stamina a -> b` lines, the `AUTHORITY` rows (cond, life, threat_pP), pictures of the screens (live.pictures, s1's is the one to
-              look at) at the start and the end of the punching. Checks: s1 captured grew; s0 replayed grew and a replay is
-              `from` s1's player id; s0's member lost life or stamina or is no longer up; s1's own copy did not fall before s0's did;
-              s1's threat above 0 in both games. Whether the authority passes to s1 is recorded, not judged.
+              look at) at the start and the end of the punching. Checks: s1 stands before the presses; s1 struck (a combo
+              flag after a press); s1 captured grew; s0 replayed grew and a replay is
+              `from` s1's player id; the MULE lost life or stamina or is no longer up in the copy that counts, the authority's: each
+              read's owner row (the game whose row says `mine yes`; rows carry `life` and `stamina` now/full) compared within one
+              owner and epoch, or an `ENEMYHIT settled` fall in either game. With authority the copy that counts moves: s1's hits
+              raise his threat and after about four presses s1's game takes the member (by design), so from then on his fists
+              hit his own, awake copy, and a check that only reads s0's copy (lrm3, 2026-12-08) misses them; s0's copy also
+              refuses some replayed fists while it fights s0 (the MULE's own reject predicate, lrm2-6: 4 of 15 landed). s1's own
+              copy did not fall before s0's did; s1's threat above 0 in both games. Whether the authority passes to s1 is recorded.
 swing         the MULE fights s0 at 2 m (engaged fighting); the authority is pinned on s0 in both copies (`authority give tag K
               member 0 <s0 player>`, given back at the end); s1's porter is put 1.5 m beside the MULE (north of it) and stands 20 s
               with `godmode off` in s1 (restored after; the stage records whether the mod said `GODMODE off`; without that only the
@@ -73,8 +90,8 @@ LAB RULE EXCEPTION: the far-Sam rule (25 m) is about targeting. punch and swing 
 beside a puppet), so s1 is put at the member on purpose and no `far_ge_25m` check is made; s1 is 40 m away only until the MULE
 fights s0. camp has no fight.
 
-Environment: MULESAM_STAGES (comma list, default all; MULESAM_CAMP=1 makes it camp only), MULESAM_PUNCH_BUTTON (X; a pad button or
-A+B style list), MULESAM_CAMP_AT (X,Y,Z), MULESAM_AT (X,Y,Z start, default as convoytraps), MULESAM_GODMODE
+Environment: MULESAM_STAGES (comma list, default all; MULESAM_CAMP=1 makes it camp only), MULESAM_PUNCH_BUTTON (V, the Melee key; LMB
+the mouse's left button; or a pad button / A+B list, which only a focused copy reads), MULESAM_CAMP_AT (X,Y,Z), MULESAM_AT (X,Y,Z start, default as convoytraps), MULESAM_GODMODE
 (on|off), MULESAM_KIND (mule), MULESAM_AGREE_S (20: how long a stage waits for the first agreement), MULESAM_SETTLE (15),
 MULESAM_SPREAD_M (20), MULESAM_HIT_THREAT ('300 0 0': LIFE STAMINA KIND of the plain hit), MULESAM_HIT_KO ('0 1500 0 knocked'),
 MULESAM_DISCONNECT. The hit arguments are a guess at the verb until it exists: they are in the plan and the report.
@@ -92,6 +109,11 @@ JOBS = dict(engage_s0='msengage0', engage_s1='msengage1', switch='msswitch', thr
             unable='msunable', lost='mslost', punch='mspunch', swing='msswing')   # camp has no job: the world's own camp
 JOB_STAGES = tuple(s for s in STAGES if s in JOBS)
 PAD_BUTTONS = ('A', 'B', 'X', 'Y', 'LB', 'RB', 'LS', 'RS', 'LT', 'RT')
+MOUSE_PUNCH = {'LMB': 'click L', 'V': 'tap V'}   # keyboard and mouse presses (the pad script's raw-input path): the mouse's left
+# button, and V = the copies' bindings.cfg Action_kDSFunctionAction_Melee (Sam's strike; the default)
+WAKE = 'key W 800'               # stands a sitting porter up (live 2026-12-08: 'key W 150' did not, 'key W 800' and 1000 did)
+WAKE_NAP = 'tap C 150'           # wakes a napping porter to sitting (W does nothing while he sleeps; C = take a break)
+WAKE_TRIES, WAKE_S = 4, 4.0
 PUNCHES, PUNCH_MS, PUNCH_EVERY_MS, RELEASE_GAP_MS = 12, 120, 500, 200   # presses, held ms, start to start, the pad's gap after a press
 PUNCH_M, PUNCH_REPLACE_M = 1.4, 2.0     # where s1 is put from the member, and how far off he may drift before he is put again
 BESIDE_M, STAND_S, SWING_FIGHT_M = 1.5, 20.0, 2.0
@@ -106,6 +128,9 @@ LAB_FAR_MIN_M = 25.0             # the Sam that is not targeted stands at least 
 COPY_M, COPY_WINDOW_S, COPY_MIN_PAIRS = 1.5, 10.0, 8   # the copies' places: pairs read at once for this long
 SWITCH_S, SWITCH_ATTACK_S, POSE_WINDOW_S, POSE_MEDIAN_DEG = 4.0, 10.0, 10.0, 6.0
 THREAT_S, HIT_S, HIT_BOTH_S, UNABLE_S, LOST_S = 2.0, 2.0, 6.0, 4.0, 5.0
+CARRY_FRACTION = 0.01            # threat: the woken copy's life within this share of full of the old authority's copy
+ASK_STEP_S = 0.05                # a read's answer is looked for in the log this often (a log read is cheap; 0.25 s made each read
+                                 # ~0.35 s and the spread poll ~2 Hz, lrm3 2026-12-08)
 SPREAD_SPLIT_S, SPREAD_WINDOW_S, MAX_HANDOVERS, DOUBLE_CLAIM_S, POLL_S = 15.0, 30.0, 6, 1.0, 0.2
 POLL_GAP_P90_S = 0.75            # the double-claim check resolves one second only when most reads are this close
 UNABLE_RANGE_M = 80.0            # the other Sam must be within this for a member to pass to him
@@ -133,9 +158,9 @@ def settings(env=os.environ):
         raise ValueError('MULESAM_STAGES: some of ' + ','.join(STAGES))
     if camp and stages != ['camp']:
         raise ValueError('MULESAM_CAMP=1 is a camp-only run (its configs differ): MULESAM_STAGES=camp')
-    button = env.get('MULESAM_PUNCH_BUTTON', 'X')
-    if not all(b in PAD_BUTTONS for b in button.split('+')):
-        raise ValueError('MULESAM_PUNCH_BUTTON: ' + ' '.join(PAD_BUTTONS) + ' (A+B holds two)')
+    button = env.get('MULESAM_PUNCH_BUTTON', 'V')
+    if button not in MOUSE_PUNCH and not all(b in PAD_BUTTONS for b in button.split('+')):
+        raise ValueError('MULESAM_PUNCH_BUTTON: ' + ' '.join(PAD_BUTTONS) + ' (A+B holds two), or ' + ' '.join(MOUSE_PUNCH))
     god = env.get('MULESAM_GODMODE', 'on')
     if god not in ('on', 'off'):
         raise ValueError('MULESAM_GODMODE: on or off (lab_godmode of both copies)')
@@ -211,6 +236,9 @@ def script(stage, S):
     if stage in ('threat', 'hit'):
         args = S['hit_threat'] if stage == 'threat' else S['hit_ko']
         parts['act'] = [('s1', 'puppet.cargo', f'{HIT_VERB} tag {{K1}} member 0 {args}')]
+    if stage == 'threat':   # the sight rule off while it runs: the MULE does not charge s0 and change the geometry the rule is judged in
+        parts['quiet'] = [('both', 'puppet.cargo', 'muleengage off')]
+        parts['restore'] = [('both', 'puppet.cargo', 'muleengage on')]
     if stage == 'hit':
         parts['reads'] += [('read', 'puppet.cargo', 'lifestate tag {K}'), ('read', 'puppet.cargo', 'mstate all')]
     if stage == 'unable':
@@ -222,7 +250,10 @@ def script(stage, S):
         parts['reads'] += [('read', 'puppet.cargo', 'mulehit stats')]
     if stage == 'punch':
         wait = max(0, PUNCH_EVERY_MS - PUNCH_MS - RELEASE_GAP_MS)
-        parts['act'] = [('s1', 'puppet.ride', 'place {PUNCHAT}'), ('s1', 'pad', f"press {S['punch_button']} {PUNCH_MS};wait {wait}")]
+        press = MOUSE_PUNCH.get(S['punch_button'], 'press ' + S['punch_button'])
+        parts['act'] = [('s1', 'pad', WAKE_NAP), ('s1', 'pad', WAKE), ('s1', 'puppet.ride', 'place {PUNCHAT}'),
+                        ('s1', 'pad', f"{press} {PUNCH_MS};wait {wait}")]
+        parts['reads'] += [('read', 'reader', 'porter_action')]
     if stage == 'swing':
         pin = [('s0', 'puppet.cargo', 'authority give tag {K0} member 0 {ID0}'), ('s1', 'puppet.cargo', 'authority give tag {K1} member 0 {ID0}')]
         unpin = [('s0', 'puppet.cargo', 'authority give tag {K0} member 0 auto'), ('s1', 'puppet.cargo', 'authority give tag {K1} member 0 auto')]
@@ -232,7 +263,7 @@ def script(stage, S):
 
 
 def flat(parts):
-    return [c for k in ('prelude', 'fire', 'place', 'act', 'restore', 'end', 'reads') for c in parts.get(k, [])]
+    return [c for k in ('quiet', 'prelude', 'fire', 'place', 'act', 'restore', 'end', 'reads') for c in parts.get(k, [])]
 
 
 COMMON = [('STAGE_reset_clean', 'mreset answered clean in both (soft)'), ('STAGE_ready_both', 'the job loaded and ready in both'),
@@ -251,7 +282,8 @@ CHECKS = {   # stage: [(check, what it judges)]; the plan prints them, the run m
                ('switch_pose_follows', 'enemypose.py: s0\'s puppet within 6 degrees (median) of s1\'s copy over 10 s'),
                ('switch_far_ge_25m', 'LAB RULE: the Sam not targeted (s1, then s0) at least 25 m from the member, every read')],
     'threat': [('threat_start_agrees', 'before: authority on s0 (10 m), s1 30 m'), ('threat_hit_answered', 'the mod answers the hit verb (else the stage is skipped)'),
-               ('threat_authority_in_2s', 'after s1\'s hit on its puppet: both games agree on s1 within 2 s'),
+               ('threat_authority_in_2s', 'after s1\'s hit on its puppet: both games\' rows agree on s1, and within 2 s of the command by the games\' own lines (s1\'s threat claim and s0 hearing it, watched in the logs; the reads\' time when a line is missing)'),
+               ('threat_damage_carried', 's1\'s woken copy starts from s0\'s copy\'s life (within 1% of full), not back to full'),
                ('threat_far_ge_25m', 'LAB RULE: s1 at least 25 m from the member before the hit')],
     'hit': [('hit_start_agrees', 'before: authority on s0 (10 m), s1 30 m'), ('hit_answered', 'the mod answers the hit verb (else the stage is skipped)'),
             ('hit_authority_down_in_2s', 'after s1\'s knock-out hit: the authority\'s copy (s0) reads down within 2 s'),
@@ -271,10 +303,12 @@ CHECKS = {   # stage: [(check, what it judges)]; the plan prints them, the run m
 CHECKS.update({
     'punch': [('punch_installed_both', 'both copies answer `mulehit stats` with MULEHIT installed yes (else the stage is skipped)'),
               ('punch_s0_fighting', 'before: s0\'s authority row says engaged fighting (the MULE fights s0)'),
+              ('punch_s1_standing', 'before the presses s1\'s porter is not resting (action flags TAKE_A_BREAK* clear; woken with W if he was)'),
               ('punch_presses_sent', 'every press was sent (12 x the pad script) and every pad script finished'),
+              ('punch_s1_struck', 's1\'s porter ran a melee combo (action flag COMBO_* read after a press): the press is Sam\'s strike'),
               ('punch_s1_captured_grew', 'MULEHIT captured grew in s1\'s game'), ('punch_s0_replayed_grew', 'MULEHIT replayed grew in s0\'s game'),
               ('punch_replayed_from_s1', 'an ENEMYHIT replayed line in s0\'s log is from s1\'s player id'),
-              ('punch_member_hurt', 'the member lost life or stamina (ENEMYHIT settled / the authority row) or is no longer up in s0\'s game'),
+              ('punch_member_hurt', 'the authority\'s copy (each read\'s `mine yes` row, within one owner and epoch) lost life or stamina or is no longer up, or an ENEMYHIT settled fall'),
               ('punch_s1_copy_not_early', 'the life of s1\'s own copy did not fall before s0\'s'),
               ('punch_threat_s1_both', 'threat_p<s1> above 0 in both games\' rows')],
     'swing': [('swing_installed_both', 'both copies answer `mulehit stats` with MULEHIT installed yes (else the stage is skipped)'),
@@ -529,14 +563,47 @@ def row_life(row):
     return CT.num(str(v).split('/')[0]) if v is not None else None
 
 
-def row_hurt(before, after, member=0):
-    """The member's row after shows less life than before, or a condition other than up."""
-    b = next((r for r in before or [] if r.get('member') == member), None)
-    a = next((r for r in after or [] if r.get('member') == member), None)
-    if not a:
-        return False
-    lb, la = row_life(b), row_life(a)
-    return bool(la is not None and lb is not None and la < lb - 1e-6) or a.get('cond') not in (None, 'up')
+def row_stamina(row):
+    """The copy's stamina of an `authority` row (`stamina 1050.00/1500.00`, mods since 2026-12-08), or None."""
+    v = (row or {}).get('stamina')
+    return CT.num(str(v).split('/')[0]) if v is not None else None
+
+
+def handover_lines(log0, log1):
+    """Whether the games' own lines after a threat hit say the hand-over is done: s1's claim (`this game takes it
+    (threat`) and s0 hearing it (`player P took it`). The mod log carries no clock, so the threat stage watches for them
+    (a log read is cheap, every ASK_STEP_S) and takes the time it saw both; the rows' reads add 0.1-0.5 s per game."""
+    pfx = r'^(?:\d+ \d+ [0-9a-fA-F]+ )?AUTHORITY '
+    return bool(re.search(pfx + r'group \d+ \S+ member 0: this game takes it \(threat', log1, re.M)
+                and re.search(pfx + r'member 0 of trap tag \d+: player \d+ took it', log0, re.M))
+
+
+def owner_sample(rows0, rows1, member=0):
+    """The member's row of the game that says it is the authority (`mine yes`) in one read of both games: dict(slot, epoch,
+    life, stamina, cond), None when neither game (or both: a hand-over in flight) says mine."""
+    rs = [next((r for r in rows or [] if r.get('member') == member), None) for rows in (rows0, rows1)]
+    mine = [s for s in (0, 1) if rs[s] and rs[s].get('mine') is True]
+    if len(mine) != 1:
+        return None
+    r = rs[mine[0]]
+    return dict(slot=mine[0], epoch=r.get('epoch'), life=row_life(r), stamina=row_stamina(r), cond=r.get('cond'))
+
+
+def owner_hurt(samples):
+    """The authority's copy was hurt: within one owner and epoch (a hand-over wakes another copy, whose pools are its own) a
+    later read shows less life or stamina than that owner's first, or any owner read is not up. dict(ok, by, at)."""
+    first = {}
+    for i, s in enumerate(x for x in samples if x):
+        if s['cond'] not in (None, 'up'):
+            return dict(ok=True, by='cond ' + str(s['cond']), at=i, slot=s['slot'])
+        k = (s['slot'], s['epoch'])
+        if k not in first:
+            first[k] = s; continue
+        f = first[k]
+        for what in ('life', 'stamina'):
+            if f[what] is not None and s[what] is not None and s[what] < f[what] - 1e-3:
+                return dict(ok=True, by=f'{what} {f[what]:g} -> {s[what]:g}', at=i, slot=s['slot'])
+    return dict(ok=False, by=None, at=None, slot=None)
 
 
 def player_of(text, fallback):
@@ -737,7 +804,7 @@ def ask(slot, line, end, secs=READ_S):
     """A read: (its answer text, the monotonic time it was complete, its round trip in s); ('', None, secs) unanswered."""
     mark, asked = len(log(slot)), time.monotonic()
     ds(slot, 'cmd', 'puppet.cargo', *line.split())
-    text = until(lambda: (lambda t: t if re.search(end, t, re.M) else '')(log(slot)[mark:]), secs)
+    text = until(lambda: (lambda t: t if re.search(end, t, re.M) else '')(log(slot)[mark:]), secs, step=ASK_STEP_S)
     done = time.monotonic()
     return (text, done, round(done - asked, 2)) if text else ('', None, round(done - asked, 2))
 
@@ -759,6 +826,15 @@ def members_read(slot, tag):
 def authority_all(slot, tag):
     text, at, rtt = ask(slot, f'authority tag {tag}', r'^(?:\d+ \d+ [0-9a-fA-F]+ )?AUTHORITY \d+ member\(s\)')
     return CT.authority_rows(text), at, rtt
+
+
+def action_read(slot):
+    """The porter's action flags (group_features_read.py porter_action: flags, named, resting, striking), None unread."""
+    try:
+        return live.reader(slot, 'porter_action')
+    except Exception as error:   # a failed read is recorded as nothing, never as a standing or striking porter
+        report.setdefault('read_errors', []).append(f'porter_action s{slot}: {str(error)[-200:]}')
+        return None
 
 
 def porter_read(slot):
@@ -983,10 +1059,12 @@ def switch(ctx):
 
 
 def hit_answer(ctx, stage):
-    """Sends the stage's act (s1's hit on its puppet) and reads the mod's answer (verb_answer: unbuilt, or an ENEMYHIT line)."""
-    mark = len(log(1))
+    """Sends the stage's act (s1's hit on its puppet) and reads the mod's answer (verb_answer: unbuilt, or an ENEMYHIT line).
+    Sets ctx['hit_at']: the moment the command was in s1's mod folder (send returned), the origin of the stage's timings."""
+    mark = len(log(1)); ctx['hit_marks'] = (len(log(0)), mark)
     send(script(stage, S)['act'], dict(K1=ctx['tags'][1]))
-    time.sleep(1.0)
+    ctx['hit_at'] = time.monotonic()
+    until(lambda: re.search(r'^(?:\d+ \d+ [0-9a-fA-F]+ )?ENEMYHIT\b', log(1)[mark:], re.M), 1.0, step=ASK_STEP_S)   # an unbuilt verb: the whole second, as before
     answer = verb_answer(log(1)[mark:], HIT_VERB.upper())
     values(stage)['verb_answer'] = answer
     return answer
@@ -994,6 +1072,7 @@ def hit_answer(ctx, stage):
 
 def threat(ctx):
     stage = 'threat'
+    ctx['restore_on'] = True; send(script(stage, S)['quiet'])   # given back by finish_stage, whatever happens
     ok, st = setup_engaged(ctx, 0)
     check('threat_start_agrees', ok)
     if not ok:
@@ -1002,12 +1081,29 @@ def threat(ctx):
     sent = time.monotonic()
     answer = hit_answer(ctx, stage)
     if not answer['answered']:
-        skip_stage(ctx, f"the mod does not know {HIT_VERB} yet ({answer['why']})", 'threat_hit_answered', 'threat_authority_in_2s')
+        skip_stage(ctx, f"the mod does not know {HIT_VERB} yet ({answer['why']})", 'threat_hit_answered', 'threat_authority_in_2s', 'threat_damage_carried')
         return
     check('threat_hit_answered', True)
-    ok, secs, st = poll_agreement(ctx, 1, THREAT_S + 4, 1, since=sent)
-    values(stage)['passed_to_s1'] = dict(seconds=secs, rows=st.get('rows'), agreement=st.get('agree'), rtt=st.get('rtt'))
-    check('threat_authority_in_2s', ok and secs is not None and secs <= THREAT_S)
+    def places(slot):   # where each game has the member and its porter: the threat rule weighs those distances (no check)
+        ms = members_read(slot, ctx['tags'][slot])[0]
+        return ms and dict(at=ms[0]['position'], porter_m=ms[0].get('porter_m'))
+    m0, m1 = ctx['hit_marks']
+    seen = until(lambda: handover_lines(log(0)[m0:], log(1)[m1:]), THREAT_S + 4, step=ASK_STEP_S)
+    in_game = round(time.monotonic() - ctx['hit_at'], 2) if seen else None
+    ok, secs, st = poll_agreement(ctx, 1, THREAT_S + 4, 1, since=ctx['hit_at'])
+    values(stage)['places_after'] = both(places)
+    values(stage)['passed_to_s1'] = dict(seconds=secs, rows=st.get('rows'), agreement=st.get('agree'), rtt=st.get('rtt'),
+                                         seconds_from_send=round(ctx['hit_at'] - sent, 2), in_game=in_game)
+    # Both games' rows must agree (read); the time is when the games' lines said it, else the reads' (slower).
+    took = in_game if in_game is not None else secs
+    check('threat_authority_in_2s', ok and took is not None and took <= THREAT_S)
+    rows = st.get('rows') or [[], []]
+    old, new_ = (next((r for r in rows[s] or [] if r.get('member') == 0), None) for s in (0, 1))
+    full = CT.num(str((old or {}).get('life', '')).split('/')[-1]) if old else None
+    carried = dict(s0_copy=row_life(old), s1_copy=row_life(new_), full=full)
+    values(stage)['carried'] = carried
+    check('threat_damage_carried', ok and None not in carried.values() and carried['s0_copy'] < full - 1e-3
+          and carried['s1_copy'] <= carried['s0_copy'] + CARRY_FRACTION * full)
 
 
 def hit(ctx):
@@ -1182,24 +1278,35 @@ def punch(ctx):
     around_member(ctx, R['near'], R['far'], R['near_m'], R['far_m'])
     tags = ctx['tags']
     fight_ready(ctx, stage)
+    act = script(stage, S)['act']
+    v['s1_action_before'], v['woken'] = action_read(1), 0
+    rest = v['s1_action_before']
+    while rest is not None and rest['resting'] and v['woken'] < WAKE_TRIES:   # an idle porter sits down and naps: no strike from there
+        napping = rest.get('napping')                     # asleep: C wakes him to sitting; sitting: W stands him up
+        send([act[0] if napping else act[1]]); v['woken'] += 1
+        until(lambda: (lambda a: a is not None and not (a['napping'] if napping else a['resting']))(action_read(1)), WAKE_S, step=0.5)
+        rest = action_read(1)
+    v['s1_action_standing'] = rest
     first = both(lambda s: authority_plus(s, tags[s]))
     ctx['ids'] = ids = [x[3] for x in first]
     v['player_ids'] = ids
     marks = {s: len(log(s)) for s in (0, 1)}
     before = both(mulehit_read)
     v['mulehit_before'] = before; v['rows_before'] = [x[0] for x in first]; v['picture_start'] = live.pictures('mspunch-start')
-    act = script(stage, S)['act']
-    lives = ([first_life(first[0][0])], [first_life(first[1][0])]); threat = [0.0, 0.0]; owners = []; sent = finished = placed = 0
+    lives = ([first_life(first[0][0])], [first_life(first[1][0])]); threat = [0.0, 0.0]; owners = []; sent = finished = placed = strikes = 0
+    samples = [owner_sample(first[0][0], first[1][0])]   # the authority's copy, read by read (it moves to s1 with his threat)
     for i in range(PUNCHES):
         member = s1_member_place(ctx)
         porter = porter_read(1)[0]
         here = porter['position'] if porter and porter['position'] else None
         if member is not None and (i == 0 or here is None or CT.flat_m(here, member) > PUNCH_REPLACE_M):
-            send([act[0]], dict(PUNCHAT=CT.words(punch_place(member, here, PUNCH_M))))
+            send([act[2]], dict(PUNCHAT=CT.words(punch_place(member, here, PUNCH_M))))
             placed += 1; time.sleep(0.4)
         sent += 1
         done_before = log(1).count(PAD_DONE)
-        send([act[1]])                                             # the press: the rows are read at once and again when the pad has ended
+        send([act[3]])                                             # the press: the rows are read at once and again when the pad has ended
+        hit = action_read(1)                                       # the combo flags last about 1.5 s from a quarter second after the key
+        strikes += bool(hit and hit['striking'])
         for ended in (False, True):
             if ended:
                 finished += bool(until(lambda: log(1).count(PAD_DONE) > done_before, 5, step=0.1))
@@ -1208,20 +1315,26 @@ def punch(ctx):
                 lives[s].append(first_life(r[s][0]))
                 threat[s] = max(threat[s], threat_max(r[s][0], ids[1]))
             owners.append([next((x['player'] for x in r[s][0] if x.get('member') == 0), None) for s in (0, 1)])
+            samples.append(owner_sample(r[0][0], r[1][0]))
     time.sleep(2.0)
     last = both(lambda s: authority_plus(s, tags[s])); after = both(mulehit_read)
+    samples.append(owner_sample(last[0][0], last[1][0]))
     v['picture_end'] = live.pictures('mspunch-end')
     texts = [new(s, marks) for s in (0, 1)]
-    rep, settles = replayed_lines(texts[0]), settled_lines(texts[0])
-    v.update(mulehit_after=after, rows_after=[x[0] for x in last], presses=sent, pads_finished=finished, replaced=placed, lives=lives,
+    rep, settles = replayed_lines(texts[0]), settled_lines(texts[0]) + settled_lines(texts[1])
+    hurt = owner_hurt(samples)
+    v.update(mulehit_after=after, rows_after=[x[0] for x in last], presses=sent, pads_finished=finished, replaced=placed, lives=lives, strikes_seen=strikes,
              threat_max=threat, owners=owners, replayed_s0=rep[-12:], settled_s0=settles[-12:], replayed_s1=replayed_lines(texts[1])[-6:],
              authority_after=owners[-1] if owners else None, passed_to_s1=bool(owners and owners[-1][1] == ids[1]),
+             owner_samples=samples, owner_hurt=hurt, settled_hurt=settled_hurt(settles),
              s0_lines=[l for l in texts[0].splitlines() if l.startswith(('ENEMYHIT', 'MULEHIT'))][-30:])
+    check('punch_s1_standing', rest is not None and not rest['resting'])
     check('punch_presses_sent', sent == PUNCHES and finished == PUNCHES)
+    check('punch_s1_struck', strikes > 0)
     check('punch_s1_captured_grew', counter_grew(before[1], after[1], 'captured'))
     check('punch_s0_replayed_grew', counter_grew(before[0], after[0], 'replayed'))
     check('punch_replayed_from_s1', any(x['source'] == ids[1] for x in rep))
-    check('punch_member_hurt', settled_hurt(settles) or row_hurt(first[0][0], last[0][0]) or first_fall(lives[0]) is not None)
+    check('punch_member_hurt', settled_hurt(settles) or hurt['ok'])
     check('punch_s1_copy_not_early', own_fall_not_early(*lives))
     check('punch_threat_s1_both', threat[0] > 0 and threat[1] > 0)
 

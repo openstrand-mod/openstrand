@@ -22,6 +22,7 @@ place, `catcher_types_spawnable_here`, the catcher and MULE units (pool, live, R
 reinforcement list, fight records and cleared spheres, patrol paths (count, nearest first node), and
 `whale_or_titan_loaded` (the research expects false outside the replays)."""
 import argparse, json, math, os, re, subprocess, sys, time
+import smokelib
 from pathlib import Path
 
 BASELINE = 'ep3-28h'
@@ -163,17 +164,8 @@ def live(tag):
     PY = [*__import__('kitenv').WINPY]
     report = {'tag': tag, 'places': {}, 'soft_failed': []}; t0 = time.time(); ok = True
     script = subprocess.check_output(['wslpath', '-w', str(TOOLS / 'spawners_read.py')], text=True).strip()
-    def ds(*a, timeout=600):
-        r = subprocess.run(['python3', '-B', str(TOOLS / 'ds.py'), '0', tag, *a], capture_output=True, text=True, timeout=timeout, cwd=DS,
-                           env=dict(os.environ, DS_BACKGROUND_FPS='0', DS_EXTRA_ENV='COOP_CRASH_RECORD=2'))
-        return (r.stdout + r.stderr).strip()
-    def until(pred, secs, step=1.0):
-        end = time.time() + secs
-        while time.time() < end:
-            v = pred()
-            if v: return v
-            time.sleep(step)
-        return None
+    ds = smokelib.ds_runner(tag, slot=0)
+    until = smokelib.until_every(1.0)
     def check(name, value):
         nonlocal ok
         report[name] = value; ok = ok and (bool(value) or name == 'saves_unchanged')   # the save copies: a warning, never a failure
@@ -182,7 +174,7 @@ def live(tag):
         report['places'][place][name] = value
         if not value: report['soft_failed'].append(f'{place}.{name}')
         return value
-    log = lambda: ds('log', '400000')
+    log = smokelib.own_log(EV, lambda: tag)
     M = LAB / 's0/redirect-data/mod/mod.json'; original = M.read_text()
     try:
         at = places(os.environ.get('SPAWNPROBE_AT'))

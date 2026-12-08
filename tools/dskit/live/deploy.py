@@ -14,6 +14,7 @@ def refuse_if_running(host):
 
 
 def deploy_mod(env, host, profile, dll, slots=(0, 1)):
+    import dllstore
     from common import digest, safe_destination
     from prepare_instances import verify_sources
     from redirect_support import load_state
@@ -26,7 +27,7 @@ def deploy_mod(env, host, profile, dll, slots=(0, 1)):
         verify_sources(load_state(slot), profile, [load_state(peer)])
         target = safe_destination(slot / 'redirect-data/mod/mod.dll', profile)
         assert target.is_file() and target.stat().st_nlink == 1 and not target.is_symlink(), 'mod.dll must be a private file'
-        with (env.evidence / f's{i}-mod-before.dll').open('xb') as dst, target.open('rb') as src: shutil.copyfileobj(src, dst)
+        dllstore.archive(target, env.evidence, f's{i}-mod-before.dll')   # stored once by content hash; the run folder keeps a .ref record
         temp = safe_destination(target.with_name('mod-upgrade.tmp'), profile)
         with temp.open('xb') as dst, dll.open('rb') as src: shutil.copyfileobj(src, dst)
         assert digest(temp) == digest(dll)
@@ -37,6 +38,7 @@ def deploy_mod(env, host, profile, dll, slots=(0, 1)):
 
 def deploy_proxy(env, host, profile, dll, slots=(0, 1)):
     """Proxy + fresh isolation and network probes (probe tools come from the proxy DLL's build folder)."""
+    import dllstore
     from common import safe_destination
     from prepare_instances import verify_sources
     from redirect_support import VARIANTS, load_state, proxy_file, switch_variant, upgrade_proxy, variant_of
@@ -55,7 +57,7 @@ def deploy_proxy(env, host, profile, dll, slots=(0, 1)):
     for i in slots:
         slot, peer = env.slot_dir(i), env.slot_dir(1 - i)
         verify_sources(load_state(slot), profile, [load_state(peer)])
-        with (env.evidence / f's{i}-proxy-before.dll').open('xb') as dst, proxy_file(slot).open('rb') as src: shutil.copyfileobj(src, dst)
+        dllstore.archive(proxy_file(slot), env.evidence, f's{i}-proxy-before.dll')
         deployment = load_state(slot).get('redirect_deployment')
         if deployment and variant_of(deployment) != variant: r = switch_variant(profile, slot, dll, variant, [peer], True)
         else: r = upgrade_proxy(profile, slot, dll, [peer], True)

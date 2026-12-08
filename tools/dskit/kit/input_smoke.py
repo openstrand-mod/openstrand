@@ -11,12 +11,10 @@ import kitenv
 N = kitenv.N; DS = kitenv.DS; TOOLS = Path(kitenv.TOOLS)
 LAB = kitenv.LAB; EV = Path(N + '-live')
 tag = sys.argv[1]; report = {'tag': tag}; t0 = time.time()
-win = lambda p: subprocess.check_output(['wslpath', '-w', str(p)], text=True).strip()
+import smokelib
+win = smokelib.win
 PY = list(kitenv.WINPY)
-def ds(*a, timeout=600):
-    r = subprocess.run(['python3', '-B', str(TOOLS / 'ds.py'), '0', tag, *a], capture_output=True, text=True, timeout=timeout, cwd=DS,
-                       env=dict(os.environ, DS_BACKGROUND_FPS='0', DS_EXTRA_ENV='COOP_CRASH_RECORD=2'))
-    return (r.stdout + r.stderr).strip()
+ds = smokelib.ds_runner(lambda: tag, slot=0)
 def fg(*a):
     out = subprocess.run(PY + [win(TOOLS / 'fg.py'), *a], capture_output=True, text=True, timeout=30).stdout.split()
     return (int(out[0]), int(out[1])) if len(out) == 2 else (0, 0)
@@ -35,12 +33,13 @@ def local():
             if l.get('available'): return l['x'], l['z']
         except Exception: pass
     return None
+log = smokelib.own_log(EV, lambda: tag)
 def script(*lines, secs):
     """Run pad.script lines to the end; False when the game was the foreground window at any time."""
-    start = len(ds('log', '100000')); ds('pad', *lines); away = True; end = time.time() + secs
+    start = len(log()); ds('pad', *lines); away = True; end = time.time() + secs
     while time.time() < end:
         away = away and fg('get')[1] != run()['pid']
-        if 'PAD script finished' in ds('log', '100000')[start:]: return away
+        if 'PAD script finished' in log()[start:]: return away
         time.sleep(.5)
     report['script_timeout'] = lines; return False
 dist = lambda a, b: math.hypot(b[0] - a[0], b[1] - a[1])

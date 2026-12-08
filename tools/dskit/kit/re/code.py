@@ -13,7 +13,7 @@ an absolute address 0x14xxxxxxx is accepted too).
                               (--chunk: only the chunk holding RVA), or of [RVA, END); jump tables are marked
   code.py disp OFF [--write|--read|--lea] [--base REG] [--func RVA] [--types] [--all]
                               every [reg+...+OFF] memory operand with that displacement (who reads/writes a member at OFF);
-                              --types lists the RTTI classes that have a member there; --all adds rsp/rbp when recorded
+                              --types lists the RTTI classes that have a member there; --all adds rsp and frame-pointer rbp slots (--base rbp shows rbp rows, frame ones marked)
   code.py vcall GLOBAL SLOT [--direct] [--loose]
                               call sites that load the global (mov reg,[rip+GLOBAL]), read its vtable and call [vtable+SLOT]
   code.py jtab RVA            switch jump tables: RVA is a jmp site, a table address or a function; case -> target
@@ -748,15 +748,19 @@ def cmd_disp(db, a):
         where.append("base=?"); args.append(b)
     if "--func" in opts:
         where.append("from_func=?"); args.append(db.root(rva(opts["--func"])) or rva(opts["--func"]))
-    rows = db.q("SELECT from_insn,from_func,base,idx,scale,size,kind FROM mem WHERE %s ORDER BY from_insn" % " AND ".join(where), *args)
+    hasf = any(r[1] == "frame" for r in db.q("PRAGMA table_info(mem)"))   # older databases: no frame column, rbp rows absent
+    rows = db.q("SELECT from_insn,from_func,base,idx,scale,size,kind,%s FROM mem WHERE %s ORDER BY from_insn" % ("frame" if hasf else "0", " AND ".join(where)), *args)
     if not opts.get("--all"):
-        rows = [r for r in rows if r[2] not in (4, 5)]
-    for fi, ff, b, ix, sc, sz, k in limit(rows):
+        # rsp rows are stack slots; rbp rows are frame slots only in functions that use rbp as a frame pointer (otherwise a plain register).
+        # An explicit --base rbp keeps them, marked.
+        rows = [r for r in rows if r[2] != 4 and not (r[2] == 5 and r[7] and "--base" not in opts)]
+    for fi, ff, b, ix, sc, sz, k, isf in limit(rows):
         reg = (REGS[b] if b is not None else "") + ("+%s*%d" % (REGS[ix], sc) if ix is not None else "")
-        print("%x %-5s %d [%s%s%#x] in fn %x+%x%s" % (fi, ["read", "write", "lea", "rw"][k], sz, reg, "+" if d >= 0 else "-", abs(d), ff, fi - ff, nm(db, ff)))
+        print("%x %-5s %d [%s%s%#x] in fn %x+%x%s%s" % (fi, ["read", "write", "lea", "rw"][k], sz, reg, "+" if d >= 0 else "-", abs(d), ff, fi - ff, nm(db, ff),
+                                                       "  (frame slot)" if isf and b in (4, 5) else ""))
     nf = len({r[1] for r in rows})
     fr = db.q("SELECT val FROM meta WHERE key='mem_frame'")
-    print("%d sites in %d functions (%s)" % (len(rows), nf, "rsp/rbp frame accesses included" if fr and fr[0][0] == "1" else "rsp/rbp frame accesses not recorded"))
+    print("%d sites in %d functions (%s)" % (len(rows), nf, "rsp frame accesses included" if fr and fr[0][0] == "1" else "rsp frame accesses not recorded" + ("" if hasf else "; rbp not recorded either (old database)")))
     if opts.get("--types"):
         at = atlas()
         if at is None:

@@ -810,7 +810,9 @@ class Registration(unittest.TestCase):
             self.assertEqual(plan['baseline'], 'ep1 --only autosave1')
             self.assertIn('cutscene_skip', plan['config_keys'])
             self.assertIn('group_orders', plan['config_keys'])
-            self.assertNotIn('share_story_cases', plan['config_keys'])    # case sharing stays off
+            # share_story_cases is set (to false): it defaults on with the case ledger and group_orders since 2026-12-04, and the
+            # ledger keeps each story unit once for the group, so the second game would start with none (zq/zb start_ready_s0).
+            self.assertIn('share_story_cases', plan['config_keys'])
             self.assertFalse(plan['live_verified'])
         self.assertEqual(json.loads(run('--plan').stdout)['rule'], 'all')
         self.assertEqual(json.loads(run('--plan', CUTVOTE_RULE='host').stdout)['rule'], 'host')
@@ -822,7 +824,7 @@ class Registration(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0)
         self.assertEqual(run('--help').returncode, 0)
 
-    def test_registered_where_storycases_is(self):
+    def test_registered_as_a_group_feature_smoke(self):
         table = (KIT / 'dskit').read_text()
         self.assertIn('[cutvote]="cutvote_smoke.py cv"', table)
         self.assertIn(' cutvote ', re.search(r'FEATURE_SMOKES="([^"]*)"', table).group(1))
@@ -832,7 +834,7 @@ class Registration(unittest.TestCase):
         self.assertIn('cutvote', feature_smoke.GROUP_BATCH)
         self.assertIn('cutvote', feature_smoke.RECORD_SHOTS)
         self.assertEqual(feature_smoke.BASELINES['cutvote'], 'ep1 --only autosave1')
-        readme = (KIT.parent / 'README.md').read_text()
+        readme = ''.join(p.read_text() for p in [KIT.parent / 'README.md', *sorted((KIT.parent / 'docs').glob('*.md'))])
         self.assertIn('`cutvote`', readme)
 
     def test_the_head_takes_its_helpers_from_storydrive_and_never_imports_the_live_smoke(self):
@@ -853,7 +855,7 @@ class Registration(unittest.TestCase):
         self.assertIn('live.warm', tail)
         self.assertIn("'--policy-set', f'cutscene_skip={CHOSEN_RULE}'", tail)
         self.assertNotIn('share_story_cases=True', tail)
-        self.assertIn('c.update(group_orders=True)', tail)
+        self.assertIn('c.update(group_orders=True, share_story_cases=False)', tail)   # each game keeps its own four cases
 
 
 if __name__ == '__main__':

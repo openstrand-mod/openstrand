@@ -29,6 +29,7 @@ import json, math, os, re, shlex, signal, subprocess, sys, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # dsconfig: beside the kit
 import dsconfig  # noqa: E402
+import smokelib
 
 LAB = dsconfig.COPIES
 PY = list(dsconfig.WINPY)
@@ -60,13 +61,13 @@ class Probe:
         """steps: [(name, kind, summary, function)], kind 'read-only' | 'input' | 'native'. baseline: savebase arguments for
         s0 (a name, or words: 'full --only autosave6,manualsave0', showcase_keep.baseline). config: extra mod.json
         keys, or a function of the selected step names returning them; a key whose value is None is taken out of s0's
-        mod.json for the run (group play: no peer, role, partner ...). warm: the steps can run on a game an earlier
+        mod.json for the run. warm: the steps can run on a game an earlier
         probe used (--warm); reset: what puts such a game back first (lab lines, or a function of the probe)."""
         self.name, self.doc, self.steps, self.baseline, self.config = name, doc, steps, baseline, config
         self.reset, self.warm_ok = reset, warm
         self.mode, self.reset_arg, self.idle = 'cold', None, None
         self.game_tag = None; self.fault_base = 0; self.live_fd = None; self.own_fd = False; self.handed_over = False
-        self.dry = False; self.report = {}; self.step = None; self.launched_at = 0; self.end = 0
+        self.dry = False; self.report = {}; self.step = None; self.procs = []; self.stops = []; self.launched_at = 0; self.end = 0
 
     # ---- command line ----
     def main(self, argv=None):
@@ -108,17 +109,24 @@ class Probe:
     def ds(self, *a, timeout=600):
         if self.dry:
             print('  $ python3 -B ds.py 0 ' + ' '.join(shlex.quote(str(x)) for x in (self.game_tag or self.run_tag, *a))); return ''
-        r = subprocess.run(['python3', '-B', str(self.TOOLS / 'ds.py'), '0', self.game_tag or self.run_tag, *map(str, a)], capture_output=True, text=True, timeout=timeout, cwd=self.DS,
-                           env=dict(os.environ, DS_BACKGROUND_FPS='0', DS_EXTRA_ENV='COOP_CRASH_RECORD=2'))
-        return (r.stdout + r.stderr).strip()
-    def log(self): return self.ds('log', '100000')
+        return smokelib.run_ds(0, self.game_tag or self.run_tag, *a, timeout=timeout, tools=self.TOOLS, cwd=self.DS)
+    def log(self):
+        """s0's whole mod log so far, only the appended bytes read (smokelib.Logs); through ds.py's `log` while the game has none
+        of its own yet (a dry run, a fake game)."""
+        if self.dry: return self.ds('log', '100000')
+        if getattr(self, '_logs', None) is None:
+            self._logs = smokelib.Logs(smokelib.run_reader(self.EV, lambda: self.game_tag or self.run_tag))
+        tail = self._logs.tail(0)
+        if tail is None: return self.ds('log', '100000')
+        try: return tail.read()
+        except OSError: return self.ds('log', '100000')
     def mark(self): return len(self.log())
     def alive(self): return self.dry or self.ds('alive') == 'True'
     def sleep(self, secs):
         if self.dry: print(f'  (wait {secs:g} s)')
         else: time.sleep(secs)
     def pid(self): return json.loads((self.EV / f'run-{self.game_tag or self.run_tag}.json').read_text())['pid']
-    def win(self, p): return subprocess.check_output(['wslpath', '-w', str(p)], text=True).strip()
+    def win(self, p): return smokelib.win(p)
     def crash_log(self):
         """The game's crash log: the one its run file names (crash-PID-CREATED.log), else (a cold run) the log of the
         newest launch in s0 since this one began (crashlog.launches: run files, never a scan of the crash-log folder)."""
@@ -234,7 +242,7 @@ class Probe:
         self.pad('keep the porter up (tap C twice)', 'tap C', 'wait 700', 'tap C', 'wait 700', stop=False)
     def lab_line(self, words, capture, secs=12, settle=3.0, what=None, stop=False):
         """One lab line (probe_labcmd's LABCMD syntax, also the reset hook's): `shot NAME`, `sleep S`, `pad A|B` (pad lines),
-        `ride VERB X Y Z [H]` (puppet.ride on, then the verb), `FILE.VERB ARG..`, else `VERB ARG..` to puppet.cargo."""
+        `ride VERB X Y Z [H]` (puppet.ride VERB), `FILE.VERB ARG..`, else `VERB ARG..` to puppet.cargo."""
         words = [str(w) for w in words]
         if not words: return None
         what = what or ' '.join(words)
@@ -245,13 +253,32 @@ class Probe:
         file, verb = (words[0], words[1:]) if '.' in words[0] else ('puppet.cargo', words)
         return self.command(what, file, verb, capture, capture=capture, secs=secs, kind='native', stop=stop, settle=settle)
     def ride(self, verb, *at, wait=8):
-        """puppet.ride on, then place (exact) or goto (snapped to the terrain) as the kit README has them."""
-        self.command('puppet.ride on', 'puppet.ride', ['on'], r'RIDE command on', bad=r'RIDE ignored', stop=True); self.sleep(3)
+        """puppet.ride place (exact) or goto (snapped to the terrain) as the kit README has them. No `puppet.ride on` first: that
+        verb went with the two-player link (mod 0eeac0c0 answers it `RIDE ignored command for another process`); goto checks the
+        game's teleport itself the first time, the setup `on` used to run. The 3 s `on` waited are kept: without them the
+        first goto of a fresh copy came back `RIDE goto refused` (the porter not readable yet) and only the retry moved him."""
+        self.sleep(3)
         for last in (False, True):   # a slow PC refuses the first goto while the world still settles: once more after 10 s
             rec, _ = self.command(f'puppet.ride {verb} ' + ' '.join(map(str, at)), 'puppet.ride', [verb, *at], rf'RIDE {verb} done', bad=rf'RIDE {verb} (refused|unavailable)', capture=r'^RIDE ', secs=30, stop=last)
             if last or self.dry or rec.get('verdict') == 'ok': break
             self.sleep(10)
         self.sleep(wait); return rec
+    def crowd(self, count, secs=30):
+        """N more Sams beside the porter: the mod's lab crowd (`puppet.double crowd N`, bodies in rings 2 m apart around him;
+        native builds only). It replaces the retired stand-in partner (coop-partner, gone with the two-player link): no
+        server or relay is needed. True when the mod made at least one; `crowd 0` takes them away."""
+        n = int(count)
+        expect = r'^CROWD wanted 0$' if n == 0 else r'^CROWD wanted %d made [1-9]' % n   # the command's line; then one every 5 s
+        rec, _ = self.command(f'crowd {n}', 'puppet.double', ['crowd', n], expect, bad=r'^CROWD (refused|wanted \d+ \(unavailable)',
+                              capture=r'^CROWD ', secs=secs, kind='native', stop=False)
+        return self.dry or rec.get('verdict') == 'ok'
+    def stop_helpers(self):
+        """Stop the helper processes a probe started (procs, stopped through their stop files): showcase's stand-ins."""
+        for s in self.stops: s.write_text('stop\n')
+        for p in self.procs:
+            try: p.wait(timeout=15)
+            except Exception: p.terminate()
+        self.procs, self.stops = [], []
 
     # ---- the run ----
     def run_steps(self):
@@ -317,6 +344,8 @@ class Probe:
                 print(f"steps: {', '.join(self.selected)}; records: {len(self.report['steps'])}")
                 return 0
             ok = stopped is None
+            try: self.stop_helpers()
+            except Exception as e: self.report['helpers_stop_error'] = repr(e)
             if self.mode == 'keep' and launched:
                 why = 'interrupted: the game is not kept' if (stopped or '').startswith('interrupted') else self.keep_refusal()
                 if why is None:
@@ -474,6 +503,8 @@ class Probe:
         except Exception as e: stopped = f'probe error: {e!r}'
         finally:
             self.step = 'end'; self.report['stopped'] = stopped
+            try: self.stop_helpers()
+            except Exception as e: self.report['helpers_stop_error'] = repr(e)
             alive = self.alive(); faults = self.faults(); total = self.fault_count()
             broken = not alive or total > 0
             try:

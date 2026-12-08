@@ -13,7 +13,7 @@ Authored game-free; first live run pending. Documented assumptions (not confirma
    game's HUD list took, so growth while a marker is held means the game keeps drawing it.
  - The relay no longer puts a player 370 m away among the bodies drawn (the body-drawn set is the relay's near set, since
    body_hide_metres is 0); if it does, `far_marker_s*` fails with the OTHERS lines in the report.
- - `puppet.ride goto X Y Z` puts the porter on the terrain near X,Y within seconds (the MULE camp is reached the same way); the
+ - `puppet.ride goto X Y Z` puts the porter on the terrain near X,Y within seconds (the camp smokes use it); the
    60 m move target (1385.8,307.3) is walkable ground; `place` puts s1 back beside s0.
  - vehicles2_read.py `rider` reports the porter's place in the game axes the server's map list uses.
 Not proven here: the marker's place in the HUD record list, that it is pinned to the screen edge off screen, that it is drawn

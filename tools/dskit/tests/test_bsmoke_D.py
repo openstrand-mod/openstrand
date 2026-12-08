@@ -23,8 +23,8 @@ import feature_smoke as smoke
 from group_play_route import challenge
 
 KIT = Path(__file__).resolve().parents[1] / 'kit'
-REPO = Path(__file__).resolve().parents[3]
-MOD_CONFIG = REPO / 'mod/config.cpp'
+import modref
+MOD_CONFIG = modref.mod_checkout() / 'mod/config.cpp'
 ROUTE = challenge('Kit board', [(1145, 165, 295), (1175, 165, 295), (1205, 165, 295)])
 RECORDED = 'DSR1-RECOR-DED00-TEST0'
 GOOD_TRACK = 'DST1-GOOD0-TRACK-00000'

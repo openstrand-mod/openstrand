@@ -11,22 +11,14 @@ N = kitenv.N; DS = kitenv.DS; TOOLS = Path(kitenv.TOOLS); W = Path(kitenv.W)
 LAB = __import__('kitenv').LAB; EV = Path(N + '-live')
 tag = sys.argv[1]; report = {'tag': tag}; t0 = time.time(); PORT = 47890; PREFIX = 'smoke' + re.sub(r'\W', '', tag)
 RUN = __import__('kitenv').run_dir(f'online-{tag}')
-def ds(*a, timeout=600):
-    r = subprocess.run(['python3', '-B', str(TOOLS / 'ds.py'), '0', tag, *a], capture_output=True, text=True, timeout=timeout, cwd=DS,
-                       env=dict(os.environ, DS_BACKGROUND_FPS='0', DS_EXTRA_ENV='COOP_CRASH_RECORD=2'))
-    return (r.stdout + r.stderr).strip()
+import smokelib
+ds = smokelib.ds_runner(lambda: tag, slot=0)
 ok = True
 def check(name, value):
     global ok
     report[name] = value; ok = ok and (bool(value) or name == 'saves_unchanged')   # the save copies: a warning, never a failure
     if name == 'saves_unchanged' and not value: report.setdefault('warnings', []).append('the real saves changed or could not be compared (not a failure)')
-def until(f, secs):
-    end = time.time() + secs
-    while time.time() < end:
-        v = f()
-        if v: return v
-        time.sleep(1)
-    return None
+until = smokelib.until_every(1)
 def stop_server():
     subprocess.run(['powershell.exe', '-NoProfile', '-Command',
                     "Get-Process openstrand-server -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\\online-%s\\*' } | Stop-Process -Force" % tag], capture_output=True, timeout=60)

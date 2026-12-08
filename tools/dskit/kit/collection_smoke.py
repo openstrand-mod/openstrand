@@ -23,11 +23,9 @@ def check(name, value):
     global ok
     report[name] = value; ok = ok and (bool(value) or name == 'saves_unchanged')   # real saves: a warning, never a failure
     if name == 'saves_unchanged' and not value: report.setdefault('warnings', []).append('the real saves changed or could not be compared (not a failure)')
-def win(p): return subprocess.run(['wslpath', '-w', str(p)], capture_output=True, text=True).stdout.strip()
-def ds(*a, timeout=600):
-    r = subprocess.run(['python3', '-B', str(TOOLS / 'ds.py'), '0', tag, *a], capture_output=True, text=True, timeout=timeout, cwd=DS,
-                       env=dict(os.environ, DS_BACKGROUND_FPS='0', DS_EXTRA_ENV='COOP_CRASH_RECORD=2'))
-    return (r.stdout + r.stderr).strip()
+import smokelib
+win = smokelib.win
+ds = smokelib.ds_runner(lambda: tag, slot=0)
 def http(i, path, body=None, token=None):
     cmd = ['curl.exe', '-s', '-m', '10', URLS[i] + path]
     if token: cmd += ['-H', 'Authorization: Bearer ' + token]
@@ -35,13 +33,7 @@ def http(i, path, body=None, token=None):
     out = subprocess.run(cmd, capture_output=True, text=True, timeout=30).stdout
     try: return json.loads(out)
     except ValueError: return {'raw': out[:300]}
-def until(f, secs, step=2):
-    end = time.time() + secs
-    while time.time() < end:
-        v = f()
-        if v: return v
-        time.sleep(step)
-    return None
+until = smokelib.until_every(2)
 def objects():   # online id -> (list, state)
     pid = json.loads((EV / f'run-{tag}.json').read_text())['pid']
     out = subprocess.run(PY + [win(TOOLS / 'syncobj.py'), str(pid), 'ALLIDS'], capture_output=True, text=True, errors='replace', timeout=60).stdout
@@ -50,7 +42,7 @@ def obj(t, x, y, z, **extra):
     o = {'x': 0, 'y': 0, 'm': 0, 't': t, 'px': int(x * 100), 'py': int(y * 100), 'pz': int(z * 100), 'rx': 0, 'ry': 0, 'rz': 0, 'exp': 2, 'q': 226, 'st': '', 'lp': 0}
     o.update(extra); return o
 events = lambda i: (RUN / f'events-{i}.log').read_text(errors='replace') if (RUN / f'events-{i}.log').exists() else ''
-modlog = lambda: ds('log', '100000')
+modlog = smokelib.own_log(EV, lambda: tag)
 m = LAB / 's0/redirect-data/mod/mod.json'; orig = m.read_text(); servers = []
 try:
     subprocess.run(['python3', str(TOOLS / 'savebase.py'), 's0', 'ep3-28h'], check=True, capture_output=True)

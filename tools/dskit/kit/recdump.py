@@ -7,8 +7,9 @@ def rd(a,n):
 psapi=ctypes.WinDLL('psapi');mods=(ctypes.c_void_p*1024)();need=ctypes.c_ulong()
 psapi.EnumProcessModulesEx(h,mods,ctypes.sizeof(mods),ctypes.byref(need),3);base=mods[0]
 mgr=struct.unpack('<Q',rd(base+0x7bf4968,8))[0];print('base',hex(base),'manager',hex(mgr))
-blk=rd(mgr+0x20,511*0x240)
-for i in range(511):
+CARGO_RECORDS=0x1e98   # the table's size (fill loop cmp rdx,0x1e98); not 511
+blk=rd(mgr+0x20,CARGO_RECORDS*0x240)
+for i in range(len(blk)//0x240):
     r=blk[i*0x240:(i+1)*0x240]
     if struct.unpack_from('<I',r,0xc8)[0]!=want or not struct.unpack_from('<Q',r,0x28)[0]:continue
     print('== record index',i,'addr',hex(mgr+0x20+i*0x240))

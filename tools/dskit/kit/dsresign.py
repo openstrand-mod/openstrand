@@ -50,7 +50,7 @@ def user_id(plain):
 def set_user_id(plain,uid):
     n=struct.unpack_from('<I',plain,8)[0]; assert n<=255
     return plain[:8]+struct.pack('<I',len(uid))+uid.encode('ascii')+plain[12+n:]
-PERIOD=6   # every save body seen ends in a repeating 6-byte record (39 game-written and 64 community checkpoints)
+PERIOD=6   # every save body seen ends in a repeating 6-byte record (game-written checkpoints)
 def tail_damage(plain):
     """The correctly decrypted block PLAIN against the 6-byte period its body ends in: None when the 48 bytes before the
     last 12 do not show the period (unknown layout), else (misaligned, old_tail, garbage). At most 7 bytes can be
@@ -74,11 +74,10 @@ def tail_report(raw):
     corrupted, and cannot be loaded.' Until that day xor() wrote and read the trailing n%8 bytes with the wrong half of
     the key when (n-n%8)%16 == 8 (xor_before_fix). A file re-signed by it is damaged two ways: `garbage` (the ORIGINAL's
     tail read wrongly, moved by the new user id's length, written back as it was: the plaintext no longer ends in the
-    6-byte period) and `misaligned` (this file's own tail written with the wrong half). The game-written ep1 checkpoints
-    (39) all end in the period under xor() and 17 of them do not under the old one; of the 100% set's 64, re-signed from
-    an id 14 longer, 37 were damaged (19 both ways, 10 misaligned, 8 garbage). Live: the 5 that load (manualsave0,
-    autosave6, quicksave0/21/22) have neither; the 2 the game refused (manualsave17 f1, quicksave12 sl5/sl3) have
-    garbage. `repairable`: the damage is exactly the old xor()'s (repair() below undoes it; not live verified)."""
+    6-byte period) and `misaligned` (this file's own tail written with the wrong half). Game-written checkpoints all end in
+    the period under xor(), and some of them do not under the old one; a set re-signed from an id of another length was
+    damaged in many files (both ways, misaligned or garbage). Live: the checkpoints that load have neither; the ones the
+    game refused have garbage. `repairable`: the damage is exactly the old xor()'s (repair() below undoes it; not live verified)."""
     head,data=split(raw); plain=bytearray(data); xor(plain); n=len(plain)-8; d=tail_damage(plain)
     if d is None: return dict(size=len(raw),tail_bytes=n%8,garbage=None,misaligned=False,loadable=False,repairable=False,
                               why='its body does not end in the usual 6-byte period (unknown layout)')

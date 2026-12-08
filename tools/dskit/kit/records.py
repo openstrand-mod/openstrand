@@ -1,4 +1,4 @@
-"""Native Windows, read-only: DSBaggage2Manager inline records (manager+20, stride 240, 511 slots).
+"""Native Windows, read-only: DSBaggage2Manager inline records (manager+20, stride 0x240, 0x1e98 = 7832 records).
 Prints record index, slot (+18), id (+20), item name (item+20 -> +20 string), hash (+c8) and any world-position
 triple (3 f64 or 3 f32 within 50 m of REF x,y). Usage: records.py PID MANAGER RECORD_VT REFX REFY"""
 import ctypes,struct,sys,re,math
@@ -11,11 +11,13 @@ mgr=int(sys.argv[2],16);rvt=int(sys.argv[3],16);rx,ry=float(sys.argv[4]),float(s
 def name(item):
     s=rd(q(q(item+0x20)+0x20),64).split(b'\0')[0] if item else b''
     return s.decode('latin1').encode('ascii','replace').decode() if s else ''
+CARGO_RECORDS=0x1e98   # the table's size (fill loop cmp rdx,0x1e98); a tool that stopped at 511 never saw the rest
+blk=rd(mgr+0x20,CARGO_RECORDS*0x240)   # one read for the whole table
 n=0
-for i in range(511):
-    r=mgr+0x20+0x240*i
-    if q(r)!=rvt:break
-    b=rd(r,0x240);slot,ident=struct.unpack_from('<Ii',b,0x18)[0],struct.unpack_from('<I',b,0x20)[0];item=struct.unpack_from('<Q',b,0x28)[0]
+for i in range(len(blk)//0x240):
+    b=blk[i*0x240:(i+1)*0x240]
+    if struct.unpack_from('<Q',b,0)[0]!=rvt:break
+    slot,ident=struct.unpack_from('<Ii',b,0x18)[0],struct.unpack_from('<I',b,0x20)[0];item=struct.unpack_from('<Q',b,0x28)[0]
     if not item:continue
     n+=1;pos=[]
     for o in range(0,0x240-24,8):

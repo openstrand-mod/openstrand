@@ -21,22 +21,12 @@ WAYPOINTS = [('1061.5', '423.5', None), ('1061.5', '417.5', None), ('1055.2', '4
 def check(name, value):
     global ok
     report[name] = value if isinstance(value, (bool, int, float, str, list, dict)) else bool(value); ok = ok and bool(value)
-def ds(slot, *a, timeout=600):
-    return runtime.ds(slot, tag, *a, timeout=timeout)
-def until(pred, secs, step=2):
-    end = time.time() + secs
-    while time.time() < end:
-        v = pred()
-        if v: return v
-        time.sleep(step)
-    return pred()
-def win(p): return subprocess.run(['wslpath', '-w', str(p)], capture_output=True, text=True).stdout.strip()
-def run(slot): return runtime.run(slot)
-def log(slot):
-    try:
-        r = run(slot)
-        return (LAB / f's{slot}/redirect-data/mod' / f"mod-{r['pid']}-{r['created']:016x}.log").read_text(errors='replace')
-    except (OSError, KeyError): return ''
+import smokelib
+ds = smokelib.ds_runner(lambda: tag, runtime=lambda: runtime)
+until = smokelib.until_every(2)
+win = smokelib.win
+run = lambda slot: runtime.run(slot)
+log = smokelib.Logs(run)
 def http(method, path, body=None, token=''):
     code = ("import json,sys,urllib.request as u\nb=sys.argv[3].encode() if sys.argv[3] else None\nr=u.Request(sys.argv[2],data=b,method=sys.argv[1])\n"
             "sys.argv[4] and r.add_header('Authorization','Bearer '+sys.argv[4])\nprint(u.urlopen(r,timeout=5).read().decode())")

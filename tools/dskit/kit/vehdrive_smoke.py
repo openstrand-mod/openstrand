@@ -32,6 +32,7 @@ always. Pass: in the world, the deployed mod has the debug menu (`DEBUGMENU pane
 unchanged, both slots verify. The findings are the steps; `vehicles` sums each kind up (spawned, mounted, metres driven,
 got out) and `drove` lists the kinds that did all four."""
 import argparse, json, math, os, re, subprocess, sys, time
+import smokelib
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from spawnprobe_smoke import places as parse_places
@@ -221,23 +222,14 @@ def live(tag):
     report = {'tag': tag, 'settings': s, 'steps': [], 'soft_failed': []}
     t0 = time.time(); ok = True; count = [0]
     MODDIR = LAB / 's0/redirect-data/mod'
-    win = lambda p: subprocess.check_output(['wslpath', '-w', str(TOOLS / p)], text=True).strip()
-    def ds(*a, timeout=600):
-        r = subprocess.run(['python3', '-B', str(TOOLS / 'ds.py'), '0', tag, *a], capture_output=True, text=True, timeout=timeout, cwd=DS,
-                           env=dict(os.environ, DS_BACKGROUND_FPS='0', DS_EXTRA_ENV='COOP_CRASH_RECORD=2'))
-        return (r.stdout + r.stderr).strip()
-    def until(pred, secs, step=1.0):
-        end = time.time() + secs
-        while time.time() < end:
-            v = pred()
-            if v: return v
-            time.sleep(step)
-        return None
+    win = lambda p: smokelib.win(TOOLS / p)
+    ds = smokelib.ds_runner(tag, slot=0)
+    until = smokelib.until_every(1.0)
     def check(name, value):
         nonlocal ok
         report[name] = value; ok = ok and (bool(value) or name == 'saves_unchanged')   # the save copies: a warning, never a failure
     if name == 'saves_unchanged' and not value: report.setdefault('warnings', []).append('the real saves changed or could not be compared (not a failure)')
-    log = lambda: ds('log', '400000')
+    log = smokelib.own_log(EV, lambda: tag)
     pid = None
     def reader(script, *args, timeout=90):
         """A read-only kit reader on s0 (Windows Python): its JSON, or dict(error=..)."""

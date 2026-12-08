@@ -58,8 +58,8 @@ def configure(c, slot):
     c.update(others=32, others_gear=True, chat=True, quick_chat=True, group_pings=True)
 
 
-def win(path):
-    return subprocess.run(['wslpath', '-w', str(path)], capture_output=True, text=True).stdout.strip()
+import smokelib
+win = smokelib.win
 
 
 def place(slot):

@@ -20,27 +20,17 @@ LAUNCHER = W / 'launcher/build/openstrand.exe'
 tag = sys.argv[1]; report = {'tag': tag}; t0 = time.time()
 RUN = kitenv.run_dir(f'lgroup-{tag}')
 PORT = 49100   # the launcher's server port for slot 0 (49100 + slot)
-win = lambda p: subprocess.check_output(['wslpath', '-w', str(p)], text=True).strip()
-def ds(slot, *a, timeout=600):
-    r = subprocess.run(['python3', '-B', str(TOOLS / 'ds.py'), str(slot), tag, *a], capture_output=True, text=True, timeout=timeout, cwd=DS,
-                       env=dict(os.environ, DS_BACKGROUND_FPS='0', DS_EXTRA_ENV='COOP_CRASH_RECORD=2'))
-    return (r.stdout + r.stderr).strip()
-def until(pred, secs, step=1.0):
-    end = time.time() + secs
-    while time.time() < end:
-        v = pred()
-        if v: return v
-        time.sleep(step)
-    return None
+import smokelib
+win = smokelib.win
+ds = smokelib.ds_runner(lambda: tag)
+until = smokelib.until_every(1.0)
 ok = True
 def check(name, value):
     global ok
     report[name] = value; ok = ok and (bool(value) or name == 'saves_unchanged')   # real saves: a warning, never a failure
     if name == 'saves_unchanged' and not value: report.setdefault('warnings', []).append('the real saves changed or could not be compared (not a failure)')
-def run(slot): return json.loads((EV / (f'run-{tag}.json' if slot == 0 else f'run-{tag}-s1.json')).read_text())
-def modlog(slot):
-    logs = sorted((LAB / f's{slot}/redirect-data/mod').glob('mod-*.log'), key=lambda p: p.stat().st_mtime)
-    return logs[-1].read_text(errors='replace') if logs else ''
+run = smokelib.run_reader(EV, lambda: tag)
+modlog = smokelib.Logs(run)
 def prepare(slot, session):
     """The launcher writes this copy's config and exits (no game). Its own error dialog would block: time-limited."""
     from common import load_profile

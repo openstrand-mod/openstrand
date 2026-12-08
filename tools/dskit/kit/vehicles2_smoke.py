@@ -40,22 +40,12 @@ def check(name, value):
     report[name] = value if isinstance(value, (bool, int, float, str, list, dict)) else bool(value); ok = ok and bool(value)
 def note(name, value):   # step 6 under VEHICLES2_PUSH=try: reported, not counted
     report[name] = value if isinstance(value, (bool, int, float, str, list, dict)) else bool(value)
-def ds(slot, *a, timeout=600):
-    return runtime.ds(slot, tag, *a, timeout=timeout)
-def until(pred, secs, step=2):
-    end = time.time() + secs
-    while time.time() < end:
-        v = pred()
-        if v: return v
-        time.sleep(step)
-    return pred()
-def win(p): return subprocess.run(['wslpath', '-w', str(p)], capture_output=True, text=True).stdout.strip()
-def run(slot): return runtime.run(slot)
-def log(slot):
-    try:
-        r = run(slot)
-        return (LAB / f's{slot}/redirect-data/mod' / f"mod-{r['pid']}-{r['created']:016x}.log").read_text(errors='replace')
-    except (OSError, KeyError): return ''
+import smokelib
+ds = smokelib.ds_runner(lambda: tag, runtime=lambda: runtime)
+until = smokelib.until_every(2)
+win = smokelib.win
+run = lambda slot: runtime.run(slot)
+log = smokelib.Logs(run)
 def place(slot):
     """The porter's own place from the mod's presence file: (x, z, y) in puppet.ride goto's order, or None."""
     try:

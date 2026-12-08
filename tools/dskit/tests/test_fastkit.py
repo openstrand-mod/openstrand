@@ -641,9 +641,21 @@ class Plans(unittest.TestCase):
         resumed = json.loads(self.dry('--warm', '--from', 'hits', BOSSES_REPLAY='289').stdout)['warm']
         self.assertEqual((resumed['run_stages'], resumed['kept_from_last_report']), (['hits'], ['room', 'replay_start', 'roles']))
         self.assertIn('skipped', resumed['reset'])
-        campaign = json.loads(self.dry('--warm').stdout)
+        campaign = json.loads(self.dry('--warm', BOSSES_CAMPAIGN='1').stdout)
         self.assertFalse(campaign['warm_ready'])
         self.assertIn('BOSSES_REPLAY', campaign['warm_refusal'])
+        self.assertEqual(campaign['stages'][:1], ['candidates'])
+
+    def test_bosses_default_is_the_first_catchers_replay(self):
+        # The campaign search (the old default) failed all seven of its live runs since 2026-11-23: no candidate save holds a
+        # boss fight. The default is replay 287 (the first catcher), which runs warm, on the room save.
+        plan = json.loads(self.dry('--warm').stdout)
+        self.assertTrue(plan['warm_ready'])
+        self.assertEqual((plan['stages'][:4], plan['code'], plan['baseline']),
+                         (['room', 'replay_start', 'roles', 'hits'], '287', 'full --only autosave6'))
+        self.assertEqual(json.loads(self.dry(BOSSES_REPLAY='289').stdout)['code'], '289')
+        self.assertEqual(json.loads(self.dry(BOSSES_MAP='1').stdout).get('code'), None)
+        self.assertEqual(json.loads(self.dry(BOSSES_CAMPAIGN='1').stdout)['baseline'], 'full --only quicksave21,quicksave22')
 
     def test_from_needs_warm_and_a_known_stage(self):
         self.assertEqual(self.dry('--from', 'hits').returncode, 2)
@@ -669,7 +681,8 @@ class Plans(unittest.TestCase):
         self.assertEqual(subprocess.run(['bash', '-n', str(KIT / 'dskit')]).returncode, 0)
 
 
-MOD_CONFIG = Path(os.environ.get('DS_MOD') or Path(__file__).resolve().parents[3]) / 'mod/config.cpp'
+import modref
+MOD_CONFIG = modref.mod_checkout() / 'mod/config.cpp'
 
 
 def strand_token_users(config_source):

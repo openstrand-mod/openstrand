@@ -22,8 +22,8 @@ from bsmoke_fake import World, run_smoke, FakeLive, FakeRuntime
 import feature_smoke as smoke
 
 KIT = Path(__file__).resolve().parents[1] / 'kit'
-REPO = Path(__file__).resolve().parents[3]
-MOD = REPO
+import modref
+MOD = modref.mod_checkout()
 MOD_CONFIG = MOD / 'mod/config.cpp'
 NAMES = ('bugmarks', 'playerkeys', 'crowd')
 

@@ -19,21 +19,11 @@ report = {'tag': tag}; ok = True; PY = [*__import__('kitenv').WINPY]; t0 = time.
 def check(name, value):
     global ok
     report[name] = value if isinstance(value, (bool, int, float, str, list, dict)) else bool(value); ok = ok and bool(value)
-def ds(slot, *a, timeout=600):
-    return runtime.ds(slot, tag, *a, timeout=timeout)
-def until(pred, secs, step=.5):
-    end = time.time() + secs
-    while time.time() < end:
-        v = pred()
-        if v: return v
-        time.sleep(step)
-    return pred()
-def run(slot): return runtime.run(slot)
-def log(slot):
-    try:
-        r = run(slot)
-        return (LAB / f's{slot}/redirect-data/mod' / f"mod-{r['pid']}-{r['created']:016x}.log").read_text(errors='replace')
-    except (OSError, KeyError): return ''
+import smokelib
+ds = smokelib.ds_runner(lambda: tag, runtime=lambda: runtime)
+until = smokelib.until_every(.5)
+run = lambda slot: runtime.run(slot)
+log = smokelib.Logs(run)
 def keys(slot, *names):
     lines = []
     for n in names: lines += [f'key {n} 120', 'wait 300']

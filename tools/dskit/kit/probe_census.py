@@ -32,7 +32,7 @@ CENSUS_ONLY_HUMANS=1: only replays 290 and 292, then the open ground (CENSUS_STO
 CENSUS_ONLY_CLIFF=1: only replay 292 (code 36, Cliff WW1) with its reads (`humanscene soldier`, `humanscene cliff`) and
 the census, then the copy is stopped (CENSUS_STOPS and CENSUS_CODES ignored; not with CENSUS_ONLY_HUMANS; ~9 min).
 Baseline: `full --only autosave6,manualsave0` with replays (Continue takes the room save), else `ep3-28h`.
-Config: start2's play keys, game_thread, puppet_probe; with replays group_bosses and group_boss_replays (map mode's).
+Config: game_thread, puppet_probe; with replays group_bosses and group_boss_replays (map mode's).
 
 Each census: `cmd puppet.cargo unitcensus json lines=2000` (CENSUS_COMMAND; the mod takes [json] [noloc] [lines=N]
 [muletype=N] [catcher=N] [WORD], the helper adds the stamp), the lines matching CENSUS_CAPTURE (^UNITCENSUS),
@@ -47,7 +47,7 @@ territories, scene_uuids, process (classes, territories) and for a replay starte
 Expected time: about 2.5 min launch, 1.5 min a world stop (BT 2.5), 5 min a replay, 1.5 min ending: the default about
 70 min (dskit's probe timeout for census is 6600 s; DSKIT_PROBE_TIMEOUT overrides)."""
 import json, os, re, subprocess, sys, time
-from probekit import Probe, Stop, PLAY, OUTDOORS
+from probekit import Probe, Stop, OUTDOORS
 import showcase_keep as keep
 
 STOPS = ('open', 'bt', 'camp', 'demens', 'replays')   # the task's numbering 1..5
@@ -520,7 +520,7 @@ STEPS = [
 
 
 def config(selected):
-    c = dict(PLAY, game_thread=True, puppet_probe=True)
+    c = dict(game_thread=True, puppet_probe=True)
     # group_bosses/group_boss_replays left out: the mod refuses them without group play (relay broadcast, others, a server)
     return c
 

@@ -153,23 +153,13 @@ def check(name, value):
     global ok
     report[name] = value if isinstance(value, (bool, int, float, str, list, dict)) else bool(value); ok = ok and bool(value)
 def note(name, value): report[name] = value
-def ds(slot, *a, timeout=600):
-    return runtime.ds(slot, tag, *a, timeout=timeout)
+import smokelib
+ds = smokelib.ds_runner(lambda: tag, runtime=lambda: runtime)
 def pad(slot, script): return ds(slot, 'pad', *[s.strip() for s in script.split(';') if s.strip()])
-def until(pred, secs, step=2):
-    end = time.time() + secs
-    while time.time() < end:
-        v = pred()
-        if v: return v
-        time.sleep(step)
-    return pred()
-def win(p): return subprocess.run(['wslpath', '-w', str(p)], capture_output=True, text=True).stdout.strip()
-def run(slot): return runtime.run(slot)
-def log(slot):
-    try:
-        r = run(slot)
-        return (LAB / f's{slot}/redirect-data/mod' / f"mod-{r['pid']}-{r['created']:016x}.log").read_text(errors='replace')
-    except (OSError, KeyError): return ''
+until = smokelib.until_every(2)
+win = smokelib.win
+run = lambda slot: runtime.run(slot)
+log = smokelib.Logs(run)
 def missions(slot, qid=None):   # the game's own online missions, read from its memory (lockers_read.py)
     r = subprocess.run(PY + [win(TOOLS / 'lockers_read.py'), str(run(slot)['pid'])] + ([str(qid)] if qid is not None else []), capture_output=True, text=True, timeout=90)
     try: return json.loads(r.stdout)

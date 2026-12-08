@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Story bosses together (group_bosses): both copies in the same BT story boss, one owner and one visitor, each hit
-applied once in both games. Three modes:
+applied once in both games. Three modes. The default is the replay of the first catcher (BOSSES_REPLAY=287, mode 3):
+since 2026-12-08 (lo-smokes), when the campaign search, the default before, had failed all seven of its runs since
+2026-11-23 (no candidate loads a boss fight: the beach's M650Beach, never BossBattle) while replay 287 passed nine times.
 
-1. Campaign (default). No baseline sits inside a BT boss for sure, so the smoke tries candidate checkpoints of the `full`
+1. Campaign (BOSSES_CAMPAIGN=1; a search, never passed). No baseline sits inside a BT boss for sure, so the smoke tries candidate checkpoints of the `full`
    baseline in turn, one launch of both copies each, and reports each one (`candidates`): pictures in the
    world and after the wait, the game-state bits by name, catchers, and whether the boss fight came. The first candidate
    with BossBattle and a catcher in both games goes on to the fight checks, with fact 12 clear (not a replay).
@@ -40,7 +42,7 @@ applied once in both games. Three modes:
    (`spawners_summary`, `spawners_paths_summary`: territories and loaded units, catcher types spawnable there, the
    whale or titan unit). The replays 289 (titan) and 298 (whale) are BOSSES_MAP_CODES=33,42 (they start as CODE+256).
 
-3. Replay (BOSSES_REPLAY=CODE, group_boss_replays): both copies on BOSSES_ROOM_SAVE, into the room on both, then
+3. Replay (the default, code 287; BOSSES_REPLAY=CODE another, group_boss_replays): both copies on BOSSES_ROOM_SAVE, into the room on both, then
    `replaycode CODE` on both (give CODE+256, as the map found), the load and Resume Game on both. Then the fight checks
    with fact 12 set (a replay), kind 110 catcher, 111 whale, 112 titan, 113 Higgs or 114 Cliff, and `group_bosses.replays` true in
    both. Higgs (row 34, code 290; or BOSSES_HIGGS=1) also sets `group_boss_higgs`, Cliff (rows 36-38, codes 292-294; or
@@ -136,9 +138,10 @@ hit_converged_sN. BOSSES_WAITUI=0 puts back the fixed waits the pad scripts had 
 Usage: bosses_smoke.py TAG [--dry|--plan] [--warm [--from STAGE]] [--soft|--strict].
 """
 import os
-from feature_smoke import entry, BASELINES
+from feature_smoke import entry, BASELINES, BOSSES_DEFAULT_REPLAY as DEFAULT_REPLAY
 MAP = os.environ.get('BOSSES_MAP') == '1'
-REPLAY = os.environ.get('BOSSES_REPLAY', '')
+CAMPAIGN = os.environ.get('BOSSES_CAMPAIGN') == '1'
+REPLAY = os.environ.get('BOSSES_REPLAY', '' if MAP or CAMPAIGN else DEFAULT_REPLAY)
 SAVES = BASELINES['bosses'].split()[-1].split(',')
 def code_list(text):   # '36-45' or '33,34' or both: menu codes in order, each once
     out = []
@@ -693,6 +696,8 @@ if ROOM_PATH not in ('terminal', 'mod') or ROOM_ENTRY not in ('up', 'down') or n
     raise SystemExit('BOSSES_ROOM_PATH terminal|mod, BOSSES_ROOM_ENTRY up|down, BOSSES_ROOM_SUB 0..5')
 if MAP and REPLAY:
     raise SystemExit('BOSSES_MAP and BOSSES_REPLAY are two runs')
+if CAMPAIGN and (MAP or REPLAY):
+    raise SystemExit('BOSSES_CAMPAIGN is a run of its own (no BOSSES_MAP, no BOSSES_REPLAY)')
 if not all(re.fullmatch(r'\d+', c) and 31 <= int(c) % 256 <= 0x3f for c in CODES + ([REPLAY] if REPLAY else [])) or not 1 <= len(CODES) <= 16:
     raise SystemExit('menu codes are 31 (0x1f) + row, at most 0x3f, plus 256 for the flag call; at most sixteen to map')
 if WARRIORS and (not MAP or ARENAKEEP or SPAWNFAR or SPAWNFAR_DATA or MISSIONSTART or not 0 < WARRIORS_M <= 100 or not 5 <= WARRIORS_OBSERVE <= 600):

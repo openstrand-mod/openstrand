@@ -14,11 +14,9 @@ tag = sys.argv[1]; COUNT = int(sys.argv[2]) if len(sys.argv) > 2 else 40
 report = {'tag': tag, 'count': COUNT}; t0 = time.time(); PORT = 47893; PREFIX = 'strand' + re.sub(r'\W', '', tag)
 RUN = __import__('kitenv').run_dir(f'strand-{tag}')
 URL = f'http://127.0.0.1:{PORT}/{PREFIX}'
-win = lambda p: subprocess.check_output(['wslpath', '-w', str(p)], text=True).strip()
-def ds(*a, timeout=600):
-    r = subprocess.run(['python3', '-B', str(TOOLS / 'ds.py'), '0', tag, *a], capture_output=True, text=True, timeout=timeout, cwd=DS,
-                       env=dict(os.environ, DS_BACKGROUND_FPS='0', DS_EXTRA_ENV='COOP_CRASH_RECORD=2'))
-    return (r.stdout + r.stderr).strip()
+import smokelib
+win = smokelib.win
+ds = smokelib.ds_runner(lambda: tag, slot=0)
 def http(path, body=None, token=None):
     cmd = ['curl.exe', '-s', '-m', '10', URL + path]
     if token: cmd += ['-H', 'Authorization: Bearer ' + token]
@@ -26,13 +24,7 @@ def http(path, body=None, token=None):
     out = subprocess.run(cmd, capture_output=True, text=True, timeout=30).stdout
     try: return json.loads(out)
     except ValueError: return {'raw': out[:200]}
-def until(f, secs):
-    end = time.time() + secs
-    while time.time() < end:
-        v = f()
-        if v: return v
-        time.sleep(1)
-    return None
+until = smokelib.until_every(1)
 def objects():
     pid = json.loads((EV / f'run-{tag}.json').read_text())['pid']
     out = subprocess.run([*__import__('kitenv').WINPY, win(TOOLS / 'syncobj.py'), str(pid), 'ALLIDS'], capture_output=True, text=True, errors='replace', timeout=60).stdout

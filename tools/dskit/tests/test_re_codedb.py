@@ -217,6 +217,71 @@ class SyntheticMem(unittest.TestCase):
         self.assertIn("1 jump tables in this function, 4 targets", run_query(query.cmd_callees, self.db, "1060"))
 
 
+def store_pe():
+    """F1 (no frame pointer) has float/vector stores and loads, rbp used as a plain register and a [rip] vector store;
+    F2 makes rbp from rsp (mov rbp,rsp) and stores through it."""
+    text = bytearray(b"\xcc" * 0x100)
+    f1 = (b"\xc5\xfa\x11\x47\x10"            # 1000 vmovss [rdi+0x10],xmm0   (a store Capstone calls a read)
+          b"\x0f\x29\x4f\x20"                # 1005 movaps [rdi+0x20],xmm1
+          b"\x0f\x10\x47\x30"                # 1009 movups xmm0,[rdi+0x30]   (a real load)
+          b"\xc5\xfe\x7f\x47\x50"            # 100d vmovdqu [rdi+0x50],ymm0
+          b"\x48\x89\x45\x18"                # 1012 mov [rbp+0x18],rax       (rbp is an ordinary register here)
+          b"\x48\x8b\x45\x20"                # 1016 mov rax,[rbp+0x20]
+          b"\xc5\xfa\x11\x05" + struct.pack("<i", 0x2080 - 0x1022) +   # 101a vmovss [rip+global],xmm0
+          b"\xc3")                               # 1022 ret
+    f2 = (b"\x48\x89\xe5"                      # 1040 mov rbp,rsp
+          b"\x48\x89\x45\x18"                # 1043 mov [rbp+0x18],rax       (a frame slot)
+          b"\xc5\xfb\x11\x53\x40"            # 1047 vmovsd [rbx+0x40],xmm2
+          b"\xc3")                               # 104c ret
+    text[0:len(f1)] = f1
+    text[0x40:0x40 + len(f2)] = f2
+    rdata = bytearray(0x200)
+    rdata[0x100:0x104] = b"\x01\x00\x00\x00"
+    pdata = struct.pack("<IIIIII", 0x1000, 0x1023, 0x2100, 0x1040, 0x104d, 0x2100)
+    return make_pe(bytes(text), bytes(rdata), pdata)
+
+
+@unittest.skipUnless(os.path.exists(TOOL), "codedb builder not built (python3 kit/re/codedb.py)")
+class SyntheticStores(unittest.TestCase):
+    """AVX/SSE stores are writes (Capstone calls them reads), and rbp operands are kept, flagged when rbp is a frame pointer."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.TemporaryDirectory()
+        exe = Path(cls.dir.name) / "store.exe"
+        exe.write_bytes(store_pe())
+        out = str(Path(cls.dir.name) / "store.sqlite")
+        r = subprocess.run([TOOL, str(exe), out], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+        cls.db = query.Db(out)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.dir.cleanup()
+
+    def test_vector_stores_are_writes_and_loads_stay_reads(self):
+        rows = self.db.q("SELECT from_insn,disp,kind FROM mem WHERE base=7 ORDER BY from_insn")   # rdi
+        self.assertEqual(rows, [(0x1000, 0x10, 1), (0x1005, 0x20, 1), (0x1009, 0x30, 0), (0x100d, 0x50, 1)])
+        self.assertEqual(self.db.q("SELECT from_insn,kind FROM mem WHERE base=3"), [(0x1047, 1)])    # vmovsd [rbx+0x40]
+
+    def test_rip_vector_store_sets_the_write_flag(self):
+        self.assertEqual(self.db.q("SELECT from_insn,w FROM refs WHERE target=0x2080"), [(0x101a, 1)])
+
+    def test_rbp_operands_kept_with_frame_flag(self):
+        rows = self.db.q("SELECT from_insn,disp,kind,frame FROM mem WHERE base=5 ORDER BY from_insn")
+        self.assertEqual(rows, [(0x1012, 0x18, 1, 0), (0x1016, 0x20, 0, 0), (0x1043, 0x18, 1, 1)])
+
+    def test_disp_write_finds_vector_stores_and_hides_frame_slots(self):
+        self.assertIn("1000 write 4 [rdi+0x10]", run_query(query.cmd_disp, self.db, "10", "--write"))
+        out = run_query(query.cmd_disp, self.db, "18", "--write")
+        self.assertIn("1012 write 8 [rbp+0x18]", out)       # rbp as a plain register in F1
+        self.assertNotIn("1043", out)                        # a frame slot in F2
+        out = run_query(query.cmd_disp, self.db, "18", "--write", "--base", "rbp")
+        self.assertIn("1043 write 8 [rbp+0x18] in fn 1040+3", out)
+        self.assertIn("(frame slot)", out)
+        self.assertNotIn("1012 write 8 [rbp+0x18]" + "  (frame slot)", out)
+
+
 class FakeChunks(unittest.TestCase):
     """dis of a chunked function prints every chunk in address order with headers (objdump replaced by a stub)."""
 

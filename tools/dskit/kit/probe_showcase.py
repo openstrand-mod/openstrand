@@ -1284,7 +1284,7 @@ def cleanup(p):
         if p.dry or not live: break
         time.sleep(3)
     if p.state.get('btarea_lab'): p.cargo('btarea_drop', ['btarea_drop'], r'^BTAREA drop', capture=r'^BTAREA ', secs=10)
-    p.flush()
+    p.flush(); p.stop_helpers()
 
 
 def timed(name, fn):

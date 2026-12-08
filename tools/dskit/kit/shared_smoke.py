@@ -16,11 +16,9 @@ LAB = __import__('kitenv').LAB; EV = Path(N + '-live')
 tag = sys.argv[1]; report = {'tag': tag}; t0 = time.time(); PORT = 47891; PREFIX = 'shared' + re.sub(r'\W', '', tag)
 RUN = __import__('kitenv').run_dir(f'shared-{tag}')
 URL = f'http://127.0.0.1:{PORT}/{PREFIX}'
-win = lambda p: subprocess.check_output(['wslpath', '-w', str(p)], text=True).strip()
-def ds(*a, timeout=600):
-    r = subprocess.run(['python3', '-B', str(TOOLS / 'ds.py'), '0', tag, *a], capture_output=True, text=True, timeout=timeout, cwd=DS,
-                       env=dict(os.environ, DS_BACKGROUND_FPS='0', DS_EXTRA_ENV='COOP_CRASH_RECORD=2'))
-    return (r.stdout + r.stderr).strip()
+import smokelib
+win = smokelib.win
+ds = smokelib.ds_runner(lambda: tag, slot=0)
 def http(path, body=None, token=None):   # from Windows: the copies' loopback is not WSL's
     cmd = ['curl.exe', '-s', '-m', '10', URL + path]
     if token: cmd += ['-H', 'Authorization: Bearer ' + token]
@@ -33,13 +31,7 @@ def check(name, value):
     global ok
     report[name] = value; ok = ok and (bool(value) or name == 'saves_unchanged')   # the save copies: a warning, never a failure
     if name == 'saves_unchanged' and not value: report.setdefault('warnings', []).append('the real saves changed or could not be compared (not a failure)')
-def until(f, secs):
-    end = time.time() + secs
-    while time.time() < end:
-        v = f()
-        if v: return v
-        time.sleep(1)
-    return None
+until = smokelib.until_every(1)
 def objects():   # id -> (list, state) from the game's own lists
     pid = json.loads((EV / f'run-{tag}.json').read_text())['pid']
     out = subprocess.run([*__import__('kitenv').WINPY, win(TOOLS / 'syncobj.py'), str(pid), 'ALLIDS'], capture_output=True, text=True, errors='replace', timeout=60).stdout
@@ -67,7 +59,8 @@ try:
     check('in_world', 'AUTO in game' in (ds('wait', 'AUTO in game', '240') or ''))
     if not report['in_world']: raise SystemExit
     check('signed_in', 'step 7' in (ds('wait', r'ONLINE login task state \d+ step 7', '120') or ''))
-    first = until(lambda: objects().get(ids[0]), 60)
+    # Wait for the activated state itself: the object shows (0, 1) first, and a fast poll can see that in between.
+    first = until(lambda: objects().get(ids[0]) == (0, 2) and (0, 2), 60) or objects().get(ids[0])
     report['first_cairn'] = first; check('first_cairn_activated', first == (0, 2))
     time.sleep(20); now = objects()
     report['after_20s'] = {i: now.get(i) for i in ids}

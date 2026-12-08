@@ -46,14 +46,14 @@ class DebugMenuPlan(unittest.TestCase):
         plan = json.loads(r.stdout)
         self.assertTrue({'debug_menu', 'group_pings', 'game_thread', 'puppet_probe', 'virtual_pad'} <= set(plan['config_keys']))
         commands = ' '.join(plan['commands'])
-        for action in ('move.by', 'world.rain', 'diag.ui', 'enemies.alarm', 'group.ping'):
+        for action in ('move.by', 'world.rain', 'players.crowd', 'diag.ui', 'enemies.alarm', 'group.ping'):
             self.assertIn(repr(action), commands)
         for line in ("'key F7 300'", "'press LS+RS 300'", "'key DOWN 150'", "'press DOWN 150'", "'puppet.environment'",
                      "'key', 'down'", "'key', 'enter'", "'key', 'back'", "'close'", "'open'", "'shot'"):
             self.assertIn(line, commands)
         joined = ' '.join(plan['assertions'])
         for name in ('f7_opens', 'telop_drawn', 'moveby_posted', 'moveby_goto_done', 'moveby_north', 'rain_placed',
-                     'rain_map_wet', 'ui_state_logged', 'notyet_refused',
+                     'rain_map_wet', 'crowd_posted', 'crowd_taken', 'crowd_made', 'ui_state_logged', 'notyet_refused',
                      'notyet_posted_nothing', 'notyet_refused_counted', 'ping_menu_closed', 'ping_sent',
                      'ping_received', 'nav_down_next_category', 'nav_enter_opens_category', 'nav_back_to_categories',
                      'menu_ready', 'menu_on', 'alive', 'server_listening', 'both_shown'):
@@ -122,7 +122,8 @@ class DebugMenuPlan(unittest.TestCase):
                     self.assertNotIn(word, text)
 
 
-MOD_MENU = Path(os.environ.get('DS_MOD') or REPO) / 'mod/debugmenu.cpp'
+import modref
+MOD_MENU = modref.mod_checkout() / 'mod/debugmenu.cpp'
 
 
 class NotYetAction(unittest.TestCase):
@@ -133,6 +134,17 @@ class NotYetAction(unittest.TestCase):
         not_yet = re.search(r"^NOT_YET = '([\w.]+)'", SMOKE.read_text(), re.M)[1]
         self.assertIn(f'later("{not_yet}"', MOD_MENU.read_text())
         self.assertIn(f"'puppet.menu', 'run', '{not_yet}')", SMOKE.read_text())   # the step runs that one
+
+    @unittest.skipUnless(MOD_MENU.exists(), 'no mod checkout with mod/debugmenu.cpp')
+    def test_every_action_the_smoke_runs_is_in_the_mods_menu(self):
+        """players.peer and players.off left the menu with the two-player link (2026-12-07): a step that runs an action the
+        menu no longer has fails every live run, so each `puppet.menu run NAME` of the smoke must be one of the menu's."""
+        menu = set(re.findall(r'(?:cmd|later|press)\("([\w.]+)"', MOD_MENU.read_text()))
+        self.assertIn('players.crowd', menu)
+        source = SMOKE.read_text()
+        ran = set(re.findall(r"'puppet\.menu', 'run', '([a-z][\w.]+)'", source)) | set(re.findall(r"puppet\.menu run ([a-z][\w.]+)", source))
+        self.assertTrue(ran)
+        self.assertEqual(sorted(ran - menu), [])
 
 
 if __name__ == '__main__':

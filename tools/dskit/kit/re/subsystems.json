@@ -1,0 +1,103 @@
+{
+ "_about": "Subsystem grouping for kit/re/depth.py (docs/re-atlas.md 'RE depth review'). Edit freely. Each item (an address or offset) gets the subsystem with the highest score: +4 its RTTI type (from the code db name, the descriptor/vtable, or the offset's type) matches a 'types' regex (case-sensitive), +2 its resolved name or a constant name matches a 'functions' regex (case-insensitive), +1 a using source file matches a 'sources' glob (+1 more when most of them do), +1 a doc that mentions it matches a 'findings' glob, +1 the title of a mod/game_offsets.md section that mentions it matches a 'functions' regex. Ties go to the EARLIER entry, so specific subsystems come first and the generic ones (player, entity) last; nothing scored -> 'fallback'. 'findings' globs name the findings files (<state>/re/*.md, kit/re/findings-*.md) about the subsystem; 'keywords' (case-insensitive regexes) count kit/backlog.json features and ROADMAP.md lines for the 'upcoming' column; 'map' is the deep-dive file (default subsystem-<name>.md). 'exclude' globs drop source files (tests, fakes, fuzzers).",
+ "exclude": ["*_test.*", "*_tests.*", "*_fuzz.*", "*/fake_*", "*fixture*", "*/tests/*", "*/build/*", "*/vendor/*", "*/test_*", "kit/re/*"],
+ "fallback": "other",
+ "subsystems": {
+  "bts": {
+   "title": "BTs, bosses, voidouts, tar",
+   "types": ["Catcher", "Gazer", "Hunter", "Whale", "Titan", "BTArea", "^(DS)?BT[A-Z]", "Boss", "Voidout", "Tar[A-Z]", "TarBelt", "Squid", "Lion", "Kaiju", "Timefall", "Gazing", "DSHiggs", "Cliff"],
+   "functions": ["catcher", "gazer", "hunter", "whale", "titan", "boss", "voidout", "\\bbts?\\b", "^BT", "tarbelt", "\\btar"],
+   "sources": ["mod/bts*", "mod/btareas*", "mod/boss*", "mod/multiboss*", "mod/storyboss*", "mod/bosstrap*", "mod/trap*", "mod/tarstructs*", "mod/whaleclamp*", "mod/fights*", "mod/arena*", "mod/voidout*", "mod/groupvoidouts*", "mod/wasted*", "mod/swarm*", "kit/bt*.py", "kit/boss*.py", "kit/fight*.py", "kit/groupbt*.py", "kit/convoytraps*.py"],
+   "findings": ["*boss*", "*bt-*", "*voidout*", "*tar*"],
+   "keywords": ["\\bBTs?\\b", "boss", "catcher", "gazer", "hunter", "voidout", "timefall", "\\btar\\b", "whale", "titan", "\\btraps?\\b"]
+  },
+  "cargo": {
+   "title": "Cargo and baggage",
+   "types": ["Baggage", "Cargo", "Delivery", "Container(?!.*Render)", "Package", "Ledger", "Shelf", "Locker", "Rack"],
+   "functions": ["baggage", "cargo", "delivery", "package", "ledger", "carry", "locker", "shelf", "\\bcase"],
+   "sources": ["mod/cargo*", "mod/carry*", "mod/groupcargo*", "mod/lockers*", "mod/handover*","mod/groupsupply*", "kit/cargo*.py", "kit/*cargo*.py", "kit/caseledger*.py", "kit/findcargo*.py", "kit/carry*.py", "kit/handover*.py", "kit/exchange*.py"],
+   "findings": ["*cargo*", "*baggage*", "*post-take*", "*mule-item*", "*mule-amount*", "*crystals*", "*ledger*"],
+   "keywords": ["cargo", "baggage", "deliver", "parcel", "crate", "ledger", "\\bcases?\\b", "package", "materials?", "resins?", "crystals?"]
+  },
+  "vehicles": {
+   "title": "Vehicles, carts, rides",
+   "types": ["Vehicle", "Bike", "Truck", "Trike", "Cart", "Floating", "Wheel", "Driv(e|ing)", "Motorbike", "ReverseTrike"],
+   "functions": ["vehicle", "bike", "truck", "\\bcart", "wheel", "drive", "passenger"],
+   "sources": ["mod/vehicle*", "mod/othervehicles*", "mod/carts*", "mod/wheels*", "mod/ride*", "mod/passenger*", "mod/parked*", "mod/moverclamp*", "kit/drive*.py", "kit/carts*.py", "kit/vehicle*.py", "kit/ride*.py"],
+   "findings": ["*vehicle*", "*cart*", "*bike*", "*truck*"],
+   "keywords": ["vehicle", "\\bbikes?\\b", "trucks?", "trike", "\\bcarts?\\b", "\\bdriv", "\\brides?\\b", "passenger", "garage"]
+  },
+  "structures": {
+   "title": "Player structures, roads, ziplines, signs",
+   "types": ["Construction", "Structure", "Bridge", "Ladder", "Rope", "Zipline", "Road", "PostBox", "Postbox", "Shelter", "Generator", "Watchtower", "Sign(?!al|ature)", "Footpath", "FootPrint", "Stake", "ChiralBridge", "Building"],
+   "functions": ["construct", "structure", "bridge", "ladder", "rope", "zipline", "road", "postbox", "shelter", "generator", "footpath", "\\bsign"],
+   "sources": ["mod/structure*", "mod/structures*", "mod/freebuild*", "mod/roads*", "mod/roadshare*", "mod/ziplines*", "mod/zipline_levels*", "mod/footpaths*", "mod/groupfootpaths*", "mod/livebuild*", "mod/received*", "mod/groupsigns*", "mod/likes*", "mod/structure_social*", "kit/build*.py", "kit/freebuild*.py", "kit/*roads*.py", "kit/*footpaths*.py", "kit/*zipline*.py"],
+   "findings": ["*structure*", "*build*", "*road*", "*zipline*", "*footpath*"],
+   "keywords": ["structures?", "\\bbuild", "bridges?", "ladders?", "\\bropes?\\b", "ziplines?", "\\broads?\\b", "postbox", "shelters?", "generators?", "footpaths?", "\\bsigns?\\b", "likes?"]
+  },
+  "mission": {
+   "title": "Missions, orders, story state",
+   "types": ["Mission", "^DS\\w*Order", "Order(Resource|Manager|Info|Data|List)", "Story", "Quest", "Episode", "Chapter", "Cutscene", "Scenario", "Objective", "Progress", "Prepper", "Shelter(?!.*Entity)", "Event(?=.*Story)", "Dialogue", "Conversation"],
+   "functions": ["mission", "order", "story", "quest", "episode", "chapter", "cutscene", "scenario", "objective", "dialog"],
+   "sources": ["mod/story*", "mod/orders*", "mod/grouporders*", "mod/orderload*", "mod/mstate*", "mod/roomexit*", "mod/auto_continue*", "mod/dialog*", "mod/rewards*", "mod/jobrunner*", "mod/storyboss*", "kit/story*.py", "kit/order*.py", "kit/cutvote*.py", "kit/dialog*.py", "kit/ledgerplaces*.py"],
+   "findings": ["*story*", "*order*", "*mission*"],
+   "keywords": ["story", "\\borders?\\b", "missions?", "cutscenes?", "episodes?", "chapters?", "\\bjobs?\\b", "prepper", "ending", "hand[- ]?in"]
+  },
+  "ai": {
+   "title": "AI and perception (MULEs, soldiers, enemies)",
+   "types": ["^AI", "^DSAI", "Perception", "Sensor", "Stimul", "Alert", "HTN", "Htn", "Navmesh", "NavMesh", "Mule", "MULE", "Enemy", "Soldier", "Terrorist", "Demens", "Patrol", "Camp", "Threat", "Aggro"],
+   "functions": ["\\bai", "^AI", "perception", "stimul", "alert", "htn", "navmesh", "mule", "enemy", "enemies", "soldier", "patrol", "threat", "aggro", "hostil"],
+   "sources": ["mod/enemies*", "mod/enemy_poses*", "mod/mule*", "mod/groupmules*", "mod/mulepool*", "mod/muleat*", "mod/patrolpath*", "mod/hostile*", "mod/trapsteer*", "mod/crowd*", "kit/enemy*.py", "kit/mule*.py", "kit/perception*.py", "kit/enemies*.py", "kit/hostile*.py", "kit/crowd*.py"],
+   "findings": ["*perception*", "*mule-*", "*damage*", "*enemy*", "*ai-*"],
+   "keywords": ["\\bMULEs?\\b", "\\benem(y|ies)\\b", "\\bAI\\b", "percept", "terrorists?", "soldiers?", "demens", "camps?", "aggro", "target(ing)?", "patrol", "hostile", "PvP"]
+  },
+  "ui": {
+   "title": "UI, HUD, menus, map",
+   "types": ["^UI", "UI[A-Z]", "HUD", "Menu", "Widget", "Screen", "Panel", "Prompt", "Notice", "Map(Icon|Marker|Tag)", "Marker", "Subtitle", "Text(Tag|Label)", "PhotoMode", "Tutorial"],
+   "functions": ["\\bui", "^UI", "hud", "menu", "widget", "screen", "panel", "prompt", "notice", "marker", "icon", "subtitle"],
+   "sources": ["mod/ui*", "mod/hud*", "mod/mapicons*", "mod/notice*", "mod/debugmenu*", "mod/help*", "mod/nametag*", "mod/marker*", "mod/groupmarkers*", "mod/photo_mode*", "mod/quickchat*", "mod/board*", "kit/ui*.py", "kit/dialog*.py", "kit/notice*.py", "kit/debugmenu*.py", "kit/handprompt*.py", "kit/menu*.py"],
+   "findings": ["*ui-*", "*hud*", "*menu*"],
+   "keywords": ["\\bUI\\b", "\\bHUD\\b", "\\bmenus?\\b", "screens?", "markers?", "map icons?", "notices?", "prompts?", "display", "status screen", "\\bF5\\b"]
+  },
+  "online": {
+   "title": "The game's own online / strand layer",
+   "types": ["^OTGC", "Online", "Strand", "Sharing", "Shared", "Lost(Baggage|Cargo)", "(?<!Morpheme)Network", "^DSNet|Net[A-Z][a-z]", "Like", "Session", "Matchmak", "Server", "Ranking", "Sync"],
+   "functions": ["otgc", "online", "strand", "shar(ed|ing)", "network", "\\bnet", "likes?", "session", "server", "ranking", "sync"],
+   "sources": ["mod/online*", "mod/strand_notices*", "mod/offer_strand*", "mod/own_strand*", "mod/link*", "mod/repguard*", "mod/replayhooks*", "mod/reptrace*", "mod/groupscan*", "mod/presence*", "mod/lostcargo*", "mod/serverinfo*", "mod/serverworld*", "mod/rankings*", "mod/providers*", "kit/online*.py", "kit/syncobj*.py", "kit/conwatch*.py", "kit/conrec*.py", "kit/contable*.py", "kit/otgc*.py"],
+   "findings": ["*online*", "*strand*", "*otgc*", "*world-cargo*", "*lost*"],
+   "keywords": ["online", "\\bstrand", "shared", "sharing", "\\blikes?\\b", "server", "lobby", "\\blink", "presence", "network", "lost cargo"]
+  },
+  "serialization": {
+   "title": "Serialization, saves, streaming, resources",
+   "types": ["Serializ", "Save", "Stream(ing|er)", "Archive", "Resource(Manager|Loader)", "Loader", "Checkpoint", "Persist", "RTTIBinary", "BinaryReader", "BinaryWriter", "Core(File|Loader)"],
+   "functions": ["serializ", "\\bsave", "load", "stream", "archive", "persist", "checkpoint"],
+   "sources": ["mod/offer_strand*", "mod/own_strand*", "kit/apd*.py", "kit/save*.py", "kit/snapshot*.py"],
+   "findings": ["*serializ*", "*save*", "*stream*"],
+   "keywords": ["\\bsaves?\\b", "\\bload", "serializ", "persist", "checkpoint", "savegame", "\\breload"]
+  },
+  "player": {
+   "title": "Player / Sam: body, pose, gear, input",
+   "types": ["Player", "Porter", "Sam(?![a-z])", "Humanoid", "Pose", "Anim", "Skeleton", "Outfit", "Gear", "Weapon", "Equip", "Backpack", "Inventory", "Stamina", "Health", "Damage", "BB[A-Z]|BBPod|Odradek", "Controller(?=.*Player)", "Input", "Camera", "Mover"],
+   "functions": ["player", "porter", "\\bsam\\b", "humanoid", "pose", "anim", "skeleton", "outfit", "gear", "weapon", "equip", "backpack", "inventory", "stamina", "health", "odradek", "input", "camera"],
+   "sources": ["mod/body*", "mod/pose*", "mod/puppet*", "mod/partner*", "mod/double*", "mod/outfit*", "mod/gear*", "mod/weaponslots*", "mod/death_pose*", "mod/gestures*", "mod/vitals*", "mod/standin*", "mod/controls*", "mod/pad*", "mod/godmode*", "mod/rescue*", "mod/spectate*", "mod/travel*", "mod/join*", "mod/together*", "mod/others*", "mod/playerstats*", "mod/signals*", "kit/anim*.py", "kit/pose*.py", "kit/gear*.py", "kit/facial*.py", "kit/enemypose*.py", "kit/gestures*.py"],
+   "findings": ["*player*", "*body*", "*pose*", "*gear*"],
+   "keywords": ["\\bSams?\\b", "players?", "\\bbod(y|ies)\\b", "\\bposes?\\b", "animation", "outfits?", "\\bgear\\b", "weapons?", "stamina", "health", "\\bBB\\b", "partner", "\\bcarry"]
+  },
+  "entity": {
+   "title": "Entity and world object model",
+   "types": ["Entity", "Component", "^World", "Scene", "Spawn", "Prefab", "Collision", "Physics", "Transform", "Object(?!ive)", "Instance", "Factory", "Manager"],
+   "functions": ["entity", "component", "world", "scene", "spawn", "prefab", "collision", "physics", "transform", "factory"],
+   "sources": ["mod/world*", "mod/spawners*", "mod/spawnreg*", "mod/spawnkinds*", "mod/spawnfront*", "mod/spawnwire*", "mod/game_thread*", "mod/signature*", "mod/writewatch*", "mod/unit*", "mod/unitcensus*", "mod/labreads*", "mod/mod_runtime_spawn*", "kit/ent*.py", "kit/comps*.py", "kit/actors*.py", "kit/children*.py", "kit/compcmp*.py"],
+   "findings": ["*entity*", "*component*", "*spawn*"],
+   "keywords": ["entit(y|ies)", "\\bspawn", "world objects?", "components?"]
+  },
+  "other": {
+   "title": "Other / unknown (weather, timing, discovery, engine)",
+   "types": ["Weather", "Climate", "Rain", "Sky", "Time(Of|Manager)", "Sound", "Wwise", "Audio", "Render", "Texture", "Shader"],
+   "functions": ["weather", "climate", "sound", "audio", "render", "texture"],
+   "sources": ["mod/weather*", "mod/groupweather*", "mod/environment*", "mod/timing*", "mod/fast_timers*", "mod/discovery*", "mod/hotload*", "mod/crash*", "mod/diag*"],
+   "findings": [],
+   "keywords": ["weather", "timefall rain", "fps", "performance"]
+  }
+ }
+}

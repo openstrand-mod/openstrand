@@ -2,8 +2,9 @@
 """Unattended driver for one disposable Death Stranding copy.
 launch: existing launch gates (baseline, probes, enforce network) + COOP_THREAD_TRACE=1 + COOP_VIRTUAL_PAD=1 + COOP_BACKGROUND_FPS (DS_BACKGROUND_FPS, default 2; 0 = off).
 Input only through the mod's stamp-guarded pad.script; stop only by recorded process identity.
-Usage: ds.py SLOT TAG launch|enter|pad LINE...|wait REGEX SECS|log [N]|shot NAME|double crowd N|alive|stop"""
+Usage: ds.py SLOT TAG launch|enter|pad LINE...|wait REGEX SECS|log [N]|shot NAME|crowd N|alive|stop"""
 import json, os, re, subprocess, sys, time
+import smokelib
 from pathlib import Path
 import os as _o; DS = _o.environ.get('DS_LAB', __import__('kitenv').DS+'')
 sys.path.insert(0, DS)
@@ -14,12 +15,19 @@ inst = LAB / f's{slot}'
 # pairs: s0/s1, s2/s3; DS_PEERS=0,1 names the other copies of a larger run (trio.py: s0 s1 s2)
 peers = [LAB / f's{p}' for p in os.environ['DS_PEERS'].split(',') if p] if os.environ.get('DS_PEERS') else [LAB / f's{slot ^ 1}']
 run_file = EV / (f'run-{tag}.json' if slot == 0 else f'run-{tag}-s{slot}.json')
-win = lambda p: subprocess.check_output(['wslpath', '-w', str(p)], text=True).strip()
+win = smokelib.win
 def run(): return json.loads(run_file.read_text())
 def stamp(): r = run(); return f"{r['pid']}-{r['created']:016x}"
 def modlog(): return inst / 'redirect-data' / 'mod' / f'mod-{stamp()}.log'
+_tails = {}
+def tail():
+    """The incremental reader of this copy's current mod log (smokelib.LogTail: only appended bytes are read per call)."""
+    p = modlog()
+    if p not in _tails: _tails[p] = smokelib.LogTail(p)
+    return _tails[p]
 def text():
-    p = modlog(); return p.read_text(errors='replace') if p.exists() else ''
+    try: return tail().take()
+    except OSError: return ''
 def liveness(exact=False):
     """True/False as Windows answered for the recorded game; None if Windows could not be asked (WSL interop failing,
     each way retried). exact: first by pid + creation time + image through the Windows helper (tasklist only knows
@@ -38,13 +46,19 @@ def command(name, body):
     while target.exists() and time.time() < deadline: time.sleep(.1)
     if target.exists(): raise SystemExit(f'{name} still pending; mod not ticking?')
     tmp = target.with_suffix('.tmp'); tmp.write_text(body); tmp.replace(target)
+ALIVE_EVERY = 5.0   # Windows is asked (tasklist, ~0.11 s) this often, not on every 0.5 s pass
 def wait(pattern, secs, start=0):
-    deadline = time.time() + secs; rx = re.compile(pattern)
+    deadline = time.time() + secs; rx = re.compile(pattern); asked = 0.0; scanned = False
     while time.time() < deadline:
-        t = text()[start:]
-        m = rx.search(t)
-        if m: return m.group(0)
-        if not alive(): raise SystemExit('game exited')
+        try: t = tail(); full = t.read()
+        except OSError: t, full = None, ''
+        if t is None or t.changed or not scanned:   # nothing appended since the last scan: the same answer
+            m = rx.search(full[start:]); scanned = True
+            if t is not None: t.changed = False
+            if m: return m.group(0)
+        if time.time() - asked >= ALIVE_EVERY:
+            asked = time.time()
+            if not alive(): raise SystemExit('game exited')
         time.sleep(.5)
     return None
 def pad(lines): command('pad.script', f'pad {stamp()}\n' + ''.join(l + '\n' for l in lines))
@@ -115,7 +129,7 @@ elif cmd == 'pad': pad(args)
 elif cmd == 'wait': print(wait(args[0], float(args[1])))
 elif cmd == 'log': print('\n'.join(text().splitlines()[-int(args[0] if args else 30):]))
 elif cmd == 'shot': shot(args[0])
-elif cmd == 'double': command('puppet.double', f'{args[0]} {stamp()}\n')
+elif cmd == 'crowd': command('puppet.double', f'crowd {args[0]} {stamp()}\n')   # the mod's lab crowd: N more Sams around the porter
 elif cmd == 'cmd': command(args[0], ' '.join(args[1:]+[stamp()]) + '\n')   # cmd FILE VERB [ARG..]
 elif cmd == 'alive':   # True only when Windows confirmed the recorded game runs; 'unknown' fails a == 'True' check too
     v = liveness(exact=True); print('unknown: Windows could not be asked' if v is None else v)

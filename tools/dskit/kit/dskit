@@ -8,7 +8,7 @@
 #   dskit warm up TAG [--for NAME,..] [--baseline ARGS] [--config-features K,..] [--idle MIN]   both copies and a server left running
 #   dskit smoke NAME TAG --warm [--from STAGE] [--soft|--strict]   a group smoke on the warm session: no setup, launch or ending
 #   dskit warm status | relaunch [--for NAME,..] [--deploy TAG] | down   (down: the standard ending once, the lock freed)
-#   dskit prepush TAG [NAME..] make test + deploy + the regressions (default: input online shared exchange ui)
+#   dskit prepush TAG [NAME..] make test-par (skipped when this tree already passed) + deploy + the regressions (default: input online shared exchange ui group launchergroup)
 #   dskit probe NAME TAG [--steps a,b] [--dry] | dskit probe NAME --list   one-copy probe of a new feature: ui labcmd showcase census matrix
 #                              (builds; a stale s0 is deployed first: DSKIT_PROBE_DEPLOY=refuse|asis, deployguard.py)
 #   dskit probe NAME TAG --keep [--idle MIN] | --warm [--reset 'LINE;..']   s0 left up as a warm probe session | a probe on it (labcmd)
@@ -16,7 +16,7 @@
 #   dskit status               running copies, baselines, deployed against built hashes
 #   dskit reload SLOT TAG [--no-build] [--timeout S]   build the feature module, swap it into that running copy (no restart)
 #   dskit backlog [--only REGEX] [--dry] TAG   every live-test feature's smokes once, one batch (backlog.json; --dry: plan and time, no session)
-#   dskit TOOL ARG..           any tool of this folder (ds.py, start2.sh, walkto.py, savebase.py, memread.py ...)
+#   dskit TOOL ARG..           any tool of this folder (ds.py, walkto.py, savebase.py, memread.py ...)
 # Live commands hold one lock ($DSKIT_LIVE_LOCK; two runs cannot share the copies): a busy lock exits 3, nothing waits.
 # The mod checkout is DS_MOD, else the git checkout of the current directory, else the one this kit is in.
 #   dskit savebase.py capture SLOT NAME   make the save baseline NAME from what a copy has saved (ep1, ep3-28h, full ...); savebase.py SLOT NAME switches to it
@@ -30,10 +30,10 @@ esac; done
 set -- "${args[@]}"
 case "$1" in ''|-h|--help|help) sed -n '2,24p' "$0"; exit 0 ;; esac
 kit="$(dirname "$(readlink -f "$0")")"
-declare -A SMOKE=([input]="input_smoke.py i" [online]="online_smoke.py q" [shared]="shared_smoke.py h" [exchange]="exchange_smoke.py e" [serverworld]="serverworld_smoke.py 9w" [livebuild]="livebuild_smoke.py 9u" [cargosrv]="cargo_smoke.py 9q" [freebuild]="freebuild_smoke.py 9z" [loadtest]="loadtest_probe.py lt" [vehicles]="vehicles_smoke.py 9v" [carts]="carts_smoke.py 9c2" [upgrade]="upgrade_probe.py up" [groupenemies]="enemies_smoke.py 9e" [grouproads]="roads_group_smoke.py 9r" [levels]="levels_smoke.py 9l2" [tow]="tow_probe.py tw" [rain]="rain_smoke.py rn" [groupbt]="groupbt_smoke.py gb" [pings]="pings_smoke.py pg" [signals]="signals_smoke.py sg" [orders]="orders_smoke.py od" [replay]="replay_probe.py rp" [bodyperf]="bodyperf_probe.py bp" [reptrace]="bodyperf_probe.py rt trace" [bodies]="bodyperf_probe.py bq trace" [bodiesdefault]="bodyperf_probe.py bd" [ui]="ui_smoke.py ui" [extramod]="extramod_smoke.py xm" [group]="group_smoke.py 9g" [broadcast]="broadcast_smoke.py 9b" [linked]="linked_smoke.py 9k" [fight]="fight_smoke.py 9f" [strand]="strand_smoke.py 9s" [collection]="collection_smoke.py 9c" [launchergroup]="launchergroup_smoke.py 9l" [handover]="handover_smoke.py 9ho" [lockers]="lockers_smoke.py 9lk" [lostcargo]="lostcargo_smoke.py 9lc" [mappins]="mappins_smoke.py 9mp" [supply]="supply_smoke.py 9su" [parked]="parked_smoke.py 9pk" [rescue]="rescue_smoke.py 9rs" [signs]="signs_smoke.py 9sg" [zipline]="zipline_smoke.py 9zl" [gestures]="gestures_smoke.py 9gs" [vehicles2]="vehicles2_smoke.py 9x" [deathphoto]="deathphoto_smoke.py 9dp" [spectate]="spectate_smoke.py 9sp" [pullfree]="pullfree_smoke.py 9pf" [together]="together_smoke.py 9tg" [fights2]="fights2_smoke.py 9f2" [wasted]="wasted_smoke.py 9wa" [contracts]="contracts_smoke.py 9co" [groupextras]="groupextras_smoke.py 9gx" [groupcarry]="groupcarry_smoke.py 9cr" [groupload]="groupload_smoke.py 9ld" [bosses]="bosses_smoke.py 9bo" [debugmenu]="debugmenu_smoke.py 9dm" [spawnprobe]="spawnprobe_smoke.py 9ow" [spawntest]="spawntest_smoke.py 9ot" [spawnfar]="spawnfar_smoke.py 9of" [jobs]="jobs_smoke.py 9jb" [strandbox]="strandbox_smoke.py 9sb" [vehdrive]="vehdrive_smoke.py 9vd" [hostile]="hostile_smoke.py 9hs" [jobconvoy]="jobconvoy_smoke.py 9jc" [convoytraps]="convoytraps_smoke.py 9ct" [mulesam]="mulesam_smoke.py 9ms" [launcherjobs]="launcherjobs_smoke.py 9lj" [groupscan]="groupscan_smoke.py gsc" [groupfootpaths]="groupfootpaths_smoke.py gfp" [groupvoidouts]="groupvoidouts_smoke.py gvo" [grouptogether]="grouptogether_smoke.py gto" [travel]="travel_smoke.py 9tr" [buildsocial]="buildsocial_smoke.py 9bs" [playermap]="playermap_smoke.py 9pm" [playerhud]="playerhud_smoke.py 9ph" [playerstats]="playerstats_smoke.py 9ps" [routepub]="routepub_smoke.py 9rc" [serverrules]="serverrules_smoke.py 9sr" [dashboard]="dashboard_smoke.py 9wd" [bugmarks]="bugmarks_smoke.py 9bm" [playerkeys]="playerkeys_smoke.py 9ky" [crowd]="crowd_smoke.py 9cw" [storycases]="storycases_smoke.py 9sc" [cutvote]="cutvote_smoke.py cv" [caseledger]="caseledger_smoke.py 9cl" [storyledger]="storyledger_smoke.py 9sl" [ledgerstorage]="ledgerstorage_smoke.py 9ls" [ledgerdeath]="ledgerdeath_smoke.py 9ldh" [handprompt]="handprompt_smoke.py 9hp" [ledgerplaces]="ledgerplaces_smoke.py 9lpl")
-FEATURE_SMOKES=" handover lockers lostcargo mappins supply parked rescue signs zipline gestures vehicles2 deathphoto spectate pullfree together fights2 wasted contracts groupextras groupcarry groupload bosses hostile jobconvoy convoytraps mulesam launcherjobs groupscan groupfootpaths groupvoidouts grouptogether travel buildsocial playermap playerhud playerstats routepub serverrules dashboard bugmarks playerkeys crowd storycases cutvote caseledger storyledger ledgerstorage ledgerdeath handprompt ledgerplaces "
+declare -A SMOKE=([input]="input_smoke.py i" [online]="online_smoke.py q" [shared]="shared_smoke.py h" [exchange]="exchange_smoke.py e" [serverworld]="serverworld_smoke.py 9w" [livebuild]="livebuild_smoke.py 9u" [cargosrv]="cargo_smoke.py 9q" [freebuild]="freebuild_smoke.py 9z" [loadtest]="loadtest_probe.py lt" [vehicles]="vehicles_smoke.py 9v" [carts]="carts_smoke.py 9c2" [upgrade]="upgrade_probe.py up" [groupenemies]="enemies_smoke.py 9e" [grouproads]="roads_group_smoke.py 9r" [levels]="levels_smoke.py 9l2" [tow]="tow_probe.py tw" [rain]="rain_smoke.py rn" [groupbt]="groupbt_smoke.py gb" [pings]="pings_smoke.py pg" [signals]="signals_smoke.py sg" [orders]="orders_smoke.py od" [replay]="replay_probe.py rp" [bodyperf]="bodyperf_probe.py bp" [reptrace]="bodyperf_probe.py rt trace" [bodies]="bodyperf_probe.py bq trace" [bodiesdefault]="bodyperf_probe.py bd" [ui]="ui_smoke.py ui" [extramod]="extramod_smoke.py xm" [group]="group_smoke.py 9g" [broadcast]="broadcast_smoke.py 9b" [linked]="linked_smoke.py 9k" [fight]="fight_smoke.py 9f" [strand]="strand_smoke.py 9s" [collection]="collection_smoke.py 9c" [launchergroup]="launchergroup_smoke.py 9l" [handover]="handover_smoke.py 9ho" [lockers]="lockers_smoke.py 9lk" [lostcargo]="lostcargo_smoke.py 9lc" [mappins]="mappins_smoke.py 9mp" [supply]="supply_smoke.py 9su" [parked]="parked_smoke.py 9pk" [rescue]="rescue_smoke.py 9rs" [signs]="signs_smoke.py 9sg" [zipline]="zipline_smoke.py 9zl" [gestures]="gestures_smoke.py 9gs" [vehicles2]="vehicles2_smoke.py 9x" [deathphoto]="deathphoto_smoke.py 9dp" [spectate]="spectate_smoke.py 9sp" [pullfree]="pullfree_smoke.py 9pf" [together]="together_smoke.py 9tg" [fights2]="fights2_smoke.py 9f2" [wasted]="wasted_smoke.py 9wa" [contracts]="contracts_smoke.py 9co" [groupextras]="groupextras_smoke.py 9gx" [groupcarry]="groupcarry_smoke.py 9cr" [groupload]="groupload_smoke.py 9ld" [bosses]="bosses_smoke.py 9bo" [debugmenu]="debugmenu_smoke.py 9dm" [spawnprobe]="spawnprobe_smoke.py 9ow" [spawntest]="spawntest_smoke.py 9ot" [spawnfar]="spawnfar_smoke.py 9of" [jobs]="jobs_smoke.py 9jb" [strandbox]="strandbox_smoke.py 9sb" [vehdrive]="vehdrive_smoke.py 9vd" [hostile]="hostile_smoke.py 9hs" [jobconvoy]="jobconvoy_smoke.py 9jc" [convoytraps]="convoytraps_smoke.py 9ct" [mulesam]="mulesam_smoke.py 9ms" [launcherjobs]="launcherjobs_smoke.py 9lj" [groupscan]="groupscan_smoke.py gsc" [groupfootpaths]="groupfootpaths_smoke.py gfp" [groupvoidouts]="groupvoidouts_smoke.py gvo" [grouptogether]="grouptogether_smoke.py gto" [travel]="travel_smoke.py 9tr" [buildsocial]="buildsocial_smoke.py 9bs" [playermap]="playermap_smoke.py 9pm" [playerhud]="playerhud_smoke.py 9ph" [playerstats]="playerstats_smoke.py 9ps" [routepub]="routepub_smoke.py 9rc" [serverrules]="serverrules_smoke.py 9sr" [dashboard]="dashboard_smoke.py 9wd" [bugmarks]="bugmarks_smoke.py 9bm" [playerkeys]="playerkeys_smoke.py 9ky" [crowd]="crowd_smoke.py 9cw" [cutvote]="cutvote_smoke.py cv" [caseledger]="caseledger_smoke.py 9cl" [storyledger]="storyledger_smoke.py 9sl" [ledgerstorage]="ledgerstorage_smoke.py 9ls" [ledgerdeath]="ledgerdeath_smoke.py 9ldh" [handprompt]="handprompt_smoke.py 9hp" [ledgerplaces]="ledgerplaces_smoke.py 9lpl")
+FEATURE_SMOKES=" handover lockers lostcargo mappins supply parked rescue signs zipline gestures vehicles2 deathphoto spectate pullfree together fights2 wasted contracts groupextras groupcarry groupload bosses hostile jobconvoy convoytraps mulesam launcherjobs groupscan groupfootpaths groupvoidouts grouptogether travel buildsocial playermap playerhud playerstats routepub serverrules dashboard bugmarks playerkeys crowd cutvote caseledger storyledger ledgerstorage ledgerdeath handprompt ledgerplaces "
 # The smokes built on group_live.Live: they can attach to a warm session (dskit warm up; README "Fast iteration").
-WARM_SMOKES=" bosses fights2 wasted contracts groupextras groupload convoytraps mulesam storycases "
+WARM_SMOKES=" bosses fights2 wasted contracts groupextras groupload convoytraps mulesam "
 # Help/plans are handled before kitenv, state, baselines, locks or slot_config.
 if [ "$1" = smoke ] && [[ "$FEATURE_SMOKES" == *" $2 "* ]]; then
   case " $* " in
@@ -204,10 +204,20 @@ probe() {   # probe NAME TAG [--steps a,b]: a probe_NAME.py run; it writes $EV/p
   return $e
 }
 prepush() {   # prepush TAG [NAME..]
-  local tag=$1; shift; local names=("$@"); [ ${#names[@]} -gt 0 ] || names=(input online shared exchange ui)
+  local tag=$1; shift; local names=("$@"); [ ${#names[@]} -gt 0 ] || names=(input online shared exchange ui group launchergroup)
   local out="$EV/prepush-$tag.txt" fail=0; echo "prepush $tag $(git -C "$W" rev-parse --short HEAD) $(date '+%F %T')" > "$out"
-  if [ -z "$SKIP_MAKE" ]; then (cd "$W" && make test > "$EV/make-test-$tag.log" 2>&1); local e=$?
-    echo "make_test: $([ $e = 0 ] && echo PASS || echo "FAIL (exit $e)") survived $(grep -c SURVIVED "$EV/make-test-$tag.log")" | tee -a "$out"; [ $e = 0 ] || fail=1; fi
+  # The game-free suite is `make test-par JOBS=3`, full mutant sweeps
+  # (MUTANT_SAMPLE unset). test-par records each passing suite under a hash of everything the suite reads (uncommitted edits
+  # included, tools/test_cache.py): when every suite already has a full pass for this exact tree, the suite is skipped; any
+  # dirty or different tree has no record and reruns. A checkout without test_cache.py always runs it.
+  if [ -z "$SKIP_MAKE" ]; then
+    if why=$(python3 -B "$T/testskip.py" "$W"); then
+      echo "make_test: SKIP ($why)" | tee -a "$out"
+    else
+      (cd "$W" && env -u MUTANT_SAMPLE -u MUTANT_SEED -u MUTANT_BASE make test-par JOBS=3 > "$EV/make-test-$tag.log" 2>&1); local e=$?
+      echo "make_test: $([ $e = 0 ] && echo PASS || echo "FAIL (exit $e)") survived $(grep -c SURVIVED "$EV/make-test-$tag.log")" | tee -a "$out"; [ $e = 0 ] || fail=1
+    fi
+  fi
   deploy "$tag" 2>&1 | tail -1 | tee -a "$out"; [ "${PIPESTATUS[0]}" = 0 ] || { echo "deploy: FAIL" | tee -a "$out"; return 1; }
   python3 "$T/savebase.py" s0 ep1 > /dev/null; python3 "$T/savebase.py" s1 ep1 > /dev/null
   # Each regression compares the real saves when it stops (a warning only, no settle wait).
@@ -219,7 +229,7 @@ prepush() {   # prepush TAG [NAME..]
 }
 repeat() {   # repeat COUNT TAG NAME..: each regression COUNT times; a pass count per regression (flake rate)
   local count=$1 tag=$2; shift 2; local names=("$@") out="$EV/repeat-$tag.txt" fail=0; declare -A passed
-  [ ${#names[@]} -gt 0 ] || names=(input online shared exchange)
+  [ ${#names[@]} -gt 0 ] || names=(input online shared exchange group launchergroup)
   echo "repeat $tag x$count $(git -C "$W" rev-parse --short HEAD) $(date '+%F %T')" > "$out"
   python3 "$T/savebase.py" s0 ep1 > /dev/null; python3 "$T/savebase.py" s1 ep1 > /dev/null
   for i in $(seq 1 "$count"); do for n in "${names[@]}"; do

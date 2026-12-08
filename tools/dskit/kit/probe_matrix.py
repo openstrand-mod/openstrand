@@ -23,7 +23,7 @@ The run stops only on a crash (fault records, the game gone); every other failur
 Exit 0 only when every row run passed (SKIP rows do not count) and the probe's end checks passed."""
 import json, os, re, shutil, sys
 from pathlib import Path
-from probekit import Probe, PLAY, OUTDOORS, LAB, Stop
+from probekit import Probe, OUTDOORS, LAB, Stop
 import matrix as mx
 
 KIT = Path(__file__).resolve().parent
@@ -184,6 +184,6 @@ class MatrixProbe(Probe):
 
 
 STEPS = [('matrix', 'native', 'go to MATRIX_AT, godmode on, then every row: mreset, setup, wait, reads, cleanup', run)]
-def config(selected): return dict(PLAY, puppet_probe=True)
+def config(selected): return dict(puppet_probe=True)
 PROBE = MatrixProbe('matrix', __doc__, STEPS, settings()['baseline'], config, reset=['despawn all'], warm=True)
 if __name__ == '__main__': raise SystemExit(PROBE.main())

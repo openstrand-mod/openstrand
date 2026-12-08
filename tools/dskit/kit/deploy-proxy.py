@@ -13,5 +13,5 @@ n=winproc.lab_ds_count()
 assert n==0,f'test-copy ds.exe running: {n} (None: Windows could not be asked)'
 for k,(i,slot) in enumerate(zip(nums,slots)):
  verify_sources(load_state(slot),profile,[load_state(o) for o in slots[:k]+slots[k+1:]])
- with (evidence/f's{i}-proxy-before-{tag}.dll').open('xb') as dst,(slot/'d3dcompiler_47.dll').open('rb') as src:shutil.copyfileobj(src,dst)
+ __import__('dllstore').archive(slot/'d3dcompiler_47.dll',evidence,f's{i}-proxy-before-{tag}.dll')   # stored once by content hash
  r=upgrade_proxy(profile,slot,source,slots[:k]+slots[k+1:],True);print('proxy',i,r['deployment']['proxy_sha256'][:16],flush=True)

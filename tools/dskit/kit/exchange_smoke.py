@@ -14,24 +14,16 @@ N = kitenv.N; DS = kitenv.DS; TOOLS = Path(kitenv.TOOLS); W = Path(kitenv.W)
 LAB = kitenv.LAB; EV = Path(N + '-live')
 tag = sys.argv[1]; report = {'tag': tag}; t0 = time.time(); PORT = 47892; PREFIX = 'exch' + re.sub(r'\W', '', tag)
 RUN = kitenv.run_dir(f'exchange-{tag}')
-win = lambda p: subprocess.check_output(['wslpath', '-w', str(p)], text=True).strip()
+import smokelib
+win = smokelib.win
 PY = list(kitenv.WINPY)
-def ds(slot, *a, timeout=600):
-    r = subprocess.run(['python3', '-B', str(TOOLS / 'ds.py'), str(slot), tag, *a], capture_output=True, text=True, timeout=timeout, cwd=DS,
-                       env=dict(os.environ, DS_BACKGROUND_FPS='0', DS_EXTRA_ENV='COOP_CRASH_RECORD=2'))
-    return (r.stdout + r.stderr).strip()
+ds = smokelib.ds_runner(lambda: tag)
 ok = True
 def check(name, value):
     global ok
     report[name] = value; ok = ok and (bool(value) or name == 'saves_unchanged')   # real saves: a warning, never a failure
     if name == 'saves_unchanged' and not value: report.setdefault('warnings', []).append('the real saves changed or could not be compared (not a failure)')
-def until(f, secs):
-    end = time.time() + secs
-    while time.time() < end:
-        v = f()
-        if v: return v
-        time.sleep(1)
-    return None
+until = smokelib.until_every(1)
 run = lambda slot: json.loads((EV / (f'run-{tag}.json' if slot == 0 else f'run-{tag}-s1.json')).read_text())
 def objects(slot):
     out = subprocess.run(PY + [win(TOOLS / 'syncobj.py'), str(run(slot)['pid']), 'ALLIDS'], capture_output=True, text=True, errors='replace', timeout=60).stdout

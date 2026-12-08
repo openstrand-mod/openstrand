@@ -1,8 +1,7 @@
 """Native Windows, read-only: BT state (gazer manager with areas and gazers, catcher manager with territories, fight
-records, life and cleared spheres, hunter manager). Usage: bt.py PID [all]   (all: every live gazer, not 8 near ones)"""
-ALL = False
+records, life and cleared spheres, hunter manager). Usage: bt.py PID"""
 import ctypes, ctypes.wintypes as w, struct, sys
-k = ctypes.WinDLL('kernel32'); ps = ctypes.WinDLL('psapi'); pid = int(sys.argv[1]); ALL = sys.argv[2:3] == ['all']; h = k.OpenProcess(0x0410, False, pid)
+k = ctypes.WinDLL('kernel32'); ps = ctypes.WinDLL('psapi'); pid = int(sys.argv[1]); h = k.OpenProcess(0x0410, False, pid)
 def rd(a, n):
     b = ctypes.create_string_buffer(n); g = ctypes.c_size_t()
     return b.raw[:g.value] if a and k.ReadProcessMemory(h, ctypes.c_void_p(a), b, n, ctypes.byref(g)) else b''
@@ -35,7 +34,7 @@ for j in range(len(ids) // 4):
     if len(b) < 0x3b0: continue
     x, y, z = struct.unpack_from('<ddd', b, 0x28); fl, = struct.unpack_from('<I', b, 0x2e4); life, = struct.unpack_from('<f', b, 0x2b0); loc, = struct.unpack_from('<Q', b, 0x18)
     lod = struct.unpack_from('<I', b, 0x24)[0]; hist[(lod, hex(fl))] += 1; allu.append(rd(loc + 8, 16).hex()[:10] if loc else 'none')
-    if (shown < 8 and lod == 2) or ALL: shown += 1; print('  gazer %x lod %d at %.0f,%.0f,%.0f flags %x life %.0f uuid %s' % (gid, lod, x, y, z, fl, life, rd(loc + 8, 16).hex()[:12] if loc else '-'))
+    if shown < 8 and lod == 2: shown += 1; print('  gazer %x lod %d at %.0f,%.0f,%.0f flags %x life %.0f uuid %s' % (gid, lod, x, y, z, fl, life, rd(loc + 8, 16).hex()[:12] if loc else '-'))
 print('  by (lod, flags):', dict(hist))
 print('gazer uuids', ' '.join(sorted(allu)))
 nt = i32(C + 0x308); tp = q(C + 0x310); print('catcher manager %x territories streamed %d records %d cleared spheres %d' % (C, nt, i32(C + 0x88), i32(C + 0xa8)))

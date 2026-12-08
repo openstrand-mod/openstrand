@@ -20,26 +20,15 @@ def check(name, value):
     global ok
     report[name] = value if isinstance(value, (bool, int, float, str, list, dict)) else bool(value); ok = ok and (bool(value) or name == 'saves_unchanged')   # the save copies: a warning, never a failure
     if name == 'saves_unchanged' and not value: report.setdefault('warnings', []).append('the real saves changed or could not be compared (not a failure)')
-def ds(slot, *a, timeout=600):
-    r = subprocess.run(['python3', '-B', str(TOOLS / 'ds.py'), str(slot), tag, *a], capture_output=True, text=True, timeout=timeout, cwd=DS,
-                       env=dict(os.environ, DS_BACKGROUND_FPS='0', DS_EXTRA_ENV='COOP_CRASH_RECORD=2'))
-    return (r.stdout + r.stderr).strip()
-def until(pred, secs, step=.4):
-    end = time.time() + secs
-    while time.time() < end:
-        v = pred()
-        if v: return v
-        time.sleep(step)
-    return pred()
-def win(p): return subprocess.run(['wslpath', '-w', str(p)], capture_output=True, text=True).stdout.strip()
-def run(slot): return json.loads((EV / (f'run-{tag}.json' if slot == 0 else f'run-{tag}-s1.json')).read_text())
+import smokelib
+ds = smokelib.ds_runner(lambda: tag)
+until = smokelib.until_every(.4)
+win = smokelib.win
+run = smokelib.run_reader(EV, lambda: tag)
 def game(slot, *a):
     r = subprocess.run(PY + [win(TOOLS / 'ui_game.py'), str(run(slot)['pid']), *a], capture_output=True, text=True, timeout=30)
     return json.loads(r.stdout) if r.stdout.strip() else {}
-def log(slot):
-    try: logs = list((LAB / f's{slot}/redirect-data/mod').glob(f"mod-{run(slot)['pid']}-*.log"))
-    except Exception: return ''
-    return max(logs, key=lambda p: p.stat().st_mtime).read_text(errors='replace') if logs else ''
+log = smokelib.Logs(run)
 GAME_DIALOGS = []   # each time the game's own error dialog was closed: [slot, seconds since start]
 STARTED = time.time()
 def close_game_dialog(slot):

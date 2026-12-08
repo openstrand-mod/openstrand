@@ -3,8 +3,10 @@
 Usage: cutvote_smoke.py TAG [--rule majority|all|host|each] [--dry|--plan] (dskit smoke cutvote TAG).
 
 Two group-play copies (group_live.Live, always cold: the run consumes order 1) on the Episode 1 save `ep1 --only autosave1`, where
-main order id 10 (order 1) is under way and both porters stand at its terminal carrying all four cases. `share_story_cases` stays OFF
-(each game keeps all four cases, so each hands in alone). The server rule comes from the command line: the server is started with
+main order id 10 (order 1) is under way and both porters stand at its terminal carrying all four cases. `share_story_cases` is set
+OFF (each game keeps all four cases, so each hands in alone; configure). Since 2026-12-04 it is on by default with the case ledger and
+group_orders, and the ledger makes each story unit one case for the group: the second game's four were removed at its hello, so s0
+started with none (zq/zb runs, start_ready_s0). The server rule comes from the command line: the server is started with
 `--policy-set cutscene_skip=RULE` (default `all`); the games' own setting stays the default (`each`), so the rule is the server's.
 Judged from process state: the mod log's UI state lines (flags, page), its own CUTVOTE / CUTSCENE lines, the mod's answer to
 `puppet.ui cutvote state`, missions.py's order rows, the recorded pids' crash records. Pictures are kept for the record, never judged.
@@ -20,7 +22,7 @@ Stages (rule majority, all or host; rule `each` is the separate run described at
            a stray pause page is closed with ESC, never its Skip. Both do Complete Order close together: s0 first; the moment s0's confirm is judged OK (open rows exactly 0..3, all carried,
            order Progress) and sent, s1 starts its own terminal (within CUTVOTE_START_GAP_S (10) s, judged) and confirms within
            CUTVOTE_HANDIN_GAP_S (30) s of s0's confirm (its open takes about 20 s: wake, place, F, boxes, the missions read; judged; the
-           terminal recipe of the storycases smoke, proven 2026-11-30). The Results screens are clicked away in both at the same time (s0 waits at its Results screen up to
+           terminal recipe of the retired storycases smoke, proven 2026-11-30). The Results screens are clicked away in both at the same time (s0 waits at its Results screen up to
            CUTVOTE_RESULTS_HOLD_S (40) for s1's, so that both enter the chain close together); both reach the first real cutscene (flags
            Cutscene, no TerminalOperation, no SystemPause), within CUTVOTE_SCENE_S (180). Nothing is skipped here.
  identity  while both are in a skippable cutscene both logs/answers name the same identity id and source: every id seen per game is
@@ -59,7 +61,7 @@ ORDER, NEXT = 10, 20                       # main order ids, decimal (missions.p
 UNITS = (0, 1, 2, 3)
 DELIVERED = 2
 RULES = ('majority', 'all', 'host', 'each')
-STANCE = ('-128.13', '-330.06', '131.2', '266')   # the terminal stance (puppet.ride place X Y Z HEADING), proven in storycases
+STANCE = ('-128.13', '-330.06', '131.2', '266')   # the terminal stance (puppet.ride place X Y Z HEADING), proven in the retired storycases smoke
 OFF_STANCE = ('-128.1', '-325.5', '131.2', '0')   # about 4 m from it
 WAKE = ['tap C', 'wait 1500', 'tap C', 'wait 2000']
 OPEN_MORE = ['tap ENTER', 'wait 1800', 'tap ENTER']
@@ -1059,10 +1061,10 @@ report['settings'] = dict(S)
 
 
 def configure(c, slot):
-    c.update(group_orders=True)   # share_story_cases stays off; the server's cutscene_skip rule is the only rule in force
-    if os.environ.get('CUTVOTE_CONFIG'):   # extra config keys for this run (JSON), e.g. the story panel for the vote card
-        import json
-        c.update(json.loads(os.environ['CUTVOTE_CONFIG']))
+    # share_story_cases OFF by name: it defaults on with the case ledger and group_orders (mod, 2026-12-04), and the ledger keeps each
+    # story unit once for the group, so the game that says hello second lost its four cases and stage `see` (all four carried in both,
+    # each hands in alone) failed start_ready_s0 (zq/zb runs). The server's cutscene_skip rule is the only rule in force.
+    c.update(group_orders=True, share_story_cases=False)
 
 
 class LiveIO:

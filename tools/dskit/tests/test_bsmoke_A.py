@@ -21,8 +21,8 @@ from bsmoke_fake import World, run_smoke, FakeLive
 import feature_smoke as smoke
 
 KIT = Path(__file__).resolve().parents[1] / 'kit'
-REPO = Path(__file__).resolve().parents[3]
-MOD_CONFIG = REPO / 'mod/config.cpp'
+import modref
+MOD_CONFIG = modref.mod_checkout() / 'mod/config.cpp'
 
 
 def offline_env():

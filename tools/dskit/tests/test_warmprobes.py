@@ -72,7 +72,7 @@ class FakeGame:
             if a[1] == 'puppet.ui':
                 state = self.ui.pop(0) if len(self.ui) > 1 else self.ui[0]
                 if state: self.lines.append(state)
-            elif a[1] == 'puppet.ride': self.lines.append(f'RIDE {a[2]} done' if a[2] != 'on' else 'RIDE command on')
+            elif a[1] == 'puppet.ride': self.lines.append(f'RIDE {a[2]} done' if a[2] in ('goto', 'place') else 'RIDE ignored command for another process')   # the mod since `on` went
             else: self.lines.append(f'SPAWNREG {words}: answered')
             if self.crash_on and self.crash_on in words:
                 with open(self.crash_path(tag), 'ab') as f: f.write('CRASH access violation\n'.encode('utf-16-le'))
@@ -225,6 +225,7 @@ class WarmProbes(unittest.TestCase):
         self.assertEqual(self.probe(reset=['despawn all']).main(['w1', '--warm', '--reset', 'mreset;ride goto 1 2 3']), 0)
         verbs = [' '.join(c[1:]) for c in self.game.calls]
         self.assertIn('cmd puppet.cargo mreset', verbs); self.assertIn('cmd puppet.ride goto 1 2 3', verbs)
+        self.assertNotIn('cmd puppet.ride on', verbs)   # gone from the mod with the two-player link: goto does its own setup
         self.assertNotIn('cmd puppet.cargo despawn all', verbs)
         self.game.calls.clear()
         with patch.dict(os.environ, PROBE_RESET='none'):
@@ -238,7 +239,7 @@ class WarmProbes(unittest.TestCase):
     def refusals(self, sub):
         self.keep()
         self.game.calls.clear()
-        cases = [(dict(baseline='ep1'), 'baseline'), (dict(config=dict(puppet_probe=True, share_orders=True)), 'share_orders'),
+        cases = [(dict(baseline='ep1'), 'baseline'), (dict(config=dict(puppet_probe=True, group_pings=True)), 'group_pings'),
                  (dict(config=dict(puppet_probe=None)), 'without puppet_probe'), (dict(warm_ok=False), 'no warm mode')]
         for i, (kw, why) in enumerate(cases):
             with sub(why=why):
@@ -322,18 +323,18 @@ class DskitLock(unittest.TestCase):
 class Refusal(unittest.TestCase):
     """warm_refusal (pure): what a probe needs against the warm game."""
     session = dict(active={'0': 'k1-labcmd'}, baseline=['ep3-28h'], fast=False)
-    running = dict(session=3, partner='own', partner_gear=True, puppet_probe=True, share_orders=True)
+    running = dict(session=3, nickname='Host Sam', others_gear=True, puppet_probe=True, group_pings=True)
 
     def test_keys_the_game_has_and_the_probe_does_not_set_are_fine(self):
-        self.assertIsNone(probekit.warm_refusal('labcmd', 'ep3-28h', dict(partner='own', puppet_probe=True), self.session, self.running, {}))
+        self.assertIsNone(probekit.warm_refusal('labcmd', 'ep3-28h', dict(nickname='Host Sam', puppet_probe=True), self.session, self.running, {}))
 
     def test_baseline_values_removed_keys_fast_and_no_s0(self):
         r = lambda **kw: probekit.warm_refusal('labcmd', kw.get('baseline', 'ep3-28h'), kw.get('extra', {}), kw.get('session', self.session),
                                                self.running, kw.get('env', {}))
         self.assertIn('baseline ep1 but the warm game has ep3-28h', r(baseline='ep1'))
-        self.assertIn('partner="ghost" (the game: "own")', r(extra=dict(partner='ghost')))
-        self.assertIn("role=\"host\" (the game: not set)", r(extra=dict(role='host')))
-        self.assertIn('without share_orders', r(extra=dict(share_orders=None)))
+        self.assertIn('nickname="Bea" (the game: "Host Sam")', r(extra=dict(nickname='Bea')))
+        self.assertIn("player_id=201 (the game: not set)", r(extra=dict(player_id=201)))
+        self.assertIn('without group_pings', r(extra=dict(group_pings=None)))
         self.assertIn('fast timers', r(env=dict(DSKIT_FAST='1')))
         self.assertIn('no game in s0', r(session=dict(self.session, active={'1': 'x'})))
         self.assertIn('dskit probe labcmd TAG --keep', r(baseline='ep1'))

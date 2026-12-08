@@ -14,6 +14,7 @@ import signal
 import subprocess
 import time
 import sys
+import smokelib
 
 # What entry() was asked (group_live.Live reads it): warm (attach to `dskit warm up`'s session), from_stage (warm
 # only: rerun from that stage, the earlier ones kept from the last report), soft (True/False/None = the default: on
@@ -40,8 +41,8 @@ FEATURES = {
     'contracts': ('strand_notices', 'Server-only setStrand/getRelationships and /coop/contracts agree.'),
     'groupextras': ('quick_chat', 'Optional chat, aimed ping, carry, board, colour roster and vehicle load; skips explicit.'),
     'groupcarry': ('group_carry', 'A caught (or fallen) porter gets a help marker at the other, is carried at his back by H and set down by H.'),
-    'bosses': ('group_bosses', 'Both copies in the same campaign BT story boss (not a replay): one owner, one visitor, each hit '
-               'reaches both games once.'),
+    'bosses': ('group_bosses', 'Both copies in the same BT story boss (the first catcher\'s Boss Battle replay, code 287, by '
+               'default; BOSSES_CAMPAIGN=1 searches the campaign): one owner, one visitor, each hit reaches both games once.'),
     'hostile': ('hostile', 'A hostile race started together by both copies: the other racer shown and placed; one shove lands once on '
                 'the other porter (stamina drained, never below 20 %) and a second within the immunity is refused. HOSTILE_PARTS '
                 '(default all) adds: the job published with its own rules and fetched by job token, a battery drain (40 % of '
@@ -60,9 +61,6 @@ FEATURES = {
     'gestures': ('gestures', 'Played gestures reach the visitor body with matching animation controls and end.'),
     'vehicles2': ('rider_pose', 'A porter is kept out of another player\'s truck, seated in its cab, carried, put back on the seat, '
                   'set down on the ground; optionally his own vehicle is pushed out of the other\'s box (vehicle_push).'),
-    'storycases': ('share_story_cases', 'Two players split the four cases of main order 10 (the ep1 autosave1 terminal): holds, a partial '
-                   'hand-in shared to the other game with the order still under way, the last player completes at his own terminal, the '
-                   'first player finishes with the one case left to him; no crash, no error line. --players 3 runs three copies.'),
     'caseledger': ('case_ledger', 'One crate across two games through the server\'s case ledger: one copy in the other game, vetoed while the first stands at it, taken once it walks away (the copy deleted), one record in the end.'),
     'storyledger': ('case_ledger', 'Story units in the case ledger, two games on order 10: one game holds the four units, sets one down (the other shows it lying), the other takes it, the first hands in the three as a partial delivery (arrived copies in the other game), the other completes the order, then the first with the arrived copy.'),
     'ledgerstorage': ('case_ledger', 'A ledger case in the porter\'s own storage across two games: the crate on his back, loaded onto his truck, taken back, stored in a terminal locker (the load and the locker put run only with their pad scripts), the server\'s place and holder, no copy in the other game, the same after a reload.'),
@@ -93,19 +91,22 @@ FEATURES = {
 BACKLOG_SMOKES = {'groupscan', 'groupfootpaths', 'groupvoidouts', 'grouptogether', 'travel', 'buildsocial', 'playermap', 'playerhud',
                   'playerstats', 'routepub', 'serverrules', 'dashboard', 'bugmarks', 'playerkeys', 'crowd'}
 # Smokes that take a picture for the record (never judged: no check reads it).
-RECORD_SHOTS = {'handprompt', 'vehicles2', 'lockers', 'bosses', 'hostile', 'storycases', 'cutvote'}   # lockers: only in its LOCKER_DISCOVER=1 mode
-GROUP_BATCH = {'fights2', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'convoytraps', 'mulesam', 'storycases', 'cutvote', 'caseledger', 'storyledger', 'ledgerstorage', 'ledgerdeath', 'handprompt', 'ledgerplaces'}
+RECORD_SHOTS = {'handprompt', 'vehicles2', 'lockers', 'bosses', 'hostile', 'cutvote'}   # lockers: only in its LOCKER_DISCOVER=1 mode
+GROUP_BATCH = {'fights2', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'convoytraps', 'mulesam', 'cutvote', 'caseledger', 'storyledger', 'ledgerstorage', 'ledgerdeath', 'handprompt', 'ledgerplaces'}
 # Save baselines other than ep3-28h (savebase.py arguments after the slot). bosses: candidate checkpoints of the `full` baseline,
 # tried in turn (BOSSES_SAVE, comma-separated, at most three): quicksave21 (order 68, the black-screen checkpoint
 # between Port Knot's terminal and the beach), then quicksave22 (order 69, M650Beach) with the walk-forward trigger.
 # BOSSES_MAP=1 and BOSSES_REPLAY=CODE use the private room's Boss Battle replays instead (group_boss_replays): a `full` baseline
 # checkpoint at a facility, BOSSES_ROOM_SAVE (default autosave6: after the story, inside the distribution centre
 # west of Capital Knot City, beside its terminal; every boss beaten, so every Boss Battle row is open).
+# Since 2026-12-08 the default run is the replay of the first catcher (code 287); the campaign search is BOSSES_CAMPAIGN=1
+# (it never found a fight: all seven runs since 2026-11-23 failed boss_battle_both).
+BOSSES_DEFAULT_REPLAY = '287'
 def bosses_baseline(env=os.environ):
-    if env.get('BOSSES_MAP') == '1' or env.get('BOSSES_REPLAY'):
+    if env.get('BOSSES_CAMPAIGN') != '1' or env.get('BOSSES_MAP') == '1' or env.get('BOSSES_REPLAY'):
         return 'full --only ' + env.get('BOSSES_ROOM_SAVE', 'autosave6')
     return 'full --only ' + env.get('BOSSES_SAVE', 'quicksave21,quicksave22')
-BASELINES = {'bosses': bosses_baseline(), 'storycases': 'ep1 --only autosave1', 'storyledger': 'ep1 --only autosave1', 'cutvote': 'ep1 --only autosave1'}
+BASELINES = {'bosses': bosses_baseline(), 'storyledger': 'ep1 --only autosave1', 'cutvote': 'ep1 --only autosave1'}
 
 
 def config_keys(source):
@@ -328,9 +329,7 @@ class Runtime:
             self.started.append((slot, tag))  # launch may write identity and then fail
         else:
             tag = self.active.get(slot, tag)
-        result = subprocess.run(['python3', '-B', str(self.tools / 'ds.py'), str(slot), tag, *args],
-            capture_output=True, text=True, timeout=timeout, cwd=self.cwd,
-            env=dict(os.environ, DS_BACKGROUND_FPS='0', DS_EXTRA_ENV='COOP_CRASH_RECORD=2', **self.peer_env(slot)))
+        result = smokelib.ds_process(slot, tag, *args, timeout=timeout, tools=self.tools, cwd=self.cwd, env=self.peer_env(slot))
         text = (result.stdout + result.stderr).strip()
         if result.returncode:
             raise RuntimeError(f'ds s{slot} {args[0]} failed ({result.returncode}): {text[-500:]}')
@@ -343,11 +342,10 @@ class Runtime:
         """ds.py's peers of SLOT: nothing for the pair (it pairs slot ^ 1 itself), DS_PEERS for any other set of copies."""
         return {} if tuple(self.slots) == (0, 1) else {'DS_PEERS': ','.join(map(str, self.others(slot)))}
 
-    def spawn(self, args, seeded=False, **kwargs):
+    def spawn(self, args, **kwargs):
         run = Path(kwargs['cwd'])
-        # A server's world file must be fresh, too. No previous helper is adopted. SEEDED: the caller put a test save's
-        # world there on purpose (trio up from a baseline with server-world.json).
-        if (run / 'world.json').exists() and not seeded:
+        # A server's world file must be fresh, too. No previous helper is adopted.
+        if (run / 'world.json').exists():
             raise RuntimeError('helper run directory used before: ' + str(run))
         import fast
         if fast.enabled():   # DSKIT_FAST=1: every openstrand-server this smoke starts runs its test-only fast timers
