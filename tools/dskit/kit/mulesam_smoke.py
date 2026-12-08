@@ -1,0 +1,1370 @@
+#!/usr/bin/env python3
+"""Two copies, one server, one MULE (or four) with `sync=authority`: which game's copy fights, and who takes over when
+(mod docs/reference/features/jobs.md "Authority: the engaged Sam's game owns a member"; spawn-registry.md "Lab lines" and
+"Trap options"; mod/authority.h, mod/enemyanim.h). Authored game-free; first live run pending.
+Usage: mulesam_smoke.py TAG [--dry|--plan] [--warm [--from STAGE]] (dskit smoke mulesam TAG).
+
+s0 + s1 on this PC (ep3-28h) through the real openstrand-server server and relay (group_live.Live, as convoytraps: cold, or
+`--warm` on a session made `--for mulesam`). Each stage writes its own format-3 job (`jobs/ms*.dsjob.json`) whose one spawn
+trap makes MULEs with games=all owner=trigger sync=authority (move.mode left at its default: not follow), behaviour roam;
+s0 walks into the trap's area and sets it off; then the stage places the two porters by the member's place
+(`puppet.ride goto`) and judges from state read: `authority tag K` (mine / puppet / asleep / epoch per member, both games at
+once), `spawnmembers tag K` (place, distance to this game's porter), `porterstate` (the porter's place and blood), `animvars`
+(the MULE's Posture_Alert and CombatID: nonzero = alert or fighting), `lifestate tag K` and `mstate all` (down, beaten).
+Nothing is judged from a picture.
+
+LAB RULE for a targeting stage: the Sam that is NOT targeted stands at least 25 m (LAB_FAR_MIN_M) from the fight, well outside
+any attack reach, and that is asserted from process state (this game's `porterstate` place against its copy's place, and the
+`porter_m` of its `spawnmembers`) before and during the fight: `<stage>_far_ge_25m`.
+
+engage_s0     one MULE; s0's porter 8 m from it, s1's 40 m: authority agrees in both games = s0's game (s0 mine and awake, s1 a
+engage_s1     sleeping puppet, one epoch); the copies within 1.5 m of each other for 10 s (read at once); the target's blood falls
+              or the MULE's records show an attack (Posture_Alert / CombatID), the far Sam's blood does not fall. engage_s1 is the
+              same with s1 near (a hand-over from the trap owner s0). MULESAM_GODMODE=off puts lab_godmode off in both copies so
+              the blood can fall (the far Sam is out of reach); default on (a Game Over would end the later stages).
+switch        engaged s0 (8 m), s1 40 m; then s1 is put 6 m from the member and s0 40 m away: authority passes to s1 within 4 s in
+              both games, the woken copy shows an attack within 10 s, its pose is followed by s0's puppet (enemypose.py, median
+              <= 6 degrees over 10 s).
+threat        s0 engaged at 10 m, s1 at 30 m; s1 lands a simulated hit on its puppet (HIT_VERB `enemyhit tag K member M LIFE
+              STAMINA KIND`, NOT yet in the mod: the stage is skipped, with the reason, when the mod answers unknown or nothing):
+              authority passes to s1 within 2 s in both games.
+hit           the same layout; the hit is a knock-out: the authority's copy (s0) is down within 2 s (`lifestate`), then both copies
+              show down with the same condition and both groups count one beaten (`mstate`).
+spread        4 MULEs, both Sams MULESAM_SPREAD_M (20) apart among them: after 15 s each Sam has at least one member (by each
+              game's own `mine yes`), no member changes hands more than 6 times in 30 s, no two games both claim a member for more
+              than 1 s (`authority` read in both games at once, every 0.2 s). NOTE the mod's rule moves a member only to a Sam more
+              than 8 m nearer, and two Sams 6 m apart are never 8 m apart in their distances to a member (triangle inequality):
+              at 6 m the split can only come from something else; MULESAM_SPREAD_M=20 makes it reachable.
+unable        s0 engaged, s1 40 m (inside 80 m); UNABLE_VERB (`authority able no` in s0's game, NOT yet in the mod: skipped when it
+              answers unknown) makes s0 unable: the members pass to s1 within 4 s in both games (`authority able yes` after).
+lost          s1 engaged (hand-over first), s0 40 m; s1 leaves the server: s0 takes all members within 5 s. The kit has no way to
+              drop one copy's relay link without stopping its game (and this smoke stops nothing): skipped, with the reason, unless
+              MULESAM_DISCONNECT='FILE LINE' names a lab verb that does it (sent to s1's game).
+
+punch         (native hits: `mulehit stats`, `ENEMYHIT replayed`/`settled`; the stage is skipped, with the reason,
+              when either copy answers `MULEHIT installed no` or nothing) one MULE (games=all sync=authority, roam); s0's porter 6 m
+              from it, s1's 40 m; the MULE fights s0 (s0's `authority` row says `engaged fighting`); then s1's porter is put
+              PUNCH_M (1.4 m) from the member's CURRENT place (s1's `spawnmembers`, the member walks: read again before every
+              press and put again when more than 2 m off) facing it (`puppet.ride place X Y Z HEADING`) and presses the punch
+              button (MULESAM_PUNCH_BUTTON, default X = melee on the pad) 12 times, 120 ms each, 500 ms apart (`pad`). Before
+              and after, in both copies: `mulehit stats` (`MULEHIT installed yes watched N builds N captured N rejected N passed
+              N foreign N duplicates N mine N swings_cut N replayed N ...`, `MULEHIT last ..`), s0's `ENEMYHIT replayed` and
+              `ENEMYHIT settled ... stamina a -> b` lines, the `AUTHORITY` rows (cond, life, threat_pP), pictures of the screens (live.pictures, s1's is the one to
+              look at) at the start and the end of the punching. Checks: s1 captured grew; s0 replayed grew and a replay is
+              `from` s1's player id; s0's member lost life or stamina or is no longer up; s1's own copy did not fall before s0's did;
+              s1's threat above 0 in both games. Whether the authority passes to s1 is recorded, not judged.
+swing         the MULE fights s0 at 2 m (engaged fighting); the authority is pinned on s0 in both copies (`authority give tag K
+              member 0 <s0 player>`, given back at the end); s1's porter is put 1.5 m beside the MULE (north of it) and stands 20 s
+              with `godmode off` in s1 (restored after; the stage records whether the mod said `GODMODE off`; without that only the
+              counter is judged and the blood is recorded). Checks: the authority stays s0's in both games for the 20 s; s1's blood
+              does not fall (godmode off confirmed); the puppet's swings are cut (`mulehit stats` swings_cut grew in s1) or nothing
+              hurt s1.
+camp          WORLD camp MULEs (only with MULESAM_CAMP=1: that run is camp only, its configs add group_enemies and
+              group_enemy_authority, which needs relay_mode broadcast and others (group play); a mod without that key refuses the
+              config at launch, so use a build that has it; otherwise the stage is skipped with the reason; also skipped when
+              either copy answers nothing to `worldmules`). Format read (a guess until the verb is in a build): one line per camp
+              member `WORLDMULE key 0xK player P|- epoch E mine yes|no asleep yes|no native yes|no at X Y Z`, any other line
+              starting WORLDMULE ends/summarises. The porters stand MULESAM_CAMP_AT (1370,216,150, the census camp) -/+ 15 m east
+              (30 m apart); every key listed in both has the same player in both within 10 s; each key's copies within 2 m for 15 s
+              (pairs read at once); members clearly nearer (8 m) one Sam are that Sam's (mine there, not in the other game); none
+              asleep in both games; then s1 goes 400 m east: within 8 s every member is s0's or native in s0's game and none is
+              asleep in s1's.
+LAB RULE EXCEPTION: the far-Sam rule (25 m) is about targeting. punch and swing are about damage delivery (a Sam who hits or stands
+beside a puppet), so s1 is put at the member on purpose and no `far_ge_25m` check is made; s1 is 40 m away only until the MULE
+fights s0. camp has no fight.
+
+Environment: MULESAM_STAGES (comma list, default all; MULESAM_CAMP=1 makes it camp only), MULESAM_PUNCH_BUTTON (X; a pad button or
+A+B style list), MULESAM_CAMP_AT (X,Y,Z), MULESAM_AT (X,Y,Z start, default as convoytraps), MULESAM_GODMODE
+(on|off), MULESAM_KIND (mule), MULESAM_AGREE_S (20: how long a stage waits for the first agreement), MULESAM_SETTLE (15),
+MULESAM_SPREAD_M (20), MULESAM_HIT_THREAT ('300 0 0': LIFE STAMINA KIND of the plain hit), MULESAM_HIT_KO ('0 1500 0 knocked'),
+MULESAM_DISCONNECT. The hit arguments are a guess at the verb until it exists: they are in the plan and the report.
+Saves compared and slots verified by the standard ending (cold), the between-smokes check (warm)."""
+import json
+import math
+import os
+import re
+from smokehead import load_head
+
+CT = load_head('convoytraps_smoke.py')   # its readers and helpers (the smoke itself runs its scenario when imported)
+
+STAGES = ('engage_s0', 'engage_s1', 'switch', 'threat', 'hit', 'spread', 'unable', 'punch', 'swing', 'camp', 'lost')
+JOBS = dict(engage_s0='msengage0', engage_s1='msengage1', switch='msswitch', threat='msthreat', hit='mshit', spread='msspread',
+            unable='msunable', lost='mslost', punch='mspunch', swing='msswing')   # camp has no job: the world's own camp
+JOB_STAGES = tuple(s for s in STAGES if s in JOBS)
+PAD_BUTTONS = ('A', 'B', 'X', 'Y', 'LB', 'RB', 'LS', 'RS', 'LT', 'RT')
+PUNCHES, PUNCH_MS, PUNCH_EVERY_MS, RELEASE_GAP_MS = 12, 120, 500, 200   # presses, held ms, start to start, the pad's gap after a press
+PUNCH_M, PUNCH_REPLACE_M = 1.4, 2.0     # where s1 is put from the member, and how far off he may drift before he is put again
+BESIDE_M, STAND_S, SWING_FIGHT_M = 1.5, 20.0, 2.0
+CAMP_SIDE_M, CAMP_AWAY_M, CAMP_NEAR_MARGIN_M = 15.0, 400.0, 8.0
+CAMP_SAME_S, CAMP_COPY_M, CAMP_WINDOW_S, CAMP_LEAVE_S, CAMP_MIN_PAIRS = 10.0, 2.0, 15.0, 8.0, 6
+WORLD_VERB = 'worldmules'
+NICKS = CT.NICKS
+HIT_VERB = 'enemyhit'            # enemyhit tag K member M LIFE STAMINA KIND (not in the mod yet)
+UNABLE_VERB = 'authority able no'   # (not in the mod yet) in the engaged Sam's game; ABLE_VERB gives it back
+ABLE_VERB = 'authority able yes'
+LAB_FAR_MIN_M = 25.0             # the Sam that is not targeted stands at least this far from the fight
+COPY_M, COPY_WINDOW_S, COPY_MIN_PAIRS = 1.5, 10.0, 8   # the copies' places: pairs read at once for this long
+SWITCH_S, SWITCH_ATTACK_S, POSE_WINDOW_S, POSE_MEDIAN_DEG = 4.0, 10.0, 10.0, 6.0
+THREAT_S, HIT_S, HIT_BOTH_S, UNABLE_S, LOST_S = 2.0, 2.0, 6.0, 4.0, 5.0
+SPREAD_SPLIT_S, SPREAD_WINDOW_S, MAX_HANDOVERS, DOUBLE_CLAIM_S, POLL_S = 15.0, 30.0, 6, 1.0, 0.2
+POLL_GAP_P90_S = 0.75            # the double-claim check resolves one second only when most reads are this close
+UNABLE_RANGE_M = 80.0            # the other Sam must be within this for a member to pass to him
+ATTACK_VARS = ('Posture_Alert', 'CombatID')   # animation records that are nonzero while the MULE is alert or fighting
+ROLES = {   # near: the targeted Sam's slot, far: the other; metres from the member
+    'engage_s0': dict(near=0, far=1, near_m=8.0, far_m=40.0, count=1),
+    'engage_s1': dict(near=1, far=0, near_m=8.0, far_m=40.0, count=1),
+    'switch': dict(near=0, far=1, near_m=8.0, far_m=40.0, count=1, to_near_m=6.0, to_far_m=40.0),
+    'threat': dict(near=0, far=1, near_m=10.0, far_m=30.0, count=1),
+    'hit': dict(near=0, far=1, near_m=10.0, far_m=30.0, count=1),
+    'spread': dict(near=None, far=None, count=4),
+    'unable': dict(near=0, far=1, near_m=8.0, far_m=40.0, count=1),
+    'lost': dict(near=1, far=0, near_m=8.0, far_m=40.0, count=1),
+    'punch': dict(near=0, far=1, near_m=6.0, far_m=40.0, count=1),      # s1 is far only until the fight; the lab rule does not apply
+    'swing': dict(near=0, far=1, near_m=SWING_FIGHT_M, far_m=40.0, count=1),
+}
+HIT_RX = re.compile(r'\d+(?:\.\d+)? \d+(?:\.\d+)? \d+(?: (?:up|knocked|fainted|asleep|dead))?(?: attack [0-9a-f]+)?')
+DISCONNECT_RX = re.compile(r'(puppet\.(?:cargo|ride|job)) (\S+(?: \S+)*)')
+
+
+def settings(env=os.environ):
+    camp = env.get('MULESAM_CAMP', '') == '1'
+    stages = [s.strip() for s in env.get('MULESAM_STAGES', 'camp' if camp else ','.join(STAGES)).split(',') if s.strip()]
+    if not stages or any(s not in STAGES for s in stages):
+        raise ValueError('MULESAM_STAGES: some of ' + ','.join(STAGES))
+    if camp and stages != ['camp']:
+        raise ValueError('MULESAM_CAMP=1 is a camp-only run (its configs differ): MULESAM_STAGES=camp')
+    button = env.get('MULESAM_PUNCH_BUTTON', 'X')
+    if not all(b in PAD_BUTTONS for b in button.split('+')):
+        raise ValueError('MULESAM_PUNCH_BUTTON: ' + ' '.join(PAD_BUTTONS) + ' (A+B holds two)')
+    god = env.get('MULESAM_GODMODE', 'on')
+    if god not in ('on', 'off'):
+        raise ValueError('MULESAM_GODMODE: on or off (lab_godmode of both copies)')
+    kind = env.get('MULESAM_KIND', 'mule')
+    if not re.fullmatch(r'[a-z0-9_]+', kind):
+        raise ValueError('MULESAM_KIND: a walking spawn kind (lowercase word)')
+    threat, ko = env.get('MULESAM_HIT_THREAT', '300 0 0'), env.get('MULESAM_HIT_KO', '0 1500 0 knocked')
+    for name, value in (('MULESAM_HIT_THREAT', threat), ('MULESAM_HIT_KO', ko)):
+        if not HIT_RX.fullmatch(value):
+            raise ValueError(name + ': LIFE STAMINA KIND [COND], three numbers and up|knocked|fainted|asleep|dead')
+    disconnect = env.get('MULESAM_DISCONNECT', '')
+    if disconnect and not DISCONNECT_RX.fullmatch(disconnect):
+        raise ValueError('MULESAM_DISCONNECT: FILE LINE, e.g. puppet.cargo VERB')
+    S = dict(stages=stages, at=CT.point(env.get('MULESAM_AT', '1145,295,165')), godmode=god, kind=kind, camp=camp, punch_button=button,
+             camp_at=CT.point(env.get('MULESAM_CAMP_AT', '1370,216,150')),
+             agree_s=float(env.get('MULESAM_AGREE_S', '20')), settle_s=float(env.get('MULESAM_SETTLE', '15')),
+             spread_m=float(env.get('MULESAM_SPREAD_M', '20')), hit_threat=threat, hit_ko=ko,
+             disconnect=list(DISCONNECT_RX.fullmatch(disconnect).groups()) if disconnect else None)
+    if not 5 <= S['agree_s'] <= 120:
+        raise ValueError('MULESAM_AGREE_S: 5..120 s')
+    if not 2 <= S['spread_m'] <= 60:
+        raise ValueError('MULESAM_SPREAD_M: 2..60 m')
+    return S
+
+
+def places(S):
+    """The stage's places in the game's axes (x east, y north, z up): both porters start at the job's start, s0 walks 40 m
+    east into the trap's area (radius 12), the trap makes its MULEs 15 m beyond it."""
+    x, y, z = S['at']
+    at = lambda dx, dy: [x + dx, y + dy, z]
+    cx, cy, cz = S['camp_at']
+    camp = lambda dx: [cx + dx, cy, cz]
+    return dict(start0=at(0, 0), start1=at(-6, 0), area=at(40, 0), mules=at(55, 0),
+                camp0=camp(-CAMP_SIDE_M), camp1=camp(CAMP_SIDE_M), camp_away=camp(CAMP_AWAY_M))
+
+
+def job_doc(stage, S):
+    """The stage's job: one stage kept 30 minutes, one spawn trap set off by entering area a1."""
+    P, R = places(S), ROLES[stage]
+    options = dict(games='all', owner='trigger', sync='authority')
+    trap = dict(id='t1', when=dict(enter='a1'), do=[CT.spawn(S['kind'], R['count'], P['mules'], 'roam', options)])
+    return dict(format=3, name='Kit mule authority ' + stage.replace('_', ' '), text='The kit smoke mulesam: ' + stage + '.',
+                modes=['coop'], team=dict(min=2, max=8), start=dict(at=CT.presence(P['start0']), radius=15, countdown=True),
+                areas=[dict(id='a1', circle=dict(at=CT.presence(P['area']), radius=12))],
+                stages=[dict(id='s1', objectives=[dict(survive=dict(seconds=1800))])], triggers=[trap])
+
+
+def script(stage, S):
+    """The stage's commands, in order, as (who, file, line) with who s0, s1, both or read. {K0} {K1}: the tag each copy's glue gave
+    the trap; {NEAR} {FAR}: where the near and the far Sam go (x y z), {NEAR2} {FAR2} the switch's second placing, {A0} {A1} the
+    spread's. The live run sends exactly these (tests check it); --dry prints them."""
+    P, job, R = places(S), JOBS.get(stage), ROLES.get(stage)
+    parts = dict(prelude=[('both', 'puppet.job', 'unload'), ('both', 'puppet.cargo', 'mreset 60'), ('both', 'puppet.ride', 'on'),
+                          ('s0', 'puppet.ride', 'goto ' + CT.words(P['start0'])), ('s1', 'puppet.ride', 'goto ' + CT.words(P['start1'])),
+                          ('both', 'puppet.job', f'load {job} coop'), ('s0', 'puppet.job', 'go')],
+                 fire=[('s0', 'puppet.ride', 'goto ' + CT.words(P['area']))],
+                 reads=[('read', 'puppet.cargo', 'authority tag {K}'), ('read', 'puppet.cargo', 'spawnmembers tag {K}'),
+                        ('read', 'puppet.cargo', 'porterstate')],
+                 end=[('both', 'puppet.job', 'abandon'), ('both', 'puppet.job', 'unload')])
+    if stage == 'camp':
+        return dict(prelude=[('both', 'puppet.job', 'unload'), ('both', 'puppet.ride', 'on')],
+                    place=[('s0', 'puppet.ride', 'goto ' + CT.words(P['camp0'])), ('s1', 'puppet.ride', 'goto ' + CT.words(P['camp1']))],
+                    act=[('s1', 'puppet.ride', 'goto ' + CT.words(P['camp_away']))], end=[('both', 'puppet.job', 'unload')],
+                    reads=[('read', 'puppet.cargo', WORLD_VERB), ('read', 'puppet.cargo', 'porterstate')])
+    near, far = R['near'], R['far']
+    if stage == 'spread':
+        parts['place'] = [('s0', 'puppet.ride', 'goto {A0}'), ('s1', 'puppet.ride', 'goto {A1}')]
+        return parts
+    parts['place'] = [(f's{near}', 'puppet.ride', 'goto {NEAR}'), (f's{far}', 'puppet.ride', 'goto {FAR}')]
+    parts['reads'] += [('read', 'puppet.cargo', 'animvars')]
+    if stage == 'switch':
+        parts['act'] = [('s1', 'puppet.ride', 'goto {NEAR2}'), ('s0', 'puppet.ride', 'goto {FAR2}')]
+    if stage in ('threat', 'hit'):
+        args = S['hit_threat'] if stage == 'threat' else S['hit_ko']
+        parts['act'] = [('s1', 'puppet.cargo', f'{HIT_VERB} tag {{K1}} member 0 {args}')]
+    if stage == 'hit':
+        parts['reads'] += [('read', 'puppet.cargo', 'lifestate tag {K}'), ('read', 'puppet.cargo', 'mstate all')]
+    if stage == 'unable':
+        parts['act'] = [('s0', 'puppet.cargo', UNABLE_VERB)]
+        parts['restore'] = [('s0', 'puppet.cargo', ABLE_VERB)]
+    if stage == 'lost':
+        parts['act'] = [('s1', *S['disconnect'])] if S['disconnect'] else []
+    if stage in ('punch', 'swing'):
+        parts['reads'] += [('read', 'puppet.cargo', 'mulehit stats')]
+    if stage == 'punch':
+        wait = max(0, PUNCH_EVERY_MS - PUNCH_MS - RELEASE_GAP_MS)
+        parts['act'] = [('s1', 'puppet.ride', 'place {PUNCHAT}'), ('s1', 'pad', f"press {S['punch_button']} {PUNCH_MS};wait {wait}")]
+    if stage == 'swing':
+        pin = [('s0', 'puppet.cargo', 'authority give tag {K0} member 0 {ID0}'), ('s1', 'puppet.cargo', 'authority give tag {K1} member 0 {ID0}')]
+        unpin = [('s0', 'puppet.cargo', 'authority give tag {K0} member 0 auto'), ('s1', 'puppet.cargo', 'authority give tag {K1} member 0 auto')]
+        parts['act'] = pin + [('s1', 'puppet.cargo', 'godmode off'), ('s1', 'puppet.ride', 'place {BESIDE}')]
+        parts['restore'] = unpin + ([('s1', 'puppet.cargo', 'godmode on')] if S['godmode'] == 'on' else [])
+    return parts
+
+
+def flat(parts):
+    return [c for k in ('prelude', 'fire', 'place', 'act', 'restore', 'end', 'reads') for c in parts.get(k, [])]
+
+
+COMMON = [('STAGE_reset_clean', 'mreset answered clean in both (soft)'), ('STAGE_ready_both', 'the job loaded and ready in both'),
+          ('STAGE_running_both', 'started together: running in both'), ('STAGE_listed_both', 'both copies list the trap\'s members alive')]
+ENGAGE_CHECKS = [('engage_authority_agrees', 'authority agrees in both games on the near Sam\'s game: its members mine, the other a puppet, one epoch'),
+                 ('engage_near_awake', 'the near Sam\'s copy is awake (mine yes, puppet no, asleep no)'),
+                 ('engage_far_asleep', 'the other game\'s copy is a sleeping puppet'),
+                 ('engage_copies_within_1_5m', 'the two copies within 1.5 m of each other in every pair read at once for 10 s (at least 8 pairs)'),
+                 ('engage_target_hurt', 'the target\'s blood fell or the MULE\'s records show an attack (animvars Posture_Alert / CombatID)'),
+                 ('engage_far_blood_kept', 'the far Sam\'s blood did not fall'),
+                 ('engage_far_ge_25m', 'LAB RULE: the far Sam at least 25 m from the member in his own game, every read')]
+CHECKS = {   # stage: [(check, what it judges)]; the plan prints them, the run makes every one (tests check both)
+    'switch': [('switch_start_agrees', 'before: authority agrees on s0 (near 8 m), s1 40 m'),
+               ('switch_authority_in_4s', 'after s1 is put 6 m away and s0 40 m: both games agree on s1 within 4 s (mine / puppet asleep, one epoch)'),
+               ('switch_epoch_up', 'the agreed epoch is higher than before'), ('switch_woken_attacks', 'the woken copy shows an attack within 10 s (animvars)'),
+               ('switch_pose_follows', 'enemypose.py: s0\'s puppet within 6 degrees (median) of s1\'s copy over 10 s'),
+               ('switch_far_ge_25m', 'LAB RULE: the Sam not targeted (s1, then s0) at least 25 m from the member, every read')],
+    'threat': [('threat_start_agrees', 'before: authority on s0 (10 m), s1 30 m'), ('threat_hit_answered', 'the mod answers the hit verb (else the stage is skipped)'),
+               ('threat_authority_in_2s', 'after s1\'s hit on its puppet: both games agree on s1 within 2 s'),
+               ('threat_far_ge_25m', 'LAB RULE: s1 at least 25 m from the member before the hit')],
+    'hit': [('hit_start_agrees', 'before: authority on s0 (10 m), s1 30 m'), ('hit_answered', 'the mod answers the hit verb (else the stage is skipped)'),
+            ('hit_authority_down_in_2s', 'after s1\'s knock-out hit: the authority\'s copy (s0) reads down within 2 s'),
+            ('hit_condition_same', 'both copies read down with the same condition'), ('hit_beaten_one_both', 'both games count one group beaten (mstate)'),
+            ('hit_far_ge_25m', 'LAB RULE: s1 at least 25 m from the member before the hit')],
+    'spread': [('spread_split', 'after 15 s each Sam has at least one member'), ('spread_handovers_max_6', 'no member changed hands more than 6 times in 30 s'),
+               ('spread_no_double_claim', 'no member claimed by both games for more than 1 s'),
+               ('spread_polled', 'the authority reads were close enough (90th percentile gap <= 0.75 s) to resolve that second'),
+               ('spread_porters_apart', 'the two porters stood MULESAM_SPREAD_M apart within 1.5 m of it (PORTER state)')],
+    'unable': [('unable_start_agrees', 'before: authority on s0 (8 m), s1 40 m (inside 80 m)'), ('unable_answered', 'the mod answers the able verb (else the stage is skipped)'),
+               ('unable_pass_in_4s', 'after s0 is made unable: both games agree on s1 within 4 s'),
+               ('unable_far_ge_25m', 'LAB RULE: s1 at least 25 m from the member')],
+    'lost': [('lost_start_agrees', 'before: authority on s1 (8 m), s0 40 m'), ('lost_verb_set', 'MULESAM_DISCONNECT names a verb (else the stage is skipped)'),
+             ('lost_s0_takes_all_in_5s', 'after s1 leaves: every member mine in s0 within 5 s'),
+             ('lost_far_ge_25m', 'LAB RULE: s0 at least 25 m from the member')],
+}
+CHECKS.update({
+    'punch': [('punch_installed_both', 'both copies answer `mulehit stats` with MULEHIT installed yes (else the stage is skipped)'),
+              ('punch_s0_fighting', 'before: s0\'s authority row says engaged fighting (the MULE fights s0)'),
+              ('punch_presses_sent', 'every press was sent (12 x the pad script) and every pad script finished'),
+              ('punch_s1_captured_grew', 'MULEHIT captured grew in s1\'s game'), ('punch_s0_replayed_grew', 'MULEHIT replayed grew in s0\'s game'),
+              ('punch_replayed_from_s1', 'an ENEMYHIT replayed line in s0\'s log is from s1\'s player id'),
+              ('punch_member_hurt', 'the member lost life or stamina (ENEMYHIT settled / the authority row) or is no longer up in s0\'s game'),
+              ('punch_s1_copy_not_early', 'the life of s1\'s own copy did not fall before s0\'s'),
+              ('punch_threat_s1_both', 'threat_p<s1> above 0 in both games\' rows')],
+    'swing': [('swing_installed_both', 'both copies answer `mulehit stats` with MULEHIT installed yes (else the stage is skipped)'),
+              ('swing_s0_fighting', 'before: s0\'s authority row says engaged fighting (at 2 m)'),
+              ('swing_authority_stays_s0', 'for 20 s with s1 1.5 m beside the MULE the authority is s0 in both games (pinned on s0)'),
+              ('swing_s1_blood_kept', 'with godmode off in s1 (the mod said so) s1\'s blood did not fall'),
+              ('swing_swings_cut_or_not_hurt', 'swings_cut grew in s1\'s game, or (godmode off) nothing hurt s1')],
+    'camp': [('camp_probe_answered', 'both copies answer worldmules with a WORLDMULE line (else the stage is skipped)'),
+             ('camp_listed_both', 'at least one key is listed in both'),
+             ('camp_same_player_in_10s', 'every key listed in both has the same player in both within 10 s'),
+             ('camp_copies_within_2m_15s', 'each key\'s two copies within 2 m in every pair read at once for 15 s'),
+             ('camp_holders_by_nearness', 'members 8 m nearer one Sam are that Sam\'s (mine there, not in the other game)'),
+             ('camp_none_asleep_in_both', 'no key asleep in both games in any pair'),
+             ('camp_leave_in_8s', 'after s1 goes 400 m away: within 8 s every member is s0\'s or native in s0\'s game and none is asleep in s1\'s')],
+})
+for _slot in (0, 1):
+    CHECKS[f'engage_s{_slot}'] = [(n.replace('engage_', f'engage_s{_slot}_', 1), w) for n, w in ENGAGE_CHECKS]
+
+
+def plan(env=os.environ):
+    """--dry: every stage's job, commands and checks; no session, game or Windows."""
+    try:
+        S = settings(env)
+    except ValueError as e:
+        return dict(mulesam=dict(settings_error=str(e)))
+    out = dict(settings=dict(S), places=places(S), roles=ROLES, hit_verb=HIT_VERB, unable_verb=UNABLE_VERB, lab_far_min_m=LAB_FAR_MIN_M,
+               every_stage=[f'{n}: {what}' for n, what in COMMON], stages={})
+    for stage in STAGES:
+        out['stages'][stage] = dict(selected=stage in S['stages'], job=JOBS[stage] + '.dsjob.json' if stage in JOBS else None,
+                                    document=job_doc(stage, S) if stage in JOBS else None,
+                                    commands=[f'{who}: {file} {line}' for who, file, line in flat(script(stage, S))],
+                                    checks=[f'{n}: {what}' for n, what in CHECKS[stage]])
+    return dict(mulesam=out)
+
+
+# -- reading the copies' lines (game-free); the shared readers are convoytraps' ----------------------------------------------
+PORTER_RX = re.compile(r'^(?:\d+ \d+ [0-9a-fA-F]+ )?PORTER (\{.*\})\s*$', re.M)
+ANIMVAR_RX = re.compile(r'^(?:\d+ \d+ [0-9a-fA-F]+ )?ANIMVARS m(\d+) (\d+) (\S+) f=(\S+) b=(\d+)\s*$', re.M)
+ANIMVARS_END = r'^(?:\d+ \d+ [0-9a-fA-F]+ )?ANIMVARS (?:row=end|no live|refused|group \d+ member \d+ no animation)'
+
+
+def porter_state(text):
+    """The last `PORTER {json}` line: dict(position [x, y, z] or None, blood current or None, alive), or None without one."""
+    last = None
+    for m in PORTER_RX.finditer(text):
+        try:
+            last = json.loads(m.group(1))
+        except ValueError:
+            continue
+    if not isinstance(last, dict):
+        return None
+    pos = last.get('position')
+    pos = pos if isinstance(pos, list) and len(pos) == 3 and all(isinstance(v, (int, float)) for v in pos) else None
+    blood = last.get('blood')
+    cur = blood.get('current') if isinstance(blood, dict) else None
+    return dict(position=pos, blood=cur if isinstance(cur, (int, float)) else None, alive=last.get('alive'))
+
+
+def attack_vars(text):
+    """The names of ATTACK_VARS nonzero in an `animvars` answer (f or b), sorted: the MULE is alert or fighting."""
+    names = set()
+    for m in ANIMVAR_RX.finditer(text):
+        name, f, b = m.group(3), CT.num(m.group(4)), int(m.group(5))
+        if name in ATTACK_VARS and (b or (f is not None and abs(f) > 1e-6)):
+            names.add(name)
+    return sorted(names)
+
+
+def kv_rows(text, prefix, row):
+    """The `PREFIX row=ROW key=value ...` lines of an answer as dicts (lifestate, mstate)."""
+    out = []
+    for line in text.splitlines():
+        words = line.split()
+        if len(words) > 1 and words[0] == prefix and 'row=' + row in words:
+            out.append(dict(w.split('=', 1) for w in words[1:] if '=' in w))
+    return out
+
+
+def life_of(text):
+    """The life state (standing, down, dead, removed, unknown) of the first member row of a `lifestate` answer, or None."""
+    rows = kv_rows(text, 'LIFESTATE', 'member')
+    return rows[0].get('life') if rows else None
+
+
+def beaten_count(rows, tag):
+    """Groups of the trap read beaten in an MSTATE row list (the `beaten` column summed), None without a group of it."""
+    g = CT.groups(rows, tag)
+    return sum(int(CT.num(r.get('beaten')) or 0) for r in g) if g else None
+
+
+def verb_answer(text, word):
+    """Whether the mod answered a lab verb: its answer line starts with WORD (`ENEMYHIT`, `AUTHORITY able`); a line that says
+    unknown or usage, or no line, is an unbuilt verb. dict(answered, line, why)."""
+    lines = [l for l in text.splitlines() if re.match(r'^(?:\d+ \d+ [0-9a-fA-F]+ )?' + re.escape(word) + r'\b', l)]
+    if not lines:
+        return dict(answered=False, line=None, why='no answer line')
+    bad = re.search(r'unknown|usage|unrecognis|not a command', lines[-1], re.I)
+    return dict(answered=not bad, line=lines[-1][:200], why='the mod says unknown or usage' if bad else None)
+
+
+def agreement(rows0, rows1, near, members):
+    """Both games' `authority` rows on the near Sam's game: its members mine and awake, the other game's puppets asleep, every
+    member in both with one epoch. dict(ok, near_mine, near_awake, far_puppet, far_asleep, epoch_same, epoch)."""
+    out = dict(ok=False, near_mine=False, near_awake=False, far_puppet=False, far_asleep=False, epoch_same=False, epoch=None)
+    rows = (rows0 or [], rows1 or [])
+    bn, bf = ({r['member']: r for r in rs} for rs in (rows[near], rows[1 - near]))
+    if len(bn) < members or set(bn) != set(bf):
+        return out
+    out['near_mine'] = all(r.get('mine') is True for r in bn.values())
+    out['near_awake'] = all(r.get('puppet') is not True and r.get('asleep') is not True for r in bn.values())
+    out['far_puppet'] = all(r.get('mine') is False and r.get('puppet') is True for r in bf.values())
+    out['far_asleep'] = all(r.get('asleep') is True for r in bf.values())
+    out['epoch_same'] = all(bn[m].get('epoch') is not None and bn[m].get('epoch') == bf[m].get('epoch') for m in bn)
+    epochs = [r['epoch'] for r in bn.values() if r.get('epoch') is not None]
+    out['epoch'] = min(epochs) if epochs else None
+    out['ok'] = all(out[k] for k in ('near_mine', 'near_awake', 'far_puppet', 'far_asleep', 'epoch_same'))
+    return out
+
+
+def mine_counts(rows0, rows1):
+    """How many members each game says are its own: (s0's, s1's)."""
+    return tuple(sum(1 for r in rs or [] if r.get('mine') is True) for rs in (rows0, rows1))
+
+
+def all_mine(rows, members):
+    return len(rows or []) >= members and all(r.get('mine') is True for r in rows)
+
+
+def series_of(rows, at):
+    """One read as a series element: (time, {member: (mine, epoch)})."""
+    return (at, {r['member']: (r.get('mine') is True, r.get('epoch')) for r in rows or []})
+
+
+def double_claim_s(series0, series1):
+    """The longest time (s) one member was `mine` in both games at once, sample and hold between reads: each series is
+    [(time, {member: (mine, epoch)})] in time order."""
+    times = sorted({t for t, _ in series0} | {t for t, _ in series1})
+    cur, idx, run, best = [{}, {}], [0, 0], {}, 0.0
+    for i, t in enumerate(times[:-1]):
+        for s, series in enumerate((series0, series1)):
+            while idx[s] < len(series) and series[idx[s]][0] <= t:
+                cur[s] = series[idx[s]][1]; idx[s] += 1
+        for m in set(cur[0]) | set(cur[1]):
+            if cur[0].get(m, (False,))[0] and cur[1].get(m, (False,))[0]:
+                run[m] = run.get(m, 0.0) + times[i + 1] - t
+                best = max(best, run[m])
+            else:
+                run[m] = 0.0
+    return round(best, 3)
+
+
+def handovers(series0, series1):
+    """Per member the epochs it climbed over the window (the highest epoch either game read less the lowest): {member: n}."""
+    seen = {}
+    for series in (series0, series1):
+        for _, members in series:
+            for m, (_, epoch) in members.items():
+                if epoch is not None:
+                    seen.setdefault(m, []).append(epoch)
+    return {m: max(e) - min(e) for m, e in seen.items()}
+
+
+def poll_quality(times):
+    """The reads' times (s): dict(n, hz, p90_gap_s, max_gap_s)."""
+    ts = sorted(times)
+    gaps = sorted(b - a for a, b in zip(ts, ts[1:]))
+    if not gaps:
+        return dict(n=len(ts), hz=None, p90_gap_s=None, max_gap_s=None)
+    p90 = gaps[min(len(gaps) - 1, math.ceil(.9 * len(gaps)) - 1)]
+    return dict(n=len(ts), hz=round((len(ts) - 1) / max(1e-9, ts[-1] - ts[0]), 2), p90_gap_s=round(p90, 3), max_gap_s=round(gaps[-1], 3))
+
+
+def far_ok(distances):
+    """LAB RULE: at least one distance was read and every one is at least LAB_FAR_MIN_M."""
+    ds = [d for d in distances if d is not None]
+    return bool(ds) and len(ds) == len(distances) and min(ds) >= LAB_FAR_MIN_M
+
+
+def copies_verdict(pairs):
+    """pairs: [(a place, b place)] read at once (flat metres): at least COPY_MIN_PAIRS, every one within COPY_M."""
+    ds = [CT.flat_m(a, b) for a, b in pairs]
+    return dict(ok=len(ds) >= COPY_MIN_PAIRS and max(ds) <= COPY_M, pairs=len(ds), max_m=round(max(ds), 2) if ds else None,
+                median_m=round(sorted(ds)[len(ds) // 2], 2) if ds else None)
+
+
+def blood_fell(before, after):
+    return before is not None and after is not None and after < before - 1e-6
+
+
+def centroid(points):
+    return [sum(p[i] for p in points) / len(points) for i in range(3)] if points else None
+
+
+# -- native hits, replays and the world's camp (game-free readers) -----------------------------------------------------------
+PFX = r'^(?:\d+ \d+ [0-9a-fA-F]+ )?'
+MULEHIT_RX = re.compile(PFX + r'MULEHIT installed (yes|no)\b(.*)$', re.M)
+MULEHIT_LAST_RX = re.compile(PFX + r'MULEHIT last (.*)$', re.M)
+REPLAYED_RX = re.compile(PFX + r'ENEMYHIT replayed key (0x[0-9a-fA-F]+) from (\d+) seq (\d+) attack 0x([0-9a-fA-F]+)(?: joint (-?\d+))?'
+                         r'(?: life (-?[\d.]+) stamina (-?[\d.]+))?', re.M)
+SETTLED_RX = re.compile(PFX + r'ENEMYHIT settled key (0x[0-9a-fA-F]+) after ([\d.]+) ms life (-?[\d.]+) -> (-?[\d.]+) of (-?[\d.]+) '
+                        r'stamina (-?[\d.]+) -> (-?[\d.]+) of (-?[\d.]+) cond (\S+)', re.M)
+GODMODE_OFF_RX = re.compile(PFX + r'GODMODE off\b', re.M)
+PLAYER_RX = re.compile(PFX + r'AUTHORITY \d+ member\(s\), this game player (\d+)', re.M)
+WORLD_RX = re.compile(PFX + r'WORLDMULE key (0x[0-9a-fA-F]+)(.*)$', re.M)
+PAD_DONE = 'PAD script finished'
+
+
+def mulehit_stats(text):
+    """The last `MULEHIT installed yes|no [why: ..] watched N builds N captured N rejected N passed N foreign N duplicates N mine N
+    swings_cut N replayed N ...` line as dict(installed, why, counters {name: int}, last [the `MULEHIT last` lines]), or None."""
+    last = None
+    for m in MULEHIT_RX.finditer(text):
+        last = m
+    if last is None:
+        return None
+    rest = last.group(2)
+    why = rest.split('why:', 1)[1].split(' watched ')[0].strip() if 'why:' in rest else None
+    tail = rest.split(' watched ', 1)
+    pairs = re.findall(r'([a-z_]+) (\d+)', 'watched ' + tail[1]) if len(tail) == 2 else []
+    return dict(installed=last.group(1) == 'yes', why=why, counters={k: int(v) for k, v in pairs},
+                last=[m.group(1)[:200] for m in MULEHIT_LAST_RX.finditer(text)][-6:])
+
+
+def counter_grew(before, after, name):
+    """The counter `name` of two mulehit_stats answers went up (False when either is missing)."""
+    if not before or not after:
+        return False
+    a, b = before['counters'].get(name), after['counters'].get(name)
+    return a is not None and b is not None and b > a
+
+
+def replayed_lines(text):
+    """The `ENEMYHIT replayed key 0x.. from P seq N attack 0x.. [joint J life L stamina S]` lines as dicts."""
+    return [dict(key=m.group(1), source=int(m.group(2)), seq=int(m.group(3)), attack=m.group(4),
+                 life=CT.num(m.group(6)), stamina=CT.num(m.group(7))) for m in REPLAYED_RX.finditer(text)]
+
+
+def settled_lines(text):
+    """The `ENEMYHIT settled key 0x.. after N ms life a -> b of F stamina a -> b of F cond C` lines as dicts."""
+    return [dict(key=m.group(1), after_ms=float(m.group(2)), life=(float(m.group(3)), float(m.group(4))), full=float(m.group(5)),
+                 stamina=(float(m.group(6)), float(m.group(7))), cond=m.group(9)) for m in SETTLED_RX.finditer(text)]
+
+
+def settled_hurt(settles):
+    """Some settled line shows life or stamina down, or a condition other than up."""
+    return any(x['life'][1] < x['life'][0] - 1e-6 or x['stamina'][1] < x['stamina'][0] - 1e-6 or x['cond'] != 'up' for x in settles)
+
+
+def row_life(row):
+    """The copy's life of an `authority` row (`life 90.0/100`), or None."""
+    v = (row or {}).get('life')
+    return CT.num(str(v).split('/')[0]) if v is not None else None
+
+
+def row_hurt(before, after, member=0):
+    """The member's row after shows less life than before, or a condition other than up."""
+    b = next((r for r in before or [] if r.get('member') == member), None)
+    a = next((r for r in after or [] if r.get('member') == member), None)
+    if not a:
+        return False
+    lb, la = row_life(b), row_life(a)
+    return bool(la is not None and lb is not None and la < lb - 1e-6) or a.get('cond') not in (None, 'up')
+
+
+def player_of(text, fallback):
+    """This game's player id from an `authority` answer's summary line, else FALLBACK."""
+    last = None
+    for m in PLAYER_RX.finditer(text):
+        last = int(m.group(1))
+    return last if last is not None else fallback
+
+
+def threat_max(rows, player):
+    """The largest threat_p<player> of the rows' members, 0.0 when none."""
+    return max([CT.num(r.get(f'threat_p{player}')) or 0.0 for r in rows or []] or [0.0])
+
+
+def first_fall(series, base=None):
+    """The index of the first value below BASE (default: the first value) in a list of lives (None entries skipped), or None."""
+    base = base if base is not None else next((v for v in series if v is not None), None)
+    for i, v in enumerate(series):
+        if base is not None and v is not None and v < base - 1e-6:
+            return i
+    return None
+
+
+def own_fall_not_early(lives0, lives1, base0=None, base1=None):
+    """lives0 (the authority's copy) and lives1 (the puppet's copy) read at once: the puppet's copy did not fall before the
+    authority's did (the same read is fine); a puppet that never fell passes. base: the life before the first press."""
+    f1 = first_fall(lives1, base1)
+    if f1 is None:
+        return True
+    f0 = first_fall(lives0, base0)
+    return f0 is not None and f0 <= f1
+
+
+def fighting(rows, member=0):
+    return any(r.get('member') == member and r.get('engaged') == 'fighting' for r in rows or [])
+
+
+def heading_deg(frm, to):
+    """The heading (degrees, 0 = +x, 90 = +y, game axes) of a Sam at FROM facing TO, in [0, 360)."""
+    return round(math.degrees(math.atan2(to[1] - frm[1], to[0] - frm[0])) % 360.0, 1)
+
+
+def punch_place(member, from_pos, metres):
+    """Where s1 is put to punch: METRES from the member on the side FROM_POS is (east when unknown or on top of it), at the
+    member's height, facing it: [x, y, z, heading]."""
+    dx, dy = (from_pos[0] - member[0], from_pos[1] - member[1]) if from_pos else (1.0, 0.0)
+    n = math.hypot(dx, dy)
+    dx, dy = (dx / n, dy / n) if n > 0.01 else (1.0, 0.0)
+    at = [member[0] + dx * metres, member[1] + dy * metres, member[2]]
+    return at + [heading_deg(at, member)]
+
+
+def beside_place(member, fight_from, metres):
+    """Where s1 stands beside the MULE: METRES from it at a right angle to the line to the fighting Sam, facing it."""
+    dx, dy = fight_from[0] - member[0], fight_from[1] - member[1]
+    n = math.hypot(dx, dy) or 1.0
+    at = [member[0] - dy / n * metres, member[1] + dx / n * metres, member[2]]
+    return at + [heading_deg(at, member)]
+
+
+def worldmule_rows(text):
+    """The `WORLDMULE key 0xK player P|- epoch E mine yes|no asleep yes|no native yes|no at X Y Z` lines as {key: dict(player, epoch,
+    mine, asleep, native, at)} (a later line of a key replaces an earlier one)."""
+    out = {}
+    for m in WORLD_RX.finditer(text):
+        words, row, i = m.group(2).split(), {}, 0
+        while i < len(words):
+            w = words[i]
+            if w == 'at' and i + 3 < len(words) + 0 and all(CT.num(x) is not None for x in words[i + 1:i + 4]):
+                row['at'] = [float(x) for x in words[i + 1:i + 4]]; i += 4
+            elif i + 1 < len(words):
+                v = words[i + 1]
+                row[w] = True if v == 'yes' else False if v == 'no' else None if v == '-' else int(v) if re.fullmatch(r'-?\d+', v) else v
+                i += 2
+            else:
+                i += 1
+        out[m.group(1).lower()] = dict(player=row.get('player'), epoch=row.get('epoch'), mine=row.get('mine'), asleep=row.get('asleep'),
+                                       native=row.get('native'), at=row.get('at'))
+    return out
+
+
+def world_same_player(rows0, rows1):
+    """Keys in both: dict(ok, shared, differing). ok: at least one shared key, every one with a player and the same in both."""
+    shared = sorted(set(rows0) & set(rows1))
+    differing = [k for k in shared if rows0[k]['player'] is None or rows0[k]['player'] != rows1[k]['player']]
+    return dict(ok=bool(shared) and not differing, shared=shared, differing=differing)
+
+
+def world_copy_max_m(rows0, rows1, skip=()):
+    """The largest flat distance (m) between the two copies of a shared key not in skip, None without a shared key with places."""
+    ds = [CT.flat_m(rows0[k]['at'], rows1[k]['at']) for k in (set(rows0) & set(rows1)) - set(skip) if rows0[k]['at'] and rows1[k]['at']]
+    return round(max(ds), 2) if ds else None
+
+
+CAMP_ADOPT_READS = 2
+
+
+def world_not_adopted(rows0, rows1, count):
+    """Shared keys one game runs and the other has not followed yet (its own copy, native or named but not yet asleep: it just came into reach),
+    for at most CAMP_ADOPT_READS reads in a row; count (kept between the reads) is each key's run. A third read counts as a copy."""
+    untouched = lambda r: not r['mine'] and not r['asleep']   # native, or named but not yet asleep and placed
+    new = {k for k in set(rows0) & set(rows1) if (rows0[k]['mine'] and untouched(rows1[k]) and rows1[k]['player'] in (None, rows0[k]['player']))
+           or (rows1[k]['mine'] and untouched(rows0[k]) and rows0[k]['player'] in (None, rows1[k]['player']))}
+    for k in list(count):
+        if k not in new:
+            del count[k]
+    for k in new:
+        count[k] = count.get(k, 0) + 1
+    return {k for k in new if count[k] <= CAMP_ADOPT_READS}
+
+
+def world_asleep_both(rows0, rows1):
+    return sorted(k for k in set(rows0) & set(rows1) if rows0[k]['asleep'] and rows1[k]['asleep'])
+
+
+def world_by_nearness(rows0, rows1, p0, p1, margin=CAMP_NEAR_MARGIN_M):
+    """Shared keys by which Sam is clearly (margin m) nearer, using the place s0's copy shows: dict(near0, near1, wrong): wrong are
+    those not mine in the near Sam's game or still mine in the other's."""
+    near0, near1, wrong = [], [], []
+    for k in sorted(set(rows0) & set(rows1)):
+        at = rows0[k]['at'] or rows1[k]['at']
+        if not at:
+            continue
+        d0, d1 = CT.flat_m(at, p0), CT.flat_m(at, p1)
+        if d0 + margin < d1:
+            near0.append(k)
+            if not (rows0[k]['mine'] is True and rows1[k]['mine'] is not True):
+                wrong.append(k)
+        elif d1 + margin < d0:
+            near1.append(k)
+            if not (rows1[k]['mine'] is True and rows0[k]['mine'] is not True):
+                wrong.append(k)
+    return dict(near0=near0, near1=near1, wrong=wrong)
+
+
+def world_after_leave(rows0, rows1):
+    """s1 is far away: every member of s0's list is s0's (mine) or native there, and none is asleep in s1's game. dict(ok, not_s0,
+    asleep_s1); no rows: both native (alone there)."""
+    not_s0 = sorted(k for k, r in rows0.items() if not (r['mine'] is True or r['native'] is True))
+    asleep = sorted(k for k, r in rows1.items() if r['asleep'])
+    return dict(ok=not not_s0 and not asleep, not_s0=not_s0, asleep_s1=asleep)
+
+
+from feature_smoke import entry, parallel
+entry('mulesam', __doc__, __file__, plan)
+import time
+import traceback
+from pathlib import Path
+from group_live import Live, until
+S = settings()
+live = Live('mulesam', __import__('sys').argv[1], 48020)
+runtime, mods, originals = live.runtime, live.mods, live.originals
+check, report, ds, log = live.check, live.report, live.ds, live.log
+report['mode'] = 'godmode_' + S['godmode']
+report['settings'] = {k: v for k, v in S.items()}
+READ_S = 15
+first_settle = [True]
+
+
+class StageEnd(Exception):
+    """A stage cannot go on (its check is recorded): leave it, clean up, run the next stage."""
+
+
+def values(stage):
+    return report.setdefault('values', {}).setdefault(stage, {})
+
+
+def configure(c, slot):
+    c.update(jobs=True, job_actions='boss', job_arena_bosses=True, lab_godmode=S['godmode'] == 'on', nickname=NICKS[slot])
+    if S['camp']:   # the camp-only run: the world's own camp MULEs under the authority scheme (needs group play: broadcast relay, others)
+        c.update(group_enemies=True, group_enemy_authority=True, **({"group_enemy_positions": True} if os.environ.get("MULESAM_POSITIONS") == "1" else {}))
+
+
+def write_job(stage):
+    text = json.dumps(job_doc(stage, S))
+    for m in mods:
+        folder = Path(m).parent / 'jobs'; folder.mkdir(exist_ok=True)
+        tmp = folder / (JOBS[stage] + '.tmp'); tmp.write_text(text); tmp.replace(folder / (JOBS[stage] + '.dsjob.json'))
+
+
+def send(commands, tags=None):
+    for who, file, line in commands:
+        for slot in ((0, 1) if who == 'both' else (int(who[1]),)):
+            if file == 'pad':   # the pad script: ';' between its lines
+                ds(slot, 'pad', *[x.strip() for x in CT.fill(line, tags or {}).split(';')])
+            else:
+                ds(slot, 'cmd', file, *CT.fill(line, tags or {}).split())
+
+
+def fillers(ctx):
+    """The placeholders a stage's commands take from what the run has learnt: both tags and the first Sam's player id."""
+    tags = ctx.get('tags') or (None, None)
+    return dict(K0=tags[0], K1=tags[1], ID0=(ctx.get('ids') or [201, 202])[0])
+
+
+def ask(slot, line, end, secs=READ_S):
+    """A read: (its answer text, the monotonic time it was complete, its round trip in s); ('', None, secs) unanswered."""
+    mark, asked = len(log(slot)), time.monotonic()
+    ds(slot, 'cmd', 'puppet.cargo', *line.split())
+    text = until(lambda: (lambda t: t if re.search(end, t, re.M) else '')(log(slot)[mark:]), secs)
+    done = time.monotonic()
+    return (text, done, round(done - asked, 2)) if text else ('', None, round(done - asked, 2))
+
+
+def both(read):
+    return parallel([lambda: read(0), lambda: read(1)])
+
+
+def new(slot, marks):
+    return log(slot)[marks[slot]:]
+
+
+def members_read(slot, tag):
+    """The alive members of this game's copy: ([{position, porter_m, ...}], when, round trip)."""
+    text, at, rtt = ask(slot, f'spawnmembers tag {tag}', r'^SPAWNMEMBERS ')
+    return [m for m in (CT.spawned_members(text) or []) if m.get('alive')], at, rtt
+
+
+def authority_all(slot, tag):
+    text, at, rtt = ask(slot, f'authority tag {tag}', r'^(?:\d+ \d+ [0-9a-fA-F]+ )?AUTHORITY \d+ member\(s\)')
+    return CT.authority_rows(text), at, rtt
+
+
+def porter_read(slot):
+    text, at, rtt = ask(slot, 'porterstate', r'^(?:\d+ \d+ [0-9a-fA-F]+ )?PORTER ')
+    return porter_state(text), at, rtt
+
+
+def attack_read(slot):
+    text, at, rtt = ask(slot, 'animvars', ANIMVARS_END)
+    return attack_vars(text), at, rtt
+
+
+def listed(slot, tag, secs, start, least=1):
+    rows = []
+    def got():
+        nonlocal rows
+        text, at, _ = ask(slot, 'mstate all', r'^MSTATE row=end\b')
+        rows = CT.mstate_rows(text)
+        return (CT.alive(rows, tag) or 0) >= least
+    ok = until(got, secs)
+    return rows, (round(time.monotonic() - start, 2) if ok else None)
+
+
+def begin(stage, ctx):
+    """The stage's start: the last job and every registry group given back, its job written, both at the start, loaded, started
+    together; s0 walks into the trap's area. Fills ctx (log marks, the tag each copy gave the trap, the start time, the far
+    Sam's distances). A setup that fails is recorded and ends the stage (StageEnd), not the run."""
+    parts, R = script(stage, S), ROLES[stage]
+    marks = ctx['marks'] = {s: len(log(s)) for s in (0, 1)}
+    ctx['far'] = []
+    send(parts['prelude'][:1])
+    resets = both(lambda slot: ask(slot, 'mreset 60', r'^MRESET row=done\b', 75)[0])
+    v = report.setdefault('values', {})[stage] = dict(reset=[(re.findall(r'^MRESET row=done[^\n]*', r, re.M) or ['no answer'])[-1][:160] for r in resets])
+    check(stage + '_reset_clean', all('state=clean' in r for r in resets))
+    write_job(stage)
+    send(parts['prelude'][2:5])
+    time.sleep(S['settle_s'] if first_settle[0] else 4); first_settle[0] = False
+    send(parts['prelude'][5:6])
+    ready = until(lambda: all('JOB state loaded -> ready' in new(s, marks) for s in (0, 1)), 40)
+    if not check(stage + '_ready_both', ready):
+        raise StageEnd()
+    time.sleep(3)   # JobJoin every 2 s: s0 counts s1 at the start
+    send(parts['prelude'][6:])
+    running = until(lambda: all('-> running' in new(s, marks) for s in (0, 1)), 30)
+    if not check(stage + '_running_both', running):
+        raise StageEnd()
+    t0 = time.monotonic()
+    send(parts['fire'])
+    own = until(lambda: CT.pick(CT.posted(new(0, marks)), remote=False, games='all'), 30)
+    copy = until(lambda: CT.pick(CT.posted(new(1, marks)), remote=True, games='all'), 20)
+    tags = (own and own['tag'], copy and copy['tag']); v['tags'] = list(tags)
+    seen = [listed(s, tags[s], 40, t0, R['count']) if tags[s] else ([], None) for s in (0, 1)]
+    v['listed_s'] = [x[1] for x in seen]
+    if not check(stage + '_listed_both', all(x[1] is not None for x in seen)):
+        raise StageEnd()
+    ctx.update(tags=tags, t0=t0)
+
+
+def member_at(ctx, slot=0):
+    ms, at, _ = members_read(slot, ctx['tags'][slot])
+    return (ms[0]['position'] if ms else None), (ms[0].get('porter_m') if ms else None)
+
+
+def far_distance(ctx, slot):
+    """LAB RULE read: this game's porter (`porterstate`) against its copy of the member (`spawnmembers`), flat metres, and the
+    copy's own `porter_m`: the smaller of the two, or None when either was not read. Recorded in ctx['far']."""
+    (p, _, _), (ms, _, _) = porter_read(slot), members_read(slot, ctx['tags'][slot])
+    d = None
+    if p and p['position'] and ms:
+        d = CT.flat_m(p['position'], ms[0]['position'])
+        if isinstance(ms[0].get('porter_m'), (int, float)):
+            d = min(d, ms[0]['porter_m'])
+    ctx['far'].append(None if d is None else round(d, 2))
+    return d
+
+
+def around_member(ctx, near, far, near_m, far_m, key='place', where=None):
+    """Both porters placed by the member's place (read in s0, or WHERE): the near one near_m east of it, the far one far_m west."""
+    place = where or member_at(ctx)[0]
+    if not place:
+        check(ctx['stage'] + '_listed_both', False); raise StageEnd()
+    ctx['member'] = place
+    send(script(ctx['stage'], S)[key], dict(NEAR=CT.words([place[0] + near_m, place[1], place[2]]), FAR=CT.words([place[0] - far_m, place[1], place[2]]),
+                                            NEAR2=CT.words([place[0] + near_m, place[1], place[2]]), FAR2=CT.words([place[0] - far_m, place[1], place[2]])))
+    return place
+
+
+def poll_agreement(ctx, near, secs, members=1, since=None):
+    """Both games' authority rows read at once until they agree on NEAR's game: (agreed, seconds after `since`, last state)."""
+    since = since if since is not None else time.monotonic()
+    state = {}
+    def one():
+        r = both(lambda s: authority_all(s, ctx['tags'][s]))
+        rows = [x[0] for x in r]; at = max((x[1] for x in r if x[1] is not None), default=None)
+        state.update(rows=rows, at=at, rtt=[x[2] for x in r], agree=agreement(rows[0], rows[1], near, members))
+        return state['agree']['ok']
+    ok = until(one, secs, step=POLL_S)
+    seconds = round(state['at'] - since, 2) if ok and state.get('at') is not None else None
+    return ok, seconds, state
+
+
+def finish_stage(stage, ctx):
+    """The stage's end, run whatever happened: the able flag given back, the job abandoned and unloaded, the lines kept."""
+    parts = script(stage, S)
+    if ctx.get('unable_sent') or ctx.get('restore_on'):
+        send(parts.get('restore', []), fillers(ctx))
+    if ctx.get('marks'):
+        send(parts['end'])
+        values(stage)['lines'] = [CT.last_lines(new(s, ctx['marks']), 30) for s in (0, 1)]
+
+
+def stage_of(name, body):
+    def go():
+        if name not in S['stages']:
+            live.skip(name, 'not in MULESAM_STAGES'); return
+        ctx = dict(stage=name)
+        try:
+            body(ctx)
+        except StageEnd:
+            pass
+        finally:
+            finish_stage(name, ctx)
+    return go
+
+
+def skip_stage(ctx, why, *names):
+    values(ctx['stage'])['skipped'] = why
+    report.setdefault('skipped_stages', {})[ctx['stage']] = why
+    for n in names:
+        live.skip(n, why)
+
+
+def setup_engaged(ctx, near_slot):
+    """begin + place + wait for the agreement on NEAR's game; the far-distance read of the far Sam before the fight."""
+    stage, R = ctx['stage'], ROLES[ctx['stage']]
+    begin(stage, ctx)
+    around_member(ctx, R['near'], R['far'], R['near_m'], R['far_m'])
+    time.sleep(2)
+    far_distance(ctx, R['far'])
+    ok, secs, st = poll_agreement(ctx, near_slot, S['agree_s'], R['count'], since=ctx['t0'])
+    values(stage)['agreed'] = dict(seconds=secs, rows=st.get('rows'), agreement=st.get('agree'))
+    return ok, st
+
+
+def engage(slot):
+    stage = f'engage_s{slot}'
+
+    def body(ctx):
+        R = ROLES[stage]
+        ok, st = setup_engaged(ctx, R['near']); v = values(stage)
+        a = st.get('agree') or {}
+        check(f'{stage}_authority_agrees', ok)
+        check(f'{stage}_near_awake', a.get('near_mine') and a.get('near_awake'))
+        check(f'{stage}_far_asleep', a.get('far_puppet') and a.get('far_asleep'))
+        near, far = R['near'], R['far']
+        before = both(lambda s: porter_read(s)[0]); pairs, attacks, limit = [], set(), time.monotonic() + COPY_WINDOW_S
+        v['blood_before'] = [b and b['blood'] for b in before]
+        def window(s):
+            ms, at, rtt = members_read(s, ctx['tags'][s])
+            extra = attack_read(s)[0] if s == near else []
+            return ms, extra
+        while time.monotonic() < limit:
+            r = both(window)
+            if r[0][0] and r[1][0]:
+                pairs.append((r[0][0][0]['position'], r[1][0][0]['position']))
+            attacks.update(r[near][1])
+            pm = r[far][0][0].get('porter_m') if r[far][0] else None
+            if isinstance(pm, (int, float)):
+                ctx['far'].append(pm)
+        after = both(lambda s: porter_read(s)[0])
+        v['blood_after'] = [b and b['blood'] for b in after]
+        v['copies'] = copies_verdict(pairs); v['attack_vars'] = sorted(attacks); v['far_m'] = ctx['far']; v['godmode'] = S['godmode']
+        check(f'{stage}_copies_within_1_5m', v['copies']['ok'])
+        v['blood_fell_near'] = blood_fell(v['blood_before'][near], v['blood_after'][near])
+        check(f'{stage}_target_hurt', v['blood_fell_near'] or bool(attacks))
+        check(f'{stage}_far_blood_kept', not blood_fell(v['blood_before'][far], v['blood_after'][far]) and v['blood_before'][far] is not None
+              and v['blood_after'][far] is not None)
+        check(f'{stage}_far_ge_25m', far_ok(ctx['far']))
+    return body
+
+
+def pose_window(authority_slot, t_from, t_to):
+    import enemypose
+    return enemypose.compare(log(authority_slot), log(1 - authority_slot), t_from, t_to)
+
+
+def best_member(result):
+    ms = list((result or {}).get('members', {}).values())
+    return max(ms, key=lambda m: m['samples']) if ms else None
+
+
+def switch(ctx):
+    stage, R = 'switch', ROLES['switch']
+    ok, st = setup_engaged(ctx, 0); v = values(stage)
+    check('switch_start_agrees', ok)
+    if not ok:
+        raise StageEnd()
+    epoch_before = (st['agree'] or {}).get('epoch')
+    place = member_at(ctx)[0] or ctx['member']
+    around_member(ctx, 1, 0, R['to_near_m'], R['to_far_m'], 'act', where=place)
+    sent = time.monotonic()
+    ok, secs, st = poll_agreement(ctx, 1, SWITCH_S + 4, 1, since=sent)
+    v['switched'] = dict(seconds=secs, rows=st.get('rows'), agreement=st.get('agree'), rtt=st.get('rtt'), epoch_before=epoch_before)
+    check('switch_authority_in_4s', ok and secs is not None and secs <= SWITCH_S)
+    check('switch_epoch_up', ok and epoch_before is not None and st['agree']['epoch'] is not None and st['agree']['epoch'] > epoch_before)
+    time.sleep(2); far_distance(ctx, 0)
+    clock = lambda: max([c for c in (CT.pose_clock(log(0)), CT.pose_clock(log(1))) if c is not None], default=None)
+    t_from, woke = clock(), set()
+    got = until(lambda: woke.update(attack_read(1)[0]) or bool(woke), SWITCH_ATTACK_S, step=POLL_S)
+    check('switch_woken_attacks', bool(got))
+    v['woken_attack_vars'] = sorted(woke)
+    end = time.monotonic() + POSE_WINDOW_S
+    while time.monotonic() < end:
+        time.sleep(1.0)
+    t_to = clock()
+    result = pose_window(1, t_from, t_to) if t_from is not None and t_to is not None else None
+    best = best_member(result); v['pose'] = dict(window_t=[t_from, t_to], result=result, median=best and best['median'], limit=POSE_MEDIAN_DEG)
+    check('switch_pose_follows', bool(best) and best['median'] <= POSE_MEDIAN_DEG)
+    far_distance(ctx, 0)
+    v['far_m'] = ctx['far']
+    check('switch_far_ge_25m', far_ok(ctx['far']))
+
+
+def hit_answer(ctx, stage):
+    """Sends the stage's act (s1's hit on its puppet) and reads the mod's answer (verb_answer: unbuilt, or an ENEMYHIT line)."""
+    mark = len(log(1))
+    send(script(stage, S)['act'], dict(K1=ctx['tags'][1]))
+    time.sleep(1.0)
+    answer = verb_answer(log(1)[mark:], HIT_VERB.upper())
+    values(stage)['verb_answer'] = answer
+    return answer
+
+
+def threat(ctx):
+    stage = 'threat'
+    ok, st = setup_engaged(ctx, 0)
+    check('threat_start_agrees', ok)
+    if not ok:
+        raise StageEnd()
+    check('threat_far_ge_25m', far_ok(ctx['far'])); values(stage)['far_m'] = ctx['far']
+    sent = time.monotonic()
+    answer = hit_answer(ctx, stage)
+    if not answer['answered']:
+        skip_stage(ctx, f"the mod does not know {HIT_VERB} yet ({answer['why']})", 'threat_hit_answered', 'threat_authority_in_2s')
+        return
+    check('threat_hit_answered', True)
+    ok, secs, st = poll_agreement(ctx, 1, THREAT_S + 4, 1, since=sent)
+    values(stage)['passed_to_s1'] = dict(seconds=secs, rows=st.get('rows'), agreement=st.get('agree'), rtt=st.get('rtt'))
+    check('threat_authority_in_2s', ok and secs is not None and secs <= THREAT_S)
+
+
+def hit(ctx):
+    stage = 'hit'
+    ok, st = setup_engaged(ctx, 0); v = values(stage)
+    check('hit_start_agrees', ok)
+    if not ok:
+        raise StageEnd()
+    check('hit_far_ge_25m', far_ok(ctx['far'])); v['far_m'] = ctx['far']
+    sent = time.monotonic()
+    answer = hit_answer(ctx, stage)
+    if not answer['answered']:
+        skip_stage(ctx, f"the mod does not know {HIT_VERB} yet ({answer['why']})", 'hit_answered', 'hit_authority_down_in_2s', 'hit_condition_same', 'hit_beaten_one_both')
+        return
+    check('hit_answered', True)
+    tags = ctx['tags']
+    def lives(slot):
+        text, at, rtt = ask(slot, f'lifestate tag {tags[slot]}', r'^LIFESTATE row=end')
+        v.setdefault('lifestate_text', {}).setdefault(f's{slot}', text[-400:])   # the first answer, for the real format
+        return life_of(text), at, rtt
+    seen = {}
+    def s0_down():
+        r = lives(0); seen['s0'] = r
+        return r[0] in ('down', 'dead') and r[1] is not None
+    got = until(s0_down, HIT_S + 4, step=POLL_S)
+    v['s0_down'] = dict(life=seen['s0'][0], seconds=round(seen['s0'][1] - sent, 2) if got else None, rtt=seen['s0'][2])
+    check('hit_authority_down_in_2s', bool(got) and seen['s0'][1] - sent <= HIT_S)
+    both_down = until(lambda: (lambda r: all(x[0] in ('down', 'dead') for x in r) and r[0][0] == r[1][0])(both(lives)), HIT_BOTH_S, step=POLL_S)
+    final = both(lives); v['lives'] = [x[0] for x in final]
+    check('hit_condition_same', bool(both_down) and final[0][0] == final[1][0])
+    counts = [beaten_count(CT.mstate_rows(ask(s, 'mstate all', r'^MSTATE row=end\b')[0]), tags[s]) for s in (0, 1)]
+    v['beaten'] = counts
+    check('hit_beaten_one_both', counts == [1, 1])
+
+
+def spread(ctx):
+    stage, R = 'spread', ROLES['spread']
+    begin(stage, ctx); v = values(stage)
+    tags = ctx['tags']
+    ms = until(lambda: (lambda m: m if len(m) >= R['count'] else None)(members_read(0, tags[0])[0]), 20) or members_read(0, tags[0])[0]
+    centre = centroid([m['position'] for m in ms])
+    if not centre:
+        check('spread_split', False); raise StageEnd()
+    half = S['spread_m'] / 2
+    send(script(stage, S)['place'], dict(A0=CT.words([centre[0] - half, centre[1], centre[2]]), A1=CT.words([centre[0] + half, centre[1], centre[2]])))
+    time.sleep(2)
+    pos = both(lambda s: porter_read(s)[0])
+    apart = CT.flat_m(pos[0]['position'], pos[1]['position']) if all(p and p['position'] for p in pos) else None
+    v['porters_apart_m'] = apart and round(apart, 2); v['members_at_placing'] = [m['position'] for m in ms]
+    check('spread_porters_apart', apart is not None and abs(apart - S['spread_m']) <= 1.5)
+    series, snaps, started = ([], []), {}, time.monotonic()
+    while time.monotonic() - started < SPREAD_WINDOW_S:
+        tick = time.monotonic()
+        r = both(lambda s: authority_all(s, tags[s]))
+        for s in (0, 1):
+            if r[s][1] is not None:
+                series[s].append(series_of(r[s][0], r[s][1]))
+                snaps[s] = r[s][0]
+        if 'at15' not in snaps and time.monotonic() - started >= SPREAD_SPLIT_S:
+            snaps['at15'] = mine_counts(r[0][0], r[1][0])
+        time.sleep(max(0.0, POLL_S - (time.monotonic() - tick)))
+    counts = snaps.get('at15')
+    v['mine_counts_at_15s'] = counts; v['mine_counts_end'] = mine_counts(snaps.get(0), snaps.get(1))
+    check('spread_split', bool(counts) and counts[0] >= 1 and counts[1] >= 1)
+    per = handovers(*series); v['handovers'] = per
+    check('spread_handovers_max_6', bool(per) and max(per.values()) <= MAX_HANDOVERS)
+    v['double_claim_s'] = double_claim_s(*series)
+    check('spread_no_double_claim', v['double_claim_s'] <= DOUBLE_CLAIM_S)
+    v['poll'] = [poll_quality([t for t, _ in series[s]]) for s in (0, 1)]
+    check('spread_polled', all(p['p90_gap_s'] is not None and p['p90_gap_s'] <= POLL_GAP_P90_S for p in v['poll']))
+
+
+def unable(ctx):
+    stage = 'unable'
+    ok, st = setup_engaged(ctx, 0)
+    check('unable_start_agrees', ok)
+    if not ok:
+        raise StageEnd()
+    check('unable_far_ge_25m', far_ok(ctx['far'])); values(stage)['far_m'] = ctx['far']
+    mark = len(log(0)); sent = time.monotonic()
+    ctx['unable_sent'] = True
+    send(script(stage, S)['act'])
+    time.sleep(1.0)
+    answer = verb_answer(log(0)[mark:], 'AUTHORITY able'); values(stage)['verb_answer'] = answer
+    if not answer['answered']:
+        ctx['unable_sent'] = False
+        skip_stage(ctx, f"the mod does not know {UNABLE_VERB} yet ({answer['why']})", 'unable_answered', 'unable_pass_in_4s')
+        return
+    check('unable_answered', True)
+    ok, secs, st = poll_agreement(ctx, 1, UNABLE_S + 4, 1, since=sent)
+    values(stage)['passed'] = dict(seconds=secs, rows=st.get('rows'), agreement=st.get('agree'), rtt=st.get('rtt'))
+    check('unable_pass_in_4s', ok and secs is not None and secs <= UNABLE_S)
+
+
+def lost(ctx):
+    stage = 'lost'
+    ok, st = setup_engaged(ctx, 1)
+    check('lost_start_agrees', ok)
+    if not ok:
+        raise StageEnd()
+    check('lost_far_ge_25m', far_ok(ctx['far'])); values(stage)['far_m'] = ctx['far']
+    if not S['disconnect']:
+        skip_stage(ctx, 'the kit has no way to drop one copy\'s relay link without stopping its game; set MULESAM_DISCONNECT=\'FILE LINE\' '
+                        'to a lab verb that does', 'lost_verb_set', 'lost_s0_takes_all_in_5s')
+        return
+    check('lost_verb_set', True)
+    sent = time.monotonic()
+    send(script(stage, S)['act'])
+    seen = {}
+    def taken():
+        rows, at, rtt = authority_all(0, ctx['tags'][0]); seen.update(rows=rows, at=at, rtt=rtt)
+        return at is not None and all_mine(rows, ROLES[stage]['count'])
+    got = until(taken, LOST_S + 4, step=POLL_S)
+    values(stage)['taken'] = dict(seconds=round(seen['at'] - sent, 2) if got else None, rows=seen.get('rows'), rtt=seen.get('rtt'))
+    check('lost_s0_takes_all_in_5s', bool(got) and seen['at'] - sent <= LOST_S)
+
+
+def authority_plus(slot, tag):
+    """`authority tag K` of this game: (rows, when, round trip, this game's player id)."""
+    text, at, rtt = ask(slot, f'authority tag {tag}', r'^(?:\d+ \d+ [0-9a-fA-F]+ )?AUTHORITY \d+ member\(s\)')
+    return CT.authority_rows(text), at, rtt, player_of(text, 201 + slot)
+
+
+def mulehit_read(slot):
+    """`mulehit stats` of this game: mulehit_stats of its answer (the `MULEHIT last` lines follow the first line), None unanswered."""
+    mark = len(log(slot))
+    text, at, rtt = ask(slot, 'mulehit stats', PFX + r'MULEHIT installed\b')
+    if not text:
+        return None
+    time.sleep(0.4)
+    return mulehit_stats(log(slot)[mark:])
+
+
+def mulehit_gate(ctx):
+    """Both copies' `mulehit stats` before the stage sets anything up: the stats, or None after the stage was skipped (the mod's
+    native hits not installed in a copy, or the verb unanswered) with the reason recorded."""
+    stage = ctx['stage']
+    st = both(mulehit_read)
+    values(stage)['mulehit_gate'] = [x and dict(installed=x['installed'], why=x['why']) for x in st]
+    if all(x and x['installed'] for x in st):
+        check(stage + '_installed_both', True)
+        return st
+    why = '; '.join(f's{i}: ' + ('no answer to mulehit stats' if x is None else 'MULEHIT installed no' + (f" ({x['why']})" if x['why'] else ''))
+                    for i, x in enumerate(st) if x is None or not x['installed'])
+    skip_stage(ctx, 'native hits are not installed (' + why + ')', *[n for n, _ in CHECKS[stage]])
+    return None
+
+
+def first_life(rows, member=0):
+    return row_life(next((r for r in rows or [] if r.get('member') == member), None))
+
+
+def fight_ready(ctx, stage):
+    """Wait until s0's authority row says engaged fighting (the MULE fights s0): records it; the stage goes on either way."""
+    tags = ctx['tags']
+    got = until(lambda: fighting(authority_plus(0, tags[0])[0]), S['agree_s'], step=1.0)
+    check(stage + '_s0_fighting', got)
+    return bool(got)
+
+
+def s1_member_place(ctx):
+    ms = members_read(1, ctx['tags'][1])[0]
+    return ms[0]['position'] if ms else None
+
+
+def punch(ctx):
+    stage, R = 'punch', ROLES['punch']
+    gate = mulehit_gate(ctx)
+    if gate is None:
+        return
+    begin(stage, ctx); v = values(stage)
+    around_member(ctx, R['near'], R['far'], R['near_m'], R['far_m'])
+    tags = ctx['tags']
+    fight_ready(ctx, stage)
+    first = both(lambda s: authority_plus(s, tags[s]))
+    ctx['ids'] = ids = [x[3] for x in first]
+    v['player_ids'] = ids
+    marks = {s: len(log(s)) for s in (0, 1)}
+    before = both(mulehit_read)
+    v['mulehit_before'] = before; v['rows_before'] = [x[0] for x in first]; v['picture_start'] = live.pictures('mspunch-start')
+    act = script(stage, S)['act']
+    lives = ([first_life(first[0][0])], [first_life(first[1][0])]); threat = [0.0, 0.0]; owners = []; sent = finished = placed = 0
+    for i in range(PUNCHES):
+        member = s1_member_place(ctx)
+        porter = porter_read(1)[0]
+        here = porter['position'] if porter and porter['position'] else None
+        if member is not None and (i == 0 or here is None or CT.flat_m(here, member) > PUNCH_REPLACE_M):
+            send([act[0]], dict(PUNCHAT=CT.words(punch_place(member, here, PUNCH_M))))
+            placed += 1; time.sleep(0.4)
+        sent += 1
+        done_before = log(1).count(PAD_DONE)
+        send([act[1]])                                             # the press: the rows are read at once and again when the pad has ended
+        for ended in (False, True):
+            if ended:
+                finished += bool(until(lambda: log(1).count(PAD_DONE) > done_before, 5, step=0.1))
+            r = both(lambda s: authority_plus(s, tags[s]))
+            for s in (0, 1):
+                lives[s].append(first_life(r[s][0]))
+                threat[s] = max(threat[s], threat_max(r[s][0], ids[1]))
+            owners.append([next((x['player'] for x in r[s][0] if x.get('member') == 0), None) for s in (0, 1)])
+    time.sleep(2.0)
+    last = both(lambda s: authority_plus(s, tags[s])); after = both(mulehit_read)
+    v['picture_end'] = live.pictures('mspunch-end')
+    texts = [new(s, marks) for s in (0, 1)]
+    rep, settles = replayed_lines(texts[0]), settled_lines(texts[0])
+    v.update(mulehit_after=after, rows_after=[x[0] for x in last], presses=sent, pads_finished=finished, replaced=placed, lives=lives,
+             threat_max=threat, owners=owners, replayed_s0=rep[-12:], settled_s0=settles[-12:], replayed_s1=replayed_lines(texts[1])[-6:],
+             authority_after=owners[-1] if owners else None, passed_to_s1=bool(owners and owners[-1][1] == ids[1]),
+             s0_lines=[l for l in texts[0].splitlines() if l.startswith(('ENEMYHIT', 'MULEHIT'))][-30:])
+    check('punch_presses_sent', sent == PUNCHES and finished == PUNCHES)
+    check('punch_s1_captured_grew', counter_grew(before[1], after[1], 'captured'))
+    check('punch_s0_replayed_grew', counter_grew(before[0], after[0], 'replayed'))
+    check('punch_replayed_from_s1', any(x['source'] == ids[1] for x in rep))
+    check('punch_member_hurt', settled_hurt(settles) or row_hurt(first[0][0], last[0][0]) or first_fall(lives[0]) is not None)
+    check('punch_s1_copy_not_early', own_fall_not_early(*lives))
+    check('punch_threat_s1_both', threat[0] > 0 and threat[1] > 0)
+
+
+def swing(ctx):
+    stage, R = 'swing', ROLES['swing']
+    gate = mulehit_gate(ctx)
+    if gate is None:
+        return
+    begin(stage, ctx); v = values(stage)
+    around_member(ctx, R['near'], R['far'], R['near_m'], R['far_m'])
+    tags = ctx['tags']
+    fight_ready(ctx, stage)
+    first = both(lambda s: authority_plus(s, tags[s]))
+    ctx['ids'] = ids = [x[3] for x in first]
+    before = both(mulehit_read)
+    act = script(stage, S)['act']
+    ctx['restore_on'] = True
+    send(act[:2], fillers(ctx))                                   # the authority pinned on s0 in both copies
+    mark = len(log(1)); send([act[2]]); time.sleep(0.6)           # godmode off in s1
+    said = log(1)[mark:]
+    god_off = verb_answer(said, 'GODMODE')['answered'] and bool(GODMODE_OFF_RX.search(said))
+    member = s1_member_place(ctx)
+    fighter = porter_read(0)[0]
+    if member is None or not fighter or not fighter['position']:
+        check('swing_authority_stays_s0', False); raise StageEnd()
+    at = beside_place(member, fighter['position'], BESIDE_M)
+    send([act[3]], dict(BESIDE=CT.words(at)))
+    time.sleep(1.0)
+    v.update(player_ids=ids, godmode_off_said=god_off, godmode_line=(GODMODE_OFF_RX.search(said) or [None])[0], mulehit_before=before)
+    bloods, holds, reads, end = [], [], 0, time.monotonic() + STAND_S
+    while time.monotonic() < end:
+        tick = time.monotonic()
+        r = both(lambda s: authority_plus(s, tags[s]))
+        a = agreement(r[0][0], r[1][0], 0, 1); reads += 1
+        holds.append(bool(a['near_mine'] and a['far_puppet']))
+        mine = porter_read(1)[0]
+        bloods.append(mine and mine['blood'])
+        time.sleep(max(0.0, 1.0 - (time.monotonic() - tick)))
+    after = both(mulehit_read)
+    known = [b for b in bloods if b is not None]
+    kept = bool(known) and len(known) == len(bloods) and min(known) >= known[0] - 1e-6
+    cut = counter_grew(before[1], after[1], 'swings_cut')
+    v.update(mulehit_after=after, blood_s1=bloods, reads=reads, holds=holds, swings_cut_grew=cut, blood_kept=kept, beside_at=at,
+             beside_m=round(CT.flat_m(at, member), 2), fight_m=round(CT.flat_m(fighter['position'], member), 2))
+    check('swing_authority_stays_s0', reads >= 8 and all(holds))
+    if god_off:
+        check('swing_s1_blood_kept', kept)
+    else:
+        live.skip('swing_s1_blood_kept', 'the mod did not say GODMODE off in s1: the blood is recorded only (godmode on keeps it), the counter is judged')
+    check('swing_swings_cut_or_not_hurt', cut or (god_off and kept))
+
+
+def world_read(slot):
+    """`worldmules` of this game: (rows by key, when, verb_answer) or (None, None, answer) unanswered."""
+    mark = len(log(slot))
+    text, at, rtt = ask(slot, WORLD_VERB, PFX + r'WORLDMULE\b', 8)
+    if not text:
+        return None, None, dict(answered=False, line=None, why='no answer line')
+    time.sleep(0.25)
+    text = log(slot)[mark:]
+    return worldmule_rows(text), at, verb_answer(text, 'WORLDMULE')
+
+
+def camp(ctx):
+    stage = 'camp'; names = [n for n, _ in CHECKS[stage]]
+    if not S['camp']:
+        skip_stage(ctx, 'the camp stage needs MULESAM_CAMP=1: its configs (group_enemies, group_enemy_authority) differ and a mod without '
+                        'that key refuses them', *names)
+        return
+    parts, P = script(stage, S), places(S); v = values(stage)
+    ctx['marks'] = {s: len(log(s)) for s in (0, 1)}
+    send(parts['prelude']); send(parts['place'])
+    time.sleep(S['settle_s'] if first_settle[0] else 4); first_settle[0] = False
+    probe = both(world_read)
+    v['probe'] = [x[2] for x in probe]
+    if not all(x[2]['answered'] for x in probe):
+        skip_stage(ctx, 'the mod does not answer ' + WORLD_VERB + ' with a WORLDMULE line (' +
+                   '; '.join(f's{i}: ' + str(x[2]['why']) for i, x in enumerate(probe) if not x[2]['answered']) + ')', *names)
+        return
+    check('camp_probe_answered', True)
+    rows_of = lambda r: [x[0] or {} for x in r]
+    seen = {}
+    def shared():
+        r = both(world_read); rows = rows_of(r); seen.update(rows=rows)
+        return bool(set(rows[0]) & set(rows[1]))
+    listed = until(shared, 40, step=1.0)
+    check('camp_listed_both', listed)
+    if not listed:
+        raise StageEnd()
+    t_list = time.monotonic()
+    def same():
+        r = both(world_read); rows = rows_of(r)
+        seen.update(rows=rows, at=max((x[1] for x in r if x[1] is not None), default=None), res=world_same_player(*rows))
+        return seen['res']['ok']
+    ok = until(same, CAMP_SAME_S + 4, step=POLL_S)
+    secs = round(seen['at'] - t_list, 2) if ok and seen.get('at') is not None else None
+    v['same_player'] = dict(seconds=secs, **{k: seen['res'][k] for k in ('shared', 'differing')})
+    check('camp_same_player_in_10s', bool(ok) and secs is not None and secs <= CAMP_SAME_S)
+    pos = both(porter_read)
+    p0 = pos[0][0]['position'] if pos[0][0] and pos[0][0]['position'] else P['camp0']
+    p1 = pos[1][0]['position'] if pos[1][0] and pos[1][0]['position'] else P['camp1']
+    maxes, asleep, wrong, near0, near1, end = [], set(), set(), set(), set(), time.monotonic() + CAMP_WINDOW_S
+    adopting, adopted = {}, set()
+    while time.monotonic() < end:
+        rows = rows_of(both(world_read))
+        young = world_not_adopted(*rows, adopting); adopted |= young
+        m = world_copy_max_m(*rows, skip=young)
+        if m is not None:
+            maxes.append(m)
+        asleep |= set(world_asleep_both(*rows))
+        nb = world_by_nearness(rows[0], rows[1], p0, p1)
+        near0 |= set(nb['near0']); near1 |= set(nb['near1']); wrong |= set(nb['wrong'])
+    v['window'] = dict(pairs=len(maxes), max_copy_m=max(maxes) if maxes else None, asleep_both=sorted(asleep), near_s0=sorted(near0),
+                       near_s1=sorted(near1), wrong=sorted(wrong), porters=[p0, p1], not_followed_yet=sorted(adopted))
+    check('camp_copies_within_2m_15s', len(maxes) >= CAMP_MIN_PAIRS and max(maxes) <= CAMP_COPY_M)
+    check('camp_holders_by_nearness', bool(near0 or near1) and not wrong)
+    check('camp_none_asleep_in_both', not asleep)
+    sent = time.monotonic(); send(parts['act']); left = {}
+    def gone():
+        r = both(world_read); rows = rows_of(r)
+        left.update(res=world_after_leave(*rows), at=max((x[1] for x in r if x[1] is not None), default=None), rows=rows)
+        return left['res']['ok']
+    ok = until(gone, CAMP_LEAVE_S + 4, step=POLL_S)
+    v['leave'] = dict(seconds=round(left['at'] - sent, 2) if ok and left.get('at') is not None else None, **left.get('res', {}))
+    check('camp_leave_in_8s', bool(ok) and left.get('at') is not None and left['at'] - sent <= CAMP_LEAVE_S)
+
+
+try:
+    live.setup(configure, ())
+    live.run_stages([('engage_s0', stage_of('engage_s0', engage(0))), ('engage_s1', stage_of('engage_s1', engage(1))),
+                     ('switch', stage_of('switch', switch)), ('threat', stage_of('threat', threat)), ('hit', stage_of('hit', hit)),
+                     ('spread', stage_of('spread', spread)), ('unable', stage_of('unable', unable)),
+                     ('punch', stage_of('punch', punch)), ('swing', stage_of('swing', swing)), ('camp', stage_of('camp', camp)),
+                     ('lost', stage_of('lost', lost))])   # last: s1 leaves the server
+    check('alive', live.alive())
+except (Exception, SystemExit, KeyboardInterrupt):
+    live.ok = False
+    report['error'] = traceback.format_exc()[-1200:]
+    try:
+        report['last_lines'] = [CT.last_lines(log(s)) for s in (0, 1)]
+    except Exception:
+        pass
+finally:
+    runtime.cleanup(mods, originals, check)
+    live.finish()
