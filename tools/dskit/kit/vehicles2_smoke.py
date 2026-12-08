@@ -1,0 +1,322 @@
+#!/usr/bin/env python3
+"""A seated rider, kept out of and pushed out of another player's vehicle (rider_pose, vehicle_push).
+
+Two group-play copies on openstrand-server, ep3-28h, others_vehicles, rider_pose and vehicle_push on both. The host drives
+the garage truck out and sits in it; in the visitor's game (s1), judged from memory read beside the mod's lines:
+ 1 keep-out: placed inside the shown truck, he is out of its 7.6 x 3 m box within a tick (entity +0xc8);
+ 2 seated: J within 4.5 m; mover held (+0xb0 -> +0x720 = 2), Is_Vehicle bit 4 set, Vehicle_Type 1.0, at the cab seat
+   (0.43 right, 0.82 ahead, 1.94 up) within 0.2 m; a picture for the record only;
+ 3 carried: the host drives 30 m, the rider stays within 0.3 m of the seat;
+ 4 height: placed 6 m above the seat, back on it within about a second;
+ 5 release: J again; Is_Vehicle clear, mover free, set down on the ground beside the truck, not falling;
+ 6 push: the visitor drives his own garage truck (no bike is established for him in ep3-28h) into the host's parked
+   truck; never inside its box for more than a tick, his truck pushed out and upright. Optional: VEHICLES2_PUSH=try
+   (default: run and reported, not counted), required (counted), skip.
+Authored game-free; live run pending. Usage: vehicles2_smoke.py TAG [--dry|--plan].
+Environment: VEHICLES2_TICK_S (0.25) longest time inside a box, VEHICLES2_HEIGHT_S (1.5) back on the seat,
+VEHICLES2_DRIVE_M (30) the host's drive.
+"""
+import json, math, os, re, shutil, subprocess, sys, time
+from pathlib import Path
+from feature_smoke import entry, Runtime
+entry('vehicles2', __doc__, __file__)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import vehicles2_read as geo
+N = __import__('kitenv').N + ''; DS = __import__('kitenv').DS + ''; TOOLS = Path(__import__('kitenv').TOOLS); W = Path(__import__('kitenv').W)
+LAB = __import__('kitenv').LAB; EV = Path(N + '-live'); PY = [*__import__('kitenv').WINPY]
+base = sys.argv[1]; report = {'tag': base}; ok = True; t0 = time.time()
+PORT = 47981; RPORT = 47982; KEY = 'v2' + re.sub(r'\W', '', base)
+RUN = __import__('kitenv').run_dir(f'v2-{base}')
+tag = base + 'a'
+TICK = float(os.environ.get('VEHICLES2_TICK_S', '0.25'))   # one run inside for 0.197 s, one mod tick at the copies' rate
+HEIGHT_S = float(os.environ.get('VEHICLES2_HEIGHT_S', '1.5'))
+DRIVE_M = float(os.environ.get('VEHICLES2_DRIVE_M', '30'))
+PUSH = os.environ.get('VEHICLES2_PUSH', 'try')
+if PUSH not in ('try', 'required', 'skip'): raise SystemExit('VEHICLES2_PUSH must be try, required or skip')
+TRUCK = 0x3e26790
+WAYPOINTS = [('1061.5', '423.5', None), ('1061.5', '417.5', None), ('1055.2', '418.5', None), ('1055.2', '418.5', '35')]
+def check(name, value):
+    global ok
+    report[name] = value if isinstance(value, (bool, int, float, str, list, dict)) else bool(value); ok = ok and bool(value)
+def note(name, value):   # step 6 under VEHICLES2_PUSH=try: reported, not counted
+    report[name] = value if isinstance(value, (bool, int, float, str, list, dict)) else bool(value)
+def ds(slot, *a, timeout=600):
+    return runtime.ds(slot, tag, *a, timeout=timeout)
+def until(pred, secs, step=2):
+    end = time.time() + secs
+    while time.time() < end:
+        v = pred()
+        if v: return v
+        time.sleep(step)
+    return pred()
+def win(p): return subprocess.run(['wslpath', '-w', str(p)], capture_output=True, text=True).stdout.strip()
+def run(slot): return runtime.run(slot)
+def log(slot):
+    try:
+        r = run(slot)
+        return (LAB / f's{slot}/redirect-data/mod' / f"mod-{r['pid']}-{r['created']:016x}.log").read_text(errors='replace')
+    except (OSError, KeyError): return ''
+def place(slot):
+    """The porter's own place from the mod's presence file: (x, z, y) in puppet.ride goto's order, or None."""
+    try:
+        r = run(slot); f = LAB / f's{slot}/redirect-data/mod' / f"presence-{r['pid']}-{r['created']:016x}.jsonl"
+        with open(f, 'rb') as h:
+            h.seek(0, 2); h.seek(max(0, h.tell() - 8192)); lines = h.read().decode(errors='replace').strip().splitlines()
+        for line in reversed(lines):
+            try: l = json.loads(line).get('local', {})
+            except ValueError: continue
+            if l.get('available'): return (l['x'], l['z'], l['y'])
+    except Exception: return None
+def http(method, path, body=None, token=''):
+    code = ("import json,sys,urllib.request as u\nb=sys.argv[3].encode() if sys.argv[3] else None\nr=u.Request(sys.argv[2],data=b,method=sys.argv[1])\n"
+            "sys.argv[4] and r.add_header('Authorization','Bearer '+sys.argv[4])\nprint(u.urlopen(r,timeout=5).read().decode())")
+    r = subprocess.run(PY + ['-c', code, method, f'http://127.0.0.1:{PORT}/{KEY}{path}', json.dumps(body) if body is not None else '', token or ''], capture_output=True, text=True, timeout=20)
+    return json.loads(r.stdout) if r.stdout.strip() else {}
+def keys(slot, *steps): return ds(slot, 'keys', *steps)
+def walk(slot, points):
+    out = []
+    for x, y, face in points:
+        w = subprocess.run(['python3', '-B', str(TOOLS / 'walkto.py'), str(slot), tag, x, y, '0.9'] + ([face] if face else []), capture_output=True, text=True, timeout=240)
+        out.append(w.stdout.strip()[-100:])
+    return out
+def rides(slot): return re.findall(r'RIDE local kind=(\d) vehicle=(0x[0-9a-f]+)', log(slot))
+def read(slot, *entities): return runtime.reader(slot, 'vehicles2_read.py', 'rider', *entities)
+def truck_of(slot, entity):
+    """The entity's pose, or None when it cannot be read."""
+    p = read(slot, entity)['entities'].get(entity)
+    return p if p and 'pos' in p else None
+def still(slot, entity, secs=15):
+    """The entity's pose once two reads 1 s apart agree within 5 cm (the shown truck lags while it is driven)."""
+    last = [None]
+    def same():
+        p = truck_of(slot, entity); prev = last[0]; last[0] = p
+        return p if p and prev and math.dist(p['pos'], prev['pos']) < 0.05 else None
+    return until(same, secs, 1) or last[0]
+def at(p): return [f'{v:.2f}' for v in p]
+class Watch:
+    """vehicles2_read.py watch in the background: the porter and entities sampled every few ms (one game tick is
+    16 to 33 ms) while the smoke acts; result() is the JSON."""
+    def __init__(self, slot, seconds, *entities):
+        self.seconds = seconds
+        self.process = subprocess.Popen(PY + [win(TOOLS / 'vehicles2_read.py'), str(run(slot)['pid']), 'watch', str(seconds), *entities],
+                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.ready = self.process.stdout.readline().strip() == 'ready'
+    def result(self):
+        out, err = self.process.communicate(timeout=self.seconds + 90)
+        if self.process.returncode: raise RuntimeError('vehicles2_read watch failed: ' + err[-400:])
+        return json.loads(out)
+def rows(data):   # (t, porter position, mover state, Is_Vehicle byte, entity poses) with the porter read
+    return [s for s in data['samples'] if s[1] is not None]
+runtime = Runtime('vehicles2', base, N, DS, TOOLS, W, LAB, RUN)
+mods = [LAB / f's{s}/redirect-data/mod/mod.json' for s in (0, 1)]; originals = [m.read_text() for m in mods]
+tokens = [None, None]; session = 0
+ACCOUNTS = ('hostsam', 'visitsam')
+def configure(i):
+    global session
+    c = runtime.config(originals[i]); session = session or c['session']
+    c.update(server='127.0.0.1', session=session, game_thread=True, puppet_probe=True, partner_tag=True, others=32, relay=f'127.0.0.1:{RPORT}', relay_key=KEY, relay_mode='broadcast', player_id=201 + i,
+             nickname=('Host Sam', 'Visiting Sam')[i], online_server=f'http://127.0.0.1:{PORT}/{KEY}/k/{ACCOUNTS[i]}/auth/ds', virtual_pad=True, strand_token=tokens[i], strand_notices=True,
+             others_vehicles=True, rider_pose=True, vehicle_push=True)
+    t = mods[i].with_suffix('.tmp'); t.write_text(json.dumps(c)); t.replace(mods[i])
+def launch(slot):
+    report[f'launch{slot}-{tag}'] = ds(slot, 'launch')[-60:]
+    return 'AUTO in game' in (ds(slot, 'wait', 'AUTO in game', '240') or '')
+def host_out():
+    for _ in range(3):
+        keys(0, 'tap:7C', 'wait:300', 'tap:F:300', 'wait:6000')
+        r = rides(0)
+        if r and r[-1][0] == '0': return True
+    return False
+try:
+    for s in ('s0', 's1'): subprocess.run(['python3', str(TOOLS / 'savebase.py'), s, 'ep3-28h'], check=True, capture_output=True)
+    RUN.mkdir(parents=True, exist_ok=True); shutil.copy(W / 'world/build/openstrand-server.exe', RUN / 'openstrand-server.exe')
+    runtime.spawn(['./openstrand-server.exe', '--port', str(PORT), '--data', 'world.json', '--log', 'events.log', '--prefix', KEY, '--relay-port', str(RPORT), '--relay-key', KEY, '--name', 'Garage', '--policy', 'friends'],
+                  cwd=RUN, stdin=subprocess.DEVNULL, stdout=open(RUN / 'server.out', 'w'), stderr=subprocess.STDOUT, start_new_session=True)
+    check('server_listening', bool(until(lambda: 'listening' in (RUN / 'server.out').read_text(), 15, .4)))
+    for i, (who, shown_name) in enumerate(zip(ACCOUNTS, ('Host%20Sam', 'Visiting%20Sam'))):
+        http('GET', f'/k/{who}/auth/ds?provider=steam&display_name={shown_name}&code=00'); tokens[i] = http('POST', '/coop/notice-token', {'player': who}).get('token')
+    tag = base + 'b'; configure(0); configure(1)
+    for s in (1, 0): check(f'in_world_s{s}', launch(s))
+    if not (report['in_world_s0'] and report['in_world_s1']): raise SystemExit
+    check('vehicles_on', bool(until(lambda: all('VEHICLES on' in log(s) for s in (0, 1)), 60)))
+    check('passenger_ready_s1', bool(until(lambda: 'PASSENGER ready' in log(1), 30)))
+    check('rider_pose_setters_match_s1', 'PASSENGER rider pose unavailable' not in log(1))
+    time.sleep(12)
+
+    # 0. The host gets into the garage truck and drives it out (vehicles_smoke): a teleport indoors lands on the roof.
+    door = None
+    for attempt in range(3):
+        report.setdefault('walk0', []).extend(walk(0, WAYPOINTS)); door = place(0) or door   # where he stands to get in
+        keys(0, 'tap:7C', 'wait:300', 'tap:F:250', 'wait:3000')
+        if until(lambda: (lambda r: r and r[-1][0] == '2')(rides(0)), 12): break
+    r = rides(0); check('host_in_truck', bool(r) and r[-1][0] == '2'); real = r[-1][1] if r else None
+    report['door'] = door
+    if not report['host_in_truck']: raise SystemExit
+    keys(0, 'tap:7C', 'wait:300', 'hold:W:6000', 'wait:4000')
+    made = until(lambda: re.search(r'RIDE partner vehicle made kind=2 entity=(0x[0-9a-f]+)', log(1)), 30)
+    check('visitor_shows_truck', bool(made)); shown = made.group(1) if made else None
+    if not shown: raise SystemExit
+    truck = still(1, shown); real_pose = still(0, real)
+    report['shown_at'] = truck and truck['pos']; report['real_at'] = real_pose and real_pose['pos']
+    check('shown_truck_class', bool(truck) and truck.get('vt') == TRUCK)
+    report['shown_vs_real_m'] = round(math.dist(truck['pos'], real_pose['pos']), 2) if truck and real_pose else None
+    if not truck: raise SystemExit
+
+    # 1. Keep-out: placed inside the host's shown truck, he is put outside its box within a tick.
+    ds(1, 'cmd', 'puppet.ride', 'on'); time.sleep(3)
+    ds(1, 'cmd', 'puppet.ride', 'goto', *at(geo.point(truck, 4.5, 0, 1))); time.sleep(5)
+    if "kept out of another player's vehicle" in log(1): time.sleep(11)   # the line is said once every 10 s
+    marks = (log(1).count('RIDE place done'), log(1).count("PASSENGER kept out of another player's vehicle"))
+    inside = geo.point(truck, 0.3, 1.0, 1.0)
+    w = Watch(1, 6, shown); check('watch_ready_keepout', w.ready); time.sleep(0.5)
+    ds(1, 'cmd', 'puppet.ride', 'place', *at(inside), f'{geo.heading(truck):.1f}')
+    data = rows(w.result())
+    poses = [(s[0], s[1], geo.as_pose(s[4][0]) if s[4] and s[4][0] else truck) for s in data]
+    flags = [geo.in_box(v, p) for _, p, v in poses]
+    longest, runs, ended = geo.longest_run([t for t, _, _ in poses], flags)
+    report['keepout'] = dict(samples=len(poses), inside_runs=runs, inside_longest_s=round(longest, 4), every_run_ended=ended,
+                             placed_seen=any(math.dist(p, inside) < 0.5 for _, p, _ in poses),
+                             end_local=[round(v, 2) for v in geo.local(poses[-1][2], poses[-1][1])] if poses else None)
+    check('keepout_place_done', log(1).count('RIDE place done') > marks[0])
+    check('keepout_logged', bool(until(lambda: log(1).count("PASSENGER kept out of another player's vehicle") > marks[1], 5, .5)))
+    check('keepout_inside_at_most_a_tick', bool(poses) and ended and longest <= TICK)
+    check('keepout_ends_outside', bool(poses) and not flags[-1])
+
+    # 2. Seated: J within 4.5 m on the cab seat's side.
+    ds(1, 'cmd', 'puppet.ride', 'goto', *at(geo.point(truck, 2.8, 0, 1))); time.sleep(4)
+    for attempt in range(3):
+        ds(1, 'pad', 'key J 150', 'wait 300'); time.sleep(2.5)
+        if 'PASSENGER on player' in log(1): break
+        report.setdefault('not_now', []).extend(re.findall(r'PASSENGER key: not now [^\n]*', log(1))[-1:])
+    check('on_truck', "PASSENGER on player 201's truck" in log(1))
+    if not report['on_truck']: raise SystemExit
+    check('seated_logged', bool(until(lambda: "PASSENGER seated: the game's riding pose" in log(1), 10, 1)))
+    state = until(lambda: (lambda r: r if r['mover_state'] == 2 else None)(read(1, shown)), 10, 1) or read(1, shown)
+    truck = state['entities'][shown] if 'pos' in state['entities'][shown] else truck
+    seat = geo.point(truck, *geo.CAB_SEAT)
+    report['seated'] = dict(mover_state=state['mover_state'], player_mover=state['mover_is_player_mover'], is_vehicle_raw=state['is_vehicle_raw'],
+                            vehicle_type=state['vehicle_type'], seat_m=round(math.dist(state['pos'], seat), 3),
+                            local=[round(v, 3) for v in geo.local(truck, state['pos'])])
+    check('seated_mover_held', state['mover_state'] == 2)
+    check('seated_is_vehicle_bit', state['is_vehicle_bit'])
+    check('seated_vehicle_type_truck', state['vehicle_type'] == 1.0)
+    check('seated_at_cab_seat', math.dist(state['pos'], seat) <= 0.2)
+    try: report['seated_shot'] = ds(1, 'shot', 'seated')[-200:]   # for the record: never judged
+    except Exception as error: report['seated_shot'] = 'failed: ' + str(error)[-200:]
+
+    # 3. Carried: the host drives 30 m; the rider stays on the seat (the mod's own lines while moving, memory at rest).
+    real_pose = truck_of(0, real); start = list(real_pose['pos']) if real_pose else None; rider_start = list(state['pos'])
+    mark = len(log(1)); drove = 0.0; held_ms = 0
+    for _ in range(10):
+        keys(0, 'tap:7C', 'wait:300', 'hold:W:3000', 'wait:300'); held_ms += 3000
+        now = truck_of(0, real)
+        drove = math.dist(now['pos'][:2], start[:2]) if now and start else 0.0
+        if drove >= DRIVE_M: break
+    time.sleep(5)   # rolls to a stop
+    report['host_drove_m'] = round(drove, 1); report['host_w_ms'] = held_ms
+    check('host_drove', drove >= DRIVE_M)
+    lines = [tuple(map(float, m)) for m in re.findall(r'PASSENGER riding at ([-\d.e+]+),([-\d.e+]+),([-\d.e+]+) seat at ([-\d.e+]+),([-\d.e+]+),([-\d.e+]+) \(held there\)', log(1)[mark:])]
+    gaps = [round(math.dist(l[:3], l[3:]), 3) for l in lines]
+    report['carried_seat_gaps_m'] = gaps
+    check('carried_lines', len(lines) >= 2)
+    check('carried_on_seat', bool(gaps) and max(gaps) <= 0.3)
+    truck = still(1, shown) or truck; state = read(1, shown)
+    seat = geo.point(truck, *geo.CAB_SEAT)
+    report['carried_rest_seat_m'] = round(math.dist(state['pos'], seat), 3); report['rider_moved_m'] = round(math.dist(state['pos'][:2], rider_start[:2]), 1)
+    check('carried_rest_on_seat', math.dist(state['pos'], seat) <= 0.3 and state['mover_state'] == 2)
+    check('rider_moved_with_truck', math.dist(state['pos'][:2], rider_start[:2]) >= DRIVE_M - 5)
+
+    # 4. Height: placed 6 m above the seat while riding, put back on it.
+    mark = log(1).count('PASSENGER back on the seat')
+    w = Watch(1, 6, shown); check('watch_ready_height', w.ready); time.sleep(0.5)
+    ds(1, 'cmd', 'puppet.ride', 'place', *at([seat[0], seat[1], seat[2] + 6]), f'{geo.heading(truck):.1f}')
+    data = rows(w.result())
+    off = [(s[0], s[1][2] - geo.point(s[4][0] if s[4] and s[4][0] else truck, *geo.CAB_SEAT)[2], s[2]) for s in data]
+    lifted = next((i for i, (_, h, _) in enumerate(off) if h >= 3), None)
+    back = next((j for j in range(lifted + 1, len(off)) if abs(off[j][1]) <= 0.3), None) if lifted is not None else None
+    report['height'] = dict(samples=len(off), lifted_seen=lifted is not None, highest_m=round(max((h for _, h, _ in off), default=0), 2),
+                            back_after_s=round(off[back][0] - off[lifted][0], 3) if back is not None else None,
+                            end_off_m=round(off[-1][1], 3) if off else None, end_mover=off[-1][2] if off else None)
+    check('height_lifted_seen', lifted is not None)
+    # The hold itself may put him back before the far-off check runs (back in 0.058 s, no line): either counts.
+    check('height_back_logged', bool(until(lambda: log(1).count('PASSENGER back on the seat') > mark, 3, .5)) or (report.get('height') or {}).get('back_after_s', 9) < 0.5)
+    check('height_back_in_time', back is not None and off[back][0] - off[lifted][0] <= HEIGHT_S)
+    check('height_on_seat_after', bool(off) and abs(off[-1][1]) <= 0.3 and off[-1][2] == 2)
+
+    # 5. Release: J again; standing, mover free, set down on the ground beside the truck and not falling.
+    mark = len(log(1))
+    w = Watch(1, 10, shown); check('watch_ready_release', w.ready); time.sleep(0.5)
+    ds(1, 'pad', 'key J 150', 'wait 300')
+    data = rows(w.result()); after = log(1)[mark:]
+    down = re.search(r'PASSENGER set down beside the vehicle \(place (\d+) of (\d+)\) at ([-\d.]+),([-\d.]+),([-\d.]+) on the ground', after)
+    report['set_down_line'] = down.group(0) if down else [l for l in after.splitlines() if l.startswith('PASSENGER')][-6:]
+    check('released_logged', 'PASSENGER off' in after)
+    check('set_down_on_ground', bool(down))
+    state = read(1, shown); truck = truck_of(1, shown) or truck
+    rise = state['pos'][2] - truck['pos'][2]
+    report['released'] = dict(mover_state=state['mover_state'], is_vehicle_raw=state['is_vehicle_raw'], height_over_truck_m=round(rise, 2))
+    check('released_is_vehicle_clear', not state['is_vehicle_bit'])
+    check('released_mover_free', state['mover_state'] == 0)
+    check('released_height_near_truck', -2.5 <= rise <= 2.0)
+    free = next((i for i in range(1, len(data)) if data[i][2] == 0 and data[i - 1][2] != 0), None)
+    if free is not None:
+        t_sd = data[free][0] + 0.1; window = [s for s in data if t_sd <= s[0] <= t_sd + 3]
+        drop = window[0][1][2] - min(s[1][2] for s in window) if window else None
+        report['released']['window_s'] = round(window[-1][0] - window[0][0], 2) if window else 0; report['released']['drop_m'] = round(drop, 3) if drop is not None else None
+        check('released_not_falling', bool(window) and window[-1][0] - window[0][0] >= 2.8 and drop <= 0.5)
+    else:
+        report['released']['window_s'] = 0; check('released_not_falling', False)
+
+    # 6. Push: the visitor drives his own garage truck into the host's parked one.
+    if PUSH == 'skip':
+        report['push'] = 'skipped (VEHICLES2_PUSH=skip)'
+    else:
+        judge = check if PUSH == 'required' else note
+        report['push'] = 'counted' if PUSH == 'required' else 'tried, reported, not counted (VEHICLES2_PUSH=try)'
+        report['push_vehicle'] = 'truck: no bike is established for the visitor in ep3-28h'
+        judge('push_host_out', host_out())
+        parked = still(1, shown)
+        judge('push_parked_shown', bool(parked)); judge('push_door_known', bool(door))
+        if parked and door:
+            ds(1, 'cmd', 'puppet.ride', 'place', *at(door), '35'); time.sleep(4)   # where the host stood to get in, in his own garage
+            for _ in range(3):
+                try: ds(1, 'pad', 'key F 300', 'wait 500')
+                except RuntimeError as e:   # 'pad.script still pending' right after the place (the copy streaming)
+                    if PUSH == 'required': raise
+                    report.setdefault('push_pad_errors', []).append(str(e)[-160:])
+                time.sleep(3)
+                if (lambda r: r and r[-1][0] == '2')(rides(1)): break
+            r1 = rides(1); own = r1[-1][1] if r1 and r1[-1][0] == '2' else None
+            judge('push_visitor_in_truck', bool(own))
+            if own:
+                keys(1, 'tap:7C', 'wait:300', 'hold:W:6000', 'wait:4000')   # out of the garage as the host did
+                mark = log(1).count("VEHICLES this porter's vehicle pushed out")
+                w = Watch(1, 60, own, shown); judge('push_watch_ready', w.ready)
+                approach = []
+                for _ in range(14):
+                    keys(1, 'hold:W:1500', 'wait:500')
+                    p = read(1, own, shown); o, v = p['entities'].get(own, {}), p['entities'].get(shown, {})
+                    if 'pos' not in o or 'pos' not in v: approach.append('unreadable'); break
+                    rel = geo.local(v, o['pos']); approach.append([round(x, 1) for x in rel])
+                    if log(1).count("VEHICLES this porter's vehicle pushed out") >= mark + 3 or rel[1] > 0 or abs(rel[0]) > 6: break
+                report['push_approach'] = approach
+                data = [s for s in rows(w.result()) if s[4] and s[4][0] and s[4][1]]
+                flags = [geo.overlap(s[4][0], geo.TRUCK_BOX, s[4][1], geo.TRUCK_BOX) > 0 for s in data]
+                longest, runs, ended = geo.longest_run([s[0] for s in data], flags)
+                report['push_overlap'] = dict(samples=len(data), runs=runs, longest_s=round(longest, 4), every_run_ended=ended,
+                                              deepest_m=round(max((geo.overlap(s[4][0], geo.TRUCK_BOX, s[4][1], geo.TRUCK_BOX) for s in data), default=0), 3),
+                                              least_upright=round(min((geo.upright(s[4][0]) for s in data), default=0), 3))
+                judge('push_logged', log(1).count("VEHICLES this porter's vehicle pushed out") > mark)
+                judge('push_placement_available', 'VEHICLES push unavailable' not in log(1))
+                judge('push_inside_at_most_a_tick', bool(data) and ended and longest <= TICK)   # unseen inside is fine: push_logged says it met
+                judge('push_upright', bool(data) and min(geo.upright(s[4][0]) for s in data) >= 0.9)
+
+    report['lines_s1'] = [l for l in log(1).splitlines() if l.startswith(('VEHICLES', 'PASSENGER', 'RIDE partner'))][-24:]
+    check('alive', ds(0, 'alive') == 'True' and ds(1, 'alive') == 'True')
+except SystemExit: ok = False
+except Exception:
+    import traceback; ok = False; report['error'] = traceback.format_exc()[-800:]
+finally:
+    runtime.cleanup(mods, originals, check); report['ending'] = runtime.ending
+    report['pass'] = ok; report['seconds'] = round(time.time() - t0)
+    print(json.dumps(report, indent=1, ensure_ascii=False)); sys.exit(0 if ok else 1)
