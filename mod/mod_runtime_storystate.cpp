@@ -1,7 +1,7 @@
 // The group story state in the mod (../world/storystate.h; docs/design/group-story-state.md): the facts this game holds
 // (its orders, the announcements and early-finish questions heard, the cutscene vote, the ledger's story units, the
 // rules) built into one State at the end of each story look, and the lab's puppet.storyview verbs.
-#include "runtime.h"
+#include "runtime_storystate.h"
 #include <fstream>
 #include <sstream>
 namespace mod_runtime {
@@ -78,7 +78,7 @@ json::Value Runtime::storyStateDocument(){
     const auto wall=int64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count());
     std::shared_ptr<const StorySnapshot> view;
     {std::lock_guard<std::mutex> guard(storyViewLock);
-     if(!storyReplay.empty()){auto d=ss::frameAt(storyReplay,mod::nowMs()-storyReplayStart).state;d.set("source","replay");return d;}
+     if(!storyReplays->storyReplay.empty()){auto d=ss::frameAt(storyReplays->storyReplay,mod::nowMs()-storyReplays->storyReplayStart).state;d.set("source","replay");return d;}
      view=storyView;}
     if(!view){ss::Inputs none;none.health.serverOk=false;none.health.sharing=false;
         auto d=ss::document(ss::build(none),mod::nowMs(),wall,0);d.set("source","none");return d;}   // no story look yet
@@ -121,7 +121,7 @@ void Runtime::tickStoryView(){
 #endif
         return;
     }
-    if(mod::commands::arguments(text,"live",stamp)){{std::lock_guard<std::mutex> guard(storyViewLock);storyReplay.clear();}note("STORYSTATE live\n");return;}
+    if(mod::commands::arguments(text,"live",stamp)){{std::lock_guard<std::mutex> guard(storyViewLock);storyReplays->storyReplay.clear();}note("STORYSTATE live\n");return;}
     if(auto file=mod::commands::arguments(text,"replay",stamp)){
         std::filesystem::path p(*file);if(p.is_relative())p=storyViewCommand.parent_path()/p;
         try{
@@ -129,7 +129,7 @@ void Runtime::tickStoryView(){
             if(ec||size>(uint64_t(16)<<20))throw std::runtime_error(ec?"cannot read the file":"the file is over 16 MB");
             std::ifstream f(p,std::ios::binary);std::string body((std::istreambuf_iterator<char>(f)),std::istreambuf_iterator<char>());
             auto frames=ss::frames(body);const auto n=frames.size();
-            {std::lock_guard<std::mutex> guard(storyViewLock);storyReplay=std::move(frames);storyReplayStart=mod::nowMs();}
+            {std::lock_guard<std::mutex> guard(storyViewLock);storyReplays->storyReplay=std::move(frames);storyReplays->storyReplayStart=mod::nowMs();}
             note(("STORYSTATE replay of "+std::to_string(n)+" frame(s)\n").c_str());
         }catch(const std::exception& e){note((std::string("STORYSTATE replay refused: ")+e.what()+"\n").c_str());}
         return;}

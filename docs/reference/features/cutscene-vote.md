@@ -106,6 +106,10 @@ The server rule uses the existing policy reader, and cutscene events use the exi
 - A dedicated bit in the 62-bit wire key separates fallback identities from UUID identities. Every load, kind
   change and observed resource change starts a new segment and local occurrence. The conditional master traversal
   can detect resource changes but is not used to assert which real-time sequence is the scene.
+- A new fallback segment counts only once it held `Identify::SettleMs` (500 ms); until then the scene before it stays
+  (or none). Live, one game of two sampled a one-frame fallback state between a load and a movie: it took a segment
+  number in that game only and every later fallback id of the chain differed, so no vote could be counted. Movies count
+  at once (their id is the UUID). Test `settle()` in `cutscene_game_test.cpp`, mutant `CUTGAME_SETTLE`.
 - Only a non-`each` rule needing a vote installs instance-owned copies of the DemoPause and MovieMenu vtables.
   Update slot 14 checks the skip-state class and clears exactly request bit 1 before native consumption, converting
   the request to a vote. Every update still calls the original. The deleting destructor restores the original table

@@ -139,7 +139,7 @@
 // JobJoin to the players near who are shown the sender (as a ping); a JobJoin naming a convoy makes the sender a member
 // (of the group of a member near him, or a new one). A member's JobEvent and JobLeave go also to every member of his
 // group, wherever he is; JobLeave ends his membership; a non-member's only to the players near. Their own rate, apart
-// from the other signals: one every JobEveryMs and JobsPerMinute a minute. Never across a link. An older server refuses
+// from the other signals: one every JobEveryMs and JobsPerMinute a minute (the server: JobBurst in JobBurstMs). Never across a link. An older server refuses
 // the kinds as out of range.
 // Hostile mode (../docs/reference/features/jobs.md, "Hostile mode"): a job run as a hostile race (JobJoin's mode 3) lets
 // its runners shove each other. HostileHit (116) names the runner shoved; its serial is hostileSerial(the convoy id, a
@@ -227,6 +227,10 @@ inline bool signalKindKnown(uint8_t k){return (k>=1&&k<=SignalKindLast)||k==uint
 inline bool jobKind(SignalKind k){return k==SignalKind::JobJoin||k==SignalKind::JobEvent||k==SignalKind::JobLeave;}
 constexpr uint8_t JobEventKindLast=15,JobLeaveLast=4,JobStateLast=8,JobModeLast=3,JobModeHostile=3;
 constexpr uint64_t JobEveryMs=250;constexpr size_t JobsPerMinute=120;
+// The server's rate for them: JobBurst in any JobBurstMs (twice the player's) and JobsPerMinute. The player's spacing is
+// by its own clock; a stall on either side or the network brings two of them closer together, and a refused JobEvent is
+// lost to the convoy (a trap's trigger never reaches a member).
+constexpr size_t JobBurst=8;constexpr uint64_t JobBurstMs=1000;
 constexpr uint32_t JobTeamMask=0xffffff;
 // A job signal's target and its fields (bits above).
 inline uint64_t jobTarget(uint32_t team,uint8_t kind,uint16_t arg,uint16_t seq){return uint64_t(team&JobTeamMask)|uint64_t(kind)<<24|uint64_t(arg)<<32|uint64_t(seq)<<48;}

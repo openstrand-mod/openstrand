@@ -1,4 +1,8 @@
-#include "runtime.h"
+#include "runtime_storystate.h"
+#include "runtime_others.h"
+#include "board.h"
+#include "environment.h"
+#include "serverinfo.h"
 #include "gamelayout.h"
 #include "../core/api.h"
 #include "../common/fileio.h"
@@ -705,8 +709,8 @@ namespace mod_runtime {
     void Runtime::tickCrowd(const mod::puppet::Anchor& anchor,uint64_t now){
         if(!crowdBodies||(!crowdWanted&&!crowdBodies->size()))return;
         uint64_t began=mod::nowUs();
-        if(crowdTickAt&&now-crowdTickAt>crowdGapWorstMs)crowdGapWorstMs=now-crowdTickAt;
-        crowdTickAt=now;
+        if(othersState->crowdTickAt&&now-othersState->crowdTickAt>othersState->crowdGapWorstMs)othersState->crowdGapWorstMs=now-othersState->crowdTickAt;
+        othersState->crowdTickAt=now;
         // Rings of 6, 12, 18 ... bodies, 2 m apart around this porter, at his height (flat ground is assumed). With no
         // readable porter they wait hidden.
         std::vector<mod::puppet::Transform> places(crowdWanted);std::vector<mod::others::Want> wants(crowdWanted);
@@ -719,11 +723,11 @@ namespace mod_runtime {
             wants[i].key=i;if(centred)wants[i].goal=&places[i];
         }
         crowdBodies->drive(wants,anchor,now);
-        uint64_t took=mod::nowUs()-began;crowdSumUs+=took;++crowdTicks;if(took>crowdWorstUs)crowdWorstUs=took;
-        if(now-crowdNotedAt>=5000){crowdNotedAt=now;std::ostringstream o;
-            o<<"CROWD wanted "<<crowdWanted<<" made "<<crowdBodies->made()<<" driving "<<crowdBodies->driving()<<" given up "<<crowdBodies->givenUp()<<" tick avg "<<(crowdTicks?crowdSumUs/crowdTicks:0)<<" us worst "<<crowdWorstUs
-             <<" us, longest gap between ticks "<<crowdGapWorstMs<<" ms over "<<crowdTicks<<" ticks\n";note(o.str().c_str());
-            crowdSumUs=crowdTicks=crowdWorstUs=crowdGapWorstMs=0;}
+        uint64_t took=mod::nowUs()-began;othersState->crowdSumUs+=took;++othersState->crowdTicks;if(took>othersState->crowdWorstUs)othersState->crowdWorstUs=took;
+        if(now-othersState->crowdNotedAt>=5000){othersState->crowdNotedAt=now;std::ostringstream o;
+            o<<"CROWD wanted "<<crowdWanted<<" made "<<crowdBodies->made()<<" driving "<<crowdBodies->driving()<<" given up "<<crowdBodies->givenUp()<<" tick avg "<<(othersState->crowdTicks?othersState->crowdSumUs/othersState->crowdTicks:0)<<" us worst "<<othersState->crowdWorstUs
+             <<" us, longest gap between ticks "<<othersState->crowdGapWorstMs<<" ms over "<<othersState->crowdTicks<<" ticks\n";note(o.str().c_str());
+            othersState->crowdSumUs=othersState->crowdTicks=othersState->crowdWorstUs=othersState->crowdGapWorstMs=0;}
     }
     void Runtime::watchRing(uint64_t clockUs){
 #ifdef _WIN32

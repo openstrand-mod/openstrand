@@ -52,6 +52,30 @@ void identity(){
     movie.fast.bits=1;assert(g.sample(movie).pageReady);
     movie.fast.bits.reset();movie.ui.pageId=2;assert(g.sample(movie).pageReady);
 }
+void settle(){
+    // Live (two games): after the load that follows a skipped scene, one game sampled a fallback state for one frame before
+    // the movie and the other did not. Both must still give the realtime scene after the movie the same id.
+    constexpr uint64_t S=Identify::SettleMs;
+    auto rt=scene(),load=scene(mod::ui::bit(22)),movie=scene(mod::ui::bit(18));movie.requested.known=true;movie.requested.uuid[0]=9;
+    Identify saw{S},missed{S};uint64_t t=1000;
+    for(auto* g:{&saw,&missed}){auto first=g->sample(rt,t);assert(!first.active&&first.id==0);assert(!g->sample(rt,t+S-1).active);
+        auto held=g->sample(rt,t+S);assert(held.active&&held.source==IdSource::StorySegment);}
+    assert(saw.sample(rt,t+S).id==missed.sample(rt,t+S).id);
+    t+=2000;for(auto* g:{&saw,&missed})assert(!g->sample(load,t).active);
+    auto blip=saw.sample(rt,t+60);assert(!blip.active&&blip.id==0);   // the one frame: no scene yet
+    t+=120;auto ma=saw.sample(movie,t),mb=missed.sample(movie,t);assert(ma.active&&mb.active&&ma.id==mb.id);   // a movie counts at once
+    t+=3000;for(auto* g:{&saw,&missed})g->sample(rt,t);
+    auto after=saw.sample(rt,t+S),other=missed.sample(rt,t+S);assert(after.active&&other.active&&after.id==other.id);
+    // A one-sample change inside a held scene keeps that scene: same id and occurrence, still active.
+    auto seqd=rt;Sequence seq;seq.playing=1;seq.resource.known=true;seq.resource.uuid[0]=3;seqd.sequences={seq};
+    auto flick=saw.sample(seqd,t+S+50);assert(flick.active&&flick.id==after.id&&flick.occurrence==after.occurrence);
+    auto back=saw.sample(rt,t+S+100);assert(back.active&&back.id==after.id&&back.occurrence==after.occurrence);
+    // A change that holds becomes the next segment after SettleMs.
+    saw.sample(seqd,t+S+200);auto next=saw.sample(seqd,t+2*S+200);assert(next.active&&next.id!=after.id&&next.occurrence==after.occurrence+1);
+    // Without a settle time (the old behaviour) the blip takes a segment in one game only and the ids part.
+    Identify c,d;c.sample(rt);d.sample(rt);c.sample(load);d.sample(load);c.sample(rt);c.sample(movie);d.sample(movie);
+    assert(c.sample(rt).id!=d.sample(rt).id);
+}
 void group(){
     GroupView v;mod::groupevents::Answer a;a.read=true;a.full=true;
     mod::groupevents::Event me;me.kind="cutscene";me.party=1;me.own=true;me.data={1,68,1,0};
@@ -118,4 +142,4 @@ void trigger(){
     t.reset();failed=0;assert(t.ask(s));for(unsigned i=0;i<5;++i)t.tick(s,i*SkipAckMs,ops);assert(t.exhausted());
 }
 }
-int main(){identity();group();hooks();trigger();std::cout<<"cutscene game adapter tests passed\n";}
+int main(){identity();settle();group();hooks();trigger();std::cout<<"cutscene game adapter tests passed\n";}

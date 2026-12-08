@@ -698,7 +698,12 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
     if(bc::jobKind(k.kind)){
         while(!s.jobs.empty()&&s.jobs.front()+bc::SignalMinuteMs<=now)s.jobs.pop_front();
 #ifndef MUTANT_RELAY_JOB_RATE
-        if((!s.jobs.empty()&&now<s.jobs.back()+bc::JobEveryMs)||s.jobs.size()>=bc::JobsPerMinute)return refuse();
+#ifndef MUTANT_RELAY_JOB_GAP
+        // Not one every JobEveryMs here: the player keeps that by its clock, and two can arrive closer (a stall, the network).
+        if((s.jobs.size()>=bc::JobBurst&&now<s.jobs[s.jobs.size()-bc::JobBurst]+bc::JobBurstMs)||s.jobs.size()>=bc::JobsPerMinute)return refuse();
+#else
+        if((!s.jobs.empty()&&now<s.jobs.back()+bc::JobEveryMs)||s.jobs.size()>=bc::JobsPerMinute)return refuse();   // the mutant: a jittered one lost
+#endif
 #endif
         if(apart(k.place,here)>bc::PingReachMetres)return refuse();
         s.jobs.push_back(now);++stats_.signals;++stats_.jobSignals;

@@ -56,7 +56,7 @@ WorkingDirectory=/var/lib/openstrand-server
 ExecStart=/opt/openstrand-server/openstrand-server --port ${COOP_PORT} --bind 0.0.0.0 --data /var/lib/openstrand-server/world.json \
     --prefix w${COOP_KEY} --relay-port ${COOP_PORT} --relay-key w${COOP_KEY} \
     --policy public --policy-set identity=keys --owner ${COOP_OWNER} --name ${COOP_NAME} \
-    --max-connections 64 --ip-connections 8 --ip-rate 20 --ip-burst 200 --ip-strikes 30 --ip-block 900
+    --max-connections 64 --ip-connections 8 --ip-rate 20 --ip-burst 200 --ip-strikes 30 --ip-block 900 --idle-seconds 10
 Restart=always
 RestartSec=2
 # Hardening: the process writes its state folder and nothing else.

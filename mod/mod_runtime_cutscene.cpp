@@ -25,7 +25,7 @@ namespace mod_runtime {
         if(!config.strandToken.empty()&&settings.rule!=Rule::Each&&!intercept)groupCourier();
         if(now>=cutvoteOrdersAt){cutvoteOrdersAt=now+250;
             cutvoteIdentity.orders(orderSnap.orders(*sampler,sampler->base,now));}
-        auto state=mod::cutscene::read(*sampler);auto scene=cutvoteIdentity.sample(state);
+        auto state=mod::cutscene::read(*sampler);auto scene=cutvoteIdentity.sample(state,now);
         const bool changed=scene.id!=cutvoteScene.id||scene.occurrence!=cutvoteScene.occurrence||scene.active!=cutvoteScene.active;
         if(changed||settings.rule!=cutvoteRule){
             // A menu callback is still using its copied vtable. Restore on the next ordinary tick, after it returns.

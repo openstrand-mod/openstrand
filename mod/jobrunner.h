@@ -198,7 +198,7 @@ private:
     uint32_t nextTrapKey(){if(++trapKey_>0xffffff)trapKey_=1;return trapKey_;}
     void post(const jobaction::Line&,const std::string& what,bool visit=false);
     void cleanupTraps(const std::string& why);   // every trap still open: its cleanup line
-    // stage: the one it fired in; key: a MULE trap's; visit: a convoy member's boss trap shown here
+    // stage: the one it fired in (trapStage); key: a MULE trap's; visit: a convoy member's boss trap shown here
     struct Trap { jobs::ActionKind kind;unsigned trigger=0,stage=0;uint32_t key=0;bool visit=false,arena=false;uint32_t serial=0;bool run=false;
                   bool all=false,authority=false;std::string owner;bool clearedElsewhere=false;uint64_t clearedAt=0; };   // clearedElsewhere: beaten in a member's game, its copies here given FallMs to fall by their conditions   // all: games=all (one trap in every game: trapsteer); owner: its owner option   // arena: a titan or whale trap (its serial); run: until.after=run (kept to the run's end)
     // A sync=authority trap beaten elsewhere: what has not fallen here FallMs later (its authority's copies left the world
@@ -207,6 +207,10 @@ private:
     void fallTick(const jobs::Sample&,uint64_t now);
     void cleanup(const Trap&,const std::string& what);
     unsigned remoteStage() const;
+    // The stage a trap of `trigger` belongs to: `fired` (the one it fired in), or a later stage whose `defeat` names the
+    // trigger. A trap set off by the checkpoint that ends its stage, with "defeat it" the next stage's objective, is that
+    // stage's whichever sample fired it: the trigger's (10 Hz, every sample in a hitch) or a later one.
+    unsigned trapStage(unsigned trigger,unsigned fired) const;
     std::vector<Trap> traps_;std::deque<std::pair<std::string,Trap>> spawns_;   // traps posted and not cleaned up; spawner lines awaiting their result
     std::map<uint32_t,ArenaWant> arenaFights_;uint32_t arenaSerial_=0;std::set<uint32_t> arenaRan_;std::string preloading_;bool arenaOk_=false;   // the titan or whale trap's fight wanted; the boss preloaded; may one run here
     void queue(SignalOut s){if(out_.size()<SendQueueMax)out_.push_back(s);else ++dropped_;}

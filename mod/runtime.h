@@ -2,6 +2,17 @@
 // The runtime (Runtime): one game's mod state and its tick, implemented in the mod_runtime_*.cpp parts and mod.cpp.
 // Every header those parts read is in runtime_headers.h (precompiled; keep it the first line of code here).
 #include "runtime_headers.h"
+// The types the runtime holds only through a unique_ptr, declared here so that their headers stay out of
+// runtime_headers.h: the parts that use one include its header (and so do mod.cpp, which makes the Runtime, and
+// mod_runtime_tick.cpp, which ends it).
+namespace mod::board {class Link;}
+namespace mod::body {class Probe;}
+namespace mod::environment {class Reader;}
+namespace mod::groupreplay {class Group;}
+namespace mod::hotload {struct Loader;class Host;}
+namespace mod::lostcargo {class Reader;}
+namespace mod::othervehicles {class Fleet;}
+namespace mod::serverinfo {class Screen;}
 // A one-off job on its own thread: the signature checks behind each native API read the whole code section (about
 // 200 ms each, live 2026-11-09), which stalled the game thread when a feature first ran. They only read memory, so they
 // run beside the game; the feature starts on the tick after its check is done.
@@ -120,31 +131,25 @@ struct Runtime final {
     // Open-world spawner lab commands (spawners.h, puppet.cargo): what they made in this world (the MULEs by trap key, the
     // last catcher fight, the keep-clear window of catcherat_end 101/104), forgotten at a load.
     mod::spawners::Made spawnMade;
-    // Cleanup lines (catcherat_end, mulerelease) the gate refused (a load, a cutscene): tried again until SpawnRetryMs.
-    static constexpr uint64_t SpawnRetryMs=120000;
-    std::vector<std::pair<mod::spawners::Command,uint64_t>> spawnRetry;
+    // The spawners' and the boss API's own state (the retries, the hold routes, the arena loads, muleat's, the weapon slot
+    // overflow's, the boss traces, put-backs and drops, the trap options and private parameters, the kept radii, the placed
+    // spheres' porter, the quads' patch, the ghost's arena): SpawnerState in runtime_spawners.h, held in spawnerState
+    // (featurestate.h) and read by mod_runtime_spawn.cpp and mod_runtime_registry.cpp alone. Each is described there.
+    struct OptState;struct SpawnerState;mod::FeatureState<SpawnerState> spawnerState;
+    static constexpr uint64_t SpawnRetryMs=120000;   // a refused cleanup line is tried again until then
     // catcherkeep / catcherfar: the territories kept alive (one engine reference each) and the one a far fight borrows.
     mod::spawners::FarState farState;
-    // catcherfar ... path=hold: the routes and the engine's weak-reference calls (spawners.h), made once when first needed.
-    std::optional<mod::spawners::HoldApi> holdApi;bool holdUnavailable=false;
-    // arenaload: what it asked the game for (the forced state of a scene, a mission's activation fact), given back by arenaunload.
-    // One per catcher kind (arenakinds.h): titan, whale, octopus, quad, ghost may be loaded independently.
-    std::array<mod::arenaload::State,size_t(mod::arenakinds::Kind::Count)> arenaLoads;
     static size_t arenaIndex(mod::arenakinds::Kind k);
     static size_t arenaIndex(mod::arenaload::Boss b);
-    mod::muleat::State muleAtState;
-    std::optional<mod::muleat::Api> muleAtApi;
-    uint64_t muleAtPoll=0;
     mod::muleat::Gate muleAtGate(bool gameContext);
     // The weapon slot overflow (weaponslots.h), installed once when armed bodies are first asked for (registry groups,
     // muleat); its chunks with no slot in use are given back at a world change.
-    bool weaponSlotsTried=false;uint64_t weaponSlotsWorld=0,weaponSlotsTrimAt=0;
     void ensureWeaponSlots();
     void trimWeaponSlots(uint64_t now);
     void runMuleAt(const mod::muleat::Command& c,bool gameContext);
     void tickMuleAt(uint64_t now,bool gameContext);
     mod::spawners::WarriorState warriorMade;
-    mod::spawners::HiggsState higgsMade;uint64_t higgsWatchUntil=0,higgsWatchNext=0,higgsFallNext=0;   // higgswatch: the log of each owned Higgs
+    mod::spawners::HiggsState higgsMade;uint64_t higgsWatchUntil=0,higgsWatchNext=0;   // higgswatch: the log of each owned Higgs
     // humanload (humanload.h): Higgs (index 0) and the WW1 soldiers (1) streamed by Location, given back by humanunload. A
     // complete load is handed to higgsMade / warriorMade as a "streamed" keep, which higgsat / warriorat use.
     std::array<mod::humanload::State,mod::humanload::Kinds> humanLoads;mod::humanload::CliffState cliffMade;mod::humanload::ActorState actorMade;
@@ -178,7 +183,6 @@ struct Runtime final {
     mod::arenaload::Progress runArenaLoad(const mod::arenaload::Command& c,bool gameContext,std::string* last=nullptr);
     // The spawner lines' result for a caller that needs it (the titan and whale trap driver): false with spawnWhy when the
     // gate or the command refused. queue: a refused cleanup line is tried again by tickSpawners (the driver retries itself).
-    std::string spawnWhy;bool spawnOk=true;
     bool runSpawner(const mod::spawners::Command& c,const mod::puppet::Anchor& anchor,bool gameContext,uint64_t retryUntil=0,bool queue=true);
     uint64_t titanBefore(const mod::spawners::Command& c);
     void spawnRefused(const std::string& why);
@@ -192,43 +196,30 @@ struct Runtime final {
     // One driver per boss (index 0 titan, 1 whale, as arenaLoads): a titan trap's and a whale trap's fights may run at
     // once. A driver's fight is keyed (catcherfar ... K, catcherat_end 107 ID, catcherfar_drop 0 K) when another fight of
     // the spawner lines runs as it asks for its own; alone it takes the unkeyed lines, as before.
-    std::array<mod::bosstrap::Driver,2> arenaTraps;std::array<mod::jobrunner::ArenaWant,2> arenaWanted;std::vector<mod::bosstrap::News> arenaNews;std::array<bool,2> arenaLoadMine{};
-    std::array<bool,2> arenaLost{};   // the job ended while the world is going (the boss won): the driver's Want::lost, once
-    std::array<std::optional<uint32_t>,2> arenaKey;std::array<mod::jobs::Sample::ArenaSeen,2> jobArenaSeen;   // the key of a driver's keyed far fight, until its drop
+    // The drivers, the wants and news, the keys, what the job saw and the fake world's arenas: ArenaState in
+    // runtime_arena.h, held in arena (featurestate.h) and read by mod_runtime_registry.cpp and mod_runtime_interface.cpp
+    // alone (arenaLoadMine and the refusal notes are in SpawnRegState).
+    struct ArenaState;mod::FeatureState<ArenaState> arena;
     static constexpr uint32_t ArenaKeyBase=0xfffff0;static constexpr uint8_t JobFights=2;   // the job default: two fights at once
     bool arenaAnyFight() const;
     // The catcher id of a driver's fight made in this world (NoActor: none).
     uint32_t arenaFightId(size_t i) const;
-    std::array<std::string,2> arenaWhyNoted;
+    std::string arenaStatusJson();   // the status's arena_trap(s) (and fake_arena(s)) members, each with its leading comma
 #ifdef MOD_FAKE_NETWORK
-    std::array<mod::bosstrap::Sandbox,2> fakeArenas;   // the fake world's arenas, far fights and world (mod_test_arena_trap)
+    mod::bosstrap::Sandbox& fakeArena(size_t i);   // the fake world's arena of driver i (mod_test_arena_trap)
 #endif
     // The boss API (bossapi.h): titans, whales, octopuses and quads placed at will. Its Director is stepped on the game thread (tickBosses);
     // its executor is the lab lines' own functions, so every check of theirs applies.
-    mod::bossapi::Director bosses;uint32_t bossPoolAsk=0;
+    mod::bossapi::Director bosses;
     // The Director's front door (bossfront.h): its place, release, step, census, preload and holds go through it; lab
     // builds lend the Director to the feature module while one holds it (docs/design/hot-reload.md step 6), and `bosses`
     // is then kept equal to the module's after each call, for every reader (the clamps, the traces, the option tick).
     mod::bossfront::Front bossFront{bosses};
-    // The ghost's end (live hg8/hd3: its record went within 0.5 s of its entity appearing): every frame from the entity's
-    // first sight for 2 s, and 1 s after the record goes, what changed in the record, the manager, the catcher component
-    // and the ghost unit's actor, then the end path those traces point to (bossapi.h GhostTrace). By key, with the
-    // fight's id, so a trace outlives its boss's release.
-    std::map<uint32_t,std::pair<uint32_t,mod::bossapi::GhostTrace>> ghostTraces;
-    // A held quad's writer (bossapi.h QuadTrace): every tick for 10 s from its hold, each move over 0.5 m and what changed.
-    std::map<uint32_t,mod::bossapi::QuadTrace> quadTraces;
-    uint64_t putBacks=0,putBacksSaid=0,putBackLogAt=0;
-    std::map<uint32_t,uint64_t> pendingDrops;uint64_t pendingDropsNext=0;
-    // A fight's trap options as applied (bossapi TrapOptions): its private parameter, the titan's scale, calm, whale.
-    struct OptState {uint64_t entity=0,param=0,since=0,next=0,checkAt=0;float scale=0;float scale0=0;uint64_t from=0;   // scale0, from: the titan's scale and the parameter before (mstate reads them back)
-        bool applied=false,asleep=false,woken=false,checked=false;mod::bossapi::Vec3 at{};};
-    std::map<uint32_t,OptState> optStates;
-    uint8_t* paramPool=nullptr;size_t paramUsed=0;static constexpr size_t ParamSlots=128;   // private parameters: mod memory, never freed
+    static constexpr size_t ParamSlots=128;   // private parameters (SpawnerState paramPool): mod memory, never freed
     static uint8_t* newParamPool(size_t n);
     // A held boss's territory: its fight ends when the porter leaves it (live sc5, sc6: the quad's 140 m ended at 173 m;
     // the titans' 400 m never did). Its radius T+0x80 raised to bossapi::HeldTerritoryM for held fights, the original
     // written back when the kind's arena is given back (territory -> original radius).
-    std::map<uint64_t,std::pair<float,mod::bossapi::Kind>> keptRadius;
     void keepTerritory(uint64_t T,mod::bossapi::Kind k);
     void giveTerritories(mod::bossapi::Kind k);   // despawned bosses' territories still to drop (key -> since)
 #ifndef MOD_FAKE_NETWORK
@@ -240,35 +231,18 @@ struct Runtime final {
 #endif
     void tickPendingDrops(uint64_t now);   // held octopus/quad bodies put back on their circle (bossapi::putBack)
 #ifndef MOD_FAKE_NETWORK
-    void tickQuadTraces(uint64_t now){
-        if(!sampler)return;namespace ba=mod::bossapi;
-        for(const auto& [key,b]:bosses.bosses()){
-            if(b.kind!=ba::Kind::Quad||!b.anchored||!b.entity)continue;
-            auto it=spawnMade.fights.find(key);if(it==spawnMade.fights.end())continue;
-            auto& t=quadTraces[key];if(t.done())continue;
-            const auto a=anchorNow();const ba::Vec3 porter=a.pose.available?ba::Vec3{a.pose.position[0],a.pose.position[1],a.pose.position[2]}:ba::Vec3{0,0,0};
-            for(const auto& row:t.step(ba::readQuadFrame(*sampler,b.entity,it->second.fight.id,porter,mod::moverclamp::clamped()),now))note(row.c_str());}}
-    void tickGhostTraces(uint64_t now){
-        if(!sampler)return;namespace ba=mod::bossapi;
-        for(const auto& [key,b]:bosses.bosses()){
-            if(b.kind!=ba::Kind::Ghost)continue;
-            auto it=spawnMade.fights.find(key);if(it==spawnMade.fights.end())continue;
-            const uint32_t id=it->second.fight.id&mod::spawners::NoActor;
-            auto t=ghostTraces.find(key);
-            if(t==ghostTraces.end()||(t->second.second.done()&&t->second.first!=id))ghostTraces[key]={id,ba::GhostTrace{}};}   // a new fight under the key: traced again
-        for(auto& [key,t]:ghostTraces)if(!t.second.done())for(const auto& row:t.second.step(ba::readGhostFrame(*sampler,t.first),now))note(row.c_str());}
+    void tickQuadTraces(uint64_t now);    // a held quad's writer (bossapi.h QuadTrace)
+    void tickGhostTraces(uint64_t now);   // the ghost's end (bossapi.h GhostTrace)
 #endif
     // Placed fights leave no cleared sphere (live gt3: a second ghost at the same point was refused "inside a cleared
     // sphere"): the centre of each placed fight's territory is kept while it fights and a minute after (bossapi.h
     // PlacedSpheres); a cleared sphere there is taken out. Forgotten at a world change.
-    mod::bossapi::PlacedSpheres placedSpheres;uint64_t placedSpheresAt=0,placedSpheresPorter=0;
-    mod::bossapi::ParamPatch quadPatch;bool mercyOurs=false;   // kind.reinforce=false (quads), mercy (bossapi.h)
+    uint64_t placedSpheresAt=0;
     mod::bossapi::SceneFog sceneFog;   // `scenefog off`: the placed fights' own rain kept off (bossapi.h SceneFog)
     bool sceneFogLab=false;            // the lab's `scenefog off`; a group with the trap option weather=off asks the same while it lives
 #ifndef MOD_FAKE_NETWORK
     void tickPlacedSpheres(uint64_t now);
 #endif
-    bool ghostArena=false;   // the ghost's source: the octopus arena loaded for it by the Director (given back with it)
     bool ghostCopyKept();
     bool ghostSourceKept();
     void runBossLine(const mod::bossapi::Command& c);
@@ -278,7 +252,12 @@ struct Runtime final {
     // lab's gate); a job's spawn trap posts the same line with its key (jobaction.h) and `despawn tag K` at its end. Each
     // family's backend is the spawners' own guarded code: bossapi's Director (titan, whale, octopus, quad), humanload's
     // loads with warriorat / higgsat / humanat, muleat (one State per group), btareas (one Holder per group).
-    mod::spawnreg::Registry spawnReg;bool spawnRegReady=false;
+    mod::spawnreg::Registry spawnReg;
+    // The registry's own state (set up yet, the hands watch's bytes, the groups' MULE and BT holders, the patrol paths and
+    // their counters and calls, the ground cast, the soldiers' pace, the life configs, the walkers' leash, the spawn
+    // mode, the arena drivers' load and refusal notes, the live matrix's): SpawnRegState in runtime_spawnreg.h, held in
+    // regState (featurestate.h) and read by mod_runtime_registry.cpp alone. Each is described there.
+    struct SpawnRegState;mod::FeatureState<SpawnRegState> regState;
     // The front door (spawnfront.h): every place, release, step, preload, hold and census goes through it. Lab builds
     // lend the registry to the reloadable feature module while one holds it (docs/design/hot-reload.md, step 5); spawnReg
     // is then kept equal to the module's after each call, for every reader below. Otherwise it calls spawnReg directly.
@@ -287,17 +266,11 @@ struct Runtime final {
     bool handsWatchOn=false;unsigned handsWatchLog=0;uint64_t handsWatchNext=0;std::string handsWatchState;
     mod::spawnreg::ByteWatch handsWatchH,handsWatchCrowd,handsWatchGazerBytes;uint64_t handsWatchGazer=0;static constexpr unsigned HandsWatchMax=400;
     void tickHandsWatch(uint64_t now);
-    mod::spawnreg::ByteWatch handsManagerBytes,handsCrowdBytes;uint64_t handsWatchAt=0;unsigned handsWatchLines=0;static constexpr unsigned HandsWatchLines=80;
+    static constexpr unsigned HandsWatchLines=80;
     // The world going (the spawn registry's and the boss API's Look): a Game Over or an Annihilation (its flag, the
     // Game Over menu, PlayerDied: ui.h names, as arenaLook), and a load (the loading flags, only when read).
     std::pair<bool,bool> worldGoing();
-    std::map<uint32_t,mod::muleat::State> spawnMules;std::map<uint32_t,mod::btareas::Holder> spawnBts;
-    mod::patrolpath::Store patrolPaths;mod::patrolpath::VisitTracker patrolVisits;
-    // Since the last mreset: soldier placements that borrowed a world path, members whose native patrol stalled, and the
-    // registered DSPatrolPath count read just before the first mod-owned path was made (mstate's paths_delta).
-    size_t patrolBorrowed=0,patrolStalls=0;std::optional<int64_t> patrolBase;
 #ifndef MOD_FAKE_NETWORK
-    std::optional<mod::patrolpath::Api> patrolApi;bool patrolTried=false;std::string patrolUnavailable;
     mod::patrolpath::Gate patrolGate(bool gameContext){
         mod::patrolpath::Gate g;g.lab=config.puppetProbe&&!cargoCommand.empty();g.gameThread=gameContext;
 #ifdef COOP_RELEASE
@@ -310,12 +283,7 @@ struct Runtime final {
         sampler->read(sampler->base+mod::patrolpath::ActorManagerSlot,&g.manager,8);
         g.porter=anchorNow().entity;
         return g;}
-    bool ensurePatrolApi(){
-        if(patrolApi)return true;
-        if(patrolTried||!sampler)return false;
-        patrolTried=true;
-        try{patrolApi=mod::patrolpath::native(*sampler);return true;}
-        catch(const std::exception& e){patrolUnavailable=e.what();note(("PATROLPATH unavailable: "+patrolUnavailable+"\n").c_str());return false;}}
+    bool ensurePatrolApi();   // the patrol path calls, made once (a failure is said once)
     // route, or hold without follow: the members are switched onto the group's own path (soldiers on roam or follow get
     // one only to be made on: warriorat needs a registered path, and the forced destination steers them).
     static bool walksOwnPath(const mod::spawnreg::Group& g){const std::string mode=g.p.options.get("move.mode");
@@ -323,9 +291,6 @@ struct Runtime final {
     // walkAt: the path of a group with no patrol of its own (follow, or a convoy copy's roam), made on the first need
     // only to start a member's walk (spawnreg::unstick): a hold loop round that point (the member's target then).
     uint64_t ensureGroupPatrolPath(uint32_t key,const mod::spawnreg::Group& g,bool forSoldier,std::optional<mod::spawnreg::Vec3> walkAt=std::nullopt);
-#endif
-#ifdef MOD_FAKE_NETWORK
-    uint64_t fakeSpawnNext=1;
 #endif
     // ---- Beaten in a fight: each member's life (spawnreg.h life::), the registry's Backend::standing and `lifestate` ----
     struct LifeMember {uint32_t id=0;uint64_t actor=0;mod::spawnreg::life::Body body=mod::spawnreg::life::Body::Other;};
@@ -338,7 +303,6 @@ struct Runtime final {
     std::optional<uint32_t> standingOf(const mod::spawnreg::Group& g);
     void spawnRegSetup();
     // The ground under a point (groundz.h), on the game thread: the physics query the MULE's ground projection makes.
-    mod::groundz::Cast groundCast;bool groundTried=false;
     mod::groundz::Ground groundUnder(double x,double y,std::optional<double> hint);
     // A group's members on the ground under their own points, unless the trap keeps the given height (ground=keep).
     std::function<std::optional<double>(double,double,double)> groundFor(const mod::spawnreg::Placement& p);
@@ -351,12 +315,14 @@ struct Runtime final {
     // Trap members in the same place (trapsteer.h): a convoy trap made in every game (games=all) is said by its owner
     // (the trigger player's game or the host's) through STEER, twice a second, and followed by the others: the walking
     // kinds by the forced destination (leashGroups), bosses placed at the owner's place when far off (tickTrapSteer).
-    mod::trapsteer::Owner trapOwner;mod::trapsteer::Mirror trapMirror;uint64_t trapSteerAt=0,trapSteerSentAt=0,trapSteerSent=0,trapSnaps=0;
-    std::map<std::string,mod::jobrunner::Glue::SteerTrap> trapSteerByOwner;   // the registry's owner ("tag:K") -> its trap
+    // Their state (the owner and the mirror, the traps by owner, the clocks and counters) and the authority's (who is able,
+    // the players near): TrapSteerState in runtime_trapsteer.h, held in steer (featurestate.h) and read by the registry,
+    // world and BT parts alone.
+    struct TrapSteerState;mod::FeatureState<TrapSteerState> steer;
     // sync=authority (authority.h): each member's authority, the game of the Sam it engages. Its copy there is awake and
     // says its place; every other game's copy is a puppet (AI asleep, placed by tickPuppets). authorityHeard feeds the
     // table before the mirror, so a hand-over's first pose is already taken from the new authority.
-    mod::authority::Table trapAuth;uint64_t puppetTickAt=0;
+    mod::authority::Table trapAuth;
     // Enemy animation (enemyanim.h, sync=authority): every game frame the animation records of this game's awake
     // authority copies are gathered (enemyAnimFrame); once a tick they are said with their places through ACT
     // (tickEnemyAnim). A puppet is written from the latest sample its authority said, every frame, and placed between its
@@ -427,8 +393,7 @@ struct Runtime final {
     // in a private room or loading (the presence flags he sends, ownLoading from tickSpawnReg, inEvent); `authority able
     // yes|no|auto` (lab) overrides it. Another player's: his presence flags (no protocol change), and the ACT able section
     // when he says it (ableHeard, fresh for AbleFreshMs): the lab override and what the flags cannot show (loading).
-    int ableOverride=-1;bool ownLoading=false;uint64_t ableTailUntil=0;static constexpr uint64_t AbleFreshMs=3000;
-    std::map<uint64_t,std::pair<bool,uint64_t>> ableHeard;
+    int ableOverride=-1;static constexpr uint64_t AbleFreshMs=3000;
     bool ownAble();
     std::string authorityScores(uint64_t key,const std::vector<mod::authority::Sam>& sams,uint64_t now);   // ", player P threat T [unable]" per Sam, for the AUTHORITY lines
     // Hits on the copies, their authority's conditions, and threat (enemyhit.h; sync=authority). A hit by this game's player on
@@ -459,6 +424,7 @@ struct Runtime final {
     bool fallenOrStruck(uint64_t key,uint64_t now);
     bool recoverCopy(uint64_t actor);
     void applyHit(uint64_t from,const mod::enemyhit::Hit&,uint64_t actor,uint64_t now);
+    void carryPools(uint64_t key,uint64_t actor,uint64_t now);   // a member that became this game's: its copy starts from the old authority's word
     void defeatCopy(uint64_t key,uint64_t actor,uint8_t kind,uint64_t now);
     void runLabHit(const mod::enemyhit::Ask&,uint64_t now);
     // Native hits (mulehit.h, research/mule-hits.md): the game's own damage record captured on the puppets' copies (and, for the
@@ -491,12 +457,13 @@ struct Runtime final {
     // numbers them alike).
     std::optional<uint64_t> trapMemberKey(uint32_t groupKey,size_t i);
     bool trapMirrored(const std::string& owner);
+    // Where this game last heard a mirrored trap member (trapMirror; nullopt: not heard or too old).
+    std::optional<mod::authority::Vec3> mirroredPlace(uint64_t key,uint64_t now);
     // Each member of a group: its actor (0: none) and place in the game's axes (nullopt: not read).
     std::vector<std::pair<uint64_t,std::optional<mod::trapsteer::Vec3>>> memberPlaces(uint32_t key,const mod::spawnreg::Group& g,const std::optional<mod::bossstate::Snapshot>& snap);
     void tickTrapSteer(uint64_t now);
     void runSpawnLine(const mod::spawnreg::Command& c);   // placed in this frame when its files are in
     // Soldiers (MULE-family bodies) made from a streamed humanload: their unit resource's R+0x24 paced like muleat's pools.
-    std::map<uint64_t,std::pair<uint32_t,bool>> soldierPace;
     void paceSoldiers(const std::function<void(const std::string&)>& log);
     // The walking kinds' movement and awareness (spawnreg.h patrols; mule_goal.h): soldiers, MULEs and Demens on hold walk
     // a small loop round their home, on move.mode=route the drawn route, on follow after the porter, each step the
@@ -515,22 +482,23 @@ struct Runtime final {
         // sync=authority: puppet (another game's member here: placed by tickPuppets), slept (its AI asleep by that rule,
         // woken when this game takes it); puppetAt, yaw: the last step; steps, snaps, sleeps, wakes: counters.
         bool puppet=false,slept=false;uint64_t puppetAt=0;double puppetYaw=0;uint32_t puppetSteps=0,puppetSnaps=0,sleeps=0,wakes=0;};
-    std::deque<std::array<uint8_t,mod::spawnreg::UnitConfigSize>> lifeConfigs;   // life (%): the groups' unit config copies (kept: an actor may point at one)
-    std::map<uint32_t,std::vector<Walker>> walkers;uint64_t leashAt=0;
+    std::map<uint32_t,std::vector<Walker>> walkers;
     // The world's own camp MULEs and Demens under the authority scheme (worldmules.h; config group_enemy_authority). Each MULE
     // within reach of this porter is a member of the same table as a trap's (trapAuth, a key with bit 50: worldmules::worldKey);
     // its walker lives in worldWalkers, what this game read of its actor in worldInfo. seenAt: the look that saw it (nothing is read
     // through an actor a look has not seen in WorldFreshMs: the world frees them). eachAuthMember gives both sources, the trap's
     // members and these, to the code that is the same for both (the sleep and wake, the animation bindings, the hits, the
     // engagement, the puppets' placing).
-    struct WorldInfo {uint64_t actor=0,enemyKey=0,group=0,seenAt=0,ai=0;uint32_t id=0;std::array<uint8_t,16> uuid{};std::array<double,3> at{};double metres=0;bool body=false;};   // body: this game has a realized body (an entity) for it: only then it claims or says it
-    mod::worldmules::Remote worldHeard;mod::worldmules::Presence nearSams;   // worldHeard: the poses of MULEs not followed yet; nearSams: the players near, with a grace
-    bool puppetViewKnown=false;std::optional<mod::authority::View> puppetView;bool puppetWantCamera=false;   // the camera of this tick, for a puppet's slide or snap
-    std::map<uint64_t,Walker> worldWalkers;std::map<uint64_t,WorldInfo> worldInfo;
-    std::set<uint64_t> worldFollowed,worldHandled;   // worldFollowed: the keys followed at the last look; worldHandled: of those, the MULEs (enemies::key) some game runs
-    uint64_t worldPorter=0,worldLookAt=0,worldNoteAt=0,worldPuppetAt=0,enemyWorldIgnored=0;bool worldPaused=false;
+    // Their state (WorldInfo, the walkers, what was heard, the camera of the tick, the counters): WorldMuleState in
+    // runtime_worldmules.h, held in worldMules (featurestate.h) and read by mod_runtime_world.cpp and mod_runtime_registry.cpp alone.
+    struct WorldInfo;struct WorldMuleState;mod::FeatureState<WorldMuleState> worldMules;
+    bool puppetWantCamera=false;          // the camera of this tick is wanted, for a puppet's slide or snap (the HUD's job reads it)
+    std::set<uint64_t> worldHandled;      // of the world MULEs followed, the ones (enemies::key) some game runs
+    uint64_t enemyWorldIgnored=0;
     static constexpr uint64_t WorldFreshMs=600,WorldLookMs=200;
-    struct WorldStat {uint64_t looks=0,claims=0,sleeps=0,wakes=0,forgotten=0,dropped=0;} worldStat;
+#ifdef MOD_FAKE_NETWORK
+    void testWorldMule(uint64_t key,uint64_t* out);   // mod_test_world: followed, holder, epoch, handled, puppet steps of a herd MULE
+#endif
     struct AuthMember {uint64_t key=0,actor=0;Walker* w=nullptr;bool world=false;uint32_t groupKey=0;size_t index=0;const mod::spawnreg::Group* g=nullptr;std::string tag;};   // tag: "group K kind member I" or "world 0xKEY", for the log lines
     // Every member with an authority: the registry's trap members (sync=authority; `bodies`: also those whose bodies are kept
     // after the trap was beaten) and the world's followed MULEs; only those the table knows and whose actor was seen lately.
@@ -558,15 +526,11 @@ struct Runtime final {
     // component's update is skipped (btprobe.h "Pause"); it is placed every frame from the authority's samples and its joints come with
     // the pose stream. wbtMineEntity / wbtPuppetEntity: member -> entity of the awake copies this game says and of the slept puppets
     // it writes (the pose stream and the animation samples read them).
-    uint64_t wbtEmptySince=0;
-    struct WbtInfo {uint64_t unheldSince=0;uint64_t actor=0,entity=0,k=0,ai=0,seenAt=0,chainAt=0;std::array<uint8_t,16> uuid{};std::array<double,3> at{};double metres=0,interest=0;
-        float life=0,lifeSeen=0;bool lifeKnown=false,wrapped=false,placeOk=false;uint32_t lifeSaid=0;};
-    mod::worldmules::Remote wbtHeard;mod::btworld::Speeds wbtSpeeds;mod::bt_authority::Table wbtAuth{trapAuth};
-    std::map<uint64_t,Walker> wbtWalkers;std::map<uint64_t,WbtInfo> wbtInfo;std::set<uint64_t> wbtFollowed;
-    std::map<uint64_t,uint64_t> wbtMineEntity,wbtPuppetEntity;
-    std::optional<mod::btprobe::Native> wbtNative;bool wbtNativeTried=false,wbtPaused=false;
-    uint64_t wbtPorter=0,wbtNoteAt=0,wbtTickedAt=0;
-    struct WbtStat {uint64_t looks=0,claims=0,sleeps=0,wakes=0,forgotten=0,placed=0,hitsSaid=0,hitsApplied=0,refused=0;} wbtStat;
+    // Their state (WbtInfo, the walkers, what was heard, the native calls, the counters): WorldBtState in runtime_worldbts.h,
+    // held in wbt (featurestate.h) and read by mod_runtime_bts.cpp and mod_runtime_registry.cpp alone. wbtAuth stays here:
+    // it is made on trapAuth.
+    struct WbtInfo;struct WorldBtState;mod::FeatureState<WorldBtState> wbt;
+    mod::bt_authority::Table wbtAuth{trapAuth};
     void tickWorldBts(uint64_t now,std::vector<mod::trapsteer::Member>& mine,std::set<uint64_t>& authKeys,std::vector<mod::authority::Sam>& sams,bool& samsRead);
     void wbtForget(const char* why);                // the world went: nothing is read or called, everything forgotten
     void wbtWake(const std::vector<uint64_t>& keys,const char* why);   // slept copies woken (when their AI still reads as asleep), their suppression lifted, their records dropped
@@ -582,9 +546,7 @@ struct Runtime final {
     static void animPlaceAt(const AnimHeard&,uint64_t now,std::array<double,3>& at,double& heading);   // the place between the last two samples
     void runWorldBts();
     bool worldTracked(uint64_t key) const {return mod::worldmules::isWorld(key)&&trapAuth.find(mod::authority::bare(key))!=nullptr;}
-    struct WalkTold {bool mode=false,late=false;unsigned alerted=0,asleep=0,life=0,speed=0;uint64_t since=0;const uint8_t* config=nullptr;uint64_t from=0;};std::map<uint32_t,WalkTold> walkTold;
     std::function<bool(uint64_t,const mod::enemyposes::Place&)> leashTeleport;std::optional<mod::mulegoal::AwareApi> awareApi;bool leashTried=false;
-    std::map<uint32_t,unsigned> leashMoves,leashPulls,walkNudges;
     bool walkStart=true;   // `walkstart on|off` (lab): spawnreg::unstick's walk first, else putThere alone
 #ifndef MOD_FAKE_NETWORK
     void leashGroups(uint64_t now);
@@ -627,6 +589,7 @@ struct Runtime final {
     // `wcargo ...` (worldlab.h; lab, game thread): the shared world cargo readers and the W4 tag write.
     mod::worldlab::Tagger worldTagger;
     void runWorldLab(const mod::worldlab::Command&,bool gameContext);
+    void runLabLine(bool gameContext,uint64_t now);   // one puppet.cargo line, routed by its verb (labverbs.h, mod_runtime_lab.cpp)
     void muleFixDump(const std::string& uuid,const char* when);   // `wcargo mulefix`: that MULE's category 4/5 records now and, once, about 2 s later
     std::string muleFixUuid;uint64_t muleFixLogAt=0;
     void tickBtProbe(bool gameContext);
@@ -659,7 +622,7 @@ struct Runtime final {
     // The spawn mode (the Strandbox open, or a job under way; config spawn_preload): every spawnable kind's files loaded at
     // its start with their pools sized up front (spawn_pool, spawn_boss_pool) and held until it ends; then, or at a world
     // change, every idle load is given back at once. The process memory before and after is logged.
-    bool spawnModeOn=false,spawnModeTold=false,spawnModeLab=false,spawnModeFreeing=false;uint64_t spawnModeAt=0,spawnModePorter=0,spawnModeOffAt=0;double spawnModeMb=0,spawnModeOffMb=0;std::vector<std::string> spawnModeKinds;
+    bool spawnModeLab=false;   // the lab's spawnmode switch; the mode's state is in SpawnRegState
     static double processMb();
 #ifndef MOD_FAKE_NETWORK
     void tickSpawnMode(uint64_t now);
@@ -698,11 +661,14 @@ struct Runtime final {
     // answers how many Sams one game holds and nothing of it is on the wire. otherBodies are the other players' bodies.
     std::function<mod::others::BodyParts()> bodyParts;
     std::unique_ptr<mod::others::Bodies> crowdBodies,otherBodies;size_t crowdWanted=0;
-    uint64_t crowdNotedAt=0,crowdWorstUs=0,crowdSumUs=0,crowdTicks=0,crowdTickAt=0,crowdGapWorstMs=0;
+    // The plan's and the relay's state, the crowd's tick timings and the nearest-player pick: OthersState in
+    // runtime_others.h, held in othersState (featurestate.h) and read by mod_runtime_presence.cpp and
+    // mod_runtime_events.cpp alone.
+    struct OthersState;mod::FeatureState<OthersState> othersState;
     // Other players (others.h), presence only: a body each, besides the one partner. Config `others` is the most there
     // may be (0 = off). Through the relay's broadcast mode (`crowd`, crowd.h: one client for everybody); `others` is that
     // Crowd, and everything past the transport uses it.
-    std::unique_ptr<mod::others::Players> others;mod::crowd::Crowd* crowd=nullptr;mod::others::Plan othersPlan;uint64_t othersNotedAt=0;std::array<size_t,4> othersNoted{{~size_t(0),0,0,0}};
+    std::unique_ptr<mod::others::Players> others;mod::crowd::Crowd* crowd=nullptr;
     mod::deathpose::Tracker deathPose;mod::photomode::Guard photoGuard;bool photoModeNow=false,pauseOnlyNow=false;
 #ifdef MOD_FAKE_NETWORK
     std::atomic<bool> fakePhotoMode{false};std::atomic<uint64_t> fakeUiFlags{0};std::map<uint64_t,uint32_t> fakeOtherActions;
@@ -721,10 +687,7 @@ struct Runtime final {
     // of order"); one clock per pass stays the rule, so that lateness and delay are measured on one reading.
     // The relay (core/broadcast.h; config relay, relay_key, player_id): a second UDP socket connected to the players' own
     // server, which says who is near and copies the updates to them. Polled by the network thread under `mutex`.
-#ifndef MOD_FAKE_NETWORK
-    SOCKET relaySocket=INVALID_SOCKET;
-#endif
-    bool relayOnline=false;uint64_t relayIn=0,relayOut=0,relayNotedAt=0;
+    uint64_t relayIn=0;   // datagrams from the relay (the socket, its state and the other counters are in OthersState)
 #ifdef MOD_FAKE_NETWORK
     // The fake world has no relay socket: the test is the socket; it takes the client's datagrams for the relay from
     // relayOutgoing and hands over the relay's (mod_test_relay_*).
@@ -861,7 +824,7 @@ struct Runtime final {
     // --- What the other players carry, drawn on their bodies (cargo_stack.h): one stack per body, by the player's id
     // (config others_carry: the nearest N others who carry something and whose body wears a copy of the backpack).
     // `puppet.ride` "stack at ..." / "stack across ..." move the cases.
-    std::unique_ptr<mod::stack::Stacks> stacks;mod::others::Nearest othersNearest;
+    std::unique_ptr<mod::stack::Stacks> stacks;
 #ifdef MOD_FAKE_NETWORK
     struct FakeCase {uint32_t item=0;std::array<double,3> at{};};std::map<uint64_t,FakeCase> fakeCases;uint64_t fakeCaseNext=0x50000000;
 #endif
@@ -1080,57 +1043,38 @@ struct Runtime final {
     // through the courier, its actions are done with the game's cargo calls (or the fake world's).
     // The feature health table (modstatus.h, docs/design/mod-status-screen.md): the story and cargo features report here next to their
     // log lines; tickHealth sets what is asked for and what each is doing; the status document carries it as `health`.
-    mod::modstatus::Health health;uint64_t healthAt=0;bool worldCargoVetoUp=false;
+    mod::modstatus::Health health;
     void tickHealth(uint64_t now);
     std::unique_ptr<mod::caseledger::Core> caseCore;std::unique_ptr<mod::caseledger::Courier> caseCourier;
-    uint64_t caseLoads=0;bool caseLoadingNow=false;uint64_t caseReadAt=0,caseFullAt=0;bool caseUnavailableNoted=false,caseFeedNoted=false;
+    // The ledger's own state (the reads, the requests sent, the gives, the log throttles, the poke's clock, the repeats and
+    // refusals, the game's cargo calls, the world cargo set, the tags, the MULE cargo tracker, the world watch, the hand-over
+    // and loss watches, the fake world's generators and load): CaseState in runtime_cases.h, held in cases
+    // (featurestate.h) and read by mod_runtime_cases.cpp alone. Each is described there.
+    struct CaseState;mod::FeatureState<CaseState> cases;
     std::string caseAccount;   // this porter's account on the server, learned from an answer (a make's owner, a hello's kept case)
-    struct CaseSent {mod::caseledger::Op op=mod::caseledger::Op::Take;std::string id;size_t count=0;};   // a life batch: its first id and how many
-    std::map<uint64_t,CaseSent> caseSent;                              // request tag -> what it was, for the log
-    struct CaseGive {std::string id;uint32_t hash=0;uint64_t at=0;};
-    std::vector<CaseGive> caseGives;                                   // AddToPorter done, the record not seen yet (8 s, then addFailed)
-    std::map<std::string,uint64_t> caseLogAt;                          // log throttle by line kind
     // The poke (docs/design/case-ledger.md "The poke"): after the server answers 200 to one of this porter's reserve, release,
     // take, put, give, deliver, lose, gone or make, one CasesChanged signal goes over the relay to the players near (at most
     // one in CasePokeEveryMs: requests answered in between are one poke); on one from another player the courier reads the
     // feed at once (Courier::readNow).
     static constexpr uint64_t CasePokeEveryMs=250;
-    bool casePokePending=false;uint64_t casePokeAt=0;uint32_t casePokeSerial=0;uint64_t casePokesSent=0,casePokesGot=0;
+    uint64_t casePokesSent=0,casePokesGot=0;
     void casePokeWanted(mod::caseledger::Op op);   // an answer to this request came back 200
     void tickCasePoke(uint64_t now);               // sends the pending poke; reads the feed for the ones that came in
-    struct CaseRepeat {uint64_t start=0;unsigned count=0;bool told=false;};
-    std::map<std::string,CaseRepeat> caseRepeats;                      // actions repeating for one case (log only)
     void caseRepeated(const char* what,const std::string& id,uint64_t now);   // counts an action; says when it repeats for the same case
-    std::map<std::string,uint32_t> caseRefusals;   // refused creations per case id: logged at the 1st, 2nd, 4th, 8th... (a refusal repeats every planner pass)
     struct CaseCounts {uint64_t sent=0,fed=0,created=0,added=0,deleted=0,unapplied=0,notices=0,failed=0,vetoes=0,moves=0,setlife=0,setamount=0,arrived=0;} caseCount;
-    std::function<std::vector<mod::cargo::Record>(bool)> caseRecords;
-    std::function<void(uint32_t,const std::array<double,3>&)> caseMake;     // CreateBaggage(hash, game axes)
-    std::function<void(uint32_t)> caseAdd,caseRemove;                       // CreateAndAddBaggageToPlayer(hash); DeleteBaggage(index)
-    std::function<bool(uint32_t,uint64_t,bool)> caseVeto;
-    std::function<bool(uint32_t,uint64_t,const std::array<double,3>&)> caseMove;   // record index, its slot handle, the place (game axes): lying cases only
-    std::function<bool(uint32_t,uint64_t,unsigned,const float*)> caseWrite; // guarded record writes: +30/+34 condition, +100 amount
-    // A unit of an order (Create with a tag, Arrive): made with the order's own creator (orderload.h), game axes.
-    std::function<bool(const mod::caseledger::Action&,const std::array<double,3>&)> caseMakeUnit;
     // The orders of this game's story under way that the ledger keeps (tickStoryCases, from the rows it reads): their delivered units and
     // destination, game axes. Empty unless Shared story is on with the ledger.
     std::map<uint64_t,mod::caseledger::Mission> caseMissions;
     std::set<uint64_t> caseCompleted;   // orders seen to complete in this game while the ledger had them (caseledger.h, Tick::completed)
-    std::string caseMissionsNoted;   // the log line for the last set of orders given to the core
     void tickCaseLedger(uint64_t now);
     void worldCargoMark(std::vector<mod::cargo::Record>&,bool full);   // generated lost cargo: the generator of each record (share_world_cargo)
-    std::set<std::string> worldCargoSet,worldCargoSnapshot;bool worldCargoSnapshotPending=false;std::filesystem::path worldCargoCache;std::string worldCargoScope;bool worldCargoOn=true;uint64_t worldCargoDenied=0;
     void worldCargoStart();void worldCargoSave();
-    std::function<bool(uint32_t,uint64_t,const mod::worldcargo::Guid&)> caseTag;
-    mod::mulecargo::Tracker muleCargoTracker;
-    mod::worldgen::Watch worldWatch;bool worldGenNoted=false;
     // Hand-over, loss and use through the ledger (docs/design/case-ledger.md "What becomes of today's features"): H on a ledger case
     // is the ledger's `give` to the nearest player (caseHandOver, called by tickGroupHandover; other cases keep the Desk); a
     // carried ledger case whose record is freed within 30 s of the porter going down was made lost cargo by the game (`lose`),
     // any other one was used up (`gone`, the core's own default).
     bool caseHandOver(const mod::handover::Choice&,const std::optional<mod::handover::Near>& target,uint64_t now);
     void caseLoseWatch(const std::vector<mod::cargo::Record>&,uint64_t now);
-    std::map<uint64_t,std::string> caseGiveTo;                         // give request tag -> the receiver's name, for the line when it is done
-    std::set<uint64_t> caseCarried;uint64_t caseDeadAt=0;              // the slots of the ledger cases on his back at the last read; when he last was down
     bool caseLog(const std::string& kind,uint64_t now,uint64_t everyMs);
     // One log line per key at most every everyMs (safe from any thread): a failure that is swallowed and tried again every tick still leaves a trace.
     void noteLimited(const std::string& key,uint64_t everyMs,const std::string& text);
@@ -1138,9 +1082,7 @@ struct Runtime final {
     uint64_t serverFailuresAt=0;
     std::mutex noteLimitedLock;std::map<std::string,uint64_t> noteLimitedAt;
 #ifdef MOD_FAKE_NETWORK
-    struct FakeGen {uint32_t hash=0,seed=0;std::array<double,3> at{};};std::map<uint32_t,FakeGen> fakeGens;   // the fake world's lost-cargo generators: what each last made (mod_test_cases gen / regen)
-    std::map<std::string,mod::cargo::Record> fakeLocators;
-    std::vector<mod::cargo::Record> fakeLedger;uint32_t fakeLedgerNext=3000;uint64_t fakeLedgerSlot=0x5000;   // the fake porter's load and the world's cargo near him
+    std::vector<mod::cargo::Record> fakeLedger;   // the fake porter's load and the world's cargo near him
     std::map<uint64_t,mod::caseledger::Mission> fakeMissions;                                                 // the fake game's orders under way (game axes)
     std::map<uint64_t,int> fakeStoryUnits;                                                                    // of those, the story orders its story look reads: their unit count
     std::map<uint64_t,mod::storycases::OrderText> fakeStoryTexts;                                             // of those, the order text the fake report carries ("order M story N no X cat C name S")
@@ -1217,7 +1159,7 @@ struct Runtime final {
     // The other player's cart this porter rides, as the tick last found it (entity and cart id): the frame's passenger
     // move (movePassenger) takes the cart's place from it instead of walking the game's carriers every frame.
     uint64_t riddenCartEntity=0;uint32_t riddenCartId=0;
-    std::map<uint64_t,mod::carts::Absence> otherCartsAbsent;mod::carts::Hold cartsHold;uint64_t caseTargetAt=0;int32_t caseWatchIndex=-1;uint8_t caseWatchWhere=0;mod::carts::Absence partnerCartAbsent;
+    std::map<uint64_t,mod::carts::Absence> otherCartsAbsent;mod::carts::Hold cartsHold;mod::carts::Absence partnerCartAbsent;
     // Towing: the passenger key while this porter drives a truck or bike hooks his nearest floating carrier within
     // TowReach of the vehicle to it, with the game's one link routine (0x265a260(cart, puller, false), as Attach Carrier
     // calls it; live 2026-11-20: linked to the truck it reads mode 2 and the truck's id as puller, and follows it as
@@ -1793,9 +1735,11 @@ struct Runtime final {
     // The group story state (../world/storystate.h, docs/design/group-story-state.md): built at the end of each story look
     // (1 Hz, game thread) and published whole under storyViewLock; any thread takes the last one (storyStateDocument), and
     // its ages and countdowns are those of the read. A replay (puppet.storyview "replay FILE") is shown instead until "live".
-    struct StorySnapshot {world::storystate::State state;uint64_t revision=0;};
+    // The snapshot and the replay's frames (StorySnapshot, StoryReplayState) are in runtime_storystate.h, read by
+    // mod_runtime_storystate.cpp and mod_runtime_events.cpp alone; storyReplays is taken under storyViewLock only.
+    struct StorySnapshot;struct StoryReplayState;
     std::mutex storyViewLock;std::shared_ptr<const StorySnapshot> storyView;std::string storyViewKey;uint64_t storyViewRevision=0;
-    std::vector<world::storystate::Frame> storyReplay;uint64_t storyReplayStart=0;std::filesystem::path storyViewCommand;
+    mod::FeatureState<StoryReplayState> storyReplays;std::filesystem::path storyViewCommand;
     void publishStoryState(const mod::storycases::View&,const mod::storycases::Settings&,uint64_t now);
     json::Value storyStateDocument();
     void tickStoryView();   // the lab verbs of puppet.storyview: print, replay FILE, live
@@ -1829,7 +1773,7 @@ struct Runtime final {
     // entry. A running script's waitui step is answered here.
     std::filesystem::path uiCommand;mod::ui::Watch uiWatch;bool uiOn=false;
     mod::cutscene::Watch cutsceneWatch;
-    mod::cutscene::Vote cutvote;mod::cutscene::Policy cutvotePolicy;mod::cutscene::Identify cutvoteIdentity;
+    mod::cutscene::Vote cutvote;mod::cutscene::Policy cutvotePolicy;mod::cutscene::Identify cutvoteIdentity{mod::cutscene::Identify::SettleMs};
     mod::cutscene::Trigger cutvoteTrigger;mod::cutscene::Scene cutvoteScene;mod::cutscene::Step cutvoteStep;
     mod::cutscene::GroupView cutvoteGroup;
     uint64_t cutvoteOrdersAt=0;bool cutvoteLab=false,cutvoteBypass=false,cutvoteWarned=false;
@@ -1902,8 +1846,9 @@ struct Runtime final {
     void tickGear(const mod::puppet::Anchor& anchor,uint64_t now);
     void tickBodies(uint64_t now);
     bool tickOnce(std::string& err,bool gameContext=false);
-    // One feature's part of a tick (FEATURE in mod_runtime_tick.cpp), contained: an exception stops that feature for the
-    // session, said once in the log and on the status screen (unavailable); the other features and the link go on.
+    // One feature's part of a tick (a row of the tick's table, or FEATURE, in mod_runtime_tick.cpp), contained: an
+    // exception stops that feature for the session, said once in the log and on the status screen (unavailable); the
+    // other features and the link go on.
     // `call` is the call's text ("tickCargo(now)") or a block's name; the feature's name is the text before "(".
     std::vector<std::string> stoppedFeatures;
 #ifdef MOD_FAKE_NETWORK

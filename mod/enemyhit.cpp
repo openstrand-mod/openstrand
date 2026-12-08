@@ -635,6 +635,21 @@ uint16_t permille(float value,float full){
     if(!(full>0)||!std::isfinite(value))return 1000;
     return uint16_t(std::lround(std::max(0.f,std::min(1.f,value/full))*1000));
 }
+Carry carried(float life,float full,float stamina,float fullStamina,const Say& said){
+    Carry c;c.life=life;c.stamina=stamina;
+    auto to=[](float cur,float fullAmount,uint16_t per){
+        if(!(fullAmount>0)||!std::isfinite(cur)||!std::isfinite(fullAmount))return cur;
+        const float want=float(std::min<uint16_t>(per,1000))/1000.f*fullAmount;
+#ifndef MUTANT_ENEMYHIT_CARRY_RAISE
+        return std::min(cur,std::max(want,std::min(cur,Epsilon)));   // never raised, never below Epsilon unless it was
+#else
+        return std::max(want,Epsilon);   // the mutant: the old authority's word raises a copy that stood lower
+#endif
+    };
+    c.life=to(life,full,said.life);c.stamina=to(stamina,fullStamina,said.stamina);
+    c.changed=c.life!=life||c.stamina!=stamina;
+    return c;
+}
 }
 namespace mod::enemyhit {
 const char* name(Refused r){

@@ -63,7 +63,7 @@ With `online_server` configured, the mod forces plain JSON bodies on the game's 
 | Stored local objects per player | `4000` | Hard cap (`403`); separate from soft policy `limit`. |
 | Imported objects held per linked server | `20000` | Enforced on file import and `/link/pull`. |
 | HTTP request body size | `4 MiB` | Larger bodies are rejected. |
-| Concurrent TCP connections | `32` default | Configurable via `--max-connections`. |
+| Concurrent TCP connections | `32` default | Configurable via `--max-connections`. The per-address cap is checked first; when all places are taken the idle longest gives its place. A kept-alive connection waits `--idle-seconds` (60 default; 10 on the rented-server unit). |
 | Per-address HTTP limits (`world/limits.h`) | See below | `127.0.0.0/8` exempt unless `--limit-loopback`. |
 
 Per-address limits: 8 connections, 20 requests a second (burst 200), 30 `404` answers in a minute block the address for

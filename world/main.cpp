@@ -776,7 +776,9 @@ int main(int argc,char** argv){
         const uint32_t ip=from.sin_family==AF_INET?ntohl(from.sin_addr.s_addr):0;
         // Limits per address first: one address cannot hold every connection, nor come back while it is blocked, nor
         // take others' idle places beyond its own share.
+#ifndef MUTANT_GATE_ORDER
         if(gate&&gate->open(ip,steadyMs())!=world::Gate::Open::Ok){closeSocket(s);continue;}
+#endif
         // Then a place in all: when they are taken, the connection idle longest ends and gives its place.
         const auto id=connections->open(int64_t(s),steadyMs(),[](int64_t other){
 #ifdef _WIN32
@@ -785,6 +787,14 @@ int main(int argc,char** argv){
             shutdown(sock_t(other),SHUT_RDWR);
 #endif
         });
-        if(!id){closeSocket(s);if(gate)gate->close(ip);continue;}
+#ifdef MUTANT_GATE_ORDER
+        // The old order: the place in all first (an address over its share has already sent another's idle connection away).
+        if(id&&gate&&gate->open(ip,steadyMs())!=world::Gate::Open::Ok){connections->close(id);closeSocket(s);continue;}
+#endif
+        if(!id){closeSocket(s);
+#ifndef MUTANT_GATE_ORDER
+            if(gate)gate->close(ip);
+#endif
+            continue;}
         std::thread([s,id,ip,limitLoopback=gateConfig.loopback,&front,&w]{serve(s,id,ip,limitLoopback,front,w);connections->close(id);closeSocket(s);if(gate)gate->close(ip);}).detach();}
 }

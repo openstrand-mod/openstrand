@@ -1,4 +1,6 @@
 #include "runtime.h"
+#include "body.h"
+#include "environment.h"
 #include "gamelayout.h"
 
 namespace mod_runtime {

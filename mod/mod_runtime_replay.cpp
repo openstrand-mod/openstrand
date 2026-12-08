@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "groupreplay.h"
 #include "bt_layout.h"
 #include "../core/api.h"
 #include "../common/random.h"

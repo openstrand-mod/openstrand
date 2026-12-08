@@ -251,4 +251,10 @@ struct Plan {float life=0,stamina=0;bool defeat=false;uint8_t kind=enemies::Knoc
 Plan plan(float life,float stamina,const Hit&);
 // The permille of full (0..1000) a life or stamina stands at; full <= 0: 1000.
 uint16_t permille(float value,float full);
+// A game that takes a member over (a hand-over) wakes its own copy, which as a puppet took no blow: its pools are still
+// what they were, while the old authority's copy has lost what the hits took. The new authority's copy starts from what
+// the old authority last said (life and stamina in permille of the copy's own full amounts): lowered, never raised,
+// never below Epsilon unless it was (the condition says the defeat, not the pools). changed: a pool moves.
+struct Carry {float life=0,stamina=0;bool changed=false;};
+Carry carried(float life,float full,float stamina,float fullStamina,const Say& said);
 }

@@ -601,7 +601,7 @@ and trigger). `jobrunner.h` (`Glue::handle`) makes this game's part only when it
 |---|---|---|
 | `mule_trap` | `mulereinforce N X Y Z K` | The same line with a key of its own, through the same gates: its own MULEs at the same place |
 | `boss_trap` (catcher) | `catcherat X Y Z TYPE`; the fight is his game's, offered with `host_fights` | No second fight: joins the offered fight as a visitor with `join_fights` ([fights.h](fights.md#fights-with-visitors)) |
-| Cleanup (the stage the trap fired in ends, or the run) | `catcherat_end 101`, `mulerelease 0 K` | `mulerelease 0 K` (its own key); `catcherat_end 101` only while this game shows a fight as a visitor |
+| Cleanup (the trap's stage ends: the one it fired in or the one that must `defeat` it; or the run) | `catcherat_end 101`, `mulerelease 0 K` | `mulerelease 0 K` (its own key); `catcherat_end 101` only while this game shows a fight as a visitor |
 
 - **Why MULEs are made again, not shared:** MULEs of the reinforcement request (`0x2b2dce0`) belong to a unit's pool,
   not to a locator, so they have no locator UUID that `group_enemies` (put down by UUID) or `group_enemy_authority`
@@ -785,11 +785,20 @@ MULEs, Demens) defaults to `sync=authority`; `sync=owner` keeps the owner's plac
 - **Not yet exactly like the authority:** the remaining pose difference is the stream's delay (about 125 ms); legs and
   feet differ by a few degrees where each game's ground differs.
 - **Hand-over:** the game that claims a member wakes its copy (the `move.engage` wake call) from where the puppet
-  stood; the old authority hears the later epoch and puts its copy to sleep. Life is still shared by the trap's
-  `shared_life` (`traplife`).
+  stood; the old authority hears the later epoch and puts its copy to sleep. The woken copy was a puppet and took no
+  blow, so it starts from what the old authority last said of the member (life and stamina in permille, heard within
+  3 s): lowered to that, never raised (`ENEMYHIT carried key 0x.. from P life a -> b stamina a -> b`); without it a
+  member came back to full at every hand-over and the blows that made the hand-over (threat) were lost. Life is still
+  shared by the trap's `shared_life` (`traplife`).
+- **A trap started again:** its members get the same keys as the last run's. Each member's authority belongs to the
+  spawn that made it, so a new spawn starts over with the trap's owner at epoch 0 in every game. Before this, a game
+  that still held the last run's authority took the other game's copy for the awake one while that game took its copy
+  for the awake one, both stayed asleep until the stale rule (3 s), and the late stale claim could land just as a fight began.
 - **Lab:** `authority [tag K]` prints a line per member: `AUTHORITY tag:K group G KIND member M key 0x.. player P epoch
   E mine yes|no handovers N claims N pin P|- heard_ms N puppet yes|no asleep yes|no steps N snaps N sleeps N wakes N`,
-  `threat_pP T` per Sam with a score, `cond` and `life` of the copy, then `AUTHORITY N member(s), this game player P,
+  `threat_pP T` per Sam with a score, `cond`, `life` and `stamina` of the copy (now/full), `sams pP:D,..` (the Sams this
+  game decides with and their distance in metres to the member's place as this game knows it, `!` unable; `noplace` when
+  it knows none), then `AUTHORITY N member(s), this game player P,
   poses ignored N, able yes|no`. `authority give tag K [member M] PLAYER|me|auto` pins the authority (run it in every
   game; `auto` unpins). `authority able yes|no|auto` overrides whether this game's Sam can be fought (the other games
   hear it). `enemyhit tag K member M LIFE STAMINA KIND [up|knocked|fainted|asleep|dead] STAMP` simulates this game's
@@ -799,8 +808,8 @@ MULEs, Demens) defaults to `sync=authority`; `sync=owner` keeps the owner's plac
   rows carry `auth`, `auth_epoch`, `auth_mine`, `puppet`, `puppet_steps`, `cond`, `engaged`, `noticed`, `suspicion`.
 - **Tests:** `make -C mod authority-test` (three games: hand-over after the hold, every game agrees, hysteresis, a
   moment nearer, two claims at once, a silent authority, nobody near, the lab pin, the epoch in the key, puppet steps,
-  threat, able, the lab verbs; 22 mutants); `enemyhit-test` (the container and its able section, resend, once-only
-  application, threat-only hits, hit detection, the plan for a hit, conditions, the lab verb; 34 mutants); `muleengage-test` (the state from the fields, the notice byte by byte, the sight rule, terrain, the keep-alive, the pinned calls on fake memory, the lab verbs; 24 mutants); `trapsteer-test` (a member's poses from its own authority; mutant `TRAPSTEER_MEMBER_IGNORED`).
+  threat, able, the lab verbs, a trap started again; 28 mutants); `enemyhit-test` (the container and its able section, resend, once-only
+  application, threat-only hits, hit detection, the plan for a hit, the pools carried at a hand-over, conditions, the lab verb; 34 mutants); `muleengage-test` (the state from the fields, the notice byte by byte, the sight rule, terrain, the keep-alive, the pinned calls on fake memory, the lab verbs; 24 mutants); `trapsteer-test` (a member's poses from its own authority; mutant `TRAPSTEER_MEMBER_IGNORED`).
 
 ### Titan and whale traps
 
@@ -973,8 +982,9 @@ the sender. A JobJoin naming a convoy (at the countdown) makes its sender a memb
 or of a new group. A member's JobEvent and JobLeave go to the players near who are shown him and to every member of
 his group (anywhere on the server); a JobLeave ends his membership. Naming a convoy in a JobEvent does not join it:
 a non-member's events reach only the players near who are shown him, and the glue (`mod/jobrunner.cpp`) takes a
-convoy's events only from players whose JobJoin at the countdown named it. Their own rate: one every 250 ms and 120 a minute per player,
-apart from the pings' rate. Never across a link.
+convoy's events only from players whose JobJoin at the countdown named it. Their own rate: the mod sends one every 250 ms
+and 120 a minute; the server takes up to 8 in any second and 120 a minute per player (two that left 250 ms apart can
+arrive closer, and a refused JobEvent is lost to the convoy), apart from the pings' rate. Never across a link.
 
 **The mod's side** (`mod/jobrunner.h/.cpp`, the glue; `tickJobs` in `mod.cpp`). Config: `jobs` (off; on in test mode;
 needs the game provider and `game_thread`), `job` (a job to load at the start: a `DSJ1-` or `DSR1-` string, or a file
@@ -985,7 +995,9 @@ with serial `digest32`; alone and offline a countdown in this game only), `aband
 stamp. Actions go to `puppet.cargo` as `rain N`, `mule 9`, `mulegoto CM`, `catcher 0`, `privateroom 1` then
 `replaycode CODE`, `catcherat X Y Z TYPE` and `mulereinforce N X Y Z K` (spawners.h; metres in the game's axes, x and y on
 the ground, z up, from the job's presence axes; K a key of the trap's own). A trap is cleaned up when the stage it fired
-in (the stage running when its trigger fired, also when the same sample ends that stage) ends or the run ends
+in (the stage running when its trigger fired, also when the same sample ends that stage) ends, or the later stage whose
+`defeat` names its trigger (a trap set off by the checkpoint that ends its stage, beaten in the next: that stage's,
+whichever sample fired it; `jobrunner.h` `Glue::trapStage`), or the run ends
 (finished, failed, abandoned, unloaded): `catcherat_end 101` (that trap's fight ended, the cleared spheres it adds taken
 out, so the save keeps none) and `mulerelease 0 K` (that trap's MULEs only). Cleanup lines run while riding or in a game
 event and wait out a load. The spawner handler's refusal (outside a loaded BT area, no patrol path, no fight made, ...)

@@ -1,4 +1,8 @@
 #include "runtime.h"
+#include "runtime_arena.h"
+#include "environment.h"
+#include "lostcargo.h"
+#include "serverinfo.h"
 #include "../core/api.h"
 #include "../common/hash.h"
 
@@ -263,7 +267,7 @@ namespace mod_runtime {
             else note("JOB unknown command\n");}
         jobServerAnswers(now);
         if(!g.loaded()){
-            arenaWanted={};arenaNews.clear();   // nothing wanted: the arena drivers give back what they hold
+            arena->arenaWanted={};arena->arenaNews.clear();   // nothing wanted: the arena drivers give back what they hold
             jobPostLines(now);   // a job unloaded mid-run (puppet.job unload, a stopped dry run): its traps' cleanup lines
             for(auto& l:g.takeLog())note(l.c_str());
             for(auto& l:g.takeLines())jobSay(l);
@@ -288,11 +292,11 @@ namespace mod_runtime {
 #endif
         for(auto& n:spawnNews)g.spawnResult(n.first,n.second);spawnNews.clear();
         // The titan and whale trap driver's news for the fights it was asked for.
-        for(auto& n:arenaNews){using K=mod::bosstrap::News::Kind;   // a load refused for a wanted fight carries its serial (tickArenaTrap)
+        for(auto& n:arena->arenaNews){using K=mod::bosstrap::News::Kind;   // a load refused for a wanted fight carries its serial (tickArenaTrap)
             if(n.kind==K::Fighting)g.arenaFight(n.serial,true,"");
             else if(n.kind==K::SpawnRefused||n.kind==K::LoadRefused)g.arenaFight(n.serial,false,n.why);
             else if(n.kind==K::WorldChanged&&n.serial)g.arenaFight(n.serial,false,n.why);}
-        arenaNews.clear();
+        arena->arenaNews.clear();
         // A story job's standard order: the order's record and its cases, once a second while the run needs them.
         if(const uint64_t id=g.storyOrder();id&&now>=jobOrderAt+1000){jobOrderAt=now;
 #ifdef MOD_FAKE_NETWORK
@@ -323,23 +327,23 @@ namespace mod_runtime {
         // Each driver's fight by its own id (several traps at once: Sample::arenas by the trap's trigger and boss).
         if(g.runner()&&g.runner()->trapArena()){
 #ifdef MOD_FAKE_NETWORK
-            for(size_t i=0;i<arenaTraps.size();++i){auto& seen=jobArenaSeen[i];seen={};
-                if(arenaTraps[i].fightMine()){seen.fight=fakeArenas[i].fight;seen.life=fakeArenas[i].life;}else seen.fight=false;}
+            for(size_t i=0;i<arena->arenaTraps.size();++i){auto& seen=arena->jobArenaSeen[i];seen={};
+                if(arena->arenaTraps[i].fightMine()){seen.fight=arena->fakeArenas[i].fight;seen.life=arena->fakeArenas[i].life;}else seen.fight=false;}
 #else
             if(sampler&&now>=jobFightAt+500){jobFightAt=now;
                 std::optional<mod::bossstate::Snapshot> snap;bool known=true;
                 try{snap=mod::bossstate::read(censusNow().units(*sampler),anchorNow().entity);known=snap->recordsKnown;}catch(const std::exception&){known=false;}
-                for(size_t i=0;i<arenaTraps.size();++i){auto& seen=jobArenaSeen[i];seen={};seen.fight=false;
-                    const uint32_t id=arenaTraps[i].fightMine()?arenaFightId(i):mod::spawners::NoActor;
+                for(size_t i=0;i<arena->arenaTraps.size();++i){auto& seen=arena->jobArenaSeen[i];seen={};seen.fight=false;
+                    const uint32_t id=arena->arenaTraps[i].fightMine()?arenaFightId(i):mod::spawners::NoActor;
                     if(id==mod::spawners::NoActor)continue;
                     if(!known||!snap){seen.fight.reset();continue;}
                     for(const auto& r:snap->records)if(r.active&&(r.id&mod::bossstate::NoActor)==id)seen.fight=true;
                     for(const auto& a:snap->actors)if((a.id&mod::bossstate::NoActor)==id&&a.life&&a.life->full>0)seen.life=a.life->current/a.life->full*100.f;}}
 #endif
-            for(size_t i=0;i<arenaTraps.size();++i)if(arenaWanted[i].fight)
-                s.arenas[mod::jobs::arenaKey(arenaWanted[i].trigger,arenaWanted[i].boss)]={jobArenaSeen[i].fight,jobArenaSeen[i].life};
+            for(size_t i=0;i<arena->arenaTraps.size();++i)if(arena->arenaWanted[i].fight)
+                s.arenas[mod::jobs::arenaKey(arena->arenaWanted[i].trigger,arena->arenaWanted[i].boss)]={arena->jobArenaSeen[i].fight,arena->jobArenaSeen[i].life};
             s.fight=false;s.bossLife.reset();   // one trap (no entry of its own): the first fight of a driver's, as before
-            for(size_t i=0;i<arenaTraps.size();++i)if(arenaTraps[i].fightMine()){s.fight=jobArenaSeen[i].fight;s.bossLife=jobArenaSeen[i].life;break;}
+            for(size_t i=0;i<arena->arenaTraps.size();++i)if(arena->arenaTraps[i].fightMine()){s.fight=arena->jobArenaSeen[i].fight;s.bossLife=arena->jobArenaSeen[i].life;break;}
         }
         // A boss trap's catcher fight (spawners.h readFight), twice a second while one is awaited or runs.
         else if(g.runner()&&g.runner()->trapWatched()){
@@ -362,11 +366,11 @@ namespace mod_runtime {
             const bool ended=after!=stateBefore&&(after==St::Failed||after==St::Finished||after==St::Abandoned);
             const bool going=(s.flagsKnown&&(s.flags&(mod::jobs::FlagGameOver|mod::ui::LoadingMask|mod::ui::bit(17)|mod::ui::bit(31+12))))||s.vitals==mod::jobs::Vitals::Dead;
 #ifndef MOD_MUTANT_ARENA_LOST
-            if(ended&&going){for(size_t i=0;i<arenaTraps.size();++i)if(arenaTraps[i].active())arenaLost[i]=true;
+            if(ended&&going){for(size_t i=0;i<arena->arenaTraps.size();++i)if(arena->arenaTraps[i].active())arena->arenaLost[i]=true;
                 note("ARENATRAP the run ended in a Game Over or a load: the arena drivers wait for the world after it\n");}
 #endif
         }
-        arenaWanted=g.arenaWants(s.at,double(config.jobArenaPreloadMetres));
+        arena->arenaWanted=g.arenaWants(s.at,double(config.jobArenaPreloadMetres));
         jobPostLines(now);
         // Out to the relay, in order; what the client holds back (its rate) waits for the next tick.
         {size_t n=0;const auto& q=g.signals();

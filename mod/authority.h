@@ -55,7 +55,7 @@ struct Sam {uint64_t player=0;Vec3 at{};bool able=true;};   // a live player's p
 // changes this game saw; claims: of those, its own; group: the member's trap (0: none, for the spread); changedAt: when
 // this game last saw the authority change (0: never); threats: per player the score and when it was last raised.
 struct Entry {uint64_t player=0,heardAt=0,candidate=0,candidateSince=0,pin=0;uint8_t epoch=0;uint32_t handovers=0,claims=0;
-    uint64_t group=0,changedAt=0,prev=0;double reach=0;std::map<uint64_t,std::pair<double,uint64_t>> threats;};   // prev: the authority before this one (0: none): its last word on a member that fell as it changed hands still counts
+    uint64_t group=0,changedAt=0,prev=0,spawn=0;double reach=0;std::map<uint64_t,std::pair<double,uint64_t>> threats;};   // spawn: the trap spawn that tracked it (0: none, the world's)   // prev: the authority before this one (0: none): its last word on a member that fell as it changed hands still counts
 enum class Why : uint8_t {None,Nearer,Stale,Pinned,Threat,Unable,First};
 const char* name(Why);
 // A STEER pose claims or refreshes a member's authority only from a player this game knows (on its roster); a hand-over at any
@@ -67,7 +67,9 @@ public:
     // A member this game knows: its first authority is the trap's owner (epoch 0; owner 0: nobody yet, the nearest able
     // Sam within EngageM claims it at once). group: the member's trap, for the spread. True when it is new.
     // reach: how near a Sam must be for the first claim of a member nobody holds (0: EngageM; the world's MULEs: WorldFirstM).
-    bool track(uint64_t key,uint64_t owner,uint64_t now,uint64_t group=0,double reach=0);
+    // spawn: the registry group that made it (0: none). A trap started again makes the same keys: a member of another spawn
+    // starts over (the trap's owner, epoch 0) instead of keeping the old spawn's authority, which one game may have forgotten.
+    bool track(uint64_t key,uint64_t owner,uint64_t now,uint64_t group=0,double reach=0,uint64_t spawn=0);
     // `player` hit or attacked member `key` (points: about 1 a light hit, more for a heavy one). Every game records it
     // (it is broadcast); a game that missed it only decides a little later.
     void threat(uint64_t key,uint64_t player,double points,uint64_t now);
