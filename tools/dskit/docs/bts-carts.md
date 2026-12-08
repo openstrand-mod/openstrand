@@ -328,8 +328,8 @@ save with the arena held. Set `BOSSES_MAP=1 BOSSES_ARENAKEEP=1 BOSSES_ARENAKEEP_
 (one copy; game offsets in `mod/game_offsets.md`, "A held arena across a save load").
 
 - The slot is seeded with the room save and `BOSSES_STORYLOAD_SAVE` (`savebase.py SLOT full --only ROOM,WORLD`; default
-  `manualsave0` of the `full` baseline). That save is the `ep3-28h` baseline of the jobs, jobconvoy, spawnfar and spawnprobe
-  smokes: the distribution centre south of Lake Knot City, the porter at 1052.25,410.97,143.63. It is older than the room
+  `manualsave0` of the `full` baseline). That save stands at the distribution centre south of Lake Knot City, the porter at
+  1052.25,410.97,143.63. It is older than the room
   save, so the launch still continues into the room.
 - `BOSSES_STORYLOAD_VIA`: `title` (default: at the title screen the quit reaches anyway, row `BOSSES_STORYLOAD_TITLE_ROW` is
   Load Game; the list is sorted by date, newest first, and the saves the run writes are newer than any seeded one, so the
