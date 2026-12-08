@@ -1,0 +1,464 @@
+#!/usr/bin/env python3
+"""Hostile mode (the mod repository's docs/reference/features/jobs.md, "Hostile mode"): a hostile race between the two
+copies, the other racer shown and placed on the caption, one shove that lands once on its target; then (phase 2, below)
+a battery drain, the result's score and the job's own rules.
+Needs a mod build with hostile mode (feature hostile1; feature hostile2 for phase 2) deployed to both copies, and the
+checkout's openstrand-server.exe.
+
+Two group-play copies (GroupRun, ep3-28h), the server with `hostile=on` (friends rules otherwise; friendly_fire stays
+off: the two are not friends there). Both copies: jobs, job_actions message, hostile (consent), notices. Every step is
+soft: recorded in `steps` (and `soft_failed`) with a picture of each copy (`<tag>a-NN-name-sS.png`) and the run goes
+on; `pass` is the essential checks below.
+ 1 together: both at Lake Knot (1145,295,165 and 1148,...), each shows the other.
+ 2 load: a hostile race (start between them, radius 4; Ridge 40 m east; finish 80 m east) written to both copies'
+   jobs/hostile.dsjob.json; `puppet.job load hostile hostile` in both: ready.
+ 3 go: `puppet.job go` on s0: both held, then running, with one convoy id (mod_status job.team), mode hostile.
+ 4 apart from the start: s0 goto 8 m east of the start, s1 10 m east (2 m apart, out of the start zone): each shows the
+   other within 3 m; mod_status says the field (field 2, place 1 or 2); the caption ("Hostile race - place P of 2",
+   three lines) is in the pictures and the telop queue is recorded (ui_game.py reads one-line ASCII text only).
+ 5 shove: s1's stamina read from the game (ui_game.py: S+0x110 of S+0x104); `puppet.job shove` on s0: s1 logs `JOB
+   hostile shove from Host Sam landed`, its status hits_landed 1; s0 logs `Your shove landed on Visiting Sam`,
+   landed_out 1; s1's stamina read again right after: dropped by at least 30 % of its maximum and not below 20 %.
+ 6 once: 3 s later a second shove (inside the 10 s immunity): s1 hits_landed still 1, hits_refused 1 or more.
+ 7 end: `puppet.job abandon` and `unload` on both.
+Pass: the setup's requires, both loaded and running together in mode hostile, the shove landed once on s1 with the
+drain, s0 told, the second refused, alive, and the standard ending (configs restored, no crash record, real saves
+unchanged, both slots verify, ep1 restored). Usage: dskit smoke hostile TAG [--dry|--plan].
+
+Phase 2 (feature hostile2: the battery drain, a job's own rules, the result's score). HOSTILE_PARTS (default all) adds
+parts to the shove above; `HOSTILE_PARTS=shove` is the run above exactly (a job file in both copies, no job token).
+With `battery` or `score` the job is the server's: each copy gets a job token (`/coop/job-token`, accounts hostsam and
+visitsam) and `online_server` + `job_token` before the launch; the race, with `"pvp": {"actions": ["shove", "battery"],
+"friendly_fire": false}`, is written to s0 only, published by it (`puppet.job publish hostile`: `JOB published ID`),
+read back from the server (`GET /coop/job?id=`: its `pvp`) and loaded by both with `puppet.job fetch ID hostile`.
+battery  after step 6: the rest of the 10 s immunity waited out (from when s1's log said the shove landed);
+         `puppet.job battery` on s0: s0 logs `JOB hostile battery asked` and `JOB hostile battery SERIAL at Visiting
+         Sam`; s1 logs `JOB hostile battery from Host Sam landed: battery B -> A` with A = B - 40 % of the maximum,
+         never under 20 % of it (the maximum and the gauge after from ui_game.py: D+0x4814, D+0x4810; without a
+         reading the line's two numbers alone, as a drop); s1's stamina (ui_game.py) not lower than before it. 2 s
+         later (inside the new immunity) a second `battery`: s1 `JOB hostile battery from Host Sam refused: ...`, its
+         gauge not lower, hits_landed still 2.
+score    both walk the race by `puppet.ride goto` in 8 m hops (no teleport for a race: 25 m in 0.5 s, 60 m/s), by Ridge
+         to the finish 80 m east: both `JOB result finished` and `JOB hostile score {...}` (hits_landed, hits_taken, ms:
+         s0 2 / 0, s1 0 / 2; 1 / 0 and 0 / 1 without the battery part), `JOB verdict`; s0 is told `Hostile result: 2
+         hits landed, 0 taken.` (a notice, in the log); the caption's third line (`... | hits 2 landed / 0 taken | boss
+         unknown`) is read from the telop queue's lines (ui_game.py telop: soft, the lines' layout is a guess from
+         game_offsets.md) and is in the pictures. The server's `GET /coop/job-board?id=&digest=`: a row per copy, each
+         with `score` whose `ms` is the row's `ms`; `puppet.job board` on s0: `JOB board score {...}` in its log.
+rules    after the end: a second job file on s0 alone (the same line, `"pvp": null`), `load norules hostile`,
+         `puppet.job battery`: `JOB hostile battery not sent: action disabled by this job` (a soft step only).
+Every new check is a named check in the report with the lines it read in its step. When the run fails, `last_lines`
+keeps the last 60 JOB/HOSTILE lines of each copy.
+"""
+import itertools
+import json
+import math
+import os
+import re
+import sys
+import time
+import traceback
+from feature_smoke import entry
+
+# ---- game-free: the parts, what the mod's lines say, what the rules allow (tests/test_hostile_smoke.py) ----
+PARTS = ('shove', 'battery', 'score', 'rules')
+ACCOUNTS = ('hostsam', 'visitsam')
+PVP = {'actions': ['shove', 'battery'], 'friendly_fire': False}
+IMMUNE_S, SHOVE_EVERY_S = 10, 1.5          # hostile.h: ImmuneMs, ShoveEveryMs
+DRAIN_SHARE, FLOOR_SHARE = .4, .2          # hostile.h: DrainShare, FloorShare
+HOP_M = 8                                  # a goto this far is no teleport for a race (the phase 1 run's own moves)
+
+
+def parts(env=None):
+    """HOSTILE_PARTS: `all` (default) or names from PARTS (commas or spaces); the shove always runs. ValueError names
+    an unknown part."""
+    words = (os.environ if env is None else env).get('HOSTILE_PARTS', 'all').replace(',', ' ').split()
+    if not words or words == ['all']: return PARTS
+    unknown = [w for w in words if w not in PARTS]
+    if unknown: raise ValueError(f"HOSTILE_PARTS: unknown part {', '.join(unknown)} (parts: {', '.join(PARTS)}, or all)")
+    return tuple(p for p in PARTS if p == 'shove' or p in words)
+
+
+def served(chosen):
+    """The job is the server's (published, fetched with a job token) when a part needs the server."""
+    return 'battery' in chosen or 'score' in chosen
+
+
+def hits(chosen):
+    """Hits s0 lands on s1 in this run: the shove, and the battery drain when that part runs."""
+    return 2 if 'battery' in chosen else 1
+
+
+def hops(start, end, step=HOP_M):
+    """Metres east of the start for each goto from START to END, STEP at most each; END exactly last."""
+    out = []; at = start
+    while at + step < end: at += step; out.append(at)
+    return out + [end]
+
+
+def published(text):
+    m = re.search(r'^JOB published ([0-9a-z]{12}) v(\d+) digest ([0-9a-f]{32})', text, re.M)
+    return dict(id=m.group(1), version=int(m.group(2)), digest=m.group(3)) if m else None
+
+
+def battery_sent(text, target):
+    """`JOB hostile battery SERIAL at TARGET` (the attacker's): the serial or None."""
+    m = re.search(r'^JOB hostile battery (\d+) at ' + re.escape(target) + r'\s*$', text, re.M)
+    return int(m.group(1)) if m else None
+
+
+def battery_landed(text, attacker):
+    """`JOB hostile battery from ATTACKER landed: battery B -> A` (the victim's): [B, A] or None."""
+    m = re.search(r'^JOB hostile battery from ' + re.escape(attacker) + r' landed: battery (-?\d+) -> (-?\d+)', text, re.M)
+    return [int(m.group(1)), int(m.group(2))] if m else None
+
+
+def refusal(text, action, attacker):
+    """`JOB hostile ACTION from ATTACKER refused: WHY` (the victim's): WHY or None."""
+    m = re.search(r'^JOB hostile ' + action + ' from ' + re.escape(attacker) + r' refused: ([^\n]*)', text, re.M)
+    return m.group(1).strip() if m else None
+
+
+def drain(before, maximum):
+    """hostile::drained: the gauge after a hit, 40 % of the maximum lower and never under 20 % of it."""
+    return max(FLOOR_SHARE * maximum, before - DRAIN_SHARE * maximum)
+
+
+def battery_ok(line, before, after):
+    """The battery drain judged. LINE: the victim's [B, A]; BEFORE, AFTER: ui_game.py's [value, maximum] around it (or
+    None). With the game's maximum: the line's A is drain(B) within 1 (the line prints whole numbers) and the gauge
+    read after is that within 3 % of the maximum (it recharges slowly). Without a reading: the line alone must drop."""
+    if not line or line[1] >= line[0]: return False
+    maximum = next((r[1] for r in (before, after) if r and r[1] and r[1] > 0), None)
+    if maximum is None: return True
+    if abs(line[1] - drain(line[0], maximum)) > 1: return False
+    return after is None or after[0] is None or abs(after[0] - drain(line[0], maximum)) <= .03 * maximum
+
+
+def not_lower(before, after, share=.01):
+    """A gauge [value, maximum] read twice: not lower the second time (SHARE of the maximum allowed for the read)."""
+    return bool(before and after) and None not in (before[0], before[1], after[0]) and after[0] >= before[0] - share * before[1]
+
+
+def result(text):
+    """`JOB result STATE N ms...`: dict(state, ms) or None (the last one)."""
+    rows = re.findall(r'^JOB result (\w+) (\d+) ms', text, re.M)
+    return dict(state=rows[-1][0], ms=int(rows[-1][1])) if rows else None
+
+
+def score(text, prefix='JOB hostile score '):
+    """The last `JOB hostile score {...}` (or `JOB board score {...}` with PREFIX) as a dict, or None."""
+    rows = re.findall('^' + re.escape(prefix) + r'(\{[^\n]*\})\s*$', text, re.M)
+    try: return json.loads(rows[-1]) if rows else None
+    except ValueError: return None
+
+
+def score_ok(s, landed, taken):
+    return isinstance(s, dict) and s.get('hits_landed') == landed and s.get('hits_taken') == taken
+
+
+def has_ms(s):
+    return isinstance(s, dict) and isinstance(s.get('ms'), int) and not isinstance(s.get('ms'), bool) and s['ms'] > 0
+
+
+def caption_tail(landed, taken):
+    """How the result caption's third line ends (jobrunner.cpp; no boss in this race: unknown)."""
+    return f'| hits {landed} landed / {taken} taken | boss unknown'
+
+
+def caption_ok(telops, landed, taken):
+    """ui_game.py telop rows: some caption line ends with the result's hits."""
+    tail = caption_tail(landed, taken)
+    texts = [str(x) for t in telops if isinstance(t, dict) for x in [t.get('text', ''), *(t.get('lines') or [])]]
+    return any(line.rstrip().endswith(tail) for text in texts for line in text.split('\n'))
+
+
+def board_ok(rows, landed):
+    """The server's board rows for the two copies: each carries `score` with the row's own `ms`, and the two scores are
+    the attacker's (LANDED / 0) and the victim's (0 / LANDED). Returns dict(carry, ms, scores)."""
+    rows = [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+    scored = [r for r in rows if isinstance(r.get('score'), dict)]
+    return dict(carry=len(rows) == 2 and len(scored) == 2,
+                ms=bool(scored) and len(scored) == len(rows) and all(has_ms(r['score']) and r['score']['ms'] == r.get('ms') for r in scored),
+                scores=sorted((r['score'].get('hits_landed'), r['score'].get('hits_taken')) for r in scored) == [(0, landed), (landed, 0)])
+
+
+def last_lines(text, count=60):
+    """The last COUNT JOB/HOSTILE lines of a mod log (kept when the run fails)."""
+    return [l for l in text.splitlines() if l.startswith(('JOB', 'HOSTILE'))][-count:]
+
+
+def plan_extra():
+    try: chosen = parts()
+    except ValueError as e: return dict(parts_error=str(e))
+    return dict(parts=list(chosen), job='the server\'s (published by s0, fetched by both with a job token)' if served(chosen) else 'a file in both copies',
+                pvp=PVP if served(chosen) else None, hits_expected=hits(chosen))
+
+
+entry('hostile', __doc__, __file__, extra=plan_extra)
+from group_live import Live
+from group_play_smoke import GroupRun, until
+
+try: PART = parts()
+except ValueError as e: sys.exit(str(e))
+SERVED, HITS = served(PART), hits(PART)
+
+g = GroupRun('hostile', sys.argv[1], 47997)
+runtime, mods, originals = g.runtime, g.mods, g.originals
+check, ds, report = g.check, g.ds, g.report
+report['steps'] = []; report['soft_failed'] = []
+NAMES = ('Host Sam', 'Visiting Sam')
+count = [0]
+
+
+def http(method, path, body=None, token=''):
+    """The smoke's server on Windows loopback (group_live's call), the job token in its header."""
+    return Live.http(g, method, path, body, token, 'X-Coop-Job-Token')
+
+
+def configure(c, slot):
+    c.update(jobs=True, job_actions='message', hostile=True, notices=True)
+    for key in ('job', 'job_mode', 'job_token', 'strandbox', 'strandbox_key', 'hostile_key', 'test_mode', 'debug_menu'):
+        c.pop(key, None)
+    if SERVED:   # called by setup once the server listens: a job token (may publish) for this copy's account
+        token = http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}).get('token', '')
+        report.setdefault('job_tokens', []).append(bool(token))
+        if not token: raise AssertionError(f'no job token for {ACCOUNTS[slot]}')
+        c.update(online_server=f'http://127.0.0.1:{g.port}/{g.key}/k/{ACCOUNTS[slot]}/auth/ds', job_token=token)
+
+
+def presence(game):
+    """A place in the game's axes (x, y on the ground, z up) as the job's presence axes (x, y up, z), quarter metres."""
+    q = lambda v: round(v * 4) / 4
+    return [q(game[0]), q(game[2]), q(game[1])]
+
+
+def race(start):
+    """The hostile race: start at START (game axes), Ridge 40 m east, the finish 80 m east; no restrictions of its own
+    (a race adds no_fast_travel; the 8 m gotos below are no teleport for it)."""
+    east = lambda m: presence([start[0] + m, start[1], start[2]])
+    return {'format': 1, 'name': 'Kit hostile', 'modes': ['race', 'hostile'], 'team': {'min': 1, 'max': 8},
+            'start': {'at': presence(start), 'radius': 4, 'countdown': True},
+            'checkpoints': [{'id': 'c1', 'at': east(40), 'radius': 6, 'name': 'Ridge'}],
+            'stages': [{'id': 's1', 'objectives': [{'reach': ['c1']}]}],
+            'finish': {'at': east(80), 'radius': 6}, 'restrictions': []}
+
+
+def job(slot):
+    try: return g.status(slot).get('job') or {}
+    except Exception as e: return {'error': str(e)[-200:]}
+
+
+def gauges(slot):
+    try: return runtime.reader(slot, 'ui_game.py')
+    except Exception as e: return {'error': str(e)[-200:]}
+
+
+def telop(slot):
+    try: return runtime.reader(slot, 'ui_game.py', 'telop')
+    except Exception as e: return {'error': str(e)[-200:]}
+
+
+def lines(slot, mark):
+    return [l for l in g.log(slot)[mark:].splitlines() if l.startswith('JOB')][-20:]
+
+
+def write_job(slot, name, doc):
+    folder = g.mods[slot].parent / 'jobs'; folder.mkdir(exist_ok=True)
+    tmp = folder / (name + '.tmp'); tmp.write_text(json.dumps(doc)); tmp.replace(folder / (name + '.dsjob.json'))
+
+
+def step(name, **record):
+    """A soft step: recorded with a picture of each copy; its ok_ fields that are false go to soft_failed."""
+    count[0] += 1; record['step'] = name
+    for slot in (0, 1):
+        try: record[f'picture_s{slot}'] = ds(slot, 'shot', f'{count[0]:02d}-{name}-s{slot}')[-160:]
+        except Exception as e: record[f'picture_s{slot}'] = 'no picture: ' + str(e)[-120:]
+    failed = [k for k, v in record.items() if k.startswith('ok_') and not v]
+    record['ok'] = not failed
+    report['steps'].append(record); report['soft_failed'] += [f'{name}.{k}' for k in failed]
+    return record
+
+
+def command(slot, *words, wait=6, text=None):
+    mark = len(g.log(slot)); ds(slot, 'cmd', 'puppet.job', *words)
+    if text: until(lambda: text in g.log(slot)[mark:], wait, .3)
+    else: time.sleep(wait)
+    return mark
+
+
+try:
+    g.setup(configure, policy_sets=('hostile=on',))
+    g.require('jobs_on', until(lambda: all('JOBS on' in g.log(s) for s in (0, 1)), 60, 2))
+    g.together()
+    a, b = g.place(0), g.place(1)
+    step('together', s0=a, s1=b, gap_m=round(math.dist(a, b), 2) if a and b else None, ok_places=bool(a and b))
+    start = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2] if a and b else [1146.5, 295, 165]
+    doc = race(start); report['parts'] = list(PART)
+    if SERVED: doc['pvp'] = PVP
+    report['job'] = doc
+    pub = None
+    if SERVED:
+        # The server's job: s0 publishes its file, both fetch it by id with their job tokens.
+        policy = until(lambda: all('JOBS server policy' in g.log(s) for s in (0, 1)), 40, 2)
+        check('server_policy_read_both', bool(policy))
+        write_job(0, 'hostile', doc)
+        mark = command(0, 'publish', 'hostile', wait=12, text='JOB published')
+        pub = published(g.log(0)[mark:]); report['published'] = pub
+        try: stored = http('GET', '/coop/job?id=' + pub['id']) if pub else {}
+        except Exception as e: stored = {'error': str(e)[-300:]}
+        rules = (stored.get('job') or {}).get('pvp')
+        step('publish', lines=lines(0, mark), published=pub, server_pvp=rules, server_digest=stored.get('digest'), error=stored.get('error'),
+             ok_published=bool(pub), ok_rules=rules == PVP)
+        check('job_published_with_pvp_rules', bool(pub) and rules == PVP and stored.get('digest') == pub['digest'])
+        marks = [command(s, 'fetch', pub['id'] if pub else 'none', 'hostile', wait=10, text='JOB state') for s in (0, 1)]
+        check('both_fetched_by_token', bool(pub) and all(f"JOB fetched {pub['id']} digest {pub['digest']}" in g.log(s)[marks[s]:] for s in (0, 1)))
+    else:
+        for slot in (0, 1): write_job(slot, 'hostile', doc)
+        marks = [command(s, 'load', 'hostile', 'hostile', wait=8, text='JOB state') for s in (0, 1)]
+    ready = until(lambda: all(job(s).get('state') == 'ready' for s in (0, 1)), 20, 1)
+    jobs = [job(s) for s in (0, 1)]
+    step('load', jobs=jobs, lines=[lines(s, marks[s]) for s in (0, 1)],
+         ok_loaded=all('hostile race' in ' '.join(lines(s, marks[s])) for s in (0, 1)), ok_ready=bool(ready))
+    check('both_loaded_hostile', all(j.get('mode') == 'hostile' for j in jobs))
+    time.sleep(3)   # JobJoin every 2 s: s0 counts s1 at the start
+    marks = [len(g.log(s)) for s in (0, 1)]
+    ds(0, 'cmd', 'puppet.job', 'go')
+    running = until(lambda: all(job(s).get('state') == 'running' for s in (0, 1)), 20, .5)
+    jobs = [job(s) for s in (0, 1)]
+    together = bool(running) and jobs[0].get('team') == jobs[1].get('team') != 0
+    step('go', jobs=jobs, lines=[lines(s, marks[s]) for s in (0, 1)], ok_running=bool(running), ok_one_convoy=together)
+    check('running_together', together and all(j.get('mode') == 'hostile' for j in jobs))
+    for slot, metres in ((0, 8), (1, 10)):
+        check(f'apart_goto_s{slot}', g.goto(slot, start[0] + metres, start[1], start[2]))
+    time.sleep(4)
+    a, b = g.place(0), g.place(1)
+    gap = round(math.dist(a, b), 2) if a and b else None
+    shown = [g.status(s)['others']['shown'] for s in (0, 1)]
+    jobs = [job(s) for s in (0, 1)]
+    step('apart', s0=a, s1=b, gap_m=gap, shown=shown, jobs=jobs, telop=[telop(s) for s in (0, 1)],
+         ok_within_3m=gap is not None and gap < 3, ok_shown=all(n >= 1 for n in shown),
+         ok_still_running=all(j.get('state') == 'running' for j in jobs),
+         ok_field=all(j.get('field') == 2 and j.get('place') in (1, 2) for j in jobs))
+    before = gauges(1); report['stamina_before'] = before.get('stamina')
+    marks = [len(g.log(s)) for s in (0, 1)]
+    ds(0, 'cmd', 'puppet.job', 'shove')
+    landed = until(lambda: 'JOB hostile shove from Host Sam landed' in g.log(1)[marks[1]:], 10, .2)
+    shoved_at = time.monotonic()   # seen in the log by now: the 10 s immunity began before this
+    after = gauges(1); report['stamina_after'] = after.get('stamina')
+    told = until(lambda: 'Your shove landed on Visiting Sam' in g.log(0)[marks[0]:], 10, .3)
+    jobs = [job(s) for s in (0, 1)]
+    st0, st1 = (before.get('stamina') or [None, None]), (after.get('stamina') or [None, None])
+    drained = None not in (st0[0], st0[1], st1[0]) and st0[1] > 0 and st0[0] - st1[0] >= .3 * st0[1] and st1[0] >= .2 * st0[1] - .5
+    step('shove', lines=[lines(s, marks[s]) for s in (0, 1)], stamina_before=st0, stamina_after=st1, jobs=jobs,
+         ok_landed=bool(landed), ok_told=bool(told), ok_drained=drained,
+         ok_counts=jobs[1].get('hostile', {}).get('hits_landed') == 1 and jobs[0].get('hostile', {}).get('landed_out') == 1)
+    check('shove_landed_on_s1', bool(landed) and jobs[1].get('hostile', {}).get('hits_landed') == 1)
+    check('stamina_drained_to_floor_at_most', drained)
+    check('shover_told', bool(told))
+    time.sleep(3)
+    marks = [len(g.log(s)) for s in (0, 1)]
+    ds(0, 'cmd', 'puppet.job', 'shove')
+    refused = until(lambda: re.search(r'JOB hostile shove from Host Sam refused: ', g.log(1)[marks[1]:]), 10, .3)
+    jobs = [job(s) for s in (0, 1)]; h = jobs[1].get('hostile', {})
+    step('once', lines=[lines(s, marks[s]) for s in (0, 1)], jobs=jobs, stamina=gauges(1).get('stamina'),
+         ok_refused=bool(refused), ok_still_one=h.get('hits_landed') == 1)
+    check('second_shove_refused', bool(refused) and h.get('hits_landed') == 1 and h.get('hits_refused', 0) >= 1)
+    if 'battery' in PART:
+        # The shove's immunity waited out, then the battery drain: s1's battery, not its stamina.
+        time.sleep(max(0, shoved_at + IMMUNE_S + 1.5 - time.monotonic()))
+        before = gauges(1); report['battery_before'] = before.get('battery')
+        marks = [len(g.log(s)) for s in (0, 1)]
+        ds(0, 'cmd', 'puppet.job', 'battery')
+        hit = until(lambda: battery_landed(g.log(1)[marks[1]:], NAMES[0]), 12, .2)
+        drained_at = time.monotonic()
+        after = gauges(1); report['battery_after'] = after.get('battery')
+        asked = until(lambda: 'JOB hostile battery asked' in g.log(0)[marks[0]:], 6, .2)
+        serial = until(lambda: battery_sent(g.log(0)[marks[0]:], NAMES[1]), 6, .2)
+        # A second drain 2 s later, inside the immunity the first began (before any picture: they take seconds).
+        time.sleep(max(0, drained_at + SHOVE_EVERY_S + .5 - time.monotonic()))
+        mark2 = [len(g.log(s)) for s in (0, 1)]
+        ds(0, 'cmd', 'puppet.job', 'battery')
+        why = until(lambda: refusal(g.log(1)[mark2[1]:], 'battery', NAMES[0]), 8, .2)
+        again = gauges(1); report['battery_after_refused'] = again.get('battery')
+        told = until(lambda: 'Your battery drain landed on Visiting Sam' in g.log(0)[marks[0]:], 6, .3)
+        jobs = [job(s) for s in (0, 1)]; h = jobs[1].get('hostile', {})
+        text0 = g.log(0)[marks[0]:]
+        in_order = bool(asked) and serial and text0.index('JOB hostile battery asked') < text0.index(f'JOB hostile battery {serial} at ')
+        dropped = battery_ok(hit, before.get('battery'), after.get('battery'))
+        step('battery', lines=[lines(s, marks[s]) for s in (0, 1)], serial=serial, line=hit, battery_before=before.get('battery'),
+             battery_after=after.get('battery'), stamina_before=before.get('stamina'), stamina_after=after.get('stamina'),
+             gauge_source='ui_game.py' if before.get('battery') or after.get('battery') else 'the log line only', jobs=jobs,
+             ok_asked=bool(asked), ok_sent=bool(serial), ok_asked_then_sent=bool(in_order), ok_landed=bool(hit), ok_told=bool(told),
+             ok_drop=dropped, ok_stamina=not_lower(before.get('stamina'), after.get('stamina')),
+             ok_counts=h.get('hits_landed') == 2 and jobs[0].get('hostile', {}).get('landed_out') == 2)
+        check('battery_asked', bool(asked))
+        check('battery_sent_at_s1', bool(serial))
+        check('battery_landed_on_s1', bool(hit) and h.get('hits_landed') == 2)
+        check('battery_dropped_40pct_of_max_floor_20pct', dropped)
+        check('stamina_unchanged_by_battery', not_lower(before.get('stamina'), after.get('stamina')))
+        step('battery-immune', lines=[lines(s, mark2[s]) for s in (0, 1)], refused=why, battery=again.get('battery'), jobs=jobs,
+             ok_refused=bool(why), ok_gauge=not_lower(after.get('battery'), again.get('battery')), ok_still_two=h.get('hits_landed') == 2)
+        check('battery_in_immunity_refused', bool(why) and h.get('hits_landed') == 2)
+        check('battery_unchanged_by_refused', not_lower(after.get('battery'), again.get('battery')))
+    if 'score' in PART:
+        # Both to the finish in hops (a race refuses teleports): the result, its score, the caption, the server's board.
+        marks = [len(g.log(s)) for s in (0, 1)]
+        walked = []
+        for m0, m1 in itertools.zip_longest(hops(8, 80), hops(10, 80)):
+            if m0 is not None: walked.append(g.goto(0, start[0] + m0, start[1], start[2]))
+            if m1 is not None: walked.append(g.goto(1, start[0] + m1, start[1] + 2, start[2]))
+            time.sleep(1)
+        check('walked_to_finish', all(walked))
+        until(lambda: all(result(g.log(s)[marks[s]:]) and score(g.log(s)[marks[s]:]) for s in (0, 1)), 60, 1)
+        until(lambda: all('JOB verdict' in g.log(s)[marks[s]:] for s in (0, 1)), 30, 1)
+        time.sleep(2)   # the caption changes at most once a second
+        texts = [g.log(s)[marks[s]:] for s in (0, 1)]
+        results, scores = [result(t) for t in texts], [score(t) for t in texts]
+        telops = [telop(s) for s in (0, 1)]; jobs = [job(s) for s in (0, 1)]
+        said = f'Hostile result: {HITS} hits landed, 0 taken.' in texts[0]
+        caption = isinstance(telops[0], list) and caption_ok(telops[0], HITS, 0)
+        report['results'] = results; report['scores'] = scores
+        step('result', lines=[lines(s, marks[s]) for s in (0, 1)], results=results, scores=scores, telop=telops, jobs=jobs,
+             status_scores=[j.get('score') for j in jobs], caption_expected=caption_tail(HITS, 0),
+             ok_finished=all(r and r['state'] == 'finished' for r in results), ok_scores=all(scores), ok_said=said,
+             ok_caption=caption, ok_verdict=all('JOB verdict' in t for t in texts),
+             ok_status=score_ok(jobs[0].get('score'), HITS, 0) and score_ok(jobs[1].get('score'), 0, HITS))
+        check('both_finished', all(r and r['state'] == 'finished' for r in results))
+        check('score_logged_both', all(scores))
+        check('score_attacker_landed_all_taken_0', score_ok(scores[0], HITS, 0))
+        check('score_victim_landed_0_taken_all', score_ok(scores[1], 0, HITS))
+        check('score_ms_present_both', all(has_ms(x) for x in scores))
+        check('attacker_told_result_hits', said)
+        mark = command(0, 'board', wait=10, text='JOB board score')
+        time.sleep(1)
+        try: board = http('GET', f"/coop/job-board?id={pub['id']}&digest={pub['digest']}") if pub else {'error': 'not published'}
+        except Exception as e: board = {'error': str(e)[-300:]}
+        rows = board.get('board'); judged = board_ok(rows, HITS)
+        mod_score = score(g.log(0)[mark:], 'JOB board score ')
+        step('board', lines=[l for l in lines(0, mark) if 'board' in l], board=board, mod_board_score=mod_score,
+             ok_rows=judged['carry'], ok_ms=judged['ms'], ok_scores=judged['scores'], ok_mod_line=bool(mod_score))
+        check('board_rows_carry_score', judged['carry'] and judged['scores'])
+        check('board_score_ms_is_row_ms', judged['ms'])
+        check('mod_board_score_logged', has_ms(mod_score))
+    for slot in (0, 1):
+        command(slot, 'abandon', wait=2); command(slot, 'unload', wait=2)
+    step('end', jobs=[job(s) for s in (0, 1)], ok_unloaded=all(job(s).get('on') is False for s in (0, 1)))
+    if 'rules' in PART:
+        # A job without rules of its own (`pvp` null) allows the shove only: the battery drain is not sent. Soft.
+        write_job(0, 'norules', dict(race(start), name='Kit hostile no rules', pvp=None))
+        mark = command(0, 'load', 'norules', 'hostile', wait=8, text='JOB state')
+        loaded = job(0)
+        ds(0, 'cmd', 'puppet.job', 'battery')
+        not_sent = until(lambda: 'JOB hostile battery not sent: action disabled by this job' in g.log(0)[mark:], 8, .3)
+        step('rules', lines=lines(0, mark), job=loaded, ok_loaded=loaded.get('mode') == 'hostile', ok_not_sent=bool(not_sent))
+        command(0, 'unload', wait=2)
+    check('alive', all(ds(s, 'alive') == 'True' for s in (0, 1)))
+except BaseException:
+    g.ok = False; report['error'] = traceback.format_exc()[-1200:]
+finally:
+    if not g.ok:
+        try: report['last_lines'] = [last_lines(g.log(s)) for s in (0, 1)]
+        except Exception as e: report['last_lines'] = 'not read: ' + str(e)[-200:]
+    runtime.cleanup(mods, originals, check)
+    sys.exit(g.finish())
