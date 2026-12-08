@@ -13,6 +13,8 @@ folder of a particular PC. The settings are a JSON file, `$DSKIT_CONFIG`, else `
     state           Linux folder for baselines, evidence and locks (default ~/.local/state/openstrand-dskit)
     live_lock       Linux path of the live lock (one live run on the copies at a time); default `live.lock` in `state`.
                     Point every tool that drives these copies at the same file.
+    evidence        Linux folder for each run's evidence (`<session>-live/`) and save baseline (`<session>-save-before.json`);
+                    default `runs` in `state`. A real folder: the kit writes no file through a symbolic link.
 
 `DSKIT_SESSION` names the evidence folder of a run (default `local`): runs with different names keep apart evidence.
 """
@@ -32,6 +34,7 @@ DEFAULTS = {
     'windows_python': 'C:\\Python311\\python.exe',
     'state': '~/.local/state/openstrand-dskit',
     'live_lock': '',
+    'evidence': '',
 }
 SESSION_NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$')
 
@@ -86,7 +89,8 @@ SESSION = os.environ.get('DSKIT_SESSION') or 'local'
 if not SESSION_NAME.match(SESSION): raise ValueError('DSKIT_SESSION: 1-64 letters, digits, . _ -')
 LIVE_LOCK = Path(os.path.expanduser(C['live_lock'])).resolve() if C['live_lock'] else STATE / 'live.lock'
 LIVE_HOLDER = LIVE_LOCK.with_name(LIVE_LOCK.stem + '.holder')     # who holds it, one line
-NOTES = STATE / 'runs' / SESSION                                   # N: N-live is the evidence, N-save-before.json the save baseline
+EVIDENCE = Path(os.path.expanduser(C['evidence'])).resolve() if C['evidence'] else STATE / 'runs'
+NOTES = EVIDENCE / SESSION                                   # N: N-live is the evidence, N-save-before.json the save baseline
 
 
 def local_appdata():
@@ -112,6 +116,6 @@ def run_dir(name):
 
 
 if __name__ == '__main__':   # `python3 dsconfig.py`: what this PC's kit uses
-    for k in ('COPIES', 'COPIES_WIN', 'RUN_ROOT', 'STEAM_ROOT', 'STEAM_ACCOUNT', 'WINPY', 'STATE', 'LIVE_LOCK', 'SESSION', 'NOTES'):
+    for k in ('COPIES', 'COPIES_WIN', 'RUN_ROOT', 'STEAM_ROOT', 'STEAM_ACCOUNT', 'WINPY', 'STATE', 'LIVE_LOCK', 'EVIDENCE', 'SESSION', 'NOTES'):
         print(f'{k:14} {globals()[k]}')
     print(f'{"config":14} {config_path()} ({"present" if config_path().is_file() else "absent: defaults"})')

@@ -84,6 +84,7 @@ copy whether or not its window has the focus.
    | `windows_python` | `C:\Python311\python.exe` | A native Windows Python |
    | `state` | `~/.local/state/openstrand-dskit` | Linux folder for baselines, evidence and locks |
    | `live_lock` | `live.lock` in `state` | The lock that allows one live run on the copies at a time |
+   | `evidence` | `runs` in `state` | Each run's evidence (`<session>-live/`) and save baseline; a real folder, not a link |
 
    `python3 tools/dskit/dsconfig.py` prints what the kit resolved. `DSKIT_SESSION` names the evidence of a run
    (default `local`).

@@ -5,7 +5,7 @@ _CFG = _tempfile.mkdtemp(prefix='dskit-test-'); atexit.register(_shutil.rmtree, 
 with open(_os.path.join(_CFG, 'dskit.json'), 'w') as _f: _json.dump(dict(state=_os.path.join(_CFG, 'state')), _f)
 for _k in ('DSKIT_STATE', 'DSKIT_SESSION', 'DSKIT_LIVE_LOCK'): _os.environ.pop(_k, None)
 _os.environ['DSKIT_CONFIG'] = _os.path.join(_CFG, 'dskit.json')
-import math, os, subprocess, sys, tempfile, unittest
+import json, math, os, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
 KIT = Path(__file__).resolve().parents[1] / 'kit'
@@ -95,6 +95,19 @@ class EntryPoint(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
         for word in SECOND_PC: self.assertNotIn(word, r.stdout)
         for word in SECOND_PC: self.assertNotIn(word, (KIT / 'dskit').read_text().lower())   # the entry point has no second-PC branch
+
+    def test_the_evidence_folder_comes_from_the_settings(self):
+        import tempfile
+        prog = 'import dsconfig as d; print(d.EVIDENCE); print(d.NOTES)'
+        with tempfile.TemporaryDirectory() as t:
+            for cfg, want in ((dict(state=f'{t}/st'), f'{t}/st/runs'), (dict(state=f'{t}/st', evidence=f'{t}/ev'), f'{t}/ev')):
+                Path(t, 'c.json').write_text(json.dumps(cfg))
+                env = dict(clean_env(), DSKIT_CONFIG=f'{t}/c.json', DSKIT_SESSION='s1')
+                out = subprocess.run([sys.executable, '-B', '-c', prog], cwd=KIT.parent, env=env, capture_output=True, text=True).stdout.split()
+                self.assertEqual(out, [want, want + '/s1'], cfg)
+                sh = subprocess.run(['bash', '-c', f'. "{KIT}/kitenv.sh" && echo "$EV $SAVE_BEFORE"'], env=dict(env, DS_MOD=str(KIT.parents[2])),
+                                    capture_output=True, text=True).stdout.split()
+                self.assertEqual(sh, [want + '/s1-live', want + '/s1-save-before.json'], cfg)
 
     def test_the_live_lock_and_its_holder_come_from_the_settings(self):
         text = (KIT / 'dskit').read_text()
