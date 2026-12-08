@@ -306,7 +306,9 @@ class DskitLock(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             script = (f'state={d}; DSKIT_SESSION=me; DSKIT_LIVE_LOCK={d}/live.lock; live_holder={d}/live.holder\n{fn}\n'
                       f'job() {{ {body}; }}\nlocked job; echo "holder=$(cat {d}/live.holder)"')
-            return subprocess.run(['bash', '-c', script], capture_output=True, text=True).stdout
+            # a test run under a live lock (dskit prepush) inherits DSKIT_LOCKED: without it locked() takes the lock itself
+            env = {k: v for k, v in os.environ.items() if k not in ('DSKIT_LOCKED', 'DSKIT_LIVE_FD')}
+            return subprocess.run(['bash', '-c', script], capture_output=True, text=True, env=env).stdout
 
     def test_the_lock_is_exported_and_a_handed_over_holder_text_stays(self):
         out = self.run_locked('echo "fd=$DSKIT_LIVE_FD"; [ -e /proc/self/fd/$DSKIT_LIVE_FD ] && echo open; echo "me warm probe session k1" > "$live_holder"')

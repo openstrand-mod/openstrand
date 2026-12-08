@@ -73,15 +73,25 @@ TEST_KINDS = {
     # Python tests: the harness lives in tools/servertest.py, tools/testports.py and mod/fakeworld.py.
     'py-harness-class': (re.compile(r'^\s*class\s+(?:Server|Game)\b'), 'py', ['tools/servertest.py', 'mod/fakeworld.py'], {
                       'world/test_contracts.py': 1,   # an HTTP stand-in for the game, not the fake world's Game
+                      # the live-test kit's stand-ins for a running game's log and keys, not the fake world's Game
+                      'tools/dskit/tests/test_bosses_higgs.py': 1, 'tools/dskit/tests/test_bosses_roomexit.py': 1,
+                      'tools/dskit/tests/test_bosses_warriors.py': 1, 'tools/dskit/tests/test_bosses_warriors_world.py': 1,
+                      'tools/dskit/tests/test_cutvote_smoke.py': 1, 'tools/dskit/tests/test_showcase_keep.py': 1,
                   }),
     'py-harness-function': (re.compile(r'^\s*def\s+(?:oracle|free_port)\('), 'py', ['tools/servertest.py', 'mod/fakeworld.py', 'tools/testports.py'], {
                       'dist/test_dist.py': 1,   # an oracle over Setup's own results, not the harness's
+                      'tools/dskit/tests/test_storydrive.py': 1,   # the story driver's oracle, not the harness's
                   }),
     'py-ready-loop': (re.compile(r"'listening'\s+in\b"), 'py', ['tools/servertest.py', 'mod/fakeworld.py'], {
                       'world/test_relay.py': 1,   # asserts the exact start-up lines
                   }),
     'py-test-import': (re.compile(r'^\s*(?:from|import)\s+test_\w+'), 'py', [], {
                       'tools/test_par.py': 1, 'tools/test_test_cache.py': 1,   # test_cache.py is a tool, not a test
+                      # the live-test kit's tests share their stand-ins (a game's log, a lock, a built DLL) with each other
+                      'tools/dskit/tests/test_bosses_bossstate.py': 1, 'tools/dskit/tests/test_bosses_storyload.py': 1,
+                      'tools/dskit/tests/test_bsmoke_B.py': 1, 'tools/dskit/tests/test_fastkit.py': 1,
+                      'tools/dskit/tests/test_probe_census.py': 1, 'tools/dskit/tests/test_redirect.py': 1,
+                      'tools/dskit/tests/test_warmprobes.py': 1,
                   }),
     'cpp-write-file': (re.compile(r'^\s*static\s+void\s+(?:write|put|writeFile)\(const\s+fs::path&'), 'cpp', ['common/test_support.h'], {
                       'launcher/storysave_test.cpp': 1,   # no parent folders made: the test makes them itself
