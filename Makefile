@@ -4,9 +4,9 @@
 # Game-free: the presence core (simulator, fuzzer, mutants), the mod adapter and every proxy protection with its mutant.
 # CI runs each group below as its own job (.github/workflows/ci.yml) and splits the mod's tests with SHARD=i/n.
 test: test-base test-core test-mod test-launcher test-world
-test-base: base-status base-status-check base-featuretext base-diag base-objcache base-common base-testsaves base-findcalls base-discovery base-redirect base-dist base-presence
+test-base: base-status base-status-check base-featuretext base-diag base-objcache base-common base-testsaves base-findcalls base-discovery base-redirect base-dist base-presence base-dskit
 # One target per step so tools/test_par.py can run them side by side (this Makefile stays .NOTPARALLEL for a plain make -j).
-.PHONY: base-status base-status-check base-featuretext base-diag base-objcache base-common base-testsaves base-findcalls base-discovery base-redirect base-dist base-presence
+.PHONY: base-status base-status-check base-featuretext base-diag base-objcache base-common base-testsaves base-findcalls base-discovery base-redirect base-dist base-presence base-dskit
 base-status:
 	python3 -B tools/test_status.py
 	python3 -B tools/release_notes_links.py
@@ -36,6 +36,8 @@ base-dist:
 	$(MAKE) -C dist test           # Setup's core with its mutants, release.sh on stand-in binaries
 base-presence:
 	cd mod && python3 -B -m unittest -q test_analyse_presence
+base-dskit:
+	python3 -B tools/dskit/kit/runtests.py -j 2   # the live-test kit's game-free tests (tools/dskit/README.md)
 test-core:
 	$(MAKE) -C core core-test
 # The mod's host tests; SHARD=2/4 runs the second of four parts (tools/make_shard.py).
