@@ -79,7 +79,7 @@ if cmd == 'launch':
     from common import load_profile
     original = launch_instance.redirect_env
     launch_instance.redirect_env = lambda profile, instance: dict(original(profile, instance), COOP_THREAD_TRACE='1', COOP_VIRTUAL_PAD='1', COOP_BACKGROUND_FPS=os.environ.get('DS_BACKGROUND_FPS', '2'), **dict(kv.split('=',1) for kv in os.environ.get('DS_EXTRA_ENV','').split(',') if kv))
-    r = launch_instance.launch(load_profile(), inst, peers, N.parent / (N.name + '-save-before.json'), run_file, supervised=True)
+    r = launch_instance.launch(load_profile(), inst, peers, N.parent / (N.name + '-save-before.json'), run_file)
     print(json.dumps({k: r[k] for k in ('pid', 'created', 'run_file')}))
 elif cmd == 'enter':
     # Press A every 3 s until the porter's pose is readable (title, menus, offline notice, Continue, load).
