@@ -1,0 +1,40 @@
+DIALOG 'ERROR'
+  [Button] OK
+  [Static] Build : dsq 179/4027081 20:33 - Sun Jan 28 2024
+
+An Access Violation (C0000005h) has occurred in thread 'Unknown' at instruction location 00007FFB8B1CA51Eh
+
+Base: 0x00007FF7327E0000
+
+CallStack : 3894058569
+
+  0. 0x000656B85DEE    ntdll.dll, 0x49365DEE
+  1. 0x0005989EA51E    D3DCOMPILER_47.dll, 0x8B1CA51E
+  2. 0x0005989EA634    D3DCOMPILER_47.dll, 0x8B1CA634
+  3. 0x0005989ED2A4    D3DCOMPILER_47.dll, 0x8B1CD2A4
+  4. 0x0005989E5ACD    D3DCOMPILER_47.dll, 0x8B1C5ACD
+  5. 0x0005989F4C33    D3DCOMPILER_47.dll, 0x8B1D4C33
+  6. 0x000636ECC95C    ApplicationTargetedFeatureDatabase.dll, 0x296AC95C
+  7. 0x000636EBE93D    ApplicationTargetedFeatureDatabase.dll, 0x2969E93D
+  8. 0x000636EC9FD2    ApplicationTargetedFeatureDatabase.dll, 0x296A9FD2
+  9. 0x000636EC572B    ApplicationTargetedFeatureDatabase.dll, 0x296A572B
+ 10. 0x000636EC55BD    ApplicationTargetedFeatureDatabase.dll, 0x296A55BD
+ 11. 0x000655C3CF45    MSCTF.dll, 0x4841CF45
+ 12. 0x000655C3AEA1    MSCTF.dll, 0x4841AEA1
+ 13. 0x000655C3BBC7    MSCTF.dll, 0x4841BBC7
+ 14. 0x000655C3BF4B    MSCTF.dll, 0x4841BF4B
+ 15. 0x000655C47E41    MSCTF.dll, 0x48427E41
+ 16. 0x000655C440E4    MSCTF.dll, 0x484240E4
+ 17. 0x000655A9DDA7    KERNEL32.DLL, 0x4827DDA7
+ 18. 0x000656A9EE4C    ntdll.dll, 0x4927EE4C
+
+
+RAX = 8b1cfbe0 RBX = 8b1cfbe0 RCX = 49362754 RDX = 0 RSI = 48288460 RDI = 8c2809a0
+R8 = 5bdee3c8 R9 = 28fd2fd4 R10 = 0 R11 = 246 R12 = 28fc6bc0 R13 = 4828b600
+R14 = 3a8e9900 R15 = 28f70000 RIP = 8b1ca51e RSP = 5bdee410 RBP = 28fd2fd4 EFL = 10202
+
+
+
+The details of the error are output in error.txt. 
+
+

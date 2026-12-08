@@ -1,0 +1,192 @@
+{
+  "_comment": "Pins of the public Steam build (app 1850570, build 13300582). The base folders (Steam, Steam userdata, %LOCALAPPDATA%/KojimaProductions) and the Steam Cloud account come from dsconfig (common.load_profile).",
+  "depots": {
+    "1850571": {
+      "manifest": "5054031739229969224",
+      "size": "79691063141"
+    },
+    "1946740": {
+      "dlcappid": "1946740",
+      "manifest": "8878465371266993543",
+      "size": "103828745"
+    }
+  },
+  "directories": [
+    "LocalDownloadDataPC",
+    "Movies",
+    "artbook",
+    "data",
+    "screenshots"
+  ],
+  "files": {
+    "XeFX.dll": {
+      "pe": {
+        "machine": 34404
+      },
+      "sha256": "0c6db9f1cf1eaab8a4cf5147889ad7e84f2001c591db619d0dec29011b8d3e58",
+      "size": 125608
+    },
+    "XeFX_Loader.dll": {
+      "pe": {
+        "machine": 34404
+      },
+      "sha256": "553dc5eb663cb0bb44ad27c063e9b32f54b0f770fb188adfdab737a90b008fc7",
+      "size": 42664
+    },
+    "bink2w64.dll": {
+      "pe": {
+        "machine": 34404
+      },
+      "sha256": "9cdec5a6f3fc0e6f7dcd3f5f3036d37d84587bc7f18bd2c9f4f69db456dcffb1",
+      "size": 380416
+    },
+    "d3dcompiler_47.dll": {
+      "pe": {
+        "machine": 34404
+      },
+      "sha256": "b5dc27d5e34bda7f5f778f61ec1e77eebf596cd6322d7b396793182b11db91ec",
+      "size": 4493352
+    },
+    "ds.exe": {
+      "pe": {
+        "delay_imports": [
+          "SteamAPI_Init",
+          "SteamAPI_RestartAppIfNecessary"
+        ],
+        "file_version": "1.0.0.4",
+        "machine": 34404,
+        "product_version": "1.004.0",
+        "sections": [
+          [
+            ".text",
+            62097836,
+            62097920
+          ],
+          [
+            ".rdata",
+            10638000,
+            10638336
+          ],
+          [
+            ".data",
+            60020192,
+            10506240
+          ],
+          [
+            ".pdata",
+            1870008,
+            1870336
+          ],
+          [
+            "_RDATA",
+            7136,
+            7168
+          ],
+          [
+            ".rsrc",
+            262288,
+            262656
+          ],
+          [
+            ".reloc",
+            1095748,
+            1096192
+          ]
+        ],
+        "subsystem": 2,
+        "timestamp": 1706443442
+      },
+      "sha256": "9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b",
+      "size": 86479872
+    },
+    "dxcompiler.dll": {
+      "pe": {
+        "machine": 34404
+      },
+      "sha256": "f57549d1df4a22839f57999d75af5473fb8df9f916a8364f1b6a721ad548130f",
+      "size": 19331984
+    },
+    "dxil.dll": {
+      "pe": {
+        "machine": 34404
+      },
+      "sha256": "21be7fee9bf8c81dc8a3a28757b552fae44f9f72b50f5d9d2f5269bbe9710586",
+      "size": 1495328
+    },
+    "igxess.dll": {
+      "pe": {
+        "machine": 34404
+      },
+      "sha256": "9fb2137f744904bd4010d42953578909d8ba55925012ffafc83f3e7c0b5b39a1",
+      "size": 87350440
+    },
+    "libxess.dll": {
+      "pe": {
+        "machine": 34404
+      },
+      "sha256": "d393a7a224ed758959de58160f0f5bb58ef272c3aaff5bc76afda4ab0c16f3cf",
+      "size": 15275688
+    },
+    "nvngx_dlss.dll": {
+      "pe": {
+        "machine": 34404
+      },
+      "sha256": "2d69c4fbf0f2a7a032447284b705249af2ccce9b00ebf3aeac639c6f765e9cf1",
+      "size": 14621184
+    },
+    "oo2core_7_win64.dll": {
+      "pe": {
+        "machine": 34404
+      },
+      "sha256": "e9a320b81b0892246f951b77939cdb20473c2d3fc348a6b02bdde84306bc087d",
+      "size": 1021440
+    },
+    "steam_api64.dll": {
+      "pe": {
+        "machine": 34404
+      },
+      "sha256": "f1eb582e607a1e43cdb1654bfb7cb29ad46f6728b3fb89a14f7727e0e8daab69",
+      "size": 289568
+    }
+  },
+  "install_dir": "DEATH STRANDING DIRECTORS CUT",
+  "install_file_count": 158,
+  "install_size": 79794891886,
+  "link_policy": {
+    "archives": [
+      "data/*.bin (direct children only)",
+      "Movies/movies.mpk"
+    ],
+    "default": "copy; report unexpected data/ or Movies/ files",
+    "risk_accepted": "Slots hard-link the large archives from the real install; metadata is verified after provisioning and every run, and re-evaluated if the check ever fires.",
+    "root_dlls": "Only reviewed pinned root DLLs; loaded read-only, never replaced by the mod. New proxy DLL must use a new filename. POSIX modes are not used."
+  },
+  "manifest": {
+    "SizeOnDisk": "79794891886",
+    "StateFlags": "4",
+    "TargetBuildID": "13300582",
+    "appid": "1850570",
+    "buildid": "13300582"
+  },
+  "save_roots": {
+    "kojima_dc": {
+      "base": "kojima_root",
+      "discovery": "LOCALAPPDATA/KojimaProductions/DeathStrandingDC: <user>/profile/profile.dat and steam_autocloud.vdf; saves may not exist yet",
+      "relative": "DeathStrandingDC"
+    },
+    "kojima_original": {
+      "base": "kojima_root",
+      "discovery": "Original-edition folder: protected against later writes",
+      "relative": "DeathStranding"
+    },
+    "steam_cloud": {
+      "base": "userdata_root",
+      "discovery": "Steam userdata <account>/<app id>, with remotecache.vdf; only present when dsconfig has a steam_account",
+      "relative": "{steam_account}/1850570"
+    }
+  },
+  "schema": 1,
+  "shared_depots": {
+    "228988": "228980"
+  }
+}
