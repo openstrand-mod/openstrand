@@ -1,0 +1,1522 @@
+{
+ "about": "The Strandbox live matrix's first rows (probe_matrix.py, matrix.py has the format): every spawn kind and the options built or live-proven in the mod's docs/design/boss-trap-options.md, in one game (solo: co-op rows need two copies). Placeholders {x} {y} {z} are MATRIX_AT. The first row holds the spawn mode (every kind preloaded) for the rows after it; the last lets it go. Split over lanes (matrixshard.py, --lanes), both rows marked \"shard\": \"all\" run on every lane, in their place. Rows with a boss of the mod's boss family (titan, whale, octopus, quad, ghost), two or more Higgs/Cliff at once or five or more of a kind are heavy (matrixshard.heavy; a row's \"heavy\": true/false decides instead) and run on the desktop only; the preload's load window is marked \"scale\": true (a slow lane's MATRIX_TIME_SCALE scales it).",
+ "rows": [
+  {
+   "id": "solo.spawnmode.preload",
+   "setup": [
+    "spawnmode on"
+   ],
+   "wait_s": 25,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "world.spawnmode==on"
+    },
+    {
+     "read": "mstate all",
+     "expect": "world.loaded>=20"
+    },
+    {
+     "read": "mstate all",
+     "expect": "world.preload_ms<=20000",
+     "scale": true
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.titan.hold",
+   "setup": [
+    "spawn titan 1 {x+60} {y} hold"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.ready_ms<=1000"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.dist<=15"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.held==1"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.titan.count3",
+   "setup": [
+    "spawn titan 3 {x+80} {y} hold"
+   ],
+   "wait_s": 12,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==3"
+    },
+    {
+     "read": "mstate all",
+     "expect": "count(members)==3"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.home_dist<=20"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.titan.toward",
+   "setup": [
+    "spawn titan 1 {x+80} {y} toward"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.move==toward"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.titan.route",
+   "setup": [
+    "spawn titan 1 {x+60} {y} roam move.mode=route move.route=r1 route.points={x+60},{y},{z}/{x+90},{y},{z}/{x+90},{y+30},{z}/{x+60},{y+30},{z} route.mode=loop"
+   ],
+   "wait_s": 20,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.move==route"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.dist<=60"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.titan.follow",
+   "setup": [
+    "spawn titan 1 {x+80} {y} move.mode=follow"
+   ],
+   "wait_s": 15,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.move==follow"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.porter_dist<=100"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.titan.life150",
+   "setup": [
+    "spawn titan 1 {x+80} {y} hold life=150"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.life==150%"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.titan.calm",
+   "setup": [
+    "spawn titan 1 {x+100} {y} hold aware=calm"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.aware==calm"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.titan.despawn",
+   "setup": [
+    "spawn titan 1 {x+80} {y} hold",
+    "sleep 8",
+    "despawn all"
+   ],
+   "wait_s": 3,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.state==gone"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.despawn_ms<=2000"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.present==0"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.titan.until10",
+   "setup": [
+    "spawn titan 1 {x+80} {y} hold until.seconds=10"
+   ],
+   "wait_s": 18,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.state==gone"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.expired==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.present==0"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.titan.tar_sink",
+   "setup": [
+    "despawn all",
+    "structstate {x} {y} 120 mark",
+    "spawn titan 1 {x} {y} tar.structures=sink tag 61",
+    "sleep 40",
+    "structstate {x} {y} 120",
+    "despawn tag 61",
+    "sleep 5"
+   ],
+   "wait_s": 5,
+   "asserts": [
+    {
+     "read": "structstate {x} {y} 120",
+     "expect": {
+      "line": "^STRUCTSTATE row=end .*in_tar=0 changed=0$",
+      "op": "count==",
+      "value": 1
+     }
+    }
+   ],
+   "cleanup": [
+    "despawn all"
+   ]
+  },
+  {
+   "id": "solo.titan.tar_spare",
+   "setup": [
+    "despawn all",
+    "structstate {x} {y} 120 mark",
+    "spawn titan 1 {x} {y} tag 62",
+    "sleep 40"
+   ],
+   "wait_s": 1,
+   "asserts": [
+    {
+     "read": "structstate {x} {y} 120",
+     "expect": {
+      "line": "^STRUCTSTATE row=end .*in_tar=0 changed=0$",
+      "op": "count==",
+      "value": 1
+     }
+    },
+    {
+     "read": "structstate {x} {y} 120",
+     "expect": {
+      "line": "^STRUCTSTATE row=ask .*hook=on spared=[1-9]",
+      "op": "count==",
+      "value": 1
+     }
+    }
+   ],
+   "cleanup": [
+    "despawn all"
+   ]
+  },
+  {
+   "id": "solo.whale.hold",
+   "setup": [
+    "spawn whale 1 {x+150} {y} hold"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.ready_ms<=1000"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.dist<=30"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.held==1"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.whale.surfaced",
+   "setup": [
+    "spawn whale 1 {x+150} {y} hold kind.dive=false kind.fly=false"
+   ],
+   "wait_s": 15,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.dive==0"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.fly==0"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.whale.life200",
+   "setup": [
+    "spawn whale 1 {x+150} {y} hold life=200"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.life==200%"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.whale.despawn",
+   "setup": [
+    "spawn whale 1 {x+150} {y} hold",
+    "sleep 8",
+    "despawn all"
+   ],
+   "wait_s": 3,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.state==gone"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.despawn_ms<=2000"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.present==0"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.octopus.hold",
+   "setup": [
+    "spawn octopus 1 {x+60} {y} hold"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.ready_ms<=1000"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.dist<=15"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.octopus.weather",
+   "setup": [
+    "spawn octopus 1 {x+60} {y} roam weather=off tar.encounter=300"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.weather_off==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.encounter==300"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.octopus.life150",
+   "setup": [
+    "spawn octopus 1 {x+60} {y} roam life=150"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.life==150%"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.octopus.calm",
+   "setup": [
+    "spawn octopus 1 {x+80} {y} roam aware=calm"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.aware==calm"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.quad.hold",
+   "setup": [
+    "spawn quad 1 {x+50} {y} hold"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.ready_ms<=1000"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.dist<=15"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.quad.noreinforce",
+   "setup": [
+    "spawn quad 1 {x+50} {y} hold kind.reinforce=false"
+   ],
+   "wait_s": 15,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "count(groups)==1"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.quad.life150",
+   "setup": [
+    "spawn quad 1 {x+50} {y} roam life=150"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.life==150%"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.ghost.roam",
+   "setup": [
+    "spawn ghost 1 {x+20} {y} roam"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.ready_ms<=1000"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.gazer.4",
+   "setup": [
+    "spawn gazer 4 {x+20} {y}"
+   ],
+   "wait_s": 5,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==4"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.ready_ms<=500"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.dist<=10"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.jellyfish.3",
+   "setup": [
+    "spawn jellyfish 3 {x+20} {y}"
+   ],
+   "wait_s": 5,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==3"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.ready_ms<=500"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.dist<=10"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.btarea",
+   "setup": [
+    "spawn btarea 3 {x+40} {y} roam spread 40"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive>=1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.ready_ms<=1000"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.gazer.despawn",
+   "setup": [
+    "spawn gazer 4 {x+20} {y}",
+    "sleep 4",
+    "despawn all"
+   ],
+   "wait_s": 2,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.state==gone"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.despawn_ms<=300"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.mule.roam",
+   "setup": [
+    "spawn mule 3 {x+25} {y}"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==3"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.ready_ms<=500"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.dist<=40"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.mule.hold",
+   "setup": [
+    "spawn mule 3 {x+40} {y} hold move.radius=5"
+   ],
+   "wait_s": 20,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==3"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.dist<=12"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.held==1"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.mule.route",
+   "setup": [
+    "spawn mule 2 {x+30} {y} roam move.mode=route move.route=r1 route.points={x+30},{y},{z}/{x+45},{y},{z}/{x+45},{y+15},{z} route.mode=loop"
+   ],
+   "wait_s": 30,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==2"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.move==route"
+    },
+    {
+     "read": "spawnmembers all",
+     "expect": {
+      "json_line": "SPAWNMEMBERS",
+      "path": "members[*].visited",
+      "op": "all>=",
+      "value": 1
+     }
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.mule.follow",
+   "setup": [
+    "spawn mule 2 {x+30} {y} move.mode=follow"
+   ],
+   "wait_s": 25,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==2"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.move==follow"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.porter_dist<=12"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.puts==0"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.mule.calm",
+   "setup": [
+    "spawn mule 2 {x+60} {y} aware=calm"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==2"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.aware==calm"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.mule.alert",
+   "setup": [
+    "spawn mule 2 {x+60} {y} aware=alert"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==2"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.aware==alert"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.mule.life150",
+   "setup": [
+    "spawn mule 2 {x+30} {y} life=150"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==2"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.life==150%"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.mule.speed150",
+   "setup": [
+    "spawn mule 2 {x+30} {y} speed=150"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==2"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.speed==150%"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.mule.nosteal",
+   "setup": [
+    "spawn mule 2 {x+30} {y} steal=false"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==2"
+    },
+    {
+     "read": "spawnmembers all",
+     "expect": {
+      "json_line": "SPAWNMEMBERS",
+      "path": "members[*].mule_type",
+      "op": "all==",
+      "value": 2
+     }
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.mule.weapon",
+   "setup": [
+    "spawn mule 2 {x+30} {y} weapon=61"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==2"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.mule.until10",
+   "setup": [
+    "spawn mule 2 {x+30} {y} until.seconds=10"
+   ],
+   "wait_s": 16,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.state==gone"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.expired==1"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.mule.waves",
+   "setup": [
+    "spawn mule 1 {x+30} {y} wave.count=2 wave.every=5"
+   ],
+   "wait_s": 14,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "count(groups)==2"
+    },
+    {
+     "read": "mstate all",
+     "expect": "groups.alive==1"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.mule.despawn",
+   "setup": [
+    "spawn mule 3 {x+25} {y}",
+    "sleep 6",
+    "despawn all"
+   ],
+   "wait_s": 2,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.state==gone"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.despawn_ms<=300"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.demens.roam",
+   "setup": [
+    "spawn demens 3 {x+25} {y}"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==3"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.ready_ms<=500"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.dist<=40"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.mule_friendly.roam",
+   "setup": [
+    "spawn mule_friendly 2 {x+25} {y}"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==2"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.dist<=40"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.ready_ms<=500"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.soldier.roam",
+   "heavy": true,
+   "setup": [
+    "spawn soldier 2 {x+30} {y}"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==2"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.ready_ms<=500"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.dist<=20"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.soldier_ww2.roam",
+   "heavy": true,
+   "setup": [
+    "spawn soldier_ww2 2 {x+30} {y}"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==2"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.ready_ms<=500"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.dist<=20"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.soldier_vn.roam",
+   "heavy": true,
+   "setup": [
+    "spawn soldier_vn 2 {x+30} {y}"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==2"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.ready_ms<=500"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.dist<=20"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.soldier_afg.roam",
+   "setup": [
+    "spawn soldier_afg 2 {x+30} {y}"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==2"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.ready_ms<=500"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.dist<=20"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.soldier.hold",
+   "heavy": true,
+   "setup": [
+    "spawn soldier 2 {x+30} {y} hold move.radius=5"
+   ],
+   "wait_s": 20,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==2"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.dist<=12"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.held==1"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.soldier.route",
+   "setup": [
+    "spawn soldier 2 {x+30} {y} roam move.mode=route move.route=r1 route.points={x+30},{y},{z}/{x+45},{y},{z}/{x+45},{y+15},{z} route.mode=loop"
+   ],
+   "wait_s": 30,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==2"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.move==route"
+    },
+    {
+     "read": "spawnmembers all",
+     "expect": {
+      "json_line": "SPAWNMEMBERS",
+      "path": "members[*].visited",
+      "op": "all>=",
+      "value": 1
+     }
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.soldier.life_speed",
+   "setup": [
+    "spawn soldier 2 {x+30} {y} life=150 speed=150"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==2"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.life==150%"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.speed==150%"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.soldier.calm",
+   "setup": [
+    "spawn soldier 2 {x+60} {y} aware=calm"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==2"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.aware==calm"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.soldier.despawn",
+   "setup": [
+    "spawn soldier 2 {x+30} {y}",
+    "sleep 6",
+    "despawn all"
+   ],
+   "wait_s": 2,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.state==gone"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.despawn_ms<=300"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.higgs.roam",
+   "setup": [
+    "spawn higgs 1 {x+30} {y}"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.ready_ms<=1000"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.higgs.ring_phase",
+   "setup": [
+    "spawn higgs 1 {x+30} {y} kind.ring=8 kind.phase=1"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.dist<=40"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.higgs.respawn",
+   "setup": [
+    "spawn higgs 1 {x+30} {y}",
+    "sleep 4",
+    "despawn all",
+    "sleep 1",
+    "spawn higgs 1 {x+30} {y} kind.ring=8 kind.phase=1"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group#2.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members#2.dist<=40"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.higgs.two",
+   "setup": [
+    "spawn higgs 2 {x+30} {y}"
+   ],
+   "wait_s": 15,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==2"
+    },
+    {
+     "read": "mstate all",
+     "expect": "group.members==2"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.higgs.two_then_cliff",
+   "setup": [
+    "spawn higgs 2 {x+30} {y}",
+    "sleep 15",
+    "despawn all",
+    "sleep 30",
+    "spawn cliff 1 {x+30} {y}"
+   ],
+   "wait_s": 20,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": {
+      "line": "^MSTATE row=group group=\\d+ kind=higgs owner=\\S+ state=gone ",
+      "op": "count==",
+      "value": 1
+     }
+    },
+    {
+     "read": "mstate all",
+     "expect": {
+      "line": "^MSTATE row=group group=\\d+ kind=cliff owner=\\S+ state=alive count=1 alive=1 ",
+      "op": "count==",
+      "value": 1
+     }
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.higgs.three_cycle",
+   "setup": [
+    "spawn higgs 3 {x+30} {y}",
+    "sleep 20",
+    "despawn all",
+    "sleep 30",
+    "spawn higgs 3 {x+30} {y}",
+    "sleep 20",
+    "despawn all",
+    "sleep 30",
+    "spawn higgs 3 {x+30} {y}"
+   ],
+   "wait_s": 20,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": {
+      "line": "^MSTATE row=group group=\\d+ kind=higgs owner=\\S+ state=gone ",
+      "op": "count==",
+      "value": 2
+     }
+    },
+    {
+     "read": "mstate all",
+     "expect": {
+      "line": "^MSTATE row=group group=\\d+ kind=higgs owner=\\S+ state=alive count=3 alive=3 ",
+      "op": "count==",
+      "value": 1
+     }
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.cliff.roam",
+   "setup": [
+    "spawn cliff 1 {x+30} {y}"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.dist<=15"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.cliff_ww2.roam",
+   "setup": [
+    "spawn cliff_ww2 1 {x+30} {y}"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.dist<=15"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.cliff_vn.roam",
+   "setup": [
+    "spawn cliff_vn 1 {x+30} {y}"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members.dist<=15"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.cliff.respawn",
+   "setup": [
+    "spawn cliff 1 {x+30} {y}",
+    "sleep 4",
+    "despawn all",
+    "sleep 1",
+    "spawn cliff_ww2 1 {x+30} {y}"
+   ],
+   "wait_s": 10,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group#2.alive==1"
+    },
+    {
+     "read": "mstate all",
+     "expect": "members#2.dist<=15"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.gun_ww1.place",
+   "setup": [
+    "spawn gun_ww1 1 {x+30} {y}"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.gun_demens.place",
+   "setup": [
+    "spawn gun_demens 1 {x+30} {y}"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.gun_rubber.place",
+   "setup": [
+    "spawn gun_rubber 1 {x+30} {y}"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.launcher.place",
+   "setup": [
+    "spawn launcher 1 {x+30} {y}"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.launcher_b.place",
+   "setup": [
+    "spawn launcher_b 1 {x+30} {y}"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.launcher_ww2.place",
+   "setup": [
+    "spawn launcher_ww2 1 {x+30} {y}"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.launcher_vn.place",
+   "setup": [
+    "spawn launcher_vn 1 {x+30} {y}"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.tank.place",
+   "setup": [
+    "spawn tank 1 {x+30} {y}"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.plane_ww1.place",
+   "setup": [
+    "spawn plane_ww1 1 {x+30} {y}"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.plane_ww2.place",
+   "setup": [
+    "spawn plane_ww2 1 {x+30} {y}"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.plane_vn.place",
+   "setup": [
+    "spawn plane_vn 1 {x+30} {y}"
+   ],
+   "wait_s": 8,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "group.alive==1"
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.porter.state",
+   "setup": [],
+   "wait_s": 1,
+   "asserts": [
+    {
+     "read": "porterstate",
+     "expect": {
+      "json_line": "PORTER",
+      "path": "alive",
+      "op": "==",
+      "value": true
+     }
+    },
+    {
+     "read": "porterstate",
+     "expect": {
+      "json_line": "PORTER",
+      "path": "position",
+      "op": "within_m",
+      "value": [
+       "{x}",
+       "{y}",
+       30
+      ]
+     }
+    }
+   ],
+   "cleanup": []
+  },
+  {
+   "id": "solo.spawnmode.off",
+   "setup": [
+    "spawnmode off"
+   ],
+   "wait_s": 15,
+   "asserts": [
+    {
+     "read": "mstate all",
+     "expect": "world.spawnmode==off"
+    }
+   ],
+   "cleanup": []
+  }
+ ]
+}
