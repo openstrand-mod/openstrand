@@ -7,7 +7,7 @@ stand-ins replaying s1's recorded animation in a circle around s0.
 Pass: both copies come online on the relay, each is told the other is near and shows him (a body and his name
 label); s1's walk is recorded with animation rows; s0 then shows 1 + GROUP_SWARM others, all connected and shown;
 the stand-ins receive s0's animation samples; both games alive; no fault record; saves unchanged; both slots verify.
-In broadcast mode, as the launcher's group play: `others_gear` and `others_carry` are on and each game must put the other
+As the launcher's group play: `others_gear` and `others_carry` are on and each game must put the other
 player's gear and carried cases on his body; a body that is parked, or hidden because its player went quiet (s1 paused
 for a few seconds), must have none of its own parts (Odradek arm, harmonica) visible, read from the game's entity flags,
 and the parts must be back when the body shows again."""
@@ -16,10 +16,10 @@ from pathlib import Path
 import kitenv
 N = kitenv.N; DS = kitenv.DS; TOOLS = Path(kitenv.TOOLS); W = Path(kitenv.W)
 LAB = kitenv.LAB; EV = Path(N + '-live')
-tag = sys.argv[1]; MODE = os.environ.get('GROUP_MODE', 'pairs'); swarm = int(os.environ.get('GROUP_SWARM', '12'))
+tag = sys.argv[1]; MODE = 'broadcast'; swarm = int(os.environ.get('GROUP_SWARM', '12'))   # broadcast: the relay's only mode (pairs was retired in 0.3.5)
 PORT = 47895; RPORT = 47896; KEY = 'group' + re.sub(r'\W', '', tag)
 RUN = kitenv.run_dir(f'group-{tag}')
-report = {'tag': tag, 'mode': os.environ.get('GROUP_MODE', 'pairs')}; t0 = time.time(); ok = True
+report = {'tag': tag, 'mode': MODE}; t0 = time.time(); ok = True
 def check(name, value):
     global ok
     report[name] = value; ok = ok and (bool(value) or name == 'saves_unchanged')   # real saves: a warning, never a failure
