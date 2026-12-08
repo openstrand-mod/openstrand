@@ -24,7 +24,17 @@ kit: see [docs/contributing/testing.md](../../docs/contributing/testing.md).
 - [The one-scenario harness (live/)](#the-one-scenario-harness-live)
 - [Game-free tests of the kit](#game-free-tests-of-the-kit)
 - [Gotchas](#gotchas)
-- [RE atlas details](docs/re-atlas.md)
+- [Topic pages](#topic-pages)
+
+## Topic pages
+
+| Page | Covers |
+|---|---|
+| [docs/group-smokes.md](docs/group-smokes.md) | What each group feature smoke asserts and how to run it; `bosses`, `mulesam`, `cutvote`, the case ledger smokes, the live-proof backlog |
+| [docs/bts-carts.md](docs/bts-carts.md) | The one-copy spawner, job, vehicle and editor smokes; held arenas, warriors and Higgs in `bosses`; the weapon wheel and floating carriers |
+| [docs/probes.md](docs/probes.md) | How a probe runs; `showcase`, `census`, the live matrix, the deploy guard; group play and server smokes; exact placement |
+| [docs/warm-and-fast.md](docs/warm-and-fast.md) | Warm sessions, stages, warm probes, hot reload, fast timers, fast source verify |
+| [docs/re-atlas.md](docs/re-atlas.md) | The static research tools on `ds.exe` |
 
 ## What the kit is
 
@@ -214,7 +224,9 @@ all pass. The default of `dskit prepush` is `input online shared exchange ui gro
 loopback `openstrand-server` and a named baseline.
 
 Group feature smokes also answer `dskit smoke NAME TAG --dry` (the config, the calls, the assertions and the ending as
-JSON, nothing launched). Their default timeout is 45 minutes.
+JSON, nothing launched). Their default timeout is 45 minutes. What each asserts and how it runs:
+[docs/group-smokes.md](docs/group-smokes.md). The one-copy smokes that spawn enemies, run jobs, drive vehicles and test the
+editor: [docs/bts-carts.md](docs/bts-carts.md).
 
 ### Input, the checkout's own server and group play
 
@@ -259,7 +271,8 @@ All use two copies, a loopback server with friends rules and baseline `ep3-28h` 
 
 A probe is not a regression: it automates the one-copy steps of a feature's live checklist, reads before anything
 writes, each new native call once and alone, and records what the mod logged. `dskit probe NAME TAG` runs
-`kit/probe_NAME.py` under the live lock; the probes are `ui labcmd showcase census matrix`. `--list` prints a probe's steps, `--dry` every `ds.py` call and the config without launching.
+`kit/probe_NAME.py` under the live lock; the probes are `ui labcmd showcase census matrix`. `--list` prints a probe's steps, `--dry` every `ds.py` call and the config without launching. Details, `showcase`,
+`census` and the matrix grammar: [docs/probes.md](docs/probes.md).
 
 - Report `<evidence>/probe-TAG-NAME.json`, written after every record, and `probe-TAG-NAME.log`. A record has `step`,
   `command`, the log `lines`, a `verdict` (`ok`, `unexpected`, `no line`, `skipped`), `native` and `faults`.
@@ -301,13 +314,16 @@ dskit warm down                          # the standard ending once; the lock is
 - `dskit probe NAME TAG --keep` leaves the copy running as a warm probe session and `--warm` probes on it (`labcmd` only).
   Each warm probe pays only its commands.
 
+The session file, what leaks between smokes, the refusals and the timings: [docs/warm-and-fast.md](docs/warm-and-fast.md).
+
 **Hot reload.** `dskit reload SLOT TAG` swaps the mod's reloadable feature module (`modfeat.dll`) into a copy that is
 already running, in seconds ([design](../../docs/design/hot-reload.md)). It builds the module with a fresh build text
 (skipped when sources and the last staged build match), copies it as `modfeat-BUILD.dll`, sends `reload` and waits for
 `FEAT loaded|reloaded` in the mod log, then checks that the game is alive and wrote no new crash record. Exit 0 on pass,
 1 on a failed reload or a dead game, 2 on usage or a copy that is not running. `--no-build` sends what is built. TAG is
 the copy's launch tag (`dskit warm status` shows it). Only code in the feature module reloads; a change to `mod.dll`
-needs a relaunch. The copy needs `puppet_probe`.
+needs a relaunch. The copy needs `puppet_probe`. Speed and the module's verbs:
+[docs/warm-and-fast.md](docs/warm-and-fast.md#hot-reload-of-the-feature-module).
 
 ## Fast timers
 
@@ -316,7 +332,8 @@ needs a relaunch. The copy needs `puppet_probe`.
 `--test-fast-timers` on every `openstrand-server` the run starts. Polling waits end sooner; fixed sleeps stay.
 `fast.py preflight` refuses a run when the checkout's config, built `mod.dll` or server, or the `mod.dll` deployed in the
 copies does not know the switch. The report carries `fast_timers`. A smoke whose assertion depends on a real clock is
-refused (`fast.CONFLICTS`; `DSKIT_FAST_FORCE=1` runs it anyway).
+refused (`fast.CONFLICTS`; `DSKIT_FAST_FORCE=1` runs it anyway). Which waits get faster:
+[docs/warm-and-fast.md](docs/warm-and-fast.md#fast-timers).
 
 ## Three copies (trio)
 
