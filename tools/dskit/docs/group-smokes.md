@@ -1,0 +1,623 @@
+# dskit: group feature smokes
+
+For mod developers: how the group feature smokes of `dskit` run, what each one asserts and the game facts they depend
+on. Part of the dskit documentation (index: [README](../README.md#group-features)). Paths are relative to `tools/dskit`.
+
+- [Running a group smoke](#running-a-group-smoke)
+- [What the smokes assert](#what-the-smokes-assert)
+- [Config keys and the feature guard](#config-keys-and-the-feature-guard)
+- [Readers and evidence](#readers-and-evidence)
+- [Setup shared by the smokes](#setup-shared-by-the-smokes)
+- [The four small group-play smokes](#the-four-small-group-play-smokes)
+- [Second batch: fights2, wasted, contracts, groupextras](#second-batch-fights2-wasted-contracts-groupextras)
+- [bosses](#bosses)
+- [Finding the shared locker in the terminal](#finding-the-shared-locker-in-the-terminal)
+- [vehicles2](#vehicles2)
+- [Case ledger smokes](#case-ledger-smokes)
+- [Convoy and job smokes](#convoy-and-job-smokes)
+- [hostile](#hostile)
+- [MULE authority: mulesam](#mule-authority-mulesam)
+- [Cutscene vote: cutvote](#cutscene-vote-cutvote)
+- [Backlog smokes and the live-proof backlog](#backlog-smokes-and-the-live-proof-backlog)
+
+## Running a group smoke
+
+All of them use two group-play copies, their own loopback `openstrand-server` with friends rules, and the baseline
+`ep3-28h` in both copies, unless a row below names another. Each name is registered in `kit/dskit`.
+
+```sh
+dskit smoke handover --help
+dskit smoke handover example --dry   # --plan is the same; game-free
+dskit smoke handover live1           # live: the settings file and a deployed feature build are required
+```
+
+The same interface works directly: `python3 kit/NAME_smoke.py --help` or `python3 kit/NAME_smoke.py TAG --dry`. Help and
+plans run before `kitenv`, baselines, slot configs, the live lock or any Windows tool; they do not read or write the
+copies. The JSON plan lists the config expressions, the symbolic `ds` calls, the assertions and the ending, and describes
+the scenario without executing those expressions.
+
+- Set `DS_MOD` to the mod checkout under test when it is not the checkout the kit is in.
+- Use a fresh tag each time (a tag is used once) and deploy the same mod and proxy build to both copies first
+  (`dskit deploy TAG`; `dskit smoke` does not deploy).
+- The group smokes are opt-in. They are not in the `dskit prepush` defaults.
+- The default timeout is 45 minutes (`DSKIT_SMOKE_TIMEOUT` overrides it), with time to finish the cleanup on termination.
+- A smoke built on `group_live.Live` has stages and a warm mode: see [Warm sessions](warm-and-fast.md#warm-sessions).
+
+## What the smokes assert
+
+| Smoke | What it asserts, from process and server state |
+|---|---|
+| `handover` | H offers and accepts a carried case; the giver loses exactly one and the receiver gains one in their carrier chains; the offer is in the game's info queue and that server handover finishes |
+| `lockers` | A seeded shared-locker mission reaches game memory; a real menu deposit reaches the visitor, a take wins once (the second take answers 409), and the depositor receives its server like |
+| `lostcargo` | Seeded lost-mission ids reach the visitor's handed list after a restart with a fresh tag; a simulated delivery reaches the owner's info queue once |
+| `mappins` | Three own pins (a single and a route) reach the server and the visitor map's state counters; the visitor's user-marker block stays empty; removing the route leaves one pin |
+| `supply` | Construction memory counts the giver's 50 metals in the correct own and net sets, then a stand-in's 30 in both; repair durability gains match and neither effect repeats |
+| `parked` | The visitor's online vehicle actor matches the parked truck's id, type and place; it goes when reclaimed; the visitor then takes the next copy and drives it over 3 m |
+| `rescue` | A real BT-caught porter gains blood, the helper pays (native readback plus memory gauges), the caught state remains, and a second transfusion within 10 s is refused without a second payment |
+| `signs` | A served sign appears once in both sign managers with the same owner, kind, place and phrases; its like update is observed; deletion removes it without touching own signs |
+| `zipline` | Two other builders' and the host's new ziplines stand and link both ways in both games; deleting one removes it from every link list |
+| `gestures` | At least one requested gesture plays; each played type reaches the visitor body's animation controls and ends; repeated input is paced and the visitor initiates none |
+| `deathphoto` | Photo Mode freezes one shown body for at least 15 s and resumes with zero body removals and no relay LEAVE; B's real fatal fall yields ordered DEATH stages, death-pose counters and collapsing, lying, hidden and alive body flags and controls |
+| `spectate` | A watches B through the mod's camera pushed on A's camera stack (route `stack`): the stack is one deeper with the pushed camera on top, 4.5 m behind B, never overridden; Esc during the watch pops it once and restores the stack top and input; a second watch pops when B leaves relay range |
+| `pullfree` | A capture and shadow recipe; N within 3 m adds one native kick bounded by the quarter-threshold cap, matching the progress memory with unchanged blood; a second N within 10 s adds no assist; the native release is only observed |
+| `together` | Both copies ready on the same generated DSR1 challenge; K on A starts both countdowns to the end; both run with `route.together`; the paired elapsed clocks agree within 300 ms |
+| `wasted` | Seeded wasted cargo reaches a native game's gateway answer before scripted gets, is handed only to the other player and is removed by a scripted take; halving one served generator's durability reaches the other game's construction memory through `group_wear` |
+| `contracts` | Server-only fallback: A's `setStrand` add of B is read by `getRelationships`, both calls are traced and `/coop/contracts?player=hostsam` lists B |
+| `groupextras` | Optional substeps: X-wheel Ready in the other's quick-chat log and both copies' `mod_status` counters; held-B aimed coordinates in the other's ping and queue; a stand-in's board order answered to both games' GETs; matching COLOURS rosters; the H carry and H vehicle load substeps are skipped here (`groupcarry`, `groupload`) |
+| `groupcarry` | s0 brought down for real (`GROUPCARRY_DOWN=catch` uses the pullfree catch, `fall` the deathphoto fatal fall): s1's help-marker line and `group_help` entry; s1's H carries him (`CARRY carrying`, `carried by`, `held at the back`); his mover holds him (state 2) within 0.6 m of a point 0.35 m behind and 0.25 m above s1; H again lets go (mover 0); the marker count returns to 0 |
+| `groupload` | The visitor's crate (handover's create and E) and the host's garage truck driven out (as `vehicles2`): beside it, H offers the crate onto the vehicle; the owner accepts, makes the case once and reads it back on his carrier; the visitor carries one fewer; `group_load` counts |
+| `fights2` | One owner and one visitor; component and record catcher health 100, 75, 60, each reached once; stopping only the owner promotes the same visitor catcher under a new fight id, without a clear or a health reset; its next hit reaches 50 once |
+| `launcherjobs` | See [Convoy and job smokes](#convoy-and-job-smokes) |
+
+The remaining smokes have their own sections: [`bosses`](#bosses), [`vehicles2`](#vehicles2),
+[the case ledger family](#case-ledger-smokes), [`jobconvoy` and `convoytraps`](#convoy-and-job-smokes),
+[`hostile`](#hostile), [`mulesam`](#mule-authority-mulesam) and [`cutvote`](#cutscene-vote-cutvote). The smokes written
+for features that had none are in [Backlog smokes](#backlog-smokes-and-the-live-proof-backlog).
+
+## Config keys and the feature guard
+
+`feature_smoke.py` checks the config key guard in the selected mod checkout before it reads a slot config or launches
+a helper. A smoke refuses a checkout whose feature parser does not know its keys, before any launch. Do not rename a key
+to get past the refusal. Keys keep the feature parser's spelling:
+
+| Smoke | Keys |
+|---|---|
+| `handover` | `group_handover` |
+| `lockers` | `group_cargo` |
+| `lostcargo` | `lost_cargo_notices` |
+| `mappins` | `group_markers` |
+| `supply` | `group_materials` |
+| `parked` | `parked_vehicles` |
+| `rescue` | `group_rescue` |
+| `signs` | `group_signs` |
+| `zipline` | `group_ziplines` |
+| `gestures` | `gestures` |
+| `vehicles2` | `rider_pose`, `vehicle_push`, `others_vehicles` |
+| `deathphoto`, `spectate`, `pullfree`, `together` | `others_death_pose`, `spectate`, `group_pull_free`, `route_together` |
+
+All config expressions are visible in `--dry`.
+
+## Readers and evidence
+
+- `groupstate.py` reads carrier chains, user pins, blood, caught state, animation controls, construction materials and
+  repairs and the info queue. `lockers_read.py` reads online missions and facilities. `zipline_records.py` reads zipline
+  records and links. Other assertions use the server's state or the mod's game-thread state reports.
+- Screenshots are not evidence. Only `vehicles2` and the lockers smoke's discovery mode take them, for the record.
+- The shared ending stops only the recorded games and this run's helper, restores the configs, checks the exact process
+  crash records, compares the real saves, verifies both slots and restores `ep1`. Missing or failed evidence fails the
+  smoke. Server traces are deleted at the end.
+- `python3 kit/enemypose.py AUTH_LOG PUPPET_LOG [--from T] [--to T] [--lag-max 600] [--clock t|wall]` (offline; any two
+  mod logs with `puppet_probe` lines) pairs each puppet `ENEMYPOSE` line with the authority copy's `mine` line of the
+  same member (epoch bits 40-47 of the key cleared). It interpolates the authority's pose at T minus the lag for lags
+  0..lag-max in 50 ms steps, over the joints that move more than 15 degrees and are not `MTP_*`, and prints per member the
+  best lag, the mean, median and p90 angle, the sample count and the 8 worst joints (JSON). Time is the line's `t`
+  (shared by both copies on one PC), or with a `SEQ WALLCLOCK_MS HASH` prefix `--clock wall`. Test:
+  `tests/test_enemypose.py`.
+
+## Setup shared by the smokes
+
+Both shared setups (`group_play_smoke.py`, `group_live.py`) start the server with `--policy friends --policy-set
+rankings=off` (`server_policy`). A copy signed in to the server asks for its ranking records after the save loads. A
+world without the ten-medal answer (before the server answered it) sent an empty `rw.ms`, and the game crashed reading it
+(`ds.exe+0x34598a0`, about 2.5 s after `AUTO in game`; the relay then showed the other copy `left` and `frames 0`).
+`signals_smoke.py` never signs in, so it does not meet this. Pass `rankings=True` to `setup` only for a rankings smoke on
+a fixed world.
+
+## The four small group-play smokes
+
+`deathphoto`, `spectate`, `pullfree` and `together` share `group_play_smoke.py` for setup, the `ep3-28h` baseline and the
+standard `Runtime.cleanup` ending. They take no screenshots; `--dry` includes the shared setup and the config keys.
+
+`group_play_read.py` adds its own folder to `sys.path` for Windows Python in isolated mode. Its camera, body and struggle
+modes only read memory. Its status mode calls the loaded `mod.dll`'s public `mod_status` export on a short remote thread.
+That needs CREATE_THREAD, VM_OPERATION and VM_WRITE rights on the process, verifies the recorded process's creation time,
+resolves the export in the loaded PE and writes only temporary thunk and JSON storage. A denied call, a timeout, a changed
+process identity, a short read or an oversized JSON fails the smoke; a timed-out call's scratch storage remains until the
+recorded game is stopped. No gameplay state is written. Paired status calls open both processes before sampling; the route
+clock comparison compensates the observation time and includes both calls' measured uncertainty. The body and struggle
+watches run at 50 ms, write state changes to the run's evidence and stop through an owned stop file.
+
+**deathphoto.** Photo Mode first, then death and respawn, so the photo check requires `others.removes == 0`.
+
+- F8 is the assumed PC Photo Mode toggle. `DEATHPHOTO_OPEN_PAD` and `DEATHPHOTO_CLOSE_PAD` override the semicolon-separated
+  pad lines (defaults `key F8 200;wait 1000` and `key F8 200;wait 500`). The report records the UI page and flags (slot 16
+  expected), `event`, frozen body samples and pause counters.
+- B is dropped 80 m above the level test spot with `puppet.ride place`; the fall must produce a real Down state, not a
+  reload that bypasses the collapse. The assumed Seam recovery is `key LMB 5000;wait 1000`; `DEATHPHOTO_REVIVE_PAD`
+  overrides it. If the game needs swimming back to B's body first, the default fails at `death_alive_logged`. No synthetic
+  Down or respawn is substituted.
+- A fast body watch checks `Is_Dead`, `Temporary_Bool0` and visible flag bit 1 through collapse, lying, hide and alive.
+
+**spectate.** Needs the mod's camera-stack route.
+
+- Before the watch the status says `stack_ready` and the stack's top (`Player+0xe8`, top entry minus 0x20) is the porter's
+  camera. During it: route `stack`, `pushed`, no `push_refusal`, the status camera on top in memory with the stack one
+  deeper, and the pushed camera (not the porter's, which stays still) 4.5 m from B's raised focus and behind him,
+  `camera_overridden` false.
+- Esc is pressed only while the watch is active (an Esc before the watch opens the pause menu): `pops` 1, `pop_skipped` 0,
+  stack and camera back. B then goes 300 m away during a second watch: a target-loss stop, `pops` 2.
+- A refused push without the mod's clean refusal fails at `*_stack_route` with `route: free fallback: ...` and the stack's
+  entries (vtable, mode) in the report. When the mod refuses cleanly (no safe camera exists to push in play), the line is
+  `SPECTATE refused: camera push refused (no plain camera to copy)`, the status is inactive with input free, the route
+  empty, no pushes, pops or writes, `camera_overridden` set (the roster's map marker), the stack and the porter camera
+  unchanged. That is `outcome: refused (map marker fallback)`, a pass; Esc, range and the roster marker are `skipped`.
+
+**pullfree.** A BT capture and a usable native phase 3 must last long enough for the watcher and the first N.
+
+- s1 shadows s0 at 2 m, as in `rescue`; the capture is bounded by `PULLFREE_CATCH_SECONDS` (600). Blood fallback and test
+  refills are off.
+- The fast watch correlates the logged V to W with process progress, the native kick, scale and threshold, and no receiver
+  blood change across that write; the helper's blood stays unchanged. Sampling must catch the write before another native
+  kick changes it. The second press comes after 4 s (past the helper cooldown) and inside 10 s, with no second accepted
+  assist. Natural later progress is not taken for another assist.
+- The native release is observed for up to 120 s: Caught and Is_Drag clear, an invalid drag handle, the phases seen and
+  death or void-out evidence are reported. If a clean release is not established, `release_result` says `skipped`; the
+  release is never required. A far-away third press and blood-fallback permutations are skipped.
+- `PULLFREE_PROBE=1` replaces the assist with a read-only probe (`group_play_read.py watchprobe`, 0.2 s while caught). It
+  reads every derived chain to the drag state (porter `+0x5460` controller `+0x54a0` DSPlayerState `+0x8a0`; porter
+  `+0x520`; the `+0x54c8` inventory's `0x800..0x900` pointers), the sub-state, phase and progress, and the caught controls.
+  No N is pressed, pull and rescue are off and s0's pad is replaced by a wait at the catch. Up to `PULLFREE_PROBE_CATCHES`
+  (2) catches of `PULLFREE_PROBE_SECONDS` (150) each; rows go to a `*-watchprobe-s0.jsonl` file in the evidence.
+
+**together.** Both baselines must reach the generated challenge's 10 m start zone near game coordinates 1145,295,165, and
+the relay must support RaceStart and RaceGo. `route_record_key` is the numeric VK 75 (K). The clock polling must complete
+accurately enough for the 300 ms bound, and both full countdowns are required in each mod log. The run ends at the shared
+start; the game's own races and rankings are optional and normally `skipped`. If the game issues `putRankingRecords`,
+the report keeps the call count and the numeric fields only. The account-bearing raw trace is deleted by the standard ending.
+
+## Second batch: fights2, wasted, contracts, groupextras
+
+These use `group_live.py` for the two-copy and server setup and the same `Runtime` ending. Deploy matching rebuilt
+proxies and mods and the wire identity to both copies first.
+
+```sh
+dskit smoke fights2 TAG
+dskit smoke wasted TAG
+dskit smoke contracts TAG
+dskit smoke groupextras TAG
+dskit smoke fights2 --dry   # plans without a Windows tool or DS_MOD
+```
+
+- **fights2.** Both porters reach the 668,252 BT area and the test commands start a single catcher. Reads validate the
+  component's owner and both life fields, not the manager's cached percent. The native lab hit subtracts N for `catcher
+  100+N`: 125, 115 and 110 give 75, 60 and 50; an incidental native hit can fail these exact checks. The visitor must have a
+  live, eligible copy at the owner's exit, and the server stays running. The relay offers a fight only within the fight's
+  map area, so the mod must set the catcher fight's area (each porter reports MAP area 200); otherwise the smoke fails at
+  `visitor_joins` within 20 s, before the catcher kills the owner's porter (about 75 s). `linked_servers` says `skipped`;
+  several real visitors and saved-game consequences are outside this two-copy smoke.
+- **wasted.** The mission id the baseline's spawn asks for (qid 226) must be fetched at startup; a different seeded id gets
+  no answer. A reflected `putWastedBaggages` is seeded before launch (so the smoke refuses a warm session), and the trace
+  must show the case in a native `getWastedBaggages` answer before any scripted get. Server-only gets and a delete then
+  check owner exclusion, exactly one case and removal. Unknown, and reported `skipped`: the upload action, the coordinate
+  units, native case realization and native pickup and delete. The wear fixture is the supply smoke's third-party
+  generator near Lake Knot. Both copies must build it and read a positive full durability. With its builder absent, the
+  lower server player number (s0) wins; only s0 is halved by a lab command, and s1 must log WEAR and converge in memory
+  within 2 % (at least 1). Load and repair grace can delay this up to 100 s. Natural timefall's rate and the game's reaction
+  beyond the durability field are not established by this controlled step.
+- **groupcarry.** The catch lasts seconds, so s1's H is pressed at once and again every 0.3 s for up to 8 s. The carried
+  game accepts only while its porter is down or caught and in play: a catch that ends first, or a fall that takes s0 to the
+  Seam, ends the carry. The report keeps both copies' CARRY lines.
+- **groupload.** The truck is the host's own garage truck, shown at the visitor (`RIDE partner vehicle made kind=2`); the
+  visitor stands 2.8 m to its right.
+- **contracts.** The game's menu path is not established, so the smoke reports `scope: server API only` and `game_menu:
+  skipped`. It uses each game's current login token from `world.json` afresh: a token kept from before the launch is
+  invalid once the native game signs in. It claims no menu interaction, cancellation or native contract display.
+- **groupextras.** Each substep records `passed`, `failed` or `skipped` with a reason; a failure after sending an action
+  fails the smoke. It never forces death or a terminal or garage sequence. Carry needs a down or caught porter and a ready
+  native hold; board needs an existing active order; loading needs a readable shown truck or bike plus carried resins, and
+  places the giver beside its outline. These three commonly skip on the untouched baseline. Quick chat depends on X+1
+  selecting Ready. An aimed ping needs a real HUD camera row (the fallback to the porter's feet fails that step). The colour
+  check compares the two 201 and 202 rosters; the visible native tint is not implemented and not claimed. A loaded crate
+  counts only after the native holder readback, not after a load request.
+
+`group_features_read.py` adds fail-closed readers for catcher and component state and for structure maximum durability
+(build 13300582). It adds its own folder to `sys.path` for Windows Python in isolated mode and takes no screenshot. Offline
+coverage, including missing MULE ids and double-damage and reset fight oracles: `tests/test_feature_smokes.py`.
+
+## bosses
+
+`dskit smoke bosses TAG` runs a boss fight with an owner and a visitor in two copies. The campaign mode needs a story
+boss fight (`BossBattle` bit 15 with fact 12 clear). The private room's Boss Battle replays set fact 12 and are excluded
+from the campaign mode by design, and no lab command starts a campaign boss. The smoke has three modes.
+
+**Campaign candidates.** `BOSSES_SAVE` is a comma list of up to three checkpoint names from the `full` baseline
+(default `quicksave21,quicksave22`; tags a, b, c). Each is loaded in both copies (`savebase.py SLOT full --only SAVE`),
+pictured in the world and after the wait (`SAVE-inworld`, `SAVE-after`, for the record) and its state bits named. If no
+boss comes within `BOSSES_WAIT` s (150), both copies walk toward s0's nearest catcher, or forward with W for
+`BOSSES_WALK_MS` (8000), then wait 90 s more. `candidates` in the report has each try; the first with `BossBattle` and a
+catcher in both is fought. A checkpoint after the boss lands in state `M650Beach` with no `BossBattle` and no catcher.
+Checkpoint headers (`[Slot]` Title and Detail, readable without decrypting) tell which order a save is at. Unknown: whether
+`quicksave21` loads and whether its order holds the boss.
+
+**Replay mode** (the default, `BOSSES_REPLAY=CODE`, default 287; `group_boss_replays` with `group_bosses`). Both copies load
+`BOSSES_ROOM_SAVE` (default `autosave6`: after the story, inside the distribution centre west of Capital Knot City, beside
+its terminal, so every boss is beaten and every row open), enter the private room, and send the replay code.
+
+- Both copies go to the room the game's way (`BOSSES_ROOM_PATH=terminal`, the default; `mod` keeps the mod's `privateroom 1`
+  request, which sets the PrivateRoom state but leaves Sam at the terminal with no replay started): settle and hold F at
+  the terminal, the first page's last entry Private Room or Firing Range (`BOSSES_ROOM_ENTRY=up`: UP once, the list wraps;
+  `down`: 9 DOWNs), ENTER, `BOSSES_ROOM_SUB` DOWNs (0) and ENTER, then the load. A picture `room-NN-...` and the `UI state:`
+  line follow each step (`room_steps`).
+- The room opens with a cutscene (`cutscene flags=PrivateRoom+Cutscene`, a Skip prompt bottom right). While the UI says
+  cutscene (up to 17 tries, about 60 s) the smoke clicks the prompt (`point 0.855 0.845 MS LMB`, 1500 and 3000 ms in turn)
+  and then waits for `UI state: gameplay` with PrivateRoom (`05-controllable`; `skips` lists the tries). The room counts as
+  entered only then.
+- In the controllable room (`busy flags=PrivateRoom+StayPrivateRoom`), the key `4` (Examine Figures) opens the figures; then
+  `replaycode CODE+256` starts the replay (the plain code does nothing). So `BOSSES_ROOM_STEPS` defaults to `tap 4;wait
+  3000` in every launch, and each code is sent as CODE+256 first and plain as the fallback. The replay's loading screen
+  waits at 100 % on a Resume Game prompt. After a start the smoke waits for the load, clicks Resume Game (`point 0.51 0.866
+  1500 LMB`) while the UI says loading and Skip on a cutscene, up to 40 tries, until play (`load_clicks`, `play_state`,
+  `in_play`). Only then are the catchers read (retried while the reader says `active catcher has no entity`), then `codeN`
+  and, 8 s later, `codeN-fight` are pictured.
+- `BOSSES_REPLAY=CODE` runs both copies: `privateroom 1` on both, 25 s, the code on both back to back. A copy whose replay
+  has not begun (fact 12 or its loading screen) within 20 s is sent CODE+256, then the plain code, alone (each send in
+  `replay.sends`); the begun copy waits at its loading screen meanwhile. Play means out of the room. A copy dead (GameOver,
+  PlayerDied, Annihilation) after the loads is `died_waiting`: ENTER on Return to Private Room, back to the controllable
+  room, and it starts again once, the slower copy first (`retried`, `fight_kept` for a copy still in its fight).
+  `send_to_play_s` has each copy's time from its last send to play; `replay_began_both` fails a copy that never began.
+- Checks: catchers up in both, fact 12 set in both (`replay_fact_12_both`, in place of the campaign's fact-12-clear check),
+  kind 111 or 112, `group_bosses.replays` true in both, then the shared owner and visitor and hits-once checks (one owner
+  and one joined visitor of the same fight and kind (110-112) in `mod_status`; the first boss part's life equal in both
+  games; the owner's hit (10) and the visitor's (15) reach both once; the owner applied damage and the visitor took states).
+  Both copies in `BossBattle` with an active catcher and fact 12 clear is the campaign form of the check (`REPLAY boss
+  replay runs 0, BossBattle 1`, the mod's `replay 0` watcher).
+- A UI read that is not taken reads as loading (`group_live.NOT_TICKING`): a long load can leave the mod not ticking, and a
+  `puppet.ui` request then stays pending. Pads and code sends that are not taken are recorded, not fatal, and the load
+  waits through up to 18 such reads (about 3 min; `not_ticking_reads` per copy). The warm `alive` checks are Windows' answer
+  for the recorded process (`Runtime.process_alive`: `ds.py alive` asked up to three times, then `tasklist` by pid), beside
+  the crash-record check; never a mod command.
+- Discovery of the room's controls: `BOSSES_ROOM_DISCOVER=1` adds pictures in the room at each of
+  `BOSSES_ROOM_DISCOVER_STEPS` (`|` between steps, `;` between pad lines) in the first launch. The default turns right four
+  times, walks forward twice, then holds F, holds E and clicks the middle of the screen, a picture after each; it stops at the
+  first step after which the UI shows a menu and pictures `BOSSES_ROOM_MENU` as `room-N-menu-J`; `menu_at` names the step.
+  The figurines are on the shelf behind the bed, to Sam's right.
+
+**Map mode** (`BOSSES_MAP=1`; s0 alone, one launch per code of `BOSSES_MAP_CODES`, commas and ranges, default 36-45, at
+most 16 codes, 31..63). It finds which Boss Battle menu code is which boss. Per code: `replaylog 1`, `replay 0`,
+`bosslife 1`, `privateroom 1`, 25 s, `replaycode CODE`, and `CODE+256` (the game's flag call first) when fact 12 does not
+come in 60 s. `map` in the report has per code the code that started it, the REPLAY and BOSSLIFE lines, the catcher types
+read from memory, the kind name and a picture (`codeN`); `codes` is the summary.
+
+| Code | Boss |
+|---|---|
+| 31 (287) | octopus |
+| 32 (288) | quad |
+| 33 (289) | titan (a golden BT with no catcher) |
+| 34 (290) | Higgs (Game Over in about 10 s) |
+| 35 (291) | whale |
+| 36-38 (292-294) | Cliff |
+
+Codes 31 to 35 are mapped; the 256 form is the one that starts the replay. The titan (289), Higgs (290) and Cliff
+(292-294) are read through `group_features_read.py boss`: the titan as a catcher through its damage component, Higgs as
+`higgs`, Cliff as `cliff` (life on their actors). The hits are the mod's `storybosshit 100+N` (the story-boss writer).
+Code 290 also sets `group_boss_higgs`, codes 292-294 `group_boss_cliff` (`BOSSES_HIGGS=1` and `BOSSES_CLIFF=1` force them
+for another code). This needs a mod with `storybosshit`.
+
+**Probe options** (map mode; read-only). `BOSSES_PROBE=1` runs `bossprobe_read.py` per code: `actors` (every live actor of
+the actor manager: unit vtable and class, id, LOD, entity class, place and distance to the porter, the destructibility
+candidate `full`, `damage`, `bonus` and `percent`, component classes) at 3 s and 10 s after play; a memory `scan` for
+classed entities within `BOSSES_PROBE_SCAN` m (150; 0 off; at most 60 s) begun beside the second; `after_pad_hit` after the
+pad lines of `BOSSES_PROBE_HIT` (default two punches and an aimed shot attempt; empty: none); `t30` 30 s after play;
+`after_hit` after `catcher 110` on a catcher boss. Every probe has Sam's blood (`porter_blood`), every active catcher record
+(`catcher_records`, with the record percent) and, for each near body, `boss_health`: the titan's damage component and
+state block (life `+0x50`, full `+0x54`, 18 parts), Higgs's actor (phase `+0x154`, life `+0x158`, phase full lives
+`+0x160..`, the game's ratio), Cliff's actor (life `+0x160`, MaxLife `*(+0xb8)+0x20`) and each damage component's first
+0x200 bytes in hex. `probe_summary` per code has the states, the units of unknown kind (`vtable:class:live/count`), the top
+three `boss_candidates`, `bosses` and `blood`; the scan's `outside_actor_manager` lists bodies no actor holds. Example:
+`BOSSES_MAP=1 BOSSES_PROBE=1 BOSSES_MAP_CODES=33,34 dskit smoke bosses TAG`.
+
+The further `bosses` options (`BOSSES_SPAWNFAR*`, `BOSSES_ARENAKEEP*`, `BOSSES_WARRIORS`, `BOSSES_HIGGS=world`,
+`BOSSES_MISSIONSTART`, `BOSSES_MISSIONCHECK`) are described in [BTs, carts and the wheel](bts-carts.md).
+
+## Finding the shared locker in the terminal
+
+The terminal's first page lists Take on Orders, Make Delivery, Claim Materials, Recycle, Private Locker, Garage, Fabricate
+Equipment and Private Room or Firing Range. The shared locker exists only when the player is signed in to a server.
+`LOCKER_DISCOVER=1 dskit smoke lockers TAG` runs the lockers setup (server, both copies signed in, the stand-in's deposit,
+the host at the terminal with a crate on his back, the terminal opened by `TerminalOperation`), then takes screenshots
+instead of the put and the take, in the evidence folder as `PREFIXTAGb-disc-...png`:
+
+- `top-00-first`: the first page as opened.
+- per entry of `LOCKER_DISCOVER_ENTRIES` (default `private:4,delivery:1`, `NAME:DOWNS` from the top): `NN-top` (UP x12),
+  `NN-pick` (DOWN n), `NN-enter` (ENTER), `NN-down1..8` (`LOCKER_DISCOVER_DOWNS`), `NN-tabE`, `NN-tabQ`, `NN-tabRB`,
+  `NN-tabLB` (`LOCKER_DISCOVER_TABS`, `;`-separated pad lines), `NN-back` (ESC up to 3 times until the first page's `page=`
+  token is back; the terminal is reopened if it closed).
+
+The report's `discovery` lists every shot with the pad lines since the previous one and the mod's `UI state:` line read
+after them; `discovery_reader_s0` says whether the host has handed online missions. `LOCKER_DISCOVER_SLOTS=0,1` repeats
+the sequence at the visitor's terminal (`disc-s1-...`; the stand-in's case is handed to him). `LOCKER_DISCOVER=1 dskit
+smoke lockers --dry` prints the sequence. Write `LOCKER_PUT_PAD`, `LOCKER_TAKE_PAD` and `LOCKER_VIEW_PAD` (semicolon-separated
+pad scripts) from the shots.
+
+Unknown: the shared-locker menu navigation on the default pad scripts, the seeded lost cargo's world spawning and pickup (only
+handed missions and a simulated delivery are asserted), BT capture and rescue timing, native gesture message availability
+and the native readers' layouts on other builds. Zipline riding is a separate live check; the zipline smoke proves its
+network and cleanup. Game-free coverage proves none of these: `tests/test_feature_smokes.py`, `tests/test_kit.py`.
+
+## vehicles2
+
+`vehicles2` covers the mod's seated rider and solid vehicles, in about 15 minutes. The host drives the garage truck out as
+`vehicles_smoke.py` does and sits in it. The visitor's state is read with `vehicles2_read.py`: `rider` gives the porter
+pose, the mover state, the `Is_Vehicle` byte, `Vehicle_Type` and the entity poses and classes; `watch SECONDS` samples the
+same every few ms in the background while the smoke acts, so "within a tick" is judged from samples, not from log lines.
+Its geometry (keep-out box, cab seat, separating axes) copies the mod's rules and is unit-tested. The report keeps every
+measured distance and time beside each verdict; the picture `TAG-seated.png` is for the record only.
+
+Checks: placed inside the host's shown truck, the visitor is outside its box within a tick; J seats him (mover held,
+`Is_Vehicle` bit 4, `Vehicle_Type` 1.0, cab seat within 0.2 m); he is carried 30 m on the seat; put back from 6 m above it;
+J sets him down on the ground, not falling. Step 6, the push, uses the visitor's own garage truck (no bike is established
+for him on `ep3-28h`): placed where the host stood to get in, F, out of the garage, then W in 1.5 s steps toward the host's
+parked truck 30 m ahead. `VEHICLES2_PUSH=try` (default) reports it without counting it, `required` counts it, `skip` leaves
+it out. A counted push means the truck driven into the host's parked one is pushed out within a tick and stays upright.
+
+Assumptions: `puppet.ride place` moves a porter the mover holds (step 4; if the hold puts him straight back,
+`height_lifted_seen` is false and the reseat is untested). The mod's `PASSENGER riding at ... seat at ...` lines compare a
+tick-start pose with the previous tick's target, so at speed one frame of lag (about 0.3 m at 10 m/s) can exceed 0.3 m
+(`carried_seat_gaps_m`; the at-rest check is separate). The host's 30 m in 3 s of W holds is clear ground. The visitor's
+truck follows the host's line closely enough to meet the parked truck from behind (`push_approach` lists its place in the
+host truck's axes after each step). `VEHICLES2_TICK_S` (0.1 s) is a tick at the copies' frame rate.
+
+## Case ledger smokes
+
+The case ledger (`case_ledger` in the mod config; server rule `cargo=on`) tracks each case's holder across both games.
+Terms in the checks: `CASES` lines are the mod's ledger log lines; a record `rec` has a location (`loc`), a carrier
+and `holder84` and `slot90` fields.
+
+| Smoke | What it asserts |
+|---|---|
+| `caseledger` | s0 creates a Resins crate on the ground; the server lists one ground case and s1's game makes exactly one copy (`CASES create`). With s0 standing at it (it holds the lease), s1's E leaves the copy on the ground (`CASES veto record`, `rec` loc 1, `+0x204` bit 31). With s0 20 m away, s1's E carries it, s0's copy is deleted and the server's porter holder is s1's account. The end has one record, one live ledger case, no CASES refusal and no fault |
+| `storyledger` | Story units in the ledger (`case_ledger`, `group_orders`, `share_story_cases`; always cold; baseline `ep1 --only autosave1`). Both copies carry order 10's four cases. Within 40 s one game holds all four (server: `u10.0`..`u10.3` porter, his account) and the other none. The holder sets one down (grip `key LMB+RMB 5000` then `puppet.cargo hand 7`, the top of his back), the other shows it lying and the server says ground; the other picks it up (0.9 m, E), the holder's copy goes, the server shows the new porter. The holder's partial hand-in of the three turns them delivered; the other game keeps its rows open with arrived copies at the terminal (`CASES arrive`). The other completes the order with his unit and the three, then the first with the arrived copy (result 4, order 20). No CASES refusal, no fault |
+| `ledgerstorage` | A ledger case in the porter's own storage (always cold). s0 makes a Resins crate and picks it up (server: one case, porter, his account; s1's copy gone). The truck part (garage truck driven out; `LEDGERSTORAGE_LOAD_PAD` loads the crate, `LEDGERSTORAGE_TAKE_PAD` takes it back) and the locker part (terminal; `LEDGERSTORAGE_LOCKER_PAD` puts it in the private locker; save, title screen, Continue) run the cargo menu and terminal scripts in `DEFAULT_PADS`: F held beside the truck, Load onto Truck or Carry on Back, Private Locker then Place in Private Locker, each page's Confirm clicked at 0.234 0.80 (ESC would undo the changes; the row counts are `ep3-28h`'s). `LEDGERSTORAGE_*_PAD` overrides one; empty skips it (`optional`). Observed, never judged (`observations`): s0's record (`rec`: loc, carrier, holder84, slot90), the `CASES put` and `take` lines, the server's place (vehicle or shelf, carrier). Hard: one new ledger case at every look, no copy in s1's game while it is stored, after the reload the hello is answered and the server's case unchanged, no CASES refusal, no fault |
+| `ledgerplaces` | A ledger case in more places (always cold). s0 makes a Resins crate and picks it up, then stages that each skip with a reason when their pad variable is empty or their precondition fails. `cart`: a real Floating Carrier set down as a cargo record (`puppet.cargo cart 2`, 8 s, `cartlink 1` names the cart id), the crate put on it by `puppet.cargo tocart 1` (record loc 2, carrier 2, holder84 = the cart's id; server place cart, carrier = that id), `LEDGERPLACES_CART_PAD` (`tap E`, never F: a short F detaches the cart) takes it back (server porter), then `cartdel`. `room`: at the Lake Knot terminal (walked, never placed), `LEDGERPLACES_ROOM_PAD` (Private Room DOWN x9, three ENTERs) enters the room with the crate on his back (record carrier 1, no `CASES put`, `take` or `make`, server case unchanged); the room is left by `leave_room` (real mouse look via `ds keys look:300:0`, then `1`, until the UI loses PrivateRoom; `puppet.cargo roomexit` only as a soft fallback). The room's own storage is untested. `share`: `LEDGERPLACES_SHARE_PAD` donates the crate (Share Locker DOWN x5, Donate, crate DOWN x9, Place in Share Locker, Confirm, OK): the ledger marks the case gone and the server stores a share-locker mission; the other game gets it only at its next start, so the claim is not part of the smoke. Observed, never judged: `observations`. Hard: at most one live new ledger case at every look, no copy in s1's game, the room crate still carried and the ledger silent, the share case gone, no CASES refusal, no fault |
+| `ledgerdeath` | A ledger case through its porter's death. s0 makes a Resins crate and picks it up (server: one case, porter, his account; s1 shows no copy), then dies by deathphoto's fatal fall carrying it (placed 80 m up; `DEATHPHOTO_REVIVE_PAD` brings him back) and respawns. The fall destroys the crate, the ledger marks it `gone` and no copy exists anywhere. Observed, never judged (`observations.died`, `respawned`, `final`): s0's `CASES put`, `lose` and `gone` lines, the server's case (where, holder, place), s0's and s1's records of it near the fall and respawn places, what s0 carries. Hard: at most one live ledger case, neither game has two records, when the server lists it on the ground or lost s1 has at most one copy within 40 s, both alive, no CASES refusal, no fault |
+| `handprompt` | The native hand-over prompt (`handover_prompt` with `group_handover`; `case_ledger` off). Stages: apart (s1 20 m away, s0 carries a crate: no `HANDPROMPT shows giver`), near (s1 2.5 m in front: `HANDPROMPT shows giver Visiting Sam` within 15 s, status `handover_prompt.showing`), offer (s0's H: `shows withdraw` in s0, `shows taker Host Sam` in s1), take (s1's H: handed and received, the crate on s1, `shows none` in both), clean (alive, no fault, no HANDPROMPT `refused`, no `hook not installed`). Observed, never judged: a picture of s0 (near) and s1 (offer) with the HUD corner cropped (`*-hud.png`, the region is a guess), the status at each look, whether s1 shows giver again. The keyboard source of the prompt reports 1 and 2, not 0 |
+
+## Convoy and job smokes
+
+These run a job (see the mod's job documentation) in two copies.
+
+**jobconvoy.** A convoy job of two. s0 sets off a catcher boss trap in the 668,252 BT area, offers its fight and s1 joins
+as a visitor without a fight of its own. At the stage's end both post `catcherat_end 101`. At the camp both post
+`mulereinforce 2` (s1's from the convoy), both release their MULEs and finish.
+
+**convoytraps.** A convoy job of two with spawn traps, per the option `games`, stage by stage. It is a `group_live.Live`
+smoke: cold or `--warm`, `--from STAGE`. Each stage resets the registry (`mreset`), writes and loads its own job
+`jobs/ct*.dsjob.json`, and s0 sets the trap off 40 m east of `CONVOYTRAPS_AT` (1145,295,165). Nicknames are HostSam and
+VisitSam (a trap's `player` takes no space); `lab_godmode` is on. `--dry` prints each stage's job, commands and checks.
+Warm: `dskit warm up TAG --for convoytraps`.
+
+| Stage | What it asserts |
+|---|---|
+| `games_all` | Both copies list the MULE group (`mstate all`, the tag from each copy's `JOB action spawn ... tag K`); a `who=each` message appears once in each |
+| `games_trigger` | s0 only |
+| `games_player` | VisitSam (s1) only |
+| `possync` | A follow MULE: s0 steps 20 m, s1's copy comes within 3 m within 2 s (`spawnmembers`). With `CONVOYTRAPS_ENEMIES=off` (server `--policy-set enemies=off`, mode `enemies_off`, `possync` alone) it is never within 3 m |
+| `shared_life` | An octopus (`CONVOYTRAPS_BOSS`): `traplife K0 0 55` in s0, s1 at most 61 % within 2 s |
+| `cleared` | `killgroup tag K0` in s0 (the mod's `despawn` is used, and the check skipped, when the build has no `killgroup`); none alive in s1 within 2 s. With s0 150 m away, its `until.far` copy expires (TrapGone) and s1's goes |
+| `handover` | A follow MULE with `sync=authority` forced (`CONVOYTRAPS_HANDOVER_KIND`, default `mule`; `CONVOYTRAPS_POSSYNC_OPTS` merged). Last in the default set. Needs `puppet_probe` from the lab config |
+
+The `handover` stage in detail: `authority tag K` in both copies once the MULE walks beside s0 (s0 `mine yes`, s1 `puppet yes
+asleep yes`, one epoch). s1's porter is put 3 m and s0's 40 m east of the member as s0 reads it, polled each second
+(`CONVOYTRAPS_HANDOVER_S`, 20) until s1 reads `mine yes`, s0 `puppet yes` and the epoch is one up. Then both porters hold
+for `CONVOYTRAPS_HOLD_S` (20) s with a picture at each end: s1's ENEMYANIM `said` and s0's `heard`, `writes` and `places` grow.
+`enemypose.py` runs over the hold (s1's log is the authority, s0's the puppet; the reverse over the start; the ENEMYPOSE `t`
+clock) and gives a MULE puppet median angle under 5 degrees (`handover_pose_follows`; another kind is only recorded in
+`values.handover`). `CONVOYTRAPS_STAGES=handover` runs it alone; warm `--from handover`.
+
+**jobs.** `dskit smoke jobs TAG` (one copy; it WRITES the game and needs a mod with the job runner and the spawner
+commands). It is described with the other one-copy spawner smokes in [BTs, carts and the wheel](bts-carts.md#jobs).
+
+**launcherjobs.** The launcher's Jobs tab. The real launcher window of s0 (`--dev-direct --prepare-only --group-host`,
+minimized, never focused) is driven by window messages only (`launcher_ui.py`: the control ids from `launcher/main.cpp`'s
+enum, a press as its WM_COMMAND, the tab by TCM_SETCURFOCUS, texts and rows read back) against the checkout's server on
+loopback (port 49100, `job_actions=message`, `job_board=off`). Steps: the published job is listed, filtered, liked (the
+server lists 1 like) and copied (the clipboard holds the server's `DSJ1-` string; the user's clipboard text is put back); a
+cut string is refused with its reason; a job of a higher tier is shown with the rule and without a mode list or Queue; the
+job is queued (s0's `launcher.ini`). Then, as `launchergroup`, the launcher writes both configs (s0's has `jobs`, `job`,
+`job_mode`; s1's no `job`), both copies launch and s0's log has `JOB loaded ID vN` exactly once. Window-only facts are
+soft steps (`steps`, `soft_failed`); server, clipboard, ini, config and log facts are checks. Gap: the launcher clears its
+queue only when it starts the game itself, so consumption and the following launch are not checked. Both `launcher.ini`
+files are put back.
+
+## hostile
+
+Hostile mode: `hostile` in both copies, the server with `--policy-set hostile=on`. A hostile race is written to both copies,
+loaded (`load hostile hostile`) and started together by s0 (`go`): both running, one convoy, mode hostile.
+
+- At 2 m apart and 8 m out of the start, each shows the other, `field` 2 and a place.
+- `puppet.job shove` on s0: s1's `JOB hostile shove from Host Sam landed`, `hits_landed` 1, its stamina (`ui_game.py`) down by
+  at least 30 % of the maximum and not below 20 %; s0's `Your shove landed on Visiting Sam`; a second shove 3 s later is
+  refused (`hits_landed` still 1).
+- Soft steps with a picture of each copy. A failed run keeps `last_lines` (60 JOB and HOSTILE lines of each copy).
+- `HOSTILE_PARTS` (default all; `shove` alone runs the first part with a job file in both copies) adds: the job with
+  `"pvp": {"actions": ["shove", "battery"], "friendly_fire": false}` published by s0 and fetched by both with a job token
+  (`online_server`, `job_token`; accounts hostsam, visitsam).
+  - `battery`: the immunity waited out, `puppet.job battery` on s0 (`JOB hostile battery asked`, `... SERIAL at Visiting
+    Sam`); s1's `JOB hostile battery from Host Sam landed: battery B -> A` with the drop 40 % of the maximum (floor 20 %;
+    `ui_game.py`'s battery), its stamina not lower; a second drain 2 s later `refused`.
+  - `score`: both to the finish in 8 m gotos, `JOB hostile score {...}` in both logs (s0 2 landed and 0 taken, s1 0 and 2,
+    `ms`), s0 told `Hostile result: 2 hits landed, 0 taken.`, the caption's last line read from the telop's lines (soft),
+    `GET job-board` rows with `score` (`ms` = the row's), `puppet.job board`: `JOB board score`.
+  - `rules`: a job with `"pvp": null` on s0: `JOB hostile battery not sent: action disabled by this job` (soft).
+
+## MULE authority: mulesam
+
+`dskit smoke mulesam TAG [--warm [--from STAGE]]` (warm: `dskit warm up --for mulesam`). Two copies, one server, and one
+job per stage whose spawn trap makes MULEs with `games=all owner=trigger sync=authority` (the mod's job documentation,
+"Authority"). `MULESAM_STAGES` picks stages. Everything is judged from `authority tag K`, `spawnmembers`, `porterstate`,
+`animvars`, `lifestate` and `mstate` reads, never from a picture. Targeting stages keep the Sam that is not targeted at least
+25 m from the fight, asserted from process state (`<stage>_far_ge_25m`). `--dry` prints the jobs, commands and checks. Ports
+48020 and 48021. Game-free: `python3 kit/runtests.py -k mulesam` (a fake pair of copies with the mod's authority rule and 15
+mutants). The pure helpers of `convoytraps_smoke.py` are reused through `smokehead.load_head`.
+
+| Stage | What it asserts |
+|---|---|
+| `engage_s0`, `engage_s1` | The near Sam's game owns the member and the other holds a sleeping puppet, with the copies within 1.5 m for 10 s; attack records or blood |
+| `switch` | The far Sam walks to 6 m: authority within 4 s, the woken copy fights, pose median at most 6 degrees |
+| `threat` | A simulated hit by s1 on its puppet: authority to s1 within 2 s |
+| `hit` | A knock-out: s0's copy is down within 2 s, both are down, one is beaten |
+| `spread` | 4 MULEs, both Sams among them: split, at most 6 hand-overs in 30 s, no double claim over 1 s, polled at 5 Hz |
+| `unable` | The `authority able` rule |
+| `punch` | s1's porter is put 1.4 m from the member's current place, facing it, and 12 presses of `MULESAM_PUNCH_BUTTON` (V, the game's Melee key) 500 ms apart follow; s1 is stood up first when he rests; each press is read back from his action flags. `mulehit stats` captured grows in s1 and replayed in s0, `ENEMYHIT replayed` from s1's id, the member is hurt, threat in both. Skipped unless `MULEHIT installed yes` in both |
+| `swing` | s1 1.5 m beside a MULE fighting s0, 20 s, authority pinned on s0, `godmode off` in s1: blood kept, swings cut |
+| `camp` | `MULESAM_CAMP=1` only, with `group_enemies` and `group_enemy_authority`: the world's camp MULEs via `worldmules` and `WORLDMULE` lines (the line format is a guess until the verb exists) |
+| `lost` | Last: s1 leaves. Skips unless `MULESAM_DISCONNECT='FILE LINE'` names a lab verb that drops s1's relay link (the kit has none that stops no game) |
+
+The far-Sam rule is not applied to `punch` and `swing`, which are about damage delivery.
+
+- The `threat`, `hit` and `unable` stages use the lab verbs `enemyhit tag K member M LIFE STAMINA KIND` and `authority able
+  no|yes`. They skip, with the reason, when the mod answers unknown or nothing. The hit's arguments are `MULESAM_HIT_THREAT`
+  and `MULESAM_HIT_KO`. `lifestate`'s field names are read as `key=value` words and its first answer is kept in the report.
+- `spread` at 6 m cannot split by the mod's 8 m rule (two Sams 6 m apart differ by at most 6 m in distance to a member):
+  `MULESAM_SPREAD_M=20` gives a reachable split. `MULESAM_GODMODE=off` lets the target's blood fall (default on:
+  `lab_godmode` in both copies, attack evidence from `animvars` only).
+- `threat_authority_in_2s` needs both games' rows to agree but takes its time from the games' own lines, watched in the mod
+  logs every 0.05 s from the command (s1's threat claim and s0's `player P took it`; the reads' time when a line is
+  missing). Measured polling: `ask()` reads the log every 0.05 s (a read costs 0.11 s, not 0.35 s) and the spread poll runs
+  at 5 Hz (p90 0.26-0.5 s). The authority rows carry `sams pP:D,..`, the Sams and distances each game decides with.
+- Hand-over in the mod: the copy a game wakes at a hand-over starts from the old authority's last said life and stamina
+  (`ENEMYHIT carried ...`, checked by `threat_damage_carried`); without that the woken copy kept its own puppet pools and
+  every blow the old authority's copy took was undone. A trap started again makes the same member keys, so a member of a new
+  spawn starts over at (owner, epoch 0); otherwise one game kept the last spawn's authority while the other had forgotten it.
+- `punch_member_hurt` reads the authority's copy: each read's `mine yes` row compared within one owner and epoch (rows carry
+  `stamina` now and full), or an `ENEMYHIT settled` fall in either game. After the threat hand-over s1's fists hit his own
+  awake copy.
+
+Game facts behind `punch`:
+
+- The scripted GAMEPAD does not reach a copy that is not the foreground window (a 4 s `stick 0 1` moved s1 0.00 m, `key W`
+  walked him), so pad buttons never strike; the keyboard and mouse path does (raw input on the game thread).
+- The copies' `bindings.cfg` binds `Action_kDSFunctionAction_Melee` to V (Mouse_Button4). `tap V 120` gives
+  COMBO_ATTACK_STATE and COMBO_STATE at +0.25 s and COMBO_ATTACKING for about 0.15 s. LMB is Fire and the left hand's side
+  action (TRY_GUARD_MODE and TRY_GUARD_IS_LEFT).
+- An idle porter sits down and naps by himself within a few minutes (action flags 91 TAKE_A_BREAK, 93 _SLEEPING, 94 _NAP). A
+  `place` keeps him asleep and the Melee key does nothing then. Sitting (flag 91 only), `key W 800` stands him up (`key W 150`
+  does not). Asleep, W does nothing and `tap C 150` wakes him to sitting first. The flags are read with
+  `group_features_read.py PID porter_action` (bit N of `*(porter+0x54c0)+0x5b0`, EDSPlayerActionFlagExported).
+- The `place` facing is exact: the forward row of `entity+0xe0` reads back the asked heading and matches the walking
+  direction.
+- Whether a replayed fist hurts the awake copy varies: the MULE's own reject predicate (DSMuleDamageComponent vfunc_21,
+  `0x2afd7a0`) refuses fists in some AI and animation windows of a fight. Of 3 to 4 replays, between 0 and 3 landed. The mod
+  hands the authority to s1 after about 4 presses (threat), and s1's own fists then knock its copy out.
+
+## Cutscene vote: cutvote
+
+`dskit smoke cutvote TAG [--rule majority|all|host|each] [--dry|--plan]` (`cutvote_smoke.py`, a `group_live.Live` smoke,
+always cold: it completes order 1 and plays its cutscene chain, so it refuses `--warm`). The server rule is `cutscene_skip`
+(default `all`). Two copies start on `ep1 --only autosave1` (both at order 1's terminal with all four cases;
+`share_story_cases` off, `group_orders` on), and the server starts with `--policy-set cutscene_skip=RULE`. The games' own
+setting stays `each`, so the rule is the server's.
+
+The cutscene driver and helpers come from `storydrive.py` (`classify`, `action_for`, `parse_orders`, the Skip click and the
+pause dialog's Skip). The terminal recipe is `storyledger`'s (a copy of its constants). Judged from process state: UI state
+lines (flags, page), the mod's own `CUTVOTE` and `CUTSCENE` lines, the answer to `puppet.ui cutvote state` (`CUTVOTE source=
+id= occurrence= active= skippable= each= allow= attempts=`), `missions.py` rows and the recorded pids' crash records. Times
+are this script's clock when it read a line (0.5 s resolution; the mod log has none). Pictures are never judged.
+
+| Stage | Passes when |
+|---|---|
+| `see` | Both show each other, rows and cases as at the start (order 10 Progress, four open rows, four cases carried); `cutvote state` answers in both and says `each=0` (`each=1` under rule each) within `CUTVOTE_RULE_WAIT_S` (40): the server rule reached the mod |
+| `hand_in` | One confirm press per game (more open the animation's pause page; a terminal list still up is pressed again, at most twice). The hand-in animation (about 40 s, a scene the mod counts) and the Results screens are waited for (90 s), stray pause pages closed with ESC. s0 confirms Complete Order; s1 starts its terminal at once (`CUTVOTE_START_GAP_S` 10) and confirms within `CUTVOTE_HANDIN_GAP_S` (30) s. The Results screens are clicked away in both together (s0 waits up to 40 s for s1's). Both reach the first real cutscene (flags Cutscene, no TerminalOperation, no SystemPause) within 180 s |
+| `identity` | No state answer says `each=1` and no log says `menu interception unavailable` while the rule is not each. In a skippable scene both name the same id and source (identity lines and state answers; every id with its time and origin in `values.identity.ids`); a mismatch fails. `clean.id_reuse` lists every scene per game (occurrence, id, source, time), the ids that came back for another occurrence, and whether the two chains are equal |
+| `blocked` | (majority, all, host) s0 (host rule: the non-host copy) asks as a player does (click on Skip, then the pause dialog's Skip if it opens). For 10 s no UI state leaves the Cutscene flags (the DemoPause page opening and closing is neutral), no new identity, `allow=0`; the planner says `you voted to skip`; s1 has no decided line and is still in the scene. Pictures `cutvote-blocked-s0` and `-s1` |
+| `agree` | The other player asks too: both leave within 15 s of the press sequence |
+| `hold` | In the next scene (both in one, skippable) the first asker holds F10 for 3.5 s (`key F10 3500`; the mod's `keyFree(0x79)&&modKey(0x79)`, `Vote::holdSkip` 3 s): it leaves within 10 s with the planner line `skip held: skipping alone`; s1 stays in the scene, no decided line, still answering, no crash record |
+| `each` | (rule each, instead of blocked, agree and hold) The first asker's press ends the scene in that game within 10 s; the other game is not taken along |
+| `rest` | Both driven to gameplay with ordinary skips, both pressing in the same round; order 10 result 4 and order 20 under way in both. When neither game leaves a scene for 60 s (`CUTVOTE_NOBODY_S`) that is recorded (`values.rest.nobody_could_skip`; the check `nobody_could_skip_never` fails) and F10 is held in both |
+| `clean` | Alive, no CRASH or HANG record, no error line among CUTVOTE and CUTSCENE lines (error, exception, assert, fatal, crash, abort, unavailable, did not skip, not answering), and the two games' chains name the same ids |
+
+Under rule each the stages are `see`, `hand_in`, `identity`, `each`, `rest`, `clean`; otherwise `see`, `hand_in`, `identity`,
+`blocked`, `agree`, `hold`, `rest`, `clean`. A vote does not skip, the other player's agreement does, and a held F10 skips
+alone.
+
+Every wait has a timeout. The whole run is bounded by `CUTVOTE_TOTAL_S` (2400); a scene that stays unchanged for
+`CUTVOTE_STUCK_S` (240) s with the skips pressed fails `rest`. The ending is the normal one (games stopped by recorded pids,
+configs restored, crash records read). Other knobs: `CUTVOTE_BLOCK_S`, `CUTVOTE_AGREE_S`, `CUTVOTE_HOLD_S`,
+`CUTVOTE_EACH_S`, `CUTVOTE_SCENE_S`, `CUTVOTE_REST_S`, `CUTVOTE_IDENT_S`, `CUTVOTE_RESULTS_HOLD_S`, and `CUTVOTE_HOST_SLOT`
+(0: the first account's copy is assumed to be the server's owner, the host of rule host).
+
+Unknown: the timing numbers above (10 s, 15 s, 10 s, 60 s, 3.5 s); that the DemoPause page string contains `demo_pause` (the
+MovieMenu one is guessed as `movie_menu`) and that a pause page keeps the Cutscene flag or is at least recognised by its
+page; that the virtual pad's Skip click (`point 0.855 0.845`) and the pause dialog's `tap RIGHT, tap ENTER` reach the
+interception and become a vote; that the planner's `1 of 2` count appears only on the HUD (the log has `you voted to skip`,
+the state answer has `allow=0`; a `1 of 2` text in any line is recorded when seen); that F10 is free in the game's own key
+config; that the planner's hex id in `CUTSCENE` lines equals the decimal `id=` of `CUTVOTE`; that the second porter can open
+the terminal while the first one's body stands there (tries at the stance and 1.2 m either side are recorded); that the
+first account's copy is the host.
+
+Tests: `tests/test_cutvote_smoke.py` covers the log-line readers, every stage's decision with negatives (the skip went through
+while blocked, the count missing, the other player affected, only one game leaving, different ids, a hold that does nothing or
+drags the other game, a stuck scene, nobody able to skip), and the whole scenario against a fake pair of games with a
+terminal, Results screens, a four-scene chain with a reused id and the planner's rules, with mutants for each.
+
+## Backlog smokes and the live-proof backlog
+
+Fifteen smokes cover live-test features that had none, all on `group_live.Live` (two copies, `ep3-28h`; `BACKLOG_SMOKES` in
+`feature_smoke.py`; each docstring lists its unconfirmed assumptions): `groupscan`, `groupfootpaths`, `groupvoidouts`,
+`grouptogether`, `travel` (server `identity=keys` and `travel=everyone`; tickets as player keys), `buildsocial`, `playermap`
+(with stand-ins, `PLAYERMAP_CROWD`), `playerhud`, `playerstats`, `routepub`, `serverrules` and `dashboard` (owner key in a
+private folder), `bugmarks` (`diag_report.py --align`), `playerkeys` (`identity=keys`; it cannot make the game ask to sign
+in again) and `crowd` (many players: two copies plus stand-ins). Tests: `tests/test_bsmoke_{A..E}.py` run each smoke script
+in `tests/bsmoke_fake.py`'s fake game and server (a passing world and mutants that must fail) and check `--dry`.
+
+Features with no smoke here need other machines, fresh installations or a player build: other homes, linked servers over
+a real network, setup, rename and move, copying saves and the crash recorder.
+
+`kit/backlog.json` maps each feature of the mod repository's `docs/status/features.toml` whose `next` is `live-test` to the
+smokes and probes that prove it; `dskit backlog TAG` runs them in one unattended batch.
+
+```sh
+dskit backlog --dry                    # the plan and the estimated time; no session, no game, no lock, no build
+dskit backlog --list [--only REGEX]    # the mapping, one feature a line
+dskit backlog check [--features FILE]  # backlog.json against dskit's SMOKE table and the mod's features.toml
+dskit backlog [--only REGEX] [--no-deploy] TAG   # the batch: build once, deploy once, then the units
+```
+
+- **The map** (per feature id in `backlog.json`): `smokes` (units: a `dskit smoke` name, `probe:NAME`, or a key of the
+  file's `units`, a smoke with environment or arguments, for example `jobs-arena` is `JOBS_PARTS=arena dskit smoke jobs`),
+  `why`, `setup`, `two_pcs`, `proxy`, `related` and `missing`. `smokes: []` means no regression proves the feature and
+  `missing` names what to write. For a feature that has smokes, `missing` says what they still do not cover: a pass means the
+  mapped smokes passed, not that the whole `test` text of the feature was done. `related` lists smokes of a prerequisite
+  (shown, never run). `two_pcs: true` means the open check needs different homes, real internet, linked servers on two
+  PCs, a fresh PC or three or more real games; such features are `NOT RUN` in a batch on one PC. `proxy: true` marks a
+  one-PC stand-in whose pass is not the two-PC proof. A new live-test feature needs an entry (`backlog check` and the kit
+  test refuse a gap, or an entry whose feature is no live-test one any more); a new smoke goes into `smokes` of the features
+  it proves.
+- **The run**: the distinct units of the selected features, each once (a unit two features share runs once), one after
+  another, as `dskit smoke NAME TAG-UNIT` or `dskit probe NAME TAG-UNIT` (`TAG` at most 10 characters). `dskit backlog` builds
+  first, takes the live lock once for the whole batch (a unit's own `dskit` call finds `DSKIT_LOCKED`), deploys once
+  (`TAG-dep`), then runs the units; `--no-deploy` skips the deploy. One failing, crashing, refused (exit 2) or busy (exit 3)
+  unit never stops the batch. A unit that hangs is killed (its process group) at its limit (smoke 4500 s, matrix 8400 s).
+  SIGTERM or Ctrl-C writes the report so far and leaves the rest `NOT RUN`. A failed deploy leaves every unit `NOT RUN`. A tag
+  is used once (an existing `backlog-TAG.json` refuses the run).
+- **The report**: `<evidence>/backlog-TAG.json` and `.md`, rewritten after every unit. Per feature: PASS (every unit
+  passed; the note says what is not covered), FAIL (a unit failed or crashed) or NOT RUN (no smoke, two PCs needed, a unit
+  refused or busy, the batch stopped) with the reason. Per unit: status, seconds, command, exit code, its smoke report
+  (`smoke-TAG-UNIT-NAME.json`) and the output log `backlog-TAG-UNIT.log`. Exit 0 only when every selected feature is PASS, 1
+  for any FAIL or NOT RUN, 2 when refused before anything ran, 130 when interrupted.
+- **`--dry`** prints the units in order with the estimated seconds and where the number comes from (the `seconds` of the
+  newest report of that smoke in the evidence, or an earlier backlog run, else a default: 900 s one copy, 1500 s two
+  copies, 2400 s the matrix), the features `NOT RUN` and why, and the total.
+- **Tests**: `tests/test_backlog.py` (fake dskit, fake smokes: failures, crash, hang, busy, refusal, deploy failure,
+  interrupt, the map against dskit and `features.toml`) with mutants (every exit passes, one passing unit passes a feature,
+  stop at the first failure, reports only at the end, no timeout, no dedup, two-PC features run anyway).
