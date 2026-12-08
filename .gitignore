@@ -8,3 +8,5 @@ __pycache__/
 *.log
 *.jsonl
 local/
+# dskit: never commit a PC's own settings, state or evidence
+tools/dskit/dskit.json

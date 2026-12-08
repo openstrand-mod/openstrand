@@ -1,0 +1,7 @@
+{
+  "_comment": "Copy to ~/.config/openstrand-dskit/dskit.json (or point DSKIT_CONFIG at it) and change what differs on this PC. Every key is optional; dsconfig.py lists them.",
+  "copies": "C:\\OpenStrandTest\\deathstranding",
+  "steam_root": "C:\\Program Files (x86)\\Steam",
+  "windows_python": "C:\\Python311\\python.exe",
+  "state": "~/.local/state/openstrand-dskit"
+}
