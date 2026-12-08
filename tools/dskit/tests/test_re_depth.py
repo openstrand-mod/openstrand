@@ -277,9 +277,10 @@ class RealData(unittest.TestCase):
         self.assertEqual(rva_item(self.inv, 0x2642a00)["resolved"]["name"], "Application_sExportedContinueLastSave")
         self.assertEqual(rva_item(self.inv, 0x3e25db8)["subsystem"], "vehicles")
 
-    def test_actor_manager_rediscovered(self):   # the actor manager global is hard-coded in many mod files
+    def test_actor_manager_rediscovered(self):   # the actor manager global, hard-coded in many files
+        # (in mod/ until the 2026-12-07 review gave it one home there; the kit's readers still repeat it)
         d = [x for s in self.inv["subsystems"].values() for x in s["duplicates"] if x["what"] == "0x7bbb8c0"]
-        self.assertTrue(d and d[0]["scope"] == "mod")
+        self.assertTrue(d and d[0]["scope"] in ("mod", "kit"), d)
 
     def test_every_subsystem_scored(self):
         self.assertEqual(len(self.score["rows"]), len(self.inv["subsystems"]))
