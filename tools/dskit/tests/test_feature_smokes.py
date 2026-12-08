@@ -903,7 +903,6 @@ class GroupBatch(unittest.TestCase):
             'ledgerdeath': ('case_ledger', 'ledger_on', 'hello_answered', 'server_porter_is_s0', 's1_shows_no_copy_in_40s', 'ledger_at_most_one_live_case', 's1_at_most_one_copy_in_40s', 's0_at_most_one_record', 's1_at_most_one_record', 'no_cases_refusals', 'no_crash_records'),
             'ledgerplaces': ('case_ledger', 'ledger_on', 'hello_answered', 'server_porter_is_s0', 's1_copy_gone_in_40s', 'room_crate_still_carried', 'room_ledger_silent', 'room_server_case_unchanged', 'share_case_gone', 'no_cases_refusals', 'no_crash_records'),
             'cutvote': ('cutscene_skip', 'both_see_each_other', 'identity_same_in_both', 'blocked_vote_counted', 'agree_both_left_in_time', 'no_crash_records', 'no_error_lines'),
-            'mulepos': ('group_enemy_positions', 'same_ids_nonempty', 'follower_error_median_within_3m', 'corrections_reached_game'),
             'wasted': ('group_wear', 'native_game_received_wasted_answer', 'wasted_taken', 'wear_shared_in_memory'),
             'contracts': ('strand_notices', 'relationships_lists_B', 'contracts_lists_B', 'trace_has_calls'),
             'groupextras': ('quick_chat', 'alive'),
@@ -1857,7 +1856,7 @@ class GroupBatch(unittest.TestCase):
             calls = [n for n in ast.walk(starts) if isinstance(n, ast.Call) and getattr(n.func, 'id', '') == 'server_policy']
             self.assertEqual([ast.unparse(c) for c in calls], ['server_policy(rankings)'], helper)
             self.assertNotIn("'--policy'", ast.unparse(starts), helper)   # only through server_policy
-        for name in ('contracts', 'fights2', 'mulepos', 'wasted', 'groupextras', 'deathphoto', 'spectate', 'pullfree', 'together'):
+        for name in ('contracts', 'fights2', 'wasted', 'groupextras', 'deathphoto', 'spectate', 'pullfree', 'together'):
             self.assertNotIn('rankings=True', (KIT / (name + '_smoke.py')).read_text(), name)
 
     def test_gateway_refreshes_native_login_token_and_http_failures_raise(self):

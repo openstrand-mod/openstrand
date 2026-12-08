@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Death Stranding live harness. One entry point:
-  python3 tools/dskit/live/run.py <solo_smoke|peer_free|own_ab|keys|idle> --tag TAG
-      [--mod DLL] [--proxy DLL] [--slots 0,1] [--watch-s N] [--env K=V ...] [--mode peer|own|own8|owna]
-      [--partner EXE] [--replay FILE] [--steps FILE] [--allow-focus]
+  python3 tools/dskit/live/run.py <keys|idle> --tag TAG
+      [--mod DLL] [--proxy DLL] [--slots 0,1] [--watch-s N] [--env K=V ...]
+      [--steps FILE] [--allow-focus]
 Settings come from dsconfig (DSKIT_CONFIG, DSKIT_SESSION). Output: <state>/runs/<session>-live/<tag>/ with verdict.json.
 Stdout: that verdict as JSON. Exit 0 only when it passes (1 = ran and failed, 2 = refused before launching)."""
 import json

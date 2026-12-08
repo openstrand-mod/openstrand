@@ -83,7 +83,7 @@ class FakeServices:
 
 
 def make_args(**kw):
-    a = dict(slots=[0], watch_s=10, mod=None, proxy=None, settle_s=0, allow_focus=False, env_map={}, mode='peer', partner=None, replay=None, steps=None)
+    a = dict(slots=[0], watch_s=10, mod=None, proxy=None, settle_s=0, allow_focus=False, env_map={}, steps=None)
     a.update(kw); return types.SimpleNamespace(**a)
 
 
@@ -203,7 +203,7 @@ class VerdictTests(unittest.TestCase):
     def test_logic(self): assert_verdict_blocks_failures()
 
     def test_json_shape(self):
-        v = verdict.Verdict('solo_smoke', 'a', required=['x']); v.check('x', True); v.saves_unchanged = True; v.slots_verify = {'s0': True, 's1': True}
+        v = verdict.Verdict('idle', 'a', required=['x']); v.check('x', True); v.saves_unchanged = True; v.slots_verify = {'s0': True, 's1': True}
         r = json.loads(v.dumps())
         for k in verdict.FIELDS: self.assertIn(k, r)
         self.assertTrue(r['pass']); self.assertIs(r['crash'], False)
@@ -242,17 +242,18 @@ class ForegroundTests(unittest.TestCase):
 
 class CliAndPathTests(unittest.TestCase):
     def setUp(self):
-        self.table = scenarios.build(); self.tmp = Path(tempfile.mkdtemp()); (self.tmp / 'partner.exe').write_text('x')
+        self.table = scenarios.build(); self.tmp = Path(tempfile.mkdtemp()); (self.tmp / 'steps.txt').write_text('tap:E\n')
 
     def parse(self, *argv): return cli.parse(list(argv), self.table)
 
     def test_defaults_and_slots(self):
         a = self.parse('idle', '--tag', 'a1'); self.assertEqual(a.slots, [0])
-        a = self.parse('peer_free', '--tag', 'a1'); self.assertEqual(a.slots, [0, 1])
+        a = self.parse('idle', '--tag', 'a1', '--slots', '0,1'); self.assertEqual(a.slots, [0, 1])
+        a = self.parse('keys', '--tag', 'a1', '--steps', str(self.tmp / 'steps.txt')); self.assertEqual(a.slots, [0])
         a = self.parse('idle', '--tag', 'a1', '--slots', '1,0'); self.assertEqual(a.slots, [1, 0])
         for bad in ('2', '0,0', 'x', ''):
             with self.assertRaises(ValueError): cli.parse_slots(bad)
-        with self.assertRaises(ValueError): self.parse('solo_smoke', '--tag', 'a1', '--slots', '1', '--partner', str(self.tmp / 'partner.exe'))
+        with self.assertRaises(ValueError): self.parse('keys', '--tag', 'a1', '--slots', '2', '--steps', str(self.tmp / 'steps.txt'))
 
     def test_env_pairs(self):
         a = self.parse('idle', '--tag', 'a1', '--env', 'A=1', 'B=x=y', '--env', 'C=')
@@ -262,14 +263,9 @@ class CliAndPathTests(unittest.TestCase):
 
     def test_env_isolation_guard(self): assert_env_guard()
 
-    def test_needs_partner_and_files(self):
-        with mock.patch.dict('os.environ', {}, clear=False):
-            import os; os.environ.pop('PARTNER_EXE', None)
-            with self.assertRaises(ValueError): self.parse('solo_smoke', '--tag', 'a1')
-        self.parse('solo_smoke', '--tag', 'a1', '--partner', str(self.tmp / 'partner.exe'))
+    def test_files_are_checked(self):
         with self.assertRaises(ValueError): self.parse('keys', '--tag', 'a1')
         with self.assertRaises(ValueError): self.parse('idle', '--tag', 'a1', '--mod', str(self.tmp / 'nope.dll'))
-        with self.assertRaises(ValueError): self.parse('own_ab', '--tag', 'a1', '--partner', str(self.tmp / 'partner.exe'))
 
     def test_tag_and_identity(self):
         for bad in ('', '../x', 'a b', '-x', 'a' * 41):

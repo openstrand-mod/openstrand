@@ -6,7 +6,7 @@ Needs a mod build with hostile mode (feature hostile1; feature hostile2 for phas
 checkout's openstrand-server.exe.
 
 Two group-play copies (GroupRun, ep3-28h), the server with `hostile=on` (friends rules otherwise; friendly_fire stays
-off: the two are not friends there). Both copies: jobs, job_actions message, hostile (consent), notices. Every step is
+off: the two are not friends there). Both copies: jobs, job_actions message, hostile (consent). Every step is
 soft: recorded in `steps` (and `soft_failed`) with a picture of each copy (`<tag>a-NN-name-sS.png`) and the run goes
 on; `pass` is the essential checks below.
  1 together: both at Lake Knot (1145,295,165 and 1148,...), each shows the other.
@@ -217,7 +217,7 @@ def http(method, path, body=None, token=''):
 
 
 def configure(c, slot):
-    c.update(jobs=True, job_actions='message', hostile=True, notices=True)
+    c.update(jobs=True, job_actions='message', hostile=True)
     for key in ('job', 'job_mode', 'job_token', 'strandbox', 'strandbox_key', 'hostile_key', 'test_mode', 'debug_menu'):
         c.pop(key, None)
     if SERVED:   # called by setup once the server listens: a job token (may publish) for this copy's account

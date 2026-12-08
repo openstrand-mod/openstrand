@@ -11,8 +11,6 @@ on, so one run reports every step (a step that throws is `STEP_ran: false` with 
     game axes, y north) within 1.5 m, east unchanged within 1.5 m. A second picture (`menu-log`, the menu's log lines).
  3. `run world.rain 60`: DEBUGMENU -> puppet.cargo rain 60, WEATHER test ... placed, and the weather smoke's reader
     (puppet.environment read, rain_from_map) below -0.5 within 60 s.
- 5. `run players.peer`: DOUBLE command peer, a DOUBLE acquired event, the double within 2 m of s1's porter (the double's
-    pose read as the peer smoke does); `run players.off` after it.
  6. `run diag.ui`: a `UI state:` line after the menu's line.
  7. `run enemies.alarm` (an action the menu lists as not built yet, NOT_YET): refused "not yet", posted unchanged, refused +1.
  8. `run group.ping`: the menu closes (pressed key 0x42), PING sent on s0 and PING from Host Sam on s1 (groupextras).
@@ -185,26 +183,6 @@ def rain():
         v = rain_here(); readings.append(v); return v is not None and v < -0.5
     check('rain_map_wet', until(wet, RAIN_S, 3))
     report['rain_readings'] = readings[-8:]
-
-
-def peer():
-    mark = len(log(0))
-    ds(0, 'cmd', 'puppet.menu', 'run', 'players.peer')
-    check('peer_posted', after(0, mark, r'^DEBUGMENU -> puppet\.double peer$'))
-    check('peer_taken', after(0, mark, r'^DOUBLE command peer'))
-    acquired = after(0, mark, r'^DOUBLE \{"event":"acquired","double":"(0x[0-9a-f]+)".*$', 30)
-    check('peer_acquired', acquired)
-    if acquired:
-        body = re.search(r'"double":"(0x[0-9a-f]+)"', acquired)[1]
-        time.sleep(2)
-        seen = where(0, body)['entities'][body]
-        partner = where(1)['pos']
-        report['peer'] = dict(double=seen.get('pos'), partner=partner, error=seen.get('error'))
-        check('peer_at_partner', 'pos' in seen and math.dist(seen['pos'], partner) < 2.0)
-    mark = len(log(0))
-    ds(0, 'cmd', 'puppet.menu', 'run', 'players.off')
-    report['peer_off'] = after(0, mark, r'^DOUBLE command off.*$')
-    report['peer_events'] = re.findall(r'^DOUBLE \{"event":"([a-z_]+)"', log(0), re.M)
 
 
 def ui_line():
@@ -445,7 +423,7 @@ try:
     check('menu_ready', until(lambda: 'DEBUGMENU panel on: F7' in log(0), 60))
     first = menu()
     check('menu_on', first['on'] and first['ready'])
-    for name, body in (('f7', opens_with_f7), ('moveby', move_by), ('rain', rain), ('peer', peer), ('ui', ui_line),
+    for name, body in (('f7', opens_with_f7), ('moveby', move_by), ('rain', rain), ('ui', ui_line),
                        ('notyet', not_yet), ('ping', ping), ('nav', navigate), ('keyboard', keyboard_and_pad),
                        ('game_functions', game_functions), ('porter', porter_gauges), ('crates', crates),
                        ('vehicles', vehicles)):

@@ -156,7 +156,7 @@ class RealSaveWarnings(unittest.TestCase):
     def test_every_smoke_that_checks_saves_unchanged_keeps_it_out_of_its_verdict(self):
         import re
         smokes = [p for p in KIT.glob('*.py') if "check('saves_unchanged'" in p.read_text()]
-        self.assertGreater(len(smokes), 40)
+        self.assertGreater(len(smokes), 30)
         for path in smokes:
             text = path.read_text()
             self.assertIn("name == 'saves_unchanged'", text, path.name)   # its own check() leaves it out of ok and warns
@@ -615,20 +615,6 @@ class Showcase(unittest.TestCase):
         self.assertFalse(s.game_over('UI state: gameplay flags=none page=GameOverMenu')); self.assertFalse(s.game_over(None))
 
 
-
-class TerminalGearTest(unittest.TestCase):
-    """terminal_smoke's gear rule: a replaced piece fails; a body taken away for a game event passes only if it comes back dressed."""
-    EVENT = ('DOUBLE game event: double handed back\nGEAR removed 7 pieces\nDOUBLE {"event":"released"}\nBODY own body removed\n'
-             'DOUBLE game event over\nBODY own body 0x4a9e4ec2000 made and parked\nGEAR plan: 7 pieces\nGEAR 7 pieces on the body\n')
-
-    def test_rule(self):
-        import terminalgear as t
-        self.assertEqual(t.gear_left_alone('GEAR 7 pieces on the body\n'), (True, ''))
-        self.assertTrue(t.gear_left_alone(self.EVENT)[0])
-        self.assertFalse(t.gear_left_alone(self.EVENT + 'GEAR partner gear changed: HLP_Hcuf\n')[0])
-        self.assertFalse(t.gear_left_alone('GEAR removed 1 pieces\n')[0])                                  # no event around it
-        self.assertFalse(t.gear_left_alone(self.EVENT.split('BODY own body 0x')[0])[0])                     # never remade
-        self.assertFalse(t.gear_left_alone(self.EVENT.replace('GEAR 7 pieces on the body\n', ''))[0])      # remade bare
 
 if __name__ == '__main__':
     unittest.main()

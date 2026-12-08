@@ -7,8 +7,6 @@ command (12). LABCMD_AT: `X Y Z` to go to first (default the regressions' open g
 Nothing is judged: every command's lines are recorded, a command without a line is recorded as such, and the run goes
 on; a crash stops it (the probe's standard fault check). `shot NAME` takes a picture, `sleep S` waits, `pad LINE|LINE` sends pad lines (e.g. `pad key W 4000|wait 500`),
 `ride goto X Y Z` goes there (probekit.lab_line).
-LABCMD_PARTNER: coop-partner arguments (e.g. `--follow --offset 20 0 0`): the stand-in partner is started on slot 1
-after LABCMD_AT and before the commands, so a second Sam's body stands where the arguments say.
 Warm (README "Warm probes"): `--keep` leaves the game up, `--warm` runs on it. The reset before a warm run's commands is
 `despawn all` (the spawn registry gives every group back; LABCMD_AT's goto follows); --reset 'LINE;LINE' or
 PROBE_RESET replace it (e.g. `mreset`, `despawn all;puppet.double crowd 0`; `none`: no reset)."""
@@ -19,12 +17,9 @@ CAPTURE = os.environ.get('LABCMD_CAPTURE', r'^(ARENA\w*|SPAWN\w*|WATCH|MSTATE\w*
 SECS = int(os.environ.get('LABCMD_SECS', '12'))
 AT = os.environ.get('LABCMD_AT', ' '.join(OUTDOORS))
 CMDS = [c.split() for c in os.environ.get('LABCMD', '').split(';') if c.strip()]
-PARTNER = os.environ.get('LABCMD_PARTNER', '').split()
 
 def run(p):
     if AT != 'none': p.ride('goto', *AT.replace(',', ' ').split())
-    if PARTNER and not p.partner('labcmd', *PARTNER): return
-    if PARTNER: p.sleep(10)   # the partner's body made and walked to its place
     for words in CMDS:
         p.lab_line(words, CAPTURE, secs=SECS, settle=3.0)   # `pad key W 4000|wait 500`: pad lines, `|` between
     p.shot('end')

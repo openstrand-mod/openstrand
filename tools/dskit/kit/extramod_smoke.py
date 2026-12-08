@@ -10,7 +10,6 @@ from pathlib import Path
 import kitenv
 N = kitenv.N; DS = kitenv.DS; TOOLS = Path(kitenv.TOOLS); W = Path(kitenv.W)
 LAB = kitenv.LAB; EV = Path(N + '-live')
-PARTNER = Path(os.environ.get('PARTNER_EXE', str(W / 'mod/build/coop-partner.exe')))
 tag = sys.argv[1]; report = {'tag': tag}; t0 = time.time()
 win = lambda p: subprocess.check_output(['wslpath', '-w', str(p)], text=True).strip()
 PY = list(kitenv.WINPY)

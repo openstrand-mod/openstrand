@@ -102,11 +102,11 @@ class GroupRun:
                         'travel', 'chat', 'player_map', 'offer_strand', 'player_stats', 'player_colours', 'lost_cargo_notices',
                         'strand_notices', 'build_received', 'build_social', 'free_build'):
                 c.pop(key, None)
-            c.update(server='127.0.0.1', session=session, provider='game', required=True, self_tick=False, discovery=False, fault='none',
+            c.update(server='127.0.0.1', session=session, provider='game', required=True, self_tick=False, discovery=False,
                      game_thread=True, puppet_probe=True, virtual_pad=True, partner_tag=True, others=32,
                      body_hide_metres=0, body_detail_metres=0,
                      relay=f'127.0.0.1:{self.port + 1}', relay_key=self.key, relay_mode='broadcast',
-                     player_id=201 + slot, nickname=('Host Sam', 'Visiting Sam')[slot], notices=True)
+                     player_id=201 + slot, nickname=('Host Sam', 'Visiting Sam')[slot])
             configure(c, slot)
             temporary = path.with_suffix('.tmp'); temporary.write_text(json.dumps(c)); temporary.replace(path)
         for slot in (1, 0):

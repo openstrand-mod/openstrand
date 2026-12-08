@@ -61,7 +61,7 @@ The layout (game axes x, y, z up; angles around C, 0 = +x, 90 = +y; `plan`):
            the scene's radius + 4 m) to 15 m beyond; the porter due west of C at the band's start + 2 m, each stand-in
            in its own slot, angle jittered +-35 % of a slot, radius random in the band; at least 2.5 m apart, 4 m from
            the porter. Everybody faces C.
-  facing   coop-swarm turns a --count 1 player only by walking (CircleWalker, mod/partner.h): each stand-in gets a small
+  facing   coop-swarm turns a --count 1 player only by walking (CircleWalker, mod/walk.h): each stand-in gets a small
            circle (WALK_R, 4 m) and a replay that walks the arc to the angle facing C at WALK_V (2.5 m/s), then stands.
   ground   (without groundz, the fallback) C's ground, each stand-in's spot, each group's point, the BT area's centre
            and each viewpoint, one `puppet.ride goto` each asked SHOWCASE_SURVEY_LIFT above his first height (he drops onto the real ground;
@@ -428,7 +428,7 @@ def walk(spot, centre, r=WALK_R):
 
 
 def replay_text(metres, speed=WALK_V, seconds=None):
-    """A presence recording (mod partner_logic.cpp parseRecording) that walks `metres` at `speed` and then stands for
+    """A presence recording (mod walk.cpp parseRecording) that walks `metres` at `speed` and then stands for
     the rest of `seconds` (longer than the stand-in runs: the replay never loops)."""
     seconds = seconds or swarm_seconds() + 600; t_walk = max(metres / speed, .001)
     rows = [(0, 0.0), (t_walk, metres), (t_walk + .001, metres), (seconds, metres)]
@@ -1284,7 +1284,7 @@ def cleanup(p):
         if p.dry or not live: break
         time.sleep(3)
     if p.state.get('btarea_lab'): p.cargo('btarea_drop', ['btarea_drop'], r'^BTAREA drop', capture=r'^BTAREA ', secs=10)
-    p.flush(); p.partner_stop()
+    p.flush()
 
 
 def timed(name, fn):

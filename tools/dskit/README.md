@@ -32,8 +32,8 @@ kit: see [docs/contributing/testing.md](../../docs/contributing/testing.md).
 | Settings | `dsconfig.py`, `dskit.example.json` | Where the copies, Steam, Windows Python and the kit's state are: the one place paths come from |
 | Entry point | `kit/dskit` | `dskit build`, `deploy`, `smoke`, `probe`, `warm`, `trio`, `prepush`, `status`; any other tool by name |
 | Copy preparation | `prepare_instances.py`, `deploy_redirect.py`, `snapshot_saves.py`, `launch_instance.py`, `stop_instance.py` | Make a copy, put the lab proxy and the mod in it, start and stop it by identity, compare the real saves |
-| One-copy driver | `kit/ds.py`, `kit/solo.py`, `kit/start2.sh`, `kit/stop2.sh` | Launch, wait for a log line, read the log, take a picture, press keys, send mod commands, stop |
-| Regressions | `kit/*_smoke.py`, `kit/peer_free.py` | One scenario each; a JSON report; exit 0 only on pass |
+| One-copy driver | `kit/ds.py`, `kit/start2.sh`, `kit/stop2.sh` | Launch, wait for a log line, read the log, take a picture, press keys, send mod commands, stop |
+| Regressions | `kit/*_smoke.py` | One scenario each; a JSON report; exit 0 only on pass |
 | Probes | `kit/probe_*.py`, `kit/probekit.py`, `kit/matrix.py` | Reads and first calls of a new feature, many checks in one launch |
 | Sessions | `kit/warm.py`, `kit/trio.py`, `kit/reload.py` | Keep copies running between runs; three copies; swap the feature module in a running game |
 | Readers | `kit/*_read.py`, `kit/memread.py` and others | Read a running game's memory: records, entities, progress, boss parts |
@@ -120,8 +120,8 @@ copy whether or not its window has the focus.
    the proxy too and reruns the probes of each copy. The build (`make -j3 all`; `DSKIT_BUILD_JOBS` changes the 3) runs
    before the live lock is taken and is skipped when the sources and built binaries match the last successful build
    (`DSKIT_REBUILD=1` builds anyway). The last line prints the hashes and the seconds of build, proxy and mod copy.
-3. Start two copies in the play setup and drive them (see [Driving a copy](#driving-a-copy)):
-   `dskit start2 TAG` (`EXTRA_JSON`, `EXTRA_JSON_S0` and `EXTRA_JSON_S1` add configuration keys),
+3. Start two copies and drive them (see [Driving a copy](#driving-a-copy)):
+   `dskit start2 TAG` (`EXTRA_JSON`, `EXTRA_JSON_S0` and `EXTRA_JSON_S1` add configuration keys, for example the group play keys of a server),
    `dskit ds SLOT TAG log 200`, `dskit ds SLOT TAG shot NAME`, `dskit ds SLOT TAG pad 'tap E'`,
    `dskit ds SLOT TAG cmd FILE VERB..`, then `dskit stop2 TAG`.
 4. Read the state: the mod log (`ds.py log`), the presence log, the readers of [Reading state](#reading-state-readers-and-records).
@@ -184,7 +184,7 @@ holder. Nothing waits. Manual `start2` and `stop2` runs do not take the lock: ch
 | `pad LINE..` | Write a `pad.script`: `key W+SHIFT 1500`, `mouse 800 0 400`, `tap E`, `click L`, `wait 500`, `waitui STATE MS` (grammar in `mod/pad.h`) |
 | `keys STEP..` | The older step syntax `tap:KEY[:ms] hold:KEY:ms wait:ms look:dx:dy click:L`, translated to a pad script |
 | `cmd FILE VERB..` | One mod command file (for example `puppet.cargo`, `puppet.ride`); the answer lines are printed |
-| `double MODE`, `alive` | Stand-in partner modes; whether the process is alive |
+| `double crowd N`, `alive` | The lab's stand-in crowd of N more Sams around the porter; whether the process is alive |
 
 Input needs no desktop. The proxy feeds scripted keyboard and mouse input to the game as raw input on its own game thread
 (`redirect/virtual_kbm.h`), so two copies are driven at once and your keyboard and mouse are left alone. The selection
@@ -199,9 +199,7 @@ Other drivers:
 |---|---|
 | `walkto.py SLOT TAG X Y [TOL] [FACE]` | Walk the porter to a game-axis point by feedback from the presence log |
 | `walkin.py`, `camyaw.py`, `gazerbody.py` | Walk into a circle on foot; read the camera yaw from memory; hold a gazer with `btprobe`, aim and throw |
-| `solo.py TAG start\|stop` | One copy with the stand-in partner (`mod/build/coop-partner.exe`) |
-| `partnerview.py`, `own_ab.sh`, `own_try.sh`, `pg.sh` | Frame or soak the partner's body, with screenshots and hang watch |
-| `ridesolo.sh`, `totruck.sh`, `gear_soak.sh`, `gear_x.sh`, `x_combo.sh`, `part_scan.sh`, `parts_off.sh`, `cargo_cmd.sh` | Scenario scripts for vehicles, gear and cargo; each source `kitenv.sh` |
+| `totruck.sh`, `parts_off.sh`, `cargo_cmd.sh` | Scenario scripts for vehicles, body parts and cargo; each source `kitenv.sh` |
 | `throttle.py`, `pausepid.py` | Give the focused copy the whole GPU; pause a process |
 | `shot.py`, `pngcrop.py`, `montage.py`, `linediff.cpp`, `dark.py`, `region.py` | Window capture, crop, contact sheets, pixel difference, share of dark or white pixels in a picture area |
 | `fg.py get\|set HWND` | The foreground window; hand the focus back |
@@ -218,41 +216,19 @@ loopback `openstrand-server` and a named baseline.
 Group feature smokes also answer `dskit smoke NAME TAG --dry` (the config, the calls, the assertions and the ending as
 JSON, nothing launched). Their default timeout is 45 minutes.
 
-### Plain play with the stand-in partner or two copies
+### Input, the checkout's own server and group play
 
 | Smoke | Checks |
 |---|---|
 | `input` (default) | Scripted keyboard and mouse input without the window focus |
-| `move2` (default) | Both porters move at the same time, neither focused |
-| `rejoin` (default) | The partner quits and comes back |
-| `reload` (default) | One copy returns to the title and loads its save while connected |
-| `launcher` (default) | Two copies started from the configuration the real launcher writes |
-| `notice` (default) | The session notices in the game's info log |
-| `ride` (default) | The partner's vehicle, one copy and the stand-in |
-| `solo` (default) | The double, cargo and structures with the stand-in |
-| `peer` (default) | Two copies: bodies and gear, both stopped at once |
-| `drive` (default) | Two copies, one drives a real truck |
-| `speed` | A long, fast drive |
-| `weather` (default) | Shared rain |
-| `stack` (default) | Carried cargo cases, name tags, a like |
-| `mirror` (default) | The partner's body carries its own animation controls |
-| `handoff` | The guest starts from the host's save |
-| `lan` (default) | Two copies over the PC's LAN address instead of loopback |
-| `link` (default) | Walking over the mod's stand-in poor link; the partner stays inside the budget |
-| `capture` | A real BT capture between two copies |
-
-### Shared world and the server
-
-| Smoke | Checks |
-|---|---|
 | `online` (default) | The game signs in to the checkout's own server on loopback |
-| `shared`, `world` (default) | A structure another player built is shown in the game's own list; the launcher regression with the shared world |
+| `shared` (default) | A structure another player built is shown in the game's own list |
 | `exchange` (default) | A bridge built in one copy stands in the other |
-| `build`, `share`, `road`, `bt`, `terminal`, `passenger` (default) | Structures, MULE and order sharing, roads, a BT area, a terminal order, riding along |
+| `extramod` | The player's extra modules file |
 | `serverworld`, `livebuild`, `cargosrv`, `freebuild`, `levels`, `grouproads` | A world that is the server's; builds, cargo, free build, structure levels, roads paved together |
 | `vehicles`, `carts`, `tow`, `groupenemies`, `rain`, `groupbt`, `pings`, `signals`, `orders` | Vehicles, carriers, MULEs, rain, BTs, pings and likes, signals, orders taken together |
-| `group`, `broadcast`, `linked`, `fight`, `strand`, `collection` | Group play on the server's relay; broadcast mode; two linked servers; fights with visitors; the strand server; collections |
-| `loadtest`, `bodyperf`, `bodies*`, `reptrace`, `upgrade`, `replay` | Load with many stand-ins or structures; body cost; upgrade and boss replay probes |
+| `group`, `broadcast`, `linked`, `fight`, `strand`, `collection`, `launchergroup` | Group play on the server's relay; broadcast mode; two linked servers; fights with visitors; the strand server; collections; the configuration the launcher writes for group play |
+| `loadtest`, `bodyperf`, `bodies`, `reptrace`, `upgrade`, `replay` | Load with many stand-ins or structures; body cost; upgrade and boss replay probes |
 
 ### Group features
 
@@ -268,7 +244,7 @@ All use two copies, a loopback server with friends rules and baseline `ep3-28h` 
 | `signs`, `zipline`, `gestures`, `buildsocial` | Served signs; ziplines linking both ways; gestures; builder names and likes |
 | `together`, `grouptogether`, `groupscan`, `groupfootpaths`, `groupvoidouts` | Route challenge together; deliveries together; scans; footpaths; void-outs |
 | `contracts`, `groupextras`, `travel`, `serverrules`, `dashboard`, `bugmarks`, `playerkeys`, `playerstats`, `routepub`, `crowd` | Strand contracts; chat, colours and board; travel to a player; public rules; the live dashboard; F2 marks in diagnostics; player-key sign-in; statistics; published routes; stand-in crowds |
-| `fights2`, `mulepos`, `bosses`, `mulesam`, `spawnfar` | One catcher fight with hand-off; MULE positions within the deadband; story bosses together; one authority MULE; a fight far from every BT area |
+| `fights2`, `bosses`, `mulesam`, `spawnfar` | One catcher fight with hand-off; story bosses together; one authority MULE; a fight far from every BT area |
 | `hostile`, `jobconvoy`, `convoytraps`, `jobs`, `strandbox`, `launcherjobs` | Hostile mode; a convoy job; its spawn traps; the mod's jobs; the editor; the launcher's Jobs tab |
 | `storycases`, `cutvote`, `caseledger`, `storyledger`, `ledgerstorage`, `ledgerplaces`, `ledgerdeath`, `handprompt` | Splitting an order's cases; skipping a cutscene together; the case ledger on the ground, in storage, on a cart, in the private room, through a death; the native hand-over prompt |
 
@@ -277,16 +253,13 @@ All use two copies, a loopback server with friends rules and baseline `ep3-28h` 
 | Smoke | Checks |
 |---|---|
 | `ui` (default) | In-game pages in group play; gauges and dialogue read from game memory |
-| `story`, `rewards`, `orderload`, `orderput`, `extramod` | Story catch-up by key; facility points; one load per order; a case of a shared order changing hands; the player's extra modules file |
-| `enemypos`, `enemygoal`, `vitals` | MULE positions; the guest's forced destination for MULEs; which status pair is stamina and which is blood |
 | `debugmenu`, `spawnprobe`, `spawntest` | The in-game debug menu; what an open-world spawner finds; the mod's spawner commands |
 
 ## Probes
 
 A probe is not a regression: it automates the one-copy steps of a feature's live checklist, reads before anything
 writes, each new native call once and alone, and records what the mod logged. `dskit probe NAME TAG` runs
-`kit/probe_NAME.py` under the live lock; the probes are `ui story orderload signals rewards mule perception labcmd
-showcase census matrix`. `--list` prints a probe's steps, `--dry` every `ds.py` call and the config without launching.
+`kit/probe_NAME.py` under the live lock; the probes are `ui labcmd showcase census matrix`. `--list` prints a probe's steps, `--dry` every `ds.py` call and the config without launching.
 
 - Report `<evidence>/probe-TAG-NAME.json`, written after every record, and `probe-TAG-NAME.log`. A record has `step`,
   `command`, the log `lines`, a `verdict` (`ok`, `unexpected`, `no line`, `skipped`), `native` and `faults`.
@@ -301,8 +274,6 @@ showcase census matrix`. `--list` prints a probe's steps, `--dry` every `ds.py` 
 - `probe labcmd` sends the `LABCMD` lines (`spawn mule 2 1160 300;sleep 20`) through the mod's lab commands;
   `probe showcase` places one scene of every boss and enemy kind with stand-ins around it; `probe census` reads the
   game's unit census at several stops with `spawners_read.py`.
-- `probe perception` tests, in one run, how an enemy perceives the porters (its threat records, player channel and
-  target), judged from the mod's `PERC` lines; reads first, each write put back before the next.
 
 ## Warm sessions and hot reload
 
@@ -424,13 +395,13 @@ The databases are written under `<state>`. Never put `kit/re` on `sys.path`: `re
 
 ## The one-scenario harness (live/)
 
-`python3 tools/dskit/live/run.py SCENARIO --tag TAG` runs one scenario (`solo_smoke`, `peer_free`, `own_ab`, `keys`, `idle`)
+`python3 tools/dskit/live/run.py SCENARIO --tag TAG` runs one scenario (`keys`, `idle`)
 with one lifecycle: the save snapshot before the launch, launch and stop by identity, a snapshot after the stop and after
 a settle wait, and `verify_sources` for every copy. Options: `--mod DLL`, `--proxy DLL`, `--slots 0,1`, `--watch-s N`,
-`--env K=V`, `--mode peer|own|own8|owna`, `--partner EXE`, `--replay FILE`, `--steps FILE`, `--allow-focus`,
+`--env K=V`, `--steps FILE`, `--allow-focus`,
 `--settle-s 30`.
 
-- Output: `<evidence>/TAG/verdict.json`, the run files, the mod log, presence, pictures and the partner log.
+- Output: `<evidence>/TAG/verdict.json`, the run files, the mod log, presence and pictures.
 - Verdict: `{scenario, tag, pass, checks{}, crash, hang, stall, saves_unchanged, slots_verify, durations, artifacts[]}`.
   A run passes only when every check is true, every required check of the scenario exists, no detector fired and every
   copy verifies. Exit 0 on pass, 1 when it ran and failed, 2 when refused before the launch.
@@ -490,7 +461,7 @@ Technical facts about the game and the kit that cost a run each.
   other (`DSKIT_PARALLEL_LAUNCH=1` launches both at once for configurations where the games do not both sign in).
 - Config strings are printable ASCII only. A new `CARGO` event type needs the core's `CargoTypeMax` raised, or the ordered
   cargo stream stalls. A change to a file in `mod/build_id.py`'s list changes the wire identity: run
-  `python3 mod/build_id.py --write`, and use a stand-in (`coop-partner.exe`) from the same build.
+  `python3 mod/build_id.py --write`, and use stand-ins (`coop-swarm.exe`) from the same build.
 - A Windows executable started from a script keeps the caller's pipe open: start it with `setsid nohup ... < /dev/null`.
 - A native reader started through `$WINPY` runs in isolated mode and does not see its own folder; stat-heavy tools are slow
   on the Windows drive from WSL (about 2 ms a file), so the kit reads one run's own log by name and not the newest of a folder.

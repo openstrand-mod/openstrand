@@ -32,7 +32,7 @@ import dsconfig  # noqa: E402
 
 LAB = dsconfig.COPIES
 PY = list(dsconfig.WINPY)
-PLAY = dict(partner='own', partner_gear=True, partner_marker=True)   # start2.sh's play setup
+PLAY = {}   # the config keys every probe adds to the copy's mod.json beyond its own (none: group play is the default)
 LAKE_KNOT_TERMINAL = ('1054.34', '411.51', '143.63', '180')          # kit README: puppet.ride place
 OUTDOORS = ('1145', '295', '165')                                    # the regressions' open ground by Lake Knot (goto)
 FLOAT = r'-?\d+(?:\.\d+)?(?:e[-+]?\d+)?'
@@ -66,7 +66,7 @@ class Probe:
         self.reset, self.warm_ok = reset, warm
         self.mode, self.reset_arg, self.idle = 'cold', None, None
         self.game_tag = None; self.fault_base = 0; self.live_fd = None; self.own_fd = False; self.handed_over = False
-        self.dry = False; self.report = {}; self.step = None; self.procs = []; self.stops = []; self.launched_at = 0; self.end = 0
+        self.dry = False; self.report = {}; self.step = None; self.launched_at = 0; self.end = 0
 
     # ---- command line ----
     def main(self, argv=None):
@@ -252,27 +252,6 @@ class Probe:
             if last or self.dry or rec.get('verdict') == 'ok': break
             self.sleep(10)
         self.sleep(wait); return rec
-    def partner(self, name, *args, role='client', seconds=900):
-        """Start the stand-in partner (coop-partner.exe of the mod checkout under test) on slot 1; False when it is not built
-        or did not connect. Stopped with its stop file at the end of the run."""
-        exe = Path(os.environ.get('PARTNER_EXE', str(Path(self.W) / 'mod/build/coop-partner.exe')))
-        stop = self.EV / f'partner-{self.run_tag}-{name}.stop'; out = self.EV / f'partner-{self.run_tag}-{name}.log'
-        line = [str(exe), '--slot', '1', '--peer-slot', '0', '--role', role, '--session', '<session of s0 mod.json>', '--seconds', str(seconds), '--stop', '<evidence>/' + stop.name, *map(str, args)]
-        text = ' '.join(line)
-        if self.dry: print('  $ ' + text + f'   > <evidence>/{out.name}'); self.record(f'stand-in partner {name}', text, [], 'dry'); return True
-        if not exe.is_file(): self.record(f'stand-in partner {name}', text, [], 'skipped', why=f'{exe} is not built (make all)'); return False
-        stop.unlink(missing_ok=True); line[8] = str(json.loads(self.M.read_text())['session']); line[12] = self.win(stop)
-        self.procs.append(subprocess.Popen(line, stdout=out.open('w'), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd='/mnt/c', start_new_session=True)); self.stops.append(stop)
-        end = time.time() + 60
-        while time.time() < end and 'HANDSHAKE' not in out.read_text(errors='replace'): time.sleep(.5)
-        said = [l for l in out.read_text(errors='replace').splitlines() if not l.startswith('STATUS')]
-        return self.record(f'stand-in partner {name}', ' '.join(line), said[:12], 'ok' if any('HANDSHAKE' in l for l in said) else 'no line', stop=True, source=out.name)['verdict'] == 'ok'
-    def partner_stop(self):
-        for s in self.stops: s.write_text('stop\n')
-        for p in self.procs:
-            try: p.wait(timeout=15)
-            except Exception: p.terminate()
-        self.procs, self.stops = [], []
 
     # ---- the run ----
     def run_steps(self):
@@ -338,8 +317,6 @@ class Probe:
                 print(f"steps: {', '.join(self.selected)}; records: {len(self.report['steps'])}")
                 return 0
             ok = stopped is None
-            try: self.partner_stop()
-            except Exception as e: self.report['partner_stop_error'] = repr(e)
             if self.mode == 'keep' and launched:
                 why = 'interrupted: the game is not kept' if (stopped or '').startswith('interrupted') else self.keep_refusal()
                 if why is None:
@@ -497,8 +474,6 @@ class Probe:
         except Exception as e: stopped = f'probe error: {e!r}'
         finally:
             self.step = 'end'; self.report['stopped'] = stopped
-            try: self.partner_stop()
-            except Exception as e: self.report['partner_stop_error'] = repr(e)
             alive = self.alive(); faults = self.faults(); total = self.fault_count()
             broken = not alive or total > 0
             try:

@@ -25,7 +25,7 @@ Documented assumptions (nothing here was confirmed in a running game):
     sends the porter's place in "the game's axes, as the server keeps places").
  3. The helper's game polls its credits every 5 s (togetherWaitMs) and the first read tells credits of the last five minutes.
  4. The info-log text is the mod's note line (`TOGETHER credited: ...`), the order printed in hex.
- 5. `puppet.ride goto` (after `puppet.ride on`) puts a porter at the given x y z (mulepos does the same).
+ 5. `puppet.ride goto` (after `puppet.ride on`) puts a porter at the given x y z.
 
 Not proven here (the backlog's `missing`): a real hand-in at a terminal (the order record's state 16 or result 4 read, the
 porter's own `TOGETHER order ... completed here` line and `TOGETHER the server credited` line, the info-log credit line in

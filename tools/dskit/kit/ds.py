@@ -2,7 +2,7 @@
 """Unattended driver for one disposable Death Stranding copy.
 launch: existing launch gates (baseline, probes, enforce network) + COOP_THREAD_TRACE=1 + COOP_VIRTUAL_PAD=1 + COOP_BACKGROUND_FPS (DS_BACKGROUND_FPS, default 2; 0 = off).
 Input only through the mod's stamp-guarded pad.script; stop only by recorded process identity.
-Usage: ds.py SLOT TAG launch|enter|pad LINE...|wait REGEX SECS|log [N]|shot NAME|double MODE|alive|stop"""
+Usage: ds.py SLOT TAG launch|enter|pad LINE...|wait REGEX SECS|log [N]|shot NAME|double crowd N|alive|stop"""
 import json, os, re, subprocess, sys, time
 from pathlib import Path
 import os as _o; DS = _o.environ.get('DS_LAB', __import__('kitenv').DS+'')
@@ -78,8 +78,7 @@ if cmd == 'launch':
     import launch_instance
     from common import load_profile
     original = launch_instance.redirect_env
-    launch_instance.redirect_env = lambda profile, instance: dict(original(profile, instance), COOP_THREAD_TRACE='1', COOP_VIRTUAL_PAD='1', COOP_BACKGROUND_FPS=os.environ.get('DS_BACKGROUND_FPS', '2'), **dict(kv.split('=',1) for kv in os.environ.get('DS_EXTRA_ENV','').split(',') if kv),
-                                                               **({'COOP_LINK': os.environ['DS_LINK']} if os.environ.get('DS_LINK') else {}))   # DS_LINK=poor|internet: any run over the stand-in link
+    launch_instance.redirect_env = lambda profile, instance: dict(original(profile, instance), COOP_THREAD_TRACE='1', COOP_VIRTUAL_PAD='1', COOP_BACKGROUND_FPS=os.environ.get('DS_BACKGROUND_FPS', '2'), **dict(kv.split('=',1) for kv in os.environ.get('DS_EXTRA_ENV','').split(',') if kv))
     r = launch_instance.launch(load_profile(), inst, peers, N.parent / (N.name + '-save-before.json'), run_file, supervised=True)
     print(json.dumps({k: r[k] for k in ('pid', 'created', 'run_file')}))
 elif cmd == 'enter':

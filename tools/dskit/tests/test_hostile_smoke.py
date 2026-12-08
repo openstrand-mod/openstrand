@@ -76,7 +76,7 @@ class Parts(unittest.TestCase):
                      'score_victim_landed_0_taken_all', 'score_ms_present_both', 'attacker_told_result_hits',
                      'board_rows_carry_score', 'board_score_ms_is_row_ms', 'mod_board_score_logged'):
             self.assertIn(repr(name), plan['assertions'])
-        self.assertTrue({'hostile', 'jobs', 'job_actions', 'notices', 'job_token', 'online_server', 'relay_mode'} <= set(plan['config_keys']))
+        self.assertTrue({'hostile', 'jobs', 'job_actions', 'job_token', 'online_server', 'relay_mode'} <= set(plan['config_keys']))
         self.assertEqual(sum("'puppet.job', 'battery'" in c for c in plan['commands']), 3)   # lands, refused, not sent
         self.assertIn('restore ep1', plan['ending'])
         self.assertIn('stop recorded games', plan['ending'])
@@ -394,7 +394,7 @@ class Scenario(unittest.TestCase):
         self.assertNotIn('pvp', g.report['job'])
         self.assertEqual(g.http_calls, [])
         for c in g.configs:
-            self.assertEqual(c, dict(jobs=True, job_actions='message', hostile=True, notices=True))
+            self.assertEqual(c, dict(jobs=True, job_actions='message', hostile=True))
         self.assertFalse(set(self.NEW) & set(g.report))
 
     def test_score_without_the_battery_expects_one_hit(self):

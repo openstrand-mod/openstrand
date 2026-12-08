@@ -3,7 +3,7 @@
 a convoy"; mod feature jobsgaps). Usage: jobconvoy_smoke.py TAG
 [--dry|--plan] (dskit smoke jobconvoy TAG).
 
-Both copies: jobs (job_actions boss), notices; s0 host_fights, s1 join_fights; the server with --fight-visitors. The
+Both copies: jobs (job_actions boss); s0 host_fights, s1 join_fights; the server with --fight-visitors. The
 smoke writes one convoy job (team of 2) into both mod folders (`jobs/convoy.dsjob.json`, presence axes):
 - start at JOBS_BT (668,252,175, the BT area; game axes), radius 15; both stand in it, rain 900 makes the area active.
 - stage 1: reach `bt` (JOBS_TRAP_AT, 708,252,175, 30 m) and survive JOBS_FIGHT_S (60) s; entering the area there sets
@@ -58,7 +58,7 @@ def convoy_job():
 
 
 def configure(c, slot):
-    c.update(jobs=True, job_actions='boss', notices=True)
+    c.update(jobs=True, job_actions='boss')
     if slot == 0:
         c.update(host_fights=True)
     else:

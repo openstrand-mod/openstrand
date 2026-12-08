@@ -40,7 +40,7 @@ sys.path.insert(0, str(KIT)); sys.path.insert(0, str(KIT.parent))
 
 MAP = KIT / 'backlog.json'
 # The smokes and probes that launch one copy (the others launch both): only the time estimate differs.
-ONE_COPY = ('collection', 'extramod', 'freebuild', 'input', 'notice', 'online', 'passenger', 'ride', 'shared', 'solo')
+ONE_COPY = ('collection', 'extramod', 'freebuild', 'input', 'online', 'shared')
 TAG_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,9}')   # the longest unit tag adds -UNIT (14)
 # Seconds a unit is expected to take when no earlier report knows: a one-copy smoke, a two-copy smoke, a probe, the matrix, ...
 DEFAULT_S = dict(one=900, two=1500, probe=900, matrix=2400, census=4200, showcase=9000)

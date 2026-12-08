@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Cheaper bodies (usage: bodyperf_probe.py TAG [link]): one copy in group play on openstrand-server (friends rules, no near
+"""Cheaper bodies (usage: bodyperf_probe.py TAG [trace]): one copy in group play on openstrand-server (friends rules, no near
 cap), Episode 3 save, 32 stand-in players (coop-swarm, broadcast) within 12 m drawn as full bodies. The mod's test switches
 (puppet.cargo perfrate / perfshadow / perfhide) are set one at a time and the game's frames in the last minute are read
 after each: the bodies' update rate at 15 Hz and 10 Hz, shadows off, both, all 32 hidden (what kept bodies cost), and
-full again. `nolink` as the second argument launches with body_update_link=false (the bodies not joined to this porter's
-update group), to compare. A measurement: `ok` only says the game lived through it."""
+full again. `trace` as the second argument adds a few minutes of body render trace (`reptrace`). A measurement: `ok` only says the game lived through it."""
 import json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -115,8 +114,7 @@ try:
     btok = http('GET', '/k/builder/auth/ds?provider=steam&display_name=Bea&code=00').get('session', {}).get('token', ''); bnote = http('POST', '/coop/notice-token', {'player': 'builder'}).get('token', '')
     report['tokens'] = all(tokens)   # recorded only: the builder's tokens are the load test's
     tag = base + 'b'; configure(0, False)
-    c = json.loads(mods[0].read_text()); c['others'] = 32; c['group_cargo'] = True; c['player_hud'] = True; link = False if 'nolink' in sys.argv[2:] else True if 'linked' in sys.argv[2:] else None; report['link'] = 'default' if link is None else link
-    if link is not None: c['body_update_link'] = link
+    c = json.loads(mods[0].read_text()); c['others'] = 32; c['group_cargo'] = True; c['player_hud'] = True
     c['strand_notices'] = True; t = mods[0].with_suffix('.tmp'); t.write_text(json.dumps(c)); t.replace(mods[0])
     check('in_world', launch(0))
     if not report['in_world']: raise SystemExit

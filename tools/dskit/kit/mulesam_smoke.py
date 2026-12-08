@@ -708,7 +708,7 @@ def values(stage):
 def configure(c, slot):
     c.update(jobs=True, job_actions='boss', job_arena_bosses=True, lab_godmode=S['godmode'] == 'on', nickname=NICKS[slot])
     if S['camp']:   # the camp-only run: the world's own camp MULEs under the authority scheme (needs group play: broadcast relay, others)
-        c.update(group_enemies=True, group_enemy_authority=True, **({"group_enemy_positions": True} if os.environ.get("MULESAM_POSITIONS") == "1" else {}))
+        c.update(group_enemies=True, group_enemy_authority=True)
 
 
 def write_job(stage):

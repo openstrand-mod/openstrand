@@ -36,7 +36,6 @@ FEATURES = {
                 'targeted stays 25 m away (asserted). MULESAM_STAGES picks stages.'),
     'launcherjobs': ('jobs', 'The launcher\'s Jobs tab in its real window against a real server (list, like, copy, import, a forbidden '
                      'job\'s reason, queue), then the queued job in s0\'s launcher-written config loaded by the mod exactly once.'),
-    'mulepos': ('group_enemy_positions', 'The same standing MULE locator ids match within 0.75 m at one camp.'),
     'wasted': ('group_wear', 'Seeded wasted gateway exchange and process-read shared structure durability.'),
     'contracts': ('strand_notices', 'Server-only setStrand/getRelationships and /coop/contracts agree.'),
     'groupextras': ('quick_chat', 'Optional chat, aimed ping, carry, board, colour roster and vehicle load; skips explicit.'),
@@ -95,7 +94,7 @@ BACKLOG_SMOKES = {'groupscan', 'groupfootpaths', 'groupvoidouts', 'grouptogether
                   'playerstats', 'routepub', 'serverrules', 'dashboard', 'bugmarks', 'playerkeys', 'crowd'}
 # Smokes that take a picture for the record (never judged: no check reads it).
 RECORD_SHOTS = {'handprompt', 'vehicles2', 'lockers', 'bosses', 'hostile', 'storycases', 'cutvote'}   # lockers: only in its LOCKER_DISCOVER=1 mode
-GROUP_BATCH = {'fights2', 'mulepos', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'convoytraps', 'mulesam', 'storycases', 'cutvote', 'caseledger', 'storyledger', 'ledgerstorage', 'ledgerdeath', 'handprompt', 'ledgerplaces'}
+GROUP_BATCH = {'fights2', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'convoytraps', 'mulesam', 'storycases', 'cutvote', 'caseledger', 'storyledger', 'ledgerstorage', 'ledgerdeath', 'handprompt', 'ledgerplaces'}
 # Save baselines other than ep3-28h (savebase.py arguments after the slot). bosses: candidate checkpoints of the `full` baseline,
 # tried in turn (BOSSES_SAVE, comma-separated, at most three): quicksave21 (order 68, the black-screen checkpoint
 # between Port Knot's terminal and the beach), then quicksave22 (order 69, M650Beach) with the walk-forward trigger.

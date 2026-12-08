@@ -2,15 +2,14 @@
 
 One entry point drives one or two disposable game copies through a scenario and prints one JSON verdict:
 
-    python3 tools/dskit/live/run.py <solo_smoke|peer_free|own_ab|keys|idle> --tag TAG
+    python3 tools/dskit/live/run.py <keys|idle> --tag TAG
         [--mod DLL] [--proxy DLL] [--slots 0,1] [--watch-s N] [--env K=V ...]
-        [--mode peer|own|own8|owna] [--partner EXE] [--replay FILE] [--steps FILE] [--allow-focus] [--settle-s 30]
+        [--steps FILE] [--allow-focus] [--settle-s 30]
 
 Everything PC-specific comes from `tools/dskit/dsconfig.py` (the copies' folder, Steam, the Windows Python, the state
 folder, `DSKIT_SESSION`); slot folders are `s0`, `s1` under the copies' folder. Output:
 `<state>/runs/<session>-live/<tag>/` (`verdict.json`, run files, dialog/module map/stacks on a finding, mod log, presence,
-shots, partner log, save baseline). Stdout is the verdict; exit 0 only on pass (1 = ran and failed, 2 = refused before launch).
-The `solo_smoke` and `own_ab` scenarios need the partner stand-in (`coop-partner.exe`, built from `mod/`): `--partner` or `$PARTNER_EXE`.
+shots, save baseline). Stdout is the verdict; exit 0 only on pass (1 = ran and failed, 2 = refused before launch).
 
 Verdict: `{scenario, tag, pass, checks{}, crash, hang, stall, saves_unchanged, slots_verify, durations, artifacts[]}`
 plus `details`, `notes`, `error`, `exit`, `missing_checks` when present. A run passes only if every check is true, every

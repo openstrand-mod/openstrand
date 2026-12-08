@@ -46,14 +46,14 @@ class DebugMenuPlan(unittest.TestCase):
         plan = json.loads(r.stdout)
         self.assertTrue({'debug_menu', 'group_pings', 'game_thread', 'puppet_probe', 'virtual_pad'} <= set(plan['config_keys']))
         commands = ' '.join(plan['commands'])
-        for action in ('move.by', 'world.rain', 'players.peer', 'players.off', 'diag.ui', 'enemies.alarm', 'group.ping'):
+        for action in ('move.by', 'world.rain', 'diag.ui', 'enemies.alarm', 'group.ping'):
             self.assertIn(repr(action), commands)
         for line in ("'key F7 300'", "'press LS+RS 300'", "'key DOWN 150'", "'press DOWN 150'", "'puppet.environment'",
                      "'key', 'down'", "'key', 'enter'", "'key', 'back'", "'close'", "'open'", "'shot'"):
             self.assertIn(line, commands)
         joined = ' '.join(plan['assertions'])
         for name in ('f7_opens', 'telop_drawn', 'moveby_posted', 'moveby_goto_done', 'moveby_north', 'rain_placed',
-                     'rain_map_wet', 'peer_acquired', 'peer_at_partner', 'ui_state_logged', 'notyet_refused',
+                     'rain_map_wet', 'ui_state_logged', 'notyet_refused',
                      'notyet_posted_nothing', 'notyet_refused_counted', 'ping_menu_closed', 'ping_sent',
                      'ping_received', 'nav_down_next_category', 'nav_enter_opens_category', 'nav_back_to_categories',
                      'menu_ready', 'menu_on', 'alive', 'server_listening', 'both_shown'):
