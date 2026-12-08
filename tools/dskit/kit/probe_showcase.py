@@ -116,12 +116,12 @@ MAX_SAMS = 32                                           # mod others.h MaxOthers
 ANY = ('hold', 'roam', 'toward')
 def _k(family, limit, behaviours, spread, boss): return dict(family=family, limit=limit, behaviours=behaviours, spread=float(spread), boss=boss, refused='')
 KINDS = {'titan': _k('boss', 64, ANY, 30, True), 'whale': _k('boss', 64, ANY, 80, True), 'octopus': _k('boss', 64, ('hold', 'roam'), 40, True),
-         'quad': _k('boss', 64, ('hold', 'roam'), 20, True), 'ghost': _k('boss', 1, ('roam',), 20, True),
+         'quad': _k('boss', 64, ('hold', 'roam'), 20, True), 'ghost': _k('boss', 1, ('hold', 'roam'), 20, True),
          'gazer': _k('bt', 256, ('roam',), 6, False), 'jellyfish': _k('bt', 400, ('roam',), 6, False), 'btarea': _k('bt', 64, ('roam',), 60, False),
          'hands': _k('bt', 1, ('roam',), 60, False),
          **{k: _k('mule', 8192, ('hold', 'roam'), 6, False) for k in ('mule', 'demens', 'mule_friendly')},
          **{k: _k('human', 8192, ('hold', 'roam'), 6, False) for k in ('soldier', 'soldier_ww2', 'soldier_vn', 'soldier_afg')},
-         'higgs': _k('human', 8192, ('hold', 'roam'), 6, True),
+         'higgs': _k('human', 64, ('roam',), 6, True),
          **{k: _k('human', 8192, ('roam',), 6, True) for k in ('cliff', 'cliff_ww2', 'cliff_vn')},
          **{k: _k('human', 8192, ('roam',), 6, False) for k in ('gun_ww1', 'launcher', 'launcher_b', 'plane_ww1', 'tank', 'plane_ww2', 'plane_vn',
                                                                'launcher_ww2', 'launcher_vn')},

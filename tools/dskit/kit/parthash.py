@@ -1,5 +1,5 @@
 """Native Windows, read-only: entity+180 ArtPartsData -> +30 resource; read the resource and every block it points to
-(two levels) and report which known part-name hashes (crcnames.txt) occur. Usage: parthash.py PID ENTITY CRCFILE"""
+(two levels) and report which known part-name hashes (CRCFILE: one `CRC32 name` per line, made from your own copy of the game) occur. Usage: parthash.py PID ENTITY CRCFILE"""
 import ctypes,struct,sys
 k=ctypes.WinDLL('kernel32');pid=int(sys.argv[1]);e=int(sys.argv[2],16);h=k.OpenProcess(0x0410,False,pid)
 def rd(a,n):

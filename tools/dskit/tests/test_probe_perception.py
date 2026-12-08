@@ -251,7 +251,7 @@ class TestProbe(unittest.TestCase):
     def test_registered_with_dskit_and_the_readme(self):
         dskit = (KIT / 'dskit').read_text()
         self.assertIn('perception', re.search(r'^PROBES="([^"]*)"', dskit, re.M).group(1).split())
-        if (KIT / 'README.md').is_file(): self.assertIn('probe perception', (KIT / 'README.md').read_text())
+        if (KIT.parent / 'README.md').is_file(): self.assertIn('probe perception', (KIT.parent / 'README.md').read_text())
         self.assertTrue(pp.PROBE.warm_ok); self.assertEqual(pp.PROBE.baseline, 'ep3-28h')
         self.assertEqual(pp.config(['run']), dict(pp.PLAY, puppet_probe=True))   # labcmd's: a labcmd --keep game fits
 

@@ -595,7 +595,7 @@ class Registered(unittest.TestCase):
         self.assertIn('dskit trio deploy TAG | up TAG', help_)
 
     def test_the_readme_has_its_section(self):
-        self.assertIn('## Three copies', (KIT / 'README.md').read_text())
+        self.assertIn('## Three copies', (KIT.parent / 'README.md').read_text())
 
     def test_the_parser_takes_the_documented_commands(self):
         p = trio.parser()

@@ -4,7 +4,7 @@ and mutants that each protection must kill."""
 # The kit reads its settings once, at import: give it a throw-away config (state in a temp folder) before anything imports it.
 import atexit, json as _json, os as _os, shutil as _shutil, tempfile as _tempfile
 _CFG = _tempfile.mkdtemp(prefix='dskit-test-'); atexit.register(_shutil.rmtree, _CFG, True)
-with open(_os.path.join(_CFG, 'dskit.json'), 'w') as _f: _json.dump(dict(state=_os.path.join(_CFG, 'state')), _f)
+with open(_os.path.join(_CFG, 'dskit.json'), 'w') as _f: _json.dump(dict(state=_os.path.join(_CFG, 'state'), local_appdata='C:\\dskit-test\\AppData\\Local'), _f)
 for _k in ('DSKIT_STATE', 'DSKIT_SESSION', 'DSKIT_LIVE_LOCK'): _os.environ.pop(_k, None)
 _os.environ['DSKIT_CONFIG'] = _os.path.join(_CFG, 'dskit.json')
 import builtins

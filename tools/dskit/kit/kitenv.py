@@ -29,12 +29,12 @@ def run_dir(name):
 
 
 def mod_checkout():
-    w = os.environ.get('DS_MOD') or os.environ.get('W')
+    w = os.environ.get('DS_MOD') or os.environ.get('W')          # given: it must be a mod checkout
     if not w:
         r = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, text=True)
         w = r.stdout.strip() if r.returncode == 0 else ''
-    if not w or not (Path(w) / 'mod' / 'config.cpp').is_file():
-        w = str(KIT.parents[2])                                   # the checkout this kit is part of
+        if not w or not (Path(w) / 'mod' / 'config.cpp').is_file():
+            w = str(KIT.parents[2])                               # else the checkout this kit is part of
     if not (Path(w) / 'mod' / 'config.cpp').is_file():
         sys.exit('dskit: no mod checkout: set DS_MOD to the OpenStrand checkout under test (or run from inside it)')
     return str(Path(w).resolve())

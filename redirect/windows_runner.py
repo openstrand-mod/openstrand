@@ -2,6 +2,13 @@
 
 No shell, process-name kills or child tree kills. Stop checks image AND creation
 FILETIME on an opened process handle, avoiding PID reuse between check and kill.
+
+stop and status print one JSON line. An exited process whose object is still held open by
+someone (Steam, the peer, an antivirus) still opens and still has its creation time, but
+QueryFullProcessImageNameW fails on it with ERROR_GEN_FAILURE (31, "A device attached to
+the system is not functioning"): that is "already exited", never a reason to crash. A
+refusal (identity mismatch, access denied, did not exit) is {"ok": false, "refused": ...}
+with exit code 2; any other failure is a traceback (exit 1) that the caller may retry.
 """
 import ctypes as c
 from ctypes import wintypes as w
@@ -19,17 +26,83 @@ def kernel():
     k.TerminateProcess.argtypes = [w.HANDLE, w.UINT]
     k.GetProcessTimes.argtypes = [w.HANDLE, c.POINTER(w.FILETIME), c.POINTER(w.FILETIME), c.POINTER(w.FILETIME), c.POINTER(w.FILETIME)]
     k.QueryFullProcessImageNameW.argtypes = [w.HANDLE, w.DWORD, w.LPWSTR, c.POINTER(w.DWORD)]
+    k.GetExitCodeProcess.argtypes = [w.HANDLE, c.POINTER(w.DWORD)]
     return k
 
 
-def identity(k, handle):
-    created, exited, system, user = (w.FILETIME() for _ in range(4))
-    if not k.GetProcessTimes(handle, c.byref(created), c.byref(exited), c.byref(system), c.byref(user)):
+ERROR_INVALID_PARAMETER = 87   # OpenProcess: no process object with this pid any more
+WAIT_OBJECT_0 = 0
+
+
+def created_time(k, handle):
+    created, ended, system, user = (w.FILETIME() for _ in range(4))
+    if not k.GetProcessTimes(handle, c.byref(created), c.byref(ended), c.byref(system), c.byref(user)):
         raise c.WinError(c.get_last_error())
+    return created.dwHighDateTime << 32 | created.dwLowDateTime
+
+
+def exited(k, handle): return k.WaitForSingleObject(handle, 0) == WAIT_OBJECT_0
+
+
+def exit_code(k, handle):
+    code = w.DWORD()
+    return code.value if k.GetExitCodeProcess(handle, c.byref(code)) else None
+
+
+def identity(k, handle):
     size = w.DWORD(32768); image = c.create_unicode_buffer(size.value)
+    created = created_time(k, handle)
     if not k.QueryFullProcessImageNameW(handle, 0, image, c.byref(size)):
         raise c.WinError(c.get_last_error())
-    return {'created': created.dwHighDateTime << 32 | created.dwLowDateTime, 'image': image.value}
+    return {'created': created, 'image': image.value}
+
+
+class Refused(Exception): pass
+
+
+def recorded(k, config, access):
+    """Open the recorded process. Returns (handle or None, state): state is 'gone' (no such pid), 'reused' (the pid
+    belongs to a process created at another time), 'exited' (our process, already exited) or 'running' (our
+    process, image checked). The caller closes the handle."""
+    h = k.OpenProcess(access, False, config['pid'])
+    if not h:
+        error = c.get_last_error()
+        if error == ERROR_INVALID_PARAMETER: return None, 'gone'
+        raise Refused(f'OpenProcess failed: {c.WinError(error)}')
+    try:
+        if created_time(k, h) != config['created']: return h, 'reused'
+        if exited(k, h): return h, 'exited'
+        try: image = identity(k, h)['image']
+        except OSError:
+            if exited(k, h): return h, 'exited'   # it exited between the two checks
+            raise
+        if image.casefold() != config['image'].casefold(): raise Refused('PID identity mismatch; refusing kill')
+        return h, 'running'
+    except BaseException:
+        k.CloseHandle(h); raise
+
+
+def stop(k, config):
+    h, state = recorded(k, config, 0x1000 | 0x100000 | 1)   # QUERY_LIMITED | SYNCHRONIZE | TERMINATE
+    try:
+        if state == 'running':
+            if not k.TerminateProcess(h, 0):
+                error = c.get_last_error()   # access denied when it is already exiting
+                if not exited(k, h): raise c.WinError(error)
+            if k.WaitForSingleObject(h, 15000) != WAIT_OBJECT_0: raise Refused('process did not exit')
+            return {'ok': True, 'stopped': 'terminated'}
+        if state == 'exited': return {'ok': True, 'stopped': 'already exited', 'exit_code': exit_code(k, h)}
+        return {'ok': True, 'stopped': 'already exited (' + ('pid not found' if state == 'gone' else 'pid reused by another process') + ')'}
+    finally:
+        if h: k.CloseHandle(h)
+
+
+def status(k, config):
+    h, state = recorded(k, config, 0x1000 | 0x100000)
+    try:
+        return {'ok': True, 'alive': state == 'running', 'state': state, **({'exit_code': exit_code(k, h)} if state == 'exited' else {})}
+    finally:
+        if h: k.CloseHandle(h)
 
 
 def main():
@@ -54,17 +127,9 @@ def main():
         report['module_tests'] = reports
         print(json.dumps(report)); return 0
     k = kernel()
-    if mode == 'stop':
-        h = k.OpenProcess(0x1000 | 0x100000 | 1, False, config['pid'])
-        if not h: raise c.WinError(c.get_last_error())
-        try:
-            actual = identity(k, h)
-            if actual['created'] != config['created'] or actual['image'].casefold() != config['image'].casefold():
-                raise ValueError('PID identity mismatch; refusing kill')
-            if not k.TerminateProcess(h, 0): raise c.WinError(c.get_last_error())
-            if k.WaitForSingleObject(h, 15000) != 0: raise ValueError('process did not exit')
-        finally: k.CloseHandle(h)
-        print('{"ok":true}'); return 0
+    if mode in ('stop', 'status'):
+        try: print(json.dumps((stop if mode == 'stop' else status)(k, config)), flush=True); return 0
+        except Refused as refusal: print(json.dumps({'ok': False, 'refused': str(refusal)}), flush=True); return 2
     if mode != 'start': raise ValueError('unknown mode')
     # subprocess retains the process handle, but not the suspended primary thread
     # handle, so use CreateProcessW directly.

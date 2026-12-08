@@ -301,6 +301,8 @@ showcase census matrix`. `--list` prints a probe's steps, `--dry` every `ds.py` 
 - `probe labcmd` sends the `LABCMD` lines (`spawn mule 2 1160 300;sleep 20`) through the mod's lab commands;
   `probe showcase` places one scene of every boss and enemy kind with stand-ins around it; `probe census` reads the
   game's unit census at several stops with `spawners_read.py`.
+- `probe perception` tests, in one run, how an enemy perceives the porters (its threat records, player channel and
+  target), judged from the mod's `PERC` lines; reads first, each write put back before the next.
 
 ## Warm sessions and hot reload
 
@@ -391,7 +393,7 @@ reader that imports a kit module puts its folder there itself. Most tools start 
 | Tool | Reads |
 |---|---|
 | `memread.py`, `modbase.py`, `strat.py`, `padmem.py`, `findval.py`, `findref.py`, `findpos.py`, `findx.py`, `findcargo.py`, `meshscan.py` | Raw memory, a module's base address, values, references, positions, cargo and meshes |
-| `ent.py`, `actors.py`, `comps.py`, `compcmp.py`, `children.py`, `gear.py`, `joints.py`, `anim.py`, `parts.py`, `part20.py`, `partsx.py`, `facial.py`, `partnames.py`, `partmask.py`, `parthash.py` (with `crcnames.txt`, a table of name hashes) | The porter's entity, the actor manager, components, attached children, skeleton joints, animation controls, body parts |
+| `ent.py`, `actors.py`, `comps.py`, `compcmp.py`, `children.py`, `gear.py`, `joints.py`, `anim.py`, `parts.py`, `part20.py`, `partsx.py`, `facial.py`, `partnames.py`, `partmask.py`, `parthash.py` (with a file of part-name hashes you make from your own copy: `CRC32 name` per line) | The porter's entity, the actor manager, components, attached children, skeleton joints, animation controls, body parts |
 | `records.py`, `recdump.py`, `conrec.py`, `contable.py`, `conwatch.py`, `world_records.py`, `zipline_records.py`, `rope_line.py` | Construction records, structure tables, ziplines, a climbing rope |
 | `carrydump.py`, `cargo.py`, `cargomodel.py`, `stacks.py`, `listitems.py`, `lockers_read.py` | Carrier slots and cases, cargo stacks, item lists, shared lockers |
 | `online.py`, `syncobj.py`, `infolog.py`, `ui_game.py`, `dialog.py`, `likes.py` | The online manager and its objects, the info log, gauges and dialogue, error dialogs, like counters |
