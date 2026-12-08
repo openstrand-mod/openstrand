@@ -618,3 +618,26 @@ class Showcase(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class CallsIntoTheGates(unittest.TestCase):
+    """The kit's calls into the gate scripts use only the keywords those functions take (a removed option is caught
+    here, not by a failed launch)."""
+    def test_keywords_match_the_signatures(self):
+        import ast
+        root = KIT.parent
+        sigs = {}
+        for mod in ('launch_instance', 'stop_instance', 'prepare_instances', 'snapshot_saves', 'seed_saves', 'redirect_support',
+                    'deploy_redirect', 'common', 'winproc'):
+            for n in ast.parse((root / f'{mod}.py').read_text()).body:
+                if isinstance(n, ast.FunctionDef):
+                    a = n.args
+                    sigs[(mod, n.name)] = (None if a.kwarg else {x.arg for x in a.args + a.kwonlyargs})
+        bad = []
+        for f in sorted(list(KIT.glob('*.py')) + list((root / 'live').glob('*.py'))):
+            for node in ast.walk(ast.parse(f.read_text())):
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
+                    known = sigs.get((node.func.value.id, node.func.attr))
+                    if known is None: continue
+                    bad += [f'{f.name}: {node.func.value.id}.{node.func.attr}({k.arg}=)' for k in node.keywords if k.arg and k.arg not in known]
+        self.assertEqual(bad, [])
