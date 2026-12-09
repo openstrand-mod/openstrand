@@ -55,6 +55,15 @@ static void rule(){
     on.w.setPolicy([]{Policy p=presetPolicy("friends");p.identity="none";setPolicy(p,"cutscene_skip=each");return p;}());
     CHECK(on.read(xb,"cutplan").empty());                            // read under the rule too
 }
+// Cutscene follow is a default-on feature: a server on any preset with its default rule hands the plans out (only an explicit `each` turns them off).
+static void presets(){
+    for(auto name:{"friends","public","solo"}){
+        Server s;s.w.setPolicy([&]{Policy p=presetPolicy(name);p.identity="none";return p;}());
+        CHECK(s.w.policy().cutsceneSkip!="each");
+        if(std::string(name)=="solo")continue;   // one player: nobody to hand a plan to
+        auto ta=s.token("ann"),tb=s.token("bob");
+        CHECK(s.say(ta,plan(5,2))==200&&s.read(tb,"cutplan").size()==1);}
+}
 static void limits(){
     Server s;auto ta=s.token("ann"),tb=s.token("bob");
     for(int i=1;i<=8;++i)CHECK(s.say(ta,plan(i,2))==200);
@@ -174,4 +183,4 @@ static void subtitles(){
     Server f;auto fa=f.token("ann");int ok=0;for(int i=0;i<30;++i){if(f.say(fa,subtitle(1+(i%8),1))==200)++ok;}CHECK(ok==20);
     Server k;auto ka=k.token("ann"),kb=k.token("bob");CHECK(k.say(ka,subtitle(5,1))==200);k.now+=19;CHECK(k.read(kb,"subtitle").size()==1);k.now+=2;CHECK(k.read(kb,"subtitle").empty());
 }
-int main(){plans();rule();limits();steps();keep();claims();claimLimits();hides();settings();subtitles();std::puts(failures?"story events test FAILED":"story events test passed");return failures?1:0;}
+int main(){presets();if(failures)return 1;plans();rule();limits();steps();keep();claims();claimLimits();hides();settings();subtitles();std::puts(failures?"story events test FAILED":"story events test passed");return failures?1:0;}

@@ -30,8 +30,8 @@ namespace mod::cutfollow {
 using Guid=cutstate::Guid;
 
 // ---- The story tables ------------------------------------------------------------------------------------------------
-// "" when demo row `row` may be planned and followed, else why not: only a story cutscene of a mission, reviewed (not a boss
-// fight's, not the private room's), with a play fact or a self-starting network, and not a chained one (its previous
+// "" when demo row `row` may be planned and followed, else why not: only a story cutscene of a mission, reviewed (a boss fight's cutscene is followed, the
+// private room's is not), with a play fact or a self-starting network, and not a chained one (its previous
 // cutscene's network starts it). Radio calls, BB flashbacks, deaths and in-field dialogue are not demo rows of the story
 // class, so they never get here; the root classes veto the rest (Planner).
 std::string refusal(int row);

@@ -8,8 +8,8 @@ Status: In development, see [STATUS.md](../../../STATUS.md). The addresses are i
 facts, the plan, the gate and the pull come from Stranded Together (TrollTaylor/stranded-together@937adbe), re-made for many
 players, credited in [CREDITS.md](../../../CREDITS.md). Their frame catch-up is not ported (`0x1424ae820` is not a frame seek).
 
-Configuration: `cutscene_follow` (on by default; needs `cutscene_state`, the server's rule `cutscene_skip` other than `each`, and the
-notice token).
+Configuration: `cutscene_follow` (on by default; needs `cutscene_state` and the notice token; the server's rule `cutscene_skip` must not be `each`: the
+default rule `players` and `majority`, `all` and `host` all let it work, so it works with a server's default policy).
 
 - [What it does](#what-it-does)
 - [The leader](#the-leader)
@@ -26,8 +26,8 @@ network start. Each game polls the play facts of the catalogued networks four ti
 followable). When one rises while its network runs and this game's own cutscene begins, the game says a plan to the server (kind
 `cutplan`: the row, how it started, the area and Sam's place). The other games start the same cutscene.
 
-Never planned or followed: radio calls, BB flashbacks, deaths, the private room, Knot Space, movies and in-field dialogue (the story
-tables' classes and the cutscene's root class), boss fights, and chained cutscenes (the one before them starts them).
+A boss fight's story cutscene (the review class `boss`) is followed like any other (owner decision 2026-12-10). Never planned or followed: radio calls, BB flashbacks, deaths, the private room, Knot Space, movies and in-field dialogue (the story
+tables' classes and the cutscene's root class), the private room, the boss missions' arena replays (missions 615, 20610, 20615) and chained cutscenes (the one before them starts them).
 
 ## The leader
 
@@ -53,7 +53,7 @@ Each record has its own windows (3 s to start, 15 s for the scene to stream in, 
 it go by itself and no other record waits for it. A record lives while any leader of the row was heard in the last 15 s; several
 leaders make one record. One followed cutscene at a time per game. Pulls are spaced (20 s apart, two a minute, two per plan).
 Rows watched here are kept (a row this game planned or followed is not followed again in this world). The server's rule
-`cutscene_skip` (`each` turns it off) and the vote of `cutscene_skip` for skipping are unchanged.
+`cutscene_skip` (only an explicit `each` turns it off; the server's default rule is `players`) and the vote of `cutscene_skip` for skipping are unchanged.
 
 ## Safety
 
@@ -83,18 +83,17 @@ follower start, the far follower's move, the leader-over hold and the vote in a 
 every scene themselves. Order 16's walk-in (the suggested first try) did not play at all at the harbour gate (the wrong place; see below). Three games not run in that batch.
 
 Live (2026-12-10, three games, `cutscene_skip` all on the server, baseline `story-25-order15-done`, order 16's arrival cutscene `cs02_s03300` started by the leader
-walking into the Port KC trigger volume, mission 130 not started): **as built it is not followed**: the row is a boss fight's cutscene (the review class), so the leader
-logs `no plan: no catalogued network start at its begin` and the others stay in the world. With that one refusal removed (the `kReviewBoss` line of `refusal()` and the
-`kReviewOk` test, an experiment that is not committed), checks 1 to 3 and 6 held. One game near the leader (27 m) and one far (about 2 km): the leader logged `plan for cs02_s03300 (a play fact start) said to the others`;
+walking into the Port KC trigger volume, mission 130 not started). The row is a boss fight's cutscene (the review class); with the boss refusal removed, checks 1 to 3 and 6 held.
+One game near the leader (27 m) and one far (about 2 km): the leader logged `plan for cs02_s03300 (a play fact start) said to the others`;
 the near game logged `this game starts cs02_s03300 by its play fact`, `the cutscene cs02_s03300 began here`, `the play fact ... put back`; the far game logged `Sam is moved to the cutscene
 cs02_s03300 so its scene streams in` once, then the same three lines. All three logged `CUTVOTE identity=sequence-uuid` with the same id (1907633439416610634) and
 `CUTSTATE group: 2 other player(s) in this cutscene (cs02_s03300)`. Skipping: one game's F10 hold skipped alone (`skip held: skipping alone`); one game's pointer skip with the
-others still watching was counted (`you voted to skip`) and did not end the scene; the cutscene ended in every game (one skipped, one after its vote press, one played out). After it, in each game `demo_finished_Cs02s03300` 1 and
-`ldfn_00130_spawned_catcher` 1 (each player's story credits) and, in the one that was not moved, `trigger_once` 0 (its own trigger never fired). The followers' games then also
-spawn the catcher fight: whether boss cutscenes should be followed is the owner's decision (the shared boss work decides who fights). Not run: checks 4 and 5.
+others still watching was counted (`you voted to skip`) and did not end the scene; the cutscene ended in every game (one skipped, one after its vote press, one played out). After it, in each game
+`demo_finished_Cs02s03300` 1 and `ldfn_00130_spawned_catcher` 1 (each player's story credits) and, in the one that was not moved, `trigger_once` 0 (its own trigger never fired). Every game then spawns
+the catcher fight itself: the shared-boss mirror decides which one owns the catcher. Not run: checks 4 and 5.
 
 ## Tests
 
 `cutfollow_test.cpp` (the rows, the wire, the watch, the planner, the gate, the records for several players, the registry reader over
-fake memory; 23 mutants), run by `make cutfollow-test` in `mod/`, and the world's `story_events_test.cpp`
+fake memory; 24 mutants, one of them re-adding the boss refusal), run by `make cutfollow-test` in `mod/`, and the world's `story_events_test.cpp`
 (`make wtest-story-events-test` in `world/`; mutants in `world/test_mutants.py`).

@@ -1682,6 +1682,9 @@ Policy presetPolicy(const std::string& name){
 #ifdef MUTANT_CUTSCENE_PRESET
     p.cutsceneSkip="majority";
 #endif
+#ifdef MUTANT_CUTPLAN_PRESET_EACH
+    p.cutsceneSkip="each";
+#endif
     if(name=="friends")return p;
     p.storySave="off";
     if(name=="solo"){p.stats="own";p.players=1;p.board="off";p.chat="off";p.map="off";p.cargo="off";p.enemies="off";p.footpaths="nobody";p.lockers="off";p.together="off";return p;}

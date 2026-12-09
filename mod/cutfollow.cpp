@@ -40,9 +40,11 @@ std::string refusal(int row){
     if(d->mission<=0)return "not a mission's";
     if(sc::GuidZero(d->net))return "its network is not known";
     if(const char* boss=mission615(d->mission))return boss;
-    if(d->review==sc::kReviewBoss)return "a boss fight's cutscene";
+#ifdef MUTANT_CUTFOLLOW_BOSS
+    if(d->review==sc::kReviewBoss)return "a boss fight's cutscene";   // owner decision 2026-12-10: boss cutscenes are followed
+#endif
     if(d->review==sc::kReviewRoom||d->room_parent)return "it plays in the private room (each player's own)";
-    if(d->review!=sc::kReviewOk)return "not reviewed";
+    if(d->review!=sc::kReviewOk&&d->review!=sc::kReviewBoss)return "not reviewed";
 #ifndef MUTANT_CUTFOLLOW_CHAIN
     if(d->chain)return "chained: the cutscene before it starts it";
 #endif

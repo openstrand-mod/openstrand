@@ -36,7 +36,14 @@ void table(){
     }
     CHECK(n>40);
     for(int i=0;i<sc::kDemoCount;++i){const sc::DemoRow* d=sc::Demo(i);
-        if(d->cls!=sc::kDemoStory||d->chain||d->review!=sc::kReviewOk)CHECK(!plannable(i));}
+        if(d->cls!=sc::kDemoStory||d->chain||(d->review!=sc::kReviewOk&&d->review!=sc::kReviewBoss))CHECK(!plannable(i));}
+    // boss-class story cutscenes are followed (owner decision 2026-12-10; live: cs02_s03300 followed in three games)
+    int boss=0,order16=-1;
+    for(int i=0;i<sc::kDemoCount;++i){const sc::DemoRow* d=sc::Demo(i);
+        if(std::strcmp(d->name,"cs02_s03300")==0)order16=i;
+        if(d->review==sc::kReviewBoss&&d->cls==sc::kDemoStory&&d->mission>0&&!sc::GuidZero(d->net)&&!d->chain&&!d->room_parent
+           &&d->mission!=615&&d->mission!=20615&&d->mission!=20610&&!sc::GuidZero(d->play)){++boss;CHECK(plannable(i));}}
+    CHECK(boss>0&&order16>=0&&plannable(order16)&&sc::Demo(order16)->review==sc::kReviewBoss);
     CHECK(keyOfRow(deathRow)==0&&rowOfKey(0)==-1&&rowOfKey(12345)==-1);
 }
 void wire(){
