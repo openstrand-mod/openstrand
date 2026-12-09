@@ -38,8 +38,8 @@ Setup (OpenStrand-Setup.exe and its scripts)
 Stranded Together (code and designs ported or adapted; story data tables)
   https://github.com/TrollTaylor/stranded-together, by TrollTaylor, pinned at commit 937adbe (release v1.0.5).
   The repository has no licence file. Used with permission of the author, TrollTaylor.
-  Areas: the shared story boss copy and its hit relay, the catcher finish, camp ownership rules and frozen enemy
-  copies, the cutscene state, follow, fact mirror and mission step stream, mission event timers, order gate and order
+  Areas: the shared story boss copy and its hit relay, the catcher finish, camp ownership rules, frozen enemy
+  copies, shot replay and hostile damage rules, the cutscene state, follow, fact mirror and mission step stream, mission event timers, order gate and order
   hide, title flow, subtitle and difficulty rules, area change, remote delivery and the cargo menu move rules, other
   players' outfit looks, player collision, the passenger camera and save guard, Steam achievements, the launcher crash
   card and the story data tables (data/story). Game addresses and layouts they found are marked in mod/game_offsets.md.

@@ -67,6 +67,13 @@ server authority and any number of players unless the row says otherwise.
 | design, research: the passenger ride camera (camera mode fields and filter detours) | `native/mod/ride_camera.{hpp,cpp}`, `docs/real-partner-body.md@937adbe` | [`mod/ridecam.h`](mod/ridecam.h) |
 | design, research: the passenger save guard (save path and kick hold) | `native/mod/save_guard.{hpp,cpp}`, `ride_wire`, `docs/real-partner-body.md@937adbe` | [`mod/saveguard.h`](mod/saveguard.h) |
 
+### Gunfire and damage between players
+
+| What | Their source (path@commit) | In OpenStrand |
+|---|---|---|
+| research, design, code: other players' shots replayed on every screen (the wire payload, the allowed attacks and categories, the bounded replay set and identity checks, capture and replay through the game's bullet creation, the hit drops) | `native/mod/shot_sync.cpp`, `shot_wire.*`, `docs/enemy-sync.md@937adbe` | [`mod/shotrules.h`](mod/shotrules.h), [`mod/shotsync.h`](mod/shotsync.h), [Shot sync](docs/reference/features/shot-sync.md) |
+| research, design: victim-decides damage on the local Sam for hostile mode (the damage message filter, the damage rules, tackle slots) | `native/mod/sam_damage.*`, `partner_tackle.cpp`, `tackle_rules.*@937adbe` | [`mod/samdamage.h`](mod/samdamage.h), [`mod/hostiledmg.h`](mod/hostiledmg.h), [`mod/detour.h`](mod/detour.h) |
+
 ### Launcher, network and installation
 
 | What | Their source (path@commit) | In OpenStrand |
