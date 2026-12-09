@@ -222,7 +222,9 @@ actor lookups were refuted live and removed (research/multi-sam-authority.md).
   changing only when another is better by 8 m and the pick was held 2.5 s; a pick not seen for 1.5 s is dropped. A player who is
   down, caught, in a private room or cutscene, in a safe zone, or whose body is not shown is never picked and his record is never first.
   `Sensor::process`, in a detour of `ProcessSensorResults`, swaps the picked player's record to the front (or empties the bucket for that
-  call while the pick is hidden for a moment). Hits do not feed the pick yet (their table is stage 2): only the nearest and sticky rules act.
+  call while the pick is hidden for a moment). A player's blows feed the pick from the authority table (the highest threat and the latest time any awake member this game runs has on him, `Table::threatOf`: one figure per player, not per enemy, because the sensor does not know which member an AI is).
+
+**Where it runs.** `Runtime::tickPerceive` (`mod_runtime_perceive.cpp`, row "tickPerceive" of the tick table, every 100 ms) builds each other player from `othersShown` (shown, able as the authority scheme reads it, the body's entity from the body pool, the pose's age), the awake members this game runs (`eachAuthMember`, not puppets, not asleep) for the distance to the nearest enemy, and `perceive::Tracker` orders the stimuli. A player is in a cutscene or event when the core hides his body without a private room; this game's loading, event or a game event on gates every body. **Safe zone: no reader exists** for another player's job zones, so that input is always false and a player in a start or finish zone is not yet kept out. Without `group_enemy_perceive_apply` the tick only plans and counts (a line `PERCEIVE` every 10 s); the fake world has no game calls, so it never writes.
 
 **What it does not do.** The enemy's aim (`CanShoot`), turn, range check and walk, and the MULE's cargo and carrier tasks, still resolve
 "the player" to this game's porter, so an enemy that perceives a body does not yet shoot at, turn to or walk to it. That is stage 2, with

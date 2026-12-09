@@ -40,12 +40,12 @@ Sensor::Did Sensor::process(uint64_t n,uint64_t now){
         if(!calls_.read(rec+RecordStim,&s,8)||!s||!calls_.read(s+stim::SAgent,&agent,8)){++c_.unknownRecords;continue;}   // not readable: the game's own record, taken as this game's porter's
         if(const uint64_t o=stim_.ownerOfAgent(agent))owners[i]=o;}
     std::vector<Cand> cands;std::set<uint64_t> blocked;
-    auto cand=[&](uint64_t id,bool able,bool self){
-        Cand c;c.player=id;c.able=able;c.self=self;c.metres=1e9;
+    auto cand=[&](uint64_t id,bool able,bool self,double threat=0,uint64_t hitAt=0){
+        Cand c;c.player=id;c.able=able;c.self=self;c.metres=1e9;c.threat=threat;c.hitAt=hitAt;
         for(size_t i=0;i<cnt;++i)if(owners[i]==id){c.seen=true;c.metres=std::min<double>(c.metres,metres[i]);}
         cands.push_back(c);};
     cand(self_,selfAble_,true);
-    for(const auto& v:views_){if(v.id==self_)continue;if(v.blocked){blocked.insert(v.id);continue;}cand(v.id,v.able,false);}
+    for(const auto& v:views_){if(v.id==self_)continue;if(v.blocked){blocked.insert(v.id);continue;}cand(v.id,v.able,false,v.threat,v.hitAt);}
     // A record of a player this game was not told about (a node that outlived his view) is blocked too.
     for(size_t i=0;i<cnt;++i)if(owners[i]!=self_){bool known=false;for(const auto& v:views_)known|=v.id==owners[i];if(!known)blocked.insert(owners[i]);}
     const Choice ch=picker_.pick(n,cands,now);

@@ -17,8 +17,9 @@
 #include <vector>
 namespace mod::perceive {
 // One player this game perceives: able (not down, caught, in a private room or cutscene), blocked (a stimulus that has not
-// been released yet but may not be perceived: a cutscene, a safe zone, not shown).
-struct View {uint64_t id=0;bool able=true,blocked=false;};
+// been released yet but may not be perceived: a cutscene, a safe zone, not shown). threat, hitAt: what the authority table knows
+// of his blows on the enemies this game runs (authority.h Table::threatOf, the points and when they were last raised; 0: none).
+struct View {uint64_t id=0;bool able=true,blocked=false;double threat=0;uint64_t hitAt=0;};
 constexpr uint64_t BucketType=1;                 // the player channel
 constexpr uint64_t NoticeStoreChannels=0x40,NoticeStoreChannelList=0x48;   // N+0x40: count (i32), N+0x48: the channels' array
 constexpr uint64_t ChannelType=0,ChannelCount=8,ChannelRecords=0x10,RecordSize=0x40,RecordStim=0,RecordMetres=0x20;

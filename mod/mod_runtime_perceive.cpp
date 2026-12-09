@@ -1,0 +1,96 @@
+#include "runtime.h"
+#include "runtime_perceive.h"
+#include "runtime_trapsteer.h"
+
+// Enemies that perceive every Sam (perceive.h; docs/reference/features/enemies.md "Enemies that perceive every Sam"): the glue of
+// the pure rules to the runtime. Every tick it builds the players and what the pick needs from what the mod already knows
+// (othersShown, the bodies, the awake members of the authority scheme, its threat table), asks the Tracker whose body gets a stimulus
+// and, with group_enemy_perceive_apply, makes, moves and releases them (perceive_stim.h); the Sensor gets the players' views for the
+// detour of the sensor results (group_enemy_perceive_pick_apply). Without the apply key it only plans and counts.
+namespace mod_runtime {
+#ifndef _WIN32
+#pragma GCC visibility push(hidden)
+#endif
+    namespace pc=mod::perceive;
+    namespace {
+    constexpr uint64_t EveryMs=100;
+    }
+    void Runtime::stopPerceive(){
+        auto& st=*perceive;
+        if(st.stim)st.stim->releaseAll(tickId,true);   // now: the nodes are gone before the detours and the module are
+        st.tracker.forget();st.motion.clear();
+        if(st.hooked){try{pc::hook::uninstall();}catch(...){}st.hooked=false;st.sensorHooked=false;}
+        if(st.sensor)st.sensor->clear();
+        st.sensor.reset();st.stim.reset();st.bound=false;}
+    void Runtime::tickPerceive(uint64_t now){
+        auto& st=*perceive;
+        if(now<st.at+EveryMs)return;st.at=now;
+        const bool apply=config.groupEnemyPerceiveApply;
+        // The calls are bound once (the pins are checked: this build or none); a refusal is told once and nothing is written.
+        if(apply&&!st.tried&&sampler){st.tried=true;
+#if defined(_WIN32)&&!defined(MOD_FAKE_NETWORK)
+            try{const auto calls=pc::stim::bind(*sampler,pc::stim::native(*sampler));
+                st.stim=std::make_unique<pc::stim::Stimuli>(calls,sampler->base);
+                st.sensor=std::make_unique<pc::Sensor>(*st.stim,calls);
+                pc::hook::install(*sampler,*st.stim,config.groupEnemyPerceivePickApply?st.sensor.get():nullptr);
+                st.bound=true;st.hooked=true;st.sensorHooked=config.groupEnemyPerceivePickApply;
+                note(("PERCEIVE ready: stimuli for the other players' bodies"+std::string(st.sensorHooked?", the pick in the sensor results":" (no pick: group_enemy_perceive_pick_apply is off)")+"\n").c_str());}
+            catch(const std::exception& e){st.why=e.what();st.stim.reset();st.sensor.reset();note(("PERCEIVE off: "+st.why+"\n").c_str());}
+#else
+            st.why="no game in this build";
+#endif
+        }
+        if(apply&&!st.bound&&!st.tried)return;   // no sampler yet: try again next tick
+        const auto anchor=anchorNow();
+        pc::Gate gate;gate.loading=steer->ownLoading||inEvent||!inWorldNow()||othersAway;gate.samReady=anchor.entity!=0;
+        // The awake members this game runs (not puppets, not asleep), where they are, and what each player has done to them.
+        std::vector<std::array<double,3>> enemies;std::map<uint64_t,std::pair<double,uint64_t>> blows;
+        eachAuthMember(now,false,[&](const AuthMember& a){
+            if(!a.w||a.w->puppet||a.w->slept||a.w->asleep)return;
+            if(const auto at=actorAt(a.actor))enemies.push_back(*at);
+            if(const auto* e=trapAuth.find(a.key))for(const auto& [p,th]:e->threats){const double t=trapAuth.threatOf(a.key,p,now);   // the table's hits (this game's own blows and the others' through the broadcast)
+                if(t<=0.005)continue;auto& b=blows[p];b.first=std::max(b.first,t);b.second=std::max(b.second,th.second);}});
+        st.enemiesSeen=enemies.size();
+        struct Body {uint64_t id=0,entity=0;pc::Vec3 at{};bool crouched=false;};
+        std::vector<pc::Player> players;std::vector<Body> bodies;std::vector<mod::perceive::View> views;
+        for(const auto& o:othersShown){
+            const auto& q=o.render.state.position;
+            Body b;b.id=o.id;b.entity=otherBodies?otherBodies->entity(o.id):0;b.crouched=(o.render.state.flags&ds::Crouch)!=0;
+            if(std::isfinite(q[0])&&std::isfinite(q[1])&&std::isfinite(q[2]))b.at={q[0],q[2],q[1]};   // the core's State: y up
+            pc::Player p;p.id=o.id;p.shown=o.visible&&o.connected&&std::isfinite(q[0]);p.bodyLive=b.entity!=0;
+            p.able=mod::authority::ableOfFlags(o.render.state.flags);
+            const auto h=steer->ableHeard.find(o.id);if(h!=steer->ableHeard.end()&&now>=h->second.second&&now-h->second.second<=AbleFreshMs)p.able=h->second.first;   // what he says himself
+            p.cutscene=!o.visible&&o.connected&&(o.render.state.flags&ds::PrivateRoom)==0&&!o.render.stale;   // visible is false in a cutscene or event (the core's rule) and a connected, fresh player has none
+            // safeZone: no reader exists for another player's job zones (hostile.h's flag is the local porter's own and nothing sets it), so it stays false.
+            p.poseAgeMs=o.render.stale?2*pc::PoseFreshMs:0;
+            for(const auto& e:enemies){const double dx=e[0]-b.at[0],dy=e[1]-b.at[1],dz=e[2]-b.at[2];p.enemyM=std::min(p.enemyM,std::sqrt(dx*dx+dy*dy+dz*dz));}
+            players.push_back(p);bodies.push_back(b);
+            pc::View v;v.id=o.id;v.able=p.able;v.blocked=pc::hard(pc::eligible(p,gate,true));
+            if(const auto bl=blows.find(o.id);bl!=blows.end()){v.threat=bl->second.first;v.hitAt=bl->second.second;}
+            views.push_back(v);}
+        const auto orders=st.tracker.tick(now,gate,players);
+        st.planned+=orders.size();
+        if(st.bound&&st.stim){
+            const auto calls=pc::stim::native(*sampler);   // for the resource's head offset only (reads)
+            std::array<float,3> off{0,0,0};
+            if(const uint64_t res=calls.resource?calls.resource(anchor.entity):0)if(sampler)sampler->read(res+pc::stim::ResourceOffset,off.data(),12);
+            for(const auto& o:orders)if(o.kind==pc::Order::Release)st.stim->release(o.player,tickId);
+            for(size_t i=0;i<players.size();++i){
+                const auto& p=players[i];const auto& b=bodies[i];
+                if(!st.tracker.holds(p.id))continue;
+                const auto at=pc::stimulusPlace(b.at,off);
+                const auto v=pc::velocity(st.motion[p.id],at,now);
+                const std::string refused=st.stim->place(p.id,b.entity,anchor.entity,at,v,b.crouched?0.6f:1.0f,tickId);
+                if(!refused.empty()){st.tracker.failed(p.id,now);if(++st.refusedNoted<=5)note(("PERCEIVE the stimulus of player "+std::to_string(p.id)+" was refused: "+refused+"\n").c_str());}
+                else ++st.placed;}
+            st.stim->tick(tickId);
+            if(st.sensor)st.sensor->publish(config.playerId,ownAble(),views);}
+        for(auto it=st.motion.begin();it!=st.motion.end();)it=st.tracker.holds(it->first)?std::next(it):st.motion.erase(it);
+        if(now>=st.noteAt+10000&&(st.planned||st.placed)){st.noteAt=now;
+            note(("PERCEIVE enemies "+std::to_string(enemies.size())+" players "+std::to_string(players.size())+" held "+std::to_string(st.tracker.held())+" planned "+std::to_string(st.planned)
+                +" placed "+std::to_string(st.placed)+(st.bound?"":(apply?" (not bound: "+st.why+")":" (group_enemy_perceive_apply is off: nothing is written)"))+"\n").c_str());}
+    }
+#ifndef _WIN32
+#pragma GCC visibility pop
+#endif
+}  // namespace mod_runtime

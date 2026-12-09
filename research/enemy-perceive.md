@@ -22,7 +22,7 @@ flags), so the player channel holds a record for the body.
 | What an awake member perceives | this game's porter (the sensor) or the porter by the mod's notice (`muleengage.h`) | the porter and every other player's drawn body with a stimulus |
 | Which player an awake member attends to | the only one it can see | a pick among all of them (`perceive.h` Picker; sensor result's first record) |
 | What it then aims at, turns to, walks to | this game's porter | unchanged (stage 2: CanShoot `0x2ec6c30`, the turn task `0x2f088a0`/`0x2f0e540`, the range check `0x2f06270`, the move task `0x2f0f290`, SetTargetActor `0x2bc0880`) |
-| Hits on a body | none | none (stage 2 with the hit relay) |
+| Hits on a body | none | the authority table's threat and last-hit time of each player feed the pick (one figure per player); the hit relay itself is stage 2 |
 
 ## Choices
 

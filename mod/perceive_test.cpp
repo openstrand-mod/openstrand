@@ -333,6 +333,15 @@ void sensor(){
      x.records({{GameStim,5.f},{n,40.f}});CHECK(x.sensor.process(N,1100)==Sensor::Did::Swapped&&x.first()==n);   // held 100 ms: the porter 35 m nearer does not take it yet
      x.records({{GameStim,5.f},{n,40.f}});CHECK(x.sensor.process(N,1000+authority::MinKeepMs)==Sensor::Did::Nothing&&x.first()==GameStim&&x.sensor.current(N)==S);   // now the porter is the nearer: his record is first already
      CHECK(x.sensor.counters().swapped==2&&x.sensor.counters().changes==2&&x.sensor.counters().picks==3);}
+    // A blow of the body's player on the enemies this game runs (the view's hitAt, threat) moves the pick to him though the porter is nearer, once the pick was held MinHoldMs.
+    {Sense x;x.s.place(7,E1,Porter,{0,0,0},v0,1,0);const uint64_t n=x.g.node(0);
+     x.sensor.publish(S,true,{{7,true,false}});
+     x.records({{GameStim,5.f},{n,40.f}});CHECK(x.sensor.process(N,1000)==Sensor::Did::Nothing&&x.sensor.current(N)==S);   // no blow: the nearer porter
+     View hit{7,true,false,2,1900};x.sensor.publish(S,true,{hit});
+     x.records({{GameStim,5.f},{n,40.f}});CHECK(x.sensor.process(N,1500)==Sensor::Did::Nothing&&x.sensor.current(N)==S);   // held 500 ms: a blow does not move it yet
+     x.records({{GameStim,5.f},{n,40.f}});CHECK(x.sensor.process(N,1000+MinHoldMs)==Sensor::Did::Swapped&&x.first()==n&&x.sensor.current(N)==7);
+     Sense y;y.s.place(7,E1,Porter,{0,0,0},v0,1,0);const uint64_t m=y.g.node(0);y.sensor.publish(S,true,{View{7,true,false,2,1000}});   // a blow long ago does not count
+     y.records({{GameStim,5.f},{m,40.f}});CHECK(y.sensor.process(N,10000)==Sensor::Did::Nothing);y.records({{GameStim,5.f},{m,40.f}});CHECK(y.sensor.process(N,12000)==Sensor::Did::Nothing&&y.sensor.current(N)==S);}
     // The body is not seen this call but was a moment ago: the bucket is held back; later it is released again.
     {Sense x;x.s.place(7,E1,Porter,{0,0,0},v0,1,0);const uint64_t n=x.g.node(0);x.sensor.publish(S,true,{{7,true,false}});
      x.records({{GameStim,50.f},{n,10.f}});x.sensor.process(N,1000);
