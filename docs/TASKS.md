@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 56 | 0 | 0 | 0 | 0 | 56 |
+| [New — please test](#new--please-test) | 57 | 0 | 0 | 0 | 0 | 57 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 47 | 2 | 13 | 6 | 1 | 69 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 115 | 2 | 13 | 6 | 2 | 138 |
+| All | 116 | 2 | 13 | 6 | 2 | 139 |
 
 ## New — please test
 
@@ -193,6 +193,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Voidout craters (`group_voidouts`)** (id `group-voidouts`): In development; needs two PCs. [status](../STATUS.md#group-voidouts) · [record](VERIFICATION.md#voidout-craters-in-group-play)
   - Task: Cause a voidout in one game and check its crater appears in the other player's game at the same place, with the player named in the info log (built and tested without a game; not run live).
   - Test: Developer test: a hand-written `mod.json` with `group_voidouts` on in both games on one group server with the `enemies` rule on. Do: one player is caught by BTs and dies in the catcher fight (a voidout). Expect: the crater appears in the other game at the same place; reload a save and check whether a healed crater comes back (known limit).
+- **Catcher events seen by the mod (`catch_feed`; capture only; for jobs and the boss authority)** (id `catch-feed`): In development; needs the game. [status](../STATUS.md#catch-feed) · [record](VERIFICATION.md#catcher-event-feed)
+  - Task: Start a catcher fight (`catcherat`) and end it (`catcherat_end 7`) in a lab copy and check the mod log shows `CATCHFEED hook in`, a `spawn` line and a `gone` line (built and tested without a game; not run live).
+  - Test: Developer test: a lab copy with the default config. Do: start a catcher fight with the lab verb `catcherat`, then release it with `catcherat_end 7`. Expect: `CATCHFEED hook in on the catcher notify` at start, then `CATCHFEED spawn` and `CATCHFEED gone` lines with the fight's id, and the game running on for a minute.
 - **Shared delivery board (`group_board`)** (id `group-board`): In development; needs two PCs. [status](../STATUS.md#group-board) · [record](VERIFICATION.md#shared-delivery-board-in-group-play)
   - Task: Check that P, Next page shows the other players' active orders with destination and cargo (built and tested without a game; the launcher does not write `group_board` yet).
   - Test: Developer test: a hand-written `mod.json` with `group_board` on in both games on one group server with the `board` rule on. Do: each player takes an order, then presses **P** and **Next page**. Expect: the other player's orders are listed with their destination and cargo count.

@@ -1573,6 +1573,19 @@ task = "Cause a voidout in one game and check its crater appears in the other pl
 test = "Developer test: a hand-written `mod.json` with `group_voidouts` on in both games on one group server with the `enemies` rule on. Do: one player is caught by BTs and dies in the catcher fight (a voidout). Expect: the crater appears in the other game at the same place; reload a save and check whether a healed crater comes back (known limit)."
 needs = "two-pcs"
 
+[[feature]]
+id = "catch-feed"
+name = "Catcher events seen by the mod (capture only; for jobs and the boss authority)"
+pillar = "both"
+area = "enemies"
+keys = ["catch_feed"]
+status = "In development"
+record = "docs/VERIFICATION.md#catcher-event-feed"
+next = "live-test"
+task = "Start a catcher fight (`catcherat`) and end it (`catcherat_end 7`) in a lab copy and check the mod log shows `CATCHFEED hook in`, a `spawn` line and a `gone` line (built and tested without a game; not run live)."
+test = "Developer test: a lab copy with the default config. Do: start a catcher fight with the lab verb `catcherat`, then release it with `catcherat_end 7`. Expect: `CATCHFEED hook in on the catcher notify` at start, then `CATCHFEED spawn` and `CATCHFEED gone` lines with the fight's id, and the game running on for a minute."
+needs = "game"
+
 # ---- Both parts: Orders and deliveries
 
 [[feature]]

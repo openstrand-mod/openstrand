@@ -59,6 +59,7 @@ const std::vector<Feature>& registry(){
         {"group_bosses","","Enemies","Story bosses together"},
         {"host_fights","","Enemies","Fights together"},
         {"group_gazer_authority","","Enemies","Gazers react to every Sam"},
+        {"catch_feed","","Enemies","Catcher events seen (capture only)"},
         {"share_world_cargo","case_ledger","Cargo","Shared lost cargo"},
         {"world_cargo_veto","share_world_cargo","Cargo","Lost cargo made once"},
         {"mule_cargo","case_ledger","Cargo","MULE loot"},

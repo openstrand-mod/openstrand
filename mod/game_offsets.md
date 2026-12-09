@@ -108,6 +108,7 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
   - [Boss replays](#boss-replays)
   - [Blood for a downed or caught player](#blood-for-a-downed-or-caught-player)
   - [Story bosses in group play](#story-bosses-in-group-play)
+  - [The catcher notify feed and the crater's server write (Stranded Together, static)](#the-catcher-notify-feed-and-the-craters-server-write-stranded-together-static)
   - [A story BT boss on demand](#a-story-bt-boss-on-demand)
   - [Open-world spawners: the calls the lab commands make](#open-world-spawners-the-calls-the-lab-commands-make-static-2026-11-23-unverified-live)
     - [Catcher fights anywhere](#catcher-fights-anywhere-spawn-points-keeping-a-territory-listing-it-again-static-2026-11-23-unverified-live)
@@ -14123,3 +14124,89 @@ Live check that settles the layout: in a BT or timefall area with crystals in si
 Expected: rows with `entity=crystal` near the visible crystals (`vtable=0x3dec128`), `d=` falling as the porter walks to
 one, and after taking it the row gone and `gone=` up by one (or the entry freed). `crystals unavailable: collectible
 manager vtable differs` or no rows where crystals are visible disproves the layout.
+
+## The catcher notify feed and the crater's server write (Stranded Together, static)
+
+**Evidence:** static only (2026-12-10), nothing run. The notify, its
+hashes and the partner's two live sightings (SPAWN, GONE) were first published by
+[Stranded Together](https://github.com/TrollTaylor/stranded-together) (TrollTaylor, `937adbe`); every address and byte
+below was checked against this executable (their VA minus `0x140000000`) with the code database. The mod's feed is
+`catchfeed.h` (config `catch_feed`, on by default, capture only).
+
+### The catcher notify `0x2a1c0e0`
+
+(from Stranded Together, native/mod/bt_catcher.cpp, bt_catcher_rules.hpp, bt_probe_r31.cpp@937adbe)
+
+- **Signature (confirmed).** `DSCatcherManager::Notify(C, id, hash)`: `rcx` the manager (`*(image+0x7bee060)`), `edx` the
+  fight record's actor id, `r8d` the event hash. The partner declares a fourth argument (0); the code never reads it. The
+  entry is `40 55 53 41 56 41 57 48 8D 6C 24 88 48 81 EC 78 01 00 00 48 8B 05 <rip32> 48 33 C4 48 89 45 48 48 63 81 88 00
+  00 00`: the first 12 bytes are whole instructions with no rip operand (push rbp, rbx, r14, r15; lea rbp,[rsp-0x78]), so a
+  12-byte entry jump loses nothing (`rax` is free at an entry). 18 direct callers, no vtable slot.
+- **What it does (confirmed, read instruction by instruction).** It takes the record whose `+0x20` equals `id`
+  (`0x2a1c11f`, stride `0x110`, count `C+0x88`, data `C+0x90`) and **returns without doing anything when there is none**
+  (`0x2a1c612`). With a record it posts `MsgMissionCatcherNotify` (size `0x28`: `Identifier` = hash, `Parameter0` = the
+  record's type byte `+0x28`, `Parameter1` = a flag word) to the mission system `*(image+0x7c0afd8)` through `0x1433bacf0`.
+  The posted message has no reflected handler: mission-graph nodes read it from the mission system's message list (not
+  followed). Per hash:
+  - `0x4C8F5A9D` DEFEAT (`0x2a1c1ce`): also posts `MsgMissionNpcDefeat` and a `MsgDsNotify` "Catcher / Dead / Weapon".
+  - `0x033DB880` and `0x1FAC9C2C` (`0x2a1c1dc`, `0x2a1c1e8`), `0x57AE6703` (`0x2a1c348`), `0x63DB9ED5` SPAWN
+    (`0x2a1c35c`): the plain post.
+  - `0x2FC57393` GONE (`0x2a1c1f4`) and `0x1FAC9C2C`: the plain post, then `C+0x204 = 1`, a cleared sphere appended to
+    `C+0xa8` from the record (centre `+0x38..0x48` as three doubles, radius `*(territory+0x80)` with the territory at record `+0x30`), and a `MsgDsNotify`
+    (this is the append recorded in "Ending a boss fight that does not answer the catcher command").
+  - `0x60ABEA4D` (`0x2a1c354`): the plain post. Other hashes fall to a default post of the hash as it is.
+- **Who calls it with which hash (confirmed).** SPAWN from the fight request (`0x2a0258f`, in `0x2a01b00`); `0x33DB880`
+  from the annihilation (`0x2a57c5c`, in `0x2a56d30`, the function that also enqueues the crater at `0x2a57c3f`) and
+  `0x2a2464f`; DEFEAT from `0x2a24b89` and `0x2a2921e` (the catcher actor's update `0x2a287e0`); GONE from
+  `0x2a29688`, `0x2a298f8` (the same update); more hashes (`0x47CDCD7E`, `0x08706E59`, `0x615729CD`, `0x0C3567D2`) from
+  `0x2a20933`, `0x2a24ded`, `0x2a28dff`, `0x2a28f1e`, `0x2a2a186`, `0x2a2d39c`.
+- **What was seen live.** By the partner: SPAWN and GONE (a far spawn went 12-16 s after it came). DEFEAT and
+  ANNIHILATE only from the code. **Unknown:** every hash's live frequency in our runs; whether GONE precedes the record's
+  `+0xF0` byte (set by `0x2a6ad30`, from the actor's cleanup, not by the notify), which the feed tolerates either way.
+- **The mod's hook (design).** A 12-byte `mov rax,imm64; jmp rax` at the entry over the pinned bytes; a trampoline of the 12
+  stolen bytes and `jmp [rip]` to `0x2a1c0ec`; the detour pushes `{id, hash}` into a lock-free ring and calls the
+  trampoline (the notify runs on whichever game thread makes the event). Capture only: nothing is written to the game.
+  Pins (`catchfeed.cpp`): the entry (`0x2a1c0e0`, 40 bytes), the record search (`0x2a1c11f`), and the four hash compares
+  (DEFEAT and GONE with the branch after them, the compare alone is in 3 and 6 places; each pin is unique in `.text`).
+  Executable SHA-256 starts `9d5306d7`.
+- **The records as a second source.** Record `+0x20` id, `+0x28` type, `+0xF0` ended, `+0x30` territory: the feed reads
+  them every 250 ms (and on every notify), so a fight already running when the hook went in is seen, and a fight whose
+  record ends without a GONE gives the same edge. The cross-game identity of a catcher stays `bts.h` `catcherKey`
+  (territory UUID, type, `nth`).
+
+### Does a shared crater write `set_mission_progress`?
+
+(from Stranded Together, docs/enemy-sync.md section 26.5, native/mod/bt_void_rules.hpp@937adbe)
+
+- **What the partner saw.** Their crater append was dropped after one run (`20261128-012033`): 1.2 s after a record went
+  live in a sandboxed guest, the guest's game sent `urn:otgc_set_mission_progress`, the only such request in 213 hidden
+  runs. In their later truck-ram runs (no crater; `20261206-015208`) their gate failed the same request again. **`OTGC` is not a
+  crater state:** it is the prefix of the game's online-service requests (`OTGC*`, see "The protocol"); the name belongs to
+  the request, not to the after-catcher state.
+- **What the request is (confirmed).** `setMissionProgress` (`0x347f8e0`, descriptor `0x32b46c0`) sends one entry of the
+  online mission manager's progress queue (`M+0x10`): `cr`, `id`, `pr` (state name), `bgs`, `did`, `ddi`, `csi`, `qid`.
+  Its only producer is `0x347ddc0` (queue), and that has one caller, **`0x33bafc0`**, which begins with
+  `shr rdx,0x3e; test al,1; je fail`: **it queues only for a mission id with bit 62 set**, i.e. the dynamic / online
+  missions (lost cargo, `S+0x110`/`+0x118`), and only when the state changes (`cmp [mission+0x2c], state`). Story orders
+  are the static list (`S+0x108`, ids without bit 62), so this request can neither advance nor roll back a story order
+  or its progress. Eight call sites in seven functions: `0x2c692c0`, `0x2d0fd30` (a catapult-shell
+  construction point's vfunc), `0x3338df0` and `0x33aec00` pass state 8 (Failed); `0x33b28e0` passes 16 (Success) and a
+  computed state; `0x33b4190` a computed state; `0x33c5ee0` 256 (Used). All of it is lost-cargo and delivery code.
+- **Does the crater reach it (static, no).** No call path of depth up to 6 reaches `0x33bafc0` from the crater creator
+  `0x2a003d0`, the pending-to-active update `0x2a74d90`, the materializer `0x2a014e0`, the list grower `0x2a6a260`, the
+  serializer `0x2a90d80`, the crater-effect component's init and update (`0x2aba0f0`, `0x2ac59a0`), the world-influence
+  register `0x2e59bc0`, the transform `0x22dff80`, or the notify `0x2a1c0e0` itself. The mod's crater add (`voidout.cpp`)
+  writes only the pending list, a new id, `+0x3c = 1` and `+0x2ac = 1` and calls `0x2a6a260`: it posts nothing to the
+  mission system.
+- **Verdict.** The crater code does not write it; the partner's single sighting has no static cause here and happened
+  once in a run with other activity (a second sighting had no crater). A real trigger would be an indirect effect of the
+  deformed terrain on lost cargo (a Failed or Missing state for cargo in the crater), which only a live run can show:
+  **unknown**. Worst case in our world: a lost-cargo mission of the same player changes state on **our own server**
+  (`world/`: the depositor may set any state, another player only claims, see `docs/reference/server-api.md`): never a
+  story order, and the publisher's service is out of reach (network policy `enforce`; nothing is sent while the sign-in
+  task is not done, "Signed out by another game's ticket").
+- **Proposed guard (warn, not refuse).** Do not block craters. Log, in the receiver's apply (`groupvoidouts.cpp`), the
+  number of `setMissionProgress` requests the server saw from that player within 10 s after a crater was applied (the
+  server already notes each refused one), and add a line to the live checklist of `docs/reference/features/voidouts.md`:
+  watch `world/` for `setMissionProgress` with `pr` Failed or Missing in the 10 s after a received crater. Ship it only if
+  that live check ever shows one.

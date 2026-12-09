@@ -163,6 +163,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `group_gazer_authority` | bool | false | The world's gazers notice every Sam: each is run by the game of the Sam it notices | [doc](features/enemies.md#gazers-that-notice-every-sam-group_gazer_authority) |
 | `group_enemy_authority` | bool | false | The world's camp MULEs and Demens react to every Sam: each member is run by the game of the Sam it engages | [doc](features/enemies.md#mules-that-react-to-every-sam-group_enemy_authority) |
 | `group_voidouts` | bool | false | Voidout craters through the server | [doc](features/voidouts.md) |
+| `catch_feed` | bool | true with the game provider and `game_thread`, else false | The game's catcher events (spawn, defeat, annihilate, gone) seen by the mod, capture only; `false` keeps the hook out | [doc](features/catcher-feed.md) |
 | `group_replays` | bool | false | Boss Battle replays started together, one boss life | [doc](features/story-bosses.md#boss-battle-replays-together) |
 | `group_bosses` | bool | false | Story bosses fought together, one authoritative health bar | [doc](features/story-bosses.md#story-bosses-together) |
 | `group_boss_replays` | bool | false | A private-room Boss Battle replay is shared as a story boss too | [doc](features/story-bosses.md#boss-battle-replays-as-story-bosses) |
@@ -348,6 +349,7 @@ Values and combinations:
 - `story_card_terminal and story_card_cutscene require story_panel`
 - `group_carry requires others, game_thread and puppet_probe`
 - `host_fights and join_fights require the game provider and game_thread`
+- `catch_feed requires the game provider and game_thread`
 - `group_bosses requires others, game_thread and puppet_probe`
 - `group_boss_replays requires group_bosses`
 - `group_boss_higgs and group_boss_cliff require group_bosses`

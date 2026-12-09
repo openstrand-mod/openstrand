@@ -1,5 +1,6 @@
 #include "runtime.h"
 #include "board.h"
+#include "catchfeed.h"
 #include "body.h"
 #include "environment.h"
 #include "groupreplay.h"
@@ -152,7 +153,7 @@ namespace mod_runtime {
         TICK_ROW(tickGroupFootpaths,Game,tickGroupFootpaths(now)),TICK_ROW(tickEntityListener,Game,tickEntityListener(now)),
         TICK_ROW(tickGroupMaterials,Game,tickGroupMaterials(now)),TICK_ROW(tickGroupTogether,Game,tickGroupTogether(now)),
         TICK_ROW(tickGroupWear,Game,tickGroupWear(now)),TICK_ROW(tickMuleGoto,Game,tickMuleGoto(now)),
-        TICK_ROW(tickFights,Game,tickFights(now)),TICK_ROW(tickStoryBoss,Game,tickStoryBoss(now)),
+        TICK_ROW(tickCatchFeed,Game,tickCatchFeed(now)),TICK_ROW(tickFights,Game,tickFights(now)),TICK_ROW(tickStoryBoss,Game,tickStoryBoss(now)),
         Stage("story"),
         TICK_ROW(tickStory,Game,tickStory(now)),TICK_ROW(tickGuard,Always,tickGuard()),
         TICK_ROW(tickGroupPings,Game,tickGroupPings(now)),TICK_ROW(tickGroupSignals,Game,tickGroupSignals(now)),
@@ -466,6 +467,7 @@ namespace mod_runtime {
     Runtime::~Runtime() {
         running=false;if(ticker.joinable())ticker.join();if(worker.joinable())worker.join();
         mod::worldcargo::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        mod::catchfeed::uninstall();   // the notify's entry back (its trampoline stays mapped for a thread still inside)
         stopHandPrompt("shutdown",mod::nowMs());
         try{for(const auto& line:mod::hudrow::rowShutdown())note((line+"\n").c_str());}catch(...){}   // restore HUD hooks and glyph opacity before unload
         try{shutdownStoryDialogs();}catch(...){}   // a dialogue of ours closed, its two handler slots back
