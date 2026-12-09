@@ -106,7 +106,13 @@ private:
 // The head items among the children of a body (depth one): a child whose component's resource names an accessory the game
 // colours by tag (the cap, glasses A, glasses B). game_offsets.md: tags 0x6322d3ac, 0x619bd36c, 0x72cb2098.
 constexpr uint32_t CapTag=0x6322d3ac,GlassesTag[2]={0x619bd36c,0x72cb2098};
-Heads headsOf(const discovery::Sampler&,uint64_t body);
+struct Tags {uint32_t cap=CapTag,glasses[2]={GlassesTag[0],GlassesTag[1]};};
+// The game's hash of a resource name (0x190d040): the CRC32C of the string's bytes (the crc32 instruction, start 0), 31 bits,
+// cached in the string's header at text-0xc (0xffffffff until the first time it is asked for). A copy's accessory has not
+// asked yet, so the hash is worked out from the string (length at text-8) when the cache is empty. 0: unreadable.
+uint32_t nameHash(const discovery::Sampler&,uint64_t text);
+uint32_t crc32c(const uint8_t* bytes,size_t size,uint32_t start);   // the raw instruction chain, no inversion
+Heads headsOf(const discovery::Sampler&,uint64_t body,const Tags& tags=Tags{});
 // Windows only: the pinned calls (refused when the bytes differ). `porter` returns this game's porter entity now (0: none),
 // whose body variant the exos list is taken from.
 Api nativeApi(discovery::Sampler&,std::function<uint64_t()> porter);

@@ -2,6 +2,7 @@
 #include "gear.h"
 #include "codepins.h"
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <stdexcept>
@@ -150,17 +151,36 @@ void Dressers::tick(const std::vector<Wearer>& wearers,Api& api,uint64_t now,con
         dresses_[key].step(w.body,*w.looks,w.heads,api,now,[&](const std::string& row){if(log)log("LOOKS player "+std::to_string(key)+row.substr(row.rfind("LOOKS",0)==0?5:0));});
     }
 }
-Heads headsOf(const discovery::Sampler& s,uint64_t body){
+uint32_t crc32c(const uint8_t* bytes,size_t size,uint32_t acc){
+    static const auto table=[]{std::array<uint32_t,256> t{};for(uint32_t i=0;i<256;++i){uint32_t v=i;for(int k=0;k<8;++k)v=v&1?(v>>1)^0x82F63B78u:v>>1;t[i]=v;}return t;}();
+    for(size_t i=0;i<size;++i)acc=table[(acc^bytes[i])&0xff]^(acc>>8);
+    return acc;
+}
+uint32_t nameHash(const discovery::Sampler& s,uint64_t text){
+    uint32_t cached=0;
+    if(!text||!s.read(text-0xc,&cached,4))return 0;
+#ifndef MUTANT_LOOKS_HASH_CACHE
+    if(cached!=0xffffffffu)return cached;
+    uint32_t length=0;uint8_t bytes[256];
+    if(!s.read(text-8,&length,4)||length>sizeof bytes||(length&&!s.read(text,bytes,length)))return 0;
+    return crc32c(bytes,length,0)&0x7fffffffu;
+#else
+    return cached;
+#endif
+}
+Heads headsOf(const discovery::Sampler& s,uint64_t body,const Tags& tags){
     Heads out;uint64_t child=0;
     if(!q(s,body+gear::FirstChild,child))return out;
     for(unsigned n=0;child&&n<gear::MaxSiblings;++n){
         uint32_t count=0;uint64_t array=0;
         if(s.read(child+gear::ComponentCount,&count,4)&&q(s,child+gear::ComponentArray,array)&&array)
             for(uint32_t i=0;i<count&&i<gear::MaxComponents;++i){
-                uint64_t comp=0,res=0,text=0;uint32_t hash=0;
-                if(!q(s,array+8*i,comp)||!comp||!q(s,comp+0x30,res)||!res||!q(s,res+0x20,text)||!text||!s.read(text-0xc,&hash,4))continue;
-                if(hash==CapTag&&!out.cap)out.cap=child;
-                for(unsigned side=0;side<2;++side)if(hash==GlassesTag[side]&&!out.glasses[side])out.glasses[side]=child;
+                uint64_t comp=0,res=0,text=0;
+                if(!q(s,array+8*i,comp)||!comp||!q(s,comp+0x30,res)||!res||!q(s,res+0x20,text)||!text)continue;
+                uint32_t hash=nameHash(s,text);
+                if(!hash)continue;
+                if(hash==tags.cap&&!out.cap)out.cap=child;
+                for(unsigned side=0;side<2;++side)if(hash==tags.glasses[side]&&!out.glasses[side])out.glasses[side]=child;
             }
         if(!q(s,child+gear::NextSibling,child))break;
     }

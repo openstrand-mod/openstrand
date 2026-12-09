@@ -106,6 +106,21 @@ void blobs(){
     {ds::CargoEvent e;e.type=6;e.yaw=3.2;CHECK(crowd::pack({e}).empty());}
 }
 
+// E1: a porter in the starting suit wears no gear (an empty set) and his looks still go out: the gear blob carries the looks
+// event and the set's single "nothing worn" event, and the receiver takes both.
+void looksWithoutGear(){
+    Sim sim;sim.gear=true;sim.outfit=true;
+    auto& a=sim.add(1,{0,0,0});auto& b=sim.add(2,{5,0,0});
+    looks::Looks lb;lb.suit=6;lb.cap=2;lb.lens[0]=1;lb.frame[0]=2;
+    a.worn=gear::WornSet{};a.outfit=looks::Looks{};a.outfit->suit=1;b.worn=gear::WornSet{};b.outfit=lb;
+    sim.run(9000);
+    CHECK(a.seen.count(2)&&a.seen[2].outfit&&*a.seen[2].outfit==lb&&a.seen[2].worn&&a.seen[2].worn->empty());
+    CHECK(b.seen.count(1)&&b.seen[1].outfit&&b.seen[1].outfit->suit==1&&b.seen[1].worn&&b.seen[1].worn->empty());
+    // A change of looks with still no gear goes out again.
+    lb.suit=12;b.outfit=lb;sim.run(5000);
+    CHECK(a.seen[2].outfit&&a.seen[2].outfit->suit==12&&a.seen[2].worn&&a.seen[2].worn->empty());
+}
+
 // How other players look (looks.h) rides in front of the gear set: Ann and Bob show it, Cee shows gear without it, Dee has
 // neither. A change that holds goes out again; a game that shows no looks leaves the others' looks alone.
 void looksShown(){
@@ -224,7 +239,7 @@ void whole(){
 }
 }
 int main(){
-    blobs();shown();looksShown();cap();quiet();pulses();whole();
+    blobs();shown();looksShown();looksWithoutGear();cap();quiet();pulses();whole();
     if(failures){std::fprintf(stderr,"crowd: %u checks failed\n",failures);return 1;}
     std::puts("crowd: blobs, three players with and without gear and cases, the cap, quiet and back, pulses, whole sets passed");
     return 0;

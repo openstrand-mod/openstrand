@@ -40,11 +40,24 @@ constexpr uint64_t EntityVtable=game::Entity::Vtable,BackpackVtable=0x3dcb9e0,He
 // 0x23a8bb0): a direct child of the porter like his gear (game_offsets.md, "A weapon on another player's body").
 constexpr uint64_t WeaponVtable=0x3d9c860;
 constexpr unsigned MaxNodes=128,MaxDepth=3,MaxSiblings=64,MaxPieces=24,MaxHelper=63;
+// A Mat44 as the game stores it (AttachToEntityMover's local matrix at mover+0x60, game_offsets.md "The baby floating outside
+// the pod"): four rows of four floats, the rows of the 3x3 rotation first (the world axes of the local right, forward and
+// up), then the translation row (x, y, z, 1), all in the helper's frame.
+using Mat44=std::array<float,16>;
+constexpr uint64_t EntityPosition=0xc8,EntityRotation=0xe0;   // world position (3 doubles) and rotation (9 floats, rows right/forward/up)
+constexpr uint64_t SetLocalMatrixCall=0x239f500;              // AttachToEntityMover_ExportedSetLocalMatrix(mover, Mat44*)
+constexpr double MaxLocalOffset=2.0;                          // metres: a piece placed further from its helper than this is a bad read
 struct Node {
     uint64_t entity=0,vtable=0,flags=0,moverVtable=0;
     std::string helper;   // empty: no helper mover, or an unreadable name
     int parent=-1;        // index of the parent node, -1 for a direct child of the porter
+    bool posed=false;std::array<double,3> position{};std::array<float,9> rotation{};   // world pose, read for nodes with a helper
 };
+// Where `piece` stands in the frame of `reference`, a plain-mover entity on the same helper (the pod, which stands exactly
+// at the helper), as the local matrix that puts a plain mover there. The porter's baby hangs on the pod's helper by a
+// CustomizedAttachToHelperMover (an offset and a springy follow); the copy gets a plain one, so its baby would stand in
+// the pod's place. Nothing when either pose is unread, not a rotation, or the piece is further than MaxLocalOffset.
+std::optional<Mat44> helperOffset(const Node& reference,const Node& piece);
 // The porter's boots entity (live 2026-11-28, build 13300582): a plain Entity made by the porter's inventory component
 // (DSPlayerInventoryComponent at porter+54c8, vtable 3d81a88) at inv+4d80, a direct child of the porter with NO helper
 // mover; the component of the boots (vtable 3d831f0) is at inv+4d88 and its owner (+48) is that entity. The porter's
@@ -68,6 +81,7 @@ struct Piece {
     uint64_t source=0;
     int parent=-1;        // index into the plan, -1 for the body
     std::string helper;
+    std::optional<Mat44> local;   // where the source stands in its helper's frame (a customized mover): given to the copy's plain mover; not part of the identity
     bool operator==(const Piece& o) const {return source==o.source&&parent==o.parent&&helper==o.helper;}
 };
 // The pieces worth copying: the porter's direct children that are visible, a plain gear entity or the backpack, and
@@ -80,6 +94,7 @@ struct Api {
     std::function<uint64_t(uint64_t resource,const puppet::Transform&)> create;      // 0 when refused
     std::function<void(uint64_t entity,uint64_t parent,const std::string& helper)> attach;
     std::function<void(uint64_t entity,bool)> visible;
+    std::function<void(uint64_t entity,const Mat44&)> localMatrix;                   // the entity's plain helper mover gets this local matrix (empty: not placed)
     std::function<void(uint64_t entity)> remove;                                     // the game's queued removal
     std::function<bool(uint64_t entity)> alive;                                      // still the entity we made
     // The planned source is still one of the porter's own gear entities (empty: always). The game replaces the porter's
@@ -154,7 +169,7 @@ public:
         for(size_t i=0;i<pieces_.size()&&i<made_.size();++i)if(pieces_[i].parent<0&&pieces_[i].helper==helper)return made_[i].entity;
         return 0;}
 private:
-    struct Made {uint64_t entity=0;bool shown=false;};
+    struct Made {uint64_t entity=0;bool shown=false;std::optional<Mat44> local;};
     Api api_;std::function<void(const std::string&)> log_;
     std::vector<std::pair<std::string,uint64_t>> keys_;   // each planned piece's helper and resource, as planned
     uint64_t body_=0,world_=0;std::vector<Piece> pieces_;std::vector<Made> made_;size_t next_=0;unsigned failures_=0;bool stopped_=false,hold_=false,replan_=false;

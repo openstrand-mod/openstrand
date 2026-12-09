@@ -104,7 +104,7 @@ test: modstatus-test
 SRC += looks.cpp
 HEADERS += looks.h
 LOOKS_SRC = looks_test.cpp looks.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp
-LOOKS_MUTANTS = LOOKS_PORTER_ONLY LOOKS_FLAGS LOOKS_RANGE LOOKS_STABLE LOOKS_SETTLE LOOKS_COLOUR_FORGET LOOKS_COLOUR_LIMIT LOOKS_FORGET
+LOOKS_MUTANTS = LOOKS_PORTER_ONLY LOOKS_FLAGS LOOKS_RANGE LOOKS_STABLE LOOKS_SETTLE LOOKS_COLOUR_FORGET LOOKS_COLOUR_LIMIT LOOKS_FORGET LOOKS_HASH_CACHE
 build/looks-test: $(LOOKS_SRC) looks.h gear.h puppet.h discovery.h | build
 	$(CXX) $(FLAGS) $(LOOKS_SRC) -o $@
 looks-test: build/looks-test
@@ -1266,7 +1266,7 @@ game-thread-test-4: build/story-test build/body-test build/online-test build/off
 	./build/offer-strand-test
 	./build/crowd-test
 	$(MAKE) storyboss-test
-	python3 -B mutants.py --sources "$(CROWD_SRC)" --prefix build/mutant-crowd- CROWD_NO_CARTS CROWD_BLOB_LENGTH CROWD_BLOB_TYPE CROWD_BLOB_RANGE CROWD_WHOLE CROWD_EVENTS_OFF CROWD_SEND_OFF CROWD_MIX CROWD_CAP CROWD_LEFT CROWD_CARRY_LOST CROWD_CARRY_BACK CROWD_ROSE CROWD_GATED CROWD_LOOKS_OFF CROWD_LOOKS_RESEND && echo KILLED 15 crowd mutants
+	python3 -B mutants.py --sources "$(CROWD_SRC)" --prefix build/mutant-crowd- CROWD_NO_CARTS CROWD_BLOB_LENGTH CROWD_BLOB_TYPE CROWD_BLOB_RANGE CROWD_WHOLE CROWD_EVENTS_OFF CROWD_SEND_OFF CROWD_MIX CROWD_CAP CROWD_LEFT CROWD_CARRY_LOST CROWD_CARRY_BACK CROWD_ROSE CROWD_GATED CROWD_LOOKS_OFF CROWD_LOOKS_RESEND CROWD_LOOKS_NEEDS_GEAR && echo KILLED 16 crowd mutants
 	./build/commands-test
 	./build/casemarkers-test
 	python3 -B mutants.py --sources "$(CASEMARKERS_SRC)" --prefix build/mutant-casemarkers- $(CASEMARKERS_MUTANTS) && echo KILLED $(words $(CASEMARKERS_MUTANTS)) case markers mutants

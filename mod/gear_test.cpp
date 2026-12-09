@@ -2,6 +2,7 @@
 // 2026-11-08 (visible cuffs and backpack with pouches and a carried corpse; hidden armour; the Odradek), the plan of
 // pieces worth copying, and the mirror that makes, attaches, shows/hides and removes the copies in a fake world.
 #include "gear.h"
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -522,6 +523,47 @@ int main(){
         CHECK(rows.size()==3&&rows[2].find("offset from the first on this helper 0.00,0.00,1.50")!=std::string::npos);
         CHECK(rows.size()==3&&rows[1].find("parent 0")!=std::string::npos&&rows[1].find(" at ")==std::string::npos);
         CHECK(describeBody(m.sampler,0,Image,nullptr).size()==1);
+    }
+    {
+        // The baby hangs on the pod's helper by the customized mover (an offset in the helper's frame); the copy's plain mover is
+        // given that offset from the porter's own two poses, in the pod's frame (the pod turned a quarter, so world and pod frame differ).
+        Mem m;auto big=[&](uint64_t vt){uint64_t e=m.alloc(0x200);m.put(e,Image+vt);m.put<uint64_t>(e+Flags,0x8032844453);return e;};   // room for the pose
+        uint64_t body=big(0x3d7d0d8);
+        uint64_t pod=big(EntityVtable),baby=big(EntityVtable),pack=big(BackpackVtable);
+        m.helper(pod,HelperMoverVtable,"HLP_Bbp");m.helper(baby,BackpackMoverVtable,"HLP_Bbp");m.helper(pack,BackpackMoverVtable,"HLP_Backpack");
+        m.children(body,{pod,baby,pack});
+        auto pose=[&](uint64_t e,std::array<double,3> p,std::array<float,9> r){m.put_bytes(e+EntityPosition,p.data(),24);m.put_bytes(e+EntityRotation,r.data(),36);};
+        pose(pod,{10,20,30},{0,1,0, -1,0,0, 0,0,1});
+        pose(baby,{10-0.15,20+0.10,30-0.05},{1,0,0, 0,1,0, 0,0,1});
+        pose(pack,{10,20,31},{1,0,0, 0,1,0, 0,0,1});
+        auto nodes=snapshot(m.sampler,body);
+        CHECK(nodes.size()==3&&nodes[0].posed&&nodes[1].posed&&nodes[1].position[0]==10-0.15);
+        auto pieces=plan(nodes,Image);
+        CHECK(pieces.size()==3&&!pieces[0].local&&pieces[1].local&&!pieces[2].local);   // the pod and the backpack (no plain sibling) stay as they are
+        auto closeTo=[](float a,float b){return std::fabs(a-b)<1e-5f;};
+        if(pieces[1].local){
+            auto& l=*pieces[1].local;
+            CHECK(closeTo(l[12],0.10f)&&closeTo(l[13],0.15f)&&closeTo(l[14],-0.05f)&&closeTo(l[15],1.f));   // along the pod's right, forward, up
+            CHECK(closeTo(l[0],0)&&closeTo(l[1],-1)&&closeTo(l[4],1)&&closeTo(l[5],0)&&closeTo(l[10],1)&&closeTo(l[3],0)&&closeTo(l[7],0)&&closeTo(l[11],0));   // the baby faces the world's way
+        }
+        // A pose that is not read, a reference that is not a rotation, or a piece far from its helper: no offset.
+        {auto a=nodes[0],b=nodes[1];b.posed=false;CHECK(!helperOffset(a,b));a=nodes[0];a.rotation={2,0,0, 0,2,0, 0,0,2};CHECK(!helperOffset(a,nodes[1]));
+         b=nodes[1];b.position[2]+=5;CHECK(!helperOffset(nodes[0],b));}
+        // The mirror gives the copy of the baby that offset right after attaching it, and follows it when it moves.
+        World w;auto a=w.api();std::map<uint64_t,Mat44> given;unsigned calls=0;
+        a.localMatrix=[&](uint64_t e,const Mat44& mat){CHECK(w.made.count(e)&&w.made.at(e).parent!=0);given[e]=mat;++calls;};
+        Mirror mirror(a,[](const std::string&){});mod::puppet::Transform t;
+        for(unsigned i=0;i<Mirror::CheckEvery*(Mirror::StableChecks+1)&&w.creates<3;++i)mirror.tick(body,0x77,[&]{return pieces;},t,true);
+        CHECK(w.creates==3&&calls==1&&given.size()==1);   // at once, not at a later look
+        bool placed=false;for(auto& [e,mat] : given)placed=closeTo(mat[12],0.10f)&&closeTo(mat[13],0.15f)&&closeTo(mat[14],-0.05f);
+        CHECK(placed);
+        auto moved=pieces;(*moved[1].local)[13]+=0.003f;
+        for(unsigned i=0;i<Mirror::CheckEvery*2;++i)mirror.tick(body,0x77,[&]{return moved;},t,true);
+        CHECK(calls==1);   // a move under 5 mm leaves it
+        (*moved[1].local)[13]+=0.05f;
+        for(unsigned i=0;i<Mirror::CheckEvery*2;++i)mirror.tick(body,0x77,[&]{return moved;},t,true);
+        CHECK(calls==2);
+        for(auto& [e,mat] : given)CHECK(closeTo(mat[13],0.15f+0.053f));
     }
     if(failures)return 1;
     std::puts("gear tests passed");

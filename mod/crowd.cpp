@@ -156,7 +156,10 @@ void Crowd::outfits(const std::optional<looks::Looks>& read,uint64_t nowMs){
 #endif
     // A look that changed and held goes out with the gear set again (one blob per kind).
 #ifndef MUTANT_CROWD_LOOKS_RESEND
-    if(looksTx_.due(read,nowMs,false))wornTx_.resend();
+    if(looksTx_.due(read,nowMs,false)){
+        wornTx_.resend();
+        if(read)log_("LOOKS sending suit "+std::to_string(read->suit)+" cap "+std::to_string(read->cap)+" exos "+std::to_string(read->exos)+(read->porterSuit?" (porter suit)":" (other suit)")+"\n");
+    }
 #else
     looksTx_.due(read,nowMs,false);
 #endif
@@ -167,7 +170,11 @@ size_t Crowd::wears(const std::optional<gear::WornSet>& read,uint64_t nowMs){
 #endif
     auto events=wornTx_.observe(read,client_.online(),nowMs);
     if(events.empty())return 0;
+#ifndef MUTANT_CROWD_LOOKS_NEEDS_GEAR
     if(settings_.outfit&&looksTx_.sent())events.insert(events.begin(),looks::encode(*looksTx_.sent()));
+#else
+    if(settings_.outfit&&looksTx_.sent()&&read&&!read->empty())events.insert(events.begin(),looks::encode(*looksTx_.sent()));   // looks only with gear
+#endif
     if(!post(bc::StateKind::Gear,events))return 0;
     return events.size();
 }

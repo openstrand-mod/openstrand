@@ -182,9 +182,23 @@ int main(){
         m.put<uint64_t>(body+mod::gear::FirstChild,kids[0]);
         for(size_t i=0;i<kids.size();++i)m.put<uint64_t>(kids[i]+mod::gear::NextSibling,i+1<kids.size()?kids[i+1]:0);
         auto h=headsOf(m.sampler,body);CHECK(h.cap==cap&&h.glasses[0]==gA&&h.glasses[1]==gB);
-        // A string whose hash the game has not cached yet (0xffffffff) is not a match; a body with no children has no heads.
-        uint64_t uncached=child({0xffffffffu});m.put<uint64_t>(body+mod::gear::FirstChild,uncached);auto n=headsOf(m.sampler,body);CHECK(!n.cap&&!n.glasses[0]);
-        m.put<uint64_t>(body+mod::gear::FirstChild,0);CHECK(!headsOf(m.sampler,body).cap);
+        // A string whose hash the game has not cached yet (0xffffffff): the hash is worked out from the string, the game's own way
+        // (CRC32C of the bytes, 31 bits). A reference CRC32C and the standard check value pin the function.
+        {
+            const uint8_t check[]={'1','2','3','4','5','6','7','8','9'};
+            CHECK((crc32c(check,9,0xffffffffu)^0xffffffffu)==0xE3069283u);
+            std::string name="cap_01";uint32_t want=0;
+            {uint32_t v=0;for(char ch:name){v^=uint8_t(ch);for(int k=0;k<8;++k)v=v&1?(v>>1)^0x82F63B78u:v>>1;}want=v&0x7fffffffu;}
+            uint64_t res=m.alloc(0x40),text=m.alloc(0x40),c=m.alloc(0x80),array=m.alloc(16),e=m.alloc(0x200);
+            m.put<uint32_t>(text-0xc,0xffffffffu);m.put<uint32_t>(text-8,uint32_t(name.size()));m.put_bytes(text,name.data(),name.size());
+            m.put(res+0x20,text);m.put(c+0x30,res);m.put(array,c);m.put<uint32_t>(e+mod::gear::ComponentCount,1);m.put(e+mod::gear::ComponentArray,array);
+            CHECK(nameHash(m.sampler,text)==want&&want!=0);
+            m.put<uint64_t>(body+mod::gear::FirstChild,e);m.put<uint64_t>(e+mod::gear::NextSibling,0);
+            Tags tags;tags.cap=want;CHECK(headsOf(m.sampler,body,tags).cap==e);
+            m.put<uint32_t>(text-0xc,want);CHECK(nameHash(m.sampler,text)==want);   // cached: taken as it is
+        }
+        // A body with no children has no heads.
+                m.put<uint64_t>(body+mod::gear::FirstChild,0);CHECK(!headsOf(m.sampler,body).cap);
     }
     if(failures)return 1;
     std::puts("looks tests passed");

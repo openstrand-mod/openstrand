@@ -388,7 +388,13 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
             auto nodes=gearNodes(anchor.entity);
             ownBackpack=0;for(auto& n:nodes)if(n.parent<0&&n.vtable==sampler->base+mod::gear::BackpackVtable){ownBackpack=n.entity;break;}
             auto mine=mod::gear::worn(nodes,sampler->base);
-            if(config.othersLooks)others->outfits(mod::looks::read(*sampler,anchor.entity),now);   // goes out with the set below
+            if(config.othersLooks){
+                auto readLooks=mod::looks::read(*sampler,anchor.entity);
+                // Said once per loss: a porter whose outfit cannot be read sends no looks (with or without gear).
+                if(!readLooks&&!looksUnreadNoted){looksUnreadNoted=true;note("LOOKS this porter's outfit cannot be read (porter, inventory or streaming control do not check out); no looks are sent\n");}
+                if(readLooks)looksUnreadNoted=false;
+                others->outfits(readLooks,now);   // goes out with the set below, also when that set is empty
+            }
             if(auto sent=others->wears(mine,now))note(("GEAR "+std::to_string(sent)+" events of this porter's "+std::to_string(mine.size())+" pieces -> other players\n").c_str());}
         stages.enter("gear mirror",mod::nowUs());
         std::vector<mod::gear::Wearer> wearers;

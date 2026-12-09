@@ -14176,3 +14176,81 @@ Candidate fixes: (a) skip pod and baby in the plan and use the film prop `demo_b
 b8e1a738-ff6c-3f44-beeb-0a013933d141) anchored to the spine; (b) bind the copy properly (give the baby its own customized
 mover, or copy the pod and let the game's own child list bring the baby); (c) place the props in the body's own update. Live
 check: `gear 9` (lab verb, reads only) on a body of another player standing, walking and running, with the baby shown; paste the `GEARBODY` rows.
+
+#### Decoded 2026-12-10: what the real baby's customized mover is, and the fix
+
+**Evidence:** static, RE atlas (`code.py vtable/c`, `re.py type`) on build 13300582, plus the live finding of the same day (the
+copy's baby and pod both plain, offset 0.00; the porter's baby about 0.15 m across and -0.05 m down, turning with the yaw). The
+local-matrix layout and the update site were checked against the partner's notes (from Stranded Together,
+native/mod/partner_gear.cpp "self view headgear", docs/real-partner-body.md section 26.8, @937adbe) and found equal in our
+code. Not yet seen working in a game (see the live check below).
+
+- `CustomizedAttachToHelperMover` (vtable `0x3ded730`, size 0x1e0, derives `AttachToHelperMover`; update `vfunc_39` at
+  `0x2D99C80`, copy-from-resource `vfunc_6` at `0x2D99C30`). Its resource `CustomizedAttachToHelperMoverResource` (`0x4C62260`):
+  `AttachingHelperName` +0x98 (String), `EnablePseudoSimulation` +0x90, `PositionTraceRate` +0xA0, `AngularTraceRate` +0xA4,
+  `DistanceLimitMin/Max` +0xB0/+0xC0, `AngularDifferenceLimitMin/Max` +0xD0/+0xE0, multipliers +0xF0/+0xF4, `GravityValue` +0xF8,
+  and the base `LocalMatrix` (Mat44) +0x30. The mover keeps the helper name as an asset path at +0x110, the previous matrix at
+  +0x118..., the traced matrix at +0x198 and the pseudo-simulation flag at +0x1D8.
+- Its update: take the plain helper placement; apply the mover's local matrix (+0x60) unless it is the identity (+0xA0 is
+  the identity flag); if the pseudo-simulation is on, follow the previous frame's matrix with the trace rates, limits and
+  gravity (the baby sways); then place the entity so that its own model's helper `AttachingHelperName` lands on the
+  attach helper (a model-space inverse of that helper). So the baby's offset from the pod is **data of the baby's resource**
+  (its helper's place in the baby model plus the local matrix plus a small sway), the same in every game, and the copy's plain
+  mover, which `Entity_ExportedSetParentAndAttachToHelper` installs, has none of it.
+- The plain `AttachToHelperMover` (vtable `0x3D0B140`, size 0x110) update `vfunc_39` at `0x23A7450` applies the mover's local
+  matrix at +0x60 (a Mat44: rows x, y, z of the rotation, then the translation row x, y, z, 1, all in the helper's frame; the
+  multiply is `0x14195DF70` called with r8 = mover+0x60, site `0x23A777B`) every update when +0xA0 is 0. The game's own setter
+  is `AttachToEntityMover_ExportedSetLocalMatrix` (`0x239F500`, thunk `0x23AAA20`): it copies 64 bytes to +0x60 and sets +0xA0
+  to 1 when the matrix is the identity. Identity rows live at `0x3B8F330/360/420/590`.
+- **Fix:** the copy's plain mover is given the baby's offset through that setter, so the game places the baby in its own mover
+  update, in the helper's frame, with no tick lag (the partner's frame-lag lesson: a prop placed from our tick draws a frame
+  late). The offset is read from the local porter's own pod and baby (same data in every game): the baby's pose in the pod's
+  frame (`gear::helperOffset`: translation = the world difference dotted with the pod's rows; rotation = the baby's rows dotted
+  with the pod's rows). It follows when the porter's baby moves more than 5 mm. Code: `gear.h/.cpp` (`Node::posed`, `Piece::local`,
+  `Api::localMatrix`, pin "set local matrix" `0x239F500`), tests and 5 mutants in `gear_test.cpp`.
+- The pose rows come from entity +0xE0 (9 floats, rows right/forward/up) and +0xC8 (3 doubles); the entity block copy of the
+  snapshot now includes them (still one read per entity).
+- Unknown (live check, below): that the reference (the pod) stands at the helper exactly (its mover matrix is the identity,
+  as the finding of an offset of 0.00 between two plain copies suggests), and that the rows/axes convention of the entity pose
+  and the Mat44 agree as decoded.
+- **Live check:** two games, a porter wearing the BB (any save with the pod and baby shown). `gear 9` on the receiver: the
+  `GEARBODY` rows for HLP_Bbp should now show `offset from the first on this helper` of about 0.15 m horizontally and -0.05 m
+  vertically, rotating with the porter's yaw and the same standing, walking and running; the log line `GEAR HLP_Bbp placed by the
+  porter's own offset (x,y,z mm in the helper's frame)` appears when the copy is made. If the baby still sits at the pod: the
+  line is missing (the porter's pod/baby were not both read: see `gear 9` on the porter) or the mover is not plain
+  (`mover` column). If it is off in direction: the axes convention is wrong (report the logged mm and the observed world offset).
+
+### Suit colour, cap and glasses: where they live (E1, decoded 2026-12-10)
+
+**Evidence:** static, RE atlas (`code.py c 0x284CEB0 0x284AA30 0x284ABF0 0x2960820 0x190D040`); the head items and the
+accessory tags are from Stranded Together (native/mod/partner_gear.cpp `kHeadItemRes` and "self view headgear",
+docs/real-partner-body.md sections 13 and 20, @937adbe).
+
+- The cap and the glasses are **entities of the porter on the helper `HLP_Head`** (entity resources `cap00-03`, `eyewear0`,
+  `glasses00-02`), each with an AttachToHelperMover, an ArtPartsData (+0x180) and an **accessory component** whose resource
+  carries a name; the game dresses them from `0x284CEB0(component)` (called from the component's update `0x2849390` and from
+  `0x27A1250`). It reads the **local player's** inventory outfit bytes and calls, on the component's owner (component +0x48):
+  `0x284AA30(owner, inv+0x4BE0)` when the component's name hash is `0x6322D3AC` (the cap), `0x284ABF0(owner, 0, inv+0x4BDC,
+  inv+0x4BDE)` for `0x619BD36C` (glasses A) and `0x284ABF0(owner, 1, inv+0x4BDD, inv+0x4BDF)` for `0x72CB2098` (glasses B),
+  and the suit colour for `0x7AD96000` (inv +0x4BE1; 0..14 a shader variable, 15/16 silver/gold by variation).
+- The hash is `0x190D040(&resource+0x20)`: the CRC32C (the `crc32` instruction, start 0, bytes in order) of the name String
+  (length at text-8), masked to 31 bits, **cached at text-0xC and -1 until first asked**. Our lookup (`looks::headsOf`) read
+  the cache only, so an accessory whose update had not run yet (a fresh copy) never matched: it now works the hash out from the
+  string when the cache is -1 (`looks::nameHash`, test with the CRC32C check value and a mutant). This is the static cause that can be
+  fixed; it does not prove the live "no tags" finding, which may also have been a save with no cap or glasses worn (the outfit
+  bytes `inv+0x4BDC..4BE0` of the porter say: 0xFF or 0 colours need no head item).
+- **Design problem, not yet fixed:** because `0x284CEB0` re-applies the LOCAL player's colours to every accessory component it
+  updates, a copy's cap and glasses will show OUR colours again at its next update unless our setter runs after it or the
+  handler is detoured to read the wearer's looks for a component whose owner is not the local porter's. The suit colour has the
+  same handler (tag `0x7AD96000`, its owner is the body); the live run held the body colour for 70 s, so for the body it did not
+  overwrite (the handler only runs on events: it is reached from `0x2849390` behind state checks), which is the best sign that
+  the head items hold too.
+- **Live check (E1 b):** receiver with a sender wearing a coloured cap (inventory +0x4BE0 not 0xFF) and glasses: the log must show
+  `LOOKS cap colour N set` and `LOOKS glasses A lens .. set`; screenshot the sender's Sam on the receiver for 60 s. No cap line:
+  run `gear 9` on the receiver and look for a row with helper `HLP_Head` (no such row: the head item is not part of the plan, not
+  visible on the sender). Cap line but our colour shown: the handler overwrites; then detour `0x284CEB0` (or re-apply each
+  250 ms) as above.
+- **Live check (E1 a):** a sender in the starting suit with no gear: the sender log now says `LOOKS sending suit .. cap ..` when it
+  sends and `LOOKS this porter's outfit cannot be read ...` when the porter, inventory or streaming control do not check out (the
+  one way static reading found for "nothing sent": the game-free test shows an empty gear set carries the looks, so a sender
+  without any `GEAR n events` line either never reached the worn read (loading, event, pose not available) or cannot read the outfit).

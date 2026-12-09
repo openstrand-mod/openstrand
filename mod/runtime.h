@@ -740,7 +740,7 @@ struct Runtime final {
     // (config others_gear: what that player wears, as that player sent it).
     std::filesystem::path gearCommand;std::unique_ptr<mod::gear::Mirrors> gears;bool gearOn=false;uint64_t gearPorter=0;
     // Other players' looks on those bodies (config others_looks; looks.h): one dress per body, the game's calls checked once.
-    std::unique_ptr<mod::looks::Dressers> looksDress;std::unique_ptr<mod::looks::Api> looksApi;bool looksFailed=false;
+    std::unique_ptr<mod::looks::Dressers> looksDress;std::unique_ptr<mod::looks::Api> looksApi;bool looksFailed=false,looksUnreadNoted=false;
 #ifdef MOD_FAKE_NETWORK
     // The fake world's gear: this porter has a backpack and a wrist cuff as direct children, each shown or hidden
     // (mod_test_set_gear), and the engine's side is a table of the pieces the mod made.
