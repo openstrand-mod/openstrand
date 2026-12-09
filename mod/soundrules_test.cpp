@@ -94,7 +94,7 @@ void places(){
     CHECK(nearestSlot(j,p,d)==2&&d<0.3);
     double q[3]={0,0,0};CHECK(nearestSlot(j,q,d)==0&&d>100);
     int16_t off[3];CHECK(offsetCm(j[2],p,off)&&off[0]==10&&off[1]==20&&off[2]==0);
-    double far[3]={102,260,10};CHECK(!offsetCm(j[2],far,off));                    // 60 m from the joint
+    double faraway[3]={102,260,10};CHECK(!offsetCm(j[2],faraway,off));                    // 60 m from the joint
     double nan[3]={NAN,0,0};CHECK(!offsetCm(j[2],nan,off));
     double out[3];int16_t o2[3]={10,20,-5};CHECK(placeOf(j[2],o2,out)&&std::fabs(out[0]-102.1)<1e-9&&std::fabs(out[1]-200.2)<1e-9&&std::fabs(out[2]-9.95)<1e-9);
     int16_t big[3]={30000,0,0};CHECK(placeOf(j[2],big,out)&&std::fabs(out[0]-104.0)<1e-9);   // 300 m offset is cut to 2 m
@@ -115,7 +115,7 @@ void receive(){
     a=AdmitIn{};a.on=false;CHECK(admit(a)==Admit::off);
     a=AdmitIn{};a.gated=true;CHECK(admit(a)==Admit::gated);
     a=AdmitIn{};a.haveBody=false;CHECK(admit(a)==Admit::noBody);
-    a=AdmitIn{};a.bodyM=100.5;CHECK(admit(a)==Admit::far);a.bodyM=100;CHECK(admit(a)==Admit::yes);a.bodyM=NAN;CHECK(admit(a)==Admit::far);
+    a=AdmitIn{};a.bodyM=100.5;CHECK(admit(a)==Admit::tooFar);a.bodyM=100;CHECK(admit(a)==Admit::yes);a.bodyM=NAN;CHECK(admit(a)==Admit::tooFar);
     a=AdmitIn{};a.ageMs=1501;CHECK(admit(a)==Admit::late);a.ageMs=1500;CHECK(admit(a)==Admit::yes);
     a=AdmitIn{};a.allowed=false;CHECK(admit(a)==Admit::notAllowed);
     a=AdmitIn{};a.slotOk=false;CHECK(admit(a)==Admit::slot);
@@ -124,7 +124,7 @@ void receive(){
     v=VoiceIn{};v.on=false;CHECK(admitVoice(v)==AdmitVoice::off);
     v=VoiceIn{};v.gated=true;CHECK(admitVoice(v)==AdmitVoice::gated);                           // never during a cutscene
     v=VoiceIn{};v.haveBody=false;CHECK(admitVoice(v)==AdmitVoice::noBody);
-    v=VoiceIn{};v.bodyM=101;CHECK(admitVoice(v)==AdmitVoice::far);
+    v=VoiceIn{};v.bodyM=101;CHECK(admitVoice(v)==AdmitVoice::tooFar);
     v=VoiceIn{};v.ageMs=2000;CHECK(admitVoice(v)==AdmitVoice::late);
     v=VoiceIn{};v.resolved=false;CHECK(admitVoice(v)==AdmitVoice::unresolved);
     v=VoiceIn{};v.haveTalker=false;CHECK(admitVoice(v)==AdmitVoice::noTalker);

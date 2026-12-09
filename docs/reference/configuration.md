@@ -142,6 +142,10 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `rider_pose` | bool | false | A porter riding along sits in the cab in the game's riding pose | [doc](features/vehicles.md) |
 | `vehicle_push` | bool | false | Driving into another player's vehicle moves this porter's vehicle out of its box | [doc](features/vehicles.md) |
 | `others_death_pose` | bool | false | Collapse, lying and respawn for other players' bodies | [doc](features/death-animation.md) |
+| `others_sound` | bool | true | Other players' footsteps and gear are heard from their bodies (sending and receiving) | [doc](features/sound-sync.md) |
+| `others_sound_apply` | bool | false | The native part of `others_sound`: capture on the game's Wwise path and playing on the drawn body (off until a live run proves it) | [doc](features/sound-sync.md#live-checks) |
+| `others_voice` | bool | true | Other players' Sam voice lines are heard from their bodies | [doc](features/sound-sync.md) |
+| `others_voice_apply` | bool | false | The native part of `others_voice`: capture of the talk line and `PlaySentence` on the drawn body | [doc](features/sound-sync.md#live-checks) |
 | `spectate` | bool | false | Watch another player's delivery | [doc](features/spectate.md) |
 | `gestures` | bool | false | NumPad 1-5 play one of the game's in-game gestures | [doc](features/gestures.md) |
 
@@ -587,6 +591,10 @@ A config names the players' own server; the players of a group meet on it:
 - `group_roster`: hold O for the players on this server (near and far, distance, direction, state) and, while it is
   held, ] and [ to watch one ([The player list in group play](features/roster.md)); the rule of `group_pings`. Off by
   default; the launcher writes it when it is chosen on Group settings
+- `others_sound`, `others_voice`: the sound and voice sync ([Sound and voice from other bodies](features/sound-sync.md)). On by default, so the
+  module sends and receives; nothing reaches the game until `others_sound_apply` (the Wwise detours and the replay) and `others_voice_apply` (the
+  talk detour and `PlaySentence`) are on too. They are off until a live run has proved the addresses, so a default player's game is
+  untouched and the module only counts what it heard (a line in the mod log)
 - `spectate`: watch another nearby player's delivery through a camera the mod pushes on the game's camera stack
   (free-follow write on the porter's camera as fallback), local keyboard/mouse held back, Esc to return ([Watching
   another player](features/spectate.md)); requires `others`, `relay`, `game_thread` and `puppet_probe`.

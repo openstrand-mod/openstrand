@@ -92,7 +92,7 @@ public:
     explicit Capture(soundrules::Allow& allow):allow_(allow){}
     // One drained record; a sent event is appended to `out` (the caller bounds it at MaxItems and sends).
     void feed(const HotRec&,const CaptureEnv&,std::vector<soundrules::Item>& out);
-    void line(const Talk&,double ageMs,std::vector<soundrules::Item>& out);   // a captured talk as voice items (under the voice bucket)
+    void line(const Talk&,double ageMs,double nowMs,std::vector<soundrules::Item>& out);   // a captured talk as voice items (under the voice bucket)
     const CaptureStats& stats() const{return s_;}
     void forgetAll(){objs_.clear();}
 private:
@@ -141,6 +141,7 @@ void setCapture(bool on);                   // the hooks copy into the rings whi
 void setLocal(uint64_t samEntity);          // whose posts and talks are ours
 bool popHot(HotRec&);
 double qpcPerMs();
+double clockMs();                           // the ring's clock in milliseconds (steady): CaptureEnv::nowMs and the receiver's times use it
 struct TalkRec{Talk t;uint64_t qpc=0;};
 bool popTalk(TalkRec&);
 // The game thread's calls (each refuses when its pin or its argument check failed).

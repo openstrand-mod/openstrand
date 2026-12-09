@@ -28,9 +28,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 |---|---:|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 56 | 0 | 0 | 0 | 0 | 56 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 47 | 2 | 13 | 6 | 1 | 69 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 48 | 2 | 13 | 6 | 1 | 70 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 115 | 2 | 13 | 6 | 2 | 138 |
+| All | 116 | 2 | 13 | 6 | 2 | 139 |
 
 ## New — please test
 
@@ -301,6 +301,8 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
   - Task: Check the `mercy` option on a real catch (it acts only on a catch and was not checked live).
 - **Death animation for other players (`others_death_pose`)** (id `others-death-pose`): In development; needs two PCs. [status](../STATUS.md#others-death-pose) · [record](VERIFICATION.md#group-play-polish-other-players-death-animation)
   - Task: Run a real death again with the game-free fix (a hidden player whose presence says Down collapses where he was last seen); the first live death showed nothing to the watcher, and the collapse clip and the lying pose on slopes are unknown.
+- **Sound and voice from other players' bodies (`others_sound`, `others_sound_apply`, `others_voice`, `others_voice_apply`)** (id `sound-sync`): Experimental; needs two PCs. [status](../STATUS.md#sound-sync) · [reference](reference/features/sound-sync.md)
+  - Task: Run the live checks in docs/reference/features/sound-sync.md with both apply keys on: the detours install, our Sam's footsteps and gear are captured, another player's body is heard at its joints, a voice line plays on his body, and nothing sounds during a cutscene.
 - **Quick chat wheel, hold X (`quick_chat`)** (id `quick-chat`): In development; needs two PCs. [status](../STATUS.md#quick-chat) · [record](VERIFICATION.md#quick-chat-in-group-play)
   - Task: Run quick chat in the real game: the wheel on the game's telop, picking a line and the line over the sender's name tag are unrun.
 - **Proximity voice chat (rule `voice`)** (id `voice`): In development; needs two PCs. [status](../STATUS.md#voice) · [record](VERIFICATION.md#proximity-voice-chat)

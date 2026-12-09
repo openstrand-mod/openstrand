@@ -333,6 +333,10 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `rider_pose` | false | Group settings: Seated riders | In development | me |
 | `vehicle_push` | false | Group settings: Solid vehicles | In development | me |
 | `others_death_pose` | false | not written by the launcher (the game shows nothing; the box was removed 2026-12-04) | In development partly 2026-11-22 | me |
+| `others_sound` | true | not written by the launcher (on by default; sends and receives, plays only with the apply key) | In development | everyone |
+| `others_sound_apply` | false | not written by the launcher (off until a live run proves it) | In development | everyone |
+| `others_voice` | true | not written by the launcher (on by default; sends and receives, plays only with the apply key) | In development | everyone |
+| `others_voice_apply` | false | not written by the launcher (off until a live run proves it) | In development | everyone |
 | `gestures` | false | Group settings: Gestures | In development | me |
 | `group_load` | on (launcher) | Group settings: Load cargo onto a friend's vehicle | In development partly 2026-11-22 | everyone |
 | `parked_vehicles` | false | Group settings: Vehicles left for the others | In development | everyone |

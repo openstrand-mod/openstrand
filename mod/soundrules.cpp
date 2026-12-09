@@ -192,7 +192,7 @@ Admit admit(const AdmitIn& a){
 #endif
     if(!a.haveBody)return Admit::noBody;
 #ifndef MUTANT_SOUNDRULES_FAR
-    if(!(a.bodyM<=MaxM))return Admit::far;
+    if(!(a.bodyM<=MaxM))return Admit::tooFar;
 #endif
 #ifndef MUTANT_SOUNDRULES_LATE
     if(!(a.ageMs<=MaxLateMs))return Admit::late;
@@ -204,7 +204,7 @@ Admit admit(const AdmitIn& a){
     return Admit::yes;}
 const char* name(Admit a){
     switch(a){case Admit::yes:return "yes";case Admit::off:return "off";case Admit::gated:return "paused, a menu, a cutscene or loading";case Admit::noBody:return "no drawn body";
-    case Admit::far:return "too far";case Admit::late:return "too late";case Admit::notAllowed:return "event not on the allow-list";case Admit::slot:return "unknown joint";}
+    case Admit::tooFar:return "too far";case Admit::late:return "too late";case Admit::notAllowed:return "event not on the allow-list";case Admit::slot:return "unknown joint";}
     return "?";}
 AdmitVoice admitVoice(const VoiceIn& v){
     if(!v.on)return AdmitVoice::off;
@@ -212,14 +212,14 @@ AdmitVoice admitVoice(const VoiceIn& v){
     if(v.gated)return AdmitVoice::gated;
 #endif
     if(!v.haveBody)return AdmitVoice::noBody;
-    if(!(v.bodyM<=MaxM))return AdmitVoice::far;
+    if(!(v.bodyM<=MaxM))return AdmitVoice::tooFar;
     if(!(v.ageMs<=MaxLateMs))return AdmitVoice::late;
     if(!v.resolved)return AdmitVoice::unresolved;
     if(!v.haveTalker)return AdmitVoice::noTalker;
     return AdmitVoice::yes;}
 const char* name(AdmitVoice a){
     switch(a){case AdmitVoice::yes:return "yes";case AdmitVoice::off:return "off";case AdmitVoice::gated:return "paused, a menu, a cutscene or loading";case AdmitVoice::noBody:return "no drawn body";
-    case AdmitVoice::far:return "too far";case AdmitVoice::late:return "too late";case AdmitVoice::unresolved:return "sentence not in our resident group";case AdmitVoice::noTalker:return "no talk component on the body";}
+    case AdmitVoice::tooFar:return "too far";case AdmitVoice::late:return "too late";case AdmitVoice::unresolved:return "sentence not in our resident group";case AdmitVoice::noTalker:return "no talk component on the body";}
     return "?";}
 bool talkOk(bool ownerIsLocal,uint8_t stopByte,int sentences){
 #ifdef MUTANT_SOUNDRULES_TALK_OWNER

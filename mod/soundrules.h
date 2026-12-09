@@ -107,11 +107,11 @@ struct AdmitIn{
     bool on=true,gated=false,haveBody=true,allowed=true,slotOk=true;
     double bodyM=0,ageMs=0;   // the drawn body's distance to us; the item's age (sent age plus the wait here)
 };
-enum class Admit{yes,off,gated,noBody,far,late,notAllowed,slot};
+enum class Admit{yes,off,gated,noBody,tooFar,late,notAllowed,slot};
 Admit admit(const AdmitIn&);
 const char* name(Admit);
 struct VoiceIn{bool on=true,gated=false,haveBody=true,resolved=true,haveTalker=true;double bodyM=0,ageMs=0;};
-enum class AdmitVoice{yes,off,gated,noBody,far,late,unresolved,noTalker};
+enum class AdmitVoice{yes,off,gated,noBody,tooFar,late,unresolved,noTalker};
 AdmitVoice admitVoice(const VoiceIn&);
 const char* name(AdmitVoice);
 // A sender's voice line: only the local Sam's own talk, a start (not a stop), one to four sentences.

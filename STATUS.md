@@ -45,9 +45,9 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 |---|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 0 | 21 | 35 | 0 | 56 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 29 | 27 | 19 | 75 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 30 | 27 | 19 | 76 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 58 | 62 | 19 | 182 |
+| All | 43 | 59 | 62 | 19 | 183 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -221,6 +221,7 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 | <a id="hostile-hits"></a>Hostile mode: blood and cargo damage and knock-downs between players | Post-story | Planned | — | [reference](docs/reference/features/jobs.md#phase-3-hostile-mode) |
 | <a id="others-death-pose"></a>Death animation for other players (`others_death_pose`) | Both | In development | Partly, 2026-11-22 | [record](docs/VERIFICATION.md#group-play-polish-other-players-death-animation) |
 | <a id="player-colours"></a>One colour per player (`player_colours`; not drawn in the game yet) | Both | In development | — | [record](docs/VERIFICATION.md#one-colour-per-player-in-group-play) |
+| <a id="sound-sync"></a>Sound and voice from other players' bodies (`others_sound`, `others_sound_apply`, `others_voice`, `others_voice_apply`) | Both | Experimental | Yes (undated) | [reference](docs/reference/features/sound-sync.md) |
 | <a id="quick-chat"></a>Quick chat wheel, hold X (`quick_chat`) | Both | In development | — | [record](docs/VERIFICATION.md#quick-chat-in-group-play) |
 | <a id="voice"></a>Proximity voice chat (rule `voice`) | Both | In development | — | [record](docs/VERIFICATION.md#proximity-voice-chat) |
 | <a id="free-build"></a>Free build (rule `free_build`) | Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#free-build) |

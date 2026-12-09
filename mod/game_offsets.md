@@ -14123,3 +14123,23 @@ Live check that settles the layout: in a BT or timefall area with crystals in si
 Expected: rows with `entity=crystal` near the visible crystals (`vtable=0x3dec128`), `d=` falling as the porter walks to
 one, and after taking it the row gone and `gone=` up by one (or the entry freed). `crystals unavailable: collectible
 manager vtable differs` or no rows where crystals are visible disproves the layout.
+
+## Sound and voice from other bodies (soundsync)
+
+Checked against the RE atlas on the pinned build 13300582 (the same ds.exe as Stranded Together's), 2026-12-10. The partner's addresses are the same numbers plus 0x140000000 (from Stranded Together, native/mod/partner_sound.cpp, partner_voice.cpp, self_voice.cpp@937adbe). Verdict: verified by the atlas (function start and the first bytes), not by a run.
+
+| RVA | What | Verdict |
+|---|---|---|
+| `0x3A1A5C0` | Wwise `AK::SoundEngine::PostEvent` (exported; the 8-argument form with external sources) | verified; first 15 bytes pinned `48 89 5c 24 08 48 89 6c 24 10 48 89 74 24 18` (from Stranded Together, native/mod/partner_sound.cpp@937adbe) |
+| `0x3A1CF50`, `0x3A21640` | `RegisterGameObj`, `UnregisterGameObj` (start `40 53 48 83 ec 20 48 8b d9 48 83 f9 e0`; `0xFFFFFFFFFFFFFFE0` is the global object) | verified (from Stranded Together, native/mod/partner_sound.cpp@937adbe) |
+| `0x3A1FC10` | `SetRTPCValue` (object form) | verified; 17 bytes pinned (from Stranded Together, native/mod/partner_sound.cpp@937adbe) |
+| `0x3A1FA50` | `SetPosition` of a game object (an AkTransform of floats: front, top, position; Y up) | verified; the receiver calls it with (x, z, y) (from Stranded Together, native/mod/partner_sound.cpp@937adbe) |
+| `0x3A20B20` | `StopPlayingID` | verified (from Stranded Together, native/mod/partner_sound.cpp@937adbe) |
+| `0x235A460`, `0x235AAC0`, `0x23493E0` | the three `SoundComponent` play paths (the context of a registration: their `this`) | verified first bytes; their calls to the instance create/setup (`0x1db61a0`, `0x1dcbc30`) pinned at `0x235a943`, `0x235a7cd`, `0x235ac9e`, `0x234966f` |
+| `0x22D4F70` | `DSTalkComponent` handler of `MsgDSStartTalk` (RTTI getter `0x22b7db0`; message: count `+0x30`, entries `+0x38`, stop byte `+0x40`, 0x18 a stride) | verified (from Stranded Together, native/mod/partner_voice.cpp@937adbe) |
+| `0x22D3FE0` | `DSTalkComponent::PlaySentence`, vtable `0x3CF65E0` slot `0x68` | verified: the slot holds this address (from Stranded Together, native/mod/partner_voice.cpp@937adbe) |
+| `0x4ADC440` | RTTI of `SentenceResource` (GUID at `+0x8`); `0x4BE0370` RTTI of `DSSituationSentenceGroupResource` | verified; the receiver checks both before it uses an object |
+| `0x3D0ADB8` | vtable of `SkinnedModel` (pose array `+0x170`, 0x70 apiece, selected by `+0x250`; model matrices 0x40 each, 77 joints, translation at `+0x30`) | verified (from Stranded Together, native/mod/real_body.cpp@937adbe) |
+
+Not used: `EmitterStart` (the material emitter's registration) has a rip-relative operand within the stolen bytes, so a plain trampoline cannot take it; footsteps are found by position instead. Live checks: [sound-sync.md](../docs/reference/features/sound-sync.md#live-checks).
+

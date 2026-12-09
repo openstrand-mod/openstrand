@@ -2488,3 +2488,18 @@ next = "live-test"
 task = "Spawn one of Cliff's soldiers in the open world after the kept resource is restored from a save load (the restore passed up to the unit and body stream; the spawn itself is unverified)."
 test = "Lab build, one copy. Do: keep the warrior resource in Cliff's Boss Battle replay, load an open-world save, restore it and spawn a soldier. Expect: a soldier with its weapon appears near the porter and the game records no fault."
 needs = "game"
+
+[[feature]]
+id = "sound-sync"
+name = "Sound and voice from other players' bodies"
+pillar = "both"
+area = "meeting"
+keys = ["others_sound", "others_sound_apply", "others_voice", "others_voice_apply"]
+status = "Experimental"
+verified = "undated"
+record = "docs/reference/features/sound-sync.md"
+next = "live-test"
+task = "Run the live checks in docs/reference/features/sound-sync.md with both apply keys on: the detours install, our Sam's footsteps and gear are captured, another player's body is heard at its joints, a voice line plays on his body, and nothing sounds during a cutscene."
+test = "Setup: two games in one group within 20 m, `others_sound_apply` and `others_voice_apply` true in both mod.json files. Do: one player walks, runs, picks up cargo and talks (a line from the game); the other watches and listens. Expect: footsteps and gear sounds come from the walking body's feet and back (no UI, music or radio sounds), his voice line plays from his head, and a pause or cutscene on either side stops what plays."
+needs = "two-pcs"
+focus = false
