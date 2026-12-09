@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 67 | 0 | 0 | 0 | 0 | 67 |
+| [New — please test](#new--please-test) | 68 | 0 | 0 | 0 | 0 | 68 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 52 | 2 | 13 | 6 | 1 | 74 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 131 | 2 | 13 | 6 | 2 | 154 |
+| All | 132 | 2 | 13 | 6 | 2 | 155 |
 
 ## New — please test
 
@@ -112,6 +112,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Continue from the story host's finished save (`story_finish`)** (id `story-host-continuation`) (shared): In development; needs two PCs. [status](../STATUS.md#story-host-continuation) · [reference](reference/features/group-orders.md#finishing-through-the-story-host)
   - Task: Verify exact post-completion saves, quiet-state deferral, coalescing, timeline resets, guest staging and next-start adoption; live slot replacement still needs a native save-writer reservation.
   - Test: Setup: two players in one shared playthrough with story_finish=host and story_save=on. Do: the host finishes a story order; the guest keeps playing, then joins again and accepts the finished save. Expect: the named host save contains the completed orders, the guest's previous save set is kept in history, and completed cases do not return.
+- **Steam achievements and stats stay yours, held back only after test tools (`achievement_guard`)** (id `achievements`): In development; needs the game. [status](../STATUS.md#achievements) · [reference](reference/features/achievements.md)
+  - Task: Check on a real Steam game that an ordinary achievement or stat still reaches Steam with the mod loaded, and that nothing reaches it after a Strandbox spawn or god mode (the rule and the hook are tested without the game).
+  - Test: Setup: a player build with the default settings and a Steam stat that can be raised quickly. Do: play normally and raise it; then spawn an enemy in Strandbox and raise it again. Expect: the first reaches Steam; the second is logged as held back (an `ACHIEVEMENTS` line) and does not.
 - **Who is in which cutscene, named from the story tables (`cutscene_state`)** (id `cutscene-state`) (shared, side-by-side): In development; needs two PCs. [status](../STATUS.md#cutscene-state) · [reference](reference/features/cutscene-state.md#live-checks)
   - Task: Watch the same cutscene in two games and check the root GUID, the name and the group line agree, then check the private room, the delivery terminal and the results screen read as none (built and tested without a game; the addresses are matched against the executable, not run live).
   - Test: Setup: two players on one group server in the same story order. Do: both watch the same cutscene; in one game open the pause menu. Expect: both logs say `CUTSTATE` with the same root GUID and name, `CUTVOTE identity=SequenceUuid` with the same id, and the info log says how many other players are in this cutscene or in another.

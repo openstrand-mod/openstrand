@@ -1686,6 +1686,7 @@ namespace mod_runtime {
         std::string why;const uint32_t key=spawnFront.place(p,why);
         if(!key){note(("SPAWNREG spawn "+p.kind+" refused: "+why+"\n").c_str());news(why);return;}
         news("");
+        ++achPlaced;   // a boss or enemy placed by Strandbox, a job's trap or a lab command: the achievements rule taints the session
         if(p.kind=="hands"){regState->handsManagerBytes.reset();regState->handsCrowdBytes.reset();regState->handsWatchLines=0;}   // a fresh watch for its evidence
         std::ostringstream o;o<<"SPAWNREG queued group "<<key<<": "<<p.count<<" "<<p.kind<<" ("<<mod::spawnkinds::behaviourName(p.behaviour)
             <<", owner "<<p.owner<<"); `spawned` reads its progress, `despawn "<<key<<"` gives it back\n";note(o.str().c_str());

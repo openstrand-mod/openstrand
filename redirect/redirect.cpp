@@ -32,6 +32,7 @@
 #include "api_lease.h"
 #include "feature_module.h"
 #include "crash_record.h"
+#include "test_run.h"
 #include "../common/diag_log.h"
 #include "../common/utf8.h"
 #include <set>
@@ -281,6 +282,7 @@ DWORD WINAPI hook_GetEnvironmentVariableW(LPCWSTR key,LPWSTR out,DWORD n) {
 // This proxy remains loaded for process lifetime. There is no unhook/unload API.
 redirect::trace::Observer& thread_trace=forever<redirect::trace::Observer>();
 bool trace_enabled=false;
+bool audio_mute=false;   // COOP_MUTE_AUDIO (test_run.h)
 unsigned trace_imports=0;
 using PeekMessageFn=BOOL(WINAPI*)(LPMSG,HWND,UINT,UINT,UINT);
 using GetMessageFn=BOOL(WINAPI*)(LPMSG,HWND,UINT,UINT);
@@ -1282,6 +1284,29 @@ void install_redirect(void* self,bool releaseSession) {
                  std::wstring(trace_enabled?L"off":L"off (needs COOP_THREAD_TRACE=1)")),redirect::crash::log_path());
         }
     }
+    {   // Opt-in quiet, explained test copies (test_run.h): COOP_EXIT_TRACE traces how the process ends, COOP_MUTE_AUDIO
+        // silences it. Lab only: a player's session ignores both and says so.
+        wchar_t value[16]{};bool exit_trace=false,mute=false;
+        auto n=::GetEnvironmentVariableW(L"COOP_EXIT_TRACE",value,16);
+        if(n>=16 || !redirect::test_run::parse(n?value:L"",exit_trace)) fatal("redirect: invalid exit trace option\n");
+        n=::GetEnvironmentVariableW(L"COOP_MUTE_AUDIO",value,16);
+        if(n>=16 || !redirect::test_run::parse(n?value:L"",mute)) fatal("redirect: invalid audio mute option\n");
+        if(releaseSession) {
+            if(exit_trace||mute) note(L"TEST_RUN",L"ignored",L"COOP_EXIT_TRACE and COOP_MUTE_AUDIO are for test copies only");
+            exit_trace=mute=false;
+        }
+        redirect::test_run::set_sink([](const wchar_t* kind,const wchar_t* from,const wchar_t* detail){note(kind,from,detail);});
+        if(exit_trace) {
+            auto kernel=GetModuleHandleW(L"kernel32.dll");
+            auto exit_process=kernel?real_gpa(kernel,"ExitProcess"):nullptr, terminate=kernel?real_gpa(kernel,"TerminateProcess"):nullptr;
+            if(!exit_process || !terminate) fatal("redirect: process exit APIs unavailable\n");
+            redirect::test_run::set_exit_originals(exit_process,terminate);
+            entries.push_back({"ExitProcess",(FARPROC)redirect::test_run::hook_ExitProcess,exit_process});
+            entries.push_back({"TerminateProcess",(FARPROC)redirect::test_run::hook_TerminateProcess,terminate});
+            note(L"EXIT_TRACE",L"enabled",L"ExitProcess and TerminateProcess of this process log the caller's stack");
+        }
+        audio_mute=mute;
+    }
     // System DLLs often import API-set targets in KernelBase, whereas game
     // imports target Kernel32 wrappers. Cover both resolved addresses. Keep the
     // Kernel32 -> KernelBase forwarding edge original: our real API calls use
@@ -1296,6 +1321,7 @@ void install_redirect(void* self,bool releaseSession) {
 #ifndef MUTANT_HOOKS_DISABLED
     patch_all(true);
 #endif
+    if(audio_mute) redirect::test_run::start_audio_mute();   // a thread that never waits: the loader lock may be held here
     if(trace_enabled) {
         if((trace_imports&3)!=3) fatal("redirect: thread trace needs both host message imports\n");
         if(real_rawinput && (trace_imports&12)!=12) fatal("redirect: scripted input needs both host raw input imports\n");

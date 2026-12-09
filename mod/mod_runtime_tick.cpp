@@ -175,6 +175,7 @@ namespace mod_runtime {
         Stage("test mode"),TICK_ROW(tickTestMode,Game,tickTestMode(now)),
         Stage("debug menu"),
         TICK_ROW(tickDebugMenu,Game,tickDebugMenu(now)),TICK_ROW(tickDebugPanel,Game,tickDebugPanel(now)),TICK_ROW(tickDebugActions,Game,tickDebugActions(now)),
+        TICK_ROW(tickAchievements,Game,tickAchievements(now)),   // after the menus: what is open and what ran this tick
         TICK_ROW(tickVehicleBodies,Game,tickVehicleBodies(now,gameContext)),
         Stage("server page"),TICK_ROW(tickServerInfo,Game,tickServerInfo(now)),TICK_ROW(tickTravel,Game,tickTravel(now)),
     };
@@ -419,7 +420,8 @@ namespace mod_runtime {
             // the mod's own: catcherat_end for the fight this game shows for a visit (runSpawner). Every other line has no
             // handler here and is dropped, as it would be when it expires.
             while(gameContext&&commandInbox.pending("puppet.cargo")){
-                auto spawn=mod::spawners::parse(*commandInbox.take("puppet.cargo"),mod::runStamp());
+                auto line=*commandInbox.take("puppet.cargo");++achCommands;   // a lab line taken (achievements.h)
+                auto spawn=mod::spawners::parse(line,mod::runStamp());
                 if(spawn&&spawn->verb==mod::spawners::Verb::CatcherAtEnd&&fights&&fights->shown())runSpawner(*spawn,anchorNow(),gameContext);}
 #endif
             if(cargoCreate&&gameContext&&commandWaiting(cargoCommand))runLabLine(gameContext,now);   // the interpreter: mod_runtime_lab.cpp

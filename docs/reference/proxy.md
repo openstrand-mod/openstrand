@@ -169,6 +169,8 @@ game process.
 | `COOP_THREAD_TRACE` | Absent/`0` off; `1` the message-thread observer (needs `enforce`). |
 | `COOP_VIRTUAL_PAD` | Absent/`0` off; `1` scripted pad, keyboard and mouse; see below. |
 | `COOP_BACKGROUND_FPS` | Absent/`0` off; `1`–`240` frame cap for an unfocused copy; see below. |
+| `COOP_MUTE_AUDIO` | Absent/`0` off; `1` the game's audio is flagged silent (test copies only); see below. |
+| `COOP_EXIT_TRACE` | Absent/`0` off; `1` the process's own end is written to the audit log with the caller's stack (test copies only); see below. |
 | `COOP_CRASH_RECORD` | Absent/`0` off; `1` crash and hang recorder; `2` also a minidump at the first fault. |
 | `COOP_CRASH_HANG_SECONDS` | Default `15`; `0` no hang notes; `1`–`600` seconds; see below. |
 
@@ -181,6 +183,19 @@ game process.
 - **`COOP_BACKGROUND_FPS`:** for two copies on one PC, holds the game thread of the copy whose window is not in the
   foreground in the frame's empty `PeekMessage` until `1/n` s has elapsed since its previous frame (requires
   `COOP_THREAD_TRACE=1`). The copy in front and the mod's network worker are never held.
+- **`COOP_MUTE_AUDIO`:** a short-lived thread of the proxy makes a render client on the default audio endpoint and puts
+  a hook in the shared `IAudioRenderClient::ReleaseBuffer` slot, so every buffer the game hands to WASAPI (Wwise ends
+  there) carries `AUDCLNT_BUFFERFLAGS_SILENT`. Nothing is persisted (no volume-mixer change). The audit log records
+  `AUDIO_MUTE` (`muted` or `not muted` with the reason, then `first buffer silenced` when the game's own audio went
+  through the hook, or `no buffer in 60 s`). Other values refuse startup. Three copies on one PC otherwise play three
+  soundtracks. The idea and the method are from Stranded Together (TrollTaylor/stranded-together, `native/mod/automation.cpp`).
+- **`COOP_EXIT_TRACE`:** `ExitProcess` and `TerminateProcess` of the process itself write one `EXIT_TRACE` record before
+  they run: the exit code, the thread and up to 28 stack frames as `module+offset` (`ds.exe` also as the address Ghidra
+  shows, with the name of a known exit site, for example the d3d12 early-load `_exit(0)` in
+  [game_offsets.md](../../mod/game_offsets.md)). A copy that ends without a crash or a dialog is then explained.
+  A direct system call that ends the process is not seen. Other values refuse startup.
+- **Player sessions** ignore both switches and say so in the audit log (`TEST_RUN`). The dskit sets both for every
+  disposable copy it starts (`DS_TEST_QUIET=0` leaves them off).
 - **`COOP_CRASH_RECORD`:** other values refuse startup.
 - **`COOP_CRASH_HANG_SECONDS`:** seconds without the main thread's message pump before a hang note (requires
   `COOP_THREAD_TRACE=1`, which provides the heartbeat).

@@ -167,6 +167,8 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
 - Research from other projects
   - [Stranded Together addresses (batch 1, static)](#stranded-together-addresses-batch-1-static)
 
+  - [The d3d12 early-load `_exit(0)` (a silent exit)](#the-d3d12-early-load-_exit0-a-silent-exit)
+
 ## PE and name-reference method
 
 Relevant PE fields are:
@@ -14907,3 +14909,36 @@ followed in the code. None of it was run in a game by this tree.
 - Boarding is refused while a request is in the holder, the queue head is in states 1..4 or a job is prepared.
 - Unknown: whether the slot replacement is taken by the save system's frame call (a live check: the SAVEGUARD log row and a held save);
   whether the executor reads the player's position at the kick or earlier.
+
+## The d3d12 early-load `_exit(0)` (a silent exit)
+
+**Evidence:** static, from the code database and the decompilation of the pinned executable (2026-12-09), after the
+finding of Stranded Together (native/mod/automation.cpp@937adbe, its exit tracer). Their address, our reading. Not run live
+by us: the live check is to load `d3d12.dll` before the game does and read the `EXIT_TRACE` record (see the end).
+
+- `FUN_1419A6980` (RVA `0x19A6980`, 1,064 bytes) creates the DXGI factory and the D3D12 device. It starts with
+  `GetModuleHandleA("d3d12.dll")` and, when the module is already loaded, `K32GetModuleInformation` for its image
+  range (`uVar12` base, `uVar13` end). Without an earlier load both stay 0.
+- After the device exists, it reads the device's vtable pointer (`*device`) and compares it with that range. The flag
+  (`bVar3`) is true when the module was loaded early **and** the device's vtable is not inside that image. In a current
+  runtime the device lives in `D3D12Core.dll`, so an early-loaded `d3d12.dll` makes it true.
+- It then asks the device for feature data 7 (`CheckFeatureSupport`, the shader model). With a model above 6.0
+  (`> 0x50`; the code tests `> 0x61` and `> 0x50` in turn), and the flag true, it calls
+  `(*platform)->vtable[+0x180](platform, 0)` at `0x1419A6CE9` (`call [rax+0x180]`, 6 bytes: return address
+  `0x1419A6CEF`), with `platform = [0x14577D3F0]`.
+- That slot is `FUN_141A12A20(this, code)` (vtables at `0x143BA5168` and `0x143BA6488`, slot 48): it sets the one-shot
+  flag `[0x14577D4CB]`, calls its own slot `+0x178`, then `_exit(code)`. Here the code is 0, so the process ends with
+  exit code 0, no dialog and no crash record. The game's normal shutdown reaches the same slot with its real exit code
+  from `FUN_1418EA070` (call at `0x1418EA0B9`, return address `0x1418EA0BF`).
+- Consequence for a proxy or overlay: anything that makes `d3d12.dll` load before the game's own delay-load (a graphics
+  layer, a capture hook, a library import) can end the game silently at start-up. A proxy must not load it early.
+- The `EXIT_TRACE` record of the lab proxy ([the proxy reference](../docs/reference/proxy.md#environment-configuration),
+  `COOP_EXIT_TRACE=1`) names both return addresses (`ds.exe+0x19a6cef` as the landmine, `ds.exe+0x18ea0bf` as the normal
+  shutdown) in its line.
+
+**UNVERIFIED (reading):** that the shader-model condition is the one named above and that the vtable test is what an early
+load trips. The call site, the slot and the `_exit` are read from code. Stranded Together reports the early-load
+condition from their own runs ("from Stranded Together, native/mod/automation.cpp@937adbe, lines 722-770").
+
+**Live check:** start a lab copy with `COOP_EXIT_TRACE=1` and a library that loads `d3d12.dll` early; the log must show
+`ExitProcess(0 = 0x00000000)` with `ds.exe+0x19a6cef(0x1419a6cef) [landmine: ...]` in the stack.

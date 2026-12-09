@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 22 | 45 | 0 | 67 |
+| [New — please test](#new--please-test) | 0 | 22 | 46 | 0 | 68 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 29 | 32 | 19 | 80 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 59 | 77 | 19 | 198 |
+| All | 43 | 59 | 78 | 19 | 199 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -90,6 +90,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="parked-vehicles"></a>Vehicles left for the others (`parked_vehicles`) | Both | In development | — | [record](docs/VERIFICATION.md#vehicles-left-for-the-others) |
 | <a id="other-homes"></a>Players joining from other homes, behind ordinary routers | <a id="foundation"></a><a id="foundation-hosting"></a>Foundation | Experimental | Partly, 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
 | <a id="story-host-continuation"></a>Continue from the story host's finished save (`story_finish`) | Story (shared) | In development | Partly, 2026-12-01 | [reference](docs/reference/features/group-orders.md#finishing-through-the-story-host) |
+| <a id="achievements"></a>Steam achievements and stats stay yours, held back only after test tools (`achievement_guard`) | <a id="both-session"></a>Both | In development | — | [reference](docs/reference/features/achievements.md) |
 | <a id="cutscene-state"></a>Who is in which cutscene, named from the story tables (`cutscene_state`) | Story (shared, side-by-side) | In development | — | [reference](docs/reference/features/cutscene-state.md#live-checks) |
 | <a id="story-timers"></a>Order timers kept in step between the players of an order (`story_timers`) | Story (shared) | In development | — | [reference](docs/reference/features/order-timers.md#live-checks) |
 | <a id="cutscene-follow"></a>Story cutscenes started together (`cutscene_follow`) | Story (shared) | In development | — | [reference](docs/reference/features/cutscene-follow.md#live-checks) |

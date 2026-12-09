@@ -184,6 +184,7 @@ holder. Nothing waits. A copy started by hand with `ds.py launch` does not take 
 | `DSKIT_SOFT`, `DSKIT_WARM`, `DSKIT_FAST` | Soft requires; warm mode; fast timers |
 | `DSKIT_SETTLE` | Seconds to wait for late writes before comparing real saves (0) |
 | `DS_BACKGROUND_FPS` | Frame cap of a copy without the focus (`0` removes it) |
+| `DS_TEST_QUIET` | `1` (default): every copy starts with `COOP_MUTE_AUDIO=1` (its audio is flagged silent) and `COOP_EXIT_TRACE=1` (how it ends is written to the proxy's audit log as `EXIT_TRACE`, with the caller's stack); `0` leaves both off, for hearing a copy |
 
 ## Driving a copy
 
