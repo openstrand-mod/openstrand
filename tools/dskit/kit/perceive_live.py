@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""perceive_live.py TAG [--near M] [--far M] [--seconds S] [--expect apply|pick|off] [--out FILE]   the live checks of enemies that perceive every Sam (D3 stage 1).
+"""perceive_live.py TAG [--near M] [--far M] [--seconds S] [--pin] [--expect apply|pick|off] [--out FILE]   the live checks of enemies that perceive every Sam (D3 stage 1).
 
 Runs in a running pair (`TRIO_SLOTS=0,1 dskit trio up TAG --baseline ep1 --only autosave1 --config JSON`, the JSON holding jobs,
 job_actions=boss, job_arena_bosses, lab_godmode, group_enemies, group_enemy_authority, group_enemy_perceive and, for the checks,
@@ -70,11 +70,13 @@ def main(argv):
     if not argv:
         print(__doc__)
         return 2
-    base, far_m, near_m, secs, out, expect = argv[0], 120.0, 40.0, 40.0, None, 'apply'
+    base, far_m, near_m, secs, out, expect, pin = argv[0], 120.0, 40.0, 40.0, None, 'apply', False
     i = 1
     while i < len(argv):
         if argv[i] == '--far':
             far_m = float(argv[i + 1]); i += 2
+        elif argv[i] == '--pin':
+            pin = True; i += 1
         elif argv[i] == '--expect':
             expect = argv[i + 1]; i += 2
         elif argv[i] == '--near':
@@ -131,10 +133,18 @@ def main(argv):
     copy = CT.pick(CT.posted(log(tag, 1, 3000)), remote=True, games='all')
     tags[1] = copy and copy['tag']
     report['values']['tags'] = tags
-    near = [member[0] + near_m, member[1], member[2]]
-    farp = [member[0] - far_m, member[1], member[2]]
-    ds(tag, 0, 'cmd', 'puppet.ride', 'goto ' + CT.words(near))
-    ds(tag, 1, 'cmd', 'puppet.ride', 'goto ' + CT.words(farp))
+    if pin:   # the target Sam B (s1) NEAR metres from the member, the host A (s0) FAR metres the other way, the member pinned to A's game
+        a_pos = [member[0] - far_m, member[1], member[2]]
+        b_pos = [member[0] + near_m, member[1], member[2]]
+        for s in (0, 1):
+            ds(tag, s, 'cmd', 'puppet.cargo', f'authority give tag {tags[s]} member 0 201')
+        ds(tag, 1, 'cmd', 'puppet.cargo', 'godmode off')
+    else:
+        a_pos = [member[0] + near_m, member[1], member[2]]
+        b_pos = [member[0] - far_m, member[1], member[2]]
+    near, farp = a_pos, b_pos
+    ds(tag, 0, 'cmd', 'puppet.ride', 'goto ' + CT.words(a_pos))
+    ds(tag, 1, 'cmd', 'puppet.ride', 'goto ' + CT.words(b_pos))
     time.sleep(10)
     rows = []
     end = time.monotonic() + secs
@@ -143,6 +153,7 @@ def main(argv):
         p0, p1 = porter(tag, 0), porter(tag, 1)
         a0 = ask(tag, 0, f'authority tag {tags[0]}', r'^(?:\d+ \d+ [0-9a-fA-F]+ )?AUTHORITY \d+ member\(s\)', 8)
         a1 = ask(tag, 1, f'authority tag {tags[1]}', r'^(?:\d+ \d+ [0-9a-fA-F]+ )?AUTHORITY \d+ member\(s\)', 8) if tags[1] else ''
+        alerts = M.attack_vars(ask(tag, 0, 'animvars', M.ANIMVARS_END, 8)) if pin else []
         ms = CT.spawned_members(ask(tag, 0, f'spawnmembers tag {tags[0]}', r'^SPAWNMEMBERS ')) or []
         mpos = ms[0]['position'] if ms else member
         d0 = flat(p0['position'], mpos) if p0 and p0.get('position') else None
@@ -150,7 +161,7 @@ def main(argv):
         dab = flat(p0['position'], p1['position']) if p0 and p1 and p0.get('position') and p1.get('position') else None
         rows.append(dict(t=round(secs - (end - time.monotonic()), 1), sam_a_to_member=d0 and round(d0, 1), sam_b_to_member=d1 and round(d1, 1),
                          a_to_b=dab and round(dab, 1), authority0=CT.authority_rows(a0), authority1=CT.authority_rows(a1),
-                         blood_b=p1 and p1.get('blood')))
+                         blood_b=p1 and p1.get('blood'), blood_a=p0 and p0.get('blood'), alert_vars_host_game=alerts))
         bloods.append(p1 and p1.get('blood', {}).get('current'))
     report['values']['rows'] = rows
     held_line = [l for l in perceive_lines(log(tag, 0)) if l.startswith('PERCEIVE stimuli')][-1:] or ['']
@@ -166,7 +177,15 @@ def main(argv):
     as_ = [r['sam_a_to_member'] for r in rows if r['sam_a_to_member'] is not None]
     chk('separation_ge_150m_every_read', bool(seps) and min(seps) >= 150.0)
     chk('sam_b_within_300m_of_member', bool(bs) and max(bs) <= 300.0)
-    chk('sam_a_near_member', bool(as_) and max(as_) <= near_m + 10.0)
+    chk('authority_pinned_on_host', (not pin) or all(r['authority0'] and r['authority0'][0].get('mine') for r in rows))
+    if pin:
+        chk('host_far_from_member', bool(as_) and min(as_) >= far_m - 10.0)
+        chk('target_near_member', bool(bs) and max(bs) <= near_m + 10.0)
+        seen_alert = any(r['alert_vars_host_game'] for r in rows)
+        report['values']['alert_seen_in_host_game'] = seen_alert
+        chk('target_sam_took_no_damage', bool(bloods) and all(b is not None and b >= max(bloods) - 1e-6 for b in bloods))
+    else:
+        chk('sam_a_near_member', bool(as_) and max(as_) <= near_m + 10.0)
     chk('sam_b_blood_kept', bool(bloods) and all(b is not None for b in bloods) and min(bloods) >= max(bloods) - 1e-6)
     allp = perceive_lines(log(tag, 0))
     res = [l for l in allp if l.startswith('PERCEIVE resource')]
@@ -178,6 +197,8 @@ def main(argv):
     report['values']['expect'] = expect
     if expect == 'off':   # the host-only mutant: the key is off, nothing is written, no stimulus is made
         chk('off_nothing_made', not cnt and not res and not any('ready' in l for l in allp))
+        if pin:
+            chk('off_member_not_alerted_by_the_far_sams_body', not report['values']['alert_seen_in_host_game'])
     else:
         chk('resource_life_minus_1', bool(res) and num(res[0], 'life') == -1)
         chk('stimulus_made', num(last, 'made') is not None and num(last, 'made') >= 1)
@@ -189,6 +210,9 @@ def main(argv):
         chk('no_faults_or_lost', num(last, 'faults') == 0 and num(last, 'lost') == 0)
         if expect == 'pick':
             chk('sensor_called', (num(last, 'sensor calls') or 0) > 0)
+            if pin:
+                chk('sensor_picked_and_swapped_or_cleared', (num(last, 'picks') or 0) > 0 and ((num(last, 'swapped') or 0) + (num(last, 'cleared') or 0)) > 0)
+                chk('member_alerted_by_the_far_sams_body', report['values']['alert_seen_in_host_game'])
     ok = all(report['checks'].values())
     report['ok'] = ok
     text = json.dumps(report, indent=1, default=str)
