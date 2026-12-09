@@ -23,6 +23,12 @@ constexpr unsigned VoteSecondsMin=10,VoteSecondsMax=120,VoteSecondsDefault=60,Wi
 int64_t keyOf(uint64_t id);   // the 62-bit key the server and the others see
 Rule ruleFrom(const std::string& name,bool& known);
 
+// What one tick of the cutscene glue (mod_runtime_cutscene.cpp) does. The rule Each, the player's own default, means nobody votes and each player
+// may skip his own copy of a cutscene; it does not mean the cutscene is not read. The reading (cutstate.h) is what the cutscene follow
+// (cutfollow.h) plans and starts from, so with cutscene_state on it runs under every rule: ReadOnly reads it and leaves the vote idle, Full is the
+// vote (a rule that votes, a scene already active, or the lab), Skip does nothing.
+enum class Tick {Skip,ReadOnly,Full};
+Tick tickMode(Rule rule,bool lab,bool sceneActive,bool stateOn);
 struct Settings {Rule rule=Rule::Each;unsigned voteSeconds=VoteSecondsDefault,windowSeconds=WindowSecondsDefault;bool together=false;};
 // The player's own choices (the config keys cutscene_skip, cutscene_vote_seconds, cutscene_window_seconds, cutscene_together).
 struct Own {std::string rule="each";unsigned voteSeconds=VoteSecondsDefault,windowSeconds=WindowSecondsDefault;bool together=false;};

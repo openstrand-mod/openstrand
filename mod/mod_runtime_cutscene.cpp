@@ -55,7 +55,10 @@ namespace mod_runtime {
         if(!sampler||!config.gameThread||!dispatchVerified)return;
         const Own own{config.cutsceneSkip,config.cutsceneVoteSeconds,config.cutsceneWindowSeconds,config.cutsceneTogether};
         auto settings=cutvotePolicy.settings(own,now);
-        if(settings.rule==Rule::Each&&!cutvoteLab&&!cutvoteScene.active)return;
+        const auto mode=tickMode(settings.rule,cutvoteLab,cutvoteScene.active,config.cutsceneState);
+        if(mode==Tick::Skip)return;
+        // Each (the default) means nobody votes, not that nobody reads: the cutscene the player is in is still read for the follow (cutfollow.h).
+        if(mode==Tick::ReadOnly){cutStateTick(now);return;}
         // Courier reads are shared with the other event consumers. They arrive while the world is gated too.
         if(!config.strandToken.empty()&&settings.rule!=Rule::Each&&!intercept)groupCourier();
         if(now>=cutvoteOrdersAt){cutvoteOrdersAt=now+250;

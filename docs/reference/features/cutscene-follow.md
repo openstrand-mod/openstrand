@@ -11,6 +11,12 @@ players, credited in [CREDITS.md](../../../CREDITS.md). Their frame catch-up is 
 Configuration: `cutscene_follow` (on by default; needs `cutscene_state` and the notice token; the server's rule `cutscene_skip` must not be `each`: the
 default rule `players` and `majority`, `all` and `host` all let it work, so it works with a server's default policy).
 
+The player's own `cutscene_skip` (default `each`) does not switch it off. `each` means nobody votes and each player skips his own copy; the cutscene
+is still read every tick (`cutscenevote.h` `tickMode`: ReadOnly, which runs `cutStateTick` and leaves the vote idle), because the leader's plan and the
+follower's start both depend on that reading, and the follower pumps the event courier itself (`tickCutFollow`), which the vote did only for a
+rule that votes. Before 2026-12-10 the default setting returned before the reading, so a group on default settings never planned or followed a cutscene
+(found in a live run); the test `followDefault` in `cutscenevote_test.cpp` and the mutant `CUTSCENE_EACH_BLIND` pin it.
+
 - [What it does](#what-it-does)
 - [The leader](#the-leader)
 - [The follower](#the-follower)

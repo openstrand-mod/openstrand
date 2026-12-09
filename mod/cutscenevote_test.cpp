@@ -437,12 +437,27 @@ static void card(){
      hear(v,{pe(7,ID,Voted_,1,2)},t+5000);s=look(v,V(Rule::Majority,60),t+15000);CHECK(s.tally.voters.size()==1&&s.tally.voters[0]==7&&s.tally.leftMs==50000);   // MUTANT_CUTSCENE_CLOCK, MUTANT_CUTSCENE_VOTEDAT
      v.vote(ID,true,t+20000);s=look(v,V(Rule::Majority,60),t+30000);CHECK(s.tally.leftMs==50000);}              // his own vote's clock takes over
 }
+// The default settings must keep the cutscene follow alive: the player's own rule defaults to each, and each means nobody votes, not that the
+// cutscene is not read (the follow plans and starts from that reading). With the default own settings and a server that says players (or says
+// nothing) the tick reads; only a server that turns cutscene_state off, or the rule each with no state reading, does nothing.
+static void followDefault(){
+    const Own own;Policy none;
+    CHECK(own.rule=="each");                                              // the player's default
+    CHECK(none.settings(own,1000).rule==Rule::Each);                      // no answer from the server: players applies, the player's own each
+    CHECK(tickMode(none.settings(own,1000).rule,false,false,true)==Tick::ReadOnly);   // so the cutscene is still read: the follow works at default settings
+    CHECK(tickMode(Rule::Each,false,false,true)==Tick::ReadOnly&&tickMode(Rule::Each,false,false,false)==Tick::Skip);
+    CHECK(tickMode(Rule::Each,true,false,true)==Tick::Full&&tickMode(Rule::Each,false,true,true)==Tick::Full);       // the lab, a scene already active: the whole tick
+    for(auto r:{Rule::Majority,Rule::All,Rule::Host})CHECK(tickMode(r,false,false,true)==Tick::Full&&tickMode(r,false,false,false)==Tick::Full);
+    // A rule the group chose votes as before.
+    Own all;all.rule="all";CHECK(none.settings(all,1000).rule==Rule::All&&tickMode(none.settings(all,1000).rule,false,false,true)==Tick::Full);
+}
+
 int main(){
     {Vote own;View group;group.settings.rule=Rule::All;CHECK(own.step(group,1000).allowLocalSkip);
      own.enter(123,Kind::Realtime,true,1100);own.leave(123,Why::Ended,1200);
      auto st=own.step(group,1200);CHECK(st.allowLocalSkip&&!st.skip&&!st.inCutscene);}
 
-    rules();card();leaving();groups();guarantees();hostile();policy();readyPhase();policyAndSettings();simulation();fuzz();
+    rules();card();leaving();groups();guarantees();hostile();policy();readyPhase();policyAndSettings();followDefault();simulation();fuzz();
     if(failures){std::fprintf(stderr,"cutscene oracle: %u failures\n",failures);return 1;}
     std::puts("cutscene vote: ok");return 0;
 }

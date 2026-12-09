@@ -26,7 +26,7 @@ uses each player's own setting; any other value applies to everyone.
 
 | Value | A cutscene is skipped for the whole group when |
 |---|---|
-| `each` | never by a vote: each player skips for himself, as without this feature (the player default) |
+| `each` | never by a vote: each player skips for himself, as without this feature (the player default). It only means nobody votes: the cutscene is still read, so [cutscene follow](cutscene-follow.md) works under it (`tickMode` in `cutscenevote.h`; a server whose rule is `each` is another matter: it drops the plans) |
 | `majority` | more than half of the players in it voted to skip |
 | `all` | every player in it voted to skip |
 | `host` | the host voted to skip; if the host is not in it, more than half voted |

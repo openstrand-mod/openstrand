@@ -5,6 +5,7 @@ namespace mod_runtime {
         namespace cf=mod::cutfollow;
         if(!config.cutsceneFollow||!config.cutsceneState||config.strandToken.empty()||!sampler||!config.gameThread||!dispatchVerified||!cutStateWhy.empty())return;
         const double t=double(now);
+        groupCourier();   // the plans heard come through the courier; under cutscene_skip each nothing else pumps it (tickCutvote does not)
         // Plans heard are taken at once (their age is said with them).
         for(auto& a:std::exchange(cfReads,{})){
             if(!a.read)continue;

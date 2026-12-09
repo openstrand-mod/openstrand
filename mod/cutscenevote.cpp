@@ -433,4 +433,14 @@ void Vote::reset(){
     mine_.clear();currentKey_=0;local_=Local{};peers_.clear();changes_.clear();said_.clear();lastRead_=0;readSeen_=false;
     epoch_.clear();oldEpochs_.clear();holdDown_=false;lastLeft_.clear();log_.clear();
 }
+
+Tick tickMode(Rule rule,bool lab,bool sceneActive,bool stateOn){
+    if(lab||sceneActive)return Tick::Full;
+#ifndef MUTANT_CUTSCENE_EACH_BLIND
+    if(rule==Rule::Each)return stateOn?Tick::ReadOnly:Tick::Skip;
+    return Tick::Full;
+#else
+    return rule==Rule::Each?Tick::Skip:Tick::Full;   // the old early return: the default setting never reads a cutscene, so the follow never plans or starts one
+#endif
+}
 }

@@ -431,7 +431,7 @@ int main() {
          for(auto value:{"true","1"})assert(refused(withKeys(cases,std::string("\"")+key+"\":"+value)));
        }}
       // Shared cutscenes (cutscenevote.h): the player's rule, the waiting limit, the window and the ready phase; group play with the notice token only.
-      {auto d=mod::parseConfig(token);assert(d.cutsceneSkip=="each"&&d.cutsceneVoteSeconds==60&&d.cutsceneWindowSeconds==120&&!d.cutsceneTogether);
+      {auto d=mod::parseConfig(token);assert(d.cutsceneSkip=="each"&&d.cutsceneFollow&&d.cutsceneState&&d.cutsceneVoteSeconds==60&&d.cutsceneWindowSeconds==120&&!d.cutsceneTogether);
        for(auto rule:{"each","majority","all","host"})assert(mod::parseConfig(withKeys(token,std::string("\"cutscene_skip\":\"")+rule+"\"")).cutsceneSkip==rule);
        for(auto bad:{"\"cutscene_skip\":\"players\"","\"cutscene_skip\":\"\"","\"cutscene_skip\":true","\"cutscene_skip\":1","\"cutscene_skip\":\"Majority\""})assert(refused(withKeys(token,bad)));
        assert(mod::parseConfig(withKeys(token,"\"cutscene_vote_seconds\":10")).cutsceneVoteSeconds==10&&mod::parseConfig(withKeys(token,"\"cutscene_vote_seconds\":120")).cutsceneVoteSeconds==120);
