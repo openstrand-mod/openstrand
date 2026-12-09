@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""perceive_live.py TAG [--far M] [--seconds S] [--camp-kind KIND]   the live checks of enemies that perceive every Sam (D3 stage 1).
+"""perceive_live.py TAG [--near M] [--far M] [--seconds S] [--expect apply|pick|off] [--out FILE]   the live checks of enemies that perceive every Sam (D3 stage 1).
 
 Runs in a running pair (`TRIO_SLOTS=0,1 dskit trio up TAG --baseline ep1 --only autosave1 --config JSON`, the JSON holding jobs,
 job_actions=boss, job_arena_bosses, lab_godmode, group_enemies, group_enemy_authority, group_enemy_perceive and, for the checks,
 group_enemy_perceive_apply and group_enemy_perceive_pick_apply; the launch tag is TAGa). It uses the mulesam smoke's job: a trap
-that makes one authority MULE; s0 (the Sam under test) stands 8 m from it, s1 FAR metres west of the member (default 190, the
+that makes one authority MULE; s0 stands NEAR metres (default 40) east of it, s1 FAR metres west of the member (default 120, the
 lab rule: well outside every weapon and area radius, and inside the 300 m the stimulus needs). Reads, never pictures:
   separation     both porters' places (`porterstate`) against the member's (`spawnmembers`), flat metres, asserted before and after;
   the member     `authority tag K` in both games: whose game runs it (mine yes) and which player it engages;
@@ -70,11 +70,15 @@ def main(argv):
     if not argv:
         print(__doc__)
         return 2
-    base, far_m, secs, out = argv[0], 190.0, 40.0, None
+    base, far_m, near_m, secs, out, expect = argv[0], 120.0, 40.0, 40.0, None, 'apply'
     i = 1
     while i < len(argv):
         if argv[i] == '--far':
             far_m = float(argv[i + 1]); i += 2
+        elif argv[i] == '--expect':
+            expect = argv[i + 1]; i += 2
+        elif argv[i] == '--near':
+            near_m = float(argv[i + 1]); i += 2
         elif argv[i] == '--seconds':
             secs = float(argv[i + 1]); i += 2
         elif argv[i] == '--out':
@@ -125,7 +129,7 @@ def main(argv):
     copy = CT.pick(CT.posted(log(tag, 1, 3000)), remote=True, games='all')
     tags[1] = copy and copy['tag']
     report['values']['tags'] = tags
-    near = [member[0] + 8.0, member[1], member[2]]
+    near = [member[0] + near_m, member[1], member[2]]
     farp = [member[0] - far_m, member[1], member[2]]
     ds(tag, 0, 'cmd', 'puppet.ride', 'goto ' + CT.words(near))
     ds(tag, 1, 'cmd', 'puppet.ride', 'goto ' + CT.words(farp))
@@ -155,8 +159,27 @@ def main(argv):
     as_ = [r['sam_a_to_member'] for r in rows if r['sam_a_to_member'] is not None]
     chk('separation_ge_150m_every_read', bool(seps) and min(seps) >= 150.0)
     chk('sam_b_within_300m_of_member', bool(bs) and max(bs) <= 300.0)
-    chk('sam_a_near_member', bool(as_) and min(as_) <= 40.0)
+    chk('sam_a_near_member', bool(as_) and max(as_) <= near_m + 10.0)
     chk('sam_b_blood_kept', bool(bloods) and all(b is not None for b in bloods) and min(bloods) >= max(bloods) - 1e-6)
+    allp = perceive_lines(log(tag, 0))
+    res = [l for l in allp if l.startswith('PERCEIVE resource')]
+    cnt = [l for l in allp if l.startswith('PERCEIVE stimuli')]
+    num = lambda line, name: (lambda m: int(float(m.group(1))) if m else None)(re.search(name + r' (-?[0-9.]+)', line))
+    last = cnt[-1] if cnt else ''
+    report['values']['resource_line'] = res[:1]
+    report['values']['last_counters'] = last
+    report['values']['expect'] = expect
+    if expect == 'off':   # the host-only mutant: the key is off, nothing is written, no stimulus is made
+        chk('off_nothing_made', not cnt and not res and not any('ready' in l for l in allp))
+    else:
+        chk('resource_life_minus_1', bool(res) and num(res[0], 'life') == -1)
+        chk('stimulus_made', num(last, 'made') is not None and num(last, 'made') >= 1)
+        chk('stimulus_released_and_removed', num(last, 'removed') is not None and num(last, 'removed') >= 1 and num(last, 'held') == 0)
+        start = num(res[0], 'pool count at start') if res else None
+        chk('pool_count_back_to_start', start is not None and num(last, 'pool count') == start)
+        chk('no_faults_or_lost', num(last, 'faults') == 0 and num(last, 'lost') == 0)
+        if expect == 'pick':
+            chk('sensor_called', (num(last, 'sensor calls') or 0) > 0)
     ok = all(report['checks'].values())
     report['ok'] = ok
     text = json.dumps(report, indent=1, default=str)

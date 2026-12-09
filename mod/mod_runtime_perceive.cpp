@@ -77,7 +77,8 @@ namespace mod_runtime {
             if(res&&sampler)sampler->read(res+pc::stim::ResourceOffset,off.data(),12);
             if(!st.resourceNoted&&anchor.entity){st.resourceNoted=true;float life=0;   // the live check of the resource: Sam+0x58 -> +0x3b0, its life (-1 for ever) and head offset
                 if(res&&sampler)sampler->read(res+pc::stim::ResourceLife,&life,4);
-                note(("PERCEIVE resource "+std::to_string(res)+" life "+std::to_string(life)+" head offset "+std::to_string(off[0])+","+std::to_string(off[1])+","+std::to_string(off[2])+"\n").c_str());}
+                uint64_t mgr0=0;int32_t pool0=-1;if(sampler&&sampler->read(sampler->base+pc::stim::ManagerGlobal,&mgr0,8)&&mgr0)sampler->read(mgr0+pc::stim::PoolOff+pc::stim::PoolCountOff,&pool0,4);
+                note(("PERCEIVE resource "+std::to_string(res)+" life "+std::to_string(life)+" pool count at start "+std::to_string(pool0)+" head offset "+std::to_string(off[0])+","+std::to_string(off[1])+","+std::to_string(off[2])+"\n").c_str());}
             for(const auto& o:orders)if(o.kind==pc::Order::Release)st.stim->release(o.player,tickId);
             for(size_t i=0;i<players.size();++i){
                 const auto& p=players[i];const auto& b=bodies[i];
