@@ -16,7 +16,7 @@ enum class Lab{
     HandsWatch,ArenaKinds,MultiBoss,BossState,UnitCensus,Godmode,HiggsWatch,BossLife,StoryBossHit,PerfMinLod,
     PerfPbd,Give,Hand,ToCart,Delete,Part,Stream,Gear,Upgrade,Supply,VoidOut,Paver,Gazer,Catcher,CartDel,CartMove,
     CartLink,Cart,CatcherEnd,Rain,UnitLose,Unit,Order,Goal,Finish,Mule,MuleCargo,MuleMove,MuleGoal,MuleGoto,
-    Unbuild,Request,Construct,Spawner,BtAreas,Snapshot,List,Create,
+    Unbuild,Request,Construct,Spawner,BtAreas,Snapshot,List,Create,Deliver,ShelfMove,
     Count};
 struct Entry{const char* word;Lab lab;};
 // Every verb and the handler that reads it (a handler may read several words, a word may have several handlers).

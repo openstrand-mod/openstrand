@@ -751,6 +751,26 @@ namespace mod_runtime {
                     }catch(const std::exception& e){note((std::string("FINISH unavailable: ")+e.what()+"\n").c_str());}
                 }
                     break;}
+                case Lab::Deliver:{
+                if(auto order=mod::puppet::parseCargoCommand(text,mod::runStamp(),"deliver");order) {
+                    // Lab, game thread: "deliver <mission id>" delivers that order's cargo (every unit's piece in this world) through the
+                    // terminal's own chain with no terminal (delivery.h), then checks the six lists the autosave gate reads. The job is
+                    // stepped each frame (tickHandin) and logs DELIVERY lines. Refuses with a logged reason.
+                    if(!(config.puppetProbe&&!cargoCommand.empty()))note("DELIVERY refused: needs puppet_probe (the lab's command files)\n");
+                    else if(!gameContext||!sampler)note("DELIVERY refused: not on the game thread\n");
+                    else{std::string why;
+                        if(!mod::delivery::lab().start(*sampler,uint64_t(*order),mod::nowMs(),&why))note(("DELIVERY refused: "+why+"\n").c_str());
+                        else note("DELIVERY started\n");}
+                }
+                    break;}
+                case Lab::ShelfMove:{
+                {const std::string stamp=mod::runStamp();const std::string head="shelfmove ";
+                 // Lab, game thread: "shelfmove status | veto BOX... | off" hooks the cargo menu's move (shelfmove.h) and vetoes the moves that touch
+                 // the named boxes (locker, shared, post, mule, recycle, donation), or reports what the hook saw. Off by default.
+                 if(config.puppetProbe&&!cargoCommand.empty()&&gameContext&&sampler&&text.rfind(head,0)==0&&text.find(stamp)!=std::string::npos){
+                    std::string args=text.substr(head.size());if(auto at=args.find(stamp);at!=std::string::npos)args.erase(at,stamp.size());
+                    note((mod::shelfmove::lab(*sampler,args)+"\n").c_str());}}
+                    break;}
                 case Lab::Mule:{
                 if(auto kind=mod::puppet::parseCargoCommand(text,mod::runStamp(),"mule");kind&&anchor.pose.available) {
                     // Test: "mule <kind>" puts the standing MULE nearest to the porter down (0 knocked, 1 fainted, 2 asleep, 3 dead).

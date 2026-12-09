@@ -28,9 +28,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 |---|---:|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 56 | 0 | 0 | 0 | 0 | 56 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 47 | 2 | 13 | 6 | 1 | 69 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 49 | 2 | 13 | 6 | 1 | 71 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 115 | 2 | 13 | 6 | 2 | 138 |
+| All | 117 | 2 | 13 | 6 | 2 | 140 |
 
 ## New — please test
 
@@ -311,6 +311,10 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
   - Task: Import a collection and check that the importer's game builds it as the collection builder's, places structures near an area border, and turns ropes and bridges the right way (unknown).
 - **Strand contracts (rule `contracts`)** (id `contracts`): In development; needs two PCs. [status](../STATUS.md#contracts) · [record](VERIFICATION.md#strand-contracts-on-the-server)
   - Task: Check that the game's own menu sends a strand contract to the server and that the contracted player's structures are then handed first (not run with a game).
+- **Delivering an order's cargo in the game that owns the order, with no terminal** (id `remote-delivery`): In development; needs the game. [status](../STATUS.md#remote-delivery) · [reference](reference/features/group-cargo.md#delivering-an-order-with-no-terminal)
+  - Task: Run the lab verb `deliver ID` (puppet_probe) in a game that has an order under way with every unit's piece near its destination: check the order completes, the six mission lists end below 1 and an autosave still runs. The chain is adapted from the Stranded Together mod; it is not run in a game.
+- **A veto on the cargo menu's move for shelves the case ledger controls** (id `shelf-move-hook`): In development; needs the game. [status](../STATUS.md#shelf-move-hook) · [reference](reference/features/group-cargo.md#the-cargo-menus-move)
+  - Task: Run the lab verb `shelfmove veto locker` (puppet_probe) and try to take from and store into a private locker, a postbox and the terminal's recycle shelf: check the move is refused cleanly and `shelfmove status` counts it. Adapted from the Stranded Together mod; not run in a game.
 - **Live web map and dashboard** (id `web-dashboard`): In development; needs the game. [status](../STATUS.md#web-dashboard) · [record](VERIFICATION.md#live-web-map-and-dashboard)
   - Task: Open the dashboard in a browser while real games play on the server and check players, structures and events render; map numeric areas to named regions (unknown).
 - **Many players using the group features at once (`make -C world swarm-test`)** (id `swarm`): In development; needs two PCs. [status](../STATUS.md#swarm) · [record](VERIFICATION.md#many-players-using-the-group-features-at-once)

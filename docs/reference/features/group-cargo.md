@@ -134,3 +134,12 @@ carrier stays `locker`, as for a terminal shelf. A MULE's authority reports a st
 The lab command `wcargo posts [near R]` lists the records on MULE posts with the construction id and slot kind, the
 record index and the id family. Code: `worldpost.*` (the reader), `caseledger.cpp` (`storageOf`), `worldlab.cpp`
 (the census). Design: [world-cargo.md](../../design/world-cargo.md#mule-posts-and-lockers).
+
+## Delivering an order with no terminal
+
+In development, lab only (`deliver ID`, needs `puppet_probe`; not run in a game). When another porter's hand-in has delivered an order's units in the case ledger, the game that owns the order has the units as arrived copies near the order's destination, and the mission system only completes an order through the terminal's own chain. `deliver` runs that chain with no terminal: the request builder at the order's delivery point, the evaluation, the post, the request reset, the order's success, then the leave's resets and deletion of the pieces taken. It refuses while another delivery is held open at a terminal, when a unit has no piece in this world yet, or when more of the order's cargo lies outside the request than the request holds, and it checks that the six mission lists the autosave gate reads all end below 1. The chain is adapted from the Stranded Together mod (credit in `CREDITS.md`, added at integration); the offsets are in `mod/game_offsets.md`.
+
+## The cargo menu's move
+
+In development, lab only (`shelfmove status | veto BOX... | off`, needs `puppet_probe`; not run in a game). Every take, store, swap and recycle at a locker, a post or a terminal goes through one game function, so a hook on it can see each move of cargo between shelves and refuse it (the game's own "cannot move" answer, nothing moves). The hook classifies a move by its slot types (take, store, recycle; private or shared locker, postbox, MULE post, the terminal's recycle shelves) and asks an installed policy; with no policy it is not installed. The case ledger uses it to keep a shelf under its control from changing behind its back. The offsets are in `mod/game_offsets.md`; the idea is adapted from the Stranded Together mod (credit in `CREDITS.md`, added at integration).
+

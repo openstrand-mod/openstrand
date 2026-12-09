@@ -1576,6 +1576,32 @@ needs = "two-pcs"
 # ---- Both parts: Orders and deliveries
 
 [[feature]]
+id = "remote-delivery"
+name = "Delivering an order's cargo in the game that owns the order, with no terminal"
+pillar = "both"
+area = "orders"
+focus = false
+status = "In development"
+record = "docs/reference/features/group-cargo.md#delivering-an-order-with-no-terminal"
+next = "live-test"
+task = "Run the lab verb `deliver ID` (puppet_probe) in a game that has an order under way with every unit's piece near its destination: check the order completes, the six mission lists end below 1 and an autosave still runs. The chain is adapted from the Stranded Together mod; it is not run in a game."
+test = "Setup: the ep3-28h baseline (or one with a standard order whose units are all delivered as arrived copies), puppet_probe on. Do: write `deliver <order id>` to the cargo command file. Expect: DELIVERY lines in the log ending in `done ... (saves open)`, the order completed, the cargo gone, and the next autosave runs."
+needs = "game"
+
+[[feature]]
+id = "shelf-move-hook"
+name = "A veto on the cargo menu's move for shelves the case ledger controls"
+pillar = "both"
+area = "orders"
+focus = false
+status = "In development"
+record = "docs/reference/features/group-cargo.md#the-cargo-menus-move"
+next = "live-test"
+task = "Run the lab verb `shelfmove veto locker` (puppet_probe) and try to take from and store into a private locker, a postbox and the terminal's recycle shelf: check the move is refused cleanly and `shelfmove status` counts it. Adapted from the Stranded Together mod; not run in a game."
+test = "Setup: any baseline at a terminal with a private locker, puppet_probe on. Do: write `shelfmove veto locker` to the cargo command file, then try to store a case in the locker and take one out; write `shelfmove off`; repeat. Expect: while on, nothing moves and the menu stays usable; after off, moves work; `shelfmove status` shows the counts."
+needs = "game"
+
+[[feature]]
 id = "group-orders"
 name = "Orders taken together"
 pillar = "both"
