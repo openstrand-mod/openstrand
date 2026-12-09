@@ -94,6 +94,18 @@ bool acceptWaiting(const Snapshot& v){
 #endif
     return true;
 }
+bool arrived(const Snapshot& v,int target){
+    if(!v.session||!v.mgr.read||!v.gsRead||v.mgr.area!=target||v.mgr.pending!=NoArea)return false;
+#ifndef MUTANT_AREACHANGE_ARRIVE_BITS
+    if(v.gs()&(GsAreaChanging|GsLoading|GsSetup|GsSystemPause|GsWaitCloseLoadingScreen))return false;
+#else
+    if(v.gs()&(GsAreaChanging|GsLoading|GsWaitCloseLoadingScreen))return false;
+#endif
+#ifndef MUTANT_AREACHANGE_ARRIVE_SCREEN
+    if(v.lsThere&&v.lsShown)return false;
+#endif
+    return v.busy==0&&v.settled;
+}
 std::string acceptWhyNot(const Snapshot& v){
     if(!v.session)return "no session";
     if(!v.mgr.read||!v.gsRead||!v.sessionPendingRead)return "the state is unreadable";
@@ -197,7 +209,7 @@ int Driver::command(const Command& c,const discovery::Sampler& s,const Api& api,
     log("AREACHANGE go "+num(c.area)+" asking; before: "+stateLine(v).substr(18));
     const int r=api.request?api.request(v.sessionAt,c.area):-1;
     if(r!=1){++refusals;log(std::string("AREACHANGE go ")+num(c.area)+(r==0?" refused by the game (RequestAreaChange returned 0)":" FAILED (the call did not return)"));return -1;}
-    ++requests;on_=true;accepted_=false;noAccept_=c.noAccept;from_=v.mgr.area;to_=c.area;t0_=now;hold_.reset();last_.clear();
+    ++requests;on_=true;accepted_=false;noAccept_=c.noAccept;from_=v.mgr.area;to_=c.area;t0_=now;standSince_=0;hold_.reset();last_.clear();
     log("AREACHANGE go "+num(from_)+" -> "+num(to_)+" requested");
     return 1;
 }
@@ -232,7 +244,14 @@ void Driver::tick(const discovery::Sampler& s,const Api& api,bool settled,uint64
         }
     }
     if(api.busy)v.busy=api.busy(v.sessionAt);
-    if(v.mgr.read&&v.mgr.area==to_&&v.mgr.pending==NoArea&&!(v.gs()&(GsAreaChanging|GsLoading|GsWaitCloseLoadingScreen))&&v.busy==0&&v.settled){finish("arrived",v,now,log);return;}
+    if(arrived(v,to_)){
+        if(!standSince_)standSince_=now?now:1;
+#ifndef MUTANT_AREACHANGE_STAND
+        if(now-standSince_>=StandMs){finish("arrived",v,now,log);return;}
+#else
+        finish("arrived",v,now,log);return;
+#endif
+    }else standSince_=0;
     if(now-t0_>TimeoutMs)finish("timed out",v,now,log);
 }
 }

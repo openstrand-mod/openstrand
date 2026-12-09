@@ -140,7 +140,18 @@ void goes(){
      d.tick(s,api,false,4500,l.log());REQUIRE(w.accepted==1&&l.has("accept pressed")&&d.running());
      d.tick(s,api,false,6000,l.log());REQUIRE(w.accepted==1);                                          // once
      w.put<uint32_t>(w.S+SessionLoadPending,0);
-     d.tick(s,api,true,7000,l.log());REQUIRE(!d.running()&&l.has("arrived")&&l.has("accept pressed"));}
+     d.tick(s,api,true,7000,l.log());REQUIRE(d.running());                                              // standing starts
+     d.tick(s,api,true,9999,l.log());REQUIRE(d.running());
+     d.tick(s,api,true,10000,l.log());REQUIRE(!d.running()&&l.has("arrived")&&l.has("accept pressed"));}
+    // The live case: the area is the target, Setup and SystemPause are up and the screen shows, but bit 41 is not set yet: not over.
+    {World w;Lines l;Driver d;auto s=w.sampler();auto api=w.api();d.command(go(100,true),s,api,true,1000,l.log());
+     w.put<uint16_t>(w.M+MgrArea,100);w.put<uint16_t>(w.M+MgrPending,NoArea);w.gs(GsSetup|GsSystemPause);w.put<uint8_t>(w.LS+LoadingShown,1);
+     for(uint64_t t=2000;t<9000;t+=500)d.tick(s,api,true,t,l.log());
+     REQUIRE(d.running()&&!l.has("arrived")&&w.accepted==0);
+     w.gs(0);d.tick(s,api,true,9500,l.log());REQUIRE(d.running());                                       // the screen is still shown
+     w.put<uint8_t>(w.LS+LoadingShown,0);d.tick(s,api,true,10000,l.log());d.tick(s,api,true,12999,l.log());REQUIRE(d.running());
+     w.gs(GsSetup);d.tick(s,api,true,13000,l.log());d.tick(s,api,true,15999,l.log());REQUIRE(d.running());   // a break restarts the stand
+     w.gs(0);d.tick(s,api,true,16000,l.log());d.tick(s,api,true,19000,l.log());REQUIRE(!d.running()&&l.has("arrived"));}
     // noaccept never presses; loading busy never presses; a break resets the wait.
     {World w;Lines l;Driver d;auto s=w.sampler();auto api=w.api();d.command(go(100,true),s,api,true,1000,l.log());w.arriveWaiting(100);
      {for(uint64_t t=2000;t<9000;t+=500)d.tick(s,api,false,t,l.log());}REQUIRE(w.accepted==0&&d.running());}

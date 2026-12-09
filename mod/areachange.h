@@ -36,6 +36,7 @@ constexpr uint64_t GsCutscene=1ull<<6,GsMovie=1ull<<18,GsLoading=1ull<<22,GsSetu
 constexpr uint16_t NoArea=0xffff;       // +0x4C when no change is pending
 constexpr int MaxArea=0x7ffe;           // a request's area is an i16 below the "none" value
 constexpr uint64_t SettleMs=2500;       // how long the loading screen's conditions hold before the Accept (a person's pace)
+constexpr uint64_t StandMs=3000;        // the world must stand this long in the target area, screen gone, before a `go` is done
 constexpr uint64_t TimeoutMs=120000;    // a `go` that is not done by then is dropped with its state logged
 
 // What the verb is asked.
@@ -65,6 +66,10 @@ std::string requestRefusal(const Snapshot&,int target);
 // The loading screen waits for the player: nothing pending, the game no longer changing area or loading, its
 // WaitCloseLoadingScreen bit held, the screen shown and the session's load count zero.
 bool acceptWaiting(const Snapshot&);
+// The change is over: in `target`, nothing pending, no area change, load, setup, pause or Accept wait in the state words, the
+// loading screen gone, the busy predicate free and the world settled. (Live: Setup and SystemPause come before the WaitClose
+// bit, so a state with the screen up and bit 41 not yet set is not over.)
+bool arrived(const Snapshot&,int target);
 // "" or why the screen is not waiting yet (for the log).
 std::string acceptWhyNot(const Snapshot&);
 // The game's side: fakes in the tests, the native calls in modfeat.cpp. Each call is made on the game thread.
@@ -101,7 +106,7 @@ public:
     bool running() const {return on_;}
     unsigned requests=0,accepts=0,refusals=0;
 private:
-    bool on_=false,accepted_=false,noAccept_=false;int from_=-1,to_=-1;uint64_t t0_=0;Accept hold_;
+    bool on_=false,accepted_=false,noAccept_=false;int from_=-1,to_=-1;uint64_t t0_=0,standSince_=0;Accept hold_;
     std::string last_;
     void finish(const std::string& how,const Snapshot&,uint64_t now,const Log&);
     bool pinned(const discovery::Sampler&,const Log&,const char* verb);
