@@ -546,6 +546,9 @@ int main(){
             CHECK(closeTo(l[12],0.10f)&&closeTo(l[13],0.15f)&&closeTo(l[14],-0.05f)&&closeTo(l[15],1.f));   // along the pod's right, forward, up
             CHECK(closeTo(l[0],0)&&closeTo(l[1],-1)&&closeTo(l[4],1)&&closeTo(l[5],0)&&closeTo(l[10],1)&&closeTo(l[3],0)&&closeTo(l[7],0)&&closeTo(l[11],0));   // the baby faces the world's way
         }
+        if(pieces[1].local){   // what the game's setter is given: the translation negated (live: the copy sat at the mirrored place), the rotation as it is
+            auto g=gameLocal(*pieces[1].local);auto& l=*pieces[1].local;
+            CHECK(closeTo(g[12],-l[12])&&closeTo(g[13],-l[13])&&closeTo(g[14],-l[14])&&closeTo(g[15],1.f)&&closeTo(g[0],l[0])&&closeTo(g[1],l[1])&&closeTo(g[4],l[4])&&closeTo(g[10],l[10]));}
         // A pose that is not read, a reference that is not a rotation, or a piece far from its helper: no offset.
         {auto a=nodes[0],b=nodes[1];b.posed=false;CHECK(!helperOffset(a,b));a=nodes[0];a.rotation={2,0,0, 0,2,0, 0,0,2};CHECK(!helperOffset(a,nodes[1]));
          b=nodes[1];b.position[2]+=5;CHECK(!helperOffset(nodes[0],b));}
