@@ -144,8 +144,8 @@ std::string pins(const discovery::Sampler& s){
         {"loading screen LoadBusy",LoadBusy,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x8b,0x0d,-1,-1,-1,-1,0x48,0x85,0xc9,0x74,-1,0x83,0xb9,0x4c,0x04,0x00,0x00,0x00,0x75,-1,0xe8,-1}},
     };
     static const struct{const char* name;uint64_t at,global;} globals[]={
-        {"RequestAreaChange loads the area manager",RequestArea+0x14,AreaMgrSlot},{"OnPressAccept loads the game state",PressAccept+0x25,GameStateSlot},
-        {"LoadBusy loads the session",LoadBusy+0x9,SessionSlot},{"the UI root getter loads the UI root",0x30125b9,UiRootSlot}};
+        {"RequestAreaChange loads the area manager",RequestArea+RequestAreaLoad,AreaMgrSlot},{"OnPressAccept loads the game state",PressAccept+PressAcceptLoad,GameStateSlot},
+        {"LoadBusy loads the session",LoadBusy+LoadBusyLoad,SessionSlot},{"the UI root getter loads the UI root",UiRootGetterLoad,UiRootSlot}};
 #ifndef MUTANT_AREACHANGE_PINS
     if(auto why=codepins::check(s,table);!why.empty())return why;
     for(const auto& g:globals)if(ripTarget(s,g.at)!=g.global)return std::string(g.name)+" differs from the pinned build";
@@ -157,7 +157,7 @@ std::string pins(const discovery::Sampler& s){
 std::vector<discovery::Section> imageSections(const discovery::Sampler& s){
     std::vector<discovery::Section> out;
     uint32_t pe=0;uint16_t count=0,optional=0;uint32_t sig=0;
-    if(!s.readOnce(s.base+0x3c,&pe,4)||pe<0x40||pe>0x1000||!s.readOnce(s.base+pe,&sig,4)||sig!=0x4550)return out;
+    if(!s.readOnce(s.base+PeHeaderPointer,&pe,4)||pe<0x40||pe>0x1000||!s.readOnce(s.base+pe,&sig,4)||sig!=0x4550)return out;
     if(!s.readOnce(s.base+pe+6,&count,2)||!s.readOnce(s.base+pe+20,&optional,2)||!count||count>96)return out;
     for(uint16_t i=0;i<count;++i){
         uint8_t h[40];if(!s.readOnce(s.base+pe+24+optional+40ull*i,h,40))return {};

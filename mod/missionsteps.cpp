@@ -75,7 +75,7 @@ uint64_t Reader::missionIn(uint64_t svc,uint64_t entry) const{
         for(int i=0;i<n;++i){
             const uint8_t* e=buf.data()+size_t(i)*MapEntrySize;
             uint32_t used=0;uint64_t id=0,graph=0;
-            std::memcpy(&used,e,4);std::memcpy(&id,e+8,8);std::memcpy(&graph,e+0x10,8);
+            std::memcpy(&used,e,4);std::memcpy(&id,e+8,8);std::memcpy(&graph,e+EntryGraph,8);
             if(!used||!graph)continue;
             uint8_t g[16];
             if(!s_->read(graph+GraphCount,g,sizeof g))continue;

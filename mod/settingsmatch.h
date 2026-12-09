@@ -16,6 +16,8 @@ constexpr int64_t Difficulty=1;
 constexpr uint64_t ProfileGetRva=0x2dd4170,ByteReadRva=0x2dc8ec0;
 groupevents::Event toEvent(int64_t id,int64_t value);
 constexpr uint64_t ProfileGlobalRva=0x7be6a48,ForcedGlobalRva=0x7bf83c0;
+// Forced difficulty: the flag byte and the value byte; the profile's block +0x260 and the byte table +0xa0 in it; the type's byte 6.
+constexpr uint64_t ForcedOn=0x614,ForcedValue=0x615,ProfileBlock=0x260,ProfileBytes=0xa0,TypeByte=6;
 // The game's difficulty as its own getter 0x142E1EF10 gives it: the forced one when [0x147BF83C0]+0x614 is set (+0x615), else the profile's
 // byte 6 ([[0x147BE6A48]+0x260]+0xA0 -> [type]); 0..4, anything else 2. Read from memory, nothing called. Empty: not readable yet.
 std::optional<int> readDifficulty(const discovery::Sampler&);

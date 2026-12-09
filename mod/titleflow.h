@@ -4,6 +4,7 @@
 // ContinueLastSave (auto_continue.h) loads the newest save; this names the slot. The call, the splash skip (`skip_logos`, off by
 // default: for test copies) and their addresses come from Stranded Together (TrollTaylor/stranded-together@937adbe,
 // native/mod/quickstart.cpp, title_wait.cpp), checked against this build. Pure: the spec parse and the splash decision.
+#include "gamelayout.h"
 #include "discovery.h"
 #include <cstdint>
 #include <functional>
@@ -17,7 +18,7 @@ std::optional<Spec> parse(const std::string&);
 // The splash's update, from state 0 with the next state 1, with no dialog open: the logos are skipped once.
 bool skipSplash(bool enabled,int state,int next,bool dialogOpen);
 // ---- The game (Windows; elsewhere these throw or return false). Game thread unless said.
-constexpr uint64_t RoomWakeRva=0x33ca730,MenuSysGlobalRva=0x57965f8,SplashUpdateRva=0x3278770,SplashState=0xa0,SplashNext=0xa1,SplashEndTag=0xa8;
+constexpr uint64_t RoomWakeRva=0x33ca730,MenuSysGlobalRva=game::Menu::Slot,SplashUpdateRva=0x3278770,SplashState=0xa0,SplashNext=0xa1,SplashEndTag=0xa8;
 // "" when the title load's first bytes and the app global are as pinned, else why not.
 std::string verifyLoad(const discovery::Sampler&);
 // Load the save slot as the title menu does. False: the app object is not there yet (the title is not up).

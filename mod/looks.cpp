@@ -158,7 +158,7 @@ uint32_t crc32c(const uint8_t* bytes,size_t size,uint32_t acc){
 }
 uint32_t nameHash(const discovery::Sampler& s,uint64_t text){
     uint32_t cached=0;
-    if(!text||!s.read(text-0xc,&cached,4))return 0;
+    if(!text||!s.read(text-TextLength,&cached,4))return 0;
 #ifndef MUTANT_LOOKS_HASH_CACHE
     if(cached!=0xffffffffu)return cached;
     uint32_t length=0;uint8_t bytes[256];
@@ -176,7 +176,7 @@ Heads headsOf(const discovery::Sampler& s,uint64_t body,const Tags& tags){
         if(s.read(child+gear::ComponentCount,&count,4)&&q(s,child+gear::ComponentArray,array)&&array)
             for(uint32_t i=0;i<count&&i<gear::MaxComponents;++i){
                 uint64_t comp=0,res=0,text=0;
-                if(!q(s,array+8*i,comp)||!comp||!q(s,comp+0x30,res)||!res||!q(s,res+0x20,text)||!text)continue;
+                if(!q(s,array+8*i,comp)||!comp||!q(s,comp+ComponentResource,res)||!res||!q(s,res+ResourceText,text)||!text)continue;
                 uint32_t hash=nameHash(s,text);
                 if(!hash)continue;
                 if(hash==tags.cap&&!out.cap)out.cap=child;
@@ -201,7 +201,7 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter){
     // The limit the colour function compares with, and the shader variable's name hash (checked once: a different build
     // would colour the wrong thing).
     uint8_t limit=0;uint32_t hash=0;
-    if(!s.read(s.base+0x3d60906,&limit,1)||limit!=SuitColours||!s.read(s.base+0x4be7ba4,&hash,4)||hash!=0x2967e719u)throw std::runtime_error("looks: the suit colour constants differ");
+    if(!s.read(s.base+SuitLimitRva,&limit,1)||limit!=SuitColours||!s.read(s.base+SuitHashRva,&hash,4)||hash!=0x2967e719u)throw std::runtime_error("looks: the suit colour constants differ");
     using ColourFn=void(*)(uint64_t,uint8_t);using CapFn=void(*)(uint64_t,uint8_t);using GlassesFn=void(*)(uint64_t,int,char,uint8_t);
     using ApplyFn=void(*)(uint64_t,uint64_t);using RemoveFn=void(*)(uint64_t);using VariationFn=uint64_t(*)(uint64_t,int);
     auto colour=reinterpret_cast<ColourFn>(s.base+SuitColourCall);auto cap=reinterpret_cast<CapFn>(s.base+CapColourCall);
@@ -209,12 +209,12 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter){
     auto remove=reinterpret_cast<RemoveFn>(s.base+RemoveComponentCall);auto variationOf=reinterpret_cast<VariationFn>(s.base+VariationOfCall);
     auto* sp=&s;
     // A body of ours: the body is the double's class, and its art parts data (+180) is its own (0x284cda0 reads +180 and +f0).
-    auto body=[sp](uint64_t e){uint64_t v=0,art=0;return q(*sp,e,v)&&v==sp->base+game::DSPlayerAKukanEntity::Vtable&&q(*sp,e+0x180,art)&&art;};
+    auto body=[sp](uint64_t e){uint64_t v=0,art=0;return q(*sp,e,v)&&v==sp->base+game::DSPlayerAKukanEntity::Vtable&&q(*sp,e+EntityArt,art)&&art;};
     // A body's variation components: component +30 is an ArtPartsVariationResource, +48 the body.
     auto find=[sp](uint64_t e,uint64_t resource)->uint64_t{
         uint32_t n=0;uint64_t array=0;
         if(!sp->read(e+gear::ComponentCount,&n,4)||!q(*sp,e+gear::ComponentArray,array)||!array||n>512)return 0;
-        for(uint32_t i=0;i<n;++i){uint64_t c=0,r=0,owner=0;if(q(*sp,array+8*i,c)&&c&&q(*sp,c+ComponentOwner,owner)&&owner==e&&q(*sp,c+0x30,r)&&r==resource)return c;}
+        for(uint32_t i=0;i<n;++i){uint64_t c=0,r=0,owner=0;if(q(*sp,array+8*i,c)&&c&&q(*sp,c+ComponentOwner,owner)&&owner==e&&q(*sp,c+ComponentResource,r)&&r==resource)return c;}
         return 0;};
     Api a;
     a.valid=[body](uint64_t e){return body(e);};
@@ -227,8 +227,8 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter){
         if(!r)return 0;
         apply(e,r);return r;};
     a.removeExos=[body,find,remove](uint64_t e,uint64_t resource){if(!body(e))return false;uint64_t c=find(e,resource);if(!c)return false;remove(c);return true;};
-    a.cap=[cap,sp](uint64_t e,uint8_t c){uint64_t art=0;if(!q(*sp,e+0x180,art)||!art)return false;cap(e,c);return true;};
-    a.glasses=[glasses,sp](uint64_t e,unsigned side,uint8_t lens,uint8_t frame){uint64_t art=0;if(side>1||!q(*sp,e+0x180,art)||!art)return false;glasses(e,int(side),char(lens),frame);return true;};
+    a.cap=[cap,sp](uint64_t e,uint8_t c){uint64_t art=0;if(!q(*sp,e+EntityArt,art)||!art)return false;cap(e,c);return true;};
+    a.glasses=[glasses,sp](uint64_t e,unsigned side,uint8_t lens,uint8_t frame){uint64_t art=0;if(side>1||!q(*sp,e+EntityArt,art)||!art)return false;glasses(e,int(side),char(lens),frame);return true;};
     return a;
 #endif
 }

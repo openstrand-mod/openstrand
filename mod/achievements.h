@@ -42,6 +42,8 @@
 #include <string>
 #include <vector>
 namespace mod::achievements {
+// The Steam stats interface's sites in ds.exe (RVAs of the init and the thunks, from Stranded Together; code pins in achievements.cpp).
+constexpr uint64_t StatsInitRva=0x1A1F7B0,SetAchievementRva=0x1A1F930,SetStatIntRva=0x1A1F960,SetStatFloatRva=0x1A1F9A0,StoreStatsRva=0x1A1F9F0;
 
 // ---------------------------------------------------------------- the rule
 enum class Source:uint8_t {TestCopy,TestMode,Panel,Editor,Godmode,Spawn,Command,Action};

@@ -58,9 +58,9 @@ codepatch::Group group("subtitle capture");
 constexpr size_t RingMax=64;
 std::string readLoc(uint64_t obj,uint8_t guid[16]=nullptr,uint8_t* mode=nullptr){
     uint64_t vt=0;uint16_t len=0;uint64_t p=0;
-    if(!obj||!sampler->read(obj,&vt,8)||vt!=image+LocVtableRva||!sampler->read(obj+0x28,&len,2)||!sampler->read(obj+0x20,&p,8))return {};
+    if(!obj||!sampler->read(obj,&vt,8)||vt!=image+LocVtableRva||!sampler->read(obj+LocLength,&len,2)||!sampler->read(obj+LocText,&p,8))return {};
     if(guid)sampler->read(obj+8,guid,16);
-    if(mode)sampler->read(obj+0x2a,mode,1);
+    if(mode)sampler->read(obj+LocMode,mode,1);
     if(!p||!len)return {};
     std::string s(len>world::orderflags::SubtitleTextMost?world::orderflags::SubtitleTextMost:len,'\0');
     if(!sampler->read(p,s.data(),s.size()))return {};
@@ -99,7 +99,7 @@ uint64_t findUi(const discovery::Sampler& s){
     uint64_t mgr=0,player=0,ui=0,vt=0;
     if(!s.read(s.base+PlayerMgrRva,&mgr,8)||!mgr)return 0;
     player=reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(s.base+PlayerFindRva)(mgr,0);
-    if(!player||!s.read(player+0xd0,&ui,8)||!ui||!s.read(ui,&vt,8)||vt!=s.base+UiVtableRva)return 0;
+    if(!player||!s.read(player+PlayerUi,&ui,8)||!ui||!s.read(ui,&vt,8)||vt!=s.base+UiVtableRva)return 0;
     return ui;
 }
 bool apply(const discovery::Sampler& s,const Line& l){
@@ -108,9 +108,9 @@ bool apply(const discovery::Sampler& s,const Line& l){
     Fake& f=pool[poolNext++%32];std::memset(&f,0,sizeof f);
     uint8_t key[16];keyBytes(l.key,key);
     const uint64_t vt=s.base+LocVtableRva;std::memcpy(f.obj,&vt,8);std::memcpy(f.obj+8,key,16);
-    const uint32_t ref=0x100000;std::memcpy(f.obj+0x18,&ref,4);   // never 1 in the low 22 bits: the game's release never destroys it
-    const uint64_t p=reinterpret_cast<uint64_t>(f.text);std::memcpy(f.obj+0x20,&p,8);
-    std::memcpy(f.text,l.text.data(),l.text.size());const uint16_t len=uint16_t(l.text.size());std::memcpy(f.obj+0x28,&len,2);
+    const uint32_t ref=0x100000;std::memcpy(f.obj+LocRefcount,&ref,4);   // never 1 in the low 22 bits: the game's release never destroys it
+    const uint64_t p=reinterpret_cast<uint64_t>(f.text);std::memcpy(f.obj+LocText,&p,8);
+    std::memcpy(f.text,l.text.data(),l.text.size());const uint16_t len=uint16_t(l.text.size());std::memcpy(f.obj+LocLength,&len,2);
     f.obj[0x2a]=l.mode;
     ++applying;reinterpret_cast<ShowFn>(s.base+RequestRva)(ui,reinterpret_cast<uint64_t>(f.obj),0,key,l.word5,0);--applying;
     return true;

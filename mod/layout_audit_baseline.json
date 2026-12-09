@@ -1,5 +1,10 @@
 {
  "about": "layout_audit.py: counts that may only go down",
+ "totals": {
+  "addresses": 435,
+  "offsets": 1045,
+  "copies": 0
+ },
  "files": {
   "animmsg.cpp": [
    8,
@@ -90,8 +95,8 @@
    62
   ],
   "enemies.cpp": [
-   8,
-   5
+   7,
+   1
   ],
   "enemy_poses.cpp": [
    6,
@@ -165,10 +170,6 @@
    0,
    5
   ],
-  "lpredirect.cpp": [
-   1,
-   2
-  ],
   "mapicons.cpp": [
    13,
    6
@@ -203,7 +204,7 @@
   ],
   "mod_runtime_registry.cpp": [
    24,
-   115
+   98
   ],
   "mod_runtime_replay.cpp": [
    10,
@@ -244,10 +245,6 @@
   "mulecargo.cpp": [
    0,
    4
-  ],
-  "multitarget.cpp": [
-   1,
-   2
   ],
   "nametag.cpp": [
    0,
@@ -292,10 +289,6 @@
   "patrolpath.cpp": [
    0,
    7
-  ],
-  "perception.cpp": [
-   1,
-   4
   ],
   "posehook.cpp": [
    1,
@@ -402,8 +395,8 @@
    3
   ],
   "uiprobe.cpp": [
-   4,
-   35
+   2,
+   32
   ],
   "unit.cpp": [
    5,
@@ -453,11 +446,6 @@
    15,
    3
   ]
- },
- "totals": {
-  "addresses": 444,
-  "copies": 0,
-  "offsets": 1077
  },
  "values": {}
 }

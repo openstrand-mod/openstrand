@@ -14,6 +14,7 @@
 // leader's side (pure). Follower is the follower's side (pure: it says what to do, the glue does it and says how it went).
 // The Reader and the native Api are the game's side: reads are always safe, the writes (a play fact, a network Start, the
 // notify call) run only when every pinned function has this build's bytes (verify).
+#include "gamelayout.h"
 #include "codepins.h"
 #include "cutstate.h"
 #include "discovery.h"
@@ -163,7 +164,7 @@ private:
 // Pinned functions (bytes proven against the build): the notify call, the network's Start, the fact database's bool get and set.
 const codepins::Table& pins();
 std::string verify(const discovery::Sampler&);
-constexpr uint64_t NetRegistry=0x7bd3050,FactDatabase=0x5794720,FactContext=0x48887b0,AreaManager=0x7ae90e8;
+constexpr uint64_t NetRegistry=0x7bd3050,FactDatabase=game::FactDatabase::Slot,FactContext=0x48887b0,AreaManager=0x7ae90e8;
 constexpr uint64_t NotifyStart=0x33ca200,NetStart=0x24e8520,BoolGet=0x1afcc10,BoolSet=0x1afd260;
 constexpr uint64_t BoolNodeVtable=0x3d3fac0,BoolFactVtable=0x3bbaf58;
 constexpr uint64_t NetRes=0x50,NetBusyA=0x68,NetBusyB=0xd8,NetBusyC=0xe0,NetStarted=0x1f1,ResGuid=8,ResNodesN=0x28,ResNodes=0x30,NodeFact=0x20,FactGuid=8;

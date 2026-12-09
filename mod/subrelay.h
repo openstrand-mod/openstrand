@@ -6,6 +6,7 @@
 // not play the scene itself through the same request. The hooks, the request layout and the fake resource come from Stranded
 // Together (TrollTaylor/stranded-together@937adbe, native/mod/sub_relay.cpp, sub_rules.hpp, partner_voice.cpp), checked against this
 // build and re-made for many players. Pure here: the line codec and which lines this game shows.
+#include "gamelayout.h"
 #include "discovery.h"
 #include "groupevents.h"
 #include <cstdint>
@@ -32,7 +33,9 @@ private:
     std::map<uint64_t,bool> local_,shown_;
 };
 // ---- The game (Windows; elsewhere install fails and the rest is empty)
-constexpr uint64_t LocVtableRva=0x3c1e730,UiVtableRva=0x3f15208,PlayerMgrRva=0x7bc7568,PlayerFindRva=0x23c60b0;
+constexpr uint64_t LocVtableRva=0x3c1e730,UiVtableRva=0x3f15208,PlayerMgrRva=game::PlayerManager::Slot,PlayerFindRva=game::PlayerManager::NumberLookup;
+// A localized text object: its length (u16) and text pointer, the mode byte; the player's UI object; a fabricated object's refcount.
+constexpr uint64_t LocLength=0x28,LocText=0x20,LocMode=0x2a,PlayerUi=0xd0,LocRefcount=0x18;
 // The 16-byte line key a relayed line is shown and removed with: the 52-bit hash, little endian, then zeros.
 void keyBytes(uint64_t hash,uint8_t out[16]);
 // A request or remove the game made (any thread): the line key, text, speaker, words.

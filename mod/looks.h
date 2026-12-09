@@ -16,6 +16,7 @@
 // Wire: one event of the gear state's type (7) in front of the gear set, "looks": item = suit | cap<<8 | exos<<16 |
 // flags<<24, ref = 2^32 | lensA | lensB<<8 | frameA<<16 | frameB<<24 (8 bytes of payload). The gear receiver ignores it.
 // Everything here is game-free except nativeApi (Windows).
+#include "gamelayout.h"
 #include "discovery.h"
 #include "../core/core.h"
 #include <cstdint>
@@ -27,7 +28,10 @@
 namespace mod::looks {
 // Game layout (build 13300582). The porter: inventory +54c8 (vtable 3d81a88, owner +48), streaming control +54f8 (vtable
 // 3d815d8, owner +48, body variant index +74), the exos index at +44b0 (the mesh controller +a60 holds it at +3a50).
-constexpr uint64_t PorterVtable=0x3d7d0d8,PorterInventory=0x54c8,PorterStreaming=0x54f8,PorterExos=0xa60+0x3a50;
+constexpr uint64_t PorterVtable=game::DSPlayerEntity::Vtable,PorterInventory=0x54c8,PorterStreaming=0x54f8,PorterExos=0xa60+0x3a50;
+// Text of a head item's resource: the length word before the characters, the resource +0x20 and the component's +0x30; the
+// colour constants' limit byte and hash (checked before any write); the art-parts pointer on the entity.
+constexpr uint64_t TextLength=0xc,ResourceText=0x20,ComponentResource=0x30,SuitLimitRva=0x3d60906,SuitHashRva=0x4be7ba4,EntityArt=0x180;
 constexpr uint64_t InventoryVtable=0x3d81a88,StreamingVtable=0x3d815d8,ComponentOwner=0x48,StreamingVariant=0x74;
 // Inventory +4bdc..+4be1: glasses A lens, glasses B lens, glasses A frame, glasses B frame, cap colour, suit colour
 // (restored from the game state at 0x27e70c0; read by 0x284ceb0 and 0x27e7850).

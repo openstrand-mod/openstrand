@@ -9,6 +9,7 @@
 //
 // Stream and Reader are pure (the reader works over the Sampler's reads); the hook only pushes the entry it was run for into a
 // ring, and the game thread resolves and says them (a resolve walks the game's tables: never inside the handler).
+#include "gamelayout.h"
 #include "codepins.h"
 #include "discovery.h"
 #include "groupevents.h"
@@ -44,7 +45,7 @@ private:
 // The game's side. Pinned: the handler's entry. read: the mission and message of one handler entry.
 const codepins::Table& pins();
 std::string verify(const discovery::Sampler&);
-constexpr uint64_t Handler=0x33a5b50,MsGlobal=0x7c0aff8,MsGlobal2=0x7c0aff0,MsService=0x38,SvcMap=0x08,SvcBound=0x14,GraphCount=0x20,EntrySize=0x28,MapEntrySize=0x18,HandlerHash=0x20;
+constexpr uint64_t Handler=0x33a5b50,MsGlobal=game::DSMissionSystem::Slot,MsGlobal2=0x7c0aff0,MsService=0x38,SvcMap=0x08,SvcBound=0x14,GraphCount=0x20,EntrySize=0x28,MapEntrySize=0x18,HandlerHash=0x20,EntryGraph=0x10;
 // The node of a handler entry; mission 0 when no graph holds it (a global handler). ok=false: the tables could not be read.
 struct Resolved {bool ok=false;Node node;};
 class Reader {

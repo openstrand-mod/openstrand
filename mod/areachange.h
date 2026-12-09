@@ -15,6 +15,7 @@
 //   areachange accept       the Accept now, only when the settle rule holds
 //   areachange stop         forget a running `go` (nothing is undone)
 #include "codepins.h"
+#include "gamelayout.h"
 #include "discovery.h"
 #include <cstdint>
 #include <functional>
@@ -24,7 +25,9 @@
 
 namespace mod::areachange {
 // Globals and offsets (RVAs from the image base).
-constexpr uint64_t SessionSlot=0x7be6318,AreaMgrSlot=0x7ae90e8,UiRootSlot=0x7c00128,GameStateSlot=0x7bf6e88;
+constexpr uint64_t SessionSlot=game::GameModule::Slot,AreaMgrSlot=0x7ae90e8,UiRootSlot=game::UIHub::Slot,GameStateSlot=game::DSGameState::Slot;
+// Where each function loads its global (bytes after its entry), the UI root getter's load, and the PE header pointer.
+constexpr uint64_t RequestAreaLoad=0x14,PressAcceptLoad=0x25,LoadBusyLoad=0x9,UiRootGetterLoad=0x30125b9,PeHeaderPointer=0x3c;
 constexpr uint64_t MgrState=0x28,MgrArea=0x48,MgrPending=0x4c,MgrArgA=0xa0,MgrArgB=0xa4,MgrValid=0xa8,MgrArrival=0xa9;
 constexpr uint64_t SessionLoadPending=0x44c,UiLoadingScreen=0x2c8,LoadingShown=0x18,GsCurrent=0x8,GsRequested=0x10;
 // The functions: RequestAreaChange(session, i16 area, i32 -1, i32 -1) -> u8, the busy predicate(session) -> u8, the loading

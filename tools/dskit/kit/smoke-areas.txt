@@ -88,6 +88,8 @@ area kit-tools no-run       : kit tools no smoke drives (readers, probes, RE too
 tools/dskit/tests/*         none
 docs/*                      none
 research/*                  none
+data/story/native/*         story cutscenes
+data/story/*                none
 *.md                        none
 .github/*                   none
 vendor/*                    none
