@@ -49,7 +49,9 @@ Vehicle tackles (`VehicleTackle` 0x157 into slot +0x9E0, `VehicleTacklePlayer` 0
 
 ## Limits
 
-- Nothing here has run in a game. The first live check is in [STATUS.md](../../../STATUS.md).
+- Live (2026-12-10): `SHOTS installed` is logged in both games. The tick was not in the runtime's tick table before, so the feature never ran
+  (found in this run, fixed; a test now fails for any declared tick that nothing calls). No shot was captured: the rifle could not be
+  equipped from the lab driver, so the replay, the tracer and the "no damage from replays" checks are still open. See [STATUS.md](../../../STATUS.md).
 - Our Sam's life layout is unknown, so there is no lethal floor: the 100 cap per hit and the budget are the only limits.
 - Attack ids above 0x18C (one weapon's 0x191) are not replayed; the attack registry is not read.
 - The replay starts at the shooter's drawn root plus the sent anchor (not a hand joint); the drawn body lags the real one.
