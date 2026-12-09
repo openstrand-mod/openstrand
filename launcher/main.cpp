@@ -25,6 +25,7 @@
 #include "finishflow.h"
 #include "settings.h"
 #include "diagnose.h"
+#include "backups.h"
 #include "swallow.h"
 #include <map>
 #include <algorithm>
@@ -2439,7 +2440,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                     saveSettings();render();}
                 if(id==Protocol){registerHandler(executable);MessageBoxW(h,L"Invite links now open this launcher for your Windows account.",L"Invite links",MB_OK);}
                 if(id==OpenSaves){fs::create_directories(options.data/"redirect-data");ShellExecuteW(h,L"open",(options.data/"redirect-data").c_str(),nullptr,nullptr,SW_SHOWNORMAL);}
-                if(id==BackUp){if(!backupAllowed(gameRunning(gameFolder)))throw std::runtime_error("Close the game before backing up.");auto dest=options.data/"backups"/std::to_string(std::time(nullptr));backup(options.data,dest);MessageBoxW(h,(L"Co-op saves backed up to:\n"+dest.wstring()).c_str(),L"Backup complete",MB_OK);}
+                if(id==BackUp){if(!backupAllowed(gameRunning(gameFolder)))throw std::runtime_error("Close the game before backing up.");auto made=launcher::backups::make(options.data,std::time(nullptr),[&](const fs::path& into){backup(options.data,into);});MessageBoxW(h,(L"Co-op saves backed up to:\n"+made.dir.wstring()+(made.removed.empty()?L"":L"\n\nBack up keeps the newest "+std::to_wstring(launcher::backups::Keep)+L" backups it made; "+std::to_wstring(made.removed.size())+L" older "+(made.removed.size()==1?L"one was":L"ones were")+L" removed.")).c_str(),L"Backup complete",MB_OK);}
                 if(id==Guide)MessageBoxW(h,L"Host: choose Shared story (everyone starts from your save) or Each our own story; this PC runs the group server and your game, and friends paste the invite under Join a friend.\nPlaying: shows which playthrough your saves are in; Change... lists them, switches and undoes.\nTab moves focus; Enter confirms; Esc returns to Play.\nCo-op saves are separate. Back up with the game closed.\nThis development build exchanges read-only presence.\nProximity voice (group play): Settings, Proximity voice; the server owner must allow it.\nPublic servers: Play, Public servers.",L"Quick guide",MB_OK);
                 if(id==Home)ShellExecuteW(h,L"open",L"https://github.com/openstrand-mod/openstrand",nullptr,nullptr,SW_SHOWNORMAL);
                 if(id==Diagnose){EnableWindow(child(Diagnose),FALSE);try{auto file=saveDiagnosticsZip();
@@ -2475,7 +2476,7 @@ void buildControls(){
     control(0,PubRows,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);
     label(0,203,L"");label(0,204,L"");control(0,VoiceMute,L"BUTTON",L"Mute");control(0,VoiceDeafen,L"BUTTON",L"Deafen");control(0,VoiceStop,L"BUTTON",L"Stop voice");control(0,Strand,L"BUTTON",L"My strand on this server");control(0,Owner,L"BUTTON",L"Server owner");control(0,Invite,L"EDIT",L"",ES_READONLY|ES_MULTILINE);control(0,Copy,L"BUTTON",L"Copy invite");
     label(1,210,L"Only the separate co-op save trees are included in backups. Close the game first.");
-    label(1,211,(L"Co-op data: "+options.data.wstring()+L"\nSave trees: redirect-data\\local, roaming, documents, savedgames, profile. Backups: backups\\<time>\nYour ordinary game saves are opened only when you choose Copy my Steam saves, and then only read.").c_str());
+    label(1,211,(L"Co-op data: "+options.data.wstring()+L"\nSave trees: redirect-data\\local, roaming, documents, savedgames, profile. Backups: backups\\<time>, the newest 5 kept\nYour ordinary game saves are opened only when you choose Copy my Steam saves, and then only read.").c_str());
     control(1,OpenSaves,L"BUTTON",L"Open co-op save folder");control(1,BackUp,L"BUTTON",L"Back up co-op saves");control(1,Import,L"BUTTON",L"Copy my Steam saves into co-op");
     label(1,212,L"Ready-made co-op saves to start from (a separate download beside each release)");
     control(1,TestList,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);label(1,213,L"");

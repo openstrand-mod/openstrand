@@ -18,8 +18,8 @@ SRC += storysave.cpp advice.cpp
 HEADERS += storysave.h advice.h ../world/storysave_format.h
 SRC += playthroughs.cpp playflow.cpp
 HEADERS += playthroughs.h playflow.h
-SRC += finishflow.cpp settings.cpp diagnose.cpp
-HEADERS += finishflow.h ../world/storyfinish_format.h settings.h diagnose.h swallow.h
+SRC += finishflow.cpp settings.cpp diagnose.cpp backups.cpp
+HEADERS += finishflow.h ../world/storyfinish_format.h settings.h diagnose.h swallow.h backups.h
 # The release version (tools/release.sh passes the tag): the About page and the VERSIONINFO resource.
 VERSION ?= 0.1.0-dev
 all: build/openstrand.exe build/net-fixture.exe
@@ -287,3 +287,14 @@ settings-test: build/settings-test
 	python3 -B ../mod/mutants.py --sources "$(SETTINGS_TEST_SRC)" --prefix build/mutant-settings- $(SETTINGS_MUTANTS) && echo KILLED $(words $(SETTINGS_MUTANTS)) launcher settings mutants
 test: settings-test
 .PHONY: settings-test
+
+# The Back up button's folders: the marker, the sequence number, what is removed and what never is, a failed copy and links
+# (backups.h), with 8 mutants.
+BACKUPS_TEST_SRC = backups_test.cpp backups.cpp
+build/backups-test: $(BACKUPS_TEST_SRC) backups.h ../common/fileio.h ../common/json.h ../common/test_support.h | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(BACKUPS_TEST_SRC) -o $@
+backups-test: build/backups-test
+	./build/backups-test
+	python3 -B ../mod/mutants.py --sources "$(BACKUPS_TEST_SRC)" --prefix build/mutant-backups- BACKUPS_SEQ BACKUPS_UNMARKED BACKUPS_LINK BACKUPS_CLOCK BACKUPS_KEEP_FLOOR BACKUPS_KEEP_OFF BACKUPS_NO_RENAME BACKUPS_KEEP_PARTIAL
+test: backups-test
+.PHONY: backups-test
