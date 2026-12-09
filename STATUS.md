@@ -45,9 +45,9 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 |---|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 0 | 21 | 35 | 0 | 56 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 29 | 27 | 19 | 75 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 29 | 28 | 19 | 76 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 58 | 62 | 19 | 182 |
+| All | 43 | 58 | 63 | 19 | 183 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -229,6 +229,7 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 | <a id="collections-without-server"></a>Collections without a server | Both | Planned | — | [roadmap](docs/ROADMAP.md#later) |
 | <a id="collections-loadouts"></a>Collections of cargo and equipment loadouts | Both | Planned | — | [roadmap](docs/ROADMAP.md#later) |
 | <a id="received-respect-own"></a>Received structures that respect the player's own structures | Both | Planned | — | [roadmap](docs/ROADMAP.md#later) |
+| <a id="group-enemy-perceive"></a>Enemies perceive every Sam's body: a stimulus for each other player's drawn body and a pick of whom an awake enemy attends to (`group_enemy_perceive`, `group_enemy_perceive_apply`, `group_enemy_perceive_pick_apply`; stage 1: no aim, turn or walk yet) | Both | In development (rules and driver tested without the game, nothing written to the game by default) | — | [record](docs/VERIFICATION.md#enemies-that-perceive-every-sam-group_enemy_perceive) |
 | <a id="web-dashboard"></a>Live web map and dashboard | Foundation | In development | — | [record](docs/VERIFICATION.md#live-web-map-and-dashboard) |
 | <a id="swarm"></a>Many players using the group features at once (`make -C world swarm-test`) | Foundation | In development | — | [record](docs/VERIFICATION.md#many-players-using-the-group-features-at-once) |
 | <a id="server-directory"></a>Server directory: a static site and a small API; servers register with heartbeats signed by their owner key | Foundation | In development | — | [reference](docs/reference/features/server-directory.md) |

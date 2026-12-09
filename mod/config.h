@@ -108,6 +108,9 @@ struct Config {
     bool groupEnemies=false;
     bool groupGazerAuthority=false; // group_gazer_authority: the same for the world's gazers (btworld.h), with group_enemy_authority
     bool groupEnemyAuthority=false; // group_enemy_authority: the world's camp MULEs and Demens react to every Sam, each member run by the game of the Sam it engages (worldmules.h)
+    bool groupEnemyPerceive=true;           // group_enemy_perceive: enemies perceive every Sam's body (perceive.h); inert without group_enemy_authority
+    bool groupEnemyPerceiveApply=false;     // group_enemy_perceive_apply: the stimuli for other players' bodies and the removal guard are written to the game (perceive_stim.h); off until proven live
+    bool groupEnemyPerceivePickApply=false; // group_enemy_perceive_pick_apply: the sensor result's first record is the picked player's (perceive_hook.h), with the key above
     bool groupVoidouts=false;    // group_voidouts: opt-in craters through the server, independently of group_enemies
     bool groupReplays=false;     // group_replays: Boss Battle replays started together and one boss life (groupreplay.h); with group_enemies
     bool groupPings=false;       // group_pings: B pings where this porter stands, L likes the nearest other player (grouppings.h)

@@ -28,9 +28,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 |---|---:|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 56 | 0 | 0 | 0 | 0 | 56 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 47 | 2 | 13 | 6 | 1 | 69 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 48 | 2 | 13 | 6 | 1 | 70 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 115 | 2 | 13 | 6 | 2 | 138 |
+| All | 116 | 2 | 13 | 6 | 2 | 139 |
 
 ## New — please test
 
@@ -311,6 +311,8 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
   - Task: Import a collection and check that the importer's game builds it as the collection builder's, places structures near an area border, and turns ropes and bridges the right way (unknown).
 - **Strand contracts (rule `contracts`)** (id `contracts`): In development; needs two PCs. [status](../STATUS.md#contracts) · [record](VERIFICATION.md#strand-contracts-on-the-server)
   - Task: Check that the game's own menu sends a strand contract to the server and that the contracted player's structures are then handed first (not run with a game).
+- **Enemies perceive every Sam's body: a stimulus for each other player's drawn body and a pick of whom an awake enemy attends to (`group_enemy_perceive`, `group_enemy_perceive_apply`, `group_enemy_perceive_pick_apply`; stage 1: no aim, turn or walk yet)** (id `group-enemy-perceive`): In development (rules and driver tested without the game, nothing written to the game by default); needs two PCs. [status](../STATUS.md#group-enemy-perceive) · [record](VERIFICATION.md#enemies-that-perceive-every-sam-group_enemy_perceive)
+  - Task: Run the live checks in the record with `group_enemy_perceive_apply` on, far apart (a Sam at the camp, the other 150 m or more away, outside every weapon and area radius), then `group_enemy_perceive_pick_apply`; the stage after that (aim, turn, range and walk toward the picked body) is not built.
 - **Live web map and dashboard** (id `web-dashboard`): In development; needs the game. [status](../STATUS.md#web-dashboard) · [record](VERIFICATION.md#live-web-map-and-dashboard)
   - Task: Open the dashboard in a browser while real games play on the server and check players, structures and events render; map numeric areas to named regions (unknown).
 - **Many players using the group features at once (`make -C world swarm-test`)** (id `swarm`): In development; needs two PCs. [status](../STATUS.md#swarm) · [record](VERIFICATION.md#many-players-using-the-group-features-at-once)

@@ -1,0 +1,51 @@
+#pragma once
+// Which player an enemy attends to, in the game's sensor result, and the two detours that run it (D3 stage 1; perceive.h for
+// the rules, perceive_stim.h for the stimuli). The game turns the visual sensor's player channel into one notice, from the
+// channel's FIRST record only (DSAINoticeAndKnowledge::ProcessSensorResults 0x2e8daf0, research/enemy-perception.md), so
+// with a stimulus for every player's body the bucket may hold several players' records and the first one decides whom the enemy
+// notices. Sensor::process runs in a detour of that function, before the original: it attributes each record of the bucket
+// to a player through the stimulus's agent, asks the Picker, and swaps the picked player's record to the front (or empties the
+// bucket for this call, perceive.h planBucket). It reads and writes only the bucket; the enemy's aim, turn and walk still
+// resolve the Sam's actor id to this game's porter (stage 2).
+//
+// process() runs on the game's AI worker threads: no allocation in the game's memory, no game call, one try_lock (a call that
+// cannot have the lock leaves the bucket alone). Everything that writes the game sits behind `group_enemy_perceive_apply`.
+#include "perceive.h"
+#include "perceive_stim.h"
+#include <cstdint>
+#include <mutex>
+#include <vector>
+namespace mod::perceive {
+// One player this game perceives: able (not down, caught, in a private room or cutscene), blocked (a stimulus that has not
+// been released yet but may not be perceived: a cutscene, a safe zone, not shown).
+struct View {uint64_t id=0;bool able=true,blocked=false;};
+constexpr uint64_t BucketType=1;                 // the player channel
+constexpr uint64_t NoticeStoreChannels=0x40,NoticeStoreChannelList=0x48;   // N+0x40: count (i32), N+0x48: the channels' array
+constexpr uint64_t ChannelType=0,ChannelCount=8,ChannelRecords=0x10,RecordSize=0x40,RecordStim=0,RecordMetres=0x20;
+constexpr int BucketMax=16,ChannelsMax=64;
+struct SensorCounters {uint64_t calls=0,skipped=0,swapped=0,cleared=0,faults=0,picks=0,changes=0,unknownRecords=0;};
+class Sensor {
+public:
+    Sensor(const stim::Stimuli&,const stim::Calls&);
+    // Game thread, every tick: this game's player, whether his Sam can be fought, and the other players' bodies.
+    void publish(uint64_t self,bool selfAble,const std::vector<View>&);
+    enum class Did : uint8_t {Nothing,Skipped,Swapped,Cleared,Fault};
+    // Any thread: the notice store `n` of one AI. now: ms.
+    Did process(uint64_t n,uint64_t now);
+    SensorCounters counters() const {std::lock_guard<std::mutex> l(m_);return c_;}
+    uint64_t current(uint64_t n) const {std::lock_guard<std::mutex> l(m_);return picker_.current(n);}
+    void clear();
+private:
+    const stim::Stimuli& stim_;stim::Calls calls_;
+    mutable std::mutex m_;
+    Picker picker_;uint64_t self_=0;bool selfAble_=true;std::vector<View> views_;SensorCounters c_;uint64_t lastPrune_=0;
+};
+namespace hook {
+// The two detours: the game's World::RemoveEntityNow (the guard of stim::Stimuli::removing) and, when pick is set, the sensor
+// results (Sensor::process). Pins as perceive_stim.h bind. Throws when this build differs or off Windows.
+void install(discovery::Sampler&,stim::Stimuli&,Sensor*);
+void uninstall();
+bool installed();
+uint64_t guardCalls();
+}
+}
