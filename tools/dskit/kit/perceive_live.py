@@ -32,21 +32,21 @@ STAGE = 'engage_s0'
 
 def cmd(tag, slot, *words, timeout=120):
     import storyplay as sp
-    return sp.cmd(tag, slot, *words)
+    return sp.ds(tag, slot, *words)
 
 
-def modlog(tag, slot, n=0):
+def mod_log_of(tag, slot):
     import storyplay as sp
     return sp._modlog(tag, slot)
 
 
 def ask(tag, slot, line, end, secs=15):
-    mark = len(modlog(tag, slot))
+    mark = len(mod_log_of(tag, slot))
     cmd(tag, slot, 'cmd', 'puppet.cargo', *line.split())
     end_at = time.monotonic() + secs
     while time.monotonic() < end_at:
         time.sleep(0.3)
-        tail = modlog(tag, slot)[mark:]
+        tail = mod_log_of(tag, slot)[mark:]
         if re.search(end, tail, re.M):
             return tail
     return ''
@@ -118,7 +118,7 @@ def main(argv):
     member, tags = None, [None, None]
     end = time.monotonic() + 45
     while time.monotonic() < end and not member:
-        t = modlog(tag, 0, 3000)
+        t = mod_log_of(tag, 0)
         posted = CT.pick(CT.posted(t), remote=False, games='all')
         if posted:
             tags[0] = posted['tag']
@@ -130,7 +130,7 @@ def main(argv):
     chk('member_listed', member)
     if not member:
         print(json.dumps(report)); return 1
-    copy = CT.pick(CT.posted(modlog(tag, 1, 3000)), remote=True, games='all')
+    copy = CT.pick(CT.posted(mod_log_of(tag, 1)), remote=True, games='all')
     tags[1] = copy and copy['tag']
     report['values']['tags'] = tags
     if pin:   # the target Sam B (s1) NEAR metres from the member, the host A (s0) FAR metres the other way, the member pinned to A's game
@@ -164,14 +164,14 @@ def main(argv):
                          blood_b=p1 and p1.get('blood'), blood_a=p0 and p0.get('blood'), alert_vars_host_game=alerts))
         bloods.append(p1 and p1.get('blood', {}).get('current'))
     report['values']['rows'] = rows
-    held_line = [l for l in perceive_lines(modlog(tag, 0)) if l.startswith('PERCEIVE stimuli')][-1:] or ['']
+    held_line = [l for l in perceive_lines(mod_log_of(tag, 0)) if l.startswith('PERCEIVE stimuli')][-1:] or ['']
     report['values']['counters_while_held'] = held_line[0]
     # B goes away (400 m further west): A's game releases the stimulus (step 1 and 2) and the pool's node count falls by one
     cmd(tag, 1, 'cmd', 'puppet.ride', 'goto ' + CT.words([farp[0] - 400.0, farp[1], farp[2]]))
     time.sleep(40)
-    t0 = modlog(tag, 0, 6000)
+    t0 = mod_log_of(tag, 0)
     report['values']['perceive_lines_s0'] = perceive_lines(t0)[-12:]
-    report['values']['perceive_lines_s1'] = perceive_lines(modlog(tag, 1, 6000))[-4:]
+    report['values']['perceive_lines_s1'] = perceive_lines(mod_log_of(tag, 1))[-4:]
     seps = [r['a_to_b'] for r in rows if r['a_to_b'] is not None]
     bs = [r['sam_b_to_member'] for r in rows if r['sam_b_to_member'] is not None]
     as_ = [r['sam_a_to_member'] for r in rows if r['sam_a_to_member'] is not None]
@@ -187,7 +187,7 @@ def main(argv):
     else:
         chk('sam_a_near_member', bool(as_) and max(as_) <= near_m + 10.0)
     chk('sam_b_blood_kept', bool(bloods) and all(b is not None for b in bloods) and min(bloods) >= max(bloods) - 1e-6)
-    allp = perceive_lines(modlog(tag, 0))
+    allp = perceive_lines(mod_log_of(tag, 0))
     res = [l for l in allp if l.startswith('PERCEIVE resource')]
     cnt = [l for l in allp if l.startswith('PERCEIVE stimuli')]
     num = lambda line, name: (lambda m: int(float(m.group(1))) if m else None)(re.search(name + r' (-?[0-9.]+)', line))
