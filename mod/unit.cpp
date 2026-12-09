@@ -401,6 +401,9 @@ int main() {
        assert(mod::parseConfig(withKeys(token,"\"cutscene_window_seconds\":10")).cutsceneWindowSeconds==10&&mod::parseConfig(withKeys(token,"\"cutscene_window_seconds\":600")).cutsceneWindowSeconds==600);
        for(auto bad:{"\"cutscene_window_seconds\":9","\"cutscene_window_seconds\":601"})assert(refused(withKeys(token,bad)));
        assert(mod::parseConfig(withKeys(token,"\"cutscene_together\":true")).cutsceneTogether&&refused(withKeys(token,"\"cutscene_together\":1")));
+       {auto d3=mod::parseConfig(token);assert(d3.cutsceneFollow&&d3.storySteps);   // on by default
+        assert(!mod::parseConfig(withKeys(token,"\"cutscene_follow\":false")).cutsceneFollow&&!mod::parseConfig(withKeys(token,"\"story_steps\":false")).storySteps);
+        assert(refused(withKeys(online,"\"cutscene_follow\":true"))&&refused(withKeys(online,"\"story_steps\":true"))&&refused(withKeys(token,"\"story_steps\":1")));}
        {auto d2=mod::parseConfig(token);assert(d2.cutsceneState&&d2.storyTimers);   // on by default
         assert(!mod::parseConfig(withKeys(token,"\"cutscene_state\":false")).cutsceneState&&!mod::parseConfig(withKeys(token,"\"story_timers\":false")).storyTimers);
         assert(mod::parseConfig(withKeys(token,"\"cutscene_state\":true")).cutsceneState&&refused(withKeys(online,"\"story_timers\":true"))&&refused(withKeys(game,"\"cutscene_state\":true"))&&refused(withKeys(token,"\"cutscene_state\":1")));

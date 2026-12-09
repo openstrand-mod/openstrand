@@ -347,10 +347,12 @@ namespace mod_runtime {
             if(config.groupMaterials)supplyReads.push_back(a);
             if(config.groupWear)wearReads.push_back(a);
             if(config.storyTimers&&config.groupOrders)timerReads.push_back(a);
+            if(config.cutsceneFollow)cfReads.push_back(a);
+            if(config.storySteps)stepReads.push_back(a);
             if(config.groupZiplines)zipReads.push_back(a);
             if(config.groupEnemies)enemyReads.push_back(std::move(a));}
         auto cap=[](std::vector<mod::groupevents::Answer>& v){if(v.size()>32)v.erase(v.begin(),v.end()-32);};   // a consumer that cannot take them yet
-        cap(enemyReads);cap(orderReads);cap(replayReads);cap(supplyReads);cap(wearReads);cap(timerReads);cap(voidReads);cap(zipReads);
+        cap(enemyReads);cap(orderReads);cap(replayReads);cap(supplyReads);cap(wearReads);cap(timerReads);cap(cfReads);cap(stepReads);cap(voidReads);cap(zipReads);
         return enemyCourier.get();
     }
     void Runtime::tickStoryCases(uint64_t now){
