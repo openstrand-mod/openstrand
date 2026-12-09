@@ -48,8 +48,8 @@ test: hostfinish-test
 hostfinish-transfer-test:
 	$(MAKE) -C ../launcher hostfinish-test
 .PHONY: hostfinish-transfer-test
-SRC += cutscene.cpp cutscene_game.cpp cutscene_native.cpp mod_runtime_cutscene.cpp cutstate.cpp cutnames.cpp ordertimers.cpp mod_runtime_timers.cpp
-HEADERS += ordertimers.h cutscene.h cutscene_game.h cutstate.h cutnames.h ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc
+SRC += cutscene.cpp cutscene_game.cpp cutscene_native.cpp mod_runtime_cutscene.cpp cutstate.cpp cutnames.cpp cutfollow.cpp ordertimers.cpp mod_runtime_timers.cpp
+HEADERS += cutfollow.h ordertimers.h cutscene.h cutscene_game.h cutstate.h cutnames.h ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc
 SRC += handin_gate.cpp handin_native.cpp mod_runtime_handin.cpp
 HEADERS += handin_gate.h
 SRC += earlyfinish.cpp
@@ -172,6 +172,15 @@ cutstate-test: build/cutstate-test
 	./build/cutstate-test
 	python3 -B mutants.py --sources "$(CUTSTATE_SRC)" --prefix build/mutant-cutstate- $(CUTSTATE_MUTANTS)
 test: cutstate-test
+CUTFOLLOW_SRC = cutfollow_test.cpp cutfollow.cpp discovery.cpp groupevents.cpp
+CUTFOLLOW_MUTANTS = CUTFOLLOW_CHAIN CUTFOLLOW_WATCH_FIRST CUTFOLLOW_WATCH_EDGE CUTFOLLOW_WATCH_RUNNING CUTFOLLOW_PICK_TWO CUTFOLLOW_ENDED CUTFOLLOW_ONCE CUTFOLLOW_ROOT CUTFOLLOW_MOVIE CUTFOLLOW_GATE_WATCHED CUTFOLLOW_GATE_PLAYED CUTFOLLOW_GATE_AREA CUTFOLLOW_GATE_LOCALCUT CUTFOLLOW_GATE_ACTIVE CUTFOLLOW_GATE_NEAR CUTFOLLOW_SPACING CUTFOLLOW_RING CUTFOLLOW_RETAIN CUTFOLLOW_LEADERS CUTFOLLOW_TIMEOUT CUTFOLLOW_RESTORE CUTFOLLOW_BUSY
+build/cutfollow-test: $(CUTFOLLOW_SRC) cutfollow.h cutstate.h codepins.h discovery.h groupevents.h ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc | build
+	$(CXX) $(FLAGS) $(CUTFOLLOW_SRC) -o $@
+.PHONY: cutfollow-test
+cutfollow-test: build/cutfollow-test
+	./build/cutfollow-test
+	python3 -B mutants.py --sources "$(CUTFOLLOW_SRC)" --prefix build/mutant-cutfollow- $(CUTFOLLOW_MUTANTS)
+test: cutfollow-test
 CUTNAMES_SRC = cutnames_test.cpp cutnames.cpp cutscene_game.cpp cutstate.cpp discovery.cpp cutscenevote.cpp groupevents.cpp
 CUTNAMES_MUTANTS = CUTNAMES_KINDS CUTNAMES_CUTS
 build/cutnames-test: $(CUTNAMES_SRC) cutnames.h cutstate.h cutscene_game.h cutscenevote.h ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc | build
