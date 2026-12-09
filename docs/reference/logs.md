@@ -11,6 +11,7 @@ holds the proxy's records; the mod log holds the lines below that start with a f
 - [Case ledger](#case-ledger)
 - [Server requests](#server-requests)
 - [Failures that repeat](#failures-that-repeat)
+- [Crash evidence](#crash-evidence)
 
 ## Start-up
 
@@ -84,3 +85,18 @@ A failure that is caught and tried again on the next tick writes one line a minu
 
 Not logged on purpose: a story-finish file that does not exist yet, the game thread's "busy, asked again next tick" return, and
 calls that run once and already say why they failed.
+
+## Crash evidence
+
+The launcher tells the player about a crash of the game when one of these exists (rules in [launcher.md](launcher.md#diagnostics-and-session-logs)),
+and the diagnostics zip collects them:
+
+| File | Written by | Meaning |
+|---|---|---|
+| `logs\<time>_game_p<pid>.crash`, `logs\<time>_proxy_p<pid>.crash` | the proxy | Marker: an unhandled exception ended that process. |
+| `logs\<time>_game_p<pid>.dmp`, `logs\<time>_proxy_p<pid>.dmp` | the proxy | Small minidump written with the marker. |
+| `redirect-data\crash-*.dmp` | the proxy (lab crash recording) | Legacy minidump. |
+| `<game folder>\error.txt` | the game's own crash reporter | The game's report of the fault, with registers and modules. Included in the zip as `game/error.txt`. |
+
+The launcher ignores empty files and names with a `test` part. The launcher's session log has `crash_notice=shown newest=<UTC ms>`
+when the notice appears and `crash_notice=acknowledged seen=<UTC ms>` when it is dismissed or the zip is saved.

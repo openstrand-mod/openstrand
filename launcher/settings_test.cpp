@@ -21,13 +21,13 @@ static std::string get(const std::string& ini,const std::string& key){return lau
 int main(){
     testsup::TempDir dir("settings");
     auto file=dir.path/"launcher.ini";
-    st::Values v;v.choice=1;v.port=49123;v.groupSecret=77;v.playerNumber=424242;v.groupPolicy="public";v.challenge="DSR1-x";v.quickChat=false;v.styleForAll=false;v.showAdvanced=true;
+    st::Values v;v.choice=1;v.port=49123;v.groupSecret=77;v.playerNumber=424242;v.groupPolicy="public";v.challenge="DSR1-x";v.quickChat=false;v.styleForAll=false;v.showAdvanced=true;v.crashSeenMs=1796825040123LL;
 
     // ---- the pairs: every key once, every value as it is read back
     {   auto p=st::pairs(v,"Sam","D:\\Games\\DS");std::set<std::string> keys;
         for(auto& kv:p)keys.insert(kv.first);
-        CHECK(keys.size()==p.size()&&p.size()==17);
-        CHECK(p.front().first=="name"&&p.back().first=="style_was_set");
+        CHECK(keys.size()==p.size()&&p.size()==18);
+        CHECK(p.front().first=="name"&&p.back().first=="crash_seen_ms");
     }
     // ---- a save keeps the other sections and writes the values
     {   write_file(file,"[launcher]\nname=Old\n\n[server-abc]\nshare=yes\n");
@@ -36,6 +36,7 @@ int main(){
         auto ini=read_file(file);
         CHECK(get(ini,"name")=="Sam"&&get(ini,"game")=="D:\\Games\\DS"&&get(ini,"port")=="49123"&&get(ini,"group_secret")=="77");
         CHECK(get(ini,"player_id")=="424242"&&get(ini,"group_policy")=="public"&&get(ini,"quick_chat")=="0"&&get(ini,"show_advanced")=="1"&&get(ini,"voice")=="on");
+        CHECK(get(ini,"crash_seen_ms")=="1796825040123");   // the acknowledged crash survives a restart
         CHECK(ini.find("[server-abc]")!=std::string::npos&&ini.find("share=yes")!=std::string::npos);   // the per-server section survives
     }
     // ---- a name with a line break writes nothing and says why

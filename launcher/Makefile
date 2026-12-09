@@ -18,8 +18,8 @@ SRC += storysave.cpp advice.cpp
 HEADERS += storysave.h advice.h ../world/storysave_format.h
 SRC += playthroughs.cpp playflow.cpp
 HEADERS += playthroughs.h playflow.h
-SRC += finishflow.cpp settings.cpp diagnose.cpp
-HEADERS += finishflow.h ../world/storyfinish_format.h settings.h diagnose.h swallow.h
+SRC += finishflow.cpp settings.cpp diagnose.cpp crashcard.cpp
+HEADERS += finishflow.h ../world/storyfinish_format.h settings.h diagnose.h swallow.h crashcard.h
 # The release version (tools/release.sh passes the tag): the About page and the VERSIONINFO resource.
 VERSION ?= 0.1.0-dev
 all: build/openstrand.exe build/net-fixture.exe
@@ -287,3 +287,14 @@ settings-test: build/settings-test
 	python3 -B ../mod/mutants.py --sources "$(SETTINGS_TEST_SRC)" --prefix build/mutant-settings- $(SETTINGS_MUTANTS) && echo KILLED $(words $(SETTINGS_MUTANTS)) launcher settings mutants
 test: settings-test
 .PHONY: settings-test
+
+# The crash card's decision (crashcard.h): which files are evidence of a game crash, which is newest, whether the player is told.
+CRASHCARD_TEST_SRC = crashcard_test.cpp crashcard.cpp
+CRASHCARD_MUTANTS = CRASHCARD_TEST_FILES CRASHCARD_EMPTY CRASHCARD_SEEN CRASHCARD_RUNNING CRASHCARD_STALE CRASHCARD_ANY_COMPONENT CRASHCARD_ERROR_ANYWHERE CRASHCARD_OLDEST CRASHCARD_UTC
+build/crashcard-test: $(CRASHCARD_TEST_SRC) crashcard.h | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(CRASHCARD_TEST_SRC) -o $@
+crashcard-test: build/crashcard-test
+	./build/crashcard-test
+	python3 -B ../mod/mutants.py --sources "$(CRASHCARD_TEST_SRC)" --prefix build/mutant-crashcard- $(CRASHCARD_MUTANTS) && echo KILLED $(words $(CRASHCARD_MUTANTS)) launcher crashcard mutants
+test: crashcard-test
+.PHONY: crashcard-test

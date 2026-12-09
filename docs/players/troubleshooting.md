@@ -22,11 +22,15 @@ working, with the reason ([status screen](../reference/features/status-screen.md
    [bug form](https://github.com/openstrand-mod/openstrand/issues/new/choose), stating what you did, what you
    expected and what happened.
 
+After the game crashed, the launcher's **Play** page shows a notice with **Send diagnostics** (the same zip) and
+**Dismiss**. It shows once for each crash and not while the game runs. The zip then holds the game's own crash report
+(`error.txt`) too.
+
 ### What the diagnostics zip contains
 
 - The plain-text diagnostics report, masked `launcher.ini` and `mod.json`, recent mod/proxy/presence/crash logs (up to
   60 MB of input logs and dumps, newest first), `system.txt`, `network.txt`, a hashed listing of mod files in the game
-  folder, and `manifest.json` (hashes and pre-redaction log integrity checks).
+  folder, the game's crash report (`error.txt`, if the game wrote one), and `manifest.json` (hashes and pre-redaction log integrity checks).
 - **Never included:** game files, saves, your `player.key` or `world.json`.
 - **Redacted before zipping:** Windows user and computer names, profile paths, IPv4 addresses (replaced with stable
   `ip-N` tokens), MAC addresses, Steam IDs, email addresses, invite codes and secrets. Crash minidumps have matching

@@ -7,7 +7,7 @@ bool lineSafe(const std::string& name,const std::string& game){
 }
 Pairs pairs(const Values& v,const std::string& name,const std::string& game){
     return {{"name",name},{"game",game},{"choice",std::to_string(v.choice)},{"port",std::to_string(v.port)},
-        {"others_drawn",std::to_string(v.othersDrawn)},{"group_secret",std::to_string(v.groupSecret)},{"player_id",std::to_string(v.playerNumber)},{"group_policy",v.groupPolicy},{"build_received",std::to_string(v.buildReceived)},{"quick_chat",std::to_string(v.quickChat)},{"challenge",v.challenge},{"publish_jobs",std::to_string(v.publishJobs)},{"port_mapping",std::to_string(v.portMapping)},{"show_all_settings",std::to_string(v.showAll)},{"show_advanced",std::to_string(v.showAdvanced)},{"style_for_all",std::to_string(v.styleForAll)},{"style_was_set",std::to_string(v.styleWasSet)}};
+        {"others_drawn",std::to_string(v.othersDrawn)},{"group_secret",std::to_string(v.groupSecret)},{"player_id",std::to_string(v.playerNumber)},{"group_policy",v.groupPolicy},{"build_received",std::to_string(v.buildReceived)},{"quick_chat",std::to_string(v.quickChat)},{"challenge",v.challenge},{"publish_jobs",std::to_string(v.publishJobs)},{"port_mapping",std::to_string(v.portMapping)},{"show_all_settings",std::to_string(v.showAll)},{"show_advanced",std::to_string(v.showAdvanced)},{"style_for_all",std::to_string(v.styleForAll)},{"style_was_set",std::to_string(v.styleWasSet)},{"crash_seen_ms",std::to_string(v.crashSeenMs)}};
 }
 Saved save(const std::filesystem::path& file,const Values& v,const std::string& name,const std::string& game,Pairs more){
     Saved out;

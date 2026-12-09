@@ -20,6 +20,7 @@ struct Values {
     uint64_t playerNumber=0;               // this player's number on a group's relay
     std::string groupPolicy="friends";
     std::string challenge;
+    long long crashSeenMs=0;               // the newest game crash the player was told about (UTC ms; crashcard.h)
     bool buildReceived=true,quickChat=true,publishJobs=false,portMapping=false,showAll=false,showAdvanced=false,styleForAll=true,styleWasSet=false;
 };
 // The pairs for the keys of Values, with the player's name and the game folder (UTF-8), in the order of the file.

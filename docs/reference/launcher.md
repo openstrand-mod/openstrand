@@ -272,6 +272,15 @@ and best times, and submission of finished runs. Selected challenges persist as 
   own step and reason and names the text report to send instead. The launcher's session log records the result, the
   time taken, the folders that refused the zip and whether the launcher ran as administrator.
   Nothing is uploaded. Developers inspect zips with [`tools/diag_report.py`](release.md#diagnostics-reader).
+  The zip includes the game's own crash report, `error.txt` beside `ds.exe`, masked like the logs.
+- **Crash notice:** after the game exited, the **Play** page shows a notice with **Send diagnostics** (the same export
+  as above) and **Dismiss**. It appears when the launcher starts, when **Play** is shown and when the game starts or
+  ends, once for each crash. A crash is the newest non-empty record of the game or the proxy that is not a test file
+  and is not older than 7 days: a `.crash` marker or `.dmp` named `<time>_game_p<pid>` or `<time>_proxy_p<pid>` in
+  `%LOCALAPPDATA%\OpenStrand\logs\`, a `crash-*.dmp` in `redirect-data\`, or `error.txt` beside `ds.exe`. The launcher's
+  and the server's own crashes do not count. **Send diagnostics** (once the zip is saved) and **Dismiss** store the
+  crash's file time as `crash_seen_ms` in `launcher.ini`; only a newer crash shows the notice again. No notice shows
+  while the game runs. The rules are in `crashcard.h` / `crashcard.cpp` (portable); `main.cpp` draws the notice.
 - **Text diagnostics (`--diagnostics`, headless):** writes `diagnostics-<time>.txt` (capped at 256 KiB) in the co-op
   data folder with launcher version, game folder/build status, installed files, mod config, data folder listing, and
   tails of recent mod/proxy/crash logs. Redacts session codes, invites, group keys (in invites, URLs and `relay_key`),
@@ -450,7 +459,7 @@ playflow-test`, 10 `PLAYFLOW_*` and `STORYCLIENT_INTERVAL` mutants) hold the rul
   once a second, and again before every action: a running game, `Store::error()` or a changed `index.json` shows why
   and turns the buttons off, and the action does nothing.
 - **Preview.** A test copy (`--dev-direct`) takes `--ui-preview` `host-shared`, `host-own`, `settings`,
-  `playthroughs`, `playthroughs-shared`, `ask`, `warn` and `blocked`.
+  `playthroughs`, `playthroughs-shared`, `ask`, `warn` and `blocked`. `--ui-preview crash` shows the crash notice on Play.
 - Not covered by tests: the windows (checked by pictures only), a real second Steam account, a real network.
 
 ### Taking the host's save
@@ -482,7 +491,7 @@ make all                # mod, both proxies, launcher and Windows fixtures
 
 - **Unit, fuzz and socket suites:** `core_test.cpp` (config round trip, group/strand/keys/notice-token/owner/test-mode/
   quick-chat/colour/new-group-features checks against `mod::parseConfig`), `install_test.cpp`, `saves_test.cpp`
-  (`saves_vectors.h`), `testsaves_test.cpp` + `test_testsaves.py`, `playthroughs_test.cpp` (`make -C launcher playthroughs-test`, 31 `PT_*` mutants), `playflow_test.cpp` (`make -C launcher playflow-test`: host settings and migration, the join plans against the real store, the words, sharing and the download's cancel against the server's own code; 15 mutants), `settings_test.cpp` (`make -C launcher settings-test`: the launcher.ini save, the diagnostics header and exporter command, the swallowed-failure log line; 7 mutants), `challenges_test.cpp` (3 mutants), `invite-test`
+  (`saves_vectors.h`), `testsaves_test.cpp` + `test_testsaves.py`, `playthroughs_test.cpp` (`make -C launcher playthroughs-test`, 31 `PT_*` mutants), `playflow_test.cpp` (`make -C launcher playflow-test`: host settings and migration, the join plans against the real store, the words, sharing and the download's cancel against the server's own code; 15 mutants), `settings_test.cpp` (`make -C launcher settings-test`: the launcher.ini save (including `crash_seen_ms`), the diagnostics header and exporter command, the swallowed-failure log line; 7 mutants), `crashcard_test.cpp` (`make -C launcher crashcard-test`: which files are evidence of a game crash, the newest one, once per crash, the local time in the sentence, and the folder scan; 9 `CRASHCARD_*` mutants), `challenges_test.cpp` (3 mutants), `invite-test`
   (20,000 fuzz rounds), `test_group.py` (real `openstrand-server` + `coop-swarm` with
   `identity=none`), `test_identity.py` (real `openstrand-server` with `identity=keys`), `test_owner.py`,
   `test_collections.py` (mutant `LAUNCHER_COLLECTION_UNCHECKED`), `voice-test` (see [voice.md](voice.md)).
