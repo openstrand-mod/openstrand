@@ -121,6 +121,7 @@ struct Config {
     // game (vehicleload.h); with group_handover and others_vehicles or others_carts.
     bool groupLoad=false;
     bool groupPullFree=false;    // group_pull_free: N assists an active BT struggle before giving blood
+    bool achievementGuard=true;  // achievement_guard (on by default): the game's Steam achievements and stats reach Steam in ordinary play and are held back while a test tool is in use and for the session after a spawn, a lab command or god mode (achievements.h)
     bool labGodmode=false;       // lab_godmode (lab, needs puppet_probe): godmode.h on in every settled world
     bool groupRescue=false;      // group_rescue: N gives a downed or caught player within 3 m blood from this porter's (rescue.h)
     bool groupFootpaths=false;   // group_footpaths: the game asks again for other players' walked paths when the server has new ones (groupfootpaths.h)

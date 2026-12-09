@@ -680,6 +680,7 @@ namespace mod_runtime {
             note(bossFront.release(*c.key,why)?"BOSSAPI release asked\n":("BOSSAPI release refused: "+why+"\n").c_str());return;}
         const auto keys=bossFront.place(c.placement,why);
         if(keys.empty()){note(("BOSSAPI bossplace refused: "+why+"\n").c_str());return;}
+        ++achPlaced;   // achievements.h: a boss placed by a lab command
         std::ostringstream o;o<<"BOSSAPI queued "<<keys.size()<<" "<<ba::name(c.placement.kind)<<"(s), "<<ba::name(c.placement.behaviour)<<", keys";
         for(auto k:keys)o<<" 0x"<<std::hex<<k<<std::dec;
         o<<"; `bosses` reads their progress, `bossrelease KEY|all` gives them back\n";note(o.str().c_str());}

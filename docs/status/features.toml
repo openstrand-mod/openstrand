@@ -1013,6 +1013,20 @@ needs = "game"
 priority = 1
 
 [[feature]]
+id = "achievements"
+name = "Steam achievements and stats stay yours, held back only after test tools"
+pillar = "both"
+area = "session"
+keys = ["achievement_guard"]
+status = "In development"
+record = "docs/reference/features/achievements.md"
+next = "live-test"
+task = "Check on a real Steam game that an ordinary achievement or stat still reaches Steam with the mod loaded, and that nothing reaches it after a Strandbox spawn or god mode (the rule and the hook are tested without the game)."
+test = "Setup: a player build with the default settings and a Steam stat that can be raised quickly. Do: play normally and raise it; then spawn an enemy in Strandbox and raise it again. Expect: the first reaches Steam; the second is logged as held back (an `ACHIEVEMENTS` line) and does not."
+needs = "game"
+priority = 20
+
+[[feature]]
 id = "group-carry"
 name = "Carrying a downed player, H"
 pillar = "both"

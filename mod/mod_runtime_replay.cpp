@@ -668,9 +668,16 @@ namespace mod_runtime {
         return readConfig(file);
     }
     std::string Runtime::takeCommand(const std::filesystem::path& file,const char* what){
-        if(auto text=commandInbox.take(file.filename().string()))return *text;
+        // A line of a lab command file taken (puppet.cargo, .debug, .environment, .vehicle; the debug menu, Strandbox and a job's traps post
+        // to them too) is a lab tool in use: the achievements rule taints the session (achievements.h).
+        auto lab=[&](const std::string& line){
+            if(line.empty())return;
+            const std::string n=file.filename().string();
+            if(n=="puppet.cargo"||n=="puppet.debug"||n=="puppet.environment"||n=="puppet.vehicle")++achCommands;};
+        if(auto text=commandInbox.take(file.filename().string())){lab(*text);return *text;}
         auto text=readConfig(file);
         if(!std::filesystem::remove(file)&&what)throw std::runtime_error(std::string("cannot consume ")+what+" command");
+        lab(text);
         return text;
     }
     void Runtime::note(const char* s) {
