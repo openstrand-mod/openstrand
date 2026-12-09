@@ -190,7 +190,7 @@ std::mutex setLock;shotrules::ReplaySet* gSet=nullptr;
 std::mutex capLock;std::vector<Captured> gCaps;constexpr size_t CapMax=64;
 std::mutex samLock;hostiledmg::Budget gBudget;
 std::atomic<uint32_t> gFacts{0};
-std::atomic<uint64_t> nCaptured{0},nFull{0},nOthers{0},nReplayed{0},nRefused{0},nNoEnq{0},nDropped{0},nSamHits{0},nSamDropped{0},nSamKept{0},nBt{0};
+std::atomic<uint64_t> nCaptured{0},nFull{0},nOthers{0},nReplayed{0},nRefused{0},nNoEnq{0},nDropped{0},nBt{0};
 thread_local bool tReplaying=false,tHitReplay=false,tEnqueued=false;
 thread_local Prepared tPrep;thread_local uint64_t tRefs[shotrules::SetRefs]={};thread_local unsigned tN=0;
 bool replaysLive(double now){return now-gLastReplay.load(std::memory_order_relaxed)<shotrules::TtlMaxMs+1000.0;}
@@ -261,6 +261,7 @@ samdamage::Result samFilter(const samdamage::View& v){
     return r;}
 }
 Reader liveReader(){return readSafe;}
+double clock(){return clockMs();}
 bool install(discovery::Sampler& s,std::string& why){
     if(gIn)return true;
     if(!safecopy::install()){why="no fault-safe reads";return false;}
@@ -311,6 +312,7 @@ Stats stats(){
     s.samDropped=samdamage::dropped(0);s.btDropped=nBt;return s;}
 #else
 Reader liveReader(){return {};}
+double clock(){return 0;}
 bool install(discovery::Sampler&,std::string& why){why="shot replay needs the game";return false;}
 bool installed(){return false;}
 bool uninstall(std::string&){return true;}

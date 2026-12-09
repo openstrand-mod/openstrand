@@ -89,4 +89,5 @@ uint64_t registry();uint64_t dummy();bool setHasRoom();
 bool replay(const Prepared&,uint64_t who,std::string& why);
 Stats stats();
 Reader liveReader();
+double clock();   // the clock of Captured::ms (steady, ms)
 }

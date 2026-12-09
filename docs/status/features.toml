@@ -629,13 +629,28 @@ name = "Hostile mode: blood and cargo damage and knock-downs between players"
 pillar = "post-story"
 area = "hostile"
 focus = false
-status = "Planned"
-record = "docs/reference/features/jobs.md#phase-3-hostile-mode"
-next = "research"
-task = "Research a fair way to apply a hit to another player's porter (blood, cargo damage, a knock-down); none is allowed between players until one is found."
+status = "In development"
+record = "docs/reference/features/shot-sync.md#hostile-damage-on-our-sam"
+next = "live-test"
+task = "Check that in a hostile race another player's replayed shot hurts your Sam by at most 100 and never in a safe zone, and that outside hostile mode it never touches him (built and tested without a game; the game's own damage record, its life layout and vehicle tackles are unverified live)."
+test = "Developer test: two games on one group server in a hostile race with `hostile` on in both, the shooter far from other characters. Do: one player fires a rifle at the other's Sam from 20 m. Expect: the other game's log line `SHOTS` counts a replay on our Sam kept and his health falls by at most 100 per hit; then turn `hostile` off in the target and repeat: no damage, `on our Sam dropped` rises."
 needs = "two-pcs"
 
 # ---- Both parts: Meeting other players
+
+[[feature]]
+id = "shot-sync"
+name = "Other players' gunfire seen on every screen"
+pillar = "both"
+area = "meeting"
+keys = ["shot_sync"]
+status = "In development"
+record = "docs/reference/features/shot-sync.md"
+next = "live-test"
+task = "Fire a rifle in one game and check the other game shows the shot leaving that player's body and hurts nothing there (built and tested without a game; every detour is unverified live)."
+test = "Developer test: two games on one group server with `shot_sync` on (the default), the shooter far from any MULE or other character. Do: one player fires a rifle at a wall, then at a MULE. Expect: the other game draws the tracer and impacts from the shooter's body, the other player's Sam takes no damage, the MULE there is not hurt by the replay (the shooter's own game decides its damage), and the log's `SHOTS` line counts replays and dropped hits."
+needs = "two-pcs"
+
 
 [[feature]]
 id = "others"

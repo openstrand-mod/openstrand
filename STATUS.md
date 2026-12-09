@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 21 | 35 | 0 | 56 |
+| [New — please test](#new--please-test) | 0 | 21 | 36 | 0 | 57 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 29 | 27 | 19 | 75 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 29 | 28 | 18 | 75 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 58 | 62 | 19 | 182 |
+| All | 43 | 58 | 64 | 18 | 183 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -89,7 +89,8 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="parked-vehicles"></a>Vehicles left for the others (`parked_vehicles`) | Both | In development | — | [record](docs/VERIFICATION.md#vehicles-left-for-the-others) |
 | <a id="other-homes"></a>Players joining from other homes, behind ordinary routers | <a id="foundation"></a><a id="foundation-hosting"></a>Foundation | Experimental | Partly, 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
 | <a id="story-host-continuation"></a>Continue from the story host's finished save (`story_finish`) | Story (shared) | In development | Partly, 2026-12-01 | [reference](docs/reference/features/group-orders.md#finishing-through-the-story-host) |
-| <a id="player-hud"></a>Far players as HUD markers (`player_hud`) | <a id="both-meeting"></a>Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#other-players-beyond-the-bodies-drawn-as-hud) |
+| <a id="shot-sync"></a>Other players' gunfire seen on every screen (`shot_sync`) | <a id="both-meeting"></a>Both | In development | — | [reference](docs/reference/features/shot-sync.md) |
+| <a id="player-hud"></a>Far players as HUD markers (`player_hud`) | Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#other-players-beyond-the-bodies-drawn-as-hud) |
 | <a id="spectate"></a>Watching another player (`spectate`) | Both | Experimental | 2026-11-22 | [record](docs/VERIFICATION.md#watching-another-player) |
 | <a id="rider-pose"></a>Seated rider, safe set-down, solid vehicles (`rider_pose`, `vehicle_push`) | Both | In development | — | [record](docs/VERIFICATION.md#a-seated-rider-safe-set-down-and-solid-vehicles) |
 | <a id="group-pings"></a>Pings and likes, B and L (`group_pings`) | Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#pings-and-likes-in-group-play) |
@@ -218,7 +219,7 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 | <a id="hostile"></a>Hostile mode: races, stamina shove, battery drain and per-run scores (`hostile`; rule `hostile`) | <a id="post-story-hostile"></a>Post-story | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#hostile-mode) |
 | <a id="hostile-contact"></a>Hostile mode: cargo knocked off, blocking, the game's tackle | Post-story | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
 | <a id="hostile-ambushes"></a>Hostile mode: ambushes | Post-story | Planned | — | [reference](docs/reference/features/jobs.md#phase-3-hostile-mode) |
-| <a id="hostile-hits"></a>Hostile mode: blood and cargo damage and knock-downs between players | Post-story | Planned | — | [reference](docs/reference/features/jobs.md#phase-3-hostile-mode) |
+| <a id="hostile-hits"></a>Hostile mode: blood and cargo damage and knock-downs between players | Post-story | In development | — | [reference](docs/reference/features/shot-sync.md#hostile-damage-on-our-sam) |
 | <a id="others-death-pose"></a>Death animation for other players (`others_death_pose`) | Both | In development | Partly, 2026-11-22 | [record](docs/VERIFICATION.md#group-play-polish-other-players-death-animation) |
 | <a id="player-colours"></a>One colour per player (`player_colours`; not drawn in the game yet) | Both | In development | — | [record](docs/VERIFICATION.md#one-colour-per-player-in-group-play) |
 | <a id="quick-chat"></a>Quick chat wheel, hold X (`quick_chat`) | Both | In development | — | [record](docs/VERIFICATION.md#quick-chat-in-group-play) |

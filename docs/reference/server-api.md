@@ -41,6 +41,7 @@ measurements and open checks live in [Server verification](../verification/serve
     assist)](#signals-pings-likes-quick-chat-rescue-carry-scans-races-struggle-assist)
   - [MULE steering](#mule-steering)
   - [Enemy animation (ACT)](#enemy-animation-act)
+  - [Shots (SHOT)](#shots-shot)
   - [Proximity voice chat](#proximity-voice-chat)
 - [OpenStrand link protocol](#openstrand-link-protocol)
   - [Object origin, ID remapping and builder names](#object-origin-id-remapping-and-builder-names)
@@ -1132,6 +1133,17 @@ Envelope v2 types `116` (`ACT`) and `117` (`ACTED`); the payload is opaque and t
 - `RelayStats`: `acts`, `actsRefused`, `actsSent`, `actBytesIn`, `actBytesOut`.
 - Mutants: `RELAY_ACT_RULE`, `RELAY_ACT_RATE`, `RELAY_ACT_HIDDEN` (`world/test_mutants.py`, `broadcast_test.cpp`).
 - Wire layout: [wire-protocol.md](wire-protocol.md#enemy-animation-act).
+
+### Shots (SHOT)
+
+Envelope v2 types `118` (`SHOT`) and `119` (`SHOTTED`); the payload is opaque and the relay never reads it. Handled exactly as
+[ACT](#enemy-animation-act), with a rate of its own:
+
+- Refused (`shotsRefused`) while the relay has no place for the sender, or faster than one `SHOT` per 50 ms per player (`world.relayActEveryMs`).
+- Forwards `SHOTTED` (the sender's id as source) only to nearby local broadcast players shown the sender (never linked).
+- `RelayStats`: `shots`, `shotsRefused`, `shotsSent`, `shotBytesIn`, `shotBytesOut`.
+- Mutants: `RELAY_SHOT_RATE`, `RELAY_SHOT_HIDDEN` (`world/test_mutants.py`, `broadcast_test.cpp`).
+- Wire layout: [wire-protocol.md](wire-protocol.md#shots-shot).
 
 ### Proximity voice chat
 
