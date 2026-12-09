@@ -21,6 +21,13 @@ Usage: storyplay.py TAG VERB [ARGS]   (TAG = the trio's tag; the launch tag is T
   crystal SLOT X Y Z  collect the chiral crystal at X Y Z (a wcargo crystals row)
   area SLOT VERB [ARGS]   the game's own area change in one game (areachange.py: state, go AREA [noaccept], accept, stop); needs the
                           feature module (dskit reload)
+  areas AREA [noaccept] [--slots 0,1,2]  the area change in every listed game at once (storysteps.py)
+  trigger NAME [--slot N] [--followers 1,2] [--skip] [--dry]  a recipe of story-recipes.json: teleport to the arrival, wait for the load,
+                          place Sam in the trigger volume, wait on a fact (`trigger order16`: the Port KC arrival cutscene); `recipes`, `show NAME`
+  steps FILE [--slot N] [--dry]  the steps of a JSON file (storysteps.py: facts, wait_fact, area, place, hold, walk_in_trigger, cutscene_wait, skip)
+  cutscene watch [SECONDS] | wait begin|end [SECONDS] | skip SLOT [HOLD_MS]  cutscene state of every game, waits, the skip hold
+  devact SLOT VERB [ARGS] a lab dev action in one game (devact.py: faint, gameover, boots, goto, place, state, stop)
+  census [SLOTS]          the actor census of every game and the match rates between them (actorcensus.py)
   shot NAME               a picture of every game
   cmd SLOT WORDS..        one mod command (ds.py cmd), the answer lines printed
 Input goes through ds.py (pad.script, keys); a game is read from its own mod log. Nothing here completes an order by request.
@@ -840,6 +847,15 @@ def main(argv):
     elif verb == 'area':   # area SLOT VERB [ARGS]
         import areachange
         return areachange.main([trio, args[0], *args[1:]]) if len(args) > 1 else (print(__doc__) or 2)
+    elif verb in ('areas', 'trigger', 'steps', 'recipes', 'show', 'cutscene'):
+        import storysteps
+        return storysteps.main([trio, verb, *args])
+    elif verb == 'devact':   # devact SLOT VERB [ARGS]
+        import devact
+        return devact.main([trio, *args]) if len(args) > 1 else (print(__doc__) or 2)
+    elif verb == 'census':   # census [SLOTS]
+        import actorcensus
+        return actorcensus.main([trio, *args])
     elif verb == 'shot':
         for s in SLOTS:
             print(f's{s}', ds(tag, s, 'shot', f'{args[0]}-s{s}').strip().splitlines()[-1:])
