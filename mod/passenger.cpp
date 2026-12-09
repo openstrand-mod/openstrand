@@ -191,6 +191,17 @@ std::optional<Transform> Ridden::setDown(const std::optional<Transform>& now,con
 #endif
     return std::nullopt;
 }
+std::optional<uint8_t> moverState(const discovery::Sampler& s,uint64_t porter){
+    uint64_t m=0,v=0;uint8_t st=0;
+    if(!porter||!s.read(porter+game::Entity::Mover,&m,8)||!m||m>=0x0000800000000000ull||m%8)return std::nullopt;
+#ifndef MUTANT_PASSENGER_MOVER_STALE
+    if(!s.read(m,&v,8)||v!=s.base+game::DSPlayerMover::Vtable)return std::nullopt;
+#else
+    (void)v;
+#endif
+    if(!s.read(m+0x720,&st,1))return std::nullopt;
+    return st;
+}
 Api nativeApi(discovery::Sampler& s){
 #ifdef _WIN32
     auto same=[&s](uint64_t rva,std::initializer_list<uint8_t> want){std::vector<uint8_t> got(want.size());return s.read(s.base+rva,got.data(),got.size())&&std::equal(want.begin(),want.end(),got.begin());};
@@ -200,7 +211,7 @@ Api nativeApi(discovery::Sampler& s){
     uint64_t base=s.base;
     auto mover=[&s,base](uint64_t porter){uint64_t m=0,v=0;return porter&&s.read(porter+game::Entity::Mover,&m,8)&&m&&s.read(m,&v,8)&&v==base+game::DSPlayerMover::Vtable?m:uint64_t(0);};
     Api a;
-    a.state=[&s,mover](uint64_t porter){uint8_t st=0;uint64_t m=mover(porter);if(m)s.read(m+0x720,&st,1);return st;};
+    a.state=[&s](uint64_t porter){return moverState(s,porter).value_or(uint8_t(0));};
     a.attach=[&s,base,mover](uint64_t porter,uint64_t vehicle,const Seat& seat){
         uint64_t m=mover(porter),model=0;uint32_t joint=0;
         if(!m||!vehicle||!s.read(vehicle+game::Entity::Model,&model,8)||!model||!s.read(porter+0x934,&joint,4))return false;

@@ -1312,6 +1312,7 @@ game-thread-test-9: build/pad-test build/ride-test build/passenger-test build/pl
 	./build/pad-test
 	./build/ride-test
 	./build/passenger-test
+	python3 -B mutants.py --sources "passenger_test.cpp passenger.cpp discovery.cpp" --prefix build/mutant-passenger-mover- PASSENGER_MOVER_STALE && echo KILLED the stale-mover mutant
 	./build/place-test
 	python3 -B mutants.py --sources "carry_place_test.cpp carry_place.cpp structures.cpp discovery.cpp" --prefix build/mutant-place- CARRY_ITEM CARRY_ITEM_OWN && echo KILLED 2 placed item mutants
 	./build/others-test
