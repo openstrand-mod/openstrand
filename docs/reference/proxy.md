@@ -247,15 +247,35 @@ addresses, every fault and stack frame is recorded as `module+0xoffset`:
 - `CRASH_DUMP`: `crash-<pid>-<process start>.dmp` small minidump (stacks, threads, module list) written on unhandled
   fault (or first fault at level `2`). Loads `C:\Windows\System32\dbghelp.dll` by full path on the recorder thread
   through the module policy (`allowlist` and `log-only` admit it; `strict` refuses it and logs `CRASH_DUMP_READY\toff`).
+  The dump is written as `<name>.dmp.partial` and renamed when complete, so a writer cut off half way leaves no `.dmp`
+  that the launcher's crash card or a diagnostics export could take for a crash. The player's own recorder
+  (`common/crash_handler.h`, the launcher and the server) does the same.
 - `HANG` / `HANG_STACK` / `HANG_END`: if the main-thread message pump stops for `COOP_CRASH_HANG_SECONDS` (default
   15 s, excluding blocking `GetMessage` waits; requires `COOP_THREAD_TRACE=1`), suspends the main thread briefly to
   record its stack once per process; `HANG_END` is written when it pumps again.
+
+A fault while the process exits (ntdll's `RtlDllShutdownInProgress` is true: the other threads are ended and the DLL
+detach runs) is neither recorded nor dumped and the unhandled filter makes no crash marker: the recorder's threads are gone
+and waiting for them would hold the exit up. The game itself faults in its DLL detach and ntdll takes the fault, so the
+process still ends normally. The recorder only counts such faults (`exit_fault_count()`). The rules are in
+`common/crash_rules.h`.
 
 The recorder never alters exception outcomes: its vectored handler always returns continue-search, and the game's own
 unhandled filter still runs afterwards. Because the game registers its own first-position vectored handler and
 unhandled filter after proxy load, the proxy hooks `AddVectoredExceptionHandler` and `SetUnhandledExceptionFilter` in
 the IATs to stay in front. Inside handlers it performs no allocations, takes no locks the faulting thread could hold
 (no heap, loader, CRT formatting or audit lock), and reads foreign memory only through `ReadProcessMemory` on itself.
+
+**Why there is no detour of the game's crash reporter.** The game registers a first vectored handler at boot
+(`0x141A19B30`, registered at `0x141A16E7E` and `0x141A186D4`) that reports every first-chance access violation, even
+one that code of the mod would handle itself, and shows its own dialog. A mod built with MSVC could cover reads with
+`__try`/`__except` and detour that handler to let such faults pass. OpenStrand is built with MinGW `g++`, which has no
+`__try`. Its guarded reads and the few faults it answers are vectored handlers of its own (`mod/safecopy.h`,
+`mod/guard_win.h`), registered first after the game's, which resolve the fault and continue execution before the game's
+handler sees it (the guard of `mod/guard_win.h` ran without the game's dialog in live runs; the order is not checked by a
+test). A detour would have no caller, so none is installed. Revisit it if a part of the mod is ever built with `__try`
+scopes. The handler's prologue and its registration match this build (from Stranded Together,
+`native/mod/seh_guard.cpp@937adbe`; [game_offsets.md](../../mod/game_offsets.md#the-games-crash-reporter)).
 
 **Research-only fault trigger:** `make -C redirect build/research-crash-fault.dll` (never part of default or release
 builds) polls `redirect-data\crash.fault` once per second for stamp-guarded commands `divide <pid>-<start>` (recovered

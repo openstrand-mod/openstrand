@@ -12,14 +12,14 @@ FLAGS = -std=c++17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0602 -static-libgcc -stati
 # -static: MSYS2's toolchain otherwise links libwinpthread-1.dll dynamically and the binaries fail to start (0xC000007B).
 # Players' keys: ../world/identity.* on the vendored Monocypher (../vendor/monocypher).
 SRC = update.cpp publiclist.cpp jobs.cpp ../mod/jobs.cpp ../mod/route.cpp core.cpp group_features.cpp install.cpp strand.cpp owner.cpp saves.cpp testsaves.cpp ../mod/config.cpp ../redirect/path_map.cpp ../world/identity.cpp ../world/collection.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
-HEADERS = theme.h theme_win.h padnav.h padnav_win.h update.h publiclist.h publiclist_win.h jobs.h ../mod/jobs.h ../mod/storyjobs.inc ../mod/route.h group_features.h ../world/colours.h ../world/collection.h ../common/diag_log.h ../common/crash_handler.h core.h install.h ../dist/sha256.h strand.h owner.h testsaves.h testsaves_repairs.inc ../common/json.h ../world/identity.h ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h saves.h net_win.h adapters_win.h launch_win.h ../mod/config.h ../mod/build/identity.h ../redirect/startup_policy.h vendor/coop_invite.h
-HEADERS += ../common/http.h ../common/http_client.h ../common/fileio.h ../common/utf8.h ../common/random.h ../common/win_include.h ../core/api.h
+HEADERS = theme.h theme_win.h padnav.h padnav_win.h update.h publiclist.h publiclist_win.h jobs.h ../mod/jobs.h ../mod/storyjobs.inc ../mod/route.h group_features.h ../world/colours.h ../world/collection.h ../common/diag_log.h ../common/crash_handler.h ../common/crash_rules.h core.h install.h ../dist/sha256.h strand.h owner.h testsaves.h testsaves_repairs.inc ../common/json.h ../world/identity.h ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h saves.h net_win.h adapters_win.h launch_win.h ../mod/config.h ../mod/build/identity.h ../redirect/startup_policy.h vendor/coop_invite.h
+HEADERS += ../common/http.h ../common/http_client.h ../common/fileio.h ../common/utf8.h ../common/random.h ../common/win_include.h ../core/api.h ../core/netstats.h
 SRC += storysave.cpp advice.cpp
 HEADERS += storysave.h advice.h ../world/storysave_format.h
 SRC += playthroughs.cpp playflow.cpp
 HEADERS += playthroughs.h playflow.h
-SRC += finishflow.cpp settings.cpp diagnose.cpp crashcard.cpp
-HEADERS += finishflow.h ../world/storyfinish_format.h settings.h diagnose.h swallow.h crashcard.h
+SRC += finishflow.cpp settings.cpp diagnose.cpp crashcard.cpp backups.cpp
+HEADERS += finishflow.h ../world/storyfinish_format.h settings.h diagnose.h swallow.h crashcard.h backups.h
 # The release version (tools/release.sh passes the tag): the About page and the VERSIONINFO resource.
 VERSION ?= 0.1.0-dev
 all: build/openstrand.exe build/net-fixture.exe
@@ -298,3 +298,13 @@ crashcard-test: build/crashcard-test
 	python3 -B ../mod/mutants.py --sources "$(CRASHCARD_TEST_SRC)" --prefix build/mutant-crashcard- $(CRASHCARD_MUTANTS) && echo KILLED $(words $(CRASHCARD_MUTANTS)) launcher crashcard mutants
 test: crashcard-test
 .PHONY: crashcard-test
+# The Back up button's folders: the marker, the sequence number, what is removed and what never is, a failed copy and links
+# (backups.h), with 8 mutants.
+BACKUPS_TEST_SRC = backups_test.cpp backups.cpp
+build/backups-test: $(BACKUPS_TEST_SRC) backups.h ../common/fileio.h ../common/json.h ../common/test_support.h | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(BACKUPS_TEST_SRC) -o $@
+backups-test: build/backups-test
+	./build/backups-test
+	python3 -B ../mod/mutants.py --sources "$(BACKUPS_TEST_SRC)" --prefix build/mutant-backups- BACKUPS_SEQ BACKUPS_UNMARKED BACKUPS_LINK BACKUPS_CLOCK BACKUPS_KEEP_FLOOR BACKUPS_KEEP_OFF BACKUPS_NO_RENAME BACKUPS_KEEP_PARTIAL
+test: backups-test
+.PHONY: backups-test

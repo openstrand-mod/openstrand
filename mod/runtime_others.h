@@ -4,6 +4,7 @@
 // crowd client, the bodies and what the fake world's hooks read (relayIn, relayOutgoing) stay in runtime.h, where the
 // rules are (above crowdStart). Game thread, or the network thread under the runtime lock (relayPoll).
 #include "runtime.h"
+#include "../core/netstats.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -17,6 +18,9 @@ struct Runtime::OthersState {
     SOCKET relaySocket=INVALID_SOCKET;
 #endif
     bool relayOnline=false;uint64_t relayOut=0,relayNotedAt=0;
+    // The link in words (core/netstats.h): the counters of the last stats line, the state the launcher is told and since when,
+    // and the refusal the player has been told.
+    ds::netstats::Counters netPrev;uint64_t netPrevAt=0;std::string linkState;uint64_t linkSince=0,linkWritten=0;ds::broadcast::Refusal refusalTold=ds::broadcast::Refusal::None;
     mod::others::Nearest othersNearest;
 };
 #ifndef _WIN32

@@ -709,6 +709,7 @@ struct Runtime final {
     // notes. Where this porter is goes to the server from Crowd::local.
     void crowdPoll(uint64_t now);
     void relayPoll(uint64_t now);
+    void linkStateWrite(uint64_t now);   // link-state.txt for the launcher (core/netstats.h)
     void relayStop();
     // The other players' bodies (game thread, after the partner's): each goes to its own player's interpolated pose with
     // that player's animation sample; hidden while the player is stale, away or in a private room and during a local

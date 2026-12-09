@@ -322,8 +322,12 @@ package to `%LOCALAPPDATA%\OpenStrand\app\`. Release version comes from `VERSION
 - **Data folder and backup confinement:** co-op data lives in `%LOCALAPPDATA%\OpenStrand\` (`redirect-data\`,
   `backups\`, `collections\`, `logs\`, `world\`, `launcher.ini`, `player.key`, `recents.tsv`). **Back up** copies only
   `redirect-data\{local,roaming,documents,savedgames,profile}` to `backups\` while the game is closed,
-  rejecting symbolic links, Windows reparse points and hard-linked save files. Game and data paths may hold any Unicode
-  name: the ticket and the environment carry them as UTF-8, `launcher.ini` is written and read as UTF-8, and the group
+  rejecting symbolic links, Windows reparse points and hard-linked save files. The copy goes to `backups\<time>.partial`,
+  gets the marker `openstrand-backup.json` (product, name, sequence number, time) and is renamed to `backups\<time>`
+  (`launcher/backups.h`). The newest 5 marked backups stay, ordered by the marker's sequence number (one more than the
+  highest in the folder), never by the clock; an unfinished `.partial` of an earlier run goes. No other folder is
+  removed: not one without the marker, a link, or a file; the folders that hold saves moved aside are never touched. Game and data paths
+  may hold any Unicode name: the ticket and the environment carry them as UTF-8, `launcher.ini` is written and read as UTF-8, and the group
   server is started in `world\` and given `world.json` by name ([proxy.md](proxy.md#unicode-folders)).
 - **Protocol handler and join page:** `openstrand.exe --register-protocol` writes `HKCU` only, quoting the
   launcher path and URI separately. Web invites point to

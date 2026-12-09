@@ -23,7 +23,7 @@ $(BUILD)/tests: tests/test.cpp core.cpp core.h build_id.h $(BUILD)/net.o | $(BUI
 # The core's own tests (core-test), then the mod's host tests, which build on the core.
 test: core-test
 	$(MAKE) -C ../mod test
-core-test: check-build $(BUILD)/core.o $(BUILD)/tests environment-test animation-test enemies-test relay-test broadcast-test
+core-test: check-build $(BUILD)/core.o $(BUILD)/tests environment-test animation-test enemies-test relay-test broadcast-test netstats-test
 	python3 tests/run.py $(BUILD)/tests
 $(BUILD)/core-win64.o: core.cpp core.h build_id.h | $(BUILD)
 	$(MINGW) $(CXXFLAGS) -c core.cpp -o $@
@@ -74,3 +74,13 @@ broadcast-test: $(BUILD)/broadcast-tests
 	python3 -B ../mod/mutants.py --sources "$(BROADCAST)" --prefix $(BUILD)/mutant- BCAST_WIRE_VERSION BCAST_WIRE_LENGTH BCAST_WIRE_RANGE BCAST_WIRE_FRAME BCAST_CLIENT_STRANGER BCAST_CLIENT_ORDER BCAST_CLIENT_CLOCK BCAST_CLIENT_GAP BCAST_CLIENT_STALE_STATE BCAST_CLIENT_TELEPORT BCAST_CLIENT_SPEED BCAST_CLIENT_REBASE BCAST_CLIENT_RESEND BCAST_CLIENT_DELAY BCAST_CLIENT_ROSE BCAST_CLIENT_STREAM BCAST_CLIENT_JUMP BCAST_WIRE_SHOW BCAST_WIRE_FIGHT BCAST_CLIENT_FIGHT_SOURCE BCAST_CLIENT_FIGHT_ORDER BCAST_WIRE_MARK BCAST_CLIENT_MARK_RATE BCAST_CLIENT_MARK_STRANGER BCAST_WIRE_SIGNAL BCAST_CLIENT_SIGNAL_RATE BCAST_CLIENT_SIGNAL_TARGET BCAST_WIRE_SCAN BCAST_CLIENT_SCAN_APART BCAST_STATS_ALONE BCAST_WIRE_STEER BCAST_CLIENT_STEER_RATE BCAST_CLIENT_STEER_STRANGER BCAST_WIRE_JOB BCAST_CLIENT_JOB_RATE BCAST_WIRE_ACT BCAST_CLIENT_ACT_RATE BCAST_CLIENT_ACT_ORDER
 	@echo broadcast mutants killed: 38
 .PHONY: broadcast-test
+
+# The link's diagnostics (netstats.h, header only): rates, the stats line, the refusals in plain words, the file the game
+# writes for the launcher and the checklist after 60 s, each with a mutant.
+$(BUILD)/netstats-tests: tests/netstats.cpp netstats.h broadcast.h relay.h | $(BUILD)
+	$(CXX) $(CXXFLAGS) tests/netstats.cpp -o $@
+netstats-test: $(BUILD)/netstats-tests
+	./$(BUILD)/netstats-tests
+	python3 -B ../mod/mutants.py --sources tests/netstats.cpp --prefix $(BUILD)/mutant-netstats- NETSTATS_REST NETSTATS_WRAP NETSTATS_STALE NETSTATS_REFUSAL NETSTATS_PARSE NETSTATS_SLOW
+	@echo netstats mutants killed: 6
+.PHONY: netstats-test

@@ -177,5 +177,7 @@ void heartbeat(DWORD tid) noexcept;
 void pump_blocking(DWORD tid,bool blocking) noexcept;
 // For fixtures: true once the watchdog has loaded dbghelp (false when no dump will be possible).
 bool dump_ready() noexcept;
+// Faults the recorder let pass unrecorded because the process was exiting (RtlDllShutdownInProgress; common/crash_rules.h).
+uint32_t exit_fault_count() noexcept;
 }
 #endif

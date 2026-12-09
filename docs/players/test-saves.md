@@ -39,6 +39,12 @@ Backups are saved under `%LOCALAPPDATA%\OpenStrand\backups\`. Symbolic links, re
 save files are refused. **Back up** does not copy `player.key`; back up that file separately if you play on servers
 with player keys.
 
+**Back up** keeps the newest 5 backups it made and removes older ones; copy a backup out of `backups\` to keep it.
+It removes only folders that hold its own marker file (`openstrand-backup.json`), in order of a number the marker
+carries, so a wrong clock does not make a new backup count as old. It never removes the folders that hold saves moved
+aside (`before-import-<time>`, `before-test-save-<time>`, `before-save-repair-<time>`), backups made by an earlier
+launcher, or anything else you put there.
+
 ## Using test saves
 
 Test saves let you jump to a chosen point in the story without playing there first. They are distributed as a separate

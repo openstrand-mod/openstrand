@@ -56,6 +56,14 @@ python3 tools/diag_report.py logs --raw --json
 
 Full reader options and limits are in [Release packaging and tools](../reference/release.md#diagnostics-reader).
 
+## The game cannot reach the server
+
+While the game runs, **Play** shows why the server refused you (full, your player number already signed in from another game, or a
+different version) in plain words. When the game has been trying to connect for 60 seconds or more, it shows a short checklist: a
+fresh invite, the host's server and firewall, port forwarding or a VPN, your own firewall, and Play solo to tell the server from the
+game. The game's log has a `NET stats` line every 10 seconds with the link's speed in each direction. Details:
+[link statistics](../reference/features/link-stats.md).
+
 ## The launcher cannot move the data folder
 
 The first start after the rename from Death Stranding Co-op moves `%LOCALAPPDATA%\DeathStrandingCoop\` to

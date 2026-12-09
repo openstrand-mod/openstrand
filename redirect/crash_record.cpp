@@ -10,6 +10,7 @@
 // - unwinding uses the module's .pdata found by the recorder (not RtlLookupFunctionEntry, whose function-table lock
 //   a suspended main thread could hold) and RtlVirtualUnwind, which only reads, within the thread's stack bounds.
 #include "crash_record.h"
+#include "../common/crash_rules.h"
 #include <dbghelp.h>
 #include <intrin.h>
 #include <atomic>
@@ -55,6 +56,13 @@ using DumpFn=BOOL(WINAPI*)(HANDLE,DWORD,HANDLE,MINIDUMP_TYPE,PMINIDUMP_EXCEPTION
 std::atomic<DumpFn> dump_fn{nullptr};
 std::atomic<bool> dbghelp_tried{false};
 std::atomic<bool> dump_taken{false};
+// ntdll's RtlDllShutdownInProgress, resolved at install (no loader call in the exception path): TRUE once ExitProcess has ended
+// the other threads and runs the DLL detach. A fault then is not recorded (common/crash_rules.h).
+using ShutdownFn=BOOLEAN(NTAPI*)();
+std::atomic<ShutdownFn> shutdown_fn{nullptr};
+std::atomic<uint32_t> exit_faults{0};
+wchar_t dump_partial[MAX_PATH];
+bool exiting() noexcept {auto f=shutdown_fn.load(std::memory_order_acquire);return f && f()!=FALSE;}
 HANDLE dump_request=nullptr, dump_done=nullptr;
 EXCEPTION_POINTERS* dump_pointers=nullptr;
 DWORD dump_tid=0, watchdog_tid=0;
@@ -183,6 +191,8 @@ void record(const char* stage,EXCEPTION_POINTERS* e,DWORD tid) noexcept {
 }
 // Hands one dump to the watchdog thread and waits a bounded time. Never called while holding the owner word.
 void request_dump(EXCEPTION_POINTERS* e,DWORD tid) noexcept {
+    // The watchdog thread is gone while the process exits: nobody would answer, and the exit would wait the whole bound.
+    if(!crashrules::recordsFault(exiting())) return;
     if(!dump_fn.load(std::memory_order_acquire) || tid==watchdog_tid || dump_taken.exchange(true)) return;
     if(player_record){player_exception=*e->ExceptionRecord;player_exception.ExceptionRecord=nullptr;player_context=*e->ContextRecord;dump_pointers=&player_pointers;}
     else dump_pointers=e;
@@ -190,17 +200,27 @@ void request_dump(EXCEPTION_POINTERS* e,DWORD tid) noexcept {
     SetEvent(dump_request);
     WaitForSingleObject(dump_done,player_record?2000:30000);
 }
+// The dump is written as <name>.partial and renamed when complete: a writer cut off half way (the process ended) leaves no .dmp
+// that the launcher's crash card or a diagnostics export would take for a crash. The final name must not exist yet (as CREATE_NEW
+// for the file itself).
 void write_dump() noexcept {
     auto fn=dump_fn.load(std::memory_order_acquire);
-    HANDLE f=CreateFileW(dump_name,GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
     BOOL ok=FALSE;DWORD error=0;
-    if(f!=INVALID_HANDLE_VALUE) {
-        MINIDUMP_EXCEPTION_INFORMATION x{dump_tid,dump_pointers,FALSE};
-        auto type=player_record?MiniDumpNormal:MINIDUMP_TYPE(MiniDumpNormal|MiniDumpWithThreadInfo|MiniDumpWithUnloadedModules);
-        ok=fn(GetCurrentProcess(),GetCurrentProcessId(),f,type,&x,nullptr,nullptr);
-        if(!ok) error=GetLastError();
-        CloseHandle(f);
-    } else error=GetLastError();
+    if(!crashrules::partialName(dump_name,dump_partial,MAX_PATH)) error=ERROR_FILENAME_EXCED_RANGE;
+    else {
+        HANDLE f=CreateFileW(dump_partial,GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
+        if(f!=INVALID_HANDLE_VALUE) {
+            MINIDUMP_EXCEPTION_INFORMATION x{dump_tid,dump_pointers,FALSE};
+            auto type=player_record?MiniDumpNormal:MINIDUMP_TYPE(MiniDumpNormal|MiniDumpWithThreadInfo|MiniDumpWithUnloadedModules);
+            ok=fn(GetCurrentProcess(),GetCurrentProcessId(),f,type,&x,nullptr,nullptr);
+            if(!ok) error=GetLastError();
+            CloseHandle(f);
+#ifndef MUTANT_CRASH_NO_RENAME
+            if(ok && !MoveFileExW(dump_partial,dump_name,0)) {ok=FALSE;error=GetLastError();}
+#endif
+            if(!ok) DeleteFileW(dump_partial);
+        } else error=GetLastError();
+    }
     if(acquire(GetCurrentThreadId(),2000)) {
         line.clear();line.add("CRASH_DUMP\t").add(dump_name).add(ok?"\twritten":"\tfailed error=");
         if(!ok) line.dec(error);
@@ -210,6 +230,8 @@ void write_dump() noexcept {
 
 LONG CALLBACK on_exception(EXCEPTION_POINTERS* e) noexcept {
     if(!fatal_name(e->ExceptionRecord->ExceptionCode)) return EXCEPTION_CONTINUE_SEARCH;
+    // A fault while the process exits (the game's own DLL detach does fault): no log line, no dump, only a count.
+    if(!crashrules::recordsFault(exiting())) {exit_faults.fetch_add(1,std::memory_order_relaxed);return EXCEPTION_CONTINUE_SEARCH;}
     DWORD tid=GetCurrentThreadId();
     if(!acquire(tid,200)) return EXCEPTION_CONTINUE_SEARCH;
     bool fresh=false;
@@ -228,15 +250,18 @@ LONG CALLBACK on_exception(EXCEPTION_POINTERS* e) noexcept {
     return EXCEPTION_CONTINUE_SEARCH;   // never handled here, whatever happens above
 }
 LONG WINAPI on_unhandled(EXCEPTION_POINTERS* e) {
+    // Ending during the exit is not a crash of the run: no crash marker, no record, no dump (the writer thread is gone).
+    if(crashrules::recordsFault(exiting())) {
 #ifndef MUTANT_DIAG_PLAYER_MARKER
-    if(player_unhandled)player_unhandled();
+        if(player_unhandled)player_unhandled();
 #endif
-    DWORD tid=GetCurrentThreadId();
-    if(acquire(tid,500)) {
-        if(unhandled_records<UnhandledCap) {++unhandled_records;record("unhandled",e,tid);}
-        release();
+        DWORD tid=GetCurrentThreadId();
+        if(acquire(tid,500)) {
+            if(unhandled_records<UnhandledCap) {++unhandled_records;record("unhandled",e,tid);}
+            release();
+        }
+        request_dump(e,tid);
     }
-    request_dump(e,tid);
 #ifdef MUTANT_CRASH_NO_CHAIN
     return EXCEPTION_CONTINUE_SEARCH;
 #else
@@ -358,6 +383,7 @@ DWORD WINAPI watchdog(void*) {
 
 const wchar_t* log_path() noexcept {return log_name;}
 bool dump_ready() noexcept {return dbghelp_tried.load(std::memory_order_acquire) && dump_fn.load(std::memory_order_acquire);}
+uint32_t exit_fault_count() noexcept {return exit_faults.load(std::memory_order_relaxed);}
 
 void heartbeat(DWORD tid) noexcept {
     if(tid==main_tid && main_tid) last_pump.store(GetTickCount64(),std::memory_order_release);
@@ -399,6 +425,10 @@ bool install(const Options& o) noexcept {
 #else
     if(!o.level || !o.folder || !o.stem || veh_handle.load()) return false;
     level=o.level;hang_seconds=o.hang_seconds;load_dbghelp=o.load_dbghelp;
+    {   // before any handler exists: the loader is not touched in the exception path
+        HMODULE ntdll=GetModuleHandleW(L"ntdll.dll");
+        shutdown_fn.store(ntdll?reinterpret_cast<ShutdownFn>(reinterpret_cast<void*>(GetProcAddress(ntdll,"RtlDllShutdownInProgress"))):nullptr,std::memory_order_release);
+    }
     player_record=o.player_stem!=nullptr;player_unhandled=o.on_unhandled;
     Text<MAX_PATH> path;path.add(o.folder).put(L'\\').add(o.stem).add(".log");
     if(path.overflow()) return false;

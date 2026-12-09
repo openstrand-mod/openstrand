@@ -6,6 +6,9 @@
 //                  addresses (the cap); every fault is recovered by a "game" handler and the process exits 0
 //     handled-dump as handled once, with level 2: the minidump is written at the first record and the process goes on
 //     unhandled    an access violation nobody handles: record, module map, dump, then the "game" filter runs
+//     exit-fault   level 2; main returns and a fault in the exe's TLS detach callback (ExitProcess is running: ntdll's
+//                  RtlDllShutdownInProgress is true) is neither recorded nor dumped; the "game" handler, which runs after the
+//                  recorder's, prints {"exit_faults":N} (ntdll takes the fault itself, as with the game's: the process ends with 0)
 //     hang         the main thread's "message pump" stops for 3.5 s (hang note after 1 s) and then resumes
 //     research     writes crash.fault twice (a wrong stamp, then "divide <pid>") and waits: in a research build
 //                  (CRASH_RECORD_RESEARCH) a recovered divide fault is recorded; a default build must ignore it
@@ -30,10 +33,16 @@ wchar_t folder[MAX_PATH];
 unsigned char* bad_code=nullptr;   // reserved, no access: calls into it fault at distinct addresses
 const size_t bad_size=64*1024;
 volatile LONG recovered=0;
+volatile bool fault_on_exit=false;
 
 LONG CALLBACK game_handler(EXCEPTION_POINTERS* e) {
     auto r=e->ExceptionRecord;auto c=e->ContextRecord;
     if(r->ExceptionCode!=EXCEPTION_ACCESS_VIOLATION) return EXCEPTION_CONTINUE_SEARCH;
+    if(fault_on_exit && c->Rip==reinterpret_cast<DWORD64>(&fault_write)) {   // after the recorder's handler: what it counted
+        char text[64];int n=snprintf(text,sizeof text,"{\"exit_faults\":%u}\n",unsigned(redirect::crash::exit_fault_count()));
+        DWORD wrote;WriteFile(GetStdHandle(STD_OUTPUT_HANDLE),text,DWORD(n),&wrote,nullptr);   // straight to the handle: the C runtime is gone
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
     if(c->Rip==reinterpret_cast<DWORD64>(&fault_read)) {c->Rip+=2;c->Rax=42;InterlockedIncrement(&recovered);return EXCEPTION_CONTINUE_EXECUTION;}
     auto pc=reinterpret_cast<unsigned char*>(c->Rip);
     if(bad_code && pc>=bad_code && pc<bad_code+bad_size) {
@@ -65,6 +74,14 @@ __attribute__((noinline)) void hang_here() {
     Sleep(3500);
     asm volatile("" ::: "memory");
 }
+// A fault while the process exits: the loader calls an exe's TLS callbacks with DLL_PROCESS_DETACH after ExitProcess has set
+// ntdll's shutdown flag and ended the other threads (the recorder's watchdog and dump writer among them).
+extern "C" void NTAPI exit_callback(PVOID,DWORD reason,PVOID) {
+    if(reason==DLL_PROCESS_DETACH && fault_on_exit) fault_write(nullptr);
+}
+extern "C" {
+__attribute__((section(".CRT$XLB"),used)) PIMAGE_TLS_CALLBACK exit_callback_entry=exit_callback;
+}
 unsigned long long rva(const void* p) {return reinterpret_cast<unsigned long long>(p)-reinterpret_cast<unsigned long long>(GetModuleHandleW(nullptr));}
 bool wait_dump_ready() {
     for(int i=0;i<200 && !redirect::crash::dump_ready();++i) Sleep(25);
@@ -86,7 +103,7 @@ int wmain(int argc,wchar_t** argv) {
     std::fflush(stdout);
     if(!off) {
         redirect::crash::Options o;
-        o.level=!wcscmp(mode,L"handled-dump")?2:1;
+        o.level=(!wcscmp(mode,L"handled-dump") || !wcscmp(mode,L"exit-fault"))?2:1;
         o.hang_seconds=!wcscmp(mode,L"hang")?1:0;
         o.folder=folder;
         wchar_t stem[64];swprintf(stem,64,L"crash-%lu",GetCurrentProcessId());o.stem=stem;
@@ -120,6 +137,12 @@ int wmain(int argc,wchar_t** argv) {
         if(!wait_dump_ready()) {std::fputs("dbghelp not ready\n",stderr);return 5;}
         fault_write(nullptr);
         return 6;   // not reached
+    }
+    if(!wcscmp(mode,L"exit-fault")) {
+        if(!wait_dump_ready()) {std::fputs("dbghelp not ready\n",stderr);return 5;}
+        fault_on_exit=true;
+        std::printf("{\"continued\":true,\"exiting\":true}\n");std::fflush(stdout);
+        return 0;   // the C runtime calls ExitProcess; the TLS callback faults in its detach
     }
     if(!wcscmp(mode,L"research")) {
         wchar_t path[MAX_PATH];swprintf(path,MAX_PATH,L"%ls\\crash.fault",folder);
