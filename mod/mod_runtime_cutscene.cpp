@@ -27,7 +27,8 @@ namespace mod_runtime {
         const auto before=cutTrack.now().kind;const auto& o=cutTrack.feed(reading,double(now));
         cutvoteIdentity.expectRoot(1500);
         cutvoteIdentity.root(o.kind!=cs::Kind::None&&o.rootKnown?&o.root:nullptr);
-        if(o.kind!=before||o.cutNo!=cutStateNo){
+        const bool rootTold=mod::cutstate::rootNews(o,cutStateRootSeen);   // a root read after the cutscene began is said too
+        if(o.kind!=before||o.cutNo!=cutStateNo||rootTold){
             cutStateNo=o.cutNo;
             std::string line="CUTSTATE "+std::string(cs::kindName(o.kind));
             if(o.kind!=cs::Kind::None){

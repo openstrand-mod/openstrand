@@ -69,7 +69,7 @@ Live (2026-12-10, two games on one group server, the first order's hand-in and i
 kind, `root` with its GUID, the name and the story row (`sqCs00S00500_SequenceNode_Sequence (story, mission 10, row 5 cs00_s00500)`) and
 `frame 1/10814`; both games log the same root GUID (`f2dc44f555ac42d5a43d58474feb9b2b`) for it, and their `CUTVOTE identity=sequence-uuid` ids
 are equal for every scene of the chain (12 occurrences, one `movie-uuid`). Seen: the kind is `movie` for the first moments of a scene and
-`cutscene` once the sequence is found; a scene's first line can say `root unknown (no sequence component)` (the sequence is not bound yet);
+`cutscene` once the sequence is found; a scene's first line can say `root unknown (no sequence component)` (the sequence is not bound yet; the line was written once, so a root read a moment later was never logged: since 2026-12-10 a root that comes after the cutscene began gets its own line, `CUTSTATE cutscene no N root ...`, once per root);
 the group line names the other player's scene (`1 other player(s) in this cutscene`, `1 in another`). The frame was read once per scene (the
 line is written when the kind or the scene changes), so a rising frame is not shown in the log; read it from memory when it matters.
 Not run: checks 3 to 5.

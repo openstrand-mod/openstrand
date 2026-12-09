@@ -86,6 +86,14 @@ void tracker(){
     // A zero root (the resource gone for a moment) never replaces the last one.
     o=t.feed(cut(Kind::Cutscene,zero),1200);CHECK(o.rootKnown&&o.root==a&&o.rootSince==1100);
     o=t.feed(cut(Kind::Cutscene,a),1250);CHECK(o.rootSince==1100);
+    // The log hears of a root that comes after the cutscene began (live: "root unknown" was the only line for cs02_s03300), once each.
+    { Tracker u;double seen=0;
+      CHECK(!rootNews(u.feed(cut(Kind::Cutscene,zero),1000),seen));            // began, root not read yet: the kind line says so
+      CHECK(rootNews(u.feed(cut(Kind::Cutscene,a),1100),seen));                // the root arrives later: told
+      CHECK(!rootNews(u.feed(cut(Kind::Cutscene,a),1200),seen)&&!rootNews(u.feed(cut(Kind::Cutscene,zero),1250),seen));   // same root, or a gap in the reading: not again
+      CHECK(rootNews(u.feed(cut(Kind::Cutscene,b),1300),seen));                // another root in the same run: told
+      u.feed(cut(Kind::None,zero),1400);CHECK(!rootNews(u.feed(cut(Kind::None,zero),1800),seen)&&seen==0);   // over: forgotten
+      CHECK(rootNews(u.feed(cut(Kind::Cutscene,b),1900),seen)); }             // the next cutscene's root, even the same one: told
     // A gap shorter than the fall is no end (back to back sequences); a longer one is, and the root is forgotten.
     o=t.feed(cut(Kind::None,zero),1400);CHECK(o.kind==Kind::Cutscene&&o.cutNo==1);
     o=t.feed(cut(Kind::Cutscene,a),1500);CHECK(o.kind==Kind::Cutscene&&o.cutNo==1);

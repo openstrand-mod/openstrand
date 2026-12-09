@@ -65,6 +65,10 @@ public:
 private:
     Out out_;double lastKind_=0;
 };
+// True once for each root a cutscene newly shows (its first sight, or a different one): the log says it, because the line said
+// when the cutscene began (the root not read yet: "root unknown") is the only one the kind change gives. `seenSince` is the
+// caller's memory (the root's rootSince last told; 0 none) and is cleared when the cutscene has no root.
+bool rootNews(const Tracker::Out&,double& seenSince);
 // The rule: the same non-zero root, first seen within `window` of each other (on one clock).
 bool linked(const Guid& a,double aFirstMs,const Guid& b,double bFirstMs,double window=LinkWindowMs);
 // The group's view of who is in which cutscene. A member is one player (the server's party number) in the cutscene whose key

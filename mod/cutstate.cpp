@@ -156,6 +156,15 @@ const Tracker::Out& Tracker::feed(const Reading& r,double now){
     }
     return out_;
 }
+bool rootNews(const Tracker::Out& o,double& seenSince){
+    if(o.kind==Kind::None||!o.rootKnown){seenSince=0;return false;}
+#ifdef MUTANT_CUTSTATE_ROOT_NEWS
+    return false;
+#else
+    if(o.rootSince==seenSince)return false;
+    seenSince=o.rootSince;return true;
+#endif
+}
 bool linked(const Guid& a,double aFirst,const Guid& b,double bFirst,double window){
     auto zero=[](const Guid& g){for(auto x:g)if(x)return false;return true;};
 #ifndef MUTANT_CUTSTATE_ZEROLINK
