@@ -28,9 +28,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 |---|---:|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 69 | 0 | 0 | 0 | 0 | 69 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 54 | 2 | 12 | 6 | 1 | 75 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 2 | 12 | 6 | 1 | 76 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 135 | 2 | 12 | 6 | 2 | 157 |
+| All | 136 | 2 | 12 | 6 | 2 | 158 |
 
 ## New — please test
 
@@ -348,6 +348,8 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
   - Task: Ride along on a truck, a bike and a roadster and check the camera is the game's ride camera and does not stop at the vehicle's walls (built and tested without a game; not run live); whether the on-road variant is needed (the wheels-on-road check is not called).
 - **A save never records a rider at the seat (`save_guard`)** (id `save-guard`): In development; needs two PCs. [status](../STATUS.md#save-guard) · [record](VERIFICATION.md#vehicles-in-group-play)
   - Task: Save (pause menu Save, then an autosave) while riding along and check the ride ends first and the file has the porter on the ground beside the vehicle (built and tested without a game; not run live): whether replacing the save system's kick vtable entry works and whether autosaves are still taken.
+- **Sound and voice from other players' bodies (`others_sound`, `others_sound_apply`, `others_voice`, `others_voice_apply`)** (id `sound-sync`): Experimental; needs two PCs. [status](../STATUS.md#sound-sync) · [reference](reference/features/sound-sync.md)
+  - Task: Run the live checks in docs/reference/features/sound-sync.md with both apply keys on: the detours install, our Sam's footsteps and gear are captured, another player's body is heard at its joints, a voice line plays on his body, and nothing sounds during a cutscene.
 - **Quick chat wheel, hold X (`quick_chat`)** (id `quick-chat`): In development; needs two PCs. [status](../STATUS.md#quick-chat) · [record](VERIFICATION.md#quick-chat-in-group-play)
   - Task: Run quick chat in the real game: the wheel on the game's telop, picking a line and the line over the sender's name tag are unrun.
 - **Proximity voice chat (rule `voice`)** (id `voice`): In development; needs two PCs. [status](../STATUS.md#voice) · [record](VERIFICATION.md#proximity-voice-chat)

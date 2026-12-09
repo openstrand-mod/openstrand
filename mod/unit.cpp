@@ -485,6 +485,11 @@ int main() {
       // Death animation for other players (death_pose.h): opt-in, group play with others drawn.
       assert(!mod::parseConfig(withKeys(game,"\"others\":8")).othersDeathPose&&mod::parseConfig(withKeys(game,"\"others\":8,\"others_death_pose\":true")).othersDeathPose);
       assert(refused(withKeys(game,"\"others_death_pose\":true"))&&refused(withKeys(game,"\"others\":8,\"others_death_pose\":1")));
+      {const auto d=mod::parseConfig(withKeys(game,"\"others\":8"));   // sound and voice from other bodies: sending and receiving on, the native writes off
+       assert(d.othersSound&&d.othersVoice&&!d.othersSoundApply&&!d.othersVoiceApply);
+       const auto a=mod::parseConfig(withKeys(game,"\"others_sound_apply\":true,\"others_voice\":false"));
+       assert(a.othersSoundApply&&!a.othersVoice&&a.othersSound&&!a.othersVoiceApply);
+       assert(refused(withKeys(game,"\"others_sound\":1")));}
       assert(refused(withKeys(online,"\"build_received\":1"))&&refused(withKeys(online,"\"build_received\":\"true\"")));
       // Builder names and likes on received structures (structure_social.h): off by default, only with build_received.
       assert(!mod::parseConfig(withKeys(online,"\"build_received\":true")).buildSocial&&mod::parseConfig(withKeys(online,"\"build_received\":true,\"build_social\":true")).buildSocial);

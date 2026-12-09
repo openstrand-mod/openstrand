@@ -25,6 +25,8 @@ HEADERS = ../common/crash_rules.h achievements.h authority_camp.h enemypuppet.h 
 SRC += cargo_snapshot.cpp
 SRC += shotrules.cpp shotsync.cpp samdamage.cpp detour.cpp hostiledmg.cpp mod_runtime_shots.cpp
 HEADERS += shotrules.h shotsync.h samdamage.h detour.h hostiledmg.h runtime_shots.h
+SRC += soundrules.cpp soundsync.cpp mod_runtime_sound.cpp
+HEADERS += soundrules.h soundsync.h runtime_sound.h
 HEADERS += cargo_snapshot.h ../common/test_support.h perceive.h perceive_stim.h perceive_hook.h runtime_perceive.h
 HEADERS += modlog.h safecopy.h safecopy.inc codepins.h gamelayout.h bt_layout.h localplayer.h
 SRC += codepatch.cpp
@@ -2562,3 +2564,26 @@ shotsync-test: build/shotsync-test
 	python3 -B mutants.py --sources "$(SHOTSYNC_SRC)" --prefix build/mutant-shotsync- $(SHOTSYNC_MUTANTS) && echo KILLED $(words $(SHOTSYNC_MUTANTS)) shot sync mutants
 .PHONY: shotsync-test
 test: shotsync-test
+
+# Sound and voice from other players' bodies, the pure rules (soundrules.h): the payload and its strict decoder, the event lists, the
+# ownership classes, places, the send bucket and repeat suppressor, the receive verdict, the fair queue, the playing tracker, the pool.
+SOUNDRULES_SRC = soundrules_test.cpp soundrules.cpp
+SOUNDRULES_MUTANTS = SOUNDRULES_DECODE_VERSION SOUNDRULES_DECODE_RESERVED SOUNDRULES_DECODE_VALID SOUNDRULES_DECODE_LENGTH SOUNDRULES_DENY SOUNDRULES_BB SOUNDRULES_EMITTER SOUNDRULES_PLACE_CLAMP SOUNDRULES_RATE SOUNDRULES_REPEAT SOUNDRULES_GATE SOUNDRULES_FAR SOUNDRULES_LATE SOUNDRULES_ALLOW SOUNDRULES_VOICE_GATE SOUNDRULES_TALK_OWNER SOUNDRULES_SOURCES SOUNDRULES_QUEUE_CAP SOUNDRULES_FAIR SOUNDRULES_PLAYING_CAP SOUNDRULES_STOP_AFTER SOUNDRULES_VOICE_DEDUPE
+build/soundrules-test: $(SOUNDRULES_SRC) soundrules.h ../core/broadcast.h | build
+	$(CXX) $(FLAGS) $(SOUNDRULES_SRC) -o $@
+soundrules-test: build/soundrules-test
+	./build/soundrules-test
+	python3 -B mutants.py --sources "$(SOUNDRULES_SRC)" --prefix build/mutant-soundrules- $(SOUNDRULES_MUTANTS) && echo KILLED $(words $(SOUNDRULES_MUTANTS)) sound rule mutants
+.PHONY: soundrules-test
+test: soundrules-test
+
+# Sound and voice, the game side's pure parts over a fake byte map (the hooks are Windows-only): the ring, RTTI and pose reads, the owner chain, the talk and sentence reads, capture and receive.
+SOUNDSYNC_SRC = soundsync_test.cpp soundsync.cpp soundrules.cpp
+SOUNDSYNC_MUTANTS = SOUNDSYNC_RING_LAP SOUNDSYNC_RTTI_SHAPE SOUNDSYNC_JOINT_FAR SOUNDSYNC_ROOT_TORN SOUNDSYNC_OWNER_CHAIN SOUNDSYNC_SENTENCE_TYPE SOUNDSYNC_FAR_OFF SOUNDSYNC_NO_PID SOUNDSYNC_SEND_GATE SOUNDSYNC_LEARN SOUNDSYNC_VOICE_RATE SOUNDSYNC_SOURCE_RATE SOUNDSYNC_RECV_GATE_STOP SOUNDSYNC_VOICE_DEDUPE SOUNDSYNC_GONE_POOL
+build/soundsync-test: $(SOUNDSYNC_SRC) soundsync.h soundrules.h detour.h | build
+	$(CXX) $(FLAGS) $(SOUNDSYNC_SRC) -o $@
+soundsync-test: build/soundsync-test
+	./build/soundsync-test
+	python3 -B mutants.py --sources "$(SOUNDSYNC_SRC)" --prefix build/mutant-soundsync- $(SOUNDSYNC_MUTANTS) && echo KILLED $(words $(SOUNDSYNC_MUTANTS)) sound sync mutants
+.PHONY: soundsync-test
+test: soundsync-test

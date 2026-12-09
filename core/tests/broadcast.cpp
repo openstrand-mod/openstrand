@@ -773,10 +773,41 @@ static void steersTest(){
 }
 
 // Enemy animation (types 116, 117): an opaque payload, 1..ActMax bytes, up and down; the client's rate and ordering.
+// Sound and voice (types 120, 121): ACT's body and codec under their own types, their own rate and order on the client.
+static void soundsTest(){
+    std::vector<uint8_t> pay(SoundMax);for(size_t i=0;i<pay.size();++i)pay[i]=uint8_t(i*11+3);
+    auto act=[&](uint64_t player,uint32_t sequence,size_t n){Act k;k.player=player;k.sequence=sequence;k.payload=pay.data();k.size=n;return k;};
+    {   CHECK(uint8_t(Type::Sound)==120&&uint8_t(Type::Sounded)==121&&typeKnown(120)&&typeKnown(121)&&typeKnown(119)&&!typeKnown(124)&&SoundHeader+SoundMax<=MaxDatagram);
+        auto b=encodeSound(act(5,9,3));CHECK(b.size()==SoundHeader+3&&b[6]==120&&encodeSounded(act(5,9,3))[6]==121);
+        Message m;CHECK(parseBuffer(b,m)==WireError::None&&m.type==Type::Sound&&m.act.player==5&&m.act.sequence==9&&m.act.size==3&&std::equal(pay.begin(),pay.begin()+3,m.act.payload));
+        auto d=encodeSounded(act(5,9,SoundMax));CHECK(parseBuffer(d,m)==WireError::None&&m.type==Type::Sounded&&m.act.size==SoundMax&&encodeSounded(m.act)==d);
+        Buffer v=b;v[22]=1;CHECK(parseBuffer(v)==WireError::Reserved);v=b;v.pop_back();CHECK(parseBuffer(v)==WireError::Length);
+        v=encodeSound(act(5,9,1));v.pop_back();v[20]=0;v[21]=0;CHECK(parseBuffer(v)==WireError::Range);
+        CHECK(throws([&]{encodeSound(act(5,1,0));}));CHECK(throws([&]{encodeSounded(act(0,1,3));}));}
+    {   Bench t;CHECK(!t.client.sound(pay.data(),3,t.now)&&t.take(Type::Sound).empty());
+        t.online();CHECK(t.client.sound(pay.data(),3,t.now));
+        auto sent=t.take(Type::Sound);CHECK(sent.size()==1&&sent[0].act.player==1&&sent[0].act.sequence==1&&sent[0].act.size==3);
+        CHECK(!t.client.sound(pay.data(),3,t.now+SoundEveryMs-1)&&t.take(Type::Sound).size()==1);
+        CHECK(t.client.sound(pay.data(),SoundMax,t.now+SoundEveryMs));
+        CHECK(!t.client.sound(pay.data(),0,t.now+10*SoundEveryMs)&&!t.client.sound(pay.data(),SoundMax+1,t.now+10*SoundEveryMs)&&!t.client.sound(nullptr,3,t.now+10*SoundEveryMs));
+        CHECK(t.client.counters().sounds==2&&t.client.counters().soundBytes==2*SoundHeader+3+SoundMax&&t.client.counters().soundsHeld==5&&t.client.counters().acts==0);}
+    {   Bench t;t.online();t.roster({{true,2,"Ann"},{true,3,"Bob"}});
+        auto sounded=[&](uint64_t source,uint32_t sequence,size_t n=4){auto b=encodeSounded(act(source,sequence,n));t.client.receive(b.data(),b.size(),t.now);};
+        sounded(2,5);sounded(9,1);sounded(1,1);
+        auto got=t.client.takeSounds();
+        CHECK(got.size()==1&&got[0].player==2&&got[0].sequence==5&&got[0].payload==std::vector<uint8_t>(pay.begin(),pay.begin()+4));
+        CHECK(t.client.counters().sounded==1&&t.client.counters().soundRefused==2&&t.client.takeActs().empty());
+        sounded(2,5);sounded(2,4);CHECK(t.client.takeSounds().empty()&&t.client.counters().soundRefused==4);
+        {auto b=encodeActed(act(2,60,4));t.client.receive(b.data(),b.size(),t.now);}CHECK(t.client.takeSounds().empty()&&t.client.takeActs().size()==1);   // an ACTED is not a sound
+        t.roster({{false,2,"Ann"}});t.roster({{true,2,"Ann"}});sounded(2,1);CHECK(t.client.takeSounds().size()==1);   // back in the roster: his order starts again
+        for(unsigned i=0;i<SoundNewsMax+10;++i)sounded(3,uint32_t(10+i));
+        CHECK(t.client.takeSounds().size()==SoundNewsMax);}
+}
+
 static void actsTest(){
     std::vector<uint8_t> pay(ActMax);for(size_t i=0;i<pay.size();++i)pay[i]=uint8_t(i*7+1);
     auto act=[&](uint64_t player,uint32_t sequence,size_t n){Act k;k.player=player;k.sequence=sequence;k.payload=pay.data();k.size=n;return k;};
-    {   CHECK(uint8_t(Type::Act)==116&&uint8_t(Type::Acted)==117&&typeKnown(116)&&typeKnown(117)&&!typeKnown(120)&&!typeKnown(114)&&ActHeader+ActMax<=MaxDatagram);
+    {   CHECK(uint8_t(Type::Act)==116&&uint8_t(Type::Acted)==117&&typeKnown(116)&&typeKnown(117)&&!typeKnown(124)&&!typeKnown(114)&&ActHeader+ActMax<=MaxDatagram);
         auto b=encodeAct(act(5,9,3));CHECK(b.size()==ActHeader+3&&b[6]==116&&encodeActed(act(5,9,3))[6]==117);
         Message m;CHECK(parseBuffer(b,m)==WireError::None&&m.type==Type::Act&&m.act.player==5&&m.act.sequence==9&&m.act.size==3&&std::equal(pay.begin(),pay.begin()+3,m.act.payload));
         auto d=encodeActed(act(5,9,ActMax));CHECK(d.size()==ActHeader+ActMax&&parseBuffer(d,m)==WireError::None&&m.type==Type::Acted&&m.act.size==ActMax&&std::equal(pay.begin(),pay.end(),m.act.payload)&&encodeActed(m.act)==d);
@@ -817,7 +848,7 @@ static void actsTest(){
 static void shotsTest(){
     std::vector<uint8_t> pay(ShotMax);for(size_t i=0;i<pay.size();++i)pay[i]=uint8_t(i*11+3);
     auto act=[&](uint64_t player,uint32_t sequence,size_t n){Act k;k.player=player;k.sequence=sequence;k.payload=pay.data();k.size=n;return k;};
-    {   CHECK(uint8_t(Type::Shot)==118&&uint8_t(Type::Shotted)==119&&typeKnown(118)&&typeKnown(119)&&!typeKnown(120)&&ShotHeader+ShotMax<=MaxDatagram);
+    {   CHECK(uint8_t(Type::Shot)==118&&uint8_t(Type::Shotted)==119&&typeKnown(118)&&typeKnown(119)&&typeKnown(120)&&!typeKnown(124)&&ShotHeader+ShotMax<=MaxDatagram);
         auto b=encodeShot(act(5,9,3));CHECK(b.size()==ShotHeader+3&&b[6]==118&&encodeShotted(act(5,9,3))[6]==119);
         Message m;CHECK(parseBuffer(b,m)==WireError::None&&m.type==Type::Shot&&m.act.player==5&&m.act.sequence==9&&m.act.size==3&&std::equal(pay.begin(),pay.begin()+3,m.act.payload));
         auto d=encodeShotted(act(5,9,ShotMax));CHECK(parseBuffer(d,m)==WireError::None&&m.type==Type::Shotted&&m.act.size==ShotMax&&encodeShotted(m.act)==d);
@@ -858,7 +889,7 @@ static void storyBossKinds(){
 }
 
 int main(){
-    wire();clockAndRoster();entries();state();publishing();soloStats();interpolation();fights();marks();signalsTest();scansTest();steersTest();actsTest();shotsTest();storyBossKinds();
+    wire();clockAndRoster();entries();state();publishing();soloStats();interpolation();fights();marks();signalsTest();scansTest();steersTest();actsTest();shotsTest();soundsTest();soundsTest();storyBossKinds();
     if(failures)return 1;
     std::puts("broadcast tests passed");return 0;
 }

@@ -122,7 +122,7 @@ std::vector<relay::RosterEvent> Client::takeEvents(){auto e=std::move(events_);e
 bool Client::answer(uint32_t sequence){
     if(int32_t(sequence-lastAnswer_)<=0||int32_t(helloSequence_-sequence)<0)return false;
     lastAnswer_=sequence;return true;}
-void Client::leaveAll(){for(auto& p:near_)events_.push_back({false,p.first,p.second});near_.clear();sources_.clear();actTaken_.clear();}
+void Client::leaveAll(){for(auto& p:near_)events_.push_back({false,p.first,p.second});near_.clear();sources_.clear();actTaken_.clear();soundTaken_.clear();}
 void Client::offline(){leaveAll();if(visiting_)visitEnds(FightStatus::Gone);online_=false;stream_=0;applied_=0;clockValid_=false;pongs_.clear();lastStamp_=0;}
 void Client::clockSample(uint64_t t0,uint64_t serverTime,uint64_t now){
     if(now<t0||now-t0>2000)return;
@@ -165,7 +165,7 @@ void Client::receive(const uint8_t* data,size_t size,uint64_t now){
             ++applied_;auto& e=r.events[i];
             if(e.id==config_.id)continue;
             if(e.enter){if(near_.emplace(e.id,e.nickname).second){events_.push_back(e);auto& s=sources_[e.id];s.nickname=e.nickname;s.delay=config_.delayMs;}}
-            else if(near_.erase(e.id)){events_.push_back(e);sources_.erase(e.id);actTaken_.erase(e.id);}}
+            else if(near_.erase(e.id)){events_.push_back(e);sources_.erase(e.id);actTaken_.erase(e.id);soundTaken_.erase(e.id);}}
         nextHello_=now;   // acknowledge now, so the server stops repeating
         return;}
     case Type::Frame:
@@ -182,6 +182,7 @@ void Client::receive(const uint8_t* data,size_t size,uint64_t now){
     case Type::Steered:steered(m.steer,size);return;
     case Type::Acted:acted(m.act,size);return;
     case Type::Shotted:shotted(m.act,size);return;
+    case Type::Sounded:sounded(m.act,size);return;
     default:++counters_.malformed;return;   // the player's own message types are not for the player
     }
 }
@@ -534,4 +535,23 @@ void Client::shotted(const Act& k,size_t bytes){
     shotTaken_[k.player]=k.sequence;
     ++counters_.shotted;counters_.shottedBytes+=bytes;shots_.push_back({k.player,k.sequence,std::vector<uint8_t>(k.payload,k.payload+k.size)});}
 std::vector<ActNews> Client::takeShots(){auto n=std::move(shots_);shots_.clear();return n;}
+bool Client::sound(const uint8_t* payload,size_t n,uint64_t now){
+    if(!online_||!payload||n<1||n>SoundMax){++counters_.soundsHeld;return false;}
+#ifndef MUTANT_BCAST_CLIENT_SOUND_RATE
+    if(soundSent_&&now<soundAt_+SoundEveryMs){++counters_.soundsHeld;return false;}
+#endif
+    Act k;k.player=config_.id;k.sequence=soundSequence_+1;k.payload=payload;k.size=n;
+    soundSent_=true;soundAt_=now;++soundSequence_;
+    auto b=encodeSound(k);counters_.soundBytes+=b.size();sendDatagram(b);++counters_.sounds;return true;}
+// Only from a player in the roster, never this player's own, and only a sequence later than the last taken from him.
+void Client::sounded(const Act& k,size_t bytes){
+    if(!near_.count(k.player)||k.player==config_.id){++counters_.soundRefused;return;}
+    auto last=soundTaken_.find(k.player);
+#ifndef MUTANT_BCAST_CLIENT_SOUND_ORDER
+    if(last!=soundTaken_.end()&&!later(k.sequence,last->second)){++counters_.soundRefused;return;}
+#endif
+    if(sounds_.size()>=SoundNewsMax){++counters_.soundRefused;return;}
+    soundTaken_[k.player]=k.sequence;
+    ++counters_.sounded;counters_.soundedBytes+=bytes;sounds_.push_back({k.player,k.sequence,std::vector<uint8_t>(k.payload,k.payload+k.size)});}
+std::vector<ActNews> Client::takeSounds(){auto n=std::move(sounds_);sounds_.clear();return n;}
 }

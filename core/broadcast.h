@@ -120,6 +120,10 @@
 //   ACT     116  player -> server: 8 u64 player id | 16 u32 sequence | 20 u16 payload bytes (1..ActMax)
 //                | 22 reserved[2] (zero) | 24 payload
 //   ACTED   117  server -> player: as ACT with the source (the server's record of the sender) in place of the player id
+// Sound and voice from other players' bodies (mod/soundsync.h; SOUND 120, SOUNDED 121; the numbers after SHOT 118 and SHOTTED 119 of the
+// shot sync): ACT's body (24-byte header, an opaque payload of 1..SoundMax bytes the relay never reads) and the way it is passed on: to the
+// players near who are shown the sender and speak this version, never to a linked server. Their own rate, at most one SOUND every
+// SoundEveryMs from a player (the relay's relayActEveryMs); no rule of the server's, and none while it has no place for the sender.
 // Every datagram is at most ActHeader + ActMax = 1124 bytes. The server takes at most one ACT every ActEveryMs from a
 // player, only while its rule `enemies` is on and while it has a place for the sender, and passes it on to the players
 // near who are shown him and speak this version (never a linked server's). The sequence rises with each ACT sent.
@@ -205,6 +209,8 @@ constexpr size_t ActHeader=24,ActMax=1100;
 constexpr uint64_t ActEveryMs=50;
 constexpr size_t ShotHeader=ActHeader,ShotMax=ActMax;   // SHOT / SHOTTED: ACT's layout, their own rate (the shots that others' games replay)
 constexpr uint64_t ShotEveryMs=50;
+constexpr size_t SoundHeader=ActHeader,SoundMax=ActMax;   // SOUND / SOUNDED: ACT's layout, their own rate (the sounds and voice lines other games play at the body)
+constexpr uint64_t SoundEveryMs=100;
 constexpr double SteerCellMetres=128,SteerReachMetres=250;
 constexpr uint64_t SteerKeyMax=(uint64_t(1)<<52)-1;
 constexpr uint8_t SteerFlagMask=15;
@@ -216,9 +222,9 @@ constexpr uint8_t StoryBossKindFirst=110,StoryBossKindLast=114;
 constexpr uint8_t StoryBossCatcher=110,StoryBossWhale=111,StoryBossTitan=112,StoryBossHiggs=113,StoryBossCliff=114;
 inline bool storyBossFightKind(uint8_t k){return k>=StoryBossKindFirst&&k<=StoryBossKindLast;}
 enum class Type : uint8_t { Hello=1, Welcome, Refused, Roster, Publish, Frame, State, Share, Fetch, Bye, Fight, Offer, Join, Status, Post, Deliver, Mark, Marked, Signal, Signalled,
-                            Steer=106, Steered=107, Transfer=115, Act=116, Acted=117, Shot=118, Shotted=119 };
+                            Steer=106, Steered=107, Transfer=115, Act=116, Acted=117, Shot=118, Shotted=119, Sound=120, Sounded=121 };
 constexpr uint8_t TypeLast=uint8_t(Type::Signalled);   // the contiguous types; typeKnown has every type
-inline bool typeKnown(uint8_t t){return (t>=1&&t<=TypeLast)||t==uint8_t(Type::Steer)||t==uint8_t(Type::Steered)||t==uint8_t(Type::Transfer)||t==uint8_t(Type::Act)||t==uint8_t(Type::Acted)||t==uint8_t(Type::Shot)||t==uint8_t(Type::Shotted);}
+inline bool typeKnown(uint8_t t){return (t>=1&&t<=TypeLast)||t==uint8_t(Type::Steer)||t==uint8_t(Type::Steered)||t==uint8_t(Type::Transfer)||t==uint8_t(Type::Act)||t==uint8_t(Type::Acted)||t==uint8_t(Type::Shot)||t==uint8_t(Type::Shotted)||t==uint8_t(Type::Sound)||t==uint8_t(Type::Sounded);}
 enum class SignalKind : uint8_t { Ping=1, Like=2, QuickChat=3, BloodGive=61, BloodGiven=62, Scan=69, CarryAsk=73, CarryAccept=74, CarryEnd=75, CarryHold=76, CasesChanged=80, RaceStart=111, RaceGo=112, JobJoin=113, JobEvent=114, JobLeave=115, HostileHit=116, HostileAck=117, HostileBattery=118, PullFree=125, PullHelped=126, PullOrBlood=127 };
 constexpr uint8_t SignalKindLast=uint8_t(SignalKind::QuickChat);   // the contiguous kinds; signalKindKnown has every kind
 constexpr uint64_t QuickChatMax=8;
@@ -516,6 +522,8 @@ inline Buffer encodeAct(const Act& a){return detail::actBody(Type::Act,a);}
 inline Buffer encodeActed(const Act& a){return detail::actBody(Type::Acted,a);}
 inline Buffer encodeShot(const Act& a){return detail::actBody(Type::Shot,a);}        // the same body as ACT: an opaque payload
 inline Buffer encodeShotted(const Act& a){return detail::actBody(Type::Shotted,a);}
+inline Buffer encodeSound(const Act& a){return detail::actBody(Type::Sound,a);}        // the same body as ACT: an opaque payload
+inline Buffer encodeSounded(const Act& a){return detail::actBody(Type::Sounded,a);}
 inline Buffer encodeSteer(const Steer& s){return detail::steerBody(Type::Steer,s);}
 inline Buffer encodeSteered(const Steer& s){return detail::steerBody(Type::Steered,s);}
 // The size a STEER or STEERED of these groups takes on the wire.
@@ -709,7 +717,7 @@ inline Error parse(const uint8_t* b,size_t n,Message& m){
         if(!detail::steerValid(s))return Error::Range;
 #endif
         return Error::None;}
-    case Type::Act:case Type::Acted:case Type::Shot:case Type::Shotted:{
+    case Type::Act:case Type::Acted:case Type::Shot:case Type::Shotted:case Type::Sound:case Type::Sounded:{
         if(n<ActHeader)return Error::Length;
         auto& k=m.act;k=Act{};k.player=get(b+8,8);k.sequence=uint32_t(get(b+16,4));k.size=size_t(get(b+20,2));
         if(get(b+22,2))return Error::Reserved;

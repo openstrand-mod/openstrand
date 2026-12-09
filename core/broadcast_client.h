@@ -81,6 +81,9 @@ struct Counters {
     // Shots.
     uint64_t shots=0,shotBytes=0,shotsHeld=0;   // SHOT sent and its bytes; not sent (the rate, offline, invalid)
     uint64_t shotted=0,shottedBytes=0,shotRefused=0;   // SHOTTED taken and its bytes; refused (a stranger, himself, an old sequence, too many)
+    // Sound and voice.
+    uint64_t sounds=0,soundBytes=0,soundsHeld=0;   // SOUND sent and its bytes; not sent (the rate, offline, invalid)
+    uint64_t sounded=0,soundedBytes=0,soundRefused=0;   // SOUNDED taken and its bytes; refused (a stranger, himself, an old sequence, too many)
 };
 // A bug mark the server passed on: who it came from (the server's record, and his name as the roster gave it).
 struct MarkNews { uint64_t source=0; std::string name; uint32_t mark=0; };
@@ -96,6 +99,7 @@ constexpr size_t ScanNewsMax=16;
 struct SteerNews { uint64_t source=0; std::string name; std::vector<SteerGroup> groups; uint32_t sequence=0; };
 // An enemy animation payload the server passed on (ACTED): the source (the server's record) and the mod's opaque bytes.
 struct ActNews { uint64_t player=0; uint32_t sequence=0; std::vector<uint8_t> payload; };
+constexpr size_t SoundNewsMax=128;   // SOUNDEDs kept at most (a source sends at most one every SoundEveryMs)
 constexpr size_t ActNewsMax=64;   // kept at most (a source sends at most one every ActEveryMs)
 constexpr size_t ShotNewsMax=128;   // SHOTTEDs kept at most (a source sends at most one every ShotEveryMs)
 constexpr size_t SteerNewsMax=32;   // kept for the adapter at most (each player near sends at most one every SteerEveryMs)
@@ -187,6 +191,10 @@ public:
     // gives the SHOTTEDs from players in the roster in the order they came, as ActNews (never his own, never an old one).
     bool shot(const uint8_t* payload,size_t n,uint64_t now);
     std::vector<ActNews> takeShots();
+    // Sound and voice (SOUND, the mod's opaque payload of the sounds and voice lines of its own Sam, 1..SoundMax bytes) at most every SoundEveryMs
+    // while online; takeSounds() gives the SOUNDEDs from players in the roster in the order they came, as ActNews (never his own, never an old one).
+    bool sound(const uint8_t* payload,size_t n,uint64_t now);
+    std::vector<ActNews> takeSounds();
 private:
     struct Blob {std::vector<uint8_t> bytes;uint32_t version=0;uint16_t generation=0;bool have=false;uint64_t revision=0;};
     struct AnimationSample {Animation animation;uint64_t time=0;uint32_t sequence=0;};
@@ -240,6 +248,8 @@ private:
     void steered(const Steer&,size_t bytes);
     bool steerSent_=false;uint64_t steerAt_=0;uint32_t steerSequence_=0;std::vector<SteerNews> steers_;
     void acted(const Act&,size_t bytes);
+    void sounded(const Act&,size_t bytes);
+    bool soundSent_=false;uint64_t soundAt_=0;uint32_t soundSequence_=0;std::vector<ActNews> sounds_;std::map<uint64_t,uint32_t> soundTaken_;
     bool actSent_=false;uint64_t actAt_=0;uint32_t actSequence_=0;std::vector<ActNews> acts_;std::map<uint64_t,uint32_t> actTaken_;   // actTaken_: the last sequence taken from each source
     void shotted(const Act&,size_t bytes);
     bool shotSent_=false;uint64_t shotAt_=0;uint32_t shotSequence_=0;std::vector<ActNews> shots_;std::map<uint64_t,uint32_t> shotTaken_;

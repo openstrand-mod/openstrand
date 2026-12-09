@@ -116,6 +116,8 @@ struct Config {
     // others_vehicles and the passenger key. Native hook not run live.
     bool saveGuard=false;
     bool othersCarts=false;
+    bool othersSound=true,othersVoice=true;   // others_sound, others_voice: other players' footsteps, gear and voice lines are heard from their drawn bodies (soundsync.h)
+    bool othersSoundApply=false,othersVoiceApply=false;   // the native detours and calls behind them, off until a live run proves them: off, the module only counts what it heard
     bool othersDeathPose=false;  // others_death_pose: collapse -> lying -> disappear/respawn lifecycle for downed players in group play (death_pose.h)
     bool groupEnemies=false;
     bool groupGazerAuthority=false; // group_gazer_authority: the same for the world's gazers (btworld.h), with group_enemy_authority

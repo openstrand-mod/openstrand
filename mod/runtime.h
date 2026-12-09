@@ -1897,6 +1897,9 @@ struct Runtime final {
 #else
     int presenceLog=-1;
 #endif
+    // Sound and voice from other bodies (soundsync.h, soundrules.h): SoundState in runtime_sound.h, held in soundState and read by mod_runtime_sound.cpp alone.
+    struct SoundState;mod::FeatureState<SoundState> soundState;
+    void tickSound(uint64_t now);
     // The mod log (modlog.h): written at once, never flushed per line. note() never throws: a line a failed write lost
     // (a full disk, a scanner holding the file) is counted and the first loss is said in the diagnostic log; the count is
     // in the status document (`log_dropped`).

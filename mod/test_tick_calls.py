@@ -1,7 +1,7 @@
 """Every tick the Runtime declares is called from somewhere (mod_runtime_tick.cpp's table or another Runtime part).
 
 A feature whose tick was written and declared but never put in the table never runs: the mod logs nothing and the feature
-is silently dead. It happened to the shot sync when two branches were merged (found in a live run). The test reads the
+is silently dead. It happened to the shot sync when two branches were merged (found in a live run); the sound sync has its own row here too. The test reads the
 sources; its mutant takes a table row out of the text and the check must fail.
 """
 import re
@@ -38,8 +38,9 @@ class TickCalls(unittest.TestCase):
         self.assertEqual(uncalled(sources()), [])
 
     def test_mutant_a_row_taken_out_is_found(self):
-        texts = [t.replace('TICK_ROW(tickShots,Game,tickShots(now)),', '') for t in sources()]
-        self.assertEqual(uncalled(texts), ['tickShots'])
+        for name in ('tickShots', 'tickSound'):
+            texts = [re.sub(r'TICK_ROW\(%s,Game,%s\(now\)\),' % (name, name), '', t) for t in sources()]
+            self.assertEqual(uncalled(texts), [name])
 
     def test_mutant_the_perceive_row_taken_out_is_found(self):
         texts = [t.replace('Feature("tickPerceive",When::Game,[](Runtime& r,uint64_t now,bool){r.tickPerceive(now);},[](const Runtime& r){return r.config.groupEnemyPerceive&&r.config.groupEnemyAuthority;}),', '') for t in sources()]

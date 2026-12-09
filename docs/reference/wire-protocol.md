@@ -728,6 +728,26 @@ opaque payload, the same rejections), with a sequence of their own; the payload 
 54 bytes). Client: `shot(payload, n, now)` at most one per `ShotEveryMs` (50 ms; counters `shots`, `shotBytes`, `shotsHeld`);
 `takeShots()` gives `ActNews` from rostered sources only, never self, in sequence order (`ShotNewsMax` = 128; counters `shotted`,
 `shottedBytes`, `shotRefused`; mutants `BCAST_CLIENT_SHOT_RATE`, `BCAST_CLIENT_SHOT_ORDER`).
+### Sound and voice (SOUND)
+
+Types `120` (`SOUND`, player to server) and `121` (`SOUNDED`, server to player) carry what one player's body sounded and said to
+the players near him ([sound-sync.md](features/sound-sync.md)). The numbers follow `SHOT` 118 and `SHOTTED` 119 of the shot sync (a separate branch);
+a build that has both uses four distinct types. Like `116..117` they sit above the contiguous range (`typeKnown`).
+
+| Type | Direction | Size (bytes) |
+|---|---|---|
+| `SOUND` 120 | Player to server | `24 + n`, `n` in `1..1100` (the mod's payload is at most 772) |
+| `SOUNDED` 121 | Server to player | As `SOUND` |
+
+- The layout is `ACT`'s (`player`, `sequence`, `n`, reserved bytes, payload), and the same rejections apply (mutant `BCAST_WIRE_ACT` covers the shared parser;
+  `SOUND` has its own client rate and order mutants). The payload is the mod's own and opaque to the client and the server; its format is
+  `mod/soundrules.h` (`'S' 'D'`, version 1, a count, then event items and voice items, strictly decoded).
+- The server (`Relay::sound`) forwards a `SOUND` as a `SOUNDED` to the players near the sender who are shown him (never to linked servers),
+  at most one per `relayActEveryMs` per sender, and only when it has a place for the sender (`soundsRefused` counts the rest; mutants
+  `RELAY_SOUND_RATE`, `RELAY_SOUND_HIDDEN`). It never reads the payload.
+- Client: `sound(payload, n, now)` sends at most one `SOUND` per `SoundEveryMs` (100 ms) while online (`soundsHeld`; mutant `BCAST_CLIENT_SOUND_RATE`).
+  `takeSounds()` returns `ActNews` from rostered sources only, never self, in sequence order (`BCAST_CLIENT_SOUND_ORDER`), capped at 128. Counters: `sounds`,
+  `soundBytes`, `soundsHeld`, `sounded`, `soundedBytes`, `soundRefused`. Delivery is unreliable.
 
 ## Tests, mutants and adapter requirements
 

@@ -67,6 +67,9 @@
 // Shots (mod/shotsync.h; core/broadcast.h types 118, 119): a player's SHOT (an opaque payload of his own gunfire) is passed on
 // (SHOTTED) exactly as an ACT is, to the players near who are shown him, with no rule of the server's and at most one every
 // relayActEveryMs from one player.
+// Sound and voice (mod/soundsync.h; core/broadcast.h types 120, 121): a player's SOUND (an opaque payload of the sounds and voice lines of his own
+// Sam) is passed on (SOUNDED) exactly as an ACT is, to the players near who are shown him, with no rule of the server's and at most one every
+// relayActEveryMs from one player; none while the relay has no place for him.
 //
 // Linked servers' presence (README.md, "Presence across linked servers"; the envelope is presence.h): the relays of two
 // linked servers tell each other where their broadcast players are (cells of 8 m), and each sends the other the players
@@ -220,6 +223,9 @@ struct RelayStats {
     // Shots.
     uint64_t shots=0,shotsRefused=0,shotsSent=0;         // taken; refused (rate, no place); SHOTTED sent
     uint64_t shotBytesIn=0,shotBytesOut=0;               // the bytes of the SHOTs taken and of the SHOTTEDs sent
+    // Sound and voice.
+    uint64_t sounds=0,soundsRefused=0,soundsSent=0;      // taken; refused (rate, no place); SOUNDED sent
+    uint64_t soundBytesIn=0,soundBytesOut=0;             // the bytes of the SOUNDs taken and of the SOUNDEDs sent
     uint64_t races=0;    // starts together taken (RaceStart; each counted in `signals` too and answered as RaceGo SIGNALLED)
     uint64_t jobSignals=0;   // job signals taken (JobJoin, JobEvent, JobLeave; counted in `signals` too)
     uint64_t hostileHits=0,hostileAcks=0,hostileRefused=0;   // hostile mode: shoves passed on, answers passed on, either refused
@@ -292,6 +298,7 @@ private:
         bool steered=false; uint64_t steerAt=0;   // when his last STEER was taken
         bool acted=false; uint64_t actAt=0;       // when his last ACT was taken
         bool shotted=false; uint64_t shotAt=0;    // when his last SHOT was taken
+        bool sounded=false; uint64_t soundAt=0;   // when his last SOUND was taken
         uint64_t raceAt=0;            // when his last start together was taken (RaceStart; at most one every RaceEveryMs)
         std::deque<uint64_t> jobs;   // when his job signals were taken (the last minute; their own rate)
         // The convoy he is a member of: the convoy and job his last JobJoin naming one (at the countdown) named, and the
@@ -376,6 +383,7 @@ private:
     void steer(Player&,const ds::broadcast::Steer&,size_t bytes,uint64_t now);
     void act(Player&,const ds::broadcast::Act&,size_t bytes,uint64_t now);
     void shot(Player&,const ds::broadcast::Act&,size_t bytes,uint64_t now);
+    void sound(Player&,const ds::broadcast::Act&,size_t bytes,uint64_t now);
     void fetch(Player&,uint64_t source,uint64_t now);
     void share(Player& to,const Player& from,size_t kind);
     void enqueue(Player&,const ds::broadcast::Update&,uint64_t now);
