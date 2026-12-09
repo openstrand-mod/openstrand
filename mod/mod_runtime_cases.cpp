@@ -102,7 +102,7 @@ namespace mod_runtime {
             {"group_roster",config.groupRoster},{"gestures",config.gestures},{"group_pings",config.groupPings},{"group_signals",config.groupSignals},{"group_shout",config.groupShout},
             {"group_rescue",config.groupRescue},{"group_pull_free",config.groupPullFree},{"group_carry",config.groupCarry},{"group_scan",config.groupScan},{"spectate",config.spectate},
             {"partner_tag",config.partnerTag},{"chat",config.chat},{"travel",config.travel},{"player_map",config.playerMap},{"player_hud",config.playerHud},{"group_markers",config.groupMarkers},
-            {"group_handover",config.groupHandover},{"group_load",config.groupLoad},{"parked_vehicles",config.parkedVehicles},{"others_vehicles",config.othersVehicles},{"vehicle_push",config.vehiclePush},
+            {"group_handover",config.groupHandover},{"group_load",config.groupLoad},{"parked_vehicles",config.parkedVehicles},{"others_vehicles",config.othersVehicles},{"vehicle_push",config.vehiclePush},{"vehicle_drive_apply",config.vehicleDriveApply},
             {"rider_pose",config.riderPose},{"others_carts",config.othersCarts},{"build_received",config.buildReceived},{"build_social",config.buildSocial},{"group_materials",config.groupMaterials},
             {"group_signs",config.groupSigns},{"group_ziplines",config.groupZiplines},{"group_roads",config.groupRoads},{"group_footpaths",config.groupFootpaths},{"group_wear",config.groupWear},
             {"group_voidouts",config.groupVoidouts},{"group_orders",config.groupOrders},{"group_replays",config.groupReplays},

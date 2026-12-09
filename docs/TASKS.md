@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 56 | 0 | 0 | 0 | 0 | 56 |
+| [New — please test](#new--please-test) | 57 | 0 | 0 | 0 | 0 | 57 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 47 | 2 | 13 | 6 | 1 | 69 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 115 | 2 | 13 | 6 | 2 | 138 |
+| All | 116 | 2 | 13 | 6 | 2 | 139 |
 
 ## New — please test
 
@@ -109,6 +109,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Continue from the story host's finished save (`story_finish`)** (id `story-host-continuation`) (shared): In development; needs two PCs. [status](../STATUS.md#story-host-continuation) · [reference](reference/features/group-orders.md#finishing-through-the-story-host)
   - Task: Verify exact post-completion saves, quiet-state deferral, coalescing, timeline resets, guest staging and next-start adoption; live slot replacement still needs a native save-writer reservation.
   - Test: Setup: two players in one shared playthrough with story_finish=host and story_save=on. Do: the host finishes a story order; the guest keeps playing, then joins again and accepts the finished save. Expect: the named host save contains the completed orders, the guest's previous save set is kept in history, and completed cases do not return.
+- **Other players' vehicles driven as real vehicles (`vehicle_drive`, `vehicle_drive_apply`)** (id `vehicle-drive`): In development; needs two PCs. [status](../STATUS.md#vehicle-drive) · [reference](reference/features/vehicle-drive.md)
+  - Task: Needs the owner's input bytes on the wire first (not built). Then drive a truck and a bike with `vehicle_drive_apply` on and check the other player's copy drives with turning wheels and no teleport jitter; unknown whether a requested truck makes an entity and the sign of the body yaw rate and steering axis.
+  - Test: Setup: both games with `others_vehicles`, `parked_vehicles` and `vehicle_drive_apply` on in a hand-written `mod.json` (not in the launcher). Do: one drives a truck for 300 m with turns, then a bike, then gets off. Expect: on the other screen the vehicle drives with turning wheels and no jumps, stays within a metre of the real one at speed, and stands where the driver got off.
 - **Far players as HUD markers (`player_hud`)** (id `player-hud`): Experimental; needs two PCs. [status](../STATUS.md#player-hud) · [record](VERIFICATION.md#other-players-beyond-the-bodies-drawn-as-hud)
   - Task: Check that a real player who is listed on the map but not drawn as a body gets a HUD marker (the live run drew test markers only), and replace the placeholder icon (the HUD's last-known-MULE icon).
   - Test: Setup: two players on one group server with `map` on in its rules. Do: walk more than 200 m apart. Expect: each sees a marker for the other on the HUD, also through terrain and pinned to the screen edge when off screen, moving as he moves; it goes when he is drawn as a body again.

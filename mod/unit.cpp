@@ -427,6 +427,8 @@ int main() {
       {auto drawn=withKeys(game,"\"others\":8,\"others_vehicles\":true");
        assert(!mod::parseConfig(drawn).riderPose&&!mod::parseConfig(drawn).vehiclePush);
        auto both=mod::parseConfig(withKeys(drawn,"\"rider_pose\":true,\"vehicle_push\":true"));assert(both.riderPose&&both.vehiclePush);
+       assert(mod::parseConfig(drawn).vehicleDrive&&!mod::parseConfig(drawn).vehicleDriveApply);   // on, and inert until apply
+       { bool refused=false;try{mod::parseConfig(withKeys(drawn,"\"vehicle_drive_apply\":true"));}catch(const std::exception&){refused=true;} assert(refused); }   // needs others_vehicles and parked_vehicles
        assert(refused(withKeys(game,"\"others\":8,\"rider_pose\":true"))&&refused(withKeys(drawn,"\"rider_pose\":true,\"passenger_key\":0")));
        assert(refused(withKeys(game,"\"others\":8,\"vehicle_push\":true"))&&refused(withKeys(drawn,"\"vehicle_push\":1")));}
       assert(mod::parseConfig(withKeys(game,"\"others\":8,\"others_carts\":true")).othersCarts&&refused(withKeys(game,"\"others_carts\":true")));

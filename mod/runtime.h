@@ -2,6 +2,7 @@
 // The runtime (Runtime): one game's mod state and its tick, implemented in the mod_runtime_*.cpp parts and mod.cpp.
 // Every header those parts read is in runtime_headers.h (precompiled; keep it the first line of code here).
 #include "runtime_headers.h"
+#include "drivenative.h"
 // The types the runtime holds only through a unique_ptr, declared here so that their headers stay out of
 // runtime_headers.h: the parts that use one include its header (and so do mod.cpp, which makes the Runtime, and
 // mod_runtime_tick.cpp, which ends it).
@@ -1146,6 +1147,21 @@ struct Runtime final {
     std::unique_ptr<mod::othervehicles::Fleet> fleet;uint64_t fleetPorter=0,groupRideId=0,riderNotedAt=0;bool fleetNoted=false;
     mod::passenger::Ridden ridden;   // the vehicle ridden in group play, as last seen: where a rider let go is set down
     void tickOtherVehicles(const mod::puppet::Anchor& anchor,bool event,uint64_t now);
+    // Driven followers for other players' vehicles (drivefollow.h): vehicle_drive tracks and counts, vehicle_drive_apply drives real vehicles.
+    struct DriveSlot{mod::drivefollow::Follower f;int handle=0;uint8_t kind=0;bool asked=false;uint64_t askedAt=0;};
+    std::map<uint64_t,DriveSlot> driveSlots;std::optional<mod::drivenative::Api> driveApi;bool driveTried=false;
+    uint64_t driveAt=0,drivePorter=0,driveNotedAt=0,driveWouldAttach=0,driveAttaches=0,driveDetaches=0,driveSets=0,driveTeleports=0;
+    void tickVehicleDrive(const mod::puppet::Anchor& anchor,bool event,uint64_t now);
+    void driveApply(uint64_t player,DriveSlot& d,const mod::drivefollow::Step& s,uint64_t now);
+#ifdef MOD_FAKE_NETWORK
+    mod::drivenative::Api fakeDriveApi(){
+        mod::drivenative::Api a;
+        a.attach=[](uint64_t,uint8_t,std::string&){return 1;};a.feed=[](int,const mod::drivefollow::Inputs&){};
+        a.body=[](int)->std::optional<mod::drivenative::Body>{return mod::drivenative::Body{};};
+        a.setVelocity=[](int,const std::array<float,3>&,double){return true;};a.steer=[](int){return 0.0;};a.inputUpdates=[](int){return uint64_t(0);};
+        a.detach=[](int,bool){};a.teleport=[](uint64_t,const mod::drivenative::Transform&){return true;};a.alive=[](uint64_t,uint8_t){return true;};
+        return a;}
+#endif
     // Other players' vehicles are solid for this porter (othervehicles.h keepOut, push): on foot he is kept out of their
     // boxes; driving his own (vehicle_push) his vehicle is moved out of the one it runs into, with the game's entity
     // placement (Entity_ExportedPlaceOnWorldTransform 0x2361c00, no ground placement): game_offsets.md "Solid vehicles".

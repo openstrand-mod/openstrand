@@ -1060,7 +1060,7 @@ namespace mod_runtime {
         for(auto e:parkedPlan->wanted())if(auto w=parkedApi->where(e))seen.own[e]=w->at;
         seen.copies=parkedApi->copies();
         // Debug requests have their own lifetime, outside the server planner.
-        for(auto it=seen.copies.begin();it!=seen.copies.end();)if(it->first.compare(0,7,"ydebug-")==0)it=seen.copies.erase(it);else ++it;
+        for(auto it=seen.copies.begin();it!=seen.copies.end();)if(it->first.compare(0,7,"ydebug-")==0||it->first.compare(0,7,"ydrive-")==0)it=seen.copies.erase(it);else ++it;
         auto step=parkedPlan->step(seen,now);
         for(auto& n:step.notes)note((n+"\n").c_str());
         for(auto& say:step.say){if(say.op==mod::parked::Op::Park)++parkedParks;else if(say.op==mod::parked::Op::Take)++parkedTakes;else ++parkedBacks;}
@@ -1094,6 +1094,7 @@ namespace mod_runtime {
             seen.push_back(v);}
         fleet->tick(now,!event&&anchor.entity,seen);
         tickGroupPassenger(anchor,event,now);
+        tickVehicleDrive(anchor,event,now);
         tickSolidVehicles(anchor,event,now);
     }
     void Runtime::tickSolidVehicles(const mod::puppet::Anchor& anchor,bool event,uint64_t now){

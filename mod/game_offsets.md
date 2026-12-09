@@ -14123,3 +14123,30 @@ Live check that settles the layout: in a BT or timefall area with crystals in si
 Expected: rows with `entity=crystal` near the visible crystals (`vtable=0x3dec128`), `d=` falling as the porter walks to
 one, and after taking it the row gone and `gone=` up by one (or the entry freed). `crystals unavailable: collectible
 manager vtable differs` or no rows where crystals are visible disproves the layout.
+
+## Driven follower of a remote vehicle (`vehicle_drive_apply`, mod/drivenative.cpp, mod/drivepins.h)
+
+Taken from Stranded Together (TrollTaylor/stranded-together@937adbe, `native/mod/vehicle_drive.cpp`, `vehicle_share.cpp`,
+`docs/real-partner-body.md` 23.11-23.25). Same game build, so their address minus 0x140000000 is the RVA here. Status: the
+bytes and structure are verified here offline; the behaviour is the partner's, not run in this mod yet.
+
+Verdicts. All 95 of the partner's byte-table rows (the controller, the lite attach, the NPC bits, the chassis body, RequestTeleport) match
+the pinned executable. The RE atlas confirms the function bounds of every address below, the input vtable's five slots, and
+that the controller constructor is also called by `DSMuleGameActor` and `DSNpcVehicleTrialEntity` (it is the game's NPC driver).
+
+| Address (RVA) | What | Verdict |
+|---|---|---|
+| 0x2f51c60 | NPC drive controller ctor (from Stranded Together, native/mod/vehicle_drive.cpp@937adbe) | confirmed, bytes + atlas |
+| 0x2f5a590 | controller Attach (full: a vehicle with an AI drive component) (from Stranded Together, native/mod/vehicle_drive.cpp@937adbe) | confirmed |
+| 0x2f5a310 / 0x2f5a3d0 / 0x2f521f0 | SetEngine / Detach / dtor (from Stranded Together, native/mod/vehicle_drive.cpp@937adbe) | confirmed |
+| 0x3e229b8 | input object vtable; slot +0x08 = 0x2f54440 (reset; the vehicle update 0x2f8d920 calls it each step) (from Stranded Together, native/mod/vehicle_drive.cpp@937adbe) | confirmed, 5 non-RTTI slots |
+| 0x2f7c4c0 / 0x2f7c310 | SetDriver in vtable +0x110 of the bike / the truck (from Stranded Together, native/mod/vehicle_drive.cpp@937adbe) | confirmed |
+| 0x2f80310 | SetController, sets vehicle +0x528 (from Stranded Together, native/mod/vehicle_drive.cpp@937adbe) | confirmed (decompiled) |
+| 0x22b2a60, key 0x4b35d30 | component lookup (AI drive component), used by the lite/full decision (from Stranded Together, native/mod/vehicle_drive.cpp@937adbe) | confirmed (3126 callers) |
+| 0x234dcd0 | first physics instance (+0x90 body id, +0xdb must be 0) (from Stranded Together, native/mod/vehicle_drive.cpp@937adbe) | confirmed (leaf, 132 callers) |
+| 0x578c140 | physics system global; bodies `[+0x20]+0x28` stride 0xB0, motions `+0x158` stride 0x80 (from Stranded Together, native/mod/vehicle_drive.cpp@937adbe) | confirmed (also our groundz.h WorldSlot) |
+| 0x1c34330 | SetLinearAndAngularVelocity(body id, lin*, ang*) (from Stranded Together, native/mod/vehicle_drive.cpp@937adbe) | confirmed (decompiled: lock, id check, write); 7 callers |
+| 0x2f7ca20 | RequestTeleport(entity, WorldTransform*, u8, u8): target at +0x978, +0x564 |= 0x10 (from Stranded Together, native/mod/vehicle_share.cpp@937adbe) | confirmed (decompiled); 5 callers |
+
+Unverified live: that the input object's copied bytes drive a real truck and bike, the sign of the body yaw rate and of the
+steering axis, the lite attach on a bike, and that the detach leaves a vehicle a player can drive.
