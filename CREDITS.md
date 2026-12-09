@@ -18,4 +18,5 @@ the record of what OpenStrand took. Each item names the commit it was taken from
 | The cutscene follow: the catalogued play-fact polling, the plan and its binding to the cutscene that begins, the follow gate and the pull (re-made for many players: per-record windows, an already-watched set, spacing for pulls) | `native/mod/cut_follow.cpp`, `story_jump.cpp`, `scene_rules.hpp@937adbe` | [`mod/cutfollow.h`](mod/cutfollow.h), [Cutscene follow](docs/reference/features/cutscene-follow.md) |
 | The mission handler's address, the entry-to-mission walk of the graph service and the (mission, message) node idea | `native/mod/mission_watch.cpp`, `mission_rules.hpp@937adbe` | [`mod/missionsteps.h`](mod/missionsteps.h), [Mission steps](docs/reference/features/story-steps.md) |
 
+
 Items are added here in the commit that adds them.
