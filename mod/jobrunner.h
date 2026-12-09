@@ -193,6 +193,8 @@ public:
     const jobs::Runner* runner() const {return runner_.get();}
     const std::vector<std::string>& posted() const {return posted_;}
     const std::vector<std::string>& refused() const {return refused_;}
+    // Hostile mode's facts now, for the damage filter on our Sam (hostiledmg.h, shotsync.h): the same ones the shove's gate reads.
+    hostile::Facts hostile() const {return hostileFacts();}
 private:
     void handle(jobs::Out&,const jobaction::Facts&,uint64_t now,const jobs::Point& here);
     uint32_t nextTrapKey(){if(++trapKey_>0xffffff)trapKey_=1;return trapKey_;}

@@ -23,6 +23,8 @@ SPAWNERS_PARTS = $(SPAWNERS_PLAYER) spawners_lab.cpp
 SRC = achievements.cpp mod_runtime_achievements.cpp bossmirror.cpp bossmirror_hook.cpp bossmirror_glue.cpp damageapply.cpp casemarkers.cpp bodypool.cpp hotload.cpp hotload_host.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp bossfront.cpp bossplace.cpp trapsteer.cpp authority.cpp worldmules.cpp enemyanim.cpp muleengage.cpp enemyhit.cpp posehook.cpp mulehit.cpp enemypose.cpp animmsg.cpp groundz.cpp moverclamp.cpp whaleclamp.cpp mulepool.cpp weaponslots.cpp spawnreg.cpp btareas.cpp muleat.cpp bossapi.cpp unitcensus.cpp godmode.cpp multiboss.cpp bosstrap.cpp humanload.cpp arenakinds.cpp arenaload.cpp arenaplan.cpp bossstate.cpp roomexit.cpp vehiclebody.cpp death_pose.cpp photo_mode.cpp quickchat.cpp colours.cpp carryplayer.cpp board.cpp roster.cpp together.cpp parked.cpp groupscan.cpp zipline_levels.cpp ziplines.cpp groupvoidouts.cpp travel.cpp spectate.cpp structure_social.cpp groupmarkers.cpp groupfootpaths.cpp groupsignals.cpp handover.cpp vehicleload.cpp lostcargo.cpp groupsupply.cpp groupwear.cpp groupsigns.cpp rescue.cpp bodylod.cpp groupreplay.cpp replayhooks.cpp grouporders.cpp storycases.cpp cutscenevote.cpp grouppings.cpp roadshare.cpp groupevents.cpp othervehicles.cpp recprobe.cpp livebuild.cpp serverworld.cpp mapicons.cpp hudmarkers.cpp reptrace.cpp repguard.cpp groupweather.cpp route.cpp jobs.cpp hostile.cpp jobaction.cpp jobrunner.cpp jobclient.cpp jobboard.cpp jobeditor.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c testmode.cpp offer_strand.cpp received.cpp own_strand.cpp strand_notices.cpp others.cpp crowd.cpp fights.cpp storyboss.cpp ../core/broadcast_client.cpp mule_goal.cpp patrolpath.cpp enemy_poses.cpp enemypuppet.cpp enemypuppet_glue.cpp signals.cpp ui.cpp orderload.cpp carts.cpp controls.cpp voidout.cpp passenger.cpp carry_place.cpp roads.cpp bts.cpp enemies.cpp orders.cpp ordernames.cpp story.cpp ../launcher/saves.cpp vitals.cpp online.cpp notice.cpp help.cpp dialog.cpp debugmenu.cpp commands.cpp serverinfo.cpp playerstats.cpp chat.cpp nametag.cpp likes.cpp cargo_stack.cpp weather.cpp ride.cpp environment.cpp join.cpp game_thread.cpp puppet.cpp double.cpp body.cpp gear.cpp pad.cpp cargo.cpp carry_visual.cpp marker.cpp structures.cpp vehicle.cpp discovery.cpp mod.cpp config.cpp providers.cpp pose.cpp ../core/core.cpp freebuild.cpp gestures.cpp writewatch.cpp mstate.cpp tarstructs.cpp labreads.cpp mod_runtime_spawn.cpp mod_runtime_registry.cpp mod_runtime_world.cpp mod_runtime_presence.cpp mod_runtime_social.cpp mod_runtime_interface.cpp mod_runtime_events.cpp mod_runtime_replay.cpp mod_runtime_network.cpp mod_runtime_tick.cpp caseledger.cpp casecourier.cpp mod_runtime_cases.cpp pickuptarget.cpp $(SPAWNERS_PLAYER) actor_layout.cpp
 HEADERS = ../common/crash_rules.h achievements.h authority_camp.h enemypuppet.h enemypuppet_glue.h enemypuppet_rules.h enemypuppet_layout.h enemyrelay_rules.h bossmirror.h bossmirror_rules.h bossmirror_hook.h bossmirror_glue.h damageapply.h boss_layout.h census.h tickcensus.h entityreg.h wrapguard.h bodypool.h hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h trapsteer.h worldmules.h enemyanim.h muleengage.h enemyhit.h posehook.h mulehit.h enemypose.h animmsg.h authority.h moverclamp.h whaleclamp.h mulepool.h weaponslots.h spawnreg.h spawnkinds.h trapopts.h assets.h btareas.h muleat.h bossapi.h unitcensus.h godmode.h multiboss.h bosstrap.h humanload.h arenakinds.h arenaload.h arenaplan.h bossstate.h roomexit.h vehiclebody.h fast_timers.h death_pose.h photo_mode.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h storycases.h cutscenevote.h ../world/cutscenevote.h ../world/storycases.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h jobeditor.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h patrolpath.h enemy_poses.h signals.h ui.h orderload.h carts.h controls.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h ordernames.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h build/identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h writewatch.h mstate.h mstate_glue.inc tarstructs.h tarstructs_glue.inc labreads.h labreads_glue.inc runtime.h runtime_headers.h tickstages.h featurestate.h runtime_engage.h runtime_hits.h runtime_enemyanim.h runtime_storystate.h runtime_worldbts.h runtime_worldmules.h runtime_trapsteer.h runtime_spawners.h runtime_spawnreg.h runtime_arena.h runtime_cases.h runtime_others.h actor_layout.h spawners_internal.h labverbs.h othervehicles.h delivery.h shelfmove.h
 SRC += cargo_snapshot.cpp
+SRC += shotrules.cpp shotsync.cpp samdamage.cpp detour.cpp hostiledmg.cpp mod_runtime_shots.cpp
+HEADERS += shotrules.h shotsync.h samdamage.h detour.h hostiledmg.h runtime_shots.h
 HEADERS += cargo_snapshot.h ../common/test_support.h
 HEADERS += modlog.h safecopy.h safecopy.inc codepins.h gamelayout.h bt_layout.h localplayer.h
 SRC += codepatch.cpp
@@ -1929,6 +1931,17 @@ else
 endif
 .PHONY: mulehit-test
 test: mulehit-test
+# Shots in group play, the pure rules (shotrules.h): the payload and its strict decoder, the replayable attacks and categories, the bounded
+# replay set and the identity checks that tell a replay's bullet from the game's own, dedupe, rate cap, fair queue, admission and the anchor.
+SHOTRULES_SRC = shotrules_test.cpp shotrules.cpp
+SHOTRULES_MUTANTS = SHOTRULES_RATE SHOTRULES_ATTACK_ZERO SHOTRULES_ATTACK_ENTITY SHOTRULES_ATTACK_UNLISTED SHOTRULES_D1_MASK SHOTRULES_CATEGORY SHOTRULES_DECODE_VERSION SHOTRULES_DECODE_RESERVED SHOTRULES_DECODE_VALID SHOTRULES_SET_TTL SHOTRULES_SET_ROOM SHOTRULES_SET_OFFSET SHOTRULES_REPLAY_HIT_DUMMY SHOTRULES_DUMMY_UNKNOWN SHOTRULES_BULLET_OWN SHOTRULES_BULLET_SAM SHOTRULES_DEDUPE_WINDOW SHOTRULES_DEDUPE_REPEAT SHOTRULES_PENDING_FAIR SHOTRULES_ADMIT_DUMMY SHOTRULES_ADMIT_BODY SHOTRULES_ADMIT_INTEREST SHOTRULES_ADMIT_ORIGIN SHOTRULES_ADMIT_SPEED SHOTRULES_ANCHOR_CLAMP
+build/shotrules-test: $(SHOTRULES_SRC) shotrules.h ../core/broadcast.h | build
+	$(CXX) $(FLAGS) $(SHOTRULES_SRC) -o $@
+shotrules-test: build/shotrules-test
+	./build/shotrules-test
+	python3 -B mutants.py --sources "$(SHOTRULES_SRC)" --prefix build/mutant-shotrules- $(SHOTRULES_MUTANTS) && echo KILLED $(words $(SHOTRULES_MUTANTS)) shot rule mutants
+.PHONY: shotrules-test
+test: shotrules-test
 # An enemy's final skeleton pose streamed to the puppets (enemypose.h): quaternion codec, wire, encoder, player, the
 # lock-free board for the animation threads, the apply helper and ACT section 5; also built for Windows and run through WSL
 # interop when there is one. `make enemypose-tsan` runs the same test under ThreadSanitizer when the compiler has it (not
@@ -2478,3 +2491,25 @@ storysmall-test: build/storysmall-test
 	./build/storysmall-test
 	python3 -B mutants.py --sources "$(STORYSMALL_SRC)" --prefix build/mutant-storysmall- $(STORYSMALL_MUTANTS)
 test: storysmall-test
+
+# The Sam damage detour's pure side and hostile mode's damage rules (samdamage.h, hostiledmg.h, detour.h).
+SAMDAMAGE_SRC = samdamage_test.cpp samdamage.cpp detour.cpp hostiledmg.cpp codepatch.cpp hotload.cpp
+SAMDAMAGE_MUTANTS = HOSTILEDMG_CAP HOSTILEDMG_BUDGET HOSTILEDMG_REPLAY_KEPT HOSTILEDMG_OFF HOSTILEDMG_SAFE_ZONE
+build/samdamage-test: $(SAMDAMAGE_SRC) samdamage.h hostiledmg.h detour.h codepatch.h codepatch_fake.h | build
+	$(CXX) $(FLAGS) $(SAMDAMAGE_SRC) -o $@
+samdamage-test: build/samdamage-test
+	./build/samdamage-test
+	python3 -B mutants.py --sources "$(SAMDAMAGE_SRC)" --prefix build/mutant-samdamage- $(SAMDAMAGE_MUTANTS) && echo KILLED $(words $(SAMDAMAGE_MUTANTS)) Sam damage mutants
+.PHONY: samdamage-test
+test: samdamage-test
+
+# Shots in group play, the game side's pure part (shotsync.h) on a fake game.
+SHOTSYNC_SRC = shotsync_test.cpp shotsync.cpp shotrules.cpp samdamage.cpp detour.cpp hostiledmg.cpp codepatch.cpp hotload.cpp
+SHOTSYNC_MUTANTS = SHOTSYNC_OWNER SHOTSYNC_REFS SHOTSYNC_CATEGORY SHOTSYNC_ATTACK_ZERO SHOTSYNC_SAM_REPLAY SHOTSYNC_UNREAD
+build/shotsync-test: $(SHOTSYNC_SRC) shotsync.h shotrules.h samdamage.h hostiledmg.h detour.h | build
+	$(CXX) $(FLAGS) $(SHOTSYNC_SRC) -o $@
+shotsync-test: build/shotsync-test
+	./build/shotsync-test
+	python3 -B mutants.py --sources "$(SHOTSYNC_SRC)" --prefix build/mutant-shotsync- $(SHOTSYNC_MUTANTS) && echo KILLED $(words $(SHOTSYNC_MUTANTS)) shot sync mutants
+.PHONY: shotsync-test
+test: shotsync-test

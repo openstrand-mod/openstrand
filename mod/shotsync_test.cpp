@@ -1,0 +1,150 @@
+// Shots in group play, the game side's pure part (shotsync.h) on a fake game: the registry reads, a captured record as a shot, the
+// replay's arguments and every refusal, the bullet judge (a replay is the dummy's bullet with a reference in the set, never a
+// game's own), the hit processor's and the Sam filter's decisions, and the pinned sites. Mutants in the Makefile's SHOTSYNC list.
+#include "shotsync.h"
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <map>
+#include "../common/test_support.h"
+using namespace mod;using namespace mod::shotsync;using mod::shotrules::Shot;
+namespace {
+struct Mem {
+    std::map<uint64_t,uint8_t> m;
+    void put(uint64_t at,const void* p,size_t n){for(size_t i=0;i<n;++i)m[at+i]=static_cast<const uint8_t*>(p)[i];}
+    template<class T> void set(uint64_t at,T v){put(at,&v,sizeof v);}
+    Reader reader(){return [this](uint64_t a,void* o,size_t n){for(size_t i=0;i<n;++i){auto it=m.find(a+i);if(it==m.end())return false;static_cast<uint8_t*>(o)[i]=it->second;}return true;};}
+};
+constexpr uint64_t Base=0x140000000,Reg=0x50000;
+// The registry: weapon 7 (child list of 2), magazine 3, category 71 (attack 0x2A, alt 0x30), the dummy entity 0x90000.
+void registry(Mem& g,bool category=true){
+    g.set<uint64_t>(Base+RvaRegGlobal,Reg);
+    g.set<int32_t>(Reg+RegWeaponCount,1);g.set<uint64_t>(Reg+RegWeaponList,0x51000);g.set<uint64_t>(0x51000,0x52000);g.set<uint8_t>(0x52000+EntryKey,7);
+    g.set<uint64_t>(0x52000+WeaponChild,0x53000);g.set<int32_t>(0x53000+ChildCount,2);g.set<uint64_t>(0x53000+ChildList,0x54000);
+    g.set<int32_t>(Reg+RegMagCount,1);g.set<uint64_t>(Reg+RegMagList,0x55000);g.set<uint64_t>(0x55000,0x56000);g.set<uint8_t>(0x56000+EntryKey,3);
+    g.set<int32_t>(Reg+RegCatCount,category?1:0);g.set<uint64_t>(Reg+RegCatList,0x57000);g.set<uint64_t>(0x57000,0x58000);
+    g.set<uint8_t>(0x58000+EntryKey,71);g.set<uint16_t>(0x58000+CatAttack,0x2A);g.set<uint16_t>(0x58000+CatAttackAlt,0x30);
+    g.set<uint64_t>(Reg+RegDummy,0x90020);
+}
+void reads(){
+    Mem g;registry(g);auto r=g.reader();
+    CHECK(registryOf(r,Base)==Reg&&dummyOf(r,Reg)==0x90000&&dummyOf(r,0)==0);
+    uint16_t a=0,b=0;CHECK(category(r,Reg,71,a,b)&&a==0x2A&&b==0x30&&!category(r,Reg,72,a,b)&&a==0&&!category(r,Reg,0,a,b));
+    CHECK(weaponCheck(r,Reg,7).listed&&weaponCheck(r,Reg,7).childOk&&!weaponCheck(r,Reg,8).listed&&magazineCheck(r,Reg,3).listed&&!magazineCheck(r,Reg,4).listed);
+    g.set<int32_t>(0x53000+ChildCount,65);CHECK(weaponCheck(g.reader(),Reg,7).listed&&!weaponCheck(g.reader(),Reg,7).childOk);   // a child list the game would walk too far
+    g.set<int32_t>(0x53000+ChildCount,2);g.set<uint64_t>(0x53000+ChildList,0);CHECK(!weaponCheck(g.reader(),Reg,7).childOk);
+    g.set<int32_t>(Reg+RegCatCount,5000);CHECK(!category(g.reader(),Reg,71,a,b));                                              // an implausible count
+    Mem none;CHECK(registryOf(none.reader(),Base)==0&&!category(none.reader(),Reg,71,a,b));
+    // whose round
+    Mem o;const uint64_t sam=0x1000;o.set<uint64_t>(0x2000+0x300,sam);o.set<uint64_t>(0x3000+0x338,0x4000);o.set<uint64_t>(0x4000+0x300,sam);
+    CHECK(ownedBySam(o.reader(),sam,sam)==1&&ownedBySam(o.reader(),0x2000,sam)==2&&ownedBySam(o.reader(),0x3000,sam)==3&&ownedBySam(o.reader(),0x5000,sam)==0&&ownedBySam(o.reader(),0,sam)==0&&ownedBySam(o.reader(),sam,0)==0);
+    // the inventory
+    Mem w;w.set<uint64_t>(sam,Base+RvaPlayerVtable);w.set<uint64_t>(sam+PlayerInventory,0x6000);w.set<uint64_t>(0x6000+InvOwner,sam);w.set<uint8_t>(0x6000+InvSlot,2);
+    w.set<uint64_t>(0x6000+InvInstances+0x70*2,0x7000);w.set<uint8_t>(0x7000+0x12,9);w.set<uint64_t>(0x7000+0x18,0x7100);w.set<uint8_t>(0x7100+EntryKey,7);
+    w.set<uint8_t>(0x7000+0x2F8,1);w.set<uint64_t>(0x7000+0x40+0x38,0x7200);w.set<uint8_t>(0x7200+EntryKey,3);
+    uint8_t wid=0,mid=0;currentWeapon(w.reader(),Base,sam,wid,mid);CHECK(wid==7&&mid==3);
+    w.set<uint64_t>(sam,0);currentWeapon(w.reader(),Base,sam,wid,mid);CHECK(wid==0&&mid==0);
+}
+void record(uint8_t (&rec)[0xF0]){
+    std::memset(rec,0,sizeof rec);
+    const float o[3]={100,200,50},v[3]={600,800,0};std::memcpy(rec+0x60,o,12);std::memcpy(rec+0x70,v,12);
+    rec[0x04]=1;rec[0x05]=2;rec[0x58]=4;rec[0x5A]=71;rec[0xD0]=0x21;rec[0xD1]=1;const uint32_t r84=0xCAFE;std::memcpy(rec+0x84,&r84,4);const float r94=2.5f;std::memcpy(rec+0x94,&r94,4);}
+void shots(){
+    Mem g;registry(g);uint8_t rec[0xF0];record(rec);Shot s;auto r=g.reader();
+    CHECK(makeShot(r,Reg,rec,s)&&s.attack==0x30&&std::fabs(s.speed-1000)<0.01&&std::fabs(s.dir[0]-0.6f)<1e-5&&s.origin[0]==100&&s.rec5A==71&&s.recD1==1&&s.rec84==0xCAFE&&s.rec94==2.5f);
+    rec[0xD1]=0;CHECK(makeShot(r,Reg,rec,s)&&s.attack==0x2A);                                  // bit 0 picks the category's other attack word
+    rec[0xD1]=3;CHECK(makeShot(r,Reg,rec,s)&&s.recD1==1);                                      // the context bit never travels
+    const uint16_t own=0x44;std::memcpy(rec+0x5C,&own,2);CHECK(makeShot(r,Reg,rec,s)&&s.attack==0x44);
+    const uint16_t entity=0x5F;std::memcpy(rec+0x5C,&entity,2);CHECK(!makeShot(r,Reg,rec,s));  // the projectile-entity path
+    std::memset(rec+0x5C,0,2);rec[0x5A]=72;CHECK(!makeShot(r,Reg,rec,s));                       // a category the registry does not list: attack 0
+    record(rec);const float slow[3]={1,0,0};std::memcpy(rec+0x70,slow,12);CHECK(!makeShot(r,Reg,rec,s));
+    record(rec);const float bad[3]={NAN,0,0};std::memcpy(rec+0x60,bad,12);CHECK(!makeShot(r,Reg,rec,s));
+    record(rec);std::memset(rec+0x70,0,12);CHECK(!makeShot(r,Reg,rec,s));
+    record(rec);makeShot(r,Reg,rec,s);const double root[3]={100,199,49},rootFar[3]={0,0,0};Shot a=s,b=s;
+    anchorShot(a,root,0.0f);CHECK((a.flags&shotrules::Anchored)&&std::fabs(a.anchor[0]-0)<1e-5&&std::fabs(a.anchor[1]-1)<1e-5&&std::fabs(a.anchor[2]-1)<1e-5);
+    anchorShot(b,rootFar,0.0f);CHECK(!(b.flags&shotrules::Anchored));
+}
+Shot rifle(){Mem g;registry(g);uint8_t rec[0xF0];record(rec);Shot s;makeShot(g.reader(),Reg,rec,s);s.id=1;s.weapon=7;s.magazine=3;s.flags|=shotrules::Muzzle;return s;}
+void preparing(){
+    Mem g;registry(g);auto r=g.reader();Shot s=rifle();const double o[3]={100,200,50};
+    PrepareIn in;in.registry=Reg;in.dummy=0x90000;
+    Prepared p=prepare(r,s,o,in);
+    CHECK(p.ok&&p.why==shotrules::Admit::yes&&p.attack==0x30&&p.weapon==7&&p.magazine==3&&p.a5==0xCAFE&&p.a7==1&&p.r05==2&&p.r58==4&&p.r5A==71&&p.rD1==1&&p.rD0==0x21&&p.r94==2.5f);
+    CHECK(p.actor==0xFFFFFFFFu&&std::fabs(p.target[0]-(100+0.6*150))<1e-3&&std::fabs(p.target[1]-(200+0.8*150))<1e-3&&p.d0.p8==1&&p.ttlMs>=shotrules::TtlMinMs&&p.speed==s.speed);
+    auto with=[&](auto f){PrepareIn x=in;Shot t=s;f(x,t);return prepare(r,t,o,x);};
+    CHECK(with([](PrepareIn& x,Shot&){x.dummy=0;}).why==shotrules::Admit::dummyUnknown&&!with([](PrepareIn& x,Shot&){x.dummy=0;}).ok);
+    CHECK(with([](PrepareIn& x,Shot&){x.on=false;}).why==shotrules::Admit::off);
+    CHECK(with([](PrepareIn& x,Shot&){x.haveBody=false;}).why==shotrules::Admit::noBody);
+    CHECK(with([](PrepareIn& x,Shot&){x.bodyToUsM=300;}).why==shotrules::Admit::farFromUs);
+    CHECK(with([](PrepareIn& x,Shot&){x.originToBodyM=31;}).why==shotrules::Admit::originFar);
+    CHECK(with([](PrepareIn&,Shot& t){t.attack=0x18D;}).why==shotrules::Admit::attack&&with([](PrepareIn&,Shot& t){t.attack=0x191;}).why==shotrules::Admit::attack);   // above 0x18C: the attack registry is not read
+    CHECK(with([](PrepareIn&,Shot& t){t.speed=5;}).why==shotrules::Admit::speed);
+    CHECK(with([](PrepareIn&,Shot& t){t.rec5A=72;}).why==shotrules::Admit::category);                                   // the registry does not list it: the Enqueue would read list[-1]
+    CHECK(with([](PrepareIn& x,Shot&){x.setRoom=false;}).why==shotrules::Admit::setFull&&with([](PrepareIn& x,Shot&){x.duplicate=true;}).why==shotrules::Admit::duplicate&&with([](PrepareIn& x,Shot&){x.ageMs=600;}).why==shotrules::Admit::stale);
+    // ids the registry does not list fall back to none, the bullet still flies
+    Prepared w=with([](PrepareIn&,Shot& t){t.weapon=8;t.magazine=9;});CHECK(w.ok&&w.weapon==0&&w.magazine==0&&w.weaponDropped&&w.magazineDropped);
+    w=with([](PrepareIn&,Shot& t){t.flags=0;});CHECK(w.ok&&w.weapon==0&&w.magazine==0&&!w.weaponDropped);                    // not the first of a pull: no muzzle
+    w=with([](PrepareIn& x,Shot&){x.muzzle=false;});CHECK(w.ok&&w.weapon==0&&w.magazine==3);
+    w=with([](PrepareIn& x,Shot&){x.sound=false;});CHECK(w.ok&&w.weapon==7&&w.magazine==0);
+    Mem noCat;registry(noCat,false);Prepared n=prepare(noCat.reader(),s,o,in);CHECK(!n.ok&&n.why==shotrules::Admit::category);
+    s.rec5A=0;s.recD1=0;CHECK(prepare(noCat.reader(),s,o,in).ok);                                                              // category 0 and no context path is the plain record
+}
+void judging(){
+    Mem g;const uint64_t dummy=0x90000,sam=0x1000,bullet=0x8000,recv=sam+EntityReceiver;shotrules::ReplaySet set;
+    const uint64_t refs[2]={0xAAA0,0xBBB0};set.add(refs,2,100,42,shotrules::KindPeer,5000);
+    g.set<uint64_t>(bullet+BulletOwner,dummy+0x20);g.set<uint64_t>(bullet+BulletRef,0xAAA0);
+    auto r=g.reader();BulletFacts f=judgeBullet(r,bullet,recv,dummy,sam,set,200);
+    CHECK(f.replay&&f.ownerDummy&&f.ourSam&&f.who==42&&f.kind==shotrules::KindPeer&&f.owner==dummy);
+    f=judgeBullet(r,bullet,0x7000,dummy,sam,set,200);CHECK(f.replay&&!f.ourSam);
+    CHECK(!judgeBullet(r,bullet,recv,dummy,sam,set,6000).replay);                              // the entry expired
+    CHECK(!judgeBullet(r,bullet,recv,0,sam,set,200).replay&&!judgeBullet(r,bullet,0,dummy,sam,set,200).replay&&!judgeBullet(r,0,recv,dummy,sam,set,200).replay);   // dummy unknown, no receiver, no bullet
+    g.set<uint64_t>(bullet+BulletOwner,0x61020);f=judgeBullet(g.reader(),bullet,recv,dummy,sam,set,200);CHECK(!f.replay&&!f.ownerDummy);   // the game's own bullet whose freed reference was reused
+    g.set<uint64_t>(bullet+BulletOwner,0);CHECK(!judgeBullet(g.reader(),bullet,recv,dummy,sam,set,200).replay);
+    g.set<uint64_t>(bullet+BulletOwner,dummy+0x20);g.set<uint64_t>(bullet+BulletRef,0xCCC0);CHECK(!judgeBullet(g.reader(),bullet,recv,dummy,sam,set,200).replay);   // the dummy's, not ours
+    g.set<uint64_t>(bullet+BulletRef,0xAAC0);                                                   // 0x20 apart is the same bullet
+    g.set<uint64_t>(bullet+BulletRef,0xAAA0+0x20);CHECK(judgeBullet(g.reader(),bullet,recv,dummy,sam,set,200).replay);
+    // the hit processor
+    g.set<uint64_t>(bullet+BulletRef,0xAAA0);g.set<uint8_t>(bullet+BulletHitFlag,1);g.set<int32_t>(bullet+BulletState,2);
+    CHECK(hitProcReplay(g.reader(),bullet,dummy,set,200));
+    g.set<int32_t>(bullet+BulletState,1);CHECK(!hitProcReplay(g.reader(),bullet,dummy,set,200));
+    g.set<int32_t>(bullet+BulletState,2);g.set<uint8_t>(bullet+BulletHitFlag,0);CHECK(!hitProcReplay(g.reader(),bullet,dummy,set,200));
+    g.set<uint8_t>(bullet+BulletHitFlag,1);CHECK(!hitProcReplay(g.reader(),bullet,0,set,200)&&!hitProcReplay(g.reader(),bullet,0x91000,set,200));
+}
+void filtering(){
+    shotrules::ReplaySet set;const uint64_t refs[1]={0xAAA0};set.add(refs,1,100,42,shotrules::KindPeer,5000);
+    hostiledmg::Budget b;SamIn in;in.dummy=0x90000;in.now=200;in.haveSam=true;in.samRoot[0]=10;in.samRoot[1]=20;in.samRoot[2]=30;
+    samdamage::View v;v.readable=true;v.ref=0xAAA0;v.attacker=0x90000;v.amount=500;v.hit[0]=10.5;v.hit[1]=20;v.hit[2]=31;
+    using samdamage::Verdict;
+    // not a replay: the game's own damage is never touched, whatever else holds
+    samdamage::View own=v;own.ref=0x1234;CHECK(samDecision(own,set,in,b).verdict==Verdict::keep&&samDecision(own,set,in,b).amount<0);
+    own=v;own.attacker=0x70000;CHECK(samDecision(own,set,in,b).verdict==Verdict::keep);        // the reference was reused by the game's own damage
+    SamIn noDummy=in;noDummy.dummy=0;CHECK(samDecision(v,set,noDummy,b).verdict==Verdict::keep);
+    // a replay with hostile mode off: dropped
+    CHECK(samDecision(v,set,in,b).verdict==Verdict::drop);
+    in.hostileOn=true;in.facts.optedIn=in.facts.hostileRun=in.facts.running=in.facts.inWorld=true;
+    auto k=samDecision(v,set,in,b);CHECK(k.verdict==Verdict::keep&&k.amount==hostiledmg::AmountCap);                    // lands, capped
+    samdamage::View ctx=v;ctx.ref=0;ctx.ctx=0xAAA0;CHECK(samDecision(ctx,set,in,b).verdict==Verdict::keep);               // matched by its context
+    hostiledmg::Budget b2;samdamage::View far=v;far.hit[0]=40;CHECK(samDecision(far,set,in,b2).verdict==Verdict::drop);  // not at our Sam
+    SamIn noSam=in;noSam.haveSam=false;CHECK(samDecision(v,set,noSam,b2).verdict==Verdict::drop);
+    samdamage::View unread=v;unread.readable=false;CHECK(samDecision(unread,set,in,b2).verdict==Verdict::drop);
+    SamIn safe=in;safe.facts.safeZone=true;CHECK(samDecision(v,set,safe,b2).verdict==Verdict::drop);
+    SamIn down=in;down.facts.down=true;CHECK(samDecision(v,set,down,b2).verdict==Verdict::drop);
+    SamIn late=in;late.now=9000;CHECK(samDecision(v,set,late,b2).verdict==Verdict::keep);                                // the set entry is gone: not a replay
+}
+void sites(){
+    for(const auto* sp:{&EnqueueSite,&BulletASite,&BulletBSite,&HitProcSite,&BtSite})
+        CHECK(sp->expect.size()>=codepatch::size(sp->form)&&!detour::trampoline(*sp,0x140000000+sp->rva).empty());
+    CHECK(EnqueueSite.rva==0x2916860&&EnqueueSite.expect.size()==12&&BulletASite.expect.size()==14&&BulletBSite.rva==0x2912380&&HitProcSite.expect.size()==13&&BtSite.rva==0x2992d80&&BtSite.expect.size()==13);
+    CHECK(Pins.size()==16);
+    for(const auto& p:Pins)CHECK(p.name&&*p.name&&!p.bytes.empty()&&p.bytes.size()<=100&&p.rva>0x1000&&p.rva<0x5000000);
+    bool create=false;for(const auto& p:Pins)create|=p.rva==RvaCreate&&p.bytes[0]==0x0f&&p.bytes[1]==0xb6;
+    CHECK(create);
+    // no hooked function is also pinned by something that a hook would change
+    for(const auto& p:Pins)for(const auto* sp:{&EnqueueSite,&BulletASite,&BulletBSite,&HitProcSite,&BtSite})CHECK(!(p.rva>=sp->rva&&p.rva<sp->rva+sp->expect.size()));
+}
+}
+int main(){
+    reads();shots();preparing();judging();filtering();sites();
+    if(failures){std::fprintf(stderr,"shotsync test: %u failure(s)\n",failures);return 1;}
+    std::puts("shotsync: all checks passed");return 0;
+}

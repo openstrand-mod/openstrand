@@ -132,6 +132,8 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `others_collision` | bool | false | With `others` and `puppet_probe`: other players' bodies get a collision capsule, so nobody walks through them; the launcher writes true in a group | [doc](features/others.md) |
 | `ride_camera` | bool | false | With `passenger_key` and `others_vehicles`: a passenger's camera follows the vehicle; the launcher writes true in a group | [doc](features/vehicles.md) |
 | `save_guard` | bool | false | With `passenger_key` and `others_vehicles`: no save is written while a passenger rides at a seat; the launcher writes true in a group | [doc](features/vehicles.md) |
+
+| `shot_sync` | bool | true | Other players' gunfire replayed on every screen with the game's own CreateBullet from their drawn bodies, harmless to this world (their own game decides damage); a replay that hits your Sam lands only in hostile mode, capped | [doc](features/shot-sync.md) |
 | `partner_tag` | bool | false | Other players' names over their bodies; requires `puppet_probe` | [doc](features/others.md) |
 | `partner_poses` | bool | true | A downed or caught other player in the game's own poses; false: laid flat | [doc](features/others.md) |
 | `partner_animation` | bool | true | The other players' own animation controls on their bodies | [doc](features/others.md) |

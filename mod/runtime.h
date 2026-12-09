@@ -1871,6 +1871,9 @@ struct Runtime final {
     void tickUi();
     std::filesystem::path handinCommand;mod::handin::Lab handinLab;bool handinArmed=false;
     void tickHandin();
+    // Shot sync (shotsync.h, shotrules.h): ShotsState in runtime_shots.h, held in shotsState and read by mod_runtime_shots.cpp alone.
+    struct ShotsState;mod::FeatureState<ShotsState> shotsState;
+    void tickShots(uint64_t now);
     // story_early_finish (earlyfinish.h). The gate asks inside the game's update: earlyLock is held briefly and never with I/O.
     std::mutex earlyLock;mod::earlyfinish::Finish earlyFinish{uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count())};mod::jobrunner::Caption earlyCaption;
     std::map<uint64_t,bool> earlyGoals;   // an order's destination as last read: one place (true) or several

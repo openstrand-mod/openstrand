@@ -720,6 +720,15 @@ sequence later than the last taken from that source (`later`; mutant `BCAST_CLIE
 a source leaves the roster. Counters: `acts`, `actBytes`, `actsHeld`, `acted`, `actedBytes`, `actRefused`. Delivery is
 unreliable.
 
+### Shots (SHOT)
+
+Types `118` (`SHOT`, player to server) and `119` (`SHOTTED`, server to player) carry a player's own gunfire to the games near, which replay it
+([shot-sync.md](features/shot-sync.md)). They are `ACT` and `ACTED` in every layout and rule (24-byte header, `n` in `1..ShotMax` = 1100,
+opaque payload, the same rejections), with a sequence of their own; the payload is the mod's `SH` container (`mod/shotrules.h`: up to 14 shots of
+54 bytes). Client: `shot(payload, n, now)` at most one per `ShotEveryMs` (50 ms; counters `shots`, `shotBytes`, `shotsHeld`);
+`takeShots()` gives `ActNews` from rostered sources only, never self, in sequence order (`ShotNewsMax` = 128; counters `shotted`,
+`shottedBytes`, `shotRefused`; mutants `BCAST_CLIENT_SHOT_RATE`, `BCAST_CLIENT_SHOT_ORDER`).
+
 ## Tests, mutants and adapter requirements
 
 What each suite checks, in full: [Core suites](../contributing/testing.md#core-core).

@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 68 | 0 | 0 | 0 | 0 | 68 |
+| [New — please test](#new--please-test) | 69 | 0 | 0 | 0 | 0 | 69 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 52 | 2 | 13 | 6 | 1 | 74 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 53 | 2 | 12 | 6 | 1 | 74 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 132 | 2 | 13 | 6 | 2 | 155 |
+| All | 134 | 2 | 12 | 6 | 2 | 156 |
 
 ## New — please test
 
@@ -145,6 +145,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Title flow: load a named save, skip the boot logos, wake a private room (`auto_load`, `skip_logos`; lab)** (id `title-flow`) (shared): In development; needs the game. [status](../STATUS.md#title-flow) · [reference](reference/features/title-flow.md#live-checks)
   - Task: Start a test copy with auto_load set and skip_logos on and check it reaches the save with no menu input; run the lab verbs titleload and roomwake; the spec parse and the splash decision are tested without a game, the title load 0x142624A70, the splash hook and 0x1433CA730 have not been called in one.
   - Test: Setup: a test copy with `"auto_load":"0 0"` and `"skip_logos":true`. Do: launch it. Expect: `TITLE boot-logo skip installed`, no logos, `TITLE auto_load: asked the game to load the save`, the game in the world; `roomwake ID` logs `ROOM roomwake`.
+- **Other players' gunfire seen on every screen (`shot_sync`)** (id `shot-sync`): In development; needs two PCs. [status](../STATUS.md#shot-sync) · [reference](reference/features/shot-sync.md)
+  - Task: Fire a rifle in one game and check the other game shows the shot leaving that player's body and hurts nothing there (built and tested without a game; every detour is unverified live).
+  - Test: Developer test: two games on one group server with `shot_sync` on (the default), the shooter far from any MULE or other character. Do: one player fires a rifle at a wall, then at a MULE. Expect: the other game draws the tracer and impacts from the shooter's body, the other player's Sam takes no damage, the MULE there is not hurt by the replay (the shooter's own game decides its damage), and the log's `SHOTS` line counts replays and dropped hits.
 - **Far players as HUD markers (`player_hud`)** (id `player-hud`): Experimental; needs two PCs. [status](../STATUS.md#player-hud) · [record](VERIFICATION.md#other-players-beyond-the-bodies-drawn-as-hud)
   - Task: Check that a real player who is listed on the map but not drawn as a body gets a HUD marker (the live run drew test markers only), and replace the placeholder icon (the HUD's last-known-MULE icon).
   - Test: Setup: two players on one group server with `map` on in its rules. Do: walk more than 200 m apart. Expect: each sees a marker for the other on the HUD, also through terrain and pinned to the screen edge when off screen, moving as he moves; it goes when he is drawn as a body again.
@@ -335,6 +338,8 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
   - Task: Check that `spawnmode off` gives back every preloaded file, the human units two kinds share too (a live run of 2026-11-25 left them loaded; the fix is built, not run live).
 - **Trap options for spawn and boss traps: hold, route, follow, alert and calm, lifetime, waves, life, weapon, speed, abandon distance (`spawn` options, job format 3, Strandbox)** (id `trap-options`): Experimental; needs the game. [status](../STATUS.md#trap-options) · [record](VERIFICATION.md#trap-options)
   - Task: Check the `mercy` option on a real catch (it acts only on a catch and was not checked live).
+- **Hostile mode: blood and cargo damage and knock-downs between players** (id `hostile-hits`): In development; needs two PCs. [status](../STATUS.md#hostile-hits) · [reference](reference/features/shot-sync.md#hostile-damage-on-our-sam)
+  - Task: Check that in a hostile race another player's replayed shot hurts your Sam by at most 100 and never in a safe zone, and that outside hostile mode it never touches him (built and tested without a game; the game's own damage record, its life layout and vehicle tackles are unverified live).
 - **Death animation for other players (`others_death_pose`)** (id `others-death-pose`): In development; needs two PCs. [status](../STATUS.md#others-death-pose) · [record](VERIFICATION.md#group-play-polish-other-players-death-animation)
   - Task: Run a real death again with the game-free fix (a hidden player whose presence says Down collapses where he was last seen); the first live death showed nothing to the watcher, and the collapse clip and the lying pose on slopes are unknown.
 - **Other players' bodies stop you (`others_collision`)** (id `others-collision`): In development; needs two PCs. [status](../STATUS.md#others-collision) · [record](VERIFICATION.md#vehicles-in-group-play)
@@ -423,8 +428,6 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
   - Task: Research creating an order at runtime: the order cargo, the order's state, the terminal's list, hand-in rewards and save effects.
 - **Hostile mode: cargo knocked off, blocking, the game's tackle** (id `hostile-contact`): Planned; needs the game. [status](../STATUS.md#hostile-contact) · [roadmap](ROADMAP.md#jobs-and-strandbox)
   - Task: Research a shove through the game's own tackle (other players' bodies get a collision capsule from `others_collision` but no damage component; whether it can carry a shove is not tested), then design taking cargo another runner dropped (the handover path) and blocking the line with structures (free build).
-- **Hostile mode: blood and cargo damage and knock-downs between players** (id `hostile-hits`): Planned; needs two PCs. [status](../STATUS.md#hostile-hits) · [reference](reference/features/jobs.md#phase-3-hostile-mode)
-  - Task: Research a fair way to apply a hit to another player's porter (blood, cargo damage, a knock-down); none is allowed between players until one is found.
 - **One colour per player (`player_colours`; not drawn in the game yet)** (id `player-colours`): In development; needs the game. [status](../STATUS.md#player-colours) · [record](VERIFICATION.md#one-colour-per-player-in-group-play)
   - Task: Find a colour control the mod can set for hologram name tags, info-log lines or map icons (no RGB field or setter is known; `mod/game_offsets.md`, Player colour rendering limits), so the colour the server already hands out can be drawn.
 - **Collections without a server** (id `collections-without-server`): Planned; needs the game. [status](../STATUS.md#collections-without-server) · [roadmap](ROADMAP.md#later)

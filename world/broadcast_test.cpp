@@ -723,6 +723,48 @@ static void acts(){
      v=actRaw(2,9,pay);v.push_back(0);v[20]=uint8_t((bc::ActMax+1)&255);v[21]=uint8_t((bc::ActMax+1)>>8);s.raw(b.address,v);}
     CHECK(s.relay->stats().malformed==malformed+3&&acted(a)==1);
 }
+// Shots (core/broadcast.h types 118, 119): a SHOT goes to the players near who are shown the sender and to nobody else, one every
+// relayActEveryMs, with a place for the sender and no rule of the server's; the payload is never read.
+static Buffer shotRaw(uint64_t player,uint32_t sequence,const std::vector<uint8_t>& payload){
+    bc::Act k;k.player=player;k.sequence=sequence;k.payload=payload.data();k.size=payload.size();return bc::encodeShot(k);}
+static void shots(){
+    bool rule=false;RelayConfig config;config.steer=[&]{return rule;};Sim s(config);   // the `enemies` rule is off: shots are not under it
+    auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{10,0,0});auto& c=s.add(3,"Cy",{20,0,0},buildOf(1),ds::GameBuild,bc::Show::Nobody);auto& d=s.add(4,"Di",{1000,0,0});
+    s.run(1000);CHECK(b.sees(1)&&s.relay->shows(2,1)&&s.relay->areNear(3,1)&&!s.relay->shows(3,1)&&!s.relay->areNear(4,1));
+    s.clear();
+    auto shotted=[&](Sim::Peer& p){return p.count(bc::Type::Shotted);};
+    std::vector<uint8_t> pay(bc::ShotMax);for(size_t i=0;i<pay.size();++i)pay[i]=uint8_t(i*17+9);
+    std::vector<uint8_t> small(pay.begin(),pay.begin()+54);
+    CHECK(a.client->shot(small.data(),small.size(),a.clock(s.now)));s.step(10);
+    auto got=b.client->takeShots();
+    CHECK(got.size()==1&&got[0].player==1&&got[0].sequence==1&&got[0].payload==small);
+    CHECK(shotted(b)==1&&shotted(a)==0&&shotted(c)==0&&shotted(d)==0&&c.client->takeShots().empty()&&d.client->takeShots().empty());
+    CHECK(s.relay->stats().shots==1&&s.relay->stats().shotsSent==1&&s.relay->stats().shotBytesIn==bc::ShotHeader+54&&s.relay->stats().shotBytesOut==bc::ShotHeader+54&&s.relay->stats().shotsRefused==0);
+    CHECK(s.relay->stats().acts==0&&b.client->takeActs().empty());   // a shot is not an ACT
+    uint64_t first=s.now;s.now=first+bc::ShotEveryMs-5;s.raw(a.address,shotRaw(1,2,small));
+    CHECK(shotted(b)==1&&s.relay->stats().shotsRefused==1);
+    s.now=first+bc::ShotEveryMs;s.raw(a.address,shotRaw(1,2,small));CHECK(shotted(b)==2&&s.relay->stats().shots==2);
+    s.now+=bc::ShotEveryMs;s.raw(a.address,shotRaw(1,3,pay));
+    got=b.client->takeShots();CHECK(got.size()==2&&got[1].sequence==3&&got[1].payload==pay);
+    auto unknown=s.relay->stats().unknownSource,spoofed=s.relay->stats().spoofed;
+    s.now+=bc::ShotEveryMs;s.raw(Stranger,shotRaw(1,6,small));s.raw(c.address,shotRaw(1,6,small));s.raw(d.address,shotRaw(2,6,small));
+    CHECK(s.relay->stats().unknownSource==unknown+1&&s.relay->stats().spoofed==spoofed+2&&shotted(b)==3&&shotted(a)==0);
+    s.now+=bc::ShotEveryMs;CHECK(b.client->shot(small.data(),small.size(),b.clock(s.now)));s.step(10);
+    CHECK(shotted(a)==1&&shotted(c)==0&&shotted(d)==0&&a.client->takeShots().size()==1);
+    // The rate is each player's own, and one player's ACT does not spend his shot's turn.
+    s.now+=bc::ShotEveryMs;CHECK(a.client->act(small.data(),small.size(),a.clock(s.now)));
+    s.now+=1;s.raw(a.address,shotRaw(1,8,small));CHECK(shotted(b)==4);
+}
+// No place for the sender: a SHOT before the relay has any presence of him is refused (and counted), never sent on.
+static void shotsNoPlace(){
+    Sim s;auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{10,0,0});
+    s.run(1000);s.clear();
+    auto& e=s.place(5);{bc::ClientConfig c;c.id=5;c.token="group";c.nickname="Eve";c.build=buildOf(1);c.game=ds::GameBuild;e.client=std::make_unique<bc::Client>(c,s.sender(&e));}
+    s.step(300);CHECK(e.client->online());
+    std::vector<uint8_t> small(40,7);
+    s.raw(e.address,shotRaw(5,1,small));
+    CHECK(s.relay->stats().shotsRefused==1&&s.relay->stats().shots==0&&b.client->takeShots().empty()&&a.client->takeShots().empty());
+}
 // No place for the sender: an ACT before the relay has any presence of him is refused (and counted), never sent on.
 static void actsNoPlace(){
     Sim s;auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{10,0,0});
@@ -865,7 +907,7 @@ static void nearConvoy(){
 }
 
 int main(){
-    marks();signalsRelay();casePokeRelay();rescueRelay();scansRelay();carryRelay();raceRelay();jobRelay();hostileRelay();spots();steers();acts();actsNoPlace();steerBudget();
+    marks();signalsRelay();casePokeRelay();rescueRelay();scansRelay();carryRelay();raceRelay();jobRelay();hostileRelay();spots();steers();acts();actsNoPlace();shots();shotsNoPlace();steerBudget();
     interest();teleport();shownState();senders();orderAndStamp();modesAndBuilds();batching();crowd();
     nearCap();nearConvoy();nearHysteresis();showChoice();hundred();
     if(failures)return 1;
