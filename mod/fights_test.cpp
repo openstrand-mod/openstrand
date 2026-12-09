@@ -325,7 +325,39 @@ static void unreadCatcher(){
     s.hit(a,10);s.run(1000);CHECK(o.game.lives().size()==2&&near(o.game.lives()[0],100)&&near(o.game.lives()[1],30));
     o.game.unread=SIZE_MAX;s.run(1500);CHECK(near(o.game.lives()[0],90)&&near(o.game.lives()[1],30)&&near(life(a),90));
 }
+// The owner's fight ends and its cleared sphere comes a moment later (live 2026-12-06: s1's kill was told as lost and the
+// visitors' copies sent back): the end waits for the sphere; with none it is a loss after fights::ClearWaitMs.
+static void lateClear(){
+    {Sim s;auto& o=s.add(1,{0,0,0},true,false);auto& a=s.add(2,{5,0,0},false,true);
+     s.run(1500);o.game.start(1);s.run(1500);CHECK(a.fights->joined()&&a.game.active());
+     o.game.hit(0,99.5f);s.run(500);o.game.fall();s.run(1200);CHECK(a.game.active()&&a.game.sentBack==0);
+     o.game.clear();s.run(2500);
+     CHECK(!a.game.active()&&a.game.cleared()==1&&a.game.sentBack==0&&a.fights->role()==fights::Role::None);}
+    {Sim s;auto& o=s.add(1,{0,0,0},true,false);auto& a=s.add(2,{5,0,0},false,true);
+     s.run(1500);o.game.start(1);s.run(1500);CHECK(a.fights->joined()&&a.game.active());
+     o.game.hit(0,99.5f);s.run(500);o.game.fall();s.run(fights::ClearWaitMs+2500);
+     CHECK(!a.game.active()&&a.game.cleared()==0&&a.game.sentBack==1&&a.fights->role()==fights::Role::None);}
+}
+// A visitor outside the catcher territory gets no fight from the game (live 2026-12-06): his copy is asked for at the
+// owner's place, again every fights::BringRetryMs, until it comes up.
+static void bringAgain(){
+    Sim s;auto& o=s.add(1,{10,0,20},true,false);auto& a=s.add(2,{30,0,20},false,true);a.game.bringable=true;a.game.bringFails=3;
+    {fights::Settings v;v.join=true;a.fights=std::make_unique<fights::Fights>(v,a.game.api(),[](const std::string&){});}
+    s.run(1500);o.game.start(1);s.run(1500);CHECK(a.fights->role()==fights::Role::Visitor&&!a.game.active());
+    s.run(4*fights::BringRetryMs+1000);
+    CHECK(a.game.active()&&a.game.brought.size()==4&&a.fights->shown());
+    for(auto& p:a.game.brought)CHECK(near(float(p[0]),10)&&near(float(p[2]),20));   // the owner's place, not his
+    o.game.hit(0,40);s.run(1500);CHECK(near(life(a),60));
+}
+// A copy that never came up (every ask refused) and a visit that ends: this game owns its next fight and offers it.
+static void phantomCopy(){
+    Sim s;auto& o=s.add(1,{0,0,0},true,true);auto& a=s.add(2,{5,0,0},true,true);a.game.deaf=true;
+    s.run(1500);o.game.start(1);s.run(1500);CHECK(a.fights->joined()&&!a.game.active());   // asked, nothing came
+    o.game.end(false);s.run(2500);CHECK(a.fights->role()==fights::Role::None&&!a.fights->shown());
+    a.game.deaf=false;a.game.start(1);s.run(1500);CHECK(a.fights->role()==fights::Role::Owner&&o.fights->role()==fights::Role::Visitor);
+}
 int main(){
+    lateClear();bringAgain();phantomCopy();
     unreadCatcher();areas();lostVisit();manyHandoffs();successorIdReuse();pendingHitBeforeState();formats();ten();ownerLeaves();ownFirst();floor();rejoin();boss();
     if(failures)return 1;
     std::puts("fights ok");return 0;

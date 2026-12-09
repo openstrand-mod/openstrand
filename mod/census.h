@@ -48,6 +48,7 @@ struct Actor {
     bool uuidRead=false;std::array<uint8_t,16> uuid{};   // the locator's ObjectUUID (uuidRead: a locator, read)
     uint32_t state=0,flags=0;                        // MULE: life state +0xea0, flags +0xea4; gazer: flags +0x1b4
     float life=0;                                    // gazer: life +0x180
+    uint32_t cause=0;                                // gazer: defeat cause +0xcc
     uint32_t phase=0;                                // camp: phase +0x214
     bool identified() const {return uuidRead&&uuid!=std::array<uint8_t,16>{};}
 };
@@ -132,7 +133,7 @@ public:
                 std::memcpy(x.rotation.data(),block.data()+game::GameActor::Rotation,36);std::memcpy(&x.locator,block.data()+game::GameActor::Locator,8);
                 std::memcpy(&x.entityRef,block.data()+game::GameActor::EntityWeak,8);
                 if(kind==Kind::Mule){std::memcpy(&x.state,block.data()+game::DSMuleGameActor::LifeState,4);std::memcpy(&x.flags,block.data()+game::DSMuleGameActor::LifeFlags,4);}
-                if(kind==Kind::Gazer){std::memcpy(&x.life,block.data()+game::DSGazerGameActor::Life,4);std::memcpy(&x.flags,block.data()+game::DSGazerGameActor::Flags,4);}
+                if(kind==Kind::Gazer){std::memcpy(&x.life,block.data()+game::DSGazerGameActor::Life,4);std::memcpy(&x.flags,block.data()+game::DSGazerGameActor::Flags,4);std::memcpy(&x.cause,block.data()+game::DSGazerGameActor::Cause,4);}
                 if(kind==Kind::Camp)std::memcpy(&x.phase,block.data()+game::DSMuleCPGameActor::Phase,4);
                 if(x.locator)x.uuidRead=uuids_?uuids_->get(*s_,x.locator,x.uuid):s_->read(x.locator+game::GameActorLocator::UUID,x.uuid.data(),16);
                 if(!x.uuidRead)x.uuid={};

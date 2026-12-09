@@ -930,7 +930,13 @@ namespace mod_runtime {
 #ifdef MOD_FAKE_NETWORK
             api=fakeBts.api();
 #else
-            try{api.command=mod::bts::nativeCatcher(*sampler);api.hurt=mod::bts::nativeHurt(*sampler);api.destroy=mod::bts::nativeDestroy(*sampler);}
+            try{api.command=mod::bts::nativeCatcher(*sampler);api.hurt=mod::bts::nativeHurt(*sampler);api.destroy=mod::bts::nativeDestroy(*sampler);
+                // The copy at the owner's fight place (the relay's axes x, y up, z; the game's x, y flat, z up). Without the
+                // pinned calls the copy is brought at this porter as before.
+                try{auto bring=mod::bts::nativeBring(*sampler);
+                    api.bring=[bring](const std::array<double,3>& p,std::string& why){
+                        auto b=bring({p[0],p[2],p[1]});why=mod::bts::bringText(b);return b==mod::bts::Bring::Started;};}
+                catch(const std::exception& e){note((std::string("FIGHT the copy is brought at this porter: ")+e.what()+"\n").c_str());}}
             catch(const std::exception& e){if(!fightsTold){fightsTold=true;note((std::string("FIGHT unavailable: ")+e.what()+"\n").c_str());health.refuse("host_fights","fights cannot be shared here (the game's fight calls differ)",mod::nowMs());}return;}
             // A shown copy sent back: the catcher command 1, and the cleared sphere it adds taken out again by the
             // keep-clear window of catcherat_end 101 (tickSpawners), so the visitor's world keeps no cleared area.

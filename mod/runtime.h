@@ -1586,7 +1586,7 @@ struct Runtime final {
     mod::roads::Api roadApi;bool roadTried=false;
     std::function<uint32_t(const mod::voidout::Crater&)> voidAdd;
     mod::bts::GazerSync gazerSync;std::function<void(const mod::bts::Catcher&,float)> btHurt;
-    std::function<void(uint64_t)> btDestroy;std::function<void(uint8_t)> btCatcher;uint64_t btApplied=0;bool btTried=false;
+    std::function<void(uint64_t)> btDestroy;std::function<void(uint64_t,uint32_t)> btDestroyAs;std::function<void(uint8_t)> btCatcher;uint64_t btApplied=0;bool btTried=false;
     mod::enemies::Sync enemySync;std::function<void(uint64_t,uint8_t)> enemyDefeat;
     mod::enemies::CampSync campSync;std::function<void(const std::array<uint8_t,16>&)> campAlert;
     uint64_t enemyApplied=0;bool enemyTried=false;std::map<uint64_t,uint64_t> enemyRetry;

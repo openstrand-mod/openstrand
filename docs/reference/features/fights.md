@@ -38,6 +38,18 @@ MULEs down, camp alarms, voidout craters and MULE positions (they are the world'
   cleared command when the owner's state says cleared, or sent back without a cleared area when the visit ends
   without a clear. Positions are not shared: where the visitor's catchers and gazers are, and what his BTs do, is
   his game's.
+- **Where the copy is brought.** The game starts a catcher fight only for a place inside a BT territory, and the
+  catcher command uses this porter's place. A visitor near the owner but outside the territory (live: 164 and 170 m
+  from the centre of a territory of radius 160, the owner at 132 m) got no copy. The copy is therefore brought at the
+  owner's place, the place the fight was announced with, with the command's own checks and start (`bts::nativeBring`,
+  `game_offsets.md` "A shown fight brought at the owner's place"); without it the command 0 is used. When nothing
+  starts (a fight already runs here, a cleared sphere, no territory) it is asked again every 2 s while the visit lasts,
+  and the log says why once. A fight that came up within 3 s of a request is the copy.
+- **A copy that never ran** is not a copy: when the shown fight is not running at the end of a visit, nothing is sent
+  back and this game's own fights are hosted as usual.
+- **A kill's cleared area comes late.** The owner's game writes its cleared sphere a few seconds after its catcher's
+  life reaches zero (the death animation). A fight that ends with every catcher at 1% or less waits up to 10 s for the
+  sphere before it is reported; with no sphere by then it is lost.
 - **A visitor sends** (format 1, all counted since he joined): the life his own hits took off each catcher of his copy,
   whether his hit killed it, how often he was caught (`vitals.h`; logged by the owner, nothing else yet), and the
   gazers destroyed in his world (at most 16).

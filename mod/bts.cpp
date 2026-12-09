@@ -10,7 +10,7 @@ uint64_t key(const std::array<uint8_t,16>& uuid){return enemykey::prefixKey(uuid
 std::vector<Gazer> readGazers(const census::Census& c,bool dynamicToo){
     std::vector<Gazer> out;
     for(const auto& a:c.actors(census::Kind::Gazer)){
-        Gazer g;g.address=a.address;g.life=a.life;g.flags=a.flags;g.lod=a.lod;
+        Gazer g;g.address=a.address;g.life=a.life;g.flags=a.flags;g.lod=a.lod;g.cause=a.cause;
         if(!a.locator){if(dynamicToo)out.push_back(g);continue;}
         if(!a.uuidRead)continue;
         // A locator whose UUID is zero names nothing another game can find: such a gazer is listed only with the
@@ -165,11 +165,65 @@ std::function<void(const Catcher&,float)> nativeHurt(discovery::Sampler& s){
     (void)s;throw std::runtime_error("native BTs need the game");
 #endif
 }
+namespace {constexpr uint32_t Causes[]={0,0,CauseHematic,0x74fb05ee,0x1322187,0x5414860d};}
+int64_t causeCode(uint32_t cause){
+#ifndef MUTANT_BT_CAUSE_LOST
+    for(int64_t i=2;i<int64_t(sizeof Causes/sizeof *Causes);++i)if(Causes[i]==cause)return i;
+#endif
+    return 1;}
+uint32_t causeOf(int64_t code){return code>=2&&code<int64_t(sizeof Causes/sizeof *Causes)?Causes[code]:0;}
+std::function<void(uint64_t,uint32_t)> nativeDestroyAs(discovery::Sampler& s){
+#ifdef _WIN32
+    return [&s](uint64_t actor,uint32_t cause){
+        float life=0;if(!actor||!s.read(actor+0x180,&life,4)||!(life>0))return;
+        // The killer is this game's own player (the id the actor manager's vfunc +0x40 reads from image+0x7bfcfc8): the death
+        // notify 0x1b2cbb70 (0x29a3670) is sent only when actor +0xd0 is that id, and a mission counts the kill on it.
+        if(cause){uint32_t self=0;
+            if(s.read(s.base+0x7bfcfc8,&self,4))*reinterpret_cast<volatile uint32_t*>(actor+0xd0)=self;
+            *reinterpret_cast<volatile uint32_t*>(actor+0xcc)=cause;}
+        *reinterpret_cast<volatile float*>(actor+0x180)=0.f;
+    };
+#else
+    (void)s;throw std::runtime_error("native BTs need the game");
+#endif
+}
 std::function<void(uint64_t)> nativeDestroy(discovery::Sampler& s){
 #ifdef _WIN32
     return [&s](uint64_t actor){
         float life=0;if(!actor||!s.read(actor+game::DSGazerGameActor::Life,&life,4)||!(life>0))return;
         *reinterpret_cast<volatile float*>(actor+game::DSGazerGameActor::Life)=0.f;
+    };
+#else
+    (void)s;throw std::runtime_error("native BTs need the game");
+#endif
+}
+const char* bringText(Bring b){
+    switch(b){case Bring::Started:return "started";case Bring::Running:return "a fight runs here already";
+        case Bring::Cleared:return "the place is in a cleared sphere";default:return "no catcher territory holds the place";}}
+std::function<Bring(const std::array<double,3>&)> nativeBring(discovery::Sampler& s){
+#ifdef _WIN32
+    // Pinned by their first bytes (build 13300582): the fight start, the actor lookup, "a fight runs", "in a cleared sphere".
+    struct Pin {uint64_t rva;uint8_t bytes[10];};
+    static const Pin pins[]={{0x29fafb0,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10}},{0x22fa980,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18}},
+                             {0x2a15050,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20}},{0x2a158e0,{0xc5,0xfb,0x10,0x52,0x10,0xc5,0xfb,0x10,0x4a,0x08}}};
+    for(auto& p:pins){uint8_t got[10]{};if(!s.read(s.base+p.rva,got,10)||std::memcmp(got,p.bytes,10))throw std::runtime_error("catcher bring function differs");}
+    return [&s](const std::array<double,3>& place){
+        uint64_t manager=0,actors=0;
+        if(!s.read(s.base+0x7bee060,&manager,8)||!manager||!s.read(s.base+0x7bbb8c0,&actors,8)||!actors)return Bring::NoTerritory;
+        if(reinterpret_cast<bool(*)(uint64_t)>(s.base+0x2a15050)(manager))return Bring::Running;
+        double at[3]={place[0],place[1],place[2]};
+        if(reinterpret_cast<bool(*)(uint64_t,const double*)>(s.base+0x2a158e0)(manager,at))return Bring::Cleared;
+        // The request: the place (3 f64) and the default rotation the command copies (0x4591d70, 36 bytes).
+        alignas(16) uint8_t request[0x40]{};std::memcpy(request,at,24);
+        if(!s.read(s.base+0x4591d70,request+24,36))return Bring::NoTerritory;
+        uint32_t id=reinterpret_cast<uint32_t(*)(uint64_t,const void*,uint8_t,uint8_t,uint32_t)>(s.base+0x29fafb0)(manager,request,8,0,1);
+        uint64_t actor=reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(s.base+0x22fa980)(actors,id&0x1fffff);
+        uint64_t vtable=0;
+        if(!actor||!s.read(actor,&vtable,8)||vtable!=s.base+0x3daf3e8)return Bring::NoTerritory;
+        *reinterpret_cast<volatile uint64_t*>(actor+0xe0)|=0x800000000000ull;
+        *reinterpret_cast<volatile uint8_t*>(manager+0x112)=1;
+        uint8_t prepared=0;if(s.read(manager+0x110,&prepared,1)&&prepared)*reinterpret_cast<volatile uint8_t*>(manager+0x111)=1;
+        return Bring::Started;
     };
 #else
     (void)s;throw std::runtime_error("native BTs need the game");

@@ -61,6 +61,15 @@ Fights::Fights(Settings s,Api a,std::function<void(const std::string&)> log):set
 void Fights::tick(const Local& l,bc::Client& client,uint64_t now){
     bool readable=l.fights.readable,active=readable&&l.fights.active>0;
     rose_=primed_&&readable&&active&&!active_;fell_=primed_&&readable&&!active&&active_;won_=primed_&&readable&&l.fights.cleared>cleared_;
+#ifndef MUTANT_FIGHT_CLEAR_SAME_LOOK
+    // The cleared sphere follows the end by a moment: an end with no sphere yet waits ClearWaitMs for it (won_ then, late).
+    // Only a fight whose catchers were all but dead at the last look waits (a kill); one that ended with life left (the
+    // porter got away, voided out) is a loss at once.
+    bool dying=!catchers_.empty()&&std::all_of(catchers_.begin(),catchers_.end(),[](const bts::Catcher& c){return c.percent<=KillLife;});
+    if(fell_&&!won_&&dying){fellAt_=now?now:1;clearedAtFall_=l.fights.cleared;fell_=false;}
+    else if(fellAt_&&readable&&(active||l.fights.cleared>clearedAtFall_||now>=fellAt_+ClearWaitMs)){
+        fell_=true;won_=!active&&l.fights.cleared>clearedAtFall_;fellAt_=0;}
+#endif
     // Each catcher at a fixed place while the fight runs (bts::Slots): one not read at a look is a gap (life 0, its last
     // percent), so no other catcher takes its place in the lives, the damage or the writes.
 #ifndef MUTANT_FIGHT_SLOTS
@@ -87,6 +96,11 @@ void Fights::tick(const Local& l,bc::Client& client,uint64_t now){
         if(!copy_){endCopy_=false;if(endWaits_)log_("FIGHT the fight shown here ended by itself: nothing is sent back\n");}
 #ifndef MUTANT_FIGHT_END_LOADING
         else if(!readable||!l.available){if(!endWaits_){endWaits_=true;log_("FIGHT the fight shown here is sent back when this porter is in play again\n");}}
+#endif
+#ifndef MUTANT_FIGHT_PHANTOM_COPY
+        // A copy asked for that never ran here (or ended unseen): nothing to send back, and this game is free to own a
+        // fight again (live 2026-12-06: s0's own catch was never offered after a visit whose copy did not come up).
+        else if(!active){endCopy_=false;copy_=made_=false;log_("FIGHT the fight shown here is not running: nothing is sent back\n");}
 #endif
         else{endCopy_=false;sendCopyBack("the visit is over",active);}}
     host(l,client,now);
@@ -189,6 +203,7 @@ void Fights::visit(const Local& l,bc::Client& client,uint64_t now){
     // A visit to the fight visited last goes on counting from where it was (the owner takes what is new only).
     bool again=lastVisit_==std::make_pair(best->owner,best->info.fight);
     role_=Role::Visitor;owner_=best->owner;fight_=best->info.fight;joined_=false;commanded_=shownOnce_=false;state_.reset();
+    place_=best->info.place;bringAt_=0;bringWhy_.clear();
     if(!again){mine_=Report{};sent_=Report{};
         mine_.token=common::random64();}
     lastVisit_={owner_,fight_};sentOnce_=false;last_.clear();caught_=l.caught;alive_.clear();
@@ -258,8 +273,24 @@ void Fights::applyState(const State& s,const Local& l,bc::Client& client,uint64_
     if(s.phase==Phase::Running){
         if(!copy_){
             if(shownOnce_)return;   // one copy a visit: his copy ended (his kill, or he got away) and the owner's goes on
+#ifndef MUTANT_FIGHT_BRING_ONCE
+            // A fight that came up right after an ask is the copy (the game may make it a moment after the call).
+            if(active&&bringAt_&&now<bringAt_+BringSettleMs){copy_=made_=shownOnce_=true;copyAt_=now;log_("FIGHT the fight shown here came up\n");return;}
+#endif
             if(active){++counters_.ownFirst;release(client,now,"a fight of this game's own runs here",true);return;}
-            api_.command(0);++counters_.commands;copy_=made_=shownOnce_=true;copyAt_=now;
+#ifndef MUTANT_FIGHT_BRING_ONCE
+            if(bringAt_&&now<bringAt_+BringRetryMs)return;
+#endif
+            ++counters_.commands;bringAt_=now?now:1;
+            std::string why;bool started=true;
+            if(api_.bring)started=api_.bring(place_,why);else api_.command(0);
+#ifdef MUTANT_FIGHT_BRING_ONCE
+            started=true;
+#endif
+            if(!started){
+                if(why!=bringWhy_){bringWhy_=why;log_("FIGHT the owner's fight runs, but no fight could be started here to show it yet ("+why+"): asked again while the visit lasts\n");}
+                return;}
+            copy_=made_=shownOnce_=true;copyAt_=now;
             log_("FIGHT the owner's fight runs: a catcher fight is started here to show it\n");
             return;}
         // The copy's catchers down to the owner's life: never up, never below the floor, and not counted as this
@@ -350,6 +381,8 @@ void Sandbox::hit(size_t i,float p){
     if(!active_||i>=lives_.size())return;
     lives_[i]-=p;if(lives_[i]<=0){active_=false;lives_.clear();++cleared_;}}
 void Sandbox::end(bool cleared){if(!active_)return;active_=false;lives_.clear();if(cleared)++cleared_;}
+void Sandbox::fall(){if(!active_)return;active_=false;lives_.clear();}
+void Sandbox::clear(){++cleared_;}
 void Sandbox::gazer(uint64_t key,float life){gazers_[key&((uint64_t(1)<<52)-1)]=life;}
 void Sandbox::kill(uint64_t key){auto it=gazers_.find(key);if(it!=gazers_.end())it->second=0;}
 float Sandbox::life(uint64_t key) const {auto it=gazers_.find(key);return it==gazers_.end()?-1.f:it->second;}
@@ -360,10 +393,13 @@ Local Sandbox::local(const std::array<double,3>& at,bool available) const {
     l.available=available;l.at=at;l.dead=dead;l.caught=caught;l.boss=boss;return l;}
 Api Sandbox::api(){
     Api a;
-    a.command=[this](uint8_t c){commands.push_back(c);if(c==0)start(1);else if(c==1)end(true);};
+    a.command=[this](uint8_t c){commands.push_back(c);if(c==0&&!deaf)start(1);else if(c==1)end(true);};
     a.sendBack=[this]{++sentBack;end(false);};
     // A life of zero or less written from outside makes the catcher unkillable (game_offsets.md, "Catcher life").
     a.hurt=[this](const bts::Catcher& c,float p){size_t i=size_t(c.life-0x1000);if(!active_||i>=lives_.size())return;lives_[i]=p;++writes;if(!(p>0))++unkillable;};
+    if(bringable)a.bring=[this](const std::array<double,3>& p,std::string& why){
+        if(bringFails>0){--bringFails;why="no catcher territory holds the place";brought.push_back(p);return false;}
+        brought.push_back(p);commands.push_back(0);start(1);return true;};
     a.destroy=[this](uint64_t address){uint64_t k=address-0x100000;auto it=gazers_.find(k);if(it!=gazers_.end()&&it->second>0){it->second=0;destroyed.push_back(k);}};
     return a;}
 }

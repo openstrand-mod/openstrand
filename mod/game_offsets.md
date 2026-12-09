@@ -2227,6 +2227,47 @@ Pinned build 13300582 (SHA-256 checked), objdump, `.pdata` bounds and rel32/poin
   be written (the catcher would be unkillable); the mod leaves 0.05.
 - A cleared sphere is {x, y, encounter radius, countdown from 300}; it goes when the countdown ends.
 
+## A shown fight brought at the owner's place
+
+**Evidence:** Static (build 13300582); the territory finding and the late cleared sphere seen live (2026-12-06, three games
+in order 15's BT area). The bring itself is new and not yet seen live.
+
+- The catcher command 0 (BringCatcher, `0x2a928c0`) starts a fight around the caller's own porter: it leaves when a fight
+  runs (`0x2a15050(manager)`) or the porter stands in a cleared sphere (`0x2a158e0(manager, place)`), then calls
+  `0x29fafb0(manager, request, 8, 0, 1)` with request = the place (3 doubles) followed by the 36 bytes of the default
+  rotation at `image+0x4591d70` (an identity 3x3 of floats). The game picks the territory that holds the place
+  (`0x2a0b790`, the territory's sphere or shape); with none nothing starts.
+- The returned id's low 21 bits name the actor (`0x22fa980(*(image+0x7bbb8c0), id & 0x1fffff)`). When it is a catcher
+  actor (vtable `image+0x3daf3e8`) the command sets actor `+0xe0` bit 47 and the manager's `+0x112` (and `+0x111` when
+  `+0x110` is set). nativeBring (bts.cpp) does the same at a place of the caller's.
+- Territories: manager `+0x308` count, `+0x310` pointers; a territory's `+0x20` centre (3 doubles), `+0x80` radius
+  (float), `+0x1e0` shape. Order 15's area NW of Capital Knot City is centred near 914,1211 with radius 160: two
+  visitors 164 and 170 m from the centre got no fight from command 0 while the owner, 132 m away, fought one. A visitor's
+  copy is therefore brought at the owner's place (the fight's announced place), asked again every 2 s while the visit lasts.
+- The cleared sphere comes a few seconds after the catcher's life reaches zero (the death animation), not with it: the
+  fight reads as ended without a clear for that time. A fight that ends with its catchers at 1% or less waits up to 10 s
+  for the sphere before it is called lost.
+
+## A gazer's defeat cause
+
+**Evidence:** Static (DSGazerGameActor::vfunc_28 at `0x2995210`, build 13300582); the cause seen live 2026-12-07 (the
+kill fact set in all three games).
+
+- When a gazer's life (`+0x180`) falls to zero after being above it (the previous life is kept at `+0x2b0`), its update
+  sends MsgMissionNpcDefeat and then MsgMissionGameActorNotify with identifier `0x70961472` and Parameter0 = actor
+  `+0xcc`, the cause of the last damage (`0x523d4dc0` hematic; the update also compares `0x74fb05ee`, `0x1322187` and
+  `0x5414860d`).
+- A mission's script matches the cause: order 15 counts its gazer kill only with the hematic cause after its walk-in fact.
+- When the gazer is removed (DSGazerGameActor::vfunc_30, `0x2996f01`) with its life at zero or below, `0x29a3670` sends the
+  death notify (identifier `0x1b2cbb70`; order 15 then writes todo 02) only when the actor's flags `+0x1b4` have none of
+  `0x8400100` and actor `+0xd0` (the last attacker's id; `0x1fffff` none) equals the local player's id, which the actor
+  manager's vfunc `+0x40` (`0x2f0fe20`) reads from `image+0x7bfcfc8` (0 in every game seen). Live 2026-12-07: with the
+  cause alone the other games set the kill fact but not todo 02; their +0xd0 was still `0x1fffff`.
+- The mod destroys a gazer by writing its life to zero, so the other games' notify carried their own `+0xcc`. The killer's
+  game now sends the cause as a small code with the gazer event (2 hematic, 3 to 5 the others, 1 unknown), and the
+  receiving games write it to `+0xcc`, and their own player's id to `+0xd0`, before the life (bts.cpp causeCode,
+  nativeDestroyAs). Old mods send 1, which leaves the receiving game's own cause and attacker.
+
 ## BTs: the gazer and catcher managers
 
 **Evidence:** Static; the reads confirmed live (2026-11-12).
