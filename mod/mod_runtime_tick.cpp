@@ -471,6 +471,9 @@ namespace mod_runtime {
     Runtime::~Runtime() {
         running=false;if(ticker.joinable())ticker.join();if(worker.joinable())worker.join();
         mod::missionsteps::uninstall();mod::worldcargo::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        // Capsules out of the world while their bodies still exist; the camera detours and the save kick's slot back before this module goes.
+        try{if(collide&&collideApi)collide->releaseAll(*collideApi);}catch(...){}
+        try{mod::ridecam::uninstall();mod::saveguard::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));}catch(...){}
         stopHandPrompt("shutdown",mod::nowMs());
         try{for(const auto& line:mod::hudrow::rowShutdown())note((line+"\n").c_str());}catch(...){}   // restore HUD hooks and glyph opacity before unload
         try{shutdownStoryDialogs();}catch(...){}   // a dialogue of ours closed, its two handler slots back

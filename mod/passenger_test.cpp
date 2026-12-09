@@ -17,6 +17,8 @@ int main(){
       { Rider r=on();Look l=near();l.mover=Held;CHECK(r.tick(l)==Do::Nothing);CHECK(r.tick(near(true))==Do::GetOff&&!r.riding()); }
       { Rider r=on();Look l=near();l.partnerInTruck=false;CHECK(r.tick(l)==Do::GetOff&&r.why()=="the partner got out"); }
       { Rider r=on();Look l=near();l.truck=0x8000;CHECK(r.tick(l)==Do::GetOff); }
+      { Rider r=on();Look l=near();l.saveOff=true;CHECK(r.tick(l)==Do::GetOff&&r.why()=="the game is saving"&&!r.riding()); }   // the save guard asks
+      { Rider r;Look l=near(true);l.saveBusy=true;CHECK(r.tick(l)==Do::Nothing&&!r.riding());l.saveBusy=false;CHECK(r.tick(l)==Do::GetOn); }   // no boarding while a save is busy
       { Rider r=on();Look l=near();l.truck=0;l.partnerInTruck=false;CHECK(r.tick(l)==Do::GetOff); }
       { Rider r=on();Look l=near();l.permitted=false;CHECK(r.tick(l)==Do::GetOff); }
       { Rider r=on();Look l=near();l.distance=50;l.mover=Held;CHECK(r.tick(l)==Do::Nothing&&r.riding()); }   // far from where he got on: still riding

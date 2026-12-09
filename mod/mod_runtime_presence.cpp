@@ -152,6 +152,40 @@ namespace mod_runtime {
         }
         if(mod::repguard::installed()&&now>=repGuardNotedAt+60000){repGuardNotedAt=now;note(("BODY guard: "+std::to_string(mod::repguard::skipped())+" cargo display updates skipped on "+std::to_string(es.size())+" bodies\n").c_str());}
     }
+    // Other players' bodies get a capsule of the game's own kind near this porter (config others_collision; collide.h). Each
+    // tick: who is near, which capsules are in the world, where each is put. Nothing while a game event or a menu is on.
+    void Runtime::tickCollision(const mod::puppet::Anchor& anchor,bool blocked,const std::vector<mod::others::Shown>& shown,uint64_t now){
+        if(!config.othersCollision||!otherBodies||!sampler)return;
+#ifdef MOD_MUTANT_COLLISION_NEVER
+        return;
+#endif
+        if(!collide)collide=std::make_unique<mod::collide::Capsules>();
+        collidePorter=anchor.entity;
+        if(!collideApi&&!collideFailed){
+#ifdef MOD_FAKE_NETWORK
+            collideApi=fakeCollideApi();
+#else
+            try{collideApi=mod::collide::nativeApi(*sampler,[this]{return collidePorter;},[this](const std::string& s){note(s.c_str());});note("COLLIDE native calls checked\n");}
+            catch(const std::exception& e){collideFailed=true;note((std::string("COLLIDE unavailable: ")+e.what()+"\n").c_str());
+                health.unavailable("others_collision","other players' bodies do not stop you here (the game's collision calls differ)",mod::nowMs());}
+#endif
+        }
+        if(!collideApi)return;
+        mod::collide::Sam sam;sam.ok=anchor.entity&&anchor.pose.available&&anchor.pose.coherent;
+        if(sam.ok)sam.at=mod::puppet::transform(anchor.pose).position;
+        if(blocked)sam.blocked="off: a game event, menu or cutscene is on";
+#ifndef MOD_FAKE_NETWORK
+        else if(!mod::collide::samCapsuleInWorld(*sampler,anchor.entity))sam.blocked="off: the porter's own capsule is not in the world (a ladder, a zipline)";
+#endif
+        std::vector<mod::collide::Body> bodies;bodies.reserve(shown.size());
+        for(auto& s:shown){
+            mod::collide::Body b;b.key=s.id;b.entity=otherBodies->entity(s.id);b.shown=s.visible&&b.entity;b.inVehicle=s.render.state.vehicle!=0;
+            if(b.entity){auto p=mod::puppet::readEntityPose(*sampler,b.entity);b.posOk=p.available&&p.coherent;if(b.posOk)b.at=mod::puppet::transform(p).position;}
+            bodies.push_back(b);}
+        collide->tick(sam,bodies,[this](uint64_t e)->std::optional<mod::puppet::Transform>{auto p=mod::puppet::readEntityPose(*sampler,e);
+            if(!(p.available&&p.coherent)){return std::nullopt;}
+            return mod::puppet::transform(p);},*collideApi,now,[this](const std::string& row){note(row.c_str());});
+    }
     void Runtime::tickOthers(const mod::puppet::Anchor& anchor,bool event,uint64_t now){
         tickRepTrace(anchor,now);
         othersShown.clear();
@@ -204,6 +238,7 @@ namespace mod_runtime {
         // Photo Mode sets the game's event flag too, and the menu makes the porter unreadable (gated), but it keeps the
         // bodies (frozen, as above): they leave for an event or a load only when it is not the pause of Photo Mode (the
         // freeze would otherwise take them away at once).
+        tickCollision(anchor,event||cache.gated,shown,now);   // before the bodies move: each capsule goes where its body is
         otherBodies->drive(othersState->othersPlan.wants,anchor,now,(event||cache.gated)&&!photoGuard.paused());
         perfBodies(anchor,now);
         if(!photoGuard.paused()){

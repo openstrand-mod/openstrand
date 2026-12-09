@@ -105,6 +105,16 @@ struct Config {
     // vehicle_push: driving into another player's vehicle (it has no collision) moves this porter's own vehicle out of
     // its box with the game's entity placement (othervehicles.h push). Needs others_vehicles. Not run live.
     bool vehiclePush=false;
+    // others_collision: other players' bodies near this porter stop him like any other character (collide.h: a capsule of the
+    // game's own kind on the nearest bodies). Needs others and puppet_probe. Native calls not run live.
+    bool othersCollision=false;
+    // ride_camera: a porter riding along (J) gets the driver's ride camera on the vehicle he rides, and that vehicle does not
+    // block it (ridecam.h). Needs others_vehicles and the passenger key. Native writes not run live.
+    bool rideCamera=false;
+    // save_guard: a save the game makes while this porter rides along ends the ride first (he is put down beside the
+    // vehicle) so no save records him at the seat, and he cannot get on while one is under way (saveguard.h). Needs
+    // others_vehicles and the passenger key. Native hook not run live.
+    bool saveGuard=false;
     bool othersCarts=false;
     bool othersDeathPose=false;  // others_death_pose: collapse -> lying -> disappear/respawn lifecycle for downed players in group play (death_pose.h)
     bool groupEnemies=false;

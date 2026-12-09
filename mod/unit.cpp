@@ -451,6 +451,14 @@ int main() {
        assert(refused(withKeys(game,"\"others\":8,\"rider_pose\":true"))&&refused(withKeys(drawn,"\"rider_pose\":true,\"passenger_key\":0")));
        assert(refused(withKeys(game,"\"others\":8,\"vehicle_push\":true"))&&refused(withKeys(drawn,"\"vehicle_push\":1")));}
       assert(mod::parseConfig(withKeys(game,"\"others\":8,\"others_carts\":true")).othersCarts&&refused(withKeys(game,"\"others_carts\":true")));
+      // Solid other bodies, the passenger's camera and the save guard (collide.h, ridecam.h, saveguard.h).
+      assert(!mod::parseConfig(withKeys(game,"\"others\":8")).othersCollision&&mod::parseConfig(withKeys(game,"\"others\":8,\"others_collision\":true")).othersCollision);
+      assert(refused(withKeys(game,"\"others_collision\":true"))&&refused(withKeys(game,"\"others\":8,\"others_collision\":1")));   // no others drawn; not a boolean
+      {auto drawn=withKeys(game,"\"others\":8,\"others_vehicles\":true");
+       assert(!mod::parseConfig(drawn).rideCamera&&!mod::parseConfig(drawn).saveGuard);
+       auto both=mod::parseConfig(withKeys(drawn,"\"ride_camera\":true,\"save_guard\":true"));assert(both.rideCamera&&both.saveGuard);
+       assert(refused(withKeys(game,"\"others\":8,\"ride_camera\":true"))&&refused(withKeys(drawn,"\"ride_camera\":true,\"passenger_key\":0")));
+       assert(refused(withKeys(game,"\"others\":8,\"save_guard\":true"))&&refused(withKeys(drawn,"\"save_guard\":true,\"passenger_key\":0")));}
       // Spectating another player (spectate.h): opt-in, group play with others on a relay, game_thread and puppet_probe.
       {auto rel=withKeys(game,"\"others\":8,\"relay\":\"10.1.2.3:49100\",\"relay_key\":\"w77\",\"player_id\":7,\"relay_mode\":\"broadcast\"");
        assert(!mod::parseConfig(rel).spectate&&mod::parseConfig(withKeys(rel,"\"spectate\":true")).spectate);

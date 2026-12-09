@@ -113,6 +113,36 @@ looks-test: build/looks-test
 	python3 -B mutants.py --sources "$(LOOKS_SRC)" --prefix build/mutant-looks- $(LOOKS_MUTANTS) && echo KILLED $(words $(LOOKS_MUTANTS)) looks mutants
 .PHONY: looks-test
 test: looks-test
+# Other players' bodies as solid as a person (collide.h), the passenger's camera (ridecam.h) and the passenger save guard (saveguard.h).
+SRC += collide.cpp ridecam.cpp saveguard.cpp
+HEADERS += collide.h ridecam.h saveguard.h
+COLLIDE_SRC = collide_test.cpp collide.cpp discovery.cpp
+COLLIDE_MUTANTS = COLLIDE_FORGET COLLIDE_FAR COLLIDE_JUMP COLLIDE_LADDER COLLIDE_VEHICLE COLLIDE_FAST COLLIDE_ABOVE COLLIDE_NEAR COLLIDE_OVERLAP COLLIDE_SEPARATED COLLIDE_CAP COLLIDE_GONE COLLIDE_PLACE_FIRST COLLIDE_RETRY
+build/collide-test: $(COLLIDE_SRC) collide.h discovery.h puppet.h gamelayout.h codepins.h codepatch.h | build
+	$(CXX) $(FLAGS) $(COLLIDE_SRC) -o $@
+collide-test: build/collide-test
+	./build/collide-test
+	python3 -B mutants.py --sources "$(COLLIDE_SRC)" --prefix build/mutant-collide- $(COLLIDE_MUTANTS) && echo KILLED $(words $(COLLIDE_MUTANTS)) collide mutants
+.PHONY: collide-test
+test: collide-test
+RIDECAM_SRC = ridecam_test.cpp ridecam.cpp discovery.cpp
+RIDECAM_MUTANTS = RIDECAM_KINDS RIDECAM_SANE RIDECAM_LEAD RIDECAM_FRESH RIDECAM_STOP
+build/ridecam-test: $(RIDECAM_SRC) ridecam.h discovery.h puppet.h codepins.h codepatch.h | build
+	$(CXX) $(FLAGS) $(RIDECAM_SRC) -o $@
+ridecam-test: build/ridecam-test
+	./build/ridecam-test
+	python3 -B mutants.py --sources "$(RIDECAM_SRC)" --prefix build/mutant-ridecam- $(RIDECAM_MUTANTS) && echo KILLED $(words $(RIDECAM_MUTANTS)) ridecam mutants
+.PHONY: ridecam-test
+test: ridecam-test
+SAVEGUARD_SRC = saveguard_test.cpp saveguard.cpp discovery.cpp
+SAVEGUARD_MUTANTS = SAVEGUARD_BUSY SAVEGUARD_POSTLOAD SAVEGUARD_CAP
+build/saveguard-test: $(SAVEGUARD_SRC) saveguard.h discovery.h codepins.h codepatch.h gamelayout.h | build
+	$(CXX) $(FLAGS) $(SAVEGUARD_SRC) -o $@
+saveguard-test: build/saveguard-test
+	./build/saveguard-test
+	python3 -B mutants.py --sources "$(SAVEGUARD_SRC)" --prefix build/mutant-saveguard- $(SAVEGUARD_MUTANTS) && echo KILLED $(words $(SAVEGUARD_MUTANTS)) saveguard mutants
+.PHONY: saveguard-test
+test: saveguard-test
 SRC += promptlab.cpp hudrow.cpp handprompt.cpp
 HEADERS += promptlab.h hudrow.h handprompt.h
 # The game's UI calls the player build uses (ui_native.h); the native-UI lab on top of them (uiprobe.h) is lab only.
@@ -616,7 +646,13 @@ build/fake-rider-stands.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_RIDER_STANDS -fPIC -shared $(SRC) -o $@
 build/fake-vehicles-ghosts.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_OTHERS_VEHICLES_GHOSTS -fPIC -shared $(SRC) -o $@
-VEHICLE_FAKES = build/fake-rider-stands.so build/fake-vehicles-ghosts.so
+build/fake-save-off-ignored.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_SAVE_OFF_IGNORED -fPIC -shared $(SRC) -o $@
+build/fake-ridecam-never.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_RIDECAM_NEVER -fPIC -shared $(SRC) -o $@
+build/fake-collision-never.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_COLLISION_NEVER -fPIC -shared $(SRC) -o $@
+VEHICLE_FAKES = build/fake-rider-stands.so build/fake-vehicles-ghosts.so build/fake-save-off-ignored.so build/fake-ridecam-never.so build/fake-collision-never.so
 # The world's MULEs with a slept copy forgotten when it is no longer followed (test_mules_world.py must fail on it).
 build/fake-worldmules-forget.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_WORLDMULES_FORGET_SLEPT -fPIC -shared $(SRC) -o $@
@@ -666,7 +702,7 @@ unit-test: build/unit
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_OTHERS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-others && if ./build/unit-config-others >/dev/null 2>&1; then echo SURVIVED CONFIG_OTHERS; exit 1; else echo KILLED MUTANT_CONFIG_OTHERS; fi
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_RELAY_ADDRESS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-relay-address && if ./build/unit-config-relay-address >/dev/null 2>&1; then echo SURVIVED CONFIG_RELAY_ADDRESS; exit 1; else echo KILLED MUTANT_CONFIG_RELAY_ADDRESS; fi
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_RELAY_NEEDS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-relay-needs && if ./build/unit-config-relay-needs >/dev/null 2>&1; then echo SURVIVED CONFIG_RELAY_NEEDS; exit 1; else echo KILLED MUTANT_CONFIG_RELAY_NEEDS; fi
-	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_WORLD_CARGO_OFF CONFIG_WORLD_CARGO_ANYWHERE CONFIG_OTHERS_DEATH_POSE CONFIG_QUICK_CHAT CONFIG_GROUP_BOARD CONFIG_GROUP_CARRY CONFIG_PLAYER_COLOURS CONFIG_GROUP_VOIDOUTS CONFIG_TRAVEL CONFIG_SPECTATE CONFIG_GROUP_REPLAYS CONFIG_SERVER_ANY CONFIG_OTHERS_SHOW CONFIG_OTHERS_WEAPON CONFIG_OTHERS_LOOKS CONFIG_RELAY_MODE CONFIG_SHOW_OTHERS CONFIG_STRAND CONFIG_FIGHTS CONFIG_FIGHT_HANDOFF CONFIG_GROUP_BOSSES CONFIG_GROUP_BOSS_REPLAYS CONFIG_RECEIVED CONFIG_OFFER CONFIG_ROUTE CONFIG_TEST_KEYS CONFIG_TEST_DEFAULTS CONFIG_TEST_NEEDS CONFIG_CASE_LEDGER_OFF CONFIG_CASE_LEDGER_KILL CONFIG_CASE_LEDGER_ANYWHERE CONFIG_CASE_LEDGER_REFUSE CONFIG_STORY_CASES_DEFAULT CONFIG_OTHERS_VEHICLES CONFIG_RIDER_POSE CONFIG_VEHICLE_PUSH CONFIG_OTHERS_CARTS CONFIG_GROUP_ENEMIES CONFIG_GROUP_ENEMY_AUTHORITY CONFIG_GROUP_GAZER_AUTHORITY CONFIG_GROUP_ROADS CONFIG_GROUP_PINGS CONFIG_GESTURES CONFIG_GROUP_ZIPLINES CONFIG_PLAYER_STATS CONFIG_SOLO_PRESENCE CONFIG_BUILD_SOCIAL CONFIG_GROUP_MARKERS CONFIG_GROUP_FOOTPATHS CONFIG_GROUP_SIGNALS CONFIG_GROUP_HANDOVER CONFIG_LOST_CARGO CONFIG_GROUP_MATERIALS CONFIG_GROUP_WEAR CONFIG_GROUP_ORDERS CONFIG_STORY_CASES $(STORYCASES_CONFIG_MUTANTS) CONFIG_SIGNS CONFIG_GROUP_RESCUE CONFIG_GROUP_PULL_FREE CONFIG_HANDOVER_KEY_SHARED CONFIG_ROUTE_TOGETHER CONFIG_GROUP_LOAD CONFIG_GROUP_SCAN CONFIG_PARKED_VEHICLES CONFIG_GROUP_TOGETHER CONFIG_GROUP_ROSTER CONFIG_FAST_TIMERS CONFIG_JOBS_DEFAULT_ON CONFIG_STRANDBOX_DEFAULT_ON CONFIG_STRANDBOX_KEY_DEFAULT CONFIG_HOSTILE_DEFAULT_ON CONFIG_LAB_GODMODE CONFIG_STORY_PANEL CONFIG_STORY_PANEL_KEY CONFIG_STATUS_KEY CONFIG_STORY_TIMERS && echo KILLED the config mutants
+	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_WORLD_CARGO_OFF CONFIG_WORLD_CARGO_ANYWHERE CONFIG_OTHERS_DEATH_POSE CONFIG_QUICK_CHAT CONFIG_GROUP_BOARD CONFIG_GROUP_CARRY CONFIG_PLAYER_COLOURS CONFIG_GROUP_VOIDOUTS CONFIG_TRAVEL CONFIG_SPECTATE CONFIG_GROUP_REPLAYS CONFIG_SERVER_ANY CONFIG_OTHERS_SHOW CONFIG_OTHERS_WEAPON CONFIG_OTHERS_LOOKS CONFIG_RELAY_MODE CONFIG_SHOW_OTHERS CONFIG_STRAND CONFIG_FIGHTS CONFIG_FIGHT_HANDOFF CONFIG_GROUP_BOSSES CONFIG_GROUP_BOSS_REPLAYS CONFIG_RECEIVED CONFIG_OFFER CONFIG_ROUTE CONFIG_TEST_KEYS CONFIG_TEST_DEFAULTS CONFIG_TEST_NEEDS CONFIG_CASE_LEDGER_OFF CONFIG_CASE_LEDGER_KILL CONFIG_CASE_LEDGER_ANYWHERE CONFIG_CASE_LEDGER_REFUSE CONFIG_STORY_CASES_DEFAULT CONFIG_OTHERS_VEHICLES CONFIG_RIDER_POSE CONFIG_VEHICLE_PUSH CONFIG_OTHERS_COLLISION CONFIG_RIDE_CAMERA CONFIG_SAVE_GUARD CONFIG_OTHERS_CARTS CONFIG_GROUP_ENEMIES CONFIG_GROUP_ENEMY_AUTHORITY CONFIG_GROUP_GAZER_AUTHORITY CONFIG_GROUP_ROADS CONFIG_GROUP_PINGS CONFIG_GESTURES CONFIG_GROUP_ZIPLINES CONFIG_PLAYER_STATS CONFIG_SOLO_PRESENCE CONFIG_BUILD_SOCIAL CONFIG_GROUP_MARKERS CONFIG_GROUP_FOOTPATHS CONFIG_GROUP_SIGNALS CONFIG_GROUP_HANDOVER CONFIG_LOST_CARGO CONFIG_GROUP_MATERIALS CONFIG_GROUP_WEAR CONFIG_GROUP_ORDERS CONFIG_STORY_CASES $(STORYCASES_CONFIG_MUTANTS) CONFIG_SIGNS CONFIG_GROUP_RESCUE CONFIG_GROUP_PULL_FREE CONFIG_HANDOVER_KEY_SHARED CONFIG_ROUTE_TOGETHER CONFIG_GROUP_LOAD CONFIG_GROUP_SCAN CONFIG_PARKED_VEHICLES CONFIG_GROUP_TOGETHER CONFIG_GROUP_ROSTER CONFIG_FAST_TIMERS CONFIG_JOBS_DEFAULT_ON CONFIG_STRANDBOX_DEFAULT_ON CONFIG_STRANDBOX_KEY_DEFAULT CONFIG_HOSTILE_DEFAULT_ON CONFIG_LAB_GODMODE CONFIG_STORY_PANEL CONFIG_STORY_PANEL_KEY CONFIG_STATUS_KEY CONFIG_STORY_TIMERS && echo KILLED the config mutants
 test: unit-test
 # Targets whose mutants nothing else reached (mutant_audit.py found them).
 test: cargo-test double-test recprobe-test
@@ -1408,6 +1444,7 @@ game-thread-test-9: build/pad-test build/ride-test build/passenger-test build/pl
 	./build/pad-test
 	./build/ride-test
 	./build/passenger-test
+	python3 -B mutants.py --sources "passenger_test.cpp passenger.cpp discovery.cpp" --prefix build/mutant-passenger-save- PASSENGER_SAVE_OFF && echo KILLED the passenger save-guard mutant
 	./build/place-test
 	python3 -B mutants.py --sources "carry_place_test.cpp carry_place.cpp structures.cpp discovery.cpp" --prefix build/mutant-place- CARRY_ITEM CARRY_ITEM_OWN && echo KILLED 2 placed item mutants
 	./build/others-test

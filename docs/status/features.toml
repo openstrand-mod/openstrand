@@ -748,7 +748,7 @@ focus = false
 status = "Planned"
 record = "docs/ROADMAP.md#jobs-and-strandbox"
 next = "research"
-task = "Research a shove through the game's own tackle (other players' bodies have no collision or damage component), then design taking cargo another runner dropped (the handover path) and blocking the line with structures (free build)."
+task = "Research a shove through the game's own tackle (other players' bodies get a collision capsule from `others_collision` but no damage component; whether it can carry a shove is not tested), then design taking cargo another runner dropped (the handover path) and blocking the line with structures (free build)."
 needs = "game"
 
 [[feature]]
@@ -924,6 +924,48 @@ record = "docs/VERIFICATION.md#group-play-polish-other-players-death-animation"
 next = "live-test"
 task = "Run a real death again with the game-free fix (a hidden player whose presence says Down collapses where he was last seen); the first live death showed nothing to the watcher, and the collapse clip and the lying pose on slopes are unknown."
 test = "Setup: the watcher's game with `others_death_pose` on in a hand-written `mod.json` (not in the launcher). Do: one player's porter dies while the other watches from about 20 m, once on flat ground and once on a slope. Expect: the watcher sees the body collapse and lie where it was, then it is hidden briefly and stands again when the player is back."
+needs = "two-pcs"
+focus = false
+
+[[feature]]
+id = "others-collision"
+name = "Other players' bodies stop you"
+pillar = "both"
+area = "meeting"
+keys = ["others_collision"]
+status = "In development"
+record = "docs/VERIFICATION.md#vehicles-in-group-play"
+next = "live-test"
+task = "Walk into another player's shown body in both games (built and tested without a game; not run live): whether the capsule blocks you (group 1 or the partner's 3), whether you are offered no Climb over it, and that no invisible pillar stays where a player left or went into a vehicle."
+test = "Setup: two games in a group with others shown (the launcher writes `others_collision`). Do: walk into the other player from several sides; stand still while he walks into you; run past; he gets in a truck and drives off; he leaves the game; use a ladder next to him. Expect: you are stopped by his body without a Climb prompt, not pushed when he overlaps you, no wall remains at his old place, and the ladder works. The log's COLLIDE rows say why each body is on or off."
+needs = "two-pcs"
+focus = false
+
+[[feature]]
+id = "ride-camera"
+name = "A passenger's camera follows the vehicle"
+pillar = "both"
+area = "meeting"
+keys = ["ride_camera"]
+status = "In development"
+record = "docs/VERIFICATION.md#vehicles-in-group-play"
+next = "live-test"
+task = "Ride along on a truck, a bike and a roadster and check the camera is the game's ride camera and does not stop at the vehicle's walls (built and tested without a game; not run live); whether the on-road variant is needed (the wheels-on-road check is not called)."
+test = "Setup: two games in a group (the launcher writes `ride_camera`). Do: one drives, the other presses **J** next to the vehicle and rides 200 m on a road and off it, then **J** to get off. Expect: the rider's camera sits behind the vehicle as the driver's does, turns with the mouse, never clips into the vehicle, and returns to the on-foot camera on getting off. A RIDECAM row in the log says if a site differs."
+needs = "two-pcs"
+focus = false
+
+[[feature]]
+id = "save-guard"
+name = "A save never records a rider at the seat"
+pillar = "both"
+area = "meeting"
+keys = ["save_guard"]
+status = "In development"
+record = "docs/VERIFICATION.md#vehicles-in-group-play"
+next = "live-test"
+task = "Save (pause menu Save, then an autosave) while riding along and check the ride ends first and the file has the porter on the ground beside the vehicle (built and tested without a game; not run live): whether replacing the save system's kick vtable entry works and whether autosaves are still taken."
+test = "Setup: two games in a group (the launcher writes `save_guard`). Do: ride along, open the pause menu and Save; ride again and wait for an autosave; try **J** while a save is being written. Expect: the ride ends and the porter stands beside the vehicle when the save starts, the save completes, loading it puts the porter on the ground, boarding waits until the save is written, and no autosave is lost."
 needs = "two-pcs"
 focus = false
 
