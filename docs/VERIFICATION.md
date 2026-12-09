@@ -583,6 +583,21 @@ Retired after v0.3.7 (superseded by `group_enemy_authority`); this record is kep
 Built and tested without a game (2026-11-21); run live 2026-11-22 (two copies at one camp: holds and follows, the walks taken, the two games' MULEs a median 5 m apart); then a MULE on both sides of a cell's edge got one voice and the teleports came nearer (4 m for one that does not walk, 10 m while it walks): live median 4.65 m apart (was 5 to 9.65); then the walk aimed 2 s ahead of the holder's MULE with fewer new destinations, a run asked through the game's move speed request (never kept: the walk task writes its own gait), and a 1.5 m teleport out of the porter's view: live follower median 1.5 to 2.6 m, max 5.6 m; then a 6 m walking teleport (was 10) and a new destination every 1 m or 1 s (was 2 m, 2 s), not yet run live. For each enemy group (the MULEs of one cell of a 128 m grid) the game whose porter is nearest the cell's centre holds it (a 15 m hand-off; two holders settle on the nearer, the lower id on a tie; silent 1.5 s holds nothing) and sends its MULEs' places by locator UUID twice a second through the relay to the players near who are shown it; the other games walk their own copies there with the forced destination of `enemy_position_goal` and teleport from 10 m (4 m for a copy that does not take the walk); a MULE on the two sides of a cell's edge in two games is said by the better holder. About 600 bytes a second for a camp of 12 MULEs from its one holder to each player near. Tested in memory (holders, hand-off, ties, silence, the edge through a camp, standing and trailing copies, aiming ahead, running, out of view, the budget with ten players, 15 mutants; the wire and the relay with 7 more) and with three copies of the real mod in the fake world through the real `coop-world` (mutant build: a holder never gives a group up). Unknown: the live numbers after the edge and snap changes, the walk's speed for an alarmed MULE, riders (left to each game). Not in the launcher's group config.
 
 <a id="mules-that-react-to-every-sam-group_enemy_authority"></a>
+### Enemies that perceive every Sam (`group_enemy_perceive`)
+
+Design: [enemies.md](reference/features/enemies.md#enemies-that-perceive-every-sam-group_enemy_perceive). No run in the game yet: the
+checks below are what the keys wait for. Every targeting check keeps the two Sams far apart (the one under test at least 150 m from the
+other, outside every weapon and area radius) and asserts the distance from the processes; a host-only area mutant must fail.
+
+| Check | Setup | Expect |
+|---|---|---|
+| Resource | one game, `group_enemy_perceive_apply`, a lab read of this game's porter | `Sam+0x58 -> +0x3b0` is an `AIVisualStimulusResource` with life -1; the agent of a body's entity (`+0x170`) answers `vt+0x10` with the body |
+| Make and remove | two games; Sam A 40 m from an awake MULE, Sam B 150 m or more from A and from every other enemy's weapon and area radius, with that MULE within 300 m of B's body in A's game | a node for B's body in A's pool (live list), the local id, the body's place; removed after B goes down, enters a cutscene or leaves; the pool count returns to its start; no node when the key is off |
+| Classifier | the same, with a MULE and a soldier | the visual sensor's player channel in A's game holds a second record whose stimulus is the node |
+| Pick | `group_enemy_perceive_pick_apply` | the notice store of a MULE that sees both holds the picked player's record first; it follows the nearer Sam with 8 m hysteresis; a Sam in a cutscene or safe zone is never first |
+| Guard | remove B's body (a world change) with a node live | no crash; the node invisible before the free; nothing left in the pool |
+| Cost | ten minutes at a camp, both keys on | the two detours' call counters and the tick time |
+
 ### MULEs that react to every Sam (`group_enemy_authority`, on by default in the launcher, with `group_enemies`)
 
 Design: [enemies.md](reference/features/enemies.md#mules-that-react-to-every-sam-group_enemy_authority).

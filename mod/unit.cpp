@@ -373,7 +373,16 @@ int main() {
        // The gazers have their own key, off with the MULEs' on, and refused without it.
        auto camps=withKeys(enemies,"\"group_enemy_authority\":true");
        assert(!mod::parseConfig(camps).groupGazerAuthority&&mod::parseConfig(withKeys(camps,"\"group_gazer_authority\":true")).groupGazerAuthority);
-       assert(refused(withKeys(enemies,"\"group_gazer_authority\":true"))&&refused(withKeys(camps,"\"group_gazer_authority\":1")));}
+       assert(refused(withKeys(enemies,"\"group_gazer_authority\":true"))&&refused(withKeys(camps,"\"group_gazer_authority\":1")));
+       // Enemies perceive every Sam's body (perceive.h): the feature is on by default and inert without the camps' authority; each write to the
+       // game has a key of its own, off by default, and refused without what it stands on.
+       assert(mod::parseConfig(enemies).groupEnemyPerceive&&!mod::parseConfig(enemies).groupEnemyPerceiveApply&&!mod::parseConfig(enemies).groupEnemyPerceivePickApply);
+       assert(!mod::parseConfig(withKeys(enemies,"\"group_enemy_perceive\":false")).groupEnemyPerceive&&refused(withKeys(enemies,"\"group_enemy_perceive\":1")));
+       assert(mod::parseConfig(withKeys(camps,"\"group_enemy_perceive_apply\":true")).groupEnemyPerceiveApply);
+       assert(mod::parseConfig(withKeys(camps,"\"group_enemy_perceive_apply\":true,\"group_enemy_perceive_pick_apply\":true")).groupEnemyPerceivePickApply);
+       assert(refused(withKeys(enemies,"\"group_enemy_perceive_apply\":true"))&&refused(withKeys(camps,"\"group_enemy_perceive\":false,\"group_enemy_perceive_apply\":true")));   // no authority, or the feature off
+       assert(refused(withKeys(camps,"\"group_enemy_perceive_pick_apply\":true")));                                                                                              // no apply
+       assert(refused(withKeys(camps,"\"group_enemy_perceive_apply\":1")));}
       // Orders taken together (grouporders.h): group play with the notice token only.
       assert(!mod::parseConfig(token).groupBoard&&mod::parseConfig(withKeys(token,"\"group_board\":true")).groupBoard);
       assert(refused(withKeys(online,"\"group_board\":true"))&&refused(withKeys(game,"\"group_board\":true")));

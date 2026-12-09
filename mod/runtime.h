@@ -492,6 +492,11 @@ struct Runtime final {
     // Their state (WorldInfo, the walkers, what was heard, the camera of the tick, the counters): WorldMuleState in
     // runtime_worldmules.h, held in worldMules (featurestate.h) and read by mod_runtime_world.cpp and mod_runtime_registry.cpp alone.
     struct WorldInfo;struct WorldMuleState;mod::FeatureState<WorldMuleState> worldMules;
+    // Enemies that perceive every Sam (perceive.h; config group_enemy_perceive): a stimulus for each other player's drawn body in the AI's
+    // visual pool and the pick of whom an enemy attends to. Its state is in runtime_perceive.h, read by mod_runtime_perceive.cpp alone.
+    struct PerceiveState;mod::FeatureState<PerceiveState> perceive;
+    void tickPerceive(uint64_t now);
+    void stopPerceive();   // every stimulus released and both detours out (the module is going away, or the world changed)
     bool puppetWantCamera=false;          // the camera of this tick is wanted, for a puppet's slide or snap (the HUD's job reads it)
     std::set<uint64_t> worldHandled;      // of the world MULEs followed, the ones (enemies::key) some game runs
     uint64_t enemyWorldIgnored=0;

@@ -169,6 +169,8 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
   - [Stranded Together addresses (batch 1, static)](#stranded-together-addresses-batch-1-static)
 
   - [The d3d12 early-load `_exit(0)` (a silent exit)](#the-d3d12-early-load-_exit0-a-silent-exit)
+- Enemy AI
+  - [Enemy perception of another player's body (Stranded Together D3 stage 1, static)](#enemy-perception-of-another-players-body-stranded-together-d3-stage-1-static)
 
 ## PE and name-reference method
 
@@ -15073,3 +15075,49 @@ build's executable. Fields marked "partner, unverified" have not been seen in a 
 - Boots: export 0x26e7460, SetShoesLifeByRate 0x2741860; item +0x368, life +0x33c, max +0x334, spare +0x330 (from Stranded Together, native/mod/dev_tools.cpp@937adbe; partner, unverified).
 - Construction point: id +0x30, type +0x34, config +0x90 (box min +0x50, max +0x60, front access +0x2d0), transform +0x468 (from Stranded Together, native/mod/dev_tools.cpp@937adbe; partner, unverified).
 - Actor census: bot and cart actor vtables 0x3dc2790 and 0x3d5f5f8, locator guid and place fields, baggage manager records (7832 slots, stride 0x240) (from Stranded Together, native/mod/actor_census.cpp@937adbe; partner, unverified).
+## Enemy perception of another player's body (Stranded Together D3 stage 1, static)
+
+**Evidence:** static only (2026-12-10), read from this executable with the RE atlas (`code.py func|c|dis|disp|vtable`, decompiled
+C); not yet run. The mechanism is first published by [Stranded Together](https://github.com/TrollTaylor/stranded-together)
+(TrollTaylor, pinned commit `937adbe`): a visual stimulus made with the game's own create call, with the local Sam's
+resource and the local player's id, for a body that has an agent but no stimulus of its own (from Stranded Together,
+`native/mod/enemy_stim_core.hpp`, `enemy_sense_hooks.cpp`, `enemy_target.cpp`, `docs/enemy-sync.md` sections 15-16@937adbe).
+Their VA minus `0x140000000` is the RVA; every row below was checked against the code, the bytes were read from the pinned
+executable. The consumer is `mod/perceive*.cpp` (`group_enemy_perceive_apply`, off until a live run proves it; the unknowns are listed
+at the end). Verdicts as in the batch 1 section of the partner's addresses:
+**confirmed**, **plausible**, **differs**.
+
+| RVA | What | Verdict | Reading |
+|---|---|---|---|
+| `0x25249a0` | `AIVisualStimulusPool::Create(pool, resource, place f64[3]*, velocity f32[4]*, agent)` (pool = manager `+0x80`) | confirmed | Refuses at once when the pool count (pool `+0x1a010`) is `0x200`; takes a node from the pool, initialises it with `0x2564b90`, writes velocity to `+0x90..+0x9f`, zeroes `+0xa0` and `+0xa8`, returns the node (0 when none). The agent is the fifth argument, on the stack. Prologue `48 89 5c 24 10 48 89 6c 24 18 48 89 74 24 20 57`. (from Stranded Together, `enemy_stim_core.hpp`@937adbe) |
+| `0x2564b90` | node initialiser | confirmed, adds | `+0x08` resource, `+0x10` agent, `+0x18`, `+0x30` and `+0x48` the place (three copies of x, y, z; the sensor's cone `0x251d2e0` reads `+0x48`), `+0x60` the manager time, `+0x80` the resource's `+0x2c` (the duration), `+0x78` the old agent's `vt+0x50` when the new agent is 0. It does not write `+0x84`, `+0x88` or `+0xa4`: they keep the pool's defaults. |
+| `0x250e8b0` | `AIVisualStimulus` constructor (pool node defaults, also set when a node returns to the pool by `0x2520620`) | confirmed, adds | `+0x84` 0 (off byte), `+0x88` `0x1fffff` (no actor), `+0xa4` 1.0 (visibility multiplier), `+0xb0` 1.0, `+0xb8` 0.5. So a node is a player's only once the mod writes the id. Live list: head at pool `+8` (manager `+0x88`), prev `+0xc0`, next `+0xc8` (`0x2520620` unlinks a node and returns it). |
+| `0x254ce00` | `Remove(pool, node)` | confirmed, adds | Does nothing unless the node's off byte `+0x84` is 0, its resource (`+0x08`) is not null and the resource's `+0x2c` is exactly -1.0 (a node made with a finite duration expires by itself and is never removed this way). It takes the pool lock `pool+0x1a020` (try, then enter) and unlinks. Hence step 2 of a release writes `+0x84` back to 0 before calling it (the partner's step 2 does the same), and the mod refuses a resource whose life is not -1. Prologue `48 89 74 24 20 57 48 83 ec 30 80 ba 84 00 00 00`. (from Stranded Together, `enemy_stim_core.hpp`@937adbe) |
+| `0x255f5e0` | per-frame rebuild of the thread-safe copies | confirmed | Walks the live list of the pool (`pool+8`) and makes a copy of each node (`0x25131a0`: resource, agent, the three places, `+0x80..+0x88`; then velocity `+0x90`, `+0xa0`, `+0xa4`, `+0xa8`, `+0xac`, `+0xb0`) in the copy pool at manager `+0x3c390` (live head manager `+0x3c398`, lock `+0x56330`). The visual sensor reads the copies. A write to a node reaches the sensor the next frame; the copy of a node that was invalidated carries the invalidation. (from Stranded Together, `enemy_stim_core.hpp`@937adbe, "copies") |
+| `0x242f340` | `AIVisualStimulusComponent` post-update: how the game makes the Sam's own node | confirmed, adds | When the entity's `+0x88` bit 1 is set and the component's handle (`+0x50`) is empty: agent = `*(entity+0x170)`, id = `*(entity+0x314)` read under the entity's SRW lock `entity+0x318`, place = `agent vt+0x100` plus the resource's offset `f32[3]` at `+0x4c`, resource = `*(*(comp+0x30)+0x20)`, then Create; `+0x88` of the node is written after. Releases with `0x254ce00` when the id is `0x1fffff`. So the game uses each entity's own id; the partner writes the local player's id instead (below). |
+| `0x1dde990` | streaming-reference getter | confirmed | Returns `*(**ref+0x20)` (the loaded object, 0 when not loaded), with the reference count raised and lowered again. The partner reads the Sam's resource as `getter(Sam+0x58)` then `+0x3b0`; that last hop is **plausible** (not read: the component route above, `*(*(comp+0x30)+0x20)`, is the alternative). (from Stranded Together, `enemy_stim_core.hpp`@937adbe) |
+| `0x2e4f220` | `DSAIVisualSensor::vfunc_4` | confirmed | Walks the thread-safe list (`manager+0x3c398`, next `+0xc8`), skips a stimulus whose agent (`+0x10`) is the AI's own object, calls the classifier, the cone `0x251d2e0` (reads `+0xa4`, `+0x48`) and appends the result entry with `0x2e59860`. |
+| `0x2e59860` | append to an `Array<Entry>` (count, capacity, data at `+0`, `+4`, `+8`) | confirmed | Entry is `0x40` bytes: `+0x00` the stimulus (copy), `+0x20` f32 distance (the caller's square root of a dot product at `0x2e4f79c`), `+0x24` and `+0x28` floats, `+0x30` the stimulus's `+0x90` (velocity, 16 bytes). (from Stranded Together, `enemy_target.cpp`@937adbe, "record +0x20 distance") |
+| `0x2e5fa40` | stimulus classifier `(sensor, stimulus, results, &type, &entity, own)` | confirmed | `id = stim+0x88 & 0x1fffff`; resolves the id with `0x22fa980(registry, id)` into the output entity; jumps on `id >> 13`. Type 0 (Player): the results must have channel 1 (`0x2521960`), then it reads the LOCAL player's flags `*(0x23c60b0(playerManager,0) + 0x2b0)`: bit 11 clear gives kind 1; bit 11 set needs bit 31 (kind 1) else rejects. Types 15, 16, 32 vehicles (driver at `+0x8b0` equals the local id), 33 delivery bots, 1 and 23 (Mule, Cliff: kind 8), 3 and 9 and 4 (kind 4); anything else, and `0x1fffff`, is rejected. Prologue `40 55 53 56 57 41 54 41 56 41 57 48 8b ec 48 83`. The partner's reading of the flags (player object `+0x2b0` bits 11 and 31) is exact. (from Stranded Together, `enemy_sense_hooks.cpp`, `enemy_target.cpp`@937adbe) |
+| `0x2e8daf0` | `DSAINoticeAndKnowledge::vfunc_7(this, float)`, the sensor results to notices | confirmed | Channel list: count (i32) at `N+0x40`, array of channel pointers at `N+0x48`; a channel is `{u32 type, +8 i32 count, +0x10 records}`. Type 1 (the player channel): if the count is not 0 the filter `N+0x560` (when set) is asked about `records[0]` and `0x2e96720(N, 1, records[0])` makes the notice, so only the FIRST record is perceived. Other types loop over every record. Prologue `4c 8b dc 55 53 57 49 8d 6b 88 48 81 ec 60 01 00 00` (17 bytes, no rip-relative byte). (from Stranded Together, `enemy_sense_hooks.cpp` kPsrVa@937adbe) |
+| `0x237b390` | `World::RemoveEntityNow(world, entity, flag)` | confirmed | The first thing it does is `lock or [entity+0x88], 0x80000000` (at `0x237b3cf`; the partner cites `0x14237b3c4`, the `mov` before it), then the entity's subobjects are removed and the entity is appended to the destroy list (`0x237b7ab`), which frees it later. Callers `0x2379fba`, `0x237af33`. Prologue 12 whole-instruction bytes `48 89 5c 24 18 55 56 57 41 54 41 55`. (from Stranded Together, `entity_remove_hook.cpp`@937adbe) |
+| `0x2f0fe20` | `GameActorManager` `vt+0x40` (slot 8 of the vtable at `0x3e1b408`): the local player's GameActorID | confirmed | `mov eax,[0x7bfcfc8]; mov [rdx],eax; mov rax,rdx; ret`. The registry global is `0x7bbb8c0` and the slot is `+0x40`. |
+| `0x7be0d38` | the AI manager global (`DAT_147be0d38`) | confirmed | The visual pool is `manager+0x80`; its live list head is `manager+0x88`; the node limit is `0x200`. |
+
+What the code shows beyond the partner's account:
+
+- The game gives each node the id of the entity that owns it (`entity+0x314`). A body of another player has its own id, whose
+  type may not be 0, so the classifier would reject it or read another actor; the partner's choice, the local player's id
+  with the other body's agent, makes the classifier accept it as a player and the place and the cone come from the node.
+  Everything after the classifier that resolves "the player" (CanShoot `0x2ec6c30`, the turn, range and move tasks, the
+  actor lookup of id 0) still resolves to this game's porter: that is stage 2, not read here.
+- Only one record of the player channel becomes a notice. With stimuli for several bodies the first record decides, so the
+  mod orders the bucket before the original runs (`perceive_hook.h`).
+- The per-frame copy makes a write to a node safe against the sensor reading half of it only at the granularity of one frame;
+  the guard writes the node and its copies.
+
+Unknown (each needs one live check, `docs/VERIFICATION.md` "Enemies that perceive every Sam"): that `Sam+0x58 -> +0x3b0` is
+the resource and its life is -1; that the agent's `vt+0x10` returns the body (`entity+0x170` agent); that a node for a body
+with the local id is accepted by the classifier for a MULE and a soldier and appears as a second record in the player
+channel; that the swap of record 0 makes the notice name the other body; that the guard in `RemoveEntityNow` is enough
+(the partner adds a classifier refusal and a worker check, not ported); the cost of the two detours.

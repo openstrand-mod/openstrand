@@ -41,6 +41,10 @@ class TickCalls(unittest.TestCase):
         texts = [t.replace('TICK_ROW(tickShots,Game,tickShots(now)),', '') for t in sources()]
         self.assertEqual(uncalled(texts), ['tickShots'])
 
+    def test_mutant_the_perceive_row_taken_out_is_found(self):
+        texts = [t.replace('Feature("tickPerceive",When::Game,[](Runtime& r,uint64_t now,bool){r.tickPerceive(now);},[](const Runtime& r){return r.config.groupEnemyPerceive&&r.config.groupEnemyAuthority;}),', '') for t in sources()]
+        self.assertEqual(uncalled(texts), ['tickPerceive'])
+
     def test_the_scan_sees_ticks(self):
         self.assertGreater(len(declared()), 20)
 

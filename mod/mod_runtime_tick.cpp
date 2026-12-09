@@ -193,6 +193,7 @@ namespace mod_runtime {
         Stage("enemies"),
         TICK_ROW(tickSpawners,Game,tickSpawners(now)),TICK_ROW(tickArenaTrap,Game,tickArenaTrap(now)),TICK_ROW(tickBosses,Game,tickBosses(now)),
         TICK_ROW(tickSpawnReg,Game,tickSpawnReg(now)),TICK_ROW(tickTrapSteer,Game,tickTrapSteer(now)),
+        Feature("tickPerceive",When::Game,[](Runtime& r,uint64_t now,bool){r.tickPerceive(now);},[](const Runtime& r){return r.config.groupEnemyPerceive&&r.config.groupEnemyAuthority;}),
         Feature("tickPuppets",When::Game,[](Runtime& r,uint64_t now,bool){r.tickPuppets(now,true);},[](const Runtime& r){return r.config.groupEnemyAuthority;}),
         TICK_ROW(tickEnemyAnim,Game,tickEnemyAnim(now)),TICK_ROW(tickHandsWatch,Game,tickHandsWatch(now)),
         Stage("lab"),
@@ -492,6 +493,7 @@ namespace mod_runtime {
         mod::writewatch::engine::shutdown();
         // The weapon slot overflow's detours point into this module: the game's bytes go back before it unloads, then a
         // moment for a job thread still inside allocate(). Overflow slots in use stay (their memory is not the module's).
+        try{stopPerceive();}catch(...){}   // the stimuli and the detours into this module: out first
         try{stopEntityListener();}catch(...){}   // the world's listener list points into this module: out of it first
         if(mod::whaleclamp::installed())mod::whaleclamp::uninstall();
         if(mod::moverclamp::installed())mod::moverclamp::uninstall();

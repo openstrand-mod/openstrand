@@ -218,6 +218,56 @@ notices runs it awake and native, every other game's copy has its AI asleep and 
   Whether the actor update's detection phase of a puppet has a visible or audible effect. Breath and scan as noise. Everything in the game:
   no run yet.
 
+## Enemies that perceive every Sam (group_enemy_perceive)
+
+Configuration: `group_enemy_perceive` (on by default, inert without `group_enemy_authority`), `group_enemy_perceive_apply` and
+`group_enemy_perceive_pick_apply` (both off by default: they write to the game). Status: In development, rules and driver tested
+without the game, nothing run in the game ([STATUS.md](../../../STATUS.md#group-enemy-perceive)). Reference for contributors.
+Stage 1 of taking the partner mod's enemy targeting: the mechanism is Stranded Together's (TrollTaylor, with their permission), see the addresses in game_offsets.md.
+
+**What the game does today, and what main already does.** An enemy sees a Sam through a visual stimulus in the AI manager's pool; a
+stimulus whose id has the player type counts as a player, and the sensor turns only the FIRST record of the player channel into a
+notice. The bodies this game draws for the other players have no stimulus, so no enemy in this game ever perceives them. Main
+therefore runs each camp or trap member in the game of the Sam it engages (`group_enemy_authority`: nearest able Sam with hysteresis
+and threat, `authority.h`), shows every other game an asleep copy, and gives a member without a camp its own game's porter by the
+mod's sight rule and a notice (`muleengage.h`). The lab routes that tried to make an awake member target a body by redirecting the
+actor lookups were refuted live and removed (research/multi-sam-authority.md).
+
+**What this adds, inside one game.**
+
+- **A stimulus per body** (`perceive_stim.h`). For each other player whose body this game draws, is able, not in a cutscene or a
+  safe zone, has a fresh pose and has a realized awake enemy within 300 m (340 m kept), at most 8 at once, the mod makes a node in
+  the visual pool with the game's own create call, this game's porter's resource, his id and the body's agent, and writes the
+  body's place (+ the resource's head offset), velocity (finite difference, zero after a jump over 2 m, at most 12 m/s) and
+  visibility (0.6 crouched) every tick. The rules are `perceive.h` (`Tracker`): a body that may not be seen is released at once, one
+  that is only far or stale after 2 s.
+- **A two-step release.** The node names the body's agent, which goes away with the body. Step 1 makes it invisible (multiplier 0, id
+  "no actor", off byte, agent cleared by a compare-exchange; its thread-safe copies too); step 2, two ticks later and only while the
+  node is still the invisible one the mod made, resets the off byte and calls the game's remove under the pool lock. A detour of
+  `World::RemoveEntityNow` does step 1 for a body the game is about to free, on any thread, with atomic stores only.
+- **A pick** (`Picker`, `Sensor`). For each enemy that reaches the sensor result with more than one player's record in the player
+  channel, the pick chooses the player it attends to, among this game's porter and every body it perceives: only the one seen; the
+  one that hit it (after the pick was held 1 s); else the nearest by `authority.h`'s measure (a threat point is worth 10 m, at most 4),
+  changing only when another is better by 8 m and the pick was held 2.5 s; a pick not seen for 1.5 s is dropped. A player who is
+  down, caught, in a private room or cutscene, in a safe zone, or whose body is not shown is never picked and his record is never first.
+  `Sensor::process`, in a detour of `ProcessSensorResults`, swaps the picked player's record to the front (or empties the bucket for that
+  call while the pick is hidden for a moment). A player's blows feed the pick from the authority table (the highest threat and the latest time any awake member this game runs has on him, `Table::threatOf`: one figure per player, not per enemy, because the sensor does not know which member an AI is).
+
+**Where it runs.** `Runtime::tickPerceive` (`mod_runtime_perceive.cpp`, row "tickPerceive" of the tick table, every 100 ms) builds each other player from `othersShown` (shown, able as the authority scheme reads it, the body's entity from the body pool, the pose's age), the awake members this game runs (`eachAuthMember`, not puppets, not asleep) for the distance to the nearest enemy, and `perceive::Tracker` orders the stimuli. A player is in a cutscene or event when the core hides his body without a private room; this game's loading, event or a game event on gates every body. **Safe zone: no reader exists** for another player's job zones, so that input is always false and a player in a start or finish zone is not yet kept out. Without `group_enemy_perceive_apply` the tick only plans and counts (a line `PERCEIVE` every 10 s); the fake world has no game calls, so it never writes.
+
+**What it does not do.** The enemy's aim (`CanShoot`), turn, range check and walk, and the MULE's cargo and carrier tasks, still resolve
+"the player" to this game's porter, so an enemy that perceives a body does not yet shoot at, turn to or walk to it. That is stage 2, with
+the hit relay. Whether the first stage's notice makes an enemy react at all is not known (record below).
+
+**Safety.** Nothing is written to the game unless `group_enemy_perceive_apply` is on; the sensor detour needs
+`group_enemy_perceive_pick_apply` too. Every call checks the pinned prologues first (`perceive_stim.h`); a node is only touched while it is
+in the live list with the mod's agent and resource. The game's remove takes a node only when its resource lasts for ever, so a
+porter whose resource does not is never given a node.
+
+**Tests.** `perceive_test.cpp` (28 mutants, `make -C mod perceive-test`): eligibility and tracking, the motion, the pick, the bucket plan,
+the driver on a fake pool (the release order, the guard, a guard still writing while a remove is due, refusals) and the bucket on fake
+memory. Addresses and verdicts: [game_offsets.md](../../../mod/game_offsets.md#enemy-perception-of-another-players-body-stranded-together-d3-stage-1-static).
+
 ## How the mod reads the world's enemies (actor census, entity registry; entity_listener)
 
 Configuration: `entity_listener` (off by default; developer). Status: the census is in every build; the listener is not yet proven in
