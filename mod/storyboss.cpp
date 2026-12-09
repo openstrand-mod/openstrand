@@ -355,6 +355,12 @@ void StoryBoss::handleNews(const Local& l,bc::Client& client,uint64_t now){
                 }
                 continue;
             }
+            // The owner closed the fight of a catcher it had taken to the floor: its game ended the catcher, so this game's own ends too
+            // (the glue gives it the finishing hit, and this game's story credits the defeat). A catcher's end is not a Defeated state:
+            // the boss fight flag stays through the ending cutscene, so the owner only closes the fight.
+#ifndef MUTANT_STORYBOSS_CLOSE_NO_DEFEAT
+            if(s==bc::FightStatus::Closed&&frame_.have&&!isHumanKind(kind_)&&frame_.lifePercent>=0&&frame_.lifePercent<=Floor+FinishSlack)ownerDefeated_=true;
+#endif
             static const char* why[]={"","","","full","no such fight","out of reach","busy","closed by owner","owner left","out of reach","left","no fights here"};
             const bool quiet=(s==bc::FightStatus::Full||s==bc::FightStatus::Far||s==bc::FightStatus::Released);
             resetAll(client,why[std::min<size_t>(size_t(s),11)],false,now,quiet);
@@ -431,9 +437,18 @@ void StoryBoss::handleReport(const bc::FightNews& n,const Local& l,uint64_t now)
         // The visitor's damage reaches the end of this part: a catcher is finished by one real hematic hit (the game ends it as it
         // ends one a player's own weapon took down), not left at the floor for the owner to land the last hit.
         #ifndef MUTANT_STORYBOSS_FINISH_OFF
+        #ifdef MUTANT_STORYBOSS_FINISH_EXACT
         if(was-due<=Floor&&settings_.finish&&api_.finish&&!isHumanKind(kind_)){
 #else
+        if(was-due<=Floor+FinishSlack&&settings_.finish&&api_.finish&&!isHumanKind(kind_)){
+#endif
+#else
         if(false){
+#endif
+            // The finishing hit lands on a catcher at the floor, where any hematic damage ends it (the partner's order; live: a hit on one at
+            // 75 percent took off only a part). A finish that does not deliver leaves it at the floor, as before.
+#ifndef MUTANT_STORYBOSS_FINISH_NO_FLOOR
+            if(api_.hurt)api_.hurt(parts_[i],Floor);
 #endif
             if(api_.finish(parts_[i])){++counters_.finishes;parts_[i].percent=Floor;
                 log_("STORYBOSS player "+std::to_string(n.source)+" finished part "+std::to_string(i)+" with a real hit\n");continue;}
@@ -1195,7 +1210,7 @@ void Sandbox::setBossPos(const std::array<double,3>& pos){hasBossPos_=true;bossP
 void Sandbox::clearBossPos(){hasBossPos_=false;}
 
 Local Sandbox::local(const std::array<double,3>& porterAt,bool available) const {
-    Local l;l.inBoss=active_;l.isReplay=isReplay;l.understood=understood_;l.kind=kind_;l.refusalReason=reason_;
+    Local l;l.inBoss=active_||linger_;l.isReplay=isReplay;l.understood=understood_;l.kind=kind_;l.refusalReason=reason_;
     l.starting=active_&&starting_;l.settling=active_&&settling;
     l.available=available;l.dead=dead;l.defeated=defeated_;l.at=porterAt;l.area=area;
     if(hasBossPos_){l.hasBossPos=true;l.bossPos=bossPos_;l.bossDistance=dist3(porterAt,bossPos_);}
@@ -1225,7 +1240,8 @@ Api Sandbox::api(std::function<uint64_t()> nowFn){
     a.finish=[this](const Part& p){
         if(!finishOk||!active_||p.address<SandboxPartBase)return false;
         size_t i=size_t(p.address-SandboxPartBase);if(i>=lives_.size())return false;
-        lives_[i]=0.f;++finishes;return true;};
+        if(lives_[i]<=Floor+0.001f)++finishesAtFloor;
+        lives_[i]=0.f;++finishes;active_=false;if(lingerOnFinish){linger_=true;lives_.clear();}else defeated_=true;return true;};
     a.setStagger=[this](const Part& p,float stagger){
         if(!active_||!hasStagger_||p.address<0x2000)return;
         size_t i=size_t(p.address-0x2000);

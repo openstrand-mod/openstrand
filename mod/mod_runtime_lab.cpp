@@ -344,6 +344,25 @@ namespace mod_runtime {
                     }else row+="no understood story boss ("+l.refusalReason+")";
                     note((row+"\n").c_str());
                 }
+                // "bossstrike AMOUNT": one hit of that life damage (at most 500) on this game's own Cliff or Higgs through the game's hit path
+                // (the boss copy's lab check: a frozen copy's applier captures it, a live boss takes it as a weapon's).
+                if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"bossstrike")){
+                    mod::storyboss::Settings humans;humans.higgs=config.groupBossHiggs;humans.cliff=config.groupBossCliff;
+                    humans.higgsUnitRva=config.groupBossHiggsUnitRva;humans.cliffUnitRva=config.groupBossCliffUnitRva;
+                    auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+                    auto l=mod::storyboss::readLocal(*sampler,sampler->base,{0,0,0},0,true,false,replayFact()==1,u.flags,u.flagsKnown,true,humans);
+                    std::string row="BOSSMIRROR strike: ";
+                    auto* g=bossGlueGet();
+                    if(!cache.available||cache.gated)row+="refused: not in play";
+                    else if(!g)row+="refused: the hit path is not available";
+                    else if(!l.understood||l.parts.empty()||!l.parts[0].humanEntity)row+="no human story boss here ("+l.refusalReason+")";
+                    else{
+                        const auto k=l.kind==ds::broadcast::StoryBossHiggs?mod::bossmirror::Kind::Higgs:mod::bossmirror::Kind::Cliff;
+                        const bool ok=g->strike(l.parts[0].humanEntity,mod::bossmirror::profile(k).testAttack,float(std::min<uint32_t>(*v,500)));
+                        row+=std::string(ok?"delivered ":"not delivered ")+std::to_string(std::min<uint32_t>(*v,500))+" to "+mod::storyboss::kindName(l.kind);
+                    }
+                    note((row+"\n").c_str());
+                }
                     break;}
                 case Lab::PerfMinLod:{
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"perfminlod"))perfMinLod=std::min<uint32_t>(*v,99);

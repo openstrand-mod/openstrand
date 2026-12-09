@@ -50,7 +50,7 @@ void cliffApply(uint64_t comp,uint8_t* entry){
         std::memcpy(&f0,entry+BossApplier::CliffDamage,4);std::memcpy(&a,entry+BossApplier::CliffAttack,2);
         std::memcpy(pt,entry+BossApplier::CliffPoint,12);
         c.attack=a;c.amount=clampAmount(f0);
-        c.hasPoint=std::isfinite(pt[0])&&std::isfinite(pt[1])&&std::isfinite(pt[2]);if(c.hasPoint)c.point={pt[0],pt[1],pt[2]};
+        c.hasPoint=pointUsable(pt[0],pt[1],pt[2]);if(c.hasPoint)c.point={pt[0],pt[1],pt[2]};
         push(c);++droppedCount;return;
     }
     reinterpret_cast<void(*)(uint64_t,uint8_t*)>(cliffTrampoline)(comp,entry);

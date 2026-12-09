@@ -14960,3 +14960,31 @@ here.
   (in the function at `0x1a186d0`).
 - Use: none. [The proxy page](../docs/reference/proxy.md#crash-and-hang-recorder) says why the mod does not detour the
   handler.
+
+- **Live-proven (2026-12-10, two copies, the Boss Battle replays of Cliff (292), Higgs (290) and the first catcher (287); the mechanism and
+  addresses are from Stranded Together, native/mod/boss_share.cpp, enemy_sync.cpp, enemy_combat.cpp, bt_catlink.cpp@937adbe):**
+  - **Freeze** (`PostToActor` with `MsgGameActorSequenceOccupied{1}`): Cliff's `+0x1f8` bit 14 and Higgs's `+0x150` bit 0x20 are set on the
+    visitor's copy and stay set while frames come. A frozen copy drifts 0.03 m (Cliff) and 0.07 m (Higgs) in 10 s while the owner's boss stands;
+    followed through the owner's moves it lags about a frame at 10 Hz (median error 0.03 m, mean 0.1 to 0.4 m, up to 1.7 m at a step). Stale
+    frames (the owner's game paused) release it after 3 s: the bit clears, Cliff then walks 7 m on his own (the unfrozen control), and the
+    next frame freezes and teleports it back. Higgs's release leaves him hidden for one look and the engine shows him again (never left hidden).
+    Cliff's native gauge shows on the copy. Higgs stands still when released in the replay, so there is no "moves again" control for him.
+  - **Placement and hand-off:** `vt+0x10` with `Entity_ExportedSetWorldTransform` within 2 m and the actor teleport beyond it hold the copy at the
+    owner's boss. A visitor 15 m or more nearer to the boss than the owner for 2 s takes the fight over (the hand-off), so a test that wants a
+    fixed owner keeps its visitor no nearer than the owner.
+  - **The hit relay.** A hit made through the game's own path on the frozen copy is caught by the applier detour (the local damage dropped,
+    the copy's life unchanged by it), travels in the visitor's report and is applied once on the owner through the game's hit path.
+  - **Damage mapping (hypothesis disproved):** the `DamageInfo` amount is ignored by both bosses. Cliff takes 505 life from attack `0x47` for amounts 20, 50, 100
+    and 200 alike, and Higgs 1190 from attack `0x104`; the applier's entry carries that damage (505 reaches Cliff's applier as 500 after the
+    relay's cap), not the amount. A relayed hit therefore takes exactly the life of a direct hit of the same attack (505 = 505; 1190 = 1190), whatever
+    amount it carries; `group_boss_scale` (which scales the amount) has no effect on Cliff or Higgs.
+  - **The applier entry's point** (`+0x50` for Cliff) is 0,0,0 for a hit made through the game's own path with no weapon: not a hit point (the gate
+    read it as 300 m away). A real weapon's point is not measured.
+  - **A catcher's last hit:** a hematic `0x168` hit (amount 100, no owner) on a catcher already at the floor ends it through the game's own death
+    path in the owner's game: its life 0, `AfterBeatBoss` set, the ending cutscene. One on a catcher at 75 percent took off only part of its life
+    (about 14 percent), so the floor is written first. A visitor's game, told that the owner closed the fight with the catcher at the floor, gives its
+    own catcher the same hit and ends it too (life 0, `AfterBeatBoss`).
+  - Octopus only (replay 287). The Titan, the whale and a catcher in the order-15 BT area are not run.
+- **Not established:** the yaw convention of a placed copy (the placement error in yaw is not measured); a real weapon's hit point and damage on a copy;
+  whether a real defeat of Cliff or Higgs can be applied to a visitor's copy (the owner's defeat in these replays was not reached); the HUD id of
+  Cliff's gauge on a copy (the gauge shows, its value was not read).

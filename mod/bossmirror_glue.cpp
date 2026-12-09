@@ -40,6 +40,7 @@ std::function<bool(const storyboss::Part&,const storyboss::Hit&,const std::array
         r.point[0]=at[0];r.point[1]=at[2];r.point[2]=at[1];
         auto res=damageapply::apply(ops_,p.humanEntity,0,damageapply::creditId(s_),r,serial_);
         if(!res.delivered&&!applyTold_){applyTold_=true;log_(std::string("BOSSMIRROR a relayed hit was not delivered: ")+damageapply::text(res.step)+"\n");}
+        if(res.delivered)log_("BOSSMIRROR relayed hit applied: attack "+std::to_string(h.attack)+" amount "+std::to_string(h.amount)+"\n");
         return res.delivered;};
 }
 std::function<bool(const bts::Catcher&)> Glue::finishCatcher(){
@@ -51,11 +52,16 @@ std::function<bool(const bts::Catcher&)> Glue::finishCatcher(){
 }
 std::function<bool(const storyboss::Part&)> Glue::finishPart(){
     if(!ready_||!settings_.finish)return nullptr;
-    return [this](const storyboss::Part& p){
-        // The titan has its own damage component (no catcher base component): not through here.
-        if(p.titanDamage||!p.address)return false;
-        const uint64_t entity=entityOfCatcher(p.address);if(!entity)return false;
-        return finisher_.start(entity,p.address,mod::nowMs(),[this](uint64_t e,uint16_t a){return hit(e,a,damageapply::FinishAmount);});};
+    return [this](const storyboss::Part& p){return finishNow(p);};
+}
+bool Glue::finishNow(const storyboss::Part& p){
+    // The titan has its own damage component (no catcher base component): not through here.
+    if(p.titanDamage||!p.address)return false;
+    const uint64_t entity=entityOfCatcher(p.address);
+    if(!entity){log_("BOSSMIRROR finish: the part's life is not a catcher component's (no entity)\n");return false;}
+    const bool ok=finisher_.start(entity,p.address,mod::nowMs(),[this](uint64_t e,uint16_t a){return hit(e,a,damageapply::FinishAmount);});
+    log_(std::string("BOSSMIRROR finish: the finishing hit ")+(ok?"was delivered":"was not delivered")+"\n");
+    return ok;
 }
 void Glue::finishTick(uint64_t now){
     if(!ready_)return;
@@ -76,10 +82,15 @@ void Glue::finishTick(uint64_t now){
 }
 void Glue::tick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool cutscene){
     // The owner's boss was defeated and this visitor's fight ended with it: the copy gets the real defeat so this game's own story credits it.
-    if(sb.takeOwnerDefeated()&&settings_.mirror&&ready_&&engine_){
+    const bool ownerDefeated=sb.takeOwnerDefeated();
+    if(ownerDefeated&&settings_.mirror&&ready_&&engine_){
         engine_->leave("the owner's boss was defeated");hook::watch(engineKind_,0);sb.setLifeOwned(false);
         defeat_=Defeat{engineKind_,engineActor_,engineEntity_,now,0,true};
         log_("BOSSMIRROR the owner's boss was defeated: the copy gets the real defeat\n");
+    }else if(ownerDefeated&&settings_.finish&&ready_&&!human(l.kind)){
+        // A catcher the owner's game ended: this game's own catcher is ended the same way (the owner's fight left it at the floor), so this
+        // game's story credits the defeat too.
+        for(const auto& p:l.parts)if(finishNow(p))log_("BOSSMIRROR the owner's catcher was defeated: this game's catcher gets the finishing hit\n");
     }
     const bool isHuman=human(l.kind)&&!l.parts.empty()&&l.parts[0].humanActor&&l.parts[0].humanEntity;
     const bool visiting=sb.role()==storyboss::Role::Visitor&&sb.joined();
@@ -109,6 +120,8 @@ void Glue::tick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool c
                 sb.setLifeOwned(engine_->frozen());
                 if(settings_.hits)for(auto& c:hook::take()){
                     storyboss::Hit h;h.attack=c.attack;h.amount=c.amount;
+                    log_("BOSSMIRROR hit captured on the copy: attack "+std::to_string(c.attack)+" amount "+std::to_string(c.amount)+
+                         (c.hasPoint?" point "+std::to_string(c.point[0])+" "+std::to_string(c.point[1])+" "+std::to_string(c.point[2])+" (boss at "+std::to_string(v.pos[0])+" "+std::to_string(v.pos[2])+" "+std::to_string(v.pos[1])+")":std::string(" no point"))+"\n");
                     if(c.hasPoint&&v.realized)for(unsigned i=0;i<3;++i){
                         // the offset from the boss's root, game axes to the core's (x, z, y)
                         const double root[3]={v.pos[0],v.pos[2],v.pos[1]};
@@ -116,7 +129,7 @@ void Glue::tick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool c
                     sb.noteHit(h,now);
                 }
             }
-        }else if(engine_){engine_->leave("the fight is over");hook::watch(engineKind_,0);sb.setLifeOwned(false);}
+        }else if(engine_&&(engine_->frozen()||engine_->defeated())){engine_->leave("the fight is over");hook::watch(engineKind_,0);sb.setLifeOwned(false);}
     }else if(engine_){engine_->leave("no boss copy here");hook::watch(engineKind_,0);sb.setLifeOwned(false);engine_.reset();}
 }
 }

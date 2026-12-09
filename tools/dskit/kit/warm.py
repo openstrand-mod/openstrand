@@ -400,7 +400,7 @@ def relaunch(args, places, environ=os.environ):
                            started=session['started'] + live.runtime.started, last_used=time.time())
             save(places.session, session)
         session.update(status='up', fresh=True, baseline=plan['baseline'], deltas=plan['deltas'],
-                       smokes_for=sorted(set(session.get('smokes_for', [])) | set(plan.get('smokes', []))))
+                       smokes_for=sorted(set(session.get('smokes_for', [])) | {n for n in plan.get('smokes', []) if isinstance(n, str)}))   # a plan that is the session has its run records there
         save(places.session, session)
         print(json.dumps(dict(warm=session['tag'], relaunched=live.tag, **{k: v for k, v in live.report.items() if v is True})))
         return 0

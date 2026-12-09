@@ -24,10 +24,13 @@ public:
     void tick(storyboss::Local& l,storyboss::StoryBoss&,uint64_t now,bool cutscene);
     // Every look: repeats the finishing hits of catchers still living, and the real defeat of a visitor's copy.
     void finishTick(uint64_t now);
+    // Lab: one hit on `entity` through the game's own path (the copy's applier then sees it like a weapon's hit).
+    bool strike(uint64_t entity,uint16_t attack,float amount){return hit(entity,attack,amount);}
     const Engine* engine() const {return engine_.get();}
     bool ready() const {return ready_;}
 private:
     bool hit(uint64_t entity,uint16_t attack,float amount);
+    bool finishNow(const storyboss::Part&);
     uint64_t entityOfCatcher(uint64_t lifeAddress) const;
     discovery::Sampler& s_;GlueSettings settings_;std::function<void(const std::string&)> log_;
     damageapply::Ops ops_;bool ready_=false;uint32_t serial_=0;

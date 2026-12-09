@@ -39,6 +39,15 @@ inline constexpr bool attackOk(uint16_t a){return a>=1&&a<=AttackMax&&a!=AttackA
 inline constexpr bool higgsAttackOk(uint16_t a){
     return (a>=0x104&&a<=0x106)||a==0x10b||(a>=0x117&&a<=0x119)||(a>=0x11d&&a<=0x11f)||(a>=0x124&&a<=0x129)||a==0x15c;}
 inline constexpr bool profileAttackOk(const Profile& p,uint16_t a){return p.higgsAttacks?higgsAttackOk(a)&&attackOk(a):attackOk(a);}
+// The point an applier entry carries is a real hit point only when it is finite and not the zero an entry has when its hit had no
+// point (live: a hit made through the game's own path left it 0,0,0, which as an offset from the boss's root is 300 m away).
+inline bool pointUsable(float x,float y,float z){
+#ifndef MUTANT_MIRROR_POINT
+    return std::isfinite(x)&&std::isfinite(y)&&std::isfinite(z)&&!(x==0.f&&y==0.f&&z==0.f);
+#else
+    return std::isfinite(x)&&std::isfinite(y)&&std::isfinite(z);
+#endif
+}
 inline constexpr float HitAmountMax=500.f;
 inline bool amountOk(float amount){return amount>=0.f&&amount<=HitAmountMax;}
 // A phase the copy follows (the unknown phase, negative, is held only by a boss that takes any).

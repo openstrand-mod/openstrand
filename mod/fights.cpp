@@ -9,7 +9,7 @@ namespace mod::fights {
 namespace bc=ds::broadcast;
 namespace {
 using ds::relay::detail::put;using ds::relay::detail::get;
-constexpr float Floor=bts::HealthSync::Floor,Least=bts::HealthSync::Least;
+constexpr float Floor=bts::HealthSync::Floor,Least=bts::HealthSync::Least,FinishSlack=bts::HealthSync::FinishSlack;
 std::string text(float v){char b[32];std::snprintf(b,sizeof b,"%.2f",double(v));return b;}
 }
 std::vector<uint8_t> encode(const State& s){
@@ -167,7 +167,10 @@ void Fights::report(const bc::FightNews& n,const Local& l){
         float was=catchers_[i].percent;if(was<=Floor)continue;
         // His damage reaches the end of this catcher: one real hematic hit ends it (the last hit is a hit), not the floor.
 #ifndef MUTANT_FIGHT_FINISH_OFF
-        if(was-due<=Floor&&settings_.finish&&api_.finish){
+        if(was-due<=Floor+FinishSlack&&settings_.finish&&api_.finish){
+#ifndef MUTANT_FIGHT_FINISH_NO_FLOOR
+            if(api_.hurt)api_.hurt(catchers_[i],Floor);   // the finishing hit lands on a catcher at the floor (see storyboss.cpp)
+#endif
             if(api_.finish(catchers_[i])){catchers_[i].percent=Floor;++counters_.finishes;
                 log_("FIGHT visitor "+std::to_string(n.source)+" finished catcher "+std::to_string(i)+" with a real hit\n");continue;}
             ++counters_.finishFailed;
@@ -404,7 +407,7 @@ Api Sandbox::api(){
     Api a;
     a.command=[this](uint8_t c){commands.push_back(c);if(c==0&&!deaf)start(1);else if(c==1)end(true);};
     a.sendBack=[this]{++sentBack;end(false);};
-    a.finish=[this](const bts::Catcher& c){size_t i=size_t(c.life-SandboxLifeBase);if(!finishOk||!active_||i>=lives_.size())return false;lives_[i]=0.f;++finishes;return true;};
+    a.finish=[this](const bts::Catcher& c){size_t i=size_t(c.life-SandboxLifeBase);if(!finishOk||!active_||i>=lives_.size())return false;if(lives_[i]<=Floor+0.001f)++finishesAtFloor;lives_[i]=0.f;++finishes;return true;};
     // A life of zero or less written from outside makes the catcher unkillable (game_offsets.md, "Catcher life").
     a.hurt=[this](const bts::Catcher& c,float p){size_t i=size_t(c.life-0x1000);if(!active_||i>=lives_.size())return;lives_[i]=p;++writes;if(!(p>0))++unkillable;};
     if(bringable)a.bring=[this](const std::array<double,3>& p,std::string& why){
