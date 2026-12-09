@@ -1,0 +1,467 @@
+# Test areas: which live smokes a change needs (kit/smokeselect.py, `dskit select`; README "Choosing the smokes for a change").
+#
+# The design of this file, the first-match path rules and the "~regex" lines that look at the changed lines, follows
+# Stranded Together's tools/testenv/test-areas.txt (TrollTaylor/stranded-together@937adbe). The areas and the rules are our own.
+#
+# Three kinds of lines (a '#' starts a comment line):
+#
+#   area <name> [implicit | no-run] : <what it is>
+#       Declares an area. implicit: every live run exercises it (any chosen smoke covers it). no-run: a change here needs no
+#       live run (game-free tests, documents, tooling that no smoke drives).
+#
+#   <path glob> [~<regex>] <area> [<area> ...]
+#       A changed file (repo-relative, forward slashes; '*' also crosses '/') touches these areas. Without ~regex the FIRST
+#       matching line gives the file's areas, so specific globs come before general ones. With ~regex (case-insensitive, no
+#       spaces: use \s) EVERY matching line adds its areas when a changed line (added or removed) of that file matches.
+#       Changed lines over 200 characters are not matched. A tracked file that no plain line matches fails `dskit select check`.
+#       A smoke's own script (kit/NAME_smoke.py of the SMOKE table in dskit) touches the areas that smoke covers; no line is needed.
+#
+#   smoke <NAME> covers: <area> ... [select: auto|probe] [seconds: N]
+#       What a smoke of dskit's SMOKE table checks. Every SMOKE name needs one line (`dskit select check`). select: probe = a
+#       research or calibration run, never chosen. seconds: an estimate used until a report of the smoke exists.
+#       Assignments come from the smokes' own documents (docs/group-smokes.md, docs/bts-carts.md); refine them when a
+#       smoke starts or stops checking something.
+
+# ---- areas
+area none no-run            : documents, game-free tests, build and release tooling, vendored code
+area boot implicit          : the proxy loads the mod, the game starts, the save is redirected and compared, the copy stops cleanly
+area mod-core               : the mod's start, discovery, hooks, game thread, configuration, native UI
+area proxy                  : the lab proxy (redirect/): paths, network policy, module loading
+area server-core            : the server: relay, link, presence, API, persistence
+area server-world           : the world the server owns: structures, signatures, statistics
+area server-auth            : player keys, sign-in, identity
+area signin                 : the game signs in to the checkout's own server
+area structures             : structures built by one player shown to the others (shared list, exchange)
+area livebuild              : live-built structures and builder names
+area freebuild              : free build
+area cargo-server           : cargo through the server
+area vehicles               : vehicles, parked trucks, riders, vehicle ownership
+area carts                  : floating carriers and carts
+area roads                  : roads paved together
+area levels                 : structure levels
+area bodies                 : other players' bodies: pose, level of detail, cost
+area bts                    : BTs and catchers together
+area enemies                : enemies and MULEs spawned, shared and handed over
+area mule-authority         : one authority game per MULE, puppets in the others
+area bosses                 : story bosses and boss traps together
+area fights                 : fights with visitors, catcher hand-off
+area hostile                : hostile mode (PvP)
+area jobs                   : jobs, convoys, the job editor, the traps they spawn
+area strandbox              : the editor and the spawners
+area spawners               : what the game's spawners find and the mod's spawner commands
+area story                  : story orders, cases, finishing orders together
+area cutscenes              : cutscene skipping together
+area ledger                 : the case ledger: crates on the ground, in storage, on carts, through death
+area handover               : carried cases changing hands
+area cargo-share            : shared lockers, lost cargo, wasted cargo, materials
+area groups                 : group play: roster, join, relay between the copies
+area broadcast              : broadcast mode
+area linked                 : linked servers
+area strand                 : the strand server, contracts, likes, collections
+area chat                   : chat, colours, the delivery board, quick chat
+area markers                : map pins, other players on the map, HUD markers
+area signs                  : served signs, signals, pings
+area orders                 : orders taken together
+area weather                : rain and weather
+area replays                : boss replays
+area rescue                 : transfusion, pulling free, carrying a downed player, death photo, spectating
+area together               : route challenges, deliveries and scans together, footpaths, void-outs
+area travel                 : travel to a player, published routes
+area ziplines               : ziplines linking both ways
+area gestures               : gestures
+area crowd                  : stand-in crowds
+area dashboard              : the live dashboard, rules, statistics, bug marks
+area ui                     : in-game pages, the debug menu, the status screen
+area launcher-play          : the launcher's group configuration and Play flow
+area launcher-jobs          : the launcher's Jobs tab
+area launcher-ui no-run     : launcher window, theme, update, saves, owner rules (game-free tests)
+area server-tools no-run    : the server directory, deploy scripts, VPS tools
+area voice no-run           : voice chat (game-free tests; no live smoke)
+area kit-live               : the kit code every smoke runs through
+area kit-tools no-run       : kit tools no smoke drives (readers, probes, RE tools, tests)
+
+# ---- files: tests and documents never need a live run (these come first: the first plain line wins)
+*_test.cpp                  none
+*/test_*                    none
+*/tests/*                   none
+*/testdata/*                none
+tools/dskit/tests/*         none
+docs/*                      none
+research/*                  none
+*.md                        none
+.github/*                   none
+vendor/*                    none
+launcher/vendor/*           none
+LICENSE                     none
+.gitignore                  none
+dist/*                      none
+install/*                   none
+local/*                     none
+deploy/*                    server-tools
+directory/*                 server-tools
+Makefile                    none
+*/Makefile                  none
+tools/dskit/kit/smoke-areas.txt  kit-tools
+
+# ---- the kit
+tools/dskit/kit/dskit                    kit-live
+tools/dskit/kit/ds.py                    kit-live
+tools/dskit/kit/smokelib.py              kit-live
+tools/dskit/kit/helpers.py               kit-live
+tools/dskit/kit/group_live.py            kit-live
+tools/dskit/kit/group_play_smoke.py      kit-live
+tools/dskit/kit/group_play_route.py      kit-live
+tools/dskit/kit/feature_smoke.py         kit-live
+tools/dskit/kit/kitenv.*                 kit-live
+tools/dskit/kit/kitinput.py              kit-live
+tools/dskit/kit/keys.py                  kit-live
+tools/dskit/kit/warm.py                  kit-live
+tools/dskit/kit/trio.py                  kit-live
+tools/dskit/kit/fast.py                  kit-live
+tools/dskit/kit/dialog.py                kit-live
+tools/dskit/launch_instance.py           kit-live
+tools/dskit/stop_instance.py             kit-live
+tools/dskit/deploy_redirect.py           kit-live
+tools/dskit/kit/deploy-*.py              kit-live
+tools/dskit/kit/*                        kit-tools
+tools/dskit/*                            kit-tools
+tools/status.py                          none
+tools/*                                  none
+
+# ---- the proxy
+redirect/*                               proxy
+common/*                                 mod-core server-core
+
+# ---- the core library (relay, broadcast client)
+core/*                                   groups broadcast
+
+# ---- the server
+world/dashboard*                         dashboard
+world/stats.*                            dashboard
+world/rankings.h                         dashboard
+world/jobs.*                             jobs
+world/job_*                              jobs
+world/storysave*                         story
+world/storystate.h                       story cutscenes
+world/storycases.h                       ledger story
+world/storyfinish_format.h               story
+world/cases.h                            ledger
+world/cutscenevote.h                     cutscenes
+world/handover.h                         handover
+world/lockers.h                          cargo-share
+world/lostcargo.h                        cargo-share
+world/wasted.h                           cargo-share
+world/pins.h                             markers
+world/presence*                          groups markers
+world/colours.h                          chat
+world/board.h                            chat
+world/together.h                         together
+world/voidouts.h                         together
+world/footpaths*                         together
+world/travel.cpp                         travel
+world/challenges.*                       together strand
+world/collection*                        strand
+world/identity.*                         server-auth
+world/signatures.*                       server-world
+world/voice.*                            voice
+world/swarm.*                            crowd
+world/link*                              linked groups
+world/relay.*                            groups broadcast
+world/persist.*                          server-world
+world/world.*                            server-world
+world/api.*                              signin server-core
+world/*                                  server-core
+
+# ---- the launcher
+launcher/jobs.*                          launcher-jobs
+launcher/group_features.*                launcher-play
+launcher/playflow.*                      launcher-play
+launcher/playthroughs.*                  launcher-play
+launcher/strand.*                        launcher-play
+launcher/core.*                          launcher-play
+launcher/install.*                       launcher-play
+launcher/main.cpp                        launcher-play
+launcher/*                               launcher-ui
+
+# ---- the mod: features by file name
+mod/mod_runtime_storystate.cpp           story cutscenes
+mod/runtime_storystate.*                 story cutscenes
+mod/story*                              story
+mod/orderload.*                          orders story
+mod/orders.*                             orders
+mod/ordernames.*                         orders
+mod/grouporders.*                        orders
+mod/cutscene*                            cutscenes
+mod/auto_continue*                       story
+mod/casecourier.*                        ledger
+mod/caseledger.*                         ledger
+mod/casemarkers.*                        ledger
+mod/mod_runtime_cases.cpp                ledger
+mod/runtime_cases.*                      ledger
+mod/handover.*                           handover
+mod/handin_*                             handover
+mod/mod_runtime_handin.cpp               handover
+mod/handprompt.*                         ledger handover
+mod/carry*                               carts handover
+mod/cargo*                               cargo-server cargo-share
+mod/lostcargo.*                          cargo-share
+mod/groupsupply.*                        cargo-share
+mod/groupwear.*                          cargo-share
+mod/worldcargo.*                         cargo-server
+mod/vehicle*                             vehicles
+mod/ride.*                               vehicles
+mod/passenger.*                          vehicles
+mod/parked.*                             vehicles
+mod/othervehicles.*                      vehicles
+mod/carts.*                              carts
+mod/roads.*                              roads
+mod/roadshare.*                          roads
+mod/structure*                           structures
+mod/tarstructs*                          structures
+mod/livebuild.*                          livebuild
+mod/freebuild.*                          freebuild
+mod/serverworld.*                        server-world
+mod/worldpost.*                          server-world
+mod/worldgen.*                           server-world
+mod/zipline*                             ziplines
+mod/gestures.*                           gestures
+mod/groupsigns.*                         signs
+mod/groupsignals.*                       signs
+mod/signals.*                            signs
+mod/grouppings.*                         signs
+mod/groupmarkers.*                       markers
+mod/hudmarkers.*                         markers
+mod/mapicons.*                           markers
+mod/marker.*                             markers
+mod/hudrow.*                             markers ui
+mod/hudtext.*                            ui
+mod/mod_runtime_hudtext.cpp              ui
+mod/groupweather.*                       weather
+mod/weather.*                            weather
+mod/groupreplay.*                        replays
+mod/replayhooks.*                        replays
+mod/reptrace.*                           replays
+mod/repguard.*                           replays
+mod/mod_runtime_replay.cpp               replays
+mod/rescue.*                             rescue
+mod/death_pose.*                         rescue
+mod/photo_mode.*                         rescue
+mod/spectate.*                           rescue
+mod/vitals.*                             rescue
+mod/together.*                           together
+mod/route.*                              together travel
+mod/groupscan.*                          together
+mod/groupfootpaths.*                     together
+mod/groupvoidouts.*                      together
+mod/voidout.*                            together
+mod/travel.*                             travel
+mod/quickchat.*                          chat
+mod/chat.*                               chat
+mod/colours.*                            chat
+mod/board.*                              chat
+mod/roster.*                             groups
+mod/join.*                               groups
+mod/groupevents.*                        groups
+mod/others.*                             groups bodies
+mod/mod_runtime_others.cpp               groups bodies
+mod/runtime_others.*                     groups bodies
+mod/mod_runtime_presence.cpp             groups bodies
+mod/mod_runtime_network.cpp              groups server-core
+mod/online.*                             signin
+mod/serverinfo.*                         signin
+mod/offer_strand.*                       strand
+mod/own_strand.*                         strand
+mod/received.*                           strand
+mod/strand_notices.*                     strand
+mod/likes.*                              strand
+mod/playerstats.*                        dashboard
+mod/bugmark.*                            dashboard
+mod/crowd.*                              crowd
+mod/body*                                bodies
+mod/pose*                                bodies
+mod/puppet*                              bodies mule-authority
+mod/standin.*                            bodies
+mod/localplayer.*                        bodies
+mod/nametag.*                            bodies
+mod/gear.*                               bodies
+mod/walk.*                               bodies
+mod/double.*                             bodies
+mod/mule*                                mule-authority enemies
+mod/worldmules.*                         mule-authority enemies
+mod/runtime_worldmules.*                 mule-authority enemies
+mod/mod_runtime_worldlab.cpp             enemies
+mod/authority.*                          mule-authority
+mod/bt_*                                 bts
+mod/bts.*                                bts
+mod/btareas.*                            bts
+mod/btworld.*                            bts
+mod/btprobe.*                            bts
+mod/mod_runtime_bts.cpp                  bts
+mod/runtime_worldbts.*                   bts
+mod/boss*                                bosses
+mod/multiboss.*                          bosses
+mod/whaleclamp.*                         bosses
+mod/roomexit.*                           bosses
+mod/arena*                               bosses jobs
+mod/runtime_arena.*                      bosses jobs
+mod/humanload.*                          bosses enemies
+mod/fights.*                             fights
+mod/enemy*                               enemies mule-authority
+mod/enemies.*                            enemies
+mod/runtime_enemyanim.*                  enemies mule-authority
+mod/runtime_engage.*                     enemies mule-authority
+mod/runtime_hits.*                       enemies mule-authority
+mod/runtime_trapsteer.*                  enemies bosses
+mod/trap*                                enemies bosses
+mod/patrolpath.*                         enemies
+mod/spawners*                            strandbox spawners
+mod/spawn*                               strandbox spawners
+mod/runtime_spawn*                       strandbox spawners
+mod/mod_runtime_spawn.cpp                strandbox spawners
+mod/assets.h                             strandbox spawners
+mod/hostile.*                            hostile
+mod/job*                                 jobs strandbox
+mod/mod_runtime_events.cpp               jobs
+mod/ui.*                                 ui
+mod/ui_native.*                          ui
+mod/uiprobe.*                            ui
+mod/debugmenu.*                          ui spawners
+mod/modstatus.*                          ui
+mod/notice.*                             ui
+mod/help.*                               ui
+mod/dialog.*                             ui
+mod/promptlab.*                          ui
+mod/featuretext.*                        ui
+mod/mod_runtime_interface.cpp            ui
+mod/commands.*                           ui
+mod/labverbs.*                           ui
+mod/labreads*                            ui
+mod/mod_runtime_lab.cpp                  ui
+mod/mod_runtime_registry.cpp             mod-core
+mod/mod_runtime_social.cpp               groups chat
+mod/mod_runtime_world.cpp                server-world
+mod/mod_runtime_tick.cpp                 mod-core
+mod/mod_runtime_cutscene.cpp             cutscenes
+mod/modfeat*                             strandbox spawners
+mod/swarm.*                              crowd
+mod/*.py                                 none
+mod/*.json                               none
+mod/*.txt                                none
+mod/.gitignore                           none
+mod/*                                    mod-core
+
+# ---- configuration keys name the feature a changed line belongs to
+mod/config.cpp ~\bgroup_handover\b                  handover
+mod/config.cpp ~\bgroup_cargo\b                     cargo-share
+mod/config.cpp ~\blost_cargo_notices\b              cargo-share
+mod/config.cpp ~\bgroup_markers\b                   markers
+mod/config.cpp ~\bgroup_materials\b                 cargo-share
+mod/config.cpp ~\bparked_vehicles\b                 vehicles
+mod/config.cpp ~\bgroup_rescue\b                    rescue
+mod/config.cpp ~\bgroup_signs\b                     signs
+mod/config.cpp ~\bgroup_ziplines\b                  ziplines
+mod/config.cpp ~\bgestures\b                        gestures
+mod/config.cpp ~\b(rider_pose|vehicle_push|others_vehicles)\b   vehicles
+mod/config.cpp ~\b(others_death_pose|spectate|group_pull_free)\b rescue
+mod/config.cpp ~\broute_together\b                  together
+mod/config.cpp ~\bcase_ledger\b                     ledger
+mod/config.cpp ~\bgroup_bosses\b                    bosses
+mod/config.cpp ~\bgroup_enemies\b                   enemies mule-authority
+mod/config.cpp ~\b(hostile|pvp)_                    hostile
+mod/config.cpp ~\bjobs?_                            jobs
+mod/config.h ~\bgroup_handover\b                    handover
+mod/config.h ~\bgroup_signs\b                       signs
+mod/config.h ~\bcase_ledger\b                       ledger
+
+# ---- the smokes
+smoke input          covers: boot mod-core proxy kit-live                    seconds: 700
+smoke online         covers: signin server-core server-auth proxy    seconds: 800
+smoke shared         covers: structures server-world
+smoke exchange       covers: structures server-world
+smoke serverworld    covers: server-world
+smoke livebuild      covers: livebuild structures
+smoke cargosrv       covers: cargo-server
+smoke freebuild      covers: freebuild
+smoke loadtest       covers: bodies structures                       select: probe
+smoke vehicles       covers: vehicles
+smoke carts          covers: carts
+smoke upgrade        covers: structures levels                       select: probe
+smoke groupenemies   covers: enemies
+smoke grouproads     covers: roads
+smoke levels         covers: levels structures
+smoke tow            covers: vehicles carts
+smoke rain           covers: weather
+smoke groupbt        covers: bts
+smoke pings          covers: signs
+smoke signals        covers: signs
+smoke orders         covers: orders
+smoke replay         covers: replays
+smoke bodyperf       covers: bodies                                  select: probe
+smoke reptrace       covers: replays bodies                          select: probe
+smoke bodies         covers: bodies
+smoke bodiesdefault  covers: bodies                                  select: probe
+smoke ui             covers: ui mod-core
+smoke extramod       covers: mod-core
+smoke group          covers: groups server-core mod-core kit-live
+smoke broadcast      covers: broadcast server-core
+smoke linked         covers: linked server-core
+smoke fight          covers: fights
+smoke strand         covers: strand
+smoke collection     covers: strand
+smoke launchergroup  covers: launcher-play groups
+smoke handover       covers: handover
+smoke lockers        covers: cargo-share
+smoke lostcargo      covers: cargo-share
+smoke mappins        covers: markers
+smoke supply         covers: cargo-share
+smoke parked         covers: vehicles
+smoke rescue         covers: rescue
+smoke signs          covers: signs
+smoke zipline        covers: ziplines
+smoke gestures       covers: gestures
+smoke vehicles2      covers: vehicles
+smoke deathphoto     covers: rescue
+smoke spectate       covers: rescue
+smoke pullfree       covers: rescue
+smoke together       covers: together
+smoke fights2        covers: fights bts
+smoke wasted         covers: cargo-share
+smoke contracts      covers: strand
+smoke groupextras    covers: chat
+smoke groupcarry     covers: rescue handover
+smoke groupload      covers: handover vehicles
+smoke bosses         covers: bosses bts
+smoke debugmenu      covers: ui spawners
+smoke spawnprobe     covers: spawners
+smoke spawntest      covers: spawners strandbox
+smoke spawnfar       covers: bts enemies
+smoke jobs           covers: jobs strandbox
+smoke strandbox      covers: strandbox
+smoke vehdrive       covers: vehicles
+smoke hostile        covers: hostile
+smoke jobconvoy      covers: jobs
+smoke convoytraps    covers: jobs enemies mule-authority
+smoke mulesam        covers: mule-authority enemies
+smoke launcherjobs   covers: launcher-jobs jobs
+smoke groupscan      covers: together
+smoke groupfootpaths covers: together
+smoke groupvoidouts  covers: together
+smoke grouptogether  covers: together
+smoke travel         covers: travel
+smoke buildsocial    covers: structures livebuild
+smoke playermap      covers: markers
+smoke playerhud      covers: markers
+smoke playerstats    covers: dashboard
+smoke routepub       covers: travel
+smoke serverrules    covers: dashboard server-core
+smoke dashboard      covers: dashboard
+smoke bugmarks       covers: dashboard
+smoke playerkeys     covers: server-auth
+smoke crowd          covers: crowd
+smoke cutvote        covers: cutscenes story
+smoke caseledger     covers: ledger
+smoke storyledger    covers: story ledger orders
+smoke ledgerstorage  covers: ledger
+smoke ledgerdeath    covers: ledger rescue
+smoke handprompt     covers: handover ledger
+smoke ledgerplaces   covers: ledger carts

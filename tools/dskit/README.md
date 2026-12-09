@@ -14,6 +14,7 @@ kit: see [docs/contributing/testing.md](../../docs/contributing/testing.md).
 - [Commands](#commands)
 - [Driving a copy](#driving-a-copy)
 - [Regressions (smokes)](#regressions-smokes)
+- [Choosing the smokes for a change](#choosing-the-smokes-for-a-change)
 - [Probes](#probes)
 - [Warm sessions and hot reload](#warm-sessions-and-hot-reload)
 - [Fast timers](#fast-timers)
@@ -168,6 +169,7 @@ Evidence goes to `<state>/runs/<session>-live/`, the real-save snapshot to `<sta
 | `dskit reload SLOT TAG [--no-build] [--timeout S]` | Swap the feature module into a running copy |
 | `dskit trio deploy TAG \| up TAG [..] \| status \| down \| snapshot NAME [--slot N]` | Three copies in group play |
 | `dskit backlog [--only REGEX] [--dry] TAG` | Every smoke and probe listed in `kit/backlog.json`, one unattended batch (`--dry` plans and times it) |
+| `dskit select [--base REF] [--explain] [--no-reuse]` \| `dskit select check` | The smokes a change needs and the ones already passed on this build (no game, no session); the meta-check of the area map |
 | `dskit TOOL ARG..` | Any tool of `kit/` by name: `ds`, `walkto.py`, `savebase.py`, `memread.py` ... |
 | `--fast` (any command) | Test-only fast timers, see [Fast timers](#fast-timers) |
 
@@ -268,6 +270,37 @@ All use two copies, a loopback server with friends rules and baseline `ep3-28h` 
 |---|---|
 | `ui` (default) | In-game pages in group play; gauges and dialogue read from game memory |
 | `debugmenu`, `spawnprobe`, `spawntest` | The in-game debug menu; what an open-world spawner finds; the mod's spawner commands |
+
+## Choosing the smokes for a change
+
+`dskit select` lists the fewest smokes that cover what a change touched, and leaves out a smoke that already passed on the
+same build. It runs without a game, a lock or a session.
+
+```sh
+dskit select                      # the merge base with origin/main against the working tree and untracked files
+dskit select --base v0.3.7 --explain   # why: each file's areas, each area's smoke and the next cheapest choices
+dskit select --range A..B --no-reuse   # two revisions; ignore earlier passes
+```
+
+- **Areas.** `kit/smoke-areas.txt` maps files to areas and says which areas each smoke covers. The first plain glob a path
+  matches gives its areas; a `~regex` line adds areas when a changed line matches (config keys name their feature). A
+  smoke's own script (`kit/NAME_smoke.py`) touches the areas that smoke covers. Files in a `no-run` area (documents,
+  game-free tests, tooling no smoke drives) need no live run; an `implicit` area is covered by any run; `select: probe`
+  smokes are never chosen.
+- **Cover.** Until every touched area is covered the cheapest smoke per newly covered area is taken (ties: the smoke that
+  names fewer areas, then the name). A smoke costs the seconds of its newest report, else its `seconds:` in the map, else
+  the backlog's default; a smoke whose script the change touched costs half. The output is one `dskit smoke` line per smoke.
+- **Reuse.** Every `dskit smoke` run writes `smoke-TAG-NAME.stamp.json` beside its report: exit code, SHA-256 of the built
+  `mod.dll`, `modfeat.dll`, proxy, server and swarm binaries, whether both copies held that `mod.dll`, the arguments, the
+  spec, a digest of the smoke's script with every kit module it imports, and the environment variables those scripts
+  read (the kit's own paths and `DSKIT_*` except `DSKIT_FAST` are left out). `select` lists a smoke as `reused` when its newest
+  stamp passed with the same values as the build and scripts now (so run `dskit build` first). A run with other arguments,
+  `--warm` included, never matches.
+- **Check.** `dskit select check` fails when a SMOKE name has no `smoke` line (it names no coverage), a line names no SMOKE
+  entry, a smoke's script is missing, an area no choosable smoke covers, or a tracked file matches no rule. Run it after
+  adding a smoke or a source file. `tests/test_smokeselect.py` runs it against this checkout.
+
+The design follows Stranded Together's `Select-Scenarios.ps1` and `test-areas.txt` (TrollTaylor/stranded-together@937adbe).
 
 ## Probes
 
