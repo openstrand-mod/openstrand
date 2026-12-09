@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 22 | 48 | 0 | 70 |
+| [New — please test](#new--please-test) | 0 | 22 | 49 | 0 | 71 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 30 | 34 | 18 | 82 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 60 | 82 | 18 | 203 |
+| All | 43 | 60 | 83 | 18 | 204 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -131,6 +131,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="group-enemy-authority-gazers"></a>The world's gazers notice every Sam: each one is run by the game of the Sam it notices, the other games show an asleep copy that follows it (`group_gazer_authority`) | Both | In development (following and sleeping run live, hunts and grabs not) | — | [reference](docs/reference/features/enemies.md#gazers-that-notice-every-sam-group_gazer_authority) |
 | <a id="fight-handoff"></a>Several visitors and fight hand-off (`fight_handoff`) | Both | In development | — | [record](docs/VERIFICATION.md#several-visitors-and-linked-fight-hand-off) |
 | <a id="group-voidouts"></a>Voidout craters (`group_voidouts`) | Both | In development | — | [record](docs/VERIFICATION.md#voidout-craters-in-group-play) |
+| <a id="catch-feed"></a>Catcher events seen by the mod (`catch_feed`; capture only; for jobs and the boss authority) | Both | In development | — | [record](docs/VERIFICATION.md#catcher-event-feed) |
 | <a id="group-board"></a>Shared delivery board (`group_board`) | Both | In development | — | [record](docs/VERIFICATION.md#shared-delivery-board-in-group-play) |
 | <a id="server-rules"></a>Server rules: presets, limits, review, withdrawal, removing a player's builds | Foundation | Experimental | 2026-11-17 | [record](docs/VERIFICATION.md#server-policy) |
 | <a id="crash-recorder"></a>Crash and hang recorder | <a id="foundation-tools"></a>Foundation | Experimental | 2026-11-08 | [record](docs/VERIFICATION.md#crash-and-hang-recorder) |

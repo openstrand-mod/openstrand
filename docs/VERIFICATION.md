@@ -1088,6 +1088,16 @@ Each game still simulates its own enemies; what is shared is who is down. Every 
 
 Each game runs its own BTs. Live with two copies in one BT area: the same 74 BTs under the same identities in both games; the host's rain makes the area active for both; a BT destroyed in one game is destroyed in the other; a boss fight summoned in one game started in the other within seconds (tar, ruins, the partner standing in it), and when it ended in one with the area cleared, the other ended and showed the same cleared sphere. The two bosses share one health bar (live: 25 % taken off in the host, 40 % in the guest and 90 % in the host left both at 75, 35 and the 0.05 % floor; the mod never writes zero, the last real hit kills). A real capture (2026-11-14, two copies, no test commands after the rain): the caught porter's game started its own catcher fight and the partner's game started one too, with its tar flood and the game's notice. The partner's body lay in the BT drag pose. A fight that ends without a cleared sphere, because the porter voided out, died or got away, keeps the partner's news of his still-running fight from starting a new one for two minutes. Before this fix the partner's repeat dragged the porter straight back into a fight after his voidout. A real kill (2026-11-14): a gazer shot with the Anti-BT handgun in one copy (the game's own death, no test command) was removed in the partner's game too. Not done: BT positions and who they notice are per game; a real grenade and a real boss kill were not played.
 
+<a id="catcher-event-feed"></a>
+### Catcher event feed (`catch_feed`)
+
+Built and tested without a game; not run live. [Catcher event feed](reference/features/catcher-feed.md) has the rules and the
+live steps. Game-free: the hashes, the ring (order, wrap, a full ring, four producer threads), the record reader over fake
+memory, every edge rule (spawn confirmed by its record, duplicate, late end, record end without a notify, id reuse), the
+pins over a fake image and the config default, with eleven feed mutants and one config mutant. Statically (2026-12-10, the
+pinned executable and the code database): the notify's signature, hashes and callers, and that the pinned bytes read as
+expected. Unknown: that the entry jump runs in the real game, and which hashes a real fight sends.
+
 <a id="voidout-craters-in-group-play"></a>
 ### Voidout craters in group play (`group_voidouts`)
 

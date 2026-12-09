@@ -198,6 +198,7 @@ struct Config {
     // message, weather, enemies, boss; the launcher sets it from the server's policy), `job_saves` (actions that write the
     // save), `job_arena_fallback` (the temporary private-room trip for a boss, off by default: boss traps are meant for
     // the open-world spawner).
+    bool catchFeed=false;        // catch_feed: the catcher notify feed (catchfeed.h), capture only; on with the game provider and game_thread
     bool jobs=false;std::string job,jobMode,jobActions="enemies";bool jobSaves=false,jobArenaFallback=false;
     // job_arena_bosses: titan and whale traps through the arena load (bosstrap.h; on in test mode); job_arena_preload_metres:
     // their arena loaded ahead within this distance of the trap's place (0: when the trap fires; default 500).

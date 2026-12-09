@@ -8,6 +8,7 @@
 // runtime_headers.h: the parts that use one include its header (and so do mod.cpp, which makes the Runtime, and
 // mod_runtime_tick.cpp, which ends it).
 namespace mod::board {class Link;}
+namespace mod::catchfeed {struct Edge;}
 namespace mod::body {class Probe;}
 namespace mod::environment {class Reader;}
 namespace mod::groupreplay {class Group;}
@@ -1672,6 +1673,12 @@ struct Runtime final {
     // While this game visits a fight (or still runs the copy it showed), its catcher fight is not its own.
     bool fightVisiting() const;
     void tickFights(uint64_t now);
+    // The catcher notify feed (catchfeed.h): config `catch_feed`, capture only. The game's catcher notify and its fight
+    // records become edges (spawn, defeat, annihilate, gone) every tick; jobs and the boss authority listen to them. The state
+    // (the feed, its install, its counters) is CatchFeedState in runtime_catchfeed.h, read by mod_runtime_events.cpp alone.
+    struct CatchFeedState;mod::FeatureState<CatchFeedState> catchFeedState;
+    void tickCatchFeed(uint64_t now);
+    void listenCatchEdges(std::function<void(const mod::catchfeed::Edge&)>);   // called on the game thread, in order
     // Story bosses fought together (storyboss.h): config `group_bosses`, over the broadcast client's fight channel
     // (FightInfo::kind 110..114). Nearest player owns boss health, participants send cumulative damage events, owner
     // mirrors health back with rate and threshold; unsupported boss types are refused safely and logged.

@@ -42,9 +42,12 @@ Live checklist for the supported build, all games on the same server and mod bui
    mod log and `voidout 0` in all games. Each receiver must acquire exactly one active crater at the sender's
    coordinates, radius, yaw and area; the sender's count must not grow. Read the game processes' crater records
    as well as the logs; inspect terrain and collision at the location. Nearby receivers should show the named line.
-3. Repeat reads for ten seconds and reload a receiving save: no duplicate records or return POSTs. Restart the
+3. Watch the strand server for `setMissionProgress` from each receiving game in the ten seconds after a received crater
+   (its Failed or Missing states would be lost cargo in the crater; the request never reaches a story order). The static
+   reading found no path from the crater code to that request: [game_offsets.md](../../../mod/game_offsets.md#the-catcher-notify-feed-and-the-craters-server-write-stranded-together-static).
+4. Repeat reads for ten seconds and reload a receiving save: no duplicate records or return POSTs. Restart the
    server with its world file, join a fresh receiving game, and verify it gets the same crater once. A receiver in
    another area must wait until that area is loaded. Repeat with the option off, then with `enemies=off`: no writes.
-4. Cause a real BT voidout through `pad.script`; repeat the record comparisons after respawn. Confirm ordinary
+5. Cause a real BT voidout through `pad.script`; repeat the record comparisons after respawn. Confirm ordinary
    play continues and no fault or stalled game-thread record appears. Real-voidout detection, terrain/collision,
    save/reload behavior and the named HUD line remain unverified live for this group path.

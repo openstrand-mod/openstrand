@@ -1,4 +1,5 @@
 #include "runtime_storystate.h"
+#include "runtime_catchfeed.h"
 #include "runtime_others.h"
 #include "board.h"
 #include "environment.h"
@@ -1033,6 +1034,40 @@ namespace mod_runtime {
 #endif
         for(auto& line:storyBoss->takeNotices()){
             storyLines.push_back(wide(line));
+        }
+    }
+    void Runtime::listenCatchEdges(std::function<void(const mod::catchfeed::Edge&)> l){catchFeedState->feed.listen(std::move(l));}
+    // The catcher notify feed (catchfeed.h): the hook goes in on the first tick that has the game's memory, the notifies it
+    // queued and the fight records are read every 250 ms (at once when a notify came), and each edge is logged and given to the
+    // listeners. Nothing here writes to the game apart from the one detour on the notify's entry.
+    void Runtime::tickCatchFeed(uint64_t now){
+        if(!config.catchFeed||!sampler)return;
+        auto& st=*catchFeedState;
+        if(!st.tried){
+            st.tried=true;
+#ifndef MOD_FAKE_NETWORK
+            try{mod::catchfeed::install(*sampler);mod::catchfeed::arm(true);st.hooked=true;note("CATCHFEED hook in on the catcher notify (capture only: it queues the event and calls on)\n");}
+            catch(const std::exception& e){st.why=e.what();note(("CATCHFEED the notify hook is unavailable: "+st.why+"; the fight records alone give spawns and ends\n").c_str());}
+#endif
+        }
+        std::vector<mod::catchfeed::Event> events;
+        if(st.hooked)events=mod::catchfeed::drain();
+        if(events.empty()&&now<st.readAt+250)return;
+        st.readAt=now;
+        const auto recs=mod::catchfeed::readRecords(*sampler,sampler->base);
+        st.feed.step(events,recs?&*recs:nullptr,now);
+        for(const auto& e:st.feed.take()){
+            std::ostringstream o;
+            o<<"CATCHFEED "<<mod::catchfeed::name(e.kind)<<" id 0x"<<std::hex<<e.id<<std::dec<<" type "<<unsigned(e.type)<<(e.source==mod::catchfeed::Source::Notify?" (notify":" (records")
+             <<(e.late?", spawn not seen":"")<<(e.kind==mod::catchfeed::Kind::Gone&&(e.defeated||e.annihilated)?(e.defeated?", after a defeat":", after an annihilation"):"")<<")\n";
+            note(o.str().c_str());
+        }
+        const auto& c=st.feed.counters();
+        health.nowText("catch_feed",(st.hooked?std::to_string(mod::catchfeed::calls())+" notifies, ":std::string("records only (hook off), "))+std::to_string(c.spawns)+" spawns, "+std::to_string(c.gones)+" gone, "+std::to_string(st.feed.live())+" live");
+        if(c.others!=st.logged.others||c.ignored!=st.logged.ignored||c.late!=st.logged.late||c.duplicates!=st.logged.duplicates||c.overflow!=st.logged.overflow||mod::catchfeed::lost()!=st.loggedCalls){
+            st.logged=c;st.loggedCalls=mod::catchfeed::lost();
+            noteLimited("catchfeed counters",30000,"CATCHFEED counters: "+std::to_string(c.notifies)+" notifies, "+std::to_string(c.others)+" other hashes (last 0x"+[&]{std::ostringstream h;h<<std::hex<<c.lastOther;return h.str();}()+"), "
+                +std::to_string(c.duplicates)+" duplicates, "+std::to_string(c.ignored)+" ignored (no record), "+std::to_string(c.late)+" late, "+std::to_string(c.overflow)+" over the track limit, "+std::to_string(mod::catchfeed::lost())+" lost from the ring");
         }
     }
     std::filesystem::path Runtime::roadLedgerPath() const {

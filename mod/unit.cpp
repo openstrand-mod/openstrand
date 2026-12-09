@@ -60,6 +60,11 @@ int main() {
     assert(refused(withKeys(threaded,"\"self_tick\":true")));
     assert(refused(withKeys(threaded,"\"discovery\":true")));
     assert(refused(withKeys(good,"\"game_thread\":true")));
+    // The catcher notify feed (catchfeed.h): capture only, so on by default wherever the game thread runs; off elsewhere (and a
+    // config that asks for it without the game thread is refused); "catch_feed":false is the kill switch.
+    assert(mod::parseConfig(threaded).catchFeed&&!mod::parseConfig(withKeys(threaded,"\"catch_feed\":false")).catchFeed);
+    assert(!mod::parseConfig(good).catchFeed&&!mod::parseConfig(game).catchFeed&&!mod::parseConfig(withKeys(good,"\"catch_feed\":false")).catchFeed);
+    assert(refused(withKeys(good,"\"catch_feed\":true"))&&refused(withKeys(game,"\"catch_feed\":true"))&&refused(withKeys(threaded,"\"catch_feed\":1")));
     assert(refused(withKeys(threaded,"\"puppet_probe\":true")));
     assert(mod::parseConfig(withKeys(threaded,"\"puppet_probe\":true,\"required\":true")).puppetProbe);
     assert(refused(withKeys(game,"\"puppet_probe\":true,\"required\":true")));
