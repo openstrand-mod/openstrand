@@ -1435,6 +1435,7 @@ game-thread-test-7: build/puppet-test build/carry-visual-test build/marker-test 
 game-thread-test-8: build/double-test build/gear-test build/testmode-test build/voidout-test build/enemy-poses-test build/mule-goal-test build/quickchat-test build/rescue-test build/parked-test
 	./build/double-test
 	./build/gear-test
+	python3 -B mutants.py --sources "gear_test.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp" --prefix build/mutant-gear- GEAR_LOCAL_SIGN && echo KILLED the gear local sign mutant
 	./build/testmode-test
 	python3 -B mutants.py --sources "$(TESTMODE_SRC)" --prefix build/mutant-testmode- TESTMODE_SHARED_RECORD TESTMODE_FORGET TESTMODE_RATE TESTMODE_CAP TESTMODE_ABOVE TESTMODE_THREAD TESTMODE_EVENT TESTMODE_DEAD TESTMODE_OWNER TESTMODE_BATTERY_GATE TESTMODE_BATTERY_OWNER TESTMODE_BATTERY_CLEAR TESTMODE_CEILING && echo KILLED 13 test mode mutants
 	./build/voidout-test
