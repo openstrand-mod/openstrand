@@ -165,6 +165,14 @@ void Fights::report(const bc::FightNews& n,const Local& l){
         v.damage[i]=std::max(v.damage[i],r->damage[i]);
         if(!(due>Least)||i>=catchers_.size())continue;
         float was=catchers_[i].percent;if(was<=Floor)continue;
+        // His damage reaches the end of this catcher: one real hematic hit ends it (the last hit is a hit), not the floor.
+#ifndef MUTANT_FIGHT_FINISH_OFF
+        if(was-due<=Floor&&settings_.finish&&api_.finish){
+            if(api_.finish(catchers_[i])){catchers_[i].percent=Floor;++counters_.finishes;
+                log_("FIGHT visitor "+std::to_string(n.source)+" finished catcher "+std::to_string(i)+" with a real hit\n");continue;}
+            ++counters_.finishFailed;
+        }
+#endif
         float next=std::max(was-due,Floor);
         api_.hurt(catchers_[i],next);catchers_[i].percent=next;++counters_.writes;++counters_.damageApplied;
         log_("FIGHT visitor "+std::to_string(n.source)+" took "+text(due)+" % off catcher "+std::to_string(i)+": now "+text(next)+" %\n");}
@@ -395,6 +403,7 @@ Api Sandbox::api(){
     Api a;
     a.command=[this](uint8_t c){commands.push_back(c);if(c==0&&!deaf)start(1);else if(c==1)end(true);};
     a.sendBack=[this]{++sentBack;end(false);};
+    a.finish=[this](const bts::Catcher& c){size_t i=size_t(c.life-0x1000);if(!finishOk||!active_||i>=lives_.size())return false;lives_[i]=0.f;++finishes;return true;};
     // A life of zero or less written from outside makes the catcher unkillable (game_offsets.md, "Catcher life").
     a.hurt=[this](const bts::Catcher& c,float p){size_t i=size_t(c.life-0x1000);if(!active_||i>=lives_.size())return;lives_[i]=p;++writes;if(!(p>0))++unkillable;};
     if(bringable)a.bring=[this](const std::array<double,3>& p,std::string& why){

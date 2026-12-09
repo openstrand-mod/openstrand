@@ -77,13 +77,17 @@ struct Api {
     std::function<void()> sendBack;
     std::function<void(const bts::Catcher&,float)> hurt;
     std::function<void(uint64_t actor)> destroy;
+    // A catcher's last hit: one real hematic hit through the game's own damage path (damageapply.h) instead of a write that stops at
+    // the floor: the game then ends the catcher as it ends one a player's weapon took down. True when delivered. Unset: the floor.
+    std::function<bool(const bts::Catcher&)> finish;
     // The shown copy brought at the owner's fight place (the core's axes) instead of at this porter (command 0): the game
     // starts a fight only inside a catcher territory, and a visitor a few metres outside it got none (live 2026-12-06).
     // Returns whether a catcher came of it; nothing to say why (a text for the log) when it did not. Unset: command(0).
     std::function<bool(const std::array<double,3>& place,std::string& why)> bring;
 };
-struct Settings { bool host=false,join=false,handoff=false; uint8_t most=9; };   // most: the visitors this game's fights take (9: ten Sams)
+struct Settings { bool host=false,join=false,handoff=false; uint8_t most=9; bool finish=true; };   // most: the visitors this game's fights take (9: ten Sams)
 struct Counters {
+    uint64_t finishes=0,finishFailed=0;                                   // a catcher's last hit through the game's own path
     uint64_t hosted=0,joined=0,released=0,states=0,reports=0;          // fights owned, visits, visits ended, posts
     uint64_t statesTaken=0,reportsTaken=0,damageApplied=0,gazersApplied=0,killsTaken=0,killsRefused=0,malformed=0;
     uint64_t commands=0,writes=0;                                      // what this side did to its game
@@ -155,6 +159,7 @@ public:
     void kill(uint64_t key);                       // this porter destroys a gazer
     bool caught=false,dead=false,boss=false;
     size_t unread=SIZE_MAX;                        // this catcher is left out of local() (its record not read at a look)
+    bool finishOk=true;uint64_t finishes=0;         // Api::finish: the game's own hit path delivers (or not); how many real finishing hits it was handed
     bool deaf=false;                               // the catcher command 0 starts nothing (outside every territory)
     bool bringable=false;int bringFails=0;std::vector<std::array<double,3>> brought;   // Api::bring set: its asks, the first bringFails refused
     Local local(const std::array<double,3>& at,bool available=true) const;

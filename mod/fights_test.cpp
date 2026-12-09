@@ -217,6 +217,19 @@ static void floor(){
     CHECK(near(life(a),bts::HealthSync::Floor)&&a.game.unkillable==0);
 }
 
+// A visitor's damage that reaches the end of the owner's catcher is a real hit: the game ends the catcher as it ends one a weapon took
+// down. When that hit does not deliver, the catcher is left at the floor as before (never written to zero).
+static void finishingHit(){
+    Sim s;auto& o=s.add(1,{0,0,0},true,false);auto& a=s.add(2,{5,0,0},false,true);
+    s.run(1500);o.game.start(1);s.run(1500);CHECK(a.fights->joined());
+    s.hit(a,99.995f);s.run(1500);
+    CHECK(o.game.finishes==1&&o.fights->counters().finishes==1&&life(o)==0.f&&o.game.unkillable==0);
+    Sim t;auto& o2=t.add(1,{0,0,0},true,false);auto& a2=t.add(2,{5,0,0},false,true);
+    t.run(1500);o2.game.start(1);t.run(1500);CHECK(a2.fights->joined());
+    o2.game.finishOk=false;t.hit(a2,99.995f);t.run(1500);
+    CHECK(o2.game.finishes==0&&o2.fights->counters().finishFailed==1&&near(life(o2),bts::HealthSync::Floor)&&o2.game.unkillable==0);
+}
+
 // A visitor who goes out of reach is released; back in reach (his copy over, after the quiet time) he joins the same
 // fight again: what he did before is not taken again, what he does now is.
 static void rejoin(){
@@ -357,7 +370,7 @@ static void phantomCopy(){
     a.game.deaf=false;a.game.start(1);s.run(1500);CHECK(a.fights->role()==fights::Role::Owner&&o.fights->role()==fights::Role::Visitor);
 }
 int main(){
-    lateClear();bringAgain();phantomCopy();
+    lateClear();bringAgain();phantomCopy();finishingHit();
     unreadCatcher();areas();lostVisit();manyHandoffs();successorIdReuse();pendingHitBeforeState();formats();ten();ownerLeaves();ownFirst();floor();rejoin();boss();
     if(failures)return 1;
     std::puts("fights ok");return 0;
