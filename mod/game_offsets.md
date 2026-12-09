@@ -158,6 +158,8 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
   - [Sign-in and the online protocol](#sign-in-and-the-online-protocol)
   - [Strand contracts](#strand-contracts)
   - [Rankings: the Director's Cut leaderboards](#rankings-the-directors-cut-leaderboards)
+- Research from other projects
+  - [Stranded Together addresses (batch 1, static)](#stranded-together-addresses-batch-1-static)
 
 ## PE and name-reference method
 
@@ -14317,3 +14319,351 @@ Together, native/mod/enemy_sync.cpp@937adbe)" or "(... enemy_combat.cpp@937adbe)
   is tied (the mod's `enemies::Asleep`; the partner's "restrained").
 - **Not established:** that Occupied{1} freezes a MULE of a camp in the live game (the partner reports it for its own build); the tie gauge
   addresses; whether a MULE in a vehicle can be frozen.
+
+## Stranded Together addresses (batch 1, static)
+
+**Evidence:** static only (2026-12-09), not proven by our runs. Every address below was first published by
+[Stranded Together](https://github.com/TrollTaylor/stranded-together) (TrollTaylor, pinned commit `937adbe`, v1.0.5),
+a Death Stranding co-op mod for the same build; its author allowed us to reuse its findings. We read the partner's
+site tables (address, expected bytes, wildcards; `native/mod/*.cpp`) and docs and checked each one against this
+executable: the bytes at the RVA (their VA minus `0x140000000`), the function boundaries, names, callers, callees and
+vtable slots from the code database and the reflection data, and the decompiled C. Nothing here was run, nothing has a
+consumer in the mod yet, and no signature below is wired into discovery.
+
+Verdicts: **confirmed** = the bytes match and the code does what the partner says; **plausible** = the bytes match and
+the function fits, but its exact behaviour was not read; **disagrees** = the code differs from their description (the
+detail is in the row). All 93 expected-byte patterns the partner gives for these sites match the executable byte for byte (wildcards
+excepted); no site was at a wrong address.
+
+Candidate signatures follow [Patch-oriented signature tool](#patch-oriented-signature-tool): at most 32 bytes, every
+rel32 and RIP displacement masked, exactly one match across the executable sections (checked with
+`mod/find_signatures.py`'s own scanner). The partner's own patterns are often longer and some keep RIP displacement bytes
+(for example `PostToActor`), which pins them to this build but is not unique once masked.
+
+Findings that change what we planned:
+
+- **The Occupied freeze reaches only some actors.** `MsgGameActorSequenceOccupied` has real handlers on
+  `DSCliffGameActor`, `DSHiggsGameActor`, `DSMuleGameActor`, `DSDeliveryBotGameActor` and `DSAmelieGameActor`
+  (`code.py name OnMsgGameActorSequenceOccupied`); `DSCatcherGameActor` only has the base stub, so a catcher cannot be
+  frozen that way.
+- **`+0x1F8` bit 12 on Cliff** is not "no damage": the applier `0x2fb6fb0` skips endurance and stamina for it, but the
+  life function `0x2fe9c10` multiplies the damage by 0.1 and floors life at 1.
+- **The `MS+0x81520/0x81530/0x81540` lists** are int counts that must all be below 1 (with `+0x814F0/0x81500/0x81510`)
+  before `0x3356c80` runs the mission autosave step `0x3356d70`; the save processor `0x341c350` does not read them.
+- **`Entity OnHit` 0x142349A10** is a 24-byte stub shared by the secondary vtables of 82 classes, not one handler.
+- **Not found statically:** the reader of the area manager's arrival flag `+0xA9` and transform `+0x58`.
+
+##### A1 Freeze, place and hide a boss copy; the boss gauge
+
+(from Stranded Together, native/mod/boss_share.cpp, native/mod/enemy_sync.cpp, native/mod/boss_buff.cpp, native/mod/bot_share.cpp, native/mod/carrier_share.cpp@937adbe)
+
+| RVA | Partner says | Code database and RTTI | Verdict |
+|---|---|---|---|
+| `0x22fb870` | PostToActor(reg, id, msg, immediate) | unnamed fn, 299 callers; flag arg 4 = 0 queues a message object onto the registry (+0x460), else the immediate path 0x22fb9b0. A near-twin with the same prologue sits at 0x22fba80 (29 callers) | confirmed |
+| `0x22fd130` | MsgGameActorSequenceOccupied ctor | `MsgGameActorSequenceOccupied::ctor` (RTTI), vtable 0x3cfc0b8, size 0x18: byte +8 and byte +0x10 (the flag) cleared | confirmed |
+| `0x2ff2660` | Cliff Occupied handler, sets +0x1F8 bit 14 from msg+0x10 | `DSCliffGameActor::OnMsgGameActorSequenceOccupied` (handler table 0x4cae878). Flag 1: `+0x1F8 |= 0x4000`, then vt+0x50 / vt+0x48 when vt+0x60 / vt+0x58 say so; flag 0: clears it, then vt+0x138; both forward a copy of the message to the entity (0x14235c990) | confirmed |
+| `0x2ff2a40` | Higgs Occupied thunk -> 0x142FD57F0 | `DSHiggsGameActor::OnMsgGameActorSequenceOccupied`, a 5-byte `jmp` thunk (handler table entry 0x4cac710: RTTI, then the handler at 0x4cac718) | confirmed |
+| `0x2fd57f0` | Higgs Occupied body, +0x150 bit 0x20 | unnamed, called through the thunk. Flag 1: `+0x150 \|= 0x20`, vt+0x60/0x50, vt+0x58/0x48, NPC IK component flags; flag 0: clears it and, when the phase byte +0x154 < 2, runs vt+0x48(0) then vt+0x48(1) | confirmed |
+| `0x2fe3550` | Cliff vt+0x10 (set transform) | `DSCliffGameActor::vfunc_2` (slot 2 = +0x10) | confirmed |
+| `0x22f8aa0` | Higgs vt+0x10 (generic copy) | `GameActor::vfunc_2`, no Higgs override | confirmed |
+| `0x2361ea0` | `Entity_ExportedSetWorldTransform` | same RTTI export name (already in this record) | confirmed |
+| `0x22f8d90` | actor teleport (vt+0x40) | `GameActor::vfunc_8` (slot 8 = +0x40), 3 callers | confirmed |
+| `0x2fc58b0` | Cliff SetHidden (vt+0x48) | `DSCliffGameActor::vfunc_9` | confirmed |
+| `0x2fc58e0` | Higgs SetHidden (vt+0x48) | `DSHiggsGameActor::vfunc_9` | confirmed |
+| `0x22f7fe0` | common SetSleeping (vt+0x50) | `GameActor::vfunc_10`; Cliff has no override | confirmed |
+| `0x2fdd890` | Higgs SetSleeping override (vt+0x50) | `DSHiggsGameActor::vfunc_10` | confirmed |
+| `0x2fe9c10` | Cliff life / HUD gauge post | unnamed, the one callee of the Cliff applier 0x2fb6fb0 that writes life `+0x160` (max = `[actor+0xB8]+0x20`) and posts `MsgMissionGameActorNotify` (RTTI, size 0x38: SenderType 0x17, SenderID = actor id, Identifier 0x34D394F, Parameter0 = life as int (1 when 0 < life < 1), Parameter1 = max life) to the mission system `[0x147C0AFD8]` with 0x1433BACF0. Their "no-damage bit" `+0x1F8` bit 12 is, here, damage x0.1 with life floored at 1 (the applier 0x2fb6fb0 skips endurance and stamina for bit 12 and bit 2) | confirmed |
+| `0x240b760` | message base ctor | unnamed, 225 callers (the `MsgScene`/`MsgBase` ctor used for every `MsgMission*` message) | confirmed |
+| `0x33bacf0` | post to the mission system | unnamed, 141 callers; called as (`[0x147C0AFD8]`, msg, 0, 0) | confirmed |
+| `0x19f0360` | message dtor | name data says `TelemetryStartupStats::dtor_impl` (a shared name, 6661 callers); it is the common message destructor body | confirmed |
+
+Candidate signatures (32 bytes, RIP and branch displacements masked, exactly one match in the executable sections; `+0xN` = the window starts N bytes into the function; `none` = no unique 32-byte window, see the notes):
+
+```text
+0x22fb870  none
+0x22fd130  none
+0x2ff2660  48 89 5C 24 10 57 48 83 EC 40 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 44 24 38 80 7A 10 00 48 8B FA
+0x2ff2a40  none
+0x2fd57f0  4C 8B DC 55 48 83 EC 60 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 44 24 40 80 7A 10 00 48 8B EA 8B 81
+0x2fe3550+0x1e  74 ?? C4 C1 7C 10 00 C4 C1 7C 11 01 41 8B 40 20 41 89 41 20 C5 F8 10 02 C5 F8 11 81 20 03 00 00
+0x22f8aa0  C5 F8 10 02 C5 F8 11 41 28 C5 FB 10 4A 10 C5 FB 11 49 38 48 83 C1 40 48 83 C2 18 48 3B CA 74 ??
+0x2361ea0  48 85 C9 74 ?? 53 48 83 EC 20 48 8B D9 E8 ?? ?? ?? ?? 33 D2 48 8B CB E8
+0x22f8d90  40 53 48 83 EC 20 48 8B 01 48 8B D9 FF 50 10 83 7B 24 02 75 ?? 48 8B 43 68
+0x2fc58b0  40 53 48 83 EC 20 0F B6 DA E8 ?? ?? ?? ?? 80 F3 01 0F B6 CB 48 83 C4 20 5B E9 ?? ?? ?? ??
+0x2fc58e0  40 57 48 83 EC 20 48 8B F9 E8 ?? ?? ?? ?? 48 8B 57 68 33 C9 48 85 D2 48 8D 42 E0 48 0F 44 C1 48
+0x22f7fe0  44 8B 81 88 00 00 00 41 8B C0 D1 E8 24 01 3A C2 74 ??
+0x2fdd890  48 89 5C 24 18 57 48 83 EC 50 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 44 24 48 0F B6 DA 48 8B F9 E8
+0x2fe9c10  40 55 56 57 48 8D AC 24 60 FF FF FF 48 81 EC A0 01 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45
+0x240b760  48 8D 05 ?? ?? ?? ?? C6 41 08 00 48 89 01 48 8B C1 C6 41 10 01 C3
+0x33bacf0  48 89 5C 24 18 55 56 41 56 48 83 EC 40 48 8B 05 ?? ?? ?? ?? 41 0F B6 E9 45 8B F0 48 8B DA 48 8B
+0x19f0360  none
+```
+
+##### A2 Boss hit appliers
+
+(from Stranded Together, native/mod/boss_buff.cpp, native/mod/boss_share_rules.hpp, native/mod/enemy_combat.cpp@937adbe)
+
+| RVA | Partner says | Code database and RTTI | Verdict |
+|---|---|---|---|
+| `0x2fb6fb0` | Cliff applier (queue entry: floats +0/+4/+8, attack u16 at +0xC) | unnamed, one caller (`DSCliffDamageComponent::OnMsgEntityUpdate` 0x2fda110, attack id read there at `entry+0xC`). `actor = [comp+0x60]`: endurance `+0x168 -= max(e+0, e+8)`, stamina `+0x164 -= e+8` (x1.5 for attacks 0x117..0x11C when 0x2fb8f80), life through 0x2fe9c10; skipped for `+0x1F8` bits 12 and 2. Already in this record as "the hit" chain | confirmed |
+| `0x2fea2e0` | Higgs applier (entry +0x40, attack at +0x5C) | unnamed, one caller (`DSHiggsDamageComponent::OnMsgEntityUpdate` 0x2fdb010; it reads `entry+0x5C` as u16, the applier itself reads +0x40 and +0x68). Actor id `[comp+0x48]+0x314` through 0x22fa980; life `+0x158`, phase 2 floors at 1 and sets the +0x174 latch unless kind +0x68 == 6. Already in this record | confirmed |
+| `0x2349a10` | Entity OnHit, "the one place that sees every hit" | not a function of its own: a 24-byte code-gap stub in slot 2 (+0x10) of the secondary vtable at entity+0x38 of 82 vtables; `rdx = this-0x38`, tail-jumps `[[0x147BC4E70]]+0x40`. A detour on it catches every class that uses the stub, which fits their claim, but it is a shared stub, not a per-class handler | plausible |
+
+Candidate signatures (32 bytes, RIP and branch displacements masked, exactly one match in the executable sections; `+0xN` = the window starts N bytes into the function; `none` = no unique 32-byte window, see the notes):
+
+```text
+0x2fb6fb0  48 89 5C 24 20 56 48 81 EC 80 00 00 00 0F B7 42 0C 48 8B D9 B9 06 01 00 00
+0x2fea2e0  48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 48 83 EC 30 48 8B 59 48 48 8B E9
+0x2349a10  48 8B 05 ?? ?? ?? ?? 4C 8B C2 48 8D 51 C8 48 8B C8 4C 8B 08 49 FF 61 40
+```
+
+##### A3 Catcher death path
+
+(from Stranded Together, native/mod/bt_catlink.cpp@937adbe)
+
+| RVA | Partner says | Code database and RTTI | Verdict |
+|---|---|---|---|
+| `0x2a68da0` | catcher damage apply (P = msg+0x20) | unnamed, 2 callers (the MsgDamage gate 0x2a25a60 by tail jump, 0x2a2c860). Life `+0x13c` / max `+0x138`; floor 0.01 (0x3c23d70a) unless info flags have 0x80 and not 0x2000; flag 0x200 when life reaches 0; posts `MsgDsNotify` 0x25B051A2 with life/max; attack ids 0xE..0x10 and 0x168..0x16A with flag 0x80 get an extra call (0x2a6d8b0). All as the partner says | confirmed |
+| `0x2a25a60` | gate before the apply (their site 0x142A25A7F is its tail jump `add rdx,0x20; jmp`) | unnamed 0x29-byte code-gap chunk, 1 caller: returns without damage when DSGameState bit 42 is set in `gs+8` or `gs+0x10`, else `rdx += 0x20` and jumps to 0x2a68da0 | confirmed |
+| `0x2a6cf20` | catcher DsNotify post | unnamed, 6 callers: takes the manager lock (+0xE8), walks records (count +0x88, data +0x90, stride 0x110) and posts `MsgDsNotify` per entity (id -1 = all) | confirmed |
+| `0x2a928c0` | catcher command (already in this record) | unnamed; the record names it `0x2a928c0(u8)` | confirmed |
+| `0x2a92a88` | command 1 retreat post (hash 0x3DC0213F) | mid-function: `mov [rbp-0x49],0x3dc0213f; edx = -1; call 0x2a6cf20` | confirmed |
+| `0x2a5ec50` | Titan health update | unnamed; the record has it as `DSCatcherTitanDamageComponent::OnMsgEntityUpdate` (+0x880 state block, S+0x50 life, S+0x54 max) | confirmed |
+
+Candidate signatures (32 bytes, RIP and branch displacements masked, exactly one match in the executable sections; `+0xN` = the window starts N bytes into the function; `none` = no unique 32-byte window, see the notes):
+
+```text
+0x2a68da0  40 55 53 41 55 41 56 48 8D AC 24 58 FF FF FF 48 81 EC A8 01 00 00
+0x2a25a60  4C 8B 05 ?? ?? ?? ?? 49 8B 40 08 48 C1 E8 2A A8 01 75 ?? 49 8B 40 10 48 C1 E8 2A A8 01 75 ?? 48
+0x2a6cf20  4C 8B DC 55 53 49 8D 6B A9 48 81 EC B8 00 00 00
+0x2a928c0  40 55 48 8D 6C 24 A9 48 81 EC D0 00 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 27 4C 8B 15
+0x2a92a88  33 C0 C7 45 B7 3F 21 C0 3D 45 33 C9 89 44 24 20 4C 8D 45 B7 BA FF FF FF FF 49 8B CA E8
+0x2a5ec50  4C 8B DC 53 57 48 81 EC 08 06 00 00
+```
+
+##### B2 Cutscene state
+
+(from Stranded Together, native/mod/scene_sync.cpp, native/mod/newgame_together.cpp@937adbe)
+
+| RVA | Partner says | Code database and RTTI | Verdict |
+|---|---|---|---|
+| `0x24d07c0` | GetSequenceCurrentFrameNumber (frame +0x378) | `SequenceComponent_sExportedGetSequenceCurrentFrameNumber`: `[[SequenceComponent]+0x50]+0x378`; the exports 0x24d0810 and 0x24d0860 read `+0x37C` (next) and `+0x33C` (stop) | confirmed |
+| `0x24aef74` | Sequence::Update frame / stop frame | mid-function of the unnamed sequence update 0x24aedf0..0x24afc5f: reads `+0x378` and `+0x33C` here, parent `+0x450` three more times | confirmed |
+| `0x24c1110` | Sequence::SetEndState(root, resource) | unnamed, 9 callers; takes the parent `+0x450 - 0x20` as root and reads the resource through 0x141dde990 | plausible |
+| `0x2381700` | Entity::IsBoundToSequence | unnamed, 4 callers: true when the entity has a `SequenceComponent` (list `entity+0x90`) whose `+0x50` root is non-null, under the critical section +0x288 | confirmed |
+| `0x22b2a60` | component lookup (type) on `entity+0x90` | unnamed, 3126 callers; already in this record | confirmed |
+| `0x22b2ad0` | component lookup tail | mid-function of 0x22b2a60 | plausible |
+| `0x1dde990` | StreamingRef resource read | unnamed, 2148 callers; already in this record | plausible |
+| `0x26a0de0` | IsRootVisible | unnamed, 1 caller (0x27eec30); reads root `+0x338` | plausible |
+| `0x3102670` | DemoPause getter | `DSUIDemoPauseMenuFunction::vfunc_16` | confirmed |
+| `0x32764f0` | skip state getter | `DSUISkipMenuFunction::vfunc_16` | confirmed |
+| `0x3112570` | DemoPause open request (already in this record) | unnamed, 4 callers | confirmed |
+| `0x31105e0` | DemoPause OnOpen | vtable 0x3e6b060 slot 3 (DemoPause menu function) | confirmed |
+| `0x311061d` | DemoPause OnOpen kind 3/4 flags | mid-function of 0x31105e0 | plausible |
+| `0x310ffb0` | DemoPause OnClose | vtable 0x3e6b060 slot 5 | confirmed |
+| `0x310ffe6` | DemoPause OnClose, +0x29 cleared | mid-function of 0x310ffb0 | plausible |
+| `0x310f776` | skip confirm (630A + PageFinished) | inside 0x310f700, whose caller is `DSUIDemoPauseMenuFunction::OnFadeAnimationEnd` | plausible |
+| `0x32778d0` | SkipMenu OnContinue | body of the thunk `DSUISkipMenuFunction::OnContinue` (0x326d140) | confirmed |
+| `0x327b090` | SkipMenu OnSkip (already in this record) | body of the thunk `DSUISkipMenuFunction::OnSkip` (0x326d150) | confirmed |
+| `0x24ae820` | sequence seek-all (partner: not a frame seek) | unnamed, 3 callers incl. `SkipSequenceEventInstance::vfunc_18` (both of its calls): agrees that it is the skip path, not a frame seek | confirmed |
+| `0x1b1eb60` | menu page finished (already in this record) | unnamed, 21 callers | plausible |
+
+Candidate signatures (32 bytes, RIP and branch displacements masked, exactly one match in the executable sections; `+0xN` = the window starts N bytes into the function; `none` = no unique 32-byte window, see the notes):
+
+```text
+0x24d07c0+0x10  48 8D 15 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 8B 40 50 48 85 C0 74 ?? 8B 80 78 03 00 00
+0x24aef74  8B 87 78 03 00 00 8B 8F 3C 03 00 00
+0x24c1110  48 89 5C 24 18 55 56 57 48 83 EC 40 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 44 24 38 48 8B 81 50 04
+0x2381700+0x2a  48 8D 8F 90 00 00 00 48 8D 15 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 85 C0 75 ?? 40 32 FF EB ?? 48 83 78
+0x22b2a60  48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 48 8B 59 18 4C 8B DA
+0x22b2ad0  41 0F B7 00 66 41 2B 03 66 41 3B 43 02 77 ?? 48 8B 47 08 4C 2B C3 49 D1 F8 49 63 C8 48 8B 04 C8
+0x1dde990  48 89 5C 24 20 57 48 83 EC 20 48 8B 01 33 C9 89 4C 24 30 48 89 74 24 40 48 8B 38 48 85 FF 74 ??
+0x26a0de0  48 83 B9 38 03 00 00 00 75 ?? 83 3D ?? ?? ?? ?? 00 75 ?? B0 01 C3 32 C0
+0x3102670  48 83 EC 28 E8 ?? ?? ?? ?? 48 8B 80 98 02 00 00 48 83 C4 28 C3
+0x32764f0  48 83 EC 28 E8 ?? ?? ?? ?? 48 8B 80 B0 02 00 00 48 83 C4 28 C3
+0x3112570  48 89 5C 24 08 57 48 83 EC 20 0F B6 DA 48 8B F9 E8 ?? ?? ?? ?? 33 D2 48 8B C8 E8 ?? ?? ?? ?? 84
+0x31105e0  40 53 48 83 EC 20 48 8B D9 33 D2 B1 06 E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? C7 40 28 01 00 00 00
+0x311061d  80 7B 28 03 0F 94 C1 88 48 21 E8 ?? ?? ?? ?? 80 7B 28 04 0F 94 C1 88 48 22
+0x310ffb0  40 53 48 83 EC 20 48 8B D9 B1 06 E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? C7 40 28 00 00 00 00
+0x310ffe6  none
+0x310f776  48 8B 0D ?? ?? ?? ?? C6 05 ?? ?? ?? ?? 01 48 83 C4 28 E9 ?? ?? ?? ??
+0x32778d0  48 83 EC 28 E8 ?? ?? ?? ?? 48 8B 88 B0 02 00 00 80 61 20 FE 48 83 C4 28 C3
+0x327b090  48 83 EC 28 E8 ?? ?? ?? ?? 48 8B 88 B0 02 00 00 80 49 20 02 E8 ?? ?? ?? ??
+0x24ae820  40 53 55 56 57 41 54 41 57 48 83 EC 58 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 44 24 48 48 8B 99 B0
+0x1b1eb60  48 89 5C 24 08 57 48 83 EC 30 48 8B F9 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 33 C9 48 8B D8 48 85
+```
+
+##### B3 Area change
+
+(from Stranded Together, native/mod/story_jump.cpp, native/mod/scene_sync.cpp@937adbe)
+
+| RVA | Partner says | Code database and RTTI | Verdict |
+|---|---|---|---|
+| `0x26368a0` | RequestAreaChange(session, i16 area, i32 -1, i32 -1) | unnamed (no RTTI name), 1 caller (0x33e5a60, a script command). Returns 0 when the area equals the current one (`area manager +0x48`), when the session says busy (0x14362d4d0 on `session+0x2a0`, 0x141de1310) or the manager is not valid (`+0xA8`); else calls 0x32c6b80 and sets DSGameState bit 0x20000000 (AreaChanging) | confirmed |
+| `0x32c6b80` | RequestSwitchArea (their sites 0x1432C6BCC/0x1432C6C13) | unnamed, its own log line "RequestSwitchArea. CurrentArea:%d => %d": `+0x48` current area, `+0x4C` target, `+0xA0` / `+0xA4` the two extra args (the -1s). Their two mid sites are inside it | confirmed |
+| `0x32c86c0` | arrival transform set: `+0xA9 = 1`, transform to `+0x58` | unnamed, 4 callers, all script-command bodies; code writes `[rcx+0xA9] = 1` and copies 0x3C bytes to `+0x58`. The consumer of `+0xA9` was not found : no `disp 0xa9` reader in the area manager code | plausible |
+| `0x32c7060` | arrival transform clear: `+0xA9 = 0` | unnamed, 2 callers (0x2632de0 via a vtable at 0x3d5c930 and 0x33cb320, which also calls the setter) | plausible |
+| `0x3258eb0` | loading screen OnPressAccept | unnamed (vtable-only): `ls = [UI root +0x2C8]`; when LoadBusy(ls) == 0 calls 0x2dcf960(gs, 0) and sets `ls+0x28 = 1` | confirmed |
+| `0x324ee40` | LoadBusy(ls) | unnamed, 4 callers: session `+0x44C` pending, 0x1426303B0, `ls+0x5B`, `ls+0x72` | confirmed |
+| `0x2dcf960` | SetWaitCloseLoadingScreen (not in their site table; their text 0x142DCF960(gs, 0)) | unnamed, 6 callers: clears DSGameState bit 41 (WaitCloseLoadingScreen, `gs+0x10`) when the arg is 0 and calls session vt+0x98 | confirmed |
+| `0x26303b0` | busy predicate (already in this record) | unnamed, 20 callers | confirmed |
+
+Candidate signatures (32 bytes, RIP and branch displacements masked, exactly one match in the executable sections; `+0xN` = the window starts N bytes into the function; `none` = no unique 32-byte window, see the notes):
+
+```text
+0x26368a0  48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8B 05 ?? ?? ?? ?? 41 8B F1 41 8B
+0x32c6b80  40 55 56 57 41 56 41 57 48 83 EC 40 48 8D 05 ?? ?? ?? ?? 0F B7 EA 48 89 44 24 30 45 8B F1 44 0F
+0x32c86c0  C6 81 A9 00 00 00 01 C5 F8 10 02 C5 F8 11 41 58 C5 FB 10 4A 10 C5 FB 11 49 68
+0x32c7060  48 83 EC 68 C6 81 A9 00 00 00 00 48 8D 54 24 30
+0x3258eb0  48 89 5C 24 08 57 48 83 EC 20 48 8B F9 E8 ?? ?? ?? ?? 48 8B 98 C8 02 00 00 48 8B CB E8 ?? ?? ??
+0x324ee40  40 53 48 83 EC 20 48 8B D9 48 8B 0D ?? ?? ?? ?? 48 85 C9 74 ?? 83 B9 4C 04 00 00 00 75 ?? E8 ??
+0x2dcf960  40 57 48 83 EC 20 48 8B 41 08 48 8B F9 48 C1 E8 29 A8 01 75 ?? 48 8B 41 10 48 C1 E8 29 A8 01 75
+0x26303b0+0x14  48 8B 0D ?? ?? ?? ?? 48 85 C9 74 ?? E8 ?? ?? ?? ?? 84 C0 75 ?? 32 C0 48 83 C4 28 C3 B0 01 48 83
+```
+
+##### B4 Sequence start and fact set
+
+(from Stranded Together, native/mod/story_jump.cpp, native/mod/mission_watch.cpp@937adbe)
+
+| RVA | Partner says | Code database and RTTI | Verdict |
+|---|---|---|---|
+| `0x33ca200` | DSNotifyStartSequence(obj, flags); obj null = id 0xDEADBEEF | unnamed 0x2d-byte chunk (a gap in the name data: script exports registered by name are not named; the string `DSNotifyStartSequence` is referenced from 0x336a300): `[0x147C0AFF8]+8 + 0x70`, id = `obj+0x20`, tail-jumps 0x14339b810 | confirmed |
+| `0x24e8520` | SequenceNetwork Start (idle only) | `SequenceNetworkInstance_ExportedStart`: requires `+0x68 == 0`, `+0xD8 == 0`, `+0xE0 == 0`; sets `+0x1A7 = 1`, `+0x1F1 = 0`, wakes `[+0xC8]` | confirmed |
+| `0x24e8570` | SequenceNetwork Stop | `SequenceNetworkInstance_ExportedStop` | confirmed |
+| `0x1afd260` | FactDatabase bool set (db, ctx GUID*, fact, u8) (already in this record) | unnamed, 79 callers incl. `BooleanFact::vfunc_14` and `BooleanFactValue::vfunc_6` | confirmed |
+| `0x1afcc10` | FactDatabase bool get | unnamed, 168 callers; twin of the int get 0x1afc710 | plausible |
+| `0x1afc710` | FactDatabase int get | unnamed, 43 callers | plausible |
+| `0x1afce50` | FactDatabase int set (already in this record) | unnamed, 40 callers | confirmed |
+| `0x2e1fc20` | SequenceNetwork gate (a gated network may start now) | unnamed, no direct callers | plausible |
+| `0x33cb250` | CanStartCutscene | unnamed, 1 caller: `gs+8` and `gs+0x10` both clear of mask 0x40008062240, and 0x1434134e0(`[0x147C0D6C0]`, 4/5/6) all false | confirmed |
+| `0x33a5b50` | mission-graph handler run (B6; used by B4 only as an event source) | unnamed, 7 callers: runs one graph handler entry (`entry+0x10`, args `+0x18/+0x1C`) | plausible |
+
+Candidate signatures (32 bytes, RIP and branch displacements masked, exactly one match in the executable sections; `+0xN` = the window starts N bytes into the function; `none` = no unique 32-byte window, see the notes):
+
+```text
+0x33ca200+0x7  48 85 C9 74 ?? 44 8B 49 20 EB ?? 33 D2 41 B9 EF BE AD DE 48 8B 48 08 44 8B C2 48 83 C1 70 41 8B
+0x24e8520  48 85 C9 74 ?? 83 79 68 00 75 ?? 48 83 B9 D8 00 00 00 00 75 ?? 48 83 B9 E0 00 00 00 00 75 ?? C6
+0x24e8570  48 85 C9 74 ?? 83 79 68 00 75 ?? 48 83 B9 D8 00 00 00 00 75 ?? 48 83 B9 E0 00 00 00 00 74 ?? BA
+0x1afd260  40 53 55 56 41 56 48 83 EC 58 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 44 24 40 48 8D 59 18 44 88 4C
+0x1afcc10+0x4c  73 ?? 48 63 C8 48 8B 47 20 48 C1 E1 05 83 3C 01 00 74 ?? 48 8B 7C 01 18 48 85 FF 74 ?? 48 81 C7
+0x1afc710+0x4c  73 ?? 48 63 C8 48 8B 47 20 48 C1 E1 05 83 3C 01 00 74 ?? 48 8B 7C 01 18 48 85 FF 74 ?? 48 8D 56
+0x1afce50  40 53 55 56 41 56 48 83 EC 58 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 44 24 40 48 8D 59 18 44 89 4C
+0x2e1fc20  48 83 EC 28 48 8B 05 ?? ?? ?? ?? 83 B8 E0 05 00 00 02 74 ?? 48 8B 05 ?? ?? ?? ?? 83 B8 4C 04 00
+0x33cb250  48 83 EC 28 48 8B 05 ?? ?? ?? ?? 48 B9 40 22 06 08 00 04 00 00 48 85 48 08 75 ??
+0x33a5b50  40 53 48 83 EC 40 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 44 24 30 48 8B 41 10 48 8B D9 48 89 54 24
+```
+
+##### B7 Mission event timers
+
+(from Stranded Together, native/mod/order_timers.cpp@937adbe)
+
+| RVA | Partner says | Code database and RTTI | Verdict |
+|---|---|---|---|
+| `0x3356720` | timer update (+0x20 state, +0x58 flag byte) | unnamed, 1 caller (0x33569f0 loop, called from the mission system tick 0x33c3aa0 at +0x5B1 with `MS+0x50`). Elapsed `+0x38` (double), limit `+0x30`, mission `+0x28`, timer id `+0x1C`, state `+0x20`; posts `MsgMissionEventTimerNotify` (RTTI: MissionID +0x18, TimerID +0x20, MessageType +0x24, TriggerSplitTime +0x28, CurTimerSeconds +0x2C; `EMsgMissionEventTimerMessageType` 1 CountStart, 2 CountEnd, 3 SplitEvent). Their "CountEnd type 2" is right | confirmed |
+| `0x3356784` | asked-for change | mid-function: the `r8d - 1` decrement chain mapping the requested-change bits to a state | plausible |
+| `0x33568fe` | end test (+0x38 elapsed >= +0x30 limit) | mid-function `vmovss xmm6,[rsi+0x38] ... vcomiss xmm0,[rsi+0x30]` | confirmed |
+| `0x335695c` | CountEnd post (type 2) | mid-function `mov [rsp+0x44],2; call 0x240b760 ...`: the type-2 message of the update | confirmed |
+| `0x3356973` | end flag `|= 8` on `[+0x58]` | mid-function; matches the 0x08 / 0xDF / 0xBF flag writes after the end post | confirmed |
+| `0x3356b23` | timer loop call 0x143356B2A | mid-function of the loop 0x33569f0 | plausible |
+| `0x33c4051` | mission system tick timer loop (+0x50) | mid-function of 0x33c3aa0: `mov rcx,[rsi+0x50]; call 0x33569f0` | confirmed |
+| `0x33ccdb0` | script timer lookup(mission, id) | unnamed, 8 callers: `0x14333b830(MS+0x50, &out, mission, id)` | confirmed |
+| `0x333b830` | timer find (count, +8 pointers, +0x28 mission, +0x1C id) | unnamed, 1 caller; exactly that loop | confirmed |
+| `0x3350e80` | timer Start | unnamed, no direct callers (virtual) | plausible |
+| `0x33527d0` | timer SetCurTime (vtable slot +0x28) | unnamed; in vtables 0x3eb8490 and 0x3eb8520 slot 5 (+0x28); writes `+0x38 = value` and re-seeks the split index `+0x64` | confirmed |
+| `0x3352830` | timer SetCurTime, control mode 1 | unnamed; in vtable 0x3eb85b0 slot 5; a `+0x38` store and `ret` | confirmed |
+| `0x33301d9` | timer ctor vtable store | mid-function in a timer constructor (not unique at 32 bytes) | plausible |
+| `0x33306be` | control-mode-1 ctor vtable store | mid-function in the third timer constructor | plausible |
+| `0x345b2d0` | FindDSCountTimerFromHashCode | `DSCountTimerBase_sExportedFindInstanceFromHashCode`: `[0x147BF83C0]+0x488` array, count `+0x480`, hash at `[item+0x30]+0x20` | confirmed |
+| `0x345b300` | its walk (+0x30 hash resource) | mid-function loop of 0x345b2d0 | confirmed |
+| `0x345b1b0` | GetCurrentTimeSecondsF (+0x28 data, +0x18 elapsed) | `DSCountTimerBase_ExportedGetCurrentTimeSecondsF` | confirmed |
+
+Candidate signatures (32 bytes, RIP and branch displacements masked, exactly one match in the executable sections; `+0xN` = the window starts N bytes into the function; `none` = no unique 32-byte window, see the notes):
+
+```text
+0x3356720  40 53 56 48 81 EC A8 00 00 00 C5 F8 29 B4 24 90 00 00 00 C5 78 29 4C 24 60 48 8B 05 ?? ?? ?? ??
+0x3356784  41 83 E8 01 74 ?? 41 83 E8 01 74 ?? 41 83 E8 01 74 ?? 41 83 F8 01 75 ?? 41 8D 58 02 EB ?? BB 02
+0x33568fe  C5 FB 10 76 38 C5 CB 5A C6 C5 F8 2F 46 30 72 ?? 8B 7E 1C 48 8D 4C 24 20 48 8B 5E 28
+0x335695c  C7 44 24 44 02 00 00 00 E8 ?? ?? ?? ?? 48 8D 4C 24 20 E8 ?? ?? ?? ?? 48 8B 46 58 80 08 08 48 8B
+0x3356973  48 8B 46 58 80 08 08
+0x3356b23  C5 FB 5A C8 48 8B CA E8 ?? ?? ?? ??
+0x33c4051  48 8B 4E 50 E8 ?? ?? ?? ?? 48 8B 4E 58 45 33 C0 C5 F8 28 CF E8 ?? ?? ?? ?? 48 8B 4E 10 C5 F8 28
+0x33ccdb0  48 83 EC 38 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 44 24 28 4C 8B C1 48 85 C9 74 ?? 48 8B 05 ?? ??
+0x333b830  48 63 01 85 C0 7E ?? 48 8B 49 08 4C 8B D8 45 33 D2 48 8B 01 4C 39 40 28 75 ?? 44 39 48 1C 74 ??
+0x3350e80  83 79 20 00 74 ?? 48 8B 41 58 80 08 40
+0x33527d0  4C 8B 49 68 4C 8B C1 C5 FB 11 49 38
+0x3352830  none
+0x33301d9  none
+0x33306be  48 8D 05 ?? ?? ?? ?? C7 83 90 00 00 00 FF FF 7F 7F 48 89 03
+0x345b2d0  4C 8B 05 ?? ?? ?? ?? 4C 8B D2 4D 85 C0 74 ?? 49 8B 80 88 04 00 00 4D 63 80 80 04 00 00
+0x345b300  48 8B 10 48 8B 4A 30 44 39 41 20
+0x345b1b0  48 85 C9 74 ?? 48 83 79 20 00 74 ?? 48 8B 41 28 48 85 C0 74 ?? C5 FB 10 40 18
+```
+
+##### C1 Delivery chain
+
+(from Stranded Together, native/mod/delivery.cpp, native/mod/save_guard.cpp@937adbe)
+
+| RVA | Partner says | Code database and RTTI | Verdict |
+|---|---|---|---|
+| `0x33bd3b0` | terminal delivery request builder | unnamed, 8 callers, all in the terminal flow 0x289c9d0 (4,611 bytes; its vtable 0x4bd2820 is not RTTI, so the class is unnamed) | plausible |
+| `0x33bab07` | builder: orders at a point (destination +0xD0, point id +0x90) | mid-function, 2 callers; reads `res+0x46 == 6`, `+0x74` bits | plausible |
+| `0x33b28e0` | delivery evaluation (already in this record) | unnamed, 3 callers, all in 0x289c9d0; rows of 0x50 bytes, evaluation writes the `MS+0x81520` list | confirmed |
+| `0x33b5ed0` | delivery post | unnamed, 8 callers; walks the request rows (0x50 stride, flags +0x40/+0x44) and their entries (0x18 stride) | plausible |
+| `0x28ba220` | delivery request reset | unnamed, 32 callers; frees the row arrays and re-initialises the request | plausible |
+| `0x33b79d0` | result screen order success | unnamed, 1 caller (0x3200bc0, result menu); reads `MS+0x81520` count | confirmed |
+| `0x33b8c80` | result screen order success, other mode | unnamed, 4 callers (result menus 0x3145b20, 0x31f13e0, 0x31f4070, 0x3200bc0) | plausible |
+| `0x33a1760` | leave: completed orders | unnamed, 2 callers (0x34030d0, 0x34033b0); writes `MS+0x81520 = 0` | confirmed |
+| `0x33a1500` | leave: deferred orders | unnamed, 6 callers incl. 0x289c9d0; writes `MS+0x81530 = 0` | confirmed |
+| `0x33b55e0` | leave: pieces taken deleted | unnamed, 3 callers; reads `MS+0x81540` and rewrites it | confirmed |
+| `0x341c350` | save processor (M+0x118), "drops every save" while the lists are non-empty | unnamed, 1 caller (0x341c100). It does not read `+0x81520/30/40` itself and no call path (depth 6) reaches a reader. The lists gate saving in 0x3356c80 (called from the mission tick 0x33c3aa0): all six counts at `MS+0x814F0/0x81500/0x81510/0x81520/0x81530/0x81540` must be < 1 before 0x3356d70 runs. Their effect is real, the named function differs | disagrees (detail) |
+
+Candidate signatures (32 bytes, RIP and branch displacements masked, exactly one match in the executable sections; `+0xN` = the window starts N bytes into the function; `none` = no unique 32-byte window, see the notes):
+
+```text
+0x33bd3b0  48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 90 08 FF FF B8 70 F8 00 00 E8 ?? ??
+0x33bab07  80 79 46 06 74 ?? 8B 41 74 C1 E8 0A 24 01 74 ?? 48 8B 01 FF 90 D0 00 00 00 48 85 C0 74 ?? 48 8B
+0x33b28e0  4C 8B DC 56 48 81 EC 30 01 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 84 24 D8 00 00 00 48 8B 05
+0x33b5ed0  40 53 56 57 48 83 EC 20 48 8B 72 10 48 63 42 08 4C 89 74 24 48 4C 89 7C 24 50 4C 8B FA 4C 8D 34
+0x28ba220  48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 41 56 48 83 EC 20 48 8B 69 10 45 33 F6 48 8B D9 41
+0x33b79d0  48 89 5C 24 18 48 89 6C 24 20 56 57 41 56 48 83 EC 30 48 8B C2 BF 00 00 00 00 48 C1 E8 3E 8B EF
+0x33b8c80+0x5  48 89 6C 24 20 56 57 41 56 48 83 EC 50 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 44 24 40 48 8B C2 BB
+0x33a1760  40 53 48 83 EC 20 48 8B D9 48 8B 89 28 15 08 00 E8 ?? ?? ?? ?? 33 C0 48 89 83 20 15 08 00
+0x33a1500  40 53 48 83 EC 20 48 8B D9 48 8B 89 38 15 08 00 E8 ?? ?? ?? ?? 33 C0 48 89 83 30 15 08 00
+0x33b55e0  48 89 5C 24 10 48 89 6C 24 18 56 41 56 41 57 48 83 EC 20 48 63 81 40 15 08 00 45 33 FF 48 8B 99
+0x341c350  40 57 48 81 EC C0 00 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 84 24 90 00 00 00 C6 81 18 01 00
+```
+
+##### Field checks
+
+Offsets are runtime-only (the reflection data has no members at these offsets of the actor classes); the check is the
+code that reads or writes them.
+
+| Field | Partner says | Our check | Verdict |
+|---|---|---|---|
+| `DSCliffGameActor +0x1F8` bit 14 (0x4000) | Occupied flag | written by the handler `0x2ff2660` from `msg+0x10` | confirmed |
+| `DSCliffGameActor +0x1F8` bits 12 and 2 | no-damage bit | applier `0x2fb6fb0` skips endurance/stamina; `0x2fe9c10` takes 0.1 x damage, floor 1 | confirmed, with the nuance above |
+| `DSCliffGameActor +0x1F4` = 2 | defeat hold | several writers in the Cliff and Higgs code range (`0x2fb22e0`, `0x2fbcb20`, `0x2fc7820`, ...); values not read | plausible |
+| `DSCliffGameActor +0x160 / +0x164 / +0x168` | life, stamina, endurance | applier and `0x2fe9c10`; max life `[actor+0xB8]+0x20` | confirmed |
+| `DSHiggsGameActor +0x150` bit 0x20 | Occupied flag | `0x2fd57f0` sets and clears it | confirmed |
+| `DSHiggsGameActor +0x154 / +0x158 / +0x174` | phase, life, down latch | `0x2fea2e0`; phase 2 floors life at 1 and sets `+0x174` | confirmed |
+| `DSHiggsGameActor +0x160 + 4 x phase` | life of each phase | already in this record (`P1Life..P3Life`) | confirmed |
+| `SequenceComponent root +0x378 / +0x33C / +0x450` | frame, stop frame, parent | exports `0x24d07c0` and `0x24d0860`, update `0x24aedf0`, `0x24c1110` (`+0x37C` is the next frame) | confirmed |
+| DSGameState `gs+8` / `gs+0x10`, bits 6, 18, 29, 41, 15 | cutscene, movie, area change, wait-close, boss battle | `EDSGameStateForScript(2)` values 0x40, 0x40000, 0x20000000, bit 41, 0x8000; `0x33cb250` tests both words | confirmed |
+| Area manager `+0x48 / +0x4C / +0xA0 / +0xA4 / +0xA8` | area, pending area, two extra args, valid | `0x26368a0` and `0x32c6b80` | confirmed |
+| Area manager `+0xA9`, `+0x58` | arrival flag and transform | written by `0x32c86c0` / `0x32c7060`; no reader found | plausible |
+| `MS+0x50` | timer list (count, `+8` pointers) | `0x333b830`, `0x33ccdb0`, tick `0x33c3aa0` | confirmed |
+| timer `+0x1C / +0x20 / +0x28 / +0x30 / +0x38 / +0x58` | id, state, mission, limit, elapsed, flag byte | `0x3356720`, `0x33527d0`, `MsgMissionEventTimerNotify` | confirmed |
+| `MS+0x81520 / 0x81530 / 0x81540` | lists that block saves | int counts read by `0x3356c80`; written by `0x33a1760`, `0x33a1500`, `0x33b55e0`, `0x33b1ee0` | confirmed (gate is `0x3356c80`, not `0x341c350`) |
+| `DSBaggage2 +0x18` | cargo id with the order id and slot in bits 48..53 | runtime-only, not in the reflection data; not read | not checked |
+
+##### Where the partner and our data disagree or fall short
+
+- `0x1422FB870 PostToActor`: a near-twin with the same prologue exists at `0x22fba80`; no 32-byte window within 400 bytes
+  of the entry is unique, so discovery needs the hash pin plus the RVA, or an anchor through a caller.
+- `0x142349A10`, `0x142FF2A40`, `0x1422FD130`, `0x1419F0360`: thunks or stubs shorter than 32 bytes, shared or twinned;
+  use the vtable, the handler table (`0x4cac718`) or the RTTI export instead of a pattern.
+- `0x142FEA2E0`: the attack id at `entry+0x5C` is read by the caller `0x2fdb010`, not by the applier.
+- `0x14341C350`: see the saves finding above.
+- Gaps met: script exports registered by name only (`DSNotifyStartSequence`, `DSMissionMiscCommand_s*`) and the
+  area manager, the terminal flow class (`0x289c9d0`) and the loading screen menu function have no RTTI names; the actor
+  classes have no reflected members past `+0x150`.
