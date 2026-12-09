@@ -14714,6 +14714,17 @@ Live-proven on build 13300582 (2026-12-09, one copy, baseline story-25-order15-d
 - Batch-1 B3 rows now live-proven: RequestAreaChange args and result, pending/area fields, the loading-screen state words, the Accept
   and its settle. Not proven: arrival pose (+0x58), the trigger-volume theory.
 
+### Order 16 walk-in, live (2026-12-10, one game of a trio, baseline story-25-order15-done)
+
+- Mission 130 started with the lab order verb (`ldfp_00130_start`, `_startbefore`, `_progress` = 1, `_radio_realtime_finished_010` = 1,
+  `_marker_port` = 1, `ldfn_00130_is_near_107` = 1; `ldfp_00130_radio_begin_BeforeVoyage` and the three `radio_BeforeVoyage_*` = 0).
+- A real on-foot walk from 148 m west of the scene centre (-2103.7,-781) along y -777 to 11 m from the centre (-1965,-780): it crossed the 125 m
+  radius at about x -2079 and passed x -1997 with nothing in the way (no obstacle on that line). Throughout, `ldfn_00130_demo_playing_Cs02s03300`
+  stayed 0 (read from the fact database), the cutscene state bit never rose, no `CUTSTATE` line. East of x -1830 at y -781 is sea (Sam swims).
+- Three failed attempts now (two earlier, this one): by the stop rule the walk-in is not the missing piece. The still-open facts are the
+  radio call (`radio_begin_BeforeVoyage` never set) and the scene's own trigger (`ldfn_00130_demo_playing_Cs02s03300_trigger_once`, `move_field_object_cs02_s03300`).
+  Next, statically: what sets `radio_begin_BeforeVoyage`, and whether the mission graph waits for the radio call before arming the scene.
+
 ### Suit colour, exos variation, cap and glasses on another player's body
 
 **Evidence:** Addresses read against the pinned executable (build 13300582, 2026-12-09; same build as the partner's, so their
@@ -14843,6 +14854,25 @@ docs/real-partner-body.md sections 13 and 20, @937adbe).
   one way static reading found for "nothing sent": the game-free test shows an empty gear set carries the looks, so a sender
   without any `GEAR n events` line either never reached the worn read (loading, event, pose not available) or cannot read the outfit).
 
+### The baby's offset in a copy, live (E3, 2026-12-10, two games, a porter with the BB pod and baby)
+
+- Before the fix a copy's baby sat at the porter's offset NEGATED: baby minus pod in the copy was (-0.10,+0.07,+0.10) where the porter's own
+  was (+0.10,-0.07,-0.10) (world axes, same yaw), and the same at a second yaw ((-0.03,+0.12,+0.10) against (+0.02,-0.12,-0.09)). The size
+  (0.16 m) was right and the offset turned with the porter's yaw; only the sign was wrong. The pod is the plain-mover `HLP_Bbp` entity, the
+  baby the customized-mover one (the porter's two are `mover vt+0x3d0b140` and `vt+0x3ded730`).
+- Fix: the plain helper mover's local setter takes the translation with the opposite sign, so `gear::gameLocal` negates it on the way to
+  the game. After it (three porter yaws): copy (-0.11,+0.01,-0.11), (-0.11,+0.06,-0.10), (-0.06,+0.11,-0.10) against the porter's
+  (-0.12,+0.04,-0.10), (-0.12,+0.06,-0.10), (-0.07,+0.11,-0.10): within 0.03 m. The rotation part is not checked.
+- The log line `GEAR player N HLP_Bbp placed by the porter's own offset (0,-19,-159 mm in the helper's frame)` appears when the copy is made.
+
+### Looks, live (E1, 2026-12-10)
+
+- A sender in the starting suit now logs `LOOKS sending suit 0 cap 0 exos 255 (other suit)` and the receiver `LOOKS player N suit colour 0 set` (the
+  earlier run saw no LOOKS at all in this case). A sender with the cap byte 23 and `frame1` 23 (read with `looks_read.py porter`) logs
+  `LOOKS sending suit 0 cap 23 exos 255 (porter suit)`; the receiver's body has one `HLP_Head` piece with 4 components and no colour
+  entries, and never logs `LOOKS cap colour N set`: the cap/glasses accessory tags are still not found on the copy. Cap colour on a
+  worn cap is NOT proven.
+
 ## Player collision, the passenger's camera and the save guard
 
 Three features taken from Stranded Together (TrollTaylor/stranded-together@937adbe): other players' bodies stop the porter
@@ -14910,6 +14940,13 @@ followed in the code. None of it was run in a game by this tree.
 - Boarding is refused while a request is in the holder, the queue head is in states 1..4 or a job is prepared.
 - Unknown: whether the slot replacement is taken by the save system's frame call (a live check: the SAVEGUARD log row and a held save);
   whether the executor reads the player's position at the kick or earlier.
+
+- **Live (2026-12-10, two games, `others_collision` on, ep3-28h): partly.** The `COLLIDE` rows work: `player N on: the body blocks the porter (3.0 m)`,
+  `off: the body moves fast (a vehicle?)`, `off: just jumped`, `off: overlapping the porter`, `waiting: too close to come back (0.6 m)`, `off: the body
+  is not near (4.6 m)`, `off: the body is hidden`; the porter's own capsule logs group 7 (static group read: 1), the copy of the mover resource 4.0 m
+  tall. Head-on walks into the other porter (ten legs from 3.5 m): the nearest approach was 0.90 m and Sam went round the body on a ring of about
+  1.35 m, never through it. Not shown: that the partner's group 3 is not needed, that no Climb prompt appears (no picture caught the contact), the
+  pillar after the other leaves or boards a vehicle, and F2 (no vehicle was reached; `RIDECAM ready` and `SAVEGUARD ready` log at start).
 
 ## The d3d12 early-load `_exit(0)` (a silent exit)
 

@@ -28,6 +28,7 @@ base-testsaves:
 base-findcalls:
 	cd mod && python3 -B -m unittest -q test_find_message_calls
 	cd mod && python3 -B -m unittest -q test_mutants_select
+	cd mod && python3 -B -m unittest -q test_tick_calls
 base-discovery:
 	$(MAKE) -C mod discovery-test
 base-redirect:

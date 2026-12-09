@@ -194,6 +194,10 @@ game process.
   shows, with the name of a known exit site, for example the d3d12 early-load `_exit(0)` in
   [game_offsets.md](../../mod/game_offsets.md)). A copy that ends without a crash or a dialog is then explained.
   A direct system call that ends the process is not seen. Other values refuse startup.
+- Live (2026-12-10, test copies started by the dskit): `AUDIO_MUTE muted` then `first buffer silenced` in every copy, a few seconds into the
+  title; the owner's speakers stayed quiet. `EXIT_TRACE process end` was written when a copy was closed through its window (`ExitProcess(0)` on the
+  game thread from `ds.exe+0x1a12a4e`, stack `D3DCOMPILER_47.dll+0x11b36 ucrtbase ds.exe+0x1a12a4e ds.exe+0x18ea0c0 ds.exe+0x3b0405e`); a copy
+  ended from outside by the dskit (`TerminateProcess` by another process) writes none, as documented.
 - **Player sessions** ignore both switches and say so in the audit log (`TEST_RUN`). The dskit sets both for every
   disposable copy it starts (`DS_TEST_QUIET=0` leaves them off).
 - **`COOP_CRASH_RECORD`:** other values refuse startup.

@@ -40,6 +40,13 @@ Fact objects are resolved only for boolean facts in the BooleanFact nodes of loa
 
 Three games on one group server, `story_facts_apply` off first. (1) The log says `STORYFACTS on`; note how many of the 158 resolve (`story state` known/set/of). (2) Finish an order step in one game: the fact appears in the server's story state and the others count it. (3) Switch `story_facts_apply` on in one game: expect one `STORYFACTS set` line per fact, no repeats, the fact still set a minute later. Watch first: `ldfp_00020_progress` and `ldfp_00030_after` (orders), then one earlier-demo flag, then a scene condition during a followed cutscene. A fact that falls back after a set is the sign the game's own code owns it.
 
+Live (2026-12-10, `story_facts_apply` off, `STORYFACTS on`): a game standing in the open world with no story scene loaded resolves **0 of 158** facts
+(also on a save before order 16, at Port KC, with order 130 started); in the first order's hand-in chain each game resolved **1, then 2 of 158**
+(booleans of the networks that were loaded). The line is `STORYFACTS resolved N of 158 here, heard M from others`, written when N changes.
+Nothing was heard from the other game (`heard 0`): none of the two resolved facts changed while the other game played. Not run: three games,
+the order facts `ldfp_00020_progress` / `ldfp_00030_after` (they were not resolved), `story_facts_apply` on. The mirror therefore works
+only inside loaded scenes until the integer and scene-condition resolution is ported (see Not yet).
+
 ## Tests
 
 `world/storyfacts_test.cpp` (list, merge, HTTP surface, leader, persistence, story state; `make -C world storyfacts-test`, mutants in `world/test_mutants.py`), `mod/storyfacts_test.cpp` (list against the server's, wire, rules, several games with the server's merge, resolver over fake memory; `make -C mod storyfacts-test` with mutants), `tools/gen_story_facts.py --check`.

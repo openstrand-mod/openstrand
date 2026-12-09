@@ -1851,11 +1851,11 @@ struct Runtime final {
     void tickCutFollow(uint64_t now);
     // missionsteps.h: the mission graph's steps said to the server (record only). stepReads: the courier's answers.
     std::vector<mod::groupevents::Answer> stepReads;mod::missionsteps::Stream stepStream;std::unique_ptr<mod::missionsteps::Reader> stepReader;
-    std::string stepWhy;bool stepTried=false,stepOn=false;uint64_t stepAt=0,stepSaid=0,stepHeard=0,stepLogAt=0;
+    std::string stepWhy;bool stepTried=false,stepOn=false;uint64_t stepAt=0,stepSaid=0,stepRuns=0,stepHeard=0,stepLogAt=0;
     void tickSteps(uint64_t now);
     // storyfacts.h: the story fact mirror. sfReads: the courier's answers.
     std::vector<mod::groupevents::Answer> sfReads;mod::storyfacts::Mirror sfMirror;std::optional<mod::storyfacts::Api> sfApi;std::unique_ptr<mod::storyfacts::Resolver> sfResolver;
-    std::string sfWhy;bool sfTried=false,sfOn=false,sfWasIn=false;uint64_t sfAt=0,sfResolveAt=0,sfHeard=0;
+    std::string sfWhy;bool sfTried=false,sfOn=false,sfWasIn=false;uint64_t sfAt=0,sfResolveAt=0,sfHeard=0; int sfResolvedTold=-1;uint64_t sfResolvedLogAt=0;
     void tickStoryFacts(uint64_t now);
     // The small story features (mod_runtime_storysmall.cpp): ssReads are the courier's answers.
     std::vector<mod::groupevents::Answer> ssReads;int64_t ssYou=0;uint64_t ssAt=0,ssSaidAt=0,smAt=0,smSaidAt=0;int smSaid=-1;bool ssWasIn=false,ssSplashTried=false,ssLoadChecked=false;

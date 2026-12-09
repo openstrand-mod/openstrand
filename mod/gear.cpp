@@ -115,6 +115,13 @@ std::optional<Mat44> helperOffset(const Node& ref,const Node& piece){
     m[15]=1.f;
     return m;
 }
+Mat44 gameLocal(const Mat44& offset){
+    Mat44 m=offset;
+#ifndef MUTANT_GEAR_LOCAL_SIGN
+    for(unsigned i=12;i<15;++i)m[i]=-m[i];
+#endif
+    return m;
+}
 namespace {
 // The plain-mover entity of the same helper that stands where the helper is: the reference for a customized mover's offset.
 const Node* referenceOn(const std::vector<Node>& nodes,const Node& piece,uint64_t image){
@@ -633,7 +640,7 @@ Api nativeApi(discovery::Sampler& s,std::function<void(const std::string&)> log)
     a.localMatrix=[identity,setLocal,sp](uint64_t e,const Mat44& m){
         uint64_t mover=0,v=0;
         if(!identity(e)||!q(*sp,e+Mover,mover)||!mover||!q(*sp,mover,v)||v!=sp->base+HelperMoverVtable)return;
-        setLocal(mover,m.data());};
+        const Mat44 g=gameLocal(m);setLocal(mover,g.data());};
     a.remove=[identity,made,remove,backpack](uint64_t e){if(identity(e)){backpack->removed(e);puppet::invokeRemove(remove,e);made->erase(e);}};
     a.alive=identity;
     a.sourceValid=[sp](uint64_t source,uint64_t porter){return sourceWorn(*sp,porter,source);};

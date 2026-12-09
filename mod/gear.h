@@ -58,6 +58,10 @@ struct Node {
 // CustomizedAttachToHelperMover (an offset and a springy follow); the copy gets a plain one, so its baby would stand in
 // the pod's place. Nothing when either pose is unread, not a rotation, or the piece is further than MaxLocalOffset.
 std::optional<Mat44> helperOffset(const Node& reference,const Node& piece);
+// The matrix the plain helper mover's setter takes for an offset in the helper's frame. Live-measured (integration live batch): handed the
+// offset as helperOffset gives it, a copy sat at the porter's baby offset negated (all three axes, at four yaws), so the setter applies the
+// local translation with the opposite sign; the rotation part is given as it is.
+Mat44 gameLocal(const Mat44& offset);
 // The porter's boots entity (live 2026-11-28, build 13300582): a plain Entity made by the porter's inventory component
 // (DSPlayerInventoryComponent at porter+54c8, vtable 3d81a88) at inv+4d80, a direct child of the porter with NO helper
 // mover; the component of the boots (vtable 3d831f0) is at inv+4d88 and its owner (+48) is that entity. The porter's

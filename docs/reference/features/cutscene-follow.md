@@ -75,6 +75,13 @@ mission script starts. Known risk: the follower cannot join if its network is no
 6. Skipping with the group vote still works in the followed cutscene.
 Try first: the arrival scenes of order 16 (mission 130's script, `cs02_s03300`), from save baseline `story-25-order15-done`.
 
+Live (2026-12-10, two games, the first order's hand-in chain, `cutscene_skip` all): check 1 holds: the game that played `cs00_s00300` first logged
+`CUTFOLLOW cutscene #1: plan for cs00_s00300 (a play fact start) said to the others` and the other logged it too, the first held it with
+`this game watched it already`; the second game's own gate said `held: cs00_s00300: not started within 30 s: not in the world` before it played
+the scene itself (it was in a loading step). Scenes with no catalogued start log `no plan: no catalogued network start at its begin`. The
+follower start, the far follower's move, the leader-over hold and the vote in a followed cutscene were **not** reached: both games played
+every scene themselves. Order 16's walk-in (the suggested first try) did not play at all,. Three games not run.
+
 ## Tests
 
 `cutfollow_test.cpp` (the rows, the wire, the watch, the planner, the gate, the records for several players, the registry reader over

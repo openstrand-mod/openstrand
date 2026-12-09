@@ -17,6 +17,11 @@ A held-back call is reported to the game as done and never reaches Steam. The mo
 
 `achievements.h` holds the rule (`Guard`, `apply`) and the hook (`Hook`). The hook patches five slots of the game's `ISteamUserStats012` vtable (SetAchievement, SetStat int and float, IndicateAchievementProgress, StoreStats) through the code-patch table, and puts them back on shutdown. Method slots and the pinned bytes are in `achievements.cpp`. The status document has an `achievements` entry (on, blocked, why, held, tainted, hook). Tests: `make -C mod achievements-test` (9 mutants) and `make -C mod pytest-achievements_group`.
 
+## Live
+
+2026-12-10: in a test copy the log says `ACHIEVEMENTS guard ON: ISteamUserStats012 vtable 0x7ff9c30c8ad8, 5 slots (SetAchievement, SetStat int/float,
+IndicateAchievementProgress, StoreStats)` in every game. It was not run against the real Steam client.
+
 ## Credit
 
 The idea and the vtable hook follow [Stranded Together](https://github.com/TrollTaylor/stranded-together) (TrollTaylor, commit 937adbe).

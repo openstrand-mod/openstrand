@@ -29,6 +29,12 @@ Not run in a game. With one game on a story save: `STEPS on`; take or finish an 
 `unresolved` growth beyond global handlers; the game plays normally (no crash on the first mission message); a second game's
 `STEPS player ...` lines show the same nodes.
 
+Live (2026-12-10, two games, the first order's hand-in): `STEPS on`; one step node said (`mission 10 message 588835585`), heard by the other game
+as `STEPS player ... ran mission 10 message 588835585` (`said 1, heard 0` and `said 0, heard 1`, `dropped 0`, `unresolved 0`). Starting order 130
+through the lab verb on a story save ran no handler (`STEPS` counters stayed 0), consistent with the handler running only for graphs that
+answer messages. The log line now also says `handler runs N` (every handler entry the hook saw, including global ones), so a quiet stream
+can be told from a hook that is not hit. Not run: three games, a second step type.
+
 ## Tests
 
 `missionsteps_test.cpp` (wire, stream, the walk over fake memory, the ring, the pin; 5 mutants), `make missionsteps-test` in `mod/`,

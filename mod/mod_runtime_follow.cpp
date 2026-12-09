@@ -101,12 +101,13 @@ namespace mod_runtime {
             if(!stepOn)health.refuse("story_steps","the mission steps are not recorded here (the game's mission code differs)",mod::nowMs());}
         if(!stepOn||!stepReader)return;
         for(uint64_t entry:ms::drain()){
+            ++stepRuns;
             const auto r=stepReader->resolve(entry);
             if(r.ok&&r.node.mission)stepStream.feed(r.node,double(now));}
         std::vector<mod::groupevents::Event> say;
         for(auto& n:stepStream.take(double(now)))say.push_back(ms::toEvent(n));
         if(!say.empty()){stepSaid+=say.size();if(auto* courier=groupCourier())courier->send(say);}
-        if(now>=stepLogAt&&(stepSaid||stepHeard)){stepLogAt=now+60000;
-            note(("STEPS said "+std::to_string(stepSaid)+", heard "+std::to_string(stepHeard)+", dropped "+std::to_string(stepStream.dropped()+ms::lost())+", unresolved "+std::to_string(stepReader->unresolved())+"\n").c_str());}
+        if(now>=stepLogAt&&(stepSaid||stepHeard||stepRuns)){stepLogAt=now+60000;
+            note(("STEPS handler runs "+std::to_string(stepRuns)+", said "+std::to_string(stepSaid)+", heard "+std::to_string(stepHeard)+", dropped "+std::to_string(stepStream.dropped()+ms::lost())+", unresolved "+std::to_string(stepReader->unresolved())+"\n").c_str());}
     }
 }
