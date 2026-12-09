@@ -1,13 +1,15 @@
 // The story cutscene plans (kind `cutplan`, mod/cutfollow.h) and the mission step stream (kind `step`, mod/missionsteps.h) of the
 // events surface: the notice token only; the rule `cutscene_skip` decides the plans; the key, the state and the numbers are
 // checked; one entry per row and player under his own party; per-player limits and flood limits; the others read them with their
-// age, never their own; they are gone after their keep time.
+// age, never their own; they are gone after their keep time. The small kinds (world/orderflags.h): order completion claims (the
+// server names the holder), order hide state, the settings the games compare, subtitle lines.
 #include "front.h"
 #include "api.h"
 #include <cstdio>
 #include "../common/test_support.h"
 using namespace world;
 static unsigned counter=0;
+constexpr int64_t ClaimRenewForTest=10;
 constexpr int64_t Now=1800000000;
 struct Server {
     World w;Front f;int64_t now=Now;
@@ -81,4 +83,95 @@ static void keep(){
     s.now+=2;CHECK(s.read(tb,"cutplan").empty()&&s.read(tb,"step").size()==1);
     s.now+=600;CHECK(s.read(tb,"step").empty());
 }
-int main(){plans();rule();limits();steps();keep();std::puts(failures?"story events test FAILED":"story events test passed");return failures?1:0;}
+static std::string flag(const char* kind,int64_t mission,int value){
+    char b[160];std::snprintf(b,sizeof b,R"({"kind":"%s","key":%lld,"value":%d})",kind,(long long)mission,value);return b;}
+static json::Value sayAnswer(Server& s,const std::string& t,const std::string& body){
+    auto r=s.raw("POST","/s3cret/coop/events",body,{{"x-coop-token",t}});CHECK(r.status==200);return r.status==200?json::parse(r.body):json::Value();}
+static void claims(){
+    Server s;auto ta=s.token("ann"),tb=s.token("bob"),tc=s.token("cid");const int64_t m=130;
+    CHECK(s.say("nope",flag("orderclaim",m,1))==403);
+    auto a=sayAnswer(s,ta,flag("orderclaim",m,1));CHECK(a.get("granted").boolean()&&a.get("holder").integer()!=0);
+    const int64_t annParty=a.get("holder").integer();
+    s.now+=3;auto b=sayAnswer(s,tb,flag("orderclaim",m,1));CHECK(!b.get("granted").boolean()&&b.get("holder").integer()==annParty);   // the first claim holds
+    // a claim said again keeps its place; a claim of another order is its own
+    s.now+=5;a=sayAnswer(s,ta,flag("orderclaim",m,1));CHECK(a.get("granted").boolean());
+    auto other=sayAnswer(s,tb,flag("orderclaim",m+1,1));CHECK(other.get("granted").boolean());
+    // everybody reads the claims with their place in line; the claimant hears his own
+    auto rb=s.read(tb,"orderclaim");CHECK(rb.size()==3);
+    int64_t annSince=0,bobSince=0;
+    for(auto& e:s.read(tc,"orderclaim"))if(e.get("key").integer()==m){
+        if(e.get("name").string()=="ann")annSince=e.get("since").integer();
+        if(e.get("name").string()=="bob")bobSince=e.get("since").integer();}
+    CHECK(annSince>0&&bobSince>annSince);
+    bool own=false;for(auto& e:s.read(ta,"orderclaim"))own=own||e.get("own").boolean();CHECK(own);
+    // a release hands the order on; the claim said again later does not take the place back
+    CHECK(s.say(ta,flag("orderclaim",m,0))==200);
+    b=sayAnswer(s,tb,flag("orderclaim",m,1));CHECK(b.get("granted").boolean());
+    s.now+=1;a=sayAnswer(s,ta,flag("orderclaim",m,1));CHECK(!a.get("granted").boolean());
+    // a holder who stops saying it loses it after the lease
+    s.now+=ClaimRenewForTest*2;
+    s.now+=orderflags::ClaimKeepSeconds-ClaimRenewForTest*2-1;sayAnswer(s,ta,flag("orderclaim",m,1));
+    s.now+=2;auto c=sayAnswer(s,tc,flag("orderclaim",m,1));CHECK(c.get("holder").integer()==annParty);   // bob's lease ran out; ann said hers again
+    CHECK(!c.get("granted").boolean());
+    s.now+=orderflags::ClaimKeepSeconds+1;auto d2=sayAnswer(s,tc,flag("orderclaim",m,1));CHECK(d2.get("granted").boolean());   // nobody said it: it is free
+    // the checks
+    CHECK(s.say(ta,flag("orderclaim",0,1))==400&&s.say(ta,flag("orderclaim",orderflags::MissionMost+1,1))==400&&s.say(ta,flag("orderclaim",5,2))==400);
+}
+static void claimLimits(){
+    Server s;auto ta=s.token("ann");
+    for(int i=1;i<=16;++i)CHECK(s.say(ta,flag("orderclaim",i,1))==200);
+    CHECK(s.say(ta,flag("orderclaim",17,1))==429);CHECK(s.say(ta,flag("orderclaim",3,1))==200);
+    Server f;auto fa=f.token("ann");int ok=0;for(int i=0;i<60;++i)if(f.say(fa,flag("orderhide",1+(i%50),i%2))==200)++ok;CHECK(ok==30);
+    f.now+=10;CHECK(f.say(fa,flag("orderhide",1,1))==200);
+    Server h;auto ha=h.token("ann");int made=0;for(int i=0;i<100;++i){h.now+=1;if(h.say(ha,flag("orderhide",i+1,1))==200)++made;}CHECK(made==64);
+    Server off({"cargo=off"});auto oa=off.token("ann");CHECK(off.say(oa,flag("orderclaim",5,1))==403&&off.say(oa,flag("orderhide",5,1))==403);
+    Server on;auto xa=on.token("ann"),xb=on.token("bob");CHECK(on.say(xa,flag("orderhide",5,1))==200&&on.read(xb,"orderhide").size()==1);
+    on.w.setPolicy([]{Policy p=presetPolicy("friends");p.identity="none";setPolicy(p,"cargo=off");return p;}());
+    CHECK(on.read(xb,"orderhide").empty()&&on.read(xb,"orderclaim").empty());
+}
+static void hides(){
+    Server s;auto ta=s.token("ann"),tb=s.token("bob");
+    CHECK(s.say(ta,flag("orderhide",130,1))==200);
+    auto r=s.read(tb,"orderhide");CHECK(r.size()==1&&r[0].get("key").integer()==130&&r[0].get("value").integer()==1&&r[0].get("name").string()=="ann"&&r[0].get("party").integer()!=0);
+    CHECK(s.read(ta,"orderhide").empty());                                 // never his own
+    CHECK(s.say(ta,flag("orderhide",130,0))==200);r=s.read(tb,"orderhide");CHECK(r.size()==1&&r[0].get("value").integer()==0);
+    CHECK(s.say(ta,flag("orderhide",130,2))==400&&s.say(ta,flag("orderhide",0,1))==400);
+    s.now+=3500;auto tb2=s.token("bob");CHECK(s.read(tb2,"orderhide").size()==1);s.now+=200;auto tb3=s.token("bob");CHECK(s.read(tb3,"orderhide").empty());   // kept an hour
+}
+static std::string setting(int64_t id,int64_t value){
+    char b[160];std::snprintf(b,sizeof b,R"({"kind":"setting","key":%lld,"value":%lld})",(long long)id,(long long)value);return b;}
+static void settings(){
+    Server s;auto ta=s.token("ann"),tb=s.token("bob");
+    CHECK(s.say("nope",setting(1,2))==403);
+    CHECK(s.say(ta,setting(1,2))==200);CHECK(s.say(tb,setting(1,4))==200);
+    auto r=s.read(tb,"setting");CHECK(r.size()==1&&r[0].get("value").integer()==2&&r[0].get("name").string()=="ann");
+    CHECK(s.say(ta,setting(1,3))==200);r=s.read(tb,"setting");CHECK(r.size()==1&&r[0].get("value").integer()==3);   // one entry per player and setting
+    CHECK(s.say(ta,setting(0,1))==400&&s.say(ta,setting(16,1))==400&&s.say(ta,setting(1,1001))==400);
+    for(int i=2;i<=8;++i)CHECK(s.say(ta,setting(i,1))==200);
+    CHECK(s.say(ta,setting(9,1))==429);
+    s.now+=119;CHECK(s.read(tb,"setting").size()>=1);s.now+=2;CHECK(s.read(tb,"setting").empty());
+    Server f;auto fa=f.token("ann");int ok=0;for(int i=0;i<40;++i)if(f.say(fa,setting(1+(i%8),i%5))==200)++ok;CHECK(ok==20);
+}
+static std::string subtitle(int64_t key,int value,const std::string& text="Hello there",const std::string& speaker="Deadman",const char* data="[1,1065353216,0,0]"){
+    json::Value v=json::Value::object();v.set("kind","subtitle");v.set("key",key);v.set("value",int64_t(value));
+    if(value==1){v.set("text",text);v.set("speaker",speaker);v.set("data",json::parse(data));}
+    return v.dump();}
+static void subtitles(){
+    Server s;auto ta=s.token("ann"),tb=s.token("bob");
+    CHECK(s.say("nope",subtitle(77,1))==403);
+    CHECK(s.say(ta,subtitle(77,1))==200);
+    auto r=s.read(tb,"subtitle");
+    CHECK(r.size()==1&&r[0].get("text").string()=="Hello there"&&r[0].get("speaker").string()=="Deadman"&&r[0].get("data").items().size()==4&&r[0].get("data").items()[1].integer()==1065353216&&r[0].get("name").string()=="ann");
+    CHECK(s.read(ta,"subtitle").empty());
+    CHECK(s.say(ta,subtitle(77,0))==200);r=s.read(tb,"subtitle");CHECK(r.size()==1&&r[0].get("value").integer()==0&&r[0].get("text").string().empty());   // removed
+    // the checks: the text, the speaker, the data, the key
+    CHECK(s.say(ta,subtitle(78,1,""))==400&&s.say(ta,subtitle(78,1,std::string(321,'a')))==400&&s.say(ta,subtitle(78,1,std::string(320,'a')))==200);
+    CHECK(s.say(ta,subtitle(79,1,"x",std::string(65,'a')))==400&&s.say(ta,subtitle(79,1,"a\u0001b"))==400&&s.say(ta,subtitle(79,1,"two\nlines"))==200);
+    CHECK(s.say(ta,subtitle(80,1,"\xc3\x28"))==400);
+    CHECK(s.say(ta,subtitle(81,1,"x","y","[4,0,0,0]"))==400&&s.say(ta,subtitle(81,1,"x","y","[1,0,0,3]"))==400&&s.say(ta,subtitle(81,1,"x","y","[1,0,0]"))==400&&s.say(ta,subtitle(81,1,"x","y","[1,4294967296,0,0]"))==400);
+    CHECK(s.say(ta,subtitle(0,1))==400&&s.say(ta,subtitle(int64_t(1)<<52,1))==400&&s.say(ta,R"({"kind":"subtitle","key":5,"value":2})")==400);
+    Server l;auto la=l.token("ann");int made=0;for(int i=0;i<12;++i)if(l.say(la,subtitle(100+i,1))==200)++made;CHECK(made==8);
+    Server f;auto fa=f.token("ann");int ok=0;for(int i=0;i<30;++i){if(f.say(fa,subtitle(1+(i%8),1))==200)++ok;}CHECK(ok==20);
+    Server k;auto ka=k.token("ann"),kb=k.token("bob");CHECK(k.say(ka,subtitle(5,1))==200);k.now+=19;CHECK(k.read(kb,"subtitle").size()==1);k.now+=2;CHECK(k.read(kb,"subtitle").empty());
+}
+int main(){plans();rule();limits();steps();keep();claims();claimLimits();hides();settings();subtitles();std::puts(failures?"story events test FAILED":"story events test passed");return failures?1:0;}

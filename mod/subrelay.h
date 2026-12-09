@@ -1,0 +1,32 @@
+#pragma once
+// Subtitles for everyone (config `subtitle_relay`, `subtitle_relay_apply`; docs/reference/features/subtitle-relay.md). A followed cutscene
+// or talk shows its subtitles in the game that plays it; this relays them so the group's other games show them too. The game's own
+// request 0x14361A6C0 (show, a LocalizedTextResource for the text and one for the speaker, a 16-byte line key, two words) and remove
+// 0x143618BA0 (the line key) are watched; a line is said as event kind `subtitle` (world/orderflags.h) and shown by a game that does
+// not play the scene itself through the same request. The hooks, the request layout and the fake resource come from Stranded
+// Together (TrollTaylor/stranded-together@937adbe, native/mod/sub_relay.cpp, sub_rules.hpp, partner_voice.cpp), checked against this
+// build and re-made for many players. Pure here: the line codec and which lines this game shows.
+#include "groupevents.h"
+#include <cstdint>
+#include <map>
+#include <string>
+namespace mod::subrelay {
+constexpr uint64_t RequestRva=0x361a6c0,RemoveRva=0x3618ba0,VtableSlotShow=0x3f15240,VtableSlotRemove=0x3f15248;
+struct Line {uint64_t key=0;uint32_t word5=0,word6=0;uint8_t kind=0,mode=0;std::string text,speaker;};
+// The 16-byte line key as one 52-bit number (a hash; two lines of one scene never share it in practice).
+uint64_t hashKey(const uint8_t key[16]);
+groupevents::Event show(const Line&);
+groupevents::Event remove(uint64_t key);
+class Book {
+public:
+    // Heard from another player: the line to show now, or nothing (a repeat, an echo, a line this game plays itself).
+    bool hear(const groupevents::Event&,Line& out);
+    // This game's own request: remembered, so the relayed copy of the same line is not shown twice.
+    void localShown(uint64_t key){local_[key]=true;}
+    void localRemoved(uint64_t key){local_.erase(key);shown_.erase(key);}
+    bool removeOf(const groupevents::Event&,uint64_t& key);
+    size_t shown() const {return shown_.size();}
+private:
+    std::map<uint64_t,bool> local_,shown_;
+};
+}

@@ -14188,3 +14188,26 @@ Live check that settles the layout: in a BT or timefall area with crystals in si
 Expected: rows with `entity=crystal` near the visible crystals (`vtable=0x3dec128`), `d=` falling as the porter walks to
 one, and after taking it the row gone and `gone=` up by one (or the entry freed). `crystals unavailable: collectible
 manager vtable differs` or no rows where crystals are visible disproves the layout.
+
+## Order gate, order hide, title load, subtitles, private room (from Stranded Together)
+
+Addresses taken from Stranded Together (TrollTaylor/stranded-together@937adbe, native/mod/story_lock.cpp, cut_diff.cpp, order_relay.cpp,
+quickstart.cpp, title_wait.cpp, room_together.cpp, sub_relay.cpp, partner_voice.cpp, settings_match.cpp). Same ds.exe: their VA minus
+0x140000000 is our RVA. Every signature below was checked against the exe on 2026-12-10 (bytes match; atlas `code.py c` read for the
+functions marked c). Status: checked offline only; no function here has been called or detoured in a running game from this branch.
+
+| RVA | What | Verdict |
+|---|---|---|
+| 0x33b80a0 | order start (ms, id, a, b); first 5 bytes are pushes | pinned in ordergate.cpp; detour only with `order_gate_apply` (not wired) |
+| 0x33b82d0 | order success, same shape | same |
+| 0x33423d0 | hidden getter: `info+0x30` bit 19 | pinned in orderhide.cpp (c) |
+| 0x3344ce0 | hidden setter(info, hide); refreshes markers when "hidden or not active" changes | pinned, called through `orderhide::nativeSet` (c) |
+| 0x33e1270 | destination marker refresh, called by the setter | pinned |
+| 0x2624a70 | title load(app, type, index), app = `[image+0x7be6330]` | bytes verified; used by titleflow spec only (not wired) |
+| 0x3278770 | splash update, vtable 0x3e94988 slot 14 | vtable slot verified; hook not written |
+| 0x141b4e7d0 / 0x141b1eb60 | SetFocus / PageFinished the splash skip calls | partner signatures match |
+| 0x33ca730 | WakeupPrivateRoomStateById(id): finds the room record (0x2c57350), sets +0xa8 bit 1, calls 0x3411c30 (c) | verified; from the open world it does not load the room (needs the area change, B3) |
+| 0x361a6c0 | subtitle request(system, text, speaker, key16, w5, w6), vtable 0x3f15240 | bytes verified (c); capture and replay not written |
+| 0x3618ba0 | subtitle remove(system, key16), vtable 0x3f15248 | bytes verified (c) |
+| 0x2dd4170 / 0x2dc8ec0 | profile getter / byte read type 6 (difficulty) | partner signatures match; read not wired |
+| 0x3634f70 | PlayMovie (their game hung on flashbacks) | not touched; the flashback skip is not written |

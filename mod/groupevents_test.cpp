@@ -14,6 +14,35 @@ int main(){
      Event p;p.kind="cutplan";p.key=7;p.value=2;p.party=3;p.data={4,1,2,3};CHECK(body(p).find("\"data\":[4,1,2,3]")!=std::string::npos);
      Event s;s.kind="step";s.key=9;s.value=1;CHECK(body(s).find("\"kind\":\"step\"")!=std::string::npos&&body(s).find("data")==std::string::npos);
     }
+    {   // orderclaim, orderhide, setting and subtitle (world/orderflags.h): parse keeps the good, drops the bad; body says what the server takes
+     auto a=parse(R"({"format":1,"version":"v","events":[
+        {"kind":"orderclaim","key":130,"value":1,"party":3,"name":"ann","age":2,"stamp":9,"own":true,"since":7},
+        {"kind":"orderclaim","key":130,"value":1,"party":3,"stamp":9},{"kind":"orderclaim","key":0,"value":1,"party":3,"since":7},{"kind":"orderclaim","key":130,"value":2,"party":3,"since":7},
+        {"kind":"orderhide","key":130,"value":1,"party":4,"name":"bob"},{"kind":"orderhide","key":1048576,"value":1,"party":4},
+        {"kind":"setting","key":1,"value":3,"party":5},{"kind":"setting","key":16,"value":3,"party":5},{"kind":"setting","key":1,"value":1001,"party":5},
+        {"kind":"subtitle","key":77,"value":1,"party":6,"text":"Hello\nthere","speaker":"Deadman","data":[1,1065353216,0,2]},
+        {"kind":"subtitle","key":77,"value":1,"party":6,"text":"","speaker":"x","data":[1,0,0,0]},{"kind":"subtitle","key":77,"value":1,"party":6,"text":"x","speaker":"y","data":[1,0,0]},
+        {"kind":"subtitle","key":77,"value":1,"party":6,"text":"x","speaker":"y","data":[4,0,0,0]x},{"kind":"subtitle","key":78,"value":0,"party":6}]})");
+     CHECK(!a.read);   // the stray x above is not JSON: nothing is taken
+     a=parse(R"({"format":1,"version":"v","events":[
+        {"kind":"orderclaim","key":130,"value":1,"party":3,"name":"ann","age":2,"stamp":9,"own":true,"since":7},
+        {"kind":"orderclaim","key":130,"value":1,"party":3,"stamp":9},{"kind":"orderclaim","key":0,"value":1,"party":3,"since":7},{"kind":"orderclaim","key":130,"value":2,"party":3,"since":7},
+        {"kind":"orderhide","key":130,"value":1,"party":4,"name":"bob"},{"kind":"orderhide","key":1048576,"value":1,"party":4},
+        {"kind":"setting","key":1,"value":3,"party":5},{"kind":"setting","key":16,"value":3,"party":5},{"kind":"setting","key":1,"value":1001,"party":5},
+        {"kind":"subtitle","key":77,"value":1,"party":6,"text":"Hello\nthere","speaker":"Deadman","data":[1,1065353216,0,2]},
+        {"kind":"subtitle","key":77,"value":1,"party":6,"text":"","speaker":"x","data":[1,0,0,0]},{"kind":"subtitle","key":77,"value":1,"party":6,"text":"x","speaker":"y","data":[1,0,0]},
+        {"kind":"subtitle","key":77,"value":1,"party":6,"text":"x","speaker":"y","data":[4,0,0,0]},{"kind":"subtitle","key":78,"value":0,"party":6}]})");
+     CHECK(a.read&&a.events.size()==5);
+     if(a.events.size()==5){
+         CHECK(a.events[0].kind=="orderclaim"&&a.events[0].since==7&&a.events[0].own&&a.events[0].name=="ann"&&a.events[0].party==3&&a.events[0].age==2);
+         CHECK(a.events[1].kind=="orderhide"&&a.events[1].key==130&&a.events[1].value==1&&a.events[1].name=="bob");
+         CHECK(a.events[2].kind=="setting"&&a.events[2].key==1&&a.events[2].value==3&&a.events[2].party==5);
+         CHECK(a.events[3].kind=="subtitle"&&a.events[3].text=="Hello\nthere"&&a.events[3].speaker=="Deadman"&&a.events[3].data==(std::vector<double>{1,1065353216,0,2}));
+         CHECK(a.events[4].kind=="subtitle"&&a.events[4].value==0&&a.events[4].text.empty());}
+     Event c;c.kind="orderclaim";c.key=130;c.value=1;CHECK(body(c)==R"({"kind":"orderclaim","key":130,"value":1})");
+     Event t;t.kind="subtitle";t.key=77;t.value=1;t.text="Hi";t.speaker="Sam";t.data={2,5,6,1};CHECK(body(t)==R"({"kind":"subtitle","key":77,"value":1,"text":"Hi","speaker":"Sam","data":[2,5,6,1]})");
+     t.value=0;CHECK(body(t)==R"({"kind":"subtitle","key":77,"value":0})");
+    }
     {Refusals r;Event a{"unit",10,1};CHECK(r.log(a,409)&&r.log(a,409)&&r.log(a,500)&&!r.log(a,200));}   // every refusal is logged
     {Refusals r;Event e{"caseready",10,2};CHECK(r.log(e,400)&&!r.log(e,400));CHECK(!r.log(e,200)&&r.log(e,409)&&!r.log(e,409));}
     {auto a=parse(R"({"format":1,"version":"epoch-1","events":[{"kind":"caseready","key":10,"value":2,"party":123,"stamp":44,"age":12,"own":true}]})");

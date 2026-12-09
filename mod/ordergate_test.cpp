@@ -1,0 +1,109 @@
+// Who may start and complete a story order in a shared story (ordergate.h), without a game: the verdict table, the claims as the
+// server's own election gives them, what a game says about the orders it takes, the wide lock, and the hooks' view.
+#include "ordergate.h"
+#include <cstdio>
+#include <memory>
+#include <thread>
+#include "../common/test_support.h"
+using namespace mod::ordergate;
+using mod::groupevents::Event;
+static Event claim(int64_t mission,int64_t party,int64_t since,int64_t age=0,int value=1,const char* name="ann"){
+    Event e;e.kind="orderclaim";e.key=mission;e.value=value;e.party=party;e.since=since;e.age=age;e.name=name;return e;}
+static Input in(Call c,Kind k,int64_t holder,int64_t me=1,bool wide=false){Input i;i.call=c;i.kind=k;i.sharing=true;i.holder=holder;i.me=me;i.wide=wide;return i;}
+static void verdicts(){
+    for(Call c:{Call::Start,Call::Success}){
+        CHECK(decide(in(c,Kind::Main,0)).allow&&decide(in(c,Kind::Main,0)).why==Why::Free);          // nobody holds it: this game may
+        CHECK(decide(in(c,Kind::Main,1)).allow&&decide(in(c,Kind::Main,1)).why==Why::Mine);           // this game holds it
+        CHECK(!decide(in(c,Kind::Main,2)).allow&&decide(in(c,Kind::Main,2)).why==Why::Held);          // another player holds it
+        CHECK(!decide(in(c,Kind::Sub,2)).allow);                                                       // sub orders too
+        CHECK(decide(in(c,Kind::None,2)).allow&&decide(in(c,Kind::None,2)).why==Why::NotStory);       // a standard delivery or an unread order runs
+        Input own=in(c,Kind::Main,2);own.own=true;CHECK(decide(own).allow&&decide(own).why==Why::Own);   // the mod's own call for the group
+        Input off=in(c,Kind::Main,2);off.sharing=false;CHECK(decide(off).allow&&decide(off).why==Why::Off);
+        CHECK(!decide(in(c,Kind::Main,0,1,true)).allow&&decide(in(c,Kind::Main,0,1,true)).why==Why::Wide);   // the wide lock holds even the free
+        CHECK(!decide(in(c,Kind::Main,1,1,true)).allow);                                                 // ... and the holder's own game after a followed cutscene
+        Input wideOwn=in(c,Kind::Main,0,1,true);wideOwn.own=true;CHECK(decide(wideOwn).allow);           // ... but never the mod's own calls
+        CHECK(decide(in(c,Kind::None,0,1,true)).allow);                                                  // standard orders are not locked
+    }
+}
+static void claims(){
+    Claims c;const double now=100000;
+    CHECK(c.holder(130,now)==0&&c.size()==0);
+    c.hear(claim(130,7,50),now);c.hear(claim(130,9,40),now);
+    CHECK(c.holder(130,now)==9&&c.holder(131,now)==0);                              // the lowest place in line, not the first heard
+    c.hear(claim(130,9,40,0,0),now);CHECK(c.holder(130,now)==7);                      // a release hands it on
+    c.hear(claim(130,9,60),now);CHECK(c.holder(130,now)==7);                          // said again later: back of the line
+    CHECK(c.holder(130,now+39000)==7&&c.holder(130,now+41000)==0);                    // nobody renewed: free after the lease
+    Claims a;a.hear(claim(130,7,50,30),now);CHECK(a.holder(130,now+9000)==7&&a.holder(130,now+11000)==0);   // the age said counts: 30 s old now, 40 s lease
+    Claims n;n.hear(claim(130,7,50,0,1,"Ann"),now);CHECK(n.holderName(130,now)=="Ann"&&n.holderName(131,now).empty());
+    CHECK(n.holders(now).size()==1&&n.holders(now).at(130)==7);
+    Event bad=claim(130,7,0);n.hear(bad,now);bad=claim(0,7,5);n.hear(bad,now);bad=claim(130,0,5);n.hear(bad,now);bad.kind="step";n.hear(bad,now);CHECK(n.size()==1);
+    n.forget();CHECK(n.size()==0);
+}
+static void holder(){
+    Claims c;Holder h;const int64_t me=5;double t=1000;
+    auto s=h.step({130},c,me,t);                                   // nobody holds it: claim at once
+    CHECK(s.say.size()==1&&s.say[0].kind=="orderclaim"&&s.say[0].key==130&&s.say[0].value==1&&h.holding()==1);
+    s=h.step({130},c,me,t+9000);CHECK(s.say.empty());              // not yet time to renew
+    s=h.step({130},c,me,t+10000);CHECK(s.say.size()==1&&s.say[0].value==1);   // renewed every 10 s
+    c.hear(claim(130,me,10),t+10000);CHECK(h.step({130},c,me,t+11000).say.empty());   // the server's echo of our own claim changes nothing
+    s=h.step({},c,me,t+12000);CHECK(s.say.size()==1&&s.say[0].value==0&&h.holding()==0);    // it left the progress list: let go once
+    CHECK(h.step({},c,me,t+13000).say.empty());
+    // another player was first: this game follows, says nothing, and logs it once
+    Claims d;d.hear(claim(131,9,3,0,1,"Bob"),t);Holder f;
+    s=f.step({131},d,me,t);CHECK(s.say.empty()&&s.log.size()==1&&s.log[0].find("Bob")!=std::string::npos&&f.holding()==0);
+    s=f.step({131},d,me,t+1000);CHECK(s.say.empty()&&s.log.empty());
+    // a claim of ours that lost the race is dropped (no renewal) when the other's comes in
+    Claims e;Holder g;g.step({132},e,me,t);CHECK(g.holding()==1);
+    e.hear(claim(132,9,1),t+2000);e.hear(claim(132,me,2),t+2000);
+    s=g.step({132},e,me,t+12000);CHECK(s.say.empty()&&g.holding()==0);
+    // the holder went quiet: after the lease the next game takes the order
+    s=g.step({132},e,me,t+2000+41000);CHECK(s.say.size()==1&&s.say[0].value==1&&g.holding()==1);
+    g.newWorld();CHECK(g.holding()==0);
+}
+static void wide(){
+    Wide w;double t=10000;
+    CHECK(!w.on(t));w.followedEnded(t);CHECK(w.on(t)&&w.on(t+29999)&&!w.on(t+30000)&&w.until()==t+30000);   // 30 s by default
+    w.step(t+1000,false,false);CHECK(w.on(t+1000));
+    w.step(t+31000,false,false);CHECK(!w.on(t+31000)&&w.until()==0);                                          // over: the lock is gone
+    // differences the fact mirror still has to apply keep it on, a little at a time
+    w.followedEnded(t);w.step(t+29000,false,true);CHECK(w.on(t+33999)&&!w.on(t+34000)&&w.extended()==1);
+    w.step(t+33000,false,true);CHECK(w.until()==t+38000);
+    // ... but never longer than 300 s from its opening
+    w.followedEnded(t);double u=t;for(int i=0;i<200;++i){u+=2000;w.step(u,false,true);}CHECK(!w.on(t+300001)&&w.until()<=t+300000);
+    // a followed cutscene that plays suspends it; its end opens it again
+    w.followedEnded(t);w.step(t+1000,true,false);CHECK(!w.on(t+1001)&&w.suspended()==1);
+    w.followedEnded(t+20000);CHECK(w.on(t+40000)&&!w.on(t+50000));
+    // configurable: 0 is off, the largest is 300 s
+    Wide z;z.configure(0);z.followedEnded(t);CHECK(!z.on(t)&&z.opened()==0);
+    Wide m;m.configure(9999);m.followedEnded(t);CHECK(m.until()==t+300000);
+    Wide s;s.configure(5);s.followedEnded(t);CHECK(s.until()==t+5000);s.configure(0);CHECK(!s.on(t));
+}
+static void hooks(){
+    resetCounts();takeRefusals();
+    CHECK(check(Call::Success,130,0).allow);                                                    // no view yet: nothing is refused
+    auto v=std::make_shared<View>();v->sharing=true;v->me=5;v->kinds[130]=Kind::Main;v->kinds[131]=Kind::Sub;v->holders[130]=9;v->holders[131]=5;
+    publish(v);
+    auto r=check(Call::Success,130,1000);CHECK(!r.allow&&r.why==Why::Held);
+    CHECK(check(Call::Start,130,1000).allow==false);
+    CHECK(check(Call::Success,131,1000).allow&&check(Call::Success,999,1000).allow);            // mine; an order that is neither
+    {Bypass b;CHECK(check(Call::Success,130,1000).allow);                                       // the mod's own call
+        {Bypass b2;CHECK(check(Call::Success,130,1000).allow);}
+        CHECK(check(Call::Success,130,1000).allow);}
+    CHECK(!check(Call::Success,130,1000).allow);                                                // the bypass ended with its scope
+    bool other=false;std::thread t([&]{Bypass b;other=true;});t.join();CHECK(other&&!check(Call::Success,130,1000).allow);   // a bypass is the thread's own
+    setWide(5000);CHECK(!check(Call::Success,131,4000).allow&&check(Call::Success,131,5000).allow);   // the wide lock to its time
+    setWide(0);CHECK(check(Call::Success,131,4000).allow);
+    const auto n=counts();CHECK(n.refused>=5&&n.wide==1&&n.held>=4&&n.checked>n.refused);
+    const auto ring=takeRefusals();CHECK(!ring.empty()&&ring[0].mission==130&&ring[0].why==Why::Held&&ring[0].holder==9&&ring[0].kind==Kind::Main);
+    CHECK(takeRefusals().empty());
+    auto off=std::make_shared<View>(*v);off->sharing=false;publish(off);CHECK(check(Call::Success,130,1000).allow);   // shared story off
+    publish(nullptr);
+}
+static void odds(){
+    CHECK(pins().size()==2&&pins()[0].rva==StartRva&&pins()[1].rva==SuccessRva);
+    for(auto& p:pins())CHECK(p.bytes.size()>=29);
+    CHECK(kindOf(0)==Kind::Main&&kindOf(1)==Kind::Sub&&kindOf(2)==Kind::None&&kindOf(0xff)==Kind::None&&kindOf(-1)==Kind::None);
+    CHECK(claimEvent(130,true).value==1&&claimEvent(130,false).value==0&&claimEvent(130,true).kind=="orderclaim");
+    for(Why w:{Why::Own,Why::Off,Why::NotStory,Why::Free,Why::Mine,Why::Held,Why::Wide})CHECK(*whyText(w));
+}
+int main(){verdicts();claims();holder();wide();hooks();odds();std::puts(failures?"ordergate FAILED":"ordergate ok");return failures?1:0;}

@@ -23,6 +23,7 @@
 #include "link_events.h"
 #include "together.h"
 #include "storyfacts.h"
+#include "orderflags.h"
 #include "board.h"
 #include "cutscenevote.h"
 #include <array>
@@ -564,6 +565,7 @@ private:
     bool linkedParty(const EventKey&,int64_t now) const;
     static bool orderKind(const std::string& kind){return kind=="order"||kind=="unit"||kind=="caseready"||kind=="finishask"||kind=="finishvote";}
     std::map<std::string,std::deque<int64_t>> factSays_;         // per player: when he said a story fact (a flood limit)
+    std::map<std::string,std::deque<int64_t>> flagSays_,settingSays_,subtitleSays_;   // per player: when he said an order claim or hide, a setting, a subtitle (flood limits)
     std::map<std::string,std::deque<int64_t>> cutplanSays_,stepSays_;   // per player: when he said a plan or a step (flood limits)
     std::map<std::string,std::deque<int64_t>> timerSays_;       // per player: when he said a timer state (a flood limit)
     std::map<std::string,std::deque<int64_t>> cutsceneSays_;   // per player: when he said a cutscene state (a flood limit)
@@ -583,6 +585,11 @@ private:
 #endif
 #ifndef MUTANT_FACTS_KEEP
         if(kind=="fact")return storyfacts::KeepSeconds;   // the group's story progress stays with the server
+#endif
+#ifndef MUTANT_ORDERFLAGS_KEEP
+        if(kind=="orderclaim")return orderflags::ClaimKeepSeconds;
+        if(kind=="setting")return orderflags::SettingKeepSeconds;
+        if(kind=="subtitle")return orderflags::SubtitleKeepSeconds;
 #endif
         if(kind=="cutplan")return CutPlanKeepSeconds;
         if(kind=="step")return StepKeepSeconds;

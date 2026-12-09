@@ -217,6 +217,17 @@ ordertimers-test: build/ordertimers-test
 	./build/ordertimers-test
 	python3 -B mutants.py --sources "$(ORDERTIMERS_SRC)" --prefix build/mutant-ordertimers- $(ORDERTIMERS_MUTANTS)
 test: ordertimers-test
+SRC += ordergate.cpp orderhide.cpp titleflow.cpp settingsmatch.cpp subrelay.cpp
+HEADERS += ordergate.h orderhide.h titleflow.h settingsmatch.h subrelay.h ../world/orderflags.h
+ORDERGATE_SRC = ordergate_test.cpp ordergate.cpp discovery.cpp groupevents.cpp $(CODEPATCH_LIB)
+ORDERGATE_MUTANTS = ORDERGATE_OWN ORDERGATE_OFF ORDERGATE_STANDARD ORDERGATE_WIDE ORDERGATE_HELD ORDERGATE_MINE ORDERGATE_AGE ORDERGATE_RELEASE ORDERGATE_LOSER ORDERGATE_RENEW ORDERGATE_WIDE_ZERO ORDERGATE_WIDE_SUSPEND ORDERGATE_WIDE_EXTEND ORDERGATE_WIDE_CAP ORDERFLAGS_STALE ORDERFLAGS_FIRST
+build/ordergate-test: $(ORDERGATE_SRC) ordergate.h codepins.h discovery.h groupevents.h codepatch.h ../world/orderflags.h | build
+	$(CXX) $(FLAGS) -pthread $(ORDERGATE_SRC) -o $@
+.PHONY: ordergate-test
+ordergate-test: build/ordergate-test
+	./build/ordergate-test
+	python3 -B mutants.py --sources "$(ORDERGATE_SRC)" --prefix build/mutant-ordergate- $(ORDERGATE_MUTANTS)
+test: ordergate-test
 build:
 	mkdir -p $@
 # The wire identity (build_id.py) is generated, never committed: rewritten only when a source of mod.dll changed, so only
@@ -2273,3 +2284,23 @@ btprobe-test: build/btprobe-test
 	./build/btprobe-test
 	python3 -B mutants.py --sources "$(BTPROBE_SRC)" --prefix build/mutant-btprobe- $(BTPROBE_MUTANTS) && echo KILLED $(words $(BTPROBE_MUTANTS)) btprobe mutants
 test: btprobe-test
+
+ORDERHIDE_SRC = orderhide_test.cpp orderhide.cpp orders.cpp discovery.cpp groupevents.cpp $(CODEPATCH_LIB)
+ORDERHIDE_MUTANTS = ORDERHIDE_MAIN ORDERHIDE_ECHO ORDERHIDE_STALE ORDERHIDE_RETRY ORDERFLAGS_LATEST
+build/orderhide-test: $(ORDERHIDE_SRC) orderhide.h orders.h groupevents.h ../world/orderflags.h | build
+	$(CXX) $(FLAGS) -pthread $(ORDERHIDE_SRC) -o $@
+.PHONY: orderhide-test
+orderhide-test: build/orderhide-test
+	./build/orderhide-test
+	python3 -B mutants.py --sources "$(ORDERHIDE_SRC)" --prefix build/mutant-orderhide- $(ORDERHIDE_MUTANTS)
+test: orderhide-test
+
+STORYSMALL_SRC = storysmall_test.cpp titleflow.cpp settingsmatch.cpp subrelay.cpp groupevents.cpp
+STORYSMALL_MUTANTS = TITLEFLOW_ENABLED SETTINGSMATCH_SAME SUBRELAY_LOCAL SUBRELAY_REPEAT
+build/storysmall-test: $(STORYSMALL_SRC) titleflow.h settingsmatch.h subrelay.h groupevents.h ../world/orderflags.h | build
+	$(CXX) $(FLAGS) -pthread $(STORYSMALL_SRC) -o $@
+.PHONY: storysmall-test
+storysmall-test: build/storysmall-test
+	./build/storysmall-test
+	python3 -B mutants.py --sources "$(STORYSMALL_SRC)" --prefix build/mutant-storysmall- $(STORYSMALL_MUTANTS)
+test: storysmall-test
