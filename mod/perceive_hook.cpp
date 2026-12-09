@@ -22,16 +22,17 @@ Sensor::Did Sensor::process(uint64_t n,uint64_t now){
     if(!self_)return Did::Nothing;
     int32_t nb=0;uint64_t arr=0;
     if(!calls_.read(n+NoticeStoreChannels,&nb,4)||!calls_.read(n+NoticeStoreChannelList,&arr,8)){++c_.faults;return Did::Fault;}
-    if(nb<=0||nb>ChannelsMax||!arr)return Did::Nothing;
+    if(nb<=0||nb>ChannelsMax||!arr){++c_.noChannels;return Did::Nothing;}
     uint64_t bucket=0;
     for(int32_t b=0;b<nb;++b){
         uint64_t bp=0;uint32_t type=0;
         if(!calls_.read(arr+8ull*uint64_t(b),&bp,8)||!bp||!calls_.read(bp+ChannelType,&type,4))continue;
+        if(type<64)c_.typesSeen|=1ull<<type;
         if(type==BucketType){bucket=bp;break;}}
-    if(!bucket)return Did::Nothing;
+    if(!bucket){++c_.noPlayerChannel;return Did::Nothing;}
     int32_t count=0;uint64_t recs=0;
     if(!calls_.read(bucket+ChannelCount,&count,4)||!calls_.read(bucket+ChannelRecords,&recs,8)){++c_.faults;return Did::Fault;}
-    if(count<=0||!recs)return Did::Nothing;
+    if(count<=0||!recs){++c_.emptyPlayerChannel;return Did::Nothing;}
     const size_t cnt=size_t(std::min(count,BucketMax));
     std::vector<uint64_t> owners(cnt,self_);std::vector<float> metres(cnt,0.f);
     for(size_t i=0;i<cnt;++i){

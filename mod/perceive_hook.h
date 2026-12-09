@@ -24,7 +24,7 @@ constexpr uint64_t BucketType=1;                 // the player channel
 constexpr uint64_t NoticeStoreChannels=0x40,NoticeStoreChannelList=0x48;   // N+0x40: count (i32), N+0x48: the channels' array
 constexpr uint64_t ChannelType=0,ChannelCount=8,ChannelRecords=0x10,RecordSize=0x40,RecordStim=0,RecordMetres=0x20;
 constexpr int BucketMax=16,ChannelsMax=64;
-struct SensorCounters {uint64_t calls=0,skipped=0,swapped=0,cleared=0,faults=0,picks=0,changes=0,unknownRecords=0;};
+struct SensorCounters {uint64_t calls=0,skipped=0,swapped=0,cleared=0,faults=0,picks=0,changes=0,unknownRecords=0,noChannels=0,noPlayerChannel=0,emptyPlayerChannel=0,typesSeen=0;};   // the last four say where a call ended before the pick (typesSeen: a bit per channel type seen)
 class Sensor {
 public:
     Sensor(const stim::Stimuli&,const stim::Calls&);

@@ -168,7 +168,7 @@ def main(argv):
     report['values']['counters_while_held'] = held_line[0]
     # B goes away (400 m further west): A's game releases the stimulus (step 1 and 2) and the pool's node count falls by one
     ds(tag, 1, 'cmd', 'puppet.ride', 'goto ' + CT.words([farp[0] - 400.0, farp[1], farp[2]]))
-    time.sleep(25)
+    time.sleep(40)
     t0 = log(tag, 0, 6000)
     report['values']['perceive_lines_s0'] = perceive_lines(t0)[-12:]
     report['values']['perceive_lines_s1'] = perceive_lines(log(tag, 1, 6000))[-4:]
