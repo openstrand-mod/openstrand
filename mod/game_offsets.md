@@ -14123,3 +14123,25 @@ Live check that settles the layout: in a BT or timefall area with crystals in si
 Expected: rows with `entity=crystal` near the visible crystals (`vtable=0x3dec128`), `d=` falling as the porter walks to
 one, and after taking it the row gone and `gone=` up by one (or the entry freed). `crystals unavailable: collectible
 manager vtable differs` or no rows where crystals are visible disproves the layout.
+
+## Stranded Together addresses (shots and hostile damage, static)
+
+Same game build 13300582 as the partner, so a partner VA minus 0x140000000 is our RVA. Static verdicts only: the partner's byte
+patterns were checked against the pinned ds.exe (49 of 49 match) and the callers/decompile against the RE atlas. Nothing here has
+been seen live in OpenStrand. Credit: from Stranded Together (native/mod/shot_sync.cpp, sam_damage.cpp, partner_tackle.cpp @937adbe).
+
+| RVA | what | verdict |
+|---|---|---|
+| 0x2916860 | bullet Enqueue(sys, rec 0xF0 bytes): the capture point | bytes match; atlas callers agree |
+| 0x294AD40 | CreateBullet: the replay entry | bytes match |
+| 0x2912120 / 0x2912380 | BulletDamageA/B (bullet, receiver, hit, f32, u64), receiver = entity+0x38 | bytes match |
+| 0x291CBC0 | bullet hit processor | bytes match |
+| 0x2992D80 | BT reaction, skipped for a replay when the caller is 0x291D653 | bytes match |
+| 0x271BC00 | DSPlayerEntity MsgDamage handler (DamageInfo at msg+0x20: +0x28 attack ref, +0x40 context, +0x78 amount, +0x80 hit) | bytes match, vtable 0x3d7d0d8 slot checked |
+| 0x2F8ABF0 | VehicleTackleEmit; slots +0x9E0 (0x157), +0xA00 (0x158) | bytes match; slot use not yet seen live |
+
+Registry: bullet system dummy owner at registry +0x5D718 (minus 0x20). Record fields +0x04/05/06/58/5A/5C/60/70/84/94/D0/D1.
+
+Live check that settles it (two games, shooter far from bystanders, assert the direct-hit source, keep a host-only AOE mutant):
+one player fires a rifle at a MULE; the other game must show the bullet leaving the shooter's body, with no damage to its own Sam
+and no extra damage to the MULE there. A replay that hurts our Sam outside hostile mode disproves the drop.

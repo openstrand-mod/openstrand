@@ -776,7 +776,7 @@ static void steersTest(){
 static void actsTest(){
     std::vector<uint8_t> pay(ActMax);for(size_t i=0;i<pay.size();++i)pay[i]=uint8_t(i*7+1);
     auto act=[&](uint64_t player,uint32_t sequence,size_t n){Act k;k.player=player;k.sequence=sequence;k.payload=pay.data();k.size=n;return k;};
-    {   CHECK(uint8_t(Type::Act)==116&&uint8_t(Type::Acted)==117&&typeKnown(116)&&typeKnown(117)&&!typeKnown(118)&&!typeKnown(114)&&ActHeader+ActMax<=MaxDatagram);
+    {   CHECK(uint8_t(Type::Act)==116&&uint8_t(Type::Acted)==117&&typeKnown(116)&&typeKnown(117)&&!typeKnown(120)&&!typeKnown(114)&&ActHeader+ActMax<=MaxDatagram);
         auto b=encodeAct(act(5,9,3));CHECK(b.size()==ActHeader+3&&b[6]==116&&encodeActed(act(5,9,3))[6]==117);
         Message m;CHECK(parseBuffer(b,m)==WireError::None&&m.type==Type::Act&&m.act.player==5&&m.act.sequence==9&&m.act.size==3&&std::equal(pay.begin(),pay.begin()+3,m.act.payload));
         auto d=encodeActed(act(5,9,ActMax));CHECK(d.size()==ActHeader+ActMax&&parseBuffer(d,m)==WireError::None&&m.type==Type::Acted&&m.act.size==ActMax&&std::equal(pay.begin(),pay.end(),m.act.payload)&&encodeActed(m.act)==d);
@@ -813,6 +813,37 @@ static void actsTest(){
         CHECK(t.client.takeActs().size()==ActNewsMax);}
 }
 
+// Shots (types 118, 119): ACT's body and codec under their own types, their own rate and order on the client.
+static void shotsTest(){
+    std::vector<uint8_t> pay(ShotMax);for(size_t i=0;i<pay.size();++i)pay[i]=uint8_t(i*11+3);
+    auto act=[&](uint64_t player,uint32_t sequence,size_t n){Act k;k.player=player;k.sequence=sequence;k.payload=pay.data();k.size=n;return k;};
+    {   CHECK(uint8_t(Type::Shot)==118&&uint8_t(Type::Shotted)==119&&typeKnown(118)&&typeKnown(119)&&!typeKnown(120)&&ShotHeader+ShotMax<=MaxDatagram);
+        auto b=encodeShot(act(5,9,3));CHECK(b.size()==ShotHeader+3&&b[6]==118&&encodeShotted(act(5,9,3))[6]==119);
+        Message m;CHECK(parseBuffer(b,m)==WireError::None&&m.type==Type::Shot&&m.act.player==5&&m.act.sequence==9&&m.act.size==3&&std::equal(pay.begin(),pay.begin()+3,m.act.payload));
+        auto d=encodeShotted(act(5,9,ShotMax));CHECK(parseBuffer(d,m)==WireError::None&&m.type==Type::Shotted&&m.act.size==ShotMax&&encodeShotted(m.act)==d);
+        Buffer v=b;v[22]=1;CHECK(parseBuffer(v)==WireError::Reserved);v=b;v.pop_back();CHECK(parseBuffer(v)==WireError::Length);
+        v=encodeShot(act(5,9,1));v.pop_back();v[20]=0;v[21]=0;CHECK(parseBuffer(v)==WireError::Range);
+        CHECK(throws([&]{encodeShot(act(5,1,0));}));CHECK(throws([&]{encodeShotted(act(0,1,3));}));}
+    {   Bench t;CHECK(!t.client.shot(pay.data(),3,t.now)&&t.take(Type::Shot).empty());
+        t.online();CHECK(t.client.shot(pay.data(),3,t.now));
+        auto sent=t.take(Type::Shot);CHECK(sent.size()==1&&sent[0].act.player==1&&sent[0].act.sequence==1&&sent[0].act.size==3);
+        CHECK(!t.client.shot(pay.data(),3,t.now+ShotEveryMs-1)&&t.take(Type::Shot).size()==1);
+        CHECK(t.client.shot(pay.data(),ShotMax,t.now+ShotEveryMs));
+        CHECK(!t.client.shot(pay.data(),0,t.now+10*ShotEveryMs)&&!t.client.shot(pay.data(),ShotMax+1,t.now+10*ShotEveryMs)&&!t.client.shot(nullptr,3,t.now+10*ShotEveryMs));
+        CHECK(t.client.counters().shots==2&&t.client.counters().shotBytes==2*ShotHeader+3+ShotMax&&t.client.counters().shotsHeld==5&&t.client.counters().acts==0);}
+    {   Bench t;t.online();t.roster({{true,2,"Ann"},{true,3,"Bob"}});
+        auto shotted=[&](uint64_t source,uint32_t sequence,size_t n=4){auto b=encodeShotted(act(source,sequence,n));t.client.receive(b.data(),b.size(),t.now);};
+        shotted(2,5);shotted(9,1);shotted(1,1);
+        auto got=t.client.takeShots();
+        CHECK(got.size()==1&&got[0].player==2&&got[0].sequence==5&&got[0].payload==std::vector<uint8_t>(pay.begin(),pay.begin()+4));
+        CHECK(t.client.counters().shotted==1&&t.client.counters().shotRefused==2&&t.client.takeActs().empty());
+        shotted(2,5);shotted(2,4);CHECK(t.client.takeShots().empty()&&t.client.counters().shotRefused==4);
+        {auto b=encodeActed(act(2,60,4));t.client.receive(b.data(),b.size(),t.now);}CHECK(t.client.takeShots().empty()&&t.client.takeActs().size()==1);   // an ACTED is not a shot
+        shotted(2,6);shotted(3,1);got=t.client.takeShots();CHECK(got.size()==2&&got[0].sequence==6&&got[1].player==3);
+        for(unsigned i=0;i<ShotNewsMax+10;++i)shotted(3,uint32_t(10+i));
+        CHECK(t.client.takeShots().size()==ShotNewsMax);}
+}
+
 static void storyBossKinds(){
     CHECK(StoryBossKindFirst==110&&StoryBossKindLast==114);
     CHECK(StoryBossCatcher==110&&StoryBossWhale==111&&StoryBossTitan==112&&StoryBossHiggs==113&&StoryBossCliff==114);
@@ -827,7 +858,7 @@ static void storyBossKinds(){
 }
 
 int main(){
-    wire();clockAndRoster();entries();state();publishing();soloStats();interpolation();fights();marks();signalsTest();scansTest();steersTest();actsTest();storyBossKinds();
+    wire();clockAndRoster();entries();state();publishing();soloStats();interpolation();fights();marks();signalsTest();scansTest();steersTest();actsTest();shotsTest();storyBossKinds();
     if(failures)return 1;
     std::puts("broadcast tests passed");return 0;
 }

@@ -446,6 +446,7 @@ void Relay::receiveBroadcast(const RelayAddress& from,Player* sender,const uint8
     case bc::Type::Signal:if(auto* p=from2(m.signal.player))signal(*p,m.signal,now);return;
     case bc::Type::Steer:if(auto* p=from2(m.steer.player))steer(*p,m.steer,size,now);return;
     case bc::Type::Act:if(auto* p=from2(m.act.player))act(*p,m.act,size,now);return;
+    case bc::Type::Shot:if(auto* p=from2(m.act.player))shot(*p,m.act,size,now);return;
     case bc::Type::Bye:
         if(sender&&sender->id==m.bye.id&&rightToken(m.bye.token,m.bye.id))remove(sender->id,"left");
         return;
@@ -676,6 +677,26 @@ void Relay::act(Player& s,const bc::Act& k,size_t bytes,uint64_t now){
         if(!r.shown.count(s.id))continue;   // near, but not shown him: he is sent nothing of him
 #endif
         send_(r.address,b.data(),b.size());++stats_.actsSent;stats_.actBytesOut+=b.size();}
+}
+
+// ---- Shots (core/broadcast.h types 118, 119): the payload is the mod's own; the relay checks the rate and that it has a place for
+// the sender, nothing else, and passes it on as an ACT goes.
+void Relay::shot(Player& s,const bc::Act& k,size_t bytes,uint64_t now){
+    if(s.link)return;
+    auto refuse=[&]{++stats_.shotsRefused;};
+#ifndef MUTANT_RELAY_SHOT_RATE
+    if(s.shotted&&now<s.shotAt+timers_.relayActEveryMs)return refuse();
+#endif
+    if(!s.have&&!s.haveAt)return refuse();
+    s.shotted=true;s.shotAt=now;++stats_.shots;stats_.shotBytesIn+=bytes;
+    bc::Act out=k;out.player=s.id;Buffer b=bc::encodeShotted(out);
+    for(auto id:s.nearby){
+        auto it=players_.find(id);if(it==players_.end())continue;
+        Player& r=it->second;if(r.link)continue;
+#ifndef MUTANT_RELAY_SHOT_HIDDEN
+        if(!r.shown.count(s.id))continue;   // near, but not shown him: he is sent nothing of him
+#endif
+        send_(r.address,b.data(),b.size());++stats_.shotsSent;stats_.shotBytesOut+=b.size();}
 }
 
 // ---- Pings and likes (README.md, "Pings and likes") ------------------------------------------------------------------

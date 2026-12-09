@@ -1767,6 +1767,17 @@ else
 endif
 .PHONY: mulehit-test
 test: mulehit-test
+# Shots in group play, the pure rules (shotrules.h): the payload and its strict decoder, the replayable attacks and categories, the bounded
+# replay set and the identity checks that tell a replay's bullet from the game's own, dedupe, rate cap, fair queue, admission and the anchor.
+SHOTRULES_SRC = shotrules_test.cpp shotrules.cpp
+SHOTRULES_MUTANTS = SHOTRULES_RATE SHOTRULES_ATTACK_ZERO SHOTRULES_ATTACK_ENTITY SHOTRULES_ATTACK_UNLISTED SHOTRULES_D1_MASK SHOTRULES_CATEGORY SHOTRULES_DECODE_VERSION SHOTRULES_DECODE_RESERVED SHOTRULES_DECODE_VALID SHOTRULES_SET_TTL SHOTRULES_SET_ROOM SHOTRULES_SET_OFFSET SHOTRULES_REPLAY_HIT_DUMMY SHOTRULES_DUMMY_UNKNOWN SHOTRULES_BULLET_OWN SHOTRULES_BULLET_SAM SHOTRULES_DEDUPE_WINDOW SHOTRULES_DEDUPE_REPEAT SHOTRULES_PENDING_FAIR SHOTRULES_ADMIT_DUMMY SHOTRULES_ADMIT_BODY SHOTRULES_ADMIT_INTEREST SHOTRULES_ADMIT_ORIGIN SHOTRULES_ADMIT_SPEED SHOTRULES_ANCHOR_CLAMP
+build/shotrules-test: $(SHOTRULES_SRC) shotrules.h ../core/broadcast.h | build
+	$(CXX) $(FLAGS) $(SHOTRULES_SRC) -o $@
+shotrules-test: build/shotrules-test
+	./build/shotrules-test
+	python3 -B mutants.py --sources "$(SHOTRULES_SRC)" --prefix build/mutant-shotrules- $(SHOTRULES_MUTANTS) && echo KILLED $(words $(SHOTRULES_MUTANTS)) shot rule mutants
+.PHONY: shotrules-test
+test: shotrules-test
 # An enemy's final skeleton pose streamed to the puppets (enemypose.h): quaternion codec, wire, encoder, player, the
 # lock-free board for the animation threads, the apply helper and ACT section 5; also built for Windows and run through WSL
 # interop when there is one. `make enemypose-tsan` runs the same test under ThreadSanitizer when the compiler has it (not

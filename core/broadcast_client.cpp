@@ -181,6 +181,7 @@ void Client::receive(const uint8_t* data,size_t size,uint64_t now){
     case Type::Signalled:signalled(m.signal);return;
     case Type::Steered:steered(m.steer,size);return;
     case Type::Acted:acted(m.act,size);return;
+    case Type::Shotted:shotted(m.act,size);return;
     default:++counters_.malformed;return;   // the player's own message types are not for the player
     }
 }
@@ -514,4 +515,23 @@ void Client::acted(const Act& k,size_t bytes){
     actTaken_[k.player]=k.sequence;
     ++counters_.acted;counters_.actedBytes+=bytes;acts_.push_back({k.player,k.sequence,std::vector<uint8_t>(k.payload,k.payload+k.size)});}
 std::vector<ActNews> Client::takeActs(){auto n=std::move(acts_);acts_.clear();return n;}
+bool Client::shot(const uint8_t* payload,size_t n,uint64_t now){
+    if(!online_||!payload||n<1||n>ShotMax){++counters_.shotsHeld;return false;}
+#ifndef MUTANT_BCAST_CLIENT_SHOT_RATE
+    if(shotSent_&&now<shotAt_+ShotEveryMs){++counters_.shotsHeld;return false;}
+#endif
+    Act k;k.player=config_.id;k.sequence=shotSequence_+1;k.payload=payload;k.size=n;
+    shotSent_=true;shotAt_=now;++shotSequence_;
+    auto b=encodeShot(k);counters_.shotBytes+=b.size();sendDatagram(b);++counters_.shots;return true;}
+// Only from a player in the roster, never this player's own, and only a sequence later than the last taken from him.
+void Client::shotted(const Act& k,size_t bytes){
+    if(!near_.count(k.player)||k.player==config_.id){++counters_.shotRefused;return;}
+    auto last=shotTaken_.find(k.player);
+#ifndef MUTANT_BCAST_CLIENT_SHOT_ORDER
+    if(last!=shotTaken_.end()&&!later(k.sequence,last->second)){++counters_.shotRefused;return;}
+#endif
+    if(shots_.size()>=ShotNewsMax){++counters_.shotRefused;return;}
+    shotTaken_[k.player]=k.sequence;
+    ++counters_.shotted;counters_.shottedBytes+=bytes;shots_.push_back({k.player,k.sequence,std::vector<uint8_t>(k.payload,k.payload+k.size)});}
+std::vector<ActNews> Client::takeShots(){auto n=std::move(shots_);shots_.clear();return n;}
 }
