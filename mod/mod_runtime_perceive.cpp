@@ -29,7 +29,7 @@ namespace mod_runtime {
         // The calls are bound once (the pins are checked: this build or none); a refusal is told once and nothing is written.
         if(apply&&!st.tried&&sampler){st.tried=true;
 #if defined(_WIN32)&&!defined(MOD_FAKE_NETWORK)
-            try{const auto calls=pc::stim::bind(*sampler,pc::stim::native(*sampler));
+            try{const auto calls=pc::stim::bind(*sampler,pc::stim::native(*sampler));st.calls=calls;
                 st.stim=std::make_unique<pc::stim::Stimuli>(calls,sampler->base);
                 st.sensor=std::make_unique<pc::Sensor>(*st.stim,calls);
                 pc::hook::install(*sampler,*st.stim,config.groupEnemyPerceivePickApply?st.sensor.get():nullptr);
@@ -71,7 +71,7 @@ namespace mod_runtime {
         const auto orders=st.tracker.tick(now,gate,players);
         st.planned+=orders.size();
         if(st.bound&&st.stim){
-            const auto calls=pc::stim::native(*sampler);   // for the resource's head offset only (reads)
+            const auto& calls=st.calls;   // for the resource's head offset only (reads)
             std::array<float,3> off{0,0,0};
             const uint64_t res=calls.resource?calls.resource(anchor.entity):0;
             if(res&&sampler)sampler->read(res+pc::stim::ResourceOffset,off.data(),12);

@@ -15,6 +15,7 @@ namespace mod_runtime {
 struct Runtime::PerceiveState {
     mod::perceive::Tracker tracker;
     std::map<uint64_t,mod::perceive::Motion> motion;
+    mod::perceive::stim::Calls calls;   // bound once (pins checked before the detours are in); later ticks reuse them
     std::unique_ptr<mod::perceive::stim::Stimuli> stim;
     std::unique_ptr<mod::perceive::Sensor> sensor;
     bool tried=false,bound=false,hooked=false,sensorHooked=false,resourceNoted=false;

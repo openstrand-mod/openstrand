@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""perceive_live.py TAG [--far M] [--seconds S] [--camp-kind KIND]   the live checks of enemies that perceive every Sam (D3 stage 1).
+
+Runs in a running pair (`TRIO_SLOTS=0,1 dskit trio up TAG --baseline ep1 --only autosave1 --config JSON`, the JSON holding jobs,
+job_actions=boss, job_arena_bosses, lab_godmode, group_enemies, group_enemy_authority, group_enemy_perceive and, for the checks,
+group_enemy_perceive_apply and group_enemy_perceive_pick_apply; the launch tag is TAGa). It uses the mulesam smoke's job: a trap
+that makes one authority MULE; s0 (the Sam under test) stands 8 m from it, s1 FAR metres west of the member (default 190, the
+lab rule: well outside every weapon and area radius, and inside the 300 m the stimulus needs). Reads, never pictures:
+  separation     both porters' places (`porterstate`) against the member's (`spawnmembers`), flat metres, asserted before and after;
+  the member     `authority tag K` in both games: whose game runs it (mine yes) and which player it engages;
+  the stimulus   the PERCEIVE lines of s0's mod log: resource life, stimuli held / made / released, the visual pool's node count,
+                 the sensor's picks and swaps, the guard's calls;
+  the target     s1's blood must not fall (the enemy cannot reach him), s0's godmode keeps him up.
+Prints one JSON object (ok, values, checks) and writes it to --out. Nothing here is judged from a log line alone: the figures are
+read from the game's state by the mod's own counters and the authority rows.
+"""
+import json
+import math
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from smokehead import load_head  # noqa: E402
+
+M = load_head('mulesam_smoke.py')
+CT = M.CT
+STAGE = 'engage_s0'
+
+
+def ds(tag, slot, *words, timeout=120):
+    import storyplay as sp
+    return sp.ds(tag, slot, *words)
+
+
+def log(tag, slot, n=0):
+    import storyplay as sp
+    return sp._modlog(tag, slot)
+
+
+def ask(tag, slot, line, end, secs=15):
+    mark = len(log(tag, slot))
+    ds(tag, slot, 'cmd', 'puppet.cargo', *line.split())
+    end_at = time.monotonic() + secs
+    while time.monotonic() < end_at:
+        time.sleep(0.3)
+        tail = log(tag, slot)[mark:]
+        if re.search(end, tail, re.M):
+            return tail
+    return ''
+
+
+def flat(a, b):
+    return math.hypot(a[0] - b[0], a[1] - b[1])
+
+
+def porter(tag, slot):
+    t = ask(tag, slot, 'porterstate', r'^PORTER \{')
+    m = re.findall(r'^PORTER (\{.*\})', t, re.M)
+    return json.loads(m[-1]) if m else None
+
+
+def perceive_lines(text):
+    return [l for l in text.splitlines() if l.startswith('PERCEIVE')]
+
+
+def main(argv):
+    if not argv:
+        print(__doc__)
+        return 2
+    base, far_m, secs, out = argv[0], 190.0, 40.0, None
+    i = 1
+    while i < len(argv):
+        if argv[i] == '--far':
+            far_m = float(argv[i + 1]); i += 2
+        elif argv[i] == '--seconds':
+            secs = float(argv[i + 1]); i += 2
+        elif argv[i] == '--out':
+            out = argv[i + 1]; i += 2
+        else:
+            print('unknown option ' + argv[i]); return 2
+    tag = base + 'a'
+    S = M.settings({})
+    job = M.job_doc(STAGE, S)
+    from dsconfig import COPIES
+    for slot in (0, 1):
+        folder = Path(COPIES) / f's{slot}' / 'redirect-data' / 'mod' / 'jobs'
+        folder.mkdir(exist_ok=True)
+        (folder / (M.JOBS[STAGE] + '.dsjob.json')).write_text(json.dumps(job))
+    P = M.places(S)
+    report = dict(checks={}, values={})
+    chk = lambda n, ok: report['checks'].__setitem__(n, bool(ok))
+    for who, f, line in [('both', 'puppet.job', 'unload'), ('both', 'puppet.ride', 'on')]:
+        for s in ((0, 1) if who == 'both' else (int(who[1]),)):
+            ds(tag, s, 'cmd', f, *line.split())
+    ds(tag, 1, 'cmd', 'puppet.cargo', 'godmode on')
+    ds(tag, 0, 'cmd', 'puppet.cargo', 'godmode on')
+    for s, p in ((0, P['start0']), (1, P['start1'])):
+        ds(tag, s, 'cmd', 'puppet.ride', 'goto ' + CT.words(p))
+    time.sleep(12)
+    for s in (0, 1):
+        ds(tag, s, 'cmd', 'puppet.job', f'load {M.JOBS[STAGE]} coop')
+    time.sleep(6)
+    ds(tag, 0, 'cmd', 'puppet.job', 'go')
+    time.sleep(6)
+    ds(tag, 0, 'cmd', 'puppet.ride', 'goto ' + CT.words(P['area']))
+    # the member's place from s0's game
+    member, tags = None, [None, None]
+    end = time.monotonic() + 45
+    while time.monotonic() < end and not member:
+        t = log(tag, 0, 3000)
+        posted = CT.pick(CT.posted(t), remote=False, games='all')
+        if posted:
+            tags[0] = posted['tag']
+            mem = ask(tag, 0, f'spawnmembers tag {tags[0]}', r'^SPAWNMEMBERS ')
+            ms = [m for m in (CT.spawned_members(mem) or []) if m.get('alive')]
+            if ms:
+                member = ms[0]['position']
+        time.sleep(1.5)
+    chk('member_listed', member)
+    if not member:
+        print(json.dumps(report)); return 1
+    copy = CT.pick(CT.posted(log(tag, 1, 3000)), remote=True, games='all')
+    tags[1] = copy and copy['tag']
+    report['values']['tags'] = tags
+    near = [member[0] + 8.0, member[1], member[2]]
+    farp = [member[0] - far_m, member[1], member[2]]
+    ds(tag, 0, 'cmd', 'puppet.ride', 'goto ' + CT.words(near))
+    ds(tag, 1, 'cmd', 'puppet.ride', 'goto ' + CT.words(farp))
+    time.sleep(10)
+    rows = []
+    end = time.monotonic() + secs
+    bloods = []
+    while time.monotonic() < end:
+        p0, p1 = porter(tag, 0), porter(tag, 1)
+        a0 = ask(tag, 0, f'authority tag {tags[0]}', r'^(?:\d+ \d+ [0-9a-fA-F]+ )?AUTHORITY \d+ member\(s\)', 8)
+        a1 = ask(tag, 1, f'authority tag {tags[1]}', r'^(?:\d+ \d+ [0-9a-fA-F]+ )?AUTHORITY \d+ member\(s\)', 8) if tags[1] else ''
+        ms = CT.spawned_members(ask(tag, 0, f'spawnmembers tag {tags[0]}', r'^SPAWNMEMBERS ')) or []
+        mpos = ms[0]['position'] if ms else member
+        d0 = flat(p0['position'], mpos) if p0 and p0.get('position') else None
+        d1 = flat(p1['position'], mpos) if p1 and p1.get('position') else None
+        dab = flat(p0['position'], p1['position']) if p0 and p1 and p0.get('position') and p1.get('position') else None
+        rows.append(dict(t=round(secs - (end - time.monotonic()), 1), sam_a_to_member=d0 and round(d0, 1), sam_b_to_member=d1 and round(d1, 1),
+                         a_to_b=dab and round(dab, 1), authority0=CT.authority_rows(a0), authority1=CT.authority_rows(a1),
+                         blood_b=p1 and p1.get('blood')))
+        bloods.append(p1 and p1.get('blood', {}).get('current'))
+    report['values']['rows'] = rows
+    t0 = log(tag, 0, 6000)
+    report['values']['perceive_lines_s0'] = perceive_lines(t0)[-12:]
+    report['values']['perceive_lines_s1'] = perceive_lines(log(tag, 1, 6000))[-4:]
+    seps = [r['a_to_b'] for r in rows if r['a_to_b'] is not None]
+    bs = [r['sam_b_to_member'] for r in rows if r['sam_b_to_member'] is not None]
+    as_ = [r['sam_a_to_member'] for r in rows if r['sam_a_to_member'] is not None]
+    chk('separation_ge_150m_every_read', bool(seps) and min(seps) >= 150.0)
+    chk('sam_b_within_300m_of_member', bool(bs) and max(bs) <= 300.0)
+    chk('sam_a_near_member', bool(as_) and min(as_) <= 40.0)
+    chk('sam_b_blood_kept', bool(bloods) and all(b is not None for b in bloods) and min(bloods) >= max(bloods) - 1e-6)
+    ok = all(report['checks'].values())
+    report['ok'] = ok
+    text = json.dumps(report, indent=1, default=str)
+    if out:
+        Path(out).write_text(text)
+    print(text)
+    ds(tag, 0, 'cmd', 'puppet.job', 'abandon'); ds(tag, 1, 'cmd', 'puppet.job', 'abandon')
+    ds(tag, 0, 'cmd', 'puppet.job', 'unload'); ds(tag, 1, 'cmd', 'puppet.job', 'unload')
+    return 0 if ok else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

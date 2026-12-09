@@ -45,6 +45,15 @@ class TickCalls(unittest.TestCase):
         texts = [t.replace('Feature("tickPerceive",When::Game,[](Runtime& r,uint64_t now,bool){r.tickPerceive(now);},[](const Runtime& r){return r.config.groupEnemyPerceive&&r.config.groupEnemyAuthority;}),', '') for t in sources()]
         self.assertEqual(uncalled(texts), ['tickPerceive'])
 
+    def test_the_perceive_tick_does_not_check_the_pins_again(self):
+        """The pins of the perception calls are checked once, before the detours go in (a live run: native() checked them every tick,
+        found the first bytes of World::RemoveEntityNow replaced by our own detour and stopped the feature after its first tick)."""
+        tick = (HERE / 'mod_runtime_perceive.cpp').read_text()
+        stim = (HERE / 'perceive_stim.cpp').read_text()
+        self.assertEqual(tick.count('stim::native('), 1)
+        native = stim[stim.index('Calls native('):]
+        self.assertNotIn('return bind(', native)
+
     def test_the_scan_sees_ticks(self):
         self.assertGreater(len(declared()), 20)
 
