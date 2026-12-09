@@ -1,0 +1,12 @@
+# Files imported from Stranded Together (TrollTaylor/stranded-together@937adbe). One line per file, tab separated:
+# file	source path	sha256 of the source file (without the "OpenStrand import:" header lines)
+cutscenes.txt	tools/testenv/cutscenes.txt	0d4e78c8df1cf28393ce954a425e19ff16697416c9dbaace1e6dc03c58b5becb
+demo-scenes.txt	tools/testenv/demo-scenes.txt	229b9e14af60ededb9141bd43c775fadf74701432905338ab3291d873a39ee91
+cut-roots.txt	tools/testenv/cut-roots.txt	8803cfb54cc352ccaf4c5c32ef595380769690c6fa8bb9687a2cc9a7deb53209
+movies.txt	tools/testenv/movies.txt	d38941680d6c41da8a719a94dd868a645673ad51fd2ee8e948d9c895a9ca6a3d
+mirror-facts.txt	tools/testenv/mirror-facts.txt	ee27de850c812f6c27cafddc44e0b11f1b2302690f095e17e8856904e7d7017a
+demo-review.txt	tools/testenv/demo-review.txt	b711e021b4f6aa55f80bba02d85a2b0bf8c1e19263099481206045cbc317fca3
+places.txt	tools/testenv/places.txt	d05d6a0749bd029e0832b84b89e57eb544c1be76eda2055e7a1d6ad1cab34f26
+test-areas.txt	tools/testenv/test-areas.txt	6f6655f3bb317541134fc56a99f9090ff42ce8c343003ba723a7d0d9ca0c144e
+native/story_catalogue.inc	native/mod/story_catalogue.inc	c36343aeab2858e08dd94cccb60a81739ff3818aaa4766a4afaae4a10dc731ea
+native/story_catalogue.hpp	native/mod/story_catalogue.hpp	4e8538987da816c1782f2ea88695a63075362d35ea1c15733221fe55a1845b79
