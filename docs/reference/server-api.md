@@ -566,6 +566,20 @@ The mod carries no private key; the launcher fetches a notice token (`POST .../c
   - Expiry / persistence: 30 seconds (memory); the mod says the timer again every second while it runs
   - Special rules: One entry per `(key, player)` tagged with server `party`, handed out with its `age` and the sender's
     `name`, never back to its sender. Cap: 16 entries/player (`429`); 60 says per 10 s/player (`429`).
+- `cutplan`
+  - Payload: `key` (52-bit hash of the cutscene row's play fact, or of its network when it has none), `value` (`1` an idle
+    network's start, `2` a play fact, `3` the leader's cutscene is over), `data: [area, x, y, z]` (a whole area number -1..32000
+    and the leader's place)
+  - Rule: `cutscene_skip` other than `each` (`403` `cutplan-off`; nothing is handed out then)
+  - Expiry / persistence: 30 seconds (memory); the mod says the plan again every 5 seconds while the leader's cutscene runs
+  - Special rules: One entry per `(key, player)` tagged with server `party`, handed out with its `age` and the sender's `name`,
+    never back to its sender. Cap: 8 entries/player (`429` `cutplan-limit`); 20 says per 10 s/player (`429` `cutplan-flood`).
+- `step`
+  - Payload: `key` (mission id shifted left 32 bits, or the message hash; the mission id is 1..2^20-1), `value: 1`, no data
+  - Rule: none (a record only; nothing replays it)
+  - Expiry / persistence: 10 minutes (memory)
+  - Special rules: One entry per `(key, player)`, handed out with `party`, `age` and `name`, never back to its sender. Cap:
+    256 entries/player (`429` `step-limit`); 100 says per 10 s/player (`429` `step-flood`).
 - `cutscene`
   - Payload: `key` (62-bit hash of the game's identity of the cutscene), `value` (state: `0` left, `1` in, `2` voted to
     skip, `3` waiting to start, `4` skipping by decision, `5` left after a decision), `data: [generation, flags, sequence,
@@ -1272,7 +1286,7 @@ Persisted in `world.json`:
 Memory-only (reset on restart):
 
 - Active relay sessions, player positions and spots, broadcast display state (`SHARE`).
-- World events (`mule`, `camp`, `gazer`, `rain`, `replay`, `bosslife`, `level`, `order`, `unit`, `wear`, `timer`) and
+- World events (`mule`, `camp`, `gazer`, `rain`, `replay`, `bosslife`, `level`, `order`, `unit`, `wear`, `timer`, `cutplan`, `step`) and
   linked-server events.
 - Text chat lines (last 200), map positions, map markers (`pins`), delivery board (`board`).
 - Travel state reports and cooldowns, browser dashboard tokens, HTTP rate-limit and nonce tables, active fights.

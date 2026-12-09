@@ -1,4 +1,5 @@
 #include "cutfollow.h"
+#include "../common/hash.h"
 #include "../data/story/native/story_catalogue.hpp"
 #include <algorithm>
 #include <cmath>
@@ -12,9 +13,8 @@ bool pointerLike(uint64_t p){return p>=0x10000&&p<0x0000800000000000ull;}
 Guid guidOf(const uint8_t* b){Guid g;std::memcpy(g.data(),b,16);return g;}
 constexpr int64_t KeyMask=(int64_t(1)<<52)-1;
 int64_t hashKey(const uint8_t* g){
-    uint64_t h=1469598103934665603ull;
-    for(int i=0;i<16;++i){h^=g[i];h*=1099511628211ull;}
-    int64_t k=int64_t(h&uint64_t(KeyMask));return k?k:1;
+    const uint64_t h=common::fnv1a64Bytes(g,16);
+    const int64_t k=int64_t(h&uint64_t(KeyMask));return k?k:1;
 }
 const uint8_t* idOf(const sc::DemoRow& d){return sc::GuidZero(d.play)?d.net:d.play;}
 struct Index {

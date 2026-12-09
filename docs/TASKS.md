@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 58 | 0 | 0 | 0 | 0 | 58 |
+| [New — please test](#new--please-test) | 60 | 0 | 0 | 0 | 0 | 60 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 47 | 2 | 13 | 6 | 1 | 69 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 117 | 2 | 13 | 6 | 2 | 140 |
+| All | 119 | 2 | 13 | 6 | 2 | 142 |
 
 ## New — please test
 
@@ -115,6 +115,12 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Order timers kept in step between the players of an order (`story_timers`)** (id `story-timers`) (shared): In development; needs two PCs. [status](../STATUS.md#story-timers) · [reference](reference/features/order-timers.md#live-checks)
   - Task: Run a timed order with two players and check the follower's countdown follows the leader's through the game's own SetCurTime, and that it does not fail the order before the leader's time is up (the write has not been called in a game; the reader and the rules are tested without one).
   - Test: Setup: two players on one group server, group orders on, taking a timed order together. Do: the leader starts it and the follower joins; watch both countdowns; then pause or delay one. Expect: the follower's countdown reads the leader's within a second and a `TIMERS set` line appears; the order does not end in the follower's game before it ends in the leader's.
+- **Story cutscenes started together (`cutscene_follow`)** (id `cutscene-follow`) (shared): In development; needs two PCs. [status](../STATUS.md#cutscene-follow) · [reference](reference/features/cutscene-follow.md#live-checks)
+  - Task: Walk one player into a story cutscene with two others on the group server and check the others' games start the same one (their play fact, or moved next to it first); the writes have not been called in a game, the rules and the reader are tested without one.
+  - Test: Setup: three players on one group server, story saves before a mission-started cutscene (order 16 arrival, from story-25-order15-done), cutscene_skip not each. Do: one player walks into the cutscene. Expect: a `CUTFOLLOW plan ... said` line in his log and the others' games play the same cutscene within about 20 s; radio calls and deaths are not followed.
+- **Mission steps said as a story event stream (`story_steps`)** (id `story-steps`) (shared): In development; needs the game. [status](../STATUS.md#story-steps) · [reference](reference/features/story-steps.md#live-checks)
+  - Task: Take an order with the hook installed and check the game runs normally and the steps are said to the server (the hook has not run in a game; the reader and the rules are tested without one). A record only.
+  - Test: Setup: one player on a group server. Do: take and finish an order. Expect: `STEPS on`, then `STEPS said N` rising, the game unaffected.
 - **Far players as HUD markers (`player_hud`)** (id `player-hud`): Experimental; needs two PCs. [status](../STATUS.md#player-hud) · [record](VERIFICATION.md#other-players-beyond-the-bodies-drawn-as-hud)
   - Task: Check that a real player who is listed on the map but not drawn as a body gets a HUD marker (the live run drew test markers only), and replace the placeholder icon (the HUD's last-known-MULE icon).
   - Test: Setup: two players on one group server with `map` on in its rules. Do: walk more than 200 m apart. Expect: each sees a marker for the other on the HUD, also through terrain and pinned to the screen edge when off screen, moving as he moves; it goes when he is drawn as a body again.

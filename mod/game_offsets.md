@@ -122,6 +122,7 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
 - Orders, saves, story and weather
   - [Orders: the mission system](#orders-the-mission-system)
   - [Mission event timers](#mission-event-timers)
+  - [Story cutscene follow and the mission handler](#story-cutscene-follow-and-the-mission-handler)
   - [Save sections: the game's own serialization over a memory buffer](#save-sections-the-games-own-serialization-over-a-memory-buffer)
   - [Story progress and join-at-host research](#story-progress-and-join-at-host-research)
   - [Time of day and weather](#time-of-day-and-weather)
@@ -1851,6 +1852,15 @@ layout and addresses are from Stranded Together (TrollTaylor/stranded-together@9
 - Rule (ours): the player who leads an order (started its group-order party) is the timer authority; the others' running
   timers are set to his time (counted on by the age of his last say) when more than 0.5 s off, and a follower ahead of him within
   2 s of his end is brought back so it cannot end first. Never more often than once per 5 s per timer.
+
+## Story cutscene follow and the mission handler
+
+**Evidence:** Static, read-only: each pinned function and layout below was matched byte for byte against the pinned executable (2026-12-09 and 2026-12-10). The addresses and layouts are from Stranded Together (TrollTaylor/stranded-together@937adbe, `native/mod/story_jump.cpp`, `cut_follow.cpp`, `mission_watch.cpp`; see [CREDITS.md](../CREDITS.md)), same build. **Live: not yet**; the checks are in [Cutscene follow](../docs/reference/features/cutscene-follow.md#live-checks) and [Mission steps](../docs/reference/features/story-steps.md#live-checks).
+
+- Sequence networks: the registry at `image+0x7bd3050` (an `i32` count at `+0`, the instance pointers at `+8`). An instance: `+0x50` its resource, `+0x68`, `+0xd8` and `+0xe0` are zero while it is idle, `+0x1f1` started. The resource: `+8` its GUID, `+0x28` the node count, `+0x30` the node pointers. A boolean-fact node (vtable `0x3d3fac0`) holds its fact at `+0x20` (a BooleanFact, vtable `0x3bbaf58`, GUID at `+8`).
+- The facts: the database slot `image+0x5794720`, the Global context `0x48887b0`, bool get `0x1afcc10`, bool set `0x1afd260`. The start of an idle network is `0x24e8520`; `DSNotifyStartSequence` `0x33ca200` is called with `(null, 0)` after a fact is set. Most story cutscenes start by a play fact with no network start, so they are found by polling the catalogued facts.
+- The area manager's area: `[image+0x7ae90e8]+0x48` (u16, 0xffff none).
+- The mission handler run: `0x33a5b50(entry, args, ret)` is entered once per message a mission graph answers; its first six bytes (`push rbx; sub rsp,0x40`) are whole instructions, so a watch-only entry jump (rel32 to an arena stub, the six bytes in a trampoline) leaves it unchanged. The mission system `[image+0x7c0aff8]` (and `0x7c0aff0`) `+0x38` is the graph service: `+8` its map (slots of 0x18: used `u32`, mission id `u64` at `+8`, graph at `+0x10`), `+0x14` the slot count; a graph holds its handler entries (0x28 each) as a count at `+0x20` and an array at `+0x28`; an entry's first qword is the handler resource, the message hash is at its `+0x20`. No handler runs in the partner's delivery-order tests, so the stream is not universal.
 
 ## Save sections: the game's own serialization over a memory buffer
 

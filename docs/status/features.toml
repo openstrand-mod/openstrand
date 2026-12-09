@@ -171,6 +171,34 @@ test = "Setup: two players on one group server, group orders on, taking a timed 
 needs = "two-pcs"
 
 [[feature]]
+id = "cutscene-follow"
+name = "Story cutscenes started together"
+pillar = "story"
+variant = ["shared"]
+area = "story"
+keys = ["cutscene_follow"]
+status = "In development"
+record = "docs/reference/features/cutscene-follow.md#live-checks"
+next = "live-test"
+task = "Walk one player into a story cutscene with two others on the group server and check the others' games start the same one (their play fact, or moved next to it first); the writes have not been called in a game, the rules and the reader are tested without one."
+test = "Setup: three players on one group server, story saves before a mission-started cutscene (order 16 arrival, from story-25-order15-done), cutscene_skip not each. Do: one player walks into the cutscene. Expect: a `CUTFOLLOW plan ... said` line in his log and the others' games play the same cutscene within about 20 s; radio calls and deaths are not followed."
+needs = "two-pcs"
+
+[[feature]]
+id = "story-steps"
+name = "Mission steps said as a story event stream"
+pillar = "story"
+variant = ["shared"]
+area = "story"
+keys = ["story_steps"]
+status = "In development"
+record = "docs/reference/features/story-steps.md#live-checks"
+next = "live-test"
+task = "Take an order with the hook installed and check the game runs normally and the steps are said to the server (the hook has not run in a game; the reader and the rules are tested without one). A record only."
+test = "Setup: one player on a group server. Do: take and finish an order. Expect: `STEPS on`, then `STEPS said N` rising, the game unaffected."
+needs = "game"
+
+[[feature]]
 id = "shared-story-saves"
 name = "Shared story: a joining player starts from the host's save, in a playthrough of their own for that server"
 pillar = "story"

@@ -186,6 +186,8 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `cutscene_window_seconds` | int 10..600 | 120 | Players who enter the same cutscene within this many seconds of each other form a group | [doc](features/cutscene-vote.md) |
 | `cutscene_together` | bool | false | Wait for the players near before a cutscene starts. Not used yet: nothing in the mod acts on it, and the launcher has no control for it | [doc](features/cutscene-vote.md) |
 | `cutscene_state` | bool | true | Which cutscene each player is in, read from the sequence behind his entity and named from the story tables; read only; refused (`online_server` and `strand_token` required) only when set on without them | [doc](features/cutscene-state.md) |
+| `cutscene_follow` | bool | true | A story cutscene one player starts is started in the others' games too (their own play fact, or Sam moved to the scene first so it streams in); needs `cutscene_state`, the server's rule `cutscene_skip` other than `each` and the notice token | [doc](features/cutscene-follow.md) |
+| `story_steps` | bool | true | The mission graph's steps said to the server as a story event stream; a record, nothing is replayed or held | [doc](features/story-steps.md) |
 | `story_timers` | bool | true | The mission event timers of orders done together kept in step: the leader of an order is the authority, a follower's timer is set to his; used with `group_orders`, the server's rule `cargo` and the notice token | [doc](features/order-timers.md) |
 | `group_together` | bool | false | Deliveries made with players near credited through the server | [doc](features/deliveries-together.md) |
 | `group_pings` | bool | false | B pings, L likes the nearest other player | [doc](features/pings.md) |
@@ -303,7 +305,7 @@ Values and combinations:
 - `cutscene_vote_seconds must be 10 to 120`
 - `cutscene_window_seconds must be 10 to 600`
 - `cutscene_skip`, `cutscene_vote_seconds`, `cutscene_window_seconds` and `cutscene_together` require online_server and strand_token
-- `cutscene_state` and `story_timers` set to `true` require online_server and strand_token
+- `cutscene_state`, `story_timers`, `cutscene_follow` and `story_steps` set to `true` require online_server and strand_token
 - `build_social requires build_received and game_thread`
 - `others must be 0..32`
 - `others requires puppet_probe`
