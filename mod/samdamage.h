@@ -20,8 +20,10 @@ struct View {
 constexpr uint64_t DamageInfo=0x20,OffRef=0x28,OffCtx=0x40,OffAmount=0x78,OffHit=0x80,CtxAttacker=0x68,AttackerBias=0x20,OffHandled=8;
 View read(const Reader&,uint64_t sam,uint64_t msg);   // a non-finite amount or hit point reads as 0 and readable=false
 enum class Verdict : uint8_t { keep, drop };
+// A filter's answer: drop the message, or keep it, with `amount` (0 or more) written over the message's amount first (-1: untouched).
+struct Result {Verdict verdict=Verdict::keep;float amount=-1;};
 using Observer=void (*)(const View&);
-using Filter=Verdict (*)(const View&);
+using Filter=Result (*)(const View&);
 constexpr unsigned Max=4;
 extern const detour::Spec Site;                       // 0x271BC00, 13 bytes, R11_13
 constexpr uint64_t Handler=0x271BC00,HandlerVtable=0x3d7d0d8;

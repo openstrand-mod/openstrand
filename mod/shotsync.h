@@ -1,0 +1,92 @@
+#pragma once
+// Shots in group play, the game side (docs/reference/features/shot-sync.md; the rules are shotrules.h). From Stranded Together's
+// shot_sync.cpp (same build): a capture-only detour on the bullet queue's Enqueue sees our own Sam's rounds; other players' rounds
+// come back through the server and are replayed with the game's own CreateBullet, owned by the bullet system's dummy entity, from the
+// shooter's drawn body. Four more detours keep a replay harmless: BulletDamageA and B drop its hit before anything of this world sees
+// it (except on our own Sam, whose damage message goes on to the Sam filter: hostile mode may keep it, capped), and the BT reaction
+// is skipped for it. A replay is identified exactly (shotrules.h: the owner is the dummy AND its attack reference is in the bounded
+// replay set); a game that cannot tell replays nothing.
+//
+// No exception handling exists here (MinGW): every game read goes through the fault-safe copy, every value the game reads under the
+// bullet system's lock (the category, the weapon and magazine ids) is checked against the registry first, and a replay is built only
+// from what passed.
+//
+// Everything that reads the game does so through a Reader, so the pure side (registry reads, record to shot, the replay's arguments,
+// the bullet judge, the Sam filter's decision) runs in the tests on a byte map. Windows only: install, hooks, capture, replay.
+#include "codepins.h"
+#include "detour.h"
+#include "hostiledmg.h"
+#include "samdamage.h"
+#include "shotrules.h"
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+namespace mod::shotsync {
+using Reader=samdamage::Reader;
+// ---- The game (RVAs of build 13300582; the atlas and the pins above each are in game_offsets.md) ----------------------------------
+constexpr uint64_t RvaEnqueue=0x2916860,RvaCreate=0x294AD40,RvaBulletA=0x2912120,RvaBulletB=0x2912380,RvaHitProc=0x291CBC0,RvaBtReact=0x2992D80,
+    RvaBtReturn=0x291D653,RvaRegGlobal=0x7BEB0F8,RvaSysGlobal=0x7BEB108,RvaPlayerVtable=0x3D7D0D8;
+constexpr uint64_t RegDummy=0x5D718,RegWeaponCount=0x10,RegWeaponList=0x18,RegMagCount=0x20,RegMagList=0x28,RegCatCount=0x30,RegCatList=0x38,EntryKey=0x20,
+    CatAttack=0x38,CatAttackAlt=0x3A,WeaponChild=0x80,ChildCount=0x90,ChildList=0x98;
+constexpr uint64_t RecSize=0xF0,SlotSerial=0xEC,SlotRefs=0x48,SlotRecord=0x10,RecOwner=0x20,RecRef=0x38,BulletRef=0x38,BulletOwner=0x20,BulletHitFlag=0x16C,BulletState=0x164,
+    EntityReceiver=0x38,EntityRoot=0xC8,InvSlot=0x1C78,InvInstances=0xD0,PlayerInventory=0x54C8,InvOwner=0x48;
+constexpr unsigned Slots=16;
+extern const detour::Spec EnqueueSite,BulletASite,BulletBSite,HitProcSite,BtSite;
+extern const codepins::Table Pins;   // everything else the replay and the judges read, by its bytes
+// ---- Reading the game (pure over a Reader) --------------------------------------------------------------------------------------------
+uint64_t registryOf(const Reader&,uint64_t base);                       // [base+RegGlobal]: the weapon, magazine and category registry (0: unreadable)
+uint64_t dummyOf(const Reader&,uint64_t registry);                      // the bullet system's dummy owner entity, 0 when unknown
+bool category(const Reader&,uint64_t registry,uint8_t cat,uint16_t& at38,uint16_t& at3A);   // the registry lists it, with both attack words readable
+shotrules::IdCheck weaponCheck(const Reader&,uint64_t registry,uint8_t id);
+shotrules::IdCheck magazineCheck(const Reader&,uint64_t registry,uint8_t id);
+// 0: not ours; 1: the record's owner is our Sam; 2: an object whose +0x300 is our Sam (a weapon instance); 3: a weapon entity whose instance's (+0x338) +0x300 is.
+int ownedBySam(const Reader&,uint64_t owner,uint64_t sam);
+void currentWeapon(const Reader&,uint64_t base,uint64_t sam,uint8_t& weapon,uint8_t& magazine);   // the inventory's: the registry keys CreateBullet takes (0: none)
+// A captured record (0xF0 bytes) as a shot: origin +0x60, velocity +0x70, the attack its own or its category's, the fields a replay
+// puts back. false when the record is no shot a replay may make (no speed, not finite, an attack that may not be replayed). id, weapon,
+// magazine, flags, age and anchor are the caller's.
+bool makeShot(const Reader&,uint64_t registry,const uint8_t (&rec)[0xF0],shotrules::Shot& out);
+// The anchor: the origin from the shooter's own root, in his yaw frame (the replay's body is another character: its place is the
+// shooter's, the muzzle is not). Sets Anchored when the origin is within 3 m of the root.
+void anchorShot(shotrules::Shot&,const double (&root)[3],float yaw);
+// What CreateBullet gets, and what the Enqueue detour puts back on its record (CreateBullet builds the record on its own stack and
+// cannot set these).
+struct Prepared {
+    bool ok=false;shotrules::Admit why=shotrules::Admit::yes;
+    double origin[3]={},target[3]={};uint32_t actor=0xFFFFFFFFu;float speed=0;uint32_t a5=0;uint16_t attack=0;uint8_t a7=0;shotrules::D0Args d0;uint8_t weapon=0,magazine=0;
+    uint8_t r05=0,r58=0,r5A=0,rD0=0,rD1=0;float r94=0;double ttlMs=shotrules::TtlMinMs;
+    bool weaponDropped=false,magazineDropped=false;
+};
+struct PrepareIn {uint64_t registry=0,dummy=0;bool muzzle=true,sound=true;bool haveBody=true;double bodyToUsM=0,originToBodyM=0;bool setRoom=true,duplicate=false;double ageMs=0;bool on=true;};
+// Every refusal of shotrules::admit, with the registry's checks (the category listed, the ids listed); the weapon and magazine fall back to
+// 0 (the bullet still flies). The attack registry is not read: an id above 0x18C is never replayed.
+Prepared prepare(const Reader&,const shotrules::Shot&,const double (&origin)[3],const PrepareIn&);
+// ---- The judges (worker threads; pure over a Reader) ----------------------------------------------------------------------------------
+struct BulletFacts {bool replay=false,ownerDummy=false,ourSam=false;uint64_t ref=0,owner=0;uint8_t kind=0;uint64_t who=0;};
+// A bullet handed to BulletDamageA/B: its owner, then (only for the dummy's) its reference against the set.
+BulletFacts judgeBullet(const Reader&,uint64_t bullet,uint64_t receiver,uint64_t dummy,uint64_t sam,const shotrules::ReplaySet&,double now);
+// The hit processor works on a bullet with a pending hit (+0x16C set, state +0x164 == 2): is it a replay's?
+bool hitProcReplay(const Reader&,uint64_t bullet,uint64_t dummy,const shotrules::ReplaySet&,double now);
+// The Sam MsgDamage filter's decision: a message that is not a replay's (its reference or context in the set AND its attacker the dummy)
+// is the game's own and kept untouched.
+struct SamIn {uint64_t dummy=0;double now=0;bool hostileOn=false;hostiledmg::Facts facts;bool haveSam=false;double samRoot[3]={};};
+samdamage::Result samDecision(const samdamage::View&,const shotrules::ReplaySet&,const SamIn&,hostiledmg::Budget&);
+// ---- Windows ----------------------------------------------------------------------------------------------------------------------------
+struct Captured {uint8_t rec[0xF0]={};uint64_t owner=0;double ms=0;};
+struct Stats {uint64_t captured=0,captureFull=0,others=0,replayed=0,replayRefused=0,noEnqueue=0,droppedHits=0,samHits=0,samDropped=0,samKept=0,btDropped=0,faults=0;};
+bool install(discovery::Sampler&,std::string& why);   // pins, five detours, the Sam filter: all or none; idempotent
+bool installed();
+bool uninstall(std::string& why);
+void setCapture(bool on);                             // our own rounds are copied into the ring while on
+void setHostile(bool on,const hostiledmg::Facts&);    // hostile mode's facts, every tick
+void tick(uint64_t base,uint64_t samEntity);   // the registry's dummy (a change clears the replay set), our Sam
+std::vector<Captured> takeCaptured();
+// The replay set's room and the dummy, for prepare().
+uint64_t registry();uint64_t dummy();bool setHasRoom();
+// Replays one prepared shot (game thread). `who`: the shooter's player id, kept with the set entry. false and why on a refusal.
+bool replay(const Prepared&,uint64_t who,std::string& why);
+Stats stats();
+Reader liveReader();
+}

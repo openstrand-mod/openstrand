@@ -2241,3 +2241,14 @@ samdamage-test: build/samdamage-test
 	python3 -B mutants.py --sources "$(SAMDAMAGE_SRC)" --prefix build/mutant-samdamage- $(SAMDAMAGE_MUTANTS) && echo KILLED $(words $(SAMDAMAGE_MUTANTS)) Sam damage mutants
 .PHONY: samdamage-test
 test: samdamage-test
+
+# Shots in group play, the game side's pure part (shotsync.h) on a fake game.
+SHOTSYNC_SRC = shotsync_test.cpp shotsync.cpp shotrules.cpp samdamage.cpp detour.cpp hostiledmg.cpp codepatch.cpp hotload.cpp
+SHOTSYNC_MUTANTS = SHOTSYNC_OWNER SHOTSYNC_REFS SHOTSYNC_CATEGORY SHOTSYNC_ATTACK_ZERO SHOTSYNC_SAM_REPLAY SHOTSYNC_UNREAD
+build/shotsync-test: $(SHOTSYNC_SRC) shotsync.h shotrules.h samdamage.h hostiledmg.h detour.h | build
+	$(CXX) $(FLAGS) $(SHOTSYNC_SRC) -o $@
+shotsync-test: build/shotsync-test
+	./build/shotsync-test
+	python3 -B mutants.py --sources "$(SHOTSYNC_SRC)" --prefix build/mutant-shotsync- $(SHOTSYNC_MUTANTS) && echo KILLED $(words $(SHOTSYNC_MUTANTS)) shot sync mutants
+.PHONY: shotsync-test
+test: shotsync-test

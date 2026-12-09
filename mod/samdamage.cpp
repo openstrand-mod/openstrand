@@ -35,12 +35,14 @@ void hook(uint64_t sam,uint64_t msg){
     if(no||nf){
         const View v=read(readSafe,sam,msg);
         for(unsigned i=0;i<no&&i<Max;++i)obs[i](v);
-        for(unsigned i=0;i<nf&&i<Max;++i)
-            if(flt[i](v)==Verdict::drop){
+        for(unsigned i=0;i<nf&&i<Max;++i){
+            const Result r=flt[i](v);
+            if(r.verdict==Verdict::keep&&r.amount>=0&&msg&&std::isfinite(r.amount)){const float a=r.amount;std::memcpy(reinterpret_cast<void*>(msg+DamageInfo+OffAmount),&a,4);}
+            if(r.verdict==Verdict::drop){
                 ndrop[i].fetch_add(1,std::memory_order_relaxed);
                 const uint8_t one=1;uint8_t* p=reinterpret_cast<uint8_t*>(msg+OffHandled);
                 if(msg)std::memcpy(p,&one,1);   // the handler's own mark for a refused message (the message is the game's, just handed to us)
-                return;}}
+                return;}}}
     original(sam,msg);}
 }
 bool install(uint64_t base,std::string& why){
