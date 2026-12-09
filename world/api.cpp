@@ -401,9 +401,9 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
     if(!me)return noticeTokenRefused();
     Value d;try{d=json::parseBody(body);}catch(const std::exception&){return refuse(400,"event","not JSON");}
     const std::string kind=d.get("kind").string();
-    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","caseready","finishask","finishvote","replay","bosslife","supply","voidout","wear","cutscene","timer"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||
+    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","caseready","finishask","finishvote","replay","bosslife","supply","voidout","wear","cutscene","timer","cutplan","step"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||
         d.get("value").integer()>(storycases::finishKind(kind)?storycases::NonceMax:1000))
-        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, caseready, finishask, finishvote, replay, bosslife, supply, voidout, wear, cutscene or timer, an integer key, a value 0..1000");
+        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, caseready, finishask, finishvote, replay, bosslife, supply, voidout, wear, cutscene, timer, cutplan or step, an integer key, a value 0..1000");
     const int64_t key=d.get("key").integer(),value=d.get("value").integer();
     // An order taken together (README, "Orders taken together"): kept per party, with where it was taken and what a
     // unit's hand-in left in its row; the rule `cargo` decides.
@@ -523,6 +523,42 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
         says.push_back(now);
 #endif
     }
+    // A story cutscene plan (mod/cutfollow.h): the leader's cutscene row, how it started and where he stands; the others' games
+    // start the same cutscene. The rule `cutscene_skip` decides (each: every player has his own cutscenes).
+    if(kind=="cutplan"){
+#ifndef MUTANT_CUTPLAN_RULE
+        if(policy_.cutsceneSkip=="each")return refuse(403,"cutplan-off","cutscenes are each player's own on this server");
+#endif
+        const Value& v=d.get("data");
+#ifndef MUTANT_CUTPLAN_DATA
+        auto real=[](const Value& x){return (x.isInt()||x.kind()==json::Value::Real)&&std::isfinite(x.real())&&std::fabs(x.real())<=CutPlanMost;};
+        if(key<1||key>=(int64_t(1)<<52)||value<1||value>3||v.kind()!=json::Value::Array||v.items().size()!=4)return refuse(400,"cutplan","a key, a state 1..3 and four numbers (area, x, y, z) are needed");
+        for(auto& x:v.items())if(!real(x))return refuse(400,"cutplan","a key, a state 1..3 and four numbers (area, x, y, z) are needed");
+        if(!v.items()[0].isInt()||v.items()[0].integer()<-1||v.items()[0].integer()>32000)return refuse(400,"cutplan","the area is a whole number -1..32000");
+#else
+        if(v.kind()!=json::Value::Array||v.items().size()!=4)return refuse(400,"cutplan","four numbers are needed");
+#endif
+        for(auto& x:v.items())data.push_back(x.real(0));
+        party=supplyParty(me->id);
+#ifndef MUTANT_CUTPLAN_FLOOD
+        auto& says=cutplanSays_[me->id];while(!says.empty()&&now-says.front()>=CutPlanWindowSeconds)says.pop_front();
+        if(says.size()>=CutPlanBurst)return refuse(429,"cutplan-flood","you say cutscene plans too fast");
+        says.push_back(now);
+#endif
+    }
+    // A step of the mission graph as one game ran it (mod/missionsteps.h): the mission and the message hash in the key, no
+    // data; kept only as a record of the story (nothing replays it).
+    if(kind=="step"){
+#ifndef MUTANT_STEP_DATA
+        if(key<1||key>=(int64_t(1)<<52)||value!=1||(key>>32)<1)return refuse(400,"step","a key (mission << 32 | message hash) and the value 1 are needed");
+#endif
+        party=supplyParty(me->id);
+#ifndef MUTANT_STEP_FLOOD
+        auto& says=stepSays_[me->id];while(!says.empty()&&now-says.front()>=StepWindowSeconds)says.pop_front();
+        if(says.size()>=StepBurst)return refuse(429,"step-flood","you say story steps too fast");
+        says.push_back(now);
+#endif
+    }
     // A cutscene the player is in (cutscenevote.h): his own entry per cutscene (key) and player (the party is his number),
     // the state in value, generation, flags, sequence and seconds in data. The rule `cutscene_skip` decides; `each` has no vote.
     if(kind=="cutscene"){
@@ -548,7 +584,7 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
 #ifndef MUTANT_EVENTS_OFF
     // A structure's level, what was put into it and its wear follow the structure (shared as the policy shares it);
     // orders the cargo rule; the others are the enemies' rule.
-    if(kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&kind!="timer"&&!orderKind(kind)&&policy_.enemies!="on")return refuse(403,"enemies-off","enemies are each player's own on this server");
+    if(kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&kind!="timer"&&kind!="cutplan"&&kind!="step"&&!orderKind(kind)&&policy_.enemies!="on")return refuse(403,"enemies-off","enemies are each player's own on this server");
 #endif
     if(kind=="voidout"){
         for(auto& x:d.get("place").items())place.push_back(x.real(std::nan("")));
@@ -605,6 +641,15 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
                 ++mine;if(cutscene::left(int(it->second.value))&&(oldest==events_.end()||it->second.at<oldest->second.at))oldest=it;}
             if(mine>=cutscene::PerPlayer){if(oldest==events_.end())return refuse(429,"cutscene-limit","you are in too many cutscenes here");events_.erase(oldest);}
         }
+#endif
+        auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=++stamps_;e.data=data;
+        Value out=Value::object();out.set("format",1);return ok(out);
+    }
+    if(kind=="cutplan"||kind=="step"){
+        const size_t most=kind=="step"?StepPerPlayer:CutPlanPerPlayer;
+        size_t mine=0;for(auto& e:events_)if(std::get<0>(e.first)==kind&&e.second.by==me->id)++mine;
+#ifndef MUTANT_CUTPLAN_UNLIMITED
+        if(found==events_.end()&&mine>=most)return refuse(429,kind=="step"?"step-limit":"cutplan-limit","you say too many of these at once");
 #endif
         auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=++stamps_;e.data=data;
         Value out=Value::object();out.set("format",1);return ok(out);
@@ -774,7 +819,10 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
     Value list=Value::array();uint64_t cursor=stamps_;bool more=false;
     for(auto it:ordered){const auto& e=*it;
         const std::string& kind=std::get<0>(e.first);
-        if(orderKind(kind)?!orders:(!on&&kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&kind!="timer"))continue;
+        if(orderKind(kind)?!orders:(!on&&kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&kind!="timer"&&kind!="cutplan"&&kind!="step"))continue;
+#ifndef MUTANT_CUTPLAN_READ_RULE
+        if(kind=="cutplan"&&policy_.cutsceneSkip=="each")continue;
+#endif
 #ifndef MUTANT_TIMER_READ_RULE
         if(kind=="timer"&&!orders)continue;
 #endif
@@ -830,6 +878,10 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
 #endif
                 p.push(x);}
             v.set("data",p);}
+        if(kind=="cutplan"||kind=="step"){
+            v.set("party",std::get<2>(e.first));v.set("age",std::max<int64_t>(0,now-e.second.at));v.set("stamp",int64_t(e.second.stamp));
+            if(auto* player=playerById(e.second.by))v.set("name",player->name);
+            if(kind=="cutplan"){Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}}
         if(kind=="timer"){
             v.set("party",std::get<2>(e.first));v.set("age",std::max<int64_t>(0,now-e.second.at));v.set("stamp",int64_t(e.second.stamp));
             if(auto* player=playerById(e.second.by))v.set("name",player->name);

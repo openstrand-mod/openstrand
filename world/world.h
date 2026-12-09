@@ -106,6 +106,11 @@ constexpr int64_t WearFreshSeconds=60,WearKeepSeconds=120;constexpr size_t WearP
 // Said again every second while it runs: kept TimerKeepSeconds; a player keeps TimerPerPlayer entries and says TimerBurst in
 // TimerSayWindowSeconds.
 constexpr int64_t TimerKeepSeconds=30,TimerSayWindowSeconds=10,TimerIdMost=(int64_t(1)<<20)-1;constexpr size_t TimerPerPlayer=16,TimerBurst=60;constexpr double TimerMost=10000000;
+// Story cutscene plans (mod/cutfollow.h): kind `cutplan`, one entry per cutscene row (key: a 52-bit hash of its play fact) and
+// player (party), the state in value (1 idle start, 2 play fact, 3 ended), data the area and the place; said again every 5 s
+// while the leader's cutscene runs, kept CutPlanKeepSeconds. The story event stream (mod/missionsteps.h): kind `step`, one
+// entry per mission message (key: mission << 32 | message hash) and player, kept StepKeepSeconds, record only.
+constexpr int64_t CutPlanKeepSeconds=30,CutPlanWindowSeconds=10,StepKeepSeconds=600,StepWindowSeconds=10;constexpr size_t CutPlanPerPlayer=8,CutPlanBurst=20,StepPerPlayer=256,StepBurst=100;constexpr double CutPlanMost=1000000;
 constexpr int64_t FootpathWaitMs=10000;   // how often a mod reads footpathRead
 // Vehicles left for the others (vehicleRead, vehicleSay): how often to read, how many a world and one player keep, how long.
 constexpr int64_t VehicleWaitMs=3000,VehicleKeepSeconds=7*24*3600;constexpr size_t VehiclesMax=1000,VehiclesPerPlayer=4,VehicleGoneMax=4096;
@@ -557,6 +562,7 @@ private:
     void appendLinkedEvents(json::Value& list,const std::string& player,uint64_t after,bool full,int64_t now) const;
     bool linkedParty(const EventKey&,int64_t now) const;
     static bool orderKind(const std::string& kind){return kind=="order"||kind=="unit"||kind=="caseready"||kind=="finishask"||kind=="finishvote";}
+    std::map<std::string,std::deque<int64_t>> cutplanSays_,stepSays_;   // per player: when he said a plan or a step (flood limits)
     std::map<std::string,std::deque<int64_t>> timerSays_;       // per player: when he said a timer state (a flood limit)
     std::map<std::string,std::deque<int64_t>> cutsceneSays_;   // per player: when he said a cutscene state (a flood limit)
     std::string storyKey_;uint64_t storyRevision_=0;           // the group story state last served, and its revision (memory only)
@@ -573,6 +579,8 @@ private:
 #ifndef MUTANT_TIMER_FOREVER
         if(kind=="timer")return TimerKeepSeconds;
 #endif
+        if(kind=="cutplan")return CutPlanKeepSeconds;
+        if(kind=="step")return StepKeepSeconds;
         if(kind=="wear")return WearKeepSeconds;       // a durability is said again while its game is near
         if(kind=="cutscene")return cutscene::KeepSeconds;   // a state is said again every 10 s while its game is in the cutscene
         return kind=="level"?LevelKeepSeconds:kind=="rain"?RainKeepSeconds:orderKind(kind)?OrderKeepSeconds:EventKeepSeconds;}   // a level stays, rain a minute (it is said again while it falls), an order's party a day, the rest an hour
