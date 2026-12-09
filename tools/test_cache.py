@@ -32,7 +32,7 @@ SETTINGS = ('MUTANT_SAMPLE', 'MUTANT_SEED', 'MUTANT_BASE')
 COMMON = ['Makefile', 'tools', 'vendor', 'common']
 SUITES = {
     # The repository's own scripts: status generation, diagnostics, objcache, saves, find_message_calls, analyse_presence.
-    'base': dict(paths=['Makefile', 'tools', 'docs', 'STATUS.md', 'mod/*.py', 'mod/*.txt', 'launcher/testsaves*', 'launcher/saves*'],
+    'base': dict(paths=['Makefile', 'tools', 'data', 'docs', 'STATUS.md', 'mod/*.py', 'mod/*.txt', 'launcher/testsaves*', 'launcher/saves*'],
                  tools=['python3']),
     'common': dict(paths=COMMON + ['core', 'redirect', 'mod/*.h'], tools=['g++', 'python3']),
     'core': dict(paths=COMMON + ['core', 'mod/*.h', 'mod/mutants.py'], tools=['g++', 'python3']),

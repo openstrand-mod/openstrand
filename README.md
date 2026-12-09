@@ -336,3 +336,5 @@ Built with the [coop-anything](https://github.com/cranebeaker/coop-anything) pla
 
 [MIT](LICENSE). DEATH STRANDING is a trademark of its owners. This project is not affiliated with or endorsed by
 them.
+
+[CREDITS.md](CREDITS.md) lists the work of other projects that OpenStrand reuses, with thanks.
