@@ -152,5 +152,10 @@ struct Api {
     // setters differ from the pinned build (the ride itself still works).
     std::function<bool(uint64_t porter,const std::optional<Pose>&)> seated;
 };
+// The follow state (the mover's byte 0x720) of a porter, read only from a live DSPlayerMover: the mover pointer must be a user
+// address and its first word the DSPlayerMover vtable. A stale mover (the porter's mover freed or replaced since the pointer
+// was read) fails that check and the byte behind it is never read: a read of freed memory is guarded, but the first-chance
+// access violation it raises is recorded as a crash. nullopt: not a live mover.
+std::optional<uint8_t> moverState(const discovery::Sampler&,uint64_t porter);
 Api nativeApi(discovery::Sampler&);
 }

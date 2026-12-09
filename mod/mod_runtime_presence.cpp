@@ -398,8 +398,10 @@ namespace mod_runtime {
         }
     }
     void Runtime::watchPassenger(const mod::puppet::Anchor& anchor){
-        uint64_t mover=0;uint8_t state=0;
-        if(!sampler||!anchor.entity||!sampler->read(anchor.entity+mod::game::Entity::Mover,&mover,8)||!mover||!sampler->read(mover+0x720,&state,1))return;
+        if(!sampler||!anchor.entity)return;
+        const auto seen=mod::passenger::moverState(*sampler,anchor.entity);   // a live mover only (a stale one raised a first-chance fault)
+        if(!seen)return;
+        const uint8_t state=*seen;
         if(state!=passengerSeen&&passengerSeen!=0xfe){
             if(passengerSeen!=0xff||state)note(("PASSENGER mover state "+std::to_string(state)+"\n").c_str());
             passengerSeen=state;}

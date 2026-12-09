@@ -1,4 +1,8 @@
 #include "passenger.h"
+#include "gamelayout.h"
+#include <cstring>
+#include <set>
+#include <vector>
 #include <cmath>
 #include <cstdio>
 #include "../common/test_support.h"
@@ -121,6 +125,19 @@ int main(){
       Transform bike;bike.position={0,4.0,10};bike.rotation={0,1,0, -1,0,0, 0,0,1};
       m=separate(bike,*box(1),other,*box(2));CHECK(m&&(*m)[1]>0&&std::fabs((*m)[1]-(3.8+0.45-4.0+0.15))<1e-9);
       bike.position={0,4.4,10};CHECK(!separate(bike,*box(1),other,*box(2))); }
+    {   // the follow state is read only from a live mover: a stale mover is never read behind its first word
+      namespace g=mod::game;constexpr uint64_t B=0x140000000,Porter=0x2000,Mover=0x3000;
+      std::vector<unsigned char> mem(0x5000);std::set<uint64_t> touched;
+      auto put=[&](uint64_t at,uint64_t v){std::memcpy(mem.data()+at,&v,8);};
+      auto sampler=[&]{return mod::discovery::Sampler([&](uint64_t a,void* out,size_t n){touched.insert(a);
+          if(a<Porter||n>mem.size()||a>mem.size()-n)return false;
+          std::memcpy(out,mem.data()+a,n);return true;},B);};
+      put(Porter+g::Entity::Mover,Mover);put(Mover,B+g::DSPlayerMover::Vtable);mem[Mover+0x720]=5;
+      { auto s=sampler();auto v=moverState(s,Porter);CHECK(v&&*v==5);CHECK(!moverState(s,0)); }
+      { touched.clear();put(Mover,0x7ff600001234ull);auto s=sampler();CHECK(!moverState(s,Porter));CHECK(!touched.count(Mover+0x720)); }   // freed and reused: another word first
+      { touched.clear();put(Mover,0);auto s=sampler();CHECK(!moverState(s,Porter));CHECK(!touched.count(Mover+0x720)); }
+      { put(Mover,B+g::DSPlayerMover::Vtable);put(Porter+g::Entity::Mover,0xdead000000000000ull);touched.clear();auto s=sampler();CHECK(!moverState(s,Porter));CHECK(touched.size()==1); }   // not a user address: nothing behind it read
+      { put(Porter+g::Entity::Mover,0x9000);touched.clear();auto s=sampler();CHECK(!moverState(s,Porter)&&!touched.count(0x9000+0x720)); } }   // unreadable
     if(failures){std::fprintf(stderr,"passenger oracle: %d failures\n",failures);return 1;}
     std::puts("passenger ok");return 0;
 }
