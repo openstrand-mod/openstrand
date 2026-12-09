@@ -26,6 +26,9 @@ struct View {
     float yaw=0;
     float life=0,maxLife=0;    // the current phase's life and full life
     int phase=-1;              // Higgs: 0..2 (3 the ending); Cliff: his phase word
+    uint8_t state=0;           // Cliff +0x1f4 (2: his death ran); Higgs: 0
+    uint32_t flags=0;          // the flags word (Cliff +0x1f8, Higgs +0x150)
+    bool immune=false;         // the entity's +0x88 bit 8: his hit handler drops a hit
 };
 struct Ops {
     std::function<View()> view;
@@ -68,4 +71,8 @@ private:
 // The native Ops for one boss actor (Windows): the pinned calls of boss_layout.h on the actor `actor` of the kind. Throws when this
 // build differs or the actor is not the boss's. Elsewhere it throws.
 Ops nativeOps(discovery::Sampler&,Kind,uint64_t actor,uint64_t entity);
+// The copy (or the owner's boss) as the game has it now; View{} (not realized) when the actor is not the pinned boss's. Windows only.
+View nativeView(discovery::Sampler&,Kind,uint64_t actor,uint64_t entity);
+// The owner's frame of that boss for State: what the copies follow.
+storyboss::Mirror mirrorOf(const View&);
 }

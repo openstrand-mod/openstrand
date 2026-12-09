@@ -7,6 +7,7 @@ keys: [configuration.md](../configuration.md). Status: [STATUS.md](../../../STAT
 [docs/verification/mod.md](../../verification/mod.md).
 
 - [Story bosses together](#story-bosses-together)
+- [The shared boss copy](#the-shared-boss-copy)
 - [Boss Battle replays together](#boss-battle-replays-together)
 
 ## Story bosses together
@@ -83,11 +84,11 @@ Log lines: `STORYBOSS ready`, `STORYBOSS owning ...`, `STORYBOSS joining ...`, `
 N percent off the story boss as this reader sees it, through the same writer; refused during a load, a Game Over or a
 cutscene, and the row says whether the life changed; the titan and Higgs have no other lab hit). `mod_status` has
 `"group_bosses"` (including `higgs`, `cliff` and both unit RVAs; `"fake_boss"` in the fake build). Tests:
-`storyboss_test.cpp` (38 mutants: `UNKNOWN_ALLOW`,
+`storyboss_test.cpp` (42 mutants: `UNKNOWN_ALLOW`,
 `KIND_MIX`, `NO_BOSS_JOINS`, `REPLAY_HOSTS`, `REPLAY_OFF`, `REPLAY_READ`, `HEAL`, `KILL_ZERO`, `ECHO`, `DOUBLE`, `MIRROR_RATE`, `MIRROR_THRESHOLD`,
 `NO_HANDOFF`, `HANDOFF_FLAP`, `NO_MERGE`, `HIGGS_OFF`, `CLIFF_OFF`, `HUMAN_UNIT`, `HUMAN_BOUNDS`, `HUMAN_LIVE`,
 `HUMAN_AMBIGUOUS`, `HUMAN_HEALTH`, `HUMAN_STALE`, `HUMAN_WRITE_SAFE`, `HUMAN_CONFIG`, `HUMAN_RVA`, `START_REFUSES`, `HUMAN_START_REFUSES`, `HUMAN_ACTOR`, `HIGGS_PHASE`, `HIGGS_PHASE_CHANGE`,
-`TITAN_VTABLE`, `TITAN_OWNER`, `TITAN_STALE`, `TITAN_WRITE_SAFE`, `PHASE_MIX`, `MISREAD_DROPS`, `TITAN_ENTITY`).
+`TITAN_VTABLE`, `TITAN_OWNER`, `TITAN_STALE`, `TITAN_WRITE_SAFE`, `PHASE_MIX`, `MISREAD_DROPS`, `TITAN_ENTITY`, `HIT_DUP`, `HIT_UNGATED`, `FINISH_OFF`, `LIFE_ECHO`).
 The human cases use native-layout fake memory through real relay clients: join, damage both ways, mirrored health,
 no echo, floor and disabled-kind refusal. Run just this family with `MUTANT_JOBS=3 make -j3 storyboss-test`.
 `test_storyboss_group.py` (seven real mod copies in the fake world against
@@ -121,6 +122,53 @@ Status `group_bosses.replays`; log `STORYBOSS ready (...; Boss Battle replays sh
 `storyboss_test.cpp` (two replays share a whale, a third player without the option is left alone; the reader with and
 without the option; mutants `REPLAY_OFF`, `REPLAY_READ`, and `REPLAY_HOSTS` still holds the default), `groupreplay_test.cpp`
 (`LIVES_TWICE`), `unit.cpp` (`CONFIG_GROUP_BOSS_REPLAYS`). Not run with a game.
+
+## The shared boss copy
+
+Configuration: `group_boss_mirror`, `group_boss_hits`, `group_boss_finish`, `group_boss_scale` (all on by default), `group_boss_hits_lethal` (off).
+Status: static only. Nothing in this section has run in a game yet; the live checks are listed at the end.
+
+One game runs the boss's AI (the owner, chosen as above). Every other game in the fight holds its own copy of the human boss
+and the mod makes that copy follow the owner's boss, so the visitors see the one boss fight where it is. The design and the
+addresses come from Stranded Together (TrollTaylor, pinned commit `937adbe`, `native/mod/boss_share_rules.hpp`, `boss_share.cpp`,
+`enemy_sync.cpp`, `enemy_combat.cpp`, `bt_catlink.cpp`), changed from one partner to the owner of an N-player fight.
+
+- **The frame.** The owner's State (format 110) carries, with flag bit 1, a 26-byte mirror block for Higgs and Cliff: defeated,
+  asleep, hidden, immune and pose-known flags, Cliff's state, the flags word (Occupied is a bit of it), the position in whole
+  centimetres in core axes, the yaw in 2^16 steps and the velocity. The block is posted with every State; the decoder refuses a short block,
+  a stray byte, an unknown flag, a state above 15, a non-finite position, and a block on a catcher's State. A catcher's copy gets no
+  block: it stays asleep (an awake copy of a catcher annihilates the visitor, live) and follows by its life alone.
+- **The copy** (`bossmirror.h`, rules in `bossmirror_rules.h`, layout in `boss_layout.h`). `guestStep` says each tick what to do:
+  freeze (`MsgGameActorSequenceOccupied{1}` through `PostToActor`; never on a copy that is hidden or asleep, because the message shows and
+  wakes it; never on one the game already holds), place, hold, re-freeze (at most 1 a second and 3 in 10 s), or release
+  (`Occupied{0}`). Placing is a band: nothing inside 5 cm, a set (`vt+0x10` and `Entity_ExportedSetWorldTransform`) within 2 m,
+  the actor teleport (`vt+0x40`) beyond it at most every 500 ms. A copy 10 m off after 3 teleports in 2 s is released and left alone for 5 s.
+  Frames older than 500 ms hold the copy where it is; older than 3 s release it. Higgs's phase 3 (the ending) is held and, after 5 s,
+  released. The hidden flag follows the owner's boss only when the mod hid it. The copy's life is the owner's percent of the phase's full life,
+  never below 1; Cliff's gauge is posted as the game's own life function posts it (`0x2fe9c10`).
+- **The defeat.** The owner's defeat (Cliff state 2, or the flag) latches a hold: the copy stays frozen and is placed while frames come, hidden once
+  they stop, its gauge shows 0 while its life stays 1, and it is released only on the link's loss, the copy's unload, a 5-minute limit or the
+  area change. Applying the real defeat in a visitor's game (so that game's story credits it) is not done yet: see the live checks.
+- **The hits** (`group_boss_hits`). While the copy is frozen, the two damage appliers (Cliff `0x2fb6fb0`, Higgs `0x2fea2e0`) of
+  the visitor's game drop the local damage and capture the hit (attack, life damage, point). The hit rides in the visitor's Report (format 111,
+  flag bit 2: a count and up to 4 hits of 20 bytes, each with a sequence number) until it is 3 s old or pushed out; the owner takes each once.
+  The owner gates it (`hitGate`): the attack must be one a hit carries (1..0x18c, not 0x180; Higgs only his own list), the amount at most 500, the
+  point within 8 m of the boss, the boss not dead, asleep, immune or in phase 3, at most 10 hits a second from one visitor, and, unless
+  `group_boss_hits_lethal`, not when the boss's life is at 1 or less. A hit that passes is applied through the game's own path
+  (`damageapply.h`: an attack context, one DamageInfo, the boss's `OnHit`), so the game's damage, stagger and credit rules run. With
+  `group_boss_scale` the amount counts for 1/(1+0.5(n-1)) when n players share the boss (`damageScale`), so a crowd does not end the
+  one boss as fast as one player; the owner's own hits are not scaled.
+- **The finish** (`group_boss_finish`). A visitor whose damage reaches the end of a catcher's life used to leave it at the 0.05 percent floor
+  (the game only lets a catcher die on a hit of its own). Now `storyboss.cpp` and `fights.cpp` call the same game path with one hematic
+  attack (`0x168`, amount 100, no owner), which ends the catcher as a player's weapon would. When that does not deliver, the floor is kept.
+  The Titan has the same path but the static check only; it is not different code.
+- **Tests.** `bossmirror_rules_test.cpp` (5 mutants), `bossmirror_test.cpp` (engine over a fake copy, 5 mutants), `damageapply_test.cpp`
+  (the DamageInfo sequence over a fake memory, 3 mutants), and the hit, mirror and finish cases of `storyboss_test.cpp` and
+  `fights_test.cpp` (`FIGHT_FINISH_OFF`).
+- **Live checks** (not run): (1) a visitor's Cliff freezes on `Occupied{1}`, follows the owner and is released on `Occupied{0}`; (2) a relayed
+  applier-level damage through `DamageInfo.amount` takes the same life off the owner's boss as it took in the visitor's game (the mapping
+  between the applier's units and the DamageInfo amount is unverified); (3) a hematic `0x168` hit ends a catcher at any life; (4) the
+  owner's real defeat ends the visitors' bosses so the story credits them; (5) the yaw convention of the placed copy; (6) the Cliff gauge's HUD id.
 
 ## Boss Battle replays together
 

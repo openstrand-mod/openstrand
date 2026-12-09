@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <vector>
 
 namespace mod::damageapply {
 // The attacks that finish a catcher (hematic, floors the catcher's life only when it does not reach 0) and what they carry.
@@ -47,6 +48,22 @@ struct Ops {
     std::function<void(uint64_t receiver,void* di)> onHit;      // receiver->vt[0x10](receiver, di)
     std::function<void(void* di)> release;
     uint64_t onHitAddress=0;                                    // what vt[0x10] must be for an entity's receiver
+};
+// The finishing hits of one catcher: one real hematic hit, again every second while it lives (up to FinishTries), the second and
+// third with the alternate attack when the first did nothing. Ported from Stranded Together (bt_catlink.cpp: kFinishAttacks,
+// kFinishTries, kFinishWaitMs). Pure: the hit and the life reading are given.
+constexpr uint16_t finishAttack(unsigned tries){return tries==0?FinishAttack:tries==1?FinishAttack:FinishAttackAlt;}
+class Finisher {
+public:
+    struct Job {uint64_t entity=0,life=0;unsigned tries=0;uint64_t nextAt=0;};
+    // A catcher to finish: its entity and the address of its life. The first hit is made by the caller (start); this class repeats.
+    bool start(uint64_t entity,uint64_t life,uint64_t now,const std::function<bool(uint64_t entity,uint16_t attack)>& hit);
+    // Each tick: a catcher whose life is gone (<= 0.011 of its own units or unreadable) is done; one still living gets the next hit.
+    void tick(uint64_t now,const std::function<bool(uint64_t life,float& out)>& readLife,const std::function<bool(uint64_t entity,uint16_t attack)>& hit);
+    size_t pending() const {return jobs_.size();}
+    uint64_t gaveUp=0,ended=0;
+private:
+    std::vector<Job> jobs_;
 };
 // Applies `r` to the entity (receiver = entity+0x38) with `owner` (0: none) as the context's owner and `credit` as the attacker id.
 // `serial`: the caller's counter, advanced. Returns how far it got.

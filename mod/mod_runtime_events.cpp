@@ -919,6 +919,7 @@ namespace mod_runtime {
     }
     bool Runtime::fightVisiting() const {return fights&&(fights->role()==mod::fights::Role::Visitor||fights->shown());}
     void Runtime::tickFights(uint64_t now){
+        if(auto* g=bossGlueGet())g->finishTick(now);
         if(storyBoss&&storyBoss->role()!=mod::storyboss::Role::None)return;   // story boss owns the fight channel right now
 #ifndef MOD_MUTANT_FIGHT_SETTINGS
         if(!crowd||!sampler||!(config.hostFights||config.joinFights))return;
@@ -931,6 +932,7 @@ namespace mod_runtime {
             api=fakeBts.api();
 #else
             try{api.command=mod::bts::nativeCatcher(*sampler);api.hurt=mod::bts::nativeHurt(*sampler);api.destroy=mod::bts::nativeDestroy(*sampler);
+                if(auto* g=bossGlueGet())api.finish=g->finishCatcher();
                 // The copy at the owner's fight place (the relay's axes x, y up, z; the game's x, y flat, z up). Without the
                 // pinned calls the copy is brought at this porter as before.
                 try{auto bring=mod::bts::nativeBring(*sampler);
@@ -945,7 +947,7 @@ namespace mod_runtime {
                 command(1);spawnMade.keep.arm(std::move(before),spawnLook(),mod::nowMs());
                 note(("SPAWN the fight shown for a visit is sent back (catcher command 1); new cleared spheres are taken out for "+std::to_string(mod::spawners::KeepClearMs/1000)+" s\n").c_str());};
 #endif
-            mod::fights::Settings s;s.host=config.hostFights;s.join=config.joinFights;s.handoff=config.fightHandoff;
+            mod::fights::Settings s;s.host=config.hostFights;s.join=config.joinFights;s.handoff=config.fightHandoff;s.finish=config.groupBossFinish;
 #ifdef MOD_MUTANT_FIGHT_SETTINGS
             s.host=s.join=true;
 #endif
@@ -967,7 +969,20 @@ namespace mod_runtime {
 #endif
         fights->tick(l,crowd->client(),now);
     }
+    mod::bossmirror::Glue* Runtime::bossGlueGet(){
+#ifdef MOD_FAKE_NETWORK
+        return nullptr;
+#else
+        if(!bossGlue&&!bossGlueTried&&sampler&&(config.groupBossMirror||config.groupBossHits||config.groupBossFinish)){
+            bossGlueTried=true;
+            mod::bossmirror::GlueSettings g;g.mirror=config.groupBossMirror;g.hits=config.groupBossHits;g.finish=config.groupBossFinish;
+            bossGlue=std::make_unique<mod::bossmirror::Glue>(*sampler,g,[this](const std::string& row){note(row.c_str());});
+        }
+        return bossGlue.get();
+#endif
+    }
     void Runtime::tickStoryBoss(uint64_t now){
+        if(auto* g=bossGlueGet())g->finishTick(now);
         if(fights&&fights->role()!=mod::fights::Role::None)return;   // ordinary catcher fight owns the fight channel right now
 #ifndef MOD_MUTANT_STORYBOSS_SETTINGS
         if(!crowd||!sampler||!config.groupBosses)return;
@@ -981,10 +996,12 @@ namespace mod_runtime {
 #else
             try{
                 api.hurt=mod::storyboss::nativeHurt(*sampler);
+                if(auto* g=bossGlueGet()){api.applyHit=g->applyHit();api.finish=g->finishPart();}
             }catch(const std::exception& e){if(!storyBossTold){storyBossTold=true;note((std::string("STORYBOSS unavailable: ")+e.what()+"\n").c_str());health.refuse("group_bosses","story bosses cannot be fought together here (the game's boss calls differ); each of you fights alone",mod::nowMs());}return;}
 #endif
             mod::storyboss::Settings settings;settings.replays=config.groupBossReplays;
             settings.higgs=config.groupBossHiggs;settings.cliff=config.groupBossCliff;
+            settings.mirror=config.groupBossMirror;settings.hits=config.groupBossHits;settings.finish=config.groupBossFinish;settings.scale=config.groupBossScale;settings.lethal=config.groupBossHitsLethal;
             storyBoss=std::make_unique<mod::storyboss::StoryBoss>(settings,std::move(api),[this](const std::string& row){note(row.c_str());});
             note(settings.replays?"STORYBOSS ready (group_bosses on; kinds 110..114; Boss Battle replays shared as story bosses)\n":"STORYBOSS ready (group_bosses on; kinds 110..114)\n");
         }
@@ -1002,6 +1019,9 @@ namespace mod_runtime {
         auto l=mod::storyboss::readLocal(*sampler,sampler->base,at,gameArea,available,vitalsSeen.dead,isRep,u.flags,u.flagsKnown,config.groupBossReplays,humans);
 #endif
         const auto refusedBefore=storyBoss->counters().refusedUnknown;
+#ifndef MOD_FAKE_NETWORK
+        if(auto* g=bossGlueGet())g->tick(l,*storyBoss,now,cache.gated);   // the owner's frame in l; a visitor's copy; hits captured since
+#endif
         storyBoss->tick(l,crowd->client(),now);
 #ifndef MOD_FAKE_NETWORK
         // The actor units once per refused BossBattle, when it is refused (not while a fight is still starting).

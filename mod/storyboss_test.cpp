@@ -280,7 +280,7 @@ static void relayedHits(){
     CHECK(vis.boss->ownerFrame().have&&vis.boss->ownerFrame().mirror.state==1);
     // a hit lands on the visitor's copy: the owner's game is handed it once, though it rides in several reports
     auto t=s.clock(vis);vis.boss->noteHit(aHit(0),t);s.run(1500);
-    CHECK(own.game.hitsApplied.size()==1&&own.game.hitsApplied[0].attack==0x47&&own.game.hitsApplied[0].amount==12.5f);
+    CHECK(own.game.hitsApplied.size()==1&&own.game.hitsApplied[0].attack==0x47&&std::fabs(own.game.hitsApplied[0].amount-12.5f/1.5f)<0.01f);
     CHECK(own.boss->counters().hitsApplied==1&&own.boss->counters().hitsDup>=1);
     // refusals: an attack no hit carries, a far point, an amount out of range, a dead boss, an asleep boss
     auto before=own.game.hitsApplied.size();
@@ -291,6 +291,8 @@ static void relayedHits(){
     auto dead=m;dead.state=2;own.game.mirror=dead;vis.boss->noteHit(aHit(0),s.clock(vis));s.run(600);CHECK(own.game.hitsApplied.size()==before);
     auto asleep=m;asleep.asleep=true;own.game.mirror=asleep;vis.boss->noteHit(aHit(0),s.clock(vis));s.run(600);CHECK(own.game.hitsApplied.size()==before);
     own.game.mirror=m;
+    // the crowd: with one visitor in the fight the hit counts 1/1.5 of what it did in the visitor's game
+    CHECK(own.game.hitsApplied.empty()||std::fabs(own.game.hitsApplied[0].amount-12.5f/1.5f)<0.01f);
     // the lethal guard: a hit while the boss's life is at 1 is refused unless group_boss_hits_lethal
     own.game.bossLife=1;vis.boss->noteHit(aHit(0),s.clock(vis));s.run(600);CHECK(own.game.hitsApplied.size()==before);
     own.game.bossLife=500;
@@ -886,6 +888,11 @@ static void humanConfig(){
     auto refused=[&](const std::string& options){try{config(options);return false;}catch(const std::exception&){return true;}};
     auto defaults=config("\"group_bosses\":true");
     CHECK(!defaults.groupBossHiggs&&!defaults.groupBossCliff&&defaults.groupBossHiggsUnitRva==0x3e2b878&&defaults.groupBossCliffUnitRva==0x3e2a8b0);
+    // The shared boss copy: on by default (new features are), the lethal guard stays on until the player lets a hit end the boss.
+    CHECK(defaults.groupBossMirror&&defaults.groupBossHits&&defaults.groupBossFinish&&defaults.groupBossScale&&!defaults.groupBossHitsLethal);
+    {auto off=config("\"group_bosses\":true,\"group_boss_mirror\":false,\"group_boss_hits\":false,\"group_boss_finish\":false,\"group_boss_hits_lethal\":true");
+     CHECK(!off.groupBossMirror&&!off.groupBossHits&&!off.groupBossFinish&&off.groupBossHitsLethal);
+     CHECK(refused("\"group_boss_mirror\":1"));}
     for(auto kind:{"higgs","cliff"}){
         auto key=std::string("\"group_boss_")+kind+"\":";
         CHECK(refused(key+"true"));

@@ -11,7 +11,7 @@
 using namespace mod::damageapply;
 namespace DamageApply=mod::game::DamageApply;
 namespace {
-struct Fake {
+struct World {
     std::map<uint64_t,uint8_t> mem;
     std::vector<std::string> calls;
     uint64_t ctx=0x10000,params=0x10000+DamageApply::ParamsFromCtx,entity=0x50000,onHit=0x7000,resource=0x30000;
@@ -40,7 +40,7 @@ struct Fake {
 };
 Request req(){Request r;r.attack=FinishAttack;r.amount=FinishAmount;r.point[0]=1;r.point[1]=2;r.point[2]=3;return r;}
 void delivers(){
-    Fake f;f.receiver();uint32_t serial=0;
+    World f;f.receiver();uint32_t serial=0;
     auto r=apply(f.ops(),f.entity,0,0x1234,req(),serial);
     CHECK(r.delivered&&r.step==Step::Delivered);
     CHECK(f.calls==std::vector<std::string>({"ctx 0 360","params","entry","init","onhit","release"}));
@@ -57,7 +57,7 @@ void delivers(){
     CHECK((r.serial&0xffffff)==2&&serial==2);                                                  // a fresh one each time
 }
 void resourceKept(){
-    Fake f;f.receiver();uint32_t serial=0;
+    World f;f.receiver();uint32_t serial=0;
     f.set<uint64_t>(f.params+DamageApply::ParamResource,0x30000);f.set<uint16_t>(0x30000+DamageApply::AttackId,FinishAttack);
     auto r=apply(f.ops(),f.entity,0,1,req(),serial);
     CHECK(r.delivered);
@@ -65,19 +65,34 @@ void resourceKept(){
 }
 void refused(){
     uint32_t serial=0;
-    { Fake f;f.receiver(false);auto r=apply(f.ops(),f.entity,0,1,req(),serial);
+    { World f;f.receiver(false);auto r=apply(f.ops(),f.entity,0,1,req(),serial);
       CHECK(!r.delivered&&r.step==Step::NoReceiver&&f.calls.empty()); }                        // not an entity receiver: nothing called
-    { Fake f;f.receiver();f.set<uint64_t>(0x60000+DamageApply::ReceiverVt,0x1);auto r=apply(f.ops(),f.entity,0,1,req(),serial);
+    { World f;f.receiver();f.set<uint64_t>(0x60000+DamageApply::ReceiverVt,0x1);auto r=apply(f.ops(),f.entity,0,1,req(),serial);
       CHECK(!r.delivered&&r.step==Step::NoReceiver&&f.calls.empty()); }                        // another OnHit
-    { Fake f;f.receiver();f.noCtx=true;auto r=apply(f.ops(),f.entity,0,1,req(),serial);CHECK(!r.delivered&&r.step==Step::NoContext); }
-    { Fake f;f.receiver();f.badParams=true;auto r=apply(f.ops(),f.entity,0,1,req(),serial);CHECK(!r.delivered&&r.step==Step::NotContext); }
-    { Fake f;f.receiver();f.noEntry=true;auto r=apply(f.ops(),f.entity,0,1,req(),serial);CHECK(!r.delivered&&r.step==Step::NoAttack); }
-    { Fake f;f.receiver();auto q=req();q.attack=0x180;CHECK(!apply(f.ops(),f.entity,0,1,q,serial).delivered&&f.calls.empty()); }
-    { Fake f;f.receiver();auto q=req();q.amount=NAN;CHECK(!apply(f.ops(),f.entity,0,1,q,serial).delivered); }
-    { Fake f;f.receiver();CHECK(!apply(f.ops(),0,0,1,req(),serial).delivered); }
+    { World f;f.receiver();f.noCtx=true;auto r=apply(f.ops(),f.entity,0,1,req(),serial);CHECK(!r.delivered&&r.step==Step::NoContext); }
+    { World f;f.receiver();f.badParams=true;auto r=apply(f.ops(),f.entity,0,1,req(),serial);CHECK(!r.delivered&&r.step==Step::NotContext); }
+    { World f;f.receiver();f.noEntry=true;auto r=apply(f.ops(),f.entity,0,1,req(),serial);CHECK(!r.delivered&&r.step==Step::NoAttack); }
+    { World f;f.receiver();auto q=req();q.attack=0x180;CHECK(!apply(f.ops(),f.entity,0,1,q,serial).delivered&&f.calls.empty()); }
+    { World f;f.receiver();auto q=req();q.amount=NAN;CHECK(!apply(f.ops(),f.entity,0,1,q,serial).delivered); }
+    { World f;f.receiver();CHECK(!apply(f.ops(),0,0,1,req(),serial).delivered); }
     CHECK(!requestOk([]{Request r;r.attack=0;r.amount=1;return r;}())&&!requestOk([]{Request r;r.attack=1;r.amount=-1;return r;}())&&requestOk(req()));
 }
+void finisher(){
+    Finisher f;float life=50;std::vector<uint16_t> hits;
+    auto hit=[&](uint64_t,uint16_t a){hits.push_back(a);return true;};
+    auto read=[&](uint64_t,float& out){out=life;return true;};
+    CHECK(f.start(7,0x100,0,hit)&&hits.size()==1&&hits[0]==FinishAttack&&f.pending()==1);
+    CHECK(!f.start(7,0x100,10,hit)&&hits.size()==1);                                   // one job per catcher
+    f.tick(500,read,hit);CHECK(hits.size()==1);                                        // not before a second
+    f.tick(1000,read,hit);CHECK(hits.size()==2&&hits[1]==FinishAttack);
+    f.tick(2000,read,hit);CHECK(hits.size()==3&&hits[2]==FinishAttackAlt);             // the third try: the alternate attack
+    f.tick(3000,read,hit);CHECK(hits.size()==3&&f.pending()==0&&f.gaveUp==1);          // three tries, then his own hit ends it
+    hits.clear();Finisher g;g.start(8,0x200,0,hit);life=0;g.tick(1000,read,hit);       // ended by the first hit: nothing more
+    CHECK(hits.size()==1&&g.pending()==0&&g.ended==1);
+    life=50;Finisher h;h.start(9,0x300,0,hit);g.tick(0,[](uint64_t,float&){return false;},hit);
+    h.tick(1000,[](uint64_t,float&){return false;},hit);CHECK(h.pending()==0);        // unreadable: done, never hit again
 }
-int main(){delivers();resourceKept();refused();
+}
+int main(){delivers();resourceKept();refused();finisher();
     if(failures){std::fprintf(stderr,"damageapply: %u failure(s)\n",failures);return 1;}
     std::puts("damageapply: one hit goes through the game's own damage path, refusals stop before a call");return 0;}

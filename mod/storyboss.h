@@ -191,6 +191,7 @@ struct Settings {
     // The visitors' copy of a human boss follows the owner's (frozen, placed, hidden and gauged as the owner's boss is), their hits
     // go to the owner's game one by one through the game's own hit path, and a catcher is finished by a real hit (group_boss_*).
     bool mirror=true,hits=true,finish=true;
+    bool scale=true;                       // group_boss_scale: a relayed hit counts less the more players share the boss
     bool lethal=false;                     // group_boss_hits_lethal: a visitor's hit may take the owner's boss to 0 life
     // Exact actor-unit vtables; zero refuses, never scan arbitrary units. Higgs: measured live (Boss Battle replay 290);
     // Cliff: DSCliffGameActorUnit, measured live (Boss Battle replays 292-294).
@@ -258,6 +259,8 @@ public:
     // The mirror engine holds the copy's life now: this game's observation of it is not damage, and the owner's life is not written twice.
     void setLifeOwned(bool on){lifeOwned_=on;}
     const OwnerFrame& ownerFrame() const {return frame_;}
+    // The owner's boss was defeated and this visitor's fight ended with it: true once (the visitor's own copy then gets the real defeat).
+    bool takeOwnerDefeated(){bool v=ownerDefeated_;ownerDefeated_=false;return v;}
     const std::vector<Part>& parts() const {return parts_;}
     std::vector<std::string> takeNotices();
 private:
@@ -329,7 +332,7 @@ private:
     uint64_t reportAt_=0,lastMirrorAt_=0;
     bool mirroredOnce_=false;
     std::optional<State> pendingMirror_;
-    bool lifeOwned_=false;
+    bool lifeOwned_=false,ownerDefeated_=false;
     OwnerFrame frame_;
     uint32_t hitSeq_=0;
     std::vector<std::pair<Hit,uint64_t>> ring_;   // the last HitsMax hits and when they were landed

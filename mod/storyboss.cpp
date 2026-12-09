@@ -387,6 +387,7 @@ void StoryBoss::handleNews(const Local& l,bc::Client& client,uint64_t now){
         if(st->phase==Phase::Defeated){
             applyMirrored(*st,l,now,true);
             resetAll(client,"owner defeated the story boss",true,now,true);
+            ownerDefeated_=true;
             continue;
         }
         applyMirrored(*st,l,now,false);
@@ -495,7 +496,12 @@ void StoryBoss::takeHits(const Report& r,VisitorInfo& v,uint64_t source,const Lo
         v.rate.note(double(now));
         std::array<double,3> at=l.hasBossPos?l.bossPos:std::array<double,3>{};
         for(unsigned k=0;k<3;++k)at[k]+=h.offset[k];
-        if(api_.applyHit(parts_[0],h,at)){++counters_.hitsApplied;
+        Hit scaled=h;
+        if(settings_.scale){
+            unsigned players=1;for(auto& [id,vi]:visitors_)if(now<vi.lastHeardAt+VisitorFreshMs)++players;
+            scaled.amount=h.amount*mb::damageScale(players);
+        }
+        if(api_.applyHit(parts_[0],scaled,at)){++counters_.hitsApplied;
             log_("STORYBOSS player "+std::to_string(source)+"'s hit (attack "+std::to_string(h.attack)+") applied through the game's hit path\n");}
         else{++counters_.hitsRefused;log_("STORYBOSS player "+std::to_string(source)+"'s hit did not deliver\n");}
     }
@@ -1203,6 +1209,7 @@ Local Sandbox::local(const std::array<double,3>& porterAt,bool available) const 
     return l;
 }
 
+namespace {constexpr uint64_t SandboxPartBase=0x2000;}   // the sandbox's part addresses
 Api Sandbox::api(std::function<uint64_t()> nowFn){
     Api a;
     a.hurt=[this,nowFn](const Part& p,float percent){
@@ -1216,8 +1223,8 @@ Api Sandbox::api(std::function<uint64_t()> nowFn){
     };
     a.applyHit=[this](const Part&,const Hit& h,const std::array<double,3>&){if(!applyOk)return false;hitsApplied.push_back(h);return true;};
     a.finish=[this](const Part& p){
-        if(!finishOk||!active_||p.address<0x2000)return false;
-        size_t i=size_t(p.address-0x2000);if(i>=lives_.size())return false;
+        if(!finishOk||!active_||p.address<SandboxPartBase)return false;
+        size_t i=size_t(p.address-SandboxPartBase);if(i>=lives_.size())return false;
         lives_[i]=0.f;++finishes;return true;};
     a.setStagger=[this](const Part& p,float stagger){
         if(!active_||!hasStagger_||p.address<0x2000)return;

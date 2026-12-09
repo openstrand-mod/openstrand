@@ -399,11 +399,12 @@ Local Sandbox::local(const std::array<double,3>& at,bool available) const {
     for(size_t i=0;i<lives_.size();++i){if(i==unread)continue;bts::Catcher c;c.life=0x1000+i;c.id=uint32_t(i+1);c.percent=lives_[i];l.catchers.push_back(c);}
     for(auto& [k,life]:gazers_){bts::Gazer g;g.address=0x100000+k;std::memcpy(g.uuid.data(),&k,8);g.life=life;l.gazers.push_back(g);}
     l.available=available;l.at=at;l.dead=dead;l.caught=caught;l.boss=boss;return l;}
+namespace {constexpr uint64_t SandboxLifeBase=0x1000;}   // the sandbox's catcher life addresses
 Api Sandbox::api(){
     Api a;
     a.command=[this](uint8_t c){commands.push_back(c);if(c==0&&!deaf)start(1);else if(c==1)end(true);};
     a.sendBack=[this]{++sentBack;end(false);};
-    a.finish=[this](const bts::Catcher& c){size_t i=size_t(c.life-0x1000);if(!finishOk||!active_||i>=lives_.size())return false;lives_[i]=0.f;++finishes;return true;};
+    a.finish=[this](const bts::Catcher& c){size_t i=size_t(c.life-SandboxLifeBase);if(!finishOk||!active_||i>=lives_.size())return false;lives_[i]=0.f;++finishes;return true;};
     // A life of zero or less written from outside makes the catcher unkillable (game_offsets.md, "Catcher life").
     a.hurt=[this](const bts::Catcher& c,float p){size_t i=size_t(c.life-0x1000);if(!active_||i>=lives_.size())return;lives_[i]=p;++writes;if(!(p>0))++unkillable;};
     if(bringable)a.bring=[this](const std::array<double,3>& p,std::string& why){

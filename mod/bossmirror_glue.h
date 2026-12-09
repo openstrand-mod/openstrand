@@ -1,0 +1,40 @@
+#pragma once
+// The runtime's side of the shared boss copy: the owner's boss frame read each look, the visitor's copy driven by the mirror engine,
+// the captured hits handed to the story boss, and the game's own hit path for the owner's applies and a catcher's finish.
+// Windows only in effect (the natives throw elsewhere; the glue then does nothing and says why). Static only.
+#include "bossmirror.h"
+#include "bossmirror_hook.h"
+#include "damageapply.h"
+#include "fights.h"
+#include "storyboss.h"
+#include <functional>
+#include <memory>
+#include <string>
+
+namespace mod::bossmirror {
+struct GlueSettings {bool mirror=true,hits=true,finish=true;};
+class Glue {
+public:
+    Glue(discovery::Sampler&,GlueSettings,std::function<void(const std::string&)> log);
+    // The pieces of the story boss API this adds (empty when the game's calls differ).
+    std::function<bool(const storyboss::Part&,const storyboss::Hit&,const std::array<double,3>&)> applyHit();
+    std::function<bool(const storyboss::Part&)> finishPart();
+    std::function<bool(const bts::Catcher&)> finishCatcher();
+    // Each story boss look: fills the owner's frame in `l`, drives a visitor's copy, takes captured hits. cutscene: a cutscene plays.
+    void tick(storyboss::Local& l,storyboss::StoryBoss&,uint64_t now,bool cutscene);
+    // Every look: repeats the finishing hits of catchers still living, and the real defeat of a visitor's copy.
+    void finishTick(uint64_t now);
+    const Engine* engine() const {return engine_.get();}
+    bool ready() const {return ready_;}
+private:
+    bool hit(uint64_t entity,uint16_t attack,float amount);
+    uint64_t entityOfCatcher(uint64_t lifeAddress) const;
+    discovery::Sampler& s_;GlueSettings settings_;std::function<void(const std::string&)> log_;
+    damageapply::Ops ops_;bool ready_=false;uint32_t serial_=0;
+    damageapply::Finisher finisher_;
+    std::unique_ptr<Engine> engine_;Kind engineKind_=Kind::Cliff;uint64_t engineActor_=0,engineEntity_=0;
+    struct Defeat {Kind kind=Kind::Cliff;uint64_t actor=0,entity=0,nextAt=0;unsigned tries=0;bool on=false;} defeat_;
+    bool hookTried_=false;
+    bool applyTold_=false;
+};
+}

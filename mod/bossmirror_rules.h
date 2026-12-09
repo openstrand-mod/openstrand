@@ -239,6 +239,19 @@ inline HitR hitGate(const HitIn& h){
 #endif
     return HitR::Applied;
 }
+// A4: what one relayed hit counts for when `players` fight the boss (the owner and the visitors still in the fight): the boss's life
+// is one for all of them, so a hit from a crowd must not end it as fast as a lone player's. 1 for one player, 1/(1+k(n-1)) after (k 0.5:
+// two players 0.67, three 0.5, ten 0.18); never below 0.1.
+inline constexpr float ScaleStep=0.5f,ScaleMin=0.1f;
+inline float damageScale(unsigned players){
+#ifndef MUTANT_MIRROR_SCALE
+    if(players<=1)return 1.f;
+    const float s=1.f/(1.f+ScaleStep*float(players-1));
+    return s<ScaleMin?ScaleMin:s;
+#else
+    (void)players;return 1.f;
+#endif
+}
 // With the lethal guard on, the most life damage one hit may do so that the boss's life stays at 1 or more (the applier detour caps
 // the entry to it). coef: the life function's largest multiplier (100 when unreadable).
 inline double lethalRoom(float life,double coef){

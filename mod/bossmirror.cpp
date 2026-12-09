@@ -121,6 +121,46 @@ GuestOut Engine::step(const Frame& f,double now,bool shared,bool cutscene,bool c
     }
     return out;
 }
+View nativeView(discovery::Sampler& s,Kind kind,uint64_t actor,uint64_t entity){
+#ifdef _WIN32
+    using namespace mod::game;
+    const bool cliff=kind==Kind::Cliff;
+        View v;uint64_t vt2=0;
+        if(!s.read(actor,&vt2,8)||vt2!=s.base+(cliff?DSCliffGameActor::Vtable:DSHiggsGameActor::Vtable))return v;
+        uint32_t f88=0;s.read(actor+BossActor::Flags,&f88,4);
+        v.hidden=f88&BossActor::Hidden;v.asleep=f88&BossActor::Asleep;
+        uint8_t xf[Entity::TransformSize]{};
+        if(!s.read(entity+Entity::Position,xf,24)||!s.read(entity+Entity::Rotation,xf+24,36))return v;
+        double p[3];float rot[9];std::memcpy(p,xf,24);std::memcpy(rot,xf+24,36);
+        if(!std::isfinite(p[0])||!std::isfinite(p[1])||!std::isfinite(p[2]))return v;
+        v.pos={p[0],p[2],p[1]};v.yaw=float(std::atan2(double(rot[4]),double(rot[3])));
+        if(cliff){
+            uint32_t state=0,flags=0;uint64_t cfg=0;float max=0;
+            if(!s.read(actor+DSCliffGameActor::Life,&v.life,4)||!s.read(actor+DSCliffGameActor::Config,&cfg,8)||!cfg||
+               !s.read(cfg+DSCliffGameActor::ConfigMaxLife,&max,4))return v;
+            s.read(actor+DSCliffGameActor::State,&state,4);s.read(actor+DSCliffGameActor::Flags,&flags,4);
+            uint32_t ph=0;s.read(actor+DSCliffGameActor::Phase,&ph,4);
+            v.maxLife=max;v.state=uint8_t(state&0xff);v.flags=flags;v.dead=v.state==DSCliffGameActor::StateDead;v.occupied=flags&DSCliffGameActor::Occupied;v.phase=int(ph);
+        }else{
+            uint8_t ph=0;uint32_t flags=0;
+            if(!s.read(actor+DSHiggsGameActor::Phase,&ph,1)||!s.read(actor+DSHiggsGameActor::Life,&v.life,4))return v;
+            s.read(actor+DSHiggsGameActor::Flags,&flags,4);
+            v.phase=ph;v.flags=flags;v.occupied=flags&DSHiggsGameActor::Occupied;
+            // the full life of this phase (phase 3, the ending, has none)
+            if(ph<=2)s.read(actor+DSHiggsGameActor::PhaseFull+4ull*ph,&v.maxLife,4);
+        }
+        uint32_t ef=0;if(s.read(entity+Entity::Flags,&ef,4))v.immune=(ef&(1u<<8))!=0;   // his hit handler drops a hit while this is set
+        v.realized=std::isfinite(v.life)&&std::isfinite(v.maxLife);
+        return v;
+#else
+    (void)s;(void)kind;(void)actor;(void)entity;return View{};
+#endif
+}
+storyboss::Mirror mirrorOf(const View& v){
+    storyboss::Mirror m;
+    m.defeated=v.state==2;m.asleep=v.asleep;m.hidden=v.hidden;m.immune=v.immune;m.poseKnown=v.realized;m.state=v.state;m.flags=v.flags;
+    m.pos=v.pos;m.yaw=v.yaw;return m;
+}
 // ---- The native calls --------------------------------------------------------------------------------------------------------
 Ops nativeOps(discovery::Sampler& s,Kind kind,uint64_t actor,uint64_t entity){
 #ifdef _WIN32
@@ -146,33 +186,7 @@ Ops nativeOps(discovery::Sampler& s,Kind kind,uint64_t actor,uint64_t entity){
     uint32_t id=0;if(!s.read(actor+GameActor::Id,&id,4)||id==GameActor::NoActor)throw std::runtime_error("the boss copy has no actor id");
     Ops o;
     auto rd32=[&s](uint64_t a){uint32_t v=0;s.read(a,&v,4);return v;};
-    o.view=[&s,kind,actor,entity,cliff]()->View{
-        View v;uint64_t vt2=0;
-        if(!s.read(actor,&vt2,8)||vt2!=s.base+(cliff?DSCliffGameActor::Vtable:DSHiggsGameActor::Vtable))return v;
-        uint32_t f88=0;s.read(actor+BossActor::Flags,&f88,4);
-        v.hidden=f88&BossActor::Hidden;v.asleep=f88&BossActor::Asleep;
-        uint8_t xf[Entity::TransformSize]{};
-        if(!s.read(entity+Entity::Position,xf,24)||!s.read(entity+Entity::Rotation,xf+24,36))return v;
-        double p[3];float rot[9];std::memcpy(p,xf,24);std::memcpy(rot,xf+24,36);
-        if(!std::isfinite(p[0])||!std::isfinite(p[1])||!std::isfinite(p[2]))return v;
-        v.pos={p[0],p[2],p[1]};v.yaw=float(std::atan2(double(rot[4]),double(rot[3])));
-        if(cliff){
-            uint32_t state=0,flags=0;uint64_t cfg=0;float max=0;
-            if(!s.read(actor+DSCliffGameActor::Life,&v.life,4)||!s.read(actor+DSCliffGameActor::Config,&cfg,8)||!cfg||
-               !s.read(cfg+DSCliffGameActor::ConfigMaxLife,&max,4))return v;
-            s.read(actor+DSCliffGameActor::State,&state,4);s.read(actor+DSCliffGameActor::Flags,&flags,4);
-            uint32_t ph=0;s.read(actor+DSCliffGameActor::Phase,&ph,4);
-            v.maxLife=max;v.dead=(state&0xff)==DSCliffGameActor::StateDead;v.occupied=flags&DSCliffGameActor::Occupied;v.phase=int(ph);
-        }else{
-            uint8_t ph=0;uint32_t flags=0;
-            if(!s.read(actor+DSHiggsGameActor::Phase,&ph,1)||!s.read(actor+DSHiggsGameActor::Life,&v.life,4))return v;
-            s.read(actor+DSHiggsGameActor::Flags,&flags,4);
-            v.phase=ph;v.occupied=flags&DSHiggsGameActor::Occupied;
-            // the full life of this phase (phase 3, the ending, has none)
-            if(ph<=2)s.read(actor+DSHiggsGameActor::PhaseFull+4ull*ph,&v.maxLife,4);
-        }
-        v.realized=std::isfinite(v.life)&&std::isfinite(v.maxLife);
-        return v;};
+    o.view=[&s,kind,actor,entity]{return nativeView(s,kind,actor,entity);};
     o.postOccupied=[&s,id](bool on){
         uint64_t reg=0;if(!s.read(s.base+GameActorManager::Slot,&reg,8)||!reg)return false;
         alignas(16) uint8_t msg[0x40]={};

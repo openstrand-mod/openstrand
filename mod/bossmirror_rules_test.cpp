@@ -1,6 +1,7 @@
 // The pure rules of a story boss copy (bossmirror_rules.h): entry, placing, holding, releasing, the defeat hold, the gauge, and the
 // gates for a hit a visitor landed. Ported from Stranded Together's boss_share_rules tests in spirit; written for this mod.
 #include "bossmirror_rules.h"
+#include <cmath>
 #include <cstdio>
 #include "../common/test_support.h"
 using namespace mod::bossmirror;
@@ -103,6 +104,8 @@ void hits(){
     CHECK(!rate.ok(100)&&!rate.ok(999)&&rate.ok(1000));
     CHECK(lethalRoom(1,10)==0&&lethalRoom(101,10)==10&&lethalRoom(NAN,10)==0&&lethalRoom(101,0)==1.0);
     CHECK(lifeCoef(1,1)==1&&lifeCoef(0.1f,10)==10&&lifeCoef(5,4)==20&&lifeCoef(-1,1)==100&&lifeCoef(100,1)==100);
+    CHECK(damageScale(0)==1&&damageScale(1)==1&&std::fabs(damageScale(2)-1.f/1.5f)<1e-6f&&std::fabs(damageScale(3)-0.5f)<1e-6f&&damageScale(100)==ScaleMin);
+    CHECK(damageScale(2)<1&&damageScale(5)<damageScale(2));
     CHECK(profile(Kind::Cliff).gauge&&!profile(Kind::Higgs).gauge&&text(HitR::Lethal)[0]=='l'&&text(Why::Phase)[0]=='a');
 }
 }

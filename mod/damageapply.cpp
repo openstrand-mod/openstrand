@@ -23,6 +23,25 @@ namespace {
 template<class T> T get(const Ops& o,uint64_t at,T dflt=T{}){T v=dflt;if(!o.read||!o.read(at,&v,sizeof v))return dflt;return v;}
 template<class T> void put(const Ops& o,uint64_t at,T v){if(o.write)o.write(at,&v,sizeof v);}
 }
+bool Finisher::start(uint64_t entity,uint64_t life,uint64_t now,const std::function<bool(uint64_t,uint16_t)>& hit){
+    for(auto& j:jobs_)if(j.entity==entity)return false;                 // one at a time per catcher
+    Job j;j.entity=entity;j.life=life;j.tries=1;j.nextAt=now+FinishWaitMs;
+    jobs_.push_back(j);
+    return hit(entity,finishAttack(0));
+}
+void Finisher::tick(uint64_t now,const std::function<bool(uint64_t,float&)>& readLife,const std::function<bool(uint64_t,uint16_t)>& hit){
+    for(size_t i=0;i<jobs_.size();){
+        Job& j=jobs_[i];
+        float life=0;
+        if(!readLife(j.life,life)||!(life>0.011f)){++ended;jobs_.erase(jobs_.begin()+long(i));continue;}   // ended (or no longer there)
+        if(now<j.nextAt){++i;continue;}
+#ifndef MUTANT_FINISH_FOREVER
+        if(j.tries>=FinishTries){++gaveUp;jobs_.erase(jobs_.begin()+long(i));continue;}   // his own hit ends it
+#endif
+        hit(j.entity,finishAttack(j.tries));
+        ++j.tries;j.nextAt=now+FinishWaitMs;++i;
+    }
+}
 Result apply(const Ops& o,uint64_t entity,uint64_t owner,uint32_t credit,const Request& r,uint32_t& serial){
     Result res;
     if(!requestOk(r)||!entity||!o.ctxCreate||!o.ctxParams||!o.attackEntry||!o.read||!o.write||!o.damageInfoInit||!o.onHit||!o.release)return res;
