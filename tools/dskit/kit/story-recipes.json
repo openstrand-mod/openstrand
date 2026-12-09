@@ -3,8 +3,8 @@
     "doc": "Order 16 arrival cutscene (cs02_s03300, the Port KC distribution centre; baseline: order 15 done, mission 130 NOT started). Teleports to the DP 107 arrival, waits for the scenes to stream in (ldfn_00130_is_near_107), places Sam inside the trigger volume and waits for the cutscene to start; the end facts are demo_finished and spawned_catcher (Sam is then in the catcher boss battle). Run with the server rule cutscene_skip=all so the other games follow; --followers moves them to 27 m outside the volume first.",
     "steps": [
       {"type": "facts", "names": ["ldfp_00120_start", "ldfp_00120_success", "ldfp_00130_demo_finished_Cs02s03300", "ldfn_00130_demo_playing_Cs02s03300_trigger_once", "ldfn_00130_is_near_107"]},
-      {"type": "expect_fact", "fact": "ldfp_00120_start", "value": 1},
-      {"type": "expect_fact", "fact": "ldfp_00120_success", "value": 1},
+      {"type": "wait_fact", "fact": "ldfp_00120_start", "value": 1, "timeout": 90},
+      {"type": "wait_fact", "fact": "ldfp_00120_success", "value": 1, "timeout": 30},
       {"type": "expect_fact", "fact": "ldfp_00130_demo_finished_Cs02s03300", "value": 0},
       {"type": "hold", "for": "followers", "at": [-1984.4, -479.9, 138.6, 0], "seconds": 40},
       {"type": "place", "for": "followers", "at": [-1960.0, -495.0, 146.5, 0]},
