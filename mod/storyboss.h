@@ -37,6 +37,7 @@ namespace mod::storyboss {
 constexpr uint8_t StateFormat=110,ReportFormat=111;
 constexpr size_t MaxParts=8;
 constexpr uint16_t BossRange=300;
+constexpr float FinishSlack=0.01f;       // percent: float noise in `was - due` (live: 0.0500305 for a visitor at the floor); a part this near the floor is finished
 constexpr float Floor=0.05f;               // percent: never write 0 (a catcher written to 0 cannot die)
 constexpr float DamageThreshold=0.05f;     // percent: minimum damage step counted/applied
 constexpr float MirrorThreshold=0.25f;     // percent: minimum delta written when mirroring owner's health
@@ -386,7 +387,8 @@ public:
     std::optional<Mirror> mirror;
     float bossLife=-1;
     std::vector<Hit> hitsApplied;
-    bool applyOk=true,finishOk=true;
+    bool applyOk=true,finishOk=true,lingerOnFinish=false,linger_=false;   // lingerOnFinish: the ended catcher's boss flag stays on (the ending cutscene) with no catcher left (live)
+    uint64_t finishesAtFloor=0;   // finishes made on a part already at the floor
     uint64_t finishes=0;
     uint64_t writes=0,staggerWrites=0,unkillable=0,heals=0;
     std::vector<uint64_t> writeTimes;

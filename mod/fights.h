@@ -159,7 +159,7 @@ public:
     void kill(uint64_t key);                       // this porter destroys a gazer
     bool caught=false,dead=false,boss=false;
     size_t unread=SIZE_MAX;                        // this catcher is left out of local() (its record not read at a look)
-    bool finishOk=true;uint64_t finishes=0;         // Api::finish: the game's own hit path delivers (or not); how many real finishing hits it was handed
+    bool finishOk=true;uint64_t finishes=0,finishesAtFloor=0;         // Api::finish: the game's own hit path delivers (or not); how many real finishing hits it was handed
     bool deaf=false;                               // the catcher command 0 starts nothing (outside every territory)
     bool bringable=false;int bringFails=0;std::vector<std::array<double,3>> brought;   // Api::bring set: its asks, the first bringFails refused
     Local local(const std::array<double,3>& at,bool available=true) const;

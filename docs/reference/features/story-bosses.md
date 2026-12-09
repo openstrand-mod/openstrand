@@ -126,7 +126,7 @@ without the option; mutants `REPLAY_OFF`, `REPLAY_READ`, and `REPLAY_HOSTS` stil
 ## The shared boss copy
 
 Configuration: `group_boss_mirror`, `group_boss_hits`, `group_boss_finish`, `group_boss_scale` (all on by default), `group_boss_hits_lethal` (off).
-Status: static only. Nothing in this section has run in a game yet; the live checks are listed at the end.
+Status: live-proven for the freeze, the placement, the hit relay and a catcher's last hit (Cliff, Higgs and the first catcher in the Boss Battle replays, 2026-12-10; the proven facts are in `mod/game_offsets.md`, "Shared boss copy: the calls"). Open: the real defeat of a visitor's Cliff or Higgs, a real weapon's hit, the Titan and the whale.
 
 One game runs the boss's AI (the owner, chosen as above). Every other game in the fight holds its own copy of the human boss
 and the mod makes that copy follow the owner's boss, so the visitors see the one boss fight where it is. The design and the
@@ -162,10 +162,11 @@ addresses come from Stranded Together (TrollTaylor, pinned commit `937adbe`, `na
   (the game only lets a catcher die on a hit of its own). Now `storyboss.cpp` and `fights.cpp` call the same game path with one hematic
   attack (`0x168`, amount 100, no owner), which ends the catcher as a player's weapon would. When that does not deliver, the floor is kept.
   The Titan has the same path but the static check only; it is not different code.
+- **Lab.** `puppet.cargo bossstrike AMOUNT` makes one hit (the attack the boss's profile names) on this game's own Cliff or Higgs through the game's hit path: on a frozen copy the applier captures it (`BOSSMIRROR hit captured on the copy`), on the owner it is a direct hit. The kit reads the copy with `tools/dskit/kit/bossmirror_read.py`.
 - **Tests.** `bossmirror_rules_test.cpp` (5 mutants), `bossmirror_test.cpp` (engine over a fake copy, 5 mutants), `damageapply_test.cpp`
   (the DamageInfo sequence over a fake memory, 3 mutants), and the hit, mirror and finish cases of `storyboss_test.cpp` and
   `fights_test.cpp` (`FIGHT_FINISH_OFF`).
-- **Live checks** (not run): (1) a visitor's Cliff freezes on `Occupied{1}`, follows the owner and is released on `Occupied{0}`; (2) a relayed
+- **Live checks** (1, 2 and 3 run on 2026-12-10; the results are in `mod/game_offsets.md`; 4 to 6 not run; check 2's mapping was disproved: the amount is ignored, the attack decides the damage): (1) a visitor's Cliff freezes on `Occupied{1}`, follows the owner and is released on `Occupied{0}`; (2) a relayed
   applier-level damage through `DamageInfo.amount` takes the same life off the owner's boss as it took in the visitor's game (the mapping
   between the applier's units and the DamageInfo amount is unverified); (3) a hematic `0x168` hit ends a catcher at any life; (4) the
   owner's real defeat ends the visitors' bosses so the story credits them; (5) the yaw convention of the placed copy; (6) the Cliff gauge's HUD id.

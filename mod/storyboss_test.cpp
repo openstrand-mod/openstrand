@@ -326,6 +326,19 @@ static void catcherFinish(){
     own.game.hit(0,30.f);vis.game.hit(0,99.f);s.run(2000);   // the visitor takes nearly all of his catcher's life off
     // his damage reaches the end: the owner's catcher is finished by a real hit, not left at the floor
         CHECK(own.game.finishes==1&&own.boss->counters().finishes==1&&life(own)==0.f);
+    // the live sequence: 10 by the owner, 15 by the visitor, then the rest of the visitor's life: its report's remainder (75 - 74.95) is a float
+    // above the floor, and the finishing hit still lands
+    Sim u;auto& o4=u.add(10,{3,0,0});auto& v4=u.add(11,{12,0,0});u.run(1000);
+    o4.game.setBossPos({0,0,0});o4.game.start(bc::StoryBossCatcher,1,true,false);v4.game.setBossPos({0,0,0});v4.game.start(bc::StoryBossCatcher,1,true,false);
+    u.run(2500);o4.game.hit(0,10.f);u.run(1500);v4.game.hit(0,15.f);u.run(1500);v4.game.hit(0,74.95f);u.run(2500);
+    CHECK(o4.game.finishes==1&&life(o4)==0.f&&o4.game.finishesAtFloor==1);   // the part was at the floor when the finishing hit landed
+    // the owner's catcher ended and its fight closed: the visitor's game is told, to end its own catcher the same way
+    u.run(1500);CHECK(v4.boss->takeOwnerDefeated());
+    // the live ending: the boss fight flag stays on through the ending cutscene with no catcher left, so the owner only closes the fight
+    Sim w;auto& o5=w.add(10,{3,0,0});auto& v5=w.add(11,{12,0,0});w.run(1000);o5.game.lingerOnFinish=true;
+    o5.game.setBossPos({0,0,0});o5.game.start(bc::StoryBossCatcher,1,true,false);v5.game.setBossPos({0,0,0});v5.game.start(bc::StoryBossCatcher,1,true,false);
+    w.run(2500);o5.game.hit(0,10.f);w.run(1500);v5.game.hit(0,15.f);w.run(1500);v5.game.hit(0,74.95f);w.run(5000);
+    CHECK(o5.game.finishes==1&&v5.boss->takeOwnerDefeated());
     // a finish that does not deliver falls back to the floor (a catcher is never written to 0)
     Sim t;auto& o2=t.add(10,{3,0,0});auto& v2=t.add(11,{12,0,0});t.run(1000);
     o2.game.setBossPos({0,0,0});o2.game.start(bc::StoryBossCatcher,1,true,false);v2.game.setBossPos({0,0,0});v2.game.start(bc::StoryBossCatcher,1,true,false);

@@ -508,7 +508,7 @@ unsigned mod_status(char* out,unsigned cap) {
           <<",\"states_taken\":"<<k.statesTaken<<",\"reports_taken\":"<<k.reportsTaken<<",\"damage_applied\":"<<k.damageApplied<<",\"stagger_applied\":"<<k.staggerApplied
           <<",\"writes\":"<<k.writes<<",\"mirror_writes\":"<<k.mirrorWrites<<",\"mirror_skipped_rate\":"<<k.mirrorSkippedRate<<",\"mirror_skipped_threshold\":"<<k.mirrorSkippedThreshold
           <<",\"hand_offs_sent\":"<<k.handOffsSent<<",\"hand_offs_taken\":"<<k.handOffsTaken<<",\"merges\":"<<k.merges
-          <<",\"refused_unknown\":"<<k.refusedUnknown<<",\"start_waits\":"<<k.startWaits<<",\"kind_mismatch\":"<<k.kindMismatch<<",\"phase_mismatch\":"<<k.phaseMismatch<<",\"misreads\":"<<k.misreads<<",\"malformed\":"<<k.malformed<<"}";}
+          <<",\"refused_unknown\":"<<k.refusedUnknown<<",\"start_waits\":"<<k.startWaits<<",\"kind_mismatch\":"<<k.kindMismatch<<",\"phase_mismatch\":"<<k.phaseMismatch<<",\"misreads\":"<<k.misreads<<",\"malformed\":"<<k.malformed<<",\"finishes\":"<<k.finishes<<",\"finish_failed\":"<<k.finishFailed<<"}";}
         o<<",\"route\":{\"on\":"<<(r.routeRun?"true":"false")<<",\"state\":\""<<(r.routeRun?mod::route::phaseName(r.routeRun->phase()):"none")<<"\",\"elapsed_ms\":"<<(r.routeRun?r.routeRun->elapsed():0)
          <<",\"progress_m\":"<<(r.routeRun?r.routeRun->progress():0)<<",\"outside_m\":"<<(r.routeRun?r.routeRun->outside():0)<<",\"reason\":\""<<(r.routeRun?r.routeRun->reason():std::string())
          <<"\",\"recording\":"<<(r.routeRecorder.on()?"true":"false")<<",\"recorded_samples\":"<<r.routeRecorder.samples()

@@ -223,7 +223,7 @@ static void finishingHit(){
     Sim s;auto& o=s.add(1,{0,0,0},true,false);auto& a=s.add(2,{5,0,0},false,true);
     s.run(1500);o.game.start(1);s.run(1500);CHECK(a.fights->joined());
     s.hit(a,99.995f);s.run(1500);
-    CHECK(o.game.finishes==1&&o.fights->counters().finishes==1&&life(o)==0.f&&o.game.unkillable==0);
+    CHECK(o.game.finishes==1&&o.fights->counters().finishes==1&&life(o)==0.f&&o.game.unkillable==0&&o.game.finishesAtFloor==1);
     Sim t;auto& o2=t.add(1,{0,0,0},true,false);auto& a2=t.add(2,{5,0,0},false,true);
     t.run(1500);o2.game.start(1);t.run(1500);CHECK(a2.fights->joined());
     o2.game.finishOk=false;t.hit(a2,99.995f);t.run(1500);

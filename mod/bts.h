@@ -68,7 +68,7 @@ public:
     // The partner's catcher lost life: the life to write to the local one, or nothing when it is not there or is
     // already going down. Never zero or less: the game only lets a catcher die on a hit of its own (Floor is left).
     std::optional<float> applied(const std::vector<Catcher>&,const Hurt&);
-    static constexpr float Floor=0.05f,Least=0.01f;
+    static constexpr float Floor=0.05f,Least=0.01f,FinishSlack=0.01f;   // FinishSlack: float noise in `was - due` (live 0.0500305 for a visitor at the floor)
 private:
     std::map<uint64_t,float> last_;
 };
