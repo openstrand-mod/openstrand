@@ -395,6 +395,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
                 if(readLooks)looksUnreadNoted=false;
                 others->outfits(readLooks,now);   // goes out with the set below, also when that set is empty
             }
+            heldWorn=mine;
             if(auto sent=others->wears(mine,now))note(("GEAR "+std::to_string(sent)+" events of this porter's "+std::to_string(mine.size())+" pieces -> other players\n").c_str());}
         stages.enter("gear mirror",mod::nowUs());
         std::vector<mod::gear::Wearer> wearers;
@@ -433,6 +434,57 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
             auto body=w.body;w.heads=[this,body]{return mod::looks::headsOf(*sampler,body);};
             wearers.push_back(std::move(w));}
         looksDress->tick(wearers,*looksApi,now,[this](const std::string& row){note(row.c_str());});
+    }
+    // What this porter holds goes out when it has held still (about four reads a second); what the other players hold is
+    // hung on their bodies' hands. Nothing is read or drawn while a game event is on or just over (gear's rule), and the
+    // props go when the setting goes (config others_held).
+    void Runtime::tickHeld(uint64_t now) {
+        if(!config.othersHeld||!config.othersGear||!others||!otherBodies){
+            if(heldHangers&&heldHangers->size())heldHangers->clear();
+            heldNoted.clear();return;}
+        auto anchor=anchorNow();
+        if(!anchor.entity||photoGuard.paused())return;
+        const bool settled=!inEvent&&now-eventOverAt>=mod::activeTimers().gearSettleMs&&anchor.pose.available;
+        // The send side: this porter's hands, read cheaply (one list, the weapons' own blocks only).
+        if(settled&&others&&now-heldReadAt>=200){heldReadAt=now;
+            std::optional<mod::held::Held> read;
+#ifdef MOD_FAKE_NETWORK
+            {const uint32_t w=fakeHands.load();mod::held::Held h{};h[mod::held::Right]={uint8_t(w),uint8_t(w>>8)};h[mod::held::Left]={uint8_t(w>>16),uint8_t(w>>24)};read=h;}
+#else
+            if(auto nodes=mod::held::weapons(*sampler,anchor.entity))read=mod::held::read(*nodes,sampler->base,[this](uint64_t e){return mod::held::resourcePath(*sampler,e);});
+#endif
+            if(read&&(!heldMine||*heldMine!=*read)){heldMine=read;note(("HELD this porter holds right "+mod::held::describe((*read)[mod::held::Right])+" left "+mod::held::describe((*read)[mod::held::Left])+"\n").c_str());}
+            if(others->helds(read,now)&&heldWorn)others->wears(heldWorn,now);   // a change goes out at once, not with the next resend
+        }
+        // The receive side.
+        std::vector<mod::held::Wearer> wearers;
+        if(!othersAway)for(auto& v:othersShown){mod::held::Wearer w;w.key=v.id;w.body=otherBodies->entity(v.id);w.held=v.held;wearers.push_back(std::move(w));}
+        if(!config.othersHeldApply){
+            // Off until proven live: what would be drawn is logged when it changes, nothing is made.
+            for(auto it=heldNoted.begin();it!=heldNoted.end();){bool here=false;for(auto& w:wearers)here=here||w.key==it->first;if(here)++it;else it=heldNoted.erase(it);}
+            for(auto& w:wearers){
+                if(!w.body||!w.held)continue;auto found=heldNoted.find(w.key);
+                if(found!=heldNoted.end()&&found->second==*w.held)continue;
+                heldNoted[w.key]=*w.held;
+                note(("HELD player "+std::to_string(w.key)+" holds right "+mod::held::describe((*w.held)[mod::held::Right])+" left "+mod::held::describe((*w.held)[mod::held::Left])+" (would draw; others_held_apply is off)\n").c_str());}
+            return;}
+        if(!heldHangers&&!heldFailed){
+            mod::held::Api api;
+#ifdef MOD_FAKE_NETWORK
+            {static std::map<uint64_t,bool> alive;
+             api.begin=[this](const mod::held::Prop&,const mod::puppet::Transform&)->uint64_t{++fakeHandBegun;return 0x50000000+fakeHandBegun.load()*0x10;};
+             api.poll=[](uint64_t t,uint64_t& e)->mod::held::Poll{e=t+8;return mod::held::Poll::Ready;};
+             api.attach=[this](uint64_t,uint64_t,const std::string&){++fakeHandProps;return true;};
+             api.visible=[](uint64_t,bool){};
+             api.end=[this](uint64_t,uint64_t e){if(e&&fakeHandProps>0)--fakeHandProps;};
+             api.alive=[](uint64_t){return true;};}
+#else
+            try{api=mod::held::nativeApi(*sampler,[this]{return gearPorter;},[this](const std::string& row){note(row.c_str());});note("HELD native calls checked\n");}
+            catch(const std::exception& e){heldFailed=true;note((std::string("HELD unavailable: ")+e.what()+"\n").c_str());return;}
+#endif
+            heldHangers=std::make_unique<mod::held::Hangers>(std::move(api),[this](uint64_t body){return gearSite(body);},true,[this](const std::string& row){note(row.c_str());});
+        }
+        if(heldHangers)heldHangers->tick(anchor.entity,wearers,now);
     }
     void Runtime::tickBodies(uint64_t now) {
         // The other players' bodies, and what is drawn on them, once per game-thread tick.

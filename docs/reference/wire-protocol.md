@@ -463,7 +463,7 @@ Bodies after the 8-byte header:
 - `FRAME`: `u64` server time; `u8` count (`1..255`); `reserved[3]`; `count` entries of: `u64` source; `u32` sequence;
   `u64` stamp; `u8` parts; `reserved`; `u16` animation bytes; `u16` state generation; `reserved[2]`; `presence[52]`
   (if bit 0); animation payload (if bit 1).
-- `STATE`: `u64` player id; `u8` kind (`1` name, `2` gear, `3` carried, `4` places; with `others_looks` the gear blob starts with one extra type `7` event whose `ref` high word is 1: the sender's suit colour, exos variation, cap and glasses, `looks.h`); `reserved`; `u16` bytes
+- `STATE`: `u64` player id; `u8` kind (`1` name, `2` gear, `3` carried, `4` places; with `others_looks` the gear blob starts with one extra type `7` event whose `ref` high word is 1: the sender's suit colour, exos variation, cap and glasses, `looks.h`); with `others_held` the blob has one more type `7` event behind it (or at its front without looks) whose `ref` high word is 2: the code and class of what the sender holds in the right and left hand, `held.h`; `reserved`; `u16` bytes
   (`1..1100`); `u32` version (nonzero); payload.
 - `SHARE`: `u64` source; `u8` kind; `reserved`; `u16` bytes; `u32` version; `u16` state generation; `reserved[2]`;
   `u32[4]` source's current versions for all four kinds; payload. Version `0` with 0 bytes means the source holds

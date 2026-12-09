@@ -698,6 +698,18 @@ record = "docs/VERIFICATION.md#alpha-for-outside-testers"
 next = "none"
 
 [[feature]]
+id = "others-held"
+name = "Weapons and tools in other players' hands"
+pillar = "both"
+area = "meeting"
+keys = ["others_held", "others_held_apply"]
+status = "In development"
+next = "live-test"
+needs = "two-pcs"
+task = "Prove in a game that a film prop hangs on a body's hand helper, follows the hand and draws; then turn others_held_apply on by default (the logic and the game-free tests are in; the native writes have never run)."
+test = "Setup: two PCs on one group server, both in the launcher's group play, the second with `others_held_apply` set to true in its mod config. Do: on the first PC draw the assault rifle, then a grenade in the other hand, then put them away. Expect: the second PC's log says what the first holds (HELD lines), and the first player's body shows a matching prop in the hand, follows the hand in walking and idle poses, and loses it when the item is put away."
+
+[[feature]]
 id = "others-vehicles"
 name = "Other players' vehicles, and riding along with J"
 pillar = "both"

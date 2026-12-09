@@ -147,6 +147,7 @@ namespace mod_runtime {
     constexpr TickRow TickGroup[]={
         Stage("carry"),
         TICK_ROW(tickCarry,Twin,tickCarry(now)),   // what this porter carries, for the other players
+        TICK_ROW(tickHeld,Twin,tickHeld(now)),   // what players hold in their hands (others_held)
         TICK_ROW(tickBoard,Game,tickBoard(now)),TICK_ROW(tickGroupEnemies,Game,tickGroupEnemies(now)),TICK_ROW(tickGroupVoidouts,Game,tickGroupVoidouts(now)),
         TICK_ROW(tickGroupOrders,Game,tickGroupOrders(now)),TICK_ROW(tickGroupReplays,Game,tickGroupReplays(now)),TICK_ROW(tickGroupRoads,Game,tickGroupRoads(now)),
         TICK_ROW(tickGroupFootpaths,Game,tickGroupFootpaths(now)),TICK_ROW(tickEntityListener,Game,tickEntityListener(now)),

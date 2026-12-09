@@ -753,6 +753,15 @@ struct Runtime final {
     std::optional<mod::gear::Site> gearSite(uint64_t body);
     void makeGears(mod::gear::Api api);
     void tickLooks(uint64_t porter,bool away,uint64_t now);
+    // What this porter holds in each hand goes to the other players, and what they hold is drawn as props in the hands of
+    // their bodies (config others_held; held.h). The native writes only with others_held_apply; without it the change is logged.
+    void tickHeld(uint64_t now);
+    std::unique_ptr<mod::held::Hangers> heldHangers;bool heldFailed=false;uint64_t heldReadAt=0,heldWorld=0;
+    std::optional<mod::gear::WornSet> heldWorn;std::optional<mod::held::Held> heldMine;std::map<uint64_t,mod::held::Held> heldNoted;
+#ifdef MOD_FAKE_NETWORK
+    // The fake world's hands (mod_test_set_held: the wire word of both hands) and the props the mod asked of the fake engine.
+    std::atomic<uint32_t> fakeHands{0};std::atomic<unsigned> fakeHandProps{0},fakeHandBegun{0};
+#endif
     // Where the copy of a backpack is (the cases hang on it). The fake world's copies have no place of their own: the body's.
     mod::Pose packPose(uint64_t pack,uint64_t body);
     uint32_t gearChurnMode=0,gearChurnLeft=0;uint64_t gearChurnAt=0;

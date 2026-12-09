@@ -112,6 +112,7 @@ public:
     bool animation(const ds::Animation&,uint64_t nowMs) override;
     size_t wears(const std::optional<gear::WornSet>&,uint64_t nowMs) override;
     void outfits(const std::optional<looks::Looks>&,uint64_t nowMs) override;
+    bool helds(const std::optional<held::Held>&,uint64_t nowMs) override;
     size_t carries(const std::optional<carry::Summary>&,const std::optional<std::vector<carryplace::Placed>>&,uint64_t nowMs) override;
     std::optional<std::array<double,3>> here() const override {if(!local_.available)return std::nullopt;return local_.state.position;}
     std::vector<others::Shown> frame(uint64_t nowMs) override;
@@ -122,7 +123,7 @@ public:
     const others::Settings& settings() const override {return settings_;}
 private:
     struct Member {
-        std::string name;std::optional<gear::WornSet> worn;std::optional<looks::Looks> outfit;std::optional<carry::Summary> carried;std::optional<std::vector<carryplace::Placed>> places;
+        std::string name;std::optional<gear::WornSet> worn;std::optional<looks::Looks> outfit;std::optional<held::Held> held;std::optional<carry::Summary> carried;std::optional<std::vector<carryplace::Placed>> places;
         std::array<uint64_t,ds::broadcast::StateKinds> revision{};bool live=false;
     };
     void admit(uint64_t id);
@@ -132,6 +133,6 @@ private:
     others::Local local_;mutable others::Counters counters_;uint64_t dropped_=0,malformed_=0,taken_[2]{},full_=0;
     std::map<uint64_t,Member> members_;std::deque<uint64_t> waiting_;
     std::array<uint8_t,ds::AnimationBoolBytes> rose_{};
-    gear::WornSender wornTx_;looks::Sender looksTx_;carry::Sender carryTx_;carryplace::Sender placeTx_;
+    gear::WornSender wornTx_;looks::Sender looksTx_;held::Sender heldTx_;carry::Sender carryTx_;carryplace::Sender placeTx_;
 };
 }

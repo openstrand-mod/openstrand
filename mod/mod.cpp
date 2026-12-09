@@ -260,6 +260,8 @@ MOD_API void mod_test_set_ride(uint64_t entity,int kind,const double* position) 
 MOD_API unsigned mod_test_parked(char* out,unsigned cap){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
     std::ostringstream o;for(auto& c:r.fakeCopies)o<<c.id<<","<<c.entity<<","<<int(c.kind)<<","<<c.at.position[0]<<","<<c.at.position[1]<<","<<c.at.position[2]<<";";
     auto t=o.str();unsigned n=unsigned(t.size());if(cap){std::memcpy(out,t.data(),std::min(n,cap-1));out[std::min(n,cap-1)]=0;}return n;}
+MOD_API void mod_test_set_held(unsigned wire) {std::lock_guard<std::mutex> lock(lifecycle);if(runtime)runtime->fakeHands=wire;}
+MOD_API unsigned mod_test_held_props() {std::lock_guard<std::mutex> lock(lifecycle);return runtime?unsigned(runtime->fakeHandProps.load()):0;}
 MOD_API void mod_test_set_gear(unsigned shown) {std::lock_guard<std::mutex> lock(lifecycle);if(runtime)runtime->fakeGear=shown;}
 MOD_API int mod_test_set_carry(const char* spec) {
     std::lock_guard<std::mutex> lock(lifecycle);if(!runtime||!spec)return 0;
