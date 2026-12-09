@@ -73,7 +73,11 @@ namespace mod_runtime {
         if(st.bound&&st.stim){
             const auto calls=pc::stim::native(*sampler);   // for the resource's head offset only (reads)
             std::array<float,3> off{0,0,0};
-            if(const uint64_t res=calls.resource?calls.resource(anchor.entity):0)if(sampler)sampler->read(res+pc::stim::ResourceOffset,off.data(),12);
+            const uint64_t res=calls.resource?calls.resource(anchor.entity):0;
+            if(res&&sampler)sampler->read(res+pc::stim::ResourceOffset,off.data(),12);
+            if(!st.resourceNoted&&anchor.entity){st.resourceNoted=true;float life=0;   // the live check of the resource: Sam+0x58 -> +0x3b0, its life (-1 for ever) and head offset
+                if(res&&sampler)sampler->read(res+pc::stim::ResourceLife,&life,4);
+                note(("PERCEIVE resource "+std::to_string(res)+" life "+std::to_string(life)+" head offset "+std::to_string(off[0])+","+std::to_string(off[1])+","+std::to_string(off[2])+"\n").c_str());}
             for(const auto& o:orders)if(o.kind==pc::Order::Release)st.stim->release(o.player,tickId);
             for(size_t i=0;i<players.size();++i){
                 const auto& p=players[i];const auto& b=bodies[i];
@@ -88,7 +92,12 @@ namespace mod_runtime {
         for(auto it=st.motion.begin();it!=st.motion.end();)it=st.tracker.holds(it->first)?std::next(it):st.motion.erase(it);
         if(now>=st.noteAt+10000&&(st.planned||st.placed)){st.noteAt=now;
             note(("PERCEIVE enemies "+std::to_string(enemies.size())+" players "+std::to_string(players.size())+" held "+std::to_string(st.tracker.held())+" planned "+std::to_string(st.planned)
-                +" placed "+std::to_string(st.placed)+(st.bound?"":(apply?" (not bound: "+st.why+")":" (group_enemy_perceive_apply is off: nothing is written)"))+"\n").c_str());}
+                +" placed "+std::to_string(st.placed)+(st.bound?"":(apply?" (not bound: "+st.why+")":" (group_enemy_perceive_apply is off: nothing is written)"))+"\n").c_str());
+            if(st.bound&&st.stim){const auto& c=st.stim->counters();   // what the game took: the stimuli made and released, the guard's calls, the sensor's picks (the live checks read these)
+                uint64_t mgr=0;int32_t pool=-1;if(sampler&&sampler->read(sampler->base+pc::stim::ManagerGlobal,&mgr,8)&&mgr)sampler->read(mgr+pc::stim::PoolOff+pc::stim::PoolCountOff,&pool,4);   // the visual pool's node count: back to its start once the stimuli are gone
+                std::string t="PERCEIVE stimuli pool count "+std::to_string(pool)+" held "+std::to_string(st.stim->count())+" made "+std::to_string(c.made)+" updated "+std::to_string(c.updated)+" released "+std::to_string(c.released)+" removed "+std::to_string(c.removed)+" lost "+std::to_string(c.lost)+" refused "+std::to_string(c.refused)+" guarded "+std::to_string(c.guarded)+" faults "+std::to_string(c.faults)+" guard calls "+std::to_string(pc::hook::guardCalls());
+                if(st.sensor){const auto k=st.sensor->counters();t+=" sensor calls "+std::to_string(k.calls)+" skipped "+std::to_string(k.skipped)+" swapped "+std::to_string(k.swapped)+" cleared "+std::to_string(k.cleared)+" picks "+std::to_string(k.picks)+" changes "+std::to_string(k.changes)+" unknown records "+std::to_string(k.unknownRecords)+" faults "+std::to_string(k.faults);}
+                note((t+"\n").c_str());}}
     }
 #ifndef _WIN32
 #pragma GCC visibility pop

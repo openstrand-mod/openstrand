@@ -17,7 +17,7 @@ struct Runtime::PerceiveState {
     std::map<uint64_t,mod::perceive::Motion> motion;
     std::unique_ptr<mod::perceive::stim::Stimuli> stim;
     std::unique_ptr<mod::perceive::Sensor> sensor;
-    bool tried=false,bound=false,hooked=false,sensorHooked=false;
+    bool tried=false,bound=false,hooked=false,sensorHooked=false,resourceNoted=false;
     uint64_t at=0,noteAt=0,planned=0,placed=0,refusedNoted=0,enemiesSeen=0;
     std::string why;   // why nothing is written to the game (the first reason)
 };

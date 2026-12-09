@@ -26,7 +26,7 @@
 namespace mod::perceive::stim {
 // Build 13300582, RVAs (research/enemy-perceive.md for the reading; game_offsets.md for the verdicts).
 constexpr uint64_t ManagerGlobal=game::AIManagerGame::Slot;   // [image+] the AI manager
-constexpr uint64_t PoolOff=0x80,LiveOff=0x88,ThreadSafeOff=0x3c398,PoolLockOff=0x1a020;   // manager+: the visual pool, its live list head, the thread-safe copy list, the pool's lock (pool+)
+constexpr uint64_t PoolOff=0x80,PoolCountOff=0x1a010,LiveOff=0x88,ThreadSafeOff=0x3c398,PoolLockOff=0x1a020;   // manager+: the visual pool, its live list head, the thread-safe copy list, the pool's lock (pool+)
 constexpr uint64_t Create=0x25249a0,Remove=0x254ce00,RefGet=0x1dde990,RemoveEntityNow=0x237b390,ProcessSensorResults=0x2e8daf0;
 constexpr uint64_t RegistryGlobal=game::GameActorManager::Slot,LocalIdSlot=0x40;   // the actor registry: vt+0x40 gives the local player's GameActorID
 // The stimulus (node 0xd0): +0x08 resource, +0x10 agent, +0x18/+0x30/+0x48 place (f64[3]; the sensor's cone reads +0x48), +0x80 life
