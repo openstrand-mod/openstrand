@@ -14176,3 +14176,19 @@ Candidate fixes: (a) skip pod and baby in the plan and use the film prop `demo_b
 b8e1a738-ff6c-3f44-beeb-0a013933d141) anchored to the spine; (b) bind the copy properly (give the baby its own customized
 mover, or copy the pod and let the game's own child list bring the baby); (c) place the props in the body's own update. Live
 check: `gear 9` (lab verb, reads only) on a body of another player standing, walking and running, with the baby shown; paste the `GEARBODY` rows.
+## Area change verbs, live (B3; RE from Stranded Together, native/mod/story_jump.cpp@937adbe)
+
+Live-proven on build 13300582 (2026-12-09, one copy, baseline story-25-order15-done), through `mod/areachange.{h,cpp}`:
+- `RequestAreaChange 0x1426368A0(session, i16 area, -1, -1)` on the game thread switches area 100 -> 200 -> 100.
+  Area manager `+0x4C` pending takes the target, `+0x48` the area about 0.35 s later; the session `+0x44C` is 2 while loading.
+- State words along a change: `Loading|SystemPause|AreaChanging` (0x30400000), then `Loading|SystemPause`, then `Setup|SystemPause`
+  (0x14000000, session `+0x44C` 0), then `Setup|SystemPause|WaitCloseLoadingScreen` (0x20014000000). Bit 41 comes about 0.1 s
+  AFTER Setup|SystemPause, so Setup|SystemPause alone is not the end.
+- `OnPressAccept 0x143258EB0(null)` once bit 41 held 2.5 s (2558 ms measured) closes the screen: gs goes to Setup, then to the
+  idle word 0x800000000 about 3 s later. The whole change took about 10 s.
+- Disproved: the order 16 hypothesis "the teleport leaves +0x48 at another area". At Port KC after the teleport +0x48 was already 100.
+  At the harbour gate (-1958,-755) `ldfn_00130_is_near_107` = 1 but none of the `ldfp_00130_demo_finished_Cs02s03300/03400/03600`
+  facts or `demo_playing` facts, no cutscene bit 0x40, within 40 s; the same after an area bounce 200 -> 100 (fallback tried once).
+  Order 16's arrival cutscenes are therefore NOT unblocked by the area manager state; the cause is elsewhere.
+- Batch-1 B3 rows now live-proven: RequestAreaChange args and result, pending/area fields, the loading-screen state words, the Accept
+  and its settle. Not proven: arrival pose (+0x58), the trigger-volume theory.
