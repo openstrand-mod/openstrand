@@ -13,7 +13,7 @@ namespace mod_runtime {
     void Runtime::crowdStart(uint64_t self,ds::broadcast::Client::Send send){
         if(!config.others||!self)return;
         mod::others::Settings s;s.self=self;s.cap=config.others;s.build=mod::WireBuild;s.nickname=config.nickname;
-        s.gear=config.othersGear;s.outfit=config.othersLooks;s.held=config.othersHeld;s.carry=config.othersCarry!=0;
+        s.gear=config.othersGear;s.outfit=config.othersLooks;s.held=config.othersHeld;s.gearLooks=config.othersGearLooks;s.carry=config.othersCarry!=0;
         ds::broadcast::ClientConfig c;c.soloPresence=mod::soloPresence(config);c.token=config.relayKey;c.nickname=ds::relay::nicknameText(config.nickname)?config.nickname:std::string();
         c.helloMs=mod::activeTimers().relayHelloMs;c.silentMs=mod::activeTimers().relaySilentMs;
         c.show=config.showOthers=="nobody"?ds::broadcast::Show::Nobody:config.showOthers=="friends"?ds::broadcast::Show::Friends:ds::broadcast::Show::Everyone;

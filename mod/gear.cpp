@@ -203,6 +203,22 @@ WornSet worn(const std::vector<Node>& nodes,uint64_t image){
     for(auto& p:plan(nodes,image))for(size_t i=0;i<nodes.size();++i)if(nodes[i].entity==p.source){out.push_back({helperHash(p.helper),ordinalOf(nodes,i)});break;}
     return out;
 }
+std::vector<uint64_t> wornSources(const std::vector<Node>& nodes,uint64_t image){
+    std::vector<uint64_t> out;
+    for(auto& p:plan(nodes,image))out.push_back(p.source);
+    return out;
+}
+uint64_t sourceFor(const std::vector<Node>& nodes,uint64_t image,const Worn& id){
+    for(size_t i=0;i<nodes.size();++i){
+        if(!copyable(nodes[i],image))continue;
+#ifndef MUTANT_GEAR_SOURCE_ORDINAL
+        if(helperHash(nodes[i].helper)==id.helper&&ordinalOf(nodes,i)==id.ordinal)return nodes[i].entity;
+#else
+        if(helperHash(nodes[i].helper)==id.helper)return nodes[i].entity;
+#endif
+    }
+    return 0;
+}
 namespace {
 // The porter's weapon entities: his direct children of DSWeaponEntity's class, shown or hidden, in list order.
 std::vector<size_t> weaponNodes(const std::vector<Node>& nodes,uint64_t image){
@@ -280,6 +296,11 @@ std::vector<ds::CargoEvent> WornSender::observe(const std::optional<WornSet>& re
 #endif
     resend_=false;sent_=candidate_;haveSent_=true;lastSend_=now;
     return encode(sent_,++generation_);
+}
+std::vector<std::pair<uint64_t,uint64_t>> Mirror::copies() const {
+    std::vector<std::pair<uint64_t,uint64_t>> out;
+    for(size_t i=0;i<pieces_.size()&&i<made_.size();++i)if(made_[i].entity)out.push_back({pieces_[i].source,made_[i].entity});
+    return out;
 }
 size_t Mirror::made() const {size_t n=0;for(auto& m:made_)n+=m.entity!=0;return n;}
 bool sourceWorn(const discovery::Sampler& s,uint64_t porter,uint64_t entity){

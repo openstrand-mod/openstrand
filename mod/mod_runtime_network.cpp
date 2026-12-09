@@ -395,6 +395,10 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
                 if(readLooks)looksUnreadNoted=false;
                 others->outfits(readLooks,now);   // goes out with the set below, also when that set is empty
             }
+            if(config.othersGearLooks){
+                // How each of this porter's pieces looks and his BB, in the order of the set below; goes out with it.
+                others->gearLooks(mod::gearlook::read(*sampler,mod::gear::wornSources(nodes,sampler->base),anchor.entity),now);
+            }
             heldWorn=mine;
             if(auto sent=others->wears(mine,now))note(("GEAR "+std::to_string(sent)+" events of this porter's "+std::to_string(mine.size())+" pieces -> other players\n").c_str());}
         stages.enter("gear mirror",mod::nowUs());
@@ -415,6 +419,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
         gears->hold(!settled);   // no copy is made from the porter's gear while an event is on or just over
         gears->tick(anchor.entity,wearers);
         tickLooks(anchor.entity,othersAway,now);
+        tickGearLooks(anchor.entity,othersAway,now);
     }
     // The looks other players sent, on their bodies (config others_looks; looks.h): the suit colour, the exos variation, the
     // cap and the glasses, one step per body every 250 ms. Not while the bodies are away for an event.
@@ -485,6 +490,57 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
             heldHangers=std::make_unique<mod::held::Hangers>(std::move(api),[this](uint64_t body){return gearSite(body);},true,[this](const std::string& row){note(row.c_str());});
         }
         if(heldHangers)heldHangers->tick(anchor.entity,wearers,now);
+    }
+
+    // The gear looks other players sent, on the copies of their gear (config others_gearlooks; gearlook.h): variations and
+    // shader variables of each piece, and the pod's light from the BB's stress, one change per body every 250 ms. A body's pieces
+    // are found through the set that came with the looks: the piece of this porter that set names is what the copy was made from.
+    void Runtime::tickGearLooks(uint64_t porter,bool away,uint64_t now) {
+        if(!config.othersGearLooks||!gears||!otherBodies||!porter){
+            if(glDress&&glDress->size()&&glApi)glDress->tick({},*glApi,now,{});
+            glNoted.clear();return;}
+        if(now-glAt<mod::gearlook::Dress::StepMs)return;
+        glAt=now;
+        std::vector<mod::gearlook::Dressers::Wearer> wearers;std::vector<mod::gear::Node> nodes;bool haveNodes=false;
+        if(!away)for(auto& v:othersShown){
+            if(!v.gearLooks||!v.worn||v.gearLooks->empty())continue;
+            if(!haveNodes){nodes=gearNodes(porter);haveNodes=true;}
+            const auto copies=gears->copies(v.id);
+            mod::gearlook::Dressers::Wearer w;w.key=v.id;w.looks=v.gearLooks;
+            auto copyOf=[&](uint64_t source){for(auto& c:copies)if(c.first==source)return c.second;return uint64_t(0);};
+            for(auto& p:v.gearLooks->pieces){
+                if(p.index>=v.worn->size())continue;
+                uint64_t source=mod::gear::sourceFor(nodes,sampler->base,(*v.worn)[p.index]),copy=copyOf(source);
+                if(source&&copy)w.targets.push_back({p.index,copy,source,mod::gearlook::isPodEntity(*sampler,copy)});
+            }
+            // The pod's copy takes the BB's light, whether or not the sender said anything else about the pod.
+            if(v.gearLooks->bb)for(auto& c:copies){
+                if(!mod::gearlook::isPodEntity(*sampler,c.second))continue;
+                bool listed=false;for(auto& t:w.targets)listed=listed||t.copy==c.second;
+                if(!listed)w.targets.push_back({0xfe,c.second,c.first,true});
+                break;}
+            if(!w.targets.empty())wearers.push_back(std::move(w));
+        }
+        if(!config.othersGearLooksApply){
+            // Off until proven live: what would be done is logged when it changes, nothing is written.
+            for(auto it=glNoted.begin();it!=glNoted.end();){bool here=false;for(auto& w:wearers)here=here||w.key==it->first;if(here)++it;else it=glNoted.erase(it);}
+            for(auto& w:wearers){
+                auto found=glNoted.find(w.key);
+                if(found!=glNoted.end()&&found->second==*w.looks)continue;
+                glNoted[w.key]=*w.looks;
+                size_t variations=0,vars=0;for(auto& p:w.looks->pieces){variations+=p.variations.size();vars+=p.vars.size();}
+                note(("GEARLOOK player "+std::to_string(w.key)+" shows "+std::to_string(variations)+" variations and "+std::to_string(vars)+" variables on "+std::to_string(w.looks->pieces.size())+" pieces"
+                    +(w.looks->bb?std::string(", BB ")+(w.looks->bb->pct==mod::gearlook::PctUnknown?std::string("?"):std::to_string(w.looks->bb->pct))+" percent":std::string())+" ("+std::to_string(w.targets.size())+" copies found; would apply; others_gearlooks_apply is off)\n").c_str());}
+            return;}
+        if(!glDress)glDress=std::make_unique<mod::gearlook::Dressers>();
+#ifndef MOD_FAKE_NETWORK
+        if(!glApi&&!glFailed){
+            try{glApi=std::make_unique<mod::gearlook::Api>(mod::gearlook::nativeApi(*sampler,[this](const mod::gearlook::Target& t){return std::vector<uint64_t>{t.copy,t.source,gearPorter};}));note("GEARLOOK native calls checked\n");}
+            catch(const std::exception& e){glFailed=true;note((std::string("GEARLOOK unavailable: ")+e.what()+"\n").c_str());}
+        }
+#endif
+        if(!glApi)return;
+        glDress->tick(wearers,*glApi,now,[this](const std::string& row){note(row.c_str());});
     }
     void Runtime::tickBodies(uint64_t now) {
         // The other players' bodies, and what is drawn on them, once per game-thread tick.

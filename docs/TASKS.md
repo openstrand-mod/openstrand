@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 74 | 0 | 0 | 0 | 0 | 74 |
+| [New — please test](#new--please-test) | 75 | 0 | 0 | 0 | 0 | 75 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 2 | 12 | 6 | 1 | 76 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 141 | 2 | 12 | 6 | 2 | 163 |
+| All | 142 | 2 | 12 | 6 | 2 | 164 |
 
 ## New — please test
 
@@ -151,6 +151,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Weapons and tools in other players' hands (`others_held`, `others_held_apply`)** (id `others-held`): In development; needs two PCs. [status](../STATUS.md#others-held)
   - Task: Prove in a game that a film prop hangs on a body's hand helper, follows the hand and draws; then turn others_held_apply on by default (the logic and the game-free tests are in; the native writes have never run).
   - Test: Setup: two PCs on one group server, both in the launcher's group play, the second with `others_held_apply` set to true in its mod config. Do: on the first PC draw the assault rifle, then a grenade in the other hand, then put them away. Expect: the second PC's log says what the first holds (HELD lines), and the first player's body shows a matching prop in the hand, follows the hand in walking and idle poses, and loses it when the item is put away.
+- **Gear looks and the BB light on other players' bodies (`others_gearlooks`, `others_gearlooks_apply`)** (id `others-gearlooks`): In development; needs two PCs. [status](../STATUS.md#others-gearlooks)
+  - Task: Prove in a game that a copy takes the variations and shader variables the sender's piece has (the backpack's paint, the rain cover, the shields) and that the pod's copy changes its light with the sender's stress; then turn others_gearlooks_apply on by default (the logic and the game-free tests are in; the native writes have never run).
+  - Test: Setup: two PCs on one group server, both in the launcher's group play, the second with `others_gearlooks_apply` set to true in its mod config, the first with a backpack in a colour the second does not have (a gold or silver one, or a different rain cover level). Do: look at the first player's body on the second PC; then raise the first player's BB stress (fight, fall or run in the rain). Expect: the second PC's log says what the first shows (GEARLOOK lines) and the body's backpack and cover look as on the first PC; the pod's light changes with the stress, or the log says the pod took the variables without a visible change.
 - **Other players' vehicles driven as real vehicles (`vehicle_drive`, `vehicle_drive_apply`)** (id `vehicle-drive`): In development; needs two PCs. [status](../STATUS.md#vehicle-drive) · [reference](reference/features/vehicle-drive.md)
   - Task: Drive a truck and a bike with `vehicle_drive_apply` on and check the other player's copy drives with turning wheels and no teleport jitter; unknown whether a requested truck makes an entity and the sign of the body yaw rate and steering axis.
   - Test: Setup: both games with `others_vehicles`, `parked_vehicles` and `vehicle_drive_apply` on in a hand-written `mod.json` (not in the launcher). Do: one drives a truck for 300 m with turns, then a bike, then gets off. Expect: on the other screen the vehicle drives with turning wheels and no jumps, stays within a metre of the real one at speed, and stands where the driver got off.

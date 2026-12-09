@@ -134,6 +134,8 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `save_guard` | bool | false | With `passenger_key` and `others_vehicles`: no save is written while a passenger rides at a seat; the launcher writes true in a group | [doc](features/vehicles.md) |
 | `others_held` | bool | false | What each other player holds in the hands, drawn as props on his body; requires `others_gear`; the launcher sets it for players | [doc](features/others.md#other-players-gear-and-carried-cases) |
 | `others_held_apply` | bool | false | The native calls that make and hang those props; requires `others_held`; off until proven in a game, then the change is only logged | [doc](features/others.md#other-players-gear-and-carried-cases) |
+| `others_gearlooks` | bool | false | How each piece of another player's gear looks (variations, shader variables) and his BB's stress as the pod's light; requires `others_gear`; the launcher sets it for players | [doc](features/others.md#gear-looks-and-the-bb-pod-light) |
+| `others_gearlooks_apply` | bool | false | The native calls that change a copy's variations and variables; requires `others_gearlooks`; off until proven in a game, then the change is only logged | [doc](features/others.md#gear-looks-and-the-bb-pod-light) |
 | `shot_sync` | bool | true | Other players' gunfire replayed on every screen with the game's own CreateBullet from their drawn bodies, harmless to this world (their own game decides damage); a replay that hits your Sam lands only in hostile mode, capped | [doc](features/shot-sync.md) |
 | `partner_tag` | bool | false | Other players' names over their bodies; requires `puppet_probe` | [doc](features/others.md) |
 | `partner_poses` | bool | true | A downed or caught other player in the game's own poses; false: laid flat | [doc](features/others.md) |
@@ -403,6 +405,8 @@ Values and combinations:
 - `others_weapon is "hand", "holster" or a helper name HLP_...`
 - `others_weapon requires others_gear (the weapon is one of the copies on the body)`
 - `others_carry requires others_gear (the cases hang on the copy of the backpack)`
+- `others_gearlooks requires others_gear (the gear looks go with the gear set)`
+- `others_gearlooks_apply requires others_gearlooks`
 - `others_gear requires others and the game provider`
 - `virtual_pad requires a ticking mod (self_tick or game_thread), no discovery and required true`
 - `discovery is exclusive with self_tick and presence`
