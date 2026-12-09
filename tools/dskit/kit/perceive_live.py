@@ -30,23 +30,23 @@ CT = M.CT
 STAGE = 'engage_s0'
 
 
-def ds(tag, slot, *words, timeout=120):
+def cmd(tag, slot, *words, timeout=120):
     import storyplay as sp
-    return sp.ds(tag, slot, *words)
+    return sp.cmd(tag, slot, *words)
 
 
-def log(tag, slot, n=0):
+def modlog(tag, slot, n=0):
     import storyplay as sp
     return sp._modlog(tag, slot)
 
 
 def ask(tag, slot, line, end, secs=15):
-    mark = len(log(tag, slot))
-    ds(tag, slot, 'cmd', 'puppet.cargo', *line.split())
+    mark = len(modlog(tag, slot))
+    cmd(tag, slot, 'cmd', 'puppet.cargo', *line.split())
     end_at = time.monotonic() + secs
     while time.monotonic() < end_at:
         time.sleep(0.3)
-        tail = log(tag, slot)[mark:]
+        tail = modlog(tag, slot)[mark:]
         if re.search(end, tail, re.M):
             return tail
     return ''
@@ -100,25 +100,25 @@ def main(argv):
     chk = lambda n, ok: report['checks'].__setitem__(n, bool(ok))
     for who, f, line in [('both', 'puppet.job', 'unload'), ('both', 'puppet.ride', 'on')]:
         for s in ((0, 1) if who == 'both' else (int(who[1]),)):
-            ds(tag, s, 'cmd', f, *line.split())
+            cmd(tag, s, 'cmd', f, *line.split())
     for s in (0, 1):   # the spawn registry given back (the smoke's mreset 60) so a second run in the same session starts clean
         ask(tag, s, 'mreset 60', r'^MRESET row=done\b', 75)
-    ds(tag, 1, 'cmd', 'puppet.cargo', 'godmode on')
-    ds(tag, 0, 'cmd', 'puppet.cargo', 'godmode on')
+    cmd(tag, 1, 'cmd', 'puppet.cargo', 'godmode on')
+    cmd(tag, 0, 'cmd', 'puppet.cargo', 'godmode on')
     for s, p in ((0, P['start0']), (1, P['start1'])):
-        ds(tag, s, 'cmd', 'puppet.ride', 'goto ' + CT.words(p))
+        cmd(tag, s, 'cmd', 'puppet.ride', 'goto ' + CT.words(p))
     time.sleep(12)
     for s in (0, 1):
-        ds(tag, s, 'cmd', 'puppet.job', f'load {M.JOBS[STAGE]} coop')
+        cmd(tag, s, 'cmd', 'puppet.job', f'load {M.JOBS[STAGE]} coop')
     time.sleep(6)
-    ds(tag, 0, 'cmd', 'puppet.job', 'go')
+    cmd(tag, 0, 'cmd', 'puppet.job', 'go')
     time.sleep(6)
-    ds(tag, 0, 'cmd', 'puppet.ride', 'goto ' + CT.words(P['area']))
+    cmd(tag, 0, 'cmd', 'puppet.ride', 'goto ' + CT.words(P['area']))
     # the member's place from s0's game
     member, tags = None, [None, None]
     end = time.monotonic() + 45
     while time.monotonic() < end and not member:
-        t = log(tag, 0, 3000)
+        t = modlog(tag, 0, 3000)
         posted = CT.pick(CT.posted(t), remote=False, games='all')
         if posted:
             tags[0] = posted['tag']
@@ -130,21 +130,21 @@ def main(argv):
     chk('member_listed', member)
     if not member:
         print(json.dumps(report)); return 1
-    copy = CT.pick(CT.posted(log(tag, 1, 3000)), remote=True, games='all')
+    copy = CT.pick(CT.posted(modlog(tag, 1, 3000)), remote=True, games='all')
     tags[1] = copy and copy['tag']
     report['values']['tags'] = tags
     if pin:   # the target Sam B (s1) NEAR metres from the member, the host A (s0) FAR metres the other way, the member pinned to A's game
         a_pos = [member[0] - far_m, member[1], member[2]]
         b_pos = [member[0] + near_m, member[1], member[2]]
         for s in (0, 1):
-            ds(tag, s, 'cmd', 'puppet.cargo', f'authority give tag {tags[s]} member 0 201')
-        ds(tag, 1, 'cmd', 'puppet.cargo', 'godmode off')
+            cmd(tag, s, 'cmd', 'puppet.cargo', f'authority give tag {tags[s]} member 0 201')
+        cmd(tag, 1, 'cmd', 'puppet.cargo', 'godmode off')
     else:
         a_pos = [member[0] + near_m, member[1], member[2]]
         b_pos = [member[0] - far_m, member[1], member[2]]
     near, farp = a_pos, b_pos
-    ds(tag, 0, 'cmd', 'puppet.ride', 'goto ' + CT.words(a_pos))
-    ds(tag, 1, 'cmd', 'puppet.ride', 'goto ' + CT.words(b_pos))
+    cmd(tag, 0, 'cmd', 'puppet.ride', 'goto ' + CT.words(a_pos))
+    cmd(tag, 1, 'cmd', 'puppet.ride', 'goto ' + CT.words(b_pos))
     time.sleep(10)
     rows = []
     end = time.monotonic() + secs
@@ -164,14 +164,14 @@ def main(argv):
                          blood_b=p1 and p1.get('blood'), blood_a=p0 and p0.get('blood'), alert_vars_host_game=alerts))
         bloods.append(p1 and p1.get('blood', {}).get('current'))
     report['values']['rows'] = rows
-    held_line = [l for l in perceive_lines(log(tag, 0)) if l.startswith('PERCEIVE stimuli')][-1:] or ['']
+    held_line = [l for l in perceive_lines(modlog(tag, 0)) if l.startswith('PERCEIVE stimuli')][-1:] or ['']
     report['values']['counters_while_held'] = held_line[0]
     # B goes away (400 m further west): A's game releases the stimulus (step 1 and 2) and the pool's node count falls by one
-    ds(tag, 1, 'cmd', 'puppet.ride', 'goto ' + CT.words([farp[0] - 400.0, farp[1], farp[2]]))
+    cmd(tag, 1, 'cmd', 'puppet.ride', 'goto ' + CT.words([farp[0] - 400.0, farp[1], farp[2]]))
     time.sleep(40)
-    t0 = log(tag, 0, 6000)
+    t0 = modlog(tag, 0, 6000)
     report['values']['perceive_lines_s0'] = perceive_lines(t0)[-12:]
-    report['values']['perceive_lines_s1'] = perceive_lines(log(tag, 1, 6000))[-4:]
+    report['values']['perceive_lines_s1'] = perceive_lines(modlog(tag, 1, 6000))[-4:]
     seps = [r['a_to_b'] for r in rows if r['a_to_b'] is not None]
     bs = [r['sam_b_to_member'] for r in rows if r['sam_b_to_member'] is not None]
     as_ = [r['sam_a_to_member'] for r in rows if r['sam_a_to_member'] is not None]
@@ -187,7 +187,7 @@ def main(argv):
     else:
         chk('sam_a_near_member', bool(as_) and max(as_) <= near_m + 10.0)
     chk('sam_b_blood_kept', bool(bloods) and all(b is not None for b in bloods) and min(bloods) >= max(bloods) - 1e-6)
-    allp = perceive_lines(log(tag, 0))
+    allp = perceive_lines(modlog(tag, 0))
     res = [l for l in allp if l.startswith('PERCEIVE resource')]
     cnt = [l for l in allp if l.startswith('PERCEIVE stimuli')]
     num = lambda line, name: (lambda m: int(float(m.group(1))) if m else None)(re.search(name + r' (-?[0-9.]+)', line))
@@ -219,8 +219,8 @@ def main(argv):
     if out:
         Path(out).write_text(text)
     print(text)
-    ds(tag, 0, 'cmd', 'puppet.job', 'abandon'); ds(tag, 1, 'cmd', 'puppet.job', 'abandon')
-    ds(tag, 0, 'cmd', 'puppet.job', 'unload'); ds(tag, 1, 'cmd', 'puppet.job', 'unload')
+    cmd(tag, 0, 'cmd', 'puppet.job', 'abandon'); cmd(tag, 1, 'cmd', 'puppet.job', 'abandon')
+    cmd(tag, 0, 'cmd', 'puppet.job', 'unload'); cmd(tag, 1, 'cmd', 'puppet.job', 'unload')
     return 0 if ok else 1
 
 
