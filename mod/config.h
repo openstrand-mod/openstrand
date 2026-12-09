@@ -48,6 +48,8 @@ struct Config {
     bool groupBossHiggs=false,groupBossCliff=false; // UNVERIFIED human health readers; off until checked live
     uint64_t groupBossHiggsUnitRva=0x3e2b878,groupBossCliffUnitRva=0x3e2a8b0; // exact actor-unit vtable RVAs (both measured live)
     // What other players are shown with besides body, pose and name (others.h). Shown only: nothing of the world.
+    bool othersGearLooks=false;      // others_gearlooks (with others_gear): other players' gear variations and shader variables, and the BB's pod light (gearlook.h)
+    bool othersGearLooksApply=false; // others_gearlooks_apply (with others_gearlooks): the native calls that change a copy's variations and variables; off until proven live
     bool othersLooks=false;    // others_looks (with others_gear): other players' suit colour, exos variation, cap and glasses on their bodies (looks.h); native calls not run live
     bool othersGear=false;     // the gear each other player wears, copied onto that player's body (gear.h, Mirrors); not run live
     unsigned othersCarry=0;    // with others_gear: the carried cases of the nearest N other players (cargo_stack.h, Stacks); 0: off; not run live

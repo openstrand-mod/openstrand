@@ -98,6 +98,12 @@ int main() {
      auto g=mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_carry\":4"));assert(g.othersGear&&g.othersCarry==4);
      assert(mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_looks\":true")).othersLooks&&!mod::parseConfig(withKeys(o,"\"others_gear\":true")).othersLooks);
      assert(refused(withKeys(o,"\"others_looks\":true"))&&refused(withKeys(o,"\"others_gear\":true,\"others_looks\":1")));   // looks go with the gear set
+     // The gear looks (gearlook.h) go with the gear set, and their native writes with them.
+     assert(mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_gearlooks\":true")).othersGearLooks&&!mod::parseConfig(withKeys(o,"\"others_gear\":true")).othersGearLooks);
+     assert(refused(withKeys(o,"\"others_gearlooks\":true"))&&refused(withKeys(o,"\"others_gear\":true,\"others_gearlooks\":1")));
+     {auto a=mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_gearlooks\":true,\"others_gearlooks_apply\":true"));assert(a.othersGearLooks&&a.othersGearLooksApply);}
+     assert(!mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_gearlooks\":true")).othersGearLooksApply);
+     assert(refused(withKeys(o,"\"others_gear\":true,\"others_gearlooks_apply\":true")));   // the apply key needs the feature
      assert(mod::parseConfig(withKeys(o,"\"others_gear\":true")).othersCarry==0&&mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_carry\":8")).othersCarry==8);
      assert(mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_carry\":32")).othersCarry==32);   // a crowd of stand-ins
      assert(refused(withKeys(o,"\"others_gear\":true,\"others_carry\":33")));assert(refused(withKeys(o,"\"others_carry\":4")));

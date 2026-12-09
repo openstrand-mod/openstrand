@@ -740,6 +740,7 @@ struct Runtime final {
     // (config others_gear: what that player wears, as that player sent it).
     std::filesystem::path gearCommand;std::unique_ptr<mod::gear::Mirrors> gears;bool gearOn=false;uint64_t gearPorter=0;
     // Other players' looks on those bodies (config others_looks; looks.h): one dress per body, the game's calls checked once.
+    std::unique_ptr<mod::gearlook::Dressers> glDress;std::unique_ptr<mod::gearlook::Api> glApi;bool glFailed=false;uint64_t glAt=0;std::map<uint64_t,mod::gearlook::Looks> glNoted;
     std::unique_ptr<mod::looks::Dressers> looksDress;std::unique_ptr<mod::looks::Api> looksApi;bool looksFailed=false,looksUnreadNoted=false;
 #ifdef MOD_FAKE_NETWORK
     // The fake world's gear: this porter has a backpack and a wrist cuff as direct children, each shown or hidden
@@ -753,6 +754,9 @@ struct Runtime final {
     std::optional<mod::gear::Site> gearSite(uint64_t body);
     void makeGears(mod::gear::Api api);
     void tickLooks(uint64_t porter,bool away,uint64_t now);
+    // Other players' gear looks and the BB's pod light on those bodies (config others_gearlooks; gearlook.h): one dress per body.
+    // Without others_gearlooks_apply what would be done is only logged (the native calls are not proven in a game).
+    void tickGearLooks(uint64_t porter,bool away,uint64_t now);
     // Where the copy of a backpack is (the cases hang on it). The fake world's copies have no place of their own: the body's.
     mod::Pose packPose(uint64_t pack,uint64_t body);
     uint32_t gearChurnMode=0,gearChurnLeft=0;uint64_t gearChurnAt=0;

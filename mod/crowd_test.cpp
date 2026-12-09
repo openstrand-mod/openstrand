@@ -21,13 +21,13 @@ std::vector<ds::CargoEvent> join(std::vector<ds::CargoEvent> a,const std::vector
 struct Player {
     uint64_t id=0;world::RelayAddress address;uint64_t offset=0;std::array<double,3> at{};bool frozen=false,gated=false;
     std::unique_ptr<crowd::Crowd> crowd;std::unique_ptr<bc::Client> bare;
-    std::optional<gear::WornSet> worn;std::optional<looks::Looks> outfit;std::optional<carry::Summary> carried;std::optional<std::vector<carryplace::Placed>> placed;
+    std::optional<gear::WornSet> worn;std::optional<looks::Looks> outfit;std::optional<gearlook::Looks> gearLooks;std::optional<carry::Summary> carried;std::optional<std::vector<carryplace::Placed>> placed;
     std::map<uint64_t,others::Shown> seen;std::map<uint64_t,unsigned> pulsesFrom,cartsFrom;
 };
 struct Sim {
     struct Datagram {bool up=false;world::RelayAddress address;std::vector<uint8_t> bytes;};
     uint64_t now=100000;std::deque<Datagram> queue;std::vector<std::unique_ptr<Player>> players;
-    bool gear=false,carry=false,outfit=false;size_t cap=8;
+    bool gear=false,carry=false,outfit=false,gearLooks=false;size_t cap=8;
     static world::RelayConfig relayConfig(){world::RelayConfig c;c.token="k";c.seed=7;c.maxPlayers=64;return c;}
     world::Relay relay{relayConfig(),[this](const world::RelayAddress& to,const uint8_t* d,size_t n){queue.push_back({false,to,{d,d+n}});}};
     uint64_t clock(const Player& p) const {return now+p.offset;}
@@ -36,7 +36,7 @@ struct Sim {
         auto address=p->address;auto send=[this,address](const uint8_t* d,size_t n){queue.push_back({true,address,{d,d+n}});};
         bc::ClientConfig c;c.token="k";c.nickname="Porter "+std::to_string(id);c.id=id;c.build=Build;   // the server puts only the same build near
         if(bare)p->bare=std::make_unique<bc::Client>(c,send);
-        else{others::Settings s;s.self=id;s.cap=cap;s.build=Build;s.nickname=c.nickname;s.gear=gear;s.outfit=outfit;s.carry=carry;
+        else{others::Settings s;s.self=id;s.cap=cap;s.build=Build;s.nickname=c.nickname;s.gear=gear;s.outfit=outfit;s.gearLooks=gearLooks;s.carry=carry;
              p->crowd=std::make_unique<crowd::Crowd>(s,c,send,[](const std::string&){});}
         players.push_back(std::move(p));return *players.back();}
     others::Local local(const Player& p) const {
@@ -48,7 +48,7 @@ struct Sim {
             auto t=clock(*p);
             if(p->bare){p->bare->setPosition(p->at);if(!p->frozen)p->bare->setLocal(local(*p).state,true,false,t,false);p->bare->tick(t);p->bare->takeEvents();continue;}
             if(!p->frozen)p->crowd->local(local(*p));
-            p->crowd->outfits(p->outfit,t);p->crowd->wears(p->worn,t);p->crowd->carries(p->carried,p->placed,t);
+            p->crowd->outfits(p->outfit,t);p->crowd->gearLooks(p->gearLooks,t);p->crowd->wears(p->worn,t);p->crowd->carries(p->carried,p->placed,t);
             p->crowd->tick(t);
         }
         size_t due=queue.size();
@@ -238,8 +238,45 @@ void whole(){
     CHECK(a2.seen.count(9)&&!a2.seen[9].worn&&a2.crowd->counters().malformed==1&&a2.crowd->counters().gear==0);
 }
 }
+// How the gear looks (gearlook.h) rides behind the looks event and in front of the gear set, within the blob: Ann shows a full
+// 24-piece set with looks, Bob shows gear with the looks of two pieces and the BB, Cee takes none of it, Dee sends none.
+void gearLooksShown(){
+    Sim sim;sim.gear=true;sim.outfit=true;sim.gearLooks=true;
+    auto& a=sim.add(1,{0,0,0});auto& b=sim.add(2,{5,0,0});sim.gearLooks=false;auto& c=sim.add(3,{0,0,8});
+    gearlook::Looks lb;gearlook::Piece p0;p0.index=0;p0.variations={0x1122334455667788ull};
+    gearlook::Piece p1;p1.index=1;gearlook::Var v;v.hash=0x3a3714ed;v.count=1;v.half[0]=0x4d80;p1.vars={v};
+    lb.pieces={p0,p1};lb.bb=gearlook::Bb{40,gearlook::FlagPod};
+    b.gearLooks=lb;b.outfit=looks::Looks{};b.outfit->suit=9;
+    b.worn=gear::WornSet{{gear::helperHash("HLP_Hcuf"),0},{gear::helperHash("HLP_Head"),1}};
+    gear::WornSet full;for(unsigned i=0;i<gear::MaxPieces;++i)full.push_back({gear::helperHash("HLP_"+std::to_string(i)),0});
+    gearlook::Looks la;for(uint8_t i=0;i<gear::MaxPieces;++i){gearlook::Piece p;p.index=i;p.variations={uint64_t(i)+1};la.pieces.push_back(p);}
+    la.bb=gearlook::Bb{100,gearlook::FlagPod};
+    a.worn=full;a.gearLooks=la;a.outfit=looks::Looks{};
+    c.worn=b.worn;c.gearLooks=lb;
+    sim.run(9000);
+    // Bob's looks arrive whole beside the looks event and the whole set.
+    CHECK(a.seen.count(2)&&a.seen[2].gearLooks&&*a.seen[2].gearLooks==lb&&a.seen[2].worn&&a.seen[2].worn->size()==2&&a.seen[2].outfit&&a.seen[2].outfit->suit==9);
+    // Ann's does not all fit with a 24-piece set (the blob keeps one event free): what fits is whole pieces from the front, the BB first.
+    CHECK(b.seen.count(1)&&b.seen[1].worn&&b.seen[1].worn->size()==gear::MaxPieces&&b.seen[1].gearLooks&&b.seen[1].gearLooks->bb&&b.seen[1].gearLooks->bb->pct==100);
+    CHECK(b.seen[1].gearLooks->pieces.size()+1+gear::MaxPieces+1+1<=crowd::MaxEvents+1&&!b.seen[1].gearLooks->pieces.empty()&&b.seen[1].gearLooks->pieces.size()<gear::MaxPieces);
+    CHECK(b.seen[1].gearLooks->pieces[0]==la.pieces[0]);
+    // Cee does not take them (the setting is off) but takes the set; Cee's own looks are not sent.
+    CHECK(c.seen.count(1)&&c.seen[1].worn&&!c.seen[1].gearLooks&&a.seen.count(3)&&a.seen[3].worn&&!a.seen[3].gearLooks);
+    // A change that holds goes out again with the set whole; a flicker does not.
+    lb.bb=gearlook::Bb{75,gearlook::FlagPod};b.gearLooks=lb;sim.run(4000);
+    CHECK(a.seen[2].gearLooks&&a.seen[2].gearLooks->bb->pct==75&&a.seen[2].worn&&a.seen[2].worn->size()==2);
+    auto flick=lb;flick.bb->pct=5;b.gearLooks=flick;sim.run(500);b.gearLooks=lb;sim.run(4000);CHECK(a.seen[2].gearLooks->bb->pct==75);
+    // Looks that stop (an older game, or nothing to say) mean nothing sent: the next set carries none.
+    b.gearLooks=gearlook::Looks{};sim.run(4000);CHECK(!a.seen[2].gearLooks||a.seen[2].gearLooks->empty());
+}
+// A malformed gear look (an index past the set) is dropped, not the set.
+void gearLooksMalformed(){
+    gearlook::Looks l;gearlook::Piece p;p.index=7;p.variations={1};l.pieces={p};
+    auto events=gearlook::encode(l,10);auto set=gear::encode(gear::WornSet{{gear::helperHash("HLP_A"),0}},1);
+    CHECK(!gearlook::decode(events,set.size()));
+}
 int main(){
-    blobs();shown();looksShown();looksWithoutGear();cap();quiet();pulses();whole();
+    blobs();shown();looksShown();looksWithoutGear();gearLooksShown();gearLooksMalformed();cap();quiet();pulses();whole();
     if(failures){std::fprintf(stderr,"crowd: %u checks failed\n",failures);return 1;}
     std::puts("crowd: blobs, three players with and without gear and cases, the cap, quiet and back, pulses, whole sets passed");
     return 0;

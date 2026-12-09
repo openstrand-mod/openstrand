@@ -698,6 +698,18 @@ record = "docs/VERIFICATION.md#alpha-for-outside-testers"
 next = "none"
 
 [[feature]]
+id = "others-gearlooks"
+name = "Gear looks and the BB light on other players' bodies"
+pillar = "both"
+area = "meeting"
+keys = ["others_gearlooks", "others_gearlooks_apply"]
+status = "In development"
+next = "live-test"
+needs = "two-pcs"
+task = "Prove in a game that a copy takes the variations and shader variables the sender's piece has (the backpack's paint, the rain cover, the shields) and that the pod's copy changes its light with the sender's stress; then turn others_gearlooks_apply on by default (the logic and the game-free tests are in; the native writes have never run)."
+test = "Setup: two PCs on one group server, both in the launcher's group play, the second with `others_gearlooks_apply` set to true in its mod config, the first with a backpack in a colour the second does not have (a gold or silver one, or a different rain cover level). Do: look at the first player's body on the second PC; then raise the first player's BB stress (fight, fall or run in the rain). Expect: the second PC's log says what the first shows (GEARLOOK lines) and the body's backpack and cover look as on the first PC; the pod's light changes with the stress, or the log says the pod took the variables without a visible change."
+
+[[feature]]
 id = "others-vehicles"
 name = "Other players' vehicles, and riding along with J"
 pillar = "both"

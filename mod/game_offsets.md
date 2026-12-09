@@ -53,6 +53,7 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
     - [A weapon on another player's body](#a-weapon-on-another-players-body)
     - [Suit colour, exos variation, cap and glasses on another player's body](#suit-colour-exos-variation-cap-and-glasses-on-another-players-body)
     - [The baby floating outside the pod](#the-baby-floating-outside-the-pod)
+    - [Gear looks and the BB pod light](#gear-looks-and-the-bb-pod-light)
   - [The partner's own body: the engine's spawn path, read from RTTI](#the-partners-own-body-the-engines-spawn-path-read-from-rtti)
   - [The game's death and drag poses on the body](#the-games-death-and-drag-poses-on-the-body)
   - [Mirroring the porter's animation controls](#mirroring-the-porters-animation-controls)
@@ -14254,3 +14255,40 @@ docs/real-partner-body.md sections 13 and 20, @937adbe).
   sends and `LOOKS this porter's outfit cannot be read ...` when the porter, inventory or streaming control do not check out (the
   one way static reading found for "nothing sent": the game-free test shows an empty gear set carries the looks, so a sender
   without any `GEAR n events` line either never reached the worn read (loading, event, pose not available) or cannot read the outfit).
+
+### Gear looks and the BB pod light
+
+**Evidence:** static, RE atlas (`re.py type`, `code.py c|dis|disp|imm`), 2026-12-10; the function bytes read from the pinned
+executable (SHA-256 9d5306d7...). Nothing called in a game. Code: `gearlook.h`, `gearlook.cpp`, `gearlook_test.cpp`. Source and
+credit: Stranded Together (native/mod/gear_look.cpp, bb_state.cpp, bb_rules.hpp and docs/real-partner-body.md section 13 at
+937adbe), whose addresses are the same build's with `0x140000000` taken off; each verdict below is ours.
+
+| Address or layout | What | Verdict |
+|---|---|---|
+| `ArtPartsVariation` component, vtable `0x3cf4850` (size 0x58) | resource at `+0x30`, owner `+0x48`; the "applied" byte at `+0x50` is read by the component's update `0x22bb6c0` (1 byte) and removal `0x22bb320` | Layout from RTTI; the applied byte is the partner's reading, consistent with those reads. (from Stranded Together, native/mod/gear_look.cpp@937adbe) |
+| `ArtPartsVariationResource`, vtable `0x3cf4798` | `ObjectUUID` (GUID) at `+0x08`; arrays `ReplaceTextureSet`, `ReplaceShaderVariable`, `OnMesh`, `OffMesh` | Confirmed (RTTI). |
+| `0x22bc100` ApplyArtPartsVariation | `(entity, resource)`: `AddComponentFromResource 0x234ae90(entity, resource, 1)` then `0x22bae20` | Confirmed (decompile); already pinned by looks.h. |
+| `ArtPartsData` vtable `0x3cf2b18` at entity `+0x180` | shader variable component at `+0xf0` (linked back at its `+0x80`) | Confirmed: the cap colour function `0x284aa30` makes it with `0x22b03c0` and writes both links (`0x284aa8d..0x284aa9d`). |
+| `ArtPartsShaderVariableComponent`, vtable `0x3cf4bc0` (size 0x88) | entries: count `+0x50`, array `+0x58`, 0x28 bytes each: u64 key (low word the hash, high word `((kind<<9 \| part)<<9 \| a)<<9 \| b` with 9-bit fields, so `part = key>>32>>18 & 0x1ff`), u32 hash, 4 floats at `+0xc`, count byte at `+0x1c`, removed byte at `+0x20` | Confirmed against the decompiles of add `0x22bd420`, exists `0x22bd8c0`, set `0x22bdcc0` (the stride 0x28 and the removed flag appear in them). |
+| `0x22b03c0` | find the entity's shader variable component in its list (`+0x90`) or make and add one | Confirmed (decompile). |
+| `0x22bd420`, `0x22bd8c0`, `0x22bdcc0` | add / exists / set `(component, u32* hash, f32* values, count, part)` | Confirmed (decompile); first bytes pinned in `gearlook.cpp` (wildcards on the cookie displacement). |
+| `0x2716f60` | the BB's own rule: stress `[Sam+0x54c0]+0x4334` divided by the maximum `+0xfb0` below 1.0, with the flag byte `+0x45dd & 2` | Stress and maximum confirmed. |
+| Pod entity at inventory `+0x4d48`; its "black" bit at inventory `+0x4c81` mask 8 | the partner's reading | **Unverified.** `+0x4d48` is read in about twenty functions but none was identified as the pod. `0x2716f60` checks a different byte (`[inventory+0x4d30]+0x1d9 & 8`, "not blacked out") and `+0x4c81` is a bitfield whose bits are copied to other state (`0x27bfb62`: the bit at `+0x4c81` shifted into `+0x55d`, mask 8): the mask 8 as "black" is not confirmed. A wrong black bit only turns the pod's light off. |
+| Light shader variables `0x0978e0a1` (colour) and `0x2b11751d` (intensity) | the partner says Sam's visual update `0x14272a070` uses them | **Disagree / unverified.** The only immediates of these hashes in the executable are in vehicle code (`0x2f82020`, `0x2f8b3f0` DSVehicleTruck, `0x2f581a0`, `0x2f59e40`); none in Sam's code. The pod may use other variables or an ArtPartsVariation (`DSBBPodComponentResource.ArtPartsVariations` at `+0x58`, `DSBBPodCinematicDollCustomizationComponentResource.ArtPartsVariations`). |
+
+What the mod does: the sender reads each shown piece's applied variation components and live shader variable entries (owner and
+back links checked, removed entries and the camera's dither `0x42a726aa` and the suit colour `0x2967e719` left out), the BB's
+percent and the pod's presence. The receiver finds each wanted variation resource among the resources of this porter's own piece,
+its copy and this porter (applied variation components' resources, and the references the components' own resources hold in
+their first 0x200 bytes), applies it with `0x22bc100` and removes an unwanted one with `0x235b910`, then adds or sets the shader
+variables. It never loads a resource.
+
+Open questions, each for a live look (`others_gearlooks_apply`):
+
+- That the receiver's own piece, copy and porter hold the sender's variation resources (the partner needed the accessory table, the
+  item infos, the backpack and baggage configurations as well; those sources are not searched yet): the log says
+  `variation 0x... on piece N is not held by this game`.
+- That a variation change keeps the shader variables (the mod sets them again after any change it finds).
+- That the pod's copy shows anything for the light variables (see the table), and which byte is the pod's black bit.
+- That `0x22bd420` may be called on a copy whose ArtPartsData has no entries yet (the partner added only while the component held
+  fewer than 48 entries: the mod's limit too).

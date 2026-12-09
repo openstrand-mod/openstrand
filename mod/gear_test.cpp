@@ -217,6 +217,10 @@ int main(){
         auto pf=planFor(nodes,Image,theirs);
         CHECK(pf.size()==2&&pf[0].source==p.backpack&&pf[1].source==p.armour2&&pf[1].helper=="HLP_Waist_l_armor");
         CHECK(planFor(nodes,Image,{}).empty());
+        // The pieces behind the identities, for the gear looks (gearlook.h): in the order of worn(), and found again by identity.
+        auto sources=wornSources(nodes,Image);
+        CHECK(sources.size()==w.size()&&sources.size()==2&&sources[1]==p.backpack&&sources[0]==sourceFor(nodes,Image,w[0])&&sourceFor(nodes,Image,w[1])==p.backpack);
+        CHECK(sourceFor(nodes,Image,{helperHash("HLP_Waist_l_armor"),1})==p.armour2&&sourceFor(nodes,Image,{helperHash("HLP_Backpack"),3})==0&&sourceFor(nodes,Image,{helperHash("HLP_DeadBody_3rd"),0})==0&&sourceFor({},Image,w[0])==0);
         // Wire round trip, an empty set, and a broken run (another generation in the middle) dropped.
         WornReceiver rx;std::optional<WornSet> got;
         for(auto& e:encode(theirs,5)){CHECK(e.type==GearWireType);auto r=rx.feed(e);if(r)got=r;}

@@ -127,6 +127,8 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `show_others` | string `everyone`, `friends`, `nobody` | `everyone` | Who of the players near this player is shown | [doc](#a-group-config) |
 | `others` | integer 0..32 | 0 | The most other players shown; 0: off | [doc](features/others.md) |
 | `others_gear` | bool | false | Each other player's gear copied onto his body | [doc](features/others.md#other-players-gear-and-carried-cases) |
+| `others_gearlooks` | bool | false | How each piece of another player's gear looks (variations, shader variables) and his BB's stress as the pod's light; requires `others_gear`; the launcher sets it for players | [doc](features/others.md#gear-looks-and-the-bb-pod-light) |
+| `others_gearlooks_apply` | bool | false | The native calls that change a copy's variations and variables; requires `others_gearlooks`; off until proven in a game, then the change is only logged | [doc](features/others.md#gear-looks-and-the-bb-pod-light) |
 | `partner_tag` | bool | false | Other players' names over their bodies; requires `puppet_probe` | [doc](features/others.md) |
 | `partner_poses` | bool | true | A downed or caught other player in the game's own poses; false: laid flat | [doc](features/others.md) |
 | `partner_animation` | bool | true | The other players' own animation controls on their bodies | [doc](features/others.md) |
@@ -356,6 +358,8 @@ Values and combinations:
 - `others_weapon is "hand", "holster" or a helper name HLP_...`
 - `others_weapon requires others_gear (the weapon is one of the copies on the body)`
 - `others_carry requires others_gear (the cases hang on the copy of the backpack)`
+- `others_gearlooks requires others_gear (the gear looks go with the gear set)`
+- `others_gearlooks_apply requires others_gearlooks`
 - `others_gear requires others and the game provider`
 - `virtual_pad requires a ticking mod (self_tick or game_thread), no discovery and required true`
 - `discovery is exclusive with self_tick and presence`

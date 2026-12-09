@@ -1,0 +1,312 @@
+// Gear looks (gearlook.h): half floats, the wire events, reading a piece and the BB from fake memory laid out like the game's,
+// the variation resources a game holds, the sender's hold, the BB tiers, and the dressing of copies in a fake world (variations
+// added and removed, shader variables set again after a variation change, a piece with nothing sent left alone, the pod's light).
+#include "gearlook.h"
+#include <cmath>
+#include <cstdio>
+#include <map>
+#include <set>
+#include "../common/test_support.h"
+using namespace mod::gearlook;
+
+namespace {
+constexpr uint64_t Image=0x140000000;
+struct Mem : testsup::FlatMemory {
+    uint64_t next=0x1000;
+    Mem():FlatMemory(0x10000000,0x200000){}
+    uint64_t alloc(size_t n){uint64_t a=base+next;next+=(n+15)&~size_t(15);return a;}
+    mod::discovery::Sampler sampler{reader(),Image};
+};
+struct Entry {uint32_t hash;uint16_t part;uint8_t count;float v[4];uint8_t removed=0;};
+// A resource of the variation kind with a GUID.
+uint64_t variationResource(Mem& m,uint8_t seed){
+    uint64_t r=m.alloc(0x80);m.put(r,Image+VariationResourceVtable);uint8_t g[16];for(unsigned i=0;i<16;++i)g[i]=uint8_t(seed+i);m.put_bytes(r+ResourceGuid,g,16);return r;
+}
+uint64_t idOf(uint8_t seed){uint8_t g[16];for(unsigned i=0;i<16;++i)g[i]=uint8_t(seed+i);return guidId(g);}
+// An entity with components: the variation components given and a shader variable component with the entries.
+struct Piece1 {
+    uint64_t entity=0,apd=0,sv=0,array=0;uint32_t count=0;
+    std::vector<uint64_t> comps;
+};
+Piece1 makePiece(Mem& m,const std::vector<std::pair<uint8_t,uint8_t>>& variations,const std::vector<Entry>& entries,bool withSv=true,uint64_t ownerOverride=0){
+    Piece1 p;p.entity=m.alloc(0x200);p.array=m.alloc(8*16);
+    for(auto& [seed,applied]:variations){
+        uint64_t c=m.alloc(0x60);m.put(c,Image+VariationVtable);m.put(c+ComponentOwner,ownerOverride?ownerOverride:p.entity);
+        m.put(c+ComponentResource,variationResource(m,seed));m.put<uint8_t>(c+VariationApplied,applied);p.comps.push_back(c);
+    }
+    m.put<uint32_t>(p.entity+mod::gear::ComponentCount,uint32_t(p.comps.size()));m.put(p.entity+mod::gear::ComponentArray,p.array);
+    for(size_t i=0;i<p.comps.size();++i)m.put(p.array+8*i,p.comps[i]);
+    p.apd=m.alloc(0x140);m.put(p.apd,Image+ApdVtable);m.put(p.apd+ApdOwner,p.entity);m.put(p.entity+EntityApd,p.apd);
+    if(withSv){
+        p.sv=m.alloc(0x90);m.put(p.sv,Image+SvVtable);m.put(p.sv+SvApd,p.apd);m.put(p.apd+ApdSv,p.sv);
+        uint64_t arr=m.alloc(SvEntrySize*(entries.size()+1));m.put<int32_t>(p.sv+SvCount,int32_t(entries.size()));m.put(p.sv+SvEntries,arr);
+        for(size_t i=0;i<entries.size();++i){
+            uint8_t b[SvEntrySize]{};uint64_t key=uint64_t(entries[i].part)<<18<<32|entries[i].hash;std::memcpy(b,&key,8);std::memcpy(b+8,&entries[i].hash,4);
+            std::memcpy(b+0xc,entries[i].v,16);b[0x1c]=entries[i].count;b[0x20]=entries[i].removed;m.put_bytes(arr+SvEntrySize*i,b,SvEntrySize);
+        }
+    }
+    return p;
+}
+Var var(uint32_t hash,uint16_t part,std::vector<float> v){
+    Var x;x.hash=hash;x.part=part;x.count=uint8_t(v.size());for(size_t i=0;i<v.size();++i)x.half[i]=*toHalf(v[i]);return x;
+}
+Piece piece(uint8_t index,std::vector<uint64_t> variations,std::vector<Var> vars){
+    Piece p;p.index=index;p.variations=std::move(variations);p.vars=std::move(vars);
+    std::sort(p.variations.begin(),p.variations.end());std::sort(p.vars.begin(),p.vars.end(),[](const Var& a,const Var& b){return std::make_pair(a.hash,a.part)<std::make_pair(b.hash,b.part);});
+    return p;
+}
+// A fake game: each copy's applied variations and shader variables, and what was called.
+struct World {
+    std::map<uint64_t,std::vector<uint64_t>> variations;std::map<uint64_t,std::vector<Var>> vars;std::set<uint64_t> alive;
+    std::map<uint64_t,uint64_t> held;   // id -> resource this game holds
+    unsigned adds=0,removes=0,sets=0;bool refuseSet=false;uint64_t nextResource=0x9000;std::map<uint64_t,uint64_t> resourceId;
+    Api api(){Api a;
+        a.valid=[this](uint64_t e){return alive.count(e)!=0;};
+        a.applied=[this](uint64_t e){auto v=variations[e];std::sort(v.begin(),v.end());return v;};
+        a.resolve=[this](const Target&,uint64_t id)->uint64_t{auto it=held.find(id);if(it==held.end())return 0;resourceId[it->second]=id;return it->second;};
+        a.add=[this](uint64_t e,uint64_t r){++adds;variations[e].push_back(resourceId[r]);vars[e].clear();return true;};   // a variation rebuilds the materials
+        a.remove=[this](uint64_t e,uint64_t id){auto& v=variations[e];auto it=std::find(v.begin(),v.end(),id);if(it==v.end())return false;v.erase(it);++removes;vars[e].clear();return true;};
+        a.vars=[this](uint64_t e){return vars[e];};
+        a.setVar=[this](uint64_t e,const Var& v){if(refuseSet)return false;++sets;auto& list=vars[e];
+            auto it=std::find_if(list.begin(),list.end(),[&](const Var& o){return o.sameKey(v);});if(it!=list.end())*it=v;else list.push_back(v);return true;};
+        return a;}
+};
+// Runs the dress every StepMs.
+uint64_t run(Dress& d,World& w,Api& a,const std::vector<Target>& targets,const Looks& looks,uint64_t from,uint64_t ms,std::vector<std::string>* log=nullptr){
+    uint64_t t=from;(void)w;
+    for(;t<from+ms;t+=Dress::StepMs)d.step(targets,looks,a,t,[&](const std::string& row){if(log)log->push_back(row);});
+    return t;
+}
+}
+int main(){
+    // ---- half floats ----
+    {
+        for(float f:{0.f,1.f,-1.f,0.5f,22.f,2.5f,0.04f,65504.f,-65504.f,0.15f,1000.f}){
+            auto h=toHalf(f);CHECK(h);
+            float back=fromHalf(*h);CHECK(std::fabs(back-f)<=std::fabs(f)*0.001f+1e-6f);
+            CHECK(*toHalf(back)==*h);   // a half goes back to itself
+        }
+        CHECK(*toHalf(22.f)==0x4d80&&fromHalf(0x4d80)==22.f&&*toHalf(1.f)==0x3c00&&*toHalf(-2.f)==0xc000);
+        CHECK(!toHalf(NAN)&&!toHalf(INFINITY)&&!toHalf(-INFINITY)&&!toHalf(70000.f));
+        CHECK(*toHalf(1e-9f)==0);   // under the smallest half
+        // The mutant that lets NaN through is the lack of this check; the wire refuses a NaN half itself (below).
+    }
+    // ---- the wire ----
+    {
+        Looks l;l.pieces={piece(0,{idOf(1),idOf(2)},{var(0x3a3714ed,AllParts,{22.f}),var(0x11111111,3,{0.25f,0.5f,0.75f,1.f})}),piece(5,{},{var(0x22222222,0,{2.5f})}),piece(23,{0xfedcba9876543210ull},{})};
+        l.bb=Bb{45,FlagPod};
+        auto events=encode(l,40);
+        CHECK(events.size()==1+2+2+1+1);
+        for(auto& e:events){CHECK(e.type==WireType&&isEvent(e)&&e.ref<(1ull<<53)&&std::fabs(e.position[0])<100000.&&std::fabs(e.yaw)<3.15);}
+        CHECK((events[0].ref>>32)==5&&(events[1].ref>>32)==3&&(events[3].ref>>32)==4);   // the BB first, then variations, then variables
+        auto back=decode(events,24);CHECK(back&&*back==l);
+        CHECK(back->pieces[2].variations[0]==0xfedcba9876543210ull&&back->bb->pct==45);
+        // Only some events fit: the BB and the first piece's items come first, the rest is left out.
+        auto few=encode(l,3);CHECK(few.size()==3&&(few[0].ref>>32)==5&&(few[1].ref>>32)==3&&(few[2].ref>>32)==3);
+        auto fewBack=decode(few,24);CHECK(fewBack&&fewBack->pieces.size()==1&&fewBack->pieces[0].variations.size()==2&&fewBack->bb);
+        CHECK(encode(l,0).empty());
+        // Not ours: gear, looks (high word 1), held items (2), another type, a mark past 5.
+        ds::CargoEvent e;e.type=WireType;e.item=7;e.ref=5;CHECK(!isEvent(e));
+        e.ref=1ull<<32;CHECK(!isEvent(e));e.ref=2ull<<32;CHECK(!isEvent(e));e.ref=6ull<<32;CHECK(!isEvent(e));
+        e.type=6;e.ref=MarkVar;CHECK(!isEvent(e));
+        // Malformed: an index at or past the set, a repeat, too many for a piece, a spare value, no values, a NaN half, a second BB.
+        Looks one;one.pieces={piece(3,{idOf(9)},{})};auto ev=encode(one,40);
+        CHECK(decode(ev,4)&&!decode(ev,3));
+        auto twice=ev;twice.push_back(ev[0]);CHECK(!decode(twice,4));
+        Looks many;many.pieces={piece(0,{1,2,3,4},{})};auto manyEv=encode(many,40);CHECK(manyEv.size()==4&&!decode(manyEv,1));
+        Looks vars;vars.pieces={piece(0,{},{var(1,0,{1.f}),var(2,0,{1.f}),var(3,0,{1.f}),var(4,0,{1.f}),var(5,0,{1.f}),var(6,0,{1.f}),var(7,0,{1.f})})};
+        CHECK(!decode(encode(vars,40),1));
+        Looks sp;sp.pieces={piece(0,{},{var(1,0,{1.f})})};Piece p0=sp.pieces[0];p0.vars[0].half[2]=0x3c00;   // a value past the count
+        Looks spare;spare.pieces={p0};CHECK(encode(spare,40).empty());   // the encoder skips it...
+        auto sv=encode(sp,40);CHECK(sv.size()==1&&decode(sv,1));
+        Looks two;two.pieces={piece(0,{},{var(1,0,{1.f,2.f})})};auto tv=encode(two,40);CHECK(tv.size()==1&&decode(tv,1));
+        tv[0].ref=(tv[0].ref&~(7ull<<5))|(1ull<<5);CHECK(!decode(tv,1));   // ...and the decoder refuses one a sender patched: a second value with a count of one
+        tv[0].ref=(tv[0].ref&~(7ull<<5));CHECK(!decode(tv,1));              // a count of none
+        Looks nan;nan.pieces={piece(0,{},{var(1,0,{1.f})})};nan.pieces[0].vars[0].half[0]=0x7e00;CHECK(encode(nan,40).empty());   // a NaN half is not sent either
+        {
+            Looks b2;b2.bb=Bb{20,FlagPod};auto bev=encode(b2,5);auto two=bev;two.push_back(bev[0]);CHECK(!decode(two,1));
+            Looks bad;bad.bb=Bb{101,FlagPod};CHECK(!decode(encode(bad,5),1));
+            Looks bad2;bad2.bb=Bb{20,uint8_t(FlagPod|0x40)};CHECK(!decode(encode(bad2,5),1));
+            Looks nopod;nopod.bb=Bb{20,0};CHECK(!decode(encode(nopod,5),1));
+            Looks unknown;unknown.bb=Bb{PctUnknown,FlagPod};auto u=decode(encode(unknown,5),1);CHECK(u&&u->bb&&u->bb->pct==PctUnknown);
+        }
+        CHECK(decode({},0)&&decode({},0)->empty());
+    }
+    // ---- reading a piece ----
+    {
+        Mem m;
+        auto p=makePiece(m,{{10,1},{20,1},{30,0}},{{0x3a3714ed,0x1ff,1,{22,0,0,0}},{0x42a726aa,0x1ff,1,{1,0,0,0}},{0x2967e719,0x1ff,1,{9,0,0,0}},
+            {0x33333333,4,3,{0.5f,0.25f,1.f,0}},{0x44444444,0x1ff,1,{3,0,0,0},1}});
+        auto r=readPiece(m.sampler,p.entity,7);
+        std::vector<uint64_t> expect={idOf(10),idOf(20)};std::sort(expect.begin(),expect.end());
+        CHECK(r&&r->index==7&&r->variations==expect);   // the applied ones, not the one with applied 0
+        CHECK(r->vars.size()==2);   // not the camera's dither, not the suit colour, not a removed entry
+        bool ok=false;for(auto& v:r->vars)if(v.hash==0x33333333){ok=v.part==4&&v.count==3&&fromHalf(v.half[0])==0.5f&&v.half[3]==0;}
+        CHECK(ok);
+        // A component of another entity, a missing ArtPartsData, a shader component that does not point back.
+        auto other=makePiece(m,{{40,1}},{},true,0x1234);CHECK(readPiece(m.sampler,other.entity,0)->variations.empty());
+        auto bare=makePiece(m,{{50,1}},{},false);auto rb=readPiece(m.sampler,bare.entity,0);CHECK(rb&&rb->vars.empty()&&rb->variations.size()==1);
+        auto bad=makePiece(m,{},{{1,0,1,{1,0,0,0}}});m.put<uint64_t>(bad.sv+SvApd,uint64_t(5));CHECK(readPiece(m.sampler,bad.entity,0)->vars.empty());
+        auto none=makePiece(m,{},{});CHECK(readPiece(m.sampler,none.entity,0)->empty());
+        CHECK(!readPiece(m.sampler,0,0)&&!readPiece(m.sampler,p.entity,mod::gear::MaxPieces));
+        // Too many are cut to the limits, a count of 5 is not an entry.
+        std::vector<Entry> lots;for(unsigned i=0;i<9;++i)lots.push_back({0x100+i,0x1ff,1,{1,0,0,0}});lots.push_back({0x999,0x1ff,5,{1,0,0,0}});
+        auto many=makePiece(m,{{1,1},{2,1},{3,1},{4,1},{5,1}},lots);auto rm=readPiece(m.sampler,many.entity,0);
+        CHECK(rm&&rm->vars.size()==MaxVars&&rm->variations.size()==MaxVariations);
+        // read(): only pieces with something to say, by index.
+        Looks l=read(m.sampler,{p.entity,none.entity,bare.entity},0);CHECK(l.pieces.size()==2&&l.pieces[0].index==0&&l.pieces[1].index==2&&!l.bb);
+    }
+    // ---- the BB ----
+    {
+        Mem m;uint64_t porter=m.alloc(0x6000),params=m.alloc(0x8400),inv=m.alloc(0x5000),pod=m.alloc(0x200),arr=m.alloc(32),comp=m.alloc(0x40);
+        m.put(porter+PorterParams,params);m.put(porter+PorterInventory,inv);m.put(params,Image+ParamsVtable);m.put(params+ComponentOwner,porter);
+        m.put(inv,Image+mod::gear::InventoryVtable);m.put(inv+ComponentOwner,porter);m.put(inv+InventoryPod,pod);
+        m.put<uint32_t>(pod+mod::gear::ComponentCount,1);m.put(pod+mod::gear::ComponentArray,arr);m.put(arr,comp);m.put(comp,Image+PodVtable);
+        m.put<float>(params+ParamStress,37.f);m.put<float>(params+ParamMax,100.f);
+        auto b=readBb(m.sampler,porter);CHECK(b&&b->pct==35&&b->flags==FlagPod);   // 37 percent, in steps of 5
+        m.put<float>(params+ParamStress,38.f);CHECK(readBb(m.sampler,porter)->pct==40);
+        m.put<float>(params+ParamStress,250.f);CHECK(readBb(m.sampler,porter)->pct==100);
+        m.put<float>(params+ParamStress,-3.f);CHECK(readBb(m.sampler,porter)->pct==0);
+        m.put<uint8_t>(inv+InventoryBlack,BlackMask);CHECK(readBb(m.sampler,porter)->flags==(FlagPod|FlagBlack));
+        m.put<uint8_t>(inv+InventoryBlack,0x10);CHECK(readBb(m.sampler,porter)->flags==FlagPod);
+        m.put<float>(params+ParamMax,0.f);CHECK(readBb(m.sampler,porter)->pct==PctUnknown);
+        m.put<float>(params+ParamMax,100.f);
+        // No pod, a pod entity that is not one, other components.
+        m.put<uint64_t>(inv+InventoryPod,0);CHECK(!readBb(m.sampler,porter));m.put(inv+InventoryPod,pod);
+        m.put(comp,Image+0x1234);CHECK(!readBb(m.sampler,porter));m.put(comp,Image+PodVtable);
+        m.put(params+ComponentOwner,uint64_t(1));CHECK(!readBb(m.sampler,porter));m.put(params+ComponentOwner,porter);
+        m.put(inv+ComponentOwner,uint64_t(1));CHECK(!readBb(m.sampler,porter));
+    }
+    // ---- the BB's tiers and light ----
+    {
+        Tier t=Tier::Calm;auto step=[&](uint8_t pct){t=tierOf(Bb{pct,FlagPod},t);return t;};
+        CHECK(step(10)==Tier::Calm&&step(34)==Tier::Calm&&step(35)==Tier::Uneasy&&step(30)==Tier::Uneasy&&step(29)==Tier::Calm);   // back below 30
+        CHECK(step(69)==Tier::Uneasy&&step(70)==Tier::Stressed&&step(65)==Tier::Stressed&&step(64)==Tier::Uneasy&&step(100)==Tier::Stressed);
+        CHECK(tierOf(Bb{80,uint8_t(FlagPod|FlagBlack)},Tier::Calm)==Tier::Out&&tierOf(Bb{80,0},Tier::Calm)==Tier::Out);
+        CHECK(tierOf(Bb{PctUnknown,FlagPod},Tier::Stressed)==Tier::Calm);
+        auto calm=lightOf(Tier::Calm),stressed=lightOf(Tier::Stressed),out=lightOf(Tier::Out);
+        CHECK(calm.on&&stressed.on&&out.on&&out.intensity==0&&stressed.rgb[0]==1.0f&&stressed.rgb[1]<calm.rgb[1]&&stressed.intensity>calm.intensity);
+        auto vars=lightVars(stressed);CHECK(vars.size()==2&&vars[0].hash==HashLightColour&&vars[0].count==3&&vars[1].hash==HashLightIntensity&&vars[1].count==1&&fromHalf(vars[1].half[0])==2.5f);
+        CHECK(lightVars(Light{}).empty());
+        CHECK(std::string(tierName(Tier::Out))=="not working");
+    }
+    // ---- the variation resources a game holds ----
+    {
+        Mem m;
+        auto p=makePiece(m,{{10,1}},{});   // one applied
+        // A component whose resource holds a pointer and an array of variation resources.
+        uint64_t c=m.alloc(0x60),res=m.alloc(0x200),r1=variationResource(m,60),r2=variationResource(m,70),r3=variationResource(m,80),data=m.alloc(32);
+        m.put(c,Image+0x1234);m.put(c+ComponentOwner,p.entity);m.put(c+ComponentResource,res);
+        m.put(p.array+8,c);m.put<uint32_t>(p.entity+mod::gear::ComponentCount,2);
+        m.put(res+0x20,r1);m.put<uint32_t>(res+0x40,2);m.put<uint32_t>(res+0x44,4);m.put(res+0x48,data);m.put(data,r2);m.put(data+8,r3);
+        auto found=resourcesOf(m.sampler,{p.entity});
+        CHECK(found.size()==4&&found.count(idOf(10))&&found.at(idOf(60))==r1&&found.at(idOf(70))==r2&&found.at(idOf(80))==r3);
+        CHECK(resourcesOf(m.sampler,{0}).empty()&&resourcesOf(m.sampler,{}).empty());
+        // A pointer to something else is not taken.
+        m.put(res+0x20,uint64_t(Image+0x5000));CHECK(!resourcesOf(m.sampler,{p.entity}).count(idOf(60)));
+    }
+    // ---- the sender ----
+    {
+        Sender s;Looks a;a.pieces={piece(0,{idOf(1)},{})};Looks b;b.pieces={piece(0,{idOf(2)},{})};
+        CHECK(!s.due(std::nullopt,0,false));
+        CHECK(!s.due(a,0,false)&&!s.due(a,1000,false)&&s.due(a,2000,false)&&!s.due(a,3000,false));   // held 2 s, then once
+        CHECK(!s.due(b,4000,false)&&!s.due(a,5000,false)&&!s.due(b,5001,false)&&s.due(b,7001,false));   // a flicker back and forth never goes out
+        CHECK(s.due(b,8000,true)&&!s.due(b,9000,false));   // a resend
+        CHECK(s.sent()&&*s.sent()==b);
+    }
+    // ---- dressing copies ----
+    {
+        const uint64_t A=idOf(1),B=idOf(2),C=idOf(3);
+        auto setup=[&](World& w){w.alive={0x100,0x200};w.held={{A,0x5001},{B,0x5002}};};
+        // A variation added, the unwanted one removed, the variables set after the variation change.
+        {
+            World w;setup(w);auto api=w.api();Dress d;std::vector<std::string> log;
+            w.variations[0x100]={C};
+            Looks l;l.pieces={piece(2,{A,B},{var(0x3a3714ed,AllParts,{22.f})})};
+            std::vector<Target> targets={{2,0x100,0x900,false}};
+            // Nothing happens before the settle time...
+            d.step(targets,l,api,1000,nullptr);CHECK(w.adds==0&&w.removes==0&&w.sets==0);
+            run(d,w,api,targets,l,1250,Dress::SettleMs-250);CHECK(w.adds==0&&w.removes==0);
+            // ...then one change a step: the unwanted off first, each wanted on, the variables last.
+            uint64_t t=run(d,w,api,targets,l,1250+Dress::SettleMs-250,Dress::StepMs,&log);CHECK(w.removes==1&&w.adds==0);
+            t=run(d,w,api,targets,l,t,Dress::StepMs,&log);CHECK(w.removes==1&&w.adds==1&&w.sets==0);
+            t=run(d,w,api,targets,l,t,Dress::StepMs,&log);CHECK(w.adds==2&&w.sets==0);
+            t=run(d,w,api,targets,l,t,Dress::StepMs,&log);CHECK(w.sets==1&&w.vars[0x100].size()==1);
+            std::vector<uint64_t> want={A,B};std::sort(want.begin(),want.end());auto got=w.variations[0x100];std::sort(got.begin(),got.end());CHECK(got==want);
+            CHECK(d.counters().adds==2&&d.counters().removes==1&&d.counters().vars==1);
+            // Nothing more once it holds, also over a long time.
+            t=run(d,w,api,targets,l,t,6000);CHECK(w.adds==2&&w.removes==1&&w.sets==1&&d.counters().again==0);
+            // The game rebuilds the materials (the variable is gone): set again at the next check.
+            w.vars[0x100].clear();t=run(d,w,api,targets,l,t,Dress::RecheckMs+Dress::StepMs*2);CHECK(w.sets==2&&d.counters().again==1);
+            // A new copy is dressed again.
+            w.alive.insert(0x300);targets[0].copy=0x300;t=run(d,w,api,targets,l,t,Dress::SettleMs+Dress::StepMs*6);CHECK(w.adds==4&&w.sets==3);
+        }
+        // A variation this game does not hold: left out, said once per retry, and nothing is removed for it.
+        {
+            World w;setup(w);auto api=w.api();Dress d;std::vector<std::string> log;
+            w.variations[0x100]={C};
+            Looks l;l.pieces={piece(0,{0xabcdef},{})};std::vector<Target> targets={{0,0x100,0x900,false}};
+            uint64_t t=run(d,w,api,targets,l,1000,3000,&log);
+            CHECK(w.adds==0&&w.removes==0&&d.counters().unresolved==1&&log.size()==1);
+            t=run(d,w,api,targets,l,t,Dress::RetryMs+1000,&log);CHECK(d.counters().unresolved==2&&w.removes==0);
+        }
+        // A piece the sender said nothing about is left as it is (the copy's own variations and variables stay).
+        {
+            World w;setup(w);auto api=w.api();Dress d;w.variations[0x100]={C};w.vars[0x100]={var(5,0,{1.f})};
+            Looks l;l.pieces={piece(1,{A},{})};std::vector<Target> targets={{0,0x100,0x900,false},{1,0x200,0x901,false}};
+            run(d,w,api,targets,l,1000,4000);
+            CHECK(w.variations[0x100]==std::vector<uint64_t>{C}&&w.vars[0x100].size()==1&&w.variations[0x200]==std::vector<uint64_t>{A});
+        }
+        // A refused variable is tried again later, not every step.
+        {
+            World w;setup(w);auto api=w.api();Dress d;w.refuseSet=true;
+            Looks l;l.pieces={piece(0,{},{var(5,0,{1.f})})};std::vector<Target> targets={{0,0x100,0x900,false}};
+            run(d,w,api,targets,l,1000,5000);CHECK(d.counters().refused==1&&w.sets==0);
+            w.refuseSet=false;run(d,w,api,targets,l,6000,Dress::RetryMs);CHECK(w.sets==1);
+        }
+        // The pod: its light follows the BB tier, also when the piece has nothing else to say, and only on the pod.
+        {
+            World w;setup(w);auto api=w.api();Dress d;std::vector<std::string> log;
+            Looks l;l.bb=Bb{20,FlagPod};std::vector<Target> targets={{4,0x100,0x900,true},{5,0x200,0x901,false}};
+            w.variations[0x100]={C};
+            uint64_t t=run(d,w,api,targets,l,1000,Dress::SettleMs+Dress::StepMs*5,&log);
+            CHECK(w.vars[0x100].size()==2&&w.vars[0x200].empty()&&w.variations[0x100]==std::vector<uint64_t>{C}&&d.tier()==Tier::Calm);   // the pod's own variation stays
+            auto intensity=[&](){for(auto& v:w.vars[0x100])if(v.hash==HashLightIntensity)return fromHalf(v.half[0]);return -1.f;};
+            CHECK(intensity()==1.0f);
+            l.bb=Bb{80,FlagPod};t=run(d,w,api,targets,l,t,Dress::StepMs*4);CHECK(d.tier()==Tier::Stressed&&intensity()==2.5f);   // changed at once: the tier moved, no settle
+            l.bb=Bb{66,FlagPod};t=run(d,w,api,targets,l,t,Dress::StepMs*4);CHECK(d.tier()==Tier::Stressed&&intensity()==2.5f);   // the hysteresis keeps it
+            l.bb=Bb{60,FlagPod};t=run(d,w,api,targets,l,t,Dress::StepMs*4);CHECK(d.tier()==Tier::Uneasy&&intensity()==1.5f);
+            l.bb=Bb{60,uint8_t(FlagPod|FlagBlack)};t=run(d,w,api,targets,l,t,Dress::StepMs*4);CHECK(d.tier()==Tier::Out&&intensity()==0.f);
+            CHECK(!log.empty());
+        }
+        // The light overrides a variable the sender sent for the same key; the pod target needs the BB to get a light.
+        {
+            World w;setup(w);auto api=w.api();Dress d;
+            Looks l;l.pieces={piece(4,{},{var(HashLightIntensity,AllParts,{9.f})})};std::vector<Target> targets={{4,0x100,0x900,true}};
+            run(d,w,api,targets,l,1000,3000);CHECK(w.vars[0x100].size()==1&&fromHalf(w.vars[0x100][0].half[0])==9.f);
+            l.bb=Bb{10,FlagPod};run(d,w,api,targets,l,5000,3000);
+            float got=-1;for(auto& v:w.vars[0x100])if(v.hash==HashLightIntensity)got=fromHalf(v.half[0]);CHECK(got==1.0f);
+        }
+        // Dressers: a player not listed is forgotten; no looks from a player, nothing is done for him.
+        {
+            World w;setup(w);auto api=w.api();Dressers ds;
+            Looks l;l.pieces={piece(0,{},{var(5,0,{1.f})})};
+            Dressers::Wearer a;a.key=1;a.targets={{0,0x100,0x900,false}};a.looks=l;Dressers::Wearer b;b.key=2;b.targets={{0,0x200,0x901,false}};
+            for(uint64_t t=1000;t<3000;t+=250)ds.tick({a,b},api,t,nullptr);
+            CHECK(ds.size()==1&&ds.of(1)&&!ds.of(2)&&w.vars[0x100].size()==1&&w.vars[0x200].empty());
+            ds.tick({b},api,4000,nullptr);CHECK(ds.size()==0);
+        }
+        // One change a step, over all the pieces.
+        {
+            World w;setup(w);auto api=w.api();Dress d;
+            Looks l;l.pieces={piece(0,{},{var(5,0,{1.f})}),piece(1,{},{var(6,0,{1.f})})};std::vector<Target> targets={{0,0x100,0x900,false},{1,0x200,0x901,false}};
+            d.step(targets,l,api,1000,nullptr);d.step(targets,l,api,1250,nullptr);CHECK(w.sets==0);
+            d.step(targets,l,api,1500,nullptr);CHECK(w.sets==1);
+            d.step(targets,l,api,1600,nullptr);CHECK(w.sets==1);   // not before the next step
+            d.step(targets,l,api,1750,nullptr);CHECK(w.sets==2);
+        }
+    }
+    if(failures)return 1;
+    std::printf("gearlook tests passed\n");
+    return 0;
+}

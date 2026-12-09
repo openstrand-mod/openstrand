@@ -167,6 +167,8 @@ public:
     void stop(){clear();stopped_=true;}
     void start(){stopped_=false;}
     size_t made() const;
+    // The copies that exist on the body: (the porter's own piece it was made from, the copy), in plan order.
+    std::vector<std::pair<uint64_t,uint64_t>> copies() const;
     bool done() const {return body_&&next_>=pieces_.size();}
     // The copy made for the piece on the body at `helper` (a direct child of the body), or 0.
     uint64_t copyAt(const std::string& helper) const {
@@ -216,6 +218,10 @@ struct Worn {
 using WornSet=std::vector<Worn>;
 uint32_t helperHash(const std::string&);   // FNV-1a, 32 bits
 WornSet worn(const std::vector<Node>&,uint64_t image);   // what plan() would copy, as identities
+// The entities behind worn(), in the same order (this porter's own pieces); and, for one identity, this porter's own piece
+// that planFor would copy for it (0: this porter has none). Both are for the gear looks (gearlook.h).
+std::vector<uint64_t> wornSources(const std::vector<Node>& nodes,uint64_t image);
+uint64_t sourceFor(const std::vector<Node>& nodes,uint64_t image,const Worn& id);
 // A weapon in a set (lab, config `others_weapon`; the stand-ins of coop-swarm --weapon send it, a real porter's set
 // never holds one): helper = WeaponHash, ordinal = which of this porter's weapon entities (DSWeaponEntity children,
 // shown or not, in list order; the ordinal modulo how many he has). It is copied from that entity's resource and hung
@@ -287,6 +293,7 @@ public:
     const std::string& weaponAt() const {return weaponAt_;}
     Mirror* of(uint64_t key){auto it=mirrors_.find(key);return it==mirrors_.end()?nullptr:it->second.get();}
     uint64_t copyAt(uint64_t key,const std::string& helper) const {auto it=mirrors_.find(key);return it==mirrors_.end()?0:it->second->copyAt(helper);}
+    std::vector<std::pair<uint64_t,uint64_t>> copies(uint64_t key) const {auto it=mirrors_.find(key);return it==mirrors_.end()?std::vector<std::pair<uint64_t,uint64_t>>{}:it->second->copies();}
     size_t size() const {return mirrors_.size();}
     size_t made() const {size_t n=0;for(auto& [key,m]:mirrors_)n+=m->made();return n;}   // copies that exist, all bodies
     size_t made(uint64_t key) const {auto it=mirrors_.find(key);return it==mirrors_.end()?0:it->second->made();}

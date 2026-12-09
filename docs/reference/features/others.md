@@ -11,6 +11,7 @@ Configuration keys: [configuration.md](../configuration.md). Status: [STATUS.md]
 
 - [The broadcast mode](#the-broadcast-mode)
 - [Other players' gear and carried cases](#other-players-gear-and-carried-cases)
+- [Gear looks and the BB pod light](#gear-looks-and-the-bb-pod-light)
 - [Bodies far away](#bodies-far-away)
 
 Configuration: `others` (off by default).
@@ -216,6 +217,30 @@ OTHERS_LABEL_NAME; and CONFIG_OTHERS in the unit test.
 `mod_status` has
 `"others": {on, near, connected, bodies, shown, sent, received, accepted, refused, unknown, malformed, mode}`
 (`"mode"` prints `"broadcast"`) and `"labels_shown"` in every build.
+
+## Gear looks and the BB pod light
+
+Configuration: `others_gearlooks`, `others_gearlooks_apply` (the first on in the launcher's group play, the second off until
+proven in a game).
+
+The gear copies on another player's body are made from this porter's own pieces, so a gold backpack, the rain cover's level, a
+shield's or a case's colours and the pod's light would show this player's state, not that player's. With `"others_gearlooks": true`
+(requires `others_gear`) each game also sends, for every piece of gear its porter shows, the applied ArtPartsVariations (as the id
+of the variation's GUID) and the live shader variables (hash, part, up to four values as half floats), and its BB's stress and pod
+state. The events ride in front of the gear set in the same blob (`gearlook.h`; wire in the protocol reference), so there is
+no new state kind and an older game ignores nothing but the extra events it cannot read whole.
+
+- **Receiving.** With `"others_gearlooks_apply": true` a copy's variations are made equal to the wanted ones (the game's own add and
+  remove calls; the resource of a variation is found among those this game already holds for the matching piece, nothing is
+  loaded; one that is not held is left out and said) and each shader variable is added or set. A piece the sender said nothing
+  about is left as it is. One change per body every 250 ms, after the piece's looks have held 0.5 s; every 2 s a piece is read back
+  and set again if the game changed it. Without the apply key only what would be done is logged (`GEARLOOK player N shows ...`).
+- **The BB.** The stress in percent (steps of 5) becomes a tier (calm below 35, uneasy from 35, stressed from 70, with 5 points of
+  hysteresis; not working when the pod is blacked out) and the tier a light colour and intensity on the pod's copy
+  (`0x0978E0A1` and `0x2B11751D`). Whether the pod's copy shows that light is unknown (game_offsets.md).
+- **Limits.** At most 3 variations and 6 variables per piece, and what fits in the blob's 40 events behind the gear set (the BB
+  first); the rest is left out. Not yet: variations the receiving game holds only in the accessory table, the item infos or the
+  backpack and baggage configurations (the receiver looks through its own piece, its copy and its porter).
 
 ## Bodies far away
 
