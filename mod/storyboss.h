@@ -24,6 +24,7 @@
 // the boss is spawned): it is refused only when still unrecognised BossStartGraceMs after the last look with loading,
 // setup, pause or cutscene flags. A human boss with its flag off is refused at once.
 #include "bts.h"
+#include "bossmirror_rules.h"
 #include "../core/broadcast_client.h"
 #include <array>
 #include <cstdint>
@@ -42,6 +43,7 @@ constexpr float MirrorThreshold=0.25f;     // percent: minimum delta written whe
 constexpr uint64_t StateEveryMs=250,StateKeepMs=1000;
 constexpr uint64_t ReportEveryMs=250,ReportAgainMs=1000;
 constexpr uint64_t MirrorEveryMs=200;
+constexpr uint64_t HitKeepMs=3000;           // a visitor's hit rides in his reports this long (the owner takes each once)
 constexpr uint64_t ElectionBaseMs=200,ElectionMaxMs=1500;
 constexpr double HandOffMarginMetres=15.0;
 constexpr uint64_t HandOffHoldMs=2000,HandOffCooldownMs=5000,HandOffLingerMs=250,VisitorFreshMs=2500;
@@ -59,8 +61,23 @@ uint8_t catcherStoryKind(uint8_t catcherType);
 enum class Phase : uint8_t { Running=1, Defeated=2, HandOff=3 };
 // Authoritative owner state (POST payload, format 110):
 //   0 u8 format(110) | 1 u8 phase(1..3) | 2 u8 bossKind(110..114) | 3 u8 nParts(1..8)
-//   4 u8 flags(bit 0: hasStagger) | 5 u8 bossPhase(0: none; Higgs: his phase + 1) | 6 u16 ownerDistanceDm(65535=unknown)
+//   4 u8 flags(bit 0: hasStagger, bit 1: mirror block) | 5 u8 bossPhase(0: none; Higgs: his phase + 1) | 6 u16 ownerDistanceDm(65535=unknown)
 //   8 u64 handOffTo(nonzero iff phase==HandOff) | 16 nParts*u16 lives(pct*100) | [nParts*u16 stagger(pct*100)]
+// The owner's human boss as the visitors' copies follow it (State flags bit 1 appends 26 bytes after the lives and the stagger):
+//   0 u8 mflags (bit 0 defeated, 1 asleep, 2 hidden, 3 immune, 4 pose known) | 1 u8 state (Cliff +0x1f4) | 2 u32 flags word
+//   (Cliff +0x1f8, Higgs +0x150) | 6 3*i32 position in cm (core axes: game x, z, y) | 18 u16 yaw (2^16 a turn) | 20 3*i16 velocity (cm/s)
+// Only the two human bosses carry it; a catcher's copy stays asleep and follows by its life alone.
+struct Mirror {
+    bool defeated=false,asleep=false,hidden=false,immune=false,poseKnown=false;
+    uint8_t state=0;
+    uint32_t flags=0;
+    std::array<double,3> pos{};            // core/relay axes (metres)
+    float yaw=0;                           // radians
+    std::array<float,3> vel{};             // m/s
+    bool operator==(const Mirror&) const;
+};
+constexpr size_t MirrorBytes=26;
+constexpr double MirrorCoordMax=2.0e6,MirrorVelMax=327.0;
 struct State {
     Phase phase=Phase::Running;
     uint8_t kind=0;
@@ -69,14 +86,31 @@ struct State {
     uint8_t bossPhase=0;                   // the lives are percents of this boss phase's full life (bossPhaseOf)
     std::vector<float> lives;
     std::vector<float> stagger;            // empty unless hasStagger
+    std::optional<Mirror> mirror;          // the human boss's frame (State flags bit 1)
 };
+// The mirror as it travels (centimetres, 2^16 yaw steps): what the decoder gives back.
+Mirror quantised(const Mirror&);
 std::vector<uint8_t> encode(const State&);
 std::optional<State> decodeState(const std::vector<uint8_t>&);
 
 // Participant damage report (POST payload, format 111):
 //   0 u8 format(111) | 1 u8 bossKind(110..114) | 2 u8 nParts(1..8) | 3 u8 flags(bit 0: hasStagger, bit 1: alive)
 //   4 u16 distanceDm(65535=unknown) | 6 u8 bossPhase (as in State) | 7 u8 reserved(0)
-//   8 nParts*u32 cumulativeDamage(pct*1000) | [nParts*u32 cumulativeStagger(pct*1000)]
+//   8 nParts*u32 cumulativeDamage(pct*1000) | [nParts*u32 cumulativeStagger(pct*1000)] | [u8 nHits(1..4) | nHits*20 bytes (Hit)]
+//   (flags bit 2 says the hits are there)
+// A hit a visitor landed on his own copy of a human boss, for the owner's game to apply through its own hit path (Report flags
+// bit 2 appends a count byte and up to HitsMax of these, 20 bytes each): u32 seq | u16 attack | f32 amount | u32 part (0xffffffff
+// none) | 3*i16 the point's offset from the boss's root in cm. The same hit rides in several reports until the owner has taken
+// it (the seq says which it has), so a lost report loses nothing.
+struct Hit {
+    uint32_t seq=0;
+    uint16_t attack=0;
+    float amount=0;
+    uint32_t part=0xffffffffu;
+    std::array<float,3> offset{};          // metres
+    bool operator==(const Hit&) const;
+};
+constexpr size_t HitsMax=4,HitBytes=20;
 struct Report {
     uint8_t kind=0;
     bool alive=true;
@@ -84,6 +118,7 @@ struct Report {
     uint8_t bossPhase=0;                   // the reporter's boss phase: damage of another phase is not applied
     std::vector<float> damage;
     std::vector<float> stagger;            // empty unless hasStagger
+    std::vector<Hit> hits;                 // empty unless a human boss's hits ride along
     bool operator==(const Report&) const;
 };
 std::vector<uint8_t> encode(const Report&);
@@ -124,11 +159,27 @@ struct Local {
     double bossDistance=UnknownDistance;   // metres from porter to boss (UnknownDistance if unreadable)
     bool hasBossPos=false;
     std::array<double,3> bossPos{};        // boss position in core/relay axes, when known
+    std::optional<Mirror> mirror;          // a human boss's frame, read each look (the owner posts it)
+    float bossLife=-1;                     // a human boss's life now, in the game's own units (-1 unknown): the lethal guard's
 };
 
 struct Api {
     std::function<void(const Part&,float percent)> hurt;
     std::function<void(const Part&,float stagger)> setStagger;
+    // A visitor's hit on the owner's human boss, through the game's own hit path (damageapply.h): true when delivered.
+    // `point`: where it landed, core axes.
+    std::function<bool(const Part&,const Hit&,const std::array<double,3>& point)> applyHit;
+    // A catcher's last hit: one real hematic hit through the game's own path instead of a write to its life. True when delivered.
+    std::function<bool(const Part&)> finish;
+};
+// The owner's boss as the newest State left it (a visitor's side): what the copy follows.
+struct OwnerFrame {
+    bool have=false;
+    Mirror mirror;
+    float lifePercent=-1;
+    uint8_t bossPhase=0;                   // as in State
+    bool defeated=false;                   // the owner's State said Defeated
+    uint64_t at=0;                         // when it arrived
 };
 
 struct Settings {
@@ -137,6 +188,11 @@ struct Settings {
     // the same replay in his own game; the game spawns the boss). Off: replays are left to group_replays.
     bool replays=false;
     bool higgs=false,cliff=false;          // UNVERIFIED human readers: separate opt-ins, off by default
+    // The visitors' copy of a human boss follows the owner's (frozen, placed, hidden and gauged as the owner's boss is), their hits
+    // go to the owner's game one by one through the game's own hit path, and a catcher is finished by a real hit (group_boss_*).
+    bool mirror=true,hits=true,finish=true;
+    bool scale=true;                       // group_boss_scale: a relayed hit counts less the more players share the boss
+    bool lethal=false;                     // group_boss_hits_lethal: a visitor's hit may take the owner's boss to 0 life
     // Exact actor-unit vtables; zero refuses, never scan arbitrary units. Higgs: measured live (Boss Battle replay 290);
     // Cliff: DSCliffGameActorUnit, measured live (Boss Battle replays 292-294).
     uint64_t higgsUnitRva=0x3e2b878,cliffUnitRva=0x3e2a8b0;
@@ -177,6 +233,9 @@ struct Counters {
     uint64_t statesTaken=0,reportsTaken=0,damageApplied=0,staggerApplied=0,writes=0,mirrorWrites=0;
     uint64_t mirrorSkippedRate=0,mirrorSkippedThreshold=0;
     uint64_t handOffsSent=0,handOffsTaken=0,merges=0,refusedUnknown=0,kindMismatch=0,malformed=0;
+    uint64_t hitsSent=0,hitsDropped=0;     // a visitor's hits queued and the ones pushed out of the ring unsent
+    uint64_t hitsTaken=0,hitsApplied=0,hitsRefused=0,hitsDup=0;   // the owner's: arrived, delivered, refused by a gate, seen already
+    uint64_t finishes=0,finishFailed=0;    // a catcher's last hit through the game's own path
     uint64_t phaseMismatch=0;              // states and reports of another boss phase (Higgs), not applied
     uint64_t misreads=0;                   // looks in a fight that did not see it, waited out (MisreadGraceMs)
     uint64_t startWaits=0;                 // fights waited out as still starting (bare or human boss not spawned; once per fight)
@@ -195,6 +254,14 @@ public:
     bool joined() const {return role_==Role::Visitor&&joined_;}
     const Counters& counters() const {return counters_;}
     const hostile::DamageLedger& damage() const {return damage_;}
+    // A visitor: a hit this game's player landed on its copy (the applier detour captured it); it rides in the next reports.
+    void noteHit(Hit,uint64_t now);
+    // The mirror engine holds the copy's life now: this game's observation of it is not damage, and the owner's life is not written twice.
+    void setLifeOwned(bool on){lifeOwned_=on;}
+    const OwnerFrame& ownerFrame() const {return frame_;}
+    // The owner's boss was defeated and this visitor's fight ended with it: true once (the visitor's own copy then gets the real defeat).
+    bool takeOwnerDefeated(){bool v=ownerDefeated_;ownerDefeated_=false;return v;}
+    const std::vector<Part>& parts() const {return parts_;}
     std::vector<std::string> takeNotices();
 private:
     hostile::DamageLedger damage_;
@@ -248,6 +315,8 @@ private:
         double distance=UnknownDistance;
         bool alive=true;
         uint64_t lastHeardAt=0;
+        uint32_t hitSeq=0;                 // the newest hit of this visitor taken (a hit rides in several reports)
+        mod::bossmirror::HitRate rate;
     };
     std::map<uint64_t,VisitorInfo> visitors_;
     uint64_t handOffCandidateId_=0,handOffCandidateSince_=0;
@@ -263,6 +332,11 @@ private:
     uint64_t reportAt_=0,lastMirrorAt_=0;
     bool mirroredOnce_=false;
     std::optional<State> pendingMirror_;
+    bool lifeOwned_=false,ownerDefeated_=false;
+    OwnerFrame frame_;
+    uint32_t hitSeq_=0;
+    std::vector<std::pair<Hit,uint64_t>> ring_;   // the last HitsMax hits and when they were landed
+    void takeHits(const Report&,VisitorInfo&,uint64_t source,const Local&,uint64_t now);
 };
 
 // Native game reader for story bosses (game_offsets.md, "Story bosses in group play").
@@ -308,6 +382,12 @@ public:
     uint8_t kind() const {return kind_;}
     const std::vector<float>& lives() const {return lives_;}
     const std::vector<float>& staggers() const {return staggers_;}
+    // A human boss's frame the owner posts, and what the game's own hit path was handed (a fake of damageapply.h).
+    std::optional<Mirror> mirror;
+    float bossLife=-1;
+    std::vector<Hit> hitsApplied;
+    bool applyOk=true,finishOk=true;
+    uint64_t finishes=0;
     uint64_t writes=0,staggerWrites=0,unkillable=0,heals=0;
     std::vector<uint64_t> writeTimes;
 private:

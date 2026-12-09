@@ -164,10 +164,10 @@ static void formats(){
 // Three players in the same Whale story boss fight: nearest elects as owner, damage from all players counts on one
 // health bar, packet loss never heals and never double-counts, floor prevents 0 writes, bystander never joins.
 static void whaleSharedFight(){
-    Sim s;
-    auto& a=s.add(1,{20,0,0});   // 20 m from boss
-    auto& b=s.add(2,{5,0,0});    // 5 m from boss -> nearest!
-    auto& c=s.add(3,{35,0,0});   // 35 m from boss
+    Sim s;storyboss::Settings floored;floored.finish=false;   // the floor is what a game without the real finishing hit falls back to
+    auto& a=s.add(1,{20,0,0},floored);   // 20 m from boss
+    auto& b=s.add(2,{5,0,0},floored);    // 5 m from boss -> nearest!
+    auto& c=s.add(3,{35,0,0},floored);   // 35 m from boss
     auto& bystander=s.add(4,{4,0,0});   // NOT in a boss fight!
     s.run(1000);
     for(auto* p:{&a,&b,&c}){p->game.setBossPos({0,0,0});p->game.start(bc::StoryBossWhale,1);}
@@ -226,6 +226,115 @@ static void humanBossAndIsolation(){
     h2.game.hit(0,12.f);h2.game.addStagger(0,30.f);s.run(1500);
     CHECK(near(life(h1),88.f)&&near(life(h2),88.f)&&near(stagger(h1),30.f)&&near(stagger(h2),30.f));
     CHECK(near(life(titan),100.f)&&titan.game.writes==0);
+}
+
+// ---- The boss mirror and the hit ring on the wire (State flags bit 1, Report flags bit 2), and the owner taking a visitor's hits ----
+static storyboss::Mirror aMirror(){
+    storyboss::Mirror m;m.state=1;m.flags=0x4000;m.pos={123.45,-67.89,10.01};m.yaw=1.25f;m.vel={1.5f,-2.25f,0.f};m.poseKnown=true;return m;
+}
+static void mirrorWire(){
+    storyboss::State s;s.kind=bc::StoryBossCliff;s.lives={80.f};s.mirror=storyboss::quantised(aMirror());
+    auto b=storyboss::encode(s);
+    CHECK(!b.empty()&&b.size()==16+2+storyboss::MirrorBytes&&(b[4]&2)!=0);
+    auto d=storyboss::decodeState(b);
+    CHECK(d&&d->mirror&&*d->mirror==*s.mirror&&std::fabs(d->mirror->pos[0]-123.45)<0.006&&std::fabs(d->mirror->vel[1]+2.25f)<0.006f);
+    auto m=*s.mirror;m.defeated=true;m.hidden=true;m.immune=true;s.mirror=m;
+    d=storyboss::decodeState(storyboss::encode(s));CHECK(d&&d->mirror&&d->mirror->defeated&&d->mirror->hidden&&d->mirror->immune&&!d->mirror->asleep);
+    auto bad=b;bad.pop_back();CHECK(!storyboss::decodeState(bad));                       // a short block
+    bad=b;bad.push_back(0);CHECK(!storyboss::decodeState(bad));                          // a stray byte
+    bad=b;bad[16+2]|=0x80;CHECK(!storyboss::decodeState(bad));                           // an unknown mirror flag
+    bad=b;bad[16+2+1]=16;CHECK(!storyboss::decodeState(bad));                            // a state out of range
+    bad=b;bad[2]=bc::StoryBossWhale;CHECK(!storyboss::decodeState(bad));                 // a catcher carries no mirror
+    storyboss::State w;w.kind=bc::StoryBossWhale;w.lives={50.f};w.mirror=aMirror();CHECK(storyboss::encode(w).empty());
+    storyboss::State nan;nan.kind=bc::StoryBossCliff;nan.lives={50.f};auto nm=aMirror();nm.pos[0]=NAN;nan.mirror=nm;CHECK(storyboss::encode(nan).empty());
+    storyboss::State plain;plain.kind=bc::StoryBossCliff;plain.lives={50.f};CHECK(storyboss::encode(plain).size()==18);   // without it: the old size
+}
+static storyboss::Hit aHit(uint32_t seq,uint16_t attack=0x47,float amount=12.5f){
+    storyboss::Hit h;h.seq=seq;h.attack=attack;h.amount=amount;h.part=3;h.offset={0.5f,-1.25f,2.f};return h;
+}
+static void hitWire(){
+    storyboss::Report r;r.kind=bc::StoryBossHiggs;r.damage={5.f};r.hits={aHit(7),aHit(8,0x104,40.f)};
+    auto b=storyboss::encode(r);
+    CHECK(!b.empty()&&(b[3]&4)!=0&&b.size()==8+4+1+2*storyboss::HitBytes);
+    auto d=storyboss::decodeReport(b);
+    CHECK(d&&d->hits.size()==2&&d->hits[0]==r.hits[0]&&d->hits[1].attack==0x104&&d->hits[1].amount==40.f&&std::fabs(d->hits[0].offset[1]+1.25f)<0.006f);
+    auto bad=b;bad[8+4]=0;CHECK(!storyboss::decodeReport(bad));                          // 0 hits flagged
+    bad=b;bad[8+4]=5;CHECK(!storyboss::decodeReport(bad));                               // more than the ring
+    bad=b;bad.pop_back();CHECK(!storyboss::decodeReport(bad));
+    bad=b;bad[1]=bc::StoryBossWhale;CHECK(!storyboss::decodeReport(bad));               // a catcher's report carries no hits
+    storyboss::Report many=r;many.hits.assign(storyboss::HitsMax+1,aHit(1));CHECK(storyboss::encode(many).empty());
+    storyboss::Report nan=r;nan.hits[0].amount=NAN;CHECK(storyboss::encode(nan).empty());
+    storyboss::Report whale;whale.kind=bc::StoryBossWhale;whale.damage={5.f};whale.hits={aHit(1)};CHECK(storyboss::encode(whale).empty());
+    storyboss::Report plain;plain.kind=bc::StoryBossHiggs;plain.damage={5.f};CHECK(storyboss::encode(plain).size()==12);
+}
+static void relayedHits(){
+    Sim s;storyboss::Settings humans;humans.cliff=true;
+    auto& own=s.add(10,{3,0,0},humans);auto& vis=s.add(11,{12,0,0},humans);
+    s.run(1000);
+    storyboss::Mirror m;m.state=1;
+    own.game.setBossPos({0,0,0});own.game.start(bc::StoryBossCliff,1,true,false);own.game.mirror=m;own.game.bossLife=500;
+    vis.game.setBossPos({0,0,0});vis.game.start(bc::StoryBossCliff,1,true,false);vis.game.mirror=m;
+    s.run(2500);
+    CHECK(own.boss->role()==storyboss::Role::Owner&&vis.boss->joined());
+    // the owner's frame reaches the visitor: his copy knows where the boss is
+    CHECK(vis.boss->ownerFrame().have&&vis.boss->ownerFrame().mirror.state==1);
+    // a hit lands on the visitor's copy: the owner's game is handed it once, though it rides in several reports
+    auto t=s.clock(vis);vis.boss->noteHit(aHit(0),t);s.run(1500);
+    CHECK(own.game.hitsApplied.size()==1&&own.game.hitsApplied[0].attack==0x47&&std::fabs(own.game.hitsApplied[0].amount-12.5f/1.5f)<0.01f);
+    CHECK(own.boss->counters().hitsApplied==1&&own.boss->counters().hitsDup>=1);
+    // refusals: an attack no hit carries, a far point, an amount out of range, a dead boss, an asleep boss
+    auto before=own.game.hitsApplied.size();
+    vis.boss->noteHit(aHit(0,0x180),s.clock(vis));s.run(600);
+    auto far=aHit(0);far.offset={20,0,0};vis.boss->noteHit(far,s.clock(vis));s.run(600);
+    vis.boss->noteHit(aHit(0,0x47,900.f),s.clock(vis));s.run(600);
+    CHECK(own.game.hitsApplied.size()==before&&own.boss->counters().hitsRefused>=3);
+    auto dead=m;dead.state=2;own.game.mirror=dead;vis.boss->noteHit(aHit(0),s.clock(vis));s.run(600);CHECK(own.game.hitsApplied.size()==before);
+    auto asleep=m;asleep.asleep=true;own.game.mirror=asleep;vis.boss->noteHit(aHit(0),s.clock(vis));s.run(600);CHECK(own.game.hitsApplied.size()==before);
+    own.game.mirror=m;
+    // the crowd: with one visitor in the fight the hit counts 1/1.5 of what it did in the visitor's game
+    CHECK(own.game.hitsApplied.empty()||std::fabs(own.game.hitsApplied[0].amount-12.5f/1.5f)<0.01f);
+    // the lethal guard: a hit while the boss's life is at 1 is refused unless group_boss_hits_lethal
+    own.game.bossLife=1;vis.boss->noteHit(aHit(0),s.clock(vis));s.run(600);CHECK(own.game.hitsApplied.size()==before);
+    own.game.bossLife=500;
+    // a delivery that fails is counted, not repeated
+    own.game.applyOk=false;vis.boss->noteHit(aHit(0),s.clock(vis));s.run(600);
+    CHECK(own.game.hitsApplied.size()==before&&own.boss->counters().hitsRefused>=6);
+    own.game.applyOk=true;
+    // more than 10 a second from one visitor: the rest are refused
+    size_t applied=own.game.hitsApplied.size();
+    for(int i=0;i<30;++i){vis.boss->noteHit(aHit(0),s.clock(vis));s.run(50);}
+    CHECK(own.game.hitsApplied.size()-applied<=16&&own.game.hitsApplied.size()-applied>=8);
+}
+static void lifeHeldByTheEngine(){
+    Sim s;auto& own=s.add(10,{3,0,0});auto& vis=s.add(11,{12,0,0});s.run(1000);
+    own.game.setBossPos({0,0,0});own.game.start(bc::StoryBossWhale,1,true,false);vis.game.setBossPos({0,0,0});vis.game.start(bc::StoryBossWhale,1,true,false);
+    s.run(2500);CHECK(vis.boss->joined());
+    // the mirror engine writes the copy's life (the owner's): this game's observation of that is not damage it dealt
+    vis.boss->setLifeOwned(true);vis.game.hit(0,20.f);s.run(1500);
+    CHECK(near(life(own),100.f));
+    vis.boss->setLifeOwned(false);vis.game.hit(0,10.f);s.run(1500);
+    CHECK(near(life(own),90.f));
+}
+static void catcherFinish(){
+    Sim s;
+    auto& own=s.add(10,{3,0,0});auto& vis=s.add(11,{12,0,0});
+    s.run(1000);
+    own.game.setBossPos({0,0,0});own.game.start(bc::StoryBossCatcher,1,true,false);
+    vis.game.setBossPos({0,0,0});vis.game.start(bc::StoryBossCatcher,1,true,false);
+    s.run(2500);
+    CHECK(vis.boss->joined());
+    own.game.hit(0,30.f);vis.game.hit(0,99.f);s.run(2000);   // the visitor takes nearly all of his catcher's life off
+    // his damage reaches the end: the owner's catcher is finished by a real hit, not left at the floor
+        CHECK(own.game.finishes==1&&own.boss->counters().finishes==1&&life(own)==0.f);
+    // a finish that does not deliver falls back to the floor (a catcher is never written to 0)
+    Sim t;auto& o2=t.add(10,{3,0,0});auto& v2=t.add(11,{12,0,0});t.run(1000);
+    o2.game.setBossPos({0,0,0});o2.game.start(bc::StoryBossCatcher,1,true,false);v2.game.setBossPos({0,0,0});v2.game.start(bc::StoryBossCatcher,1,true,false);
+    t.run(2500);o2.game.finishOk=false;o2.game.hit(0,30.f);v2.game.hit(0,99.f);t.run(2000);
+    CHECK(o2.game.finishes==0&&o2.boss->counters().finishFailed==1&&near(life(o2),storyboss::Floor,0.02f));
+    // a human boss is never finished this way (its hits go through the hit ring)
+    Sim h;storyboss::Settings humans;humans.cliff=true;auto& o3=h.add(10,{3,0,0},humans);auto& v3=h.add(11,{12,0,0},humans);h.run(1000);
+    o3.game.setBossPos({0,0,0});o3.game.start(bc::StoryBossCliff,1,true,false);v3.game.setBossPos({0,0,0});v3.game.start(bc::StoryBossCliff,1,true,false);
+    h.run(2500);v3.game.hit(0,99.f);h.run(2000);CHECK(o3.game.finishes==0);
 }
 
 // group_boss_replays: two players who each started the same Boss Battle replay (the whale) in their own game share it
@@ -779,6 +888,11 @@ static void humanConfig(){
     auto refused=[&](const std::string& options){try{config(options);return false;}catch(const std::exception&){return true;}};
     auto defaults=config("\"group_bosses\":true");
     CHECK(!defaults.groupBossHiggs&&!defaults.groupBossCliff&&defaults.groupBossHiggsUnitRva==0x3e2b878&&defaults.groupBossCliffUnitRva==0x3e2a8b0);
+    // The shared boss copy: on by default (new features are), the lethal guard stays on until the player lets a hit end the boss.
+    CHECK(defaults.groupBossMirror&&defaults.groupBossHits&&defaults.groupBossFinish&&defaults.groupBossScale&&!defaults.groupBossHitsLethal);
+    {auto off=config("\"group_bosses\":true,\"group_boss_mirror\":false,\"group_boss_hits\":false,\"group_boss_finish\":false,\"group_boss_hits_lethal\":true");
+     CHECK(!off.groupBossMirror&&!off.groupBossHits&&!off.groupBossFinish&&off.groupBossHitsLethal);
+     CHECK(refused("\"group_boss_mirror\":1"));}
     for(auto kind:{"higgs","cliff"}){
         auto key=std::string("\"group_boss_")+kind+"\":";
         CHECK(refused(key+"true"));
@@ -796,6 +910,7 @@ int main(){
     formats();whaleSharedFight();humanBossAndIsolation();replaysOptedIn();simultaneousMerge();
     handOffAndTakeover();mirrorRateAndThreshold();unknownRefused();startGrace();nativeReader();
     humanNativeReaders();higgsActorHealth();titanNativeHealth();humanSharedNativeHealth();humanStartGrace();humanConfig();higgsPhases();misreadGrace();
+    mirrorWire();hitWire();relayedHits();lifeHeldByTheEngine();catcherFinish();
     if(failures)return 1;
     std::puts("storyboss ok");return 0;
 }

@@ -513,6 +513,15 @@ struct Runtime final {
     bool authorityAi(uint64_t key,uint64_t actor,Walker& w,bool world,const std::string& head,uint64_t now);   // head: the log lines' start
     void placePuppet(uint64_t key,uint64_t actor,Walker& w,const std::string& tag,uint64_t now);
     void poseRelease(uint64_t key);                 // the pose wraps of a member this game stops following, undone (its entity is live)
+    // The frozen puppets (enemypuppet.h, config group_enemy_puppets): one Glue for the registry's members, one for the world's; null under the fake world.
+    std::unique_ptr<mod::enemypuppet::Glue> puppetGlue[2];bool puppetGlueTried[2]={false,false};
+    mod::enemypuppet::Glue* puppetGlueGet(bool world);
+    void tickPuppetFreeze(uint64_t now,bool world);
+    // A camp's say in who holds its members (authority_camp.h, config group_enemy_camp_gate): the gate for Table::decide of the members of one group.
+    struct CampMember {uint64_t key=0,actor=0;std::array<double,3> at{};bool loaded=false;};
+    std::map<uint64_t,mod::authority::camp::FlipWindow> campFlips;
+    std::optional<mod::authority::CampGate> campGate(uint64_t group,const std::vector<CampMember>&,const std::vector<mod::authority::Sam>&,uint64_t now);
+    void campNoted(uint64_t group,uint64_t now){campFlips[group].add(now);}
     void tickPuppets(uint64_t now,bool worldOnly=false);   // the registry's trap members, or (worldOnly) the world's MULEs alone: every tick, whatever the registry is doing
     void ensureLeashApis();                         // the teleport and the AI calls the walking kinds and the puppets use, once (not before the registry is set up)
     void tickWorldMules(uint64_t now,std::vector<mod::trapsteer::Member>& mine,std::set<uint64_t>& authKeys,std::vector<mod::authority::Sam>& sams,bool& samsRead);
@@ -1586,7 +1595,7 @@ struct Runtime final {
     mod::roads::Api roadApi;bool roadTried=false;
     std::function<uint32_t(const mod::voidout::Crater&)> voidAdd;
     mod::bts::GazerSync gazerSync;std::function<void(const mod::bts::Catcher&,float)> btHurt;
-    std::function<void(uint64_t)> btDestroy;std::function<void(uint8_t)> btCatcher;uint64_t btApplied=0;bool btTried=false;
+    std::function<void(uint64_t)> btDestroy;std::function<void(uint64_t,uint32_t)> btDestroyAs;std::function<void(uint8_t)> btCatcher;uint64_t btApplied=0;bool btTried=false;
     mod::enemies::Sync enemySync;std::function<void(uint64_t,uint8_t)> enemyDefeat;
     mod::enemies::CampSync campSync;std::function<void(const std::array<uint8_t,16>&)> campAlert;
     uint64_t enemyApplied=0;bool enemyTried=false;std::map<uint64_t,uint64_t> enemyRetry;
@@ -1602,6 +1611,8 @@ struct Runtime final {
     // Story bosses fought together (storyboss.h): config `group_bosses`, over the broadcast client's fight channel
     // (FightInfo::kind 110..114). Nearest player owns boss health, participants send cumulative damage events, owner
     // mirrors health back with rate and threshold; unsupported boss types are refused safely and logged.
+    std::unique_ptr<mod::bossmirror::Glue> bossGlue;bool bossGlueTried=false;   // the shared boss copy, the real hits and the catcher finish (bossmirror_glue.h)
+    mod::bossmirror::Glue* bossGlueGet();
     std::unique_ptr<mod::storyboss::StoryBoss> storyBoss;uint64_t storyBossReadAt=0;bool storyBossTold=false,storyBossUnitsDumped=false;
     std::vector<std::u16string> storyLines;   // story and group decisions, held until the notice API is ready
 #ifdef MOD_FAKE_NETWORK

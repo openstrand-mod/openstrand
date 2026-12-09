@@ -1,4 +1,5 @@
 #pragma once
+#include <deque>
 // Dynamic authority over a convoy trap's members (docs/reference/features/jobs.md "Authority: the engaged Sam's game
 // owns a member", research/multi-sam-authority.md). Enemy AI chases only its own game's porter, so a member's copies
 // cannot all think for themselves: one game's copy is awake and native (the authority), every other game's copy is a
@@ -56,6 +57,15 @@ struct Sam {uint64_t player=0;Vec3 at{};bool able=true;};   // a live player's p
 // this game last saw the authority change (0: never); threats: per player the score and when it was last raised.
 struct Entry {uint64_t player=0,heardAt=0,candidate=0,candidateSince=0,pin=0;uint8_t epoch=0;uint32_t handovers=0,claims=0;
     uint64_t group=0,changedAt=0,prev=0,spawn=0;double reach=0;std::map<uint64_t,std::pair<double,uint64_t>> threats;};   // spawn: the trap spawn that tracked it (0: none, the world's)   // prev: the authority before this one (0: none): its last word on a member that fell as it changed hands still counts
+// What a member's camp says about a hand-over by proximity (authority_camp.h gateFor; Stranded Together's camp-level rules, TrollTaylor, pinned commit
+// 937adbe, native/mod/enemy_rules.hpp CampDecide). Table::decide takes one as an optional last argument; none: the member-level rules above.
+//   at: the places of the camp's standing members: a Sam's distance is to the nearest of them (empty: the member's own place);
+//   engageM, marginM, keepMs: replace EngageM, HysteresisM and MinKeepMs (the camp's spread scales the first two);
+//   blockNearer: no hand-over because a Sam is merely nearer (the camp is alerted, held after its last change, flapping, its authority paused);
+//   blockThreat: a hit does not hand it over either (only flapping sets it); holdStale: a silent authority is kept (its game is paused).
+// A Sam that cannot be fought (unable), a pin and the first claim of an unheld member are never blocked.
+struct CampGate {std::vector<std::array<double,3>> at;double engageM=EngageM,marginM=HysteresisM;uint64_t keepMs=MinKeepMs;
+    bool blockNearer=false,blockThreat=false,holdStale=false;const char* why="";};
 enum class Why : uint8_t {None,Nearer,Stale,Pinned,Threat,Unable,First};
 const char* name(Why);
 // A STEER pose claims or refreshes a member's authority only from a player this game knows (on its roster); a hand-over at any
@@ -76,12 +86,16 @@ public:
     // The score of `player` against `key` at `now` (halved every ThreatHalfMs).
     double threatOf(uint64_t key,uint64_t player,uint64_t now) const;
     // A pose of member `key` (bare) from player `from` with `epoch`: a later epoch, or the same from a lower id, is
-    // the authority from now on; the authority's own pose refreshes it; the rest is ignored (counted).
+    // the authority from now on; the authority's own pose refreshes it; the rest is ignored (counted). An authority silent for
+    // StaleMs loses to any other player's claim, whatever its epoch (a game whose table forgot the member restarts low).
     void heard(uint64_t key,uint64_t from,uint8_t epoch,uint64_t now);
     // This game's turn: claim the member when its Sam is the one the member engages (or the authority went silent and
     // this game is the nearest other able live one, a lab pin names it, or nobody held it yet). place: the member's authoritative place
     // (nullopt: not known); sams: every live player's porter, this game's own included.
-    Why decide(uint64_t key,const std::optional<Vec3>& place,const std::vector<Sam>& sams,uint64_t self,uint64_t now);
+    // gate: the member's camp's say (CampGate), none for the member-level rules.
+    Why decide(uint64_t key,const std::optional<Vec3>& place,const std::vector<Sam>& sams,uint64_t self,uint64_t now,const CampGate* gate=nullptr);
+    // When any member of `group` (a trap's or a camp's, Entry::group; 0: none) last changed hands as this game saw it: 0 when none did.
+    uint64_t lastChange(uint64_t group) const;
     // Whether `player` was the authority until less than `ms` ago (a member that fell there as it changed hands).
     bool justLeft(uint64_t key,uint64_t player,uint64_t now,uint64_t ms) const {auto e=find(key);
 #ifndef MUTANT_AUTHORITY_LEFT_ANY
@@ -95,13 +109,19 @@ public:
     const Entry* find(uint64_t key) const {auto it=t_.find(key);return it==t_.end()?nullptr:&it->second;}
     uint64_t of(uint64_t key) const {auto e=find(key);return e?e->player:0;}
     bool mine(uint64_t key,uint64_t self) const {auto e=find(key);return e&&e->player==self;}
-    void keep(const std::set<uint64_t>& keys);   // forget the members not listed
+    // Forget the members not listed. Their last epoch is kept (at most RetiredMax members, the oldest dropped first) and a member
+    // tracked again starts from it: a game that stopped following a gazer (its porter caught, out of reach) and claims it later
+    // claims a later epoch than the one the others still hold, instead of epoch 1 that every other game refused (live 2026-12-06).
+    void keep(const std::set<uint64_t>& keys);
     void forget(){t_.clear();}
     const std::map<uint64_t,Entry>& entries() const {return t_;}
     size_t ignored=0;   // poses from a game that is not the authority and has no later claim
 private:
     void claim(Entry&,uint64_t self,uint64_t now);
     std::map<uint64_t,Entry> t_;
+    std::map<uint64_t,uint8_t> retired_;std::deque<uint64_t> retiredOrder_;
+public:
+    static constexpr size_t RetiredMax=1024;
 };
 // A puppet's next place: toward the authority's place at most PuppetMps (smooth steps, not jumps), put there at once
 // beyond PuppetSnapM, left alone within PuppetDeadM. yaw: the walk's direction (the previous one when it barely moves).

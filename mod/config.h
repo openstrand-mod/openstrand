@@ -45,6 +45,7 @@ struct Config {
     // Test and spawn on demand (group_boss_replays, with group_bosses): a private-room Boss Battle replay (fact 12) is
     // shared as a story boss too, so a BT boss can be fought together without a save at that point of the story.
     bool groupBossReplays=false;
+    bool groupBossMirror=true,groupBossHits=true,groupBossFinish=true,groupBossScale=true,groupBossHitsLethal=false;   // the shared story boss copy (storyboss.h)
     bool groupBossHiggs=false,groupBossCliff=false; // UNVERIFIED human health readers; off until checked live
     uint64_t groupBossHiggsUnitRva=0x3e2b878,groupBossCliffUnitRva=0x3e2a8b0; // exact actor-unit vtable RVAs (both measured live)
     // What other players are shown with besides body, pose and name (others.h). Shown only: nothing of the world.
@@ -108,6 +109,7 @@ struct Config {
     bool groupEnemies=false;
     bool groupGazerAuthority=false; // group_gazer_authority: the same for the world's gazers (btworld.h), with group_enemy_authority
     bool groupEnemyAuthority=false; // group_enemy_authority: the world's camp MULEs and Demens react to every Sam, each member run by the game of the Sam it engages (worldmules.h)
+    bool groupEnemyPuppets=true,groupEnemyCampGate=true,groupEnemyRestrain=false;   // group_enemy_puppets: another game's MULEs frozen and driven (enemypuppet.h); group_enemy_camp_gate: a camp changes hands as a whole (authority_camp.h); group_enemy_restrain: a relayed restrain fills the tie gauge (enemyrelay_rules.h; off: the gauge offsets are not live-proven). All need group_enemy_authority
     bool groupVoidouts=false;    // group_voidouts: opt-in craters through the server, independently of group_enemies
     bool groupReplays=false;     // group_replays: Boss Battle replays started together and one boss life (groupreplay.h); with group_enemies
     bool groupPings=false;       // group_pings: B pings where this porter stands, L likes the nearest other player (grouppings.h)

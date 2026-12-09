@@ -132,6 +132,25 @@ them (`mod/worldmules.h`, the engineering reference is `research/world-mule-auth
   bookkeeping alone is static evidence only. Whether a realized copy keeps the camp phase the authority has (the actor's phase is
   not copied). What the MULE manager saves of a teleported copy. Everything in the game: no run yet.
 
+## Puppets and camps (group_enemy_puppets, group_enemy_camp_gate, group_enemy_restrain)
+
+Status: **Experimental, static only.** The pure rules and engines are tested with mutants and the mod links, but nothing has run in a game. The rules
+are ported from Stranded Together (TrollTaylor, commit 937adbe; see the credits).
+
+- **Puppets** (`group_enemy_puppets`, on; acts only with `group_enemy_authority`). A MULE copy this game does not hold used to have its AI asleep and
+  slid toward its authority's place. It is now also frozen with the game's own Occupied message (the sequence hold; the weapon switches off), placed
+  by the authority's place (a transform set within 2 m, the actor teleport beyond it, at most twice a second) and its joints written from the
+  authority's pose stream as before. It is never frozen when a game sequence already holds it, or when it is dead, hidden or asleep. It is given back
+  (Occupied{0}, then shown and woken again, as that message hides it) when the authority's frames stop (1.5 s near, 3 s far), the copy leaves
+  range, this game takes the member, or a cutscene ends (held while it plays and 2 s after). A copy that does not hold where it is put is left alone
+  for 5 s. At most 12 nearest copies within 120 m are followed.
+- **Camps** (`group_enemy_camp_gate`, on). A camp changes hands as a whole: how near a Sam must be scales with the camp's spread, a camp with a
+  member in caution or alert is not handed to a Sam that is merely nearer, a camp is held 15 s after a hand-over and holds still when it changed hands
+  twice in a minute. A camp this game runs no member of is decided by distance alone. The pause keep and the down-hold have rules but no input yet.
+- **Hits.** A hit on a puppet is captured in the damage component (`mulehit.h`, not the shared OnHit stub) and replayed on the authority's copy as before.
+- **Restrain** (`group_enemy_restrain`, off). A relayed rope fills the authority's tie gauge (`+0x1f8` set to `+0x1e8`, the game's own fill at
+  `0x2b26584`). The offsets are read from the code only.
+
 ## Gazers that notice every Sam (group_gazer_authority)
 
 Configuration: `group_gazer_authority` (off by default; needs `group_enemy_authority`; not in the launcher). Status: In development,
@@ -175,6 +194,16 @@ notices runs it awake and native, every other game's copy has its AI asleep and 
   authority as a hit without a native record and counts as threat; the authority lowers its awake copy's life by that amount and at zero
   uses the game's own destroy (`bts::nativeDestroy`). The existing `group_enemies` gazer-dead events still spread a destroyed gazer by its
   UUID to every game, so a gazer killed on the authority is destroyed in the others. The puppet keeps the life it lost.
+  That event carries the killer's damage cause (hematic or another), written to each game's copy with its own player as
+  the killer before its life, so the game's own damage and death notifies carry them and a mission that counts the kill
+  (order 15's hematic kill) counts it in every game (`game_offsets.md`, "A gazer's defeat cause"; the cause seen live
+  2026-12-07, the killer not yet).
+- **Puppets only once asleep.** A copy whose AI cannot be read or put to sleep stays this game's native copy and is
+  asked again every second (the log says why once, until it sleeps); it is never recorded as a puppet while awake.
+- **Epochs survive forgetting.** A game that stops following a gazer (its porter caught, out of reach) keeps the
+  gazer's last epoch, so its next claim is later than the one the other games hold. An authority not heard for 3 s
+  loses to any other game's claim, whatever its epoch. Live, without these, re-claims restarted at epoch 1, every
+  other game refused them, and their puppets stood still.
 - **Hand-over and release.** As the MULEs': the new authority's copy is woken with its place kept, the old one put to sleep; a copy this
   game stops following is woken only when its actor is in the look just read and its AI still reads asleep (address, UUID), its knowledge
   skip is lifted and its pose wraps are put back; a copy that is not in the list any more, or a world change, drops the records without

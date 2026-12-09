@@ -217,6 +217,19 @@ static void floor(){
     CHECK(near(life(a),bts::HealthSync::Floor)&&a.game.unkillable==0);
 }
 
+// A visitor's damage that reaches the end of the owner's catcher is a real hit: the game ends the catcher as it ends one a weapon took
+// down. When that hit does not deliver, the catcher is left at the floor as before (never written to zero).
+static void finishingHit(){
+    Sim s;auto& o=s.add(1,{0,0,0},true,false);auto& a=s.add(2,{5,0,0},false,true);
+    s.run(1500);o.game.start(1);s.run(1500);CHECK(a.fights->joined());
+    s.hit(a,99.995f);s.run(1500);
+    CHECK(o.game.finishes==1&&o.fights->counters().finishes==1&&life(o)==0.f&&o.game.unkillable==0);
+    Sim t;auto& o2=t.add(1,{0,0,0},true,false);auto& a2=t.add(2,{5,0,0},false,true);
+    t.run(1500);o2.game.start(1);t.run(1500);CHECK(a2.fights->joined());
+    o2.game.finishOk=false;t.hit(a2,99.995f);t.run(1500);
+    CHECK(o2.game.finishes==0&&o2.fights->counters().finishFailed==1&&near(life(o2),bts::HealthSync::Floor)&&o2.game.unkillable==0);
+}
+
 // A visitor who goes out of reach is released; back in reach (his copy over, after the quiet time) he joins the same
 // fight again: what he did before is not taken again, what he does now is.
 static void rejoin(){
@@ -325,7 +338,39 @@ static void unreadCatcher(){
     s.hit(a,10);s.run(1000);CHECK(o.game.lives().size()==2&&near(o.game.lives()[0],100)&&near(o.game.lives()[1],30));
     o.game.unread=SIZE_MAX;s.run(1500);CHECK(near(o.game.lives()[0],90)&&near(o.game.lives()[1],30)&&near(life(a),90));
 }
+// The owner's fight ends and its cleared sphere comes a moment later (live 2026-12-06: s1's kill was told as lost and the
+// visitors' copies sent back): the end waits for the sphere; with none it is a loss after fights::ClearWaitMs.
+static void lateClear(){
+    {Sim s;auto& o=s.add(1,{0,0,0},true,false);auto& a=s.add(2,{5,0,0},false,true);
+     s.run(1500);o.game.start(1);s.run(1500);CHECK(a.fights->joined()&&a.game.active());
+     o.game.hit(0,99.5f);s.run(500);o.game.fall();s.run(1200);CHECK(a.game.active()&&a.game.sentBack==0);
+     o.game.clear();s.run(2500);
+     CHECK(!a.game.active()&&a.game.cleared()==1&&a.game.sentBack==0&&a.fights->role()==fights::Role::None);}
+    {Sim s;auto& o=s.add(1,{0,0,0},true,false);auto& a=s.add(2,{5,0,0},false,true);
+     s.run(1500);o.game.start(1);s.run(1500);CHECK(a.fights->joined()&&a.game.active());
+     o.game.hit(0,99.5f);s.run(500);o.game.fall();s.run(fights::ClearWaitMs+2500);
+     CHECK(!a.game.active()&&a.game.cleared()==0&&a.game.sentBack==1&&a.fights->role()==fights::Role::None);}
+}
+// A visitor outside the catcher territory gets no fight from the game (live 2026-12-06): his copy is asked for at the
+// owner's place, again every fights::BringRetryMs, until it comes up.
+static void bringAgain(){
+    Sim s;auto& o=s.add(1,{10,0,20},true,false);auto& a=s.add(2,{30,0,20},false,true);a.game.bringable=true;a.game.bringFails=3;
+    {fights::Settings v;v.join=true;a.fights=std::make_unique<fights::Fights>(v,a.game.api(),[](const std::string&){});}
+    s.run(1500);o.game.start(1);s.run(1500);CHECK(a.fights->role()==fights::Role::Visitor&&!a.game.active());
+    s.run(4*fights::BringRetryMs+1000);
+    CHECK(a.game.active()&&a.game.brought.size()==4&&a.fights->shown());
+    for(auto& p:a.game.brought)CHECK(near(float(p[0]),10)&&near(float(p[2]),20));   // the owner's place, not his
+    o.game.hit(0,40);s.run(1500);CHECK(near(life(a),60));
+}
+// A copy that never came up (every ask refused) and a visit that ends: this game owns its next fight and offers it.
+static void phantomCopy(){
+    Sim s;auto& o=s.add(1,{0,0,0},true,true);auto& a=s.add(2,{5,0,0},true,true);a.game.deaf=true;
+    s.run(1500);o.game.start(1);s.run(1500);CHECK(a.fights->joined()&&!a.game.active());   // asked, nothing came
+    o.game.end(false);s.run(2500);CHECK(a.fights->role()==fights::Role::None&&!a.fights->shown());
+    a.game.deaf=false;a.game.start(1);s.run(1500);CHECK(a.fights->role()==fights::Role::Owner&&o.fights->role()==fights::Role::Visitor);
+}
 int main(){
+    lateClear();bringAgain();phantomCopy();finishingHit();
     unreadCatcher();areas();lostVisit();manyHandoffs();successorIdReuse();pendingHitBeforeState();formats();ten();ownerLeaves();ownFirst();floor();rejoin();boss();
     if(failures)return 1;
     std::puts("fights ok");return 0;

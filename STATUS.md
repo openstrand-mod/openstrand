@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 21 | 45 | 0 | 66 |
+| [New — please test](#new--please-test) | 0 | 22 | 45 | 0 | 67 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 29 | 27 | 19 | 75 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 58 | 72 | 19 | 192 |
+| All | 43 | 59 | 72 | 19 | 193 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -79,8 +79,9 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="group-orders"></a>Orders taken together (`group_orders`) | <a id="both-orders"></a>Both | In development | — | [record](docs/VERIFICATION.md#orders-taken-together-in-group-play) |
 | <a id="group-together"></a>Deliveries made together (`group_together`) | Both | In development | — | [record](docs/VERIFICATION.md#deliveries-made-together-in-group-play) |
 | <a id="group-enemy-authority"></a>The world's camp MULEs and Demens react to every Sam: each one is run by the game of the Sam it engages, the other games show an asleep copy that follows it (`group_enemy_authority`) | <a id="both-enemies"></a>Both | Experimental | 2026-12-02 | [record](docs/VERIFICATION.md#mules-that-react-to-every-sam-group_enemy_authority) |
+| <a id="group-enemy-puppets"></a>A camp MULE another game runs is frozen and driven in your game, and a camp changes hands as a whole (`group_enemy_puppets`, `group_enemy_camp_gate`, `group_enemy_restrain`) | Both | Experimental | 2026-12-10 | [reference](docs/reference/features/enemies.md#puppets-and-camps-group_enemy_puppets-group_enemy_camp_gate-group_enemy_restrain) |
 | <a id="host-fights"></a>Fights with visitors: BT catcher fights joined by others (`host_fights`, `join_fights`) | Both | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#fights-with-visitors) |
-| <a id="group-bosses"></a>Story bosses together: the six Boss Battle bosses, BT and human (`group_bosses`, `group_boss_higgs`, `group_boss_cliff`) | <a id="story-bosses"></a>Story (side-by-side) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#story-bosses-in-group-play) |
+| <a id="group-bosses"></a>Story bosses together: the six Boss Battle bosses, BT and human (`group_bosses`, `group_boss_higgs`, `group_boss_cliff`, `group_boss_mirror`, `group_boss_hits`, `group_boss_hits_lethal`, `group_boss_finish`, `group_boss_scale`) | <a id="story-bosses"></a>Story (side-by-side) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#story-bosses-in-group-play) |
 | <a id="group-load"></a>Loading cargo onto another player's vehicle, H (`group_load`; rule `cargo`) | Both | In development | Partly, 2026-11-22 | [record](docs/VERIFICATION.md#cargo-loaded-onto-another-players-vehicle) |
 | <a id="group-signals"></a>Signals: down, caught, calls, vitals (`group_signals`, `group_shout`) | Both | In development | — | [record](docs/VERIFICATION.md#down-caught-calls-shouts-and-vitals-of-the) |
 | <a id="group-carry"></a>Carrying a downed player, H (`group_carry`) | Both | In development | — | [record](docs/VERIFICATION.md#carrying-another-player-in-group-play) |

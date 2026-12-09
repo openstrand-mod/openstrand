@@ -643,7 +643,13 @@ namespace mod_runtime {
                     trapAuth.track(*mk,t->second.owner,now,ts::trapOf(*mk),0,key);authKeys.insert(*mk);
                     std::optional<mod::authority::Vec3> place;
                     if(trapAuth.mine(*mk,config.playerId))place=places[i].second;else if(const auto w=steer->trapMirror.where(*mk,now))place=w->at;
-                    const auto why=lying||fallenOrStruck(*mk,now)?mod::authority::Why::None:trapAuth.decide(*mk,place,sams,config.playerId,now);
+                    std::optional<mod::authority::CampGate> gate;
+                    if(!lying&&!fallenOrStruck(*mk,now)){std::vector<CampMember> camp;
+                        for(size_t j=0;j<places.size();++j){const auto mj=trapMemberKey(key,j);if(!mj||!places[j].second)continue;
+                            CampMember c;c.key=*mj;c.actor=places[j].first;c.at=*places[j].second;c.loaded=trapAuth.mine(*mj,config.playerId);camp.push_back(c);}
+                        gate=campGate(ts::trapOf(*mk),camp,sams,now);}
+                    const auto why=lying||fallenOrStruck(*mk,now)?mod::authority::Why::None:trapAuth.decide(*mk,place,sams,config.playerId,now,gate?&*gate:nullptr);
+                    if(why!=mod::authority::Why::None&&why!=mod::authority::Why::First)campNoted(ts::trapOf(*mk),now);
                     if(why!=mod::authority::Why::None)note(("AUTHORITY group "+std::to_string(key)+" "+g.p.kind+" member "+std::to_string(i)+": this game takes it ("
                         +mod::authority::name(why)+", epoch "+std::to_string(trapAuth.find(*mk)->epoch)+authorityScores(*mk,sams,now)+")\n").c_str());
                     steer->trapMirror.member(*mk,trapAuth.of(*mk));
@@ -819,6 +825,16 @@ namespace mod_runtime {
             const float life=std::min(pool[0],std::max(pool[0]-h.life,eh::Epsilon)),con=std::min(pool[1],std::max(pool[1]-h.stamina,eh::Epsilon));
             if(life!=pool[0])poke(d+0x1ec,&life,4);
             if(con!=pool[1])poke(d+0x1f0,&con,4);}}
+        // A restrain (the rope) relayed from another game: the damage component's tie gauge is filled to its maximum (enemyrelay_rules.h; static
+        // offsets, so config group_enemy_restrain, off by default) and held there when the gauge decays; the game's own tie logic does the rest.
+        if((h.flags&eh::FlagTied)&&config.groupEnemyRestrain){
+            uint64_t d=0,vt=0;mod::enemyrelay::Gauge g;uint8_t decays=0;
+            if(sampler->read(actor+0xe90,&d,8)&&d&&sampler->read(d,&vt,8)&&vt==sampler->base+mod::mulehit::DamageVtable
+               &&sampler->read(d+mod::enemyrelay::GaugeMax,&g.max,4)&&sampler->read(d+mod::enemyrelay::GaugeValue,&g.value,4)&&sampler->read(d+mod::enemyrelay::GaugeDecaysFull,&decays,1)){
+                g.decaysFull=decays!=0;
+                const auto f=mod::enemyrelay::fill(g,g.max);
+                if(f.ok){poke(d+mod::enemyrelay::GaugeValue,&f.value,4);note(("ENEMYHIT restrain key "+mod::bosstrap::hexText(h.key)+": tie gauge "+std::to_string(g.value)+" -> "+std::to_string(f.value)+"\n").c_str());}
+            }}
         uint8_t cond=v->cond;
         if(p.defeat&&v->cond==mod::enemies::Up){defeatCopy(h.key,actor,p.kind,now);cond=p.kind;++hitStat.downs;}
         ++hitStat.applied;

@@ -1,0 +1,122 @@
+#include "bossmirror_glue.h"
+#include "bt_layout.h"
+#include "gamelayout.h"
+#include "providers.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+namespace mod::bossmirror {
+namespace {
+bool human(uint8_t kind){return kind==ds::broadcast::StoryBossHiggs||kind==ds::broadcast::StoryBossCliff;}
+Kind kindOf(uint8_t kind){return kind==ds::broadcast::StoryBossHiggs?Kind::Higgs:Kind::Cliff;}
+constexpr unsigned DefeatTries=5;
+constexpr uint64_t DefeatWaitMs=1000;
+}
+Glue::Glue(discovery::Sampler& s,GlueSettings g,std::function<void(const std::string&)> log):s_(s),settings_(g),log_(log?std::move(log):[](const std::string&){}){
+    try{ops_=damageapply::nativeOps(s_);ready_=true;}
+    catch(const std::exception& e){log_(std::string("BOSSMIRROR the game's hit path is not available: ")+e.what()+"\n");}
+}
+uint64_t Glue::entityOfCatcher(uint64_t lifeAddress) const {
+    uint64_t vt=0,entity=0;
+    const uint64_t component=lifeAddress-game::DSCatcherBaseComponent::Life;
+    if(!s_.read(component,&vt,8)||vt!=s_.base+game::DSCatcherBaseComponent::Vtable||!s_.read(component+game::EntityComponent::Owner,&entity,8))return 0;
+    return entity;
+}
+bool Glue::hit(uint64_t entity,uint16_t attack,float amount){
+    if(!ready_||!entity)return false;
+    double at[3]={0,0,0};s_.read(entity+game::Entity::Position,at,24);
+    damageapply::Request r;r.attack=attack;r.amount=amount;r.noOwner=true;
+    for(unsigned i=0;i<3;++i)r.point[i]=std::isfinite(at[i])?at[i]:0.0;
+    auto res=damageapply::apply(ops_,entity,0,damageapply::creditId(s_),r,serial_);
+    if(!res.delivered)log_(std::string("BOSSMIRROR a hit was not delivered: ")+damageapply::text(res.step)+"\n");
+    return res.delivered;
+}
+std::function<bool(const storyboss::Part&,const storyboss::Hit&,const std::array<double,3>&)> Glue::applyHit(){
+    if(!ready_||!settings_.hits)return nullptr;
+    return [this](const storyboss::Part& p,const storyboss::Hit& h,const std::array<double,3>& at){
+        if(!p.humanEntity)return false;
+        damageapply::Request r;r.attack=h.attack;r.amount=h.amount;r.part=h.part;r.noOwner=false;
+        // core axes (x, y up, z) to the game's (x, y flat, z up)
+        r.point[0]=at[0];r.point[1]=at[2];r.point[2]=at[1];
+        auto res=damageapply::apply(ops_,p.humanEntity,0,damageapply::creditId(s_),r,serial_);
+        if(!res.delivered&&!applyTold_){applyTold_=true;log_(std::string("BOSSMIRROR a relayed hit was not delivered: ")+damageapply::text(res.step)+"\n");}
+        return res.delivered;};
+}
+std::function<bool(const bts::Catcher&)> Glue::finishCatcher(){
+    if(!ready_||!settings_.finish)return nullptr;
+    return [this](const bts::Catcher& c){
+        const uint64_t entity=entityOfCatcher(c.life);if(!entity)return false;
+        const bool ok=finisher_.start(entity,c.life,mod::nowMs(),[this](uint64_t e,uint16_t a){return hit(e,a,damageapply::FinishAmount);});
+        return ok;};
+}
+std::function<bool(const storyboss::Part&)> Glue::finishPart(){
+    if(!ready_||!settings_.finish)return nullptr;
+    return [this](const storyboss::Part& p){
+        // The titan has its own damage component (no catcher base component): not through here.
+        if(p.titanDamage||!p.address)return false;
+        const uint64_t entity=entityOfCatcher(p.address);if(!entity)return false;
+        return finisher_.start(entity,p.address,mod::nowMs(),[this](uint64_t e,uint16_t a){return hit(e,a,damageapply::FinishAmount);});};
+}
+void Glue::finishTick(uint64_t now){
+    if(!ready_)return;
+    if(finisher_.pending())finisher_.tick(now,
+        [this](uint64_t life,float& out){return s_.read(life,&out,4);},
+        [this](uint64_t entity,uint16_t attack){return hit(entity,attack,damageapply::FinishAmount);});
+    // The real defeat of a visitor's copy: hits through the game's own path until its death runs (or the tries are spent).
+    if(defeat_.on&&now>=defeat_.nextAt){
+        View v=nativeView(s_,defeat_.kind,defeat_.actor,defeat_.entity);
+        if(!v.realized||v.dead||v.life<=0.f||defeat_.tries>=DefeatTries){
+            log_(std::string("BOSSMIRROR the copy's defeat ")+(v.realized&&!v.dead&&v.life>0.f?"was not reached":"ran")+" after "+std::to_string(defeat_.tries)+" hit(s)\n");
+            defeat_.on=false;
+        }else{
+            hit(defeat_.entity,profile(defeat_.kind).testAttack,HitAmountMax);
+            ++defeat_.tries;defeat_.nextAt=now+DefeatWaitMs;
+        }
+    }
+}
+void Glue::tick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool cutscene){
+    // The owner's boss was defeated and this visitor's fight ended with it: the copy gets the real defeat so this game's own story credits it.
+    if(sb.takeOwnerDefeated()&&settings_.mirror&&ready_&&engine_){
+        engine_->leave("the owner's boss was defeated");hook::watch(engineKind_,0);sb.setLifeOwned(false);
+        defeat_=Defeat{engineKind_,engineActor_,engineEntity_,now,0,true};
+        log_("BOSSMIRROR the owner's boss was defeated: the copy gets the real defeat\n");
+    }
+    const bool isHuman=human(l.kind)&&!l.parts.empty()&&l.parts[0].humanActor&&l.parts[0].humanEntity;
+    const bool visiting=sb.role()==storyboss::Role::Visitor&&sb.joined();
+    if(isHuman&&(l.kind==ds::broadcast::StoryBossHiggs||l.kind==ds::broadcast::StoryBossCliff)){
+        const Kind k=kindOf(l.kind);const uint64_t actor=l.parts[0].humanActor,entity=l.parts[0].humanEntity;
+        // The owner's boss, read for the frame it posts and for the lethal guard.
+        View v=nativeView(s_,k,actor,entity);
+        if(v.realized){l.mirror=mirrorOf(v);l.bossLife=v.life;}
+        if(settings_.hits&&!hookTried_){
+            hookTried_=true;
+            try{hook::install(s_);}catch(const std::exception& e){log_(std::string("BOSSMIRROR the damage hooks are not installed: ")+e.what()+"\n");}
+        }
+        if(visiting&&settings_.mirror){
+            if(!engine_||engineActor_!=actor||engineKind_!=k){
+                if(engine_)engine_->leave("another boss copy");
+                hook::watch(engineKind_,0);
+                try{engine_=std::make_unique<Engine>(k,nativeOps(s_,k,actor,entity),log_);engineKind_=k;engineActor_=actor;engineEntity_=entity;}
+                catch(const std::exception& e){log_(std::string("BOSSMIRROR the boss copy cannot be followed: ")+e.what()+"\n");engine_.reset();}
+            }
+            if(engine_){
+                const auto& of=sb.ownerFrame();
+                Frame f;
+                f.have=of.have&&of.mirror.poseKnown;
+                if(f.have){f.m=of.mirror;f.lifePercent=of.lifePercent;f.bossPhaseKnown=k==Kind::Higgs;f.bossPhase=of.bossPhase?int(of.bossPhase)-1:-1;f.ageMs=double(now-of.at);}
+                engine_->step(f,double(now),true,cutscene,true);
+                hook::watch(k,engine_->frozen()?actor:0);
+                sb.setLifeOwned(engine_->frozen());
+                if(settings_.hits)for(auto& c:hook::take()){
+                    storyboss::Hit h;h.attack=c.attack;h.amount=c.amount;
+                    if(c.hasPoint&&v.realized)for(unsigned i=0;i<3;++i){
+                        // the offset from the boss's root, game axes to the core's (x, z, y)
+                        const double root[3]={v.pos[0],v.pos[2],v.pos[1]};
+                        h.offset[i]=float(std::clamp(double(c.point[i])-root[i],-300.0,300.0));}
+                    sb.noteHit(h,now);
+                }
+            }
+        }else if(engine_){engine_->leave("the fight is over");hook::watch(engineKind_,0);sb.setLifeOwned(false);}
+    }else if(engine_){engine_->leave("no boss copy here");hook::watch(engineKind_,0);sb.setLifeOwned(false);engine_.reset();}
+}
+}

@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 66 | 0 | 0 | 0 | 0 | 66 |
+| [New — please test](#new--please-test) | 67 | 0 | 0 | 0 | 0 | 67 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 47 | 2 | 13 | 6 | 1 | 69 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 125 | 2 | 13 | 6 | 2 | 148 |
+| All | 126 | 2 | 13 | 6 | 2 | 149 |
 
 ## New — please test
 
@@ -79,10 +79,13 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **The world's camp MULEs and Demens react to every Sam: each one is run by the game of the Sam it engages, the other games show an asleep copy that follows it (`group_enemy_authority`)** (id `group-enemy-authority`): Experimental; needs two PCs. [status](../STATUS.md#group-enemy-authority) · [record](VERIFICATION.md#mules-that-react-to-every-sam-group_enemy_authority)
   - Task: Check the camp alarm, a MULE's stolen cargo and its postbox delivery, corpses (each game its own), trucks and riders, what the MULE manager saves of a moved copy, and a second PC (the hand-over, sleep and follow, hits and conditions, and the wake on leave are live; all remaining unknown).
   - Test: Setting: MULEs react to every Sam (on by default), in both launchers. Do: two players walk up to one MULE camp from two sides, then one leaves the game. Expect: each MULE chases the Sam nearer to it in its own game and shows the same in the other game, hits count in both, and the MULEs wake in the remaining game.
+- **A camp MULE another game runs is frozen and driven in your game, and a camp changes hands as a whole (`group_enemy_puppets`, `group_enemy_camp_gate`, `group_enemy_restrain`)** (id `group-enemy-puppets`): Experimental; needs two PCs. [status](../STATUS.md#group-enemy-puppets) · [reference](reference/features/enemies.md#puppets-and-camps-group_enemy_puppets-group_enemy_camp_gate-group_enemy_restrain)
+  - Task: Run it once with two games at a MULE camp: whether the game's Occupied message freezes a camp MULE, whether giving it back hides the copy, the camp's hand-over rules (hold, alert) and a rope on a puppet (the tie gauge fill; its offsets are static only). Nothing has run in a game.
+  - Test: Developer test: two games on one group server with `group_enemies` and `group_enemy_authority` on (the puppets and the camp gate are on with them). Do: one player walks up to a MULE camp from one side, the other stays 150 m or more away, then walks in; later the first leaves. Expect: the far game's copies stand still instead of sliding, follow the near game's MULEs, and stay on screen after the hand-over; a camp in caution or alert does not change hands to a Sam that is only nearer.
 - **Fights with visitors: BT catcher fights joined by others (`host_fights`, `join_fights`)** (id `host-fights`): Experimental; needs two PCs. [status](../STATUS.md#host-fights) · [record](VERIFICATION.md#fights-with-visitors)
   - Task: Run a catcher fight with more than one visitor (three games), and check what a visit leaves in the visitor's saved game (both not run live).
   - Test: Developer test: a hand-written `mod.json` with `host_fights` and `join_fights` on in three games on one group server. Do: one player is caught at a BT area and fights the catcher; the other two join as visitors and hit it; then each saves and loads. Expect: every hit reaches all three games once, the cleared fight ends every copy, and nothing of the fight is left in a visitor's loaded save.
-- **Story bosses together: the six Boss Battle bosses, BT and human (`group_bosses`, `group_boss_higgs`, `group_boss_cliff`)** (id `group-bosses`) (side-by-side): Experimental; needs two PCs. [status](../STATUS.md#group-bosses) · [record](VERIFICATION.md#story-bosses-in-group-play)
+- **Story bosses together: the six Boss Battle bosses, BT and human (`group_bosses`, `group_boss_higgs`, `group_boss_cliff`, `group_boss_mirror`, `group_boss_hits`, `group_boss_hits_lethal`, `group_boss_finish`, `group_boss_scale`)** (id `group-bosses`) (side-by-side): Experimental; needs two PCs. [status](../STATUS.md#group-bosses) · [record](VERIFICATION.md#story-bosses-in-group-play)
   - Task: Fight a story boss together in one player's own story (not a Boss Battle replay) and record the defeat cutscene at the 0.05 % life floor and the boss's stagger (both unknown; live runs so far used Boss Battle replays).
   - Test: Developer test: a hand-written `mod.json` with `group_bosses` (and `group_boss_higgs` / `group_boss_cliff` for the human bosses) on in both games on one group server. Do: one player reaches a story boss fight in his own save, the other joins it as a visitor; both hit the boss until it is beaten. Expect: one boss life in both games, each hit counted once, the defeat cutscene in the owner's game.
 - **Loading cargo onto another player's vehicle, H (`group_load`; rule `cargo`)** (id `group-load`): In development; needs two PCs. [status](../STATUS.md#group-load) · [record](VERIFICATION.md#cargo-loaded-onto-another-players-vehicle)

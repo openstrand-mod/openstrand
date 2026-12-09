@@ -360,6 +360,10 @@ int main() {
        assert(refused(withKeys(relayed,"\"relay_mode\":\"broadcast\",\"group_enemy_authority\":true")));              // no group_enemies
        assert(refused(withKeys(token,"\"group_enemies\":true,\"group_enemy_authority\":true")));                        // no relay
        assert(refused(withKeys(enemies,"\"group_enemy_authority\":1"))&&!mod::parseConfig(withKeys(enemies,"\"group_enemy_authority\":false")).groupEnemyAuthority);
+       // The puppets and the camp gate default on (they act only with the MULEs' scheme); the restrain fill is off (its offsets are static only).
+       assert(mod::parseConfig(enemies).groupEnemyPuppets&&mod::parseConfig(enemies).groupEnemyCampGate&&!mod::parseConfig(enemies).groupEnemyRestrain);
+       assert(!mod::parseConfig(withKeys(enemies,"\"group_enemy_puppets\":false")).groupEnemyPuppets&&mod::parseConfig(withKeys(enemies,"\"group_enemy_restrain\":true")).groupEnemyRestrain);
+       assert(refused(withKeys(enemies,"\"group_enemy_camp_gate\":1")));
        // The gazers have their own key, off with the MULEs' on, and refused without it.
        auto camps=withKeys(enemies,"\"group_enemy_authority\":true");
        assert(!mod::parseConfig(camps).groupGazerAuthority&&mod::parseConfig(withKeys(camps,"\"group_gazer_authority\":true")).groupGazerAuthority);
