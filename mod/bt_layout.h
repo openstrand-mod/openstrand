@@ -68,6 +68,13 @@ namespace BtUnitResource {
 constexpr uint64_t Pool=0x20,Entities=0x24,Body=0x38,Original=0x40,CatcherType=0x58,Param=0x60;
 }
 // The catcher natives (DSCatcherManager methods; prologues pinned in codepins.h where called).
+// The catcher start the mod makes (bts::nativeBring): the actor's flag word bit, the manager's start, prepared and go bytes, and
+// the default rotation the command copies (36 bytes).
+// A gazer's kill cause value (+0xcc) the mod maps (bts::causeCode).
+namespace GazerCause { constexpr uint32_t Second=0x1322187; }
+namespace CatcherBring {
+constexpr uint64_t ActorFlags=0xe0,Start=0x112,Prepared=0x110,Go=0x111,DefaultRotation=0x4591d70;
+}
 namespace CatcherNative {
 constexpr uint64_t Request=0x29fafb0,Notify=0x2a1c0e0,RecordEnd=0x2a6ad30,EndReason=0x2a6cf20,Command=0x2a928c0,
     FightRuns=0x2a15050,InSphere=0x2a158e0,Eligible=0x2a15c00,InEligibleTerritory=0x2a15b40,List=0x2a1cc50,
