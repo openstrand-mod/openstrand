@@ -1120,6 +1120,18 @@ Envelope v2 types `106` (`STEER`) and `107` (`STEERED`):
 - Rate limit: at most 1 `STEER` per 400 ms per player (`steersRefused`).
 - `RelayStats`: `steers`, `steersRefused`, `steersSent`, `steerBytesIn`, `steerBytesOut`.
 
+### Driven vehicles (DRIVE)
+
+Envelope v2 types `122` (`DRIVE`) and `123` (`DRIVEN`); the payload is opaque and the relay never reads it. Handled as `ACT` is, with no
+rule of the server's:
+
+- Authenticated by sender address; a linked server's players send nothing here. Refused (`drivesRefused`) while the relay has no place
+  for the sender, or faster than one `DRIVE` per four fifths of 50 ms (the network's jitter). No reach check.
+- Forwards `DRIVEN` (the sender's id as source) only to nearby local broadcast players shown the sender (never linked).
+- `RelayStats`: `drives`, `drivesRefused`, `drivesSent`, `driveBytesIn`, `driveBytesOut`.
+- Mutants: `RELAY_DRIVE_RATE`, `RELAY_DRIVE_HIDDEN` (`world/test_mutants.py`, `broadcast_test.cpp`).
+- Wire layout: [wire-protocol.md](wire-protocol.md#driven-vehicles-drive).
+
 ### Enemy animation (ACT)
 
 Envelope v2 types `116` (`ACT`) and `117` (`ACTED`); the payload is opaque and the relay never reads it:

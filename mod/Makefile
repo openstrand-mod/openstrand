@@ -34,8 +34,8 @@ SRC += bt_identity.cpp bt_authority.cpp bt_snapshot.cpp btworld.cpp mod_runtime_
 HEADERS += bt_identity.h bt_authority.h bt_snapshot.h btworld.h
 # Headers mod.dll reads that no list above names (the wire identity, build_id.py, hashes SRC and HEADERS).
 HEADERS += ../common/fileio.h ../common/hash.h ../common/http.h ../common/http_client.h ../common/json.h ../common/random.h ../common/utf8.h ../common/win_include.h ../core/api.h ../world/storysave_format.h
-SRC += storyfinish.cpp drivefollow.cpp drivenative.cpp mod_runtime_drive.cpp
-HEADERS += drivefollow.h drivenative.h drivepins.h
+SRC += storyfinish.cpp drivewire.cpp drivefollow.cpp drivenative.cpp mod_runtime_drive.cpp
+HEADERS += drivewire.h drivefollow.h drivenative.h drivepins.h
 HEADERS += storyfinish.h ../world/storyfinish_format.h
 HOSTFINISH_SRC = storyfinish_test.cpp storyfinish.cpp story.cpp ../launcher/saves.cpp orders.cpp discovery.cpp ../core/core.cpp
 HOSTFINISH_MUTANTS = HOSTFINISH_BASELINE HOSTFINISH_OWN HOSTFINISH_QUIET HOSTFINISH_TIMELINE HOSTFINISH_LOADING HOSTFINISH_STALE HOSTFINISH_SETTLE HOSTFINISH_WAIT HOSTFINISH_OFFER_INSTANCE HOSTFINISH_LOOK HOSTFINISH_CLEAR1 HOSTFINISH_COVERED HOSTFINISH_NORESTORE HOSTFINISH_RESTORE_ANY HOSTFINISH_PENDING_PLAYTHROUGH HOSTFINISH_INACTIVE HOSTFINISH_NEWER HOSTFINISH_NIGHT HOSTFINISH_ROOM HOSTFINISH_ROOM_OLD HOSTFINISH_ACCOUNT HOSTFINISH_PUBLISHED HOSTFINISH_ANNOUNCED
@@ -929,6 +929,16 @@ drivefollow-test: build/drivefollow-test
 	./build/drivefollow-test
 	python3 -B mutants.py --sources "$(DRIVEFOLLOW_SRC)" --prefix build/mutant-drivefollow- $(DRIVEFOLLOW_MUTANTS) && echo KILLED $(words $(DRIVEFOLLOW_MUTANTS)) driven follower mutants
 test: drivefollow-test
+# The payload of the DRIVE datagrams (drivewire.h): the owner's inputs and chassis velocities.
+DRIVEWIRE_SRC = drivewire_test.cpp drivewire.cpp drivefollow.cpp
+DRIVEWIRE_MUTANTS = DRIVEWIRE_SIZE DRIVEWIRE_VERSION DRIVEWIRE_INPUTS DRIVEWIRE_RANGE
+build/drivewire-test: $(DRIVEWIRE_SRC) drivewire.h drivefollow.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(DRIVEWIRE_SRC) -o $@
+.PHONY: drivewire-test
+drivewire-test: build/drivewire-test
+	./build/drivewire-test
+	python3 -B mutants.py --sources "$(DRIVEWIRE_SRC)" --prefix build/mutant-drivewire- $(DRIVEWIRE_MUTANTS) && echo KILLED $(words $(DRIVEWIRE_MUTANTS)) drive payload mutants
+test: drivewire-test
 # A feature's state held by the runtime but declared in its own header (featurestate.h): made once on first use, gone with the runtime.
 FEATURESTATE_MUTANTS = FEATURESTATE_KEPT FEATURESTATE_EVERY_USE
 build/featurestate-test: featurestate_test.cpp featurestate.h ../common/test_support.h | build

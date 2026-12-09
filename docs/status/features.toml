@@ -717,7 +717,7 @@ keys = ["vehicle_drive", "vehicle_drive_apply"]
 status = "In development"
 record = "docs/reference/features/vehicle-drive.md"
 next = "live-test"
-task = "Needs the owner's input bytes on the wire first (not built). Then drive a truck and a bike with `vehicle_drive_apply` on and check the other player's copy drives with turning wheels and no teleport jitter; unknown whether a requested truck makes an entity and the sign of the body yaw rate and steering axis."
+task = "Drive a truck and a bike with `vehicle_drive_apply` on and check the other player's copy drives with turning wheels and no teleport jitter; unknown whether a requested truck makes an entity and the sign of the body yaw rate and steering axis."
 test = "Setup: both games with `others_vehicles`, `parked_vehicles` and `vehicle_drive_apply` on in a hand-written `mod.json` (not in the launcher). Do: one drives a truck for 300 m with turns, then a bike, then gets off. Expect: on the other screen the vehicle drives with turning wheels and no jumps, stays within a metre of the real one at speed, and stands where the driver got off."
 needs = "two-pcs"
 

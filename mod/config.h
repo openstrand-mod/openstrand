@@ -106,7 +106,7 @@ struct Config {
     // vehicle_drive: another player's vehicle driven here as a real vehicle by the game's NPC drive controller (real wheels and
     // physics, drivefollow.h) instead of the display copy that is moved. On by default, but inert (a dry run that only counts
     // what a follower would do) until vehicle_drive_apply, off until a live run proves the game calls, which also needs
-    // others_vehicles and parked_vehicles. Not run live; the owner's input bytes are not on the wire yet.
+    // others_vehicles and parked_vehicles. Not run live. The owner says his inputs on the wire (DRIVE, drivewire.h) while vehicle_drive is on.
     bool vehicleDrive=true,vehicleDriveApply=false;
     bool othersCarts=false;
     bool othersDeathPose=false;  // others_death_pose: collapse -> lying -> disappear/respawn lifecycle for downed players in group play (death_pose.h)

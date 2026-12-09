@@ -3,6 +3,7 @@
 // Every header those parts read is in runtime_headers.h (precompiled; keep it the first line of code here).
 #include "runtime_headers.h"
 #include "drivenative.h"
+#include "drivewire.h"
 // The types the runtime holds only through a unique_ptr, declared here so that their headers stay out of
 // runtime_headers.h: the parts that use one include its header (and so do mod.cpp, which makes the Runtime, and
 // mod_runtime_tick.cpp, which ends it).
@@ -1150,13 +1151,17 @@ struct Runtime final {
     // Driven followers for other players' vehicles (drivefollow.h): vehicle_drive tracks and counts, vehicle_drive_apply drives real vehicles.
     struct DriveSlot{mod::drivefollow::Follower f;int handle=0;uint8_t kind=0;bool asked=false;uint64_t askedAt=0;};
     std::map<uint64_t,DriveSlot> driveSlots;std::optional<mod::drivenative::Api> driveApi;bool driveTried=false;
-    uint64_t driveAt=0,drivePorter=0,driveNotedAt=0,driveWouldAttach=0,driveAttaches=0,driveDetaches=0,driveSets=0,driveTeleports=0;
+    uint64_t driveAt=0,drivePorter=0,driveNotedAt=0,driveLogAt=0,driveWouldAttach=0,driveAttaches=0,driveDetaches=0,driveSets=0,driveTeleports=0,driveSaid=0,driveUnread=0,driveHeard=0,driveRefused=0;
+    struct DriveHeard{mod::drivewire::Frame frame;uint64_t at=0;};
+    std::map<uint64_t,DriveHeard> driveLast;   // the last DRIVEN each player sent (drivewire.h)
+    bool driveReady();
+    void driveSay(uint64_t now);
     void tickVehicleDrive(const mod::puppet::Anchor& anchor,bool event,uint64_t now);
-    void driveApply(uint64_t player,DriveSlot& d,const mod::drivefollow::Step& s,uint64_t now);
+    void driveApply(uint64_t player,DriveSlot& d,const mod::drivefollow::Step& s,uint64_t entity,uint64_t now);
 #ifdef MOD_FAKE_NETWORK
     mod::drivenative::Api fakeDriveApi(){
         mod::drivenative::Api a;
-        a.attach=[](uint64_t,uint8_t,std::string&){return 1;};a.feed=[](int,const mod::drivefollow::Inputs&){};
+        a.own=[](uint64_t)->std::optional<mod::drivenative::Own>{mod::drivenative::Own o;o.inputs=mod::drivefollow::idleInputs();return o;};a.pose=[](uint64_t)->std::optional<mod::drivenative::Transform>{return std::nullopt;};a.attach=[](uint64_t,uint8_t,std::string&){return 1;};a.feed=[](int,const mod::drivefollow::Inputs&){};
         a.body=[](int)->std::optional<mod::drivenative::Body>{return mod::drivenative::Body{};};
         a.setVelocity=[](int,const std::array<float,3>&,double){return true;};a.steer=[](int){return 0.0;};a.inputUpdates=[](int){return uint64_t(0);};
         a.detach=[](int,bool){};a.teleport=[](uint64_t,const mod::drivenative::Transform&){return true;};a.alive=[](uint64_t,uint8_t){return true;};

@@ -686,6 +686,18 @@ the UUID ([enemies.md](features/enemies.md#mules-that-react-to-every-sam-group_e
 option is on and drops every other key that is not a trap member's (a raw 52-bit locator key from an older build
 included).
 
+### Driven vehicles (DRIVE)
+
+Types `122` (`DRIVE`, player to server) and `123` (`DRIVEN`, server to player) carry what the owner of a driven truck or bike
+feeds it, so another game drives a real copy the same way ([server-api.md](server-api.md#driven-vehicles-drive)). (`118..121` belong to
+the shots and sound types of other branches.) The layout is `ACT`'s: `24 + n`, `n` in `1..1100` (`DriveHeader`, `DriveMax`), the
+same reserved and length rules, and the server's record of the sender as `source` in `DRIVEN`. The payload is the mod's own
+(`mod/drivewire.h`: 80 bytes of version, kind, flags, the sender's clock, the 48 input bytes and the chassis linear and angular
+velocities) and neither the server nor the client parses it. Client: `drive(payload, n, now)` sends at most one `DRIVE` per
+`DriveEveryMs` (50 ms) while online (mutant `BCAST_CLIENT_DRIVE_RATE`); `takeDrives()` returns `ActNews` (capped at `DriveNewsMax` = 128)
+from rostered sources only, never self, only a later sequence (mutant `BCAST_CLIENT_DRIVE_ORDER`). Counters: `drives`, `driveBytes`,
+`drivesHeld`, `driven`, `drivenBytes`, `driveRefused`. An older server refuses both types as unknown.
+
 ### Enemy animation (ACT)
 
 Types `116` (`ACT`, player to server) and `117` (`ACTED`, server to player) carry the animation controls of the enemies

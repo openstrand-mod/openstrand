@@ -723,6 +723,45 @@ static void acts(){
      v=actRaw(2,9,pay);v.push_back(0);v[20]=uint8_t((bc::ActMax+1)&255);v[21]=uint8_t((bc::ActMax+1)>>8);s.raw(b.address,v);}
     CHECK(s.relay->stats().malformed==malformed+3&&acted(a)==1);
 }
+// Driven vehicles (core/broadcast.h types 122, 123): a DRIVE goes to the players near who are shown the sender and to nobody else, at the
+// rate of four fifths of DriveEveryMs, with a place for the sender and no rule of the server's; the payload is never read.
+static Buffer driveRaw(uint64_t player,uint32_t sequence,const std::vector<uint8_t>& payload){
+    bc::Act k;k.player=player;k.sequence=sequence;k.payload=payload.data();k.size=payload.size();return bc::encodeDrive(k);}
+static void drives(){
+    bool rule=false;RelayConfig config;config.steer=[&]{return rule;};Sim s(config);   // the `enemies` rule is off: drives are not under it
+    auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{10,0,0});auto& c=s.add(3,"Cy",{20,0,0},buildOf(1),ds::GameBuild,bc::Show::Nobody);auto& d=s.add(4,"Di",{1000,0,0});
+    s.run(1000);CHECK(b.sees(1)&&s.relay->shows(2,1)&&s.relay->areNear(3,1)&&!s.relay->shows(3,1)&&!s.relay->areNear(4,1));
+    s.clear();
+    auto driven=[&](Sim::Peer& p){return p.count(bc::Type::Driven);};
+    std::vector<uint8_t> pay(bc::DriveMax);for(size_t i=0;i<pay.size();++i)pay[i]=uint8_t(i*19+7);
+    std::vector<uint8_t> small(pay.begin(),pay.begin()+80);
+    CHECK(a.client->drive(small.data(),small.size(),a.clock(s.now)));s.step(10);
+    auto got=b.client->takeDrives();
+    CHECK(got.size()==1&&got[0].player==1&&got[0].sequence==1&&got[0].payload==small);
+    CHECK(driven(b)==1&&driven(a)==0&&driven(c)==0&&driven(d)==0&&c.client->takeDrives().empty()&&d.client->takeDrives().empty());
+    CHECK(s.relay->stats().drives==1&&s.relay->stats().drivesSent==1&&s.relay->stats().driveBytesIn==bc::DriveHeader+80&&s.relay->stats().driveBytesOut==bc::DriveHeader+80&&s.relay->stats().drivesRefused==0);
+    CHECK(s.relay->stats().acts==0&&b.client->takeActs().empty());   // a drive is not an ACT
+    uint64_t first=s.now;s.now=first+bc::DriveEveryMs*4/5-5;s.raw(a.address,driveRaw(1,2,small));
+    CHECK(driven(b)==1&&s.relay->stats().drivesRefused==1);
+    s.now=first+bc::DriveEveryMs*4/5;s.raw(a.address,driveRaw(1,2,small));CHECK(driven(b)==2&&s.relay->stats().drives==2);
+    s.now+=bc::DriveEveryMs;s.raw(a.address,driveRaw(1,3,pay));
+    got=b.client->takeDrives();CHECK(got.size()==2&&got[1].sequence==3&&got[1].payload==pay);
+    auto unknown=s.relay->stats().unknownSource,spoofed=s.relay->stats().spoofed;
+    s.now+=bc::DriveEveryMs;s.raw(Stranger,driveRaw(1,6,small));s.raw(c.address,driveRaw(1,6,small));s.raw(d.address,driveRaw(2,6,small));
+    CHECK(s.relay->stats().unknownSource==unknown+1&&s.relay->stats().spoofed==spoofed+2&&driven(b)==3&&driven(a)==0);
+    s.now+=bc::DriveEveryMs;CHECK(b.client->drive(small.data(),small.size(),b.clock(s.now)));s.step(10);
+    CHECK(driven(a)==1&&driven(c)==0&&driven(d)==0&&a.client->takeDrives().size()==1);
+}
+// No place for the sender: a DRIVE before the relay has any presence of him is refused (and counted), never sent on.
+static void drivesNoPlace(){
+    Sim s;auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{10,0,0});
+    s.run(1000);s.clear();
+    auto& e=s.place(5);{bc::ClientConfig c;c.id=5;c.token="group";c.nickname="Eve";c.build=buildOf(1);c.game=ds::GameBuild;e.client=std::make_unique<bc::Client>(c,s.sender(&e));}
+    s.step(300);CHECK(e.client->online());
+    std::vector<uint8_t> small(40,7);
+    s.raw(e.address,driveRaw(5,1,small));
+    CHECK(s.relay->stats().drivesRefused==1&&s.relay->stats().drives==0&&b.client->takeDrives().empty()&&a.client->takeDrives().empty());
+}
 // No place for the sender: an ACT before the relay has any presence of him is refused (and counted), never sent on.
 static void actsNoPlace(){
     Sim s;auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{10,0,0});
@@ -865,7 +904,7 @@ static void nearConvoy(){
 }
 
 int main(){
-    marks();signalsRelay();casePokeRelay();rescueRelay();scansRelay();carryRelay();raceRelay();jobRelay();hostileRelay();spots();steers();acts();actsNoPlace();steerBudget();
+    marks();signalsRelay();casePokeRelay();rescueRelay();scansRelay();carryRelay();raceRelay();jobRelay();hostileRelay();spots();steers();acts();actsNoPlace();drives();drivesNoPlace();steerBudget();
     interest();teleport();shownState();senders();orderAndStamp();modesAndBuilds();batching();crowd();
     nearCap();nearConvoy();nearHysteresis();showChoice();hundred();
     if(failures)return 1;

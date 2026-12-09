@@ -31,11 +31,19 @@ request. Ported from Stranded Together (see `mod/game_offsets.md`, "Driven follo
 and counts ("VEHICLE-DRIVE dry run"). With it, a real vehicle is asked for per driver (`ydrive-<player>`, by `parked_vehicles`'
 request), the follower attaches and its steps are applied.
 
-## Not built, and live checks
+## The wire
 
-- The owner's 48 input bytes and chassis velocities are not on the wire yet (the relay and server messages are the next
-  step). Until they are, a follower never attaches (`noInputs` counts), so the display vehicle stays.
-- Live: a truck and a bike each followed over a drive (wheels turn, placement error under a metre at speed, no runaway), the
-  hand-over when the owner leaves, the detach leaving the vehicle drivable, and that a requested truck makes an entity (an
-  earlier live note says a truck or trike request can make an actor with no entity).
+A porter driving a truck or bike says his input bytes and chassis velocities (`DRIVE` 122, 80-byte payload `mod/drivewire.h`, at the
+tick's 20 Hz) while `vehicle_drive` is on; the relay passes `DRIVEN` 123 to the players near who are shown him
+([wire-protocol.md](../wire-protocol.md#driven-vehicles-drive)). Old clients and servers refuse or never send the types. The
+sender's own read is of his vehicle's input object and chassis body (the game calls above), so it needs the pinned build. The
+follower puts the last frame heard (at most 300 ms old, for the same vehicle kind) into its position frames and attaches only while
+inputs arrive. Types 118..121 are other branches' (shots and sound).
+
+## Live checks
+
+- Say-and-hear: one game driving, the other's log `VEHICLE-DRIVE said`/`heard` counters rising (works with apply off).
+- With `vehicle_drive_apply`: a truck and a bike each followed over a drive (wheels turn, placement error under a metre at speed, no
+  runaway), the hand-over when the owner leaves, the detach leaving the vehicle drivable, and that a requested truck makes an
+  entity (an earlier live note says a truck or trike request can make an actor with no entity).
 - The sign of the body's yaw rate and of the steering axis are measured at run time; both need one live drive.

@@ -181,6 +181,7 @@ void Client::receive(const uint8_t* data,size_t size,uint64_t now){
     case Type::Signalled:signalled(m.signal);return;
     case Type::Steered:steered(m.steer,size);return;
     case Type::Acted:acted(m.act,size);return;
+    case Type::Driven:driven(m.act,size);return;
     default:++counters_.malformed;return;   // the player's own message types are not for the player
     }
 }
@@ -514,4 +515,23 @@ void Client::acted(const Act& k,size_t bytes){
     actTaken_[k.player]=k.sequence;
     ++counters_.acted;counters_.actedBytes+=bytes;acts_.push_back({k.player,k.sequence,std::vector<uint8_t>(k.payload,k.payload+k.size)});}
 std::vector<ActNews> Client::takeActs(){auto n=std::move(acts_);acts_.clear();return n;}
+bool Client::drive(const uint8_t* payload,size_t n,uint64_t now){
+    if(!online_||!payload||n<1||n>DriveMax){++counters_.drivesHeld;return false;}
+#ifndef MUTANT_BCAST_CLIENT_DRIVE_RATE
+    if(driveSent_&&now<driveAt_+DriveEveryMs){++counters_.drivesHeld;return false;}
+#endif
+    Act k;k.player=config_.id;k.sequence=driveSequence_+1;k.payload=payload;k.size=n;
+    driveSent_=true;driveAt_=now;++driveSequence_;
+    auto b=encodeDrive(k);counters_.driveBytes+=b.size();sendDatagram(b);++counters_.drives;return true;}
+// Only from a player in the roster, never this player's own, and only a sequence later than the last taken from him.
+void Client::driven(const Act& k,size_t bytes){
+    if(!near_.count(k.player)||k.player==config_.id){++counters_.driveRefused;return;}
+    auto last=driveTaken_.find(k.player);
+#ifndef MUTANT_BCAST_CLIENT_DRIVE_ORDER
+    if(last!=driveTaken_.end()&&!later(k.sequence,last->second)){++counters_.driveRefused;return;}
+#endif
+    if(drives_.size()>=DriveNewsMax){++counters_.driveRefused;return;}
+    driveTaken_[k.player]=k.sequence;
+    ++counters_.driven;counters_.drivenBytes+=bytes;drives_.push_back({k.player,k.sequence,std::vector<uint8_t>(k.payload,k.payload+k.size)});}
+std::vector<ActNews> Client::takeDrives(){auto n=std::move(drives_);drives_.clear();return n;}
 }
