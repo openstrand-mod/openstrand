@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 
 def windows_path(path):
@@ -103,6 +104,7 @@ def case_handled_dump(exe, work):
     dumps = list(folder.glob('crash-*.dmp'))
     expect(len(dumps) == 1 and dumps[0].read_bytes()[:4] == b'MDMP', 'handled-dump: level 2 writes the dump at the first record')
     expect(any(d[2].startswith('written') for d in records(text, 'CRASH_DUMP')), 'handled-dump: dump line')
+    expect(not list(folder.glob('*.partial')), 'handled-dump: the finished dump left no .partial file behind')
 
 
 def case_unhandled(exe, work):
@@ -120,8 +122,23 @@ def case_unhandled(exe, work):
     dumps = list(folder.glob('crash-*.dmp'))
     expect(len(dumps) == 1 and dumps[0].stat().st_size > 1024 and dumps[0].read_bytes()[:4] == b'MDMP', 'unhandled: minidump present')
     expect(any(d[2].startswith('written') for d in records(text, 'CRASH_DUMP')), 'unhandled: dump line')
+    expect(not list(folder.glob('*.partial')), 'unhandled: the finished dump left no .partial file behind')
     marker = folder / 'game-filter.txt'
     expect(marker.exists(), "unhandled: the game's own filter still ran after the recorder")
+
+
+def case_exit_fault(exe, work):
+    folder = work / 'exit-fault'
+    began = time.monotonic()
+    r, lines, logs, text = run(exe, folder, 'exit-fault')
+    took = time.monotonic() - began
+    expect(lines and lines[0].get('main_tid') and any(line.get('exiting') for line in lines), f'exit-fault: the probe reached its exit ({r.returncode}: {r.stderr.strip()})')
+    expect(r.returncode == 0, f'exit-fault: ntdll takes the fault and the process ends with 0 ({r.returncode})')
+    expect(len(logs) == 1 and records(text, 'CRASH_RECORD'), 'exit-fault: one recorder log')
+    expect(not records(text, 'CRASH'), 'exit-fault: a fault while the process exits is not recorded')
+    expect(not list(folder.glob('*.dmp')) and not list(folder.glob('*.partial')), 'exit-fault: no dump (finished or partial) for it')
+    expect(lines[-1].get('exit_faults') == 1, f'exit-fault: it is counted ({lines[-1]})')
+    expect(took < 15, f'exit-fault: the exit did not wait for a dump writer that is gone ({took:.1f} s)')
 
 
 def case_hang(exe, work):
@@ -154,7 +171,7 @@ def case_research(exe, work, research):
 
 
 CASES = {'off': case_off, 'handled': case_handled, 'handled-dump': case_handled_dump,
-         'unhandled': case_unhandled, 'hang': case_hang}
+         'unhandled': case_unhandled, 'exit-fault': case_exit_fault, 'hang': case_hang}
 
 
 def main():

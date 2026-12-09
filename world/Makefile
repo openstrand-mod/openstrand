@@ -188,7 +188,7 @@ build/region-link-test: region_link_test.cpp presence_net.h $(RELAY) $(PLAYER) |
 JOB_SOURCES := jobs.cpp job_document.cpp ../mod/jobs.cpp ../mod/route.cpp
 JOBS := jobs.cpp jobs.h job_document.cpp ../mod/jobs.cpp ../mod/jobs.h ../mod/spawnkinds.h ../mod/trapopts.h ../mod/assets.h ../mod/storyjobs.inc ../mod/route.cpp ../mod/route.h
 DIRECTORY := ../directory/protocol.cpp ../directory/protocol.h ../directory/http.cpp ../directory/http.h
-SERVER := $(DIRECTORY) voice.cpp voice.h ../launcher/voice_wire.h ../common/diag_log.h ../common/crash_handler.h main.cpp front.cpp front.h limits.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h ../common/json.h collections.cpp collection.cpp collection.h $(RELAY) $(CHALLENGES) $(JOBS)
+SERVER := $(DIRECTORY) voice.cpp voice.h ../launcher/voice_wire.h ../common/diag_log.h ../common/crash_handler.h ../common/crash_rules.h main.cpp front.cpp front.h limits.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h ../common/json.h collections.cpp collection.cpp collection.h $(RELAY) $(CHALLENGES) $(JOBS)
 SERVER += storysave.h storysave_format.h persist.cpp persist.h dirty.h
 SERVER_SOURCES := ../directory/protocol.cpp ../directory/http.cpp main.cpp persist.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp relay.cpp voice.cpp identity.cpp signatures.cpp challenges.cpp jobs.cpp job_document.cpp ../mod/jobs.cpp ../mod/route.cpp $(MONO)
 ZIPLINES := ../mod/zipline_levels.cpp ../mod/ziplines.cpp ../mod/groupevents.cpp ../mod/own_strand.cpp ../mod/structures.cpp ../mod/discovery.cpp

@@ -15,7 +15,14 @@ shared-test: build/shared-test
 	python3 -B ../tools/check_shared.py
 	python3 -B ../mod/mutants.py --sources "shared_test.cpp" --prefix build/mutant-shared- JSON_QUOTE HTTP_LOOSE_LINE HTTP_DUPLICATE HTTP_LENGTH_DIGITS HTTP_CLIENT_DEADLINE UTF8_CONTROLS UTF8_OVERLONG UTF8_CUT FILE_SIZE FILE_UNCHECKED FILE_REMOVE_FIRST
 .PHONY: shared-test
-test: build/diag-test windows-test shared-test
+# The rules both crash recorders share (crash_rules.h): the unfinished dump's name and the exit rule, with 2 mutants.
+build/crash-rules-test: crash_rules_test.cpp crash_rules.h test_support.h | build
+	$(CXX) $(FLAGS) crash_rules_test.cpp -o $@
+crash-rules-test: build/crash-rules-test
+	./build/crash-rules-test
+	python3 -B ../mod/mutants.py --sources "crash_rules_test.cpp" --prefix build/mutant-crash-rules- CRASH_PARTIAL_PLAIN CRASH_EXIT_RECORDS
+.PHONY: crash-rules-test
+test: build/diag-test windows-test shared-test crash-rules-test
 	./build/diag-test
 	python3 -B ../mod/mutants.py --sources "diag_test.cpp ../mod/config.cpp ../core/core.cpp" --prefix build/mutant- DIAG_CHAIN DIAG_REDACT DIAG_PRUNE_CRASH DIAG_PRUNE_ORDER DIAG_PRUNE_SCOPE DIAG_PRUNE_ACTIVE DIAG_CAP DIAG_FLIGHT DIAG_FLIGHT_CAP DIAG_EXCLUSIVE DIAG_PATH DIAG_CLEAN DIAG_REPEAT DIAG_CONFIG DIAG_HOST DIAG_KEY
 windows-test: | build

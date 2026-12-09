@@ -52,6 +52,7 @@ void Run(const diag::fs::path& exe,const diag::fs::path& dir,const wchar_t* mode
     for(auto& f:diag::fs::directory_iterator(dir)) {
         auto ext=f.path().extension();
         if(ext==L".crash")++markers;
+        Require(ext!=L".partial","no unfinished dump left behind");
         if(ext==L".dmp"){
             ++dumps;std::ifstream in(f.path(),std::ios::binary);MINIDUMP_HEADER header{};in.read(reinterpret_cast<char*>(&header),sizeof header);
             Require(in.good()&&header.Signature==MINIDUMP_SIGNATURE&&(header.Flags&~ULONG64(0x00200000))==MiniDumpNormal,"small MiniDumpNormal");   // 0x200000: AVX state, added by newer dbghelp to every dump

@@ -45,6 +45,7 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
   - [Object-layout hypotheses and exact live validation](#object-layout-hypotheses-and-exact-live-validation)
   - [The local player's pose, decoded live](#the-local-players-pose-decoded-live)
   - [Unknowns and required next evidence](#unknowns-and-required-next-evidence)
+  - [The game's crash reporter](#the-games-crash-reporter)
 - Bodies, animation and the partner
   - [Puppet leads: script-binding exports](#puppet-leads-script-binding-exports)
   - [The resident Sam double: DSPlayerAKukanEntity](#the-resident-sam-double-dsplayerakukanentity)
@@ -14123,3 +14124,20 @@ Live check that settles the layout: in a BT or timefall area with crystals in si
 Expected: rows with `entity=crystal` near the visible crystals (`vtable=0x3dec128`), `d=` falling as the porter walks to
 one, and after taking it the row gone and `gone=` up by one (or the entry freed). `crystals unavailable: collectible
 manager vtable differs` or no rows where crystals are visible disproves the layout.
+
+## The game's crash reporter
+
+**Evidence:** static, 2026-12-10 (read from the executable; nothing run). The addresses are from Stranded Together
+(`native/mod/seh_guard.cpp@937adbe`); the same executable build, so their virtual address minus `0x140000000` is the RVA
+here.
+
+- `0x1a19b30`: the game's first vectored exception handler, `LONG (*)(EXCEPTION_POINTERS*)`. Prologue
+  `48 89 5c 24 08 48 89 74 24 10 57 48 83 ec 20 48 8b f1 e8` (`mov [rsp+8],rbx; mov [rsp+0x10],rsi; push rdi; sub rsp,0x20;
+  mov rsi,rcx; call`), checked against the executable. It reports a first-chance access violation as a crash, whether or
+  not the code that faulted would have handled it, and shows the game's dialog. A mod handler registered ahead of it that
+  continues execution keeps the dialog away.
+- `0x1a16e7e`: the boot code that registers it: `lea rdx,[rip+0x2cab]` (target `0x1a19b30`), `mov ecx,1`
+  (`first = 1`), `call [AddVectoredExceptionHandler]`. A second registration of the same function is at `0x1a186d4`
+  (in the function at `0x1a186d0`).
+- Use: none. [The proxy page](../docs/reference/proxy.md#crash-and-hang-recorder) says why the mod does not detour the
+  handler.
