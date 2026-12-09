@@ -45,9 +45,9 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 |---|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 0 | 22 | 47 | 0 | 69 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 29 | 33 | 18 | 80 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 29 | 34 | 18 | 81 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 59 | 80 | 18 | 200 |
+| All | 43 | 59 | 81 | 18 | 201 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -245,6 +245,7 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 | <a id="collections-without-server"></a>Collections without a server | Both | Planned | — | [roadmap](docs/ROADMAP.md#later) |
 | <a id="collections-loadouts"></a>Collections of cargo and equipment loadouts | Both | Planned | — | [roadmap](docs/ROADMAP.md#later) |
 | <a id="received-respect-own"></a>Received structures that respect the player's own structures | Both | Planned | — | [roadmap](docs/ROADMAP.md#later) |
+| <a id="group-enemy-perceive"></a>Enemies perceive every Sam's body: a stimulus for each other player's drawn body and a pick of whom an awake enemy attends to (`group_enemy_perceive`, `group_enemy_perceive_apply`, `group_enemy_perceive_pick_apply`; stage 1: no aim, turn or walk yet) | Both | In development (built and wired to the tick, tested without the game, nothing written to the game by default) | — | [record](docs/VERIFICATION.md#enemies-that-perceive-every-sam-group_enemy_perceive) |
 | <a id="remote-delivery"></a>Delivering an order's cargo in the game that owns the order, with no terminal | Both | In development | — | [reference](docs/reference/features/group-cargo.md#delivering-an-order-with-no-terminal) |
 | <a id="shelf-move-hook"></a>A veto on the cargo menu's move for shelves the case ledger controls | Both | In development | — | [reference](docs/reference/features/group-cargo.md#the-cargo-menus-move) |
 | <a id="web-dashboard"></a>Live web map and dashboard | Foundation | In development | — | [record](docs/VERIFICATION.md#live-web-map-and-dashboard) |
