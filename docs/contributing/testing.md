@@ -269,6 +269,10 @@ fails the 200 ms case without loss: p95 0.06 m, shown past the newest sample 81 
 `BCAST_CLIENT_FIGHT_ORDER`, `BCAST_WIRE_MARK`, `BCAST_CLIENT_MARK_RATE`, `BCAST_CLIENT_MARK_STRANGER`, `BCAST_WIRE_SIGNAL`,
 `BCAST_CLIENT_SIGNAL_RATE`, `BCAST_CLIENT_SIGNAL_TARGET`, `BCAST_STATS_ALONE` (presence alone only with `soloPresence`, and no animation). The server's side and both sides together are tested in `world/` ([Server](#server-world)).
 
+`make -C core netstats-test` (part of `make test`): `tests/netstats.cpp` pins the rates, the `NET stats` line, the refusal words, the
+`link-state.txt` layout and the launcher's 60 s checklist rule ([link-stats.md](../reference/features/link-stats.md)). Six mutants must fail it:
+`NETSTATS_REST`, `NETSTATS_WRAP`, `NETSTATS_STALE`, `NETSTATS_REFUSAL`, `NETSTATS_PARSE`, `NETSTATS_SLOW`.
+
 ### Launcher (`launcher/`)
 
 ```sh

@@ -4,6 +4,7 @@
 #include <commctrl.h>
 #include <shellapi.h>
 #include <commdlg.h>
+#include "../core/netstats.h"
 #include "net_win.h"
 #include "launch_win.h"
 #include "strand.h"
@@ -66,6 +67,7 @@ bool finishMode(const strand::Policy&,const Session&);
 std::unique_ptr<pt::Store> store;
 pf::HostSettings hostSet;   // what Host a game starts (Settings, Play)
 std::string uiPreview;     // --ui-preview NAME (see preview())
+std::string linkLine;       // what the game says of its link to the server: a refusal in words, or the checklist after 60 s (core/netstats.h)
 std::string playLine;       // "Playing: <name> - <place>, 0:27:51" on the Play page
 void afterSavesChanged();
 void requireStart();
@@ -1689,7 +1691,7 @@ void layoutPlay(int W){
             set(203,text(child(203))+L"\n"+wtext(facts));}}
     if(hostingGroup()){std::string code;try{code=groupCode();}catch(const std::exception& e){code=e.what();}set(Invite,wtext(code));}
     if(pub){auto p=publicSelected();set(Status,wtext(p&&!pl::cannotJoin(*p).empty()?pl::cannotJoin(*p):playStatus));}
-    else set(Status,wtext(playStatus));
+    else set(Status,wtext(linkLine.empty()?playStatus:playStatus+"\n\n"+linkLine));
     ui::tone(child(Status),th::toneOfStatus(utf8(text(child(Status)))));ui::tone(child(PubNote),th::toneOfStatus(utf8(text(child(PubNote)))));
     ui::role(child(Primary),ui::Role::Primary);
     // The foot of the page (voice, strand, status, the one primary button) is as tall as what is shown; it sits at the bottom of the
@@ -2223,8 +2225,21 @@ void padPoll(){
     DWORD now=GetTickCount();
     for(auto intent:padMapper.poll(now,padReader.read(now)))padAct(scene,front,intent);
 }
+// The game's link-state.txt (core/netstats.h), read while the game runs; stale or missing means nothing to say.
+void linkTick(){
+    static DWORD last=0;auto now=GetTickCount();if(now-last<3000)return;last=now;
+    std::string note;
+    try{
+        if(gameWasUp){
+            std::ifstream f(options.data/"redirect-data"/"mod"/ds::netstats::LinkFile,std::ios::binary);
+            std::string text((std::istreambuf_iterator<char>(f)),{});ds::netstats::LinkState st;
+            if(f&&text.size()<512&&ds::netstats::parseLinkState(text,st))note=ds::netstats::launcherNote(st,int64_t(std::time(nullptr)));}
+    }catch(const std::exception& e){launcher::logSwallow("reading the link state",e);}
+    linkLine=note;
+}
 void timer(){
     updateTick();
+    linkTick();
     publicTick();
     portTick();
     watchGame();shareTick();
@@ -2233,7 +2248,7 @@ void timer(){
         if(up)voiceSawGame=true;
         else if(voiceSawGame)stopVoice();
     }
-    std::string state=saveNote+playStatus+voiceWorker.statusText()+playLine+share.line;
+    std::string state=saveNote+playStatus+voiceWorker.statusText()+playLine+share.line+linkLine;
     if(state!=lastState){diagnostic.Line("STATE "+state);lastState=state;render();}
 }
 // --ui-preview NAME (a test copy only, --dev-direct): opens one of the pop-ups over the window with no server behind it, so
