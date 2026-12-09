@@ -1861,6 +1861,16 @@ damageapply-test: build/damageapply-test
 	python3 -B mutants.py --sources "$(DAMAGEAPPLY_SRC)" --prefix build/mutant-damageapply- $(DAMAGEAPPLY_MUTANTS) && echo KILLED $(words $(DAMAGEAPPLY_MUTANTS)) damage apply mutants
 .PHONY: damageapply-test
 test: damageapply-test
+# The boss copy engine (bossmirror.h) over a fake copy.
+BOSSMIRROR_SRC = bossmirror_test.cpp bossmirror.cpp storyboss.cpp bts.cpp config.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
+BOSSMIRROR_MUTANTS = MIRROR_ENGINE_NO_FREEZE_CHECK MIRROR_ENGINE_LIFE_ZERO MIRROR_ENGINE_GAUGE_REPEAT MIRROR_ENGINE_HIDE_ALWAYS MIRROR_ENGINE_DEFEAT_LIFE
+build/bossmirror-test: $(BOSSMIRROR_SRC) bossmirror.h bossmirror_rules.h boss_layout.h storyboss.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(BOSSMIRROR_SRC) -o $@
+bossmirror-test: build/bossmirror-test
+	./build/bossmirror-test
+	python3 -B mutants.py --sources "$(BOSSMIRROR_SRC)" --prefix build/mutant-bossmirror- $(BOSSMIRROR_MUTANTS) && echo KILLED $(words $(BOSSMIRROR_MUTANTS)) boss mirror mutants
+.PHONY: bossmirror-test
+test: bossmirror-test
 # The story boss copy's pure rules (bossmirror_rules.h): freeze, place, hold, release, defeat hold, gauge, hit gates.
 BOSSMIRROR_RULES_SRC = bossmirror_rules_test.cpp
 BOSSMIRROR_RULES_MUTANTS = MIRROR_BAND MIRROR_CLAMP MIRROR_RATE MIRROR_ATTACK MIRROR_LETHAL
