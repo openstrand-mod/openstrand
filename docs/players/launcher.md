@@ -342,7 +342,8 @@ To remove OpenStrand from the game folder while keeping your co-op saves and set
 
 - **Send diagnostics:** press **F2** in the game when an issue occurs, then open **About** → **Send diagnostics** (or
   run `openstrand.exe --diagnostics-zip`). This saves a redacted diagnostics zip on your Desktop and highlights
-  it in Explorer. Nothing is uploaded automatically; inspect it before sharing.
+  it in Explorer. Nothing is uploaded automatically; inspect it before sharing. After a game crash, **Play** shows the
+  same button in a notice with **Dismiss**; the zip includes the game's crash report (`error.txt`).
 - **Allowing a required third-party DLL (`extra-modules.txt`):** OpenStrand blocks unknown DLL load requests cleanly
   and logs the exact path in a `MODULE_REFUSE` line of the proxy audit log. If you need an input method, screen reader
   or overlay to load into the game, create `extra-modules.txt` in `%LOCALAPPDATA%\OpenStrand\` with one full

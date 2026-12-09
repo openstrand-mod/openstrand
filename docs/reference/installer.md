@@ -150,7 +150,9 @@ plain-text report.
 ### Collected files and limits
 
 - **Included:** the plain-text report, masked launcher and mod configs, new `logs\` runs, legacy `redirect-data\` mod,
-  proxy, presence and crash files, `system.txt`, `network.txt`, and a hashed listing of mod files in the game folder.
+  proxy, presence and crash files, `system.txt`, `network.txt`, a hashed listing of mod files in the game folder and the
+  game's own crash report (`error.txt` beside `ds.exe`, at most 1 MB, masked like the logs, stored as `game/error.txt`).
+  A `.dmp` the game itself wrote beside `ds.exe` is listed in `game-folder.txt` and not packed.
 - **Excluded:** game files, saves, player keys (`player.key`) and the world database (`world.json`).
 - **Safety and errors:** active files are opened with sharing enabled; reparse-point log files are skipped. Missing or
   denied system queries are recorded as unavailable or noted in `manifest.json`.

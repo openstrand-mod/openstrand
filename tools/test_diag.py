@@ -293,6 +293,11 @@ class Diagnostics(unittest.TestCase):
         self.assertIn('$script:budget -= $bytes.Length', script)
         self.assertIn('[DsDiag]::Chain($bytes', script)
         self.assertIn('Get-FileHash', script)
+        # The game's crash report beside ds.exe goes through the same redaction as the logs; its own dumps are only listed.
+        self.assertIn("Join-Path $GameDir 'error.txt'", script)
+        self.assertIn("Stage 'game\\error.txt' $text", script)
+        self.assertIn('[DsDiag]::Read($src, 1MB)', script)
+        self.assertIn("-Filter '*.dmp'", script)
         main = (ROOT/'launcher/main.cpp').read_text()
         self.assertIn('L"--diagnostics-zip"', main)
         self.assertIn('L"--diagnostics"', main)
@@ -307,6 +312,7 @@ def windows_fixture(powershell):
         (game/'avrt.dll').write_bytes(b'synthetic proxy fixture')
         (game/'coop-mod.receipt.json').write_text('{"schema":1,"files":[]}')
         (game/'ds.exe').write_bytes(b'synthetic exe fixture; never run')
+        (game/'game.dmp').write_bytes(b'synthetic game dump; listed, never packed')
         (data/'player.key').write_bytes(b'private fixture key; must not collect')
         (data/'save-slot-0.dat').write_bytes(b'private fixture save; must not collect')
         old = data/'redirect-data/mod'; old.mkdir(parents=True)
@@ -325,6 +331,7 @@ def windows_fixture(powershell):
         os.utime(legacy, (100,100)); os.utime(log, (200,200)); os.utime(dump, (300,300))
         (data/'launcher.ini').write_text('session=fixtureSecret\n')
         (old/'mod.json').write_text('{"relay_key":"fixtureSecret"}')
+        (game/'error.txt').write_text('An Access Violation at ds.exe+0x10\n' + text)
         report = root/'report.txt'; report.write_text(text)
         result = root/'result.txt'
         cmd = [powershell, '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', str(ROOT/'dist/diag.ps1'), '-DataDir', str(data), '-GameDir', str(game), '-OutDir', str(root), '-ReportFile', str(report), '-ResultFile', str(result), '-MaxLogMB', '1', '-NoOpen', '-Fixture']
@@ -338,6 +345,9 @@ def windows_fixture(powershell):
         assert all(p.startswith('collection: size limit:') for p in source.problems), source.problems
         assert source.manifest['collected_log_bytes'] == len(raw)
         assert 'logs/' + log.name in source.files
+        assert b'An Access Violation' in source.files['game/error.txt']   # the game's crash report, masked by the loop below
+        assert not any(name.startswith('game/') and name != 'game/error.txt' for name in source.files)
+        assert 'game.dmp' in source.files['game-folder.txt'].decode() and b'never packed' not in source.files['game-folder.txt']
         assert not any(name.endswith('.dmp') or name.startswith('legacy/') for name in source.files)
         assert source.chain_info('logs/' + log.name)['status'] == 'ok'
         assert not any(name.endswith(('.dll', '.exe', '.key', '.dat')) for name in source.files)

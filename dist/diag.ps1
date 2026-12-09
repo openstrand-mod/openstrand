@@ -207,6 +207,20 @@ public static class DsDiag {
             }
         }
     }
+    # The game's own crash report (next to ds.exe). It names the fault and the modules; text, so it goes through the same redaction as the logs.
+    # Not counted in the log budget, but one that is over 1 MB or in use is only recorded.
+    if ($GameDir) {
+        $src = Join-Path $GameDir 'error.txt'
+        if (Test-Path -LiteralPath $src -PathType Leaf) {
+            Section 'error.txt' {
+                $item = Get-Item -LiteralPath $src
+                if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'a link, not read' }
+                $text = [DsDiag]::Decode([DsDiag]::Read($src, 1MB))
+                $modified['game\error.txt'] = $item.LastWriteTimeUtc.ToString('o')
+                Stage 'game\error.txt' $text
+            }
+        }
+    }
     $step = 'write the reports'
     if ($ReportFile -and (Test-Path -LiteralPath $ReportFile -PathType Leaf)) { Stage 'report.txt' ([DsDiag]::Decode([DsDiag]::Read($ReportFile, 256KB))) }
     else { Stage 'report.txt' 'Text report unavailable. Run openstrand.exe --diagnostics, or use About > Send diagnostics.' }
@@ -217,6 +231,10 @@ public static class DsDiag {
         if ($GameDir -and (Test-Path -LiteralPath $GameDir -PathType Container)) {
             foreach ($f in Get-ChildItem -LiteralPath $GameDir -File | Where-Object { $_.Name -match '^(avrt(\.chain)?\.dll|coop-mod.*\.json|openstrand\.exe|openstrand-server\.exe|deathstranding-coop\.exe|coop-world\.exe)$' }) {
                 $lines += '{0}  {1} bytes  sha256 {2}' -f $f.Name, $f.Length, (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            }
+            # The game's own dumps are listed, never packed.
+            foreach ($f in Get-ChildItem -LiteralPath $GameDir -File -Filter '*.dmp') {
+                $lines += '{0}  {1} bytes  modified {2} (game dump, not collected)' -f $f.Name, $f.Length, $f.LastWriteTimeUtc.ToString('o')
             }
         } else { $lines += 'Game folder unknown or unavailable.' }
         Stage 'game-folder.txt' ($lines -join "`n")
@@ -301,6 +319,7 @@ public static class DsDiag {
     }
     Stage 'README.txt' @'
 OpenStrand diagnostics. Nothing uploaded. No saves or game files copied.
+game\error.txt is the game's own crash report, masked like the logs.
 New logs are in logs/, older redirect-data logs in legacy/. Configs are masked.
 Names, profile paths, IPv4 addresses, MACs, Steam IDs, emails and secrets are masked.
 Dump strings are overwritten in place with same-length text; dumps may contain other memory.

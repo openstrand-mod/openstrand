@@ -24,6 +24,7 @@
 #include "playflow.h"
 #include "finishflow.h"
 #include "settings.h"
+#include "crashcard.h"
 #include "diagnose.h"
 #include "swallow.h"
 #include <map>
@@ -58,7 +59,7 @@ bool &showAll=saved.showAll,&showAdvanced=saved.showAdvanced;   // every setting
 // Playthroughs (playthroughs.h, playflow.h, ../docs/reference/launcher.md "Playthroughs on the Play page"): one save set per
 // story, exactly one active. The store is opened before anything reads or changes a save, and it recovers what a crash left half done.
 namespace pf=launcher::playflow;namespace pt=launcher::playthroughs;
-namespace ff=launcher::finishflow;
+namespace ff=launcher::finishflow;namespace cc=launcher::crashcard;
 ff::Session finishContext;std::string finishHostPlaythrough,finishNote;ff::Taken finishTaken;int finishEpoch=0;
 void prepareFinishContext(const Session&,const strand::Policy&,bool publisher);
 bool finishMode(const strand::Policy&,const Session&);
@@ -98,6 +99,7 @@ world::identity::Keys keys;                             // this install's key pa
 // The tabs (STANDARD.md A1: Play, Saves, the game's own tab, Settings, About).
 enum Page {PagePlay=0,PageSaves,PageChallenges,PageJobs,PageSettings,PageGroup,PageAbout,Pages};
 std::vector<HWND> controls[Pages];
+long long& crashSeenMs=saved.crashSeenMs;cc::Card crashCard;   // the newest crash of the game the player was told about (launcher.ini crash_seen_ms); the card shown now
 std::string& challenge=saved.challenge;   // the route challenge the next game runs (../docs/ROUTES.md; launcher.ini challenge=, Session::route)
 ds::voice::Settings voiceSettings;
 ds::voice::VoiceWorker voiceWorker;
@@ -105,7 +107,7 @@ bool voiceMuted=false,voiceDeafened=false,voiceSawGame=false,voiceDevicesLoaded=
 std::vector<ds::voice::AudioDevice> voiceInputs,voiceOutputs;
 enum {Name=101,Host,Join,Solo,Primary,Paste,Status,Invite,Copy,BackUp,OpenSaves,GamePath,Port,Protocol,Guide,Home,Diagnose,Import,Remove,GroupPolicy,Strand,Owner,BuildReceived,TestList,UseTest,GetTest,OthersDrawn,
       ChRecorded,ChName,ChWidth,ChStart,ChFinish,ChGrace,ChTime,ChCases,ChVehicles,ChCopy,ChPublish,ChUse,ChPaste,ChServer,ChRefresh,ChRun,ChClear,ChResults,ChSend,
-      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick,QuickChatBox=300,Spectate,StoryBosses,FightsHost,FightsJoin,EnemyAuth,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote,PlayChange,HostShared,HostOwn,StoryFinish,StoryEarly};
+      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick,QuickChatBox=300,Spectate,StoryBosses,FightsHost,FightsJoin,EnemyAuth,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote,PlayChange,HostShared,HostOwn,StoryFinish,StoryEarly,CrashNote,CrashSend,CrashDismiss};
 const char* PolicyNames[]={"friends","solo","public"};
 const char* CutsceneRules[]={"each","majority","all","host"};   // the order of the choices of CutsceneSkip
 HWND child(int id){return GetDlgItem(window,id);}
@@ -1203,13 +1205,32 @@ void shareTick(){
         }catch(const std::exception& e){r.what=pf::Shared::Failed;r.message=std::string("Shared story: your save could not be sent (")+e.what()+"). The launcher tries again.";}
         shareGot=std::move(r);});
 }
+// A crash of the game the player has not been told about (crashcard.h): looked for when the launcher starts, when Play is shown
+// and when the game starts or ends. The card has Send diagnostics and Dismiss; either one acknowledges that crash.
+void crashCheck(){
+    bool up=false;try{up=gameRunning(gameFolder,!options.direct);}catch(const std::exception& e){launcher::logSwallow("looking for the game (crash card)",e);return;}
+    auto now=int64_t(std::time(nullptr))*1000;
+    cc::Card card;
+    try{card=cc::decide(cc::newest(cc::scan(options.data,fs::path(gameFolder))),crashSeenMs,now,up,localOffset(now/1000));}
+    catch(const std::exception& e){launcher::logSwallow("crash card: looking for crash files",e);return;}
+    if(card.show==crashCard.show&&card.newestMs==crashCard.newestMs)return;
+    crashCard=card;
+    if(card.show)diagnostic.Line("crash_notice=shown newest="+std::to_string(card.newestMs));
+    render();
+}
+void acknowledgeCrash(){
+    if(!crashCard.show)return;
+    crashSeenMs=std::max(crashSeenMs,crashCard.newestMs);crashCard=cc::Card{};
+    diagnostic.Line("crash_notice=acknowledged seen="+std::to_string(crashSeenMs));
+    saveSettings();render();
+}
 // The game starts and stops: sharing follows it, and the Play line and the index follow the saves.
 void watchGame(){
     static DWORD last=0;auto now=GetTickCount();if(now-last<2000||gameFolder.empty())return;last=now;
     bool up=false;try{up=gameRunning(gameFolder,!options.direct);}catch(const std::exception& e){launcher::logSwallow("looking for the game (finished story)",e);return;}
-    if(up&&!gameWasUp){gameWasUp=true;share.seenGame=true;share.exiting=false;share.exitDone=false;share.next=0;}
+    if(up&&!gameWasUp){gameWasUp=true;share.seenGame=true;share.exiting=false;share.exitDone=false;share.next=0;crashCheck();}
     else if(!up&&gameWasUp){
-        gameWasUp=false;afterSavesChanged();
+        gameWasUp=false;afterSavesChanged();crashCheck();
         if(share.active){share.exiting=true;share.exitDone=false;share.rounds=0;share.next=0;}
         lastState.clear();
     }
@@ -1657,7 +1678,7 @@ void jobAction(int id){
         showJobDetail();set(JNote,wtext("Saved: "+std::to_string(jobDetail->likes)+" likes."));
     }
 }
-void switchTab(int next){selectedTab=next;TabCtrl_SetCurSel(tab,next);if(next==PageSaves)loadTestSaves();if(next==PageChallenges)loadChallenges();if(next==PageSettings)populateVoiceDevices();render();if(next==PageJobs)refreshJobs();}
+void switchTab(int next){selectedTab=next;if(next==PagePlay)crashCheck();TabCtrl_SetCurSel(tab,next);if(next==PageSaves)loadTestSaves();if(next==PageChallenges)loadChallenges();if(next==PageSettings)populateVoiceDevices();render();if(next==PageJobs)refreshJobs();}
 // ---- The pages. Every layout function runs with `contentBottom` reset; render() runs the page twice when the scroll
 // position had to be corrected (the page got shorter).
 constexpr int X0=24;   // left edge of the content (the page margin)
@@ -1695,6 +1716,13 @@ void layoutPlay(int W){
     // window while the page is shorter than the window and follows the content when it is not.
     int statusH=std::max(22,wrapH(Status,W)),footH=statusH+12+(th::sizes.primaryButton)+(voiceShown?th::sizes.button+10:0)+(strandShown?th::sizes.button+10:0);
     int y=0;
+    {   // a crash of the game the player has not been told about: what it was, Send diagnostics, Dismiss
+        for(int id:{CrashNote,CrashSend,CrashDismiss})show(id,crashCard.show);
+        if(crashCard.show){
+            set(CrashNote,wtext(crashCard.text));ui::tone(child(CrashNote),th::Tone::Warn);
+            int h=std::max(th::sizes.labelRow,wrapH(CrashNote,W));place(CrashNote,X0,y,W,h);y+=h+6;
+            place(CrashSend,X0,y,190,th::sizes.button);place(CrashDismiss,X0+202,y,120,th::sizes.button);y+=th::sizes.button+16;}
+    }
     place(252,X0,y+7,110,th::sizes.labelRow);place(Name,X0+116,y,std::min(360,W-116),th::sizes.field);y+=th::sizes.field+14;
     {   // which story the saves belong to: one line, and the way to change it
         int h=std::max(th::sizes.labelRow,wrapH(253,W-150));place(253,X0,y+(th::sizes.button-h)/2,W-150,h);place(PlayChange,X0+W-140,y,140,th::sizes.button);y+=th::sizes.button+14;}
@@ -2237,7 +2265,7 @@ void timer(){
 }
 // --ui-preview NAME (a test copy only, --dev-direct): opens one of the pop-ups over the window with no server behind it, so
 // its look can be photographed (the server's answers are then errors, which show the error colours too). NAME: choices,
-// strand, who, import, owner, keyboard.
+// strand, who, import, owner, keyboard, crash.
 void preview(const std::string& name){
     if(name.rfind("help:",0)==0){   // the help strip as it reads for one control (by its identifier), without a pointer or focus
         for(auto& kv:controlNames)if(kv.second==name.substr(5))for(int page=0;page<Pages;++page)for(auto c:controls[page])if(GetDlgCtrlID(c)==kv.first){
@@ -2253,6 +2281,7 @@ void preview(const std::string& name){
         choice=0;hostSet.story=name=="host-shared"?pf::Story::Shared:pf::Story::Own;
         if(name=="host-shared"){share.line="Shared story: your newest save is on the server (Order In Progress: No. 12 \"Delivery\" - 12:05:09, 2026-12-01 10:30).";}
         render();return;}
+    if(name=="crash"){crashCard.show=true;crashCard.newestMs=1;crashCard.text=cc::decide(cc::Evidence{1796825040000LL,"the game's crash report (error.txt)"},0,1796825040000LL,false,0).text;render();return;}   // the card after a game crash
     if(name=="settings"){switchTab(PageSettings);return;}
     if(name=="group"){switchTab(PageGroup);return;}
     if(name=="playthroughs"||name=="playthroughs-shared"){playthroughsView();return;}
@@ -2392,6 +2421,10 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id>=Host&&id<=Solo){choice=id-Host;saveSettings();render();}
                 if(id==HostShared||id==HostOwn){hostSet.story=id==HostShared?pf::Story::Shared:pf::Story::Own;saveSettings();render();}
                 if(id==PlayChange)playthroughsView();
+                if(id==CrashDismiss)acknowledgeCrash();
+                if(id==CrashSend){EnableWindow(child(CrashSend),FALSE);try{auto file=saveDiagnosticsZip();acknowledgeCrash();
+                    MessageBoxW(h,(L"Saved:\n"+file.wstring()+L"\n\nAttach this zip to a bug report. Nothing was uploaded.").c_str(),L"Diagnostics saved",MB_OK);
+                    }catch(...){EnableWindow(child(CrashSend),TRUE);throw;}EnableWindow(child(CrashSend),TRUE);}
                 if(id==PubChoice){choice=3;saveSettings();render();if(!publicLoaded&&!directorySetting.empty())startPublicList();else showPublic();}
                 if(id==PubRefresh)startPublicList();
                 if(id==PubQuick)startQuickJoin();
@@ -2466,6 +2499,7 @@ void buildControls(){
     CreateWindowExW(0,L"OpenStrandScroll",L"",WS_CHILD|WS_CLIPSIBLINGS,0,0,0,0,window,reinterpret_cast<HMENU>(INT_PTR(ScrollBar)),nullptr,nullptr);
     label(0,252,L"Your name");control(0,Name,L"EDIT",player.c_str(),ES_AUTOHSCROLL);SendMessageW(child(Name),EM_SETLIMITTEXT,32,0);    control(0,Host,L"BUTTON",L"Host a game",BS_AUTORADIOBUTTON|WS_GROUP);control(0,Join,L"BUTTON",L"Join a friend",BS_AUTORADIOBUTTON);control(0,Solo,L"BUTTON",L"Play solo",BS_AUTORADIOBUTTON);control(0,PubChoice,L"BUTTON",L"Public servers",BS_AUTORADIOBUTTON);
     label(0,253,L"");control(0,PlayChange,L"BUTTON",L"Change...");
+    label(0,CrashNote,L"");control(0,CrashSend,L"BUTTON",L"Send diagnostics");control(0,CrashDismiss,L"BUTTON",L"Dismiss");
     control(0,HostShared,L"BUTTON",wtext(pf::hostLabel(pf::Story::Shared)).c_str(),BS_AUTORADIOBUTTON|WS_GROUP);control(0,HostOwn,L"BUTTON",wtext(pf::hostLabel(pf::Story::Own)).c_str(),BS_AUTORADIOBUTTON);
     label(0,201,L"Paste the group invite (DSG-...) or an openstrand:// link");control(0,Paste,L"EDIT",L"",ES_AUTOHSCROLL);SendMessageW(child(Paste),EM_SETLIMITTEXT,CR_INPUT_MAX,0);
     label(0,202,L"Your friend chooses Host a game and sends you the invite. Join starts your game on their server.");label(0,Status,L"");control(0,Primary,L"BUTTON",L"Host and play",BS_DEFPUSHBUTTON);
@@ -2620,7 +2654,7 @@ void buildControls(){
     ui::kind(child(CoopRules),ui::Kind::Heading);headingIds.push_back(CoopRules);
     for(int id:std::initializer_list<int>{202,203,210,211,212,213,220,222,224,230,240,242,243,244,251,JInfo,JQueued,JNote,PubNote,UpdateNote})dim(id);
     for(int id:std::initializer_list<int>{Host,Join,Solo,PubChoice,StyleStory,StyleTogether,StyleOwn})ui::role(child(id),ui::Role::Tile);
-    ui::kind(child(Status),ui::Kind::Status);for(int id:{PubNote,UpdateNote,JNote})ui::kind(child(id),ui::Kind::Status);
+    ui::kind(child(Status),ui::Kind::Status);for(int id:{PubNote,UpdateNote,JNote,CrashNote})ui::kind(child(id),ui::Kind::Status);
     ui::role(child(Remove),ui::Role::Danger);
     helpTexts[PagePlay]=L"";
 }
@@ -2661,6 +2695,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         choice=int(GetPrivateProfileIntW(L"launcher",L"choice",0,settingsFile.c_str()));if(choice<0||choice>3)choice=0;
         port=GetPrivateProfileIntW(L"launcher",L"port",49000,settingsFile.c_str());if(port<launcher::MinHostPort||port>launcher::MaxHostPort)port=49000;
         hostSet=pf::hostSettings(readIni());
+        try{auto kept=strand::iniGet(readIni(),"launcher","crash_seen_ms");if(!kept.empty())crashSeenMs=std::max(0LL,std::stoll(kept));}catch(const std::exception& e){launcher::logSwallow("launcher.ini: crash_seen_ms was dropped",e);crashSeenMs=0;}
         buildReceived=GetPrivateProfileIntW(L"launcher",L"build_received",1,settingsFile.c_str())!=0;   // on unless turned off
         {   // once, on the first start of this version: the new co-op features the settings file had turned off are turned on, and the player is told which
             launcher::advice::Upgrade up;
@@ -2818,7 +2853,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         }
         buildControls();restyle();if(!pasted.empty())set(Paste,wtext(pasted));initializing=false;
    // written now, so the line shows once
-       render();ShowWindow(window,showCommand);if(!uiPreview.empty()&&options.direct)PostMessageW(window,WM_APP+3,0,0);SetTimer(window,1,100,nullptr);SetTimer(window,2,33,nullptr);        try{offerSetup(window);}catch(const std::exception& e){error(e);}
+       crashCheck();render();ShowWindow(window,showCommand);if(!uiPreview.empty()&&options.direct)PostMessageW(window,WM_APP+3,0,0);SetTimer(window,1,100,nullptr);SetTimer(window,2,33,nullptr);        try{offerSetup(window);}catch(const std::exception& e){error(e);}
         if(!options.direct&&!options.prepareOnly&&update::due(updateSettings,int64_t(std::time(nullptr))))startUpdateCheck(false);   // lab copies and scripted runs never ask the network
         try{repairSaves(window);}catch(const std::exception& e){error(e);}
         if(!options.direct&&!options.prepareOnly)startPortCleanup();
