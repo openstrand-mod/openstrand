@@ -1,0 +1,138 @@
+#include "runtime.h"
+#include "../world/orderflags.h"
+// The small story features: the order gate (ordergate.h), the cuff's order list (orderhide.h), the difficulty match (settingsmatch.h),
+// the subtitle relay (subrelay.h), and the title flow (titleflow.h: auto_load, skip_logos, the lab verbs titleload, roomwake, orderhide).
+namespace mod_runtime {
+    namespace {
+        std::set<uint64_t> progressOf(const std::vector<mod::orders::Order>& orders){
+            std::set<uint64_t> in;
+            for(auto& o:orders)if(mod::ordergate::kindOf(o.detail)!=mod::ordergate::Kind::None&&o.state==mod::orders::Progress)in.insert(o.id);
+            return in;}
+    }
+    void Runtime::tickStorySmall(uint64_t now){
+        namespace og=mod::ordergate;namespace oh=mod::orderhide;namespace sm=mod::settingsmatch;namespace sr=mod::subrelay;namespace cf=mod::cutfollow;
+        if(!sampler||!config.gameThread||!dispatchVerified)return;
+        const double t=double(now);
+        // The title: the boot logos once (the splash exists only before the title), the named save slot like auto_continue does.
+        if(config.skipLogos&&!ssSplashTried){ssSplashTried=true;auto why=mod::titleflow::installSkipLogos(*sampler);note(why.empty()?"TITLE boot-logo skip installed\n":("TITLE boot-logo skip not installed: "+why+"\n").c_str());}
+        if(!config.autoLoad.empty()){
+            if(!ssLoadSpec&&!ssLoadChecked){ssLoadChecked=true;ssLoadSpec=mod::titleflow::parse(config.autoLoad);
+                if(ssLoadSpec){autoLoadPace=mod::AutoContinue(true);note(("TITLE auto_load: save slot type "+std::to_string(ssLoadSpec->type)+" index "+std::to_string(ssLoadSpec->index)+"\n").c_str());}
+                else note("TITLE auto_load ignored: expected \"TYPE INDEX\" (type 0..15, index 0..999)\n");}
+            if(ssLoadSpec&&autoLoadPace.tick(now-startedAt,cache.available)){
+                const bool ok=mod::titleflow::titleLoad(*sampler,*ssLoadSpec);
+                if(autoLoadPace.calls()==1||ok)note(ok?"TITLE auto_load: asked the game to load the save\n":"TITLE auto_load: the title is not up yet\n");}}
+        if(config.strandToken.empty())return;
+        // What the group said.
+        for(auto& a:std::exchange(ssReads,{})){
+            if(!a.read)continue;
+            if(a.you>0)ssYou=a.you;
+            for(auto& e:a.events){
+                if(e.kind=="orderclaim"&&config.orderGate)ogClaims.hear(e,t);
+                else if(e.kind=="orderhide"&&config.orderHide){auto h=oh::fromEvent(e);if(h.ok)ohFollow.hear(h,t);}
+                else if(e.kind=="setting"&&config.settingMatch)smBook.hear(e);
+                else if(e.kind=="subtitle"&&config.subtitleRelay){
+                    sr::Line line;uint64_t gone=0;
+                    if(srBook.hear(e,line)){
+                        if(config.subtitleRelayApply&&srOn){const bool ok=sr::apply(*sampler,line);note(("SUBRELAY "+(e.name.empty()?std::string("player"):e.name)+(ok?" shown: ":" not shown (no owner yet): ")+line.text+"\n").c_str());}
+                        else noteLimited("subrelay-would",5000,"SUBRELAY would show (subtitle_relay_apply is off): "+line.text+"\n");}
+                    else if(srBook.removeOf(e,gone)&&config.subtitleRelayApply&&srOn)sr::applyRemove(*sampler,gone);}}}
+        if(now<ssAt)return;
+        ssAt=now+250;
+        const bool inWorld=inWorldNow();
+        if(ssWasIn&&!inWorld){ogHolder.newWorld();ohFollow.newWorld();}
+        ssWasIn=inWorld;
+        std::vector<mod::groupevents::Event> say;
+        const auto orders=inWorld?orderSnap.orders(*sampler,sampler->base,now):std::vector<mod::orders::Order>{};
+        // ---- The order gate.
+        if(config.orderGate){
+            if(!ogTried){ogTried=true;ogWhy=og::verify(*sampler);ogWide.configure(int(config.orderGateWideSeconds));
+                ogOn=ogWhy.empty();
+                if(ogOn&&config.orderGateApply){try{og::install(*sampler);}catch(const std::exception& e){ogWhy=e.what();}}
+                note(ogOn&&ogWhy.empty()?(config.orderGateApply?"ORDERGATE on: claims said, the others' story orders held back (detours installed)\n":"ORDERGATE on: story order claims are said and counted (the detours are off: order_gate_apply)\n")
+                                         :("ORDERGATE unavailable: "+(ogWhy.empty()?std::string("the order functions differ"):ogWhy)+"\n").c_str());
+                if(!ogOn)health.refuse("order_gate","story orders are not led through the server here (the game's order code differs)",mod::nowMs());}
+            if(ogOn&&inWorld&&ssYou>0){
+                const bool sharing=config.shareStoryCases;
+                // The wide lock follows the story cutscenes this game followed.
+                bool playing=false;
+                for(auto& [row,r]:cfFollower.records()){
+                    if(r.state==cf::Follower::Asked||r.state==cf::Follower::Running||r.state==cf::Follower::Held)playing=true;
+                    if(r.state==cf::Follower::Done&&r.doneAt>ogDoneSeen){ogDoneSeen=r.doneAt;ogWide.followedEnded(r.doneAt);}}
+                ogWide.step(t,playing,sfOn&&sfMirror.status().pending>0);
+                og::setWide(sharing?ogWide.until():0);
+                auto view=std::make_shared<og::View>();view->sharing=sharing;view->me=ssYou;
+                for(auto& o:orders){auto k=og::kindOf(o.detail);if(k!=og::Kind::None)view->kinds[o.id]=k;}
+                view->holders=ogClaims.holders(t);
+                og::publish(view);
+                if(sharing){auto step=ogHolder.step(progressOf(orders),ogClaims,ssYou,t);
+                    for(auto& e:step.say)say.push_back(e);
+                    for(auto& l:step.log)note(("ORDERGATE "+l+"\n").c_str());}
+                for(auto& r:og::takeRefusals())
+                    note(("ORDERGATE refused "+std::string(r.call==og::Call::Start?"start":"success")+" of order "+std::to_string(r.mission)+": "+og::whyText(r.why)+(r.holder?" (party "+std::to_string(r.holder)+")":"")+"\n").c_str());}}
+        // ---- The cuff's order list.
+        if(config.orderHide&&inWorld){
+            if(!ohTried){ohTried=true;ohWhy=oh::verify(*sampler);
+                if(ohWhy.empty()&&config.orderHideApply){try{ohSet=oh::nativeSet(*sampler);}catch(const std::exception& e){ohWhy=e.what();}}
+                ohOn=ohWhy.empty();
+                note(ohOn?(config.orderHideApply?"ORDERHIDE on: the cuff's order list follows the group\n":"ORDERHIDE on: hide and show are said to the group (the setter is off: order_hide_apply)\n")
+                         :("ORDERHIDE unavailable: "+ohWhy+"\n").c_str());
+                if(!ohOn)health.refuse("order_hide","the cuff's order list does not follow the group here (the game's order code differs)",mod::nowMs());}
+            if(ohOn&&ssYou>0){
+                std::map<uint64_t,uint8_t> details;for(auto& o:orders)details[o.id]=o.detail;
+                auto out=ohFollow.step(oh::readLocals(orderSnap.table(*sampler,sampler->base,now),details),t,config.orderHideApply&&bool(ohSet));
+                for(auto& e:out.say)say.push_back(e);
+                for(auto& l:out.log)note(("ORDERHIDE "+l+"\n").c_str());
+                for(auto& s:out.set){
+                    const auto locals=oh::readLocals(orderSnap.table(*sampler,sampler->base,now,0),details);bool ok=false;
+                    for(auto& l:locals)if(l.mission==s.mission){ohSet(l.record,s.hide);ok=true;}
+                    ohFollow.applied(s.mission,ok,t);
+                    note(("ORDERHIDE "+std::string(s.hide?"hid":"showed")+" order "+std::to_string(s.mission)+(ok?"":" (not in the table)")+"\n").c_str());}}}
+        // ---- The difficulty.
+        if(config.settingMatch&&now>=smAt){
+            smAt=now+5000;
+            if(auto d=sm::readDifficulty(*sampler)){
+                smBook.mine(sm::Difficulty,*d);
+                if(*d!=smSaid||now>=smSaidAt+60000){smSaid=*d;smSaidAt=now;say.push_back(sm::toEvent(sm::Difficulty,*d));}}
+            auto w=smBook.warn(sm::Difficulty);if(!w.empty())note(("SETTINGS "+w+" (a warning only: nobody is refused)\n").c_str());}
+        // ---- The subtitles.
+        if(config.subtitleRelay){
+            if(!srTried){srTried=true;auto why=sr::install(*sampler);srOn=why.empty();
+                note(srOn?(config.subtitleRelayApply?"SUBRELAY on: this game's subtitles are said to the group and the group's shown\n":"SUBRELAY on: this game's subtitles are said to the group (showing the group's is off: subtitle_relay_apply)\n")
+                         :("SUBRELAY unavailable: "+why+"\n").c_str());
+                if(!srOn)health.refuse("subtitle_relay","subtitles are not relayed here (the game's subtitle code differs)",mod::nowMs());}
+            if(srOn){
+                unsigned sent=0;
+                for(auto& s:sr::takeSeen()){
+                    const uint64_t key=sr::hashKey(s.key);
+                    if(!s.show){srBook.localRemoved(key);say.push_back(sr::remove(key));continue;}
+                    if(sent>=4||!world::orderflags::text(s.text,world::orderflags::SubtitleTextMost)||s.text.empty())continue;
+                    sr::Line l;l.key=key;l.word5=s.p5;l.word6=s.p6;l.mode=s.mode>2?0:s.mode;l.text=s.text;
+                    if(world::orderflags::text(s.speaker,world::orderflags::SubtitleSpeakerMost))l.speaker=s.speaker;
+                    srBook.localShown(key);say.push_back(sr::show(l));++sent;}}}
+        if(!say.empty())if(auto* courier=groupCourier())courier->send(say);
+    }
+    // titleload TYPE INDEX, roomwake ID, orderhide ID 0|1 (lab).
+    void Runtime::runStorySmallLab(const std::string& text,bool gameContext){
+        std::istringstream in(text);std::string verb;in>>verb;
+        if(!sampler||!gameContext){note(("LAB "+verb+" refused: not on the game thread\n").c_str());return;}
+        if(verb=="titleload"){
+            std::string rest;std::getline(in,rest);auto spec=mod::titleflow::parse(rest);
+            if(!spec){note("TITLE titleload refused: expected TYPE INDEX (type 0..15, index 0..999)\n");return;}
+            note(mod::titleflow::titleLoad(*sampler,*spec)?"TITLE titleload: asked the game to load the save\n":"TITLE titleload: the title is not up (or the load code differs)\n");}
+        else if(verb=="roomwake"){
+            long id=-1;in>>id;
+            if(id<0||id>0xffffff){note("ROOM roomwake refused: expected a room id\n");return;}
+            note(mod::titleflow::roomWake(*sampler,uint32_t(id))?("ROOM roomwake "+std::to_string(id)+": called (from the open world this does not load the room)\n").c_str():"ROOM roomwake: the game's function differs\n");}
+        else if(verb=="orderhide"){
+            long id=-1,hide=-1;in>>id>>hide;
+            if(id<1||hide<0||hide>1){note("ORDERHIDE lab refused: expected ORDER 0|1\n");return;}
+            try{
+                auto set=mod::orderhide::nativeSet(*sampler);std::map<uint64_t,uint8_t> details;
+                const auto& table=orderSnap.table(*sampler,sampler->base,mod::nowMs(),0);
+                for(auto& o:orderSnap.orders(*sampler,sampler->base,mod::nowMs()))details[o.id]=o.detail;
+                bool done=false;for(auto& l:mod::orderhide::readLocals(table,details))if(l.mission==uint64_t(id)){set(l.record,hide==1);done=true;}
+                note(done?("ORDERHIDE lab: order "+std::to_string(id)+(hide?" hidden\n":" shown\n")).c_str():"ORDERHIDE lab: that order is not under way here (or is a main order)\n");
+            }catch(const std::exception& e){note((std::string("ORDERHIDE lab unavailable: ")+e.what()+"\n").c_str());}}
+    }
+}

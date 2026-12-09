@@ -1,4 +1,5 @@
 #include "orders.h"
+#include "ordergate.h"
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
@@ -86,6 +87,7 @@ std::function<bool(uint64_t,uint8_t)> nativeRequest(discovery::Sampler& s){
     return [base,sp](uint64_t id,uint8_t what)->bool{
         uint64_t system=0;if(!sp->read(base+game::DSMissionSystem::Slot,&system,8)||!system||!id)return false;
         auto* sys=reinterpret_cast<void*>(system);
+        mod::ordergate::Bypass own;   // the mod's own request for the group: the order gate lets it through
         if(what==Start)return reinterpret_cast<uint8_t(*)(void*,uint64_t,uint8_t,uint8_t)>(base+0x33b80a0)(sys,id,0,0)!=0;
         if(what==Success){reinterpret_cast<void(*)(void*,uint64_t,uint8_t,uint8_t)>(base+0x33b82d0)(sys,id,0,0);return true;}
         if(what==Fail){uint8_t info[0xa0]{};std::memcpy(info+0x38,&id,8);   // the fail request reads only the id of the record

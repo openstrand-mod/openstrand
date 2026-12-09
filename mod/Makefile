@@ -217,7 +217,7 @@ ordertimers-test: build/ordertimers-test
 	./build/ordertimers-test
 	python3 -B mutants.py --sources "$(ORDERTIMERS_SRC)" --prefix build/mutant-ordertimers- $(ORDERTIMERS_MUTANTS)
 test: ordertimers-test
-SRC += ordergate.cpp orderhide.cpp titleflow.cpp settingsmatch.cpp subrelay.cpp
+SRC += mod_runtime_storysmall.cpp ordergate.cpp orderhide.cpp titleflow.cpp settingsmatch.cpp subrelay.cpp
 HEADERS += ordergate.h orderhide.h titleflow.h settingsmatch.h subrelay.h ../world/orderflags.h
 ORDERGATE_SRC = ordergate_test.cpp ordergate.cpp discovery.cpp groupevents.cpp $(CODEPATCH_LIB)
 ORDERGATE_MUTANTS = ORDERGATE_OWN ORDERGATE_OFF ORDERGATE_STANDARD ORDERGATE_WIDE ORDERGATE_HELD ORDERGATE_MINE ORDERGATE_AGE ORDERGATE_RELEASE ORDERGATE_LOSER ORDERGATE_RENEW ORDERGATE_WIDE_ZERO ORDERGATE_WIDE_SUSPEND ORDERGATE_WIDE_EXTEND ORDERGATE_WIDE_CAP ORDERFLAGS_STALE ORDERFLAGS_FIRST
@@ -2295,9 +2295,9 @@ orderhide-test: build/orderhide-test
 	python3 -B mutants.py --sources "$(ORDERHIDE_SRC)" --prefix build/mutant-orderhide- $(ORDERHIDE_MUTANTS)
 test: orderhide-test
 
-STORYSMALL_SRC = storysmall_test.cpp titleflow.cpp settingsmatch.cpp subrelay.cpp groupevents.cpp
+STORYSMALL_SRC = storysmall_test.cpp titleflow.cpp settingsmatch.cpp subrelay.cpp groupevents.cpp discovery.cpp $(CODEPATCH_LIB)
 STORYSMALL_MUTANTS = TITLEFLOW_ENABLED SETTINGSMATCH_SAME SUBRELAY_LOCAL SUBRELAY_REPEAT
-build/storysmall-test: $(STORYSMALL_SRC) titleflow.h settingsmatch.h subrelay.h groupevents.h ../world/orderflags.h | build
+build/storysmall-test: $(STORYSMALL_SRC) discovery.h codepatch.h codepins.h titleflow.h settingsmatch.h subrelay.h groupevents.h ../world/orderflags.h | build
 	$(CXX) $(FLAGS) -pthread $(STORYSMALL_SRC) -o $@
 .PHONY: storysmall-test
 storysmall-test: build/storysmall-test

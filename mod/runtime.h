@@ -1801,6 +1801,13 @@ struct Runtime final {
     std::vector<mod::groupevents::Answer> sfReads;mod::storyfacts::Mirror sfMirror;std::optional<mod::storyfacts::Api> sfApi;std::unique_ptr<mod::storyfacts::Resolver> sfResolver;
     std::string sfWhy;bool sfTried=false,sfOn=false,sfWasIn=false;uint64_t sfAt=0,sfResolveAt=0,sfHeard=0;
     void tickStoryFacts(uint64_t now);
+    // The small story features (mod_runtime_storysmall.cpp): ssReads are the courier's answers.
+    std::vector<mod::groupevents::Answer> ssReads;int64_t ssYou=0;uint64_t ssAt=0,ssSaidAt=0,smAt=0,smSaidAt=0;int smSaid=-1;bool ssWasIn=false,ssSplashTried=false,ssLoadChecked=false;
+    mod::ordergate::Claims ogClaims;mod::ordergate::Holder ogHolder;mod::ordergate::Wide ogWide;double ogDoneSeen=0;bool ogTried=false,ogOn=false;std::string ogWhy;
+    mod::orderhide::Follow ohFollow;std::function<void(uint64_t,bool)> ohSet;bool ohTried=false,ohOn=false;std::string ohWhy;
+    mod::settingsmatch::Book smBook;mod::subrelay::Book srBook;bool srTried=false,srOn=false;
+    std::optional<mod::titleflow::Spec> ssLoadSpec;mod::AutoContinue autoLoadPace;
+    void tickStorySmall(uint64_t now);void runStorySmallLab(const std::string& text,bool gameContext);
     void cutStateTick(uint64_t now);
     bool cutvoteRequest();void cutvoteCast();
     std::string cutvoteState() const;

@@ -407,6 +407,11 @@ int main() {
        {auto d4=mod::parseConfig(token);assert(d4.storyFacts&&!d4.storyFactsApply);   // the mirror is on by default, its writes are off until proven live
         assert(!mod::parseConfig(withKeys(token,"\"story_facts\":false")).storyFacts&&mod::parseConfig(withKeys(token,"\"story_facts_apply\":true")).storyFactsApply);
         assert(refused(withKeys(online,"\"story_facts\":true"))&&refused(withKeys(token,"\"story_facts\":1"))&&refused(withKeys(token,"\"story_facts\":false,\"story_facts_apply\":true")));}
+       {auto g=mod::parseConfig(token);assert(g.orderGate&&!g.orderGateApply&&g.orderHide&&!g.orderHideApply&&g.settingMatch&&g.subtitleRelay&&!g.subtitleRelayApply&&g.orderGateWideSeconds==30&&g.autoLoad.empty()&&!g.skipLogos);   // player features on, native writes off
+        assert(mod::parseConfig(withKeys(token,"\"order_gate_apply\":true")).orderGateApply&&mod::parseConfig(withKeys(token,"\"order_gate_wide_s\":0")).orderGateWideSeconds==0&&mod::parseConfig(withKeys(token,"\"order_gate_wide_s\":300")).orderGateWideSeconds==300);
+        assert(refused(withKeys(token,"\"order_gate_wide_s\":301"))&&refused(withKeys(token,"\"order_gate\":false,\"order_gate_apply\":true"))&&refused(withKeys(token,"\"order_hide\":false,\"order_hide_apply\":true"))&&refused(withKeys(token,"\"subtitle_relay\":false,\"subtitle_relay_apply\":true")));
+        assert(refused(withKeys(online,"\"order_gate\":true"))&&refused(withKeys(online,"\"order_hide\":true"))&&refused(withKeys(online,"\"subtitle_relay\":true"))&&refused(withKeys(online,"\"setting_match\":true")));
+        assert(mod::parseConfig(withKeys(token,"\"auto_load\":\"3 12\"")).autoLoad=="3 12"&&refused(withKeys(token,"\"auto_load\":3"))&&mod::parseConfig(withKeys(token,"\"skip_logos\":true")).skipLogos);}
        {auto d2=mod::parseConfig(token);assert(d2.cutsceneState&&d2.storyTimers);   // on by default
         assert(!mod::parseConfig(withKeys(token,"\"cutscene_state\":false")).cutsceneState&&!mod::parseConfig(withKeys(token,"\"story_timers\":false")).storyTimers);
         assert(mod::parseConfig(withKeys(token,"\"cutscene_state\":true")).cutsceneState&&refused(withKeys(online,"\"story_timers\":true"))&&refused(withKeys(game,"\"cutscene_state\":true"))&&refused(withKeys(token,"\"cutscene_state\":1")));

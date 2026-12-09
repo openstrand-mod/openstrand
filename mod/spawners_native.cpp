@@ -1,4 +1,5 @@
 #include "spawners.h"
+#include "ordergate.h"
 #include "codepatch.h"
 #include "census.h"
 #include "bodypool.h"
@@ -313,7 +314,7 @@ MissionApi nativeMissions(discovery::Sampler& s){
     check(s,MissionStartCall,{0x40,0x53,0x56,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x48,0x45,0x0f,0xb6,0xf8,0x45},"the mission start 0x33b80a0");
     check(s,MissionFact,{0x48,0x83,0xec,0x28,0x0f,0xb6,0xc2,0xff,0xc8,0x83,0xf8,0x0c,0x0f,0x87,0xd3,0x01},"the mission fact read 0x33acd40");
     a.reset=[B](uint64_t rec){reinterpret_cast<void(*)(uint64_t)>(B+MissionReset)(rec);};
-    a.start=[B,S](uint32_t id){const uint64_t s_=S();if(s_)reinterpret_cast<void(*)(uint64_t,uint64_t,uint8_t,uint8_t)>(B+MissionStartCall)(s_,uint64_t(id),0,0);};
+    a.start=[B,S](uint32_t id){mod::ordergate::Bypass own;const uint64_t s_=S();if(s_)reinterpret_cast<void(*)(uint64_t,uint64_t,uint8_t,uint8_t)>(B+MissionStartCall)(s_,uint64_t(id),0,0);};
     a.replayRuns=[B,S]{const uint64_t s_=S();return s_?(reinterpret_cast<bool(*)(uint64_t,uint8_t)>(B+MissionFact)(s_,12)?1:0):-1;};
     return a;
 #endif

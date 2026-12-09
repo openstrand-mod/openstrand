@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 61 | 0 | 0 | 0 | 0 | 61 |
+| [New — please test](#new--please-test) | 66 | 0 | 0 | 0 | 0 | 66 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 47 | 2 | 13 | 6 | 1 | 69 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 120 | 2 | 13 | 6 | 2 | 143 |
+| All | 125 | 2 | 13 | 6 | 2 | 148 |
 
 ## New — please test
 
@@ -124,6 +124,21 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Story facts kept in step through the server (`story_facts`, `story_facts_apply`)** (id `story-facts`) (shared): In development; needs two PCs. [status](../STATUS.md#story-facts) · [reference](reference/features/story-facts.md#live-checks)
   - Task: Say and read the 158 allow-listed story facts in three games on a group server, count how many resolve here, then switch story_facts_apply on in one game and check a rising fact is set once and stays; the server's merge and the mod's rules are tested without a game, the setters have not been called in one.
   - Test: Setup: three players on one group server, story_facts on, story_facts_apply off at first. Do: one player finishes an order step that sets a progress fact. Expect: `STORYFACTS on` and the fact in the other games' counts; with story_facts_apply on in one of them, a `STORYFACTS set` line once and the fact still set a minute later.
+- **Order gate: the server decides who leads a story order (`order_gate`, `order_gate_apply`, `order_gate_wide_s`)** (id `order-gate`) (shared): In development; needs two PCs. [status](../STATUS.md#order-gate) · [reference](reference/features/order-gate.md#live-checks)
+  - Task: Take a main order in two games on a group server and check one holds the claim and the other game's start and success calls are refused with order_gate_apply on, and that every story order waits order_gate_wide_s after a followed cutscene; the server's claims, the holder rule, the wide lock and the verdicts are tested without a game, the detours of 0x33b80a0 and 0x33b82d0 have not run in one.
+  - Test: Setup: two players on one group server in a shared story, order_gate_apply on in both. Do: both take the same main order. Expect: `ORDERGATE claimed order` in one game, `ORDERGATE ... is held by` in the other; a success the second game's mission graph makes shows `ORDERGATE refused success`; after a followed cutscene no story order starts for the wide window.
+- **Order hide: the cuff's order list follows the group (`order_hide`, `order_hide_apply`)** (id `order-hide`) (shared): In development; needs two PCs. [status](../STATUS.md#order-hide) · [reference](reference/features/order-hide.md#live-checks)
+  - Task: Hide an order in one game's cuff list and check the other's follows with order_hide_apply on (the setter 0x143344CE0 and the marker refresh); the reading, saying and follow rules are tested without a game, the setter has not been called in one.
+  - Test: Setup: two players on one group server with the same sub order under way, order_hide_apply on in the second. Do: hide the order in the first game's cuff. Expect: `ORDERHIDE hid order` in the second and the order gone from its list, markers gone; show it again and it returns.
+- **Subtitle relay: followed cutscenes and talks show their subtitles for everyone (`subtitle_relay`, `subtitle_relay_apply`)** (id `subtitle-relay`) (shared): In development; needs two PCs. [status](../STATUS.md#subtitle-relay) · [reference](reference/features/subtitle-relay.md#live-checks)
+  - Task: Play a followed cutscene or talk in one game and check the lines reach the other games' subtitles with subtitle_relay_apply on (the owner's vtable slots 0x3F15240 and 0x3F15248 are patched to capture, the request is called with a fake text resource); the codec and the book are tested without a game, nothing here has run in one.
+  - Test: Setup: two players on one group server, subtitle_relay_apply on in the second. Do: the first starts a talk with subtitles. Expect: `SUBRELAY on`, the lines in the second game's subtitles once each and removed when the first removes them.
+- **Setting match: a warning when the group's difficulty differs (`setting_match`)** (id `setting-match`) (shared): In development; needs two PCs. [status](../STATUS.md#setting-match) · [reference](reference/features/setting-match.md#live-checks)
+  - Task: Say the difficulty from three games and check the warning names who differs and nobody is refused; the compare is tested without a game, the difficulty read (profile byte 6) has not been read in one.
+  - Test: Setup: two players on one group server with different difficulty. Do: wait 10 s. Expect: a `SETTINGS setting 1 differs` line in each, no refusal; same difficulty again clears it.
+- **Title flow: load a named save, skip the boot logos, wake a private room (`auto_load`, `skip_logos`; lab)** (id `title-flow`) (shared): In development; needs the game. [status](../STATUS.md#title-flow) · [reference](reference/features/title-flow.md#live-checks)
+  - Task: Start a test copy with auto_load set and skip_logos on and check it reaches the save with no menu input; run the lab verbs titleload and roomwake; the spec parse and the splash decision are tested without a game, the title load 0x142624A70, the splash hook and 0x1433CA730 have not been called in one.
+  - Test: Setup: a test copy with `"auto_load":"0 0"` and `"skip_logos":true`. Do: launch it. Expect: `TITLE boot-logo skip installed`, no logos, `TITLE auto_load: asked the game to load the save`, the game in the world; `roomwake ID` logs `ROOM roomwake`.
 - **Far players as HUD markers (`player_hud`)** (id `player-hud`): Experimental; needs two PCs. [status](../STATUS.md#player-hud) · [record](VERIFICATION.md#other-players-beyond-the-bodies-drawn-as-hud)
   - Task: Check that a real player who is listed on the map but not drawn as a body gets a HUD marker (the live run drew test markers only), and replace the placeholder icon (the HUD's last-known-MULE icon).
   - Test: Setup: two players on one group server with `map` on in its rules. Do: walk more than 200 m apart. Expect: each sees a marker for the other on the HUD, also through terrain and pinned to the screen edge when off screen, moving as he moves; it goes when he is drawn as a body again.

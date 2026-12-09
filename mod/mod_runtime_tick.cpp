@@ -137,6 +137,7 @@ namespace mod_runtime {
         TICK_ROW(tickCutFollow,Game,tickCutFollow(now)),
         TICK_ROW(tickSteps,Game,tickSteps(now)),
         TICK_ROW(tickStoryFacts,Game,tickStoryFacts(now)),
+        TICK_ROW(tickStorySmall,Game,tickStorySmall(now)),
         TICK_ROW(tickHandin,Game,tickHandin()),
     };
     constexpr TickRow TickProvider[]={

@@ -107,7 +107,8 @@ struct View {
 };
 void publish(std::shared_ptr<const View>);
 void setWide(double untilMs);                 // 0 ends it; the clock is mod::nowMs()
-struct Bypass {Bypass();~Bypass();Bypass(const Bypass&)=delete;Bypass& operator=(const Bypass&)=delete;};
+inline int& bypassHere(){thread_local int n=0;return n;}   // inline: callers that link no ordergate.cpp (orders.cpp) can still mark their calls
+struct Bypass {Bypass(){++bypassHere();}~Bypass(){--bypassHere();}Bypass(const Bypass&)=delete;Bypass& operator=(const Bypass&)=delete;};
 // The hook's decision for one call (any thread), counted, and a refusal pushed to the ring for the glue to log.
 Verdict check(Call,uint64_t mission,double nowMs);
 struct Refusal {uint64_t mission=0;Call call=Call::Success;Why why=Why::Held;int64_t holder=0;Kind kind=Kind::None;double at=0;};

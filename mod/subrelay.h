@@ -6,10 +6,12 @@
 // not play the scene itself through the same request. The hooks, the request layout and the fake resource come from Stranded
 // Together (TrollTaylor/stranded-together@937adbe, native/mod/sub_relay.cpp, sub_rules.hpp, partner_voice.cpp), checked against this
 // build and re-made for many players. Pure here: the line codec and which lines this game shows.
+#include "discovery.h"
 #include "groupevents.h"
 #include <cstdint>
 #include <map>
 #include <string>
+#include <vector>
 namespace mod::subrelay {
 constexpr uint64_t RequestRva=0x361a6c0,RemoveRva=0x3618ba0,VtableSlotShow=0x3f15240,VtableSlotRemove=0x3f15248;
 struct Line {uint64_t key=0;uint32_t word5=0,word6=0;uint8_t kind=0,mode=0;std::string text,speaker;};
@@ -29,4 +31,21 @@ public:
 private:
     std::map<uint64_t,bool> local_,shown_;
 };
+// ---- The game (Windows; elsewhere install fails and the rest is empty)
+constexpr uint64_t LocVtableRva=0x3c1e730,UiVtableRva=0x3f15208,PlayerMgrRva=0x7bc7568,PlayerFindRva=0x23c60b0;
+// The 16-byte line key a relayed line is shown and removed with: the 52-bit hash, little endian, then zeros.
+void keyBytes(uint64_t hash,uint8_t out[16]);
+// A request or remove the game made (any thread): the line key, text, speaker, words.
+struct Seen {bool show=true;uint8_t key[16]{};std::string text,speaker;uint32_t p5=0,p6=0;uint8_t mode=0;};
+std::string verify(const discovery::Sampler&);        // "" when the request, remove, text resource and owner path are as pinned
+std::string install(discovery::Sampler&);             // the two vtable slots of the owner; "" installed (idempotent)
+bool installed();
+std::vector<Seen> takeSeen();                         // the ring, drained on the game thread
+uint64_t seenCount();
+// The owner of the subtitle request ([player 0 + 0xD0]); 0 when not there yet.
+uint64_t findUi(const discovery::Sampler&);
+// Game thread: show the line through the game's own request with a fake text resource (a pool of 32, the game never frees them), or remove it.
+// The calls are not captured again. False: no owner, no pool slot, or not installed.
+bool apply(const discovery::Sampler&,const Line&);
+bool applyRemove(const discovery::Sampler&,uint64_t key);
 }

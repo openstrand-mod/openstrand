@@ -138,21 +138,17 @@ void Wide::step(double now,bool cutPlaying,bool pending){
 namespace {
 std::mutex viewLock;std::shared_ptr<const View> view;
 std::atomic<double> wideUntil{0};
-std::atomic<int> bypassDepth{0};
-thread_local int bypassHere=0;
 std::mutex ringLock;std::vector<Refusal> ring;
 std::atomic<uint64_t> nChecked{0},nRefused{0},nWide{0},nHeld{0};
 constexpr size_t RingMax=64;
 }
 void publish(std::shared_ptr<const View> v){std::lock_guard<std::mutex> g(viewLock);view=std::move(v);}
 void setWide(double untilMs){wideUntil.store(untilMs);}
-Bypass::Bypass(){++bypassHere;++bypassDepth;}
-Bypass::~Bypass(){--bypassHere;--bypassDepth;}
 Verdict check(Call call,uint64_t mission,double nowMs){
     nChecked.fetch_add(1);
     std::shared_ptr<const View> v;{std::lock_guard<std::mutex> g(viewLock);v=view;}
     Input in;in.call=call;
-    in.own=bypassHere>0;
+    in.own=bypassHere()>0;
     if(!v)return decide(in);   // no view yet: shared story is not known to be on
     in.sharing=v->sharing;in.me=v->me;
     auto k=v->kinds.find(mission);in.kind=k==v->kinds.end()?Kind::None:k->second;

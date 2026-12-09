@@ -45,7 +45,7 @@ namespace mod_runtime {
                     else{replayWatch=true;
 #ifdef _WIN32
                         uint64_t s=0;
-                        if(*v&&sampler->read(sampler->base+mod::game::DSMissionSystem::Slot,&s,8)&&s){reinterpret_cast<void(*)(uint64_t,uint64_t,bool,bool)>(sampler->base+0x33b80a0)(s,uint64_t(*v),false,false);note(("REPLAY asked the game to start mission "+std::to_string(*v)+"\n").c_str());}
+                        mod::ordergate::Bypass own;if(*v&&sampler->read(sampler->base+mod::game::DSMissionSystem::Slot,&s,8)&&s){reinterpret_cast<void(*)(uint64_t,uint64_t,bool,bool)>(sampler->base+0x33b80a0)(s,uint64_t(*v),false,false);note(("REPLAY asked the game to start mission "+std::to_string(*v)+"\n").c_str());}
 #endif
                         note("REPLAY watching\n");}}
                     break;}
@@ -95,6 +95,7 @@ namespace mod_runtime {
                 case Lab::RoomExit:{
                 if(auto exit=mod::roomexit::parse(text,mod::runStamp()))requestRoomExit(gameContext,*exit);
                     break;}
+                case Lab::StorySmall:{runStorySmallLab(text,gameContext);break;}
                 case Lab::PrivateRoom:{
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"privateroom")){replayWatch=true;
                     // Live bd4 and bd7: the exit (game-flow event 0x303767f9 sent directly) was followed by a fault in an

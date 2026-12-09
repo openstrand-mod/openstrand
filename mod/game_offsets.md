@@ -14194,20 +14194,20 @@ manager vtable differs` or no rows where crystals are visible disproves the layo
 Addresses taken from Stranded Together (TrollTaylor/stranded-together@937adbe, native/mod/story_lock.cpp, cut_diff.cpp, order_relay.cpp,
 quickstart.cpp, title_wait.cpp, room_together.cpp, sub_relay.cpp, partner_voice.cpp, settings_match.cpp). Same ds.exe: their VA minus
 0x140000000 is our RVA. Every signature below was checked against the exe on 2026-12-10 (bytes match; atlas `code.py c` read for the
-functions marked c). Status: checked offline only; no function here has been called or detoured in a running game from this branch.
+functions marked c). Status: built into mod.dll; checked offline only, nothing here has been called, detoured or patched in a running game from this branch.
 
 | RVA | What | Verdict |
 |---|---|---|
-| 0x33b80a0 | order start (ms, id, a, b); first 5 bytes are pushes | pinned in ordergate.cpp; detour only with `order_gate_apply` (not wired) |
+| 0x33b80a0 | order start (ms, id, a, b); first 5 bytes are pushes | pinned in ordergate.cpp; Rel5 detours to a check that refuses a held order (start returns 0, success is skipped), only with `order_gate_apply`; built, not run in a game |
 | 0x33b82d0 | order success, same shape | same |
 | 0x33423d0 | hidden getter: `info+0x30` bit 19 | pinned in orderhide.cpp (c) |
 | 0x3344ce0 | hidden setter(info, hide); refreshes markers when "hidden or not active" changes | pinned, called through `orderhide::nativeSet` (c) |
 | 0x33e1270 | destination marker refresh, called by the setter | pinned |
-| 0x2624a70 | title load(app, type, index), app = `[image+0x7be6330]` | bytes verified; used by titleflow spec only (not wired) |
-| 0x3278770 | splash update, vtable 0x3e94988 slot 14 | vtable slot verified; hook not written |
+| 0x2624a70 | title load(app, type, index), app = `[image+0x7be6330]` | bytes verified; called by `auto_load` and the lab verb `titleload` (titleflow.cpp); built, not run |
+| 0x3278770 | splash update, vtable 0x3e94988 slot 14 | vtable slot verified; slot patched to a stub that does the game's own skip once, only with `skip_logos`; built, not run |
 | 0x141b4e7d0 / 0x141b1eb60 | SetFocus / PageFinished the splash skip calls | partner signatures match |
-| 0x33ca730 | WakeupPrivateRoomStateById(id): finds the room record (0x2c57350), sets +0xa8 bit 1, calls 0x3411c30 (c) | verified; from the open world it does not load the room (needs the area change, B3) |
-| 0x361a6c0 | subtitle request(system, text, speaker, key16, w5, w6), vtable 0x3f15240 | bytes verified (c); capture and replay not written |
+| 0x33ca730 | WakeupPrivateRoomStateById(id): finds the room record (0x2c57350), sets +0xa8 bit 1, calls 0x3411c30 (c) | verified; lab verb `roomwake ID`; from the open world it does not load the room (needs the area change, B3); built, not run |
+| 0x361a6c0 | subtitle request(system, text, speaker, key16, w5, w6), vtable 0x3f15240 | bytes verified (c); vtable slot patched to a recording stub (the owner's slot 8); vtable slot patched to a recording stub (`subtitle_relay`), called with a fake text resource (`subtitle_relay_apply`); built, not run |
 | 0x3618ba0 | subtitle remove(system, key16), vtable 0x3f15248 | bytes verified (c) |
-| 0x2dd4170 / 0x2dc8ec0 | profile getter / byte read type 6 (difficulty) | partner signatures match; read not wired |
-| 0x3634f70 | PlayMovie (their game hung on flashbacks) | not touched; the flashback skip is not written |
+| 0x2dd4170 / 0x2dc8ec0 | profile getter / byte read type 6 (difficulty) | partner signatures match; read from memory (nothing called) every 5 s by `setting_match`; built, not run |
+| 0x3634f70 | PlayMovie (their game hung on flashbacks) | not touched; the flashback skip is not written (out of scope) |
