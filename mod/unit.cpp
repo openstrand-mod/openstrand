@@ -106,6 +106,9 @@ int main() {
      assert(!mod::parseConfig(o).othersGear&&mod::parseConfig(o).othersCarry==0);
      auto g=mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_carry\":4"));assert(g.othersGear&&g.othersCarry==4);
      assert(mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_looks\":true")).othersLooks&&!mod::parseConfig(withKeys(o,"\"others_gear\":true")).othersLooks);
+     assert(mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_held\":true")).othersHeld&&!mod::parseConfig(withKeys(o,"\"others_gear\":true")).othersHeld);
+     assert(refused(withKeys(o,"\"others_held\":true"))&&refused(withKeys(o,"\"others_gear\":true,\"others_held_apply\":true")));   // held items go with the gear set; the writes need the setting
+     assert(mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_held\":true,\"others_held_apply\":true")).othersHeldApply&&!mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_held\":true")).othersHeldApply);
      assert(refused(withKeys(o,"\"others_looks\":true"))&&refused(withKeys(o,"\"others_gear\":true,\"others_looks\":1")));   // looks go with the gear set
      assert(mod::parseConfig(withKeys(o,"\"others_gear\":true")).othersCarry==0&&mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_carry\":8")).othersCarry==8);
      assert(mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_carry\":32")).othersCarry==32);   // a crowd of stand-ins

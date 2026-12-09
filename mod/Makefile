@@ -153,6 +153,22 @@ saveguard-test: build/saveguard-test
 	python3 -B mutants.py --sources "$(SAVEGUARD_SRC)" --prefix build/mutant-saveguard- $(SAVEGUARD_MUTANTS) && echo KILLED $(words $(SAVEGUARD_MUTANTS)) saveguard mutants
 .PHONY: saveguard-test
 test: saveguard-test
+# What other players hold in their hands (held.h): the item table, the hand read, the wire event, the sender and the props.
+SRC += held.cpp
+HEADERS += held.h
+HELD_SRC = held_test.cpp held.cpp looks.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp
+HELD_MUTANTS = HELD_GUID_ORDER HELD_PROJECTILE HELD_LEFT_HAND HELD_ANY_CHILD HELD_HIDDEN HELD_RESERVED HELD_RANGE HELD_STABLE HELD_GAP HELD_CHANGE HELD_ALIVE HELD_LEAVE HELD_MIX
+build/held-test: $(HELD_SRC) held.h looks.h gear.h puppet.h discovery.h | build
+	$(CXX) $(FLAGS) $(HELD_SRC) -o $@
+tick-held-test:
+	python3 -B test_tick_held.py
+.PHONY: tick-held-test
+test: tick-held-test
+held-test: build/held-test
+	./build/held-test
+	python3 -B mutants.py --sources "$(HELD_SRC)" --prefix build/mutant-held- $(HELD_MUTANTS) && echo KILLED $(words $(HELD_MUTANTS)) held mutants
+.PHONY: held-test
+test: held-test
 SRC += promptlab.cpp hudrow.cpp handprompt.cpp
 HEADERS += promptlab.h hudrow.h handprompt.h
 # The game's UI calls the player build uses (ui_native.h); the native-UI lab on top of them (uiprobe.h) is lab only.
@@ -720,7 +736,7 @@ unit-test: build/unit
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_OTHERS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-others && if ./build/unit-config-others >/dev/null 2>&1; then echo SURVIVED CONFIG_OTHERS; exit 1; else echo KILLED MUTANT_CONFIG_OTHERS; fi
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_RELAY_ADDRESS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-relay-address && if ./build/unit-config-relay-address >/dev/null 2>&1; then echo SURVIVED CONFIG_RELAY_ADDRESS; exit 1; else echo KILLED MUTANT_CONFIG_RELAY_ADDRESS; fi
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_RELAY_NEEDS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-relay-needs && if ./build/unit-config-relay-needs >/dev/null 2>&1; then echo SURVIVED CONFIG_RELAY_NEEDS; exit 1; else echo KILLED MUTANT_CONFIG_RELAY_NEEDS; fi
-	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_WORLD_CARGO_OFF CONFIG_WORLD_CARGO_ANYWHERE CONFIG_OTHERS_DEATH_POSE CONFIG_QUICK_CHAT CONFIG_GROUP_BOARD CONFIG_GROUP_CARRY CONFIG_PLAYER_COLOURS CONFIG_GROUP_VOIDOUTS CONFIG_TRAVEL CONFIG_SPECTATE CONFIG_GROUP_REPLAYS CONFIG_SERVER_ANY CONFIG_OTHERS_SHOW CONFIG_OTHERS_WEAPON CONFIG_OTHERS_LOOKS CONFIG_RELAY_MODE CONFIG_SHOW_OTHERS CONFIG_STRAND CONFIG_FIGHTS CONFIG_FIGHT_HANDOFF CONFIG_GROUP_BOSSES CONFIG_GROUP_BOSS_REPLAYS CONFIG_RECEIVED CONFIG_OFFER CONFIG_ROUTE CONFIG_TEST_KEYS CONFIG_TEST_DEFAULTS CONFIG_TEST_NEEDS CONFIG_CASE_LEDGER_OFF CONFIG_CASE_LEDGER_KILL CONFIG_CASE_LEDGER_ANYWHERE CONFIG_CASE_LEDGER_REFUSE CONFIG_STORY_CASES_DEFAULT CONFIG_OTHERS_VEHICLES CONFIG_RIDER_POSE CONFIG_VEHICLE_PUSH CONFIG_OTHERS_COLLISION CONFIG_RIDE_CAMERA CONFIG_SAVE_GUARD CONFIG_OTHERS_CARTS CONFIG_GROUP_ENEMIES CONFIG_GROUP_ENEMY_AUTHORITY CONFIG_GROUP_ENEMY_PERCEIVE CONFIG_GROUP_GAZER_AUTHORITY CONFIG_GROUP_ROADS CONFIG_GROUP_PINGS CONFIG_GESTURES CONFIG_GROUP_ZIPLINES CONFIG_PLAYER_STATS CONFIG_SOLO_PRESENCE CONFIG_BUILD_SOCIAL CONFIG_GROUP_MARKERS CONFIG_GROUP_FOOTPATHS CONFIG_GROUP_SIGNALS CONFIG_GROUP_HANDOVER CONFIG_LOST_CARGO CONFIG_GROUP_MATERIALS CONFIG_GROUP_WEAR CONFIG_GROUP_ORDERS CONFIG_STORY_CASES $(STORYCASES_CONFIG_MUTANTS) CONFIG_SIGNS CONFIG_GROUP_RESCUE CONFIG_GROUP_PULL_FREE CONFIG_HANDOVER_KEY_SHARED CONFIG_ROUTE_TOGETHER CONFIG_GROUP_LOAD CONFIG_GROUP_SCAN CONFIG_PARKED_VEHICLES CONFIG_GROUP_TOGETHER CONFIG_GROUP_ROSTER CONFIG_FAST_TIMERS CONFIG_JOBS_DEFAULT_ON CONFIG_STRANDBOX_DEFAULT_ON CONFIG_STRANDBOX_KEY_DEFAULT CONFIG_HOSTILE_DEFAULT_ON CONFIG_LAB_GODMODE CONFIG_ACHIEVEMENT_DEFAULT CONFIG_STORY_PANEL CONFIG_STORY_PANEL_KEY CONFIG_STATUS_KEY CONFIG_STORY_TIMERS && echo KILLED the config mutants CONFIG_VEHICLE_DRIVE_APPLY CONFIG_CATCH_FEED_DEFAULT
+	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_WORLD_CARGO_OFF CONFIG_WORLD_CARGO_ANYWHERE CONFIG_OTHERS_DEATH_POSE CONFIG_QUICK_CHAT CONFIG_GROUP_BOARD CONFIG_GROUP_CARRY CONFIG_PLAYER_COLOURS CONFIG_GROUP_VOIDOUTS CONFIG_TRAVEL CONFIG_SPECTATE CONFIG_GROUP_REPLAYS CONFIG_SERVER_ANY CONFIG_OTHERS_SHOW CONFIG_OTHERS_WEAPON CONFIG_OTHERS_LOOKS CONFIG_RELAY_MODE CONFIG_SHOW_OTHERS CONFIG_STRAND CONFIG_FIGHTS CONFIG_FIGHT_HANDOFF CONFIG_GROUP_BOSSES CONFIG_GROUP_BOSS_REPLAYS CONFIG_RECEIVED CONFIG_OFFER CONFIG_ROUTE CONFIG_TEST_KEYS CONFIG_TEST_DEFAULTS CONFIG_TEST_NEEDS CONFIG_CASE_LEDGER_OFF CONFIG_CASE_LEDGER_KILL CONFIG_CASE_LEDGER_ANYWHERE CONFIG_CASE_LEDGER_REFUSE CONFIG_STORY_CASES_DEFAULT CONFIG_OTHERS_VEHICLES CONFIG_RIDER_POSE CONFIG_VEHICLE_PUSH CONFIG_OTHERS_COLLISION CONFIG_RIDE_CAMERA CONFIG_SAVE_GUARD CONFIG_OTHERS_CARTS CONFIG_GROUP_ENEMIES CONFIG_GROUP_ENEMY_AUTHORITY CONFIG_GROUP_ENEMY_PERCEIVE CONFIG_GROUP_GAZER_AUTHORITY CONFIG_GROUP_ROADS CONFIG_GROUP_PINGS CONFIG_GESTURES CONFIG_GROUP_ZIPLINES CONFIG_PLAYER_STATS CONFIG_SOLO_PRESENCE CONFIG_BUILD_SOCIAL CONFIG_GROUP_MARKERS CONFIG_GROUP_FOOTPATHS CONFIG_GROUP_SIGNALS CONFIG_GROUP_HANDOVER CONFIG_LOST_CARGO CONFIG_GROUP_MATERIALS CONFIG_GROUP_WEAR CONFIG_GROUP_ORDERS CONFIG_STORY_CASES $(STORYCASES_CONFIG_MUTANTS) CONFIG_SIGNS CONFIG_GROUP_RESCUE CONFIG_GROUP_PULL_FREE CONFIG_HANDOVER_KEY_SHARED CONFIG_ROUTE_TOGETHER CONFIG_GROUP_LOAD CONFIG_GROUP_SCAN CONFIG_PARKED_VEHICLES CONFIG_GROUP_TOGETHER CONFIG_GROUP_ROSTER CONFIG_FAST_TIMERS CONFIG_JOBS_DEFAULT_ON CONFIG_STRANDBOX_DEFAULT_ON CONFIG_STRANDBOX_KEY_DEFAULT CONFIG_HOSTILE_DEFAULT_ON CONFIG_LAB_GODMODE CONFIG_ACHIEVEMENT_DEFAULT CONFIG_STORY_PANEL CONFIG_STORY_PANEL_KEY CONFIG_STATUS_KEY CONFIG_STORY_TIMERS && echo KILLED the config mutants CONFIG_VEHICLE_DRIVE_APPLY CONFIG_CATCH_FEED_DEFAULT CONFIG_OTHERS_HELD CONFIG_OTHERS_HELD_APPLY
 test: unit-test
 # Targets whose mutants nothing else reached (mutant_audit.py found them).
 test: cargo-test double-test recprobe-test
@@ -1260,10 +1276,10 @@ build/storyboss-test: $(STORYBOSS_SRC) storyboss.h census.h config.h bts.h ui.h 
 storyboss-test: build/storyboss-test
 	./build/storyboss-test
 	python3 -B mutants.py --sources "$(STORYBOSS_SRC)" --prefix build/mutant-storyboss- $(STORYBOSS_MUTANTS) && echo KILLED $(words $(STORYBOSS_MUTANTS)) storyboss mutants
-CROWD_SRC = crowd_test.cpp crowd.cpp looks.cpp others.cpp double.cpp puppet.cpp pose.cpp providers.cpp controls.cpp nametag.cpp gear.cpp carry_visual.cpp carry_place.cpp cargo_stack.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
+CROWD_SRC = crowd_test.cpp crowd.cpp held.cpp looks.cpp others.cpp double.cpp puppet.cpp pose.cpp providers.cpp controls.cpp nametag.cpp gear.cpp carry_visual.cpp carry_place.cpp cargo_stack.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
 build/crowd-test: $(CROWD_SRC) crowd.h looks.h others.h double.h puppet.h nametag.h gear.h carry_visual.h carry_place.h cargo_stack.h controls.h providers.h ../core/core.h ../core/broadcast.h ../core/broadcast_client.h ../world/relay.h | build
 	$(CXX) $(FLAGS) $(CROWD_SRC) -o $@
-OTHERS_SRC = others_test.cpp crowd.cpp looks.cpp others.cpp double.cpp puppet.cpp pose.cpp providers.cpp controls.cpp nametag.cpp gear.cpp carry_visual.cpp carry_place.cpp cargo_stack.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
+OTHERS_SRC = others_test.cpp crowd.cpp held.cpp looks.cpp others.cpp double.cpp puppet.cpp pose.cpp providers.cpp controls.cpp nametag.cpp gear.cpp carry_visual.cpp carry_place.cpp cargo_stack.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
 build/others-test: $(OTHERS_SRC) crowd.h ../core/broadcast.h ../core/broadcast_client.h ../world/relay.h others.h double.h puppet.h nametag.h gear.h carry_visual.h carry_place.h cargo_stack.h controls.h providers.h ../core/core.h | build
 	$(CXX) $(FLAGS) $(OTHERS_SRC) -o $@
 others-test: build/others-test
@@ -1464,7 +1480,7 @@ game-thread-test-4: build/story-test build/body-test build/online-test build/off
 	./build/offer-strand-test
 	./build/crowd-test
 	$(MAKE) storyboss-test
-	python3 -B mutants.py --sources "$(CROWD_SRC)" --prefix build/mutant-crowd- CROWD_NO_CARTS CROWD_BLOB_LENGTH CROWD_BLOB_TYPE CROWD_BLOB_RANGE CROWD_WHOLE CROWD_EVENTS_OFF CROWD_SEND_OFF CROWD_MIX CROWD_CAP CROWD_LEFT CROWD_CARRY_LOST CROWD_CARRY_BACK CROWD_ROSE CROWD_GATED CROWD_LOOKS_OFF CROWD_LOOKS_RESEND CROWD_LOOKS_NEEDS_GEAR && echo KILLED 16 crowd mutants
+	python3 -B mutants.py --sources "$(CROWD_SRC)" --prefix build/mutant-crowd- CROWD_NO_CARTS CROWD_BLOB_LENGTH CROWD_BLOB_TYPE CROWD_BLOB_RANGE CROWD_WHOLE CROWD_EVENTS_OFF CROWD_SEND_OFF CROWD_MIX CROWD_CAP CROWD_LEFT CROWD_CARRY_LOST CROWD_CARRY_BACK CROWD_ROSE CROWD_GATED CROWD_LOOKS_OFF CROWD_LOOKS_RESEND CROWD_LOOKS_NEEDS_GEAR CROWD_HELD_OFF CROWD_HELD_SEND && echo KILLED 19 crowd mutants
 	./build/commands-test
 	./build/casemarkers-test
 	python3 -B mutants.py --sources "$(CASEMARKERS_SRC)" --prefix build/mutant-casemarkers- $(CASEMARKERS_MUTANTS) && echo KILLED $(words $(CASEMARKERS_MUTANTS)) case markers mutants

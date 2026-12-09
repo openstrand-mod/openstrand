@@ -132,7 +132,8 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `others_collision` | bool | false | With `others` and `puppet_probe`: other players' bodies get a collision capsule, so nobody walks through them; the launcher writes true in a group | [doc](features/others.md) |
 | `ride_camera` | bool | false | With `passenger_key` and `others_vehicles`: a passenger's camera follows the vehicle; the launcher writes true in a group | [doc](features/vehicles.md) |
 | `save_guard` | bool | false | With `passenger_key` and `others_vehicles`: no save is written while a passenger rides at a seat; the launcher writes true in a group | [doc](features/vehicles.md) |
-
+| `others_held` | bool | false | What each other player holds in the hands, drawn as props on his body; requires `others_gear`; the launcher sets it for players | [doc](features/others.md#other-players-gear-and-carried-cases) |
+| `others_held_apply` | bool | false | The native calls that make and hang those props; requires `others_held`; off until proven in a game, then the change is only logged | [doc](features/others.md#other-players-gear-and-carried-cases) |
 | `shot_sync` | bool | true | Other players' gunfire replayed on every screen with the game's own CreateBullet from their drawn bodies, harmless to this world (their own game decides damage); a replay that hits your Sam lands only in hostile mode, capped | [doc](features/shot-sync.md) |
 | `partner_tag` | bool | false | Other players' names over their bodies; requires `puppet_probe` | [doc](features/others.md) |
 | `partner_poses` | bool | true | A downed or caught other player in the game's own poses; false: laid flat | [doc](features/others.md) |

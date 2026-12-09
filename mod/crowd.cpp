@@ -110,6 +110,9 @@ void Crowd::take(uint64_t id,Member& m,uint64_t nowMs){
             std::optional<looks::Looks> seen;bool marked=false;
             if(looks::isLooks(events->front())){marked=true;seen=looks::decode(events->front());events->erase(events->begin());}
             if(marked&&!seen){++malformed_;break;}
+            // The held items stand behind the looks (held.h); a later version's event that is not understood is dropped, not the set.
+            std::optional<held::Held> holds;bool heldMarked=false;
+            if(!events->empty()&&held::isHeld(events->front())){heldMarked=true;holds=held::decode(events->front());events->erase(events->begin());}
             if(events->empty()){++malformed_;break;}
             if(auto w=whole(gear::WornReceiver{},*events)){++taken_[0];
                 if(!to.worn||*to.worn!=*w)log_("OTHERS player "+std::to_string(id)+" shows "+std::to_string(w->size())+" pieces of gear\n");
@@ -117,6 +120,10 @@ void Crowd::take(uint64_t id,Member& m,uint64_t nowMs){
 #ifndef MUTANT_CROWD_LOOKS_OFF
                 if(settings_.outfit)to.outfit=seen;
 #endif
+#ifndef MUTANT_CROWD_HELD_OFF
+                if(settings_.held)to.held=holds;   // a set with none (an older client, or an event not understood) means "nothing held"
+#endif
+                (void)heldMarked;
             }
             else ++malformed_;
             break;}
@@ -164,6 +171,15 @@ void Crowd::outfits(const std::optional<looks::Looks>& read,uint64_t nowMs){
     looksTx_.due(read,nowMs,false);
 #endif
 }
+bool Crowd::helds(const std::optional<held::Held>& read,uint64_t nowMs){
+#ifndef MUTANT_CROWD_SEND_OFF
+    if(!settings_.gear||!settings_.held)return false;
+#endif
+    if(!heldTx_.due(read,nowMs,false))return false;
+    wornTx_.resend();
+    if(read)log_("HELD sending right "+held::describe((*read)[held::Right])+" left "+held::describe((*read)[held::Left])+"\n");
+    return true;
+}
 size_t Crowd::wears(const std::optional<gear::WornSet>& read,uint64_t nowMs){
 #ifndef MUTANT_CROWD_SEND_OFF
     if(!settings_.gear)return 0;
@@ -174,6 +190,9 @@ size_t Crowd::wears(const std::optional<gear::WornSet>& read,uint64_t nowMs){
     if(settings_.outfit&&looksTx_.sent())events.insert(events.begin(),looks::encode(*looksTx_.sent()));
 #else
     if(settings_.outfit&&looksTx_.sent()&&read&&!read->empty())events.insert(events.begin(),looks::encode(*looksTx_.sent()));   // looks only with gear
+#endif
+#ifndef MUTANT_CROWD_HELD_SEND
+    if(settings_.held&&heldTx_.sent())events.insert(events.begin()+((settings_.outfit&&looksTx_.sent())?1:0),held::encode(*heldTx_.sent()));
 #endif
     if(!post(bc::StateKind::Gear,events))return 0;
     return events.size();
@@ -198,7 +217,7 @@ std::vector<others::Shown> Crowd::frame(uint64_t nowMs){
 #endif
         v.visible=v.connected&&v.render.visible;v.name=m.name;
         if(v.connected)v.animation=client_.takeAnimation(id,nowMs);
-        v.worn=m.worn;v.outfit=m.outfit;v.carried=m.carried;v.places=m.places;
+        v.worn=m.worn;v.outfit=m.outfit;v.held=m.held;v.carried=m.carried;v.places=m.places;
         out.push_back(std::move(v));
     }
     return out;

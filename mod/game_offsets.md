@@ -52,6 +52,7 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
   - [Outfit](#outfit)
   - [Gear on the partner body](#gear-on-the-partner-body)
     - [A weapon on another player's body](#a-weapon-on-another-players-body)
+    - [Held items and weapons on another player's body](#held-items-and-weapons-on-another-players-body)
     - [Suit colour, exos variation, cap and glasses on another player's body](#suit-colour-exos-variation-cap-and-glasses-on-another-players-body)
     - [The baby floating outside the pod](#the-baby-floating-outside-the-pod)
   - [The partner's own body: the engine's spawn path, read from RTTI](#the-partners-own-body-the-engines-spawn-path-read-from-rtti)
@@ -1317,6 +1318,55 @@ of one of this porter's `DSWeaponEntity` children (shown or not; the ordinal mod
 entity's resource and attached to the body at the configured helper (`hand` = `HLP_R_Hand`) or, with `holster`, at
 the helper of this porter's own weapon. It is one of the body's gear copies: hidden with the body, removed one tick
 before the body, forgotten at a new world. Refused in a release build. A real porter's set never names a weapon.
+
+### Held items and weapons on another player's body
+
+**Evidence:** Static (2026-12-10: every address below read from the executable bytes, build 13300582; nothing called).
+Fake-world tests only (`held_test.cpp`, `crowd_test.cpp`); not run in a game. Source and credit: Stranded Together
+(`native/mod/partner_gear.cpp`, `held_rules.hpp`, `partner_holo.cpp`, `docs/real-partner-body.md` sections 17 and 31 at
+937adbe), whose addresses are the same build's with `0x140000000` taken off; each verdict is ours.
+
+What a Sam holds (from Stranded Together, `native/mod/partner_gear.cpp`@937adbe): a `DSWeaponEntity` (vtable `0x3d9c860`)
+that is a direct child of the porter and hangs on a hand helper `MTP_R_Hand_a..c` / `MTP_L_Hand_a..c` while drawn (it hangs
+on `HLP_Weapon*` while stowed). Its path comes from the entity's resource reference (`+0x58` -> handle -> entry, the entry's
+String at `+0`): `ds/entities/weapons/<core>`. The mod reads only the first level of the porter's children
+(`held::weapons`) four times a second and sends the item of each hand as one marked type 7 event behind the looks event
+(`ref` high word 2, `held.h`).
+
+| Address | What | Verdict |
+|---|---|---|
+| `0x2911300` | weapon attach to a helper (`WeaponInstance::AttachTo`) | Matches our own earlier reading; hand helpers are the partner's live finding, ours was static only (see the open questions). |
+| `0x2380870` | create a spawner from a transform, a streaming reference and a GUID | Bytes match (prologue, `xor eax,eax`, `mov rbx,rcx`). Pinned. |
+| `0x237df80` | start the spawner (queues the load) | Bytes match (`mov r11,rsp`, stack cookie, `cmp [rcx+0x16a],0`). Pinned. |
+| `0x2375ba0` | realize the loaded spawner into an entity | Bytes match. Pinned. |
+| `0x2372cb0` | cancel a spawner (reads the flag at `+0x169`) | Bytes match. Pinned. |
+| `0x235b8f0` | remove an entity through the world (`world global + 0x20` slot) | Bytes match; the world global is `0x7bc4e70`, re-derived from the code's own displacement and checked at run time. Pinned. |
+| `0x190aa00`, `0x190ad20` | String constructor / destructor | Bytes match. Pinned. |
+| `0x1ddb460`, `0x1de3f30` | streaming reference copy, register with the manager | Bytes match. Pinned (reached through the spawner's own copy). |
+| `0x3d07fa8` | spawner vtable | Verified: the spawner constructor (`0x236cfce`) stores it (`lea rax,[rip+..]`; the displacement is checked at run time). |
+| `0x3c1dec8` | streaming manager vtable | Used as an identity check on the manager taken from the porter's resource reference; its stop flag at `+0x99` is read. |
+| `0x234ceb0`, `0x2361e90` | set parent and attach with a helper name, set visible | Bytes match. Pinned. |
+
+Film props: `ds/entities/cinematics/demo_*` are cutscene entities with the weapons' own art; they are spawned from a path
+and a GUID by a spawner whose streaming priority must be 0 (any other makes the spawn come back cancelled). The path and
+GUID of eight are in `held.cpp` (the partner's `kProps`); the GUID is stored as `Data1`, `Data2`, `Data3` little-endian then
+`Data4` as written (`held::parseGuid`, with a mutant). A prop is removed in the steps `held::teardownPlan` names, and a
+spawner or entity that no longer looks like ours is left alone.
+
+Not ported, on purpose: the partner's weapon re-type (changing the real weapon type of an item in the local game so the
+game draws another player's weapon with its own animation). It changes the local player's own item, is not shown to be
+reversible when the game is closed in the middle, and a film prop does the same for the eye. A different design would be
+needed before it is tried.
+
+Open questions, each for a live look (`others_held_apply`):
+
+- That a drawn hand weapon hangs on `MTP_*_Hand_*` on this build (the partner saw it; our earlier static note found no such
+  call). If it does not, the read finds no hand weapon and nothing is sent.
+- That a film prop attached with `0x234ceb0` follows the hand and draws on a body the mod made, and its orientation (the
+  partner needed no offset; the weapons' own axes are not known to match).
+- The GUID byte order against a real spawn; a wrong order fails the load and is retried 30 s later.
+- That a spawner made from the porter's streaming manager works while a cutscene or load is on (props are only made
+  outside events).
 
 ## The partner's own body: the engine's spawn path, read from RTTI
 

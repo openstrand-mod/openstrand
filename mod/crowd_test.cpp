@@ -21,13 +21,13 @@ std::vector<ds::CargoEvent> join(std::vector<ds::CargoEvent> a,const std::vector
 struct Player {
     uint64_t id=0;world::RelayAddress address;uint64_t offset=0;std::array<double,3> at{};bool frozen=false,gated=false;
     std::unique_ptr<crowd::Crowd> crowd;std::unique_ptr<bc::Client> bare;
-    std::optional<gear::WornSet> worn;std::optional<looks::Looks> outfit;std::optional<carry::Summary> carried;std::optional<std::vector<carryplace::Placed>> placed;
+    std::optional<gear::WornSet> worn;std::optional<looks::Looks> outfit;std::optional<held::Held> held;std::optional<carry::Summary> carried;std::optional<std::vector<carryplace::Placed>> placed;
     std::map<uint64_t,others::Shown> seen;std::map<uint64_t,unsigned> pulsesFrom,cartsFrom;
 };
 struct Sim {
     struct Datagram {bool up=false;world::RelayAddress address;std::vector<uint8_t> bytes;};
     uint64_t now=100000;std::deque<Datagram> queue;std::vector<std::unique_ptr<Player>> players;
-    bool gear=false,carry=false,outfit=false;size_t cap=8;
+    bool gear=false,carry=false,outfit=false,held=false;size_t cap=8;
     static world::RelayConfig relayConfig(){world::RelayConfig c;c.token="k";c.seed=7;c.maxPlayers=64;return c;}
     world::Relay relay{relayConfig(),[this](const world::RelayAddress& to,const uint8_t* d,size_t n){queue.push_back({false,to,{d,d+n}});}};
     uint64_t clock(const Player& p) const {return now+p.offset;}
@@ -36,7 +36,7 @@ struct Sim {
         auto address=p->address;auto send=[this,address](const uint8_t* d,size_t n){queue.push_back({true,address,{d,d+n}});};
         bc::ClientConfig c;c.token="k";c.nickname="Porter "+std::to_string(id);c.id=id;c.build=Build;   // the server puts only the same build near
         if(bare)p->bare=std::make_unique<bc::Client>(c,send);
-        else{others::Settings s;s.self=id;s.cap=cap;s.build=Build;s.nickname=c.nickname;s.gear=gear;s.outfit=outfit;s.carry=carry;
+        else{others::Settings s;s.self=id;s.cap=cap;s.build=Build;s.nickname=c.nickname;s.gear=gear;s.outfit=outfit;s.held=held;s.carry=carry;
              p->crowd=std::make_unique<crowd::Crowd>(s,c,send,[](const std::string&){});}
         players.push_back(std::move(p));return *players.back();}
     others::Local local(const Player& p) const {
@@ -48,7 +48,7 @@ struct Sim {
             auto t=clock(*p);
             if(p->bare){p->bare->setPosition(p->at);if(!p->frozen)p->bare->setLocal(local(*p).state,true,false,t,false);p->bare->tick(t);p->bare->takeEvents();continue;}
             if(!p->frozen)p->crowd->local(local(*p));
-            p->crowd->outfits(p->outfit,t);p->crowd->wears(p->worn,t);p->crowd->carries(p->carried,p->placed,t);
+            p->crowd->outfits(p->outfit,t);if(p->crowd->helds(p->held,t))p->crowd->wears(p->worn,t);p->crowd->wears(p->worn,t);p->crowd->carries(p->carried,p->placed,t);
             p->crowd->tick(t);
         }
         size_t due=queue.size();
@@ -148,6 +148,34 @@ void looksShown(){
     b.outfit=std::nullopt;sim.run(4000);CHECK(a.seen[2].outfit&&a.seen[2].outfit->suit==11);
 }
 
+// E5: what a porter holds (held.h) rides behind the looks event in the gear blob. Ann and Bob show it (Bob with looks too),
+// Cee shows gear only. A change that holds goes out at once, not with the next five-second gear resend; an empty hand is a
+// state; a game that shows no held items takes the set whole.
+void heldShown(){
+    Sim sim;sim.gear=true;sim.held=true;
+    auto& a=sim.add(1,{0,0,0});sim.outfit=true;auto& b=sim.add(2,{5,0,0});sim.outfit=false;sim.held=false;auto& c=sim.add(3,{0,0,8});
+    const held::Item rifle=held::classify("ds/entities/weapons/assault_rifle"),nade=held::classify("ds/entities/weapons/grenade");
+    a.worn=gear::WornSet{{gear::helperHash("HLP_Backpack"),0}};b.worn=a.worn;c.worn=a.worn;
+    a.held=held::Held{rifle,held::Item{}};b.held=held::Held{held::Item{},nade};c.held=a.held;
+    b.outfit=looks::Looks{};b.outfit->suit=3;
+    sim.run(9000);
+    CHECK(b.seen.count(1)&&b.seen[1].held&&(*b.seen[1].held)[held::Right]==rifle&&b.seen[1].outfit==std::nullopt);   // Ann sent no looks
+    CHECK(a.seen.count(2)&&a.seen[2].held&&(*a.seen[2].held)[held::Left]==nade&&!a.seen[2].outfit);   // Bob's looks are in front, and Ann's game takes the held event behind them
+    CHECK(c.seen.count(1)&&!c.seen[1].held&&c.seen[1].worn&&c.seen[1].worn->size()==1);   // Cee's game shows none and takes the set whole
+    sim.held=true;sim.outfit=true;
+    auto& d=sim.add(4,{8,0,0});d.worn=a.worn;d.held=held::Held{};
+    sim.run(9000);
+    CHECK(d.seen.count(1)&&d.seen[1].held&&(*d.seen[1].held)[held::Right]==rifle&&(*d.seen[1].held)[held::Left].code==0);
+    CHECK(d.seen.count(2)&&d.seen[2].worn&&d.seen[2].worn->size()==1&&d.seen[2].outfit&&d.seen[2].outfit->suit==3&&d.seen[2].held);
+    // A change goes out quickly, and the other direction shows an empty hand as "nothing held", not as "unknown".
+    a.held=held::Held{nade,rifle};sim.run(1500);
+    CHECK(d.seen[1].held&&(*d.seen[1].held)[held::Right]==nade&&(*d.seen[1].held)[held::Left]==rifle);
+    a.held=held::Held{};sim.run(1500);
+    CHECK(d.seen[1].held&&(*d.seen[1].held)[held::Right].code==0&&(*d.seen[1].held)[held::Left].code==0);
+    // A flicker is not sent.
+    const auto before=d.seen[1].held;a.held=held::Held{rifle,held::Item{}};sim.run(100);a.held=held::Held{};sim.run(1500);CHECK(d.seen[1].held==before);
+}
+
 // Three players near each other; Ann and Bob show gear and cases, Cee has neither setting.
 void shown(){
     Sim sim;sim.gear=sim.carry=true;
@@ -239,7 +267,7 @@ void whole(){
 }
 }
 int main(){
-    blobs();shown();looksShown();looksWithoutGear();cap();quiet();pulses();whole();
+    blobs();shown();looksShown();heldShown();looksWithoutGear();cap();quiet();pulses();whole();
     if(failures){std::fprintf(stderr,"crowd: %u checks failed\n",failures);return 1;}
     std::puts("crowd: blobs, three players with and without gear and cases, the cap, quiet and back, pulses, whole sets passed");
     return 0;
