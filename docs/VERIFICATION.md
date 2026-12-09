@@ -598,6 +598,22 @@ other, outside every weapon and area radius) and asserts the distance from the p
 | Guard | remove B's body (a world change) with a node live | no crash; the node invisible before the free; nothing left in the pool |
 | Cost | ten minutes at a camp, both keys on | the two detours' call counters and the tick time |
 
+> **2026-12-10, live, two copies on one PC, `tools/dskit/kit/perceive_live.py` (a trap MULE, `authority give` pinning it to the host's
+> game, the 10 s `PERCEIVE` lines of the mod log).** First run found a bug: the pins of the perception calls were checked again every
+> tick, saw our own detour at the start of `World::RemoveEntityNow` and stopped the feature after one tick (fixed: checked once, before
+> the detours). After that: **Resource** passed: `Sam+0x58 -> +0x3b0` is a resource with life -1. **Make and remove** passed: a node
+> for the other Sam's body, held and moved 320-400 times in 40 s, released and removed (counters made 1, removed 1; the visual pool's
+> node count 55 with it, 53-54 without, other nodes of the game come and go), no faults, none lost; with the key off no node, no
+> `PERCEIVE` line, no reaction (the host-only mutant). **Guard** passed once by a body freed under a live node (guarded 1, no crash).
+> **Classifier** passed only close up: with the second Sam 8 m from the MULE (diagnostic, both Sams near: not a targeting test) the
+> sensor swapped his record to the front 55 times and emptied the bucket 28 times (`picks` 804, `changes` 6); with him 25 m (host
+> Sam 130 m away, separation 155 m asserted from process state) and 8 m (host 145 m away) from the MULE the player channel stayed empty
+> (`picks` 0 in 3,000 calls): no record for his stimulus and none for the far host, so the MULE's sensor gives no record at that
+> range or with the host so far (not known which). **Pick**: `picks` and `swapped` are counted; whether the notice then names the
+> other body is not read (unknown), and the MULE was never seen reacting to him. **Cost**: the sensor detour's own part averages
+> 140 to 240 microseconds per call (maximum 2.5 ms; about 150 calls a second on the AI threads, while a stimulus is held), the guard
+> about 50 ns per call; read from `PERCEIVE stimuli ... sensor detour calls N ns N max ns N`.
+
 ### MULEs that react to every Sam (`group_enemy_authority`, on by default in the launcher, with `group_enemies`)
 
 Design: [enemies.md](reference/features/enemies.md#mules-that-react-to-every-sam-group_enemy_authority).

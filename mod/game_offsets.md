@@ -15116,6 +15116,8 @@ What the code shows beyond the partner's account:
 - The per-frame copy makes a write to a node safe against the sensor reading half of it only at the granularity of one frame;
   the guard writes the node and its copies.
 
+Live 2026-12-10 (two copies, `tools/dskit/kit/perceive_live.py`; record in `docs/VERIFICATION.md`): `Sam+0x58 -> +0x3b0` is the resource, life -1 (confirmed); the node is accepted, moved and removed through the game's own calls (confirmed); the guard works once; the sensor takes the stimulus for a MULE and puts its record into the player channel when the body is 8 m from the MULE (confirmed: records swapped to the front 55 times), not at 25 m or more (no record at all); the notice's target is not read (still unknown). Still unknown:
+
 Unknown (each needs one live check, `docs/VERIFICATION.md` "Enemies that perceive every Sam"): that `Sam+0x58 -> +0x3b0` is
 the resource and its life is -1; that the agent's `vt+0x10` returns the body (`entity+0x170` agent); that a node for a body
 with the local id is accepted by the classifier for a MULE and a soldier and appears as a second record in the player
