@@ -44,6 +44,8 @@ constexpr uint64_t FaintStatePlayer=0x28566b9,FaintStateSpot=0x28566c8,FaintStat
 // A construction point (the manager's live list: i32 count, pointers): id +0x30, type +0x34, transform +0x468 (position, then 3x3
 // rows right, forward, up), config +0x90: collision box min +0x50, max +0x60, the terminal's front access offset +0x2D0.
 constexpr uint64_t CpId=0x30,CpType=0x34,CpXf=0x468,CpConfig=0x90,CfgBoxMin=0x50,CfgBoxMax=0x60,CfgFront=0x2d0;
+constexpr uint64_t CpRot=0x18;   // the rotation matrix follows the 24-byte position inside the transform
+constexpr uint64_t GameOverFlowLoad=0x2e,GameOverCall=0x35;   // in the GameOver command: the flow manager global load and the request call
 constexpr int MaxCps=8192;
 
 // Timings (ms) and limits.

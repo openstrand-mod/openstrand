@@ -249,7 +249,7 @@ Structure findStructure(const discovery::Sampler& s,int id){
         if(!o||!s.read(o+CpId,&got,4)||got!=id)continue;
         c.object=o;c.id=got;
         uint8_t type=0;s.read(o+CpType,&type,1);c.type=type;
-        if(!s.read(o+CpXf,c.pos,24)||!s.read(o+CpXf+0x18,c.rot,36))return c;
+        if(!s.read(o+CpXf,c.pos,24)||!s.read(o+CpXf+CpRot,c.rot,36))return c;
         c.found=true;
         uint64_t cfg=0;
         if(q(s,o+CpConfig,cfg)&&cfg)c.cfg=s.read(cfg+CfgFront,c.front,12)&&s.read(cfg+CfgBoxMin,c.mn,12)&&s.read(cfg+CfgBoxMax,c.mx,12);
@@ -298,8 +298,8 @@ std::string pins(const discovery::Sampler& s,Group g){
     // The globals and callees the game's own code names: the flow manager and the request of the GameOver command, the player
     // system, wake point, flow manager and request of Sam's faint state.
     if(g==Group::GameOver){
-        if(ripTarget(s,GameOverCmd+0x2e,3,7)!=FlowMgrSlot)return "the GameOver command loads another flow manager global";
-        if(ripTarget(s,GameOverCmd+0x35,1,5)!=GameOverReq)return "the GameOver command calls another request";
+        if(ripTarget(s,GameOverCmd+GameOverFlowLoad,3,7)!=FlowMgrSlot)return "the GameOver command loads another flow manager global";
+        if(ripTarget(s,GameOverCmd+GameOverCall,1,5)!=GameOverReq)return "the GameOver command calls another request";
     }
     if(g==Group::Faint){
         if(ripTarget(s,FaintStatePlayer,3,7)!=PlayerSystemSlot)return "Sam's faint state loads another player system global";

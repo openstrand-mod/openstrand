@@ -138,7 +138,10 @@ def main(argv=None):
         exe = a.prefix + name
         built = subprocess.run(LAUNCHER + ['g++', '-std=c++17', *([os.environ['MUTANT_OPT']] if os.environ.get('MUTANT_OPT') else []), '-DMUTANT_' + name, *a.sources.split(), '-o', exe], capture_output=True, text=True)  # no -O unless MUTANT_OPT is set: the cached objects stay valid
         if built.returncode: return name, 'does not build:\n' + built.stderr[-2000:]
-        ran = subprocess.run(['./' + exe if '/' not in exe else exe, *a.args.split()], capture_output=True, text=True, timeout=300)
+        try:
+            ran = subprocess.run(['./' + exe if '/' not in exe else exe, *a.args.split()], capture_output=True, text=True, timeout=300)
+        except subprocess.TimeoutExpired:
+            return name, ''   # a mutant that hangs is caught as well as one that fails (the test cannot pass while it never ends)
         return name, 'SURVIVED' if ran.returncode == 0 else ''
     names = select(a.names, [s for s in a.sources.split() if Path(s).exists()])
     bad = [f'{name}: {why}' for name, why in parallel(one, names) if why]

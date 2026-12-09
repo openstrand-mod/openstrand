@@ -37,6 +37,10 @@ constexpr unsigned kindBit(Kind k){return 1u<<unsigned(k);}
 const char* kindName(Kind);
 // The game's classes: the actors' vtables (exact; no class derives from them), the cargo manager's records.
 constexpr uint64_t BotVtable=0x3dc2790,CartVtable=0x3d5f5f8,ActorTransformGetter=0x1a87230;
+// The two classes' vtable[0] getters and the RTTI records they return (the class check in actorcensus.cpp).
+constexpr uint64_t BotGetter=0x2b6abe0,BotRtti=0x4c1acc0,CartGetter=0x264f320,CartRtti=0x4bab890;
+// The baggage array's code (the pinned function whose rip-relative load names the baggage manager global).
+constexpr uint64_t BaggageArrayCode=0x2cd1380;
 constexpr uint64_t RegistryUnitCount=game::GameActorManager::UnitCount,RegistryUnits=game::GameActorManager::Units;
 constexpr uint64_t ActorInUse=0x20,ActorState=0x24,ActorPlace=0x28,ActorRotation=0x40,ActorLocator=0x18,ActorId=0x8,LocatorGuid=0x8;
 constexpr uint64_t BagMax=7832,ListNameCode=0x34;

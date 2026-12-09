@@ -2,7 +2,7 @@
  "about": "layout_audit.py: counts that may only go down",
  "totals": {
   "addresses": 435,
-  "offsets": 1045,
+  "offsets": 1044,
   "copies": 0
  },
  "files": {
@@ -200,7 +200,7 @@
   ],
   "mod_runtime_presence.cpp": [
    4,
-   7
+   6
   ],
   "mod_runtime_registry.cpp": [
    24,

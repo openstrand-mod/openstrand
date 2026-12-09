@@ -27,7 +27,7 @@ uint64_t ripTarget(const discovery::Sampler& s,uint64_t rva,unsigned dispAt,unsi
 }
 // A class by its exact vtable: vt[0] is the RTTI getter (`lea rax,rtti; ret`) and the RTTI's name is the class's.
 struct Cls {const char* name;uint64_t vt,getter,rtti;};
-constexpr Cls Bot={"DSDeliveryBotGameActor",BotVtable,0x2b6abe0,0x4c1acc0},Cart={"DSCartGameActor",CartVtable,0x264f320,0x4bab890};
+constexpr Cls Bot={"DSDeliveryBotGameActor",BotVtable,BotGetter,BotRtti},Cart={"DSCartGameActor",CartVtable,CartGetter,CartRtti};
 bool classOk(const discovery::Sampler& s,const Cls& c){
     uint64_t slot0=0,namePtr=0;uint8_t g[8];
     if(!q(s,s.base+c.vt,slot0)||slot0!=s.base+c.getter||!s.readOnce(s.base+c.getter,g,8))return false;
@@ -150,7 +150,7 @@ std::string pins(const discovery::Sampler& s,Group g){
         return {};
     }
     // The baggage array's code loads the manager's global (the instruction six bytes in).
-    if(ripTarget(s,0x2cd1380+6,3,7)!=game::DSBaggage2Manager::Slot)return "the baggage array's code loads another manager global";
+    if(ripTarget(s,BaggageArrayCode+6,3,7)!=game::DSBaggage2Manager::Slot)return "the baggage array's code loads another manager global";
     return {};
 #endif
 }

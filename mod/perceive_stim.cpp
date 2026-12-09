@@ -234,7 +234,7 @@ Calls native(const discovery::Sampler& s){
         return p&&sm.readOnce(reinterpret_cast<uint64_t>(p),&id,4);};
     c.agentEntity=[sm,executable](uint64_t agent)->uint64_t{
         uint64_t vt=0,fn=0;
-        if(!pointerLike(agent)||!sm.readOnce(agent,&vt,8)||!pointerLike(vt)||!sm.readOnce(vt+0x10,&fn,8)||!executable(fn))return 0;
+        if(!pointerLike(agent)||!sm.readOnce(agent,&vt,8)||!pointerLike(vt)||!sm.readOnce(vt+AgentVtEntityOf,&fn,8)||!executable(fn))return 0;
         return reinterpret_cast<uint64_t(*)(uint64_t)>(fn)(agent);};
     return bind(s,c);
 #endif
