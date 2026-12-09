@@ -1,0 +1,238 @@
+#include "areachange.h"
+#include <cstdio>
+#include <cstring>
+#include <sstream>
+namespace mod::areachange {
+namespace {
+std::string hex(uint64_t n){char b[24];std::snprintf(b,sizeof b,"0x%llx",static_cast<unsigned long long>(n));return b;}
+std::string num(long long n){return std::to_string(n);}
+bool q(const discovery::Sampler& s,uint64_t at,uint64_t& out){return at&&at<0x800000000000ULL&&s.read(at,&out,8);}
+std::string gsNames(uint64_t gs){
+    static const struct{uint64_t bit;const char* name;} names[]={{GsCutscene,"Cutscene"},{GsMovie,"Movie"},{GsLoading,"Loading"},{GsSetup,"Setup"},
+        {GsSystemPause,"SystemPause"},{GsAreaChanging,"AreaChanging"},{GsWaitCloseLoadingScreen,"WaitCloseLoadingScreen"}};
+    std::string t;for(const auto& n:names)if(gs&n.bit)t+=(t.empty()?"":"|")+std::string(n.name);
+    return t.empty()?"-":t;
+}
+}
+std::optional<Command> parse(const std::string& line){
+    std::istringstream in(line);std::string verb,sub,extra,more;
+    if(!(in>>verb)||verb!="areachange")return std::nullopt;
+    Command c;
+    if(!(in>>sub)||sub=="state"){if(in>>extra)return std::nullopt;return c;}
+    if(sub=="accept"||sub=="stop"){if(in>>extra)return std::nullopt;c.kind=sub=="accept"?Command::Accept:Command::Stop;return c;}
+    if(sub!="go"||!(in>>extra))return std::nullopt;
+    if(extra.empty()||extra.size()>5||extra.find_first_not_of("0123456789")!=std::string::npos)return std::nullopt;
+    const int area=std::stoi(extra);
+#ifndef MUTANT_AREACHANGE_RANGE
+    if(area>MaxArea)return std::nullopt;
+#endif
+    c.kind=Command::Go;c.area=area;
+    if(in>>more){if(more!="noaccept"||(in>>more))return std::nullopt;c.noAccept=true;}
+    return c;
+}
+Snapshot read(const discovery::Sampler& s){
+    Snapshot v;uint64_t session=0,mgr=0,gs=0,ui=0;
+    v.session=q(s,s.base+SessionSlot,session)&&session;v.sessionAt=v.session?session:0;
+    v.mgrThere=q(s,s.base+AreaMgrSlot,mgr)&&mgr;
+    if(v.mgrThere){
+        v.mgr.read=s.read(mgr+MgrArea,&v.mgr.area,2)&&s.read(mgr+MgrPending,&v.mgr.pending,2);
+        s.read(mgr+MgrValid,&v.mgr.valid,1);s.read(mgr+MgrArrival,&v.mgr.arrival,1);s.read(mgr+MgrState,&v.mgr.state,4);
+        s.read(mgr+MgrArgA,&v.mgr.argA,4);s.read(mgr+MgrArgB,&v.mgr.argB,4);
+    }
+    if(q(s,s.base+GameStateSlot,gs)&&gs)v.gsRead=s.read(gs+GsCurrent,&v.gsCurrent,8)&&s.read(gs+GsRequested,&v.gsRequested,8);
+    if(v.session)v.sessionPendingRead=s.read(session+SessionLoadPending,&v.sessionPending,4);
+    if(q(s,s.base+UiRootSlot,ui)&&ui&&q(s,ui+UiLoadingScreen,v.ls)&&v.ls){v.lsThere=s.read(v.ls+LoadingShown,&v.lsShown,1);}
+    return v;
+}
+std::string stateLine(const Snapshot& v){
+    if(!v.session)return "AREACHANGE state: no session (at the title)";
+    std::string t="AREACHANGE state: area="+(v.mgr.read?num(v.mgr.area):std::string("?"))+" pending="+(v.mgr.read?(v.mgr.pending==NoArea?std::string("none"):num(v.mgr.pending)):std::string("?"))+
+        " valid="+num(v.mgr.valid)+" mgrstate="+num(v.mgr.state)+" arg="+num(v.mgr.argA)+","+num(v.mgr.argB)+" arrival="+num(v.mgr.arrival)+
+        " session44c="+(v.sessionPendingRead?num(v.sessionPending):std::string("?"))+" gs="+(v.gsRead?hex(v.gs())+" ("+gsNames(v.gs())+")":std::string("?"))+
+        " ls_shown="+(v.lsThere?num(v.lsShown):std::string("-"))+" busy="+(v.busy<0?std::string("?"):num(v.busy))+" settled="+num(v.settled);
+    return t;
+}
+std::string requestRefusal(const Snapshot& v,int target){
+#ifndef MUTANT_AREACHANGE_TARGET
+    if(target<0||target>MaxArea)return "area "+num(target)+" is out of range (0.."+num(MaxArea)+")";
+#endif
+#ifndef MUTANT_AREACHANGE_SESSION
+    if(!v.session)return "at the title (no session)";
+#endif
+    if(!v.mgrThere||!v.mgr.read||!v.mgr.valid)return "the area manager is not valid";
+#ifndef MUTANT_AREACHANGE_SAME
+    if(v.mgr.area==target)return "already in area "+num(target);
+#endif
+#ifndef MUTANT_AREACHANGE_PENDING
+    if(v.mgr.pending!=NoArea)return "the area manager is mid-change (pending "+num(v.mgr.pending)+")";
+#endif
+    if(!v.gsRead)return "the game state is unreadable";
+#ifndef MUTANT_AREACHANGE_GS
+    if(v.gs()&GsAreaChanging)return "the game state says AreaChanging";
+    if(v.gs()&GsLoading)return "the game is loading";
+    if(v.gs()&(GsCutscene|GsMovie))return "a cutscene or movie is playing";
+#endif
+#ifndef MUTANT_AREACHANGE_BUSY
+    if(v.busy!=0)return v.busy>0?"busy (a save or load)":"the busy predicate was not asked";
+#endif
+#ifndef MUTANT_AREACHANGE_SETTLED
+    if(!v.settled)return "the world is not settled (a load, a page or a Game Over covers it)";
+#endif
+    return {};
+}
+bool acceptWaiting(const Snapshot& v){
+    if(!v.session||!v.mgr.read||!v.gsRead||!v.sessionPendingRead||!v.lsThere)return false;
+#ifndef MUTANT_AREACHANGE_ACCEPT_STATE
+    if(v.mgr.pending!=NoArea||(v.gs()&(GsAreaChanging|GsLoading)))return false;
+    if(!(v.gs()&GsWaitCloseLoadingScreen))return false;
+#endif
+#ifndef MUTANT_AREACHANGE_ACCEPT_SHOWN
+    if(!v.lsShown)return false;
+#endif
+#ifndef MUTANT_AREACHANGE_ACCEPT_PENDING
+    if(v.sessionPending!=0)return false;
+#endif
+    return true;
+}
+std::string acceptWhyNot(const Snapshot& v){
+    if(!v.session)return "no session";
+    if(!v.mgr.read||!v.gsRead||!v.sessionPendingRead)return "the state is unreadable";
+    if(v.mgr.pending!=NoArea||(v.gs()&(GsAreaChanging|GsLoading)))return "the area change or load is still running";
+    if(!(v.gs()&GsWaitCloseLoadingScreen))return "the loading screen is not waiting for Accept (WaitCloseLoadingScreen is clear)";
+    if(!v.lsThere||!v.lsShown)return "the loading screen is not shown";
+    if(v.sessionPending!=0)return "the session still has a load pending";
+    return {};
+}
+bool Accept::tick(uint64_t now,bool waiting){
+    if(!waiting){
+#ifndef MUTANT_AREACHANGE_HOLD_KEEP
+        since_=0;
+#endif
+        return false;}
+    if(!since_)since_=now?now:1;
+#ifndef MUTANT_AREACHANGE_SETTLE
+    return now-since_>=SettleMs;
+#else
+    return true;
+#endif
+}
+namespace {
+// A rip-relative `mov reg,[rip+disp32]` (48 8b 05|0d) at rva: the global it loads, 0 when the instruction is another.
+uint64_t ripTarget(const discovery::Sampler& s,uint64_t rva){
+    uint8_t b[7];int32_t disp=0;
+    if(!s.readOnce(s.base+rva,b,7)||b[0]!=0x48||b[1]!=0x8b||(b[2]!=0x05&&b[2]!=0x0d))return 0;
+    std::memcpy(&disp,b+3,4);return rva+7+int64_t(disp);
+}
+}
+std::string pins(const discovery::Sampler& s){
+    static const codepins::Table table={
+        {"busy predicate",BusyPredicate,{0x48,0x83,0xec,0x28,0x48,0x81,0xc1,0xa0,0x02,0x00,0x00,0xe8,-1,-1,-1,-1,0x84,0xc0,0x75,-1,0x48,0x8b,0x0d,-1,-1,-1,-1,0x48,0x85,0xc9,0x74,-1}},
+        {"RequestAreaChange",RequestArea,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x05,-1,-1,-1,-1,0x41,0x8b,0xf1,0x41,0x8b}},
+        {"loading screen OnPressAccept",PressAccept,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0xe8,-1,-1,-1,-1,0x48,0x8b,0x98,0xc8,0x02,0x00,0x00,0x48,0x8b,0xcb,0xe8,-1,-1,-1}},
+        {"loading screen LoadBusy",LoadBusy,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x8b,0x0d,-1,-1,-1,-1,0x48,0x85,0xc9,0x74,-1,0x83,0xb9,0x4c,0x04,0x00,0x00,0x00,0x75,-1,0xe8,-1}},
+    };
+    static const struct{const char* name;uint64_t at,global;} globals[]={
+        {"RequestAreaChange loads the area manager",RequestArea+0x14,AreaMgrSlot},{"OnPressAccept loads the game state",PressAccept+0x25,GameStateSlot},
+        {"LoadBusy loads the session",LoadBusy+0x9,SessionSlot},{"the UI root getter loads the UI root",0x30125b9,UiRootSlot}};
+#ifndef MUTANT_AREACHANGE_PINS
+    if(auto why=codepins::check(s,table);!why.empty())return why;
+    for(const auto& g:globals)if(ripTarget(s,g.at)!=g.global)return std::string(g.name)+" differs from the pinned build";
+#else
+    (void)table;(void)globals;
+#endif
+    return {};
+}
+std::vector<discovery::Section> imageSections(const discovery::Sampler& s){
+    std::vector<discovery::Section> out;
+    uint32_t pe=0;uint16_t count=0,optional=0;uint32_t sig=0;
+    if(!s.readOnce(s.base+0x3c,&pe,4)||pe<0x40||pe>0x1000||!s.readOnce(s.base+pe,&sig,4)||sig!=0x4550)return out;
+    if(!s.readOnce(s.base+pe+6,&count,2)||!s.readOnce(s.base+pe+20,&optional,2)||!count||count>96)return out;
+    for(uint16_t i=0;i<count;++i){
+        uint8_t h[40];if(!s.readOnce(s.base+pe+24+optional+40ull*i,h,40))return {};
+        uint32_t size=0,address=0,flags=0;std::memcpy(&size,h+8,4);std::memcpy(&address,h+12,4);std::memcpy(&flags,h+36,4);
+        out.push_back({s.base+address,size,(flags&0x20000000u)!=0});
+    }
+    return out;
+}
+void Driver::finish(const std::string& how,const Snapshot& v,uint64_t now,const Log& log){
+    log("AREACHANGE "+how+": "+num(from_)+" -> "+num(to_)+" after "+std::to_string((now-t0_)/1000.0).substr(0,5)+" s, accept "+
+        (accepted_?"pressed":noAccept_?"not asked for":"not pressed")+"; "+stateLine(v).substr(18));
+    on_=false;hold_.reset();
+}
+bool Driver::pinned(const discovery::Sampler& s,const Log& log,const char* verb){
+    if(pinsOk_)return true;
+    const auto why=pins(s);
+    if(!why.empty()){log(std::string("AREACHANGE ")+verb+" refused: "+why);return false;}
+    pinsOk_=true;return true;
+}
+int Driver::command(const Command& c,const discovery::Sampler& s,const Api& api,bool settled,uint64_t now,const Log& log){
+    Snapshot v=read(s);v.settled=settled;
+    if(c.kind==Command::State){
+        if(v.session&&pinned(s,log,"state")&&api.busy)v.busy=api.busy(v.sessionAt);
+        log(stateLine(v));return 1;}
+    if(c.kind==Command::Stop){log(on_?"AREACHANGE stopped: the go "+num(from_)+" -> "+num(to_)+" is forgotten":"AREACHANGE stop: nothing running");on_=false;hold_.reset();return 1;}
+    if(!pinned(s,log,c.kind==Command::Go?"go":"accept")){++refusals;return -1;}
+    if(c.kind==Command::Accept){
+        const std::string notWaiting=acceptWhyNot(v);
+        if(!notWaiting.empty()||!acceptWaiting(v)){++refusals;log("AREACHANGE accept refused: "+(notWaiting.empty()?std::string("not waiting"):notWaiting));return -1;}
+        hold_.tick(now,true);
+#ifndef MUTANT_AREACHANGE_MANUAL_HOLD
+        if(hold_.heldMs(now)<SettleMs){++refusals;log("AREACHANGE accept refused: the loading screen has waited "+num(hold_.heldMs(now))+" ms of "+num(SettleMs));return -1;}
+#endif
+        const int lb=api.loadBusy?api.loadBusy(v.ls):-1;
+#ifdef MUTANT_AREACHANGE_LOADBUSY
+        if(false){
+#else
+        if(lb!=0){
+#endif
+            ++refusals;log("AREACHANGE accept refused: the loading screen is busy ("+num(lb)+")");return -1;}
+        const bool ok=api.accept&&api.accept();if(ok)++accepts;
+        log(std::string("AREACHANGE accept ")+(ok?"pressed":"FAILED")+"; "+stateLine(v).substr(18));hold_.reset();return ok?1:-1;
+    }
+    // go
+    if(on_){++refusals;log("AREACHANGE go refused: "+num(from_)+" -> "+num(to_)+" is still running (areachange stop forgets it)");return -1;}
+    if(api.busy)v.busy=api.busy(v.sessionAt);
+    const std::string why=requestRefusal(v,c.area);
+    if(!why.empty()){++refusals;log("AREACHANGE go "+num(c.area)+" refused: "+why+"; "+stateLine(v).substr(18));return -1;}
+    log("AREACHANGE go "+num(c.area)+" asking; before: "+stateLine(v).substr(18));
+    const int r=api.request?api.request(v.sessionAt,c.area):-1;
+    if(r!=1){++refusals;log(std::string("AREACHANGE go ")+num(c.area)+(r==0?" refused by the game (RequestAreaChange returned 0)":" FAILED (the call did not return)"));return -1;}
+    ++requests;on_=true;accepted_=false;noAccept_=c.noAccept;from_=v.mgr.area;to_=c.area;t0_=now;hold_.reset();last_.clear();
+    log("AREACHANGE go "+num(from_)+" -> "+num(to_)+" requested");
+    return 1;
+}
+void Driver::tick(const discovery::Sampler& s,const Api& api,bool settled,uint64_t now,const Log& log){
+    Snapshot v=read(s);v.settled=settled;
+    if(!on_){hold_.tick(now,acceptWaiting(v));return;}   // `areachange accept` by hand needs the hold time too
+    if(!v.session){finish("lost the session",v,now,log);return;}
+    const std::string key=num(v.mgr.area)+","+num(v.mgr.pending)+","+hex(v.gs())+","+num(v.mgr.state)+","+num(v.lsShown)+","+num(v.sessionPending)+","+num(v.mgr.arrival);
+    if(key!=last_){last_=key;log("AREACHANGE step +"+std::to_string((now-t0_)/1000.0).substr(0,5)+" s: "+stateLine(v).substr(18));}
+#ifndef MUTANT_AREACHANGE_TO
+    const bool waiting=acceptWaiting(v)&&v.mgr.area==to_;
+#else
+    const bool waiting=acceptWaiting(v);
+#endif
+    const bool ready=hold_.tick(now,waiting);
+#if defined(MUTANT_AREACHANGE_ONCE)
+    const bool press=ready&&!noAccept_;
+#elif defined(MUTANT_AREACHANGE_NOACCEPT)
+    const bool press=ready&&!accepted_;
+#else
+    const bool press=ready&&!accepted_&&!noAccept_;
+#endif
+    if(press){
+        const int lb=api.loadBusy?api.loadBusy(v.ls):-1;
+#ifdef MUTANT_AREACHANGE_LOADBUSY
+        if(true){
+#else
+        if(lb==0){
+#endif
+            const bool ok=api.accept&&api.accept();accepted_=true;if(ok)++accepts;
+            log(std::string("AREACHANGE accept ")+(ok?"pressed":"FAILED")+" after the screen waited "+num(hold_.heldMs(now))+" ms");
+        }
+    }
+    if(api.busy)v.busy=api.busy(v.sessionAt);
+    if(v.mgr.read&&v.mgr.area==to_&&v.mgr.pending==NoArea&&!(v.gs()&(GsAreaChanging|GsLoading|GsWaitCloseLoadingScreen))&&v.busy==0&&v.settled){finish("arrived",v,now,log);return;}
+    if(now-t0_>TimeoutMs)finish("timed out",v,now,log);
+}
+}

@@ -7,6 +7,7 @@
 //   feat peek RVA N                  N (1..64) bytes of the game image at RVA (hex), as hex
 //   feat patch RVA EXPECT NEW        the bytes NEW (hex) at RVA through the resident's patch table, only where the game
 //                                    has EXPECT; put back by the resident when this module goes. feat unpatch ID
+//   areachange state|go AREA [noaccept]|accept|stop   the area manager and the game's own area change (areachange.h)
 // Timers survive a reload: they are parked with the resident (kind "timer", schema 1) and claimed by the next module.
 //
 // The spawn registry (spawnfront.h, docs/design/hot-reload.md step 5): while this module is loaded it holds the
@@ -24,6 +25,7 @@
 // Rules for code here: modfeat_abi.h (no threads, no game callbacks except through host->patch, nothing parked that
 // points into this module).
 #include "modfeat_abi.h"
+#include "areachange.h"
 #include "bossfront.h"
 #include "bossplace.h"
 #include "spawnfront.h"
@@ -50,6 +52,8 @@ uint64_t nextId=1;
 mod::spawnfront::Held held;   // the spawn registry, while the resident lends it
 mod::bossfront::Held boss;    // the catcher bosses' Director, while the resident lends it
 std::string callReply;        // modfeat_call's answer, valid until the next call
+mod::areachange::Driver areaDriver;   // the running `areachange go`: dropped with the module (the game's own change goes on)
+std::vector<mod::discovery::Section> areaSections;
 void say(const std::string& s){if(host)host->log(host->ctx,("FEAT "+s).c_str());}
 uint64_t now(){return host->now_ms(host->ctx);}
 bool hexBytes(const std::string& t,std::vector<uint8_t>& out){
@@ -90,9 +94,41 @@ int unitCensus(const std::string& line){
     }catch(const std::exception& e){host->log(host->ctx,(std::string("UNITCENSUS failed: ")+e.what()+"\n").c_str());}
     return 1;
 }
+// areachange (areachange.h): the reads go through the host's guarded reader, the calls into the game are the module's own
+// on the game thread (each is pinned by its bytes first; a different build refuses before any call).
+mod::discovery::Sampler areaSampler(){
+    mod::discovery::Sampler s([](uint64_t a,void* o,size_t n){return host->read(host->ctx,a,o,n)==1;},host->image_base);
+    if(areaSections.empty())areaSections=mod::areachange::imageSections(s);
+    s.sections=areaSections;
+    return s;
+}
+mod::areachange::Api areaApi(){
+    mod::areachange::Api a;
+#ifdef _WIN32
+    const uint64_t b=host->image_base;
+    a.request=[b](uint64_t session,int area){
+        return reinterpret_cast<uint8_t(*)(uint64_t,int16_t,int32_t,int32_t)>(b+mod::areachange::RequestArea)(session,int16_t(area),-1,-1)?1:0;};
+    a.busy=[b](uint64_t session){return reinterpret_cast<uint8_t(*)(uint64_t)>(b+mod::areachange::BusyPredicate)(session)?1:0;};
+    a.loadBusy=[b](uint64_t ls){return reinterpret_cast<uint8_t(*)(uint64_t)>(b+mod::areachange::LoadBusy)(ls)?1:0;};
+    a.accept=[b]{reinterpret_cast<void(*)(void*)>(b+mod::areachange::PressAccept)(nullptr);return true;};
+#endif
+    return a;
+}
+bool areaWorldSettled(){
+    modfeat_world w{};w.size=sizeof w;
+    return host->services&&host->services->world&&host->services->world(host->ctx,&w)==1&&w.lab&&w.thread&&w.settled;
+}
+void areaLog(const std::string& l){host->log(host->ctx,l.c_str());}
+int areaChange(const std::string& line){
+    const auto c=mod::areachange::parse(line);
+    if(!c){areaLog("AREACHANGE usage: areachange state | go AREA(0.."+std::to_string(mod::areachange::MaxArea)+") [noaccept] | accept | stop");return -1;}
+    const auto sampler=areaSampler();
+    return areaDriver.command(*c,sampler,areaApi(),areaWorldSettled(),now(),areaLog);
+}
 int run(const std::string& line){
     std::istringstream in(line);std::string verb,sub;in>>verb;
     if(verb=="unitcensus")return unitCensus(line);
+    if(verb=="areachange")return areaChange(line);
     if(verb!="feat")return 0;
     in>>sub;
     if(sub=="ver"){
@@ -225,7 +261,7 @@ MODFEAT_API int modfeat_attach(const modfeat_host* h) {
 #ifdef MODFEAT_TEST_NOATTACH   // hotload_host_test.cpp: a module that refuses to attach (and so holds nothing)
         return 0;
 #endif
-        host=h;timers.clear();nextId=1;held.drop();boss.drop();
+        host=h;timers.clear();nextId=1;held.drop();boss.drop();areaDriver=mod::areachange::Driver();areaSections.clear();
         claimTimers();
         takeDirector();   // first: the registry's boss family uses it
         takeRegistry();
@@ -246,6 +282,7 @@ MODFEAT_API int modfeat_command(const char* line) {
 MODFEAT_API void modfeat_tick(uint64_t t) {
     try {
         if(!host)return;
+        {const auto sampler=areaSampler();areaDriver.tick(sampler,areaApi(),areaWorldSettled(),t,areaLog);}
         unsigned posted=0;
         for(auto it=timers.begin();it!=timers.end()&&posted<PostsPerTick;){
             if(it->due>t){++it;continue;}

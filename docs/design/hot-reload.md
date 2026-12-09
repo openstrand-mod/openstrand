@@ -195,6 +195,7 @@ text = the command.
 | The boss options' policy ([trapwants.h](../../mod/trapwants.h)): which groups want weather off, mercy, no quad reinforcements | The boss option tick (`tickPlacedSpheres`) | The writes (scene fog, the eat branch, the quad parameter) |
 | The catcher bosses' Director ([bossapi.cpp](../../mod/bossapi.cpp)): queueing, the arenas' pools and give-back, the whale order and fix, holds and their re-arming, releases, world changes, the census; and the registry's boss family ([bossplace.h](../../mod/bossplace.h): a group's trap options as the Director's placement) | `bossplace`, `bossrelease`, `bosses`, `spawn` of a boss kind; every tick's boss step | The Director's executor (arena loads, keyed far fights, ends and drops), the clamps, the traces and the boss option writes |
 | `unitcensus` on the module's own reader ([unitcensus.cpp](../../mod/unitcensus.cpp)) | `unitcensus ...` | The resident's `unitcensus` (used when no module is loaded) |
+| The area change ([areachange.h](../../mod/areachange.h)): the area manager read, the game's own `RequestAreaChange` asked on the game thread behind a gate, the loading screen's Accept pressed after its settle rule; the module's own pinned calls into the game (no resident service) | `areachange state\|go AREA\|accept\|stop` | Nothing (a running `go` is dropped with the module; the game's own change goes on) |
 
 Not moved yet, and why (the [order](#moving-features-into-the-module) continues with them):
 
