@@ -2219,3 +2219,15 @@ btprobe-test: build/btprobe-test
 	./build/btprobe-test
 	python3 -B mutants.py --sources "$(BTPROBE_SRC)" --prefix build/mutant-btprobe- $(BTPROBE_MUTANTS) && echo KILLED $(words $(BTPROBE_MUTANTS)) btprobe mutants
 test: btprobe-test
+
+# Sound and voice from other players' bodies, the pure rules (soundrules.h): the payload and its strict decoder, the event lists, the
+# ownership classes, places, the send bucket and repeat suppressor, the receive verdict, the fair queue, the playing tracker, the pool.
+SOUNDRULES_SRC = soundrules_test.cpp soundrules.cpp
+SOUNDRULES_MUTANTS = SOUNDRULES_DECODE_VERSION SOUNDRULES_DECODE_RESERVED SOUNDRULES_DECODE_VALID SOUNDRULES_DECODE_LENGTH SOUNDRULES_DENY SOUNDRULES_BB SOUNDRULES_EMITTER SOUNDRULES_PLACE_CLAMP SOUNDRULES_RATE SOUNDRULES_REPEAT SOUNDRULES_GATE SOUNDRULES_FAR SOUNDRULES_LATE SOUNDRULES_ALLOW SOUNDRULES_VOICE_GATE SOUNDRULES_TALK_OWNER SOUNDRULES_SOURCES SOUNDRULES_QUEUE_CAP SOUNDRULES_FAIR SOUNDRULES_PLAYING_CAP SOUNDRULES_STOP_AFTER SOUNDRULES_VOICE_DEDUPE
+build/soundrules-test: $(SOUNDRULES_SRC) soundrules.h ../core/broadcast.h | build
+	$(CXX) $(FLAGS) $(SOUNDRULES_SRC) -o $@
+soundrules-test: build/soundrules-test
+	./build/soundrules-test
+	python3 -B mutants.py --sources "$(SOUNDRULES_SRC)" --prefix build/mutant-soundrules- $(SOUNDRULES_MUTANTS) && echo KILLED $(words $(SOUNDRULES_MUTANTS)) sound rule mutants
+.PHONY: soundrules-test
+test: soundrules-test
