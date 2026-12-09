@@ -9,6 +9,7 @@ void Runtime::tickHandin(){
         else note((native::state(*sampler)+" trace="+std::to_string(handinLab.trace)+" blocks="+std::to_string(handinLab.blocks)+"\n").c_str());
     }
     const uint64_t now=mod::nowMs();
+    if(mod::delivery::lab().active())mod::delivery::lab().tick([this](const std::string& line){note((line+"\n").c_str());},now);
     tickEarlyFinish(now);
     bool early=false;{std::lock_guard<std::mutex> guard(earlyLock);early=config.groupOrders&&earlyFinish.needed(now);}
     const bool needed=handinLab.needed()||early;

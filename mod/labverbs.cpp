@@ -29,7 +29,7 @@ const std::vector<Entry>& table(){
         {"tocart",Lab::ToCart},{"delete",Lab::Delete},{"part",Lab::Part},{"stream",Lab::Stream},{"gear",Lab::Gear},{"upgrade",Lab::Upgrade},
         {"supply",Lab::Supply},{"voidout",Lab::VoidOut},{"paver",Lab::Paver},{"gazer",Lab::Gazer},{"catcher",Lab::Catcher},{"cartdel",Lab::CartDel},
         {"cartmove",Lab::CartMove},{"cartlink",Lab::CartLink},{"cart",Lab::Cart},{"catcherend",Lab::CatcherEnd},{"rain",Lab::Rain},
-        {"unitlose",Lab::UnitLose},{"unit",Lab::Unit},{"order",Lab::Order},{"goal",Lab::Goal},{"finish",Lab::Finish},{"mule",Lab::Mule},
+        {"unitlose",Lab::UnitLose},{"unit",Lab::Unit},{"order",Lab::Order},{"goal",Lab::Goal},{"finish",Lab::Finish},{"deliver",Lab::Deliver},{"shelfmove",Lab::ShelfMove},{"mule",Lab::Mule},
         {"muleat",Lab::MuleCargo},{"mulemove",Lab::MuleMove},{"mulegoal",Lab::MuleGoal},{"mulegoto",Lab::MuleGoto},{"unbuild",Lab::Unbuild},
         {"request",Lab::Request},{"construct",Lab::Construct},{sp::CatcherAt,Lab::Spawner},{sp::CatcherAtMove,Lab::Spawner},
         {sp::CatcherAtEnd,Lab::Spawner},{sp::MuleReinforce,Lab::Spawner},{sp::MuleRelease,Lab::Spawner},{sp::CatcherKeep,Lab::Spawner},

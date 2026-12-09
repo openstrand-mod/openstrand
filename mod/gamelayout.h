@@ -174,6 +174,11 @@ constexpr uint64_t ActionSource=0x58,Device=0x150,MenuData=0x318,MenuStack=0x390
 namespace DSMissionSystem {
 constexpr uint64_t Slot=0x7c0aff8;
 constexpr uint64_t Records=0xa8;
+// The terminal's delivery (delivery.h): the delivery object +0x68 every call of the chain takes first, and six event lists
+// of {i32 count, i32 capacity, data} 0x10 apart from +0x814f0. The autosave step waits until every count is below 1
+// (0x3356c80, and the save processor's 0x34204b0).
+constexpr uint64_t Delivery=0x68,Lists=0x814f0,ListStride=0x10;
+constexpr unsigned ListCount=6;
 }
 namespace FactDatabase { constexpr uint64_t Slot=0x5794720; }
 // DSConstructionPointManager (0x573250, RTTI): structures, delivery points, pavers, posts. Object list +0x56a258

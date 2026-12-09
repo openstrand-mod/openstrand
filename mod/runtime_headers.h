@@ -93,6 +93,8 @@ constexpr int INVALID_SOCKET=-1;
 #include "actor_layout.h"
 #include "writewatch.h"
 #include "orders.h"
+#include "delivery.h"
+#include "shelfmove.h"
 #include "ordernames.h"
 #include "orderload.h"
 #include "story.h"
