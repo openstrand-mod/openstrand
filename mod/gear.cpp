@@ -573,4 +573,24 @@ Api nativeApi(discovery::Sampler& s,std::function<void(const std::string&)> log)
     return a;
 #endif
 }
+std::vector<std::string> describeBody(const discovery::Sampler& s,uint64_t body,uint64_t image,
+    const std::function<std::optional<std::array<double,3>>(uint64_t)>& position){
+    std::vector<std::string> rows;auto nodes=snapshot(s,body);std::map<std::string,std::array<double,3>> first;
+    auto hex=[](uint64_t v){char b[24];std::snprintf(b,sizeof b,"%llx",(unsigned long long)v);return std::string(b);};
+    auto cls=[&](uint64_t vt){return vt==image+EntityVtable?std::string("Entity"):vt==image+BackpackVtable?std::string("Backpack"):vt==image+WeaponVtable?std::string("Weapon"):"vt "+hex(vt>=image?vt-image:vt);};
+    auto mover=[&](uint64_t vt){return vt==0?std::string("none"):vt==image+HelperMoverVtable?std::string("plain"):vt==image+BackpackMoverVtable?std::string("customized"):"vt "+hex(vt>=image?vt-image:vt);};
+    for(size_t i=0;i<nodes.size();++i){
+        auto& n=nodes[i];std::string row="GEARBODY "+std::to_string(i)+" entity "+hex(n.entity)+" class "+cls(n.vtable)+" parent "+(n.parent<0?std::string("body"):std::to_string(n.parent))
+            +" helper "+(n.helper.empty()?std::string("-"):n.helper)+" mover "+mover(n.moverVtable)+" visible "+((n.flags&FlagVisible)?"1":"0");
+        if(auto p=position?position(n.entity):std::nullopt){
+            char b[96];std::snprintf(b,sizeof b," at %.2f,%.2f,%.2f",(*p)[0],(*p)[1],(*p)[2]);row+=b;
+            if(!n.helper.empty()){auto it=first.find(n.helper);
+                if(it==first.end())first[n.helper]=*p;
+                else{std::snprintf(b,sizeof b," offset from the first on this helper %.2f,%.2f,%.2f",(*p)[0]-it->second[0],(*p)[1]-it->second[1],(*p)[2]-it->second[2]);row+=b;}}
+        }
+        rows.push_back(row);
+    }
+    if(rows.empty())rows.push_back("GEARBODY nothing under that body");
+    return rows;
+}
 }

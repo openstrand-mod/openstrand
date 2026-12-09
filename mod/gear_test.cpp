@@ -509,6 +509,20 @@ int main(){
         s.sections[0].executable=false;CHECK(!backpackSignatures(s));s.sections[0].executable=true;
         code.erase(code.begin());CHECK(!backpackSignatures(s));
     }
+    {
+        // "gear 9": the body's subtree as rows; the second piece on a helper (the baby after the pod) shows its offset from the first.
+        Mem m;uint64_t body=m.entity(0x3d7d0d8,true);
+        uint64_t pod=m.entity(EntityVtable,true),baby=m.entity(EntityVtable,true),tag=m.entity(EntityVtable,true);
+        m.helper(pod,HelperMoverVtable,"HLP_Bbp");m.helper(baby,HelperMoverVtable,"HLP_Bbp");m.helper(tag,HelperMoverVtable,"HLP_DogTag");
+        m.children(body,{pod,baby});m.children(pod,{tag});
+        auto rows=describeBody(m.sampler,body,Image,[&](uint64_t e)->std::optional<std::array<double,3>>{
+            if(e==pod)return std::array<double,3>{10,20,30};if(e==baby)return std::array<double,3>{10,20,31.5};return std::nullopt;});
+        CHECK(rows.size()==3);
+        CHECK(rows.size()==3&&rows[0].find("class Entity")!=std::string::npos&&rows[0].find("helper HLP_Bbp")!=std::string::npos&&rows[0].find("mover plain")!=std::string::npos&&rows[0].find("offset")==std::string::npos);
+        CHECK(rows.size()==3&&rows[2].find("offset from the first on this helper 0.00,0.00,1.50")!=std::string::npos);
+        CHECK(rows.size()==3&&rows[1].find("parent 0")!=std::string::npos&&rows[1].find(" at ")==std::string::npos);
+        CHECK(describeBody(m.sampler,0,Image,nullptr).size()==1);
+    }
     if(failures)return 1;
     std::puts("gear tests passed");
     return 0;

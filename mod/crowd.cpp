@@ -105,12 +105,21 @@ void Crowd::take(uint64_t id,Member& m,uint64_t nowMs){
             if(auto n=whole(nametag::Receiver{},*events)){if(*n!=to.name)log_("OTHERS player "+std::to_string(id)+" has a name of "+std::to_string(n->size())+" bytes\n");to.name=*n;}
             else ++malformed_;
             break;
-        case bc::StateKind::Gear:
+        case bc::StateKind::Gear:{
+            // The looks event, when there is one, stands in front of the gear set (looks.h); the set is taken whole without it.
+            std::optional<looks::Looks> seen;bool marked=false;
+            if(looks::isLooks(events->front())){marked=true;seen=looks::decode(events->front());events->erase(events->begin());}
+            if(marked&&!seen){++malformed_;break;}
+            if(events->empty()){++malformed_;break;}
             if(auto w=whole(gear::WornReceiver{},*events)){++taken_[0];
                 if(!to.worn||*to.worn!=*w)log_("OTHERS player "+std::to_string(id)+" shows "+std::to_string(w->size())+" pieces of gear\n");
-                to.worn=std::move(*w);}
+                to.worn=std::move(*w);
+#ifndef MUTANT_CROWD_LOOKS_OFF
+                if(settings_.outfit)to.outfit=seen;
+#endif
+            }
             else ++malformed_;
-            break;
+            break;}
         case bc::StateKind::Carry:
             if(auto c=whole(carry::Receiver{},*events)){++taken_[1];
                 if(!to.carried||*to.carried!=*c)log_("OTHERS player "+std::to_string(id)+" carries "+std::to_string(c->size())+" entries\n");
@@ -141,12 +150,25 @@ bool Crowd::animation(const ds::Animation& a,uint64_t nowMs){
 #endif
     return taken;
 }
+void Crowd::outfits(const std::optional<looks::Looks>& read,uint64_t nowMs){
+#ifndef MUTANT_CROWD_SEND_OFF
+    if(!settings_.gear||!settings_.outfit)return;
+#endif
+    // A look that changed and held goes out with the gear set again (one blob per kind).
+#ifndef MUTANT_CROWD_LOOKS_RESEND
+    if(looksTx_.due(read,nowMs,false))wornTx_.resend();
+#else
+    looksTx_.due(read,nowMs,false);
+#endif
+}
 size_t Crowd::wears(const std::optional<gear::WornSet>& read,uint64_t nowMs){
 #ifndef MUTANT_CROWD_SEND_OFF
     if(!settings_.gear)return 0;
 #endif
     auto events=wornTx_.observe(read,client_.online(),nowMs);
-    if(events.empty()||!post(bc::StateKind::Gear,events))return 0;
+    if(events.empty())return 0;
+    if(settings_.outfit&&looksTx_.sent())events.insert(events.begin(),looks::encode(*looksTx_.sent()));
+    if(!post(bc::StateKind::Gear,events))return 0;
     return events.size();
 }
 size_t Crowd::carries(const std::optional<carry::Summary>& summary,const std::optional<std::vector<carryplace::Placed>>& placed,uint64_t nowMs){
@@ -169,7 +191,7 @@ std::vector<others::Shown> Crowd::frame(uint64_t nowMs){
 #endif
         v.visible=v.connected&&v.render.visible;v.name=m.name;
         if(v.connected)v.animation=client_.takeAnimation(id,nowMs);
-        v.worn=m.worn;v.carried=m.carried;v.places=m.places;
+        v.worn=m.worn;v.outfit=m.outfit;v.carried=m.carried;v.places=m.places;
         out.push_back(std::move(v));
     }
     return out;

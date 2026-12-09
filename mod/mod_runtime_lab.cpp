@@ -451,7 +451,16 @@ namespace mod_runtime {
                 }
                     break;}
                 case Lab::Gear:{
-                if(auto churn=mod::puppet::parseCargoCommand(text,mod::runStamp(),"gear");churn&&gears) {
+                if(auto churn=mod::puppet::parseCargoCommand(text,mod::runStamp(),"gear");churn&&*churn==9&&gears&&otherBodies&&sampler) {
+                    // "gear 9": for each other player's body, its subtree as the gear copies stand there (class, parent, helper mover,
+                    // position; the baby's offset from the pod), to see why the baby floats outside the pod. Reads only.
+                    for(auto& v:othersShown){
+                        auto body=otherBodies->entity(v.id);
+                        note(("GEARBODY player "+std::to_string(v.id)+" body "+std::to_string(body)+"\n").c_str());
+                        if(body)for(auto& row:mod::gear::describeBody(*sampler,body,sampler->base,[this](uint64_t e)->std::optional<std::array<double,3>>{
+                                auto p=mod::puppet::readEntityPose(*sampler,e);if(!p.available)return std::nullopt;return p.position;}))note((row+"\n").c_str());
+                    }
+                } else if(churn&&gears) {
                     // Test: "gear 1" hides and shows the partner's gear copies 40 times; "gear 2" removes them all
                     // (the mirror makes them again), 10 times, 6 s apart. To find what upsets the game's culling tree.
                     gearChurnMode=*churn;gearChurnLeft=*churn==1?80:10;gearChurnAt=0;

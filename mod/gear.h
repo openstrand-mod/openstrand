@@ -58,6 +58,12 @@ uint64_t bootsEntity(const discovery::Sampler&,uint64_t porter);
 // The porter's subtree, depth first (a parent before its children), bounded by MaxNodes/MaxDepth/MaxSiblings.
 // Unreadable links end a branch; the porter itself is not included.
 std::vector<Node> snapshot(const discovery::Sampler&,uint64_t porter);
+// Lab diagnostic ("gear 9"): one row per entity in the body's subtree, as the copies stand there: class (entity vtable),
+// parent index, helper, helper mover (plain 3d0b140, backpack's 3ded730, other hex) and where it is. Each row after the first
+// on the same helper adds its offset from the first on that helper (the baby's from the pod: both hang on HLP_Bbp).
+// position gives an entity's world position, or nothing when unreadable.
+std::vector<std::string> describeBody(const discovery::Sampler&,uint64_t body,uint64_t image,
+    const std::function<std::optional<std::array<double,3>>(uint64_t)>& position);
 struct Piece {
     uint64_t source=0;
     int parent=-1;        // index into the plan, -1 for the body
@@ -217,6 +223,8 @@ public:
     // Right after a load the porter shows gear he then hides for a few seconds (live: 7 pieces sent, then 2).
     static constexpr uint64_t Stable=5000,MinGap=1000;
     std::vector<ds::CargoEvent> observe(const std::optional<WornSet>& read,bool connected,uint64_t now);
+    // The set goes out again at the next observe that has one (the looks that ride in front of it changed).
+    void resend(){resend_=true;}
 private:
     WornSet candidate_,sent_;uint64_t since_=0,lastSend_=0;bool haveCandidate_=false,haveSent_=false,wasConnected_=false,resend_=false;
     uint16_t generation_=0;

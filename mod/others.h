@@ -14,6 +14,7 @@
 #include "double.h"
 #include "nametag.h"
 #include "gear.h"
+#include "looks.h"
 #include "carry_visual.h"
 #include "carry_place.h"
 #include "cargo_stack.h"
@@ -101,6 +102,7 @@ struct Settings {
     std::string nickname;
     uint32_t delayMs=120;
     // The reliable events others take besides the name (everything else is acknowledged and dropped):
+    bool outfit=false;                   // with gear: how a player looks (looks.h) rides in front of the gear set, and is shown
     bool gear=false;                     // type 7: what a player wears (gear.h). Also: this porter's set is sent
     bool carry=false;                    // types 6 and 16: what a player carries and where each case sits
                                          // (carry_visual.h, carry_place.h). Also: this porter's are sent
@@ -113,6 +115,7 @@ struct Shown {
     // The latest complete sets that player sent (none: nothing has arrived, or the setting is off). What is carried is
     // forgotten when the session drops; what is worn stays until another set arrives.
     std::optional<gear::WornSet> worn;
+    std::optional<looks::Looks> outfit;   // how that player's Sam looks (suit colour, exos variation, cap, glasses): rides with the gear set
     std::optional<carry::Summary> carried;
     std::optional<std::vector<carryplace::Placed>> places;
 };
@@ -184,6 +187,8 @@ public:
     // on the passes that measured the places. Without Settings::gear / Settings::carry nothing is sent. Returns the
     // events queued.
     virtual size_t wears(const std::optional<gear::WornSet>&,uint64_t nowMs)=0;
+    // This porter's looks (looks.h), read whenever the gear is; they go with the next gear set when they have held still.
+    virtual void outfits(const std::optional<looks::Looks>&,uint64_t nowMs)=0;
     virtual size_t carries(const std::optional<carry::Summary>&,const std::optional<std::vector<carryplace::Placed>>&,uint64_t nowMs)=0;
     virtual std::optional<std::array<double,3>> here() const=0;   // this porter (wire axes)
     virtual std::vector<Shown> frame(uint64_t nowMs)=0;

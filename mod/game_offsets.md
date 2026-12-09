@@ -51,6 +51,8 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
   - [Outfit](#outfit)
   - [Gear on the partner body](#gear-on-the-partner-body)
     - [A weapon on another player's body](#a-weapon-on-another-players-body)
+    - [Suit colour, exos variation, cap and glasses on another player's body](#suit-colour-exos-variation-cap-and-glasses-on-another-players-body)
+    - [The baby floating outside the pod](#the-baby-floating-outside-the-pod)
   - [The partner's own body: the engine's spawn path, read from RTTI](#the-partners-own-body-the-engines-spawn-path-read-from-rtti)
   - [The game's death and drag poses on the body](#the-games-death-and-drag-poses-on-the-body)
   - [Mirroring the porter's animation controls](#mirroring-the-porters-animation-controls)
@@ -14123,3 +14125,54 @@ Live check that settles the layout: in a BT or timefall area with crystals in si
 Expected: rows with `entity=crystal` near the visible crystals (`vtable=0x3dec128`), `d=` falling as the porter walks to
 one, and after taking it the row gone and `gone=` up by one (or the entry freed). `crystals unavailable: collectible
 manager vtable differs` or no rows where crystals are visible disproves the layout.
+
+### Suit colour, exos variation, cap and glasses on another player's body
+
+**Evidence:** Addresses read against the pinned executable (build 13300582, 2026-12-09; same build as the partner's, so their
+virtual address minus 0x140000000 is our offset) and found equal. Not called in a game. Code: `looks.h`, `looks.cpp`,
+`looks_test.cpp`. Credit for the discovery of these calls and fields: Stranded Together (from Stranded Together,
+native/mod/partner_outfit.cpp@937adbe, and its notes `docs/real-partner-body.md` sections 9 and 35).
+
+- Suit colour: `0x284CDA0(entity, colour)`, colour below 15 (the variable's hash is 0x2967E719; the function refuses 15 and
+  up, which are silver and gold: the variable stays as it was). Verdict: address and limit confirmed.
+- Cap colour `0x284AA30(entity, colour)`; glasses `0x284ABF0(entity, side, lens, frame)`. Verdict: confirmed.
+- Exos variation: the resource comes from `0x27A2EB0(streaming control, index)`; `0x22BC100` applies it
+  (ApplyArtPartsVariation), `0x235B910` removes a component; the porter's index is at player `+0x44B0`, 0xFF for none; the
+  list belongs to the porter suit only (the starting suit has another list), so the sender says whether it is the porter suit.
+  The setter is `0x2686810`. Verdict: confirmed.
+- The porter's outfit bytes are at inventory `+0x4BDC..+0x4BE1` (lens 0, lens 1, frame 0, frame 1, cap, suit). Confirmed.
+- Partner's gotchas, adopted: a variation change forgets the colour (it is set again afterwards); a changed index must hold
+  0.5 s before it is applied; a sender reads 0xFF for about 150 ms at start (so the sender holds a change 2 s); colours 15 and
+  16 leave the variable unchanged.
+- Unknown: the accessory handler `0x284CEB0` reads the LOCAL player's colours, so a copy may show our own colours again
+  after any update. The dress therefore re-applies each value every 250 ms step only until it holds (once per copy and
+  value). Live check: with two players of different suit colours, does the other's Sam keep its colour for a minute, through a
+  pause menu and a loading screen? If the colour reverts, re-apply on a timer instead.
+
+### The baby floating outside the pod
+
+**Evidence:** Static only (2026-12-09; this tree's gear copy code, the live gear census of 2026-11 and the partner's notes
+`docs/real-partner-body.md` sections 26.7 and 35, from Stranded Together@937adbe). Nothing was run. No fix is made.
+
+What the copy includes: the porter's direct children that are visible, plain Entity (or backpack) and attached to a named
+helper. The pod and the baby are two entities on the same helper `HLP_Bbp`: the pod a plain Entity with a plain
+AttachToHelperMover, with DogTag and Key_ring children; the baby a second Entity whose mover is a
+CustomizedAttachToHelperMover (vtable `image+0x3ded730`). `Entity_ExportedSetParentAndAttachToHelper` (`0x234CEB0`) installs
+a plain mover on every copy, so the baby's own mover, which is what places it inside the pod, does not exist on the copy.
+Inventory `+0x4D48` is the pod, `+0x4D30` the baby reference; the baby is registered under Player 0 by name `0x78129BA1`.
+
+Hypotheses, in order of likelihood:
+1. The customized mover is replaced by a plain one: the baby sits at the helper origin with no offset. Proof: `gear 9`
+   shows the baby with mover `plain` and an offset from the pod of nearly zero or a constant offset on every body; on the
+   porter itself the baby's offset from the pod is not zero. Fix: place the baby by the offset read from the porter.
+2. Visibility differs: pod and baby have separate visibility, so the baby shows while the pod is hidden (or the reverse).
+   Proof: the `visible` column differs between the two rows. Fix: show/hide them as a pair.
+3. The two copies are paired by (helper, ordinal), and a changed order on the sender swaps pod and baby. Proof: rows on two
+   bodies have the entities in opposite orders.
+4. The frame lag the partner found: a prop placed outside the body's own update lags one frame behind the moving body, so it
+   drifts outside the pod at speed. Proof: the offset grows with speed and is zero when standing.
+
+Candidate fixes: (a) skip pod and baby in the plan and use the film prop `demo_bbp1_main_def` (GUID
+b8e1a738-ff6c-3f44-beeb-0a013933d141) anchored to the spine; (b) bind the copy properly (give the baby its own customized
+mover, or copy the pod and let the game's own child list bring the baby); (c) place the props in the body's own update. Live
+check: `gear 9` (lab verb, reads only) on a body of another player standing, walking and running, with the baby shown; paste the `GEARBODY` rows.
