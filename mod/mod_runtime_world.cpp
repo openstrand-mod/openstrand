@@ -180,6 +180,68 @@ namespace mod_runtime {
         mod::enemyposes::Place p;p.position=st.to;p.rotation=mod::enemyposes::upright(st.yaw);   // the mulemove placement (double.h fromState's basis)
         if(puppetTeleport(actor,p)){w.puppetYaw=st.yaw;++w.puppetSteps;
             if(st.snapped&&++w.puppetSnaps%20==1)note(("AUTHORITY "+tag+": puppet "+std::to_string(int(std::hypot(m->at[0]-(*at)[0],m->at[1]-(*at)[1])))+" m off, put there ("+std::to_string(w.puppetSnaps)+" so far)\n").c_str());}}
+    // ---- Frozen puppets (enemypuppet.h) ------------------------------------------------------------------------------------------
+    mod::enemypuppet::Glue* Runtime::puppetGlueGet(bool world){
+#ifdef MOD_FAKE_NETWORK
+        (void)world;return nullptr;
+#else
+        const int i=world?1:0;
+        if(!puppetGlue[i]&&!puppetGlueTried[i]&&sampler&&config.groupEnemyPuppets&&config.groupEnemyAuthority){
+            puppetGlueTried[i]=true;
+            puppetGlue[i]=std::make_unique<mod::enemypuppet::Glue>(*sampler,mod::enemypuppet::GlueSettings{},[this](const std::string& row){note(row.c_str());});
+        }
+        return puppetGlue[i].get();
+#endif
+    }
+    // The members this game does not hold are frozen with the game's own Occupied message and given back by the lease rules; the pose stream
+    // (enemyAnimPlaces) keeps placing them where it does, tickPuppets' slide elsewhere.
+    void Runtime::tickPuppetFreeze(uint64_t now,bool world){
+        auto* g=puppetGlueGet(world);if(!g)return;
+        const bool off=!config.groupEnemyPuppets||!config.groupEnemyAuthority;
+        const auto anchor=anchorNow();
+        std::array<double,3> porter{};bool porterKnown=false;
+        if(anchor.pose.available){const auto p=mod::puppet::transform(anchor.pose).position;porter={p[0],p[1],p[2]};porterKnown=true;}
+        std::vector<mod::enemypuppet::GlueMember> list;
+        eachAuthMember(now,false,[&](const AuthMember& a){
+            if(a.world!=world||!a.w)return;
+            mod::enemypuppet::GlueMember m;m.key=a.key;m.actor=a.actor;m.entity=entityOfActor(a.actor);
+            m.mine=trapAuth.mine(a.key,config.playerId);
+            m.noPlace=enemyAnimPlaces(a.key,now);
+            if(const auto w=steer->trapMirror.where(a.key,now)){m.heard=true;m.at=w->at;m.yaw=float(w->heading);}
+            const auto at=actorAt(a.actor);
+            if(porterKnown&&at)m.distM=std::hypot((*at)[0]-porter[0],(*at)[1]-porter[1]);
+            list.push_back(m);});
+        const bool cutscene=cache.gated;
+        g->tick(list,now,cutscene,off);
+    }
+    // ---- A camp's say (authority_camp.h) --------------------------------------------------------------------------------------------
+    std::optional<mod::authority::CampGate> Runtime::campGate(uint64_t group,const std::vector<CampMember>& members,const std::vector<mod::authority::Sam>& sams,uint64_t now){
+        (void)sams;
+        if(!config.groupEnemyCampGate||members.empty())return std::nullopt;
+        namespace ac=mod::authority::camp;
+        ac::Env e;
+        for(const auto& m:members){
+            ac::Member x;x.at=m.at;
+#ifdef MOD_FAKE_NETWORK
+            x.phase=0;
+#else
+            int32_t ph=-1;
+            // The phase of a member's own AI is live only in the game that runs it (a puppet's is asleep: stale); a camp this game runs none of is "unloaded".
+            if(m.loaded&&sampler&&sampler->read(m.actor+mod::muleengage::ActorPhase,&ph,4)&&ph>=0&&ph<=int(ac::PhaseMax))x.phase=uint8_t(ph);
+#endif
+            e.members.push_back(x);
+            if(m.loaded)e.loaded=true;
+        }
+#ifdef MOD_FAKE_NETWORK
+        e.loaded=true;
+#else
+        e.loaded=false;for(const auto& m:members)if(m.loaded)e.loaded=true;
+#endif
+        const uint64_t last=trapAuth.lastChange(group);
+        e.sinceChangeMs=last&&now>=last?now-last:~uint64_t(0);
+        e.flips=campFlips[group].within(now);
+        return ac::gateFor(e);
+    }
     // sync=authority's puppets (authority.h): each copy of another game's member placed toward the authority's place
     // (trapsteer::Mirror::where, carried forward by its speed) in small steps every PuppetEveryMs, its AI asleep.
     void Runtime::tickPuppets(uint64_t now,bool worldOnly){
@@ -203,10 +265,12 @@ namespace mod_runtime {
                 if(fakeCamera){cam=*fakeCamera;got=true;}
 #endif
                 if(got){worldMules->puppetView=mod::authority::view(cam.at,cam.rot,{p[0],p[1],p[2]});worldMules->puppetViewKnown=worldMules->puppetView.has_value();}}}
-        eachAuthMember(now,false,[&](const AuthMember& a){if(a.world==worldOnly)placePuppet(a.key,a.actor,*a.w,a.tag,now);});}
+        eachAuthMember(now,false,[&](const AuthMember& a){if(a.world==worldOnly)placePuppet(a.key,a.actor,*a.w,a.tag,now);});
+        tickPuppetFreeze(now,worldOnly);}
     // ---- The world's MULEs ---------------------------------------------------------------------------------------------------------
     // The world went (another porter entity): every actor, AI and entity the records name is the old world's; nothing is called.
     void Runtime::worldForget(const char* why){
+        puppetGlue[1].reset();puppetGlueTried[1]=false;   // the old world's actors: nothing is posted
         if(!worldMules->worldWalkers.empty()||!worldMules->worldInfo.empty()||!worldMules->worldFollowed.empty())note(("WORLDMULE the world changed ("+std::string(why)+"): "+std::to_string(worldMules->worldWalkers.size())+" member(s) forgotten, nothing woken\n").c_str());
         worldMules->worldStat.forgotten+=worldMules->worldWalkers.size();
         worldMules->worldWalkers.clear();worldMules->worldInfo.clear();worldMules->worldFollowed.clear();worldHandled.clear();}
@@ -287,7 +351,13 @@ namespace mod_runtime {
             worldMules->worldHeard.forget(pk.key);
             std::optional<au::Vec3> place=m.position;   // this game's own copy, when its authority is silent or nobody's
             if(!trapAuth.mine(pk.key,config.playerId)){if(const auto at=steer->trapMirror.where(pk.key,now))place=at->at;}
-            const auto why=info.body?trapAuth.decide(pk.key,place,sams,config.playerId,now):au::Why::None;   // no body here: followed, never claimed
+            std::optional<au::CampGate> gate;
+            if(info.body){std::vector<CampMember> camp;
+                for(const auto& q:picks)if(q.group==pk.group){const auto& qm=mules[q.index];CampMember c;c.key=q.key;c.actor=qm.address;c.at=qm.position;
+                    c.loaded=trapAuth.mine(q.key,config.playerId)&&worldMules->worldInfo[q.key].body;camp.push_back(c);}
+                gate=campGate(pk.group,camp,sams,now);}
+            const auto why=info.body?trapAuth.decide(pk.key,place,sams,config.playerId,now,gate?&*gate:nullptr):au::Why::None;   // no body here: followed, never claimed
+            if(why!=au::Why::None&&why!=au::Why::First)campNoted(pk.group,now);   // a first claim is not a hand-over
             if(why!=au::Why::None){++worldMules->worldStat.claims;
                 note(("WORLDMULE "+hexKey(pk.key)+" "+uuidText(m.uuid)+": this game takes it ("+au::name(why)+", epoch "+std::to_string(trapAuth.find(pk.key)->epoch)+authorityScores(pk.key,sams,now)+")\n").c_str());}
             steer->trapMirror.member(pk.key,trapAuth.of(pk.key));

@@ -6,15 +6,15 @@
 using namespace mod::enemypuppet;
 namespace {
 struct Fake {
-    View v;int posts=0,unposts=0,reqs=0,teleports=0,sets=0,hides=0,sleeps=0,weaponWrites=0,fars=0;bool takes=true;Vec3 placed{};
+    View v;int posts=0,unposts=0,reqs=0,teleports=0,sets=0,hides=0,sleeps=0,weaponWrites=0,fars=0;bool takes=true,handlerHides=false;Vec3 placed{};
     Ops ops(){
         Ops o;
         o.view=[this]{return v;};
-        o.postOccupied=[this](bool on){if(on){++posts;if(takes)v.occupied=true;if(takes)v.weapon=1;}else{++unposts;v.occupied=false;}return true;};
+        o.postOccupied=[this](bool on){if(on){++posts;if(takes)v.occupied=true;if(takes)v.weapon=1;}else{++unposts;v.occupied=false;if(handlerHides){v.hidden=true;v.asleep=true;}}return true;};
         o.postRequired=[this](bool){++reqs;return true;};
         o.place=[this](const Vec3& at,float yaw,bool tp){tp?++teleports:++sets;v.pos=at;v.yaw=yaw;placed=at;return true;};
-        o.setHidden=[this](bool h){if(h){++hides;v.hidden=true;}return true;};
-        o.setAsleep=[this](bool a){if(a){++sleeps;v.asleep=true;}return true;};
+        o.setHidden=[this](bool h){if(h){++hides;}v.hidden=h;return true;};
+        o.setAsleep=[this](bool a){if(a){++sleeps;}v.asleep=a;return true;};
         o.writeWeapon=[this](uint8_t w){++weaponWrites;v.weapon=w;return true;};
         o.farPlace=[this](const Vec3& at,float){++fars;v.pos=at;return true;};
         return o;
@@ -36,6 +36,14 @@ void freezeAndRelease(){
     o=p.step(frame({113,201,10},SilenceNearMs+10),env(900));
     CHECK(o.lease==Lease::ReleaseSilence&&!p.frozen()&&c.unposts==1&&c.reqs==1);
     CHECK(c.weaponWrites==1&&c.v.weapon==0);                                           // the weapon flag we set is put back
+}
+void unhide(){
+    Fake c=copy();c.handlerHides=true;Puppet p(c.ops(),nullptr);p.step(frame({100,200,10}),env(0));
+    p.step(frame({100,200,10},SilenceNearMs+10),env(1));
+    CHECK(!c.v.hidden&&!c.v.asleep);                                                  // the cutscene hold of Occupied{0} is undone
+    Fake d=copy();d.handlerHides=true;Puppet q(d.ops(),nullptr);q.step(frame({100,200,10}),env(0));
+    Frame f=frame({100,200,10},SilenceNearMs+10);f.dead=true;q.step(f,env(1));
+    CHECK(d.v.hidden&&d.v.asleep);                                                    // a dead authority's copy stays hidden
 }
 void bit13(){
     Fake c=copy();c.v.required=true;Puppet p(c.ops(),nullptr);
@@ -103,10 +111,10 @@ void fleet(){
     fe.now=300;fe.cutscene=false;fl.tick(ms,fe);CHECK(fl.lastHold()==1);              // still held 2 s after
     fe.now=2300;fl.tick(ms,fe);CHECK(fl.lastHold()==2&&fl.frozen()==2);
     // a member that is gone: forgotten, nothing posted
-    ms.erase(ms.begin()+1);fe.now=2400;fl.tick(ms,fe);CHECK(!fl.frozen(2)&&fk[2].unposts==0);
+    ms.erase(ms.begin()+1);fe.now=2400;fl.tick(ms,fe);CHECK(!fl.frozen(2)&&fk[2].unposts==1);   // no longer followed but readable: given back
     fl.releaseAll(2500,"test");CHECK(fl.frozen()==0&&fk[3].unposts==1);
 }
 }
-int main(){freezeAndRelease();bit13();refusals();taken();cutscene();dead();notHolding();far();fleet();
+int main(){freezeAndRelease();unhide();bit13();refusals();taken();cutscene();dead();notHolding();far();fleet();
     if(!failures)std::puts("enemy puppet tests passed");
     return failures?1:0;}

@@ -513,6 +513,15 @@ struct Runtime final {
     bool authorityAi(uint64_t key,uint64_t actor,Walker& w,bool world,const std::string& head,uint64_t now);   // head: the log lines' start
     void placePuppet(uint64_t key,uint64_t actor,Walker& w,const std::string& tag,uint64_t now);
     void poseRelease(uint64_t key);                 // the pose wraps of a member this game stops following, undone (its entity is live)
+    // The frozen puppets (enemypuppet.h, config group_enemy_puppets): one Glue for the registry's members, one for the world's; null under the fake world.
+    std::unique_ptr<mod::enemypuppet::Glue> puppetGlue[2];bool puppetGlueTried[2]={false,false};
+    mod::enemypuppet::Glue* puppetGlueGet(bool world);
+    void tickPuppetFreeze(uint64_t now,bool world);
+    // A camp's say in who holds its members (authority_camp.h, config group_enemy_camp_gate): the gate for Table::decide of the members of one group.
+    struct CampMember {uint64_t key=0,actor=0;std::array<double,3> at{};bool loaded=false;};
+    std::map<uint64_t,mod::authority::camp::FlipWindow> campFlips;
+    std::optional<mod::authority::CampGate> campGate(uint64_t group,const std::vector<CampMember>&,const std::vector<mod::authority::Sam>&,uint64_t now);
+    void campNoted(uint64_t group,uint64_t now){campFlips[group].add(now);}
     void tickPuppets(uint64_t now,bool worldOnly=false);   // the registry's trap members, or (worldOnly) the world's MULEs alone: every tick, whatever the registry is doing
     void ensureLeashApis();                         // the teleport and the AI calls the walking kinds and the puppets use, once (not before the registry is set up)
     void tickWorldMules(uint64_t now,std::vector<mod::trapsteer::Member>& mine,std::set<uint64_t>& authKeys,std::vector<mod::authority::Sam>& sams,bool& samsRead);

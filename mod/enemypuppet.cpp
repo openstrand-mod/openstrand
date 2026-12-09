@@ -30,6 +30,13 @@ void Puppet::release(const Frame& f,const Env& env,Lease why){
         if(ops_.postRequired)ops_.postRequired(false);
 #endif
         restoreWeapon();
+        // Occupied{0} runs the actor's cutscene hold (vt+0x138), which hides and sleeps it: a copy that was shown and awake is shown and awake again.
+#ifndef MUTANT_PUPPET_ENGINE_NO_UNHIDE
+        if(ops_.view){const View now=ops_.view();
+            if(now.realized&&!now.dead&&(now.hidden||now.asleep)&&!(f.have&&f.dead)){
+                if(now.hidden&&ops_.setHidden)ops_.setHidden(false);
+                if(now.asleep&&ops_.setAsleep)ops_.setAsleep(false);}}
+#endif
     }
     // The authority's copy is dead (or hidden, when asked): ours is not given back alive.
     if(releaseAs(f.have&&f.dead)==ReleaseAs::HideSleep||(why==Lease::ReleaseOwnerHidden&&env.hideWhenOwnerHidden)){
@@ -113,7 +120,7 @@ Out Puppet::step(const Frame& f,const Env& env){
     unsigned recent=0;for(double t:teleports_)if(env.now-t<bossmirror::NotHoldWindowMs)++recent;
     if(notHolding(err,recent)){release(f,env,Lease::ReleaseNotHolding);out.lease=Lease::ReleaseNotHolding;out.act=Act::Released;return out;}
     const Drive d=band(err,yawErr,env.now,lastTeleport_);
-    if(d!=Drive::None&&ops_.place&&ops_.place(f.pos,f.yaw,d==Drive::Teleport)){
+    if(d!=Drive::None&&!env.noPlace&&ops_.place&&ops_.place(f.pos,f.yaw,d==Drive::Teleport)){
         ++counters_.places;out.act=Act::Placed;
         if(d==Drive::Teleport){lastTeleport_=env.now;teleports_[tHead_]=env.now;tHead_=(tHead_+1)%bossmirror::NotHoldTeleports;++counters_.teleports;}
     }
@@ -133,6 +140,11 @@ void Fleet::tick(const std::vector<Member>& members,const FleetEnv& fe){
     for(auto it=p_.begin();it!=p_.end();){
         bool listed=false;for(const auto& m:members)if(m.key==it->first){listed=true;break;}
         if(listed){++it;continue;}
+        // A copy this game stopped following is given back when it can still be read (a freed actor reads as not ours: nothing is posted).
+        if(it->second.puppet.frozen()){
+            auto ops=opsFor_?opsFor_(it->first):std::nullopt;
+            if(ops){it->second.puppet.bind(*ops);Env env;env.now=fe.now;env.off=true;Frame f;it->second.puppet.step(f,env);}
+        }
         it->second.puppet.forget("no longer followed");add(it->second.puppet.counters());it=p_.erase(it);
     }
     // The slot book: the nearest loaded members of members this game does not hold.
@@ -153,7 +165,7 @@ void Fleet::tick(const std::vector<Member>& members,const FleetEnv& fe){
         }else it->second.puppet.bind(*ops);
         Env env;env.now=fe.now;env.hold=hold_==1;env.off=fe.off;env.mine=m.mine;env.ownerDown=m.ownerDown;env.distM=m.distM<0?1e9:m.distM;
         env.ownerSamM=m.ownerSamM;env.ownerFarM=fe.ownerFarM;env.interested=slotted;env.slotFree=slotted;env.hideWhenOwnerHidden=fe.hideWhenOwnerHidden;
-        env.farOnly=!slotted&&!it->second.puppet.frozen();
+        env.noPlace=m.noPlace;env.farOnly=!slotted&&!it->second.puppet.frozen();
         if(parked)++far;
         const Counters before=it->second.puppet.counters();
         it->second.puppet.step(m.frame,env);

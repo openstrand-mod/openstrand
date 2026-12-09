@@ -44,6 +44,8 @@ private:
 // bit 21: enemies.h Asleep). A relayed restrain adds the amount to the authority's gauge, clamped to the maximum; a gauge that is not a finite
 // number in [0, max], or a maximum that is not a finite positive number, is left alone. A gauge at the maximum that decays (+0x6d4) is refilled
 // to the maximum so the next tick does not undo the tie.
+// The damage component's offsets (static: the fill is `[c+0x1f8]=[c+0x1e8]` at 0x2b26584 in the update 0x2b26320, the decay 0x2b25bb0 reads +0x20c and +0x6d4).
+constexpr uint64_t GaugeMax=0x1e8,GaugeValue=0x1f8,GaugeRate=0x20c,GaugeDecaysFull=0x6d4;
 struct Gauge {float value=0,max=0;bool decaysFull=false;};
 struct Fill {bool ok=false;float value=0;bool tied=false;};
 inline Fill fill(const Gauge& g,float amount){

@@ -64,6 +64,7 @@ struct Env {
     double ownerSamM=-1,ownerFarM=0;
     bool interested=true,slotFree=true;
     bool hideWhenOwnerHidden=false;   // the authority's copy is hidden: ours is hidden and asleep when given back (off by default)
+    bool noPlace=false;               // the pose stream places the copy (enemyAnimPlaces): the lease and the freeze apply, the placing does not
     bool farOnly=false;               // an unloaded copy beyond the slot book: only the far placement applies
 };
 struct Counters {uint64_t freezes=0,releases=0,forgotten=0,places=0,teleports=0,holds=0,refusals=0,farPlaces=0,farRestores=0,weaponRestores=0,failed=0;};
@@ -95,6 +96,7 @@ struct Member {
     uint64_t key=0;
     Frame frame;
     double distM=-1;               // this game's porter to the copy (-1 unknown)
+    bool noPlace=false;            // placed by the pose stream
     bool loaded=true;              // the copy is realized here (an unloaded one is only parked: FleetEnv::farReachM)
     bool mine=false;               // this game holds it
     bool ownerDown=false;

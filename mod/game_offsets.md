@@ -14222,7 +14222,10 @@ Together, native/mod/enemy_sync.cpp@937adbe)" or "(... enemy_combat.cpp@937adbe)
 - **The hit.** The entity OnHit `0x2349a10` is a 24-byte stub shared by 82 classes; a MULE's hit is caught in
   `DSMuleDamageComponent::OnMsgDamage` `0x2b020f0` (thunk `0x2b2d250`, verified), which dedupes the serial, drops a hit while the immune bit is
   set and skips attack `0x180` (from Stranded Together, native/mod/enemy_combat.cpp@937adbe).
-- **Tie gauge (partner, unverified)**: the damage component's `+0x1f8` gauge, `+0x1e8` its maximum, `+0x6d4` the full-gauge-decays flag, `+0x20c`
-  the rate; actor `+0xea4` bit 21 is tied (the mod's `enemies::Asleep`; the partner's "restrained").
+- **Tie gauge (static, checked in the atlas 2026-12-10; not live)**: the damage component's `+0x1f8` gauge and `+0x1e8` its maximum. The fill is
+  `mov eax,[rsi+0x1e8]; mov [rsi+0x1f8],eax` at `0x2b26584` (inside `0x2b26320`, called from `0x2b23440`, which sits in the MULE damage
+  component's code); the decay function `0x2b25bb0` reads `+0x1f8`, `+0x20c` (the rate) and `+0x6d4` (the full-gauge-decays flag). The class name of
+  the owner is not in the atlas. The offsets match the partner's (from Stranded Together, native/mod/enemy_combat.cpp@937adbe); actor `+0xea4` bit 21
+  is tied (the mod's `enemies::Asleep`; the partner's "restrained").
 - **Not established:** that Occupied{1} freezes a MULE of a camp in the live game (the partner reports it for its own build); the tie gauge
   addresses; whether a MULE in a vehicle can be frozen.
