@@ -96,6 +96,27 @@ int main(){
         CHECK(launcherMode(true,true,500,0,1)==Launcher::Native&&launcherMode(true,true,500,2,0)==Launcher::Native);   // nobody known: the game's own
         CHECK(shellSent(1,1,10,0)&&!shellSent(2,1,10,0)&&!shellSent(0,0,10,0)&&!shellSent(1,1,400.1,0)&&shellSent(1,1,400,0)&&!shellSent(1,1,10,16)&&!shellSent(1,1,-1,0));
         CHECK(std::strcmp(warName(500),"WW1")==0&&std::strcmp(warName(520),"Vietnam")==0); }
+    // On the shot channel: told apart by the magic, one rate shared in turns, a per-source table, a bounded queue.
+    {   Sample a=sample(7,1);auto th=encode(&a,1);const uint8_t sh[10]={'S','H',1,1,0,0,0,0,0,0};
+        CHECK(isThrowPayload(th.data(),th.size())&&!isThrowPayload(sh,sizeof sh)&&!isThrowPayload(nullptr,0)&&!isThrowPayload(th.data(),1));
+        const uint8_t tx[2]={'T','X'};CHECK(!isThrowPayload(tx,2));
+        CHECK(shotMaySend(false,Sent::Shot)&&shotMaySend(true,Sent::Throw)&&shotMaySend(true,Sent::None)&&!shotMaySend(true,Sent::Shot));   // a throw waits one turn at most
+        Channel c;
+        for(unsigned i=0;i<Channel::OutMax+10;++i)c.queue(sample(uint16_t(i),1));
+        CHECK(c.counters().queued==Channel::OutMax&&c.counters().queueFull==10&&c.waiting());
+        size_t n=0;auto p=c.peek(n);std::vector<Sample> back;
+        CHECK(n==MaxSamples&&decode(p.data(),p.size(),back)&&back.size()==MaxSamples&&back[0].id==0&&back[15].id==15);
+        c.sent(n);size_t m=0;auto q=c.peek(m);CHECK(decode(q.data(),q.size(),back)&&back[0].id==16&&c.counters().sentSamples==16);
+        Sample bad=sample(1,1,Kind::None);c.clearOut();c.queue(bad);size_t b=0;CHECK(c.peek(b).empty()&&b==1);c.dropUnencodable();CHECK(!c.waiting());
+        // Receiving: a strict decode per payload, each source with its own ids.
+        Channel r;Sample s1=sample(7,1);auto pay=encode(&s1,1);
+        CHECK(r.receive(10,pay.data(),pay.size(),1000)&&r.receive(11,pay.data(),pay.size(),1000));
+        CHECK(r.table().live()==2&&r.table().sources()==2&&r.counters().heardSamples==2&&r.counters().started==2);     // two players' throw 7 are two throws
+        CHECK(r.receive(10,pay.data(),pay.size(),1010)&&r.counters().dups==1);                                      // the same sequence again
+        CHECK(!r.receive(10,sh,sizeof sh,1000)&&!r.receive(10,pay.data(),pay.size()-1,1000)&&r.counters().badPayload==2&&r.table().live()==2);
+        Sample e=sample(7,2,Kind::Lethal,Type::End);auto ep=encode(&e,1);CHECK(r.receive(10,ep.data(),ep.size(),1100)&&r.counters().ended==1&&r.table().live()==1);
+        CHECK(r.expire(1100+StaleMs+1)==1&&r.table().live()==0);r.forget(11);CHECK(r.table().sources()==1);
+    }
     if(!failures)std::puts("throw rules checks passed");
     return failures?1:0;
 }

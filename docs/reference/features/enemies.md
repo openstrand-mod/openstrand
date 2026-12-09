@@ -308,7 +308,11 @@ space; mutants BAGGAGEGATE_POST, OFF, AUTHORITY, BACK).
 
 ## Thrown items and war shells (rules only)
 
-Not wired to the game yet. `mod/throwrules.h` holds the pure rules, tested without a game (`throwrules_test.cpp`, ten mutants):
+The channel is wired (`Runtime::tickThrows`, row "tickThrows" of the tick table, with `shot_sync`; `tickShots` hands every SHOTTED payload with the magic `TH`
+to `throwrules::Channel`, which decodes it strictly into the per-source table, and the samples a game queues go out as SHOT 118 in turn with the shots, one
+shared rate: a shot goes first unless a throw is waiting and the last payload sent was a shot). Nothing makes throws yet: the detours on the throwables that
+call `Channel::queue`, the props drawn from the table and the launcher hold are not built, so on the wire nothing changes until they are. The log says
+`THROWS sent .. heard ..` every 30 s once anything is heard or sent. `mod/throwrules.h` holds the pure rules, tested without a game (`throwrules_test.cpp`, 14 mutants, the channel's four among them):
 
 - **Thrown items on the other screens.** Grenades, blood, electric, smoke and EX grenades, launcher shells, a MULE's spear and war shells are entities of
   their own, not bullets, so the shot replay does not carry them. The thrower's game streams the flight as samples inside the shot channel's

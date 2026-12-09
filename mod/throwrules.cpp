@@ -1,4 +1,5 @@
 #include "throwrules.h"
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 namespace mod::throwrules {
@@ -248,5 +249,51 @@ bool shellSent(uint64_t authority,uint64_t self,double dist,unsigned live,unsign
     if(!authority||authority!=self)return false;
 #endif
     return dist>=0&&dist<=ShellSendM&&live<liveMax;
+}
+// ---- On the shot channel ----------------------------------------------------------------------------------------------------------------
+bool isThrowPayload(const uint8_t* d,size_t n){
+#ifndef MUTANT_THROW_CHAN_MAGIC
+    return d&&n>=2&&d[0]=='T'&&d[1]=='H';
+#else
+    return d&&n>=1;
+#endif
+}
+bool shotMaySend(bool throwWaiting,Sent last){
+#ifndef MUTANT_THROW_CHAN_TURN
+    return !(throwWaiting&&last==Sent::Shot);
+#else
+    (void)throwWaiting;(void)last;return true;
+#endif
+}
+bool Channel::queue(const Sample& s){
+#ifndef MUTANT_THROW_CHAN_CAP
+    if(out_.size()>=OutMax){++c_.queueFull;return false;}
+#endif
+    out_.push_back(s);++c_.queued;return true;
+}
+std::vector<uint8_t> Channel::peek(size_t& samples) const {
+    samples=std::min<size_t>(out_.size(),MaxSamples);
+    if(!samples)return {};
+    return encode(out_.data(),samples);
+}
+void Channel::sent(size_t n){
+    n=std::min(n,out_.size());c_.sentSamples+=n;out_.erase(out_.begin(),out_.begin()+long(n));
+}
+void Channel::dropUnencodable(){
+    const size_t n=std::min<size_t>(out_.size(),MaxSamples);out_.erase(out_.begin(),out_.begin()+long(n));
+}
+bool Channel::receive(uint64_t source,const uint8_t* d,size_t n,double now){
+    std::vector<Sample> got;
+    if(!isThrowPayload(d,n)||!decode(d,n,got)){++c_.badPayload;return false;}
+    for(const auto& s:got){
+        ++c_.heardSamples;
+#ifndef MUTANT_THROW_CHAN_SOURCE
+        const Rx r=table_.apply(source,s,now);
+#else
+        const Rx r=table_.apply(0,s,now);
+#endif
+        if(r==Rx::Started)++c_.started;else if(r==Rx::Ended)++c_.ended;else if(r==Rx::Dup)++c_.dups;else if(r==Rx::Full)++c_.full;
+    }
+    return true;
 }
 }

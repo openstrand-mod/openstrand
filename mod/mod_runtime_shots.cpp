@@ -51,13 +51,14 @@ void Runtime::tickShots(uint64_t now){
         if(haveMe)ss::anchorShot(s,myRoot,myYaw);
         if(st.out.size()>=ShotsState::OutMax)st.out.erase(st.out.begin());
         st.out.push_back(s);}
-    if(online&&!st.out.empty()){
+    if(online&&!st.out.empty()&&mod::throwrules::shotMaySend(st.throws.waiting(),st.lastSent)){
         const size_t n=std::min<size_t>(st.out.size(),sr::MaxShots);
         const auto payload=sr::encode(st.out.data(),n);
         if(payload.empty())st.out.erase(st.out.begin(),st.out.begin()+long(n));   // a shot that does not encode never will
-        else if(crowd->client().shot(payload.data(),payload.size(),now)){st.sent+=n;st.out.erase(st.out.begin(),st.out.begin()+long(n));}}
+        else if(crowd->client().shot(payload.data(),payload.size(),now)){st.sent+=n;st.lastSent=mod::throwrules::Sent::Shot;st.out.erase(st.out.begin(),st.out.begin()+long(n));}}
     // ---- Theirs: heard, deduped, rate capped and queued per source ----
     if(online)for(auto& n:crowd->client().takeShots()){
+        if(mod::throwrules::isThrowPayload(n.payload.data(),n.payload.size())){st.throws.receive(n.player,n.payload.data(),n.payload.size(),double(now));continue;}   // a thrown item's samples
         std::vector<sr::Shot> shots;
         if(!sr::decode(n.payload.data(),n.payload.size(),shots)){++st.badPayload;continue;}
         if(st.sources.size()>=ShotsState::SourcesKept&&!st.sources.count(n.player))continue;
@@ -91,5 +92,21 @@ void Runtime::tickShots(uint64_t now){
         note(("SHOTS sent "+std::to_string(st.sent)+" heard "+std::to_string(st.heard)+" replayed "+std::to_string(st.replayed)+" refused "+std::to_string(st.refused)+r
             +" dupes "+std::to_string(st.dupes)+" rate-dropped "+std::to_string(st.rateDropped)+"; hits dropped "+std::to_string(s.droppedHits)+", BT reactions "+std::to_string(s.btDropped)
             +", on our Sam dropped "+std::to_string(s.samDropped)+"\n").c_str());}
+}
+void Runtime::tickThrows(uint64_t now){
+    if(!config.shotSync||!crowd)return;
+    auto& st=*shotsState;auto& th=st.throws;
+    const bool online=crowd->client().online();
+    if(!online){th.clearOut();return;}
+    th.expire(double(now));
+    if(th.waiting()){
+        size_t n=0;const auto payload=th.peek(n);
+        if(payload.empty())th.dropUnencodable();   // samples that do not encode never will
+        else if(crowd->client().shot(payload.data(),payload.size(),now)){th.sent(n);st.lastSent=mod::throwrules::Sent::Throw;}}
+    const auto& c=th.counters();
+    if(now>=st.throwsNotedAt+30000&&(c.sentSamples||c.heardSamples||c.badPayload)&&c.heardSamples+c.badPayload!=st.throwsNotedHeard){
+        st.throwsNotedAt=now;st.throwsNotedHeard=c.heardSamples+c.badPayload;
+        note(("THROWS sent "+std::to_string(c.sentSamples)+" heard "+std::to_string(c.heardSamples)+" (started "+std::to_string(c.started)+", ended "+std::to_string(c.ended)+", dupes "+std::to_string(c.dups)
+            +") live "+std::to_string(th.table().live())+" bad payloads "+std::to_string(c.badPayload)+"\n").c_str());}
 }
 }

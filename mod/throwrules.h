@@ -91,6 +91,33 @@ public:
 private:
     std::map<uint64_t,std::array<Throw,PerSourceMax>> by_;
 };
+// ---- On the shot channel ----------------------------------------------------------------------------------------------------------------
+// Both payloads travel as SHOT 118 / SHOTTED 119 and are told apart by their magic. One client rate serves both ("SH" and "TH"), so the two
+// senders take turns: a shot payload goes first unless a throw is waiting and the last payload sent was a shot.
+bool isThrowPayload(const uint8_t* data,size_t n);
+enum class Sent:uint8_t{None,Shot,Throw};
+bool shotMaySend(bool throwWaiting,Sent last);
+// What a game does with throws on the channel: the samples its own world made waiting to go out, and every other player's throws taken in.
+// The detour on the throwables (not built yet) calls queue(); the prop drawing (not built yet) reads table().
+struct ChannelCounters {uint64_t queued=0,queueFull=0,sentSamples=0,badPayload=0,heardSamples=0,started=0,ended=0,dups=0,full=0;};
+class Channel {
+public:
+    static constexpr size_t OutMax=64;
+    bool queue(const Sample&);                                  // false when the queue is full (the oldest stays; the new sample is lost)
+    bool waiting() const {return !out_.empty();}
+    std::vector<uint8_t> peek(size_t& samples) const;           // the payload of the next up to MaxSamples samples (empty: none, or they do not encode)
+    void sent(size_t samples);                                  // the client took them
+    void dropUnencodable();                                     // peek() found the next samples do not encode: they never will
+    void clearOut(){out_.clear();}
+    // One SHOTTED payload from `source` whose magic is "TH": decoded strictly and applied. false: not taken.
+    bool receive(uint64_t source,const uint8_t* data,size_t n,double nowMs);
+    unsigned expire(double nowMs){return table_.expire(nowMs);}
+    void forget(uint64_t source){table_.forget(source);}
+    const Table& table() const {return table_;}
+    const ChannelCounters& counters() const {return c_;}
+private:
+    std::vector<Sample> out_;Table table_;ChannelCounters c_;
+};
 // ---- Whose hit is it ------------------------------------------------------------------------------------------------------------------------
 // The game names no attacker for a thrown case or a grenade's blast. Cargo attacks 0x104..0x106 (a swung or thrown case): the porter within
 // CargoM of the target. A throwable's blast: the porter whose throw came within BlastM of the target in the last BlastMs. When two porters

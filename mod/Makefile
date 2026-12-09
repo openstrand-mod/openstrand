@@ -1128,7 +1128,7 @@ baggagegate-test: build/baggagegate-test
 test: baggagegate-test
 # Thrown items on the other screens and the war sections' shells (throwrules.h): the payload, the per-source table, whose hit, the launcher authority.
 THROWRULES_SRC = throwrules_test.cpp throwrules.cpp
-THROWRULES_MUTANTS = THROW_NAN THROW_PUPPET THROW_PREDICT_CAP THROW_FAR THROW_DEDUPE THROW_STALE THROW_CREDIT_AMBIGUOUS THROW_HOLD THROW_FREEZE_AUTH THROW_SHELL_ANY
+THROWRULES_MUTANTS = THROW_NAN THROW_PUPPET THROW_PREDICT_CAP THROW_FAR THROW_DEDUPE THROW_STALE THROW_CREDIT_AMBIGUOUS THROW_HOLD THROW_FREEZE_AUTH THROW_SHELL_ANY THROW_CHAN_MAGIC THROW_CHAN_TURN THROW_CHAN_CAP THROW_CHAN_SOURCE
 build/throwrules-test: $(THROWRULES_SRC) throwrules.h | build
 	$(CXX) $(FLAGS) $(THROWRULES_SRC) -o $@
 throwrules-test: build/throwrules-test
