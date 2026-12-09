@@ -166,6 +166,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "crowd.h"
 #include "fights.h"
 #include "storyboss.h"
+#include "bossmirror_glue.h"
 #include "bossstate.h"
 #include "unitcensus.h"
 #include "godmode.h"

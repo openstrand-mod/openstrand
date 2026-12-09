@@ -15,7 +15,11 @@ bool Table::track(uint64_t key,uint64_t owner,uint64_t now,uint64_t group,double
         return false;   // the mutant: a new spawn keeps the old one's authority
 #endif
     }
-    Entry e;e.player=owner;e.heardAt=now;e.group=group;e.reach=reach;e.spawn=spawn;t_[key]=e;return true;
+    Entry e;e.player=owner;e.heardAt=now;e.group=group;e.reach=reach;e.spawn=spawn;
+#ifndef MUTANT_AUTHORITY_KEEP_FORGETS_EPOCH
+    if(auto r=retired_.find(key);r!=retired_.end())e.epoch=r->second;
+#endif
+    t_[key]=e;return true;
 }
 namespace {
 // A score at a later time: halved every ThreatHalfMs; a report that arrives from the past (delayed) does not grow it.
@@ -46,7 +50,12 @@ void Table::heard(uint64_t key,uint64_t from,uint8_t epoch,uint64_t now){
     Entry& e=it->second;
     if(from==e.player&&epoch==e.epoch){e.heardAt=now;return;}
 #ifndef MUTANT_AUTHORITY_EPOCH_IGNORED
-    const bool wins=later(epoch,e.epoch)||(epoch==e.epoch&&
+#ifndef MUTANT_AUTHORITY_SILENT_KEEPS
+    const bool silent=from!=e.player&&e.player&&now>e.heardAt+StaleMs;
+#else
+    const bool silent=false;
+#endif
+    const bool wins=silent||later(epoch,e.epoch)||(epoch==e.epoch&&
 #ifndef MUTANT_AUTHORITY_TIE_HIGHEST
         from<e.player
 #else
@@ -187,7 +196,12 @@ Why Table::decide(uint64_t key,const std::optional<Vec3>& place,const std::vecto
     claim(e,self,now);return unable?Why::Unable:hit?Why::Threat:Why::Nearer;
 }
 void Table::pin(uint64_t key,uint64_t player){auto it=t_.find(key);if(it!=t_.end()){it->second.pin=player;it->second.candidate=0;}}
-void Table::keep(const std::set<uint64_t>& keys){for(auto it=t_.begin();it!=t_.end();)if(keys.count(it->first))++it;else it=t_.erase(it);}
+void Table::keep(const std::set<uint64_t>& keys){
+    for(auto it=t_.begin();it!=t_.end();){
+        if(keys.count(it->first)){++it;continue;}
+        if(!retired_.count(it->first))retiredOrder_.push_back(it->first);
+        retired_[it->first]=it->second.epoch;it=t_.erase(it);}
+    while(retiredOrder_.size()>RetiredMax){retired_.erase(retiredOrder_.front());retiredOrder_.pop_front();}}
 Step puppetStep(const Vec3& here,const Vec3& goal,uint64_t dtMs,double yaw,int seen){
     Step s;s.yaw=yaw;s.to=here;
     const double dx=goal[0]-here[0],dy=goal[1]-here[1],dz=goal[2]-here[2],d=std::hypot(dx,dy);

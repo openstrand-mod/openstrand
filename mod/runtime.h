@@ -1586,7 +1586,7 @@ struct Runtime final {
     mod::roads::Api roadApi;bool roadTried=false;
     std::function<uint32_t(const mod::voidout::Crater&)> voidAdd;
     mod::bts::GazerSync gazerSync;std::function<void(const mod::bts::Catcher&,float)> btHurt;
-    std::function<void(uint64_t)> btDestroy;std::function<void(uint8_t)> btCatcher;uint64_t btApplied=0;bool btTried=false;
+    std::function<void(uint64_t)> btDestroy;std::function<void(uint64_t,uint32_t)> btDestroyAs;std::function<void(uint8_t)> btCatcher;uint64_t btApplied=0;bool btTried=false;
     mod::enemies::Sync enemySync;std::function<void(uint64_t,uint8_t)> enemyDefeat;
     mod::enemies::CampSync campSync;std::function<void(const std::array<uint8_t,16>&)> campAlert;
     uint64_t enemyApplied=0;bool enemyTried=false;std::map<uint64_t,uint64_t> enemyRetry;
@@ -1602,6 +1602,8 @@ struct Runtime final {
     // Story bosses fought together (storyboss.h): config `group_bosses`, over the broadcast client's fight channel
     // (FightInfo::kind 110..114). Nearest player owns boss health, participants send cumulative damage events, owner
     // mirrors health back with rate and threshold; unsupported boss types are refused safely and logged.
+    std::unique_ptr<mod::bossmirror::Glue> bossGlue;bool bossGlueTried=false;   // the shared boss copy, the real hits and the catcher finish (bossmirror_glue.h)
+    mod::bossmirror::Glue* bossGlueGet();
     std::unique_ptr<mod::storyboss::StoryBoss> storyBoss;uint64_t storyBossReadAt=0;bool storyBossTold=false,storyBossUnitsDumped=false;
     std::vector<std::u16string> storyLines;   // story and group decisions, held until the notice API is ready
 #ifdef MOD_FAKE_NETWORK

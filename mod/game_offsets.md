@@ -2227,6 +2227,47 @@ Pinned build 13300582 (SHA-256 checked), objdump, `.pdata` bounds and rel32/poin
   be written (the catcher would be unkillable); the mod leaves 0.05.
 - A cleared sphere is {x, y, encounter radius, countdown from 300}; it goes when the countdown ends.
 
+## A shown fight brought at the owner's place
+
+**Evidence:** Static (build 13300582); the territory finding and the late cleared sphere seen live (2026-12-06, three games
+in order 15's BT area). The bring itself is new and not yet seen live.
+
+- The catcher command 0 (BringCatcher, `0x2a928c0`) starts a fight around the caller's own porter: it leaves when a fight
+  runs (`0x2a15050(manager)`) or the porter stands in a cleared sphere (`0x2a158e0(manager, place)`), then calls
+  `0x29fafb0(manager, request, 8, 0, 1)` with request = the place (3 doubles) followed by the 36 bytes of the default
+  rotation at `image+0x4591d70` (an identity 3x3 of floats). The game picks the territory that holds the place
+  (`0x2a0b790`, the territory's sphere or shape); with none nothing starts.
+- The returned id's low 21 bits name the actor (`0x22fa980(*(image+0x7bbb8c0), id & 0x1fffff)`). When it is a catcher
+  actor (vtable `image+0x3daf3e8`) the command sets actor `+0xe0` bit 47 and the manager's `+0x112` (and `+0x111` when
+  `+0x110` is set). nativeBring (bts.cpp) does the same at a place of the caller's.
+- Territories: manager `+0x308` count, `+0x310` pointers; a territory's `+0x20` centre (3 doubles), `+0x80` radius
+  (float), `+0x1e0` shape. Order 15's area NW of Capital Knot City is centred near 914,1211 with radius 160: two
+  visitors 164 and 170 m from the centre got no fight from command 0 while the owner, 132 m away, fought one. A visitor's
+  copy is therefore brought at the owner's place (the fight's announced place), asked again every 2 s while the visit lasts.
+- The cleared sphere comes a few seconds after the catcher's life reaches zero (the death animation), not with it: the
+  fight reads as ended without a clear for that time. A fight that ends with its catchers at 1% or less waits up to 10 s
+  for the sphere before it is called lost.
+
+## A gazer's defeat cause
+
+**Evidence:** Static (DSGazerGameActor::vfunc_28 at `0x2995210`, build 13300582); the cause seen live 2026-12-07 (the
+kill fact set in all three games).
+
+- When a gazer's life (`+0x180`) falls to zero after being above it (the previous life is kept at `+0x2b0`), its update
+  sends MsgMissionNpcDefeat and then MsgMissionGameActorNotify with identifier `0x70961472` and Parameter0 = actor
+  `+0xcc`, the cause of the last damage (`0x523d4dc0` hematic; the update also compares `0x74fb05ee`, `0x1322187` and
+  `0x5414860d`).
+- A mission's script matches the cause: order 15 counts its gazer kill only with the hematic cause after its walk-in fact.
+- When the gazer is removed (DSGazerGameActor::vfunc_30, `0x2996f01`) with its life at zero or below, `0x29a3670` sends the
+  death notify (identifier `0x1b2cbb70`; order 15 then writes todo 02) only when the actor's flags `+0x1b4` have none of
+  `0x8400100` and actor `+0xd0` (the last attacker's id; `0x1fffff` none) equals the local player's id, which the actor
+  manager's vfunc `+0x40` (`0x2f0fe20`) reads from `image+0x7bfcfc8` (0 in every game seen). Live 2026-12-07: with the
+  cause alone the other games set the kill fact but not todo 02; their +0xd0 was still `0x1fffff`.
+- The mod destroys a gazer by writing its life to zero, so the other games' notify carried their own `+0xcc`. The killer's
+  game now sends the cause as a small code with the gazer event (2 hematic, 3 to 5 the others, 1 unknown), and the
+  receiving games write it to `+0xcc`, and their own player's id to `+0xd0`, before the life (bts.cpp causeCode,
+  nativeDestroyAs). Old mods send 1, which leaves the receiving game's own cause and attacker.
+
 ## BTs: the gazer and catcher managers
 
 **Evidence:** Static; the reads confirmed live (2026-11-12).
@@ -14123,3 +14164,44 @@ Live check that settles the layout: in a BT or timefall area with crystals in si
 Expected: rows with `entity=crystal` near the visible crystals (`vtable=0x3dec128`), `d=` falling as the porter walks to
 one, and after taking it the row gone and `gone=` up by one (or the entry freed). `crystals unavailable: collectible
 manager vtable differs` or no rows where crystals are visible disproves the layout.
+
+## Shared boss copy: the calls (static)
+
+**Evidence:** static only (2026-12-09); nothing here has run in a game. The sequences and addresses were first published by
+Stranded Together (TrollTaylor, pinned commit `937adbe`) and checked against this executable (RVA = their VA minus
+`0x140000000`). Layout constants: `boss_layout.h`; the pins that check each call's first bytes: `bossmirror.cpp`,
+`bossmirror_hook.cpp`, `damageapply.cpp`. Features: [The shared boss copy](../docs/reference/features/story-bosses.md#the-shared-boss-copy).
+
+- **Freeze** (from Stranded Together, native/mod/enemy_sync.cpp, native/mod/boss_share.cpp@937adbe): a message object whose first qword is
+  the vtable `0x3cfc0b8` (`MsgGameActorSequenceOccupied`, constructor `0x22fd130`) and whose byte `+0x10` is the flag is posted with
+  `PostToActor` (`0x22fb870`; arguments: the actor manager `*(image+0x7bbb8c0)`, the actor id, the message, 1). Cliff's handler
+  `0x2ff2660` sets `+0x1f8` bit 14; Higgs's (thunk `0x2ff2a40`, body `0x2fd57f0`) sets `+0x150` bit 0x20. Flag 1 shows and wakes the
+  actor (vt+0x48 and vt+0x50), so it is never posted for a hidden or asleep copy; flag 0 runs vt+0x138, which hides the actor during
+  a cutscene. `DSCatcherGameActor` has no handler: a catcher cannot be frozen this way.
+- **Place** (same sources): the actor's vt+0x10 (Cliff `0x2fe3550`, Higgs the generic `0x22f8aa0`) takes a 60-byte transform (3 doubles,
+  then 9 floats; yaw is `atan2(m[1][1], m[1][0])`), followed by `Entity_ExportedSetWorldTransform` (`0x2361ea0`) on the entity; for a
+  jump the actor teleport vt+0x40 (`0x22f8d90`) alone. Hide: vt+0x48 (Cliff `0x2fc58b0`, Higgs `0x2fc58e0`); sleep: vt+0x50
+  (`0x22f7fe0`, Higgs `0x2fdd890`); the bits are the actor's `+0x88` bits 0 and 1.
+- **Life** (from Stranded Together, native/mod/boss_share.cpp@937adbe): Cliff life `+0x160` out of `[actor+0xb8]+0x20`, state `+0x1f4` (2: his
+  death `0x2fbcb20` ran), phase `+0x1fc`; Higgs life `+0x158`, phase byte `+0x154`, the full life of phase p at `+0x160+4p`, the phase-2
+  latch `+0x174`. `+0x1f8` bit 12 on Cliff multiplies damage by 0.1 and floors his life at 1.
+- **Gauge** (from Stranded Together, native/mod/boss_share.cpp@937adbe): the life function `0x2fe9c10` posts a `MsgMissionGameActorNotify` (vtable
+  `0x3da5df0`, built by `0x240b760`): `+0x18` = 0x17, `+0x1c` = the HUD id (`[damage component+0x58]+0x314`, else 0x1fffff),
+  `+0x20` = 0x34d394f, `+0x24` = life, `+0x28` = max (ints), `+0x30` = 0, with `0x33bacf0([image+0x7c0afd8], msg, 0, 0)` and the
+  destructor `0x19f0360`. Higgs's HUD reads his own meter, so no gauge is posted for him.
+- **The two appliers** (from Stranded Together, native/mod/boss_share.cpp, native/mod/enemy_combat.cpp@937adbe): Cliff `0x2fb6fb0(component, entry)`: life
+  damage float `+0`, stamina `+8`, attack u16 `+0xc`, hit point `+0x50`; the actor is `[component+0x60]`; void. Higgs `0x2fea2e0(component,
+  entry)`: life damage float `+0x40`, kind `+0x68` (6: his phase-2 special), the entity `[component+0x48]`; his caller `0x2fdb010` reads
+  the attack u16 at `entry+0x5c`. Prologues: Cliff 13 bytes `48 89 5c 24 20 56 48 81 ec 80 00 00 00`, Higgs 15 bytes `48 89 5c 24 10
+  48 89 6c 24 18 48 89 74 24 20`; neither holds a RIP-relative byte.
+- **The game's own hit** (from Stranded Together, native/mod/enemy_combat.cpp, native/mod/bt_catlink.cpp@937adbe): an attack context
+  `0x298ac90(owner or 0, attack)`; its parameter block `0x294ddf0(ctx)` = `ctx+0x120` takes the attack u16 `+0x0c`, the attack
+  registry's entry `+0x18` (registry `*(image+0x7beb0f8)`, count `+0x60`, list `+0x68`, entry attack u16 `+0x20`), serial `+0x08` (boss
+  prefix `0x5b`), `+0x0e`, `+0x10`, `+0x60`, `+0x64` = 1.0f, `+0x68`, and the attacker id `+0x20`; a DamageInfo (0xb0 bytes) built by
+  `0x2314190(di, [ctx+0xe8], image+0x7bc3b80, amount, impulse, a20, -1.0, part)` with the point at `+0x80`, byte `+0x98` = 1, normal
+  `+0x50`, multiplier `+0x48`; then the receiver `entity+0x38`'s vt+0x10 (the 24-byte `Entity OnHit` stub `0x2349a10` shared by 82
+  classes), and the release `0x2463390(di+0x28)`. A catcher's finish is attack `0x168` (alternate `0x0e`), amount 100, no owner: the
+  catcher's damage apply `0x2a68da0` floors life at 0.01 unless the info's flags have 0x80 and not 0x2000 (the hematic attacks
+  `0x0e..0x10` and `0x168..0x16a`), and at life 0 sets 0x200 and posts `0x25b051a2`.
+- **Not established:** how an applier's life damage maps to a DamageInfo amount (the relay assumes they are equal); the yaw convention
+  of a placed copy; whether a real defeat can be applied to a visitor's copy with the hit path; the HUD id of Cliff's gauge on a copy.

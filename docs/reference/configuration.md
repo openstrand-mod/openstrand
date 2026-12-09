@@ -167,6 +167,8 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `group_bosses` | bool | false | Story bosses fought together, one authoritative health bar | [doc](features/story-bosses.md#story-bosses-together) |
 | `group_boss_replays` | bool | false | A private-room Boss Battle replay is shared as a story boss too | [doc](features/story-bosses.md#boss-battle-replays-as-story-bosses) |
 | `group_boss_higgs`, `group_boss_cliff` | bool | false | Experimental human story boss health readers | [doc](features/story-bosses.md#story-bosses-together) |
+| `group_boss_mirror`, `group_boss_hits`, `group_boss_finish`, `group_boss_scale` | bool | true | A visitor's copy of Cliff or Higgs follows the owner's boss; a visitor's hit reaches the owner's boss through the game's own hit path; a catcher's last hit is a real hit | [doc](features/story-bosses.md#the-shared-boss-copy) |
+| `group_boss_hits_lethal` | bool | false | A visitor's hit may take the owner's Cliff or Higgs to 0 life; off keeps it at 1 (the owner's own hit ends it) | [doc](features/story-bosses.md#the-shared-boss-copy) |
 | `group_boss_higgs_unit_rva` | integer, 8-aligned, at most 32 bits | 65190008 (`0x3e2b878`) | Higgs's actor-unit vtable RVA; 0: unknown, refuse | [doc](features/story-bosses.md#story-bosses-together) |
 | `group_boss_cliff_unit_rva` | integer, 8-aligned, at most 32 bits | 65185968 (`0x3e2a8b0`) | Cliff's actor-unit vtable RVA; 0: unknown, refuse | [doc](features/story-bosses.md#story-bosses-together) |
 | `group_footpaths` | bool | false | The game asks again for other players' walked paths when the server has new ones | [doc](features/enemies.md#the-worlds-enemies-in-group-play) |
@@ -557,6 +559,15 @@ A config names the players' own server; the players of a group meet on it:
   bare `BossBattle` with Higgs's own actor up (the Boss Battle replay 290 sets no arena flag); Cliff covers
   `MemoriesOfCliff`, `WW1` and a bare `BossBattle` with Cliff's own actor up (replays 293 and 294 set no arena flag; 292
   sets `WW1`). No stagger reader yet
+- `group_boss_mirror`, `group_boss_hits`, `group_boss_finish`: the shared boss copy (features/story-bosses.md, "The shared boss
+  copy"). **true by default.** `group_boss_mirror`: a visitor's own Cliff or Higgs is frozen with the game's own Occupied message and
+  placed at the owner's boss every tick, and its life and (Cliff's) gauge follow the owner's. `group_boss_hits`: a hit a visitor
+  lands on his copy goes to the owner's game and is applied there through the game's own hit path, once each, at most 10 a second
+  per visitor. `group_boss_finish`: a visitor whose damage reaches the end of the owner's catcher lands a real hematic hit instead
+  of leaving it at 0.05 percent. `group_boss_scale`: a relayed hit counts for 1/(1+0.5(n-1)) of its amount when n players
+  (the owner and the visitors heard in the last 2.5 s) share the boss, never below a tenth
+- `group_boss_hits_lethal`: **false by default.** A relayed hit that would take the owner's Cliff or Higgs to 0 life is refused
+  (Cliff: capped to leave 1); true lets it through
 - `group_boss_higgs_unit_rva`, `group_boss_cliff_unit_rva`: exact actor-unit vtable RVAs for the respective human boss,
   as unsigned decimal JSON numbers (aligned to 8 bytes, at most 32 bits); 0 = unknown, refuse. Higgs defaults to
   `65190008` (`0x3e2b878`, `DSHiggsGameActorUnit`, measured live in the Boss Battle replay 290); Cliff defaults to
