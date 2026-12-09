@@ -8,6 +8,9 @@
 //   feat patch RVA EXPECT NEW        the bytes NEW (hex) at RVA through the resident's patch table, only where the game
 //                                    has EXPECT; put back by the resident when this module goes. feat unpatch ID
 //   areachange state|go AREA [noaccept]|accept|stop   the area manager and the game's own area change (areachange.h)
+//   devact state|faint|gameover|boots|goto|place|stop   the game's own faint, Game Over and boots' life, a ground goto and a
+//                                    place by structure (devact.h)
+//   actorcensus [kinds=N] [radius=M] [tag=T] [nolines]   bots, carts, cargo and enemies keyed without actor ids (actorcensus.h)
 // Timers survive a reload: they are parked with the resident (kind "timer", schema 1) and claimed by the next module.
 //
 // The spawn registry (spawnfront.h, docs/design/hot-reload.md step 5): while this module is loaded it holds the
@@ -25,7 +28,9 @@
 // Rules for code here: modfeat_abi.h (no threads, no game callbacks except through host->patch, nothing parked that
 // points into this module).
 #include "modfeat_abi.h"
+#include "actorcensus.h"
 #include "areachange.h"
+#include "devact.h"
 #include "bossfront.h"
 #include "bossplace.h"
 #include "spawnfront.h"
@@ -54,6 +59,7 @@ mod::bossfront::Held boss;    // the catcher bosses' Director, while the residen
 std::string callReply;        // modfeat_call's answer, valid until the next call
 mod::areachange::Driver areaDriver;   // the running `areachange go`: dropped with the module (the game's own change goes on)
 std::vector<mod::discovery::Section> areaSections;
+mod::devact::Driver devDriver;        // the running `devact goto|place`: dropped with the module (Sam stays where he is)
 void say(const std::string& s){if(host)host->log(host->ctx,("FEAT "+s).c_str());}
 uint64_t now(){return host->now_ms(host->ctx);}
 bool hexBytes(const std::string& t,std::vector<uint8_t>& out){
@@ -125,10 +131,59 @@ int areaChange(const std::string& line){
     const auto sampler=areaSampler();
     return areaDriver.command(*c,sampler,areaApi(),areaWorldSettled(),now(),areaLog);
 }
+// devact (devact.h): the same guarded reads and pinned calls; the gate is the resident's world service, the placements are lines
+// posted to the resident's puppet.ride command file.
+mod::devact::World devWorld(){
+    mod::devact::World d;modfeat_world w{};w.size=sizeof w;
+    if(host->services&&host->services->world&&host->services->world(host->ctx,&w)==1){
+        d.lab=w.lab;d.thread=w.thread;d.settled=w.settled;d.porterKnown=w.porter_known&&w.porter;d.porter=w.porter;
+        for(int i=0;i<3;++i)d.at[i]=w.porter_at[i];
+    }
+    return d;
+}
+mod::devact::Api devApi(){
+    mod::devact::Api a;
+#ifdef _WIN32
+    const uint64_t b=host->image_base;
+    using mod::devact::Xf;
+    a.faintSpot=[b](uint64_t system,Xf* out){
+        return int(reinterpret_cast<uint64_t(*)(uint64_t,Xf*,uint8_t)>(b+mod::devact::FaintSpot)(system,out,1)&0xff)?1:0;};
+    a.faintReq=[b](uint64_t flow,const Xf& at,const Xf& wake){
+        Xf x=at,y=wake;reinterpret_cast<void(*)(uint64_t,Xf*,Xf*)>(b+mod::devact::FaintReq)(flow,&x,&y);return true;};
+    a.gameOver=[b](int reason){
+        reinterpret_cast<void(*)(uint8_t,uint8_t,uint64_t,uint8_t,uint8_t)>(b+mod::devact::GameOverCmd)(1,uint8_t(reason),0,1,0);return true;};
+    a.shoes=[b](uint64_t status,float rate){
+        reinterpret_cast<void(*)(uint64_t,float,bool)>(b+mod::devact::ShoesByRate)(status,rate,false);return true;};
+#endif
+    a.post=[](const std::string& file,const std::string& line){return host->post(host->ctx,file.c_str(),line.c_str())==1;};
+    return a;
+}
+mod::discovery::Sampler devSampler(){return areaSampler();}
+void devLog(const std::string& l){host->log(host->ctx,l.c_str());}
+int devAct(const std::string& line){
+    const auto c=mod::devact::parse(line);
+    if(!c){devLog("DEVACT usage: devact state | faint [X Y [Z]] | gameover [REASON 1..255] | boots PERCENT(0..100)|log | goto X Y [Z] | place ID | stop");return -1;}
+    const auto sampler=devSampler();
+    return devDriver.command(*c,sampler,devWorld(),devApi(),now(),devLog);
+}
+int actorCensus(const std::string& line){
+    const auto c=mod::actorcensus::parse(line);
+    if(!c){devLog("ACTORCENSUS usage: actorcensus [kinds=N(1..15)] [radius=M] [tag=T] [nolines]");return -1;}
+    modfeat_world w{};w.size=sizeof w;mod::actorcensus::World world;
+    if(host->services&&host->services->world&&host->services->world(host->ctx,&w)==1){
+        world.lab=w.lab;world.thread=w.thread;world.settled=w.settled;world.porterKnown=w.porter_known;for(int i=0;i<3;++i)world.at[i]=w.porter_at[i];}
+    if(auto why=mod::actorcensus::refusal(world);!why.empty()){devLog("ACTORCENSUS refused: "+why);return -1;}
+    const auto sampler=devSampler();
+    try{for(const auto& l:mod::actorcensus::text(mod::actorcensus::read(sampler,c->kinds,world),*c))devLog(l);}
+    catch(const std::exception& e){devLog(std::string("ACTORCENSUS failed: ")+e.what());return -1;}
+    return 1;
+}
 int run(const std::string& line){
     std::istringstream in(line);std::string verb,sub;in>>verb;
     if(verb=="unitcensus")return unitCensus(line);
     if(verb=="areachange")return areaChange(line);
+    if(verb=="devact")return devAct(line);
+    if(verb=="actorcensus")return actorCensus(line);
     if(verb!="feat")return 0;
     in>>sub;
     if(sub=="ver"){
@@ -261,7 +316,7 @@ MODFEAT_API int modfeat_attach(const modfeat_host* h) {
 #ifdef MODFEAT_TEST_NOATTACH   // hotload_host_test.cpp: a module that refuses to attach (and so holds nothing)
         return 0;
 #endif
-        host=h;timers.clear();nextId=1;held.drop();boss.drop();areaDriver=mod::areachange::Driver();areaSections.clear();
+        host=h;timers.clear();nextId=1;held.drop();boss.drop();areaDriver=mod::areachange::Driver();areaSections.clear();devDriver=mod::devact::Driver();
         claimTimers();
         takeDirector();   // first: the registry's boss family uses it
         takeRegistry();
@@ -282,7 +337,8 @@ MODFEAT_API int modfeat_command(const char* line) {
 MODFEAT_API void modfeat_tick(uint64_t t) {
     try {
         if(!host)return;
-        {const auto sampler=areaSampler();areaDriver.tick(sampler,areaApi(),areaWorldSettled(),t,areaLog);}
+        {const auto sampler=areaSampler();areaDriver.tick(sampler,areaApi(),areaWorldSettled(),t,areaLog);
+         if(devDriver.running())devDriver.tick(sampler,devWorld(),devApi(),t,devLog);}
         unsigned posted=0;
         for(auto it=timers.begin();it!=timers.end()&&posted<PostsPerTick;){
             if(it->due>t){++it;continue;}

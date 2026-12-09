@@ -15063,3 +15063,13 @@ Registry: bullet system dummy owner at registry +0x5D718 (minus 0x20). Record fi
 Live check that settles it (two games, shooter far from bystanders, assert the direct-hit source, keep a host-only AOE mutant):
 one player fires a rifle at a MULE; the other game must show the bullet leaving the shooter's body, with no damage to its own Sam
 and no extra damage to the MULE there. A replay that hurts our Sam outside hostile mode disproves the drop.
+
+## Dev actions and the actor census (H7/H8)
+
+Build 13300582. RVAs are the partner's virtual addresses minus 0x140000000; every signature below was matched byte for byte against this
+build's executable. Fields marked "partner, unverified" have not been seen in a live run of this mod yet (devact.h, actorcensus.h).
+
+- Flow manager slot 0x7c0d6c0; faint request 0x341f3d0; wake-point lookup 0x269b150; GameOver command 0x33c9a60 (its two rip operands: flow slot at +0x2e, request at +0x35); GameOver request 0x341f840 (from Stranded Together, native/mod/dev_tools.cpp@937adbe).
+- Boots: export 0x26e7460, SetShoesLifeByRate 0x2741860; item +0x368, life +0x33c, max +0x334, spare +0x330 (from Stranded Together, native/mod/dev_tools.cpp@937adbe; partner, unverified).
+- Construction point: id +0x30, type +0x34, config +0x90 (box min +0x50, max +0x60, front access +0x2d0), transform +0x468 (from Stranded Together, native/mod/dev_tools.cpp@937adbe; partner, unverified).
+- Actor census: bot and cart actor vtables 0x3dc2790 and 0x3d5f5f8, locator guid and place fields, baggage manager records (7832 slots, stride 0x240) (from Stranded Together, native/mod/actor_census.cpp@937adbe; partner, unverified).

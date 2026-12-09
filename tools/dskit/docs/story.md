@@ -27,6 +27,12 @@ own mod log. Nothing in it completes an order by request.
 | `catcher SLOT [MAX_THROWS]` | Hematic grenades at the nearest catcher until its life is 0 (`btprobe`) |
 | `crystal SLOT X Y Z` | Collects the chiral crystal at X Y Z (a `wcargo crystals` row) |
 | `area SLOT VERB [ARGS]` | The game's own area change in one game (`areachange.py`): `state`, `go AREA [noaccept]`, `accept`, `stop` |
+| `areas AREA [noaccept] [--slots 0,1,2]` | The area change in every listed game at once (`storysteps.py`) |
+| `trigger NAME [--slot N] [--followers 1,2] [--skip] [--dry]`, `recipes`, `show NAME` | A recipe of `kit/story-recipes.json`: teleport to the arrival, wait for the load fact, place Sam in the trigger volume, wait on a fact (`trigger order16`: the Port KC arrival cutscene) |
+| `steps FILE [--slot N]` | Steps from a JSON file: `facts`, `expect_fact`, `wait_fact`, `area`, `place`, `hold`, `walk_in_trigger`, `cutscene_wait`, `skip`, `note` |
+| `cutscene watch [S] \| wait begin\|end [S] \| skip SLOT [MS]` | Cutscene state of every game, waits, the skip key held (F10, 3.5 s) |
+| `devact SLOT VERB [ARGS]` | Lab dev actions (`devact.py`): `faint`, `gameover`, `boots`, `goto`, `place`, `state`, `stop` |
+| `census [SLOTS] [--kinds N] [--min-rate R]` | The actor census of every game and the match rates between them (`actorcensus.py`, `actorcompare.py`) |
 | `cmd SLOT WORDS..` | One mod command (`ds.py cmd`), the answer lines printed |
 
 `areachange.py TAG SLOT state|go AREA|accept|stop|watch SECONDS` drives the mod's `areachange` verb (the reloadable feature module, lab builds: `dskit reload SLOT LAUNCHTAG` first; [design](../../../mod/areachange.h)). `go` asks the game for another area through its own request on the game thread when the world gate is clear, logs every change of the area manager and the game state words, presses the loading screen's Accept once it has waited 2.5 s, and prints one JSON object (`outcome` arrived, timed out, refused or no answer; the state before and after). A teleport leaves the area manager where it was, so a story point whose scenes stream only in their own area needs this after the teleport.

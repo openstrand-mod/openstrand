@@ -291,8 +291,8 @@ build/mod.dll: $(SRC) $(HEADERS) | build
 MODFEAT_FLAGS = -std=c++17 -O2 -Wall -Wextra -Wpedantic -fvisibility=hidden
 MODFEAT_WINFLAGS = $(MODFEAT_FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
 # The module holds the spawn registry while it is loaded (spawnfront.h) and runs the read-only unitcensus on its own reader.
-MODFEAT_SRC = modfeat.cpp areachange.cpp bodypool.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp bossfront.cpp bossplace.cpp bossapi.cpp $(SPAWNERS_PARTS) multiboss.cpp enemy_poses.cpp enemies.cpp unitcensus.cpp discovery.cpp ../core/core.cpp $(CODEPATCH_LIB)
-MODFEAT_HEADERS = areachange.h codepins.h census.h modfeat_abi.h bodypool.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h bossapi.h spawners.h spawners_internal.h multiboss.h spawnreg.h spawnkinds.h trapopts.h assets.h unitcensus.h discovery.h enemy_poses.h enemies.h gamelayout.h bt_layout.h codepatch.h
+MODFEAT_SRC = modfeat.cpp areachange.cpp devact.cpp actorcensus.cpp bodypool.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp bossfront.cpp bossplace.cpp bossapi.cpp $(SPAWNERS_PARTS) multiboss.cpp enemy_poses.cpp enemies.cpp unitcensus.cpp discovery.cpp ../core/core.cpp $(CODEPATCH_LIB)
+MODFEAT_HEADERS = areachange.h devact.h actorcensus.h codepins.h census.h modfeat_abi.h bodypool.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h bossapi.h spawners.h spawners_internal.h multiboss.h spawnreg.h spawnkinds.h trapopts.h assets.h unitcensus.h discovery.h enemy_poses.h enemies.h gamelayout.h bt_layout.h codepatch.h
 build/modfeat.dll: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
 	$(MINGW) $(MODFEAT_WINFLAGS) $(if $(MODFEAT_BUILD),'-DMODFEAT_BUILD="$(MODFEAT_BUILD)"') -shared $(MODFEAT_SRC) -o $@ -lbcrypt
 # Game-free tests: the resident core (hotload_test.cpp, its mutants), then the host loading, reloading and unloading
@@ -1801,6 +1801,29 @@ achievements-test: build/achievements-test
 	./build/achievements-test
 	python3 -B mutants.py --sources "$(ACHIEVEMENTS_SRC)" --prefix build/mutant-achievements- $(ACHIEVEMENTS_MUTANTS) && echo KILLED $(words $(ACHIEVEMENTS_MUTANTS)) achievements mutants
 test: achievements-test
+
+# Lab dev actions (devact.h): faint, Game Over, boots' life, a ground goto and a place by structure behind the lab gate, each
+# call pinned by its bytes, with the goto and landing rules and the fall watch.
+DEVACT_SRC = devact_test.cpp devact.cpp discovery.cpp ../core/core.cpp
+DEVACT_MUTANTS = DEVACT_REASON DEVACT_PERCENT DEVACT_PLACE_AGAIN DEVACT_STILL DEVACT_JUMP DEVACT_WATCH_DROP DEVACT_STAND DEVACT_ASLEEP DEVACT_GS DEVACT_SETTLED DEVACT_PINS DEVACT_GAP DEVACT_TARGET DEVACT_LAB DEVACT_THREAD DEVACT_NEXT DEVACT_BACK DEVACT_RUNNING DEVACT_WORN DEVACT_WAKE DEVACT_FLOW DEVACT_OFF
+build/devact-test: $(DEVACT_SRC) devact.h areachange.h codepins.h discovery.h | build
+	$(CXX) $(FLAGS) $(DEVACT_SRC) -o $@
+.PHONY: devact-test
+devact-test: build/devact-test
+	./build/devact-test
+	python3 -B mutants.py --sources "$(DEVACT_SRC)" --prefix build/mutant-devact- $(DEVACT_MUTANTS) && echo KILLED $(words $(DEVACT_MUTANTS)) devact mutants
+test: devact-test
+
+# Actor census (actorcensus.h): bots, carts, cargo and enemies keyed without actor ids, with a CRC per kind, read-only.
+ACTORCENSUS_SRC = actorcensus_test.cpp actorcensus.cpp discovery.cpp ../core/core.cpp
+ACTORCENSUS_MUTANTS = ACTORCENSUS_DUP ACTORCENSUS_KINDS ACTORCENSUS_PINS ACTORCENSUS_HELD ACTORCENSUS_GUIDZERO ACTORCENSUS_GATE ACTORCENSUS_INUSE ACTORCENSUS_CLASS ACTORCENSUS_RADIUS ACTORCENSUS_CARGOUSE
+build/actorcensus-test: $(ACTORCENSUS_SRC) actorcensus.h codepins.h discovery.h | build
+	$(CXX) $(FLAGS) $(ACTORCENSUS_SRC) -o $@
+.PHONY: actorcensus-test
+actorcensus-test: build/actorcensus-test
+	./build/actorcensus-test
+	python3 -B mutants.py --sources "$(ACTORCENSUS_SRC)" --prefix build/mutant-actorcensus- $(ACTORCENSUS_MUTANTS) && echo KILLED $(words $(ACTORCENSUS_MUTANTS)) actorcensus mutants
+test: actorcensus-test
 
 # Read-only mission/scene-reference inventory; one mutant per protection.
 ARENAPLAN_SRC = arenaplan_test.cpp arenaplan.cpp discovery.cpp
