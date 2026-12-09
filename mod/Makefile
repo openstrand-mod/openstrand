@@ -48,8 +48,8 @@ test: hostfinish-test
 hostfinish-transfer-test:
 	$(MAKE) -C ../launcher hostfinish-test
 .PHONY: hostfinish-transfer-test
-SRC += cutscene.cpp cutscene_game.cpp cutscene_native.cpp mod_runtime_cutscene.cpp cutstate.cpp cutnames.cpp cutfollow.cpp missionsteps.cpp ordertimers.cpp mod_runtime_timers.cpp mod_runtime_follow.cpp
-HEADERS += cutfollow.h missionsteps.h ordertimers.h cutscene.h cutscene_game.h cutstate.h cutnames.h ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc
+SRC += cutscene.cpp cutscene_game.cpp cutscene_native.cpp mod_runtime_cutscene.cpp cutstate.cpp cutnames.cpp cutfollow.cpp missionsteps.cpp ordertimers.cpp mod_runtime_timers.cpp mod_runtime_follow.cpp storyfacts.cpp mod_runtime_facts.cpp
+HEADERS += cutfollow.h storyfacts.h ../world/storyfacts.h ../world/storyfacts_list.inc missionsteps.h ordertimers.h cutscene.h cutscene_game.h cutstate.h cutnames.h ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc
 SRC += handin_gate.cpp handin_native.cpp mod_runtime_handin.cpp
 HEADERS += handin_gate.h
 SRC += earlyfinish.cpp
@@ -181,6 +181,15 @@ cutfollow-test: build/cutfollow-test
 	./build/cutfollow-test
 	python3 -B mutants.py --sources "$(CUTFOLLOW_SRC)" --prefix build/mutant-cutfollow- $(CUTFOLLOW_MUTANTS)
 test: cutfollow-test
+STORYFACTS_SRC = storyfacts_test.cpp storyfacts.cpp cutfollow.cpp discovery.cpp groupevents.cpp
+STORYFACTS_MUTANTS = FACTS_RISING_ONLY FACTS_SUCCESS FACTS_FOLLOWED FACTS_SCENE_READER FACTS_FALLING FACTS_ECHO FACTS_SAY_FOLLOWED FACTS_FAR FACTS_SETTLED FACTS_WIRE
+build/storyfacts-test: $(STORYFACTS_SRC) storyfacts.h cutfollow.h cutstate.h codepins.h discovery.h groupevents.h ../world/storyfacts.h ../world/storyfacts_list.inc ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc | build
+	$(CXX) $(FLAGS) $(STORYFACTS_SRC) -o $@
+.PHONY: storyfacts-test
+storyfacts-test: build/storyfacts-test
+	./build/storyfacts-test
+	python3 -B mutants.py --sources "$(STORYFACTS_SRC)" --prefix build/mutant-storyfacts- $(STORYFACTS_MUTANTS)
+test: storyfacts-test
 MISSIONSTEPS_SRC = missionsteps_test.cpp missionsteps.cpp discovery.cpp groupevents.cpp $(CODEPATCH_LIB)
 MISSIONSTEPS_MUTANTS = MISSIONSTEPS_SAID MISSIONSTEPS_PENDING MISSIONSTEPS_RATE MISSIONSTEPS_SAID_BOUND MISSIONSTEPS_ENTRY
 build/missionsteps-test: $(MISSIONSTEPS_SRC) missionsteps.h codepins.h discovery.h groupevents.h codepatch.h | build

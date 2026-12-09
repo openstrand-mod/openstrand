@@ -175,6 +175,14 @@ Reply World::storyStateRead(const std::string& token,const std::string& signer,i
         if(const auto* p=playerById(c.holder))u.holderName=p->name;
         if(const auto* p=playerById(c.by))u.byName=p->name;
         in.units.push_back(u);});
+    // The story fact set the server holds (storyfacts.h): how much of the list is known and set, and a digest for the revision.
+    if(orders){
+        ss::Facts& f=in.facts;f.of=unsigned(storyfacts::rows().size());uint32_t h=2166136261u;
+        for(const auto& [k,e]:events_){
+            if(std::get<0>(k)!="fact"||now<e.at||now-e.at>eventKeep("fact")||!storyfacts::find(std::get<1>(k)))continue;
+            ++f.known;if(e.value>0)++f.set;
+            const int64_t x[2]={std::get<1>(k),e.value};h=uint32_t(common::fnv1a32Bytes(x,sizeof x,h));}
+        f.digest=h;}
     // The revision counts changes of the group's state (the same for every viewer), not reads and not the clock.
     auto group=in;group.me=0;for(auto& h:group.heard)h.own=false;
     for(auto& c:group.cutscenes)c.mineIn=c.mineVoted=false;

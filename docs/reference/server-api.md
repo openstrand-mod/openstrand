@@ -574,6 +574,11 @@ The mod carries no private key; the launcher fetches a notice token (`POST .../c
   - Expiry / persistence: 30 seconds (memory); the mod says the plan again every 5 seconds while the leader's cutscene runs
   - Special rules: One entry per `(key, player)` tagged with server `party`, handed out with its `age` and the sender's `name`,
     never back to its sender. Cap: 8 entries/player (`429` `cutplan-limit`); 20 says per 10 s/player (`429` `cutplan-flood`).
+- `fact`
+  - Payload: `key` (52-bit FNV-1a hash of the fact's 16 GUID bytes, from `world/storyfacts_list.inc`; a fact not on the list is `400`), `value` (`0`/`1`; the one integer fact `0..1000000`), no data
+  - Rule: `cargo` (orders), the same as the story state
+  - Expiry / persistence: 90 days, saved in the world file
+  - Special rules: One entry per fact, party 0. Merge: a rising fact (orders, earlier-demo flags, the integer) only rises; a scene condition is taken from the last writer, except within 3 s of the leader's write, which only the leader may change. Read gives `age`, `stamp`, `name`, `own` and `leader`; the sender's own entry comes back too. Flood: 400 says per 10 s/player (`429`).
 - `step`
   - Payload: `key` (mission id shifted left 32 bits, or the message hash; the mission id is 1..2^20-1), `value: 1`, no data
   - Rule: none (a record only; nothing replays it)
@@ -1286,7 +1291,7 @@ Persisted in `world.json`:
 Memory-only (reset on restart):
 
 - Active relay sessions, player positions and spots, broadcast display state (`SHARE`).
-- World events (`mule`, `camp`, `gazer`, `rain`, `replay`, `bosslife`, `level`, `order`, `unit`, `wear`, `timer`, `cutplan`, `step`) and
+- World events (`mule`, `camp`, `gazer`, `rain`, `replay`, `bosslife`, `level`, `order`, `unit`, `wear`, `timer`, `cutplan`, `step`, `fact`) and
   linked-server events.
 - Text chat lines (last 200), map positions, map markers (`pins`), delivery board (`board`).
 - Travel state reports and cooldowns, browser dashboard tokens, HTTP rate-limit and nonce tables, active fights.

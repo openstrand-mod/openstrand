@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 21 | 39 | 0 | 60 |
+| [New — please test](#new--please-test) | 0 | 21 | 40 | 0 | 61 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 29 | 27 | 19 | 75 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 58 | 66 | 19 | 186 |
+| All | 43 | 58 | 67 | 19 | 187 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -93,6 +93,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="story-timers"></a>Order timers kept in step between the players of an order (`story_timers`) | Story (shared) | In development | — | [reference](docs/reference/features/order-timers.md#live-checks) |
 | <a id="cutscene-follow"></a>Story cutscenes started together (`cutscene_follow`) | Story (shared) | In development | — | [reference](docs/reference/features/cutscene-follow.md#live-checks) |
 | <a id="story-steps"></a>Mission steps said as a story event stream (`story_steps`) | Story (shared) | In development | — | [reference](docs/reference/features/story-steps.md#live-checks) |
+| <a id="story-facts"></a>Story facts kept in step through the server (`story_facts`, `story_facts_apply`) | Story (shared) | In development | — | [reference](docs/reference/features/story-facts.md#live-checks) |
 | <a id="player-hud"></a>Far players as HUD markers (`player_hud`) | <a id="both-meeting"></a>Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#other-players-beyond-the-bodies-drawn-as-hud) |
 | <a id="spectate"></a>Watching another player (`spectate`) | Both | Experimental | 2026-11-22 | [record](docs/VERIFICATION.md#watching-another-player) |
 | <a id="rider-pose"></a>Seated rider, safe set-down, solid vehicles (`rider_pose`, `vehicle_push`) | Both | In development | — | [record](docs/VERIFICATION.md#a-seated-rider-safe-set-down-and-solid-vehicles) |

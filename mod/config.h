@@ -147,6 +147,8 @@ struct Config {
     bool cutsceneState=true;       // cutscene_state: who is in which cutscene, read from each game's sequence and named from the story tables (cutstate.h); read only
     bool cutsceneFollow=true;      // cutscene_follow: a story cutscene one player starts is started in the others' games too (cutfollow.h), used with the server and cutscene_state
     bool storySteps=true;          // story_steps: the mission graph's steps said to the server as a story event stream, record only (missionsteps.h)
+    bool storyFacts=true;          // story_facts: the story facts of the allow-list kept in step through the server's fact set (storyfacts.h); this game's changes are said and the group's read
+    bool storyFactsApply=false;    // story_facts_apply: the differences are set with the game's own setters; off until a live run proves it
     bool storyTimers=true;         // story_timers: the mission event timers kept in step through the server, the order's leader as the authority (ordertimers.h)
     bool cutsceneTogether=false;   // cutscene_together: a cutscene waits for the players near, up to the vote seconds
     bool groupRoads=false;       // group_roads: the others' paver materials the server names given into this game's pavers (roadshare.h)     // group_enemies: MULEs down and camps alarmed shared through the server (groupevents.h)      // others_carts: the floating carriers other players tow, sent and shown (carts.h)   // others_vehicles: other players' trucks and bikes shown, and ridden along (othervehicles.h)

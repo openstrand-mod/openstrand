@@ -186,11 +186,15 @@ public:
     Sights read(const std::function<int(uint64_t)>& get);
     Probe probe(int row,const std::function<int(uint64_t)>& get);
     int area() const;                                   // the area manager's area (-1 not read)
+    // Every BooleanFact a loaded network's resource holds in a boolean-fact node, by the fact's GUID (read only; the nodes of a
+    // resource are read once while it stays loaded). The story fact mirror (storyfacts.h) finds its facts here.
+    std::map<Guid,uint64_t> boolFacts();
 private:
     struct Net {uint64_t inst=0,res=0;Guid guid{};bool running=false,idle=true;};
     bool nets(std::vector<Net>&) const;
     uint64_t factOf(const Net&,int row) const;          // the BooleanFact node of the row's play fact in the net's resource (0 none)
     const discovery::Sampler* s_;
     mutable std::map<std::pair<uint64_t,int>,uint64_t> facts_;
+    std::map<uint64_t,std::vector<std::pair<Guid,uint64_t>>> resFacts_;
 };
 }

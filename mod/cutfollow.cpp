@@ -429,6 +429,28 @@ Probe Reader::probe(int row,const std::function<int(uint64_t)>& get){
     }
     return p;
 }
+std::map<Guid,uint64_t> Reader::boolFacts(){
+    std::map<Guid,uint64_t> out;std::vector<Net> all;
+    if(!nets(all))return out;
+    std::set<uint64_t> live;
+    for(auto& n:all){
+        live.insert(n.res);
+        auto c=resFacts_.find(n.res);
+        if(c==resFacts_.end()){
+            std::vector<std::pair<Guid,uint64_t>> list;uint32_t count=0;uint64_t data=0;
+            if(rd(*s_,n.res+ResNodesN,count)&&rd(*s_,n.res+ResNodes,data)&&pointerLike(data)&&count<=NodesMax){
+                for(uint32_t i=0;i<count;++i){
+                    uint64_t node=0,vt=0,fact=0,fvt=0;Guid g{};
+                    if(!rd(*s_,data+8ull*i,node)||!pointerLike(node)||!rd(*s_,node,vt)||vt!=s_->base+BoolNodeVtable)continue;
+                    if(!rd(*s_,node+NodeFact,fact)||!pointerLike(fact)||!rd(*s_,fact,fvt)||fvt!=s_->base+BoolFactVtable||!s_->read(fact+FactGuid,g.data(),16))continue;
+                    list.emplace_back(g,fact);}}
+            if(list.empty())continue;                   // not loaded yet, or unreadable: looked at again next time
+            c=resFacts_.emplace(n.res,std::move(list)).first;}
+        for(auto& [g,f]:c->second)out[g]=f;
+    }
+    for(auto it=resFacts_.begin();it!=resFacts_.end();)if(!live.count(it->first))it=resFacts_.erase(it);else ++it;
+    return out;
+}
 int Reader::area() const{
     uint64_t mgr=0;uint16_t a=0;
     if(!rd(*s_,s_->base+AreaManager,mgr)||!pointerLike(mgr)||!rd(*s_,mgr+MgrArea,a)||a==0xffff)return -1;

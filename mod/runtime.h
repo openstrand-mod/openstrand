@@ -1797,6 +1797,10 @@ struct Runtime final {
     std::vector<mod::groupevents::Answer> stepReads;mod::missionsteps::Stream stepStream;std::unique_ptr<mod::missionsteps::Reader> stepReader;
     std::string stepWhy;bool stepTried=false,stepOn=false;uint64_t stepAt=0,stepSaid=0,stepHeard=0,stepLogAt=0;
     void tickSteps(uint64_t now);
+    // storyfacts.h: the story fact mirror. sfReads: the courier's answers.
+    std::vector<mod::groupevents::Answer> sfReads;mod::storyfacts::Mirror sfMirror;std::optional<mod::storyfacts::Api> sfApi;std::unique_ptr<mod::storyfacts::Resolver> sfResolver;
+    std::string sfWhy;bool sfTried=false,sfOn=false,sfWasIn=false;uint64_t sfAt=0,sfResolveAt=0,sfHeard=0;
+    void tickStoryFacts(uint64_t now);
     void cutStateTick(uint64_t now);
     bool cutvoteRequest();void cutvoteCast();
     std::string cutvoteState() const;

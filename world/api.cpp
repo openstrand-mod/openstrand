@@ -401,9 +401,9 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
     if(!me)return noticeTokenRefused();
     Value d;try{d=json::parseBody(body);}catch(const std::exception&){return refuse(400,"event","not JSON");}
     const std::string kind=d.get("kind").string();
-    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","caseready","finishask","finishvote","replay","bosslife","supply","voidout","wear","cutscene","timer","cutplan","step"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||
-        d.get("value").integer()>(storycases::finishKind(kind)?storycases::NonceMax:1000))
-        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, caseready, finishask, finishvote, replay, bosslife, supply, voidout, wear, cutscene, timer, cutplan or step, an integer key, a value 0..1000");
+    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","caseready","finishask","finishvote","replay","bosslife","supply","voidout","wear","cutscene","timer","cutplan","step","fact"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||
+        d.get("value").integer()>(storycases::finishKind(kind)?storycases::NonceMax:kind=="fact"?storyfacts::ValueMax:1000))
+        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, caseready, finishask, finishvote, replay, bosslife, supply, voidout, wear, cutscene, timer, cutplan, step or fact, an integer key, a value 0..1000 (a fact: 0..1000000)");
     const int64_t key=d.get("key").integer(),value=d.get("value").integer();
     // An order taken together (README, "Orders taken together"): kept per party, with where it was taken and what a
     // unit's hand-in left in its row; the rule `cargo` decides.
@@ -581,10 +581,22 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
         says.push_back(now);
 #endif
     }
+    // A story fact as one game reads it (storyfacts.h, docs/reference/features/story-facts.md): the key is the fact's wire id, the
+    // value its value; the server keeps one entry per fact (party 0), merged by the rules of its class. The rule `cargo` decides.
+    if(kind=="fact"){
+#ifndef MUTANT_FACTS_RULE
+        if(policy_.cargo!="on")return refuse(403,"facts-off","story facts are not shared on this server (the rule cargo is off)");
+#endif
+#ifndef MUTANT_FACTS_FLOOD
+        auto& says=factSays_[me->id];while(!says.empty()&&now-says.front()>=storyfacts::SayWindowSeconds)says.pop_front();
+        if(says.size()>=storyfacts::SayBurst)return refuse(429,"fact-flood","you say story facts too fast");
+        says.push_back(now);
+#endif
+    }
 #ifndef MUTANT_EVENTS_OFF
     // A structure's level, what was put into it and its wear follow the structure (shared as the policy shares it);
     // orders the cargo rule; the others are the enemies' rule.
-    if(kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&kind!="timer"&&kind!="cutplan"&&kind!="step"&&!orderKind(kind)&&policy_.enemies!="on")return refuse(403,"enemies-off","enemies are each player's own on this server");
+    if(kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&kind!="timer"&&kind!="cutplan"&&kind!="step"&&kind!="fact"&&!orderKind(kind)&&policy_.enemies!="on")return refuse(403,"enemies-off","enemies are each player's own on this server");
 #endif
     if(kind=="voidout"){
         for(auto& x:d.get("place").items())place.push_back(x.real(std::nan("")));
@@ -653,6 +665,19 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
 #endif
         auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=++stamps_;e.data=data;
         Value out=Value::object();out.set("format",1);return ok(out);
+    }
+    if(kind=="fact"){
+        const storyfacts::Row* row=storyfacts::find(key);
+        storyfacts::Held held;
+        if(found!=events_.end()){held.have=true;held.value=found->second.value;held.leader=!found->second.data.empty()&&found->second.data[0]==1;held.at=found->second.at;}
+        const bool leader=!owner_.empty()&&me->key==owner_;
+        const auto verdict=storyfacts::merge(row,held,value,leader,now);
+        if(verdict.bad)return refuse(400,"fact",verdict.why);
+        Value out=Value::object();out.set("format",1);
+        if(!verdict.take){out.set("kept",found==events_.end()?int64_t(0):found->second.value);out.set("why",verdict.why);return ok(out);}
+        auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=++stamps_;e.data={leader?1.0:0.0};
+        dirty_=true;++changes_;
+        out.set("kept",value);out.set("why",verdict.why);return ok(out);
     }
     if(kind=="timer"){
         size_t mine=0;for(auto& e:events_)if(std::get<0>(e.first)=="timer"&&e.second.by==me->id)++mine;
@@ -819,12 +844,15 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
     Value list=Value::array();uint64_t cursor=stamps_;bool more=false;
     for(auto it:ordered){const auto& e=*it;
         const std::string& kind=std::get<0>(e.first);
-        if(orderKind(kind)?!orders:(!on&&kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&kind!="timer"&&kind!="cutplan"&&kind!="step"))continue;
+        if(orderKind(kind)?!orders:(!on&&kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&kind!="timer"&&kind!="cutplan"&&kind!="step"&&kind!="fact"))continue;
 #ifndef MUTANT_CUTPLAN_READ_RULE
         if(kind=="cutplan"&&policy_.cutsceneSkip=="each")continue;
 #endif
 #ifndef MUTANT_TIMER_READ_RULE
         if(kind=="timer"&&!orders)continue;
+#endif
+#ifndef MUTANT_FACTS_READ_RULE
+        if(kind=="fact"&&!orders)continue;
 #endif
 #ifndef MUTANT_CUTSCENE_READ_RULE
         if(kind=="cutscene"&&policy_.cutsceneSkip=="each")continue;
@@ -839,6 +867,9 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
 #endif
 #ifndef MUTANT_EVENTS_OWN
         if(e.second.by==myId&&kind!="caseready"&&!storycases::finishKind(kind)
+#ifndef MUTANT_FACTS_OWN
+           &&kind!="fact"
+#endif
 #ifdef MUTANT_TIMER_OWN
            &&kind!="timer"
 #endif
@@ -882,6 +913,10 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
             v.set("party",std::get<2>(e.first));v.set("age",std::max<int64_t>(0,now-e.second.at));v.set("stamp",int64_t(e.second.stamp));
             if(auto* player=playerById(e.second.by))v.set("name",player->name);
             if(kind=="cutplan"){Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}}
+        if(kind=="fact"){   // the group's value: its age, the sender's name and whether he is the leader (never an account)
+            v.set("age",std::max<int64_t>(0,now-e.second.at));v.set("stamp",int64_t(e.second.stamp));
+            if(auto* player=playerById(e.second.by))v.set("name",player->name);
+            v.set("own",e.second.by==myId);v.set("leader",!e.second.data.empty()&&e.second.data[0]==1);}
         if(kind=="timer"){
             v.set("party",std::get<2>(e.first));v.set("age",std::max<int64_t>(0,now-e.second.at));v.set("stamp",int64_t(e.second.stamp));
             if(auto* player=playerById(e.second.by))v.set("name",player->name);

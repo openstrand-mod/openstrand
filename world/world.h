@@ -22,6 +22,7 @@
 #include "pins.h"
 #include "link_events.h"
 #include "together.h"
+#include "storyfacts.h"
 #include "board.h"
 #include "cutscenevote.h"
 #include <array>
@@ -562,6 +563,7 @@ private:
     void appendLinkedEvents(json::Value& list,const std::string& player,uint64_t after,bool full,int64_t now) const;
     bool linkedParty(const EventKey&,int64_t now) const;
     static bool orderKind(const std::string& kind){return kind=="order"||kind=="unit"||kind=="caseready"||kind=="finishask"||kind=="finishvote";}
+    std::map<std::string,std::deque<int64_t>> factSays_;         // per player: when he said a story fact (a flood limit)
     std::map<std::string,std::deque<int64_t>> cutplanSays_,stepSays_;   // per player: when he said a plan or a step (flood limits)
     std::map<std::string,std::deque<int64_t>> timerSays_;       // per player: when he said a timer state (a flood limit)
     std::map<std::string,std::deque<int64_t>> cutsceneSays_;   // per player: when he said a cutscene state (a flood limit)
@@ -578,6 +580,9 @@ private:
         if(kind=="supply")return SupplyKeepSeconds;   // what was put into a structure stays with it
 #ifndef MUTANT_TIMER_FOREVER
         if(kind=="timer")return TimerKeepSeconds;
+#endif
+#ifndef MUTANT_FACTS_KEEP
+        if(kind=="fact")return storyfacts::KeepSeconds;   // the group's story progress stays with the server
 #endif
         if(kind=="cutplan")return CutPlanKeepSeconds;
         if(kind=="step")return StepKeepSeconds;

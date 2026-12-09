@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 60 | 0 | 0 | 0 | 0 | 60 |
+| [New — please test](#new--please-test) | 61 | 0 | 0 | 0 | 0 | 61 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 47 | 2 | 13 | 6 | 1 | 69 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 119 | 2 | 13 | 6 | 2 | 142 |
+| All | 120 | 2 | 13 | 6 | 2 | 143 |
 
 ## New — please test
 
@@ -121,6 +121,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Mission steps said as a story event stream (`story_steps`)** (id `story-steps`) (shared): In development; needs the game. [status](../STATUS.md#story-steps) · [reference](reference/features/story-steps.md#live-checks)
   - Task: Take an order with the hook installed and check the game runs normally and the steps are said to the server (the hook has not run in a game; the reader and the rules are tested without one). A record only.
   - Test: Setup: one player on a group server. Do: take and finish an order. Expect: `STEPS on`, then `STEPS said N` rising, the game unaffected.
+- **Story facts kept in step through the server (`story_facts`, `story_facts_apply`)** (id `story-facts`) (shared): In development; needs two PCs. [status](../STATUS.md#story-facts) · [reference](reference/features/story-facts.md#live-checks)
+  - Task: Say and read the 158 allow-listed story facts in three games on a group server, count how many resolve here, then switch story_facts_apply on in one game and check a rising fact is set once and stays; the server's merge and the mod's rules are tested without a game, the setters have not been called in one.
+  - Test: Setup: three players on one group server, story_facts on, story_facts_apply off at first. Do: one player finishes an order step that sets a progress fact. Expect: `STORYFACTS on` and the fact in the other games' counts; with story_facts_apply on in one of them, a `STORYFACTS set` line once and the fact still set a minute later.
 - **Far players as HUD markers (`player_hud`)** (id `player-hud`): Experimental; needs two PCs. [status](../STATUS.md#player-hud) · [record](VERIFICATION.md#other-players-beyond-the-bodies-drawn-as-hud)
   - Task: Check that a real player who is listed on the map but not drawn as a body gets a HUD marker (the live run drew test markers only), and replace the placeholder icon (the HUD's last-known-MULE icon).
   - Test: Setup: two players on one group server with `map` on in its rules. Do: walk more than 200 m apart. Expect: each sees a marker for the other on the HUD, also through terrain and pinned to the screen edge when off screen, moving as he moves; it goes when he is drawn as a body again.

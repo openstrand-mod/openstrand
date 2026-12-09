@@ -1,0 +1,53 @@
+#include "runtime.h"
+#include "../data/story/native/story_catalogue.hpp"
+// The story fact mirror (storyfacts.h): this game's allow-listed story facts said to the server's fact set, the group's read and counted.
+namespace mod_runtime {
+    void Runtime::tickStoryFacts(uint64_t now){
+        namespace sf=mod::storyfacts;namespace cf=mod::cutfollow;
+        if(!config.storyFacts||config.strandToken.empty()||!sampler||!config.gameThread||!dispatchVerified)return;
+        const double t=double(now);
+        for(auto& a:std::exchange(sfReads,{})){
+            if(!a.read)continue;
+            for(auto& e:a.events){auto h=sf::fromEvent(e);if(h.ok){sfMirror.hear(h,t);++sfHeard;}}}
+        if(now<sfAt)return;
+        sfAt=now+250;
+        if(!sfTried){sfTried=true;
+            sfWhy=sf::verify(*sampler);
+            if(sfWhy.empty()&&!cfReader){try{cfReader=std::make_unique<cf::Reader>(*sampler);}catch(const std::exception& e){sfWhy=e.what();}}
+            if(sfWhy.empty()){try{sfApi=sf::nativeApi(*sampler);}catch(const std::exception& e){sfWhy=e.what();}}
+            sfOn=sfWhy.empty()&&cfReader;
+            if(sfOn)sfResolver=std::make_unique<sf::Resolver>(*cfReader,*sfApi,*sampler);
+            note(sfOn?(config.storyFactsApply?"STORYFACTS on: story facts are said to the group and the group's are set\n":"STORYFACTS on: story facts are said to the group and counted (the writes are off: story_facts_apply)\n")
+                     :("STORYFACTS unavailable: "+sfWhy+"\n").c_str());
+            if(!sfOn)health.refuse("story_facts","story facts are not kept in step here (the game's fact code differs)",mod::nowMs());}
+        if(!sfOn||!sfResolver)return;
+        if(now-sfResolveAt>=1000){sfResolveAt=now;sfResolver->refresh();}
+        const bool inWorld=inWorldNow();
+        if(sfWasIn&&!inWorld)sfMirror.newWorld();
+        sfWasIn=inWorld;
+        sf::Env env;env.enabled=config.storyFacts;env.inWorld=inWorld;env.apply=config.storyFactsApply;
+        env.read=[&](int i){return sfResolver->read(i);};
+        // The cutscene follow's records say which rows are followed here: a row's own facts wait while it is, for a short tail after.
+        auto active=[&](int fact,bool owner){
+            for(auto& [row,r]:cfFollower.records()){
+                const bool live=r.state==cf::Follower::Asked||r.state==cf::Follower::Running||r.state==cf::Follower::Held;
+                const bool tail=r.state==cf::Follower::Done&&t-r.doneAt<5000;
+                if(!live&&!tail)continue;
+                if(owner?::st::storycat::MFactOwnedBy(fact,row):(live&&::st::storycat::MFactReadBy(fact,row)))return true;}
+            return false;};
+        env.ownerFollowed=[&](int i){return active(i,true);};
+        env.readerFollowed=[&](int i){return active(i,false);};
+        env.ownerRunning=[&](int i){return active(i,true);};
+        env.readerBusy=[&](int i){return active(i,false);};
+        env.missionHere=[&](int){return -1;};          // the order table is not read here yet: success facts are never set (unknown)
+        auto out=sfMirror.step(env,t);
+        for(auto& l:out.log)note(("STORYFACTS "+l+"\n").c_str());
+        std::vector<mod::groupevents::Event> say;
+        for(auto& s:out.say)say.push_back(sf::toEvent(s.idx,s.value));
+        if(!say.empty())if(auto* courier=groupCourier())courier->send(say);
+        for(auto& s:out.set){
+            const bool ok=sfResolver->set(s.idx,s.value);
+            sfMirror.applied(s.idx,ok,t);
+            note(("STORYFACTS set "+std::string(sf::info(s.idx).name)+" "+std::to_string(s.from)+" -> "+std::to_string(s.value)+(ok?"":" (failed)")+"\n").c_str());}
+    }
+}

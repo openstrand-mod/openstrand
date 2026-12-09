@@ -8,6 +8,12 @@
 #include "../common/test_support.h"
 using namespace mod::groupevents;
 int main(){
+    {   // cutplan, step and fact (B4/B5 kinds) round-trip through parse
+     auto a=parse(R"({"format":1,"version":"v","events":[{"kind":"cutplan","key":7,"value":2,"party":3,"data":[4,1,2,3]},{"kind":"cutplan","key":7,"value":2,"party":3,"data":[4]},{"kind":"step","key":9,"value":1,"party":2},{"kind":"fact","key":5,"value":1,"name":"a","own":true,"leader":true,"age":2,"stamp":6},{"kind":"fact","key":0,"value":1}]})");
+     CHECK(a.read&&a.events.size()==3&&a.events[0].kind=="cutplan"&&a.events[0].data.size()==4&&a.events[1].kind=="step"&&a.events[2].kind=="fact"&&a.events[2].leader&&a.events[2].own&&a.events[2].name=="a");
+     Event p;p.kind="cutplan";p.key=7;p.value=2;p.party=3;p.data={4,1,2,3};CHECK(body(p).find("\"data\":[4,1,2,3]")!=std::string::npos);
+     Event s;s.kind="step";s.key=9;s.value=1;CHECK(body(s).find("\"kind\":\"step\"")!=std::string::npos&&body(s).find("data")==std::string::npos);
+    }
     {Refusals r;Event a{"unit",10,1};CHECK(r.log(a,409)&&r.log(a,409)&&r.log(a,500)&&!r.log(a,200));}   // every refusal is logged
     {Refusals r;Event e{"caseready",10,2};CHECK(r.log(e,400)&&!r.log(e,400));CHECK(!r.log(e,200)&&r.log(e,409)&&!r.log(e,409));}
     {auto a=parse(R"({"format":1,"version":"epoch-1","events":[{"kind":"caseready","key":10,"value":2,"party":123,"stamp":44,"age":12,"own":true}]})");

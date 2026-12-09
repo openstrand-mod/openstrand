@@ -26,6 +26,7 @@ struct Event { std::string kind; int64_t key=0, value=0, party=0; std::vector<do
     uint64_t stamp=0;bool own=false;uint64_t serial=0;   // server revision, acknowledgement, sender's hold sequence
     int64_t number=0;std::string category{};            // caseready: the order's displayed number and category (mod/ordernames.h)
     std::string byName{};                                 // caseready: the announcing player's name, as the server knows him
+    bool leader=false;                                    // fact (storyfacts.h): the server's leader said it last
     bool operator==(const Event& o) const {return kind==o.kind&&key==o.key&&value==o.value&&party==o.party&&place==o.place&&data==o.data;} };
 struct Answer { bool read=false,on=true,orders=true,full=false,readyRefused=false,finishRefused=false; int64_t you=0; std::string version; uint64_t waitMs=2000; std::vector<Event> events; };
 Answer parse(const std::string& body);

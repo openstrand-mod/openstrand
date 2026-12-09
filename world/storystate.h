@@ -49,12 +49,15 @@ struct Permit {uint64_t mission=0,expires=0;};   // the group agreed: this game 
 struct Cutscene {int64_t key=0;std::string rule;unsigned total=0,required=0;std::vector<int64_t> voters;bool hostIn=false,decided=false,mineIn=false,mineVoted=false;uint64_t deadline=0;};
 // A story unit of the case ledger (id u<mission>.<unit>). holder and by are player ids as the ledger has them.
 struct Unit {std::string id;uint64_t mission=0;int unit=-1;std::string where,holder,holderName,by,byName;uint64_t changed=0;};
+// The story fact set the server holds (storyfacts.h): how many of the list it knows, how many are set, and a digest of every
+// (fact, value) that changes the revision. Only the server fills it; empty (known 0) it is not in the document.
+struct Facts {unsigned known=0,set=0,of=0;uint32_t digest=0;};
 struct Health {bool serverOk=true,sharing=true,loading=false,announcementsRefused=false,finishRefused=false;};
 struct Inputs {
     std::string source="mod",epoch;uint64_t now=0;
     int64_t me=0;                // this player's party (0: unknown; the server's group view)
     bool local=false;            // this game's own order table is known (the mod): its own announcement read back is not counted again
-    Rules rules;std::vector<Player> players;std::vector<Local> orders;std::vector<Heard> heard;std::vector<Ask> asks;std::vector<Vote> votes;
+    Rules rules;Facts facts;std::vector<Player> players;std::vector<Local> orders;std::vector<Heard> heard;std::vector<Ask> asks;std::vector<Vote> votes;
     std::vector<Permit> permits;std::vector<Cutscene> cutscenes;std::vector<Unit> units;bool hostSaving=false;Health health;
 };
 
@@ -74,7 +77,7 @@ struct Decision {
 struct Blocker {std::string code;uint64_t mission=0;std::vector<int> units;std::vector<int64_t> players;int ready=-1,of=-1;std::string reason;};
 struct Option {std::string id;uint64_t mission=0;bool enabled=true;std::string input,why;int decision=-1,missing=-1;uint64_t expires=0;};
 struct State {
-    std::string source,epoch;int64_t me=0;Rules rules;std::map<int64_t,Player> players;std::vector<Order> orders;
+    std::string source,epoch;int64_t me=0;Rules rules;Facts facts;std::map<int64_t,Player> players;std::vector<Order> orders;
     std::vector<Decision> decisions;std::vector<Blocker> blockers;std::vector<Option> options;Health health;std::vector<std::string> stale;
 };
 
@@ -89,7 +92,7 @@ inline void name(State& s,int64_t party,const std::string& n){
 
 inline State build(const Inputs& in){
     using namespace detail;
-    State s;s.source=in.source;s.epoch=in.epoch;s.me=in.me;s.rules=in.rules;s.health=in.health;
+    State s;s.source=in.source;s.epoch=in.epoch;s.me=in.me;s.rules=in.rules;s.health=in.health;s.facts=in.facts;
     for(auto& p:in.players){name(s,p.party,p.name);if(s.players.count(p.party)&&p.host)s.players[p.party].host=true;}
     const uint64_t now=in.now;
     std::map<uint64_t,Order> orders;
@@ -361,6 +364,9 @@ inline json::Value document(const State& s,uint64_t now,int64_t at,uint64_t revi
     h.set("announcements_refused",s.health.announcementsRefused);h.set("finish_refused",s.health.finishRefused);
     if(!stable){Value st=Value::array();for(auto& x:s.stale)st.push(x);h.set("stale_sources",st);}
     d.set("health",h);
+    if(s.facts.known){Value f=Value::object();f.set("known",int64_t(s.facts.known));f.set("set",int64_t(s.facts.set));f.set("of",int64_t(s.facts.of));
+        if(stable){f.set("digest",int64_t(s.facts.digest));}
+        d.set("facts",f);}   // the story fact set (storyfacts.h); the digest only counts the revision
     return d;
 }
 // What a revision is counted over: the document without the fields that change with time alone.

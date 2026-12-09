@@ -1080,6 +1080,14 @@ json::Value World::snapshot(uint64_t* generation) const {
         Value counts=Value::array();for(double x:e.second.data)counts.push(int64_t(x));v.set("counts",counts);supply.push(v);}
     if(!supply.items().empty())out.set("supply",supply);
 #endif
+    // The story fact set (storyfacts.h, kind `fact` of the world events): the group's story progress stays with the server.
+#ifndef MUTANT_FACTS_SAVE_LOST
+    Value facts=Value::array();
+    for(auto& [key,e]:events_){
+        if(std::get<0>(key)!="fact")continue;
+        Value v=Value::object();v.set("key",std::get<1>(key));v.set("value",e.value);v.set("by",e.by);v.set("at",e.at);v.set("leader",!e.data.empty()&&e.data[0]==1);facts.push(v);}
+    if(!facts.items().empty())out.set("facts",facts);
+#endif
     // Voidouts are terrain history, kept across server restarts like the game's crater list.
 #ifndef MUTANT_VOIDOUT_SAVE
     Value voidouts=Value::array();
@@ -1217,6 +1225,12 @@ void World::restore(const json::Value& v){
         const auto key=k.get("key").integer();
         if(!k.get("key").isInt()||!k.get("at").isInt()||e.at<0||!playerById(e.by)||!voidouts::valid(key,1,e.place,e.data)
             ||!events_.emplace(std::make_tuple("voidout",key,0),e).second)throw std::runtime_error("world file: bad voidout");}
+    for(auto& f:v.get("facts").items()){
+        const int64_t key=f.get("key").integer(),value=f.get("value").integer();const storyfacts::Row* row=storyfacts::find(key);
+        if(!f.get("key").isInt()||!f.get("value").isInt()||!f.get("at").isInt()||!row||!storyfacts::valueOk(*row,value)||f.get("at").integer()<0)throw std::runtime_error("world file: bad story fact");
+        Event e;e.by=f.get("by").string();if(!playerById(e.by))e.by.clear();   // the player may have left; the fact stays
+        e.value=value;e.at=f.get("at").integer();e.stamp=++stamps_;e.data={f.get("leader").boolean()?1.0:0.0};
+        if(!events_.emplace(std::make_tuple(std::string("fact"),key,0),e).second)throw std::runtime_error("world file: bad story fact");}
     handovers_.load(v.get("handovers"));
     cases_.load(v.get("cases"));casePlaces_.clear();
     lockers_.load(v.get("lockers"),[&](const std::string& p){return playerById(p)!=nullptr;});
