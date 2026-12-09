@@ -1787,6 +1787,34 @@ test = "Developer test: a hand-written `mod.json` with `group_enemies`, `group_e
 needs = "two-pcs"
 
 [[feature]]
+id = "group-corpses"
+name = "A dead MULE's corpse is shared: lying, carried by a porter or gone, in every game"
+pillar = "both"
+area = "enemies"
+keys = ["group_corpses", "group_corpse_apply"]
+status = "In development"
+status_note = "built and tested without a game"
+record = "docs/reference/features/enemies.md#corpses-group_corpses-group_corpse_apply"
+next = "live-test"
+task = "Kill a camp MULE with two games in the camp, carry the corpse in one game to an incinerator, and check the other game's copy is put down, hidden when `group_corpse_apply` is on and gone for good; check a lying corpse is not hidden, and a corpse picked up by the second porter is not taken from his hands."
+test = "Developer test: two games on one group server with `group_enemies`, `group_corpse_apply` on in the game that checks the hide. Do: knock a MULE dead in one game, pick the corpse up, put it down, pick it up again and incinerate it. Expect: the log of the other game says the corpse is carried, lying and gone; the copy there is hidden while carried, shown when put down and hidden for good once gone."
+needs = "two-pcs"
+
+[[feature]]
+id = "group-baggage-gate"
+name = "No cargo moves into a MULE or a MULE post held for another game"
+pillar = "both"
+area = "enemies"
+keys = ["group_baggage_gate", "group_baggage_gate_apply"]
+status = "In development"
+status_note = "built and tested without a game"
+record = "docs/reference/features/enemies.md#the-baggage-gate-group_baggage_gate-group_baggage_gate_apply"
+next = "live-test"
+task = "With `group_baggage_gate_apply` on, stand in a camp where another game runs the MULEs and check a move of cargo into a MULE post is refused with the game's own message and nothing moves, while the game that runs the MULE moves as usual."
+test = "Developer test: two games in one MULE camp on one group server, `group_baggage_gate_apply` on in the game that follows the MULE. Do: in that game move a piece of cargo into a MULE post through the cargo menu. Expect: the game refuses the move; the other game's move into the same post works."
+needs = "two-pcs"
+
+[[feature]]
 id = "host-fights"
 name = "Fights with visitors: BT catcher fights joined by others"
 pillar = "both"

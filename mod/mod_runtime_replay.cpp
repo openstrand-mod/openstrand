@@ -553,6 +553,11 @@ namespace mod_runtime {
     }
     void Runtime::tickGroupEnemies(uint64_t now){
         if(!config.groupEnemies||config.strandToken.empty()||!sampler)return;
+        // No cargo moves into a MULE or a MULE post while this game holds a MULE for another game (baggagegate.h). The detour on the game's
+        // own check is a native write: only with group_baggage_gate_apply.
+        if(config.groupBaggageGate&&config.groupBaggageGateApply){
+            if(!baggageGateTried){baggageGateTried=true;try{mod::baggagegate::install(*sampler);note("BAGGAGE the can-move check is gated\n");}catch(const std::exception& e){note((std::string("BAGGAGE gate unavailable: ")+e.what()+"\n").c_str());}}
+            mod::baggagegate::setPuppets(worldPuppetsHeld());}
         if(!enemyTried){try{campAlert=censusWriter(mod::enemies::nativeAlert(*sampler));}catch(const std::exception& e){note((std::string("ENEMY camp alert call unavailable: ")+e.what()+"\n").c_str());}}
         if(!enemyTried){enemyTried=true;try{enemyDefeat=censusWriter(mod::enemies::nativeDefeat(*sampler));}catch(const std::exception& e){note((std::string("ENEMY unavailable: ")+e.what()+"\n").c_str());}}
         if(!enemyDefeat)return;
@@ -577,6 +582,11 @@ namespace mod_runtime {
         for(auto& a:reads)for(auto& e:a.events){
             if(e.kind=="camp"){if(auto* c=campSync.wanted(camps,uint64_t(e.key))){campSync.applied(uint64_t(e.key));campAlert(c->uuid);++enemyApplied;note("ENEMY another player's camp alarm: this game's camp is put on alert\n");}continue;}
             if(e.kind!="mule")continue;
+            // A corpse's fate rides the same event (corpse.h): 3 says it lies (the defeat kind), 4 carried and 5 gone are not defeat kinds and never
+            // reach the down rules below.
+            if(e.value>=mod::corpse::ValueLying&&e.value<=mod::corpse::ValueGone){
+                if(config.groupCorpses)if(auto st=mod::corpse::fromValue(uint8_t(e.value)))if(corpseTable.merge(uint64_t(e.key),*st,e.stamp))++corpseHeard;
+                if(e.value>mod::corpse::ValueLying)continue;}
             mod::enemies::Down d{uint64_t(e.key),uint8_t(e.value)};
             // A MULE some game runs by the authority scheme (group_enemy_authority): the authority decides whether it is down, and
             // its word reaches this game's copy as a condition (applied above, not echoed): a down by UUID is not taken twice.
@@ -590,9 +600,10 @@ namespace mod_runtime {
             for(auto& m:mules)if(!m.clone&&mod::enemies::key(m.uuid)==it->first&&mod::enemies::condition(m.state,m.flags)==mod::enemies::Up&&m.state!=5){
                 enemyDefeat(m.address,mod::enemies::Fainted);note("ENEMY another player's MULE still stood here: made to faint instead\n");}
             it=enemyRetry.erase(it);}
+        if(config.groupCorpses&&corpseTable.size())tickCorpses(mules,now);
         std::vector<mod::groupevents::Event> out;
         auto anchor=anchorNow();
-        if(anchor.entity!=groupEnemyPorter){groupEnemyPorter=anchor.entity;groupEnemySettled=now+mod::activeTimers().groupEnemySettleMs;groupEnemyTell=true;}
+        if(anchor.entity!=groupEnemyPorter){corpseWatch.reset();corpseHidden.clear();corpseActed.clear();groupEnemyPorter=anchor.entity;groupEnemySettled=now+mod::activeTimers().groupEnemySettleMs;groupEnemyTell=true;}
         if(groupEnemyTell&&groupEnemyPorter&&now>=groupEnemySettled){groupEnemyTell=false;
             for(auto& d:mod::enemies::Sync::everything(mules))out.push_back({"mule",int64_t(d.key),d.kind});
             for(auto k:mod::bts::GazerSync::everything(gazers))out.push_back({"gazer",int64_t(k),1});
@@ -603,7 +614,46 @@ namespace mod_runtime {
             out.push_back({"gazer",int64_t(k),mod::bts::causeCode(cause)});
             std::ostringstream o;o<<"BT a gazer was destroyed here (cause 0x"<<std::hex<<cause<<std::dec<<") -> server\n";note(o.str().c_str());}
         for(auto& d:enemySync.observe(mules)){out.push_back({"mule",int64_t(d.key),d.kind});std::ostringstream o;o<<"ENEMY a MULE went down here: kind "<<int(d.kind)<<" -> server\n";note(o.str().c_str());}
+        if(config.groupCorpses){
+            std::vector<mod::corpse::Look> looks;
+            for(auto& m:mules){
+                if(m.clone)continue;
+                mod::corpse::Look l;l.key=mod::enemies::key(m.uuid);l.removed=m.state==5;l.dead=m.state==3;l.carried=l.dead&&m.rides;l.realized=m.lod==2;
+                if(l.dead){uint32_t f=0;l.hidden=sampler->read(m.address+mod::corpse::FlagsOffset,&f,4)&&(f&mod::corpse::HiddenBit);}
+                looks.push_back(l);}
+            for(auto& f:corpseWatch.observe(looks,[&](uint64_t k){return corpseTable.held(k)||corpseHidden.count(k)>0;})){
+                out.push_back({"mule",int64_t(f.key),f.value});++corpseSaid;
+                std::ostringstream o;o<<"CORPSE "<<(f.value==mod::corpse::ValueGone?"gone":f.value==mod::corpse::ValueCarried?"carried":"put down")<<" here: key "<<std::hex<<f.key<<std::dec<<" -> server\n";note(o.str().c_str());}}
         enemyCourier->send(std::move(out));
+    }
+    // What this game does to its copy of a MULE whose corpse another game carried off or disposed of (corpse.h act()). A standing copy is put down
+    // by the game's own defeat, once per change of the news; the hide of a dead copy is the native call behind group_corpse_apply (off: counted and
+    // logged as would-hide). A copy this game hid is shown again when the news says it lies.
+    void Runtime::tickCorpses(const std::vector<mod::enemies::Mule>& mules,uint64_t now){
+        (void)now;
+        if(!corpseTried){corpseTried=true;if(config.groupCorpseApply)try{corpseHide=censusWriter(mod::corpse::nativeHide(*sampler));}catch(const std::exception& e){note((std::string("CORPSE hide unavailable: ")+e.what()+"\n").c_str());}}
+        for(auto& m:mules){
+            if(m.clone)continue;
+            const uint64_t key=mod::enemies::key(m.uuid);const auto state=corpseTable.get(key);
+            if(state==mod::corpse::State::None)continue;
+            uint32_t flags=0;
+            mod::corpse::Local l;l.present=m.state!=5;l.dead=m.state==3;l.carriedHere=l.dead&&m.rides;
+            if(l.dead)l.hidden=sampler->read(m.address+mod::corpse::FlagsOffset,&flags,4)&&(flags&mod::corpse::HiddenBit);
+            l.hiddenByUs=corpseHidden.count(key)>0;
+            const auto act=mod::corpse::act(state,l);
+            if(act==mod::corpse::Act::None)continue;
+            const uint32_t tag=uint32_t(state)*8+uint32_t(act);
+            const bool again=corpseActed.count(key)&&corpseActed[key]==tag;
+            std::ostringstream o;o<<"CORPSE "<<mod::corpse::text(state)<<" elsewhere: "<<mod::corpse::text(act)<<" key "<<std::hex<<key<<std::dec;
+            if(act==mod::corpse::Act::PutDown){
+                if(again||!enemyDefeat||worldHandled.count(key))continue;   // a MULE some game runs: its authority's condition decides
+                enemySync.applied(key);enemyDefeat(m.address,mod::enemies::Dead);++corpseActs;o<<"\n";note(o.str().c_str());}
+            else if(act==mod::corpse::Act::Hide){
+                if(corpseHide){if(again)continue;corpseHide(m.address,true);corpseHidden.insert(key);++corpseActs;o<<"\n";note(o.str().c_str());}
+                else if(!again){o<<" (not done: group_corpse_apply is off)\n";note(o.str().c_str());}}
+            else if(act==mod::corpse::Act::Show){
+                if(!corpseHide||again)continue;corpseHide(m.address,false);corpseHidden.erase(key);++corpseActs;o<<"\n";note(o.str().c_str());}
+            corpseActed[key]=tag;}
     }
     void Runtime::tickMuleGoto(uint64_t now) {
         auto& g=muleGoto;if(!g.active||!sampler)return;

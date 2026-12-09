@@ -268,6 +268,7 @@ namespace mod_runtime {
         eachAuthMember(now,false,[&](const AuthMember& a){if(a.world==worldOnly)placePuppet(a.key,a.actor,*a.w,a.tag,now);});
         tickPuppetFreeze(now,worldOnly);}
     // ---- The world's MULEs ---------------------------------------------------------------------------------------------------------
+    bool Runtime::worldPuppetsHeld(){for(const auto& [key,w]:worldMules->worldWalkers)if(w.puppet||w.slept)return true;return false;}
     // The world went (another porter entity): every actor, AI and entity the records name is the old world's; nothing is called.
     void Runtime::worldForget(const char* why){
         puppetGlue[1].reset();puppetGlueTried[1]=false;   // the old world's actors: nothing is posted
