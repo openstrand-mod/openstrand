@@ -68,6 +68,8 @@ constexpr int INVALID_SOCKET=-1;
 #include "voidout.h"
 #include "groupvoidouts.h"
 #include "enemies.h"
+#include "corpse.h"
+#include "baggagegate.h"
 #include "tickcensus.h"
 #include "entityreg.h"
 #include "enemyhit.h"

@@ -360,6 +360,11 @@ int main() {
        assert(refused(withKeys(relayed,"\"relay_mode\":\"broadcast\",\"group_enemy_authority\":true")));              // no group_enemies
        assert(refused(withKeys(token,"\"group_enemies\":true,\"group_enemy_authority\":true")));                        // no relay
        assert(refused(withKeys(enemies,"\"group_enemy_authority\":1"))&&!mod::parseConfig(withKeys(enemies,"\"group_enemy_authority\":false")).groupEnemyAuthority);
+       // The corpse sharing and the baggage gate are on by default; their native writes are off until asked for (corpse.h, baggagegate.h).
+       assert(mod::parseConfig(enemies).groupCorpses&&!mod::parseConfig(enemies).groupCorpseApply&&mod::parseConfig(enemies).groupBaggageGate&&!mod::parseConfig(enemies).groupBaggageGateApply);
+       assert(!mod::parseConfig(withKeys(enemies,"\"group_corpses\":false")).groupCorpses&&mod::parseConfig(withKeys(enemies,"\"group_corpse_apply\":true")).groupCorpseApply);
+       assert(!mod::parseConfig(withKeys(enemies,"\"group_baggage_gate\":false")).groupBaggageGate&&mod::parseConfig(withKeys(enemies,"\"group_baggage_gate_apply\":true")).groupBaggageGateApply);
+       assert(refused(withKeys(enemies,"\"group_corpses\":1"))&&refused(withKeys(enemies,"\"group_baggage_gate_apply\":\"yes\"")));
        // The gazers have their own key, off with the MULEs' on, and refused without it.
        auto camps=withKeys(enemies,"\"group_enemy_authority\":true");
        assert(!mod::parseConfig(camps).groupGazerAuthority&&mod::parseConfig(withKeys(camps,"\"group_gazer_authority\":true")).groupGazerAuthority);

@@ -205,6 +205,7 @@ namespace mod_runtime {
                 if(got){worldMules->puppetView=mod::authority::view(cam.at,cam.rot,{p[0],p[1],p[2]});worldMules->puppetViewKnown=worldMules->puppetView.has_value();}}}
         eachAuthMember(now,false,[&](const AuthMember& a){if(a.world==worldOnly)placePuppet(a.key,a.actor,*a.w,a.tag,now);});}
     // ---- The world's MULEs ---------------------------------------------------------------------------------------------------------
+    bool Runtime::worldPuppetsHeld(){for(const auto& [key,w]:worldMules->worldWalkers)if(w.puppet||w.slept)return true;return false;}
     // The world went (another porter entity): every actor, AI and entity the records name is the old world's; nothing is called.
     void Runtime::worldForget(const char* why){
         if(!worldMules->worldWalkers.empty()||!worldMules->worldInfo.empty()||!worldMules->worldFollowed.empty())note(("WORLDMULE the world changed ("+std::string(why)+"): "+std::to_string(worldMules->worldWalkers.size())+" member(s) forgotten, nothing woken\n").c_str());

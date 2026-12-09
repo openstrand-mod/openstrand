@@ -14123,3 +14123,60 @@ Live check that settles the layout: in a BT or timefall area with crystals in si
 Expected: rows with `entity=crystal` near the visible crystals (`vtable=0x3dec128`), `d=` falling as the porter walks to
 one, and after taking it the row gone and `gone=` up by one (or the entry freed). `crystals unavailable: collectible
 manager vtable differs` or no rows where crystals are visible disproves the layout.
+
+## Corpses, the baggage gate, thrown items and war shells (Stranded Together D7, static)
+
+Static verification of what Stranded Together's corpse, baggage and throw code relies on, against the RE atlas of build 13300582 (their
+VA minus 0x140000000 is our RVA). Nothing here has run in OpenStrand yet. Sources: native/mod/{enemy_rules,enemy_sync,mule_theft,
+throw_sync,war_gimmicks}.cpp and the rule headers at 937adbe, docs/enemy-sync.md section 35.
+
+**Corpse state** (from Stranded Together, native/mod/enemy_rules.hpp CorpseState, HostCorpseState, CorpseLease@937adbe)
+
+- Confirmed: a MULE's life state `+0xea0` is 3 for a corpse (enemies.h condition) and the actor's flags word `+0x88` bit 0 is "hidden", set by
+  the actor's vtable slot 9 (`+0x48`), which for a MULE is `DSMuleGameActor::vfunc_9` at `0x2ab1090` (it calls `GameActor::vfunc_9` `0x22f7cb0`
+  with the `dl` flag and then adjusts the MULE's own state; first bytes `48 89 5C 24 18 55 56 57 48 83 EC 40`). `corpse.cpp` calls it through the
+  actor's own vtable and refuses a slot that does not point there.
+- Confirmed: a carried body has a parent entity (`entity +0x70`, the weak pointer's target less 0x20; enemies.cpp `rides`). A dead MULE with a
+  parent is carried (or on a truck). Not run: a carried corpse read this way.
+- Confirmed in the code, interpretation not: the AI manager keeps a list of corpse records, count `+0x1760`, data `+0x1768`, stride `0x48`,
+  with a parallel u16 array (count `+0x1770`, data `+0x1778`); `0x29a1230` removes one entry (swap with the last) and sets `+0x1780` bit 0; the
+  manager's update `0x29a3f50` reads the count and tests that bit. The partner reads this as "a human corpse on the list starts a necrosis voidout
+  3 s later". We read only that the list and the removal exist; the timer and the voidout are not read in our atlas pass (open: whether hiding
+  the actor stops the voidout, whether incineration calls `0x29a1230`).
+- Our rule: a corpse is lying, carried or gone; the three go through the `mule` world event as the values 3, 4 and 5 (value 3 is the existing
+  Dead kind). Gone is final; the newest server revision wins. The partner's states hidden and unloaded stay local.
+
+**The baggage can-move check** (from Stranded Together, native/mod/mule_theft.cpp, mule_theft_rules.hpp SuppressMove@937adbe)
+
+- Confirmed: `0x2cd2390` (list, destination slot, extra) is a 0x1130-byte function; its first 30 bytes are the partner's signature
+  (`48 89 5C 24 20 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 70 0B FF FF B8 90 F5 00 00 E8`). It zeroes the reason global at `0x2cd23e7`
+  (`44 89 3D 62 25 F2 04` = `mov [rip+0x4f22562],r15d`, target `0x7bf4950`) on entry.
+- Confirmed: four direct callers. `0x2cd22c0` (one piece, one slot; 19 callers, among them the baggage manager's request pass `0x2c95530`),
+  `0x2cd2330`, `0x2cd34d0` (returns `[0x7bf4950]` after the call) and `0x2cd3540`. So the queued moves (`0x2c95530`), the cargo menu and the MULE pack code all
+  pass it; a detour here is the one place that sees every move into a slot.
+- Slot layout (from the partner, matches `shelfmove`/`store_guard` notes): destination `+0` carrier type (8 MULE, 9 MULE post), `+1` slot type; the
+  game's own refusal reason is 3.
+- Our rule (`baggagegate.h`): refuse a move into a MULE or MULE post while this game holds a MULE for another game. Who may take cargo another
+  player holds is not this gate: the case ledger vetoes the pick-up record (caseledger.cpp `leaseOther`).
+
+**Thrown items** (from Stranded Together, native/mod/throw_sync.cpp, throw_rules.hpp@937adbe)
+
+- Confirmed: `DSThrowable`'s MsgEntityInit handler is `0x292cb20` (`DSThrowable::OnMsgEntityInit`, reached through the thunk `0x294e5a0`); the
+  javelin's own init `0x2dfb830` calls it at `0x2dfb849`. `DSShell`'s handler is `0x2dfb8e0` (`DSShell::OnMsgEntityInit`, thunk `0x2e00610`), its
+  vtable `0x3e01778` with GetRTTI `0x2ded970`.
+- Confirmed: the ejector writes the weapon id and the ammo byte at `0x291a868` (`mov [rbx+0x430],al`) and `0x291a874` (`mov [rbx+0x431],al`); the
+  site the partner checks, `0x291a85f`, is the instruction before. `Throwable_ExportedGetThrower` is `0x35fcdb0` (`[this+0x358] - 0x20`).
+- The weapon id to kind table is the partner's data (EDSWeaponId: 5 grenade, 6-8 blood, 9-11 electric, 13-14 smoke, 15 and 17 other, 18-21 EX, 39, 40
+  and 62 launchers, 66, 75, 83-85 and 88 enemy grenades). Not re-derived here: the ids come from the partner's enum read; a live throw of each
+  kind will check the ones that matter.
+- Our design (`throwrules.h`): the samples ride the shot channel (SHOT 118 / SHOTTED 119) with the payload magic `TH`, one table per source. The
+  blast stays in the thrower's world. No new wire type.
+
+**War shells** (from Stranded Together, native/mod/war_gimmicks.cpp, war_rules.hpp@937adbe)
+
+- Confirmed: the launcher's fire is `0x2df9460` (one caller, `0x2dfee8b` in `DSShellLauncherGameActor::vfunc_29` = the update `0x2dfec00`, which writes
+  the burst counter `+0xb4` just before the call); `DSShellLauncherGameActor` vtable `0x3e032e0`, `DSAirplaneGameActor` `0x3e036f0`,
+  `DSFixedGunGameActor` `0x3ea6058`. The war areas are 500 (WW1), 510 (WW2) and 520 (Vietnam).
+- Not done (research only): the launcher freeze (a detour on `0x2df9460` that does not call the original while another game runs the launcher), the
+  census and the shell prop. The pure rules are in `throwrules.h` (launcher authority by distance with a hold, Own/Frozen/Native, shells sent only from
+  the game that runs the launcher). Airplane bombs and fixed guns have no lever yet (the partner counts them only).

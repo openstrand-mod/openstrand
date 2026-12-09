@@ -189,6 +189,57 @@ notices runs it awake and native, every other game's copy has its AI asleep and 
   Whether the actor update's detection phase of a puppet has a visible or audible effect. Breath and scan as noise. Everything in the game:
   no run yet.
 
+## Corpses (group_corpses, group_corpse_apply)
+
+Configuration: `group_corpses` (on by default, acts with `group_enemies`), `group_corpse_apply` (off by default). Status: In development, built and
+tested without a game; not run live ([STATUS.md](../../../STATUS.md#group-corpses)).
+
+A MULE's down is shared by its locator UUID (above). What happens to the corpse afterwards is shared the same way: it lies, a porter carries it, or it
+is gone (incinerated, voided out or removed). Before, each game kept its own corpse: one player carried it to the incinerator and the other games
+still had it lying, to be carried again or to void out where nobody expected it. The states ride the existing `mule` world event, whose value is the
+defeat kind 0..2 for a live down, 3 for a corpse that lies, 4 for one a porter carries and 5 for one that is gone. A game that does not know 4 and 5
+ignores them, so older builds are safe. The server needs nothing new.
+
+- **Saying it.** Every look at this game's MULEs, a dead one picked up (a parent entity appears) says 4, one put down says 3, one missing or removed for
+  three looks in a row says 5 (the census loses an unloaded corpse for a moment; an unloaded corpse is not missing). A corpse the news says another
+  game carries or has disposed of is not said again from here. The first look only learns, and a world change forgets.
+- **Hearing it.** The newest server revision of each MULE wins; gone is final, so an old lying or carried event heard late never brings it back.
+- **Acting on it.** A copy that still stands when the news says carried or gone is put down by the game's own defeat first (a corpse that lies is the down event above; a MULE some game runs keeps its authority's condition). A dead copy another game carries or has disposed of is
+  hidden (the actor's own hide, vtable `+0x48`), unless a porter of this game carries it (never taken from his hands); a copy this game hid is shown
+  again when the news says it lies. Hiding is a native call: without `group_corpse_apply` the log says what would be hidden and nothing is called.
+  Two porters carrying one corpse is only logged.
+- **Voidout risk.** A corpse left lying is a voidout risk in every game that has it; disposing of it in one game now disposes of it in all, so the risk
+  ends everywhere. Whether hiding the copy stops the game's own necrosis timer on it is not known (the corpse list at `+0x1760` of the AI manager
+  is read, the timer is not).
+- **Not covered.** Homo Demens and other human enemies: the MULE census does not list them. The rules are keyed by UUID and carry over when it does.
+- **Tests.** `corpse_test.cpp` (the edges, the table, the acts; mutants CORPSE_VALUES, UNLOADED, ECHO, GONE_HASTY, STALE, GONE_FINAL, CARRIED_HERE),
+  `unit.cpp` (the keys). Design from Stranded Together's corpse states (`docs/enemy-sync.md` section 35), rewritten for N players.
+
+## The baggage gate (group_baggage_gate, group_baggage_gate_apply)
+
+Configuration: `group_baggage_gate` (on by default, acts with `group_enemies`), `group_baggage_gate_apply` (off by default). Status: In development,
+built and tested without a game; not run live ([STATUS.md](../../../STATUS.md#group-baggage-gate)).
+
+Every move of cargo into a slot asks the game's can-move check (`0x2cd2390`) first: the cargo menu, a MULE's grab and the baggage manager's queued
+requests all do. While this game holds a MULE for another game (a puppet followed here), a move into a MULE's pack or a MULE post is refused with the
+game's own reason 3, so a piece never lands in a body that is not the one deciding (it would be lost when the other game reloads). The game that runs
+the MULE moves as usual. Who may take cargo another player holds is not this gate: the case ledger vetoes the pick-up record. The detour is a native
+write: it is installed only with `group_baggage_gate_apply`. Tests: `baggagegate_test.cpp` (the rule, the pins and the detour's bytes over a fake code
+space; mutants BAGGAGEGATE_POST, OFF, AUTHORITY, BACK).
+
+## Thrown items and war shells (rules only)
+
+Not wired to the game yet. `mod/throwrules.h` holds the pure rules, tested without a game (`throwrules_test.cpp`, ten mutants):
+
+- **Thrown items on the other screens.** Grenades, blood, electric, smoke and EX grenades, launcher shells, a MULE's spear and war shells are entities of
+  their own, not bullets, so the shot replay does not carry them. The thrower's game streams the flight as samples inside the shot channel's
+  payload (magic `TH`, no new wire type); the others draw a collision-off prop along the arc and never create a throwable, so a receiver cannot be hurt.
+  One table per source, 16 throws a source, a stale throw ends after 1.5 s, a far one is not drawn.
+- **Whose hit.** A thrown case (attacks 0x104..0x106) and a throwable's blast name no attacker; the porter within 40 m of the target, or whose throw landed
+  within 30 m in the last 15 s, gets the credit; two about equal get none.
+- **War shells.** In WW1, WW2 and Vietnam each game runs its own shell launchers. The rule: the porter nearest to a launcher (within 600 m, with a hold
+  against flapping) is its authority; every other game's launcher makes no shell and draws the authority's shells.
+
 ## How the mod reads the world's enemies (actor census, entity registry; entity_listener)
 
 Configuration: `entity_listener` (off by default; developer). Status: the census is in every build; the listener is not yet proven in

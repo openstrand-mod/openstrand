@@ -58,6 +58,8 @@ SRC += mod_runtime_storystate.cpp
 HEADERS += ../world/storystate.h
 SRC += btprobe.cpp
 HEADERS += btprobe.h
+SRC += corpse.cpp baggagegate.cpp throwrules.cpp
+HEADERS += corpse.h baggagegate.h throwrules.h
 SRC += worldlab.cpp mod_runtime_worldlab.cpp crystals.cpp
 SRC += labverbs.cpp mod_runtime_lab.cpp
 HEADERS += worldlab.h crystals.h
@@ -944,6 +946,36 @@ enemies-test: build/enemies-test
 	python3 -B mutants.py --sources "enemies_test.cpp enemies.cpp discovery.cpp" --prefix build/mutant-enemies- $(ENEMIES_MUTANTS) && echo KILLED $(words $(ENEMIES_MUTANTS)) enemies mutants
 game-thread-test: enemies-test
 .PHONY: enemies-test
+# A dead MULE's corpse in group play (corpse.h): the sender's edges, the receiver's table, what this game does to its copy.
+CORPSE_SRC = corpse_test.cpp corpse.cpp discovery.cpp
+CORPSE_MUTANTS = CORPSE_VALUES CORPSE_UNLOADED CORPSE_ECHO CORPSE_GONE_HASTY CORPSE_STALE CORPSE_GONE_FINAL CORPSE_CARRIED_HERE CORPSE_LYING_DOWN
+build/corpse-test: $(CORPSE_SRC) corpse.h discovery.h | build
+	$(CXX) $(FLAGS) $(CORPSE_SRC) -o $@
+corpse-test: build/corpse-test
+	./build/corpse-test
+	python3 -B mutants.py --sources "$(CORPSE_SRC)" --prefix build/mutant-corpse- $(CORPSE_MUTANTS) && echo KILLED $(words $(CORPSE_MUTANTS)) corpse mutants
+.PHONY: corpse-test
+test: corpse-test
+# The baggage can-move gate (baggagegate.h): the rule, the pins and the detour's bytes over a fake code space.
+BAGGAGEGATE_SRC = baggagegate_test.cpp baggagegate.cpp codepatch.cpp hotload.cpp discovery.cpp
+BAGGAGEGATE_MUTANTS = BAGGAGEGATE_POST BAGGAGEGATE_OFF BAGGAGEGATE_AUTHORITY BAGGAGEGATE_BACK
+build/baggagegate-test: $(BAGGAGEGATE_SRC) baggagegate.h codepatch.h codepatch_fake.h codepins.h discovery.h hotload.h | build
+	$(CXX) $(FLAGS) $(BAGGAGEGATE_SRC) -o $@
+baggagegate-test: build/baggagegate-test
+	./build/baggagegate-test
+	python3 -B mutants.py --sources "$(BAGGAGEGATE_SRC)" --prefix build/mutant-baggagegate- $(BAGGAGEGATE_MUTANTS) && echo KILLED $(words $(BAGGAGEGATE_MUTANTS)) baggage gate mutants
+.PHONY: baggagegate-test
+test: baggagegate-test
+# Thrown items on the other screens and the war sections' shells (throwrules.h): the payload, the per-source table, whose hit, the launcher authority.
+THROWRULES_SRC = throwrules_test.cpp throwrules.cpp
+THROWRULES_MUTANTS = THROW_NAN THROW_PUPPET THROW_PREDICT_CAP THROW_FAR THROW_DEDUPE THROW_STALE THROW_CREDIT_AMBIGUOUS THROW_HOLD THROW_FREEZE_AUTH THROW_SHELL_ANY
+build/throwrules-test: $(THROWRULES_SRC) throwrules.h | build
+	$(CXX) $(FLAGS) $(THROWRULES_SRC) -o $@
+throwrules-test: build/throwrules-test
+	./build/throwrules-test
+	python3 -B mutants.py --sources "$(THROWRULES_SRC)" --prefix build/mutant-throwrules- $(THROWRULES_MUTANTS) && echo KILLED $(words $(THROWRULES_MUTANTS)) throw rules mutants
+.PHONY: throwrules-test
+test: throwrules-test
 ENEMYPOS_SRC = enemy_poses_test.cpp enemy_poses.cpp enemies.cpp discovery.cpp ../core/core.cpp
 # Cheaper bodies far away (bodylod.h): the margins, the game's own values put back, hidden bodies as far players.
 BODYLOD_SRC = bodylod_test.cpp bodylod.cpp

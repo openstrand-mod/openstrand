@@ -162,6 +162,10 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `group_enemy_positions` | bool | none | Retired after 0.3.7 (MULEs in the same place; `group_enemy_authority` runs the same camp MULEs); accepted and ignored so that an older config loads | [doc](features/enemies.md#mules-in-the-same-place-in-group-play) |
 | `group_gazer_authority` | bool | false | The world's gazers notice every Sam: each is run by the game of the Sam it notices | [doc](features/enemies.md#gazers-that-notice-every-sam-group_gazer_authority) |
 | `group_enemy_authority` | bool | false | The world's camp MULEs and Demens react to every Sam: each member is run by the game of the Sam it engages | [doc](features/enemies.md#mules-that-react-to-every-sam-group_enemy_authority) |
+| `group_corpses` | bool | true | A dead MULE's corpse (lying, carried, gone) shared through the `mule` world events; acts with `group_enemies` | [doc](features/enemies.md#corpses-group_corpses-group_corpse_apply) |
+| `group_corpse_apply` | bool | false | With `group_corpses`: hide the copy another game carried off or disposed of (a native call on the MULE actor) | [doc](features/enemies.md#corpses-group_corpses-group_corpse_apply) |
+| `group_baggage_gate` | bool | true | No cargo moves into a MULE or a MULE post while this game holds a MULE for another game; acts with `group_enemies` | [doc](features/enemies.md#the-baggage-gate-group_baggage_gate-group_baggage_gate_apply) |
+| `group_baggage_gate_apply` | bool | false | With `group_baggage_gate`: the detour on the game's can-move check (a native write) | [doc](features/enemies.md#the-baggage-gate-group_baggage_gate-group_baggage_gate_apply) |
 | `group_voidouts` | bool | false | Voidout craters through the server | [doc](features/voidouts.md) |
 | `group_replays` | bool | false | Boss Battle replays started together, one boss life | [doc](features/story-bosses.md#boss-battle-replays-together) |
 | `group_bosses` | bool | false | Story bosses fought together, one authoritative health bar | [doc](features/story-bosses.md#story-bosses-together) |

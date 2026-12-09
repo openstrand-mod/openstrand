@@ -516,6 +516,7 @@ struct Runtime final {
     void tickPuppets(uint64_t now,bool worldOnly=false);   // the registry's trap members, or (worldOnly) the world's MULEs alone: every tick, whatever the registry is doing
     void ensureLeashApis();                         // the teleport and the AI calls the walking kinds and the puppets use, once (not before the registry is set up)
     void tickWorldMules(uint64_t now,std::vector<mod::trapsteer::Member>& mine,std::set<uint64_t>& authKeys,std::vector<mod::authority::Sam>& sams,bool& samsRead);
+    bool worldPuppetsHeld();                       // this game holds a MULE for another game (a puppet followed here)
     void worldForget(const char* why);              // the world went: nothing is read or called, everything forgotten
     void worldWake(const std::vector<uint64_t>& keys,const char* why,uint64_t now);
     void worldRestore(uint64_t now);                // every slept copy woken (the mod's feature module is reloaded)
@@ -1590,6 +1591,11 @@ struct Runtime final {
     mod::enemies::Sync enemySync;std::function<void(uint64_t,uint8_t)> enemyDefeat;
     mod::enemies::CampSync campSync;std::function<void(const std::array<uint8_t,16>&)> campAlert;
     uint64_t enemyApplied=0;bool enemyTried=false;std::map<uint64_t,uint64_t> enemyRetry;
+    // A dead MULE's corpse (corpse.h; config group_corpses, group_corpse_apply): what this game said of its corpses, what the others said, the
+    // copies this game hid for them (only those are shown again), and the last act logged for each (a line on a change only).
+    mod::corpse::Watch corpseWatch;mod::corpse::Table corpseTable;std::function<void(uint64_t,bool)> corpseHide;bool corpseTried=false;
+    std::set<uint64_t> corpseHidden;std::map<uint64_t,uint32_t> corpseActed;uint64_t corpseSaid=0,corpseHeard=0,corpseActs=0;
+    bool baggageGateTried=false;   // group_baggage_gate_apply: the detour on the game's can-move check (baggagegate.h), tried once
     // Fights with visitors (fights.h): config host_fights, join_fights, over the broadcast client's fight channel. Five
     // looks a second at this game's catcher fight (gazers only while owning or visiting one).
     std::unique_ptr<mod::fights::Fights> fights;uint64_t fightsReadAt=0;bool fightsTold=false;
@@ -1758,6 +1764,7 @@ struct Runtime final {
 #endif
     void tickGroupTogether(uint64_t now);
     void tickGroupEnemies(uint64_t now);
+    void tickCorpses(const std::vector<mod::enemies::Mule>& mules,uint64_t now);
 #ifdef MOD_FAKE_NETWORK
     mod::worldmules::Herd fakeHerd;   // the fake world's MULEs (mod_test_mule_*)
 #endif
