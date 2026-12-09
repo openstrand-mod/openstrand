@@ -14205,3 +14205,24 @@ Stranded Together (TrollTaylor, pinned commit `937adbe`) and checked against thi
   `0x0e..0x10` and `0x168..0x16a`), and at life 0 sets 0x200 and posts `0x25b051a2`.
 - **Not established:** how an applier's life damage maps to a DamageInfo amount (the relay assumes they are equal); the yaw convention
   of a placed copy; whether a real defeat can be applied to a visitor's copy with the hit path; the HUD id of Cliff's gauge on a copy.
+
+## Enemy puppets and the hit relay (static, MULE)
+
+Static only (disassembly and the RE atlas; nothing has run in OpenStrand). Layout names: `enemypuppet_layout.h`. Facts marked "(from Stranded
+Together, native/mod/enemy_sync.cpp@937adbe)" or "(... enemy_combat.cpp@937adbe)" are the partner's; "verified" means checked against the atlas here.
+
+- **MULE actor vtable `0x3db7078`**, slots verified: +0x10 `0x2acfeb0` (set place: copies the transform to `+0x28`), +0x40 `0x2ad20a0` (actor
+  teleport, the call `enemy_poses.h` makes), +0x48 `0x2ab1090` (hidden), +0x50 `0x22f7fe0` (asleep; sets `+0x88` bit 1), +0x138 `0x2dca0f0`
+  (the cutscene hold Occupied{0} ends with: hides and sleeps the actor). Flags word `+0x88`: bit 0 hidden, bit 1 asleep.
+- **Sequence messages.** Occupied{1} sets actor `+0xea4` bit 14 and the weapon component's `+0x268` flag (the weapon's own Occupied handler
+  `0x2b07fb0`; the weapon update `0x2bb5c70` returns at once while it is set). The Required message (vtable `0x3cfc0a0`) clears bit 13. Cliff,
+  Higgs, MULE, DeliveryBot and Amelie handle Occupied, catchers do not (from Stranded Together, native/mod/enemy_sync.cpp@937adbe).
+- **Far placement of an unloaded copy**: the actor teleport with the bytes `+0xd0..+0x10b` saved and put back (the game's own `0x2b5bae0` does
+  this) (from Stranded Together, native/mod/enemy_sync.cpp@937adbe).
+- **The hit.** The entity OnHit `0x2349a10` is a 24-byte stub shared by 82 classes; a MULE's hit is caught in
+  `DSMuleDamageComponent::OnMsgDamage` `0x2b020f0` (thunk `0x2b2d250`, verified), which dedupes the serial, drops a hit while the immune bit is
+  set and skips attack `0x180` (from Stranded Together, native/mod/enemy_combat.cpp@937adbe).
+- **Tie gauge (partner, unverified)**: the damage component's `+0x1f8` gauge, `+0x1e8` its maximum, `+0x6d4` the full-gauge-decays flag, `+0x20c`
+  the rate; actor `+0xea4` bit 21 is tied (the mod's `enemies::Asleep`; the partner's "restrained").
+- **Not established:** that Occupied{1} freezes a MULE of a camp in the live game (the partner reports it for its own build); the tie gauge
+  addresses; whether a MULE in a vehicle can be frozen.
