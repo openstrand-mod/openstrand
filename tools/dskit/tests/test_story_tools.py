@@ -16,7 +16,7 @@ import objectives, progress_read, storydrive, storyplay  # noqa: E402
 import camyaw, worldcargo_live1  # noqa: E402,F401
 import dsconfig  # noqa: E402 (storyplay's import of kitenv puts its folder on sys.path)
 
-TOOLS = ('camyaw', 'dropcache', 'gazerbody', 'objectives', 'progress_read', 'rope_line', 'storyplay', 'walkin', 'worldcargo_live1')
+TOOLS = ('areachange', 'camyaw', 'dropcache', 'gazerbody', 'objectives', 'progress_read', 'rope_line', 'storyplay', 'walkin', 'worldcargo_live1')
 
 
 def run(tool, *args):

@@ -246,8 +246,8 @@ build/mod.dll: $(SRC) $(HEADERS) | build
 MODFEAT_FLAGS = -std=c++17 -O2 -Wall -Wextra -Wpedantic -fvisibility=hidden
 MODFEAT_WINFLAGS = $(MODFEAT_FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
 # The module holds the spawn registry while it is loaded (spawnfront.h) and runs the read-only unitcensus on its own reader.
-MODFEAT_SRC = modfeat.cpp bodypool.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp bossfront.cpp bossplace.cpp bossapi.cpp $(SPAWNERS_PARTS) multiboss.cpp enemy_poses.cpp enemies.cpp unitcensus.cpp discovery.cpp ../core/core.cpp $(CODEPATCH_LIB)
-MODFEAT_HEADERS = census.h modfeat_abi.h bodypool.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h bossapi.h spawners.h spawners_internal.h multiboss.h spawnreg.h spawnkinds.h trapopts.h assets.h unitcensus.h discovery.h enemy_poses.h enemies.h gamelayout.h bt_layout.h codepatch.h
+MODFEAT_SRC = modfeat.cpp areachange.cpp bodypool.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp bossfront.cpp bossplace.cpp bossapi.cpp $(SPAWNERS_PARTS) multiboss.cpp enemy_poses.cpp enemies.cpp unitcensus.cpp discovery.cpp ../core/core.cpp $(CODEPATCH_LIB)
+MODFEAT_HEADERS = areachange.h codepins.h census.h modfeat_abi.h bodypool.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h bossapi.h spawners.h spawners_internal.h multiboss.h spawnreg.h spawnkinds.h trapopts.h assets.h unitcensus.h discovery.h enemy_poses.h enemies.h gamelayout.h bt_layout.h codepatch.h
 build/modfeat.dll: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
 	$(MINGW) $(MODFEAT_WINFLAGS) $(if $(MODFEAT_BUILD),'-DMODFEAT_BUILD="$(MODFEAT_BUILD)"') -shared $(MODFEAT_SRC) -o $@ -lbcrypt
 # Game-free tests: the resident core (hotload_test.cpp, its mutants), then the host loading, reloading and unloading
@@ -1701,6 +1701,17 @@ godmode-test: build/godmode-test
 	./build/godmode-test
 	python3 -B mutants.py --sources "$(GODMODE_SRC)" --prefix build/mutant-godmode- $(GODMODE_MUTANTS) && echo KILLED $(words $(GODMODE_MUTANTS)) godmode mutants
 test: godmode-test
+
+# Lab area change (areachange.h): the request gate, the pinned code, the loading screen's Accept and its settle rule.
+AREACHANGE_SRC = areachange_test.cpp areachange.cpp discovery.cpp ../core/core.cpp
+AREACHANGE_MUTANTS = AREACHANGE_RANGE AREACHANGE_TARGET AREACHANGE_SESSION AREACHANGE_SAME AREACHANGE_PENDING AREACHANGE_GS AREACHANGE_BUSY AREACHANGE_SETTLED AREACHANGE_ACCEPT_STATE AREACHANGE_ACCEPT_SHOWN AREACHANGE_ACCEPT_PENDING AREACHANGE_HOLD_KEEP AREACHANGE_SETTLE AREACHANGE_PINS AREACHANGE_TO AREACHANGE_LOADBUSY AREACHANGE_ONCE AREACHANGE_NOACCEPT AREACHANGE_MANUAL_HOLD AREACHANGE_ARRIVE_BITS AREACHANGE_ARRIVE_SCREEN AREACHANGE_STAND
+build/areachange-test: $(AREACHANGE_SRC) areachange.h codepins.h discovery.h | build
+	$(CXX) $(FLAGS) $(AREACHANGE_SRC) -o $@
+.PHONY: areachange-test
+areachange-test: build/areachange-test
+	./build/areachange-test
+	python3 -B mutants.py --sources "$(AREACHANGE_SRC)" --prefix build/mutant-areachange- $(AREACHANGE_MUTANTS) && echo KILLED $(words $(AREACHANGE_MUTANTS)) areachange mutants
+test: areachange-test
 
 # Read-only mission/scene-reference inventory; one mutant per protection.
 ARENAPLAN_SRC = arenaplan_test.cpp arenaplan.cpp discovery.cpp

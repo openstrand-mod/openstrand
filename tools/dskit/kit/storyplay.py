@@ -19,6 +19,8 @@ Usage: storyplay.py TAG VERB [ARGS]   (TAG = the trio's tag; the launch tag is T
   equip SLOT DX DY [PAGE_TURNS]  weapon wheel: push the pointer DX DY and equip; PAGE_TURNS turns its pages
   catcher SLOT [MAX_THROWS]  hematic grenades at the nearest catcher until its life is 0 (btprobe, order 16)
   crystal SLOT X Y Z  collect the chiral crystal at X Y Z (a wcargo crystals row)
+  area SLOT VERB [ARGS]   the game's own area change in one game (areachange.py: state, go AREA [noaccept], accept, stop); needs the
+                          feature module (dskit reload)
   shot NAME               a picture of every game
   cmd SLOT WORDS..        one mod command (ds.py cmd), the answer lines printed
 Input goes through ds.py (pad.script, keys); a game is read from its own mod log. Nothing here completes an order by request.
@@ -835,6 +837,9 @@ def main(argv):
         print(json.dumps(catcher(tag, int(args[0]), int(args[1]) if len(args) > 1 else 30)))
     elif verb == 'crystal':   # crystal SLOT X Y Z
         print(json.dumps(crystal(tag, int(args[0]), float(args[1]), float(args[2]), float(args[3]))))
+    elif verb == 'area':   # area SLOT VERB [ARGS]
+        import areachange
+        return areachange.main([trio, args[0], *args[1:]]) if len(args) > 1 else (print(__doc__) or 2)
     elif verb == 'shot':
         for s in SLOTS:
             print(f's{s}', ds(tag, s, 'shot', f'{args[0]}-s{s}').strip().splitlines()[-1:])
