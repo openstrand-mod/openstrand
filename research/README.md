@@ -28,3 +28,5 @@ in [STATUS.md](../STATUS.md), the evidence in [VERIFICATION.md](../docs/VERIFICA
 | [jobs-content.md](jobs-content.md) | Which game content can become jobs, and how each starts | 2026-11-23 | Research record, built since |
 | [interaction-prompt-re.md](interaction-prompt-re.md) | How the game's own interaction prompt is selected and drawn, and how a mod shows one over another player's body | 2026-12-02 | Planned |
 | [interaction-prompt-hud-re.md](interaction-prompt-hud-re.md) | A second study of the same prompt: the HUD widgets, a positioned prompt, custom text, the key glyph and the player details card | 2026-12-02 | Planned |
+| [audio.md](audio.md) | Where the game's sound engine is, how Sam's voice is made and played, and how another game's sounds can be re-posted on a remote body (from Stranded Together, read again in the atlas) | 2026-12-10 | Research record |
+| [human-bodies.md](human-bodies.md) | One skeleton for every human, the shared movement networks, the solid porter body, Sam's resources, the cloned-player fault and the player system's sleep gate | 2026-12-10 | Research record |
