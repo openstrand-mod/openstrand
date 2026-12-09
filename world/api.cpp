@@ -401,9 +401,9 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
     if(!me)return noticeTokenRefused();
     Value d;try{d=json::parseBody(body);}catch(const std::exception&){return refuse(400,"event","not JSON");}
     const std::string kind=d.get("kind").string();
-    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","caseready","finishask","finishvote","replay","bosslife","supply","voidout","wear","cutscene"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||
+    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","caseready","finishask","finishvote","replay","bosslife","supply","voidout","wear","cutscene","timer"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||
         d.get("value").integer()>(storycases::finishKind(kind)?storycases::NonceMax:1000))
-        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, caseready, finishask, finishvote, replay, bosslife, supply, voidout, wear or cutscene, an integer key, a value 0..1000");
+        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, caseready, finishask, finishvote, replay, bosslife, supply, voidout, wear, cutscene or timer, an integer key, a value 0..1000");
     const int64_t key=d.get("key").integer(),value=d.get("value").integer();
     // An order taken together (README, "Orders taken together"): kept per party, with where it was taken and what a
     // unit's hand-in left in its row; the rule `cargo` decides.
@@ -492,6 +492,37 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
         for(auto& x:v.items())data.push_back(x.real(0));
         party=supplyParty(me->id);
     }
+    // A mission event timer as one game reads it (README "Order timers kept in step"): his own entry per timer (key: mission
+    // and timer id) and player (the party is his number); the state plus one in value, the timer id, limit, elapsed and display
+    // in data. Shared as the rule `cargo` shares orders.
+    if(kind=="timer"){
+#ifndef MUTANT_TIMER_RULE
+        if(policy_.cargo!="on")return refuse(403,"timers-off","order timers are each player's own on this server");
+#endif
+        const Value& v=d.get("data");
+#ifndef MUTANT_TIMER_DATA
+        if(key<1||key>=(int64_t(1)<<52)||value>4||v.kind()!=json::Value::Array||v.items().size()!=4)return refuse(400,"timer","a key, a state 0..4 and four numbers (timer id, limit, elapsed, display) are needed");
+        auto real=[](const Value& x){return (x.isInt()||x.kind()==json::Value::Real)&&std::isfinite(x.real())&&x.real()>=0&&x.real()<=TimerMost;};
+        auto whole=[](const Value& x,int64_t most){return x.isInt()&&x.integer()>=0&&x.integer()<=most;};
+        if(!whole(v.items()[0],TimerIdMost)||!real(v.items()[1])||!real(v.items()[2])||!whole(v.items()[3],2))return refuse(400,"timer","a key, a state 0..4 and four numbers (timer id, limit, elapsed, display) are needed");
+#else
+        if(v.kind()!=json::Value::Array||v.items().size()!=4)return refuse(400,"timer","four numbers are needed");
+#endif
+#ifndef MUTANT_TIMER_KEY
+        if(v.items()[0].integer()!=(key&TimerIdMost))return refuse(400,"timer","the timer id is the low 20 bits of the key");
+#endif
+        for(auto& x:v.items())data.push_back(x.real(0));
+#ifndef MUTANT_TIMER_PARTY
+        party=supplyParty(me->id);
+#else
+        party=0;
+#endif
+#ifndef MUTANT_TIMER_FLOOD
+        auto& says=timerSays_[me->id];while(!says.empty()&&now-says.front()>=TimerSayWindowSeconds)says.pop_front();
+        if(says.size()>=TimerBurst)return refuse(429,"timer-flood","you say timer states too fast");
+        says.push_back(now);
+#endif
+    }
     // A cutscene the player is in (cutscenevote.h): his own entry per cutscene (key) and player (the party is his number),
     // the state in value, generation, flags, sequence and seconds in data. The rule `cutscene_skip` decides; `each` has no vote.
     if(kind=="cutscene"){
@@ -517,7 +548,7 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
 #ifndef MUTANT_EVENTS_OFF
     // A structure's level, what was put into it and its wear follow the structure (shared as the policy shares it);
     // orders the cargo rule; the others are the enemies' rule.
-    if(kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&!orderKind(kind)&&policy_.enemies!="on")return refuse(403,"enemies-off","enemies are each player's own on this server");
+    if(kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&kind!="timer"&&!orderKind(kind)&&policy_.enemies!="on")return refuse(403,"enemies-off","enemies are each player's own on this server");
 #endif
     if(kind=="voidout"){
         for(auto& x:d.get("place").items())place.push_back(x.real(std::nan("")));
@@ -575,6 +606,15 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
             if(mine>=cutscene::PerPlayer){if(oldest==events_.end())return refuse(429,"cutscene-limit","you are in too many cutscenes here");events_.erase(oldest);}
         }
 #endif
+        auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=++stamps_;e.data=data;
+        Value out=Value::object();out.set("format",1);return ok(out);
+    }
+    if(kind=="timer"){
+        size_t mine=0;for(auto& e:events_)if(std::get<0>(e.first)=="timer"&&e.second.by==me->id)++mine;
+#ifndef MUTANT_TIMER_UNLIMITED
+        if(found==events_.end()&&mine>=TimerPerPlayer)return refuse(429,"timer-limit","you say too many timers at once");
+#endif
+        // Not kept with the world and counted in no stat: every say is fresh.
         auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=++stamps_;e.data=data;
         Value out=Value::object();out.set("format",1);return ok(out);
     }
@@ -734,7 +774,10 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
     Value list=Value::array();uint64_t cursor=stamps_;bool more=false;
     for(auto it:ordered){const auto& e=*it;
         const std::string& kind=std::get<0>(e.first);
-        if(orderKind(kind)?!orders:(!on&&kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"))continue;
+        if(orderKind(kind)?!orders:(!on&&kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&kind!="timer"))continue;
+#ifndef MUTANT_TIMER_READ_RULE
+        if(kind=="timer"&&!orders)continue;
+#endif
 #ifndef MUTANT_CUTSCENE_READ_RULE
         if(kind=="cutscene"&&policy_.cutsceneSkip=="each")continue;
 #endif
@@ -747,7 +790,11 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
         if(kind=="supply"){const Player* by=playerById(e.second.by);if(!by||!contributes(*by))continue;}   // whatever stops him now stops what he put in before
 #endif
 #ifndef MUTANT_EVENTS_OWN
-        if(e.second.by==myId&&kind!="caseready"&&!storycases::finishKind(kind))continue;
+        if(e.second.by==myId&&kind!="caseready"&&!storycases::finishKind(kind)
+#ifdef MUTANT_TIMER_OWN
+           &&kind!="timer"
+#endif
+           )continue;
 #endif
 #ifndef MUTANT_EVENTS_FOREVER
         if(now-e.second.at>eventKeep(kind))continue;
@@ -783,6 +830,10 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
 #endif
                 p.push(x);}
             v.set("data",p);}
+        if(kind=="timer"){
+            v.set("party",std::get<2>(e.first));v.set("age",std::max<int64_t>(0,now-e.second.at));v.set("stamp",int64_t(e.second.stamp));
+            if(auto* player=playerById(e.second.by))v.set("name",player->name);
+            Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}
         if(kind=="supply"||kind=="wear"){v.set("party",std::get<2>(e.first));Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}
         list.push(v);}
     appendLinkedEvents(list,myId,after,full,now);

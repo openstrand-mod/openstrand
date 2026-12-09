@@ -101,6 +101,11 @@ int64_t supplyParty(const std::string& playerId);   // 1..2^52: the same number 
 // (party: supplyParty), data the durability his game reads and 1 when he built it (0 otherwise). An entry is fresh for
 // WearFreshSeconds after it was last said, kept WearKeepSeconds; a player says at most WearPerPlayer structures at once.
 constexpr int64_t WearFreshSeconds=60,WearKeepSeconds=120;constexpr size_t WearPerPlayer=256;constexpr double WearMost=10000000;
+// Mission event timers kept in step (README "Order timers kept in step"): kind `timer`, one entry per timer (key: mission << 20 |
+// timer id) and player (party: supplyParty), the state plus one in value, data the timer id, limit, elapsed (seconds) and display.
+// Said again every second while it runs: kept TimerKeepSeconds; a player keeps TimerPerPlayer entries and says TimerBurst in
+// TimerSayWindowSeconds.
+constexpr int64_t TimerKeepSeconds=30,TimerSayWindowSeconds=10,TimerIdMost=(int64_t(1)<<20)-1;constexpr size_t TimerPerPlayer=16,TimerBurst=60;constexpr double TimerMost=10000000;
 constexpr int64_t FootpathWaitMs=10000;   // how often a mod reads footpathRead
 // Vehicles left for the others (vehicleRead, vehicleSay): how often to read, how many a world and one player keep, how long.
 constexpr int64_t VehicleWaitMs=3000,VehicleKeepSeconds=7*24*3600;constexpr size_t VehiclesMax=1000,VehiclesPerPlayer=4,VehicleGoneMax=4096;
@@ -552,6 +557,7 @@ private:
     void appendLinkedEvents(json::Value& list,const std::string& player,uint64_t after,bool full,int64_t now) const;
     bool linkedParty(const EventKey&,int64_t now) const;
     static bool orderKind(const std::string& kind){return kind=="order"||kind=="unit"||kind=="caseready"||kind=="finishask"||kind=="finishvote";}
+    std::map<std::string,std::deque<int64_t>> timerSays_;       // per player: when he said a timer state (a flood limit)
     std::map<std::string,std::deque<int64_t>> cutsceneSays_;   // per player: when he said a cutscene state (a flood limit)
     std::string storyKey_;uint64_t storyRevision_=0;           // the group story state last served, and its revision (memory only)
     // A boss replay started and a replay boss's life last five minutes (a replay is joined from the private room soon
@@ -564,6 +570,9 @@ private:
         if(kind=="replay"||kind=="bosslife")return ReplayKeepSeconds;
 #endif
         if(kind=="supply")return SupplyKeepSeconds;   // what was put into a structure stays with it
+#ifndef MUTANT_TIMER_FOREVER
+        if(kind=="timer")return TimerKeepSeconds;
+#endif
         if(kind=="wear")return WearKeepSeconds;       // a durability is said again while its game is near
         if(kind=="cutscene")return cutscene::KeepSeconds;   // a state is said again every 10 s while its game is in the cutscene
         return kind=="level"?LevelKeepSeconds:kind=="rain"?RainKeepSeconds:orderKind(kind)?OrderKeepSeconds:EventKeepSeconds;}   // a level stays, rain a minute (it is said again while it falls), an order's party a day, the rest an hour

@@ -558,6 +558,14 @@ The mod carries no private key; the launcher fetches a notice token (`POST .../c
   - Special rules: Cap: 256 structures/player (`429`). Authority chosen per structure among reports `< 60 s` old:
     builder (`built==1`, lowest `party` on tie), else lowest `party`. Only authority's entry is served, never back to
     authority.
+- `timer`
+  - Payload: `key` (mission id shifted left 20 bits, or the timer id in the low 20 bits), `value` (the timer's state plus one:
+    `0` not started, `1` running, `2` paused, `3` stand-by, `4` ended), `data: [timer id, limit s, elapsed s, display]`;
+    the timer id must equal the key's low 20 bits, `display` is `0` none, `1` count down, `2` count up
+  - Rule: `cargo` (`403` `timers-off` when it is off; nothing is handed out then)
+  - Expiry / persistence: 30 seconds (memory); the mod says the timer again every second while it runs
+  - Special rules: One entry per `(key, player)` tagged with server `party`, handed out with its `age` and the sender's
+    `name`, never back to its sender. Cap: 16 entries/player (`429`); 60 says per 10 s/player (`429`).
 - `cutscene`
   - Payload: `key` (62-bit hash of the game's identity of the cutscene), `value` (state: `0` left, `1` in, `2` voted to
     skip, `3` waiting to start, `4` skipping by decision, `5` left after a decision), `data: [generation, flags, sequence,
@@ -1264,7 +1272,7 @@ Persisted in `world.json`:
 Memory-only (reset on restart):
 
 - Active relay sessions, player positions and spots, broadcast display state (`SHARE`).
-- World events (`mule`, `camp`, `gazer`, `rain`, `replay`, `bosslife`, `level`, `order`, `unit`, `wear`) and
+- World events (`mule`, `camp`, `gazer`, `rain`, `replay`, `bosslife`, `level`, `order`, `unit`, `wear`, `timer`) and
   linked-server events.
 - Text chat lines (last 200), map positions, map markers (`pins`), delivery board (`board`).
 - Travel state reports and cooldowns, browser dashboard tokens, HTTP rate-limit and nonce tables, active fights.

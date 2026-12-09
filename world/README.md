@@ -88,6 +88,7 @@ Source comments cite section titles of this file's earlier version. Each former 
 | <a id="materials-and-repairs-on-shared-structures"></a>Materials and repairs on shared structures | [server-api.md](../docs/reference/server-api.md#world-events) |
 | <a id="deliveries-made-together"></a>Deliveries made together | [server-api.md](../docs/reference/server-api.md#cargo-vehicles-hand-overs-and-deliveries) |
 | <a id="timefall-wear-kept-in-step"></a>Timefall wear kept in step | [server-api.md](../docs/reference/server-api.md#world-events) |
+| <a id="order-timers-kept-in-step"></a>Order timers kept in step | [server-api.md](../docs/reference/server-api.md#world-events) |
 | <a id="text-chat"></a>Text chat | [server-api.md](../docs/reference/server-api.md#chat-map-pins-travel-board-colours-and-statistics) |
 | <a id="the-launchers-api"></a>The launcher's API | [server-api.md](../docs/reference/server-api.md#launcher-api) |
 | <a id="what-the-game-is-told"></a>What the game is told | [server-api.md](../docs/reference/server-api.md#notice-token-and-mod-endpoints) |
