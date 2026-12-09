@@ -99,6 +99,8 @@ def main(argv):
     for who, f, line in [('both', 'puppet.job', 'unload'), ('both', 'puppet.ride', 'on')]:
         for s in ((0, 1) if who == 'both' else (int(who[1]),)):
             ds(tag, s, 'cmd', f, *line.split())
+    for s in (0, 1):   # the spawn registry given back (the smoke's mreset 60) so a second run in the same session starts clean
+        ask(tag, s, 'mreset 60', r'^MRESET row=done\b', 75)
     ds(tag, 1, 'cmd', 'puppet.cargo', 'godmode on')
     ds(tag, 0, 'cmd', 'puppet.cargo', 'godmode on')
     for s, p in ((0, P['start0']), (1, P['start1'])):
@@ -151,6 +153,11 @@ def main(argv):
                          blood_b=p1 and p1.get('blood')))
         bloods.append(p1 and p1.get('blood', {}).get('current'))
     report['values']['rows'] = rows
+    held_line = [l for l in perceive_lines(log(tag, 0)) if l.startswith('PERCEIVE stimuli')][-1:] or ['']
+    report['values']['counters_while_held'] = held_line[0]
+    # B goes away (400 m further west): A's game releases the stimulus (step 1 and 2) and the pool's node count falls by one
+    ds(tag, 1, 'cmd', 'puppet.ride', 'goto ' + CT.words([farp[0] - 400.0, farp[1], farp[2]]))
+    time.sleep(25)
     t0 = log(tag, 0, 6000)
     report['values']['perceive_lines_s0'] = perceive_lines(t0)[-12:]
     report['values']['perceive_lines_s1'] = perceive_lines(log(tag, 1, 6000))[-4:]
@@ -175,8 +182,10 @@ def main(argv):
         chk('resource_life_minus_1', bool(res) and num(res[0], 'life') == -1)
         chk('stimulus_made', num(last, 'made') is not None and num(last, 'made') >= 1)
         chk('stimulus_released_and_removed', num(last, 'removed') is not None and num(last, 'removed') >= 1 and num(last, 'held') == 0)
-        start = num(res[0], 'pool count at start') if res else None
-        chk('pool_count_back_to_start', start is not None and num(last, 'pool count') == start)
+        chk('stimulus_made_while_held', num(held_line[0], 'held') == 1)
+        held = held_line[0]
+        chk('pool_count_falls_on_release', num(held, 'held') == 1 and num(last, 'held') == 0 and num(held, 'pool count') is not None
+            and num(last, 'pool count') <= num(held, 'pool count') - 1)   # the game's own nodes (finite duration) come and go too: not an exact count
         chk('no_faults_or_lost', num(last, 'faults') == 0 and num(last, 'lost') == 0)
         if expect == 'pick':
             chk('sensor_called', (num(last, 'sensor calls') or 0) > 0)

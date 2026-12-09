@@ -66,9 +66,10 @@ Sensor::Did Sensor::process(uint64_t n,uint64_t now){
 namespace hook {
 namespace {
 std::atomic<bool> hooked{false};
-std::atomic<uint64_t> guardCount{0};
+std::atomic<uint64_t> guardCount{0},guardNs{0},sensorCalls{0},sensorNs{0},sensorMaxNs{0};
 }
 uint64_t guardCalls(){return guardCount.load();}
+Cost cost(){return {guardCount.load(),guardNs.load(),sensorCalls.load(),sensorNs.load(),sensorMaxNs.load()};}
 bool installed(){return hooked.load();}
 #ifdef _WIN32
 namespace {
@@ -87,12 +88,15 @@ uint64_t nowMs(){return uint64_t(std::chrono::duration_cast<std::chrono::millise
 // entity's must be invisible before that.
 uint64_t removeEntity(uint64_t world,uint64_t entity,uint64_t a3,uint64_t a4){
     const wrapguard::Scope inside;
-    if(stimuli&&entity){stimuli->removing(entity);++guardCount;}
+    if(stimuli&&entity){const auto t0=std::chrono::steady_clock::now();stimuli->removing(entity);++guardCount;
+        guardNs+=uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now()-t0).count());}
     return reinterpret_cast<uint64_t(*)(uint64_t,uint64_t,uint64_t,uint64_t)>(removeTrampoline)(world,entity,a3,a4);}
 // DSAINoticeAndKnowledge::ProcessSensorResults(N, time): the bucket is arranged first, then the game's own code runs on it.
 uint64_t sensorResults(uint64_t n,uint64_t a2,uint64_t a3,uint64_t a4){
     const wrapguard::Scope inside;
-    if(sensor&&n)sensor->process(n,nowMs());
+    if(sensor&&n){const auto t0=std::chrono::steady_clock::now();sensor->process(n,nowMs());
+        const uint64_t ns=uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now()-t0).count());
+        ++sensorCalls;sensorNs+=ns;uint64_t m=sensorMaxNs.load();while(ns>m&&!sensorMaxNs.compare_exchange_weak(m,ns)){}}
     return reinterpret_cast<uint64_t(*)(uint64_t,uint64_t,uint64_t,uint64_t)>(sensorTrampoline)(n,a2,a3,a4);}
 }
 void install(discovery::Sampler& s,stim::Stimuli& st,Sensor* se){

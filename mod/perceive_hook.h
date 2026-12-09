@@ -48,5 +48,8 @@ void install(discovery::Sampler&,stim::Stimuli&,Sensor*);
 void uninstall();
 bool installed();
 uint64_t guardCalls();
+// What the two detours cost (live checks, "Cost"): the calls and the nanoseconds spent in the mod's part of each (the game's own code is not counted).
+struct Cost {uint64_t guardCalls=0,guardNs=0,sensorCalls=0,sensorNs=0,sensorMaxNs=0;};
+Cost cost();
 }
 }
