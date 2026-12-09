@@ -41,6 +41,7 @@ const std::vector<Feature>& registry(){
         {"parked_vehicles","","World","Vehicles left for the others"},
         {"others_vehicles","","World","Other players' vehicles"},
         {"vehicle_push","","World","Solid vehicles"},
+        {"vehicle_drive_apply","","World","Driven vehicles"},
         {"rider_pose","","World","Seated riders"},
         {"others_carts","","World","Other players' carriers"},
         {"build_received","","World","Other players' structures"},

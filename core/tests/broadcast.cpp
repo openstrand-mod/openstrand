@@ -874,6 +874,35 @@ static void shotsTest(){
         for(unsigned i=0;i<ShotNewsMax+10;++i)shotted(3,uint32_t(10+i));
         CHECK(t.client.takeShots().size()==ShotNewsMax);}
 }
+// Driven vehicles (types 122, 123): ACT's body and codec under their own types, their own rate and order on the client.
+static void drivesTest(){
+    std::vector<uint8_t> pay(DriveMax);for(size_t i=0;i<pay.size();++i)pay[i]=uint8_t(i*13+5);
+    auto act=[&](uint64_t player,uint32_t sequence,size_t n){Act k;k.player=player;k.sequence=sequence;k.payload=pay.data();k.size=n;return k;};
+    {   CHECK(uint8_t(Type::Drive)==122&&uint8_t(Type::Driven)==123&&typeKnown(122)&&typeKnown(123)&&typeKnown(121)&&!typeKnown(124)&&DriveHeader+DriveMax<=MaxDatagram);
+        auto b=encodeDrive(act(5,9,3));CHECK(b.size()==DriveHeader+3&&b[6]==122&&encodeDriven(act(5,9,3))[6]==123);
+        Message m;CHECK(parseBuffer(b,m)==WireError::None&&m.type==Type::Drive&&m.act.player==5&&m.act.sequence==9&&m.act.size==3&&std::equal(pay.begin(),pay.begin()+3,m.act.payload));
+        auto d=encodeDriven(act(5,9,DriveMax));CHECK(parseBuffer(d,m)==WireError::None&&m.type==Type::Driven&&m.act.size==DriveMax&&encodeDriven(m.act)==d);
+        Buffer v=b;v[22]=1;CHECK(parseBuffer(v)==WireError::Reserved);v=b;v.pop_back();CHECK(parseBuffer(v)==WireError::Length);
+        CHECK(throws([&]{encodeDrive(act(5,1,0));}));CHECK(throws([&]{encodeDriven(act(0,1,3));}));}
+    {   Bench t;CHECK(!t.client.drive(pay.data(),3,t.now)&&t.take(Type::Drive).empty());
+        t.online();CHECK(t.client.drive(pay.data(),3,t.now));
+        auto sent=t.take(Type::Drive);CHECK(sent.size()==1&&sent[0].act.player==1&&sent[0].act.sequence==1&&sent[0].act.size==3);
+        CHECK(!t.client.drive(pay.data(),3,t.now+DriveEveryMs-1)&&t.take(Type::Drive).size()==1);
+        CHECK(t.client.drive(pay.data(),DriveMax,t.now+DriveEveryMs));
+        CHECK(!t.client.drive(pay.data(),0,t.now+10*DriveEveryMs)&&!t.client.drive(pay.data(),DriveMax+1,t.now+10*DriveEveryMs)&&!t.client.drive(nullptr,3,t.now+10*DriveEveryMs));
+        CHECK(t.client.counters().drives==2&&t.client.counters().driveBytes==2*DriveHeader+3+DriveMax&&t.client.counters().drivesHeld==5&&t.client.counters().acts==0);}
+    {   Bench t;t.online();t.roster({{true,2,"Ann"},{true,3,"Bob"}});
+        auto driven=[&](uint64_t source,uint32_t sequence,size_t n=4){auto b=encodeDriven(act(source,sequence,n));t.client.receive(b.data(),b.size(),t.now);};
+        driven(2,5);driven(9,1);driven(1,1);
+        auto got=t.client.takeDrives();
+        CHECK(got.size()==1&&got[0].player==2&&got[0].sequence==5&&got[0].payload==std::vector<uint8_t>(pay.begin(),pay.begin()+4));
+        CHECK(t.client.counters().driven==1&&t.client.counters().driveRefused==2&&t.client.takeActs().empty());
+        driven(2,5);driven(2,4);CHECK(t.client.takeDrives().empty()&&t.client.counters().driveRefused==4);
+        {auto b=encodeActed(act(2,60,4));t.client.receive(b.data(),b.size(),t.now);}CHECK(t.client.takeDrives().empty()&&t.client.takeActs().size()==1);   // an ACTED is not a drive
+        driven(2,6);driven(3,1);got=t.client.takeDrives();CHECK(got.size()==2&&got[0].sequence==6&&got[1].player==3);
+        for(unsigned i=0;i<DriveNewsMax+10;++i)driven(3,uint32_t(10+i));
+        CHECK(t.client.takeDrives().size()==DriveNewsMax);}
+}
 
 static void storyBossKinds(){
     CHECK(StoryBossKindFirst==110&&StoryBossKindLast==114);
@@ -889,7 +918,7 @@ static void storyBossKinds(){
 }
 
 int main(){
-    wire();clockAndRoster();entries();state();publishing();soloStats();interpolation();fights();marks();signalsTest();scansTest();steersTest();actsTest();shotsTest();soundsTest();soundsTest();storyBossKinds();
+    wire();clockAndRoster();entries();state();publishing();soloStats();interpolation();fights();marks();signalsTest();scansTest();steersTest();actsTest();shotsTest();soundsTest();drivesTest();soundsTest();drivesTest();storyBossKinds();
     if(failures)return 1;
     std::puts("broadcast tests passed");return 0;
 }

@@ -84,6 +84,9 @@ struct Counters {
     // Sound and voice.
     uint64_t sounds=0,soundBytes=0,soundsHeld=0;   // SOUND sent and its bytes; not sent (the rate, offline, invalid)
     uint64_t sounded=0,soundedBytes=0,soundRefused=0;   // SOUNDED taken and its bytes; refused (a stranger, himself, an old sequence, too many)
+    // Driven vehicles.
+    uint64_t drives=0,driveBytes=0,drivesHeld=0;   // DRIVE sent and its bytes; not sent (the rate, offline, invalid)
+    uint64_t driven=0,drivenBytes=0,driveRefused=0;   // DRIVEN taken and its bytes; refused (a stranger, himself, an old sequence, too many)
 };
 // A bug mark the server passed on: who it came from (the server's record, and his name as the roster gave it).
 struct MarkNews { uint64_t source=0; std::string name; uint32_t mark=0; };
@@ -102,6 +105,7 @@ struct ActNews { uint64_t player=0; uint32_t sequence=0; std::vector<uint8_t> pa
 constexpr size_t SoundNewsMax=128;   // SOUNDEDs kept at most (a source sends at most one every SoundEveryMs)
 constexpr size_t ActNewsMax=64;   // kept at most (a source sends at most one every ActEveryMs)
 constexpr size_t ShotNewsMax=128;   // SHOTTEDs kept at most (a source sends at most one every ShotEveryMs)
+constexpr size_t DriveNewsMax=128;   // DRIVENs kept at most (a source sends at most one every DriveEveryMs)
 constexpr size_t SteerNewsMax=32;   // kept for the adapter at most (each player near sends at most one every SteerEveryMs)
 // The fight channel's timing on the player's side.
 constexpr uint64_t FightKeepMs=1000,FightJoinEveryMs=500,FightOfferMs=3000;
@@ -195,6 +199,10 @@ public:
     // while online; takeSounds() gives the SOUNDEDs from players in the roster in the order they came, as ActNews (never his own, never an old one).
     bool sound(const uint8_t* payload,size_t n,uint64_t now);
     std::vector<ActNews> takeSounds();
+    // Driven vehicles (DRIVE, the mod's opaque payload of the owner's inputs and chassis velocities, 1..DriveMax bytes) at most every
+    // DriveEveryMs while online; takeDrives() gives the DRIVENs from players in the roster in the order they came (never his own, never an old one).
+    bool drive(const uint8_t* payload,size_t n,uint64_t now);
+    std::vector<ActNews> takeDrives();
 private:
     struct Blob {std::vector<uint8_t> bytes;uint32_t version=0;uint16_t generation=0;bool have=false;uint64_t revision=0;};
     struct AnimationSample {Animation animation;uint64_t time=0;uint32_t sequence=0;};
@@ -253,5 +261,7 @@ private:
     bool actSent_=false;uint64_t actAt_=0;uint32_t actSequence_=0;std::vector<ActNews> acts_;std::map<uint64_t,uint32_t> actTaken_;   // actTaken_: the last sequence taken from each source
     void shotted(const Act&,size_t bytes);
     bool shotSent_=false;uint64_t shotAt_=0;uint32_t shotSequence_=0;std::vector<ActNews> shots_;std::map<uint64_t,uint32_t> shotTaken_;
+    void driven(const Act&,size_t bytes);
+    bool driveSent_=false;uint64_t driveAt_=0;uint32_t driveSequence_=0;std::vector<ActNews> drives_;std::map<uint64_t,uint32_t> driveTaken_;
 };
 }

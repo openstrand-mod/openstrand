@@ -147,6 +147,8 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `others_vehicles` | bool | false | Other players' trucks and bikes shown, and ridden along | [doc](features/vehicles.md#vehicles-in-group-play) |
 | `others_carts` | bool | false | The floating carriers other players tow, shown | [doc](features/vehicles.md#floating-carriers-in-group-play) |
 | `rider_pose` | bool | false | A porter riding along sits in the cab in the game's riding pose | [doc](features/vehicles.md) |
+| `vehicle_drive` | bool | true | Another player's vehicle is followed by the game's NPC drive controller (real wheels and physics); inert (a dry run that counts) without `vehicle_drive_apply` | [doc](features/vehicle-drive.md) |
+| `vehicle_drive_apply` | bool | false | Make the followers real: a real vehicle per driver, the controller attached, velocity and placement applied. Off until a live run proves the game calls | [doc](features/vehicle-drive.md) |
 | `vehicle_push` | bool | false | Driving into another player's vehicle moves this porter's vehicle out of its box | [doc](features/vehicles.md) |
 | `others_death_pose` | bool | false | Collapse, lying and respawn for other players' bodies | [doc](features/death-animation.md) |
 | `others_sound` | bool | true | Other players' footsteps and gear are heard from their bodies (sending and receiving) | [doc](features/sound-sync.md) |
@@ -343,6 +345,7 @@ Values and combinations:
 - `others_vehicles requires puppet_probe and others`
 - `rider_pose requires passenger_key and others_vehicles`
 - `vehicle_push requires others_vehicles`
+- `vehicle_drive_apply requires vehicle_drive, others_vehicles and parked_vehicles`
 - `others_death_pose requires puppet_probe and others`
 - `relay must be ADDRESS:PORT (numeric IPv4) on loopback or at the listed server`
 - `relay requires others`

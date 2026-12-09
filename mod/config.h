@@ -115,6 +115,11 @@ struct Config {
     // vehicle) so no save records him at the seat, and he cannot get on while one is under way (saveguard.h). Needs
     // others_vehicles and the passenger key. Native hook not run live.
     bool saveGuard=false;
+    // vehicle_drive: another player's vehicle driven here as a real vehicle by the game's NPC drive controller (real wheels and
+    // physics, drivefollow.h) instead of the display copy that is moved. On by default, but inert (a dry run that only counts
+    // what a follower would do) until vehicle_drive_apply, off until a live run proves the game calls, which also needs
+    // others_vehicles and parked_vehicles. Not run live. The owner says his inputs on the wire (DRIVE, drivewire.h) while vehicle_drive is on.
+    bool vehicleDrive=true,vehicleDriveApply=false;
     bool othersCarts=false;
     bool othersSound=true,othersVoice=true;   // others_sound, others_voice: other players' footsteps, gear and voice lines are heard from their drawn bodies (soundsync.h)
     bool othersSoundApply=false,othersVoiceApply=false;   // the native detours and calls behind them, off until a live run proves them: off, the module only counts what it heard

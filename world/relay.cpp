@@ -448,6 +448,7 @@ void Relay::receiveBroadcast(const RelayAddress& from,Player* sender,const uint8
     case bc::Type::Act:if(auto* p=from2(m.act.player))act(*p,m.act,size,now);return;
     case bc::Type::Shot:if(auto* p=from2(m.act.player))shot(*p,m.act,size,now);return;
     case bc::Type::Sound:if(auto* p=from2(m.act.player))sound(*p,m.act,size,now);return;
+    case bc::Type::Drive:if(auto* p=from2(m.act.player))drive(*p,m.act,size,now);return;
     case bc::Type::Bye:
         if(sender&&sender->id==m.bye.id&&rightToken(m.bye.token,m.bye.id))remove(sender->id,"left");
         return;
@@ -718,6 +719,26 @@ void Relay::sound(Player& s,const bc::Act& k,size_t bytes,uint64_t now){
         if(!r.shown.count(s.id))continue;   // near, but not shown him: he is sent nothing of him
 #endif
         send_(r.address,b.data(),b.size());++stats_.soundsSent;stats_.soundBytesOut+=b.size();}
+}
+
+// ---- Driven vehicles (core/broadcast.h types 122, 123): the payload is the mod's own; the relay checks the rate (four fifths of
+// DriveEveryMs, for the network's jitter) and that it has a place for the sender, nothing else, and passes it on as an ACT goes.
+void Relay::drive(Player& s,const bc::Act& k,size_t bytes,uint64_t now){
+    if(s.link)return;
+    auto refuse=[&]{++stats_.drivesRefused;};
+#ifndef MUTANT_RELAY_DRIVE_RATE
+    if(s.drove&&now<s.driveAt+bc::DriveEveryMs*4/5)return refuse();
+#endif
+    if(!s.have&&!s.haveAt)return refuse();
+    s.drove=true;s.driveAt=now;++stats_.drives;stats_.driveBytesIn+=bytes;
+    bc::Act out=k;out.player=s.id;Buffer b=bc::encodeDriven(out);
+    for(auto id:s.nearby){
+        auto it=players_.find(id);if(it==players_.end())continue;
+        Player& r=it->second;if(r.link)continue;
+#ifndef MUTANT_RELAY_DRIVE_HIDDEN
+        if(!r.shown.count(s.id))continue;   // near, but not shown him: he is sent nothing of him
+#endif
+        send_(r.address,b.data(),b.size());++stats_.drivesSent;stats_.driveBytesOut+=b.size();}
 }
 
 // ---- Pings and likes (README.md, "Pings and likes") ------------------------------------------------------------------

@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 69 | 0 | 0 | 0 | 0 | 69 |
+| [New — please test](#new--please-test) | 70 | 0 | 0 | 0 | 0 | 70 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 2 | 12 | 6 | 1 | 76 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 136 | 2 | 12 | 6 | 2 | 158 |
+| All | 137 | 2 | 12 | 6 | 2 | 159 |
 
 ## New — please test
 
@@ -148,6 +148,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Other players' gunfire seen on every screen (`shot_sync`)** (id `shot-sync`): In development; needs two PCs. [status](../STATUS.md#shot-sync) · [reference](reference/features/shot-sync.md)
   - Task: Fire a rifle in one game and check the other game shows the shot leaving that player's body and hurts nothing there (built and tested without a game; every detour is unverified live).
   - Test: Developer test: two games on one group server with `shot_sync` on (the default), the shooter far from any MULE or other character. Do: one player fires a rifle at a wall, then at a MULE. Expect: the other game draws the tracer and impacts from the shooter's body, the other player's Sam takes no damage, the MULE there is not hurt by the replay (the shooter's own game decides its damage), and the log's `SHOTS` line counts replays and dropped hits.
+- **Other players' vehicles driven as real vehicles (`vehicle_drive`, `vehicle_drive_apply`)** (id `vehicle-drive`): In development; needs two PCs. [status](../STATUS.md#vehicle-drive) · [reference](reference/features/vehicle-drive.md)
+  - Task: Drive a truck and a bike with `vehicle_drive_apply` on and check the other player's copy drives with turning wheels and no teleport jitter; unknown whether a requested truck makes an entity and the sign of the body yaw rate and steering axis.
+  - Test: Setup: both games with `others_vehicles`, `parked_vehicles` and `vehicle_drive_apply` on in a hand-written `mod.json` (not in the launcher). Do: one drives a truck for 300 m with turns, then a bike, then gets off. Expect: on the other screen the vehicle drives with turning wheels and no jumps, stays within a metre of the real one at speed, and stands where the driver got off.
 - **Far players as HUD markers (`player_hud`)** (id `player-hud`): Experimental; needs two PCs. [status](../STATUS.md#player-hud) · [record](VERIFICATION.md#other-players-beyond-the-bodies-drawn-as-hud)
   - Task: Check that a real player who is listed on the map but not drawn as a body gets a HUD marker (the live run drew test markers only), and replace the placeholder icon (the HUD's last-known-MULE icon).
   - Test: Setup: two players on one group server with `map` on in its rules. Do: walk more than 200 m apart. Expect: each sees a marker for the other on the HUD, also through terrain and pinned to the screen edge when off screen, moving as he moves; it goes when he is drawn as a body again.
