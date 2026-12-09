@@ -144,6 +144,8 @@ struct Config {
     bool storyDialogs=false;     // story_dialogs: the early-finish questions as dialogs of the game's own (storydialog.h); on with share_story_cases unless "story_dialogs":false
     std::string cutsceneSkip="each";   // cutscene_skip: each | majority | all | host, how the players in one cutscene skip it (cutscenevote.h)
     unsigned cutsceneVoteSeconds=60,cutsceneWindowSeconds=120;   // cutscene_vote_seconds 10..120, cutscene_window_seconds 10..600
+    bool cutsceneState=true;       // cutscene_state: who is in which cutscene, read from each game's sequence and named from the story tables (cutstate.h); read only
+    bool storyTimers=true;         // story_timers: the mission event timers kept in step through the server, the order's leader as the authority (ordertimers.h)
     bool cutsceneTogether=false;   // cutscene_together: a cutscene waits for the players near, up to the vote seconds
     bool groupRoads=false;       // group_roads: the others' paver materials the server names given into this game's pavers (roadshare.h)     // group_enemies: MULEs down and camps alarmed shared through the server (groupevents.h)      // others_carts: the floating carriers other players tow, sent and shown (carts.h)   // others_vehicles: other players' trucks and bikes shown, and ridden along (othervehicles.h)
     bool groupWear=false;        // group_wear: the durability of shared structures kept in step through the server (groupwear.h)

@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 56 | 0 | 0 | 0 | 0 | 56 |
+| [New — please test](#new--please-test) | 58 | 0 | 0 | 0 | 0 | 58 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 47 | 2 | 13 | 6 | 1 | 69 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 115 | 2 | 13 | 6 | 2 | 138 |
+| All | 117 | 2 | 13 | 6 | 2 | 140 |
 
 ## New — please test
 
@@ -109,6 +109,12 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Continue from the story host's finished save (`story_finish`)** (id `story-host-continuation`) (shared): In development; needs two PCs. [status](../STATUS.md#story-host-continuation) · [reference](reference/features/group-orders.md#finishing-through-the-story-host)
   - Task: Verify exact post-completion saves, quiet-state deferral, coalescing, timeline resets, guest staging and next-start adoption; live slot replacement still needs a native save-writer reservation.
   - Test: Setup: two players in one shared playthrough with story_finish=host and story_save=on. Do: the host finishes a story order; the guest keeps playing, then joins again and accepts the finished save. Expect: the named host save contains the completed orders, the guest's previous save set is kept in history, and completed cases do not return.
+- **Who is in which cutscene, named from the story tables (`cutscene_state`)** (id `cutscene-state`) (shared, side-by-side): In development; needs two PCs. [status](../STATUS.md#cutscene-state) · [reference](reference/features/cutscene-state.md#live-checks)
+  - Task: Watch the same cutscene in two games and check the root GUID, the name and the group line agree, then check the private room, the delivery terminal and the results screen read as none (built and tested without a game; the addresses are matched against the executable, not run live).
+  - Test: Setup: two players on one group server in the same story order. Do: both watch the same cutscene; in one game open the pause menu. Expect: both logs say `CUTSTATE` with the same root GUID and name, `CUTVOTE identity=SequenceUuid` with the same id, and the info log says how many other players are in this cutscene or in another.
+- **Order timers kept in step between the players of an order (`story_timers`)** (id `story-timers`) (shared): In development; needs two PCs. [status](../STATUS.md#story-timers) · [reference](reference/features/order-timers.md#live-checks)
+  - Task: Run a timed order with two players and check the follower's countdown follows the leader's through the game's own SetCurTime, and that it does not fail the order before the leader's time is up (the write has not been called in a game; the reader and the rules are tested without one).
+  - Test: Setup: two players on one group server, group orders on, taking a timed order together. Do: the leader starts it and the follower joins; watch both countdowns; then pause or delay one. Expect: the follower's countdown reads the leader's within a second and a `TIMERS set` line appears; the order does not end in the follower's game before it ends in the leader's.
 - **Far players as HUD markers (`player_hud`)** (id `player-hud`): Experimental; needs two PCs. [status](../STATUS.md#player-hud) · [record](VERIFICATION.md#other-players-beyond-the-bodies-drawn-as-hud)
   - Task: Check that a real player who is listed on the map but not drawn as a body gets a HUD marker (the live run drew test markers only), and replace the placeholder icon (the HUD's last-known-MULE icon).
   - Test: Setup: two players on one group server with `map` on in its rules. Do: walk more than 200 m apart. Expect: each sees a marker for the other on the HUD, also through terrain and pinned to the screen edge when off screen, moving as he moves; it goes when he is drawn as a body again.

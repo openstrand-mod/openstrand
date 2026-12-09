@@ -48,8 +48,8 @@ test: hostfinish-test
 hostfinish-transfer-test:
 	$(MAKE) -C ../launcher hostfinish-test
 .PHONY: hostfinish-transfer-test
-SRC += cutscene.cpp cutscene_game.cpp cutscene_native.cpp mod_runtime_cutscene.cpp
-HEADERS += cutscene.h cutscene_game.h
+SRC += cutscene.cpp cutscene_game.cpp cutscene_native.cpp mod_runtime_cutscene.cpp cutstate.cpp cutnames.cpp ordertimers.cpp mod_runtime_timers.cpp
+HEADERS += ordertimers.h cutscene.h cutscene_game.h cutstate.h cutnames.h ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc
 SRC += handin_gate.cpp handin_native.cpp mod_runtime_handin.cpp
 HEADERS += handin_gate.h
 SRC += earlyfinish.cpp
@@ -146,9 +146,9 @@ handin-windows-test: | build
 	$(MINGW) $(WINFLAGS) -c mod_runtime_interface.cpp -o build/handin_runtime_interface.win.o
 	$(MINGW) $(WINFLAGS) -c debugmenu.cpp -o build/handin_debugmenu.win.o
 test: handin-gate-test handin-menu-test
-CUTGAME_SRC = cutscene_game_test.cpp cutscene_game.cpp
-CUTGAME_MUTANTS = CUTGAME_PERSONAL CUTGAME_DECIDING CUTGAME_BUSY CUTGAME_CONTINUE CUTGAME_SCREEN CUTGAME_DOMAIN CUTGAME_SEGMENT CUTGAME_SETTLE CUTGAME_STORY CUTGAME_POLICY CUTGAME_PAGE CUTGAME_VIEW CUTGAME_VTABLE CUTGAME_RESTORE CUTGAME_REENTRANT CUTGAME_ORIGINAL CUTGAME_ALLOWED CUTGAME_BITS CUTGAME_REQUEST CUTGAME_TRIGGER_ID CUTGAME_TRIGGER_GATE CUTGAME_TRIGGER_TRIES
-build/cutscene-game-test: $(CUTGAME_SRC) cutscene_game.h | build
+CUTGAME_SRC = cutscene_game_test.cpp cutscene_game.cpp cutstate.cpp discovery.cpp
+CUTGAME_MUTANTS = CUTGAME_TOGETHER_IN CUTGAME_ROOT_IGNORED CUTGAME_ROOT_ZERO CUTGAME_PERSONAL CUTGAME_DECIDING CUTGAME_BUSY CUTGAME_CONTINUE CUTGAME_SCREEN CUTGAME_DOMAIN CUTGAME_SEGMENT CUTGAME_SETTLE CUTGAME_STORY CUTGAME_POLICY CUTGAME_PAGE CUTGAME_VIEW CUTGAME_VTABLE CUTGAME_RESTORE CUTGAME_REENTRANT CUTGAME_ORIGINAL CUTGAME_ALLOWED CUTGAME_BITS CUTGAME_REQUEST CUTGAME_TRIGGER_ID CUTGAME_TRIGGER_GATE CUTGAME_TRIGGER_TRIES
+build/cutscene-game-test: $(CUTGAME_SRC) cutscene_game.h cutstate.h | build
 	$(CXX) $(FLAGS) $(CUTGAME_SRC) -o $@
 .PHONY: cutscene-game-test
 cutscene-game-test: build/cutscene-game-test
@@ -163,6 +163,33 @@ cutscene-test: build/cutscene-test
 	./build/cutscene-test
 	python3 -B mutants.py --sources "$(CUTSCENE_SRC)" --prefix build/mutant-cutscene- $(CUTSCENE_MUTANTS)
 test: cutscene-test
+CUTSTATE_SRC = cutstate_test.cpp cutstate.cpp discovery.cpp
+CUTSTATE_MUTANTS = CUTSTATE_SEARCH CUTSTATE_RANGE CUTSTATE_ROOM CUTSTATE_LOADED CUTSTATE_DEBOUNCE CUTSTATE_ZERO CUTSTATE_ZEROLINK CUTSTATE_WINDOW CUTSTATE_FIRST CUTSTATE_STALE CUTSTATE_CHAIN
+build/cutstate-test: $(CUTSTATE_SRC) cutstate.h codepins.h discovery.h gamelayout.h | build
+	$(CXX) $(FLAGS) $(CUTSTATE_SRC) -o $@
+.PHONY: cutstate-test
+cutstate-test: build/cutstate-test
+	./build/cutstate-test
+	python3 -B mutants.py --sources "$(CUTSTATE_SRC)" --prefix build/mutant-cutstate- $(CUTSTATE_MUTANTS)
+test: cutstate-test
+CUTNAMES_SRC = cutnames_test.cpp cutnames.cpp cutscene_game.cpp cutstate.cpp discovery.cpp cutscenevote.cpp groupevents.cpp
+CUTNAMES_MUTANTS = CUTNAMES_KINDS CUTNAMES_CUTS
+build/cutnames-test: $(CUTNAMES_SRC) cutnames.h cutstate.h cutscene_game.h cutscenevote.h ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc | build
+	$(CXX) $(FLAGS) $(CUTNAMES_SRC) -o $@
+.PHONY: cutnames-test
+cutnames-test: build/cutnames-test
+	./build/cutnames-test
+	python3 -B mutants.py --sources "$(CUTNAMES_SRC)" --prefix build/mutant-cutnames- $(CUTNAMES_MUTANTS)
+test: cutnames-test
+ORDERTIMERS_SRC = ordertimers_test.cpp ordertimers.cpp discovery.cpp groupevents.cpp
+ORDERTIMERS_MUTANTS = ORDERTIMERS_VTABLE ORDERTIMERS_IDLE ORDERTIMERS_NOCOUNT ORDERTIMERS_LEADER ORDERTIMERS_HOLD ORDERTIMERS_LIMIT
+build/ordertimers-test: $(ORDERTIMERS_SRC) ordertimers.h groupevents.h | build
+	$(CXX) $(FLAGS) $(ORDERTIMERS_SRC) -o $@
+.PHONY: ordertimers-test
+ordertimers-test: build/ordertimers-test
+	./build/ordertimers-test
+	python3 -B mutants.py --sources "$(ORDERTIMERS_SRC)" --prefix build/mutant-ordertimers- $(ORDERTIMERS_MUTANTS)
+test: ordertimers-test
 build:
 	mkdir -p $@
 # The wire identity (build_id.py) is generated, never committed: rewritten only when a source of mod.dll changed, so only
@@ -588,7 +615,7 @@ unit-test: build/unit
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_OTHERS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-others && if ./build/unit-config-others >/dev/null 2>&1; then echo SURVIVED CONFIG_OTHERS; exit 1; else echo KILLED MUTANT_CONFIG_OTHERS; fi
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_RELAY_ADDRESS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-relay-address && if ./build/unit-config-relay-address >/dev/null 2>&1; then echo SURVIVED CONFIG_RELAY_ADDRESS; exit 1; else echo KILLED MUTANT_CONFIG_RELAY_ADDRESS; fi
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_RELAY_NEEDS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-relay-needs && if ./build/unit-config-relay-needs >/dev/null 2>&1; then echo SURVIVED CONFIG_RELAY_NEEDS; exit 1; else echo KILLED MUTANT_CONFIG_RELAY_NEEDS; fi
-	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_WORLD_CARGO_OFF CONFIG_WORLD_CARGO_ANYWHERE CONFIG_OTHERS_DEATH_POSE CONFIG_QUICK_CHAT CONFIG_GROUP_BOARD CONFIG_GROUP_CARRY CONFIG_PLAYER_COLOURS CONFIG_GROUP_VOIDOUTS CONFIG_TRAVEL CONFIG_SPECTATE CONFIG_GROUP_REPLAYS CONFIG_SERVER_ANY CONFIG_OTHERS_SHOW CONFIG_OTHERS_WEAPON CONFIG_RELAY_MODE CONFIG_SHOW_OTHERS CONFIG_STRAND CONFIG_FIGHTS CONFIG_FIGHT_HANDOFF CONFIG_GROUP_BOSSES CONFIG_GROUP_BOSS_REPLAYS CONFIG_RECEIVED CONFIG_OFFER CONFIG_ROUTE CONFIG_TEST_KEYS CONFIG_TEST_DEFAULTS CONFIG_TEST_NEEDS CONFIG_CASE_LEDGER_OFF CONFIG_CASE_LEDGER_KILL CONFIG_CASE_LEDGER_ANYWHERE CONFIG_CASE_LEDGER_REFUSE CONFIG_STORY_CASES_DEFAULT CONFIG_OTHERS_VEHICLES CONFIG_RIDER_POSE CONFIG_VEHICLE_PUSH CONFIG_OTHERS_CARTS CONFIG_GROUP_ENEMIES CONFIG_GROUP_ENEMY_AUTHORITY CONFIG_GROUP_GAZER_AUTHORITY CONFIG_GROUP_ROADS CONFIG_GROUP_PINGS CONFIG_GESTURES CONFIG_GROUP_ZIPLINES CONFIG_PLAYER_STATS CONFIG_SOLO_PRESENCE CONFIG_BUILD_SOCIAL CONFIG_GROUP_MARKERS CONFIG_GROUP_FOOTPATHS CONFIG_GROUP_SIGNALS CONFIG_GROUP_HANDOVER CONFIG_LOST_CARGO CONFIG_GROUP_MATERIALS CONFIG_GROUP_WEAR CONFIG_GROUP_ORDERS CONFIG_STORY_CASES $(STORYCASES_CONFIG_MUTANTS) CONFIG_SIGNS CONFIG_GROUP_RESCUE CONFIG_GROUP_PULL_FREE CONFIG_HANDOVER_KEY_SHARED CONFIG_ROUTE_TOGETHER CONFIG_GROUP_LOAD CONFIG_GROUP_SCAN CONFIG_PARKED_VEHICLES CONFIG_GROUP_TOGETHER CONFIG_GROUP_ROSTER CONFIG_FAST_TIMERS CONFIG_JOBS_DEFAULT_ON CONFIG_STRANDBOX_DEFAULT_ON CONFIG_STRANDBOX_KEY_DEFAULT CONFIG_HOSTILE_DEFAULT_ON CONFIG_LAB_GODMODE CONFIG_STORY_PANEL CONFIG_STORY_PANEL_KEY CONFIG_STATUS_KEY && echo KILLED the config mutants
+	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_WORLD_CARGO_OFF CONFIG_WORLD_CARGO_ANYWHERE CONFIG_OTHERS_DEATH_POSE CONFIG_QUICK_CHAT CONFIG_GROUP_BOARD CONFIG_GROUP_CARRY CONFIG_PLAYER_COLOURS CONFIG_GROUP_VOIDOUTS CONFIG_TRAVEL CONFIG_SPECTATE CONFIG_GROUP_REPLAYS CONFIG_SERVER_ANY CONFIG_OTHERS_SHOW CONFIG_OTHERS_WEAPON CONFIG_RELAY_MODE CONFIG_SHOW_OTHERS CONFIG_STRAND CONFIG_FIGHTS CONFIG_FIGHT_HANDOFF CONFIG_GROUP_BOSSES CONFIG_GROUP_BOSS_REPLAYS CONFIG_RECEIVED CONFIG_OFFER CONFIG_ROUTE CONFIG_TEST_KEYS CONFIG_TEST_DEFAULTS CONFIG_TEST_NEEDS CONFIG_CASE_LEDGER_OFF CONFIG_CASE_LEDGER_KILL CONFIG_CASE_LEDGER_ANYWHERE CONFIG_CASE_LEDGER_REFUSE CONFIG_STORY_CASES_DEFAULT CONFIG_OTHERS_VEHICLES CONFIG_RIDER_POSE CONFIG_VEHICLE_PUSH CONFIG_OTHERS_CARTS CONFIG_GROUP_ENEMIES CONFIG_GROUP_ENEMY_AUTHORITY CONFIG_GROUP_GAZER_AUTHORITY CONFIG_GROUP_ROADS CONFIG_GROUP_PINGS CONFIG_GESTURES CONFIG_GROUP_ZIPLINES CONFIG_PLAYER_STATS CONFIG_SOLO_PRESENCE CONFIG_BUILD_SOCIAL CONFIG_GROUP_MARKERS CONFIG_GROUP_FOOTPATHS CONFIG_GROUP_SIGNALS CONFIG_GROUP_HANDOVER CONFIG_LOST_CARGO CONFIG_GROUP_MATERIALS CONFIG_GROUP_WEAR CONFIG_GROUP_ORDERS CONFIG_STORY_CASES $(STORYCASES_CONFIG_MUTANTS) CONFIG_SIGNS CONFIG_GROUP_RESCUE CONFIG_GROUP_PULL_FREE CONFIG_HANDOVER_KEY_SHARED CONFIG_ROUTE_TOGETHER CONFIG_GROUP_LOAD CONFIG_GROUP_SCAN CONFIG_PARKED_VEHICLES CONFIG_GROUP_TOGETHER CONFIG_GROUP_ROSTER CONFIG_FAST_TIMERS CONFIG_JOBS_DEFAULT_ON CONFIG_STRANDBOX_DEFAULT_ON CONFIG_STRANDBOX_KEY_DEFAULT CONFIG_HOSTILE_DEFAULT_ON CONFIG_LAB_GODMODE CONFIG_STORY_PANEL CONFIG_STORY_PANEL_KEY CONFIG_STATUS_KEY CONFIG_STORY_TIMERS && echo KILLED the config mutants
 test: unit-test
 # Targets whose mutants nothing else reached (mutant_audit.py found them).
 test: cargo-test double-test recprobe-test

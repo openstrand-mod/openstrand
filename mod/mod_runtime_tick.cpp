@@ -133,6 +133,7 @@ namespace mod_runtime {
     // Before the provider's read.
     constexpr TickRow TickFirst[]={
         TICK_ROW(tickCutvote,Game,tickCutvote(now)),
+        TICK_ROW(tickTimers,Game,tickTimers(now)),
         TICK_ROW(tickHandin,Game,tickHandin()),
     };
     constexpr TickRow TickProvider[]={

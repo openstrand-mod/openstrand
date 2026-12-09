@@ -1780,6 +1780,15 @@ struct Runtime final {
     bool cutvoteHudUp=false;uint64_t cutvoteHudAt=0;
     std::string cutvoteHud;mod::cutscene::Rule cutvoteRule=mod::cutscene::Rule::Each;
     void tickCutvote(uint64_t now,bool intercept=false);
+    // cutstate.h: who is in which cutscene, read from this game's sequence behind the player's entity. cutStateWhy: why it is off ("" on).
+    mod::cutstate::Tracker cutTrack;std::string cutStateWhy;bool cutStateTried=false;uint64_t cutStateLogAt=0,cutStateTold=0;uint32_t cutStateNo=0;
+    // ordertimers.h: the mission event timers kept in step. timerHeard: every timer another player said, by (party, key), with when it was heard;
+    // timerSaid: the last thing said per key; timerTold: the keys the player was told about (one line each).
+    struct TimerHeard {mod::ordertimers::Heard heard;uint64_t at=0;};
+    std::vector<mod::groupevents::Answer> timerReads;std::map<std::pair<int64_t,int64_t>,TimerHeard> timerHeard;std::set<int64_t> timerTold;int64_t timerYou=0;
+    mod::ordertimers::Limiter timerLimiter;std::string timerWhy;bool timerTried=false,timerOn=false,timerOffTold=false;uint64_t timerAt=0,timerLogAt=0,timerSets=0,timerHolds=0;
+    void tickTimers(uint64_t now);
+    void cutStateTick(uint64_t now);
     bool cutvoteRequest();void cutvoteCast();
     std::string cutvoteState() const;
     void sampleCutscene(mod::cutscene::Callback source);

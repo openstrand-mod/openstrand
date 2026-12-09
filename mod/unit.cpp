@@ -401,6 +401,10 @@ int main() {
        assert(mod::parseConfig(withKeys(token,"\"cutscene_window_seconds\":10")).cutsceneWindowSeconds==10&&mod::parseConfig(withKeys(token,"\"cutscene_window_seconds\":600")).cutsceneWindowSeconds==600);
        for(auto bad:{"\"cutscene_window_seconds\":9","\"cutscene_window_seconds\":601"})assert(refused(withKeys(token,bad)));
        assert(mod::parseConfig(withKeys(token,"\"cutscene_together\":true")).cutsceneTogether&&refused(withKeys(token,"\"cutscene_together\":1")));
+       {auto d2=mod::parseConfig(token);assert(d2.cutsceneState&&d2.storyTimers);   // on by default
+        assert(!mod::parseConfig(withKeys(token,"\"cutscene_state\":false")).cutsceneState&&!mod::parseConfig(withKeys(token,"\"story_timers\":false")).storyTimers);
+        assert(mod::parseConfig(withKeys(token,"\"cutscene_state\":true")).cutsceneState&&refused(withKeys(online,"\"story_timers\":true"))&&refused(withKeys(game,"\"cutscene_state\":true"))&&refused(withKeys(token,"\"cutscene_state\":1")));
+        assert(!refused(withKeys(online,"\"cutscene_state\":false")));}
        for(auto key:{"\"cutscene_skip\":\"all\"","\"cutscene_vote_seconds\":30","\"cutscene_window_seconds\":30","\"cutscene_together\":true"})assert(refused(withKeys(online,key))&&refused(withKeys(game,key)));}
       assert(refused(withKeys(online,"\"group_orders\":true"))&&refused(withKeys(game,"\"group_orders\":true")));
       assert(mod::parseConfig(withKeys(online,"\"group_roads\":true")).groupRoads&&refused(withKeys(game,"\"group_roads\":true")));

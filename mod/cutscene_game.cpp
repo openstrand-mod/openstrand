@@ -23,7 +23,7 @@ bool safe(const Scene& s){return s.active&&s.id&&s.skippable&&!s.loading&&!s.cho
 }
 const char* sourceName(IdSource s){switch(s){case IdSource::MovieUuid:return "movie-uuid";case IdSource::SequenceUuid:return "sequence-uuid";
     case IdSource::StorySegment:return "story-order-segment-fallback";default:return "unknown";}}
-void GroupView::hear(const groupevents::Answer& a){
+void GroupView::hear(const groupevents::Answer& a,double nowMs){
     if(!a.read)return;
     std::set<int64_t> present;
     for(auto& e:a.events){if(e.kind!="cutscene"||e.party<=0||e.data.size()!=4)continue;
@@ -34,11 +34,35 @@ void GroupView::hear(const groupevents::Answer& a){
         host=(int(flags)&world::cutscene::FlagHost)!=0;
 #endif
         present.insert(e.party);gone.erase(e.party);
+        // In the cutscene (in, voted, waiting, skipping): a member of the together view; left: out of it.
+        if(!e.own&&e.key>0){
+            const bool in=e.value>=1&&e.value<=4;
+#ifdef MUTANT_CUTGAME_TOGETHER_IN
+            if(!in||true)
+#else
+            if(in)
+#endif
+            {auto& f=first_[e.party];if(f.first!=uint64_t(e.key))f={uint64_t(e.key),nowMs};
+                cutstate::Together::Member m;m.party=e.party;m.key=uint64_t(e.key);m.firstMs=f.second;m.heardMs=nowMs;
+                const int kind=int(flags)&3;m.kind=kind==0?cutstate::Kind::Movie:cutstate::Kind::Cutscene;
+                together.say(m);}
+            else{together.leave(e.party);first_.erase(e.party);}
+        }
     }
-    if(a.full){for(auto party:parties_)if(!present.count(party))gone.insert(party);parties_=present;}
+    if(a.full){for(auto party:parties_)if(!present.count(party)){gone.insert(party);together.leave(party);first_.erase(party);}parties_=present;}
     else parties_.insert(present.begin(),present.end());
     while(gone.size()>PeersMax)gone.erase(gone.begin());
 }
+uint64_t sequenceId(const std::array<uint8_t,16>& uuid,Kind kind){return key(number(hash(uuid.data(),uuid.size()),unsigned(kind)),false);}
+void Identify::root(const std::array<uint8_t,16>* guid){
+    bool zero=true;if(guid)for(auto b:*guid)if(b)zero=false;
+    // A zero or missing root keeps the last one while the scene lasts (the resource is not loaded for a moment); sample() drops it with the scene.
+    if(guid&&!zero){root_=*guid;rootKnown_=true;}
+#ifdef MUTANT_CUTGAME_ROOT_ZERO
+    else if(guid){root_=*guid;rootKnown_=true;}
+#endif
+}
+void Identify::expectRoot(uint64_t waitMs){rootWaitMs_=waitMs;}
 void Identify::orders(const std::vector<mod::orders::Order>& rows){
     // Stable row order for simultaneous changes, independent of native table iteration order.
     std::map<uint64_t,mod::orders::Order> sorted;for(auto& o:rows)if(mod::orders::story(o))sorted[o.id]=o;
@@ -73,24 +97,31 @@ Scene Identify::sample(const State& s,uint64_t now){
 #endif
     if(!out.active){
         if(!out.loading&&s.ui.flagsKnown&&!(flags&(ui::StoppingMask|ui::CutsceneMask)))segment_=0;
-        previous_=out;resourceKnown_=false;loading_=out.loading;pending_=false;return out;
+        rootKnown_=false;previous_=out;resourceKnown_=false;loading_=out.loading;pending_=false;return out;
     }
     const Identity* resource=nullptr;
+    // The identity a scene carries: a movie's resource, or (a real-time scene) the root of the sequence behind the player's entity
+    // when the reader (cutstate.h) gave one this tick. Everything else is the labelled fallback.
+    const std::array<uint8_t,16>* uuid=nullptr;
     if(out.kind==Kind::Movie){
         // GameMovie's resource was readable throughout the observed Movie intervals. Current direct request wins
         // when present; the menu's resource covers MovieMenu playback; requested is the direct GameMovie fallback.
         resource=s.requested.known?&s.requested:s.current.known?&s.current:s.menuMovie.known?&s.menuMovie:nullptr;
-        if(resource)out.source=IdSource::MovieUuid;
+        if(resource){out.source=IdSource::MovieUuid;uuid=&resource->uuid;}
     }
     if(out.kind==Kind::Movie&&!resource){out.active=false;previous_=out;pending_=false;return out;}
     // The conditional master is not a verified scene/player root listing all playing sequences. Do not select a
-    // seemingly playing child from it: real-time identity uses the explicitly labelled fallback until that is proven.
-    if(!resource)out.source=IdSource::StorySegment;
+    // seemingly playing child from it: real-time identity uses the player's own root (cutstate.h) when it is known, and
+    // else the explicitly labelled fallback.
+#ifndef MUTANT_CUTGAME_ROOT_IGNORED
+    if(out.kind!=Kind::Movie&&rootKnown_){uuid=&root_;out.source=IdSource::SequenceUuid;}
+#endif
+    if(!uuid)out.source=IdSource::StorySegment;
     std::set<std::array<uint8_t,16>> seen;
     for(auto& seq:s.sequences)if(seq.playing&&*seq.playing&&seq.resource.known)seen.insert(seq.resource.uuid);
     uint64_t fingerprint=0;for(auto& uuid:seen)fingerprint=hash(uuid.data(),uuid.size(),fingerprint);
-    bool changed=!previous_.active||previous_.kind!=out.kind||previous_.source!=out.source||resourceKnown_!=bool(resource)
-        ||(resource&&resource_!=resource->uuid)||fingerprint_!=fingerprint||loading_;
+    bool changed=!previous_.active||previous_.kind!=out.kind||previous_.source!=out.source||resourceKnown_!=bool(uuid)
+        ||(uuid&&resource_!=*uuid)||(!uuid&&fingerprint_!=fingerprint)||loading_;
 #ifdef MUTANT_CUTGAME_SEGMENT
     changed=!previous_.active;
 #endif
@@ -103,11 +134,11 @@ Scene Identify::sample(const State& s,uint64_t now){
     // frame (live: between the load after a skipped scene and the next movie, sampled by one game of two) would take a
     // number in that game only, and every later fallback id of the chain would differ: no vote could be counted. A new
     // fallback segment therefore counts once it held settleMs_; until then the scene before it (or none) stays.
-    if(changed&&!resource&&settleMs_){
+    if(changed&&!uuid&&settleMs_){
         const uint64_t sig=number(number(fingerprint,unsigned(out.kind)),story_);
         if(!pending_||pendingSig_!=sig){pending_=true;pendingSig_=sig;pendingAt_=now;}
 #ifndef MUTANT_CUTGAME_SETTLE
-        if(now-pendingAt_<settleMs_){
+        if(now-pendingAt_<settleMs_+rootWaitMs_){
             if(previous_.active){out.id=previous_.id;out.occurrence=previous_.occurrence;out.kind=previous_.kind;out.source=previous_.source;}
             else{out.active=false;out.source=IdSource::None;}
             return out;
@@ -116,11 +147,11 @@ Scene Identify::sample(const State& s,uint64_t now){
     }
     pending_=false;
     if(changed){++segment_;++occurrence_;}
-    out.occurrence=occurrence_;resourceKnown_=bool(resource);fingerprint_=fingerprint;if(resource)resource_=resource->uuid;
-    if(resource)out.id=key(number(hash(resource->uuid.data(),resource->uuid.size()),unsigned(out.kind)),false);
+    out.occurrence=occurrence_;resourceKnown_=bool(uuid);fingerprint_=fingerprint;if(uuid)resource_=*uuid;
+    if(uuid)out.id=sequenceId(*uuid,out.kind);
     else out.id=key(number(number(story_,segment_),unsigned(out.kind)),true);
 #ifdef MUTANT_CUTGAME_STORY
-    if(!resource)out.id=key(number(number(0,segment_),unsigned(out.kind)),true);
+    if(!uuid)out.id=key(number(number(0,segment_),unsigned(out.kind)),true);
 #endif
     previous_=out;loading_=false;return out;
 }

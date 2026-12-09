@@ -15,6 +15,40 @@ namespace mod_runtime {
         std::unique_lock<std::timed_mutex> guard(mutex,std::try_to_lock);if(!guard)return;
         cutvote.vote(cutvoteScene.id,true,mod::nowMs());
     }
+    // cutstate.h: this player's cutscene (kind, the root behind his entity) read and held steady; the root names the scene for the vote, the others in
+    // the same cutscene (and the ones in another) are counted from what the server hands out. Read only.
+    void Runtime::cutStateTick(uint64_t now){
+        namespace cs=mod::cutstate;
+        if(!cutStateTried){cutStateTried=true;cutStateWhy=cs::verify(*sampler);
+            note(cutStateWhy.empty()?"CUTSTATE on: the cutscene a player is in is read from his sequence and named from the story tables\n":("CUTSTATE unavailable: "+cutStateWhy+"\n").c_str());
+            if(!cutStateWhy.empty())health.refuse("cutscene_state","who is in which cutscene is not read here (the game's sequence code differs)",mod::nowMs());}
+        if(!cutStateWhy.empty())return;
+        const auto reading=cs::read(*sampler,localNow().entity);
+        const auto before=cutTrack.now().kind;const auto& o=cutTrack.feed(reading,double(now));
+        cutvoteIdentity.expectRoot(1500);
+        cutvoteIdentity.root(o.kind!=cs::Kind::None&&o.rootKnown?&o.root:nullptr);
+        if(o.kind!=before||o.cutNo!=cutStateNo){
+            cutStateNo=o.cutNo;
+            std::string line="CUTSTATE "+std::string(cs::kindName(o.kind));
+            if(o.kind!=cs::Kind::None){
+                line+=" no "+std::to_string(o.cutNo);
+                if(o.rootKnown){const auto name=mod::cutnames::ofRoot(o.root);line+=" root "+cs::hex(o.root)+(name.known?" "+name.text:std::string(" (not in the story tables)"));}
+                else line+=" root unknown ("+std::string(reading.why)+")";
+                if(o.frameKnown)line+=" frame "+std::to_string(o.frame)+"/"+std::to_string(o.stop);}
+            note((line+"\n").c_str());}
+        // Who else is in it: the entries the server handed out, by their key (the vote's key of the root's GUID and kind).
+        if(!cutvoteScene.active||cutvoteScene.source!=mod::cutscene::IdSource::SequenceUuid){cutStateTold=0;return;}
+        const auto key=uint64_t(mod::cutscene::keyOf(cutvoteScene.id));
+        const auto cuts=cutvoteGroup.together.cuts(double(now),mod::cutscene::GroupView::StaleMs);
+        unsigned same=0,other=0;std::string elsewhere;
+        for(auto& c:cuts){if(c.key==key)same+=unsigned(c.parties.size());else{other+=unsigned(c.parties.size());
+            if(elsewhere.empty()){const auto n=mod::cutnames::ofKey(int64_t(c.key));if(n.known)elsewhere=n.name;}}}
+        const uint64_t shape=(uint64_t(same)<<32)|other;
+        if(shape!=cutStateTold&&now>=cutStateLogAt){cutStateTold=shape;cutStateLogAt=now+2000;
+            const auto mine=mod::cutnames::ofKey(int64_t(key));
+            note(("CUTSTATE group: "+std::to_string(same)+" other player(s) in this cutscene"+(mine.known?" ("+mine.name+")":std::string())+", "+std::to_string(other)+" in another"+(elsewhere.empty()?std::string():" ("+elsewhere+")")+"\n").c_str());
+            if(same||other)storyLines.push_back(mod::debugmenu::wide(same?std::to_string(same)+" other player(s) in this cutscene"+(other?", "+std::to_string(other)+" in another":std::string())+".":std::to_string(other)+" player(s) in another cutscene."));}
+    }
     void Runtime::tickCutvote(uint64_t now,bool intercept){
         using namespace mod::cutscene;
         if(!sampler||!config.gameThread||!dispatchVerified)return;
@@ -25,6 +59,7 @@ namespace mod_runtime {
         if(!config.strandToken.empty()&&settings.rule!=Rule::Each&&!intercept)groupCourier();
         if(now>=cutvoteOrdersAt){cutvoteOrdersAt=now+250;
             cutvoteIdentity.orders(orderSnap.orders(*sampler,sampler->base,now));}
+        if(config.cutsceneState)cutStateTick(now);
         auto state=mod::cutscene::read(*sampler);auto scene=cutvoteIdentity.sample(state,now);
         const bool changed=scene.id!=cutvoteScene.id||scene.occurrence!=cutvoteScene.occurrence||scene.active!=cutvoteScene.active;
         if(changed||settings.rule!=cutvoteRule){

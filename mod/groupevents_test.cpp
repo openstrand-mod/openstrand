@@ -62,6 +62,10 @@ int main(){
     {auto w=parse(R"({"format":1,"version":"v","events":[{"kind":"wear","key":9,"value":0,"party":4,"data":[512.5,1]},{"kind":"wear","key":9,"value":0,"party":4,"data":[5]},{"kind":"wear","key":9,"value":0,"data":[5,0]},{"kind":"wear","key":9,"value":0,"party":4,"data":[5,2]},{"kind":"wear","key":9,"value":0,"party":4,"data":[-1,0]}]})");
      CHECK(w.events.size()==1&&w.events[0].party==4&&w.events[0].data==(std::vector<double>{512.5,1}));
      CHECK(body(Event{"wear",9,0,0,{},{512.5,0}})==R"({"kind":"wear","key":9,"value":0,"data":[512.5,0]})");}
+    // Mission event timers (ordertimers.h): the server sets the party and the age; four numbers or the entry is left out; said without a party.
+    {auto w=parse(R"({"format":1,"version":"v","events":[{"kind":"timer","key":5242887,"value":1,"party":3,"age":2,"data":[7,60,12.5,1]},{"kind":"timer","key":5242887,"value":1,"party":3,"data":[7,60,12.5]},{"kind":"timer","key":5242887,"value":1,"data":[7,60,12.5,1]},{"kind":"timer","key":5242887,"value":1,"party":3,"data":[7,60,12.5,1,0]}]})");
+     CHECK(w.events.size()==1&&w.events[0].kind=="timer"&&w.events[0].party==3&&w.events[0].age==2&&w.events[0].data==std::vector<double>({7,60,12.5,1}));
+     CHECK(body(Event{"timer",5242887,1,3,{},{7,60,12.5,1}})==R"({"kind":"timer","key":5242887,"value":1,"data":[7,60,12.5,1]})");}
     {unsigned posted=0;std::mutex lock;std::vector<Answer> reads;
      Courier c([](const std::string&){return Result{200,R"({"format":1,"version":"old-1","events":[]})"};},
          [&](const std::string&){std::lock_guard<std::mutex> g(lock);++posted;return Result{400,{}};},[](const std::string&){});

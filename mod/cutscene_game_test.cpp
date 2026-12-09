@@ -76,6 +76,36 @@ void settle(){
     Identify c,d;c.sample(rt);d.sample(rt);c.sample(load);d.sample(load);c.sample(rt);c.sample(movie);d.sample(movie);
     assert(c.sample(rt).id!=d.sample(rt).id);
 }
+void rooted(){
+    // The root of the sequence behind the player's entity (cutstate.h) names a real-time scene the same on every game.
+    std::array<uint8_t,16> a{},b{},zero{};a[0]=0x11;b[0]=0x22;
+    auto rt=scene();
+    Identify x,y;
+    x.sample(rt);x.sample(scene(0));   // x has had a different history (a segment already counted)
+    x.root(&a);y.root(&a);
+    auto sx=x.sample(rt),sy=y.sample(rt);
+    assert(sx.active&&sx.source==IdSource::SequenceUuid&&sx.id==sy.id&&!(sx.id&(1ull<<61)));   // not the fallback's domain
+    assert(sx.id==sequenceId(a,Kind::Realtime)&&sequenceId(a,Kind::Realtime)!=sequenceId(a,Kind::Acting)&&sequenceId(a,Kind::Realtime)!=sequenceId(b,Kind::Realtime));
+    assert(x.sample(rt).occurrence==sx.occurrence&&y.sample(rt).id==sy.id);
+    // A zero root says nothing and the last one stays; the acting scene takes the same root with its own kind.
+    x.root(&zero);assert(x.sample(rt).id==sx.id);
+    auto ax=x.sample(scene(mod::ui::bit(20)));assert(ax.source==IdSource::SequenceUuid&&ax.kind==Kind::Acting&&ax.id==sequenceId(a,Kind::Acting));
+    // Another root inside the scene is another occurrence.
+    x.sample(rt);auto before=x.sample(rt);x.root(&b);auto after=x.sample(rt);assert(after.id==sequenceId(b,Kind::Realtime)&&after.occurrence!=before.occurrence);
+    // The root goes with the scene: the next scene without one is the fallback again.
+    x.sample(scene(0));auto next=x.sample(rt);assert(next.source==IdSource::StorySegment);
+    // A movie keeps its movie resource whatever root is known.
+    Identify m;m.root(&a);auto movie=scene(mod::ui::bit(18));movie.requested.known=true;movie.requested.uuid[0]=5;
+    auto ms=m.sample(movie);assert(ms.source==IdSource::MovieUuid);
+    // With the reader on, the first moments of a scene wait for the root (settle plus the wait), then the fallback counts.
+    constexpr uint64_t S=Identify::SettleMs;Identify w{S};w.expectRoot(1500);
+    assert(!w.sample(rt,1000).active);assert(!w.sample(rt,1000+S+1000).active);
+    w.root(&a);auto got=w.sample(rt,1000+S+1100);assert(got.active&&got.source==IdSource::SequenceUuid&&got.id==sequenceId(a,Kind::Realtime));
+    Identify late{S};late.expectRoot(1500);assert(!late.sample(rt,1000).active);assert(late.sample(rt,1000+S+1500).source==IdSource::StorySegment);
+    // A scene that was announced by its root keeps it when the sequences around it change.
+    Identify k;k.root(&a);auto first=k.sample(rt);Sequence seq;seq.playing=1;seq.resource.known=true;seq.resource.uuid[0]=9;auto seqd=rt;seqd.sequences={seq};
+    auto same=k.sample(seqd);assert(same.id==first.id&&same.occurrence==first.occurrence);
+}
 void group(){
     GroupView v;mod::groupevents::Answer a;a.read=true;a.full=true;
     mod::groupevents::Event me;me.kind="cutscene";me.party=1;me.own=true;me.data={1,68,1,0};
@@ -85,6 +115,19 @@ void group(){
     a.full=true;a.events={me};v.hear(a);assert(v.gone.count(2));
     a.full=false;a.events={peer};v.hear(a);assert(!v.gone.count(2));
     a.read=false;a.full=true;a.events.clear();v.hear(a);assert(v.host&&v.gone.empty());
+    // Who is in which cutscene: a peer's entry in the cutscene puts him in the together view, first heard at his key; a left entry or a gone peer takes him out.
+    GroupView w;mod::groupevents::Answer b;b.read=true;b.full=true;
+    mod::groupevents::Event p2;p2.kind="cutscene";p2.party=2;p2.own=false;p2.key=777;p2.value=1;p2.data={1,1,1,0};
+    auto p3=p2;p3.party=3;p3.key=777;auto p4=p2;p4.party=4;p4.key=999;
+    b.events={p2,p3,p4};w.hear(b,1000);
+    assert(w.together.size()==3&&w.together.sameCut(2,3,1000,GroupView::StaleMs)&&!w.together.sameCut(2,4,1000,GroupView::StaleMs));
+    b.full=false;w.hear(b,9000);   // said again: still in, still first heard at 1000
+    assert(w.together.size()==3&&w.together.sameCut(2,3,9000,GroupView::StaleMs));
+    b.events[0].value=0;w.hear(b,9500);assert(w.together.size()==2);   // left
+    b.full=true;b.events={p4};w.hear(b,10000);assert(w.together.size()==1);   // 3 is gone from the full read
+    auto mine=p2;mine.own=true;mine.party=1;b.events={mine,p4};w.hear(b,10500);assert(w.together.size()==1);   // the own entry is not a peer
+    // A peer who moves to another cutscene is first heard again at the new key.
+    b.events[1].key=555;w.hear(b,12000);assert(w.together.size()==1);
 }
 void hooks(){
     Fake f;auto mem=f.memory();constexpr uint64_t vt=0x2000,obj=0x3000,other=0x4000,skip=0x5000,klass=0x6000;
@@ -142,4 +185,4 @@ void trigger(){
     t.reset();failed=0;assert(t.ask(s));for(unsigned i=0;i<5;++i)t.tick(s,i*SkipAckMs,ops);assert(t.exhausted());
 }
 }
-int main(){identity();settle();group();hooks();trigger();std::cout<<"cutscene game adapter tests passed\n";}
+int main(){identity();settle();rooted();group();hooks();trigger();std::cout<<"cutscene game adapter tests passed\n";}

@@ -1,0 +1,149 @@
+#include "ordertimers.h"
+#include "gamelayout.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+namespace mod::ordertimers {
+namespace {
+template<class T> bool rd(const discovery::Sampler& s,uint64_t at,T& out){return at&&s.read(at,&out,sizeof out);}
+bool pointerLike(uint64_t p){return p>=0x10000&&p<0x0000800000000000ull;}
+constexpr double Most=10000000;
+}
+// The pinned functions of the timers (bytes proven against the build, -1 a displacement): the per-timer update and its end test, the scripts'
+// lookup (which reads the mission system's slot, then +0x50) and the find, Start, and the two SetCurTime.
+const codepins::Table& pins(){
+    static const codepins::Table t={
+        {"timer update",0x3356720,{0x40,0x53,0x56,0x48,0x81,0xec,0xa8,0x00,0x00,0x00,0xc5,0xf8,0x29,0xb4,0x24,0x90,0x00,0x00,0x00,0xc5,0x78,0x29,0x4c,0x24,0x60,0x48,0x8b,0x05,-1,-1,-1,-1}},
+        {"timer end test",0x33568fe,{0xc5,0xfb,0x10,0x76,0x38,0xc5,0xcb,0x5a,0xc6,0xc5,0xf8,0x2f,0x46,0x30,0x72,-1,0x8b,0x7e,0x1c,0x48,0x8d,0x4c,0x24,0x20,0x48,0x8b,0x5e,0x28}},
+        {"timer lookup by script",0x33ccdb0,{0x48,0x83,0xec,0x38,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x28,0x4c,0x8b,0xc1,0x48,0x85,0xc9,0x74,-1,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x8b,0x48,0x50,0x48,0x85,0xc9,0x74,-1}},
+        {"timer find",0x333b830,{0x48,0x63,0x01,0x85,0xc0,0x7e,-1,0x48,0x8b,0x49,0x08,0x4c,0x8b,0xd8,0x45,0x33,0xd2,0x48,0x8b,0x01,0x4c,0x39,0x40,0x28,0x75,-1,0x44,0x39,0x48,0x1c,0x74,-1}},
+        {"timer start",0x3350e80,{0x83,0x79,0x20,0x00,0x74,-1,0x48,0x8b,0x41,0x58,0x80,0x08,0x40}},
+        {"timer SetCurTime",0x33527d0,{0x4c,0x8b,0x49,0x68,0x4c,0x8b,0xc1,0xc5,0xfb,0x11,0x49,0x38}},
+        {"timer SetCurTime control mode 1",0x3352830,{0xc5,0xfb,0x11,0x49,0x38,0xc3}},
+    };
+    return t;
+}
+std::string verify(const discovery::Sampler& s){
+    static codepins::Once once;
+    if(auto why=once.verify(s,pins());!why.empty())return why;
+    // The lookup reads the slot of the mission system this build's layout names, and then its +0x50 (the pin holds the bytes of that load).
+    int32_t disp=0;const uint64_t at=s.base+LookupMissionMov;
+    if(!rd(s,at+3,disp)||at+7+int64_t(disp)!=s.base+mod::game::DSMissionSystem::Slot)return "the timer lookup does not read the mission system";
+    // The two vtables' SetCurTime slots are the pinned functions.
+    uint64_t fn=0;
+    if(!rd(s,s.base+Vtable+SetCurSlot,fn)||fn!=s.base+SetCur)return "the timer vtable's SetCurTime is not the pinned one";
+    if(!rd(s,s.base+VtableMode1+SetCurSlot,fn)||fn!=s.base+SetCurMode1)return "the control-mode timer vtable's SetCurTime is not the pinned one";
+    return {};
+}
+Read read(const discovery::Sampler& s){
+    Read r;uint64_t sys=0,mgr=0,list=0;int32_t n=0;
+    if(!rd(s,s.base+mod::game::DSMissionSystem::Slot,sys)||!pointerLike(sys)){r.why="no mission system";return r;}
+    if(!rd(s,sys+Timers,mgr)||!pointerLike(mgr)){r.why="no timer manager";return r;}
+    if(!rd(s,mgr+TimersCount,n)||!rd(s,mgr+TimersList,list)||n<0||n>512||(n&&!pointerLike(list))){r.why="timer list unreadable";return r;}
+    r.ok=true;
+    for(int32_t i=0;i<n&&int(r.timers.size())<MaxTimers;++i){
+        uint64_t p=0,vt=0;if(!rd(s,list+8ull*uint32_t(i),p)||!pointerLike(p)||!rd(s,p,vt))continue;
+#ifndef MUTANT_ORDERTIMERS_VTABLE
+        if(vt!=s.base+Vtable&&vt!=s.base+VtableMode1)continue;
+#endif
+        Timer t;t.address=p;int32_t state=0;uint64_t mission=0,ask=0,res=0;float limit=0;double elapsed=0;
+        if(!rd(s,p+TId,t.id)||!rd(s,p+TState,state)||!rd(s,p+TMission,mission)||!rd(s,p+TLimit,limit)||!rd(s,p+TElapsed,elapsed))continue;
+        if(state<Idle||state>Ended||mission>0xffffffffull||!std::isfinite(limit)||!std::isfinite(elapsed)||elapsed<0)continue;
+        t.state=state;t.mission=uint32_t(mission);t.limit=limit;t.elapsed=elapsed;
+        if(rd(s,p+TAsk,ask)&&pointerLike(ask)){uint8_t b=0;if(rd(s,ask,b))t.ask=b;}
+        if(rd(s,p+TRes,res)&&pointerLike(res)){uint8_t d=0;if(rd(s,res+ResDisplay,d))t.display=d>2?0:d;}
+#ifndef MUTANT_ORDERTIMERS_IDLE
+        if(state==Idle)continue;
+#endif
+        r.timers.push_back(t);
+    }
+    return r;
+}
+double elapsedNow(const Timer& t,double ageS){
+#ifndef MUTANT_ORDERTIMERS_NOCOUNT
+    return t.elapsed+(t.state==Running&&ageS>0?ageS:0);
+#else
+    (void)ageS;return t.elapsed;
+#endif
+}
+double leftNow(const Timer& t,double ageS){return t.limit>0?std::max(0.0,double(t.limit)-elapsedNow(t,ageS)):-1;}
+int64_t keyOf(uint32_t mission,int32_t id){
+    if(id<0||id>0xfffff)return 0;
+    return int64_t((uint64_t(mission)<<20)|uint64_t(id));
+}
+groupevents::Event toEvent(const Timer& t){
+    groupevents::Event e;e.kind="timer";e.key=keyOf(t.mission,t.id);e.value=int64_t(t.state)+1;
+    auto clamp=[](double x){return std::isfinite(x)?std::clamp(x,0.0,Most):0.0;};
+    e.data={double(t.id),clamp(t.limit),clamp(t.elapsed),double(t.display)};
+    return e;
+}
+Heard fromEvent(const groupevents::Event& e){
+    Heard h;
+    if(e.kind!="timer"||e.party<=0||e.key<1||e.value<0||e.value>4||e.data.size()!=4)return h;
+    for(double x:e.data)if(!std::isfinite(x)||x<0||x>Most)return h;
+    const int64_t id=int64_t(e.data[0]);
+    if(double(id)!=e.data[0]||id!=(e.key&0xfffff))return h;
+    h.party=e.party;h.timer.mission=uint32_t(uint64_t(e.key)>>20);h.timer.id=int32_t(id);h.timer.state=int(e.value)-1;
+    h.timer.limit=float(e.data[1]);h.timer.elapsed=e.data[2];h.timer.display=uint8_t(std::min(2.0,e.data[3]));
+    h.ageS=double(std::max<int64_t>(0,e.age));h.ok=true;
+    return h;
+}
+int64_t elect(const std::vector<Candidate>& all){
+    int64_t best=0;const Candidate* pick=nullptr;
+    for(auto& c:all){
+        if(c.party<=0)continue;
+        auto rank=[](const Candidate& x){return x.leads?2:x.state==Running?1:0;};
+        bool better=!pick;
+        if(pick){
+#ifndef MUTANT_ORDERTIMERS_LEADER
+            const int a=rank(c),b=rank(*pick);
+#else
+            const int a=c.state==Running?1:0,b=pick->state==Running?1:0;
+#endif
+            if(a!=b)better=a>b;
+            else if(c.elapsed!=pick->elapsed&&!(a==2))better=c.elapsed>pick->elapsed;
+            else better=c.party<pick->party;
+        }
+        if(better){pick=&c;best=c.party;}
+    }
+    return best;
+}
+Decision decide(const Timer& own,const Timer& auth,double ageS,bool led){
+    Decision d;
+    if(led){d.why="this game leads the order";return d;}
+    if(own.state!=Running||auth.state!=Running){d.why="not both running";return d;}
+    if(own.ask&AskOther){d.why="the game is changing this timer";return d;}
+    if(own.limit<=0||auth.limit<=0||std::fabs(double(own.limit)-double(auth.limit))>OffS){d.why="different limits";return d;}
+    const double target=elapsedNow(auth,ageS),diff=own.elapsed-target,left=leftNow(auth,ageS);
+    if(left<=NearEndS){
+        // The authority's end is near: his end counts. A follower ahead of him is brought back (it must not end first); a follower behind is left to arrive.
+#ifndef MUTANT_ORDERTIMERS_HOLD
+        if(diff>OffS&&left>HoldMarginS/5){d.act=Decision::Hold;d.to=target;return d;}
+#endif
+        d.why="the authority's end is near";return d;
+    }
+    if(std::fabs(diff)<=OffS){d.why="in step";return d;}
+    d.act=Decision::Set;d.to=target;return d;
+}
+bool Limiter::allow(int64_t key,double nowMs){
+    auto f=last_.find(key);
+#ifndef MUTANT_ORDERTIMERS_LIMIT
+    if(f!=last_.end()&&nowMs-f->second<MinGapMs)return false;
+#endif
+    last_[key]=nowMs;return true;
+}
+bool setElapsed(const discovery::Sampler& s,uint64_t timer,double elapsed){
+#ifndef _WIN32
+    (void)s;(void)timer;(void)elapsed;return false;
+#else
+    uint64_t vt=0,fn=0;
+    if(!pointerLike(timer)||!rd(s,timer,vt))return false;
+    if(vt!=s.base+Vtable&&vt!=s.base+VtableMode1)return false;
+    if(!rd(s,vt+SetCurSlot,fn))return false;
+    if(fn!=s.base+(vt==s.base+Vtable?SetCur:SetCurMode1))return false;
+    if(!std::isfinite(elapsed)||elapsed<0)return false;
+    reinterpret_cast<void(*)(void*,double)>(fn)(reinterpret_cast<void*>(timer),elapsed);
+    return true;
+#endif
+}
+}
