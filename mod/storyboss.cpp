@@ -22,6 +22,15 @@ uint16_t encodeDm(double m){
     return dm>=65534.0?uint16_t(65534u):uint16_t(dm);
 }
 double decodeDm(uint16_t dm){return dm==UnknownDm?UnknownDistance:double(dm)/10.0;}
+int32_t cm(double m){return int32_t(std::lround(std::clamp(std::isfinite(m)?m:0.0,-MirrorCoordMax,MirrorCoordMax)*100.0));}
+int16_t cms(double m){return int16_t(std::lround(std::clamp(std::isfinite(m)?m:0.0,-MirrorVelMax,MirrorVelMax)*100.0));}
+int32_t sget(const uint8_t* p,size_t n){uint64_t v=get(p,n);return n==4?int32_t(uint32_t(v)):int32_t(int16_t(uint16_t(v)));}
+uint16_t yawCode(float y){
+    if(!std::isfinite(y))return 0;
+    double t=double(y)/(2.0*3.14159265358979323846);t-=std::floor(t);return uint16_t(std::lround(t*65536.0)&0xffff);}
+float yawOf(uint16_t u){double a=double(u)*(2.0*3.14159265358979323846/65536.0);if(a>=3.14159265358979323846)a-=2.0*3.14159265358979323846;return float(a);}
+uint32_t floatBits(float f){uint32_t u;std::memcpy(&u,&f,4);return u;}
+float bitsFloat(uint32_t u){float f;std::memcpy(&f,&u,4);return f;}
 double dist3(const std::array<double,3>& a,const std::array<double,3>& b){
     double d=0;for(unsigned i=0;i<3;++i)d+=(a[i]-b[i])*(a[i]-b[i]);return std::sqrt(d);
 }
@@ -45,6 +54,37 @@ uint8_t catcherStoryKind(uint8_t t){
     return 0;
 }
 
+bool Mirror::operator==(const Mirror& o) const {
+    return defeated==o.defeated&&asleep==o.asleep&&hidden==o.hidden&&immune==o.immune&&poseKnown==o.poseKnown&&state==o.state&&flags==o.flags&&
+        pos==o.pos&&yawCode(yaw)==yawCode(o.yaw)&&vel==o.vel;
+}
+bool Hit::operator==(const Hit& o) const {
+    return seq==o.seq&&attack==o.attack&&floatBits(amount)==floatBits(o.amount)&&part==o.part&&offset==o.offset;
+}
+namespace {
+void putMirror(std::vector<uint8_t>& b,const Mirror& m){
+    b.push_back(uint8_t((m.defeated?1u:0u)|(m.asleep?2u:0u)|(m.hidden?4u:0u)|(m.immune?8u:0u)|(m.poseKnown?16u:0u)));
+    b.push_back(m.state);put(b,m.flags,4);
+    for(double c:m.pos)put(b,uint32_t(cm(c)),4);
+    put(b,yawCode(m.yaw),2);
+    for(float v:m.vel)put(b,uint16_t(cms(double(v))),2);
+}
+bool mirrorOk(const Mirror& m){
+    if(m.state>15)return false;
+    for(double c:m.pos)if(!std::isfinite(c)||std::fabs(c)>MirrorCoordMax)return false;
+    for(float v:m.vel)if(!std::isfinite(v))return false;
+    return std::isfinite(m.yaw);
+}
+}
+// Quantised as it travels: what a frame holds is what the decoder gives back.
+Mirror quantised(const Mirror& m){
+    Mirror o=m;
+    for(auto& c:o.pos)c=double(cm(c))/100.0;
+    o.yaw=yawOf(yawCode(m.yaw));
+    for(auto& v:o.vel)v=float(cms(double(v)))/100.f;
+    return o;
+}
+
 std::vector<uint8_t> encode(const State& s){
     std::vector<uint8_t> b;
     if(!bc::storyBossFightKind(s.kind)||s.lives.empty()||s.lives.size()>MaxParts)return b;
@@ -52,17 +92,19 @@ std::vector<uint8_t> encode(const State& s){
     if((s.phase==Phase::HandOff)!=(s.handOffTo!=0))return b;
     const bool hasStagger=!s.stagger.empty();
     if(hasStagger&&s.stagger.size()!=s.lives.size())return b;
-    b.reserve(16+2*s.lives.size()*(hasStagger?2:1));
+    if(s.mirror&&(!mirrorOk(*s.mirror)||(s.kind!=bc::StoryBossHiggs&&s.kind!=bc::StoryBossCliff)))return b;
+    b.reserve(16+2*s.lives.size()*(hasStagger?2:1)+(s.mirror?MirrorBytes:0));
     b.push_back(StateFormat);
     b.push_back(uint8_t(s.phase));
     b.push_back(s.kind);
     b.push_back(uint8_t(s.lives.size()));
-    b.push_back(hasStagger?1u:0u);
+    b.push_back(uint8_t((hasStagger?1u:0u)|(s.mirror?2u:0u)));
     b.push_back(s.bossPhase);
     put(b,encodeDm(s.ownerDistance),2);
     put(b,s.handOffTo,8);
     for(float l:s.lives)put(b,uint16_t(std::lround(std::clamp(std::isfinite(l)?l:0.f,0.f,100.f)*100.f)),2);
     if(hasStagger)for(float g:s.stagger)put(b,uint16_t(std::lround(std::clamp(std::isfinite(g)?g:0.f,0.f,100.f)*100.f)),2);
+    if(s.mirror)putMirror(b,*s.mirror);
     return b;
 }
 
@@ -70,9 +112,10 @@ std::optional<State> decodeState(const std::vector<uint8_t>& b){
     if(b.size()<16||b[0]!=StateFormat)return std::nullopt;
     if(b[1]<1||b[1]>3||!bc::storyBossFightKind(b[2]))return std::nullopt;
     const size_t n=b[3];if(n<1||n>MaxParts)return std::nullopt;
-    const uint8_t flags=b[4];if((flags&~1u)||b[5]>higgs::Phases)return std::nullopt;
-    const bool hasStagger=(flags&1u)!=0;
-    const size_t expected=16+2*n*(hasStagger?2:1);
+    const uint8_t flags=b[4];if((flags&~3u)||b[5]>higgs::Phases)return std::nullopt;
+    const bool hasStagger=(flags&1u)!=0,hasMirror=(flags&2u)!=0;
+    if(hasMirror&&b[2]!=bc::StoryBossHiggs&&b[2]!=bc::StoryBossCliff)return std::nullopt;
+    const size_t expected=16+2*n*(hasStagger?2:1)+(hasMirror?MirrorBytes:0);
     if(b.size()!=expected)return std::nullopt;
     State s;
     s.phase=Phase(b[1]);s.kind=b[2];s.bossPhase=b[5];
@@ -86,11 +129,22 @@ std::optional<State> decodeState(const std::vector<uint8_t>& b){
         s.stagger.reserve(n);
         for(size_t i=0;i<n;++i,o+=2){auto v=get(b.data()+o,2);if(v>10000)return std::nullopt;s.stagger.push_back(float(v)/100.f);}
     }
+    if(hasMirror){
+        Mirror m;const uint8_t mf=b[o];
+        if(mf&~31u)return std::nullopt;
+        m.defeated=mf&1u;m.asleep=mf&2u;m.hidden=mf&4u;m.immune=mf&8u;m.poseKnown=mf&16u;
+        m.state=b[o+1];if(m.state>15)return std::nullopt;
+        m.flags=uint32_t(get(b.data()+o+2,4));
+        for(unsigned k=0;k<3;++k){m.pos[k]=double(sget(b.data()+o+6+4*k,4))/100.0;if(std::fabs(m.pos[k])>MirrorCoordMax)return std::nullopt;}
+        m.yaw=yawOf(uint16_t(get(b.data()+o+18,2)));
+        for(unsigned k=0;k<3;++k)m.vel[k]=float(sget(b.data()+o+20+2*k,2))/100.f;
+        s.mirror=m;
+    }
     return s;
 }
 
 bool Report::operator==(const Report& o) const {
-    return kind==o.kind&&alive==o.alive&&bossPhase==o.bossPhase&&encodeDm(distance)==encodeDm(o.distance)&&damage==o.damage&&stagger==o.stagger;
+    return kind==o.kind&&alive==o.alive&&bossPhase==o.bossPhase&&encodeDm(distance)==encodeDm(o.distance)&&damage==o.damage&&stagger==o.stagger&&hits==o.hits;
 }
 
 std::vector<uint8_t> encode(const Report& r){
@@ -98,25 +152,46 @@ std::vector<uint8_t> encode(const Report& r){
     if(!bc::storyBossFightKind(r.kind)||r.damage.empty()||r.damage.size()>MaxParts)return b;
     const bool hasStagger=!r.stagger.empty();
     if(hasStagger&&r.stagger.size()!=r.damage.size())return b;
-    b.reserve(8+4*r.damage.size()*(hasStagger?2:1));
+    if(!r.hits.empty()){
+        if(r.hits.size()>HitsMax||(r.kind!=bc::StoryBossHiggs&&r.kind!=bc::StoryBossCliff))return b;
+        for(auto& h:r.hits){
+            if(!(std::isfinite(h.amount)&&h.amount>=0.f&&h.amount<=1.0e6f))return b;
+            for(float c:h.offset)if(!std::isfinite(c)||std::fabs(c)>327.0)return b;
+        }
+    }
+    b.reserve(8+4*r.damage.size()*(hasStagger?2:1)+(r.hits.empty()?0:1+HitBytes*r.hits.size()));
     b.push_back(ReportFormat);
     b.push_back(r.kind);
     b.push_back(uint8_t(r.damage.size()));
-    b.push_back(uint8_t((hasStagger?1u:0u)|(r.alive?2u:0u)));
+    b.push_back(uint8_t((hasStagger?1u:0u)|(r.alive?2u:0u)|(r.hits.empty()?0u:4u)));
     put(b,encodeDm(r.distance),2);
     b.push_back(r.bossPhase);b.push_back(0);
     for(float d:r.damage)put(b,uint32_t(std::lround(std::clamp(std::isfinite(d)?d:0.f,0.f,1000000.f)*1000.f)),4);
     if(hasStagger)for(float g:r.stagger)put(b,uint32_t(std::lround(std::clamp(std::isfinite(g)?g:0.f,0.f,1000000.f)*1000.f)),4);
+    if(!r.hits.empty()){
+        b.push_back(uint8_t(r.hits.size()));
+        for(auto& h:r.hits){
+            put(b,h.seq,4);put(b,h.attack,2);put(b,floatBits(h.amount),4);put(b,h.part,4);
+            for(float c:h.offset)put(b,uint16_t(cms(double(c))),2);
+        }
+    }
     return b;
 }
 
 std::optional<Report> decodeReport(const std::vector<uint8_t>& b){
     if(b.size()<8||b[0]!=ReportFormat||!bc::storyBossFightKind(b[1]))return std::nullopt;
     const size_t n=b[2];if(n<1||n>MaxParts)return std::nullopt;
-    const uint8_t flags=b[3];if(flags&~3u)return std::nullopt;
+    const uint8_t flags=b[3];if(flags&~7u)return std::nullopt;
     if(b[6]>higgs::Phases||b[7])return std::nullopt;
-    const bool hasStagger=(flags&1u)!=0;
-    const size_t expected=8+4*n*(hasStagger?2:1);
+    const bool hasStagger=(flags&1u)!=0,hasHits=(flags&4u)!=0;
+    if(hasHits&&b[1]!=bc::StoryBossHiggs&&b[1]!=bc::StoryBossCliff)return std::nullopt;
+    const size_t base=8+4*n*(hasStagger?2:1);
+    size_t nHits=0;
+    if(hasHits){
+        if(b.size()<base+1)return std::nullopt;
+        nHits=b[base];if(nHits<1||nHits>HitsMax)return std::nullopt;
+    }
+    const size_t expected=base+(hasHits?1+HitBytes*nHits:0);
     if(b.size()!=expected)return std::nullopt;
     Report r;r.kind=b[1];r.alive=(flags&2u)!=0;r.bossPhase=b[6];
     r.distance=decodeDm(uint16_t(get(b.data()+4,2)));
@@ -126,6 +201,16 @@ std::optional<Report> decodeReport(const std::vector<uint8_t>& b){
     if(hasStagger){
         r.stagger.reserve(n);
         for(size_t i=0;i<n;++i,o+=4){auto v=get(b.data()+o,4);if(v>1000000000u)return std::nullopt;r.stagger.push_back(float(v)/1000.f);}
+    }
+    if(hasHits){
+        ++o;
+        for(size_t i=0;i<nHits;++i,o+=HitBytes){
+            Hit h;h.seq=uint32_t(get(b.data()+o,4));h.attack=uint16_t(get(b.data()+o+4,2));h.amount=bitsFloat(uint32_t(get(b.data()+o+6,4)));
+            h.part=uint32_t(get(b.data()+o+10,4));
+            for(unsigned k=0;k<3;++k)h.offset[k]=float(sget(b.data()+o+14+2*k,2))/100.f;
+            if(!(std::isfinite(h.amount)&&h.amount>=0.f&&h.amount<=1.0e6f))return std::nullopt;
+            r.hits.push_back(h);
+        }
     }
     return r;
 }

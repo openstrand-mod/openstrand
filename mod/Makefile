@@ -1851,6 +1851,26 @@ else
 endif
 .PHONY: bt-identity-test bt-authority-test bt-snapshot-test
 test: bt-identity-test bt-authority-test bt-snapshot-test
+# One hit through the game's own damage path (damageapply.h), over a fake memory.
+DAMAGEAPPLY_SRC = damageapply_test.cpp damageapply.cpp discovery.cpp
+DAMAGEAPPLY_MUTANTS = DAMAGE_RECEIVER DAMAGE_SERIAL DAMAGE_CREDIT
+build/damageapply-test: $(DAMAGEAPPLY_SRC) damageapply.h boss_layout.h codepins.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(DAMAGEAPPLY_SRC) -o $@
+damageapply-test: build/damageapply-test
+	./build/damageapply-test
+	python3 -B mutants.py --sources "$(DAMAGEAPPLY_SRC)" --prefix build/mutant-damageapply- $(DAMAGEAPPLY_MUTANTS) && echo KILLED $(words $(DAMAGEAPPLY_MUTANTS)) damage apply mutants
+.PHONY: damageapply-test
+test: damageapply-test
+# The story boss copy's pure rules (bossmirror_rules.h): freeze, place, hold, release, defeat hold, gauge, hit gates.
+BOSSMIRROR_RULES_SRC = bossmirror_rules_test.cpp
+BOSSMIRROR_RULES_MUTANTS = MIRROR_BAND MIRROR_CLAMP MIRROR_RATE MIRROR_ATTACK MIRROR_LETHAL
+build/bossmirror-rules-test: $(BOSSMIRROR_RULES_SRC) bossmirror_rules.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(BOSSMIRROR_RULES_SRC) -o $@
+bossmirror-rules-test: build/bossmirror-rules-test
+	./build/bossmirror-rules-test
+	python3 -B mutants.py --sources "$(BOSSMIRROR_RULES_SRC)" --prefix build/mutant-bossmirror-rules- $(BOSSMIRROR_RULES_MUTANTS) && echo KILLED $(words $(BOSSMIRROR_RULES_MUTANTS)) boss mirror rules mutants
+.PHONY: bossmirror-rules-test
+test: bossmirror-rules-test
 # Dynamic authority over trap members (authority.h): three games without a game; the engaged Sam's game owns a member.
 AUTHORITY_SRC = authority_test.cpp authority.cpp
 AUTHORITY_MUTANTS = AUTHORITY_VIEW_NARROW AUTHORITY_FIRST_REACH AUTHORITY_SLIDE_SNAPS AUTHORITY_LEFT_ANY AUTHORITY_EPOCH_IGNORED AUTHORITY_TIE_HIGHEST AUTHORITY_NEVER_STALE AUTHORITY_FAR_TAKES AUTHORITY_NO_HYSTERESIS AUTHORITY_NO_HOLD AUTHORITY_PUPPET_JUMP AUTHORITY_UNSEEN_TAKES AUTHORITY_UNABLE_CANDIDATE AUTHORITY_UNABLE_STAYS AUTHORITY_THREAT_NONE AUTHORITY_THREAT_NO_DECAY AUTHORITY_THREAT_NO_CAP AUTHORITY_THREAT_NO_REACH AUTHORITY_THREAT_SLOW_HOLD AUTHORITY_NO_MINKEEP AUTHORITY_MINKEEP_ALL AUTHORITY_NO_SPREAD AUTHORITY_SPREAD_UNCAPPED AUTHORITY_FIRST_HOLD AUTHORITY_ABLE_PARSE AUTHORITY_FLAGS AUTHORITY_ANY_SOURCE AUTHORITY_RESPAWN_KEEPS AUTHORITY_KEEP_FORGETS_EPOCH AUTHORITY_SILENT_KEEPS

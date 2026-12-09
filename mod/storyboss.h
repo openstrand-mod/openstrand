@@ -59,8 +59,23 @@ uint8_t catcherStoryKind(uint8_t catcherType);
 enum class Phase : uint8_t { Running=1, Defeated=2, HandOff=3 };
 // Authoritative owner state (POST payload, format 110):
 //   0 u8 format(110) | 1 u8 phase(1..3) | 2 u8 bossKind(110..114) | 3 u8 nParts(1..8)
-//   4 u8 flags(bit 0: hasStagger) | 5 u8 bossPhase(0: none; Higgs: his phase + 1) | 6 u16 ownerDistanceDm(65535=unknown)
+//   4 u8 flags(bit 0: hasStagger, bit 1: mirror block) | 5 u8 bossPhase(0: none; Higgs: his phase + 1) | 6 u16 ownerDistanceDm(65535=unknown)
 //   8 u64 handOffTo(nonzero iff phase==HandOff) | 16 nParts*u16 lives(pct*100) | [nParts*u16 stagger(pct*100)]
+// The owner's human boss as the visitors' copies follow it (State flags bit 1 appends 26 bytes after the lives and the stagger):
+//   0 u8 mflags (bit 0 defeated, 1 asleep, 2 hidden, 3 immune, 4 pose known) | 1 u8 state (Cliff +0x1f4) | 2 u32 flags word
+//   (Cliff +0x1f8, Higgs +0x150) | 6 3*i32 position in cm (core axes: game x, z, y) | 18 u16 yaw (2^16 a turn) | 20 3*i16 velocity (cm/s)
+// Only the two human bosses carry it; a catcher's copy stays asleep and follows by its life alone.
+struct Mirror {
+    bool defeated=false,asleep=false,hidden=false,immune=false,poseKnown=false;
+    uint8_t state=0;
+    uint32_t flags=0;
+    std::array<double,3> pos{};            // core/relay axes (metres)
+    float yaw=0;                           // radians
+    std::array<float,3> vel{};             // m/s
+    bool operator==(const Mirror&) const;
+};
+constexpr size_t MirrorBytes=26;
+constexpr double MirrorCoordMax=2.0e6,MirrorVelMax=327.0;
 struct State {
     Phase phase=Phase::Running;
     uint8_t kind=0;
@@ -69,14 +84,31 @@ struct State {
     uint8_t bossPhase=0;                   // the lives are percents of this boss phase's full life (bossPhaseOf)
     std::vector<float> lives;
     std::vector<float> stagger;            // empty unless hasStagger
+    std::optional<Mirror> mirror;          // the human boss's frame (State flags bit 1)
 };
+// The mirror as it travels (centimetres, 2^16 yaw steps): what the decoder gives back.
+Mirror quantised(const Mirror&);
 std::vector<uint8_t> encode(const State&);
 std::optional<State> decodeState(const std::vector<uint8_t>&);
 
 // Participant damage report (POST payload, format 111):
 //   0 u8 format(111) | 1 u8 bossKind(110..114) | 2 u8 nParts(1..8) | 3 u8 flags(bit 0: hasStagger, bit 1: alive)
 //   4 u16 distanceDm(65535=unknown) | 6 u8 bossPhase (as in State) | 7 u8 reserved(0)
-//   8 nParts*u32 cumulativeDamage(pct*1000) | [nParts*u32 cumulativeStagger(pct*1000)]
+//   8 nParts*u32 cumulativeDamage(pct*1000) | [nParts*u32 cumulativeStagger(pct*1000)] | [u8 nHits(1..4) | nHits*20 bytes (Hit)]
+//   (flags bit 2 says the hits are there)
+// A hit a visitor landed on his own copy of a human boss, for the owner's game to apply through its own hit path (Report flags
+// bit 2 appends a count byte and up to HitsMax of these, 20 bytes each): u32 seq | u16 attack | f32 amount | u32 part (0xffffffff
+// none) | 3*i16 the point's offset from the boss's root in cm. The same hit rides in several reports until the owner has taken
+// it (the seq says which it has), so a lost report loses nothing.
+struct Hit {
+    uint32_t seq=0;
+    uint16_t attack=0;
+    float amount=0;
+    uint32_t part=0xffffffffu;
+    std::array<float,3> offset{};          // metres
+    bool operator==(const Hit&) const;
+};
+constexpr size_t HitsMax=4,HitBytes=20;
 struct Report {
     uint8_t kind=0;
     bool alive=true;
@@ -84,6 +116,7 @@ struct Report {
     uint8_t bossPhase=0;                   // the reporter's boss phase: damage of another phase is not applied
     std::vector<float> damage;
     std::vector<float> stagger;            // empty unless hasStagger
+    std::vector<Hit> hits;                 // empty unless a human boss's hits ride along
     bool operator==(const Report&) const;
 };
 std::vector<uint8_t> encode(const Report&);
