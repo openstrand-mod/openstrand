@@ -1,0 +1,87 @@
+// The Sam damage detour's pure side and hostile mode's damage rules (samdamage.h, hostiledmg.h, detour.h): the view of a message
+// read through any reader, the detour built from the game's real prologue bytes on a byte map (trampoline, jump, refusals), and
+// the rules that decide whether a replayed hit lands on our Sam. Each protection has a mutant (the Makefile's SAMDAMAGE list).
+#include "samdamage.h"
+#include "hostiledmg.h"
+#include "codepatch_fake.h"
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include "../common/test_support.h"
+using namespace mod;
+namespace {
+struct Mem {
+    std::map<uint64_t,uint8_t> m;
+    void put(uint64_t at,const void* p,size_t n){for(size_t i=0;i<n;++i)m[at+i]=static_cast<const uint8_t*>(p)[i];}
+    template<class T> void set(uint64_t at,T v){put(at,&v,sizeof v);}
+    samdamage::Reader reader(){return [this](uint64_t a,void* o,size_t n){for(size_t i=0;i<n;++i){auto it=m.find(a+i);if(it==m.end())return false;static_cast<uint8_t*>(o)[i]=it->second;}return true;};}
+};
+void view(){
+    Mem g;const uint64_t sam=0x1000,msg=0x2000,di=msg+0x20,ctx=0x3000;
+    g.set<uint64_t>(di+0x28,0xABCD);g.set<uint64_t>(di+0x40,ctx);g.set<float>(di+0x78,42.5f);
+    g.set<double>(di+0x80,1.0);g.set<double>(di+0x88,2.0);g.set<double>(di+0x90,3.0);g.set<uint64_t>(ctx+0x68,0x9020);
+    auto v=samdamage::read(g.reader(),sam,msg);
+    CHECK(v.readable&&v.ref==0xABCD&&v.ctx==ctx&&v.attacker==0x9000&&v.amount==42.5f&&v.hit[0]==1.0&&v.hit[2]==3.0&&v.sam==sam&&v.msg==msg);
+    g.set<uint64_t>(ctx+0x68,0);v=samdamage::read(g.reader(),sam,msg);CHECK(v.readable&&v.attacker==0);
+    g.set<uint64_t>(di+0x40,0);v=samdamage::read(g.reader(),sam,msg);CHECK(v.readable&&v.ctx==0&&v.attacker==0);
+    g.set<float>(di+0x78,NAN);v=samdamage::read(g.reader(),sam,msg);CHECK(!v.readable&&v.amount==0);
+    g.set<float>(di+0x78,1.0f);g.set<double>(di+0x88,INFINITY);v=samdamage::read(g.reader(),sam,msg);CHECK(!v.readable&&v.hit[1]==0);
+    CHECK(!samdamage::read(g.reader(),0,msg).readable&&!samdamage::read(g.reader(),sam,0).readable&&!samdamage::read(g.reader(),sam,0x7000).readable&&!samdamage::read({},sam,msg).readable);
+}
+void detours(){
+    using namespace codepatch;
+    const uint64_t base=0x140000000;
+    const detour::Spec& s=samdamage::Site;const uint64_t site=base+s.rva;
+    CHECK(s.rva==0x271bc00&&s.expect.size()==13&&s.form==Jump::R11_13);
+    auto t=detour::trampoline(s,site);
+    CHECK(t.size()==13+14&&std::equal(s.expect.begin(),s.expect.end(),t.begin())&&t[13]==0xff&&t[14]==0x25);
+    uint64_t back=0;std::memcpy(&back,t.data()+13+6,8);CHECK(back==site+13);                    // returns after the stolen bytes
+    detour::Spec shortSpec{"short",0x100,Jump::R11_13,{0x90,0x90}};CHECK(detour::trampoline(shortSpec,0).empty());
+    detour::Spec rel{"rel",0x100,Jump::Rel5,{1,2,3,4,5}};CHECK(detour::trampoline(rel,0).empty());
+    std::map<uint64_t,uint8_t> bytes;for(size_t i=0;i<13;++i)bytes[site+i]=s.expect[i];bytes[site+13]=0x20;
+    MapMemory mem(bytes);hotload::PatchTable table;Group g("t",mem,table);Arena arena(mem,base);std::string why;uint64_t entry=0;
+    CHECK(detour::install(g,mem,arena,base,s,0x7ff000001234,entry,why)&&why.empty()&&entry);
+    CHECK(bytes[site]==0x49&&bytes[site+1]==0xbb&&bytes[site+10]==0x41&&bytes[site+12]==0xe3&&bytes[site+13]==0x20);   // mov r11,hook; jmp r11
+    uint64_t to=0;for(int i=0;i<8;++i)to|=uint64_t(bytes[site+2+i])<<(8*i);CHECK(to==0x7ff000001234);
+    CHECK(mem.pool.size()==1&&std::equal(t.begin(),t.end(),mem.pool[0].begin()));
+    CHECK(g.restore()&&bytes[site]==0x48&&bytes[site+12]==0xf9&&bytes[site+13]==0x20);               // put back
+    // refusals change nothing
+    bytes[site+3]^=1;Group g2("t2",mem,table);const int w=mem.writes;
+    CHECK(!detour::install(g2,mem,arena,base,s,1,entry,why)&&why.find("differs")!=std::string::npos&&entry==0&&mem.writes==w);
+    bytes[site+3]^=1;bytes.erase(site+5);CHECK(!detour::install(g2,mem,arena,base,s,1,entry,why)&&why.find("unreadable")!=std::string::npos);
+    bytes[site+5]=0x57;
+    CHECK(detour::install(g2,mem,arena,base,s,1,entry,why));
+}
+void rules(){
+    using namespace hostiledmg;
+    CHECK(capAmount(50)==50&&capAmount(100)==100&&capAmount(10000)==AmountCap&&capAmount(-5)==0&&capAmount(NAN)==0&&capAmount(INFINITY)==0);
+    Budget b;CHECK(b.take(0,100)==100&&b.take(10,100)==50&&b.take(20,10)==0&&b.take(999,1)==0&&b.take(1000,100)==100&&b.take(500,5)==5);   // 500 < start: the clock went back, a fresh window
+    CHECK(b.take(0,0)==0&&b.take(0,-3)==0&&b.take(0,NAN)==0);
+    double root[3]={10,20,30},c[3];samCentre(root,c);CHECK(c[2]==31);
+    const double near[3]={10.5,20,31},far[3]={13,20,31},bad[3]={NAN,20,31};
+    CHECK(hitIsSams(near,c)&&!hitIsSams(far,c)&&!hitIsSams(bad,c));
+    In in;in.replay=true;in.onSam=true;in.hostileOn=true;in.amount=500;
+    in.facts.optedIn=in.facts.hostileRun=in.facts.running=in.facts.inWorld=true;
+    Budget bb;Out o=decide(in,bb,0);CHECK(o.verdict==Verdict::cap&&o.amount==AmountCap);
+    o=decide(in,bb,1);CHECK(o.verdict==Verdict::cap&&o.amount==50);                                  // the budget: 100 then 50 of 150
+    o=decide(in,bb,2);CHECK(o.verdict==Verdict::drop);
+    auto with=[&](auto f){In x=in;f(x);Budget fresh;return decide(x,fresh,0);};
+    CHECK(with([](In& x){x.replay=false;}).verdict==Verdict::keep);                                 // the game's own damage
+    CHECK(with([](In& x){x.onSam=false;}).verdict==Verdict::drop);
+    CHECK(with([](In& x){x.hostileOn=false;}).verdict==Verdict::drop);
+    CHECK(with([](In& x){x.facts.optedIn=false;}).verdict==Verdict::drop);
+    CHECK(with([](In& x){x.facts.hostileRun=false;}).verdict==Verdict::drop);
+    CHECK(with([](In& x){x.facts.running=false;}).verdict==Verdict::drop);
+    CHECK(with([](In& x){x.facts.inWorld=false;}).verdict==Verdict::drop);
+    CHECK(with([](In& x){x.facts.down=true;}).verdict==Verdict::drop);
+    CHECK(with([](In& x){x.facts.safeZone=true;}).verdict==Verdict::drop);
+    CHECK(with([](In& x){x.amount=0;}).verdict==Verdict::drop&&with([](In& x){x.amount=NAN;}).verdict==Verdict::drop);
+    CHECK(tackleSlot(true,true)==0x9E0&&tackleSlot(false,true)==0xA00&&tackleSlot(true,false)==0xA00);
+    CHECK(tackleAttack(0x9E0)==0x157&&tackleAttack(0xA00)==0x158&&tackleAttack(0xA20)==0&&tackleAttackIs(0x157)&&tackleAttackIs(0x158)&&!tackleAttackIs(0x159));
+}
+}
+int main(){
+    view();detours();rules();
+    if(failures){std::fprintf(stderr,"samdamage test: %u failure(s)\n",failures);return 1;}
+    std::puts("samdamage: all checks passed");return 0;
+}

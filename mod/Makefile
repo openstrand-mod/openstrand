@@ -2230,3 +2230,14 @@ btprobe-test: build/btprobe-test
 	./build/btprobe-test
 	python3 -B mutants.py --sources "$(BTPROBE_SRC)" --prefix build/mutant-btprobe- $(BTPROBE_MUTANTS) && echo KILLED $(words $(BTPROBE_MUTANTS)) btprobe mutants
 test: btprobe-test
+
+# The Sam damage detour's pure side and hostile mode's damage rules (samdamage.h, hostiledmg.h, detour.h).
+SAMDAMAGE_SRC = samdamage_test.cpp samdamage.cpp detour.cpp hostiledmg.cpp codepatch.cpp hotload.cpp
+SAMDAMAGE_MUTANTS = HOSTILEDMG_CAP HOSTILEDMG_BUDGET HOSTILEDMG_REPLAY_KEPT HOSTILEDMG_OFF HOSTILEDMG_SAFE_ZONE
+build/samdamage-test: $(SAMDAMAGE_SRC) samdamage.h hostiledmg.h detour.h codepatch.h codepatch_fake.h | build
+	$(CXX) $(FLAGS) $(SAMDAMAGE_SRC) -o $@
+samdamage-test: build/samdamage-test
+	./build/samdamage-test
+	python3 -B mutants.py --sources "$(SAMDAMAGE_SRC)" --prefix build/mutant-samdamage- $(SAMDAMAGE_MUTANTS) && echo KILLED $(words $(SAMDAMAGE_MUTANTS)) Sam damage mutants
+.PHONY: samdamage-test
+test: samdamage-test
