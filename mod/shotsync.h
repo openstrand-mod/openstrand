@@ -27,9 +27,13 @@ namespace mod::shotsync {
 using Reader=samdamage::Reader;
 // ---- The game (RVAs of build 13300582; the atlas and the pins above each are in game_offsets.md) ----------------------------------
 constexpr uint64_t RvaEnqueue=0x2916860,RvaCreate=0x294AD40,RvaBulletA=0x2912120,RvaBulletB=0x2912380,RvaHitProc=0x291CBC0,RvaBtReact=0x2992D80,
-    RvaBtReturn=0x291D653,RvaRegGlobal=0x7BEB0F8,RvaSysGlobal=0x7BEB108,RvaPlayerVtable=0x3D7D0D8;
+    RvaBtReturn=0x291D653,RvaRegGlobal=0x7BEB0F8,RvaSysGlobal=0x7BEB108,RvaPlayerVtable=game::DSPlayerEntity::Vtable;
 constexpr uint64_t RegDummy=0x5D718,RegWeaponCount=0x10,RegWeaponList=0x18,RegMagCount=0x20,RegMagList=0x28,RegCatCount=0x30,RegCatList=0x38,EntryKey=0x20,
     CatAttack=0x38,CatAttackAlt=0x3A,WeaponChild=0x80,ChildCount=0x90,ChildList=0x98;
+// Owner chain (Sam at +0x300, its instance at +0x338), the inventory slot (size, id, param), magazines, the record's fields.
+constexpr uint64_t RotationAt=0x18;   // the shot's rotation after its 24-byte root in a wire block
+constexpr uint64_t OwnerSam=0x300,OwnerInstance=0x338,InvSlotSize=0x70,InstId=0x12,InstParam=0x18,InstMagIndex=0x2F8,InstMagSize=0x40,InstMagParam=0x38;
+constexpr uint64_t RecOrigin=0x60,RecVelocity=0x70,RecAttack=0x5C,Rec84=0x84,Rec94=0x94,RefSecond=0x18,RefDelta=shotrules::RefDelta;
 constexpr uint64_t RecSize=0xF0,SlotSerial=0xEC,SlotRefs=0x48,SlotRecord=0x10,RecOwner=0x20,RecRef=0x38,BulletRef=0x38,BulletOwner=0x20,BulletHitFlag=0x16C,BulletState=0x164,
     EntityReceiver=0x38,EntityRoot=0xC8,InvSlot=0x1C78,InvInstances=0xD0,PlayerInventory=0x54C8,InvOwner=0x48;
 constexpr unsigned Slots=16;

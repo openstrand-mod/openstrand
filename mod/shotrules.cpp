@@ -142,7 +142,7 @@ bool ReplaySet::find(uint64_t v,double now,uint64_t* who,uint8_t* kind,int* how)
 #ifdef MUTANT_SHOTRULES_SET_OFFSET
             const int h=v==r?0:-1;
 #else
-            const int h=v==r?0:v==r+0x20?1:r==v+0x20?2:-1;
+            const int h=v==r?0:v==r+RefDelta?1:r==v+RefDelta?2:-1;
 #endif
             if(h<0)continue;
             if(who)*who=x.who;
@@ -155,7 +155,7 @@ bool replayHit(bool refMatch,uint64_t attacker,uint64_t dummy){
 #ifdef MUTANT_SHOTRULES_REPLAY_HIT_DUMMY
     (void)attacker;(void)dummy;return refMatch;
 #else
-    return refMatch&&dummy!=0&&attacker!=0&&(attacker==dummy||attacker==dummy+0x20||attacker+0x20==dummy);
+    return refMatch&&dummy!=0&&attacker!=0&&(attacker==dummy||attacker==dummy+RefDelta||attacker+RefDelta==dummy);
 #endif
 }
 bool ownerIsDummy(uint64_t owner,uint64_t dummy){

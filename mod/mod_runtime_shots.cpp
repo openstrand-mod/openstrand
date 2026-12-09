@@ -8,7 +8,7 @@ bool bodyAt(mod::discovery::Sampler& s,uint64_t entity,double (&root)[3],float& 
     if(!entity)return false;
     uint8_t b[0x3C];
     if(!s.read(entity+mod::shotsync::EntityRoot,b,sizeof b))return false;
-    std::memcpy(root,b,24);float rot[9];std::memcpy(rot,b+0x18,36);
+    std::memcpy(root,b,24);float rot[9];std::memcpy(rot,b+mod::shotsync::RotationAt,36);
     for(int i=0;i<3;++i)if(!std::isfinite(root[i])||std::fabs(root[i])>1e7)return false;
     const float fwd[3]={rot[3],rot[4],rot[5]};
     if(!std::isfinite(fwd[0])||!std::isfinite(fwd[1]))return false;

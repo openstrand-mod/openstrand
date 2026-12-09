@@ -26,6 +26,7 @@ namespace mod::shotrules {
 //   35 u8 flags (bit0 muzzle: the first shot of a pull; bit1 anchor valid)   36 u16 age (ms from capture to send)
 //   38 u32 rec84   42 f32 rec94   46 i16 x3 anchor (mm: the origin from the shooter's drawn root, in the shooter's yaw frame: x forward,
 //   y left, z up)   52 u16 yaw (the shooter's heading, 2^16 a turn)
+constexpr uint64_t RefDelta=0x20;   // a reference points this far past the object it names
 constexpr uint8_t Version=1;
 constexpr size_t HeaderBytes=8,ShotBytes=54;
 constexpr unsigned MaxShots=14;

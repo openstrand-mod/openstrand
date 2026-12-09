@@ -47,7 +47,7 @@ uint64_t regFind(const Reader& r,uint64_t reg,uint64_t cnt,uint64_t lst,uint8_t 
     return 0;}
 }
 uint64_t registryOf(const Reader& r,uint64_t base){return q(r,base+RvaRegGlobal);}
-uint64_t dummyOf(const Reader& r,uint64_t reg){const uint64_t d=reg?q(r,reg+RegDummy):0;return d?d-0x20:0;}
+uint64_t dummyOf(const Reader& r,uint64_t reg){const uint64_t d=reg?q(r,reg+RegDummy):0;return d?d-RefDelta:0;}
 bool category(const Reader& r,uint64_t reg,uint8_t cat,uint16_t& a38,uint16_t& a3A){
     a38=a3A=0;
     const uint64_t e=regFind(r,reg,RegCatCount,RegCatList,cat);
@@ -63,9 +63,9 @@ shotrules::IdCheck magazineCheck(const Reader& r,uint64_t reg,uint8_t id){
 int ownedBySam(const Reader& r,uint64_t owner,uint64_t sam){
     if(!owner||!sam)return 0;
     if(owner==sam)return 1;
-    if(q(r,owner+0x300)==sam)return 2;
-    const uint64_t inst=q(r,owner+0x338);
-    return inst&&q(r,inst+0x300)==sam?3:0;}
+    if(q(r,owner+OwnerSam)==sam)return 2;
+    const uint64_t inst=q(r,owner+OwnerInstance);
+    return inst&&q(r,inst+OwnerSam)==sam?3:0;}
 void currentWeapon(const Reader& r,uint64_t base,uint64_t sam,uint8_t& weapon,uint8_t& mag){
     weapon=mag=0;
     if(!sam||q(r,sam)!=base+RvaPlayerVtable)return;
@@ -73,27 +73,27 @@ void currentWeapon(const Reader& r,uint64_t base,uint64_t sam,uint8_t& weapon,ui
     if(!inv||q(r,inv+InvOwner)!=sam)return;
     uint8_t slot=0xFF;
     if(!rd(r,inv+InvSlot,slot)||slot>=64)return;
-    const uint64_t inst=q(r,inv+InvInstances+0x70ull*slot);uint8_t id=0x5D;
-    if(!inst||!rd(r,inst+0x12,id)||id>=0x5D)return;
-    const uint64_t prm=q(r,inst+0x18);uint8_t key=0;
+    const uint64_t inst=q(r,inv+InvInstances+InvSlotSize*slot);uint8_t id=0x5D;
+    if(!inst||!rd(r,inst+InstId,id)||id>=0x5D)return;
+    const uint64_t prm=q(r,inst+InstParam);uint8_t key=0;
     weapon=prm&&rd(r,prm+EntryKey,key)&&key?key:id;
     uint8_t mi=0xFF;
-    if(rd(r,inst+0x2F8,mi)&&mi<8){
-        const uint64_t mp=q(r,inst+0x40ull*mi+0x38);uint8_t mk=0;
+    if(rd(r,inst+InstMagIndex,mi)&&mi<8){
+        const uint64_t mp=q(r,inst+InstMagSize*mi+InstMagParam);uint8_t mk=0;
         if(mp&&rd(r,mp+EntryKey,mk))mag=mk;}}
 bool makeShot(const Reader& r,uint64_t reg,const uint8_t (&rec)[0xF0],Shot& out){
     float o[3],v[3];
-    std::memcpy(o,rec+0x60,sizeof o);std::memcpy(v,rec+0x70,sizeof v);
+    std::memcpy(o,rec+RecOrigin,sizeof o);std::memcpy(v,rec+RecVelocity,sizeof v);
     const double sp=std::sqrt(double(v[0])*v[0]+double(v[1])*v[1]+double(v[2])*v[2]);
     if(!(sp>0.1)||!std::isfinite(sp))return false;
     Shot s;
     for(int k=0;k<3;++k){if(!std::isfinite(o[k]))return false;s.origin[k]=o[k];s.dir[k]=float(v[k]/sp);}
     s.speed=float(sp);
-    uint16_t rec5C=0,a38=0,a3A=0;std::memcpy(&rec5C,rec+0x5C,2);
+    uint16_t rec5C=0,a38=0,a3A=0;std::memcpy(&rec5C,rec+RecAttack,2);
     const bool found=!rec5C&&rec[0x5A]&&category(r,reg,rec[0x5A],a38,a3A);
     s.attack=shotrules::recordAttack(rec5C,rec[0x5A],found,a38,a3A,rec[0xD1]);
     s.rec04=rec[0x04];s.rec05=rec[0x05];s.rec06=rec[0x06];s.rec58=rec[0x58];s.rec5A=rec[0x5A];s.recD0=rec[0xD0];s.recD1=shotrules::maskD1(rec[0xD1]);
-    std::memcpy(&s.rec84,rec+0x84,4);std::memcpy(&s.rec94,rec+0x94,4);
+    std::memcpy(&s.rec84,rec+Rec84,4);std::memcpy(&s.rec94,rec+Rec94,4);
     if(!std::isfinite(s.rec94))s.rec94=0;
 #ifdef MUTANT_SHOTSYNC_ATTACK_ZERO
     if(!(s.speed>=shotrules::MinSpeed))return false;
@@ -134,7 +134,7 @@ BulletFacts judgeBullet(const Reader& r,uint64_t bullet,uint64_t receiver,uint64
     BulletFacts f;
     if(!bullet||!receiver)return f;
     const uint64_t oref=q(r,bullet+BulletOwner);
-    f.owner=oref?oref-0x20:0;
+    f.owner=oref?oref-RefDelta:0;
 #ifdef MUTANT_SHOTSYNC_OWNER
     f.ownerDummy=true;
 #else
@@ -153,7 +153,7 @@ bool hitProcReplay(const Reader& r,uint64_t bullet,uint64_t dummy,const shotrule
     uint8_t flag=0;int32_t state=0;
     if(!bullet||!rd(r,bullet+BulletHitFlag,flag)||!flag||!rd(r,bullet+BulletState,state)||state!=2)return false;
     const uint64_t oref=q(r,bullet+BulletOwner),ref=q(r,bullet+BulletRef);
-    return ref&&shotrules::ownerIsDummy(oref?oref-0x20:0,dummy)&&set.find(ref,now);}
+    return ref&&shotrules::ownerIsDummy(oref?oref-RefDelta:0,dummy)&&set.find(ref,now);}
 samdamage::Result samDecision(const samdamage::View& v,const shotrules::ReplaySet& set,const SamIn& in,hostiledmg::Budget& budget){
     samdamage::Result keep;
     const bool refMatch=set.find(v.ref,in.now)||set.find(v.ctx,in.now);
@@ -202,19 +202,19 @@ int hookEnqueue(uint64_t sys,uint64_t rec){
         // our replay: CreateBullet built the record on its stack; make it the original field for field but its owner, then keep the attack references the bullet carries
         tN=0;
         uint8_t* r=reinterpret_cast<uint8_t*>(rec);
-        r[0x05]=tPrep.r05;r[0x58]=tPrep.r58;r[0x5A]=tPrep.r5A;r[0xD0]=tPrep.rD0;r[0xD1]=tPrep.rD1;std::memcpy(r+0x94,&tPrep.r94,4);
-        const uint64_t pre=q(readSafe,rec+RecRef),pre18=q(readSafe,rec+RecRef+0x18);
+        r[0x05]=tPrep.r05;r[0x58]=tPrep.r58;r[0x5A]=tPrep.r5A;r[0xD0]=tPrep.rD0;r[0xD1]=tPrep.rD1;std::memcpy(r+Rec94,&tPrep.r94,4);
+        const uint64_t pre=q(readSafe,rec+RecRef),pre18=q(readSafe,rec+RecRef+RefSecond);
         const int serial=oEnqueue(sys,rec);
         tEnqueued=serial!=0xFFFF;
         if(tEnqueued)
             for(unsigned i=0;i<Slots;++i){
-                const uint64_t slot=sys+0xF0ull*i;int32_t sn=-1;
-                if(readSafe(slot+SlotSerial,&sn,4)&&sn==serial){keepRef(q(readSafe,slot+SlotRefs));keepRef(q(readSafe,slot+SlotRefs+0x18));break;}}
+                const uint64_t slot=sys+RecSize*i;int32_t sn=-1;
+                if(readSafe(slot+SlotSerial,&sn,4)&&sn==serial){keepRef(q(readSafe,slot+SlotRefs));keepRef(q(readSafe,slot+SlotRefs+RefSecond));break;}}
         keepRef(pre);keepRef(pre18);
         return serial;}
     const uint64_t sam=gSam.load(std::memory_order_relaxed);
     if(gCapture.load(std::memory_order_relaxed)&&sam){
-        const uint64_t oref=q(readSafe,rec+RecOwner),owner=oref?oref-0x20:0;
+        const uint64_t oref=q(readSafe,rec+RecOwner),owner=oref?oref-RefDelta:0;
         if(owner&&ownedBySam(readSafe,owner,sam)){
             Captured c;
             if(readSafe(rec,c.rec,RecSize)){

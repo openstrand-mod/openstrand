@@ -1,5 +1,5 @@
 #pragma once
-// One detour on our Sam's MsgDamage handler (DSPlayerEntity vtable 0x3d7d0d8, function 0x271BC00; from Stranded Together's
+// One detour on our Sam's MsgDamage handler (DSPlayerEntity vtable, function 0x271BC00; from Stranded Together's
 // sam_damage.cpp, same game build). The handler takes (sam, message); the DamageInfo at message+0x20 holds +0x28 the attack
 // reference, +0x40 the context (its +0x68 minus 0x20 is the attacker), +0x78 the amount and +0x80 the hit point (three doubles).
 // Observers see every message; filters may drop one (message+8 = 1, what the handler does itself for a message its damage
@@ -7,6 +7,7 @@
 // with the fault-safe copy and a filter works on that copy only.
 //
 // Pure: View reading over any reader, the pins and the detour's spec. Windows only: install, hook.
+#include "gamelayout.h"
 #include "codepatch.h"
 #include "detour.h"
 #include <cstdint>
@@ -26,7 +27,7 @@ using Observer=void (*)(const View&);
 using Filter=Result (*)(const View&);
 constexpr unsigned Max=4;
 extern const detour::Spec Site;                       // 0x271BC00, 13 bytes, R11_13
-constexpr uint64_t Handler=0x271BC00,HandlerVtable=0x3d7d0d8;
+constexpr uint64_t Handler=0x271BC00,HandlerVtable=game::DSPlayerEntity::Vtable;
 // ---- Windows ------------------------------------------------------------------------------------------------------------------
 bool install(uint64_t base,std::string& why);          // idempotent; false and why when the pin or the patch is refused
 bool installed();
