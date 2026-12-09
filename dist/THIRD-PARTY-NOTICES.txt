@@ -35,5 +35,17 @@ coop-mod-kit reference code (invite codes, discovery; launcher)
 Setup (OpenStrand-Setup.exe and its scripts)
   Adapted from the MDK2 co-op Setup (https://github.com/TommoDotCommo/mdk2-coop), MIT licence, the same author.
 
+Stranded Together (code and designs ported or adapted; story data tables)
+  https://github.com/TrollTaylor/stranded-together, by TrollTaylor, pinned at commit 937adbe (release v1.0.5).
+  The repository has no licence file. Used with permission of the author, TrollTaylor.
+  Areas: the shared story boss copy and its hit relay, the catcher finish, camp ownership rules and frozen enemy
+  copies, the cutscene state, follow, fact mirror and mission step stream, mission event timers, order gate and order
+  hide, title flow, subtitle and difficulty rules, area change, remote delivery and the cargo menu move rules, other
+  players' outfit looks, player collision, the passenger camera and save guard, Steam achievements, the launcher crash
+  card and the story data tables (data/story). Game addresses and layouts they found are marked in mod/game_offsets.md.
+  Their launcher code, from which the crash card rules and log collection were taken, is itself adapted from
+  Diamond Dogs Together (https://github.com/TrollTaylor/diamond-dogs-together, same author), which supplies their launcher
+  and network base. CREDITS.md lists every item with its source file.
+
 The Windows binaries are built with MinGW-w64 and linked statically with its runtime libraries (GCC runtime library
 exception; MinGW-w64 runtime: public domain and permissive licences).

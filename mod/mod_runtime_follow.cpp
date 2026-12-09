@@ -65,9 +65,16 @@ namespace mod_runtime {
                 bool ok=false;
                 if(porter.readable){
                     try{
-                        if(!keepOut)keepOut=mod::join::nativeTeleportExact(*sampler);
                         mod::puppet::Transform tr;tr.position=a.to;tr.rotation=porter.rotation;
-                        keepOut(porter.player,tr);ok=true;}
+#ifdef MOD_FAKE_NETWORK
+                        fakePlace(tr,false);ok=true;
+#elif defined(_WIN32)
+                        if(!keepOut)keepOut=mod::join::nativeTeleportExact(*sampler);
+                        keepOut(porter.player,tr);ok=true;
+#else
+                        throw std::runtime_error("no native move on this platform");
+#endif
+                        }
                     catch(const std::exception& e){note((std::string("CUTFOLLOW move failed: ")+e.what()+"\n").c_str());}}
                 cfFollower.result(a,ok,ok?"":"Sam could not be moved",t);
                 if(ok)storyLines.push_back(u"Moved to a cutscene a teammate started.");

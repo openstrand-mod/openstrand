@@ -128,6 +128,10 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `show_others` | string `everyone`, `friends`, `nobody` | `everyone` | Who of the players near this player is shown | [doc](#a-group-config) |
 | `others` | integer 0..32 | 0 | The most other players shown; 0: off | [doc](features/others.md) |
 | `others_gear` | bool | false | Each other player's gear copied onto his body | [doc](features/others.md#other-players-gear-and-carried-cases) |
+| `others_looks` | bool | false | With `others_gear`: each other player's suit colour, exos variation, cap and glasses on his body; the launcher writes true in a group | [doc](features/others.md) |
+| `others_collision` | bool | false | With `others` and `puppet_probe`: other players' bodies get a collision capsule, so nobody walks through them; the launcher writes true in a group | [doc](features/others.md) |
+| `ride_camera` | bool | false | With `passenger_key` and `others_vehicles`: a passenger's camera follows the vehicle; the launcher writes true in a group | [doc](features/vehicles.md) |
+| `save_guard` | bool | false | With `passenger_key` and `others_vehicles`: no save is written while a passenger rides at a seat; the launcher writes true in a group | [doc](features/vehicles.md) |
 | `partner_tag` | bool | false | Other players' names over their bodies; requires `puppet_probe` | [doc](features/others.md) |
 | `partner_poses` | bool | true | A downed or caught other player in the game's own poses; false: laid flat | [doc](features/others.md) |
 | `partner_animation` | bool | true | The other players' own animation controls on their bodies | [doc](features/others.md) |

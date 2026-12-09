@@ -7,16 +7,89 @@ comes from. OpenStrand's own code is under the [MIT licence](LICENSE).
 
 [Stranded Together](https://github.com/TrollTaylor/stranded-together) is a DEATH STRANDING co-op mod by TrollTaylor. Its
 author gave permission to reuse their work in OpenStrand. Thank you. The repository has no licence file, so this page is
-the record of what OpenStrand took. Each item names the commit it was taken from (`937adbe`, release v1.0.5).
+the record of what OpenStrand took. Each item names the commit it was taken from (`937adbe`, release v1.0.5). Their
+launcher says it builds on [Diamond Dogs Together](https://github.com/TrollTaylor/diamond-dogs-together), a co-op mod for
+another game by the same author; the launcher items marked "launcher core" below come from those parts.
+
+Kinds: code (ported or adapted source), design (a mechanism or rule set rebuilt for many players), research (game
+addresses, layouts and call sequences, checked against this build), data (tables), test (a test idea). Rewritten for
+server authority and any number of players unless the row says otherwise.
+
+### Story bosses
 
 | What | Their source (path@commit) | In OpenStrand |
 |---|---|---|
-| Story data: cutscene, demo scene, cut root, movie and mirror fact tables (names and GUIDs) | `tools/testenv/{cutscenes,demo-scenes,cut-roots,movies,mirror-facts}.txt@937adbe` | [`data/story/`](data/story/README.md) |
-| Hand review of the demo rows (boss, private room, other) | `tools/testenv/demo-review.txt@937adbe` | [`data/story/demo-review.txt`](data/story/demo-review.txt) |
-| Named places and the map from changed files to test areas | `tools/testenv/{places,test-areas}.txt@937adbe` | [`data/story/places.txt`](data/story/places.txt), [`data/story/test-areas.txt`](data/story/test-areas.txt) |
-| The story catalogue as C++ rows and its header | `native/mod/story_catalogue.{inc,hpp}@937adbe` | [`data/story/native/`](data/story/native) |
-| The cutscene follow: the catalogued play-fact polling, the plan and its binding to the cutscene that begins, the follow gate and the pull (re-made for many players: per-record windows, an already-watched set, spacing for pulls) | `native/mod/cut_follow.cpp`, `story_jump.cpp`, `scene_rules.hpp@937adbe` | [`mod/cutfollow.h`](mod/cutfollow.h), [Cutscene follow](docs/reference/features/cutscene-follow.md) |
-| The mission handler's address, the entry-to-mission walk of the graph service and the (mission, message) node idea | `native/mod/mission_watch.cpp`, `mission_rules.hpp@937adbe` | [`mod/missionsteps.h`](mod/missionsteps.h), [Mission steps](docs/reference/features/story-steps.md) |
+| code, design: the boss copy rules (profile, guest step, refreeze gate, defeat hold, gauge, hidden follow, placing band) | `native/mod/boss_share_rules.hpp`, `enemy_rules.hpp@937adbe` | [`mod/bossmirror_rules.h`](mod/bossmirror_rules.h), [`mod/bossmirror.cpp`](mod/bossmirror.cpp), [The shared boss copy](docs/reference/features/story-bosses.md) |
+| research: freeze, place, hide, life and gauge addresses and fields of the boss copy; the Cliff and Higgs applier entries | `native/mod/boss_share.cpp`, `enemy_sync.cpp`, `enemy_combat.cpp`, `boss_buff.cpp@937adbe` | [`mod/boss_layout.h`](mod/boss_layout.h), [`mod/bossmirror_hook.cpp`](mod/bossmirror_hook.cpp), [`mod/game_offsets.md`](mod/game_offsets.md) |
+| design, code: the hit gates for a visitor's hit (rate, range, attack list, phase and immune bits, lethal room) and the game's own damage path (attack context, parameter block, hit receiver) | `native/mod/boss_share_rules.hpp`, `enemy_rules.hpp`, `enemy_combat.cpp@937adbe` | [`mod/damageapply.cpp`](mod/damageapply.cpp), [`mod/storyboss.cpp`](mod/storyboss.cpp) |
+| design, code: the catcher finish (a hematic hit through the game's death path, no owner) | `native/mod/bt_catlink.cpp`, `bt_catlink_rules.hpp@937adbe` | [`mod/damageapply.cpp`](mod/damageapply.cpp), [`mod/fights.cpp`](mod/fights.cpp) |
+| test: cases for the boss copy rules, informed by their tests (not copied) | `tests/boss_share_rules_tests.cpp@937adbe` | [`mod/bossmirror_rules_test.cpp`](mod/bossmirror_rules_test.cpp), [`mod/damageapply_test.cpp`](mod/damageapply_test.cpp) |
 
+### Human enemies
+
+| What | Their source (path@commit) | In OpenStrand |
+|---|---|---|
+| design, code: camp ownership rules (spread-scaled margins, no hand-over in caution or alert, the 15 s hold, flap guard, pause keep, unloaded camps by distance) | `native/mod/enemy_rules.hpp@937adbe` | [`mod/authority_camp.h`](mod/authority_camp.h), [Enemies](docs/reference/features/enemies.md) |
+| design, code, research: frozen, placed and released MULE copies; entry, lease and cutscene-hold rules | `native/mod/enemy_rules.hpp`, `enemy_sync.cpp@937adbe` | [`mod/enemypuppet_rules.h`](mod/enemypuppet_rules.h), [`mod/enemypuppet.cpp`](mod/enemypuppet.cpp), [`mod/enemypuppet_layout.h`](mod/enemypuppet_layout.h) |
+| research, code: the MULE hit handler, the serial dedupe and the restrain fill | `native/mod/enemy_combat.cpp@937adbe` | [`mod/enemyrelay_rules.h`](mod/enemyrelay_rules.h) |
+
+### Story: cutscenes, orders and facts
+
+| What | Their source (path@commit) | In OpenStrand |
+|---|---|---|
+| data: cutscene, demo scene, cut root, movie and mirror fact tables (names and GUIDs), the hand review of the demo rows, named places and the map from changed files to test areas | `tools/testenv/{cutscenes,demo-scenes,cut-roots,movies,mirror-facts,demo-review,places,test-areas}.txt@937adbe` | [`data/story/`](data/story/README.md) |
+| code: the story catalogue as C++ rows and its header | `native/mod/story_catalogue.{inc,hpp}@937adbe` | [`data/story/native/`](data/story/native) |
+| research, design: the cutscene state reader (game-state kind, sequence root, frame, stop frame) and the "same cut within 5 s" rule | `native/mod/scene_sync.cpp`, `scene_rules.hpp@937adbe` | [`mod/cutstate.h`](mod/cutstate.h), [`mod/cutnames.h`](mod/cutnames.h), [Cutscene state](docs/reference/features/cutscene-state.md) |
+| research, design: mission event timers (layout, addresses, the idea of holding a follower's count end) | `native/mod/order_timers.cpp`, `order_rules.hpp@937adbe` | [`mod/ordertimers.h`](mod/ordertimers.h), [Order timers](docs/reference/features/order-timers.md) |
+| research, design: the cutscene follow (play-fact polling, the plan and its binding to the cutscene that begins, the follow gate and the pull) | `native/mod/cut_follow.cpp`, `story_jump.cpp`, `scene_rules.hpp@937adbe` | [`mod/cutfollow.h`](mod/cutfollow.h), [Cutscene follow](docs/reference/features/cutscene-follow.md) |
+| research, design: the mission handler's address, the entry-to-mission walk of the graph service and the (mission, message) step stream | `native/mod/mission_watch.cpp`, `mission_rules.hpp@937adbe` | [`mod/missionsteps.h`](mod/missionsteps.h), [Mission steps](docs/reference/features/story-steps.md) |
+| design, research: the story fact mirror rules (refuse, defer, set; success-fact test; 8 sets per tick; falling edges deferred while a scene reads the fact) and the fact get and set addresses | `native/mod/cut_mirror_rules.hpp`, `cut_mirror.cpp`, `cut_diff.cpp`, `story_jump.cpp@937adbe` | [`mod/storyfacts.h`](mod/storyfacts.h), [Story facts](docs/reference/features/story-facts.md) |
+| research, design: order start and success interception, the order lock (rebuilt as a server claim) and the lock after a followed cutscene | `native/mod/story_lock.cpp`, `cut_diff.cpp@937adbe` | [`mod/ordergate.h`](mod/ordergate.h), [Order gate](docs/reference/features/order-gate.md) |
+| research, design: the order hide getter, setter and refresh | `native/mod/order_relay.cpp@937adbe` | [`mod/orderhide.h`](mod/orderhide.h), [Order hide](docs/reference/features/order-hide.md) |
+| research: the title load and the splash skip | `native/mod/quickstart.cpp`, `title_wait.cpp@937adbe` | [`mod/titleflow.h`](mod/titleflow.h), [Title flow](docs/reference/features/title-flow.md) |
+| research, design: the subtitle request and remove calls, the difficulty match, the private room wake | `native/mod/sub_relay.cpp`, `partner_voice.cpp`, `settings_match.cpp`, `room_together.cpp@937adbe` | [`mod/subrelay.h`](mod/subrelay.h), [`mod/settingsmatch.h`](mod/settingsmatch.h), [Subtitle relay](docs/reference/features/subtitle-relay.md), [Setting match](docs/reference/features/setting-match.md) |
+| research, design: area change (RequestAreaChange, the arrival state, the loading-screen Accept and its settle time) | `native/mod/story_jump.cpp`, `scene_sync.cpp@937adbe` | [`mod/areachange.h`](mod/areachange.h), [`mod/game_offsets.md`](mod/game_offsets.md) |
+
+### Cargo and deliveries
+
+| What | Their source (path@commit) | In OpenStrand |
+|---|---|---|
+| research, design: the terminal's delivery chain, the call order, the request, entry and piece layouts, the save-drop lists, the deferred-success and held-delivery rules | `native/mod/delivery.cpp`, `delivery_rules.hpp`, `save_guard.cpp@937adbe` | [`mod/delivery.h`](mod/delivery.h), [Group cargo](docs/reference/features/group-cargo.md) |
+| research: the cargo menu's move contract, carrier and slot enums, the MULE post add call | `native/mod/store_guard.cpp`, `store_guard_rules.hpp`, `mule_theft.hpp`, `mule_theft.cpp@937adbe` | [`mod/shelfmove.h`](mod/shelfmove.h) |
+
+### How other players look and move
+
+| What | Their source (path@commit) | In OpenStrand |
+|---|---|---|
+| research, design, data: the suit colour call, cap and glasses bytes, the exo variation path, the timing and colour rules, the head item resource GUIDs and accessory tags | `native/mod/partner_outfit.cpp`, `partner_outfit.hpp`, `suit_colour*.hpp`, `partner_gear.cpp`, `gear_look.cpp`, `docs/real-partner-body.md@937adbe` | [`mod/looks.h`](mod/looks.h), [`mod/game_offsets.md`](mod/game_offsets.md) |
+| research, design: the baby and pod structure, the head item and local matrix layout, the frame lag lesson behind the baby-in-the-pod fix | `native/mod/partner_gear.cpp`, `gear_extrap.hpp`, `docs/real-partner-body.md@937adbe` | [`mod/gear.cpp`](mod/gear.cpp), [`mod/game_offsets.md`](mod/game_offsets.md) |
+| design, research: player collision (the capsule on near bodies, its height and gating numbers) | `native/mod/partner_collision.{hpp,cpp}`, `docs/real-partner-body.md@937adbe` | [`mod/collide.h`](mod/collide.h) |
+| design, research: the passenger ride camera (camera mode fields and filter detours) | `native/mod/ride_camera.{hpp,cpp}`, `docs/real-partner-body.md@937adbe` | [`mod/ridecam.h`](mod/ridecam.h) |
+| design, research: the passenger save guard (save path and kick hold) | `native/mod/save_guard.{hpp,cpp}`, `ride_wire`, `docs/real-partner-body.md@937adbe` | [`mod/saveguard.h`](mod/saveguard.h) |
+
+### Launcher, network and installation
+
+| What | Their source (path@commit) | In OpenStrand |
+|---|---|---|
+| code, design (launcher core): the crash evidence rule, the once-per-crash card with Collect logs and Dismiss, and the game's `error.txt` in the log collector | `native/launcher/core/core_install.cpp`, `core_model.cpp`, `tools/launcher/Collect-Logs.ps1@937adbe` | [`launcher/crashcard.h`](launcher/crashcard.h), [`dist/diag.ps1`](dist/diag.ps1) |
+| design: per-channel link rates, a 10 s stats line, plain-word refusals and the "connecting too long" checklist | `native/mod/net_stats_rules.hpp@937adbe` | [`core/netstats.h`](core/netstats.h), [Link statistics](docs/reference/features/link-stats.md) |
+| design (idea only, launcher core): save backups kept by sequence, only our own marked folders removed | `native/launcher/core/core_sandbox.cpp@937adbe` (BackupHostSaves) | [`launcher/backups.h`](launcher/backups.h) |
+| design (studied, no code taken): crash dumps written as `.partial` then renamed, no dump for faults while the process exits | `native/mod/seh_guard.cpp`, `crash_dump.cpp@937adbe` | [`common/crash_rules.h`](common/crash_rules.h), [`docs/reference/proxy.md`](docs/reference/proxy.md) |
+| code, design: Steam achievements and stats through the Steam user stats vtable hook (SetAchievement, SetStat, StoreStats) | `native/mod/steam_stats.cpp`, `steam_stats_rules.hpp@937adbe` | [`mod/achievements.h`](mod/achievements.h), [Achievements](docs/reference/features/achievements.md) |
+
+### Test copies and live tests
+
+| What | Their source (path@commit) | In OpenStrand |
+|---|---|---|
+| code, research: the audio mute for test copies, the process exit tracer and the early `_exit(0)` landmine | `native/mod/automation.cpp@937adbe` | [`mod/game_offsets.md`](mod/game_offsets.md), [`docs/reference/proxy.md`](docs/reference/proxy.md) |
+| design: the smoke test selector (a diff mapped to areas, a greedy cover by cost, the run stamp, the meta-check) | `tools/testenv/Select-Scenarios.ps1`, `Test-SelectScenarios.ps1`, `test-areas.txt@937adbe` | [`tools/dskit/kit/smokeselect.py`](tools/dskit/kit/smokeselect.py) |
+
+### Research notes
+
+| What | Their source (path@commit) | In OpenStrand |
+|---|---|---|
+| research: Wwise exports, Sam's voice path, sentence replay, event mirroring, the Hey call | `docs/audio-research.md`, `native/mod/partner_sound.cpp`, `partner_voice.cpp`, `docs/coop-session.md@937adbe` | [`research/audio.md`](research/audio.md) |
+| research, data: the shared 77-joint skeleton, the MULE networks, Sam's resource split, the cloned-player fault extras, the sleep gate | `docs/game-data-index.md`, `character-catalog.md`, `reverse-engineering.md@937adbe` | [`research/human-bodies.md`](research/human-bodies.md) |
+| research: the Stranded Together addresses of batch 1 (shared boss, story state, area change, timers, delivery), checked statically against this build | `native/mod/*.cpp@937adbe` | [`mod/game_offsets.md`](mod/game_offsets.md), section "Stranded Together addresses (batch 1, static)" |
 
 Items are added here in the commit that adds them.
