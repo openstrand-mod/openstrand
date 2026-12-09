@@ -133,6 +133,11 @@ namespace mod_runtime {
     // Before the provider's read.
     constexpr TickRow TickFirst[]={
         TICK_ROW(tickCutvote,Game,tickCutvote(now)),
+        TICK_ROW(tickTimers,Game,tickTimers(now)),
+        TICK_ROW(tickCutFollow,Game,tickCutFollow(now)),
+        TICK_ROW(tickSteps,Game,tickSteps(now)),
+        TICK_ROW(tickStoryFacts,Game,tickStoryFacts(now)),
+        TICK_ROW(tickStorySmall,Game,tickStorySmall(now)),
         TICK_ROW(tickHandin,Game,tickHandin()),
     };
     constexpr TickRow TickProvider[]={
@@ -465,7 +470,7 @@ namespace mod_runtime {
     }
     Runtime::~Runtime() {
         running=false;if(ticker.joinable())ticker.join();if(worker.joinable())worker.join();
-        mod::worldcargo::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        mod::missionsteps::uninstall();mod::worldcargo::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));
         stopHandPrompt("shutdown",mod::nowMs());
         try{for(const auto& line:mod::hudrow::rowShutdown())note((line+"\n").c_str());}catch(...){}   // restore HUD hooks and glyph opacity before unload
         try{shutdownStoryDialogs();}catch(...){}   // a dialogue of ours closed, its two handler slots back

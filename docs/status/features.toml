@@ -143,6 +143,146 @@ test = "Setup: two players on one group server whose rule `cutscene_skip` is `ma
 needs = "two-pcs"
 
 [[feature]]
+id = "cutscene-state"
+name = "Who is in which cutscene, named from the story tables"
+pillar = "story"
+variant = ["shared", "side-by-side"]
+area = "story"
+keys = ["cutscene_state"]
+status = "In development"
+record = "docs/reference/features/cutscene-state.md#live-checks"
+next = "live-test"
+task = "Watch the same cutscene in two games and check the root GUID, the name and the group line agree, then check the private room, the delivery terminal and the results screen read as none (built and tested without a game; the addresses are matched against the executable, not run live)."
+test = "Setup: two players on one group server in the same story order. Do: both watch the same cutscene; in one game open the pause menu. Expect: both logs say `CUTSTATE` with the same root GUID and name, `CUTVOTE identity=SequenceUuid` with the same id, and the info log says how many other players are in this cutscene or in another."
+needs = "two-pcs"
+
+[[feature]]
+id = "story-timers"
+name = "Order timers kept in step between the players of an order"
+pillar = "story"
+variant = ["shared"]
+area = "story"
+keys = ["story_timers"]
+status = "In development"
+record = "docs/reference/features/order-timers.md#live-checks"
+next = "live-test"
+task = "Run a timed order with two players and check the follower's countdown follows the leader's through the game's own SetCurTime, and that it does not fail the order before the leader's time is up (the write has not been called in a game; the reader and the rules are tested without one)."
+test = "Setup: two players on one group server, group orders on, taking a timed order together. Do: the leader starts it and the follower joins; watch both countdowns; then pause or delay one. Expect: the follower's countdown reads the leader's within a second and a `TIMERS set` line appears; the order does not end in the follower's game before it ends in the leader's."
+needs = "two-pcs"
+
+[[feature]]
+id = "cutscene-follow"
+name = "Story cutscenes started together"
+pillar = "story"
+variant = ["shared"]
+area = "story"
+keys = ["cutscene_follow"]
+status = "In development"
+record = "docs/reference/features/cutscene-follow.md#live-checks"
+next = "live-test"
+task = "Walk one player into a story cutscene with two others on the group server and check the others' games start the same one (their play fact, or moved next to it first); the writes have not been called in a game, the rules and the reader are tested without one."
+test = "Setup: three players on one group server, story saves before a mission-started cutscene (order 16 arrival, from story-25-order15-done), cutscene_skip not each. Do: one player walks into the cutscene. Expect: a `CUTFOLLOW plan ... said` line in his log and the others' games play the same cutscene within about 20 s; radio calls and deaths are not followed."
+needs = "two-pcs"
+
+[[feature]]
+id = "story-steps"
+name = "Mission steps said as a story event stream"
+pillar = "story"
+variant = ["shared"]
+area = "story"
+keys = ["story_steps"]
+status = "In development"
+record = "docs/reference/features/story-steps.md#live-checks"
+next = "live-test"
+task = "Take an order with the hook installed and check the game runs normally and the steps are said to the server (the hook has not run in a game; the reader and the rules are tested without one). A record only."
+test = "Setup: one player on a group server. Do: take and finish an order. Expect: `STEPS on`, then `STEPS said N` rising, the game unaffected."
+needs = "game"
+
+[[feature]]
+id = "story-facts"
+name = "Story facts kept in step through the server"
+pillar = "story"
+variant = ["shared"]
+area = "story"
+keys = ["story_facts", "story_facts_apply"]
+status = "In development"
+record = "docs/reference/features/story-facts.md#live-checks"
+next = "live-test"
+task = "Say and read the 158 allow-listed story facts in three games on a group server, count how many resolve here, then switch story_facts_apply on in one game and check a rising fact is set once and stays; the server's merge and the mod's rules are tested without a game, the setters have not been called in one."
+test = "Setup: three players on one group server, story_facts on, story_facts_apply off at first. Do: one player finishes an order step that sets a progress fact. Expect: `STORYFACTS on` and the fact in the other games' counts; with story_facts_apply on in one of them, a `STORYFACTS set` line once and the fact still set a minute later."
+needs = "two-pcs"
+
+[[feature]]
+id = "order-gate"
+name = "Order gate: the server decides who leads a story order"
+pillar = "story"
+variant = ["shared"]
+area = "story"
+keys = ["order_gate", "order_gate_apply", "order_gate_wide_s"]
+status = "In development"
+record = "docs/reference/features/order-gate.md#live-checks"
+next = "live-test"
+task = "Take a main order in two games on a group server and check one holds the claim and the other game's start and success calls are refused with order_gate_apply on, and that every story order waits order_gate_wide_s after a followed cutscene; the server's claims, the holder rule, the wide lock and the verdicts are tested without a game, the detours of 0x33b80a0 and 0x33b82d0 have not run in one."
+test = "Setup: two players on one group server in a shared story, order_gate_apply on in both. Do: both take the same main order. Expect: `ORDERGATE claimed order` in one game, `ORDERGATE ... is held by` in the other; a success the second game's mission graph makes shows `ORDERGATE refused success`; after a followed cutscene no story order starts for the wide window."
+needs = "two-pcs"
+
+[[feature]]
+id = "order-hide"
+name = "Order hide: the cuff's order list follows the group"
+pillar = "story"
+variant = ["shared"]
+area = "story"
+keys = ["order_hide", "order_hide_apply"]
+status = "In development"
+record = "docs/reference/features/order-hide.md#live-checks"
+next = "live-test"
+task = "Hide an order in one game's cuff list and check the other's follows with order_hide_apply on (the setter 0x143344CE0 and the marker refresh); the reading, saying and follow rules are tested without a game, the setter has not been called in one."
+test = "Setup: two players on one group server with the same sub order under way, order_hide_apply on in the second. Do: hide the order in the first game's cuff. Expect: `ORDERHIDE hid order` in the second and the order gone from its list, markers gone; show it again and it returns."
+needs = "two-pcs"
+
+[[feature]]
+id = "subtitle-relay"
+name = "Subtitle relay: followed cutscenes and talks show their subtitles for everyone"
+pillar = "story"
+variant = ["shared"]
+area = "story"
+keys = ["subtitle_relay", "subtitle_relay_apply"]
+status = "In development"
+record = "docs/reference/features/subtitle-relay.md#live-checks"
+next = "live-test"
+task = "Play a followed cutscene or talk in one game and check the lines reach the other games' subtitles with subtitle_relay_apply on (the owner's vtable slots 0x3F15240 and 0x3F15248 are patched to capture, the request is called with a fake text resource); the codec and the book are tested without a game, nothing here has run in one."
+test = "Setup: two players on one group server, subtitle_relay_apply on in the second. Do: the first starts a talk with subtitles. Expect: `SUBRELAY on`, the lines in the second game's subtitles once each and removed when the first removes them."
+needs = "two-pcs"
+
+[[feature]]
+id = "setting-match"
+name = "Setting match: a warning when the group's difficulty differs"
+pillar = "story"
+variant = ["shared"]
+area = "story"
+keys = ["setting_match"]
+status = "In development"
+record = "docs/reference/features/setting-match.md#live-checks"
+next = "live-test"
+task = "Say the difficulty from three games and check the warning names who differs and nobody is refused; the compare is tested without a game, the difficulty read (profile byte 6) has not been read in one."
+test = "Setup: two players on one group server with different difficulty. Do: wait 10 s. Expect: a `SETTINGS setting 1 differs` line in each, no refusal; same difficulty again clears it."
+needs = "two-pcs"
+
+[[feature]]
+id = "title-flow"
+name = "Title flow: load a named save, skip the boot logos, wake a private room (lab)"
+pillar = "story"
+variant = ["shared"]
+area = "story"
+keys = ["auto_load", "skip_logos"]
+status = "In development"
+record = "docs/reference/features/title-flow.md#live-checks"
+next = "live-test"
+task = "Start a test copy with auto_load set and skip_logos on and check it reaches the save with no menu input; run the lab verbs titleload and roomwake; the spec parse and the splash decision are tested without a game, the title load 0x142624A70, the splash hook and 0x1433CA730 have not been called in one."
+test = "Setup: a test copy with `\"auto_load\":\"0 0\"` and `\"skip_logos\":true`. Do: launch it. Expect: `TITLE boot-logo skip installed`, no logos, `TITLE auto_load: asked the game to load the save`, the game in the world; `roomwake ID` logs `ROOM roomwake`."
+needs = "game"
+
+[[feature]]
 id = "shared-story-saves"
 name = "Shared story: a joining player starts from the host's save, in a playthrough of their own for that server"
 pillar = "story"

@@ -558,6 +558,57 @@ The mod carries no private key; the launcher fetches a notice token (`POST .../c
   - Special rules: Cap: 256 structures/player (`429`). Authority chosen per structure among reports `< 60 s` old:
     builder (`built==1`, lowest `party` on tie), else lowest `party`. Only authority's entry is served, never back to
     authority.
+- `timer`
+  - Payload: `key` (mission id shifted left 20 bits, or the timer id in the low 20 bits), `value` (the timer's state plus one:
+    `0` not started, `1` running, `2` paused, `3` stand-by, `4` ended), `data: [timer id, limit s, elapsed s, display]`;
+    the timer id must equal the key's low 20 bits, `display` is `0` none, `1` count down, `2` count up
+  - Rule: `cargo` (`403` `timers-off` when it is off; nothing is handed out then)
+  - Expiry / persistence: 30 seconds (memory); the mod says the timer again every second while it runs
+  - Special rules: One entry per `(key, player)` tagged with server `party`, handed out with its `age` and the sender's
+    `name`, never back to its sender. Cap: 16 entries/player (`429`); 60 says per 10 s/player (`429`).
+- `cutplan`
+  - Payload: `key` (52-bit hash of the cutscene row's play fact, or of its network when it has none), `value` (`1` an idle
+    network's start, `2` a play fact, `3` the leader's cutscene is over), `data: [area, x, y, z]` (a whole area number -1..32000
+    and the leader's place)
+  - Rule: `cutscene_skip` other than `each` (`403` `cutplan-off`; nothing is handed out then)
+  - Expiry / persistence: 30 seconds (memory); the mod says the plan again every 5 seconds while the leader's cutscene runs
+  - Special rules: One entry per `(key, player)` tagged with server `party`, handed out with its `age` and the sender's `name`,
+    never back to its sender. Cap: 8 entries/player (`429` `cutplan-limit`); 20 says per 10 s/player (`429` `cutplan-flood`).
+- `fact`
+  - Payload: `key` (52-bit FNV-1a hash of the fact's 16 GUID bytes, from `world/storyfacts_list.inc`; a fact not on the list is `400`), `value` (`0`/`1`; the one integer fact `0..1000000`), no data
+  - Rule: `cargo` (orders), the same as the story state
+  - Expiry / persistence: 90 days, saved in the world file
+  - Special rules: One entry per fact, party 0. Merge: a rising fact (orders, earlier-demo flags, the integer) only rises; a scene condition is taken from the last writer, except within 3 s of the leader's write, which only the leader may change. Read gives `age`, `stamp`, `name`, `own` and `leader`; the sender's own entry comes back too. Flood: 400 says per 10 s/player (`429`).
+- `orderclaim` ([Order gate](features/order-gate.md))
+  - Payload: `key` a mission id (`1..2^20-1`), `value` (`1` this player holds the order, `0` lets it go), no data
+  - Rule: `cargo` (`403` when off)
+  - Expiry / persistence: 40 seconds (memory); the mod says a held claim again every 10 s
+  - Special rules: One entry per `(key, player)`, tagged with server `party` and `since` (the stamp when the unbroken claim began;
+    kept while the player says it again within 40 s). The holder of an order is the live claim with the lowest `since`, the lowest
+    party on a tie (`world/orderflags.h` `holder`; the server does not refuse a second claim, the games read the holder). Read gives
+    `party`, `age`, `since`, `name`, and the caller's own entries too. Cap: 16 entries/player (`429` `orderclaim-limit`); 30 says per
+    10 s/player (`429` `orderclaim-flood`).
+- `orderhide` ([Order hide](features/order-hide.md))
+  - Payload: `key` a mission id, `value` (`1` hidden, `0` shown), no data
+  - Rule: `cargo` (`403` when off); on read also the `orders` rule
+  - Expiry / persistence: 120 seconds (memory)
+  - Special rules: One entry per `(key, player)` with `party`, `stamp`, `age`; the latest stamp is the group's state (`orderflags::latest`); never back to its sender. Cap: 64 entries/player (`429` `orderhide-limit`); 30 says per 10 s/player (`429` `orderhide-flood`).
+- `setting` ([Setting match](features/setting-match.md))
+  - Payload: `key` a setting id (`1` difficulty; `1..15`), `value` `0..1000`, no data
+  - Rule: none
+  - Expiry / persistence: 120 seconds (memory); the mod says it again every 60 s
+  - Special rules: One entry per `(key, player)` with `party`, `age`, `name`; never back to its sender; nothing is refused for a difference. Cap: 8 entries/player (`429` `setting-limit`); 20 says per 10 s/player (`429` `setting-flood`).
+- `subtitle` ([Subtitle relay](features/subtitle-relay.md))
+  - Payload: `key` (52-bit hash of the line's 16-byte key), `value` (`1` show, `0` remove), for a show `text` (valid UTF-8, no control characters but `\n`, at most 320 bytes, `400` otherwise), `speaker` (at most 64 bytes) and `data: [kind 0..3, word5, word6, mode 0..2]`
+  - Rule: none
+  - Expiry / persistence: 20 seconds (memory)
+  - Special rules: One entry per `(key, player)` with `party`, `age`, `name`; never back to its sender. Cap: 8 entries/player (`429` `subtitle-limit`); 20 says per 10 s/player (`429` `subtitle-flood`).
+- `step`
+  - Payload: `key` (mission id shifted left 32 bits, or the message hash; the mission id is 1..2^20-1), `value: 1`, no data
+  - Rule: none (a record only; nothing replays it)
+  - Expiry / persistence: 10 minutes (memory)
+  - Special rules: One entry per `(key, player)`, handed out with `party`, `age` and `name`, never back to its sender. Cap:
+    256 entries/player (`429` `step-limit`); 100 says per 10 s/player (`429` `step-flood`).
 - `cutscene`
   - Payload: `key` (62-bit hash of the game's identity of the cutscene), `value` (state: `0` left, `1` in, `2` voted to
     skip, `3` waiting to start, `4` skipping by decision, `5` left after a decision), `data: [generation, flags, sequence,
@@ -1264,7 +1315,7 @@ Persisted in `world.json`:
 Memory-only (reset on restart):
 
 - Active relay sessions, player positions and spots, broadcast display state (`SHARE`).
-- World events (`mule`, `camp`, `gazer`, `rain`, `replay`, `bosslife`, `level`, `order`, `unit`, `wear`) and
+- World events (`mule`, `camp`, `gazer`, `rain`, `replay`, `bosslife`, `level`, `order`, `unit`, `wear`, `timer`, `cutplan`, `step`, `fact`) and
   linked-server events.
 - Text chat lines (last 200), map positions, map markers (`pins`), delivery board (`board`).
 - Travel state reports and cooldowns, browser dashboard tokens, HTTP rate-limit and nonce tables, active fights.

@@ -2,6 +2,7 @@
 #include "../common/hash.h"
 #include "fast_timers.h"
 #include "../world/storycases.h"
+#include "../world/orderflags.h"
 #include "../world/json.h"
 #include <algorithm>
 #include <chrono>
@@ -24,7 +25,7 @@ Answer parse(const std::string& text){
         a.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(),int64_t(t.groupEventsWaitMinMs),int64_t(t.groupEventsWaitMaxMs)));
         for(auto& e:d.get("events").items()){
             Event v;v.kind=e.get("kind").string();
-            if((v.kind!="mule"&&v.kind!="camp"&&v.kind!="gazer"&&v.kind!="level"&&v.kind!="rain"&&v.kind!="order"&&v.kind!="unit"&&v.kind!="caseready"&&v.kind!="finishask"&&v.kind!="finishvote"&&v.kind!="supply"&&v.kind!="voidout"&&v.kind!="wear"&&v.kind!="cutscene")||!e.get("key").isInt()||!e.get("value").isInt())continue;
+            if((v.kind!="mule"&&v.kind!="camp"&&v.kind!="gazer"&&v.kind!="level"&&v.kind!="rain"&&v.kind!="order"&&v.kind!="unit"&&v.kind!="caseready"&&v.kind!="finishask"&&v.kind!="finishvote"&&v.kind!="supply"&&v.kind!="voidout"&&v.kind!="wear"&&v.kind!="cutscene"&&v.kind!="timer"&&v.kind!="cutplan"&&v.kind!="step"&&v.kind!="fact"&&v.kind!="orderclaim"&&v.kind!="orderhide"&&v.kind!="setting"&&v.kind!="subtitle")||!e.get("key").isInt()||!e.get("value").isInt())continue;
             v.key=e.get("key").integer();v.value=e.get("value").integer();
             if(v.kind=="supply"){   // groupsupply.h: whose (party) and twelve counts
                 if(!e.get("party").isInt()||e.get("party").integer()<=0)continue;
@@ -36,14 +37,35 @@ Answer parse(const std::string& text){
                 v.party=e.get("party").integer();const double d=e.get("data").items()[0].real(std::nan("")),b=e.get("data").items()[1].real(std::nan(""));
                 if(!std::isfinite(d)||d<0||(b!=0&&b!=1))continue;
                 v.data={d,b};}
-            if(v.kind=="order"||v.kind=="unit"||v.kind=="caseready"||world::storycases::finishKind(v.kind)||v.kind=="voidout"||v.kind=="cutscene"){   // cutscene: cutscenevote.h
+            if(v.kind=="fact"){   // storyfacts.h: the group's value of one story fact (no party); the server says its age, who said it last, whether the leader did, and whether it was this player
+                v.name=e.get("name").string();v.age=std::max<int64_t>(0,e.get("age").integer());v.stamp=uint64_t(std::max<int64_t>(0,e.get("stamp").integer()));
+                v.own=e.get("own").boolean();v.leader=e.get("leader").boolean();
+                if(v.key<1||v.value<0||v.name.size()>128||!printable(v.name))continue;}
+            if(v.kind=="orderclaim"||v.kind=="orderhide"||v.kind=="setting"||v.kind=="subtitle"){   // orderflags.h: an order's completion claim and hide state, a setting, a subtitle line (the server sets the party, name, age and order of the stamps)
+                namespace of=world::orderflags;
+                if(!e.get("party").isInt()||e.get("party").integer()<=0||v.value<0)continue;
+                v.party=e.get("party").integer();v.name=e.get("name").string();v.age=std::max<int64_t>(0,e.get("age").integer());
+                v.stamp=uint64_t(std::max<int64_t>(0,e.get("stamp").integer()));v.own=e.get("own").boolean();
+                if(v.name.size()>128||!printable(v.name))continue;
+                if((v.kind=="orderclaim"||v.kind=="orderhide")&&(!of::missionKey(v.key)||v.value>1))continue;
+                if(v.kind=="orderclaim"){v.since=e.get("since").integer();if(v.since<1)continue;}
+                if(v.kind=="setting"&&(v.key>of::SettingIdMost||v.value>of::SettingValueMost))continue;
+                if(v.kind=="subtitle"){
+                    if(v.key>of::SubtitleKeyMost||v.value>1)continue;
+                    if(v.value==1){
+                        v.text=e.get("text").string();v.speaker=e.get("speaker").string();
+                        if(v.text.empty()||!of::text(v.text,of::SubtitleTextMost)||!of::text(v.speaker,of::SubtitleSpeakerMost)||e.get("data").items().size()!=4)continue;
+                        bool fine=true;for(auto& x:e.get("data").items()){if(!x.isInt()||x.integer()<0||x.integer()>of::SubtitleWordMost)fine=false;else v.data.push_back(double(x.integer()));}
+                        if(!fine||v.data[0]>3||v.data[3]>2)continue;}}
+            }
+            if(v.kind=="order"||v.kind=="unit"||v.kind=="caseready"||world::storycases::finishKind(v.kind)||v.kind=="voidout"||v.kind=="cutscene"||v.kind=="timer"||v.kind=="cutplan"||v.kind=="step"){   // cutscene: cutscenevote.h; timer: ordertimers.h
                 if(v.kind!="voidout"&&(!e.get("party").isInt()||e.get("party").integer()<=0))continue;
                 v.name=e.get("name").string();v.party=e.get("party").integer();v.age=std::max<int64_t>(0,e.get("age").integer());
                 bool fine=true;
                 auto numbers=[&](const char* k,std::vector<double>& out){for(auto& x:e.get(k).items()){const double n=x.real(std::nan(""));if(!std::isfinite(n))fine=false;else out.push_back(n);}};
                 numbers("place",v.place);numbers("data",v.data);
                 v.stamp=uint64_t(std::max<int64_t>(0,e.get("stamp").integer()));v.own=e.get("own").boolean();
-                if(!fine||(!v.place.empty()&&v.place.size()!=3)||v.data.size()>(v.kind=="finishask"?unsigned(world::storycases::AskUnitsMax):v.kind=="cutscene"?4u:3u)||(v.kind=="cutscene"&&v.data.size()!=4))continue;}
+                if(!fine||(!v.place.empty()&&v.place.size()!=3)||v.data.size()>(v.kind=="finishask"?unsigned(world::storycases::AskUnitsMax):v.kind=="cutscene"||v.kind=="timer"||v.kind=="cutplan"?4u:3u)||((v.kind=="cutscene"||v.kind=="timer"||v.kind=="cutplan")&&v.data.size()!=4)||(v.kind=="step"&&!v.data.empty()))continue;}   // cutplan: cutfollow.h; step: missionsteps.h
             if(v.kind=="caseready"&&(v.key<1||uint64_t(v.key)>0xffffffffull||v.value<0||v.value>2||!v.place.empty()||!v.data.empty()))continue;
             if(v.kind=="caseready"){   // the order text the announcing mod reported (mod/ordernames.h); optional
                 const auto& n=e.get("number");
@@ -72,8 +94,9 @@ std::string body(const Event& e){json::Value v=json::Value::object();v.set("kind
         if(!e.category.empty())v.set("category",e.category);
         if(!e.name.empty())v.set("name",e.name);
     }
+    if(e.kind=="subtitle"&&e.value==1){v.set("text",e.text);v.set("speaker",e.speaker);json::Value a=json::Value::array();for(double x:e.data)a.push(int64_t(x));v.set("data",a);}   // the server sets the party
     if(e.kind=="supply"){json::Value a=json::Value::array();for(double x:e.data)a.push(int64_t(x));v.set("data",a);}   // the server sets the party
-    if(e.party||finishing||e.kind=="voidout"||e.kind=="wear"||e.kind=="cutscene"){if(e.party&&!finishing&&e.kind!="cutscene")v.set("party",e.party);   // the server sets a cutscene entry's party
+    if(e.party||finishing||e.kind=="voidout"||e.kind=="wear"||e.kind=="cutscene"||e.kind=="timer"||e.kind=="cutplan"){if(e.party&&!finishing&&e.kind!="cutscene"&&e.kind!="timer"&&e.kind!="cutplan")v.set("party",e.party);   // the server sets a cutscene, timer or plan entry's party
         auto numbers=[&](const char* k,const std::vector<double>& in){if(in.empty())return;json::Value a=json::Value::array();for(double x:in)a.push(std::floor(x)==x&&std::fabs(x)<9e15?json::Value(int64_t(x)):json::Value(x));v.set(k,a);};
         numbers("place",e.place);numbers("data",e.data);}
     return v.dump();}

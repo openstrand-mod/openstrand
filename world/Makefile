@@ -45,7 +45,7 @@ build/contracts-test: contracts_test.cpp contracts.h front.cpp front.h $(API) $(
 	$(CXX) $(FLAGS) contracts_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 # Everything built from world.h or world.cpp is built again when a store it includes changes (world.cpp includes the
 # footpaths' logic, footpaths.h, and its part of the World, footpaths_world.h; world.h the together store, together.h).
-build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/openstrand-server build/openstrand-server-linux build/openstrand-server.exe build/lostcargo-test build/lockers-test build/signs-test build/handover-test build/footpaths-test build/structure-social-test build/pins-test build/dashboard-test build/stats-test build/together-test build/vehicles-test build/fast-timers-test build/rate-limits-test build/jobs-test: cutscenevote.h limits.h fast_timers.h lockers.h contracts.h lostcargo.h wasted.h handover.h footpaths.h footpaths_world.h rankings.h together.h
+build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/openstrand-server build/openstrand-server-linux build/openstrand-server.exe build/lostcargo-test build/lockers-test build/signs-test build/handover-test build/timers-test build/story-events-test build/storyfacts-test build/footpaths-test build/structure-social-test build/pins-test build/dashboard-test build/stats-test build/together-test build/vehicles-test build/fast-timers-test build/rate-limits-test build/jobs-test: cutscenevote.h limits.h fast_timers.h lockers.h contracts.h lostcargo.h wasted.h handover.h footpaths.h footpaths_world.h rankings.h together.h storyfacts.h storyfacts_list.inc orderflags.h
 # Builder names (README "Builder names"): display names, the label lookup gives, the home in exports.
 build/names-test: names_test.cpp world.cpp stats.cpp stats.h world.h ../common/json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) names_test.cpp world.cpp stats.cpp collections.cpp collection.cpp -o $@
@@ -126,6 +126,12 @@ build/signs-test: signs_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stat
 build/notices-test: notices_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h ../common/json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) notices_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 # Cargo handed from one player to another (README "Cargo handed over"): the server decides each step.
+build/story-events-test: story_events_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h ../common/json.h collections.cpp collection.cpp collection.h | build
+	$(CXX) $(FLAGS) story_events_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+build/storyfacts-test: storyfacts_test.cpp storyfacts.h storyfacts_list.inc front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h ../common/json.h collections.cpp collection.cpp collection.h | build
+	$(CXX) $(FLAGS) storyfacts_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+build/timers-test: timers_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h ../common/json.h collections.cpp collection.cpp collection.h | build
+	$(CXX) $(FLAGS) timers_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/handover-test: handover_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h ../common/json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) handover_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 CASES_SRC := cases_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
@@ -259,6 +265,9 @@ $(eval $(call wtest,serverworld-test,build/serverworld-test,./build/serverworld-
 $(eval $(call wtest,notices-test,build/notices-test,./build/notices-test))
 $(eval $(call wtest,built-test,build/built-test,./build/built-test))
 $(eval $(call wtest,handover-test,build/handover-test,./build/handover-test))
+$(eval $(call wtest,timers-test,build/timers-test,./build/timers-test))
+$(eval $(call wtest,story-events-test,build/story-events-test,./build/story-events-test))
+$(eval $(call wtest,storyfacts-test,build/storyfacts-test,./build/storyfacts-test))
 $(eval $(call wtest,cases-test,build/cases-test,$(MAKE) cases-test))
 $(eval $(call wtest,signs-test,build/signs-test,./build/signs-test))
 $(eval $(call wtest,structure-social-test,build/structure-social-test,./build/structure-social-test))

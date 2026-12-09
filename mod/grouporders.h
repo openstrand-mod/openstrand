@@ -53,6 +53,9 @@ public:
     // A new world (a load): the parties this game was in are left; what it heard of others stays.
     void reset();
     size_t parties() const {return members_.size();}
+    // The order's party this game is in: it leads it (it started the party) or follows it (it joined one). The mission event timers use it (ordertimers.h).
+    bool leads(uint64_t mission) const {auto m=members_.find(mission);return m!=members_.end()&&!m->second.pending&&m->second.leader;}
+    bool follows(uint64_t mission) const {auto m=members_.find(mission);return m!=members_.end()&&!m->second.pending&&!m->second.leader;}
     bool member(uint64_t mission,int64_t party) const {auto m=members_.find(mission);return m!=members_.end()&&m->second.party==party&&!m->second.pending;}
 private:
     struct Member { int64_t party=0; bool leader=false,pending=false; uint64_t since=0; };

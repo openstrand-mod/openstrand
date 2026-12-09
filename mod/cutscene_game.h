@@ -1,6 +1,8 @@
 #pragma once
 // Game-thread adapter and its game-free state machines. Native layouts: game_offsets.md, "Cutscenes".
 #include "cutscene.h"
+#include "cutstate.h"
+#include <map>
 #include "cutscenevote.h"
 #include "orders.h"
 namespace mod::cutscene {
@@ -8,26 +10,37 @@ enum class IdSource {None,MovieUuid,SequenceUuid,StorySegment};
 const char* sourceName(IdSource);
 class GroupView {
 public:
-    void hear(const groupevents::Answer&);
+    void hear(const groupevents::Answer&,double nowMs=0);
     bool host=false;std::set<int64_t> gone;
+    // Who is in which cutscene (cutstate.h): every player whose cutscene entry says he is in one, by the entry's key, first heard at that key.
+    cutstate::Together together;
+    static constexpr double StaleMs=20000;   // an entry not said again (the mod says it every 5 s) is not in the cutscene any more
 private:
-    std::set<int64_t> parties_;
+    std::set<int64_t> parties_;std::map<int64_t,std::pair<uint64_t,double>> first_;
 };
 struct Scene {
     uint64_t id=0,occurrence=0;Kind kind=Kind::Realtime;IdSource source=IdSource::None;
     bool active=false,loading=false,skippable=false,pageReady=false,choice=false,paused=false;   // paused: the pause state is up, its page not (opening or closing)
 };
+// The wire key of a scene that has a GUID (a movie's resource or the root of the player's sequence) and its kind. The same on every game.
+uint64_t sequenceId(const std::array<uint8_t,16>&,Kind);
 class Identify {
 public:
     // A new fallback (story segment) scene counts once it held this long: see sample(). 0 counts it on its first sample.
     static constexpr uint64_t SettleMs=500;
     explicit Identify(uint64_t settleMs=0):settleMs_(settleMs){}
     void orders(const std::vector<orders::Order>&);
+    // The root GUID of the sequence behind this player's entity (cutstate.h), read this tick; null when it was not read. The last non-zero
+    // one stays until the scene ends. With it a real-time scene's identity is the same on every game that plays it.
+    void root(const std::array<uint8_t,16>*);
+    // With the reader on, a real-time scene waits this long (on top of SettleMs) for its root before the fallback id is used: the root of
+    // a scene's first moments is often not loaded, and an id that changes after it was said would split the vote.
+    void expectRoot(uint64_t waitMs);
     Scene sample(const State&,uint64_t now=0);
 private:
     std::map<uint64_t,orders::Order> orders_;uint64_t story_=0,segment_=0,occurrence_=0;
-    Scene previous_;std::array<uint8_t,16> resource_{};uint64_t fingerprint_=0;bool resourceKnown_=false,loading_=false;
-    uint64_t settleMs_=0,pendingAt_=0,pendingSig_=0;bool pending_=false;
+    Scene previous_;std::array<uint8_t,16> resource_{},root_{};bool rootKnown_=false;uint64_t fingerprint_=0;bool resourceKnown_=false,loading_=false;
+    uint64_t settleMs_=0,rootWaitMs_=0,pendingAt_=0,pendingSig_=0;bool pending_=false;
 };
 struct Memory {
     discovery::Reader read;

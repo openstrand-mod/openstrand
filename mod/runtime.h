@@ -1780,6 +1780,35 @@ struct Runtime final {
     bool cutvoteHudUp=false;uint64_t cutvoteHudAt=0;
     std::string cutvoteHud;mod::cutscene::Rule cutvoteRule=mod::cutscene::Rule::Each;
     void tickCutvote(uint64_t now,bool intercept=false);
+    // cutstate.h: who is in which cutscene, read from this game's sequence behind the player's entity. cutStateWhy: why it is off ("" on).
+    mod::cutstate::Tracker cutTrack;std::string cutStateWhy;bool cutStateTried=false;uint64_t cutStateLogAt=0,cutStateTold=0;uint32_t cutStateNo=0;
+    // ordertimers.h: the mission event timers kept in step. timerHeard: every timer another player said, by (party, key), with when it was heard;
+    // timerSaid: the last thing said per key; timerTold: the keys the player was told about (one line each).
+    struct TimerHeard {mod::ordertimers::Heard heard;uint64_t at=0;};
+    std::vector<mod::groupevents::Answer> timerReads;std::map<std::pair<int64_t,int64_t>,TimerHeard> timerHeard;std::set<int64_t> timerTold;int64_t timerYou=0;
+    mod::ordertimers::Limiter timerLimiter;std::string timerWhy;bool timerTried=false,timerOn=false,timerOffTold=false;uint64_t timerAt=0,timerLogAt=0,timerSets=0,timerHolds=0;
+    void tickTimers(uint64_t now);
+    // cutfollow.h: a story cutscene one player starts is started in the others' games. cfReads: the courier's answers; cfWhy: why it is off.
+    std::vector<mod::groupevents::Answer> cfReads;mod::cutfollow::Watch cfWatch;mod::cutfollow::Planner cfPlanner;mod::cutfollow::Follower cfFollower;
+    std::unique_ptr<mod::cutfollow::Reader> cfReader;std::optional<mod::cutfollow::Api> cfApi;std::string cfWhy;bool cfTried=false,cfOn=false;
+    uint64_t cfAt=0,cfAreaAt=0,cfFollowed=0,cfPlanned=0;int cfArea=-1;int64_t cfYou=0;
+    void tickCutFollow(uint64_t now);
+    // missionsteps.h: the mission graph's steps said to the server (record only). stepReads: the courier's answers.
+    std::vector<mod::groupevents::Answer> stepReads;mod::missionsteps::Stream stepStream;std::unique_ptr<mod::missionsteps::Reader> stepReader;
+    std::string stepWhy;bool stepTried=false,stepOn=false;uint64_t stepAt=0,stepSaid=0,stepHeard=0,stepLogAt=0;
+    void tickSteps(uint64_t now);
+    // storyfacts.h: the story fact mirror. sfReads: the courier's answers.
+    std::vector<mod::groupevents::Answer> sfReads;mod::storyfacts::Mirror sfMirror;std::optional<mod::storyfacts::Api> sfApi;std::unique_ptr<mod::storyfacts::Resolver> sfResolver;
+    std::string sfWhy;bool sfTried=false,sfOn=false,sfWasIn=false;uint64_t sfAt=0,sfResolveAt=0,sfHeard=0;
+    void tickStoryFacts(uint64_t now);
+    // The small story features (mod_runtime_storysmall.cpp): ssReads are the courier's answers.
+    std::vector<mod::groupevents::Answer> ssReads;int64_t ssYou=0;uint64_t ssAt=0,ssSaidAt=0,smAt=0,smSaidAt=0;int smSaid=-1;bool ssWasIn=false,ssSplashTried=false,ssLoadChecked=false;
+    mod::ordergate::Claims ogClaims;mod::ordergate::Holder ogHolder;mod::ordergate::Wide ogWide;double ogDoneSeen=0;bool ogTried=false,ogOn=false;std::string ogWhy;
+    mod::orderhide::Follow ohFollow;std::function<void(uint64_t,bool)> ohSet;bool ohTried=false,ohOn=false;std::string ohWhy;
+    mod::settingsmatch::Book smBook;mod::subrelay::Book srBook;bool srTried=false,srOn=false;
+    std::optional<mod::titleflow::Spec> ssLoadSpec;mod::AutoContinue autoLoadPace;
+    void tickStorySmall(uint64_t now);void runStorySmallLab(const std::string& text,bool gameContext);
+    void cutStateTick(uint64_t now);
     bool cutvoteRequest();void cutvoteCast();
     std::string cutvoteState() const;
     void sampleCutscene(mod::cutscene::Callback source);

@@ -1,0 +1,82 @@
+# Cutscene follow
+
+A story cutscene one player starts, started in the other players' games too. Engineering reference, for contributors and server
+hosts. Paths are relative to the repository root; a file name without a folder is in `mod/`. Configuration key:
+[configuration.md](../configuration.md). The server side: [server-api.md](../server-api.md#world-events) (kind `cutplan`).
+Status: In development, see [STATUS.md](../../../STATUS.md). The addresses are in
+[game_offsets.md](../../../mod/game_offsets.md#story-cutscene-follow-and-the-mission-handler). The polling of the catalogued play
+facts, the plan, the gate and the pull come from Stranded Together (TrollTaylor/stranded-together@937adbe), re-made for many
+players, credited in [CREDITS.md](../../../CREDITS.md). Their frame catch-up is not ported (`0x1424ae820` is not a frame seek).
+
+Configuration: `cutscene_follow` (on by default; needs `cutscene_state`, the server's rule `cutscene_skip` other than `each`, and the
+notice token).
+
+- [What it does](#what-it-does)
+- [The leader](#the-leader)
+- [The follower](#the-follower)
+- [Many players](#many-players)
+- [Safety](#safety)
+- [Live checks](#live-checks)
+- [Tests](#tests)
+
+## What it does
+
+Most story cutscenes start by a mission setting a play fact (a Global boolean fact its sequence network waits for), with no
+network start. Each game polls the play facts of the catalogued networks four times a second (`data/story/`, 87 rows are
+followable). When one rises while its network runs and this game's own cutscene begins, the game says a plan to the server (kind
+`cutplan`: the row, how it started, the area and Sam's place). The other games start the same cutscene.
+
+Never planned or followed: radio calls, BB flashbacks, deaths, the private room, Knot Space, movies and in-field dialogue (the story
+tables' classes and the cutscene's root class), boss fights, and chained cutscenes (the one before them starts them).
+
+## The leader
+
+`cutfollow.h` `Watch` finds starts (first sight only recorded; a fact already set has played), `pick` binds the start to the
+cutscene that began (a play fact start within 10 s before or 2 s after it; else an idle start when exactly one row started), and
+`Planner` decides 2 s after the cutscene began, says the plan at once and every 5 s while it lasts, and says it ended. A start that
+comes later in the same cutscene opens one more plan.
+
+## The follower
+
+`Follower` keeps one record per row. `gate` decides: start, wait, move, or hold.
+
+- the row's network is in its wait loop here with the play fact unset: the fact is set and `DSNotifyStartSequence` called; the
+  fact is put back a second after the cutscene began here (so the game's own mission still plays it);
+- a self-starting idle network is started by its own start function;
+- the network is not in this game's registry (its scene is not streamed in) and Sam is more than 40 m from the leader's place:
+  Sam is moved next to it (a spot of his own on a ring round the place) so it streams in, then the gate is asked again;
+- already played here, already running, or this game watched it: held.
+
+## Many players
+
+Each record has its own windows (3 s to start, 15 s for the scene to stream in, 30 s in all), so a game that cannot take a plan lets
+it go by itself and no other record waits for it. A record lives while any leader of the row was heard in the last 15 s; several
+leaders make one record. One followed cutscene at a time per game. Pulls are spaced (20 s apart, two a minute, two per plan).
+Rows watched here are kept (a row this game planned or followed is not followed again in this world). The server's rule
+`cutscene_skip` (`each` turns it off) and the vote of `cutscene_skip` for skipping are unchanged.
+
+## Safety
+
+Reads are always safe. The writes (the play fact, the network start, the notify call) run only when every pinned function has this
+build's bytes (`verify`); otherwise the feature is off with one log line (`CUTFOLLOW unavailable`) and a status refusal. They run on
+the game thread tick only. The move is the mod's own native teleport.
+
+## Live checks
+
+Not run in a game. Three games on one group server with `cutscene_skip` not `each`, story saves before a cutscene that a
+mission script starts. Known risk: the follower cannot join if its network is not registered locally; the pull must stream it in.
+
+1. `CUTFOLLOW on` at the first tick. Walk the leader into a story cutscene: `CUTFOLLOW cutscene #N: plan for ... said` within
+   about 3 s; the others' logs show `this game starts ...` or `Sam is moved to the cutscene ...`.
+2. The others' games play the same cutscene; the followers' `CUTFOLLOW the cutscene ... began here` follows.
+3. A follower who is far away is moved and then starts it; a follower already in a cutscene of his own waits.
+4. A radio call, a BB flashback and a death by the leader say nothing.
+5. The leader's cutscene ends: a follower who has not begun it holds (`the leader's cutscene is over`).
+6. Skipping with the group vote still works in the followed cutscene.
+Try first: the arrival scenes of order 16 (mission 130's script, `cs02_s03300`), from save baseline `story-25-order15-done`.
+
+## Tests
+
+`cutfollow_test.cpp` (the rows, the wire, the watch, the planner, the gate, the records for several players, the registry reader over
+fake memory; 23 mutants), run by `make cutfollow-test` in `mod/`, and the world's `story_events_test.cpp`
+(`make wtest-story-events-test` in `world/`; mutants in `world/test_mutants.py`).

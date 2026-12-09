@@ -1,0 +1,23 @@
+# Order gate
+
+In a shared story the server decides who leads a main or sub order, so two games never complete the same order and a game's own mission graph does not run ahead of the group. Engineering reference. Paths are relative to the repository root. Configuration: [configuration.md](../configuration.md). The
+server side: [server-api.md](../server-api.md#world-events) (kind `orderclaim`). Status: In development, see [STATUS.md](../../../STATUS.md).
+The order start and success addresses, the guest lock and the wide lock after a followed cutscene come from Stranded Together (TrollTaylor/stranded-together@937adbe, `native/mod/story_lock.cpp`, `cut_diff.cpp`, `story_rules.hpp`), re-made for many players with no host. Credited in [CREDITS.md](../../../CREDITS.md).
+
+Configuration: `order_gate` (on; needs the notice token), `order_gate_apply` (off until a live run proves the detours), `order_gate_wide_s` (30; 0 off, 300 most). Shared story is `share_story_cases`.
+
+## What it does
+
+A game that has a main or sub order in progress claims it at once and every 10 s (`orderclaim`); the holder is the live claim with the lowest `since` (`world/orderflags.h` `holder`, the same code on the server and in the games). With `order_gate_apply` the order start 0x1433B80A0 and success 0x1433B82D0 are detoured (`mod/ordergate.cpp`): when another player holds the order, this game's call is refused (start returns 0, success is skipped) and the game takes the outcome from the group (fact mirror, group orders). The mod's own calls (`orders::nativeRequest`, the lab, the spawner start) pass through a thread-local bypass. A claim not renewed in 40 s is free, so a holder who goes quiet loses the order. The wide lock: after a followed cutscene ends, every story order's start and success wait `order_gate_wide_s` seconds, kept 5 s past the last pending fact difference (never more than 300 s from its opening), and suspended while a followed cutscene plays. Standard deliveries are never gated. Without `order_gate_apply` claims are said and counted and nothing is held back.
+
+## Not yet
+
+The detours and the wide lock have not run in a game. A refused start in a shared story may leave the game's mission graph waiting for the call; the refusal is logged (`ORDERGATE refused`) so the first run shows it. Order kinds come from the order table's category; an order not yet in the table is not gated.
+
+## Live checks
+
+Two games, same main order, `order_gate_apply` on in both. (1) One log says `ORDERGATE claimed order N`, the other `... is held by NAME: this game follows`. (2) The follower's mission graph success shows `ORDERGATE refused success of order N: another player holds the order` and the game stays stable. (3) The holder completes it; the follower's order completes through the group within a few seconds. (4) Let the holder quit: after 40 s the follower claims. (5) After a followed cutscene, no story order starts for the wide window.
+
+## Tests
+
+`world/story_events_test.cpp` (claims, limits, `make -C world story-events-test`, mutants in `world/test_mutants.py`), `mod/ordergate_test.cpp` (verdicts, claims, holder, wide lock, hooks; `make -C mod ordergate-test` with mutants including the stale-claim and first-claim mutants of `orderflags.h`).

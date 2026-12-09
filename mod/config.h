@@ -144,6 +144,18 @@ struct Config {
     bool storyDialogs=false;     // story_dialogs: the early-finish questions as dialogs of the game's own (storydialog.h); on with share_story_cases unless "story_dialogs":false
     std::string cutsceneSkip="each";   // cutscene_skip: each | majority | all | host, how the players in one cutscene skip it (cutscenevote.h)
     unsigned cutsceneVoteSeconds=60,cutsceneWindowSeconds=120;   // cutscene_vote_seconds 10..120, cutscene_window_seconds 10..600
+    bool cutsceneState=true;       // cutscene_state: who is in which cutscene, read from each game's sequence and named from the story tables (cutstate.h); read only
+    bool cutsceneFollow=true;      // cutscene_follow: a story cutscene one player starts is started in the others' games too (cutfollow.h), used with the server and cutscene_state
+    bool storySteps=true;          // story_steps: the mission graph's steps said to the server as a story event stream, record only (missionsteps.h)
+    bool storyFacts=true;          // story_facts: the story facts of the allow-list kept in step through the server's fact set (storyfacts.h); this game's changes are said and the group's read
+    bool storyFactsApply=false;    // story_facts_apply: the differences are set with the game's own setters; off until a live run proves it
+    bool orderGate=true,orderGateApply=false;     // order_gate, order_gate_apply: who leads a story order in a shared story (ordergate.h); the detours need the second
+    unsigned orderGateWideSeconds=30;             // order_gate_wide_s: how long every story order waits after a followed cutscene (0 off, 300 most)
+    bool orderHide=true,orderHideApply=false;     // order_hide, order_hide_apply: the cuff's order list follows the group (orderhide.h)
+    bool settingMatch=true;                       // setting_match: the difficulty said and compared, a warning only (settingsmatch.h)
+    bool subtitleRelay=true,subtitleRelayApply=false;   // subtitle_relay, subtitle_relay_apply: the subtitles shown here said to the group, the group's shown here (subrelay.h)
+    std::string autoLoad;bool skipLogos=false;    // auto_load "TYPE INDEX", skip_logos: the title load and the boot-logo skip (titleflow.h)
+    bool storyTimers=true;         // story_timers: the mission event timers kept in step through the server, the order's leader as the authority (ordertimers.h)
     bool cutsceneTogether=false;   // cutscene_together: a cutscene waits for the players near, up to the vote seconds
     bool groupRoads=false;       // group_roads: the others' paver materials the server names given into this game's pavers (roadshare.h)     // group_enemies: MULEs down and camps alarmed shared through the server (groupevents.h)      // others_carts: the floating carriers other players tow, sent and shown (carts.h)   // others_vehicles: other players' trucks and bikes shown, and ridden along (othervehicles.h)
     bool groupWear=false;        // group_wear: the durability of shared structures kept in step through the server (groupwear.h)

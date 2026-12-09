@@ -121,6 +121,8 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
   - [Catcher kinds for the arena load (arenakinds)](#catcher-kinds-for-the-arena-load-arenakinds)
 - Orders, saves, story and weather
   - [Orders: the mission system](#orders-the-mission-system)
+  - [Mission event timers](#mission-event-timers)
+  - [Story cutscene follow and the mission handler](#story-cutscene-follow-and-the-mission-handler)
   - [Save sections: the game's own serialization over a memory buffer](#save-sections-the-games-own-serialization-over-a-memory-buffer)
   - [Story progress and join-at-host research](#story-progress-and-join-at-host-research)
   - [Time of day and weather](#time-of-day-and-weather)
@@ -136,6 +138,7 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
   - [Info log: the message feed, and a custom line in it](#info-log-the-message-feed-and-a-custom-line-in-it)
   - [Which screen is up: state flags and the open menu page](#which-screen-is-up-state-flags-and-the-open-menu-page)
   - [Cutscenes](#cutscenes)
+  - [Cutscene state per player](#cutscene-state-per-player)
   - [Test mode: material crates and the vehicle battery](#test-mode-material-crates-and-the-vehicle-battery)
   - [Debug action adapters](#debug-action-adapters-2026-11-23-unverified-composite-actions)
   - [Icons on the device map](#icons-on-the-device-map)
@@ -433,7 +436,7 @@ extra word for it). The slow selection path never runs in this build: the select
 - Skeleton/pose representation, safe animation IDs/index bounds, action mapping,
   ragdoll handling and remote actor/puppet creation. No animation write is safe yet.
 - A general loading/streaming/menu/private-room/visual-cutscene gate. Save loading
-  and cutscene sound are not substitutes.
+  and cutscene sound are not substitutes. (Which cutscene a player is in is read since 2026-12-09: [Cutscene state per player](#cutscene-state-per-player); it is not a gate, the Cutscene bit is also set at terminals.)
 - Vehicle/cargo/BB field meanings and lifetimes, and any presence flag mapping.
 - Signature survival on another patch. Uniqueness and RIP validation are proven
   only for the pinned bytes; no other build may be scanned as if compatible.
@@ -1826,6 +1829,39 @@ The mod feature (`share_order_load`) was removed in 0.3.5; the notes stay as res
   (`0x280301`); the delivery terminal takes it and its unit goes to delivered. A handed-in case's record reads
   `+0x204` = `0x280381` and `+0x208` bit 0 set, and it leaves the porter as a put-down does: the unit's row (state
   2) is what tells the two apart.
+
+## Mission event timers
+
+**Evidence:** Static, read-only: each function below was matched byte for byte against the pinned executable (2026-12-09). The
+layout and addresses are from Stranded Together (TrollTaylor/stranded-together@937adbe, `native/mod/order_timers.cpp`,
+`order_rules.hpp`; see [CREDITS.md](../CREDITS.md)), same build. **Live: not yet**; the checks are in
+[Order timers](../docs/reference/features/order-timers.md#live-checks).
+
+- Where: `DSMissionSystem` (`image+0x7c0aff8`) `+0x50` is the timer manager: an `i32` count at `+0`, the timer pointers at
+  `+8`. The scripts' lookup `0x33ccdb0` (the load of the slot at `+0x1b`, then `+0x50`) and the find `0x333b830` (compares
+  `+0x28` the mission and `+0x1c` the id) walk it.
+- A timer is a plain object with vtable `0x3eb8520` (or `0x3eb85b0` for control mode 1): `+0x10` its resource (`+0x24` the display
+  method), `+0x1c` the id, `+0x20` the state (-1 not started, 0 running, 1 paused, 2 stand-by, 3 ended), `+0x28` the mission id
+  (64-bit), `+0x30` the limit (float, seconds), `+0x38` the elapsed time (double), `+0x58` a pointer to the asked-for change's
+  flag byte (`0x20` pause, `0x10` stand-by, `0x08` end; `0x40` is the run request).
+- The end: the per-timer update `0x3356720` posts CountEnd when a running timer's elapsed reaches its limit with no change asked
+  (the test is at `0x33568fe`). Start is `0x3350e80`.
+- `SetCurTime` is slot `+0x28` of both vtables: `0x33527d0` (also moves the notify index) and `0x3352830` (control mode 1, a plain
+  store at `+0x38`). The mod calls it through the vtable once a second on a follower; nothing is patched.
+- The scene count timers (`DSCountTimerBase` at `[0x147bf83c0]+0x480`, find `0x345b2d0`, walk `0x345b300`) are pinned but not read yet.
+- Rule (ours): the player who leads an order (started its group-order party) is the timer authority; the others' running
+  timers are set to his time (counted on by the age of his last say) when more than 0.5 s off, and a follower ahead of him within
+  2 s of his end is brought back so it cannot end first. Never more often than once per 5 s per timer.
+
+## Story cutscene follow and the mission handler
+
+**Evidence:** Static, read-only: each pinned function and layout below was matched byte for byte against the pinned executable (2026-12-09 and 2026-12-10). The addresses and layouts are from Stranded Together (TrollTaylor/stranded-together@937adbe, `native/mod/story_jump.cpp`, `cut_follow.cpp`, `mission_watch.cpp`; see [CREDITS.md](../CREDITS.md)), same build. **Live: not yet**; the checks are in [Cutscene follow](../docs/reference/features/cutscene-follow.md#live-checks) and [Mission steps](../docs/reference/features/story-steps.md#live-checks).
+
+- Sequence networks: the registry at `image+0x7bd3050` (an `i32` count at `+0`, the instance pointers at `+8`). An instance: `+0x50` its resource, `+0x68`, `+0xd8` and `+0xe0` are zero while it is idle, `+0x1f1` started. The resource: `+8` its GUID, `+0x28` the node count, `+0x30` the node pointers. A boolean-fact node (vtable `0x3d3fac0`) holds its fact at `+0x20` (a BooleanFact, vtable `0x3bbaf58`, GUID at `+8`).
+- The facts: the database slot `image+0x5794720`, the Global context `0x48887b0`, bool get `0x1afcc10`, bool set `0x1afd260`. The start of an idle network is `0x24e8520`; `DSNotifyStartSequence` `0x33ca200` is called with `(null, 0)` after a fact is set. Most story cutscenes start by a play fact with no network start, so they are found by polling the catalogued facts.
+- The integer facts: get `0x1afc710(database, contextUUID*, IntegerFact*) -> i32` (the default at the fact `+0x30`) and set `0x1afce50(database, contextUUID*, IntegerFact*, i32)`, same database and context as the boolean pair; a set notifies the fact's listeners through its vtable `+0x98`, so a real fact object is needed (from Stranded Together, native/mod/story_jump.cpp@937adbe; verified in the RE atlas, not called in a game).
+- The area manager's area: `[image+0x7ae90e8]+0x48` (u16, 0xffff none).
+- The mission handler run: `0x33a5b50(entry, args, ret)` is entered once per message a mission graph answers; its first six bytes (`push rbx; sub rsp,0x40`) are whole instructions, so a watch-only entry jump (rel32 to an arena stub, the six bytes in a trampoline) leaves it unchanged. The mission system `[image+0x7c0aff8]` (and `0x7c0aff0`) `+0x38` is the graph service: `+8` its map (slots of 0x18: used `u32`, mission id `u64` at `+8`, graph at `+0x10`), `+0x14` the slot count; a graph holds its handler entries (0x28 each) as a count at `+0x20` and an array at `+0x28`; an entry's first qword is the handler resource, the message hash is at its `+0x20`. No handler runs in the partner's delivery-order tests, so the stream is not universal.
 
 ## Save sections: the game's own serialization over a memory buffer
 
@@ -7647,6 +7683,35 @@ not been verified in the game. See [Cutscene vote](../docs/reference/features/cu
   Demo `+0x28/+0x29` hold mode/completion bytes. DemoPause consumes the UI request, and its fade path sets
   byte `B+0x7be630a`; SkipSequenceEventInstance consumes that byte (`0x310f700`, `0x35749f0`). MovieMenu
   instead requests StopMovie. The sampler observes all these bytes without changing them.
+
+## Cutscene state per player
+
+**Evidence:** Static, read-only: every function below was matched byte for byte against the pinned executable (batch 1,
+2026-12-09); nothing was called and no live memory was read. The layout and the "same cut" rule are from Stranded Together
+(TrollTaylor/stranded-together@937adbe, `native/mod/scene_sync.cpp`, `scene_rules.hpp`; see [CREDITS.md](../CREDITS.md)); the
+build is the same (partner VA minus `0x140000000` is our RVA). **Live: not yet**; the checks are in
+[Cutscene state](../docs/reference/features/cutscene-state.md#live-checks).
+
+- Kind: `DSGameState` (`image+0x7c00128`, vtable `0x3e37280`): the bits at `+8` (now) and `+0x10` (requested) OR'd.
+  Bit 18 movie, bit 19 in-game cutscene, bit 6 cutscene, except bit 3 (private room) with bit 39 (stay in the room): the room
+  one walks in is no cutscene (`cutstate.h` `kindOf`).
+- The sequence behind a player's entity: the entity's component table at `entity+0x90` (`+8` the components, `+0x10` the count,
+  `+0x18` the sorted `i16` keys), searched as the game's own `0x22b2a60` does (lower bound of the type's key, a hit when
+  `(u16)(found - key) <= range`). The type's `{key, range}` is at `0x4b67bc0` and is filled in at run time (`0xFFFF` until then).
+  The type reference is proven in `Entity::IsBoundToSequence` (`0x2381700`, the lea at `+0x2a`: the operand at `+0x31`, the call at
+  `+0x38`).
+- The sequence component is `component+0x50`; its object: `+0x378` frame, `+0x33c` stop frame, `+0x37c` next frame, `+0x450`
+  parent (a weak handle: the parent object is the handle minus `0x20`), `+0x58` the root's resource reference. The frame getter
+  `0x24d07c0` and the update `0x24aef74` read the same fields.
+- The root is the parent chain's end (at most 8 steps). Its GUID: `root+0x58` is a streaming reference (`0x1dde990` reads it;
+  `+8` flags, bit 59 loaded), entry `+0x20` the resource, resource `+8` the 16-byte GUID. Not loaded: no GUID (never a zero that
+  looks like one).
+- The rule: two players are in the same cutscene when they are in the same non-zero root and first saw it within 5 s of each
+  other. N players make a cluster (a chain of links).
+- Names: the runtime cut roots and cutscenes of `data/story/` (Stranded Together data, same credit) by GUID.
+- What it replaces: the "visual-cutscene gate" of the Unknowns list is still open (the Cutscene bit is also set at the
+  delivery terminal and the results screen, so it cannot gate presence); this reader only says which cutscene, not whether to
+  hide a player.
 
 ## Which screen is up: state flags and the open menu page
 
@@ -14123,3 +14188,26 @@ Live check that settles the layout: in a BT or timefall area with crystals in si
 Expected: rows with `entity=crystal` near the visible crystals (`vtable=0x3dec128`), `d=` falling as the porter walks to
 one, and after taking it the row gone and `gone=` up by one (or the entry freed). `crystals unavailable: collectible
 manager vtable differs` or no rows where crystals are visible disproves the layout.
+
+## Order gate, order hide, title load, subtitles, private room (from Stranded Together)
+
+Addresses taken from Stranded Together (TrollTaylor/stranded-together@937adbe, native/mod/story_lock.cpp, cut_diff.cpp, order_relay.cpp,
+quickstart.cpp, title_wait.cpp, room_together.cpp, sub_relay.cpp, partner_voice.cpp, settings_match.cpp). Same ds.exe: their VA minus
+0x140000000 is our RVA. Every signature below was checked against the exe on 2026-12-10 (bytes match; atlas `code.py c` read for the
+functions marked c). Status: built into mod.dll; checked offline only, nothing here has been called, detoured or patched in a running game from this branch.
+
+| RVA | What | Verdict |
+|---|---|---|
+| 0x33b80a0 | order start (ms, id, a, b); first 5 bytes are pushes | pinned in ordergate.cpp; Rel5 detours to a check that refuses a held order (start returns 0, success is skipped), only with `order_gate_apply`; built, not run in a game |
+| 0x33b82d0 | order success, same shape | same |
+| 0x33423d0 | hidden getter: `info+0x30` bit 19 | pinned in orderhide.cpp (c) |
+| 0x3344ce0 | hidden setter(info, hide); refreshes markers when "hidden or not active" changes | pinned, called through `orderhide::nativeSet` (c) |
+| 0x33e1270 | destination marker refresh, called by the setter | pinned |
+| 0x2624a70 | title load(app, type, index), app = `[image+0x7be6330]` | bytes verified; called by `auto_load` and the lab verb `titleload` (titleflow.cpp); built, not run |
+| 0x3278770 | splash update, vtable 0x3e94988 slot 14 | vtable slot verified; slot patched to a stub that does the game's own skip once, only with `skip_logos`; built, not run |
+| 0x141b4e7d0 / 0x141b1eb60 | SetFocus / PageFinished the splash skip calls | partner signatures match |
+| 0x33ca730 | WakeupPrivateRoomStateById(id): finds the room record (0x2c57350), sets +0xa8 bit 1, calls 0x3411c30 (c) | verified; lab verb `roomwake ID`; from the open world it does not load the room (needs the area change, B3); built, not run |
+| 0x361a6c0 | subtitle request(system, text, speaker, key16, w5, w6), vtable 0x3f15240 | bytes verified (c); vtable slot patched to a recording stub (the owner's slot 8); vtable slot patched to a recording stub (`subtitle_relay`), called with a fake text resource (`subtitle_relay_apply`); built, not run |
+| 0x3618ba0 | subtitle remove(system, key16), vtable 0x3f15248 | bytes verified (c) |
+| 0x2dd4170 / 0x2dc8ec0 | profile getter / byte read type 6 (difficulty) | partner signatures match; read from memory (nothing called) every 5 s by `setting_match`; built, not run |
+| 0x3634f70 | PlayMovie (their game hung on flashbacks) | not touched; the flashback skip is not written (out of scope) |

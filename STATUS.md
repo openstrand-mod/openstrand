@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 21 | 35 | 0 | 56 |
+| [New — please test](#new--please-test) | 0 | 21 | 45 | 0 | 66 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 29 | 27 | 19 | 75 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 58 | 62 | 19 | 182 |
+| All | 43 | 58 | 72 | 19 | 192 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -89,6 +89,16 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="parked-vehicles"></a>Vehicles left for the others (`parked_vehicles`) | Both | In development | — | [record](docs/VERIFICATION.md#vehicles-left-for-the-others) |
 | <a id="other-homes"></a>Players joining from other homes, behind ordinary routers | <a id="foundation"></a><a id="foundation-hosting"></a>Foundation | Experimental | Partly, 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
 | <a id="story-host-continuation"></a>Continue from the story host's finished save (`story_finish`) | Story (shared) | In development | Partly, 2026-12-01 | [reference](docs/reference/features/group-orders.md#finishing-through-the-story-host) |
+| <a id="cutscene-state"></a>Who is in which cutscene, named from the story tables (`cutscene_state`) | Story (shared, side-by-side) | In development | — | [reference](docs/reference/features/cutscene-state.md#live-checks) |
+| <a id="story-timers"></a>Order timers kept in step between the players of an order (`story_timers`) | Story (shared) | In development | — | [reference](docs/reference/features/order-timers.md#live-checks) |
+| <a id="cutscene-follow"></a>Story cutscenes started together (`cutscene_follow`) | Story (shared) | In development | — | [reference](docs/reference/features/cutscene-follow.md#live-checks) |
+| <a id="story-steps"></a>Mission steps said as a story event stream (`story_steps`) | Story (shared) | In development | — | [reference](docs/reference/features/story-steps.md#live-checks) |
+| <a id="story-facts"></a>Story facts kept in step through the server (`story_facts`, `story_facts_apply`) | Story (shared) | In development | — | [reference](docs/reference/features/story-facts.md#live-checks) |
+| <a id="order-gate"></a>Order gate: the server decides who leads a story order (`order_gate`, `order_gate_apply`, `order_gate_wide_s`) | Story (shared) | In development | — | [reference](docs/reference/features/order-gate.md#live-checks) |
+| <a id="order-hide"></a>Order hide: the cuff's order list follows the group (`order_hide`, `order_hide_apply`) | Story (shared) | In development | — | [reference](docs/reference/features/order-hide.md#live-checks) |
+| <a id="subtitle-relay"></a>Subtitle relay: followed cutscenes and talks show their subtitles for everyone (`subtitle_relay`, `subtitle_relay_apply`) | Story (shared) | In development | — | [reference](docs/reference/features/subtitle-relay.md#live-checks) |
+| <a id="setting-match"></a>Setting match: a warning when the group's difficulty differs (`setting_match`) | Story (shared) | In development | — | [reference](docs/reference/features/setting-match.md#live-checks) |
+| <a id="title-flow"></a>Title flow: load a named save, skip the boot logos, wake a private room (`auto_load`, `skip_logos`; lab) | Story (shared) | In development | — | [reference](docs/reference/features/title-flow.md#live-checks) |
 | <a id="player-hud"></a>Far players as HUD markers (`player_hud`) | <a id="both-meeting"></a>Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#other-players-beyond-the-bodies-drawn-as-hud) |
 | <a id="spectate"></a>Watching another player (`spectate`) | Both | Experimental | 2026-11-22 | [record](docs/VERIFICATION.md#watching-another-player) |
 | <a id="rider-pose"></a>Seated rider, safe set-down, solid vehicles (`rider_pose`, `vehicle_push`) | Both | In development | — | [record](docs/VERIFICATION.md#a-seated-rider-safe-set-down-and-solid-vehicles) |

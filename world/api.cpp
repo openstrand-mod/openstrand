@@ -401,9 +401,9 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
     if(!me)return noticeTokenRefused();
     Value d;try{d=json::parseBody(body);}catch(const std::exception&){return refuse(400,"event","not JSON");}
     const std::string kind=d.get("kind").string();
-    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","caseready","finishask","finishvote","replay","bosslife","supply","voidout","wear","cutscene"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||
-        d.get("value").integer()>(storycases::finishKind(kind)?storycases::NonceMax:1000))
-        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, caseready, finishask, finishvote, replay, bosslife, supply, voidout, wear or cutscene, an integer key, a value 0..1000");
+    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","caseready","finishask","finishvote","replay","bosslife","supply","voidout","wear","cutscene","timer","cutplan","step","fact","orderclaim","orderhide","setting","subtitle"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||
+        d.get("value").integer()>(storycases::finishKind(kind)?storycases::NonceMax:kind=="fact"?storyfacts::ValueMax:1000))
+        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, caseready, finishask, finishvote, replay, bosslife, supply, voidout, wear, cutscene, timer, cutplan, step, fact, orderclaim, orderhide, setting or subtitle, an integer key, a value 0..1000 (a fact: 0..1000000)");
     const int64_t key=d.get("key").integer(),value=d.get("value").integer();
     // An order taken together (README, "Orders taken together"): kept per party, with where it was taken and what a
     // unit's hand-in left in its row; the rule `cargo` decides.
@@ -492,6 +492,122 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
         for(auto& x:v.items())data.push_back(x.real(0));
         party=supplyParty(me->id);
     }
+    // A mission event timer as one game reads it (README "Order timers kept in step"): his own entry per timer (key: mission
+    // and timer id) and player (the party is his number); the state plus one in value, the timer id, limit, elapsed and display
+    // in data. Shared as the rule `cargo` shares orders.
+    if(kind=="timer"){
+#ifndef MUTANT_TIMER_RULE
+        if(policy_.cargo!="on")return refuse(403,"timers-off","order timers are each player's own on this server");
+#endif
+        const Value& v=d.get("data");
+#ifndef MUTANT_TIMER_DATA
+        if(key<1||key>=(int64_t(1)<<52)||value>4||v.kind()!=json::Value::Array||v.items().size()!=4)return refuse(400,"timer","a key, a state 0..4 and four numbers (timer id, limit, elapsed, display) are needed");
+        auto real=[](const Value& x){return (x.isInt()||x.kind()==json::Value::Real)&&std::isfinite(x.real())&&x.real()>=0&&x.real()<=TimerMost;};
+        auto whole=[](const Value& x,int64_t most){return x.isInt()&&x.integer()>=0&&x.integer()<=most;};
+        if(!whole(v.items()[0],TimerIdMost)||!real(v.items()[1])||!real(v.items()[2])||!whole(v.items()[3],2))return refuse(400,"timer","a key, a state 0..4 and four numbers (timer id, limit, elapsed, display) are needed");
+#else
+        if(v.kind()!=json::Value::Array||v.items().size()!=4)return refuse(400,"timer","four numbers are needed");
+#endif
+#ifndef MUTANT_TIMER_KEY
+        if(v.items()[0].integer()!=(key&TimerIdMost))return refuse(400,"timer","the timer id is the low 20 bits of the key");
+#endif
+        for(auto& x:v.items())data.push_back(x.real(0));
+#ifndef MUTANT_TIMER_PARTY
+        party=supplyParty(me->id);
+#else
+        party=0;
+#endif
+#ifndef MUTANT_TIMER_FLOOD
+        auto& says=timerSays_[me->id];while(!says.empty()&&now-says.front()>=TimerSayWindowSeconds)says.pop_front();
+        if(says.size()>=TimerBurst)return refuse(429,"timer-flood","you say timer states too fast");
+        says.push_back(now);
+#endif
+    }
+    // The small story kinds (world/orderflags.h, docs/reference/server-api.md): an order's completion claim and hide state, a
+    // setting the games compare, a subtitle line. The first two follow the rule `cargo` (orders); each is one entry per player.
+    std::string text,speaker;
+    if(kind=="orderclaim"||kind=="orderhide"){
+#ifndef MUTANT_ORDERFLAGS_RULE
+        if(policy_.cargo!="on")return refuse(403,"orderflags-off","order claims are not shared on this server (the rule cargo is off)");
+#endif
+#ifndef MUTANT_ORDERFLAGS_DATA
+        if(!orderflags::missionKey(key)||value>1)return refuse(400,kind.c_str(),"a mission id and the value 0 or 1 are needed");
+#endif
+        party=supplyParty(me->id);
+#ifndef MUTANT_ORDERFLAGS_FLOOD
+        auto& says=flagSays_[me->id];while(!says.empty()&&now-says.front()>=orderflags::SayWindowSeconds)says.pop_front();
+        if(says.size()>=(kind=="orderclaim"?orderflags::ClaimBurst:orderflags::HideBurst))return refuse(429,"orderflag-flood","you say order flags too fast");
+        says.push_back(now);
+#endif
+    }
+    if(kind=="setting"){
+#ifndef MUTANT_ORDERFLAGS_DATA
+        if(key<1||key>orderflags::SettingIdMost||value>orderflags::SettingValueMost)return refuse(400,"setting","a setting id 1..15 and a value 0..1000 are needed");
+#endif
+        party=supplyParty(me->id);
+#ifndef MUTANT_ORDERFLAGS_FLOOD
+        auto& says=settingSays_[me->id];while(!says.empty()&&now-says.front()>=orderflags::SayWindowSeconds)says.pop_front();
+        if(says.size()>=orderflags::SettingBurst)return refuse(429,"setting-flood","you say settings too fast");
+        says.push_back(now);
+#endif
+    }
+    if(kind=="subtitle"){
+        text=d.get("text").string();speaker=d.get("speaker").string();
+        const Value& v=d.get("data");
+#ifndef MUTANT_ORDERFLAGS_DATA
+        if(key<1||key>orderflags::SubtitleKeyMost||value>1)return refuse(400,"subtitle","a line key and the value 0 or 1 are needed");
+        if(value==1){
+            if(text.empty()||!orderflags::text(text,orderflags::SubtitleTextMost)||!orderflags::text(speaker,orderflags::SubtitleSpeakerMost))
+                return refuse(400,"subtitle","a text of 1..320 bytes and a speaker of at most 64 bytes, as UTF-8 without control characters, are needed");
+            auto word=[](const Value& x,int64_t most){return x.isInt()&&x.integer()>=0&&x.integer()<=most;};
+            if(v.kind()!=json::Value::Array||v.items().size()!=4||!word(v.items()[0],3)||!word(v.items()[1],orderflags::SubtitleWordMost)||!word(v.items()[2],orderflags::SubtitleWordMost)||!word(v.items()[3],2))
+                return refuse(400,"subtitle","four whole numbers (kind 0..3, two request words, mode 0..2) are needed");
+            for(auto& x:v.items())data.push_back(double(x.integer()));
+        }else{text.clear();speaker.clear();}
+#endif
+        party=supplyParty(me->id);
+#ifndef MUTANT_ORDERFLAGS_FLOOD
+        auto& says=subtitleSays_[me->id];while(!says.empty()&&now-says.front()>=orderflags::SayWindowSeconds)says.pop_front();
+        if(says.size()>=orderflags::SubtitleBurst)return refuse(429,"subtitle-flood","you say subtitles too fast");
+        says.push_back(now);
+#endif
+    }
+    // A story cutscene plan (mod/cutfollow.h): the leader's cutscene row, how it started and where he stands; the others' games
+    // start the same cutscene. The rule `cutscene_skip` decides (each: every player has his own cutscenes).
+    if(kind=="cutplan"){
+#ifndef MUTANT_CUTPLAN_RULE
+        if(policy_.cutsceneSkip=="each")return refuse(403,"cutplan-off","cutscenes are each player's own on this server");
+#endif
+        const Value& v=d.get("data");
+#ifndef MUTANT_CUTPLAN_DATA
+        auto real=[](const Value& x){return (x.isInt()||x.kind()==json::Value::Real)&&std::isfinite(x.real())&&std::fabs(x.real())<=CutPlanMost;};
+        if(key<1||key>=(int64_t(1)<<52)||value<1||value>3||v.kind()!=json::Value::Array||v.items().size()!=4)return refuse(400,"cutplan","a key, a state 1..3 and four numbers (area, x, y, z) are needed");
+        for(auto& x:v.items())if(!real(x))return refuse(400,"cutplan","a key, a state 1..3 and four numbers (area, x, y, z) are needed");
+        if(!v.items()[0].isInt()||v.items()[0].integer()<-1||v.items()[0].integer()>32000)return refuse(400,"cutplan","the area is a whole number -1..32000");
+#else
+        if(v.kind()!=json::Value::Array||v.items().size()!=4)return refuse(400,"cutplan","four numbers are needed");
+#endif
+        for(auto& x:v.items())data.push_back(x.real(0));
+        party=supplyParty(me->id);
+#ifndef MUTANT_CUTPLAN_FLOOD
+        auto& says=cutplanSays_[me->id];while(!says.empty()&&now-says.front()>=CutPlanWindowSeconds)says.pop_front();
+        if(says.size()>=CutPlanBurst)return refuse(429,"cutplan-flood","you say cutscene plans too fast");
+        says.push_back(now);
+#endif
+    }
+    // A step of the mission graph as one game ran it (mod/missionsteps.h): the mission and the message hash in the key, no
+    // data; kept only as a record of the story (nothing replays it).
+    if(kind=="step"){
+#ifndef MUTANT_STEP_DATA
+        if(key<1||key>=(int64_t(1)<<52)||value!=1||(key>>32)<1)return refuse(400,"step","a key (mission << 32 | message hash) and the value 1 are needed");
+#endif
+        party=supplyParty(me->id);
+#ifndef MUTANT_STEP_FLOOD
+        auto& says=stepSays_[me->id];while(!says.empty()&&now-says.front()>=StepWindowSeconds)says.pop_front();
+        if(says.size()>=StepBurst)return refuse(429,"step-flood","you say story steps too fast");
+        says.push_back(now);
+#endif
+    }
     // A cutscene the player is in (cutscenevote.h): his own entry per cutscene (key) and player (the party is his number),
     // the state in value, generation, flags, sequence and seconds in data. The rule `cutscene_skip` decides; `each` has no vote.
     if(kind=="cutscene"){
@@ -514,10 +630,22 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
         says.push_back(now);
 #endif
     }
+    // A story fact as one game reads it (storyfacts.h, docs/reference/features/story-facts.md): the key is the fact's wire id, the
+    // value its value; the server keeps one entry per fact (party 0), merged by the rules of its class. The rule `cargo` decides.
+    if(kind=="fact"){
+#ifndef MUTANT_FACTS_RULE
+        if(policy_.cargo!="on")return refuse(403,"facts-off","story facts are not shared on this server (the rule cargo is off)");
+#endif
+#ifndef MUTANT_FACTS_FLOOD
+        auto& says=factSays_[me->id];while(!says.empty()&&now-says.front()>=storyfacts::SayWindowSeconds)says.pop_front();
+        if(says.size()>=storyfacts::SayBurst)return refuse(429,"fact-flood","you say story facts too fast");
+        says.push_back(now);
+#endif
+    }
 #ifndef MUTANT_EVENTS_OFF
     // A structure's level, what was put into it and its wear follow the structure (shared as the policy shares it);
     // orders the cargo rule; the others are the enemies' rule.
-    if(kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&!orderKind(kind)&&policy_.enemies!="on")return refuse(403,"enemies-off","enemies are each player's own on this server");
+    if(kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&kind!="timer"&&kind!="cutplan"&&kind!="step"&&kind!="fact"&&kind!="orderclaim"&&kind!="orderhide"&&kind!="setting"&&kind!="subtitle"&&!orderKind(kind)&&policy_.enemies!="on")return refuse(403,"enemies-off","enemies are each player's own on this server");
 #endif
     if(kind=="voidout"){
         for(auto& x:d.get("place").items())place.push_back(x.real(std::nan("")));
@@ -575,6 +703,56 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
             if(mine>=cutscene::PerPlayer){if(oldest==events_.end())return refuse(429,"cutscene-limit","you are in too many cutscenes here");events_.erase(oldest);}
         }
 #endif
+        auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=++stamps_;e.data=data;
+        Value out=Value::object();out.set("format",1);return ok(out);
+    }
+    if(kind=="orderclaim"||kind=="orderhide"||kind=="setting"||kind=="subtitle"){
+        const size_t most=kind=="orderclaim"?orderflags::ClaimPerPlayer:kind=="orderhide"?orderflags::HidePerPlayer:kind=="setting"?orderflags::SettingPerPlayer:orderflags::SubtitlePerPlayer;
+        size_t mine=0;for(auto& e:events_)if(std::get<0>(e.first)==kind&&e.second.by==me->id)++mine;
+#ifndef MUTANT_ORDERFLAGS_UNLIMITED
+        if(found==events_.end()&&mine>=most)return refuse(429,(kind+"-limit").c_str(),"you say too many of these at once");
+#endif
+        uint64_t since=0;const uint64_t stamp=++stamps_;
+        if(kind=="orderclaim")since=found==events_.end()?stamp:orderflags::sinceOf(found->second.value==1,found->second.at,uint64_t(found->second.number),now,stamp);
+        auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=stamp;e.data=data;e.name=text;e.category=speaker;e.number=int64_t(since);
+        Value out=Value::object();out.set("format",1);
+        if(kind=="orderclaim"){   // the server decides: the answer names the holder of the order's completion now
+            std::vector<orderflags::Claim> claims;std::vector<int64_t> parties;
+            for(auto& x:events_)if(std::get<0>(x.first)=="orderclaim"&&std::get<1>(x.first)==key){
+                claims.push_back({std::get<2>(x.first),uint64_t(x.second.number),x.second.at,x.second.value==1});parties.push_back(std::get<2>(x.first));}
+            const int h=orderflags::holder(claims,now);
+            out.set("holder",h<0?int64_t(0):parties[size_t(h)]);out.set("granted",h>=0&&parties[size_t(h)]==party);
+        }
+        return ok(out);
+    }
+    if(kind=="cutplan"||kind=="step"){
+        const size_t most=kind=="step"?StepPerPlayer:CutPlanPerPlayer;
+        size_t mine=0;for(auto& e:events_)if(std::get<0>(e.first)==kind&&e.second.by==me->id)++mine;
+#ifndef MUTANT_CUTPLAN_UNLIMITED
+        if(found==events_.end()&&mine>=most)return refuse(429,kind=="step"?"step-limit":"cutplan-limit","you say too many of these at once");
+#endif
+        auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=++stamps_;e.data=data;
+        Value out=Value::object();out.set("format",1);return ok(out);
+    }
+    if(kind=="fact"){
+        const storyfacts::Row* row=storyfacts::find(key);
+        storyfacts::Held held;
+        if(found!=events_.end()){held.have=true;held.value=found->second.value;held.leader=!found->second.data.empty()&&found->second.data[0]==1;held.at=found->second.at;}
+        const bool leader=!owner_.empty()&&me->key==owner_;
+        const auto verdict=storyfacts::merge(row,held,value,leader,now);
+        if(verdict.bad)return refuse(400,"fact",verdict.why);
+        Value out=Value::object();out.set("format",1);
+        if(!verdict.take){out.set("kept",found==events_.end()?int64_t(0):found->second.value);out.set("why",verdict.why);return ok(out);}
+        auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=++stamps_;e.data={leader?1.0:0.0};
+        dirty_=true;++changes_;
+        out.set("kept",value);out.set("why",verdict.why);return ok(out);
+    }
+    if(kind=="timer"){
+        size_t mine=0;for(auto& e:events_)if(std::get<0>(e.first)=="timer"&&e.second.by==me->id)++mine;
+#ifndef MUTANT_TIMER_UNLIMITED
+        if(found==events_.end()&&mine>=TimerPerPlayer)return refuse(429,"timer-limit","you say too many timers at once");
+#endif
+        // Not kept with the world and counted in no stat: every say is fresh.
         auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=++stamps_;e.data=data;
         Value out=Value::object();out.set("format",1);return ok(out);
     }
@@ -734,7 +912,19 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
     Value list=Value::array();uint64_t cursor=stamps_;bool more=false;
     for(auto it:ordered){const auto& e=*it;
         const std::string& kind=std::get<0>(e.first);
-        if(orderKind(kind)?!orders:(!on&&kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"))continue;
+        if(orderKind(kind)?!orders:(!on&&kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&kind!="timer"&&kind!="cutplan"&&kind!="step"&&kind!="fact"&&kind!="orderclaim"&&kind!="orderhide"&&kind!="setting"&&kind!="subtitle"))continue;
+#ifndef MUTANT_CUTPLAN_READ_RULE
+        if(kind=="cutplan"&&policy_.cutsceneSkip=="each")continue;
+#endif
+#ifndef MUTANT_TIMER_READ_RULE
+        if(kind=="timer"&&!orders)continue;
+#endif
+#ifndef MUTANT_FACTS_READ_RULE
+        if(kind=="fact"&&!orders)continue;
+#endif
+#ifndef MUTANT_ORDERFLAGS_READ_RULE
+        if((kind=="orderclaim"||kind=="orderhide")&&!orders)continue;
+#endif
 #ifndef MUTANT_CUTSCENE_READ_RULE
         if(kind=="cutscene"&&policy_.cutsceneSkip=="each")continue;
 #endif
@@ -747,7 +937,17 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
         if(kind=="supply"){const Player* by=playerById(e.second.by);if(!by||!contributes(*by))continue;}   // whatever stops him now stops what he put in before
 #endif
 #ifndef MUTANT_EVENTS_OWN
-        if(e.second.by==myId&&kind!="caseready"&&!storycases::finishKind(kind))continue;
+        if(e.second.by==myId&&kind!="caseready"&&!storycases::finishKind(kind)
+#ifndef MUTANT_FACTS_OWN
+           &&kind!="fact"
+#endif
+#ifndef MUTANT_ORDERFLAGS_OWN
+           &&kind!="orderclaim"   // a claimant hears his own claim too: the holder is worked out from every claim
+#endif
+#ifdef MUTANT_TIMER_OWN
+           &&kind!="timer"
+#endif
+           )continue;
 #endif
 #ifndef MUTANT_EVENTS_FOREVER
         if(now-e.second.at>eventKeep(kind))continue;
@@ -783,6 +983,23 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
 #endif
                 p.push(x);}
             v.set("data",p);}
+        if(kind=="cutplan"||kind=="step"){
+            v.set("party",std::get<2>(e.first));v.set("age",std::max<int64_t>(0,now-e.second.at));v.set("stamp",int64_t(e.second.stamp));
+            if(auto* player=playerById(e.second.by))v.set("name",player->name);
+            if(kind=="cutplan"){Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}}
+        if(kind=="orderclaim"||kind=="orderhide"||kind=="setting"||kind=="subtitle"){
+            v.set("party",std::get<2>(e.first));v.set("age",std::max<int64_t>(0,now-e.second.at));v.set("stamp",int64_t(e.second.stamp));v.set("own",e.second.by==myId);
+            if(auto* player=playerById(e.second.by))v.set("name",player->name);
+            if(kind=="orderclaim")v.set("since",e.second.number);
+            if(kind=="subtitle"&&e.second.value==1){v.set("text",e.second.name);v.set("speaker",e.second.category);Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}}
+        if(kind=="fact"){   // the group's value: its age, the sender's name and whether he is the leader (never an account)
+            v.set("age",std::max<int64_t>(0,now-e.second.at));v.set("stamp",int64_t(e.second.stamp));
+            if(auto* player=playerById(e.second.by))v.set("name",player->name);
+            v.set("own",e.second.by==myId);v.set("leader",!e.second.data.empty()&&e.second.data[0]==1);}
+        if(kind=="timer"){
+            v.set("party",std::get<2>(e.first));v.set("age",std::max<int64_t>(0,now-e.second.at));v.set("stamp",int64_t(e.second.stamp));
+            if(auto* player=playerById(e.second.by))v.set("name",player->name);
+            Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}
         if(kind=="supply"||kind=="wear"){v.set("party",std::get<2>(e.first));Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}
         list.push(v);}
     appendLinkedEvents(list,myId,after,full,now);

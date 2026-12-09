@@ -1,0 +1,105 @@
+#include "runtime.h"
+// Story cutscenes started together (cutfollow.h) and the mission step stream (missionsteps.h).
+namespace mod_runtime {
+    void Runtime::tickCutFollow(uint64_t now){
+        namespace cf=mod::cutfollow;
+        if(!config.cutsceneFollow||!config.cutsceneState||config.strandToken.empty()||!sampler||!config.gameThread||!dispatchVerified||!cutStateWhy.empty())return;
+        const double t=double(now);
+        // Plans heard are taken at once (their age is said with them).
+        for(auto& a:std::exchange(cfReads,{})){
+            if(!a.read)continue;
+            if(a.you>0)cfYou=a.you;
+            for(auto& e:a.events){
+                if(e.kind!="cutplan"||e.own)continue;
+                auto h=cf::fromEvent(e);if(h.ok)cfFollower.hear(h,t);}
+        }
+        if(now<cfAt)return;
+        cfAt=now+250;
+        if(!cfTried){cfTried=true;
+            cfWhy=cf::verify(*sampler);
+            if(cfWhy.empty()){try{cfApi=cf::nativeApi(*sampler);cfReader=std::make_unique<cf::Reader>(*sampler);}catch(const std::exception& e){cfWhy=e.what();}}
+            cfOn=cfWhy.empty();
+            note(cfOn?"CUTFOLLOW on: a story cutscene one player starts is started in the others' games (their own play fact, or the scene streamed in first)\n"
+                     :("CUTFOLLOW unavailable: "+cfWhy+"\n").c_str());
+            if(!cfOn)health.refuse("cutscene_follow","story cutscenes are not started together here (the game's sequence code differs)",mod::nowMs());}
+        if(!cfOn||!cfReader||!cfApi)return;
+        const auto& api=*cfApi;
+        // Where Sam stands (the porter's axes, as the move below takes them) and in which area; a change of area is a pause.
+        const auto porter=mod::join::readPorter(*sampler,localNow());
+        const int area=cfReader->area();
+        if(area!=cfArea){cfArea=area;cfAreaAt=now;}
+        const bool changing=area<0||now-cfAreaAt<3000;
+        // The leader: the play facts and idle networks of the catalogued cutscenes, polled at 4 Hz.
+        auto sights=cfReader->read(api.get);
+        if(sights.ok)for(auto& s:cfWatch.feed(sights.sights,t))cfPlanner.note(s);
+        const auto& o=cutTrack.now();
+        cf::Cut cut;cut.on=o.kind!=mod::cutstate::Kind::None;cut.kind=o.kind;cut.no=o.cutNo;cut.since=o.kindSince;cut.rootKnown=o.rootKnown;cut.root=o.root;
+        cf::Where where;where.known=porter.readable&&area>=0;where.area=area;where.pos=porter.position;
+        auto out=cfPlanner.step(cut,where,t);
+        for(auto& l:out.log)note((l+"\n").c_str());
+        std::vector<mod::groupevents::Event> say;
+        for(auto& p:out.say){say.push_back(cf::toEvent(p));if(!p.ended){cfFollower.watched(p.row);++cfPlanned;}}
+        if(!say.empty())if(auto* courier=groupCourier())courier->send(say);
+        // The follower.
+        cf::Env env;env.enabled=config.cutsceneFollow;env.inWorld=inWorldNow();env.areaChanging=changing;env.localCut=cut.on;env.area=area;
+        env.poseKnown=porter.readable;env.pos=porter.position;env.me=cfYou;
+        env.probe=[&](int row){return cfReader->probe(row,api.get);};
+        env.played=[&](int row){const auto p=cfReader->probe(row,api.get);return p.value;};
+        for(auto& a:cfFollower.step(env,t)){
+            switch(a.kind){
+            case cf::Act::Note:note(("CUTFOLLOW "+a.text+"\n").c_str());break;
+            case cf::Act::StartFact:{
+                note(("CUTFOLLOW "+a.text+"\n").c_str());
+                const bool ok=api.set&&api.set(a.probe.fact,true);
+                if(ok&&api.notify)api.notify();
+                cfFollower.result(a,ok,ok?"":"the play fact could not be set",t);if(ok)++cfFollowed;break;}
+            case cf::Act::StartIdle:{
+                note(("CUTFOLLOW "+a.text+"\n").c_str());
+                const bool ok=api.start&&api.start(a.probe.inst);
+                cfFollower.result(a,ok,ok?"":"the network could not be started",t);if(ok)++cfFollowed;break;}
+            case cf::Act::Restore:
+                if(api.set)api.set(a.probe.fact,a.value);
+                note(("CUTFOLLOW "+a.text+"\n").c_str());break;
+            case cf::Act::Pull:{
+                note(("CUTFOLLOW "+a.text+"\n").c_str());
+                bool ok=false;
+                if(porter.readable){
+                    try{
+                        if(!keepOut)keepOut=mod::join::nativeTeleportExact(*sampler);
+                        mod::puppet::Transform tr;tr.position=a.to;tr.rotation=porter.rotation;
+                        keepOut(porter.player,tr);ok=true;}
+                    catch(const std::exception& e){note((std::string("CUTFOLLOW move failed: ")+e.what()+"\n").c_str());}}
+                cfFollower.result(a,ok,ok?"":"Sam could not be moved",t);
+                if(ok)storyLines.push_back(u"Moved to a cutscene a teammate started.");
+                break;}
+            }
+        }
+    }
+    void Runtime::tickSteps(uint64_t now){
+        namespace ms=mod::missionsteps;
+        if(!config.storySteps||config.strandToken.empty()||!sampler||!config.gameThread||!dispatchVerified)return;
+        for(auto& a:std::exchange(stepReads,{})){
+            if(!a.read)continue;
+            for(auto& e:a.events){
+                if(e.kind!="step"||e.own)continue;
+                auto h=ms::fromEvent(e);if(!h.ok)continue;
+                ++stepHeard;
+                if(stepHeard<=20)note(("STEPS player "+h.name+" ran mission "+std::to_string(h.node.mission)+" message "+std::to_string(h.node.msg)+"\n").c_str());}
+        }
+        if(now<stepAt)return;
+        stepAt=now+250;
+        if(!stepTried){stepTried=true;
+            try{ms::install(*sampler);stepReader=std::make_unique<ms::Reader>(*sampler);stepOn=true;}catch(const std::exception& e){stepWhy=e.what();}
+            note(stepOn?"STEPS on: the mission graph's steps are said to the server (a record; nothing is replayed)\n":("STEPS unavailable: "+stepWhy+"\n").c_str());
+            if(!stepOn)health.refuse("story_steps","the mission steps are not recorded here (the game's mission code differs)",mod::nowMs());}
+        if(!stepOn||!stepReader)return;
+        for(uint64_t entry:ms::drain()){
+            const auto r=stepReader->resolve(entry);
+            if(r.ok&&r.node.mission)stepStream.feed(r.node,double(now));}
+        std::vector<mod::groupevents::Event> say;
+        for(auto& n:stepStream.take(double(now)))say.push_back(ms::toEvent(n));
+        if(!say.empty()){stepSaid+=say.size();if(auto* courier=groupCourier())courier->send(say);}
+        if(now>=stepLogAt&&(stepSaid||stepHeard)){stepLogAt=now+60000;
+            note(("STEPS said "+std::to_string(stepSaid)+", heard "+std::to_string(stepHeard)+", dropped "+std::to_string(stepStream.dropped()+ms::lost())+", unresolved "+std::to_string(stepReader->unresolved())+"\n").c_str());}
+    }
+}

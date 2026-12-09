@@ -25,6 +25,7 @@ static Together joined(uint64_t& now){
     if(!s.apply.empty())t.done(s.apply[0],true);
     s=t.step(now+=1000,{order(M,orders::Progress)},{unit(M,0,orders::NotDelivered),unit(M,1,orders::NotDelivered)},Terminal);
     CHECK(s.say.empty()&&s.lines.size()==1&&s.lines[0]==Line::Joined&&t.member(M,77));   // a join is not a party of its own
+    CHECK(t.follows(M)&&!t.leads(M));
     return t;
 }
 static void leader(){
@@ -35,6 +36,7 @@ static void leader(){
     s=t.step(now+=1000,{order(M,orders::Progress),order(N,orders::Progress),order(7,orders::Progress,0)},{unit(M,0,orders::NotDelivered),unit(M,1,orders::NotDelivered)},Terminal);
     CHECK(s.say.size()==1&&s.apply.empty());
     int64_t party=0;
+    CHECK(t.leads(M)&&!t.follows(M)&&!t.leads(N)&&!t.follows(N));   // the one who started the party leads it
     if(s.say.size()==1){auto& e=s.say[0];party=e.party;
         CHECK(e.kind=="order"&&e.key==int64_t(M)&&e.value==orders::Start&&e.party>0&&e.party<=PartyMax&&e.place==std::vector<double>({Terminal[0],Terminal[1],Terminal[2]}));}
     // A unit he hands in is said to his party with what the hand-in left in the row.

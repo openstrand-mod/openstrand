@@ -1,0 +1,23 @@
+# Subtitle relay
+
+A followed cutscene or talk shows its subtitles in the game that plays it; the relay shows them in the group's other games too. Engineering reference. Paths are relative to the repository root. Configuration: [configuration.md](../configuration.md). The
+server side: [server-api.md](../server-api.md#world-events) (kind `subtitle`). Status: In development, see [STATUS.md](../../../STATUS.md).
+The request 0x14361A6C0, remove 0x143618BA0, the text resource layout and the owner path come from Stranded Together (TrollTaylor/stranded-together@937adbe, `native/mod/sub_relay.cpp`, `sub_rules.hpp`, `partner_voice.cpp`), re-made for many players. Credited in [CREDITS.md](../../../CREDITS.md).
+
+Configuration: `subtitle_relay` (on; needs the notice token), `subtitle_relay_apply` (off until a live run proves it).
+
+## What it does
+
+The mod patches the subtitle owner's vtable slots (0x3F15240 request, 0x3F15248 remove) to a stub that records the call and then calls the game's function; the lines (text, speaker, mode, two words, a 52-bit hash of the 16-byte key) are said as `subtitle` events (at most 4 per tick). With `subtitle_relay_apply`, a line heard from another player is shown by calling the request with a fake LocalizedTextResource (pool of 32, reference count 0x100000 so the game never frees it); the owner is `[player 0 + 0xD0]`. A line this game plays itself is not shown twice; a relayed remove removes it. Only the sender's text is shown, never run.
+
+## Not yet
+
+Not run in a game. Calls that reach the request by a direct call and not by the vtable are not captured. Flashback movies (PlayMovie) are not touched.
+
+## Live checks
+
+Two games, `subtitle_relay_apply` on in the second. A talk with subtitles in the first: `SUBRELAY on`, the lines appear in the second once each and go when the first removes them. Check the first game is unaffected with the patch on and that the second shows nothing when no owner exists yet (loading).
+
+## Tests
+
+`mod/storysmall_test.cpp` (hash, codec, repeat and local suppression; `make -C mod storysmall-test` with mutants), `world/story_events_test.cpp` (validation, limits).

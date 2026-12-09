@@ -199,3 +199,9 @@ changed document of a server. The mod shows the same files in the game (`replay 
   the first vote the others cast (`deadline_s` null while nobody voted, and in the server's documents). `voters` and
   `me` are the same server parties as `players[].party`; the mod learns its own from the event answer's `you`, and the
   voters' names from the `name` the server puts on each cutscene event.
+
+## Facts (B5)
+
+When the server holds story facts (kind `fact`, `docs/reference/features/story-facts.md`), the state document gains `facts`:
+`known` (facts held), `set` (of them true or above zero), `of` (the list size, 158) and a digest in the stable key. It is a
+complement to the checkpoint, not a replacement: the checkpoint moves a save, the facts keep the allow-listed ones equal live.
