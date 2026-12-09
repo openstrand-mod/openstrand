@@ -14725,6 +14725,22 @@ Live-proven on build 13300582 (2026-12-09, one copy, baseline story-25-order15-d
   radio call (`radio_begin_BeforeVoyage` never set) and the scene's own trigger (`ldfn_00130_demo_playing_Cs02s03300_trigger_once`, `move_field_object_cs02_s03300`).
   Next, statically: what sets `radio_begin_BeforeVoyage`, and whether the mission graph waits for the radio call before arming the scene.
 
+### Order 16 arrival cutscene (cs02_s03300), live (2026-12-10, trio, baseline story-25-order15-done, mission 130 never started)
+
+Scene and facts from the Stranded Together tables (from Stranded Together, data/story/demo-scenes.txt@937adbe); the place and the chain are static
+findings of the lab (`00130_event_03` under the Port KC distribution centre, 200 m radius round the DP 107 locator).
+- Read at the baseline (Sam at the CKC stance): `ldfp_00120_start` 1, `ldfp_00120_success` 1, `ldfp_00130_marker_port` 1, `ldfp_00130_startbefore` 1;
+  `ldfp_00130_start`, `_progress`, `_success` 0; `demo_finished_Cs02s03300` 0, `demo_playing_Cs02s03300` 0, `..._trigger_once` 0, `ldfn_00130_is_near_107` 0.
+- Teleport to the DP 107 arrival (-1984.4,-479.9,138.6), held by `puppet.ride place` every 0.4 s for 40 s: `is_near_107` 1, `playing` 0, `trigger_once` 0.
+- Then Sam placed at (-1935,-503,146.5) (6 placements in about 2.5 s): `trigger_once` 1 and `demo_playing_Cs02s03300` 1 within seconds, the state words
+  `InGameCutscene` and then `Cutscene+BossBattle`, and the cutscene (a catcher takes Sam) plays. A (-1928.6,-506.5) and B (-1921.7,-468.0)
+  were not needed: the trigger volume contains the spot 6.4 m from A. Same result in all three runs (one game, then two trios).
+- The scene plays about 5 minutes unskipped. At its end `playing` 0, `demo_finished_Cs02s03300` 1, `ldfn_00130_spawned_catcher` 1; Sam is in a boss battle
+  (gameplay flags `BossBattle`), and alone he dies there (Knot Space), as expected.
+- So the earlier attempts failed because the place was wrong (the harbour gate, 280 to 307 m from the DP, belongs to `00130_event_04`) and because a teleport
+  that lands outside the 200 m radius leaves the scene unstreamed. Mission 130 does not have to be running. The static guard `0x7c35438`, `ldfp_00120_success`,
+  `trigger_once` clear and the entity flag all passed here, so no handler hook (H3) and no play-fact write (H2) were needed.
+
 ### Suit colour, exos variation, cap and glasses on another player's body
 
 **Evidence:** Addresses read against the pinned executable (build 13300582, 2026-12-09; same build as the partner's, so their

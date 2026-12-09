@@ -80,7 +80,18 @@ Live (2026-12-10, two games, the first order's hand-in chain, `cutscene_skip` al
 `this game watched it already`; the second game's own gate said `held: cs00_s00300: not started within 30 s: not in the world` before it played
 the scene itself (it was in a loading step). Scenes with no catalogued start log `no plan: no catalogued network start at its begin`. The
 follower start, the far follower's move, the leader-over hold and the vote in a followed cutscene were **not** reached: both games played
-every scene themselves. Order 16's walk-in (the suggested first try) did not play at all,. Three games not run.
+every scene themselves. Order 16's walk-in (the suggested first try) did not play at all at the harbour gate (the wrong place; see below). Three games not run in that batch.
+
+Live (2026-12-10, three games, `cutscene_skip` all on the server, baseline `story-25-order15-done`, order 16's arrival cutscene `cs02_s03300` started by the leader
+walking into the Port KC trigger volume, mission 130 not started): **as built it is not followed**: the row is a boss fight's cutscene (the review class), so the leader
+logs `no plan: no catalogued network start at its begin` and the others stay in the world. With that one refusal removed (the `kReviewBoss` line of `refusal()` and the
+`kReviewOk` test, an experiment that is not committed), checks 1 to 3 and 6 held. One game near the leader (27 m) and one far (about 2 km): the leader logged `plan for cs02_s03300 (a play fact start) said to the others`;
+the near game logged `this game starts cs02_s03300 by its play fact`, `the cutscene cs02_s03300 began here`, `the play fact ... put back`; the far game logged `Sam is moved to the cutscene
+cs02_s03300 so its scene streams in` once, then the same three lines. All three logged `CUTVOTE identity=sequence-uuid` with the same id (1907633439416610634) and
+`CUTSTATE group: 2 other player(s) in this cutscene (cs02_s03300)`. Skipping: one game's F10 hold skipped alone (`skip held: skipping alone`); one game's pointer skip with the
+others still watching was counted (`you voted to skip`) and did not end the scene; the cutscene ended in every game (one skipped, one after its vote press, one played out). After it, in each game `demo_finished_Cs02s03300` 1 and
+`ldfn_00130_spawned_catcher` 1 (each player's story credits) and, in the one that was not moved, `trigger_once` 0 (its own trigger never fired). The followers' games then also
+spawn the catcher fight: whether boss cutscenes should be followed is the owner's decision (the shared boss work decides who fights). Not run: checks 4 and 5.
 
 ## Tests
 
