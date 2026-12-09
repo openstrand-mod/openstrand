@@ -342,6 +342,19 @@ def redirect_env(profile, instance):
             'COOP_NETWORK_POLICY': net['mode'], 'COOP_NETWORK_PEERS': '|'.join(net['peers'])}
 
 
+# The proxy switches that keep a disposable copy quiet and explain how it ends (redirect/test_run.h): the game's audio is
+# flagged silent, and ExitProcess / TerminateProcess of the copy write the caller's stack to the proxy's audit log.
+# Lab copies only; a player's session ignores both. DS_TEST_QUIET=0 leaves them off (to hear a copy).
+QUIET_COPY = {'COOP_MUTE_AUDIO': '1', 'COOP_EXIT_TRACE': '1'}
+
+
+def quiet_env(environ=None):
+    value = (os.environ if environ is None else environ).get('DS_TEST_QUIET', '1')
+    if value not in ('0', '1', ''):
+        raise ValueError('DS_TEST_QUIET must be 0 or 1, not ' + repr(value))
+    return {} if value == '0' else dict(QUIET_COPY)
+
+
 class Bridge:
     def __init__(self, python=None):
         python = python or dsconfig.WINPY[:-1]   # the native Windows Python (WINPY without its -I)

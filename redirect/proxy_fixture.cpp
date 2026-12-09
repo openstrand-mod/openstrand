@@ -2,9 +2,13 @@
 // that holds the proxy as avrt.dll; prints one JSON line. Never touches a game or a real save folder.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <initguid.h>
 #include <avrt.h>
+#include <audioclient.h>
+#include <mmdeviceapi.h>
 #include <psapi.h>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 static std::string narrow(const std::wstring& s) {
@@ -20,7 +24,32 @@ using Set=HANDLE(WINAPI*)(LPCWSTR,LPDWORD);
 using Revert=BOOL(WINAPI*)(HANDLE);
 using OrderEx=BOOL(WINAPI*)(PHANDLE,PLARGE_INTEGER,GUID*,PLARGE_INTEGER,LPCWSTR);
 using Delete=BOOL(WINAPI*)(HANDLE);
-int main() {
+// `audio`: play one buffer through WASAPI the way Wwise does (GetBuffer, ReleaseBuffer with no flags) so a muting proxy's
+// hook sees a call. Prints one JSON line; "device":false when the machine has no render endpoint.
+static int audio() {
+    CoInitializeEx(nullptr,COINIT_MULTITHREADED);
+    IMMDeviceEnumerator* en=nullptr;IMMDevice* dev=nullptr;IAudioClient* client=nullptr;IAudioRenderClient* render=nullptr;WAVEFORMATEX* fmt=nullptr;
+    HRESULT hr=CoCreateInstance(CLSID_MMDeviceEnumerator,nullptr,CLSCTX_ALL,IID_IMMDeviceEnumerator,reinterpret_cast<void**>(&en));
+    if(SUCCEEDED(hr))hr=en->GetDefaultAudioEndpoint(eRender,eConsole,&dev);
+    if(SUCCEEDED(hr))hr=dev->Activate(IID_IAudioClient,CLSCTX_ALL,nullptr,reinterpret_cast<void**>(&client));
+    if(SUCCEEDED(hr))hr=client->GetMixFormat(&fmt);
+    if(SUCCEEDED(hr))hr=client->Initialize(AUDCLNT_SHAREMODE_SHARED,0,10000000,0,fmt,nullptr);
+    if(SUCCEEDED(hr))hr=client->GetService(IID_IAudioRenderClient,reinterpret_cast<void**>(&render));
+    BYTE* data=nullptr;
+    // The proxy's thread puts its hook in the vtable some tens of milliseconds after start-up: keep calling for 3 s.
+    for(unsigned i=0;i<15 && SUCCEEDED(hr);++i) {
+        hr=render->GetBuffer(480,&data);
+        if(SUCCEEDED(hr))hr=render->ReleaseBuffer(480,0);
+        if(i==0){std::printf("{\"device\":%s,\"hr\":%ld}\n",SUCCEEDED(hr)?"true":"false",static_cast<long>(hr));std::fflush(stdout);}
+        Sleep(200);
+    }
+    if(FAILED(hr)){std::printf("{\"device\":false,\"hr\":%ld}\n",static_cast<long>(hr));std::fflush(stdout);}
+    return 0;
+}
+int main(int argc,char** argv) {
+    if(argc>1 && !std::strcmp(argv[1],"audio")) return audio();
+    // `exit-terminate` and `exit-process`: end the process the two ways the exit tracer covers, after the JSON line.
+    const char* ending=argc>1?argv[1]:"";
     std::wstring system=env(L"SystemRoot")+L"\\System32\\avrt.dll";
     // 1. Which avrt.dll did the loader bind to ds.exe-style static imports? The proxy beside the exe.
     HMODULE bound=GetModuleHandleW(L"avrt.dll");
@@ -64,5 +93,8 @@ int main() {
                 "\"err\":[%lu,%lu,%lu,%lu,%lu,%lu],\"env_redirected\":%s,\"marker_error\":%lu}\n",
                 proxy_first?"true":"false",narrow(bound_path).c_str(),real_distinct?"true":"false",forwarded?"true":"false",
                 h?"true":"false",rh?"true":"false",e1,re1,e2,re2,e5,re5,env_redirected?"true":"false",marker);
+    std::fflush(stdout);
+    if(!std::strcmp(ending,"exit-terminate")) TerminateProcess(GetCurrentProcess(),7);
+    if(!std::strcmp(ending,"exit-process")) ExitProcess(9);
     return 0;
 }

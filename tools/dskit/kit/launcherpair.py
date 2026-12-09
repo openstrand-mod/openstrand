@@ -21,7 +21,7 @@ for k in ('texts', 'visible', 'lists', 'combos', 'ids'):
     if k in a: a[k] = [one(v) for v in a[k]]
 env = redirect_env(load_profile(), inst)
 # what ds.py adds to a copy's own start: the test proxy refuses a game_thread config without the observer hooks
-env.update(COOP_THREAD_TRACE='1', COOP_BACKGROUND_FPS='2')
+env.update(COOP_THREAD_TRACE='1', COOP_BACKGROUND_FPS='2', **__import__('redirect_support').quiet_env())
 if op == 'start':
     a['exe'] = win(D / 'openstrand.exe')
     a['args'] = ['--dev-direct', '--game-dir', win(inst), '--data-dir', win(inst)] + a.get('args', [])

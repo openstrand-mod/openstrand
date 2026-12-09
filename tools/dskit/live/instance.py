@@ -15,7 +15,8 @@ class Copy:
         self.env, self.host, self.slot, self.profile = env, host, slot, profile
         self.inst, self.peer = env.slot_dir(slot), env.slot_dir(1 - slot)
         self.run_file = env.run_file(slot)
-        self.launch_env = dict(DEFAULT_ENV, **(extra_env or {}))
+        import redirect_support
+        self.launch_env = dict(DEFAULT_ENV, **redirect_support.quiet_env(), **(extra_env or {}))
         self.detector = detectors.Detector(slot)
         self.record = None
 
