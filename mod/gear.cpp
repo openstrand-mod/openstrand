@@ -3,6 +3,7 @@
 #include "../common/hash.h"
 #include "codepins.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #ifdef _WIN32
 #include <windows.h>
@@ -25,7 +26,7 @@ std::string name(const discovery::Sampler& s,uint64_t at){
 // One copy of the fields the walk uses (an entity: vtable, links, flags, mover; a mover: vtable, helper name): one read
 // per entity instead of one per field (live 2026-11-09: about 9 reads a node, ~1000 a second with a full cargo stack).
 // A block that cannot be copied whole (its end on an unreadable page) is read field by field as before.
-struct Block {uint64_t at=0;bool whole=false;unsigned char bytes[0xb8]{};};
+struct Block {uint64_t at=0;bool whole=false;unsigned char bytes[EntityRotation+36]{};};   // up to the end of the world rotation (the pose rides in the same copy)
 static_assert(Mover+8<=sizeof Block::bytes&&HelperName+8<=sizeof Block::bytes&&Flags+8<=sizeof Block::bytes,"block covers the fields");
 bool load(const discovery::Sampler& s,uint64_t at,Block& b){
     b.at=at;
@@ -75,10 +76,56 @@ std::vector<Node> snapshot(const discovery::Sampler& s,uint64_t porter){
         if(!field(s,f.block,0,n.vtable)||!field(s,f.block,Flags,n.flags))continue;
         uint64_t mover=0;Block m;
         if(field(s,f.block,Mover,mover)&&mover&&load(s,mover,m)&&field(s,m,0,n.moverVtable)){uint64_t text=0;if(field(s,m,HelperName,text))n.helper=helperName(s,text);}
+        if(!n.helper.empty()){if(f.block.whole){std::memcpy(n.position.data(),f.block.bytes+EntityPosition,24);std::memcpy(n.rotation.data(),f.block.bytes+EntityRotation,36);n.posed=true;}
+         else n.posed=s.read(n.entity+EntityPosition,n.position.data(),24)&&s.read(n.entity+EntityRotation,n.rotation.data(),36);}
         out.push_back(n);
         if(f.depth<MaxDepth)push(f.block,int(out.size()-1),f.depth+1);
     }
     return out;
+}
+std::optional<Mat44> helperOffset(const Node& ref,const Node& piece){
+    if(!ref.posed||!piece.posed)return std::nullopt;
+    for(auto x:ref.position)if(!std::isfinite(x))return std::nullopt;
+    for(auto x:piece.position)if(!std::isfinite(x))return std::nullopt;
+    for(unsigned i=0;i<9;++i)if(!std::isfinite(ref.rotation[i])||!std::isfinite(piece.rotation[i]))return std::nullopt;
+    // The reference's rows must be a rotation (unit rows), or its frame means nothing.
+    for(unsigned i=0;i<3;++i){double n=0;for(unsigned k=0;k<3;++k)n+=double(ref.rotation[3*i+k])*ref.rotation[3*i+k];if(n<0.9||n>1.1)return std::nullopt;}
+    double d[3];double len=0;
+    for(unsigned k=0;k<3;++k){d[k]=piece.position[k]-ref.position[k];len+=d[k]*d[k];}
+#ifndef MUTANT_GEAR_LOCAL_FAR
+    if(len>MaxLocalOffset*MaxLocalOffset)return std::nullopt;
+#endif
+    Mat44 m{};
+    for(unsigned i=0;i<3;++i){
+        for(unsigned j=0;j<3;++j){
+#ifndef MUTANT_GEAR_LOCAL_ROTATION
+            double r=0;for(unsigned k=0;k<3;++k)r+=double(piece.rotation[3*i+k])*ref.rotation[3*j+k];   // the piece's axis i in the reference's axes
+            m[4*i+j]=float(r);
+#else
+            m[4*i+j]=i==j?1.f:0.f;
+#endif
+        }
+#ifndef MUTANT_GEAR_LOCAL_WORLD
+        double t=0;for(unsigned k=0;k<3;++k)t+=double(ref.rotation[3*i+k])*d[k];   // the offset along the reference's axis i
+        m[12+i]=float(t);
+#else
+        m[12+i]=float(d[i]);
+#endif
+    }
+    m[15]=1.f;
+    return m;
+}
+namespace {
+// The plain-mover entity of the same helper that stands where the helper is: the reference for a customized mover's offset.
+const Node* referenceOn(const std::vector<Node>& nodes,const Node& piece,uint64_t image){
+    for(auto& o:nodes)if(&o!=&piece&&o.parent<0&&o.helper==piece.helper&&o.moverVtable==image+HelperMoverVtable&&(o.flags&FlagVisible))return &o;
+    return nullptr;
+}
+std::optional<Mat44> localOf(const std::vector<Node>& nodes,const Node& n,uint64_t image){
+    if(n.moverVtable!=image+BackpackMoverVtable)return std::nullopt;
+    auto* ref=referenceOn(nodes,n,image);
+    return ref?helperOffset(*ref,n):std::nullopt;
+}
 }
 std::vector<Piece> plan(const std::vector<Node>& nodes,uint64_t image){
     std::vector<Piece> out;std::map<int,int> copied;   // node index -> plan index
@@ -103,7 +150,7 @@ std::vector<Piece> plan(const std::vector<Node>& nodes,uint64_t image){
         bool rooted=n.parent<0||parent!=copied.end();
 #endif
         if(!kind||!mover||!shown||n.helper.empty()||!rooted)continue;
-        copied[i]=int(out.size());out.push_back({n.entity,n.parent<0||parent==copied.end()?-1:parent->second,n.helper});
+        copied[i]=int(out.size());out.push_back({n.entity,n.parent<0||parent==copied.end()?-1:parent->second,n.helper,localOf(nodes,n,image)});
     }
     return out;
 }
@@ -173,7 +220,7 @@ std::vector<Piece> planFor(const std::vector<Node>& nodes,uint64_t image,const W
 #else
         Worn id{helperHash(n.helper),0};
 #endif
-        if(std::find(set.begin(),set.end(),id)!=set.end())out.push_back({n.entity,-1,n.helper});
+        if(std::find(set.begin(),set.end(),id)!=set.end())out.push_back({n.entity,-1,n.helper,localOf(nodes,n,image)});
     }
     // A weapon (after the gear, so the backpack is made first): the chosen one of this porter's weapon entities, hung
     // at the configured helper, or where his own hangs. Off (no helper configured): ignored.
@@ -293,6 +340,14 @@ void Mirror::tick(uint64_t body,uint64_t world,const std::function<std::vector<P
             auto a=keysOf(now),b=keys_;std::sort(a.begin(),a.end());std::sort(b.begin(),b.end());same=a==b;
         }
         if(replan_&&!now.empty())same=false;   // a source was gone when its copy was due: the plan is taken again
+        // The same plan with a moved offset (the porter's baby sways on its mover): the copies follow it.
+#ifndef MUTANT_GEAR_LOCAL_REFRESH
+        if(now==pieces_&&made_.size()==now.size())for(size_t i=0;i<now.size();++i){
+            auto& m=made_[i];if(!m.entity||!now[i].local||!api_.localMatrix||!api_.alive(m.entity))continue;
+            bool moved=!m.local;if(m.local)for(unsigned k=0;k<16;++k)moved=moved||std::fabs((*m.local)[k]-(*now[i].local)[k])>0.005f;
+            if(moved){api_.localMatrix(m.entity,*now[i].local);m.local=now[i].local;}
+        }
+#endif
         if(same||now.empty()){candidate_.clear();stable_=0;}
         else{
             if(now==candidate_)++stable_;else{candidate_=now;stable_=1;}
@@ -342,7 +397,11 @@ void Mirror::tick(uint64_t body,uint64_t world,const std::function<std::vector<P
         uint64_t e=api_.create(resource,at);
         if(!e){++failures_;log_("GEAR refused "+p.helper+(failures_>=MaxFailures?" (giving up)\n":"\n"));continue;}
         api_.attach(e,parent,p.helper);
-        api_.visible(e,shown);made_[next_]={e,shown};
+        api_.visible(e,shown);made_[next_]={e,shown,{}};
+#ifndef MUTANT_GEAR_LOCAL_SKIP
+        if(p.local&&api_.localMatrix){api_.localMatrix(e,*p.local);made_[next_].local=p.local;
+            log_("GEAR "+p.helper+" placed by the porter's own offset ("+std::to_string(int((*p.local)[12]*1000))+","+std::to_string(int((*p.local)[13]*1000))+","+std::to_string(int((*p.local)[14]*1000))+" mm in the helper's frame)\n");}
+#endif
         if(next_+1==pieces_.size())log_("GEAR "+std::to_string(made())+" pieces on the body\n");
     }
     for(auto& m:made_)if(m.entity&&m.shown!=shown){
@@ -516,12 +575,15 @@ Api nativeApi(discovery::Sampler& s,std::function<void(const std::string&)> log)
         {"remove entity",0x2361c20,{0xe9,0x7b,0xae,0xfe,0xff}},
         {"set parent and attach",0x234ceb0,{0x48,0x85,0xc9,0x0f,0x84,0xd8,0,0,0,0x53,0x56,0x57,0x48,0x83,0xec,0x50,0x48,0x8b,0x05,0x69,0x41,0xc1,0x02,0x48,0x33,0xc4,
                     0x48,0x89,0x44,0x24,0x48,0x48,0x8b,0xfa,0x48,0xc7,0x44,0x24,0x20,0,0,0,0,0x48,0x8b,0xd9,0x49,0x8b,0xd0,0x48,0x8d,0x4c,0x24,0x20,
-                    0x41,0x0f,0xb6,0xf1,0xe8,0x11,0xdb,0x5b,0xff}}};
+                    0x41,0x0f,0xb6,0xf1,0xe8,0x11,0xdb,0x5b,0xff}},
+        // AttachToEntityMover_ExportedSetLocalMatrix (the copy's plain helper mover keeps its matrix at mover+0x60, flag +0xa0).
+        {"set local matrix",SetLocalMatrixCall,{0x48,0x83,0xec,0x18,0x48,0x85,0xc9,0x74,0x7e,0xc5,0xf8,0x10,0x02,0xc5,0xfa,0x7f,0x41,0x60,0xc5,0xf8,0x10,0x4a,0x10,0xc5,0xfa,0x7f,0x49,0x70,0xc5,0xf8,0x10,0x42}}};
     static codepins::Once checkedPins;checkedPins.require(s,entries,"gear functions");   // once per image (codepins.h), not a scan of the code
     using AttachFn=void(*)(uint64_t,uint64_t,const char*,bool);using VisibleFn=void(*)(uint64_t,bool);
     auto get=reinterpret_cast<puppet::GetResourceFn>(s.base+entries[0].rva);auto create=reinterpret_cast<puppet::CreateFn>(s.base+entries[1].rva);
     auto visible=reinterpret_cast<VisibleFn>(s.base+entries[2].rva);auto remove=reinterpret_cast<puppet::RemoveFn>(s.base+entries[3].rva);
     auto attach=reinterpret_cast<AttachFn>(s.base+entries[4].rva);
+    using LocalFn=void(*)(uint64_t,const float*);auto setLocal=reinterpret_cast<LocalFn>(s.base+entries[5].rva);
     // Identity of each made piece: its vtable and resource reference when made.
     struct Made{uint64_t vtable=0,resourceRef=0;};auto made=std::make_shared<std::map<uint64_t,Made>>();
     auto* sp=&s;auto carriers=std::make_shared<std::vector<std::unique_ptr<EmptyCarrier>>>();   // kept for the process
@@ -567,10 +629,35 @@ Api nativeApi(discovery::Sampler& s,std::function<void(const std::string&)> log)
         return e;};
     a.attach=[identity,attach](uint64_t e,uint64_t parent,const std::string& helper){require(identity(e),"gear piece identity changed");attach(e,parent,helper.c_str(),false);};
     a.visible=[identity,visible](uint64_t e,bool on){if(identity(e))visible(e,on);};
+    // Only a made piece whose mover is the plain helper mover the attach call installed.
+    a.localMatrix=[identity,setLocal,sp](uint64_t e,const Mat44& m){
+        uint64_t mover=0,v=0;
+        if(!identity(e)||!q(*sp,e+Mover,mover)||!mover||!q(*sp,mover,v)||v!=sp->base+HelperMoverVtable)return;
+        setLocal(mover,m.data());};
     a.remove=[identity,made,remove,backpack](uint64_t e){if(identity(e)){backpack->removed(e);puppet::invokeRemove(remove,e);made->erase(e);}};
     a.alive=identity;
     a.sourceValid=[sp](uint64_t source,uint64_t porter){return sourceWorn(*sp,porter,source);};
     return a;
 #endif
+}
+std::vector<std::string> describeBody(const discovery::Sampler& s,uint64_t body,uint64_t image,
+    const std::function<std::optional<std::array<double,3>>(uint64_t)>& position){
+    std::vector<std::string> rows;auto nodes=snapshot(s,body);std::map<std::string,std::array<double,3>> first;
+    auto hex=[](uint64_t v){char b[24];std::snprintf(b,sizeof b,"%llx",(unsigned long long)v);return std::string(b);};
+    auto cls=[&](uint64_t vt){return vt==image+EntityVtable?std::string("Entity"):vt==image+BackpackVtable?std::string("Backpack"):vt==image+WeaponVtable?std::string("Weapon"):"vt "+hex(vt>=image?vt-image:vt);};
+    auto mover=[&](uint64_t vt){return vt==0?std::string("none"):vt==image+HelperMoverVtable?std::string("plain"):vt==image+BackpackMoverVtable?std::string("customized"):"vt "+hex(vt>=image?vt-image:vt);};
+    for(size_t i=0;i<nodes.size();++i){
+        auto& n=nodes[i];std::string row="GEARBODY "+std::to_string(i)+" entity "+hex(n.entity)+" class "+cls(n.vtable)+" parent "+(n.parent<0?std::string("body"):std::to_string(n.parent))
+            +" helper "+(n.helper.empty()?std::string("-"):n.helper)+" mover "+mover(n.moverVtable)+" visible "+((n.flags&FlagVisible)?"1":"0");
+        if(auto p=position?position(n.entity):std::nullopt){
+            char b[96];std::snprintf(b,sizeof b," at %.2f,%.2f,%.2f",(*p)[0],(*p)[1],(*p)[2]);row+=b;
+            if(!n.helper.empty()){auto it=first.find(n.helper);
+                if(it==first.end())first[n.helper]=*p;
+                else{std::snprintf(b,sizeof b," offset from the first on this helper %.2f,%.2f,%.2f",(*p)[0]-it->second[0],(*p)[1]-it->second[1],(*p)[2]-it->second[2]);row+=b;}}
+        }
+        rows.push_back(row);
+    }
+    if(rows.empty())rows.push_back("GEARBODY nothing under that body");
+    return rows;
 }
 }

@@ -388,6 +388,13 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
             auto nodes=gearNodes(anchor.entity);
             ownBackpack=0;for(auto& n:nodes)if(n.parent<0&&n.vtable==sampler->base+mod::gear::BackpackVtable){ownBackpack=n.entity;break;}
             auto mine=mod::gear::worn(nodes,sampler->base);
+            if(config.othersLooks){
+                auto readLooks=mod::looks::read(*sampler,anchor.entity);
+                // Said once per loss: a porter whose outfit cannot be read sends no looks (with or without gear).
+                if(!readLooks&&!looksUnreadNoted){looksUnreadNoted=true;note("LOOKS this porter's outfit cannot be read (porter, inventory or streaming control do not check out); no looks are sent\n");}
+                if(readLooks)looksUnreadNoted=false;
+                others->outfits(readLooks,now);   // goes out with the set below, also when that set is empty
+            }
             if(auto sent=others->wears(mine,now))note(("GEAR "+std::to_string(sent)+" events of this porter's "+std::to_string(mine.size())+" pieces -> other players\n").c_str());}
         stages.enter("gear mirror",mod::nowUs());
         std::vector<mod::gear::Wearer> wearers;
@@ -406,6 +413,26 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
         gearPorter=anchor.entity;
         gears->hold(!settled);   // no copy is made from the porter's gear while an event is on or just over
         gears->tick(anchor.entity,wearers);
+        tickLooks(anchor.entity,othersAway,now);
+    }
+    // The looks other players sent, on their bodies (config others_looks; looks.h): the suit colour, the exos variation, the
+    // cap and the glasses, one step per body every 250 ms. Not while the bodies are away for an event.
+    void Runtime::tickLooks(uint64_t porter,bool away,uint64_t now) {
+        if(!config.othersLooks||!otherBodies){if(looksDress&&looksDress->size()&&looksApi)looksDress->tick({},*looksApi,now,{});return;}
+        if(!looksDress)looksDress=std::make_unique<mod::looks::Dressers>();
+#ifndef MOD_FAKE_NETWORK
+        if(!looksApi&&!looksFailed){
+            try{looksApi=std::make_unique<mod::looks::Api>(mod::looks::nativeApi(*sampler,[this]{return gearPorter;}));note("LOOKS native calls checked\n");}
+            catch(const std::exception& e){looksFailed=true;note((std::string("LOOKS unavailable: ")+e.what()+"\n").c_str());}
+        }
+#endif
+        if(!looksApi||!porter)return;
+        std::vector<mod::looks::Dressers::Wearer> wearers;
+        if(!away)for(auto& v:othersShown){
+            mod::looks::Dressers::Wearer w;w.key=v.id;w.body=otherBodies->entity(v.id);w.looks=v.outfit;
+            auto body=w.body;w.heads=[this,body]{return mod::looks::headsOf(*sampler,body);};
+            wearers.push_back(std::move(w));}
+        looksDress->tick(wearers,*looksApi,now,[this](const std::string& row){note(row.c_str());});
     }
     void Runtime::tickBodies(uint64_t now) {
         // The other players' bodies, and what is drawn on them, once per game-thread tick.

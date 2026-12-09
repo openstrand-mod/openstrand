@@ -748,6 +748,8 @@ struct Runtime final {
     // One mirror per body (gear.h, Mirrors): key 0 is the partner's own body, a player's id another player's body
     // (config others_gear: what that player wears, as that player sent it).
     std::filesystem::path gearCommand;std::unique_ptr<mod::gear::Mirrors> gears;bool gearOn=false;uint64_t gearPorter=0;
+    // Other players' looks on those bodies (config others_looks; looks.h): one dress per body, the game's calls checked once.
+    std::unique_ptr<mod::looks::Dressers> looksDress;std::unique_ptr<mod::looks::Api> looksApi;bool looksFailed=false,looksUnreadNoted=false;
 #ifdef MOD_FAKE_NETWORK
     // The fake world's gear: this porter has a backpack and a wrist cuff as direct children, each shown or hidden
     // (mod_test_set_gear), and the engine's side is a table of the pieces the mod made.
@@ -759,6 +761,7 @@ struct Runtime final {
     // Is the body visible, and where: nothing while it cannot be read (no piece is ever made at an unreadable place).
     std::optional<mod::gear::Site> gearSite(uint64_t body);
     void makeGears(mod::gear::Api api);
+    void tickLooks(uint64_t porter,bool away,uint64_t now);
     // Where the copy of a backpack is (the cases hang on it). The fake world's copies have no place of their own: the body's.
     mod::Pose packPose(uint64_t pack,uint64_t body);
     uint32_t gearChurnMode=0,gearChurnLeft=0;uint64_t gearChurnAt=0;

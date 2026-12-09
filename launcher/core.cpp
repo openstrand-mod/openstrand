@@ -164,7 +164,7 @@ std::string config(const Session& s) {
 #endif
 #ifndef MUTANT_GROUP_NO_GEAR
             // What other players wear and carry, on their bodies (../mod/README.md, "Other players' gear and carried cases").
-            +",\"others_gear\":true,\"others_carry\":"+std::to_string(GroupCarried)
+            +",\"others_gear\":true,\"others_looks\":true,\"others_carry\":"+std::to_string(GroupCarried)
 #endif
             +",\"relay\":\""+relayAddress(s)+"\",\"relay_key\":\""+key+"\",\"player_id\":"+std::to_string(s.playerId)
 #ifndef MUTANT_GROUP_PAIRS
