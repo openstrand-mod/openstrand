@@ -57,6 +57,15 @@ struct Sam {uint64_t player=0;Vec3 at{};bool able=true;};   // a live player's p
 // this game last saw the authority change (0: never); threats: per player the score and when it was last raised.
 struct Entry {uint64_t player=0,heardAt=0,candidate=0,candidateSince=0,pin=0;uint8_t epoch=0;uint32_t handovers=0,claims=0;
     uint64_t group=0,changedAt=0,prev=0,spawn=0;double reach=0;std::map<uint64_t,std::pair<double,uint64_t>> threats;};   // spawn: the trap spawn that tracked it (0: none, the world's)   // prev: the authority before this one (0: none): its last word on a member that fell as it changed hands still counts
+// What a member's camp says about a hand-over by proximity (authority_camp.h gateFor; Stranded Together's camp-level rules, TrollTaylor, pinned commit
+// 937adbe, native/mod/enemy_rules.hpp CampDecide). Table::decide takes one as an optional last argument; none: the member-level rules above.
+//   at: the places of the camp's standing members: a Sam's distance is to the nearest of them (empty: the member's own place);
+//   engageM, marginM, keepMs: replace EngageM, HysteresisM and MinKeepMs (the camp's spread scales the first two);
+//   blockNearer: no hand-over because a Sam is merely nearer (the camp is alerted, held after its last change, flapping, its authority paused);
+//   blockThreat: a hit does not hand it over either (only flapping sets it); holdStale: a silent authority is kept (its game is paused).
+// A Sam that cannot be fought (unable), a pin and the first claim of an unheld member are never blocked.
+struct CampGate {std::vector<std::array<double,3>> at;double engageM=EngageM,marginM=HysteresisM;uint64_t keepMs=MinKeepMs;
+    bool blockNearer=false,blockThreat=false,holdStale=false;const char* why="";};
 enum class Why : uint8_t {None,Nearer,Stale,Pinned,Threat,Unable,First};
 const char* name(Why);
 // A STEER pose claims or refreshes a member's authority only from a player this game knows (on its roster); a hand-over at any
@@ -83,7 +92,10 @@ public:
     // This game's turn: claim the member when its Sam is the one the member engages (or the authority went silent and
     // this game is the nearest other able live one, a lab pin names it, or nobody held it yet). place: the member's authoritative place
     // (nullopt: not known); sams: every live player's porter, this game's own included.
-    Why decide(uint64_t key,const std::optional<Vec3>& place,const std::vector<Sam>& sams,uint64_t self,uint64_t now);
+    // gate: the member's camp's say (CampGate), none for the member-level rules.
+    Why decide(uint64_t key,const std::optional<Vec3>& place,const std::vector<Sam>& sams,uint64_t self,uint64_t now,const CampGate* gate=nullptr);
+    // When any member of `group` (a trap's or a camp's, Entry::group; 0: none) last changed hands as this game saw it: 0 when none did.
+    uint64_t lastChange(uint64_t group) const;
     // Whether `player` was the authority until less than `ms` ago (a member that fell there as it changed hands).
     bool justLeft(uint64_t key,uint64_t player,uint64_t now,uint64_t ms) const {auto e=find(key);
 #ifndef MUTANT_AUTHORITY_LEFT_ANY

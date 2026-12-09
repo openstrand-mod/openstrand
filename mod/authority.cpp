@@ -69,12 +69,27 @@ void Table::heard(uint64_t key,uint64_t from,uint8_t epoch,uint64_t now){
     if(from!=e.player){++e.handovers;e.changedAt=now;e.prev=e.player;}
     e.player=from;e.epoch=epoch;e.heardAt=now;e.candidate=0;
 }
-Why Table::decide(uint64_t key,const std::optional<Vec3>& place,const std::vector<Sam>& sams,uint64_t self,uint64_t now){
+uint64_t Table::lastChange(uint64_t group) const {
+    uint64_t t=0;if(!group)return 0;
+    for(const auto& kv:t_)if(kv.second.group==group)t=std::max(t,kv.second.changedAt);
+    return t;
+}
+Why Table::decide(uint64_t key,const std::optional<Vec3>& place,const std::vector<Sam>& sams,uint64_t self,uint64_t now,const CampGate* cg){
     auto it=t_.find(key);if(it==t_.end())return Why::None;
     Entry& e=it->second;
     if(e.player==self)e.heardAt=now;   // this game never finds itself silent
     if(e.pin){if(e.pin==self&&e.player!=self){claim(e,self,now);return Why::Pinned;}return Why::None;}
-    auto dist=[&](const Sam& s){return place?std::hypot(s.at[0]-(*place)[0],s.at[1]-(*place)[1]):0.0;};
+    // A camp's Sam distance is to its nearest standing member (the camp engages as a whole), else to the member itself.
+    auto dist=[&](const Sam& s){
+#ifndef MUTANT_AUTHORITY_CAMP_OWN_PLACE
+        if(cg&&!cg->at.empty()){double b=std::numeric_limits<double>::infinity();for(const auto& a:cg->at)b=std::min(b,std::hypot(s.at[0]-a[0],s.at[1]-a[1]));return b;}
+#endif
+        return place?std::hypot(s.at[0]-(*place)[0],s.at[1]-(*place)[1]):0.0;};
+    const double engageDefault=
+#ifndef MUTANT_AUTHORITY_CAMP_FIXED_ENGAGE
+        cg?cg->engageM:
+#endif
+        EngageM;
     auto usable=[&](const Sam& s){
 #ifndef MUTANT_AUTHORITY_UNABLE_CANDIDATE
         return s.able;
@@ -112,7 +127,7 @@ Why Table::decide(uint64_t key,const std::optional<Vec3>& place,const std::vecto
     auto eff=[&](const Sam& s){return dist(s)-ThreatM*threatOfSam(s)+spread(s);};
     auto better=[&](const Sam* a,const Sam& b){if(!a)return true;const double x=eff(*a),y=eff(b);return y<x||(y==x&&b.player<a->player);};
     // Who can be fought and is near enough: within EngageM, or a recent hitter within ThreatReachM.
-    auto candidate=[&](const Sam& s,double engage=EngageM){
+    auto candidate=[&](const Sam& s,double engage){
         if(!usable(s))return false;
 #ifndef MUTANT_AUTHORITY_FAR_TAKES
         const double d=dist(s);
@@ -140,6 +155,10 @@ Why Table::decide(uint64_t key,const std::optional<Vec3>& place,const std::vecto
         if(now<e.candidateSince+HoldMs)return Why::None;
 #endif
         claim(e,self,now);return Why::First;}
+#ifndef MUTANT_AUTHORITY_CAMP_PAUSE_STALE
+    // The authority's game is paused (its pause menu, map or system pause): silence is not abandonment, it stays hers (the camp gate says for how long).
+    if(cg&&cg->holdStale&&e.player!=self&&now>e.heardAt+StaleMs){e.candidate=0;return Why::None;}
+#endif
 #ifndef MUTANT_AUTHORITY_NEVER_STALE
     if(e.player!=self&&now>e.heardAt+StaleMs){   // the authority went silent: the nearest other live game takes it
         const Sam* best=nullptr;for(const auto& s:sams)if(s.player!=e.player&&usable(s)&&better(best,s))best=&s;
@@ -158,9 +177,13 @@ Why Table::decide(uint64_t key,const std::optional<Vec3>& place,const std::vecto
     if(!seen&&e.player!=self){e.candidate=0;return Why::None;}
 #endif
     const Sam* best=nullptr;
-    for(const auto& s:sams)if(candidate(s)&&better(best,s))best=&s;
+    for(const auto& s:sams)if(candidate(s,engageDefault)&&better(best,s))best=&s;
 #ifndef MUTANT_AUTHORITY_NO_HYSTERESIS
-    double margin=HysteresisM;
+    double margin=
+#ifndef MUTANT_AUTHORITY_CAMP_FIXED_MARGIN
+        cg?cg->marginM:
+#endif
+        HysteresisM;
 #else
     double margin=0;
 #endif
@@ -175,6 +198,9 @@ Why Table::decide(uint64_t key,const std::optional<Vec3>& place,const std::vecto
 #ifndef MUTANT_AUTHORITY_THREAT_NONE
     hit=!unable&&threatOfSam(*best)>(cur?threatOfSam(*cur):0.0)&&!(dist(*best)+margin<(cur?dist(*cur):1e18));
 #endif
+#ifndef MUTANT_AUTHORITY_CAMP_NO_BLOCK
+    if(cg&&!unable&&((!hit&&cg->blockNearer)||(hit&&cg->blockThreat))){e.candidate=0;return Why::None;}
+#endif
     if(e.candidate!=best->player){e.candidate=best->player;e.candidateSince=now;}
 #ifndef MUTANT_AUTHORITY_NO_HOLD
 #ifndef MUTANT_AUTHORITY_THREAT_SLOW_HOLD
@@ -187,7 +213,13 @@ Why Table::decide(uint64_t key,const std::optional<Vec3>& place,const std::vecto
     // Just handed over: a mere 'nearer' waits (a hit, an unable Sam, silence and a pin do not).
 #ifndef MUTANT_AUTHORITY_NO_MINKEEP
 #ifndef MUTANT_AUTHORITY_MINKEEP_ALL
-    if(!hit&&!unable&&e.changedAt&&now<e.changedAt+MinKeepMs)return Why::None;
+    if(!hit&&!unable&&e.changedAt&&now<e.changedAt+
+#ifndef MUTANT_AUTHORITY_CAMP_FIXED_KEEP
+        (cg?std::max(MinKeepMs,cg->keepMs):MinKeepMs)
+#else
+        MinKeepMs
+#endif
+        )return Why::None;
 #else
     if(e.changedAt&&now<e.changedAt+MinKeepMs)return Why::None;   // the mutant: it also holds back a hit and an unable Sam
 #endif
