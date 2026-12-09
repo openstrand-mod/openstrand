@@ -48,8 +48,8 @@ test: hostfinish-test
 hostfinish-transfer-test:
 	$(MAKE) -C ../launcher hostfinish-test
 .PHONY: hostfinish-transfer-test
-SRC += cutscene.cpp cutscene_game.cpp cutscene_native.cpp mod_runtime_cutscene.cpp cutstate.cpp cutnames.cpp cutfollow.cpp ordertimers.cpp mod_runtime_timers.cpp
-HEADERS += cutfollow.h ordertimers.h cutscene.h cutscene_game.h cutstate.h cutnames.h ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc
+SRC += cutscene.cpp cutscene_game.cpp cutscene_native.cpp mod_runtime_cutscene.cpp cutstate.cpp cutnames.cpp cutfollow.cpp missionsteps.cpp ordertimers.cpp mod_runtime_timers.cpp
+HEADERS += cutfollow.h missionsteps.h ordertimers.h cutscene.h cutscene_game.h cutstate.h cutnames.h ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc
 SRC += handin_gate.cpp handin_native.cpp mod_runtime_handin.cpp
 HEADERS += handin_gate.h
 SRC += earlyfinish.cpp
@@ -181,6 +181,15 @@ cutfollow-test: build/cutfollow-test
 	./build/cutfollow-test
 	python3 -B mutants.py --sources "$(CUTFOLLOW_SRC)" --prefix build/mutant-cutfollow- $(CUTFOLLOW_MUTANTS)
 test: cutfollow-test
+MISSIONSTEPS_SRC = missionsteps_test.cpp missionsteps.cpp discovery.cpp groupevents.cpp $(CODEPATCH_LIB)
+MISSIONSTEPS_MUTANTS = MISSIONSTEPS_SAID MISSIONSTEPS_PENDING MISSIONSTEPS_RATE MISSIONSTEPS_SAID_BOUND MISSIONSTEPS_ENTRY
+build/missionsteps-test: $(MISSIONSTEPS_SRC) missionsteps.h codepins.h discovery.h groupevents.h codepatch.h | build
+	$(CXX) $(FLAGS) $(MISSIONSTEPS_SRC) -o $@
+.PHONY: missionsteps-test
+missionsteps-test: build/missionsteps-test
+	./build/missionsteps-test
+	python3 -B mutants.py --sources "$(MISSIONSTEPS_SRC)" --prefix build/mutant-missionsteps- $(MISSIONSTEPS_MUTANTS)
+test: missionsteps-test
 CUTNAMES_SRC = cutnames_test.cpp cutnames.cpp cutscene_game.cpp cutstate.cpp discovery.cpp cutscenevote.cpp groupevents.cpp
 CUTNAMES_MUTANTS = CUTNAMES_KINDS CUTNAMES_CUTS
 build/cutnames-test: $(CUTNAMES_SRC) cutnames.h cutstate.h cutscene_game.h cutscenevote.h ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc | build
