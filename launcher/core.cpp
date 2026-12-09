@@ -188,6 +188,7 @@ std::string config(const Session& s) {
 #ifndef MUTANT_GROUP_NO_VEHICLES
             +",\"others_vehicles\":true"   // other players' trucks and bikes, and riding along (J)
             +",\"others_carts\":true"      // the floating carriers other players tow
+            +",\"others_collision\":true,\"ride_camera\":true,\"save_guard\":true"   // other players' bodies stop you, a passenger's ride camera, no save while riding (../mod/collide.h, ridecam.h, saveguard.h; not run live)
 #endif
 #if !defined(MUTANT_GROUP_NO_PINGS)&&!defined(MUTANT_GROUP_PAIRS)   // pings need the broadcast mode: the mod refuses them over pairs
             +",\"group_pings\":true"   // B pings where this porter stands, L likes the nearest player, through the relay

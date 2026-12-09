@@ -28,9 +28,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 |---|---:|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 56 | 0 | 0 | 0 | 0 | 56 |
 | [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 47 | 2 | 13 | 6 | 1 | 69 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 50 | 2 | 13 | 6 | 1 | 72 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 115 | 2 | 13 | 6 | 2 | 138 |
+| All | 118 | 2 | 13 | 6 | 2 | 141 |
 
 ## New — please test
 
@@ -301,6 +301,12 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
   - Task: Check the `mercy` option on a real catch (it acts only on a catch and was not checked live).
 - **Death animation for other players (`others_death_pose`)** (id `others-death-pose`): In development; needs two PCs. [status](../STATUS.md#others-death-pose) · [record](VERIFICATION.md#group-play-polish-other-players-death-animation)
   - Task: Run a real death again with the game-free fix (a hidden player whose presence says Down collapses where he was last seen); the first live death showed nothing to the watcher, and the collapse clip and the lying pose on slopes are unknown.
+- **Other players' bodies stop you (`others_collision`)** (id `others-collision`): In development; needs two PCs. [status](../STATUS.md#others-collision) · [record](VERIFICATION.md#vehicles-in-group-play)
+  - Task: Walk into another player's shown body in both games (built and tested without a game; not run live): whether the capsule blocks you (group 1 or the partner's 3), whether you are offered no Climb over it, and that no invisible pillar stays where a player left or went into a vehicle.
+- **A passenger's camera follows the vehicle (`ride_camera`)** (id `ride-camera`): In development; needs two PCs. [status](../STATUS.md#ride-camera) · [record](VERIFICATION.md#vehicles-in-group-play)
+  - Task: Ride along on a truck, a bike and a roadster and check the camera is the game's ride camera and does not stop at the vehicle's walls (built and tested without a game; not run live); whether the on-road variant is needed (the wheels-on-road check is not called).
+- **A save never records a rider at the seat (`save_guard`)** (id `save-guard`): In development; needs two PCs. [status](../STATUS.md#save-guard) · [record](VERIFICATION.md#vehicles-in-group-play)
+  - Task: Save (pause menu Save, then an autosave) while riding along and check the ride ends first and the file has the porter on the ground beside the vehicle (built and tested without a game; not run live): whether replacing the save system's kick vtable entry works and whether autosaves are still taken.
 - **Quick chat wheel, hold X (`quick_chat`)** (id `quick-chat`): In development; needs two PCs. [status](../STATUS.md#quick-chat) · [record](VERIFICATION.md#quick-chat-in-group-play)
   - Task: Run quick chat in the real game: the wheel on the game's telop, picking a line and the line over the sender's name tag are unrun.
 - **Proximity voice chat (rule `voice`)** (id `voice`): In development; needs two PCs. [status](../STATUS.md#voice) · [record](VERIFICATION.md#proximity-voice-chat)
@@ -376,7 +382,7 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
 - **Native custom orders: an order at a terminal with its cargo, handed in at another** (id `native-orders`): Planned; needs the game. [status](../STATUS.md#native-orders) · [reference](reference/features/route-challenges.md#planned-extensions)
   - Task: Research creating an order at runtime: the order cargo, the order's state, the terminal's list, hand-in rewards and save effects.
 - **Hostile mode: cargo knocked off, blocking, the game's tackle** (id `hostile-contact`): Planned; needs the game. [status](../STATUS.md#hostile-contact) · [roadmap](ROADMAP.md#jobs-and-strandbox)
-  - Task: Research a shove through the game's own tackle (other players' bodies have no collision or damage component), then design taking cargo another runner dropped (the handover path) and blocking the line with structures (free build).
+  - Task: Research a shove through the game's own tackle (other players' bodies get a collision capsule from `others_collision` but no damage component; whether it can carry a shove is not tested), then design taking cargo another runner dropped (the handover path) and blocking the line with structures (free build).
 - **Hostile mode: blood and cargo damage and knock-downs between players** (id `hostile-hits`): Planned; needs two PCs. [status](../STATUS.md#hostile-hits) · [reference](reference/features/jobs.md#phase-3-hostile-mode)
   - Task: Research a fair way to apply a hit to another player's porter (blood, cargo damage, a knock-down); none is allowed between players until one is found.
 - **One colour per player (`player_colours`; not drawn in the game yet)** (id `player-colours`): In development; needs the game. [status](../STATUS.md#player-colours) · [record](VERIFICATION.md#one-colour-per-player-in-group-play)

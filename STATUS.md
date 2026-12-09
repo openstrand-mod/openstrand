@@ -45,9 +45,9 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 |---|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 0 | 21 | 35 | 0 | 56 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 29 | 27 | 19 | 75 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 29 | 30 | 19 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 58 | 62 | 19 | 182 |
+| All | 43 | 58 | 65 | 19 | 185 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -220,6 +220,9 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 | <a id="hostile-ambushes"></a>Hostile mode: ambushes | Post-story | Planned | — | [reference](docs/reference/features/jobs.md#phase-3-hostile-mode) |
 | <a id="hostile-hits"></a>Hostile mode: blood and cargo damage and knock-downs between players | Post-story | Planned | — | [reference](docs/reference/features/jobs.md#phase-3-hostile-mode) |
 | <a id="others-death-pose"></a>Death animation for other players (`others_death_pose`) | Both | In development | Partly, 2026-11-22 | [record](docs/VERIFICATION.md#group-play-polish-other-players-death-animation) |
+| <a id="others-collision"></a>Other players' bodies stop you (`others_collision`) | Both | In development | — | [record](docs/VERIFICATION.md#vehicles-in-group-play) |
+| <a id="ride-camera"></a>A passenger's camera follows the vehicle (`ride_camera`) | Both | In development | — | [record](docs/VERIFICATION.md#vehicles-in-group-play) |
+| <a id="save-guard"></a>A save never records a rider at the seat (`save_guard`) | Both | In development | — | [record](docs/VERIFICATION.md#vehicles-in-group-play) |
 | <a id="player-colours"></a>One colour per player (`player_colours`; not drawn in the game yet) | Both | In development | — | [record](docs/VERIFICATION.md#one-colour-per-player-in-group-play) |
 | <a id="quick-chat"></a>Quick chat wheel, hold X (`quick_chat`) | Both | In development | — | [record](docs/VERIFICATION.md#quick-chat-in-group-play) |
 | <a id="voice"></a>Proximity voice chat (rule `voice`) | Both | In development | — | [record](docs/VERIFICATION.md#proximity-voice-chat) |

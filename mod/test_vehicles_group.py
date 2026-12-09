@@ -24,6 +24,7 @@ from fakeworld import free_port, Game, KEY, oracle_for, run, wait_ready
 ROOT=Path(__file__).resolve().parent
 oracle=oracle_for('vehicles-group')
 def rider(g):return g.status()['rider']
+def coll(g):return g.status()['collision']
 def near(a,b,tolerance):return all(abs(x-y)<=tolerance for x,y in zip(a,b))
 
 def vehicles(library,world):
@@ -34,7 +35,7 @@ def vehicles(library,world):
         games=[];before=os.environ.get('XDG_STATE_HOME')
         try:
             wait_ready(server)
-            for name,at,player,extra in [('Ann',(14,20,30),1,{'virtual_pad':True,'others_vehicles':True,'rider_pose':True,'vehicle_push':True}),
+            for name,at,player,extra in [('Ann',(14,20,30),1,{'virtual_pad':True,'others_vehicles':True,'rider_pose':True,'vehicle_push':True,'others_collision':True,'ride_camera':True,'save_guard':True}),
                                          ('Bob',(10,20,30),2,{'others_vehicles':True})]:
                 os.environ['XDG_STATE_HOME']=str(root/('state-'+name))
                 g=Game(folder,library,name,at,player,0,relay,extra)
@@ -43,6 +44,14 @@ def vehicles(library,world):
                 games.append(g)
             a,b=games
             def key(g,script):(g.root/'pad.script').write_text(f'pad {g.lib.mod_test_run_stamp().decode()}\n'+script)
+            # Other players' bodies are solid: Bob on foot 4 m away gets a capsule in Ann's world; inside him it goes out (0.55 m),
+            # and it is back from 0.9 m; far away there is none; Bob's own game (no setting) has none.
+            oracle(run(games,10,lambda:coll(a)['fake_in_world']==1),('no capsule on Bob\'s body 4 m away',coll(a),a.log()[-1500:]))
+            a.place((10.2,20,30));oracle(run(games,6,lambda:coll(a)['fake_in_world']==0),('the capsule stayed under Ann',coll(a)))
+            a.place((11,20,30));oracle(run(games,6,lambda:coll(a)['fake_in_world']==1),('no capsule back at 1 m',coll(a)))
+            a.place((40,20,30));oracle(run(games,6,lambda:coll(a)['fake_in_world']==0),('a capsule on a body 30 m away',coll(a)))
+            oracle(not b.status()['collision']['on'] and b.status()['collision']['attaches']==0,('Bob\'s game has capsules',b.status()['collision']))
+            a.place((14,20,30));run(games,1)
             # Bob drives a truck: Ann's game shows it under him.
             b.lib.mod_test_set_ride_kind(2)
             oracle(run(games,15,lambda:rider(a)['vehicles']==1 and rider(a)['fake_vehicles']==1),('Bob\'s truck never shown',rider(a),a.log()[-1500:]))
@@ -74,6 +83,16 @@ def vehicles(library,world):
             oracle(not r['seated'] and not r['fake_is_vehicle'] and r['stood']==1 and r['fake_mover']==0,('still in the riding pose',r))
             oracle(r['set_down_tries']==2 and r['last_resorts']==0 and near(r['set_down_at'],(7.5,40,30),.05) and near(r['porter'],(7.5,40,30),.05),('not set down on the ground on the other side',r))
             kept=r['kept_out']
+            # Riding again: the ride camera of the truck (parameter 0x2b) is fed; a save's capture job ends the ride first (he is set
+            # down beside the truck), then the kick runs and the job is gone.
+            run(games,1);a.place((7.5,40,30));run(games,1)
+            key(a,'key J 250\nwait 250\n')
+            oracle(run(games,8,lambda:rider(a)['riding']),('never got on again',rider(a),a.log()[-1500:]))
+            oracle(run(games,4,lambda:a.status()['ride_camera']['active'] and a.status()['ride_camera']['fake_parameter']==0x2b),('no ride camera fed',a.status()['ride_camera']))
+            a.lib.mod_test_set_save.argtypes=[c.c_int];a.lib.mod_test_set_save(1)
+            oracle(run(games,8,lambda:not rider(a)['riding'] and a.status()['save_guard']['ride_ends']>=1),('the save did not end the ride',a.status()['save_guard'],a.log()[-1500:]))
+            oracle(run(games,8,lambda:a.status()['save_guard']['fake_job']==0),('the save was never let through',a.status()['save_guard']))
+            oracle(a.status()['save_guard']['fake_holds']>=1 and not a.status()['ride_camera']['active'] and a.status()['ride_camera']['vehicle']==0,('hold or camera state',a.status()['save_guard'],a.status()['ride_camera']))
             # Driving her own bike into the truck: her bike is pushed out of its box (0.45 m in, out by 0.6).
             a.lib.mod_test_set_ride_kind(1);a.place((11.5,40,30))
             oracle(run(games,6,lambda:rider(a)['pushes']>=1 and rider(a)['porter'][0]>=12.05),('the bike drove into the truck',rider(a),a.log()[-1500:]))
@@ -97,7 +116,7 @@ if __name__=='__main__':
     else:
         for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',world)
         # The mutants: the rider never given the game's riding pose; other players' vehicles not solid on foot.
-        for mutant in ('fake-rider-stands.so','fake-vehicles-ghosts.so'):
+        for mutant in ('fake-rider-stands.so','fake-vehicles-ghosts.so','fake-save-off-ignored.so','fake-ridecam-never.so','fake-collision-never.so'):
             r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build'/mutant),'vehicles'],capture_output=True,text=True,timeout=300)
             assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED '+mutant,r.returncode,r.stderr[-800:])
             print('KILLED '+mutant)

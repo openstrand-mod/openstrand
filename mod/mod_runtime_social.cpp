@@ -1219,6 +1219,26 @@ namespace mod_runtime {
         fakeMoverStep();
 #endif
         if(!passengerApi.attach)return;
+        // The ride camera and the save guard (ridecam.h, saveguard.h): each one's game calls and sites checked once.
+        if(config.rideCamera&&!rideCamApi&&!rideCamFailed){
+#ifdef MOD_FAKE_NETWORK
+            rideCamApi=fakeRideCamApi();
+#else
+            try{rideCamApi=mod::ridecam::nativeApi(*sampler,rideCamPub);note("RIDECAM ready: a passenger gets the ride camera of the vehicle he rides\n");}
+            catch(const std::exception& e){rideCamFailed=true;note((std::string("RIDECAM unavailable: ")+e.what()+"\n").c_str());
+                health.unavailable("ride_camera","a passenger keeps the on-foot camera (the game's camera code differs)",mod::nowMs());}
+#endif
+        }
+        if(config.saveGuard&&!saveGuardApi&&!saveGuardFailed){
+#ifdef MOD_FAKE_NETWORK
+            saveGuardApi=fakeSaveGuardApi();
+#else
+            try{saveGuardApi=mod::saveguard::nativeApi(*sampler,saveGuardPub);note("SAVEGUARD ready: a save ends a passenger's ride first\n");}
+            catch(const std::exception& e){saveGuardFailed=true;note((std::string("SAVEGUARD unavailable: ")+e.what()+"\n").c_str());
+                health.unavailable("save_guard","a save while you ride along records you at the seat (the game's save code differs); boarding is refused while saving",mod::nowMs());}
+#endif
+        }
+        mod::saveguard::Phase savePhase;if(config.saveGuard&&saveGuardApi&&saveGuardApi->phase)savePhase=saveGuardApi->phase();
         auto here=anchor.pose.available?std::optional<mod::puppet::Transform>(mod::puppet::transform(anchor.pose)):std::nullopt;
         std::vector<mod::othervehicles::Candidate> cs;
         // Where each one is: where it was last put (the mover's playback target; the entity's own pose lags it by tens of
@@ -1236,6 +1256,16 @@ namespace mod_runtime {
         auto chosen=here?mod::othervehicles::choose(cs,here->position,rider.riding()?1e9:mod::passenger::Reach,rider.riding()?groupRideId:0):std::nullopt;
         mod::passenger::Look l;
         l.permitted=!event&&(rider.riding()||!cache.local.vehicle);
+        if(config.saveGuard&&saveGuardApi){
+            // No boarding while a save is pending or running; a riding porter is put down when a capture is about to read him.
+            l.saveBusy=mod::saveguard::busy(savePhase);
+            l.saveOff=rider.riding()&&(saveGuardPub.wantOff.load()||mod::saveguard::covers(savePhase,saveGuardPub.doneTask.load()));
+#ifdef MOD_MUTANT_SAVE_OFF_IGNORED
+            l.saveOff=false;
+#endif
+            if(l.saveOff)++saveGuardOffs;
+            if(l.key&&l.saveBusy&&!rider.riding())++saveGuardRefusals;
+        }
         auto seat=chosen?mod::passenger::seat(chosen->kind,config.riderPose):std::nullopt;
         l.partnerInTruck=chosen&&seat;l.truck=l.partnerInTruck?chosen->entity:0;
         std::optional<mod::puppet::Transform> at;
@@ -1285,6 +1315,23 @@ namespace mod_runtime {
         if(!rider.riding()){heldSeat.reset();ridden.clear();standRider(anchor.entity);}
         if(rider.riding()&&here&&now>=riderNotedAt+2000){riderNotedAt=now;std::ostringstream o;o<<"PASSENGER riding at "<<here->position[0]<<","<<here->position[1]<<","<<here->position[2];
             if(heldSeat)o<<" seat at "<<seatTarget[0]<<","<<seatTarget[1]<<","<<seatTarget[2]<<(seatMoved?" (held there)":" (not held: the game's hold is off)");o<<"\n";note(o.str().c_str());}
+        if(config.saveGuard&&saveGuardApi){
+            saveGuardPub.riding.store(rider.riding());saveGuardPub.placing.store(false);
+#ifdef MOD_FAKE_NETWORK
+            // The fake world's save: its capture job is kicked each tick through the guard's rule.
+            if(fakeSaveJob.load()){++fakeKicks;if(!fakeGuard.kick(savePhase,saveGuardPub,now)){++fakeKickHolds;}else fakeSaveJob.store(0);}
+#endif
+        }
+        if(config.rideCamera&&rideCamApi){
+            if(rider.riding()&&at&&chosen){
+#ifdef MOD_MUTANT_RIDECAM_NEVER
+                return;
+#endif
+                std::string why;
+                if(!rideCam.feed(anchor.entity,rider.truck(),chosen->kind,*at,*rideCamApi,rideCamPub,now,why)&&!why.empty())noteLimited("ridecam",10000,"RIDECAM "+why+"\n");
+            }
+            else rideCam.stop(rideCamPub);
+        }
         movePassenger();
         keepSeatHeight(anchor,here,at,chosen?chosen->kind:ridden.kind(),l.mover,now);
     }

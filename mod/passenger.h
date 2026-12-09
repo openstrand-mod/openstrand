@@ -25,6 +25,8 @@ struct Look {
     double distance=1e9;           // from this porter to the truck
     bool key=false;                // the passenger key was pressed (an edge)
     uint8_t mover=Free;            // the mover's follow state
+    bool saveOff=false;            // the save guard asks the ride to end (saveguard.h): a save is about to capture this porter
+    bool saveBusy=false;           // a save is pending, queued or being written: no boarding now (saveguard.h)
 };
 enum class Do { Nothing, GetOn, GetOff };
 class Rider {

@@ -793,6 +793,12 @@ struct Runtime final {
     mod::carts::World cartWorld;void forgetCartsAtWorldChange();
     std::function<void(uint64_t,const mod::puppet::Transform&)> keepOut;uint64_t keptOutNoted=0;
     mod::passenger::Rider rider;mod::passenger::Api passengerApi;bool passengerTried=false;mod::marker::KeyEdge passengerEdge;std::optional<std::array<float,3>> seatTest;std::optional<mod::passenger::Seat> heldSeat;uint64_t seatedAt=0;   // heldSeat: a `place` seat being ridden (moved every frame)uint64_t seatedAt=0;
+    // Other players' bodies as solid as a person (config others_collision; collide.h), the passenger's ride camera
+    // (ride_camera; ridecam.h) and the passenger save guard (save_guard; saveguard.h): each one's game calls checked once.
+    std::unique_ptr<mod::collide::Capsules> collide;std::optional<mod::collide::Api> collideApi;bool collideFailed=false;uint64_t collidePorter=0;
+    void tickCollision(const mod::puppet::Anchor& anchor,bool blocked,const std::vector<mod::others::Shown>& shown,uint64_t now);
+    mod::ridecam::Feeder rideCam;mod::ridecam::Published rideCamPub;std::optional<mod::ridecam::Api> rideCamApi;bool rideCamFailed=false;
+    mod::saveguard::Published saveGuardPub;std::optional<mod::saveguard::Api> saveGuardApi;bool saveGuardFailed=false;unsigned saveGuardOffs=0,saveGuardRefusals=0;
     // A rider held at a place (the bike): the place follows the display vehicle. Every tick and every frame between.
     uint64_t heldPorter=0;
     std::array<double,3> seatTarget{};bool seatMoved=false;   // where the held rider was last put, and whether the game took it
@@ -1381,6 +1387,34 @@ struct Runtime final {
         double z=0;fake->mutate([&]{std::memcpy(&z,fake->data.data()+0x60d8,8);});
         auto t=*fakeHeld;if(std::isfinite(fakeRoof)&&z>=fakeRoof)t.position[2]=std::max(t.position[2],fakeRoof);
         fake->mutate([&]{fake->pose(t.position[0],t.position[1],t.position[2],t.rotation.data());});
+    }
+    // The fake world's collision capsules (a capsule per body entity: in the world or not), camera requests and save: what
+    // the mod made and asked, and the test's save (mod_test_set_save: a capture job prepared, kicked by the guard each tick).
+    std::map<uint64_t,std::pair<uint64_t,bool>> fakeCapsules;uint64_t fakeCapsuleNext=0x8000000;unsigned fakeCapsulePlaces=0;
+    unsigned fakeCamWrites=0;uint16_t fakeCamParam=0;std::atomic<int> fakeSaveJob{0};unsigned fakeKicks=0,fakeKickHolds=0;mod::saveguard::Guard fakeGuard;
+    mod::collide::Api fakeCollideApi(){
+        mod::collide::Api a;
+        a.valid=[this](uint64_t body,uint64_t comp){auto it=fakeCapsules.find(body);return it!=fakeCapsules.end()&&it->second.first==comp;};
+        a.attach=[this](uint64_t body,const mod::puppet::Transform&){uint64_t c=fakeCapsuleNext+=0x10;fakeCapsules[body]={c,true};return mod::collide::Made{c,true};};
+        a.place=[this](uint64_t,const mod::puppet::Transform&){++fakeCapsulePlaces;return true;};
+        a.enable=[this](uint64_t c){for(auto& k:fakeCapsules)if(k.second.first==c)k.second.second=true;return true;};
+        a.disable=[this](uint64_t c){for(auto& k:fakeCapsules)if(k.second.first==c)k.second.second=false;return true;};
+        return a;
+    }
+    mod::ridecam::Api fakeRideCamApi(){
+        mod::ridecam::Api a;
+        a.mode=[](uint64_t){return uint64_t(0x7f0000);};
+        a.still=[](uint64_t,uint64_t){return true;};
+        a.write=[this](uint64_t,const mod::ridecam::Feed& f){++fakeCamWrites;fakeCamParam=f.parameter;return true;};
+        a.cameraPoint=[](uint64_t){return std::array<float,3>{0,0,0};};
+        a.onRoad=[](uint64_t){return false;};
+        return a;
+    }
+    mod::saveguard::Api fakeSaveGuardApi(){
+        mod::saveguard::Api a;
+        a.phase=[this]{mod::saveguard::Phase p;if(fakeSaveJob.load()){p.job=true;p.task=0x55;}return p;};
+        a.now=[]{return mod::nowMs();};
+        return a;
     }
     mod::passenger::Api fakePassengerApi(){
         mod::passenger::Api a;

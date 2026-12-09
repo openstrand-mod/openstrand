@@ -333,6 +333,7 @@ MOD_API void mod_test_set_ride_kind(int kind) {std::lock_guard<std::mutex> lock(
 MOD_API void mod_test_set_ground(double z,double cliffX) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
     r.fakeGround=z;r.fakeCliffX=cliffX;}
 MOD_API void mod_test_set_roof(double z) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeRoof=z;}
+MOD_API void mod_test_set_save(int job) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;runtime->fakeSaveJob.store(job);}   // a prepared save capture job (1) or none (0)
 // The test is the relay socket (crowd.h). One datagram from the relay for the client, and the client's
 // next datagram for the relay (returns its size, 0 when there is nothing).
 MOD_API void mod_test_relay_deliver(const unsigned char* bytes,unsigned size) {
@@ -657,6 +658,24 @@ unsigned mod_status(char* out,unsigned cap) {
          o<<",\"fake_is_vehicle\":"<<(r.fakeIsVehicle?"true":"false")<<",\"fake_vehicle_type\":"<<r.fakeVehicleType<<",\"fake_mover\":"<<int(r.fakeMover)<<",\"fake_vehicles\":"<<r.fakeVehicles.size();
 #endif
          o<<"}";}
+        {const auto cn=r.collide?r.collide->counters():mod::collide::Counters{};
+         o<<",\"collision\":{\"on\":"<<(r.config.othersCollision&&r.collideApi?"true":"false")<<",\"made\":"<<(r.collide?r.collide->made():0)<<",\"in_world\":"<<(r.collide?r.collide->inWorld():0)
+          <<",\"attaches\":"<<cn.attaches<<",\"attach_failures\":"<<cn.attachFailures<<",\"enables\":"<<cn.enables<<",\"disables\":"<<cn.disables<<",\"places\":"<<cn.places;
+#ifdef MOD_FAKE_NETWORK
+         size_t fw=0;for(auto& k:r.fakeCapsules)fw+=k.second.second;o<<",\"fake_in_world\":"<<fw;
+#endif
+         o<<"}";}
+        o<<",\"ride_camera\":{\"on\":"<<(r.config.rideCamera&&r.rideCamApi?"true":"false")<<",\"active\":"<<(r.rideCam.active()?"true":"false")<<",\"parameter\":"<<r.rideCam.lastParameter()
+         <<",\"feeds\":"<<r.rideCam.counters().feeds<<",\"write_failures\":"<<r.rideCam.counters().writeFailures<<",\"vehicle\":"<<r.rideCamPub.vehicle.load()
+#ifdef MOD_FAKE_NETWORK
+         <<",\"fake_writes\":"<<r.fakeCamWrites<<",\"fake_parameter\":"<<r.fakeCamParam
+#endif
+         <<"}";
+        o<<",\"save_guard\":{\"on\":"<<(r.config.saveGuard&&r.saveGuardApi?"true":"false")<<",\"ride_ends\":"<<r.saveGuardOffs<<",\"boarding_refused\":"<<r.saveGuardRefusals
+#ifdef MOD_FAKE_NETWORK
+         <<",\"fake_kicks\":"<<r.fakeKicks<<",\"fake_holds\":"<<r.fakeKickHolds<<",\"fake_job\":"<<r.fakeSaveJob.load()
+#endif
+         <<"}";
         o<<",\"group_pull_free\":{\"on\":"<<(r.config.groupPullFree&&r.crowd?"true":"false")<<",\"asked\":"<<r.pullAsked<<",\"received\":"<<r.pullReceived<<",\"helped\":"<<r.pullHelped<<"}";
         o<<",\"group_rescue\":{\"on\":"<<(r.config.groupRescue&&r.crowd?"true":"false")<<",\"asked\":"<<r.rescueAsked<<",\"given\":"<<r.rescueGiven
          <<",\"received\":"<<r.rescueReceived<<",\"refused\":"<<r.rescueRefused<<"}";

@@ -74,6 +74,10 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
   - [Per-item case models for the partner's cargo](#per-item-case-models-for-the-partners-cargo)
   - [Handing equipment over](#handing-equipment-over)
   - [Chiral crystals in the world (collectibles)](#chiral-crystals-in-the-world-collectibles)
+  - [Player collision, the passenger's camera and the save guard](#player-collision-the-passengers-camera-and-the-save-guard)
+    - [Player collision: other players' bodies](#player-collision-other-players-bodies)
+    - [The passenger's camera](#the-passengers-camera)
+    - [The save guard](#the-save-guard)
 - Structures, roads and paths
   - [Structures](#structures)
   - [Structure levels](#structure-levels)
@@ -14123,3 +14127,71 @@ Live check that settles the layout: in a BT or timefall area with crystals in si
 Expected: rows with `entity=crystal` near the visible crystals (`vtable=0x3dec128`), `d=` falling as the porter walks to
 one, and after taking it the row gone and `gone=` up by one (or the entry freed). `crystals unavailable: collectible
 manager vtable differs` or no rows where crystals are visible disproves the layout.
+
+## Player collision, the passenger's camera and the save guard
+
+Three features taken from Stranded Together (TrollTaylor/stranded-together@937adbe): other players' bodies stop the porter
+(`others_collision`, collide.h), a passenger's camera follows the vehicle he rides (`ride_camera`, ridecam.h), and no save
+captures a porter who rides along (`save_guard`, saveguard.h). Their discovery and numbers are theirs; credit rows are in the
+commit and the review reports. **Evidence:** every byte pattern of every address below (60: 20 collision, 26 camera, 10 save,
+the rest the sequence's) was read from the pinned executable (build 13300582, sha 9d5306d7..., 2026-12-09; their virtual
+address minus 0x140000000 is our offset, same build) and found equal, and each call target of the sequences below was
+followed in the code. None of it was run in a game by this tree.
+
+### Player collision: other players' bodies
+
+(from Stranded Together, native/mod/partner_collision.cpp@937adbe and docs/real-partner-body.md section 11)
+
+- Humanoid::Init at `0x373a780` makes the capsule: NewGuid `0x1920CF0`, CreateComponent `0x22B4FC0` (RTTI of CapsuleComponent
+  `0x4B39F70`, name global `0x4B386D0`), AddComponent `0x2348220` (through the thunk `0x2348210`), Configure `0x2446340`, the
+  contact filter `0x3744220` stored at component `+0x70`. Verdict: the call chain from `0x373a7d1` leads to each of these
+  (checked by `nativeApi` before it runs, and refused otherwise).
+- Per tick `SetTransform 0x2446980` and `SetVelocity 0x2446910` (zero), `Disable 0x243A740`, `Enable 0x243A9E0`. Verdict:
+  confirmed. **Disable writes the capsule's place back into the entity**, so the capsule is put at the body first (a test
+  mutant fails without it).
+- The mover resource is copied (type 0 rigid body, layer 10 "Humanoid blocker") with the standing height 4.0 m so the game offers
+  no Climb. The copy has a refcount far above anything the game adds and one reference of ours on its material.
+- **The group** (the partner's was 3): the value Humanoid::Init passes is `vt+0x98` of the entity's resource; for
+  DSPlayerAKukanEntityResource (vtable `0x3D7DCF0`, slot 19) that is the base stub returning 1. Static finding: group 1 is the
+  game's own value for our class. The filter word is `((group|0xff00)<<15)|layer`; only the porter's 7 would be wrong. Live
+  check: is the porter stopped with group 1? If not, the lab verb in `Capsules` takes the partner's 3.
+- Reconciled with the feature list: the hostile-mode note "other bodies have no collision component" described the bodies
+  without this setting; with `others_collision` the body has a capsule (blocking, no damage; whether it can carry a shove is not tested).
+- Unknown: whether the capsule leaves an invisible pillar after a body is removed in a way the gate does not see (the gate takes
+  it out first, while the entity is live); whether the 4.0 m height blocks the porter's own jump onto a vehicle.
+
+### The passenger's camera
+
+(from Stranded Together, native/mod/ride_camera.cpp@937adbe and docs/real-partner-body.md section 24.15)
+
+- The game's ride action writes four things into the porter's DSCameraMode (through the controller `+0x5460`, its `+0x54D0` is
+  the mode plus 0x20): `+0x598` the Around request (parameter 0x2B truck, 0x2C trike/our motorbike, 0x2D roadster/our car,
+  0x2E/0x2F/0x30 when the wheels are on a road), `+0x5BC` = 0xF, `+0x630` the vehicle's camera point (its `+0xA60`, own frame)
+  with the in-vehicle bit of `+0x147B`, and `+0x730` the yaw quaternion with `+0x147F |= 0x60`. Verdict: all 19 camera sites
+  and the three vtable slots confirmed. The kind numbers differ from the partner's, and are mapped by name (trike = our motorbike).
+- The camera's collision cast ignores the entity tree the player is mounted on, else only the player. Two entry detours add the
+  ridden vehicle for his camera only (inert when the feed is older than 250 ms): `FilterIgnorePlayer 0x382FD30` (only for
+  callers inside `0x2660000..0x2700000`) and the camera filter build `0x2698A50`. Verdict: the cast's call at `0x26C8FC1`, the
+  thunk `0x234A690` (a jmp to `0x2380B00`) and the call at `0x2698AEB` lead where the partner says. The entry bytes are whole
+  instructions through 14 and 16 bytes (no rip-relative operand), copied into trampolines (codepatch Rax12 entry patch plus an arena piece).
+- OnRoad `0x2F6B370` is **not called**: the mod has no structured exception handling, and the partner guarded the call against a
+  fault. The plain parameters are fed. Live check: is calling it safe on display vehicles (then the road variants can be used)?
+- The yaw quaternion is the partner's measured Rz(yaw)*Rx(pitch) (not the conjugate), computed from the vehicle's forward row.
+- Unknown: the whole feed (never run here); whether the camera still stops at walls with the filters (the partner's live runs say not).
+
+### The save guard
+
+(from Stranded Together, native/mod/save_guard.cpp@937adbe and docs/real-partner-body.md section 24.12)
+
+- All saves go through the holder `[[0x147C0D6B0]+8]` (type byte `+0xC8`, 0xFF none), the processor `0x14341C350` and the save
+  system's executor `0x143633640`, which prepares the capture job (`S+0x98`, task `S+0xA0`, state 2) and kicks it
+  (`0x14362DB80`) once per frame; the job reads the player entity's transform. Verdict: 10 sites confirmed; the kick is held in
+  the save system's vtable entry `0x143F199F0` (RVA `0x3F199F0`), which holds the kick.
+- **Hook:** the vtable entry is replaced with the mod's own function (`codepatch::slot`, refused unless it holds the kick); no
+  trampoline, no entry patch. While the capture job is prepared and the porter rides (or is being set down) it returns without
+  calling the kick; the game's kick submits the same job a frame later. Delaying the processor is not done (autosaves are dropped
+  by posters that clear a request that is not queued by their next step). Cap 3 s per capture; the post-load save (kind 10, reason
+  0x0F, id `0x43005559`) is never held.
+- Boarding is refused while a request is in the holder, the queue head is in states 1..4 or a job is prepared.
+- Unknown: whether the slot replacement is taken by the save system's frame call (a live check: the SAVEGUARD log row and a held save);
+  whether the executor reads the player's position at the kick or earlier.

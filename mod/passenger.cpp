@@ -9,14 +9,17 @@ namespace mod::passenger {
 Do Rider::tick(const Look& l){
     if(!truck_){
 #ifndef MUTANT_PASSENGER_FAR
-        if(l.key&&l.permitted&&l.partnerInTruck&&l.truck&&l.distance<=Reach&&l.mover==Free){truck_=l.truck;heldSeen_=false;freeLooks_=0;return Do::GetOn;}
+        if(l.key&&l.permitted&&!l.saveBusy&&l.partnerInTruck&&l.truck&&l.distance<=Reach&&l.mover==Free){truck_=l.truck;heldSeen_=false;freeLooks_=0;return Do::GetOn;}
 #else
-        if(l.key&&l.permitted&&l.partnerInTruck&&l.truck){truck_=l.truck;heldSeen_=false;freeLooks_=0;return Do::GetOn;}
+        if(l.key&&l.permitted&&!l.saveBusy&&l.partnerInTruck&&l.truck){truck_=l.truck;heldSeen_=false;freeLooks_=0;return Do::GetOn;}
 #endif
         return Do::Nothing;
     }
     auto off=[&](const char* why){why_=why;truck_=0;heldSeen_=false;return Do::GetOff;};
     if(l.key)return off("the passenger key");
+#ifndef MUTANT_PASSENGER_SAVE_OFF
+    if(l.saveOff)return off("the game is saving");
+#endif
     if(!l.permitted)return off("not permitted here now (game event, link, on a vehicle)");
 #ifndef MUTANT_PASSENGER_STAY
     if(!l.partnerInTruck)return off("the partner got out");
