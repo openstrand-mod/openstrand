@@ -11,6 +11,7 @@
 namespace mod::storyboss {
 namespace bc=ds::broadcast;
 namespace {
+bool isHumanKind(uint8_t k){return k==bc::StoryBossHiggs||k==bc::StoryBossCliff;}
 using ds::relay::detail::put;
 using ds::relay::detail::get;
 constexpr uint16_t UnknownDm=0xffffu;
@@ -251,6 +252,7 @@ void StoryBoss::resetAll(bc::Client& client,const char* why,bool tellServer,uint
     visitors_.clear();handingOff_=false;handOffCandidateId_=0;handOffCandidateSince_=0;
     lastLives_.clear();lastStagger_.clear();mine_=Report{};sent_=Report{};sentOnce_=false;
     pendingMirror_.reset();mirroredOnce_=false;visitorsTold_=0;waitingSince_=0;
+    frame_=OwnerFrame{};ring_.clear();lifeOwned_=false;
 }
 
 void StoryBoss::postState(Phase phase,uint64_t handOffTo,const Local& l,bc::Client& client,uint64_t now){
@@ -262,6 +264,7 @@ void StoryBoss::postState(Phase phase,uint64_t handOffTo,const Local& l,bc::Clie
         if(parts_[i].hasStagger)hasStagger=true;
     }
     if(hasStagger)for(size_t i=0;i<parts_.size()&&i<MaxParts;++i)s.stagger.push_back(parts_[i].stagger);
+    if(settings_.mirror&&l.mirror&&(kind_==bc::StoryBossHiggs||kind_==bc::StoryBossCliff))s.mirror=quantised(*l.mirror);
     auto bytes=encode(s);
     if(!bytes.empty()&&client.postFight(bytes)){
         ++counters_.states;stateAt_=now;postedLives_=s.lives;
@@ -365,6 +368,9 @@ void StoryBoss::handleNews(const Local& l,bc::Client& client,uint64_t now){
         if(st->kind!=kind_){++counters_.kindMismatch;continue;}
 #endif
         ++counters_.statesTaken;
+        frame_.have=true;frame_.at=now;frame_.lifePercent=st->lives.empty()?-1.f:st->lives[0];frame_.bossPhase=st->bossPhase;
+        frame_.defeated=st->phase==Phase::Defeated;
+        if(st->mirror)frame_.mirror=*st->mirror;else frame_.mirror=Mirror{};
         if(st->phase==Phase::HandOff){
             applyMirrored(*st,l,now,true);
             if(st->handOffTo==client.id()){
@@ -387,7 +393,7 @@ void StoryBoss::handleNews(const Local& l,bc::Client& client,uint64_t now){
     }
 }
 
-void StoryBoss::handleReport(const bc::FightNews& n,const Local&,uint64_t now){
+void StoryBoss::handleReport(const bc::FightNews& n,const Local& l,uint64_t now){
     auto r=decodeReport(n.bytes);
     if(!r){++counters_.malformed;return;}
 #ifndef MUTANT_STORYBOSS_KIND_MIX
@@ -402,6 +408,9 @@ void StoryBoss::handleReport(const bc::FightNews& n,const Local&,uint64_t now){
     samePhase=true;
 #endif
     if(!samePhase)++counters_.phaseMismatch;
+    // Hits the visitor's game landed on its copy: applied here through the game's own hit path, each once. A visitor whose copy
+    // is held by the mirror engine sends hits, not damage (its life is the owner's): the percent steps below stay for the rest.
+    if(!r->hits.empty())takeHits(*r,v,n.source,l,now);
     for(size_t i=0;i<r->damage.size()&&i<parts_.size();++i){
         if(v.damage.size()<=i)v.damage.resize(i+1,0.f);
 #ifndef MUTANT_STORYBOSS_DOUBLE
@@ -418,6 +427,17 @@ void StoryBoss::handleReport(const bc::FightNews& n,const Local&,uint64_t now){
 #else
         float next=std::max(was-due,0.f);
 #endif
+        // The visitor's damage reaches the end of this part: a catcher is finished by one real hematic hit (the game ends it as it
+        // ends one a player's own weapon took down), not left at the floor for the owner to land the last hit.
+        #ifndef MUTANT_STORYBOSS_FINISH_OFF
+        if(was-due<=Floor&&settings_.finish&&api_.finish&&!isHumanKind(kind_)){
+#else
+        if(false){
+#endif
+            if(api_.finish(parts_[i])){++counters_.finishes;parts_[i].percent=Floor;
+                log_("STORYBOSS player "+std::to_string(n.source)+" finished part "+std::to_string(i)+" with a real hit\n");continue;}
+            ++counters_.finishFailed;
+        }
         if(api_.hurt)api_.hurt(parts_[i],next);
         parts_[i].percent=next;
         ++counters_.writes;++counters_.damageApplied;
@@ -434,6 +454,50 @@ void StoryBoss::handleReport(const bc::FightNews& n,const Local&,uint64_t now){
             api_.setStagger(parts_[i],next);
             parts_[i].stagger=next;++counters_.staggerApplied;
         }
+    }
+}
+
+void StoryBoss::noteHit(Hit h,uint64_t now){
+    if(role_!=Role::Visitor||!joined_||!settings_.hits||!isHumanKind(kind_))return;
+    if(++hitSeq_==0)hitSeq_=1;
+    h.seq=hitSeq_;
+    if(ring_.size()>=HitsMax){ring_.erase(ring_.begin());++counters_.hitsDropped;}
+    ring_.push_back({h,now});++counters_.hitsSent;
+}
+
+void StoryBoss::takeHits(const Report& r,VisitorInfo& v,uint64_t source,const Local& l,uint64_t now){
+    namespace mb=mod::bossmirror;
+    if(!settings_.hits||parts_.empty()||!isHumanKind(kind_))return;
+    for(auto& h:r.hits){
+        // Each hit rides in several reports: the ones taken already are skipped (serial order, wrap-safe).
+#ifndef MUTANT_STORYBOSS_HIT_DUP
+        if(v.hitSeq&&int32_t(h.seq-v.hitSeq)<=0){++counters_.hitsDup;continue;}
+#endif
+        v.hitSeq=h.seq;++counters_.hitsTaken;
+        mb::HitIn in;
+        in.kind=kind_==bc::StoryBossHiggs?mb::Kind::Higgs:mb::Kind::Cliff;
+        in.shared=true;in.idOk=true;in.realized=l.mirror.has_value()&&api_.applyHit!=nullptr;
+        if(l.mirror){in.state=l.mirror->state;in.asleep=l.mirror->asleep||l.mirror->hidden;in.immune=l.mirror->immune;}
+        in.phase=bossPhaseOf(parts_)?int(bossPhaseOf(parts_))-1:0;
+        in.distM=std::sqrt(double(h.offset[0])*h.offset[0]+double(h.offset[1])*h.offset[1]+double(h.offset[2])*h.offset[2]);
+        in.attack=h.attack;in.amount=h.amount;
+        in.rateOk=v.rate.ok(double(now));
+        in.lethalAllowed=settings_.lethal;
+        in.life=l.bossLife>=0?l.bossLife:1.0e9f;   // unknown: the guard does not refuse what it cannot see
+        auto verdict=mb::hitGate(in);
+#ifdef MUTANT_STORYBOSS_HIT_UNGATED
+        verdict=mb::HitR::Applied;
+#endif
+        if(verdict!=mb::HitR::Applied){
+            ++counters_.hitsRefused;
+            log_("STORYBOSS player "+std::to_string(source)+"'s hit refused: "+mb::text(verdict)+"\n");continue;
+        }
+        v.rate.note(double(now));
+        std::array<double,3> at=l.hasBossPos?l.bossPos:std::array<double,3>{};
+        for(unsigned k=0;k<3;++k)at[k]+=h.offset[k];
+        if(api_.applyHit(parts_[0],h,at)){++counters_.hitsApplied;
+            log_("STORYBOSS player "+std::to_string(source)+"'s hit (attack "+std::to_string(h.attack)+") applied through the game's hit path\n");}
+        else{++counters_.hitsRefused;log_("STORYBOSS player "+std::to_string(source)+"'s hit did not deliver\n");}
     }
 }
 
@@ -464,7 +528,7 @@ void StoryBoss::applyMirrored(const State& s,const Local&,uint64_t now,bool forc
             ++counters_.mirrorSkippedThreshold;continue;
         }
 #endif
-        if(api_.hurt)api_.hurt(parts_[i],want);
+        if(api_.hurt&&!lifeOwned_)api_.hurt(parts_[i],want);          // the mirror engine writes the copy's life itself
         parts_[i].percent=want;
         ++counters_.writes;++counters_.mirrorWrites;wrote=true;
 #ifndef MUTANT_STORYBOSS_ECHO
@@ -573,7 +637,11 @@ void StoryBoss::visitorTick(const Local& l,bc::Client& client,uint64_t now){
     }else{
         for(size_t i=0;i<parts_.size()&&i<MaxParts;++i){
             float p=parts_[i].percent;
+            #ifndef MUTANT_STORYBOSS_LIFE_ECHO
+            if(p<lastLives_[i]-DamageThreshold&&!lifeOwned_){
+#else
             if(p<lastLives_[i]-DamageThreshold){
+#endif            // not while the mirror engine holds the copy: its writes are the owner's
                 if(mine_.damage.size()<=i)mine_.damage.resize(i+1,0.f);
                 mine_.damage[i]+=lastLives_[i]-p;
             }
@@ -598,6 +666,9 @@ void StoryBoss::visitorTick(const Local& l,bc::Client& client,uint64_t now){
         }
     }
     mine_.kind=kind_;mine_.alive=!l.dead;mine_.distance=l.bossDistance;mine_.bossPhase=bossPhaseOf(parts_);
+    // The hits the player landed on the copy ride along until newer ones push them out or they are old (the owner takes each once).
+    for(size_t i=0;i<ring_.size();)if(now>=ring_[i].second+HitKeepMs)ring_.erase(ring_.begin()+long(i));else ++i;
+    mine_.hits.clear();for(auto& h:ring_)mine_.hits.push_back(h.first);
     bool changed=!sentOnce_||!(mine_==sent_);
     if((changed&&now>=reportAt_+ReportEveryMs)||now>=reportAt_+ReportAgainMs){
         auto bytes=encode(mine_);
@@ -1122,6 +1193,7 @@ Local Sandbox::local(const std::array<double,3>& porterAt,bool available) const 
     l.starting=active_&&starting_;l.settling=active_&&settling;
     l.available=available;l.dead=dead;l.defeated=defeated_;l.at=porterAt;l.area=area;
     if(hasBossPos_){l.hasBossPos=true;l.bossPos=bossPos_;l.bossDistance=dist3(porterAt,bossPos_);}
+    l.mirror=mirror;l.bossLife=bossLife;
     for(size_t i=0;i<lives_.size();++i){
         Part p;p.address=0x2000+i;p.percent=lives_[i];
         if(hasStagger_&&i<staggers_.size()){p.hasStagger=true;p.stagger=staggers_[i];}
@@ -1142,6 +1214,11 @@ Api Sandbox::api(std::function<uint64_t()> nowFn){
         if(nowFn)writeTimes.push_back(nowFn());
         if(!(percent>0.f))++unkillable;
     };
+    a.applyHit=[this](const Part&,const Hit& h,const std::array<double,3>&){if(!applyOk)return false;hitsApplied.push_back(h);return true;};
+    a.finish=[this](const Part& p){
+        if(!finishOk||!active_||p.address<0x2000)return false;
+        size_t i=size_t(p.address-0x2000);if(i>=lives_.size())return false;
+        lives_[i]=0.f;++finishes;return true;};
     a.setStagger=[this](const Part& p,float stagger){
         if(!active_||!hasStagger_||p.address<0x2000)return;
         size_t i=size_t(p.address-0x2000);
