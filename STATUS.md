@@ -239,7 +239,7 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 | <a id="hostile-ambushes"></a>Hostile mode: ambushes | Post-story | Planned | — | [reference](docs/reference/features/jobs.md#phase-3-hostile-mode) |
 | <a id="hostile-hits"></a>Hostile mode: blood and cargo damage and knock-downs between players | Post-story | In development | — | [reference](docs/reference/features/shot-sync.md#hostile-damage-on-our-sam) |
 | <a id="others-death-pose"></a>Death animation for other players (`others_death_pose`) | Both | In development | Partly, 2026-11-22 | [record](docs/VERIFICATION.md#group-play-polish-other-players-death-animation) |
-| <a id="others-collision"></a>Other players' bodies stop you (`others_collision`) | Both | In development | — | [record](docs/VERIFICATION.md#vehicles-in-group-play) |
+| <a id="others-collision"></a>Other players' bodies stop you (`others_collision`) | Both | In development | — | [record](docs/VERIFICATION.md#collision-with-other-players) |
 | <a id="ride-camera"></a>A passenger's camera follows the vehicle (`ride_camera`) | Both | In development | — | [record](docs/VERIFICATION.md#vehicles-in-group-play) |
 | <a id="save-guard"></a>A save never records a rider at the seat (`save_guard`) | Both | In development | — | [record](docs/VERIFICATION.md#vehicles-in-group-play) |
 | <a id="player-colours"></a>One colour per player (`player_colours`; not drawn in the game yet) | Both | In development | — | [record](docs/VERIFICATION.md#one-colour-per-player-in-group-play) |

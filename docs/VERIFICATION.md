@@ -554,6 +554,16 @@ Built and tested without a game; not run live (2026-11-21; [Loading cargo onto a
 
 Built and tested without a game (2026-11-20). **Live once:** the host's truck shown in the visitor's game, following the real one within 0.1 m while he drove. **Riding along live (2026-11-20):** the visitor pressed J next to the host's truck, was held on it and carried 24 m while the host drove, and let go when the truck went. Open: a rider held from above (set there by a lab teleport) keeps that height, so when let go he can fall (built 2026-11-21, not run live: kept at the seat's height and set down with a ground check, the next row)
 
+### Collision with other players
+
+**2026-12-11, live, two copies on one PC.** Both shown bodies had active physics capsules. The keeper
+read 4 m high with a 0.4 m radius. The guest aimed toward the host within 2.9 degrees, reached within
+0.84 m of the capsule during a walk-and-climb attempt, and rose less than 0.05 m. After the host moved
+out of range, the guest's copy logged the capsule leaving the physics world. The guest then passed
+within 0.51 m of the former capsule position. Both isolation checks passed, no fault records appeared,
+and the original save hashes matched. Behavior beside a ladder, on vehicle entry, and on disconnect
+remains unverified.
+
 ### Driven vehicles of other players
 
 **2026-12-10, live, truck.** Two copies on one PC with `vehicle_drive_apply`, `others_vehicles` and `parked_vehicles`
