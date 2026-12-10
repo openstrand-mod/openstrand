@@ -125,11 +125,11 @@ def copies_of(u):
 
 
 def notes_dirs(environ=os.environ):
-    """The evidence folders of every run name (<state>/runs/*-live), BACKLOG_NOTES instead when set."""
+    """The configured evidence folders for each run, with BACKLOG_NOTES as an override."""
     if environ.get('BACKLOG_NOTES'): root = Path(environ['BACKLOG_NOTES'])
     else:
         import dsconfig
-        root = dsconfig.STATE / 'runs'
+        root = dsconfig.EVIDENCE
     return sorted(root.glob('*-live')) if root.is_dir() else []
 
 

@@ -193,7 +193,7 @@ def sha256_of(path):
 
 IMPORT_RE = re.compile(r'^\s*(?:from\s+([A-Za-z_][A-Za-z0-9_]*)\s+import|import\s+([A-Za-z_][A-Za-z0-9_, ]*))', re.M)
 FILE_RE = re.compile(r'''['"]([A-Za-z0-9_-]+\.(?:py|sh))['"]''')
-ENV_RE = re.compile(r'''(?:environ(?:\.get|\.setdefault|\.pop)?\s*[\[(]|getenv\s*\()\s*['"]([A-Z][A-Z0-9_]*)['"]''')
+ENV_RE = re.compile(r'''\b(?:(?:environ|env)(?:\.get|\.setdefault|\.pop)?\s*[\[(]|getenv\s*\()\s*['"]([A-Z][A-Z0-9_]*)['"]''')
 
 
 def script_closure(script, kit=KIT):
@@ -239,7 +239,8 @@ def make_stamp(name, exit_code, spec, args, mod_root, deployed=(), environ=os.en
     built = files.get('mod/build/mod.dll')
     return dict(smoke=name, exit=int(exit_code), passed=int(exit_code) == 0, spec=spec, args=list(args), files=files,
                 deployed=dep, deployed_ok=built is not None and dep == [built, built],
-                script=hashlib.sha256(json.dumps(sorted(closure.items())).encode()).hexdigest(), env={n: environ[n] for n in names if n in environ},
+                script=hashlib.sha256(json.dumps(sorted(closure.items())).encode()).hexdigest(),
+                env_keys=names, env={n: environ[n] for n in names if n in environ},
                 time=time.strftime('%F %T', time.localtime(clock())))
 
 
@@ -249,7 +250,7 @@ def reusable(old, now):
     if not isinstance(old, dict) or not old.get('passed') or not old.get('deployed_ok') or not old.get('files'): return False
     built = old['files'].get('mod/build/mod.dll')
     if built is None or old.get('deployed') != [built, built]: return False
-    return all(old.get(k) == now.get(k) for k in ('smoke', 'files', 'spec', 'args', 'script', 'env'))
+    return all(old.get(k) == now.get(k) for k in ('smoke', 'files', 'spec', 'args', 'script', 'env_keys', 'env'))
 
 
 def find_reusable(name, now, dirs):

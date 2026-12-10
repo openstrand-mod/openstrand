@@ -220,7 +220,9 @@ class Stamp(unittest.TestCase):
     def kit(self, d):
         kit = Path(d) / 'kit'; kit.mkdir()
         (kit / 'one_smoke.py').write_text("import os, helper\nfrom other import x\nmode = os.environ.get('ONE_MODE')\nsubprocess.run(['tool.py'])\nos.getenv('ONE_GETENV')\n")
-        (kit / 'helper.py').write_text("import os\nlevel = os.environ['HELPER_LEVEL']\nx = os.environ.get('DS_MOD') or os.environ.get('DSKIT_SESSION')\n")
+        (kit / 'helper.py').write_text(
+            "import os\nlevel = os.environ['HELPER_LEVEL']\nx = os.environ.get('DS_MOD') or os.environ.get('DSKIT_SESSION')\n"
+            "def settings(env=os.environ): return env.get('ONE_STAGE', 'all')\n")
         (kit / 'other.py').write_text('x = 1\n'); (kit / 'tool.py').write_text("print(os.environ.get('TOOL_FLAG'))\n"); (kit / 'unrelated.py').write_text('y = 2\n')
         mod = Path(d) / 'mod'
         for rel, data in (('mod/build/mod.dll', b'MOD1'), ('redirect/build/d3dcompiler_47.dll', b'PROXY'), ('world/build/openstrand-server.exe', b'SRV')):
@@ -237,7 +239,7 @@ class Stamp(unittest.TestCase):
             kit, mod = self.kit(d)
             c = ss.script_closure('one_smoke.py', kit)
             self.assertEqual(sorted(c), ['helper.py', 'one_smoke.py', 'other.py', 'tool.py'])
-            self.assertEqual(ss.env_names(c, kit), ['DSKIT_FAST', 'HELPER_LEVEL', 'ONE_GETENV', 'ONE_MODE', 'TOOL_FLAG'])
+            self.assertEqual(ss.env_names(c, kit), ['DSKIT_FAST', 'HELPER_LEVEL', 'ONE_GETENV', 'ONE_MODE', 'ONE_STAGE', 'TOOL_FLAG'])
 
     def test_stamp_content(self):
         with tempfile.TemporaryDirectory() as d:
@@ -252,6 +254,18 @@ class Stamp(unittest.TestCase):
             self.assertFalse(self.stamp(kit, mod, deployed=[mod / 'mod/build/mod.dll', Path(d) / 'missing.dll'])['deployed_ok'])
             self.assertFalse(self.stamp(kit, mod, deployed=[])['deployed_ok'])
 
+    def test_select_discovers_stamps_under_configured_evidence(self):
+        import dsconfig
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            evidence = root / 'evidence'
+            report_dir = evidence / 'one-live'
+            report_dir.mkdir(parents=True)
+            with mock.patch.object(dsconfig, 'EVIDENCE', evidence):
+                self.assertEqual(backlog.notes_dirs({}), [report_dir])
+                self.assertEqual(backlog.notes_dirs({'BACKLOG_NOTES': str(root / 'override')}), [])
+
     def check_reuse_rules(self):
         with tempfile.TemporaryDirectory() as d:
             kit, mod = self.kit(d)
@@ -261,6 +275,7 @@ class Stamp(unittest.TestCase):
             self.assertFalse(ss.reusable(dict(old, passed=False, exit=1), now()), 'a failed run is not reused')
             self.assertFalse(ss.reusable(dict(old, deployed_ok=False), now()), 'copies held another build')
             self.assertFalse(ss.reusable(dict(old, deployed=old['deployed'][:1]), now()), 'older stamp recorded only one copy')
+            self.assertFalse(ss.reusable(dict(old, env_keys=None), now()), 'older stamp may omit scenario settings')
             (mod / 'mod/build/mod.dll').write_bytes(b'MOD2')                                  # the DLL changed
             self.assertFalse(ss.reusable(old, now()), 'a changed mod.dll')
             (mod / 'mod/build/mod.dll').write_bytes(b'MOD1')
@@ -270,7 +285,9 @@ class Stamp(unittest.TestCase):
             self.assertFalse(ss.reusable(old, now(args=['--fast'])), 'other arguments')
             self.assertFalse(ss.reusable(old, now(spec='one_smoke.py o --x')), 'another spec')
             self.assertFalse(ss.reusable(old, now(env={'ONE_MODE': 'y'})), 'another environment')
-            (kit / 'helper.py').write_text("import os\nlevel = os.environ['HELPER_LEVEL']  # edited\n")
+            self.assertFalse(ss.reusable(old, now(env={'ONE_STAGE': 'camp'})), 'a different scenario subset')
+            helper = kit / 'helper.py'
+            helper.write_text(helper.read_text() + '# edited\n')
             self.assertFalse(ss.reusable(old, now()), 'an edited imported module')
             (kit / 'unrelated.py').write_text('y = 3\n')
             self.assertTrue(ss.reusable(self.stamp(kit, mod), now()), 'a module the script does not use is no reason')
@@ -337,6 +354,11 @@ class Stamp(unittest.TestCase):
             return real(old, now)
 
         with mock.patch.object(ss, 'reusable', use_one_copy):
+            expect_mutant_caught(self, self.check_reuse_rules)
+
+    def test_mutant_reuse_ignores_unrecorded_environment_keys_is_caught(self):
+        real = ss.reusable
+        with mock.patch.object(ss, 'reusable', lambda old, now: real(dict(old, env_keys=now['env_keys']), now)):
             expect_mutant_caught(self, self.check_reuse_rules)
 
 

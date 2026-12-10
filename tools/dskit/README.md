@@ -293,8 +293,9 @@ dskit select --range A..B --no-reuse   # two revisions; ignore earlier passes
   the backlog's default; a smoke whose script the change touched costs half. The output is one `dskit smoke` line per smoke.
 - **Reuse.** Every `dskit smoke` run writes `smoke-TAG-NAME.stamp.json` beside its report: exit code, SHA-256 of the built
   `mod.dll`, `modfeat.dll`, proxy, server and swarm binaries, whether both copies held that `mod.dll`, the arguments, the
-  spec, a digest of the smoke's script with every kit module it imports, and the environment variables those scripts
-  read (the kit's own paths and `DSKIT_*` except `DSKIT_FAST` are left out). `select` lists a smoke as `reused` when its newest
+  spec, a digest of the smoke's script with every kit module it imports, and the names and values of environment variables
+  those scripts read (the kit's own paths and `DSKIT_*` except `DSKIT_FAST` are left out). `select` looks in the configured
+  evidence folder and lists a smoke as `reused` when its newest
   stamp passed with the same values as the build and scripts now (so run `dskit build` first). A run with other arguments,
   `--warm` included, never matches.
 - **Check.** `dskit select check` fails when a SMOKE name has no `smoke` line (it names no coverage), a line names no SMOKE
