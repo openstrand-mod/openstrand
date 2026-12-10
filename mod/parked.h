@@ -54,7 +54,18 @@ std::string body(const Say&);   // the JSON the server takes
 // A copy as the game holds it (any online vehicle with an id this server gave, made in this session or kept by the
 // save from an earlier one): its actor, its entity (0 while the game has not made one, far away), and whether this
 // porter has driven it (the game's "used" bit, actor +0x198 bit 31: the game then keeps it, and so does this plan).
-struct Copy { uint64_t actor=0,entity=0; bool used=false; };
+// atKnown/at: the entity's place, read only when the entity's own GameActor id (+0x314) names this actor (a reused
+// pointer or another class leaves it unknown); the decision below uses it only when known.
+struct Copy {
+    uint64_t actor=0,entity=0;bool used=false;bool atKnown=false;Place at;
+    Copy()=default;
+    Copy(uint64_t a,uint64_t e,bool u=false):actor(a),entity(e),used(u){}
+};
+// The game's save keeps an online (unowned) vehicle when this porter drove it (used), when its state +0x140 says so,
+// or when it stands within 150 m of the porter at 0x2f70020 (22500 = 150^2, 3D). Only `used` and a validated place are
+// known here; the state is not read, so false means "not kept by what is known", never proof the save drops it.
+// nullopt: the place was not validated, so nothing is claimed (unknown).
+std::optional<bool> saveKeeps(const Copy&,const std::array<double,3>& porter);
 // What the game shows this step.
 struct Seen {
     bool porterKnown=false; std::array<double,3> porter{};   // game axes
@@ -90,6 +101,7 @@ private:
     std::map<uint64_t,Own> own_;uint64_t riding_=0;
     std::map<std::string,Vehicle> listed_;std::map<std::string,Made> made_;
     std::set<std::string> givenUp_,takenHere_;bool fullRead_=false;   // fullRead_: listed_ is the server's whole list
+    std::set<std::string> persistNoted_;   // the save-persistence decision was said once for this copy (cleared with the world)
 };
 // The one thread that talks to the server: messages in order, then reads (since the last version) at the server's pace.
 struct Result { int status=0; std::string body; };

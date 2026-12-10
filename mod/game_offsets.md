@@ -15418,3 +15418,27 @@ Exact evidence required before activating direct (`0x29934e0`) or bracket (`0x2f
 4. Vehicle/resource offsets supplying the tackle sphere local offset (`float[3]`) and radius (`float`), and how `0x29934e0` filters targets so bystanders/NPCs/cargo are not damaged.
 5. Live lab observation (`puppet_probe` + `vehicle_drive_apply` + `hostile`, `VEHICLE-TACKLE samdamage ...`) confirming whether vehicle tackle `MsgDamage` at `0x271bc00` reports `attacker == followerEntity` and what `ref`/`amount` it delivers.
 6. The follower's driver id at `[V+0x8b0]` after `drivenative` attach. `tickVehicleTackle` only syncs a follower whose snapshot reads `0x1fffff` (`NoActor`); the lite attach supplies that, but a full attach stores the controller's id and has not been observed live. If full-attach followers read a real id, the tick drops them from the victim filter without a signal.
+
+## Gazer update and death edges (A7, static)
+
+Verified in build 13300582 (from Stranded Together, native/mod/bt_world.cpp, bt_rules.hpp@937adbe). The `gazerwatch` lab command records death edges. Credited kill writes are disabled.
+
+| Address or layout | What | Verdict |
+|---|---|---|
+| `0x2995210` (`DSGazerGameActor::vfunc_28`, vtable slot `0x3da5848`) | First 18 bytes (`41 56 48 81 ec c0 01 00 00 c5 f8 29 bc 24 80 01 00 00`) are position-independent whole instructions (`push r14; sub rsp, 0x1c0; vmovaps [rsp+0x180], xmm7`) | Confirmed against pinned executable. |
+| `0x29957c8` | Game's own rain-gone kill writes `+0xcc = 0x01322187`, `+0xd0 = actor+0x08`, `+0x180 = 0`, `+0x1b4 |= 8` | Confirmed against pinned executable. |
+| `0x2995d04` | Death-edge comparison of `+0x2b0` (previous health) against `+0x180` (current health) | Confirmed against pinned executable. |
+| `0x299c1a0` | BT gameplay allowed check | Confirmed against pinned executable. |
+| `0x5414860d` | Kill-look reason code written to `+0xcc` for credited remote kills | Partner constant (from Stranded Together, native/mod/bt_world.cpp@937adbe); live verification pending. |
+
+## Smaller vehicle items and MULE trucks (F5, static)
+
+Verified in build 13300582 (from Stranded Together, native/mod/carrier_rules.hpp, carrier_share.cpp, truck_v3.cpp, vehicle_drive.cpp@937adbe).
+
+| Address or layout | What | Verdict |
+|---|---|---|
+| `0x2f5a260` | Vehicle battery notify: checks `[param_1+0x48] & 1`, fires `0x284a7d0(0x70b73cde, ...)`, clears bit 0; battery value at vehicle entity `+0x5a4` | Confirmed (decompile and pinned bytes). |
+| `0x2d6eea0` | Garage store export: checks `RTTI<VehicleEntity>` on `param_1`, drives garage manager `[0x7bf5798]` | Confirmed (decompile and pinned bytes). |
+| `0x2f70020` | Unowned-vehicle 150 m persistence check: compares player position to vehicle position when unowned | Confirmed (decompile and pinned bytes). |
+| `DSCartGameActor` / `DSHoveringCartEntity` | Actor type 9 (`(id & 0x1fe000) == 0x12000`), puller actor id `+0x77c`, towed cart `+0x774`, own actor id `+0x314`, parent `+0x70`; actor teleport `0x22f8d90` | Partner layout (from Stranded Together, native/mod/carrier_rules.hpp@937adbe); live verification pending. |
+| MULE trucks (`truck_v3.cpp`, research only) | MULE NPC drive controller at `actor+0x3d0`, controller input at `ctl+0x30` (`actor+0x400`), ride block at `actor+0x3c0` (`+0` seat, `+0xa60` vehicle id, `+0xa68` vehicle handle, `+0xa84` bit 0 riding), get-off `0x2afb010`; fall damage ruins trucks on 38-45 m drops | Partner research only (not run live). |

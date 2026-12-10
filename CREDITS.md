@@ -25,6 +25,7 @@ server authority and any number of players unless the row says otherwise.
 | design, code: the catcher finish (a hematic hit through the game's death path, no owner) | `native/mod/bt_catlink.cpp`, `bt_catlink_rules.hpp@937adbe` | [`mod/damageapply.cpp`](mod/damageapply.cpp), [`mod/fights.cpp`](mod/fights.cpp) |
 | test: cases for the boss copy rules, informed by their tests (not copied) | `tests/boss_share_rules_tests.cpp@937adbe` | [`mod/bossmirror_rules_test.cpp`](mod/bossmirror_rules_test.cpp), [`mod/damageapply_test.cpp`](mod/damageapply_test.cpp) |
 | research, code: the catcher notification hook, record lookup and bounded notification queue | `native/mod/bt_catcher.cpp`, `bt_catcher_rules.hpp`, `bt_probe_r31.cpp@937adbe` | [`mod/catchfeed.h`](mod/catchfeed.h) |
+| research, design: gazer update hook and death-edge observation | `native/mod/bt_world.cpp`, `bt_rules.hpp@937adbe` | [`mod/gazerhook.h`](mod/gazerhook.h) |
 
 ### Human enemies
 
@@ -87,6 +88,9 @@ server authority and any number of players unless the row says otherwise.
 | What | Their source (path@commit) | In OpenStrand |
 |---|---|---|
 | research, code, design, test: the remote drive controller, input and chassis velocity, interpolation and handover rules, and simulated-path checks | `native/mod/vehicle_wire.*`, `vehicle_drive.cpp`, `vehicle_share.cpp`, `docs/real-partner-body.md@937adbe` | [`mod/drivefollow.h`](mod/drivefollow.h), [`mod/drivenative.h`](mod/drivenative.h), [`mod/drivewire.h`](mod/drivewire.h) |
+| research, design: vehicle action prompt, seated carry and capsule release | `native/mod/ride_together.cpp@937adbe` | [`mod/rideprompt.h`](mod/rideprompt.h), [`mod/passenger.h`](mod/passenger.h) |
+| research, design: vehicle tackle pins, damage limits and reverse tackling geometry | `native/mod/tackle_rules.hpp`, `partner_tackle.cpp@937adbe` | [`mod/vehicletackle.h`](mod/vehicletackle.h) |
+| research, design: vehicle battery, carrier chain, persistence radius, garage and MULE truck layouts | `native/mod/carrier_rules.hpp`, `carrier_share.cpp`, `truck_v3.cpp`, `vehicle_drive.cpp@937adbe` | [`mod/vehicleextra.h`](mod/vehicleextra.h), [`mod/game_offsets.md`](mod/game_offsets.md#smaller-vehicle-items-and-mule-trucks-f5-static) |
 
 ### Launcher, network and installation
 

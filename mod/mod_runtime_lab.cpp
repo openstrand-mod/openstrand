@@ -8,6 +8,7 @@
 #include "gazerhook.h"
 #include "cargo_snapshot.h"
 #include "recprobe.h"
+#include "vehicleextra.h"
 #include "worldlab.h"
 
 namespace mod_runtime {
@@ -744,8 +745,24 @@ namespace mod_runtime {
                     for(auto& c:all){double d=std::hypot(c.position[0]-here[0],c.position[1]-here[1]);if(c.entity&&d<bestD){bestD=d;best=&c;}}
                     uint64_t target=*link==1?anchor.entity:*link==2?(localVehicle.riding?localVehicle.entity:0):0;
                     if(*link==3){std::ostringstream o;o<<"CART list "<<all.size()<<" carts";
+                        // Stranded Together F5: read-only chain root and N-player hold from the same validated cart
+                        // pose path (carts::read above). Nothing is linked, made or moved; the unverified +0x77c
+                        // layout shows here so a live run can prove or refute it.
+                        uint32_t samActor=mod::game::GameActor::NoActor,vehicleActor=mod::game::GameActor::NoActor;
+                        if(anchor.entity)sampler->read(anchor.entity+mod::game::Entity::ActorId,&samActor,4);
+                        if(localVehicle.riding&&localVehicle.entity)sampler->read(localVehicle.entity+mod::game::Entity::ActorId,&vehicleActor,4);
+                        std::map<uint32_t,uint64_t> cartEntity;for(auto& c:all)cartEntity[c.id]=c.entity;
+                        auto nextPuller=[&](uint32_t id)->uint32_t{
+                            auto it=cartEntity.find(id);uint32_t p=mod::game::GameActor::NoActor;
+                            if(it!=cartEntity.end()&&it->second&&sampler->read(it->second+mod::vehicleextra::CartPullerOffset,&p,4))return p;
+                            return mod::game::GameActor::NoActor;};
                         for(auto& c:all){uint32_t m=0,id=0;if(c.entity){sampler->read(c.entity+0x698,&m,4);sampler->read(c.entity+0x77c,&id,4);}
-                            o<<" | id "<<c.id<<" at "<<int(c.position[0])<<","<<int(c.position[1])<<","<<int(c.position[2])<<" attached "<<c.attached<<" mode "<<m<<" puller 0x"<<std::hex<<id<<std::dec;}
+                            const uint32_t root=mod::vehicleextra::rootOfChain(c.id,nextPuller);
+                            mod::vehicleextra::CarrierHoldIn in;in.rootId=root;in.localSamId=samActor;
+                            in.samRides=rider.riding()&&c.entity&&c.entity==rider.truck();
+                            in.towedByOwnedVehicle=vehicleActor!=mod::game::GameActor::NoActor&&root==vehicleActor;
+                            const auto hold=mod::vehicleextra::classifyHold(in);
+                            o<<" | id "<<c.id<<" at "<<int(c.position[0])<<","<<int(c.position[1])<<","<<int(c.position[2])<<" attached "<<c.attached<<" mode "<<m<<" puller 0x"<<std::hex<<id<<" root 0x"<<root<<std::dec<<" hold "<<mod::vehicleextra::holdName(hold);}
                         note((o.str()+"\n").c_str());}
                     else if(!sampler->read(sampler->base+0x265a260,got,14)||std::memcmp(got,want,14))note("CART link refused: the link routine differs\n");
                     else if(!best||bestD>30)note("CART link: no cart within 30 m\n");

@@ -1,6 +1,7 @@
 #include "parked.h"
 #include "gamelayout.h"
 #include "vehiclebody.h"
+#include "vehicleextra.h"
 #include "fast_timers.h"
 #include "../world/json.h"
 #include "discovery.h"
@@ -51,7 +52,19 @@ std::string body(const Say& s){
     return v.dump();
 }
 std::vector<uint64_t> Plan::wanted() const {std::vector<uint64_t> out;for(auto& o:own_)out.push_back(o.first);return out;}
-void Plan::forget(){own_.clear();riding_=0;made_.clear();givenUp_.clear();}
+// The game's own save decision (0x2f70020) minus its unread parking state: driven, or a validated place within 150 m.
+std::optional<bool> saveKeeps(const Copy& c,const std::array<double,3>& porter){
+    if(c.used)return true;   // the game writes a driven online vehicle whatever its distance
+    if(!c.atKnown)return std::nullopt;
+#ifdef MUTANT_PARKED_PERSIST_ANY
+    (void)porter;return true;
+#else
+    for(double v:c.at.position)if(!std::isfinite(v))return std::nullopt;
+    for(double v:porter)if(!std::isfinite(v))return std::nullopt;
+    return vehicleextra::withinPersistRange(std::hypot(c.at.position[0]-porter[0],c.at.position[1]-porter[1],c.at.position[2]-porter[2]));
+#endif
+}
+void Plan::forget(){own_.clear();riding_=0;made_.clear();givenUp_.clear();persistNoted_.clear();}
 std::vector<Say> Plan::answered(uint64_t local,const std::string& id){
     auto o=own_.find(local);
     if(o==own_.end())return {};   // gone from this world before the answer: the vehicle stays on the server as left
@@ -145,13 +158,18 @@ Step Plan::step(const Seen& s,uint64_t now){
         const bool gone=false;
 #endif
         if(!gone&&!far){++it;continue;}
-        if(m.actor){out.remove.push_back(it->first);out.notes.push_back("PARKED removed the copy of "+it->first+(gone?": gone from the server":": far away"));}
+        if(m.actor){out.remove.push_back(it->first);out.notes.push_back("PARKED removed the copy of "+it->first+(gone?": gone from the server":": far away"));persistNoted_.erase(it->first);}
         it=made_.erase(it);}   // one asked for and not made yet goes when it appears (below)
     // A copy the game holds that this plan does not follow: still listed, it is followed again (a save kept it, or it
     // appeared late); no longer listed (after a whole list was read), never driven by this porter and not under him, it
     // goes (left over from an earlier session, or removed before it appeared).
     const std::set<std::string> removedNow(out.remove.begin(),out.remove.end());
     for(auto& c:s.copies){
+        // Read-only: the game's own save rule (0x2f70020), said once per copy when the place is validated. It does not
+        // change what this plan does: the server's list and FarMetres still decide, and the parking state is unknown.
+        if(c.second.actor&&s.porterKnown&&!removedNow.count(c.first))
+            if(auto keep=saveKeeps(c.second,s.porter);keep&&!*keep&&persistNoted_.insert(c.first).second)
+                out.notes.push_back("PARKED copy "+c.first+" is beyond 150 m of the porter and not driven here: the game's save keeps it only if its parking state says so (unknown)");
         if(!c.second.actor||made_.count(c.first)||takenHere_.count(c.first)||removedNow.count(c.first))continue;
 #ifndef MUTANT_PARKED_REMOVE_USED
         if(c.second.used||(c.second.entity&&c.second.entity==s.riding)){   // his: he drove it (a take not told yet is told now)
@@ -164,7 +182,7 @@ Step Plan::step(const Seen& s,uint64_t now){
             Made m;m.askedAt=now;m.tries=1;m.actor=c.second.actor;m.entity=c.second.entity;made_[c.first]=m;
             out.notes.push_back("PARKED found the copy of "+c.first+" in the game: followed again");continue;}
         if(!fullRead_)continue;
-        out.remove.push_back(c.first);out.notes.push_back("PARKED removed the copy of "+c.first+": no longer on the server");}
+        out.remove.push_back(c.first);out.notes.push_back("PARKED removed the copy of "+c.first+": no longer on the server");persistNoted_.erase(c.first);}
     // 5. Others' vehicles near the porter, nearest first, a few at a time.
     if(s.porterKnown){
         std::vector<std::pair<double,std::string>> order;
@@ -338,6 +356,14 @@ Api nativeApi(discovery::Sampler& s){
         std::map<std::string,Copy> out;
         for(uint8_t kind:{uint8_t(ds::Motorbike),uint8_t(ds::Truck)})for(auto& [id,actor]:actors(kind)){
             uint64_t ref=0;Copy c;c.actor=actor.first;c.used=(actor.second&UsedBit)!=0;if(q(*sp,actor.first+game::GameActor::EntityWeak,ref))c.entity=entityOf(ref).first;
+            // The place is this copy's only when the entity's own GameActor id (Entity +0x314) names this actor: a
+            // pointer reused by another entity, or another class (entityOf), leaves the place unknown.
+            if(c.entity){
+                uint32_t entityActor=game::GameActor::NoActor;
+                if(sp->read(c.entity+game::Entity::ActorId,&entityActor,4)&&entityActor==c.actor
+                   &&sp->read(c.entity+game::Entity::Position,c.at.position.data(),24)){
+                    c.atKnown=true;for(double v:c.at.position)if(!std::isfinite(v)){c.atKnown=false;break;}}
+            }
             out[id]=c;}
         return out;};
     api.remove=[b,actors](const std::string& id){

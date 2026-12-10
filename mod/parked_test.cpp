@@ -4,6 +4,7 @@
 #include "parked.h"
 #include "../world/json.h"
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <thread>
 #include "../common/test_support.h"
@@ -172,8 +173,32 @@ void arrivals(){   // the debug spawner's new vehicle: new in the unit, with a b
     CHECK(!arrival({{6,16,{110,200,10},0,2,""}},{},asked));                   // new, but 10 m off
     auto bare=arrival(now,{1,2,4,5},asked,false);CHECK(bare&&bare->actor==3&&!arrival(now,{1,2,4,5},asked));   // 3: there, no body yet
 }
+// The game's save rule (0x2f70020) as this plan can know it: driven, or a validated place within 150 m (3D); an
+// unvalidated place is unknown, never "not kept".
+static void savePersistence(){
+    Copy unknown;CHECK(!saveKeeps(unknown,{0,0,10}).has_value());
+    Copy driven;driven.used=true;CHECK(saveKeeps(driven,{0,0,10})==true);
+    Copy near;near.atKnown=true;near.at.position={100,0,10};CHECK(saveKeeps(near,{0,0,10})==true);
+    Copy far;far.atKnown=true;far.at.position={151,0,10};CHECK(saveKeeps(far,{0,0,10})==false);
+    Copy high;high.atKnown=true;high.at.position={0,0,200};CHECK(saveKeeps(high,{0,0,10})==false);   // 3D, not ground distance
+    Copy torn;torn.atKnown=true;torn.at.position={std::nan(""),0,0};CHECK(!saveKeeps(torn,{0,0,10}).has_value());
+}
+// The runtime says the decision once per copy, and forgets the mark with the world; it never changes the plan's actions.
+static void persistenceNote(){
+    Plan plan;std::map<std::string,Copy> copies;
+    Copy c;c.actor=0xa1;c.entity=0xe1;c.atKnown=true;c.at.position={200,0,10};copies["y1"]=c;
+    auto countNotes=[](const Step& s){size_t n=0;for(auto& t:s.notes)if(t.find("beyond 150 m")!=std::string::npos)++n;return n;};
+    CHECK(countNotes(plan.step(seen(0,{},copies),2000))==1);
+    CHECK(countNotes(plan.step(seen(0,{},copies),3000))==0);   // once per copy
+    plan.forget();
+    CHECK(countNotes(plan.step(seen(0,{},copies),4000))==1);   // the world changed: said again
+    Copy used= c;used.used=true;copies["y1"]=used;plan.forget();
+    CHECK(countNotes(plan.step(seen(0,{},copies),5000))==0);   // driven: the game keeps it, nothing to say
+    Copy unread=c;unread.atKnown=false;copies["y1"]=unread;plan.forget();
+    CHECK(countNotes(plan.step(seen(0,{},copies),6000))==0);   // place not validated: unknown, never claimed
+}
 int main(){
-    parsing();own();others();kept();courier();arrivals();
+    parsing();own();others();kept();courier();arrivals();savePersistence();persistenceNote();
     if(failures){std::fprintf(stderr,"%u parked oracle failures\n",failures);return 1;}
     std::puts("parked oracles passed");return 0;
 }

@@ -47,6 +47,8 @@ MUTANTS = [
     ('one-shot repeats', 'stamp', '--remaining_;return row', 'return row'),
     ('unrated watch', 'monitor_rate', 'if(sampled_&&us-last_<PeriodUs)return {};', ''),
     ('unknown logged as on foot', 'log', '(o.available?(o.riding?"true":"false"):"null")', '(o.riding?"true":"false")'),
+    ('battery unobserved', 'battery', 'if(auto b=mod::vehicleextra::readBattery(s,o.vehicle)){o.battery=mod::vehicleextra::clampBattery(*b);o.batteryAvailable=true;}', ''),
+    ('battery unclamped', 'battery', 'o.battery=mod::vehicleextra::clampBattery(*b);', 'o.battery=*b;'),
 ]
 
 
@@ -60,6 +62,9 @@ def main():
         for name in sources:
             subprocess.run(['g++', '-std=c++17', '-O1', '-pthread', '-I', str(ROOT), '-c',
                             str(ROOT / name), '-o', str(work / (name + '.o'))], check=True, capture_output=True)
+        # vehicle.cpp now observes the vehicle's battery through vehicleextra.cpp; it is linked unchanged to every mutant.
+        subprocess.run(['g++', '-std=c++17', '-O1', '-pthread', '-I', str(ROOT), '-c',
+                        str(ROOT / 'vehicleextra.cpp'), '-o', str(work / 'vehicleextra.cpp.o')], check=True, capture_output=True)
         def one(job):
             index, (name, oracle, before, after) = job
             source = 'discovery.cpp' if name == 'torn read accepted' else 'vehicle.cpp'
@@ -71,7 +76,7 @@ def main():
             other = 'vehicle.cpp' if source == 'discovery.cpp' else 'discovery.cpp'
             exe = work / f'mutant{index}'
             subprocess.run(['g++', '-pthread', str(work / 'test.o'), str(work / f'mutant{index}.o'),
-                            str(work / (other + '.o')), '-o', str(exe)], check=True, capture_output=True)
+                            str(work / (other + '.o')), str(work / 'vehicleextra.cpp.o'), '-o', str(exe)], check=True, capture_output=True)
             result = subprocess.run([str(exe), oracle], capture_output=True, text=True, timeout=120)
             assert result.returncode == 1 and 'vehicle oracle:' in result.stderr, (name, result.returncode, result.stderr)
             return name

@@ -82,6 +82,8 @@ SRC += gazerhook.cpp
 HEADERS += gazerhook.h
 SRC += vehicletackle.cpp mod_runtime_vehicletackle.cpp
 HEADERS += vehicletackle.h runtime_vehicletackle.h
+SRC += vehicleextra.cpp
+HEADERS += vehicleextra.h
 SRC += mulecargo.cpp
 HEADERS += mulecargo.h
 MULECARGO_SRC = mulecargo_test.cpp mulecargo.cpp enemies.cpp discovery.cpp ../core/core.cpp
@@ -770,8 +772,8 @@ layout-audit:
 test: layout-audit
 .PHONY: all identity host test FORCE
 
-build/vehicle-test: vehicle_test.cpp vehicle.cpp vehicle.h discovery.cpp fake_memory.h discovery_signatures.h localplayer.h gamelayout.h | build
-	$(CXX) $(FLAGS) vehicle_test.cpp vehicle.cpp discovery.cpp -o $@
+build/vehicle-test: vehicle_test.cpp vehicle.cpp vehicle.h vehicleextra.cpp vehicleextra.h discovery.cpp fake_memory.h discovery_signatures.h localplayer.h gamelayout.h | build
+	$(CXX) $(FLAGS) vehicle_test.cpp vehicle.cpp vehicleextra.cpp discovery.cpp -o $@
 vehicle-test: build/vehicle-test
 	./build/vehicle-test
 	python3 -B test_vehicle_mutants.py
@@ -866,8 +868,8 @@ lostcargo-test: build/lostcargo-test
 	./build/lostcargo-test
 	python3 -B mutants.py --sources "lostcargo_test.cpp lostcargo.cpp" --prefix build/mutant-lostcargo- LOSTCARGO_PARSE LOSTCARGO_TWICE LOSTCARGO_FIRST && echo KILLED 3 lost cargo mutants
 .PHONY: lostcargo-test
-build/parked-test: parked_test.cpp parked.cpp parked.h ../world/json.h | build
-	$(CXX) $(FLAGS) -pthread parked_test.cpp parked.cpp -o $@
+build/parked-test: parked_test.cpp parked.cpp parked.h vehicleextra.cpp vehicleextra.h discovery.cpp ../world/json.h | build
+	$(CXX) $(FLAGS) -pthread parked_test.cpp parked.cpp vehicleextra.cpp discovery.cpp -o $@
 # The case ledger's mod core (caseledger.h; docs/design/case-ledger.md, phase 2).
 CASELEDGER_SRC = caseledger_test.cpp caseledger.cpp worldpost.cpp discovery.cpp
 CASELEDGER_MUTANTS = CASELEDGER_DELIVERED_OWN CASELEDGER_WALK_RULE CASELEDGER_LOSER_KEEPS CASELEDGER_ECHO CASELEDGER_HELLO_IGNORED CASELEDGER_NO_RESERVE CASELEDGER_RESERVE_NEAR CASELEDGER_VANISH_LOST CASELEDGER_AMOUNT_DROPPED CASELEDGER_VETO_ANYWHERE CASELEDGER_STAGED_TAKEN CASELEDGER_LIFE_HOLDER CASELEDGER_GROUND_LIFE_UP CASELEDGER_UNIT_BY_HASH CASELEDGER_UNIT_DELIVERED_KEPT CASELEDGER_ARRIVED_REPORTED CASELEDGER_TRUCK_PORTER CASELEDGER_LOCKER_UNREPORTED CASELEDGER_COMPLETED_UNDELIVERED CASELEDGER_WORLD_LOAD_MISSED CASELEDGER_REF_PER_PROCESS CASELEDGER_WORLD_OFF CASELEDGER_WORLD_LOSER_KEEPS CASELEDGER_WORLD_REGEN_KEPT CASELEDGER_WORLD_UNTOUCHED_SENT CASELEDGER_WORLD_ROUND_IGNORED CASELEDGER_WORLD_STAGED_CLAIMED CASELEDGER_LIFE_WRITES_UNBOUNDED CASELEDGER_LIFE_ZERO_REPORTED
@@ -981,6 +983,16 @@ vehicletackle-test: build/vehicletackle-test
 	python3 -B mutants.py --sources "$(VEHICLETACKLE_SRC)" --prefix build/mutant-vehicletackle- $(VEHICLETACKLE_MUTANTS) && echo KILLED $(words $(VEHICLETACKLE_MUTANTS)) vehicletackle mutants
 test: vehicletackle-test
 .PHONY: vehicletackle-test
+# Smaller vehicle helpers and pins (vehicleextra.h, F5): battery, floating carriers, 150 m persistence, garage export.
+VEHICLEEXTRA_SRC = vehicleextra_test.cpp vehicleextra.cpp discovery.cpp ../core/core.cpp
+VEHICLEEXTRA_MUTANTS = VEHICLEEXTRA_BATTERY_CLAMP VEHICLEEXTRA_BATTERY_DELTA VEHICLEEXTRA_CART_ID_NO_MASK VEHICLEEXTRA_CHAIN_CYCLE VEHICLEEXTRA_HOLD_RIDE_IGNORED VEHICLEEXTRA_PERSIST_RANGE VEHICLEEXTRA_PINS_UNCHECKED
+build/vehicleextra-test: $(VEHICLEEXTRA_SRC) vehicleextra.h codepins.h discovery.h gamelayout.h | build
+	$(CXX) $(FLAGS) $(VEHICLEEXTRA_SRC) -o $@
+vehicleextra-test: build/vehicleextra-test
+	./build/vehicleextra-test
+	python3 -B mutants.py --sources "$(VEHICLEEXTRA_SRC)" --prefix build/mutant-vehicleextra- $(VEHICLEEXTRA_MUTANTS) && echo KILLED $(words $(VEHICLEEXTRA_MUTANTS)) vehicleextra mutants
+test: vehicleextra-test
+.PHONY: vehicleextra-test
 WORLDCARGO_FLOW_SRC = worldcargo_flow_test.cpp caseledger.cpp worldcargo.cpp worldpost.cpp discovery.cpp
 build/worldcargo-flow-test: $(WORLDCARGO_FLOW_SRC) caseledger.h mulecargo.h worldcargo.h worldpost.h ../world/cases.h | build
 	$(CXX) $(FLAGS) $(WORLDCARGO_FLOW_SRC) -o $@
@@ -1748,7 +1760,7 @@ test: photo-mode-test
 
 # TEST-ONLY fast-timers mode (../docs/reference/fast-timers.md): default off, shrinks mod timers when enabled, refused
 # in COOP_RELEASE.
-FAST_TIMERS_SRC = fast_timers_test.cpp config.cpp strand_notices.cpp lostcargo.cpp serverworld.cpp chat.cpp serverinfo.cpp playerstats.cpp dialog.cpp mapicons.cpp colours.cpp board.cpp groupmarkers.cpp marker.cpp groupfootpaths.cpp groupevents.cpp groupsigns.cpp livebuild.cpp parked.cpp handover.cpp vehicleload.cpp together.cpp online.cpp offer_strand.cpp own_strand.cpp received.cpp structures.cpp groupwear.cpp groupsupply.cpp groupweather.cpp weather.cpp environment.cpp enemies.cpp fights.cpp bts.cpp storyboss.cpp ui.cpp groupreplay.cpp grouporders.cpp orders.cpp groupscan.cpp groupsignals.cpp signals.cpp rescue.cpp carryplayer.cpp testmode.cpp roster.cpp notice.cpp nametag.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp $(CODEPATCH_LIB)
+FAST_TIMERS_SRC = fast_timers_test.cpp config.cpp strand_notices.cpp lostcargo.cpp serverworld.cpp chat.cpp serverinfo.cpp playerstats.cpp dialog.cpp mapicons.cpp colours.cpp board.cpp groupmarkers.cpp marker.cpp groupfootpaths.cpp groupevents.cpp groupsigns.cpp livebuild.cpp parked.cpp vehicleextra.cpp handover.cpp vehicleload.cpp together.cpp online.cpp offer_strand.cpp own_strand.cpp received.cpp structures.cpp groupwear.cpp groupsupply.cpp groupweather.cpp weather.cpp environment.cpp enemies.cpp fights.cpp bts.cpp storyboss.cpp ui.cpp groupreplay.cpp grouporders.cpp orders.cpp groupscan.cpp groupsignals.cpp signals.cpp rescue.cpp carryplayer.cpp testmode.cpp roster.cpp notice.cpp nametag.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp $(CODEPATCH_LIB)
 build/fast-timers-test: $(FAST_TIMERS_SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) $(FAST_TIMERS_SRC) -o $@
 fast-timers-test: build/fast-timers-test

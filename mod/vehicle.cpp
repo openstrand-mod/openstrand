@@ -1,5 +1,6 @@
 #include "vehicle.h"
 #include "localplayer.h"
+#include "vehicleextra.h"
 #include <cmath>
 #include <cstring>
 #include <iomanip>
@@ -115,6 +116,10 @@ Observation Reader::read(uint64_t us,const localplayer::Local& local) {
             c.read(add(o.vehicle,g::Entity::Rotation),o.rotation.data(),sizeof(o.rotation));
             for(double x:o.position)require(std::isfinite(x),"vehicle position non-finite");
             require(rotationValid(o.rotation),"vehicle rotation invalid");
+            // Stranded Together F5: the vehicle's battery is entity +0x5a4. Read only now that the entity is the
+            // porter's verified parent of a checked vehicle class and its child list names the porter; an unreadable
+            // or non-finite value is simply not observed (it must not suppress the pose/identity observation).
+            if(auto b=mod::vehicleextra::readBattery(s,o.vehicle)){o.battery=mod::vehicleextra::clampBattery(*b);o.batteryAvailable=true;}
         } else {o.kind=Kind::None;o.seat=Seat::None;}
         require(c.unchanged(),"observation changed");
         require(localplayer::same(s,local)&&local.entity==o.porter,"player selection changed");
@@ -143,7 +148,8 @@ std::string row(const Observation& o) {
     s<<",\"rotation\":";
     if(o.available&&o.riding) {s<<'[';for(unsigned i=0;i<9;++i)s<<(i?",":"")<<o.rotation[i];s<<']';} else s<<"null";
     s<<",\"speed\":";if(o.speedAvailable)s<<o.speed;else s<<"null";
-    s<<",\"speed_source\":\"position_delta\",\"reason\":\""<<o.reason<<"\"}\n";return s.str();
+    s<<",\"battery\":";if(o.available&&o.riding&&o.batteryAvailable)s<<o.battery;else s<<"null";
+    s<<",\"battery_source\":\"entity+0x5a4\",\"speed_source\":\"position_delta\",\"reason\":\""<<o.reason<<"\"}\n";return s.str();
 }
 bool Monitor::command(const std::string& content,const std::string& stamp,uint64_t us) {
     auto suffix=" "+stamp+"\n";
