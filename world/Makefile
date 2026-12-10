@@ -178,7 +178,7 @@ build/relay-test: relay_test.cpp $(RELAY) ../core/broadcast_client.cpp ../core/b
 # The opt-in version 4 adapter (sealed.h) over the core dispatcher and the relay: an injected clock, RNG, credential
 # validator and transport; no socket and no game.
 SEALED := sealed.h ../core/dispatch.h ../core/session.h ../core/handshake.h ../core/keyschedule.h ../core/seal.h
-build/sealed-test: sealed_test.cpp $(SEALED) ../core/core.h ../core/core.cpp relay.cpp ../core/broadcast_client.cpp ../vendor/monocypher/monocypher.c | build
+build/sealed-test: sealed_test.cpp $(SEALED) $(RELAY) ../core/core.h ../core/core.cpp ../core/broadcast_client.cpp ../core/broadcast_client.h ../vendor/monocypher/monocypher.c | build
 	$(CXX) $(FLAGS) sealed_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp ../vendor/monocypher/monocypher.c -o $@
 # The broadcast mode against the real player's side (core/broadcast_client.*), which needs the presence core.
 PLAYER := ../core/broadcast_client.cpp ../core/broadcast_client.h ../core/core.cpp ../core/core.h ../core/build_id.h
