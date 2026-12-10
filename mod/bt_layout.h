@@ -44,10 +44,10 @@ namespace DSCatcherTerritoryLocator {
 constexpr uint64_t Vtable=0x3daf128;
 constexpr uint64_t UUID=0x8,Centre=0x20,Resource=0x70,Radius=0x80,AnnihilationRadius=0x84,Param=0x88,Scene=0x1e0;
 }
-// A gazer actor (DSGazerGameActor): cause +0xcc, killer +0xd0, state +0xe8, life +0x180, detect +0x1a8, flags +0x1b4.
+// A gazer actor (DSGazerGameActor). The update compares previous life with current life.
 namespace DSGazerGameActor {
-constexpr uint64_t Vtable=0x3da5768;
-constexpr uint64_t Cause=0xcc,Killer=0xd0,State=0xe8,Life=0x180,Detect=0x1a8,Flags=0x1b4;
+constexpr uint64_t Vtable=0x3da5768,UpdateRva=0x2995210;
+constexpr uint64_t Id=0x08,Cause=0xcc,Killer=0xd0,State=0xe8,Life=0x180,Detect=0x1a8,Flags=0x1b4,PrevLife=0x2b0;
 }
 namespace DSGazerGameActorUnit { constexpr uint64_t Vtable=0x3da58a8; }
 namespace DSCatcherJellyfishGameActorUnit { constexpr uint64_t Vtable=0x3da81d8; }
