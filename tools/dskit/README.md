@@ -256,7 +256,7 @@ All use two copies, a loopback server with friends rules and baseline `ep3-28h` 
 | `handover`, `groupload`, `groupcarry` | A carried case changes hands once; a case loaded onto another player's truck; carrying a downed player |
 | `lockers`, `lostcargo`, `wasted`, `supply` | Shared lockers, lost cargo, wasted cargo, materials and repairs reach both games once |
 | `mappins`, `playermap`, `playerhud` | Map pins; other players on the map; far players as HUD markers |
-| `parked`, `vehicles2`, `vehdrive` | A parked truck; a rider seated in and kept out of a vehicle; a truck and a bike from the debug menu |
+| `parked`, `vehicles2`, `vehdrive`, `vehfollow` | A parked truck; a rider seated in and kept out of a vehicle; a truck and a bike from the debug menu; a real follower of a remote driver's vehicle |
 | `rescue`, `pullfree`, `deathphoto`, `spectate` | Transfusion; capture struggle assist; Photo Mode with bodies; watching another player |
 | `signs`, `zipline`, `gestures`, `buildsocial` | Served signs; ziplines linking both ways; gestures; builder names and likes |
 | `together`, `grouptogether`, `groupscan`, `groupfootpaths`, `groupvoidouts` | Route challenge together; deliveries together; scans; footpaths; void-outs |
@@ -426,7 +426,7 @@ reader that imports a kit module puts its folder there itself. Most tools start 
 | `records.py`, `recdump.py`, `conrec.py`, `contable.py`, `conwatch.py`, `world_records.py`, `zipline_records.py` | Construction records, structure tables, ziplines |
 | `carrydump.py`, `cargo.py`, `cargomodel.py`, `stacks.py`, `listitems.py`, `lockers_read.py` | Carrier slots and cases, cargo stacks, item lists, shared lockers |
 | `online.py`, `syncobj.py`, `infolog.py`, `ui_game.py`, `dialog.py`, `likes.py` | The online manager and its objects, the info log, gauges and dialogue, error dialogs, like counters |
-| `spawners_read.py`, `bossdata_read.py`, `bossprobe_read.py`, `group_features_read.py`, `group_play_read.py`, `vehicles2_read.py` | Spawner classes and patrol paths, boss and catcher parts, group feature state, camera stacks, rider and vehicle poses |
+| `spawners_read.py`, `bossdata_read.py`, `bossprobe_read.py`, `group_features_read.py`, `group_play_read.py`, `vehicles2_read.py`, `vehfollow_read.py` | Spawner classes and patrol paths, boss and catcher parts, group feature state, camera stacks, rider and vehicle poses, paired host/follower poses |
 | `bt.py PID [all]` | BT state: gazer and catcher managers, fight records (`all`: every live gazer, not the 8 near ones) |
 | `progress_read.py PID`, `progress_read.py compare PID PID PID` | Every facility's connection level with its points, floor, cap and level cap, the porter's likes and grade totals, and the chiral crystals and other material crates carried; `compare` prints three copies side by side and ends with the differences. Pinned build only; its facility-material section (terminal carriers, slots 19..22) is best effort |
 | `objectives.py PID [mission=0x7f] [fact=NAME ..]`, `rope_line.py PID ONLINE_ID DX DY DZ` | An order's objective state and facts; a climbing rope's line in a construction object (disposable copy only) |

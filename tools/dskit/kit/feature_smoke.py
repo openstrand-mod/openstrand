@@ -55,6 +55,7 @@ FEATURES = {
     'mappins': ('group_markers', 'Three pins and route removal reach the other map without writing its user pins.'),
     'supply': ('group_materials', 'Materials and repairs reach both construction records once, with correct ownership.'),
     'parked': ('parked_vehicles', 'A parked truck is made, withdrawn, then taken and driven in the other game.'),
+    'vehfollow': ('vehicle_drive_apply', 'A real follower vehicle in the other game attaches to a remote driver\'s stream and tracks his driven vehicle.'),
     'rescue': ('group_rescue', 'A caught porter gains blood, the donor pays, and a second transfusion is refused.'),
     'signs': ('group_signs', 'A served sign appears once with its kind and phrases, gets likes and is removed.'),
     'zipline': ('group_ziplines', 'Own and two other builders\' ziplines link both ways; deletion removes stale links.'),

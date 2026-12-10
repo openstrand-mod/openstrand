@@ -12,6 +12,7 @@ on. Part of the dskit documentation (index: [README](../README.md#group-features
 - [Second batch: fights2, wasted, contracts, groupextras](#second-batch-fights2-wasted-contracts-groupextras)
 - [bosses](#bosses)
 - [Finding the shared locker in the terminal](#finding-the-shared-locker-in-the-terminal)
+- [vehfollow](#vehfollow)
 - [vehicles2](#vehicles2)
 - [Case ledger smokes](#case-ledger-smokes)
 - [Convoy and job smokes](#convoy-and-job-smokes)
@@ -53,6 +54,7 @@ the scenario without executing those expressions.
 | `mappins` | Three own pins (a single and a route) reach the server and the visitor map's state counters; the visitor's user-marker block stays empty; removing the route leaves one pin |
 | `supply` | Construction memory counts the giver's 50 metals in the correct own and net sets, then a stand-in's 30 in both; repair durability gains match and neither effect repeats |
 | `parked` | The visitor's online vehicle actor matches the parked truck's id, type and place; it goes when reclaimed; the visitor then takes the next copy and drives it over 3 m |
+| `vehfollow` | With `vehicle_drive_apply` on both copies, the visitor makes the real follower `ydrive-<player>` for the host's debug truck, logs `attached`, `heard` and `velocity sets`, and paired pose reads show it moved with the host and stopped after the brake; its GameActor id is recorded (F3 evidence only) |
 | `rescue` | A real BT-caught porter gains blood, the helper pays (native readback plus memory gauges), the caught state remains, and a second transfusion within 10 s is refused without a second payment |
 | `signs` | A served sign appears once in both sign managers with the same owner, kind, place and phrases; its like update is observed; deletion removes it without touching own signs |
 | `zipline` | Two other builders' and the host's new ziplines stand and link both ways in both games; deleting one removes it from every link list |
@@ -88,6 +90,7 @@ to get past the refusal. Keys keep the feature parser's spelling:
 | `mappins` | `group_markers` |
 | `supply` | `group_materials` |
 | `parked` | `parked_vehicles` |
+| `vehfollow` | `vehicle_drive_apply`, `vehicle_drive`, `others_vehicles`, `parked_vehicles`, `strand_notices`, `debug_menu` |
 | `rescue` | `group_rescue` |
 | `signs` | `group_signs` |
 | `zipline` | `group_ziplines` |
@@ -353,6 +356,26 @@ Unknown: the shared-locker menu navigation on the default pad scripts, the seede
 handed missions and a simulated delivery are asserted), BT capture and rescue timing, native gesture message availability
 and the native readers' layouts on other builds. Zipline riding is a separate live check; the zipline smoke proves its
 network and cleanup. Game-free coverage proves none of these: `tests/test_feature_smokes.py`, `tests/test_kit.py`.
+
+## vehfollow
+
+`vehfollow` is the minimal live acceptance harness for native remote vehicle followers (F1). Both copies run
+`vehicle_drive`, `vehicle_drive_apply`, `others_vehicles` and `parked_vehicles`; the host also runs `debug_menu`. The
+host spawns a debug-menu truck (or `VEHFOLLOW_KIND=bike`) as `vehdrive` does, mounts it with pad.script only, and the
+visitor never drives. The visitor should make the real follower vehicle `ydrive-<player>`, attach the game's NPC drive
+controller and report `VEHICLE-DRIVE heard`, `attached` and `velocity sets`; the host reports `said`.
+
+`vehfollow_read.py HOST_PID HOST_ENTITY VISITOR_PID --follower ydrive-N --seconds S` reads the host vehicle's entity
+pose and the visitor's follower actor, entity, place and GameActor id `+0x314` in one paired sample. The smoke runs it
+during the drive with `--interval` 0.1 s and reports both paths and speeds, the mean/max/end position error and the
+follower's movement after the brake. `follower_followed` needs the mean error under `VEHFOLLOW_MAX_ERROR_M` (10 m);
+`follower_stopped` needs the last 3 s under `VEHFOLLOW_STOP_M` (3 m). The GameActor id (`0x1fffff` is the game's "no
+actor", the F3 display-vehicle blocker) is reported in `f3_actor` as evidence only: this harness does not use the
+follower for native boarding. Passing needs both worlds, `VEHICLES on`, each copy shown to the other, the host mounted
+on the spawned entity, `said`, `heard`, `attached`, velocity sets, both moved over `VEHFOLLOW_MIN_M` (8 m), tracking,
+stopping and the standard ending (save comparison, both slots verified, ep1 restored). Switches:
+`VEHFOLLOW_KIND` (truck, bike), `_AT`, `_VISITOR_AT` (X,Y,Z), `_DRIVE_MS`, `_MIN_M`, `_MAX_ERROR_M`, `_STOP_M`,
+`_ATTACH_S`, `_INTERVAL`, `_SETTLE`. Test: `tests/test_vehfollow_smoke.py`.
 
 ## vehicles2
 

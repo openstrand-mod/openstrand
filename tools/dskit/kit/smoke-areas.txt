@@ -215,6 +215,7 @@ mod/ride.*                               vehicles
 mod/passenger.*                          vehicles
 mod/parked.*                             vehicles
 mod/othervehicles.*                      vehicles
+mod/drive*                               vehicles
 mod/carts.*                              carts
 mod/roads.*                              roads
 mod/roadshare.*                          roads
@@ -440,6 +441,7 @@ smoke spawnfar       covers: bts enemies
 smoke jobs           covers: jobs strandbox
 smoke strandbox      covers: strandbox
 smoke vehdrive       covers: vehicles
+smoke vehfollow      covers: vehicles
 smoke hostile        covers: hostile
 smoke jobconvoy      covers: jobs
 smoke convoytraps    covers: jobs enemies mule-authority
