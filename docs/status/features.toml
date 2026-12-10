@@ -207,9 +207,9 @@ variant = ["shared"]
 area = "story"
 keys = ["story_facts", "story_facts_apply"]
 status = "In development"
-record = "docs/reference/features/story-facts.md#live-checks"
+record = "docs/VERIFICATION.md#story-fact-mirror-reads"
 next = "live-test"
-task = "Say and read the 158 allow-listed story facts in three games on a group server, count how many resolve here, then switch story_facts_apply on in one game and check a rising fact is set once and stays; the server's merge and the mod's rules are tested without a game, the setters have not been called in one."
+task = "A two-copy read with writes off resolved 60 of the 158 allow-listed facts through the FactDatabase. Check that an order-step change reaches the other games, then verify a guarded native write and readback. Mission context and native setters remain unverified."
 test = "Setup: three players on one group server, story_facts on, story_facts_apply off at first. Do: one player finishes an order step that sets a progress fact. Expect: `STORYFACTS on` and the fact in the other games' counts; with story_facts_apply on in one of them, a `STORYFACTS set` line once and the fact still set a minute later."
 needs = "two-pcs"
 

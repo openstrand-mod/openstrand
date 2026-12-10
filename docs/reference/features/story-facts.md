@@ -58,11 +58,10 @@ first order's hand-in chain each game resolved **1, then 2 of 158** (booleans of
 `no-facts`, `missing-manager`, `missing-list` or `type-mismatch`. Nothing was heard from the other game (`heard 0`): none of the
 two resolved facts changed while the other game played. Not run: three games, `story_facts_apply` on.
 
-The next run checks the direct source, which has not run in a game yet: after a load in the open world on a save whose order facts
-are set (for example `ldfp_00020_progress`), `puppet.storyview facts 1` must say `FactDatabase global maps are read` with a nonzero
-`mapResolved`, and the `STORYFACTS resolved N` line must count them. If the maps are read and `mapResolved` stays 0, those facts are
-not in the Global context's maps (a different context, or a resource default), and the next probe is a fact resource found by GUID
-through the game's resource path, not a guessed offset.
+The [story fact mirror verification](../../VERIFICATION.md#story-fact-mirror-reads) records the
+FactDatabase probe. Next check that an order step changes an allow-listed fact and the other games
+receive it. A native setter check requires a loaded BooleanFact object and known mission context
+for a success fact.
 
 ## Tests
 

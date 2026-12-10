@@ -731,6 +731,14 @@ switched the vote off for that scene. The mod's work in the pause menu ran in sc
 found that the player whose vote decides did not leave when the mod closed his pause page first; since then the deciding press
 skips by itself, and the rerun passed (both left within 14 s). Unknown: more than two players, `host` and `each` in a real game, a controller, a real network, a late joiner, other orders, credits and episode ends.
 
+### Story fact mirror reads
+
+**2026-12-11, live, two copies on a group server.** With `story_facts_apply` off, the warm group probe
+read the Global FactDatabase maps. The maps exposed 1,785 boolean entries and 208 integer entries,
+matching 60 of the 158 allow-listed facts. The loaded sequence networks matched zero. Both copies
+passed isolation checks, shut down without fault records, and left the original save hashes unchanged.
+Order context, delivery of a changed fact to other games and native setters remain unverified.
+
 ### Story cutscenes started together
 
 **2026-12-10, live, Order 16 with default settings.** Two copies on one PC used the server rule `players` and the
