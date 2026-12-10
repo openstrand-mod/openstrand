@@ -23,7 +23,8 @@ namespace mod_runtime {
         if(!sfOn||!sfResolver)return;
         if(now-sfResolveAt>=1000){sfResolveAt=now;sfResolver->refresh();}
         // Live check aid: how many of the allow-list's facts this game resolves in memory, and the read-only diagnosis of why
-        // (missing manager/list, a wrong-typed first match, unavailable mission context), said when the number changes (at most every 10 s).
+        // (missing manager/list, a wrong-typed first match, the FactDatabase maps, unavailable mission context), said when the
+        // number changes (at most every 10 s).
         if(sfResolver->resolved()!=sfResolvedTold&&now>=sfResolvedLogAt){sfResolvedTold=sfResolver->resolved();sfResolvedLogAt=now+10000;
             const bool missionContext=false;   // env.missionHere below is a stub (-1): the order table is not read here yet
             const auto d=sfResolver->diagnose(missionContext);

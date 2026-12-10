@@ -2616,6 +2616,14 @@ Observed static chain (all addresses are RVAs):
   Native lookup compares the full UUID as well as the hash. Its missing-value
   fallback is resource `+0x30`; the discovery reader deliberately returns unknown
   instead of treating that resource default as current save progress.
+- The boolean getter `0x1afcc10..0x1afccf0` uses the same context lookup, then the
+  context record's bool values at `+0xb0` (capacity `+0xbc`; 24-byte rows, nonzero
+  hash +0, UUID +4 unaligned, value byte +20). A miss returns the fact resource's
+  byte at `+0x30`. The record keeps the same 0x30-byte map header and 24-byte entry
+  shape as the integer map at `+0x50`. The story fact resolver reads both maps
+  directly (read-only); the integer map's path was read live by
+  `join::ProgressReader`, the bool map's offset is from the getter's code and has
+  not run in a game.
 
 `join::ProgressReader` follows that read path without calling the setters or
 getter. It uses the hash-validated discovery Sampler's guarded copies; validates

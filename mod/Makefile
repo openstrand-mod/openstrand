@@ -271,7 +271,7 @@ cutfollow-test: build/cutfollow-test
 	python3 -B mutants.py --sources "$(CUTFOLLOW_SRC)" --prefix build/mutant-cutfollow- $(CUTFOLLOW_MUTANTS)
 test: cutfollow-test
 STORYFACTS_SRC = storyfacts_test.cpp storyfacts.cpp cutfollow.cpp discovery.cpp groupevents.cpp
-STORYFACTS_MUTANTS = FACTS_RISING_ONLY FACTS_SUCCESS FACTS_FOLLOWED FACTS_SCENE_READER FACTS_FALLING FACTS_ECHO FACTS_SAY_FOLLOWED FACTS_FAR FACTS_SETTLED FACTS_WIRE FACTS_DIAG
+STORYFACTS_MUTANTS = FACTS_RISING_ONLY FACTS_SUCCESS FACTS_FOLLOWED FACTS_SCENE_READER FACTS_FALLING FACTS_ECHO FACTS_SAY_FOLLOWED FACTS_FAR FACTS_SETTLED FACTS_WIRE FACTS_DIAG FACTS_MAPS
 build/storyfacts-test: $(STORYFACTS_SRC) storyfacts.h cutfollow.h cutstate.h codepins.h discovery.h groupevents.h ../world/storyfacts.h ../world/storyfacts_list.inc ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc | build
 	$(CXX) $(FLAGS) $(STORYFACTS_SRC) -o $@
 .PHONY: storyfacts-test

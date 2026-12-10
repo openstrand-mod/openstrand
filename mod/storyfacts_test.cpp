@@ -238,6 +238,7 @@ void lostSay(){
 // ---- the resolver over fake memory
 struct Fake : testsup::Memory {
     const uint64_t base=0x140000000,reg=0x101000,arr=0x102000,inst=0x103000,res=0x104000,nodes=0x105000,node=0x106000,fact=0x107000;
+    const uint64_t db=0x108000,ctxTable=0x109000,ctx=0x10a000,boolMap=0x10b000,intMap=0x10c000;
     mod::discovery::Sampler sampler;
     Fake():sampler([this](uint64_t a,void* o,size_t n){return read(a,o,n);},base){}
     void q(uint64_t a,uint64_t v){put(a,v);}
@@ -247,6 +248,21 @@ struct Fake : testsup::Memory {
         q(inst+NetRes,res);zero(res+ResGuid,16);put(inst+NetBusyA,int32_t(0));q(inst+NetBusyB,0);q(inst+NetBusyC,0);put(inst+NetStarted,uint8_t(1));
         put(res+ResNodesN,uint32_t(1));q(res+ResNodes,nodes);q(nodes,node);q(node,base+BoolNodeVtable);q(node+NodeFact,fact);q(fact,base+BoolFactVtable);
         put_bytes(fact+FactGuid,info(idx).guid.data(),16);
+    }
+    // The documented FactDatabase global-context maps over the same fake image (mod/game_offsets.md, "Story progress"):
+    // the context table at db+0x20 (0x20-byte rows), the Global context record, then its bool map at ctx+0xb0 and int
+    // map at ctx+0x50 (0x18-byte rows, GUID at +4, value at +0x14). One bool fact and one integer fact are held.
+    void setupMaps(int boolIdx,int boolValue,int intIdx,int intValue){
+        using namespace mod::cutfollow;
+        std::array<uint8_t,16> key{};for(int i=0;i<16;++i)key[i]=uint8_t(0x40+i);
+        q(base+FactDatabase,db);put_bytes(base+FactContext,key.data(),16);
+        zero(db,0x30);q(db+0x20,ctxTable);put(db+0x2c,uint32_t(4));
+        zero(ctxTable,4*0x20);
+        put(ctxTable,uint32_t(0x80000001));put_bytes(ctxTable+8,key.data(),16);q(ctxTable+0x18,ctx);
+        q(ctx+0xb0,boolMap);put(ctx+0xbc,uint32_t(4));q(ctx+0x50,intMap);put(ctx+0x5c,uint32_t(4));
+        zero(boolMap,4*0x18);zero(intMap,4*0x18);
+        if(boolIdx>=0){put(boolMap,uint32_t(0x80000002));put_bytes(boolMap+4,info(boolIdx).guid.data(),16);put(boolMap+0x14,uint8_t(boolValue));}
+        if(intIdx>=0){put(intMap,uint32_t(0x80000003));put_bytes(intMap+4,info(intIdx).guid.data(),16);put(intMap+0x14,int32_t(intValue));}
     }
 };
 void resolver(){
@@ -262,9 +278,36 @@ void resolver(){
     // A fact object that no longer has its class or GUID is never read or set.
     f.put(f.fact+cf::FactGuid,uint8_t(0x55));CHECK(!r.read(p).known&&!r.set(p,1));
     Fake g;g.setup(p);Reader reader2(g.sampler);Resolver r2(reader2,api,g.sampler);r2.refresh();g.q(g.fact,g.base+0x1234);CHECK(!r2.read(p).known);
-    // An unreadable registry resolves nothing; integer facts are not resolved.
+    // An unreadable registry resolves nothing; a network-only integer fact is not resolved.
     Fake h;h.setup(p);Reader reader3(h.sampler);Resolver r3(reader3,api,h.sampler);h.deny(h.base+cf::NetRegistry,8);r3.refresh();CHECK(r3.resolved()==0);
     const int gi=firstWhere([](const Info& x){return x.isInt;});Fake k;k.setup(gi);Reader reader4(k.sampler);Resolver r4(reader4,api,k.sampler);r4.refresh();CHECK(r4.resolved()==0);
+    // The FactDatabase's global-context maps are the second source: a bool fact no loaded network references and the
+    // integer fact resolve from them; the network's own object still wins; an absent key stays unknown (its default is not
+    // guessed) and the maps are read-only.
+    Api anyApi;anyApi.getBool=[&](uint64_t a){return a?0:-1;};anyApi.setBool=[&](uint64_t,uint64_t){return false;};
+    const int absent=firstP(1);
+    {Fake m;m.setup(p);m.setupMaps(p,1,gi,7);Reader rd(m.sampler);Resolver rm(rd,anyApi,m.sampler);rm.refresh();
+     CHECK(rm.resolved()==2);
+     auto x=rm.read(p);CHECK(x.known&&x.value==0);                                  // the network BooleanFact wins over the map
+     x=rm.read(gi);CHECK(x.known&&x.value==7);                                      // the integer map resolves an integer fact
+     CHECK(!rm.read(absent).known&&!rm.set(absent,1));}
+    {Fake m;m.setup(p);m.setupMaps(absent,1,gi,7);Reader rd(m.sampler);Resolver rm(rd,anyApi,m.sampler);rm.refresh();
+     auto x=rm.read(absent);CHECK(x.known&&x.value==1);                             // a fact no loaded network references
+     CHECK(!rm.read(firstP(2)).known);
+     auto d=rm.diagnose(false);CHECK(d.database&&d.context&&d.mapResolved==2&&d.boolEntries==1&&d.intEntries==1);
+     CHECK(d.detail.find("FactDatabase global maps")!=std::string::npos);}
+    {Fake m;m.setupMaps(absent,1,gi,7);Reader rd(m.sampler);Resolver rm(rd,anyApi,m.sampler);rm.refresh();
+     CHECK(rm.resolved()==2);
+     auto d=rm.diagnose(false);CHECK(d.category==std::string("resolved")&&!d.manager&&d.mapResolved==2);}
+    // A broken map header, a missing database and an empty (hash zero) slot resolve nothing extra.
+    {Fake m;m.setup(p);m.setupMaps(absent,1,gi,7);m.put(m.db+0x2c,uint32_t(3));Reader rd(m.sampler);Resolver rm(rd,anyApi,m.sampler);rm.refresh();
+     CHECK(rm.resolved()==1&&!rm.read(absent).known&&!rm.read(gi).known);}
+    {Fake m;m.setup(p);m.setupMaps(absent,1,gi,7);m.deny(m.db+0x20,8);Reader rd(m.sampler);Resolver rm(rd,anyApi,m.sampler);rm.refresh();
+     CHECK(rm.resolved()==1&&!rm.read(absent).known);}
+    {Fake m;m.setupMaps(absent,1,gi,7);m.put(m.boolMap,uint32_t(0));Reader rd(m.sampler);Resolver rm(rd,anyApi,m.sampler);rm.refresh();
+     CHECK(rm.resolved()==1&&!rm.read(absent).known&&rm.read(gi).known);}
+    {Fake m;m.setupMaps(-1,0,-1,0);m.put(m.intMap,uint32_t(0x80000004));m.put_bytes(m.intMap+4,info(absent).guid.data(),16);m.put(m.intMap+0x14,uint32_t(1));
+     Reader rd(m.sampler);Resolver rm(rd,anyApi,m.sampler);rm.refresh();CHECK(rm.resolved()==0&&!rm.read(absent).known);}
     // The pins: the cutscene follow's four and the integer pair.
     CHECK(pins().size()==6);Fake z;CHECK(!verify(z.sampler).empty());
 #ifndef _WIN32
@@ -280,7 +323,8 @@ void diagnosis(){
     auto d=r.diagnose(false);
     CHECK(d.category==std::string("resolved")&&d.manager&&d.networks==1&&d.resources==1&&d.nodes==1&&d.factObjects==1);
     CHECK(d.resolved==1&&d.matched==1&&d.typeMismatches==0&&d.firstMatch==p&&d.firstMatchBoolean&&!d.missionContext);
-    CHECK(d.detail.find(info(p).name)!=std::string::npos&&d.detail.find("mission context unavailable")!=std::string::npos);
+    CHECK(!d.database&&!d.context&&d.mapResolved==0&&d.boolEntries==0&&d.intEntries==0);
+    CHECK(d.detail.find(info(p).name)!=std::string::npos&&d.detail.find("FactDatabase global maps are unreadable")!=std::string::npos&&d.detail.find("mission context unavailable")!=std::string::npos);
     CHECK(r.diagnose(true).missionContext&&r.diagnose(true).detail.find("mission context available")!=std::string::npos);
     // The network registry (the manager) is unreadable.
     Fake h;h.setup(p);Reader reader2(h.sampler);Resolver r2(reader2,api,h.sampler);h.deny(h.base+cf::NetRegistry,8);

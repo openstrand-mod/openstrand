@@ -129,32 +129,46 @@ struct Api {
 };
 Api nativeApi(const discovery::Sampler&);   // throws when verify fails or off Windows
 // Finds the fact objects of the allow-list in the loaded sequence networks (the BooleanFact nodes of their resources, cutfollow.h's
-// registry), checks each before every use (its class vtable and GUID), and reads and sets through the Api. Integer facts have no
-// node class we know yet, so they stay "not resolved here" until the scene-condition walk is made (docs: Not yet).
+// registry), checks each before every use (its class vtable and GUID), and reads and sets through the Api. It also reads the
+// Global context's FactDatabase value maps directly (read-only): those maps are the runtime's fact lists, and they hold the
+// order and other story facts that no loaded sequence network references. Integer facts come from the integer map. A fact the
+// maps do not hold (it still reads its resource default in the game) stays "not resolved here": no default offset is guessed.
 class Resolver {
 public:
     Resolver(cutfollow::Reader& reader,Api api,const discovery::Sampler& s):reader_(&reader),api_(std::move(api)),s_(&s){}
-    void refresh();                         // the registry, at most once a second by the caller
+    void refresh();                         // the registry and the maps, at most once a second by the caller
     Look read(int idx);
-    bool set(int idx,int value);
-    int resolved() const {return int(fact_.size());}
+    bool set(int idx,int value);            // only a network BooleanFact object: the maps are read-only
+    int resolved() const;                   // the network facts and the map facts, the union
     // Why this game resolves what it does, read-only (no set and no game write): the loaded networks, resources, nodes and
-    // fact objects, the allow-list matches split by type, and `missionContext` (the order table answers `missionHere`).
-    // `category` is the first failure class, or "resolved": missing-manager (the network registry is unreadable),
-    // missing-list (readable registry but no loaded node list), no-facts (nothing on the list is loaded: open world and the
-    // order facts), type-mismatch (the first matches are not BooleanFacts). `detail` names the first match for the log.
+    // fact objects, the FactDatabase global context's two value maps, the allow-list matches split by type, and
+    // `missionContext` (the order table answers `missionHere`). `category` is the first failure class, or "resolved":
+    // missing-manager (the network registry is unreadable), missing-list (readable registry but no loaded node list),
+    // no-facts (nothing on the list is loaded: open world and the order facts), type-mismatch (the first matches are not
+    // BooleanFacts). `detail` names the first match for the log.
     struct Diagnosis {
         bool manager=false;int networks=0,resources=0,nodes=0,factObjects=0;
         int resolved=0;int matched=0,typeMismatches=0;
         int firstMatch=-1;bool firstMatchBoolean=false;
         bool missionContext=false;
+        // The direct FactDatabase source: the Global context's bool and int value maps (the runtime's fact lists).
+        bool database=false,context=false;   // the database pointer/table and the Global context record were readable
+        int boolEntries=0,intEntries=0;      // value-map entries seen
+        int mapResolved=0;                   // allow-list facts the two maps hold
         const char* category="";
         std::string detail;
     };
     Diagnosis diagnose(bool missionContext) const;
 private:
+    struct MapSource {
+        bool database=false,context=false,readable=false;
+        int boolEntries=0,intEntries=0;
+        std::map<int,int> values;            // allow-list index -> value read from the global context's maps
+    };
+    MapSource readMaps() const;              // one bounded, validated, read-only pass over the two maps
     bool valid(int idx,uint64_t fact) const;
     cutfollow::Reader* reader_;Api api_;const discovery::Sampler* s_;
     std::map<int,uint64_t> fact_;
+    MapSource map_;
 };
 }

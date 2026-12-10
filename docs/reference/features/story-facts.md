@@ -11,10 +11,15 @@ Configuration: `story_facts` (on by default; needs the notice token), `story_fac
 ## What it does
 
 `data/story/mirror-facts.txt` lists 158 facts: 21 scene conditions (class C), 40 order states (P), 96 earlier-demo flags (F) and one
-integer (G, `ldf_story_progression_int`). Each game reads the ones it can resolve four times a second and says a change to the
-server (kind `fact`, one entry per fact). The server keeps one value per fact (`world/storyfacts.h`, saved in the world file) and
-every game reads them all. With `story_facts_apply` on, a game sets the differences with the game's own setters (bool set
-`0x1afd260`, integer set `0x1afce50`).
+integer (G, `ldf_story_progression_int`). Each game looks four times a second at the ones it can resolve (the network objects
+live, the FactDatabase maps from a once-a-second snapshot) and says a change to the server (kind `fact`, one entry per fact).
+The server keeps one value per fact (`world/storyfacts.h`, saved in the world file) and every game reads them all. The local
+values come from two read-only sources: the BooleanFact nodes of the loaded sequence
+networks (the cutscene follow's reader), and the Global context's bool and int value maps in the game's FactDatabase (the
+runtime's fact lists), which also hold facts that no loaded network references, such as the order facts. A fact absent from its
+map still reads its resource default in the game; that default is not known here, so the fact stays unresolved rather than
+being guessed. With `story_facts_apply` on, a game sets the differences with the game's own setters (bool set `0x1afd260`,
+integer set `0x1afce50`); a set needs a network BooleanFact object, so a map-only fact is read, not written.
 
 ## Merge rules (the server)
 
@@ -34,18 +39,30 @@ digest) next to the checkpoint fields (`docs/design/group-story-state.md`).
 
 ## Not yet
 
-Fact objects are resolved only for boolean facts in the BooleanFact nodes of loaded sequence networks (the cutscene follow's reader); integer facts and scene-condition facts outside a loaded network are "not resolved here". The partner's scene-condition walk is not ported. The order table is not read, so success facts stay unset. `puppet.storyview facts 1` (with `puppet_probe`) logs a read-only diagnosis of a resolution pass: whether the network registry (the manager) and each resource's node list were readable, how many allow-list facts matched and their type (the first match is named), and whether the mission context is available. It never sets a fact.
+A fact absent from both sources is "not resolved here": the lookup does not guess a resource default. The partner's
+scene-condition walk is not ported. The order table is not read, so success facts stay unset. Writing a fact needs a
+BooleanFact object from a loaded network; the FactDatabase maps are read-only here. `puppet.storyview facts 1` (with
+`puppet_probe`) logs a read-only diagnosis of a resolution pass: whether the network registry (the manager) and each resource's
+node list were readable, whether the FactDatabase's context table and the Global context's two value maps were readable, how
+many allow-list facts each source matched and their type (the first network match is named), and whether the mission context is
+available. It never sets a fact.
 
 ## Live checks
 
 Three games on one group server, `story_facts_apply` off first. (1) The log says `STORYFACTS on`; note how many of the 158 resolve (`story state` known/set/of). (2) Finish an order step in one game: the fact appears in the server's story state and the others count it. (3) Switch `story_facts_apply` on in one game: expect one `STORYFACTS set` line per fact, no repeats, the fact still set a minute later. Watch first: `ldfp_00020_progress` and `ldfp_00030_after` (orders), then one earlier-demo flag, then a scene condition during a followed cutscene. A fact that falls back after a set is the sign the game's own code owns it.
 
-Live (2026-12-10, `story_facts_apply` off, `STORYFACTS on`): a game standing in the open world with no story scene loaded resolves **0 of 158** facts
-(also on a save before order 16, at Port KC, with order 130 started); in the first order's hand-in chain each game resolved **1, then 2 of 158**
-(booleans of the networks that were loaded). The line is `STORYFACTS resolved N of 158 here, heard M from others; CATEGORY: DETAIL`, written when N changes; `CATEGORY` is `resolved`, `no-facts`, `missing-manager`, `missing-list` or `type-mismatch`.
-Nothing was heard from the other game (`heard 0`): none of the two resolved facts changed while the other game played. Not run: three games,
-the order facts `ldfp_00020_progress` / `ldfp_00030_after` (they were not resolved), `story_facts_apply` on. The mirror therefore works
-only inside loaded scenes until the integer and scene-condition resolution is ported (see Not yet).
+Live (2026-12-10, `story_facts_apply` off, `STORYFACTS on`, before the FactDatabase map source): a game standing in the open world
+with no story scene loaded resolves **0 of 158** facts (also on a save before order 16, at Port KC, with order 130 started); in the
+first order's hand-in chain each game resolved **1, then 2 of 158** (booleans of the networks that were loaded). The line is
+`STORYFACTS resolved N of 158 here, heard M from others; CATEGORY: DETAIL`, written when N changes; `CATEGORY` is `resolved`,
+`no-facts`, `missing-manager`, `missing-list` or `type-mismatch`. Nothing was heard from the other game (`heard 0`): none of the
+two resolved facts changed while the other game played. Not run: three games, `story_facts_apply` on.
+
+The next run checks the direct source, which has not run in a game yet: after a load in the open world on a save whose order facts
+are set (for example `ldfp_00020_progress`), `puppet.storyview facts 1` must say `FactDatabase global maps are read` with a nonzero
+`mapResolved`, and the `STORYFACTS resolved N` line must count them. If the maps are read and `mapResolved` stays 0, those facts are
+not in the Global context's maps (a different context, or a resource default), and the next probe is a fact resource found by GUID
+through the game's resource path, not a guessed offset.
 
 ## Tests
 

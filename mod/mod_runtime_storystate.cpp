@@ -91,8 +91,9 @@ void Runtime::tickStoryView(){
     if(!config.puppetProbe||!commandWaiting(storyViewCommand))return;
     const auto text=takeCommand(storyViewCommand,"storyview");const auto stamp=mod::runStamp();
     if(mod::commands::arguments(text,"print",stamp)){note(("STORYSTATE "+storyStateDocument().dump()+"\n").c_str());return;}
-    // The resolution diagnosis: the three failure classes (missing manager/list, a wrong-typed first match, the mission
-    // context) and the mirror's decisions of the known facts. Read-only: it scans memory and never sets a fact.
+    // The resolution diagnosis: the network failure classes (missing manager/list, a wrong-typed first match), the
+    // FactDatabase global-context maps, the mission context, and the mirror's decisions of the known facts. Read-only: it
+    // scans memory and never sets a fact.
     if(mod::commands::arguments(text,"facts",stamp)){
         if(!sfResolver){note("STORYFACTS no resolver here (the story fact mirror is off: see the STORYFACTS lines)\n");return;}
         const auto d=sfResolver->diagnose(false);

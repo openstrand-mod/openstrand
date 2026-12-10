@@ -10,6 +10,17 @@
 namespace mod::storyfacts {
 namespace sc=st::storycat;
 namespace {
+// The FactDatabase's Global-context value maps: the same open-addressed tables the game's own bool (0x1afcc10) and integer
+// (0x1afc710) getters use (mod/game_offsets.md, "Story progress"). The resolver's bounded, read-only pass reads only the
+// documented offsets; an absent key reads as the fact resource's default in the game, which is not known here, so it stays
+// unresolved instead of being guessed.
+constexpr uint32_t FactMapMax=4096;
+constexpr uint64_t DbContexts=0x20,DbContextCapacity=0x2c,DbContextStride=0x20,DbContextGuid=8,DbContextRecord=0x18;
+constexpr uint64_t CtxBoolMap=0xb0,CtxBoolCapacity=0xbc,CtxIntMap=0x50,CtxIntCapacity=0x5c;
+constexpr uint64_t FactMapStride=0x18,FactMapGuid=4,FactMapValue=0x14;
+bool mapPointer(uint64_t p){return p>=0x10000&&p<0x0000800000000000ull;}
+uint32_t load32(const uint8_t* p){uint32_t v;std::memcpy(&v,p,sizeof v);return v;}
+uint64_t load64(const uint8_t* p){uint64_t v;std::memcpy(&v,p,sizeof v);return v;}
 std::vector<Info> build(){
     std::vector<Info> out;
     for(int i=0;i<sc::kMFactCount;++i){
@@ -25,7 +36,12 @@ const std::map<int64_t,int>& byId(){static const std::map<int64_t,int> m=[]{std:
 int count(){return int(all().size());}
 const Info& info(int idx){static const Info none;return idx>=0&&idx<count()?all()[size_t(idx)]:none;}
 int indexOfId(int64_t id){auto f=byId().find(id);return f==byId().end()?-1:f->second;}
-int indexOfGuid(const uint8_t* g){return sc::FindMFact(g);}
+int indexOfGuid(const uint8_t* g){
+    if(!g)return -1;
+    static const std::map<std::array<uint8_t,16>,int> m=[]{std::map<std::array<uint8_t,16>,int> x;for(auto& i:all())x.emplace(i.guid,i.idx);return x;}();
+    std::array<uint8_t,16> key{};std::memcpy(key.data(),g,16);
+    auto f=m.find(key);return f==m.end()?-1:f->second;
+}
 bool successName(const char* name){
     if(!name)return false;
     for(const char* s:{"_success","_cleared","mission_success","porter_rescued"})if(std::strstr(name,s))return true;
@@ -230,6 +246,44 @@ bool Resolver::valid(int idx,uint64_t fact) const{
     uint64_t vt=0;std::array<uint8_t,16> g{};
     return fact&&s_->read(fact,&vt,8)&&vt==s_->base+cutfollow::BoolFactVtable&&s_->read(fact+cutfollow::FactGuid,g.data(),16)&&g==info(idx).guid;
 }
+Resolver::MapSource Resolver::readMaps() const{
+    MapSource m;
+    const uint64_t base=s_->base;
+    uint64_t db=0;
+    if(!s_->read(base+cutfollow::FactDatabase,&db,8)||!mapPointer(db))return m;
+    m.database=true;
+    uint64_t contexts=0;uint32_t cap=0;
+    if(!s_->read(db+DbContexts,&contexts,8)||!mapPointer(contexts)||
+       !s_->read(db+DbContextCapacity,&cap,4)||cap==0||cap>FactMapMax||(cap&(cap-1))!=0)return m;
+    std::vector<uint8_t> table(size_t(cap)*DbContextStride);
+    if(!s_->read(contexts,table.data(),table.size()))return m;
+    std::array<uint8_t,16> key{};
+    if(!s_->read(base+cutfollow::FactContext,key.data(),key.size()))return m;
+    uint64_t context=0;
+    for(uint32_t i=0;i<cap;++i){
+        const uint8_t* e=table.data()+size_t(i)*DbContextStride;
+        if(load32(e)==0)continue;
+        if(std::memcmp(e+DbContextGuid,key.data(),16)==0){context=load64(e+DbContextRecord);break;}}
+    if(!mapPointer(context))return m;
+    m.context=true;
+    auto readMap=[&](uint64_t tableOff,uint64_t capOff,bool integer){
+        uint64_t entries=0;uint32_t n=0;
+        if(!s_->read(context+tableOff,&entries,8)||!mapPointer(entries)||
+           !s_->read(context+capOff,&n,4)||n==0||n>FactMapMax||(n&(n-1))!=0)return;
+        std::vector<uint8_t> rows(size_t(n)*FactMapStride);
+        if(!s_->read(entries,rows.data(),rows.size()))return;
+        m.readable=true;
+        for(uint32_t i=0;i<n;++i){
+            const uint8_t* e=rows.data()+size_t(i)*FactMapStride;
+            if(load32(e)==0)continue;                                  // an empty slot
+            if(integer)++m.intEntries;else ++m.boolEntries;
+            const int idx=indexOfGuid(e+FactMapGuid);
+            if(idx<0||info(idx).isInt!=integer)continue;
+            m.values[idx]=integer?int(load32(e+FactMapValue)):int(e[FactMapValue]);}};
+    readMap(CtxBoolMap,CtxBoolCapacity,false);
+    readMap(CtxIntMap,CtxIntCapacity,true);
+    return m;
+}
 void Resolver::refresh(){
     const auto facts=reader_->boolFacts();
     std::map<int,uint64_t> now;
@@ -237,13 +291,31 @@ void Resolver::refresh(){
         if(info(i).isInt)continue;
         auto f=facts.find(info(i).guid);if(f!=facts.end())now[i]=f->second;}
     fact_.swap(now);
+#ifndef MUTANT_FACTS_MAPS
+    MapSource maps=readMaps();
+    // A good pass (the Global context and at least one value map were read, empty or not) replaces the snapshot. A pass
+    // that cannot even find the database or the context is a load or a shutdown: clear it rather than keep stale values.
+    // A pass that found the context but could not read a map (a write moved a table between the two guarded copies) keeps
+    // the last good snapshot; the next pass retries a second later.
+    if(maps.context&&maps.readable)map_=std::move(maps);
+    else if(!maps.database||!maps.context)map_=MapSource{};
+#else
+    map_=MapSource{};   // MUTANT_FACTS_MAPS: the direct FactDatabase map source is off
+#endif
 }
 Look Resolver::read(int idx){
     Look l;auto f=fact_.find(idx);
-    if(f==fact_.end()||!valid(idx,f->second)||!api_.getBool)return l;
-    const int v=api_.getBool(f->second);
-    if(v<0)return l;
-    l.known=true;l.value=v;return l;
+    if(f!=fact_.end()&&valid(idx,f->second)&&api_.getBool){
+        const int v=api_.getBool(f->second);
+        if(v>=0){l.known=true;l.value=v;return l;}}
+    auto m=map_.values.find(idx);
+    if(m!=map_.values.end()){l.known=true;l.value=m->second;}
+    return l;
+}
+int Resolver::resolved() const{
+    int n=int(fact_.size());
+    for(const auto& f:map_.values)if(fact_.find(f.first)==fact_.end())++n;
+    return n;
 }
 bool Resolver::set(int idx,int value){
     auto f=fact_.find(idx);
@@ -260,11 +332,16 @@ Resolver::Diagnosis Resolver::diagnose(bool missionContext) const{
     for(auto& f:scan.otherFacts)seen.insert(f.first);
     d.matched=int(seen.size());d.typeMismatches=int(scan.otherFacts.size());
     d.firstMatch=scan.first;d.firstMatchBoolean=scan.firstBoolean;
+#ifndef MUTANT_FACTS_MAPS
+    const MapSource maps=readMaps();
+    d.database=maps.database;d.context=maps.context;
+    d.boolEntries=maps.boolEntries;d.intEntries=maps.intEntries;d.mapResolved=int(maps.values.size());
+#endif
 #ifndef MUTANT_FACTS_DIAG
-    if(!d.manager)d.category="missing-manager";
-    else if(d.networks==0||d.resources==0||d.nodes==0||d.factObjects==0)d.category="missing-list";
-    else if(d.matched==0)d.category="no-facts";
-    else if(d.resolved==0&&d.typeMismatches>0)d.category="type-mismatch";
+    if(!d.manager&&d.mapResolved==0)d.category="missing-manager";
+    else if(d.mapResolved==0&&(d.networks==0||d.resources==0||d.nodes==0||d.factObjects==0))d.category="missing-list";
+    else if(d.matched==0&&d.mapResolved==0)d.category="no-facts";
+    else if(d.resolved==0&&d.mapResolved==0&&d.typeMismatches>0)d.category="type-mismatch";
     else d.category="resolved";
 #else
     d.category="resolved";   // MUTANT_FACTS_DIAG: a missing manager/list or a wrong type counts as resolved
@@ -272,9 +349,12 @@ Resolver::Diagnosis Resolver::diagnose(bool missionContext) const{
     std::string s=std::string("the network registry ")+(d.manager?"is read":"is unreadable (missing manager)")
         +", "+std::to_string(d.networks)+" network(s), "+std::to_string(d.resources)+" resource(s), "
         +std::to_string(d.nodes)+" boolean-fact node(s), "+std::to_string(d.factObjects)+" fact object(s); "
-        +std::to_string(d.resolved)+" of "+std::to_string(count())+" resolved, "
+        +std::to_string(d.resolved)+" of "+std::to_string(count())+" resolved in loaded networks, "
         +std::to_string(d.matched)+" allow-list match(es), "+std::to_string(d.typeMismatches)+" of the wrong type";
     if(d.firstMatch>=0)s+="; first match "+std::string(info(d.firstMatch).name)+(d.firstMatchBoolean?" (BooleanFact)":" (wrong type)");
+    s+=std::string("; FactDatabase global maps ")+(d.database?(d.context?"are read":"have no Global context record"):"are unreadable (missing database)")
+        +" ("+std::to_string(d.boolEntries)+" bool / "+std::to_string(d.intEntries)+" int entries, "
+        +std::to_string(d.mapResolved)+" allow-list fact(s))";
     s+=std::string("; mission context ")+(missionContext?"available":"unavailable (the order table is not read: success facts stay unset)");
     d.detail=s;
     return d;
