@@ -29,6 +29,7 @@ inline constexpr Text Table[]={
     {"voice_input","Microphone","The microphone that your voice is taken from.","Settings"},
     {"voice_output","Playback device","The speakers or headset the other players' voices play on.","Settings"},
     {"style_for_all","Everyone uses my choices","When you host a group server, everyone who joins uses your group settings for that session.","Group settings"},
+    {"crash_seen_ms","Crash notice seen","Remembers the time of the newest game crash the launcher told you about, so the notice shows once for each crash.","Group settings"},
     {"style_was_set","Style set on the server","Remembers that this launcher set the play style of your server, so that turning it off can take it back.","Group settings"},
     {"show_all_settings","Show every setting","Shows each group setting with what your present choice means.","Group settings"},
     {"story_finish","Finish story orders","Finish alone, meet at your destinations first, or let the story host hand in and be offered their save at your next start (this part is not ready yet).","Group settings"},
