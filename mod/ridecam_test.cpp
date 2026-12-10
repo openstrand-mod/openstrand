@@ -6,7 +6,7 @@
 using namespace mod::ridecam;
 namespace {
 mod::puppet::Transform at(double x,double y,double z,std::array<float,9> r={1,0,0,0,1,0,0,0,1}){mod::puppet::Transform t;t.position={x,y,z};t.rotation=r;return t;}
-struct Fake {
+struct CameraGame {
     uint64_t mode=0x7000;bool still=true,failWrite=false;unsigned writes=0,modeCalls=0;Feed last;uint64_t lastMode=0;std::array<float,3> point{0,-1,2};
     Api api(){Api a;
         a.mode=[this](uint64_t){++modeCalls;return mode;};
@@ -48,7 +48,7 @@ int main(){
      p.enabled=false;CHECK(!ignoreTreeFor(p,0x5000,true,1100)&&!ignoreParentFor(p,0x7000,1100));
      p.enabled=true;p.clear();CHECK(!ignoreTreeFor(p,0x5000,true,1000)&&!ignoreParentFor(p,0x7000,1000));}
     // the feeder
-    {Fake g;auto a=g.api();Published pub;Feeder f;std::string why;
+    {CameraGame g;auto a=g.api();Published pub;Feeder f;std::string why;
      CHECK(f.feed(5,6,2,at(0,0,0),a,pub,1000,why)&&f.active()&&g.writes==1&&g.last.parameter==0x2b&&pub.vehicle.load()==6);
      CHECK(f.feed(5,6,2,at(1,0,0),a,pub,1100,why)&&g.writes==2&&g.modeCalls==1);   // the mode is kept while it is still the porter's
      CHECK(std::fabs(g.last.base[0]-2)<1e-3&&std::fabs(g.last.base[1]-(-1))<1e-3&&std::fabs(g.last.base[2]-2)<1e-3);
@@ -57,9 +57,9 @@ int main(){
      // a kind without a camera still publishes the vehicle for the collision filter
      g.still=true;CHECK(!f.feed(5,6,0,at(0,0,0),a,pub,1300,why)&&pub.vehicle.load()==6&&!why.empty());
      // no mode: nothing fed, nothing published
-     Fake h;h.mode=0;auto b=h.api();Published p2;Feeder g2;CHECK(!g2.feed(5,6,2,at(0,0,0),b,p2,1000,why)&&p2.vehicle.load()==0);
+     CameraGame h;h.mode=0;auto b=h.api();Published p2;Feeder g2;CHECK(!g2.feed(5,6,2,at(0,0,0),b,p2,1000,why)&&p2.vehicle.load()==0);
      // a failed write ends the feed for this ride and clears the detours
-     Fake w;w.failWrite=true;auto c=w.api();Published p3;Feeder f3;CHECK(!f3.feed(5,6,2,at(0,0,0),c,p3,1000,why)&&p3.vehicle.load()==0&&f3.counters().writeFailures==1);
+     CameraGame w;w.failWrite=true;auto c=w.api();Published p3;Feeder f3;CHECK(!f3.feed(5,6,2,at(0,0,0),c,p3,1000,why)&&p3.vehicle.load()==0&&f3.counters().writeFailures==1);
      w.failWrite=false;CHECK(!f3.feed(5,6,2,at(0,0,0),c,p3,1100,why)&&w.writes==0);
      CHECK(f3.feed(5,7,2,at(0,0,0),c,p3,1200,why));}   // another vehicle: a fresh try
     return failures?1:0;

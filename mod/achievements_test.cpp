@@ -20,11 +20,11 @@ static bool oProg(void*,const char*,uint32_t,uint32_t){++reached.prog;return tru
 static bool oStore(void*){++reached.store;return true;}
 static bool other(void*){return true;}
 
-struct Fake {
+struct Fake : testsup::Memory {
     static constexpr uint64_t Iface=0x500000,Vt=0x510000,Base=0x140000000;
-    std::map<uint64_t,uint8_t> mem;cp::MapMemory memory{mem};mod::hotload::PatchTable table;
+    cp::MapMemory memory{bytes};mod::hotload::PatchTable table;
     uint64_t iface=0;int userStatsCalls=0;bool fatal=false;std::string pinsBad;bool codeOk=true;
-    void put8(uint64_t at,uint64_t v){for(int i=0;i<8;++i)mem[at+i]=uint8_t(v>>(8*i));}
+    void put8(uint64_t at,uint64_t v){put(at,v);}
     uint64_t get8(uint64_t at){uint64_t v=0;memory.read(at,&v,8);return v;}
     Fake(){
         put8(Iface,Vt);
@@ -32,7 +32,7 @@ struct Fake {
         put8(Vt+slotOffset(Method::SetAchievement),uint64_t(uintptr_t(&oAch)));put8(Vt+slotOffset(Method::SetStatInt),uint64_t(uintptr_t(&oStatI)));
         put8(Vt+slotOffset(Method::SetStatFloat),uint64_t(uintptr_t(&oStatF)));put8(Vt+slotOffset(Method::Progress),uint64_t(uintptr_t(&oProg)));
         put8(Vt+slotOffset(Method::Store),uint64_t(uintptr_t(&oStore)));
-        const char ver[]="STEAMUSERSTATS_INTERFACE_VERSION012";for(size_t i=0;i<sizeof ver;++i)mem[Base+kVersionStringRva+i]=uint8_t(ver[i]);
+        const char ver[]="STEAMUSERSTATS_INTERFACE_VERSION012";for(size_t i=0;i<sizeof ver;++i)bytes[Base+kVersionStringRva+i]=uint8_t(ver[i]);
         reached=Reached{};
     }
     Hook::Env env(){
@@ -184,7 +184,7 @@ static void failPaths(){
         h.step(f.env(),1000+181000);CHECK(h.state()==Hook::State::Failed);CHECK(linesHave(h.take(),"within 3 minutes"));}
     {   Fake f;Guard g;Hook h(g);h.arm();f.iface=Fake::Iface;f.pinsBad="steam stats: SetAchievement thunk differs from the pinned build";   // a thunk differs: logged, still hooks
         h.step(f.env(),1);CHECK(h.state()==Hook::State::Installed);CHECK(linesHave(h.take(),"byte check FAILED: steam stats: SetAchievement thunk"));}
-    {   Fake f;Guard g;Hook h(g);h.arm();f.iface=Fake::Iface;f.mem[Fake::Base+kVersionStringRva+34]='3';   // ds.exe asks for another version: logged, still hooks
+    {   Fake f;Guard g;Hook h(g);h.arm();f.iface=Fake::Iface;f.bytes[Fake::Base+kVersionStringRva+34]='3';   // ds.exe asks for another version: logged, still hooks
         h.step(f.env(),1);CHECK(h.state()==Hook::State::Installed);CHECK(linesHave(h.take(),"may use another ISteamUserStats version"));}
     {   Fake f;Guard g;Hook h(g);h.arm();f.iface=Fake::Iface;f.memory.failAt=0;   // the first write is refused: nothing stays patched
         h.step(f.env(),1);CHECK(h.state()==Hook::State::Failed);CHECK(linesHave(h.take(),"could not be patched"));

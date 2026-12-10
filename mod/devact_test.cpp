@@ -12,18 +12,13 @@
 using namespace mod::devact;
 namespace ac=mod::areachange;
 namespace game=mod::game;
-struct Fake {
+struct Fake : testsup::Memory {
     static constexpr uint64_t B=0x140000000,G=0x200000,P=0x210000,ST=0x220000,FLOW=0x230000,SYS=0x240000,MGR=0x250000,LIST=0x260000,CP=0x270000,CFG=0x280000;
-    std::map<uint64_t,unsigned char> bytes;
     // the game's side
     unsigned faintReqs=0,faintSpots=0,gameOvers=0,shoeCalls=0;int lastReason=-1;float lastRate=-1;Xf lastAt,lastWake;
     int spotResult=1;bool faintOk=true,gameOverOk=true,shoesOk=true,postOk=true;
     std::vector<std::string> posts;
     World world;
-    template<class T> void put(uint64_t at,T v){auto p=reinterpret_cast<const unsigned char*>(&v);for(size_t i=0;i<sizeof v;++i)bytes[at+i]=p[i];}
-    template<class T> T get(uint64_t at){T v{};read(at,&v,sizeof v);return v;}
-    void zero(uint64_t at,size_t n){for(size_t i=0;i<n;++i)bytes[at+i]=0;}
-    bool read(uint64_t at,void* p,size_t n){for(size_t i=0;i<n;++i){auto b=bytes.find(at+i);if(b==bytes.end())return false;static_cast<unsigned char*>(p)[i]=b->second;}return true;}
     mod::discovery::Sampler sampler(){mod::discovery::Sampler s([this](uint64_t a,void* p,size_t n){return read(a,p,n);},B);s.sections.push_back({B,0x8000000,true});return s;}
     void laySig(Group g){for(const auto& pin:pinTable(g))for(size_t i=0;i<pin.bytes.size();++i)put(B+pin.rva+i,uint8_t(pin.bytes[i]<0?0:pin.bytes[i]));}
     void rel(uint64_t at,uint8_t op0,uint8_t op1,uint8_t op2,uint64_t target,unsigned len,unsigned dispAt){

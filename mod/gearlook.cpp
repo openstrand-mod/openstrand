@@ -1,4 +1,5 @@
 #include "gearlook.h"
+#include "../common/hash.h"
 #include "codepins.h"
 #include <algorithm>
 #include <cmath>
@@ -111,7 +112,7 @@ float fromHalf(uint16_t h){
     if(exp==31)return sign*65504.f;
     return sign*std::ldexp(1.f+man/1024.f,exp-15);
 }
-uint64_t guidId(const uint8_t guid[16]){uint64_t h=0xcbf29ce484222325ull;for(unsigned i=0;i<16;++i){h^=guid[i];h*=0x100000001b3ull;}return h;}
+uint64_t guidId(const uint8_t guid[16]){return common::fnv1a64Bytes(guid,16);}
 const char* tierName(Tier t){switch(t){case Tier::Calm:return "calm";case Tier::Uneasy:return "uneasy";case Tier::Stressed:return "stressed";case Tier::Out:return "not working";}return "?";}
 Tier tierOf(const Bb& b,Tier prev){
     if(!(b.flags&FlagPod)||(b.flags&FlagBlack))return Tier::Out;

@@ -177,7 +177,7 @@ Reply World::storyStateRead(const std::string& token,const std::string& signer,i
         in.units.push_back(u);});
     // The story fact set the server holds (storyfacts.h): how much of the list is known and set, and a digest for the revision.
     if(orders){
-        ss::Facts& f=in.facts;f.of=unsigned(storyfacts::rows().size());uint32_t h=2166136261u;
+        ss::Facts& f=in.facts;f.of=unsigned(storyfacts::rows().size());uint32_t h=common::Fnv32Basis;
         for(const auto& [k,e]:events_){
             if(std::get<0>(k)!="fact"||now<e.at||now-e.at>eventKeep("fact")||!storyfacts::find(std::get<1>(k)))continue;
             ++f.known;if(e.value>0)++f.set;

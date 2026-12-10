@@ -8,13 +8,8 @@
 #include "../common/test_support.h"
 using namespace mod::actorcensus;
 namespace game=mod::game;
-struct Fake {
+struct Fake : testsup::Memory {
     static constexpr uint64_t B=0x140000000,MGR=0x200000,UNITS=0x210000,UNIT=0x220000,ACTORS=0x230000,ACT=0x240000,BAG=0x300000,LI=0x2f0000,HOLD=0x2f8000,LOC=0x2e0000,NAMES=0x2d0000;
-    std::map<uint64_t,unsigned char> bytes;
-    template<class T> void put(uint64_t at,T v){auto p=reinterpret_cast<const unsigned char*>(&v);for(size_t i=0;i<sizeof v;++i)bytes[at+i]=p[i];}
-    template<class T> T get(uint64_t at){T v{};read(at,&v,sizeof v);return v;}
-    void zero(uint64_t at,size_t n){for(size_t i=0;i<n;++i)bytes[at+i]=0;}
-    bool read(uint64_t at,void* p,size_t n){for(size_t i=0;i<n;++i){auto b=bytes.find(at+i);if(b==bytes.end())return false;static_cast<unsigned char*>(p)[i]=b->second;}return true;}
     mod::discovery::Sampler sampler(){mod::discovery::Sampler s([this](uint64_t a,void* p,size_t n){return read(a,p,n);},B);s.sections.push_back({B,0x8000000,true});return s;}
     void laySig(Group g){for(const auto& pin:pinTable(g))for(size_t i=0;i<pin.bytes.size();++i)put(B+pin.rva+i,uint8_t(pin.bytes[i]<0?0:pin.bytes[i]));}
     void lay(uint64_t vtRva,uint64_t getter,uint64_t rtti,const char* name,uint64_t nameAt){

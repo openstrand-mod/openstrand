@@ -13,7 +13,7 @@ endif
 # -static: MSYS2's toolchain otherwise links libwinpthread-1.dll dynamically and the binaries fail to start (0xC000007B).
 LIBS = -lshell32 -lole32 -luuid -lws2_32 -lwinhttp -lbcrypt -lwinmm
 PROXY_SRC = path_map.cpp module_policy.cpp audit_throttle.cpp objects.cpp network_policy.cpp crash_record.cpp test_run.cpp redirect.cpp proxy.cpp ../mod/config.cpp
-PROXY_DEPS = ../common/crash_rules.h feature_module.h ../mod/hotload_name.h ../common/diag_log.h ../common/crash_handler.h $(PROXY_SRC) ../mod/config.h redirect.h startup_policy.h release_startup_win.h hook_list.h module_policy.h audit_throttle.h objects.h network_policy.h thread_trace.h virtual_pad.h virtual_kbm.h frame_cap.h api_lease.h iat_patch.h module_hold.h crash_record.h test_run.h ../mod/game_thread.h ../mod/mod.h
+PROXY_DEPS = ../common/crash_rules.h ../common/fileio.h feature_module.h ../mod/hotload_name.h ../common/diag_log.h ../common/crash_handler.h $(PROXY_SRC) ../mod/config.h redirect.h startup_policy.h release_startup_win.h hook_list.h module_policy.h audit_throttle.h objects.h network_policy.h thread_trace.h virtual_pad.h virtual_kbm.h frame_cap.h api_lease.h iat_patch.h module_hold.h crash_record.h test_run.h ../mod/game_thread.h ../mod/mod.h
 all: build/thread_trace_probe_module.dll build/thread_trace_probe.exe build/d3dcompiler_47.dll build/avrt.dll build/mutant-avrt-forward-broken.dll build/mutant-missing-config-closes.dll build/proxy_fixture.exe build/redirect_probe.exe build/redirect_probe_module.dll build/hooks-disabled.dll build/mutant-queries-unmapped.dll build/mutant-find-unmapped.dll build/mutant-attributes-unmapped.dll build/mutant-net-unhooked.dll build/net_probe.exe build/pad_probe.exe build/research-crash-fault.dll
 build:
 	mkdir -p build
@@ -112,7 +112,7 @@ avrt-proxy-test: build/avrt.dll build/mutant-avrt-forward-broken.dll build/proxy
 # Crash and hang recorder (crash_record.h). Host: the pure rules and 3 mutants. Native Windows (WSL interop, no game):
 # the fixture exe drives off / handled / handled-dump / unhandled / exit-fault / hang / research (the default build must ignore
 # the research command; the research build must record a recovered fault); 6 mutant builds must fail the driver.
-CRASH_PROBE_DEPS = crash_record.h crash_record.cpp crash_record_probe.cpp ../common/crash_rules.h
+CRASH_PROBE_DEPS = crash_record.h crash_record.cpp crash_record_probe.cpp ../common/crash_rules.h ../common/fileio.h
 build/crash_record_probe.exe: $(CRASH_PROBE_DEPS) | build
 	$(CXX) $(FLAGS) -municode crash_record_probe.cpp crash_record.cpp -o $@
 build/crash_record_probe_research.exe: $(CRASH_PROBE_DEPS) | build

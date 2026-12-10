@@ -18,6 +18,13 @@
 #include <unistd.h>
 #endif
 namespace common {
+#ifdef _WIN32
+// Publishes a completed dump without replacing an existing dump or allocating
+// in the crash recorder. On failure, the caller can read GetLastError.
+inline BOOL publishNewFile(const wchar_t* temporary,const wchar_t* path){
+    return MoveFileExW(temporary,path,0);
+}
+#endif
 // Test-only faults: a write that fails after this many bytes (a full disk), a move that fails.
 struct FileFaults {size_t writeAfter=SIZE_MAX;bool move=false;};
 inline FileFaults& fileFaults(){static FileFaults f;return f;}

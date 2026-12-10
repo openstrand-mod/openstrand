@@ -5,7 +5,7 @@
 #include "../common/test_support.h"
 using namespace mod::enemypuppet;
 namespace {
-struct Fake {
+struct PuppetGame {
     View v;int posts=0,unposts=0,reqs=0,teleports=0,sets=0,hides=0,sleeps=0,weaponWrites=0,fars=0;bool takes=true,handlerHides=false;Vec3 placed{};
     Ops ops(){
         Ops o;
@@ -22,9 +22,9 @@ struct Fake {
 };
 Frame frame(Vec3 at,double age=100){Frame f;f.have=true;f.ageMs=age;f.pos=at;return f;}
 Env env(double now){Env e;e.now=now;e.distM=30;return e;}
-Fake copy(){Fake f;f.v.realized=true;f.v.pos={100,200,10};return f;}
+PuppetGame copy(){PuppetGame f;f.v.realized=true;f.v.pos={100,200,10};return f;}
 void freezeAndRelease(){
-    Fake c=copy();Puppet p(c.ops(),nullptr,"m");
+    PuppetGame c=copy();Puppet p(c.ops(),nullptr,"m");
     auto o=p.step(frame({100,200,10}),env(0));
     CHECK(o.act==Act::Froze&&p.frozen()&&c.posts==1&&c.v.occupied);
     // Beyond 2 m a teleport, within a set, at most one teleport in 500 ms.
@@ -38,49 +38,49 @@ void freezeAndRelease(){
     CHECK(c.weaponWrites==1&&c.v.weapon==0);                                           // the weapon flag we set is put back
 }
 void unhide(){
-    Fake c=copy();c.handlerHides=true;Puppet p(c.ops(),nullptr);p.step(frame({100,200,10}),env(0));
+    PuppetGame c=copy();c.handlerHides=true;Puppet p(c.ops(),nullptr);p.step(frame({100,200,10}),env(0));
     p.step(frame({100,200,10},SilenceNearMs+10),env(1));
     CHECK(!c.v.hidden&&!c.v.asleep);                                                  // the cutscene hold of Occupied{0} is undone
-    Fake d=copy();d.handlerHides=true;Puppet q(d.ops(),nullptr);q.step(frame({100,200,10}),env(0));
+    PuppetGame d=copy();d.handlerHides=true;Puppet q(d.ops(),nullptr);q.step(frame({100,200,10}),env(0));
     Frame f=frame({100,200,10},SilenceNearMs+10);f.dead=true;q.step(f,env(1));
     CHECK(d.v.hidden&&d.v.asleep);                                                    // a dead authority's copy stays hidden
 }
 void bit13(){
-    Fake c=copy();c.v.required=true;Puppet p(c.ops(),nullptr);
+    PuppetGame c=copy();c.v.required=true;Puppet p(c.ops(),nullptr);
     p.step(frame({100,200,10}),env(0));
     p.step(frame({100,200,10},5000),env(1));
     CHECK(c.unposts==1&&c.reqs==0);                                                    // a bit 13 the game set stays
 }
 void refusals(){
-    {Fake c=copy();c.v.occupied=true;Puppet p(c.ops(),nullptr);auto o=p.step(frame({100,200,10}),env(0));
+    {PuppetGame c=copy();c.v.occupied=true;Puppet p(c.ops(),nullptr);auto o=p.step(frame({100,200,10}),env(0));
      CHECK(o.refusal==Refusal::HeldHere&&c.posts==0&&!p.frozen());}                    // a sequence of the game holds it
-    {Fake c=copy();c.v.hidden=true;Puppet p(c.ops(),nullptr);CHECK(p.step(frame({100,200,10}),env(0)).refusal==Refusal::HiddenOrAsleep&&c.posts==0);}
-    {Fake c=copy();c.v.dead=true;Puppet p(c.ops(),nullptr);CHECK(p.step(frame({100,200,10}),env(0)).refusal==Refusal::Dead&&c.posts==0);}
-    {Fake c=copy();Puppet p(c.ops(),nullptr);Env e=env(0);e.mine=true;CHECK(p.step(frame({100,200,10}),e).refusal==Refusal::Mine&&c.posts==0);}
-    {Fake c=copy();Puppet p(c.ops(),nullptr);Env e=env(0);e.hold=true;CHECK(p.step(frame({100,200,10}),e).refusal==Refusal::Cutscene&&c.posts==0);}
-    {Fake c=copy();c.takes=false;Puppet p(c.ops(),nullptr);auto o=p.step(frame({100,200,10}),env(0));
+    {PuppetGame c=copy();c.v.hidden=true;Puppet p(c.ops(),nullptr);CHECK(p.step(frame({100,200,10}),env(0)).refusal==Refusal::HiddenOrAsleep&&c.posts==0);}
+    {PuppetGame c=copy();c.v.dead=true;Puppet p(c.ops(),nullptr);CHECK(p.step(frame({100,200,10}),env(0)).refusal==Refusal::Dead&&c.posts==0);}
+    {PuppetGame c=copy();Puppet p(c.ops(),nullptr);Env e=env(0);e.mine=true;CHECK(p.step(frame({100,200,10}),e).refusal==Refusal::Mine&&c.posts==0);}
+    {PuppetGame c=copy();Puppet p(c.ops(),nullptr);Env e=env(0);e.hold=true;CHECK(p.step(frame({100,200,10}),e).refusal==Refusal::Cutscene&&c.posts==0);}
+    {PuppetGame c=copy();c.takes=false;Puppet p(c.ops(),nullptr);auto o=p.step(frame({100,200,10}),env(0));
      CHECK(!p.frozen()&&c.posts==1&&o.act==Act::None&&p.counters().failed==1);}        // no handler: not treated as frozen
 }
 void taken(){
-    Fake c=copy();Puppet p(c.ops(),nullptr);p.step(frame({100,200,10}),env(0));
+    PuppetGame c=copy();Puppet p(c.ops(),nullptr);p.step(frame({100,200,10}),env(0));
     c.v.occupied=false;                                                                // a game sequence ended our hold and took the copy
     auto o=p.step(frame({100,200,10}),env(100));
     CHECK(o.act==Act::Forgot&&!p.frozen()&&c.unposts==0&&c.reqs==0);                   // nothing posted: Occupied{0} would end its hold
 }
 void cutscene(){
-    Fake c=copy();Puppet p(c.ops(),nullptr);p.step(frame({100,200,10}),env(0));
+    PuppetGame c=copy();Puppet p(c.ops(),nullptr);p.step(frame({100,200,10}),env(0));
     Env e=env(100);e.hold=true;
     auto o=p.step(frame({150,200,10}),e);CHECK(o.act==Act::Held&&c.teleports==0&&c.unposts==0&&p.frozen());
     o=p.step(frame({150,200,10},9000),e);CHECK(o.act==Act::Held&&p.frozen()&&c.unposts==0);   // silence does not release inside a cutscene
 }
 void dead(){
-    Fake c=copy();Puppet p(c.ops(),nullptr);p.step(frame({100,200,10}),env(0));
+    PuppetGame c=copy();Puppet p(c.ops(),nullptr);p.step(frame({100,200,10}),env(0));
     Frame f=frame({100,200,10},SilenceNearMs+10);f.dead=true;
     p.step(f,env(1));CHECK(c.hides==1&&c.sleeps==1);                                   // the authority's copy is dead: ours is not given back alive
-    Fake d=copy();Puppet q(d.ops(),nullptr);q.step(frame({100,200,10}),env(0));q.step(frame({100,200,10},SilenceNearMs+10),env(1));CHECK(d.hides==0);
+    PuppetGame d=copy();Puppet q(d.ops(),nullptr);q.step(frame({100,200,10}),env(0));q.step(frame({100,200,10},SilenceNearMs+10),env(1));CHECK(d.hides==0);
 }
 void notHolding(){
-    Fake c=copy();Puppet p(c.ops(),nullptr);p.step(frame({100,200,10}),env(0));
+    PuppetGame c=copy();Puppet p(c.ops(),nullptr);p.step(frame({100,200,10}),env(0));
     // The copy never takes the place (the game moves it back): after three teleports in 2 s it is given back and left alone for the retry window.
     c.ops();Ops o=c.ops();o.place=[&c](const Vec3&,float,bool tp){tp?++c.teleports:++c.sets;return true;};p.bind(o);
     double t=100;for(int i=0;i<8&&p.frozen();++i,t+=500)p.step(frame({150,200,10}),env(t));
@@ -88,16 +88,16 @@ void notHolding(){
     auto r=p.step(frame({150,200,10}),env(t+1000));CHECK(r.refusal==Refusal::RetryWait);
 }
 void far(){
-    Fake c=copy();c.v.realized=false;Puppet p(c.ops(),nullptr);
+    PuppetGame c=copy();c.v.realized=false;Puppet p(c.ops(),nullptr);
     Frame f=frame({500,500,5});
     auto o=p.step(f,env(0));CHECK(o.act==Act::FarPlaced&&c.fars==1&&c.posts==0);
     o=p.step(f,env(100));CHECK(c.fars==1);                                             // 500 ms apart
     o=p.step(frame({600,500,5}),env(600));CHECK(c.fars==2);
     o=p.step(frame({500,500,5},FarRestoreSilenceMs+1),env(700));CHECK(o.act==Act::FarRestored&&c.v.pos[0]==100);   // the first original place goes back
-    Fake d=copy();d.v.realized=false;Puppet q(d.ops(),nullptr);Env e=env(0);e.hold=true;q.step(f,e);CHECK(d.fars==0);   // never in a cutscene
+    PuppetGame d=copy();d.v.realized=false;Puppet q(d.ops(),nullptr);Env e=env(0);e.hold=true;q.step(f,e);CHECK(d.fars==0);   // never in a cutscene
 }
 void fleet(){
-    std::map<uint64_t,Fake> fk;
+    std::map<uint64_t,PuppetGame> fk;
     for(uint64_t k=1;k<=4;++k){fk[k]=copy();}
     Fleet fl([&](uint64_t k)->std::optional<Ops>{auto it=fk.find(k);if(it==fk.end())return std::nullopt;return it->second.ops();},nullptr);
     std::vector<Member> ms;

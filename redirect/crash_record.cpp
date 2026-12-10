@@ -11,6 +11,7 @@
 //   a suspended main thread could hold) and RtlVirtualUnwind, which only reads, within the thread's stack bounds.
 #include "crash_record.h"
 #include "../common/crash_rules.h"
+#include "../common/fileio.h"
 #include <dbghelp.h>
 #include <intrin.h>
 #include <atomic>
@@ -216,7 +217,7 @@ void write_dump() noexcept {
             if(!ok) error=GetLastError();
             CloseHandle(f);
 #ifndef MUTANT_CRASH_NO_RENAME
-            if(ok && !MoveFileExW(dump_partial,dump_name,0)) {ok=FALSE;error=GetLastError();}
+            if(ok && !common::publishNewFile(dump_partial,dump_name)) {ok=FALSE;error=GetLastError();}
 #endif
             if(!ok) DeleteFileW(dump_partial);
         } else error=GetLastError();

@@ -5,6 +5,7 @@
 // Nothing is written for a fault while the process exits (crash_rules.h).
 #include "diag_log.h"
 #include "crash_rules.h"
+#include "fileio.h"
 #ifdef _WIN32
 #include <dbghelp.h>
 namespace diag::crash {
@@ -34,7 +35,7 @@ inline DWORD WINAPI Worker(void*) {
             &ei,nullptr,nullptr):FALSE;
         CloseHandle(f);
 #ifndef MUTANT_DIAG_CRASH_NO_RENAME
-        if(ok)ok=MoveFileExW(partialPath,dumpPath,0);
+        if(ok)ok=common::publishNewFile(partialPath,dumpPath);
 #endif
         if(!ok)DeleteFileW(partialPath);}
     SetEvent(done);return 0;

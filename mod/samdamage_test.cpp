@@ -10,22 +10,17 @@
 #include "../common/test_support.h"
 using namespace mod;
 namespace {
-struct Mem {
-    std::map<uint64_t,uint8_t> m;
-    void put(uint64_t at,const void* p,size_t n){for(size_t i=0;i<n;++i)m[at+i]=static_cast<const uint8_t*>(p)[i];}
-    template<class T> void set(uint64_t at,T v){put(at,&v,sizeof v);}
-    samdamage::Reader reader(){return [this](uint64_t a,void* o,size_t n){for(size_t i=0;i<n;++i){auto it=m.find(a+i);if(it==m.end())return false;static_cast<uint8_t*>(o)[i]=it->second;}return true;};}
-};
+using testsup::Memory;
 void view(){
-    Mem g;const uint64_t sam=0x1000,msg=0x2000,di=msg+0x20,ctx=0x3000;
-    g.set<uint64_t>(di+0x28,0xABCD);g.set<uint64_t>(di+0x40,ctx);g.set<float>(di+0x78,42.5f);
-    g.set<double>(di+0x80,1.0);g.set<double>(di+0x88,2.0);g.set<double>(di+0x90,3.0);g.set<uint64_t>(ctx+0x68,0x9020);
+    Memory g;const uint64_t sam=0x1000,msg=0x2000,di=msg+0x20,ctx=0x3000;
+    g.put<uint64_t>(di+0x28,0xABCD);g.put<uint64_t>(di+0x40,ctx);g.put<float>(di+0x78,42.5f);
+    g.put<double>(di+0x80,1.0);g.put<double>(di+0x88,2.0);g.put<double>(di+0x90,3.0);g.put<uint64_t>(ctx+0x68,0x9020);
     auto v=samdamage::read(g.reader(),sam,msg);
     CHECK(v.readable&&v.ref==0xABCD&&v.ctx==ctx&&v.attacker==0x9000&&v.amount==42.5f&&v.hit[0]==1.0&&v.hit[2]==3.0&&v.sam==sam&&v.msg==msg);
-    g.set<uint64_t>(ctx+0x68,0);v=samdamage::read(g.reader(),sam,msg);CHECK(v.readable&&v.attacker==0);
-    g.set<uint64_t>(di+0x40,0);v=samdamage::read(g.reader(),sam,msg);CHECK(v.readable&&v.ctx==0&&v.attacker==0);
-    g.set<float>(di+0x78,NAN);v=samdamage::read(g.reader(),sam,msg);CHECK(!v.readable&&v.amount==0);
-    g.set<float>(di+0x78,1.0f);g.set<double>(di+0x88,INFINITY);v=samdamage::read(g.reader(),sam,msg);CHECK(!v.readable&&v.hit[1]==0);
+    g.put<uint64_t>(ctx+0x68,0);v=samdamage::read(g.reader(),sam,msg);CHECK(v.readable&&v.attacker==0);
+    g.put<uint64_t>(di+0x40,0);v=samdamage::read(g.reader(),sam,msg);CHECK(v.readable&&v.ctx==0&&v.attacker==0);
+    g.put<float>(di+0x78,NAN);v=samdamage::read(g.reader(),sam,msg);CHECK(!v.readable&&v.amount==0);
+    g.put<float>(di+0x78,1.0f);g.put<double>(di+0x88,INFINITY);v=samdamage::read(g.reader(),sam,msg);CHECK(!v.readable&&v.hit[1]==0);
     CHECK(!samdamage::read(g.reader(),0,msg).readable&&!samdamage::read(g.reader(),sam,0).readable&&!samdamage::read(g.reader(),sam,0x7000).readable&&!samdamage::read({},sam,msg).readable);
 }
 void detours(){

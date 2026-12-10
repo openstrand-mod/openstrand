@@ -174,7 +174,7 @@ SRC += gearlook.cpp
 HEADERS += gearlook.h
 GEARLOOK_SRC = gearlook_test.cpp gearlook.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp
 GEARLOOK_MUTANTS = GEARLOOK_OWNER GEARLOOK_REMOVED_ENTRY GEARLOOK_EXCLUDE GEARLOOK_TIER_HYST GEARLOOK_PCT_STEP GEARLOOK_ROOM GEARLOOK_MARK GEARLOOK_DECODE_DUP GEARLOOK_DECODE_RANGE GEARLOOK_STABLE GEARLOOK_REMOVE_UNRESOLVED GEARLOOK_EMPTY_STRIP GEARLOOK_SETTLE GEARLOOK_ONE_STEP GEARLOOK_FORGET
-build/gearlook-test: $(GEARLOOK_SRC) gearlook.h gear.h puppet.h discovery.h | build
+build/gearlook-test: $(GEARLOOK_SRC) gearlook.h gear.h puppet.h discovery.h ../common/hash.h | build
 	$(CXX) $(FLAGS) $(GEARLOOK_SRC) -o $@
 gearlook-test: build/gearlook-test
 	./build/gearlook-test
@@ -2629,7 +2629,7 @@ test: orderhide-test
 
 STORYSMALL_SRC = storysmall_test.cpp titleflow.cpp settingsmatch.cpp subrelay.cpp groupevents.cpp discovery.cpp $(CODEPATCH_LIB)
 STORYSMALL_MUTANTS = TITLEFLOW_ENABLED SETTINGSMATCH_SAME SUBRELAY_LOCAL SUBRELAY_REPEAT
-build/storysmall-test: $(STORYSMALL_SRC) discovery.h codepatch.h codepins.h titleflow.h settingsmatch.h subrelay.h groupevents.h ../world/orderflags.h | build
+build/storysmall-test: $(STORYSMALL_SRC) discovery.h codepatch.h codepins.h titleflow.h settingsmatch.h subrelay.h groupevents.h ../world/orderflags.h ../common/hash.h | build
 	$(CXX) $(FLAGS) -pthread $(STORYSMALL_SRC) -o $@
 .PHONY: storysmall-test
 storysmall-test: build/storysmall-test

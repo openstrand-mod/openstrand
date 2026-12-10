@@ -1,4 +1,5 @@
 #include "subrelay.h"
+#include "../common/hash.h"
 #include "../world/orderflags.h"
 #include "codepatch.h"
 #include "codepins.h"
@@ -7,8 +8,7 @@
 #include <mutex>
 namespace mod::subrelay {
 uint64_t hashKey(const uint8_t k[16]){
-    uint64_t h=1469598103934665603ull;
-    for(int i=0;i<16;++i){h^=k[i];h*=1099511628211ull;}
+    const uint64_t h=common::fnv1a64Bytes(k,16,common::Fnv64ShortBasis);
     return (h^(h>>52))&world::orderflags::SubtitleKeyMost;
 }
 groupevents::Event show(const Line& l){
