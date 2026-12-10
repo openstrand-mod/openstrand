@@ -155,7 +155,11 @@ namespace mod_runtime {
     }
     // titleload TYPE INDEX, roomwake ID, orderhide ID 0|1 (lab).
     void Runtime::runStorySmallLab(const std::string& text,bool gameContext){
-        std::istringstream in(text);std::string verb;in>>verb;
+        std::istringstream line(text);std::string verb;line>>verb;
+        const auto stamp=mod::runStamp();
+        const auto args=mod::commands::arguments(text,verb,stamp);
+        if(!args&&!mod::labreads::parseWord(text,stamp,verb.c_str()))return;
+        std::istringstream in(args.value_or(""));
         if(!sampler||!gameContext){note(("LAB "+verb+" refused: not on the game thread\n").c_str());return;}
         if(verb=="titleload"){
             std::string rest;std::getline(in,rest);auto spec=mod::titleflow::parse(rest);
