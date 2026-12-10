@@ -101,7 +101,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="subtitle-relay"></a>Subtitle relay: followed cutscenes and talks show their subtitles for everyone (`subtitle_relay`, `subtitle_relay_apply`) | Story (shared) | In development | — | [reference](docs/reference/features/subtitle-relay.md#live-checks) |
 | <a id="setting-match"></a>Setting match: a warning when the group's difficulty differs (`setting_match`) | Story (shared) | In development | — | [reference](docs/reference/features/setting-match.md#live-checks) |
 | <a id="title-flow"></a>Title flow: load a named save, skip the boot logos, wake a private room (`auto_load`, `skip_logos`; lab) | Story (shared) | In development | — | [reference](docs/reference/features/title-flow.md#live-checks) |
-| <a id="shot-sync"></a>Other players' gunfire seen on every screen (`shot_sync`) | <a id="both-meeting"></a>Both | In development | — | [reference](docs/reference/features/shot-sync.md) |
+| <a id="shot-sync"></a>Other players' gunfire seen on every screen (`shot_sync`) | <a id="both-meeting"></a>Both | In development | — | [record](docs/VERIFICATION.md#shot-capture-and-relay) |
 | <a id="others-held"></a>Weapons and tools in other players' hands (`others_held`, `others_held_apply`) | Both | Experimental | 2026-12-10 | [record](docs/VERIFICATION.md#held-item-replication) |
 | <a id="others-gearlooks"></a>Gear looks and the BB light on other players' bodies (`others_gearlooks`, `others_gearlooks_apply`) | Both | In development | — | — |
 | <a id="vehicle-drive"></a>Other players' vehicles driven as real vehicles (`vehicle_drive`, `vehicle_drive_apply`) | Both | Experimental | 2026-12-10 | [record](docs/VERIFICATION.md#driven-vehicles-of-other-players) |

@@ -786,9 +786,9 @@ pillar = "both"
 area = "meeting"
 keys = ["shot_sync"]
 status = "In development"
-record = "docs/reference/features/shot-sync.md"
+record = "docs/VERIFICATION.md#shot-capture-and-relay"
 next = "live-test"
-task = "Fire a rifle in one game and check the other game shows the shot leaving that player's body and hurts nothing there (built and tested without a game; every detour is unverified live)."
+task = "Trace the live shot send from the host socket through the relay to the guest. Then verify the replay originates at the shooter's body and has no damage effects."
 test = "Developer test: two games on one group server with `shot_sync` on (the default), the shooter far from any MULE or other character. Do: one player fires a rifle at a wall, then at a MULE. Expect: the other game draws the tracer and impacts from the shooter's body, the other player's Sam takes no damage, the MULE there is not hurt by the replay (the shooter's own game decides its damage), and the log's `SHOTS` line counts replays and dropped hits."
 needs = "two-pcs"
 
