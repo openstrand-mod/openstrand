@@ -24,6 +24,7 @@ server authority and any number of players unless the row says otherwise.
 | design, code: the hit gates for a visitor's hit (rate, range, attack list, phase and immune bits, lethal room) and the game's own damage path (attack context, parameter block, hit receiver) | `native/mod/boss_share_rules.hpp`, `enemy_rules.hpp`, `enemy_combat.cpp@937adbe` | [`mod/damageapply.cpp`](mod/damageapply.cpp), [`mod/storyboss.cpp`](mod/storyboss.cpp) |
 | design, code: the catcher finish (a hematic hit through the game's death path, no owner) | `native/mod/bt_catlink.cpp`, `bt_catlink_rules.hpp@937adbe` | [`mod/damageapply.cpp`](mod/damageapply.cpp), [`mod/fights.cpp`](mod/fights.cpp) |
 | test: cases for the boss copy rules, informed by their tests (not copied) | `tests/boss_share_rules_tests.cpp@937adbe` | [`mod/bossmirror_rules_test.cpp`](mod/bossmirror_rules_test.cpp), [`mod/damageapply_test.cpp`](mod/damageapply_test.cpp) |
+| research, code: the catcher notification hook, record lookup and bounded notification queue | `native/mod/bt_catcher.cpp`, `bt_catcher_rules.hpp`, `bt_probe_r31.cpp@937adbe` | [`mod/catchfeed.h`](mod/catchfeed.h) |
 
 ### Human enemies
 
@@ -32,6 +33,8 @@ server authority and any number of players unless the row says otherwise.
 | design, code: camp ownership rules (spread-scaled margins, no hand-over in caution or alert, the 15 s hold, flap guard, pause keep, unloaded camps by distance) | `native/mod/enemy_rules.hpp@937adbe` | [`mod/authority_camp.h`](mod/authority_camp.h), [Enemies](docs/reference/features/enemies.md) |
 | design, code, research: frozen, placed and released MULE copies; entry, lease and cutscene-hold rules | `native/mod/enemy_rules.hpp`, `enemy_sync.cpp@937adbe` | [`mod/enemypuppet_rules.h`](mod/enemypuppet_rules.h), [`mod/enemypuppet.cpp`](mod/enemypuppet.cpp), [`mod/enemypuppet_layout.h`](mod/enemypuppet_layout.h) |
 | research, code: the MULE hit handler, the serial dedupe and the restrain fill | `native/mod/enemy_combat.cpp@937adbe` | [`mod/enemyrelay_rules.h`](mod/enemyrelay_rules.h) |
+| research, code, design: creating player perception stimuli, guarding their removal, and reading sensor results | `native/mod/enemy_stim_core.hpp`, `entity_remove_hook.cpp`, `enemy_sense_hooks.cpp`, `enemy_target.cpp`, `enemy_target_rules.hpp`, `docs/enemy-sync.md@937adbe` | [`mod/mod_runtime_perceive.cpp`](mod/mod_runtime_perceive.cpp), [`mod/game_offsets.md`](mod/game_offsets.md) |
+| research, design: corpse state and leases, MULE corpse cleanup and the baggage move gate | `native/mod/enemy_rules.hpp`, `enemy_sync.cpp`, `mule_theft.cpp`, `mule_theft_rules.hpp@937adbe` | [`mod/corpse.h`](mod/corpse.h), [`mod/baggagegate.h`](mod/baggagegate.h) |
 
 ### Story: cutscenes, orders and facts
 
@@ -66,6 +69,9 @@ server authority and any number of players unless the row says otherwise.
 | design, research: player collision (the capsule on near bodies, its height and gating numbers) | `native/mod/partner_collision.{hpp,cpp}`, `docs/real-partner-body.md@937adbe` | [`mod/collide.h`](mod/collide.h) |
 | design, research: the passenger ride camera (camera mode fields and filter detours) | `native/mod/ride_camera.{hpp,cpp}`, `docs/real-partner-body.md@937adbe` | [`mod/ridecam.h`](mod/ridecam.h) |
 | design, research: the passenger save guard (save path and kick hold) | `native/mod/save_guard.{hpp,cpp}`, `ride_wire`, `docs/real-partner-body.md@937adbe` | [`mod/saveguard.h`](mod/saveguard.h) |
+| research, data, design: sound event and dialogue replay on other players' bodies, emitter ownership and event limits | `native/mod/partner_sound.cpp`, `partner_voice.cpp`, `self_voice.cpp`, `real_body.cpp@937adbe` | [`mod/soundsync.h`](mod/soundsync.h), [`mod/soundrules.h`](mod/soundrules.h) |
+| research, code: hand classification, weapon-to-prop mapping and the film-prop spawner and teardown sequence | `native/mod/partner_gear.cpp`, `held_rules.hpp`, `held_items.cpp`, `partner_holo.cpp`, `real_body.cpp`, `docs/real-partner-body.md@937adbe` | [`mod/held.h`](mod/held.h) |
+| research, code, design, test: gear variations and shader variables, BB stress tiers and pod lights, and gear wire test cases | `native/mod/gear_look.cpp`, `gear_look.hpp`, `bb_state.cpp`, `bb_rules.hpp`, `docs/real-partner-body.md@937adbe` | [`mod/gearlook.h`](mod/gearlook.h), [`mod/gearlook_test.cpp`](mod/gearlook_test.cpp) |
 
 ### Gunfire and damage between players
 
@@ -73,6 +79,13 @@ server authority and any number of players unless the row says otherwise.
 |---|---|---|
 | research, design, code: other players' shots replayed on every screen (the wire payload, the allowed attacks and categories, the bounded replay set and identity checks, capture and replay through the game's bullet creation, the hit drops) | `native/mod/shot_sync.cpp`, `shot_wire.*`, `docs/enemy-sync.md@937adbe` | [`mod/shotrules.h`](mod/shotrules.h), [`mod/shotsync.h`](mod/shotsync.h), [Shot sync](docs/reference/features/shot-sync.md) |
 | research, design: victim-decides damage on the local Sam for hostile mode (the damage message filter, the damage rules, tackle slots) | `native/mod/sam_damage.*`, `partner_tackle.cpp`, `tackle_rules.*@937adbe` | [`mod/samdamage.h`](mod/samdamage.h), [`mod/hostiledmg.h`](mod/hostiledmg.h), [`mod/detour.h`](mod/detour.h) |
+| research, design: throwable and war shell hooks, weapon kinds, replay payload and launcher authority rules | `native/mod/throw_sync.cpp`, `throw_rules.hpp`, `war_gimmicks.cpp`, `war_rules.hpp`, `docs/enemy-sync.md@937adbe` | [`mod/throwrules.h`](mod/throwrules.h), [`mod/game_offsets.md`](mod/game_offsets.md) |
+
+### Vehicles
+
+| What | Their source (path@commit) | In OpenStrand |
+|---|---|---|
+| research, code, design, test: the remote drive controller, input and chassis velocity, interpolation and handover rules, and simulated-path checks | `native/mod/vehicle_wire.*`, `vehicle_drive.cpp`, `vehicle_share.cpp`, `docs/real-partner-body.md@937adbe` | [`mod/drivefollow.h`](mod/drivefollow.h), [`mod/drivenative.h`](mod/drivenative.h), [`mod/drivewire.h`](mod/drivewire.h) |
 
 ### Launcher, network and installation
 
@@ -90,6 +103,8 @@ server authority and any number of players unless the row says otherwise.
 |---|---|---|
 | code, research: the audio mute for test copies, the process exit tracer and the early `_exit(0)` landmine | `native/mod/automation.cpp@937adbe` | [`mod/game_offsets.md`](mod/game_offsets.md), [`docs/reference/proxy.md`](docs/reference/proxy.md) |
 | design: the smoke test selector (a diff mapped to areas, a greedy cover by cost, the run stamp, the meta-check) | `tools/testenv/Select-Scenarios.ps1`, `Test-SelectScenarios.ps1`, `test-areas.txt@937adbe` | [`tools/dskit/kit/smokeselect.py`](tools/dskit/kit/smokeselect.py) |
+| code: actor census, comparison across game copies and debug actions for damage, boots and placement | `native/mod/actor_census.cpp`, `actor_census.hpp`, `actor_census_rules.hpp`, `dev_tools.cpp`, `dev_rules.hpp`, `rescue_rules.hpp`, `tools/testenv/actor-census-compare.py@937adbe` | [`mod/actorcensus.h`](mod/actorcensus.h), [`mod/devact.h`](mod/devact.h), [`tools/dskit/kit/actorcompare.py`](tools/dskit/kit/actorcompare.py) |
+| research, data: the Port Knot City arrival point and cutscene scene tables used to identify the Order 16 trigger | `tools/testenv/{demo-scenes,demo-review,mirror-facts}.txt`, `docs/coop-session.md`, `native/mod/story_rules.hpp@937adbe` | [`tools/dskit/kit/story-recipes.json`](tools/dskit/kit/story-recipes.json) |
 
 ### Research notes
 
