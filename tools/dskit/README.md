@@ -264,6 +264,7 @@ All use two copies, a loopback server with friends rules and baseline `ep3-28h` 
 | `fights2`, `bosses`, `mulesam`, `spawnfar` | One catcher fight with hand-off; story bosses together; one authority MULE; a fight far from every BT area |
 | `hostile`, `jobconvoy`, `convoytraps`, `jobs`, `strandbox`, `launcherjobs` | Hostile mode; a convoy job; its spawn traps; the mod's jobs; the editor; the launcher's Jobs tab |
 | `cutvote`, `caseledger`, `storyledger`, `ledgerstorage`, `ledgerplaces`, `ledgerdeath`, `handprompt` | Skipping a cutscene together; the case ledger on the ground, in storage, on a cart, in the private room, through a death; the native hand-over prompt |
+| `deliver` | The terminal's delivery chain with no terminal: the ledger's arrived copies complete the order, the cargo is deleted, the six save-gate lists end below 1 and the real saves are unchanged |
 
 ### One copy, reads before writes
 

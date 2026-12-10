@@ -191,6 +191,7 @@ mod/runtime_storystate.*                 story cutscenes
 mod/story*                              story
 mod/orderload.*                          orders story
 mod/orders.*                             orders
+mod/delivery.*                           orders story
 mod/ordernames.*                         orders
 mod/grouporders.*                        orders
 mod/cutscene*                            cutscenes
@@ -465,6 +466,7 @@ smoke crowd          covers: crowd
 smoke cutvote        covers: cutscenes story
 smoke caseledger     covers: ledger
 smoke storyledger    covers: story ledger orders
+smoke deliver        covers: story orders cargo-server
 smoke ledgerstorage  covers: ledger
 smoke ledgerdeath    covers: ledger rescue
 smoke handprompt     covers: handover ledger

@@ -1,0 +1,190 @@
+"""Offline coverage for the C1 acceptance smoke (`deliver`): its plan and switches, the missions.py/DELIVERY
+parsers and verdicts, the exact seed-save check, and registration in dskit."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import smoketestenv  # noqa: F401  (a temporary DSKIT_CONFIG, before any kit module)
+
+KIT = Path(__file__).resolve().parents[1] / 'kit'
+sys.path.insert(0, str(KIT))
+import feature_smoke  # noqa: E402
+import deliver_smoke as smoke  # noqa: E402
+
+SMOKE = KIT / 'deliver_smoke.py'
+MOD_CONFIG = Path(__file__).resolve().parents[3] / 'mod' / 'config.cpp'
+
+
+def run(*args, **extra):
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('COOP_', 'DS_', 'DELIVER_')) and k not in ('W', 'T', 'EV')}
+    env.update(extra)
+    return subprocess.run([sys.executable, '-B', str(SMOKE), *args], env=env, capture_output=True, text=True, timeout=20)
+
+
+def sample(order_state='Progress', mask='2', units=(1, 1, 1, 1), include_cargo=True):
+    rows = ['mission system 1234',
+            ' +108 id 78 state %s mask %s flags 0 instance no no 14 detail 0' % (order_state, mask),
+            "array +108: 4 entries, states {'Progress': 4}",
+            'cargo manager 5678 records %d' % (4 if include_cargo else 0)]
+    if include_cargo:
+        rows += [' cargo 0 mission 78 flags204 0 point 0 live 2 kind 7 unit 0 at 0.0,0.0,0.0',
+                 ' cargo 1 mission 78 flags204 0 point 0 live 2 kind 7 unit 3 at 0.0,0.0,0.0',
+                 ' cargo 2 mission 78 flags204 0 point 0 live 1 kind 7 unit 1 at -1986.3,-477.5,138.6',
+                 ' cargo 3 mission 78 flags204 0 point 0 live 1 kind 7 unit 2 at -1986.3,-477.5,138.6']
+    rows.append('unit table 9abc: capacity 100, rows in use 4')
+    rows += [' unit key %x (mission 78 unit %d) state %d raw 00' % (120 | (u << 48), u, state) for u, state in enumerate(units)]
+    rows.append('save gate counts 0 0 0 0 0 0')
+    return '\n'.join(rows) + '\n'
+
+
+class Plan(unittest.TestCase):
+    def test_plan_needs_no_session_and_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = run('example', '--dry')
+            self.assertEqual(out.returncode, 0, out.stderr)
+            plan = json.loads(out.stdout)
+            self.assertEqual(plan['feature'], 'deliver')
+            self.assertEqual(plan['baseline'], 'story-20-order14-split --per-slot')
+            self.assertEqual(plan['copies'], 2)
+            self.assertTrue(plan['writes_game'] and not plan['live_verified'])
+            for key in ('case_ledger', 'group_orders', 'share_story_cases'):
+                self.assertIn(key, plan['config_keys'])
+            self.assertTrue(any('deliver' in command for command in plan['commands']))
+            for name in ('chain_done', 'order_done', 'cargo_deleted', 'lists_reset_process', 'ledger_all_delivered',
+                         'original_saves_isolated'):
+                self.assertIn("'%s'" % name, plan['assertions'])
+            self.assertEqual(plan['seed_baselines'], ['story-20-order14-split', 'story-20-order14-split-s1',
+                                                      'story-22-order14-friends-done/server-world.json'])
+            self.assertEqual(plan['order']['display'], 14)
+            self.assertTrue(plan['steps'])
+            self.assertEqual(list(Path(folder).iterdir()), [])
+
+    def test_commands_never_write_game_state(self):
+        plan = json.loads(run('example', '--dry').stdout)
+        commands = ' '.join(plan['commands'])
+        self.assertIn("'puppet.cargo', 'deliver'", commands)
+        for unsafe in ('unitlose', 'wcargo', 'puppet.story load', 'memwrite', 'killgroup', 'puppet.cargo unit'):
+            self.assertNotIn(unsafe, commands)
+        source = SMOKE.read_text()
+        self.assertNotIn('WriteProcessMemory', source)
+        self.assertNotIn('def put(', source)
+
+    def test_switches(self):
+        out = run('example', '--dry', DELIVER_ORDER='10', DELIVER_MISSION='77', DELIVER_ARRIVE_S='30', DELIVER_RUN_S='40',
+                  DELIVER_BASELINE='my-save', DELIVER_WORLD='my-world')
+        self.assertEqual(out.returncode, 0, out.stderr)
+        plan = json.loads(out.stdout)
+        self.assertEqual(plan['order']['mission'], 77)
+        self.assertEqual(plan['baseline'], 'my-save --per-slot')
+        self.assertEqual(plan['seed_baselines'], ['my-save', 'my-save-s1', 'my-world/server-world.json'])
+        for bad in (dict(DELIVER_ORDER='0'), dict(DELIVER_MISSION='0'), dict(DELIVER_ARRIVE_S='1'),
+                    dict(DELIVER_RUN_S='9999'), dict(DELIVER_BASELINE='bad/name'), dict(DELIVER_AREA='70000')):
+            with self.subTest(bad=bad):
+                self.assertNotEqual(run('example', '--dry', **bad).returncode, 0)
+
+    def test_a_live_run_needs_a_valid_tag(self):
+        self.assertNotEqual(run().returncode, 0)
+        self.assertNotEqual(run('bad tag!').returncode, 0)
+
+    @unittest.skipUnless(MOD_CONFIG.exists(), 'the mod checkout is not here')
+    def test_config_keys_are_in_the_mods_guard(self):
+        plan = json.loads(run('example', '--dry').stdout)
+        guard = feature_smoke.config_keys(MOD_CONFIG.read_text())
+        self.assertFalse(set(plan['config_keys']) - guard, set(plan['config_keys']) - guard)
+
+
+class Missions(unittest.TestCase):
+    def test_precondition_snapshot(self):
+        snapshot = smoke.parse_missions(sample())
+        self.assertTrue(snapshot['readable'])
+        self.assertEqual(smoke.find_display(snapshot, 14), 120)
+        target = smoke.target(snapshot, 120)
+        self.assertTrue(target['under_way'])
+        self.assertEqual(target['open'], [0, 1, 2, 3])
+        self.assertEqual(target['pieces'], [0, 1, 2, 3])
+        self.assertEqual(snapshot['gate'], [0] * 6)
+
+    def test_a_delivered_row_is_not_a_piece_and_fails_the_target(self):
+        snapshot = smoke.parse_missions(sample(units=(1, 2, 1, 1)))
+        target = smoke.target(snapshot, 120)
+        self.assertEqual(target['pieces'], [0, 1, 2, 3])   # the carried/stored rule needs the row and place
+        self.assertEqual(target['delivered'], [1])
+        self.assertEqual(target['open'], [0, 2, 3])
+
+    def test_no_rows_or_cargo(self):
+        text = 'mission system 0\ncargo manager 0 records 0\nunit table 0: capacity 0, rows in use 0\nsave gate unreadable\n'
+        snapshot = smoke.parse_missions(text)
+        self.assertIsNone(smoke.find_display(snapshot, 14))
+        self.assertIsNone(snapshot['gate'])
+        self.assertEqual(smoke.pieces(snapshot, 120), [])
+
+    def test_goal_line(self):
+        goal = smoke.parse_goal('ORDER goal id 78 no 14 state 4 result 2 at -1986.31,-477.48,138.63 points 0')
+        self.assertEqual((goal['id'], goal['no'], goal['at']), (120, 14, (-1986.31, -477.48, 138.63)))
+        self.assertIsNone(smoke.parse_goal('ORDER goal done 1'))
+        missing = smoke.parse_goal('ORDER goal id 78 no 14 state 4 result 2 none: no resource')
+        self.assertIsNone(missing['at'])
+
+
+class Delivery(unittest.TestCase):
+    DONE = ['DELIVERY started',
+            'DELIVERY order 78 at point 123: 1 entry, 0 of another order taken out, 4 piece(s), 4 selected here',
+            "DELIVERY the order's success queued (result screen)",
+            "DELIVERY the pieces taken are deleted (the terminal's leave)",
+            'DELIVERY the order is completed in this game',
+            'DELIVERY done: the order is completed and counts 0 0 0 0 0 0 (saves open)',
+            'DELIVERY done']
+
+    def test_done(self):
+        verdict = smoke.delivery_verdict(self.DONE)
+        self.assertEqual(verdict['final'], 'done')
+        self.assertEqual(verdict['counts'], [0] * 6)
+        self.assertTrue(verdict['counts_reset'] and verdict['deletion_line'] and verdict['completed_line'])
+        self.assertFalse(verdict['refused'])
+
+    def test_failed_and_counts_held(self):
+        failed = smoke.delivery_verdict(['DELIVERY started', 'DELIVERY failed: the order did not complete'])
+        self.assertEqual(failed['final'], 'failed')
+        self.assertFalse(failed['counts_reset'])
+        held = smoke.delivery_verdict(['DELIVERY started',
+                                       'DELIVERY the lists did not empty: counts 0 0 0 1 0 0 (autosaves stay blocked until they do)',
+                                       'DELIVERY failed: the mission system\'s lists did not empty (autosaves would stay blocked)'])
+        self.assertEqual(held['final'], 'failed')
+        self.assertFalse(held['counts_reset'])
+
+    def test_refusal(self):
+        verdict = smoke.delivery_verdict(['DELIVERY refused: the game holds another delivery open (a terminal)'])
+        self.assertEqual(verdict['final'], None)
+        self.assertTrue(verdict['refused'])
+        self.assertFalse(verdict['started'])
+
+
+class Seeds(unittest.TestCase):
+    def test_missing_seeds_names_exactly_what_is_absent(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder) / 'save-baselines'
+            for name in ('my-save', 'my-save-s1', 'world'):
+                (base / name).mkdir(parents=True)
+            (base / 'world' / 'server-world.json').write_text('{}')
+            self.assertEqual(smoke.missing_seeds(folder, 'my-save', 'world'), [])
+            (base / 'my-save-s1').rmdir()
+            self.assertEqual(smoke.missing_seeds(folder, 'my-save', 'world'), [str(base / 'my-save-s1')])
+
+
+class Registration(unittest.TestCase):
+    def test_dskit_registers_it(self):
+        self.assertIn('[deliver]="deliver_smoke.py 9rd"', (KIT / 'dskit').read_text())
+        self.assertIn(' deliver ', (KIT / 'dskit').read_text())
+        areas = (KIT / 'smoke-areas.txt').read_text()
+        self.assertIn('smoke deliver        covers: story orders cargo-server', areas)
+        self.assertIn('mod/delivery.*                           orders story', areas)
+        readme = ''.join(p.read_text() for p in [KIT.parent / 'README.md', *sorted((KIT.parent / 'docs').glob('*.md'))])
+        self.assertIn('`deliver`', readme)
+
+
+if __name__ == '__main__':
+    unittest.main()

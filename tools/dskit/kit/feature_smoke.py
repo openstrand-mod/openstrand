@@ -56,6 +56,7 @@ FEATURES = {
     'supply': ('group_materials', 'Materials and repairs reach both construction records once, with correct ownership.'),
     'parked': ('parked_vehicles', 'A parked truck is made, withdrawn, then taken and driven in the other game.'),
     'vehfollow': ('vehicle_drive_apply', 'A real follower vehicle in the other game attaches to a remote driver\'s stream and tracks his driven vehicle.'),
+    'deliver': ('case_ledger', 'The terminal\'s delivery chain with no terminal completes an order from the case ledger\'s arrived copies, deletes the cargo, resets the save-gate lists and leaves the real saves unchanged.'),
     'rescue': ('group_rescue', 'A caught porter gains blood, the donor pays, and a second transfusion is refused.'),
     'signs': ('group_signs', 'A served sign appears once with its kind and phrases, gets likes and is removed.'),
     'zipline': ('group_ziplines', 'Own and two other builders\' ziplines link both ways; deletion removes stale links.'),
@@ -107,7 +108,8 @@ def bosses_baseline(env=os.environ):
     if env.get('BOSSES_CAMPAIGN') != '1' or env.get('BOSSES_MAP') == '1' or env.get('BOSSES_REPLAY'):
         return 'full --only ' + env.get('BOSSES_ROOM_SAVE', 'autosave6')
     return 'full --only ' + env.get('BOSSES_SAVE', 'quicksave21,quicksave22')
-BASELINES = {'bosses': bosses_baseline(), 'storyledger': 'ep1 --only autosave1', 'cutvote': 'ep1 --only autosave1'}
+BASELINES = {'bosses': bosses_baseline(), 'storyledger': 'ep1 --only autosave1', 'cutvote': 'ep1 --only autosave1',
+             'deliver': 'story-20-order14-split --per-slot'}
 
 
 def config_keys(source):

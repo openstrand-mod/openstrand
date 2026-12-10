@@ -13,6 +13,7 @@ on. Part of the dskit documentation (index: [README](../README.md#group-features
 - [bosses](#bosses)
 - [Finding the shared locker in the terminal](#finding-the-shared-locker-in-the-terminal)
 - [vehfollow](#vehfollow)
+- [deliver](#deliver)
 - [vehicles2](#vehicles2)
 - [Case ledger smokes](#case-ledger-smokes)
 - [Convoy and job smokes](#convoy-and-job-smokes)
@@ -55,6 +56,7 @@ the scenario without executing those expressions.
 | `supply` | Construction memory counts the giver's 50 metals in the correct own and net sets, then a stand-in's 30 in both; repair durability gains match and neither effect repeats |
 | `parked` | The visitor's online vehicle actor matches the parked truck's id, type and place; it goes when reclaimed; the visitor then takes the next copy and drives it over 3 m |
 | `vehfollow` | With `vehicle_drive_apply` on both copies, the visitor makes the real follower `ydrive-<player>` for the host's debug truck, logs `attached`, `heard` and `velocity sets`, and paired pose reads show it moved with the host and stopped after the brake; its GameActor id is recorded (F3 evidence only) |
+| `deliver` | With `case_ledger`, `group_orders` and `share_story_cases` on both copies and the server rule `cargo=on`, the target copy's order is under way with all four rows open while the server world says the other porters delivered units 1+2; the ledger makes their arrived copies, `puppet.cargo deliver` completes the order through the terminal's chain, the cargo is deleted, the six save-gate lists end below 1 and no ledger case stays live |
 | `rescue` | A real BT-caught porter gains blood, the helper pays (native readback plus memory gauges), the caught state remains, and a second transfusion within 10 s is refused without a second payment |
 | `signs` | A served sign appears once in both sign managers with the same owner, kind, place and phrases; its like update is observed; deletion removes it without touching own signs |
 | `zipline` | Two other builders' and the host's new ziplines stand and link both ways in both games; deleting one removes it from every link list |
@@ -91,6 +93,7 @@ to get past the refusal. Keys keep the feature parser's spelling:
 | `supply` | `group_materials` |
 | `parked` | `parked_vehicles` |
 | `vehfollow` | `vehicle_drive_apply`, `vehicle_drive`, `others_vehicles`, `parked_vehicles`, `strand_notices`, `debug_menu` |
+| `deliver` | `case_ledger`, `group_orders`, `share_story_cases` |
 | `rescue` | `group_rescue` |
 | `signs` | `group_signs` |
 | `zipline` | `group_ziplines` |
@@ -376,6 +379,25 @@ on the spawned entity, `said`, `heard`, `attached`, velocity sets, both moved ov
 stopping and the standard ending (save comparison, both slots verified, ep1 restored). Switches:
 `VEHFOLLOW_KIND` (truck, bike), `_AT`, `_VISITOR_AT` (X,Y,Z), `_DRIVE_MS`, `_MIN_M`, `_MAX_ERROR_M`, `_STOP_M`,
 `_ATTACH_S`, `_INTERVAL`, `_SETTLE`. Test: `tests/test_vehfollow_smoke.py`.
+
+## deliver
+
+`deliver` is the minimal live acceptance harness for C1, the terminal's delivery chain run with no terminal
+(`deliver ID`, [group-cargo.md](../../../docs/reference/features/group-cargo.md#delivering-an-order-with-no-terminal)).
+It is a cold run (it completes the order): both copies start from `story-20-order14-split` (copy 1 from its `-s1`
+save) and one loopback server is seeded with the `story-22-order14-friends-done` `server-world.json`, where the host's
+units 0+3 are on its porter and units 1+2 were delivered by the other accounts. Both copies run `case_ledger`,
+`group_orders` and `share_story_cases`; the server runs `--policy-set cargo=on`.
+
+The target copy reads order 14's mission key and goal with `missions.py` and `puppet.cargo goal`, teleports to the
+goal with `puppet.ride`, and waits until the ledger has made the arrived copies: four pieces and all four unit rows
+open. Then it writes `puppet.cargo deliver <mission>`. Passing needs `DELIVERY done` after `DELIVERY done: ... counts
+0 0 0 0 0 0 (saves open)`, order 14 completed, no cargo record of it left, the six save-gate list counts at mission
+system `+0x814f0..+0x81540` all 0 (read-only), the server's `u<mission>.0..3` all `delivered`, and the standard
+ending (real-save comparison, both slots verified, ep1 restored). The harness never writes the save-gate fields or any
+other game memory: it sends lab verbs and reads the log and process memory. Missing seed saves are named exactly and
+nothing is launched. Switches: `DELIVER_ORDER`, `DELIVER_MISSION`, `DELIVER_BASELINE`, `DELIVER_WORLD`,
+`DELIVER_AREA`, `DELIVER_ARRIVE_S`, `DELIVER_RUN_S`. Test: `tests/test_deliver_smoke.py`.
 
 ## vehicles2
 

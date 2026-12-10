@@ -1,6 +1,6 @@
 """Native Windows, read-only: the mission system (image+0x7c0aff8): orders with id, state, instance, display number;
-cargo records that belong to an order. Usage: missions.py PID [all] [units=ID,ID]   (ids in hex: those orders' unit rows are
-always printed, beyond the 40 rows `all` shows)"""
+cargo records that belong to an order; the six event-list counts that gate saving. Usage: missions.py PID [all]
+[units=ID,ID]   (ids in hex: those orders' unit rows are always printed, beyond the 40 rows `all` shows)"""
 import ctypes, ctypes.wintypes as w, struct, sys
 k = ctypes.WinDLL('kernel32'); ps = ctypes.WinDLL('psapi'); pid = int(sys.argv[1]); h = k.OpenProcess(0x0410, False, pid)
 def rd(a, n):
@@ -44,3 +44,7 @@ for i in range(len(tb) // 0x38):
     if (everything and shown < 40) or (key & 0xffc0ffffffffffff) in (0x372d7, 0x36330, 0x3112a) or (key & 0xffc0ffffffffffff) in extra:
         print(' unit key %x (mission %x unit %d) state %d raw %s' % (key, key & 0xffc0ffffffffffff, key >> 48 & 0x3f, st, r[0x10:0x38].hex())); shown += 1
 print('unit table %x: capacity %d, rows in use %d' % (T, cap, used))
+# The six event lists that gate saving (mod/delivery.h; game_offsets.md "the save gate"): counts at +0x814f0, 0x10
+# apart, read-only. All below 1 means the autosave step and the save processor may run.
+try: print('save gate counts ' + ' '.join(str(struct.unpack('<i', rd(S + 0x814f0 + 0x10 * i, 4))[0]) for i in range(6)))
+except struct.error: print('save gate unreadable')
