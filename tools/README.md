@@ -26,7 +26,8 @@ python3 -B tools/test_featuretext.py     # mod/featuretext.h is in step with the
 python3 tools/featuretext.py             # regenerate mod/featuretext.h after a change to launcher/options_text.cpp
 ```
 
-On Windows (game-free): `python tools/test_diag.py --powershell` and `tools/test_setup_windows.ps1`.
+On Windows (game-free): `python tools/test_diag.py --powershell`, `tools/test_setup_windows.ps1` and the
+[update-chain release test](../docs/reference/release.md#windows-update-chain-test).
 
 ## Documentation
 

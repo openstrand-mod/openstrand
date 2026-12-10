@@ -16,6 +16,7 @@
 #include "jobs.h"
 #include "voice_wasapi_win.h"
 #include "update_win.h"
+#include "update_stage.h"
 #include "publiclist_win.h"
 #include "padnav_win.h"
 #include "theme_win.h"
@@ -2103,10 +2104,10 @@ void finishUpdateDownload(){
     if(!updateGot.ok||!updateOffer){fail(updateGot.message.empty()?"The download did not finish.":updateGot.message);return;}
     auto why=update::blocked(gameBusy());   // the game may have started during the download
     if(!why.empty()){fail(why+" The download is discarded; choose Download and install again afterwards.");return;}
-    auto dir=options.data/"update";std::error_code ec;fs::remove_all(dir,ec);
-    auto file=dir/update::stagedName(updateOffer->tag);
-    atomicWrite(file,updateGot.bytes);
-    if(fileHash(file)!=updateGot.sha256){fs::remove(file,ec);fail("The saved file does not match its SHA-256. Nothing was started.");return;}
+    auto dir=options.data/"update";
+    fs::path file;
+    try {file=update::stageSetup(dir,*updateOffer,updateGot,atomicWrite,fileHash);}
+    catch(const std::exception& e){fail(e.what());return;}
     auto r=reinterpret_cast<INT_PTR>(ShellExecuteW(window,L"open",file.c_str(),nullptr,dir.c_str(),SW_SHOWNORMAL));
     if(r<=32){fail("Windows could not start the new Setup. It is saved in "+dir.string()+".");return;}
     diagnostic.Line("update: started Setup of "+updateOffer->tag);

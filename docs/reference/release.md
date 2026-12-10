@@ -8,6 +8,7 @@ For contributors and maintainers. The install core and diagnostics exporter are 
 - [Test saves pack](#test-saves-pack)
 - [Diagnostics reader](#diagnostics-reader)
 - [Tests](#tests)
+- [Windows update-chain test](#windows-update-chain-test)
 
 ## Release build
 
@@ -119,3 +120,24 @@ python3 -B tools/test_diag.py
 
 Verification results and remaining Windows checks are recorded in
 [Verification: tools and releases](../verification/tools.md).
+
+## Windows update-chain test
+
+Build the probe with MinGW and run the script on Windows PowerShell 5.1. Supply two single-file Setup executables,
+the newer Setup's adjacent `.sha256` file, its release tag and a `ds.exe` for the pinned game build. The script copies
+the executable into a temporary folder for the installer's build check. It runs Setup and its headless launcher
+verbs with a separate co-op data folder.
+
+```sh
+make -C launcher build/update-chain-probe.exe
+```
+
+```powershell
+powershell -NoProfile -File tools/test_update_chain_windows.ps1 -OldSetup $oldSetup -NewSetup $newSetup -NewVersion $newTag -GameExe $gameExe
+```
+
+The probe reads the installed version, then uses the update check and download functions with local release
+responses. The test checks bad-checksum refusal, the staged Setup's payload extraction, recognition of the previous
+install, the new file hashes and receipts, and preservation of the game executable, settings, player key and
+playthrough fixture. For testing a particular revision of the updater, pass its `launcher/update.cpp` as
+`UPDATE_CHAIN_UPDATER` when building the probe. Use a fresh probe build when changing revisions.

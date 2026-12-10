@@ -19,6 +19,7 @@ HEADERS += storysave.h advice.h ../world/storysave_format.h
 SRC += playthroughs.cpp playflow.cpp
 HEADERS += playthroughs.h playflow.h
 SRC += finishflow.cpp settings.cpp diagnose.cpp crashcard.cpp backups.cpp
+HEADERS += update_stage.h
 HEADERS += finishflow.h ../world/storyfinish_format.h settings.h diagnose.h swallow.h crashcard.h backups.h
 # The release version (tools/release.sh passes the tag): the About page and the VERSIONINFO resource.
 VERSION ?= 0.1.0-dev
@@ -154,13 +155,18 @@ test: jobboard-test
 
 # Update check: versions, the release list, the choice, the checksum and the download over a stand-in network.
 UPDATE_TEST_SRC = update_test.cpp update.cpp
-build/update-test: $(UPDATE_TEST_SRC) update.h ../dist/sha256.h ../common/json.h | build
+build/update-test: $(UPDATE_TEST_SRC) update.h update_stage.h ../dist/sha256.h ../common/json.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(UPDATE_TEST_SRC) -o $@
 update-test: build/update-test
 	./build/update-test
-	python3 -B ../mod/mutants.py --sources "$(UPDATE_TEST_SRC)" --prefix build/mutant-update- UPDATE_NUMERIC UPDATE_SEMVER_PRE UPDATE_TAG_PATH UPDATE_URL_ANY UPDATE_ASSET_CHOICE UPDATE_DRAFT UPDATE_URL_TAG UPDATE_OFF UPDATE_DAILY UPDATE_PRERELEASE_OPTIN UPDATE_OLDER UPDATE_HASH_NAME UPDATE_GAME UPDATE_QUERY UPDATE_OFFLINE_LOUD UPDATE_SKIPPED UPDATE_SIZE UPDATE_HASH_SKIP && echo KILLED 18 launcher update mutants
+	python3 -B ../mod/mutants.py --sources "$(UPDATE_TEST_SRC)" --prefix build/mutant-update- UPDATE_NUMERIC UPDATE_SEMVER_PRE UPDATE_TAG_PATH UPDATE_URL_ANY UPDATE_ASSET_CHOICE UPDATE_DRAFT UPDATE_URL_TAG UPDATE_OFF UPDATE_DAILY UPDATE_PRERELEASE_OPTIN UPDATE_OLDER UPDATE_HASH_NAME UPDATE_GAME UPDATE_QUERY UPDATE_OFFLINE_LOUD UPDATE_SKIPPED UPDATE_SIZE UPDATE_HASH_SKIP UPDATE_STAGE_HASH UPDATE_STAGE_NAME && echo KILLED 20 launcher update mutants
 test: update-test
 .PHONY: update-test
+
+# The offline updater probe for tools/test_update_chain_windows.ps1.
+UPDATE_CHAIN_UPDATER ?= update.cpp
+build/update-chain-probe.exe: update_chain_probe.cpp $(UPDATE_CHAIN_UPDATER) update.h update_stage.h install.cpp install.h ../common/fileio.h | build
+	$(CXX) $(FLAGS) -municode update_chain_probe.cpp $(UPDATE_CHAIN_UPDATER) install.cpp -o $@
 
 # Controller navigation: the pad mapping and repeat timing, page order, focus movement, what each button does in each
 # scene and the on-screen keyboard, without a window or a pad (padnav.h).

@@ -85,15 +85,19 @@ the version the launcher compares.
 |---|---|
 | `launcher/update.h`, `launcher/update.cpp` | Version parsing and precedence, the release list, the choice, due check, settings, checksum file, address allow-list, the check and the download over a `Fetch` function. Portable, no network. |
 | `launcher/update_win.h` | The WinHTTP `Fetch` (timeouts 5 s connect, 15 s send, 20 s receive; a body over the allowed size fails) and the background thread. |
+| `launcher/update_stage.h` | Versioned staging and a second checksum check against the saved file. |
 | `launcher/main.cpp` | The **About** controls, the timer that collects the result, the offer dialog and starting the Setup. |
 | `launcher/update_test.cpp` | The game-free test: `make -C launcher update-test`. |
 
 The test covers versions (numeric order, pre-release order, invalid forms), the list (drafts, missing assets, foreign
 addresses, a tag mismatch, size limits), the choice (opt-in, never older, skipped), the daily limit, settings, checksum
 file forms, the address allow-list, the check (switch, day, offline, error answers, the exact one request) and the download
-(wrong bytes, wrong size, bad or missing checksum, a foreign address never fetched). Eighteen mutants must fail it:
+(wrong bytes, wrong size, bad or missing checksum, a foreign address never fetched). It also checks the versioned staging filename and verifies the staged file again. Twenty mutants must fail it:
 `UPDATE_NUMERIC`, `UPDATE_SEMVER_PRE`, `UPDATE_TAG_PATH`, `UPDATE_URL_ANY`, `UPDATE_ASSET_CHOICE`, `UPDATE_DRAFT`,
 `UPDATE_URL_TAG`, `UPDATE_OFF`, `UPDATE_DAILY`, `UPDATE_PRERELEASE_OPTIN`, `UPDATE_OLDER`, `UPDATE_HASH_NAME`,
-`UPDATE_GAME`, `UPDATE_QUERY`, `UPDATE_OFFLINE_LOUD`, `UPDATE_SKIPPED`, `UPDATE_SIZE`, `UPDATE_HASH_SKIP`.
+`UPDATE_GAME`, `UPDATE_QUERY`, `UPDATE_OFFLINE_LOUD`, `UPDATE_SKIPPED`, `UPDATE_SIZE`, `UPDATE_HASH_SKIP`,
+`UPDATE_STAGE_HASH`, `UPDATE_STAGE_NAME`.
 
-Not covered game-free: the WinHTTP calls, the window and the start of the Setup (a live check on Windows).
+The [Windows update-chain test](../release.md#windows-update-chain-test) feeds real release assets to the updater
+through a local fixture, then runs the staged Setup extractor and the Setup install verb. WinHTTP, the desktop
+confirmation and the shell launch of the Setup window need separate interactive checks.

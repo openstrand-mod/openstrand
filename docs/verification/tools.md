@@ -32,6 +32,11 @@ collection, debug menu and release-notes documentation. For contributors and mai
   verbs on fake folders, and `status`/`install` through both Setup forms returning exact exit codes for missing
   `ds.exe` (1), wrong build (3), missing `--yes` (2) and unknown verb (2) without writing files. Found and fixed a bug
   where the verb script dropped the verb.
+- **2026-12-10, Windows update chain.** The [release check](../reference/release.md#windows-update-chain-test)
+  rejected a bad candidate checksum, then upgraded a previous Setup installation to a freshly built candidate
+  using the local feed. The installed launcher reported `up-to-date`. File hashes and receipts matched the
+  candidate manifest, and the game executable, settings, player key and playthrough fixture kept their hashes.
+  Ran the check with both the current updater and the v0.2.3 updater source linked into the probe.
 - **Not verified:** Setup's elevated administrator prompt for the firewall option on a non-elevated Windows user (on an
   already-elevated user, ticking added inbound rules for the game, launcher and server on Private and Public networks,
   and unticking removed them), the `deathstranding-coop://` invite-link registration option, and SmartScreen's exact

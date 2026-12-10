@@ -69,8 +69,9 @@ values or range differ, and kills 4 mutants. The calls and their format are `own
 
 `update.h` and `update.cpp` hold the update check: version precedence, the release list, the choice, the daily limit,
 the checksum file and the download over a `Fetch` function. `update_win.h` supplies the WinHTTP `Fetch` and the
-background thread; `main.cpp` binds them to the **About** controls. `update-test` runs without a network and kills 18
-mutants. See [Automatic updates](../docs/reference/features/auto-updates.md).
+background thread; `main.cpp` binds them to the **About** controls. `update-test` runs without a network and kills 20
+mutants. The [Windows update-chain test](../docs/reference/release.md#windows-update-chain-test) exercises release assets
+and Setup together. See [Automatic updates](../docs/reference/features/auto-updates.md).
 
 ## Public servers list
 

@@ -2,6 +2,8 @@
 // choice of an update, the daily limit, the settings, the checksum file, which addresses may be asked for, the check
 // and the download over a stand-in Fetch. MUTANT_UPDATE_* must fail here.
 #include "update.h"
+#include "update_stage.h"
+#include <fstream>
 #include "../dist/sha256.h"
 #include <cstdio>
 #include <map>
@@ -201,8 +203,42 @@ static void downloading() {
     for(auto& a:net.asked)CHECK(a.compare(0,8,"https://")==0&&allowedUrl(a));
 }
 
+static void staging() {
+    namespace fs = std::filesystem;
+    testsup::TempDir temp("update-stage");
+    const fs::path directory = temp.path / "update";
+    Release release;
+    release.tag = "v0.3.7";
+    Download download{true, "MZ the verified Setup", "", sha("MZ the verified Setup")};
+    bool damaged = false;
+    bool written = false;
+    auto write = [&](const fs::path& path, const std::string& bytes) {
+        written = true;
+        fs::create_directories(path.parent_path());
+        std::ofstream(path, std::ios::binary) << (damaged ? "damaged" : bytes);
+    };
+    auto hash = [](const fs::path& path) {
+        std::ifstream file(path, std::ios::binary);
+        return sha({std::istreambuf_iterator<char>(file), {}});
+    };
+    const auto file = stageSetup(directory, release, download, write, hash);
+    CHECK(file.filename() == "OpenStrand-Setup-v0.3.7.exe");
+    CHECK(hash(file) == download.sha256);
+    damaged = true;
+    bool rejected = false;
+    try { (void)stageSetup(directory, release, download, write, hash); }
+    catch (const std::runtime_error&) { rejected = true; }
+    CHECK(rejected && !fs::exists(file));
+    release.tag = "../escape";
+    written = false;
+    rejected = false;
+    try { (void)stageSetup(directory, release, download, write, hash); }
+    catch (const std::runtime_error&) { rejected = true; }
+    CHECK(rejected && !written);
+}
+
 int main() {
-    versions();releases();choice();settings();hashes();addresses();checking();downloading();
+    versions();releases();choice();settings();hashes();addresses();checking();downloading();staging();
     if(failures){std::fprintf(stderr,"%d update checks failed\n",failures);return 1;}
     std::puts("update checks passed");return 0;
 }

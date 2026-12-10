@@ -96,6 +96,7 @@ server authority and any number of players unless the row says otherwise.
 | design (idea only, launcher core): save backups kept by sequence, only our own marked folders removed | `native/launcher/core/core_sandbox.cpp@937adbe` (BackupHostSaves) | [`launcher/backups.h`](launcher/backups.h) |
 | design (studied, no code taken): crash dumps written as `.partial` then renamed, no dump for faults while the process exits | `native/mod/seh_guard.cpp`, `crash_dump.cpp@937adbe` | [`common/crash_rules.h`](common/crash_rules.h), [`docs/reference/proxy.md`](docs/reference/proxy.md) |
 | code, design: Steam achievements and stats through the Steam user stats vtable hook (SetAchievement, SetStat, StoreStats) | `native/mod/steam_stats.cpp`, `steam_stats_rules.hpp@937adbe` | [`mod/achievements.h`](mod/achievements.h), [Achievements](docs/reference/features/achievements.md) |
+| test idea: upgrade a previous installation with the candidate package and verify its installed files | `tools/Test-Package.ps1@937adbe` | [Windows update-chain test](docs/reference/release.md#windows-update-chain-test) |
 
 ### Test copies and live tests
 
