@@ -23,7 +23,7 @@ $(BUILD)/tests: tests/test.cpp core.cpp core.h build_id.h $(BUILD)/net.o | $(BUI
 # The core's own tests (core-test), then the mod's host tests, which build on the core.
 test: core-test
 	$(MAKE) -C ../mod test
-core-test: check-build $(BUILD)/core.o $(BUILD)/tests environment-test animation-test enemies-test relay-test broadcast-test netstats-test
+core-test: check-build $(BUILD)/core.o $(BUILD)/tests environment-test animation-test enemies-test relay-test seal-test broadcast-test netstats-test
 	python3 tests/run.py $(BUILD)/tests
 $(BUILD)/core-win64.o: core.cpp core.h build_id.h | $(BUILD)
 	$(MINGW) $(CXXFLAGS) -c core.cpp -o $@
@@ -63,6 +63,18 @@ relay-test: $(BUILD)/relay-tests
 	python3 -B ../mod/mutants.py --sources tests/relay.cpp --prefix $(BUILD)/mutant- RELAY_WIRE_VERSION RELAY_WIRE_LENGTH RELAY_WIRE_RANGE RELAY_WIRE_TEXT
 	@echo relay mutants killed: 4
 .PHONY: relay-test
+
+# The sealed envelope's framing and replay window (seal.h, the transport-security design on the design/st-transport branch): the layout of every
+# kind, truncation and extension, each header field, the Appendix A window table with its exact reasons, the check ->
+# authenticate -> mark order, and reordering against a simple set. The tag's meaning is the caller's (AEAD is a later
+# stage), so a changed body is still a well-formed frame; each refusal above has a mutant.
+$(BUILD)/seal-tests: tests/seal.cpp seal.h | $(BUILD)
+	$(CXX) $(CXXFLAGS) tests/seal.cpp -o $@
+seal-test: $(BUILD)/seal-tests
+	./$(BUILD)/seal-tests
+	python3 -B ../mod/mutants.py --sources tests/seal.cpp --prefix $(BUILD)/mutant- SEAL_MAGIC SEAL_VERSION SEAL_KIND SEAL_FLAGS SEAL_TRUNCATE SEAL_OVERSIZE SEAL_COUNTER_ZERO SEAL_COUNTER_LIMIT SEAL_HANDSHAKE_COUNTER SEAL_WINDOW_NONE SEAL_WINDOW_EDGE SEAL_WINDOW_CLEAR SEAL_WINDOW_DUPLICATE SEAL_WINDOW_MARK_FIRST
+	@echo seal mutants killed: 14
+.PHONY: seal-test
 
 # The broadcast envelope (broadcast.h, envelope version 2) and the player's side of it (broadcast_client.*): every
 # refusal and every check the player's side makes per source, each with a mutant.

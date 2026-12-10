@@ -777,6 +777,7 @@ headers expose no protection-disabling API.
 | Enemies | `make -C core enemies-test` | 6 |
 | Relay v1 | `make -C core relay-test` | 10 |
 | Broadcast v2 | `make -C core broadcast-test` | 33 |
+| Sealed framing v4 | `make -C core seal-test` | 14 |
 
 - **Codec** (the history of this list: the link's lifecycle, handshake and lossy-session tests went with the `Core` class): parser/clamp/boundary, 500 seeded lossy sessions
   (20..150 ms delay, 10% loss, 5% dup, 3.5 s outage at t=6..9.5 s, 10,007..13,500 ms clock offset, compared against
@@ -798,6 +799,14 @@ headers expose no protection-disabling API.
 - **Broadcast v2:** byte-for-byte layout, 40,000 damaged datagrams, `Client`
   clock/roster/state/interpolation/fights/marks/signals/scans/steers; mutants `BCAST_WIRE_*`, `BCAST_CLIENT_*`,
   `BCAST_STATS_ALONE`.
+- **Sealed framing v4:** `make -C core seal-test` (part of `make test`): `tests/seal.cpp` pins the 20-byte header of
+  every kind, round-trips 1..1200-byte inner datagrams, refuses truncation, extension, bad magic, version, kind, flags
+  and counters, runs the transport-security design's replay table with its exact reasons, and checks the
+  check-then-authenticate-then-mark order and reordering against a simple model. Framing only: the body and tag are
+  opaque, so changed ciphertext is still a well-formed frame (the AEAD is a later stage). Mutants `SEAL_MAGIC`,
+  `SEAL_VERSION`, `SEAL_KIND`, `SEAL_FLAGS`, `SEAL_TRUNCATE`, `SEAL_OVERSIZE`, `SEAL_COUNTER_ZERO`,
+  `SEAL_COUNTER_LIMIT`, `SEAL_HANDSHAKE_COUNTER`, `SEAL_WINDOW_NONE`, `SEAL_WINDOW_EDGE`, `SEAL_WINDOW_CLEAR`,
+  `SEAL_WINDOW_DUPLICATE`, `SEAL_WINDOW_MARK_FIRST`.
 
 ### Adapter integration checklist
 

@@ -2,7 +2,9 @@
 
 Game-free C++17 networking library for OpenStrand: the protocol 1 wire types and codec (`core.h`, `core.cpp`,
 `build_id.h`: packet encode and decode, sanitising, the frame sampler, the optional animation, enemy and environment
-payloads), relay envelope version 1 (`relay.h`), and broadcast envelope version 2 (`broadcast.h`, `broadcast_client.*`).
+payloads), relay envelope version 1 (`relay.h`), broadcast envelope version 2 (`broadcast.h`, `broadcast_client.*`),
+and the sealed envelope's framing and replay window (`seal.h`, version 4 of the transport-security design on the
+`design/st-transport` branch: framing only, no encryption, authentication, keys or trust model yet).
 The retired two-player direct link (the `Core` class, with its handshake, ping and partner session) is gone; group
 play carries these packets through the relay and broadcast envelopes. For contributors.
 
@@ -10,6 +12,7 @@ play carries these packets through the relay and broadcast envelopes. For contri
 
 ```sh
 make -C core test mingw
+make -C core seal-test             # the sealed envelope's framing and replay window on its own
 ASAN_OPTIONS=detect_leaks=0 make -C core sanitize
 python3 core/build_id.py --write   # only after reviewing a change to core.h or core.cpp
 ```

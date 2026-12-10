@@ -269,6 +269,19 @@ fails the 200 ms case without loss: p95 0.06 m, shown past the newest sample 81 
 `BCAST_CLIENT_FIGHT_ORDER`, `BCAST_WIRE_MARK`, `BCAST_CLIENT_MARK_RATE`, `BCAST_CLIENT_MARK_STRANGER`, `BCAST_WIRE_SIGNAL`,
 `BCAST_CLIENT_SIGNAL_RATE`, `BCAST_CLIENT_SIGNAL_TARGET`, `BCAST_STATS_ALONE` (presence alone only with `soloPresence`, and no animation). The server's side and both sides together are tested in `world/` ([Server](#server-world)).
 
+**Sealed envelope framing and replay window.**
+`make -C core seal-test` (part of `make test`): `tests/seal.cpp` pins the 20-byte version 4 header of every kind (INIT,
+REPLY, DATA, REFUSE), round-trips DATA with 1..1200-byte inner datagrams up to the 1236-byte limit, refuses every cut
+below the minimum and every extension of a fixed-size frame, bad magic, version, kind, flags, a DATA counter of 0 or
+2^63 and above, a nonzero handshake counter, and 30,000 damaged datagrams; then it runs the transport-security design's
+replay table with its exact reasons (duplicate, old, zero, limit), checks that a jump of 1024 or more clears the window
+and that the order is check, authenticate, mark (a forged huge counter that fails authentication changes nothing), and
+compares 20,000 random-order decisions against a simple set. Framing only: the body and tag are opaque, so changed
+ciphertext is still a well-formed frame; the AEAD is a later stage. Fourteen mutants must fail it: `SEAL_MAGIC`,
+`SEAL_VERSION`, `SEAL_KIND`, `SEAL_FLAGS`, `SEAL_TRUNCATE`, `SEAL_OVERSIZE`, `SEAL_COUNTER_ZERO`,
+`SEAL_COUNTER_LIMIT`, `SEAL_HANDSHAKE_COUNTER`, `SEAL_WINDOW_NONE`, `SEAL_WINDOW_EDGE`, `SEAL_WINDOW_CLEAR`,
+`SEAL_WINDOW_DUPLICATE`, `SEAL_WINDOW_MARK_FIRST`.
+
 `make -C core netstats-test` (part of `make test`): `tests/netstats.cpp` pins the rates, the `NET stats` line, the refusal words, the
 `link-state.txt` layout and the launcher's 60 s checklist rule ([link-stats.md](../reference/features/link-stats.md)). Six mutants must fail it:
 `NETSTATS_REST`, `NETSTATS_WRAP`, `NETSTATS_STALE`, `NETSTATS_REFUSAL`, `NETSTATS_PARSE`, `NETSTATS_SLOW`.
