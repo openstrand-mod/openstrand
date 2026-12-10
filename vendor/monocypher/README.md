@@ -7,10 +7,12 @@ monocypher.org and from the GitHub release). Licence: CC0 1.0 or the 2-clause BS
 ([LICENCE.md](LICENCE.md)); both allow use in this MIT project.
 
 Used for Ed25519 (RFC 8032: EdDSA over Curve25519 with SHA-512) and SHA-512 by the players' keys
-(`world/identity.h`): the launcher signs its calls to a group's server, the server checks them. The sealed transport's
-key schedule (`core/keyschedule.h`, the transport-security design on the `design/st-transport` branch) uses X25519
-(RFC 7748) and BLAKE2b-256 and keyed BLAKE2b (RFC 7693) as its hash and pseudo-random function. Why this library: it
+(`world/identity.h`): the launcher signs its calls to a group's server, the server checks them. The sealed transport
+(`core/keyschedule.h` and `core/handshake.h`, the transport-security design on the `design/st-transport` branch) uses
+X25519 (RFC 7748), BLAKE2b-256 and keyed BLAKE2b (RFC 7693) as its hash and pseudo-random function, and
+XChaCha20-Poly1305 (draft-irtf-cfrg-xchacha) for the INIT and REPLY AEAD. Why this library: it
 is small (two C files), has no dependencies, was audited (Cure53, 2017), compiles as C++17 with the project's warning
 flags on g++ and MinGW, and its licence is public domain or BSD. Nothing in it is changed: an update replaces the four
-files and this note; `make -C world test` checks the RFC 8032 vectors again and `make -C core keyschedule-test` checks
-the RFC 7748 and RFC 7693 vectors.
+files and this note; `make -C world test` checks the RFC 8032 vectors again, `make -C core keyschedule-test` checks
+the RFC 7748 and RFC 7693 vectors, and `make -C core handshake-test` checks the design's XChaCha20-Poly1305 and
+handshake vectors.

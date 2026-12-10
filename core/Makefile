@@ -23,7 +23,7 @@ $(BUILD)/tests: tests/test.cpp core.cpp core.h build_id.h $(BUILD)/net.o | $(BUI
 # The core's own tests (core-test), then the mod's host tests, which build on the core.
 test: core-test
 	$(MAKE) -C ../mod test
-core-test: check-build $(BUILD)/core.o $(BUILD)/tests environment-test animation-test enemies-test relay-test seal-test keyschedule-test broadcast-test netstats-test
+core-test: check-build $(BUILD)/core.o $(BUILD)/tests environment-test animation-test enemies-test relay-test seal-test keyschedule-test handshake-test broadcast-test netstats-test
 	python3 tests/run.py $(BUILD)/tests
 $(BUILD)/core-win64.o: core.cpp core.h build_id.h | $(BUILD)
 	$(MINGW) $(CXXFLAGS) -c core.cpp -o $@
@@ -87,6 +87,19 @@ keyschedule-test: $(BUILD)/keyschedule-tests
 	python3 -B ../mod/mutants.py --sources "$(KEYSCHEDULE_SRC)" --prefix $(BUILD)/mutant-ks- HS_ZERO_SHARED HS_KEYS_SWAPPED HS_HEADER HS_SIZE HS_PHASE HS_NO_HEADER HS_NO_CIPHERTEXT
 	@echo keyschedule mutants killed: 7
 .PHONY: keyschedule-test
+
+# The NK handshake's fixed P1/P2 plaintexts and authenticated INIT/REPLY seal/open (handshake.h, the
+# transport-security design on the design/st-transport branch): the Appendix A P1/P2, c1, c2 and first DATA
+# datagram, the full handshake through both roles, every ciphertext byte tampered, wrong sizes/phases/encodings,
+# the nonce counter and associated data, bounded lengths and secret wiping.
+HANDSHAKE_SRC := tests/handshake.cpp ../vendor/monocypher/monocypher.c
+$(BUILD)/handshake-tests: $(HANDSHAKE_SRC) handshake.h keyschedule.h seal.h ../vendor/monocypher/monocypher.h | $(BUILD)
+	$(CXX) $(CXXFLAGS) $(HANDSHAKE_SRC) -o $@
+handshake-test: $(BUILD)/handshake-tests
+	./$(BUILD)/handshake-tests
+	python3 -B ../mod/mutants.py --sources "$(HANDSHAKE_SRC)" --prefix $(BUILD)/mutant-hs- HS_AUTH_SKIP HS_NO_WIPE_ON_FAIL HS_NONCE_COUNTER HS_AAD_NONE HS_P1_SIZE HS_P1_PADDING HS_P1_ROLE HS_P2_SIZE HS_P2_PADDING HS_OPEN_ADVANCE_ON_FAIL HS_CIPHER_SIZE HS_NO_P1_WIPE
+	@echo handshake mutants killed: 12
+.PHONY: handshake-test
 
 # The broadcast envelope (broadcast.h, envelope version 2) and the player's side of it (broadcast_client.*): every
 # refusal and every check the player's side makes per source, each with a mutant.

@@ -277,7 +277,7 @@ below the minimum and every extension of a fixed-size frame, bad magic, version,
 replay table with its exact reasons (duplicate, old, zero, limit), checks that a jump of 1024 or more clears the window
 and that the order is check, authenticate, mark (a forged huge counter that fails authentication changes nothing), and
 compares 20,000 random-order decisions against a simple set. Framing only: the body and tag are opaque, so changed
-ciphertext is still a well-formed frame; the AEAD is a later stage. Fourteen mutants must fail it: `SEAL_MAGIC`,
+ciphertext is still a well-formed frame; the AEAD is in `handshake.h`. Fourteen mutants must fail it: `SEAL_MAGIC`,
 `SEAL_VERSION`, `SEAL_KIND`, `SEAL_FLAGS`, `SEAL_TRUNCATE`, `SEAL_OVERSIZE`, `SEAL_COUNTER_ZERO`,
 `SEAL_COUNTER_LIMIT`, `SEAL_HANDSHAKE_COUNTER`, `SEAL_WINDOW_NONE`, `SEAL_WINDOW_EDGE`, `SEAL_WINDOW_CLEAR`,
 `SEAL_WINDOW_DUPLICATE`, `SEAL_WINDOW_MARK_FIRST`.
@@ -289,13 +289,29 @@ security design's Appendix A schedule through both roles. The values pinned are 
 transcript hash after the server's static public key, the hash after the INIT header and `E`, `k1`, the hash after
 `c1`, the hash after the REPLY header and `F`, `k2`, the hash after `c2`, and the session keys `c2s` and `s2c`; both
 roles must produce the same chain, transcript and session keys. `c1` and `c2` enter as the appendix's transcript
-bytes: the AEAD that produces and authenticates them is a later stage, so this suite does not check their tags. It
+bytes: the AEAD that produces and authenticates them lives in `handshake.h`, so this suite treats them as transcript
+bytes and does not check their tags. It
 refuses an all-zero or low-order point (a zero X25519 result), a static or ephemeral key that does not match the
 handshake, a header that is not the expected INIT or REPLY header, a ciphertext of the wrong size, a step out of order
 and a changed ciphertext (the final keys move), and checks that `Secret`, `SessionKeys` and a destroyed `Handshake`
 wipe their secret bytes. Seven mutants must fail it: `HS_ZERO_SHARED`, `HS_KEYS_SWAPPED`, `HS_HEADER`, `HS_SIZE`,
 `HS_PHASE`, `HS_NO_HEADER`, `HS_NO_CIPHERTEXT`. The design fixes neither rekeying nor how `--link-key` is mixed into
 server links, so both are absent.
+
+**Handshake plaintexts and AEAD.**
+`make -C core handshake-test` (part of `make test`): `tests/handshake.cpp` pins the transport-security design's
+Appendix A P1 and P2 bytes and seals/opens them with the vendored XChaCha20-Poly1305, reproducing `c1`, `c2` and the
+first DATA datagram exactly; the full handshake runs through both roles and both sides derive the appendix's `c2s`
+and `s2c`. The nonce is the counter little endian then 16 zero bytes and the associated data is the transcript `h`
+(the 20-byte header for DATA), so a changed counter, header, transcript or direction fails. Authentication precedes
+interpretation: every byte of `INIT` and `REPLY` flipped in turn is refused as `Auth` and leaves the handshake (chain,
+handshake key, transcript, phase) and the caller's output unchanged; a valid tag over a malformed P1/P2 (nonzero
+padding, unknown role) is refused as `Plaintext` and also does not advance. Wrong sizes, wrong phases and
+0..1200-byte plaintext round trips at the 1236-byte limit are covered; a failed open wipes its output and a decoded
+P1's token can be wiped. Twelve mutants must fail it: `HS_AUTH_SKIP`, `HS_NO_WIPE_ON_FAIL`, `HS_NONCE_COUNTER`,
+`HS_AAD_NONE`, `HS_P1_SIZE`, `HS_P1_PADDING`, `HS_P1_ROLE`, `HS_P2_SIZE`, `HS_P2_PADDING`,
+`HS_OPEN_ADVANCE_ON_FAIL`, `HS_CIPHER_SIZE`, `HS_NO_P1_WIPE`. The decoder checks only the fixed layout, zero padding
+and the role; clock windows, token policy, build/protocol pinning and session limits are server policy and absent.
 
 `make -C core netstats-test` (part of `make test`): `tests/netstats.cpp` pins the rates, the `NET stats` line, the refusal words, the
 `link-state.txt` layout and the launcher's 60 s checklist rule ([link-stats.md](../reference/features/link-stats.md)). Six mutants must fail it:

@@ -779,6 +779,7 @@ headers expose no protection-disabling API.
 | Broadcast v2 | `make -C core broadcast-test` | 33 |
 | Sealed framing v4 | `make -C core seal-test` | 14 |
 | Handshake key schedule | `make -C core keyschedule-test` | 7 |
+| Handshake plaintexts and AEAD | `make -C core handshake-test` | 12 |
 
 - **Codec** (the history of this list: the link's lifecycle, handshake and lossy-session tests went with the `Core` class): parser/clamp/boundary, 500 seeded lossy sessions
   (20..150 ms delay, 10% loss, 5% dup, 3.5 s outage at t=6..9.5 s, 10,007..13,500 ms clock offset, compared against
@@ -804,7 +805,7 @@ headers expose no protection-disabling API.
   every kind, round-trips 1..1200-byte inner datagrams, refuses truncation, extension, bad magic, version, kind, flags
   and counters, runs the transport-security design's replay table with its exact reasons, and checks the
   check-then-authenticate-then-mark order and reordering against a simple model. Framing only: the body and tag are
-  opaque, so changed ciphertext is still a well-formed frame (the AEAD is a later stage). Mutants `SEAL_MAGIC`,
+  opaque, so changed ciphertext is still a well-formed frame (the AEAD is in `handshake.h`). Mutants `SEAL_MAGIC`,
   `SEAL_VERSION`, `SEAL_KIND`, `SEAL_FLAGS`, `SEAL_TRUNCATE`, `SEAL_OVERSIZE`, `SEAL_COUNTER_ZERO`,
   `SEAL_COUNTER_LIMIT`, `SEAL_HANDSHAKE_COUNTER`, `SEAL_WINDOW_NONE`, `SEAL_WINDOW_EDGE`, `SEAL_WINDOW_CLEAR`,
   `SEAL_WINDOW_DUPLICATE`, `SEAL_WINDOW_MARK_FIRST`.
@@ -817,6 +818,16 @@ headers expose no protection-disabling API.
   is not the expected INIT or REPLY header, a ciphertext of the wrong size and a step out of order, and checks that
   `Secret`, `SessionKeys` and a destroyed `Handshake` wipe their secret bytes. Mutants `HS_ZERO_SHARED`,
   `HS_KEYS_SWAPPED`, `HS_HEADER`, `HS_SIZE`, `HS_PHASE`, `HS_NO_HEADER`, `HS_NO_CIPHERTEXT`.
+- **Handshake plaintexts and AEAD:** `make -C core handshake-test` (part of `make test`): `tests/handshake.cpp` pins
+  the Appendix A P1 and P2 bytes and seals/opens them with the vendored XChaCha20-Poly1305, reproducing `c1`, `c2`
+  and the first DATA datagram; the full handshake through both roles derives the appendix's `c2s` and `s2c`. The
+  nonce is the counter then 16 zero bytes and the associated data is the transcript `h` (the 20-byte header for
+  DATA). Every byte of `INIT` and `REPLY` flipped in turn is refused as `Auth` with the handshake and the caller's
+  output unchanged; a valid tag over malformed P1/P2 (nonzero padding, unknown role) is refused as `Plaintext`;
+  wrong sizes and phases are refused; 0..1200-byte plaintext round trips reach the 1236-byte limit; a failed open
+  wipes its output and a decoded P1's token can be wiped. Mutants `HS_AUTH_SKIP`, `HS_NO_WIPE_ON_FAIL`,
+  `HS_NONCE_COUNTER`, `HS_AAD_NONE`, `HS_P1_SIZE`, `HS_P1_PADDING`, `HS_P1_ROLE`, `HS_P2_SIZE`, `HS_P2_PADDING`,
+  `HS_OPEN_ADVANCE_ON_FAIL`, `HS_CIPHER_SIZE`, `HS_NO_P1_WIPE`.
 
 ### Adapter integration checklist
 

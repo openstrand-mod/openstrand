@@ -3,9 +3,10 @@
 Game-free C++17 networking library for OpenStrand: the protocol 1 wire types and codec (`core.h`, `core.cpp`,
 `build_id.h`: packet encode and decode, sanitising, the frame sampler, the optional animation, enemy and environment
 payloads), relay envelope version 1 (`relay.h`), broadcast envelope version 2 (`broadcast.h`, `broadcast_client.*`),
-the sealed envelope's framing and replay window (`seal.h`) and the NK handshake's X25519/transcript key schedule
-(`keyschedule.h`), version 4 of the transport-security design on the `design/st-transport` branch (framing and the key
-schedule only: no AEAD, trust model, clock, policy or rekeying yet).
+the sealed envelope's framing and replay window (`seal.h`), the NK handshake's X25519/transcript key schedule
+(`keyschedule.h`) and its fixed P1/P2 plaintexts with authenticated INIT/REPLY seal/open (`handshake.h`), version 4
+of the transport-security design on the `design/st-transport` branch (framing, key schedule and handshake AEAD only:
+no trust model, clock, policy or rekeying yet).
 The retired two-player direct link (the `Core` class, with its handshake, ping and partner session) is gone; group
 play carries these packets through the relay and broadcast envelopes. For contributors.
 
@@ -15,6 +16,7 @@ play carries these packets through the relay and broadcast envelopes. For contri
 make -C core test mingw
 make -C core seal-test             # the sealed envelope's framing and replay window on its own
 make -C core keyschedule-test      # the NK handshake's X25519/transcript key schedule on its own
+make -C core handshake-test        # the handshake P1/P2 plaintexts and authenticated INIT/REPLY seal/open
 ASAN_OPTIONS=detect_leaks=0 make -C core sanitize
 python3 core/build_id.py --write   # only after reviewing a change to core.h or core.cpp
 ```
