@@ -20,6 +20,7 @@ on. Part of the dskit documentation (index: [README](../README.md#group-features
 - [hostile](#hostile)
 - [MULE authority: mulesam](#mule-authority-mulesam)
 - [Cutscene vote: cutvote](#cutscene-vote-cutvote)
+- [Title flow: titleflow](#title-flow-titleflow)
 - [Backlog smokes and the live-proof backlog](#backlog-smokes-and-the-live-proof-backlog)
 
 ## Running a group smoke
@@ -614,6 +615,24 @@ Tests: `tests/test_cutvote_smoke.py` covers the log-line readers, every stage's 
 while blocked, the count missing, the other player affected, only one game leaving, different ids, a hold that does nothing or
 drags the other game, a stuck scene, nobody able to skip), and the whole scenario against a fake pair of games with a
 terminal, Results screens, a four-scene chain with a reused id and the planner's rules, with mutants for each.
+
+## Title flow: titleflow
+
+The native Continue/Load gate (`title_flow_apply`; [title-flow.md](../../../docs/reference/features/title-flow.md)). Two
+copies with `auto_continue` off and `auto_load` empty stop on the title menu (page 8 `TitleMenu`); the server is the
+friends preset with `story_save=on` and `cargo=on` set explicitly; both copies have `title_flow` and `title_flow_apply`
+on. The guest's title Continue is pressed through `pad.script` (`ENTER` on the first row), never the lab `titleload` verb,
+which is a mod-initiated load and passes the detour through the thread-local Bypass.
+
+The host sends `titleflow gate`; the guest's Continue is refused (`TITLEFLOW refused title load slot 15 255: waiting for
+the host to release Continue/Load`) and the copy stays on the title. The host then sends `titleflow allow continue`: with
+`title_flow_apply` the guest's coordinator makes its own authorized synchronized load of the pinned continue slot
+(`TITLEFLOW synchronized load nonce ... slot 15 255: asked the game to load`) and the copy reaches
+`UI state: gameplay ... world=1`. `TITLEFLOW_RELEASE=any` instead sends `titleflow allow any` and presses Continue a
+second time through `pad.script`, so the game's own call is what the gate lets through and no synchronized load is
+triggered. No New Game is started (the native starter is not pinned). Tests: `tests/test_titleflow_smoke.py` checks the
+`--dry` plan and runs the scenario in `tests/bsmoke_fake.py`, with mutants for the title state, the detour install, the
+refusal (its reason and slot), the release, the world entry, the server rules and a failed standard ending.
 
 ## Backlog smokes and the live-proof backlog
 

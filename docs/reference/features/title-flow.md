@@ -78,3 +78,9 @@ Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|ready [DIFF]
 - `world/story_events_test.cpp` (`make -C world build/story-events-test` and `world/test_mutants.py story_events_test.cpp`
   with 12 `TITLEFLOW_*` server mutants).
 - `mod/groupevents_test.cpp`, `mod/labverbs_test.cpp`, `mod/unit.cpp` (`CONFIG_TITLE_FLOW*` mutants).
+- `dskit smoke titleflow TAG` (`tools/dskit/kit/titleflow_smoke.py`; plan: `dskit smoke titleflow TAG --dry`): two
+  copies on the title screen, a friends server with `story_save=on` and `cargo=on`, both with `title_flow` and
+  `title_flow_apply` on; the guest's Continue through `pad.script` refused while the host holds `titleflow gate`, then
+  the world after `titleflow allow continue` (`TITLEFLOW_RELEASE=any` instead releases the guest's own second
+  `pad.script` Continue). Its `--dry` plan and fake-game tests are game-free; the live detour, refusal and released
+  load have not been run from the kit yet, so the [Live checks](#live-checks) above still stand.

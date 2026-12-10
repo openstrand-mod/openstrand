@@ -71,6 +71,7 @@ FEATURES = {
     'ledgerplaces': ('case_ledger', 'A ledger case in more places across two games: the crate on a real floating carrier (the lab verb tocart; the server says cart) and back on the porter, carried into the private room (the ledger sends nothing; left by the number keys and the camera), then donated to the share locker (the case is gone); each stage runs only with its pad script, else a marked skip; at most one live case, no copy in the other game.'),
     'cutvote': ('cutscene_skip', 'Two players in order 1\'s cutscene chain under the server rule cutscene_skip (--rule majority|all|host|each): the same identity in both, '
                 'one vote does not skip, the other player\'s agreement does, a held F10 skips alone, each skips at once; no crash, no error line.'),
+    'titleflow': ('title_flow', 'The native Continue/Load gate on the title: both copies stopped on the title menu on a friends server with story_save/cargo on, the guest\'s pad.script Continue refused while the host holds titleflow gate, and the world after the host releases Continue/Load (titleflow allow continue, or allow any with a second pad Continue).'),
     # The backlog smokes (2026-11-29): features of docs/status/features.toml with next = live-test that had no smoke. Each is a
     # group_live.Live script (BACKLOG_SMOKES below); the text is what it proves (README "Backlog smokes").
     'groupscan': ('group_scan', 'A scans near BTs and lost cargo: B logs the scan with the counts and holds HUD marks for 20 s.'),

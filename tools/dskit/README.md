@@ -265,6 +265,7 @@ All use two copies, a loopback server with friends rules and baseline `ep3-28h` 
 | `hostile`, `jobconvoy`, `convoytraps`, `jobs`, `strandbox`, `launcherjobs` | Hostile mode; a convoy job; its spawn traps; the mod's jobs; the editor; the launcher's Jobs tab |
 | `cutvote`, `caseledger`, `storyledger`, `ledgerstorage`, `ledgerplaces`, `ledgerdeath`, `handprompt` | Skipping a cutscene together; the case ledger on the ground, in storage, on a cart, in the private room, through a death; the native hand-over prompt |
 | `deliver` | The terminal's delivery chain with no terminal: the ledger's arrived copies complete the order, the cargo is deleted, the six save-gate lists end below 1 and the real saves are unchanged |
+| `titleflow` | The native Continue/Load gate on the title: both copies stopped on the title menu, a guest Continue refused while the host holds the gate, and the world after the host releases it |
 
 ### One copy, reads before writes
 
