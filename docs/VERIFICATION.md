@@ -582,6 +582,15 @@ Built and tested without a game (2026-11-20). **Live:** a cart the host towed (l
 
 **Live once (2026-11-20, two games on one server):** the host alarmed the camps and eight camps in the visitor's game went to caution; the host made a MULE faint and the same MULE (by locator UUID) was down in the visitor's game; nothing was sent back. Gazers destroyed: built, not yet seen live
 
+### MULE camp authority and copies
+
+**2026-12-10, live, one camp in two copies on one PC.** With group enemy authority, puppets and the camp gate enabled,
+the porters stood 30 m apart. Both games agreed on the holders of shared MULEs within 0.11 s of listing them in both
+games. Corresponding copies stayed within 1.61 m over 41 samples in a 15 s window. Both games had members nearer their
+own porter, and no member slept in both copies. After one porter moved 400 m away, the remaining game held the members
+or ran them natively within 0.78 s. This run covered placement, ownership and departure. The alert hold, direct targeting
+and restrain gauge remain unverified by this check.
+
 <a id="mules-in-the-same-place-in-group-play"></a>
 ### MULEs in the same place in group play (`group_enemy_positions`, opt-in, with `group_enemies`; the relay's STEER, types 106 and 107)
 
