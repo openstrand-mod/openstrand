@@ -1093,6 +1093,13 @@ Live: a map pin follows the partner, a ping is sent and placed in both worlds, t
 
 `COOP_CRASH_RECORD=1`: module map at start, a record with module+offset stack for fatal-class exceptions, a minidump on an unhandled one. A research build's forced divide fault on a worker thread was recorded, dumped and recovered live. It found tonight's first bug: the game's crash dialog of 2026-11-07 was the proxy itself (two threads patching import tables at once), fixed with one lock (`redirect/iat_patch.h`).
 
+**2026-12-11, game-free, Windows launcher and PowerShell.** The launcher opened with a synthetic
+`error.txt` in its isolated game folder. Its crash card showed the report name, Send diagnostics
+and Dismiss. Dismiss hid it and persisted across restart. A newer report showed the card again.
+The PowerShell fixture exported the masked `game/error.txt`, verified the manifest hashes and
+excluded synthetic saves, game binaries and the fixture player key. The launcher button's
+Explorer integration and a real game crash remain unverified.
+
 <a id="riding-read-from-the-game"></a>
 ### Riding read from the game (2026-11-08)
 
