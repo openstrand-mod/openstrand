@@ -137,7 +137,9 @@ Api nativeApi(discovery::Sampler& s){
         uint64_t sd=0;
         if(!q(*sp,vt+SetDriverSlot,sd)||(sd!=b+SetDriverBike&&sd!=b+SetDriverTruck)){why="the vehicle's SetDriver differs";return 0;}
         int32_t has=0,st=0;
-        if(!sp->read(e+HasDriver,&has,4)||!sp->read(e+RideState,&st,4)||has!=0||st==5){why="somebody holds the seat, or it is broken";return 0;}
+        if(!sp->read(e+HasDriver,&has,4)||!sp->read(e+RideState,&st,4)){why="vehicle driver or ride state unreadable";return 0;}
+        if(has!=0){why="somebody holds the seat";return 0;}
+        if(st==5){why="vehicle is in ride state 5";return 0;}
         // Attach calls into the vehicle's AI drive component unchecked (0x242d660, then [+0x30]): only a vehicle whose component holds
         // a route source takes the full Attach; one without it takes the lite one, or none.
         const uint64_t comp=reinterpret_cast<uint64_t(*)(uint64_t,uint64_t)>(b+CompLookup)(e+game::Entity::ComponentCount,b+DriveCompKey);

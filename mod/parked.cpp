@@ -64,6 +64,29 @@ std::optional<bool> saveKeeps(const Copy& c,const std::array<double,3>& porter){
     return vehicleextra::withinPersistRange(std::hypot(c.at.position[0]-porter[0],c.at.position[1]-porter[1],c.at.position[2]-porter[2]));
 #endif
 }
+bool validActorId(uint32_t id){
+    return id>0&&id<game::GameActor::NoActor;
+}
+bool readCopyPlace(const discovery::Sampler& s,uint64_t actor,uint64_t entity,Place& out){
+    if(!actor||!entity)return false;
+    uint32_t actorId=game::GameActor::NoActor,entityActor=game::GameActor::NoActor;
+    if(!s.read(actor+game::GameActor::Id,&actorId,4)||!s.read(entity+game::Entity::ActorId,&entityActor,4))return false;
+#ifdef MUTANT_PARKED_ACTOR_PTR_COMPARE
+    if(uint64_t(entityActor)!=actor)return false;
+#else
+#ifndef MUTANT_PARKED_ACTOR_ID_SENTINEL
+    if(!validActorId(actorId)||!validActorId(entityActor))return false;
+#endif
+#ifndef MUTANT_PARKED_ACTOR_ID_MISMATCH
+    if(entityActor!=actorId)return false;
+#endif
+#endif
+    Place p;
+    if(!s.read(entity+game::Entity::Position,p.position.data(),24))return false;
+    for(double v:p.position)if(!std::isfinite(v))return false;
+    out=p;
+    return true;
+}
 std::vector<Plan::OwnedCopy> Plan::copiesOf(uint64_t owner) const {
     std::vector<OwnedCopy> out;
     if(!owner)return out;
@@ -372,14 +395,9 @@ Api nativeApi(discovery::Sampler& s){
         std::map<std::string,Copy> out;
         for(uint8_t kind:{uint8_t(ds::Motorbike),uint8_t(ds::Truck)})for(auto& [id,actor]:actors(kind)){
             uint64_t ref=0;Copy c;c.actor=actor.first;c.used=(actor.second&UsedBit)!=0;if(q(*sp,actor.first+game::GameActor::EntityWeak,ref))c.entity=entityOf(ref).first;
-            // The place is this copy's only when the entity's own GameActor id (Entity +0x314) names this actor: a
-            // pointer reused by another entity, or another class (entityOf), leaves the place unknown.
-            if(c.entity){
-                uint32_t entityActor=game::GameActor::NoActor;
-                if(sp->read(c.entity+game::Entity::ActorId,&entityActor,4)&&entityActor==c.actor
-                   &&sp->read(c.entity+game::Entity::Position,c.at.position.data(),24)){
-                    c.atKnown=true;for(double v:c.at.position)if(!std::isfinite(v)){c.atKnown=false;break;}}
-            }
+            // The place is this copy's only when the entity's own GameActor id (Entity +0x314) matches this actor's
+            // GameActor::Id (+0x8), both valid and non-sentinel: a reused pointer or another class leaves it unknown.
+            if(c.entity&&readCopyPlace(*sp,c.actor,c.entity,c.at))c.atKnown=true;
             out[id]=c;}
         return out;};
     api.remove=[b,actors](const std::string& id){

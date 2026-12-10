@@ -66,6 +66,14 @@ struct Copy {
 // known here; the state is not read, so false means "not kept by what is known", never proof the save drops it.
 // nullopt: the place was not validated, so nothing is claimed (unknown).
 std::optional<bool> saveKeeps(const Copy&,const std::array<double,3>& porter);
+// Valid 21-bit GameActor id (1..NoActor-1; 0 unset, NoActor sentinel, and values above 21 bits are refused).
+bool validActorId(uint32_t id);
+}
+namespace mod::discovery { class Sampler; }
+namespace mod::parked {
+// Read `entity`'s finite position only when `actor`'s GameActor::Id (+0x8) and `entity`'s Entity::ActorId (+0x314) are
+// both readable, valid, non-sentinel, and equal. Leaves `out` unchanged and returns false on any failure.
+bool readCopyPlace(const discovery::Sampler&,uint64_t actor,uint64_t entity,Place& out);
 // What the game shows this step.
 struct Seen {
     bool porterKnown=false; std::array<double,3> porter{};   // game axes

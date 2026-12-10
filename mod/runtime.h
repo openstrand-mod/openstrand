@@ -1180,22 +1180,29 @@ struct Runtime final {
 #ifdef MOD_FAKE_NETWORK
     // The fake world's vehicles: what this porter rides (mod_test_set_ride), his own vehicles' places, and the copies
     // the plan asked for (each made at once with an entity of its own).
-    struct FakeCopy { std::string id;uint64_t entity=0;uint8_t kind=0;mod::parked::Place at;bool used=false; };
+    struct FakeCopy { std::string id;uint64_t actor=0,entity=0;uint8_t kind=0;mod::parked::Place at;bool used=false; };
     std::vector<FakeCopy> fakeCopies;uint64_t fakeNextEntity=0x7a0000,fakeRiding=0;std::map<uint64_t,mod::parked::Where> fakeOwn;
+    bool fakeSpawnNeedsPromote=false;
     mod::parked::Api fakeParkedApi(){
         mod::parked::Api api;
+        api.promote=[this](const mod::parked::Vehicle& v,const mod::parked::UnitActor& a,const std::function<void(const std::string&)>& log)->std::string{
+            for(auto& c:fakeCopies)if(c.id==v.id&&c.actor==a.actor){
+                if(c.entity)return "body already present";
+                c.entity=c.actor;if(log)log("fake vehicle body promoted");return {};}
+            return "fake actor not found";};
         api.unitActors=[this](uint8_t kind){std::vector<mod::parked::UnitActor> out;
-            for(auto& c:fakeCopies)if(c.kind==kind)out.push_back({c.entity,c.entity,c.at.position,0x1000,2,c.id});
+            for(auto& c:fakeCopies)if(c.kind==kind)out.push_back({c.actor,c.entity,c.at.position,0x1000,c.entity?2u:0u,c.id});
             return out;};
-        api.spawn=[this](const mod::parked::Vehicle& v){for(auto& c:fakeCopies)if(c.id==v.id)return true;fakeCopies.push_back({v.id,fakeNextEntity+=0x1000,v.kind,v.at,false});return true;};
-        api.copies=[this](){std::map<std::string,mod::parked::Copy> out;for(auto& c:fakeCopies)out[c.id]={c.entity,c.entity,c.used};return out;};
+        api.spawn=[this](const mod::parked::Vehicle& v){for(auto& c:fakeCopies)if(c.id==v.id)return true;const uint64_t id=(fakeNextEntity+=0x1000);fakeCopies.push_back({v.id,id,fakeSpawnNeedsPromote?0:id,v.kind,v.at,false});return true;};
+        api.copies=[this](){std::map<std::string,mod::parked::Copy> out;for(auto& c:fakeCopies)out[c.id]={c.actor,c.entity,c.used};return out;};
         api.remove=[this](const std::string& id){for(auto it=fakeCopies.begin();it!=fakeCopies.end();++it)if(it->id==id){fakeCopies.erase(it);return true;}return false;};
         api.where=[this](uint64_t e)->std::optional<mod::parked::Where>{
             if(auto f=fakeOwn.find(e);f!=fakeOwn.end())return f->second;
-            for(auto& c:fakeCopies)if(c.entity==e){mod::parked::Where w;w.kind=c.kind;w.at=c.at;return w;}
+            for(auto& c:fakeCopies)if(c.entity&&c.entity==e){mod::parked::Where w;w.kind=c.kind;w.at=c.at;return w;}
             return std::nullopt;};
         return api;}
 #endif
+    bool parkedReady();
     void tickParked(uint64_t now);
     // --- Other players' vehicles in group play (othervehicles.h): with others_vehicles, each other player drawn here
     // who rides has his truck or bike under him; the passenger key gets on and off the nearest one being driven.
@@ -1203,10 +1210,10 @@ struct Runtime final {
     mod::passenger::Ridden ridden;   // the vehicle ridden in group play, as last seen: where a rider let go is set down
     void tickOtherVehicles(const mod::puppet::Anchor& anchor,bool event,uint64_t now);
     // Driven followers for other players' vehicles (drivefollow.h): vehicle_drive tracks and counts, vehicle_drive_apply drives real vehicles.
-    struct DriveSlot{mod::drivefollow::Follower f;int handle=0;uint8_t kind=0;bool asked=false;uint64_t askedAt=0;};
+    struct DriveSlot{mod::drivefollow::Follower f;int handle=0;uint8_t kind=0;bool asked=false;uint64_t askedAt=0,probeAt=0,promotedActor=0,stageAt=0,pushRejected=0;std::string stageNote,lastAttachWhy;};
     std::map<uint64_t,DriveSlot> driveSlots;std::optional<mod::drivenative::Api> driveApi;bool driveTried=false;
-    uint64_t driveAt=0,drivePorter=0,driveNotedAt=0,driveLogAt=0,driveWouldAttach=0,driveAttaches=0,driveDetaches=0,driveSets=0,driveTeleports=0,driveSaid=0,driveUnread=0,driveHeard=0,driveRefused=0;
-    struct DriveHeard{mod::drivewire::Frame frame;uint64_t at=0;};
+    uint64_t driveAt=0,drivePorter=0,driveNotedAt=0,driveLogAt=0,driveWouldAttach=0,driveAttaches=0,driveDetaches=0,driveSets=0,driveTeleports=0,driveSaid=0,driveUnread=0,driveHeard=0,driveRefused=0,driveSpawns=0,driveSpawnRefusals=0;
+    struct DriveHeard{mod::drivewire::Frame frame;uint64_t at=0;mod::drivefollow::Inputs inputs;uint64_t inputsAt=0;uint8_t inputsKind=0;};
     std::map<uint64_t,DriveHeard> driveLast;   // the last DRIVEN each player sent (drivewire.h)
     bool driveReady();
     void driveSay(uint64_t now);
@@ -1218,7 +1225,10 @@ struct Runtime final {
         a.own=[](uint64_t)->std::optional<mod::drivenative::Own>{mod::drivenative::Own o;o.inputs=mod::drivefollow::idleInputs();return o;};a.pose=[](uint64_t)->std::optional<mod::drivenative::Transform>{return std::nullopt;};a.attach=[](uint64_t,uint8_t,std::string&){return 1;};a.feed=[](int,const mod::drivefollow::Inputs&){};
         a.body=[](int)->std::optional<mod::drivenative::Body>{return mod::drivenative::Body{};};
         a.setVelocity=[](int,const std::array<float,3>&,double){return true;};a.steer=[](int){return 0.0;};a.inputUpdates=[](int){return uint64_t(0);};
-        a.detach=[](int,bool){};a.teleport=[](uint64_t,const mod::drivenative::Transform&){return true;};a.alive=[](uint64_t,uint8_t){return true;};
+        a.detach=[](int,bool){};a.teleport=[](uint64_t,const mod::drivenative::Transform&){return true;};
+        a.alive=[this](uint64_t e,uint8_t kind){
+            for(auto& c:fakeCopies)if(c.entity&&c.entity==e)return c.kind==kind;
+            return false;};
         return a;}
 #endif
     // Other players' vehicles are solid for this porter (othervehicles.h keepOut, push): on foot he is kept out of their

@@ -296,6 +296,14 @@ int SignProbe::sign() const{
     return sum_>0?1:-1;
 }
 // ---------------------------------------------------------------- the follower
+const char* readyName(Ready r){
+    switch(r){case Ready::None:return "none";case Ready::LocalDriver:return "local_driver";case Ready::Rearm:return "rearm";
+        case Ready::GaveUp:return "gave_up";case Ready::OwnerAbsent:return "owner_absent";case Ready::OwnerOff:return "owner_off";
+        case Ready::NotReady:return "not_ready";case Ready::NoTrack:return "no_track";case Ready::Silent:return "silent";
+        case Ready::NoInputs:return "no_inputs";case Ready::Spawning:return "spawning";case Ready::Attaching:return "attaching";
+        case Ready::Following:return "following";}
+    return "?";
+}
 const char* whyName(Why w){
     switch(w){case Why::None:return "none";case Why::LocalDrives:return "the local porter drives it";case Why::OwnerGone:return "the owner left";
         case Why::OwnerGotOff:return "the owner got off";case Why::Silent:return "no frames";case Why::VehicleGone:return "the vehicle is gone";
@@ -328,6 +336,13 @@ void Follower::leave(Step& s,Why why,bool handOver,const Observation& o){
 }
 Step Follower::step(const Observation& o){
     Step s;const double now=double(o.now);
+    auto setReady=[&](Ready r){
+#ifndef MUTANT_DRIVEFOLLOW_READY_BLANK
+        s.ready=r;
+#else
+        (void)r;
+#endif
+    };
     const double dt=lastNow_<0?1.0/30:clampd((now-lastNow_)/1000.0,0.001,0.1);lastNow_=now;
     if(o.ownerPresent)absentSince_=-1;else if(absentSince_<0)absentSince_=now;
     if(o.ownerDriving)offSince_=-1;else if(offSince_<0)offSince_=now;
@@ -335,32 +350,39 @@ Step Follower::step(const Observation& o){
     // Never a vehicle the local porter drives: no attach, and one already attached lets go at once.
 #ifndef MUTANT_DRIVEFOLLOW_LOCAL_DRIVES
     if(o.local==Seat::Driver){
+        setReady(Ready::LocalDriver);
         if(active)leave(s,Why::LocalDrives,false,o);
         else if(o.ownerDriving)++counts.refused;
         return s;
     }
 #endif
     if(stage_==Stage::Idle||stage_==Stage::Released){
-        if(now<double(rearmAt_)||gaveUp())return s;
-        if((!o.vehicleLive&&!o.canSpawn)||!o.ownerPresent||!o.ownerDriving)return s;
+        if(now<double(rearmAt_)){setReady(Ready::Rearm);return s;}
+        if(gaveUp()){setReady(Ready::GaveUp);return s;}
+        if(!o.ownerPresent){setReady(Ready::OwnerAbsent);return s;}
+        if(!o.ownerDriving){setReady(Ready::OwnerOff);return s;}
+        if(!o.vehicleLive&&!o.canSpawn){setReady(Ready::NotReady);return s;}
         const auto target=track_.at(o.play);
-        if(!target||track_.silentMs(o.play)>StallEndMs)return s;
+        if(!target){setReady(Ready::NoTrack);return s;}
+        if(track_.silentMs(o.play)>StallEndMs){setReady(Ready::Silent);return s;}
 #ifndef MUTANT_DRIVEFOLLOW_ATTACH_NO_INPUTS
-        if(needInputs){const auto rep=track_.inputsAt(o.play);if(!rep.fresh||!rep.inputs.valid){++counts.noInputs;return s;}}
+        if(needInputs){const auto rep=track_.inputsAt(o.play);if(!rep.fresh||!rep.inputs.valid){++counts.noInputs;setReady(Ready::NoInputs);return s;}}
 #endif
 #ifndef MUTANT_DRIVEFOLLOW_WAIT_FOR_COPY
         if(!o.vehicleLive){
             s.spawn=true;
+            setReady(Ready::Spawning);
             s.to=target->pos;
             s.toRows=target->rows;
             return s;
         }
 #endif
-        s.attach=true;stage_=Stage::Attaching;return s;
+        s.attach=true;setReady(Ready::Attaching);stage_=Stage::Attaching;return s;
     }
-    if(stage_==Stage::Attaching){if(!o.vehicleLive)stage_=Stage::Idle;return s;}
+    if(stage_==Stage::Attaching){if(!o.vehicleLive){stage_=Stage::Idle;setReady(Ready::NotReady);}else setReady(Ready::Attaching);return s;}
     // Following
-    if(!o.vehicleLive){leave(s,Why::VehicleGone,false,o);return s;}
+    if(!o.vehicleLive){setReady(Ready::NotReady);leave(s,Why::VehicleGone,false,o);return s;}
+    setReady(Ready::Following);
     const bool carried=o.local==Seat::Passenger;
     Why why=Why::None;
 #ifndef MUTANT_DRIVEFOLLOW_NO_HANDOVER

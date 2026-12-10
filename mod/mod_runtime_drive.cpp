@@ -3,17 +3,22 @@
 #include "gamelayout.h"
 #include "drivewire.h"
 #include "crowd.h"
+#include "vehiclebody.h"
 #include <algorithm>
 #include <cmath>
+#include <set>
 #include <sstream>
 // The driven follower's glue (drivefollow.h rules, drivenative.h game calls, drivewire.h payload; docs/reference/features/vehicle-drive.md).
 // vehicle_drive: a porter driving a truck or bike says his input bytes and chassis velocities (DRIVE, core/broadcast.h 122) and the
 // other players' followers track what they hear and count what a follower would do (a dry run: no game call to drive, no vehicle made).
 // vehicle_drive_apply, off by default until a live run proves the calls, makes a real vehicle for the driver (parked.h's request, id
-// "ydrive-<player>"), attaches the follower while his inputs arrive and applies its steps.
+// "ydrive-<player>"), promotes its body when puppet_probe is on, attaches the follower while his inputs arrive and applies its steps.
 namespace mod_runtime {
     namespace {
         constexpr uint64_t HeardFreshMs=300;   // a heard frame goes into the position frames this long
+        constexpr uint64_t SpawnRetryMs=8000;
+        constexpr uint64_t SpawnRefusedRetryMs=2000;
+        const char* kindLabel(uint8_t k){return k==1?"bike":k==2?"truck":"unknown";}
     }
     bool Runtime::driveReady(){
         if(driveTried)return bool(driveApi);
@@ -42,7 +47,12 @@ namespace mod_runtime {
         if(crowd)for(auto& n:crowd->client().takeDrives()){
             auto d=mod::drivewire::decode(n.payload.data(),n.payload.size());
             if(!d){++driveRefused;continue;}
-            ++driveHeard;driveLast[n.player]={*d,now};}
+            ++driveHeard;
+            auto& h=driveLast[n.player];
+            h.frame=*d;h.at=now;
+            if(d->inputs.valid){h.inputs=d->inputs;h.inputsAt=now;h.inputsKind=d->kind;}
+            else if(h.inputsKind!=d->kind){h.inputs={};h.inputsAt=0;h.inputsKind=0;}
+        }
         if(!anchor.entity||event)return;
         if(now-driveAt<50)return;
         driveAt=now;
@@ -59,32 +69,71 @@ namespace mod_runtime {
         const auto chosen=chooseFollowers(cands,here,current);
         for(auto id:chosen)if(!driveSlots.count(id))driveSlots[id];
         std::map<std::string,mod::parked::Copy> copies;
-        const bool applyReady=config.vehicleDriveApply&&parkedApi&&driveReady();
+        const bool parkedOk=config.vehicleDriveApply&&parkedReady();
+        const bool driveOk=config.vehicleDriveApply&&driveReady();
+        const bool applyReady=config.vehicleDriveApply&&parkedOk&&driveOk;
         if(applyReady)copies=parkedApi->copies();
         for(auto it=driveSlots.begin();it!=driveSlots.end();){
             auto& d=it->second;const Candidate* c=nullptr;for(auto& x:cands)if(x.id==it->first)c=&x;
             const bool kept=c&&std::find(chosen.begin(),chosen.end(),it->first)!=chosen.end();
-            const auto cp=copies.find("ydrive-"+std::to_string(it->first));
-            const uint64_t entity=cp!=copies.end()?cp->second.entity:0;
-            Observation o;o.now=now;o.play=now>150?now-150:0;o.ownerPresent=kept;o.ownerDriving=kept;o.kind=c?c->kind:d.kind;
-            o.local=rider.riding()?Seat::Passenger:Seat::None;
-            o.vehicleLive=!config.vehicleDriveApply||(applyReady&&entity&&driveApi->alive(entity,o.kind));
+            const std::string id="ydrive-"+std::to_string(it->first);
+            auto cp=copies.find(id);
+            uint64_t actor=cp!=copies.end()?cp->second.actor:0;
+            uint64_t entity=cp!=copies.end()?cp->second.entity:0;
+            const uint8_t kind=c?c->kind:d.kind;
+#ifndef MOD_MUTANT_DRIVE_KEEP_MISMATCH
+            if(applyReady&&d.handle<=0&&cp!=copies.end()&&entity&&kind&&!driveApi->alive(entity,kind)){
+                if(parkedApi->remove(id)){
+                    note(("VEHICLE-DRIVE removed mismatched follower copy "+id+" (wanted "+kindLabel(kind)+")\n").c_str());
+                    copies.erase(cp);cp=copies.end();actor=0;entity=0;d.asked=false;d.askedAt=0;d.probeAt=0;d.promotedActor=0;
+                }
+            }
+#endif
+#ifndef MOD_MUTANT_DRIVE_NO_BODY_PROBE
+            if(applyReady&&d.handle<=0&&actor&&!entity&&kind&&config.puppetProbe&&parkedApi->unitActors
+               &&d.promotedActor!=actor&&(!d.probeAt||now>=d.probeAt+mod::vehiclebody::DurationMs)){
+                std::set<uint64_t> before;const mod::parked::UnitActor* found=nullptr;
+                auto list=parkedApi->unitActors(kind);
+                for(auto& a:list){if(a.actor==actor)found=&a;else before.insert(a.actor);}
+                if(found&&!found->entity){
+                    mod::parked::Vehicle v;v.id=id;v.kind=kind;v.at.position=found->at;v.area=gameArea;
+                    if(vehicleBodyPorter!=drivePorter)vehicleBodyRequests.clear();
+                    vehicleBodyPorter=drivePorter;
+                    vehicleBodyRequests.push_back({mod::vehiclebody::Probe(v,std::move(before),now),false});
+                    d.probeAt=now;d.promotedActor=actor;
+                    std::ostringstream o;o<<"VEHICLE-DRIVE queued body probe for existing follower "<<id<<" actor 0x"<<std::hex<<actor<<std::dec<<"\n";note(o.str().c_str());
+                }
+            }
+#endif
+            Observation o;o.now=now;o.play=now>150?now-150:0;o.ownerPresent=kept;o.ownerDriving=kept;o.kind=kind;
+            o.local=(localVehicle.riding&&entity&&localVehicle.entity==entity)?Seat::Driver:rider.riding()?Seat::Passenger:Seat::None;
+            const bool alive=applyReady&&entity&&driveApi->alive(entity,o.kind);
+            o.vehicleLive=!config.vehicleDriveApply||alive;
             o.canSpawn=applyReady&&cp==copies.end();
             o.pos=c?c->at:Vec{};o.clear=true;
             if(config.vehicleDriveApply&&d.handle>0&&entity&&driveApi){   // ours: where the real vehicle is, how it moves, where its steering is
                 if(auto p=driveApi->pose(entity)){o.pos=p->position;o.rows=p->rotation;}
                 if(auto b=driveApi->body(d.handle)){o.bodyRead=true;for(size_t k=0;k<3;++k)o.vel[k]=b->vel[k];o.yawRate=b->ang[2];}
                 o.steerNow=driveApi->steer(d.handle);}
+            const char* inputState="missing";
             if(kept){
                 for(auto& s:othersShown)if(s.id==it->first){
                     const auto& st=s.render.state;Frame f;f.t=now;
                     const auto t=mod::ride::vehicleTransform(st.position,st.vehicleOffset,st.vehicleAngles);
                     f.pos=t.position;f.rows=t.rotation;d.kind=st.vehicle;
                     const auto h=driveLast.find(it->first);   // the owner's own inputs and velocities, when heard lately and for this kind
-                    if(h!=driveLast.end()&&now<h->second.at+HeardFreshMs&&h->second.frame.kind==st.vehicle){
-                        f.inputs=h->second.frame.inputs;
-                        if(h->second.frame.haveBody){f.vel={h->second.frame.vel[0],h->second.frame.vel[1],h->second.frame.vel[2]};f.haveVel=true;f.yawRate=h->second.frame.ang[2];f.haveYaw=true;}}
-                    d.f.push(std::move(f));}
+                    if(h!=driveLast.end()){
+                        if(h->second.inputs.valid&&now<h->second.inputsAt+HeardFreshMs&&h->second.inputsKind==st.vehicle){
+#ifndef MOD_MUTANT_DRIVE_DROP_INPUTS
+                            f.inputs=h->second.inputs;
+#endif
+                            inputState="valid";
+                        }else if(!h->second.inputs.valid){inputState="invalid";}
+                        else if(h->second.inputsKind!=st.vehicle){inputState="kind_mismatch";}
+                        else{inputState="stale";}
+                        if(now<h->second.at+HeardFreshMs&&h->second.frame.kind==st.vehicle&&h->second.frame.haveBody){
+                            f.vel={h->second.frame.vel[0],h->second.frame.vel[1],h->second.frame.vel[2]};f.haveVel=true;f.yawRate=h->second.frame.ang[2];f.haveYaw=true;}}
+                    if(!d.f.push(std::move(f)))++d.pushRejected;}
             }
             const Step s=d.f.step(o);
             if(s.attach){
@@ -92,35 +141,69 @@ namespace mod_runtime {
                 if(!config.vehicleDriveApply&&now>=driveNotedAt+10000){driveNotedAt=now;note("VEHICLE-DRIVE dry run: a follower would attach to another player's vehicle (vehicle_drive_apply is off)\n");}
             }
             if(applyReady&&(s.spawn||s.attach||d.handle>0))driveApply(it->first,d,s,entity,now);
+            const char* copyState=cp==copies.end()?"none":!entity?"actor_no_entity":alive?"entity_live":"entity_wrong_kind";
+            const char* detail=!config.vehicleDriveApply?"dry_run":!parkedOk?"parked_api_unavailable":!driveOk?"drive_api_unavailable":
+                d.handle>0?"following":s.attach?"attach_refused":s.spawn?(d.asked?"spawn_asked":"spawn_refused"):
+                (actor&&!entity)?(config.puppetProbe?"waiting_entity_promote":"waiting_entity_no_probe"):readyName(s.ready);
+            std::ostringstream st;
+            st<<detail<<" ready="<<readyName(s.ready)<<" apply="<<(config.vehicleDriveApply?1:0)
+              <<" parked="<<(parkedOk?1:0)<<" drive="<<(driveOk?1:0)<<" copy="<<copyState
+              <<" kind="<<int(o.kind)<<" inputs="<<inputState<<" no_inputs="<<d.f.counts.noInputs
+              <<" push_rej="<<d.pushRejected;
+            if(actor&&!entity)st<<" actor=0x"<<std::hex<<actor<<std::dec;
+            if(!d.lastAttachWhy.empty()&&d.handle<=0)st<<" attach_why=\""<<d.lastAttachWhy<<"\"";
+            const std::string stageLine=st.str();
+            if(stageLine!=d.stageNote||(d.handle<=0&&now>=d.stageAt+10000)){
+                d.stageNote=stageLine;d.stageAt=now;
+                note(("VEHICLE-DRIVE stage "+id+": "+stageLine+"\n").c_str());
+            }
             if(!kept&&d.f.stage()==Stage::Idle&&d.handle<=0){vehicleTackleUntrack(it->first);it=driveSlots.erase(it);}else ++it;
         }
-        if(now>=driveLogAt+10000&&(driveHeard||driveSaid||driveWouldAttach)){driveLogAt=now;
+        if(now>=driveLogAt+10000&&(driveHeard||driveSaid||driveWouldAttach||!driveSlots.empty())){driveLogAt=now;
             std::ostringstream o;o<<"VEHICLE-DRIVE said "<<driveSaid<<" (unread "<<driveUnread<<"), heard "<<driveHeard<<" (refused "<<driveRefused<<"), followers "<<driveSlots.size()<<", would attach "<<driveWouldAttach<<", attached "<<driveAttaches<<", detached "<<driveDetaches<<", velocity sets "<<driveSets<<", teleports "<<driveTeleports<<"\n";note(o.str().c_str());}
     }
     // Apply a step: the real vehicle of this driver (asked for with the id "ydrive-<player>"), the controller, the inputs, the velocity, the placement.
     void Runtime::driveApply(uint64_t player,DriveSlot& d,const mod::drivefollow::Step& s,uint64_t entity,uint64_t now){
-        if(!parkedApi||!driveReady())return;
+        if(!parkedReady()||!driveReady())return;
         const std::string id="ydrive-"+std::to_string(player);
         if(s.detach||s.handOver){
             vehicleTackleUntrack(player);
             if(d.handle>0){driveApi->detach(d.handle,entity&&driveApi->alive(entity,d.kind));d.handle=0;++driveDetaches;}
             if(s.settle&&entity){mod::drivenative::Transform t;t.position=s.to;t.rotation=s.toRows;driveApi->teleport(entity,t);}
             if(s.detach&&entity)parkedApi->remove(id);
-            d.asked=false;
+            d.asked=false;d.askedAt=0;d.probeAt=0;d.promotedActor=0;
             return;}
         if(s.spawn){
-            if(!d.asked||now>d.askedAt+8000){
+            const uint64_t waitMs=d.asked?SpawnRetryMs:SpawnRefusedRetryMs;
+            if(!d.askedAt||now>=d.askedAt+waitMs){
                 mod::parked::Vehicle v;
-                v.id=id;v.kind=d.kind;v.at.position=s.to;v.at.rotation=s.toRows;
-                d.asked=true;d.askedAt=now;
-                parkedApi->spawn(v);
+                v.id=id;v.kind=d.kind;v.at.position=s.to;v.at.rotation=s.toRows;v.area=gameArea;
+                std::set<uint64_t> before;
+                if(config.puppetProbe&&parkedApi->unitActors)for(auto& a:parkedApi->unitActors(v.kind))before.insert(a.actor);
+                const bool asked=parkedApi->spawn(v);
+                d.asked=asked;d.askedAt=now;
+                if(asked){
+                    ++driveSpawns;
+#ifndef MOD_MUTANT_DRIVE_NO_BODY_PROBE
+                    if(config.puppetProbe){
+                        if(vehicleBodyPorter!=drivePorter)vehicleBodyRequests.clear();
+                        vehicleBodyPorter=drivePorter;
+                        vehicleBodyRequests.push_back({mod::vehiclebody::Probe(v,std::move(before),now),false});
+                        d.probeAt=now;
+                    }
+#endif
+                    std::ostringstream o;o<<"VEHICLE-DRIVE asked for follower "<<kindLabel(v.kind)<<" "<<id<<" at "<<v.at.position[0]<<","<<v.at.position[1]<<","<<v.at.position[2]<<(config.puppetProbe?" (body probe queued)":"")<<"\n";note(o.str().c_str());
+                }else{
+                    ++driveSpawnRefusals;
+                    note(("VEHICLE-DRIVE spawn refused for follower "+std::string(kindLabel(v.kind))+" "+id+" (unit or resource unavailable)\n").c_str());
+                }
             }
             return;
         }
         if(s.attach&&d.handle<=0){
             std::string why;const int h=driveApi->attach(entity,d.kind,why);
-            d.f.attached(h>0,now);if(h>0){d.handle=h;++driveAttaches;note(("VEHICLE-DRIVE attached a follower to "+id+"\n").c_str());}
-            else note(("VEHICLE-DRIVE attach refused: "+why+"\n").c_str());
+            d.f.attached(h>0,now);if(h>0){d.handle=h;d.lastAttachWhy.clear();++driveAttaches;note(("VEHICLE-DRIVE attached a follower to "+id+"\n").c_str());}
+            else{d.lastAttachWhy=why;note(("VEHICLE-DRIVE attach refused: "+why+"\n").c_str());}
             return;}
         if(d.handle<=0||!entity)return;
         if(s.feed)driveApi->feed(d.handle,s.inputs);

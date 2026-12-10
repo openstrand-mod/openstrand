@@ -157,6 +157,8 @@ private:
 // ---- the follower: one per owner player
 enum class Seat : uint8_t { None, Passenger, Driver };   // the local porter's place on this vehicle
 enum class Stage : uint8_t { Idle, Attaching, Following, Released };
+enum class Ready : uint8_t { None, LocalDriver, Rearm, GaveUp, OwnerAbsent, OwnerOff, NotReady, NoTrack, Silent, NoInputs, Spawning, Attaching, Following };
+const char* readyName(Ready);
 enum class Why : uint8_t { None, LocalDrives, OwnerGone, OwnerGotOff, Silent, VehicleGone, AttachFailed, Reset };
 const char* whyName(Why);
 constexpr double GoneMs=1500.0,GotOffMs=700.0;   // a player not seen / not on a vehicle this long has left it
@@ -178,7 +180,7 @@ struct Observation {
     uint8_t kind=0;
 };
 struct Step {
-    bool spawn=false,attach=false,detach=false;Why why=Why::None;
+    bool spawn=false,attach=false,detach=false;Why why=Why::None;Ready ready=Ready::None;
     bool setVelocity=false;std::array<float,3> v{};double wz=0;
     bool feed=false;Inputs inputs;                // the bytes the controller's input object shows this tick
     bool teleport=false;Snap snap=Snap::None;Vec to{};Rows toRows=Identity;

@@ -332,6 +332,11 @@ MOD_API void mod_test_set_pose(const double* position,const float* rotation,int 
 // porter cannot pass down through while above it (NaN: none).
 MOD_API void mod_test_set_ride_kind(int kind) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
     r.fakeRideKind=uint8_t(kind);if(!kind)r.localVehicle.riding=false;}
+MOD_API void mod_test_set_spawn_needs_promote(int on) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    r.fakeSpawnNeedsPromote=on!=0;}
+MOD_API void mod_test_seed_fake_copy(const char* id,int kind,int withEntity) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime||!id)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    const uint64_t a=(r.fakeNextEntity+=0x1000);mod::parked::Place p;p.position={10,20,30};
+    r.fakeCopies.push_back({id,a,withEntity?a:0,uint8_t(kind),p,false});}
 MOD_API void mod_test_set_ground(double z,double cliffX) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
     r.fakeGround=z;r.fakeCliffX=cliffX;}
 MOD_API void mod_test_set_roof(double z) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeRoof=z;}
@@ -549,6 +554,14 @@ unsigned mod_status(char* out,unsigned cap) {
         o<<",\"parked_vehicles\":{\"on\":"<<(r.parkedCourier?"true":"false")<<",\"reads\":"<<r.parkedReads<<",\"listed\":"<<(r.parkedPlan?r.parkedPlan->listed():0)
          <<",\"copies\":"<<(r.parkedPlan?r.parkedPlan->copies():0)<<",\"parked_here\":"<<(r.parkedPlan?r.parkedPlan->parkedHere():0)<<",\"made\":"<<r.parkedMade<<",\"removed\":"<<r.parkedRemoved
          <<",\"parks\":"<<r.parkedParks<<",\"takes\":"<<r.parkedTakes<<",\"backs\":"<<r.parkedBacks<<",\"lost\":"<<(r.parkedCourier?r.parkedCourier->lost():0)<<"}";
+        {auto safe=[](const std::string& t){std::string s;for(unsigned char ch:t)if(ch>=0x20&&ch<0x7f&&ch!='"'&&ch!='\\')s.push_back(char(ch));return s;};
+         std::string stage;if(!r.driveSlots.empty())stage=safe(r.driveSlots.begin()->second.stageNote);
+         o<<",\"vehicle_drive\":{\"apply\":"<<(r.config.vehicleDriveApply?"true":"false")
+          <<",\"parked_ready\":"<<(r.parkedApi?"true":"false")<<",\"drive_ready\":"<<(r.driveApi?"true":"false")
+          <<",\"said\":"<<r.driveSaid<<",\"unread\":"<<r.driveUnread<<",\"heard\":"<<r.driveHeard<<",\"refused\":"<<r.driveRefused
+          <<",\"followers\":"<<r.driveSlots.size()<<",\"spawns\":"<<r.driveSpawns<<",\"spawn_refusals\":"<<r.driveSpawnRefusals
+          <<",\"would_attach\":"<<r.driveWouldAttach<<",\"attached\":"<<r.driveAttaches<<",\"detached\":"<<r.driveDetaches
+          <<",\"velocity_sets\":"<<r.driveSets<<",\"teleports\":"<<r.driveTeleports<<",\"stage\":\""<<stage<<"\"}";}
         o<<",\"vehicle_tackle\":"<<r.vehicleTackleStatusJson();
         {auto safe=[](const std::string& t){std::string s;for(unsigned char ch:t)if(ch>=0x20&&ch<0x7f&&ch!='"'&&ch!='\\')s.push_back(char(ch));return s;};
          o<<",\"spectate\":{\"on\":"<<(r.config.spectate?"true":"false")<<",\"ready\":"<<(r.spectator?"true":"false")

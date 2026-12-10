@@ -707,6 +707,16 @@ build/fake-ridecam-never.so: $(SRC) $(HEADERS) | build
 build/fake-collision-never.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_COLLISION_NEVER -fPIC -shared $(SRC) -o $@
 VEHICLE_FAKES = build/fake-rider-stands.so build/fake-vehicles-ghosts.so build/fake-save-off-ignored.so build/fake-ridecam-never.so build/fake-collision-never.so
+# Driven followers (test_drivefollow_group.py must fail on each): no body probe after spawn, dropping valid heard inputs
+# before Follower::push, and keeping a mismatched-kind ydrive copy instead of removing it.
+build/fake-drive-no-body-probe.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_DRIVE_NO_BODY_PROBE -fPIC -shared $(SRC) -o $@
+build/fake-drive-drop-inputs.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_DRIVE_DROP_INPUTS -fPIC -shared $(SRC) -o $@
+build/fake-drive-keep-mismatch.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_DRIVE_KEEP_MISMATCH -fPIC -shared $(SRC) -o $@
+build/fake-drive-vitals-debug-only.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_VITALS_DEBUG_ONLY -fPIC -shared $(SRC) -o $@
 # The world's MULEs with a slept copy forgotten when it is no longer followed (test_mules_world.py must fail on it).
 build/fake-worldmules-forget.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_WORLDMULES_FORGET_SLEPT -fPIC -shared $(SRC) -o $@
@@ -1148,7 +1158,7 @@ tickstages-test: build/tickstages-test
 test: tickstages-test
 # The driven follower's rules (drivefollow.h): the owner's stream with prediction, the controller over a simulated path, the snap rule, hand-over.
 DRIVEFOLLOW_SRC = drivefollow_test.cpp drivefollow.cpp
-DRIVEFOLLOW_MUTANTS = DRIVEFOLLOW_TRACK_ORDER DRIVEFOLLOW_EXTRAPOLATE_FOREVER DRIVEFOLLOW_INPUTS_STALE DRIVEFOLLOW_NO_BIAS_CLAMP DRIVEFOLLOW_NO_CORR_CLAMP DRIVEFOLLOW_CORR_SIGN DRIVEFOLLOW_NO_DV_CLAMP DRIVEFOLLOW_LAT_PUSH DRIVEFOLLOW_NO_YAW_CLAMP DRIVEFOLLOW_SNAP_ANGLE DRIVEFOLLOW_SNAP_STUCK DRIVEFOLLOW_CLEAR_PORTER DRIVEFOLLOW_CLEAR_VEHICLES DRIVEFOLLOW_NO_SETTLE DRIVEFOLLOW_LOCAL_DRIVES DRIVEFOLLOW_NO_HANDOVER DRIVEFOLLOW_NO_TRIM DRIVEFOLLOW_CHOOSE_FAR DRIVEFOLLOW_CHOOSE_NO_CAP DRIVEFOLLOW_CARRIED_STALL DRIVEFOLLOW_YAW_BEFORE_SIGN DRIVEFOLLOW_NO_REST DRIVEFOLLOW_ATTACH_NO_INPUTS DRIVEFOLLOW_WAIT_FOR_COPY
+DRIVEFOLLOW_MUTANTS = DRIVEFOLLOW_TRACK_ORDER DRIVEFOLLOW_EXTRAPOLATE_FOREVER DRIVEFOLLOW_INPUTS_STALE DRIVEFOLLOW_NO_BIAS_CLAMP DRIVEFOLLOW_NO_CORR_CLAMP DRIVEFOLLOW_CORR_SIGN DRIVEFOLLOW_NO_DV_CLAMP DRIVEFOLLOW_LAT_PUSH DRIVEFOLLOW_NO_YAW_CLAMP DRIVEFOLLOW_SNAP_ANGLE DRIVEFOLLOW_SNAP_STUCK DRIVEFOLLOW_CLEAR_PORTER DRIVEFOLLOW_CLEAR_VEHICLES DRIVEFOLLOW_NO_SETTLE DRIVEFOLLOW_LOCAL_DRIVES DRIVEFOLLOW_NO_HANDOVER DRIVEFOLLOW_NO_TRIM DRIVEFOLLOW_CHOOSE_FAR DRIVEFOLLOW_CHOOSE_NO_CAP DRIVEFOLLOW_CARRIED_STALL DRIVEFOLLOW_YAW_BEFORE_SIGN DRIVEFOLLOW_NO_REST DRIVEFOLLOW_ATTACH_NO_INPUTS DRIVEFOLLOW_WAIT_FOR_COPY DRIVEFOLLOW_READY_BLANK
 build/drivefollow-test: $(DRIVEFOLLOW_SRC) drivefollow.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(DRIVEFOLLOW_SRC) -o $@
 .PHONY: drivefollow-test
@@ -2540,6 +2550,7 @@ $(eval $(call world_test,roster_group,test_roster_group.py ../world/build/openst
 $(eval $(call world_test,carry_group,test_carry_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,colours_group,test_colours_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,vehicles_group,test_vehicles_group.py ../world/build/openstrand-server))
+$(eval $(call world_test,drivefollow_group,test_drivefollow_group.py ../world/build/openstrand-server))
 $(eval $(call world_test,route_world,test_route_world.py))
 $(eval $(call world_test,route_together,test_route_together.py ../world/build/openstrand-server))
 $(eval $(call world_test,strand_notices,test_strand_notices.py ../world/build/openstrand-server))

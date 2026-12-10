@@ -784,10 +784,15 @@ namespace mod_runtime {
         auto anchor=anchorNow();
         // Never let an old-world request acquire an actor after a load/porter change.
         if(vehicleBodyPorter!=anchor.entity){vehicleBodyRequests.clear();vehicleBodyPorter=anchor.entity;note("VEHICLEBODY cancelled: porter/world changed\n");return;}
+#ifdef MOD_FAKE_NETWORK
+        const bool uiSafe=true;
+#else
         auto ui=mod::ui::read(*sampler,sampler->base,anchor.pose.available);
         const auto busy=mod::ui::LoadingMask|mod::ui::PausedMask|mod::ui::MenuMask|mod::ui::CutsceneMask;
+        const bool uiSafe=ui.flagsKnown&&!((ui.flags|ui.next)&busy);
+#endif
         bool healthy=false;if(porterVitals){auto v=porterVitals(anchor.entity);healthy=v.known&&!v.dead&&!v.caught;}
-        const bool safe=healthy&&anchor.pose.available&&!cache.gated&&!inEvent&&!cache.local.vehicle&&ui.flagsKnown&&!((ui.flags|ui.next)&busy);
+        const bool safe=healthy&&anchor.pose.available&&!cache.gated&&!inEvent&&!cache.local.vehicle&&uiSafe;
         mod::vehiclebody::Gate g{mod::debugmenu::enabled(config)||config.parkedVehicles,config.puppetProbe,bool(gameContext),inWorldNow(),safe};
         // Both native APIs use the same actor reader and promotion adapter. Observations do not submit new requests.
         const auto* api=debugVehicles?&*debugVehicles:parkedApi?&*parkedApi:nullptr;

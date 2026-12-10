@@ -1022,8 +1022,8 @@ namespace mod_runtime {
         const auto d=mod::handprompt::decide(*handDesk,choice,nearby,here,mod::hudrow::inputSource(*sampler,sampler->base,anchor.entity),keyOwned);
         for(const auto& line:handPrompt.tick(config.handoverPrompt,d,picture,now))note((line+"\n").c_str());
     }
-    void Runtime::tickParked(uint64_t now){
-        if(!config.parkedVehicles||config.strandToken.empty()||config.onlineServer.empty()||!sampler)return;
+    bool Runtime::parkedReady(){
+        if(!config.parkedVehicles||!sampler)return false;
         if(!parkedTried){parkedTried=true;
 #ifdef MOD_FAKE_NETWORK
             parkedApi=fakeParkedApi();
@@ -1031,7 +1031,11 @@ namespace mod_runtime {
             try{parkedApi=mod::parked::nativeApi(*sampler);}catch(const std::exception& e){note((std::string("PARKED unavailable: ")+e.what()+"\n").c_str());health.refuse("parked_vehicles","a vehicle you leave is not offered to the others here (the game's vehicle calls differ)",mod::nowMs());}
 #endif
         }
-        if(!parkedApi)return;
+        return bool(parkedApi);
+    }
+    void Runtime::tickParked(uint64_t now){
+        if(!config.parkedVehicles||config.strandToken.empty()||config.onlineServer.empty()||!sampler)return;
+        if(!parkedReady())return;
         if(!parkedCourier){
             auto at=serverAt();if(!at)return;
             const std::string target=at->base+api::Vehicles,token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;

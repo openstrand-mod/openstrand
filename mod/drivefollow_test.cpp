@@ -235,6 +235,38 @@ static void lifecycle(){
      for(int i=0;i<400;++i){r.f.push(frame(r.now-100+33,0,0,0,true,0,0));s=r.tick();if(i>200&&s.setVelocity)++sets;}
      CHECK(sets==0&&r.f.counts.rested>0);}
 }
+static void readiness(){
+    // Exact readiness feedback on every gate before and after attachment.
+    Rig r;
+    CHECK(r.tick().ready==Ready::NoTrack);
+    r.o.ownerPresent=false;CHECK(r.tick().ready==Ready::OwnerAbsent);r.o.ownerPresent=true;
+    r.o.ownerDriving=false;CHECK(r.tick().ready==Ready::OwnerOff);r.o.ownerDriving=true;
+    r.o.vehicleLive=false;r.o.canSpawn=false;CHECK(r.tick().ready==Ready::NotReady);
+    r.o.canSpawn=true;
+    // Frame without valid inputs -> NoInputs.
+    r.f.push(frame(r.now-100,0,0,0,true,0,0));
+    CHECK(r.tick().ready==Ready::NoInputs);
+    // Valid inputs + vehicle not live + canSpawn -> Spawning.
+    r.feed();
+    auto sp=r.tick();CHECK(sp.spawn&&sp.ready==Ready::Spawning);
+    // Vehicle now live -> Attaching -> attach accepted -> Following.
+    r.o.vehicleLive=true;r.o.canSpawn=false;
+    auto at=r.tickFed();CHECK(at.attach&&at.ready==Ready::Attaching);
+    r.f.attached(true,r.now);
+    CHECK(r.tickFed().ready==Ready::Following);
+    // Local porter takes wheel -> LocalDriver + detach -> Rearm cooldown.
+    r.o.local=Seat::Driver;
+    auto ld=r.tickFed();CHECK(ld.detach&&ld.ready==Ready::LocalDriver);
+    r.o.local=Seat::None;
+    CHECK(r.tickFed(100).ready==Ready::Rearm);
+    // Silent stream while idle -> Silent.
+    Rig silent;silent.feed();CHECK(silent.tick(5000).ready==Ready::Silent);
+    // Exhaust attach retries -> GaveUp.
+    Rig fail;for(int i=0;i<4;++i){fail.feed();fail.now+=33;}
+    for(unsigned i=0;i<MaxAttachFailures;++i){auto s=fail.tickFed(RearmMs+50);CHECK(s.attach);fail.f.attached(false,fail.now);}
+    CHECK(fail.tickFed(RearmMs+50).ready==Ready::GaveUp);
+    CHECK(std::string(readyName(Ready::Spawning))=="spawning"&&std::string(readyName(Ready::NoInputs))=="no_inputs"&&std::string(readyName(Ready::Following))=="following");
+}
 
 // ---------------------------------------------------------------- a simulated path
 // A planar vehicle: it rolls along its heading with a first-order response to the throttle, turns by the steering axis
@@ -342,7 +374,7 @@ static void choosing(){
     CHECK(MaxFollowers==4);
 }
 int main(){
-    inputs();maths();track();followUnits();snaps();clearance();probe();lifecycle();simulation();choosing();
+    inputs();maths();track();followUnits();snaps();clearance();probe();lifecycle();readiness();simulation();choosing();
     if(failures){std::fprintf(stderr,"drivefollow_test: %d failures\n",failures);return 1;}
     std::puts("drivefollow_test: ok");return 0;
 }

@@ -283,22 +283,34 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
         if(config.puppetProbe)handinCommand=path.parent_path()/"puppet.handin";
         if(sampler)animatorVtable=sampler->base+0x3d09910;   // MorphemeAnimationManager (pinned build)
 #ifndef MOD_FAKE_NETWORK
-        if(sampler){cargoManagerSlot=sampler->base+mod::game::DSBaggage2Manager::Slot;cargoManagerVtable=sampler->base+mod::game::DSBaggage2Manager::Vtable;}   // DSBaggage2Manager global, vtable
+        if(sampler){
+            cargoManagerSlot=sampler->base+mod::game::DSBaggage2Manager::Slot;cargoManagerVtable=sampler->base+mod::game::DSBaggage2Manager::Vtable;   // DSBaggage2Manager global, vtable
+#ifndef MOD_MUTANT_VITALS_DEBUG_ONLY
+            porterVitals=[this](uint64_t entity){return mod::vitals::read(*sampler,entity);};
+#endif
+        }
         if(sampler&&(config.testMode.on||config.debugMenu||config.hostile)){   // test mode (tickTestMode), hostile mode's stamina: the game's calls and memory
             testCreate=cargoCreate;
             testRecords=[this](unsigned limit){uint64_t manager=0;if(!cargoManagerSlot||!sampler->read(cargoManagerSlot,&manager,8))return std::vector<mod::cargo::Record>{};
                 return mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,limit);};
             testBlock=[this](uint64_t entity){return mod::testmode::statusComponent(*sampler,sampler->base,entity);};
+#ifdef MOD_MUTANT_VITALS_DEBUG_ONLY
             porterVitals=[this](uint64_t entity){return mod::vitals::read(*sampler,entity);};
+#endif
             testWritable=mod::mulegoal::nativeWritable();testPoke=mod::mulegoal::nativePoke();}
 #else
+#ifndef MOD_MUTANT_VITALS_DEBUG_ONLY
+        if(sampler)porterVitals=[this](uint64_t){return fakeVitals;};
+#endif
         if(sampler&&(config.testMode.on||config.debugMenu||config.hostile)){   // the fake world: crates recorded, the status block at 0xf800, the state the test sets
             testCreate=[this](uint32_t hash,const mod::puppet::Transform& t){fakeDrops.push_back({hash,t.position});};
             testRecords=[this](unsigned){std::vector<mod::cargo::Record> out;uint32_t i=0;
                 for(auto& d:fakeDrops){mod::cargo::Record r;r.hash=d.hash;r.position=d.at;r.state=uint32_t(mod::cargo::InWorld)<<8|mod::cargo::SharedKind;r.index=i++;out.push_back(r);}
                 return out;};
             testBlock=[this](uint64_t entity){return entity?fake->base+0xf800:0;};
+#ifdef MOD_MUTANT_VITALS_DEBUG_ONLY
             porterVitals=[this](uint64_t){return fakeVitals;};
+#endif
             testWritable=[this](uint64_t at,size_t n){return (at>=fake->base+0xf800&&at+n<=fake->base+0xfa00)||(at>=fake->base+0xe810&&at+n<=fake->base+0xe818);};
             testPoke=[this](uint64_t at,const void* from,size_t n){fake->mutate([&]{std::memcpy(fake->data.data()+(at-fake->base),from,n);});};}
 #endif

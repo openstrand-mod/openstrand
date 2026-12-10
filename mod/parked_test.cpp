@@ -2,10 +2,13 @@
 // vehicle this porter left is told, when it comes back, which of the others' are made here and when they go, taking
 // one, whose display vehicle is hidden) and the courier with a stand-in for HTTP.
 #include "parked.h"
+#include "discovery.h"
+#include "gamelayout.h"
 #include "../world/json.h"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <thread>
 #include "../common/test_support.h"
 using namespace mod::parked;
@@ -211,8 +214,54 @@ static void persistenceNote(){
     Copy unread=c;unread.atKnown=false;copies["y1"]=unread;plan.forget();
     CHECK(countNotes(plan.step(seen(0,{},copies),6000))==0);   // place not validated: unknown, never claimed
 }
+// F5: entity actor id (+0x314) must match actor's GameActor::Id (+0x8), never the actor pointer, and must reject
+// invalid (0, >= NoActor), sentinel (NoActor), mismatch, unreadable memory and non-finite positions.
+static void copyPlace(){
+    CHECK(validActorId(1)&&validActorId(0x4005)&&validActorId(mod::game::GameActor::NoActor-1));
+    CHECK(!validActorId(0)&&!validActorId(mod::game::GameActor::NoActor)&&!validActorId(mod::game::GameActor::NoActor+1)&&!validActorId(0xffffffffu));
+    constexpr uint64_t ActorPtr=0x7ff600001000ull,EntityPtr=0x7ff600004000ull;
+    std::map<uint64_t,std::vector<uint8_t>> mem;
+    auto put=[&](uint64_t a,const void* src,size_t n){auto& v=mem[a];v.resize(n);std::memcpy(v.data(),src,n);};
+    auto put32=[&](uint64_t a,uint32_t v){put(a,&v,4);};
+    auto putPos=[&](uint64_t a,double x,double y,double z){double p[3]={x,y,z};put(a,p,24);};
+    mod::discovery::Sampler s([&](uint64_t a,void* out,size_t n){
+        auto it=mem.find(a);if(it==mem.end()||it->second.size()!=n)return false;
+        std::memcpy(out,it->second.data(),n);return true;},0x140000000ull);
+    // Valid 21-bit actor id matching entity's ActorId at a 64-bit actor pointer (never equal to actor ptr).
+    put32(ActorPtr+mod::game::GameActor::Id,0x4005u);
+    put32(EntityPtr+mod::game::Entity::ActorId,0x4005u);
+    putPos(EntityPtr+mod::game::Entity::Position,12.5,-34.25,56.0);
+    Place out;out.position={9,9,9};
+    CHECK(readCopyPlace(s,ActorPtr,EntityPtr,out)&&out.position[0]==12.5&&out.position[1]==-34.25&&out.position[2]==56.0);
+    // Sentinel NoActor on both actor and entity: equal to each other, still rejected.
+    put32(ActorPtr+mod::game::GameActor::Id,mod::game::GameActor::NoActor);
+    put32(EntityPtr+mod::game::Entity::ActorId,mod::game::GameActor::NoActor);
+    Place keep;keep.position={1,2,3};
+    CHECK(!readCopyPlace(s,ActorPtr,EntityPtr,keep)&&keep.position[0]==1);
+    // Zero id on both: rejected.
+    put32(ActorPtr+mod::game::GameActor::Id,0u);
+    put32(EntityPtr+mod::game::Entity::ActorId,0u);
+    CHECK(!readCopyPlace(s,ActorPtr,EntityPtr,keep));
+    // Out-of-range id (> 21 bits) on both: rejected.
+    put32(ActorPtr+mod::game::GameActor::Id,0x200001u);
+    put32(EntityPtr+mod::game::Entity::ActorId,0x200001u);
+    CHECK(!readCopyPlace(s,ActorPtr,EntityPtr,keep));
+    // Valid ids that do not match (reused entity pointer): rejected.
+    put32(ActorPtr+mod::game::GameActor::Id,0x4005u);
+    put32(EntityPtr+mod::game::Entity::ActorId,0x4006u);
+    CHECK(!readCopyPlace(s,ActorPtr,EntityPtr,keep));
+    // Non-finite position: rejected.
+    put32(EntityPtr+mod::game::Entity::ActorId,0x4005u);
+    putPos(EntityPtr+mod::game::Entity::Position,std::nan(""),2.0,3.0);
+    CHECK(!readCopyPlace(s,ActorPtr,EntityPtr,keep));
+    // Unreadable actor id or zero pointers: rejected.
+    putPos(EntityPtr+mod::game::Entity::Position,1.0,2.0,3.0);
+    CHECK(!readCopyPlace(s,0,EntityPtr,keep)&&!readCopyPlace(s,ActorPtr,0,keep));
+    mem.erase(ActorPtr+mod::game::GameActor::Id);
+    CHECK(!readCopyPlace(s,ActorPtr,EntityPtr,keep));
+}
 int main(){
-    parsing();own();others();kept();follower();courier();arrivals();savePersistence();persistenceNote();
+    parsing();own();others();kept();follower();courier();arrivals();savePersistence();persistenceNote();copyPlace();
     if(failures){std::fprintf(stderr,"%u parked oracle failures\n",failures);return 1;}
     std::puts("parked oracles passed");return 0;
 }
