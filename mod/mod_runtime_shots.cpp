@@ -1,5 +1,6 @@
 #include "runtime.h"
 #include "runtime_shots.h"
+#include "runtime_others.h"
 #include <cmath>
 namespace mod_runtime {
 namespace {
@@ -97,7 +98,10 @@ void Runtime::tickShots(uint64_t now){
             note(("SHOTS capture online "+std::to_string(online)+" porter "+std::to_string(anchor.entity!=0)
                 +" captured "+std::to_string(s.captured)+" other owners "+std::to_string(s.others)
                 +" ring full "+std::to_string(s.captureFull)+", wire received "+std::to_string(wire.shotted)
-                +" refused "+std::to_string(wire.shotRefused)+", payload refused "+std::to_string(st.badPayload)+"\n").c_str());
+                +" refused "+std::to_string(wire.shotRefused)+", payload refused "+std::to_string(st.badPayload)
+                +", socket sent "+std::to_string(othersState->shotSocketSent)
+                +" errors "+std::to_string(othersState->shotSocketErrors)
+                +" last error "+std::to_string(othersState->shotSocketLastError)+"\n").c_str());
         }
     }
 }

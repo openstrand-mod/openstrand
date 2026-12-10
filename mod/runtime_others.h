@@ -18,6 +18,8 @@ struct Runtime::OthersState {
     SOCKET relaySocket=INVALID_SOCKET;
 #endif
     bool relayOnline=false;uint64_t relayOut=0,relayNotedAt=0;
+    uint64_t shotSocketSent=0,shotSocketErrors=0;
+    int shotSocketLastError=0;
     // The link in words (core/netstats.h): the counters of the last stats line, the state the launcher is told and since when,
     // and the refusal the player has been told.
     ds::netstats::Counters netPrev;uint64_t netPrevAt=0;std::string linkState;uint64_t linkSince=0,linkWritten=0;ds::broadcast::Refusal refusalTold=ds::broadcast::Refusal::None;

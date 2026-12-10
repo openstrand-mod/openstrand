@@ -39,7 +39,21 @@ namespace mod_runtime {
 #else
         if(fcntl(othersState->relaySocket,F_SETFL,O_NONBLOCK)<0)throw std::runtime_error("nonblocking relay UDP failed");
 #endif
-        crowdStart(config.playerId,[this](const uint8_t* d,size_t n){++othersState->relayOut;::send(othersState->relaySocket,reinterpret_cast<const char*>(d),int(n),0);});
+        crowdStart(config.playerId,[this](const uint8_t* d,size_t n){
+            ++othersState->relayOut;
+            const int sent=::send(othersState->relaySocket,reinterpret_cast<const char*>(d),int(n),0);
+            if(config.puppetProbe&&n>=8&&d[6]==uint8_t(ds::broadcast::Type::Shot)){
+                if(sent==int(n))++othersState->shotSocketSent;
+                else{
+                    ++othersState->shotSocketErrors;
+#ifdef _WIN32
+                    othersState->shotSocketLastError=WSAGetLastError();
+#else
+                    othersState->shotSocketLastError=errno;
+#endif
+                }
+            }
+        });
         note(("RELAY "+config.relay+" as player "+std::to_string(config.playerId)+" (broadcast)\n").c_str());
 #endif
     }

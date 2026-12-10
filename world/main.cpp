@@ -440,6 +440,8 @@ void serveRelay(sock_t s,world::RelayConfig config,std::function<bool()> voiceEn
             h.set("enabled",true);h.set("players",int64_t(relay.players()));h.set("linked_players",int64_t(relay.remotePlayers()));
             h.set("received",int64_t(stats.received));h.set("frames",int64_t(stats.frames));
             h.set("frame_bytes",int64_t(stats.frameBytes));h.set("rate_dropped",int64_t(stats.rateDropped));
+            h.set("shots",int64_t(stats.shots));h.set("shots_forwarded",int64_t(stats.shotsSent));
+            h.set("shots_refused",int64_t(stats.shotsRefused));
             std::lock_guard<std::mutex> g(dashboardLock);dashboardRelay=std::move(h);}}
 
 }
