@@ -684,6 +684,24 @@ switched the vote off for that scene. The mod's work in the pause menu ran in sc
 found that the player whose vote decides did not leave when the mod closed his pause page first; since then the deciding press
 skips by itself, and the rerun passed (both left within 14 s). Unknown: more than two players, `host` and `each` in a real game, a controller, a real network, a late joiner, other orders, credits and episode ends.
 
+### Story cutscenes started together
+
+**2026-12-10, live, Order 16 with default settings.** Two copies on one PC used the server rule `players` and the
+local skip setting `each`. At Port Knot City's distribution centre, the host entered the trigger for the arrival
+cutscene (`cs02_s03300`, mission 130). The guest waited outside the trigger. The host sent a plan, the guest started
+the scene through its play fact, and both games identified the same sequence. The guest restored the play fact after
+the scene began.
+
+**2026-12-10, live, Order 16 with server rule `all`.** Three copies on one PC began with Order 15 complete and
+mission 130 inactive. The nearby guest, 27 m from the host, started the scene through its play fact. The other guest,
+about 2 km away, moved into range once before starting it. All three games identified the same sequence and set the
+cutscene completion and catcher spawn facts. The nearby guest's own trigger stayed unset. Holding F10 skipped in one
+game. A guest's single vote left the scene playing.
+
+**2026-12-10, live, Order 1 with server rule `all`.** Two copies entered the hand-in chain. The first game sent a plan
+for `cs00_s00300`. The guest was loading for the plan's 30 s window and then began the scene independently.
+Unknown: the follow exclusions in a live game and what a follower does when its leader ends a scene before it can start.
+
 <a id="shared-story-cases"></a>
 ### Shared story cases
 

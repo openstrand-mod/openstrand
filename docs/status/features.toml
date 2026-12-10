@@ -177,11 +177,12 @@ pillar = "story"
 variant = ["shared"]
 area = "story"
 keys = ["cutscene_follow"]
-status = "In development"
-record = "docs/reference/features/cutscene-follow.md#live-checks"
+status = "Experimental"
+verified = "2026-12-10"
+record = "docs/VERIFICATION.md#story-cutscenes-started-together"
 next = "live-test"
-task = "Walk one player into a story cutscene with two others on the group server and check the others' games start the same one (their play fact, or moved next to it first); the writes have not been called in a game, the rules and the reader are tested without one."
-test = "Setup: three players on one group server, story saves before a mission-started cutscene (order 16 arrival, from story-25-order15-done), cutscene_skip not each. Do: one player walks into the cutscene. Expect: a `CUTFOLLOW plan ... said` line in his log and the others' games play the same cutscene within about 20 s; radio calls and deaths are not followed."
+task = "Check that radio calls, BB flashbacks and deaths send no plans, and that a follower still waiting when the leader ends the scene lets the plan go."
+test = "Setup: two players on one group server at the default settings. Do: play a radio call, a BB flashback and a death in the leader's game. Start the Order 16 arrival scene, keep the follower busy with its own scene and skip in the leader's game. Expect: no plan for excluded scenes and no late start after the leader ends the arrival scene."
 needs = "two-pcs"
 
 [[feature]]
