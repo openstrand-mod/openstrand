@@ -9,6 +9,7 @@ collection, debug menu and release-notes documentation. For contributors and mai
 - [Rented Linux server](#rented-linux-server)
 - [Route challenges](#route-challenges)
 - [Collections](#collections)
+- [Spawn by resource path and GUID](#spawn-by-resource-path-and-guid)
 - [Debug menu](#debug-menu)
 - [Release v0.1.0-alpha.1](#release-v010-alpha1)
 - [Release v0.1.1-alpha.1](#release-v011-alpha1)
@@ -170,6 +171,13 @@ collection, debug menu and release-notes documentation. For contributors and mai
   imported structures at original place, (3) importing **Here** (moved and rotated to player heading), (4) a bridge and
   climbing rope rotated 90 degrees, (5) likes on an imported structure (from importer and another player) in like
   history, and (6) launcher collection windows on screen.
+
+## Spawn by resource path and GUID
+
+- **2026-12-10, disposable game copy.** The [lab command](../../mod/README.md#spawn-by-resource-path-and-guid)
+  loaded and realized a BB pod from its virtual path and entity resource GUID. Its removal changed the entity's
+  in-world flag, and the real-save hashes matched after the copy stopped. The held-item and lab-verb suites
+  passed, including 18 mutants.
 
 ## Debug menu
 
