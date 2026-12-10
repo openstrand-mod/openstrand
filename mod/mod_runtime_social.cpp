@@ -2,6 +2,7 @@
 #include "lostcargo.h"
 #include "othervehicles.h"
 #include "gamelayout.h"
+#include "rideprompt.h"
 #include "../core/api.h"
 
 namespace mod_runtime {
@@ -1086,7 +1087,7 @@ namespace mod_runtime {
 #endif
             },[this](const std::string& row){note(row.c_str());});
             note("VEHICLES on: other players' trucks and bikes are shown here\n");}
-        if(anchor.entity!=fleetPorter){if(fleetPorter)fleet->forget("world changed");fleetPorter=anchor.entity;if(rider.riding())rider.forget();groupRideId=0;riderSeated=false;riderHeight.reset();heldSeat.reset();ridden.clear();}
+        if(anchor.entity!=fleetPorter){if(fleetPorter)fleet->forget("world changed");fleetPorter=anchor.entity;if(rider.riding())rider.forget();groupRideId=0;riderSeated=false;riderCapsule.forget();riderHeight.reset();heldSeat.reset();ridden.clear();}
         std::vector<mod::othervehicles::Seen> seen;
         for(auto& s:othersShown){
             mod::othervehicles::Seen v;v.id=s.id;v.visible=s.visible&&s.render.visible;const auto& st=s.render.state;v.kind=st.vehicle;
@@ -1204,7 +1205,11 @@ namespace mod_runtime {
     }
     void Runtime::tickGroupPassenger(const mod::puppet::Anchor& anchor,bool event,uint64_t now){
         heldPorter=anchor.entity;
-        if(!config.passengerKey||!fleet||!anchor.entity)return;
+        auto& nativePrompt=mod::rideprompt::offer();
+        if(!config.passengerKey||!fleet||!anchor.entity){
+            nativePrompt.publish(0,now);
+            return;
+        }
         if(!passengerTried){passengerTried=true;
 #ifndef MOD_FAKE_NETWORK
             try{passengerApi=mod::passenger::nativeApi(*sampler);note("PASSENGER ready: the passenger key gets on and off another player's truck or bike\n");}catch(const std::exception& e){note((std::string("PASSENGER unavailable: ")+e.what()+"\n").c_str());}
@@ -1219,7 +1224,22 @@ namespace mod_runtime {
 #ifdef MOD_FAKE_NETWORK
         fakeMoverStep();
 #endif
-        if(!passengerApi.attach)return;
+        if(!passengerApi.attach){
+            nativePrompt.publish(0,now);
+            return;
+        }
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+        if(config.riderPose&&!ridePromptTried){
+            ridePromptTried=true;
+            try {
+                mod::rideprompt::install(*sampler);
+                ridePromptReady=true;
+                note("PASSENGER native Use Vehicle prompt ready\n");
+            } catch(const std::exception& error){
+                note((std::string("PASSENGER native prompt unavailable: ")+error.what()+"\n").c_str());
+            }
+        }
+#endif
         // The ride camera and the save guard (ridecam.h, saveguard.h): each one's game calls and sites checked once.
         if(config.rideCamera&&!rideCamApi&&!rideCamFailed){
 #ifdef MOD_FAKE_NETWORK
@@ -1275,6 +1295,55 @@ namespace mod_runtime {
         l.key=passengerEdge.pressed(modKey(config.passengerKey),now);
         if(l.key&&localVehicle.riding)l.key=false;   // driving: the key tows (tickTow)
         l.mover=passengerApi.state(anchor.entity);
+        uint32_t targetActor=0,entityActor=0;
+        const bool promptEligible=ridePromptReady&&config.riderPose&&!rider.riding()&&l.permitted&&!l.saveBusy&&
+           !localVehicle.riding&&here&&at&&chosen&&seat&&chosen->kind!=mod::passenger::CartKind&&
+           l.distance<=mod::passenger::Reach&&l.mover==mod::passenger::Free&&
+           mod::passenger::board(here->position[2],at->position[2],bool(rideTeleport))!=mod::passenger::Board::Refuse;
+        if(chosen&&sampler->readOnce(chosen->entity+mod::game::Entity::ActorId,&entityActor,sizeof entityActor))
+            targetActor=promptEligible?entityActor:0;
+        if(!nativePrompt.take(targetActor,now))nativePrompt.publish(targetActor,now);
+        else {
+            nativePrompt.publish(0,now);
+            l.key=true;
+            note("PASSENGER board pressed through Use Vehicle\n");
+        }
+        // Bounded diagnostics: candidate eligibility, the actors both sides see, and the game's icon/start calls. One line
+        // per two seconds while a vehicle is in reach, so a live repeat says whether the game offered the prompt at all.
+        if(chosen){
+            const auto& d=nativePrompt.diagnostics();
+            std::ostringstream o;
+            o<<"RIDEPROMPT candidate entity 0x"<<std::hex<<chosen->entity<<" entity actor 0x"<<entityActor<<std::dec
+             <<" kind "<<int(chosen->kind)<<" distance "<<std::fixed<<std::setprecision(2)<<l.distance
+             <<" eligible "<<(promptEligible?"yes":"no");
+            if(!promptEligible){
+                const char* why="eligible";
+                if(!ridePromptReady)why="prompt not installed";
+                else if(!config.riderPose)why="rider pose off";
+                else if(rider.riding())why="already riding";
+                else if(!l.permitted)why="not permitted";
+                else if(l.saveBusy)why="save busy";
+                else if(localVehicle.riding)why="driving";
+                else if(!here)why="porter not read";
+                else if(!at)why="vehicle not read";
+                else if(!seat)why="no seat";
+                else if(chosen->kind==mod::passenger::CartKind)why="floating carrier";
+                else if(l.distance>mod::passenger::Reach)why="too far";
+                else if(l.mover!=mod::passenger::Free)why="mover not free";
+                else why="board refused";
+                o<<" ("<<why<<")";
+            }
+            if(entityActor==mod::rideprompt::NoActor)o<<" (no game actor on this vehicle)";
+            o<<" | icons "<<d.icons.load()<<"/"<<d.iconMatches.load()<<" ride "<<d.rideIcons.load()
+             <<" offer 0x"<<std::hex<<d.published.load()<<std::dec
+             <<" last slot "<<d.iconSlot.load()<<" icon "<<d.iconId.load()<<" actor 0x"<<std::hex<<d.iconActor.load()
+             <<std::dec<<" ("<<mod::rideprompt::mismatchName(mod::rideprompt::Mismatch(d.iconMismatch.load()))<<")"
+             <<" | starts "<<d.starts.load()<<"/"<<d.startsAccepted.load()<<"/"<<d.startsPressed.load()
+             <<" actor 0x"<<std::hex<<d.startActor.load()<<std::dec
+             <<" ("<<mod::rideprompt::mismatchName(mod::rideprompt::Mismatch(d.startMismatch.load()))<<")"
+             <<" | takes "<<d.takes.load()<<"/"<<d.takeHits.load();
+            noteLimited("rideprompt",2000,o.str());
+        }
         // From above or below the seat (a roof, a ledge): moved to the vehicle first, or refused (passenger.h board).
         auto boarding=mod::passenger::Board::Hold;std::optional<mod::puppet::Transform> boardTo;
         if(l.key&&!rider.riding()&&seat&&at&&here){
@@ -1302,12 +1371,13 @@ namespace mod_runtime {
                 else{rider.forget();ridden.clear();note("PASSENGER refused by the game\n");}
                 break;}
             case mod::passenger::Do::GetOff:{
-                heldSeat.reset();passengerApi.release(anchor.entity);groupRideId=0;standRider(anchor.entity);
+                heldSeat.reset();passengerApi.release(anchor.entity);groupRideId=0;
                 // Set down beside the vehicle (where it is now, else where it last was: a game event or the fleet may
                 // have taken it this tick) on the ground, never where he hung: held up high he would fall from there.
                 if(!at&&ridden.vehicle(at))note("PASSENGER set down beside the vehicle's last place\n");
                 if(rideTeleport)setDownBeside(ridden.vehicle(at),ridden.kind(),here,anchor.entity);
                 else note("PASSENGER set-down unavailable: no teleport\n");
+                standRider(anchor.entity);
                 ridden.clear();
                 note(("PASSENGER off: "+rider.why()+"\n").c_str());break;}
             default:break;

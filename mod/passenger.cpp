@@ -1,8 +1,11 @@
 #include "passenger.h"
 #include "gamelayout.h"
+#include "codepins.h"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
+#include <sstream>
 #include <stdexcept>
 #include <vector>
 namespace mod::passenger {
@@ -205,6 +208,48 @@ std::optional<uint8_t> moverState(const discovery::Sampler& s,uint64_t porter){
     if(!s.read(m+0x720,&st,1))return std::nullopt;
     return st;
 }
+bool CapsuleHold::acquire(uint64_t porter, const CapsuleApi& api) {
+    if (!porter || component_ || !api.find || !api.disable || !api.enable) return false;
+    const auto component = api.find(porter);
+    if (!component) return false;
+    api.disable(component);
+    porter_ = porter;
+    component_ = component;
+    return true;
+}
+bool CapsuleHold::heldBy(uint64_t porter, const CapsuleApi& api) const {
+    if (!component_ || !porter || !api.find) return false;
+#ifndef MUTANT_PASSENGER_CAPSULE_STALE
+    return porter == porter_ && api.find(porter) == component_;
+#else
+    return true;
+#endif
+}
+bool CapsuleHold::release(uint64_t porter, const CapsuleApi& api) {
+    const auto component = component_;
+    const bool owned = heldBy(porter, api);
+    forget();
+    if (owned && api.enable) api.enable(component);
+    return owned;
+}
+namespace {
+// The capsule lookup's last stop, for the bounded live diagnostic (passenger.h's capsuleFailure). Atomic because movePassenger
+// and seatRider may reach it from different threads; the values are read only to print a snapshot.
+std::atomic<int> capsuleStage{0};   // 0 not tried, 1 mover, 2 ref, 3 ref range, 4 capsule vtable, 5 owner, 6 physics, 7 slots, 8 ok
+std::atomic<uint64_t> capsulePorter{0}, capsuleRef{0}, capsuleVt{0}, capsuleOwner{0}, capsulePhysics{0};
+std::atomic<uint32_t> capsuleCurrent{0};
+}
+std::string capsuleFailure() {
+    const int stage = capsuleStage.load();
+    static const char* const names[] = {"not tried", "mover", "ref read", "ref range", "capsule vtable", "owner", "physics", "slot count", "ok"};
+    std::ostringstream o;
+    o << "stage " << stage << " (" << (stage >= 0 && stage <= 8 ? names[stage] : "?") << ") porter 0x" << std::hex
+      << capsulePorter.load() << " ref 0x" << capsuleRef.load() << " capsule 0x"
+      << (capsuleRef.load() > 0x20 ? capsuleRef.load() - 0x20 : 0) << " vtable 0x" << capsuleVt.load()
+      << " owner 0x" << capsuleOwner.load() << " physics 0x" << capsulePhysics.load() << std::dec
+      << " slots " << capsuleCurrent.load();
+    return o.str();
+}
 Api nativeApi(discovery::Sampler& s){
 #ifdef _WIN32
     auto same=[&s](uint64_t rva,std::initializer_list<uint8_t> want){std::vector<uint8_t> got(want.size());return s.read(s.base+rva,got.data(),got.size())&&std::equal(want.begin(),want.end(),got.begin());};
@@ -260,6 +305,49 @@ Api nativeApi(discovery::Sampler& s){
             setBool(porter,control::IsVehicle,true);pulse(porter,control::RewindNoInter);pulse(porter,control::ForceUpperReset);
             setFloat(porter,control::VehicleType,p->vehicleType);setFloat(porter,control::VehicleSeat,0);setFloat(porter,control::TurnHeading,0);
             return true;};
+    }
+    constexpr uint64_t CapsuleRef=0x5a0,CapsuleBias=0x20,CapsuleVtable=0x3d1bd08;
+    constexpr uint64_t Disable=0x243a740,Enable=0x243a9e0,Teleport=0x235a010;
+    static const codepins::Table capsulePins{
+        {"disable capsule", Disable, {0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x83,0xc1,0x58,0xe8,0xee,0x2d,0xfd,0xff}},
+        {"enable capsule", Enable, {0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x83,0xc1,0x58,0xe8,0x8a,0xcc,0xfd,0xff}},
+        {"place the seated porter", Teleport, {0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x48,0x89,0x70,0x20,0x55,0x57,0x41,0x56,0x48,0x8d,0xa8}},
+    };
+    if (codepins::check(s,capsulePins).empty()) {
+        a.capsule.find=[&s,base,mover](uint64_t porter){
+            uint64_t ref=0,vt=0,owner=0,physics=0;uint32_t slots=0;
+            capsulePorter.store(porter);capsuleRef.store(0);capsuleVt.store(0);capsuleOwner.store(0);
+            capsulePhysics.store(0);capsuleCurrent.store(0);
+            if(!porter||!mover(porter)){capsuleStage.store(1);return uint64_t(0);}
+            if(!s.readOnce(porter+CapsuleRef,&ref,8)){capsuleStage.store(2);return uint64_t(0);}
+            capsuleRef.store(ref);
+            if(ref<=CapsuleBias||ref>=0x0000800000000000ull){capsuleStage.store(3);return uint64_t(0);}
+            const uint64_t capsule=ref-CapsuleBias;
+            if(!s.readOnce(capsule,&vt,8)){capsuleStage.store(4);return uint64_t(0);}
+            capsuleVt.store(vt);
+            if(vt!=base+CapsuleVtable){capsuleStage.store(4);return uint64_t(0);}
+            if(!s.readOnce(capsule+game::EntityComponent::Owner,&owner,8)){capsuleStage.store(5);return uint64_t(0);}
+            capsuleOwner.store(owner);
+            if(owner!=porter){capsuleStage.store(5);return uint64_t(0);}
+            if(!s.readOnce(capsule+0x60,&physics,8)){capsuleStage.store(6);return uint64_t(0);}
+            capsulePhysics.store(physics);
+            if(!physics){capsuleStage.store(6);return uint64_t(0);}
+            if(!s.readOnce(capsule+0x58,&slots,4)){capsuleStage.store(7);return uint64_t(0);}
+            capsuleCurrent.store(slots);
+            if(slots>=64){capsuleStage.store(7);return uint64_t(0);}
+            capsuleStage.store(8);
+            return capsule;
+        };
+        a.capsule.disable=[base](uint64_t c){reinterpret_cast<void(*)(uint64_t)>(base+Disable)(c);};
+        a.capsule.enable=[base](uint64_t c){reinterpret_cast<void(*)(uint64_t)>(base+Enable)(c);};
+        a.exactSeat=[base,mover](uint64_t porter,const Transform& at){
+            if(!mover(porter))return false;
+            alignas(16) World world{};
+            std::copy(at.position.begin(),at.position.end(),world.position);
+            std::copy(at.rotation.begin(),at.rotation.end(),world.rotation);
+            reinterpret_cast<void(*)(uint64_t,const World*,bool,bool)>(base+Teleport)(porter,&world,false,false);
+            return true;
+        };
     }
     return a;
 #else

@@ -140,6 +140,22 @@ public:
 private:
     std::optional<Transform> at_;uint8_t kind_=0;
 };
+// The capsule disable is counted. Own just one disable on the same porter and component.
+struct CapsuleApi {
+    std::function<uint64_t(uint64_t porter)> find;
+    std::function<void(uint64_t component)> disable, enable;
+};
+class CapsuleHold {
+public:
+    bool acquire(uint64_t porter, const CapsuleApi&);
+    bool release(uint64_t porter, const CapsuleApi&);
+    bool heldBy(uint64_t porter, const CapsuleApi&) const;
+    void forget() { porter_ = component_ = 0; }
+private:
+    uint64_t porter_ = 0, component_ = 0;
+};
+// Why the last capsule lookup stopped and what it read there: diagnostics only, bounded by the caller's log throttle.
+std::string capsuleFailure();
 // The game's routines (Windows only): hold `porter` on `helper` of `vehicle`, let it go, read the follow state.
 struct Api {
     std::function<bool(uint64_t porter,uint64_t vehicle,const Seat& seat)> attach;
@@ -151,6 +167,8 @@ struct Api {
     // rider_pose: the game's riding controls on this porter (a pose) or Is_Vehicle cleared (nothing). Empty when the
     // setters differ from the pinned build (the ride itself still works).
     std::function<bool(uint64_t porter,const std::optional<Pose>&)> seated;
+    CapsuleApi capsule;
+    std::function<bool(uint64_t porter,const Transform&)> exactSeat;
 };
 // The follow state (the mover's byte 0x720) of a porter, read only from a live DSPlayerMover: the mover pointer must be a user
 // address and its first word the DSPlayerMover vtable. A stale mover (the porter's mover freed or replaced since the pointer

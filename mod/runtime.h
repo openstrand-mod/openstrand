@@ -840,6 +840,8 @@ struct Runtime final {
     std::unique_ptr<mod::collide::Capsules> collide;std::optional<mod::collide::Api> collideApi;bool collideFailed=false;uint64_t collidePorter=0;
     void tickCollision(const mod::puppet::Anchor& anchor,bool blocked,const std::vector<mod::others::Shown>& shown,uint64_t now);
     mod::ridecam::Feeder rideCam;mod::ridecam::Published rideCamPub;std::optional<mod::ridecam::Api> rideCamApi;bool rideCamFailed=false;
+    bool ridePromptTried=false,ridePromptReady=false;
+    mod::passenger::CapsuleHold riderCapsule;
     mod::saveguard::Published saveGuardPub;std::optional<mod::saveguard::Api> saveGuardApi;bool saveGuardFailed=false;unsigned saveGuardOffs=0,saveGuardRefusals=0;
     // A rider held at a place (the bike): the place follows the display vehicle. Every tick and every frame between.
     uint64_t heldPorter=0;

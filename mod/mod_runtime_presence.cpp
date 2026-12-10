@@ -344,7 +344,13 @@ namespace mod_runtime {
         if(!at&&!otherCarts.empty()&&riddenCartEntity&&riddenCartEntity==rider.truck())
             for(auto& d:otherCarts)if(auto p=d.second.placed(riddenCartId)){mod::puppet::Transform t;t.position=p->position;t.rotation=p->rotation;at=t;}
         if(!at){auto p=mod::puppet::readEntityPose(*sampler,rider.truck());if(p.available)at=mod::puppet::transform(p);}
-        if(at){const auto seat=mod::passenger::seatPlace(*at,*heldSeat);seatTarget=seat.position;seatMoved=passengerApi.move(heldPorter,seat);}
+        if(at){
+            const auto seat=mod::passenger::seatPlace(*at,*heldSeat);
+            seatTarget=seat.position;
+            seatMoved=passengerApi.move(heldPorter,seat);
+            if(seatMoved&&!inEvent&&passengerApi.exactSeat&&riderCapsule.heldBy(heldPorter,passengerApi.capsule))
+                seatMoved=passengerApi.exactSeat(heldPorter,seat);
+        }
     }
     void Runtime::seatRider(uint64_t porter,uint8_t kind){
         if(!config.riderPose||!passengerApi.seated)return;
@@ -353,9 +359,19 @@ namespace mod_runtime {
         if(!passengerApi.seated(porter,p))return;
 #endif
         riderSeated=true;riderType=p->vehicleType;++rideCount.seated;
+        // The seat capsule: bounded diagnostics say which link is missing, then the counted disable (CapsuleHold).
+        if(kind!=mod::passenger::CartKind&&rideTeleport){
+            if(!passengerApi.capsule.find||!passengerApi.capsule.disable||!passengerApi.capsule.enable)
+                noteLimited("capsule-pins",60000,"CAPSULE unavailable: the game's capsule functions differ (no disable)");
+            else if(!passengerApi.exactSeat)
+                noteLimited("capsule-pins",60000,"CAPSULE unavailable: the game's seat placement differs");
+            else if(riderCapsule.acquire(porter,passengerApi.capsule))note("PASSENGER capsule disabled for the seat\n");
+            else noteLimited("capsule-find",5000,std::string("CAPSULE not acquired: ")+mod::passenger::capsuleFailure());
+        }
         std::ostringstream o;o<<"PASSENGER seated: the game's riding pose (Is_Vehicle, Vehicle_Type "<<p->vehicleType<<")\n";note(o.str().c_str());
     }
     void Runtime::standRider(uint64_t porter){
+        if(riderCapsule.release(porter,passengerApi.capsule))note("PASSENGER seat capsule released\n");
         if(!riderSeated)return;
         riderSeated=false;
         if(porter&&passengerApi.seated&&passengerApi.seated(porter,std::nullopt)){++rideCount.stood;note("PASSENGER stands again (Is_Vehicle cleared)\n");}

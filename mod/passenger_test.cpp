@@ -138,6 +138,23 @@ int main(){
       { touched.clear();put(Mover,0);auto s=sampler();CHECK(!moverState(s,Porter));CHECK(!touched.count(Mover+0x720)); }
       { put(Mover,B+g::DSPlayerMover::Vtable);put(Porter+g::Entity::Mover,0xdead000000000000ull);touched.clear();auto s=sampler();CHECK(!moverState(s,Porter));CHECK(touched.size()==1); }   // not a user address: nothing behind it read
       { put(Porter+g::Entity::Mover,0x9000);touched.clear();auto s=sampler();CHECK(!moverState(s,Porter)&&!touched.count(0x9000+0x720)); } }   // unreadable
+    {
+      uint64_t current=20;
+      unsigned disabled=0,enabled=0;
+      CapsuleApi api;
+      api.find=[&](uint64_t porter){return porter==10?current:uint64_t(0);};
+      api.disable=[&](uint64_t component){CHECK(component==current);++disabled;};
+      api.enable=[&](uint64_t component){CHECK(component==current);++enabled;};
+      CapsuleHold held;
+      CHECK(!held.acquire(11,api));
+      CHECK(held.acquire(10,api)&&!held.acquire(10,api)&&disabled==1);
+      CHECK(held.release(10,api)&&!held.release(10,api)&&enabled==1);
+      CHECK(held.acquire(10,api));
+      current=21;
+      CHECK(!held.heldBy(10,api)&&!held.release(10,api)&&enabled==1);
+      CHECK(held.acquire(10,api));
+      CHECK(!held.release(11,api)&&enabled==1);
+    }
     if(failures){std::fprintf(stderr,"passenger oracle: %d failures\n",failures);return 1;}
     std::puts("passenger ok");return 0;
 }

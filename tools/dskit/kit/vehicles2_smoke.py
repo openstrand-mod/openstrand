@@ -14,7 +14,8 @@ the garage truck out and sits in it; in the visitor's game (s1), judged from mem
    (default: run and reported, not counted), required (counted), skip.
 Authored game-free; live run pending. Usage: vehicles2_smoke.py TAG [--dry|--plan].
 Environment: VEHICLES2_TICK_S (0.25) longest time inside a box, VEHICLES2_HEIGHT_S (1.5) back on the seat,
-VEHICLES2_DRIVE_M (30) the host's drive.
+VEHICLES2_DRIVE_M (30) the host's drive. VEHICLES2_NATIVE_PROMPT=1 boards with the game's Use Vehicle input (F)
+and requires the native boarding and capsule readouts.
 """
 import json, math, os, re, shutil, subprocess, sys, time
 from pathlib import Path
@@ -32,6 +33,8 @@ TICK = float(os.environ.get('VEHICLES2_TICK_S', '0.25'))   # one run inside for 
 HEIGHT_S = float(os.environ.get('VEHICLES2_HEIGHT_S', '1.5'))
 DRIVE_M = float(os.environ.get('VEHICLES2_DRIVE_M', '30'))
 PUSH = os.environ.get('VEHICLES2_PUSH', 'try')
+NATIVE_PROMPT = os.environ.get('VEHICLES2_NATIVE_PROMPT') == '1'
+BOARD_KEY = 'F' if NATIVE_PROMPT else 'J'
 if PUSH not in ('try', 'required', 'skip'): raise SystemExit('VEHICLES2_PUSH must be try, required or skip')
 TRUCK = 0x3e26790
 WAYPOINTS = [('1061.5', '423.5', None), ('1061.5', '417.5', None), ('1055.2', '418.5', None), ('1055.2', '418.5', '35')]
@@ -172,13 +175,18 @@ try:
     check('keepout_inside_at_most_a_tick', bool(poses) and ended and longest <= TICK)
     check('keepout_ends_outside', bool(poses) and not flags[-1])
 
-    # 2. Seated: J within 4.5 m on the cab seat's side.
+    # 2. Seated: board within 4.5 m on the cab seat's side.
     ds(1, 'cmd', 'puppet.ride', 'goto', *at(geo.point(truck, 2.8, 0, 1))); time.sleep(4)
     for attempt in range(3):
-        ds(1, 'pad', 'key J 150', 'wait 300'); time.sleep(2.5)
+        ds(1, 'pad', f'key {BOARD_KEY} 150', 'wait 300'); time.sleep(2.5)
         if 'PASSENGER on player' in log(1): break
         report.setdefault('not_now', []).extend(re.findall(r'PASSENGER key: not now [^\n]*', log(1))[-1:])
     check('on_truck', "PASSENGER on player 201's truck" in log(1))
+    if NATIVE_PROMPT:
+        check('native_prompt_ready', 'PASSENGER native Use Vehicle prompt ready' in log(1))
+        check('boarded_through_use_vehicle', 'PASSENGER board pressed through Use Vehicle' in log(1))
+        check('capsule_disabled', 'PASSENGER capsule disabled for the seat' in log(1))
+        report['rideprompt_diag'] = re.findall(r'RIDEPROMPT [^\n]*', log(1))[-6:]   # isolates an absent game prompt
     if not report['on_truck']: raise SystemExit
     check('seated_logged', bool(until(lambda: "PASSENGER seated: the game's riding pose" in log(1), 10, 1)))
     state = until(lambda: (lambda r: r if r['mover_state'] == 2 else None)(read(1, shown)), 10, 1) or read(1, shown)
@@ -241,6 +249,7 @@ try:
     down = re.search(r'PASSENGER set down beside the vehicle \(place (\d+) of (\d+)\) at ([-\d.]+),([-\d.]+),([-\d.]+) on the ground', after)
     report['set_down_line'] = down.group(0) if down else [l for l in after.splitlines() if l.startswith('PASSENGER')][-6:]
     check('released_logged', 'PASSENGER off' in after)
+    if NATIVE_PROMPT: check('capsule_released', 'PASSENGER seat capsule released' in after)
     check('set_down_on_ground', bool(down))
     state = read(1, shown); truck = truck_of(1, shown) or truck
     rise = state['pos'][2] - truck['pos'][2]
@@ -301,7 +310,7 @@ try:
                 judge('push_inside_at_most_a_tick', bool(data) and ended and longest <= TICK)   # unseen inside is fine: push_logged says it met
                 judge('push_upright', bool(data) and min(geo.upright(s[4][0]) for s in data) >= 0.9)
 
-    report['lines_s1'] = [l for l in log(1).splitlines() if l.startswith(('VEHICLES', 'PASSENGER', 'RIDE partner'))][-24:]
+    report['lines_s1'] = [l for l in log(1).splitlines() if l.startswith(('VEHICLES', 'PASSENGER', 'CAPSULE', 'RIDE partner', 'RIDEPROMPT'))][-32:]
     check('alive', ds(0, 'alive') == 'True' and ds(1, 'alive') == 'True')
 except SystemExit: ok = False
 except Exception:

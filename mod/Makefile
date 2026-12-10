@@ -124,8 +124,8 @@ looks-test: build/looks-test
 .PHONY: looks-test
 test: looks-test
 # Other players' bodies as solid as a person (collide.h), the passenger's camera (ridecam.h) and the passenger save guard (saveguard.h).
-SRC += collide.cpp ridecam.cpp saveguard.cpp
-HEADERS += collide.h ridecam.h saveguard.h
+SRC += collide.cpp ridecam.cpp saveguard.cpp rideprompt.cpp
+HEADERS += collide.h ridecam.h saveguard.h rideprompt.h
 COLLIDE_SRC = collide_test.cpp collide.cpp discovery.cpp
 COLLIDE_MUTANTS = COLLIDE_FORGET COLLIDE_FAR COLLIDE_JUMP COLLIDE_LADDER COLLIDE_VEHICLE COLLIDE_FAST COLLIDE_ABOVE COLLIDE_NEAR COLLIDE_OVERLAP COLLIDE_SEPARATED COLLIDE_CAP COLLIDE_GONE COLLIDE_PLACE_FIRST COLLIDE_RETRY
 build/collide-test: $(COLLIDE_SRC) collide.h discovery.h puppet.h gamelayout.h codepins.h codepatch.h | build
@@ -1039,6 +1039,15 @@ robustness-test: build/double-test build/voidout-test
 	python3 -B test_game_thread_mutants.py double voidout
 .PHONY: robustness-test
 
+RIDEPROMPT_SRC = rideprompt_test.cpp rideprompt.cpp
+build/rideprompt-test: $(RIDEPROMPT_SRC) rideprompt.h | build
+	$(CXX) $(FLAGS) $(RIDEPROMPT_SRC) -o $@
+rideprompt-test: build/rideprompt-test
+	./build/rideprompt-test
+	python3 -B mutants.py --sources "$(RIDEPROMPT_SRC)" --prefix build/mutant-rideprompt- RIDEPROMPT_STALE RIDEPROMPT_TARGET RIDEPROMPT_WHY
+.PHONY: rideprompt-test
+test: rideprompt-test
+
 build/passenger-test: passenger_test.cpp passenger.cpp passenger.h discovery.cpp | build
 	$(CXX) $(FLAGS) passenger_test.cpp passenger.cpp discovery.cpp -o $@
 
@@ -1551,7 +1560,7 @@ game-thread-test-9: build/pad-test build/ride-test build/passenger-test build/pl
 	./build/pad-test
 	./build/ride-test
 	./build/passenger-test
-	python3 -B mutants.py --sources "passenger_test.cpp passenger.cpp discovery.cpp" --prefix build/mutant-passenger-save- PASSENGER_SAVE_OFF PASSENGER_MOVER_STALE && echo KILLED the passenger save-guard and stale-mover mutants
+	python3 -B mutants.py --sources "passenger_test.cpp passenger.cpp discovery.cpp" --prefix build/mutant-passenger-save- PASSENGER_SAVE_OFF PASSENGER_MOVER_STALE PASSENGER_CAPSULE_STALE && echo KILLED the passenger save-guard, stale-mover and capsule mutants
 	./build/place-test
 	python3 -B mutants.py --sources "carry_place_test.cpp carry_place.cpp structures.cpp discovery.cpp" --prefix build/mutant-place- CARRY_ITEM CARRY_ITEM_OWN && echo KILLED 2 placed item mutants
 	./build/others-test
