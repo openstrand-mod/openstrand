@@ -86,12 +86,18 @@ void Runtime::tickShots(uint64_t now){
         if(!p.ok){refuse(sr::name(p.why));continue;}
         std::string why;
         if(ss::replay(p,it.source,why))++st.replayed;else refuse(why);}
-    if(now>=st.notedAt+30000&&(st.sent||st.heard)){
+    if(now>=st.notedAt+30000&&(st.sent||st.heard||(config.puppetProbe&&online))){
         st.notedAt=now;const auto s=ss::stats();
         std::string r;for(const auto& [k,v]:st.refusals)r+=" ["+k+" "+std::to_string(v)+"]";
         note(("SHOTS sent "+std::to_string(st.sent)+" heard "+std::to_string(st.heard)+" replayed "+std::to_string(st.replayed)+" refused "+std::to_string(st.refused)+r
             +" dupes "+std::to_string(st.dupes)+" rate-dropped "+std::to_string(st.rateDropped)+"; hits dropped "+std::to_string(s.droppedHits)+", BT reactions "+std::to_string(s.btDropped)
-            +", on our Sam dropped "+std::to_string(s.samDropped)+"\n").c_str());}
+            +", on our Sam dropped "+std::to_string(s.samDropped)+"\n").c_str());
+        if(config.puppetProbe){
+            note(("SHOTS capture online "+std::to_string(online)+" porter "+std::to_string(anchor.entity!=0)
+                +" captured "+std::to_string(s.captured)+" other owners "+std::to_string(s.others)
+                +" ring full "+std::to_string(s.captureFull)+"\n").c_str());
+        }
+    }
 }
 void Runtime::tickThrows(uint64_t now){
     if(!config.shotSync||!crowd)return;
