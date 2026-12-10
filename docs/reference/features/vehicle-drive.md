@@ -1,6 +1,7 @@
 # Driven vehicles of other players (`vehicle_drive`, `vehicle_drive_apply`)
 
-Status: in development, not run in a game. `vehicle_drive` is on by default and inert; `vehicle_drive_apply` is off.
+Status: Experimental. See [STATUS.md](../../../STATUS.md). `vehicle_drive` sends driver and chassis samples by default.
+`vehicle_drive_apply` enables the native follower and is off by default.
 
 ## What main does for another player's vehicle today
 
@@ -41,6 +42,8 @@ follower puts the last frame heard (at most 300 ms old, for the same vehicle kin
 inputs arrive. Types 118..121 are other branches' (shots and sound).
 
 ## Live checks
+
+See [Driven vehicles of other players](../../VERIFICATION.md#driven-vehicles-of-other-players) for live results.
 
 - Say-and-hear: one game driving, the other's log `VEHICLE-DRIVE said`/`heard` counters rising (works with apply off).
 - With `vehicle_drive_apply`: a truck and a bike each followed over a drive (wheels turn, placement error under a metre at speed, no

@@ -554,6 +554,14 @@ Built and tested without a game; not run live (2026-11-21; [Loading cargo onto a
 
 Built and tested without a game (2026-11-20). **Live once:** the host's truck shown in the visitor's game, following the real one within 0.1 m while he drove. **Riding along live (2026-11-20):** the visitor pressed J next to the host's truck, was held on it and carried 24 m while the host drove, and let go when the truck went. Open: a rider held from above (set there by a lab teleport) keeps that height, so when let go he can fall (built 2026-11-21, not run live: kept at the seat's height and set down with a ground check, the next row)
 
+### Driven vehicles of other players
+
+**2026-12-10, live, truck.** Two copies on one PC with `vehicle_drive_apply`, `others_vehicles` and `parked_vehicles`
+enabled. The host drove the garage truck. The guest received 321 drive frames, attached one controller to a native
+copy, and reported 273 successful velocity writes and five teleport requests. Both copies passed the isolation checks
+and stopped without fault records. Position error, steering and yaw-rate signs, the bike and parked handover remain
+unverified.
+
 <a id="vehicles-left-for-the-others"></a>
 ### Vehicles left for the others (`parked_vehicles`; the server's rule `cargo`; `…/coop/vehicles`)
 
