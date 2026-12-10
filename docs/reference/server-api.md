@@ -604,6 +604,11 @@ The mod carries no private key; the launcher fetches a notice token (`POST .../c
   - Rule: none
   - Expiry / persistence: 20 seconds (memory)
   - Special rules: One entry per `(key, player)` with `party`, `age`, `name`; never back to its sender. Cap: 8 entries/player (`429` `subtitle-limit`); 20 says per 10 s/player (`429` `subtitle-flood`).
+- `titleflow` ([Title flow](features/title-flow.md))
+  - Payload: `key` (52-bit session key, `1..2^52-1`; `1` default), `value` (`0` idle, `1` waiting, `2` ready for New Game, `3` start New Game, `4` gate Continue/Load, `5` allow Continue/Load), `data: [nonce, difficulty (0..4 or 255), save_type (0..15 or 255), save_index (0..999 or 1000)]`
+  - Rule: `story_save=on` and `cargo=on` (`403` `titleflow-off` otherwise; nothing handed out on read when either is off)
+  - Expiry / persistence: 60 seconds (memory); refreshed every 15 s while active on the title screen; removed on kick/ban
+  - Special rules: One entry per `(key, player)` with server-stamped `party`, `age`, `stamp`, `own`, `leader` and `name`. When the server has an owner, only the owner may post phases `3..5` (`403` `titleflow-leader`). Older nonces for non-idle phases are refused (`409` `titleflow-stale`); identical repeats refresh expiry without bumping `stamp`. Caller hears own entries too. Cap: 4 sessions/player (`429` `titleflow-limit`); 20 says per 10 s/player (`429` `titleflow-flood`).
 - `step`
   - Payload: `key` (mission id shifted left 32 bits, or the message hash; the mission id is 1..2^20-1), `value: 1`, no data
   - Rule: none (a record only; nothing replays it)

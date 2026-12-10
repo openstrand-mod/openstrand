@@ -43,6 +43,23 @@ int main(){
      Event t;t.kind="subtitle";t.key=77;t.value=1;t.text="Hi";t.speaker="Sam";t.data={2,5,6,1};CHECK(body(t)==R"({"kind":"subtitle","key":77,"value":1,"text":"Hi","speaker":"Sam","data":[2,5,6,1]})");
      t.value=0;CHECK(body(t)==R"({"kind":"subtitle","key":77,"value":0})");
     }
+    {   // titleflow (B9, world/orderflags.h): parse keeps valid entries with leader/own/data, drops malformed; body sends data without party
+     auto a=parse(R"({"format":1,"version":"v","events":[
+        {"kind":"titleflow","key":1,"value":3,"party":9,"name":"ann","age":1,"stamp":11,"own":false,"leader":true,"data":[2,3,255,1000]},
+        {"kind":"titleflow","key":1,"value":5,"party":9,"name":"ann","age":0,"stamp":12,"own":true,"leader":true,"data":[3,255,15,255]},
+        {"kind":"titleflow","key":0,"value":1,"party":9,"data":[0,255,255,1000]},
+        {"kind":"titleflow","key":1,"value":6,"party":9,"data":[1,255,255,1000]},
+        {"kind":"titleflow","key":1,"value":3,"party":9,"data":[0,2,255,1000]},
+        {"kind":"titleflow","key":1,"value":3,"party":9,"data":[1,5,255,1000]},
+        {"kind":"titleflow","key":1,"value":5,"party":9,"data":[1,255,15,1000]},
+        {"kind":"titleflow","key":1,"value":1,"data":[0,255,255,1000]}]})");
+     CHECK(a.read&&a.events.size()==2);
+     if(a.events.size()==2){
+         CHECK(a.events[0].kind=="titleflow"&&a.events[0].key==1&&a.events[0].value==3&&a.events[0].party==9&&a.events[0].leader&&!a.events[0].own&&a.events[0].data==(std::vector<double>{2,3,255,1000}));
+         CHECK(a.events[1].kind=="titleflow"&&a.events[1].value==5&&a.events[1].own&&a.events[1].leader&&a.events[1].data==(std::vector<double>{3,255,15,255}));}
+     Event e;e.kind="titleflow";e.key=1;e.value=3;e.party=9;e.data={2,3,255,1000};
+     CHECK(body(e)==R"({"kind":"titleflow","key":1,"value":3,"data":[2,3,255,1000]})");
+    }
     {Refusals r;Event a{"unit",10,1};CHECK(r.log(a,409)&&r.log(a,409)&&r.log(a,500)&&!r.log(a,200));}   // every refusal is logged
     {Refusals r;Event e{"caseready",10,2};CHECK(r.log(e,400)&&!r.log(e,400));CHECK(!r.log(e,200)&&r.log(e,409)&&!r.log(e,409));}
     {auto a=parse(R"({"format":1,"version":"epoch-1","events":[{"kind":"caseready","key":10,"value":2,"party":123,"stamp":44,"age":12,"own":true}]})");

@@ -1893,6 +1893,10 @@ size_t World::kickLocked(Player& p){
     for(auto it=events_.begin();it!=events_.end();)if(std::get<0>(it->first)=="cutscene"&&it->second.by==p.id){it=events_.erase(it);++n;}else ++it;   // the others stop counting him
     cutsceneSays_.erase(p.id);
 #endif
+#ifndef MUTANT_TITLEFLOW_KICK
+    for(auto it=events_.begin();it!=events_.end();)if(std::get<0>(it->first)=="titleflow"&&it->second.by==p.id){it=events_.erase(it);++n;}else ++it;   // a kicked/banned player cannot hold a title gate
+    titleSays_.erase(p.id);
+#endif
     dirty_=true;return n;
 }
 size_t World::kick(const std::string& id){

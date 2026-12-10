@@ -1,10 +1,21 @@
 #include "titleflow.h"
 #include "codepatch.h"
 #include "codepins.h"
+#include "../common/hash.h"
+#include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <cmath>
+#include <cstring>
+#include <mutex>
+#include <sstream>
 #include <stdexcept>
+#ifdef _WIN32
+#include "providers.h"
+#endif
 namespace mod::titleflow {
+namespace of=world::orderflags;
+
 std::optional<Spec> parse(const std::string& s){
     size_t i=0;auto num=[&](uint32_t most)->std::optional<uint32_t>{
         if(i>=s.size()||!std::isdigit((unsigned char)s[i]))return std::nullopt;
@@ -19,12 +30,426 @@ std::optional<Spec> parse(const std::string& s){
     if(i!=s.size())return std::nullopt;
     return Spec{*t,*n};
 }
+
 bool skipSplash(bool enabled,int state,int next,bool dialogOpen){
 #ifndef MUTANT_TITLEFLOW_ENABLED
     if(!enabled)return false;
 #endif
     return state==0&&next==1&&!dialogOpen;
 }
+
+bool isTitleUi(const ui::State& u,bool inWorld,bool wasOnTitle){
+    if(inWorld||!u.menuKnown||!u.page)return false;
+    if(u.pageId==TitlePageId||u.pageId==SaveLoadPageId)return true;
+    return wasOnTitle&&u.pageId==CommonDialogPageId;
+}
+
+int64_t sessionKeyOf(const std::string& name){
+    if(name.empty())return of::TitleDefaultKey;
+    const int64_t k=common::key52("title:"+name);
+    return k<=0?of::TitleDefaultKey:k;
+}
+
+const char* gateWhyText(GateWhy w){
+    switch(w){
+    case GateWhy::Own:return "the mod's own authorized load";
+    case GateWhy::Off:return "title_flow is off";
+    case GateWhy::InWorld:return "already in the world";
+    case GateWhy::Allowed:return "allowed by the shared title flow";
+    case GateWhy::WaitingForLeader:return "waiting for the host to release Continue/Load";
+    case GateWhy::NewGameActive:return "synchronized New Game is active";
+    case GateWhy::WrongSlot:return "save slot differs from the host's selected slot";
+    }
+    return "";
+}
+
+GateVerdict decideLoad(const LoadInput& in){
+#ifndef MUTANT_TITLEFLOW_GATE_OWN
+    if(in.own)return {true,GateWhy::Own};
+#endif
+#ifndef MUTANT_TITLEFLOW_GATE_OFF
+    if(!in.enabled)return {true,GateWhy::Off};
+#endif
+#ifndef MUTANT_TITLEFLOW_GATE_WORLD
+    if(in.inWorld)return {true,GateWhy::InWorld};
+#endif
+#ifndef MUTANT_TITLEFLOW_GATE_NEWGAME
+    if(in.newGameArmed)return {false,GateWhy::NewGameActive};
+#endif
+#ifndef MUTANT_TITLEFLOW_GATE_HOLD
+    if(in.gating&&!in.allowed)return {false,GateWhy::WaitingForLeader};
+#endif
+#ifndef MUTANT_TITLEFLOW_GATE_SLOT
+    if(in.allowed&&in.requiredSlot&&in.requested!=*in.requiredSlot)return {false,GateWhy::WrongSlot};
+#endif
+    return {true,GateWhy::Allowed};
+}
+
+namespace {
+std::mutex gateLock;
+GateView gateView;
+std::mutex refusalLock;
+std::vector<LoadRefusal> refusalRing;
+std::atomic<uint64_t> nGateChecked{0},nGateRefused{0};
+constexpr size_t RefusalRingMax=64;
+}
+
+void publishGate(GateView v){std::lock_guard<std::mutex> g(gateLock);gateView=v;}
+GateVerdict checkLoad(uint32_t type,uint32_t index,double nowMs){
+    nGateChecked.fetch_add(1);
+    GateView v;{std::lock_guard<std::mutex> g(gateLock);v=gateView;}
+    LoadInput in;
+    in.own=bypassHere()>0;
+    in.enabled=v.enabled;in.inWorld=v.inWorld;in.gating=v.gating;in.allowed=v.allowed;
+    in.newGameArmed=v.newGameArmed;in.requiredSlot=v.requiredSlot;in.requested=Spec{type,index};
+    const GateVerdict r=decideLoad(in);
+    if(!r.allow){
+        nGateRefused.fetch_add(1);
+        std::lock_guard<std::mutex> g(refusalLock);
+        if(refusalRing.size()<RefusalRingMax)refusalRing.push_back({in.requested,r.why,nowMs});
+    }
+    return r;
+}
+std::vector<LoadRefusal> takeLoadRefusals(){std::lock_guard<std::mutex> g(refusalLock);return std::exchange(refusalRing,{});}
+GateCounts gateCounts(){return {nGateChecked.load(),nGateRefused.load()};}
+void resetGateCounts(){nGateChecked=0;nGateRefused=0;}
+
+// ---- Coordinator ------------------------------------------------------------------------------------------------------
+const char* phaseName(Phase p){
+    switch(p){
+    case of::TitleIdle:return "idle";
+    case of::TitleWaiting:return "waiting";
+    case of::TitleReadyNewGame:return "ready_newgame";
+    case of::TitleStartNewGame:return "start_newgame";
+    case of::TitleGateLoad:return "gate_load";
+    case of::TitleAllowLoad:return "allow_load";
+    }
+    return "unknown";
+}
+
+groupevents::Event toEvent(int64_t sessionKey,Phase phase,uint32_t nonce,uint8_t difficulty,uint16_t saveType,uint16_t saveIndex){
+    groupevents::Event e;
+    e.kind="titleflow";
+    e.key=sessionKey;
+    e.value=int64_t(phase);
+    e.data={double(nonce),double(difficulty),double(saveType),double(saveIndex)};
+    return e;
+}
+
+Coordinator::Coordinator(bool enabled,int64_t sessionKey){configure(enabled,sessionKey);}
+void Coordinator::configure(bool enabled,int64_t sessionKey){
+    enabled_=enabled;
+    sessionKey_=sessionKey>=1&&sessionKey<=of::TitleKeyMost?sessionKey:of::TitleDefaultKey;
+    peers_.clear();
+    localPhase_=of::TitleIdle;localNonce_=0;
+    localDifficulty_=uint8_t(of::TitleDiffNone);
+    localSaveType_=uint16_t(of::TitleSaveTypeNone);
+    localSaveIndex_=uint16_t(of::TitleSaveIndexNone);
+    lastSaidAt_=-1e9;dirty_=false;
+    executedNewGameNonce_=0;executedLoadNonce_=0;cancelledNonce_=0;notedNewGameNonce_=0;
+    me_=0;isLeader_=false;sawOwner_=false;epoch_.clear();epochReset_=false;
+}
+
+size_t Coordinator::readyCount() const {
+    size_t n=(localPhase_==of::TitleReadyNewGame||localPhase_==of::TitleStartNewGame)?1:0;
+    for(const auto& kv:peers_)if(kv.second.phase==of::TitleReadyNewGame||kv.second.phase==of::TitleStartNewGame)++n;
+    return n;
+}
+
+uint32_t Coordinator::highestHeardNonce() const {
+    uint32_t best=0;
+    for(const auto& kv:peers_)if(kv.second.nonce>best)best=kv.second.nonce;
+    return best;
+}
+
+void Coordinator::prunePeers(double nowMs){
+    for(auto it=peers_.begin();it!=peers_.end();){
+        if(nowMs-it->second.heardAt>=KeepMs)it=peers_.erase(it);
+        else ++it;
+    }
+}
+
+void Coordinator::hear(const groupevents::Event& e,double nowMs){
+    if(!enabled_||e.kind!="titleflow"||e.party<=0||!of::titleValid(e.key,e.value,e.data))return;
+#ifndef MUTANT_TITLEFLOW_FOREIGN
+    if(e.key!=sessionKey_)return;
+#endif
+    const double heardAt=
+#ifndef MUTANT_TITLEFLOW_STALE_AGE
+        nowMs-double(std::max<int64_t>(0,e.age))*1000.0;
+    if(nowMs-heardAt>=KeepMs)return;
+#else
+        nowMs;
+#endif
+    if(e.leader)sawOwner_=true;
+    if(e.own){
+        me_=e.party;
+        isLeader_=e.leader;
+        return;
+    }
+    const Phase phase=Phase(e.value);
+    const uint32_t nonce=uint32_t(e.data[0]);
+#ifndef MUTANT_TITLEFLOW_NONLEADER
+    if(sawOwner_&&!e.leader&&of::titleLeaderPhase(e.value))return;
+#endif
+    auto it=peers_.find(e.party);
+    if(it!=peers_.end()){
+#ifndef MUTANT_TITLEFLOW_STALE_NONCE
+        if(e.stamp!=0&&it->second.stamp!=0&&e.stamp<it->second.stamp)return;
+        if(phase!=of::TitleIdle&&it->second.phase!=of::TitleIdle&&nonce<it->second.nonce)return;
+#endif
+    }else if(peers_.size()>=MaxPeers){
+        return;
+    }
+    PeerState& p=peers_[e.party];
+    p.party=e.party;p.name=e.name;p.phase=phase;p.nonce=nonce;
+    p.difficulty=uint8_t(e.data[1]);p.saveType=uint16_t(e.data[2]);p.saveIndex=uint16_t(e.data[3]);
+    p.leader=e.leader;p.stamp=e.stamp;p.heardAt=heardAt;
+}
+
+void Coordinator::hearEpoch(const std::string& epoch){
+    if(epoch.empty()||epoch==epoch_)return;
+    const bool first=epoch_.empty();
+    epoch_=epoch;
+    if(first)return;   // the first answer of this process: configure() already started clean
+#ifndef MUTANT_TITLEFLOW_EPOCH
+    // The server restarted (one process's epoch): its title flow entries, the owner it told and the local title phase
+    // it was coordinating are gone. Forget the peers and the derived leadership/nonces; the opt-in and session stay.
+    peers_.clear();
+    me_=0;isLeader_=false;sawOwner_=false;
+    localPhase_=of::TitleIdle;localNonce_=0;
+    localDifficulty_=uint8_t(of::TitleDiffNone);
+    localSaveType_=uint16_t(of::TitleSaveTypeNone);localSaveIndex_=uint16_t(of::TitleSaveIndexNone);
+    lastSaidAt_=-1e9;dirty_=false;
+    executedNewGameNonce_=0;executedLoadNonce_=0;cancelledNonce_=0;notedNewGameNonce_=0;
+    epochReset_=true;
+#endif
+}
+
+const PeerState* Coordinator::activeDirective(double nowMs) const {
+    const PeerState* best=nullptr;
+    for(const auto& kv:peers_){
+        const PeerState& p=kv.second;
+        if(nowMs-p.heardAt>=KeepMs)continue;
+        if(!of::titleLeaderPhase(int64_t(p.phase)))continue;
+#ifndef MUTANT_TITLEFLOW_NONLEADER
+        if(sawOwner_&&!p.leader)continue;
+#endif
+#ifndef MUTANT_TITLEFLOW_CANCEL_STALE
+        if(p.nonce<=cancelledNonce_)continue;
+#endif
+        if(!best){best=&p;continue;}
+        if(p.leader!=best->leader){if(p.leader)best=&p;continue;}
+        if(p.nonce>best->nonce||(p.nonce==best->nonce&&p.party<best->party))best=&p;
+    }
+    return best;
+}
+
+std::string Coordinator::readyNewGame(uint8_t difficulty,double nowMs,uint32_t nonce){
+    if(!enabled_)return "title_flow is off";
+    if(inWorld_||!onTitle_)return "not on the title screen";
+    if(difficulty>uint8_t(of::TitleDiffMost))return "difficulty must be 0..4";
+    prunePeers(nowMs);
+    uint32_t use=nonce;
+    if(use==0){
+        if(const auto* d=activeDirective(nowMs);d&&d->phase==of::TitleStartNewGame)use=d->nonce;
+        else use=std::max({localNonce_,highestHeardNonce(),cancelledNonce_,executedNewGameNonce_})+1;
+    }
+#ifndef MUTANT_TITLEFLOW_STALE_NONCE
+    if(use<=cancelledNonce_||(use<=executedNewGameNonce_&&!(localPhase_==of::TitleReadyNewGame&&localNonce_==use)))return "stale New Game nonce";
+#endif
+    if(localPhase_==of::TitleReadyNewGame&&localNonce_==use&&localDifficulty_==difficulty)return {};   // idempotent
+    localPhase_=of::TitleReadyNewGame;localNonce_=use;localDifficulty_=difficulty;
+    localSaveType_=uint16_t(of::TitleSaveTypeNone);localSaveIndex_=uint16_t(of::TitleSaveIndexNone);
+    dirty_=true;
+    return {};
+}
+
+std::string Coordinator::startNewGame(uint8_t difficulty,double nowMs){
+    if(!enabled_)return "title_flow is off";
+    if(inWorld_||!onTitle_)return "not on the title screen";
+    if(difficulty>uint8_t(of::TitleDiffMost))return "difficulty must be 0..4";
+#ifndef MUTANT_TITLEFLOW_NONLEADER
+    if(sawOwner_&&!isLeader_)return "only the server host may start a synchronized New Game";
+#endif
+    prunePeers(nowMs);
+    if(localPhase_==of::TitleStartNewGame&&localDifficulty_==difficulty&&localNonce_>cancelledNonce_)return {};   // idempotent
+    const uint32_t next=std::max({localNonce_,highestHeardNonce(),cancelledNonce_,executedNewGameNonce_})+1;
+    localPhase_=of::TitleStartNewGame;localNonce_=next;localDifficulty_=difficulty;
+    localSaveType_=uint16_t(of::TitleSaveTypeNone);localSaveIndex_=uint16_t(of::TitleSaveIndexNone);
+    dirty_=true;
+    return {};
+}
+
+std::string Coordinator::gateLoad(double nowMs){
+    if(!enabled_)return "title_flow is off";
+    if(inWorld_||!onTitle_)return "not on the title screen";
+#ifndef MUTANT_TITLEFLOW_NONLEADER
+    if(sawOwner_&&!isLeader_)return "only the server host may gate Continue/Load";
+#endif
+    prunePeers(nowMs);
+    if(localPhase_==of::TitleGateLoad&&localNonce_>cancelledNonce_)return {};   // idempotent
+    const uint32_t next=std::max({localNonce_,highestHeardNonce(),cancelledNonce_,executedLoadNonce_})+1;
+    localPhase_=of::TitleGateLoad;localNonce_=next;
+    localDifficulty_=uint8_t(of::TitleDiffNone);
+    localSaveType_=uint16_t(of::TitleSaveTypeNone);localSaveIndex_=uint16_t(of::TitleSaveIndexNone);
+    dirty_=true;
+    return {};
+}
+
+std::string Coordinator::allowLoad(std::optional<Spec> slot,double nowMs){
+    if(!enabled_)return "title_flow is off";
+    if(inWorld_||!onTitle_)return "not on the title screen";
+#ifndef MUTANT_TITLEFLOW_NONLEADER
+    if(sawOwner_&&!isLeader_)return "only the server host may release Continue/Load";
+#endif
+    if(slot&&(slot->type>uint32_t(of::TitleSaveTypeMost)||slot->index>uint32_t(of::TitleSaveIndexMost)))return "save slot out of range";
+    prunePeers(nowMs);
+    const uint16_t st=slot?uint16_t(slot->type):uint16_t(of::TitleSaveTypeNone);
+    const uint16_t si=slot?uint16_t(slot->index):uint16_t(of::TitleSaveIndexNone);
+    if(localPhase_==of::TitleAllowLoad&&localSaveType_==st&&localSaveIndex_==si&&localNonce_>cancelledNonce_)return {};   // idempotent
+    const uint32_t next=std::max({localNonce_,highestHeardNonce(),cancelledNonce_,executedLoadNonce_})+1;
+    localPhase_=of::TitleAllowLoad;localNonce_=next;
+    localDifficulty_=uint8_t(of::TitleDiffNone);
+    localSaveType_=st;localSaveIndex_=si;
+    dirty_=true;
+    return {};
+}
+
+std::string Coordinator::cancel(double nowMs){
+    if(!enabled_)return "title_flow is off";
+    prunePeers(nowMs);
+    const uint32_t high=std::max({localNonce_,highestHeardNonce(),cancelledNonce_});
+#ifndef MUTANT_TITLEFLOW_CANCEL_STALE
+    cancelledNonce_=high;
+#endif
+    const Phase next=(onTitle_&&!inWorld_)?of::TitleWaiting:of::TitleIdle;
+    if(localPhase_==next&&localDifficulty_==uint8_t(of::TitleDiffNone)&&localSaveType_==uint16_t(of::TitleSaveTypeNone))return {};   // idempotent
+    localPhase_=next;
+    localDifficulty_=uint8_t(of::TitleDiffNone);
+    localSaveType_=uint16_t(of::TitleSaveTypeNone);localSaveIndex_=uint16_t(of::TitleSaveIndexNone);
+    dirty_=true;
+    return {};
+}
+
+void Coordinator::emitLocal(Step& out,double nowMs){
+    if(!dirty_&&(localPhase_==of::TitleIdle||nowMs-lastSaidAt_<RenewMs))return;
+    dirty_=false;lastSaidAt_=nowMs;
+    out.say.push_back(toEvent(sessionKey_,localPhase_,localNonce_,localDifficulty_,localSaveType_,localSaveIndex_));
+}
+
+Coordinator::Step Coordinator::step(bool onTitle,bool inWorld,double nowMs){
+    Step out;
+    out.gate.enabled=enabled_;out.gate.inWorld=inWorld;out.gate.gating=false;out.gate.allowed=true;out.gate.newGameArmed=false;
+    if(!enabled_)return out;
+    inWorld_=inWorld;onTitle_=onTitle&&!inWorld;
+    if(epochReset_){
+        epochReset_=false;
+        out.log.push_back("server epoch changed: forgot the peers and the local title flow state");
+    }
+    prunePeers(nowMs);
+    // In-world: withdraw from title flow once and never gate or trigger title actions.
+#ifndef MUTANT_TITLEFLOW_IN_WORLD
+    if(inWorld){
+        if(localPhase_!=of::TitleIdle){
+            cancelledNonce_=std::max({cancelledNonce_,localNonce_,highestHeardNonce()});
+            localPhase_=of::TitleIdle;
+            localDifficulty_=uint8_t(of::TitleDiffNone);
+            localSaveType_=uint16_t(of::TitleSaveTypeNone);localSaveIndex_=uint16_t(of::TitleSaveIndexNone);
+            dirty_=true;emitLocal(out,nowMs);
+            out.log.push_back("entered the world: withdrew from shared title flow");
+        }
+        peers_.clear();
+        return out;
+    }
+#endif
+    if(!onTitle){
+        // Splash screen or loading screen before entering the world: keep gate safe (never trigger actions off-title).
+        return out;
+    }
+    if(localPhase_==of::TitleIdle){
+        localPhase_=of::TitleWaiting;dirty_=true;
+        out.log.push_back("on the title screen: waiting in shared title flow (session "+std::to_string(sessionKey_)+")");
+    }
+
+    // Evaluate leader directive: local leader action takes precedence if this game is issuing one, else peer directive.
+    const bool localDirecting=of::titleLeaderPhase(int64_t(localPhase_))&&localNonce_>cancelledNonce_;
+    const PeerState* peerDir=activeDirective(nowMs);
+    Phase effPhase=of::TitleWaiting;
+    uint32_t effNonce=0;
+    uint8_t effDiff=uint8_t(of::TitleDiffNone);
+    uint16_t effType=uint16_t(of::TitleSaveTypeNone),effIndex=uint16_t(of::TitleSaveIndexNone);
+    bool haveDir=false;
+    if(localDirecting&&(!peerDir||localNonce_>=peerDir->nonce)){
+        haveDir=true;effPhase=localPhase_;effNonce=localNonce_;effDiff=localDifficulty_;effType=localSaveType_;effIndex=localSaveIndex_;
+    }else if(peerDir){
+        haveDir=true;effPhase=peerDir->phase;effNonce=peerDir->nonce;effDiff=peerDir->difficulty;effType=peerDir->saveType;effIndex=peerDir->saveIndex;
+    }
+
+    if(haveDir&&effPhase==of::TitleStartNewGame){
+        out.gate.gating=true;out.gate.allowed=false;out.gate.newGameArmed=true;
+        const bool optedIn=
+#ifndef MUTANT_TITLEFLOW_READY_REQ
+            localDirecting||localPhase_==of::TitleReadyNewGame;
+#else
+            true;
+#endif
+        if(optedIn){
+            const bool fresh=
+#ifndef MUTANT_TITLEFLOW_IDEMPOTENT
+                effNonce>executedNewGameNonce_;
+#else
+                true;
+#endif
+            if(fresh){
+                executedNewGameNonce_=effNonce;
+                out.triggerNewGame=true;out.newGameDifficulty=effDiff<=uint8_t(of::TitleDiffMost)?effDiff:2;out.newGameNonce=effNonce;
+                out.log.push_back("synchronized New Game triggered (nonce "+std::to_string(effNonce)+" difficulty "+std::to_string(out.newGameDifficulty)+")");
+            }
+        }else if(effNonce>notedNewGameNonce_){
+            notedNewGameNonce_=effNonce;
+            out.log.push_back("host started synchronized New Game (nonce "+std::to_string(effNonce)+" difficulty "+std::to_string(effDiff)+"); Continue/Load gated until you ready or host cancels");
+        }
+    }else if(haveDir&&effPhase==of::TitleGateLoad){
+        out.gate.gating=true;out.gate.allowed=isLeader_||localDirecting;
+    }else if(haveDir&&effPhase==of::TitleAllowLoad){
+        out.gate.gating=false;out.gate.allowed=true;
+        if(effType<=uint16_t(of::TitleSaveTypeMost)&&effIndex<=uint16_t(of::TitleSaveIndexMost)){
+            out.gate.requiredSlot=Spec{effType,effIndex};
+            const bool fresh=
+#ifndef MUTANT_TITLEFLOW_IDEMPOTENT
+                effNonce>executedLoadNonce_;
+#else
+                true;
+#endif
+            if(fresh){
+                executedLoadNonce_=effNonce;
+                out.triggerLoad=true;out.loadSpec=*out.gate.requiredSlot;out.loadNonce=effNonce;
+                out.log.push_back("synchronized load released (nonce "+std::to_string(effNonce)+" slot "+std::to_string(effType)+" "+std::to_string(effIndex)+")");
+            }
+        }
+    }else{
+        // No active directive yet: a guest on an owned shared-story server waits for the host to release or start New Game.
+        const bool guestWaiting=!isLeader_&&sawOwner_;
+        out.gate.gating=guestWaiting;out.gate.allowed=!guestWaiting;
+    }
+
+    emitLocal(out,nowMs);
+    return out;
+}
+
+std::string Coordinator::describe(double nowMs) const {
+    std::ostringstream o;
+    o<<"phase="<<phaseName(localPhase_)<<" session="<<sessionKey_<<" nonce="<<localNonce_
+     <<" leader="<<(isLeader_?1:0)<<" owner_seen="<<(sawOwner_?1:0)
+     <<" on_title="<<(onTitle_?1:0)<<" in_world="<<(inWorld_?1:0)
+     <<" peers="<<peers_.size()<<" ready="<<readyCount();
+    if(const auto* d=activeDirective(nowMs))
+        o<<" directive="<<phaseName(d->phase)<<"#"<<d->nonce<<"("<<(d->name.empty()?std::to_string(d->party):d->name)<<")";
+    return o.str();
+}
+
+// ---- Pins & pure detour builder ---------------------------------------------------------------------------------------
 const codepins::Table& loadPins(){
     static const codepins::Table t={{"title load",LoadRva,{0x40,0x56,0x41,0x54,0x41,0x57,0x48,0x81,0xec,0x90,0x00,0x00,0x00,0x48,0x8b,0x05}}};
     return t;
@@ -35,6 +460,35 @@ const codepins::Table& roomPins(){
 }
 std::string verifyLoad(const discovery::Sampler& s){static codepins::Once once;return once.verify(s,loadPins());}
 std::string verifyRoom(const discovery::Sampler& s){static codepins::Once once;return once.verify(s,roomPins());}
+std::string verifyNewGame(const discovery::Sampler&){
+    return "native New Game entry is not pinned for build 13300582 yet (missing StartNewGame / DSUITitleMenuFunction RVA)";
+}
+bool startNewGameNative(const discovery::Sampler& s,uint8_t,std::string& why){
+    why=verifyNewGame(s);return false;
+}
+
+bool buildLoadDetour(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,uint64_t base,uint64_t hook,uint64_t& entry,std::string& why){
+    static const std::vector<uint8_t> first={0x40,0x56,0x41,0x54,0x41,0x57};   // push rsi; push r12; push r15 (6 whole bytes)
+    const uint64_t at=base+LoadRva;
+    std::vector<uint8_t> current(first.size());
+    if(!memory.read(at,current.data(),current.size())){why="title load prologue could not be read";return false;}
+    if(current!=first){why="title load prologue bytes differ";return false;}
+    uint8_t* back=arena.take(32);uint8_t* stub=arena.take(32);
+    if(!back||!stub){why="title load detour allocation failed";return false;}
+    std::memcpy(back,first.data(),first.size());
+    const auto jb=codepatch::jump(codepatch::Jump::Ind14,reinterpret_cast<uint64_t>(back)+first.size(),at+first.size());
+    std::memcpy(back+first.size(),jb.data(),jb.size());
+    memory.flush(back,first.size()+jb.size());
+    const auto js=codepatch::jump(codepatch::Jump::Ind14,reinterpret_cast<uint64_t>(stub),hook);
+    std::memcpy(stub,js.data(),js.size());
+    memory.flush(stub,js.size());
+    const auto j=codepatch::jump(codepatch::Jump::Rel5,at,reinterpret_cast<uint64_t>(stub),first.size());
+    if(j.empty()){why="title load detour target out of rel32 range";return false;}
+    if(!group.apply({codepatch::code("title load gate",at,j,first)},why))return false;
+    entry=reinterpret_cast<uint64_t>(back);
+    return true;
+}
+
 #ifdef _WIN32
 namespace {
 std::atomic<bool> installed{false};std::atomic<unsigned> result{0};
@@ -55,12 +509,42 @@ void stubSplash(uint64_t self,float dt){
         result.store(2);}
     orig(self,dt);
 }
+std::atomic<bool> gateInstalled{false};
+uint64_t loadBackEntry=0;
+codepatch::Group gateGroup("title load gate");
+using LoadFn=uint8_t(*)(uint64_t,uint32_t,uint32_t);   // 0x2624a70 returns 1 when the game accepted the load, 0 otherwise
+uint8_t runTitleLoad(uint64_t app,uint32_t type,uint32_t index){
+    // Keep the native return: the application's continue path (0x262c0c0) clears its waiting state on 0, so a refused
+    // Continue/Load must report 0 rather than leave it waiting, and an accepted one must pass the game's own 1 back.
+    if(!loadBackEntry||!checkLoad(type,index,double(mod::nowMs())).allow)return 0;
+    return reinterpret_cast<LoadFn>(loadBackEntry)(app,type,index);
+}
 }
 bool titleLoad(const discovery::Sampler& s,const Spec& sp){
     if(!verifyLoad(s).empty())return false;
-    uint64_t app=0;if(!s.read(s.base+AppGlobalRva,&app,8)||!app)return false;
-    reinterpret_cast<void(*)(uint64_t,uint32_t,uint32_t)>(s.base+LoadRva)(app,sp.type,sp.index);return true;
+    // Same guard as Application_sExportedContinueLastSave (0x2642a00): refuse while a game module runs, and pass the static
+    // application object at image+0x7be6330 (verified constructed by a non-null vtable slot).
+    uint64_t module=0,appVtable=0;
+    if(!s.read(s.base+game::GameModule::Slot,&module,8)||module!=0)return false;
+    if(!s.read(s.base+AppGlobalRva,&appVtable,8)||!appVtable)return false;
+    Bypass guard;
+    // 0 is the game's own refusal (for example a save it does not list); report it rather than claiming it loaded.
+    return reinterpret_cast<LoadFn>(s.base+LoadRva)(s.base+AppGlobalRva,sp.type,sp.index)!=0;
 }
+std::string installTitleGate(discovery::Sampler& s){
+    if(gateInstalled.load())return {};
+    if(auto why=verifyLoad(s);!why.empty())return why;
+    std::string why;
+    if(!buildLoadDetour(gateGroup,codepatch::process(),codepatch::arena(),s.base,reinterpret_cast<uint64_t>(&runTitleLoad),loadBackEntry,why))return why;
+    gateInstalled=true;
+    return {};
+}
+void uninstallTitleGate(){
+    if(!gateInstalled.load())return;
+    gateInstalled=false;
+    gateGroup.restore();
+}
+bool titleGateInstalled(){return gateInstalled.load();}
 bool roomWake(const discovery::Sampler& s,uint32_t id){if(!verifyRoom(s).empty())return false;reinterpret_cast<void(*)(uint32_t)>(s.base+RoomWakeRva)(id);return true;}
 std::string installSkipLogos(discovery::Sampler& s){
     if(installed.load())return {};
@@ -75,6 +559,9 @@ bool skipLogosInstalled(){return installed.load();}
 unsigned skipLogosResult(){return result.load();}
 #else
 bool titleLoad(const discovery::Sampler&,const Spec&){return false;}
+std::string installTitleGate(discovery::Sampler&){return "the title load gate requires the game";}
+void uninstallTitleGate(){}
+bool titleGateInstalled(){return false;}
 bool roomWake(const discovery::Sampler&,uint32_t){return false;}
 std::string installSkipLogos(discovery::Sampler&){return "the splash skip requires the game";}
 bool skipLogosInstalled(){return false;}

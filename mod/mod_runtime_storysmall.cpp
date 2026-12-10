@@ -23,14 +23,31 @@ namespace mod_runtime {
                 const bool ok=mod::titleflow::titleLoad(*sampler,*ssLoadSpec);
                 if(autoLoadPace.calls()==1||ok)note(ok?"TITLE auto_load: asked the game to load the save\n":"TITLE auto_load: the title is not up yet\n");}}
         if(config.strandToken.empty())return;
+        if(config.titleFlow)groupCourier();   // pump /coop/events on the title screen before gameplay starts
+        if(config.titleFlow&&!tfInit){
+            tfInit=true;
+            tfCoord.configure(true,mod::titleflow::sessionKeyOf(config.titleFlowSession));
+            note(("TITLEFLOW on: opt-in shared-playthrough title flow (session "+std::to_string(tfCoord.sessionKey())+(config.titleFlowApply?", apply on":", observe/coordinate only (title_flow_apply is off)")+")\n").c_str());
+            if(auto ng=mod::titleflow::verifyNewGame(*sampler);!ng.empty())note(("TITLEFLOW note: "+ng+"\n").c_str());
+        }
+        if(config.titleFlow&&config.titleFlowApply&&!tfGateTried){
+            tfGateTried=true;tfWhy=mod::titleflow::installTitleGate(*sampler);
+            note(tfWhy.empty()?"TITLEFLOW Continue/Load gate detour installed\n":("TITLEFLOW Continue/Load gate unavailable: "+tfWhy+"\n").c_str());
+            if(!tfWhy.empty())health.refuse("title_flow","the title Continue/Load gate could not be installed here ("+tfWhy+")",mod::nowMs());
+        }
         // What the group said.
         for(auto& a:std::exchange(ssReads,{})){
             if(!a.read)continue;
-            if(a.you>0)ssYou=a.you;
+            if(config.titleFlow){   // a server restart (a new process epoch) forgets the peers and the local title phase
+                const auto split=a.version.rfind('-');
+                tfCoord.hearEpoch(a.version.substr(0,split));
+            }
+            if(a.you>0){ssYou=a.you;if(config.titleFlow)tfCoord.setMe(a.you);}
             for(auto& e:a.events){
                 if(e.kind=="orderclaim"&&config.orderGate)ogClaims.hear(e,t);
                 else if(e.kind=="orderhide"&&config.orderHide){auto h=oh::fromEvent(e);if(h.ok)ohFollow.hear(h,t);}
                 else if(e.kind=="setting"&&config.settingMatch)smBook.hear(e);
+                else if(e.kind=="titleflow"&&config.titleFlow)tfCoord.hear(e,t);
                 else if(e.kind=="subtitle"&&config.subtitleRelay){
                     sr::Line line;uint64_t gone=0;
                     if(srBook.hear(e,line)){
@@ -43,6 +60,30 @@ namespace mod_runtime {
         if(ssWasIn&&!inWorld){ogHolder.newWorld();ohFollow.newWorld();}
         ssWasIn=inWorld;
         std::vector<mod::groupevents::Event> say;
+        // ---- Opt-in B9 shared-playthrough title flow (synchronized New Game & Continue/Load gating).
+        if(config.titleFlow){
+            const auto u=mod::ui::read(*sampler,sampler->base,inWorld);
+            tfOnTitle=mod::titleflow::isTitleUi(u,inWorld,tfOnTitle);
+            auto step=tfCoord.step(tfOnTitle,inWorld,t);
+            mod::titleflow::publishGate(step.gate);
+            for(auto& e:step.say)say.push_back(e);
+            for(auto& l:step.log)note(("TITLEFLOW "+l+"\n").c_str());
+            for(auto& r:mod::titleflow::takeLoadRefusals())
+                note(("TITLEFLOW refused title load slot "+std::to_string(r.requested.type)+" "+std::to_string(r.requested.index)+": "+mod::titleflow::gateWhyText(r.why)+"\n").c_str());
+            if(step.triggerLoad){
+                if(config.titleFlowApply){
+                    const bool ok=mod::titleflow::titleLoad(*sampler,step.loadSpec);
+                    note((std::string("TITLEFLOW synchronized load nonce ")+std::to_string(step.loadNonce)+" slot "+std::to_string(step.loadSpec.type)+" "+std::to_string(step.loadSpec.index)+(ok?": asked the game to load\n":": title load not ready\n")).c_str());
+                }else note(("TITLEFLOW would load slot "+std::to_string(step.loadSpec.type)+" "+std::to_string(step.loadSpec.index)+" (nonce "+std::to_string(step.loadNonce)+"; title_flow_apply is off)\n").c_str());
+            }
+            if(step.triggerNewGame){
+                if(config.titleFlowApply){
+                    std::string why;
+                    const bool ok=mod::titleflow::startNewGameNative(*sampler,step.newGameDifficulty,why);
+                    note((std::string("TITLEFLOW synchronized New Game nonce ")+std::to_string(step.newGameNonce)+" difficulty "+std::to_string(step.newGameDifficulty)+(ok?": started\n":(": native starter unavailable ("+why+") — start New Game manually on the title screen\n"))).c_str());
+                }else note(("TITLEFLOW would start New Game (nonce "+std::to_string(step.newGameNonce)+" difficulty "+std::to_string(step.newGameDifficulty)+"; title_flow_apply is off)\n").c_str());
+            }
+        }
         const auto orders=inWorld?orderSnap.orders(*sampler,sampler->base,now):std::vector<mod::orders::Order>{};
         // ---- The order gate.
         if(config.orderGate){
@@ -124,6 +165,35 @@ namespace mod_runtime {
             long id=-1;in>>id;
             if(id<0||id>0xffffff){note("ROOM roomwake refused: expected a room id\n");return;}
             note(mod::titleflow::roomWake(*sampler,uint32_t(id))?("ROOM roomwake "+std::to_string(id)+": called (from the open world this does not load the room)\n").c_str():"ROOM roomwake: the game's function differs\n");}
+        else if(verb=="titleflow"){
+            std::string sub;in>>sub;const double nowMs=double(mod::nowMs());
+            if(sub.empty()||sub=="status"){
+                note(("TITLEFLOW status: "+tfCoord.describe(nowMs)+" apply="+(config.titleFlowApply?"1":"0")+" gate_hook="+(mod::titleflow::titleGateInstalled()?"1":"0")+"\n").c_str());
+                return;
+            }
+            if(!config.titleFlow){note("TITLEFLOW lab refused: title_flow is off\n");return;}
+            auto diffArg=[&]()->int{
+                int d=-1;if(in>>d)return d;
+                if(auto cur=mod::settingsmatch::readDifficulty(*sampler))return *cur;
+                return 2;
+            };
+            std::string err;
+            if(sub=="ready"){int d=diffArg();err=d<0||d>4?"difficulty must be 0..4":tfCoord.readyNewGame(uint8_t(d),nowMs);}
+            else if(sub=="newgame"){int d=diffArg();err=d<0||d>4?"difficulty must be 0..4":tfCoord.startNewGame(uint8_t(d),nowMs);}
+            else if(sub=="gate"){err=tfCoord.gateLoad(nowMs);}
+            else if(sub=="allow"){
+                std::string rest;std::getline(in,rest);
+                auto first=rest.find_first_not_of(" \t");
+                if(first==std::string::npos||rest.substr(first)=="any")err=tfCoord.allowLoad(std::nullopt,nowMs);
+                else if(rest.substr(first)=="continue")err=tfCoord.allowLoad(mod::titleflow::ContinueSpec,nowMs);
+                else if(auto sp=mod::titleflow::parse(rest))err=tfCoord.allowLoad(*sp,nowMs);
+                else err="expected continue, any, or TYPE INDEX";
+            }else if(sub=="cancel"){err=tfCoord.cancel(nowMs);}
+            else err="expected status, ready [DIFF], newgame [DIFF], gate, allow [continue|any|TYPE INDEX], or cancel";
+            if(!err.empty()){note(("TITLEFLOW lab refused: "+err+"\n").c_str());return;}
+            ssAt=0;   // run tickStorySmall on the next game tick to publish the gate, send events and dispatch any trigger
+            note(("TITLEFLOW lab "+sub+": "+tfCoord.describe(nowMs)+"\n").c_str());
+        }
         else if(verb=="orderhide"){
             long id=-1,hide=-1;in>>id>>hide;
             if(id<1||hide<0||hide>1){note("ORDERHIDE lab refused: expected ORDER 0|1\n");return;}

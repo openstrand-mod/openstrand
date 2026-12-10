@@ -401,9 +401,9 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
     if(!me)return noticeTokenRefused();
     Value d;try{d=json::parseBody(body);}catch(const std::exception&){return refuse(400,"event","not JSON");}
     const std::string kind=d.get("kind").string();
-    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","caseready","finishask","finishvote","replay","bosslife","supply","voidout","wear","cutscene","timer","cutplan","step","fact","orderclaim","orderhide","setting","subtitle"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||
+    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","caseready","finishask","finishvote","replay","bosslife","supply","voidout","wear","cutscene","timer","cutplan","step","fact","orderclaim","orderhide","setting","subtitle","titleflow"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||
         d.get("value").integer()>(storycases::finishKind(kind)?storycases::NonceMax:kind=="fact"?storyfacts::ValueMax:1000))
-        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, caseready, finishask, finishvote, replay, bosslife, supply, voidout, wear, cutscene, timer, cutplan, step, fact, orderclaim, orderhide, setting or subtitle, an integer key, a value 0..1000 (a fact: 0..1000000)");
+        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, caseready, finishask, finishvote, replay, bosslife, supply, voidout, wear, cutscene, timer, cutplan, step, fact, orderclaim, orderhide, setting, subtitle or titleflow, an integer key, a value 0..1000 (a fact: 0..1000000)");
     const int64_t key=d.get("key").integer(),value=d.get("value").integer();
     // An order taken together (README, "Orders taken together"): kept per party, with where it was taken and what a
     // unit's hand-in left in its row; the rule `cargo` decides.
@@ -572,6 +572,34 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
         says.push_back(now);
 #endif
     }
+    // Shared-story title flow (B9, world/orderflags.h, docs/reference/features/title-flow.md): synchronized New Game and
+    // Continue/Load gating on the title screen. Gated by story_save=on and cargo=on; when the server has an owner, only
+    // the owner may post leader phases (StartNewGame, GateLoad, AllowLoad). One entry per (session key, player).
+    if(kind=="titleflow"){
+#ifndef MUTANT_TITLEFLOW_RULE
+        if(policy_.storySave!="on"||policy_.cargo!="on")return refuse(403,"titleflow-off","shared title flow is off on this server (story_save and cargo must be on)");
+#endif
+        const Value& v=d.get("data");
+        if(v.kind()!=json::Value::Array||v.items().size()!=4)return refuse(400,"titleflow","a session key, phase 0..5 and four whole numbers [nonce, difficulty, save_type, save_index] are needed");
+        for(auto& x:v.items()){if(!x.isInt())return refuse(400,"titleflow","titleflow data must be four whole numbers");data.push_back(double(x.integer()));}
+#ifndef MUTANT_TITLEFLOW_DATA
+        if(!orderflags::titleValid(key,value,data))return refuse(400,"titleflow","a bounded session key, phase 0..5 and valid [nonce, difficulty, save_type, save_index] are needed");
+#endif
+        const bool leader=!owner_.empty()&&me->key==owner_;
+#ifndef MUTANT_TITLEFLOW_LEADER
+        if(!owner_.empty()&&orderflags::titleLeaderPhase(value)&&!leader)return refuse(403,"titleflow-leader","only the server host may start or gate the group from the title screen");
+#endif
+#ifndef MUTANT_TITLEFLOW_PARTY
+        party=supplyParty(me->id);
+#else
+        party=d.get("party").isInt()?d.get("party").integer():supplyParty(me->id);
+#endif
+#ifndef MUTANT_TITLEFLOW_FLOOD
+        auto& says=titleSays_[me->id];while(!says.empty()&&now-says.front()>=orderflags::SayWindowSeconds)says.pop_front();
+        if(says.size()>=orderflags::TitleBurst)return refuse(429,"titleflow-flood","you say title flow states too fast");
+        says.push_back(now);
+#endif
+    }
     // A story cutscene plan (mod/cutfollow.h): the leader's cutscene row, how it started and where he stands; the others' games
     // start the same cutscene. The rule `cutscene_skip` decides (each: every player has his own cutscenes).
     if(kind=="cutplan"){
@@ -645,7 +673,7 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
 #ifndef MUTANT_EVENTS_OFF
     // A structure's level, what was put into it and its wear follow the structure (shared as the policy shares it);
     // orders the cargo rule; the others are the enemies' rule.
-    if(kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&kind!="timer"&&kind!="cutplan"&&kind!="step"&&kind!="fact"&&kind!="orderclaim"&&kind!="orderhide"&&kind!="setting"&&kind!="subtitle"&&!orderKind(kind)&&policy_.enemies!="on")return refuse(403,"enemies-off","enemies are each player's own on this server");
+    if(kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&kind!="timer"&&kind!="cutplan"&&kind!="step"&&kind!="fact"&&kind!="orderclaim"&&kind!="orderhide"&&kind!="setting"&&kind!="subtitle"&&kind!="titleflow"&&!orderKind(kind)&&policy_.enemies!="on")return refuse(403,"enemies-off","enemies are each player's own on this server");
 #endif
     if(kind=="voidout"){
         for(auto& x:d.get("place").items())place.push_back(x.real(std::nan("")));
@@ -705,6 +733,21 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
 #endif
         auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=++stamps_;e.data=data;
         Value out=Value::object();out.set("format",1);return ok(out);
+    }
+    if(kind=="titleflow"){
+        size_t mine=0;for(auto& e:events_)if(std::get<0>(e.first)=="titleflow"&&e.second.by==me->id)++mine;
+#ifndef MUTANT_TITLEFLOW_UNLIMITED
+        if(found==events_.end()&&mine>=orderflags::TitlePerPlayer)return refuse(429,"titleflow-limit","you are in too many title flow sessions at once");
+#endif
+        if(found!=events_.end()&&found->second.by==me->id&&found->second.data.size()==4){
+#ifndef MUTANT_TITLEFLOW_STALE
+            if(value!=orderflags::TitleIdle&&int64_t(data[0])<int64_t(found->second.data[0]))return refuse(409,"titleflow-stale","an older title flow nonce was ignored");
+#endif
+            // Idempotent heartbeat / repeat of identical state: refresh expiry without bumping stamp.
+            if(found->second.value==value&&found->second.data==data){found->second.at=now;Value out=Value::object();out.set("format",1);out.set("leader",!owner_.empty()&&me->key==owner_);return ok(out);}
+        }else if(found!=events_.end()&&found->second.by!=me->id){return refuse(409,"titleflow-party","this title flow entry belongs to another player");}
+        auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=++stamps_;e.data=data;
+        Value out=Value::object();out.set("format",1);out.set("leader",!owner_.empty()&&me->key==owner_);return ok(out);
     }
     if(kind=="orderclaim"||kind=="orderhide"||kind=="setting"||kind=="subtitle"){
         const size_t most=kind=="orderclaim"?orderflags::ClaimPerPlayer:kind=="orderhide"?orderflags::HidePerPlayer:kind=="setting"?orderflags::SettingPerPlayer:orderflags::SubtitlePerPlayer;
@@ -912,7 +955,7 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
     Value list=Value::array();uint64_t cursor=stamps_;bool more=false;
     for(auto it:ordered){const auto& e=*it;
         const std::string& kind=std::get<0>(e.first);
-        if(orderKind(kind)?!orders:(!on&&kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&kind!="timer"&&kind!="cutplan"&&kind!="step"&&kind!="fact"&&kind!="orderclaim"&&kind!="orderhide"&&kind!="setting"&&kind!="subtitle"))continue;
+        if(orderKind(kind)?!orders:(!on&&kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&kind!="timer"&&kind!="cutplan"&&kind!="step"&&kind!="fact"&&kind!="orderclaim"&&kind!="orderhide"&&kind!="setting"&&kind!="subtitle"&&kind!="titleflow"))continue;
 #ifndef MUTANT_CUTPLAN_READ_RULE
         if(kind=="cutplan"&&policy_.cutsceneSkip=="each")continue;
 #endif
@@ -924,6 +967,9 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
 #endif
 #ifndef MUTANT_ORDERFLAGS_READ_RULE
         if((kind=="orderclaim"||kind=="orderhide")&&!orders)continue;
+#endif
+#ifndef MUTANT_TITLEFLOW_READ_RULE
+        if(kind=="titleflow"&&(policy_.storySave!="on"||!orders))continue;
 #endif
 #ifndef MUTANT_CUTSCENE_READ_RULE
         if(kind=="cutscene"&&policy_.cutsceneSkip=="each")continue;
@@ -943,6 +989,9 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
 #endif
 #ifndef MUTANT_ORDERFLAGS_OWN
            &&kind!="orderclaim"   // a claimant hears his own claim too: the holder is worked out from every claim
+#endif
+#ifndef MUTANT_TITLEFLOW_OWN
+           &&kind!="titleflow"    // a participant hears his own title state too (confirms party and server-verified leader)
 #endif
 #ifdef MUTANT_TIMER_OWN
            &&kind!="timer"
@@ -987,6 +1036,16 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
             v.set("party",std::get<2>(e.first));v.set("age",std::max<int64_t>(0,now-e.second.at));v.set("stamp",int64_t(e.second.stamp));
             if(auto* player=playerById(e.second.by))v.set("name",player->name);
             if(kind=="cutplan"){Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}}
+        if(kind=="titleflow"){
+            v.set("party",std::get<2>(e.first));v.set("age",std::max<int64_t>(0,now-e.second.at));v.set("stamp",int64_t(e.second.stamp));v.set("own",e.second.by==myId);
+            const Player* by=playerById(e.second.by);
+            if(by)v.set("name",by->name);
+#ifndef MUTANT_TITLEFLOW_READ_LEADER
+            v.set("leader",by&&!owner_.empty()&&by->key==owner_);
+#else
+            v.set("leader",true);
+#endif
+            Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}
         if(kind=="orderclaim"||kind=="orderhide"||kind=="setting"||kind=="subtitle"){
             v.set("party",std::get<2>(e.first));v.set("age",std::max<int64_t>(0,now-e.second.at));v.set("stamp",int64_t(e.second.stamp));v.set("own",e.second.by==myId);
             if(auto* player=playerById(e.second.by))v.set("name",player->name);

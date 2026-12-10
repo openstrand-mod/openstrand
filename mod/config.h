@@ -185,6 +185,7 @@ struct Config {
     bool settingMatch=true;                       // setting_match: the difficulty said and compared, a warning only (settingsmatch.h)
     bool subtitleRelay=true,subtitleRelayApply=false;   // subtitle_relay, subtitle_relay_apply: the subtitles shown here said to the group, the group's shown here (subrelay.h)
     std::string autoLoad;bool skipLogos=false;    // auto_load "TYPE INDEX", skip_logos: the title load and the boot-logo skip (titleflow.h)
+    bool titleFlow=false,titleFlowApply=false;std::string titleFlowSession;   // title_flow, title_flow_apply, title_flow_session: opt-in B9 shared-story title flow (titleflow.h)
     bool storyTimers=true;         // story_timers: the mission event timers kept in step through the server, the order's leader as the authority (ordertimers.h)
     bool cutsceneTogether=false;   // cutscene_together: a cutscene waits for the players near, up to the vote seconds
     bool groupRoads=false;       // group_roads: the others' paver materials the server names given into this game's pavers (roadshare.h)     // group_enemies: MULEs down and camps alarmed shared through the server (groupevents.h)      // others_carts: the floating carriers other players tow, sent and shown (carts.h)   // others_vehicles: other players' trucks and bikes shown, and ridden along (othervehicles.h)

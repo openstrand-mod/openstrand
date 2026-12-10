@@ -1,28 +1,196 @@
 #pragma once
-// The title load as a "load this save" path (config `auto_load`, lab verb `titleload`; docs/reference/features/title-flow.md).
-// The game's title load 0x142624A70(app, type, index) loads one save slot as the title menu does; app is the pointer at image+0x7BE6330.
-// ContinueLastSave (auto_continue.h) loads the newest save; this names the slot. The call, the splash skip (`skip_logos`, off by
-// default: for test copies) and their addresses come from Stranded Together (TrollTaylor/stranded-together@937adbe,
-// native/mod/quickstart.cpp, title_wait.cpp), checked against this build. Pure: the spec parse and the splash decision.
-#include "gamelayout.h"
+// Title flow (B9; docs/reference/features/title-flow.md):
+//   1. Direct title load (`auto_load`, lab verb `titleload`) via 0x142624A70(app, type, index), where app is the static
+//      application object at image+0x7BE6330 (same target and argument as Application_sExportedContinueLastSave 0x142642A00).
+//   2. Boot-logo skip (`skip_logos`, off by default: for test copies), patching splash page update vtable 0x3E94988 slot 14.
+//   3. Private room wake (`roomwake ID`) via WakeupPrivateRoomStateById 0x1433CA730.
+//   4. Opt-in shared-playthrough title flow (`title_flow`, `title_flow_apply`, `title_flow_session`, all off by default):
+//      synchronized New Game coordination and Continue/Load gating over `/coop/events` kind `titleflow` (world/orderflags.h).
+//      - Preserves the existing launcher/title and per-player saves whenever `title_flow` is off.
+//      - Continue/Load gating uses a verified Rel5 detour on 0x142624A70 (first 6 bytes: push rsi; push r12; push r15) behind
+//        `title_flow_apply`, with thread-local Bypass for the mod's own authorized calls.
+//      - Synchronized New Game coordinates readiness, difficulty, monotonic nonce and leader authority through the server;
+//        the native New Game entry point (`StartNewGame` / `DSUITitleMenuFunction`) is NOT yet pinned for build 13300582,
+//        so `startNewGameNative` fails closed with the exact missing prerequisite until an RE session pins that RVA.
+//
+// Title load 0x142624A70, splash skip, room wake, and the title-wait / synchronized New Game concepts come from Stranded
+// Together (TrollTaylor/stranded-together@937adbe, native/mod/quickstart.cpp, title_wait.cpp, newgame_together.cpp,
+// room_together.cpp), checked against build 13300582 and re-made for N-player server authority (CREDITS.md).
+#include "codepatch.h"
 #include "discovery.h"
+#include "gamelayout.h"
+#include "groupevents.h"
+#include "ui.h"
+#include "../world/orderflags.h"
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
+#include <vector>
 namespace mod::titleflow {
 constexpr uint64_t LoadRva=0x2624a70,AppGlobalRva=0x7be6330,SplashVtableRva=0x3e94988,SplashSlot=14,SetFocusRva=0x1b4e7d0,PageFinishedRva=0x1b1eb60,DialogFlagRva=0x5558f78;
-struct Spec {uint32_t type=0,index=0;};
+constexpr uint64_t RoomWakeRva=0x33ca730,MenuSysGlobalRva=game::Menu::Slot,SplashUpdateRva=0x3278770,SplashState=0xa0,SplashNext=0xa1,SplashEndTag=0xa8;
+constexpr int CommonDialogPageId=6,TitlePageId=8,SaveLoadPageId=17;   // EDSUIMenuPageId: CommonDialogueMenu, TitleMenu, SaveDataLoadMenu (ui.h)
+constexpr size_t LoadPrologueBytes=6;             // 40 56 41 54 41 57 (push rsi; push r12; push r15)
+
+struct Spec {
+    uint32_t type=0,index=0;
+    bool operator==(const Spec& o) const {return type==o.type&&index==o.index;}
+    bool operator!=(const Spec& o) const {return !(*this==o);}
+};
+// ContinueLastSave arguments passed by Application_sExportedContinueLastSave (0x2642a00 -> 0x2624a70).
+constexpr Spec ContinueSpec{uint32_t(world::orderflags::TitleSaveContinueType),uint32_t(world::orderflags::TitleSaveContinueIndex)};
+
 // "TYPE INDEX" (decimal, one space or comma between): type 0..15, index 0..999. Empty or malformed: nothing (no hard refusal, a warning).
 std::optional<Spec> parse(const std::string&);
 // The splash's update, from state 0 with the next state 1, with no dialog open: the logos are skipped once.
 bool skipSplash(bool enabled,int state,int next,bool dialogOpen);
-// ---- The game (Windows; elsewhere these throw or return false). Game thread unless said.
-constexpr uint64_t RoomWakeRva=0x33ca730,MenuSysGlobalRva=game::Menu::Slot,SplashUpdateRva=0x3278770,SplashState=0xa0,SplashNext=0xa1,SplashEndTag=0xa8;
-// "" when the title load's first bytes and the app global are as pinned, else why not.
+// True when the UI is on the title screen (TitleMenu, SaveDataLoadMenu, or an in-title confirmation dialog) and not in the world.
+bool isTitleUi(const ui::State&,bool inWorld,bool wasOnTitle=false);
+// Deterministic 52-bit session key from `title_flow_session` (empty -> TitleDefaultKey = 1).
+int64_t sessionKeyOf(const std::string& sessionName);
+
+// ---- Continue/Load gate (pure decision + published hook view) ---------------------------------------------------------
+enum class GateWhy : uint8_t {Own,Off,InWorld,Allowed,WaitingForLeader,NewGameActive,WrongSlot};
+const char* gateWhyText(GateWhy);
+struct LoadInput {
+    bool own=false;                    // mod's own call (Bypass)
+    bool enabled=false;                // title_flow is explicitly enabled
+    bool inWorld=false;                // porter is in the world (title gate never touches in-world reloads)
+    bool gating=false;                 // shared title gate is holding Continue/Load
+    bool allowed=true;                 // leader released Continue/Load (or this player is the leader)
+    bool newGameArmed=false;           // synchronized New Game is active/armed
+    std::optional<Spec> requiredSlot;  // when set, only this exact slot is permitted
+    Spec requested{};                  // slot requested by the game's 0x2624a70 call
+};
+struct GateVerdict {bool allow=true;GateWhy why=GateWhy::Off;};
+GateVerdict decideLoad(const LoadInput&);
+
+struct GateView {
+    bool enabled=false,inWorld=false,gating=false,allowed=true,newGameArmed=false;
+    std::optional<Spec> requiredSlot;
+};
+void publishGate(GateView);
+inline int& bypassHere(){thread_local int n=0;return n;}
+struct Bypass {Bypass(){++bypassHere();}~Bypass(){--bypassHere();}Bypass(const Bypass&)=delete;Bypass& operator=(const Bypass&)=delete;};
+GateVerdict checkLoad(uint32_t type,uint32_t index,double nowMs);
+struct LoadRefusal {Spec requested{};GateWhy why=GateWhy::WaitingForLeader;double at=0;};
+std::vector<LoadRefusal> takeLoadRefusals();
+struct GateCounts {uint64_t checked=0,refused=0;};
+GateCounts gateCounts();
+void resetGateCounts();
+
+// ---- B9 Coordinator (pure N-player state machine; no clock, no I/O) ---------------------------------------------------
+using Phase=world::orderflags::TitlePhase;
+const char* phaseName(Phase);
+constexpr double RenewMs=double(world::orderflags::TitleRenewSeconds)*1000.0;
+constexpr double KeepMs=double(world::orderflags::TitleKeepSeconds)*1000.0;
+constexpr size_t MaxPeers=64;
+
+groupevents::Event toEvent(int64_t sessionKey,Phase phase,uint32_t nonce,uint8_t difficulty,uint16_t saveType,uint16_t saveIndex);
+
+struct PeerState {
+    int64_t party=0;
+    std::string name;
+    Phase phase=world::orderflags::TitleIdle;
+    uint32_t nonce=0;
+    uint8_t difficulty=uint8_t(world::orderflags::TitleDiffNone);
+    uint16_t saveType=uint16_t(world::orderflags::TitleSaveTypeNone);
+    uint16_t saveIndex=uint16_t(world::orderflags::TitleSaveIndexNone);
+    bool leader=false;
+    uint64_t stamp=0;
+    double heardAt=0;
+};
+
+class Coordinator {
+public:
+    struct Step {
+        std::vector<groupevents::Event> say;
+        std::vector<std::string> log;
+        bool triggerNewGame=false;
+        uint8_t newGameDifficulty=2;
+        uint32_t newGameNonce=0;
+        bool triggerLoad=false;
+        Spec loadSpec{};
+        uint32_t loadNonce=0;
+        GateView gate{};
+    };
+    explicit Coordinator(bool enabled=false,int64_t sessionKey=world::orderflags::TitleDefaultKey);
+    void configure(bool enabled,int64_t sessionKey);
+    bool enabled() const {return enabled_;}
+    int64_t sessionKey() const {return sessionKey_;}
+    void setMe(int64_t party){if(party>0)me_=party;}
+    void setLeader(bool yes){isLeader_=yes;if(yes)sawOwner_=true;}
+    bool isLeader() const {return isLeader_;}
+    bool sawOwner() const {return sawOwner_;}
+    Phase phase() const {return localPhase_;}
+    uint32_t nonce() const {return localNonce_;}
+    size_t peerCount() const {return peers_.size();}
+    size_t readyCount() const;
+    const std::map<int64_t,PeerState>& peers() const {return peers_;}
+
+    // Process one server event of kind `titleflow`. Foreign, stale, malformed or unauthorized events are harmlessly ignored.
+    void hear(const groupevents::Event&,double nowMs);
+    // The server process epoch (the prefix of an events answer's version): a different one means the server restarted, so
+    // the peers and the local title phase it knew are gone. The session key and the opt-in stay.
+    void hearEpoch(const std::string& epoch);
+
+    // Local actions (all idempotent; refused cleanly when disabled, in-world, or unauthorized).
+    std::string readyNewGame(uint8_t difficulty,double nowMs,uint32_t nonce=0);
+    std::string startNewGame(uint8_t difficulty,double nowMs);
+    std::string gateLoad(double nowMs);
+    std::string allowLoad(std::optional<Spec> slot,double nowMs);
+    std::string cancel(double nowMs);
+
+    // Advance one tick on the game thread.
+    Step step(bool onTitle,bool inWorld,double nowMs);
+    std::string describe(double nowMs) const;
+private:
+    uint32_t highestHeardNonce() const;
+    const PeerState* activeDirective(double nowMs) const;
+    void prunePeers(double nowMs);
+    void emitLocal(Step& out,double nowMs);
+
+    bool enabled_=false;
+    int64_t sessionKey_=world::orderflags::TitleDefaultKey;
+    int64_t me_=0;
+    bool isLeader_=false,sawOwner_=false;
+    bool onTitle_=false,inWorld_=false;
+    Phase localPhase_=world::orderflags::TitleIdle;
+    uint32_t localNonce_=0;
+    uint8_t localDifficulty_=uint8_t(world::orderflags::TitleDiffNone);
+    uint16_t localSaveType_=uint16_t(world::orderflags::TitleSaveTypeNone);
+    uint16_t localSaveIndex_=uint16_t(world::orderflags::TitleSaveIndexNone);
+    double lastSaidAt_=-1e9;
+    bool dirty_=false;
+    uint32_t executedNewGameNonce_=0;
+    uint32_t executedLoadNonce_=0;
+    uint32_t cancelledNonce_=0;
+    uint32_t notedNewGameNonce_=0;
+    std::string epoch_;              // the server process the state above came from ("" before the first answer)
+    bool epochReset_=false;          // the next step says a restart was seen
+    std::map<int64_t,PeerState> peers_;
+};
+
+// ---- Pure detour builder for LoadRva (testable on fake memory without Windows) ----------------------------------------
+bool buildLoadDetour(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,uint64_t base,uint64_t hook,uint64_t& entry,std::string& why);
+
+// ---- The game (Windows; elsewhere these return false or a reason). Game thread unless said. ---------------------------
+// "" when the title load's first bytes are as pinned, else why not.
 std::string verifyLoad(const discovery::Sampler&);
-// Load the save slot as the title menu does. False: the app object is not there yet (the title is not up).
+// Load the save slot as the title menu does. False: not at title (GameModule != null), app not initialized, or pins differ.
 bool titleLoad(const discovery::Sampler&,const Spec&);
+// Continue/Load gate detour on LoadRva (0x2624a70). Idempotent; only installed when `title_flow` and `title_flow_apply` are on.
+std::string installTitleGate(discovery::Sampler&);
+void uninstallTitleGate();
+bool titleGateInstalled();
+
+// Native New Game starter seam: currently fails closed because build 13300582's StartNewGame / DSUITitleMenuFunction RVA
+// is not yet pinned in mod/game_offsets.md.
+std::string verifyNewGame(const discovery::Sampler&);
+bool startNewGameNative(const discovery::Sampler&,uint8_t difficulty,std::string& why);
+
 // WakeupPrivateRoomStateById(id): sets the room record's wake bit and starts its flow. From the open world it does not load the room.
 std::string verifyRoom(const discovery::Sampler&);
 bool roomWake(const discovery::Sampler&,uint32_t id);

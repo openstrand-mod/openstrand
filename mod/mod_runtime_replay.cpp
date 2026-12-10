@@ -350,7 +350,7 @@ namespace mod_runtime {
             if(config.cutsceneFollow)cfReads.push_back(a);
             if(config.storySteps)stepReads.push_back(a);
             if(config.storyFacts)sfReads.push_back(a);
-            if(config.orderGate||config.orderHide||config.settingMatch||config.subtitleRelay)ssReads.push_back(a);
+            if(config.orderGate||config.orderHide||config.settingMatch||config.subtitleRelay||config.titleFlow)ssReads.push_back(a);
             if(config.groupZiplines)zipReads.push_back(a);
             if(config.groupEnemies)enemyReads.push_back(std::move(a));}
         auto cap=[](std::vector<mod::groupevents::Answer>& v){if(v.size()>32)v.erase(v.begin(),v.end()-32);};   // a consumer that cannot take them yet

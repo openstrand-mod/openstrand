@@ -14329,7 +14329,7 @@ functions marked c). Status: built into mod.dll; checked offline only, nothing h
 | 0x33423d0 | hidden getter: `info+0x30` bit 19 | pinned in orderhide.cpp (c) |
 | 0x3344ce0 | hidden setter(info, hide); refreshes markers when "hidden or not active" changes | pinned, called through `orderhide::nativeSet` (c) |
 | 0x33e1270 | destination marker refresh, called by the setter | pinned |
-| 0x2624a70 | title load(app, type, index), app = `[image+0x7be6330]` | bytes verified; called by `auto_load` and the lab verb `titleload` (titleflow.cpp); built, not run |
+| 0x2624a70 | title load(app, type, index), app = `image+0x7be6330` (same target and static app arg as `0x2642a00` `Application_sExportedContinueLastSave`, guarded by `*(image+0x7be6318)==0`) | bytes verified (first 6 bytes `40 56 41 54 41 57` = `push rsi; push r12; push r15`, no RIP-relative bytes); called by `auto_load` / `titleload` and Rel5-detoured for Continue/Load gating under `title_flow_apply` (`titleflow.cpp`); built, not run. Native New Game starter (`StartNewGame` / `DSUITitleMenuFunction`) is not yet pinned for build 13300582. |
 | 0x3278770 | splash update, vtable 0x3e94988 slot 14 | vtable slot verified; slot patched to a stub that does the game's own skip once, only with `skip_logos`; built, not run |
 | 0x141b4e7d0 / 0x141b1eb60 | SetFocus / PageFinished the splash skip calls | partner signatures match |
 | 0x33ca730 | WakeupPrivateRoomStateById(id): finds the room record (0x2c57350), sets +0xa8 bit 1, calls 0x3411c30 (c) | verified; lab verb `roomwake ID`; from the open world it does not load the room (needs the area change, B3); built, not run |

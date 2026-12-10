@@ -271,16 +271,16 @@ needs = "two-pcs"
 
 [[feature]]
 id = "title-flow"
-name = "Title flow: load a named save, skip the boot logos, wake a private room (lab)"
+name = "Title flow: load a named save, skip the boot logos, wake a private room, and opt-in shared-playthrough title flow"
 pillar = "story"
 variant = ["shared"]
 area = "story"
-keys = ["auto_load", "skip_logos"]
+keys = ["auto_load", "skip_logos", "title_flow", "title_flow_apply", "title_flow_session"]
 status = "In development"
 record = "docs/reference/features/title-flow.md#live-checks"
 next = "live-test"
-task = "Start a test copy with auto_load set and skip_logos on and check it reaches the save with no menu input; run the lab verbs titleload and roomwake; the spec parse and the splash decision are tested without a game, the title load 0x142624A70, the splash hook and 0x1433CA730 have not been called in one."
-test = "Setup: a test copy with `\"auto_load\":\"0 0\"` and `\"skip_logos\":true`. Do: launch it. Expect: `TITLE boot-logo skip installed`, no logos, `TITLE auto_load: asked the game to load the save`, the game in the world; `roomwake ID` logs `ROOM roomwake`."
+task = "Start a test copy with auto_load set and skip_logos on and check it reaches the save with no menu input; run titleload, roomwake and titleflow (Continue/Load gating via 0x142624A70 detour under title_flow_apply); pin build 13300582's native StartNewGame / DSUITitleMenuFunction RVA to enable automatic New Game launch."
+test = "Setup: two test copies on a friends server (`story_save=on`, `cargo=on`) with `title_flow` and `title_flow_apply` on, plus a copy with `\"auto_load\":\"0 0\"` and `\"skip_logos\":true`. Do: launch and test `titleflow gate` / `titleflow allow continue` on the title screen, and `roomwake ID`. Expect: `TITLE boot-logo skip installed`, `TITLEFLOW Continue/Load gate detour installed`, guest Continue/Load refused while gated and loaded once released."
 needs = "game"
 
 [[feature]]

@@ -1,16 +1,183 @@
-// Title flow, difficulty match and subtitle relay rules (titleflow.h, settingsmatch.h, subrelay.h), without a game.
+// Title flow (B9), difficulty match and subtitle relay rules (titleflow.h, settingsmatch.h, subrelay.h), without a game.
 #include "titleflow.h"
 #include "settingsmatch.h"
 #include "subrelay.h"
+#include "codepatch_fake.h"
 #include "../common/test_support.h"
+#include <cstring>
+#include <map>
 using mod::groupevents::Event;
+namespace of=world::orderflags;
+
 static void title(){
     using namespace mod::titleflow;
     auto a=parse("3 12");CHECK(a&&a->type==3&&a->index==12);
     CHECK(parse(" 0,0 ")&&parse("15 999"));
     CHECK(!parse("")&&!parse("3")&&!parse("16 1")&&!parse("1 1000")&&!parse("a b")&&!parse("1 2 3")&&!parse("-1 2")&&!parse("99999999999 1"));
     CHECK(skipSplash(true,0,1,false)&&!skipSplash(false,0,1,false)&&!skipSplash(true,1,1,false)&&!skipSplash(true,0,2,false)&&!skipSplash(true,0,1,true));
+    // Session key hashing: empty -> default key 1; named -> deterministic 52-bit key != 1.
+    CHECK(sessionKeyOf("")==of::TitleDefaultKey);
+    const int64_t ka=sessionKeyOf("camp-a"),kb=sessionKeyOf("camp-b");
+    CHECK(ka>=1&&ka<=of::TitleKeyMost&&ka==sessionKeyOf("camp-a")&&ka!=kb&&ka!=of::TitleDefaultKey);
+    // Title UI classification: TitleMenu and SaveDataLoadMenu only, plus CommonDialogueMenu while already on title; never in world.
+    mod::ui::State u;u.menuKnown=true;u.page=0x1000;
+    u.pageId=TitlePageId;CHECK(isTitleUi(u,false,false)&&!isTitleUi(u,true,true));
+    u.pageId=SaveLoadPageId;CHECK(isTitleUi(u,false,false)&&!isTitleUi(u,true,false));
+    u.pageId=9;CHECK(!isTitleUi(u,false,false)&&!isTitleUi(u,false,true));   // SplashScreenMenu
+    u.pageId=7;CHECK(!isTitleUi(u,false,true));                              // LoadingScreenMenu
+    u.pageId=CommonDialogPageId;CHECK(!isTitleUi(u,false,false)&&isTitleUi(u,false,true)&&!isTitleUi(u,true,true));
+    // Native New Game prerequisite is explicitly reported (fails closed without unverified RVA).
+    mod::discovery::Sampler dummy([](uint64_t,void*,size_t){return false;},0x140000000ull);
+    std::string why;
+    CHECK(!verifyNewGame(dummy).empty()&&!startNewGameNative(dummy,2,why)&&why.find("13300582")!=std::string::npos);
 }
+
+static void titleGate(){
+    using namespace mod::titleflow;
+    // Off by default: Continue/Load always allowed.
+    {LoadInput in;in.enabled=false;in.gating=true;in.allowed=false;in.newGameArmed=true;auto v=decideLoad(in);CHECK(v.allow&&v.why==GateWhy::Off);}
+    // In world: title gate never interferes.
+    {LoadInput in;in.enabled=true;in.inWorld=true;in.gating=true;in.allowed=false;in.newGameArmed=true;auto v=decideLoad(in);CHECK(v.allow&&v.why==GateWhy::InWorld);}
+    // Own bypass always passes.
+    {LoadInput in;in.own=true;in.enabled=true;in.gating=true;in.allowed=false;in.newGameArmed=true;auto v=decideLoad(in);CHECK(v.allow&&v.why==GateWhy::Own);}
+    // New Game active refuses Continue/Load.
+    {LoadInput in;in.enabled=true;in.newGameArmed=true;in.gating=false;in.allowed=true;auto v=decideLoad(in);CHECK(!v.allow&&v.why==GateWhy::NewGameActive);}
+    // Waiting for leader refuses Continue/Load.
+    {LoadInput in;in.enabled=true;in.gating=true;in.allowed=false;auto v=decideLoad(in);CHECK(!v.allow&&v.why==GateWhy::WaitingForLeader);}
+    // Allowed with pinned slot refuses mismatched slot and allows exact slot.
+    {LoadInput in;in.enabled=true;in.gating=false;in.allowed=true;in.requiredSlot=ContinueSpec;in.requested=Spec{1,0};
+     auto v=decideLoad(in);CHECK(!v.allow&&v.why==GateWhy::WrongSlot);
+     in.requested=ContinueSpec;v=decideLoad(in);CHECK(v.allow&&v.why==GateWhy::Allowed);}
+    // Published hook check + Bypass + refusal ring.
+    resetGateCounts();takeLoadRefusals();
+    GateView gv;gv.enabled=true;gv.gating=true;gv.allowed=false;publishGate(gv);
+    CHECK(!checkLoad(15,255,1000).allow);
+    {Bypass guard;CHECK(checkLoad(15,255,1000).allow);}
+    auto refs=takeLoadRefusals();CHECK(refs.size()==1&&refs[0].requested==ContinueSpec&&refs[0].why==GateWhy::WaitingForLeader);
+    auto cnt=gateCounts();CHECK(cnt.checked==2&&cnt.refused==1);
+    publishGate(GateView{});
+}
+
+static void titleDetour(){
+    using namespace mod::titleflow;
+    std::map<uint64_t,uint8_t> bytes;
+    mod::codepatch::MapMemory mem(bytes);
+    mod::hotload::PatchTable table;
+    mod::codepatch::Arena arena(mem,0);
+    // Anchor base near the fake arena so Rel5 stays within 2 GiB on any host.
+    uint8_t* anchor=arena.take(16);CHECK(anchor!=nullptr);
+    const uint64_t base=reinterpret_cast<uint64_t>(anchor)-LoadRva+0x1000;
+    const uint64_t at=base+LoadRva;
+    const uint8_t orig[6]={0x40,0x56,0x41,0x54,0x41,0x57};
+    for(size_t i=0;i<6;++i)bytes[at+i]=orig[i];
+    // Wrong bytes are refused without changing memory.
+    {mod::codepatch::Group g("bad",mem,table);bytes[at]=0x90;uint64_t entry=0;std::string why;
+     CHECK(!buildLoadDetour(g,mem,arena,base,0x12345678,entry,why)&&!why.empty()&&!g.live());
+     bytes[at]=orig[0];}
+    // Valid prologue installs Rel5+NOP and builds a trampoline copying the 6 stolen bytes + Ind14 back to at+6.
+    mod::codepatch::Group g("title load gate",mem,table);
+    uint64_t entry=0;std::string why;
+    CHECK(buildLoadDetour(g,mem,arena,base,reinterpret_cast<uint64_t>(anchor),entry,why)&&why.empty()&&entry!=0&&g.live());
+    CHECK(bytes[at]==0xe9&&bytes[at+5]==0x90);
+    const uint8_t* tramp=reinterpret_cast<const uint8_t*>(entry);
+    CHECK(std::memcmp(tramp,orig,6)==0&&tramp[6]==0xff&&tramp[7]==0x25);
+    uint64_t backTo=0;std::memcpy(&backTo,tramp+12,8);CHECK(backTo==at+6);
+    CHECK(g.restore(why)&&!g.live());
+    for(size_t i=0;i<6;++i)CHECK(bytes[at+i]==orig[i]);
+}
+
+static Event titleMsg(int64_t key,of::TitlePhase phase,uint32_t nonce,int64_t party,bool leader,bool own,uint64_t stamp,int64_t age=0,
+                      uint8_t diff=uint8_t(of::TitleDiffNone),uint16_t sType=uint16_t(of::TitleSaveTypeNone),uint16_t sIdx=uint16_t(of::TitleSaveIndexNone),const char* name="ann"){
+    Event e=mod::titleflow::toEvent(key,phase,nonce,diff,sType,sIdx);
+    e.party=party;e.leader=leader;e.own=own;e.stamp=stamp;e.age=age;e.name=name;
+    return e;
+}
+
+static void titleCoordinator(){
+    using namespace mod::titleflow;
+    const int64_t sess=sessionKeyOf("party-1");
+    // 1. Disabled coordinator preserves existing title/saves completely (no events, no gating).
+    {Coordinator off(false,sess);
+     auto st=off.step(true,false,1000);
+     CHECK(st.say.empty()&&!st.gate.enabled&&!st.gate.gating&&st.gate.allowed&&!st.triggerNewGame&&!st.triggerLoad);
+     CHECK(!off.readyNewGame(2,1000).empty()&&!off.startNewGame(2,1000).empty());}
+
+    // 2. Owned server: host & guest synchronized New Game, opt-in requirement, idempotency, Continue/Load gating.
+    Coordinator host(true,sess),guest(true,sess);
+    host.hear(titleMsg(sess,of::TitleWaiting,0,10,true,true,1),1000);
+    guest.hear(titleMsg(sess,of::TitleWaiting,0,20,false,true,2),1000);
+    guest.hear(titleMsg(sess,of::TitleWaiting,0,10,true,false,1),1000);
+    CHECK(host.isLeader()&&!guest.isLeader()&&guest.sawOwner());
+    // Guest cannot issue leader actions when an owner exists.
+    CHECK(!guest.startNewGame(2,1000).empty()&&!guest.gateLoad(1000).empty()&&!guest.allowLoad(std::nullopt,1000).empty());
+    // Entering title: host is not gated; guest waiting on owned server IS gated before host releases.
+    auto hs=host.step(true,false,1000);CHECK(hs.say.size()==1&&!hs.gate.gating&&hs.gate.allowed);
+    auto gs=guest.step(true,false,1000);CHECK(gs.say.size()==1&&gs.gate.gating&&!gs.gate.allowed);
+    // Foreign session messages are completely harmless.
+    guest.hear(titleMsg(sessionKeyOf("foreign"),of::TitleStartNewGame,9,10,true,false,99,0,4),1100);
+    CHECK(guest.peerCount()==1);
+    // Non-leader attempting to issue StartNewGame/AllowLoad on an owned server is ignored.
+    guest.hear(titleMsg(sess,of::TitleAllowLoad,9,30,false,false,99,0,255,15,255,"eve"),1100);
+    gs=guest.step(true,false,1200);CHECK(gs.gate.gating&&!gs.gate.allowed&&!gs.triggerLoad&&!gs.triggerNewGame);
+    // Host starts synchronized New Game (difficulty 3): fires ONCE on host (idempotent on repeat call & next tick).
+    CHECK(host.startNewGame(3,2000).empty());
+    CHECK(host.startNewGame(3,2000).empty());   // idempotent
+    hs=host.step(true,false,2000);CHECK(hs.triggerNewGame&&hs.newGameDifficulty==3&&hs.newGameNonce==1&&hs.gate.newGameArmed&&hs.say.size()==1);
+    auto hs2=host.step(true,false,2500);CHECK(!hs2.triggerNewGame&&hs2.gate.newGameArmed&&hs2.say.empty());   // idempotent
+    // Stale event (age >= 60 s) is ignored by guest.
+    guest.hear(titleMsg(sess,of::TitleStartNewGame,1,10,true,false,10,60,3),2100);
+    gs=guest.step(true,false,2100);CHECK(!gs.gate.newGameArmed&&!gs.triggerNewGame);
+    // Fresh StartNewGame arrives on guest who has NOT readied yet: Continue/Load is gated, New Game does NOT auto-fire!
+    guest.hear(titleMsg(sess,of::TitleStartNewGame,1,10,true,false,10,0,3),2200);
+    gs=guest.step(true,false,2200);CHECK(gs.gate.newGameArmed&&gs.gate.gating&&!gs.gate.allowed&&!gs.triggerNewGame);
+    // Guest explicitly opts in (readyNewGame) -> fires ONCE with host's difficulty and nonce; idempotent thereafter.
+    CHECK(guest.readyNewGame(3,2300).empty());
+    CHECK(guest.readyNewGame(3,2300).empty());   // idempotent
+    gs=guest.step(true,false,2300);CHECK(gs.triggerNewGame&&gs.newGameDifficulty==3&&gs.newGameNonce==1&&gs.say.size()==1);
+    auto gs2=guest.step(true,false,2400);CHECK(!gs2.triggerNewGame&&gs2.say.empty());
+    // Stale older nonce / older stamp cannot regress peer state.
+    guest.hear(titleMsg(sess,of::TitleAllowLoad,2,10,true,false,20,0,255,15,255),3000);
+    guest.hear(titleMsg(sess,of::TitleGateLoad,1,10,true,false,21),3050);   // older nonce than 2: ignored!
+    guest.hear(titleMsg(sess,of::TitleGateLoad,5,10,true,false,15),3060);   // older stamp than 20: ignored!
+    gs=guest.step(true,false,3100);CHECK(!gs.gate.gating&&gs.gate.allowed&&gs.gate.requiredSlot==ContinueSpec&&gs.triggerLoad&&gs.loadSpec==ContinueSpec&&gs.loadNonce==2);
+    gs2=guest.step(true,false,3200);CHECK(!gs2.triggerLoad);   // idempotent: does not trigger load twice
+    // Cancel advances cancelledNonce so stale pre-cancel AllowLoad/StartNewGame cannot re-arm.
+    CHECK(guest.cancel(4000).empty());
+    guest.hear(titleMsg(sess,of::TitleStartNewGame,2,10,true,false,30,0,1),4050);   // nonce 2 <= cancelledNonce 2: ignored
+    gs=guest.step(true,false,4100);CHECK(!gs.gate.newGameArmed&&!gs.triggerNewGame);
+    // GateLoad from host (nonce 3 > cancelledNonce) gates guest; host itself stays allowed.
+    CHECK(host.gateLoad(5000).empty());
+    hs=host.step(true,false,5000);CHECK(hs.gate.gating&&hs.gate.allowed);
+    guest.hear(titleMsg(sess,of::TitleGateLoad,3,10,true,false,40),5050);
+    gs=guest.step(true,false,5100);CHECK(gs.gate.gating&&!gs.gate.allowed);
+    // Entering world withdraws cleanly once, clears gate, and NEVER triggers New Game or Load during gameplay.
+    guest.hear(titleMsg(sess,of::TitleAllowLoad,4,10,true,false,50,0,255,1,0),6000);
+    gs=guest.step(false,true,6000);CHECK(!gs.gate.gating&&gs.gate.allowed&&!gs.triggerLoad&&!gs.triggerNewGame&&gs.say.size()==1&&gs.say[0].value==of::TitleIdle);
+    gs2=guest.step(false,true,6500);CHECK(gs2.say.empty()&&!gs2.triggerLoad&&!gs2.triggerNewGame);
+    CHECK(guest.describe(6500).find("in_world=1")!=std::string::npos);
+}
+
+static void titleEpoch(){
+    using namespace mod::titleflow;
+    const int64_t sess=sessionKeyOf("epoch-test");
+    Coordinator c(true,sess);
+    c.hearEpoch("srv1");   // the first answer of this process: configure() already started clean
+    c.hear(titleMsg(sess,of::TitleWaiting,0,10,true,true,1),1000);    // own: the leader
+    c.hear(titleMsg(sess,of::TitleWaiting,0,20,false,false,2),1000);  // a peer
+    CHECK(c.isLeader()&&c.sawOwner()&&c.peerCount()==1);
+    auto st=c.step(true,false,1100);
+    for(auto& l:st.log)CHECK(l.find("epoch changed")==std::string::npos);
+    c.hearEpoch("srv1");   // the same server process: nothing is forgotten
+    CHECK(c.peerCount()==1&&c.isLeader()&&c.sawOwner());
+    c.hearEpoch("srv2");   // a restart: its peers, owner and the local title phase are gone
+    CHECK(c.peerCount()==0&&!c.isLeader()&&!c.sawOwner()&&c.phase()==of::TitleIdle);
+    auto restarted=c.step(true,false,1200);
+    bool noted=false;for(auto& l:restarted.log)if(l.find("epoch changed")!=std::string::npos)noted=true;
+    CHECK(noted);
+    auto again=c.step(true,false,1300);   // said once
+    for(auto& l:again.log)CHECK(l.find("epoch changed")==std::string::npos);
+}
+
 static Event setting(int64_t id,int64_t v,int64_t party,const char* name){Event e=mod::settingsmatch::toEvent(id,v);e.party=party;e.name=name;return e;}
 static void match(){
     using namespace mod::settingsmatch;
@@ -37,4 +204,4 @@ static void subs(){
     Event own=e;own.own=true;Book d;CHECK(!d.hear(own,got));
     Event odd=e;odd.data.pop_back();CHECK(!d.hear(odd,got));
 }
-int main(){title();match();subs();std::puts(failures?"storysmall FAILED":"storysmall ok");return failures?1:0;}
+int main(){title();titleGate();titleDetour();titleCoordinator();titleEpoch();match();subs();std::puts(failures?"storysmall FAILED":"storysmall ok");return failures?1:0;}

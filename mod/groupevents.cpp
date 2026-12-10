@@ -25,7 +25,7 @@ Answer parse(const std::string& text){
         a.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(),int64_t(t.groupEventsWaitMinMs),int64_t(t.groupEventsWaitMaxMs)));
         for(auto& e:d.get("events").items()){
             Event v;v.kind=e.get("kind").string();
-            if((v.kind!="mule"&&v.kind!="camp"&&v.kind!="gazer"&&v.kind!="level"&&v.kind!="rain"&&v.kind!="order"&&v.kind!="unit"&&v.kind!="caseready"&&v.kind!="finishask"&&v.kind!="finishvote"&&v.kind!="supply"&&v.kind!="voidout"&&v.kind!="wear"&&v.kind!="cutscene"&&v.kind!="timer"&&v.kind!="cutplan"&&v.kind!="step"&&v.kind!="fact"&&v.kind!="orderclaim"&&v.kind!="orderhide"&&v.kind!="setting"&&v.kind!="subtitle")||!e.get("key").isInt()||!e.get("value").isInt())continue;
+            if((v.kind!="mule"&&v.kind!="camp"&&v.kind!="gazer"&&v.kind!="level"&&v.kind!="rain"&&v.kind!="order"&&v.kind!="unit"&&v.kind!="caseready"&&v.kind!="finishask"&&v.kind!="finishvote"&&v.kind!="supply"&&v.kind!="voidout"&&v.kind!="wear"&&v.kind!="cutscene"&&v.kind!="timer"&&v.kind!="cutplan"&&v.kind!="step"&&v.kind!="fact"&&v.kind!="orderclaim"&&v.kind!="orderhide"&&v.kind!="setting"&&v.kind!="subtitle"&&v.kind!="titleflow")||!e.get("key").isInt()||!e.get("value").isInt())continue;
             v.key=e.get("key").integer();v.value=e.get("value").integer();
             if(v.kind=="supply"){   // groupsupply.h: whose (party) and twelve counts
                 if(!e.get("party").isInt()||e.get("party").integer()<=0)continue;
@@ -41,6 +41,16 @@ Answer parse(const std::string& text){
                 v.name=e.get("name").string();v.age=std::max<int64_t>(0,e.get("age").integer());v.stamp=uint64_t(std::max<int64_t>(0,e.get("stamp").integer()));
                 v.own=e.get("own").boolean();v.leader=e.get("leader").boolean();
                 if(v.key<1||v.value<0||v.name.size()>128||!printable(v.name))continue;}
+            if(v.kind=="titleflow"){   // titleflow.h (B9): shared-story title coordination (server sets party, name, age, stamp, own, leader)
+                namespace of=world::orderflags;
+                if(!e.get("party").isInt()||e.get("party").integer()<=0||v.value<0||e.get("data").items().size()!=4)continue;
+                v.party=e.get("party").integer();v.name=e.get("name").string();v.age=std::max<int64_t>(0,e.get("age").integer());
+                v.stamp=uint64_t(std::max<int64_t>(0,e.get("stamp").integer()));v.own=e.get("own").boolean();v.leader=e.get("leader").boolean();
+                if(v.name.size()>128||!printable(v.name))continue;
+                bool fine=true;
+                for(auto& x:e.get("data").items()){if(!x.isInt()||x.integer()<0||x.integer()>of::TitleNonceMost)fine=false;else v.data.push_back(double(x.integer()));}
+                if(!fine||!of::titleValid(v.key,v.value,v.data))continue;
+            }
             if(v.kind=="orderclaim"||v.kind=="orderhide"||v.kind=="setting"||v.kind=="subtitle"){   // orderflags.h: an order's completion claim and hide state, a setting, a subtitle line (the server sets the party, name, age and order of the stamps)
                 namespace of=world::orderflags;
                 if(!e.get("party").isInt()||e.get("party").integer()<=0||v.value<0)continue;
@@ -95,6 +105,7 @@ std::string body(const Event& e){json::Value v=json::Value::object();v.set("kind
         if(!e.name.empty())v.set("name",e.name);
     }
     if(e.kind=="subtitle"&&e.value==1){v.set("text",e.text);v.set("speaker",e.speaker);json::Value a=json::Value::array();for(double x:e.data)a.push(int64_t(x));v.set("data",a);}   // the server sets the party
+    if(e.kind=="titleflow"){json::Value a=json::Value::array();for(double x:e.data)a.push(int64_t(x));v.set("data",a);return v.dump();}   // the server sets the party and leader
     if(e.kind=="supply"){json::Value a=json::Value::array();for(double x:e.data)a.push(int64_t(x));v.set("data",a);}   // the server sets the party
     if(e.party||finishing||e.kind=="voidout"||e.kind=="wear"||e.kind=="cutscene"||e.kind=="timer"||e.kind=="cutplan"){if(e.party&&!finishing&&e.kind!="cutscene"&&e.kind!="timer"&&e.kind!="cutplan")v.set("party",e.party);   // the server sets a cutscene, timer or plan entry's party
         auto numbers=[&](const char* k,const std::vector<double>& in){if(in.empty())return;json::Value a=json::Value::array();for(double x:in)a.push(std::floor(x)==x&&std::fabs(x)<9e15?json::Value(int64_t(x)):json::Value(x));v.set(k,a);};

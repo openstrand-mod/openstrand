@@ -183,4 +183,93 @@ static void subtitles(){
     Server f;auto fa=f.token("ann");int ok=0;for(int i=0;i<30;++i){if(f.say(fa,subtitle(1+(i%8),1))==200)++ok;}CHECK(ok==20);
     Server k;auto ka=k.token("ann"),kb=k.token("bob");CHECK(k.say(ka,subtitle(5,1))==200);k.now+=19;CHECK(k.read(kb,"subtitle").size()==1);k.now+=2;CHECK(k.read(kb,"subtitle").empty());
 }
-int main(){presets();if(failures)return 1;plans();rule();limits();steps();keep();claims();claimLimits();hides();settings();subtitles();std::puts(failures?"story events test FAILED":"story events test passed");return failures?1:0;}
+static std::string titleEv(int64_t key,int phase,int64_t nonce,int64_t diff=255,int64_t sType=255,int64_t sIdx=1000,int64_t party=0){
+    json::Value v=json::Value::object();v.set("kind","titleflow");v.set("key",key);v.set("value",int64_t(phase));
+    if(party)v.set("party",party);
+    json::Value d=json::Value::array();d.push(nonce);d.push(diff);d.push(sType);d.push(sIdx);v.set("data",d);
+    return v.dump();}
+static void titleflows(){
+    namespace of=world::orderflags;
+    // Policy gating: friends preset (story_save=on, cargo=on) allows; story_save=off, cargo=off, public and solo refuse.
+    {Server off({"story_save=off"});auto ta=off.token("ann");CHECK(off.say(ta,titleEv(1,of::TitleWaiting,0))==403);}
+    {Server off({"cargo=off"});auto ta=off.token("ann");CHECK(off.say(ta,titleEv(1,of::TitleWaiting,0))==403);}
+    {Server pub;pub.w.setPolicy([]{Policy p=presetPolicy("public");p.identity="none";return p;}());auto ta=pub.token("ann");CHECK(pub.say(ta,titleEv(1,of::TitleWaiting,0))==403);}
+    {Server solo;solo.w.setPolicy([]{Policy p=presetPolicy("solo");p.identity="none";return p;}());auto ta=solo.token("ann");CHECK(solo.say(ta,titleEv(1,of::TitleWaiting,0))==403);}
+    // Owned server (identity=keys): owner-only leader phases, server-stamped party/leader, own read, stale nonce refusal, idempotent repeat.
+    Server s({"identity=keys"});
+    auto kAnn=identity::makeKeys(),kBob=identity::makeKeys(),kCid=identity::makeKeys();
+    const std::string aAnn=identity::account(kAnn.pub),aBob=identity::account(kBob.pub),aCid=identity::account(kCid.pub);
+    s.w.setOwner(aAnn);
+    auto keyToken=[&](const std::string& acc,const std::string& name){
+        auto tk=s.w.apiTicket(acc,s.now,name).get("ticket").string();
+        CHECK(s.w.signInTicket(tk,"","g",s.now).status==200);
+        return s.w.apiNoticeToken(acc,s.now).get("token").string();};
+    auto ta=keyToken(aAnn,"ann"),tb=keyToken(aBob,"bob"),tc=keyToken(aCid,"cid");
+    CHECK(!ta.empty()&&!tb.empty()&&!tc.empty());
+    CHECK(s.say("nope",titleEv(1,of::TitleWaiting,0))==403);
+    CHECK(s.say(ta,titleEv(1,of::TitleWaiting,0))==200);
+    CHECK(s.say(tb,titleEv(1,of::TitleWaiting,0))==200);
+    // Non-owner cannot post leader phases (StartNewGame, GateLoad, AllowLoad), but can post ReadyNewGame and Idle.
+    CHECK(s.say(tb,titleEv(1,of::TitleStartNewGame,1,2))==403);
+    CHECK(s.say(tb,titleEv(1,of::TitleGateLoad,1))==403);
+    CHECK(s.say(tb,titleEv(1,of::TitleAllowLoad,1))==403);
+    CHECK(s.say(tb,titleEv(1,of::TitleReadyNewGame,1,2))==200);
+    // Owner can post leader phases; read returns own and others with accurate leader flag.
+    auto rOwn=s.read(ta,"titleflow");CHECK(rOwn.size()==2);
+    int64_t annParty=0,bobParty=0;bool sawAnnOwn=false,sawBobLeader=false,sawAnnLeader=false;
+    for(auto& e:rOwn){
+        if(e.get("name").string()=="ann"){annParty=e.get("party").integer();sawAnnOwn=e.get("own").boolean();sawAnnLeader=e.get("leader").boolean();}
+        if(e.get("name").string()=="bob"){bobParty=e.get("party").integer();sawBobLeader=e.get("leader").boolean();}
+    }
+    CHECK(annParty>0&&bobParty>0&&annParty!=bobParty&&sawAnnOwn&&sawAnnLeader&&!sawBobLeader);
+    // Client-supplied party is ignored (bob cannot overwrite ann's entry).
+    CHECK(s.say(tb,titleEv(1,of::TitleWaiting,1,255,255,1000,annParty))==200);
+    for(auto& e:s.read(tc,"titleflow"))if(e.get("party").integer()==annParty)CHECK(e.get("name").string()=="ann");
+    // StartNewGame, GateLoad, AllowLoad (with slot and free-pick).
+    CHECK(s.say(ta,titleEv(1,of::TitleStartNewGame,2,3))==200);
+    auto rBob=s.read(tb,"titleflow");CHECK(rBob.size()==2);
+    int64_t stampBefore=0;bool sawAnn=false;
+    for(auto& e:rBob)if(e.get("name").string()=="ann"){
+        sawAnn=true;
+        CHECK(e.get("value").integer()==of::TitleStartNewGame&&e.get("leader").boolean()&&e.get("data").items()[0].integer()==2&&e.get("data").items()[1].integer()==3);
+        stampBefore=e.get("stamp").integer();}
+    CHECK(sawAnn&&stampBefore>0);
+    // Idempotent repeat refreshes expiry without bumping stamp; older nonce is refused (409), Idle (0) still allowed.
+    s.now+=5;CHECK(s.say(ta,titleEv(1,of::TitleStartNewGame,2,3))==200);
+    bool sawRepeat=false;
+    for(auto& e:s.read(tb,"titleflow"))if(e.get("name").string()=="ann"){sawRepeat=true;CHECK(e.get("stamp").integer()==stampBefore&&e.get("age").integer()==0);}
+    CHECK(sawRepeat);
+    CHECK(s.say(ta,titleEv(1,of::TitleGateLoad,1))==409);
+    CHECK(s.say(ta,titleEv(1,of::TitleGateLoad,3))==200);
+    CHECK(s.say(ta,titleEv(1,of::TitleAllowLoad,4,255,15,255))==200);
+    CHECK(s.say(ta,titleEv(1,of::TitleAllowLoad,5,255,255,1000))==200);
+    CHECK(s.say(tb,titleEv(1,of::TitleIdle,0))==200);
+    // Payload validation.
+    CHECK(s.say(ta,titleEv(0,of::TitleWaiting,0))==400&&s.say(ta,titleEv(of::TitleKeyMost+1,of::TitleWaiting,0))==400);
+    CHECK(s.say(ta,titleEv(1,6,1))==400);
+    CHECK(s.say(ta,titleEv(1,of::TitleStartNewGame,0,2))==400&&s.say(ta,titleEv(1,of::TitleStartNewGame,6,5))==400);
+    CHECK(s.say(ta,titleEv(1,of::TitleStartNewGame,6,2,1,0))==400);
+    CHECK(s.say(ta,titleEv(1,of::TitleAllowLoad,6,255,15,1000))==400&&s.say(ta,titleEv(1,of::TitleAllowLoad,6,255,16,0))==400&&s.say(ta,titleEv(1,of::TitleAllowLoad,6,2,255,1000))==400);
+    CHECK(s.say(ta,R"({"kind":"titleflow","key":1,"value":1,"data":[0,255,255]})")==400);
+    // Turning story_save off hides titleflow on read too.
+    s.w.setPolicy([]{Policy p=presetPolicy("friends");setPolicy(p,"identity=keys");setPolicy(p,"story_save=off");return p;}());
+    CHECK(s.read(tb,"titleflow").empty());
+    s.w.setPolicy([]{Policy p=presetPolicy("friends");setPolicy(p,"identity=keys");return p;}());
+    CHECK(!s.read(tb,"titleflow").empty());
+    // Kick removes the kicked player's titleflow entry.
+    auto bobId=s.w.apiMe(aBob).get("player").string();CHECK(!bobId.empty());
+    s.w.kick(bobId);
+    for(auto& e:s.read(tc,"titleflow"))CHECK(e.get("name").string()!="bob");
+    // Per-player cap (4 sessions) and flood limit (20 per 10 s).
+    Server lim;auto la=lim.token("ann");
+    for(int i=1;i<=4;++i)CHECK(lim.say(la,titleEv(i,of::TitleWaiting,0))==200);
+    CHECK(lim.say(la,titleEv(5,of::TitleWaiting,0))==429);
+    CHECK(lim.say(la,titleEv(2,of::TitleWaiting,1))==200);   // updating existing session still allowed
+    Server fl;auto fa=fl.token("ann");int ok=0;for(int i=0;i<30;++i)if(fl.say(fa,titleEv(1,of::TitleWaiting,i))==200)++ok;CHECK(ok==20);
+    fl.now+=10;CHECK(fl.say(fa,titleEv(1,of::TitleWaiting,100))==200);
+    // Expiry after TitleKeepSeconds (60 s).
+    Server kp;auto ka=kp.token("ann"),kb=kp.token("bob");CHECK(kp.say(ka,titleEv(1,of::TitleWaiting,0))==200);
+    kp.now+=of::TitleKeepSeconds-1;CHECK(kp.read(kb,"titleflow").size()==1);
+    kp.now+=2;CHECK(kp.read(kb,"titleflow").empty());
+}
+int main(){presets();if(failures)return 1;plans();rule();limits();steps();keep();claims();claimLimits();hides();settings();subtitles();titleflows();std::puts(failures?"story events test FAILED":"story events test passed");return failures?1:0;}
