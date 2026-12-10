@@ -576,6 +576,13 @@ unverified.
 showed incoming drive frames and one selected follower, with zero controller attaches and velocity writes. Both copies
 passed isolation checks, stopped without fault records, and the original saves matched.
 
+**2026-12-11, live, debug-menu truck, two copies on one PC.** The guest attached one native
+follower using a valid local GameActor ID and applied 267 velocity writes. The host truck moved
+132.06 m and the follower moved 127.53 m. Mean error was 5.02 m, with a maximum of 17.73 m and
+an end error of 0.10 m. Neither truck moved during the measured three-second window after braking.
+Both copies passed isolation checks and left the original saves unchanged. Steering over turns and
+parked handover remain unverified.
+
 **2026-12-11, built without a game.** The Use Vehicle prompt target may be the promoted local follower
 (`ydrive-<player>`) when `vehicle_drive_apply` is on and the exact current DriveSlot belongs to the same player and is
 attaching/following: the follower's kind, the porter's reach and height, the entity's actor backreference and local

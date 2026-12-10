@@ -462,6 +462,7 @@ def live(tag):
     finally:
         runtime.cleanup(mods, originals, check)
         report['pass'] = ok
+        report['live_verified'] = ok
         report['seconds'] = round(time.time() - started)
         print(json.dumps(report, indent=1, ensure_ascii=False))
         sys.exit(0 if report['pass'] else 1)
