@@ -235,10 +235,10 @@ def make_stamp(name, exit_code, spec, args, mod_root, deployed=(), environ=os.en
     closure = script_closure(spec.split()[0], kit)
     names = env_names(closure, kit)
     files = build_hashes(mod_root)
-    dep = [sha256_of(p) for p in deployed if Path(p).is_file()]
+    dep = [sha256_of(p) if Path(p).is_file() else None for p in deployed]
     built = files.get('mod/build/mod.dll')
     return dict(smoke=name, exit=int(exit_code), passed=int(exit_code) == 0, spec=spec, args=list(args), files=files,
-                deployed=dep, deployed_ok=bool(dep) and built is not None and all(d == built for d in dep),
+                deployed=dep, deployed_ok=built is not None and dep == [built, built],
                 script=hashlib.sha256(json.dumps(sorted(closure.items())).encode()).hexdigest(), env={n: environ[n] for n in names if n in environ},
                 time=time.strftime('%F %T', time.localtime(clock())))
 
@@ -247,7 +247,8 @@ def reusable(old, now):
     """Whether the stamp OLD of an earlier run stands for a run NOW (a stamp made for the same smoke now): it passed, the copies
     held the built mod.dll, and the binaries, spec, arguments, script digest and environment are the same."""
     if not isinstance(old, dict) or not old.get('passed') or not old.get('deployed_ok') or not old.get('files'): return False
-    if old['files'].get('mod/build/mod.dll') is None: return False
+    built = old['files'].get('mod/build/mod.dll')
+    if built is None or old.get('deployed') != [built, built]: return False
     return all(old.get(k) == now.get(k) for k in ('smoke', 'files', 'spec', 'args', 'script', 'env'))
 
 
@@ -263,9 +264,8 @@ def find_reusable(name, now, dirs):
 
 
 def current_stamp(name, spec, mod_root, args=(), environ=os.environ, kit=KIT):
-    """What a run of NAME with the build and script of now would stamp (deployed taken as the built mod.dll)."""
-    mod = Path(mod_root) / 'mod/build/mod.dll'
-    return make_stamp(name, 0, spec, args, mod_root, [mod] if mod.is_file() else [], environ, kit)
+    """The current build and script inputs to compare with a recorded run."""
+    return make_stamp(name, 0, spec, args, mod_root, environ=environ, kit=kit)
 
 
 # -- the selection ----------------------------------------------------------------------------------------------------

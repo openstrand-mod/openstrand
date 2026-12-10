@@ -228,7 +228,8 @@ class Stamp(unittest.TestCase):
         return kit, mod
 
     def stamp(self, kit, mod, exit_code=0, args=(), env=None, deployed=None, spec='one_smoke.py o'):
-        dep = [mod / 'mod/build/mod.dll'] if deployed is None else deployed
+        dll = mod / 'mod/build/mod.dll'
+        dep = [dll, dll] if deployed is None else deployed
         return ss.make_stamp('one', exit_code, spec, args, mod, dep, env or {}, kit)
 
     def test_closure_follows_imports_and_named_tools(self):
@@ -248,6 +249,7 @@ class Stamp(unittest.TestCase):
             (mod / 'mod/build/mod.dll').write_bytes(b'MOD1')
             other = Path(d) / 'old.dll'; other.write_bytes(b'OLD')
             self.assertFalse(self.stamp(kit, mod, deployed=[mod / 'mod/build/mod.dll', other])['deployed_ok'])   # a copy held another mod.dll
+            self.assertFalse(self.stamp(kit, mod, deployed=[mod / 'mod/build/mod.dll', Path(d) / 'missing.dll'])['deployed_ok'])
             self.assertFalse(self.stamp(kit, mod, deployed=[])['deployed_ok'])
 
     def check_reuse_rules(self):
@@ -258,6 +260,7 @@ class Stamp(unittest.TestCase):
             self.assertTrue(ss.reusable(old, now()))
             self.assertFalse(ss.reusable(dict(old, passed=False, exit=1), now()), 'a failed run is not reused')
             self.assertFalse(ss.reusable(dict(old, deployed_ok=False), now()), 'copies held another build')
+            self.assertFalse(ss.reusable(dict(old, deployed=old['deployed'][:1]), now()), 'older stamp recorded only one copy')
             (mod / 'mod/build/mod.dll').write_bytes(b'MOD2')                                  # the DLL changed
             self.assertFalse(ss.reusable(old, now()), 'a changed mod.dll')
             (mod / 'mod/build/mod.dll').write_bytes(b'MOD1')
@@ -323,6 +326,17 @@ class Stamp(unittest.TestCase):
     def test_mutant_reuse_accepts_a_failed_run_is_caught(self):
         real = ss.reusable
         with mock.patch.object(ss, 'reusable', lambda old, now: real(dict(old, passed=True), now)):
+            expect_mutant_caught(self, self.check_reuse_rules)
+
+    def test_mutant_reuse_accepts_one_copy_is_caught(self):
+        real = ss.reusable
+
+        def use_one_copy(old, now):
+            if len(old.get('deployed', [])) == 1:
+                old = dict(old, deployed=old['deployed'] * 2)
+            return real(old, now)
+
+        with mock.patch.object(ss, 'reusable', use_one_copy):
             expect_mutant_caught(self, self.check_reuse_rules)
 
 
@@ -393,7 +407,8 @@ class Command(unittest.TestCase):
             self.assertIn('dskit smoke beta q-beta', '\n'.join(out))
             ev = d / 'ev'; ev.mkdir()
             with mock.patch.object(ss, 'script_closure', lambda script, kit=None: {script: 'h'}):   # no kit scripts in this fake
-                stamp = ss.make_stamp('beta', 0, 'beta_smoke.py b', [], root, [root / 'mod/build/mod.dll'], {})
+                dll = root / 'mod/build/mod.dll'
+                stamp = ss.make_stamp('beta', 0, 'beta_smoke.py b', [], root, [dll, dll], {})
                 (ev / 'smoke-x-beta.stamp.json').write_text(json.dumps(stamp))
                 out.clear()
                 self.assertEqual(run(), 0)
