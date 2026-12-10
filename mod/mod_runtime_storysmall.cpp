@@ -172,7 +172,11 @@ namespace mod_runtime {
         else if(verb=="titleflow"){
             std::string sub;in>>sub;const double nowMs=double(mod::nowMs());
             if(sub.empty()||sub=="status"){
-                note(("TITLEFLOW status: "+tfCoord.describe(nowMs)+" apply="+(config.titleFlowApply?"1":"0")+" gate_hook="+(mod::titleflow::titleGateInstalled()?"1":"0")+"\n").c_str());
+                // Read-only: the pinned native New Game candidate (nothing is called) and the title readiness a future
+                // adapter would require. The adapter itself stays off until a live instance and call evidence exist.
+                const auto ngPin=mod::titleflow::newGamePinsDiffer(*sampler);
+                note(("TITLEFLOW status: "+tfCoord.describe(nowMs)+" apply="+(config.titleFlowApply?"1":"0")+" gate_hook="+(mod::titleflow::titleGateInstalled()?"1":"0")
+                      +" ng_candidate="+(ngPin.empty()?"pinned":"differs")+" ng_title_ready="+(mod::titleflow::newGameTitleReady(*sampler)?"1":"0")+" ng_adapter=off\n").c_str());
                 return;
             }
             if(!config.titleFlow){note("TITLEFLOW lab refused: title_flow is off\n");return;}

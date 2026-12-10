@@ -460,8 +460,34 @@ const codepins::Table& roomPins(){
 }
 std::string verifyLoad(const discovery::Sampler& s){static codepins::Once once;return once.verify(s,loadPins());}
 std::string verifyRoom(const discovery::Sampler& s){static codepins::Once once;return once.verify(s,roomPins());}
-std::string verifyNewGame(const discovery::Sampler&){
-    return "native New Game entry is not pinned for build 13300582 yet (missing StartNewGame / DSUITitleMenuFunction RVA)";
+const codepins::Table& newGamePins(){
+    // DSUITitleMenuFunction::OnStartGameFlowImpl (0x327b1a0): push rbx; sub rsp,0x20; mov rbx,rcx; call the UI hub getter.
+    // NewGame branch: 0x32cc050 writes the starting area pointer (mov [rip+disp],rcx; ret) and 0x3669400 starts the
+    // "ds_world" asset while GameModule is null (push rdi; sub rsp,0x20; cmp [rip+disp],0; mov rdi,rdx). RIP displacements wildcarded.
+    static const codepins::Table t={
+        {"native New Game callback (DSUITitleMenuFunction::OnStartGameFlowImpl)",NewGameFlowRva,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xe8}},
+        {"native New Game starting area",NewGameSetAreaRva,{0x48,0x89,0x0d,-1,-1,-1,-1,0xc3}},
+        {"native New Game world start",NewGameStartWorldRva,{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x83,0x3d,-1,-1,-1,-1,0x00,0x48,0x8b,0xfa}},
+    };
+    return t;
+}
+std::string newGamePinsDiffer(const discovery::Sampler& s){
+#ifndef MUTANT_TITLEFLOW_NEWGAME_PIN
+    return codepins::check(s,newGamePins());
+#else
+    return {};
+#endif
+}
+bool newGameTitleReady(const discovery::Sampler& s){
+    uint64_t module=1,appVtable=0;
+    if(!s.read(s.base+game::GameModule::Slot,&module,8)||module!=0)return false;
+    return s.read(s.base+AppGlobalRva,&appVtable,8)&&appVtable!=0;
+}
+std::string verifyNewGame(const discovery::Sampler& s){
+    if(auto why=newGamePinsDiffer(s);!why.empty())
+        return "native New Game callback candidate is not confirmed on this build: "+why;
+    return "native New Game callback candidate DSUITitleMenuFunction::OnStartGameFlowImpl (0x327b1a0) is pinned, but automatic "
+           "entry is off: no verified live DSUITitleMenuFunction instance and no live call evidence (start New Game on the title screen)";
 }
 bool startNewGameNative(const discovery::Sampler& s,uint8_t,std::string& why){
     why=verifyNewGame(s);return false;

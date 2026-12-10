@@ -9,6 +9,26 @@
 using mod::groupevents::Event;
 namespace of=world::orderflags;
 
+// Fake memory for the native New Game candidate: the three pinned prologues, the GameModule slot and the application
+// object's vtable. Unknown addresses read as 0xcc so a mistaken read is visible, not mistaken for pinned code.
+struct NewGameFake {
+    uint64_t base=0x140000000;
+    bool titleReady=true;
+    std::vector<uint8_t> flow{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xe8};
+    std::vector<uint8_t> area{0x48,0x89,0x0d,0x11,0x22,0x33,0x44,0xc3};
+    std::vector<uint8_t> world{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x83,0x3d,0x11,0x22,0x33,0x44,0x00,0x48,0x8b,0xfa};
+    bool read(uint64_t at,void* out,size_t n){
+        auto copy=[&](const std::vector<uint8_t>& v){if(n>v.size())return false;std::memcpy(out,v.data(),n);return true;};
+        if(at==base+mod::titleflow::NewGameFlowRva)return copy(flow);
+        if(at==base+mod::titleflow::NewGameSetAreaRva)return copy(area);
+        if(at==base+mod::titleflow::NewGameStartWorldRva)return copy(world);
+        if(at==base+mod::game::GameModule::Slot){uint64_t v=titleReady?0:base+0x100;if(n>8)return false;std::memcpy(out,&v,n);return true;}
+        if(at==base+mod::titleflow::AppGlobalRva){uint64_t v=titleReady?base+0x3bbd988:0;if(n>8)return false;std::memcpy(out,&v,n);return true;}
+        std::memset(out,0xcc,n);return true;
+    }
+    mod::discovery::Sampler sampler(){mod::discovery::Sampler s([this](uint64_t a,void* p,size_t n){return read(a,p,n);},base);s.sections={{base,0x4000000,true}};return s;}
+};
+
 static void title(){
     using namespace mod::titleflow;
     auto a=parse("3 12");CHECK(a&&a->type==3&&a->index==12);
@@ -26,10 +46,20 @@ static void title(){
     u.pageId=9;CHECK(!isTitleUi(u,false,false)&&!isTitleUi(u,false,true));   // SplashScreenMenu
     u.pageId=7;CHECK(!isTitleUi(u,false,true));                              // LoadingScreenMenu
     u.pageId=CommonDialogPageId;CHECK(!isTitleUi(u,false,false)&&isTitleUi(u,false,true)&&!isTitleUi(u,true,true));
-    // Native New Game prerequisite is explicitly reported (fails closed without unverified RVA).
-    mod::discovery::Sampler dummy([](uint64_t,void*,size_t){return false;},0x140000000ull);
-    std::string why;
-    CHECK(!verifyNewGame(dummy).empty()&&!startNewGameNative(dummy,2,why)&&why.find("13300582")!=std::string::npos);
+    // Native New Game candidate: the pinned bytes are read-only confirmed and the title readiness is the title-load guard;
+    // the starter still fails closed with the exact missing evidence (a live menu instance and live call evidence).
+    {NewGameFake f;auto s=f.sampler();
+     CHECK(newGamePinsDiffer(s).empty()&&newGameTitleReady(s));
+     const auto why=verifyNewGame(s);
+     CHECK(why.find("OnStartGameFlowImpl")!=std::string::npos&&why.find("instance")!=std::string::npos);
+     std::string w;CHECK(!startNewGameNative(s,2,w)&&w==why);}
+    {NewGameFake f;f.titleReady=false;auto s=f.sampler();CHECK(!newGameTitleReady(s));}
+    {NewGameFake f;f.flow[3]=0x00;auto s=f.sampler();   // a changed prologue byte is refused by name
+     CHECK(newGamePinsDiffer(s).find("OnStartGameFlowImpl")!=std::string::npos);
+     CHECK(verifyNewGame(s).find("not confirmed")!=std::string::npos);}
+    {   // unreadable memory is never mistaken for a pinned candidate
+        mod::discovery::Sampler dummy([](uint64_t,void*,size_t){return false;},0x140000000ull);
+        std::string why;CHECK(!verifyNewGame(dummy).empty()&&!startNewGameNative(dummy,2,why)&&why.find("not confirmed")!=std::string::npos);}
 }
 
 static void titleGate(){

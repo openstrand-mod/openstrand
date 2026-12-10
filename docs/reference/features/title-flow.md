@@ -54,10 +54,16 @@ Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|ready [DIFF]
 ## Not yet
 
 - The named-save and splash-skip startup sequence and private-room wake await verification.
-- **Missing native prerequisite for automatic New Game:** build 13300582's native New Game entry point (`StartNewGame` /
-  `DSUITitleMenuFunction` callback and New Game button hook) is not yet pinned in [game_offsets.md](../../../mod/game_offsets.md).
-  `titleflow::verifyNewGame` and `startNewGameNative` fail closed and log the missing prerequisite so players start New
-  Game manually on the title screen once coordinated.
+- **Native New Game callback pinned, automatic entry not enabled:** build 13300582's candidate is
+  `DSUITitleMenuFunction::OnStartGameFlowImpl` (script thunk `0x3268FB0`, body `0x327B1A0`; RTTI: a method with no
+  arguments). The game's own start-game flow runs it from the transition `0x63ED7512`; its New Game branch (menu byte
+  `+0x130` = 1, set by the options accept `0x3279DD0`) writes the starting area `"_l000_area00"` (`0x32CC050`) and starts
+  the `"ds_world"` asset (`0x3669400`, while `GameModule` is null). `titleflow::newGamePinsDiffer` reads and checks those
+  three prologues (read-only) and `titleflow::newGameTitleReady` checks the title-load guard; `titleflow status` reports
+  `ng_candidate` and `ng_title_ready`. `startNewGameNative` still fails closed with the exact missing evidence: no
+  verified live `DSUITitleMenuFunction` instance to pass as `this`, and no live call evidence (the run that proves it is
+  a New Game client test). Players start New Game on the title screen once coordinated. Addresses and reasoning:
+  [game_offsets.md](../../../mod/game_offsets.md).
 - The flashback-movie skip is not written.
 
 ## Live checks
@@ -72,10 +78,10 @@ See [the verification log](../../VERIFICATION.md#shared-title-screen-continue-an
 
 ## Tests
 
-- `mod/storysmall_test.cpp` (`make -C mod storysmall-test` with 19 mutants: spec parse, splash decision, title UI
+- `mod/storysmall_test.cpp` (`make -C mod storysmall-test` with 20 mutants: spec parse, splash decision, title UI
   classification, Continue/Load gate decisions, `0x142624A70` detour trampoline/restore on fake memory, N-player
-  coordinator idempotency, stale/foreign/non-leader/in-world guards, server-epoch reset, native New Game prerequisite
-  fail-closed).
+  coordinator idempotency, stale/foreign/non-leader/in-world guards, server-epoch reset, native New Game candidate
+  pin/readiness and fail-closed).
 - `world/story_events_test.cpp` (`make -C world build/story-events-test` and `world/test_mutants.py story_events_test.cpp`
   with 12 `TITLEFLOW_*` server mutants).
 - `mod/groupevents_test.cpp`, `mod/labverbs_test.cpp`, `mod/unit.cpp` (`CONFIG_TITLE_FLOW*` mutants).
