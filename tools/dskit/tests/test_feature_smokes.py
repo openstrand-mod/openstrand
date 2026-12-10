@@ -890,7 +890,19 @@ class GroupBatch(unittest.TestCase):
         from types import SimpleNamespace
         for name in smoke.GROUP_BATCH:
             tree = ast.parse((KIT / (name + '_smoke.py')).read_text())
-            scenario = next(n for n in tree.body if isinstance(n, ast.Try))
+            scenarios = [n for n in tree.body if isinstance(n, ast.Try)]
+            if not scenarios:
+                # The run() style (vehfollow, ordertimers): the scenario is the top-level try of run(), whose
+                # finally must make the same shared cleanup and record the verdict.
+                runfn = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'run'), None)
+                self.assertIsNotNone(runfn, name)
+                scenarios = [n for n in (runfn.body if runfn else []) if isinstance(n, ast.Try)]
+                self.assertTrue(scenarios, name)
+                tail = ast.unparse(scenarios[0].finalbody)
+                self.assertIn('runtime.cleanup', tail, name)
+                self.assertIn('live.ok', tail, name)
+                continue
+            scenario = scenarios[0]
             calls = []
             def interrupted(*args, **kwargs): raise SystemExit('interrupted')
             live = SimpleNamespace(ok=True, setup=interrupted, finish=lambda: calls.append('finish'))
@@ -925,6 +937,9 @@ class GroupBatch(unittest.TestCase):
                        'equal_initial_health', 'owner_applied_visitor_damage', 'visitor_mirrored'),
             'groupload': ('group_load', 'visitor_carries_crate', 'host_in_truck', 'load_offered', 'loaded_on_owner_carrier',
                           'made_once', 'visitor_lost_one', 'status_counts'),
+            'ordertimers': ('story_timers', 'timers_read_s0', 'timers_read_s1', 'timers_same_order', 'timers_running_both',
+                            'server_timer_admitted_s0', 'server_timer_admitted_s1', 'timers_within_1s', 'no_premature_end',
+                            'order_progress_both_final'),
         }
         self.assertEqual(set(expected), smoke.GROUP_BATCH)
         for name, (key, *assertions) in expected.items():

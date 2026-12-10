@@ -69,7 +69,19 @@ Every line is read-only except the `SetCurTime` call itself, and each names whic
 
 ## Live checks
 
-Not run in a game yet. With two players on one group server in one order that has a timer (a timed delivery or a story order with a countdown):
+Not run in a game yet. The kit's `dskit smoke ordertimers TAG` automates the two-copy path (dry: `--dry`). It enters the
+only timed order whose display number and native id are both recorded: display no. 38, `[URGENT] Emergency Provisions
+Delivery: South KC`, native mission `0x10e`, a 20-minute main story order. Both games start it with the lab start
+request; the leader starts first and the follower a few seconds later. The smoke reads both games' timer rows
+(`ordertimers_read.py`, read-only), waits for the server to hand each game the other's timer, observes the elapsed
+difference stay within 1 s, and checks that neither order ends while the other's timer runs. When the first pair is
+more than the feature's 0.5 s threshold apart, the follower must log `TIMERS set ... (SetCurTime called)`. No validated
+local save is known to offer the order Available or under way, so when it is absent, not Available or no timer object
+appears, the smoke makes no write: it records a read-only census of both timer managers, the `TIMERS` lines, the order
+rows and the server's event view, and ends with the exact blocker and `outcome: skipped`. A skip does not verify the
+feature.
+
+With two players on one group server in one order that has a timer (a timed delivery or a story order with a countdown):
 
 1. `TIMERS on` appears at the first tick in a group; the others' timers appear in the server's events (`age` under 2 s). Record the
    `TIMERS census` lines: once the order is under way they must show at least one started and one shared timer. A count of 0 is a

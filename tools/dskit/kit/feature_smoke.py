@@ -57,6 +57,7 @@ FEATURES = {
     'parked': ('parked_vehicles', 'A parked truck is made, withdrawn, then taken and driven in the other game.'),
     'vehfollow': ('vehicle_drive_apply', 'A real follower vehicle in the other game attaches to a remote driver\'s stream and tracks his driven vehicle.'),
     'deliver': ('case_ledger', 'The terminal\'s delivery chain with no terminal completes an order from the case ledger\'s arrived copies, deletes the cargo, resets the save-gate lists and leaves the real saves unchanged.'),
+    'ordertimers': ('story_timers', 'Two games in one timed order: the follower\'s countdown follows the leader\'s within 1 s through its SetCurTime, both timers reach the server, and neither order ends early; a missing timed baseline is reported as a read-only census and a skip.'),
     'rescue': ('group_rescue', 'A caught porter gains blood, the donor pays, and a second transfusion is refused.'),
     'signs': ('group_signs', 'A served sign appears once with its kind and phrases, gets likes and is removed.'),
     'zipline': ('group_ziplines', 'Own and two other builders\' ziplines link both ways; deletion removes stale links.'),
@@ -96,7 +97,7 @@ BACKLOG_SMOKES = {'groupscan', 'groupfootpaths', 'groupvoidouts', 'grouptogether
                   'playerstats', 'routepub', 'serverrules', 'dashboard', 'bugmarks', 'playerkeys', 'crowd', 'collide'}
 # Smokes that take a picture for the record (never judged: no check reads it).
 RECORD_SHOTS = {'handprompt', 'vehicles2', 'lockers', 'bosses', 'hostile', 'cutvote'}   # lockers: only in its LOCKER_DISCOVER=1 mode
-GROUP_BATCH = {'fights2', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'convoytraps', 'mulesam', 'cutvote', 'caseledger', 'storyledger', 'ledgerstorage', 'ledgerdeath', 'handprompt', 'ledgerplaces'}
+GROUP_BATCH = {'fights2', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'convoytraps', 'mulesam', 'cutvote', 'caseledger', 'storyledger', 'ledgerstorage', 'ledgerdeath', 'handprompt', 'ledgerplaces', 'ordertimers'}
 # Save baselines other than ep3-28h (savebase.py arguments after the slot). bosses: candidate checkpoints of the `full` baseline,
 # tried in turn (BOSSES_SAVE, comma-separated, at most three): quicksave21 (order 68, the black-screen checkpoint
 # between Port Knot's terminal and the beach), then quicksave22 (order 69, M650Beach) with the walk-forward trigger.

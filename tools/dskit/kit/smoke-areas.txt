@@ -158,6 +158,7 @@ world/presence*                          groups markers
 world/colours.h                          chat
 world/board.h                            chat
 world/together.h                         together
+world/timers*                           server-core orders
 world/voidouts.h                         together
 world/footpaths*                         together
 world/travel.cpp                         travel
@@ -191,6 +192,8 @@ mod/runtime_storystate.*                 story cutscenes
 mod/story*                              story
 mod/orderload.*                          orders story
 mod/orders.*                             orders
+mod/ordertimers.*                        orders story
+mod/mod_runtime_timers.cpp               orders story
 mod/delivery.*                           orders story
 mod/ordernames.*                         orders
 mod/grouporders.*                        orders
@@ -475,3 +478,4 @@ smoke ledgerdeath    covers: ledger rescue
 smoke handprompt     covers: handover ledger
 smoke ledgerplaces   covers: ledger carts
 smoke titleflow      covers: mod-core story groups
+smoke ordertimers    covers: orders story

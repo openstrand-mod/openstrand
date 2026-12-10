@@ -57,6 +57,7 @@ the scenario without executing those expressions.
 | `supply` | Construction memory counts the giver's 50 metals in the correct own and net sets, then a stand-in's 30 in both; repair durability gains match and neither effect repeats |
 | `parked` | The visitor's online vehicle actor matches the parked truck's id, type and place; it goes when reclaimed; the visitor then takes the next copy and drives it over 3 m |
 | `vehfollow` | With `vehicle_drive_apply` on both copies, the visitor makes the real follower `ydrive-<player>` for the host's debug truck, logs `attached`, `heard` and `velocity sets`, and paired pose reads show it moved with the host and stopped after the brake; its GameActor id is recorded (F3 evidence only) |
+| `ordertimers` | Two games in the only validated timed order (native `0x10e`, display no. 38): both timer rows exist and are Running, the follower's elapsed follows the leader's within 1 s through `TIMERS set ... (SetCurTime called)`, both timers reach the server (`GET /coop/events`, fresh age and party), and neither order ends early; when the starting order or its timer is absent, a read-only census and the exact blocker are reported and the run is skipped |
 | `deliver` | With `case_ledger`, `group_orders` and `share_story_cases` on both copies and the server rule `cargo=on`, the target copy's order is under way with all four rows open while the server world says the other porters delivered units 1+2; the ledger makes their arrived copies, `puppet.cargo deliver` completes the order through the terminal's chain, the cargo is deleted, the six save-gate lists end below 1 and no ledger case stays live |
 | `rescue` | A real BT-caught porter gains blood, the helper pays (native readback plus memory gauges), the caught state remains, and a second transfusion within 10 s is refused without a second payment |
 | `signs` | A served sign appears once in both sign managers with the same owner, kind, place and phrases; its like update is observed; deletion removes it without touching own signs |
@@ -389,6 +390,39 @@ stationary host window, follower stopping and the standard ending (save comparis
 Switches: `VEHFOLLOW_KIND` (truck, bike), `_AT`, `_VISITOR_AT` (X,Y,Z), `_DRIVE_MS`, `_BRAKE_MS`, `_MIN_M`,
 `_MAX_ERROR_M`, `_STOP_M`, `_HOST_STOP_M`, `_TAIL_S`, `_HOLD_S`, `_STOP_WAIT_S`, `_ATTACH_S`, `_INTERVAL`, `_SETTLE`.
 Test: `tests/test_vehfollow_smoke.py`.
+
+## ordertimers
+
+`ordertimers` is the acceptance harness for order timers (`story_timers`, [order-timers.md](../../../docs/reference/features/order-timers.md)).
+It is a cold two-copy run: both games on one loopback `openstrand-server` (friends rules, `cargo` on), both with
+`group_orders`, `share_story_cases` (the case ledger) and `story_timers`, and both entering the same timed order. The
+only order it starts is native mission `0x10e` (270), display no. 38, `[URGENT] Emergency Provisions Delivery: South KC`,
+a 20-minute main story order. The display-number/native-id pair comes from the private research order book (2026-12-05);
+the smoke never guesses an order id and never falls back to another order. A story order is shared through the case
+ledger, not the group-order party (that party is only for standard orders), so both copies start it themselves with the
+lab entry point `puppet.cargo order 270`.
+
+The default baseline is `ep3-28h`; `ORDERTIMERS_SAVE` selects another (`NAME` or `NAME --only SAVE`). No validated save
+is known to offer the order Available or under way, so before starting anything the smoke reads both games' order table
+and timer manager with `ordertimers_read.py PID --mission 10E` (read-only). If the order is absent, not Available and
+not Progress, or no timer object appears after it starts, the smoke makes no write, records a census (both timer
+managers, both `TIMERS` lines, the order rows, the server's event view and rules) and ends with `outcome: skipped` and
+the exact blocker. A skip never sets `live_verified`.
+
+Stages: **readiness** (`TIMERS on` or the exact `TIMERS unavailable`/`TIMERS idle` refusal, a `TIMERS census` line,
+a readable timer manager); **start** (the leader first, a natural stagger of `ORDERTIMERS_STAGGER_S` 3 s, then the
+follower); **admit** (each game's own `GET /coop/events` must contain the other's timer with its party and an age under
+2 s); **follow** (`ORDERTIMERS_OBSERVE_S` 12 s of paired samples: both timers Running, elapsed within
+`ORDERTIMERS_TOLERANCE_S` 1 s, neither at its limit, both orders still Progress). When the first pair is more than the
+feature's 0.5 s threshold apart, the follower must log `TIMERS set ... (SetCurTime called)`; when the game made both
+timers start in step, no write is needed and that is recorded as a skip of that evidence. The smoke never writes a timer:
+the only write is the mod's own `SetCurTime`, gated by `TIMERS on`. The ending is the standard one (stop, configs
+restored, crash records, real-save comparison, both slots verified, ep1 restored, server trace deleted).
+
+Switches: `ORDERTIMERS_ORDER` (only `order-38`), `ORDERTIMERS_SAVE`, `_STAGGER_S`, `_OBSERVE_S`, `_TOLERANCE_S`,
+`_STEP_S`, `_START_WAIT_S`, `_TIMER_WAIT_S`, `_ADMIT_WAIT_S`, `_SET_WAIT_S`, `_READ_WAIT_S`, `_CENSUS_WAIT_S`.
+Test: `tests/test_ordertimers_smoke.py`.
+
 
 ## deliver
 
