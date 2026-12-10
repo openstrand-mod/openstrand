@@ -966,9 +966,9 @@ The mod makes a second Sam with the game's entity creator and dresses it with th
 ### Shot capture and relay
 
 **2026-12-10, live, two copies on one PC.** On open ground, the host's rifle produced 15 captures and its socket accepted
-15 matching datagrams. The guest received and replayed all 15 rounds with zero refusals. Both copies shut down cleanly.
-The game reported successful replays. Tracer alignment and the effect of a replay that hits a target remain unverified.
-Two earlier runs sampled the guest before its next 30 s summary and reported zero receipts.
+15 matching datagrams. The guest received and replayed all 15 rounds with zero refusals. A repeat run confirmed that
+the relay received and forwarded all 15 datagrams. Earlier field runs reported zero receipts with a 14 s guest wait.
+The lab counters report every 30 s. Tracer alignment and damage filtering on a replay that hits a target remain open.
 
 **2026-12-10, game-free, real loopback sockets.** The server forwarded the shot payload unchanged to every nearby
 test client shown the sender. The same check passed on Linux and Windows. This covers the relay with test clients.
