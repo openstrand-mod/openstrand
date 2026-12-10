@@ -164,7 +164,7 @@ Verified in the real game and part of the normal setup, or verified and needing 
 | <a id="offer-strand"></a>Offering the structures already in a save (`offer_strand`) | Both | Supported | 2026-11-17 | [record](docs/VERIFICATION.md#offering-the-existing-strand-to-our-server) |
 | <a id="strand-notices"></a>In-game notices about your own builds (`strand_notices`) | Both | Supported | 2026-11-17 | [record](docs/VERIFICATION.md#what-the-game-is-told-about-a-players-builds) |
 | <a id="group-roads"></a>Roads paved together (`group_roads`) | Both | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#roads-paved-together-in-group-play) |
-| <a id="group-enemies"></a>MULEs down and camps alarmed for everyone (`group_enemies`) | Both | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#the-worlds-enemies-in-group-play) |
+| <a id="group-enemies"></a>MULEs down and camps alarmed for everyone (`group_enemies`) | Both | Supported | 2026-12-10 | [record](docs/VERIFICATION.md#the-worlds-enemies-in-group-play) |
 | <a id="group-enemies-timefall"></a>Timefall shared where it falls (with `group_enemies`) | Both | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#timefall-shared-in-group-play) |
 | <a id="openstrand-server"></a>OpenStrand server: strand server and relay in one program (`openstrand-server`) | Foundation | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#private-strand-server) |
 | <a id="group-play"></a>Group play: one server, any number of players, `DSG-` invite | Foundation | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#group-play-config-and-launcher-for-many-players) |

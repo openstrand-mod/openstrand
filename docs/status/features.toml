@@ -1739,12 +1739,9 @@ pillar = "both"
 area = "enemies"
 keys = ["group_enemies"]
 status = "Supported"
-verified = "2026-11-20"
+verified = "2026-12-10"
 record = "docs/VERIFICATION.md#the-worlds-enemies-in-group-play"
-next = "live-test"
-task = "Destroy a gazer with another player near and check it is gone in his game too (built, not yet seen live)."
-test = "Setup: two players join the same group server (**Play**, **Join a friend**, **Join group**), stand together near a BT area. Do: one player destroys a gazer. Expect: the same gazer is gone in the other player's game; press **F2** at any problem."
-needs = "two-pcs"
+next = "none"
 
 [[feature]]
 id = "group-enemies-timefall"

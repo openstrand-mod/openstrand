@@ -562,6 +562,10 @@ copy, and reported 273 successful velocity writes and five teleport requests. Bo
 and stopped without fault records. Position error, steering and yaw-rate signs, the bike and parked handover remain
 unverified.
 
+**2026-12-10, live, debug-menu truck, two copies on one PC.** The host mounted the spawned truck. The visitor's mod log
+showed incoming drive frames and one selected follower, with zero controller attaches and velocity writes. Both copies
+passed isolation checks, stopped without fault records, and the original saves matched.
+
 <a id="vehicles-left-for-the-others"></a>
 ### Vehicles left for the others (`parked_vehicles`; the server's rule `cargo`; `…/coop/vehicles`)
 
@@ -572,6 +576,12 @@ Built and tested without a game (2026-11-20); not run live. A truck or bike a pl
 
 Built and tested without a game (2026-11-21); not run live, not in the launcher. **Seated:** a rider (J) gets the game's own riding pose, the mount's own setter calls on his animation records (`Is_Vehicle`, `Vehicle_Type` 1 truck, 0 bike, 10 floating carrier, the entry pulses; cleared when he gets off), and a truck's rider sits in the cab's other seat where the driver's game shows him. **Seat height:** a rider held off his seat's height (live: 9.5 m above it under a roof) is moved onto it and held again. **Set down:** beside the vehicle with a ground check (the game's placement read back; the other side, behind, in front; else at the vehicle's own height), in two-player play too. **Solid:** a porter on foot is kept out of every other player's vehicle, parked ones too; driving his own (`vehicle_push`), his vehicle is moved out of the one it runs into with the game's entity placement. Static research: game_offsets.md, "A seated rider and solid vehicles". Tests: unit oracles with 12 mutants, 2 config mutants, `test_vehicles_group.py` (fake world through the real server) with 2 mutant builds. Unknown until live: whether the network shows the seated pose while the player state is on foot, what the placement does to a driven vehicle's speed
 
+**2026-12-10, live, truck, two copies on one PC.** The visitor boarded with J. Process reads confirmed the held mover at the
+cab seat and the vehicle state bit. The log recorded capsule disable while seated and release on dismount. The mover
+returned to free on the ground. A second run using F reached the displayed truck, whose actor ID was the game's
+`0x1fffff` sentinel. The game's Use Vehicle action produced no board. Both runs stopped without fault records and the
+original saves matched.
+
 <a id="floating-carriers-in-group-play"></a>
 ### Floating carriers in group play (`others_carts`; riding on one with J)
 
@@ -580,7 +590,15 @@ Built and tested without a game (2026-11-20). **Live:** a cart the host towed (l
 <a id="the-worlds-enemies-in-group-play"></a>
 ### The world's enemies in group play (`group_enemies`; policy `enemies`; `…/coop/events`)
 
-**Live once (2026-11-20, two games on one server):** the host alarmed the camps and eight camps in the visitor's game went to caution; the host made a MULE faint and the same MULE (by locator UUID) was down in the visitor's game; nothing was sent back. Gazers destroyed: built, not yet seen live
+**2026-11-20, live, two games on one server.** The host alarmed the camps and eight camps in the visitor's game went to caution. The host made a MULE faint and the same MULE, identified by locator UUID, was down in the visitor's game.
+
+**2026-12-10, live, two copies on one PC with an Episode 3 save.** The gazer watcher installed on the host, recorded a death
+edge and restored its hook. The visitor's log recorded the same gazer disappearing after the host sent the event. Both
+copies stopped without fault records, and the original saves matched.
+
+**2026-12-11, live, one disposable copy.** The hunter snapshot reported the hunter and gazer managers with zero tar and
+crowd entries. Class identity and nonempty lists remain unverified. The probe recorded zero faults, and the original
+saves matched.
 
 ### MULE camp authority and copies
 

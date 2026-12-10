@@ -27,10 +27,10 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 75 | 0 | 0 | 0 | 0 | 75 |
-| [Working](#working) | 12 | 0 | 0 | 0 | 1 | 13 |
+| [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 2 | 12 | 6 | 1 | 76 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 142 | 2 | 12 | 6 | 2 | 164 |
+| All | 141 | 2 | 12 | 6 | 2 | 163 |
 
 ## New — please test
 
@@ -286,9 +286,6 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Roads paved together (`group_roads`)** (id `group-roads`): Supported; needs two PCs. [status](../STATUS.md#group-roads) · [record](VERIFICATION.md#roads-paved-together-in-group-play)
   - Task: Pave a road with two real players (the live check used one game and a stand-in's materials on the server).
   - Test: Setup: two players on one group server, a save where auto-pavers are unlocked. Do: player A puts materials into an auto-paver; player B goes to the same paver and adds the rest. Expect: B's paver shows A's materials, and the road is built in both games.
-- **MULEs down and camps alarmed for everyone (`group_enemies`)** (id `group-enemies`): Supported; needs two PCs. [status](../STATUS.md#group-enemies) · [record](VERIFICATION.md#the-worlds-enemies-in-group-play)
-  - Task: Destroy a gazer with another player near and check it is gone in his game too (built, not yet seen live).
-  - Test: Setup: two players join the same group server (**Play**, **Join a friend**, **Join group**), stand together near a BT area. Do: one player destroys a gazer. Expect: the same gazer is gone in the other player's game; press **F2** at any problem.
 - **Player keys instead of accounts; signed calls** (id `player-keys`): Supported; needs two PCs. [status](../STATUS.md#player-keys) · [record](VERIFICATION.md#player-identity)
   - Task: Play a long session on a server with player keys and check whether the game signs in again after its sign-in ticket expires (unknown).
   - Test: Setup: join a server with the Public rules (player keys) from the launcher. Do: play for over an hour; then have another player build a structure near you. Expect: it still appears in your game, and the server page (**P**) still lists you; press **F2** if anything stops arriving.

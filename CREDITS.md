@@ -26,6 +26,7 @@ server authority and any number of players unless the row says otherwise.
 | test: cases for the boss copy rules, informed by their tests (not copied) | `tests/boss_share_rules_tests.cpp@937adbe` | [`mod/bossmirror_rules_test.cpp`](mod/bossmirror_rules_test.cpp), [`mod/damageapply_test.cpp`](mod/damageapply_test.cpp) |
 | research, code: the catcher notification hook, record lookup and bounded notification queue | `native/mod/bt_catcher.cpp`, `bt_catcher_rules.hpp`, `bt_probe_r31.cpp@937adbe` | [`mod/catchfeed.h`](mod/catchfeed.h) |
 | research, design: gazer update hook and death-edge observation | `native/mod/bt_world.cpp`, `bt_rules.hpp@937adbe` | [`mod/gazerhook.h`](mod/gazerhook.h) |
+| research, design: hunter tar and crowd layouts, hunt entry and bounded observation | `native/mod/bt_tar.cpp`, `bt_hunt.cpp@937adbe` | [`mod/huntertar.h`](mod/huntertar.h) |
 
 ### Human enemies
 
