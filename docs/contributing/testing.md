@@ -282,6 +282,21 @@ ciphertext is still a well-formed frame; the AEAD is a later stage. Fourteen mut
 `SEAL_COUNTER_LIMIT`, `SEAL_HANDSHAKE_COUNTER`, `SEAL_WINDOW_NONE`, `SEAL_WINDOW_EDGE`, `SEAL_WINDOW_CLEAR`,
 `SEAL_WINDOW_DUPLICATE`, `SEAL_WINDOW_MARK_FIRST`.
 
+**Handshake key schedule.**
+`make -C core keyschedule-test` (part of `make test`): `tests/keyschedule.cpp` checks the vendored Monocypher against
+the RFC 7748 X25519 vectors (sections 5.2 and 6.1) and RFC 7693's BLAKE2b-512 of `abc`, then runs the transport-
+security design's Appendix A schedule through both roles. The values pinned are the protocol name's `ck0`, the
+transcript hash after the server's static public key, the hash after the INIT header and `E`, `k1`, the hash after
+`c1`, the hash after the REPLY header and `F`, `k2`, the hash after `c2`, and the session keys `c2s` and `s2c`; both
+roles must produce the same chain, transcript and session keys. `c1` and `c2` enter as the appendix's transcript
+bytes: the AEAD that produces and authenticates them is a later stage, so this suite does not check their tags. It
+refuses an all-zero or low-order point (a zero X25519 result), a static or ephemeral key that does not match the
+handshake, a header that is not the expected INIT or REPLY header, a ciphertext of the wrong size, a step out of order
+and a changed ciphertext (the final keys move), and checks that `Secret`, `SessionKeys` and a destroyed `Handshake`
+wipe their secret bytes. Seven mutants must fail it: `HS_ZERO_SHARED`, `HS_KEYS_SWAPPED`, `HS_HEADER`, `HS_SIZE`,
+`HS_PHASE`, `HS_NO_HEADER`, `HS_NO_CIPHERTEXT`. The design fixes neither rekeying nor how `--link-key` is mixed into
+server links, so both are absent.
+
 `make -C core netstats-test` (part of `make test`): `tests/netstats.cpp` pins the rates, the `NET stats` line, the refusal words, the
 `link-state.txt` layout and the launcher's 60 s checklist rule ([link-stats.md](../reference/features/link-stats.md)). Six mutants must fail it:
 `NETSTATS_REST`, `NETSTATS_WRAP`, `NETSTATS_STALE`, `NETSTATS_REFUSAL`, `NETSTATS_PARSE`, `NETSTATS_SLOW`.

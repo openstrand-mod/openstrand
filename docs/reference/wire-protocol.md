@@ -778,6 +778,7 @@ headers expose no protection-disabling API.
 | Relay v1 | `make -C core relay-test` | 10 |
 | Broadcast v2 | `make -C core broadcast-test` | 33 |
 | Sealed framing v4 | `make -C core seal-test` | 14 |
+| Handshake key schedule | `make -C core keyschedule-test` | 7 |
 
 - **Codec** (the history of this list: the link's lifecycle, handshake and lossy-session tests went with the `Core` class): parser/clamp/boundary, 500 seeded lossy sessions
   (20..150 ms delay, 10% loss, 5% dup, 3.5 s outage at t=6..9.5 s, 10,007..13,500 ms clock offset, compared against
@@ -807,6 +808,15 @@ headers expose no protection-disabling API.
   `SEAL_VERSION`, `SEAL_KIND`, `SEAL_FLAGS`, `SEAL_TRUNCATE`, `SEAL_OVERSIZE`, `SEAL_COUNTER_ZERO`,
   `SEAL_COUNTER_LIMIT`, `SEAL_HANDSHAKE_COUNTER`, `SEAL_WINDOW_NONE`, `SEAL_WINDOW_EDGE`, `SEAL_WINDOW_CLEAR`,
   `SEAL_WINDOW_DUPLICATE`, `SEAL_WINDOW_MARK_FIRST`.
+- **Handshake key schedule:** `make -C core keyschedule-test` (part of `make test`): `tests/keyschedule.cpp` runs the
+  RFC 7748 X25519 and RFC 7693 BLAKE2b-512 vectors, then the transport-security design's Appendix A schedule through
+  both roles: `ck0`, the transcript hash after `S`, the INIT header and `E`, `k1`, the hash after `c1`, the REPLY
+  header and `F`, `k2`, the hash after `c2`, and `c2s`/`s2c`. The appendix's `c1` and `c2` enter as transcript bytes:
+  the AEAD that produces them is a later stage, so this suite does not check their tags. It refuses all-zero and
+  low-order points (a zero X25519 result), a static or ephemeral key that does not match the handshake, a header that
+  is not the expected INIT or REPLY header, a ciphertext of the wrong size and a step out of order, and checks that
+  `Secret`, `SessionKeys` and a destroyed `Handshake` wipe their secret bytes. Mutants `HS_ZERO_SHARED`,
+  `HS_KEYS_SWAPPED`, `HS_HEADER`, `HS_SIZE`, `HS_PHASE`, `HS_NO_HEADER`, `HS_NO_CIPHERTEXT`.
 
 ### Adapter integration checklist
 

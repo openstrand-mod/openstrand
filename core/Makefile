@@ -23,7 +23,7 @@ $(BUILD)/tests: tests/test.cpp core.cpp core.h build_id.h $(BUILD)/net.o | $(BUI
 # The core's own tests (core-test), then the mod's host tests, which build on the core.
 test: core-test
 	$(MAKE) -C ../mod test
-core-test: check-build $(BUILD)/core.o $(BUILD)/tests environment-test animation-test enemies-test relay-test seal-test broadcast-test netstats-test
+core-test: check-build $(BUILD)/core.o $(BUILD)/tests environment-test animation-test enemies-test relay-test seal-test keyschedule-test broadcast-test netstats-test
 	python3 tests/run.py $(BUILD)/tests
 $(BUILD)/core-win64.o: core.cpp core.h build_id.h | $(BUILD)
 	$(MINGW) $(CXXFLAGS) -c core.cpp -o $@
@@ -75,6 +75,18 @@ seal-test: $(BUILD)/seal-tests
 	python3 -B ../mod/mutants.py --sources tests/seal.cpp --prefix $(BUILD)/mutant- SEAL_MAGIC SEAL_VERSION SEAL_KIND SEAL_FLAGS SEAL_TRUNCATE SEAL_OVERSIZE SEAL_COUNTER_ZERO SEAL_COUNTER_LIMIT SEAL_HANDSHAKE_COUNTER SEAL_WINDOW_NONE SEAL_WINDOW_EDGE SEAL_WINDOW_CLEAR SEAL_WINDOW_DUPLICATE SEAL_WINDOW_MARK_FIRST
 	@echo seal mutants killed: 14
 .PHONY: seal-test
+
+# The NK handshake's X25519/transcript key schedule (keyschedule.h, the transport-security design on the
+# design/st-transport branch): the Appendix A primitives and handshake through both roles, all-zero and low-order
+# points, wrong headers, ciphertext sizes, keys and phases, the wiping of secret intermediates, and mutants.
+KEYSCHEDULE_SRC := tests/keyschedule.cpp ../vendor/monocypher/monocypher.c
+$(BUILD)/keyschedule-tests: $(KEYSCHEDULE_SRC) keyschedule.h seal.h ../vendor/monocypher/monocypher.h | $(BUILD)
+	$(CXX) $(CXXFLAGS) $(KEYSCHEDULE_SRC) -o $@
+keyschedule-test: $(BUILD)/keyschedule-tests
+	./$(BUILD)/keyschedule-tests
+	python3 -B ../mod/mutants.py --sources "$(KEYSCHEDULE_SRC)" --prefix $(BUILD)/mutant-ks- HS_ZERO_SHARED HS_KEYS_SWAPPED HS_HEADER HS_SIZE HS_PHASE HS_NO_HEADER HS_NO_CIPHERTEXT
+	@echo keyschedule mutants killed: 7
+.PHONY: keyschedule-test
 
 # The broadcast envelope (broadcast.h, envelope version 2) and the player's side of it (broadcast_client.*): every
 # refusal and every check the player's side makes per source, each with a mutant.
