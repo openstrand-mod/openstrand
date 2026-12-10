@@ -14,8 +14,11 @@ Setup (existing dskit helpers only, cold run):
   server the `story-22-order14-friends-done` server world: units 0+3 on the host's porter, units 1+2
       delivered by the other accounts
   both copies `case_ledger`, `group_orders`, `share_story_cases`; server rule `cargo=on`
-The harness places s0 at order 120's goal (read with `puppet.cargo goal 120`) and waits until the case ledger
-has made the arrived copies of units 1+2: four pieces in this world, all four rows open. Then it writes
+The harness reads the story-order key for display 14 from missions.py (the category 0/1 row: native mission
+instances carry the same display number but no goal), places s0 at the order's established destination (the
+`port-kc` stance in the kit's story-stances.json, where the ledger makes arrived copies within 60 m), then reads
+`puppet.cargo goal 120` as the safety check: the game must name a loaded goal point there. It waits until the case
+ledger has made the arrived copies of units 1+2: four pieces in this world, all four rows open. Then it writes
 `puppet.cargo deliver 120` and judges:
 
   chain_done          the newest final `DELIVERY done` line, after `DELIVERY done: ... counts 0 0 0 0 0 0 (saves open)`
@@ -26,7 +29,7 @@ has made the arrived copies of units 1+2: four pieces in this world, all four ro
   ledger_all_delivered the server's cases for u120.0..3 all end `delivered` (the ledger followed the deletion)
   original_saves_isolated  the standard ending's real-save comparison and both copies' redirect checks pass
 
-The only writes are the lab verbs (`puppet.ride goto|place`, `puppet.cargo goal|deliver`) through ds.py.
+The only writes are the lab verbs (`puppet.ride place`, `puppet.cargo goal|deliver`) through ds.py.
 Usage: deliver_smoke.py TAG [--dry|--plan]   (dskit smoke deliver TAG; cold only)
 """
 import json
@@ -46,6 +49,7 @@ BASELINE_DEFAULT = 'story-20-order14-split'
 WORLD_DEFAULT = 'story-22-order14-friends-done'
 PORT = 48082
 AREA_DEFAULT = 100
+DEST_DEFAULT = 'port-kc'        # story-stances.json: order 14's Port KC terminal (storyplay stance/travel)
 
 ORDER_ROW = re.compile(r'^ \+(?P<off>[0-9a-f]+) id (?P<id>[0-9a-f]+) state (?P<state>\S+) mask (?P<mask>[0-9a-f]+) '
                        r'flags (?P<flags>[0-9a-f]+) instance (?P<instance>yes|no) no (?P<no>-?\d+) detail (?P<detail>-?\d+)$', re.M)
@@ -63,6 +67,7 @@ def settings(env=os.environ):
     value = dict(display=int(env.get('DELIVER_ORDER', DISPLAY_ORDER)), mission=int(env.get('DELIVER_MISSION', MISSION_DEFAULT)),
                  mission_set='DELIVER_MISSION' in env, baseline=env.get('DELIVER_BASELINE', BASELINE_DEFAULT),
                  world=env.get('DELIVER_WORLD', WORLD_DEFAULT), area=int(env.get('DELIVER_AREA', AREA_DEFAULT)),
+                 destination=env.get('DELIVER_DEST', DEST_DEFAULT), travel_s=int(env.get('DELIVER_TRAVEL_S', '30')),
                  arrive_s=int(env.get('DELIVER_ARRIVE_S', '90')), run_s=int(env.get('DELIVER_RUN_S', '120')))
     if not 1 <= value['display'] <= 9999:
         raise ValueError('DELIVER_ORDER must be 1..9999')
@@ -70,6 +75,8 @@ def settings(env=os.environ):
         raise ValueError('DELIVER_MISSION must be above 0')
     if not 1 <= value['area'] <= 65535:
         raise ValueError('DELIVER_AREA must be 1..65535')
+    if not 5 <= value['travel_s'] <= 120:
+        raise ValueError('DELIVER_TRAVEL_S must be 5..120')
     if not 20 <= value['arrive_s'] <= 600:
         raise ValueError('DELIVER_ARRIVE_S must be 20..600')
     if not 20 <= value['run_s'] <= 600:
@@ -77,6 +84,8 @@ def settings(env=os.environ):
     for key in ('baseline', 'world'):
         if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,60}', value[key]):
             raise ValueError(f'DELIVER_{key.upper()} must be a test save name')
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,60}', value['destination']):
+        raise ValueError('DELIVER_DEST must be a story-stances.json stance name')
     return value
 
 
@@ -86,11 +95,15 @@ def plan_extra():
                 seed_baselines=[s['baseline'], s['baseline'] + '-s1', s['world'] + '/server-world.json'],
                 server=dict(port=PORT, policy='cargo=on'),
                 order=dict(display=s['display'], mission=s['mission'], key='read from missions.py when DELIVER_MISSION is unset'),
+                destination=dict(stance=s['destination'], source='story-stances.json (storyplay travel: repeated puppet.ride place)',
+                                 goal='read with puppet.cargo goal <mission> once the destination has streamed in'),
                 steps=['both copies: savebase ' + s['baseline'] + ' --per-slot; one loopback openstrand-server seeded with ' +
                        s['world'] + '/server-world.json',
                        'both: case_ledger, group_orders, share_story_cases; server --policy-set cargo=on',
                        'launch both and wait for the world and each body shown',
-                       's0: puppet.cargo goal <mission>; puppet.ride goto|place at the goal',
+                       's0: read the story-order key for display %d in missions.py (category 0/1 row, never a native instance)' % s['display'],
+                       's0: storyplay travel to the established destination stance %r (repeated puppet.ride place; loads the order point)' % s['destination'],
+                       's0: puppet.cargo goal <mission> must name a loaded goal point; puppet.ride place at it',
                        's0: wait for four pieces of the order and all four unit rows open (the ledger made the arrived copies)',
                        's0: puppet.cargo deliver <mission>; wait for the final DELIVERY line',
                        'read missions.py (order, units, cargo, save-gate counts) and GET /coop/cases',
@@ -151,11 +164,46 @@ def target(snapshot, mission):
 
 
 def find_display(snapshot, display):
-    """The mission key whose order row carries display number DISPLAY (None when no row has it)."""
+    """The static story-order key whose row carries display number DISPLAY (None when no story order has it).
+
+    The mission system also holds native mission instances whose resources carry the same display number but a
+    category detail other than a main or sub order (a live dump: 0x3d30d9 and 0x3eb779, detail 9, beside mission
+    120 = 0x78, detail 0). Only a detail 0/1 row is a story order (mod/orders.h `story`), and its id is the ledger
+    order key the server world's u<key>.<unit> cases use. The first live C1 run took a detail 9 instance (4010201)
+    and the game answered "no goal delivery point"; a main order (detail 0) wins if a number were ever shared."""
     for oid, rows in snapshot['orders'].items():
-        if any(r['no'] == display for r in rows):
+        if any(r['no'] == display and r['detail'] == 0 for r in rows):
             return oid
-    return None
+    story = [oid for oid, rows in snapshot['orders'].items()
+             if any(r['no'] == display and r['detail'] in (0, 1) for r in rows)]
+    return min(story) if story else None
+
+
+def destination(state, name):
+    """The established destination stance NAME from the kit's story-stances.json (storyplay.py writes it).
+
+    An entry holds `stance` [x,y,z[,heading]] (where the porter stands) and `goal` [x,y,z] (read there). None when
+    the file, the entry or a finite stance is absent: the caller names the missing data instead of guessing."""
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,60}', name or ''):
+        return None
+    path = Path(state) / 'story-stances.json'
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    row = data.get(name) if isinstance(data, dict) else None
+    if not isinstance(row, dict):
+        return None
+    stance = row.get('stance')
+    if not isinstance(stance, list) or not 3 <= len(stance) <= 4:
+        return None
+    try:
+        stance = [float(v) for v in stance]
+    except (TypeError, ValueError):
+        return None
+    if not all(math.isfinite(v) for v in stance):
+        return None
+    return dict(name=name, stance=stance, goal=row.get('goal'), note=row.get('note'))
 
 
 def parse_goal(line):
@@ -252,16 +300,27 @@ def live(tag):
             first = read(0)
             mission = s['mission'] if s['mission_set'] else (find_display(first, s['display']) or s['mission'])
             report['mission'] = mission
+            stance = destination(kitenv.STATE, s['destination'])
+            report['destination'] = stance or {'name': s['destination'],
+                                               'missing': str(Path(kitenv.STATE) / 'story-stances.json')}
+            if not stance:
+                raise RuntimeError('no established destination stance %r in %s: record it with `storyplay.py TAG stance SLOT X Y Z NAME` '
+                                   'or set DELIVER_DEST' % (s['destination'], Path(kitenv.STATE) / 'story-stances.json'))
+            # Known loaded-order step: the order's goal point streams in near its destination, and the ledger makes the
+            # arrived copies only within 60 m of it. storyplay travel holds Sam on the stance while the ground streams;
+            # a drop from 20-40 m spills the cargo off his back, and a guessed goal coordinate is never used.
+            end = time.time() + s['travel_s']
+            while time.time() < end:
+                live.ds(0, 'cmd', 'puppet.ride', 'place', *stance['stance'])
+                time.sleep(0.4)
+            time.sleep(3)
             found = goal(mission)
             report['goal'] = found
-            if not (found and found.get('at') and all(math.isfinite(v) for v in found['at'])):
-                raise RuntimeError('no usable goal for order %d: %s' % (mission, found or 'no ORDER goal line'))
+            if not (found and found.get('id') == mission and found.get('at')
+                    and all(math.isfinite(v) for v in found['at'])):
+                raise RuntimeError('no usable goal for order %d after the %r destination: %s' %
+                                   (mission, s['destination'], found or 'no ORDER goal line'))
             at = found['at']
-            time.sleep(1)
-            mark = len(live.log(0))
-            live.ds(0, 'cmd', 'puppet.ride', 'goto', '%.1f' % at[0], '%.1f' % at[1], '%.1f' % (at[2] + 25))
-            live.require('goto', bool(until(lambda: re.search(r'^RIDE goto (done|refused|unavailable)', live.log(0)[mark:], re.M), 60)))
-            time.sleep(20)
             mark = len(live.log(0))
             live.ds(0, 'cmd', 'puppet.ride', 'place', '%.2f' % at[0], '%.2f' % at[1], '%.2f' % (at[2] + 1), '0')
             live.require('place', bool(until(lambda: re.search(r'^RIDE place (done|refused|unavailable)', live.log(0)[mark:], re.M), 20)))

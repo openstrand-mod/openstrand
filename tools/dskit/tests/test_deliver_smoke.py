@@ -27,8 +27,12 @@ def run(*args, **extra):
 
 def sample(order_state='Progress', mask='2', units=(1, 1, 1, 1), include_cargo=True):
     rows = ['mission system 1234',
+            # Native mission instances share display number 14 but are category detail 9: the first live C1 run
+            # picked 0x3d30d9 (4010201) and the game answered "no goal delivery point".
+            ' +108 id 3d30d9 state Available mask 1 flags 0 instance no no 14 detail 9',
+            ' +108 id 3eb779 state Available mask 1 flags 0 instance no no 14 detail 9',
             ' +108 id 78 state %s mask %s flags 0 instance no no 14 detail 0' % (order_state, mask),
-            "array +108: 4 entries, states {'Progress': 4}",
+            "array +108: 6 entries, states {'Progress': 4}",
             'cargo manager 5678 records %d' % (4 if include_cargo else 0)]
     if include_cargo:
         rows += [' cargo 0 mission 78 flags204 0 point 0 live 2 kind 7 unit 0 at 0.0,0.0,0.0',
@@ -60,6 +64,9 @@ class Plan(unittest.TestCase):
             self.assertEqual(plan['seed_baselines'], ['story-20-order14-split', 'story-20-order14-split-s1',
                                                       'story-22-order14-friends-done/server-world.json'])
             self.assertEqual(plan['order']['display'], 14)
+            self.assertEqual(plan['destination']['stance'], 'port-kc')
+            self.assertTrue(any('destination stance' in step and 'port-kc' in step for step in plan['steps']))
+            self.assertTrue(any('story-order key' in step for step in plan['steps']))
             self.assertTrue(plan['steps'])
             self.assertEqual(list(Path(folder).iterdir()), [])
 
@@ -75,14 +82,16 @@ class Plan(unittest.TestCase):
 
     def test_switches(self):
         out = run('example', '--dry', DELIVER_ORDER='10', DELIVER_MISSION='77', DELIVER_ARRIVE_S='30', DELIVER_RUN_S='40',
-                  DELIVER_BASELINE='my-save', DELIVER_WORLD='my-world')
+                  DELIVER_BASELINE='my-save', DELIVER_WORLD='my-world', DELIVER_DEST='wind-farm', DELIVER_TRAVEL_S='10')
         self.assertEqual(out.returncode, 0, out.stderr)
         plan = json.loads(out.stdout)
         self.assertEqual(plan['order']['mission'], 77)
         self.assertEqual(plan['baseline'], 'my-save --per-slot')
+        self.assertEqual(plan['destination']['stance'], 'wind-farm')
         self.assertEqual(plan['seed_baselines'], ['my-save', 'my-save-s1', 'my-world/server-world.json'])
         for bad in (dict(DELIVER_ORDER='0'), dict(DELIVER_MISSION='0'), dict(DELIVER_ARRIVE_S='1'),
-                    dict(DELIVER_RUN_S='9999'), dict(DELIVER_BASELINE='bad/name'), dict(DELIVER_AREA='70000')):
+                    dict(DELIVER_RUN_S='9999'), dict(DELIVER_BASELINE='bad/name'), dict(DELIVER_AREA='70000'),
+                    dict(DELIVER_DEST='bad/name'), dict(DELIVER_TRAVEL_S='1'), dict(DELIVER_TRAVEL_S='999')):
             with self.subTest(bad=bad):
                 self.assertNotEqual(run('example', '--dry', **bad).returncode, 0)
 
@@ -121,6 +130,26 @@ class Missions(unittest.TestCase):
         self.assertIsNone(smoke.find_display(snapshot, 14))
         self.assertIsNone(snapshot['gate'])
         self.assertEqual(smoke.pieces(snapshot, 120), [])
+
+    def test_native_mission_instances_are_not_the_story_order(self):
+        # A native mission instance (detail 9) carries the display number but has no goal: it is never the order key.
+        snapshot = smoke.parse_missions(sample())
+        self.assertEqual(smoke.find_display(snapshot, 14), 120)   # 0x78, not 0x3d30d9 / 0x3eb779
+        instances_only = smoke.parse_missions('\n'.join([
+            'mission system 1234',
+            ' +108 id 3d30d9 state Available mask 1 flags 0 instance no no 14 detail 9',
+            'cargo manager 5678 records 0',
+            'unit table 9abc: capacity 100, rows in use 0',
+            'save gate counts 0 0 0 0 0 0']) + '\n')
+        self.assertIsNone(smoke.find_display(instances_only, 14))
+        # A sub order (detail 1) is still a story order if no main order has the number.
+        sub = smoke.parse_missions('\n'.join([
+            'mission system 1234',
+            ' +108 id 90 state Progress mask 2 flags 0 instance no no 20 detail 1',
+            'cargo manager 5678 records 0',
+            'unit table 9abc: capacity 100, rows in use 0',
+            'save gate counts 0 0 0 0 0 0']) + '\n')
+        self.assertEqual(smoke.find_display(sub, 20), 0x90)
 
     def test_goal_line(self):
         goal = smoke.parse_goal('ORDER goal id 78 no 14 state 4 result 2 at -1986.31,-477.48,138.63 points 0')
@@ -173,6 +202,33 @@ class Seeds(unittest.TestCase):
             self.assertEqual(smoke.missing_seeds(folder, 'my-save', 'world'), [])
             (base / 'my-save-s1').rmdir()
             self.assertEqual(smoke.missing_seeds(folder, 'my-save', 'world'), [str(base / 'my-save-s1')])
+
+
+class Destination(unittest.TestCase):
+    @staticmethod
+    def write(state, data):
+        (Path(state) / 'story-stances.json').write_text(json.dumps(data))
+
+    def test_reads_the_established_stance(self):
+        with tempfile.TemporaryDirectory() as state:
+            self.write(state, {'port-kc': {'stance': [-1984.46, -476.38, 139.23, 90],
+                                           'goal': [-1985.96, -476.38, 138.63], 'note': 'order 14 goal'}})
+            got = smoke.destination(state, 'port-kc')
+            self.assertEqual(got['stance'], [-1984.46, -476.38, 139.23, 90.0])
+            self.assertEqual(got['goal'], [-1985.96, -476.38, 138.63])
+            self.assertEqual(got['name'], 'port-kc')
+
+    def test_missing_file_entry_and_bad_stance_are_none(self):
+        with tempfile.TemporaryDirectory() as state:
+            self.assertIsNone(smoke.destination(state, 'port-kc'))        # no file
+            self.write(state, {'port-kc': {'goal': [0, 0, 0]}})          # no stance
+            self.assertIsNone(smoke.destination(state, 'port-kc'))
+            self.write(state, {'port-kc': {'stance': ['a', 1, 2]}})       # not finite
+            self.assertIsNone(smoke.destination(state, 'port-kc'))
+            self.write(state, {'port-kc': {'stance': [0, 1]}})            # too short
+            self.assertIsNone(smoke.destination(state, 'port-kc'))
+            self.assertIsNone(smoke.destination(state, 'bad name!'))
+            self.assertIsNone(smoke.destination(state, 'missing'))
 
 
 class Registration(unittest.TestCase):

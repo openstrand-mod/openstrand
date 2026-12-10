@@ -390,15 +390,22 @@ save) and one loopback server is seeded with the `story-22-order14-friends-done`
 units 0+3 are on its porter and units 1+2 were delivered by the other accounts. Both copies run `case_ledger`,
 `group_orders` and `share_story_cases`; the server runs `--policy-set cargo=on`.
 
-The target copy reads order 14's mission key and goal with `missions.py` and `puppet.cargo goal`, teleports to the
-goal with `puppet.ride`, and waits until the ledger has made the arrived copies: four pieces and all four unit rows
-open. Then it writes `puppet.cargo deliver <mission>`. Passing needs `DELIVERY done` after `DELIVERY done: ... counts
-0 0 0 0 0 0 (saves open)`, order 14 completed, no cargo record of it left, the six save-gate list counts at mission
-system `+0x814f0..+0x81540` all 0 (read-only), the server's `u<mission>.0..3` all `delivered`, and the standard
-ending (real-save comparison, both slots verified, ep1 restored). The harness never writes the save-gate fields or any
-other game memory: it sends lab verbs and reads the log and process memory. Missing seed saves are named exactly and
-nothing is launched. Switches: `DELIVER_ORDER`, `DELIVER_MISSION`, `DELIVER_BASELINE`, `DELIVER_WORLD`,
-`DELIVER_AREA`, `DELIVER_ARRIVE_S`, `DELIVER_RUN_S`. Test: `tests/test_deliver_smoke.py`.
+The target copy reads order 14's **story-order key** with `missions.py`: the category-detail 0/1 row (mission 120,
+`0x78`). The mission system also holds native mission instances that carry the same display number with another
+category detail (a live dump: `0x3d30d9` and `0x3eb779`, detail 9); they are not ledger order keys and have no goal.
+The game names an order's goal point only once the area has streamed in, and the ledger makes arrived copies only
+within 60 m of the order's destination, so the harness first travels to the order's established destination stance
+(`port-kc` in the kit's `story-stances.json`, written by `storyplay.py stance`) with the same repeated
+`puppet.ride place` that `storyplay.py travel` uses. It then reads `puppet.cargo goal <mission>` as the safety check
+(the game must name a loaded goal point), places Sam at it, and waits until the ledger has made the arrived copies:
+four pieces and all four unit rows open. Then it writes `puppet.cargo deliver <mission>`. Passing needs `DELIVERY
+done` after `DELIVERY done: ... counts 0 0 0 0 0 0 (saves open)`, order 14 completed, no cargo record of it left, the
+six save-gate list counts at mission system `+0x814f0..+0x81540` all 0 (read-only), the server's `u<mission>.0..3`
+all `delivered`, and the standard ending (real-save comparison, both slots verified, ep1 restored). The harness never
+writes the save-gate fields or any other game memory: it sends lab verbs and reads the log and process memory. Missing
+seed saves or a missing destination stance are named exactly and nothing is launched. Switches: `DELIVER_ORDER`,
+`DELIVER_MISSION`, `DELIVER_BASELINE`, `DELIVER_WORLD`, `DELIVER_DEST`, `DELIVER_TRAVEL_S`, `DELIVER_AREA`,
+`DELIVER_ARRIVE_S`, `DELIVER_RUN_S`. Test: `tests/test_deliver_smoke.py`.
 
 ## vehicles2
 
