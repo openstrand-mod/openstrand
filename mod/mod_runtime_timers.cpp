@@ -31,7 +31,7 @@ namespace mod_runtime {
             timerWhy=ot::verify(*sampler);timerOn=timerWhy.empty();
             note(timerOn?"TIMERS on: the mission event timers of the orders a group does together are kept in step; the one who leads an order sets the time\n"
                         :("TIMERS unavailable: "+timerWhy+"\n").c_str());
-            if(!timerOn)health.refuse("story_timers","order timers are not kept in step here (the game's timer code differs)",mod::nowMs());}
+            if(!timerOn)health.unsupported("story_timers","order timers are not kept in step here (the game's timer code differs)",mod::nowMs());}
         if(!timerOn)return;
         for(auto it=timerHeard.begin();it!=timerHeard.end();)if(now-it->second.at>15000)it=timerHeard.erase(it);else ++it;
         auto own=ot::read(*sampler);if(!own.ok)return;

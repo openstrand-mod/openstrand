@@ -46,6 +46,10 @@ public:
     void setKeyName(const std::string& name);                              // the key the notices name (F5)
     void ask(const std::string& key,bool asked,uint64_t now);              // from the config; false: off
     void refuse(const std::string& key,const std::string& why,uint64_t now);       // unavailable, and the feature counts as asked for: its start-up turned the config switch off itself
+    // The native game call a feature needs is absent or not this build's: a start-up refusal (refuse) in a real game,
+    // where the player must be told, but expected in the fake network build, which has no game code; there it says nothing
+    // about the feature's health and is not reported as a problem.
+    void unsupported(const std::string& key,const std::string& why,uint64_t now);
     void unavailable(const std::string& key,const std::string& why,uint64_t now);   // refused to start; same reason again changes nothing
     void available(const std::string& key,uint64_t now);                   // the refusal is gone
     void waiting(const std::string& key,const std::string& why,uint64_t now);       // "" clears

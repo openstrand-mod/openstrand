@@ -21,7 +21,7 @@ namespace mod_runtime {
         namespace cs=mod::cutstate;
         if(!cutStateTried){cutStateTried=true;cutStateWhy=cs::verify(*sampler);
             note(cutStateWhy.empty()?"CUTSTATE on: the cutscene a player is in is read from his sequence and named from the story tables\n":("CUTSTATE unavailable: "+cutStateWhy+"\n").c_str());
-            if(!cutStateWhy.empty())health.refuse("cutscene_state","who is in which cutscene is not read here (the game's sequence code differs)",mod::nowMs());}
+            if(!cutStateWhy.empty())health.unsupported("cutscene_state","who is in which cutscene is not read here (the game's sequence code differs)",mod::nowMs());}
         if(!cutStateWhy.empty())return;
         const auto reading=cs::read(*sampler,localNow().entity);
         const auto before=cutTrack.now().kind;const auto& o=cutTrack.feed(reading,double(now));
@@ -92,7 +92,7 @@ namespace mod_runtime {
                 cutvoteBypass=true;cutvoteStep.allowLocalSkip=true;
                 cutvoteStep.skip=false;cutvoteStep.say.clear();cutvoteStep.hud.clear();
                 cutvote.leave(scene.id,Why::Ended,now);
-                if(!cutvoteWarned){cutvoteWarned=true;note("CUTVOTE menu interception unavailable; each player's skip applies\n");health.refuse("cutscene_skip","cutscenes cannot be voted on together here (the game's menu differs); each player skips alone",mod::nowMs());}
+                if(!cutvoteWarned){cutvoteWarned=true;note("CUTVOTE menu interception unavailable; each player's skip applies\n");health.unsupported("cutscene_skip","cutscenes cannot be voted on together here (the game's menu differs); each player skips alone",mod::nowMs());}
             }
         }
         for(auto& line:cutvoteStep.log){

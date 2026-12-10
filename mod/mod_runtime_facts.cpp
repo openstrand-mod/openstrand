@@ -19,7 +19,7 @@ namespace mod_runtime {
             if(sfOn)sfResolver=std::make_unique<sf::Resolver>(*cfReader,*sfApi,*sampler);
             note(sfOn?(config.storyFactsApply?"STORYFACTS on: story facts are said to the group and the group's are set\n":"STORYFACTS on: story facts are said to the group and counted (the writes are off: story_facts_apply)\n")
                      :("STORYFACTS unavailable: "+sfWhy+"\n").c_str());
-            if(!sfOn)health.refuse("story_facts","story facts are not kept in step here (the game's fact code differs)",mod::nowMs());}
+            if(!sfOn)health.unsupported("story_facts","story facts are not kept in step here (the game's fact code differs)",mod::nowMs());}
         if(!sfOn||!sfResolver)return;
         if(now-sfResolveAt>=1000){sfResolveAt=now;sfResolver->refresh();}
         // Live check aid: how many of the allow-list's facts this game resolves in memory, and the read-only diagnosis of why

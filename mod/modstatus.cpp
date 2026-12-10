@@ -203,6 +203,15 @@ void Health::ask(const std::string& key,bool asked,uint64_t now){std::lock_guard
 void Health::unavailable(const std::string& key,const std::string& why,uint64_t now){std::lock_guard<std::mutex> g(lock);slot(key).unavailableWhy=why;evaluate(now);}
 void Health::available(const std::string& key,uint64_t now){std::lock_guard<std::mutex> g(lock);auto& s=slot(key);s.unavailableWhy.clear();s.refused=false;evaluate(now);}
 void Health::refuse(const std::string& key,const std::string& why,uint64_t now){std::lock_guard<std::mutex> g(lock);auto& s=slot(key);s.unavailableWhy=why;s.refused=true;evaluate(now);}
+void Health::unsupported(const std::string& key,const std::string& why,uint64_t now){
+#ifdef MOD_FAKE_NETWORK
+    // The fake network build deliberately carries no game code, so a feature that cannot install its native calls here is
+    // not an unhealthy live feature: it must not raise a player-facing problem or notice. The log line still says why.
+    (void)key;(void)why;(void)now;
+#else
+    refuse(key,why,now);
+#endif
+}
 void Health::waiting(const std::string& key,const std::string& why,uint64_t now){std::lock_guard<std::mutex> g(lock);slot(key).waitingWhy=why;evaluate(now);}
 void Health::fail(const std::string& key,const std::string& what,uint64_t now){
     std::lock_guard<std::mutex> g(lock);auto& s=slot(key);s.failKind=what;s.failed.push_back(now);

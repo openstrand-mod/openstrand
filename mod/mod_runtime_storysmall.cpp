@@ -33,7 +33,7 @@ namespace mod_runtime {
         if(config.titleFlow&&config.titleFlowApply&&!tfGateTried){
             tfGateTried=true;tfWhy=mod::titleflow::installTitleGate(*sampler);
             note(tfWhy.empty()?"TITLEFLOW Continue/Load gate detour installed\n":("TITLEFLOW Continue/Load gate unavailable: "+tfWhy+"\n").c_str());
-            if(!tfWhy.empty())health.refuse("title_flow","the title Continue/Load gate could not be installed here ("+tfWhy+")",mod::nowMs());
+            if(!tfWhy.empty())health.unsupported("title_flow","the title Continue/Load gate could not be installed here ("+tfWhy+")",mod::nowMs());
         }
         // What the group said.
         for(auto& a:std::exchange(ssReads,{})){
@@ -92,7 +92,7 @@ namespace mod_runtime {
                 if(ogOn&&config.orderGateApply){try{og::install(*sampler);}catch(const std::exception& e){ogWhy=e.what();}}
                 note(ogOn&&ogWhy.empty()?(config.orderGateApply?"ORDERGATE on: claims said, the others' story orders held back (detours installed)\n":"ORDERGATE on: story order claims are said and counted (the detours are off: order_gate_apply)\n")
                                          :("ORDERGATE unavailable: "+(ogWhy.empty()?std::string("the order functions differ"):ogWhy)+"\n").c_str());
-                if(!ogOn)health.refuse("order_gate","story orders are not led through the server here (the game's order code differs)",mod::nowMs());}
+                if(!ogOn)health.unsupported("order_gate","story orders are not led through the server here (the game's order code differs)",mod::nowMs());}
             if(ogOn&&inWorld&&ssYou>0){
                 const bool sharing=config.shareStoryCases;
                 // The wide lock follows the story cutscenes this game followed.
@@ -118,7 +118,7 @@ namespace mod_runtime {
                 ohOn=ohWhy.empty();
                 note(ohOn?(config.orderHideApply?"ORDERHIDE on: the cuff's order list follows the group\n":"ORDERHIDE on: hide and show are said to the group (the setter is off: order_hide_apply)\n")
                          :("ORDERHIDE unavailable: "+ohWhy+"\n").c_str());
-                if(!ohOn)health.refuse("order_hide","the cuff's order list does not follow the group here (the game's order code differs)",mod::nowMs());}
+                if(!ohOn)health.unsupported("order_hide","the cuff's order list does not follow the group here (the game's order code differs)",mod::nowMs());}
             if(ohOn&&ssYou>0){
                 std::map<uint64_t,uint8_t> details;for(auto& o:orders)details[o.id]=o.detail;
                 auto out=ohFollow.step(oh::readLocals(orderSnap.table(*sampler,sampler->base,now),details),t,config.orderHideApply&&bool(ohSet));
@@ -141,7 +141,7 @@ namespace mod_runtime {
             if(!srTried){srTried=true;auto why=sr::install(*sampler);srOn=why.empty();
                 note(srOn?(config.subtitleRelayApply?"SUBRELAY on: this game's subtitles are said to the group and the group's shown\n":"SUBRELAY on: this game's subtitles are said to the group (showing the group's is off: subtitle_relay_apply)\n")
                          :("SUBRELAY unavailable: "+why+"\n").c_str());
-                if(!srOn)health.refuse("subtitle_relay","subtitles are not relayed here (the game's subtitle code differs)",mod::nowMs());}
+                if(!srOn)health.unsupported("subtitle_relay","subtitles are not relayed here (the game's subtitle code differs)",mod::nowMs());}
             if(srOn){
                 unsigned sent=0;
                 for(auto& s:sr::takeSeen()){

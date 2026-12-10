@@ -22,7 +22,7 @@ namespace mod_runtime {
             cfOn=cfWhy.empty();
             note(cfOn?"CUTFOLLOW on: a story cutscene one player starts is started in the others' games (their own play fact, or the scene streamed in first)\n"
                      :("CUTFOLLOW unavailable: "+cfWhy+"\n").c_str());
-            if(!cfOn)health.refuse("cutscene_follow","story cutscenes are not started together here (the game's sequence code differs)",mod::nowMs());}
+            if(!cfOn)health.unsupported("cutscene_follow","story cutscenes are not started together here (the game's sequence code differs)",mod::nowMs());}
         if(!cfOn||!cfReader||!cfApi)return;
         const auto& api=*cfApi;
         // Where Sam stands (the porter's axes, as the move below takes them) and in which area; a change of area is a pause.
@@ -99,7 +99,7 @@ namespace mod_runtime {
         if(!stepTried){stepTried=true;
             try{ms::install(*sampler);stepReader=std::make_unique<ms::Reader>(*sampler);stepOn=true;}catch(const std::exception& e){stepWhy=e.what();}
             note(stepOn?"STEPS on: the mission graph's steps are said to the server (a record; nothing is replayed)\n":("STEPS unavailable: "+stepWhy+"\n").c_str());
-            if(!stepOn)health.refuse("story_steps","the mission steps are not recorded here (the game's mission code differs)",mod::nowMs());}
+            if(!stepOn)health.unsupported("story_steps","the mission steps are not recorded here (the game's mission code differs)",mod::nowMs());}
         if(!stepOn||!stepReader)return;
         for(uint64_t entry:ms::drain()){
             ++stepRuns;
