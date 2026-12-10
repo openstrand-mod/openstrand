@@ -47,7 +47,7 @@ namespace mod_runtime {
         if(now-driveAt<50)return;
         driveAt=now;
         driveSay(now);
-        if(anchor.entity!=drivePorter){drivePorter=anchor.entity;driveSlots.clear();driveLast.clear();}
+        if(anchor.entity!=drivePorter){drivePorter=anchor.entity;driveSlots.clear();driveLast.clear();vehicleTackleReset("world changed");}
         std::vector<Candidate> cands;
         for(auto& s:othersShown){
             const auto& st=s.render.state;
@@ -92,7 +92,7 @@ namespace mod_runtime {
                 if(!config.vehicleDriveApply&&now>=driveNotedAt+10000){driveNotedAt=now;note("VEHICLE-DRIVE dry run: a follower would attach to another player's vehicle (vehicle_drive_apply is off)\n");}
             }
             if(applyReady&&(s.spawn||s.attach||d.handle>0))driveApply(it->first,d,s,entity,now);
-            if(!kept&&d.f.stage()==Stage::Idle&&d.handle<=0)it=driveSlots.erase(it);else ++it;
+            if(!kept&&d.f.stage()==Stage::Idle&&d.handle<=0){vehicleTackleUntrack(it->first);it=driveSlots.erase(it);}else ++it;
         }
         if(now>=driveLogAt+10000&&(driveHeard||driveSaid||driveWouldAttach)){driveLogAt=now;
             std::ostringstream o;o<<"VEHICLE-DRIVE said "<<driveSaid<<" (unread "<<driveUnread<<"), heard "<<driveHeard<<" (refused "<<driveRefused<<"), followers "<<driveSlots.size()<<", would attach "<<driveWouldAttach<<", attached "<<driveAttaches<<", detached "<<driveDetaches<<", velocity sets "<<driveSets<<", teleports "<<driveTeleports<<"\n";note(o.str().c_str());}
@@ -102,6 +102,7 @@ namespace mod_runtime {
         if(!parkedApi||!driveReady())return;
         const std::string id="ydrive-"+std::to_string(player);
         if(s.detach||s.handOver){
+            vehicleTackleUntrack(player);
             if(d.handle>0){driveApi->detach(d.handle,entity&&driveApi->alive(entity,d.kind));d.handle=0;++driveDetaches;}
             if(s.settle&&entity){mod::drivenative::Transform t;t.position=s.to;t.rotation=s.toRows;driveApi->teleport(entity,t);}
             if(s.detach&&entity)parkedApi->remove(id);

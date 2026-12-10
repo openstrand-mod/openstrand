@@ -549,6 +549,7 @@ unsigned mod_status(char* out,unsigned cap) {
         o<<",\"parked_vehicles\":{\"on\":"<<(r.parkedCourier?"true":"false")<<",\"reads\":"<<r.parkedReads<<",\"listed\":"<<(r.parkedPlan?r.parkedPlan->listed():0)
          <<",\"copies\":"<<(r.parkedPlan?r.parkedPlan->copies():0)<<",\"parked_here\":"<<(r.parkedPlan?r.parkedPlan->parkedHere():0)<<",\"made\":"<<r.parkedMade<<",\"removed\":"<<r.parkedRemoved
          <<",\"parks\":"<<r.parkedParks<<",\"takes\":"<<r.parkedTakes<<",\"backs\":"<<r.parkedBacks<<",\"lost\":"<<(r.parkedCourier?r.parkedCourier->lost():0)<<"}";
+        o<<",\"vehicle_tackle\":"<<r.vehicleTackleStatusJson();
         {auto safe=[](const std::string& t){std::string s;for(unsigned char ch:t)if(ch>=0x20&&ch<0x7f&&ch!='"'&&ch!='\\')s.push_back(char(ch));return s;};
          o<<",\"spectate\":{\"on\":"<<(r.config.spectate?"true":"false")<<",\"ready\":"<<(r.spectator?"true":"false")
           <<",\"active\":"<<(r.spectator&&r.spectator->active()?"true":"false")

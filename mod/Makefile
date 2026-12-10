@@ -78,6 +78,8 @@ SRC += worldcargo.cpp
 HEADERS += worldcargo.h
 SRC += catchfeed.cpp
 HEADERS += catchfeed.h
+SRC += vehicletackle.cpp mod_runtime_vehicletackle.cpp
+HEADERS += vehicletackle.h runtime_vehicletackle.h
 SRC += mulecargo.cpp
 HEADERS += mulecargo.h
 MULECARGO_SRC = mulecargo_test.cpp mulecargo.cpp enemies.cpp discovery.cpp ../core/core.cpp
@@ -957,6 +959,16 @@ catchfeed-test: build/catchfeed-test
 	python3 -B mutants.py --sources "$(CATCHFEED_SRC)" --prefix build/mutant-catchfeed- $(CATCHFEED_MUTANTS) && echo KILLED $(words $(CATCHFEED_MUTANTS)) catchfeed mutants
 test: catchfeed-test
 .PHONY: catchfeed-test
+# Vehicle tackle damage for hostile mode (vehicletackle.h, F4).
+VEHICLETACKLE_SRC = vehicletackle_test.cpp vehicletackle.cpp hostiledmg.cpp samdamage.cpp detour.cpp codepatch.cpp hotload.cpp discovery.cpp ../core/core.cpp
+VEHICLETACKLE_MUTANTS = VEHICLETACKLE_HOSTILE_IGNORED VEHICLETACKLE_SPEED_GATE VEHICLETACKLE_RANGE_GATE VEHICLETACKLE_CARRIED_ALLOWED VEHICLETACKLE_LETHAL_UNCAPPED VEHICLETACKLE_REVERSE_SIGN VEHICLETACKLE_HOLDOFF_IGNORED VEHICLETACKLE_MULE_ATTACK_SWAPPED VEHICLETACKLE_PINS_UNCHECKED VEHICLETACKLE_THREAD_GATE VEHICLETACKLE_SESSION_GATE VEHICLETACKLE_SAFEZONE_IGNORED VEHICLETACKLE_ZERO_ID_ALLOWED VEHICLETACKLE_STALE_ID_ALLOWED VEHICLETACKLE_WORLD_NO_CLEAR VEHICLETACKLE_OWNERSHIP_NO_CLEAR VEHICLETACKLE_SAM_HOLDOFF_IGNORED VEHICLETACKLE_OWN_DAMAGE_DROPPED VEHICLETACKLE_UNREAD_ALLOWED
+build/vehicletackle-test: $(VEHICLETACKLE_SRC) vehicletackle.h hostiledmg.h samdamage.h gamelayout.h codepins.h discovery.h | build
+	$(CXX) $(FLAGS) $(VEHICLETACKLE_SRC) -o $@
+vehicletackle-test: build/vehicletackle-test
+	./build/vehicletackle-test
+	python3 -B mutants.py --sources "$(VEHICLETACKLE_SRC)" --prefix build/mutant-vehicletackle- $(VEHICLETACKLE_MUTANTS) && echo KILLED $(words $(VEHICLETACKLE_MUTANTS)) vehicletackle mutants
+test: vehicletackle-test
+.PHONY: vehicletackle-test
 WORLDCARGO_FLOW_SRC = worldcargo_flow_test.cpp caseledger.cpp worldcargo.cpp worldpost.cpp discovery.cpp
 build/worldcargo-flow-test: $(WORLDCARGO_FLOW_SRC) caseledger.h mulecargo.h worldcargo.h worldpost.h ../world/cases.h | build
 	$(CXX) $(FLAGS) $(WORLDCARGO_FLOW_SRC) -o $@

@@ -159,7 +159,7 @@ namespace mod_runtime {
         TICK_ROW(tickGroupFootpaths,Game,tickGroupFootpaths(now)),TICK_ROW(tickEntityListener,Game,tickEntityListener(now)),
         TICK_ROW(tickGroupMaterials,Game,tickGroupMaterials(now)),TICK_ROW(tickGroupTogether,Game,tickGroupTogether(now)),
         TICK_ROW(tickGroupWear,Game,tickGroupWear(now)),TICK_ROW(tickMuleGoto,Game,tickMuleGoto(now)),
-        TICK_ROW(tickCatchFeed,Game,tickCatchFeed(now)),TICK_ROW(tickFights,Game,tickFights(now)),TICK_ROW(tickStoryBoss,Game,tickStoryBoss(now)),TICK_ROW(tickShots,Game,tickShots(now)),TICK_ROW(tickThrows,Game,tickThrows(now)),
+        TICK_ROW(tickCatchFeed,Game,tickCatchFeed(now)),TICK_ROW(tickFights,Game,tickFights(now)),TICK_ROW(tickStoryBoss,Game,tickStoryBoss(now)),TICK_ROW(tickShots,Game,tickShots(now)),TICK_ROW(tickVehicleTackle,Game,tickVehicleTackle(now)),TICK_ROW(tickThrows,Game,tickThrows(now)),
         Stage("story"),
         TICK_ROW(tickStory,Game,tickStory(now)),TICK_ROW(tickGuard,Always,tickGuard()),
         TICK_ROW(tickGroupPings,Game,tickGroupPings(now)),TICK_ROW(tickGroupSignals,Game,tickGroupSignals(now)),
@@ -484,6 +484,7 @@ namespace mod_runtime {
         try{if(collide&&collideApi)collide->releaseAll(*collideApi);}catch(...){}
         try{mod::ridecam::uninstall();mod::saveguard::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));}catch(...){}
         mod::catchfeed::uninstall();   // the notify's entry back (its trampoline stays mapped for a thread still inside)
+        vehicleTackleReset(nullptr);
         stopHandPrompt("shutdown",mod::nowMs());
         try{for(const auto& line:mod::hudrow::rowShutdown())note((line+"\n").c_str());}catch(...){}   // restore HUD hooks and glyph opacity before unload
         try{shutdownStoryDialogs();}catch(...){}   // a dialogue of ours closed, its two handler slots back

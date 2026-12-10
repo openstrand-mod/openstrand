@@ -38,7 +38,7 @@ class TickCalls(unittest.TestCase):
         self.assertEqual(uncalled(sources()), [])
 
     def test_mutant_a_row_taken_out_is_found(self):
-        for name in ('tickShots', 'tickThrows', 'tickSound'):
+        for name in ('tickShots', 'tickVehicleTackle', 'tickThrows', 'tickSound'):
             texts = [re.sub(r'TICK_ROW\(%s,Game,%s\(now\)\),' % (name, name), '', t) for t in sources()]
             self.assertEqual(uncalled(texts), [name])
 

@@ -1938,6 +1938,12 @@ struct Runtime final {
     struct ShotsState;mod::FeatureState<ShotsState> shotsState;
     void tickShots(uint64_t now);
     void tickThrows(uint64_t now);   // thrown items on the shot channel (throwrules.h): sends the queued samples in turn with the shots, ages the throws heard
+    // Hostile vehicle tackle (vehicletackle.h, F4): VehicleTackleState in runtime_vehicletackle.h, read by mod_runtime_vehicletackle.cpp alone.
+    struct VehicleTackleState;mod::FeatureState<VehicleTackleState> vehicleTackleState;
+    void tickVehicleTackle(uint64_t now);
+    void vehicleTackleUntrack(uint64_t player);
+    void vehicleTackleReset(const char* why);
+    std::string vehicleTackleStatusJson() const;
     // story_early_finish (earlyfinish.h). The gate asks inside the game's update: earlyLock is held briefly and never with I/O.
     std::mutex earlyLock;mod::earlyfinish::Finish earlyFinish{uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count())};mod::jobrunner::Caption earlyCaption;
     std::map<uint64_t,bool> earlyGoals;   // an order's destination as last read: one place (true) or several
