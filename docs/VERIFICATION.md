@@ -690,7 +690,8 @@ skips by itself, and the rerun passed (both left within 14 s). Unknown: more tha
 local skip setting `each`. At Port Knot City's distribution centre, the host entered the trigger for the arrival
 cutscene (`cs02_s03300`, mission 130). The guest waited outside the trigger. The host sent a plan, the guest started
 the scene through its play fact, and both games identified the same sequence. The guest restored the play fact after
-the scene began.
+the scene began. Both games set the completion and catcher spawn facts. Both copies passed their isolation checks and
+the save hashes matched after the run.
 
 **2026-12-10, live, Order 16 with server rule `all`.** Three copies on one PC began with Order 15 complete and
 mission 130 inactive. The nearby guest, 27 m from the host, started the scene through its play fact. The other guest,
@@ -700,7 +701,7 @@ game. A guest's single vote left the scene playing.
 
 **2026-12-10, live, Order 1 with server rule `all`.** Two copies entered the hand-in chain. The first game sent a plan
 for `cs00_s00300`. The guest was loading for the plan's 30 s window and then began the scene independently.
-Unknown: the follow exclusions in a live game and what a follower does when its leader ends a scene before it can start.
+The follow exclusions and what happens when a leader ends the scene before a follower can start remain unverified.
 
 <a id="shared-story-cases"></a>
 ### Shared story cases
