@@ -566,6 +566,18 @@ unverified.
 showed incoming drive frames and one selected follower, with zero controller attaches and velocity writes. Both copies
 passed isolation checks, stopped without fault records, and the original saves matched.
 
+**2026-12-11, built without a game.** The Use Vehicle prompt target may be the promoted local follower
+(`ydrive-<player>`) when `vehicle_drive_apply` is on and the exact current DriveSlot belongs to the same player and is
+attaching/following: the follower's kind, the porter's reach and height, the entity's actor backreference and local
+21-bit id, the prompt's eligibility, the save state and the copy's used/ownership bit are all checked before anything
+is published, and the first failure is named in the bounded `RIDEPROMPT` line. The display's own actor path and the
+passenger key are unchanged; a published id only lets the already-intercepted native start match, so no driver is
+registered and no remote or synthetic id can be a target. Tests: `rideprompt_test.cpp` (mixed owner, idle slot, stale
+entity/class, actor weak-pointer, sentinel and above-21-bit ids, actor/entity mismatch, missing backreference, used
+copy, save busy, reach and height; mutants `RIDEPROMPT_FOLLOWER`, `RIDEPROMPT_FOLLOWER_KIND`,
+`RIDEPROMPT_FOLLOWER_ACTOR`, `RIDEPROMPT_FOLLOWER_REACH`). Not run live: whether the game's interaction context selects
+the follower rather than the display when both stand near the porter.
+
 <a id="vehicles-left-for-the-others"></a>
 ### Vehicles left for the others (`parked_vehicles`; the server's rule `cargo`; `…/coop/vehicles`)
 

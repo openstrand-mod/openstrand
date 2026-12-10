@@ -1,7 +1,10 @@
 #include "rideprompt.h"
 #include "codepatch.h"
 #include "codepins.h"
+#include "gamelayout.h"
+#include "passenger.h"
 #include "providers.h"
+#include <cmath>
 #include <cstring>
 #include <stdexcept>
 
@@ -56,6 +59,108 @@ const char* backingName(Backing b) {
         case Backing::Native: return "native";
     }
     return "?";
+}
+const char* localBlockerName(LocalBlocker b) {
+    switch (b) {
+        case LocalBlocker::None: return "none";
+        case LocalBlocker::NotApplied: return "vehicle_drive_apply off";
+        case LocalBlocker::NotEligible: return "the Use Vehicle prompt is not eligible here";
+        case LocalBlocker::SaveBusy: return "a save is pending or running";
+        case LocalBlocker::NotVehicle: return "not a truck or bike";
+        case LocalBlocker::NoSlot: return "no DriveSlot for this player";
+        case LocalBlocker::WrongOwner: return "the DriveSlot belongs to another player";
+        case LocalBlocker::SlotInactive: return "the DriveSlot is not attaching or following";
+        case LocalBlocker::KindMismatch: return "the follower kind differs from the vehicle shown";
+        case LocalBlocker::NoCopy: return "the game holds no ydrive-<player> copy with an actor and entity";
+        case LocalBlocker::CopyUsed: return "the game holds the follower as this porter's (used)";
+        case LocalBlocker::EntityKind: return "the follower entity is not the vehicle class of that kind";
+        case LocalBlocker::ActorUnreadable: return "the follower actor or entity actor id is unreadable";
+        case LocalBlocker::ActorInvalid: return "the follower actor id is not a valid local 21-bit id";
+        case LocalBlocker::ActorMismatch: return "the follower actor id differs from the entity's actor id";
+        case LocalBlocker::BackrefMissing: return "the follower entity has no actor backreference to the copy's actor";
+        case LocalBlocker::ActorOwnsOther: return "the follower actor's weak entity points at another entity";
+        case LocalBlocker::PoseUnreadable: return "the follower pose is unreadable or not finite";
+        case LocalBlocker::Unreachable: return "the follower is further than passenger reach";
+        case LocalBlocker::Height: return "the follower is not at a boardable height";
+    }
+    return "?";
+}
+LocalFollower localFollower(const discovery::Sampler& s, const LocalRequest& r) {
+    LocalFollower out;
+    auto fail = [&](LocalBlocker b) { out.ok=false; out.blocker=b; return out; };
+#ifndef MUTANT_RIDEPROMPT_FOLLOWER
+    if (!r.applied) return fail(LocalBlocker::NotApplied);
+    if (!r.nativeEligible) return fail(LocalBlocker::NotEligible);
+    if (r.saveBusy) return fail(LocalBlocker::SaveBusy);
+    if (r.displayKind != ds::Motorbike && r.displayKind != ds::Truck) return fail(LocalBlocker::NotVehicle);
+    if (!r.slotPresent) return fail(LocalBlocker::NoSlot);
+    if (r.slotPlayer != r.player || !r.player) return fail(LocalBlocker::WrongOwner);
+    if (!r.slotActive) return fail(LocalBlocker::SlotInactive);
+    if (r.slotKind != r.displayKind) return fail(LocalBlocker::KindMismatch);
+    if (!r.copyPresent || !r.copyActor || !r.copyEntity) return fail(LocalBlocker::NoCopy);
+    if (r.copyUsed) return fail(LocalBlocker::CopyUsed);
+#endif
+    // The entity is the vehicle class the DriveSlot was made for. A stale entity (streamed out, reused by another
+    // class) fails here before any actor id is believed.
+    const uint64_t entityVtable = s.base + (r.slotKind == ds::Motorbike ? game::DSVehicleMotorbike::Vtable
+                                                                       : game::DSVehicleTruck::Vtable);
+    uint64_t vtable = 0;
+#ifndef MUTANT_RIDEPROMPT_FOLLOWER_KIND
+    if (!s.read(r.copyEntity, &vtable, sizeof vtable) || vtable != entityVtable) return fail(LocalBlocker::EntityKind);
+#else
+    (void)s.read(r.copyEntity, &vtable, sizeof vtable);
+    (void)entityVtable;
+#endif
+    // The actor's id (+0x8) and the entity's own actor id (+0x314) must both be valid, non-sentinel and equal. The
+    // sentinel (0x1fffff, a pooled display body) and anything above 21 bits are refused: nothing remote or synthetic
+    // can become a target.
+    uint32_t actorId = NoActor, entityActor = NoActor;
+    uint64_t backref = 0, weak = 0;
+#ifndef MUTANT_RIDEPROMPT_FOLLOWER_ACTOR
+    if (!s.read(r.copyActor + game::GameActor::Id, &actorId, sizeof actorId) ||
+        !s.read(r.copyEntity + game::Entity::ActorId, &entityActor, sizeof entityActor))
+        return fail(LocalBlocker::ActorUnreadable);
+    if (!valid(actorId) || !valid(entityActor)) return fail(LocalBlocker::ActorInvalid);
+    if (actorId != entityActor) return fail(LocalBlocker::ActorMismatch);
+    // The vehicle entity names the actor at +0x8a8, and the actor's weak pointer (+0x68) names this entity. Either
+    // half a link (a reused pointer, an actor promoted onto another body) is refused.
+    if (!s.read(r.copyEntity + game::VehicleEntity::Actor, &backref, sizeof backref) || backref != r.copyActor)
+        return fail(LocalBlocker::BackrefMissing);
+    if (!s.read(r.copyActor + game::GameActor::EntityWeak, &weak, sizeof weak) ||
+        weak != r.copyEntity + game::WeakPtrRTTITarget::Bias)
+        return fail(LocalBlocker::ActorOwnsOther);
+#else
+    (void)s.read(r.copyActor + game::GameActor::Id, &actorId, sizeof actorId);
+    (void)s.read(r.copyEntity + game::Entity::ActorId, &entityActor, sizeof entityActor);
+    (void)s.read(r.copyEntity + game::VehicleEntity::Actor, &backref, sizeof backref);
+    (void)s.read(r.copyActor + game::GameActor::EntityWeak, &weak, sizeof weak);
+#endif
+    // The follower's own place, read twice by Sampler::read for these sizes, finite.
+    std::array<double,3> at{};
+    std::array<float,9> rows{1,0,0,0,1,0,0,0,1};
+    if (!s.read(r.copyEntity + game::Entity::Position, at.data(), 24) ||
+        !s.read(r.copyEntity + game::Entity::Rotation, rows.data(), 36))
+        return fail(LocalBlocker::PoseUnreadable);
+    for (double v : at) if (!std::isfinite(v)) return fail(LocalBlocker::PoseUnreadable);
+    for (float v : rows) if (!std::isfinite(v)) return fail(LocalBlocker::PoseUnreadable);
+    if (!r.porterRead) return fail(LocalBlocker::NotEligible);
+    const double dx = at[0] - r.porter[0], dy = at[1] - r.porter[1];
+    const double distance = std::sqrt(dx * dx + dy * dy);
+    if (!std::isfinite(distance)) return fail(LocalBlocker::PoseUnreadable);
+#ifndef MUTANT_RIDEPROMPT_FOLLOWER_REACH
+    if (!(distance <= passenger::Reach)) return fail(LocalBlocker::Unreachable);
+    if (passenger::board(r.porter[2], at[2], r.canMove) == passenger::Board::Refuse) return fail(LocalBlocker::Height);
+#endif
+    out.ok = true;
+    out.blocker = LocalBlocker::None;
+    out.actor = actorId;
+    out.actorPtr = r.copyActor;
+    out.entity = r.copyEntity;
+    out.kind = r.slotKind;
+    out.at = at;
+    out.rows = rows;
+    out.distance = distance;
+    return out;
 }
 bool Offer::matches(uint64_t word, uint32_t actor, uint64_t now) {
     if (!valid(actor) || (word & NoActor) != actor) return false;

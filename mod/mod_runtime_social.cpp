@@ -1265,20 +1265,6 @@ namespace mod_runtime {
         }
         mod::saveguard::Phase savePhase;if(config.saveGuard&&saveGuardApi&&saveGuardApi->phase)savePhase=saveGuardApi->phase();
         auto here=anchor.pose.available?std::optional<mod::puppet::Transform>(mod::puppet::transform(anchor.pose)):std::nullopt;
-        std::vector<mod::othervehicles::Candidate> cs;
-        // Where each one is: where it was last put (the mover's playback target; the entity's own pose lags it by tens of
-        // metres while it is driven: live), else its entity's pose.
-        std::map<uint64_t,mod::puppet::Transform> placed;
-        for(auto& v:fleet->vehicles()){
-            mod::puppet::Transform t;t.position=v.at.position;t.rotation=v.at.rotation;
-            if(t.position==std::array<double,3>{}){auto p=mod::puppet::readEntityPose(*sampler,v.entity);if(!p.available)continue;t=mod::puppet::transform(p);}
-            placed[v.entity]=t;cs.push_back({v.id*16+v.kind,v.entity,v.kind,v.driven,t.position});}
-        // The floating carriers other players tow, shown here: each one a place to stand on while he pulls it.
-        if(!otherCarts.empty())for(auto& c:censusNow().carts(*sampler))for(auto& d:otherCarts)if(d.second.ids().count(c.id)&&c.entity)
-            {if(c.entity==rider.truck()){riddenCartEntity=c.entity;riddenCartId=c.id;}
-             auto p=d.second.placed(c.id);mod::puppet::Transform t;t.position=p?p->position:c.position;t.rotation=p?p->rotation:c.rotation;placed[c.entity]=t;
-             cs.push_back({d.first*16+mod::passenger::CartKind,c.entity,mod::passenger::CartKind,true,t.position});}
-        auto chosen=here?mod::othervehicles::choose(cs,here->position,rider.riding()?1e9:mod::passenger::Reach,rider.riding()?groupRideId:0):std::nullopt;
         mod::passenger::Look l;
         l.permitted=!event&&(rider.riding()||!cache.local.vehicle);
         if(config.saveGuard&&saveGuardApi){
@@ -1289,8 +1275,55 @@ namespace mod_runtime {
             l.saveOff=false;
 #endif
             if(l.saveOff)++saveGuardOffs;
-            if(l.key&&l.saveBusy&&!rider.riding())++saveGuardRefusals;
         }
+        // The fixed part of the Use Vehicle prompt's eligibility; the selected vehicle's seat, distance and height are
+        // added below. The local follower may only stand in for the display when this already holds.
+        const bool promptBase=ridePromptReady&&config.riderPose&&!rider.riding()&&!localVehicle.riding&&l.permitted&&!l.saveBusy;
+        std::vector<mod::othervehicles::Candidate> cs;
+        // The local actor-backed follower for a displayed player, when every check passes (rideprompt.h localFollower):
+        // its id is the only local actor this game can publish as the Use Vehicle prompt target. The follower then
+        // takes the display's candidate place (same player/key id), so the existing J path boards the real vehicle.
+        std::map<uint64_t,mod::rideprompt::LocalFollower> followerByPlayer;
+        std::map<uint64_t,mod::rideprompt::LocalBlocker> followerRefused;
+        std::map<std::string,mod::parked::Copy> gameCopies;
+        const bool followerLookup=config.vehicleDriveApply&&promptBase&&!driveSlots.empty()&&here&&bool(parkedReady());
+        if(followerLookup&&parkedApi)gameCopies=parkedApi->copies();
+        // Where each one is: where it was last put (the mover's playback target; the entity's own pose lags it by tens of
+        // metres while it is driven: live), else its entity's pose.
+        std::map<uint64_t,mod::puppet::Transform> placed;
+        for(auto& v:fleet->vehicles()){
+            mod::puppet::Transform t;t.position=v.at.position;t.rotation=v.at.rotation;
+            if(t.position==std::array<double,3>{}){auto p=mod::puppet::readEntityPose(*sampler,v.entity);if(!p.available)continue;t=mod::puppet::transform(p);}
+            placed[v.entity]=t;cs.push_back({v.id*16+v.kind,v.entity,v.kind,v.driven,t.position});
+            if(!followerLookup||v.kind==mod::passenger::CartKind)continue;
+            // The exact current same-owner DriveSlot and the game's own ydrive copy: no other player's slot, no stale one.
+            mod::rideprompt::LocalRequest q;
+            q.applied=config.vehicleDriveApply;
+            q.nativeEligible=promptBase&&bool(mod::passenger::seat(v.kind,config.riderPose));
+            q.saveBusy=l.saveBusy;
+            q.porterRead=bool(here);if(here)q.porter=here->position;
+            q.canMove=bool(rideTeleport);
+            q.player=v.id;q.displayKind=v.kind;
+            if(auto slot=driveSlots.find(v.id);slot!=driveSlots.end()){
+                const auto stage=slot->second.f.stage();
+                q.slotPresent=true;q.slotPlayer=slot->first;q.slotKind=slot->second.kind;
+                q.slotActive=stage==mod::drivefollow::Stage::Attaching||stage==mod::drivefollow::Stage::Following;
+            }
+            if(auto f=mod::parked::followerCopy(gameCopies,v.id)){
+                q.copyPresent=true;q.copyActor=f->actor;q.copyEntity=f->entity;q.copyUsed=f->used;
+            }
+            auto local=mod::rideprompt::localFollower(*sampler,q);
+            if(local.ok){
+                followerByPlayer[v.id]=local;
+                cs.back().entity=local.entity;cs.back().kind=local.kind;cs.back().at=local.at;
+            }else followerRefused[v.id]=local.blocker;
+        }
+        // The floating carriers other players tow, shown here: each one a place to stand on while he pulls it.
+        if(!otherCarts.empty())for(auto& c:censusNow().carts(*sampler))for(auto& d:otherCarts)if(d.second.ids().count(c.id)&&c.entity)
+            {if(c.entity==rider.truck()){riddenCartEntity=c.entity;riddenCartId=c.id;}
+             auto p=d.second.placed(c.id);mod::puppet::Transform t;t.position=p?p->position:c.position;t.rotation=p?p->rotation:c.rotation;placed[c.entity]=t;
+             cs.push_back({d.first*16+mod::passenger::CartKind,c.entity,mod::passenger::CartKind,true,t.position});}
+        auto chosen=here?mod::othervehicles::choose(cs,here->position,rider.riding()?1e9:mod::passenger::Reach,rider.riding()?groupRideId:0):std::nullopt;
         auto seat=chosen?mod::passenger::seat(chosen->kind,config.riderPose):std::nullopt;
         l.partnerInTruck=chosen&&seat;l.truck=l.partnerInTruck?chosen->entity:0;
         std::optional<mod::puppet::Transform> at;
@@ -1298,6 +1331,7 @@ namespace mod_runtime {
         if(here&&at){double dx=here->position[0]-at->position[0],dy=here->position[1]-at->position[1];l.distance=std::sqrt(dx*dx+dy*dy);}   // across the ground, as the choice is; the height is board's (below)
         l.key=passengerEdge.pressed(modKey(config.passengerKey),now);
         if(l.key&&localVehicle.riding)l.key=false;   // driving: the key tows (tickTow)
+        if(l.key&&l.saveBusy&&!rider.riding())++saveGuardRefusals;
         l.mover=passengerApi.state(anchor.entity);
         uint32_t targetActor=0,entityActor=0;
         const bool promptEligible=ridePromptReady&&config.riderPose&&!rider.riding()&&l.permitted&&!l.saveBusy&&
@@ -1315,7 +1349,18 @@ namespace mod_runtime {
            sampler->readOnce(chosen->entity+mod::game::VehicleEntity::Actor,&actorRef,sizeof actorRef)&&actorRef&&
            sampler->readOnce(actorRef+mod::game::GameActor::Id,&actorId,sizeof actorId))
             actorLinked=actorId==entityActor;
-        if(promptEligible&&backing==mod::rideprompt::Backing::Native&&actorLinked)targetActor=entityActor;
+        // A follower-backed candidate publishes only the local id localFollower validated, and only if the second read
+        // still agrees with it (a reused actor or entity this tick fails closed). The display's own actor path is kept
+        // unchanged. Nothing else can be the target.
+        auto fit=chosen?followerByPlayer.find(chosen->id/16):followerByPlayer.end();
+        const bool followerChosen=chosen&&fit!=followerByPlayer.end()&&chosen->entity==fit->second.entity;
+        if(promptEligible){
+            if(followerChosen){
+                if(backing==mod::rideprompt::Backing::Native&&actorLinked&&actorRef==fit->second.actorPtr&&
+                   entityActor==fit->second.actor&&actorId==fit->second.actor)
+                    targetActor=fit->second.actor;
+            }else if(backing==mod::rideprompt::Backing::Native&&actorLinked)targetActor=entityActor;
+        }
         if(!nativePrompt.take(targetActor,now))nativePrompt.publish(targetActor,now);
         else {
             nativePrompt.publish(0,now);
@@ -1357,9 +1402,9 @@ namespace mod_runtime {
             // moved, registered or removed here, and neither replaces the game's own prompt target.
             o<<" | local actor-backed:";
             bool anyBacked=false;
+            const uint64_t player=chosen->id/16;
             if(!parkedApi)o<<" none (parked_vehicles off)";
             else{
-                const uint64_t player=chosen->id/16;
                 const auto held=parkedApi->copies();
                 // Copy.actor is the game's GameActor pointer, not a 21-bit id: read the id the game itself keeps, and
                 // never treat the pointer as one.
@@ -1380,6 +1425,13 @@ namespace mod_runtime {
                      <<" ("<<(read?mod::rideprompt::backingName(mod::rideprompt::backing(id,true)):"unreadable")
                      <<") entity 0x"<<std::hex<<f->entity<<std::dec<<";";}
                 if(!anyBacked)o<<" none"<<(config.vehicleDriveApply?"":" (vehicle_drive_apply off)");}
+            // What the actor-backed candidate did this tick: published as the prompt target, or refused with the first
+            // exact blocker (fail closed; the display stays the J path's vehicle in that case).
+            if(auto f=followerByPlayer.find(player);f!=followerByPlayer.end())
+                o<<" follower target 0x"<<std::hex<<f->second.actor<<std::dec<<" entity 0x"<<std::hex<<f->second.entity<<std::dec
+                 <<" kind "<<int(f->second.kind)<<" distance "<<std::fixed<<std::setprecision(2)<<f->second.distance<<";";
+            else if(auto b=followerRefused.find(player);b!=followerRefused.end())
+                o<<" follower target refused: "<<mod::rideprompt::localBlockerName(b->second)<<";";
             o<<" | icons "<<d.icons.load()<<"/"<<d.iconMatches.load()<<" ride "<<d.rideIcons.load()
              <<" offer 0x"<<std::hex<<d.published.load()<<std::dec
              <<" last slot "<<d.iconSlot.load()<<" icon "<<d.iconId.load()<<" actor 0x"<<std::hex<<d.iconActor.load()

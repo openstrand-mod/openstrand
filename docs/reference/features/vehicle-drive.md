@@ -32,6 +32,18 @@ request. Ported from Stranded Together (see `mod/game_offsets.md`, "Driven follo
 and counts ("VEHICLE-DRIVE dry run"). With it, a real vehicle is asked for per driver (`ydrive-<player>`, by `parked_vehicles`'
 request), the follower attaches and its steps are applied.
 
+**The game's Use Vehicle prompt target.** The display vehicle is a pooled body without a GameActor: its entity's actor
+id is the `0x1fffff` sentinel, so the game's own ride prompt never targets it. The follower, once promoted, is a real
+vehicle of this game with a local GameActor id (live: truck vtable `0x3e26790`, id `0x2000a`). The rider/offer path
+(`mod/mod_runtime_social.cpp`, validation in `mod/rideprompt.{h,cpp}`) may publish that local id as the prompt target
+only when `vehicle_drive_apply` is on, the exact current DriveSlot belongs to the same player and is attaching or
+following, the follower kind is the displayed kind, the porter is within reach at a boardable height, the entity's
+actor backreference (`+0x8a8`) and actor id (`+0x8`, `+0x314`) agree on a valid local 21-bit id, the actor's weak
+entity (`+0x68`) points back at that entity, the prompt is otherwise eligible, no save is busy, and the copy is not
+marked as this porter's. Anything else fails closed with the first blocker in the bounded `RIDEPROMPT` line, and the
+display remains the passenger key's vehicle. Publishing an id only lets the already-intercepted native start match;
+it never registers a driver or uses a remote or synthetic id, and the J path holds the porter as before.
+
 ## The wire
 
 A porter driving a truck or bike says his input bytes and chassis velocities (`DRIVE` 122, 80-byte payload `mod/drivewire.h`, at the

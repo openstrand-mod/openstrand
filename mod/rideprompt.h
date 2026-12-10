@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <atomic>
 #include <cstdint>
 
@@ -20,6 +21,58 @@ const char* mismatchName(Mismatch);
 enum class Backing : uint8_t { Unreadable, None, Display, Native };
 Backing backing(uint32_t actor, bool readable);
 const char* backingName(Backing);
+
+// The local actor-backed follower that may stand in for a pooled display vehicle as the game's Use Vehicle prompt
+// target (vehicle_drive_apply's "ydrive-<player>", drivenative.h). The display body has no GameActor (its entity id is
+// the 0x1fffff sentinel), while the follower is a real vehicle of this game with its own local GameActor id. The prompt's
+// icon and start calls read the game's chosen actor; publishing this local id lets the existing interception match it,
+// and the existing passenger path (J) boards the follower. Read only: no id is written or invented. Every check fails
+// closed, and the first failure is named for the log.
+//
+// Requirements, all checked before publishing (the task's list): vehicle_drive_apply is on; the exact current
+// DriveSlot belongs to the same player and is following/attaching; the follower's kind is the displayed kind; the
+// game's copies hold ydrive-<player> with an entity and a GameActor; that entity is a live truck/bike of that kind;
+// the actor's id (+0x8), the entity's actor id (+0x314) and the entity's actor backreference (+0x8a8) agree and are a
+// valid local 21-bit id (never the sentinel, never an id above 21 bits); the actor's weak entity pointer (+0x68) points
+// back at that entity; the porter is within passenger reach of the follower and at a boardable height; the prompt is
+// otherwise eligible; and no save is busy. The copy must not carry the game's "used" bit (this porter has not driven
+// it); the DriveSlot, not this porter, owns it and its save lifetime is the driver's.
+enum class LocalBlocker : uint8_t {
+    None, NotApplied, NotEligible, SaveBusy, NotVehicle, NoSlot, WrongOwner, SlotInactive, KindMismatch,
+    NoCopy, CopyUsed, EntityKind, ActorUnreadable, ActorInvalid, ActorMismatch, BackrefMissing, ActorOwnsOther,
+    PoseUnreadable, Unreachable, Height
+};
+const char* localBlockerName(LocalBlocker);
+struct LocalRequest {
+    bool applied=false;                 // vehicle_drive_apply is on
+    bool nativeEligible=false;          // prompt installed, rider pose on, on foot, permitted, not driving
+    bool saveBusy=false;                // a save is pending, queued or being written (saveguard.h)
+    bool porterRead=false;              // the local porter's pose was read
+    std::array<double,3> porter{};      // game axes
+    bool canMove=false;                 // the game's player teleport is available (passenger.h board)
+    uint64_t player=0;                  // the displayed vehicle's relay player id (never a remote id used as an actor)
+    bool slotPresent=false;             // driveSlots holds this player at all
+    uint64_t slotPlayer=0;              // the owner that slot belongs to (must equal player)
+    bool slotActive=false;              // the slot is attaching/following, not idle/released
+    uint8_t slotKind=0;                 // the kind that DriveSlot was made for
+    uint8_t displayKind=0;              // the kind the display vehicle shows
+    bool copyPresent=false;             // the game's copies hold ydrive-<player>
+    uint64_t copyActor=0;               // its GameActor pointer (never treated as an id)
+    uint64_t copyEntity=0;              // its entity
+    bool copyUsed=false;                // the game's "used" bit: this porter drove the copy
+};
+struct LocalFollower {
+    bool ok=false;
+    LocalBlocker blocker=LocalBlocker::NotApplied;
+    uint32_t actor=0;                   // the local GameActor id to publish
+    uint64_t actorPtr=0;                // the local GameActor pointer it was read from (checked again when publishing)
+    uint64_t entity=0;                  // the real vehicle to board
+    uint8_t kind=0;
+    std::array<double,3> at{};          // the follower entity's position, game axes
+    std::array<float,9> rows{1,0,0,0,1,0,0,0,1};
+    double distance=1e9;                // porter to follower, across the ground
+};
+LocalFollower localFollower(const discovery::Sampler&, const LocalRequest&);
 // Counters and last values from the game's prompt hooks and this module's offers. Atomics because the game thread
 // writes them in the hooks while the runtime tick reads them. The runtime logs a snapshot, bounded in time.
 struct Diagnostics {

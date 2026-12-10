@@ -1098,12 +1098,12 @@ robustness-test: build/double-test build/voidout-test
 	python3 -B test_game_thread_mutants.py double voidout
 .PHONY: robustness-test
 
-RIDEPROMPT_SRC = rideprompt_test.cpp rideprompt.cpp
+RIDEPROMPT_SRC = rideprompt_test.cpp rideprompt.cpp passenger.cpp discovery.cpp
 build/rideprompt-test: $(RIDEPROMPT_SRC) rideprompt.h | build
 	$(CXX) $(FLAGS) $(RIDEPROMPT_SRC) -o $@
 rideprompt-test: build/rideprompt-test
 	./build/rideprompt-test
-	python3 -B mutants.py --sources "$(RIDEPROMPT_SRC)" --prefix build/mutant-rideprompt- RIDEPROMPT_STALE RIDEPROMPT_TARGET RIDEPROMPT_WHY RIDEPROMPT_BACKING
+	python3 -B mutants.py --sources "$(RIDEPROMPT_SRC)" --prefix build/mutant-rideprompt- RIDEPROMPT_STALE RIDEPROMPT_TARGET RIDEPROMPT_WHY RIDEPROMPT_BACKING RIDEPROMPT_FOLLOWER RIDEPROMPT_FOLLOWER_KIND RIDEPROMPT_FOLLOWER_ACTOR RIDEPROMPT_FOLLOWER_REACH
 .PHONY: rideprompt-test
 test: rideprompt-test
 
