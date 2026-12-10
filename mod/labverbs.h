@@ -14,7 +14,7 @@ enum class Lab{
     WorldMules,WorldBts,EnemyHit,MuleEngage,MuleHit,PorterState,StructState,KillGroup,LifeState,EnemyAnim,LastRun,
     JobDoc,BoardState,MemState,PeekQ,AnimSet,BtProbe,Prompt,UiProbe,AnimCopy,AnimVars,WriteWatch,TrapLife,SpawnLab,
     HandsWatch,ArenaKinds,MultiBoss,BossState,UnitCensus,Godmode,HiggsWatch,BossLife,StoryBossHit,PerfMinLod,
-    PerfPbd,Give,Hand,ToCart,Delete,Part,Stream,Gear,Upgrade,Supply,VoidOut,Paver,Gazer,Catcher,CartDel,CartMove,
+    PerfPbd,Give,Hand,ToCart,Delete,Part,Stream,Gear,Upgrade,Supply,VoidOut,Paver,Gazer,GazerWatch,Catcher,CartDel,CartMove,
     CartLink,Cart,CatcherEnd,Rain,UnitLose,Unit,Order,Goal,Finish,Mule,MuleCargo,MuleMove,MuleGoal,MuleGoto,
     Unbuild,Request,Construct,Spawner,BtAreas,Snapshot,List,Create,StorySmall,Deliver,ShelfMove,
     Asset,Count};

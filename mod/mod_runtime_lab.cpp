@@ -5,6 +5,7 @@
 #include "labverbs.h"
 #include "gamelayout.h"
 #include "bt_layout.h"
+#include "gazerhook.h"
 #include "cargo_snapshot.h"
 #include "recprobe.h"
 #include "worldlab.h"
@@ -660,6 +661,29 @@ namespace mod_runtime {
                     }
                     try{if(pick){mod::bts::nativeDestroy(*sampler)(pick);censusNow().invalidate();}}catch(const std::exception&){pick=0;}
                     std::ostringstream o;o<<"BT test: "<<(pick?"destroyed the nearest gazer":"no living gazer")<<" at "<<std::sqrt(best)<<" m lod "<<lod<<"\n";note(o.str().c_str());
+                }
+                    break;}
+                case Lab::GazerWatch:{
+                // `gazerwatch 1` (game thread, opt-in): install the pinned gazer update detour in observation mode; it
+                // records death edges and writes no game object. `gazerwatch 0` restores it; `gazerwatch 2` reports.
+                if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"gazerwatch")){
+                    if(*v==0){
+                        mod::gazerhook::uninstall();
+                        note("GAZERWATCH off: the update detour is back, queued events and arm requests dropped\n");
+                    } else if(*v==1){
+                        if(mod::gazerhook::observing())note("GAZERWATCH already on\n");
+                        else try{
+                            mod::gazerhook::install(*sampler);
+                            note("GAZERWATCH on: death edges recorded; no game object is written, the kill path is off\n");
+                        }catch(const std::exception& e){
+                            note((std::string("GAZERWATCH unavailable: ")+e.what()+"\n").c_str());
+                        }
+                    } else {
+                        std::ostringstream o;o<<"GAZERWATCH "<<(mod::gazerhook::observing()?"on":"off")
+                            <<" calls "<<mod::gazerhook::calls()<<" lost "<<mod::gazerhook::lost()
+                            <<" epoch "<<mod::gazerhook::epoch()<<" arms "<<mod::gazerhook::pendingArms()
+                            <<" kill "<<(mod::gazerhook::KillPathEnabled?"enabled":"disabled")<<"\n";note(o.str().c_str());
+                    }
                 }
                     break;}
                 case Lab::Catcher:{

@@ -27,7 +27,7 @@ const std::vector<Entry>& table(){
         {"bossstate",Lab::BossState},{"unitcensus",Lab::UnitCensus},{"godmode",Lab::Godmode},{"higgswatch",Lab::HiggsWatch},{"bosslife",Lab::BossLife},
         {"storybosshit",Lab::StoryBossHit},{"bossstrike",Lab::StoryBossHit},{"perfminlod",Lab::PerfMinLod},{"perfpbd",Lab::PerfPbd},{"give",Lab::Give},{"hand",Lab::Hand},
         {"tocart",Lab::ToCart},{"delete",Lab::Delete},{"part",Lab::Part},{"stream",Lab::Stream},{"gear",Lab::Gear},{"upgrade",Lab::Upgrade},
-        {"supply",Lab::Supply},{"voidout",Lab::VoidOut},{"paver",Lab::Paver},{"gazer",Lab::Gazer},{"catcher",Lab::Catcher},{"cartdel",Lab::CartDel},
+        {"supply",Lab::Supply},{"voidout",Lab::VoidOut},{"paver",Lab::Paver},{"gazer",Lab::Gazer},{"gazerwatch",Lab::GazerWatch},{"catcher",Lab::Catcher},{"cartdel",Lab::CartDel},
         {"cartmove",Lab::CartMove},{"cartlink",Lab::CartLink},{"cart",Lab::Cart},{"catcherend",Lab::CatcherEnd},{"rain",Lab::Rain},
         {"unitlose",Lab::UnitLose},{"unit",Lab::Unit},{"order",Lab::Order},{"goal",Lab::Goal},{"finish",Lab::Finish},{"deliver",Lab::Deliver},{"shelfmove",Lab::ShelfMove},{"mule",Lab::Mule},
         {"muleat",Lab::MuleCargo},{"mulemove",Lab::MuleMove},{"mulegoal",Lab::MuleGoal},{"mulegoto",Lab::MuleGoto},{"unbuild",Lab::Unbuild},

@@ -78,6 +78,8 @@ SRC += worldcargo.cpp
 HEADERS += worldcargo.h
 SRC += catchfeed.cpp
 HEADERS += catchfeed.h
+SRC += gazerhook.cpp
+HEADERS += gazerhook.h
 SRC += vehicletackle.cpp mod_runtime_vehicletackle.cpp
 HEADERS += vehicletackle.h runtime_vehicletackle.h
 SRC += mulecargo.cpp
@@ -959,6 +961,16 @@ catchfeed-test: build/catchfeed-test
 	python3 -B mutants.py --sources "$(CATCHFEED_SRC)" --prefix build/mutant-catchfeed- $(CATCHFEED_MUTANTS) && echo KILLED $(words $(CATCHFEED_MUTANTS)) catchfeed mutants
 test: catchfeed-test
 .PHONY: catchfeed-test
+# Gazer update detour (gazerhook.h, A7): lab death-edge observation and detour lifecycle.
+GAZERHOOK_SRC = gazerhook_test.cpp gazerhook.cpp detour.cpp codepatch.cpp hotload.cpp discovery.cpp ../core/core.cpp
+GAZERHOOK_MUTANTS = GAZERHOOK_EDGE_NAN GAZERHOOK_EDGE_ALREADY_DEAD GAZERHOOK_EDGE_INFINITY GAZERHOOK_GUARD_ALLOWS_REALIZED GAZERHOOK_GUARD_ALLOWS_DEAD_FLAG GAZERHOOK_GUARD_ALLOWS_INFINITY GAZERHOOK_STALE_ID_IGNORED GAZERHOOK_ID_UNCHECKED GAZERHOOK_KILLER_ZERO_FALLBACK GAZERHOOK_RING_LOSS_UNCOUNTED GAZERHOOK_PINS_UNCHECKED GAZERHOOK_TRAMPOLINE_SHORT GAZERHOOK_KILL_PATH GAZERHOOK_WORLD_CHANGE_KEEPS_ARMS GAZERHOOK_EPOCH_KEEPS_STALE
+build/gazerhook-test: $(GAZERHOOK_SRC) gazerhook.h bt_layout.h codepatch.h codepins.h detour.h discovery.h | build
+	$(CXX) $(FLAGS) $(GAZERHOOK_SRC) -o $@
+gazerhook-test: build/gazerhook-test
+	./build/gazerhook-test
+	python3 -B mutants.py --sources "$(GAZERHOOK_SRC)" --prefix build/mutant-gazerhook- $(GAZERHOOK_MUTANTS) && echo KILLED $(words $(GAZERHOOK_MUTANTS)) gazerhook mutants
+test: gazerhook-test
+.PHONY: gazerhook-test
 # Vehicle tackle damage for hostile mode (vehicletackle.h, F4).
 VEHICLETACKLE_SRC = vehicletackle_test.cpp vehicletackle.cpp hostiledmg.cpp samdamage.cpp detour.cpp codepatch.cpp hotload.cpp discovery.cpp ../core/core.cpp
 VEHICLETACKLE_MUTANTS = VEHICLETACKLE_HOSTILE_IGNORED VEHICLETACKLE_SPEED_GATE VEHICLETACKLE_RANGE_GATE VEHICLETACKLE_CARRIED_ALLOWED VEHICLETACKLE_LETHAL_UNCAPPED VEHICLETACKLE_REVERSE_SIGN VEHICLETACKLE_HOLDOFF_IGNORED VEHICLETACKLE_MULE_ATTACK_SWAPPED VEHICLETACKLE_PINS_UNCHECKED VEHICLETACKLE_THREAD_GATE VEHICLETACKLE_SESSION_GATE VEHICLETACKLE_SAFEZONE_IGNORED VEHICLETACKLE_ZERO_ID_ALLOWED VEHICLETACKLE_STALE_ID_ALLOWED VEHICLETACKLE_WORLD_NO_CLEAR VEHICLETACKLE_OWNERSHIP_NO_CLEAR VEHICLETACKLE_SAM_HOLDOFF_IGNORED VEHICLETACKLE_OWN_DAMAGE_DROPPED VEHICLETACKLE_UNREAD_ALLOWED

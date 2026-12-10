@@ -10,6 +10,7 @@
 #include "serverinfo.h"
 #include "gamelayout.h"
 #include "bt_layout.h"
+#include "gazerhook.h"
 #include "cargo_snapshot.h"
 #include "recprobe.h"
 #include "worldlab.h"
@@ -206,6 +207,7 @@ namespace mod_runtime {
         TICK_ROW(tickAnimCopy,Game,tickAnimCopy(now,gameContext)),TICK_ROW(tickWriteWatch,Game,tickWriteWatch(now)),TICK_ROW(tickRoomExit,Game,tickRoomExit(now)),
         TICK_ROW(tickBossState,Game,tickBossState(now,gameContext)),TICK_ROW(tickGodmode,Game,tickGodmode(now,gameContext)),
         TICK_ROW(tickMuleAt,Game,tickMuleAt(now,gameContext)),TICK_ROW(tickBtAreas,Game,tickBtAreas(now,gameContext)),
+        TICK_ROW(tickGazerWatch,Game,tickGazerWatch(now)),
         TICK_ROW(tickBtProbe,Game,tickBtProbe(gameContext)),TICK_ROW(tickPromptLab,Game,tickPromptLab(gameContext)),
 #ifndef COOP_RELEASE
         TICK_ROW(tickUiProbe,Always,tickUiProbe(gameContext)),   // the native-UI lab (uiprobe.h) is not in the player build
@@ -485,6 +487,7 @@ namespace mod_runtime {
         try{mod::ridecam::uninstall();mod::saveguard::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));}catch(...){}
         mod::catchfeed::uninstall();   // the notify's entry back (its trampoline stays mapped for a thread still inside)
         vehicleTackleReset(nullptr);
+        mod::gazerhook::uninstall();   // A7 observation (if a lab line installed it): the update detour back, queued events dropped
         stopHandPrompt("shutdown",mod::nowMs());
         try{for(const auto& line:mod::hudrow::rowShutdown())note((line+"\n").c_str());}catch(...){}   // restore HUD hooks and glyph opacity before unload
         try{shutdownStoryDialogs();}catch(...){}   // a dialogue of ours closed, its two handler slots back
@@ -540,6 +543,22 @@ namespace mod_runtime {
         if(presenceLog!=-1)close(presenceLog);
 #endif
         log.close();   // the one flush to the disk
+    }
+
+    // A7 observation (`gazerwatch 1`): the detour only records death edges. Drain them here, on the game thread, and
+    // drop everything when the gazer manager changes (a load made another world: its actor addresses are stale).
+    void Runtime::tickGazerWatch(uint64_t now) {
+        (void)now;
+        if (!mod::gazerhook::observing()) return;
+        uint64_t manager = 0;
+        if (sampler && sampler->read(sampler->base + mod::game::GazerManager::Slot, &manager, sizeof manager))
+            mod::gazerhook::worldMarker(manager);
+        for (const auto& e : mod::gazerhook::drain()) {
+            std::ostringstream o;
+            o << "GAZERWATCH death id " << e.id << " cause " << e.reason << " killer " << e.killer
+              << " flags " << e.flags << " at " << int(e.pos[0]) << "," << int(e.pos[1]) << "," << int(e.pos[2]) << "\n";
+            note(o.str().c_str());
+        }
     }
 
 #ifndef _WIN32

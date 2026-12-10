@@ -1821,6 +1821,9 @@ struct Runtime final {
     mod::btareas::Gate btAreasGate(bool gameContext);
     void runBtAreas(const mod::btareas::Command& c,bool gameContext);
     void tickBtAreas(uint64_t now,bool gameContext);
+    // A7 gazer observation (gazerhook.h, lab `gazerwatch`): game-thread drain of the death-edge ring and the world
+    // marker (a load makes another gazer manager). The detour is opt-in and writes no game object.
+    void tickGazerWatch(uint64_t now);
     // Lab (`bosslife 1`): read-only, every 2 s while a boss replay runs: the porter's destructibility (entity+0xc0: the
     // floats +0x5c, +0x68 (damage, as Entity_ExportedSetHealth 0x2361d10 -> 0x23ec3f0 writes it), +0x6c, and the
     // resource's +0x24 (full life)), the catchers' lives, and the actor manager's units (their vtables and actor counts)
