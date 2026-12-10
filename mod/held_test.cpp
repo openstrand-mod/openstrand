@@ -282,5 +282,49 @@ int main(){
         CHECK(teardownPlan(false,false,false,false,&rel)==Teardown::Cancel&&rel);          // still loading: cancelled, even with no world
         CHECK(teardownPlan(false,false,false,true,nullptr)==Teardown::Cancel);
     }
+    {
+        const std::string guid = "11223344-5566-7788-99aa-bbccddeeff00";
+        const std::string line = "assetspawn ds/entities/fictional.core " + guid + " 3 4 5 S1";
+        auto request = parseAssetCommand(line, "S1");
+        REQUIRE(request);
+        CHECK(request->path == "ds/entities/fictional" && request->guid == guid);
+        CHECK(request->at.position[2] == 5 && request->at.rotation[8] == 1);
+        CHECK(!parseAssetCommand(line, "S2"));
+        CHECK(!parseAssetCommand(line + " extra", "S1"));
+        CHECK(!parseAssetCommand("assetspawn ../outside " + guid + " 3 4 5 S1", "S1"));
+        CHECK(!parseAssetCommand("assetspawn ds/entities/fictional " + guid + " 3 4 1e8 S1", "S1"));
+        CHECK(!parseAssetCommand("assetspawn ds/entities/fictional 00000000-0000-0000-0000-000000000000 3 4 5 S1", "S1"));
+        CHECK(parseAssetCommand("assetdrop S1", "S1")->drop);
+        const uint64_t t = 100;
+        Poll polled = Poll::Loading;
+        int starts = 0;
+        std::vector<uint64_t> ended;
+        Api api;
+        api.begin = [&](const Prop& res, const mod::puppet::Transform& at) {
+            ++starts;
+            CHECK(res.path == request->path && res.guid == guid && at.position[0] == 3);
+            return uint64_t(11);
+        };
+        api.poll = [&](uint64_t token, uint64_t& entity) {
+            CHECK(token == 11);
+            if (polled == Poll::Ready) entity = 22;
+            return polled;
+        };
+        api.alive = [](uint64_t e) { return e == 22; };
+        api.end = [&](uint64_t token, uint64_t entity) { CHECK(token == 11); ended.push_back(entity); };
+        AssetSpawn spawn(std::move(api));
+        using Step = AssetSpawn::Step;
+        CHECK(spawn.begin(*request, t) && !spawn.begin(*request, t) && starts == 1);
+        CHECK(spawn.tick(t+1) == Step::Loading);
+        polled = Poll::Ready;
+        CHECK(spawn.tick(t+2) == Step::Realized && spawn.tick(t+3) == Step::Idle);
+        spawn.drop();
+        spawn.drop();
+        CHECK(ended == std::vector<uint64_t>{22});
+        polled = Poll::Loading;
+        CHECK(spawn.begin(*request, t));
+        CHECK(spawn.tick(t+AssetSpawn::TimeoutMs) == Step::TimedOut && !spawn.busy());
+        CHECK(ended == (std::vector<uint64_t>{22,0}));
+    }
     return failures?1:0;
 }

@@ -49,6 +49,18 @@ tools. For contributors. The repository contains no game files. What the mod doe
 | `find_signatures.py`, `generate_discovery_signatures.py`, `find_*.py`, `read_actor_resources.py`, `analyse_*.py`, `probe_*.py` | Research and analysis tools |
 | `game_offsets.md` | The game research record: addresses, layouts and evidence for build 13300582 |
 
+### Spawn by resource path and GUID
+
+Development builds can spawn one native entity at a time through `puppet.cargo` with `puppet_probe` enabled.
+Send `assetspawn PATH GUID X Y Z` through `dskit ds SLOT TAG cmd puppet.cargo`. Use a virtual core path from
+the game archives, the entity resource's Windows-format GUID, and a point in the current world. A trailing
+`.core` is optional. The command logs when the resource is loading and when it is realized. Use `assetdrop`
+to remove the current entity or cancel its pending load.
+
+The verb uses the same pinned native calls as held props with priority zero. A porter change discards the
+old request and its handles. The command is available in the lab build. The shared gameplay spawn registry
+continues to use its typed object kinds.
+
 ### Case ledger core
 
 `caseledger.*` is the mod's side of the case ledger (design: [docs/design/case-ledger.md](../docs/design/case-ledger.md), phase 2):

@@ -13,6 +13,62 @@ namespace mod_runtime {
 #ifndef _WIN32
 #pragma GCC visibility push(hidden)
 #endif
+#ifndef COOP_RELEASE
+    bool Runtime::labAssetReady(uint64_t porter) {
+        const auto ui = mod::ui::read(*sampler, sampler->base, cache.available);
+        return config.puppetProbe && porter && cache.available && ui.flagsKnown &&
+               !((ui.flags | ui.next) & (mod::ui::LoadingMask | mod::ui::bit(13))) &&
+               !inEvent && !photoGuard.paused();
+    }
+
+    void Runtime::tickLabAsset(uint64_t now) {
+        const auto anchor = anchorNow();
+        if (anchor.entity && anchor.entity != labAssetPorter) {
+            labAsset.reset();
+            note("ASSET forgot entity at porter change\n");
+            return;
+        }
+        if (!labAssetReady(anchor.entity)) return;
+        using Step = mod::held::AssetSpawn::Step;
+        switch (labAsset->tick(now)) {
+        case Step::Realized: {
+            const auto path = mod::held::resourcePath(*sampler, labAsset->entity());
+            note(("ASSET realized " + (path.empty() ? std::string("resource path unreadable") : path) + "\n").c_str());
+            break;
+        }
+        case Step::TimedOut: note("ASSET load timed out\n"); labAsset.reset(); break;
+        case Step::Failed: note("ASSET load failed\n"); labAsset.reset(); break;
+        case Step::Lost: note("ASSET entity lost\n"); labAsset.reset(); break;
+        default: break;
+        }
+    }
+
+    void Runtime::runLabAsset(const std::string& line, uint64_t now) {
+        const auto command = mod::held::parseAssetCommand(line, mod::runStamp());
+        if (!command) {note("ASSET refused: expected assetspawn PATH GUID X Y Z STAMP or assetdrop STAMP\n");return;}
+        const auto anchor = anchorNow();
+        if (!labAssetReady(anchor.entity)) {note("ASSET refused: needs settled lab game\n");return;}
+        if (command->drop) {
+            if (labAsset && anchor.entity == labAssetPorter) labAsset->drop();
+            labAsset.reset();
+            note("ASSET release handled\n");
+            return;
+        }
+        if (labAsset && labAsset->busy()) {note("ASSET refused: drop the current request first\n");return;}
+        try {
+            auto api = mod::held::nativeApi(*sampler,[this]{return labAssetPorter;},
+                                           [this](const std::string& row){note(row.c_str());});
+            labAssetPorter = anchor.entity;
+            labAsset = std::make_unique<mod::held::AssetSpawn>(std::move(api));
+            if (labAsset->begin(*command, now)) note("ASSET loading\n");
+            else {labAsset.reset();note("ASSET native spawner refused\n");}
+        } catch (const std::exception& error) {
+            labAsset.reset();
+            note((std::string("ASSET unavailable: ")+error.what()+"\n").c_str());
+        }
+    }
+#endif
+
     void Runtime::runLabLine(bool gameContext,uint64_t now){
         using mod::labverbs::Lab;
         auto text=takeCommand(cargoCommand,"cargo");
@@ -999,6 +1055,11 @@ namespace mod_runtime {
                     note(("CARGO create id="+std::to_string(*id)+"\n").c_str());
                 }
                     break;}
+                case Lab::Asset:
+#ifndef COOP_RELEASE
+                    if (gameContext) runLabAsset(text, now);
+#endif
+                    break;
                 case Lab::Count:break;
             }
         }

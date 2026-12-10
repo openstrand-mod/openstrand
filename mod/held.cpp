@@ -1,7 +1,10 @@
 #include "held.h"
 #include "codepins.h"
+#include "bosstrap.h"
 #include "puppet.h"
 #include <algorithm>
+#include <cmath>
+#include <sstream>
 #include <cstdio>
 #include <cstring>
 #include <memory>
@@ -73,6 +76,69 @@ bool parseGuid(const char* text,uint8_t (&out)[16]){
     for(unsigned i=0;i<16;++i)out[i]=raw[order[i]];
     return true;
 }
+std::optional<AssetCommand> parseAssetCommand(const std::string& line, const std::string& stamp) {
+    if (stamp.empty()) return std::nullopt;
+    std::istringstream in(line);
+    std::string verb, given, extra;
+    in >> verb;
+    AssetCommand out;
+    if (verb == "assetdrop") {
+        out.drop = true;
+    } else if (verb == "assetspawn") {
+        auto& pos = out.at.position;
+        uint8_t guid[16]{};
+        if (!(in >> out.path >> out.guid >> pos[0] >> pos[1] >> pos[2]) ||
+            !parseGuid(out.guid.c_str(), guid) ||
+            std::none_of(std::begin(guid), std::end(guid), [](uint8_t byte) { return byte != 0; }))
+            return std::nullopt;
+        if (out.path.size() > 5 && out.path.compare(out.path.size() - 5, 5, ".core") == 0)
+            out.path.resize(out.path.size() - 5);
+#ifndef MUTANT_HELD_ASSET_PATH
+        if (out.path.empty() || out.path.size() > 255 || out.path.front() == '/' || out.path.back() == '/' ||
+            out.path.find('/') == std::string::npos || out.path.find("//") != std::string::npos ||
+            out.path.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789/_-") != std::string::npos)
+            return std::nullopt;
+#endif
+        if (!std::all_of(pos.begin(), pos.end(), [](double v) { return std::isfinite(v) && std::abs(v) < 1e6; }))
+            return std::nullopt;
+        out.at.rotation = {1,0,0,0,1,0,0,0,1};
+    } else {
+        return std::nullopt;
+    }
+#ifndef MUTANT_HELD_ASSET_STAMP
+    if (!(in >> given) || given != stamp || (in >> extra)) return std::nullopt;
+#endif
+    return out;
+}
+bool AssetSpawn::begin(const AssetCommand& command, uint64_t now) {
+    if (busy() || command.drop || !api_.begin) return false;
+    const Prop asset{"asset", command.path.c_str(), command.guid.c_str()};
+    token_ = api_.begin(asset, command.at);
+    startedAt_ = now;
+    return busy();
+}
+AssetSpawn::Step AssetSpawn::tick(uint64_t now) {
+    if (!busy()) return Step::Idle;
+    if (entity_) {
+        if (api_.alive && api_.alive(entity_)) return Step::Idle;
+        drop();
+        return Step::Lost;
+    }
+    uint64_t entity = 0;
+    const auto state = api_.poll ? api_.poll(token_, entity) : Poll::Failed;
+    if (state == Poll::Ready && entity) {
+        entity_ = entity;
+        return Step::Realized;
+    }
+    if (state == Poll::Loading && now - startedAt_ < TimeoutMs) return Step::Loading;
+    drop();
+    return state == Poll::Loading ? Step::TimedOut : Step::Failed;
+}
+void AssetSpawn::drop() {
+    if (busy() && api_.end) api_.end(token_, entity_);
+    token_ = entity_ = 0;
+}
+
 Item classify(const std::string& path){
     if(!startsWith(path,CorePrefix))return {};
     const std::string name=path.substr(std::strlen(CorePrefix));
@@ -341,7 +407,7 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
         {"set visible",0x2361e90,{0x48,0x85,0xc9,0x0f,0x85,0xa7,0xd7,0xff,0xff,0xc3}},
     };
     static codepins::Once checkedPins;checkedPins.require(s,entries,"held item functions");
-    constexpr uint64_t SpawnerVtable=0x3d07fa8,StreamVtable=0x3c1dec8,WorldGlobal=0x7bc4e70,SpawnerRefCount=0x18,SpawnerLoaded=0x168,StreamStop=0x99;
+    constexpr uint64_t SpawnerVtable=0x3d07fa8,StreamVtable=0x3c1dec8,WorldGlobal=game::World::Slot,SpawnerRefCount=0x18,SpawnerLoaded=0x168,StreamStop=0x99;
     {   // the spawner constructor's vtable store and the world global the removal reads
         int32_t disp=0;
         if(!s.readOnce(s.base+0x236cfce + 3,&disp,4)||uint64_t(0x236cfce + 7 + int64_t(disp))!=SpawnerVtable)throw std::runtime_error("held item functions: the spawner constructor stores another vtable");
@@ -412,18 +478,26 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
     a.alive=identity;
     a.end=[sp,made,identity,realize,cancel,removeEntity,say](uint64_t token,uint64_t entity){
         auto it=made->find(token);if(it==made->end())return;
-        const Made m=it->second;made->erase(it);
+        const Made m=it->second;
+        const bool alive=m.realized&&(entity?m.entity==entity:true)&&identity(m.entity);
+        made->erase(it);
         uint64_t svt=0;int32_t rc=0;uint8_t flags[2]{};
         if(!q(*sp,token,svt)||svt!=sp->base+SpawnerVtable||!sp->readOnce(token+SpawnerRefCount,&rc,4)||rc<1){say("HELD a spawner no longer looks like ours: left alone\n");return;}
         sp->readOnce(token+SpawnerLoaded,flags,2);
         // RemoveEntity reads the world's vtable unchecked: only with a world and a code slot.
         uint64_t world=0,wvt=0,slot=0;
-        const bool canRemove=q(*sp,sp->base+WorldGlobal,world)&&world&&q(*sp,world,wvt)&&sp->region(wvt,8,true)&&q(*sp,wvt+0x20,slot)&&sp->region(slot,8,true);
-        const bool alive=m.realized&&(entity?m.entity==entity:true)&&identity(m.entity);
+        using namespace bosstrap::leave;
+        const bool canRemove=q(*sp,sp->base+WorldGlobal,world)&&world&&q(*sp,world,wvt)&&
+            wvt==sp->base+WorldClass&&q(*sp,wvt+WorldRemove,slot)&&slot==sp->base+WorldRemoveImpl;
         bool release=true;
         const Teardown plan=teardownPlan(m.realized,alive,flags[0]!=0,canRemove,&release);
         switch(plan){
-        case Teardown::RemoveEntity:removeEntity(reinterpret_cast<void*>(m.entity));break;
+        case Teardown::RemoveEntity:{
+            removeEntity(reinterpret_cast<void*>(m.entity));
+            uint64_t flags=0;
+            if(q(*sp,m.entity+EntityFlags,flags)&&!(flags&InWorld))say("HELD native entity left the world\n");
+            else say("HELD native entity removal requested\n");
+            break;}
         case Teardown::RealizeAndRemove:{
             void* e=realize(reinterpret_cast<void*>(token));uint64_t vt=0;
             if(e&&q(*sp,reinterpret_cast<uint64_t>(e),vt)&&sp->region(vt,8,true))removeEntity(e);

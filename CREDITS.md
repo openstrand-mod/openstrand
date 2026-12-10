@@ -72,6 +72,7 @@ server authority and any number of players unless the row says otherwise.
 | research, data, design: sound event and dialogue replay on other players' bodies, emitter ownership and event limits | `native/mod/partner_sound.cpp`, `partner_voice.cpp`, `self_voice.cpp`, `real_body.cpp@937adbe` | [`mod/soundsync.h`](mod/soundsync.h), [`mod/soundrules.h`](mod/soundrules.h) |
 | research, code: hand classification, weapon-to-prop mapping and the film-prop spawner and teardown sequence | `native/mod/partner_gear.cpp`, `held_rules.hpp`, `held_items.cpp`, `partner_holo.cpp`, `real_body.cpp`, `docs/real-partner-body.md@937adbe` | [`mod/held.h`](mod/held.h) |
 | research, code, design, test: gear variations and shader variables, BB stress tiers and pod lights, and gear wire test cases | `native/mod/gear_look.cpp`, `gear_look.hpp`, `bb_state.cpp`, `bb_rules.hpp`, `docs/real-partner-body.md@937adbe` | [`mod/gearlook.h`](mod/gearlook.h), [`mod/gearlook_test.cpp`](mod/gearlook_test.cpp) |
+| design and reverse engineering: spawn an entity by virtual path and GUID at streaming priority zero | `native/mod/real_body.cpp@937adbe` (`BeginByPathGuid`) | [Spawn by resource path and GUID](mod/README.md#spawn-by-resource-path-and-guid) |
 
 ### Gunfire and damage between players
 

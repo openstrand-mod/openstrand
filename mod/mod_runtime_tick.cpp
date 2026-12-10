@@ -428,6 +428,9 @@ namespace mod_runtime {
                 auto spawn=mod::spawners::parse(line,mod::runStamp());
                 if(spawn&&spawn->verb==mod::spawners::Verb::CatcherAtEnd&&fights&&fights->shown())runSpawner(*spawn,anchorNow(),gameContext);}
 #endif
+#ifndef COOP_RELEASE
+            if(gameContext&&labAsset)tickLabAsset(now);
+#endif
             if(cargoCreate&&gameContext&&commandWaiting(cargoCommand))runLabLine(gameContext,now);   // the interpreter: mod_runtime_lab.cpp
 });
             stage="continue";stages.enter("continue",mod::nowUs());

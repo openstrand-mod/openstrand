@@ -607,6 +607,13 @@ struct Runtime final {
     // `wcargo ...` (worldlab.h; lab, game thread): the shared world cargo readers and the W4 tag write.
     mod::worldlab::Tagger worldTagger;
     void runWorldLab(const mod::worldlab::Command&,bool gameContext);
+#ifndef COOP_RELEASE
+    std::unique_ptr<mod::held::AssetSpawn> labAsset;
+    uint64_t labAssetPorter = 0;
+    bool labAssetReady(uint64_t porter);
+    void tickLabAsset(uint64_t now);
+    void runLabAsset(const std::string& line, uint64_t now);
+#endif
     void runLabLine(bool gameContext,uint64_t now);   // one puppet.cargo line, routed by its verb (labverbs.h, mod_runtime_lab.cpp)
     void muleFixDump(const std::string& uuid,const char* when);   // `wcargo mulefix`: that MULE's category 4/5 records now and, once, about 2 s later
     std::string muleFixUuid;uint64_t muleFixLogAt=0;

@@ -115,6 +115,27 @@ struct Api {
     std::function<void(uint64_t token,uint64_t entity)> end;                  // removes the prop (or cancels the load) and lets the token go
     std::function<bool(uint64_t entity)> alive;                               // still the entity we made
 };
+// Local, bounded use of the same native spawner without a parent body.
+struct AssetCommand {
+    bool drop = false;
+    std::string path, guid;
+    puppet::Transform at;
+};
+std::optional<AssetCommand> parseAssetCommand(const std::string& line, const std::string& stamp);
+class AssetSpawn {
+public:
+    static constexpr uint64_t TimeoutMs = 15000;
+    explicit AssetSpawn(Api api) : api_(std::move(api)) {}
+    bool begin(const AssetCommand&, uint64_t now);
+    bool busy() const { return token_ != 0; }
+    uint64_t entity() const { return entity_; }
+    enum class Step { Idle, Loading, Realized, Lost, Failed, TimedOut };
+    Step tick(uint64_t now);
+    void drop();
+private:
+    Api api_;
+    uint64_t token_ = 0, entity_ = 0, startedAt_ = 0;
+};
 struct Counters {unsigned begun=0,attached=0,ended=0,failed=0,timeouts=0,lost=0;};
 // One hand of one body.
 class Slot {
