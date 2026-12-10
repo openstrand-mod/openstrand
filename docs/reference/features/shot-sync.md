@@ -1,7 +1,7 @@
 # Shot sync
 
 Other players' gunfire seen on every screen, and the rules for a shot that reaches your own Sam. Config key `shot_sync` (default on; see
-[configuration](../configuration.md)). Status: built and tested without a game, not run live; [STATUS.md](../../../STATUS.md) has the open check.
+[configuration](../configuration.md)). Status: Experimental. See [STATUS.md](../../../STATUS.md) for open checks.
 
 - [What it does](#what-it-does)
 - [Why a replay is harmless](#why-a-replay-is-harmless)
@@ -49,9 +49,8 @@ Vehicle tackles (`VehicleTackle` 0x157 into slot +0x9E0, `VehicleTacklePlayer` 0
 
 ## Limits
 
-- Live (2026-12-10): `SHOTS installed` is logged in both games. The tick was not in the runtime's tick table before, so the feature never ran
-  (found in this run, fixed; a test now fails for any declared tick that nothing calls). No shot was captured: the rifle could not be
-  equipped from the lab driver, so the replay, the tracer and the "no damage from replays" checks are still open. See [STATUS.md](../../../STATUS.md).
+- The lab reports capture and replay counters every 30 s. Allow one full reporting interval per copy.
+  See [Shot capture and relay](../../VERIFICATION.md#shot-capture-and-relay) for live results.
 - Our Sam's life layout is unknown, so there is no lethal floor: the 100 cap per hit and the budget are the only limits.
 - Attack ids above 0x18C (one weapon's 0x191) are not replayed; the attack registry is not read.
 - The replay starts at the shooter's drawn root plus the sent anchor (not a hand joint); the drawn body lags the real one.

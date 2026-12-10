@@ -965,10 +965,10 @@ The mod makes a second Sam with the game's entity creator and dresses it with th
 <a id="the-partners-gear"></a>
 ### Shot capture and relay
 
-**2026-12-10, live, two copies on one PC.** Both games installed their shot hooks. On open ground, the host's rifle
-produced 15 captures and 15 relay-client send attempts. The guest received held-item updates from that player. Its shot
-datagram, refusal and replay counters stayed at zero. Both copies shut down cleanly. Replay and damage filtering remain unverified in this
-setup.
+**2026-12-10, live, two copies on one PC.** On open ground, the host's rifle produced 15 captures and its socket accepted
+15 matching datagrams. The guest received and replayed all 15 rounds with zero refusals. Both copies shut down cleanly.
+The game reported successful replays. Tracer alignment and the effect of a replay that hits a target remain unverified.
+Two earlier runs sampled the guest before its next 30 s summary and reported zero receipts.
 
 **2026-12-10, game-free, real loopback sockets.** The server forwarded the shot payload unchanged to every nearby
 test client shown the sender. The same check passed on Linux and Windows. This covers the relay with test clients.
