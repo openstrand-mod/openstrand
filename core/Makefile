@@ -23,7 +23,7 @@ $(BUILD)/tests: tests/test.cpp core.cpp core.h build_id.h $(BUILD)/net.o | $(BUI
 # The core's own tests (core-test), then the mod's host tests, which build on the core.
 test: core-test
 	$(MAKE) -C ../mod test
-core-test: check-build $(BUILD)/core.o $(BUILD)/tests environment-test animation-test enemies-test relay-test seal-test keyschedule-test handshake-test broadcast-test netstats-test
+core-test: check-build $(BUILD)/core.o $(BUILD)/tests environment-test animation-test enemies-test relay-test seal-test keyschedule-test handshake-test session-test broadcast-test netstats-test
 	python3 tests/run.py $(BUILD)/tests
 $(BUILD)/core-win64.o: core.cpp core.h build_id.h | $(BUILD)
 	$(MINGW) $(CXXFLAGS) -c core.cpp -o $@
@@ -100,6 +100,20 @@ handshake-test: $(BUILD)/handshake-tests
 	python3 -B ../mod/mutants.py --sources "$(HANDSHAKE_SRC)" --prefix $(BUILD)/mutant-hs- HS_AUTH_SKIP HS_NO_WIPE_ON_FAIL HS_NONCE_COUNTER HS_AAD_NONE HS_P1_SIZE HS_P1_PADDING HS_P1_ROLE HS_P2_SIZE HS_P2_PADDING HS_OPEN_ADVANCE_ON_FAIL HS_CIPHER_SIZE HS_NO_P1_WIPE
 	@echo handshake mutants killed: 12
 .PHONY: handshake-test
+
+# The authenticated DATA datagram and its session replay window (session.h, the transport-security design on the
+# design/st-transport branch): the Appendix A first DATA datagram through a session established from the full NK
+# handshake, direction and session-index binding, strict inner and frame lengths, nonce/counter limits and no reuse,
+# the replay window and reordering, authenticate before the window moves, every byte flipped and one-byte cuts and
+# extensions refused, the header as associated data, refusals before the tag, and an unestablished session.
+SESSION_SRC := tests/session.cpp ../vendor/monocypher/monocypher.c
+$(BUILD)/session-tests: $(SESSION_SRC) session.h handshake.h keyschedule.h seal.h ../vendor/monocypher/monocypher.h | $(BUILD)
+	$(CXX) $(CXXFLAGS) $(SESSION_SRC) -o $@
+session-test: $(BUILD)/session-tests
+	./$(BUILD)/session-tests
+	python3 -B ../mod/mutants.py --sources "$(SESSION_SRC)" --prefix $(BUILD)/mutant-sd- SEALED_READY SEALED_LENGTH SEALED_KIND SEALED_INDEX SEALED_DIRECTION SEALED_AAD_NONE SEALED_COUNTER SEALED_NONCE_REUSE SEALED_REPLAY_NONE SEALED_REPLAY_MARK_FIRST
+	@echo session mutants killed: 10
+.PHONY: session-test
 
 # The broadcast envelope (broadcast.h, envelope version 2) and the player's side of it (broadcast_client.*): every
 # refusal and every check the player's side makes per source, each with a mutant.

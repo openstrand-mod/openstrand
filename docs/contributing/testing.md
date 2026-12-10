@@ -313,6 +313,19 @@ P1's token can be wiped. Twelve mutants must fail it: `HS_AUTH_SKIP`, `HS_NO_WIP
 `HS_OPEN_ADVANCE_ON_FAIL`, `HS_CIPHER_SIZE`, `HS_NO_P1_WIPE`. The decoder checks only the fixed layout, zero padding
 and the role; clock windows, token policy, build/protocol pinning and session limits are server policy and absent.
 
+**Authenticated DATA datagrams and the session replay window.**
+`make -C core session-test` (part of `make test`): `tests/session.cpp` builds a session from the Appendix A handshake
+and reproduces the first DATA datagram byte for byte, then the server's first answer in the other direction. It pins
+the direction's key (a datagram sealed by one side does not open at that side), the receiver's session index (a frame
+naming another session is refused before the tag), the exact inner and frame lengths (1..1200 inner, 37..1236 total),
+the counter limits (0, 2^63 and above refused; the largest counter usable once; a counter is recorded when sealed and
+never reused), the replay window and reordering, and that the tag is checked before the window moves (a forged huge
+counter does not lock the sender out). Every byte of a DATA datagram flipped in turn, and one-byte cuts and
+extensions, are refused without moving the window; the 20-byte header is associated data, a failed open wipes its
+output, and an unestablished session is refused. Ten mutants must fail it: `SEALED_READY`, `SEALED_LENGTH`, `SEALED_KIND`,
+`SEALED_INDEX`, `SEALED_DIRECTION`, `SEALED_AAD_NONE`, `SEALED_COUNTER`, `SEALED_NONCE_REUSE`, `SEALED_REPLAY_NONE`,
+`SEALED_REPLAY_MARK_FIRST`. Clock, trust, session limits, roaming and rekeying are policy and absent.
+
 `make -C core netstats-test` (part of `make test`): `tests/netstats.cpp` pins the rates, the `NET stats` line, the refusal words, the
 `link-state.txt` layout and the launcher's 60 s checklist rule ([link-stats.md](../reference/features/link-stats.md)). Six mutants must fail it:
 `NETSTATS_REST`, `NETSTATS_WRAP`, `NETSTATS_STALE`, `NETSTATS_REFUSAL`, `NETSTATS_PARSE`, `NETSTATS_SLOW`.

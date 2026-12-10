@@ -780,6 +780,7 @@ headers expose no protection-disabling API.
 | Sealed framing v4 | `make -C core seal-test` | 14 |
 | Handshake key schedule | `make -C core keyschedule-test` | 7 |
 | Handshake plaintexts and AEAD | `make -C core handshake-test` | 12 |
+| Authenticated DATA datagrams | `make -C core session-test` | 10 |
 
 - **Codec** (the history of this list: the link's lifecycle, handshake and lossy-session tests went with the `Core` class): parser/clamp/boundary, 500 seeded lossy sessions
   (20..150 ms delay, 10% loss, 5% dup, 3.5 s outage at t=6..9.5 s, 10,007..13,500 ms clock offset, compared against
@@ -828,6 +829,14 @@ headers expose no protection-disabling API.
   wipes its output and a decoded P1's token can be wiped. Mutants `HS_AUTH_SKIP`, `HS_NO_WIPE_ON_FAIL`,
   `HS_NONCE_COUNTER`, `HS_AAD_NONE`, `HS_P1_SIZE`, `HS_P1_PADDING`, `HS_P1_ROLE`, `HS_P2_SIZE`, `HS_P2_PADDING`,
   `HS_OPEN_ADVANCE_ON_FAIL`, `HS_CIPHER_SIZE`, `HS_NO_P1_WIPE`.
+- **Authenticated DATA datagrams:** `make -C core session-test` (part of `make test`): `tests/session.cpp` builds a
+  session from the Appendix A handshake and reproduces the first DATA datagram exactly; the direction's key, the
+  receiver's session index, 1..1200-byte inner and 37..1236-byte frame lengths, the counter limits and no reuse, the
+  replay window with reordering, the check -> authenticate -> mark order (a forged huge counter does not move the
+  window), every byte flipped in turn and one-byte cuts and extensions refused, the header as associated data, and
+  an unestablished session. Mutants `SEALED_READY`, `SEALED_LENGTH`,
+  `SEALED_KIND`, `SEALED_INDEX`, `SEALED_DIRECTION`, `SEALED_AAD_NONE`, `SEALED_COUNTER`, `SEALED_NONCE_REUSE`,
+  `SEALED_REPLAY_NONE`, `SEALED_REPLAY_MARK_FIRST`.
 
 ### Adapter integration checklist
 
