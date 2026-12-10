@@ -175,8 +175,27 @@ namespace mod_runtime {
                 // Read-only: the pinned native New Game candidate (nothing is called) and the title readiness a future
                 // adapter would require. The adapter itself stays off until a live instance and call evidence exist.
                 const auto ngPin=mod::titleflow::newGamePinsDiffer(*sampler);
+                const auto obs=mod::titleflow::titleObservation(*sampler,mod::nowMs());
                 note(("TITLEFLOW status: "+tfCoord.describe(nowMs)+" apply="+(config.titleFlowApply?"1":"0")+" gate_hook="+(mod::titleflow::titleGateInstalled()?"1":"0")
-                      +" ng_candidate="+(ngPin.empty()?"pinned":"differs")+" ng_title_ready="+(mod::titleflow::newGameTitleReady(*sampler)?"1":"0")+" ng_adapter=off\n").c_str());
+                      +" ng_candidate="+(ngPin.empty()?"pinned":"differs")+" ng_title_ready="+(mod::titleflow::newGameTitleReady(*sampler)?"1":"0")
+                      +" "+mod::titleflow::observeStatusText(obs)+" ng_adapter=off\n").c_str());
+                return;
+            }
+            if(sub=="observe"){
+                // The one opt-in lab observation of the live DSUITitleMenuFunction: patches only its Update vtable slot,
+                // records `this` and forwards every call; it never starts New Game and installs nothing by default.
+                std::string arg;in>>arg;
+                if(arg=="on"||arg=="1"){
+                    const auto why=mod::titleflow::installTitleObservation(*sampler);
+                    note(why.empty()?"TITLEFLOW observe on: the title menu Update slot is watched (read-only; New Game is not called)\n"
+                                    :("TITLEFLOW observe refused: "+why+"\n").c_str());
+                }else if(arg=="off"||arg=="0"){
+                    mod::titleflow::uninstallTitleObservation();
+                    note("TITLEFLOW observe off: the title menu Update slot is restored\n");
+                }else{
+                    const auto obs=mod::titleflow::titleObservation(*sampler,mod::nowMs());
+                    note(("TITLEFLOW observe: "+mod::titleflow::observeStatusText(obs)+"\n").c_str());
+                }
                 return;
             }
             if(!config.titleFlow){note("TITLEFLOW lab refused: title_flow is off\n");return;}

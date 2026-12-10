@@ -20,7 +20,7 @@ opted in):
 - `title_flow_apply` (bool, false; installs the Continue/Load gate detour on `0x142624A70` and applies released loads; needs `title_flow`)
 - `title_flow_session` (string, `""`; optional cohort name hashed to a 52-bit session key, empty uses default key `1`)
 
-Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|ready [DIFF]|newgame [DIFF]|gate|allow [continue|any|TYPE INDEX]|cancel`.
+Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|observe [on|off]|ready [DIFF]|newgame [DIFF]|gate|allow [continue|any|TYPE INDEX]|cancel`.
 
 ## What it does
 
@@ -63,12 +63,19 @@ Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|ready [DIFF]
   the partner's `native/mod/title_wait.cpp`, not the New Game button `OnNewGame` (`0x32799F0`, which only opens the
   confirm dialog). `titleflow::newGamePinsDiffer` reads and checks the start, its seven direct call/jump targets, the
   flow end and both calls of its New Game branch (read-only); `titleflow::newGameTitleReady` checks the title-load guard;
-  `titleflow status` reports `ng_candidate` and `ng_title_ready`. `startNewGameNative` still fails closed with the exact
-  missing evidence: the partner obtains the live `DSUITitleMenuFunction` instance (`this`) by hooking the title menu
-  Update `0x3278AB0` (vtable slot 14); OpenStrand does not install that hook and has no other verified way to get it,
-  and there is no live call evidence. The partner's MSVC `__try/__except` fault guard also has no MinGW equivalent, so
-  a half-run sequence would need another guard. Players start New Game on the title screen once coordinated. Addresses
-  and reasoning: [game_offsets.md](../../../mod/game_offsets.md).
+  `titleflow status` reports `ng_candidate` and `ng_title_ready`. The live `DSUITitleMenuFunction` instance (`this`) is
+  observed only by the opt-in lab verb `titleflow observe on`: it patches the title menu Update's one vtable slot
+  (`DSUITitleMenuFunction` vtable `0x3E94BE8` slot 14, `0x3278AB0`) to a stub that records the instance and forwards
+  the original call unchanged, calls nothing else, and is never installed by default (`titleflow observe off` restores
+  the slot). `titleflow status` reports `ng_instance=1` (address, tick count and age) only while the pinned build (the
+  Update prologue and the New Game candidate pins), the title menu context (`GameModule` null and the title page up) and
+  a current Update (the recorded pointer still carries the title vtable and updated within 2 s) all hold; otherwise it
+  reports `ng_instance=0` and a short reason. `startNewGameNative` still fails closed with the exact missing evidence:
+  there is no live call evidence yet (start New Game on the title screen with the observation armed), so automatic
+  entry stays off. The partner's MSVC `__try/__except` fault guard has no MinGW equivalent; the observation does not
+  rely on it (the existing fault-safe sampler and the vtable dispatcher's own dereference are the only reads), and a
+  half-run New Game sequence would still need another guard. Players start New Game on the title screen once
+  coordinated. Addresses and reasoning: [game_offsets.md](../../../mod/game_offsets.md).
 - The flashback-movie skip is not written.
 
 ## Live checks
@@ -80,13 +87,24 @@ See [the verification log](../../VERIFICATION.md#shared-title-screen-continue-an
 - Two test copies on a friends server (`story_save=on`, `cargo=on`) with `title_flow` and `title_flow_apply` true:
   verify `TITLEFLOW Continue/Load gate detour installed`, guest Continue/Load blocked while host holds `titleflow gate`,
   and released once host sends `titleflow allow continue`.
+- **Two-copy read-only title menu instance recipe (no input, no New Game):** one kit live session (its live lock is
+  machine-wide), the build deployed to both disposable copies, both launched to the title (`auto_continue` off,
+  `auto_load` empty; `title_flow` may be on or off). On each copy
+  `dskit ds SLOT TAG cmd puppet.cargo titleflow observe on`, then after one frame
+  `dskit ds SLOT TAG cmd puppet.cargo titleflow status` (or bare `titleflow observe`): expect `ng_observe=1
+  ng_instance=1 ng_this=0x... ng_ticks>0` while the mod's UI line shows page 8 `TitleMenu`, and `ng_instance=0` with a
+  reason after the title is left. Finish with `titleflow observe off` and `dskit ds SLOT TAG stop`. The recipe sends no
+  `pad.script` input and starts no New Game; arming the observation patches only the one Update vtable slot (restored
+  by `observe off`), and the stub records the instance and forwards the original Update so the game continues normally.
+  Not run live from this branch.
 
 ## Tests
 
-- `mod/storysmall_test.cpp` (`make -C mod storysmall-test` with 20 mutants: spec parse, splash decision, title UI
+- `mod/storysmall_test.cpp` (`make -C mod storysmall-test` with 21 mutants: spec parse, splash decision, title UI
   classification, Continue/Load gate decisions, `0x142624A70` detour trampoline/restore on fake memory, N-player
   coordinator idempotency, stale/foreign/non-leader/in-world guards, server-epoch reset, native New Game candidate
-  pin/readiness and fail-closed).
+  pin/readiness and fail-closed, and the title menu Update vtable/prologue pin plus the observation's pinned-build,
+  title-context and current-lifetime checks).
 - `world/story_events_test.cpp` (`make -C world build/story-events-test` and `world/test_mutants.py story_events_test.cpp`
   with 12 `TITLEFLOW_*` server mutants).
 - `mod/groupevents_test.cpp`, `mod/labverbs_test.cpp`, `mod/unit.cpp` (`CONFIG_TITLE_FLOW*` mutants).

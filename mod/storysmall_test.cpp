@@ -18,8 +18,13 @@ struct NewGameFake {
     std::vector<uint8_t> flow{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xe8};
     std::vector<uint8_t> area{0x48,0x89,0x0d,0x11,0x22,0x33,0x44,0xc3};
     std::vector<uint8_t> world{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x83,0x3d,0x11,0x22,0x33,0x44,0x00,0x48,0x8b,0xfa};
+    std::vector<uint8_t> update{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x40};
+    uint64_t updateSlot=0;   // 0: the pinned Update; else what the vtable slot holds
     bool read(uint64_t at,void* out,size_t n){
         auto copy=[&](const std::vector<uint8_t>& v){if(n>v.size())return false;std::memcpy(out,v.data(),n);return true;};
+        if(at==base+mod::titleflow::TitleUpdateRva)return copy(update);
+        if(at==base+mod::titleflow::TitleMenuVtableRva+mod::titleflow::TitleUpdateSlot*8){
+            uint64_t v=updateSlot?updateSlot:base+mod::titleflow::TitleUpdateRva;if(n>8)return false;std::memcpy(out,&v,n);return true;}
         if(at==base+mod::titleflow::NewGameStartRva)return copy(start);
         if(at==base+mod::titleflow::NewGameFlowRva)return copy(flow);
         if(at==base+mod::titleflow::NewGameSetAreaRva)return copy(area);
@@ -251,4 +256,39 @@ static void subs(){
     Event own=e;own.own=true;Book d;CHECK(!d.hear(own,got));
     Event odd=e;odd.data.pop_back();CHECK(!d.hear(odd,got));
 }
-int main(){title();titleGate();titleDetour();titleCoordinator();titleEpoch();match();subs();std::puts(failures?"storysmall FAILED":"storysmall ok");return failures?1:0;}
+static void titleObserve(){
+    using namespace mod::titleflow;
+    // The title menu Update vtable slot: pinned only when the prologue and the slot both match (or the slot holds the
+    // observation stub while it is armed). Nothing here calls the game.
+    {NewGameFake f;auto s=f.sampler();CHECK(titleMenuPinsDiffer(s).empty());}
+    {NewGameFake f;f.update[5]=0x00;auto s=f.sampler();   // a changed Update byte is refused by name
+     CHECK(titleMenuPinsDiffer(s).find("title menu update")!=std::string::npos);}
+    {NewGameFake f;f.updateSlot=0x12345678;auto s=f.sampler();
+     CHECK(titleMenuPinsDiffer(s).find("vtable slot differs")!=std::string::npos);
+     CHECK(titleMenuPinsDiffer(s,0x12345678).empty());}   // the armed stub is accepted
+    {   // unreadable memory is never mistaken for the pinned Update
+        mod::discovery::Sampler dummy([](uint64_t,void*,size_t){return false;},0x140000000ull);
+        CHECK(!titleMenuPinsDiffer(dummy).empty());}
+    // Instance report: off, then each of the three required conditions, then the current one.
+    {ObserveInput in;auto v=validateTitleObservation(in);CHECK(!v.valid&&std::string(v.why)=="observation_off");}
+    {ObserveInput in;in.armed=true;auto v=validateTitleObservation(in);CHECK(!v.valid&&std::string(v.why)=="no_title_update");}
+    {ObserveInput in;in.armed=true;in.observed=true;in.instance=0x1000;
+     auto v=validateTitleObservation(in);CHECK(!v.valid&&std::string(v.why)=="build_differs");}
+    {ObserveInput in;in.armed=true;in.observed=true;in.instance=0x1000;in.pinnedBuild=true;
+     auto v=validateTitleObservation(in);CHECK(!v.valid&&std::string(v.why)=="not_title");
+     in.gameModuleNull=true;v=validateTitleObservation(in);CHECK(!v.valid&&std::string(v.why)=="not_title");
+     in.titlePage=true;v=validateTitleObservation(in);CHECK(!v.valid&&std::string(v.why)=="vtable_differs");
+     in.vtableMatches=true;in.nowMs=TitleObserveCurrentMs+1;v=validateTitleObservation(in);CHECK(!v.valid&&std::string(v.why)=="stale");}
+    {ObserveInput in;in.armed=true;in.observed=true;in.instance=0x1000;in.pinnedBuild=true;in.gameModuleNull=true;
+     in.titlePage=true;in.vtableMatches=true;in.lastMs=5000;in.nowMs=5000;
+     auto v=validateTitleObservation(in);CHECK(v.valid&&v.ageMs==0);
+     in.nowMs=5000+TitleObserveCurrentMs;v=validateTitleObservation(in);CHECK(v.valid&&v.ageMs==double(TitleObserveCurrentMs));
+     in.nowMs=5000+TitleObserveCurrentMs+1;v=validateTitleObservation(in);CHECK(!v.valid&&std::string(v.why)=="stale");
+     in.nowMs=4999;v=validateTitleObservation(in);CHECK(!v.valid&&std::string(v.why)=="stale");}
+    // Status text reports an address only when the instance passed all checks.
+    {ObserveStatus o;CHECK(observeStatusText(o)=="ng_observe=0 ng_instance=0");
+     o.armed=true;o.why="build_differs";CHECK(observeStatusText(o)=="ng_observe=1 ng_instance=0 ng_instance_why=build_differs");
+     o.valid=true;o.instance=0xdeadbeef;o.ticks=7;o.ageMs=3;
+     CHECK(observeStatusText(o).find("ng_instance=1 ng_this=0xdeadbeef ng_ticks=7 ng_age_ms=3")!=std::string::npos);}
+}
+int main(){title();titleObserve();titleGate();titleDetour();titleCoordinator();titleEpoch();match();subs();std::puts(failures?"storysmall FAILED":"storysmall ok");return failures?1:0;}

@@ -6,6 +6,7 @@
 #include <atomic>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <mutex>
 #include <sstream>
@@ -480,13 +481,13 @@ namespace {
 std::string newGameCallChainDiffer(const discovery::Sampler& s){
     struct Site{uint64_t at,target;bool tail;const char* name;};
     static const Site sites[]={
-        {0x3279de4,0x3284870,false,"start cue"},
-        {0x3279dfe,0x1b56940,false,"root fade"},
-        {0x3279e0a,0x30125a0,false,"UI globals"},
-        {0x3279e17,0x300e240,false,"input lock"},
-        {0x3279e1c,0x2dd4170,false,"profile getter"},
-        {0x3279e31,0x2dcf930,false,"profile set"},
-        {0x3279e67,0x2dcdab0,true,"settings save"},
+        {NewGameCueSite,NewGameCueRva,false,"start cue"},
+        {NewGameFadeSite,NewGameFadeRva,false,"root fade"},
+        {NewGameUiSite,game::UIHub::Getter,false,"UI globals"},
+        {NewGameInputSite,NewGameInputRva,false,"input lock"},
+        {NewGameProfileGetSite,NewGameProfileGetRva,false,"profile getter"},
+        {NewGameProfileSetSite,NewGameProfileSetRva,false,"profile set"},
+        {NewGameSaveSite,NewGameSaveRva,true,"settings save"},
     };
     for(const auto& c:sites){
         uint8_t b[5];const uint64_t at=s.base+c.at;
@@ -520,6 +521,49 @@ std::string verifyNewGame(const discovery::Sampler& s){
 }
 bool startNewGameNative(const discovery::Sampler& s,uint8_t,std::string& why){
     why=verifyNewGame(s);return false;
+}
+
+// ---- Native title-menu Update instance observation (pure side) --------------------------------------------------------
+const codepins::Table& titleMenuPins(){
+    // DSUITitleMenuFunction::vfunc_14 (Update) prologue, build 13300582:
+    // mov [rsp+0x10],rbx; mov [rsp+0x18],rbp; mov [rsp+0x20],rsi; push rdi; sub rsp,0x40.
+    static const codepins::Table t={{"title menu update (DSUITitleMenuFunction::vfunc_14)",TitleUpdateRva,
+        {0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x40}}};
+    return t;
+}
+std::string titleMenuPinsDiffer(const discovery::Sampler& s,uint64_t stub){
+    if(auto why=codepins::check(s,titleMenuPins());!why.empty())return why;
+    uint64_t slot=0;
+    const uint64_t at=s.base+TitleMenuVtableRva+TitleUpdateSlot*8;
+    if(!s.read(at,&slot,8))return "the title menu vtable slot is not readable";
+    if(slot!=s.base+TitleUpdateRva&&!(stub&&slot==stub))return "the title menu vtable slot differs";
+    return {};
+}
+ObserveView validateTitleObservation(const ObserveInput& in){
+#ifdef MUTANT_TITLEFLOW_OBSERVE
+    ObserveView v;v.valid=in.observed;v.why=v.valid?"":"no_title_update";return v;   // the mutant: trust any observed pointer
+#else
+    ObserveView v;
+    if(!in.armed){v.why="observation_off";return v;}
+    if(!in.observed||in.instance==0){v.why="no_title_update";return v;}
+    if(!in.pinnedBuild){v.why="build_differs";return v;}
+    if(!in.gameModuleNull||!in.titlePage){v.why="not_title";return v;}
+    if(!in.vtableMatches){v.why="vtable_differs";return v;}
+    const int64_t age=int64_t(in.nowMs)-int64_t(in.lastMs);
+    v.ageMs=double(age);
+    if(age<0||age>int64_t(TitleObserveCurrentMs)){v.why="stale";return v;}
+    v.valid=true;v.why="";
+    return v;
+#endif
+}
+std::string observeStatusText(const ObserveStatus& o){
+    std::ostringstream s;
+    s<<"ng_observe="<<(o.armed?1:0)<<" ng_instance="<<(o.valid?1:0);
+    if(o.valid){
+        char at[32];std::snprintf(at,sizeof at,"0x%llx",static_cast<unsigned long long>(o.instance));
+        s<<" ng_this="<<at<<" ng_ticks="<<o.ticks<<" ng_age_ms="<<static_cast<long long>(o.ageMs);
+    }else if(o.armed)s<<" ng_instance_why="<<o.why;
+    return s.str();
 }
 
 bool buildLoadDetour(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,uint64_t base,uint64_t hook,uint64_t& entry,std::string& why){
@@ -574,6 +618,24 @@ uint8_t runTitleLoad(uint64_t app,uint32_t type,uint32_t index){
     if(!loadBackEntry||!checkLoad(type,index,double(mod::nowMs())).allow)return 0;
     return reinterpret_cast<LoadFn>(loadBackEntry)(app,type,index);
 }
+// Opt-in title menu Update observation: the one vtable slot is replaced by this stub, which records `this` and then calls
+// the untouched original. The dispatcher has already dereferenced `this`, so the stub adds no new fault assumption.
+std::atomic<bool> observeInstalled{false};
+std::atomic<uint64_t> observeInstance{0},observeTicks{0},observeLastMs{0};
+uint64_t observeBase=0;
+codepatch::Group observeGroup("title menu observation");
+void stubTitleMenuUpdate(uint64_t self,float dt){
+    observeInstance.store(self,std::memory_order_relaxed);
+    observeTicks.fetch_add(1,std::memory_order_relaxed);
+    observeLastMs.store(mod::nowMs(),std::memory_order_relaxed);
+    reinterpret_cast<void(*)(uint64_t,float)>(observeBase+TitleUpdateRva)(self,dt);
+}
+uint64_t observeStubAddress(){return reinterpret_cast<uint64_t>(&stubTitleMenuUpdate);}
+void forgetTitleObservation(){
+    observeInstance.store(0,std::memory_order_relaxed);
+    observeTicks.store(0,std::memory_order_relaxed);
+    observeLastMs.store(0,std::memory_order_relaxed);
+}
 }
 bool titleLoad(const discovery::Sampler& s,const Spec& sp){
     if(!verifyLoad(s).empty())return false;
@@ -600,6 +662,52 @@ void uninstallTitleGate(){
     gateGroup.restore();
 }
 bool titleGateInstalled(){return gateInstalled.load();}
+std::string installTitleObservation(discovery::Sampler& s){
+    if(observeInstalled.load())return {};
+    if(auto why=titleMenuPinsDiffer(s);!why.empty())return why;
+    if(auto why=newGamePinsDiffer(s);!why.empty())return "the New Game candidate pins differ: "+why;
+    observeBase=s.base;
+    forgetTitleObservation();
+    std::string why;
+    const uint64_t at=s.base+TitleMenuVtableRva+TitleUpdateSlot*8;
+    // expect: only the pinned slot is patched; a different slot is never touched. The stub forwards every call.
+    if(!observeGroup.apply({codepatch::slot("title menu update observation",at,observeStubAddress(),s.base+TitleUpdateRva)},why))return why;
+    observeInstalled=true;
+    return {};
+}
+void uninstallTitleObservation(){
+    if(!observeInstalled.load())return;
+    observeInstalled=false;
+    observeGroup.restore();
+    forgetTitleObservation();
+}
+bool titleObservationArmed(){return observeInstalled.load();}
+ObserveStatus titleObservation(const discovery::Sampler& s,uint64_t nowMs){
+    ObserveStatus out;
+    out.armed=observeInstalled.load(std::memory_order_relaxed);
+    out.instance=observeInstance.load(std::memory_order_relaxed);
+    out.ticks=observeTicks.load(std::memory_order_relaxed);
+    if(!out.armed){out.why="observation_off";return out;}
+    ObserveInput in;
+    in.armed=true;in.observed=out.ticks>0;in.instance=out.instance;
+    in.lastMs=observeLastMs.load(std::memory_order_relaxed);in.nowMs=nowMs;
+    // Pinned build: the Update prologue and its vtable slot (our stub while armed) and the New Game candidate pins.
+    in.pinnedBuild=titleMenuPinsDiffer(s,observeStubAddress()).empty()&&newGamePinsDiffer(s).empty();
+    // Title menu context: no game module (the title is a frontend screen) and the open page is the title flow's.
+    uint64_t module=1;
+    in.gameModuleNull=s.read(s.base+game::GameModule::Slot,&module,8)&&module==0;
+    if(in.gameModuleNull){
+        const auto u=ui::read(s,s.base,false,false);
+        in.titlePage=isTitleUi(u,false,true);
+    }
+    // Current lifetime: only in the title context, the recorded pointer still carries the title menu vtable, and its
+    // Update ran recently. Outside it the pointer may already be freed, so it is not dereferenced at all.
+    uint64_t vtable=0;
+    in.vtableMatches=in.gameModuleNull&&in.titlePage&&in.instance!=0&&s.read(in.instance,&vtable,8)&&vtable==s.base+TitleMenuVtableRva;
+    const auto v=validateTitleObservation(in);
+    out.valid=v.valid;out.why=v.why;out.ageMs=v.ageMs;
+    return out;
+}
 bool roomWake(const discovery::Sampler& s,uint32_t id){if(!verifyRoom(s).empty())return false;reinterpret_cast<void(*)(uint32_t)>(s.base+RoomWakeRva)(id);return true;}
 std::string installSkipLogos(discovery::Sampler& s){
     if(installed.load())return {};
@@ -621,5 +729,9 @@ bool roomWake(const discovery::Sampler&,uint32_t){return false;}
 std::string installSkipLogos(discovery::Sampler&){return "the splash skip requires the game";}
 bool skipLogosInstalled(){return false;}
 unsigned skipLogosResult(){return 0;}
+std::string installTitleObservation(discovery::Sampler&){return "the title menu observation requires the game";}
+void uninstallTitleObservation(){}
+bool titleObservationArmed(){return false;}
+ObserveStatus titleObservation(const discovery::Sampler&,uint64_t){ObserveStatus out;out.why="requires_game";return out;}
 #endif
 }

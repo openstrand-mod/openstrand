@@ -45,6 +45,19 @@ constexpr size_t LoadPrologueBytes=6;             // 40 56 41 54 41 57 (push rsi
 // runs NewGameFlowRva = DSUITitleMenuFunction::OnStartGameFlowImpl (script thunk 0x3268fb0; RTTI method, no arguments), whose
 // New Game branch calls the area write and the world start.
 constexpr uint64_t NewGameStartRva=0x3279dd0,NewGameFlowRva=0x327b1a0,NewGameSetAreaRva=0x32cc050,NewGameStartWorldRva=0x3669400;
+// The seven direct call/jump sites inside OnPressAcceptFontSize and their targets (build 13300582), checked read-only by
+// newGamePinsDiffer. The UI-globals target is the layout name game::UIHub::Getter.
+constexpr uint64_t NewGameCueSite=0x3279de4,NewGameCueRva=0x3284870,NewGameFadeSite=0x3279dfe,NewGameFadeRva=0x1b56940,
+    NewGameUiSite=0x3279e0a,NewGameInputSite=0x3279e17,NewGameInputRva=0x300e240,
+    NewGameProfileGetSite=0x3279e1c,NewGameProfileGetRva=0x2dd4170,
+    NewGameProfileSetSite=0x3279e31,NewGameProfileSetRva=0x2dcf930,
+    NewGameSaveSite=0x3279e67,NewGameSaveRva=0x2dcdab0;
+// DSUITitleMenuFunction (RTTI descriptor 0x4d74090, size 0x148): vtable 0x3e94be8 (the instance's first qword), slot 14
+// (+0x70) = 0x3278ab0, the per-frame Update(this, dt). It is the only verified source of the live instance (`this`) the
+// native New Game path needs; see the observation below.
+constexpr uint64_t TitleMenuVtableRva=0x3e94be8,TitleUpdateRva=0x3278ab0;
+constexpr uint64_t TitleUpdateSlot=14;
+constexpr uint64_t TitleObserveCurrentMs=2000;   // an Update this recent means the recorded instance is live now
 
 struct Spec {
     uint32_t type=0,index=0;
@@ -210,6 +223,32 @@ bool newGameTitleReady(const discovery::Sampler&);
 // candidate is pinned but the missing evidence (a verified live DSUITitleMenuFunction instance and live call evidence).
 std::string verifyNewGame(const discovery::Sampler&);
 bool startNewGameNative(const discovery::Sampler&,uint8_t difficulty,std::string& why);
+
+// ---- Native title-menu Update instance: opt-in lab observation -------------------------------------------------------
+// The title menu's Update (DSUITitleMenuFunction vtable 0x3e94be8 slot 14 = 0x3278ab0) is the only verified source of the
+// live instance (`this`). `titleflow observe on` patches that one vtable slot to a stub that records `this` and forwards
+// the original call unchanged; no other byte is touched and New Game is never called. Off unless the lab verb asks for
+// it. `titleflow status` reports an instance only while all three hold: the pinned build (the Update prologue and the
+// New Game candidate pins), the title menu context (GameModule null and the title page up), and a current Update (the
+// recorded `this` still carries the title vtable and the Update ran within TitleObserveCurrentMs).
+struct ObserveInput {
+    bool armed=false,observed=false,gameModuleNull=false,titlePage=false,pinnedBuild=false,vtableMatches=false;
+    uint64_t instance=0,lastMs=0,nowMs=0;   // lastMs: when the Update was last seen; nowMs: the status read
+};
+struct ObserveView {bool valid=false;const char* why="observation_off";double ageMs=-1;};   // why: a short status code
+ObserveView validateTitleObservation(const ObserveInput&);
+// "" when the title menu Update prologue and vtable slot are as pinned, else the first difference. Read only; `stub`
+// lets the slot hold the observation stub while it is armed.
+std::string titleMenuPinsDiffer(const discovery::Sampler&,uint64_t stub=0);
+// Patches the one title menu Update vtable slot, only on the pinned build (the Update and New Game pins); "" armed, else
+// why not. Idempotent. Only the lab `titleflow observe on` verb calls this: nothing installs it by default.
+std::string installTitleObservation(discovery::Sampler&);
+void uninstallTitleObservation();
+bool titleObservationArmed();
+struct ObserveStatus {bool armed=false,valid=false;uint64_t instance=0,ticks=0;double ageMs=-1;std::string why;};
+ObserveStatus titleObservation(const discovery::Sampler&,uint64_t nowMs);
+// "ng_observe=... ng_instance=..." for `titleflow status` (an address is printed only when valid).
+std::string observeStatusText(const ObserveStatus&);
 
 // WakeupPrivateRoomStateById(id): sets the room record's wake bit and starts its flow. From the open world it does not load the room.
 std::string verifyRoom(const discovery::Sampler&);
