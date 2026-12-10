@@ -36,6 +36,27 @@ const char* mismatchName(Mismatch m) {
     }
     return "?";
 }
+Backing backing(uint32_t actor, bool readable) {
+#ifdef MUTANT_RIDEPROMPT_BACKING
+    (void)actor; (void)readable;
+    return Backing::Native;   // mutant: a pooled display body's no-actor id counts as a real prompt target
+#else
+    if (!readable) return Backing::Unreadable;
+    if (actor == 0) return Backing::None;
+    if (actor == NoActor) return Backing::Display;
+    if (valid(actor)) return Backing::Native;
+    return Backing::Unreadable;
+#endif
+}
+const char* backingName(Backing b) {
+    switch (b) {
+        case Backing::Unreadable: return "unreadable";
+        case Backing::None: return "none";
+        case Backing::Display: return "display";
+        case Backing::Native: return "native";
+    }
+    return "?";
+}
 bool Offer::matches(uint64_t word, uint32_t actor, uint64_t now) {
     if (!valid(actor) || (word & NoActor) != actor) return false;
     const auto at = word >> ActorBits;

@@ -92,6 +92,11 @@ static void others(){
     // y1 appears with an entity: its owner's display is hidden; y6 also appears; y4 never appears: asked again, then given up.
     const std::map<std::string,Copy> one{{"y1",{0xa1,0xe1}},{"y6",{0xa6,0xe6}}};
     s=plan.step(seen(0,{},one),2000);CHECK(s.hide==std::vector<uint64_t>{Ann}&&s.make.empty()&&plan.copies()==2);
+    // The actor-backed copies the prompt diagnostic compares with a display vehicle: only made copies of a vehicle the
+    // server lists to that owner; nothing for another owner, a copy the game has not made, or a removed copy.
+    auto ann=plan.copiesOf(Ann);
+    bool sawY1=false,sawY6=false;for(auto& c:ann){sawY1|=c.id=="y1"&&c.kind==2;sawY6|=c.id=="y6"&&c.kind==2;}
+    CHECK(ann.size()==2&&sawY1&&sawY6&&plan.copiesOf(Me).empty());
     s=plan.step(seen(0,{},one),1100+AppearMs);CHECK(s.make.size()==1&&s.make[0].id=="y4");
     s=plan.step(seen(0,{},one),1100+2*AppearMs);CHECK(s.make.size()==1&&s.make[0].id=="y4");
     s=plan.step(seen(0,{},one),1100+3*AppearMs);CHECK(s.make.empty());
@@ -100,6 +105,7 @@ static void others(){
     plan.take(answer({},{"y1","y6"}));
     s=plan.step(seen(0,{},one),100000);CHECK(s.remove==std::vector<std::string>{"y1","y6"}&&s.hide.empty());
     CHECK(plan.step(seen(),100100).remove.empty());
+    CHECK(plan.copiesOf(Ann).empty());
     // Taking: he gets into a copy; one take; it is his (left, it is told as his); the server's "gone" does not remove it.
     Plan t;t.take(answer({vehicle("y7",30,0)},{},true));
     CHECK(t.step(seen(),1000).make.size()==1);
@@ -150,6 +156,14 @@ static void kept(){
     // y1 is followed: the server's "gone" removes it.
     p.take(answer({},{"y1"}));CHECK(p.step(seen(Truck,{{Truck,at(1,1)}},held),3000).remove==std::vector<std::string>{"y1","yS"});
 }
+static void follower(){   // the drive glue's real vehicle for one player, from the game's copies (read only)
+    const std::map<std::string,Copy> held{{"ydrive-11",{0xa1,0xe1}},{"ydrive-12",{0,0xe2}},{"y1",{0xa3,0xe3}}};
+    auto f=followerCopy(held,11);CHECK(f&&f->actor==0xa1&&f->entity==0xe1);
+    CHECK(!followerCopy(held,12));   // asked for but not made: no actor
+    CHECK(!followerCopy(held,13));   // no copy for that player
+    CHECK(!followerCopy(held,0));    // a zero player never names a copy
+    CHECK(!followerCopy({{"ydrive-0",{0xa0,0xe0}}},0));
+}
 static void courier(){
     std::vector<std::string> posted;std::mutex m;int reads=0;
     Courier c([&](const std::string&){std::lock_guard<std::mutex> g(m);++reads;
@@ -198,7 +212,7 @@ static void persistenceNote(){
     CHECK(countNotes(plan.step(seen(0,{},copies),6000))==0);   // place not validated: unknown, never claimed
 }
 int main(){
-    parsing();own();others();kept();courier();arrivals();savePersistence();persistenceNote();
+    parsing();own();others();kept();follower();courier();arrivals();savePersistence();persistenceNote();
     if(failures){std::fprintf(stderr,"%u parked oracle failures\n",failures);return 1;}
     std::puts("parked oracles passed");return 0;
 }

@@ -227,9 +227,11 @@ namespace VehicleManager {
 constexpr uint64_t Slot=0x7bfecc0;
 constexpr uint64_t Units=0x28;
 }
-// A vehicle entity: its EVehicleType +0x4c4, variant +0x4c8, appearance +0x664.
+// A vehicle entity: its EVehicleType +0x4c4, variant +0x4c8, appearance +0x664, and the real vehicle's GameActor at
+// +0x8a8 (0 on the pooled display vehicle, which bypasses the actor layer; subsystem-vehicles 2.4 and the game's ride
+// path 0x279de00, which reads it before offering the ride prompt).
 namespace VehicleEntity {
-constexpr uint64_t Type=0x4c4,Variant=0x4c8,Appearance=0x664;
+constexpr uint64_t Type=0x4c4,Variant=0x4c8,Appearance=0x664,Actor=0x8a8;
 }
 namespace DSVehicleMotorbike { constexpr uint64_t Vtable=0x3e25db8,GetRTTI=0x2f6bb60,Descriptor=0x4ca65a0; }
 namespace DSVehicleTruck { constexpr uint64_t Vtable=0x3e26790,GetRTTI=0x2f6bcb0,Descriptor=0x4ca6d60; }

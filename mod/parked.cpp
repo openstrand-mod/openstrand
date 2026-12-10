@@ -64,6 +64,22 @@ std::optional<bool> saveKeeps(const Copy& c,const std::array<double,3>& porter){
     return vehicleextra::withinPersistRange(std::hypot(c.at.position[0]-porter[0],c.at.position[1]-porter[1],c.at.position[2]-porter[2]));
 #endif
 }
+std::vector<Plan::OwnedCopy> Plan::copiesOf(uint64_t owner) const {
+    std::vector<OwnedCopy> out;
+    if(!owner)return out;
+    for(auto& m:made_){
+        if(!m.second.actor||!m.second.entity)continue;   // asked for but not made by the game yet
+        auto l=listed_.find(m.first);
+        if(l==listed_.end()||l->second.owner!=owner)continue;
+        out.push_back({m.first,l->second.kind});}
+    return out;
+}
+std::optional<Copy> followerCopy(const std::map<std::string,Copy>& copies,uint64_t player){
+    if(!player)return std::nullopt;
+    auto c=copies.find("ydrive-"+std::to_string(player));
+    if(c==copies.end()||!c->second.actor||!c->second.entity)return std::nullopt;
+    return c->second;
+}
 void Plan::forget(){own_.clear();riding_=0;made_.clear();givenUp_.clear();persistNoted_.clear();}
 std::vector<Say> Plan::answered(uint64_t local,const std::string& id){
     auto o=own_.find(local);

@@ -1080,7 +1080,7 @@ build/rideprompt-test: $(RIDEPROMPT_SRC) rideprompt.h | build
 	$(CXX) $(FLAGS) $(RIDEPROMPT_SRC) -o $@
 rideprompt-test: build/rideprompt-test
 	./build/rideprompt-test
-	python3 -B mutants.py --sources "$(RIDEPROMPT_SRC)" --prefix build/mutant-rideprompt- RIDEPROMPT_STALE RIDEPROMPT_TARGET RIDEPROMPT_WHY
+	python3 -B mutants.py --sources "$(RIDEPROMPT_SRC)" --prefix build/mutant-rideprompt- RIDEPROMPT_STALE RIDEPROMPT_TARGET RIDEPROMPT_WHY RIDEPROMPT_BACKING
 .PHONY: rideprompt-test
 test: rideprompt-test
 

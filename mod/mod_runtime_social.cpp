@@ -1300,20 +1300,34 @@ namespace mod_runtime {
            !localVehicle.riding&&here&&at&&chosen&&seat&&chosen->kind!=mod::passenger::CartKind&&
            l.distance<=mod::passenger::Reach&&l.mover==mod::passenger::Free&&
            mod::passenger::board(here->position[2],at->position[2],bool(rideTeleport))!=mod::passenger::Board::Refuse;
-        if(chosen&&sampler->readOnce(chosen->entity+mod::game::Entity::ActorId,&entityActor,sizeof entityActor))
-            targetActor=promptEligible?entityActor:0;
+        // The game's prompt is actor-backed: its icon and start read the body's GameActor (entity+0x8a8) and its id
+        // (entity+0x314). A pooled display vehicle has neither, and a stale id with no link is not a target this game
+        // owns. Read only: no id is written or invented.
+        const bool actorRead=chosen&&sampler->readOnce(chosen->entity+mod::game::Entity::ActorId,&entityActor,sizeof entityActor);
+        const auto backing=mod::rideprompt::backing(entityActor,actorRead);
+        const bool vehicleKind=chosen&&chosen->kind!=mod::passenger::CartKind;
+        uint64_t actorRef=0;uint32_t actorId=0;bool actorLinked=false;
+        if(vehicleKind&&backing==mod::rideprompt::Backing::Native&&
+           sampler->readOnce(chosen->entity+mod::game::VehicleEntity::Actor,&actorRef,sizeof actorRef)&&actorRef&&
+           sampler->readOnce(actorRef+mod::game::GameActor::Id,&actorId,sizeof actorId))
+            actorLinked=actorId==entityActor;
+        if(promptEligible&&backing==mod::rideprompt::Backing::Native&&actorLinked)targetActor=entityActor;
         if(!nativePrompt.take(targetActor,now))nativePrompt.publish(targetActor,now);
         else {
             nativePrompt.publish(0,now);
             l.key=true;
             note("PASSENGER board pressed through Use Vehicle\n");
         }
-        // Bounded diagnostics: candidate eligibility, the actors both sides see, and the game's icon/start calls. One line
-        // per two seconds while a vehicle is in reach, so a live repeat says whether the game offered the prompt at all.
-        if(chosen){
+        // Bounded diagnostics: candidate eligibility, the actors both sides see, the actor-backed vehicle the mod already
+        // holds for this player (read-only) and the game's icon/start calls. One line per two seconds while a vehicle is
+        // in reach, so a live repeat says whether the game offered the prompt at all.
+        if(chosen&&now>=ridePromptAt+2000){
+            ridePromptAt=now;
             const auto& d=nativePrompt.diagnostics();
             std::ostringstream o;
             o<<"RIDEPROMPT candidate entity 0x"<<std::hex<<chosen->entity<<" entity actor 0x"<<entityActor<<std::dec
+             <<" ("<<mod::rideprompt::backingName(backing)<<") link 0x"<<std::hex<<actorRef<<std::dec
+             <<(backing==mod::rideprompt::Backing::Native?(actorLinked?" linked":" no link"):"")
              <<" kind "<<int(chosen->kind)<<" distance "<<std::fixed<<std::setprecision(2)<<l.distance
              <<" eligible "<<(promptEligible?"yes":"no");
             if(!promptEligible){
@@ -1333,7 +1347,35 @@ namespace mod_runtime {
                 else why="board refused";
                 o<<" ("<<why<<")";
             }
-            if(entityActor==mod::rideprompt::NoActor)o<<" (no game actor on this vehicle)";
+            // The comparison this diagnostic exists for: the display candidate above against the actor-backed vehicles the
+            // mod already holds for the same player. The parked plan's copy (parked_vehicles, owner = the relay id) and the
+            // follower the drive glue made ("ydrive-<player>", vehicle_drive_apply) are read only: nothing is spawned,
+            // moved, registered or removed here, and neither replaces the game's own prompt target.
+            o<<" | local actor-backed:";
+            bool anyBacked=false;
+            if(!parkedApi)o<<" none (parked_vehicles off)";
+            else{
+                const uint64_t player=chosen->id/16;
+                const auto held=parkedApi->copies();
+                // Copy.actor is the game's GameActor pointer, not a 21-bit id: read the id the game itself keeps, and
+                // never treat the pointer as one.
+                auto actorBacking=[&](uint64_t ref,uint32_t& id)->bool{
+                    id=0;return ref&&sampler->readOnce(ref+mod::game::GameActor::Id,&id,sizeof id);};
+                if(parkedPlan)for(auto& c:parkedPlan->copiesOf(player)){
+                    auto h=held.find(c.id);
+                    if(h==held.end()||!h->second.actor){o<<" parked "<<c.id<<" not made;";continue;}
+                    uint32_t id=0;const bool read=actorBacking(h->second.actor,id);
+                    anyBacked=true;
+                    o<<" parked "<<c.id<<" actor 0x"<<std::hex<<h->second.actor<<" id 0x"<<id<<std::dec
+                     <<" ("<<(read?mod::rideprompt::backingName(mod::rideprompt::backing(id,true)):"unreadable")
+                     <<") entity 0x"<<std::hex<<h->second.entity<<std::dec<<";";}
+                if(auto f=mod::parked::followerCopy(held,player)){
+                    uint32_t id=0;const bool read=actorBacking(f->actor,id);
+                    anyBacked=true;
+                    o<<" follower ydrive-"<<player<<" actor 0x"<<std::hex<<f->actor<<" id 0x"<<id<<std::dec
+                     <<" ("<<(read?mod::rideprompt::backingName(mod::rideprompt::backing(id,true)):"unreadable")
+                     <<") entity 0x"<<std::hex<<f->entity<<std::dec<<";";}
+                if(!anyBacked)o<<" none"<<(config.vehicleDriveApply?"":" (vehicle_drive_apply off)");}
             o<<" | icons "<<d.icons.load()<<"/"<<d.iconMatches.load()<<" ride "<<d.rideIcons.load()
              <<" offer 0x"<<std::hex<<d.published.load()<<std::dec
              <<" last slot "<<d.iconSlot.load()<<" icon "<<d.iconId.load()<<" actor 0x"<<std::hex<<d.iconActor.load()
@@ -1342,7 +1384,7 @@ namespace mod_runtime {
              <<" actor 0x"<<std::hex<<d.startActor.load()<<std::dec
              <<" ("<<mod::rideprompt::mismatchName(mod::rideprompt::Mismatch(d.startMismatch.load()))<<")"
              <<" | takes "<<d.takes.load()<<"/"<<d.takeHits.load();
-            noteLimited("rideprompt",2000,o.str());
+            note((o.str()+"\n").c_str());
         }
         // From above or below the seat (a roof, a ledge): moved to the vehicle first, or refused (passenger.h board).
         auto boarding=mod::passenger::Board::Hold;std::optional<mod::puppet::Transform> boardTo;

@@ -92,6 +92,10 @@ public:
     void take(const Answer&);
     std::vector<uint64_t> wanted() const;      // own vehicles whose place the next step needs
     void forget();                             // the world was replaced: own vehicles and copies went with it
+    // The copies this plan made for `owner`'s listed vehicle (owner: the relay id the server gives). Observation only:
+    // the prompt diagnostic compares an actor-backed copy with a display vehicle; it makes, moves and removes nothing.
+    struct OwnedCopy { std::string id; uint8_t kind=0; };
+    std::vector<OwnedCopy> copiesOf(uint64_t owner) const;
     size_t listed() const {return listed_.size();}
     size_t copies() const {size_t n=0;for(auto& m:made_)if(m.second.actor)++n;return n;}
     size_t parkedHere() const {size_t n=0;for(auto& o:own_)if(!o.second.id.empty())++n;return n;}
@@ -125,6 +129,9 @@ private:
 };
 // The game's side (Windows, pinned build; signature-checked, throws when the image differs).
 struct Where { uint8_t kind=0; Look look; Place at; };
+// The follower's real vehicle for a player (vehicle_drive_apply's "ydrive-<player>", drivenative.h), from the game's
+// copies, when it has a live actor and entity. Read-only: nothing is made, registered or removed.
+std::optional<Copy> followerCopy(const std::map<std::string,Copy>& copies,uint64_t player);
 // Every live actor of a kind's vehicle unit, whatever its source bits or id: what the debug spawner watches for its
 // new vehicle (live gn192: the trucks and bikes it asked for stood at the asked spot, the unit's live count one higher,
 // and `copies` did not name them). flags and id are logged so the id route can be checked.

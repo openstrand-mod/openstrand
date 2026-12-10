@@ -9,6 +9,13 @@ constexpr uint64_t FreshMs = 150;
 // Why an offer did or did not match an actor at a time. Diagnostics only: the hooks record it, nothing decides by it.
 enum class Mismatch { None, NoOffer, InvalidActor, OtherActor, Stale };
 const char* mismatchName(Mismatch);
+// What an entity's +0x314 GameActor id says about the vehicle behind it. The game's ride prompt is built from the body's
+// actor (the icon provider reads entity+0x314; its slot 3/6 path reads the body's actor at entity+0x8a8 and leaves with
+// no icon when there is none), so a pooled display vehicle (Display) can never be its target, while a real vehicle
+// (garage, placed, saved, parked copy, follower) is Native. Observation only: this never writes an id.
+enum class Backing : uint8_t { Unreadable, None, Display, Native };
+Backing backing(uint32_t actor, bool readable);
+const char* backingName(Backing);
 // Counters and last values from the game's prompt hooks and this module's offers. Atomics because the game thread
 // writes them in the hooks while the runtime tick reads them. The runtime logs a snapshot, bounded in time.
 struct Diagnostics {

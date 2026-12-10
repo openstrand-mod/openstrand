@@ -49,5 +49,16 @@ int main() {
     CHECK(offer.diagnostics().startActor.load() == 7);
     CHECK(offer.take(7, 200));
     CHECK(offer.diagnostics().takeHits.load() >= 1);
+    // What an entity's actor id is: a pooled display body (the game's no-actor id) is not a prompt target, a real
+    // vehicle's live id is, and an unread or out-of-range value is never guessed into either.
+    CHECK(backing(42, true) == Backing::Native);
+    CHECK(backing(1, true) == Backing::Native);
+    CHECK(backing(NoActor - 1, true) == Backing::Native);
+    CHECK(backing(NoActor, true) == Backing::Display);
+    CHECK(backing(0, true) == Backing::None);
+    CHECK(backing(42, false) == Backing::Unreadable);
+    CHECK(backing(NoActor + 1, true) == Backing::Unreadable);
+    CHECK(std::string(backingName(Backing::Display)) == "display");
+    CHECK(std::string(backingName(Backing::Native)) == "native");
     return failures ? 1 : 0;
 }
