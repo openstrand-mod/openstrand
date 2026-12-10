@@ -4,6 +4,7 @@
 #include "shotrules.h"
 #include "shotsync.h"
 #include "throwrules.h"
+#include "warshell.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -20,7 +21,14 @@ struct Runtime::ShotsState {
     std::map<std::string,uint64_t> refusals;
     // Thrown items ride the same channel (throwrules.h, payload magic "TH"): tickShots hands them to the channel, tickThrows sends and ages them.
     mod::throwrules::Channel throws;mod::throwrules::Sent lastSent=mod::throwrules::Sent::None;uint64_t throwsNotedAt=0,throwsNotedHeard=0;
-    static constexpr size_t OutMax=64,SourcesKept=64,ReplaysPerTick=8;
+    // War shells (warshell.h): the opt-in observation detour on the launcher fire, and the flight of the shells this game started.
+    // tickWarShells drains the detour's fires, decides whose launcher it is, tracks the shell and queues samples into `throws`; the
+    // samples then go out in tickThrows with the throws. No freeze: a game that is not the authority only stops sending.
+    bool warTried=false,warOn=false;std::string warWhy;
+    mod::warshell::Tracker warTracker;uint64_t warWorld=0;int warArea=-1;
+    std::map<uint64_t,std::pair<uint64_t,uint64_t>> warAuthorities;   // launcher actor -> (authority player, last fire ms)
+    uint64_t warFires=0,warSent=0,warSamples=0,warEnded=0,warNotAuthority=0,warNoAuthority=0,warTooFar=0,warFull=0,warQueueFull=0,warNotedAt=0;
+    static constexpr size_t OutMax=64,SourcesKept=64,ReplaysPerTick=8,WarAuthoritiesMax=16;
 };
 #ifndef _WIN32
 #pragma GCC visibility pop

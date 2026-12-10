@@ -1957,9 +1957,11 @@ struct Runtime final {
     void tickUi();
     std::filesystem::path handinCommand;mod::handin::Lab handinLab;bool handinArmed=false;
     void tickHandin();
-    // Shot sync (shotsync.h, shotrules.h): ShotsState in runtime_shots.h, held in shotsState and read by mod_runtime_shots.cpp alone.
+    // Shot sync (shotsync.h, shotrules.h): ShotsState in runtime_shots.h, held in shotsState and read by mod_runtime_shots.cpp and
+    // mod_runtime_warshells.cpp (the throw channel and its war shell producer).
     struct ShotsState;mod::FeatureState<ShotsState> shotsState;
     void tickShots(uint64_t now);
+    void tickWarShells(uint64_t now);   // war shells (warshell.h): opt-in launcher-fire observation, queues the authority's shells into the throw channel
     void tickThrows(uint64_t now);   // thrown items on the shot channel (throwrules.h): sends the queued samples in turn with the shots, ages the throws heard
     // Hostile vehicle tackle (vehicletackle.h, F4): VehicleTackleState in runtime_vehicletackle.h, read by mod_runtime_vehicletackle.cpp alone.
     struct VehicleTackleState;mod::FeatureState<VehicleTackleState> vehicleTackleState;

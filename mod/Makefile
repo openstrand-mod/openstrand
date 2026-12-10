@@ -65,8 +65,8 @@ SRC += mod_runtime_storystate.cpp
 HEADERS += ../world/storystate.h
 SRC += btprobe.cpp
 HEADERS += btprobe.h
-SRC += corpse.cpp baggagegate.cpp throwrules.cpp
-HEADERS += corpse.h baggagegate.h throwrules.h
+SRC += corpse.cpp baggagegate.cpp throwrules.cpp warshell.cpp mod_runtime_warshells.cpp
+HEADERS += corpse.h baggagegate.h throwrules.h warshell.h
 SRC += worldlab.cpp mod_runtime_worldlab.cpp crystals.cpp
 SRC += labverbs.cpp mod_runtime_lab.cpp
 HEADERS += worldlab.h crystals.h
@@ -1233,6 +1233,17 @@ throwrules-test: build/throwrules-test
 	python3 -B mutants.py --sources "$(THROWRULES_SRC)" --prefix build/mutant-throwrules- $(THROWRULES_MUTANTS) && echo KILLED $(words $(THROWRULES_MUTANTS)) throw rules mutants
 .PHONY: throwrules-test
 test: throwrules-test
+# War shells (warshell.h): the fire's authoritative chain, the authority gate, the flight tracker, and the observation detour's
+# pin and trampoline over a fake code space, with mutants.
+WARSHELL_SRC = warshell_test.cpp warshell.cpp throwrules.cpp detour.cpp codepatch.cpp hotload.cpp discovery.cpp
+WARSHELL_MUTANTS = WARSHELL_ACTOR_VTABLE WARSHELL_UNIT_VTABLE WARSHELL_SHELL_VTABLE WARSHELL_FIELDS WARSHELL_AREA WARSHELL_AUTHORITY WARSHELL_RANGE WARSHELL_LIFECYCLE WARSHELL_CAP WARSHELL_QUEUE_CAP WARSHELL_TRAMPOLINE
+build/warshell-test: $(WARSHELL_SRC) warshell.h codepatch.h codepatch_fake.h codepins.h detour.h discovery.h throwrules.h | build
+	$(CXX) $(FLAGS) $(WARSHELL_SRC) -o $@
+warshell-test: build/warshell-test
+	./build/warshell-test
+	python3 -B mutants.py --sources "$(WARSHELL_SRC)" --prefix build/mutant-warshell- $(WARSHELL_MUTANTS) && echo KILLED $(words $(WARSHELL_MUTANTS)) war shell mutants
+.PHONY: warshell-test
+test: warshell-test
 ENEMYPOS_SRC = enemy_poses_test.cpp enemy_poses.cpp enemies.cpp discovery.cpp ../core/core.cpp
 # Cheaper bodies far away (bodylod.h): the margins, the game's own values put back, hidden bodies as far players.
 BODYLOD_SRC = bodylod_test.cpp bodylod.cpp

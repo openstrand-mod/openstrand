@@ -323,13 +323,20 @@ the MULE moves as usual. Who may take cargo another player holds is not this gat
 write: it is installed only with `group_baggage_gate_apply`. Tests: `baggagegate_test.cpp` (the rule, the pins and the detour's bytes over a fake code
 space; mutants BAGGAGEGATE_POST, OFF, AUTHORITY, BACK).
 
-## Thrown items and war shells (rules only)
+## Thrown items and war shells
+
+Status: In development (2026-12-11); the war shell producer is built and tested without a game, the rest is rules only.
 
 The channel is wired (`Runtime::tickThrows`, row "tickThrows" of the tick table, with `shot_sync`; `tickShots` hands every SHOTTED payload with the magic `TH`
 to `throwrules::Channel`, which decodes it strictly into the per-source table, and the samples a game queues go out as SHOT 118 in turn with the shots, one
-shared rate: a shot goes first unless a throw is waiting and the last payload sent was a shot). Nothing makes throws yet: the detours on the throwables that
-call `Channel::queue`, the props drawn from the table and the launcher hold are not built, so on the wire nothing changes until they are. The log says
-`THROWS sent .. heard ..` every 30 s once anything is heard or sent. `mod/throwrules.h` holds the pure rules, tested without a game (`throwrules_test.cpp`, 14 mutants, the channel's four among them):
+shared rate: a shot goes first unless a throw is waiting and the last payload sent was a shot). The war sections' launcher fire is the channel's first
+producer (config `war_shells`, off by default): a detour on `0x2df9460` observes a valid launcher fire and always calls the original, reads the newest shell
+from the launcher unit's shell list after it, checks the DSShell (or known derived shell) vtable and tracks its root once a tick; `Runtime::tickWarShells` queues the flight as `TH`
+samples and `tickThrows` sends them. It does not freeze or suppress a fire: a game that is not the launcher's authority only stops sending, so every game's
+own launchers still fire natively and a screen can show both its own shells and the authority's. The detours on the other throwables, the props drawn from the
+table and the launcher freeze are not built. The logs say `THROWS sent .. heard ..` and `WARSHELLS fires .. sent ..` every 30 s once anything is heard or
+sent. `mod/throwrules.h` holds the pure rules, tested without a game (`throwrules_test.cpp`, 14 mutants, the channel's four among them); `mod/warshell.h`
+holds the fire's authoritative chain, the authority gate, the flight tracker and the observation detour (`warshell_test.cpp`, 11 mutants).
 
 - **Thrown items on the other screens.** Grenades, blood, electric, smoke and EX grenades, launcher shells, a MULE's spear and war shells are entities of
   their own, not bullets, so the shot replay does not carry them. The thrower's game streams the flight as samples inside the shot channel's
@@ -338,7 +345,9 @@ call `Channel::queue`, the props drawn from the table and the launcher hold are 
 - **Whose hit.** A thrown case (attacks 0x104..0x106) and a throwable's blast name no attacker; the porter within 40 m of the target, or whose throw landed
   within 30 m in the last 15 s, gets the credit; two about equal get none.
 - **War shells.** In WW1, WW2 and Vietnam each game runs its own shell launchers. The rule: the porter nearest to a launcher (within 600 m, with a hold
-  against flapping) is its authority; every other game's launcher makes no shell and draws the authority's shells.
+  against flapping) is its authority; every other game's launcher makes no shell and draws the authority's shells. The producer sends only the authority's
+  shells, and only when every player's place is known; otherwise it sends nothing and the game runs natively. Airplane bombs and fixed guns have no lever
+  yet and their behaviour is not read.
 
 ## How the mod reads the world's enemies (actor census, entity registry; entity_listener)
 

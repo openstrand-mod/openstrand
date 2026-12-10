@@ -15394,6 +15394,25 @@ throw_sync,war_gimmicks}.cpp and the rule headers at 937adbe, docs/enemy-sync.md
 - Not done (research only): the launcher freeze (a detour on `0x2df9460` that does not call the original while another game runs the launcher), the
   census and the shell prop. The pure rules are in `throwrules.h` (launcher authority by distance with a hold, Own/Frozen/Native, shells sent only from
   the game that runs the launcher). Airplane bombs and fixed guns have no lever yet (the partner counts them only).
+
+**War shells: the fire's ABI and the shell list** (static, disassembly and decompile of the pinned build, 2026-12-11; nothing called in a game)
+
+- Confirmed: `0x2df9460` is `void FUN_142df9460(longlong actor, double* target, float* spread)` (rcx, rdx, r8). Its caller `0x2dfee8b` sets
+  `rdx = rsp+0x20` (three doubles: the aim point, built from `actor+0xe0`/`actor+0xf0`), `r8 = rsp+0x40` (four floats: a random horizontal spread
+  from `rand()*[actor+0xf8]`, sin and cos) and `rcx = actor`. The first 12 bytes are
+  `4c 8b dc 53 57 48 81 ec 98 03 00 00` (`mov r11,rsp; push rbx; push rdi; sub rsp,0x398`), whole instructions and none rip-relative: a `Rax12`
+  detour steals them (`warshell.h`). [dis]
+- Confirmed: the fire reads `actor+0x18` (the locator) for the shell resource and transform, and `actor+0x10` for the launcher unit. It accepts the
+  unit only when its RTTI is `DSShellLauncherGameActorUnit` (vtable `0x3e03420`), then locks `unit+0x258` and appends the new shell to the unit's
+  growable vector at `unit+0x248` (`{u32 count, u32 capacity, u64 data}`; the new shell is `data[count-1]`), setting `shell+0x478 = unit+0x240`. [dis]
+- Confirmed: that shell is a `DSShell` or one of its known derived classes: `DSMortarShell` (vtable `0x3e01f08`) and `DSPoisonGasShell`
+  (`0x3e01a80`); the fire's RTTI check accepts `DSShell` and the values just above it. Before returning, the fire writes its root at `shell+0xC8` (three doubles: the spawn with
+  the random horizontal offset; `vmovups [rdi+0xc8]` at `0x2df9c14` and `vmovsd [rdi+0xd8]` at `0x2df9c1c`) and its transform at `shell+0xE0`; the
+  mover is `shell+0xB0` and the fire calls its `vt[+0xc0]` with the velocity. [dis]
+- The target and spread are not needed for the payload: the producer (`warshell.h`) reads the shell's root once a tick and takes velocity from two
+  positions (`throwrules::velocityFrom`), so it never re-implements the ballistic solve or the random spread. Not read: whether the root moves every tick
+  for every shell kind (live), and the airplane (locator `0x4c72c00`) and fixed-gun (`0x3ea6058`) paths, which remain unknown.
+
 ### Gear looks and the BB pod light
 
 **Evidence:** static, RE atlas (`re.py type`, `code.py c|dis|disp|imm`), 2026-12-10; the function bytes read from the pinned
