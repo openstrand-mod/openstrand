@@ -461,19 +461,47 @@ const codepins::Table& roomPins(){
 std::string verifyLoad(const discovery::Sampler& s){static codepins::Once once;return once.verify(s,loadPins());}
 std::string verifyRoom(const discovery::Sampler& s){static codepins::Once once;return once.verify(s,roomPins());}
 const codepins::Table& newGamePins(){
-    // DSUITitleMenuFunction::OnStartGameFlowImpl (0x327b1a0): push rbx; sub rsp,0x20; mov rbx,rcx; call the UI hub getter.
-    // NewGame branch: 0x32cc050 writes the starting area pointer (mov [rip+disp],rcx; ret) and 0x3669400 starts the
-    // "ds_world" asset while GameModule is null (push rdi; sub rsp,0x20; cmp [rip+disp],0; mov rdi,rdx). RIP displacements wildcarded.
+    // DSUITitleMenuFunction::OnPressAcceptFontSize (0x3279dd0) is the game's New Game start: it queues the cue and the
+    // root fade, sets start type +0x130 = 1, takes the input lock 0x63ed7512 and writes the profile difficulty. The
+    // fade's end runs OnStartGameFlowImpl (0x327b1a0): push rbx; sub rsp,0x20; mov rbx,rcx; call the UI hub getter. Its
+    // New Game branch writes the starting area (0x32cc050) and starts the "ds_world" asset (0x3669400) while GameModule
+    // is null. RIP displacements wildcarded.
     static const codepins::Table t={
-        {"native New Game callback (DSUITitleMenuFunction::OnStartGameFlowImpl)",NewGameFlowRva,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xe8}},
+        {"native New Game start (DSUITitleMenuFunction::OnPressAcceptFontSize)",NewGameStartRva,{0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x91,0x10,0x01,0x00,0x00}},
+        {"native New Game flow end (DSUITitleMenuFunction::OnStartGameFlowImpl)",NewGameFlowRva,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xe8}},
         {"native New Game starting area",NewGameSetAreaRva,{0x48,0x89,0x0d,-1,-1,-1,-1,0xc3}},
         {"native New Game world start",NewGameStartWorldRva,{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x83,0x3d,-1,-1,-1,-1,0x00,0x48,0x8b,0xfa}},
     };
     return t;
 }
+namespace {
+// The direct call/jump targets of OnPressAcceptFontSize's start sequence, at the offsets the partner's verified sources
+// name (native/mod/title_wait.cpp, the text-size accept's own start). Read-only; a target that moved is refused.
+std::string newGameCallChainDiffer(const discovery::Sampler& s){
+    struct Site{uint64_t at,target;bool tail;const char* name;};
+    static const Site sites[]={
+        {0x3279de4,0x3284870,false,"start cue"},
+        {0x3279dfe,0x1b56940,false,"root fade"},
+        {0x3279e0a,0x30125a0,false,"UI globals"},
+        {0x3279e17,0x300e240,false,"input lock"},
+        {0x3279e1c,0x2dd4170,false,"profile getter"},
+        {0x3279e31,0x2dcf930,false,"profile set"},
+        {0x3279e67,0x2dcdab0,true,"settings save"},
+    };
+    for(const auto& c:sites){
+        uint8_t b[5];const uint64_t at=s.base+c.at;
+        if(!s.read(at,b,5))return std::string("native New Game ")+c.name+" call site is not readable";
+        if(b[0]!=(c.tail?0xe9:0xe8))return std::string("native New Game ")+c.name+" call site is not a direct "+(c.tail?"jump":"call");
+        int32_t rel=0;std::memcpy(&rel,b+1,4);
+        if(int64_t(c.at)+5+rel!=int64_t(c.target))return std::string("native New Game ")+c.name+" target differs";
+    }
+    return {};
+}
+}
 std::string newGamePinsDiffer(const discovery::Sampler& s){
 #ifndef MUTANT_TITLEFLOW_NEWGAME_PIN
-    return codepins::check(s,newGamePins());
+    if(auto why=codepins::check(s,newGamePins());!why.empty())return why;
+    return newGameCallChainDiffer(s);
 #else
     return {};
 #endif
@@ -486,8 +514,9 @@ bool newGameTitleReady(const discovery::Sampler& s){
 std::string verifyNewGame(const discovery::Sampler& s){
     if(auto why=newGamePinsDiffer(s);!why.empty())
         return "native New Game callback candidate is not confirmed on this build: "+why;
-    return "native New Game callback candidate DSUITitleMenuFunction::OnStartGameFlowImpl (0x327b1a0) is pinned, but automatic "
-           "entry is off: no verified live DSUITitleMenuFunction instance and no live call evidence (start New Game on the title screen)";
+    return "native New Game path (DSUITitleMenuFunction::OnPressAcceptFontSize 0x3279dd0 -> OnStartGameFlowImpl 0x327b1a0) is "
+           "pinned, but automatic entry is off: no verified live DSUITitleMenuFunction instance (this; the title Update 0x3278ab0 "
+           "is not hooked) and no live call evidence (start New Game on the title screen)";
 }
 bool startNewGameNative(const discovery::Sampler& s,uint8_t,std::string& why){
     why=verifyNewGame(s);return false;

@@ -13,15 +13,30 @@ namespace of=world::orderflags;
 // object's vtable. Unknown addresses read as 0xcc so a mistaken read is visible, not mistaken for pinned code.
 struct NewGameFake {
     uint64_t base=0x140000000;
-    bool titleReady=true;
+    bool titleReady=true,badTarget=false;
+    std::vector<uint8_t> start{0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x91,0x10,0x01,0x00,0x00};
     std::vector<uint8_t> flow{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xe8};
     std::vector<uint8_t> area{0x48,0x89,0x0d,0x11,0x22,0x33,0x44,0xc3};
     std::vector<uint8_t> world{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x83,0x3d,0x11,0x22,0x33,0x44,0x00,0x48,0x8b,0xfa};
     bool read(uint64_t at,void* out,size_t n){
         auto copy=[&](const std::vector<uint8_t>& v){if(n>v.size())return false;std::memcpy(out,v.data(),n);return true;};
+        if(at==base+mod::titleflow::NewGameStartRva)return copy(start);
         if(at==base+mod::titleflow::NewGameFlowRva)return copy(flow);
         if(at==base+mod::titleflow::NewGameSetAreaRva)return copy(area);
         if(at==base+mod::titleflow::NewGameStartWorldRva)return copy(world);
+        // OnPressAcceptFontSize's seven direct call/jump targets, encoded as the exe has them.
+        struct Site{uint64_t at,target;bool tail;const char* name;};
+        static const Site sites[]={
+            {0x3279de4,0x3284870,false,"start cue"},{0x3279dfe,0x1b56940,false,"root fade"},
+            {0x3279e0a,0x30125a0,false,"UI globals"},{0x3279e17,0x300e240,false,"input lock"},
+            {0x3279e1c,0x2dd4170,false,"profile getter"},{0x3279e31,0x2dcf930,false,"profile set"},
+            {0x3279e67,0x2dcdab0,true,"settings save"}};
+        for(const auto& c:sites)if(at==base+c.at){
+            if(n>5)return false;
+            const uint64_t target=c.target+(badTarget&&std::string(c.name)=="profile set"?1:0);
+            uint8_t b[5];b[0]=c.tail?0xe9:0xe8;
+            const int32_t rel=int32_t(int64_t(target)-int64_t(c.at+5));std::memcpy(b+1,&rel,4);
+            std::memcpy(out,b,n);return true;}
         if(at==base+mod::game::GameModule::Slot){uint64_t v=titleReady?0:base+0x100;if(n>8)return false;std::memcpy(out,&v,n);return true;}
         if(at==base+mod::titleflow::AppGlobalRva){uint64_t v=titleReady?base+0x3bbd988:0;if(n>8)return false;std::memcpy(out,&v,n);return true;}
         std::memset(out,0xcc,n);return true;
@@ -57,6 +72,8 @@ static void title(){
     {NewGameFake f;f.flow[3]=0x00;auto s=f.sampler();   // a changed prologue byte is refused by name
      CHECK(newGamePinsDiffer(s).find("OnStartGameFlowImpl")!=std::string::npos);
      CHECK(verifyNewGame(s).find("not confirmed")!=std::string::npos);}
+    {NewGameFake f;f.badTarget=true;auto s=f.sampler();  // a moved start-chain call target is refused by name
+     CHECK(newGamePinsDiffer(s).find("profile set target differs")!=std::string::npos);}
     {   // unreadable memory is never mistaken for a pinned candidate
         mod::discovery::Sampler dummy([](uint64_t,void*,size_t){return false;},0x140000000ull);
         std::string why;CHECK(!verifyNewGame(dummy).empty()&&!startNewGameNative(dummy,2,why)&&why.find("not confirmed")!=std::string::npos);}

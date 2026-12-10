@@ -54,16 +54,21 @@ Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|ready [DIFF]
 ## Not yet
 
 - The named-save and splash-skip startup sequence and private-room wake await verification.
-- **Native New Game callback pinned, automatic entry not enabled:** build 13300582's candidate is
-  `DSUITitleMenuFunction::OnStartGameFlowImpl` (script thunk `0x3268FB0`, body `0x327B1A0`; RTTI: a method with no
-  arguments). The game's own start-game flow runs it from the transition `0x63ED7512`; its New Game branch (menu byte
-  `+0x130` = 1, set by the options accept `0x3279DD0`) writes the starting area `"_l000_area00"` (`0x32CC050`) and starts
-  the `"ds_world"` asset (`0x3669400`, while `GameModule` is null). `titleflow::newGamePinsDiffer` reads and checks those
-  three prologues (read-only) and `titleflow::newGameTitleReady` checks the title-load guard; `titleflow status` reports
-  `ng_candidate` and `ng_title_ready`. `startNewGameNative` still fails closed with the exact missing evidence: no
-  verified live `DSUITitleMenuFunction` instance to pass as `this`, and no live call evidence (the run that proves it is
-  a New Game client test). Players start New Game on the title screen once coordinated. Addresses and reasoning:
-  [game_offsets.md](../../../mod/game_offsets.md).
+- **Native New Game path pinned, automatic entry not enabled:** build 13300582's New Game start is
+  `DSUITitleMenuFunction::OnPressAcceptFontSize` (`0x3279DD0`): it queues the start cue `0x3284870` and the root fade
+  `0x1B56940`, sets start type `+0x130` = 1, takes the input lock `0x63ED7512`, writes the profile difficulty (type 6)
+  and saves the settings. The fade's end runs `DSUITitleMenuFunction::OnStartGameFlowImpl` (script thunk `0x3268FB0`,
+  body `0x327B1A0`; RTTI: a method with no arguments), whose New Game branch writes the starting area `"_l000_area00"`
+  (`0x32CC050`) and starts the `"ds_world"` asset (`0x3669400`, while `GameModule` is null). This is the narrowed path in
+  the partner's `native/mod/title_wait.cpp`, not the New Game button `OnNewGame` (`0x32799F0`, which only opens the
+  confirm dialog). `titleflow::newGamePinsDiffer` reads and checks the start, its seven direct call/jump targets, the
+  flow end and both calls of its New Game branch (read-only); `titleflow::newGameTitleReady` checks the title-load guard;
+  `titleflow status` reports `ng_candidate` and `ng_title_ready`. `startNewGameNative` still fails closed with the exact
+  missing evidence: the partner obtains the live `DSUITitleMenuFunction` instance (`this`) by hooking the title menu
+  Update `0x3278AB0` (vtable slot 14); OpenStrand does not install that hook and has no other verified way to get it,
+  and there is no live call evidence. The partner's MSVC `__try/__except` fault guard also has no MinGW equivalent, so
+  a half-run sequence would need another guard. Players start New Game on the title screen once coordinated. Addresses
+  and reasoning: [game_offsets.md](../../../mod/game_offsets.md).
 - The flashback-movie skip is not written.
 
 ## Live checks

@@ -10,12 +10,15 @@
 //      - Continue/Load gating uses a verified Rel5 detour on 0x142624A70 (first 6 bytes: push rsi; push r12; push r15) behind
 //        `title_flow_apply`, with thread-local Bypass for the mod's own authorized calls.
 //      - Synchronized New Game coordinates readiness, difficulty, monotonic nonce and leader authority through the server.
-//        The native New Game callback candidate is pinned (build 13300582): DSUITitleMenuFunction::OnStartGameFlowImpl,
-//        script thunk 0x3268FB0, body 0x327B1A0 (RTTI `re.py type DSUITitleMenuFunction`: method, no arguments). Its New
-//        Game branch (menu byte +0x130 == 1, set by the options accept 0x3279DD0) writes the starting area "_l000_area00"
-//        (0x32CC050) and starts the "ds_world" asset (0x3669400; needs GameModule == null). No adapter calls it yet:
-//        no verified live DSUITitleMenuFunction instance and no live call evidence, so `startNewGameNative` fails closed
-//        with that exact missing evidence (game_offsets.md "Order gate, order hide, title load ...").
+//        The native New Game path is pinned (build 13300582, narrowed partner sources in native/mod/title_wait.cpp):
+//        DSUITitleMenuFunction::OnPressAcceptFontSize 0x3279DD0 is the game's New Game start (cue 0x3284870, root fade
+//        0x1B56940, start type +0x130 = 1, input lock 0x63ED7512, profile difficulty type 6); the fade's end runs
+//        DSUITitleMenuFunction::OnStartGameFlowImpl 0x327B1A0 (script thunk 0x3268FB0; RTTI method, no arguments), whose
+//        New Game branch writes the starting area "_l000_area00" (0x32CC050) and starts the "ds_world" asset (0x3669400;
+//        needs GameModule == null). No adapter calls it yet: the live DSUITitleMenuFunction instance is only obtained by
+//        hooking the title menu Update (0x3278AB0, vtable slot 14), which OpenStrand does not install, and there is no live
+//        call evidence; `startNewGameNative` fails closed with that exact missing evidence (game_offsets.md "Order gate,
+//        order hide, title load ...").
 //
 // Title load 0x142624A70, splash skip, room wake, and the title-wait / synchronized New Game concepts come from Stranded
 // Together (TrollTaylor/stranded-together@937adbe, native/mod/quickstart.cpp, title_wait.cpp, newgame_together.cpp,
@@ -37,9 +40,11 @@ constexpr uint64_t LoadRva=0x2624a70,AppGlobalRva=0x7be6330,SplashVtableRva=0x3e
 constexpr uint64_t RoomWakeRva=0x33ca730,MenuSysGlobalRva=game::Menu::Slot,SplashUpdateRva=0x3278770,SplashState=0xa0,SplashNext=0xa1,SplashEndTag=0xa8;
 constexpr int CommonDialogPageId=6,TitlePageId=8,SaveLoadPageId=17;   // EDSUIMenuPageId: CommonDialogueMenu, TitleMenu, SaveDataLoadMenu (ui.h)
 constexpr size_t LoadPrologueBytes=6;             // 40 56 41 54 41 57 (push rsi; push r12; push r15)
-// The pinned native New Game candidate (build 13300582), read only. NewGameFlowRva is DSUITitleMenuFunction::OnStartGameFlowImpl
-// (script thunk 0x3268fb0; RTTI method with no arguments); its New Game branch calls the area write and the world start.
-constexpr uint64_t NewGameFlowRva=0x327b1a0,NewGameSetAreaRva=0x32cc050,NewGameStartWorldRva=0x3669400;
+// The pinned native New Game candidate (build 13300582), read only. NewGameStartRva is DSUITitleMenuFunction::OnPressAcceptFontSize
+// (the game's New Game start: cue, fade, start type +0x130 = 1, input lock 0x63ed7512, profile difficulty); the fade's end
+// runs NewGameFlowRva = DSUITitleMenuFunction::OnStartGameFlowImpl (script thunk 0x3268fb0; RTTI method, no arguments), whose
+// New Game branch calls the area write and the world start.
+constexpr uint64_t NewGameStartRva=0x3279dd0,NewGameFlowRva=0x327b1a0,NewGameSetAreaRva=0x32cc050,NewGameStartWorldRva=0x3669400;
 
 struct Spec {
     uint32_t type=0,index=0;
@@ -193,8 +198,10 @@ std::string installTitleGate(discovery::Sampler&);
 void uninstallTitleGate();
 bool titleGateInstalled();
 
-// Native New Game starter seam. Read-only pin probe: "" when the candidate callback 0x327b1a0 and both calls of its New
-// Game branch (0x32cc050 area, 0x3669400 world) carry the pinned bytes; else the first difference. Never calls the game.
+// Native New Game starter seam. Read-only pin probe: "" when the New Game start 0x3279dd0, its seven direct call/jump
+// targets (cue, fade, UI globals, input lock, profile getter/set, settings save), the flow end 0x327b1a0 and both calls of
+// its New Game branch (0x32cc050 area, 0x3669400 world) carry the pinned bytes/targets; else the first difference. Never
+// calls the game.
 std::string newGamePinsDiffer(const discovery::Sampler&);
 // Read-only title readiness for a native starter: GameModule is null and the application object at image+0x7be6330 has a
 // vtable (the same guard the title load uses). False when the game is not on the title or the state cannot be read.
