@@ -94,7 +94,7 @@ private:
 // whole of Humanoid::Init's capsule sequence on the body, left in the world at the body's place (comp 0: nothing was made;
 // ok false with a comp: made but not usable, the caller takes it out of the world). place: SetTransform and a zero
 // velocity. Each returns false when the game refused.
-struct Made {uint64_t comp=0;bool ok=false;};
+struct Made {uint64_t comp=0;bool ok=false;float standing=0,radius=0;};   // the copied resource's own values, for the status read
 struct Api {
     std::function<bool(uint64_t body,uint64_t comp)> valid;
     std::function<Made(uint64_t body,const puppet::Transform&)> attach;
@@ -112,12 +112,16 @@ public:
     void releaseAll(Api&);
     size_t inWorld() const;
     size_t made() const;
+    // The mover resource copy our capsules were configured with: its standing height and radius, read back from the
+    // resource. 0 until an attach succeeded (a report of what was actually used, not the constant).
+    float standing() const {return standing_;}
+    float radius() const {return radius_;}
     const Counters& counters() const {return n_;}
     bool failed(uint64_t key) const {auto it=recs_.find(key);return it!=recs_.end()&&it->second.failed;}
     std::string why(uint64_t key) const {auto it=recs_.find(key);return it==recs_.end()?std::string():it->second.why;}
 private:
     struct Rec {uint64_t entity=0,comp=0;bool enabled=false,failed=false;std::string why;};
-    Gate gate_;std::map<uint64_t,Rec> recs_;Counters n_;
+    Gate gate_;std::map<uint64_t,Rec> recs_;Counters n_;float standing_=0,radius_=0;
 };
 // Windows only: the pinned calls (refused when the bytes differ). `porter` returns this game's porter entity now (0: none).
 // `samFree` and `describe` read the porter's own capsule.

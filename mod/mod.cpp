@@ -677,6 +677,7 @@ unsigned mod_status(char* out,unsigned cap) {
          o<<"}";}
         {const auto cn=r.collide?r.collide->counters():mod::collide::Counters{};
          o<<",\"collision\":{\"on\":"<<(r.config.othersCollision&&r.collideApi?"true":"false")<<",\"made\":"<<(r.collide?r.collide->made():0)<<",\"in_world\":"<<(r.collide?r.collide->inWorld():0)
+          <<",\"standing_m\":"<<(r.collide?r.collide->standing():0.0f)<<",\"radius_m\":"<<(r.collide?r.collide->radius():0.0f)
           <<",\"attaches\":"<<cn.attaches<<",\"attach_failures\":"<<cn.attachFailures<<",\"enables\":"<<cn.enables<<",\"disables\":"<<cn.disables<<",\"places\":"<<cn.places;
 #ifdef MOD_FAKE_NETWORK
          size_t fw=0;for(auto& k:r.fakeCapsules)fw+=k.second.second;o<<",\"fake_in_world\":"<<fw;

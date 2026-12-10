@@ -15040,6 +15040,10 @@ followed in the code. None of it was run in a game by this tree.
   tall. Head-on walks into the other porter (ten legs from 3.5 m): the nearest approach was 0.90 m and Sam went round the body on a ring of about
   1.35 m, never through it. Not shown: that the partner's group 3 is not needed, that no Climb prompt appears (no picture caught the contact), the
   pillar after the other leaves or boards a vehicle, and F2 (no vehicle was reached; `RIDECAM ready` and `SAVEGUARD ready` log at start).
+- **Probe for the climb and pillar gap (authored 2026-12-11, not run live):** `dskit smoke collide TAG` puts two porters face to face,
+  reads the capsule's `standing_m`/`radius_m` from the mover resource copy (`mod_status` `collision`), holds W into the body and checks the
+  porter's height (no Climb) and distance (not through it), then moves the body out of range and checks `in_world` 0 and a walk across its
+  old place. The vehicle and a copy leaving the game are skipped in the smoke; the live run that closes them is still to do.
 
 ## The d3d12 early-load `_exit(0)` (a silent exit)
 

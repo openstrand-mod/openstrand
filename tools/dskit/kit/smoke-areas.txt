@@ -281,6 +281,7 @@ mod/likes.*                              strand
 mod/playerstats.*                        dashboard
 mod/bugmark.*                            dashboard
 mod/crowd.*                              crowd
+mod/collide.*                            bodies
 mod/body*                                bodies
 mod/pose*                                bodies
 mod/puppet*                              bodies mule-authority
@@ -366,6 +367,7 @@ mod/config.cpp ~\bgroup_signs\b                     signs
 mod/config.cpp ~\bgroup_ziplines\b                  ziplines
 mod/config.cpp ~\bgestures\b                        gestures
 mod/config.cpp ~\b(rider_pose|vehicle_push|others_vehicles)\b   vehicles
+mod/config.cpp ~\bothers_collision\b                  bodies
 mod/config.cpp ~\b(others_death_pose|spectate|group_pull_free)\b rescue
 mod/config.cpp ~\broute_together\b                  together
 mod/config.cpp ~\bcase_ledger\b                     ledger
@@ -403,6 +405,7 @@ smoke replay         covers: replays
 smoke bodyperf       covers: bodies                                  select: probe
 smoke reptrace       covers: replays bodies                          select: probe
 smoke bodies         covers: bodies
+smoke collide        covers: bodies
 smoke bodiesdefault  covers: bodies                                  select: probe
 smoke ui             covers: ui mod-core
 smoke extramod       covers: mod-core

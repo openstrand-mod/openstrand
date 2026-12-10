@@ -89,10 +89,11 @@ FEATURES = {
     'bugmarks': ('online_server', 'F2 in several games leaves marks in each log and diagnostics that diag_report.py --align lines up.'),
     'playerkeys': ('online_server', 'On player keys with a short ticket lifetime the game signs in again and still receives a structure.'),
     'crowd': ('others', 'Stand-in players around two real games: every one drawn with its name, no game stops, group features used at once.'),
+    'collide': ('others_collision', 'The capsule on the other body holds the keeper height (no Climb), fails to let the porter climb or pass through, and leaves no capsule behind when the body goes.'),
 }
 # Smokes written on group_live.Live for the live-proof backlog (backlog.json): plan() adds group_live's shared setup to theirs.
 BACKLOG_SMOKES = {'groupscan', 'groupfootpaths', 'groupvoidouts', 'grouptogether', 'travel', 'buildsocial', 'playermap', 'playerhud',
-                  'playerstats', 'routepub', 'serverrules', 'dashboard', 'bugmarks', 'playerkeys', 'crowd'}
+                  'playerstats', 'routepub', 'serverrules', 'dashboard', 'bugmarks', 'playerkeys', 'crowd', 'collide'}
 # Smokes that take a picture for the record (never judged: no check reads it).
 RECORD_SHOTS = {'handprompt', 'vehicles2', 'lockers', 'bosses', 'hostile', 'cutvote'}   # lockers: only in its LOCKER_DISCOVER=1 mode
 GROUP_BATCH = {'fights2', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'convoytraps', 'mulesam', 'cutvote', 'caseledger', 'storyledger', 'ledgerstorage', 'ledgerdeath', 'handprompt', 'ledgerplaces'}

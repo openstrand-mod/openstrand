@@ -129,7 +129,9 @@ void Capsules::tick(const Sam& sam,const std::vector<Body>& bodies,const std::fu
             if(n_.attachFailures>=MaxAttachFailures){why="off: attaching failed too often this session";}
             else{
                 Made m=api.attach?api.attach(b.entity,*t):Made{};
-                if(m.comp&&m.ok){r.comp=m.comp;r.enabled=true;++n_.attaches;}
+                if(m.comp&&m.ok){r.comp=m.comp;r.enabled=true;++n_.attaches;
+                    if(m.standing>0)standing_=m.standing;
+                    if(m.radius>0)radius_=m.radius;}
                 else{
                     ++n_.attachFailures;why="off: attaching the capsule failed";
 #ifndef MUTANT_COLLIDE_RETRY
@@ -263,6 +265,8 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
             sp->read(c+CapType,&type,4);sp->read(c+CapLayer,&layer,4);sp->read(c+CapGroup,&group,4);sp->read(res+ResRadius,&radius,4);
             if(log)log("COLLIDE the porter's own capsule: type "+std::to_string(type)+" layer "+std::to_string(layer)+" group "+std::to_string(group)+" radius "+std::to_string(radius)+" m\n");}
         const uint64_t use=tall(res);if(!use)return {};
+        float usedStanding=0,usedRadius=0;
+        sp->read(use+ResStanding,&usedStanding,4);sp->read(use+ResRadius,&usedRadius,4);
         alignas(16) uint8_t guid[16]{};reinterpret_cast<GuidFn>(base+NewGuid)(guid);
         uint64_t nameText=0;if(!q(base+NoneNameGlobal,nameText)||!nameText)return {};
         const uint64_t comp=reinterpret_cast<CreateFn>(base+CreateComponent)(reinterpret_cast<const void*>(base+CapsuleRtti),reinterpret_cast<const void*>(nameText),nullptr,guid);
@@ -277,8 +281,8 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
         uint64_t mover=0;uint8_t in=0;
         if(!q(comp+CapMover,mover)||!mover||!q(mover,vt)||vt!=base+MoverRigidVtable)return Made{comp,false};
         placeAt(comp,at);
-        if(!sp->read(comp+CapInWorld,&in,1)||in!=1)return Made{comp,false};
-        return Made{comp,true};};
+        if(!sp->read(comp+CapInWorld,&in,1)||in!=1)return Made{comp,false,usedStanding,usedRadius};
+        return Made{comp,true,usedStanding,usedRadius};};
     a.place=[base,placeAt](uint64_t comp,const puppet::Transform& t){placeAt(comp,t);return true;};
     a.enable=[base](uint64_t comp){reinterpret_cast<CompFn>(base+Enable)(comp);return true;};
     a.disable=[base](uint64_t comp){reinterpret_cast<CompFn>(base+Disable)(comp);return true;};

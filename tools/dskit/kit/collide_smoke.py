@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Other players' bodies stop the porter: the keeper height and no Climb, and no capsule left behind (others_collision).
+
+Authored game-free; first live run pending. Usage: collide_smoke.py TAG [--dry|--plan].
+
+Two group-play copies (ep3-28h) with `others_collision` on the standard group setup. They are put face to face on the
+open ground the handover smoke uses (1058,410,143.63 and 2 m west of it, `puppet.ride place`), where the mod attaches a
+capsule to the other player's body.
+
+PASS:
+ 1. Both games draw the other and report `collision.on`, one capsule `in_world`, and a `COLLIDE player N on: the body
+    blocks the porter` row. The status reports the mover resource the capsule was configured with: `standing_m` at least
+    3.2 m (the partner's measured hop-only height, so the game offers no Climb) and a real `radius_m`. The log's copy line
+    names the same height.
+ 2. No Climb: s0 walks into s1 with a pad.script W leg and a jump (`key W+SPACE`). The porter's height (the entity pose,
+    +0xc8 z) never rises more than 1.4 m above where he started (the jump's own apex stays below it; a 1.65 m body would
+    be climbed and a 2.6 m top jump-grabbed), he settles back within 0.5 m, and he never comes nearer than 0.6 m across
+    the ground (if the capsule were missing he would pass through him).
+ 3. No pillar: s1 is moved 13 m away (`puppet.ride place`). s0's status says no capsule `in_world` and the log says
+    `off: the body is not near`; s0 then walks across the old place (walkto.py, a pad.script W with mouse turns) and
+    reaches within 0.8 m of a point 2 m past it.
+
+Not run here: the vehicle case (boarding needs the debug-menu truck recipe of vehicles2) and a copy leaving the game
+(stopping a game mid-run), both reported as skipped. The capsule-removal path before an entity is removed is game-free
+tested in collide_test.cpp; this smoke reads the capsule out of the world when the body moves out of range.
+
+Documented assumptions (not confirmed by a running game):
+  - The open ground at 1058,410,143.63 and 2 m west of it (handover_smoke) holds two porters face to face, as it does
+    with `place` there.
+  - `puppet.ride place` gives a porter the heading the game lets it walk with W (walkto.py then turns the camera to face
+    the body; the W leg is a pad.script).
+  - entity +0xc8 is the porter's position in game axes (z up), as vehicles2_read.py reads it for every smoke.
+"""
+from feature_smoke import entry
+entry('collide', __doc__, __file__)
+import json
+import math
+import re
+import subprocess
+import sys
+import time
+import traceback
+from group_live import Live, until
+
+live = Live('collide', sys.argv[1], 48024)
+runtime, mods, originals = live.runtime, live.mods, live.originals
+check, report, ds, log = live.check, live.report, live.ds, live.log
+
+BASE = (1058.0, 410.0, 143.63)   # handover_smoke's face-to-face place on open ground
+BODY = (1056.0, 410.0, 143.63)
+APPROACH = (1057.5, 410.0, 143.63)
+FAR = (1069.0, 410.0, 143.63)
+CROSS = (1054.0, 410.0, 143.63)
+
+
+def configure(c, slot):
+    c.update(others_collision=True)
+
+
+def status(slot):
+    r = runtime.run(slot)
+    return runtime.reader(slot, 'group_play_read.py', 'status', f"{r['created']:x}")['status']
+
+
+def collision(slot):
+    return status(slot).get('collision', {})
+
+
+def where(slot):
+    return runtime.reader(slot, 'vehicles2_read.py', 'rider')['pos']
+
+
+def place(slot, at, heading):
+    ds(slot, 'cmd', 'puppet.ride', 'place', *(f'{v:.2f}' for v in at), f'{heading:g}')
+    time.sleep(2)
+
+
+def walk(slot, at, tolerance=0.5, face=None):
+    """walkto.py: turns the camera with mouse steps and walks with a pad.script W leg; returns its JSON line."""
+    args = [sys.executable, '-B', str(live.tools / 'walkto.py'), str(slot), runtime.active[slot],
+            f'{at[0]:.2f}', f'{at[1]:.2f}', str(tolerance)] + ([str(face)] if face is not None else [])
+    r = subprocess.run(args, capture_output=True, text=True, timeout=240)
+    try:
+        return json.loads(r.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return dict(distance=None, stdout=r.stdout[-300:], stderr=r.stderr[-300:])
+
+
+try:
+    live.setup(configure)
+    mark0 = len(log(0))
+    for slot, at, heading in ((0, BASE, 180), (1, BODY, 0)):
+        place(slot, at, heading)
+    time.sleep(3)
+    states = {s: status(s) for s in (0, 1)}
+    report['status_after_place'] = {str(s): {'others': st.get('others'), 'collision': st.get('collision')} for s, st in states.items()}
+    check('both_show_the_other', all((st.get('others') or {}).get('shown') == 1 for st in states.values()))
+    check('collision_on_both', all(collision(s).get('on') for s in (0, 1)))
+    check('capsule_in_world_both', all(collision(s).get('in_world', 0) >= 1 for s in (0, 1)))
+    height = collision(0).get('standing_m', 0)
+    radius = collision(0).get('radius_m', 0)
+    report['keeper'] = dict(standing_m=height, radius_m=radius)
+    check('keeper_height_above_climb', 3.2 <= height <= 4.05)
+    check('keeper_radius_real', 0.1 <= radius <= 1.0)
+    copy = re.search(r'^COLLIDE a copy of the porter\'s mover resource with standing height ([\d.]+) m', log(0), re.M)
+    report['copy_line'] = copy.group(0) if copy else None
+    check('copy_line_height_matches', bool(copy) and abs(float(copy.group(1)) - height) <= 0.06)
+    check('block_row_logged', bool(re.search(r'^COLLIDE player \d+ on: the body blocks the porter', log(0)[mark0:], re.M)))
+
+    # No Climb: face the body and hold W into it.
+    report['approach'] = walk(0, APPROACH, 0.5, 270)
+    time.sleep(1)
+    before, target = where(0), where(1)
+    ds(0, 'pad', 'key W 2500', 'key W+SPACE 250', 'wait 600', 'key W 2000', 'wait 800')
+    samples = []
+    for _ in range(8):
+        samples.append(where(0)); time.sleep(0.25)
+    peak = max([before] + samples, key=lambda p: p[2])
+    closest = min(math.hypot(p[0] - target[0], p[1] - target[1]) for p in [before] + samples)
+    report['climb_probe'] = dict(before=before, target=target, after=samples[-1], peak_z=peak[2], closest_m=closest)
+    check('not_climbed', peak[2] - before[2] <= 1.4)
+    check('settled_back_down', samples[-1][2] - before[2] <= 0.5)
+    check('body_still_blocks', closest >= 0.6)
+    check('walked_toward_body', math.hypot(before[0] - target[0], before[1] - target[1]) - closest >= 0.15)
+
+    # No pillar: the body leaves; its capsule must be out of the world, and the old place must be walkable across.
+    old = where(1)
+    mark_gone = len(log(0))
+    place(1, FAR, 0)
+    gone = until(lambda: collision(0).get('in_world', 1) == 0, 30, 0.5)
+    check('capsule_gone_when_body_out_of_range', bool(gone))
+    check('off_row_logged', bool(re.search(r'^COLLIDE player \d+ off: the body is not near', log(0)[mark_gone:], re.M)))
+    crossed = walk(0, CROSS, 0.6, 270)
+    report['cross'] = crossed
+    check('crossed_old_place', crossed.get('distance') is not None and crossed['distance'] <= 0.8)
+    check('capsule_still_gone', collision(0).get('in_world', 1) == 0)
+    live.skip('pillar_after_vehicle', 'boarding a vehicle needs the debug-menu truck recipe of vehicles2; this probe reads the capsule out of the world when the body moves out of range')
+    live.skip('pillar_after_leaving_game', 'stopping a copy mid-run is outside this smoke; the removal path while the entity is live is game-free tested in collide_test.cpp')
+    check('alive', live.alive())
+except (Exception, SystemExit, KeyboardInterrupt):
+    live.ok = False
+    report['error'] = traceback.format_exc()[-1200:]
+finally:
+    runtime.cleanup(mods, originals, check)
+    live.finish()

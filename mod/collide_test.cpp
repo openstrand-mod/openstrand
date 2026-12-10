@@ -19,7 +19,7 @@ struct Game {
     Api api(){Api a;
         a.valid=[this](uint64_t body,uint64_t comp){return live.count(body)&&comps.count(body)&&comps[body]==comp;};
         a.attach=[this](uint64_t body,const mod::puppet::Transform& t){calls.push_back("attach");if(attachRefused){--attachRefused;return Made{};}
-            uint64_t c=next+=0x100;comps[body]=c;inWorld[c]=true;placed[c]=t.position;return Made{c,true};};
+            uint64_t c=next+=0x100;comps[body]=c;inWorld[c]=true;placed[c]=t.position;return Made{c,true,StandingHeight,0.35f};};
         a.place=[this](uint64_t c,const mod::puppet::Transform& t){calls.push_back("place");if(failPlace)return false;placed[c]=t.position;return true;};
         a.enable=[this](uint64_t c){calls.push_back("enable");if(failEnable)return false;inWorld[c]=true;return true;};
         a.disable=[this](uint64_t c){calls.push_back("disable");inWorld[c]=false;return true;};
@@ -104,6 +104,7 @@ int main(){
         g.live={0x1001};at[0x1001]={2,0,0};
         c.tick(sam(),{body(1,2,0)},positions(at),a,1000,say);
         CHECK(g.count("attach")==1&&c.inWorld()==1&&g.inWorld[g.comps[0x1001]]);
+        CHECK(c.standing()==StandingHeight&&c.radius()==0.35f);   // what the resource the capsule was configured with holds
         c.tick(sam(),{body(1,2,0)},positions(at),a,1100,say);
         CHECK(g.count("attach")==1&&g.count("place")>=1);
         // the porter goes away: placed, then disabled (the removal writes the capsule's place back into the entity)

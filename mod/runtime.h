@@ -1474,7 +1474,8 @@ struct Runtime final {
     mod::collide::Api fakeCollideApi(){
         mod::collide::Api a;
         a.valid=[this](uint64_t body,uint64_t comp){auto it=fakeCapsules.find(body);return it!=fakeCapsules.end()&&it->second.first==comp;};
-        a.attach=[this](uint64_t body,const mod::puppet::Transform&){uint64_t c=fakeCapsuleNext+=0x10;fakeCapsules[body]={c,true};return mod::collide::Made{c,true};};
+        a.attach=[this](uint64_t body,const mod::puppet::Transform&){uint64_t c=fakeCapsuleNext+=0x10;fakeCapsules[body]={c,true};
+            return mod::collide::Made{c,true,mod::collide::StandingHeight,0.35f};};
         a.place=[this](uint64_t,const mod::puppet::Transform&){++fakeCapsulePlaces;return true;};
         a.enable=[this](uint64_t c){for(auto& k:fakeCapsules)if(k.second.first==c)k.second.second=true;return true;};
         a.disable=[this](uint64_t c){for(auto& k:fakeCapsules)if(k.second.first==c)k.second.second=false;return true;};
