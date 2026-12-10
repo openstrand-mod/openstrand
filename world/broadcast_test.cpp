@@ -796,6 +796,11 @@ static void drives(){
 }
 // No place for the sender: a DRIVE before the relay has any presence of him is refused (and counted), never sent on.
 static void drivesNoPlace(){
+    Sim s;auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{10,0,0});
+    s.run(1000);s.clear();
+    auto& e=s.place(5);{bc::ClientConfig c;c.id=5;c.token="group";c.nickname="Eve";c.build=buildOf(1);c.game=ds::GameBuild;e.client=std::make_unique<bc::Client>(c,s.sender(&e));}
+    s.step(300);CHECK(e.client->online());
+    std::vector<uint8_t> small(40,7);
     s.raw(e.address,driveRaw(5,1,small));
     CHECK(s.relay->stats().drivesRefused==1&&s.relay->stats().drives==0&&b.client->takeDrives().empty()&&a.client->takeDrives().empty());
 }
