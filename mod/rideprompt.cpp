@@ -111,8 +111,8 @@ Offer& offer() { return current; }
 
 #ifdef _WIN32
 namespace {
-constexpr uint64_t RideAction = 0x3d82cf8, IconSlot = 0xf0, TrySlot = 8;
-constexpr uint64_t IconFn = 0x279d870, TryFn = 0x27d5a80;
+constexpr uint64_t RideAction = RideActionVtable, IconSlot = 0xf0, TrySlot = 8;
+constexpr uint64_t IconFn = IconProviderCall, TryFn = RideStartCall;
 constexpr size_t ActionFlags = 0x13a, ActionTarget = 0x1e0, ActionStart = 0x10a;
 using Icon = void (*)(uint8_t*, int, uint8_t*);
 using Try = bool (*)(uint8_t*);
@@ -133,12 +133,12 @@ void show(uint8_t* action, int slot, uint8_t* request) {
     const auto latch = action ? action[ActionFlags] & 0x20 : 0;
     originalIcon(action, slot, request);
     if (!action || !request || read<uint64_t>(action) != vtable) return;
-    const auto actor = read<uint32_t>(request + 0x98);
+    const auto actor = read<uint32_t>(request + RequestActor);
     if (!current.lift(slot, read<int32_t>(request), actor, mod::nowMs())) return;
     request[9] = 0;
     request[6] = 1;
-    write<int32_t>(request + 0x24, 0);
-    if (!(read<float>(request + 0x50) < 1e5f)) write<float>(request + 0x50, 2.0f);
+    write<int32_t>(request + RequestStart, 0);
+    if (!(read<float>(request + RequestReach) < 1e5f)) write<float>(request + RequestReach, 2.0f);
     action[ActionFlags] = uint8_t((action[ActionFlags] & ~0x20) | latch);
 }
 bool start(uint8_t* action) {

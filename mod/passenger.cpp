@@ -1,4 +1,5 @@
 #include "passenger.h"
+#include "collide.h"
 #include "gamelayout.h"
 #include "codepins.h"
 #include <algorithm>
@@ -245,7 +246,7 @@ std::string capsuleFailure() {
     std::ostringstream o;
     o << "stage " << stage << " (" << (stage >= 0 && stage <= 8 ? names[stage] : "?") << ") porter 0x" << std::hex
       << capsulePorter.load() << " ref 0x" << capsuleRef.load() << " capsule 0x"
-      << (capsuleRef.load() > 0x20 ? capsuleRef.load() - 0x20 : 0) << " vtable 0x" << capsuleVt.load()
+      << (capsuleRef.load() > game::WeakPtrRTTITarget::Bias ? capsuleRef.load() - game::WeakPtrRTTITarget::Bias : 0) << " vtable 0x" << capsuleVt.load()
       << " owner 0x" << capsuleOwner.load() << " physics 0x" << capsulePhysics.load() << std::dec
       << " slots " << capsuleCurrent.load();
     return o.str();
@@ -306,8 +307,9 @@ Api nativeApi(discovery::Sampler& s){
             setFloat(porter,control::VehicleType,p->vehicleType);setFloat(porter,control::VehicleSeat,0);setFloat(porter,control::TurnHeading,0);
             return true;};
     }
-    constexpr uint64_t CapsuleRef=0x5a0,CapsuleBias=0x20,CapsuleVtable=0x3d1bd08;
-    constexpr uint64_t Disable=0x243a740,Enable=0x243a9e0,Teleport=0x235a010;
+    constexpr uint64_t CapsuleRef=collide::SamCapsuleRef,CapsuleBias=collide::WeakBias,CapsuleVtable=collide::CapsuleVtable;
+    constexpr uint64_t CapsuleMover=collide::CapMover,CapsuleSlots=collide::CapDisable;
+    constexpr uint64_t Disable=collide::Disable,Enable=collide::Enable,Teleport=TeleportCall;
     static const codepins::Table capsulePins{
         {"disable capsule", Disable, {0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x83,0xc1,0x58,0xe8,0xee,0x2d,0xfd,0xff}},
         {"enable capsule", Enable, {0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x48,0x83,0xc1,0x58,0xe8,0x8a,0xcc,0xfd,0xff}},
@@ -329,10 +331,10 @@ Api nativeApi(discovery::Sampler& s){
             if(!s.readOnce(capsule+game::EntityComponent::Owner,&owner,8)){capsuleStage.store(5);return uint64_t(0);}
             capsuleOwner.store(owner);
             if(owner!=porter){capsuleStage.store(5);return uint64_t(0);}
-            if(!s.readOnce(capsule+0x60,&physics,8)){capsuleStage.store(6);return uint64_t(0);}
+            if(!s.readOnce(capsule+CapsuleMover,&physics,8)){capsuleStage.store(6);return uint64_t(0);}
             capsulePhysics.store(physics);
             if(!physics){capsuleStage.store(6);return uint64_t(0);}
-            if(!s.readOnce(capsule+0x58,&slots,4)){capsuleStage.store(7);return uint64_t(0);}
+            if(!s.readOnce(capsule+CapsuleSlots,&slots,4)){capsuleStage.store(7);return uint64_t(0);}
             capsuleCurrent.store(slots);
             if(slots>=64){capsuleStage.store(7);return uint64_t(0);}
             capsuleStage.store(8);

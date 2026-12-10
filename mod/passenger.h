@@ -18,6 +18,8 @@ constexpr double Reach=4.5;                          // metres from the porter t
 constexpr unsigned Key=0x4a;                         // J: the default passenger key (config passenger_key)
 // What the game says about this porter's mover: 0 free, 1 blending onto the helper, 2 held, 3 blending off.
 constexpr uint8_t Free=0,Held=2;
+// The game's entity teleport used to place the seated porter (build 13300582).
+constexpr uint64_t TeleportCall=0x235a010;
 struct Look {
     bool permitted=false;          // partner connected, no game event here, this porter on foot
     bool partnerInTruck=false;     // the partner drives a truck and this game shows it

@@ -71,7 +71,7 @@ std::vector<Var> liveVars(const discovery::Sampler& s,uint64_t e){
     if(!s.read(array,buf.data(),buf.size()))return out;
     for(int32_t i=0;i<n;++i){
         const uint8_t* p=buf.data()+size_t(i)*SvEntrySize;uint64_t key;uint32_t hash;float v[4];
-        std::memcpy(&key,p,8);std::memcpy(&hash,p+8,4);std::memcpy(v,p+0xc,16);
+        std::memcpy(&key,p,8);std::memcpy(&hash,p+8,4);std::memcpy(v,p+SvEntryValues,16);
         uint8_t count=p[0x1c],removed=p[0x20];
 #ifndef MUTANT_GEARLOOK_REMOVED_ENTRY
         if(removed)continue;

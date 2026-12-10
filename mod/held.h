@@ -39,6 +39,11 @@
 namespace mod::held {
 constexpr uint8_t WireType=7;                 // gear::GearWireType (static_assert in held.cpp)
 constexpr uint64_t WireMark=2ull<<32;         // the ref's high word: looks have 1
+// The game's spawner, prop and removal calls (RVAs) and the spawner and streaming manager vtables (build 13300582; the
+// bytes are pinned in held.cpp). RemoveEntity is bosstrap.h's.
+constexpr uint64_t CreateSpawner=0x2380870,StartSpawner=0x237df80,RealizeSpawner=0x2375ba0,CancelSpawner=0x2372cb0,
+    StrCtor=0x190aa00,StrDtor=0x190ad20,AttachToParent=0x234ceb0,SetVisible=0x2361e90,
+    SpawnerVtable=0x3d07fa8,StreamManagerVtable=0x3c1dec8,SpawnerCtorStore=0x236cfce;
 enum Hand:uint8_t {Right=0,Left=1,Hands=2};
 enum class Class:uint8_t {Unknown=0,Handgun,LongGun,Launcher,Grenade,Maser,Tool};
 constexpr uint8_t Other=0xfe;                 // a code: an item that is not in Cores, with its class

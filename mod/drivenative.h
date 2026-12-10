@@ -26,6 +26,32 @@
 #include <string>
 namespace mod::drivenative {
 using Transform=puppet::Transform;
+// ---- Game layout (build 13300582; drivenative.cpp and drivepins.h) ------------------------------------------------
+// The game's VehicleDriveCtl calls; the input object's vtable and its slot +0x08 reset; SetDriver (bike/truck) and
+// SetController; the component lookup and its drive-component key; the engine's weak-reference addref/release;
+// SetLinearAndAngularVelocity; the physics system global and the first physics instance; RequestTeleport.
+constexpr uint64_t CtlCtor=0x2f51c60,CtlAttach=0x2f5a590,CtlEngine=0x2f5a310,CtlDetach=0x2f5a3d0,CtlDtor=0x2f521f0;
+constexpr uint64_t InVtable=0x3e229b8,InReset=0x2f54440,SetDriverBike=0x2f7c4c0,SetDriverTruck=0x2f7c310,SetController=0x2f80310;
+constexpr uint64_t CompLookup=0x22b2a60,DriveCompKey=0x4b35d30,HandleAddRef=0x191c790,HandleRelease=0x191c810;
+constexpr uint64_t SetVel=0x1c34330,PhysSys=0x578c140,FirstInst=0x234dcd0,Teleport=0x2f7ca20;
+// The input vtable's other checked slots (0, 2, 3, 4) and the input object's feed flag and steering word.
+constexpr uint64_t InVtable0=0x2f52570,InVtable2=0x2f5a950,InVtable3=0x2f6f470,InVtable4=0x2f6a990,
+    InFeedFlag=0x38,InSteer=0x0c;
+// The vehicle entity: +0x63c has a driver, +0x4cc the ride state, +0x528 the input object, +0x8b0 the driver id,
+// +0x408/+0x898 the NPC bits SetDriver sets (their flag word is +0x48).
+constexpr uint64_t HasDriver=0x63c,RideState=0x4cc,Input=0x528,DriverId=0x8b0,Npc408=0x408,Npc898=0x898,NpcFlags=0x48;
+constexpr uint32_t NoActor=0x1fffff;
+// The controller block: 0x2000 bytes of the mod's own memory; its input object at +0x30; the fields Attach writes.
+constexpr size_t BlockSize=0x2000,InBufOff=0x1800,InputOff=0x30;
+constexpr uint64_t CtlState=0x18,CtlActor=0x1c,CtlDriver=0x20,CtlComponent=0x100;
+// The vehicle's SetDriver vtable slot and actor slot; the first physics instance's live byte and body id; the physics
+// chain [phys+0x20] -> bodies +0x28 / motions +0x158; a body record is 0xb0 bytes (id +0x70, flags +0x44, motion index
+// +0x40), a motion 0x80 bytes (the 20 floats read from +0x10).
+constexpr uint64_t SetDriverSlot=0x110,VtableActorSlot=0xe0,InstLiveByte=0xdb,InstBodyId=0x90,
+    PhysWorld=0x20,PhysBodies=0x28,PhysMotions=0x158,BodyStride=0xb0,BodyId=0x70,BodyFlags=0x44,BodyMotion=0x40,
+    MotionStride=0x80,MotionRead=0x10;
+// The drive component's route source (+0x78 / +0x98 / +0x88) and where the route source's validity is read (+0x50 / +0x30).
+constexpr uint64_t DriveRoute=0x78,DriveRouteByte=0x98,DriveRouteAlt=0x88,DriveSource=0x50,DriveSourceValid=0x30;
 // The chassis body's velocities, world axes (the angular one rotated out of the body's frame).
 struct Body { std::array<float,3> vel{},ang{}; };
 // What the vehicle's owner feeds it this tick, read in his own game (the sender's half; the wire is not built yet).

@@ -24,6 +24,7 @@
 // reads a blob without these events as "nothing sent".
 // Everything here is game-free except nativeApi (Windows).
 #include "discovery.h"
+#include "gamelayout.h"
 #include "gear.h"
 #include "../core/core.h"
 #include <cstdint>
@@ -42,7 +43,7 @@ constexpr uint64_t MarkVariation=3ull<<32,MarkVar=4ull<<32,MarkBb=5ull<<32;
 // u8 count, pad, pad, pad, u8 removed}.
 constexpr uint64_t ApdVtable=0x3cf2b18,VariationVtable=0x3cf4850,VariationResourceVtable=0x3cf4798,SvVtable=0x3cf4bc0,PodVtable=0x3da3700;
 constexpr uint64_t EntityApd=0x180,ApdOwner=0x48,ApdSv=0xf0,SvApd=0x80,SvCount=0x50,SvEntries=0x58,SvEntrySize=0x28,
-    ComponentResource=0x30,ComponentOwner=0x48,VariationApplied=0x50,ResourceGuid=0x08;
+    SvEntryValues=0x0c,ComponentResource=0x30,ComponentOwner=0x48,VariationApplied=0x50,ResourceGuid=0x08;
 constexpr unsigned MaxLiveEntries=128;
 // Game calls (RVAs): the add and remove calls are looks.h's; the shader variable component and its three functions.
 constexpr uint64_t ApplyVariationCall=0x22bc100,RemoveComponentCall=0x235b910,SvCreateCall=0x22b03c0,SvAddCall=0x22bd420,
@@ -50,7 +51,7 @@ constexpr uint64_t ApplyVariationCall=0x22bc100,RemoveComponentCall=0x235b910,Sv
 // The porter's BB (RE atlas: 0x2716f60 reads stress +4334 and max +fb0 of the parameter component the porter holds at +54c0):
 // parameter component vtable 3d7cb10; the inventory (+54c8) has the pod entity at +4d48 and, by the partner's reading, the
 // pod's "blacked out" bit at +4c81 mask 8 (not seen in the executable: unverified).
-constexpr uint64_t PorterParams=0x54c0,PorterInventory=0x54c8,ParamsVtable=0x3d7cb10,ParamStress=0x4334,ParamMax=0xfb0,
+constexpr uint64_t PorterParams=0x54c0,PorterInventory=0x54c8,ParamsVtable=game::DSPlayerParamComponent::Vtable,ParamStress=0x4334,ParamMax=0xfb0,
     InventoryPod=0x4d48,InventoryBlack=0x4c81;
 constexpr uint8_t BlackMask=0x08;
 constexpr unsigned MaxVariations=3,MaxVars=6,MaxPartsMask=0x1ff;

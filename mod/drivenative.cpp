@@ -21,15 +21,6 @@ namespace mod::drivenative {
 Api nativeApi(discovery::Sampler&){throw std::runtime_error("the driven follower's game calls need Windows");}
 #else
 namespace {
-constexpr uint64_t CtlCtor=0x2f51c60,CtlAttach=0x2f5a590,CtlEngine=0x2f5a310,CtlDetach=0x2f5a3d0,CtlDtor=0x2f521f0;
-constexpr uint64_t InVtable=0x3e229b8,InReset=0x2f54440,SetDriverBike=0x2f7c4c0,SetDriverTruck=0x2f7c310,SetController=0x2f80310;
-constexpr uint64_t CompLookup=0x22b2a60,DriveCompKey=0x4b35d30,HandleAddRef=0x191c790,HandleRelease=0x191c810;
-constexpr uint64_t SetVel=0x1c34330,PhysSys=0x578c140,FirstInst=0x234dcd0,Teleport=0x2f7ca20;
-// the vehicle entity
-constexpr uint64_t HasDriver=0x63c,RideState=0x4cc,Input=0x528,DriverId=0x8b0,ActorRef=0x314,Npc408=0x408,Npc898=0x898;
-constexpr uint32_t NoActor=0x1fffff;
-// the controller block: 0x2000 bytes of the mod's own memory
-constexpr size_t BlockSize=0x2000,InBufOff=0x1800,InputOff=0x30;
 constexpr uint32_t Magic=0x31445453u;   // "STD1": ours, so a stray reset never reads garbage
 struct InBuf {
     uint32_t magic;
@@ -87,9 +78,9 @@ Api nativeApi(discovery::Sampler& s){
     const uint64_t b=s.base;
     // structural: the input object's vtable slots, the vehicles' SetDriver slots and the physics system global
     uint64_t g=0;
-    const uint64_t want[5]={0x2f52570,InReset,0x2f5a950,0x2f6f470,0x2f6a990};
+    const uint64_t want[5]={InVtable0,InReset,InVtable2,InVtable3,InVtable4};
     for(unsigned i=0;i<5;++i)if(!q(s,b+InVtable+8*i,g)||g!=b+want[i])throw std::runtime_error("the input object's vtable differs from the pinned build");
-    if(!q(s,b+game::DSVehicleMotorbike::Vtable+0x110,g)||g!=b+SetDriverBike||!q(s,b+game::DSVehicleTruck::Vtable+0x110,g)||g!=b+SetDriverTruck)
+    if(!q(s,b+game::DSVehicleMotorbike::Vtable+SetDriverSlot,g)||g!=b+SetDriverBike||!q(s,b+game::DSVehicleTruck::Vtable+SetDriverSlot,g)||g!=b+SetDriverTruck)
         throw std::runtime_error("the vehicles' SetDriver slot differs from the pinned build");
     if(!s.read(b+InVtable-8,g_vtCopy,sizeof g_vtCopy))throw std::runtime_error("the input vtable is not readable");
     g_inReset=b+InReset;g_vtCopy[2]=reinterpret_cast<uint64_t>(&InUpdate);
@@ -118,19 +109,19 @@ Api nativeApi(discovery::Sampler& s){
         auto inImage=[&](uint64_t p){for(auto& sec:sp->sections)if(p>=sec.address&&p-sec.address<sec.size)return true;return false;};
         auto inText=[&](uint64_t p){for(auto& sec:sp->sections)if(sec.executable&&p>=sec.address&&p-sec.address<sec.size)return true;return false;};
         uint64_t vt=0,act=0;
-        if(!inst||!q(*sp,inst,vt)||!inImage(vt)||!q(*sp,vt+0xe0,act)||!inText(act))return false;
+        if(!inst||!q(*sp,inst,vt)||!inImage(vt)||!q(*sp,vt+VtableActorSlot,act)||!inText(act))return false;
         uint8_t db=1;
-        if(!sp->read(inst+0xdb,&db,1)||db!=0||!sp->read(inst+0x90,&id,4)||(id&0xffffffu)==0xffffffu)return false;
+        if(!sp->read(inst+InstLiveByte,&db,1)||db!=0||!sp->read(inst+InstBodyId,&id,4)||(id&0xffffffu)==0xffffffu)return false;
         uint64_t sys=0,w=0,bodies=0,motions=0;
-        if(!q(*sp,b+PhysSys,sys)||!sys||!q(*sp,sys+0x20,w)||!w||!q(*sp,w+0x28,bodies)||!q(*sp,w+0x158,motions)||!bodies||!motions)return false;
-        const uint64_t rec=bodies+uint64_t(id&0xffffffu)*0xb0;
+        if(!q(*sp,b+PhysSys,sys)||!sys||!q(*sp,sys+PhysWorld,w)||!w||!q(*sp,w+PhysBodies,bodies)||!q(*sp,w+PhysMotions,motions)||!bodies||!motions)return false;
+        const uint64_t rec=bodies+uint64_t(id&0xffffffu)*BodyStride;
         uint32_t bid=0,fl=0,mi=0;
-        if(!sp->read(rec+0x70,&bid,4)||bid!=id||!sp->read(rec+0x44,&fl,4)||!(fl&2u)||!sp->read(rec+0x40,&mi,4)||mi>(1u<<20))return false;
-        motion=motions+uint64_t(mi)*0x80;return true;};
+        if(!sp->read(rec+BodyId,&bid,4)||bid!=id||!sp->read(rec+BodyFlags,&fl,4)||!(fl&2u)||!sp->read(rec+BodyMotion,&mi,4)||mi>(1u<<20))return false;
+        motion=motions+uint64_t(mi)*MotionStride;return true;};
     // lin / ang world of a motion record, read twice and equal, finite and plausible
     auto readMotion=[sp](uint64_t motion,Body& out)->bool{
         float m1[20],m2[20];
-        if(!motion||!sp->read(motion+0x10,m1,sizeof m1)||!sp->read(motion+0x10,m2,sizeof m2)||std::memcmp(m1,m2,sizeof m1))return false;
+        if(!motion||!sp->read(motion+MotionRead,m1,sizeof m1)||!sp->read(motion+MotionRead,m2,sizeof m2)||std::memcmp(m1,m2,sizeof m1))return false;
         for(float x:m1)if(!std::isfinite(x))return false;
         const float qt[4]={m1[0],m1[1],m1[2],m1[3]};
         const double qn=double(qt[0])*qt[0]+double(qt[1])*qt[1]+double(qt[2])*qt[2]+double(qt[3])*qt[3];
@@ -144,23 +135,23 @@ Api nativeApi(discovery::Sampler& s){
         uint64_t vt=0;
         if(!kindVtable(kind)||!q(*sp,e,vt)||vt!=kindVtable(kind)){why="not a vehicle of that kind";return 0;}
         uint64_t sd=0;
-        if(!q(*sp,vt+0x110,sd)||(sd!=b+SetDriverBike&&sd!=b+SetDriverTruck)){why="the vehicle's SetDriver differs";return 0;}
+        if(!q(*sp,vt+SetDriverSlot,sd)||(sd!=b+SetDriverBike&&sd!=b+SetDriverTruck)){why="the vehicle's SetDriver differs";return 0;}
         int32_t has=0,st=0;
         if(!sp->read(e+HasDriver,&has,4)||!sp->read(e+RideState,&st,4)||has!=0||st==5){why="somebody holds the seat, or it is broken";return 0;}
         // Attach calls into the vehicle's AI drive component unchecked (0x242d660, then [+0x30]): only a vehicle whose component holds
         // a route source takes the full Attach; one without it takes the lite one, or none.
-        const uint64_t comp=reinterpret_cast<uint64_t(*)(uint64_t,uint64_t)>(b+CompLookup)(e+0x90,b+DriveCompKey);
+        const uint64_t comp=reinterpret_cast<uint64_t(*)(uint64_t,uint64_t)>(b+CompLookup)(e+game::Entity::ComponentCount,b+DriveCompKey);
         bool full=false;
         if(comp){
             uint64_t r78=0,r88=0,q30=0;uint8_t b98=0;
-            if(!q(*sp,comp+0x78,r78)||!sp->read(comp+0x98,&b98,1)||!q(*sp,comp+0x88,r88)){why="the drive component is not readable";return 0;}
-            const uint64_t src=r78?comp+0x50:b98?r88:0;
-            full=src&&q(*sp,src+0x30,q30);
+            if(!q(*sp,comp+DriveRoute,r78)||!sp->read(comp+DriveRouteByte,&b98,1)||!q(*sp,comp+DriveRouteAlt,r88)){why="the drive component is not readable";return 0;}
+            const uint64_t src=r78?comp+DriveSource:b98?r88:0;
+            full=src&&q(*sp,src+DriveSourceValid,q30);
         }
         if(!full&&!api.litePinned){why="no AI drive component and the lite attach is not pinned";return 0;}
         Slot sl;sl.entity=e;sl.kind=kind;sl.lite=!full;
         {uint8_t b408=0;uint32_t f48=0;uint64_t s898=0;q(*sp,e+Npc898,s898);   // the NPC bits before ours: only those it sets are cleared later
-         sl.pre408=sp->read(e+Npc408,&b408,1)?(b408&0x10)!=0:true;sl.pre48=s898&&sp->read(s898+0x48,&f48,4)?(f48&2)!=0:true;}
+         sl.pre408=sp->read(e+Npc408,&b408,1)?(b408&0x10)!=0:true;sl.pre48=s898&&sp->read(s898+NpcFlags,&f48,4)?(f48&2)!=0:true;}
         auto* blk=codepatch::dataPages(BlockSize);
         if(!blk){why="no memory for the controller";return 0;}
         const uint64_t block=reinterpret_cast<uint64_t>(blk);
@@ -174,12 +165,12 @@ Api nativeApi(discovery::Sampler& s){
             ok=reinterpret_cast<uint8_t(*)(uint64_t,uint32_t*,uint8_t,uint8_t)>(setDriver)(e,&id,1,0)!=0;
             if(ok){
                 auto* handle=reinterpret_cast<uint64_t*>(blk);
-                if(*handle!=e+0x20){reinterpret_cast<void(*)(void*)>(b+HandleRelease)(handle);*handle=e+0x20;reinterpret_cast<void(*)(void*)>(b+HandleAddRef)(handle);}
+                if(*handle!=e+game::WeakPtrRTTITarget::Bias){reinterpret_cast<void(*)(void*)>(b+HandleRelease)(handle);*handle=e+game::WeakPtrRTTITarget::Bias;reinterpret_cast<void(*)(void*)>(b+HandleAddRef)(handle);}
                 reinterpret_cast<void(*)(uint64_t,uint64_t)>(b+SetController)(e,block+InputOff);
-                *reinterpret_cast<uint64_t*>(block+0x100)=0;
-                uint32_t actor=0;sp->read(e+ActorRef,&actor,4);
-                *reinterpret_cast<uint32_t*>(block+0x1c)=actor;*reinterpret_cast<uint32_t*>(block+0x18)=2;*reinterpret_cast<uint32_t*>(block+0x20)=id;
-                *reinterpret_cast<uint8_t*>(block+InputOff+0x38)=0;   // the vehicle feeds the inputs only while this is 0 (0x2f8da1b)
+                *reinterpret_cast<uint64_t*>(block+CtlComponent)=0;
+                uint32_t actor=0;sp->read(e+game::Entity::ActorId,&actor,4);
+                *reinterpret_cast<uint32_t*>(block+CtlActor)=actor;*reinterpret_cast<uint32_t*>(block+CtlState)=2;*reinterpret_cast<uint32_t*>(block+CtlDriver)=id;
+                *reinterpret_cast<uint8_t*>(block+InputOff+InFeedFlag)=0;   // the vehicle feeds the inputs only while this is 0 (0x2f8da1b)
             }
         }
         if(!ok){reinterpret_cast<void(*)(void*)>(b+CtlDtor)(blk);codepatch::releasePages(blk);why="the controller refused the attach";return 0;}
@@ -198,7 +189,7 @@ Api nativeApi(discovery::Sampler& s){
         sl.block=block;sl.id=id;
         slots->push_back(sl);return int(slots->size()-1);};
     api.feed=[slotOf](int h,const drivefollow::Inputs& in){if(auto* sl=slotOf(h))if(in.valid)writeInputs(sl->block,in);};
-    api.steer=[slotOf](int h)->double{auto* sl=slotOf(h);if(!sl)return 0;float f=0;std::memcpy(&f,reinterpret_cast<const void*>(sl->block+InputOff+0x0c),4);return std::isfinite(f)?f:0;};
+    api.steer=[slotOf](int h)->double{auto* sl=slotOf(h);if(!sl)return 0;float f=0;std::memcpy(&f,reinterpret_cast<const void*>(sl->block+InputOff+InSteer),4);return std::isfinite(f)?f:0;};
     api.inputUpdates=[slotOf](int h)->uint64_t{auto* sl=slotOf(h);return sl?uint64_t(bufOf(sl->block)->calls):0;};
     api.body=[=](int h)->std::optional<Body>{
         auto* sl=slotOf(h);if(!sl||!api.bodyPinned)return std::nullopt;
@@ -228,7 +219,7 @@ Api nativeApi(discovery::Sampler& s){
             if(sp->read(e+HasDriver,&has,4)&&has==0&&sp->read(e+DriverId,&drv,4)&&drv==NoActor){
                 uint8_t b408=0;uint32_t f48=0;uint64_t s898=0;
                 if(sp->read(e+Npc408,&b408,1)&&(b408&0x10)&&!sl->pre408)__sync_fetch_and_and(reinterpret_cast<volatile uint8_t*>(e+Npc408),uint8_t(~0x10u));
-                if(q(*sp,e+Npc898,s898)&&s898&&sp->read(s898+0x48,&f48,4)&&(f48&2)&&!sl->pre48)__sync_fetch_and_and(reinterpret_cast<volatile uint32_t*>(s898+0x48),~2u);
+                if(q(*sp,e+Npc898,s898)&&s898&&sp->read(s898+NpcFlags,&f48,4)&&(f48&2)&&!sl->pre48)__sync_fetch_and_and(reinterpret_cast<volatile uint32_t*>(s898+NpcFlags),~2u);
             }
         }
         codepatch::releasePages(blk);sl->block=0;sl->entity=0;};

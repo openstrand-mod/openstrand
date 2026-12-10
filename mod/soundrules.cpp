@@ -81,18 +81,18 @@ bool decode(const uint8_t* b,size_t n,std::vector<Item>& out){
     out=std::move(got);return true;}
 // ---- Event lists (Stranded Together's partner_sound.cpp kSeedEvents / kDenyEvents, partner_voice's Sam voice bus) ----------------
 const uint32_t SeedEvents[]={
-    0x0C7CEF35,0x0D308F5C,0x15DFDF91,0x15F91DB6,0x194419B8,0x1B272460,0x22174D4D,0x24F32DF8,0x296A7387,0x2975C1FF,0x38BA98A1,0x40DA79C3,
+    SeedFoley1,SeedFoley2,0x15DFDF91,0x15F91DB6,0x194419B8,0x1B272460,0x22174D4D,0x24F32DF8,0x296A7387,0x2975C1FF,0x38BA98A1,0x40DA79C3,
     0x4766394C,0x49E1E759,0x4B4AD6BB,0x4C41C292,0x5BB081B1,0x64E5ECB2,0x7E17A383,0x9CA13B94,0xA232AEF1,0xAD954B69,0xADEF2A60,0xBDB90313,
     0xC5DEF120,0xC62A4A71,0xCEA73187,0xDFB9648A,0xEBC2378E,0xFCF94B42,                                                  // foley
-    0x04A0FA03,0x0B509EF4,0x0C053F73,0x334593AE,0x3BA60DF6,0x3C13FF22,0x3CA60F68,0x3CA60F6F,0x3D40C67B,0x5BE9FB68,
+    SeedSteps1,SeedSteps2,SeedSteps3,0x334593AE,0x3BA60DF6,0x3C13FF22,0x3CA60F68,0x3CA60F6F,0x3D40C67B,0x5BE9FB68,
     0x822D6D84,0x8AF12B8F,0x8BF12D61,0xEAD938AE,0xEBD93A00,                                                              // footsteps, movement
     0x6D69D583,0xC1CFA276,0xEE160B69};                                                                                   // weapon
 const size_t SeedCount=sizeof SeedEvents/sizeof SeedEvents[0];
 const uint32_t DenyEvents[]={
     0x3D4BF9E2,0x1C5DF301,0x3E51AF82,0xA4D58CE8,0x7B540EFF,0xB4FECB5F,0x537EDC0A,0x83FBDDAA,                              // Sam's voice presets, the menu figure's
     0x8118407C,0xD44C68CF,0xE5BEA679,0x374FF1A2,0x518FE01D,                                                              // BB, the cuff device, children, radio-like voices
-    0xE9C1B3E7,0xE9C1B3E4,0x39FE036A,0x43582143,0xCB8293CB,0x0623267B,                                                  // the camera's SoundComponent
-    0x7913AFCB,0x0AF4925B,0xFD842642,                                                                                    // fixed posts on game objects 0 / ~0
+    0xE9C1B3E7,0xE9C1B3E4,0x39FE036A,0x43582143,0xCB8293CB,DenyCameraLast,                                            // the camera's SoundComponent
+    0x7913AFCB,DenyFixedPost,0xFD842642,                                                                                // fixed posts on game objects 0 / ~0
     // every event of Sam's voice bus (grunts, efforts, breathing, lines): the voice goes as a sentence, never as an event
     0x1D6D9E55,0x2572469A,0x2F459828,0x32839529,0x35904449,0x36A86F1B,0x39DEAD87,0x3A4084EC,0x3A420518,0x47A674A9,0x735DB9D1,
     0x7616B19E,0x8DE56BC0,0x98796136,0xA9835F3C,0xB25F980F,0xB458AA34,0xD4435CEC,0xDDFABAE6,0xE4C59BEB,0xF308691B,0xFF918A85};

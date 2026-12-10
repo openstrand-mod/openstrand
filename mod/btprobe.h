@@ -73,7 +73,7 @@ constexpr uint32_t WatchEveryMs=100,StatusEveryMs=1000,AttachEveryMs=500,WatchMa
 // The BT classes, vtables and slots (image offsets).
 constexpr uint64_t KnowledgeVtable=0x3da6648;
 constexpr uint64_t SlotActorPlace=0x10,SlotActorSuspended=0x60,SlotActorUpdate=0xe0,SlotKnowledgeUpdate=0x28;
-constexpr uint64_t FnActorPlace=0x22f8aa0,FnSuspended=0x22f7d40,FnActorUpdate=0x2995210,FnKnowledgeUpdate=0x29a84c0,FnEntityPlace=0x22dff80;
+constexpr uint64_t FnActorPlace=0x22f8aa0,FnSuspended=0x22f7d40,FnActorUpdate=game::DSGazerGameActor::UpdateRva,FnKnowledgeUpdate=0x29a84c0,FnEntityPlace=0x22dff80;
 // Offsets.
 constexpr uint64_t ActorBasis=0x40,ActorSuspend=0x88,ActorState=0xe8,ActorLife=0x180,
     ActorPhase=0x1a8,ActorPhaseTimer=0x1ac,ActorNpc=0x1b0,ActorFlags=0x1b4,ActorDistance=0x204,ActorState120=0x208,ActorState12c=0x214;

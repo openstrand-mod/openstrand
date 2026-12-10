@@ -32,6 +32,7 @@ constexpr uint64_t RvaPostEvent=0x3A1A5C0,RvaRegister=0x3A1CF50,RvaUnregister=0x
     RvaRttiSentence=0x4ADC440,RvaRttiGroup=0x4BE0370;
 constexpr uint64_t EntParent=0x70,EntModel=0xB8,EntRoot=0xC8,EntComponents=0x90,CompOwner=0x48,ObjPos=0x20,
     SmEntity=0x48,SmPoses=0x170,SmPoseIdx=0x250,PoseSize=0x70,PoseState=0x28,PoseModel=0x40,PoseModelEnd=0x48,PoseStateModel=4,JointCount=77,
+    JointMatrixSize=0x40,JointTranslation=0x30,RepComponent=0x20,
     VoiceManager=0x4500,ManagerGroup=0x28,GroupSituations=0x20,SituationSentences=0x20,PlayerSentenceRef=0x20,ObjectGuid=0x08,
     MsgCount=0x30,MsgEntries=0x38,MsgStop=0x40,EntrySize=0x18,TalkVtableSlot=0x68;
 extern const detour::Spec PostEventSite,RegisterSite,UnregisterSite,SetRtpcSite,Play1Site,Play2Site,Play3Site,TalkSite;

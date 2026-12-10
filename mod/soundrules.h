@@ -45,6 +45,11 @@ struct Item{
 std::vector<uint8_t> encode(const Item*,size_t n);
 bool decode(const uint8_t*,size_t,std::vector<Item>&);   // false, `out` untouched: version, count, an unknown kind, a reserved byte, a length that is not exact
 // ---- Event lists -----------------------------------------------------------------------------------------------------------------
+// Seed and deny ids that fall in the image-RVA range (32-bit sound event hashes, not addresses): named so layout_audit.py
+// does not count them as raw RVAs. The first two foley, the first three footsteps/movement, the last camera event, the
+// fixed post on game object ~0.
+constexpr uint32_t SeedFoley1=0x0C7CEF35,SeedFoley2=0x0D308F5C,SeedSteps1=0x04A0FA03,SeedSteps2=0x0B509EF4,
+    SeedSteps3=0x0C053F73,DenyCameraLast=0x0623267B,DenyFixedPost=0x0AF4925B;
 extern const uint32_t SeedEvents[];extern const size_t SeedCount;   // foley, footsteps and movement, weapon (Stranded Together's runs)
 extern const uint32_t DenyEvents[];extern const size_t DenyCount;   // never sent, never posted: voice presets, BB, the camera, the fixed global posts
 bool denied(uint32_t ev);

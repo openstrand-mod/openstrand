@@ -407,19 +407,19 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
         {"set visible",0x2361e90,{0x48,0x85,0xc9,0x0f,0x85,0xa7,0xd7,0xff,0xff,0xc3}},
     };
     static codepins::Once checkedPins;checkedPins.require(s,entries,"held item functions");
-    constexpr uint64_t SpawnerVtable=0x3d07fa8,StreamVtable=0x3c1dec8,WorldGlobal=game::World::Slot,SpawnerRefCount=0x18,SpawnerLoaded=0x168,StreamStop=0x99;
+    constexpr uint64_t WorldGlobal=game::World::Slot,SpawnerRefCount=0x18,SpawnerLoaded=0x168,StreamStop=0x99;
     {   // the spawner constructor's vtable store and the world global the removal reads
         int32_t disp=0;
-        if(!s.readOnce(s.base+0x236cfce + 3,&disp,4)||uint64_t(0x236cfce + 7 + int64_t(disp))!=SpawnerVtable)throw std::runtime_error("held item functions: the spawner constructor stores another vtable");
-        if(!s.readOnce(s.base+0x235b8f0 + 9,&disp,4)||uint64_t(0x235b8f0 + 13 + int64_t(disp))!=WorldGlobal)throw std::runtime_error("held item functions: the removal reads another world global");
+        if(!s.readOnce(s.base+SpawnerCtorStore + 3,&disp,4)||uint64_t(SpawnerCtorStore + 7 + int64_t(disp))!=SpawnerVtable)throw std::runtime_error("held item functions: the spawner constructor stores another vtable");
+        if(!s.readOnce(s.base+bosstrap::leave::RemoveEntity + 9,&disp,4)||uint64_t(bosstrap::leave::RemoveEntity + 13 + int64_t(disp))!=WorldGlobal)throw std::runtime_error("held item functions: the removal reads another world global");
     }
     using CreateFn=void*(*)(void**,const void*,void*,void*,const void*);using SpawnerFn=void(*)(void*,void*);using RealizeFn=void*(*)(void*);
     using EntityFn=void(*)(void*);using StrCtorFn=void(*)(void*,const char*);using StrDtorFn=void(*)(void*);using AttachFn=void(*)(uint64_t,uint64_t,const char*,bool);
     using VisibleFn=void(*)(uint64_t,bool);
-    auto create=reinterpret_cast<CreateFn>(s.base+0x2380870);auto start=reinterpret_cast<SpawnerFn>(s.base+0x237df80);auto realize=reinterpret_cast<RealizeFn>(s.base+0x2375ba0);
-    auto cancel=reinterpret_cast<EntityFn>(s.base+0x2372cb0);auto removeEntity=reinterpret_cast<EntityFn>(s.base+0x235b8f0);
-    auto strCtor=reinterpret_cast<StrCtorFn>(s.base+0x190aa00);auto strDtor=reinterpret_cast<StrDtorFn>(s.base+0x190ad20);
-    auto attach=reinterpret_cast<AttachFn>(s.base+0x234ceb0);auto visible=reinterpret_cast<VisibleFn>(s.base+0x2361e90);
+    auto create=reinterpret_cast<CreateFn>(s.base+CreateSpawner);auto start=reinterpret_cast<SpawnerFn>(s.base+StartSpawner);auto realize=reinterpret_cast<RealizeFn>(s.base+RealizeSpawner);
+    auto cancel=reinterpret_cast<EntityFn>(s.base+CancelSpawner);auto removeEntity=reinterpret_cast<EntityFn>(s.base+bosstrap::leave::RemoveEntity);
+    auto strCtor=reinterpret_cast<StrCtorFn>(s.base+StrCtor);auto strDtor=reinterpret_cast<StrDtorFn>(s.base+StrDtor);
+    auto attach=reinterpret_cast<AttachFn>(s.base+AttachToParent);auto visible=reinterpret_cast<VisibleFn>(s.base+SetVisible);
     auto* sp=&s;
     struct Made {bool realized=false;uint64_t entity=0,vtable=0,resourceRef=0;};
     auto made=std::make_shared<std::map<uint64_t,Made>>();   // by token (the spawner)
@@ -436,7 +436,7 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
         uint64_t me=porter?porter():0,box=0,blk[2]{},mgr=0,vt=0;uint8_t stop=0;
         if(!me||!q(*sp,me+ResourceRef,box)||!box||!sp->readOnce(box,blk,sizeof blk))return 0;
         mgr=blk[1]&0xfffffffffffffull;
-        if(!mgr||!q(*sp,mgr,vt)||vt!=sp->base+StreamVtable||(sp->readOnce(mgr+StreamStop,&stop,1)&&stop))return 0;
+        if(!mgr||!q(*sp,mgr,vt)||vt!=sp->base+StreamManagerVtable||(sp->readOnce(mgr+StreamStop,&stop,1)&&stop))return 0;
         // A temporary entry {String path, i32 hash -1, GUID, object 0, count 0} and a handle {entry, manager | priority << 52}
         // that reads as registered and not loaded: the spawner's own reference copy registers the path and GUID with the
         // manager and queues the load. Priority 0: any other makes the spawn come back cancelled (partner, live).

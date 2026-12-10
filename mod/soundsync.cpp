@@ -2,6 +2,7 @@
 // From Stranded Together (TrollTaylor/stranded-together@937adbe): native/mod/partner_sound.cpp, partner_voice.cpp, self_voice.cpp, real_body.cpp
 // (the pose's model matrices), used with the author's permission. Their MinHook hooks become capture-only detours of the mod's own layer.
 #include "soundsync.h"
+#include "gamelayout.h"
 #include "wrapguard.h"
 #include <algorithm>
 #include <chrono>
@@ -82,7 +83,7 @@ uint64_t rttiOf(const Reader& r,uint64_t base,uint64_t end,uint64_t obj){
 bool rttiName(const Reader& r,uint64_t base,uint64_t end,uint64_t rtti,std::string& name){
     name.clear();
     if(!inImage(rtti,base,end))return false;
-    const uint64_t p=q(r,rtti+0x40);if(!inImage(p,base,end))return false;
+    const uint64_t p=q(r,rtti+game::RTTI::TypeName);if(!inImage(p,base,end))return false;
     for(unsigned i=0;i<80;++i){char c=0;if(!rd(r,p+i,c))return false;if(!c)return i>0;name.push_back(c);}
     return false;}
 bool readJoints(const Reader& r,uint64_t base,uint64_t entity,Joints& out){
@@ -105,10 +106,10 @@ bool readJoints(const Reader& r,uint64_t base,uint64_t entity,Joints& out){
     uint8_t hdr[PoseSize];if(!r(sm+SmPoses+uint64_t(idx)*PoseSize,hdr,sizeof hdr))return true;
     int32_t state=0;std::memcpy(&state,hdr+PoseState,4);
     uint64_t mb=0,me=0;std::memcpy(&mb,hdr+PoseModel,8);std::memcpy(&me,hdr+PoseModelEnd,8);
-    if(state!=PoseStateModel||!mb||me-mb!=JointCount*0x40)return true;
+    if(state!=PoseStateModel||!mb||me-mb!=JointCount*JointMatrixSize)return true;
     for(unsigned s=0;s<Slots;++s){
         float m[4];
-        if(!r(mb+0x40ull*SlotJoint[s]+0x30,m,sizeof m))continue;
+        if(!r(mb+uint64_t(JointMatrixSize)*SlotJoint[s]+JointTranslation,m,sizeof m))continue;
         double jp[3]={m[0],m[1],m[2]};bool ok=true;
         for(int k=0;k<3;++k)if(!std::isfinite(m[k])||std::fabs(m[k])>10.0f)ok=false;
         if(!ok)continue;
@@ -128,7 +129,7 @@ OwnerFacts ownerFacts(const Reader& r,uint64_t base,uint64_t end,uint64_t ctx,ui
     OwnerFacts f;if(label)label->clear();
     if(!ctx||!local)return f;
     std::string tn,cn;rttiName(r,base,end,rttiOf(r,base,end,ctx),tn);
-    const uint64_t comp=endsWith(tn,"Rep")?q(r,ctx+0x20):ctx;
+    const uint64_t comp=endsWith(tn,"Rep")?q(r,ctx+RepComponent):ctx;
     rttiName(r,base,end,rttiOf(r,base,end,comp),cn);
     uint64_t e=comp?q(r,comp+CompOwner):0;
     std::string chain[6];int depth=-1;

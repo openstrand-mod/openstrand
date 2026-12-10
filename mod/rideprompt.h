@@ -6,6 +6,10 @@ namespace mod::discovery { class Sampler; }
 namespace mod::rideprompt {
 constexpr uint32_t NoActor = 0x1fffff;
 constexpr uint64_t FreshMs = 150;
+// The game's ride prompt (build 13300582): the action object's vtable, the icon provider and start calls, and the
+// request/action fields the hooks read or write.
+constexpr uint64_t RideActionVtable=0x3d82cf8,IconProviderCall=0x279d870,RideStartCall=0x27d5a80;
+constexpr uint64_t RequestActor=0x98,RequestStart=0x24,RequestReach=0x50;
 // Why an offer did or did not match an actor at a time. Diagnostics only: the hooks record it, nothing decides by it.
 enum class Mismatch { None, NoOffer, InvalidActor, OtherActor, Stale };
 const char* mismatchName(Mismatch);
