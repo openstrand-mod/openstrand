@@ -59,14 +59,17 @@ namespace mod_runtime {
         const auto chosen=chooseFollowers(cands,here,current);
         for(auto id:chosen)if(!driveSlots.count(id))driveSlots[id];
         std::map<std::string,mod::parked::Copy> copies;
-        if(config.vehicleDriveApply&&parkedApi&&driveReady())copies=parkedApi->copies();
+        const bool applyReady=config.vehicleDriveApply&&parkedApi&&driveReady();
+        if(applyReady)copies=parkedApi->copies();
         for(auto it=driveSlots.begin();it!=driveSlots.end();){
             auto& d=it->second;const Candidate* c=nullptr;for(auto& x:cands)if(x.id==it->first)c=&x;
             const bool kept=c&&std::find(chosen.begin(),chosen.end(),it->first)!=chosen.end();
             const auto cp=copies.find("ydrive-"+std::to_string(it->first));
             const uint64_t entity=cp!=copies.end()?cp->second.entity:0;
             Observation o;o.now=now;o.play=now>150?now-150:0;o.ownerPresent=kept;o.ownerDriving=kept;o.kind=c?c->kind:d.kind;
-            o.local=rider.riding()?Seat::Passenger:Seat::None;o.vehicleLive=!config.vehicleDriveApply||(d.handle>0&&entity&&driveApi->alive(entity,d.kind));
+            o.local=rider.riding()?Seat::Passenger:Seat::None;
+            o.vehicleLive=!config.vehicleDriveApply||(applyReady&&entity&&driveApi->alive(entity,o.kind));
+            o.canSpawn=applyReady&&cp==copies.end();
             o.pos=c?c->at:Vec{};o.clear=true;
             if(config.vehicleDriveApply&&d.handle>0&&entity&&driveApi){   // ours: where the real vehicle is, how it moves, where its steering is
                 if(auto p=driveApi->pose(entity)){o.pos=p->position;o.rows=p->rotation;}
@@ -87,9 +90,8 @@ namespace mod_runtime {
             if(s.attach){
                 ++driveWouldAttach;
                 if(!config.vehicleDriveApply&&now>=driveNotedAt+10000){driveNotedAt=now;note("VEHICLE-DRIVE dry run: a follower would attach to another player's vehicle (vehicle_drive_apply is off)\n");}
-                if(config.vehicleDriveApply)driveApply(it->first,d,s,entity,now);
             }
-            else if(d.handle>0&&config.vehicleDriveApply)driveApply(it->first,d,s,entity,now);
+            if(applyReady&&(s.spawn||s.attach||d.handle>0))driveApply(it->first,d,s,entity,now);
             if(!kept&&d.f.stage()==Stage::Idle&&d.handle<=0)it=driveSlots.erase(it);else ++it;
         }
         if(now>=driveLogAt+10000&&(driveHeard||driveSaid||driveWouldAttach)){driveLogAt=now;
@@ -105,10 +107,16 @@ namespace mod_runtime {
             if(s.detach&&entity)parkedApi->remove(id);
             d.asked=false;
             return;}
+        if(s.spawn){
+            if(!d.asked||now>d.askedAt+8000){
+                mod::parked::Vehicle v;
+                v.id=id;v.kind=d.kind;v.at.position=s.to;v.at.rotation=s.toRows;
+                d.asked=true;d.askedAt=now;
+                parkedApi->spawn(v);
+            }
+            return;
+        }
         if(s.attach&&d.handle<=0){
-            if(!entity){   // asked for once: the game makes the copy where the owner is
-                if(!d.asked||now>d.askedAt+8000){mod::parked::Vehicle v;v.id=id;v.kind=d.kind;v.at.position=s.to;v.at.rotation=s.toRows;d.asked=true;d.askedAt=now;parkedApi->spawn(v);}
-                return;}
             std::string why;const int h=driveApi->attach(entity,d.kind,why);
             d.f.attached(h>0,now);if(h>0){d.handle=h;++driveAttaches;note(("VEHICLE-DRIVE attached a follower to "+id+"\n").c_str());}
             else note(("VEHICLE-DRIVE attach refused: "+why+"\n").c_str());

@@ -168,6 +168,7 @@ struct Observation {
     uint64_t now=0,play=0;                        // the tick's clock (ms) and the stream's play time
     bool ownerPresent=false,ownerDriving=false;   // connected and in this world / his presence says he is on a vehicle
     Seat local=Seat::None;
+    bool canSpawn=false;                          // a copy can be requested while the entity is missing
     bool vehicleLive=false;                       // the real vehicle's entity is there and is the class the kind made
     Vec pos{};Rows rows=Identity;                 // ours, read this tick
     bool bodyRead=false;Vec vel{};double yawRate=0;   // the chassis body's velocities, when it was found
@@ -177,7 +178,7 @@ struct Observation {
     uint8_t kind=0;
 };
 struct Step {
-    bool attach=false,detach=false;Why why=Why::None;
+    bool spawn=false,attach=false,detach=false;Why why=Why::None;
     bool setVelocity=false;std::array<float,3> v{};double wz=0;
     bool feed=false;Inputs inputs;                // the bytes the controller's input object shows this tick
     bool teleport=false;Snap snap=Snap::None;Vec to{};Rows toRows=Identity;

@@ -342,10 +342,19 @@ Step Follower::step(const Observation& o){
 #endif
     if(stage_==Stage::Idle||stage_==Stage::Released){
         if(now<double(rearmAt_)||gaveUp())return s;
-        if(!o.vehicleLive||!o.ownerPresent||!o.ownerDriving)return s;
-        if(!track_.at(o.play)||track_.silentMs(o.play)>StallEndMs)return s;
+        if((!o.vehicleLive&&!o.canSpawn)||!o.ownerPresent||!o.ownerDriving)return s;
+        const auto target=track_.at(o.play);
+        if(!target||track_.silentMs(o.play)>StallEndMs)return s;
 #ifndef MUTANT_DRIVEFOLLOW_ATTACH_NO_INPUTS
         if(needInputs){const auto rep=track_.inputsAt(o.play);if(!rep.fresh||!rep.inputs.valid){++counts.noInputs;return s;}}
+#endif
+#ifndef MUTANT_DRIVEFOLLOW_WAIT_FOR_COPY
+        if(!o.vehicleLive){
+            s.spawn=true;
+            s.to=target->pos;
+            s.toRows=target->rows;
+            return s;
+        }
 #endif
         s.attach=true;stage_=Stage::Attaching;return s;
     }

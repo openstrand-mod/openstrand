@@ -173,6 +173,15 @@ static void lifecycle(){
      r.o.ownerPresent=false;CHECK(!r.tick().attach);r.o.ownerPresent=true;
      // a stream that has been silent too long is not attached to
      auto late=r.tick(5000);CHECK(!late.attach);}
+    // A request uses the owner's transform and stays idle while the entity streams in.
+    {Rig r;r.o.vehicleLive=false;r.o.canSpawn=true;
+     CHECK(!r.tick().spawn);
+     auto owner=frame(r.now-100,42,-7,0.8,true);owner.inputs=idleInputs();r.f.push(owner);
+     auto pending=r.tick();
+     CHECK(pending.spawn&&!pending.attach&&r.f.stage()==Stage::Idle);
+     CHECK(pending.to==owner.pos&&pending.toRows==owner.rows);
+     r.o.vehicleLive=true;r.o.canSpawn=false;
+     CHECK(r.tick().attach&&r.f.stage()==Stage::Attaching);}
     // the attach, then a Following tick drives
     {Rig r=attachedRig();r.feed(0,0,0);auto s=r.tick();CHECK(!s.attach&&!s.detach&&s.feed&&s.inputs.valid);}
     // attach failures: three tries, then it gives up until reset
