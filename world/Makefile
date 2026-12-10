@@ -175,6 +175,11 @@ build/keys-test: keys_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.
 RELAY := relay.cpp relay.h fast_timers.h voice.h ../launcher/voice_wire.h presence.h ../core/relay.h ../core/broadcast.h
 build/relay-test: relay_test.cpp $(RELAY) ../core/broadcast_client.cpp ../core/broadcast_client.h ../core/core.cpp ../core/core.h ../core/build_id.h | build
 	$(CXX) $(FLAGS) relay_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp -o $@
+# The opt-in version 4 adapter (sealed.h) over the core dispatcher and the relay: an injected clock, RNG, credential
+# validator and transport; no socket and no game.
+SEALED := sealed.h ../core/dispatch.h ../core/session.h ../core/handshake.h ../core/keyschedule.h ../core/seal.h
+build/sealed-test: sealed_test.cpp $(SEALED) ../core/core.h ../core/core.cpp relay.cpp ../core/broadcast_client.cpp ../vendor/monocypher/monocypher.c | build
+	$(CXX) $(FLAGS) sealed_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp ../vendor/monocypher/monocypher.c -o $@
 # The broadcast mode against the real player's side (core/broadcast_client.*), which needs the presence core.
 PLAYER := ../core/broadcast_client.cpp ../core/broadcast_client.h ../core/core.cpp ../core/core.h ../core/build_id.h
 build/broadcast-test: broadcast_test.cpp $(RELAY) $(PLAYER) | build
@@ -279,6 +284,7 @@ $(eval $(call wtest,jobs-test,build/jobs-test,./build/jobs-test))
 $(eval $(call wtest,limits-test,build/limits-test,./build/limits-test))
 $(eval $(call wtest,keys-test,build/keys-test,./build/keys-test))
 $(eval $(call wtest,relay-test,build/relay-test,./build/relay-test))
+$(eval $(call wtest,sealed-test,build/sealed-test,./build/sealed-test))
 $(eval $(call wtest,broadcast-test,build/broadcast-test,./build/broadcast-test))
 $(eval $(call wtest,fight-test,build/fight-test,./build/fight-test))
 $(eval $(call wtest,presence-test,build/presence-test,./build/presence-test))

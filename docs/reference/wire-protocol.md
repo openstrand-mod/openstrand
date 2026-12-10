@@ -851,6 +851,11 @@ headers expose no protection-disabling API.
   `DISPATCH_SESSION_CAP`, `DISPATCH_DUPLICATE`, `DISPATCH_PENDING_TTL`, `DISPATCH_LIVE_TTL`, `DISPATCH_LIVE_ON_DATA`,
   `DISPATCH_INDEX_ZERO`, `DISPATCH_REFUSE_TIME`, `DISPATCH_REPLY_INDEX`. Trust, invite, HTTP, roaming, rekeying and
   the relay defaults are not decided here.
+- **Sealed relay adapter (opt in, in development):** `make -C world sealed-test` drives `sealed.h`, the server-side
+  boundary that routes an authenticated dispatcher delivery into the existing relay's player slots: the handshake's
+  player id binds through the inner HELLO without its token, other named ids are refused, a session does not roam,
+  plaintext cannot take a sealed slot, and the version 3 presence/version 2 broadcast listeners are untouched. No server
+  default selects it; outbound sealing, key distribution and the `--relay-secure` policy are later decisions.
 
 ### Adapter integration checklist
 

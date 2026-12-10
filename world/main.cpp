@@ -417,7 +417,9 @@ void serveRelay(sock_t s,world::RelayConfig config,std::function<bool()> voiceEn
             sockaddr_in a{};a.sin_family=AF_INET;a.sin_port=htons(to.port);a.sin_addr.s_addr=htonl(to.ip);
             sendto(s,reinterpret_cast<const char*>(data),int(size),0,reinterpret_cast<const sockaddr*>(&a),sizeof a);});
     relay.log=[](const std::string& text){line(text);};relay.utc=[]{return diag::UtcMs();};   // bug mark lines carry the UTC time
-    std::vector<uint8_t> buffer(ds::relay::MaxDatagram+1);uint64_t nextTick=0;   // one byte more: a longer datagram is seen as too long
+    // One byte more than the largest envelope: a longer datagram is seen as too long. The sealed adapter's version 4
+    // datagrams are larger than the broadcast envelope's, though no server default routes them here yet.
+    std::vector<uint8_t> buffer(std::max(ds::relay::MaxDatagram,ds::seal::MaxDatagram)+1);uint64_t nextTick=0;
     while(true){
         // Wait for a datagram, at most until the next FRAME of the broadcast mode is due (and tickMs).
         auto now=nowMs();uint64_t due=relay.flushDue(),waitMs=std::min<uint64_t>(tickMs,due>now?due-now:0);

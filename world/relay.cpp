@@ -108,15 +108,56 @@ bool Relay::allow(Player& p,uint64_t now){
 #endif
     return true;
 }
+void Relay::setSealedReceiver(std::function<void(const RelayAddress&,const uint8_t*,size_t,uint64_t)> sealed){
+    sealedReceiver_=std::move(sealed);
+}
 void Relay::receive(const RelayAddress& from,const uint8_t* data,size_t size,uint64_t now){
     ++stats_.received;now_=std::max(now_,now);
     if(bc::versionOf(data,size)==presence::Version){receiveLink(from,data,size,now);return;}
+#ifndef MUTANT_RELAY_SEALED_SEAM
+    // The opt-in seam: version 4 goes to the sealed adapter, which calls receiveSealed() with an authenticated player.
+    // Unset (the server's default): the datagram follows the old path below and is counted malformed.
+    if(sealedReceiver_&&bc::versionOf(data,size)==ds::seal::Version){sealedReceiver_(from,data,size,now);return;}
+#endif
     Player* sender=nullptr;
     if(auto a=byAddress_.find(from);a!=byAddress_.end())sender=&players_.find(a->second)->second;
+#ifndef MUTANT_RELAY_SEALED_PLAINTEXT
+    // A sealed player is driven by its authenticated session only: plaintext cannot take the slot back.
+    if(sender&&sender->sealed){++stats_.sealedPlaintext;return;}
+#endif
     if(sender&&!allow(*sender,now)){++stats_.rateDropped;return;}
     if(bc::versionOf(data,size)==bc::Version){receiveBroadcast(from,sender,data,size,now);return;}
-    // Version 1 (the old pairs mode) is gone: such a datagram is counted and dropped, with no answer.
+    // Version 1 (the old pairs mode) is gone: such a datagram is counted and dropped, with no answer. Version 4 never
+    // comes here: the opt-in adapter (sealed.h) hands only its authenticated inner datagrams to receiveSealed.
     if(bc::versionOf(data,size)==1)++stats_.wrongMode;else ++stats_.malformed;
+}
+// A version 4 DATA payload the adapter authenticated: attribute it to the handshake's player, bind its address on the
+// first inner HELLO, and hand it to the broadcast path with the sender already known. This is the session/slot
+// boundary: the relay never learns a player id or an address from an unauthenticated version 4 datagram.
+void Relay::receiveSealed(uint64_t playerId,const RelayAddress& from,const uint8_t* data,size_t size,uint64_t now){
+    ++stats_.received;++stats_.sealedReceived;now_=std::max(now_,now);
+    if(playerId==0){++stats_.sealedSpoofed;return;}
+    Player* sender=nullptr;
+    if(auto it=players_.find(playerId);it!=players_.end()){
+        sender=&it->second;
+#ifndef MUTANT_RELAY_SEALED_ROAM
+        // No roaming decision here: a session stays at the address of its first authenticated DATA.
+        if(!(sender->address==from)){++stats_.sealedMoved;return;}
+#endif
+    }
+#ifndef MUTANT_RELAY_SEALED_RATE
+    if(sender&&!allow(*sender,now)){++stats_.rateDropped;return;}
+#endif
+    if(size==0||bc::versionOf(data,size)!=bc::Version){++stats_.malformed;return;}
+#ifndef MUTANT_RELAY_SEALED_FIRST_HELLO
+    // The handshake proves who the session is; the inner HELLO is what binds that id to a relay slot. Anything else
+    // before it has no slot to be attributed to and is dropped.
+    if(!sender||!sender->sealed){
+        bc::Message m;
+        if(bc::parse(data,size,m)!=Error::None||m.type!=bc::Type::Hello){++stats_.sealedUnknown;return;}
+    }
+#endif
+    receiveBroadcast(from,sender,data,size,now,true,playerId);
 }
 void Relay::refuse(const RelayAddress& to,uint64_t id,uint32_t sequence,bc::Refusal reason){
     bc::Refused r;r.id=id;r.sequence=sequence;r.reason=reason;
@@ -148,44 +189,61 @@ bool Relay::helloAllowed(uint32_t ip,uint64_t now){
         it=helloBuckets_.emplace(ip,HelloBucket{HelloBurst,now}).first;}
     return take(it->second,HelloRate,HelloBurst)&&take(hellos_,HellosRate,HellosBurst);
 }
-void Relay::hello(const RelayAddress& from,const bc::Hello& v2,uint64_t now){
+void Relay::hello(const RelayAddress& from,const bc::Hello& v2,uint64_t now,bool authenticated,uint64_t authenticatedId){
     const Hello& h=v2.base;
+#ifndef MUTANT_RELAY_SEALED_HELLO_ID
+    if(authenticated&&h.id!=authenticatedId){++stats_.sealedSpoofed;return;}
+#endif
+    const uint64_t id=authenticated?authenticatedId:h.id;
 #ifndef MUTANT_RELAY_HELLO_FLOOD
     // Loopback is exempt: it cannot arrive from the network, and several copies, tests and stand-ins share it.
     if(!byAddress_.count(from)&&(from.ip>>24)!=127&&!helloAllowed(from.ip,now)){++stats_.helloDropped;return;}
 #endif
+#ifndef MUTANT_RELAY_SEALED_TOKEN
+    if(!authenticated&&!rightToken(h.token,h.id)){++stats_.badToken;return;}
+#else
     if(!rightToken(h.token,h.id)){++stats_.badToken;return;}
+#endif
+#ifndef MUTANT_RELAY_SEALED_PLAINTEXT
+    // A plaintext HELLO cannot take a slot a sealed session has bound (receive() has already dropped datagrams from a
+    // known sealed address; this catches a HELLO from another address naming the same id).
+    if(!authenticated){
+        auto sealed=players_.find(id);
+        if(sealed!=players_.end()&&sealed->second.sealed){++stats_.sealedPlaintext;return;}
+    }
+#endif
     entered_.clear();
-    auto it=players_.find(h.id);
+    auto it=players_.find(id);
 #ifndef MUTANT_LINK_PRESENCE_LOCAL_FIRST
     // A linked server's player has this id here: a player of this server takes it, and the other one is given
     // another with the next list from his server.
-    if(it!=players_.end()&&it->second.link){remove(h.id,"gave his id to a player here");it=players_.end();}
+    if(it!=players_.end()&&it->second.link){remove(id,"gave his id to a player here");it=players_.end();}
 #endif
     if(it!=players_.end()&&!(it->second.address==from)){
 #ifndef MUTANT_RELAY_REBIND
-        refuse(from,h.id,h.sequence,bc::Refusal::IdInUse);return;
+        refuse(from,id,h.sequence,bc::Refusal::IdInUse);return;
 #else
         if(auto other=byAddress_.find(from);other!=byAddress_.end())remove(other->second,"replaced");
-        it=players_.find(h.id);byAddress_.erase(it->second.address);it->second.address=from;byAddress_[from]=h.id;
+        it=players_.find(id);byAddress_.erase(it->second.address);it->second.address=from;byAddress_[from]=id;
 #endif
     }
     if(config_.pinBuild&&(v2.game!=config_.game||v2.build!=config_.build)){
-        if(it!=players_.end())remove(h.id,"another build");
-        refuse(from,h.id,h.sequence,bc::Refusal::Build);return;}
+        if(it!=players_.end())remove(id,"another build");
+        refuse(from,id,h.sequence,bc::Refusal::Build);return;}
     bool fresh=false;
     if(it==players_.end()){
         // The same address under a new id is the same sender starting again.
         if(auto old=byAddress_.find(from);old!=byAddress_.end())remove(old->second,"replaced");
 #ifndef MUTANT_RELAY_PLAYER_CAP
-        if(players()>=config_.maxPlayers){refuse(from,h.id,h.sequence,bc::Refusal::Full);return;}
+        if(players()>=config_.maxPlayers){refuse(from,id,h.sequence,bc::Refusal::Full);return;}
 #endif
-        Player p;p.id=h.id;p.address=from;p.tokens=double(config_.broadcastRate);p.bucketAt=now;
-        p.game=v2.game;p.build=v2.build;
-        it=players_.emplace(h.id,std::move(p)).first;byAddress_[from]=h.id;fresh=true;restartStream(it->second);
-        note("relay: player "+hex(h.id)+" ("+h.nickname+") joined from "+text(from)+", "+std::to_string(players())+" players");
+        Player p;p.id=id;p.address=from;p.tokens=double(config_.broadcastRate);p.bucketAt=now;
+        p.game=v2.game;p.build=v2.build;p.sealed=authenticated;
+        it=players_.emplace(id,std::move(p)).first;byAddress_[from]=id;fresh=true;restartStream(it->second);
+        note("relay: player "+hex(id)+" ("+h.nickname+") joined from "+text(from)+", "+std::to_string(players())+" players");
     }
     Player& p=it->second;
+    if(authenticated)p.sealed=true;
 #ifndef MUTANT_RELAY_HELLO_STALE
     // A HELLO that arrives after a later one says where the player was, not where he is.
     if(!fresh&&h.stream!=0&&int32_t(h.sequence-p.lastHello)<=0)return;
@@ -416,12 +474,19 @@ void Relay::tick(uint64_t now){
 }
 
 // ---- Broadcast mode ---------------------------------------------------------------------------------------------------
-void Relay::receiveBroadcast(const RelayAddress& from,Player* sender,const uint8_t* data,size_t size,uint64_t now){
+void Relay::receiveBroadcast(const RelayAddress& from,Player* sender,const uint8_t* data,size_t size,uint64_t now,bool authenticated,uint64_t authenticatedId){
     bc::Message m;
     if(bc::parse(data,size,m)!=Error::None){++stats_.malformed;return;}
-    // The player a PUBLISH, STATE or FETCH is from: the one this address belongs to, never the id it names.
+    // The player a PUBLISH, STATE or FETCH is from: the one this address belongs to, never the id it names. A sealed
+    // datagram is attributed to the id the handshake proved and to nothing else.
     auto from2=[&](uint64_t named)->Player*{
         if(!sender){++stats_.unknownSource;return nullptr;}
+        if(authenticated){
+#ifndef MUTANT_RELAY_SEALED_NAMED
+            if(named!=authenticatedId||sender->id!=authenticatedId){++stats_.sealedSpoofed;return nullptr;}
+#endif
+            return sender;
+        }
 #ifndef MUTANT_RELAY_BCAST_SPOOF
         if(named!=sender->id){++stats_.spoofed;return nullptr;}
         return sender;
@@ -430,7 +495,7 @@ void Relay::receiveBroadcast(const RelayAddress& from,Player* sender,const uint8
 #endif
     };
     switch(m.type){
-    case bc::Type::Hello:hello(from,m.hello,now);return;
+    case bc::Type::Hello:hello(from,m.hello,now,authenticated,authenticatedId);return;
     case bc::Type::Publish:if(auto* p=from2(m.publish.player))publish(*p,m.publish,now);return;
     case bc::Type::State:if(auto* p=from2(m.state.player))state(*p,m.state);return;
     case bc::Type::Fetch:if(auto* p=from2(m.fetch.player))fetch(*p,m.fetch.source,now);return;
@@ -450,6 +515,10 @@ void Relay::receiveBroadcast(const RelayAddress& from,Player* sender,const uint8
     case bc::Type::Sound:if(auto* p=from2(m.act.player))sound(*p,m.act,size,now);return;
     case bc::Type::Drive:if(auto* p=from2(m.act.player))drive(*p,m.act,size,now);return;
     case bc::Type::Bye:
+#ifndef MUTANT_RELAY_SEALED_BYE
+        // The handshake spoke for this player; a sealed BYE needs no inner token.
+        if(authenticated){if(sender&&sender->id==m.bye.id)remove(sender->id,"left");return;}
+#endif
         if(sender&&sender->id==m.bye.id&&rightToken(m.bye.token,m.bye.id))remove(sender->id,"left");
         return;
     default:++stats_.malformed;return;   // the server's own message types are not for the server

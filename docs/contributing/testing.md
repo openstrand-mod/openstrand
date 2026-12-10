@@ -680,6 +680,18 @@ wrong key), and stand-ins replaying a small recording written by the test: three
 each other, the plain ones take over 60 animation samples of 12 bytes and send none, the first replaying one walks the 8 m the
 recording's speed gives in six seconds, and `--with-animation` is refused without a recording that has samples.
 
+Sealed relay adapter (in development; no server default selects it): `sealed_test.cpp` drives `sealed.h`, the opt-in
+boundary between the core's version 4 dispatcher and the relay, with an injected clock, RNG, credential validator and
+transport (no socket and no game) through the relay's opt-in `setSealedReceiver` seam. A sealed client's INIT/REPLY/DATA
+reach the relay's player slots; the handshake's player id is bound by the inner HELLO without its token; PUBLISH and
+HELLO naming another player are refused; a session
+does not roam and plaintext cannot take its slot; a sealed BYE needs no token; the dispatcher's session table and one
+session per player and the relay's rate hold; and version 3 presence/version 2 broadcast stay on the existing listener.
+Eleven mutants must fail it (`RELAY_SEALED_HELLO_ID`, `RELAY_SEALED_TOKEN`, `RELAY_SEALED_NAMED`, `RELAY_SEALED_ROAM`,
+`RELAY_SEALED_PLAINTEXT`, `RELAY_SEALED_FIRST_HELLO`, `RELAY_SEALED_RATE`, `RELAY_SEALED_BYE`, `RELAY_SEALED_SEAM`,
+`SEALED_ADAPTER_VERSION`, `SEALED_ADAPTER_ALL`). The adapter seals inbound traffic only: outbound relay datagrams,
+key distribution, invites, encryption policy and the relay's secure-mode defaults are not decided here.
+
 Broadcast mode: `broadcast_test.cpp` runs the relay with real broadcast players (`ds::broadcast::Client`, each on a
 clock of its own) and raw datagrams: a walking, animating player seen by one within 30 m (every update, with its
 animation), one at 40 m (one in 200 ms, with animation, and every pulse shown), one at 100 m (one in 200 ms, presence

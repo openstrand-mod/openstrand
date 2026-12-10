@@ -91,6 +91,7 @@
 #include "fast_timers.h"
 #include "presence.h"
 #include "voice.h"
+#include "../core/seal.h"
 #include <deque>
 #include <functional>
 #include <map>
@@ -205,6 +206,12 @@ struct RelayStats {
     uint64_t received=0,malformed=0,badToken=0,unknownSource=0,rateDropped=0,notNear=0,refused=0,timedOut=0;
     uint64_t helloDropped=0;     // a HELLO from an address no player has, over its share or all strangers' (review X6)
     uint64_t wrongMode=0;        // a datagram of version 1 (the retired pairs mode), from anyone: dropped, never answered
+    // Version 4 sealed datagrams that reached receiveSealed (the opt-in adapter in sealed.h; no server default selects it).
+    uint64_t sealedReceived=0;   // authenticated DATA payloads handed to the relay
+    uint64_t sealedSpoofed=0;    // a sealed HELLO, PUBLISH, ... naming another player than the handshake proved
+    uint64_t sealedMoved=0;      // a sealed datagram from another address than the session's (no roaming)
+    uint64_t sealedUnknown=0;    // sealed DATA before the session's inner HELLO had bound a player slot
+    uint64_t sealedPlaintext=0;  // a plaintext datagram for a sealed player's address (downgrade): dropped
     uint64_t spoofed=0;          // a PUBLISH, STATE or FETCH naming another player than its address belongs to
     uint64_t published=0,staleUpdates=0,badStamps=0;   // updates taken; refused for their order; for their stamp
     uint64_t entries=0,thinned=0,frames=0,frameBytes=0;   // entries sent; left out by interest; FRAMEs and their bytes
@@ -242,6 +249,19 @@ public:
     using Send=std::function<void(const RelayAddress&,const uint8_t*,size_t)>;
     Relay(RelayConfig,Send);   // throws invalid_argument for a configuration outside the ranges above
     void receive(const RelayAddress& from,const uint8_t* data,size_t size,uint64_t nowMs);
+    // One version 4 DATA payload that the caller (sealed.h) already authenticated through core/dispatch.h: `playerId` is
+    // the id the handshake proved and `from` the source address reported with this delivery. The inner datagram is the
+    // same broadcast envelope as receive(). The session's first inner datagram must be HELLO, which binds `playerId` to
+    // `from` without an inner token (the handshake's credential validator already spoke); every other message must name
+    // `playerId`, and a datagram from another address is refused (this adapter selects no roaming). A player whose slot
+    // is sealed refuses plaintext datagrams, so a downgrade to the token path cannot take it. No reply is made here: the
+    // dispatcher has already answered the handshake. The caller supplies the keys and the credential policy.
+    void receiveSealed(uint64_t playerId,const RelayAddress& from,const uint8_t* data,size_t size,uint64_t nowMs);
+    // The opt-in socket/datagram seam: set this to route every version 4 datagram to the sealed adapter (sealed.h)
+    // before the version 2/3 paths. Unset: a version 4 datagram follows the old path and is counted malformed. The
+    // callback runs on the relay's thread and must call receiveSealed() with an authenticated delivery; this relay
+    // selects no key, credential or secure-mode policy.
+    void setSealedReceiver(std::function<void(const RelayAddress&,const uint8_t*,size_t,uint64_t)> sealed);
     void tick(uint64_t nowMs); // drops the players who went silent; call it a few times a second
     size_t players() const {return players_.size()-remotes_;}   // the players of this server
     size_t remotePlayers() const {return remotes_;}             // the linked servers' players held now
@@ -281,6 +301,7 @@ private:
         uint32_t game=0; ds::broadcast::BuildId build{};
         bool havePublish=false,haveAt=false; uint32_t publishSequence=0; uint64_t publishStamp=0; std::array<double,3> at{};
         bool haveYaw=false; double yaw=0; uint64_t spottedAt=0;   // his facing from his latest presence; when he was last reported
+        bool sealed=false;   // this slot was bound by an authenticated version 4 session; plaintext cannot take it
         // Who he is shown of the players near (a subset of `nearby`), his choice, his friends' ids and his cap.
         std::set<uint64_t> shown; ds::broadcast::Show show=ds::broadcast::Show::Everyone; std::set<uint64_t> friends; size_t cap=0;
         struct Blob {uint32_t version=0; ds::relay::Buffer bytes;};
@@ -337,10 +358,10 @@ private:
     };
     bool allow(Player&,uint64_t now);
     bool rightToken(const std::string&,uint64_t id) const;
-    void hello(const RelayAddress&,const ds::broadcast::Hello&,uint64_t now);
+    void hello(const RelayAddress&,const ds::broadcast::Hello&,uint64_t now,bool authenticated=false,uint64_t authenticatedId=0);
     void refuse(const RelayAddress&,uint64_t id,uint32_t sequence,ds::broadcast::Refusal reason);
     bool compatible(const Player&,const Player&) const;
-    void receiveBroadcast(const RelayAddress&,Player*,const uint8_t*,size_t,uint64_t now);
+    void receiveBroadcast(const RelayAddress&,Player*,const uint8_t*,size_t,uint64_t now,bool authenticated=false,uint64_t authenticatedId=0);
     bool publish(Player&,const ds::broadcast::Update&,uint64_t now);
     bool interest(Player::Feed&,const ds::broadcast::Update&,double d2,const Reach&,bool teleport,uint64_t now,ds::broadcast::Update& out,ds::relay::Buffer& merged,uint64_t& thinned);
     void state(Player&,const ds::broadcast::StatePost&);
@@ -404,6 +425,7 @@ private:
     void place(Player&);
     void select(Player&);
     void note(const std::string& s) const {if(log)log(s);}
+    std::function<void(const RelayAddress&,const uint8_t*,size_t,uint64_t)> sealedReceiver_;
     RelayConfig config_;Timers timers_;Send send_;RelayStats stats_;uint32_t streams_=0;
     std::vector<std::pair<uint64_t,uint64_t>> entered_;   // (to, from) pairs that came near in this HELLO: states to hand out
     // HELLOs from addresses no player has: each is checked against the server's tokens (the world's lock), so they are
