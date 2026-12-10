@@ -23,7 +23,7 @@ $(BUILD)/tests: tests/test.cpp core.cpp core.h build_id.h $(BUILD)/net.o | $(BUI
 # The core's own tests (core-test), then the mod's host tests, which build on the core.
 test: core-test
 	$(MAKE) -C ../mod test
-core-test: check-build $(BUILD)/core.o $(BUILD)/tests environment-test animation-test enemies-test relay-test seal-test keyschedule-test handshake-test session-test broadcast-test netstats-test
+core-test: check-build $(BUILD)/core.o $(BUILD)/tests environment-test animation-test enemies-test relay-test seal-test keyschedule-test handshake-test session-test dispatch-test broadcast-test netstats-test
 	python3 tests/run.py $(BUILD)/tests
 $(BUILD)/core-win64.o: core.cpp core.h build_id.h | $(BUILD)
 	$(MINGW) $(CXXFLAGS) -c core.cpp -o $@
@@ -114,6 +114,21 @@ session-test: $(BUILD)/session-tests
 	python3 -B ../mod/mutants.py --sources "$(SESSION_SRC)" --prefix $(BUILD)/mutant-sd- SEALED_READY SEALED_LENGTH SEALED_KIND SEALED_INDEX SEALED_DIRECTION SEALED_AAD_NONE SEALED_COUNTER SEALED_NONCE_REUSE SEALED_REPLAY_NONE SEALED_REPLAY_MARK_FIRST
 	@echo session mutants killed: 10
 .PHONY: session-test
+
+# The server side of the version 4 sealed transport, without a socket (dispatch.h, the transport-security design on the
+# design/st-transport branch): the Appendix A handshake and first DATA datagram through the dispatcher byte for byte,
+# the INIT/REPLY/DATA lifecycle with the injected clock, randomness and credential validator, authentication before
+# the peer identity, the clock window and its REFUSE, the bounded client-key cache, malformed/stale inputs, one session
+# per player, the bounded table, the pending and live timers, DATA replay/reordering/lock-out and the source address
+# reported without a roaming decision. Each protection has a mutant.
+DISPATCH := tests/dispatch.cpp ../vendor/monocypher/monocypher.c
+$(BUILD)/dispatch-tests: $(DISPATCH) dispatch.h session.h handshake.h keyschedule.h seal.h ../vendor/monocypher/monocypher.h | $(BUILD)
+	$(CXX) $(CXXFLAGS) $(DISPATCH) -o $@
+dispatch-test: $(BUILD)/dispatch-tests
+	./$(BUILD)/dispatch-tests
+	python3 -B ../mod/mutants.py --sources "$(DISPATCH)" --prefix $(BUILD)/mutant-dp- DISPATCH_PARSE DISPATCH_KIND DISPATCH_CLOCK DISPATCH_CLOCK_FUTURE DISPATCH_CACHE DISPATCH_CACHE_FIRST DISPATCH_CACHE_EXPIRY DISPATCH_TOKEN DISPATCH_VALIDATE_BEFORE_AUTH DISPATCH_PLAYER_ZERO DISPATCH_INIT_INDEX_ZERO DISPATCH_DATA_AUTH DISPATCH_SESSION_CAP DISPATCH_DUPLICATE DISPATCH_PENDING_TTL DISPATCH_LIVE_TTL DISPATCH_LIVE_ON_DATA DISPATCH_INDEX_ZERO DISPATCH_REFUSE_TIME DISPATCH_REPLY_INDEX
+	@echo dispatch mutants killed: 20
+.PHONY: dispatch-test
 
 # The broadcast envelope (broadcast.h, envelope version 2) and the player's side of it (broadcast_client.*): every
 # refusal and every check the player's side makes per source, each with a mutant.

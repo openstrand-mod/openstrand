@@ -326,6 +326,30 @@ output, and an unestablished session is refused. Ten mutants must fail it: `SEAL
 `SEALED_INDEX`, `SEALED_DIRECTION`, `SEALED_AAD_NONE`, `SEALED_COUNTER`, `SEALED_NONCE_REUSE`, `SEALED_REPLAY_NONE`,
 `SEALED_REPLAY_MARK_FIRST`. Clock, trust, session limits, roaming and rekeying are policy and absent.
 
+**Server dispatcher for version 4.**
+`make -C core dispatch-test` (part of `make test`): `tests/dispatch.cpp` drives `dispatch.h`, the socket-free server
+side of the sealed transport, with an injected clock, RNG and credential validator. The transport-security design's
+Appendix A handshake and first DATA datagram pass through it byte for byte: the client's INIT is the appendix's, the
+dispatcher's REPLY is the appendix's (same `E`, `F`, `c1`, `c2`, P2 fields and index) and the client's first sealed
+DATA opens and is delivered as the appendix's inner bytes. The suite then covers the lifecycle: a pending session
+becomes live at its first authenticated DATA; 1..1200-byte inner datagrams round trip and a 1237-byte frame is
+refused; malformed frames are dropped and counted, and REPLY/REFUSE are the wrong kind for a server; the 60-second
+clock window accepts both edges and answers a stale or future INIT with a 32-byte REFUSE
+carrying the server's time; a changed `c1` tag never reaches the credential validator, establishes no session and
+fills no cache, and a valid tag over an invalid P1 (nonzero padding, unknown role) or player id 0 is refused before
+the credential; an INIT with index 0 is refused; a refused credential gets silence; a replayed INIT is refused by the
+bounded client-key cache, which expires on time; a second INIT for the same player answers `in use` and a full table
+answers `full`; server indexes are nonzero and distinct; pending and live sessions expire on their separate timers;
+DATA with a bad tag, an unknown index, a cut or extension is dropped, a forged huge counter does not move the replay
+window, a replay is refused, out-of-order counters inside the window are delivered, and the source address is
+reported with each delivery without a stored roaming decision. Twenty mutants must fail it: `DISPATCH_PARSE`,
+`DISPATCH_KIND`, `DISPATCH_CLOCK`, `DISPATCH_CLOCK_FUTURE`, `DISPATCH_CACHE`, `DISPATCH_CACHE_FIRST`,
+`DISPATCH_CACHE_EXPIRY`, `DISPATCH_TOKEN`, `DISPATCH_VALIDATE_BEFORE_AUTH`, `DISPATCH_PLAYER_ZERO`,
+`DISPATCH_INIT_INDEX_ZERO`, `DISPATCH_DATA_AUTH`, `DISPATCH_SESSION_CAP`, `DISPATCH_DUPLICATE`,
+`DISPATCH_PENDING_TTL`, `DISPATCH_LIVE_TTL`, `DISPATCH_LIVE_ON_DATA`, `DISPATCH_INDEX_ZERO`, `DISPATCH_REFUSE_TIME`,
+`DISPATCH_REPLY_INDEX`. Trust, build/protocol pinning, invite, HTTP, roaming, rekeying, REFUSE rate limits and the
+relay's `--relay-secure` defaults are not decided here.
+
 `make -C core netstats-test` (part of `make test`): `tests/netstats.cpp` pins the rates, the `NET stats` line, the refusal words, the
 `link-state.txt` layout and the launcher's 60 s checklist rule ([link-stats.md](../reference/features/link-stats.md)). Six mutants must fail it:
 `NETSTATS_REST`, `NETSTATS_WRAP`, `NETSTATS_STALE`, `NETSTATS_REFUSAL`, `NETSTATS_PARSE`, `NETSTATS_SLOW`.

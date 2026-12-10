@@ -781,6 +781,7 @@ headers expose no protection-disabling API.
 | Handshake key schedule | `make -C core keyschedule-test` | 7 |
 | Handshake plaintexts and AEAD | `make -C core handshake-test` | 12 |
 | Authenticated DATA datagrams | `make -C core session-test` | 10 |
+| Server dispatcher v4 | `make -C core dispatch-test` | 20 |
 
 - **Codec** (the history of this list: the link's lifecycle, handshake and lossy-session tests went with the `Core` class): parser/clamp/boundary, 500 seeded lossy sessions
   (20..150 ms delay, 10% loss, 5% dup, 3.5 s outage at t=6..9.5 s, 10,007..13,500 ms clock offset, compared against
@@ -837,6 +838,19 @@ headers expose no protection-disabling API.
   an unestablished session. Mutants `SEALED_READY`, `SEALED_LENGTH`,
   `SEALED_KIND`, `SEALED_INDEX`, `SEALED_DIRECTION`, `SEALED_AAD_NONE`, `SEALED_COUNTER`, `SEALED_NONCE_REUSE`,
   `SEALED_REPLAY_NONE`, `SEALED_REPLAY_MARK_FIRST`.
+- **Server dispatcher v4:** `make -C core dispatch-test` (part of `make test`): `tests/dispatch.cpp` drives
+  `dispatch.h`, the socket-free server side of the sealed transport, with an injected clock, RNG and credential
+  validator. The design's Appendix A INIT, REPLY and first DATA pass through it byte for byte; then the lifecycle,
+  clock window and clock REFUSE, authenticate-before-identity (a changed `c1` tag never reaches the validator or the
+  cache), valid-tag malformed P1, index 0, credential refusal, the bounded replay cache and its expiry, one session
+  per player, the bounded table, nonzero distinct server indexes, the pending/live timers, DATA replay and
+  reordering, the forged-counter lock-out, cut/extension refusal, and the source address reported without a stored
+  roaming decision. Mutants `DISPATCH_PARSE`, `DISPATCH_KIND`, `DISPATCH_CLOCK`, `DISPATCH_CLOCK_FUTURE`,
+  `DISPATCH_CACHE`, `DISPATCH_CACHE_FIRST`, `DISPATCH_CACHE_EXPIRY`, `DISPATCH_TOKEN`,
+  `DISPATCH_VALIDATE_BEFORE_AUTH`, `DISPATCH_PLAYER_ZERO`, `DISPATCH_INIT_INDEX_ZERO`, `DISPATCH_DATA_AUTH`,
+  `DISPATCH_SESSION_CAP`, `DISPATCH_DUPLICATE`, `DISPATCH_PENDING_TTL`, `DISPATCH_LIVE_TTL`, `DISPATCH_LIVE_ON_DATA`,
+  `DISPATCH_INDEX_ZERO`, `DISPATCH_REFUSE_TIME`, `DISPATCH_REPLY_INDEX`. Trust, invite, HTTP, roaming, rekeying and
+  the relay defaults are not decided here.
 
 ### Adapter integration checklist
 
