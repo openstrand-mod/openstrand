@@ -2,7 +2,7 @@
 here byte by byte (the layout in core/broadcast.h): 16 in a group, 8 on a ring 80 m around it and 2 far away, each
 publishing its presence and an animation sample 20 times a second. Every FRAME fits the budget, every entry is from a
 player near, players within the full distance get every update with its animation, players beyond it one in the
-interval and no animation, entries share datagrams, a STATE reaches everyone near and nobody else, an update naming
+interval and no animation, entries share datagrams, STATE and SHOT reach everyone near and nobody else, an update naming
 another player goes nowhere, a version 1 player (the retired pairs mode) is not answered, and a server that pins the build refuses
 another one. Prints what each player received a second. Then 100 stand-ins (coop-swarm --mode broadcast) walking in one
 place, on a server that shows each player at most 16 of the players near him and on one without a cap: what one
@@ -26,6 +26,8 @@ SAMPLE=bytes([1,1,0,1,40])+struct.pack('<f',.25)+bytes([0,0,0])   # the core's a
 def publish(player,sequence,stamp,position,animation=SAMPLE):
     return struct.pack('<4sHBBQIBBHQ',b'DSR1',2,5,0,player,sequence,1|(2 if animation else 0),0,len(animation),stamp)+presence(position)+animation
 def state(player,kind,version,payload):return struct.pack('<4sHBBQBBHI',b'DSR1',2,7,0,player,kind,0,len(payload),version)+payload
+def shot(player, sequence, payload):
+    return struct.pack('<4sHBBQIHH', b'DSR1', 2, 118, 0, player, sequence, len(payload), 0) + payload
 def ms():return time.monotonic()*1000
 
 # Options out of range: the server does not start.
@@ -37,7 +39,7 @@ class Player:
     def __init__(s,player,position,relay):
         s.id,s.position=player,position;s.sock=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.sock.connect(('127.0.0.1',relay));s.sock.setblocking(False)
         s.sequence=s.stream=s.ack=s.published=s.stamp=0;s.sent={};s.offset=None;s.near={};s.nextHello=0;s.welcome=None
-        s.frames=[];s.entries=collections.defaultdict(list);s.shares=[];s.bytes=s.datagrams=0;s.counting=False;s.strangers=0
+        s.frames=[];s.entries=collections.defaultdict(list);s.shares=[];s.shots=[];s.bytes=s.datagrams=0;s.counting=False;s.strangers=0
     def hello(s,now):
         s.sequence+=1;t0=int(now);s.sent[s.sequence]=t0;s.sock.send(hello(s.id,s.sequence,s.stream,s.ack,s.position,t0));s.nextHello=now+500
     def publish(s,now):
@@ -79,6 +81,10 @@ class Player:
                     for e in entries:s.entries[e[0]].append((now,)+e[1:])
             elif kind==8:
                 source,kind_,_,size,version,generation=struct.unpack_from('<QBBHIH',b,8);s.shares.append((source,kind_,version,b[44:44+size]))
+            elif kind == 119:
+                source, sequence, size, reserved = struct.unpack_from('<QIHH', b, 8)
+                assert reserved == 0 and len(b) == 24 + size
+                s.shots.append((source, sequence, b[24:]))
             else:raise AssertionError('unexpected type %d'%kind)
 
 port,relay=free_port(),free_port(socket.SOCK_DGRAM)
@@ -93,6 +99,7 @@ try:
     players=group+ring+apart;bySocket={pl.sock.fileno():pl for pl in players}
     # A player of version 1 (the retired pairs mode): the server answers nothing.
     pairs=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);pairs.settimeout(.5);pairs.connect(('127.0.0.1',relay))
+    shot_payload = bytes(range(62))
     start=ms();nextPublish=start;stateSent=spoofSent=False
     while ms()-start<5000:
         now=ms()
@@ -102,7 +109,9 @@ try:
         for pl in players:
             if now>=pl.nextHello:pl.hello(now)
         if not stateSent and now-start>2000:
-            group[0].sock.send(state(group[0].id,1,1,b'Ann'));stateSent=True
+            group[0].sock.send(state(group[0].id,1,1,b'Ann'))
+            group[0].sock.send(shot(group[0].id, 1, shot_payload))
+            stateSent=True
         if not spoofSent and now-start>2500:   # the far player names the first of the group
             apart[0].sock.send(publish(group[0].id,0x40000000,int(now+apart[0].offset),group[0].position));spoofSent=True
         counting=1500<=now-start<4500
@@ -139,6 +148,10 @@ try:
     for pl in players:
         mine=[x for x in pl.shares if x[0]==group[0].id]
         assert mine==([(group[0].id,1,1,b'Ann')] if pl.id in group[0].near else []),(pl.id,mine)
+    # The relay carries the shot payload unchanged to all the same nearby players.
+    for pl in players:
+        expected = [(group[0].id, 1, shot_payload)] if pl.id in group[0].near else []
+        assert pl.shots == expected, (pl.id, pl.shots)
     # The update the far player sent in the first one's name went nowhere.
     assert not any(e[1]==0x40000000 for pl in players for v in pl.entries.values() for e in v)
     received=sum(pl.bytes for pl in group)/len(group)/3;datagrams=sum(pl.datagrams for pl in group)/len(group)/3
