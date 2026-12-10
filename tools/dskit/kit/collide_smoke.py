@@ -41,6 +41,7 @@ import sys
 import time
 import traceback
 from group_live import Live, until
+from kitinput import scripted
 
 live = Live('collide', sys.argv[1], 48024)
 runtime, mods, originals = live.runtime, live.mods, live.originals
@@ -86,6 +87,30 @@ def walk(slot, at, tolerance=0.5, face=None):
         return dict(distance=None, stdout=r.stdout[-300:], stderr=r.stderr[-300:])
 
 
+def face_body(slot, target, gain):
+    """Align the camera's forward row. Holding W follows the camera, even when the porter faces the body."""
+    here = where(slot)
+    desired = math.degrees(math.atan2(target[0] - here[0], target[1] - here[1]))
+
+    def error():
+        rows = runtime.reader(slot, 'group_play_read.py', 'camera')['rot']
+        heading = math.degrees(math.atan2(rows[3], rows[4]))
+        return (desired - heading + 180) % 360 - 180
+
+    remaining = error()
+    for _ in range(6):
+        if abs(remaining) <= 12:
+            break
+        moved = remaining * gain
+        live.pad_done(slot, scripted([f'look:{round(moved)}:0', 'wait:300']))
+        next_error = error()
+        turned = (remaining - next_error + 180) % 360 - 180
+        if abs(turned) > 5:
+            gain = max(4, min(25, abs(moved / turned))) * (1 if moved * turned > 0 else -1)
+        remaining = next_error
+    return remaining
+
+
 try:
     live.setup(configure)
     mark0 = len(log(0))
@@ -108,16 +133,23 @@ try:
     check('block_row_logged', bool(re.search(r'^COLLIDE player \d+ on: the body blocks the porter', log(0)[mark0:], re.M)))
 
     # No Climb: face the body and hold W into it.
-    report['approach'] = walk(0, APPROACH, 0.5, 270)
+    report['approach'] = walk(0, APPROACH)
     time.sleep(1)
     before, target = where(0), where(1)
+    heading_error = face_body(0, target, report['approach'].get('gain', 10))
+    check('camera_faces_body', abs(heading_error) <= 12)
+    mark_pad = len(log(0))
     ds(0, 'pad', 'key W 2500', 'key W+SPACE 250', 'wait 600', 'key W 2000', 'wait 800')
     samples = []
-    for _ in range(8):
+    deadline = time.monotonic() + 12
+    while time.monotonic() < deadline and 'PAD script finished' not in log(0)[mark_pad:]:
         samples.append(where(0)); time.sleep(0.25)
+    check('climb_input_finished', 'PAD script finished' in log(0)[mark_pad:])
+    samples.append(where(0))
     peak = max([before] + samples, key=lambda p: p[2])
     closest = min(math.hypot(p[0] - target[0], p[1] - target[1]) for p in [before] + samples)
-    report['climb_probe'] = dict(before=before, target=target, after=samples[-1], peak_z=peak[2], closest_m=closest)
+    report['climb_probe'] = dict(before=before, target=target, after=samples[-1], peak_z=peak[2], closest_m=closest,
+                                camera_error_deg=round(heading_error, 1), samples=len(samples))
     check('not_climbed', peak[2] - before[2] <= 1.4)
     check('settled_back_down', samples[-1][2] - before[2] <= 0.5)
     check('body_still_blocks', closest >= 0.6)
