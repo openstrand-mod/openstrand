@@ -212,6 +212,8 @@ struct RelayStats {
     uint64_t sealedMoved=0;      // a sealed datagram from another address than the session's (no roaming)
     uint64_t sealedUnknown=0;    // sealed DATA before the session's inner HELLO had bound a player slot
     uint64_t sealedPlaintext=0;  // a plaintext datagram for a sealed player's address (downgrade): dropped
+    uint64_t sealedDropped=0;    // a response to a sealed slot not sent: no session, another source or seal failure
+    uint64_t sealedCrossed=0;    // an authenticated second id tried to take a sealed slot's address (refused)
     uint64_t spoofed=0;          // a PUBLISH, STATE or FETCH naming another player than its address belongs to
     uint64_t published=0,staleUpdates=0,badStamps=0;   // updates taken; refused for their order; for their stamp
     uint64_t entries=0,thinned=0,frames=0,frameBytes=0;   // entries sent; left out by interest; FRAMEs and their bytes
@@ -262,6 +264,11 @@ public:
     // callback runs on the relay's thread and must call receiveSealed() with an authenticated delivery; this relay
     // selects no key, credential or secure-mode policy.
     void setSealedReceiver(std::function<void(const RelayAddress&,const uint8_t*,size_t,uint64_t)> sealed);
+    // The opt-in outbound seam: the sealed adapter sets this to seal every response to a player slot it bound. The
+    // callback returns false when it could not seal (no live session, another source address, a failed payload); the
+    // response is then dropped and counted (sealedDropped), never sent in plaintext. Unset: a sealed slot gets no
+    // responses, because only receiveSealed() marks a slot sealed and an owner that uses it wires this too.
+    void setSealedSender(std::function<bool(uint64_t,const RelayAddress&,const uint8_t*,size_t)> sealed);
     void tick(uint64_t nowMs); // drops the players who went silent; call it a few times a second
     size_t players() const {return players_.size()-remotes_;}   // the players of this server
     size_t remotePlayers() const {return remotes_;}             // the linked servers' players held now
@@ -359,7 +366,12 @@ private:
     bool allow(Player&,uint64_t now);
     bool rightToken(const std::string&,uint64_t id) const;
     void hello(const RelayAddress&,const ds::broadcast::Hello&,uint64_t now,bool authenticated=false,uint64_t authenticatedId=0);
-    void refuse(const RelayAddress&,uint64_t id,uint32_t sequence,ds::broadcast::Refusal reason);
+    // A relay refusal. A nonzero `sealedPlayer` (the authenticated id of a version 4 HELLO) has it sealed through
+    // the outbound seam; when that fails nothing is sent, never a plaintext fallback.
+    void refuse(const RelayAddress&,uint64_t id,uint32_t sequence,ds::broadcast::Refusal reason,uint64_t sealedPlayer=0);
+    // Every response to a player goes here: a sealed slot's datagram is handed to the outbound seam, and a failure
+    // drops it; anyone else's goes to the plaintext send sink.
+    bool sendPlayer(const Player&,const uint8_t*,size_t);
     bool compatible(const Player&,const Player&) const;
     void receiveBroadcast(const RelayAddress&,Player*,const uint8_t*,size_t,uint64_t now,bool authenticated=false,uint64_t authenticatedId=0);
     bool publish(Player&,const ds::broadcast::Update&,uint64_t now);
@@ -426,6 +438,7 @@ private:
     void select(Player&);
     void note(const std::string& s) const {if(log)log(s);}
     std::function<void(const RelayAddress&,const uint8_t*,size_t,uint64_t)> sealedReceiver_;
+    std::function<bool(uint64_t,const RelayAddress&,const uint8_t*,size_t)> sealedSender_;
     RelayConfig config_;Timers timers_;Send send_;RelayStats stats_;uint32_t streams_=0;
     std::vector<std::pair<uint64_t,uint64_t>> entered_;   // (to, from) pairs that came near in this HELLO: states to hand out
     // HELLOs from addresses no player has: each is checked against the server's tokens (the world's lock), so they are

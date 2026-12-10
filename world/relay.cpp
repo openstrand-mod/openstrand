@@ -111,6 +111,21 @@ bool Relay::allow(Player& p,uint64_t now){
 void Relay::setSealedReceiver(std::function<void(const RelayAddress&,const uint8_t*,size_t,uint64_t)> sealed){
     sealedReceiver_=std::move(sealed);
 }
+void Relay::setSealedSender(std::function<bool(uint64_t,const RelayAddress&,const uint8_t*,size_t)> sealed){
+    sealedSender_=std::move(sealed);
+}
+bool Relay::sendPlayer(const Player& p,const uint8_t* data,size_t size){
+#ifndef MUTANT_RELAY_SEALED_SEND
+    if(p.sealed){
+        if(!sealedSender_||!sealedSender_(p.id,p.address,data,size)){++stats_.sealedDropped;return false;}
+        return true;
+    }
+#else
+    // The mutant sends a sealed slot's response in plaintext.
+    (void)p;(void)size;
+#endif
+    send_(p.address,data,size);return true;
+}
 void Relay::receive(const RelayAddress& from,const uint8_t* data,size_t size,uint64_t now){
     ++stats_.received;now_=std::max(now_,now);
     if(bc::versionOf(data,size)==presence::Version){receiveLink(from,data,size,now);return;}
@@ -159,10 +174,19 @@ void Relay::receiveSealed(uint64_t playerId,const RelayAddress& from,const uint8
 #endif
     receiveBroadcast(from,sender,data,size,now,true,playerId);
 }
-void Relay::refuse(const RelayAddress& to,uint64_t id,uint32_t sequence,bc::Refusal reason){
+void Relay::refuse(const RelayAddress& to,uint64_t id,uint32_t sequence,bc::Refusal reason,uint64_t sealedPlayer){
     bc::Refused r;r.id=id;r.sequence=sequence;r.reason=reason;
     Buffer b=bc::encode(r);
-    send_(to,b.data(),b.size());++stats_.refused;}
+#ifndef MUTANT_RELAY_SEALED_REFUSE
+    if(sealedPlayer){
+        if(!sealedSender_||!sealedSender_(sealedPlayer,to,b.data(),b.size())){++stats_.sealedDropped;return;}
+    }else
+#else
+    // The mutant sends a refusal to a sealed origin in plaintext.
+    (void)sealedPlayer;
+#endif
+    send_(to,b.data(),b.size());
+    ++stats_.refused;}
 // Two players can be near each other: the same game and mod build (the receiver's decoder trusts the server for that).
 bool Relay::compatible(const Player& p,const Player& q) const {
     if(p.link&&q.link)return false;   // linked servers' players are shown by their own servers to each other
@@ -214,6 +238,16 @@ void Relay::hello(const RelayAddress& from,const bc::Hello& v2,uint64_t now,bool
 #endif
     entered_.clear();
     auto it=players_.find(id);
+#ifndef MUTANT_RELAY_SEALED_CROSS
+    // An authenticated second id cannot take an address a sealed slot already holds: that would replace (cross) the
+    // sealed session's player slot, which only its own id may use. A plain slot keeps the existing same-address
+    // restart rule below.
+    if(authenticated){
+        auto at=byAddress_.find(from);
+        if(at!=byAddress_.end()&&at->second!=id){
+            auto owner=players_.find(at->second);
+            if(owner!=players_.end()&&owner->second.sealed){++stats_.sealedCrossed;return;}}}
+#endif
 #ifndef MUTANT_LINK_PRESENCE_LOCAL_FIRST
     // A linked server's player has this id here: a player of this server takes it, and the other one is given
     // another with the next list from his server.
@@ -221,7 +255,7 @@ void Relay::hello(const RelayAddress& from,const bc::Hello& v2,uint64_t now,bool
 #endif
     if(it!=players_.end()&&!(it->second.address==from)){
 #ifndef MUTANT_RELAY_REBIND
-        refuse(from,id,h.sequence,bc::Refusal::IdInUse);return;
+        refuse(from,id,h.sequence,bc::Refusal::IdInUse,authenticated?authenticatedId:0);return;
 #else
         if(auto other=byAddress_.find(from);other!=byAddress_.end())remove(other->second,"replaced");
         it=players_.find(id);byAddress_.erase(it->second.address);it->second.address=from;byAddress_[from]=id;
@@ -229,13 +263,13 @@ void Relay::hello(const RelayAddress& from,const bc::Hello& v2,uint64_t now,bool
     }
     if(config_.pinBuild&&(v2.game!=config_.game||v2.build!=config_.build)){
         if(it!=players_.end())remove(id,"another build");
-        refuse(from,id,h.sequence,bc::Refusal::Build);return;}
+        refuse(from,id,h.sequence,bc::Refusal::Build,authenticated?authenticatedId:0);return;}
     bool fresh=false;
     if(it==players_.end()){
         // The same address under a new id is the same sender starting again.
         if(auto old=byAddress_.find(from);old!=byAddress_.end())remove(old->second,"replaced");
 #ifndef MUTANT_RELAY_PLAYER_CAP
-        if(players()>=config_.maxPlayers){refuse(from,id,h.sequence,bc::Refusal::Full);return;}
+        if(players()>=config_.maxPlayers){refuse(from,id,h.sequence,bc::Refusal::Full,authenticated?authenticatedId:0);return;}
 #endif
         Player p;p.id=id;p.address=from;p.tokens=double(config_.broadcastRate);p.bucketAt=now;
         p.game=v2.game;p.build=v2.build;p.sealed=authenticated;
@@ -283,7 +317,7 @@ void Relay::hello(const RelayAddress& from,const bc::Hello& v2,uint64_t now,bool
             for(auto& [id,q]:players_)if(id!=p.id&&q.have&&q.area==p.area&&!compatible(p,q)&&distance2(p.position,q.position)<=enter)++others;
             w.otherBuild=uint16_t(std::min(others,65535u));}
         Buffer b=bc::encode(w);
-        send_(p.address,b.data(),b.size());
+        sendPlayer(p,b.data(),b.size());
     }
     flush(p);
     // After the ENTERs that went out (to the others in place(), to this player just now): the state of each one who came near.
@@ -315,7 +349,7 @@ void Relay::flush(Player& p){
     Roster r;r.stream=p.stream;r.first=p.acked+1;
     size_t count=std::min(p.pending.size(),RosterEventsMax);
     r.events.assign(p.pending.begin(),p.pending.begin()+long(count));
-    auto b=bc::encodeRoster(r);send_(p.address,b.data(),b.size());
+    auto b=bc::encodeRoster(r);sendPlayer(p,b.data(),b.size());
 #ifdef MUTANT_RELAY_ROSTER_ONCE
     p.pending.erase(p.pending.begin(),p.pending.begin()+long(count));p.acked+=uint32_t(count);
 #endif
@@ -622,7 +656,7 @@ void Relay::enqueue(Player& r,const bc::Update& u,uint64_t now){
 }
 void Relay::sendBatch(Player& r,uint64_t now){
     if(r.batch.empty())return;
-    bc::finishFrame(r.batch,std::min<uint64_t>(now,1ull<<53));send_(r.address,r.batch.data(),r.batch.size());
+    bc::finishFrame(r.batch,std::min<uint64_t>(now,1ull<<53));sendPlayer(r,r.batch.data(),r.batch.size());
     ++stats_.frames;stats_.frameBytes+=r.batch.size();r.batch.clear();
 }
 void Relay::flush(uint64_t now){
@@ -670,7 +704,7 @@ void Relay::share(Player& to,const Player& from,size_t k){
     bc::Share h;h.source=from.id;h.kind=bc::StateKind(k+1);h.version=from.states[k].version;h.generation=from.generation;
     for(size_t i=0;i<bc::StateKinds;++i)h.versions[i]=from.states[i].version;
     h.payload=from.states[k].bytes.data();h.size=h.version?from.states[k].bytes.size():0;
-    auto b=bc::encode(h);send_(to.address,b.data(),b.size());++stats_.shares;
+    auto b=bc::encode(h);sendPlayer(to,b.data(),b.size());++stats_.shares;
 }
 
 // ---- Bug marks (README.md, "Bug marks") -------------------------------------------------------------------------------
@@ -691,9 +725,9 @@ void Relay::mark(Player& s,const bc::Mark& k,uint64_t now){
 #ifndef MUTANT_RELAY_MARK_HIDDEN
         if(!r.shown.count(s.id))continue;   // near, but not shown him: he is sent nothing of him
 #endif
-        send_(r.address,b.data(),b.size());++stats_.marksSent;}
+        sendPlayer(r,b.data(),b.size());++stats_.marksSent;}
 #else
-    for(auto& [id,r]:players_)if(id!=s.id&&!r.link){send_(r.address,b.data(),b.size());++stats_.marksSent;}
+    for(auto& [id,r]:players_)if(id!=s.id&&!r.link){sendPlayer(r,b.data(),b.size());++stats_.marksSent;}
 #endif
 }
 
@@ -724,7 +758,7 @@ void Relay::steer(Player& s,const bc::Steer& k,size_t bytes,uint64_t now){
 #ifndef MUTANT_RELAY_STEER_HIDDEN
         if(!r.shown.count(s.id))continue;   // near, but not shown him: he is sent nothing of him
 #endif
-        send_(r.address,b.data(),b.size());++stats_.steersSent;stats_.steerBytesOut+=b.size();}
+        sendPlayer(r,b.data(),b.size());++stats_.steersSent;stats_.steerBytesOut+=b.size();}
 }
 
 // ---- Enemy animation (README.md, "Enemy animation (ACT)") ---------------------------------------------------------------
@@ -747,7 +781,7 @@ void Relay::act(Player& s,const bc::Act& k,size_t bytes,uint64_t now){
 #ifndef MUTANT_RELAY_ACT_HIDDEN
         if(!r.shown.count(s.id))continue;   // near, but not shown him: he is sent nothing of him
 #endif
-        send_(r.address,b.data(),b.size());++stats_.actsSent;stats_.actBytesOut+=b.size();}
+        sendPlayer(r,b.data(),b.size());++stats_.actsSent;stats_.actBytesOut+=b.size();}
 }
 
 // ---- Shots (core/broadcast.h types 118, 119): the payload is the mod's own; the relay checks the rate and that it has a place for
@@ -767,7 +801,7 @@ void Relay::shot(Player& s,const bc::Act& k,size_t bytes,uint64_t now){
 #ifndef MUTANT_RELAY_SHOT_HIDDEN
         if(!r.shown.count(s.id))continue;   // near, but not shown him: he is sent nothing of him
 #endif
-        send_(r.address,b.data(),b.size());++stats_.shotsSent;stats_.shotBytesOut+=b.size();}
+        sendPlayer(r,b.data(),b.size());++stats_.shotsSent;stats_.shotBytesOut+=b.size();}
 }
 
 // ---- Sound and voice (core/broadcast.h types 120, 121): the payload is the mod's own; the relay checks the rate and that it has a place for
@@ -787,7 +821,7 @@ void Relay::sound(Player& s,const bc::Act& k,size_t bytes,uint64_t now){
 #ifndef MUTANT_RELAY_SOUND_HIDDEN
         if(!r.shown.count(s.id))continue;   // near, but not shown him: he is sent nothing of him
 #endif
-        send_(r.address,b.data(),b.size());++stats_.soundsSent;stats_.soundBytesOut+=b.size();}
+        sendPlayer(r,b.data(),b.size());++stats_.soundsSent;stats_.soundBytesOut+=b.size();}
 }
 
 // ---- Driven vehicles (core/broadcast.h types 122, 123): the payload is the mod's own; the relay checks the rate (four fifths of
@@ -807,7 +841,7 @@ void Relay::drive(Player& s,const bc::Act& k,size_t bytes,uint64_t now){
 #ifndef MUTANT_RELAY_DRIVE_HIDDEN
         if(!r.shown.count(s.id))continue;   // near, but not shown him: he is sent nothing of him
 #endif
-        send_(r.address,b.data(),b.size());++stats_.drivesSent;stats_.driveBytesOut+=b.size();}
+        sendPlayer(r,b.data(),b.size());++stats_.drivesSent;stats_.driveBytesOut+=b.size();}
 }
 
 // ---- Pings and likes (README.md, "Pings and likes") ------------------------------------------------------------------
@@ -862,12 +896,12 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
         for(auto id:s.nearby){
             auto it=players_.find(id);if(it==players_.end())continue;
             Player& r=it->second;if(r.link||!r.shown.count(s.id))continue;
-            send_(r.address,b.data(),b.size());++stats_.signalsSent;told.insert(id);}
+            sendPlayer(r,b.data(),b.size());++stats_.signalsSent;told.insert(id);}
 #ifndef MUTANT_RELAY_JOB_TEAM
         if(routed)
             for(auto& [id,r]:players_){
                 if(id==s.id||told.count(id)||r.link||r.jobTeam!=team||r.jobDigest!=k.serial||r.jobGroup!=group)continue;
-                send_(r.address,b.data(),b.size());++stats_.signalsSent;}
+                sendPlayer(r,b.data(),b.size());++stats_.signalsSent;}
 #endif
         return;}
     }
@@ -898,7 +932,7 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
 #ifndef MUTANT_RELAY_SIGNAL_HIDDEN
             if(!r.shown.count(s.id))continue;   // near, but not shown him
 #endif
-            send_(r.address,b.data(),b.size());++stats_.signalsSent;}
+            sendPlayer(r,b.data(),b.size());++stats_.signalsSent;}
         // And to every linked server he is sent to that takes signals (it judges who of its players gets it). A scan's
         // marks have no place in the link's SIGNAL: it stays on this server; so does quick chat (its target is a line).
 #ifndef MUTANT_LINK_SCAN_ACROSS
@@ -921,14 +955,14 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
 #endif
         s.signals.push_back(now);s.raceAt=now;++stats_.signals;++stats_.races;
         out.kind=bc::SignalKind::RaceGo;out.place=here;Buffer b=bc::encodeSignalled(out);
-        send_(s.address,b.data(),b.size());++stats_.signalsSent;
+        sendPlayer(s,b.data(),b.size());++stats_.signalsSent;
         for(auto id:s.nearby){
             auto it=players_.find(id);if(it==players_.end())continue;
             Player& r=it->second;if(r.link)continue;
 #ifndef MUTANT_RELAY_RACE_REACH
             if(!r.shown.count(s.id)||apart(where(r),here)>bc::RaceReachMetres)continue;
 #endif
-            send_(r.address,b.data(),b.size());++stats_.signalsSent;}
+            sendPlayer(r,b.data(),b.size());++stats_.signalsSent;}
         return;}
     // A like, blood for a downed or caught player (BloodGive) and his game's answer (BloodGiven), or a carry's messages
     // (an ask within CarryReachMetres): one named player.
@@ -966,7 +1000,7 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
 #ifndef MUTANT_STATS_RELAY_LIKE
     if(config_.liked&&k.kind==bc::SignalKind::Like)config_.liked(s.id,k.target,k.serial);   // only an accepted like counts in the server's statistics (blood given is not a like)
 #endif
-    out.place=here;Buffer b=bc::encodeSignalled(out);send_(it->second.address,b.data(),b.size());++stats_.signalsSent;
+    out.place=here;Buffer b=bc::encodeSignalled(out);sendPlayer(it->second,b.data(),b.size());++stats_.signalsSent;
 }
 
 // ---- Cases changed (core/broadcast.h; docs/design/case-ledger.md, "The poke") --------------------------------------------
@@ -991,7 +1025,7 @@ void Relay::casePoke(Player& s,const bc::Signal& k,uint64_t now){
 #ifndef MUTANT_RELAY_POKE_REACH
         {const auto th=where(r);double d=0;for(int i=0;i<3;++i)d+=(th[i]-here[i])*(th[i]-here[i]);if(std::sqrt(d)>bc::CasePokeReachMetres)continue;}
 #endif
-        send_(r.address,b.data(),b.size());++stats_.signalsSent;++stats_.casePokesSent;}
+        sendPlayer(r,b.data(),b.size());++stats_.signalsSent;++stats_.casePokesSent;}
 }
 
 // ---- Hostile mode (core/broadcast.h; ../docs/reference/features/jobs.md, "Hostile mode") ------------------------------
@@ -1032,7 +1066,7 @@ void Relay::hostile(Player& s,const bc::Signal& k,uint64_t now){
 #endif
     s.hostile.push_back(now);++stats_.signals;
     if(k.kind!=bc::SignalKind::HostileAck)++stats_.hostileHits;else ++stats_.hostileAcks;
-    bc::Signal out=k;out.player=s.id;out.place=here;Buffer b=bc::encodeSignalled(out);send_(t.address,b.data(),b.size());++stats_.signalsSent;
+    bc::Signal out=k;out.player=s.id;out.place=here;Buffer b=bc::encodeSignalled(out);sendPlayer(t,b.data(),b.size());++stats_.signalsSent;
 }
 
 // ---- Fights with visitors (README.md, "The fight channel") ------------------------------------------------------------
@@ -1264,7 +1298,7 @@ void Relay::linkFightSend(Link& l,uint64_t target,Buffer b){
 }
 void Relay::fightSend(const Player& p,const Buffer& bytes){
     if(p.link){linkFightSend(links_[p.link-1],p.theirs,bytes);return;}
-    send_(p.address,bytes.data(),bytes.size());
+    sendPlayer(p,bytes.data(),bytes.size());
 }
 void Relay::fightAnnounce(Player& p){
     if(p.link||p.fightRoute||!p.fight.on)return;
@@ -1702,7 +1736,7 @@ void Relay::linkSignal(Link& l,const uint8_t* body,size_t n,uint64_t now){
 #ifndef MUTANT_LINK_SIGNAL_HIDDEN
             if(!r.shown.count(s.id))continue;
 #endif
-            send_(r.address,b.data(),b.size());++st.signalsSent;}
+            sendPlayer(r,b.data(),b.size());++st.signalsSent;}
         return;}
     auto it=players_.find(k.target);
 #ifndef MUTANT_LINK_SIGNAL_LIKE_ANY
@@ -1712,6 +1746,6 @@ void Relay::linkSignal(Link& l,const uint8_t* body,size_t n,uint64_t now){
     if(it==players_.end())return refuse();
 #endif
     s.signals.push_back(now);++st.signalsIn;
-    out.place=here;Buffer b=bc::encodeSignalled(out);send_(it->second.address,b.data(),b.size());++st.signalsSent;
+    out.place=here;Buffer b=bc::encodeSignalled(out);sendPlayer(it->second,b.data(),b.size());++st.signalsSent;
 }
 }

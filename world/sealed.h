@@ -5,13 +5,19 @@
 // Relay::receiveSealed with the player id the handshake proved and the source address reported with the delivery.
 //
 // Exact boundary of this step (not a secure relay yet):
-//   - Inbound only. Outbound relay datagrams (WELCOME, FRAME, ...) are not sealed here. No server default constructs
-//     this adapter, no command line selects it and no key is distributed, so nothing in the shipped server advertises
-//     secure relay traffic. A later step may seal the relay's `send` sink with the same session.
+//   - Inbound and, when the caller wires the relay's outbound seam, outbound. Relay::setSealedSender asks this adapter
+//     to seal every response to a slot bound by an authenticated session; send() uses that session's s2c key and next
+//     counter through the dispatcher, and returns false without sending when the session is missing/expired, the
+//     target is not the address its first authenticated DATA came from, or the payload cannot be sealed. A false must
+//     be dropped: the relay never falls back to plaintext for a sealed slot (WELCOME, FRAME, ROSTER, SHARE, a relay
+//     refusal, ...). The dispatcher's own handshake REPLY/REFUSE frames are not relay responses and keep their
+//     envelope. No server default constructs this adapter, no command line selects it and no key is distributed, so
+//     nothing in the shipped server advertises secure relay traffic.
 //   - No policy. The static key pair, credential validator, clock and randomness are supplied by the caller, as are the
 //     dispatcher's table bounds and timers. It selects no owner trust, invite, encryption policy, build/protocol pinning
 //     or roaming rule; a session's first authenticated DATA must be its inner HELLO and any later datagram from another
-//     source address is refused by Relay::receiveSealed (the adapter itself keeps no table).
+//     source address is refused by Relay::receiveSealed. The adapter keeps no table of its own: the dispatcher remembers
+//     the source address for the outbound check.
 //   - Limits are those already present: ds::dispatch::Config's bounded session table and replay cache, one session per
 //     player id, the pending/live timers, the envelope's 1..1200-byte inner datagram, and the relay's maxPlayers and
 //     broadcastRate. One session maps to one relay player slot by its authenticated id.
@@ -65,6 +71,19 @@ public:
                         deliver(player, from, data, size);
                     }) {
         if (!send_) throw std::invalid_argument("sealed: send");
+    }
+    // The callbacks below capture `this` and the class holds a Relay&; a copy or move would leave those callbacks
+    // pointing at the old object. The adapter is constructed in place and never copied or moved.
+    SealedRelay(const SealedRelay&) = delete;
+    SealedRelay& operator=(const SealedRelay&) = delete;
+    SealedRelay(SealedRelay&&) = delete;
+    SealedRelay& operator=(SealedRelay&&) = delete;
+    // Seal one relay response for the session bound to `playerId` (the dispatcher's s2c key and next counter) and
+    // send it through the same transport as the handshake replies. `to` must be the address its first authenticated
+    // DATA came from. False means nothing was sent: missing/expired session, another address, or a payload that does
+    // not seal. The caller (Relay::setSealedSender) must then drop the response, never send it in plaintext.
+    bool send(uint64_t playerId, const RelayAddress& to, const uint8_t* data, size_t size) {
+        return dispatch_.sendData(playerId, ds::dispatch::Address{to.ip, to.port}, data, size);
     }
     // True when the datagram is version 4 and was consumed here (even if the dispatcher refused it); false when the
     // caller should continue to the version 3/2 paths. With Relay::setSealedReceiver the relay calls this first, so a

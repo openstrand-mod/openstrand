@@ -9,8 +9,10 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstring>
+#include <functional>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 #define TEST_LABEL "sealed"
@@ -29,6 +31,12 @@ using ks::KeySize;
 using world::Relay;
 using world::RelayAddress;
 using world::RelayConfig;
+
+// The adapter's callbacks capture `this`; a copy or move would leave them pointing at the old object.
+static_assert(!std::is_copy_constructible_v<world::SealedRelay> && !std::is_copy_assignable_v<world::SealedRelay>,
+              "a SealedRelay must not be copied");
+static_assert(!std::is_move_constructible_v<world::SealedRelay> && !std::is_move_assignable_v<world::SealedRelay>,
+              "a SealedRelay must not be moved");
 
 static Key keyFrom(uint8_t seed) {
     Key k{};
@@ -140,11 +148,14 @@ struct Fixture {
     std::vector<std::pair<RelayAddress, Buffer>> relayOut;   // plaintext WELCOME/FRAME/... the relay sent
     std::vector<std::pair<RelayAddress, Buffer>> sealedOut;  // REPLY/REFUSE the dispatcher sent
 
-    explicit Fixture(size_t maxSessions = 8, uint32_t broadcastRate = 100) {
+    explicit Fixture(size_t maxSessions = 8, uint32_t broadcastRate = 100,
+                     std::function<void(RelayConfig&)> tweak = {}) {
         relayConfig.token = "plain-group";
         relayConfig.seed = 1;
         relayConfig.maxPlayers = 16;
         relayConfig.broadcastRate = broadcastRate;
+        relayConfig.flushMs = 0;   // a FRAME is sent as soon as it is filled, so a test needs no clock step
+        if (tweak) tweak(relayConfig);
         relay = std::make_unique<Relay>(relayConfig, [this](const RelayAddress& a, const uint8_t* d, size_t n) {
             relayOut.emplace_back(a, Buffer(d, d + n));
         });
@@ -184,6 +195,10 @@ struct Fixture {
         relay->setSealedReceiver([this](const RelayAddress& a, const uint8_t* d, size_t n, uint64_t t) {
             sealed->receive(a, d, n, t);
         });
+        // The opt-in outbound seam: responses to a sealed slot go back through the adapter, never the plaintext sink.
+        relay->setSealedSender([this](uint64_t id, const RelayAddress& a, const uint8_t* d, size_t n) {
+            return sealed->send(id, a, d, n);
+        });
     }
     // The handshake takes the injected clock from receive(), so `now` must be the same for the client's P1.
     bool connect(Client& client, uint64_t playerId, const RelayAddress& from, const std::string& token = "") {
@@ -212,6 +227,194 @@ struct Fixture {
 
 static const RelayAddress Address1{0x0a000001u, 40000};
 static const RelayAddress Address2{0x0a000002u, 40001};
+static const RelayAddress Address3{0x0a000003u, 40002};
+
+// Opens every new sealed DATA datagram addressed to `to` with that client's session, in order, so its replay window
+// stays in step with the server's counters. Returns the inner datagrams; fills `counters` with the DATA counters.
+static std::vector<Buffer> drainSealed(Fixture& f, Client& c, const RelayAddress& to, size_t& from,
+                                       std::vector<uint64_t>* counters = nullptr) {
+    std::vector<Buffer> out;
+    while (from < f.sealedOut.size()) {
+        const auto& [address, bytes] = f.sealedOut[from++];
+        if (!(address == to)) continue;
+        sl::Frame frame{};
+        REQUIRE(sl::parse(bytes.data(), bytes.size(), frame) == sl::Error::None);
+        CHECK(frame.header.kind == sl::Kind::Data);
+        if (counters) counters->push_back(frame.header.counter);
+        Buffer inner;
+        REQUIRE(ss::open(c.session, bytes.data(), bytes.size(), inner) == ss::Error::None);
+        out.push_back(std::move(inner));
+    }
+    return out;
+}
+
+static size_t sealedTo(const Fixture& f, size_t from, const RelayAddress& to) {
+    size_t n = 0;
+    for (size_t i = from; i < f.sealedOut.size(); ++i)
+        if (f.sealedOut[i].first == to) ++n;
+    return n;
+}
+
+static bool carriesUpdateFrom(const std::vector<Buffer>& inners, uint64_t source) {
+    for (const auto& bytes : inners) {
+        bc::Message m;
+        if (bc::parse(bytes.data(), bytes.size(), m) != ds::relay::Error::None || m.type != bc::Type::Frame) continue;
+        for (const auto& u : m.frame.entries)
+            if (u.player == source) return true;
+    }
+    return false;
+}
+
+static bool countersContiguous(const std::vector<uint64_t>& counters) {
+    if (counters.empty()) return false;
+    for (size_t i = 0; i < counters.size(); ++i)
+        if (counters[i] != i + 1) return false;
+    return true;
+}
+
+// Two sealed clients at two addresses: WELCOME and the relay's other responses go back sealed, on each session's own
+// counter, and an update one publishes reaches the other. Nothing for either sealed slot goes to the plaintext sink.
+static void outboundTwoClientRoundTrip() {
+    Fixture f;
+    Client a(f.serverPublic, 20, 0x10101010), b(f.serverPublic, 21, 0x20202020);
+    REQUIRE(f.connect(a, 30, Address1));
+    REQUIRE(f.connect(b, 31, Address2));
+    size_t markA = f.sealedOut.size(), markB = f.sealedOut.size();
+    std::vector<uint64_t> countersA, countersB;
+
+    REQUIRE(f.sendInner(a, Address1, helloInner(30, "", {0, 0, 0})));
+    const auto welcomeA = drainSealed(f, a, Address1, markA, &countersA);
+    REQUIRE(welcomeA.size() == 1);
+    bc::Message m;
+    REQUIRE(bc::parse(welcomeA[0].data(), welcomeA[0].size(), m) == ds::relay::Error::None);
+    CHECK(m.type == bc::Type::Welcome && m.welcome.base.id == 30);
+
+    // B joins next to A: B's WELCOME is sealed to B and A is told of him (a ROSTER, also sealed).
+    REQUIRE(f.sendInner(b, Address2, helloInner(31, "", {0, 0, 0})));
+    const auto welcomeB = drainSealed(f, b, Address2, markB, &countersB);
+    bool sawWelcomeB = false;
+    for (const auto& bytes : welcomeB) {
+        bc::Message w;
+        if (bc::parse(bytes.data(), bytes.size(), w) == ds::relay::Error::None && w.type == bc::Type::Welcome &&
+            w.welcome.base.id == 31)
+            sawWelcomeB = true;
+    }
+    CHECK(sawWelcomeB);
+    drainSealed(f, a, Address1, markA, &countersA);   // A's ROSTER and any state, opening in order.
+
+    // A publishes; B receives it as a sealed FRAME. B publishes; A receives it. Both addresses work in both ways.
+    markB = f.sealedOut.size();
+    REQUIRE(f.sendInner(a, Address1, publishInner(30, 1, f.now, {0, 0, 0})));
+    CHECK(carriesUpdateFrom(drainSealed(f, b, Address2, markB, &countersB), 30));
+    markA = f.sealedOut.size();
+    REQUIRE(f.sendInner(b, Address2, publishInner(31, 2, f.now, {0, 0, 0})));
+    CHECK(carriesUpdateFrom(drainSealed(f, a, Address1, markA, &countersA), 31));
+
+    // Every response to a session used the next counter of that session: 1, 2, 3, ...
+    CHECK(countersContiguous(countersA));
+    CHECK(countersContiguous(countersB));
+    // The relay never sent a sealed slot's datagram down the plaintext sink.
+    for (const auto& [to, bytes] : f.relayOut) CHECK(!(to == Address1 || to == Address2));
+}
+
+// No response to a sealed slot is ever plaintext: a wrong address, a missing/expired session and a payload that does
+// not seal all drop, and a relay response after the session expired is dropped (the relay slot is still there).
+static void outboundRefusesAndDropsWithoutPlaintext() {
+    Fixture f(8, 100, [](RelayConfig& c) { c.timeoutMs = 600000; });
+    Client a(f.serverPublic, 30, 0x30303030);
+    REQUIRE(f.connect(a, 40, Address1));
+    size_t mark = f.sealedOut.size();
+    REQUIRE(f.sendInner(a, Address1, helloInner(40, "", {0, 0, 0})));   // the mark advances below
+    REQUIRE(drainSealed(f, a, Address1, mark).size() == 1);   // the WELCOME
+
+    const std::vector<uint8_t> payload{1, 2, 3};
+    size_t sent = f.sealedOut.size();
+    CHECK(!f.sealed->send(40, Address2, payload.data(), payload.size()));   // not the session's source
+    CHECK(f.sealedOut.size() == sent && f.sealed->dispatchStats().outboundWrongSource == 1);
+    CHECK(!f.sealed->send(9999, Address1, payload.data(), payload.size()));   // no session
+    CHECK(f.sealedOut.size() == sent && f.sealed->dispatchStats().outboundNoSession == 1);
+    std::vector<uint8_t> big(sl::MaxInner + 1, 0x5a);
+    CHECK(!f.sealed->send(40, Address1, big.data(), big.size()));   // the payload does not seal
+    CHECK(f.sealedOut.size() == sent && f.sealed->dispatchStats().outboundFailed == 1);
+
+    // Expire the dispatcher session only; the relay slot stays (its timeout is much longer).
+    f.now += 15000;
+    f.sealed->tick(f.now);
+    CHECK(f.sealed->sessions() == 0 && f.relay->known(40));
+    const auto before = f.sealed->dispatchStats().outboundNoSession;
+    Client b(f.serverPublic, 31, 0x31313131);
+    REQUIRE(f.connect(b, 41, Address2));
+    size_t markA = f.sealedOut.size(), markB = f.sealedOut.size();
+    REQUIRE(f.sendInner(b, Address2, helloInner(41, "", {0, 0, 0})));
+    CHECK(!drainSealed(f, b, Address2, markB).empty());   // the new session's WELCOME is sealed
+    CHECK(sealedTo(f, markA, Address1) == 0);             // nothing sealed to the old slot
+    CHECK(f.sealed->dispatchStats().outboundNoSession > before);
+    CHECK(f.relay->stats().sealedDropped > 0);            // the relay tried to tell the old slot and dropped it
+    for (const auto& [to, bytes] : f.relayOut) CHECK(!(to == Address1));   // and never in plaintext
+}
+
+// A relay-level refusal to an authenticated sealed HELLO is sealed too, never plaintext.
+static void sealedOriginRefusalIsSealed() {
+    Fixture f(8, 100, [](RelayConfig& c) {
+        c.pinBuild = true;
+        c.game = 1;   // the sealed client's HELLO says 13300582
+    });
+    Client c(f.serverPublic, 32, 0x32323232);
+    REQUIRE(f.connect(c, 50, Address1));
+    size_t mark = f.sealedOut.size();
+    REQUIRE(f.sendInner(c, Address1, helloInner(50, "", {0, 0, 0})));
+    const auto refused = drainSealed(f, c, Address1, mark);
+    REQUIRE(refused.size() == 1);
+    bc::Message m;
+    REQUIRE(bc::parse(refused[0].data(), refused[0].size(), m) == ds::relay::Error::None);
+    CHECK(m.type == bc::Type::Refused && m.refused.reason == bc::Refusal::Build);
+    CHECK(!f.relay->known(50) && f.relay->stats().refused == 1);
+    for (const auto& [to, bytes] : f.relayOut) CHECK(!(to == Address1));
+}
+
+// A plaintext player (version 2, the legacy listener) is unaffected: its answers still use the plaintext sink, and a
+// sealed client's answers still use the adapter. The two paths do not cross.
+static void legacyPlaintextPlayerKeepsThePlainSink() {
+    Fixture f;
+    Client a(f.serverPublic, 35, 0x35353535);
+    REQUIRE(f.connect(a, 70, Address1));
+    size_t mark = f.sealedOut.size();
+    REQUIRE(f.sendInner(a, Address1, helloInner(70, "", {0, 0, 0})));
+    REQUIRE(drainSealed(f, a, Address1, mark).size() == 1);
+    const size_t plainMark = f.relayOut.size();
+    const auto plain = helloInner(71, "plain-group", {0, 0, 0});
+    f.relay->receive(Address3, plain.data(), plain.size(), f.now);
+    CHECK(f.relay->known(71));
+    bool welcome = false;
+    for (size_t i = plainMark; i < f.relayOut.size(); ++i) {
+        bc::Message m;
+        const auto& [to, bytes] = f.relayOut[i];
+        if (to == Address3 && bc::parse(bytes.data(), bytes.size(), m) == ds::relay::Error::None &&
+            m.type == bc::Type::Welcome && m.welcome.base.id == 71)
+            welcome = true;
+    }
+    CHECK(welcome);
+    CHECK(f.relay->stats().sealedReceived == 1);   // the plaintext HELLO never reached the adapter
+    CHECK(sealedTo(f, 0, Address3) == 0);         // and nothing to the plaintext player was sealed
+}
+
+// An authenticated second id from a sealed slot's address cannot take (replace, cross) that slot.
+static void secondAuthenticatedIdCannotTakeSealedAddress() {
+    Fixture f;
+    Client a(f.serverPublic, 33, 0x33333333), b(f.serverPublic, 34, 0x34343434);
+    REQUIRE(f.connect(a, 60, Address1));
+    REQUIRE(f.sendInner(a, Address1, helloInner(60, "", {0, 0, 0})));
+    REQUIRE(f.relay->known(60));
+    REQUIRE(f.connect(b, 61, Address1));   // the same address, a different handshake and player id
+    const auto crossed = f.relay->stats().sealedCrossed;
+    const size_t mark = f.sealedOut.size();
+    REQUIRE(f.sendInner(b, Address1, helloInner(61, "", {0, 0, 0})));
+    CHECK(f.relay->stats().sealedCrossed == crossed + 1);
+    CHECK(f.relay->known(60) && !f.relay->known(61));
+    CHECK(f.relay->players() == 1);
+    CHECK(sealedTo(f, mark, Address1) == 0);   // no WELCOME or other response for the second id
+    for (const auto& [to, bytes] : f.relayOut) CHECK(!(to == Address1));
+}
 
 // The dispatcher authenticates the player; the inner HELLO binds it to a relay slot although its token is wrong.
 static void helloBindsAndIgnoresInnerToken() {
@@ -220,6 +423,7 @@ static void helloBindsAndIgnoresInnerToken() {
     REQUIRE(f.connect(c, 7, Address1));
     CHECK(f.validatorCalls == 1 && f.lastPlayer == 7);
     CHECK(f.sealed->sessions() == 1 && f.sealed->dispatchStats().pending == 1);
+    size_t mark = f.sealedOut.size();
     CHECK(f.sendInner(c, Address1, helloInner(7, "not-the-relay-token", {1, 0, 2})));
     CHECK(f.sealed->live() == 1);
     CHECK(f.relay->known(7));
@@ -227,13 +431,14 @@ static void helloBindsAndIgnoresInnerToken() {
     CHECK(f.relay->stats().sealedReceived == 1 && f.relay->stats().sealedSpoofed == 0);
     CHECK(f.sealed->stats().delivered == 1);
     bool welcome = false;
-    for (const auto& [to, bytes] : f.relayOut) {
+    for (const auto& bytes : drainSealed(f, c, Address1, mark)) {
         bc::Message m;
         if (bc::parse(bytes.data(), bytes.size(), m) == ds::relay::Error::None && m.type == bc::Type::Welcome &&
-            m.welcome.base.id == 7 && to == Address1)
+            m.welcome.base.id == 7)
             welcome = true;
     }
     CHECK(welcome);
+    for (const auto& [to, bytes] : f.relayOut) CHECK(!(to == Address1));   // and never plaintext
 }
 
 // The relay's opt-in seam routes version 4 to the adapter: an INIT written to Relay::receive is answered, not malformed.
@@ -410,6 +615,11 @@ int main() {
         sessionAndRateLimits();
         v3AndV2StayOnTheOldListener();
         credentialRefused();
+        outboundTwoClientRoundTrip();
+        outboundRefusesAndDropsWithoutPlaintext();
+        sealedOriginRefusalIsSealed();
+        legacyPlaintextPlayerKeepsThePlainSink();
+        secondAuthenticatedIdCannotTakeSealedAddress();
         if (failures) {
             std::fprintf(stderr, "sealed adapter tests failed: %u\n", failures);
             return 1;

@@ -692,6 +692,71 @@ static void sourceReportedNotDecided() {
     check_msg(d.isLive(p2.serverIndex), "the session is independent of the source address");
 }
 
+static void responsesSealedToTheBoundSource() {
+    // A response goes back only to the address the session's first authenticated DATA came from, sealed with the
+    // session's s2c key and its own counter. A missing session, another address or a payload that cannot be sealed
+    // produces no datagram at all: the dispatcher has no plaintext fallback.
+    Fixture fx;
+    dp::Dispatcher d(config(), fx.hooks(), fx.sendHook(), fx.deliverHook());
+    Client client(ServerPublic, keyFrom(81), 0x2e2e2e2e);
+    const dp::Address bound = address(7000);
+    const auto reply = initAndReply(d, fx, client, makeP1(0x1234, "token", fx.now), bound);
+    REQUIRE(reply.size() == sl::ReplySize);
+    client.acceptReply(reply);
+    REQUIRE(client.ready);
+    const auto data = client.sealInnerAt(1, {0x11});
+    const size_t deliveredBefore = fx.delivered.size();
+    d.receive(bound, data.data(), data.size());
+    REQUIRE(fx.delivered.size() == deliveredBefore + 1);
+
+    // The first response is a DATA frame naming the client's index with counter 1, and the client opens it.
+    const std::vector<uint8_t> first{0x21, 0x22, 0x23};
+    const size_t before = fx.sent.size();
+    CHECK(d.sendData(0x1234, bound, first.data(), first.size()));
+    REQUIRE(fx.sent.size() == before + 1);
+    CHECK(fx.sent.back().first == bound);
+    sl::Frame frame{};
+    REQUIRE(sl::parse(fx.sent.back().second.data(), fx.sent.back().second.size(), frame) == sl::Error::None);
+    CHECK(frame.header.kind == sl::Kind::Data && frame.header.index == client.ci && frame.header.counter == 1);
+    sl::Buffer opened;
+    CHECK(ss::open(client.session, fx.sent.back().second.data(), fx.sent.back().second.size(), opened) ==
+          ss::Error::None);
+    CHECK(opened == first);
+    // The same server datagram is a replay to the client, and the next response uses the next counter.
+    sl::Buffer again;
+    CHECK(ss::open(client.session, fx.sent.back().second.data(), fx.sent.back().second.size(), again) ==
+          ss::Error::Replay);
+
+    const std::vector<uint8_t> second{0x31, 0x32};
+    CHECK(d.sendData(0x1234, bound, second.data(), second.size()));
+    REQUIRE(fx.sent.size() == before + 2);
+    REQUIRE(sl::parse(fx.sent.back().second.data(), fx.sent.back().second.size(), frame) == sl::Error::None);
+    CHECK(frame.header.counter == 2);
+    CHECK(ss::open(client.session, fx.sent.back().second.data(), fx.sent.back().second.size(), opened) ==
+          ss::Error::None);
+    CHECK(opened == second);
+
+    // No session for that player: nothing at all, not plaintext.
+    size_t sent = fx.sent.size();
+    CHECK(!d.sendData(0x9999, bound, first.data(), first.size()));
+    CHECK(fx.sent.size() == sent && d.stats().outboundNoSession == 1);
+    // Another address than the session's first authenticated DATA: refused.
+    CHECK(!d.sendData(0x1234, address(7001), first.data(), first.size()));
+    CHECK(fx.sent.size() == sent && d.stats().outboundWrongSource == 1);
+    // A payload that cannot be sealed is dropped and does not consume a counter.
+    std::vector<uint8_t> big(sl::MaxInner + 1, 0x5a);
+    CHECK(!d.sendData(0x1234, bound, big.data(), big.size()));
+    CHECK(fx.sent.size() == sent && d.stats().outboundFailed == 1);
+    const std::vector<uint8_t> third{0x41};
+    CHECK(d.sendData(0x1234, bound, third.data(), third.size()));
+    REQUIRE(fx.sent.size() == sent + 1);
+    REQUIRE(sl::parse(fx.sent.back().second.data(), fx.sent.back().second.size(), frame) == sl::Error::None);
+    CHECK(frame.header.counter == 3);
+    CHECK(ss::open(client.session, fx.sent.back().second.data(), fx.sent.back().second.size(), opened) ==
+          ss::Error::None);
+    CHECK(opened == third);
+}
+
 int main() {
     appendixVector();
     lifecycleAndSizes();
@@ -709,6 +774,7 @@ int main() {
     timers();
     dataRefusals();
     sourceReportedNotDecided();
+    responsesSealedToTheBoundSource();
     if (failures) {
         std::fprintf(stderr, "dispatch: %u failure(s)\n", failures);
         return 1;

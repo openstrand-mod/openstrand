@@ -14,7 +14,7 @@ make -C world swarm-test            # 30-player in-process group-feature stress 
 make -C world directory-test        # directory protocol protections and mutants, no sockets
 make -C world directory-socket-test # directory registration, placement and region group with real servers, no game
 make -C world region-link-test      # presence links added while running (a region's servers), with mutants through test_mutants.py
-make -C world wtest-sealed-test     # the opt-in version 4 adapter over the core dispatcher and the relay, no socket
+make -C world wtest-sealed-test     # the version 4 adapter over the dispatcher and relay, no socket
 ```
 
 `mod/swarm.cpp` (`make -C mod build/coop-swarm`) runs stand-in players against a live relay; options and measurements

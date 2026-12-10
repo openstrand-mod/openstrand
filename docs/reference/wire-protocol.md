@@ -854,8 +854,12 @@ headers expose no protection-disabling API.
 - **Sealed relay adapter (opt in, in development):** `make -C world sealed-test` drives `sealed.h`, the server-side
   boundary that routes an authenticated dispatcher delivery into the existing relay's player slots: the handshake's
   player id binds through the inner HELLO without its token, other named ids are refused, a session does not roam,
-  plaintext cannot take a sealed slot, and the version 3 presence/version 2 broadcast listeners are untouched. No server
-  default selects it; outbound sealing, key distribution and the `--relay-secure` policy are later decisions.
+  plaintext cannot take a sealed slot, an authenticated second id cannot replace one through its address, and the
+  version 3 presence/version 2 broadcast listeners are untouched. With the relay's opt-in `setSealedSender` seam every
+  response to a sealed slot (WELCOME, ROSTER, FRAME, SHARE, SIGNALLED, a relay refusal) is sealed with that session's
+  s2c key and next counter; a missing or expired session, a source address other than the session's first
+  authenticated DATA or a payload that does not seal drops the response, never plaintext. No server default selects it;
+  key distribution, invites, encryption policy and the `--relay-secure` policy are later decisions.
 
 ### Adapter integration checklist
 

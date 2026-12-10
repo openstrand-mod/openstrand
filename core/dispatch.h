@@ -24,6 +24,9 @@
 //     at its first authenticated DATA.
 //   - tick: pending sessions past pendingMs and live sessions silent for sessionTimeoutMs are dropped; so are expired
 //     cache entries. Both tables and the cache are bounded.
+//   - sendData: a caller's response is sealed with the session's s2c key and next counter and sent only to the
+//     address of that session's first authenticated DATA. A missing/expired session, another address or a payload that
+//     cannot be sealed returns false and sends nothing; the dispatcher has no plaintext fallback.
 // Failures are counted and dropped unless the design answers a REFUSE (clock, in use, full). Everything here is
 // game-free and header-only.
 #include "handshake.h"
@@ -84,6 +87,8 @@ struct Stats {
     uint64_t unknownIndex = 0, authFailed = 0, replay = 0, badData = 0;
     uint64_t delivered = 0, deliveredBytes = 0, expired = 0;
     uint64_t replySent = 0, refuseSent = 0;
+    uint64_t outbound = 0, outboundBytes = 0;   // DATA responses sealed to a session
+    uint64_t outboundNoSession = 0, outboundWrongSource = 0, outboundFailed = 0;
 };
 
 class Dispatcher {
@@ -130,7 +135,67 @@ public:
         }
     }
 
-    // Drops timed-out pending/live sessions and expired client keys. Call a few times a second.
+    // Seal one relay response to the session that `playerId` owns, with that session's s2c key and its next counter,
+    // in the version 4 DATA envelope. `to` must be the address of the session's first authenticated DATA. Returns
+    // false and writes nothing when the session is missing (never established or expired), the address is another
+    // one, or the inner datagram cannot be sealed (empty or over the inner limit). It never sends plaintext, so a
+    // caller that gets false must drop the response rather than fall back.
+    bool sendData(uint64_t playerId, const Address& to, const uint8_t* inner, size_t size) {
+        const auto player = playerIndex_.find(playerId);
+#ifndef MUTANT_DISPATCH_SEND_NO_SESSION
+        if (player == playerIndex_.end()) {
+            ++stats_.outboundNoSession;
+            return false;
+        }
+#else
+        // The mutant falls back to plaintext when no session exists.
+        if (player == playerIndex_.end()) {
+            send_(to, inner, size);
+            ++stats_.outbound;
+            stats_.outboundBytes += size;
+            return true;
+        }
+#endif
+        const auto found = sessions_.find(player->second);
+        if (found == sessions_.end()) {
+            ++stats_.outboundNoSession;
+            return false;
+        }
+        Entry& entry = found->second;
+#ifndef MUTANT_DISPATCH_SEND_ADDRESS
+        if (!entry.haveSource || !(entry.source == to)) {
+            ++stats_.outboundWrongSource;
+            return false;
+        }
+#endif
+#ifdef MUTANT_DISPATCH_SEND_PLAINTEXT
+        // The mutant sends the inner datagram in plaintext instead of sealing it.
+        send_(to, inner, size);
+        ++stats_.outbound;
+        stats_.outboundBytes += size;
+        return true;
+#else
+        seal::Buffer frame;
+        if (session::seal(entry.session, inner, size, frame) != session::Error::None) {
+#ifdef MUTANT_DISPATCH_SEND_FAIL_PLAINTEXT
+            // The mutant falls back to plaintext when sealing fails.
+            send_(to, inner, size);
+            ++stats_.outbound;
+            stats_.outboundBytes += size;
+            return true;
+#else
+            ++stats_.outboundFailed;
+            return false;
+#endif
+        }
+        send_(to, frame.data(), frame.size());
+        ++stats_.outbound;
+        stats_.outboundBytes += frame.size();
+        return true;
+#endif
+    }
+
+    // Drops timed-out pending/live sessions and expired client keys. Call it a few times a second.
     void tick() {
         const uint64_t now = hooks_.now();
         for (auto it = sessions_.begin(); it != sessions_.end();) {
@@ -182,6 +247,11 @@ private:
         uint64_t player = 0;
         uint64_t lastSeen = 0;
         bool live = false;
+        // The source address of this session's first authenticated DATA. It is kept only so a response can be sealed
+        // back to the address the session proved itself from; it is not a roaming decision, and a later datagram from
+        // another address is still delivered or refused by the caller.
+        Address source{};
+        bool haveSource = false;
     };
 
     static void writeHeader(uint8_t* p, seal::Kind kind, uint32_t index, uint64_t counter) {
@@ -451,6 +521,10 @@ private:
             entry.live = true;
             ++stats_.established;
 #endif
+        }
+        if (!entry.haveSource) {
+            entry.source = from;
+            entry.haveSource = true;
         }
         entry.lastSeen = now;
         ++stats_.delivered;
