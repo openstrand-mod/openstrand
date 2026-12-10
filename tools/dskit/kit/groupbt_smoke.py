@@ -3,13 +3,15 @@
 Two copies on openstrand-server (friends rules), Episode 3 save, each its own account, group_enemies on. Both porters go to the
 BT area at 668,252; the host has rain placed (test command `rain 900`): the shared timefall rains on the visitor too, and the
 area is active in both; the host destroys the nearest gazer (test command `gazer 1`): it is gone in the visitor's game. Both
-alive, no fault records, real saves unchanged, slots verify."""
+alive, no fault records, real saves unchanged, slots verify. GROUPBT_GAZER_WATCH=1 also checks the watcher install,
+death edge and removal on the host."""
 import json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 N = __import__('kitenv').N + ''; DS = __import__('kitenv').DS + ''; TOOLS = Path(__import__('kitenv').TOOLS); W = Path(__import__('kitenv').W)
 LAB = __import__('kitenv').LAB; EV = Path(N + '-live'); PY = list(__import__('kitenv').WINPY)
 base = sys.argv[1]; report = {'tag': base}; ok = True; t0 = time.time()
+GAZER_WATCH = os.environ.get('GROUPBT_GAZER_WATCH') == '1'
 PORT = 47937; RPORT = 47938; KEY = 'gb' + re.sub(r'\W', '', base)
 RUN = __import__('kitenv').run_dir(f'gb-{base}')
 tag = base + 'a'
@@ -91,9 +93,17 @@ try:
     time.sleep(20); ds(0, 'cmd', 'puppet.cargo', 'rain', '900')
     check('rain_reaches_visitor', bool(until(lambda: re.search(r"others' rain placed here [1-9]", log(1)), 90, 3)))
     time.sleep(15)
+    if GAZER_WATCH:
+        ds(0, 'cmd', 'puppet.cargo', 'gazerwatch', '1')
+        check('gazer_watch_on', bool(until(lambda: 'GAZERWATCH on: death edges recorded' in log(0), 20)))
     ds(0, 'cmd', 'puppet.cargo', 'gazer', '1')
     check('gazer_told', bool(until(lambda: 'BT a gazer was destroyed here -> server' in log(0), 20)))
     check('gazer_destroyed_in_visitor', bool(until(lambda: 'BT another player destroyed a gazer' in log(1), 30)))
+    if GAZER_WATCH:
+        check('gazer_watch_death', bool(until(lambda: 'GAZERWATCH death id ' in log(0), 20)))
+        ds(0, 'cmd', 'puppet.cargo', 'gazerwatch', '0')
+        check('gazer_watch_off', bool(until(lambda: 'GAZERWATCH off: the update detour is back' in log(0), 20)))
+        report['gazer_watch_lines'] = [line for line in log(0).splitlines() if line.startswith('GAZERWATCH')][-6:]
     report['bt_lines_s1'] = [l for l in log(1).splitlines() if l.startswith(('BT', 'RAIN', 'ENEMY'))][-8:]
     report['bt_lines_s0'] = [l for l in log(0).splitlines() if l.startswith(('BT', 'RAIN', 'ENEMY'))][-8:]
     check('alive', ds(0, 'alive') == 'True' and ds(1, 'alive') == 'True')
