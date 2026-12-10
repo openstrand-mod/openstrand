@@ -935,17 +935,23 @@ void Runner::running(const Sample& s,Out& out){
     // The replay: an armed trap the track never left the world for (the room never opened, or the replay fired it
     // where the game did not) is dropped after ArenaRoomMs.
     if(trust_&&arena_.step&&s.ms>arena_.askedAt+ArenaRoomMs)arena_={};
-    // A boss trap's catcher (the open-world spawner): awaited, fighting, then gone with no game over: beaten. An arena
-    // trap's titan or whale: beaten only by its life (ArenaBeatenPercent), read while it fights or as its fight ends.
+    // A boss trap's catcher (the open-world spawner): awaited, fighting, then gone with no game over: beaten (unless
+    // annihilated by the catcher notify feed). An arena trap's titan or whale: beaten by its life (ArenaBeatenPercent) or
+    // by a matched Defeat from the catcher notify feed (never when annihilated).
     if(!watched_.empty()&&state_==State::Running){
         for(size_t i=0;i<watched_.size();){
             Trap& trap=watched_[i];bool drop=false;
             std::optional<bool> fight=s.fight;std::optional<float> life=s.bossLife;
+            CatchOutcome outcome=s.fightOutcome;
 #ifndef MUTANT_JOB_TRAP_PER_FIGHT
-            if(trap.arena)if(auto x=s.arenas.find(arenaKey(trap.trigger,trap.boss));x!=s.arenas.end()){fight=x->second.fight;life=x->second.life;}   // its own fight id's
+            if(trap.arena)if(auto x=s.arenas.find(arenaKey(trap.trigger,trap.boss));x!=s.arenas.end()){fight=x->second.fight;life=x->second.life;outcome=x->second.outcome;}   // its own fight id's
 #endif
             const std::string who=trap.arena?trap.boss:std::string("catcher");
             if(trap.arena&&life)trap.life=life;
+            // Latch a matched catch-feed outcome only once this trap's fight is observed active (never before it spawns).
+            if(trap.fighting||(fight&&*fight)){
+                if(outcome==CatchOutcome::Annihilated)trap.outcome=CatchOutcome::Annihilated;
+                else if(outcome==CatchOutcome::Defeated&&trap.outcome!=CatchOutcome::Annihilated)trap.outcome=CatchOutcome::Defeated;}
             // A trigger's defeat is done when its last trap is beaten and none of its traps left unbeaten.
             auto beaten=[&]{bool sibling=false;for(size_t j=0;j<watched_.size();++j)if(j!=i&&watched_[j].trigger==trap.trigger)sibling=true;
                 if(!sibling&&!unbeaten_.count(trap.trigger))beaten_.insert(trap.trigger);
@@ -954,12 +960,29 @@ void Runner::running(const Sample& s,Out& out){
             else if(s.flagsKnown&&(s.flags&FlagGameOver)){end(State::Failed,"the "+who+" won",s.ms,out);return;}
             else if(fight&&*fight){trap.fighting=true;
 #ifndef MUTANT_JOB_ARENA_LIFE
-                if(trap.arena&&trap.life&&*trap.life<=ArenaBeatenPercent)beaten();
+                if(trap.arena
+#ifndef MUTANT_JOB_CATCHFEED_ANNIHILATE_BEATS
+                    &&trap.outcome!=CatchOutcome::Annihilated
+#endif
+                    &&((trap.life&&*trap.life<=ArenaBeatenPercent)
+#ifndef MUTANT_JOB_CATCHFEED_DEFEAT_IGNORED
+                    ||trap.outcome==CatchOutcome::Defeated
+#endif
+                ))beaten();
 #endif
             }
             else if(trap.fighting&&fight&&!*fight){
+#ifndef MUTANT_JOB_CATCHFEED_ANNIHILATE_BEATS
+                if(trap.outcome==CatchOutcome::Annihilated){
+                    drop=true;unbeaten_.insert(trap.trigger);out.notes.push_back({"The "+who+" caused a voidout: not beaten. "+job_.name+" goes on.",true});}
+                else
+#endif
 #ifndef MUTANT_JOB_ARENA_LIFE
-                if(trap.arena&&!(trap.life&&*trap.life<=ArenaBeatenPercent)){
+                if(trap.arena&&!(trap.life&&*trap.life<=ArenaBeatenPercent)
+#ifndef MUTANT_JOB_CATCHFEED_DEFEAT_IGNORED
+                    &&trap.outcome!=CatchOutcome::Defeated
+#endif
+                ){
                     char b[48];if(trap.life)std::snprintf(b,sizeof b," with %.0f%% of its life",double(*trap.life));else std::snprintf(b,sizeof b," (its life not read)");
                     drop=true;unbeaten_.insert(trap.trigger);out.notes.push_back({"The "+who+" left the fight"+b+": not beaten. "+job_.name+" goes on.",true});}
                 else
@@ -1206,6 +1229,11 @@ void Runner::fire(unsigned t,Out& out){
         default:out.actions.push_back({t,a,false,0,stage_});break;
         }
     }
+}
+void Runner::resetCatchOutcomes(){
+#ifndef MUTANT_JOB_CATCHFEED_OUTCOME_KEPT
+    for(auto& trap:watched_)trap.outcome=CatchOutcome::Unknown;
+#endif
 }
 void Runner::trapRefused(unsigned t,const std::string& why,Out& out,const std::string& boss){
     auto it=std::find_if(watched_.begin(),watched_.end(),[&](const Trap& x){return x.trigger==t&&(boss.empty()||x.boss==boss);});

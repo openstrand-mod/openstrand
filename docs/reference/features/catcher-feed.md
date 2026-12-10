@@ -7,11 +7,10 @@ reference. Paths are relative to the repository root; a file name without a fold
 
 Configuration: `catch_feed`.
 
-The feed (`catchfeed.h`) has no player-visible effect. It tells the rest of the mod when a catcher fight starts and ends,
-for jobs and for the story-boss and fight authority; each of those needs its own consumer, which does not exist yet.
-It is capture only: the mod writes nothing to the game except one jump at the entry of the game's catcher notify
-(`0x2a1c0e0`), which queues the event and calls the original. On by default with the game provider and `game_thread`;
-`"catch_feed": false` keeps the jump out, and a config that asks for it without them is refused.
+The feed (`catchfeed.h`) has no new player-visible native effect: it stays capture only, writing nothing to the game except
+one jump at the entry of the game's catcher notify (`0x2a1c0e0`), which queues the event and calls the original. On by
+default with the game provider and `game_thread`; `"catch_feed": false` keeps the jump out and leaves every consumer on
+its record/life fallback, and a config that asks for it without them is refused.
 
 Two sources feed one set of edges every tick:
 
@@ -35,13 +34,36 @@ Edge rules (`Feed::step`, pure):
 
 Consumers call `Runtime::listenCatchEdges` with a function taking a `mod::catchfeed::Edge` (kind, id, type, source,
 `late`, `defeated`, `annihilated`, territory UUID); it runs on the game thread, in order. The id is this game's own; the
-cross-game identity of a catcher is `catcherKey` in `bts.h` (territory UUID, type, `nth`).
+cross-game identity of a catcher is `catcherKey` in `bts.h` (territory UUID, type, `nth`). On a load or world change
+(catcher manager or porter change), the feed drains stale notifies and resets tracked ids and consumer outcomes so old
+actor ids never match another world.
+
+Wired consumers (all use existing authority/session ids and wire formats; plain `Gone` without `Defeat` or `Annihilate`
+leaves existing record, cleared-sphere and life fallbacks in place):
+
+- **Fights with visitors (`fights.h`).** Matches edges strictly against the active fight's tracked catcher record ids.
+  When every tracked catcher is defeated and the fight ends, the owner resolves `Phase::Cleared` immediately (even on a
+  one-shot kill from above `KillLife` or before the cleared sphere appears) and a visitor reports `killed` on its own
+  copy. An `Annihilate` on any tracked catcher overrides `Defeat` and resolves `Phase::Lost` without waiting `ClearWaitMs`.
+- **Story bosses (`storyboss.h`).** Matches edges strictly against tracked BT story boss catcher record ids (never human
+  bosses Higgs or Cliff). When every tracked catcher is defeated and no active catcher remains (including when
+  `BossBattle` lingers into the ending cutscene), the owner posts `Phase::Defeated` immediately without waiting
+  `MisreadGraceMs` or falling through to an unknown-boss refusal. An `Annihilate` never credits defeat.
+- **Jobs (`jobs.h`, `catchfeed.h` `OutcomeTracker`).** Matches edges by low 21-bit local actor id against the active
+  arena boss trap (`arenaFightId`) or open-world catcher trap (`spawnMade.fight`). A matched `Defeat` beats an arena
+  titan/whale trap even if the 500 ms life poll missed the final drop below `ArenaBeatenPercent`; a matched `Annihilate`
+  prevents a catcher or arena trap from counting as beaten.
+- **Wakeup.** Any emitted edge resets the poll throttles of `tickFights`, `tickStoryBoss` and `tickJobs` so those
+  consumers read updated state promptly.
 
 The mod log has `CATCHFEED` lines: the hook result, one line per edge, and rate-limited counters (other hashes with the last
-one, duplicates, ignored, late, overflow, ring losses). The status screen shows the notifies, spawns, gones and live catchers.
+one, duplicates, ignored, late, overflow, ring losses). The status screen shows the notifies, spawns, gones and live catchers;
+`mod_status` reports `catch_defeats` and `catch_annihilates` under `fights` and `group_bosses`.
 
 Game-free checks: `catchfeed_test.cpp` (hashes, the ring with producers on other threads, the record reader over fake
-memory, every edge rule, the pins) with eleven `CATCHFEED_*` mutants, and the config mutant `CONFIG_CATCH_FEED_DEFAULT`.
+memory, every edge rule, the pins, `OutcomeTracker`) with fifteen `CATCHFEED_*` mutants; consumer checks and guards in
+`fights_test.cpp` (four `FIGHT_CATCH_*` mutants), `storyboss_test.cpp` (five `STORYBOSS_CATCH_*` mutants),
+`jobs_test.cpp` (three `JOB_CATCHFEED_*` mutants), and the config mutant `CONFIG_CATCH_FEED_DEFAULT`.
 Not run in a game: the hook has never been installed, so the live checks are open: the log line "hook in", a SPAWN and a
-GONE edge from a real fight (for example `catcherat` and `catcherat_end 7`), and that the game runs on for a minute with
-the jump in place.
+GONE edge from a real fight (for example `catcherat` and `catcherat_end 7`), whether `DEFEAT` (`0x4C8F5A9D`) and
+`ANNIHILATE` (`0x033DB880`) fire live in this build, and that the game runs on for a minute with the jump in place.

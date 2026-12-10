@@ -245,6 +245,8 @@ private:
 enum class State : uint8_t { Idle, Loaded, Ready, Held, Running, Suspended, Finished, Failed, Abandoned };
 const char* stateName(State);
 enum class Vitals : uint8_t { Ok, Down, Caught, Dead, Unknown };
+// Catcher notify feed outcome for a trap's exact local fight id (catchfeed.h OutcomeTracker; Unknown: use records/life).
+enum class CatchOutcome : uint8_t { Unknown=0, Defeated=1, Annihilated=2 };
 // The game's state flags (ui.h) the runner reads: bit 3 PrivateRoom, 13 GameOver, 15 BossBattle, 16 AfterBeatBoss.
 constexpr uint64_t FlagPrivateRoom=uint64_t(1)<<3,FlagGameOver=uint64_t(1)<<13,FlagBossBattle=uint64_t(1)<<15,FlagAfterBeat=uint64_t(1)<<16;
 struct Sample {
@@ -254,10 +256,11 @@ struct Sample {
     bool suspended=false;                                // replay only: the track says this point was suspended
     bool story=false;                                    // replay only: the track says the story entry's end was reached here
     std::optional<bool> fight;                           // a catcher fight runs (spawners.h readFight); nullopt: not read
+    CatchOutcome fightOutcome=CatchOutcome::Unknown;     // catcher notify feed outcome for this trap's fight id (Unknown: fallback)
     std::optional<float> bossLife;                       // an arena trap's boss: its life in percent (bossstate.h); nullopt: not read
     // Several arena traps: each one's own fight and life by arenaKey (the trap's own fight id); a trap without an
     // entry reads `fight` and `bossLife` (one trap, as before).
-    struct ArenaSeen { std::optional<bool> fight;std::optional<float> life; };
+    struct ArenaSeen { std::optional<bool> fight;std::optional<float> life;CatchOutcome outcome=CatchOutcome::Unknown; };
     std::map<unsigned,ArenaSeen> arenas;
     // Spawn traps by trigger index: every group of the trigger's spawn actions beaten in this game (spawnreg TrapState;
     // never by a release or a lifetime's end). Read by the `cleared` trigger and a `defeat` of a spawn trap.
@@ -302,6 +305,9 @@ public:
     const std::optional<StoryEntry>& story() const {return story_;}
     bool trapWatched() const {return !watched_.empty();}   // a boss trap's fight is awaited or runs (read the fight)
     bool trapArena() const {for(auto& t:watched_)if(t.arena)return true;return false;}   // ... an arena trap's (read the boss's life too)
+    // A load or world change makes the catcher notify feed forget its outcomes: forget the latched ones here too, so a
+    // defeated or annihilated catcher of the old world never decides a trap's fight in the next one.
+    void resetCatchOutcomes();
     std::vector<unsigned> arenaTraps() const {std::vector<unsigned> v;for(auto& t:watched_)if(t.arena)v.push_back(arenaKey(t.trigger,t.boss));return v;}   // their keys
     void quiet(bool q){quiet_=q;}                       // the server's replay: no away lines
     void trustUnseen(bool t){trust_=t;}                 // the server's replay: objectives a track cannot show are done
@@ -364,7 +370,7 @@ private:
     std::set<unsigned> trapAreas_;                      // areas whose in and out the convoy is told (all triggers, hold)
     std::vector<Breach> breaches_;std::vector<TrackPoint> track_;Arena arena_;uint64_t awayTold_=0;
     std::optional<Vitals> lastVitals_;
-    struct Trap { bool on=false,fighting=false,arena=false;unsigned trigger=0;uint64_t askedAt=0;std::optional<float> life;std::string boss; };std::vector<Trap> watched_;
+    struct Trap { bool on=false,fighting=false,arena=false;unsigned trigger=0;uint64_t askedAt=0;std::optional<float> life;CatchOutcome outcome=CatchOutcome::Unknown;std::string boss; };std::vector<Trap> watched_;
     std::set<unsigned> unbeaten_;   // triggers with an arena trap that ended not beaten: its defeat is not done by a sibling
     struct TrapSyncState { std::array<float,TrapSharedMembers> sent{};uint64_t at=0;bool cleared=false,gone=false,despawned=false; };
     std::map<unsigned,TrapSyncState> trapSync_;   // a convoy's spawn traps by trigger: what this game sent (trapsync)

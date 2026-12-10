@@ -339,11 +339,14 @@ namespace mod_runtime {
                     if(!known||!snap){seen.fight.reset();continue;}
                     for(const auto& r:snap->records)if(r.active&&(r.id&mod::bossstate::NoActor)==id)seen.fight=true;
                     for(const auto& a:snap->actors)if((a.id&mod::bossstate::NoActor)==id&&a.life&&a.life->full>0)seen.life=a.life->current/a.life->full*100.f;}}
+            for(size_t i=0;i<arena->arenaTraps.size();++i){
+                const uint32_t id=arena->arenaTraps[i].fightMine()?arenaFightId(i):mod::spawners::NoActor;
+                arena->jobArenaSeen[i].outcome=catchOutcomeOf(id,now);}
 #endif
             for(size_t i=0;i<arena->arenaTraps.size();++i)if(arena->arenaWanted[i].fight)
-                s.arenas[mod::jobs::arenaKey(arena->arenaWanted[i].trigger,arena->arenaWanted[i].boss)]={arena->jobArenaSeen[i].fight,arena->jobArenaSeen[i].life};
-            s.fight=false;s.bossLife.reset();   // one trap (no entry of its own): the first fight of a driver's, as before
-            for(size_t i=0;i<arena->arenaTraps.size();++i)if(arena->arenaTraps[i].fightMine()){s.fight=arena->jobArenaSeen[i].fight;s.bossLife=arena->jobArenaSeen[i].life;break;}
+                s.arenas[mod::jobs::arenaKey(arena->arenaWanted[i].trigger,arena->arenaWanted[i].boss)]=arena->jobArenaSeen[i];
+            s.fight=false;s.bossLife.reset();s.fightOutcome=mod::jobs::CatchOutcome::Unknown;   // one trap (no entry of its own): the first fight of a driver's, as before
+            for(size_t i=0;i<arena->arenaTraps.size();++i)if(arena->arenaTraps[i].fightMine()){s.fight=arena->jobArenaSeen[i].fight;s.bossLife=arena->jobArenaSeen[i].life;s.fightOutcome=arena->jobArenaSeen[i].outcome;break;}
         }
         // A boss trap's catcher fight (spawners.h readFight), twice a second while one is awaited or runs.
         else if(g.runner()&&g.runner()->trapWatched()){
@@ -352,6 +355,7 @@ namespace mod_runtime {
 #else
             if(sampler&&now>=jobFightAt+500){jobFightAt=now;try{jobFight=mod::spawners::readFight(*sampler,sampler->base).active>0;}catch(const std::exception&){jobFight.reset();}}
             s.fight=jobFight;
+            if(spawnMade.fight)s.fightOutcome=catchOutcomeOf(spawnMade.fight->id,now);
 #endif
         }
         double bossOwn=0,bossTotal=0;bool bossKnown=false;

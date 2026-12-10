@@ -1146,7 +1146,9 @@ Each game runs its own BTs. Live with two copies in one BT area: the same 74 BTs
 Built and tested without a game; not run live. [Catcher event feed](reference/features/catcher-feed.md) has the rules and the
 live steps. Game-free: the hashes, the ring (order, wrap, a full ring, four producer threads), the record reader over fake
 memory, every edge rule (spawn confirmed by its record, duplicate, late end, record end without a notify, id reuse), the
-pins over a fake image and the config default, with eleven feed mutants and one config mutant. Statically (2026-12-10, the
+pins over a fake image, `OutcomeTracker`, and the config default, with fifteen feed mutants and one config mutant; consumer
+integrations and guards in `fights_test.cpp` (four `FIGHT_CATCH_*` mutants), `storyboss_test.cpp` (five `STORYBOSS_CATCH_*`
+mutants), and `jobs_test.cpp` (three `JOB_CATCHFEED_*` mutants). Statically (2026-12-10, the
 pinned executable and the code database): the notify's signature, hashes and callers, and that the pinned bytes read as
 expected. Unknown: that the entry jump runs in the real game, and which hashes a real fight sends.
 

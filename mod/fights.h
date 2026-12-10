@@ -33,6 +33,7 @@
 // No game, socket or clock here: the mod hands in what it read (Local), what to do to the game (Api) and the broadcast
 // client. Sandbox is a game without the game for the tests and the fake world.
 #include "bts.h"
+#include "catchfeed.h"
 #include "../core/broadcast_client.h"
 #include <functional>
 #include <map>
@@ -93,6 +94,7 @@ struct Counters {
     uint64_t commands=0,writes=0;                                      // what this side did to its game
     uint64_t sentBack=0;                                               // shown copies sent back (a visit over without a clear, a trap's cleanup)
     uint64_t ownFirst=0;                                               // offers not taken (a fight of its own runs here), visits left for one
+    uint64_t catchDefeats=0,catchAnnihilates=0;                        // matched catcher notify edges (catchfeed.h)
 };
 enum class Role : uint8_t { None, Owner, Visitor };
 class Fights {
@@ -100,6 +102,10 @@ public:
     Fights(Settings,Api,std::function<void(const std::string&)> log);
     // One look (game thread, under the lock the client is used under): what runs here, the offers, the news.
     void tick(const Local&,ds::broadcast::Client&,uint64_t now);
+    // Catcher notify feed edge (catchfeed.h): matched only against active catcher record ids of this fight.
+    // Plain Gone without Defeat/Annihilate leaves record/cleared-sphere fallback intact.
+    void onCatchEdge(const catchfeed::Edge&);
+    void resetCatchEdges(){trackedIds_.clear();defeatedIds_.clear();annihilatedIds_.clear();}
     Role role() const {return role_;}
     uint64_t owner() const {return owner_;}         // the visited fight's owner (a visitor), this player (an owner)
     uint32_t fight() const {return fight_;}
@@ -128,6 +134,7 @@ private:
     bool primed_=false,active_=false;int32_t cleared_=0;bool rose_=false,fell_=false,won_=false;
     std::vector<bts::Catcher> catchers_;   // this look's catchers at their places (bts::Slots), with what this side wrote since
     bts::Slots slots_;
+    std::set<uint32_t> trackedIds_,defeatedIds_,annihilatedIds_;   // catcher record ids seen in this fight and matched notify outcomes
     bool ownTold_=false,offTold_=false;uint8_t visitorsTold_=0;
     // Owner.
     ds::broadcast::FightInfo info_{};Phase phase_=Phase::Running;uint64_t stateAt_=0,endAt_=0;

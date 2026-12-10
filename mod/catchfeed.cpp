@@ -163,6 +163,83 @@ void Feed::step(const std::vector<Event>& events,const std::vector<Rec>* recs,ui
     }
 }
 
+namespace {
+uint32_t validActorId21(uint32_t id){
+    if(!id)return 0;
+    const uint32_t id21=id&game::GameActor::NoActor;
+    return (!id21||id21==game::GameActor::NoActor)?0:id21;
+}
+}
+OutcomeTracker::Entry* OutcomeTracker::find(uint32_t id21){
+    for(auto& e:entries_)if(e.id21==id21)return &e;
+    return nullptr;
+}
+const OutcomeTracker::Entry* OutcomeTracker::find(uint32_t id21) const {
+    for(auto& e:entries_)if(e.id21==id21)return &e;
+    return nullptr;
+}
+void OutcomeTracker::prune(uint64_t nowMs){
+    entries_.erase(std::remove_if(entries_.begin(),entries_.end(),[nowMs](const Entry& e){
+        return e.gone&&nowMs>=e.atMs&&nowMs-e.atMs>=GoneKeepMs;
+    }),entries_.end());
+}
+OutcomeTracker::Entry& OutcomeTracker::upsert(uint32_t id21,uint64_t nowMs){
+    if(Entry* e=find(id21))return *e;
+    if(entries_.size()>=MaxEntries)prune(nowMs);
+    if(entries_.size()>=MaxEntries){
+        auto it=std::find_if(entries_.begin(),entries_.end(),[](const Entry& e){return e.gone;});
+        entries_.erase(it!=entries_.end()?it:entries_.begin());
+    }
+    entries_.push_back(Entry{id21,Outcome::Unknown,false,nowMs});
+    return entries_.back();
+}
+void OutcomeTracker::onEdge(const Edge& edge){
+    const uint32_t id21=validActorId21(edge.id);
+    if(!id21)return;
+    if(edge.kind==Kind::Spawn){
+#ifndef MUTANT_CATCHFEED_OUTCOME_STALE_RESPAWN
+        entries_.erase(std::remove_if(entries_.begin(),entries_.end(),[id21](const Entry& e){return e.id21==id21;}),entries_.end());
+#endif
+        return;
+    }
+    if(edge.kind==Kind::Annihilate||(edge.kind==Kind::Gone&&edge.annihilated)){
+        Entry& e=upsert(id21,edge.atMs);
+        e.outcome=Outcome::Annihilated;
+        if(edge.kind==Kind::Gone)e.gone=true;
+        e.atMs=edge.atMs;
+        return;
+    }
+    if(edge.kind==Kind::Defeat||(edge.kind==Kind::Gone&&edge.defeated)){
+        Entry& e=upsert(id21,edge.atMs);
+#ifndef MUTANT_CATCHFEED_ANNIHILATE_OVERRIDDEN
+        if(e.outcome!=Outcome::Annihilated)e.outcome=Outcome::Defeated;
+#else
+        e.outcome=Outcome::Defeated;
+#endif
+        if(edge.kind==Kind::Gone)e.gone=true;
+        e.atMs=edge.atMs;
+        return;
+    }
+    if(edge.kind==Kind::Gone){
+#ifdef MUTANT_CATCHFEED_PLAIN_GONE_DEFEATS
+        Entry& e=upsert(id21,edge.atMs);
+        e.outcome=Outcome::Defeated;e.gone=true;e.atMs=edge.atMs;
+#else
+        if(Entry* e=find(id21)){e->gone=true;e->atMs=edge.atMs;}
+#endif
+    }
+}
+Outcome OutcomeTracker::outcome(uint32_t id,uint64_t nowMs) const {
+    const uint32_t id21=validActorId21(id);
+    if(!id21)return Outcome::Unknown;
+    const Entry* e=find(id21);
+    if(!e)return Outcome::Unknown;
+#ifndef MUTANT_CATCHFEED_OUTCOME_EXPIRE_KEPT
+    if(e->gone&&nowMs>=e->atMs&&nowMs-e->atMs>=GoneKeepMs)return Outcome::Unknown;
+#endif
+    return e->outcome;
+}
+
 // ---- The hook ---------------------------------------------------------------------------------------------------------
 codepins::Table pins(){
     return {

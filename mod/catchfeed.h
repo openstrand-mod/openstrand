@@ -124,6 +124,28 @@ private:
     std::vector<Track> tracks_;std::vector<uint32_t> ended_;std::vector<Edge> edges_;std::vector<Listener> listeners_;Counters c_;
 };
 
+// Per-actor-id catcher outcome for consumers that track exact local fight ids (jobs' arena/catcher traps).
+// Plain Gone without Defeat or Annihilate stays Unknown so callers preserve record/life fallbacks; Annihilated
+// always takes precedence over Defeated; a Spawn for a reused id clears any prior outcome; gone entries expire
+// after GoneKeepMs; reset() clears all entries on a world change.
+enum class Outcome : uint8_t { Unknown=0, Defeated=1, Annihilated=2 };
+class OutcomeTracker {
+public:
+    static constexpr size_t MaxEntries=64;
+    static constexpr uint64_t GoneKeepMs=15000;
+    void onEdge(const Edge&);
+    Outcome outcome(uint32_t id,uint64_t nowMs) const;
+    void prune(uint64_t nowMs);
+    void reset(){entries_.clear();}
+    size_t size() const {return entries_.size();}
+private:
+    struct Entry { uint32_t id21=0;Outcome outcome=Outcome::Unknown;bool gone=false;uint64_t atMs=0; };
+    Entry* find(uint32_t id21);
+    const Entry* find(uint32_t id21) const;
+    Entry& upsert(uint32_t id21,uint64_t nowMs);
+    std::vector<Entry> entries_;
+};
+
 // ---- The hook (Windows; elsewhere install throws). Every byte is checked before anything is written.
 codepins::Table pins();                       // the entry, the record search and the four hash sites
 std::string verify(const discovery::Sampler&);// "" when they read as the pinned build

@@ -167,6 +167,38 @@ int main(){
         CHECK(threw&&!installed());
         arm(true);CHECK(drain().empty()&&calls()==0&&lost()==0);arm(false);
     }
+
+    // ---- OutcomeTracker: per-actor-id consumer state (21-bit mask, plain Gone stays Unknown, Annihilate wins, Spawn clears, expiry, reset)
+    {
+        OutcomeTracker tr;
+        auto edge=[](Kind k,uint32_t id,uint64_t at,bool def=false,bool ann=false){
+            Edge e;e.kind=k;e.id=id;e.atMs=at;e.defeated=def;e.annihilated=ann;return e;};
+        CHECK(tr.outcome(0,100)==Outcome::Unknown&&tr.outcome(mod::game::GameActor::NoActor,100)==Outcome::Unknown);
+        // Plain Gone (no Defeat/Annihilate) stays Unknown: preserves record/life fallbacks.
+        tr.onEdge(edge(Kind::Spawn,0x200007,1000));
+        tr.onEdge(edge(Kind::Gone,0x200007,2000));
+        CHECK(tr.outcome(7,2500)==Outcome::Unknown&&tr.outcome(0x200007,2500)==Outcome::Unknown);
+        // Defeat then Gone: matched by low 21-bit actor id, expires after GoneKeepMs.
+        tr.onEdge(edge(Kind::Spawn,0x400012,3000));
+        tr.onEdge(edge(Kind::Defeat,0x400012,4000,true,false));
+        CHECK(tr.outcome(0x12,4100)==Outcome::Defeated&&tr.outcome(0x13,4100)==Outcome::Unknown);
+        tr.onEdge(edge(Kind::Gone,0x400012,5000,true,false));
+        CHECK(tr.outcome(0x12,5000+OutcomeTracker::GoneKeepMs-1)==Outcome::Defeated);
+        CHECK(tr.outcome(0x12,5000+OutcomeTracker::GoneKeepMs)==Outcome::Unknown);
+        // Respawn of a previously defeated id clears the old outcome.
+        tr.onEdge(edge(Kind::Spawn,0x400012,6000));
+        CHECK(tr.outcome(0x12,6001)==Outcome::Unknown);
+        // Annihilate overrides Defeat, and a subsequent Defeat cannot overwrite Annihilated.
+        tr.onEdge(edge(Kind::Defeat,0x22,7000,true,false));
+        CHECK(tr.outcome(0x22,7001)==Outcome::Defeated);
+        tr.onEdge(edge(Kind::Annihilate,0x22,7100,true,true));
+        CHECK(tr.outcome(0x22,7101)==Outcome::Annihilated);
+        tr.onEdge(edge(Kind::Defeat,0x22,7200,true,false));
+        CHECK(tr.outcome(0x22,7201)==Outcome::Annihilated);
+        // World reset forgets all outcomes.
+        tr.reset();
+        CHECK(tr.size()==0&&tr.outcome(0x22,7202)==Outcome::Unknown);
+    }
     if(failures)return 1;
     std::puts("catchfeed passed");return 0;
 }

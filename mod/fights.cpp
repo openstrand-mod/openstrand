@@ -58,26 +58,69 @@ std::optional<Report> decodeReport(const std::vector<uint8_t>& b){
 
 Fights::Fights(Settings s,Api a,std::function<void(const std::string&)> log):settings_(s),api_(std::move(a)),log_(log?std::move(log):[](const std::string&){}){
     settings_.most=uint8_t(std::clamp<unsigned>(settings_.most,1,bc::FightVisitorsMax));}
+void Fights::onCatchEdge(const catchfeed::Edge& e){
+    if(!e.id)return;
+#ifndef MUTANT_FIGHT_CATCH_ID_UNCHECKED
+    if(!trackedIds_.count(e.id))return;
+#endif
+    if(e.kind==catchfeed::Kind::Spawn){defeatedIds_.erase(e.id);annihilatedIds_.erase(e.id);return;}
+    if(e.kind==catchfeed::Kind::Annihilate||(e.kind==catchfeed::Kind::Gone&&e.annihilated)){
+        defeatedIds_.erase(e.id);
+        if(annihilatedIds_.insert(e.id).second)++counters_.catchAnnihilates;
+        return;}
+    if(e.kind==catchfeed::Kind::Defeat||(e.kind==catchfeed::Kind::Gone&&e.defeated)){
+        if(!annihilatedIds_.count(e.id)&&defeatedIds_.insert(e.id).second)++counters_.catchDefeats;
+        return;}
+#ifdef MUTANT_FIGHT_CATCH_PLAIN_GONE
+    if(e.kind==catchfeed::Kind::Gone){defeatedIds_.insert(e.id);++counters_.catchDefeats;}
+#endif
+}
 void Fights::tick(const Local& l,bc::Client& client,uint64_t now){
     bool readable=l.fights.readable,active=readable&&l.fights.active>0;
     rose_=primed_&&readable&&active&&!active_;fell_=primed_&&readable&&!active&&active_;won_=primed_&&readable&&l.fights.cleared>cleared_;
+    const bool catchAnnihilated=!annihilatedIds_.empty();
+    bool catchDefeated=!trackedIds_.empty()&&!catchAnnihilated;
+#ifndef MUTANT_FIGHT_CATCH_ID_UNCHECKED
+    for(uint32_t id:trackedIds_)if(!defeatedIds_.count(id)){catchDefeated=false;break;}
+#else
+    catchDefeated=!defeatedIds_.empty()&&!catchAnnihilated;
+#endif
+#ifndef MUTANT_FIGHT_CATCH_DEFEAT_IGNORED
+    if(fell_&&!won_&&catchDefeated)won_=true;
+#endif
 #ifndef MUTANT_FIGHT_CLEAR_SAME_LOOK
     // The cleared sphere follows the end by a moment: an end with no sphere yet waits ClearWaitMs for it (won_ then, late).
     // Only a fight whose catchers were all but dead at the last look waits (a kill); one that ended with life left (the
     // porter got away, voided out) is a loss at once.
     bool dying=!catchers_.empty()&&std::all_of(catchers_.begin(),catchers_.end(),[](const bts::Catcher& c){return c.percent<=KillLife;});
+#ifndef MUTANT_FIGHT_CATCH_ANNIHILATE_WAITS
+    if(catchAnnihilated)dying=false;
+#endif
     if(fell_&&!won_&&dying){fellAt_=now?now:1;clearedAtFall_=l.fights.cleared;fell_=false;}
-    else if(fellAt_&&readable&&(active||l.fights.cleared>clearedAtFall_||now>=fellAt_+ClearWaitMs)){
-        fell_=true;won_=!active&&l.fights.cleared>clearedAtFall_;fellAt_=0;}
+    else if(fellAt_&&readable){
+#ifndef MUTANT_FIGHT_CATCH_DEFEAT_IGNORED
+        const bool lateDefeat=!active&&catchDefeated;
+#else
+        const bool lateDefeat=false;
+#endif
+#ifndef MUTANT_FIGHT_CATCH_ANNIHILATE_WAITS
+        const bool lateAnnihilate=!active&&catchAnnihilated;
+#else
+        const bool lateAnnihilate=false;
+#endif
+        if(active||l.fights.cleared>clearedAtFall_||lateDefeat||lateAnnihilate||now>=fellAt_+ClearWaitMs){
+            fell_=true;won_=!active&&!lateAnnihilate&&(l.fights.cleared>clearedAtFall_||lateDefeat);fellAt_=0;}}
 #endif
     // Each catcher at a fixed place while the fight runs (bts::Slots): one not read at a look is a gap (life 0, its last
     // percent), so no other catcher takes its place in the lives, the damage or the writes.
+    if(rose_){trackedIds_.clear();defeatedIds_.clear();annihilatedIds_.clear();}
 #ifndef MUTANT_FIGHT_SLOTS
     if(active)catchers_=slots_.place(l.catchers);
     else{catchers_.clear();if(readable)slots_.forget();}
 #else
     catchers_=active?l.catchers:std::vector<bts::Catcher>{};
 #endif
+    if(active)for(const auto& c:catchers_)if(c.id)trackedIds_.insert(c.id);
     auto lives=[&]{std::vector<std::pair<uint64_t,float>> v;for(auto& c:catchers_)if(c.life)v.push_back({c.life,c.percent});return v;};
     damage_.observe(l.boss?std::vector<std::pair<uint64_t,float>>{}:lives(),true);
     client.setFightTakeover(settings_.handoff&&role_==Role::Visitor&&copy_&&active&&l.available&&!l.dead&&!l.boss);
@@ -108,6 +151,7 @@ void Fights::tick(const Local& l,bc::Client& client,uint64_t now){
     // The baseline includes remote damage already applied by news(), never credited to this porter.
     damage_.observe(l.boss?std::vector<std::pair<uint64_t,float>>{}:lives(),false);
     if(readable){primed_=true;active_=active;cleared_=l.fights.cleared;}
+    if(readable&&!active&&!fellAt_){trackedIds_.clear();defeatedIds_.clear();annihilatedIds_.clear();}
 }
 // ---- The owner -------------------------------------------------------------------------------------------------------
 void Fights::host(const Local& l,bc::Client& client,uint64_t now){

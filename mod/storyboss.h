@@ -24,6 +24,7 @@
 // the boss is spawned): it is refused only when still unrecognised BossStartGraceMs after the last look with loading,
 // setup, pause or cutscene flags. A human boss with its flag off is refused at once.
 #include "bts.h"
+#include "catchfeed.h"
 #include "bossmirror_rules.h"
 #include "../core/broadcast_client.h"
 #include <array>
@@ -31,6 +32,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 namespace mod::storyboss {
@@ -132,6 +134,7 @@ struct Part {
     bool hasStagger=false;
     float stagger=0.f;                     // stagger gauge in percent (0..100, higher = more staggered)
     uint8_t catcherType=0;                 // BT catcher type (0..4) when kind is 110..112
+    uint32_t catcherId=0;                  // BT catcher record actor id (+0x20) when kind is 110..112 (local to this game)
     uint64_t titanDamage=0;                // titan: its damage component (the catcher base component is absent)
     uint64_t humanActor=0,humanEntity=0,humanUnitRva=0; // nonzero only for human parts
     uint8_t humanKind=0;
@@ -240,6 +243,7 @@ struct Counters {
     uint64_t phaseMismatch=0;              // states and reports of another boss phase (Higgs), not applied
     uint64_t misreads=0;                   // looks in a fight that did not see it, waited out (MisreadGraceMs)
     uint64_t startWaits=0;                 // fights waited out as still starting (bare or human boss not spawned; once per fight)
+    uint64_t catchDefeats=0,catchAnnihilates=0;   // matched catcher notify edges (catchfeed.h)
 };
 
 enum class Role : uint8_t { None, Owner, Visitor };
@@ -248,6 +252,9 @@ class StoryBoss {
 public:
     StoryBoss(Settings,Api,std::function<void(const std::string&)> log);
     void tick(const Local&,ds::broadcast::Client&,uint64_t now);
+    // Catcher notify feed edge (catchfeed.h): matched only against active BT story boss catcher ids (never human bosses).
+    void onCatchEdge(const catchfeed::Edge&);
+    void resetCatchEdges(){trackedCatchers_.clear();defeatedCatchers_.clear();annihilatedCatchers_.clear();}
     Role role() const {return role_;}
     uint64_t owner() const {return owner_;}
     uint32_t fight() const {return fight_;}
@@ -337,6 +344,7 @@ private:
     OwnerFrame frame_;
     uint32_t hitSeq_=0;
     std::vector<std::pair<Hit,uint64_t>> ring_;   // the last HitsMax hits and when they were landed
+    std::set<uint32_t> trackedCatchers_,defeatedCatchers_,annihilatedCatchers_;   // BT story boss catcher record ids and matched notify outcomes
     void takeHits(const Report&,VisitorInfo&,uint64_t source,const Local&,uint64_t now);
 };
 
@@ -370,6 +378,7 @@ public:
     void hit(size_t part,float percent);
     void addStagger(size_t part,float percent);
     void end(bool defeated=true);
+    void lingerNoCatcher();                // BossBattle stays on (ending cutscene) after the catcher record disappears
     void setBossPos(const std::array<double,3>& pos);
     void clearBossPos();
     bool dead=false,isReplay=false;

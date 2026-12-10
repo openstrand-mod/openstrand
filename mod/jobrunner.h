@@ -191,6 +191,8 @@ public:
     // A race's place: 1 + the runners ahead, of the field (0, 0: not a race started together, or nobody else in it).
     std::pair<unsigned,unsigned> place() const;
     const jobs::Runner* runner() const {return runner_.get();}
+    // The catcher notify feed reset its outcomes (a load or world change): the run's traps forget theirs too.
+    void resetCatchOutcomes(){if(runner_)runner_->resetCatchOutcomes();}
     const std::vector<std::string>& posted() const {return posted_;}
     const std::vector<std::string>& refused() const {return refused_;}
     // Hostile mode's facts now, for the damage filter on our Sam (hostiledmg.h, shotsync.h): the same ones the shove's gate reads.

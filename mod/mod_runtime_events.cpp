@@ -1037,12 +1037,37 @@ namespace mod_runtime {
         }
     }
     void Runtime::listenCatchEdges(std::function<void(const mod::catchfeed::Edge&)> l){catchFeedState->feed.listen(std::move(l));}
+    void Runtime::onCatchEdge(const mod::catchfeed::Edge& e){
+        catchFeedState->outcomes.onEdge(e);
+        if(fights)fights->onCatchEdge(e);
+        if(storyBoss)storyBoss->onCatchEdge(e);
+        // Wake consumers to read the updated fight state on this/next tick rather than waiting for poll intervals.
+        fightsReadAt=0;storyBossReadAt=0;jobFightAt=0;
+    }
+    void Runtime::resetCatchConsumers(){
+        catchFeedState->outcomes.reset();
+        if(fights)fights->resetCatchEdges();
+        if(storyBoss)storyBoss->resetCatchEdges();
+        if(jobGlue)jobGlue->resetCatchOutcomes();
+    }
+    mod::jobs::CatchOutcome Runtime::catchOutcomeOf(uint32_t id,uint64_t now) const {
+        if(!config.catchFeed)return mod::jobs::CatchOutcome::Unknown;
+        switch(catchFeedState->outcomes.outcome(id,now)){
+        case mod::catchfeed::Outcome::Defeated:return mod::jobs::CatchOutcome::Defeated;
+        case mod::catchfeed::Outcome::Annihilated:return mod::jobs::CatchOutcome::Annihilated;
+        default:return mod::jobs::CatchOutcome::Unknown;
+        }
+    }
     // The catcher notify feed (catchfeed.h): the hook goes in on the first tick that has the game's memory, the notifies it
     // queued and the fight records are read every 250 ms (at once when a notify came), and each edge is logged and given to the
-    // listeners. Nothing here writes to the game apart from the one detour on the notify's entry.
+    // listeners (fights, story bosses, jobs). Nothing here writes to the game apart from the one detour on the notify's entry.
     void Runtime::tickCatchFeed(uint64_t now){
         if(!config.catchFeed||!sampler)return;
         auto& st=*catchFeedState;
+        if(!st.consumersWired){
+            st.consumersWired=true;
+            listenCatchEdges([this](const mod::catchfeed::Edge& e){onCatchEdge(e);});
+        }
         if(!st.tried){
             st.tried=true;
 #ifndef MOD_FAKE_NETWORK
@@ -1050,10 +1075,25 @@ namespace mod_runtime {
             catch(const std::exception& e){st.why=e.what();note(("CATCHFEED the notify hook is unavailable: "+st.why+"; the fight records alone give spawns and ends\n").c_str());}
 #endif
         }
+        // Reset tracked ids and consumer state on a load or world change so old actor ids never match another world.
+        const auto going=worldGoing();
+        uint64_t manager=0;sampler->read(sampler->base+mod::game::DSCatcherManager::Slot,&manager,8);
+        const uint64_t porter=anchorNow().entity;
+        const bool worldChanged=(st.lastManager&&manager&&manager!=st.lastManager)||(st.lastPorter&&porter&&porter!=st.lastPorter);
+        if(going.second||worldChanged){
+            if(st.hooked)(void)mod::catchfeed::drain();
+            st.feed.reset();resetCatchConsumers();
+            st.lastManager=going.second?0:manager;st.lastPorter=going.second?0:porter;
+            if(going.second)return;
+        }else{
+            if(manager)st.lastManager=manager;
+            if(porter)st.lastPorter=porter;
+        }
         std::vector<mod::catchfeed::Event> events;
         if(st.hooked)events=mod::catchfeed::drain();
         if(events.empty()&&now<st.readAt+250)return;
         st.readAt=now;
+        st.outcomes.prune(now);
         const auto recs=mod::catchfeed::readRecords(*sampler,sampler->base);
         st.feed.step(events,recs?&*recs:nullptr,now);
         for(const auto& e:st.feed.take()){

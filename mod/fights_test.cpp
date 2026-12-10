@@ -369,8 +369,55 @@ static void phantomCopy(){
     o.game.end(false);s.run(2500);CHECK(a.fights->role()==fights::Role::None&&!a.fights->shown());
     a.game.deaf=false;a.game.start(1);s.run(1500);CHECK(a.fights->role()==fights::Role::Owner&&o.fights->role()==fights::Role::Visitor);
 }
+// Catcher notify feed consumer in Fights: matched Defeat clears even when killed from >KillLife before a cleared sphere;
+// unmatched id and plain Gone preserve fallback; Annihilate resolves Lost immediately without ClearWaitMs; partial defeat
+// in a multi-catcher fight does not force Cleared.
+static void catchFeedConsumer(){
+    auto mkEdge=[](catchfeed::Kind k,uint32_t id,bool def=false,bool ann=false){
+        catchfeed::Edge e;e.kind=k;e.id=id;e.defeated=def;e.annihilated=ann;return e;};
+    // 1) Matched Defeat on a one-shot kill from 20% HP before any cleared sphere: Cleared immediately.
+    {Sim s;auto& o=s.add(1,{0,0,0},true,false);auto& a=s.add(2,{5,0,0},false,true);
+     s.run(1500);o.game.start(1);s.run(1500);CHECK(a.fights->joined()&&a.game.active());
+     o.game.hit(0,80);s.run(400);
+     o.fights->onCatchEdge(mkEdge(catchfeed::Kind::Defeat,1,true,false));
+     o.game.fall();s.run(2000);
+     CHECK(o.fights->counters().catchDefeats==1&&!a.game.active()&&a.game.cleared()==1&&a.game.sentBack==0&&a.fights->role()==fights::Role::None);}
+    // 2) Unmatched catcher id is ignored: fight falling from 20% HP with no cleared sphere is Lost.
+    {Sim s;auto& o=s.add(1,{0,0,0},true,false);auto& a=s.add(2,{5,0,0},false,true);
+     s.run(1500);o.game.start(1);s.run(1500);CHECK(a.fights->joined()&&a.game.active());
+     o.game.hit(0,80);s.run(400);
+     o.fights->onCatchEdge(mkEdge(catchfeed::Kind::Defeat,99,true,false));
+     o.game.fall();s.run(2000);
+     CHECK(o.fights->counters().catchDefeats==0&&!a.game.active()&&a.game.cleared()==0&&a.game.sentBack==1&&a.fights->role()==fights::Role::None);}
+    // 3) Plain Gone (no Defeat/Annihilate) stays ambiguous: fight falling from 20% HP with no cleared sphere is Lost.
+    {Sim s;auto& o=s.add(1,{0,0,0},true,false);auto& a=s.add(2,{5,0,0},false,true);
+     s.run(1500);o.game.start(1);s.run(1500);CHECK(a.fights->joined()&&a.game.active());
+     o.game.hit(0,80);s.run(400);
+     o.fights->onCatchEdge(mkEdge(catchfeed::Kind::Gone,1,false,false));
+     o.game.fall();s.run(2000);
+     CHECK(o.fights->counters().catchDefeats==0&&!a.game.active()&&a.game.cleared()==0&&a.game.sentBack==1&&a.fights->role()==fights::Role::None);}
+    // 4) Annihilate on a dying fight (0.5% <= KillLife): Lost immediately, never waits ClearWaitMs (10 s).
+    {Sim s;auto& o=s.add(1,{0,0,0},true,false);auto& a=s.add(2,{5,0,0},false,true);
+     s.run(1500);o.game.start(1);s.run(1500);CHECK(a.fights->joined()&&a.game.active());
+     o.game.hit(0,99.5f);s.run(400);
+     o.fights->onCatchEdge(mkEdge(catchfeed::Kind::Annihilate,1,false,true));
+     o.game.fall();s.run(2000);
+     CHECK(o.fights->counters().catchAnnihilates==1&&!a.game.active()&&a.game.cleared()==0&&a.game.sentBack==1&&a.fights->role()==fights::Role::None);}
+    // 5) Two-catcher fight: only 1 of 2 defeated does NOT force Cleared; both defeated DOES.
+    {Sim s;auto& o=s.add(1,{0,0,0},true,false);auto& a=s.add(2,{5,0,0},false,true);
+     s.run(1500);o.game.start(2);s.run(1500);CHECK(a.fights->joined()&&a.game.active());
+     o.fights->onCatchEdge(mkEdge(catchfeed::Kind::Defeat,1,true,false));
+     o.game.fall();s.run(2000);
+     CHECK(!a.game.active()&&a.game.cleared()==0&&a.game.sentBack==1);}
+    {Sim s;auto& o=s.add(1,{0,0,0},true,false);auto& a=s.add(2,{5,0,0},false,true);
+     s.run(1500);o.game.start(2);s.run(1500);CHECK(a.fights->joined()&&a.game.active());
+     o.fights->onCatchEdge(mkEdge(catchfeed::Kind::Defeat,1,true,false));
+     o.fights->onCatchEdge(mkEdge(catchfeed::Kind::Defeat,2,true,false));
+     o.game.fall();s.run(2000);
+     CHECK(!a.game.active()&&a.game.cleared()==1&&a.game.sentBack==0);}
+}
 int main(){
-    lateClear();bringAgain();phantomCopy();finishingHit();
+    lateClear();bringAgain();phantomCopy();finishingHit();catchFeedConsumer();
     unreadCatcher();areas();lostVisit();manyHandoffs();successorIdReuse();pendingHitBeforeState();formats();ten();ownerLeaves();ownFirst();floor();rejoin();boss();
     if(failures)return 1;
     std::puts("fights ok");return 0;

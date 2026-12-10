@@ -10,8 +10,10 @@ namespace mod_runtime {
 #endif
 struct Runtime::CatchFeedState {
     mod::catchfeed::Feed feed;
-    bool tried=false,hooked=false;std::string why;
+    mod::catchfeed::OutcomeTracker outcomes;
+    bool tried=false,hooked=false,consumersWired=false;std::string why;
     uint64_t readAt=0,loggedAt=0;mod::catchfeed::Counters logged;uint64_t loggedCalls=0;
+    uint64_t lastPorter=0,lastManager=0;
     unsigned readFailures=0;
 };
 #ifndef _WIN32

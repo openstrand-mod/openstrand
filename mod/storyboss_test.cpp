@@ -919,11 +919,64 @@ static void humanConfig(){
     }
 }
 
+// Catcher notify feed consumer in StoryBoss: matched Defeat on a BT story boss posts Phase::Defeated immediately when the
+// catcher disappears into the lingering BossBattle cutscene (even from >Floor HP, with no MisreadGraceMs stall or refusal);
+// unmatched id, plain Gone, Annihilate, and human bosses never falsely credit defeat.
+static void catchFeedConsumer(){
+    auto mkEdge=[](catchfeed::Kind k,uint32_t id,bool def=false,bool ann=false){
+        catchfeed::Edge e;e.kind=k;e.id=id;e.defeated=def;e.annihilated=ann;return e;};
+    // 1) BT story boss (Catcher): owner kills from 25% HP -> Defeat(1) + BossBattle lingers with no catcher -> Phase::Defeated immediately, visitor gets ownerDefeated.
+    {Sim s;auto& o=s.add(1,{0,0,0});auto& v=s.add(2,{5,0,0});
+     o.game.setBossPos({2,0,0});v.game.setBossPos({2,0,0});
+     o.game.start(bc::StoryBossCatcher,1);v.game.start(bc::StoryBossCatcher,1);
+     s.run(2500);CHECK(o.boss->role()==storyboss::Role::Owner&&v.boss->joined());
+     o.game.hit(0,75);s.run(600);
+     o.boss->onCatchEdge(mkEdge(catchfeed::Kind::Defeat,1,true,false));
+     o.game.lingerNoCatcher();
+     s.run(400);   // far shorter than MisreadGraceMs (1500 ms)
+     CHECK(o.boss->role()==storyboss::Role::None&&o.boss->counters().catchDefeats==1&&o.boss->counters().misreads==0&&o.boss->counters().refusedUnknown==0);
+     CHECK(v.boss->takeOwnerDefeated()&&v.boss->role()==storyboss::Role::None);}
+    // 2) Unmatched catcher id is ignored: lingering BossBattle stalls in misreadGrace and never sends Phase::Defeated.
+    {Sim s;auto& o=s.add(1,{0,0,0});auto& v=s.add(2,{5,0,0});
+     o.game.setBossPos({2,0,0});v.game.setBossPos({2,0,0});
+     o.game.start(bc::StoryBossCatcher,1);v.game.start(bc::StoryBossCatcher,1);
+     s.run(2500);CHECK(o.boss->role()==storyboss::Role::Owner&&v.boss->joined());
+     o.boss->onCatchEdge(mkEdge(catchfeed::Kind::Defeat,99,true,false));
+     o.game.lingerNoCatcher();s.run(400);
+     CHECK(o.boss->counters().catchDefeats==0&&o.boss->role()==storyboss::Role::Owner&&!v.boss->takeOwnerDefeated());}
+    // 3) Plain Gone (no Defeat/Annihilate) stays ambiguous: never posts Phase::Defeated.
+    {Sim s;auto& o=s.add(1,{0,0,0});auto& v=s.add(2,{5,0,0});
+     o.game.setBossPos({2,0,0});v.game.setBossPos({2,0,0});
+     o.game.start(bc::StoryBossCatcher,1);v.game.start(bc::StoryBossCatcher,1);
+     s.run(2500);CHECK(o.boss->role()==storyboss::Role::Owner&&v.boss->joined());
+     o.boss->onCatchEdge(mkEdge(catchfeed::Kind::Gone,1,false,false));
+     o.game.lingerNoCatcher();s.run(400);
+     CHECK(o.boss->counters().catchDefeats==0&&o.boss->role()==storyboss::Role::Owner&&!v.boss->takeOwnerDefeated());}
+    // 4) Annihilate overrides Defeat and never posts Phase::Defeated.
+    {Sim s;auto& o=s.add(1,{0,0,0});auto& v=s.add(2,{5,0,0});
+     o.game.setBossPos({2,0,0});v.game.setBossPos({2,0,0});
+     o.game.start(bc::StoryBossCatcher,1);v.game.start(bc::StoryBossCatcher,1);
+     s.run(2500);CHECK(o.boss->role()==storyboss::Role::Owner&&v.boss->joined());
+     o.boss->onCatchEdge(mkEdge(catchfeed::Kind::Defeat,1,true,false));
+     o.boss->onCatchEdge(mkEdge(catchfeed::Kind::Annihilate,1,true,true));
+     o.game.lingerNoCatcher();s.run(400);
+     CHECK(o.boss->counters().catchAnnihilates==1&&o.boss->role()==storyboss::Role::Owner&&!v.boss->takeOwnerDefeated());}
+    // 5) Human story boss (Cliff): catcher notify edges are ignored and never credit defeat.
+    {Sim s;storyboss::Settings cliffOn;cliffOn.cliff=true;
+     auto& o=s.add(1,{0,0,0},cliffOn);auto& v=s.add(2,{5,0,0},cliffOn);
+     o.game.setBossPos({2,0,0});v.game.setBossPos({2,0,0});
+     o.game.start(bc::StoryBossCliff,1);v.game.start(bc::StoryBossCliff,1);
+     s.run(2500);CHECK(o.boss->role()==storyboss::Role::Owner&&v.boss->joined());
+     o.boss->onCatchEdge(mkEdge(catchfeed::Kind::Defeat,1,true,false));
+     o.game.lingerNoCatcher();s.run(400);
+     CHECK(o.boss->counters().catchDefeats==0&&o.boss->role()==storyboss::Role::Owner&&!v.boss->takeOwnerDefeated());}
+}
+
 int main(){
     formats();whaleSharedFight();humanBossAndIsolation();replaysOptedIn();simultaneousMerge();
     handOffAndTakeover();mirrorRateAndThreshold();unknownRefused();startGrace();nativeReader();
     humanNativeReaders();higgsActorHealth();titanNativeHealth();humanSharedNativeHealth();humanStartGrace();humanConfig();higgsPhases();misreadGrace();
-    mirrorWire();hitWire();relayedHits();lifeHeldByTheEngine();catcherFinish();
+    mirrorWire();hitWire();relayedHits();lifeHeldByTheEngine();catcherFinish();catchFeedConsumer();
     if(failures)return 1;
     std::puts("storyboss ok");return 0;
 }

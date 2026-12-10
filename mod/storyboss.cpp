@@ -253,6 +253,30 @@ void StoryBoss::resetAll(bc::Client& client,const char* why,bool tellServer,uint
     lastLives_.clear();lastStagger_.clear();mine_=Report{};sent_=Report{};sentOnce_=false;
     pendingMirror_.reset();mirroredOnce_=false;visitorsTold_=0;waitingSince_=0;
     frame_=OwnerFrame{};ring_.clear();lifeOwned_=false;
+    trackedCatchers_.clear();defeatedCatchers_.clear();annihilatedCatchers_.clear();
+}
+
+void StoryBoss::onCatchEdge(const catchfeed::Edge& e){
+    if(!e.id||role_==Role::None)return;
+#ifndef MUTANT_STORYBOSS_CATCH_HUMAN
+    if(isHumanKind(kind_))return;
+#endif
+#ifndef MUTANT_STORYBOSS_CATCH_ID_UNCHECKED
+    if(!isHumanKind(kind_)&&!trackedCatchers_.count(e.id))return;
+#endif
+    if(e.kind==catchfeed::Kind::Spawn){defeatedCatchers_.erase(e.id);annihilatedCatchers_.erase(e.id);return;}
+    if(e.kind==catchfeed::Kind::Annihilate||(e.kind==catchfeed::Kind::Gone&&e.annihilated)){
+#ifndef MUTANT_STORYBOSS_CATCH_ANNIHILATE_DEFEATS
+        defeatedCatchers_.erase(e.id);
+#endif
+        if(annihilatedCatchers_.insert(e.id).second)++counters_.catchAnnihilates;
+        return;}
+    if(e.kind==catchfeed::Kind::Defeat||(e.kind==catchfeed::Kind::Gone&&e.defeated)){
+        if(!annihilatedCatchers_.count(e.id)&&defeatedCatchers_.insert(e.id).second)++counters_.catchDefeats;
+        return;}
+#ifdef MUTANT_STORYBOSS_CATCH_PLAIN_GONE
+    if(e.kind==catchfeed::Kind::Gone){defeatedCatchers_.insert(e.id);++counters_.catchDefeats;}
+#endif
 }
 
 void StoryBoss::postState(Phase phase,uint64_t handOffTo,const Local& l,bc::Client& client,uint64_t now){
@@ -744,6 +768,37 @@ void StoryBoss::tick(const Local& l,bc::Client& client,uint64_t now){
         return;
     }
 #endif
+    // Catcher notify feed (catchfeed.h): if every tracked catcher of this BT story boss was defeated and no active
+    // catcher remains (either BossBattle cleared or it lingers into the ending cutscene with catchers empty),
+    // post Phase::Defeated immediately rather than stalling MisreadGraceMs and closing without Defeated.
+    {
+        bool allDefeated=role_!=Role::None&&(!trackedCatchers_.empty()
+#ifdef MUTANT_STORYBOSS_CATCH_HUMAN
+            ||(isHumanKind(kind_)&&!defeatedCatchers_.empty())
+#endif
+        );
+#ifndef MUTANT_STORYBOSS_CATCH_HUMAN
+        if(isHumanKind(kind_))allDefeated=false;
+#endif
+#ifndef MUTANT_STORYBOSS_CATCH_ANNIHILATE_DEFEATS
+        if(!annihilatedCatchers_.empty())allDefeated=false;
+#endif
+#ifndef MUTANT_STORYBOSS_CATCH_ID_UNCHECKED
+        for(uint32_t id:trackedCatchers_)if(!defeatedCatchers_.count(id)){allDefeated=false;break;}
+#else
+        if(defeatedCatchers_.empty())allDefeated=false;
+#endif
+        const bool catchGone=!l.inBoss||(l.inBoss&&l.available&&l.starting&&!l.understood);
+#ifndef MUTANT_STORYBOSS_CATCH_DEFEAT_IGNORED
+        if(allDefeated&&catchGone){
+            damage_.observe({},true);
+            refusedNoted_=false;lastRefusal_.clear();becomeOwnerNow_=false;handOffTarget_=0;
+            if(role_==Role::Owner&&!parts_.empty())postState(Phase::Defeated,0,l,client,now);
+            resetAll(client,"story boss defeated (catcher notify)",true,now,false);
+            return;
+        }
+#endif
+    }
     // In a fight, a look that does not see it (BossBattle off with no AfterBeatBoss, or a boss that could be read and was
     // not) is waited out for MisreadGraceMs before the fight is left. A refusal, death and a real defeat act at once.
     {const bool humanOff=(l.kind==bc::StoryBossHiggs||l.kind==bc::StoryBossCliff)&&!humanEnabled(settings_,l.kind);
@@ -833,6 +888,7 @@ void StoryBoss::tick(const Local& l,bc::Client& client,uint64_t now){
     if(role_==Role::Owner)ownerTick(l,client,now);
     else if(role_==Role::Visitor)visitorTick(l,client,now);
     else idleTick(l,client,now);
+    if(role_!=Role::None&&!isHumanKind(kind_))for(const auto& p:parts_)if(p.catcherId)trackedCatchers_.insert(p.catcherId);
     damage_.observe(lives(),false);
 }
 
@@ -1054,7 +1110,7 @@ std::vector<CatcherDetail> readStoryCatchers(const discovery::Sampler& s,uint64_
             if(r[game::CatcherRecord::Type]==3&&vtable!=base+game::DSCatcherBaseComponent::Vtable){
                 uint64_t at=0;float now=0,full=0;
                 if(!titanHealth(s,base,comp,entity,at,now,full))continue;
-                CatcherDetail d;d.catcher.life=at;d.catcher.percent=now/full*100.f;d.catcher.type=3;d.titanDamage=comp;d.titanEntity=entity;
+                CatcherDetail d;d.catcher.life=at;d.catcher.percent=now/full*100.f;d.catcher.type=3;d.catcher.id=id;d.titanDamage=comp;d.titanEntity=entity;
                 double gpos[3]{};
                 if(s.read(entity+game::Entity::Position,gpos,24)&&std::isfinite(gpos[0])&&std::isfinite(gpos[1])&&std::isfinite(gpos[2])){
                     d.hasPos=true;d.pos={gpos[0],gpos[2],gpos[1]};
@@ -1065,7 +1121,7 @@ std::vector<CatcherDetail> readStoryCatchers(const discovery::Sampler& s,uint64_
             if(!s.read(comp+game::EntityComponent::Owner,&ownerEntity,8)||ownerEntity!=entity||!s.read(comp+game::DSCatcherBaseComponent::Id,&owner,4)||owner!=id||!s.read(comp+game::DSCatcherBaseComponent::Full,life,8))break;
             if(!(life[0]>0)||!(life[1]>=0)||life[1]>life[0])break;
             CatcherDetail d;
-            d.catcher.life=comp+game::DSCatcherBaseComponent::Life;d.catcher.percent=life[1]/life[0]*100.f;d.catcher.type=r[game::CatcherRecord::Type];
+            d.catcher.life=comp+game::DSCatcherBaseComponent::Life;d.catcher.percent=life[1]/life[0]*100.f;d.catcher.type=r[game::CatcherRecord::Type];d.catcher.id=id;
             double gpos[3]{};
             if(s.read(entity+game::Entity::Position,gpos,24)&&std::isfinite(gpos[0])&&std::isfinite(gpos[1])&&std::isfinite(gpos[2])){
                 d.hasPos=true;d.pos={gpos[0],gpos[2],gpos[1]};   // game (x,y,z-up) -> core (x,y-up,z)
@@ -1125,7 +1181,7 @@ Local readLocal(const discovery::Sampler& s,uint64_t base,const std::array<doubl
             }
             // Prefer specific boss kind (Whale / Titan) if present alongside supporting catchers.
             if(!chosen||k==bc::StoryBossWhale||k==bc::StoryBossTitan)chosen=k;
-            Part p;p.address=cd.catcher.life;p.percent=cd.catcher.percent;p.catcherType=cd.catcher.type;p.titanDamage=cd.titanDamage;p.titanEntity=cd.titanEntity;
+            Part p;p.address=cd.catcher.life;p.percent=cd.catcher.percent;p.catcherType=cd.catcher.type;p.catcherId=cd.catcher.id;p.titanDamage=cd.titanDamage;p.titanEntity=cd.titanEntity;
             l.parts.push_back(p);
             if(cd.hasPos){
                 double d=dist3(porterAt,cd.pos);
@@ -1205,13 +1261,14 @@ void Sandbox::addStagger(size_t part,float percent){
     if(!active_||!hasStagger_||part>=staggers_.size())return;
     staggers_[part]=std::clamp(staggers_[part]+percent,0.f,100.f);
 }
-void Sandbox::end(bool defeated){active_=false;defeated_=defeated;starting_=false;lives_.clear();staggers_.clear();}
+void Sandbox::end(bool defeated){active_=false;linger_=false;defeated_=defeated;starting_=false;lives_.clear();staggers_.clear();}
+void Sandbox::lingerNoCatcher(){active_=false;linger_=true;understood_=false;starting_=true;defeated_=false;lives_.clear();staggers_.clear();}
 void Sandbox::setBossPos(const std::array<double,3>& pos){hasBossPos_=true;bossPos_=pos;}
 void Sandbox::clearBossPos(){hasBossPos_=false;}
 
 Local Sandbox::local(const std::array<double,3>& porterAt,bool available) const {
     Local l;l.inBoss=active_||linger_;l.isReplay=isReplay;l.understood=understood_;l.kind=kind_;l.refusalReason=reason_;
-    l.starting=active_&&starting_;l.settling=active_&&settling;
+    l.starting=(active_||linger_)&&starting_;l.settling=active_&&settling;
     l.available=available;l.dead=dead;l.defeated=defeated_;l.at=porterAt;l.area=area;
     if(hasBossPos_){l.hasBossPos=true;l.bossPos=bossPos_;l.bossDistance=dist3(porterAt,bossPos_);}
     l.mirror=mirror;l.bossLife=bossLife;
@@ -1219,6 +1276,7 @@ Local Sandbox::local(const std::array<double,3>& porterAt,bool available) const 
         Part p;p.address=0x2000+i;p.percent=lives_[i];
         if(hasStagger_&&i<staggers_.size()){p.hasStagger=true;p.stagger=staggers_[i];}
         p.catcherType=kind_==bc::StoryBossWhale?2:kind_==bc::StoryBossTitan?3:0;
+        if(!isHumanKind(kind_))p.catcherId=uint32_t(i+1);
         l.parts.push_back(p);
     }
     return l;

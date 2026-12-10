@@ -972,6 +972,27 @@ static void arenaTraps(){
     {auto w=fired2();fight2(*w,true,100,true,100);fight2(*w,false,40,true,100);CHECK(w->said("The titan left the fight with 40% of its life"));
      fight2(*w,false,40,true,0);CHECK(w->said("Whale beaten."));
      w->px=150;w->to(200,0);w->to(300,0);w->at(300,0);CHECK(w->r.state()==State::Running&&w->r.stage()==1);}   // the titan was not beaten
+    // Catcher notify feed consumer in Jobs: matched Defeat beats an arena trap even if the 500 ms life poll missed the
+    // final drop below ArenaBeatenPercent; matched Annihilate prevents a catcher or arena trap from counting as beaten;
+    // Unknown preserves existing fallback.
+    auto fightOut=[](Walk& w,std::optional<bool> on,std::optional<float> life,CatchOutcome out){
+        Sample q;q.ms=w.ms+=100;q.at={150,10,0};q.flagsKnown=true;q.vitals=Vitals::Ok;q.cases=3;q.fight=on;q.bossLife=life;q.fightOutcome=out;w.r.feed(q,w.out);};
+    {auto w=fired("titan");fightOut(*w,true,12,CatchOutcome::Unknown);fightOut(*w,false,std::nullopt,CatchOutcome::Defeated);
+     CHECK(!w->r.trapWatched()&&w->said("Titan beaten."));
+     w->px=150;w->to(200,0);w->at(200,0);CHECK(w->r.state()==State::Finished);}
+    {auto w=fired("titan");fightOut(*w,true,0.1f,CatchOutcome::Annihilated);fightOut(*w,false,0.1f,CatchOutcome::Annihilated);
+     CHECK(!w->r.trapWatched()&&w->said("caused a voidout: not beaten")&&!w->said("Titan beaten."));}
+    {auto w=fired("octopus");fightOut(*w,true,std::nullopt,CatchOutcome::Unknown);fightOut(*w,false,std::nullopt,CatchOutcome::Annihilated);
+     CHECK(!w->r.trapWatched()&&w->said("caused a voidout: not beaten")&&!w->said("Catcher beaten."));}
+    {auto w=fired("octopus");fightOut(*w,true,std::nullopt,CatchOutcome::Unknown);fightOut(*w,false,std::nullopt,CatchOutcome::Unknown);
+     CHECK(!w->r.trapWatched()&&w->said("Catcher beaten."));}   // Unknown preserves existing catcher fallback
+    // A world change forgets a latched outcome: a Defeat seen while the fight was not readable must not beat the trap
+    // after the reset (the next world's fight is judged by its own edges and life).
+    {auto w=fired("titan");fightOut(*w,true,12,CatchOutcome::Unknown);
+     fightOut(*w,std::nullopt,std::nullopt,CatchOutcome::Defeated);   // latched while the fight state is unread
+     w->r.resetCatchOutcomes();
+     fightOut(*w,false,40,CatchOutcome::Unknown);
+     CHECK(!w->r.trapWatched()&&w->said("The titan left the fight with 40% of its life")&&!w->said("Titan beaten."));}
     // The glue.
     auto sample=[](uint64_t ms,double x,double z=0){Sample s;s.ms=ms;s.at={x,10,z};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;return s;};
     std::string near=replaceOnce(trapJob("titan","t1"),"[728,159.8,252.5]","[150,10,300]");

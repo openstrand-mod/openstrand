@@ -1707,6 +1707,9 @@ struct Runtime final {
     struct CatchFeedState;mod::FeatureState<CatchFeedState> catchFeedState;
     void tickCatchFeed(uint64_t now);
     void listenCatchEdges(std::function<void(const mod::catchfeed::Edge&)>);   // called on the game thread, in order
+    void onCatchEdge(const mod::catchfeed::Edge&);
+    void resetCatchConsumers();
+    mod::jobs::CatchOutcome catchOutcomeOf(uint32_t id,uint64_t now) const;
     // Story bosses fought together (storyboss.h): config `group_bosses`, over the broadcast client's fight channel
     // (FightInfo::kind 110..114). Nearest player owns boss health, participants send cumulative damage events, owner
     // mirrors health back with rate and threshold; unsupported boss types are refused safely and logged.
