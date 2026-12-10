@@ -583,6 +583,12 @@ an end error of 0.10 m. Neither truck moved during the measured three-second win
 Both copies passed isolation checks and left the original saves unchanged. Steering over turns and
 parked handover remain unverified.
 
+**2026-12-11, live, debug-menu bike, two copies on one PC.** The guest attached one native
+follower and applied 365 velocity writes. The host bike moved 44.44 m and the follower moved
+46.75 m. Mean error was 0.84 m, with a maximum of 4.14 m and an end error of 0.02 m. The follower
+moved 0.01 m during the measured three-second stop. The actor and vehicle class read back as
+a bike. Both copies passed isolation checks and left the original saves unchanged.
+
 **2026-12-11, built without a game.** The Use Vehicle prompt target may be the promoted local follower
 (`ydrive-<player>`) when `vehicle_drive_apply` is on and the exact current DriveSlot belongs to the same player and is
 attaching/following: the follower's kind, the porter's reach and height, the entity's actor backreference and local
