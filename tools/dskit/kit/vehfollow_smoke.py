@@ -15,16 +15,20 @@ Stages:
             RIDE vehicle is the spawned entity.
   attach    visitor's log: `VEHICLE-DRIVE attached a follower to ydrive-<player>`, then its counters show `heard`,
             `attached` and `velocity sets` above zero. The host's counters show `said` above zero.
-  drive     pad W for VEHFOLLOW_DRIVE_MS (12000), then pad S; vehfollow_read.py samples the host entity and the
-            visitor's follower entity together at VEHFOLLOW_INTERVAL (0.1 s): both places, the follower's GameActor
-            id +0x314 (0x1fffff = invalid; the F3 display-vehicle blocker) and the position error. The report keeps
-            the samples and host/follower path and speed, mean/max/end error and the follower's movement after the
-            brake.
+  drive     pad W for VEHFOLLOW_DRIVE_MS (12000), then pad S for VEHFOLLOW_BRAKE_MS (2000), then hold until the
+            host vehicle is observed stationary for VEHFOLLOW_HOLD_S (5 s, up to VEHFOLLOW_STOP_WAIT_S 20 s) while
+            vehfollow_read.py samples the host entity and the visitor's follower entity together at
+            VEHFOLLOW_INTERVAL (0.1 s) until stopped on stdin: both places, the follower's GameActor id +0x314
+            (0x1fffff = invalid; the F3 display-vehicle blocker) and the position error. The report keeps the
+            samples, host/follower path and speed, whole-run and pre-hold mean/max/end error, and the observed
+            post-brake stationary host and follower tail movement.
 
 Pass: both worlds and both vehicles on, host mounted, host said, visitor heard and attached, velocity sets, the
-follower entity exists, host and follower each moved over VEHFOLLOW_MIN_M (8 m), the mean position error is under
-VEHFOLLOW_MAX_ERROR_M (10 m), the follower stood still after the brake and the standard ending passes. GameActor
-validity is reported as evidence and never judged: this harness does not use the follower for native boarding.
+follower entity exists, the drive/brake pad finished, host and follower each moved over VEHFOLLOW_MIN_M (8 m), the
+whole-run and pre-hold mean position error are under VEHFOLLOW_MAX_ERROR_M (10 m), a full post-brake stationary host
+window (VEHFOLLOW_TAIL_S 3 s, host under VEHFOLLOW_HOST_STOP_M 1 m) was observed, the follower moved under
+VEHFOLLOW_STOP_M (3 m) during that stationary window, and the standard ending passes. GameActor validity is reported
+as evidence and never judged: this harness does not use the follower for native boarding.
 """
 import json
 import math
@@ -65,18 +69,32 @@ def settings():
     if kind not in KINDS:
         raise ValueError('VEHFOLLOW_KIND: truck or bike')
     drive_ms = int(os.environ.get('VEHFOLLOW_DRIVE_MS', '12000'))
+    brake_ms = int(os.environ.get('VEHFOLLOW_BRAKE_MS', '2000'))
     min_m = float(os.environ.get('VEHFOLLOW_MIN_M', '8'))
     max_error_m = float(os.environ.get('VEHFOLLOW_MAX_ERROR_M', '10'))
+    stop_m = float(os.environ.get('VEHFOLLOW_STOP_M', '3'))
+    host_stop_m = float(os.environ.get('VEHFOLLOW_HOST_STOP_M', '1'))
+    tail_s = float(os.environ.get('VEHFOLLOW_TAIL_S', '3'))
+    hold_s = float(os.environ.get('VEHFOLLOW_HOLD_S', '5'))
+    stop_wait_s = float(os.environ.get('VEHFOLLOW_STOP_WAIT_S', '20'))
     attach_s = int(os.environ.get('VEHFOLLOW_ATTACH_S', '90'))
     interval = float(os.environ.get('VEHFOLLOW_INTERVAL', '0.1'))
-    if drive_ms < 3000 or min_m <= 0 or max_error_m <= 0 or attach_s < 10 or interval <= 0:
-        raise ValueError('VEHFOLLOW_DRIVE_MS at least 3000, MIN_M and MAX_ERROR_M above 0, ATTACH_S at least 10, INTERVAL above 0')
+    if (drive_ms < 3000 or brake_ms < 500 or min_m <= 0 or max_error_m <= 0 or stop_m <= 0
+            or host_stop_m <= 0 or host_stop_m > stop_m or tail_s <= 0 or hold_s < tail_s
+            or stop_wait_s < hold_s or attach_s < 10 or interval <= 0):
+        raise ValueError('VEHFOLLOW_DRIVE_MS>=3000, BRAKE_MS>=500, MIN_M/MAX_ERROR_M/STOP_M/TAIL_S/INTERVAL>0, '
+                         '0<HOST_STOP_M<=STOP_M, TAIL_S<=HOLD_S<=STOP_WAIT_S, ATTACH_S>=10')
     return dict(kind=kind, at=places(os.environ.get('VEHFOLLOW_AT', '1145,295,165')),
                 visitor_at=places(os.environ.get('VEHFOLLOW_VISITOR_AT', '1151,295,165')),
                 ahead=float(os.environ.get('VEHFOLLOW_AHEAD', '8')), up=float(os.environ.get('VEHFOLLOW_UP', '1')),
-                drive_ms=drive_ms, min_m=min_m, max_error_m=max_error_m, attach_s=attach_s,
-                interval=interval, stop_m=float(os.environ.get('VEHFOLLOW_STOP_M', '3')),
-                settle_s=int(os.environ.get('VEHFOLLOW_SETTLE', '8')))
+                drive_ms=drive_ms, brake_ms=brake_ms, min_m=min_m, max_error_m=max_error_m, attach_s=attach_s,
+                interval=interval, stop_m=stop_m, host_stop_m=host_stop_m, tail_s=tail_s, hold_s=hold_s,
+                stop_wait_s=stop_wait_s, settle_s=int(os.environ.get('VEHFOLLOW_SETTLE', '8')))
+
+
+def capture_seconds(s):
+    """Safety ceiling (seconds) for vehfollow_read.py: covers drive, brake, pad overhead, and full stationary wait."""
+    return round(s['drive_ms'] / 1000.0 + s['brake_ms'] / 1000.0 + s['stop_wait_s'] + 25.0, 2)
 
 
 def plan_extra():
@@ -87,11 +105,14 @@ def plan_extra():
                        f'host: puppet.menu run vehicles.{s["kind"]} {s["ahead"]:g} 0 {s["up"]:g}; read the actor and body (bossprobe_read.py)',
                        'host: place at each door and pad F until RIDE local kind=%d' % KINDS[s['kind']]['ride'],
                        'visitor log: VEHICLE-DRIVE attached a follower to ydrive-<player>; heard and velocity sets above zero',
-                       f'host: pad W {s["drive_ms"]} ms, then pad S; vehfollow_read.py samples both poses every {s["interval"]:g} s',
-                       'report: positions, position error, GameActor id +0x314 (F3 evidence only)',
+                       (f'host: pad W {s["drive_ms"]} ms, brake S {s["brake_ms"]} ms, then hold until host is stationary '
+                        f'for {s["hold_s"]:g} s (max {s["stop_wait_s"]:g} s); vehfollow_read.py samples both poses '
+                        f'every {s["interval"]:g} s until stopped on stdin'),
+                       'report: positions, whole-run and pre-hold error, observed stationary host and follower tail, GameActor id +0x314 (F3 evidence only)',
                        'ending: stop, configs restored, fault records, saves, both slots verified, ep1 restored'],
-                findings=['tracking (samples, host/follower moved, speeds, mean/max/end error, tail movement)',
-                          'f3_actor (entity, actor, game_actor_id, game_actor_valid: evidence only)',
+                findings=['tracking (samples, host/follower moved, speeds, mean/drive_mean/max/end error, observed stationary host and follower tail)',
+                          'host_stop_wait (observed, waited_s, still_s, reads)',
+                          'f3_actor (id, kind, actor, entity, vt, game_actor_id, game_actor_valid: evidence only)',
                           'counters_s0, counters_s1, lines_s0, lines_s1'])
 
 
@@ -125,32 +146,107 @@ def distance(a, b):
     return math.dist(a[:3], b[:3])
 
 
-def tracking(samples, tail_s=3.0):
+def wait_host_stationary(read_pose, hold_s, max_wait_s, host_stop_m, interval=0.5,
+                         clock=time.monotonic, sleeper=time.sleep):
+    """Wait until READ_POSE stays within half of HOST_STOP_M for a continuous HOLD_S window, or MAX_WAIT_S."""
+    start = clock()
+    still_since = None
+    still_pos = None
+    still_span = 0.0
+    reads = 0
+    radius = host_stop_m * 0.5
+    while True:
+        now = clock()
+        elapsed = now - start
+        pose = read_pose()
+        pos = pose.get('pos') if isinstance(pose, dict) else None
+        if pos is not None:
+            reads += 1
+            if still_pos is None or distance(still_pos, pos) >= radius:
+                still_since = now
+                still_pos = pos
+                still_span = 0.0
+            else:
+                still_span = now - still_since
+                if still_span >= hold_s:
+                    return dict(observed=True, waited_s=round(elapsed, 2), still_s=round(still_span, 2), reads=reads)
+        else:
+            still_since = None
+            still_pos = None
+            still_span = 0.0
+        if elapsed >= max_wait_s:
+            return dict(observed=False, waited_s=round(elapsed, 2), still_s=round(still_span, 2), reads=reads)
+        sleeper(min(interval, max(0.0, max_wait_s - elapsed)))
+
+
+def tracking(samples, tail_s=3.0, after_t=None, host_stop_m=1.0):
     """What a vehfollow_read.py sample list measured.
 
     Samples pair one host pose and one follower row at one instant. Returns None without two paired samples; else the
     host and follower displacement from their first pose (`*_moved_m`), their path length over `duration_s`
-    (`*_speed_mps`), the follower's distance from the host at each sample (`error_m`, mean/max/end) and how far the
-    follower moved during the last TAIL_S seconds (`tail_m`)."""
-    pairs = [s for s in samples if s.get('host') and s.get('follower') and s['follower'].get('pos') and 't' in s]
+    (`*_speed_mps`), the follower's distance from the host at each sample (`error_m`, mean/max/end plus
+    `drive_mean_error_m` before AFTER_T when given) and the post-brake stationary tail window (`tail_m`, `host_tail_m`,
+    `stop_window_observed`, `host_stopped`)."""
+    pairs = [s for s in samples if s.get('host') and s['host'].get('pos')
+             and s.get('follower') and s['follower'].get('pos') and 't' in s]
     if len(pairs) < 2 or pairs[-1]['t'] <= pairs[0]['t']:
         return None
     host0, follow0 = pairs[0]['host']['pos'], pairs[0]['follower']['pos']
     errors = [distance(s['host']['pos'], s['follower']['pos']) for s in pairs]
-    def path(key):
-        points = [s[key]['pos'] for s in pairs]
+    def path(rows, key):
+        points = [s[key]['pos'] for s in rows]
         return sum(distance(a, b) for a, b in zip(points, points[1:]))
     duration = pairs[-1]['t'] - pairs[0]['t']
-    tail = [s for s in pairs if s['t'] >= pairs[-1]['t'] - tail_s]
+    end_t = pairs[-1]['t']
+    tail_start = end_t - tail_s
+    tail = [s for s in pairs if s['t'] >= tail_start - 1e-9]
+    tail_span = (tail[-1]['t'] - tail[0]['t']) if len(tail) >= 2 else 0.0
+    tail_max_gap = max((b['t'] - a['t'] for a, b in zip(tail, tail[1:])), default=tail_s)
+    min_span = max(0.0, tail_s - min(0.5, tail_s / 3.0))
+    after_ok = after_t is None or (bool(tail) and tail[0]['t'] >= after_t - 1e-9)
+    stop_window_observed = (len(tail) >= 2 and pairs[0]['t'] <= tail_start + 1e-9
+                            and tail_span >= min_span - 1e-9 and tail_max_gap <= 1.0 + 1e-9 and after_ok)
+    tail_m = max(distance(tail[0]['follower']['pos'], s['follower']['pos']) for s in tail)
+    host_tail_m = max(distance(tail[0]['host']['pos'], s['host']['pos']) for s in tail)
+    host_stopped = bool(stop_window_observed and host_tail_m < host_stop_m)
+    drive_errors = [distance(s['host']['pos'], s['follower']['pos']) for s in pairs if s['t'] <= after_t + 1e-9] if after_t is not None else []
+    drive_mean_error = round(sum(drive_errors) / len(drive_errors), 2) if drive_errors else None
     return dict(samples=len(samples), paired=len(pairs), duration_s=round(duration, 2),
                 host_moved_m=round(max(distance(host0, s['host']['pos']) for s in pairs), 2),
                 follower_moved_m=round(max(distance(follow0, s['follower']['pos']) for s in pairs), 2),
-                host_path_m=round(path('host'), 2), follower_path_m=round(path('follower'), 2),
-                host_speed_mps=round(path('host') / duration, 2), follower_speed_mps=round(path('follower') / duration, 2),
+                host_path_m=round(path(pairs, 'host'), 2), follower_path_m=round(path(pairs, 'follower'), 2),
+                host_speed_mps=round(path(pairs, 'host') / duration, 2),
+                follower_speed_mps=round(path(pairs, 'follower') / duration, 2),
                 error_m=[round(v, 2) for v in errors],
                 mean_error_m=round(sum(errors) / len(errors), 2), max_error_m=round(max(errors), 2),
                 end_error_m=round(errors[-1], 2),
-                tail_m=round(max(distance(tail[0]['follower']['pos'], s['follower']['pos']) for s in tail), 2))
+                drive_mean_error_m=drive_mean_error,
+                tail_s=round(tail_s, 2), tail_samples=len(tail), tail_span_s=round(tail_span, 2),
+                tail_max_gap_s=round(tail_max_gap, 2),
+                post_brake_s=round(end_t - after_t, 2) if after_t is not None else None,
+                stop_window_observed=stop_window_observed,
+                host_tail_m=round(host_tail_m, 2), host_tail_path_m=round(path(tail, 'host'), 2),
+                host_stopped=host_stopped,
+                tail_m=round(tail_m, 2), tail_path_m=round(path(tail, 'follower'), 2))
+
+
+def judge_tracking(track, s):
+    """The F1 tracking checks from TRACK and settings S.
+
+    Requires an observed full post-brake stationary host window before judging the follower tail, and checks both
+    whole-run and pre-hold driving error so a stationary hold cannot dilute driving drift."""
+    if not track:
+        return dict(tracking_samples=False)
+    drive_err = track.get('drive_mean_error_m')
+    followed = track['mean_error_m'] < s['max_error_m'] and (drive_err is None or drive_err < s['max_error_m'])
+    host_stopped = bool(track.get('host_stopped'))
+    return dict(tracking_samples=track['paired'] >= 10,
+                host_moved=track['host_moved_m'] > s['min_m'],
+                follower_moved=track['follower_moved_m'] > s['min_m'],
+                follower_followed=followed,
+                stop_window_observed=bool(track.get('stop_window_observed')),
+                host_stopped=host_stopped,
+                follower_stopped=host_stopped and track['tail_m'] < s['stop_m'])
 
 
 def live(tag):
@@ -183,7 +279,8 @@ def live(tag):
         mark = len(log(slot))
         ds(slot, 'pad', *script)
         ms = sum(int(w) for line in script for w in re.findall(r'^(?:key \S+|wait|tap \S+) (\d+)$', line))
-        return bool(until(lambda: re.search(r'^PAD script (finished|FAILED)', log(slot)[mark:], re.M), ms / 1000 + extra, 0.5))
+        done = until(lambda: re.search(r'^PAD script (finished|FAILED)', log(slot)[mark:], re.M), ms / 1000 + extra, 0.5)
+        return bool(done) and done.group(1) == 'finished'
 
     def place(at, heading, settle=2):
         mark = len(log(0))
@@ -303,44 +400,54 @@ def live(tag):
         if not follower:
             raise SystemExit
         watch_ready = [None]
+        watch_t0 = None
         process = None
         try:
             target_reader = WIN(Path('vehfollow_read.py'))
             process = subprocess.Popen([*PY, target_reader, str(runtime.run(0)['pid']), entity, str(runtime.run(1)['pid']),
-                                        '--follower', follower, '--seconds', str(s['drive_ms'] / 1000 + 6),
-                                        '--interval', str(s['interval'])],
-                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                                        '--follower', follower, '--seconds', str(capture_seconds(s)),
+                                        '--interval', str(s['interval']), '--stop-on-stdin'],
+                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             import select
             ready, _, _ = select.select([process.stdout], [], [], 15)
             watch_ready[0] = process.stdout.readline().strip() if ready else ''
+            if watch_ready[0] == 'ready':
+                watch_t0 = time.perf_counter()
         except Exception as error:
             report['watch_start_error'] = repr(error)[-300:]
         check('watch_ready', watch_ready[0] == 'ready')
-        pad(0, f'key W {s["drive_ms"]}', 'wait 800')
-        pad(0, 'key S 2000', 'wait 500')
-        time.sleep(2)
+        drive_pad_ok = pad(0, f'key W {s["drive_ms"]}', 'wait 500', f'key S {s["brake_ms"]}', 'wait 500')
+        check('host_drive_pad', drive_pad_ok)
+        brake_done_t = round(time.perf_counter() - watch_t0, 3) if watch_t0 is not None else None
+        host_wait = wait_host_stationary(lambda: pose_of(0, entity), s['hold_s'], s['stop_wait_s'], s['host_stop_m'])
+        report['brake_done_t'] = brake_done_t
+        report['host_stop_wait'] = host_wait
+        time.sleep(max(s['interval'] * 2, 0.2))
         samples = []
         if process is not None:
             try:
-                out, err = process.communicate(timeout=s['drive_ms'] / 1000 + 20)
+                out, err = process.communicate(input='stop\n', timeout=30)
                 lines = [line for line in out.splitlines() if line.strip() and line.strip() != 'ready']
                 samples = json.loads(lines[-1])['samples'] if lines else []
                 report['watch_error'] = err[-400:]
             except Exception as error:
                 report['watch_error'] = repr(error)[-400:]
                 process.kill()
-        track = tracking(samples)
+        track = tracking(samples, tail_s=s['tail_s'], after_t=brake_done_t, host_stop_m=s['host_stop_m'])
         report['tracking'] = track
         report['samples'] = samples
-        check('tracking_samples', bool(track and track['paired'] >= 10))
+        verdicts = judge_tracking(track, s)
+        check('tracking_samples', verdicts['tracking_samples'])
         first = follower_row([row['follower'] for row in samples if row.get('follower')], follower)
         check('follower_entity', bool(first and first.get('entity')))
         report['f3_actor'] = {k: first.get(k) for k in ('id', 'kind', 'actor', 'entity', 'vt', 'game_actor_id', 'game_actor_valid')} if first else None
         if track:
-            check('host_moved', track['host_moved_m'] > s['min_m'])
-            check('follower_moved', track['follower_moved_m'] > s['min_m'])
-            check('follower_followed', track['mean_error_m'] < s['max_error_m'])
-            check('follower_stopped', track['tail_m'] < s['stop_m'])
+            check('host_moved', verdicts['host_moved'])
+            check('follower_moved', verdicts['follower_moved'])
+            check('follower_followed', verdicts['follower_followed'])
+            check('stop_window_observed', verdicts['stop_window_observed'])
+            check('host_stopped', verdicts['host_stopped'])
+            check('follower_stopped', verdicts['follower_stopped'])
         report['counters_s0'] = counter(log(0))
         report['counters_s1'] = counter(log(1))
         report['lines_s0'] = [line for line in log(0).splitlines() if line.startswith(('VEHICLE-DRIVE', 'VEHICLES', 'RIDE', 'DEBUGACTION'))][-20:]

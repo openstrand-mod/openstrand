@@ -371,17 +371,24 @@ host spawns a debug-menu truck (or `VEHFOLLOW_KIND=bike`) as `vehdrive` does, mo
 visitor never drives. The visitor should make the real follower vehicle `ydrive-<player>`, attach the game's NPC drive
 controller and report `VEHICLE-DRIVE heard`, `attached` and `velocity sets`; the host reports `said`.
 
-`vehfollow_read.py HOST_PID HOST_ENTITY VISITOR_PID --follower ydrive-N --seconds S` reads the host vehicle's entity
-pose and the visitor's follower actor, entity, place and GameActor id `+0x314` in one paired sample. The smoke runs it
-during the drive with `--interval` 0.1 s and reports both paths and speeds, the mean/max/end position error and the
-follower's movement after the brake. `follower_followed` needs the mean error under `VEHFOLLOW_MAX_ERROR_M` (10 m);
-`follower_stopped` needs the last 3 s under `VEHFOLLOW_STOP_M` (3 m). The GameActor id (`0x1fffff` is the game's "no
-actor", the F3 display-vehicle blocker) is reported in `f3_actor` as evidence only: this harness does not use the
-follower for native boarding. Passing needs both worlds, `VEHICLES on`, each copy shown to the other, the host mounted
-on the spawned entity, `said`, `heard`, `attached`, velocity sets, both moved over `VEHFOLLOW_MIN_M` (8 m), tracking,
-stopping and the standard ending (save comparison, both slots verified, ep1 restored). Switches:
-`VEHFOLLOW_KIND` (truck, bike), `_AT`, `_VISITOR_AT` (X,Y,Z), `_DRIVE_MS`, `_MIN_M`, `_MAX_ERROR_M`, `_STOP_M`,
-`_ATTACH_S`, `_INTERVAL`, `_SETTLE`. Test: `tests/test_vehfollow_smoke.py`.
+`vehfollow_read.py HOST_PID HOST_ENTITY VISITOR_PID --follower ydrive-N --seconds S [--stop-on-stdin]` reads the host
+vehicle's entity pose and the visitor's follower actor, entity, kind (by `EVehicleType` unit and entity vtable), place
+and GameActor id `+0x314` in one paired sample. The smoke starts the reader with `--stop-on-stdin` and a ceiling
+covering the full drive, brake and hold, drives (`key W` for `VEHFOLLOW_DRIVE_MS`), brakes (`key S` for
+`VEHFOLLOW_BRAKE_MS`), and waits until the host stays stationary for `VEHFOLLOW_HOLD_S` (5 s, up to
+`VEHFOLLOW_STOP_WAIT_S` 20 s) before ending capture. It reports both paths and speeds, whole-run and pre-hold
+mean/max/end position error, and the observed post-brake stationary host and follower tail movement. `follower_followed`
+needs both whole-run and pre-hold mean error under `VEHFOLLOW_MAX_ERROR_M` (10 m); `stop_window_observed` and
+`host_stopped` require a continuous post-brake tail of `VEHFOLLOW_TAIL_S` (3 s) with host movement under
+`VEHFOLLOW_HOST_STOP_M` (1 m); `follower_stopped` requires `host_stopped` and follower tail movement under
+`VEHFOLLOW_STOP_M` (3 m). The GameActor id (`0x1fffff` is the game's "no actor", the F3 display-vehicle blocker) is
+reported in `f3_actor` as evidence only: this harness does not use the follower for native boarding. Passing needs both
+worlds, `VEHICLES on`, each copy shown to the other, the host mounted on the spawned entity, `said`, `heard`,
+`attached`, velocity sets, the drive/brake pad finished, both moved over `VEHFOLLOW_MIN_M` (8 m), tracking, an observed
+stationary host window, follower stopping and the standard ending (save comparison, both slots verified, ep1 restored).
+Switches: `VEHFOLLOW_KIND` (truck, bike), `_AT`, `_VISITOR_AT` (X,Y,Z), `_DRIVE_MS`, `_BRAKE_MS`, `_MIN_M`,
+`_MAX_ERROR_M`, `_STOP_M`, `_HOST_STOP_M`, `_TAIL_S`, `_HOLD_S`, `_STOP_WAIT_S`, `_ATTACH_S`, `_INTERVAL`, `_SETTLE`.
+Test: `tests/test_vehfollow_smoke.py`.
 
 ## deliver
 
