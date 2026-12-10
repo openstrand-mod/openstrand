@@ -84,6 +84,8 @@ SRC += vehicletackle.cpp mod_runtime_vehicletackle.cpp
 HEADERS += vehicletackle.h runtime_vehicletackle.h
 SRC += vehicleextra.cpp
 HEADERS += vehicleextra.h
+SRC += huntertar.cpp
+HEADERS += huntertar.h
 SRC += mulecargo.cpp
 HEADERS += mulecargo.h
 MULECARGO_SRC = mulecargo_test.cpp mulecargo.cpp enemies.cpp discovery.cpp ../core/core.cpp
@@ -963,6 +965,17 @@ catchfeed-test: build/catchfeed-test
 	python3 -B mutants.py --sources "$(CATCHFEED_SRC)" --prefix build/mutant-catchfeed- $(CATCHFEED_MUTANTS) && echo KILLED $(words $(CATCHFEED_MUTANTS)) catchfeed mutants
 test: catchfeed-test
 .PHONY: catchfeed-test
+# Hunter-manager tar list, crowd records, target hold and pins (huntertar.h, A5).
+HUNTERTAR_SRC = huntertar_test.cpp huntertar.cpp discovery.cpp ../core/core.cpp
+HUNTERTAR_MUTANTS = HUNTERTAR_CAP_OVERFLOW HUNTERTAR_REMOVE_NO_SHIFT HUNTERTAR_REALSAVE_ALLOW HUNTERTAR_DIST_UNCHECKED HUNTERTAR_INSIDE_MIN HUNTERTAR_CROWD_LOCAL_OFF HUNTERTAR_HOLD_NO_RESTORE HUNTERTAR_PINS_UNCHECKED
+HUNTERTAR_MUTANTS += HUNTERTAR_SNAPSHOT_UNLOCKED HUNTERTAR_SNAPSHOT_COUNT_UNBOUNDED HUNTERTAR_HOLD_REBEGIN HUNTERTAR_HOLD_STALE_RESTORE
+build/huntertar-test: $(HUNTERTAR_SRC) huntertar.h bt_layout.h codepins.h discovery.h | build
+	$(CXX) $(FLAGS) $(HUNTERTAR_SRC) -o $@
+huntertar-test: build/huntertar-test
+	./build/huntertar-test
+	python3 -B mutants.py --sources "$(HUNTERTAR_SRC)" --prefix build/mutant-huntertar- $(HUNTERTAR_MUTANTS) && echo KILLED $(words $(HUNTERTAR_MUTANTS)) huntertar mutants
+test: huntertar-test
+.PHONY: huntertar-test
 # Gazer update detour (gazerhook.h, A7): lab death-edge observation and detour lifecycle.
 GAZERHOOK_SRC = gazerhook_test.cpp gazerhook.cpp detour.cpp codepatch.cpp hotload.cpp discovery.cpp ../core/core.cpp
 GAZERHOOK_MUTANTS = GAZERHOOK_EDGE_NAN GAZERHOOK_EDGE_ALREADY_DEAD GAZERHOOK_EDGE_INFINITY GAZERHOOK_GUARD_ALLOWS_REALIZED GAZERHOOK_GUARD_ALLOWS_DEAD_FLAG GAZERHOOK_GUARD_ALLOWS_INFINITY GAZERHOOK_STALE_ID_IGNORED GAZERHOOK_ID_UNCHECKED GAZERHOOK_KILLER_ZERO_FALLBACK GAZERHOOK_RING_LOSS_UNCOUNTED GAZERHOOK_PINS_UNCHECKED GAZERHOOK_TRAMPOLINE_SHORT GAZERHOOK_KILL_PATH GAZERHOOK_WORLD_CHANGE_KEEPS_ARMS GAZERHOOK_EPOCH_KEEPS_STALE

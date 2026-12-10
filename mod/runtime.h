@@ -269,6 +269,12 @@ struct Runtime final {
     bool handsWatchOn=false;unsigned handsWatchLog=0;uint64_t handsWatchNext=0;std::string handsWatchState;
     mod::spawnreg::ByteWatch handsWatchH,handsWatchCrowd,handsWatchGazerBytes;uint64_t handsWatchGazer=0;static constexpr unsigned HandsWatchMax=400;
     void tickHandsWatch(uint64_t now);
+    // `huntertar STAMP` (huntertar.h; lab, game thread, read only): one bounded snapshot of the hunter manager's tar
+    // and crowd lists, taken only under the game's non-blocking shared SRW locks. hunterHold is not armed by the
+    // observer (no gameplay writes); it is held here so a future target hold is cleared at a world change, never
+    // restored across worlds.
+    mod::huntertar::CrowdTargetHold hunterHold;uint64_t hunterHoldWorld=0;
+    void runHunterTar(bool gameContext);
     static constexpr unsigned HandsWatchLines=80;
     // The world going (the spawn registry's and the boss API's Look): a Game Over or an Annihilation (its flag, the
     // Game Over menu, PlayerDied: ui.h names, as arenaLook), and a load (the loading flags, only when read).

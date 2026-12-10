@@ -845,6 +845,10 @@ namespace mod_runtime {
 #endif
     }
     void Runtime::tickHandsWatch(uint64_t now){
+        // The A5 observer's temporary crowd hold belongs to one world (this observer never arms it): clear it when the
+        // porter/world entity changes so a future caller can never restore a target across a world change.
+        if(sampler){const uint64_t world=anchorNow().entity;
+            if(world!=hunterHoldWorld){hunterHold.reset();hunterHoldWorld=world;}}
 #ifndef MOD_FAKE_NETWORK
         if(!handsWatchOn||!sampler||now<handsWatchNext||handsWatchLog>=HandsWatchMax)return;
         handsWatchNext=now+500;namespace bt=mod::btareas;

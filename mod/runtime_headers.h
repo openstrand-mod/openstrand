@@ -197,6 +197,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "weaponslots.h"
 #include "mulepool.h"
 #include "btareas.h"
+#include "huntertar.h"
 #include "arenakinds.h"
 #include "arenaload.h"
 #include "humanload.h"

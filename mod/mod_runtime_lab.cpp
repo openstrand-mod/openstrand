@@ -71,6 +71,55 @@ namespace mod_runtime {
     }
 #endif
 
+    void Runtime::runHunterTar(bool gameContext){
+#ifdef COOP_RELEASE
+        note("HUNTERTAR refused: refused in a release build (lab only)\n");return;
+#endif
+        if(!sampler){note("HUNTERTAR refused: no sampler\n");return;}
+        if(!gameContext){note("HUNTERTAR refused: not on the game thread\n");return;}
+        if(const auto why=mod::huntertar::verify(*sampler);!why.empty()){
+            note(("HUNTERTAR refused: pinned code differs: "+why+"\n").c_str());return;}
+        // The observer makes no writes. A future crowd target hold belongs to one world: clear it when the porter/world
+        // changes instead of ever restoring an old target into a new world.
+        const auto going=worldGoing();const auto anchor=anchorNow();
+        const uint64_t world=(anchor.pose.available&&!going.first&&!going.second)?anchor.entity:0;
+        if(world!=hunterHoldWorld){hunterHold.reset();hunterHoldWorld=world;}
+        mod::huntertar::SnapshotLocks locks;
+        locks.gameThread=true;   // this line runs on the game thread (tickLab, gameContext)
+#ifdef _WIN32
+        // Non-blocking shared SRW locks: the game's own convention for these lists (groupsigns.cpp does the same for
+        // another manager). Try, never wait, so the game thread cannot block on the observer.
+        locks.tryShared=[](void* at)->bool{return TryAcquireSRWLockShared(reinterpret_cast<PSRWLOCK>(at))!=0;};
+        locks.releaseShared=[](void* at){ReleaseSRWLockShared(reinterpret_cast<PSRWLOCK>(at));};
+#endif
+        const auto snap=mod::huntertar::readHunterSnapshot(*sampler,sampler->base,locks);
+        if(!snap){note("HUNTERTAR refused: hunter manager unreadable or not pointer-like\n");return;}
+        {std::ostringstream o;
+         o<<"HUNTERTAR manager=0x"<<std::hex<<snap->manager<<std::dec
+          <<" class="<<(snap->managerClassProven?"proven":"unknown")
+          <<" hands="<<snap->hands<<" strength="<<snap->strength<<" level="<<snap->level
+          <<" grab="<<snap->grab<<" activeArea=0x"<<std::hex<<snap->activeArea<<std::dec
+          <<(snap->activeAreaKnown?"":" (unknown)")<<" gold="<<unsigned(snap->gold)<<"\n";
+         note(o.str().c_str());}
+        note(("HUNTERTAR tars "+std::string(mod::huntertar::listReadName(snap->tarList))+
+              " count="+std::to_string(snap->tarCount)+" read="+std::to_string(snap->tars.size())+"\n").c_str());
+        for(size_t i=0;i<snap->tars.size();++i){const auto& t=snap->tars[i];std::ostringstream r;
+            r<<"HUNTERTAR tar "<<i<<" pos="<<std::fixed<<std::setprecision(2)<<t.pos[0]<<","<<t.pos[1]<<","<<t.pos[2]
+             <<" radius="<<t.radius<<" height="<<t.height<<"\n";note(r.str().c_str());}
+        note(("HUNTERTAR crowds "+std::string(mod::huntertar::listReadName(snap->crowdList))+
+              " count="+std::to_string(snap->crowdCount)+" read="+std::to_string(snap->crowds.size())+"\n").c_str());
+        for(size_t i=0;i<snap->crowds.size();++i){const auto& c=snap->crowds[i];std::ostringstream r;
+            r<<"HUNTERTAR crowd "<<i<<" comp=0x"<<std::hex<<c.comp<<std::dec<<" local="<<(c.local?1:0)
+             <<(c.localKnown?"":" (unknown)")<<" complete="<<(c.complete?1:0)<<" target=0x"<<std::hex<<c.target
+             <<std::dec<<" kind="<<c.kind<<" members="<<c.members<<" centre="<<std::fixed<<std::setprecision(2)
+             <<c.centre[0]<<","<<c.centre[1]<<","<<c.centre[2]<<" radius="<<c.radius<<"\n";note(r.str().c_str());}
+        if(snap->gazerKnown){std::ostringstream g;
+            g<<"HUNTERTAR gazer manager=0x"<<std::hex<<snap->gazerManager<<std::dec<<" voidout=0x"
+             <<std::hex<<snap->voidoutResource<<std::dec<<" concentration="<<snap->concentration<<"\n";note(g.str().c_str());}
+        else note("HUNTERTAR gazer manager/fields unknown\n");
+        for(const auto& u:snap->unknown)note(("HUNTERTAR unknown: "+u+"\n").c_str());
+    }
+
     void Runtime::runLabLine(bool gameContext,uint64_t now){
         using mod::labverbs::Lab;
         auto text=takeCommand(cargoCommand,"cargo");
@@ -350,6 +399,11 @@ namespace mod_runtime {
                     if(!(config.puppetProbe&&!cargoCommand.empty()))note("HANDSWATCH refused: needs puppet_probe (the lab's command files)\n");
                     else{handsWatchOn=*v;handsWatchLog=0;handsWatchState.clear();handsWatchH.reset();handsWatchCrowd.reset();handsWatchGazer=0;handsWatchGazerBytes.reset();
                         note(*v?"HANDSWATCH on: the hunter manager, its crowd and the BT state logged on change, twice a second\n":"HANDSWATCH off\n");}}
+                    break;}
+                case Lab::HunterTar:{
+                if(mod::labreads::parseWord(text,mod::runStamp(),"huntertar")){
+                    if(!(config.puppetProbe&&!cargoCommand.empty()))note("HUNTERTAR refused: needs puppet_probe (the lab's command files)\n");
+                    else runHunterTar(gameContext);}
                     break;}
                 case Lab::ArenaKinds:{
                 if(auto p=mod::arenakinds::parseProbe(text,mod::runStamp())){

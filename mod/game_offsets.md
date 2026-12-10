@@ -15442,3 +15442,27 @@ Verified in build 13300582 (from Stranded Together, native/mod/carrier_rules.hpp
 | `0x2f70020` | Unowned-vehicle 150 m persistence check: compares player position to vehicle position when unowned | Confirmed (decompile and pinned bytes). |
 | `DSCartGameActor` / `DSHoveringCartEntity` | Actor type 9 (`(id & 0x1fe000) == 0x12000`), puller actor id `+0x77c`, towed cart `+0x774`, own actor id `+0x314`, parent `+0x70`; actor teleport `0x22f8d90` | Partner layout (from Stranded Together, native/mod/carrier_rules.hpp@937adbe); live verification pending. |
 | MULE trucks (`truck_v3.cpp`, research only) | MULE NPC drive controller at `actor+0x3d0`, controller input at `ctl+0x30` (`actor+0x400`), ride block at `actor+0x3c0` (`+0` seat, `+0xa60` vehicle id, `+0xa68` vehicle handle, `+0xa84` bit 0 riding), get-off `0x2afb010`; fall damage ruins trucks on 38-45 m drops | Partner research only (not run live). |
+
+## Hunter manager, tar list, crowds and hunt start (A5, static)
+
+Verified in build 13300582 (from Stranded Together, native/mod/bt_tar.cpp, bt_hunt.cpp, bt_sense.cpp@937adbe).
+
+| Address or layout | What | Verdict |
+|---|---|---|
+| `HunterManager` `[image+0x7becbd0]` | hands `+0x00`, strength `+0x04`, dir `+0x08`, level `+0x10`, grab `+0x14`, crowd count `+0x50` / array `+0x58`, tar count `+0xc0` (cap 10) / ptr array `+0xd0`, hunt SRW lock `+0x128`, tar SRW lock `+0x130`, resource/readiness `+0x138`, active area weak link `+0x140`, gold `+0x244` | Confirmed statically against `0x29be1f0`, `0x29beeb4`, `0x29b8d60`, `0x280aebb`. |
+| `TarRecord` (stride `0x20`) | `f64 pos[3]` at `+0x00`, `f32 radius` at `+0x18`, `f32 height` at `+0x1c` | Confirmed in `0x29be1f0` (copies 4 qwords = `0x20` bytes per entry under `+0x130` shared SRW lock). |
+| `0x29be1f0` | Tar list reader `(hm, out_array)` | Confirmed (decompile). |
+| `0x29beeb4` | Tar list append (`cmp eax, 0xa; mov [rbx+rax*8+0xd0], rbp; inc [rbx+0xc0]`) | Confirmed (disassembly). |
+| `0x280aebb`, `0x280aedd` | Locomotion tar read inside `0x28097c0`: loads `[0x7becbd0]`, tests non-null, calls `0x29be1f0` without checking `+0x138` | Confirmed (disassembly). |
+| `0x29b8d60` | Hunt start `(hm, const double pos[3], ...)` — returns 0 if `hm+0x138 == 0`, locks `+0x128`, requires `hm+0x140 != 0` | Confirmed (decompile). |
+| `0x29c49d0` | Hunt FOUND handler | Confirmed (decompile). |
+| `HunterCrowd` (`comp = entry - 0x230`) | area ref `+0x48` (local when `comp+0x48 == hm+0x140 - 0x20`), target actor id `+0x140`, kind `+0x150`, outside `+0x228`, centre `f64[3]` `+0x260`, radius `f32` `+0x278`, members `+0x2b0` | Confirmed (`0x29b44f0` initializes `[rdi+0x140] = 0x1fffff`, `GameActor::NoActor`). |
+| `GazerManager` `[image+0x7bebec0]` extra fields | voidout resource `+0x68`, concentration `+0x230`, field map `+0x1750`; gazer trigger config ptr is on `DSGazerGameActor+0x388` (trigger radius `f32` at `+0x98`) | Confirmed (`+0x68` and `DSGazerGameActor+0x388 -> +0x98` confirmed in `DSGazerGameActor::vfunc_28` `0x2995210`). |
+
+The read-only lab observer (`huntertar`, `mod/huntertar.*`; opt-in with `puppet_probe`) takes one bounded snapshot:
+tar count `0..10`, crowd count `0..16`, every record/array pointer checked for canonical, 8-byte-aligned form. The two
+lists are read only on the game thread and only after `TryAcquireSRWLockShared` succeeds on `hm+0x130` (tar) or
+`hm+0x128` (hunt/crowd); a busy or unavailable lock is refused, never waited on, and the row says `busy`, `no_lock`,
+`not_game_thread`, `bad_count`, `bad_array` or `lock_unreadable`. `HunterManager` is built inline with no RTTI/vtable, so the observer
+cannot prove the manager's class; the snapshot reports `class=unknown` and treats only the guarded reads as evidence.
+It makes no writes and does not arm the crowd target hold.

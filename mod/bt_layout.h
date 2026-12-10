@@ -9,16 +9,36 @@
 namespace mod::game {
 
 // The four BT managers, ticked back to back by the DS game-system update 0x2e108b0.
-// Gazer manager G (0x19a0, vtable 0x3da5e08, no RTTI): ids +0x78/+0x80, timefall +0x238, areas +0x320/+0x328,
-// active +0x330.
+// Gazer manager G (0x19a0, vtable 0x3da5e08, no RTTI): voidout resource +0x68, ids +0x78/+0x80, concentration +0x230,
+// timefall +0x238, areas +0x320/+0x328, active +0x330, field map +0x1750.
 namespace GazerManager {
 constexpr uint64_t Slot=0x7bebec0,Vtable=0x3da5e08;
-constexpr uint64_t IdCount=0x78,Ids=0x80,Timefall=0x238,AreaCount=0x320,Areas=0x328,Active=0x330;
+constexpr uint64_t VoidoutResource=0x68,IdCount=0x78,Ids=0x80,Concentration=0x230,Timefall=0x238,AreaCount=0x320,
+    Areas=0x328,Active=0x330,FieldMap=0x1750;
 }
-// Hunter manager H (0x250, built inline, no vtable): +0x140 an 8-byte weak link to the hand crowd.
+// Hunter manager H (0x250, built inline, no vtable): hands +0x00, strength +0x04, dir +0x08, level +0x10, grab +0x14,
+// crowd list +0x50/+0x58, tar list +0xc0/+0xd0 (cap 10), hunt SRW lock +0x128, tar SRW lock +0x130, resource +0x138,
+// active hunter area +0x140 (8-byte weak link), gold +0x244.
 namespace HunterManager {
 constexpr uint64_t Slot=0x7becbd0;
-constexpr uint64_t CrowdWeak=0x140;
+constexpr uint64_t Hands=0x00,Strength=0x04,Dir=0x08,Level=0x10,Grab=0x14,CrowdCount=0x50,Crowds=0x58,TarCount=0xc0,
+    Tars=0xd0,HuntLock=0x128,TarLock=0x130,Resource=0x138,CrowdWeak=0x140,Gold=0x244;
+constexpr int TarCapacity=10;
+}
+// One hunter crowd component (comp = hm+0x58[i] - 0x230): local when comp+0x48 == area - 0x20; target actor id +0x140
+// (0x1fffff = GameActor::NoActor), kind +0x150, outside +0x228, centre f64[3] +0x260, radius f32 +0x278, members +0x2b0.
+namespace HunterCrowd {
+constexpr uint64_t EntryOffset=0x230,AreaRef=0x48,AreaRefOffset=0x20,Target=0x140,Kind=0x150,Outside=0x228,
+    Centre=0x260,Radius=0x278,Members=0x2b0;
+}
+// One tar record in HunterManager::Tars (stride 0x20): f64 pos[3] +0x00, f32 radius +0x18, f32 height +0x1c.
+namespace TarRecordLayout {
+constexpr uint64_t Stride=0x20,Pos=0x00,Radius=0x18,Height=0x1c;
+}
+// Hunter manager native functions (pinned in huntertar.cpp).
+namespace HunterNative {
+constexpr uint64_t HuntStart=0x29b8d60,TarRead=0x29be1f0,FoundHandler=0x29c49d0,HunterTick=0x29e1370,
+    AreaReader=0x27ad2f0,TarAddSite=0x29beeb4,CrowdCtorTarget=0x29b44f0,LocoHmLoad=0x280aebb,LocoTarRead=0x280aedd;
 }
 // "DSCatcherJellyfishManager" J (0x120, vtable 0x3e09388, no RTTI).
 namespace DSCatcherJellyfishManager { constexpr uint64_t Slot=0x7becbc0,Vtable=0x3e09388; }
@@ -44,10 +64,13 @@ namespace DSCatcherTerritoryLocator {
 constexpr uint64_t Vtable=0x3daf128;
 constexpr uint64_t UUID=0x8,Centre=0x20,Resource=0x70,Radius=0x80,AnnihilationRadius=0x84,Param=0x88,Scene=0x1e0;
 }
-// A gazer actor (DSGazerGameActor). The update compares previous life with current life.
+// A gazer actor (DSGazerGameActor): id +0x08, cause +0xcc, killer +0xd0, state +0xe8, life +0x180, detect +0x1a8,
+// flags +0x1b4, prevLife +0x2b0, trigger config ptr +0x388 (trigger radius f32 at +0x98), scene +0x3a8.
+// Update method: vfunc_28 at 0x2995210 (vtable slot 0x3da5848).
 namespace DSGazerGameActor {
-constexpr uint64_t Vtable=0x3da5768,UpdateRva=0x2995210;
-constexpr uint64_t Id=0x08,Cause=0xcc,Killer=0xd0,State=0xe8,Life=0x180,Detect=0x1a8,Flags=0x1b4,PrevLife=0x2b0;
+constexpr uint64_t Vtable=0x3da5768,UpdateVtableSlot=0x3da5848,UpdateRva=0x2995210;
+constexpr uint64_t Id=0x08,Cause=0xcc,Killer=0xd0,State=0xe8,Life=0x180,Detect=0x1a8,Flags=0x1b4,PrevLife=0x2b0,
+    TriggerConfig=0x388,TriggerRadiusInConfig=0x98,Scene=0x3a8;
 }
 namespace DSGazerGameActorUnit { constexpr uint64_t Vtable=0x3da58a8; }
 namespace DSCatcherJellyfishGameActorUnit { constexpr uint64_t Vtable=0x3da81d8; }
