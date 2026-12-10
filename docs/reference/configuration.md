@@ -180,6 +180,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `group_enemy_authority` | bool | false | The world's camp MULEs and Demens react to every Sam: each member is run by the game of the Sam it engages | [doc](features/enemies.md#mules-that-react-to-every-sam-group_enemy_authority) |
 | `group_enemy_puppets`, `group_enemy_camp_gate` | bool | true | With `group_enemy_authority`: another game's camp MULE is frozen with the game's own Occupied message and driven (puppets); a camp changes hands as a whole, held 15 s and not to a Sam that is only nearer while a member is in caution or alert (camp gate) | [doc](features/enemies.md#puppets-and-camps-group_enemy_puppets-group_enemy_camp_gate-group_enemy_restrain) |
 | `group_enemy_restrain` | bool | false | With `group_enemy_authority`: a rope on a puppet fills the authority's tie gauge (offsets verified in the code only, not live) | [doc](features/enemies.md#puppets-and-camps-group_enemy_puppets-group_enemy_camp_gate-group_enemy_restrain) |
+| `group_enemy_native_damage` | bool | false | With `group_enemy_authority` and `game_thread`: a relayed MULE hit the record queue does not cover is applied through the game's own `DamageInfo` -> `OnHit` path (a native write; off until proven in the game); with it off the record queue and pools apply the hit | [doc](features/enemies.md#puppets-and-camps-group_enemy_puppets-group_enemy_camp_gate-group_enemy_restrain) |
 | `group_enemy_perceive` | bool | true | Enemies perceive every Sam's body, not only this game's porter (stage 1: the stimulus and the pick); inert without `group_enemy_authority` | [doc](features/enemies.md#enemies-that-perceive-every-sam-group_enemy_perceive) |
 | `group_enemy_perceive_apply` | bool | false | Writes to the game: a perception stimulus for each other player's body and a guard on the body's removal; needs `group_enemy_perceive` and `group_enemy_authority`; off until proven in the game | [doc](features/enemies.md#enemies-that-perceive-every-sam-group_enemy_perceive) |
 | `group_enemy_perceive_pick_apply` | bool | false | Writes to the game: the sensor result's first player record is the picked player's; needs `group_enemy_perceive_apply`; off until proven in the game | [doc](features/enemies.md#enemies-that-perceive-every-sam-group_enemy_perceive) |
@@ -372,6 +373,7 @@ Values and combinations:
 - `fight_handoff requires host_fights or join_fights`
 - `travel requires group play, game_thread, game provider and online_server`
 - `group_enemy_authority requires group_enemies and others (group play)`
+- `group_enemy_native_damage requires group_enemy_authority and game_thread`
 - `group_gazer_authority requires group_enemy_authority`
 - `group_enemy_perceive_apply requires group_enemy_perceive and group_enemy_authority`
 - `group_enemy_perceive_pick_apply requires group_enemy_perceive_apply`

@@ -66,14 +66,16 @@ Result apply(const Ops& o,uint64_t entity,uint64_t owner,uint32_t credit,const R
         if(!e)return res;
         put<uint64_t>(o,P+DamageApply::ParamResource,e);
     }
-    // A fresh serial per hit (the boss's handler remembers the serials it saw).
+    // A fresh serial per hit (the handler remembers the serials it saw, and capture ignores synthetic prefixes).
     serial=(serial+1)&0x00ffffffu;if(!serial)serial=1;
+    const uint32_t prefix=(r.serialPrefix&0xff000000u)?(r.serialPrefix&0xff000000u):SerialPrefix;
 #ifndef MUTANT_DAMAGE_SERIAL
-    res.serial=SerialPrefix|serial;
+    res.serial=prefix|serial;
 #else
     res.serial=0;
 #endif
     put<uint32_t>(o,P+DamageApply::ParamSerial,res.serial);
+    if(o.noteSynthetic)o.noteSynthetic(res.serial);   // before OnHit: a synchronous capture of this hit sees the exact serial
     put<uint8_t>(o,P+DamageApply::ParamB12e,0);
     put<uint32_t>(o,P+DamageApply::ParamV130,0);
     put<uint8_t>(o,P+DamageApply::ParamB180,0);

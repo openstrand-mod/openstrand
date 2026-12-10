@@ -721,7 +721,7 @@ namespace mod_runtime {
         // The hits, conditions and what was heard of who can be fought belong to the world's copies as well. A new sender starts at a
         // new seq: a receiver still remembers the old ones for a minute.
         hitSend=mod::enemyhit::Sender(uint16_t(mod::nowMs()));hits->hitRecv=mod::enemyhit::Receiver();hits->hitAdmit=mod::enemyhit::Admission();hits->hitSpeak=mod::enemyhit::Speaker();hits->hitConds=mod::enemyhit::Conditions();
-        eng->engage.clear();hits->hitHold.clear();hits->hitActors.clear();hits->hitSeen.clear();hits->hitWasMine.clear();hits->hitDownAt.clear();hits->hitUpWarned.clear();hits->hitQueue.clear();hits->hitNative.clear();steer->ableHeard.clear();
+        eng->engage.clear();hits->hitHold.clear();hits->hitActors.clear();hits->hitSeen.clear();hits->hitWasMine.clear();hits->hitDownAt.clear();hits->hitUpWarned.clear();hits->hitQueue.clear();hits->hitNative.clear();hits->hitApply.clear();steer->ableHeard.clear();
         mod::mulehit::watchSet({});}   // the wraps leave every entity alone until the next bindings
     bool Runtime::readJoints(uint64_t e,std::vector<float>& quats){
         uint64_t m=0,sk=0,b=0;int32_t k=0,n=0;
@@ -808,33 +808,94 @@ namespace mod_runtime {
         (void)actor;return false;
 #endif
     }
-    // The authority applies a hit to its awake copy (the plan: lowered, never raised, the game's defeat when it is down or out).
+    // The authority applies a hit to its awake copy: strict authority/stale/target checks first, then native record queue replay
+    // (mulehit.h), then Stranded Together D2 DamageInfo -> OnHit apply (enemyhit_apply.h, guarded by group_enemy_native_damage), then
+    // restrain tie-gauge fill/hold (guarded by group_enemy_restrain) and the pool-poke + defeat fallback.
     void Runtime::applyHit(uint64_t from,const mod::enemyhit::Hit& h,uint64_t actor,uint64_t now){
-        namespace eh=mod::enemyhit;namespace sr=mod::spawnreg;
+        namespace eh=mod::enemyhit;namespace sr=mod::spawnreg;namespace eha=mod::enemyhitapply;
+        const bool mine=trapAuth.mine(h.key,config.playerId);
+        if(!mine){++hitStat.dropped;note(("ENEMYHIT dropped key "+mod::bosstrap::hexText(h.key)+" from "+std::to_string(from)+" seq "+std::to_string(h.seq)+": no longer authority\n").c_str());return;}
+        if(h.ageMs>mod::enemyrelay::StaleHitMaxMs){++hitStat.dropped;note(("ENEMYHIT dropped key "+mod::bosstrap::hexText(h.key)+" from "+std::to_string(from)+" seq "+std::to_string(h.seq)+": stale hit ("+std::to_string(h.ageMs)+" ms)\n").c_str());return;}
         const auto v=readVitals(actor);
         if(!v){++hitStat.dropped;note(("ENEMYHIT dropped key "+mod::bosstrap::hexText(h.key)+" from "+std::to_string(from)+" seq "+std::to_string(h.seq)+": the copy is gone or unreadable\n").c_str());return;}
+        if(v->cond==mod::enemies::Dead){++hitStat.dropped;note(("ENEMYHIT dropped key "+mod::bosstrap::hexText(h.key)+" from "+std::to_string(from)+" seq "+std::to_string(h.seq)+": the copy is already dead\n").c_str());return;}
         if((h.flags&eh::FlagNative)&&nativeReplay(from,h,actor,*v,now))return;   // the game's own record: its update does the damage
+        if(!hits->hitApplyBound&&sampler){
+            hits->hitApplyBound=true;
+            hits->hitApply.bind(eha::nativeOps(*sampler));
+            if(!hits->hitApply.damageReady()&&!hits->hitApply.damageWhy().empty())
+                note(("ENEMYHIT native DamageInfo apply unavailable ("+hits->hitApply.damageWhy()+"): using record queue or pools\n").c_str());
+        }
+        int joints=0;
+        if(sampler){
+            if(const uint64_t ent=mod::actorlayout::actorEntity(*sampler,actor)){
+                std::vector<float> quats;
+                if(readJoints(ent,quats))joints=int(quats.size()/4);
+            }
+        }
+        const eha::Target target=sampler?eha::readTarget(*sampler,h.key,actor,mine,true,v->cond,joints):eha::Target{};
+        const eha::Settings settings{config.groupEnemyNativeDamage,config.groupEnemyRestrain};
+        // Sender attribution: a hit this game's own player made keeps the local porter credit and no context owner. A relayed hit is
+        // applied with the sender's body here as the context owner and its GameActor id as the credit; when this game does not show
+        // the sender's body (or its id) the DamageInfo path is skipped rather than crediting the hit to the authority's own Sam.
+        uint64_t attackerBody=0;uint32_t attackerId=0;
+        if(from!=config.playerId){
+            attackerBody=otherBodies?otherBodies->entity(from):0;
+            // A failed read must not leave an output-buffer value in the credit: only a successful read of a real actor id counts.
+            uint32_t remoteId=0;
+            const bool read=attackerBody&&sampler&&sampler->read(attackerBody+mod::game::Entity::ActorId,&remoteId,4);
+            attackerId=(read&&remoteId!=mod::game::GameActor::NoActor)?remoteId:0;
+        }
+        const bool attributed=from==config.playerId||(attackerBody!=0&&attackerId!=0);
+        if(settings.nativeDamageApply&&(h.flags&eh::FlagNative)&&mod::enemyrelay::damageApplyAttackOk(h.native.attackId)){
+            if(!attributed){
+                note(("ENEMYHIT damageapply key "+mod::bosstrap::hexText(h.key)+" from "+std::to_string(from)+" seq "+std::to_string(h.seq)
+                    +": the sender's body or actor id is not readable here, so the hit is not credited to the local porter: the pools instead\n").c_str());
+            }else{
+            const auto out=hits->hitApply.applyDamage(from,h,target,settings,now,0,attackerBody,attackerId);
+            if(out.verdict==eha::Verdict::AppliedDamageInfo){
+                ++hitStat.applied;
+                hits->hitNative[h.key]={now,v->life,v->stamina};
+                std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"ENEMYHIT damageapply key "<<mod::bosstrap::hexText(h.key)<<" from "<<from<<" seq "<<h.seq
+                    <<" attack 0x"<<std::hex<<out.attack<<std::dec<<" amount "<<out.amount<<" serial 0x"<<std::hex<<out.serial<<std::dec;
+                if(attackerBody)o<<" attacker 0x"<<std::hex<<attackerId<<std::dec;
+                o<<"\n";note(o.str().c_str());
+                return;
+            }
+            if(out.verdict==eha::Verdict::Duplicate||out.verdict==eha::Verdict::Echo||out.verdict==eha::Verdict::NotAuthority||out.verdict==eha::Verdict::Stale){
+                ++hitStat.dropped;
+                note(("ENEMYHIT dropped key "+mod::bosstrap::hexText(h.key)+" from "+std::to_string(from)+" seq "+std::to_string(h.seq)+": "+eha::text(out.verdict)+"\n").c_str());
+                return;
+            }
+            if(out.verdict==eha::Verdict::Failed||out.verdict==eha::Verdict::Unattributed){
+                note(("ENEMYHIT damageapply key "+mod::bosstrap::hexText(h.key)+" seq "+std::to_string(h.seq)+" not applied ("+eha::text(out.verdict)+"): the pools instead\n").c_str());
+            }
+            }
+        }
         static const auto poke=mod::mulegoal::nativePoke();
         const auto p=eh::plan(v->life,v->stamina,h);
         if(p.life!=v->life)poke(actor+sr::ActorLife,&p.life,4);
         if(p.stamina!=v->stamina)poke(actor+sr::ActorStamina,&p.stamina,4);
         // The realized component's own pools (life +0x1ec, the conscious one +0x1f0; research/mule-hits.md): its update writes
-        // them over the actor's (live 2026-12-02: 1500 -> 1200 was 1500 again at once).
-        {uint64_t d=0,vt=0;float pool[2]{};
-         if(sampler->read(actor+0xe90,&d,8)&&d&&sampler->read(d,&vt,8)&&vt==sampler->base+mod::mulehit::DamageVtable&&sampler->read(d+0x1ec,pool,8)&&std::isfinite(pool[0])&&std::isfinite(pool[1])){
-            const float life=std::min(pool[0],std::max(pool[0]-h.life,eh::Epsilon)),con=std::min(pool[1],std::max(pool[1]-h.stamina,eh::Epsilon));
-            if(life!=pool[0])poke(d+0x1ec,&life,4);
-            if(con!=pool[1])poke(d+0x1f0,&con,4);}}
-        // A restrain (the rope) relayed from another game: the damage component's tie gauge is filled to its maximum (enemyrelay_rules.h; static
-        // offsets, so config group_enemy_restrain, off by default) and held there when the gauge decays; the game's own tie logic does the rest.
-        if((h.flags&eh::FlagTied)&&config.groupEnemyRestrain){
-            uint64_t d=0,vt=0;mod::enemyrelay::Gauge g;uint8_t decays=0;
-            if(sampler->read(actor+0xe90,&d,8)&&d&&sampler->read(d,&vt,8)&&vt==sampler->base+mod::mulehit::DamageVtable
-               &&sampler->read(d+mod::enemyrelay::GaugeMax,&g.max,4)&&sampler->read(d+mod::enemyrelay::GaugeValue,&g.value,4)&&sampler->read(d+mod::enemyrelay::GaugeDecaysFull,&decays,1)){
-                g.decaysFull=decays!=0;
-                const auto f=mod::enemyrelay::fill(g,g.max);
-                if(f.ok){poke(d+mod::enemyrelay::GaugeValue,&f.value,4);note(("ENEMYHIT restrain key "+mod::bosstrap::hexText(h.key)+": tie gauge "+std::to_string(g.value)+" -> "+std::to_string(f.value)+"\n").c_str());}
-            }}
+        // them over the actor's (live 2026-12-02: 1500 -> 1200 was 1500 again at once). Verified owner match via target.damageComp.
+        if(target.damageComp&&sampler){
+            float pool[2]{};
+            if(sampler->read(target.damageComp+mod::mulehit::DamageLifeNow,pool,8)&&std::isfinite(pool[0])&&std::isfinite(pool[1])){
+                const float life=std::min(pool[0],std::max(pool[0]-h.life,eh::Epsilon)),con=std::min(pool[1],std::max(pool[1]-h.stamina,eh::Epsilon));
+                if(life!=pool[0])poke(target.damageComp+mod::mulehit::DamageLifeNow,&life,4);
+                if(con!=pool[1])poke(target.damageComp+mod::mulehit::DamageConsciousNow,&con,4);
+            }
+        }
+        // A restrain (rope or bola) relayed from another game: the damage component's tie gauge is filled to its maximum and held while it
+        // decays (enemyrelay_rules.h; static offsets, guarded off by default behind group_enemy_restrain).
+        if((h.flags&eh::FlagTied)||((h.flags&eh::FlagNative)&&mod::enemyrelay::isRestrainAttack(h.native.attackId))){
+            const auto rout=hits->hitApply.applyRestrain(h,target,settings,now);
+            if(rout.verdict==eha::Verdict::AppliedRestrain){
+                note(("ENEMYHIT restrain key "+mod::bosstrap::hexText(h.key)+": tie gauge "+std::to_string(rout.gaugeBefore)+" -> "+std::to_string(rout.gaugeAfter)+(rout.holding?" (holding)\n":"\n")).c_str());
+            }else if(rout.verdict==eha::Verdict::GuardedOff&&(++hits->restrainGuardedLogged<=5||hits->restrainGuardedLogged%50==0)){
+                note(("ENEMYHIT restrain key "+mod::bosstrap::hexText(h.key)+" skipped (group_enemy_restrain off; "+std::to_string(hits->restrainGuardedLogged)+" so far)\n").c_str());
+            }
+        }
         uint8_t cond=v->cond;
         if(p.defeat&&v->cond==mod::enemies::Up){defeatCopy(h.key,actor,p.kind,now);cond=p.kind;++hitStat.downs;}
         ++hitStat.applied;
@@ -867,7 +928,9 @@ namespace mod_runtime {
         namespace eh=mod::enemyhit;namespace sr=mod::spawnreg;
         h.kind=0;   // the damage kind is not read (unknown)
         const bool touched=h.life<=0&&h.stamina<=0&&h.condition==mod::enemies::Up;   // a shove, a contact: no threat; its record still makes the authority's copy stagger
-        if(touched&&(mine||!(h.flags&eh::FlagNative)))return;
+        // A zero-amount restrain (rope/bola) carries no life or stamina but must reach the authority, where it fills the tie gauge.
+        const bool restrain=!mine&&(h.flags&eh::FlagTied)!=0;
+        if(touched&&!restrain&&(mine||!(h.flags&eh::FlagNative)))return;
         if(!touched)trapAuth.threat(key,config.playerId,eh::points(h),now);
         if(mine){eh::Hit t=h;t.flags=uint8_t((t.flags|eh::FlagThreatOnly)&~eh::FlagNative);   // the threat only: no record
             if(hitSend.add(t,now)){++hitStat.threatSaid;
@@ -891,7 +954,7 @@ namespace mod_runtime {
         const uint64_t mk=mod::trapsteer::memberKey(t->second.team,t->second.trigger,a.member);
         const auto it=hits->hitActors.find(mk);const auto v=it!=hits->hitActors.end()?readVitals(it->second.actor):std::nullopt;
         if(!v||!trapAuth.find(mk)){note(("ENEMYHIT refused: member "+std::to_string(a.member)+" of tag "+std::to_string(a.tag)+" has no readable copy here\n").c_str());return;}
-        eh::Hit h;h.key=mk;h.life=a.life;h.stamina=a.stamina;h.kind=a.kind;h.condition=a.condition;++hitStat.lab;
+        eh::Hit h;h.key=mk;h.seq=++hits->labHitSeq;h.life=a.life;h.stamina=a.stamina;h.kind=a.kind;h.condition=a.condition;++hitStat.lab;
         if(a.attack>=0){   // `attack HEX`: the game's own record of that attack, at the member, its impulse from this game's porter toward it
             namespace mh=mod::mulehit;mh::MuleHit m;m.attackId=uint16_t(a.attack);m.life=a.life;m.conscious=a.stamina;m.joint=-1;
             std::array<double,3> at{};double dir[3]{0,1,0};
@@ -968,6 +1031,9 @@ namespace mod_runtime {
         if(now-it->second.at>=400||v.life!=it->second.life||v.stamina!=it->second.stamina||v.cond!=mod::enemies::Up){
             std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"ENEMYHIT settled key "<<mod::bosstrap::hexText(key)<<" after "<<(now-it->second.at)<<" ms life "<<it->second.life<<" -> "<<v.life<<" of "<<v.full
                 <<" stamina "<<it->second.stamina<<" -> "<<v.stamina<<" of "<<v.fullStamina<<" cond "<<mod::enemyhit::conditionName(v.cond)<<"\n";note(o.str().c_str());
+            // The applied hit's result is the new detection baseline: without the capture wraps, eh::detect must not report the game's
+            // own application of our DamageInfo as a fresh local threat on the next tick (B6).
+            auto& seen=hits->hitSeen[key];seen.primed=true;seen.life=v.life;seen.stamina=v.stamina;seen.condition=v.cond;
             hits->hitNative.erase(it);return true;}
         return false;}
     void Runtime::runMuleStats(){
@@ -976,7 +1042,8 @@ namespace mod_runtime {
         o<<"MULEHIT installed "<<(mh::installed()?"yes":"no")<<(mh::installed()||hits->muleWhy.empty()?"":" why: "+hits->muleWhy)<<" watched "<<g.watch.used()
          <<" builds "<<g.stats.builds<<" captured "<<g.stats.captured<<" rejected "<<g.stats.rejected<<" passed "<<g.stats.passed<<" foreign "<<g.stats.foreign
          <<" duplicates "<<g.stats.duplicates<<" mine "<<g.stats.mine<<" swings_cut "<<g.stats.swings<<" replayed "<<g.stats.replayed<<" replay_failed "<<hitStat.replayFailed
-         <<" said_native "<<hitStat.nativeSaid<<" ignored "<<hitStat.ignored<<" ring_pushed "<<g.ring.pushed()<<" ring_dropped "<<g.ring.dropped()<<"\n";
+         <<" said_native "<<hitStat.nativeSaid<<" ignored "<<hitStat.ignored<<" ring_pushed "<<g.ring.pushed()<<" ring_dropped "<<g.ring.dropped()
+         <<" echoes "<<g.stats.echoes<<" "<<hits->hitApply.summary()<<"\n";
         note(o.str().c_str());
         for(const auto& l:hits->muleLast)note(("MULEHIT last "+l+"\n").c_str());}
     // Who owns what, looked at before any hit of the tick is judged (the ACT payloads are read first): a member that became this game's
@@ -986,7 +1053,7 @@ namespace mod_runtime {
         for(const auto& [mk,m]:hits->hitActors){const bool mine=trapAuth.mine(mk,self);const auto it=hits->hitWasMine.find(mk);
             hits->hitRecv.observe(mk,mine,now);
             if(it!=hits->hitWasMine.end()&&!it->second&&mine){carryPools(mk,m.actor,now);hits->hitConds.forget(mk);}
-            if(it!=hits->hitWasMine.end()&&it->second&&!mine)hits->hitSpeak.forget(mk);
+            if(it!=hits->hitWasMine.end()&&it->second&&!mine){hits->hitSpeak.forget(mk);hits->hitApply.forget(mk);}
             hits->hitWasMine[mk]=mine;}}
     void Runtime::tickEnemyHits(uint64_t now,std::vector<mod::enemyhit::Hit>& out){
         namespace eh=mod::enemyhit;const uint64_t self=config.playerId;
@@ -996,7 +1063,7 @@ namespace mod_runtime {
         hitOwnership(now);
         for(auto it=hits->hitWasMine.begin();it!=hits->hitWasMine.end();){
             if(hits->hitActors.count(it->first)){++it;continue;}
-            const uint64_t k=it->first;hits->hitSpeak.forget(k);hits->hitConds.forget(k);hits->hitSeen.erase(k);hits->hitDownAt.erase(k);hits->hitUpWarned.erase(k);hits->hitNative.erase(k);it=hits->hitWasMine.erase(it);}
+            const uint64_t k=it->first;hits->hitSpeak.forget(k);hits->hitConds.forget(k);hits->hitSeen.erase(k);hits->hitDownAt.erase(k);hits->hitUpWarned.erase(k);hits->hitNative.erase(k);hits->hitApply.forget(k);it=hits->hitWasMine.erase(it);}
         // The hits this game has to send; those on a member that is its own now are fed to its own receiver as if from itself.
         for(const auto& h:hitSend.pending(now)){
             if(!(h.flags&eh::FlagThreatOnly)&&trapAuth.mine(h.key,self)){
@@ -1015,12 +1082,23 @@ namespace mod_runtime {
             applyHit(a.from,a.hit,it->second.actor,now);}
         auto lab=std::move(hits->labHitQueue);hits->labHitQueue.clear();
         for(const auto& a:lab)runLabHit(a,now);
+        if(hits->hitApply.activeHolds()&&sampler){
+            const mod::enemyhitapply::Settings hs{config.groupEnemyNativeDamage,config.groupEnemyRestrain};
+            hits->hitApply.tickHolds(now,hs,[&](uint64_t key)->std::optional<mod::enemyhitapply::Target>{
+                const auto it=hits->hitActors.find(key);
+                if(it==hits->hitActors.end())return std::nullopt;
+                const auto v=readVitals(it->second.actor);
+                if(!v)return std::nullopt;
+                return mod::enemyhitapply::readTarget(*sampler,key,it->second.actor,trapAuth.mine(key,self),true,v->cond,0);
+            });
+        }
         // Each copy: a hit by this game's player (detected), the authority's condition said, a puppet's followed.
         for(const auto& [mk,m]:hits->hitActors){
             const auto v=readVitals(m.actor);if(!v)continue;
             const bool mine=trapAuth.mine(mk,self);
             auto& seen=hits->hitSeen[mk];
-            if(!mod::mulehit::installed())if(const auto h=eh::detect(seen,mk,v->life,v->stamina,v->cond))localHit(mk,*h,mine,*v,m.actor,now,true);   // the fallback: no wraps
+            // The fallback: no wraps. A hit the DamageInfo path just injected is still settling; do not detect the game's application of it.
+            if(!mod::mulehit::installed()&&!hits->hitNative.count(mk))if(const auto h=eh::detect(seen,mk,v->life,v->stamina,v->cond))localHit(mk,*h,mine,*v,m.actor,now,true);
             if(mine){if(!nativeSettled(mk,*v,now))continue;hits->hitSpeak.set(mk,v->cond,eh::permille(v->life,v->full),eh::permille(v->stamina,v->fullStamina));continue;}
             const auto act=hits->hitConds.decide(mk,v->cond,now,hitSend.inFlight(mk));
             if(act.kind==eh::Action::Down){
@@ -1567,7 +1645,7 @@ namespace mod_runtime {
              <<" writes "<<animState->animOps<<" places "<<animState->animPlaces<<" layout_mismatch "<<animState->animMismatch<<" stale "<<animState->animStale<<" revoked "<<animState->animRevoked<<" blocks_said "<<animState->animBlocksSaid<<" blocks_written "<<animState->animBlocksWritten<<" shots_said "<<animState->animShotsSaid<<" shots_fired "<<animState->animShotsFired<<" shots_refused "<<animState->animShotsRefused<<" events_said "<<animState->animEventsSaid<<" events_replayed "<<animState->animEventsReplayed<<" events_recorded "<<mod::animmsg::recorded()<<" poses_said "<<animState->poseEntriesSaid<<" poses_heard "<<animState->poseHeardN<<" poses_published "<<animState->poseShownN<<" poses_refused "<<animState->poseRefused<<" poses_mismatch "<<animState->poseMismatch<<" pose_puppets "<<animState->poseAttached.size()<<" pose_calls "<<mod::posehook::stats().calls.load()<<" pose_given "<<mod::posehook::stats().given.load()<<" pose_bad "<<mod::posehook::stats().bad.load()<<" pose_lost "<<mod::posehook::stats().lost.load()<<"\n";note(o.str().c_str());
             std::ostringstream h;h<<"ENEMYHIT said "<<hitStat.said<<" heard "<<hitStat.heard<<" applied "<<hitStat.applied<<" acked "<<hitStat.acked<<" dropped "<<hitStat.dropped
              <<" threat_said "<<hitStat.threatSaid<<" witnessed "<<hitStat.witnessed<<" downs "<<hitStat.downs<<" ups "<<hitStat.ups<<" ups_unsupported "<<hitStat.upsUnsupported<<" lab "<<hitStat.lab
-             <<" replayed "<<hitStat.replayed<<" replay_failed "<<hitStat.replayFailed<<" native_said "<<hitStat.nativeSaid<<" pending "<<hitSend.size()<<" refused "<<hits->hitAdmit.counters().refused()<<" screened "<<hits->hitScreened<<" auth_refused "<<hits->authRefused<<" settling "<<hits->hitRecv.counters().settling<<" not_mine "<<hits->hitRecv.counters().notMine<<" duplicates "<<hits->hitRecv.counters().duplicates<<"\n";note(h.str().c_str());}
+             <<" replayed "<<hitStat.replayed<<" replay_failed "<<hitStat.replayFailed<<" native_said "<<hitStat.nativeSaid<<" pending "<<hitSend.size()<<" refused "<<hits->hitAdmit.counters().refused()<<" screened "<<hits->hitScreened<<" auth_refused "<<hits->authRefused<<" settling "<<hits->hitRecv.counters().settling<<" not_mine "<<hits->hitRecv.counters().notMine<<" duplicates "<<hits->hitRecv.counters().duplicates<<" "<<hits->hitApply.summary()<<"\n";note(h.str().c_str());}
     }
     // Where a copy goes: between the last two samples of its authority, one sample interval behind the newest.
     void Runtime::animPlaceAt(const AnimHeard& H,uint64_t now,std::array<double,3>& at,double& heading){

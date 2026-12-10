@@ -187,6 +187,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "bossmirror_glue.h"
 #include "enemypuppet_glue.h"
 #include "enemyrelay_rules.h"
+#include "enemyhit_apply.h"
 #include "authority_camp.h"
 #include "bossstate.h"
 #include "unitcensus.h"

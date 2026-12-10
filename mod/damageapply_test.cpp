@@ -18,6 +18,7 @@ struct World {
     bool noCtx=false,badParams=false,noEntry=false;
     uint8_t lastDi[DamageApply::DamageInfoBytes]={};
     uint64_t hitAt=0;
+    std::vector<uint32_t> notes;bool noteBeforeHit=false;
     template<class T> void set(uint64_t a,T v){std::memcpy(&v,&v,0);for(size_t i=0;i<sizeof v;++i)mem[a+i]=reinterpret_cast<uint8_t*>(&v)[i];}
     template<class T> T get(uint64_t a){T v{};for(size_t i=0;i<sizeof v;++i)reinterpret_cast<uint8_t*>(&v)[i]=mem[a+i];return v;}
     Ops ops(){
@@ -28,7 +29,8 @@ struct World {
         o.ctxParams=[this](uint64_t c){calls.push_back("params");return badParams?c+1:params;};
         o.attackEntry=[this](uint16_t){calls.push_back("entry");return noEntry?0:resource;};
         o.damageInfoInit=[this](void*,uint64_t,float,const float*,float,uint32_t){calls.push_back("init");};
-        o.onHit=[this](uint64_t r,void* di){calls.push_back("onhit");hitAt=r;std::memcpy(lastDi,di,sizeof lastDi);};
+        o.noteSynthetic=[this](uint32_t s){notes.push_back(s);};
+        o.onHit=[this](uint64_t r,void* di){calls.push_back("onhit");noteBeforeHit=notes.size()==1;hitAt=r;std::memcpy(lastDi,di,sizeof lastDi);};
         o.release=[this](void*){calls.push_back("release");};
         o.onHitAddress=onHit;
         return o;
@@ -48,6 +50,7 @@ void delivers(){
     CHECK((r.serial&0xff000000u)==SerialPrefix&&(r.serial&0xffffff)==1);                       // a boss's serial
     CHECK(f.get<uint32_t>(f.params+DamageApply::ParamSerial)==r.serial);
     CHECK(f.get<uint32_t>(f.params+DamageApply::ParamCredit)==0x1234);                         // credit: the player's id
+    CHECK(f.notes.size()==1&&f.notes[0]==r.serial&&f.noteBeforeHit);                             // noted before OnHit, exact serial
     CHECK(f.get<uint16_t>(f.params+DamageApply::ParamAttack)==FinishAttack);
     CHECK(f.get<uint64_t>(f.params+DamageApply::ParamResource)==f.resource);
     CHECK(f.get<uint32_t>(f.params+DamageApply::ParamPower)==0x3f800000u);
@@ -55,6 +58,11 @@ void delivers(){
     CHECK(f.lastDi[DamageApply::DiFlag]==1);
     r=apply(f.ops(),f.entity,0,0x1234,req(),serial);
     CHECK((r.serial&0xffffff)==2&&serial==2);                                                  // a fresh one each time
+    auto mr=req();mr.serialPrefix=MuleSerialPrefix;mr.noOwner=true;
+    f.calls.clear();
+    r=apply(f.ops(),f.entity,0x9999,0x1234,mr,serial);
+    CHECK(r.delivered&&(r.serial&0xff000000u)==MuleSerialPrefix&&(r.serial&0xffffff)==3);
+    CHECK(!f.calls.empty()&&f.calls[0]=="ctx "+std::to_string(uint64_t(0x9999))+" 360");   // noOwner does not rewrite the caller's owner
 }
 void resourceKept(){
     World f;f.receiver();uint32_t serial=0;

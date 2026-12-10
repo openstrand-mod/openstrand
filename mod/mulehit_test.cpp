@@ -69,6 +69,11 @@ void wire(){
     MuleHit far=fist();far.pos[0]=9e6;far.pos[2]=-9e6;auto fn=toNative(far);CHECK(fn.posCm[0]==900000000&&fn.posCm[2]==-900000000);
     // through enemyhit's container
     auto eh=toHit(h,0x1234);CHECK(enemyhit::valid(eh)&&eh.flags==enemyhit::FlagNative&&eh.life==12.5f&&eh.stamina==30.f&&eh.key==0x1234&&eh.native==n);
+    MuleHit rope=fist();rope.attackId=0x15c;auto reh=toHit(rope,0x1234);CHECK((reh.flags&(enemyhit::FlagNative|enemyhit::FlagTied))==(enemyhit::FlagNative|enemyhit::FlagTied));
+    MuleHit bola=fist();bola.attackId=0x1e;auto beh=toHit(bola,0x1234);CHECK((beh.flags&(enemyhit::FlagNative|enemyhit::FlagTied))==(enemyhit::FlagNative|enemyhit::FlagTied));
+    // A rope that took no life or conscious is still a valid tied record (the send gate must pass it to the authority's gauge).
+    MuleHit rope0=fist();rope0.attackId=0x15c;rope0.life=0;rope0.conscious=0;auto r0=toHit(rope0,0x1234);
+    CHECK(enemyhit::valid(r0)&&r0.life==0.f&&r0.stamina==0.f&&(r0.flags&enemyhit::FlagTied));
     CHECK(directionOf(h)==int16_t(std::lround(std::atan2(4.0,3.0)*32767/3.14159265358979323846))&&eh.direction==directionOf(h));
     MuleHit still=fist();still.impulse[0]=still.impulse[1]=0;CHECK(directionOf(still)==0);
     mod::enemyact::Payload p;eh.seq=5;p.hits={eh};auto bytes=mod::enemyact::encodeAct(p);auto got=mod::enemyact::decodeAct(bytes.data(),bytes.size());
@@ -201,6 +206,15 @@ void gating(){
     // an awake copy: the game's answer, never rejected, copied by the builder for the threat table
     CHECK(g.reject(M,rec,0,Porter,Now)==0&&g.reject(M,rec,1,Porter,Now)==1);out.clear();CHECK(g.ring.drain(out)==0);
     g.built(M,rec,Porter,Now+20);CHECK(g.ring.drain(out)==1&&out[0].role==Role::Mine&&out[0].who==Who::Local&&out[0].entity==M&&g.stats.mine==1);
+    // Exact serials a local DamageInfo apply injected (EchoSerials) are suppressed as echoes on both Mine and Puppet. A genuine
+    // native event id that merely shares a synthetic prefix is not suppressed.
+    g.echo.note(0x5c000001u);
+    h.eventId=0x5c000001u;build(h,rec);out.clear();
+    g.built(M,rec,Porter,Now+620);CHECK(g.ring.drain(out)==0&&g.stats.mine==1&&g.stats.echoes==1);
+    CHECK(g.reject(P,rec,0,Porter,Now+621)==1&&g.ring.drain(out)==0&&g.stats.echoes==2);
+    h.eventId=0x5c000002u;build(h,rec);out.clear();   // same prefix, never injected: a real record
+    g.built(M,rec,Porter,Now+622);CHECK(g.ring.drain(out)==1&&out[0].role==Role::Mine&&g.stats.echoes==2);
+    h=fist();build(h,rec);
     g.built(P,rec,Porter,Now+21);out.clear();CHECK(g.ring.drain(out)==0);   // a puppet's record is taken at the predicate, not at the builder
     // an entity that is not watched: untouched
     CHECK(g.reject(X,rec,0,Porter,Now)==0&&g.reject(X,rec,1,Porter,Now)==1&&g.reject(0,rec,0,Porter,Now)==0);g.built(X,rec,Porter,Now);g.built(0,rec,Porter,Now);out.clear();CHECK(g.ring.drain(out)==0);

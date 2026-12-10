@@ -147,9 +147,26 @@ are ported from Stranded Together (TrollTaylor, commit 937adbe; see the credits)
 - **Camps** (`group_enemy_camp_gate`, on). A camp changes hands as a whole: how near a Sam must be scales with the camp's spread, a camp with a
   member in caution or alert is not handed to a Sam that is merely nearer, a camp is held 15 s after a hand-over and holds still when it changed hands
   twice in a minute. A camp this game runs no member of is decided by distance alone. The pause keep and the down-hold have rules but no input yet.
-- **Hits.** A hit on a puppet is captured in the damage component (`mulehit.h`, not the shared OnHit stub) and replayed on the authority's copy as before.
-- **Restrain** (`group_enemy_restrain`, off). A relayed rope fills the authority's tie gauge (`+0x1f8` set to `+0x1e8`, the game's own fill at
-  `0x2b26584`). The offsets are read from the code only.
+- **Hits.** A hit on a puppet is captured in the damage component (`mulehit.h`, not the shared OnHit stub; bola and strand attacks carry `FlagTied`).
+  On the authority's awake copy, `Runtime::applyHit` checks live ownership, stale hit age (3 s) and target/component identity before applying:
+  first through `mulehit::replay` (the normalized record queue), and when that is unavailable, refused or does not cover an admissible attack,
+  through the game's own `DamageInfo` -> `entity+0x38` `OnHit` path (`enemyhit_apply.h`, `damageapply.h`) with the MULE serial prefix `0x5C`
+  (guarded by `group_enemy_native_damage`, off by default; it needs `group_enemy_authority` and `game_thread`; per-member 300 ms serial
+  dedupe, hit-point proximity snap within 25 m, never `0x180`, vehicle, bola or strand attacks; the joint is used only against a counted
+  skeleton, and only life damage becomes the DamageInfo amount, so a conscious-only knockout takes the pool path). The native path has its
+  own key because it has not been accepted in a live game yet; with it off, the record queue and the pools apply the hit as before, and
+  `group_enemy_puppets` no longer gates it. A relayed hit is attributed by value, not to the local porter: the sender's body here is the
+  context owner and its `GameActor` id the credit; when this game cannot resolve them the native path is skipped and the pools apply the hit
+  instead.
+  Echo suppression is exact: `damageapply::Ops::noteSynthetic` records the serial of each injected hit before its `OnHit`, and
+  `mulehit::Gate` drops only a captured event id equal to one of those recent serials, so a genuine native id that happens to share the
+  `0x5A..0x5D` prefix is kept. A zero-amount rope/bola record still passes the local send gate (`FlagTied`), so its tie gauge may be filled.
+  `ENEMYHIT` and `mulehit stats` report the apply, echo, dedupe, guard, unattributed and restrain counters. Game-free tests:
+  `enemyhit-apply-test` (10 mutants), `enemyrelay-rules-test` (5 mutants), `damageapply-test` (4 mutants), `mulehit-test` (19 mutants).
+- **Restrain** (`group_enemy_restrain`, off). A relayed rope or bola hit (`FlagTied`) fills the authority's verified tie gauge (`+0x1f8` set to
+  `+0x1e8`, the game's own fill at `0x2b26584`) and, when `+0x6d4` says a full gauge decays, holds it full across ticks for up to 15 s while
+  this game stays authority and the MULE stays live (`enemyhit_apply.h`, `enemyrelay_rules.h`). With the key off, no gauge write runs and
+  `restrain_guarded` counts the skipped hits. The offsets are read from the code only.
 
 ## Gazers that notice every Sam (group_gazer_authority)
 

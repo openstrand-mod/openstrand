@@ -18,8 +18,8 @@ constexpr uint16_t FinishAttack=0x168,FinishAttackAlt=0x0e;
 constexpr float FinishAmount=100.f;
 constexpr unsigned FinishTries=3;
 constexpr uint64_t FinishWaitMs=1000;
-// A boss's serial prefix (its handler remembers the serials it saw): 0x5B, never a MULE's 0x5C/0x5D or a test's 0x5A.
-constexpr uint32_t SerialPrefix=0x5b000000u;
+// Serial prefixes stamped on the attack context (each handler remembers the serials it saw): 0x5B boss, 0x5C MULE hit apply, never a test's 0x5A.
+constexpr uint32_t SerialPrefix=0x5b000000u,MuleSerialPrefix=0x5c000000u;
 struct Request {
     uint16_t attack=0;
     float amount=0,mult=1,a20=1;
@@ -27,6 +27,7 @@ struct Request {
     double point[3]={};                    // world, game axes
     float normal[3]={0,0,1},impulse[3]={};
     bool noOwner=false;                    // no owner: a blast's damage does not fall off from its owner's place
+    uint32_t serialPrefix=SerialPrefix;    // top byte stamped on ParamSerial (default boss 0x5B; MULE uses 0x5C)
 };
 // Refused before anything is called: an attack no hit carries, an amount that is no damage.
 bool requestOk(const Request&);
@@ -46,6 +47,9 @@ struct Ops {
     std::function<bool(uint64_t,const void*,size_t)> write;
     std::function<void(void* di,uint64_t ref,float amount,const float* impulse4,float a20,uint32_t part)> damageInfoInit;
     std::function<void(uint64_t receiver,void* di)> onHit;      // receiver->vt[0x10](receiver, di)
+    // Called with the serial the context was stamped with, before onHit: a capture wrap that builds a record synchronously from this
+    // hit (mulehit.h) recognizes the exact value as an echo. Optional; no-op when unset.
+    std::function<void(uint32_t serial)> noteSynthetic;
     std::function<void(void* di)> release;
     uint64_t onHitAddress=0;                                    // what vt[0x10] must be for an entity's receiver
 };

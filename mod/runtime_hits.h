@@ -22,6 +22,11 @@ struct Runtime::HitState {
     bool muleAsked=false,muleTried=false;std::string muleWhy;std::deque<std::string> muleLast;
     struct NativeAt {uint64_t at=0;float life=0,stamina=0;};
     std::map<uint64_t,NativeAt> hitNative;
+    // D2 native DamageInfo hit apply + restrain tie-gauge engine (enemyhit_apply.h).
+    mod::enemyhitapply::Engine hitApply;
+    bool hitApplyBound=false;
+    uint16_t labHitSeq=0;
+    uint64_t restrainGuardedLogged=0;
 };
 #ifndef _WIN32
 #pragma GCC visibility pop

@@ -19,6 +19,7 @@
 #include "codepins.h"
 #include "gamelayout.h"
 #include "enemyhit.h"
+#include "enemyrelay_rules.h"
 #include <array>
 #include <atomic>
 #include <cstddef>
@@ -114,12 +115,15 @@ private:
     std::atomic<uint64_t> head_{0};uint64_t tail_=0;std::atomic<uint64_t> dropped_{0};
 };
 struct Stats {
-    std::atomic<uint64_t> captured{0},rejected{0},passed{0},foreign{0},duplicates{0},mine{0},swings{0},replayed{0},replayFailed{0},builds{0};
+    std::atomic<uint64_t> captured{0},rejected{0},passed{0},foreign{0},duplicates{0},mine{0},swings{0},replayed{0},replayFailed{0},builds{0},echoes{0};
 };
 // What the wraps decide; the wraps only read the game's arguments and call these.
 class Gate {
 public:
     Watch watch;Allow allow;Ring ring;Stats stats;
+    // The exact serials a local DamageInfo apply stamped (enemyrelay_rules.h): a record the game builds from our own hit is an
+    // echo by value; a genuine native event id that happens to share a synthetic prefix is not.
+    enemyrelay::EchoSerials echo;
     // After +0x158 built a record on `entity`: an awake copy's blow is copied for the threat table (never rejected).
     void built(uint64_t entity,const uint8_t* record,uint32_t porter,uint32_t nowMs);
     // The answer of +0xa8 for `record` on `entity` (original: the game's answer, 1 rejects). A puppet's is 1 unless an own write

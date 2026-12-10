@@ -1,5 +1,6 @@
 #include "mulehit.h"
 #include "codepatch.h"
+#include "enemyrelay_rules.h"
 #include "gamelayout.h"
 #include "wrapguard.h"
 #include <algorithm>
@@ -94,7 +95,11 @@ int16_t directionOf(const MuleHit& h){
     return int16_t(std::max(-32767L,std::min(32767L,std::lround(a*32767.0/3.14159265358979323846))));}
 enemyhit::Hit toHit(const MuleHit& m,uint64_t key){
     enemyhit::Hit h;h.key=key;h.life=std::max(0.f,std::min(m.life,AmountMax));h.stamina=std::max(0.f,std::min(m.conscious,AmountMax));h.kind=0;
-    h.condition=enemies::Up;h.direction=directionOf(m);h.flags=enemyhit::FlagNative;h.native=toNative(m);return h;}
+    h.condition=enemies::Up;h.direction=directionOf(m);h.flags=enemyhit::FlagNative;h.native=toNative(m);
+#ifndef MUTANT_MULEHIT_NO_TIED_FLAG
+    if(enemyrelay::isRestrainAttack(m.attackId))h.flags|=enemyhit::FlagTied;
+#endif
+    return h;}
 Who attribute(uint32_t source,uint32_t porter){
     const uint32_t s=source&SourceMask;
     if(s==NoSource||porter==0xffffffffu||(porter&SourceMask)==NoSource)return Who::Unknown;
@@ -208,6 +213,9 @@ void Gate::built(uint64_t entity,const uint8_t* record,uint32_t porter,uint32_t 
     stats.builds.fetch_add(1,std::memory_order_relaxed);
     if(!entity||watch.role(entity)!=Role::Mine)return;
     Captured c;c.hit=decode(record);c.entity=entity;c.role=Role::Mine;c.who=attribute(c.hit.source,porter);c.atMs=nowMs;
+#ifndef MUTANT_MULEHIT_ECHO_SYNTHETIC
+    if(echo.heard(c.hit.eventId)){stats.echoes.fetch_add(1,std::memory_order_relaxed);return;}
+#endif
     ring.push(c);stats.mine.fetch_add(1,std::memory_order_relaxed);}
 uint8_t Gate::reject(uint64_t entity,const uint8_t* record,uint8_t original,uint32_t porter,uint32_t nowMs){
     if(!entity||watch.role(entity)!=Role::Puppet)return original;
@@ -219,6 +227,9 @@ uint8_t Gate::reject(uint64_t entity,const uint8_t* record,uint8_t original,uint
     if(original!=0)return 1;   // the game would have refused it anyway (a repeat, a state that takes no hits): not a blow
 #endif
     Captured c;c.hit=decode(record);c.entity=entity;c.role=Role::Puppet;c.who=attribute(c.hit.source,porter);c.atMs=nowMs;
+#ifndef MUTANT_MULEHIT_ECHO_SYNTHETIC
+    if(echo.heard(c.hit.eventId)){stats.echoes.fetch_add(1,std::memory_order_relaxed);return 1;}
+#endif
     if(c.who==Who::Other){stats.foreign.fetch_add(1,std::memory_order_relaxed);return 1;}
 #ifndef MUTANT_MULEHIT_NO_REPEAT
     if(repeated(entity,c.hit)){stats.duplicates.fetch_add(1,std::memory_order_relaxed);return 1;}

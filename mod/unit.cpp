@@ -391,6 +391,13 @@ int main() {
        assert(refused(withKeys(enemies,"\"group_corpses\":1"))&&refused(withKeys(enemies,"\"group_baggage_gate_apply\":\"yes\"")));
        // The gazers have their own key, off with the MULEs' on, and refused without it.
        auto camps=withKeys(enemies,"\"group_enemy_authority\":true");
+       // The native DamageInfo fallback is its own opt-in, off by default (the record queue and pools stay in use), on the game
+       // thread with the MULEs' authority, and refused without that authority.
+       assert(!mod::parseConfig(enemies).groupEnemyNativeDamage&&!mod::parseConfig(camps).groupEnemyNativeDamage);
+       assert(mod::parseConfig(withKeys(camps,"\"group_enemy_native_damage\":true")).groupEnemyNativeDamage);
+       assert(!mod::parseConfig(withKeys(camps,"\"group_enemy_native_damage\":false")).groupEnemyNativeDamage);
+       assert(refused(withKeys(enemies,"\"group_enemy_native_damage\":true")));     // no group_enemy_authority
+       assert(refused(withKeys(camps,"\"group_enemy_native_damage\":1")));
        assert(!mod::parseConfig(camps).groupGazerAuthority&&mod::parseConfig(withKeys(camps,"\"group_gazer_authority\":true")).groupGazerAuthority);
        assert(refused(withKeys(enemies,"\"group_gazer_authority\":true"))&&refused(withKeys(camps,"\"group_gazer_authority\":1")));
        // Enemies perceive every Sam's body (perceive.h): the feature is on by default and inert without the camps' authority; each write to the
