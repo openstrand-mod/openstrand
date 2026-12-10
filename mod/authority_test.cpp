@@ -320,10 +320,14 @@ void forgotten(){
     a.heard(Key,2,4,now);b.heard(Key,2,4,now);CHECK(a.of(Key)==2&&b.of(Key)==2);
     a.keep({});CHECK(!a.find(Key));
     a.track(Key,0,now+100);CHECK(a.find(Key)&&a.find(Key)->epoch==4);
+    a.heard(Key,3,3,now+110);CHECK(!a.of(Key));                            // an older claim stays refused
+    a.heard(Key,2,4,now+120);CHECK(a.of(Key)==2);                          // the current owner is still sending epoch 4
     b.heard(Key,1,uint8_t(a.find(Key)->epoch+1),now+200);CHECK(b.of(Key)==1);   // a's next claim is later than 4
     Table c;c.track(Key,1,now);c.heard(Key,2,4,now);
     c.heard(Key,3,1,now+1000);CHECK(c.of(Key)==2);                           // 2 still speaks: an earlier epoch is refused
     c.heard(Key,3,1,now+StaleMs+1);CHECK(c.of(Key)==3&&c.find(Key)->epoch==1); // 2 went silent: taken
+    Table n;n.track(Key,2,now,0,0,38);n.heard(Key,2,4,now);n.keep({});
+    n.track(Key,0,now+100,0,0,39);n.heard(Key,2,4,now+110);CHECK(!n.of(Key)); // a previous trap run cannot claim its replacement
     Table d;for(uint64_t k=1;k<=Table::RetiredMax+10;++k)d.track(k,1,now);d.keep({});d.track(1,1,now);d.track(Table::RetiredMax+10,1,now);
     CHECK(d.find(1)->epoch==0);                                               // the oldest floors are dropped
 }

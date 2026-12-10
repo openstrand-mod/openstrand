@@ -56,12 +56,17 @@ void Table::heard(uint64_t key,uint64_t from,uint8_t epoch,uint64_t now){
     const bool silent=false;
 #endif
     const bool wins=silent||later(epoch,e.epoch)||(epoch==e.epoch&&
+        (
+#ifndef MUTANT_AUTHORITY_UNOWNED_EPOCH
+        // A world member can return to range while its owner is still sending the epoch we kept.
+        (!e.player&&!e.spawn&&from)||
+#endif
 #ifndef MUTANT_AUTHORITY_TIE_HIGHEST
         from<e.player
 #else
         from>e.player
 #endif
-        );
+        ));
 #else
     const bool wins=true;   // the mutant: whoever spoke last
 #endif
