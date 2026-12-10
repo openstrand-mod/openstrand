@@ -4,6 +4,7 @@
 #include "looks.h"
 #include "gear.h"
 #include <cstdio>
+#include <cstring>
 #include <map>
 #include <set>
 #include "../common/test_support.h"
@@ -187,6 +188,15 @@ int main(){
         {
             const uint8_t check[]={'1','2','3','4','5','6','7','8','9'};
             CHECK((crc32c(check,9,0xffffffffu)^0xffffffffu)==0xE3069283u);
+            // The tags are the game's own hashes of the accessory component resource names (the entity resources say
+            // cap00, cap01, cap02, glasses_a..d; the game's tag map 0x283EF40 knows all seven). These three are the
+            // ones the colour handler 0x284CEB0 applies; a wrong constant would silently leave cap/glasses unset.
+            const auto hashOf=[](const char* text){return crc32c(reinterpret_cast<const uint8_t*>(text),std::strlen(text),0)&0x7fffffffu;};
+            CHECK(hashOf("cap00")==CapTag);
+            CHECK(hashOf("glasses_a")==GlassesTag[0]);
+            CHECK(hashOf("glasses_b")==GlassesTag[1]);
+            CHECK(hashOf("cap01")==0x114950afu&&hashOf("cap02")==0x0219a35bu);   // the other head items the map knows
+            CHECK(hashOf("glasses_c")==0x00a0a39bu&&hashOf("glasses_d")==0x546ac770u);
             std::string name="cap_01";uint32_t want=0;
             {uint32_t v=0;for(char ch:name){v^=uint8_t(ch);for(int k=0;k<8;++k)v=v&1?(v>>1)^0x82F63B78u:v>>1;}want=v&0x7fffffffu;}
             uint64_t res=m.alloc(0x40),text=m.alloc(0x40),c=m.alloc(0x80),array=m.alloc(16),e=m.alloc(0x200);

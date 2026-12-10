@@ -14908,16 +14908,29 @@ docs/real-partner-body.md sections 13 and 20, @937adbe).
   string when the cache is -1 (`looks::nameHash`, test with the CRC32C check value and a mutant). This is the static cause that can be
   fixed; it does not prove the live "no tags" finding, which may also have been a save with no cap or glasses worn (the outfit
   bytes `inv+0x4BDC..4BE0` of the porter say: 0xFF or 0 colours need no head item).
+- The tags are the CRC32C of the **accessory component resource names**, and the head-item entity resources spell them:
+  `cap00`, `cap01`, `cap02`, `glasses_a`, `glasses_b`, `glasses_c`, `glasses_d` (the `demo_sam_part_cap*` and
+  `demo_sam_part_glasses*` resources; `glasses01` is glasses_c, `glasses02` glasses_d, `eyewear0` glasses_a). The game's
+  own map `0x283EF40` knows all seven, but the colour handler `0x284CEB0` compares only `cap00`, `glasses_a` and
+  `glasses_b`: a copy whose component names cap01/cap02/glasses_c/d is not one of the components that handler colours.
+  The bytes `0x17` and `0x18` are special in the setters too: on a cap00/glasses_a/b entity they apply a mesh resource
+  (the alternate head item), not a colour.
 - **Design problem, not yet fixed:** because `0x284CEB0` re-applies the LOCAL player's colours to every accessory component it
   updates, a copy's cap and glasses will show OUR colours again at its next update unless our setter runs after it or the
   handler is detoured to read the wearer's looks for a component whose owner is not the local porter's. The suit colour has the
   same handler (tag `0x7AD96000`, its owner is the body); the live run held the body colour for 70 s, so for the body it did not
   overwrite (the handler only runs on events: it is reached from `0x2849390` behind state checks), which is the best sign that
   the head items hold too.
-- **Live check (E1 b):** receiver with a sender wearing a coloured cap (inventory +0x4BE0 not 0xFF) and glasses: the log must show
-  `LOOKS cap colour N set` and `LOOKS glasses A lens .. set`; screenshot the sender's Sam on the receiver for 60 s. No cap line:
-  run `gear 9` on the receiver and look for a row with helper `HLP_Head` (no such row: the head item is not part of the plan, not
-  visible on the sender). Cap line but our colour shown: the handler overwrites; then detour `0x284CEB0` (or re-apply each
+- **Live check (E1 b):** two copies, sender wearing **cap00** (outfit cap 1..14, not 0xFF, 0 or 0x17/0x18) and/or
+  **glasses_a/glasses_b** (lens and frame not 0xFF/0x17/0x18). On the sender run
+  `looks_read.py PID porter`: the cap/lens/frame values must be real colour values. On the receiver, after a `LOOKS
+  player N suit colour .. set` line (the relay works), run `looks_read.py PID heads BODY` (`gear 9` prints BODY, decimal
+  in the log, hex on the command line): it must show an `HLP_Head` row whose component names `cap00`/`glasses_a`/
+  `glasses_b` and whose role is `cap`/`glasses_a`/`glasses_b`. Then the log must show `LOOKS cap colour N set` and
+  `LOOKS glasses A lens .. set`; screenshot the sender's Sam on the receiver for 60 s. No `HLP_Head` row: the head item
+  is not part of the plan (not visible on the sender). Row named cap01/cap02/glasses_c/d: the sender wears another head
+  item, which the game does not colour; pick cap00/glasses_a/b. Row named cap00 and no set line: the native call was
+  refused or not made. Set line but our colour shown: the handler overwrites; then detour `0x284CEB0` (or re-apply each
   250 ms) as above.
 - **Live check (E1 a):** a sender in the starting suit with no gear: the sender log now says `LOOKS sending suit .. cap ..` when it
   sends and `LOOKS this porter's outfit cannot be read ...` when the porter, inventory or streaming control do not check out (the
@@ -14938,10 +14951,12 @@ docs/real-partner-body.md sections 13 and 20, @937adbe).
 ### Looks, live (E1, 2026-12-10)
 
 - A sender in the starting suit now logs `LOOKS sending suit 0 cap 0 exos 255 (other suit)` and the receiver `LOOKS player N suit colour 0 set` (the
-  earlier run saw no LOOKS at all in this case). A sender with the cap byte 23 and `frame1` 23 (read with `looks_read.py porter`) logs
-  `LOOKS sending suit 0 cap 23 exos 255 (porter suit)`; the receiver's body has one `HLP_Head` piece with 4 components and no colour
-  entries, and never logs `LOOKS cap colour N set`: the cap/glasses accessory tags are still not found on the copy. Cap colour on a
-  worn cap is NOT proven.
+  earlier run saw no LOOKS at all in this case).
+- A second run set the sender's cap byte to 23 and `frame1` to 23 (`looks_read.py porter`) and logged `LOOKS sending suit 0
+  cap 23 exos 255 (porter suit)`; the receiver copied one `HLP_Head` piece and never logged a cap/glasses set line. Those
+  bytes are not colour checks: 0x17/0x18 are the setters' special mesh values, and the receiver-side
+  `looks_read.py heads` of that build read only the cached name hash (a fresh copy's cache is -1), so it could not name
+  the piece. Cap/glasses colour on a worn **cap00**/**glasses_a/b** is still NOT proven; the recipe above is the next run.
 
 ## Player collision, the passenger's camera and the save guard
 
