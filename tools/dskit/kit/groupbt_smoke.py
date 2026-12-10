@@ -97,7 +97,7 @@ try:
         ds(0, 'cmd', 'puppet.cargo', 'gazerwatch', '1')
         check('gazer_watch_on', bool(until(lambda: 'GAZERWATCH on: death edges recorded' in log(0), 20)))
     ds(0, 'cmd', 'puppet.cargo', 'gazer', '1')
-    check('gazer_told', bool(until(lambda: 'BT a gazer was destroyed here -> server' in log(0), 20)))
+    check('gazer_told', bool(until(lambda: re.search(r'BT a gazer was destroyed here(?: \(cause 0x[0-9a-f]+\))? -> server', log(0)), 20)))
     check('gazer_destroyed_in_visitor', bool(until(lambda: 'BT another player destroyed a gazer' in log(1), 30)))
     if GAZER_WATCH:
         check('gazer_watch_death', bool(until(lambda: 'GAZERWATCH death id ' in log(0), 20)))
