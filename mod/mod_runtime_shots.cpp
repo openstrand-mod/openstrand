@@ -93,9 +93,11 @@ void Runtime::tickShots(uint64_t now){
             +" dupes "+std::to_string(st.dupes)+" rate-dropped "+std::to_string(st.rateDropped)+"; hits dropped "+std::to_string(s.droppedHits)+", BT reactions "+std::to_string(s.btDropped)
             +", on our Sam dropped "+std::to_string(s.samDropped)+"\n").c_str());
         if(config.puppetProbe){
+            const auto wire=crowd?crowd->client().counters():ds::broadcast::Counters{};
             note(("SHOTS capture online "+std::to_string(online)+" porter "+std::to_string(anchor.entity!=0)
                 +" captured "+std::to_string(s.captured)+" other owners "+std::to_string(s.others)
-                +" ring full "+std::to_string(s.captureFull)+"\n").c_str());
+                +" ring full "+std::to_string(s.captureFull)+", wire received "+std::to_string(wire.shotted)
+                +" refused "+std::to_string(wire.shotRefused)+", payload refused "+std::to_string(st.badPayload)+"\n").c_str());
         }
     }
 }
