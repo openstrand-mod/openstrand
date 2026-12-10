@@ -1108,6 +1108,14 @@ The game's own message feed tells the player what happens to the session: the pa
 
 One copy opened the pause menu (scripted keys, no window focus), returned to the title screen and loaded its save again. The other copy hid the partner and said he was away, then back; the returning copy made its own body, gear and name label again in the new world; both showed the partner 3 to 5 mm from the other porter; no fault record in either process.
 
+### Shared title-screen Continue and Load gate
+
+**2026-12-11, live, two copies on one PC on a friends server.** The Continue/Load hook installed in both copies. The
+guest's pad input reached the game's Continue request for slot `15 255`. The mod refused it while the host held the
+gate, and the guest stayed on the title screen. After the host released the group to Continue, the same slot loaded and
+the guest reached the world. Both copies stopped without fault records, passed isolation checks and left the original
+saves unchanged.
+
 <a id="the-real-launchers-configuration"></a>
 ### The real launcher's configuration (2026-11-10)
 

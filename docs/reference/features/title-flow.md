@@ -53,8 +53,7 @@ Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|ready [DIFF]
 
 ## Not yet
 
-- None of the native calls or hooks (`0x142624A70` call and detour, splash skip, `0x1433CA730`) has run in a live game
-  from this mod.
+- The named-save and splash-skip startup sequence and private-room wake await verification.
 - **Missing native prerequisite for automatic New Game:** build 13300582's native New Game entry point (`StartNewGame` /
   `DSUITitleMenuFunction` callback and New Game button hook) is not yet pinned in [game_offsets.md](../../../mod/game_offsets.md).
   `titleflow::verifyNewGame` and `startNewGameNative` fail closed and log the missing prerequisite so players start New
@@ -62,6 +61,8 @@ Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|ready [DIFF]
 - The flashback-movie skip is not written.
 
 ## Live checks
+
+See [the verification log](../../VERIFICATION.md#shared-title-screen-continue-and-load-gate) for the Continue/Load result.
 
 - A test copy with `auto_load` `0 0` and `skip_logos` true: the log shows `TITLE boot-logo skip installed`, no logos,
   `TITLE auto_load: asked`, and the world. Then `roomwake` with a known private room id and read the log and game state.

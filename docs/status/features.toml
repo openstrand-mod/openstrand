@@ -277,10 +277,10 @@ variant = ["shared"]
 area = "story"
 keys = ["auto_load", "skip_logos", "title_flow", "title_flow_apply", "title_flow_session"]
 status = "In development"
-record = "docs/reference/features/title-flow.md#live-checks"
+record = "docs/VERIFICATION.md#shared-title-screen-continue-and-load-gate"
 next = "live-test"
-task = "Start a test copy with auto_load set and skip_logos on and check it reaches the save with no menu input; run titleload, roomwake and titleflow (Continue/Load gating via 0x142624A70 detour under title_flow_apply); pin build 13300582's native StartNewGame / DSUITitleMenuFunction RVA to enable automatic New Game launch."
-test = "Setup: two test copies on a friends server (`story_save=on`, `cargo=on`) with `title_flow` and `title_flow_apply` on, plus a copy with `\"auto_load\":\"0 0\"` and `\"skip_logos\":true`. Do: launch and test `titleflow gate` / `titleflow allow continue` on the title screen, and `roomwake ID`. Expect: `TITLE boot-logo skip installed`, `TITLEFLOW Continue/Load gate detour installed`, guest Continue/Load refused while gated and loaded once released."
+task = "Verify the named-save startup, splash skip and private-room wake. Pin the native New Game entry point for synchronized launch."
+test = "Setup: a test copy with `auto_load` set to `0 0` and `skip_logos` on. Do: launch, wait for the named save and use `roomwake ID` in the corresponding private room. Expect: boot-logo skip and named save load in the log, then the room wake flow."
 needs = "game"
 
 [[feature]]
