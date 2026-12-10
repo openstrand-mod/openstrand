@@ -138,6 +138,20 @@ public:
     Look read(int idx);
     bool set(int idx,int value);
     int resolved() const {return int(fact_.size());}
+    // Why this game resolves what it does, read-only (no set and no game write): the loaded networks, resources, nodes and
+    // fact objects, the allow-list matches split by type, and `missionContext` (the order table answers `missionHere`).
+    // `category` is the first failure class, or "resolved": missing-manager (the network registry is unreadable),
+    // missing-list (readable registry but no loaded node list), no-facts (nothing on the list is loaded: open world and the
+    // order facts), type-mismatch (the first matches are not BooleanFacts). `detail` names the first match for the log.
+    struct Diagnosis {
+        bool manager=false;int networks=0,resources=0,nodes=0,factObjects=0;
+        int resolved=0;int matched=0,typeMismatches=0;
+        int firstMatch=-1;bool firstMatchBoolean=false;
+        bool missionContext=false;
+        const char* category="";
+        std::string detail;
+    };
+    Diagnosis diagnose(bool missionContext) const;
 private:
     bool valid(int idx,uint64_t fact) const;
     cutfollow::Reader* reader_;Api api_;const discovery::Sampler* s_;

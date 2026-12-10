@@ -84,12 +84,21 @@ json::Value Runtime::storyStateDocument(){
         auto d=ss::document(ss::build(none),mod::nowMs(),wall,0);d.set("source","none");return d;}   // no story look yet
     return ss::document(view->state,mod::nowMs(),wall,view->revision);
 }
-// puppet.storyview (with puppet_probe): "print 1" logs the document as one STORYSTATE line; "replay FILE" shows the frames of a
-// JSON Lines file (relative to the mod's folder, or absolute) instead of the live state, from its first frame on; "live 1" ends it.
+// puppet.storyview (with puppet_probe): "print 1" logs the document as one STORYSTATE line; "facts 1" logs the story fact
+// resolver's read-only diagnosis and the mirror's decisions; "replay FILE" shows the frames of a JSON Lines file (relative to
+// the mod's folder, or absolute) instead of the live state, from its first frame on; "live 1" ends it.
 void Runtime::tickStoryView(){
     if(!config.puppetProbe||!commandWaiting(storyViewCommand))return;
     const auto text=takeCommand(storyViewCommand,"storyview");const auto stamp=mod::runStamp();
     if(mod::commands::arguments(text,"print",stamp)){note(("STORYSTATE "+storyStateDocument().dump()+"\n").c_str());return;}
+    // The resolution diagnosis: the three failure classes (missing manager/list, a wrong-typed first match, the mission
+    // context) and the mirror's decisions of the known facts. Read-only: it scans memory and never sets a fact.
+    if(mod::commands::arguments(text,"facts",stamp)){
+        if(!sfResolver){note("STORYFACTS no resolver here (the story fact mirror is off: see the STORYFACTS lines)\n");return;}
+        const auto d=sfResolver->diagnose(false);
+        note(("STORYFACTS diagnose "+std::string(d.category)+": "+d.detail+"\n").c_str());
+        for(auto& l:sfMirror.describe())note(("STORYFACTS "+l+"\n").c_str());
+        return;}
     // "orders": the one live run that fixes NAME_OFF. Every order under way with its number, category and state, then
     // every LocalizedTextResource candidate on its resource: the offset (NAME_OFF), target, length, encoding and text.
     if(mod::commands::arguments(text,"orders",stamp)){
@@ -133,6 +142,6 @@ void Runtime::tickStoryView(){
             note(("STORYSTATE replay of "+std::to_string(n)+" frame(s)\n").c_str());
         }catch(const std::exception& e){note((std::string("STORYSTATE replay refused: ")+e.what()+"\n").c_str());}
         return;}
-    note("STORYSTATE command refused (print 1, orders, replay FILE, live 1)\n");
+    note("STORYSTATE command refused (print 1, facts 1, orders, replay FILE, live 1)\n");
 }
 }

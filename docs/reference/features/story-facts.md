@@ -34,7 +34,7 @@ digest) next to the checkpoint fields (`docs/design/group-story-state.md`).
 
 ## Not yet
 
-Fact objects are resolved only for boolean facts in the BooleanFact nodes of loaded sequence networks (the cutscene follow's reader); integer facts and scene-condition facts outside a loaded network are "not resolved here". The partner's scene-condition walk is not ported. The order table is not read, so success facts stay unset.
+Fact objects are resolved only for boolean facts in the BooleanFact nodes of loaded sequence networks (the cutscene follow's reader); integer facts and scene-condition facts outside a loaded network are "not resolved here". The partner's scene-condition walk is not ported. The order table is not read, so success facts stay unset. `puppet.storyview facts 1` (with `puppet_probe`) logs a read-only diagnosis of a resolution pass: whether the network registry (the manager) and each resource's node list were readable, how many allow-list facts matched and their type (the first match is named), and whether the mission context is available. It never sets a fact.
 
 ## Live checks
 
@@ -42,7 +42,7 @@ Three games on one group server, `story_facts_apply` off first. (1) The log says
 
 Live (2026-12-10, `story_facts_apply` off, `STORYFACTS on`): a game standing in the open world with no story scene loaded resolves **0 of 158** facts
 (also on a save before order 16, at Port KC, with order 130 started); in the first order's hand-in chain each game resolved **1, then 2 of 158**
-(booleans of the networks that were loaded). The line is `STORYFACTS resolved N of 158 here, heard M from others`, written when N changes.
+(booleans of the networks that were loaded). The line is `STORYFACTS resolved N of 158 here, heard M from others; CATEGORY: DETAIL`, written when N changes; `CATEGORY` is `resolved`, `no-facts`, `missing-manager`, `missing-list` or `type-mismatch`.
 Nothing was heard from the other game (`heard 0`): none of the two resolved facts changed while the other game played. Not run: three games,
 the order facts `ldfp_00020_progress` / `ldfp_00030_after` (they were not resolved), `story_facts_apply` on. The mirror therefore works
 only inside loaded scenes until the integer and scene-condition resolution is ported (see Not yet).

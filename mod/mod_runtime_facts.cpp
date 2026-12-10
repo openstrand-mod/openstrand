@@ -22,9 +22,13 @@ namespace mod_runtime {
             if(!sfOn)health.refuse("story_facts","story facts are not kept in step here (the game's fact code differs)",mod::nowMs());}
         if(!sfOn||!sfResolver)return;
         if(now-sfResolveAt>=1000){sfResolveAt=now;sfResolver->refresh();}
-        // Live check aid: how many of the allow-list's facts this game resolves in memory, said when the number changes (at most every 10 s).
+        // Live check aid: how many of the allow-list's facts this game resolves in memory, and the read-only diagnosis of why
+        // (missing manager/list, a wrong-typed first match, unavailable mission context), said when the number changes (at most every 10 s).
         if(sfResolver->resolved()!=sfResolvedTold&&now>=sfResolvedLogAt){sfResolvedTold=sfResolver->resolved();sfResolvedLogAt=now+10000;
-            note(("STORYFACTS resolved "+std::to_string(sfResolvedTold)+" of "+std::to_string(sf::count())+" here, heard "+std::to_string(sfHeard)+" from others\n").c_str());}
+            const bool missionContext=false;   // env.missionHere below is a stub (-1): the order table is not read here yet
+            const auto d=sfResolver->diagnose(missionContext);
+            note(("STORYFACTS resolved "+std::to_string(sfResolvedTold)+" of "+std::to_string(sf::count())+" here, heard "+std::to_string(sfHeard)
+                  +" from others; "+d.category+": "+d.detail+"\n").c_str());}
         const bool inWorld=inWorldNow();
         if(sfWasIn&&!inWorld)sfMirror.newWorld();
         sfWasIn=inWorld;

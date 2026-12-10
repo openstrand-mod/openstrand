@@ -453,6 +453,36 @@ std::map<Guid,uint64_t> Reader::boolFacts(){
     for(auto it=resFacts_.begin();it!=resFacts_.end();)if(!live.count(it->first))it=resFacts_.erase(it);else ++it;
     return out;
 }
+Reader::Scan Reader::scanFacts(const std::function<int(const uint8_t*)>& wanted) const{
+    Scan out;std::vector<Net> all;
+    uint64_t reg=0,data=0;int32_t n=0;
+    // The registry global is the manager: if it is unreadable, no manager. A readable one with no usable list is an empty list.
+    if(!rd(*s_,s_->base+NetRegistry,reg)||!pointerLike(reg))return out;
+    out.registry=true;
+    if(!rd(*s_,reg,n)||!rd(*s_,reg+8,data)||n<0||n>NetsMax||(n&&!pointerLike(data)))return out;
+    out.networks=n;
+    if(!nets(all))return out;
+    std::set<uint64_t> seenRes;
+    for(auto& net:all){
+        if(!seenRes.insert(net.res).second)continue;
+        uint32_t count=0;uint64_t nodes=0;
+        if(!rd(*s_,net.res+ResNodesN,count)||!rd(*s_,net.res+ResNodes,nodes)||!pointerLike(nodes)||count>NodesMax)continue;
+        ++out.resources;
+        for(uint32_t i=0;i<count;++i){
+            uint64_t node=0,vt=0,fact=0,fvt=0;Guid g{};
+            if(!rd(*s_,nodes+8ull*i,node)||!pointerLike(node)||!rd(*s_,node,vt)||vt!=s_->base+BoolNodeVtable)continue;
+            ++out.nodes;
+            if(!rd(*s_,node+NodeFact,fact)||!pointerLike(fact))continue;
+            ++out.facts;
+            if(!rd(*s_,fact,fvt)||!s_->read(fact+FactGuid,g.data(),16))continue;
+            const int idx=wanted?wanted(g.data()):-1;
+            if(idx<0)continue;
+            if(out.first<0){out.first=idx;out.firstBoolean=fvt==s_->base+BoolFactVtable;}
+            if(fvt==s_->base+BoolFactVtable)out.booleanFacts[idx]=fact;else out.otherFacts[idx]=fact;
+        }
+    }
+    return out;
+}
 int Reader::area() const{
     uint64_t mgr=0;uint16_t a=0;
     if(!rd(*s_,s_->base+AreaManager,mgr)||!pointerLike(mgr)||!rd(*s_,mgr+MgrArea,a)||a==0xffff)return -1;

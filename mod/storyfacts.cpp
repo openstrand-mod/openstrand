@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <set>
 #include <stdexcept>
 namespace mod::storyfacts {
 namespace sc=st::storycat;
@@ -248,5 +249,34 @@ bool Resolver::set(int idx,int value){
     auto f=fact_.find(idx);
     if(f==fact_.end()||!valid(idx,f->second)||!api_.setBool||(value!=0&&value!=1))return false;
     return api_.setBool(f->second,value==1);
+}
+Resolver::Diagnosis Resolver::diagnose(bool missionContext) const{
+    Diagnosis d;d.missionContext=missionContext;
+    const auto scan=reader_->scanFacts([](const uint8_t* g){return indexOfGuid(g);});
+    d.manager=scan.registry;d.networks=scan.networks;d.resources=scan.resources;d.nodes=scan.nodes;d.factObjects=scan.facts;
+    d.resolved=int(scan.booleanFacts.size());
+    std::set<int> seen;
+    for(auto& f:scan.booleanFacts)seen.insert(f.first);
+    for(auto& f:scan.otherFacts)seen.insert(f.first);
+    d.matched=int(seen.size());d.typeMismatches=int(scan.otherFacts.size());
+    d.firstMatch=scan.first;d.firstMatchBoolean=scan.firstBoolean;
+#ifndef MUTANT_FACTS_DIAG
+    if(!d.manager)d.category="missing-manager";
+    else if(d.networks==0||d.resources==0||d.nodes==0||d.factObjects==0)d.category="missing-list";
+    else if(d.matched==0)d.category="no-facts";
+    else if(d.resolved==0&&d.typeMismatches>0)d.category="type-mismatch";
+    else d.category="resolved";
+#else
+    d.category="resolved";   // MUTANT_FACTS_DIAG: a missing manager/list or a wrong type counts as resolved
+#endif
+    std::string s=std::string("the network registry ")+(d.manager?"is read":"is unreadable (missing manager)")
+        +", "+std::to_string(d.networks)+" network(s), "+std::to_string(d.resources)+" resource(s), "
+        +std::to_string(d.nodes)+" boolean-fact node(s), "+std::to_string(d.factObjects)+" fact object(s); "
+        +std::to_string(d.resolved)+" of "+std::to_string(count())+" resolved, "
+        +std::to_string(d.matched)+" allow-list match(es), "+std::to_string(d.typeMismatches)+" of the wrong type";
+    if(d.firstMatch>=0)s+="; first match "+std::string(info(d.firstMatch).name)+(d.firstMatchBoolean?" (BooleanFact)":" (wrong type)");
+    s+=std::string("; mission context ")+(missionContext?"available":"unavailable (the order table is not read: success facts stay unset)");
+    d.detail=s;
+    return d;
 }
 }

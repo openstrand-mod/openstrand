@@ -271,9 +271,41 @@ void resolver(){
     bool threw=false;try{nativeApi(z.sampler);}catch(const std::exception&){threw=true;}CHECK(threw);
 #endif
 }
+// The read-only diagnosis: the manager/list are there, then each way a pass finds nothing (the open world and the
+// order facts, a wrong-typed first match) and the mission context the caller reports.
+void diagnosis(){
+    namespace cf=mod::cutfollow;using cf::Reader;
+    const int p=firstP();Api api;
+    Fake f;f.setup(p);Reader reader(f.sampler);Resolver r(reader,api,f.sampler);r.refresh();
+    auto d=r.diagnose(false);
+    CHECK(d.category==std::string("resolved")&&d.manager&&d.networks==1&&d.resources==1&&d.nodes==1&&d.factObjects==1);
+    CHECK(d.resolved==1&&d.matched==1&&d.typeMismatches==0&&d.firstMatch==p&&d.firstMatchBoolean&&!d.missionContext);
+    CHECK(d.detail.find(info(p).name)!=std::string::npos&&d.detail.find("mission context unavailable")!=std::string::npos);
+    CHECK(r.diagnose(true).missionContext&&r.diagnose(true).detail.find("mission context available")!=std::string::npos);
+    // The network registry (the manager) is unreadable.
+    Fake h;h.setup(p);Reader reader2(h.sampler);Resolver r2(reader2,api,h.sampler);h.deny(h.base+cf::NetRegistry,8);
+    d=r2.diagnose(false);CHECK(d.category==std::string("missing-manager")&&!d.manager&&d.networks==0);
+    // The registry is readable but empty: the list is missing.
+    Fake e;e.q(e.base+cf::NetRegistry,e.reg);e.put(e.reg,int32_t(0));e.zero(e.reg+8,8);
+    Reader reader3(e.sampler);Resolver r3(reader3,api,e.sampler);
+    d=r3.diagnose(false);CHECK(d.category==std::string("missing-list")&&d.manager&&d.networks==0);
+    // A loaded network whose resource has no node list.
+    Fake l;l.setup(p);l.put(l.res+cf::ResNodesN,uint32_t(0));
+    Reader reader4(l.sampler);Resolver r4(reader4,api,l.sampler);
+    d=r4.diagnose(false);CHECK(d.category==std::string("missing-list")&&d.manager&&d.networks==1&&d.resources==1&&d.nodes==0);
+    // The node list is loaded but none of its facts is on the allow-list (the open world and the order facts).
+    Fake nf;nf.setup(p);cf::Guid zero{};nf.put_bytes(nf.fact+cf::FactGuid,zero.data(),16);
+    Reader reader5(nf.sampler);Resolver r5(reader5,api,nf.sampler);
+    d=r5.diagnose(false);CHECK(d.category==std::string("no-facts")&&d.factObjects==1&&d.matched==0);
+    // The first matching entry has the wrong type (not a BooleanFact).
+    Fake w;w.setup(p);w.q(w.fact,w.base+0x1234);
+    Reader reader6(w.sampler);Resolver r6(reader6,api,w.sampler);
+    d=r6.diagnose(false);CHECK(d.category==std::string("type-mismatch")&&d.firstMatch==p&&!d.firstMatchBoolean&&d.typeMismatches==1&&d.resolved==0);
+    CHECK(d.detail.find("wrong type")!=std::string::npos);
+}
 }
 int main(){
-    list();wire();rules();convergence();sceneConditions();successFacts();followed();farBehind();echoAndPutBack();settled();lostSay();resolver();
+    list();wire();rules();convergence();sceneConditions();successFacts();followed();farBehind();echoAndPutBack();settled();lostSay();resolver();diagnosis();
     if(failures)std::printf("%d failures\n",failures);else std::printf("storyfacts ok\n");
     return failures?1:0;
 }

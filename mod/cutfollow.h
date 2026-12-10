@@ -190,6 +190,17 @@ public:
     // Every BooleanFact a loaded network's resource holds in a boolean-fact node, by the fact's GUID (read only; the nodes of a
     // resource are read once while it stays loaded). The story fact mirror (storyfacts.h) finds its facts here.
     std::map<Guid,uint64_t> boolFacts();
+    // One read-only pass over the loaded resources' boolean-fact nodes for the story fact resolver's diagnosis: the wanted
+    // GUIDs (the callback returns its list index, -1 when not wanted), split by whether the node's fact has the BooleanFact
+    // vtable, with the counts that say why a pass found nothing. `registry` is false when the network registry (the manager)
+    // is unreadable; `networks` is 0 when it is readable and empty. No game call and no write; never cached.
+    struct Scan {
+        bool registry=false;int networks=0,resources=0,nodes=0,facts=0;
+        int first=-1;bool firstBoolean=false;               // the first wanted GUID seen, and whether its fact is a BooleanFact
+        std::map<int,uint64_t> booleanFacts;                // list index -> BooleanFact object
+        std::map<int,uint64_t> otherFacts;                  // list index -> fact object of another type
+    };
+    Scan scanFacts(const std::function<int(const uint8_t*)>& wanted) const;
 private:
     struct Net {uint64_t inst=0,res=0;Guid guid{};bool running=false,idle=true;};
     bool nets(std::vector<Net>&) const;
