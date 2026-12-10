@@ -587,7 +587,7 @@ Built and tested without a game (2026-11-20). **Live:** a cart the host towed (l
 **2026-12-10, live, one camp in two copies on one PC.** With group enemy authority, puppets and the camp gate enabled,
 the porters stood 30 m apart. Both games agreed on the holders of shared MULEs within 0.11 s of listing them in both
 games. Corresponding copies stayed within 1.61 m over 41 samples in a 15 s window. Both games had members nearer their
-own porter, and no member slept in both copies. After one porter moved 400 m away, the remaining game held the members
+own porter, and no member slept in both copies. After one porter moved about 400 m from the camp, the remaining game held the members
 or ran them natively within 0.78 s. This run covered placement, ownership and departure. The alert hold, direct targeting
 and restrain gauge remain unverified by this check.
 
@@ -963,6 +963,12 @@ The mod makes a second Sam with the game's entity creator and dresses it with th
 `partner: "own"` starts own mode with no test command; the launcher now writes it with the game-thread hook and `partner_gear` (it wrote network-only `self_tick`, which drew nothing). Live, two copies configured that way: both made their body, drew the other porter, copied the gear and pinned the partner on the map (`partner_marker`); no fault recorded. A return to title and Continue made a new body with gear.
 
 <a id="the-partners-gear"></a>
+### Held-item replication
+
+**2026-12-10, live, two copies on one PC.** While the host changed what Sam held, the guest received the matching
+held-item descriptors for an assault rifle, electrical and hematic grenades, coating spray and a ladder. The guest
+also received the clear state. Prop rendering had `others_held_apply` off for this check.
+
 ### The partner's gear (opt-in, 2026-11-08)
 
 `partner_gear` copies the porter's visible gear (backpack with its pouches, wrist cuff) onto the own body with the game's entity creator and attach call. Live, one copy and the stand-in: the backpack follows the body walking and running, hides with it, and a two-minute soak with park, return, removal and re-creation ran without a fault (crash recorder on). Two copies in `own` mode with gear on both passed `peer_free`. Each side sends what its porter shows (CARGO type 7) and the partner's body wears that set, and its outfit (art parts, CARGO type 8): live in two copies each body's parts then equalled the other porter's. Carried cargo is not drawn.

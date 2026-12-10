@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 24 | 51 | 0 | 75 |
+| [New — please test](#new--please-test) | 0 | 25 | 50 | 0 | 75 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 30 | 34 | 18 | 82 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 62 | 85 | 18 | 208 |
+| All | 43 | 63 | 84 | 18 | 208 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -102,7 +102,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="setting-match"></a>Setting match: a warning when the group's difficulty differs (`setting_match`) | Story (shared) | In development | — | [reference](docs/reference/features/setting-match.md#live-checks) |
 | <a id="title-flow"></a>Title flow: load a named save, skip the boot logos, wake a private room (`auto_load`, `skip_logos`; lab) | Story (shared) | In development | — | [reference](docs/reference/features/title-flow.md#live-checks) |
 | <a id="shot-sync"></a>Other players' gunfire seen on every screen (`shot_sync`) | <a id="both-meeting"></a>Both | In development | — | [reference](docs/reference/features/shot-sync.md) |
-| <a id="others-held"></a>Weapons and tools in other players' hands (`others_held`, `others_held_apply`) | Both | In development | — | — |
+| <a id="others-held"></a>Weapons and tools in other players' hands (`others_held`, `others_held_apply`) | Both | Experimental | 2026-12-10 | [record](docs/VERIFICATION.md#held-item-replication) |
 | <a id="others-gearlooks"></a>Gear looks and the BB light on other players' bodies (`others_gearlooks`, `others_gearlooks_apply`) | Both | In development | — | — |
 | <a id="vehicle-drive"></a>Other players' vehicles driven as real vehicles (`vehicle_drive`, `vehicle_drive_apply`) | Both | Experimental | 2026-12-10 | [record](docs/VERIFICATION.md#driven-vehicles-of-other-players) |
 | <a id="player-hud"></a>Far players as HUD markers (`player_hud`) | Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#other-players-beyond-the-bodies-drawn-as-hud) |
