@@ -298,7 +298,7 @@ cutnames-test: build/cutnames-test
 	python3 -B mutants.py --sources "$(CUTNAMES_SRC)" --prefix build/mutant-cutnames- $(CUTNAMES_MUTANTS)
 test: cutnames-test
 ORDERTIMERS_SRC = ordertimers_test.cpp ordertimers.cpp discovery.cpp groupevents.cpp
-ORDERTIMERS_MUTANTS = ORDERTIMERS_VTABLE ORDERTIMERS_IDLE ORDERTIMERS_NOCOUNT ORDERTIMERS_LEADER ORDERTIMERS_HOLD ORDERTIMERS_LIMIT
+ORDERTIMERS_MUTANTS = ORDERTIMERS_VTABLE ORDERTIMERS_IDLE ORDERTIMERS_NOCOUNT ORDERTIMERS_LEADER ORDERTIMERS_HOLD ORDERTIMERS_LIMIT ORDERTIMERS_AUTHORITY
 build/ordertimers-test: $(ORDERTIMERS_SRC) ordertimers.h groupevents.h | build
 	$(CXX) $(FLAGS) $(ORDERTIMERS_SRC) -o $@
 .PHONY: ordertimers-test

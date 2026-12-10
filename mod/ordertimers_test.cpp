@@ -26,13 +26,15 @@ void reading(){
     f.timer(3,0x3eb9999,0x99,2,Running,10.0f,1);            // not a timer object: skipped
     f.timer(4,Vtable,0x77,3,StandBy,5.0f,2.0);
     auto r=read(f.sampler);CHECK(r.ok&&r.timers.size()==3);
+    CHECK(r.count==5&&r.unsupported==1);                     // the manager's five entries; 0x3eb9999 is not a timer object
     CHECK(r.timers[0].mission==0x1234&&r.timers[0].id==7&&r.timers[0].state==Running&&r.timers[0].limit==60.0f&&r.timers[0].elapsed==12.5&&r.timers[0].ask==0x40&&r.timers[0].display==1);
     CHECK(r.timers[1].state==Paused&&r.timers[1].ask==0x20&&r.timers[1].address==0x201000);
     CHECK(r.timers[2].state==StandBy);
     f.put(f.base+mod::game::DSMissionSystem::Slot,uint64_t(0));CHECK(!read(f.sampler).ok);
     Fake g;g.setup(1);g.put(g.mgr+TimersCount,int32_t(100000));CHECK(!read(g.sampler).ok);   // an absurd count is no list
     Fake h;h.setup(1);h.timer(0,Vtable,1,1,Running,10.0f,std::nan(""));CHECK(read(h.sampler).timers.empty());
-    Fake k;k.setup(1);k.timer(0,Vtable,1,1,7,10.0f,1.0);CHECK(read(k.sampler).timers.empty());   // an impossible state
+    Fake k;k.setup(1);k.timer(0,Vtable,1,1,7,10.0f,1.0);auto kr=read(k.sampler);CHECK(kr.timers.empty());   // an impossible state
+    CHECK(kr.count==1&&kr.unsupported==0);                    // the object is a timer, its state is just unreadable
 }
 void rules(){
     CHECK(wouldEnd(Running,0x40,10,10)&&wouldEnd(Running,0,10,11)&&!wouldEnd(Running,0x40,10,9.9));
@@ -84,6 +86,22 @@ void deciding(){
     // The rate.
     Limiter l;CHECK(l.allow(1,0)&&!l.allow(1,4999)&&l.allow(1,5000)&&l.allow(2,10));
 }
+void authorityAndHold(){
+    using C=Candidate;
+    const int64_t me=7;
+    // A follower never makes itself the authority, even when its timer has run longest: the old election did, so a follower
+    // ahead of the leader skipped the write and Decision::Hold was unreachable.
+    CHECK(authority(true,me,{C{me,false,59.9,Running},C{9,false,57.5,Running}})==9);
+    CHECK(authority(true,me,{C{me,false,59.9,Running}})==0);                               // nobody heard yet: do nothing
+    CHECK(authority(true,me,{C{me,false,59.9,Running},C{9,false,40,Running},C{8,false,57.5,Running}})==8);   // the longest follower heard
+    // A shared story order has no leader: the longest run, this game included (unchanged).
+    CHECK(authority(false,me,{C{me,false,59.9,Running},C{9,false,57.5,Running}})==me);
+    CHECK(authority(false,me,{C{me,false,10,Running},C{9,false,57.5,Running}})==9);
+    // End to end through the decision: a follower ahead of the leader near its end is held back to the leader's time.
+    Timer own;own.state=Running;own.limit=60;own.elapsed=59.9;own.ask=0x40;
+    Timer lead=own;lead.elapsed=58.5;
+    const auto d=decide(own,lead,0,false);CHECK(d.act==Decision::Hold&&d.to==58.5);
+}
 void pinned(){
     struct Image : testsup::Memory {
         uint64_t base;mod::discovery::Sampler sampler;
@@ -103,7 +121,7 @@ void pinned(){
 }
 }
 int main(){
-    reading();rules();election();deciding();pinned();
+    reading();rules();election();deciding();authorityAndHold();pinned();
     if(failures)std::fprintf(stderr,"ordertimers: %u failures\n",failures);else std::puts("ordertimers: all checks passed");
     return failures?1:0;
 }

@@ -1916,7 +1916,7 @@ struct Runtime final {
     // timerSaid: the last thing said per key; timerTold: the keys the player was told about (one line each).
     struct TimerHeard {mod::ordertimers::Heard heard;uint64_t at=0;};
     std::vector<mod::groupevents::Answer> timerReads;std::map<std::pair<int64_t,int64_t>,TimerHeard> timerHeard;std::set<int64_t> timerTold;int64_t timerYou=0;
-    mod::ordertimers::Limiter timerLimiter;std::string timerWhy;bool timerTried=false,timerOn=false,timerOffTold=false;uint64_t timerAt=0,timerLogAt=0,timerSets=0,timerHolds=0;
+    mod::ordertimers::Limiter timerLimiter;std::string timerWhy;bool timerTried=false,timerOn=false,timerOffTold=false,timerCensus=false,timerCensusShared=false;int32_t timerCensusCount=-1;uint64_t timerAt=0,timerLogAt=0,timerSets=0,timerHolds=0;
     void tickTimers(uint64_t now);
     // cutfollow.h: a story cutscene one player starts is started in the others' games. cfReads: the courier's answers; cfWhy: why it is off.
     std::vector<mod::groupevents::Answer> cfReads;mod::cutfollow::Watch cfWatch;mod::cutfollow::Planner cfPlanner;mod::cutfollow::Follower cfFollower;

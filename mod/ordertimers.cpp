@@ -40,11 +40,11 @@ Read read(const discovery::Sampler& s){
     if(!rd(s,s.base+mod::game::DSMissionSystem::Slot,sys)||!pointerLike(sys)){r.why="no mission system";return r;}
     if(!rd(s,sys+Timers,mgr)||!pointerLike(mgr)){r.why="no timer manager";return r;}
     if(!rd(s,mgr+TimersCount,n)||!rd(s,mgr+TimersList,list)||n<0||n>512||(n&&!pointerLike(list))){r.why="timer list unreadable";return r;}
-    r.ok=true;
+    r.ok=true;r.count=n;
     for(int32_t i=0;i<n&&int(r.timers.size())<MaxTimers;++i){
         uint64_t p=0,vt=0;if(!rd(s,list+8ull*uint32_t(i),p)||!pointerLike(p)||!rd(s,p,vt))continue;
 #ifndef MUTANT_ORDERTIMERS_VTABLE
-        if(vt!=s.base+Vtable&&vt!=s.base+VtableMode1)continue;
+        if(vt!=s.base+Vtable&&vt!=s.base+VtableMode1){++r.unsupported;continue;}
 #endif
         Timer t;t.address=p;int32_t state=0;uint64_t mission=0,ask=0,res=0;float limit=0;double elapsed=0;
         if(!rd(s,p+TId,t.id)||!rd(s,p+TState,state)||!rd(s,p+TMission,mission)||!rd(s,p+TLimit,limit)||!rd(s,p+TElapsed,elapsed))continue;
@@ -87,6 +87,16 @@ Heard fromEvent(const groupevents::Event& e){
     h.timer.limit=float(e.data[1]);h.timer.elapsed=e.data[2];h.timer.display=uint8_t(std::min(2.0,e.data[3]));
     h.ageS=double(std::max<int64_t>(0,e.age));h.ok=true;
     return h;
+}
+int64_t authority(bool followsGroupOrder,int64_t me,std::vector<Candidate> all){
+#ifndef MUTANT_ORDERTIMERS_AUTHORITY
+    // A follower is not the authority of the order it follows, whatever its own elapsed says: the leader is. Keeping this
+    // game's own (possibly ahead) timer out makes decide() able to bring it back instead of electing it in step with itself.
+    if(followsGroupOrder)all.erase(std::remove_if(all.begin(),all.end(),[&](const Candidate& c){return c.party==me;}),all.end());
+#else
+    (void)followsGroupOrder;(void)me;
+#endif
+    return elect(all);
 }
 int64_t elect(const std::vector<Candidate>& all){
     int64_t best=0;const Candidate* pick=nullptr;

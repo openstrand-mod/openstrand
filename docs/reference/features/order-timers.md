@@ -31,6 +31,10 @@ The player who leads an order (who started its group-order party) is the authori
 story order) the authority is the player whose timer has run longest, a running one over any other, ties to the lowest party.
 When this game is the authority it does nothing.
 
+A game that follows a group-order party never counts its own timer as the authority, even when that timer has run ahead. It uses
+the longest-running other member (the leader started first, so normally the leader). Without that, an ahead follower elected
+itself, skipped the write and the hold below could never run.
+
 ## The follower
 
 `ordertimers.h` `decide` for a follower's running timer with the same limit as the authority's (read with its age, counted on):
@@ -49,11 +53,28 @@ mission system's slot, both timer vtables' `SetCurTime` slots are the pinned fun
 two. Otherwise the feature is off with one log line (`TIMERS unavailable`) and a status refusal.
 The call runs on the game thread tick only. The server keeps a timer entry 30 s and limits a player to 16 entries and 60 says per 10 s.
 
+## What the log says
+
+Every line is read-only except the `SetCurTime` call itself, and each names which part of the path was reached:
+
+- `TIMERS unavailable: <why>`: the pinned timer code does not have this build's bytes (the gate refused; the feature is off).
+- `TIMERS idle: <why>`: `story_timers` and `group_orders` are on but a runtime prerequisite is missing (unsupported context:
+  no token, no memory sampler, the game thread off or the dispatch not verified). Written once.
+- `TIMERS census: N timer object(s) in the manager, U not a supported timer object, T started here, S shared here, H heard`:
+  after the gate, when the count changes and the first time one is shared. `N=0`: the game's timer manager holds no timer
+  (missing timer); `U>0`: timer objects of a class this build does not know (unsupported timer object); `T>0, S=0`: started
+  timers exist but no order done together is under way here; `H>0`: at least one other player's timer was heard.
+- `TIMERS set`/`TIMERS hold ... (SetCurTime called)`: the decision was made and the game's own `SetCurTime` was called.
+  `(SetCurTime not called: ...)`: the decision was made but the call was refused (not Windows, or the timer object changed).
+
 ## Live checks
 
 Not run in a game yet. With two players on one group server in one order that has a timer (a timed delivery or a story order with a countdown):
 
-1. `TIMERS on` appears at the first tick in a group; the others' timers appear in the server's events (`age` under 2 s).
+1. `TIMERS on` appears at the first tick in a group; the others' timers appear in the server's events (`age` under 2 s). Record the
+   `TIMERS census` lines: once the order is under way they must show at least one started and one shared timer. A count of 0 is a
+   missing timer, `not a supported timer object` above 0 is an unsupported timer class, and `TIMERS unavailable`/`TIMERS idle`
+   name a refused gate or an unsupported context instead.
 2. The leader starts the order; the follower joins it; the follower's countdown reads the leader's within 1 s of when it started.
 3. Pause the leader's timer with the game's pause (or an order step that pauses it): the follower's does not advance on its own beyond the authority's.
 4. Make the follower's timer run ahead (the lab's `SetCurTime`): the next second it is set back; nothing ends the order in the follower's game while the leader has time.
@@ -62,5 +83,6 @@ Not run in a game yet. With two players on one group server in one order that ha
 
 ## Tests
 
-`ordertimers_test.cpp` (fake memory: reader, pins, wire, election, decision; 6 mutants) and the world's `timers_test.cpp`
-(9 mutants), run by `make ordertimers-test` in `mod/` and `make build/timers-test` in `world/`.
+`ordertimers_test.cpp` (fake memory: reader, census counts, pins, wire, election, a follower's authority including the ahead
+case, decision; 7 mutants) and the world's `timers_test.cpp` (9 mutants), run by `make ordertimers-test` in `mod/` and
+`make build/timers-test` in `world/`.

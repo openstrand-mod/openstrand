@@ -35,7 +35,9 @@ struct Timer {
 std::string verify(const discovery::Sampler&);
 const codepins::Table& pins();
 // This game's started timers (state not idle), at most MaxTimers; ok false when the timer list could not be read.
-struct Read {bool ok=false;std::vector<Timer> timers;const char* why="";};
+// count: the manager's timer entries (0 when unreadable); unsupported: entries whose vtable is not one of this build's timer
+// objects (a diagnostic for a build whose timer class we do not know, distinct from a timer that has not started).
+struct Read {bool ok=false;int32_t count=0,unsupported=0;std::vector<Timer> timers;const char* why="";};
 Read read(const discovery::Sampler&);
 // ---- the rules (pure) ----
 inline bool wouldEnd(int state,uint8_t ask,float limit,double elapsed){return state==Running&&(ask&AskOther)==0&&limit>0.0f&&static_cast<float>(elapsed)>=limit;}
@@ -54,6 +56,10 @@ struct Candidate {int64_t party=0;bool leads=false;double elapsed=0;int state=Id
 // The authority of one timer among the players that have it: the leader of the order (one candidate leading), else the one whose
 // timer has run longest (a running one over any other), ties to the lowest party. 0 when there is none.
 int64_t elect(const std::vector<Candidate>&);
+// The authority among the players that have one timer. When this game follows a group-order party its own timer is never the
+// authority (the party's leader is, and an ahead follower must be brought back, not obeyed); otherwise elect()'s rule (the
+// leader, else the longest run). all: every candidate, this game's own included; me: this game's party (0 when unknown).
+int64_t authority(bool followsGroupOrder,int64_t me,std::vector<Candidate> all);
 // What to do with this game's copy of a timer given the authority's (read ageS ago).
 struct Decision {enum Act {None,Set,Hold} act=None;double to=0;const char* why="";};
 constexpr double OffS=0.5,NearEndS=2.0,HoldMarginS=0.25;

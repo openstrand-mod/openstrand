@@ -1,10 +1,18 @@
 #include "runtime.h"
+#include <sstream>
 // Mission event timers kept in step (ordertimers.h): this game's started timers are said to the others once a second, and a timer of an
 // order this game follows (it joined the leader's party, grouporders.h) is set to the authority's time through the game's own SetCurTime.
 namespace mod_runtime {
     void Runtime::tickTimers(uint64_t now){
         namespace ot=mod::ordertimers;
-        if(!config.storyTimers||!config.groupOrders||config.strandToken.empty()||!sampler||!config.gameThread||!dispatchVerified)return;
+        // Opt-ins off is the expected state (story_timers defaults on, group_orders off): say nothing. Both on and a runtime
+        // prerequisite missing is an unsupported context: say why, once, so a live run can tell it from a missing timer.
+        if(!config.storyTimers||!config.groupOrders)return;
+        if(config.strandToken.empty()||!sampler||!config.gameThread||!dispatchVerified){
+            if(!timerOffTold){timerOffTold=true;
+                note(("TIMERS idle: "+std::string(config.strandToken.empty()?"no strand token":!sampler?"no memory sampler":!config.gameThread?"game_thread is off":"the game-thread dispatch is not verified")+"\n").c_str());}
+            return;
+        }
         // Heard timers are taken at once (they carry their own age); the rest waits for the second.
         for(auto& a:std::exchange(timerReads,{})){
             if(!a.read)continue;
@@ -27,17 +35,20 @@ namespace mod_runtime {
         if(!timerOn)return;
         for(auto it=timerHeard.begin();it!=timerHeard.end();)if(now-it->second.at>15000)it=timerHeard.erase(it);else ++it;
         auto own=ot::read(*sampler);if(!own.ok)return;
-        std::vector<mod::groupevents::Event> say;
+        std::vector<mod::groupevents::Event> say;size_t sharedCount=0;
         for(auto& t:own.timers){
             // An order done together: a standard order of a group-order party, or a story order shared with players whose announcements are fresh.
             const bool leads=together&&together->leads(t.mission);
-            const bool shared=leads||(together&&together->follows(t.mission))||(storyCases.underWay().count(t.mission)&&!storyCases.others(t.mission,now).empty());
+            const bool follows=together&&together->follows(t.mission);
+            const bool shared=leads||follows||(storyCases.underWay().count(t.mission)&&!storyCases.others(t.mission,now).empty());
             if(!shared)continue;   // each player's own
+            ++sharedCount;
             const int64_t key=ot::keyOf(t.mission,t.id);if(!key)continue;
             if(say.size()<8)say.push_back(ot::toEvent(t));
             if(leads)continue;   // the leader of a group-order party is the authority of its timers
-            // The authority: among the players with this timer, the one that has run longest (the player who started the order has run it longest),
-            // this game included. When it is this game, nothing is done.
+            // The authority: the leader of the order this game follows; for a shared story order (nobody leads) the player with
+            // the timer that has run longest, this game included. A follower's own copy is never the authority: when it has run
+            // ahead it must be brought back, not leave decide() "in step" with itself (the hold exists for exactly that case).
             std::vector<ot::Candidate> candidates;std::map<int64_t,const TimerHeard*> byParty;
             const int64_t me=timerYou>0?timerYou:(int64_t(1)<<40);
             candidates.push_back({me,false,ot::elapsedNow(t,0),t.state});
@@ -47,7 +58,7 @@ namespace mod_runtime {
                 if(age>12)continue;
                 candidates.push_back({id.first,false,ot::elapsedNow(h.heard.timer,age),h.heard.timer.state});byParty[id.first]=&h;
             }
-            const int64_t auth=ot::elect(candidates);if(!auth||auth==me||!byParty.count(auth))continue;
+            const int64_t auth=ot::authority(follows,me,std::move(candidates));if(!auth||auth==me||!byParty.count(auth))continue;
             const auto& h=*byParty[auth];const double age=h.heard.ageS+double(now-h.at)/1000;
             auto d=ot::decide(t,h.heard.timer,age,false);
             if(d.act==ot::Decision::None||!timerLimiter.allow(key,double(now)))continue;
@@ -55,9 +66,18 @@ namespace mod_runtime {
             if(wrote){(d.act==ot::Decision::Hold?timerHolds:timerSets)++;}
             if(now>=timerLogAt||wrote){timerLogAt=now+1000;
                 note(("TIMERS "+std::string(d.act==ot::Decision::Hold?"hold":"set")+" mission "+std::to_string(t.mission)+" timer "+std::to_string(t.id)+" to player "+std::to_string(auth)+"'s time: "
-                      +std::to_string(t.elapsed)+" s -> "+std::to_string(d.to)+" s of "+std::to_string(t.limit)+(wrote?"":" (the game's SetCurTime was not called here)")+"\n").c_str());}
+                      +std::to_string(t.elapsed)+" s -> "+std::to_string(d.to)+" s of "+std::to_string(t.limit)
+                      +(wrote?" (SetCurTime called)":" (SetCurTime not called: off Windows or the timer object changed)")+"\n").c_str());}
             if(wrote&&timerTold.insert(key).second&&timerTold.size()<64)storyLines.push_back(u"A teammate leads this order's timer: yours follows theirs.");
         }
+        // A read-only census on change (and the first time one is shared): tells a live run a missing timer (count 0), an
+        // unsupported timer object (unknown vtable), a started-but-not-shared timer and a heard one apart, without changing
+        // any game state. Logging only once at the first tick would miss the timer a timed order starts later.
+        if(!timerCensus||own.count!=timerCensusCount||(sharedCount>0&&!timerCensusShared)){
+            timerCensus=true;timerCensusCount=own.count;if(sharedCount>0)timerCensusShared=true;
+            std::ostringstream o;o<<"TIMERS census: "<<own.count<<" timer object(s) in the manager, "<<own.unsupported<<" not a supported timer object, "
+                <<own.timers.size()<<" started here, "<<sharedCount<<" shared here, "<<timerHeard.size()<<" heard\n";
+            note(o.str().c_str());}
         if(!say.empty())if(auto* out=groupCourier())out->send(say);
         if(own.timers.empty())timerTold.clear();
     }
