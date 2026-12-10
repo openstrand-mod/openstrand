@@ -17,7 +17,7 @@ struct Bag { uint64_t ptr=0,mission=0;bool use=true,taken=false; };
 struct Fake final:Game {
     // behaviour switches
     bool otherMode=false,refuseSuccess=false,deferSuccess=false,evalPartialOnly=false,builderDrops=false,otherEntry=false,partialEntry=false,takeOnlyFirst=false,
-         forceComplete=false,stuckEvents=false,notReady=false,terminal=true,running=true,completed=false;
+         forceComplete=false,stuckEvents=false,notReady=false,terminal=true,running=true,completed=false,queuedAlready=false;
     int framesToComplete=1;
     unsigned units=3;uint32_t point=77;
     // the world
@@ -62,6 +62,10 @@ struct Fake final:Game {
             for(auto& p:e.pieces){if(!p.bag)continue;if(p.flags&PieceSelected){if(!(takeOnlyFirst&&n))find(p.bag)->taken=true;++n;}else all=false;}
             if(e.selected&&all&&(!takeOnlyFirst||forceComplete))list[unsigned(List::Completed)].push_back(e.order);
         }
+        // The mission system's own update already drained Completed into Events before the result screen ran
+        // (0x33b59d0, live C1): the order is queued although the list still holds it.
+        if(queuedAlready&&std::find(list[unsigned(List::Completed)].begin(),list[unsigned(List::Completed)].end(),Order)!=list[unsigned(List::Completed)].end()){
+            list[unsigned(List::Events)].push_back(Order);eventAge=0;}
     }
     void post() override {calls.push_back("post");for(auto& b:bag)if(b.taken)b.use=false;}   // the post deletes the pieces the evaluation took
     void reset() override {calls.push_back("reset");req=Request{};}
@@ -70,6 +74,7 @@ struct Fake final:Game {
     int success(uint64_t key) override {
         calls.push_back("success");
         auto& c=list[unsigned(List::Completed)];
+        if(queuedAlready)return 0;   // already in Events (0x33a1890): both result-screen functions answer 0 and leave Completed
         if(refuseSuccess||std::find(c.begin(),c.end(),key)==c.end())return 0;
         c.erase(std::find(c.begin(),c.end(),key));
         if(deferSuccess)list[unsigned(List::Deferred)].push_back(key);
@@ -161,6 +166,10 @@ int main(){
       CHECK(g.req.entries.empty()); }
     // The other game mode's success.
     { Fake g;g.otherMode=true;Job j;CHECK(run(j,g)==State::Done&&g.completed&&saveOpen(g.counts())); }
+    // The result-screen success answers 0 when the mission system already queued the order (live C1, order 120):
+    // the order still completes, so only the order's completed state may classify it, never the return value.
+    { Fake g;g.queuedAlready=true;Job j;CHECK(run(j,g)==State::Done&&g.completed&&saveOpen(g.counts())&&g.live(Order)==0);
+      CHECK(says(j,"already queued")&&says(j,"completed in this game")&&!says(j,"the game refused the order's success")); }
     // The mission update is slow: the job waits for the completion, then the deletion (never before it).
     { Fake g;g.framesToComplete=12;Job j;CHECK(run(j,g)==State::Done&&g.live(Order)==0);
       size_t del=0,suc=0;for(size_t i=0;i<g.calls.size();++i){if(g.calls[i]=="leaveDelete")del=i;if(g.calls[i]=="success")suc=i;}CHECK(del>suc); }

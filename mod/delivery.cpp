@@ -108,7 +108,7 @@ bool onlyOurs(const std::vector<uint64_t>& v,uint64_t k){
 std::string countsText(const Counts& c){std::ostringstream o;o<<"counts";for(unsigned i=0;i<ListCount;++i)o<<' '<<c.n[i];return o.str();}
 }
 void Job::start(uint64_t order,uint64_t now){
-    order_=order;since_=phase_=now;state_=State::Waiting;why_=Why::Ok;ran_=incomplete_=deleted_=false;log_.clear();
+    order_=order;since_=phase_=now;state_=State::Waiting;why_=Why::Ok;ran_=incomplete_=deleted_=successZero_=false;log_.clear();
 }
 void Job::chain(Game& g,const OrderRead& o,uint64_t now){
     const std::vector<uint64_t> bags=g.bags(order_);
@@ -139,11 +139,21 @@ void Job::chain(Game& g,const OrderRead& o,uint64_t now){
 #endif
     if(listed){
         int mode=g.success(order_);
-#ifdef MUTANT_DELIVERY_NO_OTHER_MODE
-        if(mode==2)mode=0;
+        if(mode) say(std::string("DELIVERY the order's success queued (")+(mode==1?"result screen":"other mode")+")");
+        else{
+            // 0 is not proof of a refusal: both result-screen success functions answer 0 when the order is already
+            // queued for completion (the guard 0x33b0bc0 ends in 0x33a1890, which finds the key in the released or
+            // event list) or the order record is absent. The live C1 run (order 120) completed with a 0 returned.
+            // Only the order's own completed state is strong positive readback, so Completing decides; a genuine
+            // refusal still fails there when the order never reports completed.
+#ifndef MUTANT_DELIVERY_SUCCESS_ZERO_REFUSED
+            successZero_=true;
+            if(has(g.keys(List::Events),order_))say("DELIVERY the order's success is already queued by the game");
+            else say("DELIVERY the result screen did not take the order's success; waiting for the order's own state");
+#else
+            incomplete_=true;if(why_==Why::Ok)why_=Why::NoSuccess;say("DELIVERY the game refused the order's success");
 #endif
-        if(!mode){incomplete_=true;if(why_==Why::Ok)why_=Why::NoSuccess;say("DELIVERY the game refused the order's success");}
-        else say(std::string("DELIVERY the order's success queued (")+(mode==1?"result screen":"other mode")+")");
+        }
     }else{incomplete_=true;if(why_==Why::Ok)why_=Why::NotCompleted;say("DELIVERY the evaluation did not list the order as completed");}
     leaves(g,false);
     state_=incomplete_?State::Settling:State::Completing;phase_=now;
@@ -208,7 +218,11 @@ State Job::step(Game& g,uint64_t now){
         case State::Completing:{
             const OrderRead o=g.order(order_);
             if(o.read&&o.completed){say("DELIVERY the order is completed in this game");state_=State::Settling;phase_=now;}
-            else if(now-phase_>=cfg_.completeMs){incomplete_=true;if(why_==Why::Ok)why_=Why::NotCompleted;say("DELIVERY the order did not report completed in time");state_=State::Settling;phase_=now;}
+            else if(now-phase_>=cfg_.completeMs){
+                incomplete_=true;
+                if(why_==Why::Ok)why_=successZero_?Why::NoSuccess:Why::NotCompleted;
+                say(successZero_?"DELIVERY the order did not complete after the result screen's success returned 0":"DELIVERY the order did not report completed in time");
+                state_=State::Settling;phase_=now;}
             else leaves(g,false);
             return state_;}
         case State::Settling:settle(g,now);return state_;

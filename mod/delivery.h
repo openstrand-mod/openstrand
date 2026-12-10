@@ -6,6 +6,9 @@
 //   request builder 0x33bd3b0 at the order's delivery point -> evaluation 0x33b28e0 -> post 0x33b5ed0 -> request reset
 //   0x28ba220 -> the result screen's order success 0x33b79d0 (0x33b8c80 in the other game mode) -> the leave's resets
 //   0x33a1760 / 0x33a1500 -> the leave's deletion of the pieces taken 0x33b55e0.
+// A 0 from either result-screen success function is not a refusal: both also answer 0 when the order is already queued
+// for completion (their guard ends in 0x33a1890, which finds it in the event or released list). The job therefore
+// classifies completion only from the order record's completed result (strong positive readback), never from that 0.
 // The save gate: the six event lists at mission system +0x814f0 (+0x10 apart) must all count below 1 before the game's
 // autosave step runs (0x3356c80), and the save processor asks the same (0x34204b0); the evaluation leaves three of them
 // non-empty, so the chain ends the way the terminal ends it and the job checks the six counts.
@@ -133,7 +136,7 @@ private:
     void leaves(Game&,bool deletion);
     void settle(Game&,uint64_t now);
     Config cfg_;State state_=State::Idle;Why why_=Why::Ok;uint64_t order_=0,since_=0,phase_=0;
-    bool ran_=false,incomplete_=false,deleted_=false,deferredNoted_=false,keptNoted_=false;std::vector<std::string> log_;
+    bool ran_=false,incomplete_=false,deleted_=false,deferredNoted_=false,keptNoted_=false,successZero_=false;std::vector<std::string> log_;
 };
 // ---- which game delivers: the case ledger's answer --------------------------------------------------------------------
 // One unit of an order under way in this game. deliveredByOther: the ledger says another porter handed it in; here: this game has

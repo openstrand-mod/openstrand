@@ -847,8 +847,20 @@ void Core::convergeCases(){
 }
 
 // The rules for a unit of an order that need this game's rows: a row handed in here delivers the unit, a unit the group delivered
-// is shown at this game's destination as its arrived copy (never reported to the ledger).
+// is shown at this game's destination as its arrived copy (never reported to the ledger). When the order completes here, the
+// arrived copies go too: they are this game's own paperwork, removed through the ledger's own delete once completion is proven.
 void Core::storyUnits(){
+#ifndef MUTANT_CASELEDGER_COMPLETED_ARRIVED_KEPT
+    // An order this game completed is done with the copies the ledger shows for it: an arrived copy matchUnit marked
+    // (Local::arrived) or a copy the ledger made itself (Local::mirror, mapped from its own make). They go through the
+    // ledger's own delete (Action::Delete -> the game's delete of that record index), only after Tick::completed proves
+    // the order completed. The game's own pieces (neither flag) and any copy of an abandoned order are never touched.
+    for(auto& [slot,l]:locals_)
+        if(!l.dead&&(l.arrived||l.mirror)&&completed_.count(l.mission)){
+            const std::string key="completed."+std::to_string(l.mission)+"."+std::to_string(l.unit);
+            if(logTold_.insert(key).second)out_.log.push_back("order "+std::to_string(l.mission)+" completed: "+(l.arrived?"arrived copy":"ledger copy")+" of unit "+std::to_string(l.unit)+" removed");
+            deleteLocal(slot,l);}
+#endif
     for(auto& [id,en]:cases_){
         const Case& c=en.c;
         if(c.unit<0||en.opTag)continue;

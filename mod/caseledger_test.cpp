@@ -817,6 +817,22 @@ static void storyDeliver(){
     Game w("bob");w.missions[M].hasDestination=true;w.missions[M].destination={20,0,0};boot(w);w.core.feed(200,feedOf({uj(1,"delivered","",3,0,0,"ann",9)}),w.now);
     w.tick();CHECK(w.actions.size()==1&&w.actions[0].kind==Action::Arrive);
     w.run(2000);w.rs.erase(w.rs.begin()+long(w.rs.size()-1));w.run(5000);CHECK(w.actions.size()==1);w.run(6000);CHECK(w.actions.size()==2&&w.actions[1].kind==Action::Arrive);
+    // The order completes here: the arrived copy the ledger shows for the delivered unit is this game's own
+    // paperwork and goes under the ledger's own record identity, only after Tick::completed proves completion
+    // (live C1, order 120: the host kept units 1 and 2 after the terminal chain).
+    {Game c("bob");c.missions[M].hasDestination=true;c.missions[M].destination={20,0,0};boot(c);
+     c.core.feed(200,feedOf({uj(1,"delivered","",3,0,0,"ann",9)}),c.now);
+     auto o=c.tick();CHECK(act(o.actions,Action::Arrive));
+     c.run(2000);
+     Record* ar2=c.hashed(Crate,1);CHECK(ar2&&c.core.caseOf(ar2->slot).empty());
+     c.missions.erase(M);c.completed.insert(M);o=c.tick();
+     CHECK(countOf(o,Action::Delete)==1&&!c.hashed(Crate,1));
+     size_t hits=0;for(auto& l:c.logs)if(l.find("arrived copy of unit 1 removed")!=std::string::npos)++hits;CHECK(hits==1);
+     // Left without completing (abandoned, failed): the copy stays; only a proven completion removes it.
+     Game d("bob");d.missions[M].hasDestination=true;d.missions[M].destination={20,0,0};boot(d);
+     d.core.feed(200,feedOf({uj(1,"delivered","",3,0,0,"ann",9)}),d.now);
+     o=d.tick();CHECK(act(o.actions,Action::Arrive));d.run(2000);CHECK(d.hashed(Crate,1));
+     d.missions.erase(M);o=d.tick();CHECK(countOf(o,Action::Delete)==0&&d.hashed(Crate,1));}
 }
 static void storyHello(){
     Game g("me");g.missions[M];g.add(1,0,1,0,0,0);g.add(2,0,1,0,0,0);g.add(3,mod::cargo::KindBody,2,0,0,0);
