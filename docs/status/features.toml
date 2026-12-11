@@ -1035,7 +1035,7 @@ keys = ["rider_pose", "vehicle_push"]
 status = "In development"
 record = "docs/VERIFICATION.md#a-seated-rider-safe-set-down-and-solid-vehicles"
 next = "live-test"
-task = "Ride along with `rider_pose` and `vehicle_push` on and check the seated pose, the set-down on the ground and vehicles kept apart; unknown whether the game shows the seated pose while the player is on foot, and what the push does to a driven vehicle's speed."
+task = "Two-copy truck boarding with J and native F, seating while moving and capsule restoration on dismount passed. Verify native boarding on a bike and the effect of vehicle push on a driven vehicle."
 test = "Setup: both games with `others_vehicles`, `rider_pose` and `vehicle_push` on in a hand-written `mod.json` (not in the launcher). Do: one drives a truck, the other presses **J** next to it, rides 200 m, presses **J** to get off; then walk into the parked truck, and drive another vehicle into it. Expect: the rider sits in the cab's other seat on both screens, is set down beside the truck on the ground without falling, cannot walk into the truck, and a vehicle driven into it is moved out."
 needs = "two-pcs"
 

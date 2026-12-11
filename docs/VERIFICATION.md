@@ -603,8 +603,7 @@ passenger key are unchanged; a published id only lets the already-intercepted na
 registered and no remote or synthetic id can be a target. Tests: `rideprompt_test.cpp` (mixed owner, idle slot, stale
 entity/class, actor weak-pointer, sentinel and above-21-bit ids, actor/entity mismatch, missing backreference, used
 copy, save busy, reach and height; mutants `RIDEPROMPT_FOLLOWER`, `RIDEPROMPT_FOLLOWER_KIND`,
-`RIDEPROMPT_FOLLOWER_ACTOR`, `RIDEPROMPT_FOLLOWER_REACH`). Not run live: whether the game's interaction context selects
-the follower rather than the display when both stand near the porter.
+`RIDEPROMPT_FOLLOWER_ACTOR`, `RIDEPROMPT_FOLLOWER_REACH`).
 
 <a id="vehicles-left-for-the-others"></a>
 ### Vehicles left for the others (`parked_vehicles`; the server's rule `cargo`; `…/coop/vehicles`)
@@ -621,6 +620,15 @@ cab seat and the vehicle state bit. The log recorded capsule disable while seate
 returned to free on the ground. A second run using F reached the displayed truck, whose actor ID was the game's
 `0x1fffff` sentinel. The game's Use Vehicle action produced no board. Both runs stopped without fault records and the
 original saves matched.
+
+**2026-12-11, live, native Use Vehicle, two copies on one PC.** A garage truck's actor-backed
+follower was attached in the guest's game. The initial position at 2.88 m produced no native offer.
+At the left door, the game offered the follower's own local actor at 2.51 m. F triggered native
+boarding. Process reads put the held mover on the cab seat with the vehicle bit set. The rider stayed
+on the seat while the host drove. Dismount restored the capsule, cleared the mover and vehicle bit,
+and set the rider down without a drop in the measured three-second window. Both copies passed
+isolation checks, produced no fault records and left the original save hashes unchanged. The
+optional vehicle-push step was skipped.
 
 <a id="floating-carriers-in-group-play"></a>
 ### Floating carriers in group play (`others_carts`; riding on one with J)
