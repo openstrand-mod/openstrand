@@ -10,6 +10,16 @@
 #include <stdexcept>
 namespace mod::caseledger {
 using cargo::InWorld; using cargo::OnPorter;
+bool arrivalOrderUnderWay(const std::vector<orders::Order>& current,uint64_t mission){
+#ifndef MUTANT_CASELEDGER_ARRIVE_STALE_ORDER
+    const auto matches=[mission](const orders::Order& order){return order.id==mission;};
+    const auto row=std::find_if(current.begin(),current.end(),matches);
+    return mission&&row!=current.end()&&orders::story(*row)&&row->state==orders::Progress&&
+        row->result!=orders::Completed&&std::none_of(std::next(row),current.end(),matches);
+#else
+    (void)current;(void)mission;return true;
+#endif
+}
 namespace {
 double dist(const std::array<double,3>& a,const std::array<double,3>& b){return std::hypot(std::hypot(a[0]-b[0],a[1]-b[1]),a[2]-b[2]);}
 bool finite(const std::array<double,3>& a){return std::isfinite(a[0])&&std::isfinite(a[1])&&std::isfinite(a[2]);}

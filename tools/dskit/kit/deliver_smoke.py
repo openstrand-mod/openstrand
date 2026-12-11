@@ -474,11 +474,16 @@ def live(tag):
                 clean = not [r for r in snapshot['cargo'] if r['mission'] == mission]
                 return (snapshot, state) if state['completed'] and clean else None
             got = until(settled, 30, 2)
-            snapshot, state = got if got else (read(0, mission), target(read(0, mission), mission))
+            if got:
+                snapshot, state = got
+            else:
+                snapshot = read(0, mission)
+                state = target(snapshot, mission)
             report['after'] = state
             report['gate'] = snapshot['gate']
             check('order_done', bool(state['completed']))
-            check('cargo_deleted', not [r for r in snapshot['cargo'] if r['mission'] == mission])
+            report['cargo_remaining'] = [r for r in snapshot['cargo'] if r['mission'] == mission]
+            check('cargo_deleted', not report['cargo_remaining'])
             check('lists_reset_process', snapshot['gate'] == [0] * 6)
             check('save_gate_readable', snapshot['gate'] is not None)
             try:
@@ -508,9 +513,10 @@ def live(tag):
             state = target(snapshot, mission)
             report['save_after'] = state
             report['save_gate'] = snapshot['gate']
+            report['cargo_remaining_after_save'] = [r for r in snapshot['cargo'] if r['mission'] == mission]
             check('save_gate_readable_after_save', snapshot['gate'] is not None)
             check('order_done_after_save', bool(state['completed']))
-            check('cargo_deleted_after_save', not [r for r in snapshot['cargo'] if r['mission'] == mission])
+            check('cargo_deleted_after_save', not report['cargo_remaining_after_save'])
             check('lists_reset_after_save', snapshot['gate'] == [0] * 6)
     except SystemExit:
         ok = False

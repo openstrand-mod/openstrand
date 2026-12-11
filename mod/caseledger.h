@@ -11,6 +11,7 @@
 // convergence table); never reports back what it made itself; and sends `hello` after the start and after a load, with
 // nothing else reported until the answer is applied.
 #include "cargo.h"
+#include "orders.h"
 #include "worldcargo.h"
 #include <array>
 #include <cstdint>
@@ -123,6 +124,9 @@ struct Config {
 // An order of this game's own story that has a row under way here (the runtime reads it from the mission system): the units
 // whose rows are delivered here, and where the order is handed in (game axes as the records, none when unknown).
 struct Mission { std::set<uint8_t> delivered; bool hasDestination=false; std::array<double,3> destination{}; };
+// Recheck from a fresh game snapshot immediately before materializing an arrived story case.
+bool arrivalOrderUnderWay(const std::vector<orders::Order>& current,uint64_t mission);
+
 struct Tick {
     std::vector<cargo::Record> records;
     std::map<uint64_t,Mission> missions;   // a game without the order neither makes nor removes copies of its units

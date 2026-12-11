@@ -371,6 +371,9 @@ namespace mod_runtime {
             cases->caseSent[q.tag]={q.op,q.op==Op::Life&&!q.lives.empty()?q.lives[0].id:q.id,q.op==Op::Life?q.lives.size():0};
             if(q.op==Op::Hello)note(("CASES hello sent: "+std::to_string(q.held.size())+" carried items\n").c_str());}
         caseCourier->send(std::move(out.requests));
+#ifndef MOD_FAKE_NETWORK
+        std::optional<std::vector<mod::orders::Order>> arrivalOrders;
+#endif
         for(auto& a:out.actions){
             std::ostringstream o;
             switch(a.kind){
@@ -384,6 +387,14 @@ namespace mod_runtime {
                 ++caseCount.created;
                 o<<"CASES create "<<a.id<<" item "<<a.hash<<" at "<<at[0]<<","<<at[1]<<","<<at[2]<<(a.atFeet?" (his feet)":"")<<(a.unit>=0?" (unit of its order)":"")<<"\n";note(o.str().c_str());break;}
             case Action::Arrive:{
+#ifndef MOD_FAKE_NETWORK
+                // The story view can be one tick behind a hand-in. Re-read before a case is made.
+                if(!arrivalOrders)arrivalOrders=orderSnap.orders(*sampler,sampler->base,now,0);
+                if(!mod::caseledger::arrivalOrderUnderWay(*arrivalOrders,a.mission)){
+                    noteLimited("case-arrive-order",5000,"CASES arrive "+a.id+" deferred: no current order in progress");
+                    break;
+                }
+#endif
                 const auto at=swapAxes(a.at);
 #ifndef MOD_MUTANT_CASES_WIRE_NO_ARRIVE
                 if(!cases->caseMakeUnit||!cases->caseMakeUnit(a,at)){++caseCount.failed;health.fail("order_cargo","the game refused to make a friend's case",mod::nowMs());{const auto n=++cases->caseRefusals[a.id];if(!(n&(n-1)))note(("CASES arrive "+a.id+" refused by the game's order cargo creator"+(n>1?" ("+std::to_string(n)+" times)":"")+"\n").c_str());}break;}

@@ -300,7 +300,7 @@ const Table& Snapshot::table(const discovery::Sampler& s,uint64_t base,uint64_t 
     if(table_.ok&&table_.system!=detailsOf_){details_.clear();detailsOf_=table_.system;}   // another mission system: a load
     return table_;
 }
-std::vector<Order> Snapshot::orders(const discovery::Sampler& s,uint64_t base,uint64_t now){return readOrders(s,table(s,base,now),details_);}
+std::vector<Order> Snapshot::orders(const discovery::Sampler& s,uint64_t base,uint64_t now,uint64_t maxAge){return readOrders(s,table(s,base,now,maxAge),details_);}
 const std::vector<Unit>& Snapshot::units(const discovery::Sampler& s,uint64_t base,uint64_t now){
 #ifndef MUTANT_ORDER_SNAPSHOT_EVERY
     if(unitsRead_&&now>=unitsAt_&&now-unitsAt_<FreshMs)return units_;

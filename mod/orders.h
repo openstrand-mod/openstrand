@@ -138,7 +138,7 @@ public:
     static constexpr uint64_t FreshMs=200;
     // maxAge 0: read now (a caller that hands the records' resource pointers to the game: readGoals); the others share it.
     const Table& table(const discovery::Sampler&,uint64_t base,uint64_t now,uint64_t maxAge=FreshMs);
-    std::vector<Order> orders(const discovery::Sampler&,uint64_t base,uint64_t now);
+    std::vector<Order> orders(const discovery::Sampler&,uint64_t base,uint64_t now,uint64_t maxAge=FreshMs);
     const std::vector<Unit>& units(const discovery::Sampler&,uint64_t base,uint64_t now);
     unsigned tableReads() const {return tableReads_;}
     unsigned unitReads() const {return unitReads_;}

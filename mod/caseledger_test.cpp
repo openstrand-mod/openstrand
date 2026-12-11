@@ -750,6 +750,19 @@ static void storyDown(){
     // A game without the order has none of it.
     Game c3("cee");c3.core.feed(200,feedOf({uj(1,"ground","",8,0,0)}),c3.now);boot(c3);CHECK(c3.collect(3000).empty()&&c3.actions.empty()&&c3.rs.size()==4);
 }
+static void arrivalAfterHandin(){
+    const mod::orders::Order open{120,mod::orders::Progress,2,0};
+    auto complete=open;complete.result=mod::orders::Completed;
+    auto stopped=open;stopped.state=mod::orders::Available;
+    auto standard=open;standard.detail=2;
+    CHECK(arrivalOrderUnderWay({open},120));
+    CHECK(!arrivalOrderUnderWay({complete},120));
+    CHECK(!arrivalOrderUnderWay({stopped},120));
+    CHECK(!arrivalOrderUnderWay({standard},120));
+    CHECK(!arrivalOrderUnderWay({open,complete},120));
+    CHECK(!arrivalOrderUnderWay({open},130));
+    CHECK(!arrivalOrderUnderWay({},120));
+}
 static void storyDeliver(){
     // Ann hands a unit in at her terminal: her row turns delivered, the ledger is told (from porter Ann), her own record is left to the game.
     Game a("ann");a.missions[M];boot(a);uint64_t s=unitRec(a,1,2,100,100,20);
@@ -1269,7 +1282,7 @@ int main(){muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrie
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();loser();race();startAndLoad();loading();life();giving();givingRefused();
-    storyBodies();storyTake();storyMapping();storyDown();storyDeliver();storyHello();storyHelloStaleFeed();storyVanish();diagnostics();helloBounded();worldCargo();lifeUndone();
+    storyBodies();storyTake();storyMapping();storyDown();arrivalAfterHandin();storyDeliver();storyHello();storyHelloStaleFeed();storyVanish();diagnostics();helloBounded();worldCargo();lifeUndone();
     if(failures){std::fprintf(stderr,"%u caseledger oracle failures\n",failures);return 1;}
     std::puts("caseledger oracles passed");return 0;
 }
