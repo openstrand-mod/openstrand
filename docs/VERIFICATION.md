@@ -569,6 +569,14 @@ The footstep echo check passed. Matching foley event IDs from both porters left 
 inconclusive. Windows returned an allocation error during cleanup verification. A separate comparison
 found zero changes to the original saves.
 
+**2026-12-11, live, two copies on one PC, Episode 3 save.** The stationary listener played 160 events
+from the walking porter, and the walker played two foley events from the listener. The per-source event
+counts accounted for every play. Both copies recorded zero self receives, zero replay calls at the capture
+detour and zero malformed sound payloads. The far listener stopped its earlier events and played zero
+from a new walk at 148.98 m. Voice playback was off and both sentence censuses were readable.
+Both copies passed isolation and fault checks, and the original saves matched.
+
+
 ### Collision with other players
 
 **2026-12-11, live, two copies on one PC.** Both shown bodies had active physics capsules. The keeper
