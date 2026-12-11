@@ -37,7 +37,7 @@ the native F staging (with VEHICLES2_NATIVE_PROMPT=1) and on the unchanged J fal
 """
 import json, math, os, re, shutil, subprocess, sys, time
 from pathlib import Path
-from story_save_read import story_activity, story_newest
+from story_save_read import save_job_observed, story_activity, story_newest
 from feature_smoke import entry, Runtime
 
 SAVE_GUARD_PATH = 'puppet.story save 1'   # the kit's established normal save: the game's own automatic save (story::nativeSave)
@@ -457,7 +457,7 @@ try:
     # 5. Release: with the guard on, the kit's established normal save (the game's own automatic save) asked while
     # riding must end the ride before the save job; otherwise J again. Then: standing, mover free, set down on the
     # ground beside the truck and not falling.
-    mark = len(log(1)); guard_asked = False; guard_off = guard_done = None
+    mark = len(log(1)); guard_admitted = False; guard_off = guard_done = None
     w = Watch(1, 40 if CAMERA_GUARD else 10, shown); check('watch_ready_release', w.ready); time.sleep(0.5)
     if CAMERA_GUARD:
         state_mark = len(log(1))
@@ -465,27 +465,35 @@ try:
         state_line = until(lambda: (re.findall(r'^STORY test: state [^\n]*', log(1)[state_mark:], re.M) or [None])[-1], 10, .5)
         baseline = story_newest(state_line or '')
         report['story_state_before'] = state_line
-        save_mark = len(log(1))
-        ds(1, 'cmd', 'puppet.story', 'save', '1')    # DSCreateSaveGame(Automatic), the kit's normal save path
-        guard_asked = bool(until(lambda: 'STORY test: asking for a checkpoint' in log(1)[save_mark:], 20, .5))
-        ask_line = (re.findall(r'^STORY test: asking for a checkpoint; before: [^\n]*', log(1)[save_mark:], re.M) or [None])[-1]
-        baseline = story_newest(ask_line or '') or baseline
-        report['save_guard_ask'] = dict(asked=guard_asked, state=state_line, line=ask_line,
-            missing='STORY save request unavailable' in log(1)[save_mark:] or 'STORY test: save not asked (unavailable)' in log(1)[save_mark:],
-            lines=re.findall(r'^STORY (?:test|watch): [^\n]*', log(1)[save_mark:], re.M)[-6:])
-        if not guard_asked:
-            # No established normal save path (or not in the world): never invent a pause-menu UI recipe here. Collect
-            # the exact readiness/counters and release with J so the seat checks still run.
-            report['save_guard_missing_ui_recipe'] = (
-                'no established normal save path in the disposable kit: `puppet.story save 1` was not asked (unavailable '
-                'or not in the world); the readiness and counters above are recorded; authorise a pause-menu Save UI recipe '
-                'before judging the native kick')
-            ds(1, 'pad', 'key J 150', 'wait 300')
-        else:
+        attempt_reports = []
+        for _ in range(2):
+            save_mark = len(log(1))
+            ds(1, 'cmd', 'puppet.story', 'save', '1')
+            after_request = until(lambda: (re.findall(r'^STORY test: asked; after: [^\n]*',
+                                      log(1)[save_mark:], re.M) or [None])[-1], 8, .5)
+            guard_admitted = bool(until(lambda: save_job_observed(
+                [line for line in log(1)[save_mark:].splitlines()
+                 if line.startswith(('STORY test: asked; after:', 'STORY watch:'))], baseline), 6, .5))
+            attempt_reports.append(dict(after=after_request, admitted=guard_admitted))
+            if guard_admitted:
+                break
+            # A native request without a pending job can be refused by the checkpoint's current state.
+            # Retry only after a readable clear response with the same save and the camera still following.
+            activity = story_activity(after_request)
+            if (not activity or not activity['readable'] or not activity['in_game']
+                    or story_newest(after_request) != baseline or not baseline
+                    or status(1).get('ride_camera', {}).get('active') is not True):
+                break
+        report['save_guard_attempts'] = attempt_reports
+        check('save_guard_native_request_admitted', guard_admitted)
+        if guard_admitted:
             guard_off = bool(until(lambda: 'PASSENGER off: the game is saving' in log(1)[mark:], 20, .5))
             guard_done = until(lambda: save_job_finished(save_mark, baseline), 45, 1)
             report['save_guard_release'] = dict(off=guard_off, done=guard_done,
                 lines=re.findall(r'^STORY (?:test|watch): [^\n]*', log(1)[mark:], re.M)[-8:])
+        else:
+            # Still exercise camera reset and dismount when the game declines to start a checkpoint.
+            ds(1, 'pad', 'key J 150', 'wait 300')
     else:
         ds(1, 'pad', 'key J 150', 'wait 300')
     data = rows(w.result()); after = log(1)[mark:]
@@ -522,14 +530,14 @@ try:
         check('ride_camera_stopped', all(c.get('active') is False and c.get('vehicle') == 0 and c.get('parameter') == 0
                                          for c in (stop, settled)))
         check('ride_camera_no_feeds_after_stop', 'feeds' in stop and stop.get('feeds') == settled.get('feeds'))
-        if guard_asked:
+        if guard_admitted:
             off_index = log(1).find('PASSENGER off: the game is saving', mark)
             check('save_guard_released_ride', bool(guard_off))
             check('save_guard_before_save_job', bool(guard_done) and 0 <= off_index < guard_done['index'])
             sg_end = status(1).get('save_guard', {}); report['save_guard_end'] = sg_end
             check('save_guard_ride_ends', int(sg_end.get('ride_ends') or 0) >= 1)
         else:
-            note('save_guard_ride_ends', 'not counted: no established normal save path (see save_guard_missing_ui_recipe)')
+            note('save_guard_ride_ends', 'no native checkpoint was admitted; see save_guard_attempts')
 
     # 6. Push: the visitor drives his own garage truck into the host's parked one.
     if PUSH == 'skip':

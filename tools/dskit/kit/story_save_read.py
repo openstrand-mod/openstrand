@@ -25,3 +25,15 @@ def story_activity(line):
         return None
     return dict(readable=m['readable'] == '1', in_game=m['in_game'] == '1',
                 requests=m['requests'] == '1', pending=int(m['pending']) != 255)
+
+
+def save_job_observed(lines, before):
+    """Report a native pending/request edge or a new save file from readable gameplay."""
+    for line in lines:
+        activity = story_activity(line)
+        if not activity or not activity['readable'] or not activity['in_game']:
+            continue
+        newest = story_newest(line)
+        if activity['requests'] or activity['pending'] or (newest and newest != before):
+            return True
+    return False

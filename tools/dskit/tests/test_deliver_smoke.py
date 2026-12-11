@@ -214,6 +214,12 @@ class Autosave(unittest.TestCase):
                          ('autosave1', 200, -4640687173000000000))
         self.assertIsNone(smoke.story_newest(self.line(newest=None)))
 
+    def test_save_request_only_counts_when_the_game_admits_it(self):
+        from story_save_read import save_job_observed
+        self.assertFalse(save_job_observed([self.line(), self.line()], self.BASE))
+        self.assertTrue(save_job_observed([self.line(pending=4)], self.BASE))
+        self.assertTrue(save_job_observed([self.line(newest=('autosave1', 200, -9))], self.BASE))
+
     def test_automatic_save_after_delivery(self):
         lines = [self.line(),                                     # the baseline (unchanged)
                  self.line(requests=1, pending=4),                # the game is writing it
