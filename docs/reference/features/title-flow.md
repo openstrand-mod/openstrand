@@ -53,7 +53,7 @@ Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|observe [on|
 
 ## Not yet
 
-- The named-save and splash-skip startup sequence and private-room wake await verification.
+- The splash-skip startup sequence and private-room wake await verification.
 - **Native New Game path pinned, automatic entry not enabled:** build 13300582's New Game start is
   `DSUITitleMenuFunction::OnPressAcceptFontSize` (`0x3279DD0`): it queues the start cue `0x3284870` and the root fade
   `0x1B56940`, sets start type `+0x130` = 1, takes the input lock `0x63ED7512`, writes the profile difficulty (type 6)

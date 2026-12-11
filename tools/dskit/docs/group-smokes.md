@@ -88,6 +88,9 @@ the scenario without executing those expressions.
 | `held` | Receiver-only `others_held_apply` (E5): both copies draw the anti-BT handgun with the existing exact weapon-wheel pad; the sender's `HELD sending right ITEM (CLASS)` is the transport readback, the receiver logs `making`/`is in the hand`, and `held_read.py` names the exact `ds/entities/cinematics/` film-prop path on `MTP_R_Hand_a`, visible, within 1.5 m of the verified hand helper and 2 m of the body. The apply-off copy logs `would draw; others_held_apply is off` and holds no film prop; moving the sender far away removes the prop. An item with no film prop (a tool) is reported as the exact unsupported item/class, never substituted |
 | `gearlooks` | Two-copy native gear appearance acceptance (`others_gearlooks`, E7): preserves `others_gearlooks_apply=False` by default for a bounded passive inventory/reference comparison (`looks_read.py gearlooks` and `bbwatch`, zero native writes); opt-in `GEARLOOKS_APPLY=1` verifies receiver ArtParts variations and internal `LightColor`/`LightIntensity` (keeping `BottomLight*` untouched) and reports exact missing inputs or baselines if a physical stress change cannot be verified |
 
+Set `HELD_SHOTS=1` to check captured, delivered and replayed shot counts after the equip step. The shooter must see no
+return echo. The test records the replay call and leaves tracer alignment and native hit suppression for separate tests.
+
 The remaining smokes have their own sections: [`bosses`](#bosses), [`vehicles2`](#vehicles2),
 [the case ledger family](#case-ledger-smokes), [`jobconvoy` and `convoytraps`](#convoy-and-job-smokes),
 [`hostile`](#hostile), [`mulesam`](#mule-authority-mulesam) and [`cutvote`](#cutscene-vote-cutvote). The smokes written
@@ -931,10 +934,8 @@ copy 1 configures `auto_load="4 6"` with `skip_logos` off (the apply-off control
   `ESaveGameType` and slot without `ignored`, logs native acceptance (`TITLE auto_load: asked the game to load the
   save`), reaches `UI state: gameplay ... world=1`, and lands at the checkpoint's pinned process-read coordinates
   (`puppet.cargo muleat 1`) far from the other checkpoint's place.
-- **Boot-logo skip (`logo_skip`)**: verifies `TITLE boot-logo skip installed` on copy 0 and its absence on copy 1, then
-  scans both startup `UI state:` traces for exact `SplashScreenMenu` (`page=9`) UI state. When `page=9` is observable on
-  apply-off copy 1, asserts apply-on copy 0 avoided `page=9`; otherwise records the full startup traces and skips the UI
-  comparison rather than guessing.
+- **Boot-logo skip (`logo_skip`)** requires the native skip receipt on copy 0 and its absence on the apply-off copy.
+  The startup traces record the splash page on either copy, since the page can appear briefly before its first update.
 - **Private-room wake (`room_wake`)**: reuses `bosses_smoke.py`'s normal terminal room-entry pad staging on copy 1
   (`autosave6`) to reach settled `PrivateRoom+StayPrivateRoom` twice, then runs read-only `puppet.cargo roomexit_state`.
   `roomwake ID` is called only when an explicit `TITLEBOOT_ROOM_ID` is pinned and matches the live `P+0xfeb0` facility

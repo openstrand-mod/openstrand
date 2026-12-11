@@ -1291,6 +1291,12 @@ current input lock clear. An earlier input-lock latch was still recorded. The ho
 set start type 1 on the same title instance and started the world. The guest stayed on the title
 screen. Both copies passed fault and isolation checks, and the original save hashes matched.
 
+**2026-12-12, live, two copies on one PC.** One copy requested manual save type 1, slot 0, and the other
+requested autosave type 4, slot 6. Both entered gameplay at their pinned checkpoint coordinates, 1,499 m apart.
+The second copy entered its private room through the terminal and reported facility 105 in the current
+construction list on a settled room state. The room-wake call remained disarmed. Both copies passed
+fault and isolation checks, and the original save hashes matched.
+
 <a id="the-real-launchers-configuration"></a>
 ### The real launcher's configuration (2026-11-10)
 

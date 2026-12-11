@@ -915,22 +915,25 @@ bool buildLoadDetour(codepatch::Group& group,codepatch::Memory& memory,codepatch
 
 #ifdef _WIN32
 namespace {
-std::atomic<bool> installed{false};std::atomic<unsigned> result{0};
+std::atomic<bool> installed{false};std::atomic<uint32_t> splashObservation{0};
 uint64_t imageBase=0;
 codepatch::Group splashGroup("skip logos");
 void stubSplash(uint64_t self,float dt){
     const auto orig=reinterpret_cast<void(*)(uint64_t,float)>(imageBase+SplashUpdateRva);
-    if(result.load()==0){
+    if(splashObservation.load()==0){
         uint8_t state=0xff,next=0xff,dialog=1;uint64_t tag=0,menu=0;
         state=*reinterpret_cast<volatile uint8_t*>(self+SplashState);next=*reinterpret_cast<volatile uint8_t*>(self+SplashNext);
         dialog=*reinterpret_cast<volatile uint8_t*>(imageBase+DialogFlagRva);tag=*reinterpret_cast<volatile uint64_t*>(self+SplashEndTag);
         menu=*reinterpret_cast<volatile uint64_t*>(imageBase+MenuSysGlobalRva);
+        const uint32_t fields=uint32_t(state)<<8 | uint32_t(next)<<16 |
+            uint32_t(dialog!=0)<<24 | uint32_t(tag!=0)<<25 | uint32_t(menu!=0)<<26;
         if(skipSplash(true,state,next,dialog!=0)&&tag&&menu){
-            result.store(1);
+            splashObservation.store(fields|3);   // guard a re-entrant splash update during the native transition
             reinterpret_cast<void(*)(uint64_t,uint64_t,uint8_t)>(imageBase+SetFocusRva)(tag,tag,0);
             reinterpret_cast<void(*)(uint64_t)>(imageBase+PageFinishedRva)(menu);
+            splashObservation.store(fields|1);
             return;}
-        result.store(2);}
+        splashObservation.store(fields|2);}
     orig(self,dt);
 }
 std::atomic<bool> gateInstalled{false};
@@ -1128,7 +1131,15 @@ std::string installSkipLogos(discovery::Sampler& s){
     installed=true;return {};
 }
 bool skipLogosInstalled(){return installed.load();}
-unsigned skipLogosResult(){return result.load();}
+std::string skipLogosReceipt(){
+    const auto fields=splashObservation.load();
+    if(!fields||(fields&0xff)==3)return {};
+    std::ostringstream out;
+    out<<"TITLE boot-logo skip result "<<((fields&0xff)==1?"skipped":"native")
+       <<" state="<<((fields>>8)&0xff)<<" next="<<((fields>>16)&0xff)
+       <<" dialog="<<((fields>>24)&1)<<" tag="<<((fields>>25)&1)<<" menu="<<((fields>>26)&1)<<'\n';
+    return out.str();
+}
 #else
 bool titleLoad(const discovery::Sampler&,const Spec&){return false;}
 std::string installTitleGate(discovery::Sampler&){return "the title load gate requires the game";}
@@ -1137,7 +1148,7 @@ bool titleGateInstalled(){return false;}
 bool roomWake(const discovery::Sampler&,uint32_t){return false;}
 std::string installSkipLogos(discovery::Sampler&){return "the splash skip requires the game";}
 bool skipLogosInstalled(){return false;}
-unsigned skipLogosResult(){return 0;}
+std::string skipLogosReceipt(){return {};}
 std::string installTitleObservation(discovery::Sampler&){return "the title menu observation requires the game";}
 void uninstallTitleObservation(){}
 bool titleObservationArmed(){return false;}

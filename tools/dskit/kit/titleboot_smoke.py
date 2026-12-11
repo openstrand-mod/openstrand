@@ -27,13 +27,8 @@ Parts (`TITLEBOOT_PARTS`, comma-separated subset of `named_save,logo_skip,room_w
            checkpoint's pinned place, and far (> 200 m) from the other checkpoint's place.
   2. `logo_skip`:
      - `s0` has `skip_logos=True` (apply-on); `s1` has `skip_logos=False` (apply-off control).
-     - Verifies `TITLE boot-logo skip installed` on `s0` (and no `not installed`) and its absence on `s1`.
-     - Scans the full startup `UI state:` log of both copies (logged on change by `uiWatch` with `virtual_pad=True`)
-       for exact `SplashScreenMenu` (`page=9`) UI state:
-         * If exact `page=9` UI state IS observable on apply-off `s1`: asserts `s0` (apply-on) avoided `page=9`
-           (`logo_skip_apply_on_avoided_splash`).
-         * If exact `page=9` UI state is NOT observable on apply-off `s1`: records the full startup UI traces and
-           explicitly skips the UI comparison rather than guessing.
+     - Requires installation and a receipt from the native skip on `s0`, with both absent on the control copy.
+     - Records the startup UI traces. The splash page can briefly exist on both copies before the native update.
   3. `room_wake`:
      - Reuses `bosses_smoke.py`'s established normal room-entry pad staging on `s1` (`autosave6`): settle (C twice),
        hold F at the terminal, UP once (or 9 DOWNs) to "Private Room/Firing Range", ENTER, `TITLEBOOT_ROOM_SUB` DOWNs
@@ -119,6 +114,8 @@ AUTO_LOAD_ASKED_RE = re.compile(r'^TITLE auto_load: asked the game to load the s
 AUTO_LOAD_IGNORED_RE = re.compile(r'^TITLE auto_load ignored:', re.M)
 SKIP_LOGOS_OK_RE = re.compile(r'^TITLE boot-logo skip installed$', re.M)
 SKIP_LOGOS_FAIL_RE = re.compile(r'^TITLE boot-logo skip not installed: (.*)$', re.M)
+SKIP_LOGOS_RESULT_RE = re.compile(
+    r'^TITLE boot-logo skip result (skipped|native) state=(\d+) next=(\d+) dialog=([01]) tag=([01]) menu=([01])$', re.M)
 UI_LINE_RE = re.compile(r'^UI state: .*$', re.M)
 ROOMEXIT_UI_RE = re.compile(r'^ROOMEXIT state: (.*)$', re.M)
 ROOMEXIT_FLOW_RE = re.compile(
@@ -299,6 +296,7 @@ def plan_extra():
         logo_skip=dict(
             apply_on_slot=0,
             apply_off_slot=1,
+            requires_native_skip_receipt=True,
             observable_ui_page='page=9 (SplashScreenMenu)',
             compares_apply_off_when_observable=True,
         ),
@@ -335,11 +333,17 @@ def parse_auto_load_log(text):
 
 
 def parse_skip_logos_log(text):
-    """Parse TITLE boot-logo skip install/refusal log lines from mod_runtime_storysmall.cpp."""
+    """Read the splash hook's install line and first native update decision."""
     fails = SKIP_LOGOS_FAIL_RE.findall(text or '')
+    rows = SKIP_LOGOS_RESULT_RE.findall(text or '')
+    receipt = None
+    if rows:
+        action, *fields = rows[-1]
+        receipt = dict(zip(('state', 'next', 'dialog', 'tag', 'menu'), map(int, fields)), action=action)
     return dict(
         installed=bool(SKIP_LOGOS_OK_RE.search(text or '')),
         not_installed=fails[-1].strip() if fails else None,
+        receipt=receipt,
     )
 
 
@@ -413,8 +417,7 @@ def parse_ui_trace(text):
 def judge_logo_skip(apply_on_log, apply_off_log):
     """Compare apply-on (`skip_logos=True`) vs apply-off (`skip_logos=False`) startup evidence.
 
-    Exact UI comparison runs only when apply-off actually emits observable `SplashScreenMenu` (`page=9`) UI state;
-    otherwise install/control parity is judged and the UI comparison is explicitly marked skipped rather than guessed.
+    The first native update can skip after the UI watcher has already seen the splash page.
     """
     on_install = parse_skip_logos_log(apply_on_log)
     off_install = parse_skip_logos_log(apply_off_log)
@@ -422,32 +425,24 @@ def judge_logo_skip(apply_on_log, apply_off_log):
     off_ui = parse_ui_trace(apply_off_log)
 
     installed_on = on_install['installed'] and not on_install['not_installed']
-    absent_off = not off_install['installed'] and not off_install['not_installed']
+    absent_off = not (off_install['installed'] or off_install['not_installed'] or off_install['receipt'])
     ui_observable = off_ui['splash_seen']
-
-    if ui_observable:
-        avoided_splash = not on_ui['splash_seen']
-        ui_compared = True
-        verdict = 'passed' if (installed_on and absent_off and avoided_splash) else 'failed'
-        skip_reason = ''
-    else:
-        avoided_splash = None
-        ui_compared = False
-        verdict = 'skipped' if (installed_on and absent_off) else 'failed'
-        skip_reason = (
-            'exact SplashScreenMenu (page=9) UI state was not observed in apply-off s1 startup log; '
-            'install/control log parity verified, UI comparison skipped rather than guessed'
-        )
+    applied = on_install['receipt'] == dict(action='skipped', state=0, next=1, dialog=0, tag=1, menu=1)
+    verdict = 'failed'
+    if installed_on and absent_off and applied:
+        verdict = 'passed' if ui_observable else 'skipped'
 
     return dict(
         installed_on=installed_on,
         not_installed_on=on_install['not_installed'],
         absent_off=absent_off,
         ui_observable=ui_observable,
-        ui_compared=ui_compared,
-        apply_on_avoided_splash=avoided_splash,
+        ui_compared=ui_observable,
+        native_skip_applied=applied,
+        apply_on_receipt=on_install['receipt'],
+        apply_off_receipt=off_install['receipt'],
         verdict=verdict,
-        skip_reason=skip_reason,
+        skip_reason='' if ui_observable else 'SplashScreenMenu (page=9) was not observed on the apply-off copy',
         apply_on_ui=on_ui,
         apply_off_ui=off_ui,
     )
@@ -784,9 +779,9 @@ def run():
             report['logo_skip'] = ls
             check('skip_logos_installed_s0', ls['installed_on'])
             check('skip_logos_absent_apply_off_s1', ls['absent_off'])
+            check('logo_skip_native_applied', ls['native_skip_applied'])
             if ls['ui_observable']:
                 check('logo_skip_apply_off_saw_splash', True)
-                check('logo_skip_apply_on_avoided_splash', bool(ls['apply_on_avoided_splash']))
             else:
                 skipped_any = True
                 live.skip('logo_skip_apply_off_ui_compare', ls['skip_reason'])

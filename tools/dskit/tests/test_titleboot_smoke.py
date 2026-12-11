@@ -93,6 +93,7 @@ def titleboot_world(
     skip_installed_s0=True,
     skip_installed_s1=False,
     splash_ui_s0=False,
+    splash_action_s0='skipped',
     splash_ui_s1=True,
     terminal_opens=True,
     room_settles=True,
@@ -113,6 +114,8 @@ def titleboot_world(
         if slot == 0:
             if skip_installed_s0:
                 w.log(0, 'TITLE boot-logo skip installed')
+                if splash_action_s0:
+                    w.log(0, f'TITLE boot-logo skip result {splash_action_s0} state=0 next=1 dialog=0 tag=1 menu=1')
             else:
                 w.log(0, 'TITLE boot-logo skip not installed: the splash page\'s vtable differs')
             if splash_ui_s0:
@@ -298,18 +301,19 @@ class PureParsersAndJudges(unittest.TestCase):
         self.assertFalse(lifted['level'])
 
     def test_logo_skip_judge_compares_when_observable_and_skips_when_not(self):
-        on_ok = f'TITLE boot-logo skip installed\n{TITLE_UI}\n{WORLD_UI}\n'
+        on_ok = (f'TITLE boot-logo skip installed\n{SPLASH_UI}\n'
+                 f'TITLE boot-logo skip result skipped state=0 next=1 dialog=0 tag=1 menu=1\n{TITLE_UI}\n{WORLD_UI}\n')
         off_obs = f'{SPLASH_UI}\n{TITLE_UI}\n{WORLD_UI}\n'
         off_no_obs = f'{TITLE_UI}\n{WORLD_UI}\n'
 
         passed = tb.judge_logo_skip(on_ok, off_obs)
         self.assertEqual(passed['verdict'], 'passed')
-        self.assertTrue(passed['ui_observable'] and passed['ui_compared'] and passed['apply_on_avoided_splash'])
+        self.assertTrue(passed['ui_observable'] and passed['ui_compared'] and passed['native_skip_applied'])
 
-        # Mutant: apply-on did NOT avoid splash
+        # An installed hook without a completion receipt cannot prove a skip.
         failed = tb.judge_logo_skip(f'TITLE boot-logo skip installed\n{SPLASH_UI}\n{TITLE_UI}\n', off_obs)
         self.assertEqual(failed['verdict'], 'failed')
-        self.assertFalse(failed['apply_on_avoided_splash'])
+        self.assertFalse(failed['native_skip_applied'])
 
         # Apply-off did not observe SplashScreenMenu page=9: skip UI comparison, never guess
         skipped = tb.judge_logo_skip(on_ok, off_no_obs)
@@ -431,7 +435,7 @@ class FakeScenariosAndMutants(unittest.TestCase):
         for key in ('auto_load_spec_s0', 'auto_load_asked_s0', 'auto_load_place_s0', 'auto_load_distinguished_s0',
                     'auto_load_spec_s1', 'auto_load_asked_s1', 'auto_load_place_s1', 'auto_load_distinguished_s1',
                     'skip_logos_installed_s0', 'skip_logos_absent_apply_off_s1',
-                    'logo_skip_apply_off_saw_splash', 'logo_skip_apply_on_avoided_splash',
+                    'logo_skip_apply_off_saw_splash', 'logo_skip_native_applied',
                     'room_entry_terminal_opened', 'room_entry_settled', 'alive'):
             self.assertIs(report.get(key), True, key)
         # Never calls titleflow or titleload
@@ -484,7 +488,8 @@ class FakeScenariosAndMutants(unittest.TestCase):
             ('s0_wrong_spec_logged', dict(s0_spec=(4, 6)), {}, 'auto_load_spec_s0'),
             ('s0_skip_logos_not_installed', dict(skip_installed_s0=False), {}, 'skip_logos_installed_s0'),
             ('s1_apply_off_unexpectedly_installed', dict(skip_installed_s1=True), {}, 'skip_logos_absent_apply_off_s1'),
-            ('s0_apply_on_did_not_avoid_splash', dict(splash_ui_s0=True, splash_ui_s1=True), {}, 'logo_skip_apply_on_avoided_splash'),
+            ('s0_apply_on_fell_back_to_native', dict(splash_action_s0='native'), {}, 'logo_skip_native_applied'),
+            ('s0_skip_receipt_missing', dict(splash_action_s0=None), {}, 'logo_skip_native_applied'),
             ('room_terminal_never_opened', dict(terminal_opens=False), {'TITLEBOOT_ROOM_ID': '77'}, 'room_entry_terminal_opened'),
             ('room_never_settled', dict(room_settles=False), {'TITLEBOOT_ROOM_ID': '77'}, 'room_entry_settled'),
             ('pinned_room_id_mismatches_live', dict(fac_id=0x4d), {'TITLEBOOT_ROOM_ID': '999'}, 'roomwake_pinned_id_matches_live'),

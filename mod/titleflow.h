@@ -435,5 +435,5 @@ bool roomWake(const discovery::Sampler&,uint32_t id);
 // The boot logos: the splash page's update (vtable slot 14) skips them once, from its first update, when `skip_logos` is on.
 std::string installSkipLogos(discovery::Sampler&);   // "" installed; else why not. Idempotent.
 bool skipLogosInstalled();
-unsigned skipLogosResult();                          // 0 not seen, 1 skipped, 2 not skipped (state, dialog or tag)
+std::string skipLogosReceipt();                       // empty until the native splash update makes its decision
 }

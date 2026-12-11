@@ -1943,7 +1943,7 @@ struct Runtime final {
     std::string sfWhy;bool sfTried=false,sfOn=false,sfWasIn=false;uint64_t sfAt=0,sfResolveAt=0,sfHeard=0; int sfResolvedTold=-1;uint64_t sfResolvedLogAt=0;
     void tickStoryFacts(uint64_t now);
     // The small story features (mod_runtime_storysmall.cpp): ssReads are the courier's answers.
-    std::vector<mod::groupevents::Answer> ssReads;int64_t ssYou=0;uint64_t ssAt=0,ssSaidAt=0,smAt=0,smSaidAt=0;int smSaid=-1;bool ssWasIn=false,ssSplashTried=false,ssLoadChecked=false;
+    std::vector<mod::groupevents::Answer> ssReads;int64_t ssYou=0;uint64_t ssAt=0,ssSaidAt=0,smAt=0,smSaidAt=0;int smSaid=-1;bool ssWasIn=false,ssSplashTried=false,ssSplashReported=false,ssLoadChecked=false;
     mod::ordergate::Claims ogClaims;mod::ordergate::Holder ogHolder;mod::ordergate::Wide ogWide;double ogDoneSeen=0;bool ogWideWasOn=false,ogTried=false,ogOn=false;std::string ogWhy;
     mod::orderhide::Follow ohFollow;std::function<void(uint64_t,bool)> ohSet;bool ohTried=false,ohOn=false;std::string ohWhy;
     mod::settingsmatch::Book smBook;mod::subrelay::Book srBook;bool srTried=false,srOn=false;

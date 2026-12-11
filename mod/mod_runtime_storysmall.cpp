@@ -15,6 +15,9 @@ namespace mod_runtime {
         const double t=double(now);
         // The title: the boot logos once (the splash exists only before the title), the named save slot like auto_continue does.
         if(config.skipLogos&&!ssSplashTried){ssSplashTried=true;auto why=mod::titleflow::installSkipLogos(*sampler);note(why.empty()?"TITLE boot-logo skip installed\n":("TITLE boot-logo skip not installed: "+why+"\n").c_str());}
+        if(config.skipLogos&&!ssSplashReported){
+            const auto receipt=mod::titleflow::skipLogosReceipt();
+            if(!receipt.empty()){ssSplashReported=true;note(receipt.c_str());}}
         if(!config.autoLoad.empty()){
             if(!ssLoadSpec&&!ssLoadChecked){ssLoadChecked=true;ssLoadSpec=mod::titleflow::parse(config.autoLoad);
                 if(ssLoadSpec){autoLoadPace=mod::AutoContinue(true);note(("TITLE auto_load: save slot type "+std::to_string(ssLoadSpec->type)+" index "+std::to_string(ssLoadSpec->index)+"\n").c_str());}
