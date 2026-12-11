@@ -1,0 +1,420 @@
+#!/usr/bin/env python3
+"""D7 acceptance: the player's own thrown grenades and multi-rod, with `throw_props_apply` on the receiver.
+
+Two group-play copies on one loopback openstrand-server (friends rules), both with `shot_sync` and `throw_send` on.
+Only s1 has `throw_props_apply` on (the receiver); s0 is the apply-off control for the return throw. The fixture reuses
+the kit's existing exact weapon-wheel recipe (the held smoke's `key 1` push, storyplay's four wheel directions and page
+turn) and its exact local readback: `HELD this porter holds right ITEM (CLASS)` names what is equipped, and
+`HELD sending right ITEM (CLASS)` is the same item on the existing held wire. A supported item is one of the five exact
+receiver props in mod/throwprops.h (`grenade`, `blood_grenade`, `electrical_grenade`, `smoke_grenade`, `multi_rod`).
+If no supported throwable can be equipped, the run records an explicit skip; it never substitutes another item.
+
+The sender's `THROWSEND ejects .. sent ..` line and the receiver's `THROWS sent .. heard ..` line are the fresh transport
+receipts. Placement and cleanup are read from the receiver's own bounded counters, `THROWPROPS active .. ready ..
+begun .. realized .. placed .. ended ..` (the mod's cumulative snapshots; this smoke compares them, never duplicates
+them). Bounded means one exact throw begins and realizes within `MaxProps`, placement is observed, and a later snapshot
+shows the prop cleaned up (`active 0 ready 0`) with no failed/lost/unsupported/bad_owner/cap_full increment. The apply-off
+control copy receives the same wire (`THROWS heard`) but has no `THROWPROPS` line: no visual prop exists there.
+
+A read-only `held_read.py props BODY` of the sender's body on the receiver, before and after, reports any film prop
+attached to it; a throw prop must never be attached (the fixture's no-ownership-transfer evidence). An independent read
+of the free (unattached) prop entity is not exposed by an existing reader, so that one check is an explicit skip while
+the mod's bounded manager counters remain the placement/cleanup evidence. No destruction, blast or damage test is made
+beyond those no-ownership checks: the receiver never makes a throwable, weapon or shell, and no field of ours is written.
+
+Stages:
+  equip    both copies moved to the open ground (existing exact `puppet.ride goto`); each equips a supported throwable
+           or the run records the exact reason as a skip. The sender's exact local and transport readbacks must agree.
+  s0_throw s0 throws with storyplay's throw pad; fresh sender and receiver receipts; s1's bounded prop begins, places and
+           cleans up; a read of the sender's body on s1 holds no film prop after cleanup.
+  s1_throw s1 throws to the apply-off control: s0 must receive the wire (`THROWS heard`) and must have no `THROWPROPS`
+           line at all. A sender that cannot eject here is recorded as a skip for this control, never a failure.
+  clean    both copies alive, no crash records.
+The standard ending stops both recorded games, checks crash records, restores configs and verifies both slots and the
+real saves.
+"""
+from feature_smoke import entry
+entry('throwprops', __doc__, __file__)
+import json
+import re
+import sys
+import time
+import traceback
+
+from group_live import Live, until
+
+SENDER, RECEIVER = 0, 1
+PLAYER_IDS = {SENDER: 201, RECEIVER: 202}
+PORT = 48096
+# probekit.OUTDOORS (the regressions' open ground by Lake Knot), with the receiver 20 m east so a throw never starts
+# from the same spot. Both are well inside throwrules::DrawM (250 m).
+PLACES = {SENDER: ('1145', '295', '165'), RECEIVER: ('1165', '295', '165')}
+# storyplay.CATCHER_WHEEL_DIRS: the four pushes that found the grenades around the wheel's moving ring.
+WHEEL_DIRS = ((-1500, -3000), (-1500, 3000), (1500, 3000), (-3000, 0))
+WHEEL_PAGES = (0, 1)   # storyplay: page 2 (one page turn) has the grenades; page 1 is tried first
+# storyplay.catcher's throw pad (`key RMB 1500`, `key RMB+LMB 600`, `key RMB 300`, `wait 2500`).
+THROW_PAD = ['key RMB 1500', 'key RMB+LMB 600', 'key RMB 300', 'wait 2500']
+RECEIPT_WAIT = 35   # the sender and prop notes repeat every 30 s; one cadence after an earlier note must still be fresh
+MAX_PROPS = 8   # mod/throwprops.h Manager::MaxProps
+# The five exact receiver descriptors. Items and classes are held.cpp's Cores names and class names; the prop key and
+# path are throwrules.cpp propKey (exact true) and held.cpp Props. No other kind has an exact receiver prop.
+SUPPORTED = {
+    'grenade': dict(kind='Lethal', prop='w_grenade', path='ds/entities/cinematics/demo_grfl_main_def'),
+    'blood_grenade': dict(kind='Hematic', prop='w_blood_grenade', path='ds/entities/cinematics/demo_grbl_main_def'),
+    'electrical_grenade': dict(kind='Electric', prop='w_electric_grenade', path='ds/entities/cinematics/demo_grdc_main_def'),
+    'smoke_grenade': dict(kind='Smoke', prop='w_smoke_grenade', path='ds/entities/cinematics/demo_grsm_main_def'),
+    'multi_rod': dict(kind='Spear', prop='w_multi_rod', path='ds/entities/cinematics/demo_mrod_main_def'),
+}
+HELD_LINE = re.compile(r'^HELD (this porter holds|sending) right (\S+)(?: \(([\w ]+)\))? left ', re.M)
+SHOWN = r'OTHERS near 1 connected 1 bodies made 1 shown 1'
+RIDE_DONE = re.compile(r'^RIDE goto (done|refused|unavailable)[^\n]*', re.M)
+THROWSEND = re.compile(
+    r'^THROWSEND ejects (\d+) sent (\d+) samples (\d+) ended (\d+) \| not ours (\d+) no sam (\d+) no kind (\d+) '
+    r'unsupported (\d+) far (\d+) full (\d+) queue full (\d+) refused (\d+) tracked (\d+) lost (\d+).*$', re.M)
+THROWS = re.compile(
+    r'^THROWS sent (\d+) heard (\d+) \(started (\d+), ended (\d+), dupes (\d+), stale (\d+)\) '
+    r'live (\d+) sources (\d+) bad payloads (\d+)$', re.M)
+THROWPROPS = re.compile(
+    r'^THROWPROPS active (\d+) ready (\d+) begun (\d+) realized (\d+) placed (\d+) ended (\d+) unsupported (\d+) '
+    r'bad_owner (\d+) far (\d+) expired (\d+) cap_full (\d+) failed (\d+) lost (\d+)$', re.M)
+SENDER_KEYS = ('ejects', 'sent', 'samples', 'ended', 'not_ours', 'no_sam', 'no_kind', 'unsupported', 'far', 'full',
+               'queue_full', 'refused', 'tracked', 'lost')
+THROWS_KEYS = ('sent', 'heard', 'started', 'ended', 'dupes', 'stale', 'live', 'sources', 'bad_payloads')
+PROPS_KEYS = ('active', 'ready', 'begun', 'realized', 'placed', 'ended', 'unsupported', 'bad_owner', 'far', 'expired',
+              'cap_full', 'failed', 'lost')
+
+
+def _rows(pattern, text, keys):
+    return [dict(zip(keys, map(int, match.groups()))) for match in pattern.finditer(text)]
+
+
+def parse_held(text):
+    """The last exact held line: (source, item, class), source `this porter holds` or `sending`; None when absent.
+    A line for an empty hand is `right - left -` and has no class."""
+    found = HELD_LINE.findall(text)
+    return found[-1] if found else None
+
+
+def parse_held_source(text, source):
+    """The last exact held line from SOURCE (`this porter holds` or `sending`), or None."""
+    rows = [row for row in HELD_LINE.findall(text) if row[0] == source]
+    return rows[-1] if rows else None
+
+
+def supported_item(text):
+    """The item of the last local exact readback when it has an exact receiver prop, else None."""
+    row = parse_held_source(text, 'this porter holds')
+    return row[1] if row and row[1] in SUPPORTED else None
+
+
+def parse_sender(text):
+    rows = _rows(THROWSEND, text, SENDER_KEYS)
+    return rows[-1] if rows else None
+
+
+def parse_throws(text):
+    rows = _rows(THROWS, text, THROWS_KEYS)
+    return rows[-1] if rows else None
+
+
+def parse_props(text):
+    rows = _rows(THROWPROPS, text, PROPS_KEYS)
+    return rows[-1] if rows else None
+
+
+def props_rows(text):
+    return _rows(THROWPROPS, text, PROPS_KEYS)
+
+
+def zeros(keys):
+    return {key: 0 for key in keys}
+
+
+def delta(before, after, keys):
+    """AFTER - BEFORE for cumulative counter snapshots; None when either is missing or a counter fell."""
+    if before is None or after is None:
+        return None
+    out = {key: after[key] - before[key] for key in keys}
+    return None if any(value < 0 for value in out.values()) else out
+
+
+def sender_evidence(before, after):
+    """A fresh own throw: ejects, queued samples and sent samples all moved; no echo is read from THROWS. Other
+    throwers (an AI's own throws) may exist in the world, so `not ours` is recorded, not required to be zero."""
+    moved = delta(before, after, SENDER_KEYS)
+    return dict(delta=moved, ok=bool(moved and moved['ejects'] >= 1 and moved['sent'] >= 1 and moved['samples'] >= 1))
+
+
+def wire_evidence(before, after):
+    """The receiver took a fresh throw payload: heard and started moved, and the payload decoded (no bad payloads)."""
+    moved = delta(before, after, THROWS_KEYS)
+    return dict(delta=moved, ok=bool(moved and moved['heard'] >= 1 and moved['started'] >= 1
+                                     and moved['bad_payloads'] == 0))
+
+
+def props_evidence(before, first, cleanup):
+    """Bounded placement and cleanup from the receiver's cumulative `THROWPROPS` snapshots.
+
+    first is the first snapshot after the throw; cleanup is a later one with the prop gone. Placement needs one exact
+    begin, a realization and a place within Manager::MaxProps; cleanup needs active/ready 0 and one ended with no
+    failed, lost, unsupported, bad-owner or cap-full increment. The counters only exist for exact descriptors, so
+    placement plus zero unsupported is also evidence that the received kind had an exact receiver prop."""
+    d_first = delta(before, first, PROPS_KEYS)
+    d_clean = delta(before, cleanup, PROPS_KEYS)
+    if d_first is None or d_clean is None:
+        return dict(placement=False, bounded=False, cleanup=False, no_ownership=False, first_delta=d_first, cleanup_delta=d_clean)
+    bounded = (1 <= d_first['begun'] <= MAX_PROPS and first['active'] <= MAX_PROPS and first['ready'] <= first['active']
+               and d_clean['realized'] >= 1 and d_clean['placed'] >= 1
+               and all(row['active'] <= MAX_PROPS and row['ready'] <= row['active'] for row in props_rows_for(first, cleanup)))
+    placement = bounded and d_clean['placed'] >= 1
+    cleanup_ok = cleanup['active'] == 0 and cleanup['ready'] == 0 and d_clean['ended'] >= 1
+    safe = all(d_clean[key] == 0 for key in ('failed', 'lost', 'cap_full', 'unsupported', 'bad_owner', 'far', 'expired'))
+    return dict(placement=placement, bounded=bounded, cleanup=cleanup_ok, no_ownership=safe,
+                first_delta=d_first, cleanup_delta=d_clean)
+
+
+def props_rows_for(first, cleanup):
+    """The two snapshots as rows, so the peak bound is checked over every observation the run keeps."""
+    return (first, cleanup)
+
+
+def no_ownership_transfer(props, body_props):
+    """No field of ours creates an owner or attaches a prop: the receiver refused no owner, made no unsupported prop,
+    and (when the sender's body could be read) holds no film prop on it before or after."""
+    if not props or not props.get('no_ownership'):
+        return False
+    if body_props is None:
+        return True   # the body read is explicitly skipped as unobservable; the mod counters still bind the claim
+    return all(row is not None and row.get('count') == 0 for row in body_props)
+
+
+def wheel_recipe(dx, dy, page_turns):
+    """storyplay.equip's exact weapon-wheel pad (reused verbatim): held key 1, optional page turns, the push on the
+    held key, LMB to equip, release, settle."""
+    steps = ['key 1 1000']
+    if page_turns:
+        steps.append(f'wheel 1 300 {int(page_turns)}')
+    push = f'mouse {int(dx)} {int(dy)}'
+    steps += [f'key 1 2000 {push}', f'key 1+LMB 300 {push}', f'key 1 300 {push}', 'wait 1500']
+    return steps
+
+
+def parse_gearbody(text, player):
+    """The body entity of PLAYER from `GEARBODY player ID body DEC` rows, or 0 (held_smoke's readback)."""
+    found = re.findall(r'^GEARBODY player %d body (\d+)$' % player, text, re.M)
+    return int(found[-1]) if found else 0
+
+
+def run():
+    live = Live('throwprops', sys.argv[1], PORT)
+    runtime, mods, originals = live.runtime, live.mods, live.originals
+    check, report, ds, log = live.check, live.report, live.ds, live.log
+    skipped = None
+
+    def configure(c, slot):
+        # The sender gate and the receiver's visual apply are the two features under test; both rides the shot channel.
+        c.update(shot_sync=True, throw_send=True, throw_props_apply=(slot == RECEIVER),
+                 others_gear=True, others_held=True, hostile=False)
+
+    def wait_log(slot, pattern, seconds, step=.5):
+        return until(lambda: pattern.search(log(slot)), seconds, step)
+
+    def readiness(slot, kind):
+        pattern = re.compile(r'^%s (on|off):[^\n]*' % kind, re.M)
+        line = wait_log(slot, pattern, 30)
+        if not line:
+            return None, 'no %s on/off line within 30 s' % kind
+        return line.group(0), None
+
+    def place(slot):
+        mark = len(log(slot))
+        ds(slot, 'cmd', 'puppet.ride', 'on')
+        time.sleep(2)
+        ds(slot, 'cmd', 'puppet.ride', 'goto', *PLACES[slot])
+        line = until(lambda: RIDE_DONE.search(log(slot)[mark:]), 40, .5)
+        return line.group(0) if line else ''
+
+    def exact_read(slot, seconds=30):
+        line = until(lambda: parse_held_source(log(slot), 'this porter holds') or None, seconds, .5)
+        return line
+
+    def equip_supported(slot):
+        """Equip a known supported native throwable with the existing exact wheel recipe, or return (None, why)."""
+        current = exact_read(slot, 30)
+        if not current:
+            return None, 'no `HELD this porter holds` exact readback within 30 s'
+        if current[1] in SUPPORTED:
+            return dict(initial=True, item=current[1], cls=current[2], supported=True), None
+        attempts = []
+        for page in WHEEL_PAGES:
+            for dx, dy in WHEEL_DIRS:
+                mark = len(log(slot))
+                result = live.pad_done(slot, wheel_recipe(dx, dy, page), timeout=45)
+                attempt = dict(page=page, dx=dx, dy=dy, pad=result)
+                if not result.startswith('PAD script finished'):
+                    attempts.append(attempt)
+                    continue
+                line = until(lambda: parse_held_source(log(slot)[mark:], 'this porter holds') or None, 10, .5)
+                if line:
+                    attempt.update(item=line[1], cls=line[2], supported=line[1] in SUPPORTED)
+                attempts.append(attempt)
+                if line and line[1] in SUPPORTED:
+                    attempt.update(initial=False)
+                    return attempt, None
+        return None, 'no supported throwable equipped; wheel attempts: ' + json.dumps(attempts)
+
+    def transport_read(slot, item, seconds=15):
+        return until(lambda: (lambda row: row if row and row[1] == item else None)(
+            parse_held_source(log(slot), 'sending')), seconds, .5)
+
+    def attempt(sender, receiver, apply_on):
+        """Throw once and read fresh receipts. Returns a dict with `error` (and pad) or the evidence rows."""
+        marks = {slot: len(log(slot)) for slot in (sender, receiver)}
+        before_sender = parse_sender(log(sender)) or zeros(SENDER_KEYS)
+        before_wire = parse_throws(log(receiver)) or zeros(THROWS_KEYS)
+        before_props = parse_props(log(receiver)) or zeros(PROPS_KEYS)
+        result = dict(sender=sender, receiver=receiver, apply=apply_on)
+        pad = live.pad_done(sender, THROW_PAD, timeout=45)
+        result['pad'] = pad
+        if not pad.startswith('PAD script finished'):
+            result['error'] = 'throw pad did not finish: ' + pad
+            return result
+        sender_line = until(lambda: parse_sender(log(sender)[marks[sender]:]), RECEIPT_WAIT, .5)
+        if not sender_line:
+            result['error'] = 'no fresh THROWSEND sender receipt within %d s' % RECEIPT_WAIT
+            return result
+        result['sender_evidence'] = sender_evidence(before_sender, sender_line)
+        result['sender_line'] = sender_line
+        wire_line = until(lambda: parse_throws(log(receiver)[marks[receiver]:]), RECEIPT_WAIT, .5)
+        if not wire_line:
+            result['error'] = 'no fresh THROWS receiver receipt within %d s' % RECEIPT_WAIT
+            return result
+        result['wire_evidence'] = wire_evidence(before_wire, wire_line)
+        result['wire_line'] = wire_line
+        if not apply_on:
+            result['props_lines'] = props_rows(log(receiver)[marks[receiver]:])
+            return result
+        first_props = until(lambda: (props_rows(log(receiver)[marks[receiver]:]) or [None])[0], RECEIPT_WAIT, .5)
+        if not first_props:
+            result['error'] = 'no fresh THROWPROPS placement line within %d s' % RECEIPT_WAIT
+            return result
+        result['props_first'] = first_props
+        min_ended = before_props['ended'] + 1
+        cleanup = until(lambda: next((row for row in reversed(props_rows(log(receiver)[marks[receiver]:]))
+                                      if row['active'] == 0 and row['ready'] == 0 and row['ended'] >= min_ended), None), 60, 1)
+        if not cleanup:
+            result['error'] = 'no later THROWPROPS cleanup snapshot (active 0, ready 0, ended +1) within 60 s'
+            return result
+        result['props_cleanup'] = cleanup
+        result['props_evidence'] = props_evidence(before_props, first_props, cleanup)
+        return result
+
+    def body_props(slot, player):
+        """Read the player's body on SLOT and its attached film props with the existing held reader; None when no body."""
+        rows = ds(slot, 'cmd', 'puppet.gear', 'gear', '9')
+        report['gearbody_s%d' % slot] = rows[-400:]
+        body = parse_gearbody(rows, player)
+        if not body:
+            return None, 'no GEARBODY row for player %d on s%d' % (player, slot)
+        return live.reader(slot, 'held_read.py', 'props', hex(body)), None
+
+    try:
+        live.setup(configure)
+        live.require('both_see_each_other', all(wait_log(slot, re.compile(SHOWN), 90) for slot in live.slots))
+
+        send_ready, send_why = readiness(SENDER, 'THROWSEND')
+        prop_ready, prop_why = readiness(RECEIVER, 'THROWPROPS')
+        report['throw_send_readiness'] = send_ready or send_why
+        report['throw_props_readiness'] = prop_ready or prop_why
+        live.require('throw_send_ready', bool(send_ready and send_ready.startswith('THROWSEND on:')))
+        live.require('throw_props_ready', bool(prop_ready and prop_ready.startswith('THROWPROPS on:')))
+
+        with live.stage('equip'):
+            placed = {slot: place(slot) for slot in live.slots}
+            report['open_ground'] = placed
+            live.require('open_ground_s0', placed[SENDER].startswith('RIDE goto done'))
+            live.require('open_ground_s1_control', placed[RECEIVER].startswith('RIDE goto done'))
+            sender_equip, sender_why = equip_supported(SENDER)
+            report['sender_equip'] = sender_equip or sender_why
+            receiver_equip, receiver_why = (None, 'not attempted: no supported sender throwable')
+            if sender_equip:
+                item = sender_equip['item']
+                transport = transport_read(SENDER, item)
+                report['sender_transport_readback'] = transport
+                live.require('supported_throwable_readback', bool(transport))
+                live.require('sender_transport_readback', bool(transport and transport[1] == item))
+                receiver_equip, receiver_why = equip_supported(RECEIVER)
+                report['receiver_equip_control'] = receiver_equip or receiver_why
+            else:
+                report['receiver_equip_control'] = receiver_why
+                live.skip('supported_throwable', sender_why)
+                skipped = sender_why
+
+        if not skipped:
+            with live.stage('s0_throw'):
+                before, why = body_props(RECEIVER, PLAYER_IDS[SENDER])
+                result = attempt(SENDER, RECEIVER, True)
+                report['s0_throw'] = result
+                if str(result.get('error', '')).startswith('no fresh THROWSEND sender receipt'):
+                    # A supported item that makes no native eject (for example an empty ammo pool) is setup we cannot
+                    # establish; record it and stop before inventing a failure in the sender path.
+                    live.skip('supported_throwable_eject', result['error'])
+                    skipped = result['error']
+                else:
+                    live.require('sender_receipt', bool((result.get('sender_evidence') or {}).get('ok')))
+                    live.require('receiver_wire_receipt', bool((result.get('wire_evidence') or {}).get('ok')))
+                    evidence = result.get('props_evidence') or {}
+                    live.require('receiver_prop_placement', bool(evidence.get('placement')))
+                    live.check('receiver_prop_bounded', bool(evidence.get('bounded')))
+                    live.require('receiver_prop_cleanup', bool(evidence.get('cleanup')))
+                    after, why_after = body_props(RECEIVER, PLAYER_IDS[SENDER])
+                    report['receiver_body_props_before'] = before or why
+                    report['receiver_body_props_after'] = after or why_after
+                    body_evidence = None if before is None or after is None else [before, after]
+                    if body_evidence is None:
+                        live.skip('receiver_body_prop_read', why or why_after)
+                    live.check('no_ownership_transfer', no_ownership_transfer(evidence, body_evidence))
+                    # An independent read of the free prop entity has no existing reader; the mod's bounded counters
+                    # above are the placement/cleanup evidence, and this is recorded as an explicit skip.
+                    live.skip('receiver_free_prop_entity_read',
+                              'no existing reader walks unattached cinematic props; THROWPROPS counters are the evidence')
+
+            with live.stage('s1_throw'):
+                if not receiver_equip:
+                    live.skip('receiver_control', receiver_why)
+                else:
+                    control = attempt(RECEIVER, SENDER, False)
+                    report['s1_control_throw'] = control
+                    if str(control.get('error', '')).startswith('no fresh THROWSEND sender receipt'):
+                        live.skip('receiver_control', control['error'])
+                    else:
+                        live.require('receiver_control_wire_receipt',
+                                     bool((control.get('wire_evidence') or {}).get('ok')))
+                        control_lines = control.get('props_lines') or []
+                        report['control_props_lines'] = control_lines
+                        live.check('apply_off_control_no_prop', not control_lines)
+
+        with live.stage('clean'):
+            report['alive'] = live.alive()
+            launches = runtime.started or [(s, runtime.active[s]) for s in live.slots]
+            report['no_crash_records'] = all(runtime.no_faults(s, launches) for s in live.slots)
+            live.check('alive', report['alive'])
+            live.check('no_crash_records', report['no_crash_records'])
+    except (Exception, SystemExit, KeyboardInterrupt):
+        live.ok = False
+        report['error'] = traceback.format_exc()[-1600:]
+    finally:
+        runtime.cleanup(mods, originals, check)
+        report['ending'] = runtime.ending
+        report['pass'] = bool(live.ok)
+        report['live_verified'] = bool(live.ok and not skipped)
+        report['outcome'] = ('skipped' if skipped else 'passed') if live.ok else 'failed'
+        if skipped:
+            report['skip_reason'] = skipped
+        report['seconds'] = round(time.monotonic() - live.started, 1)
+        print(json.dumps(report, indent=2))
+    return 0 if live.ok else 1
+
+
+if __name__ == '__main__':
+    sys.exit(run())

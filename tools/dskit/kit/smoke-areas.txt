@@ -507,3 +507,13 @@ mod/soundrules.*                         sound-sync
 mod/soundsync.*                          sound-sync
 mod/config.cpp ~\bothers_(sound|voice)(_apply)?\b     sound-sync
 smoke soundsync      covers: sound-sync
+
+# ---- thrown items on the shot channel: the player's own throw sender and the receiver's visual props
+area throw-sync             : a player's own thrown grenades and multi-rod, with the receiver's exact visual props
+mod/throwrules.*                         throw-sync
+mod/throwprops.*                         throw-sync
+mod/throwsend.*                          throw-sync
+mod/mod_runtime_throwsend.cpp            throw-sync
+mod/config.cpp ~\b(throw_props_apply|throw_send)\b   throw-sync
+mod/config.h ~\b(throwPropsApply|throwSend)\b        throw-sync
+smoke throwprops     covers: throw-sync bodies groups
