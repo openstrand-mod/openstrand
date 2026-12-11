@@ -349,7 +349,7 @@ def run():
         report['gearbody_s%d' % slot] = rows[-400:]
         if not body:
             return None, 'no GEARBODY row for player %d on s%d' % (player, slot)
-        return live.reader(slot, 'held_read.py', 'props', hex(body)), None
+        return live.runtime.reader(slot, 'held_read.py', 'props', hex(body)), None
 
     try:
         live.setup(configure)

@@ -140,7 +140,7 @@ def run():
         return body
 
     def props(slot, body):
-        return live.reader(slot, 'held_read.py', 'props', hex(body))
+        return live.runtime.reader(slot, 'held_read.py', 'props', hex(body))
 
     def shown(slot, mark=0):
         return until(lambda: re.search(r'OTHERS near 1 connected 1 bodies made 1 shown 1', log(slot)[mark:]), 90, 2)
