@@ -48,6 +48,15 @@ void localTargets() {
     CHECK(good.actor == 0x2000a && good.actorPtr == TestActor && good.entity == TestEntity && good.kind == ds::Truck);
     CHECK(std::fabs(good.distance) < 1e-9 && good.at[0] == 10 && good.at[2] == 30);
 
+    auto holding = r.valid();
+    holding.heldEntity = TestEntity;
+    holding.nativeEligible = false;
+    holding.saveBusy = true;
+    holding.porter = {40, 20, 30};  // the next pose may already be outside boarding reach
+    CHECK(localFollower(*r.sampler, holding).entity == TestEntity);
+    holding.heldEntity += 0x100;
+    CHECK(localFollower(*r.sampler, holding).blocker == LocalBlocker::HeldOther);
+
     // Every gate fails closed with its own blocker. Mixing the gates proves each one is checked, not one umbrella:
     // owner (another player's slot), eligibility, save, vehicle kind, the copy, the used bit.
     auto expect = [&](LocalBlocker want, const std::function<void(LocalRequest&)>& change) {

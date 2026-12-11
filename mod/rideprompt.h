@@ -40,12 +40,13 @@ const char* backingName(Backing);
 enum class LocalBlocker : uint8_t {
     None, NotApplied, NotEligible, SaveBusy, NotVehicle, NoSlot, WrongOwner, SlotInactive, KindMismatch,
     NoCopy, CopyUsed, EntityKind, ActorUnreadable, ActorInvalid, ActorMismatch, BackrefMissing, ActorOwnsOther,
-    PoseUnreadable, Unreachable, Height
+    PoseUnreadable, Unreachable, Height, HeldOther
 };
 const char* localBlockerName(LocalBlocker);
 struct LocalRequest {
     bool applied=false;                 // vehicle_drive_apply is on
     bool nativeEligible=false;          // prompt installed, rider pose on, on foot, permitted, not driving
+    uint64_t heldEntity=0;              // a continuing ride must use exactly the previously held vehicle
     bool saveBusy=false;                // a save is pending, queued or being written (saveguard.h)
     bool porterRead=false;              // the local porter's pose was read
     std::array<double,3> porter{};      // game axes

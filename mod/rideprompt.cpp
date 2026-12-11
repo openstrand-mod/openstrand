@@ -82,16 +82,22 @@ const char* localBlockerName(LocalBlocker b) {
         case LocalBlocker::PoseUnreadable: return "the follower pose is unreadable or not finite";
         case LocalBlocker::Unreachable: return "the follower is further than passenger reach";
         case LocalBlocker::Height: return "the follower is not at a boardable height";
+        case LocalBlocker::HeldOther: return "the follower is not the held vehicle";
     }
     return "?";
 }
 LocalFollower localFollower(const discovery::Sampler& s, const LocalRequest& r) {
     LocalFollower out;
+#ifdef MUTANT_RIDEPROMPT_HELD_GATE
+    const bool holding = false;
+#else
+    const bool holding = r.heldEntity != 0;
+#endif
     auto fail = [&](LocalBlocker b) { out.ok=false; out.blocker=b; return out; };
 #ifndef MUTANT_RIDEPROMPT_FOLLOWER
     if (!r.applied) return fail(LocalBlocker::NotApplied);
-    if (!r.nativeEligible) return fail(LocalBlocker::NotEligible);
-    if (r.saveBusy) return fail(LocalBlocker::SaveBusy);
+    if (!holding && !r.nativeEligible) return fail(LocalBlocker::NotEligible);
+    if (!holding && r.saveBusy) return fail(LocalBlocker::SaveBusy);
     if (r.displayKind != ds::Motorbike && r.displayKind != ds::Truck) return fail(LocalBlocker::NotVehicle);
     if (!r.slotPresent) return fail(LocalBlocker::NoSlot);
     if (r.slotPlayer != r.player || !r.player) return fail(LocalBlocker::WrongOwner);
@@ -99,6 +105,9 @@ LocalFollower localFollower(const discovery::Sampler& s, const LocalRequest& r) 
     if (r.slotKind != r.displayKind) return fail(LocalBlocker::KindMismatch);
     if (!r.copyPresent || !r.copyActor || !r.copyEntity) return fail(LocalBlocker::NoCopy);
     if (r.copyUsed) return fail(LocalBlocker::CopyUsed);
+#ifndef MUTANT_RIDEPROMPT_HELD_ENTITY
+    if (holding && r.copyEntity != r.heldEntity) return fail(LocalBlocker::HeldOther);
+#endif
 #endif
     // The entity is the vehicle class the DriveSlot was made for. A stale entity (streamed out, reused by another
     // class) fails here before any actor id is believed.
@@ -148,9 +157,10 @@ LocalFollower localFollower(const discovery::Sampler& s, const LocalRequest& r) 
     const double distance = std::sqrt(dx * dx + dy * dy);
     if (!std::isfinite(distance)) return fail(LocalBlocker::PoseUnreadable);
 #ifndef MUTANT_RIDEPROMPT_FOLLOWER_REACH
-    if (!(distance <= passenger::Reach)) return fail(LocalBlocker::Unreachable);
-    if (passenger::board(r.porter[2], at[2], r.canMove) == passenger::Board::Refuse) return fail(LocalBlocker::Height);
+    if (!holding && !(distance <= passenger::Reach)) return fail(LocalBlocker::Unreachable);
+    if (!holding && passenger::board(r.porter[2], at[2], r.canMove) == passenger::Board::Refuse) return fail(LocalBlocker::Height);
 #endif
+    (void)holding;
     out.ok = true;
     out.blocker = LocalBlocker::None;
     out.actor = actorId;

@@ -1277,7 +1277,7 @@ namespace mod_runtime {
             if(l.saveOff)++saveGuardOffs;
         }
         // The fixed part of the Use Vehicle prompt's eligibility; the selected vehicle's seat, distance and height are
-        // added below. The local follower may only stand in for the display when this already holds.
+        // added below. A rider already held to the exact follower retains its seat without offering a new board.
         const bool promptBase=ridePromptReady&&config.riderPose&&!rider.riding()&&!localVehicle.riding&&l.permitted&&!l.saveBusy;
         std::vector<mod::othervehicles::Candidate> cs;
         // The local actor-backed follower for a displayed player, when every check passes (rideprompt.h localFollower):
@@ -1286,7 +1286,7 @@ namespace mod_runtime {
         std::map<uint64_t,mod::rideprompt::LocalFollower> followerByPlayer;
         std::map<uint64_t,mod::rideprompt::LocalBlocker> followerRefused;
         std::map<std::string,mod::parked::Copy> gameCopies;
-        const bool followerLookup=config.vehicleDriveApply&&promptBase&&!driveSlots.empty()&&here&&bool(parkedReady());
+        const bool followerLookup=config.vehicleDriveApply&&(promptBase||rider.riding())&&!driveSlots.empty()&&here&&bool(parkedReady());
         if(followerLookup&&parkedApi)gameCopies=parkedApi->copies();
         // Where each one is: where it was last put (the mover's playback target; the entity's own pose lags it by tens of
         // metres while it is driven: live), else its entity's pose.
@@ -1295,12 +1295,14 @@ namespace mod_runtime {
             mod::puppet::Transform t;t.position=v.at.position;t.rotation=v.at.rotation;
             if(t.position==std::array<double,3>{}){auto p=mod::puppet::readEntityPose(*sampler,v.entity);if(!p.available)continue;t=mod::puppet::transform(p);}
             placed[v.entity]=t;cs.push_back({v.id*16+v.kind,v.entity,v.kind,v.driven,t.position});
-            if(!followerLookup||v.kind==mod::passenger::CartKind)continue;
+            const bool keepingSeat=rider.riding()&&groupRideId==cs.back().id&&rider.truck()!=v.entity;
+            if(!followerLookup||(!promptBase&&!keepingSeat)||v.kind==mod::passenger::CartKind)continue;
             // The exact current same-owner DriveSlot and the game's own ydrive copy: no other player's slot, no stale one.
             mod::rideprompt::LocalRequest q;
             q.applied=config.vehicleDriveApply;
             q.nativeEligible=promptBase&&bool(mod::passenger::seat(v.kind,config.riderPose));
             q.saveBusy=l.saveBusy;
+            q.heldEntity=keepingSeat?rider.truck():0;
             q.porterRead=bool(here);if(here)q.porter=here->position;
             q.canMove=bool(rideTeleport);
             q.player=v.id;q.displayKind=v.kind;
