@@ -108,9 +108,9 @@ void Runtime::tickShots(uint64_t now){
 void Runtime::tickThrows(uint64_t now){
     if(!config.shotSync||!crowd)return;
     auto& st=*shotsState;auto& th=st.throws;
+    th.expire(double(now));   // the bounded receiver lifecycle on the game-thread clock: stale ends, retained ends retire, owners leave
     const bool online=crowd->client().online();
     if(!online){th.clearOut();return;}
-    th.expire(double(now));
     if(th.waiting()){
         size_t n=0;const auto payload=th.peek(n);
         if(payload.empty())th.dropUnencodable();   // samples that do not encode never will
@@ -119,6 +119,6 @@ void Runtime::tickThrows(uint64_t now){
     if(now>=st.throwsNotedAt+30000&&(c.sentSamples||c.heardSamples||c.badPayload)&&c.heardSamples+c.badPayload!=st.throwsNotedHeard){
         st.throwsNotedAt=now;st.throwsNotedHeard=c.heardSamples+c.badPayload;
         note(("THROWS sent "+std::to_string(c.sentSamples)+" heard "+std::to_string(c.heardSamples)+" (started "+std::to_string(c.started)+", ended "+std::to_string(c.ended)+", dupes "+std::to_string(c.dups)
-            +") live "+std::to_string(th.table().live())+" bad payloads "+std::to_string(c.badPayload)+"\n").c_str());}
+            +", stale "+std::to_string(c.stale)+") live "+std::to_string(th.table().live())+" sources "+std::to_string(th.table().sources())+" bad payloads "+std::to_string(c.badPayload)+"\n").c_str());}
 }
 }

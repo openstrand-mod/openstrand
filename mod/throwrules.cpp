@@ -152,14 +152,35 @@ void take(Throw& x,const Sample& m,double now){
     std::memcpy(x.pos,m.pos,sizeof x.pos);std::memcpy(x.vel,m.vel,sizeof x.vel);std::memcpy(x.q,m.q,sizeof x.q);x.rxMs=now;++x.samples;
 }
 }
+Rx Table::endedFrame(const Source& s,uint16_t id,double now){
+#ifdef MUTANT_THROW_TOMBSTONE
+    (void)s;(void)id;(void)now;return Rx::None;
+#else
+    for(const auto& e:s.ends){
+        if(!e.used||e.id!=id||now-e.at>=TombstoneMs)continue;
+        return e.impact?Rx::Dup:Rx::Stale;
+    }
+    return Rx::None;
+#endif
+}
+void Table::remember(Source& s,uint16_t id,double now,bool impact){
+    Tomb& e=s.ends[s.next++%TombstonesMax];   // a bounded ring: with more than TombstonesMax ends in the window the oldest is forgotten
+    e.used=true;e.id=id;e.at=now;e.impact=impact;
+}
 Rx Table::apply(uint64_t source,const Sample& m,double now,const Throw** touched){
     if(touched)*touched=nullptr;
+#ifndef MUTANT_THROW_UNKNOWN_OWNER
+    if(!source)return Rx::Dup;                              // owner 0: not a player, nothing to key the throw to
+#endif
     auto it=by_.find(source);
     if(it==by_.end()){
         if(by_.size()>=SourcesMax)return Rx::Full;
-        it=by_.emplace(source,std::array<Throw,PerSourceMax>{}).first;
+        it=by_.emplace(source,Source{}).first;
     }
-    auto& t=it->second;int at=-1,free=-1;
+    Source& src=it->second;src.lastMs=now;
+    const Rx ended=endedFrame(src,m.id,now);                // after impact (Dup) or after the throw went stale (Stale)
+    if(ended!=Rx::None)return ended;
+    auto& t=src.throws;int at=-1,free=-1;
     for(int i=0;i<int(PerSourceMax);++i){
         if(t[i].used&&t[i].id==m.id)at=i;
         if(!t[i].used&&free<0)free=i;
@@ -171,7 +192,7 @@ Rx Table::apply(uint64_t source,const Sample& m,double now,const Throw** touched
         if(int16_t(m.seq-x.lastSeq)<=0)return Rx::Dup;
 #endif
         x.lastSeq=m.seq;take(x,m,now);
-        if(m.type==Type::End){x.ended=true;x.gone=(m.flags&FlagGone)!=0;return Rx::Ended;}
+        if(m.type==Type::End){x.ended=true;x.gone=(m.flags&FlagGone)!=0;x.endedMs=now;remember(src,x.id,now,true);return Rx::Ended;}
         return Rx::Updated;
     }
     if(m.type==Type::End)return Rx::Dup;                    // the end of a throw never seen: nothing to draw
@@ -182,23 +203,42 @@ Rx Table::apply(uint64_t source,const Sample& m,double now,const Throw** touched
 }
 unsigned Table::expire(double now){
     unsigned n=0;
-    for(auto& [src,t]:by_)for(auto& x:t)
+    for(auto it=by_.begin();it!=by_.end();){
+        Source& src=it->second;
+        for(auto& x:src.throws){
 #ifndef MUTANT_THROW_STALE
-        if(x.used&&!x.ended&&now-x.rxMs>StaleMs){x.ended=true;x.gone=false;++n;}
+            if(x.used&&!x.ended&&now-x.rxMs>StaleMs){x.ended=true;x.gone=false;x.endedMs=now;remember(src,x.id,now,false);++n;}
 #else
-        (void)x;
+            (void)x;
 #endif
+        }
+        // The final sample stays readable for RetainMs (a downstream drawer reads the end), then the slot is free even though no
+        // prop drawer called drop().
+        for(auto& x:src.throws){
+#ifndef MUTANT_THROW_RETAIN
+            if(x.used&&x.ended&&now-x.endedMs>=RetainMs)x=Throw{};
+#else
+            (void)x;
+#endif
+        }
+        for(auto& e:src.ends)if(e.used&&now-e.at>=TombstoneMs)e=Tomb{};
+#ifndef MUTANT_THROW_SOURCE_IDLE
+        bool any=false;for(const auto& x:src.throws)if(x.used){any=true;break;}
+        if(!any&&now-src.lastMs>=SourceIdleMs){it=by_.erase(it);continue;}   // a departed owner frees its SourcesMax slot
+#endif
+        ++it;
+    }
     return n;
 }
 void Table::drop(uint64_t source,uint16_t id){
     auto it=by_.find(source);if(it==by_.end())return;
-    for(auto& x:it->second)if(x.used&&x.id==id)x=Throw{};
+    for(auto& x:it->second.throws)if(x.used&&x.id==id)x=Throw{};
 }
 void Table::forget(uint64_t source){by_.erase(source);}
-size_t Table::live() const {size_t n=0;for(auto& [s,t]:by_)for(auto& x:t)if(x.used&&!x.ended)++n;return n;}
+size_t Table::live() const {size_t n=0;for(auto& [s,src]:by_)for(auto& x:src.throws)if(x.used&&!x.ended)++n;return n;}
 std::vector<std::pair<uint64_t,const Throw*>> Table::all() const {
     std::vector<std::pair<uint64_t,const Throw*>> v;
-    for(auto& [s,t]:by_)for(auto& x:t)if(x.used)v.push_back({s,&x});
+    for(auto& [s,src]:by_)for(auto& x:src.throws)if(x.used)v.push_back({s,&x});
     return v;
 }
 bool throwableAttack(uint16_t a){
@@ -292,7 +332,7 @@ bool Channel::receive(uint64_t source,const uint8_t* d,size_t n,double now){
 #else
         const Rx r=table_.apply(0,s,now);
 #endif
-        if(r==Rx::Started)++c_.started;else if(r==Rx::Ended)++c_.ended;else if(r==Rx::Dup)++c_.dups;else if(r==Rx::Full)++c_.full;
+        if(r==Rx::Started)++c_.started;else if(r==Rx::Ended)++c_.ended;else if(r==Rx::Dup)++c_.dups;else if(r==Rx::Full)++c_.full;else if(r==Rx::Stale)++c_.stale;
     }
     return true;
 }

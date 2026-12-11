@@ -70,8 +70,58 @@ int main(){
         for(uint16_t i=0;i<PerSourceMax;++i)CHECK(t.apply(3,sample(i,1),0)==Rx::Started);
         CHECK(t.apply(3,sample(100,1),0)==Rx::Full);t.drop(3,4);CHECK(t.apply(3,sample(100,1),0)==Rx::Started);
         t.forget(3);CHECK(t.sources()==2&&t.live()==0);t.forget(1);t.forget(2);
-        for(uint64_t s=0;s<SourcesMax;++s)CHECK(t.apply(s,sample(1,1),0)==Rx::Started);
-        CHECK(t.apply(SourcesMax,sample(1,1),0)==Rx::Full); }
+        CHECK(t.apply(0,sample(1,1),0)==Rx::Dup&&t.sources()==0);   // owner 0 is not a player: nothing is keyed to it
+        for(uint64_t s=1;s<=SourcesMax;++s)CHECK(t.apply(s,sample(1,1),0)==Rx::Started);
+        CHECK(t.apply(SourcesMax+1,sample(1,1),0)==Rx::Full); }
+    // The bounded receiver lifecycle: no prop drawer calls drop(), so a finished throw must retire by itself and a late frame
+    // must not restart it. The final sample stays readable for RetainMs.
+    {   Table t;const Throw* x=nullptr;
+        CHECK(t.apply(1,sample(4,1),1000,&x)==Rx::Started);
+        Sample end=sample(4,2,Kind::WarShell,Type::End);end.pos[0]=42;end.flags=FlagGone;
+        CHECK(t.apply(1,end,1100,&x)==Rx::Ended&&x&&x->ended&&x->gone&&x->pos[0]==42&&x->endedMs==1100);
+        CHECK(t.all().size()==1&&t.all()[0].second->pos[0]==42);          // the final sample is readable now ...
+        CHECK(t.expire(1100+RetainMs-1)==0&&t.all().size()==1);           // ... and for the whole retain window ...
+        CHECK(t.expire(1100+RetainMs)==0&&t.all().empty()&&t.live()==0);  // ... then its slot is free without drop()
+        CHECK(t.apply(1,sample(4,3),1100+RetainMs+1)==Rx::Dup);           // a post-impact frame after retirement is refused
+    }
+    // A throw that stops sending goes stale; a frame of it that arrives afterwards is refused (Stale), and the id is remembered
+    // only TombstoneMs (a bound, so a very late reuse can start a new throw).
+    {   Table t;
+        CHECK(t.apply(2,sample(9,1),0)==Rx::Started);
+        CHECK(t.expire(StaleMs)==0&&t.expire(StaleMs+1)==1);              // no sample for StaleMs: ended as lost
+        auto all=t.all();CHECK(all.size()==1&&all[0].second->ended&&!all[0].second->gone);
+        CHECK(t.apply(2,sample(9,2),StaleMs+2)==Rx::Stale);               // a stale frame does not restart it
+        CHECK(t.expire(StaleMs+1+RetainMs)==0&&t.all().empty());          // retained, then retired
+        CHECK(t.apply(2,sample(9,3),StaleMs+1+RetainMs+1)==Rx::Stale);    // still remembered after retirement
+        CHECK(t.apply(2,sample(10,1),StaleMs+1+RetainMs+2)==Rx::Started); // another id is a new throw
+        // Past TombstoneMs the remembered id is forgotten: a reuse is a new throw again (the memory is bounded).
+        const double late=StaleMs+1+RetainMs+2+TombstoneMs+1;
+        CHECK(t.expire(late)==1);                                          // id 10 also went stale, one lost end
+        CHECK(t.apply(2,sample(9,4),late+1)==Rx::Started);
+    }
+    // Repeated throws beyond one source's capacity: 16 slots, and after the ended rows retire the next 16 start.
+    {   Table t;
+        for(uint16_t i=0;i<PerSourceMax;++i)CHECK(t.apply(1,sample(i,1),0)==Rx::Started);
+        CHECK(t.apply(1,sample(200,1),0)==Rx::Full);                      // no prop drawer, before the retain window
+        for(uint16_t i=0;i<PerSourceMax;++i)CHECK(t.apply(1,sample(i,2,Kind::Lethal,Type::End),100)==Rx::Ended);
+        CHECK(t.live()==0);
+        CHECK(t.expire(100+RetainMs-1)==0&&t.apply(1,sample(201,1),100+RetainMs-1)==Rx::Full);
+        CHECK(t.expire(100+RetainMs)==0);
+        for(uint16_t i=200;i<200+PerSourceMax;++i)CHECK(t.apply(1,sample(i,1),100+RetainMs)==Rx::Started);   // the slots are reused
+        CHECK(t.apply(1,sample(999,1),100+RetainMs)==Rx::Full);
+    }
+    // Unknown owners: id 0 is refused, and an owner with no throws left is forgotten after SourceIdleMs so its SourcesMax slot
+    // can be used by a new player.
+    {   Table t;
+        CHECK(t.apply(0,sample(1,1),0)==Rx::Dup&&t.sources()==0&&t.live()==0);
+        for(uint64_t s=1;s<=SourcesMax;++s)CHECK(t.apply(s,sample(1,1),0)==Rx::Started);
+        CHECK(t.apply(SourcesMax+1,sample(1,1),0)==Rx::Full);
+        for(uint64_t s=1;s<=SourcesMax;++s)CHECK(t.apply(s,sample(1,2,Kind::Lethal,Type::End),0)==Rx::Ended);
+        t.expire(RetainMs);                                               // the rows retire but the owners are still recent
+        CHECK(t.sources()==SourcesMax&&t.apply(SourcesMax+1,sample(1,1),RetainMs)==Rx::Full);
+        t.expire(SourceIdleMs);                                           // idle owners are forgotten
+        CHECK(t.sources()==0&&t.apply(SourcesMax+1,sample(1,1),SourceIdleMs)==Rx::Started);
+    }
     // A sequence that wraps still counts as newer.
     {Table t;t.apply(1,sample(1,65535),0);CHECK(t.apply(1,sample(1,0),1)==Rx::Updated&&t.apply(1,sample(1,65535),2)==Rx::Dup);}
     // Whose hit: a thrown case is the porter within 40 m; a blast the porter whose throw landed within 30 m in the last 15 s; two about equal: nobody.
@@ -115,7 +165,9 @@ int main(){
         CHECK(r.receive(10,pay.data(),pay.size(),1010)&&r.counters().dups==1);                                      // the same sequence again
         CHECK(!r.receive(10,sh,sizeof sh,1000)&&!r.receive(10,pay.data(),pay.size()-1,1000)&&r.counters().badPayload==2&&r.table().live()==2);
         Sample e=sample(7,2,Kind::Lethal,Type::End);auto ep=encode(&e,1);CHECK(r.receive(10,ep.data(),ep.size(),1100)&&r.counters().ended==1&&r.table().live()==1);
-        CHECK(r.expire(1100+StaleMs+1)==1&&r.table().live()==0);r.forget(11);CHECK(r.table().sources()==1);
+        CHECK(r.expire(1100+StaleMs+1)==1&&r.table().live()==0);
+        CHECK(r.receive(11,pay.data(),pay.size(),1100+StaleMs+2)&&r.counters().stale==1&&r.table().live()==0);   // a stale frame is refused and counted
+        r.forget(11);CHECK(r.table().sources()==1);
     }
     if(!failures)std::puts("throw rules checks passed");
     return failures?1:0;

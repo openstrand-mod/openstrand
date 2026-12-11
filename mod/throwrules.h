@@ -72,24 +72,40 @@ void predict(const float (&pos)[3],const float (&vel)[3],double dtS,double (&out
 constexpr double StaleMs=1500.0,DrawM=250.0;
 bool drawnHere(double distFromOurSamM);
 constexpr unsigned PerSourceMax=16,SourcesMax=32;
-enum class Rx:uint8_t{None,Started,Updated,Ended,Dup,Full};
+// The receiver's bounded lifecycle, on the same game-thread clock apply/expire take. A prop drawer does not exist yet, so a
+// throw's row must retire by itself or a source's 16 slots fill with finished throws and every later throw is Full:
+//   RetainMs     an ended throw keeps its final sample this long (a drawer reads the end and plays its effect, then frees the slot)
+//   TombstoneMs  an ended id is remembered this long, so a late frame is refused instead of restarting the retired throw
+//   SourceIdleMs an owner with no rows left is forgotten after this long without a frame, freeing one of SourcesMax for a new owner
+// The windows are bounds, not wire fields: a frame older than TombstoneMs may be taken as a new throw rather than remembered forever.
+constexpr double RetainMs=1000.0,TombstoneMs=60000.0,SourceIdleMs=60000.0;
+enum class Rx:uint8_t{None,Started,Updated,Ended,Dup,Full,Stale};   // Stale: a frame of a throw that went stale (lost) before it arrived
 struct Throw {
     bool used=false;uint16_t id=0,lastSeq=0;Kind kind=Kind::None;uint8_t flags=0,weapon=0;float pos[3]={},vel[3]={},q[4]={0,0,0,1};
-    double rxMs=0,startMs=0;unsigned samples=0;bool ended=false,gone=false;
+    double rxMs=0,startMs=0,endedMs=0;unsigned samples=0;bool ended=false,gone=false;
 };
 // Every source's throws, each source with its own ids and sequence (two players' throw 1 are two throws).
 class Table {
 public:
-    // The throw touched (null when none) and what happened. An older or repeated sequence is a Dup; the end of a throw never seen is a Dup.
+    // The throw touched (null when none) and what happened. An older or repeated sequence is a Dup; an end of a throw never
+    // seen is a Dup; a frame after the throw ended is a Dup (impact) or Stale (lost); an owner id of 0 is not a player: Dup.
     Rx apply(uint64_t source,const Sample&,double nowMs,const Throw** touched=nullptr);
-    unsigned expire(double nowMs);                        // throws whose samples stopped (StaleMs) end as lost: how many ended now
-    void drop(uint64_t source,uint16_t id);               // the prop is gone: the slot is free
+    // The game thread calls this every tick, online or not. Throws whose samples stopped (StaleMs) end as lost and are counted;
+    // ended rows are retained RetainMs, then their slots are freed; ended ids are remembered TombstoneMs; an owner with no rows
+    // left is forgotten SourceIdleMs after its last frame. Returns how many throws ended as lost now.
+    unsigned expire(double nowMs);
+    void drop(uint64_t source,uint16_t id);               // the prop is gone: the slot is free (the ended id stays remembered)
     void forget(uint64_t source);                         // a player left
     size_t live() const;                                  // used and not ended
-    std::vector<std::pair<uint64_t,const Throw*>> all() const;
+    std::vector<std::pair<uint64_t,const Throw*>> all() const;   // every retained throw, ended ones included (their final sample)
     size_t sources() const {return by_.size();}
 private:
-    std::map<uint64_t,std::array<Throw,PerSourceMax>> by_;
+    static constexpr unsigned TombstonesMax=PerSourceMax;
+    struct Tomb {bool used=false,impact=false;uint16_t id=0;double at=0;};   // impact: a received End; else it went stale
+    struct Source {std::array<Throw,PerSourceMax> throws{};std::array<Tomb,TombstonesMax> ends{};uint8_t next=0;double lastMs=0;};
+    static Rx endedFrame(const Source&,uint16_t,double nowMs);   // None: not ended; Dup: after impact; Stale: after it was lost
+    static void remember(Source&,uint16_t,double nowMs,bool impact);
+    std::map<uint64_t,Source> by_;
 };
 // ---- On the shot channel ----------------------------------------------------------------------------------------------------------------
 // Both payloads travel as SHOT 118 / SHOTTED 119 and are told apart by their magic. One client rate serves both ("SH" and "TH"), so the two
@@ -98,8 +114,9 @@ bool isThrowPayload(const uint8_t* data,size_t n);
 enum class Sent:uint8_t{None,Shot,Throw};
 bool shotMaySend(bool throwWaiting,Sent last);
 // What a game does with throws on the channel: the samples its own world made waiting to go out, and every other player's throws taken in.
-// The detour on the throwables (not built yet) calls queue(); the prop drawing (not built yet) reads table().
-struct ChannelCounters {uint64_t queued=0,queueFull=0,sentSamples=0,badPayload=0,heardSamples=0,started=0,ended=0,dups=0,full=0;};
+// The detour on the throwables (not built yet) calls queue(); the prop drawing (not built yet) reads table(), which retires its own
+// rows in expire() so it stays bounded without one.
+struct ChannelCounters {uint64_t queued=0,queueFull=0,sentSamples=0,badPayload=0,heardSamples=0,started=0,ended=0,dups=0,full=0,stale=0;};
 class Channel {
 public:
     static constexpr size_t OutMax=64;

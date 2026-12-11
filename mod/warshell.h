@@ -17,7 +17,9 @@
 // that tickThrows already sends. A shell ends on its vtable or root becoming unreadable (the game removed it) or after
 // Tracker::MaxLifeMs. This only observes: the other games' launchers still fire natively until a freeze is evidenced, so a
 // screen may show its own shells and the authority's. Freeze/apply is deliberately not built. The sample's orientation is the
-// payload default (identity): the shell's +0xE0 transform is not converted, and the receiver-side prop is not built yet.
+// payload default (identity): the shell's +0xE0 transform is not converted, and the receiver-side prop is not built yet: no
+// validated prop path supports an exact shell model (docs/reference/features/enemies.md, "Receiver props are not built"). The
+// receiver table (throwrules.h Table) retires its own rows without a prop drawer.
 //
 // Game-free: readFire() and Tracker run over a reader; the detour is checked over a byte map (warshell_test.cpp, mutants).
 #include "codepatch.h"
