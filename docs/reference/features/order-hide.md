@@ -21,3 +21,5 @@ Two games, one sub order under way in both. Hide it in the first cuff: the secon
 ## Tests
 
 `mod/orderhide_test.cpp` (table reading, wire, follow rules; `make -C mod orderhide-test` with mutants and the latest-wins mutant of `orderflags.h`), `world/story_events_test.cpp`.
+
+Two-copy harness: `tools/dskit/kit/orderhide_smoke.py` (`dskit smoke orderhide TAG`, plan with `--dry`). It starts the validated standard order `0x372d7` in both games and reads its live display number and category from the order table (a standard category 2 or 3 is required; the number is recorded, not assumed), hides and shows it through the lab verb `orderhide` that calls the same native setter, and reads the hidden bit back in both processes with `tools/dskit/kit/orderhide_read.py` (read-only). The cuff's own hide/show input binding is not established, so the harness does not press it; when the order or setter is absent it records a read-only capture and skips rather than guessing. The server-side rules (the flood and per-player limits, the one-hour keep) are covered by `world/story_events_test.cpp`.

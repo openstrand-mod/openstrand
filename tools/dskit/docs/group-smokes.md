@@ -13,6 +13,7 @@ on. Part of the dskit documentation (index: [README](../README.md#group-features
 - [bosses](#bosses)
 - [Finding the shared locker in the terminal](#finding-the-shared-locker-in-the-terminal)
 - [vehfollow](#vehfollow)
+- [orderhide](#orderhide)
 - [ordertimers](#ordertimers)
 - [looks](#looks)
 - [deliver](#deliver)
@@ -60,6 +61,7 @@ the scenario without executing those expressions.
 | `supply` | Construction memory counts the giver's 50 metals in the correct own and net sets, then a stand-in's 30 in both; repair durability gains match and neither effect repeats |
 | `parked` | The visitor's online vehicle actor matches the parked truck's id, type and place; it goes when reclaimed; the visitor then takes the next copy and drives it over 3 m |
 | `vehfollow` | With `vehicle_drive_apply` on both copies, the visitor makes the real follower `ydrive-<player>` for the host's debug truck or bike, logs `attached`, `heard` and `velocity sets`, and paired pose reads show it moved with the host and stopped after the brake; opt-in `VEHFOLLOW_SCENARIO` (`turn`, `handover`, `turn_handover`) adds steering/yaw tracking and driver dismount plus parked-owner handover checks with exact local GameActor ids |
+| `orderhide` | Two games with the validated standard order `0x372d7` under way (its live display number and category are read and recorded): the leader hides and shows it through the native `SetShown` setter with the lab verb, the visitor's follow calls the same setter and reads the hidden bit back, the server hands the change only to the other game (party, fresh age, name), a bad key/value is 400 and the flood window 429; an absent order or setter is a read-only capture and a skip |
 | `ordertimers` | Two games in the only validated timed order (native `0x10e`, display no. 38): both timer rows exist and are Running, the follower's elapsed follows the leader's within 1 s through `TIMERS set ... (SetCurTime called)`, both timers reach the server (`GET /coop/events`, fresh age and party), and neither order ends early; when the starting order or its timer is absent, a read-only census and the exact blocker are reported and the run is skipped |
 | `ordergate` | Two copies on the C1 Port Knot order (native 120, display 14): the guest Continue/Load is refused through `pad.script` while the host holds the titleflow gate; one copy claims the shared order (`ORDERGATE claimed order 120`) and the other follows (`... is held by ...`); the stopped holder's 40 s claim lease expires and the follower claims; with `order_gate_apply` off the log says the detours are off and no refusal is possible; the wide lock is a read-only capture naming the exact missing proof |
 | `deliver` | With `case_ledger`, `group_orders` and `share_story_cases` on both copies and the server rule `cargo=on`, the target copy's order is under way with all four rows open while the server world says the other porters delivered units 1+2; the ledger makes their arrived copies, `puppet.cargo deliver` completes the order through the terminal's chain, the cargo is deleted, the six save-gate lists end below 1 and no ledger case stays live |
@@ -424,6 +426,38 @@ Switches: `VEHFOLLOW_SCENARIO` (`straight`, `turn`, `handover`, `turn_handover`)
 `_ATTACH_S`, `_INTERVAL`, `_SETTLE`, `_MIN_TURN_DEG`, `_MAX_YAW_ERROR_DEG`, `_MIN_STEER`, `_HANDOVER_WAIT_S`,
 `_HANDOVER_HOLD_S`, `_HANDOVER_TAIL_S`, `_HANDOVER_POS_M`, `_HANDOVER_YAW_DEG`.
 Test: `tests/test_vehfollow_smoke.py`.
+
+## orderhide
+
+`orderhide` is the acceptance harness for shared cuff order visibility (`order_hide`, `order_hide_apply`,
+[order-hide.md](../../../docs/reference/features/order-hide.md)). It is a cold two-copy run: both games on one
+loopback `openstrand-server` (friends rules, `cargo` on), `order_hide` and `order_hide_apply` on, both on `ep3-28h`.
+The one order it uses is native `0x372d7`, a standard delivery: `mod/orders_test.cpp` records it as a standard delivery
+under way (its synthetic record uses display 414, detail 2) and `jobs_smoke.py` records it as available on `ep3-28h`.
+The smoke reads the order's live display number and category from both order tables before it accepts them: the
+category must be a standard order (2 delivery or 3 collection) and the display number must be readable, and the number
+is recorded as the observed key rather than assumed (a mismatch is a skip, never a write). It then starts it in each
+copy with the lab entry point `puppet.cargo order 226007` and waits for state Progress.
+
+The cuff's own hide/show input binding is not established, so the smoke does not pretend to press it. It uses the
+validated lab verb `puppet.story orderhide 226007 1|0`, which calls the same native `SetShown` setter (`0x143344CE0`)
+the cuff's toggle ends in. The leader hides the order; the smoke waits for the leader's `ORDERHIDE order N hidden here:
+said to the group`, the visitor's `ORDERHIDE hid order N`, and then reads the hidden bit (`DSMissionInfo +0x30` bit 19)
+back in both processes with `orderhide_read.py PID --mission 372D7` (read-only). It then shows it again and reads the
+bit back as 0. The server side is checked from each game's own `GET /coop/events`: the visitor is handed the leader's
+event (kind `orderhide`, key, value, party, age under 5 s, name) and the leader is not handed its own. Direct posts
+check a bad key/value (400) and the flood window (429 `orderflag-flood`). The cargo-off 403, the 64-entry per-player
+limit and the one-hour expiry are not waited out live: `world/story_events_test.cpp` `claimLimits()` and `hides()` cover
+them (the latter keeps 3500 s and drops 3700 s), and the smoke records the expiry constant and the observed event age.
+
+When the order is absent or not Available/Progress, the observed display/category key differs, the setter does not
+verify (`ORDERHIDE unavailable`), or the lab verb refuses, the smoke makes no further write: it records a read-only
+capture (`orderhide_read.py` in both processes, the readiness and `ORDERHIDE` lines, the server's event view) and ends
+with `outcome: skipped` and the exact blocker. A skip never sets `live_verified`. The ending is the standard one.
+
+Switches: `ORDERHIDE_ORDER` (only `order-372d7`), `ORDERHIDE_SAVE`, `_READ_WAIT_S`, `_START_WAIT_S`,
+`_RECEIVE_WAIT_S`, `_SERVER_WAIT_S`, `_CENSUS_WAIT_S`.
+Test: `tests/test_orderhide_smoke.py`.
 
 ## ordertimers
 

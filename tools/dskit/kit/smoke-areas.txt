@@ -193,6 +193,8 @@ mod/story*                              story
 mod/ordergate.*                          orders story cutscenes
 mod/orderload.*                          orders story
 mod/orders.*                             orders
+mod/orderhide.*                          orders story
+mod/mod_runtime_storysmall.cpp           orders story
 mod/ordertimers.*                        orders story
 mod/mod_runtime_timers.cpp               orders story
 mod/delivery.*                           orders story
@@ -375,6 +377,7 @@ mod/config.cpp ~\b(rider_pose|vehicle_push|others_vehicles|vehicle_drive|vehicle
 mod/config.cpp ~\bothers_collision\b                  bodies
 mod/config.cpp ~\b(others_death_pose|spectate|group_pull_free)\b rescue
 mod/config.cpp ~\broute_together\b                  together
+mod/config.cpp ~\border_(hide|hide_apply)\b         orders story
 mod/config.cpp ~\bcase_ledger\b                     ledger
 mod/config.cpp ~\bgroup_bosses\b                    bosses
 mod/config.cpp ~\bgroup_enemies\b                   enemies mule-authority
@@ -481,6 +484,7 @@ smoke ledgerdeath    covers: ledger rescue
 smoke handprompt     covers: handover ledger
 smoke ledgerplaces   covers: ledger carts
 smoke titleflow      covers: mod-core story groups
+smoke orderhide      covers: orders story
 smoke ordertimers    covers: orders story
 smoke ordergate      covers: orders story cutscenes mod-core
 area sound-sync             : other players' footsteps, foley and voice sync (soundsync)
