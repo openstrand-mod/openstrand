@@ -85,7 +85,14 @@ def walk(slot, points):
         out.append(w.stdout.strip()[-100:])
     return out
 def rides(slot): return re.findall(r'RIDE local kind=(\d) vehicle=(0x[0-9a-f]+)', log(slot))
-def read(slot, *entities): return runtime.reader(slot, 'vehicles2_read.py', 'rider', *entities)
+def read(slot, *entities):
+    try:
+        return runtime.reader(slot, 'vehicles2_read.py', 'rider', *entities)
+    except RuntimeError as error:
+        if 'UtilAcceptVsock:281: accept4 failed 110' not in str(error):
+            raise
+        # WSL failed to connect to Windows before the read began. Retry this read once.
+        return runtime.reader(slot, 'vehicles2_read.py', 'rider', *entities)
 def truck_of(slot, entity):
     """The entity's pose, or None when it cannot be read."""
     p = read(slot, entity)['entities'].get(entity)
