@@ -67,12 +67,35 @@ def pad_script(name, env=os.environ):
     return lines
 
 
+def locker_focus(line):
+    """Native terminal focus text, with the menu and action layer kept distinct."""
+    if not line.startswith('UI state: menu ') or 'TerminalOperation' not in line:
+        return '', ''
+    focus = re.search(r' focus=([^# ]+)(?:#\d+)? text="([^"]*)"', line)
+    if not focus:
+        return '', ''
+    return focus[1], focus[2].split('|', 1)[0].strip().casefold()
+
+
+def locker_menu(row, label):
+    return row == 'itm_delivery_first_menu' and label == 'place items into, or remove them from, a private locker.'
+
+
+def resin_item(row, label):
+    return row == 'itm_baggage_menu_list_item' and label == 'resins (40)'
+
+
+def locker_action(row, label):
+    return row == 'itm_baggage_menu_action_list_item' and label == 'place in private locker'
+
+
 def plan_extra(env=os.environ):
     """The game-free part of --dry: the exact native/lab paths this scenario depends on, and its no-save promise."""
     return dict(prerequisites=dict(
         native='cargo menu move 0x2d1a590; MULE post add thunk 0x2cd1350 -> body 0x2cd6270',
         lab='shelfmove verify | veto locker|shared|post|mule|recycle|donation | off (puppet_probe, game thread)',
         verify='read-only pin check first: shelfmove verify installs nothing',
+        locker_default='read the private locker, Resins (40), and Place in Private Locker focus before confirming',
         pads={n: bool(pad_script(n, env)) for n in PAD_NAMES},
         saves='read-only: no puppet.story save is requested; the standard ending compares the real saves'))
 
@@ -286,6 +309,42 @@ def open_terminal(slot):
     return False
 
 
+def store_locker(slot, phase):
+    if 'SHELFMOVES_LOCKER_PAD' in os.environ:
+        return live.pad_done(slot, LOCKER_PAD, timeout=120)
+
+    def find_focus(expected, layer, maximum):
+        for step in range(maximum + 1):
+            line = live.ui(slot)
+            report.setdefault('locker_focus', {}).setdefault(phase, []).append(line[:350])
+            row, label = locker_focus(line)
+            if expected(row, label):
+                return True
+            if step == maximum or not layer(row, line):
+                return False
+            live.pad_done(slot, ['tap DOWN', 'wait 180'], timeout=10)
+        return False
+
+    if not find_focus(locker_menu, lambda row, _: row == 'itm_delivery_first_menu', 9):
+        return 'private locker option was not observed'
+    live.pad_done(slot, ['tap ENTER', 'wait 1200'], timeout=10)
+    if not find_focus(resin_item, lambda row, line: bool(row) and 'menu=Baggage' in line
+                      and row != 'itm_baggage_menu_action_list_item' and 'dialog=none' in line, 35):
+        return 'the Resins (40) cargo row was not observed'
+    live.pad_done(slot, ['tap ENTER', 'wait 550'], timeout=10)
+    if not find_focus(locker_action, lambda row, _: row == 'itm_baggage_menu_action_list_item', 12):
+        return 'Place in Private Locker was not observed for the selected cargo'
+    live.pad_done(slot, ['tap ENTER', 'wait 850'], timeout=10)
+    selected = live.ui(slot)
+    report.setdefault('locker_focus', {}).setdefault(phase, []).append(selected[:350])
+    if locker_focus(selected) == ('item_baggage_menu_list_selector_ok', 'confirm') and 'dialog=none' in selected:
+        return live.pad_done(slot, ['tap ENTER', 'wait 1200'], timeout=15)
+    if not ('menu=Baggage' in selected and 'TerminalOperation' in selected and 'dialog=none' in selected
+            and locker_focus(selected)[0] == 'itm_baggage_menu_list_item'):
+        return 'the cargo list did not return after selecting the locker action'
+    return live.pad_done(slot, [CONFIRM, 'wait 1200'], timeout=15)
+
+
 def leave_terminal(slot, tries=5):
     for _ in range(tries):
         if live.ui(slot).startswith('UI state: gameplay'):
@@ -370,7 +429,8 @@ def stage_refuse():
     report['veto_line'] = veto
     live.require('veto_installed', veto.startswith('SHELFMOVE veto on'))
     mark = len(log(0))
-    report['refuse_pad_result'] = live.pad_done(0, LOCKER_PAD, timeout=120)
+    report['refuse_pad_result'] = store_locker(0, 'refuse')
+    live.require('refuse_exact_menu_action', (report['refuse_pad_result'] or '').startswith('PAD script finished'))
     after = shelf_counts(shelfmove(0, 'status'))
     report['shelfmove_before_refuse'], report['shelfmove_after_refuse'] = before, after
     check('refuse_move_seen', after['touched'] > before['touched'])
@@ -410,7 +470,8 @@ def stage_store():
         live.skip('locker_store', 'the terminal did not open again')
         return
     mark = len(log(0))
-    report['store_pad_result'] = live.pad_done(0, LOCKER_PAD, timeout=120)
+    report['store_pad_result'] = store_locker(0, 'store')
+    live.require('store_exact_menu_action', (report['store_pad_result'] or '').startswith('PAD script finished'))
     stored = until(lambda: (lambda x: x if x.get('loc') == 2 and x.get('carrier') in (7, 14) else None)(crate_record(0)), 30, 3)
     observe('record_after_store', stored or crate_record(0))
     check('stored_in_locker', bool(stored))

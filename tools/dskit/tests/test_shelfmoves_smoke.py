@@ -61,6 +61,20 @@ class Pads(unittest.TestCase):
         self.assertNotIn('key F', ';'.join(pad))              # F opens the terminal separately (never inside the pad)
         self.assertEqual(H.pad_script('SHELFMOVES_POST_PAD', {}), [])   # opt-in: no unverified post stance is assumed
 
+    def test_focus_targets_only_the_requested_locker_cargo_and_action(self):
+        menu = 'UI state: menu flags=TerminalOperation page=0:ui_device_menu_view '
+        self.assertTrue(H.locker_menu(*H.locker_focus(menu +
+            'focus=itm_delivery_first_menu#7 text="Place items into, or remove them from, a private locker.|Privat"')))
+        self.assertTrue(H.resin_item(*H.locker_focus(menu +
+            'focus=itm_baggage_menu_list_item#14 text="Resins (40)|Resins (40)"')))
+        self.assertTrue(H.locker_action(*H.locker_focus(menu +
+            'focus=itm_baggage_menu_action_list_item#2 text="Place in Private Locker|61.7"')))
+        for row, label in (('itm_baggage_menu_list_item', 'Resins (80)'),
+                           ('itm_baggage_menu_action_list_item', 'Attach to Suit')):
+            focus = H.locker_focus(menu + f'focus={row}#2 text="{label}"')
+            self.assertFalse(H.resin_item(*focus))
+            self.assertFalse(H.locker_action(*focus))
+
     def test_the_environment_overrides_and_empty_disables_a_pad(self):
         self.assertEqual(H.pad_script('SHELFMOVES_LOCKER_PAD', {'SHELFMOVES_LOCKER_PAD': 'tap ESC;wait 100'}),
                          ['tap ESC', 'wait 100'])
