@@ -4,8 +4,11 @@ Usage:
   looks_read.py PID porter                 the porter's outfit bytes, exos index, body variant (what the mod sends)
   looks_read.py PID body ADDR_HEX          the suit colour shader variable and the variation components of a body entity
                                            (a copy of another player: `gear 9` prints its address, decimal)
-  looks_read.py PID heads ADDR_HEX         every direct child of a body with its helper, visibility and each component's
-                                           resource name/hash and cap/glasses role (read-only head-item acceptance check)
+  looks_read.py PID heads ADDR_HEX|porter  every direct child of a body (or the local porter) with its helper, visibility,
+                                           component resource name/hash, cap/glasses role, live shader variables and applied
+                                           ArtPartsVariation components (read-only head-item acceptance check)
+  looks_read.py PID snapshot [BODY_HEX]    one read-only JSON snapshot of porter, porter_heads, and (with BODY_HEX) body
+                                           and body_heads
   looks_read.py PID set KEY=N [KEY=N..]    write the porter's bytes (read-modify-write, one byte each); keys: suit cap exos
                                            lens0 lens1 frame0 frame1 variant. A lab test of the SENDER side: the game is not told.
 Offsets: mod/looks.h (inventory +4bdc..+4be1, exos at porter +a60+3a50, streaming variant +74); the shader variable table is
@@ -29,6 +32,7 @@ Offsets and tags: mod/looks.h and mod/game_offsets.md "Suit colour, cap and glas
 Read-only except `set`."""
 import ctypes
 import json
+import math
 import os
 import struct
 import sys
@@ -40,6 +44,13 @@ INV, STREAM, EXOS = 0x54c8, 0x54f8, 0xa60 + 0x3a50
 OUTFIT = 0x4bdc
 NAMES = ('lens0', 'lens1', 'frame0', 'frame1', 'cap', 'suit')
 HASH = 0x2967e719
+# ArtPartsData and ArtPartsVariation layout (mod/gearlook.h, build 13300582).
+ENTITY_APD, APD_OWNER, APD_SV = 0x180, 0x48, 0xf0
+SV_APD, SV_COUNT, SV_ENTRIES, SV_ENTRY_SIZE = 0x80, 0x50, 0x58, 0x28
+APD_VTABLE, VARIATION_VTABLE, VARIATION_RESOURCE_VTABLE, SV_VTABLE = 0x3cf2b18, 0x3cf4850, 0x3cf4798, 0x3cf4bc0
+VARIATION_APPLIED, RESOURCE_GUID = 0x50, 0x08
+HASH_DITHER = 0x42a726aa
+MAX_LIVE_ENTRIES = 128
 # The accessory component resource names the game hashes (0x190D040) and compares/maps: 0x284CEB0 colours only the
 # first three; 0x283EF40 knows all seven (cap00/cap01/cap02 and glasses_a..d). The values are the CRC32C, 31 bits.
 TAGS = {0x6322d3ac: 'cap00', 0x114950af: 'cap01', 0x0219a35b: 'cap02',
@@ -85,6 +96,80 @@ def tag_name(hash_):
 def tag_role(hash_):
     """The cap/glasses role the game's colour handler applies to this tag, or None."""
     return COLOUR_ROLES.get(TAGS.get(hash_))
+
+
+def fnv1a64(data):
+    """Standard 64-bit FNV-1a over bytes (common/hash.h fnv1a64Bytes, mod/gearlook.cpp guidId)."""
+    h = 0xcbf29ce484222325
+    for b in data:
+        h = ((h ^ b) * 0x100000001b3) & 0xffffffffffffffff
+    return h
+
+
+def shader_vars_state(p, entity):
+    """Live ArtPartsShaderVariableComponent entries on ENTITY (mod/gearlook.cpp liveVars, read-only).
+
+    Returns (art, holder, entries) where each entry has key, hash, part, count and floats.
+    When p.base is non-zero, verifies ArtPartsData/SV vtables and owner/back links as the mod does."""
+    art = p.q(entity + ENTITY_APD)
+    if not art:
+        return 0, 0, []
+    base = getattr(p, 'base', 0)
+    if base and (p.q(art) != base + APD_VTABLE or p.q(art + APD_OWNER) != entity):
+        return art, 0, []
+    holder = p.q(art + APD_SV)
+    if not holder:
+        return art, 0, []
+    if base and (p.q(holder) != base + SV_VTABLE or p.q(holder + SV_APD) != art):
+        return art, holder, []
+    raw_count = p.rd(holder + SV_COUNT, 4)
+    if len(raw_count) != 4:
+        return art, holder, []
+    count = struct.unpack('<i', raw_count)[0]
+    arr = p.q(holder + SV_ENTRIES)
+    if not arr or count <= 0 or count > MAX_LIVE_ENTRIES:
+        return art, holder, []
+    raw = p.rd(arr, count * SV_ENTRY_SIZE)
+    by_key = {}
+    for i in range(len(raw) // SV_ENTRY_SIZE):
+        row = raw[i * SV_ENTRY_SIZE:(i + 1) * SV_ENTRY_SIZE]
+        key, h = struct.unpack_from('<QI', row, 0)
+        floats = struct.unpack_from('<4f', row, 0x0c)
+        n, removed = row[0x1c], row[0x20]
+        if removed or not (1 <= n <= 4) or not h:
+            continue
+        vals = list(floats[:n])
+        if not all(math.isfinite(f) for f in vals):
+            continue
+        part = (key >> 50) & 0x1ff
+        by_key[(h, part)] = {'key': hex(key), 'hash': hex(h), 'part': part, 'count': n,
+                             'floats': [round(f, 4) for f in vals]}
+    return art, holder, [by_key[k] for k in sorted(by_key)]
+
+
+def variations_state(p, entity, limit=64):
+    """Applied ArtPartsVariation components on ENTITY (mod/gearlook.cpp appliedOf, read-only)."""
+    base = getattr(p, 'base', 0)
+    if not base:
+        return []
+    cnt, arr = p.u32(entity + 0x90), p.q(entity + 0x98)
+    out = []
+    for i in range(min(cnt, limit) if arr else 0):
+        c = p.q(arr + 8 * i)
+        if not c or p.q(c) != base + VARIATION_VTABLE or p.q(c + 0x48) != entity:
+            continue
+        applied = p.rd(c + VARIATION_APPLIED, 1)
+        if not applied or applied[0] == 0:
+            continue
+        res = p.q(c + 0x30)
+        if not res or p.q(res) != base + VARIATION_RESOURCE_VTABLE:
+            continue
+        guid = p.rd(res + RESOURCE_GUID, 16)
+        if len(guid) != 16:
+            continue
+        out.append({'component': hex(c), 'resource': hex(res), 'guid': guid.hex(), 'guid_id': hex(fnv1a64(guid))})
+    out.sort(key=lambda r: (r['guid_id'], r['component']))
+    return out
 
 
 def porter_state(p):
@@ -165,12 +250,26 @@ def heads_state(p, body, limit=64):
         flags = p.q(child + 0x88)
         mover = p.q(child + 0xb0)
         nameptr = p.q(mover + 0xb0) if mover else 0
+        art, holder, shader_vars = shader_vars_state(p, child)
+        variations = variations_state(p, child)
         rows.append({'child': hex(child), 'helper': cstring(p, nameptr), 'flags': hex(flags),
                      'visible': bool(flags & 0x2), 'components': cnt, 'component_rows': comps,
                      'tags': [r['hash'] for r in comps if r['hash']],
-                     'roles': [r['role'] for r in comps if r['role']]})
+                     'roles': [r['role'] for r in comps if r['role']],
+                     'art': hex(art), 'holder': hex(holder),
+                     'shader_vars': shader_vars, 'variations': variations})
         child, n = p.q(child + 0x80), n + 1
     return rows
+
+
+def snapshot_state(p, body=0):
+    """One read-only snapshot: local porter outfit + heads, and optional partner body + heads."""
+    porter = porter_state(p)
+    porter_ent = int(porter['porter'], 16) if porter else 0
+    return {'porter': porter,
+            'porter_heads': heads_state(p, porter_ent) if porter_ent else [],
+            'body': body_state(p, body) if body else None,
+            'body_heads': heads_state(p, body) if body else []}
 
 
 def write_byte(pid, address, value):
@@ -198,7 +297,11 @@ def main(argv):
         elif mode == 'body':
             print(json.dumps(body_state(p, int(argv[3], 16))))
         elif mode == 'heads':
-            print(json.dumps(heads_state(p, int(argv[3], 16))))
+            target = porter_entity(p, p.base) if len(argv) > 3 and argv[3] == 'porter' else int(argv[3], 16)
+            print(json.dumps(heads_state(p, target) if target else []))
+        elif mode == 'snapshot':
+            body = int(argv[3], 16) if len(argv) > 3 else 0
+            print(json.dumps(snapshot_state(p, body)))
         elif mode == 'set':
             ent = porter_entity(p, p.base)
             inv = p.q(ent + INV) if ent else 0

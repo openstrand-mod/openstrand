@@ -292,6 +292,7 @@ mod/standin.*                            bodies
 mod/localplayer.*                        bodies
 mod/nametag.*                            bodies
 mod/gear.*                               bodies
+mod/looks.*                              bodies
 mod/walk.*                               bodies
 mod/double.*                             bodies
 mod/mule*                                mule-authority enemies
@@ -409,6 +410,7 @@ smoke bodyperf       covers: bodies                                  select: pro
 smoke reptrace       covers: replays bodies                          select: probe
 smoke bodies         covers: bodies
 smoke collide        covers: bodies
+smoke looks          covers: bodies
 smoke bodiesdefault  covers: bodies                                  select: probe
 smoke ui             covers: ui mod-core
 smoke extramod       covers: mod-core

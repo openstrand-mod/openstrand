@@ -13,6 +13,8 @@ on. Part of the dskit documentation (index: [README](../README.md#group-features
 - [bosses](#bosses)
 - [Finding the shared locker in the terminal](#finding-the-shared-locker-in-the-terminal)
 - [vehfollow](#vehfollow)
+- [ordertimers](#ordertimers)
+- [looks](#looks)
 - [deliver](#deliver)
 - [vehicles2](#vehicles2)
 - [Case ledger smokes](#case-ledger-smokes)
@@ -442,6 +444,51 @@ restored, crash records, real-save comparison, both slots verified, ep1 restored
 Switches: `ORDERTIMERS_ORDER` (only `order-38`), `ORDERTIMERS_SAVE`, `_STAGGER_S`, `_OBSERVE_S`, `_TOLERANCE_S`,
 `_STEP_S`, `_START_WAIT_S`, `_TIMER_WAIT_S`, `_ADMIT_WAIT_S`, `_SET_WAIT_S`, `_READ_WAIT_S`, `_CENSUS_WAIT_S`.
 Test: `tests/test_ordertimers_smoke.py`.
+
+
+## looks
+
+`looks` is the two-copy E1 acceptance harness for other players' cap and glasses colours (`others_looks`,
+[others.md](../../../docs/reference/features/others.md), `mod/looks.h`). It runs two copies on one loopback
+`openstrand-server` (friends rules) with `others_gear` and `others_looks` on (`others_gearlooks` stays off so the
+smoke isolates the native `0x284aa30` cap setter and `0x284abf0` glasses setter).
+
+**Reproducible two-colour scenario.** Both copies must load checkpoints at the same facility (within relay near range)
+where copy 0 equips colour A and copy 1 equips colour B (`A != B`) on the same colourable head item (`cap00` with cap
+byte `1..14`, and/or `glasses_a` or `glasses_b` with lens and frame bytes in `0..22`, never `0xff`, `0` for cap, or the
+special mesh-swap bytes `0x17`/`0x18`). Non-colourable head items (`cap01`, `cap02`, `glasses_c`, `glasses_d`) are not
+coloured by `0x284CEB0`. To capture a validated two-save pair from an existing baseline (such as `ep3-28h` or `full`),
+enter the Private Room wardrobe on a test copy, equip `cap00` (and/or `glasses_a`/`glasses_b`) in colour A, exit the
+room, save, and run `dskit savebase.py capture s0 looks-e1`; repeat with colour B and capture `looks-e1-s1`. Then run:
+
+```sh
+LOOKS_SAVE="looks-e1 --per-slot" dskit smoke looks TAG
+# or with two explicit baselines/checkpoints:
+LOOKS_SAVE_S0="looks-a --only manualsave0" LOOKS_SAVE_S1="looks-b --only manualsave0" dskit smoke looks TAG
+```
+
+**Read-only premise and zero-mutation skip.** The default baseline is `ep3-28h`. No validated local two-colour baseline
+pair is assumed to be present, so before judging the receiver the smoke runs a read-only census with
+`looks_read.py PID snapshot` on both copies and never writes memory (never calls `looks_read.py set` or
+`WriteProcessMemory`). If `LOOKS unavailable` is logged, if either porter lacks a visible colourable head item or valid
+colour byte, if an explicit `LOOKS_EXPECT_*` colour does not match, or if both copies wear the same colour, the smoke
+records the full read-only census (porters, `HLP_Head` children, tags/roles, partner body if present, `LOOKS` lines)
+and ends with `outcome: skipped`, `live_verified: false` and the exact blocker.
+
+**Receiver checks.** When both copies hold two distinct equipped colours (`A != B`): both copies must log
+`LOOKS sending ...` (without `outfit cannot be read`); read-only `puppet.cargo gear 9` discovers each partner body
+address (`GEARBODY player ID body DEC`); each receiver must log `LOOKS player ID cap colour N set` and/or
+`LOOKS player ID glasses A|B lens L frame F set`; `looks_read.py PID snapshot BODY_HEX` must find the `HLP_Head` copy
+with its colourable role and non-empty live `ArtPartsShaderVariableComponent` entries (ignoring camera dither
+`0x42a726aa`) or applied `ArtPartsVariation` components; the two receivers' appearance signatures (colour A on s1's
+copy of s0 vs colour B on s0's copy of s1) must differ, match each sender's porter on shared keys, not match the
+receiver's own local porter when the two porters differ (catching a `0x284CEB0` overwrite), and hold unchanged over
+`LOOKS_HOLD_S` (default 15 s). Standard ending; no pictures taken or judged.
+
+Switches: `LOOKS_SAVE` (`NAME`, `NAME --only SAVE`, or trailing `--per-slot`), `LOOKS_SAVE_S0`, `LOOKS_SAVE_S1`,
+`LOOKS_ACCESSORY` (`any`, `cap`, `glasses_a`, `glasses_b`, `both`), `LOOKS_EXPECT_CAP` (`A,B`),
+`LOOKS_EXPECT_GLASSES_A` / `LOOKS_EXPECT_GLASSES_B` (`L0:F0,L1:F1`), `LOOKS_WAIT_S`, `LOOKS_HOLD_S`, `LOOKS_STEP_S`.
+Tests: `tests/test_looks_read.py`, `tests/test_looks_smoke.py`.
 
 
 ## deliver

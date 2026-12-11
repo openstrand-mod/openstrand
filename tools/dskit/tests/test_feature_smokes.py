@@ -940,6 +940,9 @@ class GroupBatch(unittest.TestCase):
             'ordertimers': ('story_timers', 'timers_read_s0', 'timers_read_s1', 'timers_same_order', 'timers_running_both',
                             'server_timer_admitted_s0', 'server_timer_admitted_s1', 'timers_within_1s', 'no_premature_end',
                             'order_progress_both_final'),
+            'looks': ('others_looks', 'looks_gate_on', 'receiver_head_copies_found', 'receiver_values_present',
+                      'receiver_values_changed', 'no_local_colour_overwrite', 'receiver_matches_sender',
+                      'receiver_values_held', 'alive'),
         }
         self.assertEqual(set(expected), smoke.GROUP_BATCH)
         for name, (key, *assertions) in expected.items():
