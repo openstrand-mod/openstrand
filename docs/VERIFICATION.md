@@ -1261,6 +1261,11 @@ instance, with the fade object present and the world transition 1,549 ms after a
 on the title screen. The input-lock observer did not latch a value. Both copies passed fault and
 isolation checks, and the original saves matched.
 
+**2026-12-11, live, two copies on one PC.** The host repeated the staged native New Game. The observer
+latched start type 1, the fade object and input lock on the same title instance. The world started
+1,618 ms after accept, and the guest stayed on the title screen. Both observers were disarmed.
+Both copies passed fault and isolation checks, and the original save hashes matched.
+
 <a id="the-real-launchers-configuration"></a>
 ### The real launcher's configuration (2026-11-10)
 
