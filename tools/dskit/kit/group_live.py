@@ -166,7 +166,7 @@ class Live:
         path = self.log_path(slot)
         tails = self.__dict__.setdefault('tails', {}); t = tails.get(slot)
         if t is None or t.path != path: t = tails[slot] = smokelib.LogTail(path)
-        try: return t.read()   # only the bytes appended since the last call
+        try: return t.read()   # cumulative log, with only the newly appended bytes read from disk
         except OSError: return ''
 
     def since(self, slot):
@@ -350,11 +350,11 @@ class Live:
         def keygen(who):
             public = subprocess.run([str(exe), 'keygen', '--out', self.win(self.run / f'{who}.key')],
                                     check=True, capture_output=True, text=True, timeout=60, cwd=self.run).stdout.strip()
-            if not re.fullmatch(r'[0-9a-f]{64}', public):
-                raise RuntimeError('keygen did not return a public key')
             return public
 
         owner = keygen('host') if owned else ''
+        if owned and not re.fullmatch(r'[0-9a-f]{64}', owner):
+            raise RuntimeError('keygen did not return a server owner public key')
         owner_args = ['--owner', owner] if owner else []
         if getattr(self, 'world_seed', None):   # trio up: the test save's server world (trio.world_seed)
             shutil.copy(self.world_seed, self.run / 'world.json')

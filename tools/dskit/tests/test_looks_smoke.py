@@ -329,7 +329,6 @@ class Scenario(unittest.TestCase):
                 self.ok = True
                 self.started = 0.0
                 self.tools = KIT
-                self._cursor = {0: 0, 1: 0}
 
             def setup(self, configure, baseline=('ep3-28h',), launch=True):
                 c = {}
@@ -343,10 +342,7 @@ class Scenario(unittest.TestCase):
                 return ''
 
             def log(self, slot):
-                full = logs_by_slot[slot]
-                cur = self._cursor[slot]
-                self._cursor[slot] = len(full)
-                return full[cur:]
+                return logs_by_slot[slot]
 
             def check(self, name, value):
                 self.report[name] = bool(value)

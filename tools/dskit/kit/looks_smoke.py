@@ -594,7 +594,7 @@ def run():
         c.update(others_gear=True, others_looks=True)
 
     def pump(slot):
-        texts[slot] += live.log(slot)
+        texts[slot] = live.log(slot)
         return texts[slot]
 
     def wait_log(slot, predicate, seconds, step=.5):

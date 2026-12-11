@@ -314,7 +314,7 @@ def run():
         c.update(order_hide=True, order_hide_apply=True, strand_notices=True)
 
     def pump(slot):
-        texts[slot] += live.log(slot)
+        texts[slot] = live.log(slot)
         return texts[slot]
 
     def wait_log(slot, predicate, seconds, step=.5):
