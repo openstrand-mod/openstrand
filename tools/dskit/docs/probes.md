@@ -9,6 +9,7 @@ strand server, and exact-placement recipes for terminals and orders. Part of the
 - [The probes](#the-probes)
 - [showcase](#showcase)
 - [census](#census)
+- [huntertar](#huntertar)
 - [The live matrix](#the-live-matrix)
 - [The deploy guard](#the-deploy-guard)
 - [Group play and server smokes](#group-play-and-server-smokes)
@@ -18,7 +19,7 @@ strand server, and exact-placement recipes for terminals and orders. Part of the
 ## How a probe runs
 
 `dskit probe NAME TAG [--steps a,b,c]` runs `kit/probe_NAME.py` under the live lock like `smoke` does. The probes are `ui
-labcmd showcase census matrix`. `dskit probe NAME --list` prints the steps; `--dry` prints every `ds.py` invocation and the
+labcmd showcase census matrix huntertar`. `dskit probe NAME --list` prints the steps; `--dry` prints every `ds.py` invocation and the
 config JSON without launching anything.
 
 A probe is not a regression. It automates the one-copy steps of a feature's live checklist: the reads before anything that
@@ -52,6 +53,7 @@ The report and the log:
   `probekit.crowd(N)` puts the mod's lab crowd beside the porter (`LABCMD_CROWD`).
 - **`showcase`**: one scene of every boss and enemy kind, with stand-ins around it. See [showcase](#showcase).
 - **`census`**: the game's unit census at several stops. See [census](#census).
+- **`huntertar`**: read-only A5 observation of nonempty hunter tar and crowd records during a natural BT hunt/grab. See [huntertar](#huntertar).
 - **`matrix`**: every row of the matrix files in one launch. See [The live matrix](#the-live-matrix).
 
 ## showcase
@@ -141,6 +143,39 @@ A replay that does not start, or a way out that lands elsewhere, is recorded and
 290 and 292 and the open ground only (about 16 minutes). `CENSUS_ONLY_CLIFF=1` runs replay 292 (code 36) alone with its two
 `humanscene` reads and the census, then stops the copy (about 9 minutes). The probe's docstring has every option. Test:
 `tests/test_probe_census.py`.
+
+## huntertar
+
+`dskit probe huntertar TAG` observes nonempty hunter tar (`HunterManager+0xc0/+0xd0`) and crowd (`HunterManager+0x50/+0x58`)
+records on one disposable copy (`s0`, `ep3-28h`) during a natural BT hunt and grab. It reuses the existing BT grab scenario
+(BT area `668 252 175`, timed non-saved `rain 900`, `bt.py` active-area and `lod 2` gazer poll, `walkto.py` into gazers) and
+runs strictly read-only A5 sampling with no `force`, `hide`, `godmode`, `huntnear` or new memory offsets.
+
+- **Config and safety**: adds only `game_thread`, `puppet_probe` and `virtual_pad`, clears `lab_godmode`,
+  `group_gazer_authority`, `group_pull_free` and `group_rescue`, keeps the lab proxy's enforced network policy (`enforce`,
+  offline, no `online_server`), and finishes with `probekit`'s standard save comparison, slot verification, clean `mod.json`
+  restore and `ep1` restore.
+- **Steps (`--steps area,baseline,hunt`)**:
+  - `area`: `puppet.ride goto 668 252 175`, `rain 900`, poll `bt.py` up to `HUNTERTAR_BT_WAIT` (90 s) for active areas and
+    `lod 2` gazers.
+  - `baseline`: read-only pre-hunt `huntertar`, `btprobe list` and `bt.py` in the active BT area.
+  - `hunt`: arms read-only `handswatch on`, walks into `lod 2` gazers (`walkto.py`, bounded by `HUNTERTAR_MAX_WALKS` 12 and
+    `HUNTERTAR_CATCH_SECONDS` 600 s), and on the pinned transitions `HANDSWATCH state: ... attached 0x[1-9a-f]+` (`H+0x140 != 0`)
+    or `VITALS known=1 dead=0 caught=1` stops the walker, holds the porter idle (`pad wait 1000`), burst-samples `huntertar`
+    (`HUNTERTAR_BURST_SAMPLES` 3 every `HUNTERTAR_BURST_PERIOD` 2 s, firing immediately on a subsequent `caught=1` edge),
+    takes `btprobe list` (`kind=hands` + `DSHunterCrowdComponent` + gazer rows), dumps `activeArea - 0x20` via read-only
+    `group_play_read.py entity` to cross-check `HUNTERTAR crowd comp` against Decima RTTI component classes, waits up to
+    `HUNTERTAR_POST_WAIT` (60 s) for native release, takes a post-hunt teardown snapshot (`huntertar`, `btprobe list`, optional
+    `unitcensus json lines=2000`), and disarms `handswatch off`.
+- **Report**: `<evidence>/probe-TAG-huntertar.json` stores `huntertar` (raw parsed snapshots, `btprobe` batches, `entity_dumps`,
+  walks) and `huntertar_summary` (`transitions_seen`, `nonempty_tar_observed`, `nonempty_crowd_observed`, `peak_tar_count`,
+  `peak_crowd_count`, `crowd_class_matches`, `refusals`, `unknowns`).
+- **Launch and dry check**:
+  ```sh
+  dskit probe huntertar TAG --dry     # game-free plan check (no launch, no writes)
+  dskit probe huntertar TAG           # live one-copy observation on s0
+  ```
+- Test: `tests/test_probe_huntertar.py`.
 
 ## The live matrix
 

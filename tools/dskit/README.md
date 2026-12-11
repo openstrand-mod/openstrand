@@ -311,7 +311,7 @@ The design follows Stranded Together's `Select-Scenarios.ps1` and `test-areas.tx
 
 A probe is not a regression: it automates the one-copy steps of a feature's live checklist, reads before anything
 writes, each new native call once and alone, and records what the mod logged. `dskit probe NAME TAG` runs
-`kit/probe_NAME.py` under the live lock; the probes are `ui labcmd showcase census matrix`. `--list` prints a probe's steps, `--dry` every `ds.py` call and the config without launching. Details, `showcase`,
+`kit/probe_NAME.py` under the live lock; the probes are `ui labcmd showcase census matrix huntertar`. `--list` prints a probe's steps, `--dry` every `ds.py` call and the config without launching. Details, `showcase`,
 `census` and the matrix grammar: [docs/probes.md](docs/probes.md).
 
 - Report `<evidence>/probe-TAG-NAME.json`, written after every record, and `probe-TAG-NAME.log`. A record has `step`,

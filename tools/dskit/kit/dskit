@@ -9,7 +9,7 @@
 #   dskit smoke NAME TAG --warm [--from STAGE] [--soft|--strict]   a group smoke on the warm session: no setup, launch or ending
 #   dskit warm status | relaunch [--for NAME,..] [--deploy TAG] | down   (down: the standard ending once, the lock freed)
 #   dskit prepush TAG [NAME..] make test-par (skipped when this tree already passed) + deploy + the regressions (default: input online shared exchange ui group launchergroup)
-#   dskit probe NAME TAG [--steps a,b] [--dry] | dskit probe NAME --list   one-copy probe of a new feature: ui labcmd showcase census matrix
+#   dskit probe NAME TAG [--steps a,b] [--dry] | dskit probe NAME --list   one-copy probe of a new feature: ui labcmd showcase census matrix huntertar
 #                              (builds; a stale s0 is deployed first: DSKIT_PROBE_DEPLOY=refuse|asis, deployguard.py)
 #   dskit probe NAME TAG --keep [--idle MIN] | --warm [--reset 'LINE;..']   s0 left up as a warm probe session | a probe on it (labcmd)
 #   dskit repeat N TAG [NAME..] every regression N times with what is deployed: pass counts (flake rate)
@@ -185,7 +185,7 @@ stop_leftovers() {   # stop_leftovers BASE: a run killed by its timeout skips it
 used_tag() {   # used_tag FILE..: refuse (status 1) when any of these evidence files exists
   local f; for f in "$@"; do [ -e "$f" ] && { echo "dskit: tag used before ($f exists): pick a new tag" >&2; return 1; }; done; return 0
 }
-PROBES="ui labcmd showcase census matrix"
+PROBES="ui labcmd showcase census matrix huntertar"
 probe() {   # probe NAME TAG [--steps a,b]: a probe_NAME.py run; it writes $EV/probe-TAG-NAME.json itself (progress in the .log beside it)
   local name=$1 tag=$2; shift 2; local out="$EV/probe-$tag-$name"
   used_tag "$out.json" "$out.log" || return 2

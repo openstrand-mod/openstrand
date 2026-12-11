@@ -15520,3 +15520,10 @@ lists are read only on the game thread and only after `TryAcquireSRWLockShared` 
 `not_game_thread`, `bad_count`, `bad_array` or `lock_unreadable`. `HunterManager` is built inline with no RTTI/vtable, so the observer
 cannot prove the manager's class; the snapshot reports `class=unknown` and treats only the guarded reads as evidence.
 It makes no writes and does not arm the crowd target hold.
+
+Live observation case for nonempty tar and crowd records: `dskit probe huntertar TAG` (`tools/dskit/kit/probe_huntertar.py`;
+`--dry` checks the plan without a game). On one disposable copy (`ep3-28h`, BT area `668 252 175`, timed non-saved `rain 900`,
+enforced network policy, no `godmode`/`huntnear`/forced writes), it captures a pre-hunt baseline, walks into `lod 2` gazers until
+`HANDSWATCH` reports `attached 0x[1-9a-f]+` (`H+0x140 != 0`) or `VITALS known=1 dead=0 caught=1`, burst-samples `huntertar` and
+`btprobe list`, cross-checks `HUNTERTAR crowd comp` against `group_play_read.py entity <activeArea - 0x20>`, and captures
+post-hunt teardown.
