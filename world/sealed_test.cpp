@@ -5,6 +5,7 @@
 // a sealed BYE needs no token; the dispatcher's session/replay limits and the relay's rate hold; and the version 3
 // presence and version 2 broadcast paths are left to the existing listener.
 #include "sealed.h"
+#include "sealed_test_util.h"
 #include "../core/core.h"
 #include "../core/sealed_broadcast.h"
 #include <algorithm>
@@ -33,6 +34,8 @@ using ks::KeySize;
 using world::Relay;
 using world::RelayAddress;
 using world::RelayConfig;
+using sealedtest::keyFrom;
+using sealedtest::standing;
 
 // The adapter's callbacks capture `this`; a copy or move would leave them pointing at the old object.
 static_assert(!std::is_copy_constructible_v<world::SealedRelay> && !std::is_copy_assignable_v<world::SealedRelay>,
@@ -44,11 +47,6 @@ static_assert(!std::is_copy_constructible_v<sc::SealedBroadcast> && !std::is_cop
 static_assert(!std::is_move_constructible_v<sc::SealedBroadcast> && !std::is_move_assignable_v<sc::SealedBroadcast>,
               "a SealedBroadcast must not be moved");
 
-static Key keyFrom(uint8_t seed) {
-    Key k{};
-    for (size_t i = 0; i < k.size(); ++i) k[i] = uint8_t(seed * 37 + i * 13 + 1);
-    return k;
-}
 // The 20-byte version 4 header of a kind (seal.h), written the way the design lays it out.
 static std::vector<uint8_t> header(sl::Kind kind, uint32_t index, uint64_t counter) {
     std::vector<uint8_t> b(sl::HeaderSize, 0);
@@ -65,12 +63,6 @@ static bc::Presence blockOf(const ds::State& s) {
     q.state = s;
     const auto b = ds::encode(q);
     return bc::presenceOf(b.data());
-}
-static ds::State standing(std::array<double, 3> at) {
-    ds::State s;
-    s.position = at;
-    s.action = 3;
-    return s;
 }
 static Buffer helloInner(uint64_t id, const std::string& token, std::array<double, 3> at) {
     bc::Hello h;
@@ -179,14 +171,7 @@ struct Fixture {
         c.protocol = 1;
         world::SealedConfig sc;
         sc.dispatch = c;
-        sc.random = [this](uint8_t* p, size_t n) {
-            for (size_t i = 0; i < n; ++i) {
-                rng ^= rng << 13;
-                rng ^= rng >> 7;
-                rng ^= rng << 17;
-                p[i] = uint8_t(rng >> 32);
-            }
-        };
+        sc.random = [this](uint8_t* p, size_t n) { sealedtest::fillRandom(rng, p, n); };
         sc.validate = [this](uint64_t id, const std::array<uint8_t, 32>&) {
             ++validatorCalls;
             lastPlayer = id;
@@ -625,29 +610,18 @@ struct PairedPeer {
     PairedPeer(Fixture& f, uint64_t playerId, const std::string& nickname, RelayAddress addr, uint64_t seed,
                uint32_t retryMs = 1000, uint32_t sessionTimeoutMs = 10000)
         : fixture(f), localAddr(addr), rng(seed) {
-        sc::Config tc;
-        tc.peer = RelayPeerAddr;
-        tc.playerId = playerId;
-        tc.gameBuild = 13300582;
-        for (size_t i = 0; i < tc.modBuild.size(); ++i) tc.modBuild[i] = uint8_t(0x20 + i);
-        tc.protoLow = 1;
-        tc.protoHigh = 1;
-        tc.role = hs::Role::Mod;
-        tc.retryMs = retryMs;
-        tc.maxInitRetries = 4;
-        tc.pendingTimeoutMs = retryMs * 5;
-        tc.sessionTimeoutMs = sessionTimeoutMs;
+        sealedtest::PairedConfig pc;
+        pc.peer = RelayPeerAddr;
+        pc.playerId = playerId;
+        pc.nickname = nickname;
+        pc.retryMs = retryMs;
+        pc.maxInitRetries = 4;
+        pc.pendingTimeoutMs = retryMs * 5;
+        pc.sessionTimeoutMs = sessionTimeoutMs;
 
         sc::Hooks hooks{
             [this] { return fixture.now; },
-            [this](uint8_t* p, size_t n) {
-                for (size_t i = 0; i < n; ++i) {
-                    rng ^= rng << 13;
-                    rng ^= rng >> 7;
-                    rng ^= rng << 17;
-                    p[i] = uint8_t(rng >> 32);
-                }
-            },
+            [this](uint8_t* p, size_t n) { sealedtest::fillRandom(rng, p, n); },
             [this](sc::KeyMaterial& m) {
                 m.serverStaticPublic = fixture.serverPublic;
                 const char* pass = "paired-pass";
@@ -659,21 +633,10 @@ struct PairedPeer {
                 return acceptP2 && p2.protocol == 1;
             }};
 
-        bc::ClientConfig bcfg;
-        bcfg.id = playerId;
-        bcfg.token = "";   // empty inner token: the NK handshake authenticates the player
-        bcfg.nickname = nickname;
-        bcfg.game = 13300582;
-        bcfg.helloMs = 500;
-        bcfg.silentMs = 3000;
-        bcfg.delayMs = 100;
-
-        client = std::make_unique<sc::SealedBroadcast>(
-            std::move(tc), std::move(hooks),
-            [this](const sc::Address& to, const uint8_t* d, size_t n) {
-                wireOut.emplace_back(to, Buffer(d, d + n));
-            },
-            std::move(bcfg));
+        client = sealedtest::makePeer(std::move(pc), std::move(hooks),
+                                     [this](const sc::Address& to, const uint8_t* d, size_t n) {
+                                         wireOut.emplace_back(to, Buffer(d, d + n));
+                                     });
     }
 };
 

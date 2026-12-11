@@ -176,10 +176,17 @@ RELAY := relay.cpp relay.h fast_timers.h voice.h ../launcher/voice_wire.h presen
 build/relay-test: relay_test.cpp $(RELAY) ../core/broadcast_client.cpp ../core/broadcast_client.h ../core/core.cpp ../core/core.h ../core/build_id.h | build
 	$(CXX) $(FLAGS) relay_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp -o $@
 # The opt-in version 4 adapter (sealed.h) over the core dispatcher and the relay: an injected clock, RNG, credential
-# validator and transport; no socket and no game.
+# validator and transport; no socket and no game. The socket fixture below reuses the same client/server sources.
 SEALED := sealed.h ../core/dispatch.h ../core/sealed_client.h ../core/sealed_broadcast.h ../core/session.h ../core/handshake.h ../core/keyschedule.h ../core/seal.h
-build/sealed-test: sealed_test.cpp $(SEALED) $(RELAY) ../core/core.h ../core/core.cpp ../core/broadcast_client.cpp ../core/broadcast_client.h ../vendor/monocypher/monocypher.c | build
-	$(CXX) $(FLAGS) sealed_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp ../vendor/monocypher/monocypher.c -o $@
+SEALED_TEST_SOURCES := relay.cpp ../core/broadcast_client.cpp ../core/core.cpp ../vendor/monocypher/monocypher.c
+SEALED_TEST_DEPS := sealed_test_util.h $(SEALED) $(RELAY) ../core/core.h ../core/core.cpp ../core/broadcast_client.cpp ../core/broadcast_client.h ../vendor/monocypher/monocypher.c
+build/sealed-test: sealed_test.cpp $(SEALED_TEST_DEPS) | build
+	$(CXX) $(FLAGS) sealed_test.cpp $(SEALED_TEST_SOURCES) -o $@
+# The same clients and adapter over real loopback UDP sockets: two sealed peers establish and relay presence through
+# the relay's opt-in seams, while a legacy plaintext listener still works on the same socket. No server default selects
+# the seams and this fixture adds no flag; see docs/contributing/testing.md.
+build/sealed-socket-test: sealed_socket_test.cpp $(SEALED_TEST_DEPS) | build
+	$(CXX) $(FLAGS) sealed_socket_test.cpp $(SEALED_TEST_SOURCES) -o $@
 # The broadcast mode against the real player's side (core/broadcast_client.*), which needs the presence core.
 PLAYER := ../core/broadcast_client.cpp ../core/broadcast_client.h ../core/core.cpp ../core/core.h ../core/build_id.h
 build/broadcast-test: broadcast_test.cpp $(RELAY) $(PLAYER) | build
@@ -285,6 +292,7 @@ $(eval $(call wtest,limits-test,build/limits-test,./build/limits-test))
 $(eval $(call wtest,keys-test,build/keys-test,./build/keys-test))
 $(eval $(call wtest,relay-test,build/relay-test,./build/relay-test))
 $(eval $(call wtest,sealed-test,build/sealed-test,./build/sealed-test))
+$(eval $(call wtest,sealed-socket-test,build/sealed-socket-test,./build/sealed-socket-test))
 $(eval $(call wtest,broadcast-test,build/broadcast-test,./build/broadcast-test))
 $(eval $(call wtest,fight-test,build/fight-test,./build/fight-test))
 $(eval $(call wtest,presence-test,build/presence-test,./build/presence-test))

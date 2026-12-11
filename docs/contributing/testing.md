@@ -725,6 +725,19 @@ expiry/close. Seventeen mutants must fail it
 `SBCAST_PLAINTEXT_FALLBACK`, `SBCAST_PLAINTEXT_RECV`, `SBCAST_ID_MISMATCH`). Key distribution, invites, release flags,
 encryption policy and the relay's secure-mode defaults are not decided here.
 
+Sealed loopback UDP fixture: `make -C world wtest-sealed-socket-test` (part of `make test`; no game and no production
+config flag) runs one in-process `Relay` + `SealedRelay` on an ephemeral `127.0.0.1` UDP socket, two real
+`SealedBroadcast` clients on their own connected loopback sockets, and one plaintext `ds::broadcast::Client`. The
+server X25519 key pair and the 32-byte P1 token are generated fresh for each run; the test injects the credential
+validator and P2 trust explicitly and accepts only those synthetic values, and a third sealed client with a mismatched
+token must never leave Pending. The two accepted peers must establish, learn each other from the sealed roster, and
+relay live presence through sealed FRAME datagrams; the legacy listener must still answer the plaintext client on the
+same relay and socket, and no plaintext may reach a sealed client (nor a version 4 datagram the legacy one). A 6 s
+wall-clock deadline bounds the handshake and presence phase, and on a miss the fixture prints the relay, dispatcher,
+credential and per-client counters. Four mutants must fail it: `RELAY_SEALED_SEAM`, `RELAY_SEALED_SEND`,
+`RELAY_SEALED_BYE` and `SBCAST_PLAINTEXT_FALLBACK`. It is a regression fixture for the paths whose protections the
+mutants above also cover, not a new policy decision; nothing outside loopback is addressed.
+
 Broadcast mode: `broadcast_test.cpp` runs the relay with real broadcast players (`ds::broadcast::Client`, each on a
 clock of its own) and raw datagrams: a walking, animating player seen by one within 30 m (every update, with its
 animation), one at 40 m (one in 200 ms, with animation, and every pulse shown), one at 100 m (one in 200 ms, presence
