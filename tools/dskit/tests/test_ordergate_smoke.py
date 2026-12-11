@@ -355,6 +355,8 @@ class Parsers(unittest.TestCase):
             'CUTFOLLOW the cutscene cs02_s03300 began here',
             'CUTFOLLOW the play fact of cs02_s03300 put back',
             'CUTFOLLOW the followed cutscene cs02_s03300 is over here',
+            'CUTFOLLOW the scene cs02_s03300 finished by its local fact ldfp_00130_demo_finished_Cs02s03300 '
+            '(def01188-4317-4648-aef4-4b0d10d6bc07)',
             'ORDERGATE wide lock opened for 30 s after followed cutscene cs02_s03300',
             'ORDERGATE refused start of order 130: the wide lock after a followed cutscene',
             'ORDERGATE wide lock closed (checked=1 story_allowed=0 own=0 not_story=0 refused=1 wide=1 held=0 extended=0 suspended=0)',
@@ -367,6 +369,19 @@ class Parsers(unittest.TestCase):
         self.assertEqual((ev['opened'][0]['seconds'], ev['opened'][0]['scene'], ev['opened'][0]['detours_off']), (30, 'cs02_s03300', False))
         self.assertEqual(ev['closed'][0]['detail']['wide'], 1)
         self.assertEqual(ev['wide_refusals'][0]['mission'], 130)
+        self.assertEqual(len(ev['finished_by_fact']), 1)
+        self.assertEqual((ev['finished_by_fact'][0]['fact'], ev['finished_by_fact'][0]['guid']),
+                         ('ldfp_00130_demo_finished_Cs02s03300', 'def01188-4317-4648-aef4-4b0d10d6bc07'))
+
+    def test_stale_cutstate_after_the_follow_began(self):
+        self.assertTrue(smoke.stale_cutstate_in_log(
+            'CUTFOLLOW the cutscene cs02_s03300 began here\n'
+            'UI state: cutscene flags=Cutscene+BossBattle page=unknown world=1\n'))
+        self.assertFalse(smoke.stale_cutstate_in_log('UI state: cutscene flags=Cutscene+BossBattle world=1'))
+        self.assertFalse(smoke.stale_cutstate_in_log(
+            'CUTFOLLOW the cutscene cs02_s03300 began here\nUI state: gameplay flags=BossBattle world=1\n'))
+        self.assertFalse(smoke.stale_cutstate_in_log(
+            'CUTFOLLOW the cutscene cs02_s03300 began here\nUI state: gameplay flags=Cutscene world=1\n'))
 
     def test_story_order_diffs_ignores_standard_orders_and_tracks_start_and_success(self):
         before = {'orders': {'entries': {
@@ -482,7 +497,10 @@ WIDE_ON_CHECKS = [
     'ordergate_on_s0', 'ordergate_on_s1', 'cutfollow_on_s0', 'cutfollow_on_s1',
     'apply_on_s0', 'apply_on_s1', 'status_before_s0', 'status_before_s1',
     'detours_installed_match_s0', 'detours_installed_match_s1', 'wide_s_configured_s0', 'wide_s_configured_s1',
+    'completion_fact_baseline_s0', 'completion_fact_baseline_s1', 'completion_fact_uuid_s0', 'completion_fact_uuid_s1',
     'recipe_ok', 'follower_trigger_untouched', 'followed_cutscene_started', 'followed_cutscene_ended',
+    'completion_fact_true_s0', 'completion_fact_true_s1', 'completion_fact_finished',
+    'follower_cutstate_still_cutscene',
     'no_leader_wide_lock', 'wide_lock_opened', 'wide_lock_closed', 'both_alive',
     'wide_lock_suppressed_native_call', 'crash_records_clean', 'saves_unchanged', 'slots_verified', 'servers_stopped',
 ]
@@ -492,7 +510,10 @@ WIDE_OFF_CHECKS = [
     'ordergate_on_s0', 'ordergate_on_s1', 'cutfollow_on_s0', 'cutfollow_on_s1',
     'detours_off_s0', 'detours_off_s1', 'status_before_s0', 'status_before_s1',
     'detours_installed_match_s0', 'detours_installed_match_s1', 'wide_s_configured_s0', 'wide_s_configured_s1',
+    'completion_fact_baseline_s0', 'completion_fact_baseline_s1', 'completion_fact_uuid_s0', 'completion_fact_uuid_s1',
     'recipe_ok', 'follower_trigger_untouched', 'followed_cutscene_started', 'followed_cutscene_ended',
+    'completion_fact_true_s0', 'completion_fact_true_s1', 'completion_fact_finished',
+    'follower_cutstate_still_cutscene',
     'no_leader_wide_lock', 'wide_lock_opened', 'wide_lock_closed', 'both_alive',
     'no_refusal_lines', 'detours_not_installed_follower', 'native_call_unblocked_when_apply_off',
     'crash_records_clean', 'saves_unchanged', 'slots_verified', 'servers_stopped',
@@ -509,7 +530,9 @@ def order16_orders(state130=1, result130=1):
 
 
 def wide_world(mode='on', *, wide_s=30, status_wide_s=None, cutfollow_on=True, pre_finished=False,
-               follower_self_triggered=False, emit_cut_end=True, emit_wide_open=True, open_seconds=None,
+               follower_self_triggered=False, emit_cut_end=True, emit_completion_fact=True,
+               completion_guid=None, follower_cutstate_stale=True,
+               emit_wide_open=True, open_seconds=None,
                emit_wide_close=True, leader_opens_wide=False, native_call='refuse',
                advance_despite_refusal=False, force_installed_on_off=False, stray_refusal_on_off=False):
     """A fake two-copy ORDERGATE_MODE=wide run driving storysteps order16 and wide-lock diagnostics."""
@@ -568,9 +591,15 @@ def wide_world(mode='on', *, wide_s=30, status_wide_s=None, cutfollow_on=True, p
                 st['facts'][s]['ldfp_00130_demo_finished_Cs02s03300'] = 1
                 st['facts'][s]['ldfn_00130_spawned_catcher'] = 1
                 w.ui_states[s] = WORLD
+            # The follower leaves the cutscene kind set and enters the catcher fight: the old quiet end never came.
+            if follower_cutstate_stale:
+                w.ui_states[1] = CUTSCENE_UI
             st['phase'] = 'open'
             if emit_cut_end:
                 w.log(1, 'CUTFOLLOW the followed cutscene cs02_s03300 is over here')
+            if emit_completion_fact:
+                guid = completion_guid or smoke.COMPLETION_GUID
+                w.log(1, f'CUTFOLLOW the scene cs02_s03300 finished by its local fact {smoke.COMPLETION_FACT} ({guid})')
             if leader_opens_wide:
                 w.log(0, f'ORDERGATE wide lock opened for {open_seconds} s after followed cutscene cs02_s03300')
             if emit_wide_open:
@@ -614,8 +643,10 @@ def wide_world(mode='on', *, wide_s=30, status_wide_s=None, cutfollow_on=True, p
 
     def read_obj(w, slot, args):
         names = [a.split('=', 1)[1] for a in args if str(a).startswith('fact=')]
+        uuids = {smoke.COMPLETION_FACT: smoke.COMPLETION_GUID}
         return {'ok': True, 'factdb_readable': True, 'mission_system': '0x1', 'fact_database': '0x2',
-                'facts': {n: {'value': st['facts'][slot].get(n, 0), 'where': 'factdb'} for n in names},
+                'facts': {n: {'value': st['facts'][slot].get(n, 0), 'where': 'factdb',
+                              'uuid': uuids.get(n, '00000000-0000-0000-0000-000000000000')} for n in names},
                 'unknown': [], 'bad_presets': [], 'bad_cores': []}
 
     w.on_ds(r'^launch$', launch)
@@ -667,6 +698,18 @@ class WideScenario(unittest.TestCase):
         self.assertEqual(report['wide_verdict']['native']['status'], 'unblocked_control')
         self.assertEqual(report['wide_verdict']['native']['unblocked'][0]['mission'], 130)
 
+    def test_wide_apply_off_completion_fact_control(self):
+        # The explicit apply-off control also proves the exact completion fact ends the stale Cutscene+BossBattle follow.
+        w = wide_world('off', native_call='unblocked')
+        report = self.verdict(w, WIDE_OFF_CHECKS, env={'ORDERGATE_APPLY': 'off'})
+        self.assertTrue(report['wide_verdict']['completion_fact_finished'])
+        self.assertTrue(report['follower_cutstate_still_cutscene'])
+        opened = report['wide_verdict']['follower_events']['opened']
+        self.assertEqual(len(opened), 1)
+        self.assertIn('(detours off: order_gate_apply)', opened[0]['line'])
+        self.assertFalse(report['wide_verdict']['native']['refusals'])
+        self.assertTrue(report['wide_verdict']['native']['detours_not_installed'])
+
     def test_wide_apply_on_skips_with_exact_diagnostics_when_no_native_call_fires(self):
         w = wide_world('on', native_call='none')
         checks = [c for c in WIDE_ON_CHECKS if c != 'wide_lock_suppressed_native_call']
@@ -704,6 +747,9 @@ class WideScenario(unittest.TestCase):
             ('wrong_wide_s', 'on', dict(status_wide_s=15), 'wide_s_configured_s1', None),
             ('follower_self_triggered', 'on', dict(follower_self_triggered=True), 'follower_trigger_untouched', None),
             ('no_cutfollow_end', 'on', dict(emit_cut_end=False), 'followed_cutscene_ended', None),
+            ('no_completion_fact_line', 'on', dict(emit_completion_fact=False), 'completion_fact_finished', None),
+            ('wrong_completion_guid', 'on', dict(completion_guid='11111111-2222-3333-4444-555555555555'), 'completion_fact_finished', None),
+            ('cutstate_not_stale', 'on', dict(follower_cutstate_stale=False), 'follower_cutstate_still_cutscene', None),
             ('no_wide_open_line', 'on', dict(emit_wide_open=False), 'wide_lock_opened', None),
             ('wrong_wide_open_seconds', 'on', dict(open_seconds=15), 'wide_lock_opened', None),
             ('leader_opened_wide_lock', 'on', dict(leader_opens_wide=True), 'no_leader_wide_lock', None),

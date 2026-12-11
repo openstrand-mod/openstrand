@@ -77,6 +77,10 @@ static void wide(){
     Wide z;z.configure(0);z.followedEnded(t);CHECK(!z.on(t)&&z.opened()==0&&z.seconds()==0&&z.leftMs(t)==0);
     Wide m;m.configure(9999);m.followedEnded(t);CHECK(m.until()==t+300000&&m.seconds()==300&&m.leftMs(t+50000)==250000);
     Wide s;s.configure(5);s.followedEnded(t);CHECK(s.until()==t+5000&&s.seconds()==5&&s.leftMs(t+1000)==4000);s.configure(0);CHECK(!s.on(t)&&s.leftMs(t)==0);
+    // a new world: no active lock and no counts of the old one
+    Wide r;r.configure(30);r.followedEnded(t);r.step(t+29000,false,true);
+    CHECK(r.on(t+29000)&&r.opened()==1&&r.extended()==1);
+    r.reset();CHECK(!r.on(t+1000)&&r.until()==0&&r.opened()==0&&r.extended()==0&&r.suspended()==0);
 }
 static void hooks(){
     resetCounts();takeRefusals();
@@ -99,6 +103,10 @@ static void hooks(){
     auto off=std::make_shared<View>(*v);off->sharing=false;publish(off);CHECK(check(Call::Success,130,1000).allow);   // shared story off
     CHECK(counts().allowedStory==4);
     resetCounts();const auto zero=counts();CHECK(zero.checked==0&&zero.refused==0&&zero.wide==0&&zero.held==0&&zero.allowedStory==0&&zero.own==0&&zero.notStory==0);
+    publish(nullptr);
+    // a world change clears the published view: an order refused in the old world is not refused in the next one
+    publish(v);CHECK(!check(Call::Success,130,1000).allow);
+    clearView();CHECK(check(Call::Success,130,1000).allow);
     publish(nullptr);
 }
 static void diagnostics(){

@@ -14819,6 +14819,15 @@ findings of the lab (`00130_event_03` under the Port KC distribution centre, 200
 - So the earlier attempts failed because the place was wrong (the harbour gate, 280 to 307 m from the DP, belongs to `00130_event_04`) and because a teleport
   that lands outside the 200 m radius leaves the scene unstreamed. Mission 130 does not have to be running. The static guard `0x7c35438`, `ldfp_00120_success`,
   `trigger_once` clear and the entity flag all passed here, so no handler hook (H3) and no play-fact write (H2) were needed.
+- Follower evidence (2026-12-12, two copies): the follower started `cs02_s03300` by its play fact, put it back and began
+  the scene with its own trigger still 0. At the end its persistent fact `ldfp_00130_demo_finished_Cs02s03300` read 1 (`ldfn_00130_spawned_catcher` 1,
+  `playing` 0) while its UI state stayed `cutscene flags=Cutscene+BossBattle`; `CUTSTATE` named `no 1 root 92803de94843474bb9543913744b0124
+  sqCs02S03300 (story, mission 130, row 60 cs02_s03300)`. The quiet cutscene-end rule never fired, so the order-gate wide lock never opened.
+- The fact's resource UUID is `def01188-4317-4648-aef4-4b0d10d6bc07` (16 key bytes `de f0 11 88 43 17 46 48 ae f4 4b 0d 10 d6 bc 07`), read from the static
+  `tools/dskit/kit/objectives.py` FACTS table built offline from `ds/mission/main_sub_mission/00130/ldf_00130.core`, and read live through the
+  FactDatabase global context's bool map (persistent fact, default 0). It is not one of the mirror allow-list `ST_MFACT` rows, so a direct GUID lookup is
+  needed; the default-0 read (`where=default`) before the scene is not a sampled false, which is why the mod only accepts the true after reading a false
+  before the follow started in the same area and world.
 
 ### Suit colour, exos variation, cap and glasses on another player's body
 

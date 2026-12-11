@@ -198,6 +198,11 @@ struct Api {
     std::function<bool(uint64_t fact,int32_t v)> setInt;
 };
 Api nativeApi(const discovery::Sampler&);   // throws when verify fails or off Windows
+// Read one BooleanFact's value by its 16-byte resource GUID from the FactDatabase Global context's bool value map: the
+// same bounded, read-only lookup the mirror uses, for a fact that is not on the allow-list and need not be held by a
+// loaded network (cs02_s03300's demo-finished fact). 1 or 0; -1 when the database, context or map is unreadable or
+// the GUID is absent. The game would read the resource default there; this never guesses one.
+int readBoolFact(const discovery::Sampler&,const uint8_t guid16[16]);
 // Finds the fact objects of the allow-list in the loaded sequence networks (the BooleanFact nodes of their resources, cutfollow.h's
 // registry), checks each before every use (its class vtable and GUID), and reads and sets through the Api. It also reads the
 // Global context's FactDatabase value maps directly (read-only): those maps are the runtime's fact lists, and they hold the

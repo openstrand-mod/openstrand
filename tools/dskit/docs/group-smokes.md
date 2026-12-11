@@ -1032,16 +1032,20 @@ never `each`), and reuses `story-recipes.json`'s `order16` recipe through `story
   stops before staging and records a guarded skip naming the exact checkpoint state needed.
 - **Follower staging and wide-lock lifecycle:** the `order16` recipe holds the follower at the DP 107 arrival to stream
   scenes, places the follower 27 m outside the trigger volume and walks the leader into `cs02_s03300`. The smoke checks
-  that the follower's own `trigger_once` stays 0, `CUTFOLLOW` starts and ends `cs02_s03300` on the follower, the leader
-  never opens a wide lock, and the follower logs `ORDERGATE wide lock opened for <N> s after followed cutscene ...` and
-  `ORDERGATE wide lock closed (...)`.
+  that the follower's own `trigger_once` stays 0, `CUTFOLLOW` starts `cs02_s03300` on the follower and ends it through
+  the one exact local completion fact (`ldfp_00130_demo_finished_Cs02s03300`, GUID
+  `def01188-4317-4648-aef4-4b0d10d6bc07`, read only from the FactDatabase): a false sample before the local follow
+  starts, then a true in the same area and with the same GUID, while the follower's UI still says
+  `Cutscene+BossBattle`. It checks the leader never opens a wide lock, and the follower logs
+  `ORDERGATE wide lock opened for <N> s after followed cutscene ...` and `ORDERGATE wide lock closed (...)`.
 - **Native story-order call (`ORDERGATE_APPLY=on` vs `off`):** with apply on, a native `0x1433B80A0`/`0x1433B82D0`
   story-order call inside the window must log `ORDERGATE refused start|success of order M: the wide lock after a
   followed cutscene`, increment `wide_refused` in `ordergate status`, and leave the order unchanged while locked; a
   story-order transition slipping past the lock fails the run. With apply off, detours are absent (`installed=0`), zero
-  refusals may appear, and native order-table transitions prove unblocked passage. When zero native story-order calls
-  fire during the wide window, the smoke never fakes a call or uses `Bypass`: it records full read-only diagnostics and
-  ends with `outcome: skipped` naming the exact checkpoint state needed.
+  refusals may appear, the same exact completion fact must open the wide-lock state (`detours off` in the line), and
+  native order-table transitions prove unblocked passage (the explicit apply-off control). When zero native story-order
+  calls fire during the wide window, the smoke never fakes a call or uses `Bypass`: it records full read-only
+  diagnostics and ends with `outcome: skipped` naming the exact checkpoint state needed.
 
 In default `lease` mode, `ORDERGATE_APPLY=off` launches the C1 copies with `order_gate` on and `order_gate_apply` off.
 Both must log `ORDERGATE on: story order claims are said and counted (the detours are off: order_gate_apply)`, claims

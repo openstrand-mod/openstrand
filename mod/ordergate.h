@@ -84,6 +84,7 @@ constexpr double WideSettleMs=5000;
 class Wide {
 public:
     void configure(int seconds);                 // 0 off
+    void reset();                                // a new world: no active lock and no counts of the old one
     void followedEnded(double nowMs);            // a followed story cutscene ended: the lock opens (again) for `seconds`
     // Every tick. cutPlaying: a followed cutscene plays now (the lock waits). pending: the fact mirror has differences it applies
     // (the lock stays at least WideSettleMs more, never longer than WideSecondsMax from its opening).
@@ -108,6 +109,9 @@ struct View {
     std::map<uint64_t,int64_t> holders;       // order -> the party that holds it now
 };
 void publish(std::shared_ptr<const View>);
+// The world this game was in is over (a load, the title): hooks must not read its orders, claims or wide lock. The
+// glue also stores 0 in setWide; publish an empty view so a check on another thread cannot see the old world.
+void clearView();
 void setWide(double untilMs);                 // 0 ends it; the clock is mod::nowMs()
 inline int& bypassHere(){thread_local int n=0;return n;}   // inline: callers that link no ordergate.cpp (orders.cpp) can still mark their calls
 struct Bypass {Bypass(){++bypassHere();}~Bypass(){--bypassHere();}Bypass(const Bypass&)=delete;Bypass& operator=(const Bypass&)=delete;};

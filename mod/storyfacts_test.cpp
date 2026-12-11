@@ -265,6 +265,10 @@ struct Fake : testsup::Memory {
     // The documented FactDatabase global-context maps over the same fake image (mod/game_offsets.md, "Story progress"):
     // the context table at db+0x20 (0x20-byte rows), the Global context record, then its bool map at ctx+0xb0 and int
     // map at ctx+0x50 (0x18-byte rows, GUID at +4, value at +0x14). One bool fact and one integer fact are held.
+    void mapBool(const uint8_t* guid,int value,uint32_t slot=1){
+        uint64_t row=boolMap+size_t(slot)*0x18;put(row,uint32_t(0x80000000u|slot));
+        put_bytes(row+4,guid,16);put(row+0x14,uint8_t(value));
+    }
     void setupMaps(int boolIdx,int boolValue,int intIdx,int intValue){
         using namespace mod::cutfollow;
         std::array<uint8_t,16> key{};for(int i=0;i<16;++i)key[i]=uint8_t(0x40+i);
@@ -327,6 +331,30 @@ void resolver(){
     bool threw=false;try{nativeApi(z.sampler);}catch(const std::exception&){threw=true;}CHECK(threw);
 #endif
 }
+// The exact-GUID read cs02_s03300's completion uses: only the wanted 16-byte fact key, from the FactDatabase global
+// context's bool map, with no allow-list entry and no loaded network needed.
+void guidRead(){
+    const int p=firstP();
+    const uint8_t wanted[16]={0xde,0xf0,0x11,0x88,0x43,0x17,0x46,0x48,0xae,0xf4,0x4b,0x0d,0x10,0xd6,0xbc,0x07};
+    const uint8_t other[16]={0x11,0x22,0x33,0x44,0x55,0x66,0x77,0x88,0x99,0xaa,0xbb,0xcc,0xdd,0xee,0xff,0x01};
+    const uint8_t absent[16]={0xab,0xab,0xab,0xab,0xab,0xab,0xab,0xab,0xab,0xab,0xab,0xab,0xab,0xab,0xab,0xab};
+    Fake f;f.setupMaps(p,0,-1,0);f.mapBool(other,1,1);f.mapBool(wanted,1,2);
+    CHECK(readBoolFact(f.sampler,wanted)==1);
+    CHECK(readBoolFact(f.sampler,other)==1);
+    // A fact key that is not in the map stays unknown (never a default, never a false baseline).
+    CHECK(readBoolFact(f.sampler,absent)==-1);
+    CHECK(readBoolFact(f.sampler,nullptr)==-1);
+    // A malformed or unreadable map is unknown too, even for a key that was present.
+    {Fake g;g.setupMaps(p,0,-1,0);g.mapBool(wanted,1,1);g.put(g.ctx+0xbc,uint32_t(3));
+     CHECK(readBoolFact(g.sampler,wanted)==-1);}
+    {Fake h;h.setupMaps(p,0,-1,0);h.mapBool(wanted,1,1);h.deny(h.boolMap,4*0x18);
+     CHECK(readBoolFact(h.sampler,wanted)==-1);}
+    {Fake k;k.setupMaps(p,0,-1,0);k.mapBool(wanted,0,1);
+     CHECK(readBoolFact(k.sampler,wanted)==0);}
+    // A stored value outside a bool stays unknown rather than becoming true.
+    {Fake v;v.setupMaps(p,0,-1,0);v.mapBool(wanted,2,1);CHECK(readBoolFact(v.sampler,wanted)==-1);}
+}
+
 // The read-only diagnosis: the manager/list are there, then each way a pass finds nothing (the open world and the
 // order facts, a wrong-typed first match) and the mission context the caller reports.
 void diagnosis(){
@@ -576,7 +604,7 @@ void missionMemoryAndEvidence(){
 }
 }
 int main(){
-    list();wire();rules();convergence();sceneConditions();successFacts();followed();farBehind();echoAndPutBack();settled();lostSay();resolver();diagnosis();missionContext();missionMemoryAndEvidence();
+    list();wire();rules();convergence();sceneConditions();successFacts();followed();farBehind();echoAndPutBack();settled();lostSay();resolver();guidRead();diagnosis();missionContext();missionMemoryAndEvidence();
     if(failures)std::printf("%d failures\n",failures);else std::printf("storyfacts ok\n");
     return failures?1:0;
 }

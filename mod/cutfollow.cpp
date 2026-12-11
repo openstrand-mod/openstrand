@@ -56,6 +56,31 @@ int rowOfKey(int64_t key){auto& m=index().byKey;auto f=m.find(key);return f==m.e
 bool hasPlayFact(int row){const sc::DemoRow* d=sc::Demo(row);return d&&!sc::GuidZero(d->play);}
 const char* rowName(int row){const sc::DemoRow* d=sc::Demo(row);return d?d->name:"?";}
 const std::vector<int>& rowsOfNet(const Guid& g){auto& m=index().byNet;auto f=m.find(g);return f==m.end()?index().none:f->second;}
+namespace {
+// The fact maps' key bytes (bytes.fromhex of CompletionGuidText), from the checked static table:
+// tools/dskit/kit/objectives.py FACTS['ldfp_00130_demo_finished_Cs02s03300'] = ('def01188-...', 0, False, True),
+// built offline from ds/mission/main_sub_mission/00130/ldf_00130.core.
+constexpr uint8_t CompletionGuidBytes[16]={0xde,0xf0,0x11,0x88,0x43,0x17,0x46,0x48,0xae,0xf4,0x4b,0x0d,0x10,0xd6,0xbc,0x07};
+bool catalogueCompletionRow(){const sc::DemoRow* d=sc::Demo(CompletionRow);return d&&std::strcmp(d->name,"cs02_s03300")==0;}
+}
+bool completionFact(int row,Guid& guid){
+#ifndef MUTANT_CUTFOLLOW_COMPLETION_ANY
+    if(row!=CompletionRow||!catalogueCompletionRow())return false;
+#else
+    (void)row;   // MUTANT_CUTFOLLOW_COMPLETION_ANY: the exact row binding is not checked
+#endif
+    std::memcpy(guid.data(),CompletionGuidBytes,16);return true;
+}
+const char* completionFactName(int row){
+#ifdef MUTANT_CUTFOLLOW_COMPLETION_ANY
+    (void)row;return CompletionName;   // MUTANT_CUTFOLLOW_COMPLETION_ANY: every row gets the fact
+#else
+    return row==CompletionRow&&catalogueCompletionRow()?CompletionName:"";
+#endif
+}
+const char* completionFactGuidText(int row){
+    return *completionFactName(row)?CompletionGuidText:"";
+}
 
 // ---- wire
 groupevents::Event toEvent(const Plan& p){
@@ -261,6 +286,13 @@ std::vector<Act> Follower::step(const Env& env,double now){
         if(r.restore&&r.restoreDue&&now>=r.restoreAt){
             Act a;a.kind=Act::Restore;a.row=r.row;a.probe.fact=r.fact;a.value=r.was;a.text="the play fact of "+std::string(rowName(r.row))+" put back";acts.push_back(a);r.restore=false;}
         double lastHeard=r.first;for(auto& kv:r.heard)lastHeard=std::max(lastHeard,kv.second);
+        auto finishHere=[&](bool byFact){
+            r.state=Done;r.doneAt=now;seen_.insert(r.row);
+            Act a;a.kind=Act::Note;a.row=r.row;a.text="the followed cutscene "+std::string(rowName(r.row))+" is over here";acts.push_back(a);
+            if(byFact){
+                Act b;b.kind=Act::Note;b.row=r.row;
+                b.text="the scene "+std::string(rowName(r.row))+" finished by its local fact "+completionFactName(r.row)+" ("+completionFactGuidText(r.row)+")";
+                acts.push_back(b);}};
         if(r.state==Done||r.state==Held){
 #ifndef MUTANT_CUTFOLLOW_RETAIN
             if(!r.restore&&now-std::max(lastHeard,r.doneAt)>RetainMs){it=recs_.erase(it);continue;}
@@ -270,8 +302,21 @@ std::vector<Act> Follower::step(const Env& env,double now){
             if(env.localCut)r.quietAt=0;
             else if(r.quietAt==0)r.quietAt=now;
             if((r.quietAt>0&&now-r.quietAt>=QuietMs)||now-r.beganAt>RunMaxMs){
-                r.state=Done;r.doneAt=now;seen_.insert(r.row);
-                Act a;a.kind=Act::Note;a.row=r.row;a.text="the followed cutscene "+std::string(rowName(r.row))+" is over here";acts.push_back(a);}
+                finishHere(false);++it;continue;}
+#ifndef MUTANT_CUTFOLLOW_COMPLETION
+            // The scene that ends into its boss fight (cs02_s03300) keeps this game's cutscene kind set, so only its
+            // exact local completion fact can end the follow here. A true is an end only after a false was sampled
+            // before this game started the follow, in the same area and world: a saved true is not this play's, and a
+            // world or area change has no sample. Every other row keeps the quiet end above.
+            if(env.finished&&completionFactName(r.row)&&*completionFactName(r.row)
+               &&r.completionKnown&&!r.completionStale
+#ifndef MUTANT_CUTFOLLOW_COMPLETION_CONTEXT
+               &&env.inWorld&&!env.areaChanging&&r.completionArea>=0&&env.area==r.completionArea
+#endif
+              ){
+                if(env.finished(r.row)==1){finishHere(true);++it;continue;}
+            }
+#endif
             ++it;continue;}
         if(r.state==Asked){
             if(env.localCut){
@@ -300,6 +345,23 @@ std::vector<Act> Follower::step(const Env& env,double now){
         switch(v.verdict){
         case Verdict::Hold:hold(v.why);break;
         case Verdict::Start:{
+#ifndef MUTANT_CUTFOLLOW_COMPLETION
+            // The false baseline the completion fact needs is sampled now, before this game starts the follow.
+            if(env.finished&&completionFactName(r.row)&&*completionFactName(r.row)){
+                const int fin=env.finished(r.row);
+#ifdef MUTANT_CUTFOLLOW_COMPLETION_STALE
+                r.completionKnown=true;r.completionArea=env.area;   // MUTANT: a saved true is taken for this play
+#else
+                if(fin==0){
+#ifndef MUTANT_CUTFOLLOW_COMPLETION_CONTEXT
+                    if(env.area>=0){r.completionKnown=true;r.completionArea=env.area;}
+#else
+                    r.completionKnown=true;r.completionArea=env.area;
+#endif
+                }else if(fin==1)r.completionStale=true;   // already saved true: not this follow's end
+#endif
+            }
+#endif
             Act a;a.kind=r.plan.kind==Kind::Idle||g.probe.here==Here::Ready?Act::StartIdle:Act::StartFact;a.row=r.row;a.probe=g.probe;
             a.text="this game starts "+std::string(rowName(r.row))+(a.kind==Act::StartFact?" by its play fact":" as an idle network");
             r.state=Asked;r.askedAt=now;acts.push_back(a);break;}

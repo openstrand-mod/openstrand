@@ -8,7 +8,7 @@ Configuration: `order_gate` (on; needs the notice token), `order_gate_apply` (of
 
 ## What it does
 
-A game that has a main or sub order in progress claims it at once and every 10 s (`orderclaim`); the holder is the live claim with the lowest `since` (`world/orderflags.h` `holder`, the same code on the server and in the games). With `order_gate_apply` the order start 0x1433B80A0 and success 0x1433B82D0 are detoured (`mod/ordergate.cpp`): when another player holds the order, this game's call is refused (start returns 0, success is skipped) and the game takes the outcome from the group (fact mirror, group orders). The mod's own calls (`orders::nativeRequest`, the lab, the spawner start) pass through a thread-local bypass. A claim not renewed in 40 s is free, so a holder who goes quiet loses the order. The wide lock: after a followed cutscene ends, every story order's start and success wait `order_gate_wide_s` seconds, kept 5 s past the last pending fact difference (never more than 300 s from its opening), and suspended while a followed cutscene plays. Standard deliveries are never gated. Without `order_gate_apply` claims are said and counted and nothing is held back.
+A game that has a main or sub order in progress claims it at once and every 10 s (`orderclaim`); the holder is the live claim with the lowest `since` (`world/orderflags.h` `holder`, the same code on the server and in the games). With `order_gate_apply` the order start 0x1433B80A0 and success 0x1433B82D0 are detoured (`mod/ordergate.cpp`): when another player holds the order, this game's call is refused (start returns 0, success is skipped) and the game takes the outcome from the group (fact mirror, group orders). The mod's own calls (`orders::nativeRequest`, the lab, the spawner start) pass through a thread-local bypass. A claim not renewed in 40 s is free, so a holder who goes quiet loses the order. The wide lock: after a followed cutscene ends, every story order's start and success wait `order_gate_wide_s` seconds, kept 5 s past the last pending fact difference (never more than 300 s from its opening), and suspended while a followed cutscene plays. A followed scene ends quietly when its cutscene state falls, except the Order 16 arrival (`cs02_s03300`, catalogue row 60): it runs into its catcher fight while the follower's cutscene state stays Cutscene+BossBattle, so its exact persistent fact `ldfp_00130_demo_finished_Cs02s03300` (GUID `def01188-4317-4648-aef4-4b0d10d6bc07`, read only from the FactDatabase) ends it: the mod uses that true only after reading a false before this game started the follow, in the same area and world. Every other row keeps the quiet end. Standard deliveries are never gated. Without `order_gate_apply` claims are said and counted and nothing is held back.
 
 ## Not yet
 
@@ -16,7 +16,7 @@ The detours and the wide lock have not run in a game. A refused start in a share
 
 ## Live checks
 
-Two games, same main order, `order_gate_apply` on in both. (1) One log says `ORDERGATE claimed order N`, the other `... is held by NAME: this game follows`. (2) The follower's mission graph success shows `ORDERGATE refused success of order N: another player holds the order` and the game stays stable. (3) The holder completes it; the follower's order completes through the group within a few seconds. (4) Let the holder quit: after 40 s the follower claims. (5) After a followed cutscene, no story order starts for the wide window.
+Two games, same main order, `order_gate_apply` on in both. (1) One log says `ORDERGATE claimed order N`, the other `... is held by NAME: this game follows`. (2) The follower's mission graph success shows `ORDERGATE refused success of order N: another player holds the order` and the game stays stable. (3) The holder completes it; the follower's order completes through the group within a few seconds. (4) Let the holder quit: after 40 s the follower claims. (5) After a followed cutscene, no story order starts for the wide window; on the Order 16 arrival the wide lock opens from the exact completion fact while the follower still reads Cutscene+BossBattle, and a save that already has the fact true is not taken for this play.
 
 - **Focused two-copy acceptance (dskit):** `dskit smoke ordergate TAG` runs two copies on the C1 Port Knot checkpoint
   (`story-20-order14-split` per slot and the `story-22-order14-friends-done` server world; native mission 120, display
@@ -39,7 +39,8 @@ Two games, same main order, `order_gate_apply` on in both. (1) One log says `ORD
   after followed cutscene ...` and `ORDERGATE wide lock closed (...)` on the follower (and none on the leader). With
   `ORDERGATE_APPLY=on`, a native story-order start/success call inside the window must log `ORDERGATE refused ... the
   wide lock after a followed cutscene` and leave the order unchanged while locked; with `ORDERGATE_APPLY=off`, detours
-  are absent (`installed=0`), zero refusals may appear, and native order-table transitions prove unblocked passage. When
+  are absent (`installed=0`), zero refusals may appear, the same exact completion fact opens the
+  wide-lock state, and native order-table transitions prove unblocked passage. When
   a checkpoint makes zero native story-order calls during the window, the smoke records the full read-only diagnostics
   and skips naming the exact checkpoint state needed rather than faking a call.
 

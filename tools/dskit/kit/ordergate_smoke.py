@@ -33,8 +33,11 @@ Two scenarios:
    - Staging & followed cutscene: `storysteps.expand(recipes['order16'], slot=leader, followers=(follower,), skip=...)`
      holds the follower at DP 107 arrival to stream in scenes, places the follower 27 m outside the trigger volume, and
      walks the leader into the trigger volume. The smoke asserts the follower's own trigger stayed 0
-     (`follower_trigger_untouched`), `CUTFOLLOW` started and ended the scene on the follower, the leader did not open a
-     wide lock, and the follower logged `ORDERGATE wide lock opened for <N> s after followed cutscene ...` and closed it.
+     (`follower_trigger_untouched`), `CUTFOLLOW` started the scene on the follower and ended it through its exact local
+     completion fact (`ldfp_00130_demo_finished_Cs02s03300`, `def01188-4317-4648-aef4-4b0d10d6bc07`: a false before
+     the local follow and a true in the same area/GUID), while the follower's UI still says Cutscene+BossBattle; the
+     leader did not open a wide lock, and the follower logged `ORDERGATE wide lock opened for <N> s after followed
+     cutscene ...` and closed it.
    - Native story-order call (`ORDERGATE_APPLY=on` vs `off`): with apply on, any native `0x1433B80A0`/`0x1433B82D0`
      story-order call inside the window must log `ORDERGATE refused start|success of order M: the wide lock after a
      followed cutscene` with `wide_refused >= 1` in `ordergate status` and must not advance the order while locked; a
@@ -75,6 +78,14 @@ CUT_START = re.compile(r'^CUTFOLLOW this game starts (?P<scene>\S+) (?P<how>by i
 CUT_BEGAN = re.compile(r'^CUTFOLLOW the cutscene (?P<scene>\S+) began here$', re.M)
 CUT_RESTORED = re.compile(r'^CUTFOLLOW the play fact of (?P<scene>\S+) put back$', re.M)
 CUT_DONE = re.compile(r'^CUTFOLLOW the followed cutscene (?P<scene>.+?) is over here$', re.M)
+# The one scene whose end has an exact local fact (row 60 cs02_s03300): a false before the local follow starts, then a
+# true in the same area while this game's cutscene state still says Cutscene+BossBattle.
+COMPLETION_SCENE = 'cs02_s03300'
+COMPLETION_FACT = 'ldfp_00130_demo_finished_Cs02s03300'
+COMPLETION_GUID = 'def01188-4317-4648-aef4-4b0d10d6bc07'
+CUT_COMPLETION = re.compile(
+    r'^CUTFOLLOW the scene (?P<scene>\S+) finished by its local fact (?P<fact>\S+) '
+    r'\((?P<guid>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\)$', re.M)
 CLAIMED = re.compile(r'^ORDERGATE claimed order (?P<mission>\d+)$', re.M)
 HELD = re.compile(r'^ORDERGATE order (?P<mission>\d+) is held by (?P<name>.+?): this game follows$', re.M)
 RELEASED = re.compile(r'^ORDERGATE let go of order (?P<mission>\d+): it is no longer in progress here$', re.M)
@@ -110,9 +121,10 @@ WIDE_CHECKPOINT_NEEDED = (
 WIDE_NATIVE_CALL_NEEDED = (
     'a checkpoint where a followable story cutscene ends directly into a native mission-graph order start '
     '(0x1433B80A0) or order success (0x1433B82D0) call for a category 0/1 story order in DSMissionSystem+0x108 during '
-    'the configured order_gate_wide_s window; order16 (cs02_s03300 on story-25-order15-done) opens and closes the '
-    'follower wide lock cleanly but transitions into the catcher boss fight (ldfn_00130_spawned_catcher=1) when no '
-    'native order start/success fires'
+    'the configured order_gate_wide_s window; order16 (cs02_s03300 on story-25-order15-done) ends through its exact '
+    'local completion fact (ldfp_00130_demo_finished_Cs02s03300, def01188-4317-4648-aef4-4b0d10d6bc07) even though '
+    'the follower cutscene state stays Cutscene+BossBattle and the catcher spawns (ldfn_00130_spawned_catcher=1); if '
+    'no native order start/success fires, the smoke records the exact diagnostics'
 )
 
 # Clock/sleep hooks for storysteps.Runner (overridden only in game-free fake tests).
@@ -246,7 +258,7 @@ def plan_extra():
                         f', order_gate_wide_s={s["wide_s"]}, share_story_cases, case_ledger, group_orders, cutscene_state, cutscene_follow',
                         'preflight guard (read-only): ORDERGATE on, CUTFOLLOW on, ordergate status, ordertimers_read.py, and objectives.py --json order16 facts on both copies',
                         f'reuse story-recipes.json {s["recipe"]}: hold follower s{s["follower_slot"]} at DP 107 arrival, place 27 m outside trigger volume (B3/B4 staging), walk leader s{s["leader_slot"]} into cs02_s03300 trigger',
-                        'verify follower trigger_once stayed 0, CUTFOLLOW started and ended cs02_s03300 on the follower, leader did not open a wide lock, and follower logged ORDERGATE wide lock opened for ' + str(s['wide_s']) + ' s',
+                        'verify follower trigger_once stayed 0, CUTFOLLOW started cs02_s03300 and ended it by its exact completion fact (false baseline before the local follow, true in the same area) while its UI still says Cutscene+BossBattle, leader did not open a wide lock, and follower logged ORDERGATE wide lock opened for ' + str(s['wide_s']) + ' s',
                         ('apply on: verify exact native story-order refusal (ORDERGATE refused ... the wide lock after a followed cutscene, wide_refused >= 1, order unchanged while locked); fail if a story order slips past; skip with exact diagnostics if zero native calls fire'
                          if s['apply'] == 'on' else
                          'apply off control: verify detours absent (installed=0), zero ORDERGATE refusals, and native order-table passage (or skip with exact diagnostics if zero native calls fire)'),
@@ -254,6 +266,7 @@ def plan_extra():
                     findings=['preflight facts and order table before staging (checkpoint guard)',
                               'B3/B4 follower staging (follower trigger_once=0, CUTFOLLOW start/began/restored/ended)',
                               'wide lock lifecycle (ORDERGATE wide lock opened/closed, ordergate status before/active/after)',
+                              'exact completion fact (false baseline, GUID and true read, follower still Cutscene+BossBattle)',
                               'native story-order call verdict (apply-on refusal vs apply-off unblocked passage, or exact missing-call diagnostics)'])
     return dict(copies=2, writes_game=True, live_verified=False,
                 scenario='lease',
@@ -351,6 +364,15 @@ def refusals(text, mission=None):
     return out
 
 
+def stale_cutstate_in_log(text):
+    """A UI state line after cs02_s03300 began here still says Cutscene+BossBattle (the stale state the fact must end)."""
+    began = CUT_BEGAN.search(text or '')
+    if not began:
+        return False
+    return any('Cutscene' in line and 'BossBattle' in line
+               for line in re.findall(r'^UI state: .*$', text[began.end():], re.M))
+
+
 def wide_events(text):
     """All CUTFOLLOW and ORDERGATE wide-lock lines from one copy's mod log."""
     text = text or ''
@@ -364,6 +386,8 @@ def wide_events(text):
         began=[dict(scene=m.group('scene'), line=m.group(0)) for m in CUT_BEGAN.finditer(text)],
         restored=[dict(scene=m.group('scene'), line=m.group(0)) for m in CUT_RESTORED.finditer(text)],
         ended=[dict(scene=m.group('scene'), line=m.group(0)) for m in CUT_DONE.finditer(text)],
+        finished_by_fact=[dict(scene=m.group('scene'), fact=m.group('fact'), guid=m.group('guid'), line=m.group(0))
+                          for m in CUT_COMPLETION.finditer(text)],
         opened=opened,
         closed=closed,
         wide_refusals=[r for r in all_ref if 'wide lock' in r['why']],
@@ -470,6 +494,9 @@ def judge_wide_run(apply, wide_s, leader_text, follower_text, status_before, sta
     follower_trigger_untouched = (follower_trigger_after == 0)
     followed_cutscene_started = bool(fev['started'] and fev['began'])
     followed_cutscene_ended = bool(fev['ended'])
+    completion_fact_finished = any(
+        row['scene'] == COMPLETION_SCENE and row['fact'] == COMPLETION_FACT and row['guid'].lower() == COMPLETION_GUID
+        for row in fev['finished_by_fact'])
     no_leader_wide_lock = not lev['ended'] and not lev['opened']
 
     during_diffs = story_order_diffs(orders_before, orders_during, expect_mission) if orders_during else []
@@ -537,6 +564,7 @@ def judge_wide_run(apply, wide_s, leader_text, follower_text, status_before, sta
         follower_trigger_untouched=follower_trigger_untouched,
         followed_cutscene_started=followed_cutscene_started,
         followed_cutscene_ended=followed_cutscene_ended,
+        completion_fact_finished=completion_fact_finished,
         no_leader_wide_lock=no_leader_wide_lock,
         wide_lock_opened=wide_lock_opened,
         wide_lock_closed=wide_lock_closed,
@@ -772,6 +800,11 @@ def run():
                 report['outcome'] = 'skipped'
                 live.skip('wide_lock_checkpoint', '; '.join(guard['mismatches']) + ' -- need ' + guard['needed'])
                 return
+            # The exact local fact and GUID the mod may use for this scene: a false baseline before the follow starts.
+            for slot in live.slots:
+                row = ((facts_before[slot].get('facts') or {}).get(COMPLETION_FACT) or {})
+                check(f'completion_fact_baseline_s{slot}', row.get('value') == 0)
+                check(f'completion_fact_uuid_s{slot}', row.get('uuid') == COMPLETION_GUID)
 
         with live.stage('cutscene'):
             steps = wide_recipe_steps(s)
@@ -789,6 +822,10 @@ def run():
             report['follower_trigger_after'] = follower_trigger_after
             wait_log(follower, CUT_DONE, 30)
             wait_log(follower, WIDE_OPENED, 15)
+            # The fact ends the follow while this game's cutscene state still says Cutscene+BossBattle: the UI is read
+            # at the moment the wide lock opens, the state the old quiet-end rule could never leave.
+            follower_ui = refresh(follower)
+            report['follower_ui_active'] = follower_ui[:200] if follower_ui else None
             status_active = read_ordergate_status(follower)
             report['ordergate_status_active'] = {f's{follower}': status_active}
             orders_during = read_orders(follower)
@@ -810,6 +847,9 @@ def run():
             report['order_table_during'] = {f's{follower}': story_orders(orders_during)}
             report['order_table_after'] = {f's{slot}': story_orders(orders_after[slot]) for slot in live.slots}
             report['facts_after'] = {f's{slot}': facts_after[slot] for slot in live.slots}
+            for slot in live.slots:
+                row = ((facts_after[slot].get('facts') or {}).get(COMPLETION_FACT) or {})
+                check(f'completion_fact_true_s{slot}', row.get('value') == 1 and row.get('uuid') == COMPLETION_GUID)
 
             verdict = judge_wide_run(
                 s['apply'], s['wide_s'], text(leader), text(follower),
@@ -824,6 +864,10 @@ def run():
             check('no_leader_wide_lock', verdict['no_leader_wide_lock'])
             check('wide_lock_opened', verdict['wide_lock_opened'])
             check('wide_lock_closed', verdict['wide_lock_closed'])
+            check('completion_fact_finished', verdict['completion_fact_finished'])
+            check('follower_cutstate_still_cutscene',
+                  bool((follower_ui and 'Cutscene' in follower_ui and 'BossBattle' in follower_ui)
+                       or stale_cutstate_in_log(text(follower))))
             check('both_alive', live.alive())
             native = verdict['native']
             if s['apply'] == 'on':

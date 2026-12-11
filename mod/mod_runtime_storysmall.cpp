@@ -63,8 +63,14 @@ namespace mod_runtime {
         if(now<ssAt)return;
         ssAt=now+250;
         const bool inWorld=inWorldNow();
-        if(ssWasIn&&!inWorld){ogHolder.newWorld();ogWideWasOn=false;ohFollow.newWorld();}
+        if(ssWasIn&&!inWorld){
+            // A world this game left is over: its claims, wide lock, followed-cutscene completion mark and published
+            // view must not gate (or open a wide lock in) the next one. The hooks read the view on the game's threads,
+            // so the empty view is published here rather than left from the old world.
+            ogHolder.newWorld();ogClaims.forget();ogWide.reset();
+            ogDoneSeen=0;ogWideWasOn=false;og::setWide(0);og::clearView();ohFollow.newWorld();}
         ssWasIn=inWorld;
+        if(!inWorld)og::setWide(0);   // also when the tick starts outside the world: no stale wide deadline survives a load
         std::vector<mod::groupevents::Event> say;
         // ---- Opt-in B9 shared-playthrough title flow (synchronized New Game & Continue/Load gating).
         if(config.titleFlow){

@@ -56,6 +56,16 @@ class Objectives(unittest.TestCase):
             self.assertEqual(len(uuid), 36, name)
             self.assertIn(default, range(0, 1 << 31), name)
 
+    def test_the_exact_completion_fact_matches_the_mod(self):
+        # cs02_s03300 (row 60) ends into its boss fight with the cutscene state still set: the mod may use only this
+        # exact persistent fact, and its GUID must be the static ldf_00130.core table's (no invented value).
+        self.assertEqual(objectives.FACTS['ldfp_00130_demo_finished_Cs02s03300'],
+                         ('def01188-4317-4648-aef4-4b0d10d6bc07', 0, False, True))
+        header = (KIT.parents[2] / 'mod' / 'cutfollow.h').read_text()
+        self.assertIn('CompletionRow=60', header)
+        self.assertIn('CompletionName="ldfp_00130_demo_finished_Cs02s03300"', header)
+        self.assertIn('CompletionGuidText="def01188-4317-4648-aef4-4b0d10d6bc07"', header)
+
     def test_read_named_facts_returns_defaults_and_tracks_unknowns(self):
         facts, unknown = objectives.read_named_facts(
             lambda a, n: b'', lambda a: 0, lambda a: 0, 0, b'',

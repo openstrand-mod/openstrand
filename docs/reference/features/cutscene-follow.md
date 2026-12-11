@@ -52,6 +52,13 @@ comes later in the same cutscene opens one more plan.
   Sam is moved next to it (a spot of his own on a ring round the place) so it streams in, then the gate is asked again;
 - already played here, already running, or this game watched it: held.
 
+A followed cutscene ends when this game's cutscene kind falls (quiet for 1.5 s). One row runs on into its boss fight with the
+kind still set: the Order 16 arrival `cs02_s03300` (catalogue row 60, live 2026-12-12), whose follower stayed at
+`Cutscene+BossBattle`. It ends on its exact persistent completion fact `ldfp_00130_demo_finished_Cs02s03300` (GUID
+`def01188-4317-4648-aef4-4b0d10d6bc07`, read only from the FactDatabase): the true counts only after a false was read
+before this game started the follow, in the same area and world, so a saved true or another world is never taken for this
+play. Every other row keeps the quiet end.
+
 ## Many players
 
 Each record has its own windows (3 s to start, 15 s for the scene to stream in, 30 s in all), so a game that cannot take a plan lets

@@ -18,6 +18,10 @@ void rows(){
             if(deathRow<0&&d->cls!=sc::kDemoStory)deathRow=i;}
     }
 }
+int rowNamed(const char* name){
+    for(int i=0;i<sc::kDemoCount;++i)if(std::strcmp(sc::Demo(i)->name,name)==0)return i;
+    return -1;
+}
 void table(){
     rows();
     CHECK(firstFact>=0&&secondFact>=0&&idleRow>=0&&deathRow>=0);
@@ -167,6 +171,66 @@ void spacing(){
 Env env(){Env e;e.inWorld=true;e.area=4;e.poseKnown=true;e.pos={1,2,3};e.me=5;
     e.probe=[](int){Probe p;p.here=Here::Waiting;p.inst=1;p.fact=0x99;p.value=0;return p;};e.played=[](int){return 0;};return e;}
 Heard heard(int row,int64_t party,bool ended=false,Kind k=Kind::Fact){Heard h;h.ok=true;h.party=party;h.plan.row=row;h.plan.kind=k;h.plan.ended=ended;h.plan.area=4;h.plan.pos={1,2,3};return h;}
+void completion(){
+    // The exact row and fact from the checked catalogue and the static FactDatabase table (objectives.py).
+    const int row=rowNamed("cs02_s03300");
+    CHECK(row==CompletionRow&&row==60);
+    // The row's play fact is the known ldfn_00130_demo_playing_Cs02s03300 (demo-scenes.txt/catalogue bytes).
+    const uint8_t play[16]={0x09,0x4f,0xa4,0xf0,0xb3,0x29,0x48,0x29,0xb1,0x65,0x5b,0x64,0x5a,0x71,0xdb,0xc3};
+    CHECK(std::memcmp(sc::Demo(row)->play,play,16)==0);
+    Guid g{};CHECK(completionFact(row,g));
+    const uint8_t want[16]={0xde,0xf0,0x11,0x88,0x43,0x17,0x46,0x48,0xae,0xf4,0x4b,0x0d,0x10,0xd6,0xbc,0x07};
+    CHECK(std::memcmp(g.data(),want,16)==0);
+    CHECK(std::string(completionFactName(row))=="ldfp_00130_demo_finished_Cs02s03300");
+    CHECK(std::string(completionFactGuidText(row))=="def01188-4317-4648-aef4-4b0d10d6bc07");
+    // Only that row carries it; an unknown row or another row gets nothing (a changed catalogue would read as no fact).
+    CHECK(!completionFact(-1,g)&&!completionFact(firstFact,g)&&!completionFact(100000,g));
+    CHECK(std::string(completionFactName(-1)).empty()&&std::string(completionFactName(firstFact)).empty());
+    CHECK(std::string(completionFactGuidText(firstFact)).empty());
+}
+void completionFollower(){
+    const int row=rowNamed("cs02_s03300");
+    auto start=[&](Follower& f,const Env& e){f.hear(heard(row,2),0);auto a=f.step(e,100);
+        CHECK(a.size()==1&&a[0].kind==Act::StartFact);f.result(a[0],true,"",100);return a;};
+    {   // a positively sampled false before the start, then a true in the same area while the cutscene kind stays set
+        int fact=0;Follower f;auto e=env();e.finished=[&](int r){return r==row?fact:-1;};
+        start(f,e);
+        e.localCut=true;auto a=f.step(e,500);CHECK(f.records().at(row).state==Follower::Running);
+        fact=1;a=f.step(e,1000);
+        CHECK(f.records().at(row).state==Follower::Done);
+        bool ended=false,byFact=false;
+        for(auto& x:a)if(x.kind==Act::Note){
+            if(x.text.find("the followed cutscene cs02_s03300 is over here")!=std::string::npos)ended=true;
+            if(x.text.find("finished by its local fact ldfp_00130_demo_finished_Cs02s03300")!=std::string::npos&&
+               x.text.find("def01188-4317-4648-aef4-4b0d10d6bc07")!=std::string::npos)byFact=true;}
+        CHECK(ended&&byFact);
+    }
+    {   // a saved true at the start is not this follow's end: the record stays running
+        Follower f;Env e=env();int saved=1;e.finished=[&](int r){return r==row?saved:-1;};
+        f.hear(heard(row,2),0);auto a=f.step(e,100);CHECK(a.size()==1);f.result(a[0],true,"",100);
+        CHECK(f.records().at(row).completionStale&&!f.records().at(row).completionKnown);
+        e.localCut=true;f.step(e,500);CHECK(f.records().at(row).state==Follower::Running);
+        a=f.step(e,1000);CHECK(f.records().at(row).state==Follower::Running);
+    }
+    {   // a true with no false sample (the fact was not readable at the start) does not end it
+        int fact=-1;Follower f;auto e=env();e.finished=[&](int r){return r==row?fact:-1;};
+        f.hear(heard(row,2),0);auto a=f.step(e,100);CHECK(a.size()==1);f.result(a[0],true,"",100);
+        e.localCut=true;f.step(e,500);CHECK(f.records().at(row).state==Follower::Running);
+        fact=1;a=f.step(e,1000);CHECK(f.records().at(row).state==Follower::Running);
+    }
+    {   // a true after the area changed is not this scene's completion
+        int fact=0;Follower f;auto e=env();e.finished=[&](int r){return r==row?fact:-1;};
+        start(f,e);e.localCut=true;f.step(e,500);
+        Env moved=e;moved.area=9;fact=1;auto a=f.step(moved,1000);
+        CHECK(f.records().at(row).state==Follower::Running);
+    }
+    {   // another row never takes the completion path, whatever the callback says
+        int fact=0;Follower f;auto e=env();e.finished=[&](int r){return r==firstFact?fact:-1;};
+        f.hear(heard(firstFact,2),0);auto a=f.step(e,100);CHECK(a.size()==1);f.result(a[0],true,"",100);
+        e.localCut=true;f.step(e,500);CHECK(f.records().at(firstFact).state==Follower::Running);
+        fact=1;a=f.step(e,1000);CHECK(f.records().at(firstFact).state==Follower::Running);
+    }
+}
 void follower(){
     {Follower f;f.hear(heard(firstFact,2),0);
      auto a=f.step(env(),100);
@@ -286,7 +350,7 @@ void pinned(){
 }
 }
 int main(){
-    table();wire();watch();picking();planner();gating();spacing();follower();registry();pinned();
+    table();wire();watch();picking();planner();gating();spacing();completion();completionFollower();follower();registry();pinned();
     if(failures)std::printf("%d failures\n",failures);else std::printf("cutfollow ok\n");
     return failures?1:0;
 }

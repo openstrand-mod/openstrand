@@ -44,6 +44,23 @@ const char* rowName(int row);
 // The plannable rows whose network has this resource GUID (a network may hold the play facts of several rows).
 const std::vector<int>& rowsOfNet(const Guid&);
 
+// ---- The exact local completion fact of one followed scene -----------------------------------------------------------
+// cs02_s03300 (catalogue row 60, the Order 16 Port KC arrival) ends into its catcher boss fight while this game's
+// cutscene state still says Cutscene+BossBattle (live 2026-12-12, two copies), so the quiet cutscene
+// end never arrives and the wide lock after a followed cutscene never opens. Its own persistent demo-finished fact is
+// the end evidence: data/story/demo-scenes.txt (row 60) names it; its resource UUID below is the static
+// tools/dskit/kit/objectives.py FACTS row built offline from ldf_00130.core (`def01188-...`), read only from the
+// game's FactDatabase at run time. Every other row keeps the quiet cutscene path.
+constexpr int CompletionRow=60;
+constexpr const char* CompletionName="ldfp_00130_demo_finished_Cs02s03300";
+constexpr const char* CompletionGuidText="def01188-4317-4648-aef4-4b0d10d6bc07";
+// True only for the exact row, and only while the catalogue row there still names cs02_s03300 (else false, so a changed
+// catalogue is reported instead of guessed). GUID receives the fact's 16 bytes as the fact maps key them
+// (bytes.fromhex of CompletionGuidText). Nothing is read here.
+bool completionFact(int row,Guid& guid);
+const char* completionFactName(int row);      // CompletionName for the exact row, "" otherwise
+const char* completionFactGuidText(int row);  // CompletionGuidText for the exact row, "" otherwise
+
 // ---- The plan on the wire --------------------------------------------------------------------------------------------
 enum class Kind:uint8_t {Idle=1,Fact=2};     // how it started: an idle network's Start, or a play fact
 struct Plan {
@@ -132,6 +149,8 @@ struct Env {
     int area=-1;std::array<double,3> pos{};int64_t me=0;
     std::function<Probe(int row)> probe;      // what this game has of the row's network (read only)
     std::function<int(int row)> played;       // 1 played here, 0 not, -1 not read
+    // The exact completion fact of the row (completionFact): 1 true, 0 false, -1 not read or no such fact. Read only.
+    std::function<int(int row)> finished;
 };
 struct Act {
     enum Kind {StartFact,StartIdle,Pull,Restore,Note} kind=Note;
@@ -146,6 +165,10 @@ public:
         int row=-1;State state=Waiting;std::string why;Plan plan;std::set<int64_t> leaders,ended;std::map<int64_t,double> heard;
         double first=0,pulledAt=0,askedAt=0,beganAt=0,quietAt=0,doneAt=0;unsigned pulls=0;
         bool restore=false;uint64_t fact=0;bool was=false;double restoreAt=0;bool restoreDue=false;
+        // The exact completion fact sampled (0, "false") before this game started the follow, and the area the sample
+        // was taken in. The true is used only while the same area is active; already true at the start (a saved fact)
+        // is completionStale and never ends this follow.
+        bool completionKnown=false,completionStale=false;int completionArea=-1;
     };
     void hear(const Heard&,double nowMs);
     std::vector<Act> step(const Env&,double nowMs);

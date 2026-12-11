@@ -25,6 +25,11 @@ namespace mod_runtime {
             if(!cfOn)health.unsupported("cutscene_follow","story cutscenes are not started together here (the game's sequence code differs)",mod::nowMs());}
         if(!cfOn||!cfReader||!cfApi)return;
         const auto& api=*cfApi;
+        const bool inWorld=inWorldNow();
+        // A world change (a load, the title) ends every follow of the old one: its records, sampled completion
+        // baselines and watched rows must not leak into the new world.
+        if(cfWasIn&&!inWorld){cfFollower.newWorld();cfWatch.clear();}
+        cfWasIn=inWorld;
         // Where Sam stands (the porter's axes, as the move below takes them) and in which area; a change of area is a pause.
         const auto porter=mod::join::readPorter(*sampler,localNow());
         const int area=cfReader->area();
@@ -42,10 +47,17 @@ namespace mod_runtime {
         for(auto& p:out.say){say.push_back(cf::toEvent(p));if(!p.ended){cfFollower.watched(p.row);++cfPlanned;}}
         if(!say.empty())if(auto* courier=groupCourier())courier->send(say);
         // The follower.
-        cf::Env env;env.enabled=config.cutsceneFollow;env.inWorld=inWorldNow();env.areaChanging=changing;env.localCut=cut.on;env.area=area;
+        cf::Env env;env.enabled=config.cutsceneFollow;env.inWorld=inWorld;env.areaChanging=changing;env.localCut=cut.on;env.area=area;
         env.poseKnown=porter.readable;env.pos=porter.position;env.me=cfYou;
         env.probe=[&](int row){return cfReader->probe(row,api.get);};
         env.played=[&](int row){const auto p=cfReader->probe(row,api.get);return p.value;};
+        // The one exact completion fact (cs02_s03300's demo-finished fact), read only from the FactDatabase. Every
+        // other row has none (completionFact false), so its quiet cutscene end is the only completion.
+        env.finished=[&](int row){
+            cf::Guid guid{};
+            if(!cf::completionFact(row,guid))return -1;
+            return mod::storyfacts::readBoolFact(*sampler,guid.data());
+        };
         for(auto& a:cfFollower.step(env,t)){
             switch(a.kind){
             case cf::Act::Note:note(("CUTFOLLOW "+a.text+"\n").c_str());break;

@@ -110,6 +110,11 @@ Holder::Step Holder::step(const std::set<uint64_t>& inProgress,const Claims& cla
 
 // ---- The wide lock ------------------------------------------------------------------------------------------------------------
 void Wide::configure(int seconds){seconds_=std::clamp(seconds,0,WideSecondsMax);if(!seconds_)active_=false;}
+void Wide::reset(){
+#ifndef MUTANT_ORDERGATE_CLEAR
+    active_=false;until_=0;openedAt_=0;opened_=extended_=suspended_=0;
+#endif
+}
 void Wide::followedEnded(double now){
 #ifndef MUTANT_ORDERGATE_WIDE_ZERO
     if(seconds_<=0)return;
@@ -144,6 +149,11 @@ std::atomic<uint64_t> nChecked{0},nRefused{0},nWide{0},nHeld{0},nAllowedStory{0}
 constexpr size_t RingMax=64;
 }
 void publish(std::shared_ptr<const View> v){std::lock_guard<std::mutex> g(viewLock);view=std::move(v);}
+void clearView(){
+#ifndef MUTANT_ORDERGATE_CLEAR
+    publish(std::make_shared<const View>());   // sharing off, no kinds, no holders
+#endif
+}
 void setWide(double untilMs){wideUntil.store(untilMs);}
 Verdict check(Call call,uint64_t mission,double nowMs){
     nChecked.fetch_add(1);

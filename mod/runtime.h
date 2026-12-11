@@ -1935,7 +1935,7 @@ struct Runtime final {
     // cutfollow.h: a story cutscene one player starts is started in the others' games. cfReads: the courier's answers; cfWhy: why it is off.
     std::vector<mod::groupevents::Answer> cfReads;mod::cutfollow::Watch cfWatch;mod::cutfollow::Planner cfPlanner;mod::cutfollow::Follower cfFollower;
     std::unique_ptr<mod::cutfollow::Reader> cfReader;std::optional<mod::cutfollow::Api> cfApi;std::string cfWhy;bool cfTried=false,cfOn=false;
-    uint64_t cfAt=0,cfAreaAt=0,cfFollowed=0,cfPlanned=0;int cfArea=-1;int64_t cfYou=0;
+    uint64_t cfAt=0,cfAreaAt=0,cfFollowed=0,cfPlanned=0;int cfArea=-1;int64_t cfYou=0;bool cfWasIn=false;
     void tickCutFollow(uint64_t now);
     // missionsteps.h: the mission graph's steps said to the server (record only). stepReads: the courier's answers.
     std::vector<mod::groupevents::Answer> stepReads;mod::missionsteps::Stream stepStream;std::unique_ptr<mod::missionsteps::Reader> stepReader;
