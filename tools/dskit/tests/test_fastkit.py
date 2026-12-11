@@ -603,12 +603,15 @@ class BothAtOnce(unittest.TestCase):
             for slot, tag in runtime.started:
                 runtime.runfile(slot, tag).write_text(json.dumps(dict(pid=1, created=2)))
             spans = {}
+            verifies = []
             def run(command, **kwargs):
                 if 'stop' in command:
                     began = time.monotonic(); time.sleep(.3); spans[(command[3], command[4])] = (began, time.monotonic())
                 if 'snapshot_saves.py' in command:
                     time.sleep(.3); return subprocess.CompletedProcess(command, 0, '{"changes": []}', '')
-                if 'prepare_instances.py' in command: time.sleep(.3)
+                if 'prepare_instances.py' in command:
+                    verifies.append(command)
+                    time.sleep(.3)
                 return subprocess.CompletedProcess(command, 0, '', '')
             checks = {}
             started = time.monotonic()
@@ -622,6 +625,8 @@ class BothAtOnce(unittest.TestCase):
             self.assertEqual(list(checks)[:3], ['stop_s0_tb', 'stop_s0_ta', 'stop_s1_ta'])
             self.assertEqual(list(checks)[-5:], ['saves_unchanged', 'verify_s0', 'ep1_restored_s0', 'verify_s1', 'ep1_restored_s1'])
             self.assertTrue(all(v for k, v in checks.items() if not k.startswith('no_fault')), checks)
+            self.assertEqual(len(verifies), 1)
+            self.assertEqual(verifies[0].count('--verify-group'), 2)
 
 
 class Plans(unittest.TestCase):

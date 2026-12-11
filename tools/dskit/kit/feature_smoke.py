@@ -413,21 +413,27 @@ class Runtime:
             r = subprocess.run(['python3', '-B', 'snapshot_saves.py', '--compare', self.notes + '-save-before.json',
                  '--settle-seconds', os.environ.get('DSKIT_SETTLE', '0')], cwd=self.cwd, capture_output=True, text=True, timeout=180)
             return r.returncode == 0 and json.loads(r.stdout).get('changes') == []
-        def verify(slot):
-            peers = [a for s in self.others(slot) for a in ('--peer-instance', str(self.lab / f's{s}'))]
+        def verify(arguments, evidence_key):
             try:
-                result = subprocess.run(['python3', '-B', 'prepare_instances.py', '--verify', str(self.lab / f's{slot}'), *peers],
+                result = subprocess.run(['python3', '-B', 'prepare_instances.py', *arguments],
                                         cwd=self.cwd, capture_output=True, text=True, timeout=120)
             except subprocess.TimeoutExpired:
-                self.ending[f'verify_s{slot}'] = 'isolation verification timed out after 120 s'
+                self.ending[evidence_key] = 'isolation verification timed out after 120 s'
                 return False
             if result.returncode:
-                self.ending[f'verify_s{slot}'] = (result.stderr or result.stdout).strip()[-500:]
+                self.ending[evidence_key] = (result.stderr or result.stdout).strip()[-500:]
             return result.returncode == 0
+        def verify_slot(slot):
+            peers = [a for s in self.others(slot) for a in ('--peer-instance', str(self.lab / f's{s}'))]
+            return verify(['--verify', str(self.lab / f's{slot}'), *peers], f'verify_s{slot}')
         def ep1(slot):
             return subprocess.run(['python3', str(self.tools / 'savebase.py'), f's{slot}', 'ep1'], capture_output=True, timeout=120).returncode == 0
         def slots():   # both verifies, then both restores (a verify reads its peer's folder)
-            parallel([lambda slot=slot: attempt(f'verify_s{slot}', lambda: verify(slot)) for slot in self.slots])
+            group = [a for slot in self.slots for a in ('--verify-group', str(self.lab / f's{slot}'))]
+            if len(self.slots) > 1 and verify(group, 'verify_group'):
+                results.update({f'verify_s{slot}': True for slot in self.slots})
+            else:
+                parallel([lambda slot=slot: attempt(f'verify_s{slot}', lambda: verify_slot(slot)) for slot in self.slots])
             parallel([lambda slot=slot: attempt(f'ep1_restored_s{slot}', lambda: ep1(slot)) for slot in self.slots])
         order += ['saves_unchanged'] + [f'{n}_s{s}' for s in self.slots for n in ('verify', 'ep1_restored')]
         parallel([lambda: attempt('saves_unchanged', saves), slots])
