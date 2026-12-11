@@ -74,7 +74,7 @@ the scenario without executing those expressions.
 | `groupload` | The visitor's crate (handover's create and E) and the host's garage truck driven out (as `vehicles2`): beside it, H offers the crate onto the vehicle; the owner accepts, makes the case once and reads it back on his carrier; the visitor carries one fewer; `group_load` counts |
 | `fights2` | One owner and one visitor; component and record catcher health 100, 75, 60, each reached once; stopping only the owner promotes the same visitor catcher under a new fight id, without a clear or a health reset; its next hit reaches 50 once |
 | `launcherjobs` | See [Convoy and job smokes](#convoy-and-job-smokes) |
-| `collide` | With `others_collision` on, the capsule's mover resource holds a keeper height at least 3.2 m; walking into the body neither climbs it nor passes through it; the body moved out of range leaves no capsule in the world and the old place can be walked across (`standing_m`, `in_world` in mod_status; poses from `vehicles2_read.py`) |
+| `collide` | With `others_collision` on, the capsule's mover resource holds a keeper height at least 3.2 m; walking into the body neither climbs it nor passes through it; the body moved out of range or disconnected in a cold run leaves no capsule in the world and the old place can be walked across (`standing_m`, `in_world` in mod_status; poses from `vehicles2_read.py`) |
 
 The remaining smokes have their own sections: [`bosses`](#bosses), [`vehicles2`](#vehicles2),
 [the case ledger family](#case-ledger-smokes), [`jobconvoy` and `convoytraps`](#convoy-and-job-smokes),

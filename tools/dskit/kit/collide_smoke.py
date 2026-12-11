@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Other players' bodies stop the porter: the keeper height and no Climb, and no capsule left behind (others_collision).
 
-Authored game-free; first live run pending. Usage: collide_smoke.py TAG [--dry|--plan].
+Usage: collide_smoke.py TAG [--dry|--plan].
 
 Two group-play copies (ep3-28h) with `others_collision` on the standard group setup. They are put face to face on the
 open ground the handover smoke uses (1058,410,143.63 and 2 m west of it, `puppet.ride place`), where the mod attaches a
@@ -20,16 +20,9 @@ PASS:
     `off: the body is not near`; s0 then walks across the old place (walkto.py, a pad.script W with mouse turns) and
     reaches within 0.8 m of a point 2 m past it.
 
-Not run here: the vehicle case (boarding needs the debug-menu truck recipe of vehicles2) and a copy leaving the game
-(stopping a game mid-run), both reported as skipped. The capsule-removal path before an entity is removed is game-free
-tested in collide_test.cpp; this smoke reads the capsule out of the world when the body moves out of range.
-
-Documented assumptions (not confirmed by a running game):
-  - The open ground at 1058,410,143.63 and 2 m west of it (handover_smoke) holds two porters face to face, as it does
-    with `place` there.
-  - `puppet.ride place` gives a porter the heading the game lets it walk with W (walkto.py then turns the camera to face
-    the body; the W leg is a pad.script).
-  - entity +0xc8 is the porter's position in game axes (z up), as vehicles2_read.py reads it for every smoke.
+ 4. Cold run only: reattach the nearby capsule, stop the tracked guest, then check the host removes the capsule
+    before the body goes and can walk across the old position. A warm run leaves both copies running.
+Vehicle entry and ladder use are separate checks.
 """
 from feature_smoke import entry
 entry('collide', __doc__, __file__)
@@ -167,8 +160,22 @@ try:
     check('crossed_old_place', crossed.get('distance') is not None and crossed['distance'] <= 0.8)
     check('capsule_still_gone', collision(0).get('in_world', 1) == 0)
     live.skip('pillar_after_vehicle', 'boarding a vehicle needs the debug-menu truck recipe of vehicles2; this probe reads the capsule out of the world when the body moves out of range')
-    live.skip('pillar_after_leaving_game', 'stopping a copy mid-run is outside this smoke; the removal path while the entity is live is game-free tested in collide_test.cpp')
-    check('alive', live.alive())
+    check('alive_before_disconnect', live.alive())
+    if live.warm:
+        live.skip('pillar_after_leaving_game', 'a warm run keeps both copies running')
+    else:
+        place(0, BASE, 180)
+        place(1, BODY, 0)
+        check('capsule_reattached', until(lambda: collision(0).get('in_world') == 1, 30, 0.5))
+        mark_disconnect = len(log(0))
+        check('guest_stopped', runtime.stop(1, live.tag) and ds(1, 'alive') == 'False')
+        check('capsule_gone_after_disconnect', until(lambda: collision(0).get('in_world') == 0, 45, 0.5))
+        check('disconnect_removed_capsule_before_body', until(
+            lambda: 'body going: the capsule is out of the world first' in log(0)[mark_disconnect:], 10, 0.5))
+        crossed = walk(0, CROSS, 0.6, 270)
+        report['cross_after_disconnect'] = crossed
+        check('crossed_old_place_after_disconnect', crossed.get('distance') is not None and crossed['distance'] <= 0.8)
+        check('host_alive_after_disconnect', live.alive((0,)))
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False
     report['error'] = traceback.format_exc()[-1200:]
