@@ -24,10 +24,13 @@ Stages:
               - Observe: s0 walked (`>= 1.5 m`), captured and sent seeded `steps`/`foley` items (`gear`/`bb` == 0).
               - Mirror: s1 heard payloads from s0 (`201`, 0 bad), positioned and posted (`native.posted > 0`,
                 `native.positioned > 0`, `post_failed == 0`), with non-empty exact seeded event-ID intersection between
-                s0 `sent_events` and s1 `played_events`. Every event played by s1 must also be in s0's sent set.
+                s0 `sent_events` and s1 `played_events`. Every event played by either copy must be in its peer's sent set.
               - No-echo: neither copy ever heard itself (`heard_self == 0`, own ID absent from `heard_by_source` and
                 `played_by_source`); stationary s1 sent zero steps and s0 played none of its own sent event IDs.
-                Distinct foley from s1 can still play in s0.
+                Distinct foley from s1 can still play in s0, even when both copies independently post the same generic
+                foley hash (`reflected_events` records the overlap). Replays use the original native call so the
+                capture detour must see zero replay calls. Every play is attributed to its requesting peer in
+                `receive.played_events_by_source`.
   far       s1 moves to tested open ground more than 100 m away. After the 8 s stop window, s0 walks again.
             s0 still observes and sends its own footsteps. s1 stops prior active plays
             (`playing == 0`, `native.stopped >= 1`) and replays zero items while out of range.
@@ -127,7 +130,7 @@ def plan_extra():
             f'place s0 at {list(BASE_S0)} heading 0 and s1 at {list(BASE_S1)} heading 180 (6 m apart); read mod_status sound',
             'voice census (read-only): assert situations>0, sentences>0, bad==0, local_talker, remote_talkers>=1, voices==0 on both',
             f'walk s0 via pad.script (key W {s["walk_ms"]}, wait 500, key S {s["walk_ms"]}, wait 500) while s1 stays still; read mod_status sound deltas',
-            'assert observe (s0 sent seeded steps/foley, gear/bb==0), mirror (seeded event matches and s1 played only events s0 sent), no-echo (no self traffic or footsteps reflected to s0)',
+            'assert observe (s0 sent seeded steps/foley, gear/bb==0), mirror (seeded event matches and each copy played only events its peer sent), no-echo (no self traffic or footsteps, zero replay calls at capture, every play attributed to its source)',
             f'move s1 to {list(FAR_S1)} (>100 m), wait {s["far_wait_s"]} s (>8 s StopAfterMs), walk s0 again; assert s1 stopped prior plays and mirrored 0 far items',
             'ending: alive, stop recorded games, restore configs, fault records, saves, verify both slots, restore ep1',
         ],
@@ -141,6 +144,19 @@ def _num(d, key):
 def _map_delta(before, after):
     b, a = before or {}, after or {}
     return {k: int(a.get(k, 0)) - int(b.get(k, 0)) for k in sorted(set(b) | set(a))}
+
+
+def _nested_delta(before, after):
+    """source -> event -> count delta, dropping empty/negative deltas and normalising keys to strings."""
+    b, a = before or {}, after or {}
+    out = {}
+    for src in sorted(set(b) | set(a), key=str):
+        bs, as_ = b.get(src) or {}, a.get(src) or {}
+        d = {str(ev).lower(): int(as_.get(ev, 0)) - int(bs.get(ev, 0)) for ev in set(bs) | set(as_)}
+        d = {ev: n for ev, n in d.items() if n > 0}
+        if d:
+            out[str(src)] = d
+    return out
 
 
 def counter_delta(before, after):
@@ -157,7 +173,7 @@ def counter_delta(before, after):
     for section, fields in (
         ('capture', ('posts', 'regs', 'rtpcs', 'unowned', 'denied', 'far_off', 'gated',
                      'no_pid', 'repeat', 'rate', 'no_joints', 'sent', 'sent_seeded',
-                     'sent_unseeded', 'learned', 'voices', 'voice_dropped', 'ring_dropped')),
+                     'sent_unseeded', 'learned', 'recaptured', 'voices', 'voice_dropped', 'ring_dropped')),
         ('receive', ('payloads', 'bad', 'items', 'voice_items', 'queued', 'queue_full',
                      'rate', 'late', 'planned', 'planned_seeded', 'planned_unseeded',
                      'voice_planned', 'dupes')),
@@ -167,6 +183,11 @@ def counter_delta(before, after):
     ):
         bs, as_ = b.get(section) or {}, a.get(section) or {}
         out[section] = {f: _num(as_, f) - _num(bs, f) for f in fields}
+    # Per-event capture provenance (what was re-captured) and per-source play provenance (who asked for each play).
+    out['capture']['recaptured_events'] = _map_delta(
+        (b.get('capture') or {}).get('recaptured_events'), (a.get('capture') or {}).get('recaptured_events'))
+    out['receive']['played_events_by_source'] = _nested_delta(
+        (b.get('receive') or {}).get('played_events_by_source'), (a.get('receive') or {}).get('played_events_by_source'))
     return out
 
 
@@ -234,11 +255,20 @@ def judge_walk(before0, after0, before1, after1, walk_m, s1_drift_m, min_sep_m, 
     d0 = counter_delta(before0, after0)
     d1 = counter_delta(before1, after1)
     s0_sent_ids = {ev.lower() for ev, n in d0['sent_events'].items() if n > 0}
+    s1_sent_ids = {ev.lower() for ev, n in d1['sent_events'].items() if n > 0}
     s1_played_ids = {ev.lower() for ev, n in d1['played_events'].items() if n > 0}
-    matched_seeded = sorted((s0_sent_ids & SEED_ALLOWED_EVENTS) & (s1_played_ids & SEED_ALLOWED_EVENTS))
-    unapproved_played = sorted(s1_played_ids - s0_sent_ids)
     s0_played_ids = {ev.lower() for ev, n in d0['played_events'].items() if n > 0}
+    matched_seeded = sorted((s0_sent_ids & SEED_ALLOWED_EVENTS) & (s1_played_ids & SEED_ALLOWED_EVENTS))
+    unapproved_played = sorted((s1_played_ids - s0_sent_ids) | (s0_played_ids - s1_sent_ids))
     reflected_events = sorted(s0_sent_ids & s0_played_ids)
+    # The normal trampoline bypasses capture. If a replay reached the detour, record the attempt.
+    # The capture unit test checks the fallback discards it. Window-wide hash overlap cannot trace an occurrence.
+    s0_replays = d0['capture']['recaptured']
+    s1_replays = d1['capture']['recaptured']
+    s0_by_source = d0['receive']['played_events_by_source']
+    s1_by_source = d1['receive']['played_events_by_source']
+    s0_play_counts = {ev.lower(): n for ev, n in d0['played_events'].items() if n > 0}
+    s1_play_counts = {ev.lower(): n for ev, n in d1['played_events'].items() if n > 0}
     s0_allowed_sent = d0['sent_by_cat'].get('steps', 0) + d0['sent_by_cat'].get('foley', 0)
     s1_allowed_played = d1['played_by_cat'].get('steps', 0) + d1['played_by_cat'].get('foley', 0)
     n0, n1 = (after0 or {}).get('native') or {}, (after1 or {}).get('native') or {}
@@ -281,6 +311,12 @@ def judge_walk(before0, after0, before1, after1, walk_m, s1_drift_m, min_sep_m, 
         ),
         exact_seeded_event_mirrored=(len(matched_seeded) >= 1),
         no_unapproved_events_played=(len(unapproved_played) == 0),
+        no_replay_capture_s0=(s0_replays == 0),
+        no_replay_capture_s1=(s1_replays == 0),
+        plays_attributed_to_sender=(
+            s0_by_source.get(visit_id, {}) == s0_play_counts and s1_by_source.get(host_id, {}) == s1_play_counts
+            and set(s0_by_source) <= {visit_id} and set(s1_by_source) <= {host_id}
+        ),
         no_self_heard_both=(
             _num(after0, 'heard_self') == 0
             and _num(after1, 'heard_self') == 0
@@ -294,7 +330,8 @@ def judge_walk(before0, after0, before1, after1, walk_m, s1_drift_m, min_sep_m, 
             and d0['played_by_cat'].get('steps', 0) == 0
         ),
         no_echo_back_to_s0=(
-            not reflected_events
+            s0_replays == 0
+            and s1_replays == 0
             and d1['sent_by_cat'].get('steps', 0) == 0
             and d0['played_by_cat'].get('steps', 0) == 0
         ),
@@ -311,7 +348,9 @@ def judge_walk(before0, after0, before1, after1, walk_m, s1_drift_m, min_sep_m, 
         max_sep_m=round(max_sep_m, 2) if max_sep_m is not None else None,
         matched_seeded_events=matched_seeded,
         unapproved_played_events=unapproved_played,
-        reflected_events=reflected_events,
+        reflected_events=reflected_events,   # informational: generic foley hashes occur on both copies
+        replay_capture_counts=dict(s0=s0_replays, s1=s1_replays),
+        plays_by_source=dict(s0=sorted(set(s0_by_source)), s1=sorted(set(s1_by_source))),
         s0_delta=d0,
         s1_delta=d1,
     )
@@ -452,6 +491,9 @@ def run_live(tag):
             check('s1_mirrored_allowed_sound', verdicts['s1_mirrored_allowed_sound'])
             check('exact_seeded_event_mirrored', verdicts['exact_seeded_event_mirrored'])
             check('no_unapproved_events_played', verdicts['no_unapproved_events_played'])
+            check('no_replay_capture_s0', verdicts['no_replay_capture_s0'])
+            check('no_replay_capture_s1', verdicts['no_replay_capture_s1'])
+            check('plays_attributed_to_sender', verdicts['plays_attributed_to_sender'])
             check('no_self_heard_both', verdicts['no_self_heard_both'])
             check('no_step_echo_from_s1', verdicts['no_step_echo_from_s1'])
             check('no_echo_back_to_s0', verdicts['no_echo_back_to_s0'])

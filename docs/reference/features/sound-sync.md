@@ -42,6 +42,12 @@ the event is not allowed here (seeded or learned) or the game is paused, in a cu
 Events are posted on a pool of 24 Wwise game objects of this DLL, bound to (source, joint) and placed at the joint plus the offset (the offset clamped to 2 m). Voice lines are
 resolved to the sentence in our own resident sentence group and played with `DSTalkComponent::PlaySentence` on the drawn body's talk component, never during a cutscene, the same line from the same player at most once in 300 ms.
 
+A replay calls the original Wwise `PostEvent` through the detour's trampoline, so the capture hook does not see it. A second guard covers a post that does reach the hook
+anyway (the fallback call path, another thread, or foreign code): `postOrigin()` treats a post as our replay when the posting thread is inside the replay scope or the game
+object is in the placement pool. Such a post is never sent; it is counted in `capture.recaptured` and its event id in `capture.recaptured_events`. These two signals, and
+`receive.played_events_by_source` (each accepted play attributed to the source that asked for it), are the occurrence-level provenance the live check uses instead of a bare
+event-hash overlap. Two copies can post the same generic foley hash locally, so overlap alone does not identify an echo.
+
 ## Addresses
 
 Verified in the RE atlas against the pinned build; the verdicts are in [mod/game_offsets.md](../../../mod/game_offsets.md#sound-and-voice-from-other-bodies-soundsync) with credit.
@@ -56,6 +62,7 @@ Every detour site and called function is pinned by its bytes (`codepins.h`) and 
 ## Live checks
 
 Automated two-copy acceptance scenario: [soundsync_smoke.py](../../../tools/dskit/kit/soundsync_smoke.py) (`dskit smoke soundsync TAG`, loopback `openstrand-server`). It enables `others_sound_apply` on both copies and keeps `others_voice_apply` off (read-only voice census of the resident sentence group and `DSTalkComponent` presence, leaving unknown audio and sentence IDs unapproved). Game-thread counters and the voice census are read from `mod_status` (`sound`), proving one walking copy's capture, exact seeded event-ID mirroring on the stationary copy, zero self/peer echo, and distance cull + `StopPlayingID` beyond 100 m.
+The check requires zero replay calls at the capture detour and attributes every accepted play to the requesting peer through `receive.played_events_by_source`. Both copies can independently post the same foley hash. The report records those overlaps in `reflected_events`.
 
 Manual / full checks with `others_sound_apply` and `others_voice_apply` true in `mod.json` on both games, two players within 20 m, then repeat with the second player beyond 100 m:
 

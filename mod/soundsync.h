@@ -38,12 +38,13 @@ constexpr uint64_t EntParent=0x70,EntModel=0xB8,EntRoot=0xC8,EntComponents=0x90,
 extern const detour::Spec PostEventSite,RegisterSite,UnregisterSite,SetRtpcSite,Play1Site,Play2Site,Play3Site,TalkSite;
 extern const codepins::Table Pins;   // the call sites that tie a play path to its meaning, and the functions the receiver calls
 // ---- The hot ring: any thread writes, the game thread reads ---------------------------------------------------------------------------
-enum class Hot:uint8_t{post=1,reg,unreg,rtpc,voice};
+enum class Hot:uint8_t{post=1,reg,unreg,rtpc,voice,recapture};
 struct HotRec{
     Hot kind=Hot::post;uint32_t a=0,b=0;uint64_t obj=0,w3=0,w4=0,qpc=0;
     // post: a event, b playing id (0: the game's own post failed), obj the game object, w3/w4 its position bits (x,y | z,have)
     // reg: obj, w3 the context (the play path's `this`, 0 none), a=1 when inside the emitter path (unused: no emitter hook); unreg: obj
     // rtpc: a id, b value bits, obj; voice: a sentence count, w3/w4 unused, the GUIDs travel in a TalkRec
+    // recapture: a event of one of our own replay posts that reached the capture detour; it is provenance, never sent
 };
 class HotRing{   // many producers, one consumer, lap-safe: an overrun costs the oldest records, counted
 public:
@@ -87,9 +88,11 @@ struct CaptureEnv{
 struct CaptureStats{
     uint64_t posts=0,unowned=0,denied=0,gated=0,farOff=0,noPid=0,repeat=0,rate=0,sent=0,learned=0,voices=0,voiceDropped=0,regs=0,rtpcs=0,noJoints=0;
     uint64_t sentSeeded=0,sentUnseeded=0;
+    uint64_t recaptured=0;   // our own replay posts seen at the detour: provenance only, never added to `sent`
     std::array<uint64_t,soundrules::CatCount> sentByCat{};
     std::array<uint64_t,soundrules::Slots> sentBySlot{};
     std::map<uint32_t,uint64_t> sentEvents;   // bounded at 64 distinct event ids
+    std::map<uint32_t,uint64_t> recapturedEvents;   // the same, by event: what a hash overlap alone cannot tell apart
     std::map<std::string,uint64_t> labels;   // posts per ownership label (what the sender found Sam's and what not)
 };
 class Capture{
@@ -121,6 +124,8 @@ struct ReceiveStats{
     std::map<uint32_t,uint64_t> plannedEvents;      // bounded at 64 distinct event ids
     std::map<uint64_t,uint64_t> heardBySource;      // payloads taken per source (bounded at 64)
     std::map<uint64_t,uint64_t> plannedBySource;    // event posts planned per source (bounded at 64)
+    // A posted play attributed to the source that asked for it: the receiver-side provenance (bounded, 64 sources x 64 events).
+    std::map<uint64_t,std::map<uint32_t,uint64_t>> playedEventsBySource;
     std::map<std::string,uint64_t> refused;
 };
 class Receive{
@@ -131,7 +136,7 @@ public:
     // One tick: the due items to play now, in turn across sources, under the per-tick caps, and the pids to stop.
     // sentence: our resident map's lookup (0: not there).
     Plan plan(double nowMs,bool gated,bool soundOn,bool voiceOn,const std::function<SourceView(uint64_t)>& view,const SentenceMap* sentences);
-    void posted(uint32_t pid,uint64_t source,double nowMs,Plan& stopsOut);   // a post the game accepted: tracked, the oldest stopped to make room
+    void posted(uint32_t pid,uint64_t source,uint32_t event,double nowMs,Plan& stopsOut);   // a post the game accepted: tracked, the oldest stopped to make room
     void gone(uint64_t source,Plan& stopsOut);                                // a player left: his sounds stop, his pool objects are free
     void stopAll(Plan& stopsOut);
     const ReceiveStats& stats() const{return s_;}
@@ -145,6 +150,12 @@ private:
 };
 // No-echo pool address check (pure: tested with a mutant in soundsync_test.cpp and used by the Windows hooks).
 bool isPoolAddr(uint64_t obj,uint64_t poolStart,size_t poolBytes);
+// A PostEvent the capture detour sees is our own replay when the call is inside the replay scope (thread-local, so it holds on the
+// posting thread) or lands on the placement pool (address range, so it holds after the scope ended, on another thread or for a
+// foreign post). Either alone leaves a hole; together they are the provenance that separates a re-capture from a native post of the
+// same event hash. Pure, tested with a mutant; the Windows hook uses it.
+enum class PostOrigin:uint8_t{native=0,replay=1};
+PostOrigin postOrigin(bool inReplay,uint64_t obj,uint64_t poolStart,size_t poolBytes);
 // ---- Windows ----------------------------------------------------------------------------------------------------------------------------
 struct Stats{uint64_t posted=0,postFailed=0,positioned=0,stopped=0,voicesPlayed=0,voiceRefused=0,faults=0,poolIgnored=0,extIgnored=0,globalIgnored=0;};
 bool install(discovery::Sampler&,bool sound,bool voice,std::string& why);   // pins, the detours, all or none; idempotent. sound: the Wwise detours; voice: the talk detour

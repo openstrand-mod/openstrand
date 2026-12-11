@@ -69,12 +69,13 @@ def blank_sound():
         'capture': {
             'posts': 0, 'regs': 0, 'rtpcs': 0, 'unowned': 0, 'denied': 0, 'far_off': 0, 'gated': 0,
             'no_pid': 0, 'repeat': 0, 'rate': 0, 'no_joints': 0, 'sent': 0, 'sent_seeded': 0,
-            'sent_unseeded': 0, 'learned': 0, 'voices': 0, 'voice_dropped': 0, 'ring_dropped': 0, 'labels': {},
+            'sent_unseeded': 0, 'learned': 0, 'recaptured': 0, 'recaptured_events': {},
+            'voices': 0, 'voice_dropped': 0, 'ring_dropped': 0, 'labels': {},
         },
         'receive': {
             'payloads': 0, 'bad': 0, 'items': 0, 'voice_items': 0, 'queued': 0, 'queue_full': 0,
             'rate': 0, 'late': 0, 'planned': 0, 'planned_seeded': 0, 'planned_unseeded': 0,
-            'voice_planned': 0, 'dupes': 0, 'refused': {},
+            'voice_planned': 0, 'dupes': 0, 'played_events_by_source': {}, 'refused': {},
         },
         'native': {
             'posted': 0, 'post_failed': 0, 'positioned': 0, 'stopped': 0, 'voices_played': 0,
@@ -116,6 +117,7 @@ def walk_snapshots():
     a1['played_by_slot']['hips'] = 2
     a1['played_events'] = {'0x04a0fa03': 4, '0x0c7cef35': 2}
     a1['played_by_source'] = {'201': 6}
+    a1['receive']['played_events_by_source'] = {'201': {'0x04a0fa03': 4, '0x0c7cef35': 2}}
     a1['playing'] = 2
     a1['receive']['payloads'] = 4
     a1['receive']['items'] = 6
@@ -142,6 +144,7 @@ class PlanAndRegistration(unittest.TestCase):
                 self.assertIn(key, plan['config_keys'])
             for name in ("'sound_installed_s0'", "'voice_census_readable_both'", "'s0_observed_allowed_sound'",
                          "'s1_mirrored_allowed_sound'", "'exact_seeded_event_mirrored'", "'no_unapproved_events_played'",
+                         "'no_replay_capture_s0'", "'no_replay_capture_s1'", "'plays_attributed_to_sender'",
                          "'no_self_heard_both'", "'no_step_echo_from_s1'", "'no_echo_back_to_s0'",
                          "'far_s1_stopped_prior_plays'", "'far_s1_mirrored_nothing'"):
                 self.assertIn(name, plan['assertions'])
@@ -247,6 +250,8 @@ class JudgesAndMutants(unittest.TestCase):
         self.assertTrue(all(verdicts.values()), verdicts)
         self.assertEqual(summary['matched_seeded_events'], ['0x04a0fa03', '0x0c7cef35'])
         self.assertEqual(summary['unapproved_played_events'], [])
+        self.assertEqual(summary['replay_capture_counts'], {'s0': 0, 's1': 0})
+        self.assertEqual(summary['plays_by_source'], {'s0': [], 's1': ['201']})
 
     def test_mutant_s1_echoes_footstep_back_to_s0_fails(self):
         b0, a0, b1, a1 = walk_snapshots()
@@ -289,17 +294,49 @@ class JudgesAndMutants(unittest.TestCase):
         a0['sent_events'][known_event] = 2
         a1['played_unseeded'] = 2
         a1['played_events'][known_event] = 2
+        a1['receive']['played_events_by_source']['201'][known_event] = 2
+        # Both copies independently post the same generic foley hash locally; the listener's native foley reaches s0.
         a1['sent_items'] = 1
         a1['sent_by_cat']['foley'] = 1
         a1['sent_events'][listener_foley] = 1
+        a0['sent_events'][listener_foley] = 1
         a0['played'] = 1
         a0['played_events'][listener_foley] = 1
-        verdicts, _ = smoke.judge_walk(b0, a0, b1, a1, 3.8, 0.05, 5.8, 8.2, self.s)
+        a0['played_by_source'] = {'202': 1}
+        a0['receive']['played_events_by_source'] = {'202': {listener_foley: 1}}
+        verdicts, summary = smoke.judge_walk(b0, a0, b1, a1, 3.8, 0.05, 5.8, 8.2, self.s)
         self.assertTrue(verdicts['no_unapproved_events_played'])
+        self.assertTrue(verdicts['plays_attributed_to_sender'])
         self.assertTrue(verdicts['no_echo_back_to_s0'])
-        a0['played_events'][known_event] = 1
-        verdicts, _ = smoke.judge_walk(b0, a0, b1, a1, 3.8, 0.05, 5.8, 8.2, self.s)
+        # A hash overlap remains on the record, but it is the two locals posting the same foley, not echo.
+        self.assertEqual(summary['reflected_events'], [listener_foley])
+
+    def test_replay_reaching_capture_fails_the_normal_trampoline_check(self):
+        b0, a0, b1, a1 = walk_snapshots()
+        a1['capture']['recaptured'] = 3
+        a1['capture']['recaptured_events']['0x0c7cef35'] = 3
+        verdicts, summary = smoke.judge_walk(b0, a0, b1, a1, 3.8, 0.05, 5.8, 8.2, self.s)
+        self.assertFalse(verdicts['no_replay_capture_s1'])
         self.assertFalse(verdicts['no_echo_back_to_s0'])
+        self.assertEqual(summary['replay_capture_counts']['s1'], 3)
+        # Two local posts of the same hash without a replay-pool provenance stay clean.
+        b0, a0, b1, a1 = walk_snapshots()
+        a0['sent_events']['0x0c7cef35'] = 2
+        a0['played_events']['0x0c7cef35'] = 2
+        a0['played_by_source'] = {'202': 2}
+        a0['receive']['played_events_by_source'] = {'202': {'0x0c7cef35': 2}}
+        a1['sent_events']['0x0c7cef35'] = 2
+        verdicts, summary = smoke.judge_walk(b0, a0, b1, a1, 3.8, 0.05, 5.8, 8.2, self.s)
+        self.assertTrue(verdicts['no_replay_capture_s0'])
+        self.assertTrue(verdicts['no_replay_capture_s1'])
+        self.assertTrue(verdicts['no_echo_back_to_s0'])
+        self.assertEqual(summary['reflected_events'], ['0x0c7cef35'])
+
+    def test_peer_attribution_requires_every_play(self):
+        b0, a0, b1, a1 = walk_snapshots()
+        a1['receive']['played_events_by_source']['201']['0x04a0fa03'] = 3
+        verdicts, _ = smoke.judge_walk(b0, a0, b1, a1, 3.8, 0.05, 5.8, 8.2, self.s)
+        self.assertFalse(verdicts['plays_attributed_to_sender'])
 
     def test_mutant_mismatched_event_ids_fails_exact_intersection(self):
         b0, a0, b1, a1 = walk_snapshots()

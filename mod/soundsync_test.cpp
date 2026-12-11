@@ -172,6 +172,9 @@ void capture(){
     { Cap c;c.env.joints.ok=false;c.feed(reg(1,0x51000));c.feed(post(1,ev,5,100,200,10));CHECK(c.out.empty()&&c.cap.stats().noJoints==1); }
     { Cap c;Talk t;t.ok=true;t.n=4;for(unsigned i=0;i<4;++i)t.guid[i][0]=uint8_t(i+1);   // a talk: voice items under their own, smaller bucket
       c.cap.line(t,120,1000,c.out);CHECK(c.out.size()==size_t(SendVoiceBurst)&&c.out[0].kind==Kind::voice&&c.out[2].guid[0]==3&&c.out[0].ageMs==120&&c.cap.stats().voiceDropped==1); }
+    { Cap c;HotRec r;r.kind=Hot::recapture;r.a=ev;c.feed(r);   // our own replay seen at the detour: provenance counted, never sent
+      CHECK(c.out.empty()&&c.cap.stats().recaptured==1&&c.cap.stats().recapturedEvents.at(ev)==1&&c.cap.stats().sent==0
+            &&c.cap.stats().sentEvents.empty()); }
 }
 // ---- receive
 std::vector<uint8_t> payload(std::vector<Item> v){return encode(v.data(),v.size());}
@@ -188,7 +191,7 @@ void receive(){
       // the same body's same joint keeps its object, the tracker follows what the game accepted and stops it in time
       auto p2=payload({footAt(SeedSteps1)});r.take(7,p2.data(),p2.size(),1100);
       Plan again=r.plan(1105,false,true,true,[](uint64_t){return body();},nullptr);CHECK(again.posts.size()==1&&!again.posts[0].fresh&&again.posts[0].pool==plan.posts[0].pool);
-      Plan stops;r.posted(41,7,1005,stops);CHECK(stops.stops.empty()&&r.playing()==1);
+      Plan stops;r.posted(41,7,SeedSteps1,1005,stops);CHECK(stops.stops.empty()&&r.playing()==1&&r.stats().playedEventsBySource.at(7).at(SeedSteps1)==1);
       Plan later=r.plan(1005+StopAfterMs+1,false,true,true,[](uint64_t){return SourceView{};},nullptr);CHECK(later.stops.size()==1&&later.stops[0]==41&&r.playing()==0); }
     { Allow a;Receive r(a);auto bad=payload({footAt(ev)});bad[3]=9;                            // a payload that does not decode is refused whole
       CHECK(!r.take(7,bad.data(),bad.size(),1000)&&r.stats().bad==1&&r.stats().queued==0&&r.stats().heardBySource.empty()); }
@@ -197,7 +200,7 @@ void receive(){
     { Allow a;a.learn(0x7777777);Receive r(a);auto p=payload({footAt(0x7777777)});r.take(7,p.data(),p.size(),1000);   // learned from our own game: allowed
       CHECK(r.plan(1001,false,true,true,[](uint64_t){return body();},nullptr).posts.size()==1&&r.stats().plannedSeeded==0&&r.stats().plannedUnseeded==1); }
     { Allow a;Receive r(a);auto p=payload({footAt(ev)});r.take(7,p.data(),p.size(),1000);       // gated: a pause or cutscene stops what plays and plays nothing
-      Plan s;r.posted(5,7,1000,s);Plan plan=r.plan(1001,true,true,true,[](uint64_t){return body();},nullptr);
+      Plan s;r.posted(5,7,ev,1000,s);Plan plan=r.plan(1001,true,true,true,[](uint64_t){return body();},nullptr);
       CHECK(plan.posts.empty()&&plan.stops.size()==1&&plan.stops[0]==5&&r.playing()==0); }
     { Allow a;Receive r(a);auto p=payload({footAt(ev)});r.take(7,p.data(),p.size(),1000);       // no drawn body, a body far off, a late item: nothing
       CHECK(r.plan(1001,false,true,true,[](uint64_t){return SourceView{};},nullptr).posts.empty());
@@ -209,7 +212,7 @@ void receive(){
     { Allow a;Receive r(a);auto p=payload({footAt(ev)});r.take(7,p.data(),p.size(),1000);        // a player who leaves: his queue, his sounds, his pool objects
       Plan pl=r.plan(1001,false,true,true,[](uint64_t){return body();},nullptr);uint64_t bs=0;uint8_t bl=0;CHECK(pl.posts.size()==1&&r.pool().bound(pl.posts[0].pool,bs,bl)&&bs==7);
       r.take(7,p.data(),p.size(),1002);
-      Plan s;r.posted(9,7,1000,s);Plan g;r.gone(7,g);CHECK(g.stops.size()==1&&g.stops[0]==9&&r.playing()==0&&!r.pool().bound(pl.posts[0].pool,bs,bl));
+      Plan s;r.posted(9,7,ev,1000,s);Plan g;r.gone(7,g);CHECK(g.stops.size()==1&&g.stops[0]==9&&r.playing()==0&&!r.pool().bound(pl.posts[0].pool,bs,bl));
       CHECK(r.plan(1011,false,true,true,[](uint64_t){return body();},nullptr).posts.empty()); }
     { Allow a;Receive r(a);Item v;v.kind=Kind::voice;v.ageMs=5;v.guid[0]=4;auto p=payload({v});            // a voice line: needs our sentence, a talker and a body
       SentenceMap sm;std::array<uint8_t,16> g{};g[0]=4;sm.by[g]=0x9999;
@@ -224,9 +227,16 @@ void poolNoEcho(){
     CHECK(isPoolAddr(base,base,bytes)&&isPoolAddr(base+(PoolSize-1)*16,base,bytes)&&isPoolAddr(base+bytes-1,base,bytes));
     CHECK(!isPoolAddr(base-1,base,bytes)&&!isPoolAddr(base+bytes,base,bytes)&&!isPoolAddr(0,base,bytes)&&!isPoolAddr(base,base,0));
 }
+void replayProvenance(){
+    const uint64_t base=0x100000;const size_t bytes=PoolSize*16;
+    CHECK(postOrigin(false,base-1,base,bytes)==PostOrigin::native);
+    CHECK(postOrigin(false,base,base,bytes)==PostOrigin::replay);           // a pool address: ours, after the scope or on another thread
+    CHECK(postOrigin(true,base-1,base,bytes)==PostOrigin::replay);          // inside our replay call: ours even off the pool range
+    CHECK(postOrigin(true,0,0,0)==PostOrigin::replay);
+}
 }
 int main(){
-    ring();rtti();joints();owner();talk();sentences();capture();receive();poolNoEcho();
+    ring();rtti();joints();owner();talk();sentences();capture();receive();poolNoEcho();replayProvenance();
     std::puts("soundsync ok");if(failures){std::fprintf(stderr,"soundsync: %u failure(s)\n",failures);return 1;}
     return 0;
 }

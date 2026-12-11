@@ -99,7 +99,7 @@ void Runtime::tickSound(uint64_t now){
             ++(sr::seeded(p.event)?st.playedSeeded:st.playedUnseeded);
             bumpMap(st.playedEvents,p.event,SoundState::MapMax);
             bumpMap(st.playedBySource,p.source,SoundState::MapMax);
-            st.receive.posted(pid,p.source,tms,plan);}
+            st.receive.posted(pid,p.source,p.event,tms,plan);}
         else{++st.refused;st.lastPostError=why;}}
     for(const auto& v:plan.voices){
         std::string why;const uint64_t talk=ss::talkOf(rd,sampler->base,v.entity);
@@ -109,7 +109,7 @@ void Runtime::tickSound(uint64_t now){
         st.notedAt=now;const auto c=st.capture.stats();const auto& r=st.receive.stats();
         std::string lab;for(const auto& [k,v]:c.labels)lab+=" ["+k+" "+std::to_string(v)+"]";
         note(("SOUND sent "+std::to_string(st.sentItems)+" items in "+std::to_string(st.sent)+" datagrams; posts seen "+std::to_string(c.posts)+" unowned "+std::to_string(c.unowned)+" denied "+std::to_string(c.denied)
-            +" far-off "+std::to_string(c.farOff)+" gated "+std::to_string(c.gated)+" repeat "+std::to_string(c.repeat)+" rate "+std::to_string(c.rate)+" learned "+std::to_string(c.learned)+lab
+            +" far-off "+std::to_string(c.farOff)+" gated "+std::to_string(c.gated)+" repeat "+std::to_string(c.repeat)+" rate "+std::to_string(c.rate)+" learned "+std::to_string(c.learned)+" recaptured "+std::to_string(c.recaptured)+lab
             +"; heard "+std::to_string(st.heard)+" payloads ("+std::to_string(r.bad)+" bad), played "+std::to_string(st.played)+" voices "+std::to_string(st.voices)+" refused "+std::to_string(st.refused)+"\n").c_str());}
 }
 std::string Runtime::soundStatusJson() const{
@@ -154,14 +154,17 @@ std::string Runtime::soundStatusJson() const{
      <<",\"gated\":"<<c.gated<<",\"no_pid\":"<<c.noPid<<",\"repeat\":"<<c.repeat<<",\"rate\":"<<c.rate
      <<",\"no_joints\":"<<c.noJoints<<",\"sent\":"<<c.sent<<",\"sent_seeded\":"<<c.sentSeeded
      <<",\"sent_unseeded\":"<<c.sentUnseeded<<",\"learned\":"<<c.learned
-     <<",\"voices\":"<<c.voices<<",\"voice_dropped\":"<<c.voiceDropped
+     <<",\"recaptured\":"<<c.recaptured<<",\"recaptured_events\":";evMap(c.recapturedEvents);
+    o<<",\"voices\":"<<c.voices<<",\"voice_dropped\":"<<c.voiceDropped
      <<",\"ring_dropped\":"<<ss::ringDropped()<<",\"labels\":";strMap(c.labels,24);
     o<<"},\"receive\":{\"payloads\":"<<r.payloads<<",\"bad\":"<<r.bad<<",\"items\":"<<r.items
      <<",\"voice_items\":"<<r.voiceItems<<",\"queued\":"<<r.queued<<",\"queue_full\":"<<r.queueFull
      <<",\"rate\":"<<r.rate<<",\"late\":"<<r.late<<",\"planned\":"<<r.planned
      <<",\"planned_seeded\":"<<r.plannedSeeded<<",\"planned_unseeded\":"<<r.plannedUnseeded
      <<",\"voice_planned\":"<<r.voicePlanned<<",\"dupes\":"<<r.dupes
-     <<",\"refused\":";strMap(r.refused,24);
+     <<",\"played_events_by_source\":{";size_t sp=0;
+    for(const auto& [src,evs]:r.playedEventsBySource){if(sp>=32)break;o<<(sp++?",":"")<<str(std::to_string(src))<<":";evMap(evs);}
+    o<<"},\"refused\":";strMap(r.refused,24);
     o<<"},\"native\":{\"posted\":"<<n.posted<<",\"post_failed\":"<<n.postFailed
      <<",\"positioned\":"<<n.positioned<<",\"stopped\":"<<n.stopped
      <<",\"voices_played\":"<<n.voicesPlayed<<",\"voice_refused\":"<<n.voiceRefused

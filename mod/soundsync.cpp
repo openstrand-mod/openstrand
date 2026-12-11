@@ -51,6 +51,14 @@ bool isPoolAddr(uint64_t obj,uint64_t poolStart,size_t poolBytes){
     return poolBytes>0&&obj>=poolStart&&obj<poolStart+poolBytes;
 #endif
 }
+PostOrigin postOrigin(bool inReplay,uint64_t obj,uint64_t poolStart,size_t poolBytes){
+#ifdef MUTANT_SOUNDSYNC_REPLAY_GUARD
+    (void)inReplay;
+#else
+    if(inReplay)return PostOrigin::replay;
+#endif
+    return isPoolAddr(obj,poolStart,poolBytes)?PostOrigin::replay:PostOrigin::native;
+}
 // ---- The ring ---------------------------------------------------------------------------------------------------------------------------
 void HotRing::push(const HotRec& r){
     const uint32_t i=head_.fetch_add(1,std::memory_order_relaxed);
@@ -272,6 +280,7 @@ void Capture::feed(const HotRec& rec,const CaptureEnv& env,std::vector<Item>& ou
         if(it2.slot<Slots)++s_.sentBySlot[it2.slot];
         ++(seeded(rec.a)?s_.sentSeeded:s_.sentUnseeded);
         bumpBounded(s_.sentEvents,rec.a);return;}
+    case Hot::recapture:++s_.recaptured;bumpBounded(s_.recapturedEvents,rec.a);return;
     case Hot::voice:return;}
 }
 void Capture::line(const Talk& t,double ageMs,double nowMs,std::vector<Item>& out){
@@ -333,7 +342,13 @@ Plan Receive::plan(double nowMs,bool gated,bool soundOn,bool voiceOn,const std::
 #endif
         VoicePlan vp;vp.source=qd.source;std::memcpy(vp.guid,qd.item.guid,16);vp.sentence=sent;vp.entity=v.entity;p.voices.push_back(vp);++s_.voicePlanned;}
     return p;}
-void Receive::posted(uint32_t pid,uint64_t source,double nowMs,Plan& out){for(uint32_t s:track_.add(pid,source,nowMs))out.stops.push_back(s);}
+void Receive::posted(uint32_t pid,uint64_t source,uint32_t event,double nowMs,Plan& out){
+    auto it=s_.playedEventsBySource.find(source);
+    if(it==s_.playedEventsBySource.end()&&s_.playedEventsBySource.size()<64)it=s_.playedEventsBySource.emplace(source,std::map<uint32_t,uint64_t>{}).first;
+    if(it!=s_.playedEventsBySource.end()){
+        auto& m=it->second;auto e=m.find(event);
+        if(e!=m.end())++e->second;else if(m.size()<64)m.emplace(event,1);}
+    for(uint32_t s:track_.add(pid,source,nowMs))out.stops.push_back(s);}
 void Receive::gone(uint64_t source,Plan& out){
     for(uint32_t s:track_.dropSource(source))out.stops.push_back(s);
 #ifndef MUTANT_SOUNDSYNC_GONE_POOL
@@ -360,6 +375,8 @@ bool gIn=false,gSound=false,gVoice=false;uint64_t gBase=0,gEnd=0;
 HotRing gRing;std::atomic<uint64_t> gLocal{0};std::atomic<bool> gCapture{false};
 std::mutex talkLock;std::vector<TalkRec> gTalks;constexpr size_t TalkMax=16;
 thread_local uint64_t tCtx=0;
+thread_local unsigned tReplay=0;   // the replay call on this thread: a PostEvent detour that sees it is our own, not Sam's
+struct ReplayScope{ReplayScope(){++tReplay;}~ReplayScope(){--tReplay;}};
 alignas(16) uint8_t gPoolIds[PoolSize][16];bool gRegistered[PoolSize]={};
 uint64_t poolId(unsigned i){return reinterpret_cast<uint64_t>(&gPoolIds[i][0]);}
 bool isPool(uint64_t o){return isPoolAddr(o,poolId(0),sizeof gPoolIds);}
@@ -372,7 +389,11 @@ uint32_t hookPost(uint32_t ev,uint64_t obj,uint32_t flags,void* cb,void* cookie,
     wrapguard::Scope scope;
     const uint32_t r=oPost(ev,obj,flags,cb,cookie,nExt,ext,pid);
     if(!gCapture.load(std::memory_order_relaxed))return r;
-    if(isPool(obj)){++nPoolIgnored;return r;}
+    // Our own replay (scope or pool address): record the event as provenance only, never as one of Sam's posts. The healthy replay
+    // path calls the original through the trampoline and never reaches here; this closes the fallback and any foreign post.
+    if(postOrigin(tReplay!=0,obj,poolId(0),sizeof gPoolIds)==PostOrigin::replay){
+        if(isPool(obj))++nPoolIgnored;
+        push(Hot::recapture,ev,0,obj,0,0);return r;}
     if(nExt){++nExtIgnored;return r;}   // a post with external sources is a voice: never mirrored as a sound
     if(globalObj(obj)){++nGlobalIgnored;return r;}
     double p[3]={};uint64_t w3=0,w4=0;
@@ -465,7 +486,10 @@ bool post(const PostPlan& p,uint32_t& pid,std::string& why){
     FnRtpc setRtpc=oRtpc?oRtpc:reinterpret_cast<FnRtpc>(gBase+RvaSetRtpc);
     for(unsigned k=0;k<p.nrtpc;++k)setRtpc(p.rtpc[k].id,p.rtpc[k].value,id,0,4,false);
     FnPost postFn=oPost?oPost:reinterpret_cast<FnPost>(gBase+RvaPostEvent);
-    pid=postFn(p.event,id,0,nullptr,nullptr,0,nullptr,0);
+    {
+        ReplayScope replay;   // if the detour sees this call, it must attribute it to the replay, never to Sam
+        pid=postFn(p.event,id,0,nullptr,nullptr,0,nullptr,0);
+    }
     if(!pid){why="the game did not start the event";++nFailed;return false;}
     ++nPosted;return true;}
 void stop(uint32_t pid){if(!gIn||!pid)return;reinterpret_cast<FnStop>(gBase+RvaStopPlaying)(pid,0,4);++nStopped;}
