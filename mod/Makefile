@@ -2751,7 +2751,7 @@ test: samdamage-test
 
 # Shots in group play, the game side's pure part (shotsync.h) on a fake game.
 SHOTSYNC_SRC = shotsync_test.cpp shotsync.cpp shotrules.cpp samdamage.cpp detour.cpp hostiledmg.cpp codepatch.cpp hotload.cpp
-SHOTSYNC_MUTANTS = SHOTSYNC_OWNER SHOTSYNC_REFS SHOTSYNC_CATEGORY SHOTSYNC_ATTACK_ZERO SHOTSYNC_SAM_REPLAY SHOTSYNC_UNREAD
+SHOTSYNC_MUTANTS = SHOTSYNC_OWNER SHOTSYNC_OWNER_ADDRESS SHOTSYNC_REFS SHOTSYNC_CATEGORY SHOTSYNC_ATTACK_ZERO SHOTSYNC_SAM_REPLAY SHOTSYNC_UNREAD
 build/shotsync-test: $(SHOTSYNC_SRC) shotsync.h shotrules.h samdamage.h hostiledmg.h detour.h | build
 	$(CXX) $(FLAGS) $(SHOTSYNC_SRC) -o $@
 shotsync-test: build/shotsync-test

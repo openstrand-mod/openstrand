@@ -63,8 +63,16 @@ shotrules::IdCheck magazineCheck(const Reader& r,uint64_t reg,uint8_t id){
 int ownedBySam(const Reader& r,uint64_t owner,uint64_t sam){
     if(!owner||!sam)return 0;
     if(owner==sam)return 1;
+#ifndef MUTANT_SHOTSYNC_OWNER_ADDRESS
+    // Projectiles can carry non-player owner records. Reject sentinel pointers before reading their fields.
+    constexpr uint64_t userEnd=0x0000800000000000ull;
+    if(owner>userEnd-OwnerInstance-sizeof(uint64_t))return 0;
+#endif
     if(q(r,owner+OwnerSam)==sam)return 2;
     const uint64_t inst=q(r,owner+OwnerInstance);
+#ifndef MUTANT_SHOTSYNC_OWNER_ADDRESS
+    if(inst>userEnd-OwnerSam-sizeof(uint64_t))return 0;
+#endif
     return inst&&q(r,inst+OwnerSam)==sam?3:0;}
 void currentWeapon(const Reader& r,uint64_t base,uint64_t sam,uint8_t& weapon,uint8_t& mag){
     weapon=mag=0;

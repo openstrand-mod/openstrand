@@ -33,6 +33,14 @@ void reads(){
     // whose round
     Memory o;const uint64_t sam=0x1000;o.put<uint64_t>(0x2000+0x300,sam);o.put<uint64_t>(0x3000+0x338,0x4000);o.put<uint64_t>(0x4000+0x300,sam);
     CHECK(ownedBySam(o.reader(),sam,sam)==1&&ownedBySam(o.reader(),0x2000,sam)==2&&ownedBySam(o.reader(),0x3000,sam)==3&&ownedBySam(o.reader(),0x5000,sam)==0&&ownedBySam(o.reader(),0,sam)==0&&ownedBySam(o.reader(),sam,0)==0);
+    constexpr uint64_t badInstance=UINT64_MAX-OwnerSam;
+    o.put<uint64_t>(0x5000+OwnerInstance,badInstance);
+    unsigned refusedReads=0;
+    Reader checked=[&](uint64_t address,void* result,size_t size){
+        if(address>=0x0000800000000000ull){++refusedReads;return false;}
+        return o.reader()(address,result,size);
+    };
+    CHECK(ownedBySam(checked,badInstance,sam)==0&&ownedBySam(checked,0x5000,sam)==0&&refusedReads==0);
     // the inventory
     Memory w;w.put<uint64_t>(sam,Base+RvaPlayerVtable);w.put<uint64_t>(sam+PlayerInventory,0x6000);w.put<uint64_t>(0x6000+InvOwner,sam);w.put<uint8_t>(0x6000+InvSlot,2);
     w.put<uint64_t>(0x6000+InvInstances+0x70*2,0x7000);w.put<uint8_t>(0x7000+0x12,9);w.put<uint64_t>(0x7000+0x18,0x7100);w.put<uint8_t>(0x7100+EntryKey,7);
