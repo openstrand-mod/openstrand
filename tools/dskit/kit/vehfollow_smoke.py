@@ -743,7 +743,7 @@ def live(tag):
     def run_http(method, path, body=None, token=''):
         code = ("import json,sys,urllib.request as u\nb=sys.argv[3].encode() if sys.argv[3] else None\n"
                 "r=u.Request(sys.argv[2],data=b,method=sys.argv[1])\n"
-                "sys.argv[4] and r.add_header('Authorization','Bearer '+sys.argv[4])\n"
+                "sys.argv[4] and r.add_header('X-Coop-Token',sys.argv[4])\n"
                 "print(u.urlopen(r,timeout=5).read().decode())")
         result = subprocess.run(PY + ['-c', code, method, f'http://127.0.0.1:{PORT}/{key}{path}',
                                       json.dumps(body) if body is not None else '', token or ''],
