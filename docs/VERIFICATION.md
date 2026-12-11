@@ -1188,6 +1188,11 @@ gate, and the guest stayed on the title screen. After the host released the grou
 the guest reached the world. Both copies stopped without fault records, passed isolation checks and left the original
 saves unchanged.
 
+**2026-12-11, live, title menu observer, two copies on one PC.** Both copies observed the native
+title menu Update instance. Each had recorded ten callbacks by the status read. The guest's title
+instance became invalid on entering the world through the synchronized Continue. Both observers
+were disarmed and the original save hashes matched. Automatic New Game remains unverified.
+
 <a id="the-real-launchers-configuration"></a>
 ### The real launcher's configuration (2026-11-10)
 

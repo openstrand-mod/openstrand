@@ -279,7 +279,7 @@ keys = ["auto_load", "skip_logos", "title_flow", "title_flow_apply", "title_flow
 status = "In development"
 record = "docs/VERIFICATION.md#shared-title-screen-continue-and-load-gate"
 next = "live-test"
-task = "Verify the named-save startup, splash skip and private-room wake. Pin the native New Game entry point for synchronized launch."
+task = "The title menu observer and Continue gate passed in two copies. Verify the native New Game callback lifecycle, named-save startup, splash skip and private-room wake."
 test = "Setup: a test copy with `auto_load` set to `0 0` and `skip_logos` on. Do: launch, wait for the named save and use `roomwake ID` in the corresponding private room. Expect: boot-logo skip and named save load in the log, then the room wake flow."
 needs = "game"
 

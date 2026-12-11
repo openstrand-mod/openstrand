@@ -66,6 +66,14 @@ reliable animation/phase reads and writes across all states, and multi-instance 
 
 ## Launcher
 
+### Backup retention
+
+**2026-12-11, game-free, Windows.** Compiled and ran `launcher/backups_test.cpp` as a native Windows
+executable on synthetic save folders. The fixture passed sequence ordering, retention of the newest
+five managed backups, exclusion of unmarked folders, and preservation of partial backups on failure.
+The launcher button remains unverified.
+
+
 Engineering specification: [docs/reference/launcher.md](../reference/launcher.md).
 
 ### First live run of the Steam player path
