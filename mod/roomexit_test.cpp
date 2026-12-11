@@ -68,6 +68,7 @@ constexpr uint64_t ObjectA=0x1300000,ObjectB=0x1310000,ObjectC=0x1320000,KidA=0x
 void outside(World& w){
     w.put<uint32_t>(Player+RoomFacilityId,77);w.put<uint32_t>(Player+RoomFacilityHandle,0x12345);
     w.put<uint64_t>(Base+FacilityManagerSlot,Manager);w.put<int32_t>(Manager+FacilityCount,3);w.put<uint64_t>(Manager+FacilityArray,Objects);
+    w.put<uint64_t>(Manager+HashTableOffset,0);   // no id hash: 0x2c57350's exact list fallback
     const uint64_t objects[3]={ObjectA,ObjectB,ObjectC};const uint32_t ids[3]={5,77,9};
     for(int i=0;i<3;++i){w.put<uint64_t>(Objects+8*i,objects[i]);w.put<uint32_t>(objects[i]+FacilityId,ids[i]);
         w.put<uint8_t>(objects[i]+FacilityType,uint8_t(i+1));w.put<uint16_t>(objects[i]+FacilityArea,uint16_t(100+i));
@@ -77,6 +78,21 @@ void outside(World& w){
     w.put<uint64_t>(SceneData,Root);w.put<uint8_t>(Root+TreeState,3);w.put<int32_t>(Root+TreeChildren,2);w.put<uint64_t>(Root+TreeChildArray,Kids);
     w.put<uint64_t>(Kids,KidA);w.put<uint64_t>(Kids+8,KidB);
     for(auto k:{KidA,KidB}){w.put<uint8_t>(k+TreeState,3);w.put<int32_t>(k+TreeChildren,0);}
+}
+// The id hash 0x1975790 reads: M+0x572e28 table, M+0x572e34 capacity, 0x18-byte buckets, value +0x10.
+constexpr uint64_t HashTable=0x1500000;
+uint32_t test_crc32(const void* data,size_t n){
+    const uint8_t* p=static_cast<const uint8_t*>(data);uint32_t c=0xffffffffu;
+    for(size_t i=0;i<n;++i){c^=p[i];for(int k=0;k<8;++k)c=(c>>1)^(0xedb88320u&uint32_t(0u-uint32_t(c&1u)));}
+    return ~c;
+}
+void hash_object(World& w,uint32_t id,uint64_t object,bool zero_value=false){
+    const uint32_t capacity=4,mask=capacity-1,hash=test_crc32(&id,sizeof id)|0x80000000u,slot=hash&mask;
+    w.put<uint64_t>(Manager+HashTableOffset,HashTable);w.put<uint32_t>(Manager+HashMaskOffset,capacity);
+    for(uint32_t i=0;i<capacity;++i){w.put<uint32_t>(HashTable+i*HashStride,0);w.put<uint32_t>(HashTable+i*HashStride+8,0);
+        w.put<uint64_t>(HashTable+i*HashStride+HashValueOffset,0);}
+    w.put<uint32_t>(HashTable+slot*HashStride,hash);w.put<uint32_t>(HashTable+slot*HashStride+8,id);
+    w.put<uint64_t>(HashTable+slot*HashStride+HashValueOffset,zero_value?0:object);
 }
 }
 int main(){
@@ -151,6 +167,44 @@ int main(){
     for(int count:{0,-1,MaxFacilities+1}){World w;outside(w);w.put<int32_t>(Manager+FacilityCount,count);auto s=w.sampler();CHECK(!roomFacility(s,Base).found);}
     for(auto a:{Base+FacilityManagerSlot,Manager+FacilityArray,Objects+8,ObjectB+FacilityPosition+16,Player+RoomFacilityId}){
         World w;outside(w);w.deny=a;auto s=w.sampler();CHECK(!roomFacility(s,Base).found);}
+    // The wake observer: the exact 0x2c57350 lookup (hash first, list only on a miss), the +0xa8 wake bit, and the
+    // private-room mode (*(GF+0x10)+8) whose +0x14 bit 0 makes 0x3411c30 return without starting a flow.
+    {World w;outside(w);w.put<uint32_t>(ObjectB+0xa8,WakeBit);w.put<uint32_t>(Room+ModeStateOffset,7);auto s=w.sampler();
+        auto r=roomRecord(s,Base);
+        CHECK(r.recorded&&r.found&&r.lookup==std::string("array")&&r.object==ObjectB);
+        CHECK(r.flags_readable&&r.flags==WakeBit&&r.wake_bit);
+        CHECK(r.mode_readable&&r.mode==Room&&r.mode_active==1&&r.mode1_active&&r.state_readable&&r.mode_state==7);}
+    {World w;outside(w);w.put<uint32_t>(ObjectB+0xa8,0);auto s=w.sampler();auto r=roomRecord(s,Base);
+        CHECK(r.flags_readable&&!r.wake_bit);}                                   // a clear wake bit is observable
+    {World w;outside(w);w.put<uint32_t>(Room+ModeActiveOffset,0);auto s=w.sampler();auto r=roomRecord(s,Base);
+        CHECK(r.mode_readable&&!r.mode1_active);}                                // mode 1 inactive: 0x3411c30 would start it
+    {uint32_t id=77;CHECK(test_crc32(&id,sizeof id)==0x483a5ffcu);}                // zlib crc32(0, id=77, 4)
+    {World w;outside(w);w.put<uint32_t>(ObjectA+FacilityId,77);hash_object(w,77,ObjectA);auto s=w.sampler();auto r=roomRecord(s,Base);
+        CHECK(r.found&&r.lookup==std::string("hash")&&r.object==ObjectA&&r.object_id_readable&&r.id_matches);}  // hash wins over the list
+    {World w;outside(w);hash_object(w,77,ObjectA);auto s=w.sampler();auto r=roomRecord(s,Base);
+        CHECK(r.found&&r.object_id_readable&&!r.id_matches);}                    // a hash value that names a different object is reported
+    {   // A probe: the home bucket holds another key's word, so the exact loop must advance to the next bucket.
+        World w;outside(w);w.put<uint32_t>(ObjectA+FacilityId,77);
+        const uint32_t id77=77,capacity=8,mask=capacity-1,hash=test_crc32(&id77,sizeof id77)|0x80000000u;
+        w.put<uint64_t>(Manager+HashTableOffset,HashTable);w.put<uint32_t>(Manager+HashMaskOffset,capacity);
+        for(uint32_t i=0;i<capacity;++i)w.put<uint32_t>(HashTable+i*HashStride,0);
+        const uint32_t at=hash&mask;
+        w.put<uint32_t>(HashTable+at*HashStride,(hash^0x10u));                       // same home, different key word
+        w.put<uint32_t>(HashTable+at*HashStride+8,5);
+        w.put<uint32_t>(HashTable+((at+1)&mask)*HashStride,hash);
+        w.put<uint32_t>(HashTable+((at+1)&mask)*HashStride+8,77);
+        w.put<uint64_t>(HashTable+((at+1)&mask)*HashStride+HashValueOffset,ObjectA);
+        auto s=w.sampler();auto r=roomRecord(s,Base);
+        CHECK(r.found&&r.lookup==std::string("hash")&&r.object==ObjectA&&r.id_matches);
+    }
+    {World w;outside(w);hash_object(w,77,0,true);auto s=w.sampler();auto r=roomRecord(s,Base);
+        CHECK(r.lookup==std::string("hash")&&!r.found);}                        // a zero hash value does NOT fall back
+    {World w;outside(w);w.deny=ObjectB+0xa8;auto s=w.sampler();auto r=roomRecord(s,Base);
+        CHECK(r.found&&!r.flags_readable&&!r.wake_bit);}                        // unreadable flags are never a wake bit
+    {World w;outside(w);w.put<uint32_t>(Player+RoomFacilityId,0xffffffff);auto s=w.sampler();auto r=roomRecord(s,Base);
+        CHECK(!r.recorded&&!r.found&&r.lookup==std::string("none"));}
+    {World w;outside(w);w.put<int32_t>(Manager+FacilityCount,0);auto s=w.sampler();auto r=roomRecord(s,Base);
+        CHECK(r.recorded&&!r.found);}
     // The look the landing waits on: the game's own three conditions.
     {World w;outside(w);auto s=w.sampler();auto l=landLook(s,Base);CHECK(l.readable&&!l.room&&!l.busy&&l.loaded);}
     {World w;outside(w);w.put<uint64_t>(Flow+0x58,mod::ui::bit(25));auto s=w.sampler();auto l=landLook(s,Base);CHECK(l.readable&&l.room);}
@@ -189,12 +243,14 @@ int main(){
     {auto a=arrival({1145,295,165},{-475,261,-15});CHECK(!a.near);CHECK(describe(a,{-475,261,-15}).find("NOT at the destination")!=std::string::npos);}
     // roomexit_state: reads only, names the destination, survives unreadable memory.
     {World w;outside(w);const Vec3 at{-475,261,-15};w.write(WeakOwner+0xc8,at.data(),24);w.put<uint8_t>(WeakOwner+0x322,1);w.put<int32_t>(Porter+0x54b8,5);
+        w.put<uint32_t>(ObjectB+0xa8,WakeBit);w.put<uint32_t>(Room+ModeStateOffset,0);
         auto s=w.sampler();std::string out;const auto before=w.bytes;
         state(s,Base,w.c.ui,[&](const std::string& row){out+=row;});
         CHECK(w.bytes==before&&w.calls.empty());
         CHECK(out.find("id (P+0xfeb0) 0x4d")!=std::string::npos&&out.find("at 1001.0,201.0,51.0")!=std::string::npos);
         CHECK(out.find("at -475.0,261.0,-15.0")!=std::string::npos&&out.find("control state index (+0x54b8) 0x5")!=std::string::npos);
-        CHECK(out.find("room/terminal flag (entity+0x322) 0x1")!=std::string::npos&&out.find("the landing would fire")!=std::string::npos);}
+        CHECK(out.find("room/terminal flag (entity+0x322) 0x1")!=std::string::npos&&out.find("the landing would fire")!=std::string::npos);
+        CHECK(out.find("ROOMEXIT state room record: id (P+0xfeb0) 0x4d, lookup array, object 0x1310000 (id 0x4d), flags (+0xa8) 0x2, wake bit 1, private-room mode (GF+0x10[1]) 0x700000, active 0x1")!=std::string::npos);}
     {World w;w.bytes.clear();auto s=w.sampler();std::string out;state(s,Base,w.c.ui,[&](const std::string& row){out+=row;});
         CHECK(out.find("?")!=std::string::npos&&out.find("none recorded")!=std::string::npos&&out.find("state unreadable")!=std::string::npos);}
     if(failures)return 1;

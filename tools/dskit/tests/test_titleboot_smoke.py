@@ -47,22 +47,41 @@ PLACE_AUTO6 = (-439.58, 264.16, 136.52)
 
 
 def roomexit_state_lines(*, bit25=True, listener_state=1, listener_pending=0, exit_flags=0,
-                         fac_id=0x4d, fac_found=True, fac_recorded=True, ui_text='busy flags=PrivateRoom+StayPrivateRoom'):
+                         fac_id=0x4d, fac_found=True, fac_recorded=True, ui_text='busy flags=PrivateRoom+StayPrivateRoom',
+                         wake_bit=False, mode1_active=None, record_found=None, record=True):
     modes = (1 << 25) if bit25 else 0
     id_hex = hex(fac_id) if fac_recorded else '0xffffffff'
+    if mode1_active is None:
+        mode1_active = bit25
+    if record_found is None:
+        record_found = fac_found
     if not fac_recorded:
         fac_tail = ', none recorded (roomexit needs X Y Z)'
     elif fac_found:
         fac_tail = ', object 0x7ff01234 type 2 area 112 at -439.6,264.2,136.5 (roomexit\'s destination without X Y Z)'
     else:
         fac_tail = ', NOT in the construction list (roomexit needs X Y Z)'
-    return [
+    lines = [
         f'ROOMEXIT state: {ui_text}',
         (f'ROOMEXIT state flow 0x7ff00010: modes (GF+0x58) {hex(modes)} (bit 25 room, bit 0 terminal), '
          f'latches 0x0/0x0, blackboard 0x0; room listener 0x7ff00020 active 0x1, state {hex(listener_state)}, '
          f'pending {hex(listener_pending)}, step 0x0, exit flags {hex(exit_flags)}'),
         f'ROOMEXIT state room facility: id (P+0xfeb0) {id_hex}, actor handle (P+0xfeb4) 0x100{fac_tail}',
     ]
+    if record:
+        if not fac_recorded:
+            rec = ('ROOMEXIT state room record: id (P+0xfeb0) 0xffffffff, lookup none, object none, '
+                   'flags (+0xa8) ?, wake bit ?, private-room mode (GF+0x10[1]) ?, active ?, state (+0x70) ?')
+        elif not record_found:
+            rec = (f'ROOMEXIT state room record: id (P+0xfeb0) {id_hex}, lookup array, object none, '
+                   'flags (+0xa8) ?, wake bit ?, private-room mode (GF+0x10[1]) ?, active ?, state (+0x70) ?')
+        else:
+            rec = (f'ROOMEXIT state room record: id (P+0xfeb0) {id_hex}, lookup hash, object 0x7ff05678 (id {id_hex}), '
+                   f'flags (+0xa8) {hex(2 if wake_bit else 0)}, wake bit {1 if wake_bit else 0}, '
+                   f'private-room mode (GF+0x10[1]) 0x7ff00030, active {hex(1 if mode1_active else 0)}, '
+                   'state (+0x70) 0x0')
+        lines.append(rec)
+    return lines
 
 
 def offline_env(extra=None):
@@ -102,7 +121,10 @@ def titleboot_world(
     fac_id=0x4d,
     fac_found=True,
     fac_recorded=True,
-    roomwake_result='world',   # 'world', 'flow', 'noop', 'differs', 'refused'
+    wake_bit_initial=False,
+    mode1_active_initial=None,
+    record_line=True,
+    roomwake_result='world',   # 'world', 'flow', 'bit', 'noop', 'differs', 'refused'
     ending_ok=True,
 ):
     """Fake two-copy world for titleboot_smoke.py. Toggle one keyword to build a mutant."""
@@ -110,7 +132,7 @@ def titleboot_world(
     w.ending_ok = ending_ok
     w.ui_states[0] = WORLD_UI
     w.ui_states[1] = WORLD_UI
-    room_state = {'in_room': False, 'woke': False, 'cutscene_left': 1}
+    room_state = {'in_room': False, 'woke': False, 'cutscene_left': 1, 'wake_bit': wake_bit_initial}
 
     def launch(w, slot, args):
         if slot == 0:
@@ -171,17 +193,22 @@ def titleboot_world(
         return ''
 
     def roomexit_state(w, slot, args):
+        mode1_active = True if mode1_active_initial is None else mode1_active_initial
         if room_state['woke'] and roomwake_result == 'world':
             lines = roomexit_state_lines(bit25=False, listener_state=2, listener_pending=0, exit_flags=1,
                                          fac_id=fac_id, fac_found=fac_found, fac_recorded=fac_recorded,
-                                         ui_text='gameplay flags=AllowPathRecord')
+                                         wake_bit=room_state['wake_bit'], mode1_active=False,
+                                         record=record_line, ui_text='gameplay flags=AllowPathRecord')
         elif room_state['woke'] and roomwake_result == 'flow':
             lines = roomexit_state_lines(bit25=True, listener_state=2, listener_pending=2, exit_flags=1,
                                          fac_id=fac_id, fac_found=fac_found, fac_recorded=fac_recorded,
-                                         ui_text='cutscene flags=PrivateRoom+Cutscene')
+                                         wake_bit=room_state['wake_bit'], mode1_active=mode1_active,
+                                         record=record_line, ui_text='cutscene flags=PrivateRoom+Cutscene')
         else:
             lines = roomexit_state_lines(bit25=True, listener_state=1, listener_pending=0, exit_flags=0,
-                                         fac_id=fac_id, fac_found=fac_found, fac_recorded=fac_recorded)
+                                         fac_id=fac_id, fac_found=fac_found, fac_recorded=fac_recorded,
+                                         wake_bit=room_state['wake_bit'], mode1_active=mode1_active,
+                                         record=record_line)
         w.log(slot, *lines)
         return ''
 
@@ -196,10 +223,15 @@ def titleboot_world(
         w.log(slot, f'ROOM roomwake {rid}: called (from the open world this does not load the room)')
         room_state['woke'] = True
         if roomwake_result == 'world':
+            room_state['wake_bit'] = True
             w.ui_states[slot] = WORLD_UI
         elif roomwake_result == 'flow':
+            room_state['wake_bit'] = True
             w.ui_states[slot] = ROOM_WAKE_FLOW_UI
-        # 'noop': stays ROOM_SETTLED_UI with unchanged roomexit_state
+        elif roomwake_result == 'bit':
+            room_state['wake_bit'] = True
+            # UI and listener stay settled: only the exact record's +0xa8 bit 0 -> 1 is observed.
+        # 'noop': stays ROOM_SETTLED_UI with an unchanged wake bit and roomexit_state
         return ''
 
     w.on_ds(r'^launch$', launch)
@@ -354,6 +386,12 @@ class PureParsersAndJudges(unittest.TestCase):
         self.assertEqual(good['facility']['id'], 0x4d)
         self.assertTrue(good['facility']['recorded'] and good['facility']['found'])
         self.assertEqual(good['facility']['area'], 112)
+        self.assertIsNotNone(good['room_record'])
+        self.assertTrue(good['room_record']['found'])
+        self.assertFalse(good['room_record']['wake_bit'])
+        self.assertTrue(good['room_record']['mode1_active'])
+        self.assertTrue(good['room_record']['id_matches'])
+        self.assertEqual(good['room_record']['object_id'], 0x4d)
 
         # Unset pinned room ID: stops before writes and names the observed facility id
         allowed, code, why = tb.room_wake_gate(None, True, True, good)
@@ -383,6 +421,37 @@ class PureParsersAndJudges(unittest.TestCase):
         self.assertFalse(allowed)
         self.assertEqual(code, 'room_not_settled')
 
+        # The exact wake record is required: no observer line, or the exact 0x2c57350 lookup missed.
+        no_record = tb.parse_roomexit_state('\n'.join(roomexit_state_lines(record=False)))
+        allowed, code, _ = tb.room_wake_gate(0x4d, True, True, no_record)
+        self.assertFalse(allowed)
+        self.assertEqual(code, 'room_record_unreadable')
+        record_missing = tb.parse_roomexit_state('\n'.join(roomexit_state_lines(fac_id=0x4d, record_found=False)))
+        allowed, code, _ = tb.room_wake_gate(0x4d, True, True, record_missing)
+        self.assertFalse(allowed)
+        self.assertEqual(code, 'room_record_not_found')
+        wrong_object = '\n'.join(roomexit_state_lines()).replace('(id 0x4d)', '(id 0x4e)')
+        allowed, code, _ = tb.room_wake_gate(0x4d, True, True, tb.parse_roomexit_state(wrong_object))
+        self.assertFalse(allowed)
+        self.assertEqual(code, 'room_record_id_mismatch')
+        unwakeable = '\n'.join(roomexit_state_lines()).replace('wake bit 0', 'wake bit ?')
+        allowed, code, _ = tb.room_wake_gate(0x4d, True, True, tb.parse_roomexit_state(unwakeable))
+        self.assertFalse(allowed)
+        self.assertEqual(code, 'room_record_wake_unreadable')
+
+        # Already awake AND already in the active room mode: 0x33ca730/0x3411c30 would be idempotent, never a wake.
+        already = tb.parse_roomexit_state('\n'.join(roomexit_state_lines(wake_bit=True, mode1_active=True)))
+        allowed, code, why = tb.room_wake_gate(0x4d, True, True, already)
+        self.assertFalse(allowed)
+        self.assertEqual(code, 'already_awake_and_active')
+        self.assertIn('Correct prerequisite', why)
+        self.assertIn('idempotent', why)
+        # The two real prerequisites: a clear wake bit with the room active, and an inactive mode with the bit set.
+        clear_bit = tb.parse_roomexit_state('\n'.join(roomexit_state_lines(wake_bit=False, mode1_active=True)))
+        self.assertEqual(tb.room_wake_gate(0x4d, True, True, clear_bit), (True, 'ready', ''))
+        mode_inactive = tb.parse_roomexit_state('\n'.join(roomexit_state_lines(wake_bit=True, mode1_active=False)))
+        self.assertEqual(tb.room_wake_gate(0x4d, True, True, mode_inactive), (True, 'ready', ''))
+
         # All prerequisites satisfied: allowed
         allowed, code, _ = tb.room_wake_gate(0x4d, True, True, good)
         self.assertTrue(allowed)
@@ -390,20 +459,39 @@ class PureParsersAndJudges(unittest.TestCase):
 
     def test_room_wake_evidence_rejects_noop_and_accepts_world_or_flow_transition(self):
         before = tb.parse_roomexit_state('\n'.join(roomexit_state_lines(bit25=True, listener_state=1)))
-        after_world = tb.parse_roomexit_state('\n'.join(roomexit_state_lines(bit25=False, listener_state=2)))
-        after_flow = tb.parse_roomexit_state('\n'.join(roomexit_state_lines(bit25=True, listener_state=2, listener_pending=2)))
+        after_world = tb.parse_roomexit_state('\n'.join(roomexit_state_lines(bit25=False, listener_state=2, wake_bit=True)))
+        after_flow = tb.parse_roomexit_state('\n'.join(roomexit_state_lines(bit25=True, listener_state=2, listener_pending=2,
+                                                                         wake_bit=True)))
         receipt = tb.parse_roomwake_receipt('ROOM roomwake 77: called (from the open world this does not load the room)', 77)
 
         ev_world = tb.judge_room_wake_evidence(ROOM_SETTLED_UI, WORLD_UI, before, after_world, receipt)
         self.assertTrue(ev_world['ok'] and ev_world['reached_world'] and ev_world['room_bit_cleared'])
+        self.assertTrue(ev_world['wake_bit_set'] and ev_world['wake_side_effect'])
 
         ev_flow = tb.judge_room_wake_evidence(ROOM_SETTLED_UI, ROOM_WAKE_FLOW_UI, before, after_flow, receipt)
         self.assertTrue(ev_flow['ok'] and ev_flow['left_settled_room'] and ev_flow['listener_changed'])
 
-        # Mutant: no-op call leaves settled room and flow unchanged -> MUST FAIL
+        # The exact wake bit 0 -> 1 is a real side effect even while the UI still shows the settled room.
+        after_bit = tb.parse_roomexit_state('\n'.join(roomexit_state_lines(wake_bit=True, mode1_active=True)))
+        ev_bit = tb.judge_room_wake_evidence(ROOM_SETTLED_UI, ROOM_SETTLED_UI, before, after_bit, receipt)
+        self.assertTrue(ev_bit['ok'] and ev_bit['wake_bit_set'] and ev_bit['wake_side_effect'])
+        self.assertFalse(ev_bit['left_settled_room'])
+
+        # Mode 1 inactive -> active is the other real side effect (the flow start 0x3411c30 ran).
+        before_idle = tb.parse_roomexit_state('\n'.join(roomexit_state_lines(wake_bit=True, mode1_active=False)))
+        after_started = tb.parse_roomexit_state('\n'.join(roomexit_state_lines(wake_bit=True, mode1_active=True)))
+        ev_mode = tb.judge_room_wake_evidence(ROOM_SETTLED_UI, ROOM_SETTLED_UI, before_idle, after_started, receipt)
+        self.assertTrue(ev_mode['ok'] and ev_mode['mode_started'] and ev_mode['wake_side_effect'])
+
+        # Mutant: no-op call leaves settled room, wake bit and flow unchanged -> MUST FAIL, and is idempotent.
         ev_noop = tb.judge_room_wake_evidence(ROOM_SETTLED_UI, ROOM_SETTLED_UI, before, before, receipt)
         self.assertFalse(ev_noop['ok'])
         self.assertFalse(ev_noop['wake_evidence'])
+        self.assertFalse(ev_noop['wake_side_effect'])
+        already = tb.parse_roomexit_state('\n'.join(roomexit_state_lines(wake_bit=True, mode1_active=True)))
+        ev_already = tb.judge_room_wake_evidence(ROOM_SETTLED_UI, ROOM_SETTLED_UI, already, already, receipt)
+        self.assertFalse(ev_already['ok'])
+        self.assertTrue(ev_already['idempotent_already_awake'])
 
     def test_disposable_checkpoint_integrity_preflight(self):
         import dsresign
@@ -488,6 +576,37 @@ class FakeScenariosAndMutants(unittest.TestCase):
         self.assertEqual(report['outcome'], 'passed')
         self.assertTrue(report['live_verified'])
         self.assertTrue(report['room_wake']['evidence']['listener_changed'])
+
+    def test_wake_bit_transition_alone_verifies_without_a_ui_transition(self):
+        # The in-room call can only change the record's +0xa8 bit; a 0 -> 1 transition is the real side effect.
+        w = titleboot_world(fac_id=0x4d, wake_bit_initial=False, roomwake_result='bit')
+        report, code = run_smoke('titleboot', w, env={'TITLEBOOT_SAVE_CHECK': '0', 'TITLEBOOT_ROOM_ID': '77'})
+        self.assertEqual(code, 0, report.get('error'))
+        self.assertTrue(report['live_verified'])
+        self.assertTrue(report['room_wake']['evidence']['wake_bit_set'])
+        self.assertFalse(report['room_wake']['evidence']['left_settled_room'])
+
+    def test_already_awake_active_room_is_idempotent_and_stops_before_any_write(self):
+        w = titleboot_world(fac_id=0x4d, wake_bit_initial=True, mode1_active_initial=True, roomwake_result='noop')
+        report, code = run_smoke('titleboot', w, env={'TITLEBOOT_SAVE_CHECK': '0', 'TITLEBOOT_ROOM_ID': '77'})
+        self.assertEqual(code, 0, report.get('error'))
+        self.assertEqual(report['outcome'], 'skipped')
+        self.assertFalse(report['live_verified'])
+        self.assertEqual(report['room_wake']['gate']['code'], 'already_awake_and_active')
+        self.assertTrue(report['room_wake']['idempotent_already_awake'])
+        self.assertIn('Correct prerequisite', report['room_wake']['missing_prerequisite'])
+        self.assertEqual(self.roomwake_calls(w), [])
+        self.assertFalse(report['room_wake']['writes_performed'])
+
+    def test_unreadable_exact_room_record_stops_before_any_write(self):
+        w = titleboot_world(fac_id=0x4d, record_line=False)
+        report, code = run_smoke('titleboot', w, env={'TITLEBOOT_SAVE_CHECK': '0', 'TITLEBOOT_ROOM_ID': '77'})
+        self.assertEqual(code, 0, report.get('error'))
+        self.assertEqual(report['outcome'], 'skipped')
+        self.assertFalse(report['live_verified'])
+        self.assertEqual(report['room_wake']['gate']['code'], 'room_record_unreadable')
+        self.assertEqual(self.roomwake_calls(w), [])
+        self.assertFalse(report['room_wake']['writes_performed'])
 
     def test_named_save_and_logo_skip_only_with_unobservable_splash_skips_ui_compare(self):
         w = titleboot_world(splash_ui_s1=False)

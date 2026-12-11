@@ -31,8 +31,13 @@ Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|observe [on|
   next 1 from the page's `OnPageOn`, or state 1 and next 1 when the game ran its first update before the slot was
   patched; no settings-reset dialog) it does the game's own skip (`SetFocus` `0x141B4E7D0`, `PageFinished`
   `0x141B1EB60`) once. It never acts in the dialog (`2`) or logo (`3`, `5`, `6`, `7`) states.
-- **`roomwake ID`** calls `0x1433CA730` (sets the room record's wake bit and starts its flow); from the open world it
-  does not load the room (that needs the area change).
+- **`roomwake ID`** calls `0x1433CA730`: it finds the construction record by id (`0x2C57350`, the manager's id hash
+  first and its list only on a miss), sets the record's `+0xA8` bit 1 (the wake bit), and calls `0x3411C30`. That call
+  starts private-room flow mode 1 only while the mode record (`*(GF+0x10)+8`) is inactive; in a settled room mode 1 is
+  already active, so the call is idempotent for the flow and only the wake bit can change. An observable flow start
+  therefore needs mode 1 to be inactive, and from the open world the room still does not load (that needs the area
+  change). Read-only `roomexit_state` reports the exact record lookup, the `+0xA8` wake bit and mode 1 so an
+  already-awake idempotent call is distinguishable from a real wake.
 - **`title_flow` and `title_flow_apply`** coordinate players on the title screen (`TitleMenu`, `SaveDataLoadMenu`, and
   in-title confirmation dialogs) through `/coop/events` kind `titleflow` (`world/orderflags.h`):
   - **Server rules:** gated by `story_save=on` and `cargo=on` (off on `public` and `solo` presets); when the server has

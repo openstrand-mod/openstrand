@@ -233,6 +233,102 @@ Facility roomFacility(const discovery::Sampler& s,uint64_t base){
     return f;
 }
 namespace {
+// zlib crc32(0, id, 4): 0x1975790 hashes the four bytes of the id exactly as they are in memory.
+uint32_t crc32(const void* data,size_t n){
+    const uint8_t* p=static_cast<const uint8_t*>(data);
+    uint32_t c=0xffffffffu;
+    for(size_t i=0;i<n;++i){
+        c^=p[i];
+        for(int k=0;k<8;++k)c=(c>>1)^(0xedb88320u&uint32_t(0u-uint32_t(c&1u)));
+    }
+    return ~c;
+}
+// 0x1975790: the construction manager's id hash. -1 on a miss; `readable` false when its structures are not.
+int64_t hashIndex(const discovery::Sampler& s,uint64_t manager,uint32_t id,uint64_t& table,bool& readable){
+    readable=false;table=0;
+    if(!s.read(manager+HashTableOffset,&table,8))return -1;
+    if(!table){readable=true;return -1;}
+    uint32_t capacity=0;
+    if(!s.read(manager+HashMaskOffset,&capacity,4)||capacity<2||capacity>uint32_t(MaxHashBuckets))return -1;
+    readable=true;
+    const uint32_t mask=capacity-1u;
+    const uint32_t hash=crc32(&id,sizeof id)|0x80000000u;
+    const uint32_t start=hash&mask;
+    uint32_t at=start,word=0;
+    for(uint32_t steps=0;steps<capacity;++steps){
+        if(!s.read(table+uint64_t(at)*HashStride,&word,4)){readable=false;return -1;}
+        if(word&&int32_t(start)<int32_t(word&mask)){
+            at=(at+1)&mask;
+            if(at==start)return -1;
+            continue;
+        }
+        break;
+    }
+    if(!word)return -1;
+    for(uint32_t steps=0;steps<capacity;++steps){
+        if(int32_t(start)<int32_t(word&mask))return -1;
+        if(word==hash){
+            uint32_t key=0;
+            if(!s.read(table+uint64_t(at)*HashStride+8,&key,4)){readable=false;return -1;}
+            if(key==id)return int64_t(at);
+        }
+        at=(at+1)&mask;
+        if(at==start)return -1;
+        if(!s.read(table+uint64_t(at)*HashStride,&word,4)){readable=false;return -1;}
+        if(!word)return -1;
+    }
+    return -1;
+}
+}
+RoomRecord roomRecord(const discovery::Sampler& s,uint64_t base){
+    RoomRecord r;uint64_t manager=0,player=0;
+    if(read(s,base+PlayerSlot,player)&&player&&read(s,player+RoomFacilityId,r.id)){
+        r.recorded=r.id!=0xffffffff;
+    }else{
+        r.id=0xffffffff;
+    }
+    if(r.recorded&&read(s,base+FacilityManagerSlot,manager)&&manager){
+        uint64_t table=0;int64_t hit=hashIndex(s,manager,r.id,table,r.hash_readable);
+#ifdef MUTANT_ROOMEXIT_RECORD_HASH
+        hit=-1;   // pretend the id hash missed so only the list scan can find the record
+#endif
+        if(hit>=0){
+            r.lookup="hash";
+            // The native lookup returns this value even when it is zero: no list fallback after a hash hit.
+            if(read(s,table+uint64_t(hit)*HashStride+HashValueOffset,r.object))r.found=r.object!=0;
+        }else{
+            r.lookup="array";
+            int32_t count=0;uint64_t list=0;
+            if(read(s,manager+FacilityCount,count)&&count>0&&count<=MaxFacilities&&
+               read(s,manager+FacilityArray,list)&&list){
+                for(int32_t i=0;i<count;++i){
+                    uint64_t object=0;uint32_t id=0;
+                    if(!read(s,list+uint64_t(i)*8,object)||!object||!read(s,object+FacilityId,id))break;
+                    if(id==r.id){r.object=object;r.found=true;break;}
+                }
+            }
+        }
+    }
+    if(r.found){
+        r.object_id_readable=read(s,r.object+FacilityId,r.object_id);
+        r.id_matches=!r.object_id_readable||r.object_id==r.id;
+        r.flags_readable=read(s,r.object+0xa8,r.flags);
+#ifdef MUTANT_ROOMEXIT_RECORD_WAKE
+        r.flags_readable=true;r.wake_bit=true;   // never observe a clear wake bit
+#else
+        if(r.flags_readable)r.wake_bit=(r.flags&WakeBit)!=0;
+#endif
+    }
+    uint64_t flow=0,modes=0;
+    if(read(s,base+FlowSlot,flow)&&flow&&read(s,flow+0x10,modes)&&modes&&
+       read(s,modes+8,r.mode)&&r.mode){
+        if(read(s,r.mode+ModeActiveOffset,r.mode_active))r.mode_readable=true;
+        r.mode1_active=r.mode_readable&&(r.mode_active&1)!=0;
+        r.state_readable=read(s,r.mode+ModeStateOffset,r.mode_state);
+    }
+    return r;
+}
+namespace {
 // 0x2414450: the node and every child at state 3. -1 unreadable, 0 not yet, 1 loaded.
 int treeLoaded(const discovery::Sampler& s,uint64_t node,unsigned depth,unsigned& budget){
     if(!node||depth>MaxTreeDepth||!budget)return -1;
@@ -329,6 +425,16 @@ void state(const discovery::Sampler& s,uint64_t base,const ui::State& u,const Lo
         o<<"ROOMEXIT state room facility: id (P+0xfeb0) "<<value(global?global+RoomFacilityId:0,4)<<", actor handle (P+0xfeb4) "<<value(global?global+RoomFacilityHandle:0,4);
         if(f.found)o<<", object "<<hex(f.object)<<" type "<<unsigned(f.type)<<" area "<<f.area<<" at "<<f.at[0]<<","<<f.at[1]<<","<<f.at[2]<<" (roomexit's destination without X Y Z)";
         else o<<(f.recorded?", NOT in the construction list":", none recorded")<<" (roomexit needs X Y Z)";
+        log(o.str()+"\n");}
+    {const RoomRecord r=roomRecord(s,base);std::ostringstream o;
+        o<<"ROOMEXIT state room record: id (P+0xfeb0) "<<(r.recorded?hex(r.id):hex(uint64_t(0xffffffff)))
+         <<", lookup "<<r.lookup<<", object "<<(r.found?hex(r.object):"none")
+         <<(r.object_id_readable?" (id "+hex(r.object_id)+")":std::string())
+         <<", flags (+0xa8) "<<(r.flags_readable?hex(r.flags):"?")
+         <<", wake bit "<<(!r.flags_readable?"?":r.wake_bit?"1":"0")
+         <<", private-room mode (GF+0x10[1]) "<<(r.mode?hex(r.mode):"?")
+         <<", active "<<(r.mode_readable?hex(r.mode_active):"?")
+         <<", state (+0x70) "<<(r.state_readable?hex(r.mode_state):"?");
         log(o.str()+"\n");}
     log("ROOMEXIT state player data "+hex(global)+": busy (P+0x206d3) "+value(global?global+PlayerBusy:0,1)+" (bit 2 holds the game's own landing), +0x560e "
         +value(global?global+0x560e:0,1)+", +0x560f "+value(global?global+0x560f:0,2)+", +0x10380 "+value(global?global+0x10380:0,1)+", model table (P+0x207c8) "+value(global?global+0x207c8:0,8)+"\n");

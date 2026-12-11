@@ -76,6 +76,28 @@ constexpr int32_t MaxFacilities=65536;
 struct Facility { bool recorded=false,found=false;uint32_t id=0xffffffff,handle=0x1fffff;uint64_t object=0;uint8_t type=0;uint16_t area=0;Vec3 at{}; };
 Facility roomFacility(const discovery::Sampler&,uint64_t base);
 
+// ---- The room's construction record and the native wake (WakeupPrivateRoomStateById 0x33ca730) ----
+// 0x33ca730(id): obj = 0x2c57350(M = *(image+0x7bf4960), id); returns when obj is 0; else obj+0xa8 |= 2
+// (the construction request's +0x620 flag, the room's wake bit) and 0x3411c30(GF, obj). 0x2c57350 tries
+// the manager's id hash (M+0x572e28, capacity-1 at M+0x572e34, 0x18-byte entries, value +0x10) first and
+// scans the construction list (M+0x56a260 / M+0x56a258) only on a miss; a hash entry with a zero value does
+// NOT fall back to the list. 0x3411c30 starts private-room flow mode 1 only while its record
+// (*(GF+0x10)+8) has +0x14 bit 0 clear; in a settled room that bit is already set, so it returns at once.
+// The observer is read-only and reports the exact lookup path, the returned object's own id, the +0xa8 flags
+// and the mode state, so a no-op from an already-awake, already-active room is distinguishable from a real
+// wake-bit or mode transition (and a hash value that names a different object is not mistaken for the room).
+constexpr uint64_t WakeBit=2,ModeActiveOffset=0x14,ModeStateOffset=0x70,HashTableOffset=0x572e28,
+    HashMaskOffset=0x572e34,HashStride=0x18,HashValueOffset=0x10;
+constexpr int32_t MaxHashBuckets=1<<20;
+struct RoomRecord {
+    bool recorded=false,found=false,hash_readable=false,flags_readable=false,mode_readable=false,state_readable=false;
+    bool object_id_readable=false,id_matches=false;
+    uint32_t id=0xffffffff;const char* lookup="none";   // "hash", "array" or "none" (same paths as 0x2c57350)
+    uint64_t object=0;uint32_t object_id=0;uint32_t flags=0;bool wake_bit=false;
+    uint64_t mode=0;uint8_t mode_active=0;bool mode1_active=false;uint32_t mode_state=0;
+};
+RoomRecord roomRecord(const discovery::Sampler&,uint64_t base);
+
 // ---- The landing: what the game's own callers of the exit event do after it ----
 // The script nodes that send the event (0x33e5e80, 0x33e6430) wait until the flow's room mode is off (GF+0x58 bit 25),
 // the player's busy bit is clear (P+0x206d3 bit 2) and the loaded-scene tree is ready (0x2414450 on

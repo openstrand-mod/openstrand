@@ -955,10 +955,17 @@ copy 1 configures `auto_load="4 6"` with `skip_logos` off (the apply-off control
   The startup traces record the splash page on either copy, since the page can appear briefly before its first update.
 - **Private-room wake (`room_wake`)**: reuses `bosses_smoke.py`'s normal terminal room-entry pad staging on copy 1
   (`autosave6`) to reach settled `PrivateRoom+StayPrivateRoom` twice, then runs read-only `puppet.cargo roomexit_state`.
-  `roomwake ID` is called only when an explicit `TITLEBOOT_ROOM_ID` is pinned and matches the live `P+0xfeb0` facility
-  id found in the construction list (`0x2c57350`), and requires both `ROOM roomwake ID: called` and actual post-wake UI
-  and flow/listener transition evidence. Without a pinned matching room ID, it records the read-only census and exact
-  missing prerequisite, makes no write, and ends skipped (`live_verified: false`).
+  That read now includes the exact wake record: the same `0x2c57350` lookup `0x33ca730` uses (id hash `M+0x572e28`
+  first, construction list `M+0x56a260` only on a miss), the returned object's own id, the record's `+0xa8` wake bit,
+  and the private-room flow mode 1 record (`*(GF+0x10)+8`) with its `+0x14` active bit. `roomwake ID` requires a
+  pinned `TITLEBOOT_ROOM_ID` matching the live `P+0xfeb0` facility, the exact record found with a readable wake bit,
+  and a call that can change something:
+  either the bit is clear or mode 1 is inactive. An already-awake bit plus an active mode is the settled room's normal
+  state; `0x3411c30` returns at once there, so the call would be idempotent. The smoke records that exact missing
+  prerequisite (the correct live state is before the room mode starts; an area change is still needed, B3), makes no
+  write, and ends skipped. When allowed, it requires `ROOM roomwake ID: called` and a real side effect: wake bit
+  0 -> 1, mode 1 inactive -> active, leaving the room with a flow/listener transition, or settled open-world gameplay.
+  Unchanged already-awake state is never accepted as a wake.
 
 Switches: `TITLEBOOT_PARTS` (`named_save,logo_skip,room_wake`), `TITLEBOOT_BASELINE`, `TITLEBOOT_SAVE_S0`,
 `TITLEBOOT_SAVE_S1`, `TITLEBOOT_SAVE_CHECK`, `TITLEBOOT_ROOM_ID`, `TITLEBOOT_ROOM_ENTRY`, `TITLEBOOT_ROOM_SUB`,

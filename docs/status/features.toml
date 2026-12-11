@@ -280,7 +280,7 @@ status = "In development"
 record = "docs/VERIFICATION.md#shared-title-screen-continue-and-load-gate"
 next = "live-test"
 task = "Verify synchronized New Game, splash skip and private-room wake. Both named saves landed at their expected positions, and manual New Game verified native accept and world entry on the observed title instance."
-test = "Setup: a test copy with `auto_load` set to `0 0` and `skip_logos` on. Do: launch, wait for the named save and use `roomwake ID` in the corresponding private room. Expect: boot-logo skip and named save load in the log, then the room wake flow."
+test = "Setup: a test copy with `auto_load` set to `0 0` and `skip_logos` on. Do: launch, wait for the named save, enter the private room, read the exact `0x2c57350` room record with `roomexit_state`, then call `roomwake ID` when `+0xa8` bit 1 is clear or private-room mode 1 is inactive. Expect: boot-logo skip and named save load in the log, then a real wake side effect (wake bit 0 -> 1 or mode 1 inactive -> active); an already-awake active room is idempotent and is not counted."
 needs = "game"
 
 [[feature]]
