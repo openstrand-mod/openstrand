@@ -575,7 +575,14 @@ parameter 43 on the exact boarded actor, with 460 feeds and zero write failures 
 Its binding cleared after release. When the disposable passenger's game received a native checkpoint
 request, the mod recorded `PASSENGER off: the game is saving` before the save watcher recorded the new
 autosave with the request and pending type clear. Both copies passed isolation and fault checks, and the
-original saves matched. A stable post-release feed readback and reloading the checkpoint remain open.
+original saves matched.
+
+**2026-12-12, live, two copies on one PC.** With native truck boarding, the camera used parameter 43
+on the exact boarded actor and recorded 474 seated feeds with zero write failures. A lab-requested
+native checkpoint reached pending type 4. The save guard released the rider once before the new
+autosave appeared. After release, the feed count held at 530 and the camera binding cleared. Both
+copies passed isolation and fault checks, and the original saves matched. Pause-menu saves,
+unprompted autosaves and the rider's position after reloading remain open.
 
 
 ### Other players' sound and voice
@@ -829,7 +836,12 @@ native gate. The guest's Continue was refused while the host held the gate and r
 release. Both games read Order 14 (native key 120) under way. One copy claimed it, the other reported
 following the named holder, and the server returned that holder's claim. After the holder stopped and
 its lease expired, the follower claimed Order 14. Both copies passed fault and isolation checks, and the
-original saves matched. The followed-cutscene wide lock awaits a checkpoint with that trigger.
+original saves matched.
+
+**2026-12-12, live, Order 16.** The host reached the arrival cutscene trigger after the area streamed.
+The follower started the same scene through its play fact and restored the fact. Both games recorded
+completion and catcher spawn. The follower's own trigger stayed unset. Its UI still showed the
+cutscene and boss-battle flags after completion, and the wide lock never opened.
 
 ### Shared order timers
 
@@ -847,6 +859,13 @@ the two event ages were 0 and 1 s. Neither game issued a difference warning. One
 was relayed to the visitor, whose log recorded the line while subtitle apply was off. Both copies
 passed fault and isolation checks, and the original saves matched. A different-difficulty pair
 and native subtitle playback remain open.
+
+### Gear looks and BB pod lighting
+
+**2026-12-12, live, two copies on one PC.** With gear-look apply off, both games twice read stable
+appearance snapshots from the matched partner bodies. Both received fresh would-apply receipts and
+recorded zero native writes. Isolation and fault checks passed, and the original saves matched.
+Native appearance changes and BB lighting under stress remain open.
 
 ### Story fact mirror reads
 
@@ -1311,7 +1330,18 @@ constructor and page-init value: `DSUITitleMenuFunction::ctor_impl` (`0x326F220`
 a held or unknown input lock, and an accept latched on the observed instance; a stale `ng_lock_seen`
 from an earlier title instance no longer blocks. The explicit one-shot `titleflow direct [NONCE]`
 lab path and a MinGW vectored-exception guard were built and cross-compiled. Unit and mutant checks
-pass; no game was launched, so the live direct call is still unverified.
+passed.
+
+**2026-12-12, live, two copies on one PC, authenticated session owner.** The guest received the host's
+New Game directive and stayed unready at the title screen. The host's explicit lab call dispatched at
+the native font-size panel. The observer latched input lock and start type 1 on the same title instance.
+The host entered the world 1,127 ms after the call. Both copies passed isolation and fault checks,
+and the original saves matched. Paired dispatch and automatic New Game remain open.
+
+**2026-12-12, live, private room at facility 105.** The native lookup returned the construction
+record for the occupied room. The room's wake flag was already set and private-room flow mode 1
+was already active. The acceptance guard left the wake command disarmed. Both copies passed
+isolation and fault checks, and the original saves matched. A native wake transition remains open.
 
 <a id="the-real-launchers-configuration"></a>
 ### The real launcher's configuration (2026-11-10)
