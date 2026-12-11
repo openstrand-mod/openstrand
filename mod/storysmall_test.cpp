@@ -73,6 +73,41 @@ struct NewGameFake {
     mod::discovery::Sampler sampler(){mod::discovery::Sampler s([this](uint64_t a,void* p,size_t n){return read(a,p,n);},base);s.sections={{base,0x4000000,true}};return s;}
 };
 
+// The pinned boot-splash update site (vtable 0x3E94988 slot 14): the slot must hold vfunc_14 0x3278770 and the function's
+// prologue must match. Unknown reads return false so a mistaken read is refused, never accepted.
+struct SplashFake {
+    uint64_t base=0x140000000;
+    uint64_t slotValue=0;   // 0: the pinned update
+    std::vector<uint8_t> prologue{0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x30};
+    bool readable=true;
+    bool read(uint64_t at,void* out,size_t n){
+        if(!readable)return false;
+        if(at==base+mod::titleflow::SplashVtableRva+mod::titleflow::SplashSlot*8){
+            const uint64_t v=slotValue?slotValue:base+mod::titleflow::SplashUpdateRva;
+            if(n>8)return false;
+            std::memcpy(out,&v,n);return true;}
+        if(at==base+mod::titleflow::SplashUpdateRva){
+            if(n>prologue.size())return false;
+            std::memcpy(out,prologue.data(),n);return true;}
+        std::memset(out,0xcc,n);return true;
+    }
+    mod::discovery::Sampler sampler(){
+        mod::discovery::Sampler s([this](uint64_t a,void* p,size_t n){return read(a,p,n);},base);
+        s.sections={{base,0x4000000,true}};return s;}
+};
+
+static void splash(){
+    using namespace mod::titleflow;
+    // The pinned site: vtable 0x3E94988 slot 14 -> vfunc_14 0x3278770 and its exact prologue.
+    {SplashFake f;auto s=f.sampler();CHECK(verifySplash(s).empty());}
+    // A different slot value is refused (a moved vtable or another function).
+    {SplashFake f;f.slotValue=f.base+0x123456;auto s=f.sampler();CHECK(verifySplash(s).find("vtable differs")!=std::string::npos);}
+    // The right slot value with a moved function body is refused too (the prologue pin).
+    {SplashFake f;f.prologue[0]=0x4c;auto s=f.sampler();CHECK(verifySplash(s).find("prologue differs")!=std::string::npos);}
+    // Unreadable memory is never mistaken for the pinned site.
+    {SplashFake f;f.readable=false;auto s=f.sampler();CHECK(!verifySplash(s).empty());}
+}
+
 static void title(){
     using namespace mod::titleflow;
     auto a=parse("3 12");CHECK(a&&a->type==3&&a->index==12);
@@ -661,4 +696,4 @@ static void titleNewGameAdapter(){
      const auto v2=lab.dispatch(in,[&](uint64_t){++calls;return true;});
      CHECK(!v2.allow&&v2.abort==NewGameAbort::LabProofUsed&&calls==1);}
 }
-int main(){title();titleObserve();titleNewGameObserve();titleNewGameAdapter();titleGate();titleDetour();titleCoordinator();titleEpoch();match();subs();std::puts(failures?"storysmall FAILED":"storysmall ok");return failures?1:0;}
+int main(){splash();title();titleObserve();titleNewGameObserve();titleNewGameAdapter();titleGate();titleDetour();titleCoordinator();titleEpoch();match();subs();std::puts(failures?"storysmall FAILED":"storysmall ok");return failures?1:0;}

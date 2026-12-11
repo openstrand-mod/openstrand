@@ -465,8 +465,13 @@ std::string adapterStatusText(bool disposableOptIn,const NewGameDispatchVerdict&
 // WakeupPrivateRoomStateById(id): sets the room record's wake bit and starts its flow. From the open world it does not load the room.
 std::string verifyRoom(const discovery::Sampler&);
 bool roomWake(const discovery::Sampler&,uint32_t id);
+// The pinned boot-splash update site (build 13300582, read-only): vtable 0x3E94988 slot 14 holds vfunc_14 0x3278770 and
+// its prologue is pinned too, so a moved function is refused as well as a different slot value. Empty when both match,
+// else why not. Cross-platform so the game-free tests drive the same check.
+std::string verifySplash(const discovery::Sampler&);
 // The boot logos: the splash page's update (vtable slot 14) skips them once from the pre-logo step (state 0, or state 1
-// when the game's first update ran before the slot was patched) when `skip_logos` is on.
+// when the game's first update ran before the slot was patched) when `skip_logos` is on. Installed at startup (Runtime::init,
+// before the game's first frame) so the page-on state 0 is not missed; `installSkipLogos` stays idempotent for a later retry.
 std::string installSkipLogos(discovery::Sampler&);   // "" installed; else why not. Idempotent.
 bool skipLogosInstalled();
 std::string skipLogosReceipt();                       // empty until the native splash update makes its decision

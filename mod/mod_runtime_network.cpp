@@ -82,6 +82,18 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
              const auto why=mod::mulepool::install(*sampler,want,wrote);
              note(why.empty()?("MULEPOOL actor pool "+std::to_string(wrote)+(wrote!=256?" (patched at start-up; the game's registry bounds it to "+std::to_string(mod::mulepool::Max)+")":" (the game's)")+"\n").c_str()
                              :("MULEPOOL actor pool left at 256: "+why+"\n").c_str());}
+#ifdef _WIN32
+            // skip_logos: patch the boot-splash update slot at the earliest safe point, before the game's frame loop. The
+            // first game-thread tick runs after that frame's UI update, so installing there always missed the page-on
+            // state 0 (the observed first receipt was state 1) and, when auto_load finished the splash in the same tick,
+            // could miss every splash update. Only the pinned static vtable slot is written (one atomic 8-byte store,
+            // no loader API); the splash page does not exist yet, so no game thread reads the slot.
+            if(config.skipLogos){
+                const auto why=mod::titleflow::installSkipLogos(*sampler);
+                if(why.empty()){ssSplashTried=true;note("TITLE boot-logo skip installed\n");}
+                else note(("TITLE boot-logo skip startup install deferred: "+why+"\n").c_str());
+            }
+#endif
             vehicleCommand=path.parent_path()/"puppet.vehicle";storyFolder=path.parent_path();storyCommand=path.parent_path()/"puppet.story";storyViewCommand=path.parent_path()/"puppet.storyview";
             vehicleMonitor=std::make_unique<mod::vehicle::Monitor>(*sampler);
             environmentCommand=path.parent_path()/"puppet.environment";

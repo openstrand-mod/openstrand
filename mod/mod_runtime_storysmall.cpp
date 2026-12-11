@@ -14,6 +14,7 @@ namespace mod_runtime {
         if(!sampler||!config.gameThread||!dispatchVerified)return;
         const double t=double(now);
         // The title: the boot logos once (the splash exists only before the title), the named save slot like auto_continue does.
+        // skip_logos is normally installed in Runtime::init, before the game's first frame; this is the retry if that was refused.
         if(config.skipLogos&&!ssSplashTried){ssSplashTried=true;auto why=mod::titleflow::installSkipLogos(*sampler);note(why.empty()?"TITLE boot-logo skip installed\n":("TITLE boot-logo skip not installed: "+why+"\n").c_str());}
         if(config.skipLogos&&!ssSplashReported){
             const auto receipt=mod::titleflow::skipLogosReceipt();

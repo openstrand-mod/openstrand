@@ -27,10 +27,13 @@ Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|observe [on|
 - **`auto_load`** calls the game's title load `0x142624A70(app, type, index)` with the static application object
   `image+0x7BE6330` (only while `GameModule` at `image+0x7BE6318` is null, matching `Application_sExportedContinueLastSave`
   `0x142642A00`) every 2 s from 5 s after start until the porter is in the world.
-- **`skip_logos`** patches the splash page's update (vtable `0x3E94988` slot 14): in the pre-logo step (state 0 and
-  next 1 from the page's `OnPageOn`, or state 1 and next 1 when the game ran its first update before the slot was
-  patched; no settings-reset dialog) it does the game's own skip (`SetFocus` `0x141B4E7D0`, `PageFinished`
-  `0x141B1EB60`) once. It never acts in the dialog (`2`) or logo (`3`, `5`, `6`, `7`) states.
+- **`skip_logos`** patches the splash page's update (vtable `0x3E94988` slot 14, pinned to `vfunc_14`
+  `0x3278770` and its prologue): in the pre-logo step (state 0 and next 1 from the page's `OnPageOn`, or state 1 and
+  next 1 when the game ran its first update before the slot was patched; no settings-reset dialog) it does the game's
+  own skip (`SetFocus` `0x141B4E7D0`, `PageFinished` `0x141B1EB60`) once. It never acts in the dialog (`2`) or logo
+  (`3`, `5`, `6`, `7`) states. The slot is patched at startup (`Runtime::init`, before the game's first frame) so state 0
+  is caught; installing from the first game-thread tick runs after that frame's UI update and is always at least one
+  update late. A refused startup install is retried on the first game-thread tick.
 - **`roomwake ID`** calls `0x1433CA730`: it finds the construction record by id (`0x2C57350`, the manager's id hash
   first and its list only on a miss), sets the record's `+0xA8` bit 1 (the wake bit), and calls `0x3411C30`. That call
   starts private-room flow mode 1 only while the mode record (`*(GF+0x10)+8`) is inactive; in a settled room mode 1 is

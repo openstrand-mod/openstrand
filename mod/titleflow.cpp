@@ -1058,6 +1058,24 @@ bool buildLoadDetour(codepatch::Group& group,codepatch::Memory& memory,codepatch
     return true;
 }
 
+std::string verifySplash(const discovery::Sampler& s){
+    if(!s.base)return "the game image is unknown";
+#ifndef MUTANT_TITLEFLOW_SPLASH_SLOT
+    const uint64_t at=s.base+SplashVtableRva+SplashSlot*8;
+    uint64_t vt=0;
+    if(!s.read(at,&vt,8))return "the splash page's vtable could not be read";
+    if(vt!=s.base+SplashUpdateRva)return "the splash page's vtable differs";
+#endif
+    // DSUISplashScreenMenuFunction::vfunc_14 prologue (build 13300582): mov [rsp+0x10],rbx; push rdi; sub rsp,0x30.
+    static const uint8_t prologue[10]={0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x30};
+#ifndef MUTANT_TITLEFLOW_SPLASH_PIN
+    std::vector<uint8_t> got(sizeof prologue);
+    if(!s.read(s.base+SplashUpdateRva,got.data(),got.size()))return "the splash update prologue could not be read";
+    if(std::memcmp(got.data(),prologue,sizeof prologue)!=0)return "the splash update prologue differs";
+#endif
+    return {};
+}
+
 #ifdef _WIN32
 namespace {
 std::atomic<bool> installed{false};std::atomic<uint32_t> splashObservation{0};
@@ -1330,9 +1348,9 @@ NewGameDispatchInput buildLiveNewGameDispatchInput(const discovery::Sampler& s,c
 bool roomWake(const discovery::Sampler& s,uint32_t id){if(!verifyRoom(s).empty())return false;reinterpret_cast<void(*)(uint32_t)>(s.base+RoomWakeRva)(id);return true;}
 std::string installSkipLogos(discovery::Sampler& s){
     if(installed.load())return {};
-    uint64_t vt=0;const uint64_t at=s.base+SplashVtableRva+SplashSlot*8;
-    if(!s.read(at,&vt,8)||vt!=s.base+SplashUpdateRva)return "the splash page's vtable differs";
+    if(auto why=verifySplash(s);!why.empty())return why;
     imageBase=s.base;
+    const uint64_t at=s.base+SplashVtableRva+SplashSlot*8;
     std::string why;
     if(!splashGroup.apply({codepatch::slot("splash update",at,reinterpret_cast<uint64_t>(&stubSplash),s.base+SplashUpdateRva)},why))return why;
     installed=true;return {};
