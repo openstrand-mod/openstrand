@@ -122,6 +122,24 @@ terminal's native store/retrieve pad route is not established, so no UI action i
 called. Game-free checks: `make -C mod vehicleextra-test` (23 mutants) and `garage_accept.py --dry`;
 `tools/dskit/tests/test_garage_accept.py` covers the reader, comparison and pin checks.
 
+### Native store/retrieve acceptance
+
+`tools/dskit/kit/garage_native.py` is the bounded, cold, disposable recipe for the terminal route; it is authored
+and game-free tested, not yet run live. It reuses the
+Episode 3 garage truck, the confirmed Lake Knot terminal stance and walk-in tries, and the terminal first page's
+`Garage` row, and it requires the `Vehicle` sub-page identity (`menu=Vehicle`, sub-page `0x11`) before it reads a row.
+The Vehicle row labels and any confirmation popup are not pinned. With no `GARAGE_NATIVE_STORE_LABEL` and
+`GARAGE_NATIVE_RETRIEVE_LABEL` (and optional `_CONFIRM` values) the recipe does a bounded read-only discovery and
+reports a skip; it never presses ENTER in that sub-page. With a label it selects only a focused row whose whole shown
+text node equals it, and confirms only an exact dialog name, focus id or whole dialog-text node; anything else is
+cancelled with ESC. A stage passes only when the exact native menu identity and a before/after `garage_accept` receipt
+both pass: the known ep3-28h garage truck (a truck actor/body, `0x3e26790`) on the lift moving to the declared
+storing slot (store) or the storing slot moving to the lift (retrieve), with the bounded census check. A garage already
+in the stage's post-state is residual and a skip, never a
+pass, and an unreadable capture is unknown, never a pass. The recipe never calls the store export `0x2d6eea0` and
+never writes game memory; `--dry` prints the plan, the source pins and the fake-memory self-checks without Windows.
+Game-free checks: `tools/dskit/tests/test_garage_native.py`.
+
 ## Floating carriers in group play
 
 Configuration: `others_carts` (on in the launcher's group play).
