@@ -16,6 +16,10 @@ builder, coating spray, strand, ...) is REPORTED as the exact unsupported item/c
 other path is substituted. `HELD_SENDER_PAD` (pipe-separated pad lines) changes the draw for an item whose wheel
 position is known.
 
+`HELD_SHOTS=1` adds a D4 check while the equipped firearm and both bodies are still present. One copy fires through
+`pad.script`, and fresh per-copy counters must show capture, delivery and replay with no return echo. This measures the
+transport and replay call. Tracer alignment and native hit suppression require their own evidence.
+
 Stages:
   draw     both copies draw the handgun (existing exact wheel recipe); hard: the sender logs the transport readback.
   identity s1 must log the prop being made and hung; `held_read.py` must find the exact film-prop path on the right hand
@@ -62,6 +66,8 @@ DEFAULT_SENDER_PAD = ['key 1 1000', 'key 1 2000 mouse 3000 2400', 'key 1+LMB 300
 MAX_OFFSET_M = 1.5
 MAX_BODY_DIST_M = 2.0
 AWAY = ('1385.8', '247.3', '150')
+SHOT_PAD = ['key RMB 1500', 'key RMB+LMB 1300', 'key RMB 300', 'wait 500']
+SHOT_COUNTERS = re.compile(r'^SHOTS sent (\d+) heard (\d+) replayed (\d+) refused (\d+)\b', re.M)
 
 
 def expected_prop(item, cls):
@@ -89,15 +95,38 @@ def parse_garment(text, player):
     return int(found[-1]) if found else 0
 
 
+def shot_counters(text):
+    match = list(SHOT_COUNTERS.finditer(text))
+    return dict(zip(('sent', 'heard', 'replayed', 'refused'), map(int, match[-1].groups()))) if match else None
+
+
+def shot_transfer(before, after):
+    if not all(row is not None for row in (*before, *after)):
+        return None
+    sender, receiver = ({key: a[key] - b[key] for key in b} for b, a in zip(before, after))
+    if any(value < 0 for row in (sender, receiver) for value in row.values()):
+        return None
+    return {
+        'sender': sender,
+        'receiver': receiver,
+        'matched': sender['sent'] > 0 and sender['sent'] == receiver['heard'] == receiver['replayed'],
+        'no_echo': sender['heard'] == sender['replayed'] == receiver['sent'] == 0,
+        'no_refusal': sender['refused'] == receiver['refused'] == 0,
+    }
+
+
 def run():
     live = Live('held', __import__('sys').argv[1], 48027)
     runtime, mods, originals = live.runtime, live.mods, live.originals
     check, report, ds, log = live.check, live.report, live.ds, live.log
     sender, receiver = 0, 1
     sender_id, receiver_id = 201, 202
+    shots = os.environ.get('HELD_SHOTS') == '1'
 
     def configure(c, slot):
         c.update(others_gear=True, others_held=True, others_carry=4, others_held_apply=(slot == receiver))
+        if shots:
+            c.update(shot_sync=True, hostile=False, puppet_probe=True)
 
     def pad(slot, lines):
         return live.pad_done(slot, lines, timeout=60)
@@ -114,6 +143,7 @@ def run():
         return until(lambda: re.search(r'OTHERS near 1 connected 1 bodies made 1 shown 1', log(slot)[mark:]), 90, 2)
 
     report['sender_pad'] = sender_pad()
+    report['shots_requested'] = shots
     sending = report['sender_transport'] = None
     try:
         live.setup(configure)
@@ -136,6 +166,32 @@ def run():
                     resource=('ds/entities/weapons/' + item) if item not in ('other', '-') else item + ' (' + cls + ')',
                     why='no film prop in held.cpp for this item/class; no path is substituted')
                 live.skip('film_prop_resource', f'{item} ({cls}): no film prop; reported, not substituted')
+
+        if shots:
+            live.require('shots_firearm_equipped', cls in ('handgun', 'long gun') and item not in ('-', 'other'))
+
+            def baseline_shot_counters():
+                current = [shot_counters(log(s)) for s in live.slots]
+                return current if all(current) else None
+
+            before = until(baseline_shot_counters, 45, .5)
+            report['shot_counters_before'] = before
+            live.require('shots_baseline_read', bool(before))
+            marks = {s: len(log(s)) for s in live.slots}
+            pad_result = pad(sender, SHOT_PAD)
+            report['shot_pad_result'] = pad_result
+            live.require('shots_pad_finished', (pad_result or '').startswith('PAD script finished'))
+
+            def fresh_shot_transfer():
+                after = [shot_counters(log(s)[marks[s]:]) for s in live.slots]
+                flow = shot_transfer(before, after)
+                report['shot_transfer'] = flow
+                return flow if flow and flow['matched'] else None
+
+            transfer = until(fresh_shot_transfer, 70, .5)
+            live.require('shots_capture_delivery_and_replay', bool(transfer))
+            live.check('shots_no_return_echo', transfer['no_echo'])
+            live.check('shots_no_refusals', transfer['no_refusal'])
 
         if expected is not None:
             with live.stage('identity'):

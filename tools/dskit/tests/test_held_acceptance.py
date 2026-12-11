@@ -114,6 +114,20 @@ class Props(unittest.TestCase):
         self.assertEqual(smoke.parse_garment(rows, 202), 0)
         self.assertEqual(smoke.parse_garment(rows, 203), 0)
 
+    def test_shot_receipts_require_fresh_matched_replay_and_detect_echo(self):
+        smoke = load_held_smoke()
+        baseline = smoke.shot_counters('SHOTS sent 0 heard 0 replayed 0 refused 0; hits dropped 0\n')
+        sender = smoke.shot_counters('SHOTS sent 1 heard 0 replayed 0 refused 0 dupes 0\n')
+        receiver = smoke.shot_counters('SHOTS sent 0 heard 1 replayed 1 refused 0 dupes 0\n')
+        self.assertIsNone(smoke.shot_transfer([baseline, baseline], [sender, None]))
+        self.assertFalse(smoke.shot_transfer([baseline, baseline], [baseline, baseline])['matched'])
+        self.assertFalse(smoke.shot_transfer([baseline, baseline], [sender, dict(receiver, replayed=0)])['matched'])
+        good = smoke.shot_transfer([baseline, baseline], [sender, receiver])
+        self.assertTrue(good['matched'] and good['no_echo'] and good['no_refusal'])
+        self.assertFalse(smoke.shot_transfer([baseline, baseline], [sender, dict(receiver, sent=1)])['no_echo'])
+        self.assertFalse(smoke.shot_transfer([baseline, baseline], [sender, dict(receiver, refused=1)])['no_refusal'])
+        self.assertIsNone(smoke.shot_transfer([sender, receiver], [baseline, baseline]))
+
 
 class Reader(unittest.TestCase):
     def test_hand_and_prop_classification(self):
