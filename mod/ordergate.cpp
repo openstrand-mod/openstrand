@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstring>
 #include <mutex>
+#include <sstream>
 #include <stdexcept>
 #ifdef _WIN32
 #include "providers.h"
@@ -139,7 +140,7 @@ namespace {
 std::mutex viewLock;std::shared_ptr<const View> view;
 std::atomic<double> wideUntil{0};
 std::mutex ringLock;std::vector<Refusal> ring;
-std::atomic<uint64_t> nChecked{0},nRefused{0},nWide{0},nHeld{0};
+std::atomic<uint64_t> nChecked{0},nRefused{0},nWide{0},nHeld{0},nAllowedStory{0},nOwn{0},nNotStory{0};
 constexpr size_t RingMax=64;
 }
 void publish(std::shared_ptr<const View> v){std::lock_guard<std::mutex> g(viewLock);view=std::move(v);}
@@ -149,23 +150,58 @@ Verdict check(Call call,uint64_t mission,double nowMs){
     std::shared_ptr<const View> v;{std::lock_guard<std::mutex> g(viewLock);v=view;}
     Input in;in.call=call;
     in.own=bypassHere()>0;
-    if(!v)return decide(in);   // no view yet: shared story is not known to be on
-    in.sharing=v->sharing;in.me=v->me;
-    auto k=v->kinds.find(mission);in.kind=k==v->kinds.end()?Kind::None:k->second;
-    auto h=v->holders.find(mission);in.holder=h==v->holders.end()?0:h->second;
-    const double until=wideUntil.load();
-    in.wide=until>0&&nowMs<until;
+    if(v){
+        in.sharing=v->sharing;in.me=v->me;
+        auto k=v->kinds.find(mission);in.kind=k==v->kinds.end()?Kind::None:k->second;
+        auto h=v->holders.find(mission);in.holder=h==v->holders.end()?0:h->second;
+        const double until=wideUntil.load();
+        in.wide=until>0&&nowMs<until;
+    }
     const Verdict r=decide(in);
     if(!r.allow){
         nRefused.fetch_add(1);if(r.why==Why::Wide)nWide.fetch_add(1);if(r.why==Why::Held)nHeld.fetch_add(1);
         std::lock_guard<std::mutex> g(ringLock);
         if(ring.size()<RingMax)ring.push_back({mission,call,r.why,in.holder,in.kind,nowMs});
+    }else{
+        if(r.why==Why::Own)nOwn.fetch_add(1);
+        else if(r.why==Why::NotStory)nNotStory.fetch_add(1);
+        else if(in.kind!=Kind::None){
+#ifndef MUTANT_ORDERGATE_COUNT_STORY
+            nAllowedStory.fetch_add(1);
+#endif
+        }
     }
     return r;
 }
 std::vector<Refusal> takeRefusals(){std::lock_guard<std::mutex> g(ringLock);return std::exchange(ring,{});}
-Counts counts(){return {nChecked.load(),nRefused.load(),nWide.load(),nHeld.load()};}
-void resetCounts(){nChecked=0;nRefused=0;nWide=0;nHeld=0;}
+Counts counts(){return {nChecked.load(),nRefused.load(),nWide.load(),nHeld.load(),nAllowedStory.load(),nOwn.load(),nNotStory.load()};}
+void resetCounts(){nChecked=0;nRefused=0;nWide=0;nHeld=0;nAllowedStory=0;nOwn=0;nNotStory=0;}
+std::string statusLine(const Status& s){
+    const long long left=s.wideOn&&s.wideLeftMs>0?static_cast<long long>(std::llround(s.wideLeftMs)):0ll;
+    std::ostringstream o;
+    o<<"on="<<(s.on?1:0)<<" apply="<<(s.apply?1:0)<<" installed="<<(s.installed?1:0)<<" sharing="<<(s.sharing?1:0)
+     <<" wide_s="<<s.wideSeconds<<" wide_on="<<(s.wideOn?1:0)<<" wide_left_ms="<<left
+     <<" opened="<<s.opened<<" extended="<<s.extended<<" suspended="<<s.suspended
+     <<" checked="<<s.counts.checked<<" story_allowed="<<s.counts.allowedStory
+     <<" own="<<s.counts.own<<" not_story="<<s.counts.notStory
+     <<" refused="<<s.counts.refused<<" wide_refused="<<s.counts.wide<<" held_refused="<<s.counts.held
+     <<" holding="<<s.holding;
+    return o.str();
+}
+std::string wideOpenedLine(int seconds,const char* cutscene,bool detoursInstalled,bool sharing){
+    const std::string name=(cutscene&&*cutscene)?cutscene:"unknown";
+    if(!sharing)return "wide lock not opened after followed cutscene "+name+" (shared story is off)";
+    if(seconds<=0)return "wide lock not opened after followed cutscene "+name+" (order_gate_wide_s=0)";
+    return "wide lock opened for "+std::to_string(seconds)+" s after followed cutscene "+name+(detoursInstalled?"":" (detours off: order_gate_apply)");
+}
+std::string wideClosedLine(const Wide& w,const Counts& c){
+    std::ostringstream o;
+    o<<"wide lock closed (checked="<<c.checked<<" story_allowed="<<c.allowedStory
+     <<" own="<<c.own<<" not_story="<<c.notStory
+     <<" refused="<<c.refused<<" wide="<<c.wide<<" held="<<c.held
+     <<" extended="<<w.extended()<<" suspended="<<w.suspended()<<")";
+    return o.str();
+}
 
 // ---- The game ------------------------------------------------------------------------------------------------------------------
 const codepins::Table& pins(){

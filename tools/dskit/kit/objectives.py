@@ -1,6 +1,6 @@
 """Native Windows, read-only: one order's objective state, or named facts.
 Usage: objectives.py PID [mission=0x7f]
-       objectives.py PID [fact=NAME ...] [factfile=CORE_PATH] [facts=order16]
+       objectives.py PID [--json] [fact=NAME ...] [factfile=CORE_PATH] [facts=order16]
 Prints the mission-system entry (state/mask/flags, DSMissionInfo 0xa0 bytes in the arrays at image+0x7c0aff8
 +0x108/+0x110/+0x118), the mission resource's ProgressFact, every BooleanFact/IntegerFact the order's mission graph
 exposes, and the todo nodes' display/state facts. Fact values come from the game's global FactDatabase
@@ -20,7 +20,7 @@ Fact_M127_RecycleCrystalWarning): true means the terminal will answer "You have 
 objectives..." when crystals are recycled (DSUIDeviceBaggageMenuDataSourceResource.Dialog_RecycleCrystal). This
 reader prints it beside GoToBTArea, BloodGrenadeGazerKill, GazerKillComplete, progress and RecycleCrystal, and the
 four m00127_todo_0N_StateFact integers, so a live run shows which objective is still missing. Nothing here writes."""
-import ctypes, ctypes.wintypes as w, struct, sys
+import ctypes, ctypes.wintypes as w, json, struct, sys
 
 MISSION_SYSTEM = 0x7c0aff8          # *(image+...) = DSMissionSystem
 FACT_DATABASE = 0x5794720           # *(image+...) = FactDatabase object
@@ -176,16 +176,29 @@ def core_facts(path):
     return None
 
 
+def read_named_facts(rd, q, u32, db, ctx_key, names):
+    """Read static-table facts without printing; returns (facts_by_name, unknown_names)."""
+    facts, unknown = {}, []
+    for name in names:
+        row = FACTS.get(name)
+        if row is None:
+            unknown.append(name)
+            continue
+        uuid, default, integer, persistent = row
+        value, where = fact_value_raw(rd, q, u32, db, ctx_key, parse_uuid(uuid), default, integer)
+        facts[name] = dict(value=value, where=where, uuid=uuid, integer=integer, persistent=persistent, default=default)
+    return facts, unknown
+
+
 def show_named(rd, q, u32, db, ctx_key, name):
     """Print one static-table fact; False when NAME is not in the table."""
-    row = FACTS.get(name)
-    if row is None:
+    facts, unknown = read_named_facts(rd, q, u32, db, ctx_key, [name])
+    if unknown:
         print(' unknown fact %s (not in the static table; try facts=order16 or factfile=CORE_PATH)' % name)
         return False
-    uuid, default, integer, persistent = row
-    value, where = fact_value_raw(rd, q, u32, db, ctx_key, parse_uuid(uuid), default, integer)
+    row = facts[name]
     print(' %-62s %s = %-3s (%s, %s, default %d)' %
-          (name, uuid, value, where, 'persistent' if persistent else 'non-persistent', default))
+          (name, row['uuid'], row['value'], row['where'], 'persistent' if row['persistent'] else 'non-persistent', row['default']))
     return True
 
 
@@ -199,9 +212,10 @@ def rstr(rd, q, addr):
 
 def main():
     if len(sys.argv) < 2 or sys.argv[1] in ('-h', '--help'):
-        print('usage: objectives.py PID [mission=0x7f] [fact=NAME ...] [factfile=CORE_PATH] [facts=order16]')
+        print('usage: objectives.py PID [--json] [mission=0x7f] [fact=NAME ...] [factfile=CORE_PATH] [facts=order16]')
         return 2
     pid = int(sys.argv[1])
+    json_mode = '--json' in sys.argv[2:]
     want = next((int(a.split('=', 1)[1], 0) for a in sys.argv[2:] if a.startswith('mission=')), 0x7f)
     fact_names = [a.split('=', 1)[1] for a in sys.argv[2:] if a.startswith('fact=')]
     fact_files = [a.split('=', 1)[1] for a in sys.argv[2:] if a.startswith('factfile=')]
@@ -217,30 +231,51 @@ def main():
     def u8(a): b = rd(a, 1); return b[0] if b else 0
     mods = (ctypes.c_void_p * 1024)(); need = w.DWORD(); ps.EnumProcessModulesEx(h, mods, ctypes.sizeof(mods), ctypes.byref(need), 3); base = mods[0]
     S = q(base + MISSION_SYSTEM); db = q(base + FACT_DATABASE); ctx_key = rd(base + FACT_GLOBAL_CONTEXT, 16)
-    print('mission system %x fact database %x' % (S, db))
-    if len(ctx_key) != 16 or not db: print('warning: fact database or global context unreadable; values fall back to DefaultValue')
+    if not json_mode:
+        print('mission system %x fact database %x' % (S, db))
+        if len(ctx_key) != 16 or not db: print('warning: fact database or global context unreadable; values fall back to DefaultValue')
     if fact_names or fact_files or fact_presets:
-        wanted = list(fact_names); bad = False
+        wanted = list(fact_names); bad_presets = []; bad_cores = []
         for preset in fact_presets:
             if preset not in PRESETS:
-                print('unknown facts preset %s (known: %s)' % (preset, ', '.join(sorted(PRESETS)))); bad = True
+                bad_presets.append(preset)
+                if not json_mode:
+                    print('unknown facts preset %s (known: %s)' % (preset, ', '.join(sorted(PRESETS))))
             else:
                 wanted.extend(PRESETS[preset])
         for path in fact_files:
             names = core_facts(path)
             if names is None:
-                print('unknown fact core %s (known: %s)' % (path, ', '.join(CORE_FACTS))); bad = True
+                bad_cores.append(path)
+                if not json_mode:
+                    print('unknown fact core %s (known: %s)' % (path, ', '.join(CORE_FACTS)))
             else:
                 wanted.extend(names)
         ordered = []
         for name in wanted:
             if name not in ordered: ordered.append(name)
         if not ordered:
-            print('nothing to print: give fact=NAME, factfile=CORE_PATH or facts=order16'); return 2
+            if json_mode:
+                print(json.dumps(dict(ok=False, why='no valid facts requested', bad_presets=bad_presets, bad_cores=bad_cores)))
+            else:
+                print('nothing to print: give fact=NAME, factfile=CORE_PATH or facts=order16')
+            return 2
+        if json_mode:
+            facts, unknown = read_named_facts(rd, q, u32, db, ctx_key, ordered)
+            bad = bool(bad_presets or bad_cores or unknown)
+            print(json.dumps(dict(ok=bool(db and len(ctx_key) == 16 and not bad),
+                                  factdb_readable=bool(db and len(ctx_key) == 16),
+                                  mission_system=hex(S), fact_database=hex(db),
+                                  facts=facts, unknown=unknown, bad_presets=bad_presets, bad_cores=bad_cores)))
+            return 2 if bad else 0
+        bad = bool(bad_presets or bad_cores)
         print('named facts (%d, global FactDatabase context):' % len(ordered))
         for name in ordered:
             if not show_named(rd, q, u32, db, ctx_key, name): bad = True
         return 2 if bad else 0
+    if json_mode:
+        print(json.dumps(dict(ok=False, why='--json requires fact=NAME, factfile=CORE_PATH or facts=order16')))
+        return 2
     if not S: print('no mission system (not in world?)'); return 1
     STATE = {1: 'Available', 2: 'Ready', 4: 'Progress', 8: 'Failed', 16: 'Success', 32: 'Cancel', 64: 'NotAvailable',
              128: 'Returned', 256: 'Used', 512: 'Missing', 1024: 'Consign', 2048: 'CompleteAutomation'}

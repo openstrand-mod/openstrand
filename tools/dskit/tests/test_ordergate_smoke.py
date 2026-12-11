@@ -33,7 +33,7 @@ def setUpModule():
     """The fake run still goes through the smoke's own input check: put its checkpoint names in the throw-away state."""
     import kitenv
     base = Path(kitenv.STATE) / 'save-baselines'
-    for name in ('story-20-order14-split', 'story-20-order14-split-s1'):
+    for name in ('story-20-order14-split', 'story-20-order14-split-s1', 'story-25-order15-done'):
         (base / name).mkdir(parents=True, exist_ok=True)
     world = base / 'story-22-order14-friends-done'
     world.mkdir(parents=True, exist_ok=True)
@@ -215,9 +215,42 @@ class Plan(unittest.TestCase):
     def test_apply_off_plan(self):
         code, plan = dry(ORDERGATE_APPLY='off')
         self.assertEqual(code, 0, plan)
+        self.assertEqual(plan['scenario'], 'lease')
         self.assertEqual(plan['mode'], 'off')
         self.assertIn("'detours_off_s0'", plan['assertions'])
         self.assertTrue(any('detours are off' in step for step in plan['steps']))
+
+    def test_wide_mode_plans(self):
+        code, plan = dry(ORDERGATE_MODE='wide')
+        self.assertEqual(code, 0, plan)
+        self.assertEqual(plan['scenario'], 'wide')
+        self.assertEqual(plan['mode'], 'on')
+        self.assertEqual(plan['baseline'], 'story-25-order15-done')
+        self.assertEqual(plan['recipe'], 'order16')
+        self.assertEqual(plan['cutscene_rule'], 'players')
+        self.assertEqual(plan['order']['mission'], 130)
+        self.assertEqual(plan['order']['display'], 16)
+        self.assertTrue(plan['recipe_steps'])
+        self.assertTrue(any(st['type'] == 'hold' and st['slots'] == [1] for st in plan['recipe_steps']))
+        self.assertTrue(any(st['type'] == 'place' and st['slots'] == [1] for st in plan['recipe_steps']))
+        self.assertTrue(any(st['type'] == 'walk_in_trigger' and st['slots'] == [0] for st in plan['recipe_steps']))
+        self.assertIn('story-25-order15-done', plan['checkpoint_needed'])
+        self.assertIn('0x1433B80A0', plan['native_call_needed'])
+        code_off, plan_off = dry(ORDERGATE_MODE='wide', ORDERGATE_APPLY='off', ORDERGATE_WIDE_S='25')
+        self.assertEqual(code_off, 0, plan_off)
+        self.assertEqual((plan_off['scenario'], plan_off['mode'], plan_off['wide_s']), ('wide', 'off', 25))
+        self.assertTrue(any('apply off control' in step for step in plan_off['steps']))
+
+    def test_wide_switches_refuse_invalid_values(self):
+        for bad in (dict(ORDERGATE_MODE='bogus'),
+                    dict(ORDERGATE_MODE='wide', ORDERGATE_WIDE_S='0'),
+                    dict(ORDERGATE_MODE='wide', ORDERGATE_CUTSCENE_RULE='each'),
+                    dict(ORDERGATE_MODE='wide', ORDERGATE_RECIPE='no_such_recipe'),
+                    dict(ORDERGATE_MODE='wide', ORDERGATE_LEADER_SLOT='2'),
+                    dict(ORDERGATE_MODE='wide', ORDERGATE_WIDE_SKIP='2'),
+                    dict(ORDERGATE_MODE='wide', ORDERGATE_EXPECT_NATIVE_MISSION='0')):
+            with self.subTest(bad=bad):
+                self.assertNotEqual(dry(**bad)[0], 0)
 
     def test_release_plan(self):
         code, plan = dry(ORDERGATE_RELEASE='giveup')
@@ -307,6 +340,58 @@ class Parsers(unittest.TestCase):
         self.assertIsNone(smoke.order_row({}, 120))
         self.assertIsNone(smoke.order_row({'orders': {'entries': {}}}, 120))
 
+    def test_parse_ordergate_status_and_wide_events(self):
+        line = ('ORDERGATE status: on=1 apply=1 installed=1 sharing=1 wide_s=30 wide_on=1 wide_left_ms=25000 '
+                'opened=1 extended=0 suspended=0 checked=2 story_allowed=0 own=1 not_story=0 refused=1 wide_refused=1 held_refused=0 holding=0')
+        st = smoke.parse_ordergate_status(line)
+        self.assertEqual((st['installed'], st['wide_s'], st['wide_on'], st['wide_refused'], st['own']), (1, 30, 1, 1, 1))
+        self.assertIsNone(smoke.parse_ordergate_status('no status here'))
+        log = '\n'.join([
+            'CUTFOLLOW this game starts cs02_s03300 by its play fact',
+            'CUTFOLLOW the cutscene cs02_s03300 began here',
+            'CUTFOLLOW the play fact of cs02_s03300 put back',
+            'CUTFOLLOW the followed cutscene cs02_s03300 is over here',
+            'ORDERGATE wide lock opened for 30 s after followed cutscene cs02_s03300',
+            'ORDERGATE refused start of order 130: the wide lock after a followed cutscene',
+            'ORDERGATE wide lock closed (checked=1 story_allowed=0 own=0 not_story=0 refused=1 wide=1 held=0 extended=0 suspended=0)',
+        ])
+        ev = smoke.wide_events(log)
+        self.assertEqual(len(ev['started']), 1)
+        self.assertEqual(len(ev['began']), 1)
+        self.assertEqual(len(ev['restored']), 1)
+        self.assertEqual(len(ev['ended']), 1)
+        self.assertEqual((ev['opened'][0]['seconds'], ev['opened'][0]['scene'], ev['opened'][0]['detours_off']), (30, 'cs02_s03300', False))
+        self.assertEqual(ev['closed'][0]['detail']['wide'], 1)
+        self.assertEqual(ev['wide_refusals'][0]['mission'], 130)
+
+    def test_story_order_diffs_ignores_standard_orders_and_tracks_start_and_success(self):
+        before = {'orders': {'entries': {
+            '82': {'id': 130, 'id_hex': '82', 'state': 1, 'state_name': 'Available', 'result': 1, 'flags': 0, 'display': 16, 'category': 0},
+            '200': {'id': 512, 'id_hex': '200', 'state': 1, 'state_name': 'Available', 'result': 1, 'flags': 0, 'display': 99, 'category': 2},
+        }}}
+        after = {'orders': {'entries': {
+            '82': {'id': 130, 'id_hex': '82', 'state': 4, 'state_name': 'Progress', 'result': 2, 'flags': 0, 'display': 16, 'category': 0},
+            '200': {'id': 512, 'id_hex': '200', 'state': 4, 'state_name': 'Progress', 'result': 2, 'flags': 0, 'display': 99, 'category': 2},
+        }}}
+        diffs = smoke.story_order_diffs(before, after)
+        self.assertEqual(len(diffs), 1)
+        self.assertEqual((diffs[0]['mission'], diffs[0]['started'], diffs[0]['succeeded']), (130, True, False))
+
+    def test_order16_preconditions_guard(self):
+        good = {'ok': True, 'facts': {
+            'ldfp_00120_start': {'value': 1},
+            'ldfp_00120_success': {'value': 1},
+            'ldfp_00130_demo_finished_Cs02s03300': {'value': 0},
+            'ldfn_00130_demo_playing_Cs02s03300_trigger_once': {'value': 0},
+        }}
+        self.assertTrue(smoke.check_order16_preconditions({0: good, 1: good}, 0, 1)['ok'])
+        bad = {'ok': True, 'facts': dict(good['facts'], ldfp_00130_demo_finished_Cs02s03300={'value': 1})}
+        res = smoke.check_order16_preconditions({0: good, 1: bad}, 0, 1)
+        self.assertFalse(res['ok'])
+        self.assertTrue(any('ldfp_00130_demo_finished_Cs02s03300=1' in m for m in res['mismatches']))
+        unreadable = smoke.check_order16_preconditions({0: {'ok': False, 'why': 'no db'}, 1: good}, 0, 1)
+        self.assertFalse(unreadable['ok'])
+
 
 class Scenario(unittest.TestCase):
     def verdict(self, world, checks, env=None, failing=None):
@@ -384,6 +469,249 @@ class Scenario(unittest.TestCase):
         report, code = run_smoke('ordergate', w)
         self.assertEqual(code, 1)
         self.assertIs(report.get('saves_unchanged'), False)
+
+
+CUTSCENE_UI = 'UI state: gameplay flags=Cutscene+BossBattle next=- page=0 phase=0 layers=0/0 world=1 item=unknown'
+WIDE_ON_CHECKS = [
+    'server_friends', 'story_save_on', 'cargo_on', 'cutscene_rule_not_each',
+    'world_s0', 'world_s1', 'auto_in_game_s0', 'auto_in_game_s1',
+    'ordergate_on_s0', 'ordergate_on_s1', 'cutfollow_on_s0', 'cutfollow_on_s1',
+    'apply_on_s0', 'apply_on_s1', 'status_before_s0', 'status_before_s1',
+    'detours_installed_match_s0', 'detours_installed_match_s1', 'wide_s_configured_s0', 'wide_s_configured_s1',
+    'recipe_ok', 'follower_trigger_untouched', 'followed_cutscene_started', 'followed_cutscene_ended',
+    'no_leader_wide_lock', 'wide_lock_opened', 'wide_lock_closed', 'both_alive',
+    'wide_lock_suppressed_native_call', 'crash_records_clean', 'saves_unchanged', 'slots_verified', 'servers_stopped',
+]
+WIDE_OFF_CHECKS = [
+    'server_friends', 'story_save_on', 'cargo_on', 'cutscene_rule_not_each',
+    'world_s0', 'world_s1', 'auto_in_game_s0', 'auto_in_game_s1',
+    'ordergate_on_s0', 'ordergate_on_s1', 'cutfollow_on_s0', 'cutfollow_on_s1',
+    'detours_off_s0', 'detours_off_s1', 'status_before_s0', 'status_before_s1',
+    'detours_installed_match_s0', 'detours_installed_match_s1', 'wide_s_configured_s0', 'wide_s_configured_s1',
+    'recipe_ok', 'follower_trigger_untouched', 'followed_cutscene_started', 'followed_cutscene_ended',
+    'no_leader_wide_lock', 'wide_lock_opened', 'wide_lock_closed', 'both_alive',
+    'no_refusal_lines', 'detours_not_installed_follower', 'native_call_unblocked_when_apply_off',
+    'crash_records_clean', 'saves_unchanged', 'slots_verified', 'servers_stopped',
+]
+
+
+def order16_orders(state130=1, result130=1):
+    names = {1: 'Available', 4: 'Progress', 16: 'Success'}
+    return {'orders': {'ok': True, 'why': '', 'total': 2, 'entries': {
+        '78': {'id': 120, 'id_hex': '78', 'state': 16, 'state_name': 'Success', 'result': 4, 'flags': 0, 'display': 14, 'category': 0},
+        '82': {'id': 130, 'id_hex': '82', 'state': state130, 'state_name': names.get(state130, str(state130)),
+               'result': result130, 'flags': 0, 'display': 16, 'category': 0},
+    }}}
+
+
+def wide_world(mode='on', *, wide_s=30, status_wide_s=None, cutfollow_on=True, pre_finished=False,
+               follower_self_triggered=False, emit_cut_end=True, emit_wide_open=True, open_seconds=None,
+               emit_wide_close=True, leader_opens_wide=False, native_call='refuse',
+               advance_despite_refusal=False, force_installed_on_off=False, stray_refusal_on_off=False):
+    """A fake two-copy ORDERGATE_MODE=wide run driving storysteps order16 and wide-lock diagnostics."""
+    w = World()
+    w.ui_state = WORLD
+    status_wide_s = wide_s if status_wide_s is None else status_wide_s
+    open_seconds = wide_s if open_seconds is None else open_seconds
+    installed = 1 if (mode == 'on' or force_installed_on_off) else 0
+    st = {
+        'facts': {
+            0: {'ldfp_00120_start': 1, 'ldfp_00120_success': 1, 'ldfn_00130_is_near_107': 0,
+                'ldfn_00130_demo_playing_Cs02s03300_trigger_once': 0, 'ldfn_00130_demo_playing_Cs02s03300': 0,
+                'ldfp_00130_demo_finished_Cs02s03300': 1 if pre_finished else 0, 'ldfn_00130_spawned_catcher': 0,
+                'ldfp_00130_start': 0, 'ldfp_00130_progress': 0, 'ldfp_00130_success': 0},
+            1: {'ldfp_00120_start': 1, 'ldfp_00120_success': 1, 'ldfn_00130_is_near_107': 0,
+                'ldfn_00130_demo_playing_Cs02s03300_trigger_once': 0, 'ldfn_00130_demo_playing_Cs02s03300': 0,
+                'ldfp_00130_demo_finished_Cs02s03300': 1 if pre_finished else 0, 'ldfn_00130_spawned_catcher': 0,
+                'ldfp_00130_start': 0, 'ldfp_00130_progress': 0, 'ldfp_00130_success': 0},
+        },
+        'phase': 'before',   # before -> cutscene -> open -> closed
+        'order130_state': 1,
+        'order130_result': 1,
+        'status_asks': {0: 0, 1: 0},
+    }
+
+    def launch(w, slot, args):
+        w.ui_states[slot] = WORLD
+        w.log(slot, ON_APPLY if mode == 'on' else ON_OFF)
+        if cutfollow_on or slot == 0:
+            w.log(slot, 'CUTFOLLOW on: a story cutscene one player starts is started in the others\' games (their own play fact, or the scene streamed in first)')
+        return ''
+
+    def place(w, slot, args):
+        x = float(args[3])
+        if slot == 0 and abs(x - (-1984.4)) < 1.0:
+            st['facts'][0]['ldfn_00130_is_near_107'] = 1
+        elif slot == 1 and abs(x - (-1984.4)) < 1.0:
+            st['facts'][1]['ldfn_00130_is_near_107'] = 1
+        elif slot == 0 and abs(x - (-1935.0)) < 1.0:
+            st['facts'][0]['ldfn_00130_demo_playing_Cs02s03300_trigger_once'] = 1
+            st['facts'][0]['ldfn_00130_demo_playing_Cs02s03300'] = 1
+            if follower_self_triggered:
+                st['facts'][1]['ldfn_00130_demo_playing_Cs02s03300_trigger_once'] = 1
+            st['phase'] = 'cutscene'
+            w.ui_states[0] = CUTSCENE_UI
+            w.ui_states[1] = CUTSCENE_UI
+            w.log(1, 'CUTFOLLOW this game starts cs02_s03300 by its play fact',
+                  'CUTFOLLOW the cutscene cs02_s03300 began here',
+                  'CUTFOLLOW the play fact of cs02_s03300 put back')
+        return ''
+
+    def pad(w, slot, args):
+        if 'F10' in ' '.join(args) and slot == 1:
+            for s in (0, 1):
+                st['facts'][s]['ldfn_00130_demo_playing_Cs02s03300'] = 0
+                st['facts'][s]['ldfp_00130_demo_finished_Cs02s03300'] = 1
+                st['facts'][s]['ldfn_00130_spawned_catcher'] = 1
+                w.ui_states[s] = WORLD
+            st['phase'] = 'open'
+            if emit_cut_end:
+                w.log(1, 'CUTFOLLOW the followed cutscene cs02_s03300 is over here')
+            if leader_opens_wide:
+                w.log(0, f'ORDERGATE wide lock opened for {open_seconds} s after followed cutscene cs02_s03300')
+            if emit_wide_open:
+                tail = ' (detours off: order_gate_apply)' if mode == 'off' else ''
+                w.log(1, f'ORDERGATE wide lock opened for {open_seconds} s after followed cutscene cs02_s03300{tail}')
+            if mode == 'on':
+                if native_call == 'refuse':
+                    w.log(1, 'ORDERGATE refused start of order 130: the wide lock after a followed cutscene')
+                    if advance_despite_refusal:
+                        st['order130_state'], st['order130_result'] = 4, 2
+                elif native_call == 'slip':
+                    st['order130_state'], st['order130_result'] = 4, 2
+            else:
+                if stray_refusal_on_off:
+                    w.log(1, 'ORDERGATE refused start of order 130: the wide lock after a followed cutscene')
+                if native_call == 'unblocked':
+                    st['order130_state'], st['order130_result'] = 4, 2
+                    st['facts'][1]['ldfp_00130_start'] = 1
+                    st['facts'][1]['ldfp_00130_progress'] = 1
+            if emit_wide_close:
+                checked = 1 if (mode == 'on' and native_call in ('refuse', 'slip')) else 0
+                story_allowed = 1 if (mode == 'on' and native_call == 'slip') else 0
+                refused = 1 if (mode == 'on' and native_call == 'refuse') else 0
+                w.log(1, f'ORDERGATE wide lock closed (checked={checked} story_allowed={story_allowed} own=0 not_story=0 refused={refused} wide={refused} held=0 extended=0 suspended=0)')
+                st['phase'] = 'closed'
+        return ''
+
+    def og_status(w, slot, args):
+        st['status_asks'][slot] += 1
+        opened = 1 if (slot == 1 and st['phase'] in ('open', 'closed')) else 0
+        wide_on = 1 if (slot == 1 and st['phase'] == 'open') else 0
+        left = 20000 if wide_on else 0
+        checked = 1 if (slot == 1 and mode == 'on' and st['phase'] in ('open', 'closed') and native_call in ('refuse', 'slip')) else 0
+        story_allowed = 1 if (slot == 1 and mode == 'on' and st['phase'] in ('open', 'closed') and native_call == 'slip') else 0
+        refused = 1 if (slot == 1 and ((mode == 'on' and st['phase'] in ('open', 'closed') and native_call == 'refuse') or (mode == 'off' and stray_refusal_on_off and st['phase'] in ('open', 'closed')))) else 0
+        w.log(slot, f'ORDERGATE status: on=1 apply={1 if mode == "on" else 0} installed={installed} sharing=1 '
+                    f'wide_s={status_wide_s} wide_on={wide_on} wide_left_ms={left} opened={opened} extended=0 suspended=0 '
+                    f'checked={checked} story_allowed={story_allowed} own=0 not_story=0 '
+                    f'refused={refused} wide_refused={refused} held_refused=0 holding=0')
+        return ''
+
+    def read_obj(w, slot, args):
+        names = [a.split('=', 1)[1] for a in args if str(a).startswith('fact=')]
+        return {'ok': True, 'factdb_readable': True, 'mission_system': '0x1', 'fact_database': '0x2',
+                'facts': {n: {'value': st['facts'][slot].get(n, 0), 'where': 'factdb'} for n in names},
+                'unknown': [], 'bad_presets': [], 'bad_cores': []}
+
+    w.on_ds(r'^launch$', launch)
+    w.on_ds(r'^wait AUTO in game', lambda w, slot, args: 'AUTO in game')
+    w.on_ds(r'puppet\.ride place', place)
+    w.on_ds(r'^pad ', pad)
+    w.on_ds(r'ordergate status', og_status)
+    w.reader('--json', read_obj)
+    w.reader('--mission', lambda w, slot, args: order16_orders(st['order130_state'], st['order130_result']) if slot == 1 else order16_orders())
+    w.route('GET', r'/coop/policy', lambda w, body, token: {'preset': 'friends', 'settings': [
+        {'key': 'story_save', 'value': 'on'}, {'key': 'cargo', 'value': 'on'}, {'key': 'cutscene_skip', 'value': 'players'}]})
+    return w
+
+
+class WideScenario(unittest.TestCase):
+    def verdict(self, world, checks=(), env=None, failing=None, expect_skip=False):
+        run_env = {'ORDERGATE_MODE': 'wide'}
+        if env:
+            run_env.update(env)
+        report, code = run_smoke('ordergate', world, env=run_env)
+        if failing is not None:
+            self.assertEqual(code, 1, (failing, report.get('error')))
+            self.assertIs(report.get(failing), False, (failing, report))
+            return report
+        self.assertEqual(code, 0, report.get('error') or {k: v for k, v in report.items() if v is False})
+        self.assertTrue(report['pass'])
+        for name in checks:
+            self.assertIs(report.get(name), True, name)
+        if expect_skip:
+            self.assertEqual(report.get('outcome'), 'skipped')
+            self.assertFalse(report.get('live_verified'))
+        else:
+            self.assertTrue(report.get('live_verified'))
+        return report
+
+    def test_wide_apply_on_suppresses_native_story_order_call(self):
+        w = wide_world('on', native_call='refuse')
+        report = self.verdict(w, WIDE_ON_CHECKS)
+        self.assertEqual(report['wide_verdict']['native']['status'], 'suppressed')
+        # Follower was staged at DP 107 arrival and then 27 m outside the trigger volume; leader entered trigger.
+        places = [(c[1], float(c[2][3])) for c in w.calls if c[0] == 'ds' and c[2][:3] == ('cmd', 'puppet.ride', 'place')]
+        self.assertTrue(any(s == 1 and abs(x - (-1984.4)) < 0.1 for s, x in places))
+        self.assertTrue(any(s == 1 and abs(x - (-1960.0)) < 0.1 for s, x in places))
+        self.assertTrue(any(s == 0 and abs(x - (-1935.0)) < 0.1 for s, x in places))
+
+    def test_wide_apply_off_control_allows_native_story_order_call(self):
+        w = wide_world('off', native_call='unblocked')
+        report = self.verdict(w, WIDE_OFF_CHECKS, env={'ORDERGATE_APPLY': 'off'})
+        self.assertEqual(report['wide_verdict']['native']['status'], 'unblocked_control')
+        self.assertEqual(report['wide_verdict']['native']['unblocked'][0]['mission'], 130)
+
+    def test_wide_apply_on_skips_with_exact_diagnostics_when_no_native_call_fires(self):
+        w = wide_world('on', native_call='none')
+        checks = [c for c in WIDE_ON_CHECKS if c != 'wide_lock_suppressed_native_call']
+        report = self.verdict(w, checks, expect_skip=True)
+        self.assertEqual(report['wide_verdict']['native']['status'], 'missing_native_call')
+        opt = report['optional']['wide_lock_native_suppression']
+        self.assertEqual(opt['result'], 'skipped')
+        self.assertIn('0x1433B80A0', opt['reason'])
+
+    def test_wide_apply_off_skips_with_exact_diagnostics_when_no_native_call_fires(self):
+        w = wide_world('off', native_call='none')
+        checks = [c for c in WIDE_OFF_CHECKS if c != 'native_call_unblocked_when_apply_off']
+        report = self.verdict(w, checks, env={'ORDERGATE_APPLY': 'off'}, expect_skip=True)
+        self.assertEqual(report['wide_verdict']['native']['status'], 'missing_native_call')
+        self.assertEqual(report['optional']['native_call_unblocked_when_apply_off']['result'], 'skipped')
+
+    def test_wide_preflight_guard_skips_without_moving_porters_on_wrong_checkpoint(self):
+        w = wide_world('on', pre_finished=True)
+        report = self.verdict(w, expect_skip=True)
+        self.assertFalse(report['checkpoint_guard']['ok'])
+        self.assertEqual(report['optional']['wide_lock_checkpoint']['result'], 'skipped')
+        self.assertIn('story-25-order15-done', report['optional']['wide_lock_checkpoint']['reason'])
+        # Neither porter may be teleported when preconditions fail.
+        self.assertFalse([c for c in w.calls if c[0] == 'ds' and c[2][:3] == ('cmd', 'puppet.ride', 'place')])
+
+    def test_wide_missing_baseline_exits_2_naming_checkpoint_state(self):
+        w = wide_world('on')
+        report, code = run_smoke('ordergate', w, env={'ORDERGATE_MODE': 'wide', 'ORDERGATE_BASELINE': 'missing-checkpoint'})
+        self.assertEqual(code, 2)
+        self.assertEqual(w.calls, [])
+
+    def test_wide_mutants_fail_their_named_checks(self):
+        cases = [
+            ('no_cutfollow_on', 'on', dict(cutfollow_on=False), 'cutfollow_on_s1', None),
+            ('wrong_wide_s', 'on', dict(status_wide_s=15), 'wide_s_configured_s1', None),
+            ('follower_self_triggered', 'on', dict(follower_self_triggered=True), 'follower_trigger_untouched', None),
+            ('no_cutfollow_end', 'on', dict(emit_cut_end=False), 'followed_cutscene_ended', None),
+            ('no_wide_open_line', 'on', dict(emit_wide_open=False), 'wide_lock_opened', None),
+            ('wrong_wide_open_seconds', 'on', dict(open_seconds=15), 'wide_lock_opened', None),
+            ('leader_opened_wide_lock', 'on', dict(leader_opens_wide=True), 'no_leader_wide_lock', None),
+            ('no_wide_close', 'on', dict(emit_wide_close=False), 'wide_lock_closed', None),
+            ('story_order_slipped_past_lock', 'on', dict(native_call='slip'), 'wide_lock_suppressed_native_call', None),
+            ('refusal_but_order_advanced', 'on', dict(native_call='refuse', advance_despite_refusal=True), 'wide_lock_suppressed_native_call', None),
+            ('apply_off_detours_installed', 'off', dict(native_call='unblocked', force_installed_on_off=True), 'detours_installed_match_s1', {'ORDERGATE_APPLY': 'off'}),
+            ('apply_off_stray_refusal', 'off', dict(native_call='unblocked', stray_refusal_on_off=True), 'no_refusal_lines', {'ORDERGATE_APPLY': 'off'}),
+        ]
+        for name, mode, kwargs, failing, env in cases:
+            with self.subTest(name=name):
+                self.verdict(wide_world(mode, **kwargs), env=env, failing=failing)
 
 
 if __name__ == '__main__':

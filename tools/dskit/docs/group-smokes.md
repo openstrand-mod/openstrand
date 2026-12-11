@@ -64,7 +64,7 @@ the scenario without executing those expressions.
 | `vehfollow` | With `vehicle_drive_apply` on both copies, the visitor makes the real follower `ydrive-<player>` for the host's debug truck or bike, logs `attached`, `heard` and `velocity sets`, and paired pose reads show it moved with the host and stopped after the brake; opt-in `VEHFOLLOW_SCENARIO` (`turn`, `handover`, `turn_handover`) adds steering/yaw tracking and driver dismount plus parked-owner handover checks with exact local GameActor ids |
 | `orderhide` | Two games with the validated standard order `0x372d7` under way (its live display number and category are read and recorded): the leader hides and shows it through the native `SetShown` setter with the lab verb, the visitor's follow calls the same setter and reads the hidden bit back, the server hands the change only to the other game (party, fresh age, name), a bad key/value is 400 and the flood window 429; an absent order or setter is a read-only capture and a skip |
 | `ordertimers` | Two games in the only validated timed order (native `0x10e`, display no. 38): both timer rows exist and are Running, the follower's elapsed follows the leader's within 1 s through `TIMERS set ... (SetCurTime called)`, both timers reach the server (`GET /coop/events`, fresh age and party), and neither order ends early; when the starting order or its timer is absent, a read-only census and the exact blocker are reported and the run is skipped |
-| `ordergate` | Two copies on the C1 Port Knot order (native 120, display 14): the guest Continue/Load is refused through `pad.script` while the host holds the titleflow gate; one copy claims the shared order (`ORDERGATE claimed order 120`) and the other follows (`... is held by ...`); the stopped holder's 40 s claim lease expires and the follower claims; with `order_gate_apply` off the log says the detours are off and no refusal is possible; the wide lock is a read-only capture naming the exact missing proof |
+| `ordergate` | Two copies on the C1 Port Knot order (native 120, display 14; default `lease` mode): the guest Continue/Load is refused through `pad.script` while the host holds the titleflow gate, one copy claims the shared order and the other follows, the stopped holder's 40 s lease expires to the follower, and apply off shows the detours absent. `ORDERGATE_MODE=wide` reuses the `order16` recipe and follower staging on `story-25-order15-done` to verify the followed-cutscene wide lock and native story-order suppression (`ORDERGATE_APPLY=on` vs `off`), or records guarded diagnostics and skips naming the missing checkpoint state |
 | `settingmatch` | Two games read their native difficulty read-only (`settingmatch_read.py`): different values make each log name the other player and its value in `SETTINGS setting 1 differs ...`, and each receives the other's fresh token-authenticated `setting` event; equal values run the same relay with no warning; the difficulty and its whole source are unchanged, no refusal is logged; a bounded subtitle observe-only stage records the relayed lines, zero shown lines with apply off and the exact gap to native replay, or names the missing native cutscene/talk proof |
 | `deliver` | With `case_ledger`, `group_orders` and `share_story_cases` on both copies and the server rule `cargo=on`, the target copy's order is under way with all four rows open while the server world says the other porters delivered units 1+2; the ledger makes their arrived copies, `puppet.cargo deliver` completes the order through the terminal's chain, the cargo is deleted, the six save-gate lists end below 1 and no ledger case stays live |
 | `rescue` | A real BT-caught porter gains blood, the helper pays (native readback plus memory gauges), the caught state remains, and a second transfusion within 10 s is refused without a second payment |
@@ -886,21 +886,40 @@ recorded identity only (`ds.py stop`); after the 40 s claim lease (`ClaimKeepSec
 game's own fail request (`puppet.cargo order <mission+2e9>`): the holder logs `ORDERGATE let go of order 120` and the
 follower claims at once. The order table is read with the read-only `ordertimers_read.py`.
 
-The wide lock is captured, not driven. Opening it needs a followed cutscene end (`CUTFOLLOW the followed cutscene ...
-is over here`) and a native story-order start/success call inside `order_gate_wide_s`. This checkpoint has no
-followed-cutscene trigger (the `order16` story recipe needs order 15 done and mission 130 not started), and the C1
-delivery chain is the mod's own call (thread-local Bypass). When no `ORDERGATE refused ... the wide lock ...` line is
-seen, the run records the exact missing proof and reports the item as skipped; it never claims the lock ran.
+The wide lock is tested in a dedicated mode (`ORDERGATE_MODE=wide`) rather than on the C1 checkpoint (which has no
+followed-cutscene trigger). `ORDERGATE_MODE=wide` defaults to `story-25-order15-done` (Order 15 done, mission 130 not
+started) on a friends server with `story_save=on`, `cargo=on` and `cutscene_skip=players` (`ORDERGATE_CUTSCENE_RULE`,
+never `each`), and reuses `story-recipes.json`'s `order16` recipe through `storysteps.py`:
 
-The second run (`ORDERGATE_APPLY=off`) launches the same copies with `order_gate` on and `order_gate_apply` off. Both
-must log `ORDERGATE on: story order claims are said and counted (the detours are off: order_gate_apply)`, claims are
-still said and counted, and no refusal line can exist because no detour is installed. Independent passage is reported
-as a skip naming the missing native call, not as a bypass of the save or progression guard.
+- **Preflight guard (read-only):** both copies report `ORDERGATE on`, `CUTFOLLOW on`, `puppet.cargo ordergate status`
+  (checking `installed=1|0` and configured `wide_s`), `ordertimers_read.py` (baseline category 0/1 story orders) and
+  `objectives.py --json` (`ldfp_00120_start=1`, `ldfp_00120_success=1`, `ldfp_00130_demo_finished_Cs02s03300=0`,
+  `ldfn_00130_demo_playing_Cs02s03300_trigger_once=0`). A missing baseline exits 2 before launch; a precondition mismatch
+  stops before staging and records a guarded skip naming the exact checkpoint state needed.
+- **Follower staging and wide-lock lifecycle:** the `order16` recipe holds the follower at the DP 107 arrival to stream
+  scenes, places the follower 27 m outside the trigger volume and walks the leader into `cs02_s03300`. The smoke checks
+  that the follower's own `trigger_once` stays 0, `CUTFOLLOW` starts and ends `cs02_s03300` on the follower, the leader
+  never opens a wide lock, and the follower logs `ORDERGATE wide lock opened for <N> s after followed cutscene ...` and
+  `ORDERGATE wide lock closed (...)`.
+- **Native story-order call (`ORDERGATE_APPLY=on` vs `off`):** with apply on, a native `0x1433B80A0`/`0x1433B82D0`
+  story-order call inside the window must log `ORDERGATE refused start|success of order M: the wide lock after a
+  followed cutscene`, increment `wide_refused` in `ordergate status`, and leave the order unchanged while locked; a
+  story-order transition slipping past the lock fails the run. With apply off, detours are absent (`installed=0`), zero
+  refusals may appear, and native order-table transitions prove unblocked passage. When zero native story-order calls
+  fire during the wide window, the smoke never fakes a call or uses `Bypass`: it records full read-only diagnostics and
+  ends with `outcome: skipped` naming the exact checkpoint state needed.
 
-Switches: `ORDERGATE_APPLY` (`on`/`off`), `ORDERGATE_RELEASE` (`expiry`/`giveup`), `ORDERGATE_MISSION`,
-`ORDERGATE_DISPLAY`, `ORDERGATE_BASELINE`, `ORDERGATE_WORLD`, `ORDERGATE_PER_SLOT`, `ORDERGATE_WIDE_S`,
-`ORDERGATE_TITLE_WAIT_S`, `ORDERGATE_WORLD_WAIT_S`, `ORDERGATE_CLAIM_WAIT_S`, `ORDERGATE_EXPIRY_WAIT_S`. Test: `tests/test_ordergate_smoke.py` (the `--dry` plan, parsers,
-the fake two-copy run and mutants).
+In default `lease` mode, `ORDERGATE_APPLY=off` launches the C1 copies with `order_gate` on and `order_gate_apply` off.
+Both must log `ORDERGATE on: story order claims are said and counted (the detours are off: order_gate_apply)`, claims
+are still said and counted, and no refusal line can exist because no detour is installed.
+
+Switches: `ORDERGATE_MODE` (`lease`/`wide`), `ORDERGATE_APPLY` (`on`/`off`), `ORDERGATE_RELEASE` (`expiry`/`giveup`),
+`ORDERGATE_RECIPE` (default `order16`), `ORDERGATE_CUTSCENE_RULE` (`players`/`all`/`majority`/`host`),
+`ORDERGATE_LEADER_SLOT` (`0`/`1`), `ORDERGATE_WIDE_SKIP` (`1`/`0`), `ORDERGATE_WIDE_OBSERVE_S`,
+`ORDERGATE_EXPECT_NATIVE_MISSION`, `ORDERGATE_MISSION`, `ORDERGATE_DISPLAY`, `ORDERGATE_BASELINE`, `ORDERGATE_WORLD`,
+`ORDERGATE_PER_SLOT`, `ORDERGATE_WIDE_S`, `ORDERGATE_TITLE_WAIT_S`, `ORDERGATE_WORLD_WAIT_S`, `ORDERGATE_CLAIM_WAIT_S`,
+`ORDERGATE_EXPIRY_WAIT_S`. Test: `tests/test_ordergate_smoke.py` (the `--dry` plans, parsers, fake two-copy lease and
+wide scenarios and mutants).
 
 ## Setting match: settingmatch
 

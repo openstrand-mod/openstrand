@@ -30,12 +30,19 @@ Two games, same main order, `order_gate_apply` on in both. (1) One log says `ORD
   `ORDERGATE_APPLY=off` requires the log line that the detours are off, still sees claims said and counted, and
   requires that no refusal line exists. The order table is read with the read-only `ordertimers_read.py`; no order is
   completed and no save or mission field is written.
-- **Wide lock, capture only:** the smoke cannot open the wide lock on this checkpoint. A followed cutscene end
-  (`CUTFOLLOW the followed cutscene ... is over here`) and a native story-order start/success call inside the wide
-  window are both missing: the `order16` story recipe needs a save with order 15 done and mission 130 not started, and
-  the C1 delivery chain is the mod's own call (thread-local Bypass). When the run sees no `ORDERGATE refused ... the
-  wide lock ...` line it records that exact missing proof as a skip; the wide lock is not claimed as verified.
+- **Wide lock (`ORDERGATE_MODE=wide`):** reuses the `order16` story recipe (`story-recipes.json`, `storysteps.py`) and
+  follower staging on `story-25-order15-done` (Order 15 done, mission 130 not started, arrival cutscene `cs02_s03300`).
+  Before staging, a read-only preflight checks `ORDERGATE on`, `CUTFOLLOW on`, `puppet.cargo ordergate status`
+  (read-only counts and detour state), `ordertimers_read.py` and `objectives.py --json`; a missing baseline or unmet
+  precondition stops without moving either porter and names the exact checkpoint state needed. After the follower enters
+  `cs02_s03300` through `CUTFOLLOW` with its own trigger untouched, the smoke checks `ORDERGATE wide lock opened for N s
+  after followed cutscene ...` and `ORDERGATE wide lock closed (...)` on the follower (and none on the leader). With
+  `ORDERGATE_APPLY=on`, a native story-order start/success call inside the window must log `ORDERGATE refused ... the
+  wide lock after a followed cutscene` and leave the order unchanged while locked; with `ORDERGATE_APPLY=off`, detours
+  are absent (`installed=0`), zero refusals may appear, and native order-table transitions prove unblocked passage. When
+  a checkpoint makes zero native story-order calls during the window, the smoke records the full read-only diagnostics
+  and skips naming the exact checkpoint state needed rather than faking a call.
 
 ## Tests
 
-`world/story_events_test.cpp` (claims, limits, `make -C world story-events-test`, mutants in `world/test_mutants.py`), `mod/ordergate_test.cpp` (verdicts, claims, holder, wide lock, hooks; `make -C mod ordergate-test` with mutants including the stale-claim and first-claim mutants of `orderflags.h`). Kit: `dskit smoke ordergate TAG --dry` (the plan; game-free) and `tools/dskit/tests/test_ordergate_smoke.py` (the plan, parsers, fake two-copy scenario and mutants).
+`world/story_events_test.cpp` (claims, limits, `make -C world story-events-test`, mutants in `world/test_mutants.py`), `mod/ordergate_test.cpp` (verdicts, claims, holder, wide lock, counters, status/lifecycle formatters, hooks; `make -C mod ordergate-test` with mutants including the stale-claim and first-claim mutants of `orderflags.h`), `mod/labverbs_test.cpp` (`ordergate` read-only status verb). Kit: `dskit smoke ordergate TAG --dry` and `ORDERGATE_MODE=wide dskit smoke ordergate TAG --dry` (plans; game-free) and `tools/dskit/tests/test_ordergate_smoke.py` (plans, parsers, fake two-copy lease and wide scenarios and mutants).

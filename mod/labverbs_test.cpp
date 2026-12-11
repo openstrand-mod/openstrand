@@ -41,7 +41,7 @@ int main(){
     CHECK(has(route("perfrate nosuchverb S1"),Lab::PerfRate));
     // Verbs the live kit sends, by handler (each cargo verb and the shared words).
     CHECK(has(routed("create"),Lab::Create));CHECK(has(routed("give"),Lab::Give));CHECK(has(routed("delete"),Lab::Delete));
-    CHECK(has(routed("titleload"),Lab::StorySmall)&&has(routed("titleflow"),Lab::StorySmall)&&has(routed("roomwake"),Lab::StorySmall)&&has(routed("orderhide"),Lab::StorySmall)&&routed("titleload").size()==1&&routed("titleflow").size()==1);
+    CHECK(has(routed("titleload"),Lab::StorySmall)&&has(routed("titleflow"),Lab::StorySmall)&&has(routed("roomwake"),Lab::StorySmall)&&has(routed("ordergate"),Lab::StorySmall)&&has(routed("orderhide"),Lab::StorySmall)&&routed("titleload").size()==1&&routed("titleflow").size()==1&&routed("ordergate").size()==1);
     CHECK(has(routed("list"),Lab::List));CHECK(has(routed("cart"),Lab::Cart));CHECK(has(routed("cartmove"),Lab::CartMove));
     CHECK(has(routed("mule"),Lab::Mule));CHECK(has(routed("mulemove"),Lab::MuleMove));CHECK(has(routed("snapshot"),Lab::Snapshot));
     CHECK(has(routed("catcherend"),Lab::CatcherEnd));CHECK(has(routed("catcher"),Lab::Catcher));

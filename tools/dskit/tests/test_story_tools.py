@@ -56,6 +56,17 @@ class Objectives(unittest.TestCase):
             self.assertEqual(len(uuid), 36, name)
             self.assertIn(default, range(0, 1 << 31), name)
 
+    def test_read_named_facts_returns_defaults_and_tracks_unknowns(self):
+        facts, unknown = objectives.read_named_facts(
+            lambda a, n: b'', lambda a: 0, lambda a: 0, 0, b'',
+            ['ldfp_00120_start', 'ldfp_00130_demo_finished_Cs02s03300', 'no_such_fact'],
+        )
+        self.assertEqual(unknown, ['no_such_fact'])
+        self.assertEqual(facts['ldfp_00120_start']['value'], 0)
+        self.assertEqual(facts['ldfp_00120_start']['where'], 'default')
+        self.assertTrue(facts['ldfp_00120_start']['persistent'])
+        self.assertFalse(facts['ldfp_00130_demo_finished_Cs02s03300']['integer'])
+
 
 class Progress(unittest.TestCase):
     FAC = {'thresholds': [10, 20, 30, 40, 50], 'step': 10}

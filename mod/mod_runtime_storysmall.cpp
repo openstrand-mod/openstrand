@@ -57,7 +57,7 @@ namespace mod_runtime {
         if(now<ssAt)return;
         ssAt=now+250;
         const bool inWorld=inWorldNow();
-        if(ssWasIn&&!inWorld){ogHolder.newWorld();ohFollow.newWorld();}
+        if(ssWasIn&&!inWorld){ogHolder.newWorld();ogWideWasOn=false;ohFollow.newWorld();}
         ssWasIn=inWorld;
         std::vector<mod::groupevents::Event> say;
         // ---- Opt-in B9 shared-playthrough title flow (synchronized New Game & Continue/Load gating).
@@ -88,20 +88,31 @@ namespace mod_runtime {
         // ---- The order gate.
         if(config.orderGate){
             if(!ogTried){ogTried=true;ogWhy=og::verify(*sampler);ogWide.configure(int(config.orderGateWideSeconds));
+                if(ogWhy.empty()&&config.orderGateApply){try{og::install(*sampler);}catch(const std::exception& e){ogWhy=e.what();}}
                 ogOn=ogWhy.empty();
-                if(ogOn&&config.orderGateApply){try{og::install(*sampler);}catch(const std::exception& e){ogWhy=e.what();}}
-                note(ogOn&&ogWhy.empty()?(config.orderGateApply?"ORDERGATE on: claims said, the others' story orders held back (detours installed)\n":"ORDERGATE on: story order claims are said and counted (the detours are off: order_gate_apply)\n")
-                                         :("ORDERGATE unavailable: "+(ogWhy.empty()?std::string("the order functions differ"):ogWhy)+"\n").c_str());
+                note(ogOn?(config.orderGateApply?"ORDERGATE on: claims said, the others' story orders held back (detours installed)\n":"ORDERGATE on: story order claims are said and counted (the detours are off: order_gate_apply)\n")
+                         :("ORDERGATE unavailable: "+(ogWhy.empty()?std::string("the order functions differ"):ogWhy)+"\n").c_str());
                 if(!ogOn)health.unsupported("order_gate","story orders are not led through the server here (the game's order code differs)",mod::nowMs());}
             if(ogOn&&inWorld&&ssYou>0){
                 const bool sharing=config.shareStoryCases;
-                // The wide lock follows the story cutscenes this game followed.
-                bool playing=false;
+                // The wide lock follows the story cutscenes this game followed (Asked/Running only; Held is not playing).
+                bool playing=false;int doneRow=-1;
                 for(auto& [row,r]:cfFollower.records()){
-                    if(r.state==cf::Follower::Asked||r.state==cf::Follower::Running||r.state==cf::Follower::Held)playing=true;
-                    if(r.state==cf::Follower::Done&&r.doneAt>ogDoneSeen){ogDoneSeen=r.doneAt;ogWide.followedEnded(r.doneAt);}}
+                    if(r.state==cf::Follower::Asked||r.state==cf::Follower::Running)playing=true;
+                    if(r.state==cf::Follower::Done&&r.doneAt>ogDoneSeen){ogDoneSeen=r.doneAt;doneRow=row;ogWide.followedEnded(r.doneAt);}}
                 ogWide.step(t,playing,sfOn&&sfMirror.status().pending>0);
-                og::setWide(sharing?ogWide.until():0);
+                const bool wideNow=sharing&&ogWide.on(t);
+                og::setWide(wideNow?ogWide.until():0);
+                if(doneRow>=0){
+                    if(!sharing||ogWide.seconds()<=0||wideNow)
+                        note(("ORDERGATE "+og::wideOpenedLine(ogWide.seconds(),cf::rowName(doneRow),og::installed(),sharing)+"\n").c_str());
+                    else if(playing)
+                        note(("ORDERGATE wide lock suspended immediately after followed cutscene "+std::string(cf::rowName(doneRow))+" (another followed cutscene is active)\n").c_str());
+                    else
+                        note(("ORDERGATE wide lock already expired after followed cutscene "+std::string(cf::rowName(doneRow))+"\n").c_str());
+                }
+                if(ogWideWasOn&&!wideNow)note(("ORDERGATE "+og::wideClosedLine(ogWide,og::counts())+"\n").c_str());
+                ogWideWasOn=wideNow;
                 auto view=std::make_shared<og::View>();view->sharing=sharing;view->me=ssYou;
                 for(auto& o:orders){auto k=og::kindOf(o.detail);if(k!=og::Kind::None)view->kinds[o.id]=k;}
                 view->holders=ogClaims.holders(t);
@@ -153,7 +164,7 @@ namespace mod_runtime {
                     srBook.localShown(key);say.push_back(sr::show(l));++sent;}}}
         if(!say.empty())if(auto* courier=groupCourier())courier->send(say);
     }
-    // titleload TYPE INDEX, roomwake ID, orderhide ID 0|1 (lab).
+    // titleload TYPE INDEX, roomwake ID, ordergate status, orderhide ID 0|1 (lab).
     void Runtime::runStorySmallLab(const std::string& text,bool gameContext){
         std::istringstream line(text);std::string verb;line>>verb;
         const auto stamp=mod::runStamp();
@@ -220,6 +231,20 @@ namespace mod_runtime {
             if(!err.empty()){note(("TITLEFLOW lab refused: "+err+"\n").c_str());return;}
             ssAt=0;   // run tickStorySmall on the next game tick to publish the gate, send events and dispatch any trigger
             note(("TITLEFLOW lab "+sub+": "+tfCoord.describe(nowMs)+"\n").c_str());
+        }
+        else if(verb=="ordergate"){
+            std::string sub;in>>sub;
+            if(sub.empty()||sub=="status"){
+                const double nowMs=double(mod::nowMs());
+                const bool sharing=config.shareStoryCases;
+                mod::ordergate::Status st;
+                st.on=ogOn;st.apply=config.orderGateApply;st.installed=mod::ordergate::installed();
+                st.sharing=sharing;st.wideSeconds=ogWide.seconds();
+                st.wideOn=sharing&&ogWide.on(nowMs);st.wideLeftMs=st.wideOn?ogWide.leftMs(nowMs):0;
+                st.opened=ogWide.opened();st.extended=ogWide.extended();st.suspended=ogWide.suspended();
+                st.holding=ogHolder.holding();st.counts=mod::ordergate::counts();
+                note(("ORDERGATE status: "+mod::ordergate::statusLine(st)+"\n").c_str());
+            }else note("ORDERGATE lab refused: expected status\n");
         }
         else if(verb=="orderhide"){
             long id=-1,hide=-1;in>>id>>hide;

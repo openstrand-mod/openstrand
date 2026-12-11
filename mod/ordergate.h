@@ -90,6 +90,8 @@ public:
     void step(double nowMs,bool cutPlaying,bool pending);
     bool on(double nowMs) const {return active_&&nowMs<until_;}
     double until() const {return active_?until_:0;}
+    double leftMs(double nowMs) const {return on(nowMs)?until_-nowMs:0;}
+    int seconds() const {return seconds_;}
     unsigned opened() const {return opened_;}
     unsigned extended() const {return extended_;}
     unsigned suspended() const {return suspended_;}
@@ -113,9 +115,18 @@ struct Bypass {Bypass(){++bypassHere();}~Bypass(){--bypassHere();}Bypass(const B
 Verdict check(Call,uint64_t mission,double nowMs);
 struct Refusal {uint64_t mission=0;Call call=Call::Success;Why why=Why::Held;int64_t holder=0;Kind kind=Kind::None;double at=0;};
 std::vector<Refusal> takeRefusals();
-struct Counts {uint64_t checked=0,refused=0,wide=0,held=0;};
+struct Counts {uint64_t checked=0,refused=0,wide=0,held=0,allowedStory=0,own=0,notStory=0;};
 Counts counts();
 void resetCounts();
+struct Status {
+    bool on=false,apply=false,installed=false,sharing=false,wideOn=false;
+    int wideSeconds=0;double wideLeftMs=0;
+    unsigned opened=0,extended=0,suspended=0;size_t holding=0;
+    Counts counts;
+};
+std::string statusLine(const Status&);
+std::string wideOpenedLine(int seconds,const char* cutscene,bool detoursInstalled,bool sharing);
+std::string wideClosedLine(const Wide&,const Counts&);
 
 // ---- The game ------------------------------------------------------------------------------------------------------------------
 // Pinned: the order start and the order success (the first five bytes of each are whole instructions that move nothing relative).
