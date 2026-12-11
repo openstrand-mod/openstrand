@@ -156,6 +156,7 @@ def settings(env=os.environ):
         mission = int(env.get('ORDERGATE_MISSION', default_mission))
         display = int(env.get('ORDERGATE_DISPLAY', default_display))
         wide_s = int(env.get('ORDERGATE_WIDE_S', '30'))
+        start_settle = int(env.get('ORDERGATE_WIDE_START_SETTLE', '40'))
         per_slot = str(env.get('ORDERGATE_PER_SLOT', default_per_slot)).strip()
         wide_skip = str(env.get('ORDERGATE_WIDE_SKIP', '1')).strip()
         leader_slot = int(env.get('ORDERGATE_LEADER_SLOT', '0'))
@@ -178,6 +179,8 @@ def settings(env=os.environ):
     wide_min = 5 if scenario == 'wide' else 0
     if not wide_min <= wide_s <= 300:
         raise ValueError(f'ORDERGATE_WIDE_S must be {wide_min}..300')
+    if not 5 <= start_settle <= 60:
+        raise ValueError('ORDERGATE_WIDE_START_SETTLE must be 5..60')
     if per_slot not in ('0', '1'):
         raise ValueError('ORDERGATE_PER_SLOT must be 0 or 1')
     if wide_skip not in ('0', '1'):
@@ -194,7 +197,7 @@ def settings(env=os.environ):
                 mission_hex=format(mission, 'X'), display=display, wide_s=wide_s, wide_skip=wide_skip == '1',
                 leader_slot=leader_slot, follower_slot=1 - leader_slot, expect_mission=expect_mission,
                 title_wait_s=title_wait, world_wait_s=world_wait, claim_wait_s=claim_wait,
-                expiry_wait_s=expiry_wait, wide_observe_s=wide_observe)
+                expiry_wait_s=expiry_wait, wide_observe_s=wide_observe, wide_start_settle=start_settle)
 
 
 def baseline_args(s):
@@ -208,14 +211,23 @@ def missing_seeds(state, s):
     return [str(path) for path in needed if path is not None and not path.exists()]
 
 
+def wide_recipe_steps(s):
+    recipe = storysteps.load_recipes()[s['recipe']]
+    steps = storysteps.expand(recipe, slot=s['leader_slot'], followers=(s['follower_slot'],), skip=s['wide_skip'])
+    for step in steps:
+        if step['type'] == 'walk_in_trigger' and step.get('load_fact'):
+            step['settle_seconds'] = s['wide_start_settle']
+            step['load_timeout'] = max(step.get('load_timeout', 90), s['wide_start_settle'] + 60)
+    return steps
+
+
 def plan_extra():
     s = settings()
     seeds = [s['baseline']] + ([s['baseline'] + '-s1'] if s['per_slot'] else [])
     if s['world']:
         seeds.append(s['world'] + '/server-world.json')
     if s['scenario'] == 'wide':
-        recipe = storysteps.load_recipes()[s['recipe']]
-        expanded = storysteps.expand(recipe, slot=s['leader_slot'], followers=(s['follower_slot'],), skip=s['wide_skip'])
+        expanded = wide_recipe_steps(s)
         return dict(copies=2, writes_game=True, live_verified=False,
                     scenario='wide', mode=s['apply'], recipe=s['recipe'], cutscene_rule=s['cutscene_rule'],
                     baseline=' '.join(baseline_args(s)), seed_baselines=seeds,
@@ -762,8 +774,7 @@ def run():
                 return
 
         with live.stage('cutscene'):
-            recipe = storysteps.load_recipes()[s['recipe']]
-            steps = storysteps.expand(recipe, slot=leader, followers=(follower,), skip=s['wide_skip'])
+            steps = wide_recipe_steps(s)
             recipe_notes = []
             io = LiveStoryIO(live, read_one_fact)
             recipe_report = storysteps.Runner(io, log=recipe_notes.append).run(steps)

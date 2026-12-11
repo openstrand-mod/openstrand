@@ -234,6 +234,9 @@ class Plan(unittest.TestCase):
         self.assertTrue(any(st['type'] == 'hold' and st['slots'] == [1] for st in plan['recipe_steps']))
         self.assertTrue(any(st['type'] == 'place' and st['slots'] == [1] for st in plan['recipe_steps']))
         self.assertTrue(any(st['type'] == 'walk_in_trigger' and st['slots'] == [0] for st in plan['recipe_steps']))
+        trigger = next(st for st in plan['recipe_steps'] if st['type'] == 'walk_in_trigger')
+        self.assertEqual(trigger['settle_seconds'], 40)
+        self.assertGreaterEqual(trigger['load_timeout'], 100)
         self.assertIn('story-25-order15-done', plan['checkpoint_needed'])
         self.assertIn('0x1433B80A0', plan['native_call_needed'])
         code_off, plan_off = dry(ORDERGATE_MODE='wide', ORDERGATE_APPLY='off', ORDERGATE_WIDE_S='25')
@@ -244,6 +247,7 @@ class Plan(unittest.TestCase):
     def test_wide_switches_refuse_invalid_values(self):
         for bad in (dict(ORDERGATE_MODE='bogus'),
                     dict(ORDERGATE_MODE='wide', ORDERGATE_WIDE_S='0'),
+                    dict(ORDERGATE_MODE='wide', ORDERGATE_WIDE_START_SETTLE='0'),
                     dict(ORDERGATE_MODE='wide', ORDERGATE_CUTSCENE_RULE='each'),
                     dict(ORDERGATE_MODE='wide', ORDERGATE_RECIPE='no_such_recipe'),
                     dict(ORDERGATE_MODE='wide', ORDERGATE_LEADER_SLOT='2'),
