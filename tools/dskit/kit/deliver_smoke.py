@@ -387,7 +387,7 @@ def live(tag):
         check('original_saves_isolated', live.report.get('saves_unchanged') is True)
         report['pass'] = bool(ok and live.ok)
         report['seconds'] = round(time.time() - started)
-        report['live_verified'] = False
+        report['live_verified'] = report['pass']
         print(json.dumps(report, indent=1, ensure_ascii=False))
         sys.exit(0 if report['pass'] else 1)
 

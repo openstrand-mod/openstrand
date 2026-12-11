@@ -944,6 +944,15 @@ Static research (2026-11-20, `mod/game_offsets.md` "Shared lockers through the s
 > **2026-11-22, live (reported check).** A case put through the game's own Share Locker menu at Lake Knot (facility 226, area 22123) was one `addMissions` item: `mt` `LostObject`, `omt` `Private`, `qid` and `sid` both the facility's construction id, `aid` its area, `eid` -1, and one case in `b` (its count in `a`, no `am`). The server kept it, and a `findMissions` from another player's game at that place handed it out. The game asks `findMissions` for a place when its porter arrives there, then on its own timer of about 1200 s of game time; a deposit made after another player's ask reaches that game only at its next ask. Result: the menu deposit and the find passed. Unknown: whether a handed-back case shows in the other game's locker, which state a take sends, what the depositor's game does with `getOrderedMissions`, and what a supply's counted items carry. Replayed game-free by `world/lockers_test.cpp` (`liveDeposits`).
 
 <a id="deliveries-made-together-in-group-play"></a>
+### Remote delivery through the terminal chain
+
+**2026-12-11, live, two copies on one PC.** At Port Knot City, the host started the lab delivery
+for Order 14 (native record 120) with all four unit rows open and all four pieces present.
+The terminal chain ended with the game's order recorded as completed. No mission cargo records
+remained, all six save-gate counts read zero, and the server marked all four pieces delivered.
+Both copies passed their isolation checks, produced no fault records and left the original save
+hashes unchanged. Autosave after delivery and other orders remain unverified.
+
 ### Deliveries made together in group play (`group_together`; policy `together`; `…/coop/together`)
 
 Built and tested without a game; not run live (2026-11-21; [Deliveries made together in group play](reference/features/deliveries-together.md), [Deliveries made together](reference/server-api.md#cargo-vehicles-hand-overs-and-deliveries), `mod/game_offsets.md` "Deliveries made together"): a standard order (premium or not) this porter completes with other players shown within 30 m of him in the last minute is said to the server with their relay ids; the server credits only those its relay's own places put near the terminal or the porter in the last minute, never the porter, once per delivery, with likes from the porter in each helper's like history (type `together`); credits kept a week in the world file; each game tells its own credits once in the info log, the porter who was credited. Rule `together` on in the friends and public presets, off in solo; the launcher writes `group_together` in group play with the notice token. Game-free tests: 10 server mutants, 8 decision mutants, a config mutant, a launcher mutant, and a fake-world test through the real `coop-world` with a mutant build. Unknown until a live run: the record's reads for a hand-in at a terminal, and what the helper's game does with the like-history entry. Not built: a grade, the helper's own order stats
