@@ -804,6 +804,15 @@ the visitor and omitted it for the sender. Invalid key and value each returned 4
 in 0.391 s ended with the expected 429 response. Both copies passed isolation and fault checks, and the
 original saves matched. The cuff menu binding and map marker refresh remain open.
 
+### Shared story order claim gate
+
+**2026-12-11, live, two copies on one PC, Port Knot Order 14 checkpoint.** Both copies installed the
+native gate. The guest's Continue was refused while the host held the gate and reached the world after
+release. Both games read Order 14 (native key 120) under way. One copy claimed it, the other reported
+following the named holder, and the server returned that holder's claim. The first expiry check matched
+a claim on another mission. Both copies passed fault and isolation checks, and the original saves matched.
+The followed-cutscene wide lock awaits a checkpoint with that trigger.
+
 ### Shared order timers
 
 **2026-12-11, live, two copies on one PC.** Both games started Order 38 (native record 270) through the
@@ -1237,6 +1246,12 @@ saves unchanged.
 title menu Update instance. Each had recorded ten callbacks by the status read. The guest's title
 instance became invalid on entering the world through the synchronized Continue. Both observers
 were disarmed and the original save hashes matched. Automatic New Game remains unverified.
+
+**2026-12-11, live, two copies on one PC.** The host walked the native New Game panels through
+scripted input guided by the current screen. The observer saw start type 1 on the same title-menu
+instance, with the fade object present and the world transition 1,549 ms after accept. The guest stayed
+on the title screen. The input-lock observer did not latch a value. Both copies passed fault and
+isolation checks, and the original saves matched.
 
 <a id="the-real-launchers-configuration"></a>
 ### The real launcher's configuration (2026-11-10)
