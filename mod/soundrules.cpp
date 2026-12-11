@@ -46,7 +46,11 @@ std::vector<uint8_t> encode(const Item* items,size_t n){
         at+=EventBytes+RtpcBytes*it.nrtpc;}
     return out;}
 bool decode(const uint8_t* b,size_t n,std::vector<Item>& out){
+#ifdef MUTANT_SOUNDRULES_DECODE_BARE_EVENT
     if(!b||n<HeaderBytes+VoiceBytes)return false;
+#else
+    if(!b||n<HeaderBytes+EventBytes)return false;
+#endif
     if(b[0]!='S'||b[1]!='D')return false;
 #ifndef MUTANT_SOUNDRULES_DECODE_VERSION
     if(b[2]!=Version)return false;

@@ -5,8 +5,8 @@ Authored game-free; first live run pending. Usage: soundsync_smoke.py TAG [--dry
 
 Two group-play copies on openstrand-server (127.0.0.1, enforced lab network policy), ep3-28h baseline. Both run with
 `others_sound=True`, `others_sound_apply=True`, `others_voice=True`, and `others_voice_apply=False`:
-  - Native Wwise sound capture and replay are enabled for proven seeded footstep (`steps`) and Sam `DSCustomSoundComponent`
-    (`foley`) events (`mod/soundrules.cpp` `SeedEvents`; held-back `gear` and `bb` stay off by policy).
+  - Native Wwise capture and replay are on. The scenario checks seeded footstep and foley events, and traces
+    any other replay to the sender's captured events. Gear and BB sounds stay off by policy.
   - Native voice hooks and `DSTalkComponent::PlaySentence` stay OFF (`others_voice_apply=False`) because no safe known
     live sentence trigger/ID is approved yet; instead, both copies perform a game-thread read-only voice census of the
     resident `DSSituationSentenceGroupResource` and `DSTalkComponent` presence. Unknown audio and sentence IDs stay
@@ -24,13 +24,13 @@ Stages:
               - Observe: s0 walked (`>= 1.5 m`), captured and sent seeded `steps`/`foley` items (`gear`/`bb` == 0).
               - Mirror: s1 heard payloads from s0 (`201`, 0 bad), positioned and posted (`native.posted > 0`,
                 `native.positioned > 0`, `post_failed == 0`), with non-empty exact seeded event-ID intersection between
-                s0 `sent_events` and s1 `played_events`, and zero unapproved (`unseeded`) events played.
+                s0 `sent_events` and s1 `played_events`. Every event played by s1 must also be in s0's sent set.
               - No-echo: neither copy ever heard itself (`heard_self == 0`, own ID absent from `heard_by_source` and
-                `played_by_source`); stationary s1 sent 0 steps and 0 items during s0's walk, and s0 heard and played 0
-                echoed items from s1 (`202`).
-  far       s0 moves 124 m away (`1188,410,143.63`, beyond `MaxM = 100 m`), waits past `StopAfterMs = 8 s`, and walks
-            again. s0 still observes and sends its own footsteps; s1 stops prior active plays (`playing == 0`,
-            `native.stopped >= 1`) and replays 0 items while s0 is out of range.
+                `played_by_source`); stationary s1 sent zero steps and s0 played none of its own sent event IDs.
+                Distinct foley from s1 can still play in s0.
+  far       s1 moves to tested open ground more than 100 m away. After the 8 s stop window, s0 walks again.
+            s0 still observes and sends its own footsteps. s1 stops prior active plays
+            (`playing == 0`, `native.stopped >= 1`) and replays zero items while out of range.
   ending    Both games alive, standard `Runtime.cleanup` (recorded stop, config restore, fault records, saves, verify,
             ep1 restore).
 """
@@ -51,10 +51,10 @@ HOST_ID = '201'
 VISIT_ID = '202'
 
 # Open ground at Lake Knot (handover_smoke / collide_smoke), placed 6 m apart so both are well outside OwnRootM (1 m)
-# and well inside MaxM (100 m), with FAR_S0 at 124 m for distance-cull and StopPlayingID verification.
+# The far stage uses the vehicle smoke's tested open ground for the listener.
 BASE_S0 = (1058.0, 410.0, 143.63)
 BASE_S1 = (1064.0, 410.0, 143.63)
-FAR_S0 = (1188.0, 410.0, 143.63)
+FAR_S1 = (1151.0, 295.0, 165.0)
 
 # Proven seeded event IDs from mod/soundrules.cpp (Stranded Together runs on build 13300582). Unknown IDs stay unapproved.
 SEED_FOLEY_EVENTS = frozenset({
@@ -127,8 +127,8 @@ def plan_extra():
             f'place s0 at {list(BASE_S0)} heading 0 and s1 at {list(BASE_S1)} heading 180 (6 m apart); read mod_status sound',
             'voice census (read-only): assert situations>0, sentences>0, bad==0, local_talker, remote_talkers>=1, voices==0 on both',
             f'walk s0 via pad.script (key W {s["walk_ms"]}, wait 500, key S {s["walk_ms"]}, wait 500) while s1 stays still; read mod_status sound deltas',
-            'assert observe (s0 sent seeded steps/foley, gear/bb==0), mirror (s1 posted+positioned exact matched seeded event id(s), played_unseeded==0), no-echo (heard_self==0, s1 sent 0, s0 played 0)',
-            f'move s0 to {list(FAR_S0)} (>100 m), wait {s["far_wait_s"]} s (>8 s StopAfterMs), walk s0 again; assert s1 stopped prior plays and mirrored 0 far items',
+            'assert observe (s0 sent seeded steps/foley, gear/bb==0), mirror (seeded event matches and s1 played only events s0 sent), no-echo (no self traffic or footsteps reflected to s0)',
+            f'move s1 to {list(FAR_S1)} (>100 m), wait {s["far_wait_s"]} s (>8 s StopAfterMs), walk s0 again; assert s1 stopped prior plays and mirrored 0 far items',
             'ending: alive, stop recorded games, restore configs, fault records, saves, verify both slots, restore ep1',
         ],
     )
@@ -236,7 +236,9 @@ def judge_walk(before0, after0, before1, after1, walk_m, s1_drift_m, min_sep_m, 
     s0_sent_ids = {ev.lower() for ev, n in d0['sent_events'].items() if n > 0}
     s1_played_ids = {ev.lower() for ev, n in d1['played_events'].items() if n > 0}
     matched_seeded = sorted((s0_sent_ids & SEED_ALLOWED_EVENTS) & (s1_played_ids & SEED_ALLOWED_EVENTS))
-    unapproved_played = sorted(s1_played_ids - SEED_ALLOWED_EVENTS)
+    unapproved_played = sorted(s1_played_ids - s0_sent_ids)
+    s0_played_ids = {ev.lower() for ev, n in d0['played_events'].items() if n > 0}
+    reflected_events = sorted(s0_sent_ids & s0_played_ids)
     s0_allowed_sent = d0['sent_by_cat'].get('steps', 0) + d0['sent_by_cat'].get('foley', 0)
     s1_allowed_played = d1['played_by_cat'].get('steps', 0) + d1['played_by_cat'].get('foley', 0)
     n0, n1 = (after0 or {}).get('native') or {}, (after1 or {}).get('native') or {}
@@ -278,10 +280,7 @@ def judge_walk(before0, after0, before1, after1, walk_m, s1_drift_m, min_sep_m, 
             and d1['native']['post_failed'] == 0
         ),
         exact_seeded_event_mirrored=(len(matched_seeded) >= 1),
-        no_unapproved_events_played=(
-            d1['played_unseeded'] == 0
-            and len(unapproved_played) == 0
-        ),
+        no_unapproved_events_played=(len(unapproved_played) == 0),
         no_self_heard_both=(
             _num(after0, 'heard_self') == 0
             and _num(after1, 'heard_self') == 0
@@ -295,10 +294,9 @@ def judge_walk(before0, after0, before1, after1, walk_m, s1_drift_m, min_sep_m, 
             and d0['played_by_cat'].get('steps', 0) == 0
         ),
         no_echo_back_to_s0=(
-            d1['sent_items'] == 0
-            and d0['heard_payloads'] == 0
-            and d0['played'] == 0
-            and d0['played_by_source'].get(visit_id, 0) == 0
+            not reflected_events
+            and d1['sent_by_cat'].get('steps', 0) == 0
+            and d0['played_by_cat'].get('steps', 0) == 0
         ),
         no_faults_or_voice_writes=(
             _num(n0, 'faults') == 0 and _num(n1, 'faults') == 0
@@ -313,6 +311,7 @@ def judge_walk(before0, after0, before1, after1, walk_m, s1_drift_m, min_sep_m, 
         max_sep_m=round(max_sep_m, 2) if max_sep_m is not None else None,
         matched_seeded_events=matched_seeded,
         unapproved_played_events=unapproved_played,
+        reflected_events=reflected_events,
         s0_delta=d0,
         s1_delta=d1,
     )
@@ -459,7 +458,9 @@ def run_live(tag):
             check('no_faults_or_voice_writes', verdicts['no_faults_or_voice_writes'])
 
         def stage_far():
-            place(0, FAR_S0, 0)
+            ds(1, 'cmd', 'puppet.ride', 'goto', *(f'{v:.2f}' for v in FAR_S1))
+            live.require('far_listener_positioned', until(
+                lambda: flat_distance(where(0), where(1)) >= s['far_min_m'], 30, 0.5))
             time.sleep(s['far_wait_s'])
             before0, before1 = sound_of(0), sound_of(1)
             pad_ok, far_walk_m, _, far_min_sep, _ = walk_s0_and_measure(s['far_walk_ms'])

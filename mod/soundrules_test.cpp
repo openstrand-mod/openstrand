@@ -24,6 +24,10 @@ void wire(){
     const Item& g=got[0];
     CHECK(g.kind==Kind::event&&g.event==0x3CA60F68&&g.slot==2&&g.cat==Steps&&g.ageMs==40&&g.offCm[0]==12&&g.offCm[1]==-30&&g.offCm[2]==5&&g.nrtpc==2);
     CHECK(g.rtpc[0].id==0xAABBCCDD&&g.rtpc[0].value==0.5f&&g.rtpc[1].id==7&&g.rtpc[1].value==-12.25f);
+    Item bare=foot();bare.nrtpc=0;
+    const auto barePayload=encode(&bare,1);
+    CHECK(barePayload.size()==HeaderBytes+EventBytes);
+    CHECK(decode(barePayload.data(),barePayload.size(),got)&&got.size()==1&&got[0].event==bare.event&&got[0].nrtpc==0);
     // events and voice together, in order
     Item mix[3]={foot(1),line(),foot(2)};mix[0].nrtpc=0;auto m=encode(mix,3);
     CHECK(m.size()==HeaderBytes+EventBytes+VoiceBytes+EventBytes+2*RtpcBytes&&decode(m.data(),m.size(),got)&&got.size()==3);

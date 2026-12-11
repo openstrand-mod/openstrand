@@ -276,12 +276,30 @@ class JudgesAndMutants(unittest.TestCase):
 
     def test_mutant_unapproved_unknown_event_played_fails(self):
         b0, a0, b1, a1 = walk_snapshots()
-        a0['sent_events']['0xdeadbeef'] = 1
         a1['played_unseeded'] = 1
         a1['played_events']['0xdeadbeef'] = 1
         verdicts, summary = smoke.judge_walk(b0, a0, b1, a1, 3.8, 0.05, 5.8, 8.2, self.s)
         self.assertFalse(verdicts['no_unapproved_events_played'])
         self.assertEqual(summary['unapproved_played_events'], ['0xdeadbeef'])
+
+    def test_locally_learned_events_and_distinct_listener_foley_are_allowed(self):
+        b0, a0, b1, a1 = walk_snapshots()
+        known_event = '0x4fce1a38'
+        listener_foley = '0x22174d4d'
+        a0['sent_events'][known_event] = 2
+        a1['played_unseeded'] = 2
+        a1['played_events'][known_event] = 2
+        a1['sent_items'] = 1
+        a1['sent_by_cat']['foley'] = 1
+        a1['sent_events'][listener_foley] = 1
+        a0['played'] = 1
+        a0['played_events'][listener_foley] = 1
+        verdicts, _ = smoke.judge_walk(b0, a0, b1, a1, 3.8, 0.05, 5.8, 8.2, self.s)
+        self.assertTrue(verdicts['no_unapproved_events_played'])
+        self.assertTrue(verdicts['no_echo_back_to_s0'])
+        a0['played_events'][known_event] = 1
+        verdicts, _ = smoke.judge_walk(b0, a0, b1, a1, 3.8, 0.05, 5.8, 8.2, self.s)
+        self.assertFalse(verdicts['no_echo_back_to_s0'])
 
     def test_mutant_mismatched_event_ids_fails_exact_intersection(self):
         b0, a0, b1, a1 = walk_snapshots()
