@@ -5,11 +5,15 @@ setting-match.md, docs/reference/features/subtitle-relay.md).
 Usage:
   settingmatch_smoke.py TAG [--dry|--plan]                                              (`dskit smoke settingmatch TAG`)
   SETTINGMATCH_MODE=different SETTINGMATCH_STAGE=ui settingmatch_smoke.py TAG [--dry]   (cold different-difficulty fixture)
+  SETTINGMATCH_MODE=different SETTINGMATCH_STAGE=newgame settingmatch_smoke.py TAG [--dry]
+                                                                                        (opt-in native New Game difficulty)
 
 Two group-play copies on one loopback openstrand-server (friends rules), `setting_match` and `subtitle_relay` on, the
-subtitles' apply switch **off** in both. They load normally: `auto_continue` on, the game's own Continue and load, then
-ordinary gameplay. Nothing in the scenario writes raw game memory, calls a native difficulty setter, edits a save file
-or posts synthetic server events as live proof; the only server writes are the mods' own `setting`/`subtitle` events.
+subtitles' apply switch **off** in both. By default they load normally: `auto_continue` on, the game's own Continue and
+load, then ordinary gameplay (the opt-in New Game stage below boots to the title instead). Nothing in the scenario
+writes raw game memory, calls a native difficulty setter, edits a save file or posts synthetic server events as live
+proof; the only server writes are the mods' own `setting`/`subtitle` events, and the only difficulty write is the game's
+own native New Game accept on the opt-in route.
 
 Difficulty is read from each process by the read-only `settingmatch_read.py` (the same two paths the mod reads:
 the forced override at 0x147BF83C0 +0x614/+0x615, else the profile byte table at 0x147BE6A48 +0x300, difficulty byte 6).
@@ -25,7 +29,21 @@ Default mode (`SETTINGMATCH_STAGE=off`) preserves the equal-mode control and dri
              server, each game receives the other's fresh event, and no `SETTINGS ... differs` line appears in either
              log for the run's bounded observation. This is the same-difficulty control.
 
-Guarded optional UI staging (`SETTINGMATCH_STAGE=ui`, cold group baseline only, off by default):
+Guarded optional native New Game staging (`SETTINGMATCH_STAGE=newgame`, cold only, off by default):
+  Boots both copies to the title (`auto_continue` off, `auto_load` empty) and walks the game's own New Game panels on
+  each, one observed panel at a time (`titleflow_ui.py`: title row -> start dialog -> difficulty list -> difficulty
+  confirm -> text-size -> native accept). The focused difficulty option must have an exact label (``Normal`` on s0 and
+  ``Hard`` on s1 by default, or `SETTINGMATCH_NEWGAME_TARGET_S0`/`_S1`), moves are bounded and re-observed after every
+  pad input (when the ordered axis does not move, the other axis is tried once under the same exact-label rule), and
+  the exact target is required immediately before the accept. Any unpinned focus, unknown label, unmoved or wrapping
+  list, missing text-size panel, missing world or a native read that is not the selected target ends as a documented
+  skip naming the exact reason (the observed UI lines and steps stay in the report). After both
+  copies start, `settingmatch_read.py` reads the profile difficulty the accept wrote; it must equal the selected label
+  and come from the profile source. The existing different-mode warning and token-authenticated event checks then run
+  on those actual native values. Nothing writes raw memory or a setting: the only difficulty write is the game's own
+  native New Game accept.
+
+Guarded optional pause/Cuff Links UI staging (`SETTINGMATCH_STAGE=ui`, cold group baseline only, off by default):
   Changes one disposable slot's difficulty (`SETTINGMATCH_STAGE_SLOT`, default `1`) through the game's own positively
   identified UI labels (`settingmatch_ui.py`: Cuff Links `TAB`+`A` or PauseMenu `ESC` -> exact `System` -> exact
   `Options` -> optional exact `Game Settings` -> exact `Game Difficulty` -> `RIGHT`/`LEFT` or `ENTER` sub-list to target
@@ -40,8 +58,10 @@ Guarded optional UI staging (`SETTINGMATCH_STAGE=ui`, cold group baseline only, 
 `SETTINGMATCH_MODE=auto` chooses the mode the read values call for; `SETTINGMATCH_DIFFICULTY_S0`/`_S1` pin the loaded
 saves' initial native difficulty and turn a wrong read into a skip, never a guessed write. `SETTINGMATCH_STAGE_TARGET`
 (0..4, optional) pins the staged difficulty of `SETTINGMATCH_STAGE_SLOT`; when empty, an adjacent valid difficulty
-different from initial and peer is chosen (for `ep3-28h` Normal=2 -> Hard=3). `SETTINGMATCH_SAVE` takes savebase.py
-arguments (NAME, or `NAME --per-slot` for two different test saves).
+different from initial and peer is chosen (for `ep3-28h` Normal=2 -> Hard=3). The opt-in New Game route instead takes
+`SETTINGMATCH_NEWGAME_TARGET_S0`/`_S1` (default 2 Normal and 3 Hard; they must differ) and defaults its baseline to
+`ep1`. `SETTINGMATCH_SAVE` takes savebase.py arguments (NAME, or `NAME --per-slot` for two different test
+saves).
 
 Subtitle evidence is observe-only and bounded (`SETTINGMATCH_SUBTITLE=observe`, the default; `off` omits it). It waits
 for any native cutscene/talk the loaded save plays; it does not drive a story path, open a room or make a movie fact.
@@ -51,7 +71,8 @@ and the shown lines and the exact gap: the number of native lines the receiver d
 is captured in the window, the item is a skip naming that proof; the smoke does not claim it.
 
 No gameplay mutation by the feature is checked as: the difficulty and its whole read source (forced flag/value or profile
-byte) unchanged before and after the observation (after any optional UI staging completes), no `SETTINGS` refusal line,
+byte) unchanged before and after the observation (after any optional UI or native New Game staging completes), no
+`SETTINGS` refusal line,
 both games alive, and the standard ending's real-save comparison and slot verification. The feature itself only reads
 memory and posts events.
 
@@ -66,6 +87,7 @@ import time
 import traceback
 
 from feature_smoke import entry
+import titleflow_ui
 from settingmatch_ui import (
     DIFFICULTY_LABELS,
     default_target,
@@ -87,8 +109,10 @@ SETTING_KEY = 1
 DIFFICULTY_MOST = 4
 MODES = ('auto', 'different', 'same')
 SUB_MODES = ('observe', 'off')
-STAGE_MODES = ('off', 'ui')
+STAGE_MODES = ('off', 'ui', 'newgame')
 STAGE_ROUTES = ('cuff', 'pause')
+NEWGAME_ROW = 1               # title row 1 is New Game (row 0 Continue, row 2 Load Game)
+NEWGAME_TARGETS = {0: 2, 1: 3}   # the positive mismatch: s0 Normal, s1 Hard
 SETTING_WARN = re.compile(r'^SETTINGS setting (?P<key>\d+) differs in the group \(here (?P<here>\d+)\):'
                           r'(?P<entries>.*?) \(a warning only: nobody is refused\)$', re.M)
 SETTING_ENTRY = re.compile(r'([^=]+)=(\d+)')
@@ -131,9 +155,11 @@ def settings(env=os.environ):
         raise ValueError('SETTINGMATCH_SUBTITLE: observe or off')
     stage = str(env.get('SETTINGMATCH_STAGE', 'off')).strip().lower()
     if stage not in STAGE_MODES:
-        raise ValueError('SETTINGMATCH_STAGE: off or ui')
+        raise ValueError('SETTINGMATCH_STAGE: off, ui or newgame')
     if stage == 'ui' and mode == 'same':
         raise ValueError('SETTINGMATCH_STAGE=ui cannot be combined with SETTINGMATCH_MODE=same')
+    if stage == 'newgame' and mode == 'same':
+        raise ValueError('SETTINGMATCH_STAGE=newgame starts different difficulties; it cannot use SETTINGMATCH_MODE=same')
     stage_route = str(env.get('SETTINGMATCH_STAGE_ROUTE', 'cuff')).strip().lower()
     if stage_route not in STAGE_ROUTES:
         raise ValueError('SETTINGMATCH_STAGE_ROUTE: cuff or pause')
@@ -147,7 +173,18 @@ def settings(env=os.environ):
     if stage_slot not in (0, 1):
         raise ValueError('SETTINGMATCH_STAGE_SLOT must be 0 or 1')
     stage_target = _difficulty_value('SETTINGMATCH_STAGE_TARGET', env.get('SETTINGMATCH_STAGE_TARGET'))
-    baseline = parse_baseline(env.get('SETTINGMATCH_SAVE', 'ep3-28h'))
+    newgame_targets = None
+    if stage == 'newgame':
+        newgame_targets = {}
+        for slot in (0, 1):
+            name = f'SETTINGMATCH_NEWGAME_TARGET_S{slot}'
+            raw = env.get(name)
+            newgame_targets[slot] = (NEWGAME_TARGETS[slot] if raw in (None, '')
+                                     else _difficulty_value(name, raw))
+        if newgame_targets[0] == newgame_targets[1]:
+            raise ValueError('SETTINGMATCH_NEWGAME_TARGET_S0 and _S1 must name two different difficulties')
+    default_save = 'ep1' if stage == 'newgame' else 'ep3-28h'
+    baseline = parse_baseline(env.get('SETTINGMATCH_SAVE', default_save))
     expected = {slot: _difficulty_value(f'SETTINGMATCH_DIFFICULTY_S{slot}', env.get(f'SETTINGMATCH_DIFFICULTY_S{slot}'))
                 for slot in (0, 1)}
     try:
@@ -169,7 +206,7 @@ def settings(env=os.environ):
             raise ValueError(f'SETTINGMATCH_{name} must be {low}..{high}')
     return dict(mode=mode, subtitle=sub_mode, baseline=baseline, expected=expected,
                 stage=stage, stage_slot=stage_slot, stage_target=stage_target, stage_route=stage_route,
-                stage_horizontal=stage_horizontal,
+                stage_horizontal=stage_horizontal, newgame_targets=newgame_targets,
                 stage_step_s=stage_step_s, stage_scan_max=stage_scan_max,
                 world_wait_s=world_wait, read_wait_s=read_wait, warn_wait_s=warn_wait, same_wait_s=same_wait,
                 subtitle_wait_s=subtitle_wait, fresh_s=fresh_s)
@@ -178,30 +215,64 @@ def settings(env=os.environ):
 def plan_extra():
     s = settings()
     staged = s['stage'] == 'ui'
-    staging = (
-        dict(enabled=True, mode='ui', slot=f's{s["stage_slot"]}', route=s['stage_route'],
-             horizontal=s['stage_horizontal'],
-             target=s['stage_target'],
-             target_label=DIFFICULTY_LABELS[s['stage_target']] if s['stage_target'] is not None else None,
-             cold_only=True, raw_writes=False, synthetic_events=False,
-             stages=stage_plan(s['stage_slot'], s['stage_route'], s['stage_target']))
-        if staged else dict(enabled=False, mode='off')
-    )
-    steps = [
-        'both: load one test save normally (auto_continue) on one loopback server with setting_match and '
-        'subtitle_relay on, subtitle_relay_apply off; no raw memory write and no synthetic server event',
-        'both: read the initial native difficulty and its source with settingmatch_read.py',
-    ]
-    if staged:
+    newgame = s['stage'] == 'newgame'
+    if newgame:
+        targets = s['newgame_targets']
+        staging = dict(
+            enabled=True, mode='newgame',
+            targets={f's{slot}': targets[slot] for slot in (0, 1)},
+            target_labels={f's{slot}': DIFFICULTY_LABELS[targets[slot]] for slot in (0, 1)},
+            route='native title New Game panels: title row -> start dialog -> exact difficulty list -> difficulty '
+                  'confirm -> text-size -> native accept',
+            guard='the focused difficulty option must be exactly the target label; bounded ordered moves are '
+                  're-observed after every input and the other axis is tried once when the ordered one does not move; '
+                  'an unpinned panel, unknown focus, unmoved or wrapping list, a missing text-size panel, a missing '
+                  'world or a native read that is not the selected target is a documented skip with the observed UI '
+                  'in the report',
+            cold_only=True, raw_writes=False, synthetic_events=False,
+            stages=['title_continue', 'title_row', 'start_dialog', 'difficulty_choose', 'difficulty_confirm',
+                    'text_size', 'native_accept', 'native_read'])
+    elif staged:
+        staging = dict(enabled=True, mode='ui', slot=f's{s["stage_slot"]}', route=s['stage_route'],
+                       horizontal=s['stage_horizontal'],
+                       target=s['stage_target'],
+                       target_label=DIFFICULTY_LABELS[s['stage_target']] if s['stage_target'] is not None else None,
+                       cold_only=True, raw_writes=False, synthetic_events=False,
+                       stages=stage_plan(s['stage_slot'], s['stage_route'], s['stage_target']))
+    else:
+        staging = dict(enabled=False, mode='off')
+    if newgame:
+        targets = s['newgame_targets']
+        steps = [
+            'both: boot to the title with auto_continue off and auto_load empty on one loopback server with '
+            'setting_match and subtitle_relay on, subtitle_relay_apply off; no raw memory write and no synthetic '
+            'server event',
+            f'both: walk the game\'s own New Game panels; choose exactly {DIFFICULTY_LABELS[targets[0]]} on s0 and '
+            f'{DIFFICULTY_LABELS[targets[1]]} on s1 through the focused difficulty options (bounded UP/DOWN, exact '
+            'label before every accept), confirm the difficulty dialog if shown and accept through the text-size panel',
+            'both: read the profile difficulty the native New Game accept wrote with settingmatch_read.py; it must '
+            'equal the selected label and its source must be profile, else a documented skip names the exact read',
+            'different: require the two values differ; the New Game targets are different by construction',
+        ]
+    else:
+        steps = [
+            'both: load one test save normally (auto_continue) on one loopback server with setting_match and '
+            'subtitle_relay on, subtitle_relay_apply off; no raw memory write and no synthetic server event',
+            'both: read the initial native difficulty and its source with settingmatch_read.py',
+        ]
+        if staged:
+            steps.append(
+                f'stage (s{s["stage_slot"]}, {s["stage_route"]}, cold only): change one disposable slot difficulty through '
+                'positively identified UI labels (System -> Options -> Game Settings -> Game Difficulty -> target -> safe '
+                'confirm if shown -> gameplay), then re-read both slots with settingmatch_read.py; fail closed as a '
+                'documented skip proving the exact missing path or checkpoint if any label, dialog or readback is missing'
+            )
         steps.append(
-            f'stage (s{s["stage_slot"]}, {s["stage_route"]}, cold only): change one disposable slot difficulty through '
-            'positively identified UI labels (System -> Options -> Game Settings -> Game Difficulty -> target -> safe '
-            'confirm if shown -> gameplay), then re-read both slots with settingmatch_read.py; fail closed as a '
-            'documented skip proving the exact missing path or checkpoint if any label, dialog or readback is missing'
+            'different: require the two values differ; else a read-only capture and the exact missing proof (two '
+            'saves whose native difficulty differs, SETTINGMATCH_STAGE=ui on the cold group baseline, or the opt-in '
+            'SETTINGMATCH_STAGE=newgame route)'
         )
     steps.extend([
-        'different: require the two values differ; else a read-only capture and the exact missing proof (two '
-        'saves whose native difficulty differs, or SETTINGMATCH_STAGE=ui on the cold group baseline)',
         'different: each log says SETTINGS setting 1 differs in the group (here N): NAME=M (a warning only: '
         'nobody is refused), naming the other copy and its current value',
         'different: each token-authenticated GET /coop/events carries the other player\'s current fresh setting event '
@@ -221,12 +292,16 @@ def plan_extra():
         'subtitle: server events, would-show lines, shown lines (zero with apply off) and the exact '
         'gap to native replay, or the exact missing native cutscene/talk proof',
     ]
-    if staged:
+    if newgame:
+        findings.append('guarded native New Game trace: every observed title/difficulty/text-size UI state, the exact '
+                        'selected label and bounded moves, the native profile readback, or the exact missing panel/'
+                        'layout/read proof')
+    elif staged:
         findings.append('guarded UI staging trace: every observed UI state, scanned labels, matched difficulty and '
                         'readback, or the exact missing UI path/checkpoint proof')
     else:
-        findings.append('no setting route is driven by default: an existing save pair, a read-only capture, or '
-                        'opt-in SETTINGMATCH_STAGE=ui is used instead')
+        findings.append('no setting route is driven by default: an existing save pair, a read-only capture, or the '
+                        'opt-in SETTINGMATCH_STAGE=ui/newgame routes are used instead')
     return dict(settings=s, writes_game=False, live_verified=False, copies=2, baseline=' '.join(s['baseline']),
                 mode=s['mode'], subtitle=s['subtitle'], staging=staging,
                 expected_difficulty={f's{slot}': value for slot, value in s['expected'].items() if value is not None},
@@ -358,9 +433,9 @@ def run():
     s = settings()
     from group_live import Live, NAMES, shown_pattern, until
     live = Live('settingmatch', tag, PORT)
-    if s['stage'] == 'ui' and live.warm:
-        raise SystemExit('settingmatch: SETTINGMATCH_STAGE=ui must run cold (it changes one disposable slot\'s '
-                         'difficulty on the cold group baseline)')
+    if s['stage'] in ('ui', 'newgame') and live.warm:
+        raise SystemExit(f'settingmatch: SETTINGMATCH_STAGE={s["stage"]} must run cold (it changes a disposable '
+                         'copy\'s native difficulty, so it needs the cold group baseline)')
     runtime, mods, originals = live.runtime, live.mods, live.originals
     check, report = live.check, live.report
     report.update(settings=s, mode=s['mode'], subtitle=s['subtitle'], stage=s['stage'])
@@ -370,7 +445,11 @@ def run():
 
     def configure(c, slot):
         # The run's own config. Nothing here writes a setting: the mod only reads the difficulty and posts events.
-        c.update(setting_match=True, subtitle_relay=True, subtitle_relay_apply=False, auto_continue=True)
+        c.update(setting_match=True, subtitle_relay=True, subtitle_relay_apply=False,
+                 auto_continue=(s['stage'] != 'newgame'))
+        if s['stage'] == 'newgame':
+            # Boot to the title so each copy can start the game's own New Game; no automatic load, no logo wait.
+            c.update(auto_load='', skip_logos=True)
 
     def pump(slot):
         texts[slot] = live.log(slot)
@@ -934,47 +1013,324 @@ def run():
         min_stamps = {other: pre_stamps[other]} if other in pre_stamps else {}
         return staged_docs, final_values, warn_marks, min_stamps
 
-    try:
-        live.setup(configure, baseline=tuple(s['baseline']), launch=False)
-        # Launch one after the other; the later copy signs in after the first has loaded, as group_live does.
-        for slot in (1, 0):
-            live.ds(slot, 'launch')
-            pump(slot)
-            live.require(f'in_world_s{slot}', 'AUTO in game' in live.ds(slot, 'wait', 'AUTO in game',
-                                                                        str(s['world_wait_s'])))
-        def shown():
-            both_texts()
-            return all(re.search(shown_pattern(2), texts[slot]) for slot in (0, 1))
-        if '--per-slot' in s['baseline']:
-            report['both_shown'] = bool(until(shown, 30))   # per-slot saves may stand apart; server events prove both signed in
-        else:
-            live.require('both_shown', bool(until(shown, 90)))
-        # The exact state the setting is read in: ordinary gameplay, not a title, menu, terminal, pause or load.
-        for slot in (0, 1):
-            state = live.wait_ui(slot, lambda value: value.startswith('UI state: gameplay') and 'world=1' in value, 60)
-            report[f'world_ui_s{slot}'] = (state or '')[:200]
-            live.require(f'world_ui_s{slot}', bool(state))
+    def stage_newgame():
+        """Both copies start the game's own New Game at exact observed difficulty options (opt-in, cold only).
 
-        # The read-only native difficulty, then optional guarded UI staging, then the mode the run can prove.
-        before, errors = {}, {}
+        Only native pad input and read-only UI/process reads are used. Every input waits for the observed next panel;
+        the difficulty choice requires the focused row's exact label, bounded UP/DOWN moves and a final exact match,
+        and the native profile difficulty read after the world loads must equal the selected label. Any unpinned
+        layout, unknown focus, unmoved or wrapping list, missing text-size panel/world or a mismatched native read is a
+        documented skip with the observed UI and the exact reason in the report.
+        """
+        targets = s['newgame_targets']
+        rec = dict(enabled=True, mode='newgame', cold_only=True,
+                   targets={f's{slot}': targets[slot] for slot in (0, 1)},
+                   target_labels={f's{slot}': DIFFICULTY_LABELS[targets[slot]] for slot in (0, 1)},
+                   steps=[], started={}, changed=False)
+        report['staging'] = rec
+        step_s = s['stage_step_s']
+
+        def note(slot, step, state='', **extra):
+            row = dict(step=step, slot=f's{slot}')
+            if state:
+                row['ui'] = state[:600]
+                rec['last_ui'] = state[:600]
+            row.update(extra)
+            rec['steps'].append(row)
+            del rec['steps'][:-120]
+
+        def skip(kind, why, missing, slot=None, state=''):
+            if state:
+                note(slot, 'skipped_' + kind, state, why=why, missing=missing)
+            rec['skip_kind'], rec['skip_why'], rec['missing'] = kind, why, missing
+            raise SkipPremise(kind, why, evidence())
+
+        def read_ui(slot):
+            try:
+                return live.ui(slot, timeout=8) or ''
+            except Exception as error:
+                note(slot, 'ui_read_error', error=repr(error)[-200:])
+                return ''
+
+        def wait_stage(slot, predicate, timeout):
+            got = live.wait_ui(slot, lambda line: (u := titleflow_ui.parse_ui(line)) is not None and predicate(u),
+                               timeout)
+            return (got, titleflow_ui.parse_ui(got)) if got else (read_ui(slot), None)
+
+        def send_pad(slot, step, lines, timeout=20):
+            result = live.pad_done(slot, lines, timeout=timeout)
+            note(slot, step + '_pad', pad=' '.join(lines), result=(result or '')[:160])
+            if not result or result.startswith('no PAD') or 'FAILED' in result or 'refused' in result:
+                live.check('stage_newgame_pad_ok', False)
+                raise RuntimeError(f'New Game staging pad failed at s{slot} {step}: {result}')
+            return result
+
+        def press(slot, step, tokens, predicate, timeout):
+            send_pad(slot, step, ['wait 120'] + list(tokens))
+            line, ui = wait_stage(slot, predicate, timeout)
+            if ui is None or not predicate(ui):
+                skip('stage_newgame_observation_unpinned',
+                     f's{slot} {step}: the expected native panel was not observed (last UI: {line!r})',
+                     f'the observed native panel after {step}', slot, line)
+            note(slot, step, line)
+            return line, ui
+
+        def press_change(slot, step, tokens, previous, timeout):
+            """Send one input and require any visible UI change (the caller classifies the new panel)."""
+            send_pad(slot, step, ['wait 120'] + list(tokens))
+            old = titleflow_ui.focus_id(previous)
+            line, ui = wait_stage(slot, lambda u: titleflow_ui.focus_id(u) != old, timeout)
+            if ui is None:
+                skip('stage_newgame_observation_unpinned',
+                     f's{slot} {step}: no observed UI change after the input (last UI: {line!r})',
+                     f'an observed native panel change after {step}', slot, line)
+            note(slot, step, line)
+            return line, ui
+
+        def dialog_ok(slot, step, state, after_predicate):
+            tries = 0
+            while True:
+                ui = titleflow_ui.parse_ui(state)
+                kind = titleflow_ui.button_kind(ui)
+                note(slot, step + '_focus', state or '', button=kind)
+                if kind == 'ok':
+                    return press(slot, step, ['tap ENTER', 'wait 500'], after_predicate, step_s)
+                if kind == 'unknown':
+                    shown = (f'focus={ui.focus_name or "?"} text={ui.focus_text!r}' if ui
+                             else 'no readable UI line')
+                    skip('stage_newgame_dialog_unpinned',
+                         f's{slot} {step}: the dialog focus is not a positively identified OK/Cancel button '
+                         f'({shown})',
+                         'a dialog whose focused button names OK or Cancel', slot, state)
+                if tries >= 2:
+                    skip('stage_newgame_dialog_unpinned',
+                         f's{slot} {step}: the dialog focus stayed {kind} after {tries} LEFT press(es)',
+                         'a positively identified OK button in the New Game dialog', slot, state)
+                previous = titleflow_ui.focus_id(ui)
+                state, _ = press(slot, f'{step}_left_{tries + 1}', ['tap LEFT 150', 'wait 400'],
+                                 lambda u, previous=previous: (u.dialog_open
+                                                               and titleflow_ui.focus_id(u) != previous),
+                                 step_s)
+                tries += 1
+
+        def start_one(slot, target):
+            label = DIFFICULTY_LABELS[target]
+            state = live.wait_ui(slot, lambda line: titleflow_ui.title_continue(titleflow_ui.parse_ui(line)),
+                                 s['world_wait_s'])
+            if not state:
+                skip('stage_newgame_title_unavailable',
+                     f's{slot} did not report the title menu with Continue focused within {s["world_wait_s"]} s '
+                     f'(last UI: {read_ui(slot)!r})',
+                     'the title menu (page 8) with Continue focused', slot)
+            note(slot, 'title_continue', state)
+
+            for index in range(NEWGAME_ROW):
+                previous = titleflow_ui.parse_ui(state)
+                state, _ = press(slot, f'title_row_{index + 1}', ['tap DOWN', 'wait 350'],
+                                 lambda u, previous=previous: (u.title_page and not u.dialog_open
+                                                               and titleflow_ui.focus_id(u)
+                                                               != titleflow_ui.focus_id(previous)),
+                                 step_s)
+            ui = titleflow_ui.parse_ui(state)
+            if not titleflow_ui.title_row(ui, NEWGAME_ROW):
+                shown = f'focus={ui.focus_name} text={ui.focus_text!r}' if ui else 'no readable UI line'
+                skip('stage_newgame_row_unpinned',
+                     f's{slot}: the title focus did not reach the New Game row ({shown})',
+                     'the plain title with New Game (row 1) focused', slot, state)
+            note(slot, 'title_row', state, name=ui.focus_name, text=ui.focus_text)
+
+            previous = ui
+            state, ui = press_change(slot, 'start_new_game', ['tap ENTER', 'wait 500'], previous, step_s)
+            if titleflow_ui.stage_of(ui.raw) == 'dialog':
+                dialog = titleflow_ui.parse_ui(state)
+                dialog_name = dialog.dialog_name if dialog else '?'
+                dialog_text = dialog.dialog_text if dialog else ''
+                text = (dialog_name + ' ' + dialog_text).casefold()
+                if 'new' not in text or 'game' not in text:
+                    skip('stage_newgame_start_dialog_unpinned',
+                         f's{slot}: the dialog after New Game does not name the New Game question '
+                         f'(dialog={dialog_name!r} text={dialog_text!r})',
+                         'the "start a new game?" dialog', slot, state)
+                state, ui = dialog_ok(slot, 'start_dialog_ok', state, lambda u: not u.dialog_open)
+            if titleflow_ui.stage_of(ui.raw) != 'difficulty':
+                skip('stage_newgame_start_panel_unpinned',
+                     f's{slot}: ENTER on New Game opened neither the start dialog nor the difficulty list '
+                     f'(last UI: {state!r})',
+                     'the start dialog or the native New Game difficulty list', slot, state)
+
+            current = titleflow_ui.difficulty_option(ui)
+            seen, moves = set(), 0
+            while current != target:
+                if current is None:
+                    shown = f'focus={ui.focus_name} text={ui.focus_text!r}' if ui else 'no readable UI line'
+                    skip('stage_newgame_difficulty_unpinned',
+                         f's{slot}: the focused New Game difficulty option is not one exact label ({shown}); '
+                         'the layout is not pinned',
+                         'a difficulty list whose focused row text is exactly one of '
+                         'Very Easy/Easy/Normal/Hard/Very Hard', slot, state)
+                seen.add(current)
+                pinned = f's{slot}' in rec.get('axis', {})
+                axis = rec.get('axis', {}).get(f's{slot}') or 'vertical'
+                primary = titleflow_ui.difficulty_move(current, target, axis)
+
+                def attempt(key):
+                    send_pad(slot, f'difficulty_{key.lower()}_{moves + 1}', ['tap ' + key + ' 150', 'wait 450'])
+                    line, next_ui = wait_stage(
+                        slot, lambda u, current_ui=ui: (titleflow_ui.difficulty_option(u) is not None
+                                                        and u.focus_id != current_ui.focus_id),
+                        min(step_s, 8.0))
+                    option = titleflow_ui.difficulty_option(next_ui) if next_ui is not None else None
+                    note(slot, f'difficulty_{key.lower()}_{moves + 1}', line, option=option,
+                         label=DIFFICULTY_LABELS[option] if option is not None else None)
+                    return line, next_ui, option
+
+                key = primary
+                line, next_ui, next_option = attempt(key)
+                if not pinned and (next_option is None or next_option == current):
+                    still = titleflow_ui.parse_ui(read_ui(slot))
+                    if titleflow_ui.difficulty_option(still) == current:
+                        # The list's axis is not pinned: try the other axis once, still requiring an exact label.
+                        # A layout that responds to neither is the documented skip below.
+                        alternate_axis = 'horizontal' if axis == 'vertical' else 'vertical'
+                        alternate = titleflow_ui.difficulty_move(current, target, alternate_axis)
+                        alt_line, alt_ui, alt_option = attempt(alternate)
+                        if alt_option is not None and alt_option != current:
+                            key, axis = alternate, alternate_axis
+                            line, next_ui, next_option = alt_line, alt_ui, alt_option
+                        else:
+                            line, next_ui, next_option = alt_line, alt_ui, alt_option
+                if next_option is None:
+                    still = titleflow_ui.parse_ui(read_ui(slot))
+                    already = titleflow_ui.difficulty_option(still)
+                    if already == current:
+                        skip('stage_newgame_difficulty_unmoved',
+                             f's{slot}: the difficulty control did not move the exact option off '
+                             f'{DIFFICULTY_LABELS[current]} (last UI: {still.raw if still else read_ui(slot)!r})',
+                             'a working UP/DOWN or LEFT/RIGHT control on the New Game difficulty list', slot,
+                             still.raw if still else '')
+                    skip('stage_newgame_difficulty_unpinned',
+                         f's{slot}: after {key} the focused difficulty option is no longer one exact label '
+                         f'(last UI: {line!r})',
+                         'a difficulty list whose focused row text is exactly one of the five labels', slot, line)
+                if next_option == current:
+                    skip('stage_newgame_difficulty_unmoved',
+                         f's{slot}: {key} left the exact difficulty option at {DIFFICULTY_LABELS[current]}',
+                         f'a working {key} control on the New Game difficulty list', slot, line)
+                rec.setdefault('axis', {})[f's{slot}'] = axis
+                if next_option in seen and next_option != target:
+                    skip('stage_newgame_difficulty_wrap',
+                         f's{slot}: the New Game difficulty list wrapped back to '
+                         f'{DIFFICULTY_LABELS[next_option]} before {label}',
+                         f'a difficulty list where {label} is reachable with bounded moves', slot, line)
+                seen.add(next_option)
+                ui, state, current = next_ui, line, next_option
+                moves += 1
+                if moves > 4:
+                    skip('stage_newgame_difficulty_unreachable',
+                         f's{slot}: {label} was not reached within 4 exact difficulty moves',
+                         f'a difficulty list where {label} is reachable with bounded moves', slot, line)
+
+            # The exact target is focused: prove it once more immediately before the native accept.
+            if titleflow_ui.difficulty_option(titleflow_ui.parse_ui(state)) != target:
+                skip('stage_newgame_difficulty_unpinned',
+                     f's{slot}: the final focused difficulty option is not exactly {label}',
+                     f'focused {label} on the New Game difficulty list', slot, state)
+            note(slot, 'difficulty_selected', state, target=target, label=label, moves=moves)
+            rec['started'][f's{slot}'] = dict(target=target, label=label, moves=moves)
+
+            previous = ui
+            state, ui = press_change(slot, 'difficulty_accept', ['tap ENTER', 'wait 500'], previous, step_s)
+            if titleflow_ui.stage_of(ui.raw) == 'dialog':
+                dialog = titleflow_ui.parse_ui(state)
+                dialog_name = dialog.dialog_name if dialog else '?'
+                dialog_text = dialog.dialog_text if dialog else ''
+                text = (dialog_name + ' ' + dialog_text).casefold()
+                if 'difficult' not in text and label.casefold() not in text:
+                    skip('stage_newgame_confirm_dialog_unpinned',
+                         f's{slot}: the dialog after accepting {label} does not name the difficulty or its value '
+                         f'(dialog={dialog_name!r} text={dialog_text!r})',
+                         f'a difficulty confirmation for {label}', slot, state)
+                state, ui = dialog_ok(slot, 'difficulty_confirm_ok', state, lambda u: not u.dialog_open)
+            if titleflow_ui.stage_of(ui.raw) != 'fontsize':
+                skip('stage_newgame_font_size_panel_missing',
+                     f's{slot}: accepting {label} did not show the native text-size panel (last UI: {state!r})',
+                     'the text-size panel after the difficulty confirm', slot, state)
+            note(slot, 'text_size', state)
+
+            send_pad(slot, 'text_size_accept', ['wait 120', 'tap ENTER', 'wait 800'])
+            world = live.wait_ui(slot, lambda line: line.startswith('UI state: gameplay') and 'world=1' in line,
+                                 s['world_wait_s'])
+            if not world:
+                skip('stage_newgame_world_timeout',
+                     f's{slot}: the native New Game accept at {label} did not reach gameplay world=1 within '
+                     f'{s["world_wait_s"]} s (last UI: {read_ui(slot)!r})',
+                     'the world after the native New Game accept', slot)
+            note(slot, 'new_game_world', world)
+            report[f'world_ui_s{slot}'] = world[:200]
+            live.require(f'in_world_s{slot}', True)
+            live.require(f'world_ui_s{slot}', True)
+            live.check(f'stage_newgame_world_s{slot}', True)
+
+        # Both copies are on the title; each walk is independent and stops before any input it cannot justify.
         for slot in (0, 1):
-            def readable(slot=slot):
+            start_one(slot, targets[slot])
+
+        # The actual native save difficulty: the profile byte written by the native accept, read from each process.
+        docs = {}
+        for slot in (0, 1):
+            target = targets[slot]
+            label = DIFFICULTY_LABELS[target]
+
+            def applied(slot=slot, target=target):
                 try:
-                    data = read_difficulty(slot)
+                    doc = read_difficulty(slot)
                 except Exception as error:
-                    errors[slot] = repr(error)[-300:]
+                    rec.setdefault('read_errors', {})[f's{slot}'] = repr(error)[-300:]
                     return None
-                if data.get('difficulty') is None:
-                    errors[slot] = data.get('why') or 'no difficulty read'
+                docs[slot] = doc
+                if doc.get('difficulty') is None:
                     return None
-                before[slot] = data
-                return data
-            found = until(readable, s['read_wait_s'], 1)
-            live.require(f'difficulty_read_s{slot}', bool(found))
-        values = {slot: int(before[slot]['difficulty']) for slot in (0, 1)}
-        report['native'] = {f's{slot}': dict(difficulty=values[slot], source=before[slot].get('source'),
-                                             forced=before[slot].get('forced'), profile=before[slot].get('profile'))
-                            for slot in (0, 1)}
+                return doc if int(doc['difficulty']) == target else None
+
+            found = until(applied, s['read_wait_s'], 1)
+            if not found:
+                rec['reads'] = {f's{k}': dict(difficulty=docs[k].get('difficulty'),
+                                              source=docs[k].get('source'),
+                                              forced=docs[k].get('forced'),
+                                              profile=docs[k].get('profile'))
+                                for k in sorted(docs)}
+                doc = docs.get(slot) or {}
+                skip('stage_newgame_difficulty_not_applied',
+                     f's{slot}: after choosing exactly {label} the native read is {doc.get("difficulty")} '
+                     f'(source {doc.get("source")!r}, {doc.get("why") or "no detail"})',
+                     f'the native profile difficulty {target} ({label}) written by the New Game accept', slot)
+            if docs[slot].get('source') != 'profile':
+                rec['reads'] = {f's{k}': dict(difficulty=docs[k].get('difficulty'),
+                                              source=docs[k].get('source'),
+                                              forced=docs[k].get('forced'),
+                                              profile=docs[k].get('profile'))
+                                for k in sorted(docs)}
+                skip('stage_newgame_forced_override',
+                     f's{slot}: the native difficulty {docs[slot].get("difficulty")} after New Game is read from '
+                     f'{docs[slot].get("source")!r}, not the profile byte the accept writes',
+                     'a profile-backed native difficulty after the New Game accept', slot)
+            live.check(f'stage_newgame_difficulty_s{slot}', int(docs[slot]['difficulty']) == target)
+            live.check(f'stage_newgame_profile_source_s{slot}', docs[slot].get('source') == 'profile')
+            note(slot, 'native_difficulty_applied', target=target, label=label,
+                 read=docs[slot].get('difficulty'), source=docs[slot].get('source'))
+
+        values = {slot: int(docs[slot]['difficulty']) for slot in (0, 1)}
+        rec['reads'] = {f's{slot}': dict(difficulty=docs[slot].get('difficulty'),
+                                         source=docs[slot].get('source'),
+                                         forced=docs[slot].get('forced'),
+                                         profile=docs[slot].get('profile'))
+                        for slot in (0, 1)}
+        rec['final'] = dict(values)
+        rec['changed'] = True
+        live.check('stage_newgame_pad_ok', True)
+        return docs, values
+
+    def check_expected(values):
         for slot, expected in s['expected'].items():
             if expected is not None and values[slot] != expected:
                 raise SkipPremise('native_difficulty_unexpected',
@@ -982,14 +1338,87 @@ def run():
                                   'expected values together (SETTINGMATCH_SAVE/SETTINGMATCH_DIFFICULTY_S0/S1)',
                                   evidence())
 
+    try:
+        live.setup(configure, baseline=tuple(s['baseline']), launch=False)
         warn_marks = {0: 0, 1: 0}
         min_stamps = {}
-        if s['stage'] == 'ui':
-            report['native_initial'] = dict(report['native'])
-            before, values, warn_marks, min_stamps = stage_ui_difficulty(before, values)
+        if s['stage'] == 'newgame':
+            # Launch one after the other to the title: auto_continue is off, so the native New Game menu is the floor.
+            for slot in (1, 0):
+                live.ds(slot, 'launch')
+                pump(slot)
+                state = live.wait_ui(slot, lambda line: titleflow_ui.title_continue(
+                    titleflow_ui.parse_ui(line)), s['world_wait_s'])
+                report[f'title_ui_s{slot}'] = (state or '')[:200]
+                if not state:
+                    why = (f's{slot} did not report the title menu with Continue focused within '
+                           f'{s["world_wait_s"]} s; the native New Game route needs both copies on the title')
+                    targets = s['newgame_targets']
+                    report['staging'] = dict(
+                        enabled=True, mode='newgame', cold_only=True,
+                        targets={f's{k}': targets[k] for k in (0, 1)},
+                        target_labels={f's{k}': DIFFICULTY_LABELS[targets[k]] for k in (0, 1)},
+                        steps=[dict(step='title_unavailable', slot=f's{slot}')],
+                        skip_kind='stage_newgame_title_unavailable', skip_why=why,
+                        missing='the title menu (page 8) with Continue focused on both copies')
+                    raise SkipPremise('stage_newgame_title_unavailable', why, evidence())
+                live.check(f'title_ui_s{slot}', True)
+            warn_marks = {slot: len(texts[slot]) for slot in (0, 1)}
+            before, values = stage_newgame()
             report['native'] = {f's{slot}': dict(difficulty=values[slot], source=before[slot].get('source'),
-                                                 forced=before[slot].get('forced'), profile=before[slot].get('profile'))
+                                                 forced=before[slot].get('forced'),
+                                                 profile=before[slot].get('profile'))
                                 for slot in (0, 1)}
+            check_expected(values)
+        else:
+            # Launch one after the other; the later copy signs in after the first has loaded, as group_live does.
+            for slot in (1, 0):
+                live.ds(slot, 'launch')
+                pump(slot)
+                live.require(f'in_world_s{slot}', 'AUTO in game' in live.ds(slot, 'wait', 'AUTO in game',
+                                                                            str(s['world_wait_s'])))
+            def shown():
+                both_texts()
+                return all(re.search(shown_pattern(2), texts[slot]) for slot in (0, 1))
+            if '--per-slot' in s['baseline']:
+                report['both_shown'] = bool(until(shown, 30))   # per-slot saves may stand apart; events prove sign-in
+            else:
+                live.require('both_shown', bool(until(shown, 90)))
+            # The exact state the setting is read in: ordinary gameplay, not a title, menu, terminal, pause or load.
+            for slot in (0, 1):
+                state = live.wait_ui(slot, lambda value: value.startswith('UI state: gameplay') and 'world=1' in value, 60)
+                report[f'world_ui_s{slot}'] = (state or '')[:200]
+                live.require(f'world_ui_s{slot}', bool(state))
+
+            # The read-only native difficulty, then optional guarded UI staging, then the mode the run can prove.
+            before, errors = {}, {}
+            for slot in (0, 1):
+                def readable(slot=slot):
+                    try:
+                        data = read_difficulty(slot)
+                    except Exception as error:
+                        errors[slot] = repr(error)[-300:]
+                        return None
+                    if data.get('difficulty') is None:
+                        errors[slot] = data.get('why') or 'no difficulty read'
+                        return None
+                    before[slot] = data
+                    return data
+                found = until(readable, s['read_wait_s'], 1)
+                live.require(f'difficulty_read_s{slot}', bool(found))
+            values = {slot: int(before[slot]['difficulty']) for slot in (0, 1)}
+            report['native'] = {f's{slot}': dict(difficulty=values[slot], source=before[slot].get('source'),
+                                                 forced=before[slot].get('forced'),
+                                                 profile=before[slot].get('profile'))
+                                for slot in (0, 1)}
+            check_expected(values)
+            if s['stage'] == 'ui':
+                report['native_initial'] = dict(report['native'])
+                before, values, warn_marks, min_stamps = stage_ui_difficulty(before, values)
+                report['native'] = {f's{slot}': dict(difficulty=values[slot], source=before[slot].get('source'),
+                                                     forced=before[slot].get('forced'),
+                                                     profile=before[slot].get('profile'))
+                                    for slot in (0, 1)}
 
         requested = s['mode']
         differ = values[0] != values[1]

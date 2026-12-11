@@ -421,6 +421,38 @@ class TitleflowUi(unittest.TestCase):
         # The message says "Start a new game?" but the other button's OK/Start words must not make it an OK focus.
         self.assertEqual(titleflow_ui.button_kind(titleflow_ui.parse_ui(DIALOG_START_MESSAGE)), 'unknown')
 
+    def test_difficulty_options_are_exact_and_ignore_the_font_size_panel(self):
+        self.assertEqual(titleflow_ui.difficulty_option(titleflow_ui.parse_ui(DIFFICULTY)), 2)
+        hard = DIFFICULTY.replace('focus=itm_difficulty_normal#2 text="Normal"',
+                                  'focus=itm_difficulty_hard#3 text="Hard"')
+        self.assertEqual(titleflow_ui.difficulty_option(titleflow_ui.parse_ui(hard)), 3)
+        very_hard = DIFFICULTY.replace('focus=itm_difficulty_normal#2 text="Normal"',
+                                       'focus=itm_difficulty_very_hard#4 text="Very Hard"')
+        self.assertEqual(titleflow_ui.difficulty_option(titleflow_ui.parse_ui(very_hard)), 4)
+        # The later text-size panel's focused row also says Normal; it is not a difficulty option.
+        self.assertIsNone(titleflow_ui.difficulty_option(titleflow_ui.parse_ui(TEXT_SIZE)))
+        # A generic or ambiguous row is never guessed by index, order or a substring.
+        generic = DIFFICULTY.replace('focus=itm_difficulty_normal#2 text="Normal"',
+                                     'focus=lst_item#2 text="Item 3"')
+        self.assertIsNone(titleflow_ui.difficulty_option(titleflow_ui.parse_ui(generic)))
+        ambiguous = DIFFICULTY.replace('focus=itm_difficulty_normal#2 text="Normal"',
+                                       'focus=itm_difficulty#2 text="Hard|Very Hard"')
+        self.assertIsNone(titleflow_ui.difficulty_option(titleflow_ui.parse_ui(ambiguous)))
+
+    def test_difficulty_moves_are_bounded_exact_steps(self):
+        self.assertEqual(titleflow_ui.difficulty_moves(2, 3), ['DOWN'])
+        self.assertEqual(titleflow_ui.difficulty_moves(3, 2), ['UP'])
+        self.assertEqual(titleflow_ui.difficulty_moves(1, 4), ['DOWN', 'DOWN', 'DOWN'])
+        self.assertEqual(titleflow_ui.difficulty_moves(2, 2), [])
+        self.assertEqual(titleflow_ui.difficulty_moves(None, 2), [])
+        self.assertEqual(titleflow_ui.difficulty_moves(2, 5), [])
+        self.assertEqual(titleflow_ui.difficulty_move(2, 3), 'DOWN')
+        self.assertIsNone(titleflow_ui.difficulty_move(3, 3))
+        # The same static difficulty order on the other axis (a horizontal list).
+        self.assertEqual(titleflow_ui.difficulty_moves(2, 4, 'horizontal'), ['RIGHT', 'RIGHT'])
+        self.assertEqual(titleflow_ui.difficulty_moves(3, 1, 'horizontal'), ['LEFT', 'LEFT'])
+        self.assertEqual(titleflow_ui.difficulty_move(2, 1, 'horizontal'), 'LEFT')
+
     def test_stage_plan_has_the_static_panel_order(self):
         stages = titleflow_ui.stage_plan(1)
         self.assertEqual([s['stage'] for s in stages],

@@ -31,6 +31,15 @@ OK_WORDS = frozenset({'ok', 'okay', 'yes', 'confirm', 'agree', 'accept', 'procee
 CANCEL_WORDS = frozenset({'cancel', 'no', 'back', 'decline', 'later', 'abort', 'quit', 'close', 'return', 'exit'})
 DIFFICULTY_WORDS = frozenset({'difficulty', 'easy', 'normal', 'hard'})
 FONT_WORDS = frozenset({'font', 'fontsize', 'size', 'large'})
+# The native New Game difficulty list, in list order (build 13300582; the same values settingmatch_ui uses).
+DIFFICULTY_LABELS = {
+    0: 'Very Easy',
+    1: 'Easy',
+    2: 'Normal',
+    3: 'Hard',
+    4: 'Very Hard',
+}
+DIFFICULTY_BY_LABEL = {label.casefold(): value for value, label in DIFFICULTY_LABELS.items()}
 
 _PAGE = re.compile(r'page=([^ :]+):([^ ]+)')
 _FOCUS = re.compile(r' focus=([^ ]+)(?: text="([^"]*)")?')
@@ -210,6 +219,55 @@ def stage_of(state: str) -> str:
     if _question(ui) or button_kind(ui) != 'unknown':
         return 'dialog'
     return 'title'
+
+
+def _segments(text: str) -> tuple[str, ...]:
+    """The game's pipe-separated focused text, each segment normalized for exact label matching."""
+    return tuple(part for part in (' '.join((raw or '').strip().casefold().split())
+                                   for raw in (text or '').split('|')) if part)
+
+
+def difficulty_option(ui: Optional[Ui]) -> Optional[int]:
+    """The exact difficulty level the focused row of the title's difficulty list names, else None.
+
+    The row must be on the title page, not in a dialog, and be the difficulty panel (``stage_of``), not the later
+    text-size panel whose rows also say ``Normal``. Only an exact focused-text segment counts: ``Very Hard`` never
+    matches ``Hard``, and a generic/empty/item row fails instead of being guessed by index or order.
+    """
+    if ui is None or not ui.title_page or ui.dialog_open or not ui.focus_known:
+        return None
+    if stage_of(ui.raw) != 'difficulty':
+        return None
+    if _words(ui.focus_name) & FONT_WORDS:
+        return None
+    found = {DIFFICULTY_BY_LABEL[segment] for segment in _segments(ui.focus_text)
+             if segment in DIFFICULTY_BY_LABEL}
+    return next(iter(found)) if len(found) == 1 else None
+
+
+DIFFICULTY_AXIS_KEYS = {
+    'vertical': {'UP': 'UP', 'DOWN': 'DOWN'},
+    'horizontal': {'UP': 'LEFT', 'DOWN': 'RIGHT'},
+}
+
+
+def difficulty_moves(current: Optional[int], target: Optional[int], axis: str = 'vertical') -> list[str]:
+    """The bounded arrow-key steps that walk the static list from CURRENT to TARGET on AXIS.
+
+    AXIS is ``vertical`` (UP/DOWN, the ordered list) or ``horizontal`` (LEFT/RIGHT); either way the difficulty order
+    is the static one and an unknown current/target yields no step. Nothing is guessed about the game's layout here.
+    """
+    if current is None or target is None or current == target or not (0 <= current <= 4 and 0 <= target <= 4):
+        return []
+    key = 'DOWN' if target > current else 'UP'
+    key = DIFFICULTY_AXIS_KEYS.get(axis, DIFFICULTY_AXIS_KEYS['vertical'])[key]
+    return [key] * abs(target - current)
+
+
+def difficulty_move(current: Optional[int], target: Optional[int], axis: str = 'vertical') -> Optional[str]:
+    """The next arrow key of ``difficulty_moves`` (None when CURRENT already is TARGET or is unknown)."""
+    moves = difficulty_moves(current, target, axis)
+    return moves[0] if moves else None
 
 
 def title_continue(ui: Optional[Ui]) -> bool:

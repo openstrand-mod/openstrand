@@ -1063,9 +1063,25 @@ wide scenarios and mutants).
 
 B10 acceptance for the group's difficulty match and a bounded subtitle observe-only capture
 ([setting-match.md](../../../docs/reference/features/setting-match.md), [subtitle-relay.md](../../../docs/reference/features/subtitle-relay.md)).
-Both copies load one test save normally (`auto_continue`) on one loopback server with friends rules, `setting_match` and
-`subtitle_relay` on, `subtitle_relay_apply` off. Nothing is driven through a menu: no setting route is established in
-this build, so the smoke never falls back to a memory write or a guessed pad sequence.
+By default both copies load one test save normally (`auto_continue`) on one loopback server with friends rules,
+`setting_match` and `subtitle_relay` on, `subtitle_relay_apply` off. The default run drives no menu and needs two saves
+whose native difficulty already differs; it never falls back to a memory write or a guessed pad sequence. Two guarded
+routes are opt-in and cold-only:
+
+- `SETTINGMATCH_STAGE=newgame` boots both copies to the title (`auto_continue` off, `auto_load` empty) and walks the
+  game's own New Game panels one observed input at a time (`titleflow_ui.py`): title row -> start dialog -> difficulty
+  list -> difficulty confirm -> text-size -> native accept. The focused difficulty option must be exactly the target
+  label; the default targets are Normal (2) on s0 and Hard (3) on s1 (`SETTINGMATCH_NEWGAME_TARGET_S0`/`_S1`). Moves are
+  bounded and re-observed, an unpinned axis is retried once on the other axis with the same exact-label rule, and the
+  target must be focused once more immediately before the accept. `settingmatch_read.py` must then read the profile
+  difficulty the native accept wrote, equal to the label and from the profile source; the normal different-value warning
+  and token-authenticated event checks run on those actual values. Any unpinned layout, unmoved or wrapping list,
+  missing text-size panel/world or mismatched read is a documented skip with the observed UI lines and exact reason.
+  Its default baseline is `ep1`; the run does not require `both_shown`.
+- `SETTINGMATCH_STAGE=ui` changes one disposable copy through the game's own exact `System` -> `Options` ->
+  `Game Settings` -> `Game Difficulty` labels and a safe confirm, then re-reads both copies; every missing label,
+  dialog or profile readback is a documented skip. This route is not yet live-verified to change the real profile
+  difficulty; a run that cannot do so records a skip, never a pass.
 
 The native difficulty is read from each process by `settingmatch_read.py`, read-only, through the same two paths the
 mod uses: the forced override at `[0x147BF83C0]+0x614/+0x615`, else the profile byte table at `[0x147BE6A48]+0x300`
@@ -1087,7 +1103,9 @@ and byte 6 (an out-of-range byte reads as 2, as the mod does). The run reports t
 
 The default baseline is `ep3-28h` (equal difficulty, both copies side by side so `both_shown` is required). A different-value run needs two saves whose
 native difficulty differs: `SETTINGMATCH_SAVE='NAME --per-slot'` and, when known, `SETTINGMATCH_DIFFICULTY_S0`/
-`SETTINGMATCH_DIFFICULTY_S1` pin the expected values; a mismatch skips instead of writing anything.
+`SETTINGMATCH_DIFFICULTY_S1` pin the expected values; a mismatch skips instead of writing anything. The opt-in New Game
+route defaults to `ep1` and does not require `both_shown`; its targets are pinned with
+`SETTINGMATCH_NEWGAME_TARGET_S0`/`_S1` (they must differ).
 
 The subtitle stage (`SETTINGMATCH_SUBTITLE=observe`, default; `off` omits it) waits `SETTINGMATCH_SUBTITLE_WAIT_S` for
 any native cutscene or talk the loaded save plays. With apply off, the receiver logs
@@ -1097,10 +1115,14 @@ replayed lines, zero). No native subtitle is captured: the item skips with that 
 path, opens no room and records no movie fact.
 
 Switches: `SETTINGMATCH_MODE` (`auto`/`different`/`same`), `SETTINGMATCH_SAVE`, `SETTINGMATCH_DIFFICULTY_S0`,
-`SETTINGMATCH_DIFFICULTY_S1`, `SETTINGMATCH_SUBTITLE` (`observe`/`off`), `SETTINGMATCH_WORLD_WAIT_S`,
-`SETTINGMATCH_READ_WAIT_S`, `SETTINGMATCH_WARN_WAIT_S`, `SETTINGMATCH_SAME_WAIT_S`, `SETTINGMATCH_SUBTITLE_WAIT_S`,
-`SETTINGMATCH_FRESH_S`. Test: `tests/test_settingmatch_smoke.py` (the `--dry` plan, parsers, read-only difficulty
-decoder, the fake two-copy run and mutants).
+`SETTINGMATCH_DIFFICULTY_S1`, `SETTINGMATCH_SUBTITLE` (`observe`/`off`), `SETTINGMATCH_STAGE` (`off`/`ui`/`newgame`),
+`SETTINGMATCH_STAGE_SLOT`, `SETTINGMATCH_STAGE_ROUTE` (`cuff`/`pause`), `SETTINGMATCH_STAGE_HORIZONTAL`
+(`keyboard`/`dpad`), `SETTINGMATCH_STAGE_TARGET`, `SETTINGMATCH_STAGE_STEP_S`, `SETTINGMATCH_STAGE_SCAN_MAX`,
+`SETTINGMATCH_NEWGAME_TARGET_S0`/`_S1`, `SETTINGMATCH_WORLD_WAIT_S`, `SETTINGMATCH_READ_WAIT_S`,
+`SETTINGMATCH_WARN_WAIT_S`, `SETTINGMATCH_SAME_WAIT_S`, `SETTINGMATCH_SUBTITLE_WAIT_S`, `SETTINGMATCH_FRESH_S`.
+Tests: `tests/test_settingmatch_smoke.py` (the default `--dry` plan, parsers, read-only difficulty decoder, the fake
+two-copy run and mutants) and `tests/test_settingmatch_ui.py` (the guarded UI/New Game plans, fake walks and
+fail-closed mutants).
 
 ## Backlog smokes and the live-proof backlog
 
