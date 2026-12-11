@@ -92,7 +92,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="story-host-continuation"></a>Continue from the story host's finished save (`story_finish`) | Story (shared) | In development | Partly, 2026-12-01 | [reference](docs/reference/features/group-orders.md#finishing-through-the-story-host) |
 | <a id="achievements"></a>Steam achievements and stats stay yours, held back only after test tools (`achievement_guard`) | <a id="both-session"></a>Both | In development | — | [reference](docs/reference/features/achievements.md) |
 | <a id="cutscene-state"></a>Who is in which cutscene, named from the story tables (`cutscene_state`) | Story (shared, side-by-side) | In development | — | [reference](docs/reference/features/cutscene-state.md#live-checks) |
-| <a id="story-timers"></a>Order timers kept in step between the players of an order (`story_timers`) | Story (shared) | In development | — | [reference](docs/reference/features/order-timers.md#live-checks) |
+| <a id="story-timers"></a>Order timers kept in step between the players of an order (`story_timers`) | Story (shared) | In development | — | [record](docs/VERIFICATION.md#shared-order-timers) |
 | <a id="cutscene-follow"></a>Story cutscenes started together (`cutscene_follow`) | Story (shared) | Experimental | 2026-12-10 | [record](docs/VERIFICATION.md#story-cutscenes-started-together) |
 | <a id="story-steps"></a>Mission steps said as a story event stream (`story_steps`) | Story (shared) | In development | — | [reference](docs/reference/features/story-steps.md#live-checks) |
 | <a id="story-facts"></a>Story facts kept in step through the server (`story_facts`, `story_facts_apply`) | Story (shared) | In development | — | [record](docs/VERIFICATION.md#story-fact-mirror-reads) |
@@ -243,7 +243,7 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 | <a id="ride-camera"></a>A passenger's camera follows the vehicle (`ride_camera`) | Both | In development | — | [record](docs/VERIFICATION.md#vehicles-in-group-play) |
 | <a id="save-guard"></a>A save never records a rider at the seat (`save_guard`) | Both | In development | — | [record](docs/VERIFICATION.md#vehicles-in-group-play) |
 | <a id="player-colours"></a>One colour per player (`player_colours`; not drawn in the game yet) | Both | In development | — | [record](docs/VERIFICATION.md#one-colour-per-player-in-group-play) |
-| <a id="sound-sync"></a>Sound and voice from other players' bodies (`others_sound`, `others_sound_apply`, `others_voice`, `others_voice_apply`) | Both | Experimental | Yes (undated) | [reference](docs/reference/features/sound-sync.md) |
+| <a id="sound-sync"></a>Sound and voice from other players' bodies (`others_sound`, `others_sound_apply`, `others_voice`, `others_voice_apply`) | Both | Experimental | Yes (undated) | [record](docs/VERIFICATION.md#other-players-sound-and-voice) |
 | <a id="quick-chat"></a>Quick chat wheel, hold X (`quick_chat`) | Both | In development | — | [record](docs/VERIFICATION.md#quick-chat-in-group-play) |
 | <a id="voice"></a>Proximity voice chat (rule `voice`) | Both | In development | — | [record](docs/VERIFICATION.md#proximity-voice-chat) |
 | <a id="free-build"></a>Free build (rule `free_build`) | Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#free-build) |
