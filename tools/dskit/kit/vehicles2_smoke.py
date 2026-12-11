@@ -517,7 +517,7 @@ try:
                or status(1).get('ride_camera', {})
         time.sleep(2)
         settled = status(1).get('ride_camera', {})
-        report['ride_camera_stopped'] = stop
+        report['ride_camera_stop_status'] = stop
         report['ride_camera_settled'] = settled
         check('ride_camera_stopped', all(c.get('active') is False and c.get('vehicle') == 0 and c.get('parameter') == 0
                                          for c in (stop, settled)))

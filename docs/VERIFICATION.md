@@ -560,6 +560,14 @@ Built and tested without a game; not run live (2026-11-21; [Loading cargo onto a
 
 Built and tested without a game (2026-11-20). **Live once:** the host's truck shown in the visitor's game, following the real one within 0.1 m while he drove. **Riding along live (2026-11-20):** the visitor pressed J next to the host's truck, was held on it and carried 24 m while the host drove, and let go when the truck went. Open: a rider held from above (set there by a lab teleport) keeps that height, so when let go he can fall (built 2026-11-21, not run live: kept at the seat's height and set down with a ground check, the next row)
 
+**2026-12-11, live, two copies on one PC, native truck boarding.** The passenger camera used truck
+parameter 43 on the exact boarded actor, with 460 feeds and zero write failures at the seated readback.
+Its binding cleared after release. When the disposable passenger's game received a native checkpoint
+request, the mod recorded `PASSENGER off: the game is saving` before the save watcher recorded the new
+autosave with the request and pending type clear. Both copies passed isolation and fault checks, and the
+original saves matched. A stable post-release feed readback and reloading the checkpoint remain open.
+
+
 ### Other players' sound and voice
 
 **2026-12-11, live, two copies on one PC.** The stationary listener positioned and played 160 events
