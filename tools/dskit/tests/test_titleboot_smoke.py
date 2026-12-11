@@ -434,6 +434,10 @@ class PureParsersAndJudges(unittest.TestCase):
         allowed, code, _ = tb.room_wake_gate(0x4d, True, True, tb.parse_roomexit_state(wrong_object))
         self.assertFalse(allowed)
         self.assertEqual(code, 'room_record_id_mismatch')
+        unreadable_object = wrong_object.replace(' (id 0x4e)', '')
+        allowed, code, _ = tb.room_wake_gate(0x4d, True, True, tb.parse_roomexit_state(unreadable_object))
+        self.assertFalse(allowed)
+        self.assertEqual(code, 'room_object_id_unreadable')
         unwakeable = '\n'.join(roomexit_state_lines()).replace('wake bit 0', 'wake bit ?')
         allowed, code, _ = tb.room_wake_gate(0x4d, True, True, tb.parse_roomexit_state(unwakeable))
         self.assertFalse(allowed)
@@ -446,6 +450,10 @@ class PureParsersAndJudges(unittest.TestCase):
         self.assertEqual(code, 'already_awake_and_active')
         self.assertIn('Correct prerequisite', why)
         self.assertIn('idempotent', why)
+        unknown_mode = dict(already, room_record=dict(already['room_record'], mode1_active=None))
+        allowed, code, _ = tb.room_wake_gate(0x4d, True, True, unknown_mode)
+        self.assertFalse(allowed)
+        self.assertEqual(code, 'room_mode_unreadable')
         # The two real prerequisites: a clear wake bit with the room active, and an inactive mode with the bit set.
         clear_bit = tb.parse_roomexit_state('\n'.join(roomexit_state_lines(wake_bit=False, mode1_active=True)))
         self.assertEqual(tb.room_wake_gate(0x4d, True, True, clear_bit), (True, 'ready', ''))
@@ -482,6 +490,13 @@ class PureParsersAndJudges(unittest.TestCase):
         after_started = tb.parse_roomexit_state('\n'.join(roomexit_state_lines(wake_bit=True, mode1_active=True)))
         ev_mode = tb.judge_room_wake_evidence(ROOM_SETTLED_UI, ROOM_SETTLED_UI, before_idle, after_started, receipt)
         self.assertTrue(ev_mode['ok'] and ev_mode['mode_started'] and ev_mode['wake_side_effect'])
+
+        unrelated = dict(after_world, room_record=dict(after_world['room_record'], object=0x123456))
+        self.assertFalse(tb.judge_room_wake_evidence(ROOM_SETTLED_UI, WORLD_UI, before, unrelated, receipt)['ok'])
+        replaced_mode = dict(after_started, room_record=dict(after_started['room_record'], mode=0x123456))
+        self.assertFalse(tb.judge_room_wake_evidence(ROOM_SETTLED_UI, ROOM_SETTLED_UI, before_idle, replaced_mode, receipt)['ok'])
+        unrelated_flow = dict(after_world, room_record=before['room_record'])
+        self.assertFalse(tb.judge_room_wake_evidence(ROOM_SETTLED_UI, WORLD_UI, before, unrelated_flow, receipt)['ok'])
 
         # Mutant: no-op call leaves settled room, wake bit and flow unchanged -> MUST FAIL, and is idempotent.
         ev_noop = tb.judge_room_wake_evidence(ROOM_SETTLED_UI, ROOM_SETTLED_UI, before, before, receipt)

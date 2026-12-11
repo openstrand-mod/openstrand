@@ -42,7 +42,7 @@ Parts (`TITLEBOOT_PARTS`, comma-separated subset of `named_save,logo_skip,room_w
      - **Fail-closed pre-write guard**: `roomwake ID` (`0x1433CA730`) is called ONLY when ALL hold:
          * settled private room reached twice in a row;
          * `roomexit_state` confirms a recorded facility id (`P+0xfeb0`) present in the construction list;
-         * the exact `0x2c57350` lookup finds that room record and its `+0xa8` wake bit is readable;
+         * the exact `0x2c57350` lookup finds that room record with its own matching id and readable `+0xa8` wake bit;
          * a pinned room ID is explicitly supplied via `TITLEBOOT_ROOM_ID` (unset by default) AND equals the live
            `P+0xfeb0` facility id;
          * the call can have a real side effect: the wake bit is clear, or private-room mode 1 is inactive.
@@ -53,9 +53,8 @@ Parts (`TITLEBOOT_PARTS`, comma-separated subset of `named_save,logo_skip,room_w
        `room_wake` skipped (so `live_verified` stays `False`).
      - When the guard allows it, calls `puppet.cargo roomwake ID`, requires the mod receipt
        (`ROOM roomwake ID: called`, no refusal / function differs), and requires a real post-wake side effect:
-       the wake bit transitions 0 -> 1, or mode 1 transitions inactive -> active, or (as before) the room is left
-       with a flow/listener transition / open-world `gameplay ... world=1`. Unchanged already-awake state is never
-       accepted as a wake.
+       the same construction's wake bit transitions 0 -> 1 or the same mode 1 record transitions inactive -> active.
+       Changes to the UI and listener are recorded independently.
 
 Ending: standard ending (stop recorded games and server, restore configs, check fault records, compare real saves,
 verify both slots, restore `ep1`). No pictures taken or judged. Port: 48094 / relay 48095.
@@ -328,7 +327,7 @@ def plan_extra():
             pre_write_gate=('settled PrivateRoom+StayPrivateRoom twice, read-only roomexit_state facility and exact room record found, '
                             'readable +0xa8 wake bit, explicit TITLEBOOT_ROOM_ID matching live P+0xfeb0, and a real possible side effect '
                             '(wake bit clear or mode 1 inactive); an already-awake+active room is recorded as idempotent and skipped with no write'),
-            accepted_evidence='wake bit 0 -> 1, private-room mode 1 inactive -> active, leaving the settled room with a flow/listener change, or settled open-world gameplay; unchanged already-awake state is never accepted',
+            accepted_evidence='wake bit 0 -> 1 on the same room construction or mode 1 inactive -> active on the same mode record; UI and listener state are recorded for diagnosis',
         ),
     )
 
@@ -524,7 +523,7 @@ def parse_room_record(text):
         object=_parse_hex_or_none(object_s),
         object_id=object_id,
         found=object_s != 'none',
-        id_matches=(True if object_id is None else object_id == fac_id),
+        id_matches=(None if object_id is None else object_id == fac_id),
         flags=_parse_hex_or_none(flags_s),
         wake_bit=(None if wake_s == '?' else wake_s == '1'),
         mode=_parse_hex_or_none(mode_s),
@@ -618,7 +617,9 @@ def room_wake_gate(pinned_room_id, room_entered, settled_twice, before_state):
     if not rec.get('found'):
         return (False, 'room_record_not_found',
                 f"the exact 0x2c57350 lookup (hash M+0x572e28 then list M+0x56a260) did not find room record "
-                f"{rec.get('id')!r}; roomwake 0x33ca730 would return before writing the wake bit")
+                f"{rec.get('id')!r} in the readable state")
+    if rec.get('id_matches') is None:
+        return (False, 'room_object_id_unreadable', 'the returned room object has no readable own id')
     if rec.get('id_matches') is False:
         return (False, 'room_record_id_mismatch',
                 f"the exact lookup returned an object whose own id is {rec.get('object_id')!r}, not the recorded "
@@ -634,6 +635,8 @@ def room_wake_gate(pinned_room_id, room_entered, settled_twice, before_state):
         return (False, 'pinned_room_id_mismatch',
                 f"pinned TITLEBOOT_ROOM_ID {pinned_room_id} ({pinned_room_id:#x}) does not match live "
                 f"roomexit_state facility id {fac['id']} ({fac['id_hex']})")
+    if rec.get('wake_bit') and rec.get('mode1_active') is None:
+        return (False, 'room_mode_unreadable', 'the wake bit is already set and private-room mode 1 is unreadable')
     if rec.get('wake_bit') and rec.get('mode1_active'):
         return (False, 'already_awake_and_active',
                 f"facility {rec['id']} ({rec['id']:#x}) is already awake (+0xa8 bit 1 set) and private-room flow "
@@ -656,9 +659,8 @@ def parse_roomwake_receipt(text, room_id):
 def judge_room_wake_evidence(before_ui, after_ui, before_state, after_state, receipt):
     """Require both the mod's `called` receipt and a real post-wake side effect (never log-only, never a re-read).
 
-    A real side effect is the wake bit 0 -> 1 or private-room mode 1 inactive -> active (the two things
-    0x33ca730/0x3411c30 can change), or, as before, leaving the settled room with a flow/listener transition
-    or reaching settled open-world gameplay. Unchanged already-awake state is recorded as idempotent, not a wake.
+    A real side effect is a wake-bit transition on the same construction or an inactive-to-active
+    transition on the same mode record. UI and listener changes are diagnostic context.
     """
     called_ok = bool(receipt and receipt.get('called') and not receipt.get('refused') and not receipt.get('differs'))
     left_settled = bool(after_ui) and not room_settled(after_ui)
@@ -674,14 +676,16 @@ def judge_room_wake_evidence(before_ui, after_ui, before_state, after_state, rec
         for k in ('listener_state', 'listener_pending', 'listener_step', 'listener_exit_flags')
     )
     flow_changed = bool(room_bit_cleared or listener_changed)
-    wake_bit_set = (br.get('wake_bit') is False and ar.get('wake_bit') is True)
-    mode_started = (br.get('mode1_active') is False and ar.get('mode1_active') is True)
+    same_record = (br.get('id_matches') is True and ar.get('id_matches') is True
+                   and br.get('id') == ar.get('id') and bool(br.get('object')) and br.get('object') == ar.get('object'))
+    same_mode = bool(br.get('mode')) and br.get('mode') == ar.get('mode')
+    wake_bit_set = same_record and br.get('wake_bit') is False and ar.get('wake_bit') is True
+    mode_started = same_record and same_mode and br.get('mode1_active') is False and ar.get('mode1_active') is True
     idempotent_already_awake = bool(
         br.get('wake_bit') is True and br.get('mode1_active') is True
         and not wake_bit_set and not mode_started and not left_settled)
     wake_side_effect = bool(wake_bit_set or mode_started)
-    # Actual wake/exit evidence: the record/mode changed, or reached open world, or left the room with a flow change.
-    wake_evidence = bool(wake_side_effect or reached_world or (left_settled and flow_changed))
+    wake_evidence = wake_side_effect
 
     return dict(
         called_ok=called_ok,

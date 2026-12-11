@@ -86,8 +86,9 @@ Facility roomFacility(const discovery::Sampler&,uint64_t base);
 // The observer is read-only and reports the exact lookup path, the returned object's own id, the +0xa8 flags
 // and the mode state, so a no-op from an already-awake, already-active room is distinguishable from a real
 // wake-bit or mode transition (and a hash value that names a different object is not mistaken for the room).
-constexpr uint64_t WakeBit=2,ModeActiveOffset=0x14,ModeStateOffset=0x70,HashTableOffset=0x572e28,
-    HashMaskOffset=0x572e34,HashStride=0x18,HashValueOffset=0x10;
+constexpr uint64_t RoomFlagsOffset=0xa8,WakeBit=2,ModeTableOffset=0x10,Mode1EntryOffset=8,
+    ModeActiveOffset=0x14,ModeStateOffset=0x70,HashTableOffset=0x572e28,
+    HashMaskOffset=0x572e34,HashStride=0x18,HashKeyOffset=8,HashValueOffset=0x10;
 constexpr int32_t MaxHashBuckets=1<<20;
 struct RoomRecord {
     bool recorded=false,found=false,hash_readable=false,flags_readable=false,mode_readable=false,state_readable=false;

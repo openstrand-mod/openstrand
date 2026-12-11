@@ -183,6 +183,10 @@ int main(){
         CHECK(r.found&&r.lookup==std::string("hash")&&r.object==ObjectA&&r.object_id_readable&&r.id_matches);}  // hash wins over the list
     {World w;outside(w);hash_object(w,77,ObjectA);auto s=w.sampler();auto r=roomRecord(s,Base);
         CHECK(r.found&&r.object_id_readable&&!r.id_matches);}                    // a hash value that names a different object is reported
+    {World w;outside(w);hash_object(w,77,ObjectA);w.deny=ObjectA+FacilityId;auto s=w.sampler();auto r=roomRecord(s,Base);
+        CHECK(r.found&&!r.object_id_readable&&!r.id_matches);}
+    {World w;outside(w);hash_object(w,77,ObjectA);w.deny=Manager+HashMaskOffset;auto s=w.sampler();auto r=roomRecord(s,Base);
+        CHECK(r.recorded&&!r.hash_readable&&!r.found&&r.lookup==std::string("none"));}
     {   // A probe: the home bucket holds another key's word, so the exact loop must advance to the next bucket.
         World w;outside(w);w.put<uint32_t>(ObjectA+FacilityId,77);
         const uint32_t id77=77,capacity=8,mask=capacity-1,hash=test_crc32(&id77,sizeof id77)|0x80000000u;

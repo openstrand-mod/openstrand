@@ -269,7 +269,7 @@ int64_t hashIndex(const discovery::Sampler& s,uint64_t manager,uint32_t id,uint6
         if(int32_t(start)<int32_t(word&mask))return -1;
         if(word==hash){
             uint32_t key=0;
-            if(!s.read(table+uint64_t(at)*HashStride+8,&key,4)){readable=false;return -1;}
+            if(!s.read(table+uint64_t(at)*HashStride+HashKeyOffset,&key,4)){readable=false;return -1;}
             if(key==id)return int64_t(at);
         }
         at=(at+1)&mask;
@@ -292,11 +292,14 @@ RoomRecord roomRecord(const discovery::Sampler& s,uint64_t base){
 #ifdef MUTANT_ROOMEXIT_RECORD_HASH
         hit=-1;   // pretend the id hash missed so only the list scan can find the record
 #endif
+#ifdef MUTANT_ROOMEXIT_RECORD_UNKNOWN_HASH
+        r.hash_readable=true;
+#endif
         if(hit>=0){
             r.lookup="hash";
             // The native lookup returns this value even when it is zero: no list fallback after a hash hit.
             if(read(s,table+uint64_t(hit)*HashStride+HashValueOffset,r.object))r.found=r.object!=0;
-        }else{
+        }else if(r.hash_readable){
             r.lookup="array";
             int32_t count=0;uint64_t list=0;
             if(read(s,manager+FacilityCount,count)&&count>0&&count<=MaxFacilities&&
@@ -311,8 +314,11 @@ RoomRecord roomRecord(const discovery::Sampler& s,uint64_t base){
     }
     if(r.found){
         r.object_id_readable=read(s,r.object+FacilityId,r.object_id);
-        r.id_matches=!r.object_id_readable||r.object_id==r.id;
-        r.flags_readable=read(s,r.object+0xa8,r.flags);
+        r.id_matches=r.object_id_readable&&r.object_id==r.id;
+#ifdef MUTANT_ROOMEXIT_RECORD_UNKNOWN_ID
+        if(!r.object_id_readable)r.id_matches=true;
+#endif
+        r.flags_readable=read(s,r.object+RoomFlagsOffset,r.flags);
 #ifdef MUTANT_ROOMEXIT_RECORD_WAKE
         r.flags_readable=true;r.wake_bit=true;   // never observe a clear wake bit
 #else
@@ -320,8 +326,8 @@ RoomRecord roomRecord(const discovery::Sampler& s,uint64_t base){
 #endif
     }
     uint64_t flow=0,modes=0;
-    if(read(s,base+FlowSlot,flow)&&flow&&read(s,flow+0x10,modes)&&modes&&
-       read(s,modes+8,r.mode)&&r.mode){
+    if(read(s,base+FlowSlot,flow)&&flow&&read(s,flow+ModeTableOffset,modes)&&modes&&
+       read(s,modes+Mode1EntryOffset,r.mode)&&r.mode){
         if(read(s,r.mode+ModeActiveOffset,r.mode_active))r.mode_readable=true;
         r.mode1_active=r.mode_readable&&(r.mode_active&1)!=0;
         r.state_readable=read(s,r.mode+ModeStateOffset,r.mode_state);
