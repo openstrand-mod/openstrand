@@ -422,10 +422,12 @@ class Down(Folders):
         for s in range(3):
             self.assertEqual(trio.config_path(self.lab, s).read_text(), ORIGINALS[s])
         ep1 = [c for c in self.cmds if c[-1] == 'ep1']; self.assertEqual(sorted(c[-2] for c in ep1), ['s0', 's1', 's2'])
-        verifies = {c[c.index('--verify') + 1]: [c[i + 1] for i, a in enumerate(c) if a == '--peer-instance'] for c in self.cmds if '--verify' in c}
-        self.assertEqual(sorted(verifies), [str(self.lab / f's{s}') for s in range(3)])
-        for slot, peers in verifies.items():
-            self.assertEqual(len(peers), 2); self.assertNotIn(slot, peers)
+        verifies = [cmd for cmd in self.cmds if '--verify-group' in cmd]
+        self.assertEqual(len(verifies), 1)
+        group = verifies[0]
+        instances = [group[i + 1] for i, arg in enumerate(group) if arg == '--verify-group']
+        self.assertEqual(sorted(instances), [str(self.lab / f's{s}') for s in range(3)])
+        self.assertLess(self.cmds.index(group), min(self.cmds.index(cmd) for cmd in ep1))
 
     def test_the_configs_come_back_even_when_the_standard_ending_fails_or_cannot_be_made(self):
         def boom(session):

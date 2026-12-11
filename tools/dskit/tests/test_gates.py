@@ -43,7 +43,8 @@ class Fixture(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        self.profile = common.load_profile()
+        with mock.patch.object(common.dsconfig, 'STEAM_ACCOUNT', '1000001'):
+            self.profile = common.load_profile()
         self.profile['bases'] = {k: str(self.root/k) for k in common.BASE_DEFAULTS}
         self.install, self.roots = common.paths(self.profile)
         self.install.mkdir(parents=True)
