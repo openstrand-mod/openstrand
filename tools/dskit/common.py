@@ -1,11 +1,13 @@
 """Shared game-free path, inventory and report helpers. No Windows execution."""
 import argparse
+import errno
 import hashlib
 import json
 import os
 from pathlib import Path
 import stat
 import sys
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dsconfig  # noqa: E402
@@ -107,11 +109,19 @@ def write_json(path, value, profile):
 
 
 def digest(path):
-    h = hashlib.sha256()
-    with Path(path).open('rb') as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b''):
-            h.update(block)
-    return h.hexdigest()
+    path = Path(path)
+    for delay in (0.5, 1.0, 2.0, None):
+        try:
+            h = hashlib.sha256()
+            with path.open('rb') as stream:
+                for block in iter(lambda: stream.read(1024 * 1024), b''):
+                    h.update(block)
+            return h.hexdigest()
+        except OSError as error:
+            # DrvFs has returned ENOMEM mid-read under concurrent lab load. Restart the hash from byte zero.
+            if delay is None or error.errno != errno.ENOMEM:
+                raise
+            time.sleep(delay)
 
 
 # What the OpenStrand player build's Setup writes into the real game folder (launcher/install.cpp: the proxy avrt.dll and

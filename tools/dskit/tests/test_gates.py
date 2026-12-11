@@ -1,3 +1,6 @@
+import errno
+import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -17,6 +20,26 @@ import identify_build as identify
 import prepare_instances as prepare
 import snapshot_saves as saves
 import verify_isolation as isolation
+
+
+class DigestTest(unittest.TestCase):
+    def test_transient_memory_error_restarts_hash_at_byte_zero(self):
+        failed = mock.MagicMock()
+        failed.__enter__.return_value.read.side_effect = [b'partial', OSError(errno.ENOMEM, 'read')]
+        with mock.patch.object(Path, 'open', side_effect=[failed, io.BytesIO(b'expected')]) as opened, \
+                mock.patch.object(common.time, 'sleep') as sleep:
+            self.assertEqual(common.digest('test.dll'), hashlib.sha256(b'expected').hexdigest())
+        self.assertEqual(opened.call_count, 2)
+        sleep.assert_called_once_with(0.5)
+
+    def test_other_errors_and_persistent_memory_errors_fail_closed(self):
+        for code, attempts in ((errno.ENOENT, 1), (errno.ENOMEM, 4)):
+            with self.subTest(code=code), mock.patch.object(Path, 'open', side_effect=OSError(code, 'open')) as opened, \
+                    mock.patch.object(common.time, 'sleep'):
+                with self.assertRaises(OSError) as failure:
+                    common.digest('test.dll')
+                self.assertEqual(failure.exception.errno, code)
+                self.assertEqual(opened.call_count, attempts)
 
 
 def pe_bytes():
