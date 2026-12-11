@@ -394,6 +394,19 @@ def through_summary(flow):
 
 
 class NativeFlow(unittest.TestCase):
+    def test_live_orders_for_sam_description_requires_the_matching_submenu_row(self):
+        description = ("Take on orders for which Sam's services in particular have been requested.|"
+                       "Take on orders for which Sam's services in pa")
+        flow = native.GuardedOrderFlow(ORDER)
+        flow.step(FIRST)
+        self.assertEqual(flow.step(native_line(menu='Delivery', focus='itm_delivery_second_menu#1',
+                                               text=description))['action'], 'up')
+        self.assertEqual(flow.step(native_line(menu='Delivery', focus='itm_delivery_second_menu#0',
+                                               text='Standard Orders'))['action'], 'up')
+        self.assertEqual(flow.step(native_line(menu='Delivery', focus='itm_delivery_second_menu#0',
+                                               text=description))['action'], 'enter')
+        self.assertEqual(flow.step(LIST_38)['action'], 'enter')
+
     def test_ui_fields_exact_order_and_summary_marker(self):
         fields = native.ui_fields(LIST_38)
         self.assertEqual((fields['menu'], fields['focus_id'], fields['dialog']),

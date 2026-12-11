@@ -198,7 +198,10 @@ class GuardedOrderFlow:
                 if fields['menu'] != 'Delivery':
                     return self.wait('the Orders for Sam menu is not up yet')
                 if 'itm_delivery_second_menu' in fields['focus_id']:
-                    if known_row(line, ORDERS_FOR_SAM):
+                    text = plain(fields['text'])
+                    if fields['focus'] == 'itm_delivery_second_menu#0' and (
+                            ORDERS_FOR_SAM in text or
+                            text.startswith("take on orders for which sam's services in particular have been requested.")):
                         self.phase = 'list_wait'
                         return self.act('enter', 'Orders for Sam')
                     self.menu_scrolls += 1
