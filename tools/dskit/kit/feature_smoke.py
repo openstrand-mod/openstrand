@@ -59,6 +59,7 @@ FEATURES = {
     'deliver': ('case_ledger', 'The terminal\'s delivery chain with no terminal completes an order from the case ledger\'s arrived copies, deletes the cargo, resets the save-gate lists and leaves the real saves unchanged.'),
     'ordergate': ('order_gate', 'Two copies on the C1 Port Knot order (native 120, display 14): the title Continue/Load gate refuses the guest pad.script load, one copy holds the shared order and the other follows, the stopped holder claim expires and the follower claims, and with order_gate_apply off the detours are absent so nothing is held back; the wide lock after a followed cutscene is a read-only capture naming the exact missing proof.'),
     'shelfmoves': ('case_ledger', 'The cargo menu\'s move hook on a ledger shelf across two games: `shelfmove verify` checks the pinned move and MULE-post add; with `veto locker` a private-locker store is refused (the game\'s own answer, the record and ledger unchanged, the menu usable), then with `shelfmove off` the same store lands in the locker and the ledger says shelf; a read-only MULE-post census checks the same post records in both games and that the MULE box policy installs.'),
+    'settingmatch': ('setting_match', 'Two games read their native difficulty read-only: with different values each log warns `SETTINGS setting 1 differs in the group (here N): NAME=M` naming the other player and each receives the other\'s fresh token-authenticated setting event; with equal values the same relay runs and no warning appears; the difficulty and its whole read source are unchanged and no refusal is logged; a bounded subtitle observe-only capture records the relayed lines and the exact gap to native replay with subtitle_relay_apply off, or names the missing native cutscene/talk proof.'),
     'orderhide': ('order_hide', 'Two games with one validated standard order under way: hiding it through the native SetShown setter in one game is said, reaches the server for the other game only, and that game\'s follow hides it there and reads the hidden bit back; showing it returns it; the refusal paths are checked directly, and an absent order or setter is a read-only capture and a skip.'),
     'ordertimers': ('story_timers', 'Two games in one timed order: the follower\'s countdown follows the leader\'s within 1 s through its SetCurTime, both timers reach the server, and neither order ends early; a missing timed baseline is reported as a read-only census and a skip.'),
     'rescue': ('group_rescue', 'A caught porter gains blood, the donor pays, and a second transfusion is refused.'),
@@ -105,7 +106,7 @@ BACKLOG_SMOKES = {'groupscan', 'groupfootpaths', 'groupvoidouts', 'grouptogether
                   'playerstats', 'routepub', 'serverrules', 'dashboard', 'bugmarks', 'playerkeys', 'crowd', 'collide', 'soundsync'}
 # Smokes that take a picture for the record (never judged: no check reads it).
 RECORD_SHOTS = {'handprompt', 'vehicles2', 'lockers', 'bosses', 'hostile', 'cutvote'}   # lockers: only in its LOCKER_DISCOVER=1 mode
-GROUP_BATCH = {'shelfmoves', 'orderhide', 'fights2', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'convoytraps', 'mulesam', 'cutvote', 'caseledger', 'storyledger', 'ledgerstorage', 'ledgerdeath', 'handprompt', 'ledgerplaces', 'ordertimers', 'looks'}
+GROUP_BATCH = {'settingmatch', 'shelfmoves', 'orderhide', 'fights2', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'convoytraps', 'mulesam', 'cutvote', 'caseledger', 'storyledger', 'ledgerstorage', 'ledgerdeath', 'handprompt', 'ledgerplaces', 'ordertimers', 'looks'}
 # Save baselines other than ep3-28h (savebase.py arguments after the slot). bosses: candidate checkpoints of the `full` baseline,
 # tried in turn (BOSSES_SAVE, comma-separated, at most three): quicksave21 (order 68, the black-screen checkpoint
 # between Port Knot's terminal and the beach), then quicksave22 (order 69, M650Beach) with the walk-forward trigger.
@@ -120,7 +121,7 @@ def bosses_baseline(env=os.environ):
         return 'full --only ' + env.get('BOSSES_ROOM_SAVE', 'autosave6')
     return 'full --only ' + env.get('BOSSES_SAVE', 'quicksave21,quicksave22')
 BASELINES = {'bosses': bosses_baseline(), 'storyledger': 'ep1 --only autosave1', 'cutvote': 'ep1 --only autosave1',
-             'deliver': 'story-20-order14-split --per-slot', 'ordergate': 'story-20-order14-split --per-slot'}
+             'deliver': 'story-20-order14-split --per-slot', 'ordergate': 'story-20-order14-split --per-slot', 'settingmatch': 'ep1'}
 
 
 def config_keys(source):

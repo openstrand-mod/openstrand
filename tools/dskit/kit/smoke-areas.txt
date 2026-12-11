@@ -77,6 +77,7 @@ area launcher-jobs          : the launcher's Jobs tab
 area launcher-ui no-run     : launcher window, theme, update, saves, owner rules (game-free tests)
 area server-tools no-run    : the server directory, deploy scripts, VPS tools
 area voice no-run           : voice chat (game-free tests; no live smoke)
+area group-settings         : the group's difficulty match and subtitle relay
 area kit-live               : the kit code every smoke runs through
 area kit-tools no-run       : kit tools no smoke drives (readers, probes, RE tools, tests)
 
@@ -194,7 +195,9 @@ mod/ordergate.*                          orders story cutscenes
 mod/orderload.*                          orders story
 mod/orders.*                             orders
 mod/orderhide.*                          orders story
-mod/mod_runtime_storysmall.cpp           orders story
+mod/settingsmatch.*                      group-settings story
+mod/subrelay.*                           group-settings story
+mod/mod_runtime_storysmall.cpp           orders story group-settings
 mod/ordertimers.*                        orders story
 mod/mod_runtime_timers.cpp               orders story
 mod/delivery.*                           orders story
@@ -380,6 +383,7 @@ mod/config.cpp ~\bothers_collision\b                  bodies
 mod/config.cpp ~\b(others_death_pose|spectate|group_pull_free)\b rescue
 mod/config.cpp ~\broute_together\b                  together
 mod/config.cpp ~\border_(hide|hide_apply)\b         orders story
+mod/config.cpp ~\b(setting_match|subtitle_relay|subtitle_relay_apply)\b group-settings story
 mod/config.cpp ~\bcase_ledger\b                     ledger
 mod/config.cpp ~\bgroup_bosses\b                    bosses
 mod/config.cpp ~\bgroup_enemies\b                   enemies mule-authority
@@ -488,6 +492,7 @@ smoke handprompt     covers: handover ledger
 smoke ledgerplaces   covers: ledger carts
 smoke titleflow      covers: mod-core story groups
 smoke orderhide      covers: orders story
+smoke settingmatch   covers: group-settings groups story
 smoke ordertimers    covers: orders story
 smoke ordergate      covers: orders story cutscenes mod-core
 area sound-sync             : other players' footsteps, foley and voice sync (soundsync)

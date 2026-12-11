@@ -1016,6 +1016,8 @@ class GroupBatch(unittest.TestCase):
                           'visitor_readback_hidden', 'server_handed_to_visitor', 'server_own_not_handed', 'server_party_and_age',
                           'visitor_applied_shown', 'leader_readback_shown', 'visitor_readback_shown',
                           'refusal_bad_key_400', 'refusal_bad_value_400', 'refusal_flood_429', 'alive'),
+            'settingmatch': ('setting_match', 'both_shown', 'warnings_both_ways', 'difficulty_values_differ',
+                             'server_relay_s0', 'subtitle_no_replay_while_off', 'alive'),
             'looks': ('others_looks', 'looks_gate_on', 'receiver_head_copies_found', 'receiver_values_present',
                       'receiver_values_changed', 'no_local_colour_overwrite', 'receiver_matches_sender',
                       'receiver_values_held', 'alive'),

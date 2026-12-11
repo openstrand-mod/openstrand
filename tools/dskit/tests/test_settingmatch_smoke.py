@@ -1,0 +1,431 @@
+"""Offline coverage of the B10 setting-match/subtitle acceptance smoke: its plan and switches, the SETTINGS/SUBRELAY
+parsers, the native difficulty decoder on fake process memory, the fake two-copy run (different and same difficulty) and
+the mutants that must fail the check they break.
+
+The smoke is run exactly as dskit would (argv TAG) with group_live.Live replaced by FakeLive: no Windows, no slot, no
+sleeping. A passing world writes the mod's real log lines and the server's `setting`/`subtitle` events; a mutant removes
+or breaks one answer and the smoke must fail (or skip, for a premise that cannot be proven) with the named check.
+"""
+import json
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import smoketestenv  # noqa: F401  (a temporary DSKIT_CONFIG, before any kit module)
+
+KIT = Path(__file__).resolve().parents[1] / 'kit'
+sys.path.insert(0, str(KIT))
+import feature_smoke  # noqa: E402
+import settingmatch_smoke as smoke  # noqa: E402
+import settingmatch_read as reader  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from bsmoke_fake import World, run_smoke  # noqa: E402
+
+SMOKE = KIT / 'settingmatch_smoke.py'
+ROOT = Path(__file__).resolve().parents[3]
+MOD_SETTINGSMATCH = ROOT / 'mod' / 'settingsmatch.h'
+MOD_CONFIG = ROOT / 'mod' / 'config.cpp'
+BASE = 0x140000000
+
+WORLD = 'UI state: gameplay flags=- next=- page=0 phase=0 layers=0/0 world=1 item=unknown'
+SHOWN = 'OTHERS near 1 connected 1 bodies made 1 shown 1'
+ON = 'SUBRELAY on: this game\'s subtitles are said to the group (showing the group\'s is off: subtitle_relay_apply)'
+WOULD = 'SUBRELAY would show (subtitle_relay_apply is off): Bring it to the distribution centre.'
+SHOWN_LINE = 'SUBRELAY Host Sam shown: Bring it to the distribution centre.'
+
+
+def offline_env():
+    return {k: v for k, v in os.environ.items()
+            if not k.startswith(('COOP_', 'DS_', 'SETTINGMATCH_')) and k not in ('W', 'T', 'EV')}
+
+
+def dry(*args, **extra):
+    env = offline_env(); env.update(extra)
+    out = subprocess.run([sys.executable, '-B', str(SMOKE), 'example', '--dry', *args],
+                         env=env, cwd=str(KIT.parent), capture_output=True, text=True, timeout=60)
+    return out.returncode, (json.loads(out.stdout) if out.returncode == 0 else out.stderr)
+
+
+class Plan(unittest.TestCase):
+    def test_plan_is_game_free_and_names_the_acceptance(self):
+        with tempfile.TemporaryDirectory() as folder:
+            code, plan = dry()
+            self.assertEqual(code, 0, plan)
+            self.assertEqual(plan['feature'], 'settingmatch')
+            self.assertEqual(plan['baseline'], 'ep1')
+            self.assertEqual(plan['copies'], 2)
+            self.assertFalse(plan['writes_game'])
+            self.assertFalse(plan['live_verified'])
+            self.assertEqual((plan['mode'], plan['subtitle']), ('auto', 'observe'))
+            for key in ('setting_match', 'subtitle_relay', 'subtitle_relay_apply', 'auto_continue'):
+                self.assertIn(key, plan['config_keys'])
+            for name in ('both_shown', 'warnings_both_ways', 'difficulty_values_differ', 'server_relay_s0',
+                         'subtitle_no_replay_while_off', 'alive'):
+                self.assertIn(repr(name), plan['assertions'])
+            self.assertTrue(any('read-only' in step for step in plan['steps']))
+            self.assertTrue(any('read-only capture' in finding for finding in plan['findings']))
+            self.assertTrue(any('no setting route' in finding for finding in plan['findings']))
+            self.assertEqual(list(Path(folder).iterdir()), [])
+
+    def test_switches_and_refusals(self):
+        code, plan = dry(SETTINGMATCH_MODE='different', SETTINGMATCH_SAVE='savepair --per-slot',
+                         SETTINGMATCH_DIFFICULTY_S0='1', SETTINGMATCH_DIFFICULTY_S1='4',
+                         SETTINGMATCH_SUBTITLE='off', SETTINGMATCH_READ_WAIT_S='20')
+        self.assertEqual(code, 0, plan)
+        self.assertEqual(plan['baseline'], 'savepair --per-slot')
+        self.assertEqual((plan['mode'], plan['subtitle']), ('different', 'off'))
+        self.assertEqual(plan['expected_difficulty'], {'s0': 1, 's1': 4})
+        self.assertEqual(plan['settings']['read_wait_s'], 20.0)
+        for bad in (dict(SETTINGMATCH_MODE='both'), dict(SETTINGMATCH_SAVE='../secret'),
+                    dict(SETTINGMATCH_SAVE='savepair --only autosave1'), dict(SETTINGMATCH_DIFFICULTY_S0='5'),
+                    dict(SETTINGMATCH_DIFFICULTY_S1='x'), dict(SETTINGMATCH_SUBTITLE='on'),
+                    dict(SETTINGMATCH_READ_WAIT_S='1'), dict(SETTINGMATCH_FRESH_S='0')):
+            with self.subTest(bad=bad):
+                self.assertNotEqual(dry(**bad)[0], 0)
+
+    def test_a_live_run_needs_a_valid_tag(self):
+        out = subprocess.run([sys.executable, '-B', str(SMOKE)], env=offline_env(), capture_output=True, text=True, timeout=20)
+        self.assertNotEqual(out.returncode, 0)
+        out = subprocess.run([sys.executable, '-B', str(SMOKE), 'bad tag!'], env=offline_env(), capture_output=True, text=True, timeout=20)
+        self.assertNotEqual(out.returncode, 0)
+
+    @unittest.skipUnless(MOD_CONFIG.exists(), 'the mod checkout is not here')
+    def test_config_keys_are_in_the_mods_guard(self):
+        plan = dry()[1]
+        guard = feature_smoke.config_keys(MOD_CONFIG.read_text())
+        self.assertFalse(set(plan['config_keys']) - guard, set(plan['config_keys']) - guard)
+
+    def test_commands_never_write_game_memory_or_drive_a_setting(self):
+        plan = dry()[1]
+        commands = ' '.join(plan['commands'])
+        for unsafe in ('memwrite', 'WriteProcessMemory', 'profile.set', 'nativeSet', 'puppet.story', 'titleflow',
+                       'titleload'):
+            self.assertNotIn(unsafe, commands)
+        source = SMOKE.read_text()
+        for unsafe in ('WriteProcessMemory', 'memwrite', 'nativeSet', '0x2dcf930'):
+            self.assertNotIn(unsafe, source)
+
+
+class Parsers(unittest.TestCase):
+    def test_warnings(self):
+        text = ('SETTINGS setting 1 differs in the group (here 2): Visiting Sam=4 (a warning only: nobody is refused)\n'
+                'SETTINGS setting 1 differs in the group (here 2): Visiting Sam=4 Third Sam=0 (a warning only: nobody is refused)\n')
+        rows = smoke.warnings(text)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual((rows[1]['key'], rows[1]['here']), (1, 2))
+        self.assertEqual([(e['name'], e['value']) for e in rows[1]['entries']],
+                         [('Visiting Sam', 4), ('Third Sam', 0)])
+        self.assertEqual(smoke.warning_for(text, 'Visiting Sam', 4)['here'], 2)
+        self.assertIsNone(smoke.warning_for(text, 'Host Sam', 2))
+        self.assertTrue(smoke.warning_named(text, 'Third Sam'))
+        self.assertFalse(smoke.warning_named(text, 'Host Sam'))
+        self.assertEqual(smoke.warnings('nothing here'), [])
+
+    def test_refusal_and_subtitle_lines(self):
+        self.assertTrue(smoke.SETTING_REFUSAL.search('SETTINGS setting 1 refused on the server'))
+        self.assertFalse(smoke.SETTING_REFUSAL.search('SETTINGS setting 1 differs in the group (here 2): x=3'))
+        on = smoke.subrelay_state(ON)
+        self.assertEqual((on['kind'], 'subtitle_relay_apply' in on['detail']), ('on', True))
+        self.assertEqual(smoke.subrelay_state('SUBRELAY unavailable: the game differs')['kind'], 'unavailable')
+        self.assertIsNone(smoke.subrelay_state('nothing here'))
+        self.assertEqual(smoke.would_show('x\n' + WOULD + '\n'), [WOULD])
+        self.assertEqual(smoke.shown_lines(SHOWN_LINE), [SHOWN_LINE])
+        self.assertEqual(smoke.shown_lines(WOULD), [])
+
+    def test_event_admission(self):
+        view = dict(you=1, events=[dict(kind='setting', key=1, value=4, party=2, name='Visiting Sam', age=1,
+                                        own=False, stamp=2)])
+        good = smoke.event_admission(view, 'Visiting Sam', 4, 5)
+        self.assertTrue(good['ok'], good)
+        for mutant, why in ((dict(value=2), 'value'), (dict(party=1), 'own party'), (dict(name='Host Sam'), 'name'),
+                            (dict(age=9), 'age'), (dict(own=True), 'own'), (dict(key=2), 'no setting')):
+            with self.subTest(why=why):
+                row = dict(view['events'][0], **mutant)
+                self.assertFalse(smoke.event_admission(dict(view, events=[row]), 'Visiting Sam', 4, 5)['ok'])
+        self.assertFalse(smoke.event_admission(dict(view, events=[]), 'Visiting Sam', 4, 5)['ok'])
+
+    def test_subtitle_admission(self):
+        view = dict(you=1, events=[dict(kind='subtitle', key=12, value=1, party=2, name='Visiting Sam', age=1,
+                                        own=False, stamp=1, text='Hello', speaker='Sam', data=[1, 5, 6, 2])])
+        self.assertTrue(smoke.subtitle_admission(view, 5)['ok'])
+        for mutant in (dict(value=0), dict(text=''), dict(data=[1, 2]), dict(party=1), dict(own=True),
+                       dict(name=''), dict(age=9)):
+            with self.subTest(mutant=mutant):
+                row = dict(view['events'][0], **mutant)
+                self.assertFalse(smoke.subtitle_admission(dict(view, events=[row]), 5)['ok'])
+        self.assertFalse(smoke.subtitle_admission(dict(view, events=[]), 5)['ok'])
+
+
+class FakeMemory:
+    def __init__(self):
+        self.data = {}
+
+    def put(self, address, raw):
+        for i, byte in enumerate(raw):
+            self.data[address + i] = byte
+
+    def put_u8(self, address, value):
+        self.put(address, struct.pack('<B', value))
+
+    def put_i32(self, address, value):
+        self.put(address, struct.pack('<i', value))
+
+    def put_u64(self, address, value):
+        self.put(address, struct.pack('<Q', value))
+
+    def read(self, address, size):
+        try:
+            return bytes(self.data[address + i] for i in range(size))
+        except KeyError:
+            raise OSError(f'unreadable {address:#x}+{size}')
+
+
+def native(forced=None, profile=None):
+    """Fake memory with the forced and/or profile paths. FORCED: (on, value); PROFILE: byte or None for a null table."""
+    m = FakeMemory()
+    if forced is not None:
+        on, value = forced
+        m.put_u64(BASE + reader.FORCED_GLOBAL_RVA, 0x2000)
+        m.put_u8(0x2000 + reader.FORCED_ON, on)
+        m.put_u8(0x2000 + reader.FORCED_VALUE, value)
+    if profile is not None:
+        m.put_u64(BASE + reader.PROFILE_GLOBAL_RVA, 0x3000)
+        if profile is not False:
+            m.put_u64(0x3000 + reader.PROFILE_BLOCK + reader.PROFILE_BYTES, 0x4000)
+            m.put_u8(0x4000 + reader.TYPE_BYTE, profile)
+    return m
+
+
+class Reader(unittest.TestCase):
+    def test_forced_path(self):
+        doc = reader.decode(native(forced=(1, 3)).read, BASE)
+        self.assertEqual((doc['difficulty'], doc['source']), (3, 'forced'))
+        self.assertEqual((doc['forced']['on'], doc['forced']['value']), (1, 3))
+
+    def test_forced_off_falls_back_to_the_profile(self):
+        doc = reader.decode(native(forced=(0, 4), profile=1).read, BASE)
+        self.assertEqual((doc['difficulty'], doc['source'], doc['profile']['byte']), (1, 'profile', 1))
+
+    def test_out_of_range_reads_as_two(self):
+        self.assertEqual(reader.decode(native(forced=(1, 9)).read, BASE)['difficulty'], 2)
+        self.assertEqual(reader.decode(native(profile=9).read, BASE)['difficulty'], 2)
+
+    def test_unreadable_is_not_a_guess(self):
+        doc = reader.decode(native(profile=False).read, BASE)
+        self.assertEqual((doc['difficulty'], doc['source']), (None, 'unreadable'))
+        self.assertIn('unreadable', doc['why'])
+        doc = reader.decode(FakeMemory().read, BASE)
+        self.assertEqual((doc['difficulty'], doc['source']), (None, 'unreadable'))
+        self.assertTrue(doc['why'])
+
+    @unittest.skipUnless(MOD_SETTINGSMATCH.exists(), 'the mod checkout is not here')
+    def test_constants_match_the_mod(self):
+        header = MOD_SETTINGSMATCH.read_text()
+        for text in ('ForcedGlobalRva=0x7bf83c0', 'ForcedOn=0x614', 'ForcedValue=0x615',
+                     'ProfileGlobalRva=0x7be6a48', 'ProfileBlock=0x260', 'ProfileBytes=0xa0', 'TypeByte=6'):
+            self.assertIn(text, header)
+
+
+def difficulty_doc(slot, value, source='profile'):
+    return dict(format=1, base=hex(BASE), difficulty=value, source=source, why='',
+                forced=dict(global_rva='0x7bf83c0', global_=None, on=None, value=None),
+                profile=dict(global_rva='0x7be6a48', global_=hex(0x3000 + slot), bytes=hex(0x4000 + slot),
+                             byte=value if source == 'profile' else 1),
+                type_byte=6, most=4)
+
+
+def peer_event(slot, value):
+    other = 1 - slot
+    return dict(kind='setting', key=1, value=value, party=other + 1, name=('Host Sam', 'Visiting Sam')[other],
+                age=1, own=False, stamp=10 + slot)
+
+
+def subtitle_event(slot):
+    other = 1 - slot
+    return dict(kind='subtitle', key=100 + other, value=1, party=other + 1,
+                name=('Host Sam', 'Visiting Sam')[other], age=1, own=False, stamp=20 + slot,
+                text='Bring it to the distribution centre.', speaker='Sam', data=[1, 5, 6, 2])
+
+
+def setting_world(values=(2, 4), *, warn=True, relay=True, mutate=False, refusal=False, subtitle=True,
+                  subtitle_lines=True, would=True, wrong_warning=False, stale=False, shown_line=False,
+                  subrelay=True):
+    """A fake two-copy run. Mutants switch one answer off or break it."""
+    w = World()
+    w.ui_state = WORLD
+    docs = {slot: difficulty_doc(slot, values[slot]) for slot in (0, 1)}
+    reads = {slot: 0 for slot in (0, 1)}
+
+    def launch(w, slot, args):
+        w.log(slot, SHOWN)
+        if subtitle:
+            w.log(slot, ON if subrelay else 'SUBRELAY unavailable: the game\'s subtitle code differs')
+        if warn and values[0] != values[1]:
+            other = 1 - slot
+            value = values[other] + (1 if wrong_warning and slot == 0 else 0)
+            w.log(slot, f'SETTINGS setting 1 differs in the group (here {values[slot]}): '
+                        f'{("Host Sam", "Visiting Sam")[other]}={value} (a warning only: nobody is refused)')
+        if subtitle and subtitle_lines and would and slot == 1:
+            w.log(slot, WOULD)
+        if shown_line:
+            w.log(slot, SHOWN_LINE)
+        if refusal:
+            w.log(slot, 'SETTINGS setting 1 refused by the feature')
+        return ''
+
+    def wait(w, slot, args):
+        return 'AUTO in game'
+
+    def read(w, slot, args):
+        reads[slot] += 1
+        if mutate and reads[slot] > 1:
+            return difficulty_doc(slot, values[slot] + 1)
+        return docs[slot]
+
+    def view(w, body, token):
+        slot = 0 if str(token).endswith('0') else 1
+        events = []
+        if relay:
+            events.append(peer_event(slot, values[1 - slot]))
+        if subtitle and subtitle_lines:
+            events.append(subtitle_event(slot))
+        if stale and events:
+            events[0]['age'] = 90
+        return {'events': events, 'on': True, 'orders': True, 'you': slot + 1}
+
+    w.on_ds(r'^launch$', launch)
+    w.on_ds(r'^wait AUTO in game', wait)
+    w.reader('settingmatch_read.py', read)
+    w.route('GET', r'/coop/events', view)
+    return w
+
+
+DIFFERENT_CHECKS = ['world_ui_s0', 'world_ui_s1', 'difficulty_read_s0', 'difficulty_read_s1',
+                    'difficulty_values_differ', 'warnings_both_ways', 'warning_s0_names_peer', 'warning_s1_names_peer',
+                    'warning_s0_here_is_own', 'warning_s1_here_is_own', 'warning_s0_exact_suffix',
+                    'warning_s1_exact_suffix', 'server_relay_s0', 'server_relay_s1', 'server_token_authenticated_s0',
+                    'server_token_authenticated_s1', 'server_peer_not_own_s0', 'server_peer_not_own_s1',
+                    'server_event_fresh_s0', 'server_event_fresh_s1', 'difficulty_unchanged_s0',
+                    'difficulty_unchanged_s1', 'difficulty_source_unchanged_s0', 'difficulty_source_unchanged_s1',
+                    'no_feature_refusal_s0', 'no_feature_refusal_s1', 'subrelay_on_s0', 'subrelay_on_s1',
+                    'subrelay_apply_off_s0', 'subrelay_apply_off_s1', 'subtitle_no_replay_while_off',
+                    'subtitle_relayed_to_server', 'subtitle_receiver_apply_off', 'subtitle_event_admitted_s0',
+                    'subtitle_event_admitted_s1', 'alive']
+SAME_CHECKS = ['world_ui_s0', 'world_ui_s1', 'difficulty_values_same', 'no_difference_warning_s0', 'no_difference_warning_s1',
+               'server_relay_s0', 'server_relay_s1', 'difficulty_unchanged_s0', 'difficulty_unchanged_s1',
+               'subtitle_no_replay_while_off', 'alive']
+
+
+class Scenario(unittest.TestCase):
+    def verdict(self, world, checks, env=None, failing=None):
+        report, code = run_smoke('settingmatch', world, env=env)
+        if failing is None:
+            self.assertEqual(code, 0, report.get('error') or {k: v for k, v in report.items() if v is False})
+            self.assertTrue(report['pass'])
+            self.assertNotEqual(report.get('outcome'), 'skipped')
+            for name in checks:
+                self.assertIs(report.get(name), True, name)
+        else:
+            self.assertEqual(code, 1, (failing, report.get('error')))
+            self.assertIs(report.get(failing), False, (failing, report))
+        return report
+
+    def test_different_values_warn_both_ways_and_relay(self):
+        report = self.verdict(setting_world((2, 4)), DIFFERENT_CHECKS)
+        self.assertEqual(report['mode'], 'different')
+        self.assertEqual(report['difficulty'], {0: 2, 1: 4})
+        self.assertIn('Visiting Sam=4', report['setting_warnings']['s0']['line'])
+        self.assertIn('Host Sam=2', report['setting_warnings']['s1']['line'])
+        self.assertEqual(report['server_admission_s0']['event']['value'], 4)
+        self.assertEqual(report['server_admission_s1']['event']['value'], 2)
+        self.assertEqual(report['subtitle_evidence']['shown_lines'], 0)
+        self.assertEqual(report['subtitle_evidence']['gap']['native_lines_not_replayed'], 2)
+
+    def test_equal_values_are_the_same_control(self):
+        report = self.verdict(setting_world((3, 3)), SAME_CHECKS)
+        self.assertEqual(report['mode'], 'same')
+        self.assertEqual(report['server']['s0']['event']['value'], 3)
+
+    def test_an_unavailable_subtitle_hook_is_a_skip(self):
+        report, code = run_smoke('settingmatch', setting_world((2, 4), subrelay=False), env={})
+        self.assertEqual(code, 0, report.get('error'))
+        self.assertIs(report.get('subrelay_on_s0'), None)
+        self.assertEqual(report['optional']['subtitle_observe']['result'], 'skipped')
+        self.assertIn('SUBRELAY unavailable', report['optional']['subtitle_observe']['reason'])
+
+    def test_events_without_a_would_show_are_not_a_replay_claim(self):
+        report, code = run_smoke('settingmatch', setting_world((2, 4), would=False), env={})
+        self.assertEqual(code, 0, report.get('error'))
+        self.assertIs(report.get('subtitle_no_replay_while_off'), True)
+        self.assertIs(report.get('subtitle_relayed_to_server'), True)
+        self.assertNotIn('subtitle_receiver_apply_off', report)
+        self.assertEqual(report['optional']['subtitle_receiver_apply_off']['result'], 'skipped')
+
+    def test_no_subtitle_activity_is_a_skip(self):
+        report, code = run_smoke('settingmatch', setting_world((2, 4), subtitle_lines=False), env={})
+        self.assertEqual(code, 0, report.get('error'))
+        self.assertEqual(report['outcome'], 'passed')
+        self.assertEqual(report['optional']['subtitle_observe']['result'], 'skipped')
+
+    def test_mutants_fail_the_named_check(self):
+        cases = [
+            ('no_peer_event', dict(relay=False), DIFFERENT_CHECKS, 'server_relay_s0', None),
+            ('one_warning', dict(warn=False), DIFFERENT_CHECKS, 'warnings_both_ways', None),
+            ('wrong_warning', dict(wrong_warning=True), DIFFERENT_CHECKS, 'warning_s0_names_peer', None),
+            ('stale_event', dict(stale=True), DIFFERENT_CHECKS, 'server_relay_s0', None),
+            ('difficulty_mutated', dict(mutate=True), DIFFERENT_CHECKS, 'difficulty_unchanged_s0', None),
+            ('refusal_line', dict(refusal=True), DIFFERENT_CHECKS, 'no_feature_refusal_s0', None),
+            ('shown_while_off', dict(shown_line=True), DIFFERENT_CHECKS, 'subtitle_no_replay_while_off', None),
+            ('same_no_event', dict(relay=False), SAME_CHECKS, 'server_relay_s0', {'SETTINGMATCH_MODE': 'same'}),
+        ]
+        for name, kwargs, checks, failing, env in cases:
+            with self.subTest(name=name):
+                values = (3, 3) if env else (2, 4)
+                self.verdict(setting_world(values, **kwargs), checks, env=env, failing=failing)
+
+    def test_premise_skips_are_recorded_and_not_verified(self):
+        for env, values, kind in (({'SETTINGMATCH_MODE': 'different'}, (3, 3), 'native_difficulty_not_different'),
+                                  ({'SETTINGMATCH_MODE': 'same'}, (2, 4), 'native_difficulty_not_same'),
+                                  ({'SETTINGMATCH_DIFFICULTY_S0': '4'}, (2, 4), 'native_difficulty_unexpected')):
+            with self.subTest(kind=kind):
+                report, code = run_smoke('settingmatch', setting_world(values), env=env)
+                self.assertEqual(code, 0, report.get('error'))
+                self.assertEqual(report['outcome'], 'skipped')
+                self.assertFalse(report['live_verified'])
+                self.assertEqual(report['skipped']['kind'], kind)
+                self.assertEqual(report['optional']['acceptance_premise']['result'], 'skipped')
+
+    def test_a_failed_ending_is_reported_by_the_standard_cleanup(self):
+        w = setting_world((2, 4)); w.ending_ok = False
+        report, code = run_smoke('settingmatch', w)
+        self.assertEqual(code, 1)
+        self.assertIs(report.get('saves_unchanged'), False)
+
+
+class Registration(unittest.TestCase):
+    def test_dskit_registers_it(self):
+        text = (KIT / 'dskit').read_text()
+        self.assertIn('[settingmatch]="settingmatch_smoke.py sm"', text)
+        self.assertIn(' settingmatch ', text)
+        self.assertEqual(feature_smoke.FEATURES['settingmatch'][0], 'setting_match')
+        self.assertIn('settingmatch', feature_smoke.GROUP_BATCH)
+        areas = (KIT / 'smoke-areas.txt').read_text()
+        self.assertIn('smoke settingmatch', areas)
+        self.assertIn('mod/settingsmatch.*', areas)
+        self.assertIn('mod/subrelay.*', areas)
+        backlog = json.loads((KIT / 'backlog.json').read_text())
+        self.assertEqual(backlog['features']['setting-match']['smokes'], ['settingmatch'])
+        self.assertEqual(backlog['features']['subtitle-relay']['smokes'], ['settingmatch'])
+        docs = (KIT.parent / 'docs' / 'group-smokes.md').read_text()
+        self.assertIn('settingmatch', docs)
+        self.assertIn('settingmatch_read.py', docs)
+        self.assertIn('`settingmatch`', (KIT.parent / 'README.md').read_text())
+
+
+if __name__ == '__main__':
+    unittest.main()

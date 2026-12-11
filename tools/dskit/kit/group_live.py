@@ -571,8 +571,9 @@ class Live:
 
     def finish(self):
         self.report['ending'] = self.runtime.ending
+        skipped = self.report.get('outcome') == 'skipped'   # a documented skip is not a live verification
         self.report['pass'] = self.ok
-        self.report['live_verified'] = self.ok
+        self.report['live_verified'] = bool(self.ok and not skipped)
         self.report['seconds'] = round(time.monotonic() - self.started)
         if self.warm and os.environ.get('DSKIT_WARM_SESSION') and self.report.get('stages'):
             # The next `--from` keeps the stages before it from here (written whole, then moved into place). A run that

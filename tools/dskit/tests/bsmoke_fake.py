@@ -170,7 +170,7 @@ class FakeLive(Live):
     def finish(self):
         self.report['ending'] = {}
         self.report['pass'] = self.ok
-        self.report['live_verified'] = self.ok
+        self.report['live_verified'] = bool(self.ok and self.report.get('outcome') != 'skipped')
         raise SystemExit(0 if self.ok else 1)
 
 

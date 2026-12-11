@@ -18,6 +18,15 @@ Not run in a game. Calls that reach the request by a direct call and not by the 
 
 Two games, `subtitle_relay_apply` on in the second. A talk with subtitles in the first: `SUBRELAY on`, the lines appear in the second once each and go when the first removes them. Check the first game is unaffected with the patch on and that the second shows nothing when no owner exists yet (loading).
 
+- **Bounded observe-only evidence (dskit):** `dskit smoke settingmatch TAG` runs with `subtitle_relay` on and
+  `subtitle_relay_apply` off in both copies. It observes any native cutscene or talk the loaded save plays; it does not
+  drive a story path, open a room or record movie facts. With apply off the receiver logs
+  `SUBRELAY would show (subtitle_relay_apply is off): TEXT` and must log no `SUBRELAY NAME shown: TEXT` line. The report
+  keeps the server's `subtitle` show events (line key, text, speaker, the four words, the other player's party, name and
+  age), the would-show lines and the shown lines, and records the exact gap to native replay (the captured native lines
+  minus the lines replayed through the game's request; zero with apply off). When no native subtitle is captured in the
+  bounded window, the item is skipped with that exact missing proof; the replay path is not claimed.
+
 ## Tests
 
 `mod/storysmall_test.cpp` (hash, codec, repeat and local suppression; `make -C mod storysmall-test` with mutants), `world/story_events_test.cpp` (validation, limits).

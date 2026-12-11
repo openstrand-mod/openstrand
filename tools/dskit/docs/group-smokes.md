@@ -25,6 +25,7 @@ on. Part of the dskit documentation (index: [README](../README.md#group-features
 - [Cutscene vote: cutvote](#cutscene-vote-cutvote)
 - [Title flow: titleflow](#title-flow-titleflow)
 - [Order gate: ordergate](#order-gate-ordergate)
+- [Setting match: settingmatch](#setting-match-settingmatch)
 - [Backlog smokes and the live-proof backlog](#backlog-smokes-and-the-live-proof-backlog)
 
 ## Running a group smoke
@@ -64,6 +65,7 @@ the scenario without executing those expressions.
 | `orderhide` | Two games with the validated standard order `0x372d7` under way (its live display number and category are read and recorded): the leader hides and shows it through the native `SetShown` setter with the lab verb, the visitor's follow calls the same setter and reads the hidden bit back, the server hands the change only to the other game (party, fresh age, name), a bad key/value is 400 and the flood window 429; an absent order or setter is a read-only capture and a skip |
 | `ordertimers` | Two games in the only validated timed order (native `0x10e`, display no. 38): both timer rows exist and are Running, the follower's elapsed follows the leader's within 1 s through `TIMERS set ... (SetCurTime called)`, both timers reach the server (`GET /coop/events`, fresh age and party), and neither order ends early; when the starting order or its timer is absent, a read-only census and the exact blocker are reported and the run is skipped |
 | `ordergate` | Two copies on the C1 Port Knot order (native 120, display 14): the guest Continue/Load is refused through `pad.script` while the host holds the titleflow gate; one copy claims the shared order (`ORDERGATE claimed order 120`) and the other follows (`... is held by ...`); the stopped holder's 40 s claim lease expires and the follower claims; with `order_gate_apply` off the log says the detours are off and no refusal is possible; the wide lock is a read-only capture naming the exact missing proof |
+| `settingmatch` | Two games read their native difficulty read-only (`settingmatch_read.py`): different values make each log name the other player and its value in `SETTINGS setting 1 differs ...`, and each receives the other's fresh token-authenticated `setting` event; equal values run the same relay with no warning; the difficulty and its whole source are unchanged, no refusal is logged; a bounded subtitle observe-only stage records the relayed lines, zero shown lines with apply off and the exact gap to native replay, or names the missing native cutscene/talk proof |
 | `deliver` | With `case_ledger`, `group_orders` and `share_story_cases` on both copies and the server rule `cargo=on`, the target copy's order is under way with all four rows open while the server world says the other porters delivered units 1+2; the ledger makes their arrived copies, `puppet.cargo deliver` completes the order through the terminal's chain, the cargo is deleted, the six save-gate lists end below 1 and no ledger case stays live |
 | `rescue` | A real BT-caught porter gains blood, the helper pays (native readback plus memory gauges), the caught state remains, and a second transfusion within 10 s is refused without a second payment |
 | `signs` | A served sign appears once in both sign managers with the same owner, kind, place and phrases; its like update is observed; deletion removes it without touching own signs |
@@ -887,6 +889,49 @@ Switches: `ORDERGATE_APPLY` (`on`/`off`), `ORDERGATE_RELEASE` (`expiry`/`giveup`
 `ORDERGATE_DISPLAY`, `ORDERGATE_BASELINE`, `ORDERGATE_WORLD`, `ORDERGATE_PER_SLOT`, `ORDERGATE_WIDE_S`,
 `ORDERGATE_TITLE_WAIT_S`, `ORDERGATE_WORLD_WAIT_S`, `ORDERGATE_CLAIM_WAIT_S`, `ORDERGATE_EXPIRY_WAIT_S`. Test: `tests/test_ordergate_smoke.py` (the `--dry` plan, parsers,
 the fake two-copy run and mutants).
+
+## Setting match: settingmatch
+
+B10 acceptance for the group's difficulty match and a bounded subtitle observe-only capture
+([setting-match.md](../../../docs/reference/features/setting-match.md), [subtitle-relay.md](../../../docs/reference/features/subtitle-relay.md)).
+Both copies load one test save normally (`auto_continue`) on one loopback server with friends rules, `setting_match` and
+`subtitle_relay` on, `subtitle_relay_apply` off. Nothing is driven through a menu: no setting route is established in
+this build, so the smoke never falls back to a memory write or a guessed pad sequence.
+
+The native difficulty is read from each process by `settingmatch_read.py`, read-only, through the same two paths the
+mod uses: the forced override at `[0x147BF83C0]+0x614/+0x615`, else the profile byte table at `[0x147BE6A48]+0x300`
+and byte 6 (an out-of-range byte reads as 2, as the mod does). The run reports the value and its source for each copy.
+
+- `SETTINGMATCH_MODE=auto` (default) runs **different** when the reads differ and **same** when they are equal.
+  `different` and `same` pin the mode; a run whose reads cannot satisfy it ends as a documented skip naming the exact
+  missing proof.
+- **different**: each log must contain `SETTINGS setting 1 differs in the group (here N): NAME=M (a warning only:
+  nobody is refused)` naming the other copy and its value, with `N` the copy's own value. Each `GET /coop/events`
+  answer (the copy's own notice token) must carry the other player's fresh `setting` event: kind `setting`, key 1,
+  the other value, that player's party and display name, `own` false, age within `SETTINGMATCH_FRESH_S`.
+- **same**: both games still relay their `setting` events and each receives the other's fresh event, but neither log
+  may contain a `SETTINGS ... differs` line for `SETTINGMATCH_SAME_WAIT_S`.
+- **No gameplay mutation by the feature**: the difficulty and its whole read source (`forced`/`profile` raw fields) are
+  read again after the observation and must be identical; no `SETTINGS` refusal may exist; both games stay alive; the
+  standard ending compares the real saves and verifies both copies. The feature itself only reads memory and posts
+  events.
+
+The default baseline is `ep1` (equal difficulty, so the same control runs). A different-value run needs two saves whose
+native difficulty differs: `SETTINGMATCH_SAVE='NAME --per-slot'` and, when known, `SETTINGMATCH_DIFFICULTY_S0`/
+`SETTINGMATCH_DIFFICULTY_S1` pin the expected values; a mismatch skips instead of writing anything.
+
+The subtitle stage (`SETTINGMATCH_SUBTITLE=observe`, default; `off` omits it) waits `SETTINGMATCH_SUBTITLE_WAIT_S` for
+any native cutscene or talk the loaded save plays. With apply off, the receiver logs
+`SUBRELAY would show (subtitle_relay_apply is off): TEXT` and no `SUBRELAY NAME shown: TEXT`; the report keeps the
+server's `subtitle` show events, the would-show lines, the shown lines and the exact gap (captured native lines minus
+replayed lines, zero). No native subtitle is captured: the item skips with that exact proof. The stage drives no story
+path, opens no room and records no movie fact.
+
+Switches: `SETTINGMATCH_MODE` (`auto`/`different`/`same`), `SETTINGMATCH_SAVE`, `SETTINGMATCH_DIFFICULTY_S0`,
+`SETTINGMATCH_DIFFICULTY_S1`, `SETTINGMATCH_SUBTITLE` (`observe`/`off`), `SETTINGMATCH_WORLD_WAIT_S`,
+`SETTINGMATCH_READ_WAIT_S`, `SETTINGMATCH_WARN_WAIT_S`, `SETTINGMATCH_SAME_WAIT_S`, `SETTINGMATCH_SUBTITLE_WAIT_S`,
+`SETTINGMATCH_FRESH_S`. Test: `tests/test_settingmatch_smoke.py` (the `--dry` plan, parsers, read-only difficulty
+decoder, the fake two-copy run and mutants).
 
 ## Backlog smokes and the live-proof backlog
 
