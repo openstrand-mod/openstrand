@@ -3,6 +3,7 @@ line readers, the tracking measurements, the reader's online-vehicle/GameActor d
 registration in dskit."""
 import io
 import json
+import math
 import os
 import re
 import struct
@@ -26,6 +27,7 @@ import vehfollow_read as reader  # noqa: E402
 SMOKE = KIT / 'vehfollow_smoke.py'
 MOD_CONFIG = Path(__file__).resolve().parents[3] / 'mod' / 'config.cpp'
 GAMELAYOUT = Path(__file__).resolve().parents[3] / 'mod' / 'gamelayout.h'
+DRIVENATIVE = Path(__file__).resolve().parents[3] / 'mod' / 'drivenative.h'
 BASE = 0x140000000
 
 
@@ -85,6 +87,77 @@ class Plan(unittest.TestCase):
         guard = feature_smoke.config_keys(MOD_CONFIG.read_text())
         self.assertFalse(set(plan['config_keys']) - guard, set(plan['config_keys']) - guard)
 
+    def test_opt_in_scenarios_dry_plans_and_switches(self):
+        straight = json.loads(run('example', '--dry').stdout)
+        self.assertEqual(straight['scenario'], 'straight')
+        self.assertEqual(straight['drive_script'], ['key W 12000', 'wait 500', 'key S 2000', 'wait 500'])
+        self.assertFalse(any('handover:' in step for step in straight['steps']))
+
+        for turn_dir, want_key in (('left', 'key W+A 3500'), ('right', 'key W+D 3500'), ('both', 'key W+D 3500')):
+            with self.subTest(turn_dir=turn_dir):
+                out = run('example', '--dry', VEHFOLLOW_SCENARIO='turn', VEHFOLLOW_TURN_DIR=turn_dir)
+                self.assertEqual(out.returncode, 0, out.stderr)
+                plan = json.loads(out.stdout)
+                self.assertEqual(plan['scenario'], 'turn')
+                self.assertIn(want_key, plan['drive_script'])
+                if turn_dir == 'both':
+                    self.assertIn('key W+A 3500', plan['drive_script'])
+                self.assertGreater(smoke.capture_seconds(plan['settings']),
+                                   smoke.drive_script_ms(plan['settings']) / 1000 + plan['settings']['stop_wait_s'])
+                for opt in ("'host_steer_read'", "'follower_steer_read'", "'steer_sign_aligned'",
+                            "'host_turned'", "'follower_turned'", "'yaw_followed'"):
+                    self.assertIn(opt, plan['optional_assertions'])
+
+        for scen in ('handover', 'turn_handover'):
+            with self.subTest(scenario=scen):
+                out = run('example', '--dry', VEHFOLLOW_SCENARIO=scen, VEHFOLLOW_KIND='bike',
+                          VEHFOLLOW_HANDOVER_WAIT_S='30', VEHFOLLOW_HANDOVER_HOLD_S='5',
+                          VEHFOLLOW_HANDOVER_TAIL_S='3', VEHFOLLOW_HANDOVER_POS_M='4',
+                          VEHFOLLOW_HANDOVER_YAW_DEG='20')
+                self.assertEqual(out.returncode, 0, out.stderr)
+                plan = json.loads(out.stdout)
+                self.assertEqual(plan['scenario'], scen)
+                self.assertTrue(any(step.startswith('handover:') for step in plan['steps']))
+                self.assertGreater(smoke.handover_capture_seconds(plan['settings']),
+                                   plan['settings']['handover_wait_s'] + plan['settings']['handover_hold_s'])
+                for opt in ("'host_dismounted'", "'follower_detached'", "'parked_told_server'",
+                            "'parked_copy_present'", "'parked_local_actor_valid'", "'handover_no_duplicate_copy'",
+                            "'parked_unoccupied'", "'handover_window_observed'", "'parked_stopped'",
+                            "'parked_pose_matches'", "'host_world_has_no_copy'"):
+                    self.assertIn(opt, plan['optional_assertions'])
+
+        for bad in (dict(VEHFOLLOW_SCENARIO='drift'), dict(VEHFOLLOW_TURN_DIR='up'),
+                    dict(VEHFOLLOW_LEAD_MS='200'), dict(VEHFOLLOW_TURN_MS='200'), dict(VEHFOLLOW_EXIT_MS='100'),
+                    dict(VEHFOLLOW_MIN_TURN_DEG='0'), dict(VEHFOLLOW_MAX_YAW_ERROR_DEG='0'),
+                    dict(VEHFOLLOW_MIN_STEER='0'), dict(VEHFOLLOW_MIN_STEER='1.5'),
+                    dict(VEHFOLLOW_HANDOVER_WAIT_S='5'), dict(VEHFOLLOW_HANDOVER_TAIL_S='0'),
+                    dict(VEHFOLLOW_HANDOVER_HOLD_S='1'), dict(VEHFOLLOW_HANDOVER_POS_M='0'),
+                    dict(VEHFOLLOW_HANDOVER_YAW_DEG='0')):
+            with self.subTest(bad=bad):
+                self.assertNotEqual(run('example', '--dry', **bad).returncode, 0)
+
+    def test_smokeselect_distinguishes_scenarios(self):
+        import smokeselect as ss
+        closure = ss.script_closure('vehfollow_smoke.py', KIT)
+        env_keys = ss.env_names(closure, KIT)
+        self.assertIn('VEHFOLLOW_SCENARIO', env_keys)
+        self.assertIn('VEHFOLLOW_TURN_DIR', env_keys)
+        with tempfile.TemporaryDirectory() as td:
+            mod_root = Path(td)
+            dll = mod_root / 'mod/build/mod.dll'
+            dll.parent.mkdir(parents=True)
+            dll.write_bytes(b'fake-mod')
+            s_straight = ss.make_stamp('vehfollow', 0, 'vehfollow_smoke.py 9vf', [], mod_root,
+                                       deployed=[dll, dll], environ={}, kit=KIT)
+            s_turn = ss.make_stamp('vehfollow', 0, 'vehfollow_smoke.py 9vf', [], mod_root,
+                                   deployed=[dll, dll], environ={'VEHFOLLOW_SCENARIO': 'turn'}, kit=KIT)
+            s_handover = ss.make_stamp('vehfollow', 0, 'vehfollow_smoke.py 9vf', [], mod_root,
+                                       deployed=[dll, dll], environ={'VEHFOLLOW_SCENARIO': 'handover'}, kit=KIT)
+            self.assertTrue(ss.reusable(s_straight, s_straight))
+            self.assertFalse(ss.reusable(s_straight, s_turn))
+            self.assertFalse(ss.reusable(s_straight, s_handover))
+            self.assertFalse(ss.reusable(s_turn, s_handover))
+
 
 class Lines(unittest.TestCase):
     COUNTER = ('VEHICLE-DRIVE said 12 (unread 1), heard 0 (refused 0), followers 1, would attach 1, attached 0, '
@@ -102,6 +175,20 @@ class Lines(unittest.TestCase):
         self.assertIsNone(smoke.attached_id('VEHICLE-DRIVE said 0'))
         self.assertTrue(smoke.unavailable('VEHICLE-DRIVE unavailable: the game differs'))
         self.assertFalse(smoke.unavailable(self.COUNTER))
+
+    def test_parked_and_server_line_parsers(self):
+        host_log = (
+            'PARKED this porter left his vehicle: told to the server\n'
+            'PARKED left vehicle 12345 is y7a on the server\n'
+            'PARKED left vehicle 99999 is ydrive-201 on the server\n'
+            'PARKED left vehicle 67890 is y8b on the server\n'
+        )
+        self.assertEqual(smoke.parked_left_ids(host_log), ['y7a', 'y8b'])
+        self.assertTrue(smoke.parked_display_hidden('VEHICLES player 201: his parked vehicle stands here for real, the display goes'))
+        self.assertFalse(smoke.parked_display_hidden('VEHICLES on'))
+        self.assertTrue(smoke.server_parked_event('vehicle y8b left by Host Sam\n', 'y8b'))
+        self.assertFalse(smoke.server_parked_event('vehicle y8b left by Host Sam\n', 'y7a'))
+        self.assertFalse(smoke.server_parked_event('', None))
 
 
 def rows(host_x, follower_x, seconds=5.0, step=0.5):
@@ -255,6 +342,345 @@ class Tracking(unittest.TestCase):
         self.assertFalse(unreadable['observed'])
 
 
+def _rot_yaw(deg):
+    rad = math.radians(deg)
+    c, s = math.cos(rad), math.sin(rad)
+    # Rows: right (sin, -cos, 0), forward (cos, sin, 0), up (0, 0, 1) -> yawOf = atan2(rot[4], rot[3]) = deg.
+    return [s, -c, 0.0, c, s, 0.0, 0.0, 0.0, 1.0]
+
+
+def _turn_samples(host_yaw_fn, fol_yaw_fn, host_steer_fn, fol_steer_fn, seconds=16.0, step=0.2):
+    out = []
+    t = 0.0
+    while t <= seconds + 1e-9:
+        hy = host_yaw_fn(t)
+        fy = fol_yaw_fn(t)
+        hs = host_steer_fn(t)
+        fs = fol_steer_fn(t)
+        out.append(dict(
+            t=round(t, 2),
+            host=dict(pos=[t * 5.0, 0.0, 0.0], rot=_rot_yaw(hy), yaw_deg=round(((hy + 180) % 360) - 180, 3), steer=hs),
+            follower=dict(pos=[t * 5.0, 0.0, 0.0], rot=_rot_yaw(fy), yaw_deg=round(((fy + 180) % 360) - 180, 3), steer=fs),
+        ))
+        t += step
+    return out
+
+
+class TurnSteeringYaw(unittest.TestCase):
+    def _turn_settings(self, **extra):
+        with mock.patch.dict(os.environ, {'VEHFOLLOW_SCENARIO': 'turn', **extra}, clear=False):
+            return smoke.settings()
+
+    def test_clean_left_and_right_turns_pass(self):
+        for direction, sign in (('left', 1.0), ('right', -1.0)):
+            with self.subTest(direction=direction):
+                s = self._turn_settings(VEHFOLLOW_TURN_DIR=direction)
+                def hy(t):
+                    if t < 3.0: return 0.0
+                    if t < 6.5: return sign * ((t - 3.0) / 3.5) * 45.0
+                    return sign * 45.0
+                def fy(t):
+                    if t < 3.2: return 0.0
+                    if t < 6.7: return sign * ((t - 3.2) / 3.5) * 44.0
+                    return sign * 44.0
+                hs = lambda t: (sign * 0.85) if 3.0 <= t <= 6.5 else 0.0
+                fs = lambda t: (sign * 0.78) if 3.1 <= t <= 6.6 else 0.0
+                sy = smoke.steering_yaw(_turn_samples(hy, fy, hs, fs, seconds=15.0), after_t=10.0, min_steer=s['min_steer'])
+                verdicts = smoke.judge_turn(sy, s)
+                self.assertTrue(all(verdicts.values()), (sy, verdicts))
+                self.assertGreaterEqual(sy['host_yaw_span_deg'], 40.0)
+                self.assertLess(sy['drive_mean_yaw_error_deg'], 5.0)
+                self.assertGreaterEqual(sy['steer_same_sign_ratio'], 0.9)
+
+    def test_s_turn_both_directions_passes(self):
+        s = self._turn_settings(VEHFOLLOW_TURN_DIR='both')
+        def hy(t):
+            if t < 3.0: return 0.0
+            if t < 6.5: return ((t - 3.0) / 3.5) * 40.0
+            if t < 10.0: return 40.0 - ((t - 6.5) / 3.5) * 40.0
+            return 0.0
+        def fy(t):
+            return hy(max(0.0, t - 0.2))
+        def hs(t):
+            if 3.0 <= t < 6.5: return 0.9
+            if 6.5 <= t < 10.0: return -0.9
+            return 0.0
+        def fs(t):
+            return hs(max(0.0, t - 0.1)) * 0.9
+        sy = smoke.steering_yaw(_turn_samples(hy, fy, hs, fs, seconds=16.0), after_t=12.0, min_steer=s['min_steer'])
+        verdicts = smoke.judge_turn(sy, s)
+        self.assertTrue(all(verdicts.values()), (sy, verdicts))
+        self.assertAlmostEqual(sy['host_yaw_net_deg'], 0.0, places=1)
+        self.assertGreaterEqual(sy['host_yaw_span_deg'], 38.0)
+
+    def test_yaw_crossing_180_seam_unwraps_cleanly(self):
+        s = self._turn_settings()
+        # Starts at +165 deg and turns +40 deg across +180/-180 to -155 deg.
+        hy = lambda t: 165.0 + min(40.0, max(0.0, (t - 2.0) * 10.0))
+        fy = lambda t: 164.0 + min(39.0, max(0.0, (t - 2.2) * 10.0))
+        hs = lambda t: 0.8 if 2.0 <= t <= 6.0 else 0.0
+        fs = lambda t: 0.75 if 2.1 <= t <= 6.1 else 0.0
+        sy = smoke.steering_yaw(_turn_samples(hy, fy, hs, fs, seconds=12.0), after_t=8.0, min_steer=s['min_steer'])
+        verdicts = smoke.judge_turn(sy, s)
+        self.assertTrue(all(verdicts.values()), (sy, verdicts))
+        self.assertAlmostEqual(sy['host_yaw_net_deg'], 40.0, places=1)
+        self.assertLess(sy['max_yaw_error_deg'], 5.0)
+
+    def test_mutant_host_did_not_turn_fails(self):
+        s = self._turn_settings()
+        sy = smoke.steering_yaw(_turn_samples(lambda t: 0.0, lambda t: 0.0, lambda t: 0.8 if 3 <= t <= 6 else 0.0,
+                                              lambda t: 0.8 if 3 <= t <= 6 else 0.0), after_t=10.0)
+        verdicts = smoke.judge_turn(sy, s)
+        self.assertFalse(verdicts['host_turned'])
+        self.assertFalse(verdicts['follower_turned'])
+
+    def test_mutant_follower_stuck_straight_fails(self):
+        s = self._turn_settings()
+        hy = lambda t: min(45.0, max(0.0, (t - 3.0) * 12.0))
+        sy = smoke.steering_yaw(_turn_samples(hy, lambda t: 0.0, lambda t: 0.9 if 3 <= t <= 6.5 else 0.0,
+                                              lambda t: 0.8 if 3 <= t <= 6.5 else 0.0), after_t=10.0)
+        verdicts = smoke.judge_turn(sy, s)
+        self.assertTrue(verdicts['host_turned'])
+        self.assertFalse(verdicts['follower_turned'])
+        self.assertFalse(verdicts['yaw_followed'])
+
+    def test_mutant_inverted_steering_and_yaw_sign_fails(self):
+        s = self._turn_settings()
+        hy = lambda t: min(45.0, max(0.0, (t - 3.0) * 12.0))
+        fy = lambda t: -hy(t)
+        hs = lambda t: 0.9 if 3.0 <= t <= 6.5 else 0.0
+        fs = lambda t: -0.9 if 3.0 <= t <= 6.5 else 0.0
+        sy = smoke.steering_yaw(_turn_samples(hy, fy, hs, fs), after_t=10.0)
+        verdicts = smoke.judge_turn(sy, s)
+        self.assertFalse(verdicts['steer_sign_aligned'])
+        self.assertFalse(verdicts['follower_turned'])
+        self.assertFalse(verdicts['yaw_followed'])
+
+    def test_mutant_missing_or_zero_follower_steer_fails(self):
+        s = self._turn_settings()
+        hy = lambda t: min(45.0, max(0.0, (t - 3.0) * 12.0))
+        for fol_s in (None, 0.0):
+            with self.subTest(fol_steer=fol_s):
+                sy = smoke.steering_yaw(_turn_samples(hy, hy, lambda t: 0.9 if 3 <= t <= 6.5 else 0.0,
+                                                      lambda t, v=fol_s: v), after_t=10.0)
+                verdicts = smoke.judge_turn(sy, s)
+                self.assertTrue(verdicts['host_steer_read'])
+                self.assertFalse(verdicts['follower_steer_read'])
+                self.assertFalse(verdicts['steer_sign_aligned'])
+
+    def test_mutant_stationary_hold_cannot_dilute_turn_yaw_error(self):
+        # 35 deg yaw error during drive (0..8s), snapped to 0 deg during long stationary hold (8..20s):
+        # whole-run mean is ~14 deg < 25 deg, but pre-hold drive_mean_yaw_error_deg is 35 deg >= 25 deg.
+        s = self._turn_settings()
+        hy = lambda t: 35.0 if t <= 8.0 else 35.0
+        fy = lambda t: 0.0 if t <= 8.0 else 35.0
+        sy = smoke.steering_yaw(_turn_samples(hy, fy, lambda t: 0.8 if t <= 4 else 0.0,
+                                              lambda t: 0.8 if t <= 4 else 0.0, seconds=20.0), after_t=8.0)
+        verdicts = smoke.judge_turn(sy, s)
+        self.assertLess(sy['mean_yaw_error_deg'], s['max_yaw_error_deg'])
+        self.assertGreaterEqual(sy['drive_mean_yaw_error_deg'], s['max_yaw_error_deg'])
+        self.assertFalse(verdicts['yaw_followed'])
+
+
+def _veh_row(vid='y1', kind='truck', actor='0x4100', entity='0x5100', actor_id='0x2000b',
+             game_actor_id='0x2000b', pos=(130.0, 295.0, 165.0), yaw=15.0, has_driver=0,
+             driver_id='0x1fffff', used=False, backref_matches=True, actor_id_valid=True,
+             game_actor_valid=True, actor_id_matches=True):
+    return dict(
+        id=vid, kind=kind, vt=hex(reader.TRUCK_VTABLE if kind == 'truck' else reader.BIKE_VTABLE),
+        actor=actor, entity=entity, flags='0x80001000' if used else '0x1000', used=used,
+        actor_id=actor_id, actor_id_valid=actor_id_valid,
+        game_actor_id=game_actor_id, game_actor_valid=game_actor_valid,
+        actor_id_matches=actor_id_matches, backref_matches=backref_matches,
+        entity_actor_ptr=actor if backref_matches else '0xdead',
+        has_driver=has_driver, ride_state=0 if has_driver == 0 else 2,
+        driver_id=driver_id, driver_id_valid=(driver_id not in ('0x0', '0x1fffff', None)),
+        pos=list(pos), rot=_rot_yaw(yaw), yaw_deg=yaw,
+    )
+
+
+def _handover_samples(kind='truck', parked_id='y1', follower_id='ydrive-201', seconds=8.0, step=0.25,
+                      parked_at_t=3.5, detach_at_t=1.5, dismount_at_t=0.5, parked_override=None,
+                      host_override=None, keep_follower=False, reappear_at_t=None, drop_tail_gap=False):
+    pre_fol = _veh_row(vid=follower_id, kind=kind, actor='0x4000', entity='0x5000',
+                       actor_id='0x2000a', game_actor_id='0x2000a', has_driver=1, driver_id='0x20001')
+    samples = []
+    t = 0.0
+    while t <= seconds + 1e-9:
+        if drop_tail_gap and 5.2 < t < 7.8:
+            t += step
+            continue
+        h_has = 1 if t < dismount_at_t else 0
+        h_drv = '0x20001' if h_has else '0x1fffff'
+        host = _veh_row(vid='', kind=kind, actor='0x3000', entity='0x3500',
+                        actor_id='0x10005', game_actor_id='0x10005',
+                        pos=(130.0, 295.0, 165.0), yaw=15.0, has_driver=h_has, driver_id=h_drv)
+        if host_override:
+            host.update(host_override(t) if callable(host_override) else host_override)
+        fol = pre_fol if (t < detach_at_t or keep_follower or (reappear_at_t is not None and t >= reappear_at_t)) else None
+        online = []
+        if fol is not None:
+            online.append(fol)
+        if t >= parked_at_t and parked_id:
+            p = _veh_row(vid=parked_id, kind=kind, actor='0x4100', entity='0x5100',
+                         actor_id='0x2000b', game_actor_id='0x2000b',
+                         pos=(130.4, 295.2, 165.0), yaw=16.0, has_driver=0, driver_id='0x1fffff', used=False)
+            if parked_override:
+                p.update(parked_override(t) if callable(parked_override) else parked_override)
+            online.append(p)
+        samples.append(dict(t=round(t, 2), host=host, follower=fol, online=online))
+        t += step
+    return pre_fol, samples
+
+
+class HandoverTransition(unittest.TestCase):
+    def _ho_settings(self, **extra):
+        with mock.patch.dict(os.environ, {'VEHFOLLOW_SCENARIO': 'handover', **extra}, clear=False):
+            return smoke.settings()
+
+    def test_clean_dismount_and_parked_owner_handover_passes(self):
+        for kind, ride in (('truck', 2), ('bike', 1)):
+            with self.subTest(kind=kind):
+                s = self._ho_settings(VEHFOLLOW_KIND=kind)
+                pre_fol, samples = _handover_samples(kind=kind, parked_id='y7a')
+                ho = smoke.handover_transition(samples, 'ydrive-201', 'y7a', kind, pre_follower=pre_fol,
+                                               tail_s=s['handover_tail_s'], host_stop_m=s['host_stop_m'], stop_m=s['stop_m'])
+                srv = dict(id='y7a', kind=ride, pid=smoke.HOST_PLAYER_ID)
+                verdicts = smoke.judge_handover(ho, s, server_entry=srv, server_event=True, detached_delta=1,
+                                                host_dismounted=True, host_has_no_copy=True)
+                self.assertTrue(all(verdicts.values()), (ho, verdicts))
+                self.assertEqual(ho['follower_before']['actor_id'], '0x2000a')
+                self.assertEqual(ho['parked_end']['actor_id'], '0x2000b')
+                self.assertFalse(ho['follower_present_end'])
+
+    def test_mutant_host_not_dismounted_fails(self):
+        s = self._ho_settings()
+        pre_fol, samples = _handover_samples(host_override=dict(has_driver=1, driver_id='0x20001', driver_id_valid=True))
+        ho = smoke.handover_transition(samples, 'ydrive-201', 'y1', 'truck', pre_follower=pre_fol)
+        v = smoke.judge_handover(ho, s, server_entry=dict(id='y1', kind=2, pid=201), server_event=True,
+                                 detached_delta=1, host_dismounted=True, host_has_no_copy=True)
+        self.assertFalse(v['host_dismounted'])
+
+    def test_mutant_follower_never_detached_or_reappeared_fails(self):
+        s = self._ho_settings()
+        pre_fol, samples = _handover_samples()
+        ho = smoke.handover_transition(samples, 'ydrive-201', 'y1', 'truck', pre_follower=pre_fol)
+        v0 = smoke.judge_handover(ho, s, server_entry=dict(id='y1', kind=2, pid=201), server_event=True,
+                                  detached_delta=0, host_dismounted=True)
+        self.assertFalse(v0['follower_detached'])
+
+        pre_fol2, samples2 = _handover_samples(reappear_at_t=6.5)
+        ho2 = smoke.handover_transition(samples2, 'ydrive-201', 'y1', 'truck', pre_follower=pre_fol2)
+        v2 = smoke.judge_handover(ho2, s, server_entry=dict(id='y1', kind=2, pid=201), server_event=True,
+                                  detached_delta=1, host_dismounted=True)
+        self.assertTrue(ho2['follower_reappeared'])
+        self.assertFalse(v2['follower_detached'])
+        self.assertFalse(v2['handover_no_duplicate_copy'])
+
+    def test_mutant_duplicate_live_copy_in_tail_fails(self):
+        s = self._ho_settings()
+        pre_fol, samples = _handover_samples(keep_follower=True)
+        ho = smoke.handover_transition(samples, 'ydrive-201', 'y1', 'truck', pre_follower=pre_fol)
+        v = smoke.judge_handover(ho, s, server_entry=dict(id='y1', kind=2, pid=201), server_event=True,
+                                 detached_delta=1, host_dismounted=True)
+        self.assertTrue(ho['duplicate_copies_in_tail'])
+        self.assertFalse(v['handover_no_duplicate_copy'])
+
+    def test_mutant_wrong_server_owner_kind_or_missing_event_fails(self):
+        s = self._ho_settings()
+        pre_fol, samples = _handover_samples()
+        ho = smoke.handover_transition(samples, 'ydrive-201', 'y1', 'truck', pre_follower=pre_fol)
+        for srv, ev in (
+            (dict(id='y1', kind=2, pid=202), True),     # wrong owner pid
+            (dict(id='y1', kind=1, pid=201), True),     # wrong vehicle kind
+            (dict(id='y2', kind=2, pid=201), True),     # wrong id
+            (dict(id='y1', kind=2, pid=201), False),    # missing events.log line
+            (None, True),
+        ):
+            with self.subTest(srv=srv, ev=ev):
+                v = smoke.judge_handover(ho, s, server_entry=srv, server_event=ev, detached_delta=1, host_dismounted=True)
+                self.assertFalse(v['parked_told_server'])
+
+    def test_mutant_parked_sentinel_mismatch_or_bad_backref_fails(self):
+        s = self._ho_settings()
+        for bad in (
+            dict(game_actor_id='0x1fffff', game_actor_valid=False, actor_id_matches=False),
+            dict(actor_id='0x2000c', actor_id_matches=False),
+            dict(backref_matches=False),
+            dict(kind='bike'),
+        ):
+            with self.subTest(bad=bad):
+                pre_fol, samples = _handover_samples(parked_override=bad)
+                ho = smoke.handover_transition(samples, 'ydrive-201', 'y1', 'truck', pre_follower=pre_fol)
+                v = smoke.judge_handover(ho, s, server_entry=dict(id='y1', kind=2, pid=201), server_event=True,
+                                         detached_delta=1, host_dismounted=True)
+                self.assertFalse(v['parked_local_actor_valid'])
+
+    def test_mutant_parked_identity_churn_in_tail_fails(self):
+        s = self._ho_settings()
+        pre_fol, samples = _handover_samples(
+            parked_override=lambda t: dict(actor='0x4200', entity='0x5200', actor_id='0x2000c', game_actor_id='0x2000c') if t >= 6.5 else {}
+        )
+        ho = smoke.handover_transition(samples, 'ydrive-201', 'y1', 'truck', pre_follower=pre_fol)
+        v = smoke.judge_handover(ho, s, server_entry=dict(id='y1', kind=2, pid=201), server_event=True,
+                                 detached_delta=1, host_dismounted=True)
+        self.assertFalse(v['parked_local_actor_valid'])
+
+    def test_mutant_parked_occupied_or_used_fails(self):
+        s = self._ho_settings()
+        for bad in (dict(has_driver=1, driver_id='0x20001', driver_id_valid=True), dict(used=True)):
+            with self.subTest(bad=bad):
+                pre_fol, samples = _handover_samples(parked_override=bad)
+                ho = smoke.handover_transition(samples, 'ydrive-201', 'y1', 'truck', pre_follower=pre_fol)
+                v = smoke.judge_handover(ho, s, server_entry=dict(id='y1', kind=2, pid=201), server_event=True,
+                                         detached_delta=1, host_dismounted=True)
+                self.assertFalse(v['parked_unoccupied'])
+
+    def test_mutant_truncated_or_gapped_handover_window_fails(self):
+        s = self._ho_settings()
+        # Parked copy appears too late (< tail_s before capture ends).
+        pre_fol, late = _handover_samples(seconds=5.0, parked_at_t=4.2)
+        ho_late = smoke.handover_transition(late, 'ydrive-201', 'y1', 'truck', pre_follower=pre_fol, tail_s=2.5)
+        v_late = smoke.judge_handover(ho_late, s, server_entry=dict(id='y1', kind=2, pid=201), server_event=True,
+                                      detached_delta=1, host_dismounted=True)
+        self.assertFalse(v_late['handover_window_observed'])
+        self.assertFalse(v_late['parked_stopped'])
+        # Gapped tail (> 1s gap).
+        pre_fol2, gapped = _handover_samples(drop_tail_gap=True)
+        ho_gap = smoke.handover_transition(gapped, 'ydrive-201', 'y1', 'truck', pre_follower=pre_fol2, tail_s=2.5)
+        v_gap = smoke.judge_handover(ho_gap, s, server_entry=dict(id='y1', kind=2, pid=201), server_event=True,
+                                     detached_delta=1, host_dismounted=True)
+        self.assertFalse(v_gap['handover_window_observed'])
+        self.assertFalse(v_gap['parked_stopped'])
+
+    def test_mutant_parked_or_host_drifting_in_tail_fails(self):
+        s = self._ho_settings()
+        pre_fol, drift = _handover_samples(parked_override=lambda t: dict(pos=[130.0 + max(0.0, t - 5.0) * 2.0, 295.0, 165.0]))
+        ho = smoke.handover_transition(drift, 'ydrive-201', 'y1', 'truck', pre_follower=pre_fol)
+        v = smoke.judge_handover(ho, s, server_entry=dict(id='y1', kind=2, pid=201), server_event=True,
+                                 detached_delta=1, host_dismounted=True)
+        self.assertTrue(v['handover_window_observed'])
+        self.assertFalse(v['parked_stopped'])
+
+    def test_mutant_parked_pose_or_yaw_mismatch_fails(self):
+        s = self._ho_settings()
+        for bad in (dict(pos=[140.0, 295.0, 165.0]), dict(yaw_deg=60.0, rot=_rot_yaw(60.0))):
+            with self.subTest(bad=bad):
+                pre_fol, samples = _handover_samples(parked_override=bad)
+                ho = smoke.handover_transition(samples, 'ydrive-201', 'y1', 'truck', pre_follower=pre_fol)
+                v = smoke.judge_handover(ho, s, server_entry=dict(id='y1', kind=2, pid=201), server_event=True,
+                                         detached_delta=1, host_dismounted=True)
+                self.assertFalse(v['parked_pose_matches'])
+
+    def test_mutant_host_world_duplicate_copy_fails(self):
+        s = self._ho_settings()
+        pre_fol, samples = _handover_samples()
+        ho = smoke.handover_transition(samples, 'ydrive-201', 'y1', 'truck', pre_follower=pre_fol)
+        v = smoke.judge_handover(ho, s, server_entry=dict(id='y1', kind=2, pid=201), server_event=True,
+                                 detached_delta=1, host_dismounted=True, host_has_no_copy=False)
+        self.assertFalse(v['host_world_has_no_copy'])
+
+
 class FakeMemory:
     def __init__(self):
         self.data = {}
@@ -337,11 +763,136 @@ class Reader(unittest.TestCase):
         text = GAMELAYOUT.read_text()
         self.assertIn(f'Slot={reader.VEHICLE_MANAGER:#x}', text)
         self.assertIn(f'Units={reader.VEHICLE_UNITS:#x}', text)
+        self.assertIn(f'Id={reader.ACTOR_GAME_ID:#x}', text)
+        self.assertIn(f'Actor={reader.VEHICLE_ACTOR:#x}', text)
+        self.assertIn(f'ActorId={reader.ENTITY_ACTOR_ID:#x}', text)
         self.assertIn(f'DSVehicleTruck {{ constexpr uint64_t Vtable={reader.TRUCK_VTABLE:#x}', text)
         self.assertIn(f'DSVehicleMotorbike {{ constexpr uint64_t Vtable={reader.BIKE_VTABLE:#x}', text)
         self.assertIn(f'DSVehicleSpeedCar {{ constexpr uint64_t Vtable={reader.CAR_VTABLE:#x}', text)
         self.assertRegex(text, r'enum class EVehicleType\s*:\s*uint32_t\s*\{\s*None=0,\s*SpeedCar=1,\s*Truck=2,\s*Motorbike=3\s*\}')
         self.assertEqual(dict(reader.KINDS), {'truck': 2, 'bike': 3})
+
+    @unittest.skipUnless(DRIVENATIVE.exists(), 'mod/drivenative.h is not here')
+    def test_reader_constants_match_drivenative(self):
+        text = DRIVENATIVE.read_text()
+        for name, value in (('HasDriver', reader.VEHICLE_HAS_DRIVER),
+                            ('RideState', reader.VEHICLE_RIDE_STATE),
+                            ('Input', reader.VEHICLE_INPUT),
+                            ('DriverId', reader.VEHICLE_DRIVER_ID),
+                            ('InSteer', reader.INPUT_STEER)):
+            match = re.search(rf'\b{name}=(0x[0-9a-fA-F]+)\b', text)
+            self.assertIsNotNone(match, f'{name} missing from mod/drivenative.h')
+            self.assertEqual(int(match.group(1), 16), value, name)
+
+    def _put_full_vehicle(self, m, actor, entity, string_addr, in_addr, vid='ydrive-201',
+                          actor_id=0x2000a, entity_actor_id=0x2000a, backref=None,
+                          flags=0x1000, vtable=reader.TRUCK_VTABLE, pos=(10.0, 20.0, 30.0),
+                          yaw=30.0, steer=0.65, has_driver=1, ride_state=2, driver_id=0x20001):
+        m.put(actor + reader.ACTOR_LIVE, bytes([1]))
+        m.put_u32(actor + reader.ACTOR_GAME_ID, actor_id)
+        m.put_u32(actor + reader.ACTOR_FLAGS, flags)
+        m.put_u64(actor + reader.ACTOR_ID, string_addr)
+        m.put_u32(string_addr - 8, len(vid))
+        m.put(string_addr, vid.encode())
+        m.put_u64(actor + reader.ACTOR_ENTITY, entity + reader.WEAK_BIAS)
+        m.put_u64(entity, BASE + vtable)
+        m.put(entity + reader.ENTITY_POSITION, struct.pack('<3d', *pos))
+        m.put(entity + reader.ENTITY_ROTATION, struct.pack('<9f', *_rot_yaw(yaw)))
+        m.put_u32(entity + reader.ENTITY_ACTOR_ID, entity_actor_id)
+        m.put_u64(entity + reader.VEHICLE_ACTOR, actor if backref is None else backref)
+        m.put(entity + reader.VEHICLE_HAS_DRIVER, struct.pack('<i', has_driver))
+        m.put(entity + reader.VEHICLE_RIDE_STATE, struct.pack('<i', ride_state))
+        m.put_u32(entity + reader.VEHICLE_DRIVER_ID, driver_id)
+        m.put_u64(entity + reader.VEHICLE_INPUT, in_addr)
+        if in_addr:
+            m.put(in_addr + reader.INPUT_STEER, struct.pack('<f', steer))
+
+    def test_reads_steering_yaw_driver_state_and_exact_local_actor_identity(self):
+        m = FakeMemory()
+        manager, unit, actors = 0x1000, 0x2000, 0x3000
+        m.put_u64(BASE + reader.VEHICLE_MANAGER, manager)
+        m.put_u64(manager + reader.VEHICLE_UNITS + 8 * 2, unit)
+        m.put_u32(unit + reader.UNIT_ACTOR_COUNT, 2)
+        m.put_u64(unit + reader.UNIT_ACTORS, actors)
+        m.put_u64(actors, 0x4000)
+        m.put_u64(actors + 8, 0x4800)
+        self._put_full_vehicle(m, 0x4000, 0x5000, 0x6000, 0x7000, vid='ydrive-201',
+                               actor_id=0x2000a, entity_actor_id=0x2000a, yaw=30.0, steer=0.65,
+                               has_driver=1, driver_id=0x20001, flags=0x1000)
+        self._put_full_vehicle(m, 0x4800, 0x5800, 0x6800, 0x7800, vid='y7a',
+                               actor_id=0x2000b, entity_actor_id=0x2000b, yaw=-45.0, steer=0.0,
+                               has_driver=0, driver_id=reader.NO_ACTOR, flags=0x80001000)
+        row = reader.sample(m.read, BASE, 0x5000, m.read, BASE, 'ydrive-201',
+                            include_online=True, include_host_online=True)
+        self.assertNotIn('errors', row)
+        h = row['host']
+        self.assertAlmostEqual(h['yaw_deg'], 30.0, places=2)
+        self.assertAlmostEqual(h['steer'], 0.65, places=3)
+        self.assertEqual((h['has_driver'], h['driver_id'], h['driver_id_valid']), (1, '0x20001', True))
+        self.assertTrue(h['actor_id_valid'] and h['game_actor_valid'] and h['actor_id_matches'] and h['backref_matches'])
+        f = row['follower']
+        self.assertEqual((f['id'], f['actor_id'], f['game_actor_id'], f['used']), ('ydrive-201', '0x2000a', '0x2000a', False))
+        self.assertAlmostEqual(f['steer'], 0.65, places=3)
+        self.assertTrue(f['actor_id_matches'] and f['backref_matches'])
+        self.assertEqual([v['id'] for v in row['online']], ['ydrive-201', 'y7a'])
+        self.assertEqual([v['id'] for v in row['host_online']], ['ydrive-201', 'y7a'])
+        parked = row['online'][1]
+        self.assertEqual((parked['has_driver'], parked['driver_id'], parked['used']), (0, '0x1fffff', True))
+        self.assertAlmostEqual(parked['yaw_deg'], -45.0, places=2)
+
+    def test_mutant_actor_id_sentinel_mismatch_above_21bit_and_bad_backref_rejected(self):
+        cases = [
+            dict(actor_id=reader.NO_ACTOR, entity_actor_id=reader.NO_ACTOR, want_match=False, want_backref=True),
+            dict(actor_id=0, entity_actor_id=0, want_match=False, want_backref=True),
+            dict(actor_id=0x200001, entity_actor_id=0x200001, want_match=False, want_backref=True),
+            dict(actor_id=0x2000a, entity_actor_id=0x2000b, want_match=False, want_backref=True),
+            dict(actor_id=0x2000a, entity_actor_id=0x4000, want_match=False, want_backref=True),   # pointer vs id
+            dict(actor_id=0x2000a, entity_actor_id=0x2000a, backref=0x9999, want_match=True, want_backref=False),
+            dict(actor_id=0x2000a, entity_actor_id=0x2000a, backref=0, want_match=True, want_backref=False),
+        ]
+        for case in cases:
+            with self.subTest(case=case):
+                m = FakeMemory()
+                m.put_u64(BASE + reader.VEHICLE_MANAGER, 0x1000)
+                m.put_u64(0x1000 + reader.VEHICLE_UNITS + 8 * 2, 0x2000)
+                m.put_u32(0x2000 + reader.UNIT_ACTOR_COUNT, 1)
+                m.put_u64(0x2000 + reader.UNIT_ACTORS, 0x3000)
+                m.put_u64(0x3000, 0x4000)
+                self._put_full_vehicle(m, 0x4000, 0x5000, 0x6000, 0x7000, vid='y1',
+                                       actor_id=case['actor_id'], entity_actor_id=case['entity_actor_id'],
+                                       backref=case.get('backref'))
+                v = reader.online_vehicles(m.read, BASE)[0]
+                self.assertEqual(v['actor_id_matches'], case['want_match'])
+                self.assertEqual(v['backref_matches'], case['want_backref'])
+                self.assertFalse(smoke.exact_local_actor_ok(v, expected_kind='truck'))
+
+    def test_unreadable_or_nonfinite_steer_is_none(self):
+        m = FakeMemory()
+        m.put_u64(BASE + reader.VEHICLE_MANAGER, 0x1000)
+        m.put_u64(0x1000 + reader.VEHICLE_UNITS + 8 * 2, 0x2000)
+        m.put_u32(0x2000 + reader.UNIT_ACTOR_COUNT, 1)
+        m.put_u64(0x2000 + reader.UNIT_ACTORS, 0x3000)
+        m.put_u64(0x3000, 0x4000)
+        self._put_full_vehicle(m, 0x4000, 0x5000, 0x6000, 0x7000, steer=float('nan'))
+        v_nan = reader.online_vehicles(m.read, BASE)[0]
+        self.assertIsNone(v_nan['steer'])
+        self._put_full_vehicle(m, 0x4000, 0x5000, 0x6000, 0, steer=0.5)
+        v_null = reader.online_vehicles(m.read, BASE)[0]
+        self.assertIsNone(v_null['steer'])
+
+    def test_main_all_online_and_host_online_flags(self):
+        m = world(actor_id=0x2000a, follower_id='ydrive-201')
+        class FakeProc:
+            def __init__(self, pid): self.base = BASE
+            def read(self, addr, size): return m.read(addr, size)
+            def close(self): pass
+        out = io.StringIO()
+        with mock.patch.object(reader, 'Process', FakeProc), redirect_stdout(out):
+            reader.main(['1', '0x5000', '2', '--follower', 'ydrive-201', '--all-online', '--host-online'])
+        payload = json.loads(out.getvalue())
+        self.assertEqual(payload['follower']['id'], 'ydrive-201')
+        self.assertEqual([v['id'] for v in payload['online']], ['ydrive-201'])
+        self.assertEqual([v['id'] for v in payload['host_online']], ['ydrive-201'])
 
     def test_non_online_and_dead_actors_are_ignored(self):
         self.assertEqual(reader.online_vehicles(world(flags=0x0000).read, BASE), [])

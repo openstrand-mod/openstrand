@@ -55,7 +55,7 @@ FEATURES = {
     'mappins': ('group_markers', 'Three pins and route removal reach the other map without writing its user pins.'),
     'supply': ('group_materials', 'Materials and repairs reach both construction records once, with correct ownership.'),
     'parked': ('parked_vehicles', 'A parked truck is made, withdrawn, then taken and driven in the other game.'),
-    'vehfollow': ('vehicle_drive_apply', 'A real follower vehicle in the other game attaches to a remote driver\'s stream and tracks his driven vehicle.'),
+    'vehfollow': ('vehicle_drive_apply', 'A real follower vehicle in the other game attaches to a remote driver\'s stream and tracks his driven vehicle (straight default; opt-in VEHFOLLOW_SCENARIO=turn, handover, or turn_handover for steering/yaw and driver dismount+parked-owner handover).'),
     'deliver': ('case_ledger', 'The terminal\'s delivery chain with no terminal completes an order from the case ledger\'s arrived copies, deletes the cargo, resets the save-gate lists and leaves the real saves unchanged.'),
     'ordertimers': ('story_timers', 'Two games in one timed order: the follower\'s countdown follows the leader\'s within 1 s through its SetCurTime, both timers reach the server, and neither order ends early; a missing timed baseline is reported as a read-only census and a skip.'),
     'rescue': ('group_rescue', 'A caught porter gains blood, the donor pays, and a second transfusion is refused.'),

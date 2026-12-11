@@ -56,7 +56,7 @@ the scenario without executing those expressions.
 | `mappins` | Three own pins (a single and a route) reach the server and the visitor map's state counters; the visitor's user-marker block stays empty; removing the route leaves one pin |
 | `supply` | Construction memory counts the giver's 50 metals in the correct own and net sets, then a stand-in's 30 in both; repair durability gains match and neither effect repeats |
 | `parked` | The visitor's online vehicle actor matches the parked truck's id, type and place; it goes when reclaimed; the visitor then takes the next copy and drives it over 3 m |
-| `vehfollow` | With `vehicle_drive_apply` on both copies, the visitor makes the real follower `ydrive-<player>` for the host's debug truck, logs `attached`, `heard` and `velocity sets`, and paired pose reads show it moved with the host and stopped after the brake; its GameActor id is recorded (F3 evidence only) |
+| `vehfollow` | With `vehicle_drive_apply` on both copies, the visitor makes the real follower `ydrive-<player>` for the host's debug truck or bike, logs `attached`, `heard` and `velocity sets`, and paired pose reads show it moved with the host and stopped after the brake; opt-in `VEHFOLLOW_SCENARIO` (`turn`, `handover`, `turn_handover`) adds steering/yaw tracking and driver dismount plus parked-owner handover checks with exact local GameActor ids |
 | `ordertimers` | Two games in the only validated timed order (native `0x10e`, display no. 38): both timer rows exist and are Running, the follower's elapsed follows the leader's within 1 s through `TIMERS set ... (SetCurTime called)`, both timers reach the server (`GET /coop/events`, fresh age and party), and neither order ends early; when the starting order or its timer is absent, a read-only census and the exact blocker are reported and the run is skipped |
 | `deliver` | With `case_ledger`, `group_orders` and `share_story_cases` on both copies and the server rule `cargo=on`, the target copy's order is under way with all four rows open while the server world says the other porters delivered units 1+2; the ledger makes their arrived copies, `puppet.cargo deliver` completes the order through the terminal's chain, the cargo is deleted, the six save-gate lists end below 1 and no ledger case stays live |
 | `rescue` | A real BT-caught porter gains blood, the helper pays (native readback plus memory gauges), the caught state remains, and a second transfusion within 10 s is refused without a second payment |
@@ -366,29 +366,50 @@ network and cleanup. Game-free coverage proves none of these: `tests/test_featur
 
 ## vehfollow
 
-`vehfollow` is the minimal live acceptance harness for native remote vehicle followers (F1). Both copies run
-`vehicle_drive`, `vehicle_drive_apply`, `others_vehicles` and `parked_vehicles`; the host also runs `debug_menu`. The
-host spawns a debug-menu truck (or `VEHFOLLOW_KIND=bike`) as `vehdrive` does, mounts it with pad.script only, and the
-visitor never drives. The visitor should make the real follower vehicle `ydrive-<player>`, attach the game's NPC drive
-controller and report `VEHICLE-DRIVE heard`, `attached` and `velocity sets`; the host reports `said`.
+`vehfollow` is the live acceptance harness for native remote vehicle followers (F1). Both copies run `vehicle_drive`,
+`vehicle_drive_apply`, `others_vehicles` and `parked_vehicles`; the host also runs `debug_menu`. The host spawns a
+debug-menu truck (or `VEHFOLLOW_KIND=bike`) as `vehdrive` does, mounts it with pad.script only, and the visitor never
+drives. The visitor should make the real follower vehicle `ydrive-<player>`, attach the game's NPC drive controller and
+report `VEHICLE-DRIVE heard`, `attached` and `velocity sets`; the host reports `said`.
 
-`vehfollow_read.py HOST_PID HOST_ENTITY VISITOR_PID --follower ydrive-N --seconds S [--stop-on-stdin]` reads the host
-vehicle's entity pose and the visitor's follower actor, entity, kind (by `EVehicleType` unit and entity vtable), place
-and GameActor id `+0x314` in one paired sample. The smoke starts the reader with `--stop-on-stdin` and a ceiling
-covering the full drive, brake and hold, drives (`key W` for `VEHFOLLOW_DRIVE_MS`), brakes (`key S` for
-`VEHFOLLOW_BRAKE_MS`), and waits until the host stays stationary for `VEHFOLLOW_HOLD_S` (5 s, up to
-`VEHFOLLOW_STOP_WAIT_S` 20 s) before ending capture. It reports both paths and speeds, whole-run and pre-hold
-mean/max/end position error, and the observed post-brake stationary host and follower tail movement. `follower_followed`
-needs both whole-run and pre-hold mean error under `VEHFOLLOW_MAX_ERROR_M` (10 m); `stop_window_observed` and
-`host_stopped` require a continuous post-brake tail of `VEHFOLLOW_TAIL_S` (3 s) with host movement under
-`VEHFOLLOW_HOST_STOP_M` (1 m); `follower_stopped` requires `host_stopped` and follower tail movement under
-`VEHFOLLOW_STOP_M` (3 m). The GameActor id (`0x1fffff` is the game's "no actor", the F3 display-vehicle blocker) is
-reported in `f3_actor` as evidence only: this harness does not use the follower for native boarding. Passing needs both
-worlds, `VEHICLES on`, each copy shown to the other, the host mounted on the spawned entity, `said`, `heard`,
-`attached`, velocity sets, the drive/brake pad finished, both moved over `VEHFOLLOW_MIN_M` (8 m), tracking, an observed
-stationary host window, follower stopping and the standard ending (save comparison, both slots verified, ep1 restored).
-Switches: `VEHFOLLOW_KIND` (truck, bike), `_AT`, `_VISITOR_AT` (X,Y,Z), `_DRIVE_MS`, `_BRAKE_MS`, `_MIN_M`,
-`_MAX_ERROR_M`, `_STOP_M`, `_HOST_STOP_M`, `_TAIL_S`, `_HOLD_S`, `_STOP_WAIT_S`, `_ATTACH_S`, `_INTERVAL`, `_SETTLE`.
+`VEHFOLLOW_SCENARIO` selects the run mode (default `straight`, preserving the baseline drive-and-stop test):
+
+- `straight`: drives straight (`key W` for `VEHFOLLOW_DRIVE_MS`), brakes (`key S` for `VEHFOLLOW_BRAKE_MS`), and waits
+  until the host stays stationary for `VEHFOLLOW_HOLD_S` (5 s, up to `VEHFOLLOW_STOP_WAIT_S` 20 s).
+- `turn`: drives lead-in `W` (`VEHFOLLOW_LEAD_MS`), steering leg(s) `W+A` / `W+D` (`VEHFOLLOW_TURN_DIR` `left`,
+  `right`, or `both`, `VEHFOLLOW_TURN_MS`), exit `W` (`VEHFOLLOW_EXIT_MS`), then brakes and holds for the same measured
+  stationary host window. Judges host and follower steering inputs (`[entity+0x528]+0x0c`), same-sign steering
+  alignment, unwrapped yaw turn span and direction agreement, and whole-run/pre-hold/end yaw error under
+  `VEHFOLLOW_MAX_YAW_ERROR_DEG` (25 deg).
+- `handover`: runs the straight drive-and-stop sequence, then starts a transition capture with
+  `vehfollow_read.py --all-online`, dismounts the host (`key F 300` until `RIDE local kind=0`), waits up to
+  `VEHFOLLOW_HANDOVER_WAIT_S` (45 s) for `VEHICLE-DRIVE` detach, server parked registration (`PARKED left vehicle ...
+  is <id>`, `/coop/vehicles` entry owned by `pid=201` with matching kind, `events.log` `left by`) and visitor parked
+  copy promotion, and holds `VEHFOLLOW_HANDOVER_HOLD_S` (4 s) for a measured stationary post-handover window
+  (`VEHFOLLOW_HANDOVER_TAIL_S` 2.5 s). Judges host dismount, follower detach without reappearance, no duplicate live
+  copy beside `ydrive-<player>`, exact local GameActor identity (`GameActor::Id +0x8 == Entity::ActorId +0x314`,
+  both valid 21-bit non-sentinel ids, `VehicleEntity::Actor +0x8a8` backreference match, stable across the tail),
+  unoccupied parked seat (`has_driver == 0`, `driver_id == 0x1fffff`, `used == false`), parked pose/yaw match
+  (`VEHFOLLOW_HANDOVER_POS_M` 5 m, `VEHFOLLOW_HANDOVER_YAW_DEG` 25 deg), and no duplicate copy in the host's world.
+- `turn_handover`: runs the `turn` drive followed by the `handover` transition in one run.
+
+`vehfollow_read.py HOST_PID HOST_ENTITY VISITOR_PID --follower ydrive-N --seconds S [--stop-on-stdin] [--all-online] [--host-online]`
+reads the host vehicle's pose, yaw, steering input (`[+0x528]+0x0c`), driver state (`+0x63c`, `+0x4cc`, `+0x8b0`) and
+local actor identity (`+0x314`, `+0x8a8`, `actor+0x8`) alongside the visitor's follower (and, with `--all-online`, every
+live online vehicle in the visitor's world). It reports both paths and speeds, whole-run and pre-hold mean/max/end
+position error, steering/yaw metrics, and the observed post-brake stationary host and follower tail movement.
+`follower_followed` needs both whole-run and pre-hold mean error under `VEHFOLLOW_MAX_ERROR_M` (10 m);
+`stop_window_observed` and `host_stopped` require a continuous post-brake tail of `VEHFOLLOW_TAIL_S` (3 s) with host
+movement under `VEHFOLLOW_HOST_STOP_M` (1 m); `follower_stopped` requires `host_stopped` and follower tail movement
+under `VEHFOLLOW_STOP_M` (3 m). In `straight`, the GameActor id (`0x1fffff` is the game's "no actor", the F3
+display-vehicle blocker) is reported in `f3_actor` as evidence only: this harness does not use the follower for native
+boarding. Passing needs the straight checks, any selected opt-in scenario checks, and the standard ending (save
+comparison, both slots verified, ep1 restored).
+Switches: `VEHFOLLOW_SCENARIO` (`straight`, `turn`, `handover`, `turn_handover`), `VEHFOLLOW_KIND` (truck, bike),
+`VEHFOLLOW_TURN_DIR` (`left`, `right`, `both`), `_AT`, `_VISITOR_AT` (X,Y,Z), `_DRIVE_MS`, `_BRAKE_MS`, `_LEAD_MS`,
+`_TURN_MS`, `_EXIT_MS`, `_MIN_M`, `_MAX_ERROR_M`, `_STOP_M`, `_HOST_STOP_M`, `_TAIL_S`, `_HOLD_S`, `_STOP_WAIT_S`,
+`_ATTACH_S`, `_INTERVAL`, `_SETTLE`, `_MIN_TURN_DEG`, `_MAX_YAW_ERROR_DEG`, `_MIN_STEER`, `_HANDOVER_WAIT_S`,
+`_HANDOVER_HOLD_S`, `_HANDOVER_TAIL_S`, `_HANDOVER_POS_M`, `_HANDOVER_YAW_DEG`.
 Test: `tests/test_vehfollow_smoke.py`.
 
 ## ordertimers
