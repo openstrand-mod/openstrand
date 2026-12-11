@@ -23,7 +23,7 @@ $(BUILD)/tests: tests/test.cpp core.cpp core.h build_id.h $(BUILD)/net.o | $(BUI
 # The core's own tests (core-test), then the mod's host tests, which build on the core.
 test: core-test
 	$(MAKE) -C ../mod test
-core-test: check-build $(BUILD)/core.o $(BUILD)/tests environment-test animation-test enemies-test relay-test seal-test keyschedule-test handshake-test session-test dispatch-test broadcast-test netstats-test
+core-test: check-build $(BUILD)/core.o $(BUILD)/tests environment-test animation-test enemies-test relay-test seal-test keyschedule-test handshake-test session-test dispatch-test sealed-client-test broadcast-test netstats-test
 	python3 tests/run.py $(BUILD)/tests
 $(BUILD)/core-win64.o: core.cpp core.h build_id.h | $(BUILD)
 	$(MINGW) $(CXXFLAGS) -c core.cpp -o $@
@@ -129,6 +129,20 @@ dispatch-test: $(BUILD)/dispatch-tests
 	python3 -B ../mod/mutants.py --sources "$(DISPATCH)" --prefix $(BUILD)/mutant-dp- DISPATCH_PARSE DISPATCH_KIND DISPATCH_CLOCK DISPATCH_CLOCK_FUTURE DISPATCH_CACHE DISPATCH_CACHE_FIRST DISPATCH_CACHE_EXPIRY DISPATCH_TOKEN DISPATCH_VALIDATE_BEFORE_AUTH DISPATCH_PLAYER_ZERO DISPATCH_INIT_INDEX_ZERO DISPATCH_DATA_AUTH DISPATCH_SESSION_CAP DISPATCH_DUPLICATE DISPATCH_PENDING_TTL DISPATCH_LIVE_TTL DISPATCH_LIVE_ON_DATA DISPATCH_INDEX_ZERO DISPATCH_REFUSE_TIME DISPATCH_REPLY_INDEX DISPATCH_SEND_NO_SESSION DISPATCH_SEND_ADDRESS DISPATCH_SEND_PLAINTEXT DISPATCH_SEND_FAIL_PLAINTEXT
 	@echo dispatch mutants killed: 24
 .PHONY: dispatch-test
+
+# The client side of the version 4 sealed transport, without a socket (sealed_client.h), tested against the real server
+# dispatcher oracle (dispatch.h): Appendix A INIT/REPLY/DATA byte for byte, injected clock/random/keySource/validateP2
+# and send/deliver hooks, bounded pending retries with fresh indexes and ephemeral keys, REFUSE handling and forged
+# REFUSE resistance, stale address and index refusal, replay and forged-counter lockout refusal, plaintext refusal,
+# never falling back to plaintext, session silence/lifetime expiry, and close(). Each protection has a mutant.
+SEALED_CLIENT := tests/sealed_client.cpp ../vendor/monocypher/monocypher.c
+$(BUILD)/sealed-client-tests: $(SEALED_CLIENT) sealed_client.h dispatch.h broadcast.h relay.h session.h handshake.h keyschedule.h seal.h ../vendor/monocypher/monocypher.h | $(BUILD)
+	$(CXX) $(CXXFLAGS) $(SEALED_CLIENT) -o $@
+sealed-client-test: $(BUILD)/sealed-client-tests
+	./$(BUILD)/sealed-client-tests
+	python3 -B ../mod/mutants.py --sources "$(SEALED_CLIENT)" --prefix $(BUILD)/mutant-sc- CLIENT_ADDRESS CLIENT_CLOSE CLIENT_DATA_AUTH CLIENT_DATA_REPLAY CLIENT_INDEX_ZERO CLIENT_INNER_ENVELOPE CLIENT_KEY_SOURCE CLIENT_KIND CLIENT_LIFETIME CLIENT_PARSE CLIENT_PENDING_TIMEOUT CLIENT_PLAINTEXT_IN CLIENT_REFUSE_INDEX CLIENT_REFUSE_STATE CLIENT_REPLY_CORRUPT_PENDING CLIENT_REPLY_INDEX CLIENT_REPLY_STATE CLIENT_RETRY_CAP CLIENT_RETRY_FRESH CLIENT_SEND_FAIL_PLAINTEXT CLIENT_SEND_NOT_LIVE CLIENT_SEND_PLAINTEXT CLIENT_SERVER_INDEX_ZERO CLIENT_SESSION_TIMEOUT CLIENT_VALIDATE_BEFORE_AUTH CLIENT_VALIDATE_P2
+	@echo sealed-client mutants killed: 26
+.PHONY: sealed-client-test
 
 # The broadcast envelope (broadcast.h, envelope version 2) and the player's side of it (broadcast_client.*): every
 # refusal and every check the player's side makes per source, each with a mutant.

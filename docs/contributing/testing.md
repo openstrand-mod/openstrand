@@ -354,6 +354,25 @@ not seal produce no datagram at all (never plaintext). Twenty-four mutants must 
 `DISPATCH_SEND_FAIL_PLAINTEXT`. Trust, build/protocol pinning, invite, HTTP, roaming, rekeying, REFUSE rate limits
 and the relay's `--relay-secure` defaults are not decided here.
 
+**Client transport for version 4.**
+`make -C core sealed-client-test` (part of `make test`): `tests/sealed_client.cpp` drives `sealed_client.h`, the
+socket-free client counterpart to `dispatch.h`, against the real server dispatcher oracle with injected clock, RNG,
+key source, P2 validator and send/deliver hooks. Appendix A INIT, REPLY and first DATA pass byte for byte, followed by
+bidirectional sealed DATA. The suite covers bounded pending retries with fresh client indexes and ephemeral keys,
+`pendingTimeoutMs`, key source refusal and zero-key refusal, forged REPLYs leaving pending state intact and never
+calling `validateP2`, P2 validator refusal and `serverIndex == 0` refusal, REFUSE parsing and forged-REFUSE resistance
+(never disrupting Pending or Live), stale/wrong address and stale index refusal, DATA authentication, replay refusal,
+out-of-order acceptance and forged-counter lockout resistance, inbound plaintext version 2 refusal, wrapping broadcast
+version 2 inner traffic without ever falling back to plaintext (Idle, Pending, oversize/empty, expired, closed), and
+session inactivity and P2 lifetime expiry. Twenty-six mutants must fail it: `CLIENT_ADDRESS`, `CLIENT_CLOSE`,
+`CLIENT_DATA_AUTH`, `CLIENT_DATA_REPLAY`, `CLIENT_INDEX_ZERO`, `CLIENT_INNER_ENVELOPE`, `CLIENT_KEY_SOURCE`,
+`CLIENT_KIND`, `CLIENT_LIFETIME`, `CLIENT_PARSE`, `CLIENT_PENDING_TIMEOUT`, `CLIENT_PLAINTEXT_IN`,
+`CLIENT_REFUSE_INDEX`, `CLIENT_REFUSE_STATE`, `CLIENT_REPLY_CORRUPT_PENDING`, `CLIENT_REPLY_INDEX`,
+`CLIENT_REPLY_STATE`, `CLIENT_RETRY_CAP`, `CLIENT_RETRY_FRESH`, `CLIENT_SEND_FAIL_PLAINTEXT`,
+`CLIENT_SEND_NOT_LIVE`, `CLIENT_SEND_PLAINTEXT`, `CLIENT_SERVER_INDEX_ZERO`, `CLIENT_SESSION_TIMEOUT`,
+`CLIENT_VALIDATE_BEFORE_AUTH`, `CLIENT_VALIDATE_P2`. No release flag, key distribution, invite, trust, migration or
+gameplay default is decided here.
+
 `make -C core netstats-test` (part of `make test`): `tests/netstats.cpp` pins the rates, the `NET stats` line, the refusal words, the
 `link-state.txt` layout and the launcher's 60 s checklist rule ([link-stats.md](../reference/features/link-stats.md)). Six mutants must fail it:
 `NETSTATS_REST`, `NETSTATS_WRAP`, `NETSTATS_STALE`, `NETSTATS_REFUSAL`, `NETSTATS_PARSE`, `NETSTATS_SLOW`.
@@ -684,20 +703,26 @@ wrong key), and stand-ins replaying a small recording written by the test: three
 each other, the plain ones take over 60 animation samples of 12 bytes and send none, the first replaying one walks the 8 m the
 recording's speed gives in six seconds, and `--with-animation` is refused without a recording that has samples.
 
-Sealed relay adapter (in development; no server default selects it): `sealed_test.cpp` drives `sealed.h`, the opt-in
-boundary between the core's version 4 dispatcher and the relay, with an injected clock, RNG, credential validator and
-transport (no socket and no game) through the relay's opt-in `setSealedReceiver` and `setSealedSender` seams. A sealed
-client's INIT/REPLY/DATA reach the relay's player slots; the handshake's player id is bound by the inner HELLO without
-its token; PUBLISH and HELLO naming another player are refused; a session does not roam, plaintext cannot take its
-slot, and an authenticated second id cannot take a sealed slot's address; a sealed BYE needs no token; the dispatcher's
-session table and one session per player and the relay's rate hold; and version 3 presence/version 2 broadcast stay on
-the existing listener. Every response to a sealed slot (WELCOME, ROSTER, FRAME, SHARE, SIGNALLED and a relay refusal)
-goes back sealed with that session's next counter: two clients answer each other on their own addresses, the counters
-stay contiguous, a replayed response is refused, and a missing/expired session, a source mismatch or a payload that
-does not seal drops the response rather than sending plaintext. Fourteen mutants must fail it
+Sealed relay adapter and paired broadcast clients (in development; no default selects them): `sealed_test.cpp` drives
+`sealed.h` and `core/sealed_broadcast.h`, the opt-in server and client boundaries over `Relay`, `ds::dispatch::Dispatcher`,
+`ds::sealed_client::Client` and `ds::broadcast::Client`, with injected clocks, RNGs, validators, key sources and
+in-memory transport (no socket and no game) through the relay's opt-in `setSealedReceiver` and `setSealedSender` seams.
+A sealed client's INIT/REPLY/DATA reach the relay's player slots; the handshake's player id is bound by the inner HELLO
+without its token; PUBLISH and HELLO naming another player are refused; a session does not roam, plaintext cannot take
+its slot, and an authenticated second id cannot take a sealed slot's address; a sealed BYE needs no token; the
+dispatcher's session table and one session per player and the relay's rate hold; and version 3 presence/version 2
+broadcast stay on the existing listener. Every response to a sealed slot (WELCOME, ROSTER, FRAME, SHARE, SIGNALLED and
+a relay refusal) goes back sealed with that session's next counter: two clients answer each other on their own
+addresses, the counters stay contiguous, a replayed response is refused, and a missing/expired session, a source
+mismatch or a payload that does not seal drops the response rather than sending plaintext. Two real paired
+`SealedBroadcast` sessions exchange HELLO/WELCOME, ROSTER, PUBLISH/FRAME, STATE/SHARE, SIGNAL/SIGNALLED and BYE/LEAVE
+bidirectionally over the in-memory relay while refusing inbound plaintext, stale addresses and server DATA replays,
+recovering lost handshakes through bounded fresh retries, and never falling back to plaintext before live or after
+expiry/close. Seventeen mutants must fail it
 (`RELAY_SEALED_HELLO_ID`, `RELAY_SEALED_TOKEN`, `RELAY_SEALED_NAMED`, `RELAY_SEALED_ROAM`, `RELAY_SEALED_PLAINTEXT`,
 `RELAY_SEALED_FIRST_HELLO`, `RELAY_SEALED_RATE`, `RELAY_SEALED_BYE`, `RELAY_SEALED_SEAM`, `SEALED_ADAPTER_VERSION`,
-`SEALED_ADAPTER_ALL`, `RELAY_SEALED_SEND`, `RELAY_SEALED_REFUSE`, `RELAY_SEALED_CROSS`). Key distribution, invites,
+`SEALED_ADAPTER_ALL`, `RELAY_SEALED_SEND`, `RELAY_SEALED_REFUSE`, `RELAY_SEALED_CROSS`,
+`SBCAST_PLAINTEXT_FALLBACK`, `SBCAST_PLAINTEXT_RECV`, `SBCAST_ID_MISMATCH`). Key distribution, invites, release flags,
 encryption policy and the relay's secure-mode defaults are not decided here.
 
 Broadcast mode: `broadcast_test.cpp` runs the relay with real broadcast players (`ds::broadcast::Client`, each on a

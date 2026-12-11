@@ -5,11 +5,12 @@ Game-free C++17 networking library for OpenStrand: the protocol 1 wire types and
 payloads), relay envelope version 1 (`relay.h`), broadcast envelope version 2 (`broadcast.h`, `broadcast_client.*`),
 the sealed envelope's framing and replay window (`seal.h`), the NK handshake's X25519/transcript key schedule
 (`keyschedule.h`), its fixed P1/P2 plaintexts with authenticated INIT/REPLY seal/open (`handshake.h`), the
-authenticated DATA datagram with its per-direction session and replay integration (`session.h`), and the socket-free
+authenticated DATA datagram with its per-direction session and replay integration (`session.h`), the socket-free
 server dispatcher that owns the INIT/REPLY/DATA lifecycle with an injected clock, random source and credential
-validator (`dispatch.h`), version 4 of the transport-security design on the `design/st-transport` branch (framing, key
-schedule, handshake/DATA AEAD and the offline lifecycle only: no trust model, policy defaults, socket, roaming or
-rekeying yet).
+validator (`dispatch.h`), and the socket-free client counterpart (`sealed_client.h`) with its opt-in broadcast adapter
+(`sealed_broadcast.h`), version 4 of the transport-security design on the `design/st-transport` branch (framing, key
+schedule, handshake/DATA AEAD and the offline server/client lifecycles only: no trust model, policy defaults, socket,
+roaming or rekeying yet).
 The retired two-player direct link (the `Core` class, with its handshake, ping and partner session) is gone; group
 play carries these packets through the relay and broadcast envelopes. For contributors.
 
@@ -22,6 +23,7 @@ make -C core keyschedule-test      # the NK handshake's X25519/transcript key sc
 make -C core handshake-test        # the handshake P1/P2 plaintexts and authenticated INIT/REPLY seal/open
 make -C core session-test          # the authenticated DATA datagram and its session replay window
 make -C core dispatch-test         # the socket-free server INIT/REPLY/DATA lifecycle and its injected hooks
+make -C core sealed-client-test    # the socket-free client INIT/REPLY/REFUSE/DATA lifecycle and its injected hooks
 ASAN_OPTIONS=detect_leaks=0 make -C core sanitize
 python3 core/build_id.py --write   # only after reviewing a change to core.h or core.cpp
 ```

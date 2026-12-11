@@ -849,17 +849,34 @@ headers expose no protection-disabling API.
   `DISPATCH_CACHE`, `DISPATCH_CACHE_FIRST`, `DISPATCH_CACHE_EXPIRY`, `DISPATCH_TOKEN`,
   `DISPATCH_VALIDATE_BEFORE_AUTH`, `DISPATCH_PLAYER_ZERO`, `DISPATCH_INIT_INDEX_ZERO`, `DISPATCH_DATA_AUTH`,
   `DISPATCH_SESSION_CAP`, `DISPATCH_DUPLICATE`, `DISPATCH_PENDING_TTL`, `DISPATCH_LIVE_TTL`, `DISPATCH_LIVE_ON_DATA`,
-  `DISPATCH_INDEX_ZERO`, `DISPATCH_REFUSE_TIME`, `DISPATCH_REPLY_INDEX`. Trust, invite, HTTP, roaming, rekeying and
-  the relay defaults are not decided here.
-- **Sealed relay adapter (opt in, in development):** `make -C world sealed-test` drives `sealed.h`, the server-side
-  boundary that routes an authenticated dispatcher delivery into the existing relay's player slots: the handshake's
-  player id binds through the inner HELLO without its token, other named ids are refused, a session does not roam,
-  plaintext cannot take a sealed slot, an authenticated second id cannot replace one through its address, and the
-  version 3 presence/version 2 broadcast listeners are untouched. With the relay's opt-in `setSealedSender` seam every
-  response to a sealed slot (WELCOME, ROSTER, FRAME, SHARE, SIGNALLED, a relay refusal) is sealed with that session's
-  s2c key and next counter; a missing or expired session, a source address other than the session's first
-  authenticated DATA or a payload that does not seal drops the response, never plaintext. No server default selects it;
-  key distribution, invites, encryption policy and the `--relay-secure` policy are later decisions.
+  `DISPATCH_INDEX_ZERO`, `DISPATCH_REFUSE_TIME`, `DISPATCH_REPLY_INDEX`, `DISPATCH_SEND_NO_SESSION`,
+  `DISPATCH_SEND_ADDRESS`, `DISPATCH_SEND_PLAINTEXT`, `DISPATCH_SEND_FAIL_PLAINTEXT`. Trust, invite, HTTP, roaming,
+  rekeying and the relay defaults are not decided here.
+- **Client transport v4 (opt in, in development):** `make -C core sealed-client-test` (part of `make test`):
+  `tests/sealed_client.cpp` drives `sealed_client.h` against the real `dispatch.h` server oracle with injected clock,
+  RNG, key source, P2 validator and send/deliver hooks. Appendix A INIT, REPLY and first DATA pass byte for byte;
+  bounded pending retries draw fresh client indexes and ephemeral keys; forged REPLYs never reach `validateP2` or
+  corrupt pending state; unauthenticated REFUSEs are accepted only while Pending for the active index and never tear
+  down a Live or Pending handshake; stale addresses, stale indexes, replays, forged huge counters and inbound
+  plaintext version 2 datagrams are refused; `sendInner` wraps version 2 broadcast envelopes without ever falling back
+  to plaintext; session inactivity and P2 lifetime timers expire cleanly. Mutants `CLIENT_ADDRESS`, `CLIENT_CLOSE`,
+  `CLIENT_DATA_AUTH`, `CLIENT_DATA_REPLAY`, `CLIENT_INDEX_ZERO`, `CLIENT_INNER_ENVELOPE`, `CLIENT_KEY_SOURCE`,
+  `CLIENT_KIND`, `CLIENT_LIFETIME`, `CLIENT_PARSE`, `CLIENT_PENDING_TIMEOUT`, `CLIENT_PLAINTEXT_IN`,
+  `CLIENT_REFUSE_INDEX`, `CLIENT_REFUSE_STATE`, `CLIENT_REPLY_CORRUPT_PENDING`, `CLIENT_REPLY_INDEX`,
+  `CLIENT_REPLY_STATE`, `CLIENT_RETRY_CAP`, `CLIENT_RETRY_FRESH`, `CLIENT_SEND_FAIL_PLAINTEXT`,
+  `CLIENT_SEND_NOT_LIVE`, `CLIENT_SEND_PLAINTEXT`, `CLIENT_SERVER_INDEX_ZERO`, `CLIENT_SESSION_TIMEOUT`,
+  `CLIENT_VALIDATE_BEFORE_AUTH`, `CLIENT_VALIDATE_P2`.
+- **Sealed relay adapter and paired broadcast clients (opt in, in development):** `make -C world wtest-sealed-test`
+  drives `sealed.h` and `core/sealed_broadcast.h`, the server-side and client-side opt-in boundaries over `Relay` and
+  `ds::broadcast::Client`: the handshake's player id binds through the inner HELLO without its token, other named ids
+  are refused, a session does not roam, plaintext cannot take a sealed slot, an authenticated second id cannot replace
+  one through its address, and the version 3 presence/version 2 broadcast listeners are untouched. With the relay's
+  opt-in `setSealedSender` seam every response to a sealed slot (WELCOME, ROSTER, FRAME, SHARE, SIGNALLED, a relay
+  refusal) is sealed with that session's s2c key and next counter; a missing or expired session, a source address other
+  than the session's first authenticated DATA or a payload that does not seal drops the response, never plaintext. Two
+  paired `SealedBroadcast` clients exchange HELLO/WELCOME, ROSTER, PUBLISH/FRAME, STATE/SHARE, SIGNAL/SIGNALLED and
+  BYE/LEAVE over the in-memory relay without ever falling back to plaintext on either side. No default selects it;
+  key distribution, invites, encryption policy, release flags and the `--relay-secure` policy are later decisions.
 
 ### Adapter integration checklist
 

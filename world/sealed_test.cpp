@@ -6,6 +6,7 @@
 // presence and version 2 broadcast paths are left to the existing listener.
 #include "sealed.h"
 #include "../core/core.h"
+#include "../core/sealed_broadcast.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstring>
@@ -24,6 +25,7 @@ namespace ks = ds::keyschedule;
 namespace hs = ds::handshake;
 namespace ss = ds::session;
 namespace bc = ds::broadcast;
+namespace sc = ds::sealed_client;
 namespace pr = world::presence;
 using ds::relay::Buffer;
 using ks::Key;
@@ -37,6 +39,10 @@ static_assert(!std::is_copy_constructible_v<world::SealedRelay> && !std::is_copy
               "a SealedRelay must not be copied");
 static_assert(!std::is_move_constructible_v<world::SealedRelay> && !std::is_move_assignable_v<world::SealedRelay>,
               "a SealedRelay must not be moved");
+static_assert(!std::is_copy_constructible_v<sc::SealedBroadcast> && !std::is_copy_assignable_v<sc::SealedBroadcast>,
+              "a SealedBroadcast must not be copied");
+static_assert(!std::is_move_constructible_v<sc::SealedBroadcast> && !std::is_move_assignable_v<sc::SealedBroadcast>,
+              "a SealedBroadcast must not be moved");
 
 static Key keyFrom(uint8_t seed) {
     Key k{};
@@ -603,6 +609,283 @@ static void credentialRefused() {
     CHECK(f.relay->players() == 0);
 }
 
+static const sc::Address RelayPeerAddr{0x7f000001u, 49100};
+static const sc::Address StaleRelayPeerAddr{0x7f000002u, 49100};
+
+// One real opt-in sealed broadcast peer (core/sealed_broadcast.h) bound to a fixture and a simulated client address.
+struct PairedPeer {
+    Fixture& fixture;
+    RelayAddress localAddr;
+    uint64_t rng;
+    bool acceptP2 = true;
+    unsigned p2Calls = 0;
+    std::vector<std::pair<sc::Address, Buffer>> wireOut;
+    std::unique_ptr<sc::SealedBroadcast> client;
+
+    PairedPeer(Fixture& f, uint64_t playerId, const std::string& nickname, RelayAddress addr, uint64_t seed,
+               uint32_t retryMs = 1000, uint32_t sessionTimeoutMs = 10000)
+        : fixture(f), localAddr(addr), rng(seed) {
+        sc::Config tc;
+        tc.peer = RelayPeerAddr;
+        tc.playerId = playerId;
+        tc.gameBuild = 13300582;
+        for (size_t i = 0; i < tc.modBuild.size(); ++i) tc.modBuild[i] = uint8_t(0x20 + i);
+        tc.protoLow = 1;
+        tc.protoHigh = 1;
+        tc.role = hs::Role::Mod;
+        tc.retryMs = retryMs;
+        tc.maxInitRetries = 4;
+        tc.pendingTimeoutMs = retryMs * 5;
+        tc.sessionTimeoutMs = sessionTimeoutMs;
+
+        sc::Hooks hooks{
+            [this] { return fixture.now; },
+            [this](uint8_t* p, size_t n) {
+                for (size_t i = 0; i < n; ++i) {
+                    rng ^= rng << 13;
+                    rng ^= rng >> 7;
+                    rng ^= rng << 17;
+                    p[i] = uint8_t(rng >> 32);
+                }
+            },
+            [this](sc::KeyMaterial& m) {
+                m.serverStaticPublic = fixture.serverPublic;
+                const char* pass = "paired-pass";
+                std::memcpy(m.token.data(), pass, std::strlen(pass));
+                return true;
+            },
+            [this](const hs::P2& p2) {
+                ++p2Calls;
+                return acceptP2 && p2.protocol == 1;
+            }};
+
+        bc::ClientConfig bcfg;
+        bcfg.id = playerId;
+        bcfg.token = "";   // empty inner token: the NK handshake authenticates the player
+        bcfg.nickname = nickname;
+        bcfg.game = 13300582;
+        bcfg.helloMs = 500;
+        bcfg.silentMs = 3000;
+        bcfg.delayMs = 100;
+
+        client = std::make_unique<sc::SealedBroadcast>(
+            std::move(tc), std::move(hooks),
+            [this](const sc::Address& to, const uint8_t* d, size_t n) {
+                wireOut.emplace_back(to, Buffer(d, d + n));
+            },
+            std::move(bcfg));
+    }
+};
+
+static void pumpPaired(Fixture& f, PairedPeer& a, size_t& aCur, PairedPeer& b, size_t& bCur, size_t& sCur) {
+    for (unsigned round = 0; round < 32; ++round) {
+        bool moved = false;
+        while (aCur < a.wireOut.size()) {
+            const auto& [to, bytes] = a.wireOut[aCur++];
+            CHECK(to == RelayPeerAddr);
+            CHECK(world::isSealed(bytes.data(), bytes.size()));   // every client wire datagram is version 4
+            f.relay->receive(a.localAddr, bytes.data(), bytes.size(), f.now);
+            moved = true;
+        }
+        while (bCur < b.wireOut.size()) {
+            const auto& [to, bytes] = b.wireOut[bCur++];
+            CHECK(to == RelayPeerAddr);
+            CHECK(world::isSealed(bytes.data(), bytes.size()));   // every client wire datagram is version 4
+            f.relay->receive(b.localAddr, bytes.data(), bytes.size(), f.now);
+            moved = true;
+        }
+        while (sCur < f.sealedOut.size()) {
+            const auto& [to, bytes] = f.sealedOut[sCur++];
+            CHECK(world::isSealed(bytes.data(), bytes.size()));   // every server response to sealed slots is version 4
+            if (to == a.localAddr) a.client->receive(RelayPeerAddr, bytes.data(), bytes.size());
+            else if (to == b.localAddr) b.client->receive(RelayPeerAddr, bytes.data(), bytes.size());
+            moved = true;
+        }
+        if (!moved) break;
+    }
+}
+
+// Two real paired in-memory relay sessions: two ds::broadcast::Client instances wrapped by SealedBroadcast talk
+// bidirectionally through Relay + SealedRelay (HELLO/WELCOME, ROSTER, PUBLISH/FRAME, STATE/SHARE, SIGNAL/SIGNALLED,
+// BYE/LEAVE) with empty inner tokens and zero plaintext ever sent on either side.
+static void pairedBroadcastClientsRoundTrip() {
+    Fixture f;
+
+    // Constructor refuses mismatched transport playerId vs inner broadcast id.
+    {
+        bool threw = false;
+        try {
+            sc::Config tc;
+            tc.peer = RelayPeerAddr;
+            tc.playerId = 100;
+            sc::Hooks hooks{
+                [&] { return f.now; },
+                [](uint8_t* p, size_t n) { std::memset(p, 1, n); },
+                [&](sc::KeyMaterial& m) { m.serverStaticPublic = f.serverPublic; return true; },
+                [](const hs::P2&) { return true; }};
+            bc::ClientConfig bcfg;
+            bcfg.id = 101;
+            bcfg.nickname = "mismatch";
+            sc::SealedBroadcast bad(tc, hooks, [](const sc::Address&, const uint8_t*, size_t) {}, bcfg);
+        } catch (const std::invalid_argument&) {
+            threw = true;
+        }
+        CHECK(threw);
+    }
+
+    PairedPeer alice(f, 100, "Alice", Address1, 0x1111222233334444ULL);
+    PairedPeer bob(f, 101, "Bob", Address2, 0x5555666677778888ULL);
+    size_t aCur = 0, bCur = 0, sCur = 0;
+
+    // Mode-owned broadcast ticks before handshake completes must emit zero wire datagrams (never plaintext).
+    alice.client->broadcast().setPosition({10, 0, 10}, 1);
+    bob.client->broadcast().setPosition({12, 0, 10}, 1);
+    alice.client->broadcast().tick(f.now);
+    CHECK(alice.wireOut.empty() && alice.client->stats().outboundNotLive >= 1);
+
+    REQUIRE(alice.client->start());
+    REQUIRE(bob.client->start());
+    CHECK(alice.client->state() == sc::State::Pending && bob.client->state() == sc::State::Pending);
+    // While Pending, inner mode traffic still drops without plaintext fallback.
+    f.now += 500;
+    const size_t pendingWireCount = alice.wireOut.size();
+    alice.client->broadcast().tick(f.now);
+    CHECK(alice.wireOut.size() == pendingWireCount);
+
+    // Complete handshakes (INIT -> REPLY -> Live).
+    pumpPaired(f, alice, aCur, bob, bCur, sCur);
+    REQUIRE(alice.client->isLive() && bob.client->isLive());
+    CHECK(alice.p2Calls == 1 && bob.p2Calls == 1);
+
+    // Advance to next helloMs so both send sealed inner HELLO -> server replies sealed WELCOME and ROSTER (ENTER).
+    f.now += 500;
+    alice.client->tick();
+    bob.client->tick();
+    pumpPaired(f, alice, aCur, bob, bCur, sCur);
+    f.now += 500;
+    alice.client->tick();
+    bob.client->tick();
+    pumpPaired(f, alice, aCur, bob, bCur, sCur);
+    REQUIRE(alice.client->online() && bob.client->online());
+    CHECK(alice.client->broadcast().nearby().count(101) == 1);
+    CHECK(bob.client->broadcast().nearby().count(100) == 1);
+    CHECK(f.relay->known(100) && f.relay->known(101) && f.relay->areNear(100, 101));
+
+    // Exchange shown state (STATE -> SHARE), presence updates (PUBLISH -> FRAME) and a ping (SIGNAL -> SIGNALLED).
+    const std::vector<uint8_t> aliceName{'A', 'l', 'i', 'c', 'e'};
+    const std::vector<uint8_t> bobName{'B', 'o', 'b'};
+    REQUIRE(alice.client->broadcast().setState(bc::StateKind::Name, aliceName));
+    REQUIRE(bob.client->broadcast().setState(bc::StateKind::Name, bobName));
+    REQUIRE(alice.client->broadcast().signal(bc::SignalKind::Ping, 1, 0, {10, 0, 10}, f.now));
+    for (int step = 0; step < 4; ++step) {
+        f.now += 60;
+        alice.client->broadcast().setLocal(standing({10.0 + step * 0.5, 0, 10}), true, false, f.now, false);
+        bob.client->broadcast().setLocal(standing({12.0 + step * 0.5, 0, 10}), true, false, f.now, false);
+        alice.client->tick();
+        bob.client->tick();
+        pumpPaired(f, alice, aCur, bob, bCur, sCur);
+    }
+    const auto* bobSawAliceName = bob.client->broadcast().state(100, bc::StateKind::Name);
+    const auto* aliceSawBobName = alice.client->broadcast().state(101, bc::StateKind::Name);
+    REQUIRE(bobSawAliceName != nullptr && *bobSawAliceName == aliceName);
+    REQUIRE(aliceSawBobName != nullptr && *aliceSawBobName == bobName);
+    CHECK(bob.client->broadcast().live(100, f.now));
+    CHECK(alice.client->broadcast().live(101, f.now));
+    const auto bobSignals = bob.client->broadcast().takeSignals();
+    bool sawPing = false;
+    for (const auto& s : bobSignals)
+        if (s.source == 100 && s.kind == bc::SignalKind::Ping && s.serial == 1) sawPing = true;
+    CHECK(sawPing);
+
+    // Zero plaintext datagrams ever reached the relay's plaintext sink for either sealed client.
+    for (const auto& [to, bytes] : f.relayOut) CHECK(!(to == Address1 || to == Address2));
+
+    // Bob closes cleanly: sealed BYE removes Bob from relay and delivers sealed LEAVE to Alice.
+    bob.client->close();
+    CHECK(bob.client->state() == sc::State::Idle && !bob.client->isLive());
+    pumpPaired(f, alice, aCur, bob, bCur, sCur);
+    CHECK(!f.relay->known(101) && alice.client->broadcast().nearby().count(101) == 0);
+    // After close, Bob's broadcast client emits nothing on the wire (no plaintext fallback).
+    const size_t bobAfterClose = bob.wireOut.size();
+    f.now += 1000;
+    bob.client->broadcast().tick(f.now);
+    CHECK(bob.wireOut.size() == bobAfterClose);
+}
+
+// Paired client transport refusals over the live relay: inbound plaintext v2 refused, stale address refused,
+// server DATA replay refused, lost REPLY recovered via bounded fresh retry, and session timeout drops without plaintext.
+static void pairedBroadcastRefusalsAndRecovery() {
+    Fixture f;
+    PairedPeer alice(f, 110, "Alice", Address1, 0xaaaa1111bbbb2222ULL, 1000, 4000);
+    PairedPeer bob(f, 111, "Bob", Address2, 0xcccc3333dddd4444ULL, 1000, 4000);
+    size_t aCur = 0, bCur = 0, sCur = 0;
+
+    // Inject a forged plaintext v2 WELCOME while Alice is Pending: must be refused, never making Alice online.
+    REQUIRE(alice.client->start());
+    bc::Welcome fakeWelcome;
+    fakeWelcome.base.id = 110;
+    fakeWelcome.base.sequence = 1;
+    fakeWelcome.base.stream = 1;
+    fakeWelcome.serverTime = f.now;
+    const auto plainWelcome = bc::encode(fakeWelcome);
+    alice.client->receive(RelayPeerAddr, plainWelcome.data(), plainWelcome.size());
+    CHECK(!alice.client->broadcast().online() && alice.client->stats().plaintextRefused == 1);
+
+    // Drop server's first REPLY to Alice (after server cached E1), expire server pending session, retry fresh E2.
+    f.relay->receive(alice.localAddr, alice.wireOut[aCur++].second.data(), alice.wireOut[0].second.size(), f.now);
+    REQUIRE(f.sealedOut.size() == 1);
+    const auto droppedReply1 = f.sealedOut[sCur++].second;   // dropped on wire
+    f.now += 6000;                                           // past server pendingMs (5000) and client retryMs (1000)
+    f.sealed->tick(f.now);
+    // Client pendingTimeoutMs is 5000, so start() again cleanly, then test retry within pendingTimeoutMs.
+    alice.client->tick();
+    CHECK(alice.client->state() == sc::State::Idle);
+    // Now start with pendingTimeoutMs = 5000, retryMs = 1000 and drop INIT 1 on wire before server sees it.
+    REQUIRE(alice.client->start());
+    aCur = alice.wireOut.size();   // drop INIT 1
+    f.now += 1000;
+    alice.client->tick();          // sends INIT 2 with fresh ci and E
+    REQUIRE(alice.wireOut.size() == aCur + 1);
+    REQUIRE(bob.client->start());
+    pumpPaired(f, alice, aCur, bob, bCur, sCur);
+    REQUIRE(alice.client->isLive() && bob.client->isLive());
+    // Stale droppedReply1 from earlier handshake must be ignored as unexpectedReply.
+    alice.client->receive(RelayPeerAddr, droppedReply1.data(), droppedReply1.size());
+    CHECK(alice.client->isLive() && alice.client->stats().unexpectedReply == 1);
+
+    // Bring both online and capture one sealed server DATA datagram for Alice.
+    alice.client->broadcast().setPosition({0, 0, 0}, 1);
+    bob.client->broadcast().setPosition({2, 0, 0}, 1);
+    alice.client->tick();
+    bob.client->tick();
+    const size_t beforeServerData = f.sealedOut.size();
+    pumpPaired(f, alice, aCur, bob, bCur, sCur);
+    REQUIRE(alice.client->online() && bob.client->online());
+    Buffer capturedForAlice;
+    for (size_t i = beforeServerData; i < f.sealedOut.size(); ++i)
+        if (f.sealedOut[i].first == alice.localAddr) { capturedForAlice = f.sealedOut[i].second; break; }
+    REQUIRE(!capturedForAlice.empty());
+
+    // Delivering captured DATA from a stale server address is refused.
+    const uint64_t deliveredBefore = alice.client->stats().delivered;
+    alice.client->receive(StaleRelayPeerAddr, capturedForAlice.data(), capturedForAlice.size());
+    CHECK(alice.client->stats().wrongAddress == 1 && alice.client->stats().delivered == deliveredBefore);
+
+    // Replaying captured DATA from the real server address is refused.
+    alice.client->receive(RelayPeerAddr, capturedForAlice.data(), capturedForAlice.size());
+    CHECK(alice.client->stats().replay == 1 && alice.client->stats().delivered == deliveredBefore);
+
+    // Silence past Alice's sessionTimeoutMs (4000 ms): transport expires, outbound broadcast drops without plaintext,
+    // and broadcast::Client cleanly goes offline without sending plaintext.
+    const size_t aliceWireBeforeExpiry = alice.wireOut.size();
+    f.now += 4000;
+    alice.client->tick();
+    CHECK(alice.client->state() == sc::State::Idle && alice.client->stats().sessionExpired == 1);
+    CHECK(alice.wireOut.size() == aliceWireBeforeExpiry);   // zero plaintext sent
+    CHECK(!alice.client->broadcast().online());             // silentMs (3000) also elapsed -> cleanly offline
+    for (const auto& [to, bytes] : f.relayOut) CHECK(!(to == Address1 || to == Address2));
+}
+
 int main() {
     try {
         helloBindsAndIgnoresInnerToken();
@@ -620,6 +903,8 @@ int main() {
         sealedOriginRefusalIsSealed();
         legacyPlaintextPlayerKeepsThePlainSink();
         secondAuthenticatedIdCannotTakeSealedAddress();
+        pairedBroadcastClientsRoundTrip();
+        pairedBroadcastRefusalsAndRecovery();
         if (failures) {
             std::fprintf(stderr, "sealed adapter tests failed: %u\n", failures);
             return 1;
