@@ -1073,6 +1073,12 @@ case creation ended with no mission cargo records and all four ledger units deli
 60-second watch recorded no new checkpoint. Both runs passed fault and isolation checks and
 left the original save hashes unchanged.
 
+**2026-12-12, live, two copies on one PC.** The Order 14 terminal chain completed with all four
+ledger units marked delivered, no remaining mission cargo and all six save-gate counts at zero.
+During a 150-second watch the game wrote a new automatic checkpoint. After the save job cleared,
+the order remained complete, its cargo records were absent and all six lists were empty. Both
+copies passed isolation and fault checks, and the original save hashes matched.
+
 ### Deliveries made together in group play (`group_together`; policy `together`; `…/coop/together`)
 
 Built and tested without a game; not run live (2026-11-21; [Deliveries made together in group play](reference/features/deliveries-together.md), [Deliveries made together](reference/server-api.md#cargo-vehicles-hand-overs-and-deliveries), `mod/game_offsets.md` "Deliveries made together"): a standard order (premium or not) this porter completes with other players shown within 30 m of him in the last minute is said to the server with their relay ids; the server credits only those its relay's own places put near the terminal or the porter in the last minute, never the porter, once per delivery, with likes from the porter in each helper's like history (type `together`); credits kept a week in the world file; each game tells its own credits once in the info log, the porter who was credited. Rule `together` on in the friends and public presets, off in solo; the launcher writes `group_together` in group play with the notice token. Game-free tests: 10 server mutants, 8 decision mutants, a config mutant, a launcher mutant, and a fake-world test through the real `coop-world` with a mutant build. Unknown until a live run: the record's reads for a hand-in at a terminal, and what the helper's game does with the like-history entry. Not built: a grade, the helper's own order stats

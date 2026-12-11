@@ -45,9 +45,9 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 |---|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 0 | 26 | 49 | 0 | 75 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 30 | 34 | 18 | 82 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 31 | 33 | 18 | 82 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 64 | 83 | 18 | 208 |
+| All | 43 | 65 | 82 | 18 | 208 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -253,7 +253,7 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 | <a id="collections-loadouts"></a>Collections of cargo and equipment loadouts | Both | Planned | — | [roadmap](docs/ROADMAP.md#later) |
 | <a id="received-respect-own"></a>Received structures that respect the player's own structures | Both | Planned | — | [roadmap](docs/ROADMAP.md#later) |
 | <a id="group-enemy-perceive"></a>Enemies perceive every Sam's body: a stimulus for each other player's drawn body and a pick of whom an awake enemy attends to (`group_enemy_perceive`, `group_enemy_perceive_apply`, `group_enemy_perceive_pick_apply`; stage 1: no aim, turn or walk yet) | Both | In development (built and wired to the tick, tested without the game, nothing written to the game by default) | — | [record](docs/VERIFICATION.md#enemies-that-perceive-every-sam-group_enemy_perceive) |
-| <a id="remote-delivery"></a>Delivering an order's cargo in the game that owns the order, with no terminal | Both | In development | — | [record](docs/VERIFICATION.md#remote-delivery-through-the-terminal-chain) |
+| <a id="remote-delivery"></a>Delivering an order's cargo in the game that owns the order, with no terminal | Both | Experimental | 2026-12-12 | [record](docs/VERIFICATION.md#remote-delivery-through-the-terminal-chain) |
 | <a id="shelf-move-hook"></a>A veto on the cargo menu's move for shelves the case ledger controls | Both | In development | — | [record](docs/VERIFICATION.md#cargo-menu-private-locker-veto) |
 | <a id="web-dashboard"></a>Live web map and dashboard | Foundation | In development | — | [record](docs/VERIFICATION.md#live-web-map-and-dashboard) |
 | <a id="swarm"></a>Many players using the group features at once (`make -C world swarm-test`) | Foundation | In development | — | [record](docs/VERIFICATION.md#many-players-using-the-group-features-at-once) |
