@@ -554,6 +554,15 @@ Built and tested without a game; not run live (2026-11-21; [Loading cargo onto a
 
 Built and tested without a game (2026-11-20). **Live once:** the host's truck shown in the visitor's game, following the real one within 0.1 m while he drove. **Riding along live (2026-11-20):** the visitor pressed J next to the host's truck, was held on it and carried 24 m while the host drove, and let go when the truck went. Open: a rider held from above (set there by a lab teleport) keeps that height, so when let go he can fall (built 2026-11-21, not run live: kept at the seat's height and set down with a ground check, the next row)
 
+### Other players' sound and voice
+
+**2026-12-11, live, two copies on one PC.** The stationary listener positioned and played 160 events
+that matched the walking porter's sent events. The corrected decoder reported zero malformed payloads.
+The listener played nothing during the out-of-range walk at 149.63 m. The voice census was read-only.
+The footstep echo check passed. Matching foley event IDs from both porters left the general echo check
+inconclusive. Windows returned an allocation error during cleanup verification. A separate comparison
+found zero changes to the original saves.
+
 ### Collision with other players
 
 **2026-12-11, live, two copies on one PC.** Both shown bodies had active physics capsules. The keeper
@@ -771,6 +780,14 @@ order 2. No crash. Two faults found on the way are fixed: the terminal's menus w
 switched the vote off for that scene. The mod's work in the pause menu ran in scripted runs of one order. The same run with `majority` first
 found that the player whose vote decides did not leave when the mod closed his pause page first; since then the deciding press
 skips by itself, and the rerun passed (both left within 14 s). Unknown: more than two players, `host` and `each` in a real game, a controller, a real network, a late joiner, other orders, credits and episode ends.
+
+### Shared order timers
+
+**2026-12-11, live, two copies on one PC.** Both games started Order 38 (native record 270) through the
+lab order command on the Episode 3 checkpoint. Each created a readable 1,200-second timer in StandBy,
+at zero elapsed. The server returned no timer event to either game, and the native setter was never
+called. Both copies passed isolation checks with matching original save hashes. The normal countdown
+trigger and shared-order admission remain unverified.
 
 ### Story fact mirror reads
 
