@@ -137,6 +137,9 @@ def settings(env=os.environ):
     stage_route = str(env.get('SETTINGMATCH_STAGE_ROUTE', 'cuff')).strip().lower()
     if stage_route not in STAGE_ROUTES:
         raise ValueError('SETTINGMATCH_STAGE_ROUTE: cuff or pause')
+    stage_horizontal = str(env.get('SETTINGMATCH_STAGE_HORIZONTAL', 'keyboard')).strip().lower()
+    if stage_horizontal not in ('keyboard', 'dpad'):
+        raise ValueError('SETTINGMATCH_STAGE_HORIZONTAL: keyboard or dpad')
     try:
         stage_slot = int(env.get('SETTINGMATCH_STAGE_SLOT', '1'))
     except (TypeError, ValueError):
@@ -166,6 +169,7 @@ def settings(env=os.environ):
             raise ValueError(f'SETTINGMATCH_{name} must be {low}..{high}')
     return dict(mode=mode, subtitle=sub_mode, baseline=baseline, expected=expected,
                 stage=stage, stage_slot=stage_slot, stage_target=stage_target, stage_route=stage_route,
+                stage_horizontal=stage_horizontal,
                 stage_step_s=stage_step_s, stage_scan_max=stage_scan_max,
                 world_wait_s=world_wait, read_wait_s=read_wait, warn_wait_s=warn_wait, same_wait_s=same_wait,
                 subtitle_wait_s=subtitle_wait, fresh_s=fresh_s)
@@ -176,6 +180,7 @@ def plan_extra():
     staged = s['stage'] == 'ui'
     staging = (
         dict(enabled=True, mode='ui', slot=f's{s["stage_slot"]}', route=s['stage_route'],
+             horizontal=s['stage_horizontal'],
              target=s['stage_target'],
              target_label=DIFFICULTY_LABELS[s['stage_target']] if s['stage_target'] is not None else None,
              cold_only=True, raw_writes=False, synthetic_events=False,
@@ -737,7 +742,8 @@ def run():
                     want_key = 'LEFT' if want_key == 'RIGHT' else 'RIGHT'
                 step_key = want_key
             prev = ui
-            send_pad(f'difficulty_{step_key.lower()}_{move + 1}', [f'tap {step_key} 150', 'wait 600'])
+            action = 'press' if s['stage_horizontal'] == 'dpad' else 'tap'
+            send_pad(f'difficulty_{step_key.lower()}_{move + 1}', [f'{action} {step_key} 150', 'wait 600'])
             line, nxt = wait_for(lambda u, prev=prev: u.identity != prev.identity, min(step_s, 6.0))
             if nxt is None:
                 skip_stage('stage_difficulty_control_unresponsive',

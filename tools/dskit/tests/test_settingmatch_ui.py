@@ -352,7 +352,7 @@ def staging_world(*, route='cuff', open_menu=True, system=True, options=True, ga
             elif cur in (OK_DIALOG, CANCEL_DIALOG):
                 apply(w, state['difficulty'][1] + 1)
                 w.ui_states[1] = GAMEPLAY
-        elif 'tap RIGHT' in text or 'tap LEFT' in text:
+        elif any(key in text for key in ('tap RIGHT', 'tap LEFT', 'press RIGHT', 'press LEFT')):
             if cur == DIFFICULTY:
                 if dialog == 'ok':
                     w.ui_states[1] = OK_DIALOG
@@ -431,6 +431,13 @@ class Staging(unittest.TestCase):
     def test_pause_walk_reaches_the_same_native_change(self):
         report, code = run_stage(staging_world(route='pause'), SETTINGMATCH_STAGE_ROUTE='pause')
         self.assert_passed(report, code)
+
+    def test_pause_can_use_the_virtual_dpad_on_the_exact_difficulty_row(self):
+        report, code = run_stage(staging_world(route='pause'), SETTINGMATCH_STAGE_ROUTE='pause',
+                                 SETTINGMATCH_STAGE_HORIZONTAL='dpad')
+        self.assert_passed(report, code)
+        first_move = next(step for step in report['staging']['steps'] if step['step'] == 'difficulty_right_1_pad')
+        self.assertIn('press RIGHT 150', first_move['pad'])
 
     def test_difficulty_dialog_is_confirmed_only_when_safe(self):
         report, code = run_stage(staging_world(dialog='ok'))
