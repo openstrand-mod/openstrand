@@ -70,8 +70,8 @@ reliable animation/phase reads and writes across all states, and multi-instance 
 
 **2026-12-11, game-free, Windows.** Compiled and ran `launcher/backups_test.cpp` as a native Windows
 executable on synthetic save folders. The fixture passed sequence ordering, retention of the newest
-five managed backups, exclusion of unmarked folders, and preservation of partial backups on failure.
-The launcher button remains unverified.
+five managed backups, preservation of foreign partial folders, and removal of owned incomplete copies.
+A failed copy pruned no existing backups. The launcher button remains unverified.
 
 
 Engineering specification: [docs/reference/launcher.md](../reference/launcher.md).
