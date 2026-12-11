@@ -66,6 +66,13 @@ reliable animation/phase reads and writes across all states, and multi-instance 
 
 ## Launcher
 
+### Connection status
+
+**2026-12-11, game-free, Windows.** The launcher read a synthetic link-state file while an isolated
+process fixture was running. Its status control displayed the plain-language full-server reason and
+the connection checklist after 65 seconds. The launcher cleared the checklist when the fixture
+timestamp became stale.
+
 ### Backup retention
 
 **2026-12-11, game-free, Windows.** Compiled and ran `launcher/backups_test.cpp` as a native Windows
