@@ -122,6 +122,7 @@ def ordergate_world(mode='on', *, title=True, apply_line=True, claim=True, follo
         return ''
 
     def stop(w, slot, args):
+        w.log(1, 'ORDERGATE claimed order 85')
         if expire:
             w.log(1, CLAIM)   # the follower claims once the stopped holder's lease runs out
         return ''

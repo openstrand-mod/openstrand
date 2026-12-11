@@ -347,7 +347,12 @@ def run():
                 check('gate_installed_s1', bool(wait_log(1, re.compile(re.escape(TITLE_GATE)), 30)))
                 live.ds(0, 'cmd', 'puppet.cargo', 'titleflow', 'gate')
                 check('host_gate_sent', bool(wait_log(0, re.compile(r'^TITLEFLOW lab gate:', re.M), 15)))
-                check('guest_hears_gate', 'directive=gate_load#' in read_status(1, 40))
+                def guest_gate():
+                    status = read_status(1, 5)
+                    if status:
+                        report['guest_gate_status'] = status[:400]
+                    return 'directive=gate_load#' in status
+                check('guest_hears_gate', bool(until(guest_gate, 40, .5)))
                 before = mark(1)
                 live.pad_done(1, pad_continue(), timeout=40)
                 refused = until(lambda: next((m for m in TITLE_REFUSED.finditer(text(1)[before:])), None), 40, .5)
@@ -426,11 +431,14 @@ def run():
                 else:
                     live.ds(holder, 'stop')      # recorded identity only (ds.py stop); no other game is touched
                     report['holder_stopped'] = True
-                got = until(lambda: next((m for m in CLAIMED.finditer(text(follower)[before:])), None), s['expiry_wait_s'], 1)
+                def reclaim():
+                    return next((m for m in CLAIMED.finditer(text(follower)[before:])
+                                 if int(m.group('mission')) == mission), None)
+                got = until(reclaim, s['expiry_wait_s'], 1)
                 report['expiry_claim'] = got.group(0) if got else None
                 if s['release'] == 'expiry':
                     check('claim_expired', bool(got))
-                check('follower_reclaimed', bool(got and int(got.group('mission')) == mission))
+                check('follower_reclaimed', bool(got))
                 check('follower_alive', live.alive((follower,)))
         if s['apply'] == 'on':
             with live.stage('wide'):
