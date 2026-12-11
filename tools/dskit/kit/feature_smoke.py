@@ -420,6 +420,9 @@ class Runtime:
             except subprocess.TimeoutExpired:
                 self.ending[evidence_key] = 'isolation verification timed out after 120 s'
                 return False
+            except OSError as error:
+                self.ending[evidence_key] = str(error)[-500:]
+                return False
             if result.returncode:
                 self.ending[evidence_key] = (result.stderr or result.stdout).strip()[-500:]
             return result.returncode == 0
