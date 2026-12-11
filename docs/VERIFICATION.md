@@ -809,9 +809,9 @@ original saves matched. The cuff menu binding and map marker refresh remain open
 **2026-12-11, live, two copies on one PC, Port Knot Order 14 checkpoint.** Both copies installed the
 native gate. The guest's Continue was refused while the host held the gate and reached the world after
 release. Both games read Order 14 (native key 120) under way. One copy claimed it, the other reported
-following the named holder, and the server returned that holder's claim. The first expiry check matched
-a claim on another mission. Both copies passed fault and isolation checks, and the original saves matched.
-The followed-cutscene wide lock awaits a checkpoint with that trigger.
+following the named holder, and the server returned that holder's claim. After the holder stopped and
+its lease expired, the follower claimed Order 14. Both copies passed fault and isolation checks, and the
+original saves matched. The followed-cutscene wide lock awaits a checkpoint with that trigger.
 
 ### Shared order timers
 
