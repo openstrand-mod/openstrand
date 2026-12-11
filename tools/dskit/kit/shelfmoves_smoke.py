@@ -307,7 +307,10 @@ def one_case_and_no_copy(name):
 def stage_crate():
     check('ledger_on', bool(until(lambda: all('CASES on:' in log(s) for s in (0, 1)), 90)))
     check('hello_answered', bool(until(lambda: all('CASES hello answered: status 200' in log(s) for s in (0, 1)), 60)))
-    check('both_see_each_other', bool(until(lambda: all(re.search(r'OTHERS near 1 connected 1 bodies made 1 shown 1', log(s)) for s in (0, 1)), 60)))
+    place(1, 1050.0, 410.0, 0)
+    place(0, 1058.0, 410.0, 180)
+    live.require('both_see_each_other', bool(until(
+        lambda: all(re.search(r'OTHERS near 1 connected 1 bodies made 1 shown 1', log(s)) for s in (0, 1)), 60)))
     st = status(0)
     state['account'] = st.get('account', '')
     base['ids'] = {c['id'] for c in server_cases(0)}
@@ -316,7 +319,6 @@ def stage_crate():
     report['baseline'] = dict(ids=sorted(base['ids']), records={f's{s}': sorted(v) for s, v in base['records'].items()},
                               carried=base['carried'], account_s0=state['account'])
     mark = len(log(0))
-    place(1, 1050.0, 410.0, 0); place(0, 1058.0, 410.0, 180); time.sleep(12)
     ds(0, 'cmd', 'puppet.cargo', 'create', str(RESINS))
     live.require('crate_made_s0', until(lambda: 'CARGO create id=' in log(0)[mark:], 20))
     cases = until(lambda: server_cases(0) or None, 30, 2) or []
@@ -464,6 +466,7 @@ def stage_clean():
 
 
 try:
+    live.wait_shown = False  # Stage both porters on the open exercise ground before checking visibility.
     live.setup(configure, ('--policy-set', 'cargo=on'))
     live.run_stages([('crate', stage_crate), ('verify', stage_verify),
                      ('refuse', stage_refuse), ('store', stage_store),
