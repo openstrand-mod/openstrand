@@ -857,7 +857,8 @@ Cancel/No is moved with `TITLEFLOW_NEWGAME_DIALOG_KEY` (default LEFT, bounded by
 unknown stage or dialog focus fails closed before the next input, and `newgame_last_observation`/`newgame_last_status`
 keep the last screen and status on a timeout. It requires `ng_accept=1 ng_start_type=1` on s0 with `ng_accept_this`
 equal to the title instance read before the press and `ng_same_instance=1`, the input lock the accept takes
-(`ng_lock_seen=1`), then `ng_world=1 ng_flow_ms=...` when the flow end starts the world; the guest presses nothing,
+(`ng_lock_seen=1`, latched by the mod's opt-in observation callback while the title is up so it is still reported
+after the world starts), then `ng_world=1 ng_flow_ms=...` when the flow end starts the world; the guest presses nothing,
 must report `ng_accept=0` and stays on the title; both disarm. The row and panel order are static RE only (not run
 live); the lab `titleflow newgame`/`ready` verbs are never used. The pure reader/classifier is
 `tools/dskit/kit/titleflow_ui.py`. Tests: `tests/test_titleflow_smoke.py` checks the `--dry` plan (default and

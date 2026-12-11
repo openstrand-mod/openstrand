@@ -613,6 +613,26 @@ NewGameFlowView validateNewGameFlow(const NewGameFlowInput& in){
     return v;
 #endif
 }
+bool readTitleInputLock(const discovery::Sampler& s,bool& known){
+    known=false;
+    uint64_t hub=0,vtable=0,locks=0,flags=0;
+    if(!s.read(s.base+game::UIHub::Slot,&hub,8)||!hub)return false;
+    if(!s.read(hub,&vtable,8)||vtable!=s.base+game::UIHub::Vtable)return false;
+    if(!s.read(hub+game::UIHub::InputLock,&locks,8)||!locks)return false;
+    if(!s.read(locks+game::UIHub::InputLockFlags,&flags,8))return false;
+    known=true;
+    return (flags&game::UIHub::InputLockHeld)!=0;
+}
+bool latchNewGameLock(bool& seen,const NewGameLockInput& in){
+#ifdef MUTANT_TITLEFLOW_NEWGAME_LOCK
+    // The mutant: the latch only proves the title screen, so the title->world transition loses the evidence.
+    if(!in.gameModuleNull){seen=false;return false;}
+#endif
+    if(seen)return false;                                  // the first held read wins
+    if(!in.accepted||!in.moduleKnown||!in.gameModuleNull)return false;   // only the title's own accept, before the world
+    if(!in.lockKnown||!in.lockHeld)return false;
+    seen=true;return true;
+}
 
 bool buildLoadDetour(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,uint64_t base,uint64_t hook,uint64_t& entry,std::string& why){
     static const std::vector<uint8_t> first={0x40,0x56,0x41,0x54,0x41,0x57};   // push rsi; push r12; push r15 (6 whole bytes)
@@ -672,6 +692,7 @@ uint8_t runTitleLoad(uint64_t app,uint32_t type,uint32_t index){
 std::atomic<bool> observeInstalled{false};
 std::atomic<uint64_t> observeInstance{0},observeTicks{0},observeLastMs{0};
 uint64_t observeBase=0;
+const discovery::Sampler* observeSampler=nullptr;   // the fault-safe reader installTitleObservation was given
 codepatch::Group observeGroup("title menu observation");
 NewGameAccept observeAccept;
 bool observeLockSeen=false;
@@ -688,21 +709,21 @@ void stubTitleMenuUpdate(uint64_t self,float dt){
     in.fadeTarget=*reinterpret_cast<volatile uint64_t*>(self+TitleFadeTarget);
     in.fadeOwner=*reinterpret_cast<volatile uint64_t*>(self+TitleFadeOwner);
     latchNewGameAccept(observeAccept,in);
+    // The accept's input lock (0x300e240 -> 0x300e320, released by the flow end 0x300e270) is held only while the title
+    // is still the frontend. Sample it in the same opt-in callback that latched the accept: a `titleflow status` request
+    // that arrives after the flow end sees the world module, so its read is too late to catch the lock (that was the
+    // observation cutoff). The latch keeps the evidence across the title->world transition.
+    if(observeAccept.accepted&&observeSampler&&observeSampler->base==observeBase){
+        uint64_t module=1;
+        const bool moduleKnown=observeSampler->read(observeSampler->base+game::GameModule::Slot,&module,8);
+        NewGameLockInput lock;
+        lock.accepted=true;lock.moduleKnown=moduleKnown;lock.gameModuleNull=moduleKnown&&module==0;
+        if(lock.gameModuleNull)lock.lockHeld=readTitleInputLock(*observeSampler,lock.lockKnown);
+        latchNewGameLock(observeLockSeen,lock);
+    }
     reinterpret_cast<void(*)(uint64_t,float)>(observeBase+TitleUpdateRva)(self,dt);
 }
 uint64_t observeStubAddress(){return reinterpret_cast<uint64_t>(&stubTitleMenuUpdate);}
-// The input-lock flag the New Game start takes (0x300e240 -> 0x300e320) and the flow end releases (0x300e270): bit 3
-// of [*(U+InputLock)+InputLockFlags]. Bounded and read-only; known=false when the hub chain is not readable.
-bool readTitleInputLock(const discovery::Sampler& s,bool& known){
-    known=false;
-    uint64_t hub=0,vtable=0,locks=0,flags=0;
-    if(!s.read(s.base+game::UIHub::Slot,&hub,8)||!hub)return false;
-    if(!s.read(hub,&vtable,8)||vtable!=s.base+game::UIHub::Vtable)return false;
-    if(!s.read(hub+game::UIHub::InputLock,&locks,8)||!locks)return false;
-    if(!s.read(locks+game::UIHub::InputLockFlags,&flags,8))return false;
-    known=true;
-    return (flags&game::UIHub::InputLockHeld)!=0;
-}
 void forgetTitleObservation(){
     observeInstance.store(0,std::memory_order_relaxed);
     observeTicks.store(0,std::memory_order_relaxed);
@@ -741,11 +762,13 @@ std::string installTitleObservation(discovery::Sampler& s){
     if(auto why=titleMenuPinsDiffer(s);!why.empty())return why;
     if(auto why=newGamePinsDiffer(s);!why.empty())return "the New Game candidate pins differ: "+why;
     observeBase=s.base;
+    observeSampler=&s;
     forgetTitleObservation();
     std::string why;
     const uint64_t at=s.base+TitleMenuVtableRva+TitleUpdateSlot*8;
     // expect: only the pinned slot is patched; a different slot is never touched. The stub forwards every call.
-    if(!observeGroup.apply({codepatch::slot("title menu update observation",at,observeStubAddress(),s.base+TitleUpdateRva)},why))return why;
+    if(!observeGroup.apply({codepatch::slot("title menu update observation",at,observeStubAddress(),s.base+TitleUpdateRva)},why)){
+        observeSampler=nullptr;return why;}
     observeInstalled=true;
     return {};
 }
@@ -753,6 +776,7 @@ void uninstallTitleObservation(){
     if(!observeInstalled.load())return;
     observeInstalled=false;
     observeGroup.restore();
+    observeSampler=nullptr;
     forgetTitleObservation();
 }
 bool titleObservationArmed(){return observeInstalled.load();}
@@ -782,7 +806,8 @@ ObserveStatus titleObservation(const discovery::Sampler& s,uint64_t nowMs){
     const auto v=validateTitleObservation(in);
     out.valid=v.valid;out.why=v.why;out.ageMs=v.ageMs;
     // The native New Game accept/flow the same opt-in callback latched: the first start type 1 on the pinned title
-    // instance, the input lock it took (read only while the title is up), and the world module its flow end starts.
+    // instance, the input lock it took (latched by the callback while the title is up, so it survives the world start),
+    // and the world module its flow end starts. A status read is still tried in the title window for `ng_lock` itself.
     out.accept=observeAccept.accepted;
     if(out.accept){
         out.acceptInstance=observeAccept.instance;

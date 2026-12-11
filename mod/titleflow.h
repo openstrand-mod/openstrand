@@ -251,8 +251,9 @@ void uninstallTitleObservation();
 bool titleObservationArmed();
 struct ObserveStatus {bool armed=false,valid=false;uint64_t instance=0,ticks=0;double ageMs=-1;std::string why;
     // Native New Game accept/flow evidence from the same opt-in callback (read only): the first start type 1 seen
-    // on the pinned title instance, the input lock the accept took (bounded UI-hub read while the title is up), and
-    // the world module the flow end starts. Accept fields are set only after the accept was latched.
+    // on the pinned title instance, the input lock the accept took (sampled by the callback while the title is up and
+    // latched so it survives the title->world transition), and the world module the flow end starts. Accept fields
+    // are set only after the accept was latched.
     bool accept=false,acceptSameInstance=false,lockKnown=false,lockHeld=false,lockSeen=false,world=false;
     uint64_t acceptInstance=0,acceptVtable=0,acceptFadeTarget=0,acceptFadeOwner=0;
     int acceptStartType=0;
@@ -298,6 +299,22 @@ struct NewGameFlowView {
 // Judge a new-game observation: the accepted instance must carry the pinned title vtable, the lock is reported only
 // when it was read, and the world is the flow completion only after an accept.
 NewGameFlowView validateNewGameFlow(const NewGameFlowInput&);
+
+// The input lock the native New Game accept takes (OnPressAcceptFontSize 0x3279dd0 -> 0x300e240; the body 0x300e320
+// sets bit 3, value 8, of the flags). U = *(image+game::UIHub::Slot), L = *(U+game::UIHub::InputLock) and held =
+// (*(L+game::UIHub::InputLockFlags) & game::UIHub::InputLockHeld) != 0; the flow end's release 0x300e270 clears that
+// bit. Read only, no game call; known=false when the hub, its vtable, the lock object or the flags are unreadable.
+bool readTitleInputLock(const discovery::Sampler&,bool& known);
+struct NewGameLockInput {
+    bool accepted=false;                 // the native accept was latched on this title Update
+    bool moduleKnown=false;              // the GameModule slot was read
+    bool gameModuleNull=false;           // the title is still the frontend (no world module yet)
+    bool lockKnown=false,lockHeld=false; // the bounded UI-hub read taken during this Update
+};
+// Latch that the accept's input lock was held. The per-frame title Update callback calls this while the title is the
+// frontend; `seen` must stay true after the flow end starts the world module (the status read no longer reaches the
+// lock there). True only when this call newly latched it.
+bool latchNewGameLock(bool& seen,const NewGameLockInput&);
 
 // WakeupPrivateRoomStateById(id): sets the room record's wake bit and starts its flow. From the open world it does not load the room.
 std::string verifyRoom(const discovery::Sampler&);

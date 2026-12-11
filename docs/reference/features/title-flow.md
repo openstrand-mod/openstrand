@@ -75,15 +75,20 @@ Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|observe [on|
   the start: on every Update it reads four fixed fields of the live title instance (`[this]`, `[this+0x130]`, `[this+0xa0]`,
   `[this+0x50]`) and latches the first start type 1 on the pinned title vtable (`titleflow::latchNewGameAccept`). The
   next `titleflow status` then reports `ng_accept=1 ng_accept_this=0x... ng_start_type=1 ng_fade=0x... ng_fade_owner=0x...
-  ng_same_instance=1`, the input-lock flag the accept took (`ng_lock=0|1|?` and the latch `ng_lock_seen=0|1`, a bounded
-  read of the UI hub's `+0x158` flags bit 8, `game::UIHub::InputLock*`), and, once the flow end has started the world
-  module, `ng_world=1 ng_flow_ms=...`. A start type 3 (another flow) and a normal Continue never latch. `startNewGameNative`
-  still fails closed and automatic entry stays off until this observation is confirmed on a live callback run. The
-  partner's MSVC `__try/__except` fault guard has no MinGW equivalent; the observation does not rely on it (the Update
-  dispatcher's own dereference of `this`, fixed reads of that live object, and the fault-safe sampler for the UI hub's
-  lock flag are the only reads), and a half-run New Game sequence would still need another guard. Players start New Game
-  on the title screen once coordinated. Addresses and reasoning:
-  [game_offsets.md](../../../mod/game_offsets.md).
+  ng_same_instance=1`, the input-lock flag the accept took (`ng_lock=0|1|?` for a read taken during that status, and the
+  latch `ng_lock_seen=0|1`), and, once the flow end has started the world module, `ng_world=1 ng_flow_ms=...`.
+  The flag is bit 3 (value 8) of `[*(U+game::UIHub::InputLock)+game::UIHub::InputLockFlags]` with
+  `U = *(image+game::UIHub::Slot)` (`0x7C00128`): `0x3279DD0` calls `0x300E240(U, 0x63ED7512)`, whose body `0x300E320`
+  sets that bit, and the flow end's `0x300E270` clears it. The opt-in Update callback samples it on each title Update
+  while `GameModule` is still null and latches a held read; the status read alone is not enough, because a status request
+  that arrives after the flow end sees the world module and can no longer reach the (by then released) lock. The latch
+  therefore survives the title-to-world transition (`titleflow::latchNewGameLock`). A start type 3 (another flow) and a
+  normal Continue never latch. `startNewGameNative` still fails closed and automatic entry stays off until this
+  observation is confirmed on a live callback run. The partner's MSVC `__try/__except` fault guard has no MinGW
+  equivalent; the observation does not rely on it (the Update dispatcher's own dereference of `this`, fixed reads of that
+  live object, and the fault-safe sampler for the UI hub's lock flag are the only reads), and a half-run New Game
+  sequence would still need another guard. Players start New Game on the title screen once coordinated. Addresses and
+  reasoning: [game_offsets.md](../../../mod/game_offsets.md).
 - The flashback-movie skip is not written.
 
 ## Live checks
@@ -120,8 +125,9 @@ See [the verification log](../../VERIFICATION.md#shared-title-screen-continue-an
   stage or screen fails closed before the next input, and `newgame_last_observation` plus `newgame_last_status` keep
   the last screen/status on any timeout (`TITLEFLOW_NEWGAME_STEP_SECONDS`, default 25). Expect on s0 `ng_accept=1
   ng_accept_this=<the title instance seen before the press> ng_start_type=1 ng_fade=0x... ng_fade_owner=0x...
-  ng_same_instance=1`, `ng_lock_seen=1` while the title is still up, then `ng_world=1 ng_flow_ms=...`; s1, which
-  presses nothing, reports `ng_accept=0` and stays on the title; both `titleflow observe off`. The manual variant is
+  ng_same_instance=1`, `ng_lock_seen=1` (the callback latches it while the title is still up, so it is also reported
+  once the world has started), then `ng_world=1 ng_flow_ms=...`; s1, which presses nothing, reports `ng_accept=0` and
+  stays on the title; both `titleflow observe off`. The manual variant is
   the same: arm the observation on both, walk one input at a time with `pad.script`, read `puppet.ui state` and
   `titleflow status` after each transition, and disarm. The panel order and the row are static RE only (not yet run
   live); if a stage fails closed, the saved `newgame_last_observation` names the screen to tune. The default Continue
@@ -129,13 +135,14 @@ See [the verification log](../../VERIFICATION.md#shared-title-screen-continue-an
 
 ## Tests
 
-- `mod/storysmall_test.cpp` (`make -C mod storysmall-test` with 23 mutants: spec parse, splash decision, title UI
+- `mod/storysmall_test.cpp` (`make -C mod storysmall-test` with 24 mutants: spec parse, splash decision, title UI
   classification, Continue/Load gate decisions, `0x142624A70` detour trampoline/restore on fake memory, N-player
   coordinator idempotency, stale/foreign/non-leader/in-world guards, server-epoch reset, native New Game candidate
   pin/readiness and fail-closed, the title menu Update vtable/prologue pin plus the observation's pinned-build,
   title-context and current-lifetime checks, and the native New Game accept/flow observation: the start type 1 latch
-  on the pinned instance, first-wins, the instance/vtable guard, the flow's world and elapsed-time verdict, and the
-  appended status tokens).
+  on the pinned instance, first-wins, the instance/vtable guard, the input-lock field
+  (`[*(U+0x158)+0x20]` bit 3) and its latch that must survive the title-to-world transition, the flow's world and
+  elapsed-time verdict, and the appended status tokens).
 - `world/story_events_test.cpp` (`make -C world build/story-events-test` and `world/test_mutants.py story_events_test.cpp`
   with 12 `TITLEFLOW_*` server mutants).
 - `mod/groupevents_test.cpp`, `mod/labverbs_test.cpp`, `mod/unit.cpp` (`CONFIG_TITLE_FLOW*` mutants).

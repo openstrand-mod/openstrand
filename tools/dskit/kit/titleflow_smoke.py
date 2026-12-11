@@ -36,7 +36,8 @@ observation is kept in `newgame_stages`; the last UI line and `titleflow status`
 accept times out. An unknown stage fails closed: no further input is sent.
 
 It requires `ng_accept=1 ng_start_type=1` on s0 with `ng_accept_this` equal to the title instance observed before the
-press, `ng_lock_seen=1` (the input lock the accept takes), then `ng_world=1` (the flow end starts the world). The guest,
+press, `ng_lock_seen=1` (the input lock the accept takes, latched by the mod's opt-in observation callback while the
+title is up so it is still reported after the world starts), then `ng_world=1` (the flow end starts the world). The guest,
 which presses nothing, must report `ng_accept=0` and stay on the title. Both copies disarm at the end. The standard
 ending stops the games, restores their configs, checks fault records, compares the real saves (`saves_unchanged`, the
 original-save isolation), verifies both copies and restores ep1.
@@ -294,8 +295,9 @@ def run_newgame():
 
     The game's own panels are walked one input at a time (titleflow_ui.stage_plan); the UI line is read after each
     input and an unknown screen fails closed. `pad.script` runs over the game's own ticks, so the status polls below
-    happen between inputs; the accept's input lock is short, hence the latch (`ng_lock_seen`) is read on every poll.
-    The guest presses nothing and must not report an accept. Nothing here calls or replays the native start.
+    happen between inputs; the accept's input lock is short, so the mod's opt-in observation callback latches it
+    (`ng_lock_seen`) while the title is still up and every status poll reports the latch. The guest presses nothing
+    and must not report an accept. Nothing here calls or replays the native start.
     """
     flow = StagedNewGame()
     try:

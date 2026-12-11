@@ -20,6 +20,8 @@ struct NewGameFake {
     std::vector<uint8_t> world{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x83,0x3d,0x11,0x22,0x33,0x44,0x00,0x48,0x8b,0xfa};
     std::vector<uint8_t> update{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x40};
     uint64_t updateSlot=0;   // 0: the pinned Update; else what the vtable slot holds
+    // The UI hub chain the New Game accept's input lock goes through: U -> [U+0x158] -> flags at +0x20, bit 3.
+    uint64_t uiHub=0x5000,uiLocks=0x6000,uiLockFlags=0;bool uiHubVtableOk=true;
     bool read(uint64_t at,void* out,size_t n){
         auto copy=[&](const std::vector<uint8_t>& v){if(n>v.size())return false;std::memcpy(out,v.data(),n);return true;};
         if(at==base+mod::titleflow::TitleUpdateRva)return copy(update);
@@ -44,6 +46,10 @@ struct NewGameFake {
             std::memcpy(out,b,n);return true;}
         if(at==base+mod::game::GameModule::Slot){uint64_t v=titleReady?0:base+0x100;if(n>8)return false;std::memcpy(out,&v,n);return true;}
         if(at==base+mod::titleflow::AppGlobalRva){uint64_t v=titleReady?base+0x3bbd988:0;if(n>8)return false;std::memcpy(out,&v,n);return true;}
+        if(at==base+mod::game::UIHub::Slot){if(n>8)return false;std::memcpy(out,&uiHub,n);return true;}
+        if(uiHub&&at==uiHub){uint64_t v=uiHubVtableOk?base+mod::game::UIHub::Vtable:0;if(n>8)return false;std::memcpy(out,&v,n);return true;}
+        if(uiHub&&at==uiHub+mod::game::UIHub::InputLock){if(n>8)return false;std::memcpy(out,&uiLocks,n);return true;}
+        if(uiLocks&&at==uiLocks+mod::game::UIHub::InputLockFlags){if(n>8)return false;std::memcpy(out,&uiLockFlags,n);return true;}
         std::memset(out,0xcc,n);return true;
     }
     mod::discovery::Sampler sampler(){mod::discovery::Sampler s([this](uint64_t a,void* p,size_t n){return read(a,p,n);},base);s.sections={{base,0x4000000,true}};return s;}
@@ -318,6 +324,27 @@ static void titleNewGameObserve(){
      v=validateNewGameFlow(f);CHECK(v.accepted&&v.world&&v.flowMs==1500&&!v.inputLocked);
      f.moduleKnown=false;CHECK(!validateNewGameFlow(f).world);   // an unread GameModule slot is never the world
      a.vtable=other;f.moduleKnown=true;f.gameModuleNull=true;CHECK(!validateNewGameFlow(f).sameInstance);}
+    // The New Game accept's input lock (0x300e240 -> 0x300e320): U = *(image+UIHub::Slot), held = bit 3 (value 8) of
+    // [*(U+InputLock)+InputLockFlags]. Read only; a broken chain is unknown, never mistaken for "not held".
+    {NewGameFake f;f.uiLockFlags=mod::game::UIHub::InputLockHeld;auto s=f.sampler();bool known=false;
+     CHECK(readTitleInputLock(s,known)&&known);}
+    {NewGameFake f;auto s=f.sampler();bool known=false;CHECK(!readTitleInputLock(s,known)&&known);}
+    {NewGameFake f;f.uiHub=0;auto s=f.sampler();bool known=true;CHECK(!readTitleInputLock(s,known)&&!known);}
+    {NewGameFake f;f.uiLocks=0;auto s=f.sampler();bool known=true;CHECK(!readTitleInputLock(s,known)&&!known);}
+    {NewGameFake f;f.uiHubVtableOk=false;auto s=f.sampler();bool known=true;CHECK(!readTitleInputLock(s,known)&&!known);}
+    // The latch: only the accepted start, only while the world module is absent, and it must survive the transition.
+    {bool seen=false;NewGameLockInput l;l.accepted=true;l.moduleKnown=true;l.gameModuleNull=true;l.lockKnown=true;l.lockHeld=true;
+     CHECK(latchNewGameLock(seen,l)&&seen);
+     l.lockHeld=false;CHECK(!latchNewGameLock(seen,l)&&seen);          // a later released read never clears it
+     l.gameModuleNull=false;l.lockKnown=false;
+     CHECK(!latchNewGameLock(seen,l)&&seen);                          // the title->world transition keeps it
+     bool after=false;CHECK(!latchNewGameLock(after,l)&&!after);}     // but a start after the world never latches
+    {bool seen=false;NewGameLockInput l;l.accepted=true;l.moduleKnown=true;l.gameModuleNull=true;l.lockKnown=true;l.lockHeld=false;
+     CHECK(!latchNewGameLock(seen,l)&&!seen);}                        // an unlocked read is not evidence
+    {bool seen=false;NewGameLockInput l;l.accepted=false;l.moduleKnown=true;l.gameModuleNull=true;l.lockKnown=true;l.lockHeld=true;
+     CHECK(!latchNewGameLock(seen,l)&&!seen);}                        // no accept, no lock evidence
+    {bool seen=false;NewGameLockInput l;l.accepted=true;l.moduleKnown=false;l.gameModuleNull=true;l.lockKnown=true;l.lockHeld=true;
+     CHECK(!latchNewGameLock(seen,l)&&!seen);}                        // an unread module is never assumed to be the title
     // Status text: the existing tokens stay first; the accept/flow tokens appear only with evidence.
     {ObserveStatus o;CHECK(observeStatusText(o)=="ng_observe=0 ng_instance=0 ng_accept=0 ng_world=0");}
     {ObserveStatus o;o.armed=true;o.valid=true;o.instance=0x9000;o.ticks=3;o.ageMs=4;o.accept=true;
