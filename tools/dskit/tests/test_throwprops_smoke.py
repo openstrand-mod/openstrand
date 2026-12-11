@@ -40,6 +40,7 @@ def load_smoke():
     fake_entry.entry = lambda *a, **k: None
     fake_live = types.ModuleType('group_live')
     fake_live.Live = object
+    fake_live.in_world = lambda state: bool(state and state.startswith('UI state: gameplay'))
     fake_live.until = lambda *a, **k: None
     saved = {name: sys.modules.get(name) for name in ('feature_smoke', 'group_live')}
     sys.modules['feature_smoke'], sys.modules['group_live'] = fake_entry, fake_live
@@ -78,6 +79,17 @@ def load_held_smoke():
 
 
 class Plan(unittest.TestCase):
+    def test_fabrication_plan_uses_the_exact_native_item_on_both_copies(self):
+        with tempfile.TemporaryDirectory() as folder:
+            result = subprocess.run([sys.executable, '-B', str(KIT / 'throwprops_smoke.py'), 'example', '--dry'],
+                                    env=dict(offline_env(), THROWPROPS_FABRICATE='1'), cwd=folder,
+                                    capture_output=True, text=True, check=True, timeout=20)
+            plan = json.loads(result.stdout)['fabrication']
+            self.assertEqual(plan['item'], 'Hematic Grenade (Lv. 1)')
+            self.assertEqual(plan['copies'], [0, 1])
+            self.assertEqual(plan['count_per_copy'], 1)
+            self.assertEqual(list(Path(folder).iterdir()), [])
+
     def test_plan_enables_the_sender_and_applies_props_on_the_receiver_only(self):
         with tempfile.TemporaryDirectory() as folder:
             r = subprocess.run([sys.executable, '-B', str(KIT / 'throwprops_smoke.py'), 'example', '--dry'],

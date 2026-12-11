@@ -89,6 +89,10 @@ the scenario without executing those expressions.
 | `throwprops` | Two copies with `shot_sync` and `throw_send` on and `throw_props_apply` on the receiver only (D7): both copies equip a known supported grenade or multi-rod with the held/storyplay weapon-wheel recipes and the exact `HELD this porter holds right ITEM (CLASS)` readback; the sender's `HELD sending` readback agrees; a fresh `THROWSEND ejects .. sent ..` sender receipt and `THROWS sent .. heard ..` receiver receipt arrive; the receiver's bounded `THROWPROPS active .. ready .. begun .. realized .. placed .. ended ..` snapshots show placement within `MaxProps` and cleanup (`active 0 ready 0`) with no failed/lost/unsupported/bad-owner/cap-full increment; `held_read.py` finds no attached film prop on the sender's body; and the apply-off control receives the wire yet has no `THROWPROPS` line. Unknown throwable setup is an explicit skip, never a substitute; no destruction, blast or damage test is made |
 | `gearlooks` | Two-copy native gear appearance acceptance (`others_gearlooks`, E7): preserves `others_gearlooks_apply=False` by default for a bounded passive inventory/reference comparison (`looks_read.py gearlooks` and `bbwatch`, zero native writes); opt-in `GEARLOOKS_APPLY=1` verifies receiver ArtParts variations and internal `LightColor`/`LightIntensity` (keeping `BottomLight*` untouched) and reports exact missing inputs or baselines if a physical stress change cannot be verified |
 
+For a cold `throwprops` run with no throwable in either copy's inventory, set `THROWPROPS_FABRICATE=1`.
+Both copies walk the native Fabricate Equipment menus for Hematic Grenade (Lv. 1). The smoke still
+requires the exact equipped item and fresh transport and placement receipts.
+
 Set `HELD_SHOTS=1` to check captured, delivered and replayed shot counts after the equip step. The shooter must see no
 return echo. The test records the replay call and leaves tracer alignment and native hit suppression for separate tests.
 

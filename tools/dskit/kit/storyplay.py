@@ -392,7 +392,7 @@ def _wish_count(line):
     return int(m.group(1)) if m else None
 
 
-def fabricate(tag, slot, name, item, count=1, aside=()):
+def fabricate(tag, slot, name, item, count=1, aside=(), *, terminal_menu=None, exact_item=False):
     """Fabricates COUNT of ITEM at the terminal at stance NAME and puts every case on the back (order 15's hematic
     grenades). The rows move, so the Fabricate row is found by its focus text (first_menu#10 text="Use chiral printing to
     fabricate equipment and other items.|..."). E switches the catalog's tabs until the focused catalog row's text names
@@ -405,7 +405,7 @@ def fabricate(tag, slot, name, item, count=1, aside=()):
     out = {'item': item, 'count': int(count)}
     if int(count) < 1:
         out.update(ok=False, why='COUNT must be at least 1'); return out
-    menu = open_terminal(tag, slot, name, aside)
+    menu = open_terminal(tag, slot, name, aside) if terminal_menu is None else terminal_menu
     out['menu'] = bool(menu)
     if not menu:
         ds(tag, slot, 'shot', f'fabricate-nomenu-s{slot}')
@@ -435,7 +435,9 @@ def fabricate(tag, slot, name, item, count=1, aside=()):
             if not _field(line, 'focus').startswith('pnl_wish_menu_tutorial_ok_button'):
                 break
             pad_done(tag, slot, ['tap ENTER 150', 'wait 2500'], timeout=30); line = ui(tag, slot)
-        if item.lower() in _focus_text(line).lower():
+        label = _focus_text(line).casefold()
+        matches = label.split('|', 1)[0].strip() == item.casefold() if exact_item else item.casefold() in label
+        if matches:
             break
         pad_done(tag, slot, ['tap E', 'wait 2000'], timeout=20)
     else:

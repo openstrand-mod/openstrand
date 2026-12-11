@@ -8,6 +8,8 @@ turn) and its exact local readback: `HELD this porter holds right ITEM (CLASS)` 
 `HELD sending right ITEM (CLASS)` is the same item on the existing held wire. A supported item is one of the five exact
 receiver props in mod/throwprops.h (`grenade`, `blood_grenade`, `electrical_grenade`, `smoke_grenade`, `multi_rod`).
 If no supported throwable can be equipped, the run records an explicit skip; it never substitutes another item.
+`THROWPROPS_FABRICATE=1` first stages Hematic Grenade (Lv. 1) through the native terminal on both copies.
+The player must still equip the exact item and produce the normal native and wire receipts.
 
 The sender's `THROWSEND ejects .. sent ..` line and the receiver's `THROWS sent .. heard ..` line are the fresh transport
 receipts. Placement and cleanup are read from the receiver's own bounded counters, `THROWPROPS active .. ready ..
@@ -33,15 +35,29 @@ Stages:
 The standard ending stops both recorded games, checks crash records, restores configs and verifies both slots and the
 real saves.
 """
-from feature_smoke import entry
-entry('throwprops', __doc__, __file__)
 import json
+import os
 import re
 import sys
 import time
 import traceback
 
-from group_live import Live, until
+from feature_smoke import entry
+
+FABRICATE_ITEM = 'Hematic Grenade (Lv. 1)'
+
+
+def fabrication_plan():
+    if os.environ.get('THROWPROPS_FABRICATE') != '1':
+        return {}
+    return {'fabrication': {'item': FABRICATE_ITEM, 'copies': [0, 1], 'count_per_copy': 1,
+                            'route': 'confirmed Episode 3 terminal, exact Fabricate Equipment item, Carry on Back',
+                            'evidence': 'fresh local blood_grenade equip and matching held-wire item'}}
+
+
+entry('throwprops', __doc__, __file__, extra=fabrication_plan)
+
+from group_live import Live, in_world, until
 
 SENDER, RECEIVER = 0, 1
 PLAYER_IDS = {SENDER: 201, RECEIVER: 202}
@@ -238,12 +254,12 @@ def run():
         line = until(lambda: parse_held_source(log(slot), 'this porter holds') or None, seconds, .5)
         return line
 
-    def equip_supported(slot):
+    def equip_supported(slot, expected=None):
         """Equip a known supported native throwable with the existing exact wheel recipe, or return (None, why)."""
         current = exact_read(slot, 30)
         if not current:
             return None, 'no `HELD this porter holds` exact readback within 30 s'
-        if current[1] in SUPPORTED:
+        if current[1] in SUPPORTED and (expected is None or current[1] == expected):
             return dict(initial=True, item=current[1], cls=current[2], supported=True), None
         attempts = []
         for page in WHEEL_PAGES:
@@ -258,10 +274,25 @@ def run():
                 if line:
                     attempt.update(item=line[1], cls=line[2], supported=line[1] in SUPPORTED)
                 attempts.append(attempt)
-                if line and line[1] in SUPPORTED:
+                if line and line[1] in SUPPORTED and (expected is None or line[1] == expected):
                     attempt.update(initial=False)
                     return attempt, None
-        return None, 'no supported throwable equipped; wheel attempts: ' + json.dumps(attempts)
+        return None, f'no {expected or "supported throwable"} equipped; wheel attempts: ' + json.dumps(attempts)
+
+    def fabricate_throwable(slot):
+        from ordertimers_native import NativeStop, open_terminal
+        from storyplay import fabricate
+
+        evidence = {}
+        try:
+            menu = open_terminal(live, slot, evidence, aside=(RECEIVER if slot == SENDER else SENDER,))
+        except NativeStop as failure:
+            return dict(ok=False, why=str(failure), terminal={**evidence, **failure.evidence})
+        result = fabricate(live.tag, slot, '', FABRICATE_ITEM, terminal_menu=menu, exact_item=True)
+        result['terminal'] = evidence
+        if result['ok'] and not in_world(result.get('ui')):
+            result.update(ok=False, why='the Fabricate Equipment route did not return to gameplay')
+        return result
 
     def transport_read(slot, item, seconds=15):
         return until(lambda: (lambda row: row if row and row[1] == item else None)(
@@ -332,11 +363,26 @@ def run():
         live.require('throw_props_ready', bool(prop_ready and prop_ready.startswith('THROWPROPS on:')))
 
         with live.stage('equip'):
-            placed = {slot: place(slot) for slot in live.slots}
+            expected = None
+            fabrication_failure = None
+            if fabrication_plan():
+                live.require('fabrication_cold_run', not live.warm)
+                expected = 'blood_grenade'
+                report['fabrication'] = {}
+                for slot in live.slots:
+                    result = fabricate_throwable(slot)
+                    report['fabrication'][str(slot)] = result
+                    if not result.get('ok'):
+                        fabrication_failure = f'copy {slot} could not fabricate {FABRICATE_ITEM}: {result.get("why", "unknown")}'
+                        break
+            placed = {slot: place(slot) for slot in live.slots} if fabrication_failure is None else {}
             report['open_ground'] = placed
-            live.require('open_ground_s0', placed[SENDER].startswith('RIDE goto done'))
-            live.require('open_ground_s1_control', placed[RECEIVER].startswith('RIDE goto done'))
-            sender_equip, sender_why = equip_supported(SENDER)
+            if fabrication_failure is None:
+                live.require('open_ground_s0', placed[SENDER].startswith('RIDE goto done'))
+                live.require('open_ground_s1_control', placed[RECEIVER].startswith('RIDE goto done'))
+                sender_equip, sender_why = equip_supported(SENDER, expected)
+            else:
+                sender_equip, sender_why = None, fabrication_failure
             report['sender_equip'] = sender_equip or sender_why
             receiver_equip, receiver_why = (None, 'not attempted: no supported sender throwable')
             if sender_equip:
@@ -345,7 +391,7 @@ def run():
                 report['sender_transport_readback'] = transport
                 live.require('supported_throwable_readback', bool(transport))
                 live.require('sender_transport_readback', bool(transport and transport[1] == item))
-                receiver_equip, receiver_why = equip_supported(RECEIVER)
+                receiver_equip, receiver_why = equip_supported(RECEIVER, expected)
                 report['receiver_equip_control'] = receiver_equip or receiver_why
             else:
                 report['receiver_equip_control'] = receiver_why
