@@ -26,7 +26,7 @@ Stages:
                 `native.positioned > 0`, `post_failed == 0`), with non-empty exact seeded event-ID intersection between
                 s0 `sent_events` and s1 `played_events`. Every event played by either copy must be in its peer's sent set.
               - No-echo: neither copy ever heard itself (`heard_self == 0`, own ID absent from `heard_by_source` and
-                `played_by_source`); stationary s1 sent zero steps and s0 played none of its own sent event IDs.
+                `played_by_source`); stationary s1 sent zero steps and s0 played zero steps.
                 Distinct foley from s1 can still play in s0, even when both copies independently post the same generic
                 foley hash (`reflected_events` records the overlap). Replays use the original native call so the
                 capture detour must see zero replay calls. Every play is attributed to its requesting peer in
