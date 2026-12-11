@@ -58,15 +58,18 @@ int main(){
     // ---- the pins are this build's bytes
     { constexpr uint64_t Base=0x140000000ull;std::map<uint64_t,uint8_t> mem;
       for(auto& p:pinTable())for(size_t i=0;i<p.bytes.size();++i)mem[Base+p.rva+i]=p.bytes[i]<0?0xaa:uint8_t(p.bytes[i]);
-      auto make=[&](std::map<uint64_t,uint8_t>& m){
-          mod::discovery::Sampler s([&m](uint64_t a,void* out,size_t n){for(size_t i=0;i<n;++i){auto it=m.find(a+i);if(it==m.end())return false;static_cast<uint8_t*>(out)[i]=it->second;}return true;},Base);
-          s.sections={{Base+0x1000,0x4000000,true}};return s;};
-      { auto s=make(mem);CHECK(verify(s).empty()); }
+      auto make=[&](std::map<uint64_t,uint8_t>& m,uint64_t base){
+          mod::discovery::Sampler s([&m](uint64_t a,void* out,size_t n){for(size_t i=0;i<n;++i){auto it=m.find(a+i);if(it==m.end())return false;static_cast<uint8_t*>(out)[i]=it->second;}return true;},base);
+          s.sections={{base+0x1000,0x4000000,true}};return s;};
       CHECK(pinTable().size()==3);
-      for(auto& p:pinTable()){auto bad=mem;bad[Base+p.rva+2]^=0x40;auto s=make(bad);auto only=mod::codepins::check(s,{p});CHECK(only.find(p.name)!=std::string::npos);}
-      { auto wild=mem;for(auto& p:pinTable())for(size_t i=0;i<p.bytes.size();++i)if(p.bytes[i]<0)wild[Base+p.rva+i]=0x11;auto s=make(wild);CHECK(mod::codepins::check(s,pinTable()).empty()); }
+      // A bad image is checked under its own base: verify() remembers a pass per image, as the game needs it to.
+      { auto s=make(mem,Base);CHECK(verify(s).empty());auto line=lab(s,"verify");CHECK(line.find("SHELFMOVE verify: ok")==0&&line.find("3 pins")!=std::string::npos); }
+      for(auto& p:pinTable()){const uint64_t badBase=Base+0x40000000ull;auto bad=mem;for(auto& q:pinTable())for(size_t i=0;i<q.bytes.size();++i)bad[badBase+q.rva+i]=q.bytes[i]<0?0xaa:uint8_t(q.bytes[i]);
+          bad[badBase+p.rva+2]^=0x40;auto s=make(bad,badBase);auto only=mod::codepins::check(s,{p});CHECK(only.find(p.name)!=std::string::npos);
+          const auto line=lab(s,"verify");CHECK(line.find("SHELFMOVE verify: ")!=std::string::npos&&line.find("SHELFMOVE verify: ok")!=0);}
+      { const uint64_t wildBase=Base+0x80000000ull;auto wild=mem;for(auto& p:pinTable())for(size_t i=0;i<p.bytes.size();++i)wild[wildBase+p.rva+i]=p.bytes[i]<0?0x11:uint8_t(p.bytes[i]);auto s=make(wild,wildBase);CHECK(mod::codepins::check(s,pinTable()).empty()); }
       // the detour is not there without the game: installing refuses, nothing is hooked
-      auto s=make(mem);bool threw=false;try{install(s,nullptr);}catch(const std::exception&){threw=true;}CHECK(threw&&!installed()&&hookAddress()==0);
+      auto s=make(mem,Base);bool threw=false;try{install(s,nullptr);}catch(const std::exception&){threw=true;}CHECK(threw&&!installed()&&hookAddress()==0);
       std::string why;uint8_t guid[16]{};CHECK(!addToPost(s,0x1000,guid,&why)&&!why.empty()); }
     if(!failures)std::puts("cargo menu move checks passed");
     return failures?1:0;

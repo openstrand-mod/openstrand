@@ -80,7 +80,8 @@ Counts counts();
 uint64_t hookAddress();
 // Calls the game's add of a piece to a MULE post's construction point: the record at `bag` (an index in the manager) to the post
 // whose point GUID is `guid` (16 bytes). Returns false with the reason when the pins differ or the arguments are wrong.
-// The lab verb's line after `shelfmove`: status | veto BOX... | off. Returns the reply.
+// The lab verb's line after `shelfmove`: status | verify | veto BOX... | off. Returns the reply. `verify` is read-only: it
+// checks the pinned bytes of the cargo menu's move and the MULE post's add in this image and installs nothing.
 std::string lab(discovery::Sampler&,const std::string& args);
 bool addToPost(discovery::Sampler&,uint64_t bag,const uint8_t guid[16],std::string* why);
 }

@@ -192,6 +192,10 @@ std::string lab(discovery::Sampler& s,const std::string& args){
         for(unsigned b=1;b<BoxCount;++b)if(c.byBox[b])r+=std::string(", ")+boxName(Box(b))+" "+std::to_string(c.byBox[b]);
         return r;
     }
+    if(cmd=="verify"){
+        const std::string why=verify(s);
+        return why.empty()?"SHELFMOVE verify: ok ("+std::to_string(pinTable().size())+" pins match this image)":"SHELFMOVE verify: "+why;
+    }
     if(cmd=="off"){uninstall();return "SHELFMOVE off";}
     if(cmd=="veto"){
         uint32_t mask=0;size_t at=0;std::string bad;
@@ -201,6 +205,6 @@ std::string lab(discovery::Sampler& s,const std::string& args){
         try{install(s,vetoMask(mask));}catch(const std::exception& e){return std::string("SHELFMOVE refused: ")+e.what();}
         return "SHELFMOVE veto on (mask "+std::to_string(mask)+")";
     }
-    return "SHELFMOVE usage: status | veto BOX... | off";
+    return "SHELFMOVE usage: status | verify | veto BOX... | off";
 }
 }

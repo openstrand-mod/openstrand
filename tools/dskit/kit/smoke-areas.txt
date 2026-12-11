@@ -204,6 +204,8 @@ mod/cutscene*                            cutscenes
 mod/auto_continue*                       story
 mod/casecourier.*                        ledger
 mod/caseledger.*                         ledger
+mod/shelfmove.*                          ledger mod-core
+mod/worldpost.*                          ledger
 mod/casemarkers.*                        ledger
 mod/mod_runtime_cases.cpp                ledger
 mod/runtime_cases.*                      ledger
@@ -480,6 +482,7 @@ smoke caseledger     covers: ledger
 smoke storyledger    covers: story ledger orders
 smoke deliver        covers: story orders cargo-server
 smoke ledgerstorage  covers: ledger
+smoke shelfmoves     covers: ledger mod-core
 smoke ledgerdeath    covers: ledger rescue
 smoke handprompt     covers: handover ledger
 smoke ledgerplaces   covers: ledger carts

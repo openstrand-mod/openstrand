@@ -1918,8 +1918,8 @@ focus = false
 status = "In development"
 record = "docs/reference/features/group-cargo.md#the-cargo-menus-move"
 next = "live-test"
-task = "Run the lab verb `shelfmove veto locker` (puppet_probe) and try to take from and store into a private locker, a postbox and the terminal's recycle shelf: check the move is refused cleanly and `shelfmove status` counts it. Adapted from the Stranded Together mod; not run in a game."
-test = "Setup: any baseline at a terminal with a private locker, puppet_probe on. Do: write `shelfmove veto locker` to the cargo command file, then try to store a case in the locker and take one out; write `shelfmove off`; repeat. Expect: while on, nothing moves and the menu stays usable; after off, moves work; `shelfmove status` shows the counts."
+task = "Run `dskit smoke shelfmoves TAG` (two copies, cold, baseline ep3-28h): with `shelfmove veto locker` a private-locker store of a ledger case is refused (the record and the ledger unchanged, the menu usable), then with `shelfmove off` the same store lands in the locker and the ledger says shelf; a read-only MULE-post census checks the same post records in both games. Adapted from the Stranded Together mod; not run in a game."
+test = "Setup: two group-play copies on baseline ep3-28h with the server rule cargo=on, `case_ledger` on in both, puppet_probe on. Do: `wcargo` command files and the game's own cargo menu pads: s0 makes a Resins crate and picks it up; open the Lake Knot terminal, `shelfmove verify`, `shelfmove veto locker`, run the private-locker store pad; then `shelfmove off`, reopen the terminal and run the same pad again; read `wcargo posts near 800` in both games. Expect: `SHELFMOVE verify: ok`; with veto on, `SHELFMOVE status` counts a touched and vetoed private locker, the record stays loc 2 carrier 1, the ledger case stays porter with s0's account, the menu is left in gameplay; with veto off, the record reads loc 2 carrier 14 or 7 and the same case id is shelf; both games name the same MULE-post records; no CASE or SHELFMOVE refusal, no crash, no save requested."
 needs = "game"
 
 [[feature]]
