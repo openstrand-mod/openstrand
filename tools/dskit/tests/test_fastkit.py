@@ -757,6 +757,44 @@ class RelayKey(unittest.TestCase):
         self.assertLessEqual(len((name + re.sub(r'\W', '', tag))[:32]), 32)
 
 
+class OwnedKeyServer(unittest.TestCase):
+    def test_host_ticket_uses_the_public_key_that_owns_the_server(self):
+        with tempfile.TemporaryDirectory() as folder:
+            live = group_live.Live.__new__(group_live.Live)
+            live.mod = Path(folder)
+            live.run = live.mod / 'run'
+            live.port, live.relay, live.key = 48023, 48024, 'title-proof'
+            live.win = str
+            live.require = lambda name, check: self.assertTrue(check, name)
+            exe = live.mod / 'world/build/openstrand-server.exe'
+            exe.parent.mkdir(parents=True)
+            exe.touch()
+            issued = []
+            keys = {'host.key': 'a' * 64, 'visit.key': 'b' * 64}
+
+            def generate(args, **_):
+                name = Path(args[-1]).name
+                issued.append(name)
+                return SimpleNamespace(stdout=keys[name])
+
+            def spawn(args, *, stdout, **_):
+                self.assertEqual(issued, ['host.key'])
+                self.assertEqual(args[args.index('--owner') + 1], keys['host.key'])
+                stdout.write('listening\n')
+                stdout.flush()
+
+            def call(who, method, endpoint, body):
+                self.assertEqual(body['player'], 'ed25519-' + keys[who + '.key'])
+                return {'ticket': 'ticket', 'token': 'token', 'relay_id': 201}
+
+            live.runtime = SimpleNamespace(spawn=spawn)
+            live.call = call
+            with patch.object(group_live.subprocess, 'run', side_effect=generate):
+                live.start_keys_server(('--policy-set', 'identity=keys'), owned=True)
+            self.assertEqual(issued, ['host.key', 'visit.key'])
+            self.assertEqual(live.ids, ['ed25519-' + keys['host.key'], 'ed25519-' + keys['visit.key']])
+
+
 class TimeoutLeftovers(unittest.TestCase):
     """A smoke or probe killed by its timeout skips its own cleanup: dskit stops the games and servers it launched
     (a loadtest's game and server once outlived its timeout and the runs after it failed)."""
