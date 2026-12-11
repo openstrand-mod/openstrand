@@ -469,18 +469,31 @@ a 20-minute main story order. The smoke checks the native ID and display number 
 ledger, not the group-order party (that party is only for standard orders), so both copies start it themselves with the
 lab entry point `puppet.cargo order 270`.
 
-The default baseline is `ep3-28h`; `ORDERTIMERS_SAVE` selects another (`NAME` or `NAME --only SAVE`). No validated save
-is known to offer the order Available or under way, so before starting anything the smoke reads both games' order table
-and timer manager with `ordertimers_read.py PID --mission 10E` (read-only). If the order is absent, not Available and
-not Progress, or no timer object appears after it starts, the smoke makes no write, records a census (both timer
-managers, both `TIMERS` lines, the order rows, the server's event view and rules) and ends with `outcome: skipped` and
-the exact blocker. A skip never sets `live_verified`.
+The default baseline `ep3-28h` offers the order as Available. `ORDERTIMERS_SAVE` selects another
+(`NAME` or `NAME --only SAVE`). Before requesting the order, the smoke reads both order tables, timer managers,
+unit (case) rows and order cargo with `ordertimers_read.py PID --mission 10E`. If the order is unavailable,
+the timer never appears, or its countdown stays StandBy, paused or ended, the smoke records a bounded census (both timer managers, both
+`TIMERS` lines, the order rows, the unit/cargo rows, the order's goal point, the other player's `caseready`
+announcements and the server's event view and rules) and ends with `outcome: skipped` and the exact blocker. A skip never
+sets `live_verified`.
+
+**Why the countdown needs the native stage.** The game creates the order's mission event timer when the order starts, but
+the countdown starts only when the order's mission graph runs its `StartMissionEventTimer` command (0x33c9780), which
+calls the timer's `Start` virtual (vtable +0x8, 0x3350e80). The lab entry point `puppet.cargo order` uses the game's
+start request (0x33b80a0), which queues the order and runs no graph, so the timer is left StandBy and the order never
+gets the countdown. The smoke does not force a start or a `SetCurTime` of its own: it names the missing stage and skips.
+
+**Story sharing prerequisites.** The order is shared through `share_story_cases`, not a group-order party: each game needs
+at least two case rows of the order, one goal point, and a fresh `caseready` announcement from another player. The
+read-only census records all three (and the server's `story_cases` rule), so a missing prerequisite is named instead of
+being filled in by the harness.
 
 Stages: **readiness** (`TIMERS on` or the exact `TIMERS unavailable`/`TIMERS idle` refusal, a `TIMERS census` line,
 a readable timer manager); **start** (the leader first, a natural stagger of `ORDERTIMERS_STAGGER_S` 3 s, then the
-follower); **admit** (each game's own `GET /coop/events` must contain the other's timer with its party and an age under
-2 s); **follow** (`ORDERTIMERS_OBSERVE_S` 12 s of paired samples: both timers Running, elapsed within
-`ORDERTIMERS_TOLERANCE_S` 1 s, neither at its limit, both orders still Progress). When the first pair is more than the
+follower); **stage** (both timer rows must be Running; a StandBy timer is the missing native start above and skips with its
+census); **admit** (each game's own `GET /coop/events` must contain the other's timer with its party and an age under
+2 s; a missing `caseready` roster is named in the skip); **follow** (`ORDERTIMERS_OBSERVE_S` 12 s of paired samples: both
+timers Running, elapsed within `ORDERTIMERS_TOLERANCE_S` 1 s, neither at its limit, both orders still Progress). When the first pair is more than the
 feature's 0.5 s threshold apart, the follower must log `TIMERS set ... (SetCurTime called)`; when the game made both
 timers start in step, no write is needed and that is recorded as a skip of that evidence. The smoke never writes a timer:
 the only write is the mod's own `SetCurTime`, gated by `TIMERS on`. The ending is the standard one (stop, configs

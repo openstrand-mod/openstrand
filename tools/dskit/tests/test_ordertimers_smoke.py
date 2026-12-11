@@ -23,6 +23,8 @@ SMOKE = KIT / 'ordertimers_smoke.py'
 MOD_CONFIG = Path(__file__).resolve().parents[3] / 'mod' / 'config.cpp'
 MOD_TIMERS = Path(__file__).resolve().parents[3] / 'mod' / 'ordertimers.h'
 MOD_LAYOUT = Path(__file__).resolve().parents[3] / 'mod' / 'gamelayout.h'
+MOD_ORDERS = Path(__file__).resolve().parents[3] / 'mod' / 'orders.cpp'
+MOD_OFFSETS = Path(__file__).resolve().parents[3] / 'mod' / 'game_offsets.md'
 BASE = 0x140000000
 
 
@@ -52,9 +54,11 @@ class Plan(unittest.TestCase):
                          'follower_set_observed', 'order_progress_both_final'):
                 self.assertIn("'%s'" % name, plan['assertions'])
             self.assertTrue(any("'puppet.cargo', 'order'" in command for command in plan['commands']))
+            self.assertTrue(any("'puppet.cargo', 'goal'" in command for command in plan['commands']))
             self.assertTrue(any('read-only census' in step for step in plan['steps']))
+            self.assertTrue(any('missing-stage' in step for step in plan['steps']))
             self.assertTrue(any('skipped' in step for step in plan['steps']))
-            self.assertTrue(plan['findings'])
+            self.assertTrue(any('missing native stage' in finding for finding in plan['findings']))
             self.assertEqual(list(Path(folder).iterdir()), [])
 
     def test_switches(self):
@@ -122,6 +126,36 @@ class Parsers(unittest.TestCase):
                                     '1200.000000 (SetCurTime not called: off Windows or the timer object changed)')
         self.assertEqual((refused['act'], refused['wrote']), ('hold', False))
         self.assertIsNone(smoke.timer_write('TIMERS on'))
+
+    def test_stage_lines_goals_under_way_and_story_events(self):
+        text = '\n'.join([
+            'noise before',
+            'TIMERS on: verified',
+            'TIMERS census: 1 timer object(s) in the manager, 0 not a supported timer object, 1 started here, 0 shared here, 0 heard',
+            'ORDER goal id 10e no 38 state 4 result 2 at 1.00,2.00,3.00 points 1',
+            'ORDER goal id 14 no 2 state 4 result 2 none: no point',
+            'CASES orders under way: 270(2 delivered, destination known)',
+            'STORYCASES order 270 no longer under way: completed',
+            'noise after'])
+        rows = smoke.stage_lines(text)
+        self.assertEqual(rows[0], 'TIMERS on: verified')
+        self.assertNotIn('noise', ' '.join(rows))
+        one = smoke.goal_rows(text, 0x10e)
+        self.assertEqual((one[0]['id'], one[0]['points'], one[0]['found']), (0x10e, 1, True))
+        none = smoke.goal_rows(text, 0x14)
+        self.assertEqual((none[0]['points'], none[0]['found']), (None, False))
+        self.assertEqual(smoke.goal_rows(text, 0x99), [])
+        self.assertTrue(smoke.under_way(text, 270))
+        self.assertFalse(smoke.under_way('CASES orders under way: none', 270))
+        self.assertIsNone(smoke.under_way('nothing here', 270))
+        view = dict(events=[dict(kind='caseready', key=0x10e, value=1, party=2, own=False, age=200, stamp=5),
+                            dict(kind='caseready', key=0x10e, value=2, party=2, own=False, age=10, stamp=9),
+                            dict(kind='caseready', key=0x10e, value=1, party=3, own=True, age=100, stamp=7),
+                            dict(kind='caseready', key=0x10f, value=1, party=2, own=False, age=100, stamp=8),
+                            dict(kind='timer', key=253, value=1, party=2, own=False, age=100)])
+        ready = smoke.story_events(view, 0x10e)
+        self.assertEqual([(r['party'], r['own'], r['value'], r['stamp']) for r in ready],
+                         [(2, False, 2, 9), (3, True, 1, 7)])
 
     def test_parse_baseline(self):
         self.assertEqual(smoke.parse_baseline('ep3-28h'), ['ep3-28h'])
@@ -192,6 +226,57 @@ class Decisions(unittest.TestCase):
         self.assertEqual(smoke.diagnose_timers(doc(), 0x10e, on, dict(N=3, U=0, T=0, S=0, H=0))['kind'], 'no_started_timer')
         self.assertEqual(smoke.diagnose_timers(doc(), 0x10e, on, None)['kind'], 'no_timer_for_mission')
 
+    def test_timer_stage_names_the_missing_native_start(self):
+        standby = dict(started(state=2, elapsed=0.0), state_name='StandBy')
+        data = {0: dict(doc(), timers=dict(ok=True, count=1, unsupported=0, timers=[standby])),
+                1: dict(doc(), timers=dict(ok=True, count=1, unsupported=0, timers=[standby]))}
+        stage = smoke.timer_stage(data, 0x10e)
+        self.assertFalse(stage['s0']['running'])
+        self.assertEqual(stage['s0']['states'], ['StandBy'])
+        why = smoke.native_stage_why(stage)
+        self.assertIn('StandBy', why)
+        self.assertIn('StartMissionEventTimer', why)
+        self.assertIn('0x33c9780', why)
+        running = dict(started(state=0, elapsed=5.0), state_name='Running')
+        good = {0: dict(doc(), timers=dict(ok=True, count=1, unsupported=0, timers=[running])),
+                1: dict(doc(), timers=dict(ok=True, count=1, unsupported=0, timers=[running]))}
+        self.assertEqual(smoke.native_stage_why(smoke.timer_stage(good, 0x10e)), '')
+        self.assertIn('no timer row', smoke.native_stage_why(smoke.timer_stage({0: doc(), 1: doc()}, 0x10e)))
+        self.assertIsNone(smoke.stage_verdict(smoke.timer_stage(good, 0x10e)))
+        kind, why = smoke.stage_verdict(stage, {'share_story_cases': {'missing': ['s0: no caseready']}})
+        self.assertEqual(kind, 'timer_not_started')
+        self.assertIn('share_story_cases is also not satisfied', why)
+        self.assertIn('no caseready', why)
+
+    def test_share_prerequisites(self):
+        def rows(count):
+            return dict(doc(), units=dict(ok=True, why='', entries=[dict(mission=0x10e, unit=i, state=1)
+                                                                    for i in range(count)]),
+                        cargo=dict(ok=True, why='', entries=[dict(mission=0x10e, unit=i) for i in range(count)]))
+        texts = {0: 'ORDER goal id 10e no 38 state 4 result 2 at 1,2,3 points 1\n'
+                    'CASES orders under way: 270(2 delivered, destination known)',
+                 1: 'ORDER goal id 10e no 38 state 4 result 2 at 1,2,3 points 1\n'
+                    'CASES orders under way: 270(2 delivered, destination known)'}
+        views = {0: dict(events=[dict(kind='caseready', key=0x10e, value=1, party=2, own=False, age=100)]),
+                 1: dict(events=[dict(kind='caseready', key=0x10e, value=1, party=1, own=False, age=100)])}
+        good = smoke.share_prerequisites({0: rows(2), 1: rows(2)}, views, texts, 0x10e)
+        self.assertEqual(good['missing'], [])
+        self.assertEqual(good['slots']['s0']['peers'], [2])
+        few = smoke.share_prerequisites({0: rows(1), 1: rows(1)},
+                                        {0: dict(events=[]), 1: dict(events=[])}, texts, 0x10e)
+        self.assertTrue(any('at least two' in m for m in few['missing']), few)
+        self.assertTrue(any('caseready' in m for m in few['missing']), few)
+        off = smoke.share_prerequisites({0: rows(2), 1: rows(2)}, views, texts, 0x10e, rules={'story_cases': 'off'})
+        self.assertIn('the server rule story_cases is off', off['missing'])
+        repeated = {slot: text + '\n' + text for slot, text in texts.items()}
+        self.assertEqual(smoke.share_prerequisites({0: rows(2), 1: rows(2)}, views, repeated, 0x10e)['missing'], [])
+        multi = {slot: 'ORDER goal id 10e no 38 state 4 result 2 at 1,2,3 points 3' for slot in (0, 1)}
+        more = smoke.share_prerequisites({0: rows(2), 1: rows(2)}, views, multi, 0x10e)
+        self.assertTrue(any('more than one goal point' in m for m in more['missing']), more)
+        broken = smoke.share_prerequisites({0: dict(doc(), units=dict(ok=False, why='unit table unreadable')),
+                                            1: rows(2)}, views, texts, 0x10e)
+        self.assertTrue(any('unit table is unreadable' in m for m in broken['missing']), broken)
+
     def test_elapsed_and_would_end(self):
         timer = started(state=0, limit=1200.0, elapsed=1199.5)
         self.assertAlmostEqual(smoke.elapsed_now(timer, 1.0), 1200.5)
@@ -260,6 +345,9 @@ class FakeMemory:
     def put_f64(self, address, value):
         self.put(address, struct.pack('<d', value))
 
+    def put_u16(self, address, value):
+        self.put(address, struct.pack('<H', value))
+
     def read(self, address, size):
         try:
             return bytes(self.data[address + i] for i in range(size))
@@ -267,8 +355,8 @@ class FakeMemory:
             raise OSError(f'unreadable {address:#x}+{size}')
 
 
-def world(timers=(), orders=(), no_system=False, no_manager=False):
-    """A fake process memory with the mission system, a timer manager and the static order table."""
+def world(timers=(), orders=(), units=(), cargo=(), no_system=False, no_manager=False):
+    """A fake process memory with the mission system, a timer manager, the static order table and the unit/cargo tables."""
     m = FakeMemory()
     if no_system:
         return m
@@ -308,6 +396,31 @@ def world(timers=(), orders=(), no_system=False, no_manager=False):
         m.put_u64(at + reader.ORDER_ID, o.get('id', 0))
         m.put_u32(resource + reader.RESOURCE_DISPLAY, o.get('display', 0))
         m.put_u8(resource + reader.RESOURCE_CATEGORY, o.get('category', 0))
+    unit_table, unit_rows = 0xb000, 0xc000
+    m.put_u64(system + reader.UNITS, unit_table)
+    m.put_u64(unit_table + reader.UNIT_ROWS, unit_rows)
+    m.put_u32(unit_table + reader.UNIT_CAPACITY, len(units))
+    for i, u in enumerate(units):
+        at = unit_rows + i * reader.UNIT_ROW
+        m.put(at, bytes(reader.UNIT_ROW))
+        m.put_u32(at + reader.UNIT_HASH, i + 1)
+        m.put_u64(at + reader.UNIT_KEY, u.get('mission', 0x10e) | ((u.get('unit', i) & 0x3f) << 48))
+        m.put_u16(at + reader.UNIT_STATE, u.get('state', 1))
+    cargo_manager, cargo_array = 0xd000, 0xe000
+    m.put_u64(BASE + reader.CARGO_MANAGER, cargo_manager)
+    m.put_i32(cargo_manager + reader.CARGO_COUNT, len(cargo))
+    m.put_u64(cargo_manager + reader.CARGO_ARRAY, cargo_array)
+    for i, c in enumerate(cargo):
+        record = 0x10000 + i * 0x300
+        m.put(record, bytes(reader.CARGO_RECORD))
+        m.put_u64(cargo_array + 8 * i, record)
+        m.put_u64(record + reader.CARGO_MISSION, c.get('mission', 0x10e))
+        m.put_u8(record + reader.CARGO_UNIT, c.get('unit', i))
+        m.put_i32(record + reader.CARGO_POINT, c.get('point', 0))
+        m.put_u8(record + reader.CARGO_KIND, c.get('kind', 5))
+        m.put_u8(record + reader.CARGO_LIVE, 1 if c.get('live', True) else 0)
+        m.put_u32(record + reader.CARGO_FLAGS, c.get('flags', 0))
+        m.put(record + reader.CARGO_POS, struct.pack('<3d', *c.get('at', (1.0, 2.0, 3.0))))
     return m
 
 
@@ -337,6 +450,38 @@ class Reader(unittest.TestCase):
                          (4, 'Progress', 2, 38, 0))
         self.assertEqual(set(reader.read_orders(m.read, BASE, all_orders=True)['entries']), {'10E', '14'})
 
+    def test_units_and_cargo_are_the_orders_case_roster(self):
+        m = world(units=[dict(mission=0x10e, unit=0, state=1), dict(mission=0x10e, unit=1, state=2),
+                         dict(mission=0x14, unit=0, state=1)],
+                  cargo=[dict(mission=0x10e, unit=0, point=1, kind=5, live=True, flags=0x110000,
+                              at=(1.5, 2.5, 3.5)),
+                         dict(mission=0x14, unit=0, point=0, kind=5)])
+        units = reader.read_units(m.read, BASE, 0x10e)
+        self.assertTrue(units['ok'], units)
+        self.assertEqual((units['capacity'], units['rows']), (3, 2))
+        self.assertEqual([(u['unit'], u['state'], u['state_name']) for u in units['entries']],
+                         [(0, 1, 'NotDelivered'), (1, 2, 'Delivered')])
+        every = reader.read_units(m.read, BASE)
+        self.assertEqual(sorted(u['mission'] for u in every['entries']), sorted([0x10e, 0x10e, 0x14]))
+        cargo = reader.read_cargo(m.read, BASE, 0x10e)
+        self.assertTrue(cargo['ok'], cargo)
+        self.assertEqual((cargo['count'], cargo['read'], len(cargo['entries'])), (2, 2, 1))
+        record = cargo['entries'][0]
+        self.assertEqual((record['mission'], record['unit'], record['point'], record['kind'], record['live']),
+                         (0x10e, 0, 1, 5, True))
+        self.assertEqual(record['at'], [1.5, 2.5, 3.5])
+        self.assertEqual(len(reader.read_cargo(m.read, BASE)['entries']), 2)
+
+    def test_units_and_cargo_unreadable_is_not_a_success(self):
+        self.assertFalse(reader.read_units(world(no_system=True).read, BASE, 0x10e)['ok'])
+        self.assertFalse(reader.read_cargo(world(no_system=True).read, BASE, 0x10e)['ok'])
+        incomplete = world()
+        incomplete.put_u64(BASE + reader.CARGO_MANAGER, 0)
+        self.assertIn('no cargo manager', reader.read_cargo(incomplete.read, BASE, 0x10e)['why'])
+        no_table = FakeMemory()
+        no_table.put_u64(BASE + reader.MISSION_SYSTEM, 0x1000)
+        self.assertIn('unit table unreadable', reader.read_units(no_table.read, BASE, 0x10e)['why'])
+
     def test_unreadable_state_is_not_a_success(self):
         no_system = reader.read_timers(world(no_system=True).read, BASE)
         self.assertFalse(no_system['ok'])
@@ -361,6 +506,20 @@ class Reader(unittest.TestCase):
         self.assertIn('TRes=0x10,TId=0x1c,TState=0x20,TMission=0x28,TLimit=0x30,TElapsed=0x38', timers)
         self.assertIn('TAsk=0x58,ResDisplay=0x24', timers)
         self.assertIn(f'Slot={reader.MISSION_SYSTEM:#x}', layout)
+
+    @unittest.skipUnless(MOD_ORDERS.exists() and MOD_LAYOUT.exists() and MOD_OFFSETS.exists(),
+                         'the mod checkout is not here')
+    def test_unit_and_cargo_constants_match_the_mod(self):
+        orders = MOD_ORDERS.read_text()
+        self.assertIn('system+0x18', orders)
+        self.assertIn('table+0x14', orders)
+        self.assertIn('size_t(capacity)*0x38', orders)
+        self.assertIn('0xffc0ffffffffffff', orders)
+        self.assertIn('r+0x18', orders)
+        self.assertIn(f'Slot={reader.CARGO_MANAGER:#x}', MOD_LAYOUT.read_text())
+        offsets = MOD_OFFSETS.read_text()
+        self.assertIn('manager+0x46d330', offsets)
+        self.assertIn('+0x46d338', offsets)
 
 
 class Registration(unittest.TestCase):

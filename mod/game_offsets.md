@@ -1910,7 +1910,13 @@ layout and addresses are from Stranded Together (TrollTaylor/stranded-together@9
   (64-bit), `+0x30` the limit (float, seconds), `+0x38` the elapsed time (double), `+0x58` a pointer to the asked-for change's
   flag byte (`0x20` pause, `0x10` stand-by, `0x08` end; `0x40` is the run request).
 - The end: the per-timer update `0x3356720` posts CountEnd when a running timer's elapsed reaches its limit with no change asked
-  (the test is at `0x33568fe`). Start is `0x3350e80`.
+  (the test is at `0x33568fe`). Start is `0x3350e80` (vtable slot `+0x8`): its body sets the run request `[+0x58] |= 0x40` and
+  clears pause and end, which the update turns into state 0.
+- The countdown starts only through the mission graph's script command `StartMissionEventTimer` (`0x33c9780`): it looks the
+  timer up (`0x33ccdb0`) and calls the timer's Start virtual. No other function calls the lookup, and no code references Start
+  directly (it is only a vtable entry). The order start request `0x33b80a0` (the lab's `puppet.cargo order`) only queues the
+  order into `MS+0x814f0`/`+0x81530`; it runs no mission graph, so a timer it creates stays stand-by (state 2, elapsed 0)
+  until the order's own graph reaches that command.
 - `SetCurTime` is slot `+0x28` of both vtables: `0x33527d0` (also moves the notify index) and `0x3352830` (control mode 1, a plain
   store at `+0x38`). The mod calls it through the vtable once a second on a follower; nothing is patched.
 - The scene count timers (`DSCountTimerBase` at `[0x147bf83c0]+0x480`, find `0x345b2d0`, walk `0x345b300`) are pinned but not read yet.
@@ -14666,7 +14672,8 @@ Candidate signatures (32 bytes, RIP and branch displacements masked, exactly one
 | `0x33c4051` | mission system tick timer loop (+0x50) | mid-function of 0x33c3aa0: `mov rcx,[rsi+0x50]; call 0x33569f0` | confirmed |
 | `0x33ccdb0` | script timer lookup(mission, id) | unnamed, 8 callers: `0x14333b830(MS+0x50, &out, mission, id)` | confirmed |
 | `0x333b830` | timer find (count, +8 pointers, +0x28 mission, +0x1C id) | unnamed, 1 caller; exactly that loop | confirmed |
-| `0x3350e80` | timer Start | unnamed, no direct callers (virtual) | plausible |
+| `0x3350e80` | timer Start | unnamed, vtable slot `+0x8` of `0x3eb8490`/`0x3eb8520`; no direct callers; body sets `[+0x58] |= 0x40` and clears 0x20/0x08 | confirmed |
+| `0x33c9780` | StartMissionEventTimer command | `DSMissionEventTimerCommand_sStartMissionEventTimer` (registered at `0x3364a30`): looks the timer up (`0x33ccdb0`) and calls vtable `+0x8`; the only caller of the lookup that starts a timer | confirmed |
 | `0x33527d0` | timer SetCurTime (vtable slot +0x28) | unnamed; in vtables 0x3eb8490 and 0x3eb8520 slot 5 (+0x28); writes `+0x38 = value` and re-seeks the split index `+0x64` | confirmed |
 | `0x3352830` | timer SetCurTime, control mode 1 | unnamed; in vtable 0x3eb85b0 slot 5; a `+0x38` store and `ret` | confirmed |
 | `0x33301d9` | timer ctor vtable store | mid-function in a timer constructor (not unique at 32 bytes) | plausible |

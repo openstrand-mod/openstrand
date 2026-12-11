@@ -69,17 +69,24 @@ Every line is read-only except the `SetCurTime` call itself, and each names whic
 
 ## Live checks
 
-Not run in a game yet. The kit's `dskit smoke ordertimers TAG` automates the two-copy path (dry: `--dry`). It enters the
+Not verified live yet. The kit's `dskit smoke ordertimers TAG` automates the two-copy path (dry: `--dry`). It enters the
 only timed order whose display number and native id are both recorded: display no. 38, `[URGENT] Emergency Provisions
 Delivery: South KC`, native mission `0x10e`, a 20-minute main story order. Both games start it with the lab start
-request; the leader starts first and the follower a few seconds later. The smoke reads both games' timer rows
-(`ordertimers_read.py`, read-only), waits for the server to hand each game the other's timer, observes the elapsed
-difference stay within 1 s, and checks that neither order ends while the other's timer runs. When the first pair is
-more than the feature's 0.5 s threshold apart, the follower must log `TIMERS set ... (SetCurTime called)`. No validated
-local save is known to offer the order Available or under way, so when it is absent, not Available or no timer object
-appears, the smoke makes no write: it records a read-only census of both timer managers, the `TIMERS` lines, the order
-rows and the server's event view, and ends with the exact blocker and `outcome: skipped`. A skip does not verify the
-feature.
+request; the leader starts first and the follower a few seconds later. The smoke reads both games' timer rows, unit
+(case) rows and order cargo (`ordertimers_read.py`, read-only), waits for the server to hand each game the other's timer,
+observes the elapsed difference stay within 1 s, and checks that neither order ends while the other's timer runs. When
+the first pair is more than the feature's 0.5 s threshold apart, the follower must log
+`TIMERS set ... (SetCurTime called)`.
+
+The game creates the order's timer with the order, but only the order's mission graph starts its countdown: the graph's
+`StartMissionEventTimer` command looks the timer up and calls its `Start` virtual, which the timer update turns into
+Running. The lab start request queues the order and runs no graph, so the timer can stay StandBy with elapsed 0. The
+smoke never forces a start or a `SetCurTime` of its own: a StandBy (or paused/ended) timer is a missing native stage.
+The `ep3-28h` baseline offers the order. If the order is unavailable, the timer never appears or the countdown
+does not start, the smoke records a read-only census of both
+timer managers, the `TIMERS` lines, the order rows, the unit/cargo rows, the order's goal point, the other player's
+`caseready` announcements and the server's event view and rules, and ends with the exact blocker and
+`outcome: skipped`. A skip does not verify the feature.
 
 With two players on one group server in one order that has a timer (a timed delivery or a story order with a countdown):
 

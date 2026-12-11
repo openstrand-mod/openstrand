@@ -16,13 +16,24 @@ in the lab goal dump). No other timed order there has a native id, so this smoke
 tries a second. A story order is shared through the case ledger (`share_story_cases`), not the group-order
 party (that party is only for standard orders); both copies therefore start it themselves.
 
-The starting save. No validated local save is known to offer this order in a state this smoke can start
-(Available) or find under way. The default baseline is `ep3-28h`; `ORDERTIMERS_SAVE` selects another baseline
-(`NAME` or `NAME --only SAVE`, e.g. a checkpoint that holds the order). The smoke reads the order and the timer
-manager from both live games before it starts anything. When the order is absent, not Available, or no timer
-object appears for it after it starts, it makes no write, records a full read-only census (both games' timer
-managers and their `TIMERS` lines, the order rows, the server's event view and rules) and ends with
-`outcome: skipped` and the exact blocker. A skip never claims the feature was verified.
+The default baseline `ep3-28h` offers this order as Available. `ORDERTIMERS_SAVE` selects another baseline
+(`NAME` or `NAME --only SAVE`). The smoke reads both order tables and timer managers before it requests the order.
+If the order is unavailable, the timer never appears, or its countdown stays StandBy, paused or ended, the smoke
+records a read-only census (both games' timer managers and their `TIMERS` lines, the order rows, the
+order's unit/cargo rows, its goal point, the other player's caseready announcements, the server's event view and
+rules) and ends with `outcome: skipped` and the exact blocker. A skip never claims the feature was verified.
+
+The countdown's native trigger. The game creates the order's `DSMissionEventTimer` (state StandBy, elapsed 0) with the
+order, but only the order's mission graph starts it: the graph's `StartMissionEventTimer` command (0x33c9780) looks the
+timer up (0x33ccdb0) and calls its `Start` virtual (vtable +0x8, 0x3350e80), which the per-timer update (0x3356720)
+turns into Running (and posts CountStart). The lab start request (0x33b80a0, what `puppet.cargo order` calls) only
+queues the order start and runs no graph. The smoke therefore never forces a start or a SetCurTime of its own: a
+StandBy timer is recorded as the missing native stage and the run is skipped.
+
+The story sharing prerequisites. A story order is shared through `share_story_cases`, not a group-order party: each game
+needs at least two case rows of the order, one goal point, and a fresh `caseready` announcement from another player
+(mod/storycases.cpp). `puppet.cargo goal` (read-only) and the reader's unit/cargo rows record which are present, and
+`GET /coop/events` records the announcements seen; a missing one is reported, never filled in by the harness.
 
 Readiness. Each game's `TIMERS on` (the SetCurTime gate and both vtables matched) or its exact refusal
 (`TIMERS unavailable: ...`, `TIMERS idle: ...`); a `TIMERS census` line; the timer manager readable from the
@@ -136,11 +147,13 @@ def plan_extra():
                     f'wait {s["stagger_s"]:g} s (natural divergence: the follower\'s timer starts late)',
                     'follower (s1): puppet.cargo order 270; wait for Progress and for both timer rows',
                     'read both games\' timers: same id/limit, both Running, within 1.0 s, neither ended',
+                    'timer not Running: record the read-only missing-stage evidence (units, cargo, goal point, caseready roster) and skip; never force a start',
                     'wait for the mod\'s TIMERS set/hold line on the follower; it must say SetCurTime called when a write is needed',
                     'server: GET /coop/events with each game\'s notice token lists the other game\'s timer (fresh age, party)',
                     f'observe both timers for {s["observe_s"]:g} s: elapsed difference <= {s["tolerance_s"]:g} s and no premature end',
                     'ending: stop, configs restored, fault records, saves, both slots verified, ep1 restored'],
                 findings=['census (both timer managers, both TIMERS lines, order rows, server events and rules)',
+                          'missing native stage (timer state, unit/cargo rows, goal points, caseready roster)',
                           'timer pair (id, mission, limit, elapsed, difference, state) per sample',
                           'follower write (TIMERS set/hold line with SetCurTime called or not called)',
                           'server admission (party, age, data) for both directions',
@@ -232,6 +245,163 @@ def timer_for(data, mission):
     started = [t for t in rows if t.get('mission') == mission and t.get('state') != -1 and t.get('supported', True)]
     running = [t for t in started if t.get('state') == 0]
     return running + [t for t in started if t.get('state') != 0]
+
+
+RUNNING = 0
+# The one native path that starts an order's countdown (traced statically in the RE atlas): the mission graph command
+# StartMissionEventTimer (0x33c9780) looks the timer up (0x33ccdb0) and calls the timer's Start virtual (vtable +0x8,
+# 0x3350e80), which sets the ask byte so the per-timer update (0x3356720) enters Running and posts CountStart. The lab's
+# start request (0x33b80a0, `puppet.cargo order`) only queues the order: it runs no mission graph, so the timer the game
+# creates with the order stays StandBy. No other function calls the timer lookup; no code refs the Start function.
+NATIVE_START = ('the countdown starts through the mission graph\'s StartMissionEventTimer command (0x33c9780), '
+                'which calls the timer Start virtual (vtable +0x8, 0x3350e80); the lab order request (0x33b80a0) '
+                'queues the order and does not run its graph')
+STAGE_PREFIXES = ('TIMERS', 'STORYCASES', 'CASES orders under way', 'ORDER test', 'ORDER goal')
+GOAL_ID = re.compile(r'^ORDER goal id (?:0x)?([0-9a-fA-F]+)\b')
+
+
+def running_timers(rows):
+    """The rows whose state is Running (the only state a countdown advances in)."""
+    return [t for t in rows if t.get('state') == RUNNING]
+
+
+def timer_stage(data, mission):
+    """Each copy's timer rows of MISSION and whether a countdown actually runs: the missing-stage verdict, read-only.
+
+    A row that exists but is StandBy/Paused/Ended is the game having created the order's timer without starting its
+    countdown; diagnose_timers accepts any started row, so this stage is what tells the two apart."""
+    out = {}
+    for slot in (0, 1):
+        rows = timer_for(data.get(slot) or {}, mission)
+        states = sorted({t.get('state_name') or str(t.get('state')) for t in rows})
+        out[f's{slot}'] = dict(timers=rows, running=bool(running_timers(rows)),
+                               states=states or ['absent'])
+    return out
+
+
+def native_stage_why(stage):
+    """"the countdown was never started", in the log's own timer terms, with the native trigger named; '' if running."""
+    parts = []
+    for slot in (0, 1):
+        row = stage.get(f's{slot}') or {}
+        if not row.get('timers'):
+            parts.append(f's{slot}: no timer row for the order')
+        elif not row.get('running'):
+            elapsed = min((float(t.get('elapsed') or 0.0) for t in row['timers']), default=0.0)
+            parts.append(f's{slot}: the timer exists at {" / ".join(row.get("states") or [])} with elapsed {elapsed:g} s')
+    if not parts:
+        return ''
+    return ('the order is Progress but its native mission event timer did not start ('
+            + '; '.join(parts) + '). ' + NATIVE_START + '.')
+
+
+def stage_verdict(stage, evidence=None):
+    """The missing-native-stage skip when no copy's countdown runs: (kind, why), else None.
+
+    EVIDENCE (when built) adds the story-sharing prerequisites the same run saw; they are reported next to the native
+    stage, never used to fake a running timer."""
+    if all(row.get('running') for row in stage.values()):
+        return None
+    why = native_stage_why(stage)
+    missing = ((evidence or {}).get('share_story_cases') or {}).get('missing') or []
+    if missing:
+        why += ' share_story_cases is also not satisfied: ' + '; '.join(missing) + '.'
+    return 'timer_not_started', why
+
+
+def stage_lines(text, limit=16):
+    """The newest bounded log lines that tell the stage: timers, story cases, under-way orders and order tests/goals."""
+    rows = [line for line in text.splitlines() if line.startswith(STAGE_PREFIXES)]
+    return rows[-limit:]
+
+
+def goal_rows(text, mission):
+    """The newest `ORDER goal` row of MISSION (puppet.cargo goal, read-only): point count and whether one was found.
+
+    The log keeps every earlier read, so one row per id (the last one) is returned: a repeated read of the same order
+    cannot look like several goal points."""
+    out = {}
+    for line in text.splitlines():
+        match = GOAL_ID.match(line)
+        if not match:
+            continue
+        try:
+            mid = int(match.group(1), 16)
+        except ValueError:
+            continue
+        if mid != int(mission):
+            continue
+        points = re.search(r'\bpoints (-?\d+)$', line)
+        out[mid] = dict(id=mid, points=int(points.group(1)) if points else None,
+                        found=' none:' not in line, line=line)
+    return list(out.values())
+
+
+def under_way(text, mission):
+    """Whether the newest `CASES orders under way:` line lists MISSION, or None when no such line was logged yet."""
+    rows = re.findall(r'^CASES orders under way:(.*)$', text, re.M)
+    if not rows:
+        return None
+    line = rows[-1].strip()
+    if not line or line == 'none':
+        return False
+    return bool(re.search(rf'(?<!\d){int(mission)}\(', line))
+
+
+def story_events(view, mission):
+    """The newest caseready row per player for MISSION in one game's `GET /coop/events` view (the story-case roster).
+
+    The server keeps a day of announcements and a player says his again every 10 s, so only the newest row of each
+    (own, party) is kept; the value is kept as said (0: withdrawn), and `peers` counts the fresh non-zero ones."""
+    out = {}
+    for event in (view or {}).get('events') or []:
+        if event.get('kind') != 'caseready' or event.get('key') != int(mission):
+            continue
+        row = dict(kind='caseready', key=event.get('key'), value=event.get('value'),
+                   party=event.get('party'), age=event.get('age'), own=bool(event.get('own')),
+                   by_name=event.get('by_name'), stamp=event.get('stamp'))
+        key = (row['own'], row['party'])
+        old = out.get(key)
+        if old is None or (row.get('stamp') or 0) >= (old.get('stamp') or 0):
+            out[key] = row
+    return list(out.values())
+
+
+def share_prerequisites(data, views, texts, mission, rules=None):
+    """The share_story_cases prerequisites the run can see, read-only: case rows, goal points and the caseready roster.
+
+    A story order is shared only with at least two case rows, one goal point, and a fresh caseready announcement from
+    another player (mod/storycases.cpp). The timer then counts as shared in the mod (`TIMERS census ... shared here > 0`)
+    and is said to the server. This records which of those was absent; it never substitutes a timer or an announcement."""
+    out = dict(mission=mission, slots={}, missing=[])
+    if rules and rules.get('story_cases') == 'off':
+        out['missing'].append('the server rule story_cases is off')
+    if rules and rules.get('cargo') not in (None, 'on'):
+        out['missing'].append(f'the server rule cargo is {rules.get("cargo")}, not on')
+    for slot in (0, 1):
+        row = data.get(slot) or {}
+        units = row.get('units') or dict(ok=False, why='not read')
+        cargo = row.get('cargo') or dict(ok=False, why='not read')
+        goals = goal_rows(texts[slot], mission)
+        ready = story_events(views.get(slot), mission)
+        peers = sorted({int(e['party']) for e in ready
+                        if not e.get('own') and isinstance(e.get('party'), int)
+                        and int(e.get('value') or 0) > 0})
+        out['slots'][f's{slot}'] = dict(units=units, unit_rows=len(units.get('entries') or []),
+                                        cargo=cargo, cargo_rows=len(cargo.get('entries') or []),
+                                        goals=goals, under_way=under_way(texts[slot], mission),
+                                        caseready=ready, peers=peers)
+        if units.get('ok') and len(units.get('entries') or []) < 2:
+            out['missing'].append(f's{slot}: {len(units.get("entries") or [])} case row(s) of the order; '
+                                  f'share_story_cases needs at least two')
+        if not units.get('ok'):
+            out['missing'].append(f's{slot}: the unit table is unreadable ({units.get("why") or "unknown"})')
+        if any((g.get('points') or 0) > 1 for g in goals):
+            out['missing'].append(f's{slot}: the order has more than one goal point')
+        if not peers:
+            out['missing'].append(f's{slot}: no other player\'s fresh caseready announcement for the order')
+    out['missing'] = sorted(set(out['missing']))
+    return out
 
 
 def diagnose_timers(data, mission, ready, census_row):
@@ -413,7 +583,9 @@ def run():
                 out[slot] = read_slot(slot)
             except Exception as error:
                 out[slot] = dict(error=repr(error)[-300:], timers=dict(ok=False, why='reader failed'),
-                                 orders=dict(ok=False, why='reader failed', entries={}))
+                                 orders=dict(ok=False, why='reader failed', entries={}),
+                                 units=dict(ok=False, why='reader failed', entries=[]),
+                                 cargo=dict(ok=False, why='reader failed', entries=[]))
         return out
 
     def census_evidence(views=None, data=None):
@@ -433,6 +605,55 @@ def run():
                                                kinds=sorted({e.get('kind') for e in (v.get('events') or [])}),
                                                error=v.get('error'))
                               for slot, v in views.items()}
+        return evidence
+
+    def policy_rules():
+        """The server's rules, read-only (GET /coop/policy): story_cases tells whether any caseready can be expected."""
+        try:
+            policy = live.http('GET', '/coop/policy')
+        except Exception as error:
+            return dict(error=repr(error)[-300:]), {}
+        if not isinstance(policy, dict):
+            return dict(error=f'unexpected policy answer {type(policy).__name__}'), {}
+        rules = {}
+        for item in policy.get('settings') or []:
+            if isinstance(item, dict) and item.get('key') is not None:
+                rules[str(item['key'])] = item.get('value')
+        return policy, rules
+
+    def read_goal(slot):
+        """`puppet.cargo goal` (read-only): the order's delivery point and how many points it has, in the mod's log."""
+        mark = len(texts[slot])
+        try:
+            live.ds(slot, 'cmd', 'puppet.cargo', 'goal', str(mission))
+        except Exception:
+            pass   # an unreadable goal is evidence, never a failed premise
+        pump(slot)
+        return goal_rows(texts[slot][mark:], mission)
+
+    def stage_evidence(data=None, views=None, read_goal_now=True):
+        """Bounded, read-only evidence for a missing countdown or admission: both timer/case views and the story roster."""
+        data = snapshot() if data is None else data
+        policy, rules = policy_rules()
+        if read_goal_now:
+            for slot in (0, 1):
+                read_goal(slot)
+        views = read_views(live) if views is None else views
+        evidence = census_evidence(views, data)
+        prereq = share_prerequisites(data, views, texts, mission, rules)
+        for slot in (0, 1):
+            row = data.get(slot) or {}
+            evidence[f's{slot}'].update(
+                units=row.get('units'), cargo=row.get('cargo'),
+                stage_lines=stage_lines(texts[slot]),
+                goals=goal_rows(texts[slot], mission),
+                under_way=under_way(texts[slot], mission))
+        evidence['native_timer_start'] = NATIVE_START
+        evidence['share_story_cases'] = prereq
+        # Only the rules this evidence needs, never the policy's player names.
+        rules_seen = {key: rules[key] for key in ('cargo', 'story_cases', 'story_finish', 'story_early_finish')
+                      if key in rules}
+        evidence['policy'] = rules_seen if rules_seen or not policy.get('error') else dict(error=policy['error'])
         return evidence
 
     try:
@@ -470,7 +691,7 @@ def run():
         first = snapshot()
         for slot in (0, 1):
             live.require(f'order_table_readable_s{slot}', bool((first[slot].get('orders') or {}).get('ok')))
-        report['census_before'] = census_evidence(data=first)
+        report['census_before'] = stage_evidence(data=first)
 
         decision = start_decision(first[0], first[1], mission)
         if decision['action'] == 'skip':
@@ -531,14 +752,24 @@ def run():
             out = {slot: diagnose_timers(data[slot], mission, ready[slot], census(texts[slot])) for slot in (0, 1)}
             report['timer_diagnosis'] = out
             bad = next(row for row in out.values() if not row['ok'])
-            raise SkipPremise(bad['kind'], bad['why'], census_evidence(data=data))
+            raise SkipPremise(bad['kind'], bad['why'], stage_evidence(data=data))
         live.check('timers_read_s0', diagnosed[0]['ok'])
         live.check('timers_read_s1', diagnosed[1]['ok'])
         leader_timer, follower_timer = diagnosed[0]['timer'], diagnosed[1]['timer']
         report['timer_pair'] = dict(leader=leader_timer, follower=follower_timer)
         live.check('timers_same_order', leader_timer.get('mission') == follower_timer.get('mission')
                    and leader_timer.get('id') == follower_timer.get('id'))
-        live.check('timers_running_both', leader_timer.get('state') == 0 and follower_timer.get('state') == 0)
+        # A timer object is created with the order but its countdown starts only when the order's mission graph runs
+        # StartMissionEventTimer. The lab start request leaves it StandBy (elapsed 0); that is a missing native stage,
+        # not a timer pair to compare, and no write may start it. Record the bounded read-only evidence and skip.
+        stage_data = snapshot()
+        stage = timer_stage(stage_data, mission)
+        report['timer_stage'] = stage
+        if not all(row['running'] for row in stage.values()):
+            evidence = stage_evidence(data=stage_data)
+            kind, why = stage_verdict(stage, evidence)
+            raise SkipPremise(kind, why, evidence)
+        live.check('timers_running_both', all(row['running'] for row in stage.values()))
 
         # The server's admission, in both directions.
         def both_admitted():
@@ -560,13 +791,15 @@ def run():
             errors = [f's{slot}: {v["error"]}' for slot, v in views.items() if v.get('error')]
             if errors:
                 raise RuntimeError('GET /coop/events failed: ' + '; '.join(errors))
+            evidence = stage_evidence(views=views, data=views_data)
             if any(not v.get('orders') for v in views.values()):
                 raise SkipPremise('server_rule_cargo_off',
-                                  'the server does not hand out order events (GET /coop/events orders=false)',
-                                  census_evidence(views, views_data))
-            raise SkipPremise('server_admission_absent',
-                              'both timers exist but the server hands the other copy no fresh timer event',
-                              census_evidence(views, views_data))
+                                  'the server does not hand out order events (GET /coop/events orders=false)', evidence)
+            why = 'both timers exist but the server hands the other copy no fresh timer event'
+            missing = (evidence.get('share_story_cases') or {}).get('missing') or []
+            if missing:
+                why += '; share_story_cases is not satisfied: ' + '; '.join(missing)
+            raise SkipPremise('server_admission_absent', why, evidence)
         report['server_admission'] = dict(s0={k: admitted['s0'][k] for k in ('party', 'age', 'data', 'key')},
                                           s1={k: admitted['s1'][k] for k in ('party', 'age', 'data', 'key')})
         live.check('server_timer_admitted_s0', admitted['s0']['ok'])

@@ -10,9 +10,14 @@ Prints one JSON document:
   orders:  the static order table (mission system +0x108): every entry with a native mission id, its state,
            result, flags, display number and category; --mission keeps just that id (the smoke's use),
            --all-orders keeps every entry (otherwise only the requested id is printed).
+  units:   with --mission, the unit delivery table rows of that order (its cases): unit, state and the number of rows
+           the game holds (the "at least two cases" a shared story order needs).
+  cargo:   with --mission, the cargo manager's records of that order: unit, delivery point, kind, live and position
+           (bounded: the first 2048 records, the same bound missions.py uses).
 
-Offsets: mod/ordertimers.h (timer manager, timer fields and the two vtables) and mod/orders.h /
-mod/gamelayout.h (DSMissionSystem slot, the 0xa0-byte order records). Read-only: OpenProcess with
+Offsets: mod/ordertimers.h (timer manager, timer fields and the two vtables), mod/orders.h / mod/gamelayout.h
+(DSMissionSystem slot, the 0xa0-byte order records, the 0x38-byte unit rows) and mod/cargo.h / game_offsets.md
+(the cargo manager and its 0x240-byte records). Read-only: OpenProcess with
 PROCESS_VM_READ|PROCESS_QUERY_INFORMATION; no write is ever made. The decoders take a reader so their
 failure cases can be tested without Windows.
 """
@@ -43,6 +48,23 @@ RESOURCE_DISPLAY, RESOURCE_CATEGORY = 0x40, 0x46
 ORDER_STATES = {1: 'Available', 2: 'Ready', 4: 'Progress', 8: 'Failed', 16: 'Success', 32: 'Cancel',
                 64: 'NotAvailable', 128: 'Returned', 256: 'Used', 512: 'Missing', 1024: 'Consign',
                 2048: 'CompleteAutomation'}
+# mod/orders.h readUnits and missions.py: the unit table at DSMissionSystem+0x18: row pointers at +8, the capacity
+# (i32) at +0x14, 0x38-byte rows (hash u32 @0, key u64 @8, state u16 @0x18). The key's low part is the mission and
+# bits 48..53 the unit, the same split the mod uses. This is the game's case roster for an order.
+UNITS, UNIT_ROWS, UNIT_CAPACITY = 0x18, 0x08, 0x14
+UNIT_ROW, UNIT_HASH, UNIT_KEY, UNIT_STATE = 0x38, 0x00, 0x08, 0x18
+UNIT_LIMIT = 65536
+MISSION_MASK = 0xffc0ffffffffffff
+UNIT_STATES = {1: 'NotDelivered', 2: 'Delivered'}
+# mod/cargo.h and game_offsets.md: DSBaggage2Manager = *(image+0x7bf4968), i32 record count at +0x46d330, the record
+# pointers at +0x46d338, records 0x240 bytes (mission u64 @0xb0, unit u8 @0xdc, delivery point i32 @0xa0, kind u8 @0x20,
+# live u8 @0x21, flags u32 @0x204, position 3 doubles @0x38). bounded to the record count missions.py also reads.
+CARGO_MANAGER = 0x7bf4968
+CARGO_COUNT, CARGO_ARRAY = 0x46d330, 0x46d338
+CARGO_RECORD = 0x240
+CARGO_MISSION, CARGO_UNIT, CARGO_POINT = 0xb0, 0xdc, 0xa0
+CARGO_KIND, CARGO_LIVE, CARGO_FLAGS, CARGO_POS = 0x20, 0x21, 0x204, 0x38
+CARGO_LIMIT = 2048
 MAX_TIMERS = 512
 MOST_MISSION = (1 << 32) - 1
 MOST_ID = (1 << 20) - 1
@@ -127,6 +149,121 @@ def read_timers(read, base):
     return out
 
 
+def read_units(read, base, mission=None):
+    """The mission system's unit delivery table for MISSION (or every row with mission=None): the game's case roster.
+
+    The rows are the game's story units (mod/orders.h Unit): a unit whose state is not Delivered is one the order still
+    expects, so two or more rows are the "at least two cases" a shared story order needs. A missing table is not an
+    error (an order with no units), an unreadable one is reported by `ok=False` and `why`."""
+    out = dict(ok=False, why='', capacity=0, rows=0, unreadable=0, entries=[])
+    try:
+        system = pointer(read, base + MISSION_SYSTEM)
+    except (OSError, ValueError, struct.error):
+        system = 0
+    if not system:
+        out['why'] = 'no mission system'
+        return out
+    try:
+        table = pointer(read, system + UNITS)
+        if not table:
+            out['ok'] = True
+            return out
+        rows = pointer(read, table + UNIT_ROWS)
+        capacity = unpack(read, table + UNIT_CAPACITY, '<I')[0]
+    except (OSError, ValueError, struct.error):
+        out['why'] = 'unit table unreadable'
+        return out
+    if not capacity:
+        out['ok'] = True
+        return out
+    if capacity > UNIT_LIMIT:
+        out['why'] = f'invalid unit table capacity {capacity}'
+        return out
+    if not rows:
+        out['why'] = 'unit table unreadable'
+        return out
+    try:
+        blob = read(rows, capacity * UNIT_ROW)
+    except (OSError, ValueError, struct.error):
+        out['why'] = 'unit table unreadable'
+        return out
+    if len(blob) != capacity * UNIT_ROW:
+        out['why'] = 'unit table unreadable'
+        return out
+    out['ok'], out['capacity'] = True, capacity
+    for i in range(capacity):
+        at = i * UNIT_ROW
+        if struct.unpack_from('<I', blob, at + UNIT_HASH)[0] == 0:
+            continue
+        key = struct.unpack_from('<Q', blob, at + UNIT_KEY)[0]
+        mid = key & MISSION_MASK
+        if mission is not None and mid != int(mission):
+            continue
+        state = struct.unpack_from('<H', blob, at + UNIT_STATE)[0]
+        out['entries'].append(dict(mission=mid, unit=(key >> 48) & 0x3f, state=state,
+                                   state_name=UNIT_STATES.get(state, str(state))))
+    out['rows'] = len(out['entries'])
+    return out
+
+
+def read_cargo(read, base, mission=None):
+    """The cargo manager's records of MISSION (or every mission record with mission=None), read-only and bounded.
+
+    An order's cargo record carries the mission (+0xb0) and its unit (+0xdc); the delivery point (+0xa0) is the point
+    the case belongs to. `count` is the manager's record count, `read` how many records this call looked at. A record
+    that vanishes between the pointer read and the record read is counted in `unreadable`, never guessed."""
+    out = dict(ok=False, why='', count=0, read=0, unreadable=0, truncated=False, entries=[])
+    try:
+        manager = pointer(read, base + CARGO_MANAGER)
+    except (OSError, ValueError, struct.error):
+        manager = 0
+    if not manager:
+        out['why'] = 'no cargo manager'
+        return out
+    try:
+        count = unpack(read, manager + CARGO_COUNT, '<i')[0]
+        array = pointer(read, manager + CARGO_ARRAY)
+    except (OSError, ValueError, struct.error):
+        out['why'] = 'cargo manager unreadable'
+        return out
+    if not 0 <= count <= CARGO_LIMIT * 1024:
+        out['why'] = f'invalid cargo record count {count}'
+        return out
+    if count and not array:
+        out['why'] = 'cargo record array unreadable'
+        return out
+    out['ok'], out['count'] = True, count
+    limit = min(count, CARGO_LIMIT)
+    out['read'], out['truncated'] = limit, limit != count
+    for i in range(limit):
+        try:
+            record = pointer(read, array + 8 * i)
+        except (OSError, ValueError, struct.error):
+            out['unreadable'] += 1
+            continue
+        if not record:
+            continue
+        try:
+            raw = read(record, CARGO_RECORD)
+        except (OSError, ValueError, struct.error):
+            out['unreadable'] += 1
+            continue
+        if len(raw) != CARGO_RECORD:
+            out['unreadable'] += 1
+            continue
+        mid = struct.unpack_from('<Q', raw, CARGO_MISSION)[0]
+        if not mid or (mission is not None and mid != int(mission)):
+            continue
+        try:
+            at = list(struct.unpack_from('<3d', raw, CARGO_POS))
+        except struct.error:
+            at = None
+        out['entries'].append(dict(mission=mid, unit=raw[CARGO_UNIT], point=struct.unpack_from('<i', raw, CARGO_POINT)[0],
+                                   kind=raw[CARGO_KIND], live=bool(raw[CARGO_LIVE] & 1),
+                                   flags=struct.unpack_from('<I', raw, CARGO_FLAGS)[0], at=at))
+    return out
+
+
 def read_orders(read, base, missions=None, all_orders=False):
     """The static order table: ok, why, total, entries {HEX: {id,state,result,flags,display,category}}.
 
@@ -198,6 +335,9 @@ def main(argv=None):
         payload['timers'] = read_timers(process.read, process.base)
         payload['orders'] = read_orders(process.read, process.base, [mission] if mission is not None else None,
                                         args.all_orders)
+        if mission is not None:
+            payload['units'] = read_units(process.read, process.base, mission)
+            payload['cargo'] = read_cargo(process.read, process.base, mission)
         print(json.dumps(payload))
     finally:
         process.close()
