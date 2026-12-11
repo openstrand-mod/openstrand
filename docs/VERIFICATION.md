@@ -781,6 +781,15 @@ switched the vote off for that scene. The mod's work in the pause menu ran in sc
 found that the player whose vote decides did not leave when the mod closed his pause page first; since then the deciding press
 skips by itself, and the rerun passed (both left within 14 s). Unknown: more than two players, `host` and `each` in a real game, a controller, a real network, a late joiner, other orders, credits and episode ends.
 
+### Cuff order visibility
+
+**2026-12-11, live, two copies on one PC, Episode 3 save.** Both games started standard order 445 (native key
+226007). The leader used the lab toggle that calls the native setter. Both games' hidden bit changed to 1
+and back to 0 after the leader showed the order. The authenticated server response delivered the event to
+the visitor and omitted it for the sender. Invalid key and value each returned 400. Both copies passed
+isolation and fault checks, and the original saves matched. The cuff menu binding and map marker refresh
+remain open. The rate-limit check needed a shorter request batch to fit the server's window.
+
 ### Shared order timers
 
 **2026-12-11, live, two copies on one PC.** Both games started Order 38 (native record 270) through the

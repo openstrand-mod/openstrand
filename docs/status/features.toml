@@ -235,9 +235,9 @@ variant = ["shared"]
 area = "story"
 keys = ["order_hide", "order_hide_apply"]
 status = "In development"
-record = "docs/reference/features/order-hide.md#live-checks"
+record = "docs/VERIFICATION.md#cuff-order-visibility"
 next = "live-test"
-task = "Hide an order in one game's cuff list and check the other's follows with order_hide_apply on (the setter 0x143344CE0 and the marker refresh); the reading, saying and follow rules are tested without a game, the setter has not been called in one."
+task = "Verify the cuff menu input binding and marker refresh. A two-copy live check used the native lab setter to hide then show standard order 445 and observed both games and the server."
 test = "Setup: two players on one group server with the same sub order under way, order_hide_apply on in the second. Do: hide the order in the first game's cuff. Expect: `ORDERHIDE hid order` in the second and the order gone from its list, markers gone; show it again and it returns."
 needs = "two-pcs"
 
