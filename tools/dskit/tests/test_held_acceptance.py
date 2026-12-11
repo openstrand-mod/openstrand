@@ -1,0 +1,221 @@
+"""Game-free tests for the E5 held film-prop acceptance: its plan, its exact prop table and the read-only reader.
+
+The live run is not made here. These tests prove that the smoke asks for the right settings (apply on the receiver
+only), that its expected film-prop paths agree with mod/held.cpp, that a tool with no film prop is reported instead of
+substituted, and that held_read.py's pure classification/summary and its memory walk report per-hand identity.
+"""
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import types
+import unittest
+
+ROOT = Path(__file__).resolve().parents[3]
+KIT = ROOT / 'tools' / 'dskit' / 'kit'
+TESTS = ROOT / 'tools' / 'dskit' / 'tests'
+
+
+def offline_env():
+    return {k: v for k, v in os.environ.items()
+            if not k.startswith(('COOP_', 'LAB_', 'DS_')) and k not in ('W', 'T', 'EV')}
+
+
+def load_held_smoke():
+    """Import the smoke's pure functions without entry()/group_live (its module top parses argv for the live command)."""
+    fake_entry = types.ModuleType('feature_smoke')
+    fake_entry.entry = lambda *a, **k: None
+    fake_live = types.ModuleType('group_live')
+    fake_live.Live = object
+    fake_live.until = lambda *a, **k: None
+    saved = {name: sys.modules.get(name) for name in ('feature_smoke', 'group_live')}
+    sys.modules['feature_smoke'], sys.modules['group_live'] = fake_entry, fake_live
+    try:
+        spec = importlib.util.spec_from_file_location('held_smoke_under_test', KIT / 'held_smoke.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    finally:
+        for name, old in saved.items():
+            if old is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = old
+
+
+def load_held_read():
+    spec = importlib.util.spec_from_file_location('held_read_under_test', KIT / 'held_read.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class Plan(unittest.TestCase):
+    def test_plan_applies_the_setting_on_the_receiver_only(self):
+        with tempfile.TemporaryDirectory() as folder:
+            r = subprocess.run([sys.executable, '-B', str(KIT / 'held_smoke.py'), 'example', '--dry'],
+                               env=offline_env(), cwd=folder, capture_output=True, text=True, timeout=20)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            plan = json.loads(r.stdout)
+            self.assertEqual(plan['feature'], 'held')
+            self.assertEqual(plan['baseline'], 'ep3-28h')
+            self.assertIn('others_held_apply', plan['config_keys'])
+            self.assertIn('others_held', plan['config_keys'])
+            self.assertTrue(any('others_held_apply=slot == receiver' in c for c in plan['configuration']))
+            stages = plan['stages']
+            self.assertEqual(sorted(stages), sorted(['draw', 'identity', 'cleanup', 'clean']))
+            for name in ('sender_transport_readback', 'receiver_made_prop', 'receiver_hung_prop',
+                         'prop_right_hand_exact', 'prop_helper_is_hand', 'prop_visible',
+                         'prop_near_verified_joint', 'apply_off_control_no_prop', 'apply_off_control_logged',
+                         'cleanup_prop_removed'):
+                self.assertIn(repr(name), plan['assertions'])
+            self.assertFalse(plan['live_verified'])
+
+    def test_default_sender_pad_is_the_documented_handgun_wheel_recipe(self):
+        smoke = load_held_smoke()
+        self.assertEqual(smoke.sender_pad({}), ['key 1 1000', 'key 1 2000 mouse 3000 2400',
+                                                'key 1+LMB 300 mouse 3000 2400', 'key 1 300 mouse 3000 2400',
+                                                'wait 1500'])
+        self.assertEqual(smoke.sender_pad({'HELD_SENDER_PAD': 'key 2 1000 | wait 500'}), ['key 2 1000', 'wait 500'])
+
+
+class Props(unittest.TestCase):
+    def test_exact_paths_agree_with_the_mod_table_and_tools_stay_unsupported(self):
+        smoke = load_held_smoke()
+        source = (ROOT / 'mod' / 'held.cpp').read_text()
+        props = dict(re.findall(r'\{"w_([a-z_0-9]+)","(ds/entities/cinematics/[^"]+)"', source))
+        cores = re.findall(r'\{"([a-z_0-9]+)",Class::(\w+),(Prop\w+),(true|false)\}', source)
+        self.assertGreaterEqual(len(props), 8)
+        self.assertGreaterEqual(len(cores), 20)
+        for item, path in smoke.EXACT_PROPS.items():
+            core = next((c for c in cores if c[0] == item), None)
+            self.assertIsNotNone(core, item)
+            self.assertNotEqual(core[2], 'PropNone', item)
+            self.assertIn(path, props.values(), item)
+        # A tool without an exact prop: the mod's table says PropNone and the smoke reports it, never substitutes.
+        tool = next(c for c in cores if c[0] == 'ladder')
+        self.assertEqual(tool[2], 'PropNone')
+        self.assertIsNone(smoke.expected_prop('ladder', 'tool'))
+        # The documented class fallback still gives a gun for an unlisted gun and a grenade for an unlisted grenade.
+        self.assertEqual(smoke.expected_prop('cliff_rifle', 'long gun'), smoke.EXACT_PROPS['assault_rifle'])
+        self.assertEqual(smoke.expected_prop('some_grenade', 'grenade'), smoke.EXACT_PROPS['grenade'])
+
+    def test_transport_and_gearbody_lines(self):
+        smoke = load_held_smoke()
+        log = 'HELD sending right hand_gun (handgun) left - \nHELD sending right ladder (tool) left - \n'
+        self.assertEqual(smoke.parse_sending(log), ('ladder', 'tool'))
+        self.assertEqual(smoke.parse_sending('nothing'), None)
+        rows = 'GEARBODY player 201 body 123456\nGEARBODY player 202 body 0\n'
+        self.assertEqual(smoke.parse_garment(rows, 201), 123456)
+        self.assertEqual(smoke.parse_garment(rows, 202), 0)
+        self.assertEqual(smoke.parse_garment(rows, 203), 0)
+
+
+class Reader(unittest.TestCase):
+    def test_hand_and_prop_classification(self):
+        reader = load_held_read()
+        for helper, hand in (('MTP_R_Hand_a', 'right'), ('MTP_R_Hand_c', 'right'), ('MTP_L_Hand_b', 'left'),
+                             ('MTP_L_Hand_d', 'none'), ('HLP_WeaponAsr2', 'none'), ('MTP_R_Hand_', 'none'), ('', 'none')):
+            self.assertEqual(reader.hand_of(helper), hand, helper)
+        self.assertTrue(reader.is_film_prop('ds/entities/cinematics/demo_hag2_main_def'))
+        self.assertFalse(reader.is_film_prop('ds/entities/weapons/hand_gun'))
+        self.assertFalse(reader.is_film_prop(''))
+
+    def test_summary_reports_each_hand_and_no_unhanded_substitute(self):
+        reader = load_held_read()
+        rows = [
+            dict(entity='0x10', hand='right', helper='MTP_R_Hand_a', visible=True,
+                 path='ds/entities/cinematics/demo_hag2_main_def', offset_m=0.0, dist_m=1.0),
+            dict(entity='0x20', hand='left', helper='MTP_L_Hand_a', visible=True,
+                 path='ds/entities/cinematics/demo_grfl_main_def', offset_m=0.1, dist_m=1.1),
+            dict(entity='0x30', hand='none', helper='HLP_WeaponAsr2', visible=True,
+                 path='ds/entities/cinematics/demo_apv_asr2_main_def_v04_def', offset_m=None, dist_m=1.0),
+            dict(entity='0x40', hand='right', helper='MTP_R_Hand_a', visible=False,
+                 path='ds/entities/weapons/hand_gun', offset_m=None, dist_m=1.0),
+        ]
+        out = reader.summarise(rows)
+        self.assertEqual(out['count'], 3)
+        self.assertEqual(out['right']['entity'], '0x10')
+        self.assertEqual(out['left']['entity'], '0x20')
+        self.assertEqual(out['unhanded'], 1)
+        self.assertEqual([r['entity'] for r in out['props']], ['0x10', '0x20', '0x30'])
+
+    def test_memory_walk_reads_resource_helper_flags_and_offset(self):
+        reader = load_held_read()
+        # A fake flat memory: body 0x1000 with two children; a film prop 0x2000 on MTP_R_Hand_a and a weapon 0x2100.
+        mem, base = {}, 0x1000
+        def put(at, raw):
+            mem[at] = raw
+        def u64(at, value):
+            put(at, value.to_bytes(8, 'little'))
+        import struct
+        def cstr(at, text):
+            put(at, text.encode() + b'\0')
+        u64(0x1000 + reader.ENTITY_FIRST_CHILD, 0x2000)
+        u64(0x2000 + reader.ENTITY_NEXT_SIBLING, 0x2100)
+        u64(0x2100 + reader.ENTITY_NEXT_SIBLING, 0)
+        # Body position (0,0,0); prop at (0.2, 0.3, 1.2); the weapon further out (4, 0, 0).
+        put(0x1000 + reader.ENTITY_POSITION, struct.pack('<3d', 0.0, 0.0, 0.0))
+        put(0x2000 + reader.ENTITY_POSITION, struct.pack('<3d', 0.2, 0.3, 1.2))
+        put(0x2100 + reader.ENTITY_POSITION, struct.pack('<3d', 4.0, 0.0, 0.0))
+        # The prop: visible, a hand helper mover with its local matrix 0.05 m out, and a cinematic resource path.
+        u64(0x2000 + reader.ENTITY_FLAGS, 2)
+        u64(0x2000 + reader.ENTITY_MOVER, 0x3000)
+        u64(0x3000 + reader.HELPER_NAME, 0x3010); cstr(0x3010, 'MTP_R_Hand_a')
+        matrix = [1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0, 0, 0.03, 0.04, 0.0, 1.0]
+        put(0x3000 + reader.LOCAL_MATRIX, struct.pack('<16f', *matrix))
+        u64(0x2000 + reader.RESOURCE_REF, 0x3100); u64(0x3100, 0x3200); u64(0x3200, 0x3300)
+        cstr(0x3300, 'ds/entities/cinematics/demo_hag2_main_def')
+        # The weapon child: not a film prop, no hand helper, and its resource path is not cinematics.
+        u64(0x2100 + reader.ENTITY_FLAGS, 2)
+        u64(0x2100 + reader.RESOURCE_REF, 0x3400); u64(0x3400, 0x3500); u64(0x3500, 0x3600)
+        cstr(0x3600, 'ds/entities/weapons/hand_gun')
+
+        class Fake(reader.Proc):
+            def __init__(self): pass
+            def read(self, address, size):
+                raw = mem.get(address)
+                return raw[:size].ljust(size, b'\0') if raw is not None else None
+            def u64(self, address):
+                raw = self.read(address, 8)
+                return None if raw is None else int.from_bytes(raw, 'little')
+            def cstr(self, address, limit):
+                raw = mem.get(address)
+                if raw is None: return ''
+                end = raw.find(b'\0')
+                text = raw if end < 0 else raw[:end]
+                return text.decode('ascii') if text and all(32 <= c < 127 for c in text) else ''
+            def doubles(self, address, n):
+                raw = self.read(address, 8 * n)
+                return None if raw is None else list(struct.unpack('<' + 'd' * n, raw))
+            def floats(self, address, n):
+                raw = self.read(address, 4 * n)
+                return None if raw is None else list(struct.unpack('<' + 'f' * n, raw))
+
+        out = reader.props(Fake(), 0x1000)
+        self.assertEqual(out['count'], 1)
+        right = out['right']
+        self.assertEqual(right['helper'], 'MTP_R_Hand_a')
+        self.assertEqual(right['hand'], 'right')
+        self.assertTrue(right['visible'])
+        self.assertEqual(right['path'], 'ds/entities/cinematics/demo_hag2_main_def')
+        self.assertAlmostEqual(right['offset_m'], 0.05, places=4)
+        self.assertAlmostEqual(right['dist_m'], 1.253, places=3)
+
+
+class Registration(unittest.TestCase):
+    def test_registered_in_the_kit(self):
+        dskit = (KIT / 'dskit').read_text()
+        self.assertIn('[held]="held_smoke.py 9hl"', dskit)
+        self.assertIn(' held ', re.search(r'FEATURE_SMOKES="([^"]*)"', dskit).group(1))
+        source = (KIT / 'held_smoke.py').read_text()
+        self.assertIn('runtime.cleanup(mods, originals, check)', source)
+        self.assertNotRegex(source, r"ds\([^\n]*['\"]shot['\"]")
+
+
+if __name__ == '__main__':
+    unittest.main()

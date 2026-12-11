@@ -1018,6 +1018,7 @@ class GroupBatch(unittest.TestCase):
                           'refusal_bad_key_400', 'refusal_bad_value_400', 'refusal_flood_429', 'alive'),
             'settingmatch': ('setting_match', 'both_shown', 'warnings_both_ways', 'difficulty_values_differ',
                              'server_relay_s0', 'subtitle_no_replay_while_off', 'alive'),
+            'held': ('others_held_apply', 'sender_transport_readback', 'receiver_made_prop', 'receiver_hung_prop', 'receiver_body_found', 'prop_right_hand_exact', 'prop_helper_is_hand', 'prop_visible', 'prop_near_verified_joint', 'apply_off_control_no_prop', 'apply_off_control_logged', 'cleanup_prop_removed', 'alive'),
             'looks': ('others_looks', 'looks_gate_on', 'receiver_head_copies_found', 'receiver_values_present',
                       'receiver_values_changed', 'no_local_colour_overwrite', 'receiver_matches_sender',
                       'receiver_values_held', 'alive'),

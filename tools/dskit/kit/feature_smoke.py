@@ -99,6 +99,7 @@ FEATURES = {
     'crowd': ('others', 'Stand-in players around two real games: every one drawn with its name, no game stops, group features used at once.'),
     'collide': ('others_collision', 'The capsule on the other body holds the keeper height (no Climb), fails to let the porter climb or pass through, and leaves no capsule behind when the body goes.'),
     'soundsync': ('others_sound_apply', 'Two copies 6 m apart with others_sound_apply on and others_voice_apply off: s0 walks on open ground while s1 stands still; s0 observes and sends proven seeded footstep/foley sounds, s1 mirrors the exact matched event(s) with zero echo and zero unapproved IDs, both run a read-only voice census, and s1 stops playing when s0 moves past 100 m.'),
+    'held': ('others_held_apply', 'Receiver-only: the sender draws the anti-BT handgun with the exact weapon-wheel pad; the receiver logs the HELD transport readback and makes/hangs the film prop; held_read.py must name the exact film-prop path on MTP_R_Hand_a with a small local offset, the apply-off copy must draw none yet log the would-draw line, and moving the sender away must remove the prop. A tool with no film prop is reported exactly, never substituted.'),
     'looks': ('others_looks', 'Two copies wearing two distinct equipped cap/glasses colours exchange looks and apply distinct, persistent receiver head-item values without memory mutation; a missing or identical accessory setup is reported as a read-only census and a skip.'),
 }
 # Smokes written on group_live.Live for the live-proof backlog (backlog.json): plan() adds group_live's shared setup to theirs.
@@ -106,7 +107,7 @@ BACKLOG_SMOKES = {'groupscan', 'groupfootpaths', 'groupvoidouts', 'grouptogether
                   'playerstats', 'routepub', 'serverrules', 'dashboard', 'bugmarks', 'playerkeys', 'crowd', 'collide', 'soundsync'}
 # Smokes that take a picture for the record (never judged: no check reads it).
 RECORD_SHOTS = {'handprompt', 'vehicles2', 'lockers', 'bosses', 'hostile', 'cutvote'}   # lockers: only in its LOCKER_DISCOVER=1 mode
-GROUP_BATCH = {'settingmatch', 'shelfmoves', 'orderhide', 'fights2', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'convoytraps', 'mulesam', 'cutvote', 'caseledger', 'storyledger', 'ledgerstorage', 'ledgerdeath', 'handprompt', 'ledgerplaces', 'ordertimers', 'looks'}
+GROUP_BATCH = {'held', 'settingmatch', 'shelfmoves', 'orderhide', 'fights2', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'convoytraps', 'mulesam', 'cutvote', 'caseledger', 'storyledger', 'ledgerstorage', 'ledgerdeath', 'handprompt', 'ledgerplaces', 'ordertimers', 'looks'}
 # Save baselines other than ep3-28h (savebase.py arguments after the slot). bosses: candidate checkpoints of the `full` baseline,
 # tried in turn (BOSSES_SAVE, comma-separated, at most three): quicksave21 (order 68, the black-screen checkpoint
 # between Port Knot's terminal and the beach), then quicksave22 (order 69, M650Beach) with the walk-forward trigger.

@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""E5 acceptance: receiver-only `others_held_apply` draws the held item's film prop on the right hand.
+
+Two group-play copies on one loopback openstrand-server (friends rules), both with `others_gear` and `others_held` on.
+Only s1 has `others_held_apply` on (the receiver); s0 is the apply-off control for the same wire. The sender draws the
+anti-BT handgun through the kit's existing exact weapon-wheel recipe (`key 1`, `mouse 3000 2400`, `key 1+LMB`), and the
+receiver's own log lines are the transport readback (`HELD sending right ITEM (CLASS)` on the sender,
+`HELD player ID right: making PROPROP` / `PROPROP is in the hand` on the receiver).
+
+Read-only receiver evidence: `held_read.py props BODY` walks the receiver's body of the sender and reports every direct
+child whose resource path is a cutscene prop (`ds/entities/cinematics/`), its hand helper from its mover
+(`MTP_R_Hand_a` / `MTP_L_Hand_a`), visibility, world position and its local offset from that verified hand helper. The
+expected prop is the exact one from `held.cpp`'s table when the item is one of the eight models with a film prop;
+otherwise the class prop the mod documents (a gun for a gun, a grenade for a grenade). A tool with no film prop (ladder,
+builder, coating spray, strand, ...) is REPORTED as the exact unsupported item/class and the prop checks are skipped: no
+other path is substituted. `HELD_SENDER_PAD` (pipe-separated pad lines) changes the draw for an item whose wheel
+position is known.
+
+Stages:
+  draw     both copies draw the handgun (existing exact wheel recipe); hard: the sender logs the transport readback.
+  identity s1 must log the prop being made and hung; `held_read.py` must find the exact film-prop path on the right hand
+           helper, visible, with its local offset from the helper within 1.5 m and its world position within 2 m of the
+           body. The same check on s0 (apply off) must find none and s0's log must say `would draw; others_held_apply is
+           off`. An unsupported item is recorded (not substituted), and its prop checks are skips.
+  cleanup  the sender moves far away (existing exact `puppet.ride goto` staging); s1 must stop listing his body and its
+           body must hold no film prop. Recorded with the exact reason when the move or the relay does not get there.
+The standard ending stops both recorded games, checks crash records, restores configs and verifies both slots and the
+real saves.
+"""
+from feature_smoke import entry
+entry('held', __doc__, __file__)
+import json
+import os
+import re
+import time
+import traceback
+
+from group_live import Live, until
+
+# held.cpp Props: the eight items whose film prop is their own model (ds/entities/cinematics/...).
+EXACT_PROPS = {
+    'assault_rifle': 'ds/entities/cinematics/demo_apv_asr2_main_def_v04_def',
+    'blood_grenade': 'ds/entities/cinematics/demo_grbl_main_def',
+    'electrical_grenade': 'ds/entities/cinematics/demo_grdc_main_def',
+    'grenade': 'ds/entities/cinematics/demo_grfl_main_def',
+    'smoke_grenade': 'ds/entities/cinematics/demo_grsm_main_def',
+    'multi_rod': 'ds/entities/cinematics/demo_mrod_main_def',
+    'hand_gun': 'ds/entities/cinematics/demo_hag2_main_def',
+    'shot_gun': 'ds/entities/cinematics/demo_shg2_main_def',
+}
+# propFor(..., true): the class fallback the mod actually uses when the item has no exact prop.
+CLASS_PROPS = {
+    'handgun': 'ds/entities/cinematics/demo_hag2_main_def',
+    'maser': 'ds/entities/cinematics/demo_hag2_main_def',
+    'long gun': 'ds/entities/cinematics/demo_apv_asr2_main_def_v04_def',
+    'launcher': 'ds/entities/cinematics/demo_apv_asr2_main_def_v04_def',
+    'grenade': 'ds/entities/cinematics/demo_grfl_main_def',
+}
+# The exact wheel recipe for the anti-BT handgun (docs/bts-carts.md "Weapon wheel").
+DEFAULT_SENDER_PAD = ['key 1 1000', 'key 1 2000 mouse 3000 2400', 'key 1+LMB 300 mouse 3000 2400',
+                      'key 1 300 mouse 3000 2400', 'wait 1500']
+MAX_OFFSET_M = 1.5
+MAX_BODY_DIST_M = 2.0
+AWAY = ('1385.8', '247.3', '150')
+
+
+def expected_prop(item, cls):
+    """The film prop the mod would draw for ITEM/CLASS, or None when the item has none: the exact table first, then the
+    documented class fallback. Never a substitute for a tool."""
+    if item in EXACT_PROPS:
+        return EXACT_PROPS[item]
+    return CLASS_PROPS.get(cls)
+
+
+def sender_pad(env=os.environ):
+    raw = env.get('HELD_SENDER_PAD', '').strip()
+    return [p.strip() for p in raw.split('|') if p.strip()] if raw else list(DEFAULT_SENDER_PAD)
+
+
+def parse_sending(text):
+    """The sender's transport readback: (item, class) of the last `HELD sending right ...` line, or None."""
+    found = re.findall(r'^HELD sending right (\S+) \((\w[\w ]*)\) left ', text, re.M)
+    return found[-1] if found else None
+
+
+def parse_garment(text, player):
+    """The body address `GEARBODY player ID body DEC` of a player, or 0."""
+    found = re.findall(r'^GEARBODY player %d body (\d+)$' % player, text, re.M)
+    return int(found[-1]) if found else 0
+
+
+def run():
+    live = Live('held', __import__('sys').argv[1], 48027)
+    runtime, mods, originals = live.runtime, live.mods, live.originals
+    check, report, ds, log = live.check, live.report, live.ds, live.log
+    sender, receiver = 0, 1
+    sender_id, receiver_id = 201, 202
+
+    def configure(c, slot):
+        c.update(others_gear=True, others_held=True, others_carry=4, others_held_apply=(slot == receiver))
+
+    def pad(slot, lines):
+        return live.pad_done(slot, lines, timeout=60)
+
+    def body_of(slot, player):
+        rows = ds(slot, 'cmd', 'puppet.gear', 'gear', '9')
+        report['gearbody_s%d' % slot] = rows[-400:]
+        return parse_garment(rows, player)
+
+    def props(slot, body):
+        return live.reader(slot, 'held_read.py', 'props', hex(body))
+
+    def shown(slot, mark=0):
+        return until(lambda: re.search(r'OTHERS near 1 connected 1 bodies made 1 shown 1', log(slot)[mark:]), 90, 2)
+
+    report['sender_pad'] = sender_pad()
+    sending = report['sender_transport'] = None
+    try:
+        live.setup(configure)
+        live.require('both_see_each_other', all(shown(s) for s in (sender, receiver)))
+        draw_mark = {s: len(log(s)) for s in (sender, receiver)}
+        empty_mark = {s: len(log(s)) for s in (sender, receiver)}
+
+        with live.stage('draw'):
+            results = [pad(s, sender_pad()) for s in (sender, receiver)]
+            report['draw_pad_results'] = dict((f's{s}', r) for s, r in zip((sender, receiver), results))
+            sending = until(lambda: parse_sending(log(sender)[draw_mark[sender]:]), 30, 1)
+            report['sender_transport'] = sending
+            live.require('sender_transport_readback', bool(sending))
+            item, cls = sending
+            expected = expected_prop(item, cls)
+            report['held_item'] = dict(item=item, cls=cls, expected_prop=expected)
+            if expected is None:
+                report['unsupported_resource'] = dict(
+                    item=item, cls=cls,
+                    resource=('ds/entities/weapons/' + item) if item not in ('other', '-') else item + ' (' + cls + ')',
+                    why='no film prop in held.cpp for this item/class; no path is substituted')
+                live.skip('film_prop_resource', f'{item} ({cls}): no film prop; reported, not substituted')
+
+        if expected is not None:
+            with live.stage('identity'):
+                receiving = until(lambda: re.search(r'^HELD player %d right: making (\S+)' % sender_id,
+                                                    log(receiver)[empty_mark[receiver]:], re.M), 40, 1)
+                hung = until(lambda: re.search(r'^HELD player %d right: (\S+) is in the hand' % sender_id,
+                                               log(receiver)[empty_mark[receiver]:], re.M), 40, 1)
+                report['receiver_lines'] = [l for l in log(receiver)[empty_mark[receiver]:].splitlines()
+                                            if l.startswith('HELD ')][-12:]
+                live.require('receiver_made_prop', bool(receiving))
+                live.require('receiver_hung_prop', bool(hung))
+                body_rx = body_of(receiver, sender_id)
+                report['receiver_body'] = body_rx
+                live.require('receiver_body_found', bool(body_rx))
+                seen = props(receiver, body_rx) if body_rx else {'props': [], 'count': 0}
+                report['receiver_props'] = seen
+                right = seen.get('right') or {}
+                live.check('prop_right_hand_exact', right.get('path') == expected)
+                live.check('prop_helper_is_hand', right.get('helper') == 'MTP_R_Hand_a')
+                live.check('prop_visible', right.get('visible') is True)
+                live.check('prop_near_verified_joint',
+                           right.get('offset_m') is not None and right['offset_m'] <= MAX_OFFSET_M
+                           and right.get('dist_m') is not None and right['dist_m'] <= MAX_BODY_DIST_M)
+                # Apply-off control on the same wire: s0 receives the receiver's held item and logs it, but draws nothing.
+                body_ctl = body_of(sender, receiver_id)
+                control = props(sender, body_ctl) if body_ctl else {'props': [], 'count': 0}
+                report['control_body'] = body_ctl
+                report['control_props'] = control
+                live.check('apply_off_control_no_prop', bool(body_ctl) and control.get('count') == 0)
+                live.check('apply_off_control_logged', bool(re.search(
+                    r'^HELD player %d holds right %s.*would draw; others_held_apply is off' % (receiver_id, re.escape(item)),
+                    log(sender)[draw_mark[sender]:], re.M)))
+
+            with live.stage('cleanup'):
+                try:
+                    ds(sender, 'cmd', 'puppet.ride', 'goto', *AWAY)
+                except Exception as error:
+                    report['cleanup_move_error'] = str(error)[-200:]
+                gone = until(lambda: re.search(r'OTHERS near 0 connected 1 bodies made 0 shown 0', log(receiver)[empty_mark[receiver]:]), 60, 2)
+                body_after = body_of(receiver, sender_id)
+                after = props(receiver, body_after) if body_after else {'props': [], 'count': 0}
+                report['cleanup_body_gone'] = bool(gone)
+                report['cleanup_body'] = body_after
+                report['cleanup_props'] = after
+                live.check('cleanup_prop_removed', bool(gone) and after.get('count') == 0)
+
+        with live.stage('clean'):
+            report['alive'] = live.alive()
+            launches = runtime.started or [(s, runtime.active[s]) for s in live.slots]
+            report['no_crash_records'] = all(runtime.no_faults(s, launches) for s in live.slots)
+            live.check('alive', report['alive'])
+            live.check('no_crash_records', report['no_crash_records'])
+    except (Exception, SystemExit, KeyboardInterrupt):
+        live.ok = False
+        report['error'] = traceback.format_exc()[-1600:]
+    finally:
+        runtime.cleanup(mods, originals, check)
+        unsupported = bool(report.get('unsupported_resource'))
+        report['ending'] = runtime.ending
+        report['pass'] = bool(live.ok)
+        report['live_verified'] = bool(live.ok and not unsupported)
+        report['outcome'] = ('skipped' if unsupported else 'passed') if live.ok else 'failed'
+        report['seconds'] = round(time.monotonic() - live.started, 1)
+        print(json.dumps(report, indent=2))
+    return 0 if live.ok else 1
+
+
+if __name__ == '__main__':
+    __import__('sys').exit(run())
