@@ -82,7 +82,7 @@ server authority and any number of players unless the row says otherwise.
 |---|---|---|
 | research, design, code: other players' shots replayed on every screen (the wire payload, the allowed attacks and categories, the bounded replay set and identity checks, capture and replay through the game's bullet creation, the hit drops) | `native/mod/shot_sync.cpp`, `shot_wire.*`, `docs/enemy-sync.md@937adbe` | [`mod/shotrules.h`](mod/shotrules.h), [`mod/shotsync.h`](mod/shotsync.h), [Shot sync](docs/reference/features/shot-sync.md) |
 | research, design: victim-decides damage on the local Sam for hostile mode (the damage message filter, the damage rules, tackle slots) | `native/mod/sam_damage.*`, `partner_tackle.cpp`, `tackle_rules.*@937adbe` | [`mod/samdamage.h`](mod/samdamage.h), [`mod/hostiledmg.h`](mod/hostiledmg.h), [`mod/detour.h`](mod/detour.h) |
-| research, design: throwable and war shell hooks, weapon kinds, replay payload and launcher authority rules | `native/mod/throw_sync.cpp`, `throw_rules.hpp`, `war_gimmicks.cpp`, `war_rules.hpp`, `docs/enemy-sync.md@937adbe` | [`mod/throwrules.h`](mod/throwrules.h), [`mod/game_offsets.md`](mod/game_offsets.md) |
+| research, design: throwable and war shell hooks, weapon kinds, replay payload and launcher authority rules | `native/mod/throw_sync.cpp`, `throw_rules.hpp`, `war_gimmicks.cpp`, `war_rules.hpp`, `docs/enemy-sync.md@937adbe` | [`mod/throwrules.h`](mod/throwrules.h), [`mod/throwsend.h`](mod/throwsend.h), [`mod/throwprops.h`](mod/throwprops.h), [`mod/game_offsets.md`](mod/game_offsets.md) |
 
 ### Vehicles
 
