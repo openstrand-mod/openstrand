@@ -87,6 +87,12 @@ Live 2026-11-22 for a BT catcher (two copies in the Boss Battle replay of the fi
 > regression. Result: passed. Unknown: which opt-in settings the run used; it does not establish replays started in
 > the other players' rooms (`group_replays`), a story BT boss on demand (`group_boss_replays`) or fight hand-off.
 
+**2026-12-11, live, two copies on one PC, Cliff Boss Battle replay.** With one owner and one visitor,
+the native owner applier received a 505-point hit and applied 336.667 damage with group scaling enabled.
+Cliff's life fell from 14,000 to 13,663.333, matching the applier's record. Both copies passed the fault
+and isolation checks, and the original save hashes matched. Higgs and a scaling-off control remain open.
+
+
 <a id="debug-menu"></a>
 ### Debug menu (F7, config `debug_menu` or test mode; 2026-11-22)
 
