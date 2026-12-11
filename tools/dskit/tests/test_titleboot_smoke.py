@@ -419,6 +419,7 @@ class FakeScenariosAndMutants(unittest.TestCase):
         report, code = run_smoke('titleboot', w, env={'TITLEBOOT_SAVE_CHECK': '0'})
         self.assertEqual(code, 0, report.get('error') or {k: v for k, v in report.items() if v is False})
         self.assertTrue(report['pass'])
+        self.assertEqual([c[1] for c in w.calls if c[0] == 'ds' and c[2] == ('launch',)], [1, 0])
         # Documented skip for unpinned room ID -> live_verified stays False, ZERO roomwake writes
         self.assertEqual(report['outcome'], 'skipped')
         self.assertFalse(report['live_verified'])

@@ -750,9 +750,9 @@ def run():
                 live.require(f'checkpoint_loadable_{folder}', info.get('loadable', False))
 
         live.setup(configure, baseline=tuple(cfg['baseline']), launch=False)
-        for slot in (0, 1):
+        # Settle the first loading screen before a second Steam ticket is requested.
+        for slot in (1, 0):
             ds(slot, 'launch')
-        for slot in (0, 1):
             world = live.wait_ui(slot, in_world_gameplay, cfg['world_s'])
             report[f'world_ui_s{slot}'] = (world or ui_now(slot))[:240]
             live.require(f'in_world_s{slot}', bool(world))
