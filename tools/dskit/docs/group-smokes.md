@@ -576,6 +576,18 @@ ArtParts vs partner `body_pod` `LightColor`/`LightIntensity` (`0x4358c509`/`0x38
 `BottomLightColor`/`BottomLightIntensity` (`0x0978e0a1`/`0x2b11751d`), and apply-off controls (`would apply;
 others_gearlooks_apply is off` with zero native writes).
 
+**Control staging and inconclusive controls.** The first snapshots after both copies finish loading are transient, so
+the smoke waits for a stable identified partner body (the expected address, readable, with helper-named gear children)
+and a semantically stable native appearance before the passive baseline and before each distinct control snapshot. Log
+reads are cumulative, so send and would-apply receipts are matched to the settled sender's exact piece, variation and
+variable counts; a row from an earlier load is not treated as this baseline's receipt. Zero native writes and any
+change between two settled views remain failures. A body or appearance that never settles is reported `inconclusive`
+(the game changing on its own while apply is off): the run is neither passed nor called a mod failure, and is never
+reused as a green run. The BB reference is tied to the exact pod guard (`isPodEntity`'s component count/vtable test plus
+`readBb`'s parameter/inventory vtable and owner checks) and reports `pod_guard`, `pod_component_count`,
+`inventory_verified` and the porter's verified loaded `gear_pod`; the inventory pointer at `+0x4d48` is unverified
+(`mod/game_offsets.md`).
+
 **Guarded opt-in receiver verification (`GEARLOOKS_APPLY=1`).** Setting `GEARLOOKS_APPLY=1` (or `receiver`) enables
 `others_gearlooks_apply=True` on `s1` only while keeping `s0` apply-off as a live control on the same wire (`both`
 enables both slots). After confirming `GEARLOOK native calls checked` (skipping cleanly on `GEARLOOK unavailable`), the

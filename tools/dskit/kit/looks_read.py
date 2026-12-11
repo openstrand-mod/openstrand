@@ -78,6 +78,11 @@ BB_PARAMS, BB_STRESS, BB_MAX = 0x54c0, 0x4334, 0xfb0
 BB_POD = 0x4d48
 BB_BLACK, BB_BLACK_MASK = 0x4c81, 0x08   # unverified in game_offsets.md; read passively only
 BB_POD_VTABLE = 0x3da3700
+# The exact guards mod/gearlook.cpp readBb/isPodEntity use before trusting the porter's pod pointer.
+MAX_COMPONENTS = 256        # gear::MaxComponents (mod/gear.h); isPodEntity rejects count > this
+PARAMS_VTABLE = 0x3d7cb10   # game::DSPlayerParamComponent::Vtable (mod/gamelayout.h)
+INVENTORY_VTABLE = 0x3d81a88  # gear::InventoryVtable (mod/gear.h)
+COMPONENT_OWNER = 0x48      # mod/gearlook.h ComponentOwner: a component's back-link to its entity
 BB_LIGHT = {'colour': 0x4358c509, 'intensity': 0x381eb25b}
 BB_BOTTOM = {'colour': 0x0978e0a1, 'intensity': 0x2b11751d}
 BB_PARAM_HASHES = {0x0e31c57a: 'GridMask', 0x79c2f0fa: 'Black', 0x00094f9e: 'FadeRange',
@@ -280,11 +285,12 @@ def f32(p, address):
 
 
 def is_pod(p, entity):
-    """True when a component of ENTITY is a DSBBPodComponent (mod/gearlook.cpp isPodEntity)."""
+    """True when a component of ENTITY is a DSBBPodComponent (mod/gearlook.cpp isPodEntity, exact: count at +0x90,
+    array at +0x98, at most gear::MaxComponents=256, and a component's vtable is image base + 0x3da3700)."""
     if not entity:
         return False
     count, array = p.u32(entity + 0x90), p.q(entity + 0x98)
-    if not array or count > 512:
+    if not array or count > MAX_COMPONENTS:
         return False
     base = getattr(p, 'base', 0)
     for i in range(count):
@@ -292,6 +298,41 @@ def is_pod(p, entity):
         if comp and p.q(comp) == base + BB_POD_VTABLE:
             return True
     return False
+
+
+def pod_components(p, entity):
+    """(component count, components whose vtable is a DSBBPodComponent) under the exact isPodEntity bound. This is
+    the diagnostic that tells 'no pod component' apart from 'unreadable/invalid entity'."""
+    if not entity:
+        return 0, 0
+    count, array = p.u32(entity + 0x90), p.q(entity + 0x98)
+    if not array or count > MAX_COMPONENTS:
+        return count, 0
+    base = getattr(p, 'base', 0)
+    matching = 0
+    for i in range(count):
+        comp = p.q(array + 8 * i)
+        if comp and p.q(comp) == base + BB_POD_VTABLE:
+            matching += 1
+    return count, matching
+
+
+def find_pod_child(p, root, limit=64):
+    """First direct child of ROOT (the porter or a partner body) that carries a DSBBPodComponent, by is_pod. This is
+    the pod the game actually loaded under the entity hierarchy; the inventory pointer at +0x4d48 is unverified."""
+    child, n = p.q(root + 0x78), 0
+    while child and n < limit:
+        if is_pod(p, child):
+            return child
+        child, n = p.q(child + 0x80), n + 1
+    return 0
+
+
+def verified_component(p, address, vtable_rva, owner):
+    """The mod's readBb guard for one component: the image base + RVA vtable and a back-link to OWNER."""
+    if not address:
+        return False
+    return p.q(address) == getattr(p, 'base', 0) + vtable_rva and p.q(address + COMPONENT_OWNER) == owner
 
 
 def bb_visual_table(p, porter):
@@ -330,11 +371,21 @@ def bb_state(p, porter=0):
     Both are split into the two candidates:
       light  (inside): 0x4358C509 LightColor,         0x381EB25B LightIntensity         - the game's stress light
       bottom:          0x0978E0A1 BottomLightColor,  0x2B11751D BottomLightIntensity - the static bottom light
+
+    The inventory pod pointer (+0x4d48) is unverified in game_offsets.md, so the exact guards mod/gearlook.cpp readBb
+    uses are reported too: params_verified/inventory_verified (vtable + owner), pod_component_count and
+    pod_matching_components, and gear_pod, the porter's own loaded child that carries a DSBBPodComponent. A nonzero
+    inventory pointer whose exact guard fails is not a pod; `pod_is_pod` then stays false so the smoke cannot call a
+    nonzero object a readable BB.
+
     Run it at two stress levels, or run bbwatch, to see which pair the game changes. Nothing is written."""
     if not porter:
         porter = porter_entity(p, p.base)
     out = {'porter': hex(porter) if porter else None, 'params': None, 'inventory': None, 'pod': None,
-           'pod_is_pod': False, 'stress': None, 'max': None, 'percent': None,
+           'pod_is_pod': False, 'params_verified': False, 'inventory_verified': False,
+           'pod_guard': None, 'pod_component_count': None, 'pod_matching_components': None,
+           'gear_pod': None, 'gear_pod_is_pod': False,
+           'stress': None, 'max': None, 'percent': None,
            'visual': {'entries': [], 'candidates': {'light': {}, 'bottom': {}}},
            'art': {'data': None, 'holder': None, 'entries': [], 'candidates': {'light': {}, 'bottom': {}}}}
     if not porter:
@@ -342,6 +393,8 @@ def bb_state(p, porter=0):
     params, inv = p.q(porter + BB_PARAMS), p.q(porter + INV)
     out['params'] = hex(params) if params else None
     out['inventory'] = hex(inv) if inv else None
+    out['params_verified'] = verified_component(p, params, PARAMS_VTABLE, porter)
+    out['inventory_verified'] = verified_component(p, inv, INVENTORY_VTABLE, porter)
     if params:
         stress, maximum = f32(p, params + BB_STRESS), f32(p, params + BB_MAX)
         if stress is not None and maximum is not None and math.isfinite(stress) and math.isfinite(maximum):
@@ -357,7 +410,28 @@ def bb_state(p, porter=0):
                                                        'present': row is not None, 'entry': row}
     pod = p.q(inv + BB_POD) if inv else 0
     out['pod'] = hex(pod) if pod else None
-    out['pod_is_pod'] = is_pod(p, pod)
+    # The exact isPodEntity guard, but only after the inventory component itself passes readBb's vtable/owner check
+    # (the mod returns no BB at all when that fails).
+    pod_count, pod_matching = pod_components(p, pod)
+    out['pod_component_count'], out['pod_matching_components'] = pod_count, pod_matching
+    out['pod_is_pod'] = bool(out['inventory_verified'] and pod_matching > 0)
+    if pod_is_pod := out['pod_is_pod']:
+        out['pod_guard'] = 'pod_component_found'
+    elif not inv:
+        out['pod_guard'] = 'no_inventory'
+    elif not out['inventory_verified']:
+        out['pod_guard'] = 'inventory_unverified'
+    elif not pod:
+        out['pod_guard'] = 'no_pod_pointer'
+    elif pod_count > MAX_COMPONENTS:
+        out['pod_guard'] = 'component_count_out_of_range'
+    elif pod_matching:
+        out['pod_guard'] = 'pod_component_found'
+    else:
+        out['pod_guard'] = 'no_pod_component'
+    gear_pod = find_pod_child(p, porter) if porter else 0
+    out['gear_pod'] = hex(gear_pod) if gear_pod else None
+    out['gear_pod_is_pod'] = bool(gear_pod)
     art, holder, entries = shader_vars_state(p, pod) if pod else (0, 0, [])
     out['art']['data'] = hex(art) if art else None
     out['art']['holder'] = hex(holder) if holder else None

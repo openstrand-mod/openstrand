@@ -12,6 +12,17 @@ ArtPartsVariationResource pools (`resourcesOf`), live shader variables, BB stres
 candidates (`looks_read.py PID gearlooks` and `looks_read.py PID bbwatch`), and proves zero native gear-look writes
 while apply is off.
 
+Control staging. The first snapshots after both copies finish loading are transient, so the smoke waits for a stable
+identified partner body (the expected address, readable, with helper-named gear children) and a semantically stable
+native appearance (the ArtParts variations/variables and partner body pod candidates the mod would compare) before it
+takes the passive baseline and each distinct control snapshot. Log reads are cumulative (`Live.log` returns the whole
+log), so send/would-apply receipts are matched to the settled sender's exact piece/variation/variable counts; a row
+left over from an earlier load cannot stand in for this baseline. Zero native writes and any change between two settled
+views remain hard failures; a body/native appearance that never settles is reported `inconclusive` (the game changing
+on its own while apply is off), never fabricated into a pass and never blamed on the mod. The BB reference reports the
+exact pod guard's verdict (`pod_guard`, `pod_component_count`, `inventory_verified`) and the porter's verified loaded
+`gear_pod`, because the inventory pointer at `+0x4d48` is unverified in `game_offsets.md`.
+
 Guarded opt-in receiver verification (`GEARLOOKS_APPLY=1`, or `receiver` for s1 only, or `both` for s0 and s1). With
 `GEARLOOKS_APPLY=1`, only s1 enables `others_gearlooks_apply=True` while s0 stays apply-off as a live control on the
 same wire. After confirming `GEARLOOK native calls checked` (skipping cleanly on `GEARLOOK unavailable`), the smoke
@@ -37,6 +48,7 @@ or known baseline without fabricating a pass.
 Ending. Standard checked ending: stop both recorded games and this run's server, restore configs, check crash records,
 compare real saves, verify both slots and restore `ep1`. Pictures are not taken and never judged.
 """
+import hashlib
 import json
 import math
 import os
@@ -66,6 +78,8 @@ HASH_BOTTOM_INTENSITY = '0x2b11751d'
 BOTTOM_HASH_INTS = frozenset({0x0978e0a1, 0x2b11751d})
 LIGHT_HASH_INTS = frozenset({0x4358c509, 0x381eb25b})
 ALL_PARTS = 0x1ff   # 511: wire sentinel; gamePart() passes 0xffffffff to native calls
+MAX_VARIATIONS = 3   # mod/gearlook.h MaxVariations: the variations one piece carries on the wire
+MAX_VARS = 6         # mod/gearlook.h MaxVars: the shader variables one piece carries on the wire
 
 # mod/gearlook.cpp lightOf(Tier) raw values (encoded through IEEE-754 binary16 on the wire).
 TIER_LIGHT_RAW = {
@@ -233,6 +247,11 @@ def plan_extra():
         'LightIntensity (0x4358c509/0x381eb25b) from static BottomLightColor/BottomLightIntensity (0x0978e0a1/0x2b11751d)',
         'passive inventory/reference comparison: match s0/s1 worn pieces by (helper, ordinal), check ArtParts variation '
         'differences and receiver resourcesOf resolvability, check BB stress tiers and apply-off control (zero native writes)',
+        'both: wait for a stable identified partner body and semantically stable native appearance, and match send/'
+        'would-apply receipts to the settled sender counts, before each distinct control snapshot; report a body or '
+        'appearance that never settles as inconclusive (zero writes and a change between settled views stay failures)',
+        'both: report the exact pod guard (component count/vtable plus inventory vtable/owner, pod_guard, '
+        'pod_component_count, inventory_verified) and the porter\'s verified loaded gear_pod; +0x4d48 is unverified',
     ]
     if apply_slots:
         steps.extend([
@@ -277,6 +296,8 @@ def plan_extra():
             'bb_reference (visual table vs local pod ArtParts vs partner body_pod LightColor/LightIntensity and BottomLight*)',
             'bbwatch (bounded read-only first/last/changed stress and candidate light snapshot)',
             'apply_off_control (zero native gearlook writes and would-apply log proof on apply-off copies)',
+            'control_staging (stable identified body + semantic appearance, receipt freshness, natural instability is inconclusive)',
+            'pod_guard (exact isPodEntity/readBb guard, pod_guard/pod_component_count/inventory_verified, verified gear_pod)',
             'receiver_art_verification (opt-in GEARLOOKS_APPLY=1: ArtParts variation & shader var match or exact baseline blocker)',
             'receiver_bb_light_verification (opt-in GEARLOOKS_APPLY=1: internal LightColor/LightIntensity match and BottomLight isolation)',
             'physical_stress_change (verified live transition / two-tier baseline, or exact missing input/baseline skip)',
@@ -440,6 +461,167 @@ def _by_key(gear_rows, only_worn=False):
     return out
 
 
+def piece_key(row):
+    """(helper, ordinal) naming one gear piece, or None for a row the readers could not identify."""
+    helper, ordinal = (row or {}).get('helper'), (row or {}).get('ordinal')
+    if not helper or ordinal is None:
+        return None
+    return (helper, int(ordinal))
+
+
+def sent_looks_summary(snap):
+    """The counts the sender's own mod logs for one stable snapshot (`GEARLOOK sending P pieces...` and
+    `GEARLOOK player N shows V variations and S variables on P pieces`): worn pieces with something to say, and
+    per piece the variations and shader variables the wire carries (mod/gearlook.cpp readPiece caps them at
+    MaxVariations/MaxVars)."""
+    pieces = variations = variables = 0
+    for row in (snap or {}).get('porter_gear') or []:
+        if row.get('worn_index') is None:
+            continue
+        sig = piece_signature(row)
+        if not sig['non_empty']:
+            continue
+        pieces += 1
+        variations += min(len(sig['variations']), MAX_VARIATIONS)
+        variables += min(len(sig['vars']), MAX_VARS)
+    bb = (snap or {}).get('bb') or {}
+    pct = bb.get('percent') if bb.get('pod_is_pod') else None
+    return dict(pieces=pieces, variations=variations, variables=variables, bb_pct=pct)
+
+
+def receipt_matches_snapshot(receipt, summary):
+    """A logged send/would-apply row describes SUMMARY (a stabilized sender's looks). Comparing the counts keeps an
+    older row left in the cumulative log from being taken as this baseline's receipt. BB presence is not compared:
+    the sender's pod readability is a separate check."""
+    if not receipt or not summary:
+        return False
+    if receipt.get('pieces') != summary.get('pieces'):
+        return False
+    if 'variations' in receipt and receipt.get('variations') != summary.get('variations'):
+        return False
+    if 'variables' in receipt and receipt.get('variables') != summary.get('variables'):
+        return False
+    return True
+
+
+def newest_matching_receipt(receipts, summary):
+    """The newest receipt whose counts describe SUMMARY, or None."""
+    for receipt in reversed(receipts or []):
+        if receipt_matches_snapshot(receipt, summary):
+            return receipt
+    return None
+
+
+def semantic_appearance(snap):
+    """The native appearance an apply-off control must leave unchanged, normalized so memory the mod never touches
+    (camera dither, suit colour, the pod's stress-driven inside light) cannot make a settled view look unstable.
+    Body gear is keyed by (helper, ordinal); the partner body pod's ArtParts candidates keep both light pairs."""
+    gear = []
+    for row in (snap or {}).get('body_gear') or []:
+        key = piece_key(row)
+        if key is None:
+            continue
+        sig = piece_signature(row)
+        pod_light = bool(row.get('is_pod'))
+        vars_rows = []
+        for name, vals in sorted(sig['vars'].items()):
+            if pod_light and int(name.split(':', 1)[0], 16) in (LIGHT_HASH_INTS | BOTTOM_HASH_INTS):
+                continue
+            vars_rows.append({'key': name, 'floats': [round(float(x), 4) for x in vals]})
+        gear.append({'helper': key[0], 'ordinal': key[1],
+                     'variations': list(sig['variations']), 'vars': vars_rows})
+    gear.sort(key=lambda row: (row['helper'], row['ordinal']))
+    body_pod = (snap or {}).get('body_pod')
+    pod = None
+    if body_pod:
+        cands = body_pod.get('bb_candidates') or {}
+        pod = {}
+        for name in ('light', 'bottom'):
+            pod[name] = {}
+            for role, row in (cands.get(name) or {}).items():
+                pod[name][role] = {'present': bool(row.get('present')), 'part': row.get('part'),
+                                   'count': row.get('count'),
+                                   'floats': [round(float(x), 4) for x in (row.get('floats') or [])]}
+    return {'address': (snap or {}).get('body'), 'gear': gear, 'body_pod': pod}
+
+
+def appearance_diff(before, after):
+    """The semantic-appearance keys that differ between two snapshots (empty: identical)."""
+    out = {}
+    if (before or {}).get('address') != (after or {}).get('address'):
+        out['body_address'] = {'before': (before or {}).get('address'), 'after': (after or {}).get('address')}
+    bg = {(row['helper'], row['ordinal']): row for row in (before or {}).get('gear') or []}
+    ag = {(row['helper'], row['ordinal']): row for row in (after or {}).get('gear') or []}
+    for key in sorted(set(bg) | set(ag)):
+        if bg.get(key) != ag.get(key):
+            out[f'gear:{key[0]}#{key[1]}'] = {'before': bg.get(key), 'after': ag.get(key)}
+    if (before or {}).get('body_pod') != (after or {}).get('body_pod'):
+        out['body_pod'] = {'before': (before or {}).get('body_pod'), 'after': (after or {}).get('body_pod')}
+    return out
+
+
+def _address(value):
+    """An entity address as an int: discover_body returns decimal, a snapshot carries hex text."""
+    if value is None or value == '':
+        return None
+    if isinstance(value, int):
+        return value
+    text = str(value)
+    return int(text, 16) if text.lower().startswith('0x') else int(text)
+
+
+def body_identified(snap, body):
+    """One read shows the expected partner body with at least one helper-named gear child. An address alone can
+    outlive the streamed body or point at a body that is still being built."""
+    if not snap:
+        return False
+    raw, want = _address(snap.get('body')), _address(body)
+    if want is not None and raw is not None and raw != want:
+        return False
+    return any(piece_key(row) is not None and row.get('entity') for row in (snap.get('body_gear') or []))
+
+
+def _appearance_digest(appearance):
+    if appearance is None:
+        return None
+    return hashlib.sha256(json.dumps(appearance, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def observation_summary(observations):
+    """A compact record of a stabilization wait: how many reads, how many identified the body, and the distinct
+    semantic-appearance digests (more than one means the game was still changing on its own)."""
+    observations = list(observations or [])
+    digests = [_appearance_digest(o.get('appearance')) for o in observations]
+    seen = [d for d in digests if d is not None]
+    return dict(count=len(observations),
+                identified=sum(1 for o in observations if o.get('identified')),
+                distinct_appearances=len(set(seen)),
+                digests=digests)
+
+
+def settle_body_appearance(read_once, body, stable_reads=2, timeout=8.0, interval=0.5):
+    """Read until the expected partner body is identified and its semantic native appearance is unchanged across
+    STABLE_READS consecutive reads (or TIMEOUT elapses). Returns (snapshot, stable, observations). Everything a game
+    does while it finishes streaming is recorded only; it is never promoted to a mod mutation."""
+    started = time.monotonic()
+    previous, run, observations, snap = None, 0, [], None
+    while True:
+        snap = read_once()
+        appearance = semantic_appearance(snap) if body_identified(snap, body) else None
+        identified = appearance is not None if snap is not None else False
+        observations.append(dict(identified=identified, appearance=appearance))
+        if identified and appearance == previous:
+            run += 1
+        else:
+            run = 1 if identified else 0
+        previous = appearance
+        if run >= stable_reads:
+            return snap, True, observations
+        if time.monotonic() - started >= timeout:
+            return snap, False, observations
+        time.sleep(interval)
+
+
 def _compare_direction(sender_snap, rx_snap):
     """Passive inventory/reference comparison for sender -> receiver worn gear pieces."""
     sender_worn = _by_key((sender_snap or {}).get('porter_gear'), only_worn=True)
@@ -526,6 +708,15 @@ def _bb_summary(snap):
         percent=pct,
         pod=bb.get('pod'),
         pod_is_pod=has_pod,
+        # The exact pod guard's verdict: a nonzero inventory pointer that fails the component/vtable test is not a
+        # pod, while gear_pod is the porter's own loaded child that does carry a DSBBPodComponent.
+        pod_guard=bb.get('pod_guard'),
+        params_verified=bb.get('params_verified'),
+        inventory_verified=bb.get('inventory_verified'),
+        pod_component_count=bb.get('pod_component_count'),
+        pod_matching_components=bb.get('pod_matching_components'),
+        gear_pod=bb.get('gear_pod'),
+        gear_pod_is_pod=bool(bb.get('gear_pod_is_pod')),
         black_raw_unverified=(snap or {}).get('bb_black_raw_unverified'),
         expected_tier=tier,
         expected_light=expected_bb_light(tier) if tier else None,
@@ -582,41 +773,70 @@ def inventory_reference_comparison(snap0, snap1):
     )
 
 
-def verify_apply_off_control(rx_text, before_snap, after_snap, peer_id, expect_would_apply=True):
-    """Prove an apply-off copy made zero native gear-look writes, logged would-apply, and kept its copies unchanged."""
+def verify_apply_off_control(rx_text, before_snap, after_snap, peer_id, expect_would_apply=True,
+                             before_stable=True, after_stable=True, receipt_fresh=None,
+                             before_observations=None, after_observations=None):
+    """Prove an apply-off copy made zero native gear-look writes, logged would-apply, and kept its copies unchanged.
+
+    Zero-write and mutation detection stay strict: any native gear-look write or any change between two *stable*
+    semantic appearances fails. A game that was still streaming while the controls were sampled, or a receipt that does
+    not describe the settled sender, cannot be attributed to the mod (apply is off), so it is reported as inconclusive
+    instead of failing."""
     writes = native_write_lines(rx_text)
     would = would_apply_lines(rx_text, peer_id)
+    before_app = semantic_appearance(before_snap)
+    after_app = semantic_appearance(after_snap)
+    changes = appearance_diff(before_app, after_app)
     before_pod = ((before_snap or {}).get('body_pod') or {}).get('bb_candidates')
     after_pod = ((after_snap or {}).get('body_pod') or {}).get('bb_candidates')
-    before_vars = {
-        (r.get('helper'), r.get('ordinal')): piece_signature(r)['variations']
-        for r in ((before_snap or {}).get('body_gear') or [])
-    }
-    after_vars = {
-        (r.get('helper'), r.get('ordinal')): piece_signature(r)['variations']
-        for r in ((after_snap or {}).get('body_gear') or [])
-    }
+    before_vars = {piece_key(r): tuple(piece_signature(r)['variations'])
+                   for r in ((before_snap or {}).get('body_gear') or []) if piece_key(r)}
+    after_vars = {piece_key(r): tuple(piece_signature(r)['variations'])
+                  for r in ((after_snap or {}).get('body_gear') or []) if piece_key(r)}
     pod_unchanged = (before_pod == after_pod)
     vars_unchanged = (before_vars == after_vars)
+    zero = len(writes) == 0
     would_ok = (not expect_would_apply) or bool(would)
-    ok = (len(writes) == 0) and would_ok and pod_unchanged and vars_unchanged
+    stable = bool(before_stable and after_stable)
+
     why = []
-    if writes:
+    if not zero:
+        status = 'failed'
         why.append(f'unexpected native gearlook write(s) while apply is off: {writes[:3]}')
-    if not would_ok:
+    elif not would_ok:
+        status = 'failed'
         why.append(f'no `GEARLOOK player {peer_id} shows ... would apply; others_gearlooks_apply is off` line logged')
-    if not pod_unchanged:
-        why.append('partner body_pod ArtParts candidates changed while apply is off')
-    if not vars_unchanged:
-        why.append('partner body_gear ArtParts variations changed while apply is off')
+    elif expect_would_apply and receipt_fresh is False:
+        status = 'inconclusive'
+        why.append('no send/would-apply receipt describes the settled sender looks (stale or missing receipt); '
+                   'the control was not shown to cover this baseline')
+    elif not stable:
+        status = 'inconclusive'
+        why.append('the partner body or its native appearance did not settle before both control snapshots; '
+                   'the game was still changing on its own and no mod write can be attributed')
+    elif changes:
+        status = 'failed'
+        why.append('the settled partner native appearance changed while apply is off: ' + ', '.join(sorted(changes)))
+    else:
+        status = 'passed'
+
     return dict(
-        ok=ok,
-        zero_native_writes=len(writes) == 0,
+        ok=status == 'passed',
+        status=status,
+        inconclusive=status == 'inconclusive',
+        zero_native_writes=zero,
         native_writes=writes,
         would_apply_logged=bool(would),
         would_apply_count=len(would),
         body_pod_unchanged=pod_unchanged,
         body_variations_unchanged=vars_unchanged,
+        appearance_unchanged=not changes,
+        appearance_changes=sorted(changes),
+        before_stable=bool(before_stable),
+        after_stable=bool(after_stable),
+        receipt_fresh=receipt_fresh,
+        before_observations=observation_summary(before_observations),
+        after_observations=observation_summary(after_observations),
         why='; '.join(why),
     )
 
@@ -1009,13 +1229,15 @@ def run():
         c.update(others_gear=True, others_gearlooks=True, others_gearlooks_apply=(slot in apply_slots))
 
     def pump(slot):
-        texts[slot] += live.log(slot)
+        # live.log() is the whole log so far (smokelib.LogTail.read), not a delta: assign, never append.
+        texts[slot] = live.log(slot)
         return texts[slot]
 
-    def wait_log(slot, predicate, seconds, step=.5):
+    def wait_log(slot, predicate, seconds, step=.5, since=0):
+        """PREDICATE over log text that arrived after byte offset SINCE (0: every line read so far)."""
         def ask():
             pump(slot)
-            return predicate(texts[slot])
+            return predicate(texts[slot][since:])
         return until(ask, seconds, step)
 
     def read_gearlooks(slot, body_addr=0):
@@ -1027,10 +1249,19 @@ def run():
 
     def discover_body(slot, other_player_id):
         """Read-only `puppet.cargo gear 9` to get the partner body's entity address (decimal in log)."""
+        pump(slot)
+        since = len(texts[slot])
         live.ds(slot, 'cmd', 'puppet.cargo', 'gear', '9')
-        return wait_log(slot, lambda text: gearbody_address(text, other_player_id), 15, .5)
+        fresh = wait_log(slot, lambda text: gearbody_address(text, other_player_id), 15, .5, since=since)
+        report.setdefault('receipts', {}).setdefault(f's{slot}', {})['gearbody_line_fresh'] = bool(fresh)
+        return fresh or gearbody_address(texts[slot], other_player_id)
+
+    def settle_slot(slot):
+        """Wait for a stable identified partner body and semantic appearance, then return that snapshot."""
+        return settle_body_appearance(lambda: read_gearlooks(slot, bodies[slot]), bodies[slot])
 
     def gearlook_log_tail(slot):
+        pump(slot)
         return [line for line in texts[slot].splitlines() if line.startswith('GEARLOOK')][-15:]
 
     try:
@@ -1051,6 +1282,7 @@ def run():
                 pump(slot)
             return all(re.search(shown_pattern(2), texts[slot]) for slot in (0, 1))
         live.require('both_shown', bool(until(both_shown_now, 90)))
+        send_since = {slot: len(texts[slot]) for slot in (0, 1)}   # rows after this point are fresh receipts
 
         # 1. Discover partner bodies via read-only `puppet.cargo gear 9`.
         bodies = {}
@@ -1060,35 +1292,82 @@ def run():
             bodies[slot] = addr
         report['partner_bodies'] = {f's{slot}': hex(addr) for slot, addr in bodies.items()}
 
-        # 2. Wait for sender transport readback (`GEARLOOK sending ...`).
+        # 2. Wait for sender transport readback (`GEARLOOK sending ...`). A send can precede both_shown (the sender's
+        #    own looks settle first), so existence is enough here; `sending_receipts` below proves the row describes the
+        #    *settled* looks rather than an older one.
         sent = {}
         for slot in (0, 1):
             got = wait_log(slot, lambda text: bool(sending_lines(text)), s['wait_s'], .5)
             sent[slot] = sending_lines(texts[slot])
-            live.check(f'gearlooks_sent_s{slot}', bool(got))
+            live.check(f'gearlooks_sent_s{slot}', bool(got) or bool(sent[slot]))
         report['sending'] = {f's{slot}': sent[slot][-3:] for slot in (0, 1)}
 
-        # 3. Bounded read-only passive inventory & reference snapshot on both copies.
-        snaps_before = {slot: read_gearlooks(slot, bodies[slot]) for slot in (0, 1)}
+        # 3. Wait for a stable identified partner body and semantically stable native appearance before the passive
+        #    baseline. The first snapshots after both copies finish loading are transient; nothing is compared until
+        #    the body is identified and the native appearance is unchanged across consecutive reads.
+        stability, snaps_before = {}, {}
+        for slot in (0, 1):
+            snap, stable, obs = settle_slot(slot)
+            if not stable:
+                fresh = discover_body(slot, PLAYER_IDS[1 - slot])
+                if fresh and int(fresh) != int(bodies[slot]):
+                    bodies[slot] = int(fresh)       # a re-stream can hand the partner a new body entity
+                    report['partner_bodies'][f's{slot}'] = hex(bodies[slot])
+                    snap, stable, obs = settle_slot(slot)
+            snaps_before[slot] = snap
+            stability[f's{slot}'] = dict(stable=stable, observations=observation_summary(obs))
+        report['staging'] = stability
+
+        # Receipt freshness around the stabilized baselines: a send/would-apply row must describe the sender's settled
+        # looks, not a row left in the cumulative log from an earlier load. The counts are exact (mod/gearlook caps).
+        summaries = {slot: sent_looks_summary(snaps_before[slot]) for slot in (0, 1)}
+        sending_receipts = {}
+        for slot in (0, 1):
+            fresh = [r for r in sending_lines(texts[slot][send_since[slot]:])
+                     if receipt_matches_snapshot(r, summaries[slot])]
+            match = fresh[-1] if fresh else newest_matching_receipt(sent[slot], summaries[slot])
+            sending_receipts[f's{slot}'] = dict(
+                summary=summaries[slot], line_fresh=bool(fresh), matches_stable=bool(match), line=(match or {}).get('line'))
+        report['sending_receipts'] = sending_receipts
+
         comparison_before = inventory_reference_comparison(snaps_before[0], snaps_before[1])
         report['passive_comparison'] = comparison_before
         live.check('passive_inventory_compared', bool(snaps_before[0].get('porter') and snaps_before[1].get('porter')))
         live.check('bb_reference_read', bool(comparison_before['bb']['s0']['pod_is_pod']
                                              or comparison_before['bb']['s0']['visual_light_present']))
 
-        # 4. Apply-off control verification on every copy with others_gearlooks_apply=False.
-        for slot in control_slots:
-            peer_id = PLAYER_IDS[1 - slot]
-            wait_log(slot, lambda text, pid=peer_id: bool(would_apply_lines(text, pid)), s['wait_s'], .5)
-        snaps_control = {slot: read_gearlooks(slot, bodies[slot]) for slot in control_slots}
-        controls = {}
+        # 4. Apply-off control: wait for the would-apply receipt, then take two distinct snapshots only from stable,
+        #    identified views. A settled view that changes between them is a real mutation; a view that never settles
+        #    is reported inconclusive (a game-side re-stream cannot be attributed to the apply-off mod).
+        controls, snaps_control = {}, {}
         for slot in control_slots:
             peer_id = PLAYER_IDS[1 - slot]
             peer_sent = bool(sent[1 - slot])
+            wait_log(slot, lambda text, pid=peer_id: bool(would_apply_lines(text, pid)), s['wait_s'], .5)
+            peer_summary = summaries[1 - slot]
+            fresh_rows = [r for r in would_apply_lines(texts[slot][send_since[slot]:], peer_id)
+                          if receipt_matches_snapshot(r, peer_summary)]
+            matched = fresh_rows[-1] if fresh_rows else newest_matching_receipt(
+                would_apply_lines(texts[slot], peer_id), peer_summary)
+            control_before, before_stable, before_obs = settle_slot(slot)
+            if before_stable:
+                time.sleep(s['step_s'])            # a bounded, distinct observation window
+            control_after, after_stable, after_obs = settle_slot(slot)
+            snaps_control[slot] = control_after
             controls[f's{slot}'] = verify_apply_off_control(
-                texts[slot], snaps_before[slot], snaps_control[slot], peer_id, expect_would_apply=peer_sent
+                texts[slot], control_before, control_after, peer_id, expect_would_apply=peer_sent,
+                before_stable=before_stable, after_stable=after_stable,
+                receipt_fresh=bool(fresh_rows) or matched is not None,
+                before_observations=before_obs, after_observations=after_obs,
             )
-            live.check(f'apply_off_control_s{slot}', controls[f's{slot}']['ok'])
+            result = controls[f's{slot}']
+            if result['status'] == 'inconclusive':
+                report.setdefault('optional', {})[f'apply_off_control_s{slot}'] = {
+                    'result': 'inconclusive', 'reason': result['why'],
+                    'staging': dict(before=result['before_observations'], after=result['after_observations'])}
+                report.setdefault('inconclusive', []).append(f'apply_off_control_s{slot}')
+            else:
+                live.check(f'apply_off_control_s{slot}', result['ok'])
         report['apply_off_controls'] = controls
         if control_slots:
             live.check('zero_native_writes_while_apply_off',
@@ -1238,8 +1517,15 @@ def run():
     finally:
         runtime.cleanup(mods, originals, check)
         live.report['ending'] = runtime.ending
-        live.report['pass'] = bool(live.ok)
-        live.report['passive_verified'] = bool(live.ok and report.get('passive_inventory_compared'))
+        inconclusive = list(report.get('inconclusive') or [])
+        # An inconclusive control is neither a pass (it proved nothing this run, and must not be reused as green)
+        # nor a failure (nothing showed a mod write). The report carries the distinct outcome.
+        live.report['pass'] = bool(live.ok and not inconclusive)
+        live.report['apply_off_conclusive'] = bool(
+            live.ok and not inconclusive
+            and all(c.get('status') == 'passed' for c in (report.get('apply_off_controls') or {}).values()))
+        live.report['passive_verified'] = bool(
+            live.ok and report.get('passive_inventory_compared') and live.report['apply_off_conclusive'])
         live.report['receiver_light_verified'] = bool(bb_light_result and bb_light_result.get('verified'))
         live.report['art_variation_verified'] = bool(art_result and art_result.get('verified'))
         live.report['stress_change_verified'] = bool(stress_result and stress_result.get('verified'))
@@ -1251,10 +1537,15 @@ def run():
             and live.report['art_variation_verified']
             and live.report['stress_change_verified']
         )
-        live.report['outcome'] = ('skipped' if skipped is not None else 'passed') if live.ok else 'failed'
+        if not live.ok:
+            live.report['outcome'] = 'failed'
+        elif inconclusive:
+            live.report['outcome'] = 'inconclusive'
+        else:
+            live.report['outcome'] = 'skipped' if skipped is not None else 'passed'
         live.report['seconds'] = round(time.monotonic() - live.started, 1)
         print(json.dumps(live.report, indent=2))
-        return 0 if live.ok else 1
+        return 0 if live.report['pass'] else 1
 
 
 if __name__ == '__main__':

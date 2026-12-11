@@ -241,6 +241,11 @@ class HeadAppearance(unittest.TestCase):
             self.assertIn(f'HelperMoverVtable={lr.HELPER_MOVER_VTABLE:#x}', gear)
             self.assertIn(f'BackpackMoverVtable={lr.BACKPACK_MOVER_VTABLE:#x}', gear)
             self.assertIn(f'MaxPieces={lr.GEAR_MAX_PIECES}', gear)
+            # The exact pod guard's bounds and component identities.
+            self.assertIn(f'ComponentOwner={lr.COMPONENT_OWNER:#x}', gearlook)
+            self.assertIn(f'MaxComponents={lr.MAX_COMPONENTS}', gear)
+            self.assertIn(f'InventoryVtable={lr.INVENTORY_VTABLE:#x}', gear)
+            self.assertIn(f'Vtable={lr.PARAMS_VTABLE:#x}', layout)
 
 
 class BbLight(unittest.TestCase):
@@ -277,6 +282,11 @@ class BbLight(unittest.TestCase):
         p = FakeProc(base=BASE)
         p.putq(self.PORTER + lr.BB_PARAMS, self.PARAMS)
         p.putq(self.PORTER + lr.INV, self.INV)
+        # The exact readBb guards: the parameter and inventory components have their vtables and owner back-links.
+        p.putq(self.PARAMS, BASE + lr.PARAMS_VTABLE)
+        p.putq(self.PARAMS + lr.COMPONENT_OWNER, self.PORTER)
+        p.putq(self.INV, BASE + lr.INVENTORY_VTABLE)
+        p.putq(self.INV + lr.COMPONENT_OWNER, self.PORTER)
         p.put(self.PARAMS + lr.BB_STRESS, struct.pack('<f', 30.0))
         p.put(self.PARAMS + lr.BB_MAX, struct.pack('<f', 100.0))
         p.putq(self.INV + lr.BB_POD, self.POD)
@@ -349,10 +359,104 @@ class BbLight(unittest.TestCase):
         self.p.putq(self.INV + lr.BB_POD, 0)
         s = lr.bb_state(self.p, self.PORTER)
         self.assertEqual((s['pod'], s['pod_is_pod']), (None, False))
+        self.assertEqual(s['pod_guard'], 'no_pod_pointer')
         self.assertEqual(s['percent'], 30)
         self.assertTrue(s['visual']['candidates']['light']['colour']['present'])
         self.assertFalse(any(r['present'] for pair in s['art']['candidates'].values() for r in pair.values()))
         self.assertEqual(lr.bb_state(FakeProc(), 0)['porter'], None)
+
+
+class PodGuard(unittest.TestCase):
+    """The exact pod guard: the same component count bound and vtable test mod/gearlook.cpp isPodEntity uses, the
+    readBb inventory/params vtable+owner checks, and the port of the retest proof (a nonzero inventory pointer that is
+    not a pod while the porter's own gear child is)."""
+
+    PORTER, PARAMS, INV = 0x1000, 0x2000, 0x3000
+
+    @staticmethod
+    def _component(p, entity, index, array, vtable_rva):
+        p.putq(array + 8 * index, 0x9000 + 0x100 * index)
+        p.putq(0x9000 + 0x100 * index, BASE + vtable_rva)
+
+    def _porter(self, base_writer=True):
+        p = FakeProc(size=0x40000, base=BASE)
+        p.putq(self.PORTER + lr.BB_PARAMS, self.PARAMS)
+        p.putq(self.PORTER + lr.INV, self.INV)
+        if base_writer:
+            p.putq(self.PARAMS, BASE + lr.PARAMS_VTABLE)
+            p.putq(self.PARAMS + lr.COMPONENT_OWNER, self.PORTER)
+            p.putq(self.INV, BASE + lr.INVENTORY_VTABLE)
+            p.putq(self.INV + lr.COMPONENT_OWNER, self.PORTER)
+        p.put(self.PARAMS + lr.BB_STRESS, struct.pack('<f', 0.0))
+        p.put(self.PARAMS + lr.BB_MAX, struct.pack('<f', 1000.0))
+        return p
+
+    def test_is_pod_uses_the_mods_exact_component_bound(self):
+        # MaxComponents=256: a pod at index 255 is found, but a count of 257 is rejected even with a pod at index 256.
+        p = FakeProc(size=0x40000, base=BASE)
+        ent, arr = 0x10000, 0x11000
+        p.put32(ent + 0x90, 256)
+        p.putq(ent + 0x98, arr)
+        self._component(p, ent, 255, arr, lr.BB_POD_VTABLE)
+        self.assertTrue(lr.is_pod(p, ent))
+        self.assertEqual(lr.pod_components(p, ent), (256, 1))
+
+        p.put32(ent + 0x90, 257)
+        self._component(p, ent, 256, arr, lr.BB_POD_VTABLE)
+        self.assertFalse(lr.is_pod(p, ent))
+        self.assertEqual(lr.pod_components(p, ent), (257, 0))
+        self.assertEqual(lr.MAX_COMPONENTS, 256)
+
+        # A nonzero object with no DSBBPodComponent is not a pod.
+        p.put32(ent + 0x90, 2)
+        p.putq(arr, 0x20000)
+        p.putq(0x20000, BASE + 0x3d04050)
+        self.assertFalse(lr.is_pod(p, ent))
+
+    def test_nonzero_inventory_pod_that_is_not_a_pod_yields_the_verified_gear_pod(self):
+        # The retest proof: +0x4d48 is nonzero but has no DSBBPodComponent, while a porter gear child does.
+        p = self._porter()
+        fake_pod = 0x5000
+        p.putq(self.INV + lr.BB_POD, fake_pod)
+        p.put32(fake_pod + 0x90, 3)
+        p.putq(fake_pod + 0x98, 0x5100)
+        for i in range(3):
+            p.putq(0x5100 + 8 * i, 0x5200 + 0x100 * i)
+            p.putq(0x5200 + 0x100 * i, BASE + lr.VARIATION_VTABLE)
+        gear_pod = 0x6000
+        p.putq(self.PORTER + 0x78, gear_pod)
+        p.putq(gear_pod + 0x80, 0)
+        p.putq(gear_pod + 0x88, 0x2)
+        p.put32(gear_pod + 0x90, 1)
+        p.putq(gear_pod + 0x98, 0x6100)
+        p.putq(0x6100, 0x6200)
+        p.putq(0x6200, BASE + lr.BB_POD_VTABLE)
+
+        s = lr.bb_state(p, self.PORTER)
+        self.assertEqual(s['pod'], hex(fake_pod))
+        self.assertTrue(s['params_verified'])
+        self.assertTrue(s['inventory_verified'])
+        self.assertFalse(s['pod_is_pod'])
+        self.assertEqual(s['pod_guard'], 'no_pod_component')
+        self.assertEqual((s['pod_component_count'], s['pod_matching_components']), (3, 0))
+        self.assertEqual(s['gear_pod'], hex(gear_pod))
+        self.assertTrue(s['gear_pod_is_pod'])
+        self.assertEqual(lr.find_pod_child(p, self.PORTER), gear_pod)
+
+    def test_unverified_inventory_is_not_trusted_even_with_a_pod_shaped_pointer(self):
+        p = self._porter(base_writer=False)      # the inventory vtable/owner do not check out
+        pod = 0x5000
+        p.putq(self.INV + lr.BB_POD, pod)
+        p.put32(pod + 0x90, 1)
+        p.putq(pod + 0x98, 0x5100)
+        p.putq(0x5100, 0x5200)
+        p.putq(0x5200, BASE + lr.BB_POD_VTABLE)
+        s = lr.bb_state(p, self.PORTER)
+        self.assertFalse(s['inventory_verified'])
+        self.assertFalse(s['pod_is_pod'])
+        self.assertEqual(s['pod_guard'], 'inventory_unverified')
+        # The raw component scan still reports what the pointer holds; the guard refuses to trust it.
+        self.assertEqual((s['pod_component_count'], s['pod_matching_components']), (1, 1))
 
 
 class GearLooksRead(unittest.TestCase):

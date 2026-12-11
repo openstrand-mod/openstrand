@@ -415,6 +415,112 @@ class PassiveAndVerification(unittest.TestCase):
         self.assertEqual((ok_two['status'], ok_two['verified'], ok_two['kind']), ('passed', True, 'two_tier_baseline'))
 
 
+class Staging(unittest.TestCase):
+    """Stable control staging: cumulative log use, receipt freshness against the settled sender, and inconclusive
+    (never a fabricated pass or a false mutation failure) when the game itself keeps changing."""
+
+    BODY = '0x9000'
+
+    def _snap(self, variation='0xaaa', body=BODY):
+        snap = make_snap(body_gear=[gear_piece('HLP_Backpack', 0, None, variations=(variation,))])
+        snap['body'] = body
+        return snap
+
+    def test_sent_looks_summary_caps_like_the_wire(self):
+        # The retest's sender logged 5 pieces, 1 variation and 19 variables; 22 live variables cap to 19 at MaxVars=6.
+        rows = [
+            gear_piece('HLP_Ammo', 0, 0, shader_vars=(sv('0x1', [1.0]), sv('0x2', [2.0]))),
+            gear_piece('HLP_Head', 6, 1, variations=('0xaaa',),
+                       shader_vars=tuple(sv(hex(0x10 + i), [1.0]) for i in range(5))),
+            gear_piece('HLP_Bbp', 0, 2, is_pod=True,
+                       shader_vars=tuple(sv(hex(0x20 + i), [1.0]) for i in range(9))),
+            gear_piece('HLP_Bbp', 1, 3),          # nothing to say
+            gear_piece('HLP_Hcuf', 2, 4, shader_vars=tuple(sv(hex(0x30 + i), [1.0]) for i in range(4))),
+            gear_piece('HLP_Boot', 0, 5),         # nothing to say
+            gear_piece('HLP_Backpack', 0, 6, shader_vars=(sv('0x40', [1.0]), sv('0x41', [2.0]))),
+        ]
+        summary = smoke.sent_looks_summary(make_snap(porter_gear=rows))
+        self.assertEqual((summary['pieces'], summary['variations'], summary['variables']), (5, 1, 19))
+        self.assertEqual((smoke.MAX_VARIATIONS, smoke.MAX_VARS), (3, 6))
+
+    def test_receipt_matches_only_the_settled_sender_not_a_stale_row(self):
+        summary = smoke.sent_looks_summary(make_snap(
+            porter_gear=[gear_piece('HLP_Backpack', 0, 0, variations=('0xaaa',))]))
+        good = dict(pieces=1, variations=1, variables=0)
+        self.assertTrue(smoke.receipt_matches_snapshot(good, summary))
+        self.assertTrue(smoke.receipt_matches_snapshot(dict(pieces=1), summary))   # a sending row carries only pieces
+        self.assertFalse(smoke.receipt_matches_snapshot(dict(pieces=2, variations=1, variables=0), summary))
+        self.assertFalse(smoke.receipt_matches_snapshot(dict(pieces=1, variations=2, variables=0), summary))
+        self.assertFalse(smoke.receipt_matches_snapshot(dict(pieces=1, variations=1, variables=3), summary))
+        self.assertIs(smoke.newest_matching_receipt([dict(pieces=2), good], summary), good)
+
+    def test_settle_waits_through_transient_views_and_reports_instability(self):
+        stable, other = self._snap('0xaaa'), self._snap('0xbbb')
+        views = [self._snap('0x111'), other, stable, stable]
+        got, is_stable, obs = smoke.settle_body_appearance(
+            lambda: views.pop(0), self.BODY, timeout=10, interval=0)
+        self.assertTrue(is_stable)
+        self.assertIs(got, stable)
+        self.assertGreaterEqual(len(obs), 4)
+        self.assertTrue(all(o['identified'] for o in obs))
+        self.assertGreater(len({o['appearance']['gear'][0]['variations'][0] for o in obs}), 1)
+
+        flip = {'n': 0}
+
+        def changing():
+            flip['n'] += 1
+            return stable if flip['n'] % 2 else other
+        got2, is_stable2, obs2 = smoke.settle_body_appearance(
+            changing, self.BODY, timeout=0.06, interval=0.02)
+        self.assertFalse(is_stable2)
+        self.assertEqual(sum(1 for o in obs2 if o['identified']), len(obs2))
+
+    def test_settle_requires_the_identified_body_address(self):
+        wrong = self._snap(body='0x1234')
+        got, is_stable, obs = smoke.settle_body_appearance(lambda: wrong, self.BODY, timeout=0.001, interval=0)
+        self.assertFalse(is_stable)
+        self.assertFalse(smoke.body_identified(wrong, self.BODY))
+        self.assertIsNone(obs[-1]['appearance'])
+
+    def test_bb_summary_reports_the_exact_pod_guard_and_verified_gear_pod(self):
+        bb = make_bb(pod_is_pod=False)
+        bb.update(pod_guard='no_pod_component', params_verified=True, inventory_verified=True,
+                  pod_component_count=3, pod_matching_components=0,
+                  gear_pod='0x6000', gear_pod_is_pod=True)
+        summary = smoke._bb_summary(make_snap(bb=bb))
+        self.assertEqual((summary['pod_is_pod'], summary['pod_guard']), (False, 'no_pod_component'))
+        self.assertEqual((summary['pod_component_count'], summary['pod_matching_components']), (3, 0))
+        self.assertEqual((summary['gear_pod'], summary['gear_pod_is_pod']), ('0x6000', True))
+        self.assertTrue(summary['visual_light_present'])
+
+    def test_apply_off_control_inconclusive_on_natural_instability_but_write_strict(self):
+        before, after = self._snap('0xaaa'), self._snap('0xbbb')
+        log = ('GEARLOOK player 201 shows 1 variations and 0 variables on 1 pieces, BB 10 percent '
+               '(1 copies found; would apply; others_gearlooks_apply is off)\n')
+        unstable = smoke.verify_apply_off_control(
+            log, before, after, 201, before_stable=False, after_stable=False)
+        self.assertEqual(unstable['status'], 'inconclusive')
+        self.assertTrue(unstable['inconclusive'])
+        self.assertFalse(unstable['ok'])
+        self.assertTrue(unstable['zero_native_writes'])
+        self.assertTrue(unstable['would_apply_logged'])
+
+        # A native write stays a hard failure even when the game was unstable.
+        written = smoke.verify_apply_off_control(
+            log + 'GEARLOOK native calls checked\n', before, after, 201, before_stable=False, after_stable=False)
+        self.assertEqual(written['status'], 'failed')
+        self.assertFalse(written['zero_native_writes'])
+
+        # Two *settled* but different views are a real mutation; two settled identical views pass.
+        self.assertEqual(smoke.verify_apply_off_control(log, before, after, 201)['status'], 'failed')
+        same = smoke.verify_apply_off_control(log, before, self._snap('0xaaa'), 201)
+        self.assertEqual((same['status'], same['ok'], same['appearance_unchanged']), ('passed', True, True))
+        # A receipt that does not describe the settled sender leaves the control inconclusive.
+        stale = smoke.verify_apply_off_control(log, before, self._snap('0xaaa'), 201, receipt_fresh=False)
+        self.assertEqual(stale['status'], 'inconclusive')
+        self.assertIn('receipt', stale['why'])
+
+
 class Scenario(unittest.TestCase):
     """End-to-end mocked run() tests: passive default, guarded apply pass, partial skip, gate refusal, dwell fail."""
 
@@ -427,7 +533,12 @@ class Scenario(unittest.TestCase):
             ending = {'ok': True}
             def reader(self, slot, script, *args):
                 reader_calls.append((slot, script, args))
-                return reader_fn(slot, script, args, len(reader_calls))
+                doc = reader_fn(slot, script, args, len(reader_calls))
+                if (script == 'looks_read.py' and args and args[0] == 'gearlooks'
+                        and len(args) > 1 and isinstance(doc, dict)):
+                    doc = dict(doc)
+                    doc['body'] = args[1]      # the reader echoes the requested partner body address
+                return doc
             def cleanup(self, mods, originals, check):
                 pass
 
@@ -440,7 +551,6 @@ class Scenario(unittest.TestCase):
                 self.ok = True
                 self.started = 0.0
                 self.tools = KIT
-                self._cursor = {0: 0, 1: 0}
 
             def setup(self, configure, baseline=('ep3-28h',), launch=True):
                 for slot in (0, 1):
@@ -459,10 +569,8 @@ class Scenario(unittest.TestCase):
                 return 'PAD script finished'
 
             def log(self, slot):
-                full = logs_by_slot[slot]
-                cur = self._cursor[slot]
-                self._cursor[slot] = len(full)
-                return full[cur:]
+                # group_live.Live.log() is the whole log so far (smokelib.LogTail.read), never a delta.
+                return logs_by_slot[slot]
 
             def check(self, name, value):
                 self.report[name] = bool(value)
@@ -545,6 +653,60 @@ class Scenario(unittest.TestCase):
         self.assertTrue(all(args[0] in ('gearlooks', 'bbwatch') for _, _, args in reader_calls))
         cmds = [a for _, a in ds_calls if a and a[0] == 'cmd']
         self.assertTrue(all(c == ('cmd', 'puppet.cargo', 'gear', '9') for c in cmds))
+
+    def test_passive_natural_body_instability_is_inconclusive_not_failed(self):
+        """The retest's s1 partner body changed on its own during sampling with apply off. That must be reported as
+        inconclusive, never fabricated as a pass and never blamed on the apply-off mod."""
+        logs = {
+            0: '\n'.join([
+                'OTHERS near 1 connected 1 bodies made 1 shown 1',
+                'GEARBODY player 202 body 4096',
+                'GEARLOOK sending 1 pieces with something to say, BB 10 percent',
+                'GEARLOOK player 202 shows 1 variations and 0 variables on 1 pieces, BB 10 percent (2 copies found; would apply; others_gearlooks_apply is off)',
+            ]) + '\n',
+            1: '\n'.join([
+                'OTHERS near 1 connected 1 bodies made 1 shown 1',
+                'GEARBODY player 201 body 8192',
+                'GEARLOOK sending 1 pieces with something to say, BB 10 percent',
+                'GEARLOOK player 201 shows 1 variations and 0 variables on 1 pieces, BB 10 percent (2 copies found; would apply; others_gearlooks_apply is off)',
+            ]) + '\n',
+        }
+        bb_calm = make_bb(stress=10.0)
+        stable_snap = make_snap(
+            porter_gear=[gear_piece('HLP_Backpack', 0, 0, variations=('0x111',)),
+                         gear_piece('HLP_Bbp', 0, 1, is_pod=True, bb_cands=pod_candidates())],
+            body_gear=[gear_piece('HLP_Backpack', 0, None, variations=('0x111',)),
+                       gear_piece('HLP_Bbp', 0, None, is_pod=True, bb_cands=pod_candidates())],
+            bb=bb_calm,
+        )
+        flips = {'n': 0}
+
+        def reader(slot, script, args, _n):
+            if args[0] == 'bbwatch':
+                return dict(first=bb_calm, last=bb_calm, changed={})
+            if slot == 0:
+                return stable_snap
+            flips['n'] += 1
+            variation = '0x111' if flips['n'] % 2 else '0x222'
+            return make_snap(
+                porter_gear=[gear_piece('HLP_Backpack', 0, 0, variations=('0x111',)),
+                             gear_piece('HLP_Bbp', 0, 1, is_pod=True, bb_cands=pod_candidates())],
+                body_gear=[gear_piece('HLP_Backpack', 0, None, variations=(variation,)),
+                           gear_piece('HLP_Bbp', 0, None, is_pod=True, bb_cands=pod_candidates())],
+                bb=bb_calm,
+            )
+
+        rc, rep, _, _, _ = self._run_fake(reader, logs)
+        # Inconclusive is a distinct verdict: not a pass (so it is never reused as green) and not a failure claim.
+        self.assertEqual(rc, 1, rep)
+        self.assertFalse(rep['pass'])
+        self.assertEqual(rep['outcome'], 'inconclusive')
+        self.assertFalse(rep['passive_verified'])
+        self.assertFalse(rep['apply_off_conclusive'])
+        self.assertTrue(rep['zero_native_writes_while_apply_off'])
+        self.assertIn('apply_off_control_s1', rep['inconclusive'])
+        self.assertEqual(rep['optional']['apply_off_control_s1']['result'], 'inconclusive')
+        self.assertTrue(rep['apply_off_control_s0'])          # the stable copy is still a conclusive control
 
     def test_guarded_opt_in_apply_full_pass_with_art_and_live_stress_transition(self):
         calm_l = smoke.expected_bb_light('calm')
