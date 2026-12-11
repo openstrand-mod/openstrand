@@ -78,7 +78,15 @@ static void title(){
     auto a=parse("3 12");CHECK(a&&a->type==3&&a->index==12);
     CHECK(parse(" 0,0 ")&&parse("15 999"));
     CHECK(!parse("")&&!parse("3")&&!parse("16 1")&&!parse("1 1000")&&!parse("a b")&&!parse("1 2 3")&&!parse("-1 2")&&!parse("99999999999 1"));
-    CHECK(skipSplash(true,0,1,false)&&!skipSplash(false,0,1,false)&&!skipSplash(true,1,1,false)&&!skipSplash(true,0,2,false)&&!skipSplash(true,0,1,true));
+    // Splash skip: the page-on state (0) and the same pre-logo step one update later (1), both next 1. Never when the
+    // config is off, the next is not the page-on value, a settings-reset dialog is open, or a dialog/logo state is current.
+    CHECK(skipSplash(true,0,1,false));
+    CHECK(skipSplash(true,1,1,false));
+    CHECK(!skipSplash(false,0,1,false)&&!skipSplash(false,1,1,false));
+    CHECK(!skipSplash(true,0,2,false)&&!skipSplash(true,1,2,false));
+    CHECK(!skipSplash(true,0,1,true)&&!skipSplash(true,1,1,true));
+    CHECK(!skipSplash(true,2,1,false)&&!skipSplash(true,3,1,false)&&!skipSplash(true,4,1,false));
+    CHECK(!skipSplash(true,5,1,false)&&!skipSplash(true,6,1,false)&&!skipSplash(true,7,1,false));
     // Session key hashing: empty -> default key 1; named -> deterministic 52-bit key != 1.
     CHECK(sessionKeyOf("")==of::TitleDefaultKey);
     const int64_t ka=sessionKeyOf("camp-a"),kb=sessionKeyOf("camp-b");

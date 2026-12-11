@@ -94,6 +94,8 @@ def titleboot_world(
     skip_installed_s1=False,
     splash_ui_s0=False,
     splash_action_s0='skipped',
+    splash_state_s0=1,     # 0 page-on; 1 the observed same pre-logo step one update later
+    splash_next_s0=1,
     splash_ui_s1=True,
     terminal_opens=True,
     room_settles=True,
@@ -115,7 +117,8 @@ def titleboot_world(
             if skip_installed_s0:
                 w.log(0, 'TITLE boot-logo skip installed')
                 if splash_action_s0:
-                    w.log(0, f'TITLE boot-logo skip result {splash_action_s0} state=0 next=1 dialog=0 tag=1 menu=1')
+                    w.log(0, f'TITLE boot-logo skip result {splash_action_s0} state={splash_state_s0} '
+                             f'next={splash_next_s0} dialog=0 tag=1 menu=1')
             else:
                 w.log(0, 'TITLE boot-logo skip not installed: the splash page\'s vtable differs')
             if splash_ui_s0:
@@ -301,14 +304,36 @@ class PureParsersAndJudges(unittest.TestCase):
         self.assertFalse(lifted['level'])
 
     def test_logo_skip_judge_compares_when_observable_and_skips_when_not(self):
+        # state=1 is the observed first receipt when the game's first update ran before the slot was patched; state=0 is
+        # the page-on receipt when it was patched in time. Both are the same pre-logo step (next 1).
         on_ok = (f'TITLE boot-logo skip installed\n{SPLASH_UI}\n'
-                 f'TITLE boot-logo skip result skipped state=0 next=1 dialog=0 tag=1 menu=1\n{TITLE_UI}\n{WORLD_UI}\n')
+                 f'TITLE boot-logo skip result skipped state=1 next=1 dialog=0 tag=1 menu=1\n{TITLE_UI}\n{WORLD_UI}\n')
+        on_page_on = (f'TITLE boot-logo skip installed\n{SPLASH_UI}\n'
+                      f'TITLE boot-logo skip result skipped state=0 next=1 dialog=0 tag=1 menu=1\n'
+                      f'{TITLE_UI}\n{WORLD_UI}\n')
         off_obs = f'{SPLASH_UI}\n{TITLE_UI}\n{WORLD_UI}\n'
         off_no_obs = f'{TITLE_UI}\n{WORLD_UI}\n'
 
         passed = tb.judge_logo_skip(on_ok, off_obs)
         self.assertEqual(passed['verdict'], 'passed')
         self.assertTrue(passed['ui_observable'] and passed['ui_compared'] and passed['native_skip_applied'])
+        self.assertEqual(tb.judge_logo_skip(on_page_on, off_obs)['verdict'], 'passed')
+
+        # Focused guards: a dialog state, a non-page-on next, an open dialog, or an uninitialized finish widget can never
+        # be the skip receipt, even when the action says skipped.
+        for label, receipt in (
+            ('dialog_state', 'skipped state=2 next=1 dialog=0 tag=1 menu=1'),
+            ('logo_state', 'skipped state=3 next=1 dialog=0 tag=1 menu=1'),
+            ('non_page_on_next', 'skipped state=1 next=2 dialog=0 tag=1 menu=1'),
+            ('dialog_open', 'skipped state=1 next=1 dialog=1 tag=1 menu=1'),
+            ('no_tag', 'skipped state=1 next=1 dialog=0 tag=0 menu=1'),
+            ('no_menu', 'skipped state=1 next=1 dialog=0 tag=1 menu=0'),
+        ):
+            with self.subTest(guard=label):
+                judged = tb.judge_logo_skip(
+                    f'TITLE boot-logo skip installed\nTITLE boot-logo skip result {receipt}\n', off_obs)
+                self.assertFalse(judged['native_skip_applied'], label)
+                self.assertEqual(judged['verdict'], 'failed', label)
 
         # An installed hook without a completion receipt cannot prove a skip.
         failed = tb.judge_logo_skip(f'TITLE boot-logo skip installed\n{SPLASH_UI}\n{TITLE_UI}\n', off_obs)
@@ -490,6 +515,8 @@ class FakeScenariosAndMutants(unittest.TestCase):
             ('s1_apply_off_unexpectedly_installed', dict(skip_installed_s1=True), {}, 'skip_logos_absent_apply_off_s1'),
             ('s0_apply_on_fell_back_to_native', dict(splash_action_s0='native'), {}, 'logo_skip_native_applied'),
             ('s0_skip_receipt_missing', dict(splash_action_s0=None), {}, 'logo_skip_native_applied'),
+            ('s0_apply_on_receipt_dialog_state', dict(splash_state_s0=2), {}, 'logo_skip_native_applied'),
+            ('s0_apply_on_receipt_non_page_on_next', dict(splash_next_s0=2), {}, 'logo_skip_native_applied'),
             ('room_terminal_never_opened', dict(terminal_opens=False), {'TITLEBOOT_ROOM_ID': '77'}, 'room_entry_terminal_opened'),
             ('room_never_settled', dict(room_settles=False), {'TITLEBOOT_ROOM_ID': '77'}, 'room_entry_settled'),
             ('pinned_room_id_mismatches_live', dict(fac_id=0x4d), {'TITLEBOOT_ROOM_ID': '999'}, 'roomwake_pinned_id_matches_live'),

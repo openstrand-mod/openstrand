@@ -417,7 +417,11 @@ def parse_ui_trace(text):
 def judge_logo_skip(apply_on_log, apply_off_log):
     """Compare apply-on (`skip_logos=True`) vs apply-off (`skip_logos=False`) startup evidence.
 
-    The first native update can skip after the UI watcher has already seen the splash page.
+    The write-once receipt must be the native skip: action `skipped`, the page-on next 1, no settings-reset dialog and
+    both finish widgets present. The first observed update is state 0 (page-on) when the slot was patched in time, or
+    state 1 when the game's first update ran before the patch installed; both are the same pre-logo step (next 1).
+    State 2 is the settings-reset dialog and 3/5/6/7 are logo fades, so any other state is not a skip receipt.
+    The UI watcher can also see SplashScreenMenu before that first update.
     """
     on_install = parse_skip_logos_log(apply_on_log)
     off_install = parse_skip_logos_log(apply_off_log)
@@ -427,7 +431,12 @@ def judge_logo_skip(apply_on_log, apply_off_log):
     installed_on = on_install['installed'] and not on_install['not_installed']
     absent_off = not (off_install['installed'] or off_install['not_installed'] or off_install['receipt'])
     ui_observable = off_ui['splash_seen']
-    applied = on_install['receipt'] == dict(action='skipped', state=0, next=1, dialog=0, tag=1, menu=1)
+    receipt = on_install['receipt']
+    applied = bool(receipt and receipt.get('action') == 'skipped'
+                   and receipt.get('state') in (0, 1)          # pre-logo state, before the dialog/logo states
+                   and receipt.get('next') == 1                # the page-on next (a non-logo step)
+                   and receipt.get('dialog') == 0             # no settings-reset dialog open
+                   and receipt.get('tag') == 1 and receipt.get('menu') == 1)   # page-on finish widgets present
     verdict = 'failed'
     if installed_on and absent_off and applied:
         verdict = 'passed' if ui_observable else 'skipped'

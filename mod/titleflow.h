@@ -89,7 +89,8 @@ constexpr Spec ContinueSpec{uint32_t(world::orderflags::TitleSaveContinueType),u
 
 // "TYPE INDEX" (decimal, one space or comma between): type 0..15, index 0..999. Empty or malformed: nothing (no hard refusal, a warning).
 std::optional<Spec> parse(const std::string&);
-// The splash's update, from state 0 with the next state 1, with no dialog open: the logos are skipped once.
+// The splash's pre-logo update (state 0, or state 1 after the first update ran before install, both with next 1), with
+// no settings-reset dialog open: the logos are skipped once.
 bool skipSplash(bool enabled,int state,int next,bool dialogOpen);
 // True when the UI is on the title screen (TitleMenu, SaveDataLoadMenu, or an in-title confirmation dialog) and not in the world.
 bool isTitleUi(const ui::State&,bool inWorld,bool wasOnTitle=false);
@@ -464,7 +465,8 @@ std::string adapterStatusText(bool disposableOptIn,const NewGameDispatchVerdict&
 // WakeupPrivateRoomStateById(id): sets the room record's wake bit and starts its flow. From the open world it does not load the room.
 std::string verifyRoom(const discovery::Sampler&);
 bool roomWake(const discovery::Sampler&,uint32_t id);
-// The boot logos: the splash page's update (vtable slot 14) skips them once, from its first update, when `skip_logos` is on.
+// The boot logos: the splash page's update (vtable slot 14) skips them once from the pre-logo step (state 0, or state 1
+// when the game's first update ran before the slot was patched) when `skip_logos` is on.
 std::string installSkipLogos(discovery::Sampler&);   // "" installed; else why not. Idempotent.
 bool skipLogosInstalled();
 std::string skipLogosReceipt();                       // empty until the native splash update makes its decision

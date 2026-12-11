@@ -119,11 +119,34 @@ std::optional<Spec> parse(const std::string& s){
     return Spec{*t,*n};
 }
 
+// The pinned splash page (build 13300582): OnPageOn 0x3279ac0 writes the two-byte state word 0x100 at +0xa0, i.e. state 0
+// (+0xa0) and next 1 (+0xa1), after it creates the +0xa8 tag widget. Update vfunc_14 0x3278770 in state 0 advances with
+// FUN_143277790(this, next); next 1 is not a logo state, so it only writes state=1 and resets elapsed. The hook can
+// therefore first see either the page-on update (state 0, next 1) or the same pre-logo step one update later (state 1,
+// next 1) when the game ran its first update before `skip_logos` installed the slot. Both hold the page-on widgets and
+// precede the settings-reset dialog (state 2) and logo fade states (3, 5, 6, 7); the game's own skip is the same
+// SetFocus(tag) + PageFinished(menu) and does not depend on the state byte. Never skip in a dialog or logo state, and
+// require the page-on next 1 so a state-1 report cannot be a logo step.
 bool skipSplash(bool enabled,int state,int next,bool dialogOpen){
 #ifndef MUTANT_TITLEFLOW_ENABLED
     if(!enabled)return false;
 #endif
-    return state==0&&next==1&&!dialogOpen;
+#ifdef MUTANT_TITLEFLOW_SKIP_STATE0
+    const bool preLogo=state==0;    // mutant: the old state-0-only predicate misses the observed one-update-late state 1
+#else
+    const bool preLogo=state==0||state==1;   // state 0 page-on; state 1 the same pre-logo step one update later
+#endif
+#ifdef MUTANT_TITLEFLOW_SKIP_ANY_NEXT
+    (void)next;const bool initialNext=true;  // mutant: drops the page-on next==1 (non-logo) guard
+#else
+    const bool initialNext=next==1;
+#endif
+#ifdef MUTANT_TITLEFLOW_SKIP_DIALOG
+    (void)dialogOpen;const bool dialogClear=true;   // mutant: ignores the settings-reset dialog guard
+#else
+    const bool dialogClear=!dialogOpen;
+#endif
+    return preLogo&&initialNext&&dialogClear;
 }
 
 bool isTitleUi(const ui::State& u,bool inWorld,bool wasOnTitle){
@@ -1049,6 +1072,8 @@ void stubSplash(uint64_t self,float dt){
         menu=*reinterpret_cast<volatile uint64_t*>(imageBase+MenuSysGlobalRva);
         const uint32_t fields=uint32_t(state)<<8 | uint32_t(next)<<16 |
             uint32_t(dialog!=0)<<24 | uint32_t(tag!=0)<<25 | uint32_t(menu!=0)<<26;
+        // The first update may already have advanced state 0 -> 1 (next stays 1); skipSplash accepts that pre-logo step too.
+        // `tag`/`menu` stay the initialization guard: both page-on widgets must exist before the native finish is called.
         if(skipSplash(true,state,next,dialog!=0)&&tag&&menu){
             splashObservation.store(fields|3);   // guard a re-entrant splash update during the native transition
             reinterpret_cast<void(*)(uint64_t,uint64_t,uint8_t)>(imageBase+SetFocusRva)(tag,tag,0);

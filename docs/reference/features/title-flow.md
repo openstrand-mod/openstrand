@@ -27,8 +27,10 @@ Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|observe [on|
 - **`auto_load`** calls the game's title load `0x142624A70(app, type, index)` with the static application object
   `image+0x7BE6330` (only while `GameModule` at `image+0x7BE6318` is null, matching `Application_sExportedContinueLastSave`
   `0x142642A00`) every 2 s from 5 s after start until the porter is in the world.
-- **`skip_logos`** patches the splash page's update (vtable `0x3E94988` slot 14): in its first update (state 0, next 1,
-  no settings-reset dialog) it does the game's own skip (`SetFocus` `0x141B4E7D0`, `PageFinished` `0x141B1EB60`) once.
+- **`skip_logos`** patches the splash page's update (vtable `0x3E94988` slot 14): in the pre-logo step (state 0 and
+  next 1 from the page's `OnPageOn`, or state 1 and next 1 when the game ran its first update before the slot was
+  patched; no settings-reset dialog) it does the game's own skip (`SetFocus` `0x141B4E7D0`, `PageFinished`
+  `0x141B1EB60`) once. It never acts in the dialog (`2`) or logo (`3`, `5`, `6`, `7`) states.
 - **`roomwake ID`** calls `0x1433CA730` (sets the room record's wake bit and starts its flow); from the open world it
   does not load the room (that needs the area change).
 - **`title_flow` and `title_flow_apply`** coordinate players on the title screen (`TitleMenu`, `SaveDataLoadMenu`, and
