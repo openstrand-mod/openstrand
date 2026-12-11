@@ -243,11 +243,17 @@ void endToEndHumanScaling(mb::Kind kind){
     CHECK(near(own.native->life,startHp-d2,0.1f));
     if(kind==mb::Kind::Cliff)CHECK(near(own.native->stamina,500.f-80.f,0.01f));   // stamina untouched by life scaling
     CHECK(mb::hook::scaled()==1&&mb::hook::dropped()==1);
+    // The applier read: the pinned attack, the native raw life damage, the detour's scaled output and the armed owner target.
+    {const auto r=mb::hook::lastApplier();
+     CHECK(r.valid&&r.kind==kind&&r.attack==atk&&near(r.raw,rawDmg,0.01f)&&near(r.out,d2,0.1f)&&near(r.factor,mb::damageScale(2),1e-4f)
+           &&r.targetMatch&&r.scaled&&r.calls>=1);}
 
     // 2) Owner strikes his own boss directly with 2 players active: symmetric scaling (also rawDmg / 1.5).
     own.native->enqueueFromAttack(atk);
     own.native->drainUpdate();
     CHECK(near(own.native->life,startHp-2.f*d2,0.1f)&&mb::hook::scaled()==2);
+    {const auto r=mb::hook::lastApplier();
+     CHECK(r.valid&&r.kind==kind&&r.attack==atk&&near(r.raw,rawDmg,0.01f)&&near(r.out,d2,0.1f)&&r.targetMatch&&r.scaled&&r.calls>=2);}
 
     // 3) Third player joins: 3 players -> damageScale(3) == 0.5.
     auto& vis2=net.add(kind,3,{15,0,0},startHp,s);
@@ -267,6 +273,9 @@ void endToEndHumanScaling(mb::Kind kind){
     own.native->enqueueFromAttack(atk);
     own.native->drainUpdate();
     CHECK(near(own.native->life,beforeSolo-rawDmg,0.1f));
+    // Solo: the applier still reads the known attack and raw damage, with no armed target and no write.
+    {const auto r=mb::hook::lastApplier();
+     CHECK(r.valid&&r.kind==kind&&r.attack==atk&&near(r.raw,rawDmg,0.01f)&&near(r.out,rawDmg,0.01f)&&!r.targetMatch&&!r.scaled);}
 
     // 5) With group_boss_scale disabled in StoryBoss settings, activeDamageScale stays 1.0 even with 2 players
     //    and the native applier passes full rawDmg untouched.
@@ -281,6 +290,9 @@ void endToEndHumanScaling(mb::Kind kind){
     ownOff.native->enqueueFromAttack(atk);
     ownOff.native->drainUpdate();
     CHECK(near(ownOff.native->life,startHp-rawDmg,0.1f)&&mb::hook::scaled()==0);
+    // Disabled: raw only, exactly as solo (the applier read shows no armed target and no write).
+    {const auto r=mb::hook::lastApplier();
+     CHECK(r.valid&&r.kind==kind&&r.attack==atk&&near(r.raw,rawDmg,0.01f)&&near(r.out,rawDmg,0.01f)&&!r.targetMatch&&!r.scaled);}
 }
 
 void higgsSpecialAndPhase2Floor(){
@@ -293,6 +305,9 @@ void higgsSpecialAndPhase2Floor(){
     higgs.enqueueFromAttack(0x104,0);
     higgs.drainUpdate();
     CHECK(near(higgs.life,2000.f-595.f,0.1f)&&higgs.downLatch==0&&mb::hook::scaled()==1);
+    {const auto r=mb::hook::lastApplier();
+     CHECK(r.valid&&r.kind==mb::Kind::Higgs&&r.attack==0x104&&near(r.raw,1190.f,0.01f)&&near(r.out,595.f,0.01f)&&near(r.factor,0.5f,1e-4f)
+           &&r.targetMatch&&r.scaled);}
 
     // Another normal hit exceeding remaining life in phase 2: scaled, still floors at 1.0 and sets down latch.
     higgs.life=200.f;
@@ -309,10 +324,15 @@ void higgsSpecialAndPhase2Floor(){
     const auto act=mb::hook::dispatchHiggs(higgs.entity,false,special.data());
     float afterDmg=0;std::memcpy(&afterDmg,special.data()+BossApplier::HiggsDamage,4);
     CHECK(act==mb::hook::Action::Pass&&afterDmg==500.f&&mb::hook::scaled()==2);
+    // The phase-2 special entry is read but left untouched (no scale), even on the armed target.
+    {const auto r=mb::hook::lastApplier();
+     CHECK(r.valid&&r.kind==mb::Kind::Higgs&&r.attack==0x104&&near(r.raw,500.f,0.01f)&&near(r.out,500.f,0.01f)&&r.targetMatch&&!r.scaled);}
 
     higgs.enqueueFromAttack(0x104,BossApplier::HiggsKindSpecial);
     higgs.drainUpdate();
     CHECK(higgs.life==0.f&&mb::hook::scaled()==2);
+    {const auto r=mb::hook::lastApplier();
+     CHECK(r.valid&&r.kind==mb::Kind::Higgs&&r.attack==0x104&&near(r.raw,1190.f,0.01f)&&near(r.out,1190.f,0.01f)&&r.targetMatch&&!r.scaled);}
 }
 
 void isolationOwnershipAndBounds(){
@@ -324,9 +344,13 @@ void isolationOwnershipAndBounds(){
     otherCliff.enqueueFromAttack(0x47);
     otherCliff.drainUpdate();
     CHECK(near(otherCliff.life,3000.f-505.f,0.01f)&&mb::hook::scaled()==0);
+    {const auto r=mb::hook::lastApplier();
+     CHECK(r.valid&&r.kind==mb::Kind::Cliff&&r.attack==0x47&&near(r.raw,505.f,0.01f)&&near(r.out,505.f,0.01f)&&!r.targetMatch&&!r.scaled);}
     ownerCliff.enqueueFromAttack(0x47);
     ownerCliff.drainUpdate();
     CHECK(near(ownerCliff.life,3000.f-252.5f,0.01f)&&mb::hook::scaled()==1);
+    {const auto r=mb::hook::lastApplier();
+     CHECK(r.valid&&r.kind==mb::Kind::Cliff&&r.attack==0x47&&near(r.raw,505.f,0.01f)&&near(r.out,252.5f,0.01f)&&r.targetMatch&&r.scaled);}
 
     FakeNativeBoss ownerHiggs(mb::Kind::Higgs,0xC3000,0xD3000,6000.f);
     FakeNativeBoss otherHiggs(mb::Kind::Higgs,0xC4000,0xD4000,6000.f);
@@ -334,21 +358,31 @@ void isolationOwnershipAndBounds(){
     otherHiggs.enqueueFromAttack(0x104);
     otherHiggs.drainUpdate();
     CHECK(near(otherHiggs.life,6000.f-1190.f,0.01f)&&mb::hook::scaled()==1);
+    {const auto r=mb::hook::lastApplier();
+     CHECK(r.valid&&r.kind==mb::Kind::Higgs&&r.attack==0x104&&near(r.raw,1190.f,0.01f)&&near(r.out,1190.f,0.01f)&&!r.targetMatch&&!r.scaled);}
+    ownerHiggs.enqueueFromAttack(0x104);
+    ownerHiggs.drainUpdate();
+    {const auto r=mb::hook::lastApplier();
+     CHECK(r.valid&&r.kind==mb::Kind::Higgs&&r.attack==0x104&&near(r.raw,1190.f,0.01f)&&near(r.out,595.f,0.01f)&&r.targetMatch&&r.scaled);}
 
     // 2) Watched visitor copy MUST drop and capture unscaled even if scale were also set on the same target.
     ownerCliff.watched=true;
+    const uint64_t callsBefore=mb::hook::lastApplier().calls;
     const float beforeWatch=ownerCliff.life;
     ownerCliff.enqueueFromAttack(0x47);
     ownerCliff.drainUpdate();
-    CHECK(ownerCliff.life==beforeWatch&&mb::hook::dropped()==1&&mb::hook::scaled()==1);
+    CHECK(ownerCliff.life==beforeWatch&&mb::hook::dropped()==1&&mb::hook::scaled()==2);
+    CHECK(mb::hook::lastApplier().calls==callsBefore);   // a watched drop is captured, never a read
     auto caps=mb::hook::take();
     CHECK(caps.size()==1&&caps[0].amount==mb::HitAmountMax);
 
     ownerHiggs.watched=true;
+    const uint64_t higgsCallsBefore=mb::hook::lastApplier().calls;
     const float beforeHiggsWatch=ownerHiggs.life;
     ownerHiggs.enqueueFromAttack(0x104);
     ownerHiggs.drainUpdate();
-    CHECK(ownerHiggs.life==beforeHiggsWatch&&mb::hook::dropped()==2&&mb::hook::scaled()==1);
+    CHECK(ownerHiggs.life==beforeHiggsWatch&&mb::hook::dropped()==2&&mb::hook::scaled()==2);
+    CHECK(mb::hook::lastApplier().calls==higgsCallsBefore);
     caps=mb::hook::take();
     CHECK(caps.size()==1&&caps[0].amount==mb::HitAmountMax);
 
@@ -371,11 +405,15 @@ void isolationOwnershipAndBounds(){
         const float before=b.life;
         b.enqueueFromAttack(0x47);b.drainUpdate();
         CHECK(near(b.life,before-505.f,0.01f)&&mb::hook::scaled()==0);
+        {const auto r=mb::hook::lastApplier();
+         CHECK(r.valid&&r.attack==0x47&&near(r.raw,505.f,0.01f)&&near(r.out,505.f,0.01f)&&!r.targetMatch&&!r.scaled);}
     }
     mb::hook::scale(mb::Kind::Cliff,b.actor,0.01f);   // below ScaleMin (0.1) -> clamped to 0.1
     const float beforeMin=b.life;
     b.enqueueFromAttack(0x47);b.drainUpdate();
     CHECK(near(b.life,beforeMin-505.f*mb::ScaleMin,0.05f)&&mb::hook::scaled()==1);
+    {const auto r=mb::hook::lastApplier();
+     CHECK(r.valid&&r.attack==0x47&&near(r.raw,505.f,0.01f)&&near(r.out,505.f*mb::ScaleMin,0.05f)&&r.targetMatch&&r.scaled);}
 }
 
 void unknownBuildPinRefusal(){

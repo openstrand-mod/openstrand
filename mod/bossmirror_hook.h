@@ -22,6 +22,19 @@ struct Captured {
 };
 // What the applier detour decided for one call (shared between the Windows detours and the game-free fake oracle).
 enum class Action : uint8_t { Pass, Drop, Scaled };
+// The last applier entry the detours saw for a boss that is not a watched copy: the native read a live acceptance uses to
+// prove the pinned attack and its life damage, and what the detour did to it. Read only; a watched copy's dropped call is not
+// recorded (it captures instead). `targetMatch`: the component's actor (Cliff) or entity (Higgs) is the armed scale target.
+struct ApplierRead {
+    bool valid=false;
+    Kind kind=Kind::Cliff;
+    uint16_t attack=0;
+    float raw=0,out=0,factor=1.f;          // the entry's life damage before/after the detour's write
+    bool targetMatch=false,scaled=false;
+    uint64_t calls=0;                       // recorded non-watched applier calls (a new call raises it)
+};
+// The last recorded ApplierRead (zeroed valid=false before the detours first run).
+ApplierRead lastApplier();
 // Verify the pinned prologues of both appliers in `s` (portable, read-only; returns false and fills `why` on unknown builds).
 bool verifyPins(discovery::Sampler&,std::string& why);
 // Install both detours (throws when this build differs); idempotent. uninstall() puts the code back.
@@ -43,6 +56,6 @@ Action dispatchHiggs(uint64_t actualEntity,bool watchedMatch,uint8_t* entry);
 std::vector<Captured> take();
 uint64_t dropped();                        // calls dropped for a watched copy
 uint64_t scaled();                         // calls scaled on the owner's boss
-// Clears watch/scale state, captured queue and counters (does not touch code patches; for tests).
+// Clears watch/scale state, captured queue, counters and the last applier read (does not touch code patches; for tests).
 void resetState();
 }

@@ -49,6 +49,15 @@ since 2026-12-08 (lo-smokes), when the campaign search, the default before, had 
    BOSSES_CLIFF=1) `group_boss_cliff`. A titan (its life on the damage component, no base component), Higgs or Cliff is hurt with the mod's `storybosshit 100+N` (the story-boss writer itself)
    instead of `catcher 100+N`; lives are read by group_features_read `boss` (titan as a catcher, Higgs as `higgs`, Cliff as `cliff`).
 
+   BOSSES_APPLIER=1 (a Cliff or Higgs replay: BOSSES_REPLAY=292-294 or 290) is the A4 native applier scaling acceptance, instead
+   of the `hits` stage: one hit of the boss's pinned attack (`bossstrike`: 0x47 Cliff, 0x104 Higgs) through the game's own hit
+   path on the exact owner, read at the applier detour (`bossapplier`: attack, raw life damage, output, armed target) and as the
+   owner's life drop. The native applier ignores the DamageInfo amount: the raw life damage is 505 (Cliff) and 1190 (Higgs)
+   (game_offsets.md). With the replay's 2 players and `group_boss_scale` on, the drop must be raw*damageScale(2) (Cliff 505 ->
+   336.67, Higgs 1190 -> 793.33) and must differ from the solo/disabled raw drop; BOSSES_APPLIER=control writes
+   `group_boss_scale=false` and expects raw (the same numbers a solo fight gives). Never a health setter, never an attack id the
+   mod did not pin. A structural mismatch (another attack or raw damage) fails before the scale comparison.
+
    BOSSES_WARRIORS=1 (map mode, one copy; BOSSES_MAP_CODES defaults to 36, Cliff WW1) runs the mod's live acceptance
    sequence for `humaninv`, `warriorat N X Y Z [0xRESOURCE]` and `warriorrelease` (game_offsets.md "Human inventory and
    warrior reinforcement commands"), each a named step of `map[CODE].warriors.steps` with its log lines: warriors-world
@@ -529,6 +538,24 @@ PROBE_HIT = [line.strip() for line in os.environ.get('BOSSES_PROBE_HIT', PAD_HIT
 PROBE_LATE = 30   # s after play: the probe after the boss has had time to attack
 HIGGS = os.environ.get('BOSSES_HIGGS', '1' if REPLAY and REPLAY.isdigit() and int(REPLAY) % 256 == 34 else '0') == '1'   # group_boss_higgs (unverified reader, off by default)
 CLIFF = os.environ.get('BOSSES_CLIFF', '1' if REPLAY and REPLAY.isdigit() and int(REPLAY) % 256 in (36, 37, 38) else '0') == '1'   # group_boss_cliff, likewise (rows 36-38 are Cliff)
+# BOSSES_APPLIER=1|control: the A4 native applier damage acceptance instead of the `hits` stage (see the module doc).
+APPLIER = os.environ.get('BOSSES_APPLIER', '').strip().lower()
+if APPLIER in ('', '0', 'off', 'no'): APPLIER = ''
+elif APPLIER in ('1', 'yes', 'on', 'scaled'): APPLIER = '1'
+elif APPLIER in ('control', 'disabled'): APPLIER = 'control'
+else: raise SystemExit('BOSSES_APPLIER: empty, 0, 1 (scaled, 2 players) or control (group_boss_scale false)')
+APPLIER_ATTACK = {'cliff': 0x47, 'higgs': 0x104}   # the mod's pinned profile test attacks
+APPLIER_RAW = {'cliff': 505.0, 'higgs': 1190.0}    # the native applier life damage for them (game_offsets.md)
+APPLIER_TOL = 1.0                                   # life units
+APPLIER_KIND = None
+if APPLIER:
+    code = int(REPLAY) % 256 if REPLAY.isdigit() else None
+    APPLIER_KIND = 'higgs' if code == 34 else 'cliff' if code in (36, 37, 38) else None
+    if not REPLAY: raise SystemExit('BOSSES_APPLIER needs replay mode: BOSSES_REPLAY=292-294 (Cliff) or 290 (Higgs)')
+    if APPLIER_KIND is None: raise SystemExit(f'BOSSES_APPLIER: BOSSES_REPLAY {REPLAY} is not a Cliff (292-294) or Higgs (290) replay')
+    if not (HIGGS if APPLIER_KIND == 'higgs' else CLIFF):
+        raise SystemExit(f'BOSSES_APPLIER needs group_boss_{APPLIER_KIND} on (do not pass BOSSES_{APPLIER_KIND.upper()}=0)')
+APPLIER_FACTOR = 1.0 / (1.0 + 0.5 * (2 - 1))        # the mod's damageScale(2): the replay's exact owner + one visitor
 MODE = 'map' if MAP else 'replay' if REPLAY else 'campaign'
 ROOM_PATH = os.environ.get('BOSSES_ROOM_PATH', 'terminal')
 ROOM_DISCOVER = os.environ.get('BOSSES_ROOM_DISCOVER') == '1'
@@ -558,7 +585,7 @@ NOT_TICKING_TRIES = 18   # reads while the mod does not tick on a long load (eac
 WAITUI = os.environ.get('BOSSES_WAITUI', '1') != '0'
 def settle(ms, state): return f'waitui {state} {ms}' if WAITUI else f'wait {ms}'
 WARM_READY = MODE == 'replay'
-STAGES = {'replay': ['room', 'replay_start', 'roles', 'hits'], 'campaign': ['candidates', 'roles', 'hits'], 'map': []}[MODE]
+STAGES = {'replay': ['room', 'replay_start', 'roles', 'applier' if APPLIER else 'hits'], 'campaign': ['candidates', 'roles', 'hits'], 'map': []}[MODE]
 if os.environ.get('BOSSES_HIGGS', '') not in ('', '0', '1', 'world'):
     raise SystemExit('BOSSES_HIGGS 1 (replay mode: group_boss_higgs; map mode: the Higgs probe inside the replay) or world (map mode: the open-world probe)')
 if (HIGGSPROBE or HIGGSWORLD) and (not MAP or WARRIORS or WARWORLD or ARENAKEEP or SPAWNFAR or SPAWNFAR_DATA or MISSIONSTART or not 0 < HIGGS_M <= 100
@@ -673,6 +700,13 @@ entry('bosses', __doc__, __file__, lambda: dict(mode=MODE, saves=SAVES, warm_rea
                                                 **({} if WARM_READY else dict(warm_refusal='campaign and map modes launch the games '
                                                    'themselves (a launch per checkpoint or code): BOSSES_REPLAY=CODE runs warm')),
                                                 **(dict(code=REPLAY, higgs=HIGGS, cliff=CLIFF) if REPLAY else {}),
+                                                **(dict(applier=dict(mode=APPLIER, kind=APPLIER_KIND, attack=hex(APPLIER_ATTACK[APPLIER_KIND]),
+                                                    raw=APPLIER_RAW[APPLIER_KIND], players=2,
+                                                    factor=(1.0 if APPLIER == 'control' else round(APPLIER_FACTOR, 4)),
+                                                    control=APPLIER == 'control', tolerance=APPLIER_TOL,
+                                                    reads=['puppet.cargo bossstrike 500', 'puppet.cargo bossapplier'],
+                                                    expects=('raw (group_boss_scale false)' if APPLIER == 'control' else 'raw*damageScale(2)'),
+                                                    live_verified=False)) if APPLIER else {}),
                                                 **(dict(room=dict(path=ROOM_PATH, entry=ROOM_ENTRY, sub=ROOM_SUB, discover=ROOM_DISCOVER,
                                                                   steps=DISCOVER_STEPS if ROOM_DISCOVER else ROOM_STEPS))
                                                    if MAP or REPLAY else {})))
@@ -732,6 +766,9 @@ def configure(c, slot):
         c.update(group_boss_higgs=True)
     if CLIFF:   # Cliff's likewise (his unit RVA is the type record's, not yet seen live)
         c.update(group_boss_cliff=True)
+    if APPLIER:   # the applier acceptance fixes the scale's state: on (2 players) or off (the control baseline)
+        c.update(group_boss_scale=(APPLIER != 'control'))   # explicit on/off, never left to the reader's default
+
 
 def boss(slot):
     try: return live.reader(slot, 'boss')
@@ -752,6 +789,27 @@ def in_battle(replay=False):
 
 def human(snapshot):   # 'higgs' or 'cliff' when that boss's life is read, else None
     return next((n for n in ('higgs', 'cliff') if (snapshot.get(n) or {}).get('percent') is not None), None)
+
+def human_life(snapshot):   # (kind, life units, full life) for the one human boss read, else (None, None, None)
+    name = human(snapshot); row = (snapshot.get(name) or {}) if name else {}
+    return name, row.get('life'), row.get('full')
+
+def damage_scale(players):
+    """The mod's bossmirror::damageScale (bossmirror_rules.h): 1/(1+0.5(n-1)), never below 0.1."""
+    return max(0.1, 1.0 / (1.0 + 0.5 * (players - 1)))
+
+def applier_receipt(text):
+    """A `bossapplier` line: the native applier entry's attack, raw life damage, output, armed target and call count."""
+    m = re.search(r'^BOSSAPPLIER (cliff|higgs) attack 0x([0-9a-f]+) raw ([-\d.]+) out ([-\d.]+) factor ([-\d.]+) '
+                  r'target (matched|unarmed) (scaled|unchanged) calls (\d+)', text or '', re.M)
+    return None if not m else dict(kind=m.group(1), attack=int(m.group(2), 16), raw=float(m.group(3)), out=float(m.group(4)),
+                                   factor=float(m.group(5)), target=m.group(6) == 'matched', scaled=m.group(7) == 'scaled',
+                                   calls=int(m.group(8)))
+
+def applier_scale_line(text, kind):
+    """The owner's last armed applier scale line (`BOSSMIRROR kind damage scale: 0.67 (2 players)`), or None."""
+    rows = re.findall(rf'^BOSSMIRROR {kind} damage scale: ([0-9.]+) \((\d+) players\)', text or '', re.M)
+    return dict(factor=float(rows[-1][0]), players=int(rows[-1][1])) if rows else None
 
 def picture(slot, name):   # for the record only: never judged
     try: return ds(slot, 'shot', name)[-160:]
@@ -3442,6 +3500,82 @@ def roles(replay):
     check('owner_logged', re.search(r'^STORYBOSS owning [\w ]+? fight \d+', since(owner), re.M))
     check('visitor_logged', re.search(rf'^STORYBOSS joined [\w ]+? fight of player {201 + owner}', since(visitor), re.M))
 
+def full_log(slot):
+    """The whole mod log of SLOT (`log` is incremental): a line written before this stage is read from the file."""
+    try:
+        with open(live.log_path(slot), errors='replace') as f: return f.read()
+    except (OSError, AttributeError):
+        return log(slot)
+
+def applier():
+    """Stage applier (BOSSES_APPLIER=1|control): the A4 native applier damage acceptance. One hit of the boss's pinned
+    attack (0x47 Cliff, 0x104 Higgs) through the game's own hit path on the exact owner with two players, read at the
+    pinned applier detour (`bossapplier`: attack, raw life damage, output, armed target) and as the owner's life drop.
+    Scaled: raw*damageScale(2) and not the raw baseline; control: group_boss_scale false, raw (the solo/disabled delta).
+    Never a health setter and never an attack id the mod did not pin."""
+    owner, visitor = report['owner_slot'], report['visitor_slot']
+    kind = APPLIER_KIND
+    groups = [group(s) for s in (owner, visitor)]
+    report['applier_group'] = dict(owner=groups[0], visitor=groups[1])
+    live.require('applier_owner_is_owner', groups[0].get('role') == 'owner')
+    live.require('applier_two_players', groups[0].get('visitors') == 1 and groups[1].get('role') == 'visitor' and groups[1].get('joined'))
+    snap = boss(owner)
+    name, life0, full = human_life(snap)
+    report['applier_boss'] = dict(kind=name, life=life0, full=full, cliff=snap.get('cliff'), higgs=snap.get('higgs'))
+    live.require('applier_human_boss', name == kind)
+    if kind == 'higgs':   # phase 2 floors at 1 and a phase-2 special finish takes 0: the raw-damage read is not valid there
+        live.require('applier_higgs_phase', (snap.get('higgs') or {}).get('phase') in (0, 1))
+    # The configured scale: armed for the 2 players (scaled), or proven off (control, the solo/disabled baseline).
+    armed = applier_scale_line(full_log(owner), kind)
+    report['applier_armed'] = armed
+    if APPLIER == 'control':
+        check('applier_scale_not_armed', armed is None)
+    else:
+        armed = until(lambda: applier_scale_line(full_log(owner), kind), 45)
+        report['applier_armed'] = armed
+        live.require('applier_scale_armed', bool(armed))
+        live.require('applier_scale_two_players', bool(armed and armed['players'] == 2 and abs(armed['factor'] - damage_scale(2)) <= 0.01))
+    raw, attack = APPLIER_RAW[kind], APPLIER_ATTACK[kind]
+    factor = 1.0 if APPLIER == 'control' else damage_scale(2)
+    ds(owner, 'cmd', 'puppet.cargo', 'bossapplier')   # the count before the strike: the next read must be a new call
+    def prior():
+        text = log(owner)
+        return {'calls': 0} if 'BOSSAPPLIER none' in text else applier_receipt(text)
+    calls0 = (until(prior, 10) or {}).get('calls', 0)
+    report['applier_calls_before'] = calls0
+    ds(owner, 'cmd', 'puppet.cargo', 'bossstrike', '500')
+    live.require('applier_hit_delivered', until(lambda: 'BOSSMIRROR strike: delivered' in log(owner), 20))
+    def fresh():
+        ds(owner, 'cmd', 'puppet.cargo', 'bossapplier')
+        r = applier_receipt(log(owner))
+        return r if r and r['calls'] > calls0 else None
+    receipt = until(fresh, 20, 1)
+    report['applier_receipt'] = receipt
+    life1 = None
+    for _ in range(20):
+        time.sleep(1)
+        value = human_life(boss(owner))[1]
+        if value is not None and value < life0 - 0.25:
+            life1 = value; break
+    live.require('applier_life_dropped', life1 is not None)
+    delta, expected = life0 - life1, raw * factor
+    report['applier_expected'] = dict(attack=hex(attack), raw=raw, factor=factor, delta=expected, solo_raw=raw, mode=APPLIER)
+    report['applier_measured'] = dict(life_before=life0, life_after=life1, delta=delta, receipt=receipt)
+    live.require('applier_receipt', bool(receipt))
+    live.require('applier_attack', receipt['attack'] == attack)
+    live.require('applier_raw', abs(receipt['raw'] - raw) <= 0.5)
+    live.require('applier_target', receipt['target'] == (APPLIER != 'control'))
+    live.require('applier_scaled_flag', receipt['scaled'] == (APPLIER != 'control'))
+    live.require('applier_factor', abs(receipt['factor'] - factor) <= 1e-3)
+    live.require('applier_output', abs(receipt['out'] - expected) <= APPLIER_TOL)
+    live.require('applier_life_matches_output', abs(delta - receipt['out']) <= APPLIER_TOL)
+    live.require('applier_life_delta', abs(delta - expected) <= APPLIER_TOL)
+    if APPLIER == 'control':
+        check('applier_control_is_raw', abs(delta - raw) <= APPLIER_TOL)   # the same delta a solo fight gives
+    else:
+        check('applier_not_solo_raw', abs(delta - raw) > max(10.0, raw * 0.1))   # the scale is not a no-op
+    check('both_alive', live.alive((0, 1)))
+
 def hits():
     """Stage hits: equal lives, then a hit by the owner and one by the visitor, each applied once in both games."""
     owner, visitor = report['owner_slot'], report['visitor_slot']
@@ -3469,8 +3603,12 @@ def hits():
 try:
     if REPLAY:   # both copies launched at once on the room checkpoint by setup (or the warm session's)
         live.setup(configure, ('--fight-visitors', '8'), baseline=('full', '--only', SAVES[0]))
-        live.run_stages([('room', room), ('replay_start', replay_start), ('roles', lambda: roles(True)), ('hits', hits)],
-                        fresh=('room',))
+        if APPLIER:   # the A4 native applier acceptance replaces the percent-writer `hits` stage
+            live.run_stages([('room', room), ('replay_start', replay_start), ('roles', lambda: roles(True)), ('applier', applier)],
+                            fresh=('room',))
+        else:
+            live.run_stages([('room', room), ('replay_start', replay_start), ('roles', lambda: roles(True)), ('hits', hits)],
+                            fresh=('room',))
     else:
         live.setup(configure, ('--fight-visitors', '8'), launch=False)
         if MAP:

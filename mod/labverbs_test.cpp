@@ -46,6 +46,7 @@ int main(){
     CHECK(has(routed("mule"),Lab::Mule));CHECK(has(routed("mulemove"),Lab::MuleMove));CHECK(has(routed("snapshot"),Lab::Snapshot));
     CHECK(has(routed("catcherend"),Lab::CatcherEnd));CHECK(has(routed("catcher"),Lab::Catcher));
     CHECK(has(routed("mstate"),Lab::MState));CHECK(has(routed("watch"),Lab::WriteWatch));CHECK(has(routed("watchreport"),Lab::WriteWatch));
+    CHECK(has(routed("bossstrike"),Lab::StoryBossHit)&&has(routed("bossapplier"),Lab::StoryBossHit));
     CHECK(routed("assetspawn")==std::vector<Lab>{Lab::Asset});
     CHECK(routed("assetdrop")==std::vector<Lab>{Lab::Asset});
     // Shared words: "muleat" is the cargo verb and the registry's, in that order; "move" the record probe's alone.

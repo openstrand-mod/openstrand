@@ -2283,7 +2283,7 @@ bossmirror-rules-test: build/bossmirror-rules-test
 test: bossmirror-rules-test
 # A4 native boss applier scaling fake oracle (bossmirror_hook.h, bossmirror_glue.h, storyboss.h): Cliff and Higgs applier detours.
 BOSSMIRROR_HOOK_SRC = bossmirror_hook_test.cpp bossmirror_hook.cpp bossmirror_glue.cpp bossmirror.cpp damageapply.cpp storyboss.cpp bts.cpp config.cpp providers.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
-BOSSMIRROR_HOOK_MUTANTS = APPLIER_NO_SCALE APPLIER_SCALE_SPECIAL APPLIER_ANY_TARGET APPLIER_SCALE_WATCHED MIRROR_SCALE_CLAMP STORYBOSS_SCALE_OFF STORYBOSS_SCALE_VISITOR STORYBOSS_SCALE_IGNORE_CONFIG
+BOSSMIRROR_HOOK_MUTANTS = APPLIER_NO_SCALE APPLIER_SCALE_SPECIAL APPLIER_ANY_TARGET APPLIER_SCALE_WATCHED APPLIER_READ_RAW MIRROR_SCALE_CLAMP STORYBOSS_SCALE_OFF STORYBOSS_SCALE_VISITOR STORYBOSS_SCALE_IGNORE_CONFIG
 build/bossmirror-hook-test: $(BOSSMIRROR_HOOK_SRC) bossmirror_hook.h bossmirror_glue.h bossmirror.h bossmirror_rules.h boss_layout.h damageapply.h storyboss.h codepins.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(BOSSMIRROR_HOOK_SRC) -o $@
 bossmirror-hook-test: build/bossmirror-hook-test

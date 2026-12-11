@@ -293,6 +293,15 @@ its terminal, so every boss is beaten and every row open), enter the private roo
   games; the owner's hit (10) and the visitor's (15) reach both once; the owner applied damage and the visitor took states).
   Both copies in `BossBattle` with an active catcher and fact 12 clear is the campaign form of the check (`REPLAY boss
   replay runs 0, BossBattle 1`, the mod's `replay 0` watcher).
+- `BOSSES_APPLIER=1` on a Cliff (`BOSSES_REPLAY=292`-`294`) or Higgs (`290`) replay (`BOSSES_REPLAY=292 BOSSES_APPLIER=1
+  dskit smoke bosses TAG`, and `BOSSES_APPLIER=control` for the baseline) replaces the `hits` stage with the A4 native
+  applier damage acceptance. On the exact owner with its one visitor (2 players) it sends one `bossstrike 500`, whose
+  pinned attack (0x47 Cliff, 0x104 Higgs) makes the native applier take 505 or 1190 life whatever the DamageInfo amount
+  (game_offsets.md). It reads the entry at the pinned detour with `bossapplier` (attack, raw life damage, output, armed
+  target) and the owner's life drop, and requires the drop to be `raw*damageScale(2)` (Cliff 336.67, Higgs 793.33) and not
+  the solo/disabled raw drop; a different attack or raw damage is a structural failure first. `BOSSES_APPLIER=control`
+  writes `group_boss_scale=false` and expects the raw drop (the same delta a solo fight gives). The stage never sets a
+  health value and never names an attack the mod did not pin.
 - A UI read that is not taken reads as loading (`group_live.NOT_TICKING`): a long load can leave the mod not ticking, and a
   `puppet.ui` request then stays pending. Pads and code sends that are not taken are recorded, not fatal, and the load
   waits through up to 18 such reads (about 3 min; `not_ticking_reads` per copy). The warm `alive` checks are Windows' answer

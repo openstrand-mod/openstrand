@@ -475,6 +475,19 @@ namespace mod_runtime {
                     }
                     note((row+"\n").c_str());
                 }
+                // "bossapplier": the last applier entry the detours saw on a boss that is not a watched copy (read only): the
+                // attack, its raw life damage, the detour's output, the armed target and the entry count. A live acceptance
+                // uses it to prove the known attack's damage and the configured applier scale rather than inferring them.
+                if(mod::labreads::parseWord(text,mod::runStamp(),"bossapplier")){
+                    const auto r=mod::bossmirror::hook::lastApplier();
+                    if(!r.valid)note("BOSSAPPLIER none: the applier detours have not seen a hit\n");
+                    else{
+                        std::ostringstream o;o<<std::fixed<<std::setprecision(3)<<"BOSSAPPLIER "<<mod::bossmirror::profile(r.kind).name
+                            <<" attack 0x"<<std::hex<<unsigned(r.attack)<<std::dec<<" raw "<<r.raw<<" out "<<r.out<<" factor "<<r.factor
+                            <<" target "<<(r.targetMatch?"matched":"unarmed")<<" "<<(r.scaled?"scaled":"unchanged")<<" calls "<<r.calls<<"\n";
+                        note(o.str().c_str());
+                    }
+                }
                     break;}
                 case Lab::PerfMinLod:{
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"perfminlod"))perfMinLod=std::min<uint32_t>(*v,99);

@@ -22,10 +22,26 @@ std::atomic<uint64_t> droppedCount{0};
 std::atomic<uint64_t> scaledCount{0};
 std::mutex lock;
 std::vector<Captured> captured;
+std::mutex readLock;
+ApplierRead lastRead;
+uint64_t applierCalls=0;
 void push(const Captured& c){
     std::lock_guard<std::mutex> l(lock);
     if(captured.size()>=64)captured.erase(captured.begin());
     captured.push_back(c);
+}
+// Keeps the last non-watched applier entry for the live acceptance read (attack, life damage, the detour's output and target).
+void record(ApplierRead r){
+#ifdef COOP_RELEASE
+    (void)r;
+#else
+#ifdef MUTANT_APPLIER_READ_RAW
+    r.out=r.raw;r.scaled=false;   // the mutant: the read never shows the detour's write
+#endif
+    std::lock_guard<std::mutex> l(readLock);
+    r.calls=++applierCalls;
+    lastRead=r;
+#endif
 }
 float clampAmount(float v){return std::isfinite(v)?std::clamp(v,0.f,HitAmountMax):0.f;}
 float loadScale(size_t i){return bitsFloat(scaledBits[i].load(std::memory_order_acquire));}
@@ -71,17 +87,22 @@ Action dispatchCliff(uint64_t actualActor,bool watchedMatch,uint8_t* entry){
 #else
     const bool match=target!=0&&actualActor==target;
 #endif
+#ifdef COOP_RELEASE
+    if(!match)return Action::Pass;
+#endif
+    ApplierRead r;r.valid=true;r.kind=Kind::Cliff;r.targetMatch=match;r.factor=loadScale(0);
+    std::memcpy(&r.attack,entry+BossApplier::CliffAttack,2);
+    std::memcpy(&r.raw,entry+BossApplier::CliffDamage,4);r.out=r.raw;
     if(match){
-        const float factor=loadScale(0);
 #ifndef MUTANT_APPLIER_NO_SCALE
-        if(factor<1.f){
-            float f0=0;std::memcpy(&f0,entry+BossApplier::CliffDamage,4);
-            const float out=scaleDamage(f0,factor);
-            if(out!=f0){std::memcpy(entry+BossApplier::CliffDamage,&out,4);++scaledCount;return Action::Scaled;}
+        if(r.factor<1.f){
+            const float out=scaleDamage(r.raw,r.factor);
+            if(out!=r.raw){std::memcpy(entry+BossApplier::CliffDamage,&out,4);++scaledCount;r.out=out;r.scaled=true;}
         }
 #endif
     }
-    return Action::Pass;
+    record(r);
+    return r.scaled?Action::Scaled:Action::Pass;
 }
 Action dispatchHiggs(uint64_t actualEntity,bool watchedMatch,uint8_t* entry){
     if(!entry)return Action::Pass;
@@ -98,31 +119,40 @@ Action dispatchHiggs(uint64_t actualEntity,bool watchedMatch,uint8_t* entry){
 #else
     const bool match=target!=0&&actualEntity==target;
 #endif
+#ifdef COOP_RELEASE
+    if(!match)return Action::Pass;
+#endif
+    ApplierRead r;r.valid=true;r.kind=Kind::Higgs;r.targetMatch=match;r.factor=loadScale(1);
+    std::memcpy(&r.attack,entry+BossApplier::HiggsAttack,2);
+    std::memcpy(&r.raw,entry+BossApplier::HiggsDamage,4);r.out=r.raw;
     if(match){
         uint32_t kind=0;std::memcpy(&kind,entry+BossApplier::HiggsKind,4);
 #ifndef MUTANT_APPLIER_SCALE_SPECIAL
-        if(kind==BossApplier::HiggsKindSpecial)return Action::Pass;
+        if(kind!=BossApplier::HiggsKindSpecial)
 #endif
-        const float factor=loadScale(1);
+        {
 #ifndef MUTANT_APPLIER_NO_SCALE
-        if(factor<1.f){
-            float d=0;std::memcpy(&d,entry+BossApplier::HiggsDamage,4);
-            const float out=scaleDamage(d,factor);
-            if(out!=d){std::memcpy(entry+BossApplier::HiggsDamage,&out,4);++scaledCount;return Action::Scaled;}
-        }
+            if(r.factor<1.f){
+                const float out=scaleDamage(r.raw,r.factor);
+                if(out!=r.raw){std::memcpy(entry+BossApplier::HiggsDamage,&out,4);++scaledCount;r.out=out;r.scaled=true;}
+            }
 #endif
+        }
     }
-    return Action::Pass;
+    record(r);
+    return r.scaled?Action::Scaled:Action::Pass;
 }
 std::vector<Captured> take(){std::lock_guard<std::mutex> l(lock);auto out=std::move(captured);captured.clear();return out;}
 uint64_t dropped(){return droppedCount.load();}
 uint64_t scaled(){return scaledCount.load();}
 bool installed(){return hooked.load();}
+ApplierRead lastApplier(){std::lock_guard<std::mutex> l(readLock);return lastRead;}
 void resetState(){
     watched[0].store(0,std::memory_order_release);watched[1].store(0,std::memory_order_release);
     scale(Kind::Cliff,0,1.f);scale(Kind::Higgs,0,1.f);
     droppedCount.store(0);scaledCount.store(0);
-    std::lock_guard<std::mutex> l(lock);captured.clear();
+    {std::lock_guard<std::mutex> l(lock);captured.clear();}
+    {std::lock_guard<std::mutex> l(readLock);lastRead=ApplierRead{};applierCalls=0;}
 }
 #ifdef _WIN32
 namespace {
