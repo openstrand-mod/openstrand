@@ -38,7 +38,7 @@ def status_line(directive=None):
 
 
 def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, refuse=True, refusal=REFUSE,
-                    release_load=True, world_entry=True, preset='friends', story_save='on', cargo='on'):
+                    release_load=True, world_entry=True, preset='friends', story_save='on', cargo='on', stale_observation=False):
     """A fake title screen and server. Mutants switch one keyword argument off."""
     w = World()
     w.ui_state = start_state
@@ -49,13 +49,24 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
             w.log(slot, GATE)
         return ''
 
-    def status(w, slot, args):
-        if state['allowed']:
-            w.log(slot, status_line('allow_load#2(Host Sam)'))
-        elif state['gated']:
-            w.log(slot, status_line('gate_load#1(Host Sam)'))
+    observers = set()
+
+    def observe(w, slot, args):
+        if args[-1] == 'on':
+            observers.add(slot)
         else:
-            w.log(slot, status_line())
+            observers.discard(slot)
+        return ''
+
+    def status(w, slot, args):
+        directive = 'allow_load#2(Host Sam)' if state['allowed'] else 'gate_load#1(Host Sam)' if state['gated'] else None
+        if slot not in observers:
+            observation = 'ng_observe=0 ng_instance=0'
+        elif slot == 1 and w.ui_state == WORLD and not stale_observation:
+            observation = 'ng_observe=1 ng_instance=0 ng_instance_why=world loaded'
+        else:
+            observation = 'ng_observe=1 ng_instance=1 ng_this=0x10000 ng_ticks=3'
+        w.log(slot, status_line(directive) + ' ' + observation)
         return ''
 
     def gate(w, slot, args):
@@ -88,6 +99,7 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
 
     w.on_ds(r'^launch$', launch)
     w.on_ds(r'titleflow status', status)
+    w.on_ds(r'titleflow observe (on|off)', observe)
     w.on_ds(r'titleflow gate', gate)
     w.on_ds(r'titleflow allow', allow)
     w.on_ds(r'^pad ', pad)
@@ -184,6 +196,14 @@ class Scenario(unittest.TestCase):
         self.assertIn('tap ENTER', ' '.join(pads(w)[0][2]))
         self.assertNotIn('titleload', ' '.join(' '.join(c[2]) for c in w.calls if c[0] == 'ds'))
         self.assertEqual((report['refusal'], report['release']), (REFUSE, RELEASE))
+
+    def test_title_observation_lifetime_and_disarm(self):
+        checks = CONTINUE_CHECKS + ['title_menu_instance_s0', 'title_menu_instance_s1',
+                                     'title_observation_invalidated', 'title_observation_disarmed_s0',
+                                     'title_observation_disarmed_s1']
+        self.verdict(titleflow_world(), checks, env={'TITLEFLOW_OBSERVE': '1'})
+        self.verdict(titleflow_world(stale_observation=True), checks,
+                     env={'TITLEFLOW_OBSERVE': '1'}, failing='title_observation_invalidated')
 
     def test_any_release_lets_the_guests_own_continue_through_pad(self):
         w = titleflow_world('any')

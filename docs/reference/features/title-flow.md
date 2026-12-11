@@ -96,7 +96,8 @@ See [the verification log](../../VERIFICATION.md#shared-title-screen-continue-an
   reason after the title is left. Finish with `titleflow observe off` and `dskit ds SLOT TAG stop`. The recipe sends no
   `pad.script` input and starts no New Game; arming the observation patches only the one Update vtable slot (restored
   by `observe off`), and the stub records the instance and forwards the original Update so the game continues normally.
-  Not run live from this branch.
+  `TITLEFLOW_OBSERVE=1 dskit smoke titleflow TAG` checks both title instances, guest invalidation after
+  Continue and disarming on both copies.
 
 ## Tests
 

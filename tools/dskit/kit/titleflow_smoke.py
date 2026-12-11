@@ -45,6 +45,7 @@ runtime, mods, originals = live.runtime, live.mods, live.originals
 check, report, ds, log = live.check, live.report, live.ds, live.log
 
 TITLE_ROW = int(os.environ.get('TITLEFLOW_TITLE_ROW', '0') or 0)
+OBSERVE = os.environ.get('TITLEFLOW_OBSERVE') == '1'
 RELEASE = os.environ.get('TITLEFLOW_RELEASE', 'continue')   # continue (the supported release) or any (pad-allowed)
 TITLE_TIMEOUT = float(os.environ.get('TITLEFLOW_TITLE_SECONDS', '300'))
 WORLD_TIMEOUT = float(os.environ.get('TITLEFLOW_WORLD_SECONDS', '300'))
@@ -142,6 +143,13 @@ try:
     live.require('host_coord_on_title', host_status)
     live.require('guest_coord_on_title', guest_status)
     report['status_before_gate'] = {'s0': host_status[:200], 's1': guest_status[:200]}
+    if OBSERVE:
+        for slot in (0, 1):
+            ds(slot, 'cmd', 'puppet.cargo', 'titleflow', 'observe', 'on')
+            observed = wait_status(slot, 'ng_observe=1 ng_instance=1', 20)
+            report[f'title_observation_s{slot}'] = observed
+            live.require(f'title_menu_instance_s{slot}', observed and re.search(
+                r'ng_this=0x[1-9a-f][0-9a-f]* ng_ticks=[1-9][0-9]*', observed))
     # 1. The host holds the gate; the guest hears it and is gated.
     mark0 = len(log(0))
     ds(0, 'cmd', 'puppet.cargo', 'titleflow', 'gate')
@@ -184,6 +192,13 @@ try:
     world = live.wait_ui(1, in_world, WORLD_TIMEOUT)
     report['world_s1'] = (world or title_state(1))[:200]
     live.require('guest_in_world_after_allow', world)
+    if OBSERVE:
+        after_load = wait_status(1, 'ng_observe=1 ng_instance=0', 20)
+        report['title_observation_after_load'] = after_load
+        check('title_observation_invalidated', after_load)
+        for slot in (0, 1):
+            ds(slot, 'cmd', 'puppet.cargo', 'titleflow', 'observe', 'off')
+            check(f'title_observation_disarmed_s{slot}', wait_status(slot, 'ng_observe=0 ng_instance=0', 20))
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False
