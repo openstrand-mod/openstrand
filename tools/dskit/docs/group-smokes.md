@@ -16,6 +16,7 @@ on. Part of the dskit documentation (index: [README](../README.md#group-features
 - [orderhide](#orderhide)
 - [ordertimers](#ordertimers)
 - [looks](#looks)
+- [gearlooks](#gearlooks)
 - [deliver](#deliver)
 - [vehicles2](#vehicles2)
 - [Case ledger smokes](#case-ledger-smokes)
@@ -84,6 +85,7 @@ the scenario without executing those expressions.
 | `launcherjobs` | See [Convoy and job smokes](#convoy-and-job-smokes) |
 | `collide` | With `others_collision` on, the capsule's mover resource holds a keeper height at least 3.2 m; walking into the body neither climbs it nor passes through it; the body moved out of range or disconnected in a cold run leaves no capsule in the world and the old place can be walked across (`standing_m`, `in_world` in mod_status; poses from `vehicles2_read.py`) |
 | `held` | Receiver-only `others_held_apply` (E5): both copies draw the anti-BT handgun with the existing exact weapon-wheel pad; the sender's `HELD sending right ITEM (CLASS)` is the transport readback, the receiver logs `making`/`is in the hand`, and `held_read.py` names the exact `ds/entities/cinematics/` film-prop path on `MTP_R_Hand_a`, visible, within 1.5 m of the verified hand helper and 2 m of the body. The apply-off copy logs `would draw; others_held_apply is off` and holds no film prop; moving the sender far away removes the prop. An item with no film prop (a tool) is reported as the exact unsupported item/class, never substituted |
+| `gearlooks` | Two-copy native gear appearance acceptance (`others_gearlooks`, E7): preserves `others_gearlooks_apply=False` by default for a bounded passive inventory/reference comparison (`looks_read.py gearlooks` and `bbwatch`, zero native writes); opt-in `GEARLOOKS_APPLY=1` verifies receiver ArtParts variations and internal `LightColor`/`LightIntensity` (keeping `BottomLight*` untouched) and reports exact missing inputs or baselines if a physical stress change cannot be verified |
 
 The remaining smokes have their own sections: [`bosses`](#bosses), [`vehicles2`](#vehicles2),
 [the case ledger family](#case-ledger-smokes), [`jobconvoy` and `convoytraps`](#convoy-and-job-smokes),
@@ -550,6 +552,51 @@ Switches: `LOOKS_SAVE` (`NAME`, `NAME --only SAVE`, or trailing `--per-slot`), `
 `LOOKS_ACCESSORY` (`any`, `cap`, `glasses_a`, `glasses_b`, `both`), `LOOKS_EXPECT_CAP` (`A,B`),
 `LOOKS_EXPECT_GLASSES_A` / `LOOKS_EXPECT_GLASSES_B` (`L0:F0,L1:F1`), `LOOKS_WAIT_S`, `LOOKS_HOLD_S`, `LOOKS_STEP_S`.
 Tests: `tests/test_looks_read.py`, `tests/test_looks_smoke.py`.
+
+
+## gearlooks
+
+`gearlooks` is the two-copy E7 acceptance harness for native gear appearance (`others_gearlooks`,
+`others_gearlooks_apply`; `mod/gearlook.*`,
+[others.md](../../../docs/reference/features/others.md#gear-looks-and-the-bb-pod-light)). It runs two group-play copies
+on one loopback `openstrand-server` (friends rules) with `others_gear` and `others_gearlooks` on (`others_looks` stays
+off to isolate `mod/gearlook.*` from E1).
+
+**Apply defaults preserved (passive mode).** By default (`GEARLOOKS_APPLY=0`), both copies run with
+`others_gearlooks_apply=False`, matching the mod default in `mod/config.cpp`. The smoke discovers both partner bodies
+with read-only `puppet.cargo gear 9`, reads `looks_read.py PID gearlooks BODY_HEX` on both copies and
+`looks_read.py PID bbwatch` on `s0`, and performs a bounded passive inventory/reference comparison: worn pieces matched
+by `(helper, ordinal)`, applied `ArtPartsVariation` GUID ids, receiver `resourcesOf({copy, source, porter})`
+resolvability, non-dither/non-suit live shader variables, BB stress/tier, the game's `visual` table vs local pod
+ArtParts vs partner `body_pod` `LightColor`/`LightIntensity` (`0x4358c509`/`0x381eb25b`) and static
+`BottomLightColor`/`BottomLightIntensity` (`0x0978e0a1`/`0x2b11751d`), and apply-off controls (`would apply;
+others_gearlooks_apply is off` with zero native writes).
+
+**Guarded opt-in receiver verification (`GEARLOOKS_APPLY=1`).** Setting `GEARLOOKS_APPLY=1` (or `receiver`) enables
+`others_gearlooks_apply=True` on `s1` only while keeping `s0` apply-off as a live control on the same wire (`both`
+enables both slots). After confirming `GEARLOOK native calls checked` (skipping cleanly on `GEARLOOK unavailable`), the
+smoke verifies:
+
+- **ArtParts variations and shader variables:** when `s0` and `s1` load distinct gear checkpoints (backpack paint, rain
+  cover level, or shield variation via `GEARLOOKS_SAVE="NAME --per-slot"` or `GEARLOOKS_SAVE_S0` / `GEARLOOKS_SAVE_S1`),
+  verifies that resolvable variations and non-dither shader vars match the sender on `s1`'s copy and differ from `s1`'s
+  local porter, and that unresolved variations outside `resourcesOf` are logged without stripping existing variations.
+  Identical baselines skip with the exact missing two-checkpoint blocker.
+- **Internal BB inside light:** verifies `s1`'s `body_pod` copy holds `LightColor` (`0x4358c509`, part `511`, 3 floats)
+  and `LightIntensity` (`0x381eb25b`, part `511`, 1 float) matching the sender's half-float tier values while
+  `BottomLightColor`/`BottomLightIntensity` stay strictly untouched, and holds over `GEARLOOKS_HOLD_S` (default 10 s).
+- **Physical BB stress change (no stress setter invented):** never mutates memory or invents a stress setter. Verifies
+  a stress transition only via an explicit validated `GEARLOOKS_STRESS_PAD` (`pad.script` lines for a physical fall, BT
+  encounter, or sustained timefall observed by `bbwatch` moving `visual` `LightColor`/`LightIntensity` without moving
+  `BottomLight*`) or two known baselines at distinct physical BB stress tiers (`<35%` calm vs `>=35%` uneasy / `>=70%`
+  stressed). When neither is present, reports the exact missing input and known baseline and skips the stress-change
+  check without claiming `live_verified`.
+
+Switches: `GEARLOOKS_SAVE` (`NAME`, `NAME --only SAVE`, or trailing `--per-slot`), `GEARLOOKS_SAVE_S0`,
+`GEARLOOKS_SAVE_S1`, `GEARLOOKS_APPLY` (`0`/`off`/`passive` default, `1`/`receiver`, `both`), `GEARLOOKS_STRESS_PAD`,
+`GEARLOOKS_REQUIRE_ART`, `GEARLOOKS_REQUIRE_STRESS_CHANGE`, `GEARLOOKS_BBWATCH_S`, `GEARLOOKS_WAIT_S`,
+`GEARLOOKS_HOLD_S`, `GEARLOOKS_STEP_S`.
+Tests: `tests/test_looks_read.py`, `tests/test_gearlooks_smoke.py`.
 
 
 ## deliver

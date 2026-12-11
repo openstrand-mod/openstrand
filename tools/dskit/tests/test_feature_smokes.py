@@ -1022,6 +1022,10 @@ class GroupBatch(unittest.TestCase):
             'looks': ('others_looks', 'looks_gate_on', 'receiver_head_copies_found', 'receiver_values_present',
                       'receiver_values_changed', 'no_local_colour_overwrite', 'receiver_matches_sender',
                       'receiver_values_held', 'alive'),
+            'gearlooks': ('others_gearlooks', 'both_shown', 'passive_inventory_compared', 'bb_reference_read',
+                          'bbwatch_sampled', 'zero_native_writes_while_apply_off', 'gearlooks_gate_on',
+                          'receiver_bb_inside_light_verified', 'receiver_bb_bottom_light_untouched',
+                          'receiver_values_held', 'alive'),
         }
         self.assertEqual(set(expected), smoke.GROUP_BATCH)
         for name, (key, *assertions) in expected.items():

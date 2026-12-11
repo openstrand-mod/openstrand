@@ -15,6 +15,13 @@ Usage:
                                            (read-only; raise the BB's stress while it runs)
   looks_read.py PID snapshot [BODY_HEX]    one read-only JSON snapshot of porter, porter_heads, and (with BODY_HEX) body
                                            and body_heads
+  looks_read.py PID gear [BODY_HEX|porter] every direct child of a body (or the local porter) with its entity/mover class,
+                                           helper, ordinal, worn index, pod flag, applied ArtPartsVariation components,
+                                           held ArtPartsVariationResource GUID ids (`resourcesOf`), live shader variables
+                                           and (on a pod) inside vs static bottom light candidates (read-only E7 check)
+  looks_read.py PID gearlooks [BODY_HEX]   one read-only JSON snapshot for E7: porter_gear, porter_held_variation_ids,
+                                           bb (stress, visual table and local pod ArtParts), and (with BODY_HEX) body_gear
+                                           and body_pod
   looks_read.py PID set KEY=N [KEY=N..]    write the porter's bytes (read-modify-write, one byte each); keys: suit cap exos
                                            lens0 lens1 frame0 frame1 variant. A lab test of the SENDER side: the game is not told.
 Offsets: mod/looks.h (inventory +4bdc..+4be1, exos at porter +a60+3a50, streaming variant +74); the shader variable table is
@@ -57,13 +64,19 @@ SV_APD, SV_COUNT, SV_ENTRIES, SV_ENTRY_SIZE = 0x80, 0x50, 0x58, 0x28
 APD_VTABLE, VARIATION_VTABLE, VARIATION_RESOURCE_VTABLE, SV_VTABLE = 0x3cf2b18, 0x3cf4850, 0x3cf4798, 0x3cf4bc0
 VARIATION_APPLIED, RESOURCE_GUID = 0x50, 0x08
 HASH_DITHER = 0x42a726aa
+EXCLUDED_GEARLOOK_HASHES = frozenset({HASH_DITHER, HASH})
 MAX_LIVE_ENTRIES = 128
+# Gear entity/mover vtables and piece bounds (mod/gamelayout.h, mod/gear.h, build 13300582).
+ENTITY_VTABLE, BACKPACK_VTABLE = 0x3d04050, 0x3dcb9e0
+HELPER_MOVER_VTABLE, BACKPACK_MOVER_VTABLE = 0x3d0b140, 0x3ded730
+GEAR_MAX_PIECES = 24
 # The BB pod's light shader variables (mod/gearlook.h; game_offsets.md "Gear looks and the BB pod light"). The pod's
 # animated shader event resources select them by TargetParam: EDSBBPodShaderFloat3Type.LightColor/BottomLightColor and
 # EDSBBPodShaderFloat1Type.LightIntensity/BottomLightIntensity. The game's pod update 0x27F9290 changes the inside light
 # (the `light` pair) with the BB's stress; the bottom pair comes from the inventory resource's display colour and stays.
 BB_PARAMS, BB_STRESS, BB_MAX = 0x54c0, 0x4334, 0xfb0
 BB_POD = 0x4d48
+BB_BLACK, BB_BLACK_MASK = 0x4c81, 0x08   # unverified in game_offsets.md; read passively only
 BB_POD_VTABLE = 0x3da3700
 BB_LIGHT = {'colour': 0x4358c509, 'intensity': 0x381eb25b}
 BB_BOTTOM = {'colour': 0x0978e0a1, 'intensity': 0x2b11751d}
@@ -198,6 +211,68 @@ def variations_state(p, entity, limit=64):
     return out
 
 
+def held_variations_of(p, entity, limit=256):
+    """ArtPartsVariationResource GUID ids reachable from ENTITY without loading anything (mod/gearlook.cpp resourcesOf).
+
+    Checks applied variation components' resources and the first 0x200 bytes of each owned component's resource
+    (direct pointer or {count, cap, data} array of variation resources). Read-only."""
+    base = getattr(p, 'base', 0)
+    if not entity or not base:
+        return []
+    cnt, arr = p.u32(entity + 0x90), p.q(entity + 0x98)
+    if not arr or cnt > 256:
+        return []
+    found = set()
+
+    def take(res):
+        if not res or p.q(res) != base + VARIATION_RESOURCE_VTABLE:
+            return
+        guid = p.rd(res + RESOURCE_GUID, 16)
+        if len(guid) == 16:
+            found.add(hex(fnv1a64(guid)))
+
+    for row in variations_state(p, entity, limit=min(cnt, limit)):
+        found.add(row['guid_id'])
+
+    for i in range(min(cnt, limit)):
+        c = p.q(arr + 8 * i)
+        if not c or p.q(c + 0x48) != entity:
+            continue
+        res = p.q(c + 0x30)
+        if not res:
+            continue
+        buf = p.rd(res, 0x200)
+        if len(buf) != 0x200:
+            continue
+        for k in range(0, 0x200, 8):
+            take(struct.unpack_from('<Q', buf, k)[0])
+            if k + 16 <= 0x200:
+                arr_cnt, arr_cap, data = struct.unpack_from('<IIQ', buf, k)
+                if 1 <= arr_cnt <= 64 and arr_cap >= arr_cnt and arr_cap <= 4096 and data > 0x10000 and (data & 7) == 0:
+                    el_raw = p.rd(data, 8 * arr_cnt)
+                    if len(el_raw) == 8 * arr_cnt:
+                        els = struct.unpack(f'<{arr_cnt}Q', el_raw)
+                        if els[0] and p.q(els[0]) == base + VARIATION_RESOURCE_VTABLE:
+                            for el in els:
+                                take(el)
+    return sorted(found)
+
+
+def bb_art_candidates(entries):
+    """Split a pod entity's ArtParts shader-variable entries into the inside-light and static-bottom candidates."""
+    by_hash = {int(e['hash'], 16): e for e in entries}
+    out = {'light': {}, 'bottom': {}}
+    for name, pair in (('light', BB_LIGHT), ('bottom', BB_BOTTOM)):
+        for role, h in pair.items():
+            row = by_hash.get(h)
+            out[name][role] = {'hash': hex(h), 'name': BB_PARAM_HASHES.get(h),
+                               'present': row is not None,
+                               'part': row['part'] if row else None,
+                               'count': row['count'] if row else None,
+                               'floats': row['floats'] if row else None}
+    return out
+
+
 def f32(p, address):
     """One little-endian float, None when unreadable."""
     raw = p.rd(address, 4)
@@ -288,15 +363,7 @@ def bb_state(p, porter=0):
     out['art']['holder'] = hex(holder) if holder else None
     out['art']['entries'] = [{'hash': e['hash'], 'name': BB_PARAM_HASHES.get(int(e['hash'], 16)),
                               'part': e['part'], 'count': e['count'], 'floats': e['floats']} for e in entries]
-    by_hash = {int(e['hash'], 16): e for e in entries}
-    for name, pair in (('light', BB_LIGHT), ('bottom', BB_BOTTOM)):
-        for role, h in pair.items():
-            row = by_hash.get(h)
-            out['art']['candidates'][name][role] = {'hash': hex(h), 'name': BB_PARAM_HASHES.get(h),
-                                                    'present': row is not None,
-                                                    'part': row['part'] if row else None,
-                                                    'count': row['count'] if row else None,
-                                                    'floats': row['floats'] if row else None}
+    out['art']['candidates'] = bb_art_candidates(entries)
     return out
 
 
@@ -416,6 +483,103 @@ def snapshot_state(p, body=0):
             'body_heads': heads_state(p, body) if body else []}
 
 
+def gear_state(p, root, is_porter=False, limit=64):
+    """Direct gear children of ROOT (local porter or partner body) with ArtParts variations, held variation resources,
+    live shader variables and pod light candidates (read-only; mod/gear.h & mod/gearlook.h)."""
+    if not root:
+        return []
+    base = getattr(p, 'base', 0)
+    rows, child, n = [], p.q(root + 0x78), 0
+    helper_counts = {}
+    worn_index = 0
+    while child and n < limit:
+        vt = p.q(child)
+        vt_rva = (vt - base) if (base and vt >= base) else None
+        if vt_rva == ENTITY_VTABLE:
+            entity_kind = 'entity'
+        elif vt_rva == BACKPACK_VTABLE:
+            entity_kind = 'backpack'
+        else:
+            entity_kind = 'other' if base else 'unknown'
+        flags = p.q(child + 0x88)
+        visible = bool(flags & 0x2)
+        mover = p.q(child + 0xb0)
+        mover_vt = p.q(mover) if mover else 0
+        mover_rva = (mover_vt - base) if (base and mover_vt >= base) else None
+        if mover_rva == HELPER_MOVER_VTABLE:
+            mover_kind = 'plain'
+        elif mover_rva == BACKPACK_MOVER_VTABLE:
+            mover_kind = 'backpack'
+        else:
+            mover_kind = 'other' if base else 'unknown'
+        nameptr = p.q(mover + 0xb0) if mover else 0
+        helper = cstring(p, nameptr)
+        ordinal = None
+        if helper:
+            seen = helper_counts.get(helper, 0)
+            ordinal = min(seen, 15)
+            helper_counts[helper] = seen + 1
+        copyable = bool(helper and entity_kind in ('entity', 'backpack') and mover_kind in ('plain', 'backpack'))
+        widx = None
+        if is_porter and copyable and visible and worn_index < GEAR_MAX_PIECES:
+            widx = worn_index
+            worn_index += 1
+        pod = is_pod(p, child)
+        art, holder, raw_svs = shader_vars_state(p, child)
+        shader_vars = []
+        for e in raw_svs:
+            h_int = int(e['hash'], 16)
+            shader_vars.append(dict(e, name=BB_PARAM_HASHES.get(h_int), excluded=h_int in EXCLUDED_GEARLOOK_HASHES))
+        variations = variations_state(p, child)
+        held_ids = held_variations_of(p, child)
+        rows.append({
+            'entity': hex(child),
+            'vtable_rva': hex(vt_rva) if vt_rva is not None else None,
+            'entity_kind': entity_kind,
+            'mover_kind': mover_kind,
+            'helper': helper,
+            'ordinal': ordinal,
+            'flags': hex(flags),
+            'visible': visible,
+            'copyable': copyable,
+            'worn_index': widx,
+            'is_pod': pod,
+            'art': hex(art),
+            'holder': hex(holder),
+            'variations': variations,
+            'held_variation_ids': held_ids,
+            'shader_vars': shader_vars,
+            'bb_candidates': bb_art_candidates(raw_svs) if pod else None,
+        })
+        child, n = p.q(child + 0x80), n + 1
+    return rows
+
+
+def gearlooks_snapshot(p, body=0):
+    """One read-only E7 snapshot: local porter worn gear, held variation resources, BB state (stress, visual table and
+    local pod ArtParts), and optional partner body gear copies and pod copy."""
+    porter = porter_entity(p, p.base)
+    bb = bb_state(p, porter)
+    black_raw = None
+    if bb.get('inventory'):
+        raw = p.rd(int(bb['inventory'], 16) + BB_BLACK, 1)
+        if len(raw) == 1:
+            black_raw = bool(raw[0] & BB_BLACK_MASK)
+    porter_gear = gear_state(p, porter, is_porter=True) if porter else []
+    body_gear = gear_state(p, body, is_porter=False) if body else []
+    body_pod = next((r for r in body_gear if r['is_pod']), None)
+    return {
+        'porter': hex(porter) if porter else None,
+        'porter_gear': porter_gear,
+        'porter_held_variation_ids': held_variations_of(p, porter) if porter else [],
+        'bb': bb,
+        'bb_black_raw_unverified': black_raw,
+        'body': hex(body) if body else None,
+        'body_gear': body_gear,
+        'body_pod': body_pod,
+    }
+
+
 def write_byte(pid, address, value):
     k = ctypes.WinDLL('kernel32', use_last_error=True)
     k.OpenProcess.restype = ctypes.c_void_p
@@ -458,6 +622,13 @@ def main(argv):
         elif mode == 'snapshot':
             body = int(argv[3], 16) if len(argv) > 3 else 0
             print(json.dumps(snapshot_state(p, body)))
+        elif mode == 'gear':
+            is_porter = len(argv) <= 3 or argv[3] == 'porter'
+            target = porter_entity(p, p.base) if is_porter else int(argv[3], 16)
+            print(json.dumps(gear_state(p, target, is_porter=is_porter) if target else []))
+        elif mode == 'gearlooks':
+            body = int(argv[3], 16) if len(argv) > 3 else 0
+            print(json.dumps(gearlooks_snapshot(p, body)))
         elif mode == 'set':
             ent = porter_entity(p, p.base)
             inv = p.q(ent + INV) if ent else 0

@@ -12,6 +12,8 @@ import looks_read as lr  # noqa: E402
 
 MOD_LOOKS = Path(__file__).resolve().parents[3] / 'mod' / 'looks.h'
 MOD_GEARLOOK = Path(__file__).resolve().parents[3] / 'mod' / 'gearlook.h'
+MOD_GEAR = Path(__file__).resolve().parents[3] / 'mod' / 'gear.h'
+MOD_LAYOUT = Path(__file__).resolve().parents[3] / 'mod' / 'gamelayout.h'
 BASE = 0x140000000
 
 
@@ -229,6 +231,16 @@ class HeadAppearance(unittest.TestCase):
         self.assertIn(f'HashLightIntensity=0x{lr.BB_LIGHT["intensity"]:08x}', gearlook)
         self.assertIn(f'HashBottomLightColour=0x{lr.BB_BOTTOM["colour"]:08x}', gearlook)
         self.assertIn(f'HashBottomLightIntensity=0x{lr.BB_BOTTOM["intensity"]:08x}', gearlook)
+        self.assertIn(f'InventoryBlack={lr.BB_BLACK:#x}', gearlook)
+        self.assertIn(f'BlackMask=0x{lr.BB_BLACK_MASK:02x}', gearlook)
+        if MOD_GEAR.exists() and MOD_LAYOUT.exists():
+            gear = MOD_GEAR.read_text()
+            layout = MOD_LAYOUT.read_text()
+            self.assertIn(f'Vtable={lr.ENTITY_VTABLE:#x}', layout)
+            self.assertIn(f'BackpackVtable={lr.BACKPACK_VTABLE:#x}', gear)
+            self.assertIn(f'HelperMoverVtable={lr.HELPER_MOVER_VTABLE:#x}', gear)
+            self.assertIn(f'BackpackMoverVtable={lr.BACKPACK_MOVER_VTABLE:#x}', gear)
+            self.assertIn(f'MaxPieces={lr.GEAR_MAX_PIECES}', gear)
 
 
 class BbLight(unittest.TestCase):
@@ -341,6 +353,123 @@ class BbLight(unittest.TestCase):
         self.assertTrue(s['visual']['candidates']['light']['colour']['present'])
         self.assertFalse(any(r['present'] for pair in s['art']['candidates'].values() for r in pair.values()))
         self.assertEqual(lr.bb_state(FakeProc(), 0)['porter'], None)
+
+
+class GearLooksRead(unittest.TestCase):
+    """Read-only E7 gear/gearlooks inspection: worn_index, ordinals, resourcesOf held variations, and pod copies."""
+
+    @staticmethod
+    def _var_res(p, addr, seed):
+        guid = bytes((seed + i) & 0xff for i in range(16))
+        p.putq(addr, BASE + lr.VARIATION_RESOURCE_VTABLE)
+        p.put(addr + lr.RESOURCE_GUID, guid)
+        return hex(lr.fnv1a64(guid))
+
+    @staticmethod
+    def _sv_entry(p, at, hash_, part, floats, count=None, removed=0):
+        key = hash_ | ((part & 0x1ff) << 50)
+        vals = list(floats) + [0.0] * (4 - len(floats))
+        p.put(at, struct.pack('<QI4f', key, hash_, *vals[:4]))
+        p.put(at + 0x1c, bytes([len(floats) if count is None else count, 0, 0, 0, removed]))
+
+    def _put_gear_child(self, p, ent, vt_rva, mover, mover_vt_rva, nameptr, helper, flags, next_sib=0):
+        p.putq(ent, BASE + vt_rva)
+        p.putq(ent + 0x80, next_sib)
+        p.putq(ent + 0x88, flags)
+        p.putq(ent + 0xb0, mover)
+        if mover:
+            p.putq(mover, BASE + mover_vt_rva)
+            p.putq(mover + 0xb0, nameptr)
+            p.put(nameptr, helper.encode() + b'\0')
+
+    def test_held_variations_of_mirrors_mod_resources_of(self):
+        p = FakeProc(size=0x30000, base=BASE)
+        ent = 0x11000
+        arr = 0x11200
+        comp_var, res_applied = 0x11400, 0x11500
+        comp_other, res_other = 0x11600, 0x11800
+        res_ptr, res_el0, res_el1, el_arr = 0x12000, 0x12100, 0x12200, 0x12400
+
+        id_applied = self._var_res(p, res_applied, 10)
+        id_ptr = self._var_res(p, res_ptr, 60)
+        id_el0 = self._var_res(p, res_el0, 70)
+        id_el1 = self._var_res(p, res_el1, 80)
+
+        p.put32(ent + 0x90, 2)
+        p.putq(ent + 0x98, arr)
+        p.putq(arr, comp_var)
+        p.putq(arr + 8, comp_other)
+
+        p.putq(comp_var, BASE + lr.VARIATION_VTABLE)
+        p.putq(comp_var + 0x48, ent)
+        p.putq(comp_var + 0x30, res_applied)
+        p.put(comp_var + lr.VARIATION_APPLIED, b'\x01')
+
+        p.putq(comp_other, BASE + 0x1234)
+        p.putq(comp_other + 0x48, ent)
+        p.putq(comp_other + 0x30, res_other)
+        p.putq(res_other + 0x20, res_ptr)
+        p.put32(res_other + 0x40, 2)
+        p.put32(res_other + 0x44, 4)
+        p.putq(res_other + 0x48, el_arr)
+        p.putq(el_arr, res_el0)
+        p.putq(el_arr + 8, res_el1)
+
+        held = lr.held_variations_of(p, ent)
+        self.assertEqual(held, sorted([id_applied, id_ptr, id_el0, id_el1]))
+        # Pointer to non-variation resource is ignored.
+        p.putq(res_other + 0x20, 0x13000)
+        self.assertNotIn(id_ptr, lr.held_variations_of(p, ent))
+
+    def test_gear_state_tracks_worn_index_ordinals_pod_candidates_and_exclusions(self):
+        p = FakeProc(size=0x30000, base=BASE)
+        root = 0x10000
+        bp, hid, pod, baby = 0x10200, 0x10400, 0x10600, 0x10800
+        p.putq(root + 0x78, bp)
+        self._put_gear_child(p, bp, lr.BACKPACK_VTABLE, 0x11000, lr.BACKPACK_MOVER_VTABLE, 0x11100, 'HLP_Backpack', 0x2, hid)
+        self._put_gear_child(p, hid, lr.ENTITY_VTABLE, 0x11200, lr.HELPER_MOVER_VTABLE, 0x11300, 'HLP_Bbp', 0x0, pod)
+        self._put_gear_child(p, pod, lr.ENTITY_VTABLE, 0x11400, lr.HELPER_MOVER_VTABLE, 0x11500, 'HLP_Bbp', 0x2, baby)
+        self._put_gear_child(p, baby, lr.ENTITY_VTABLE, 0x11600, lr.BACKPACK_MOVER_VTABLE, 0x11700, 'HLP_Bbp', 0x2, 0)
+
+        # Backpack has applied variation + one ordinary shader var + dither (excluded).
+        id_gold = self._var_res(p, 0x13000, 5)
+        p.put32(bp + 0x90, 1); p.putq(bp + 0x98, 0x13100); p.putq(0x13100, 0x13200)
+        p.putq(0x13200, BASE + lr.VARIATION_VTABLE); p.putq(0x13200 + 0x48, bp)
+        p.putq(0x13200 + 0x30, 0x13000); p.put(0x13200 + lr.VARIATION_APPLIED, b'\x01')
+        p.putq(bp + lr.ENTITY_APD, 0x13400); p.putq(0x13400, BASE + lr.APD_VTABLE); p.putq(0x13400 + lr.APD_OWNER, bp)
+        p.putq(0x13400 + lr.APD_SV, 0x13600); p.putq(0x13600, BASE + lr.SV_VTABLE); p.putq(0x13600 + lr.SV_APD, 0x13400)
+        p.puti32(0x13600 + lr.SV_COUNT, 2); p.putq(0x13600 + lr.SV_ENTRIES, 0x13800)
+        self._sv_entry(p, 0x13800, 0x3a3714ed, 0x1ff, [22.0])
+        self._sv_entry(p, 0x13800 + lr.SV_ENTRY_SIZE, lr.HASH_DITHER, 0x1ff, [0.5])
+
+        # Pod has DSBBPodComponent + LightColor/LightIntensity + BottomLightIntensity.
+        p.put32(pod + 0x90, 1); p.putq(pod + 0x98, 0x14000); p.putq(0x14000, 0x14100)
+        p.putq(0x14100, BASE + lr.BB_POD_VTABLE)
+        p.putq(pod + lr.ENTITY_APD, 0x14400); p.putq(0x14400, BASE + lr.APD_VTABLE); p.putq(0x14400 + lr.APD_OWNER, pod)
+        p.putq(0x14400 + lr.APD_SV, 0x14600); p.putq(0x14600, BASE + lr.SV_VTABLE); p.putq(0x14600 + lr.SV_APD, 0x14400)
+        p.puti32(0x14600 + lr.SV_COUNT, 3); p.putq(0x14600 + lr.SV_ENTRIES, 0x14800)
+        self._sv_entry(p, 0x14800, 0x4358c509, 0x1ff, [1.0, 0.3, 0.05])
+        self._sv_entry(p, 0x14800 + lr.SV_ENTRY_SIZE, 0x381eb25b, 0x1ff, [1.5])
+        self._sv_entry(p, 0x14800 + 2 * lr.SV_ENTRY_SIZE, 0x2b11751d, 0x1ff, [0.3])
+
+        rows = lr.gear_state(p, root, is_porter=True)
+        self.assertEqual(len(rows), 4)
+        self.assertEqual([(r['helper'], r['ordinal'], r['visible'], r['worn_index'], r['entity_kind']) for r in rows], [
+            ('HLP_Backpack', 0, True, 0, 'backpack'),
+            ('HLP_Bbp', 0, False, None, 'entity'),   # hidden child increments HLP_Bbp ordinal, no worn_index
+            ('HLP_Bbp', 1, True, 1, 'entity'),
+            ('HLP_Bbp', 2, True, 2, 'entity'),
+        ])
+        self.assertEqual([v['guid_id'] for v in rows[0]['variations']], [id_gold])
+        self.assertEqual(rows[0]['held_variation_ids'], [id_gold])
+        by_h = {v['hash']: v for v in rows[0]['shader_vars']}
+        self.assertFalse(by_h['0x3a3714ed']['excluded'])
+        self.assertTrue(by_h[hex(lr.HASH_DITHER)]['excluded'])
+        self.assertTrue(rows[2]['is_pod'])
+        self.assertEqual(rows[2]['bb_candidates']['light']['colour']['floats'], [1.0, 0.3, 0.05])
+        self.assertEqual(rows[2]['bb_candidates']['light']['intensity']['floats'], [1.5])
+        self.assertEqual(rows[2]['bb_candidates']['bottom']['intensity']['floats'], [0.3])
+        self.assertIsNone(rows[0]['bb_candidates'])
 
 
 if __name__ == '__main__':

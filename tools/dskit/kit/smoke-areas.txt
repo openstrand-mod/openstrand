@@ -300,6 +300,7 @@ mod/standin.*                            bodies
 mod/localplayer.*                        bodies
 mod/nametag.*                            bodies
 mod/gear.*                               bodies
+mod/gearlook.*                           bodies
 mod/looks.*                              bodies
 mod/walk.*                               bodies
 mod/double.*                             bodies
@@ -380,6 +381,7 @@ mod/config.cpp ~\bgroup_ziplines\b                  ziplines
 mod/config.cpp ~\bgestures\b                        gestures
 mod/config.cpp ~\b(rider_pose|vehicle_push|others_vehicles|vehicle_drive|vehicle_drive_apply)\b   vehicles
 mod/config.cpp ~\bothers_collision\b                  bodies
+mod/config.cpp ~\bothers_gearlooks(_apply)?\b         bodies
 mod/config.cpp ~\b(others_death_pose|spectate|group_pull_free)\b rescue
 mod/config.cpp ~\broute_together\b                  together
 mod/config.cpp ~\border_(hide|hide_apply)\b         orders story
@@ -421,6 +423,7 @@ smoke reptrace       covers: replays bodies                          select: pro
 smoke bodies         covers: bodies
 smoke collide        covers: bodies
 smoke looks          covers: bodies
+smoke gearlooks      covers: bodies
 smoke held           covers: bodies groups
 smoke bodiesdefault  covers: bodies                                  select: probe
 smoke ui             covers: ui mod-core
