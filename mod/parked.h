@@ -20,6 +20,7 @@
 //   real one takes its place.
 //
 // Game-free here: the answer, the message bodies, the plan, the courier with a stand-in for HTTP.
+#include "vehicleextra.h"
 #include <array>
 #include <atomic>
 #include <condition_variable>
@@ -58,13 +59,17 @@ std::string body(const Say&);   // the JSON the server takes
 // pointer or another class leaves it unknown); the decision below uses it only when known.
 struct Copy {
     uint64_t actor=0,entity=0;bool used=false;bool atKnown=false;Place at;
+    // The actor's cargo-carrier record at +0x140: bounded read by vehicleextra::readCarrierState when the game's
+    // vehicle API made this copy. carrierKnown false: the record was not read or did not validate (unknown);
+    // carrierPositive is the exact 0x2f70020 test, the 32-bit field at +0xc compared as f32 > 0.0.
+    bool carrierKnown=false,carrierPositive=false;
     Copy()=default;
     Copy(uint64_t a,uint64_t e,bool u=false):actor(a),entity(e),used(u){}
 };
-// The game's save keeps an online (unowned) vehicle when this porter drove it (used), when its state +0x140 says so,
-// or when it stands within 150 m of the porter at 0x2f70020 (22500 = 150^2, 3D). Only `used` and a validated place are
-// known here; the state is not read, so false means "not kept by what is known", never proof the save drops it.
-// nullopt: the place was not validated, so nothing is claimed (unknown).
+// The game's save keeps an online (unowned) vehicle when this porter drove it (used), when the carrier record at
+// actor+0x140 has its +0xc field > 0.0f, or when its 3D squared distance to the porter is strictly below 22500
+// (= 150 m) at 0x2f70020. Nothing here is written. False means the game drops it by all known checks; nullopt means
+// the outcome is unknown: a far place that was not validated, or a far place with an unreadable carrier record.
 std::optional<bool> saveKeeps(const Copy&,const std::array<double,3>& porter);
 // Valid 21-bit GameActor id (1..NoActor-1; 0 unset, NoActor sentinel, and values above 21 bits are refused).
 bool validActorId(uint32_t id);
@@ -145,7 +150,20 @@ std::optional<Copy> followerCopy(const std::map<std::string,Copy>& copies,uint64
 // and `copies` did not name them). flags and id are logged so the id route can be checked.
 // lod: the actor's u32 +0x24 (2: it has an entity, the actor manager's readers).
 struct UnitActor { uint64_t actor=0,entity=0; std::array<double,3> at{}; uint32_t flags=0,lod=0; std::string id;
-    bool readable=true;uint64_t reference=0; }; // false: LOD/flags/reference unreadable, never assume zero
+    bool readable=true;uint64_t reference=0;   // false: LOD/flags/reference unreadable, never assume zero
+    bool live=false; std::optional<bool> releasePending; vehicleextra::CarrierState carrier; };  // live +0x20; +0x19e bit 3; +0x140
+// The exact save-filter inputs of one vehicle actor (0x2f70020). Read-only and bounded: the carrier record is the
+// same bounded read the parked copies use. `keep` is Unknown when the outcome cannot be decided (an online vehicle
+// that is not driven, with an unreadable carrier record, not within the distance rule).
+struct PersistRow {
+    uint8_t kind=0; UnitActor actor; vehicleextra::CarrierState carrier;
+    bool live=false,releasePending=false,distanceKnown=false;
+    float squaredDistanceM2=0.0f;
+    vehicleextra::PersistKeep keep=vehicleextra::PersistKeep::Unknown;
+};
+PersistRow persistRow(uint8_t kind,const UnitActor&,bool porterKnown,const std::array<double,3>& porter);
+std::vector<PersistRow> persistCensus(const std::vector<UnitActor>&,uint8_t kind,bool porterKnown,
+                                      const std::array<double,3>& porter);
 // The vehicle a request made: an actor not in the unit before the request, within ArrivalMetres of the asked spot
 // (the nearest of them), with an entity unless body is false. Live gn192/gn194: the request's actor stood at the asked
 // spot (the unit one actor more) but no entity came within 10 s and nothing was drawn there; with body false the

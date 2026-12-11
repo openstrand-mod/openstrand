@@ -52,17 +52,52 @@ std::string body(const Say& s){
     return v.dump();
 }
 std::vector<uint64_t> Plan::wanted() const {std::vector<uint64_t> out;for(auto& o:own_)out.push_back(o.first);return out;}
-// The game's own save decision (0x2f70020) minus its unread parking state: driven, or a validated place within 150 m.
+// The game's own save decision (0x2f70020): driven, the carrier record's +0xc read as f32 > 0, or a validated
+// place whose squared 3D distance is strictly below 150^2. `carrierKnown` false makes a far copy unknown, never
+// "the game drops it": the game's carrier branch could still keep it and that branch was not read.
 std::optional<bool> saveKeeps(const Copy& c,const std::array<double,3>& porter){
     if(c.used)return true;   // the game writes a driven online vehicle whatever its distance
+#ifdef MUTANT_PARKED_PERSIST_CARRIER_IGNORED
+    (void)c;   // wrong: ignores the carrier branch
+#else
+    if(c.carrierPositive)return true;   // the game: f32 at [actor+0x140]+0xc > 0
+#endif
     if(!c.atKnown)return std::nullopt;
 #ifdef MUTANT_PARKED_PERSIST_ANY
     (void)porter;return true;
 #else
-    for(double v:c.at.position)if(!std::isfinite(v))return std::nullopt;
-    for(double v:porter)if(!std::isfinite(v))return std::nullopt;
-    return vehicleextra::withinPersistRange(std::hypot(c.at.position[0]-porter[0],c.at.position[1]-porter[1],c.at.position[2]-porter[2]));
+    const auto squared=vehicleextra::persistDistanceSquared(c.at.position,porter);
+    if(!squared)return std::nullopt;
+#ifndef MUTANT_PARKED_PERSIST_NONSTRICT
+    if(*squared<vehicleextra::PersistDistanceSquaredM2)return true;
+#else
+    if(*squared<=vehicleextra::PersistDistanceSquaredM2)return true;
 #endif
+#ifdef MUTANT_PARKED_PERSIST_CARRIER_UNKNOWN_AS_DROP
+    return false;   // wrong: an unread carrier branch could keep it
+#else
+    return c.carrierKnown?std::optional<bool>(false):std::nullopt;
+#endif
+#endif
+}
+PersistRow persistRow(uint8_t kind,const UnitActor& a,bool porterKnown,const std::array<double,3>& porter){
+    PersistRow r;r.kind=kind;r.actor=a;r.carrier=a.carrier;r.live=a.live;r.releasePending=a.releasePending.value_or(false);
+    if(porterKnown){
+        if(auto squared=vehicleextra::persistDistanceSquared(a.at,porter)){
+            r.distanceKnown=true;r.squaredDistanceM2=*squared;}}
+#ifndef MUTANT_PARKED_PERSIST_UNREAD
+    if(!a.readable||!a.releasePending.has_value())return r;
+#endif
+    vehicleextra::PersistFacts facts;facts.live=r.live;facts.releasePending=r.releasePending;facts.flags=a.flags;
+    facts.carrier=r.carrier;facts.distanceKnown=r.distanceKnown;facts.squaredDistanceM2=r.squaredDistanceM2;
+    r.keep=vehicleextra::classifyPersist(facts);
+    return r;
+}
+std::vector<PersistRow> persistCensus(const std::vector<UnitActor>& actors,uint8_t kind,bool porterKnown,
+                                      const std::array<double,3>& porter){
+    std::vector<PersistRow> out;out.reserve(actors.size());
+    for(const auto& a:actors)out.push_back(persistRow(kind,a,porterKnown,porter));
+    return out;
 }
 bool validActorId(uint32_t id){
     return id>0&&id<game::GameActor::NoActor;
@@ -204,11 +239,12 @@ Step Plan::step(const Seen& s,uint64_t now){
     // goes (left over from an earlier session, or removed before it appeared).
     const std::set<std::string> removedNow(out.remove.begin(),out.remove.end());
     for(auto& c:s.copies){
-        // Read-only: the game's own save rule (0x2f70020), said once per copy when the place is validated. It does not
-        // change what this plan does: the server's list and FarMetres still decide, and the parking state is unknown.
+        // Read-only: the game's own save rule (0x2f70020), said once per copy when the place and carrier record are
+        // validated. It does not change what this plan does: the server's list and FarMetres still decide. A copy
+        // whose carrier record could not be read yields no note: the game's carrier branch might still keep it.
         if(c.second.actor&&s.porterKnown&&!removedNow.count(c.first))
             if(auto keep=saveKeeps(c.second,s.porter);keep&&!*keep&&persistNoted_.insert(c.first).second)
-                out.notes.push_back("PARKED copy "+c.first+" is beyond 150 m of the porter and not driven here: the game's save keeps it only if its parking state says so (unknown)");
+                out.notes.push_back("PARKED copy "+c.first+" is beyond 150 m, not driven here, and the carrier record at actor+0x140 has +0xc not above 0: the game's save drops it");
         if(!c.second.actor||made_.count(c.first)||takenHere_.count(c.first)||removedNow.count(c.first))continue;
 #ifndef MUTANT_PARKED_REMOVE_USED
         if(c.second.used||(c.second.entity&&c.second.entity==s.riding)){   // his: he drove it (a take not told yet is told now)
@@ -339,6 +375,7 @@ Api nativeApi(discovery::Sampler& s){
        ||!same(ReleaseActor,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9})
        ||!same(StringFrom,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9})||!same(StringFree,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x19}))
         throw std::runtime_error("the game's vehicle request or release differs from the pinned build");
+    const bool persistPinned=vehicleextra::verify(s).empty();
     uint64_t g=0;
     if(!q(s,b+game::DSVehicleMotorbike::Vtable,g)||g!=b+game::DSVehicleMotorbike::GetRTTI||!q(s,b+game::DSVehicleTruck::Vtable,g)||g!=b+game::DSVehicleTruck::GetRTTI||!q(s,b+game::DSVehicleMotorbikeGameActorUnit::Vtable,g)||g!=b+0x2f6bbb0||!q(s,b+game::DSVehicleTruckGameActorUnit::Vtable,g)||g!=b+0x2f6bd00)
         throw std::runtime_error("vehicle tables differ from the pinned build");
@@ -368,16 +405,20 @@ Api nativeApi(discovery::Sampler& s){
     api.promote=[sp,b](const Vehicle& v,const UnitActor& a,const std::function<void(const std::string&)>& log){
         return vehiclebody::promote(*sp,v,a,vehiclebody::nativeCalls(b),log);};
     // The actor's place +0x28 (3 f64), as the actor manager's readers read it (kit actor reader, live gn192).
-    api.unitActors=[sp,unit,entityOf](uint8_t kind){
+    api.unitActors=[sp,unit,entityOf,persistPinned](uint8_t kind){
         std::vector<UnitActor> out;const uint64_t u=unit(kind);uint32_t count=0;uint64_t array=0;
         if(!u||!sp->read(u+game::GameActorUnit::ActorCount,&count,4)||count>MaxActors||!q(*sp,u+game::GameActorUnit::Actors,array)||!array)return out;
         std::vector<uint64_t> list(count);if(count&&!sp->read(array,list.data(),8ull*count))return out;
         for(auto a:list){uint8_t live=0;UnitActor r;r.actor=a;uint64_t ref=0,id=0;
             if(!a||!sp->read(a+game::GameActor::Live,&live,1)||!live||!sp->read(a+game::GameActor::Place,r.at.data(),24))continue;
+            r.live=true;
             r.readable=sp->read(a+game::GameActor::Lod,&r.lod,4);
+            uint8_t release=0;
+            if(persistPinned&&sp->read(a+vehicleextra::ReleasePendingOffset,&release,1))r.releasePending=(release&8)!=0;
             if(q(*sp,a+game::GameActor::EntityWeak,ref)){r.reference=ref;r.entity=entityOf(ref).first;}else r.readable=false;
             if(!sp->read(a+ActorFlags,&r.flags,4))r.readable=false;
             if(q(*sp,a+ActorId,id))r.id=text(*sp,id);else r.readable=false;
+            if(persistPinned)r.carrier=vehicleextra::readCarrierState(*sp,a,kind);
             out.push_back(r);}
         return out;};
     api.spawn=[sp,b,unit](const Vehicle& v)->bool{
@@ -391,13 +432,16 @@ Api nativeApi(discovery::Sampler& s){
         reinterpret_cast<void(*)(uint64_t,void*)>(b+QueueRequest)(u,request);
         reinterpret_cast<void(*)(void*)>(b+StringFree)(request+0x40);
         (void)sp;return true;};
-    api.copies=[sp,actors,entityOf](){
+    api.copies=[sp,actors,entityOf,persistPinned](){
         std::map<std::string,Copy> out;
         for(uint8_t kind:{uint8_t(ds::Motorbike),uint8_t(ds::Truck)})for(auto& [id,actor]:actors(kind)){
             uint64_t ref=0;Copy c;c.actor=actor.first;c.used=(actor.second&UsedBit)!=0;if(q(*sp,actor.first+game::GameActor::EntityWeak,ref))c.entity=entityOf(ref).first;
             // The place is this copy's only when the entity's own GameActor id (Entity +0x314) matches this actor's
             // GameActor::Id (+0x8), both valid and non-sentinel: a reused pointer or another class leaves it unknown.
             if(c.entity&&readCopyPlace(*sp,c.actor,c.entity,c.at))c.atKnown=true;
+            const auto carrier=persistPinned?vehicleextra::readCarrierState(*sp,c.actor,kind):vehicleextra::CarrierState{};
+            c.carrierKnown=carrier.read!=vehicleextra::CarrierRead::Unknown;
+            c.carrierPositive=carrier.read==vehicleextra::CarrierRead::Known&&carrier.usedPositive;
             out[id]=c;}
         return out;};
     api.remove=[b,actors](const std::string& id){

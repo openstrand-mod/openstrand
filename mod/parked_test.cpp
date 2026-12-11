@@ -184,26 +184,32 @@ static void courier(){
 }
 void arrivals(){   // the debug spawner's new vehicle: new in the unit, with a body, the nearest within 3 m of the asked spot
     const std::array<double,3> asked{100,200,10};
-    std::vector<UnitActor> now{{1,11,{100,200,10},0,2,""},{2,12,{101,200,10},0,2,""},{3,0,{100,200.5,10},0,2,""},{4,14,{100,204,10},0,2,""},{5,15,{100.5,200,10},0x1000,2,"ydebug-1"}};
+    auto row=[](uint64_t actor,uint64_t entity,std::array<double,3> at,uint32_t flags,uint32_t lod,std::string id){
+        UnitActor a;a.actor=actor;a.entity=entity;a.at=at;a.flags=flags;a.lod=lod;a.id=std::move(id);a.readable=true;return a;};
+    std::vector<UnitActor> now{row(1,11,{100,200,10},0,2,""),row(2,12,{101,200,10},0,2,""),row(3,0,{100,200.5,10},0,2,""),row(4,14,{100,204,10},0,2,""),row(5,15,{100.5,200,10},0x1000,2,"ydebug-1")};
     auto a=arrival(now,{1},asked);CHECK(a&&a->actor==5);                    // 1 was there before; 3 has no body; 4 is 4 m off
     CHECK(!arrival(now,{1,2,5},asked));                                    // nothing new near
-    CHECK(!arrival({{6,16,{110,200,10},0,2,""}},{},asked));                   // new, but 10 m off
+    CHECK(!arrival({row(6,16,{110,200,10},0,2,"")},{},asked));                // new, but 10 m off
     auto bare=arrival(now,{1,2,4,5},asked,false);CHECK(bare&&bare->actor==3&&!arrival(now,{1,2,4,5},asked));   // 3: there, no body yet
 }
-// The game's save rule (0x2f70020) as this plan can know it: driven, or a validated place within 150 m (3D); an
-// unvalidated place is unknown, never "not kept".
+// The game's save rule (0x2f70020) as this plan can know it: driven, the carrier record +0xc > 0.0f, or a
+// validated place strictly below 150 m (3D, squared). An unvalidated place or an unread carrier record is unknown,
+// never "not kept".
 static void savePersistence(){
     Copy unknown;CHECK(!saveKeeps(unknown,{0,0,10}).has_value());
     Copy driven;driven.used=true;CHECK(saveKeeps(driven,{0,0,10})==true);
+    Copy carrier;carrier.carrierKnown=true;carrier.carrierPositive=true;CHECK(saveKeeps(carrier,{0,0,10})==true);
     Copy near;near.atKnown=true;near.at.position={100,0,10};CHECK(saveKeeps(near,{0,0,10})==true);
-    Copy far;far.atKnown=true;far.at.position={151,0,10};CHECK(saveKeeps(far,{0,0,10})==false);
-    Copy high;high.atKnown=true;high.at.position={0,0,200};CHECK(saveKeeps(high,{0,0,10})==false);   // 3D, not ground distance
-    Copy torn;torn.atKnown=true;torn.at.position={std::nan(""),0,0};CHECK(!saveKeeps(torn,{0,0,10}).has_value());
+    Copy far;far.atKnown=true;far.carrierKnown=true;far.at.position={151,0,10};CHECK(saveKeeps(far,{0,0,10})==false);
+    Copy high;high.atKnown=true;high.carrierKnown=true;high.at.position={0,0,200};CHECK(saveKeeps(high,{0,0,10})==false);   // 3D, not ground distance
+    Copy edge;edge.atKnown=true;edge.carrierKnown=true;edge.at.position={150,0,10};CHECK(saveKeeps(edge,{0,0,10})==false);   // strict <
+    Copy farUnknown=far;farUnknown.carrierKnown=false;CHECK(!saveKeeps(farUnknown,{0,0,10}).has_value());   // carrier branch unread
+    Copy torn;torn.atKnown=true;torn.carrierKnown=true;torn.at.position={std::nan(""),0,0};CHECK(!saveKeeps(torn,{0,0,10}).has_value());
 }
 // The runtime says the decision once per copy, and forgets the mark with the world; it never changes the plan's actions.
 static void persistenceNote(){
     Plan plan;std::map<std::string,Copy> copies;
-    Copy c;c.actor=0xa1;c.entity=0xe1;c.atKnown=true;c.at.position={200,0,10};copies["y1"]=c;
+    Copy c;c.actor=0xa1;c.entity=0xe1;c.atKnown=true;c.carrierKnown=true;c.at.position={200,0,10};copies["y1"]=c;
     auto countNotes=[](const Step& s){size_t n=0;for(auto& t:s.notes)if(t.find("beyond 150 m")!=std::string::npos)++n;return n;};
     CHECK(countNotes(plan.step(seen(0,{},copies),2000))==1);
     CHECK(countNotes(plan.step(seen(0,{},copies),3000))==0);   // once per copy
@@ -211,8 +217,12 @@ static void persistenceNote(){
     CHECK(countNotes(plan.step(seen(0,{},copies),4000))==1);   // the world changed: said again
     Copy used= c;used.used=true;copies["y1"]=used;plan.forget();
     CHECK(countNotes(plan.step(seen(0,{},copies),5000))==0);   // driven: the game keeps it, nothing to say
+    Copy carrier=c;carrier.carrierPositive=true;copies["y1"]=carrier;plan.forget();
+    CHECK(countNotes(plan.step(seen(0,{},copies),5500))==0);   // carrier +0xc > 0: the game keeps it
     Copy unread=c;unread.atKnown=false;copies["y1"]=unread;plan.forget();
     CHECK(countNotes(plan.step(seen(0,{},copies),6000))==0);   // place not validated: unknown, never claimed
+    Copy carrierUnread=c;carrierUnread.carrierKnown=false;copies["y1"]=carrierUnread;plan.forget();
+    CHECK(countNotes(plan.step(seen(0,{},copies),7000))==0);   // carrier record unread: the game's branch may keep it
 }
 // F5: entity actor id (+0x314) must match actor's GameActor::Id (+0x8), never the actor pointer, and must reject
 // invalid (0, >= NoActor), sentinel (NoActor), mismatch, unreadable memory and non-finite positions.
@@ -260,8 +270,31 @@ static void copyPlace(){
     mem.erase(ActorPtr+mod::game::GameActor::Id);
     CHECK(!readCopyPlace(s,ActorPtr,EntityPtr,keep));
 }
+// F5: the exact 0x2f70020 classification over the probe's actors, including the unknown cases.
+static void persistCensusCheck(){
+    UnitActor a;a.actor=0x4001;a.readable=true;a.live=true;a.releasePending=false;a.flags=0x1000;a.at={10,0,0};
+    a.carrier.read=mod::vehicleextra::CarrierRead::Known;a.carrier.usedPositive=true;
+    auto r=persistRow(2,a,true,{0,0,0});
+    CHECK(r.keep==mod::vehicleextra::PersistKeep::CarrierUsed&&r.distanceKnown&&r.squaredDistanceM2==100.0f);
+    a.carrier.read=mod::vehicleextra::CarrierRead::Absent;a.at={100,0,0};
+    CHECK(persistRow(2,a,true,{0,0,0}).keep==mod::vehicleextra::PersistKeep::Near);
+    a.at={150,0,0};CHECK(persistRow(2,a,true,{0,0,0}).keep==mod::vehicleextra::PersistKeep::Drop);   // strict
+    a.at={151,0,0};a.carrier.read=mod::vehicleextra::CarrierRead::Unknown;
+    CHECK(persistRow(2,a,true,{0,0,0}).keep==mod::vehicleextra::PersistKeep::Unknown);
+    a.carrier.read=mod::vehicleextra::CarrierRead::Absent;
+    CHECK(persistRow(2,a,true,{0,0,0}).keep==mod::vehicleextra::PersistKeep::Drop);
+    a.flags=0x80000000u|0x1000u;CHECK(persistRow(2,a,true,{0,0,0}).keep==mod::vehicleextra::PersistKeep::Driven);
+    a.flags=0x800u;CHECK(persistRow(2,a,true,{0,0,0}).keep==mod::vehicleextra::PersistKeep::Always);
+    a.flags=0x1800u;CHECK(persistRow(2,a,true,{0,0,0}).keep==mod::vehicleextra::PersistKeep::Always);
+    a.flags=0x1000u;a.live=false;CHECK(persistRow(2,a,true,{0,0,0}).keep==mod::vehicleextra::PersistKeep::Drop);
+    a.live=true;a.releasePending=true;CHECK(persistRow(2,a,true,{0,0,0}).keep==mod::vehicleextra::PersistKeep::Drop);
+    a.releasePending=false;CHECK(persistRow(2,a,false,{0,0,0}).keep==mod::vehicleextra::PersistKeep::Unknown);
+    auto census=persistCensus({a,a},2,true,{0,0,0});
+    a.releasePending.reset();CHECK(persistRow(2,a,true,{0,0,0}).keep==mod::vehicleextra::PersistKeep::Unknown);
+    CHECK(census.size()==2&&census[0].kind==2&&census[1].keep==mod::vehicleextra::PersistKeep::Drop);
+}
 int main(){
-    parsing();own();others();kept();follower();courier();arrivals();savePersistence();persistenceNote();copyPlace();
+    parsing();own();others();kept();follower();courier();arrivals();savePersistence();persistenceNote();copyPlace();persistCensusCheck();
     if(failures){std::fprintf(stderr,"%u parked oracle failures\n",failures);return 1;}
     std::puts("parked oracles passed");return 0;
 }

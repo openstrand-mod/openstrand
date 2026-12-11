@@ -78,11 +78,14 @@ the game that anyone may drive away, and whoever gets in first has it (`parked.h
 - **The owner's display.** While a copy of a player's vehicle stands here, his display vehicle parked where he got off
   (`others_vehicles`) goes, never while he drives; it comes back under him when he rides again (`othervehicles.h`
   `Fleet::hide`; mutant `OTHERVEHICLES_HIDE_DRIVEN`).
-- **The save.** The game keeps an online vehicle out of the save unless the player has driven it or it stands within
-  150 m of him when the game saves (static, `0x2f70020`); then it is written as an online vehicle, not as his own, as
-  the game does with its own online vehicles. A copy the save kept and that comes back with the next load is found again
-  by its id: still on the server, it is followed again; no longer there and never driven by this porter, it is released;
-  driven by him, it stays his.
+- **The save.** The game keeps an online vehicle out of the save unless the player has driven it, its cargo-carrier
+  record at actor `+0x140` has a 32-bit field at `+0xc` that reads as f32 `> 0` (the atlas calls it the record's used
+  count; it is not a parking flag), or it stands strictly within 150 m of him in 3D when the game saves (static,
+  `0x2f70020`); then it is written as an online vehicle, not as his own, as the game does with its own online vehicles.
+  A copy the save kept and that comes back with the next load is found again by its id: still on the server, it is
+  followed again; no longer there and never driven by this porter, it is released; driven by him, it stays his. The
+  reader reports the decision as unknown when the carrier record cannot be validated or the place is unreadable;
+  it never claims the save drops such a copy.
 
 Requires `online_server`, `strand_token`, `game_thread` and `puppet_probe`. The launcher writes
 it when it is chosen on Group settings (with the notice token). Log lines `PARKED on`, `PARKED this porter left his vehicle: told to the server`, `PARKED left

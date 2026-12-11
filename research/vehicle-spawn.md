@@ -175,8 +175,10 @@ It is not a body attachment or drivable fix; never graft it onto the requested a
 ## Persistence and strand risks
 
 These actors **may be saved**, including before driving: `0x2fa6bc0` asks `0x2f70020`;
-source 2 qualifies when used (`actor+0x198` bit 31), state `+0x140` has `+0xc>0`, or
-within **150 m** of the porter. Sources 0/1/3 qualify whenever live and not excluded. [S3]
+source 2 qualifies when used (`actor+0x198` bit 31), when its cargo-carrier record at `+0x140`
+has `+0xc` reading as f32 `> 0` (used count; not a parking flag), or when strictly within
+**150 m** of the porter (squared comparison, `<`). Sources 0/1/3 qualify whenever live and
+not excluded. [S3]
 Changing source or adding parking-list bit 2 changes bookkeeping; neither is a no-save fix.
 Whether source-2 reload preserves the id string is unknown. Avoid using save/reload as cleanup.
 Online refusal/loss paths report the id through `*0x7c18670` virtual `+0x40`; unknown

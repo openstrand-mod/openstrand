@@ -55,7 +55,16 @@ std::string state(const parked::UnitActor* a){
     if(!a)return "actor unknown, LOD unknown, entity unknown, source bits unknown";
     std::ostringstream o;o<<"actor 0x"<<std::hex<<a->actor;
     if(!a->readable)return o.str()+", LOD unknown, entity unknown, source bits unknown (unreadable)";
-    o<<", LOD "<<std::dec<<a->lod<<", entity 0x"<<std::hex<<a->entity<<", reference 0x"<<a->reference<<", source bits 0x"<<a->flags<<", id '"<<a->id<<"'";return o.str();
+    o<<", LOD "<<std::dec<<a->lod<<", entity 0x"<<std::hex<<a->entity<<", reference 0x"<<a->reference<<", source bits 0x"<<a->flags<<", id '"<<a->id<<"'";
+    // The save filter's other inputs (0x2f70020), bounded: live, release-pending and the carrier record at +0x140.
+    const char* carrier=a->carrier.read==mod::vehicleextra::CarrierRead::Known?"known":
+                        a->carrier.read==mod::vehicleextra::CarrierRead::Absent?"absent":"unknown";
+    o<<", live "<<(a->live?"yes":"no")<<", release-pending "<<(a->releasePending.has_value()?(*a->releasePending?"yes":"no"):"unknown")
+     <<", carrier "<<carrier;
+    if(a->carrier.read==mod::vehicleextra::CarrierRead::Known)
+        o<<" type "<<unsigned(a->carrier.type)<<" used 0x"<<std::hex<<a->carrier.usedRaw<<std::dec
+         <<" used_f32 "<<a->carrier.used<<(a->carrier.usedPositive?" (>0)":" (not >0)");
+    return o.str();
 }
 std::string field(const char* name,const char* offset,uint64_t value){
     std::ostringstream o;o<<name<<" "<<offset<<"=0x"<<std::hex<<value;return o.str();

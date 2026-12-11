@@ -9250,11 +9250,13 @@ goes into the manager's `+0x58` list (`0x2f52740`, `0x2f7c5f3`), and the actor g
 
 **The save.** `0x2fa6bc0` writes at most 100 vehicle records; before each it asks `0x2f70020(actor)`: a live actor
 (`+0x20`, not `+0x19e` bit 3) of source 0, 1 or 3 is always written; one of source 2 (online) only when its bit 31 is
-set (driven by this porter), when its state `+0x140` has `+0xc` above 0, or when it stands within 150 m of the porter
-(`0x3bd83d8` = 22500 = 150²). The record (`0x2f7cf20`) keeps the source at `+0x3e` and the variant at `+0x3f`.
-**So the game itself keeps an online vehicle in the player's save once he drove it, or when it stands near him at a
-save**, marked as online (source 2), not as one he built or took out of a garage. Whether the record keeps the id
-string, and what a load makes of a source-2 record, is not known.
+set (driven by this porter), when its cargo-carrier record `+0x140` has its 32-bit `+0xc` field reading as f32 > 0
+(the atlas calls it the used count; not a parking flag), or when it stands strictly within 150 m of the porter
+(`0x3bd83d8` = 22500 = 150², compared with `<`). The exact instruction sequence and the unknown cases are in
+"Smaller vehicle items and MULE trucks". The record (`0x2f7cf20`) keeps the source at `+0x3e` and the variant at
+`+0x3f`. **So the game itself keeps an online vehicle in the player's save once he drove it, or when it stands near
+him at a save**, marked as online (source 2), not as one he built or took out of a garage. Whether the record keeps
+the id string, and what a load makes of a source-2 record, is not known.
 
 Also seen: `0x2f742f0` (an entity below a height) reports a source-2 vehicle's id to `*0x7c18670` virtual `+0x40` and
 sets entity `+0x560` bit 24 (inference: an online vehicle lost); the parking record word keeps the source in bits 4-5
@@ -15529,9 +15531,39 @@ Verified in build 13300582 (from Stranded Together, native/mod/carrier_rules.hpp
 |---|---|---|
 | `0x2f5a260` | Vehicle battery notify: checks `[param_1+0x48] & 1`, fires `0x284a7d0(0x70b73cde, ...)`, clears bit 0; battery value at vehicle entity `+0x5a4` | Confirmed (decompile and pinned bytes). |
 | `0x2d6eea0` | Garage store export: checks `RTTI<VehicleEntity>` on `param_1`, drives garage manager `[0x7bf5798]` | Confirmed (decompile and pinned bytes). |
-| `0x2f70020` | Unowned-vehicle 150 m persistence check: compares player position to vehicle position when unowned | Confirmed (decompile and pinned bytes). |
+| `0x2f70020` | Unowned-vehicle save filter: the source, driven bit, carrier-record field and 150 m check below; the same predicate is repeated at `0x2f6c450` to count a scene's vehicles | Confirmed (decompile, disassembly, pinned bytes; 2026-12-11). |
+| `0x2f70081..0x2f700a7` | The source-2 carrier branch of `0x2f70020`: `test ecx,ecx; js keep` (bit 31), `mov rax,[rdi+0x140]; test rax,rax; je distance`, `vmovss xmm1,[rax+0xc]; vxorps; vcomiss; ja keep` | Confirmed against the pinned executable (`vehicle_persist_carrier_check`). |
+| `0x3bd83d8` | `22500.0f` = 150², compared as `22500.0 > squaredDistance` (`vdpps 0x7f`, f32) | Confirmed (disassembly). |
 | `DSCartGameActor` / `DSHoveringCartEntity` | Actor type 9 (`(id & 0x1fe000) == 0x12000`), puller actor id `+0x77c`, towed cart `+0x774`, own actor id `+0x314`, parent `+0x70`; actor teleport `0x22f8d90` | Partner layout (from Stranded Together, native/mod/carrier_rules.hpp@937adbe); live verification pending. |
 | MULE trucks (`truck_v3.cpp`, research only) | MULE NPC drive controller at `actor+0x3d0`, controller input at `ctl+0x30` (`actor+0x400`), ride block at `actor+0x3c0` (`+0` seat, `+0xa60` vehicle id, `+0xa68` vehicle handle, `+0xa84` bit 0 riding), get-off `0x2afb010`; fall damage ruins trucks on 38-45 m drops | Partner research only (not run live). |
+
+**`0x2f70020` exactly (352-byte function, `0x2fa6bc0` calls it for each save record; `0x2f6c450` repeats it to count).**
+The earlier "150 m check" row was incomplete and the extra branch was called a parking state; the instructions say
+otherwise:
+
+1. Return 0 (`not written`) when the actor's live byte `+0x20` is zero or when `+0x19e` bit 3 (release pending) is set.
+2. Read the source from `u32 +0x198` bits 11-12 (`& 0x1800`), the queue's `source << 11`: `0` parking/garage,
+   `1` own/built, `2` online, `3` the fourth source. Masks `0x0`, `0x800` and `0x1800` return 1 immediately; only
+   source 2 (`0x1000`) continues.
+3. Source 2 with bit 31 of `+0x198` set ("driven by this porter", written by `0x2f7c729`) returns 1.
+4. Otherwise load `rax = [actor+0x140]` (the vehicle's cargo-carrier record, allocated at spawn by
+   `0x2cd4c80(3)` truck / `(4)` bike and bound to the body at `0x2f69086`). When it is non-null and the **32-bit field
+   at `+0xc` compares as an f32 strictly greater than `0.0`** (`vmovss`/`vcomiss`/`ja`), return 1. The atlas and the
+   vehicle-body guard call `+0xc` the record's **used count** (`0x2c4b340` adds capacity to `+0x8`; a fresh pending
+   record must have `+0xc == 0`); its writer and exact unit are not proven. It is **not** a parking flag.
+5. Only when the pointer is null or the field is not `> 0.0` does the function read the player position from
+   `[image+0x7bc7568] -> +0x70`, under the lock at `+0x288` (doubles at `+0xc8/+0xd0/+0xd8`), subtract the actor's
+   position from virtual `+0x18`, convert each difference to f32, and compute the 3D squared distance (`vdpps 0x7f`).
+   It returns 1 iff `22500.0f > squaredDistance` — a **strict** `< 150 m` in 3D (`0x3bd83d8`). Zero distance is kept;
+   exactly 150 m is not (in practice unreachable with float positions, but the comparison is exact).
+
+A non-null but unreadable or mismatched carrier record must be reported **unknown**, not "not kept": the game's own
+read could have found a positive field. `vehicleextra::readCarrierState` does only the bounded reads (`actor+0x140`,
+record `+0`, `+0x38` and `+0xc`, actor `+0x8`), validates the record type (3 truck/4 bike) and carrier id
+(`== actor+0x8`), and leaves `read == Unknown` on any failure; `vehicleextra::classifyPersist` reproduces steps 1-5
+and returns `Unknown` only for source 2 that is not driven, not near, and whose carrier branch was not validated.
+`parked::saveKeeps`, the `parked` copies and the `UnitActor` probe use those inputs; `vehicleextra::pins()` checks
+the prologue and the carrier branch bytes before the parked vehicle API is used, and nothing here is written.
 
 ## Hunter manager, tar list, crowds and hunt start (A5, static)
 
