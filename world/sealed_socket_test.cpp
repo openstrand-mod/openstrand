@@ -1,11 +1,3 @@
-#ifdef _WIN32
-// The fixture drives POSIX UDP sockets; the Windows verifier does not run it and the MinGW build has no test target.
-#include <cstdio>
-int main() {
-    std::puts("sealed socket fixture skipped: POSIX sockets");
-    return 0;
-}
-#else
 // The real loopback UDP fixture for the opt-in version 4 sealed transport: two paired SealedBroadcast clients (the
 // integrated core client and its broadcast adapter) and a plaintext version 2 client reach one in-process relay over
 // actual loopback sockets, through the same Relay + SealedRelay wiring a server owner would select (no production
@@ -13,30 +5,34 @@ int main() {
 // run; the credential validator and P2 trust are injected explicitly by the test and accept only these synthetic test
 // values. The assertions cover the handshake, sealed presence relayed both ways, diagnostics, bounded wall-clock
 // timeouts, and the legacy plaintext V2 listener on the same relay and socket.
+#ifdef _WIN32
+#include <winsock2.h>
+#else
+#include <arpa/inet.h>
+#include <fcntl.h>
+#include <netinet/in.h>
+#include <sys/select.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
 #include "sealed.h"
 #include "sealed_test_util.h"
 #include "../core/core.h"
 #include "../core/sealed_broadcast.h"
 #include <algorithm>
-#include <arpa/inet.h>
 #include <array>
 #include <cerrno>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <fcntl.h>
 #include <functional>
 #include <map>
 #include <memory>
-#include <netinet/in.h>
 #include <random>
 #include <set>
 #include <stdexcept>
 #include <string>
-#include <sys/select.h>
-#include <sys/socket.h>
-#include <unistd.h>
 #include <utility>
 #include <vector>
 #define TEST_LABEL "sealed-socket"
@@ -55,53 +51,93 @@ using world::Relay;
 using world::RelayAddress;
 using world::RelayConfig;
 
-static std::string errnoText(int error) {
-    char text[64] = {};
-    std::snprintf(text, sizeof text, "errno %d", error);
-    return text;
+#ifdef _WIN32
+using Socket = SOCKET;
+using SocketLength = int;
+constexpr Socket InvalidSocket = INVALID_SOCKET;
+
+class SocketRuntime {
+public:
+    SocketRuntime() {
+        WSADATA data{};
+        const int error = WSAStartup(MAKEWORD(2, 2), &data);
+        if (error) throw std::runtime_error("WSAStartup failed: " + std::to_string(error));
+    }
+    ~SocketRuntime() { WSACleanup(); }
+    SocketRuntime(const SocketRuntime&) = delete;
+    SocketRuntime& operator=(const SocketRuntime&) = delete;
+};
+static int socketError() { return WSAGetLastError(); }
+static bool wouldBlock(int error) { return error == WSAEWOULDBLOCK; }
+static bool interrupted(int error) { return error == WSAEINTR; }
+static void closeSocket(Socket socket) { ::closesocket(socket); }
+static bool nonblocking(Socket socket) {
+    unsigned long mode = 1;
+    return ::ioctlsocket(socket, FIONBIO, &mode) == 0;
+}
+#else
+using Socket = int;
+using SocketLength = socklen_t;
+constexpr Socket InvalidSocket = -1;
+
+class SocketRuntime {};
+static int socketError() { return errno; }
+static bool wouldBlock(int error) { return error == EAGAIN || error == EWOULDBLOCK; }
+static bool interrupted(int error) { return error == EINTR; }
+static void closeSocket(Socket socket) { ::close(socket); }
+static bool nonblocking(Socket socket) {
+    const int flags = ::fcntl(socket, F_GETFL, 0);
+    return flags >= 0 && ::fcntl(socket, F_SETFL, flags | O_NONBLOCK) == 0;
+}
+#endif
+
+static std::runtime_error socketFailure(const char* operation) {
+    return std::runtime_error(std::string("sealed-socket oracle: ") + operation +
+                              " (socket error " + std::to_string(socketError()) + ")");
 }
 
 // One nonblocking UDP socket on the loopback interface. A zero `connectPort` binds a server socket to an ephemeral
 // port; otherwise the socket is connected to 127.0.0.1:`connectPort` and its own ephemeral port is read back.
 struct UdpSocket {
-    int fd = -1;
+    Socket fd = InvalidSocket;
     uint16_t port = 0;
 
-    explicit UdpSocket(uint16_t connectPort) {
+    explicit UdpSocket(uint16_t connectPort) : UdpSocket() {
         fd = ::socket(AF_INET, SOCK_DGRAM, 0);
-        if (fd < 0) throw std::runtime_error("sealed-socket oracle: socket() (" + errnoText(errno) + ")");
+        if (fd == InvalidSocket) throw socketFailure("socket");
         sockaddr_in address{};
         address.sin_family = AF_INET;
         address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
         address.sin_port = htons(connectPort);
         if (connectPort == 0) {
             if (::bind(fd, reinterpret_cast<sockaddr*>(&address), sizeof address) != 0)
-                throw std::runtime_error("sealed-socket oracle: bind() (" + errnoText(errno) + ")");
+                throw socketFailure("bind");
         } else if (::connect(fd, reinterpret_cast<sockaddr*>(&address), sizeof address) != 0) {
-            throw std::runtime_error("sealed-socket oracle: connect() (" + errnoText(errno) + ")");
+            throw socketFailure("connect");
         }
-        socklen_t length = sizeof address;
+        SocketLength length = sizeof address;
         if (::getsockname(fd, reinterpret_cast<sockaddr*>(&address), &length) != 0)
-            throw std::runtime_error("sealed-socket oracle: getsockname() (" + errnoText(errno) + ")");
+            throw socketFailure("getsockname");
         port = ntohs(address.sin_port);
-        const int flags = ::fcntl(fd, F_GETFL, 0);
-        if (flags < 0 || ::fcntl(fd, F_SETFL, flags | O_NONBLOCK) != 0)
-            throw std::runtime_error("sealed-socket oracle: fcntl() (" + errnoText(errno) + ")");
+        if (!nonblocking(fd)) throw socketFailure("nonblocking");
     }
     ~UdpSocket() {
-        if (fd >= 0) ::close(fd);
+        if (fd != InvalidSocket) closeSocket(fd);
     }
     UdpSocket(const UdpSocket&) = delete;
     UdpSocket& operator=(const UdpSocket&) = delete;
     UdpSocket(UdpSocket&& other) noexcept : fd(other.fd), port(other.port) {
-        other.fd = -1;
+        other.fd = InvalidSocket;
         other.port = 0;
     }
     UdpSocket& operator=(UdpSocket&&) = delete;
 
     bool sendBytes(const uint8_t* data, size_t size) {
-        return ::send(fd, data, size, 0) == ssize_t(size);
+        return ::send(fd, reinterpret_cast<const char*>(data), int(size), 0) == int(size);
     }
+
+private:
+    UdpSocket() = default;
 };
 
 struct Harness;
@@ -225,9 +261,9 @@ struct Harness {
         address.sin_family = AF_INET;
         address.sin_addr.s_addr = htonl(to.ip);
         address.sin_port = htons(to.port);
-        const ssize_t sent = ::sendto(serverSocket.fd, data, size, 0, reinterpret_cast<const sockaddr*>(&address),
-                                      sizeof address);
-        if (sent != ssize_t(size)) {
+        const auto sent = ::sendto(serverSocket.fd, reinterpret_cast<const char*>(data), int(size), 0,
+                                   reinterpret_cast<const sockaddr*>(&address), sizeof address);
+        if (sent != int(size)) {
             ++serverSendErrors;
             return false;
         }
@@ -241,12 +277,13 @@ struct Harness {
         std::vector<uint8_t> buffer(std::max(ds::relay::MaxDatagram, sl::MaxDatagram) + 1, 0);
         for (unsigned i = 0; i < 256; ++i) {
             sockaddr_in from{};
-            socklen_t length = sizeof from;
-            const ssize_t size = ::recvfrom(serverSocket.fd, buffer.data(), buffer.size(), 0,
+            SocketLength length = sizeof from;
+            const auto size = ::recvfrom(serverSocket.fd, reinterpret_cast<char*>(buffer.data()), int(buffer.size()), 0,
                                             reinterpret_cast<sockaddr*>(&from), &length);
             if (size < 0) {
-                if (errno == EAGAIN || errno == EWOULDBLOCK) return;
-                if (errno == EINTR) continue;
+                const int error = socketError();
+                if (wouldBlock(error)) return;
+                if (interrupted(error)) continue;
                 ++serverReceiveErrors;
                 return;
             }
@@ -269,12 +306,13 @@ static void pumpEndpoint(Harness& h, Endpoint& endpoint) {
     std::vector<uint8_t> buffer(std::max(ds::relay::MaxDatagram, sl::MaxDatagram) + 1, 0);
     for (unsigned i = 0; i < 256; ++i) {
         sockaddr_in from{};
-        socklen_t length = sizeof from;
-        const ssize_t size = ::recvfrom(endpoint.socket.fd, buffer.data(), buffer.size(), 0,
+        SocketLength length = sizeof from;
+        const auto size = ::recvfrom(endpoint.socket.fd, reinterpret_cast<char*>(buffer.data()), int(buffer.size()), 0,
                                         reinterpret_cast<sockaddr*>(&from), &length);
         if (size < 0) {
-            if (errno == EAGAIN || errno == EWOULDBLOCK) return;
-            if (errno == EINTR) continue;
+            const int error = socketError();
+            if (wouldBlock(error)) return;
+            if (interrupted(error)) continue;
             ++endpoint.receiveErrors;
             return;
         }
@@ -331,14 +369,19 @@ static bool pumpUntil(Harness& h, const std::vector<Endpoint*>& endpoints, uint3
         fd_set readable;
         FD_ZERO(&readable);
         FD_SET(h.serverSocket.fd, &readable);
-        int highest = h.serverSocket.fd;
+        int descriptorCount = 0;
+#ifndef _WIN32
+        descriptorCount = h.serverSocket.fd + 1;
+#endif
         for (Endpoint* endpoint : endpoints) {
             FD_SET(endpoint->socket.fd, &readable);
-            highest = std::max(highest, endpoint->socket.fd);
+#ifndef _WIN32
+            descriptorCount = std::max(descriptorCount, endpoint->socket.fd + 1);
+#endif
         }
         timeval wait{0, 5000};   // 5 ms: bounded wake-up, not a spin
-        const int ready = ::select(highest + 1, &readable, nullptr, nullptr, &wait);
-        if (ready < 0 && errno != EINTR) return done();
+        const int ready = ::select(descriptorCount, &readable, nullptr, nullptr, &wait);
+        if (ready < 0 && !interrupted(socketError())) return done();
     }
 }
 
@@ -421,6 +464,7 @@ static bool carries(const std::map<uint64_t, std::string>& nearby, uint64_t id) 
 
 int main() {
     try {
+        [[maybe_unused]] SocketRuntime sockets;
         Harness h;
         const sc::Address serverAddress{0x7f000001u, h.serverSocket.port};
         const bc::BuildId build = sealedtest::buildFrom(0x5a);
@@ -643,4 +687,3 @@ int main() {
         return 1;
     }
 }
-#endif

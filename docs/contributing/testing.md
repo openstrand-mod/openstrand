@@ -736,7 +736,8 @@ same relay and socket, and no plaintext may reach a sealed client (nor a version
 wall-clock deadline bounds the handshake and presence phase, and on a miss the fixture prints the relay, dispatcher,
 credential and per-client counters. Four mutants must fail it: `RELAY_SEALED_SEAM`, `RELAY_SEALED_SEND`,
 `RELAY_SEALED_BYE` and `SBCAST_PLAINTEXT_FALLBACK`. It is a regression fixture for the paths whose protections the
-mutants above also cover, not a new policy decision; nothing outside loopback is addressed.
+mutants above also cover. The fixture addresses only loopback.
+Build the Winsock version with `make -C world build/sealed-socket-test.exe` and run the executable on Windows.
 
 Broadcast mode: `broadcast_test.cpp` runs the relay with real broadcast players (`ds::broadcast::Client`, each on a
 clock of its own) and raw datagrams: a walking, animating player seen by one within 30 m (every update, with its

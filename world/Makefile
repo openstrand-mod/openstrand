@@ -187,6 +187,9 @@ build/sealed-test: sealed_test.cpp $(SEALED_TEST_DEPS) | build
 # the seams and this fixture adds no flag; see docs/contributing/testing.md.
 build/sealed-socket-test: sealed_socket_test.cpp $(SEALED_TEST_DEPS) | build
 	$(CXX) $(FLAGS) sealed_socket_test.cpp $(SEALED_TEST_SOURCES) -o $@
+# Run this executable on Windows to exercise the same fixture with Winsock.
+build/sealed-socket-test.exe: sealed_socket_test.cpp $(SEALED_TEST_DEPS) | build
+	$(MINGW) $(WINFLAGS) sealed_socket_test.cpp $(SEALED_TEST_SOURCES) -o $@ -lws2_32
 # The broadcast mode against the real player's side (core/broadcast_client.*), which needs the presence core.
 PLAYER := ../core/broadcast_client.cpp ../core/broadcast_client.h ../core/core.cpp ../core/core.h ../core/build_id.h
 build/broadcast-test: broadcast_test.cpp $(RELAY) $(PLAYER) | build
