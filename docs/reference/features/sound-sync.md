@@ -55,7 +55,9 @@ Every detour site and called function is pinned by its bytes (`codepins.h`) and 
 
 ## Live checks
 
-All with `others_sound_apply` and `others_voice_apply` true in `mod.json` on both games, two players within 20 m, then repeat with the second player beyond 100 m:
+Automated two-copy acceptance scenario: [soundsync_smoke.py](../../../tools/dskit/kit/soundsync_smoke.py) (`dskit smoke soundsync TAG`, loopback `openstrand-server`). It enables `others_sound_apply` on both copies and keeps `others_voice_apply` off (read-only voice census of the resident sentence group and `DSTalkComponent` presence, leaving unknown audio and sentence IDs unapproved). Game-thread counters and the voice census are read from `mod_status` (`sound`), proving one walking copy's capture, exact seeded event-ID mirroring on the stationary copy, zero self/peer echo, and distance cull + `StopPlayingID` beyond 100 m.
+
+Manual / full checks with `others_sound_apply` and `others_voice_apply` true in `mod.json` on both games, two players within 20 m, then repeat with the second player beyond 100 m:
 
 1. Start the game: the mod log has `SOUND installed`. A line `SOUND off: ... differs from the pinned build` names the pin that failed (a function another tool patched).
 2. Walk, run, jump and pick up cargo on one player. The 30-second log line `SOUND sent N items` rises on him and `heard` on the other; the label counts name each owner the sender found

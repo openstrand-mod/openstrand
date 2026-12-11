@@ -91,10 +91,11 @@ FEATURES = {
     'playerkeys': ('online_server', 'On player keys with a short ticket lifetime the game signs in again and still receives a structure.'),
     'crowd': ('others', 'Stand-in players around two real games: every one drawn with its name, no game stops, group features used at once.'),
     'collide': ('others_collision', 'The capsule on the other body holds the keeper height (no Climb), fails to let the porter climb or pass through, and leaves no capsule behind when the body goes.'),
+    'soundsync': ('others_sound_apply', 'Two copies 6 m apart with others_sound_apply on and others_voice_apply off: s0 walks on open ground while s1 stands still; s0 observes and sends proven seeded footstep/foley sounds, s1 mirrors the exact matched event(s) with zero echo and zero unapproved IDs, both run a read-only voice census, and s1 stops playing when s0 moves past 100 m.'),
 }
 # Smokes written on group_live.Live for the live-proof backlog (backlog.json): plan() adds group_live's shared setup to theirs.
 BACKLOG_SMOKES = {'groupscan', 'groupfootpaths', 'groupvoidouts', 'grouptogether', 'travel', 'buildsocial', 'playermap', 'playerhud',
-                  'playerstats', 'routepub', 'serverrules', 'dashboard', 'bugmarks', 'playerkeys', 'crowd', 'collide'}
+                  'playerstats', 'routepub', 'serverrules', 'dashboard', 'bugmarks', 'playerkeys', 'crowd', 'collide', 'soundsync'}
 # Smokes that take a picture for the record (never judged: no check reads it).
 RECORD_SHOTS = {'handprompt', 'vehicles2', 'lockers', 'bosses', 'hostile', 'cutvote'}   # lockers: only in its LOCKER_DISCOVER=1 mode
 GROUP_BATCH = {'fights2', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'convoytraps', 'mulesam', 'cutvote', 'caseledger', 'storyledger', 'ledgerstorage', 'ledgerdeath', 'handprompt', 'ledgerplaces', 'ordertimers'}

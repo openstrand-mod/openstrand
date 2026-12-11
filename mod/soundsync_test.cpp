@@ -137,10 +137,12 @@ void capture(){
     { Cap c;                                  // a component of our Sam: sent, learned, the joint near the post chosen
       c.feed(reg(1,0x51000));c.feed(post(1,ev,5,100.1,200,9.9));
       CHECK(c.out.size()==1&&c.out[0].event==ev&&c.out[0].kind==Kind::event&&c.cap.stats().sent==1&&c.cap.stats().learned==(c.allow.known(ev)?1u:0u)&&c.out[0].slot<Slots);
+      CHECK(c.cap.stats().sentSeeded==1&&c.cap.stats().sentUnseeded==0&&c.cap.stats().sentByCat[Foley]==1&&c.cap.stats().sentEvents.at(ev)==1);
+      CHECK(c.cap.stats().sentBySlot[c.out[0].slot]==1);
       CHECK(c.out[0].ageMs==1000); }
     { Cap c;uint32_t novel=0x1234567;         // an event never seen before is learned from our own owned post
       c.feed(reg(1,0x51000));c.feed(post(1,novel,5,100,200,10));
-      CHECK(c.allow.known(novel)&&c.out.size()==1&&c.cap.stats().learned==1); }
+      CHECK(c.allow.known(novel)&&c.out.size()==1&&c.cap.stats().learned==1&&c.cap.stats().sentSeeded==0&&c.cap.stats().sentUnseeded==1&&c.cap.stats().sentEvents.at(novel)==1); }
     { Cap c;                                  // another entity's object, and one never registered: nothing
       c.feed(reg(2,0x53000));c.feed(post(2,ev,5,100,200,10));c.feed(post(3,ev,5,100,200,10));
       CHECK(c.out.empty()&&c.cap.stats().unowned>=2); }
@@ -151,7 +153,7 @@ void capture(){
     { Cap c;c.env.inPlay=false;c.feed(reg(1,0x51000));c.feed(post(1,ev,5,100,200,10));   // a menu, a pause, a cutscene
       CHECK(c.out.empty()&&c.cap.stats().gated==1); }
     { Cap c;c.feed(reg(4,0));                                                  // an emitter: footsteps by position
-      c.feed(post(4,ev,5,100.2,200.1,10));CHECK(c.out.size()==1);
+      c.feed(post(4,SeedSteps1,5,100.2,200.1,10));CHECK(c.out.size()==1&&c.cap.stats().sentByCat[Steps]==1&&c.cap.stats().sentSeeded==1&&c.cap.stats().sentEvents.at(SeedSteps1)==1);
       c.feed(post(4,ev+1,5,160,200,10));CHECK(c.out.size()==1&&c.cap.stats().farOff==1);   // 60 m away: another body's step
       c.feed(post(4,ev+2,5,0,0,0)); CHECK(c.out.size()==1);   // a post with no position at all is far from the body: refused
     }
@@ -177,22 +179,23 @@ Item footAt(uint32_t ev,uint8_t slot=2){Item it;it.kind=Kind::event;it.event=ev;
 SourceView body(double m=5){SourceView v;v.haveBody=true;v.entity=0x5000;v.bodyM=m;v.haveTalker=true;for(unsigned s=0;s<Slots;++s){v.joints.p[s][0]=10;v.joints.p[s][1]=20;v.joints.p[s][2]=1+0.1*s;}return v;}
 void receive(){
     const uint32_t ev=SeedEvents[0];
-    { Allow a;Receive r(a);auto p=payload({footAt(ev)});
-      CHECK(r.take(7,p.data(),p.size(),1000)&&r.stats().queued==1);
+    { Allow a;Receive r(a);auto p=payload({footAt(SeedSteps1)});
+      CHECK(r.take(7,p.data(),p.size(),1000)&&r.stats().queued==1&&r.stats().heardBySource.at(7)==1);
       Plan plan=r.plan(1005,false,true,true,[](uint64_t){return body();},nullptr);
-      CHECK(plan.posts.size()==1&&plan.posts[0].source==7&&plan.posts[0].event==ev&&plan.posts[0].slot==2&&plan.posts[0].fresh&&plan.posts[0].nrtpc==1&&plan.posts[0].rtpc[0].id==3);
+      CHECK(plan.posts.size()==1&&plan.posts[0].source==7&&plan.posts[0].event==SeedSteps1&&plan.posts[0].slot==2&&plan.posts[0].fresh&&plan.posts[0].nrtpc==1&&plan.posts[0].rtpc[0].id==3);
+      CHECK(r.stats().plannedSeeded==1&&r.stats().plannedUnseeded==0&&r.stats().plannedByCat[Steps]==1&&r.stats().plannedBySlot[2]==1&&r.stats().plannedEvents.at(SeedSteps1)==1&&r.stats().plannedBySource.at(7)==1);
       CHECK(std::fabs(plan.posts[0].at[0]-11.0)<1e-9&&std::fabs(plan.posts[0].at[2]-1.2)<1e-9);          // the joint plus the offset (1 m in x)
       // the same body's same joint keeps its object, the tracker follows what the game accepted and stops it in time
-      auto p2=payload({footAt(ev)});r.take(7,p2.data(),p2.size(),1100);
+      auto p2=payload({footAt(SeedSteps1)});r.take(7,p2.data(),p2.size(),1100);
       Plan again=r.plan(1105,false,true,true,[](uint64_t){return body();},nullptr);CHECK(again.posts.size()==1&&!again.posts[0].fresh&&again.posts[0].pool==plan.posts[0].pool);
       Plan stops;r.posted(41,7,1005,stops);CHECK(stops.stops.empty()&&r.playing()==1);
       Plan later=r.plan(1005+StopAfterMs+1,false,true,true,[](uint64_t){return SourceView{};},nullptr);CHECK(later.stops.size()==1&&later.stops[0]==41&&r.playing()==0); }
     { Allow a;Receive r(a);auto bad=payload({footAt(ev)});bad[3]=9;                            // a payload that does not decode is refused whole
-      CHECK(!r.take(7,bad.data(),bad.size(),1000)&&r.stats().bad==1&&r.stats().queued==0); }
+      CHECK(!r.take(7,bad.data(),bad.size(),1000)&&r.stats().bad==1&&r.stats().queued==0&&r.stats().heardBySource.empty()); }
     { Allow a;Receive r(a);auto p=payload({footAt(DenyEvents[0]),footAt(0x7777777)});r.take(7,p.data(),p.size(),1000);   // a denied event, and one the game never posted here
-      Plan plan=r.plan(1001,false,true,true,[](uint64_t){return body();},nullptr);CHECK(plan.posts.empty()&&r.stats().refused.size()==1&&r.stats().refused.begin()->second==2); }
+      Plan plan=r.plan(1001,false,true,true,[](uint64_t){return body();},nullptr);CHECK(plan.posts.empty()&&r.stats().plannedSeeded==0&&r.stats().plannedUnseeded==0&&r.stats().refused.size()==1&&r.stats().refused.begin()->second==2); }
     { Allow a;a.learn(0x7777777);Receive r(a);auto p=payload({footAt(0x7777777)});r.take(7,p.data(),p.size(),1000);   // learned from our own game: allowed
-      CHECK(r.plan(1001,false,true,true,[](uint64_t){return body();},nullptr).posts.size()==1); }
+      CHECK(r.plan(1001,false,true,true,[](uint64_t){return body();},nullptr).posts.size()==1&&r.stats().plannedSeeded==0&&r.stats().plannedUnseeded==1); }
     { Allow a;Receive r(a);auto p=payload({footAt(ev)});r.take(7,p.data(),p.size(),1000);       // gated: a pause or cutscene stops what plays and plays nothing
       Plan s;r.posted(5,7,1000,s);Plan plan=r.plan(1001,true,true,true,[](uint64_t){return body();},nullptr);
       CHECK(plan.posts.empty()&&plan.stops.size()==1&&plan.stops[0]==5&&r.playing()==0); }
@@ -216,9 +219,14 @@ void receive(){
       r.take(7,p.data(),p.size(),5000);CHECK(r.plan(5001,false,true,true,[](uint64_t){return body();},nullptr).voices.empty());       // a sentence we do not have
       r.take(7,p.data(),p.size(),6000);CHECK(r.plan(6001,false,true,false,[](uint64_t){return body();},&sm).voices.empty()); }          // voice switched off
 }
+void poolNoEcho(){
+    const uint64_t base=0x100000;const size_t bytes=PoolSize*16;
+    CHECK(isPoolAddr(base,base,bytes)&&isPoolAddr(base+(PoolSize-1)*16,base,bytes)&&isPoolAddr(base+bytes-1,base,bytes));
+    CHECK(!isPoolAddr(base-1,base,bytes)&&!isPoolAddr(base+bytes,base,bytes)&&!isPoolAddr(0,base,bytes)&&!isPoolAddr(base,base,0));
+}
 }
 int main(){
-    ring();rtti();joints();owner();talk();sentences();capture();receive();
+    ring();rtti();joints();owner();talk();sentences();capture();receive();poolNoEcho();
     std::puts("soundsync ok");if(failures){std::fprintf(stderr,"soundsync: %u failure(s)\n",failures);return 1;}
     return 0;
 }

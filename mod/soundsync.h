@@ -86,6 +86,10 @@ struct CaptureEnv{
 };
 struct CaptureStats{
     uint64_t posts=0,unowned=0,denied=0,gated=0,farOff=0,noPid=0,repeat=0,rate=0,sent=0,learned=0,voices=0,voiceDropped=0,regs=0,rtpcs=0,noJoints=0;
+    uint64_t sentSeeded=0,sentUnseeded=0;
+    std::array<uint64_t,soundrules::CatCount> sentByCat{};
+    std::array<uint64_t,soundrules::Slots> sentBySlot{};
+    std::map<uint32_t,uint64_t> sentEvents;   // bounded at 64 distinct event ids
     std::map<std::string,uint64_t> labels;   // posts per ownership label (what the sender found Sam's and what not)
 };
 class Capture{
@@ -111,6 +115,12 @@ struct VoicePlan{uint64_t source=0;uint8_t guid[16]{};uint64_t sentence=0;uint64
 struct Plan{std::vector<PostPlan> posts;std::vector<VoicePlan> voices;std::vector<uint32_t> stops;};
 struct ReceiveStats{
     uint64_t payloads=0,bad=0,items=0,voiceItems=0,queued=0,queueFull=0,rate=0,late=0,planned=0,voicePlanned=0,dupes=0;
+    uint64_t plannedSeeded=0,plannedUnseeded=0;
+    std::array<uint64_t,soundrules::CatCount> plannedByCat{};
+    std::array<uint64_t,soundrules::Slots> plannedBySlot{};
+    std::map<uint32_t,uint64_t> plannedEvents;      // bounded at 64 distinct event ids
+    std::map<uint64_t,uint64_t> heardBySource;      // payloads taken per source (bounded at 64)
+    std::map<uint64_t,uint64_t> plannedBySource;    // event posts planned per source (bounded at 64)
     std::map<std::string,uint64_t> refused;
 };
 class Receive{
@@ -133,14 +143,17 @@ private:
     soundrules::Allow& allow_;soundrules::Pending pending_;soundrules::Tracker track_;soundrules::Pool pool_;soundrules::VoiceDedupe dedupe_;
     std::map<uint64_t,Source> sources_;ReceiveStats s_;
 };
+// No-echo pool address check (pure: tested with a mutant in soundsync_test.cpp and used by the Windows hooks).
+bool isPoolAddr(uint64_t obj,uint64_t poolStart,size_t poolBytes);
 // ---- Windows ----------------------------------------------------------------------------------------------------------------------------
-struct Stats{uint64_t posted=0,postFailed=0,positioned=0,stopped=0,voicesPlayed=0,voiceRefused=0,faults=0;};
+struct Stats{uint64_t posted=0,postFailed=0,positioned=0,stopped=0,voicesPlayed=0,voiceRefused=0,faults=0,poolIgnored=0,extIgnored=0,globalIgnored=0;};
 bool install(discovery::Sampler&,bool sound,bool voice,std::string& why);   // pins, the detours, all or none; idempotent. sound: the Wwise detours; voice: the talk detour
 bool installed();
 bool uninstall(std::string& why);
 void setCapture(bool on);                   // the hooks copy into the rings while on
 void setLocal(uint64_t samEntity);          // whose posts and talks are ours
 bool popHot(HotRec&);
+uint64_t ringDropped();
 double qpcPerMs();
 double clockMs();                           // the ring's clock in milliseconds (steady): CaptureEnv::nowMs and the receiver's times use it
 struct TalkRec{Talk t;uint64_t qpc=0;};

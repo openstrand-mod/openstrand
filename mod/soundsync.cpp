@@ -40,6 +40,16 @@ bool finite3(const double (&p)[3]){return std::isfinite(p[0])&&std::isfinite(p[1
 double dist3(const double (&a)[3],const double (&b)[3]){return std::sqrt((a[0]-b[0])*(a[0]-b[0])+(a[1]-b[1])*(a[1]-b[1])+(a[2]-b[2])*(a[2]-b[2]));}
 bool has(const std::string& s,const char* part){return s.find(part)!=std::string::npos;}
 bool endsWith(const std::string& s,const char* suffix){const size_t n=std::strlen(suffix);return s.size()>=n&&s.compare(s.size()-n,n,suffix)==0;}
+template<class K> void bumpBounded(std::map<K,uint64_t>& m,const K& k,size_t limit=64){
+    auto it=m.find(k);if(it!=m.end()){++it->second;return;}
+    if(m.size()<limit)m.emplace(k,1);}
+}
+bool isPoolAddr(uint64_t obj,uint64_t poolStart,size_t poolBytes){
+#ifdef MUTANT_SOUNDSYNC_POOL_ECHO
+    (void)obj;(void)poolStart;(void)poolBytes;return false;
+#else
+    return poolBytes>0&&obj>=poolStart&&obj<poolStart+poolBytes;
+#endif
 }
 // ---- The ring ---------------------------------------------------------------------------------------------------------------------------
 void HotRing::push(const HotRec& r){
@@ -257,7 +267,11 @@ void Capture::feed(const HotRec& rec,const CaptureEnv& env,std::vector<Item>& ou
         if(!items_.take(env.nowMs)){++s_.rate;return;}
         const double age=std::max(0.0,std::min(65535.0,env.nowMs-tMs));it2.ageMs=uint16_t(age);
         it2.nrtpc=o.nr;for(unsigned k=0;k<o.nr;++k)it2.rtpc[k]=o.rt[k];
-        out.push_back(it2);++s_.sent;return;}
+        out.push_back(it2);++s_.sent;
+        if(it2.cat<CatCount)++s_.sentByCat[it2.cat];
+        if(it2.slot<Slots)++s_.sentBySlot[it2.slot];
+        ++(seeded(rec.a)?s_.sentSeeded:s_.sentUnseeded);
+        bumpBounded(s_.sentEvents,rec.a);return;}
     case Hot::voice:return;}
 }
 void Capture::line(const Talk& t,double ageMs,double nowMs,std::vector<Item>& out){
@@ -272,6 +286,7 @@ bool Receive::take(uint64_t source,const uint8_t* payload,size_t n,double nowMs)
     ++s_.payloads;
     std::vector<Item> items;
     if(!decode(payload,n,items)){++s_.bad;return false;}
+    bumpBounded(s_.heardBySource,source);
     if(!sources_.count(source)&&sources_.size()>=SourcesKept){s_.refused["too many sources"]+=items.size();return true;}
     Source& src=sources_[source];
     for(const Item& it:items){
@@ -302,7 +317,12 @@ Plan Receive::plan(double nowMs,bool gated,bool soundOn,bool voiceOn,const std::
             for(int k=0;k<3;++k)pp.at[k]=at[k];
             for(unsigned k=0;k<qd.item.nrtpc;++k)pp.rtpc[k]=qd.item.rtpc[k];
             pp.pool=pool_.acquire(qd.source,qd.item.slot,nowMs,pp.fresh);
-            p.posts.push_back(pp);++s_.planned;continue;}
+            p.posts.push_back(pp);++s_.planned;
+            if(pp.cat<CatCount)++s_.plannedByCat[pp.cat];
+            if(pp.slot<Slots)++s_.plannedBySlot[pp.slot];
+            ++(seeded(pp.event)?s_.plannedSeeded:s_.plannedUnseeded);
+            bumpBounded(s_.plannedEvents,pp.event);
+            bumpBounded(s_.plannedBySource,pp.source);continue;}
         std::array<uint8_t,16> g;std::memcpy(g.data(),qd.item.guid,16);
         uint64_t sent=0;if(sentences){auto f=sentences->by.find(g);if(f!=sentences->by.end())sent=f->second;}
         VoiceIn vi;vi.on=voiceOn;vi.gated=gated;vi.haveBody=v.haveBody;vi.bodyM=v.bodyM;vi.ageMs=age;vi.resolved=sent!=0;vi.haveTalker=v.haveTalker;
@@ -342,8 +362,8 @@ std::mutex talkLock;std::vector<TalkRec> gTalks;constexpr size_t TalkMax=16;
 thread_local uint64_t tCtx=0;
 alignas(16) uint8_t gPoolIds[PoolSize][16];bool gRegistered[PoolSize]={};
 uint64_t poolId(unsigned i){return reinterpret_cast<uint64_t>(&gPoolIds[i][0]);}
-bool isPool(uint64_t o){return o>=poolId(0)&&o<poolId(PoolSize-1)+16;}
-std::atomic<uint64_t> nPosted{0},nFailed{0},nPositioned{0},nStopped{0},nVoice{0},nVoiceRefused{0},nFaults{0};
+bool isPool(uint64_t o){return isPoolAddr(o,poolId(0),sizeof gPoolIds);}
+std::atomic<uint64_t> nPosted{0},nFailed{0},nPositioned{0},nStopped{0},nVoice{0},nVoiceRefused{0},nFaults{0},nPoolIgnored{0},nExtIgnored{0},nGlobalIgnored{0};
 double qpf=1.0;
 uint64_t qpc(){return uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());}
 void push(Hot kind,uint32_t a,uint32_t b,uint64_t obj,uint64_t w3,uint64_t w4){HotRec r;r.kind=kind;r.a=a;r.b=b;r.obj=obj;r.w3=w3;r.w4=w4;r.qpc=qpc();gRing.push(r);}
@@ -351,7 +371,10 @@ bool globalObj(uint64_t o){return o==0||o>=0xFFFFFFFFFFFFFFE0ull;}
 uint32_t hookPost(uint32_t ev,uint64_t obj,uint32_t flags,void* cb,void* cookie,uint32_t nExt,void* ext,uint32_t pid){
     wrapguard::Scope scope;
     const uint32_t r=oPost(ev,obj,flags,cb,cookie,nExt,ext,pid);
-    if(!gCapture.load(std::memory_order_relaxed)||nExt||globalObj(obj)||isPool(obj))return r;   // a post with external sources is a voice: never mirrored as a sound
+    if(!gCapture.load(std::memory_order_relaxed))return r;
+    if(isPool(obj)){++nPoolIgnored;return r;}
+    if(nExt){++nExtIgnored;return r;}   // a post with external sources is a voice: never mirrored as a sound
+    if(globalObj(obj)){++nGlobalIgnored;return r;}
     double p[3]={};uint64_t w3=0,w4=0;
     if(readSafe(obj+ObjPos,p,sizeof p)){
         float f[3]={float(p[0]),float(p[1]),float(p[2])};uint32_t x,y,z;std::memcpy(&x,&f[0],4);std::memcpy(&y,&f[1],4);std::memcpy(&z,&f[2],4);
@@ -360,16 +383,22 @@ uint32_t hookPost(uint32_t ev,uint64_t obj,uint32_t flags,void* cb,void* cookie,
 int hookReg(uint64_t obj){
     wrapguard::Scope scope;
     const int r=oReg(obj);
-    if(gCapture.load(std::memory_order_relaxed)&&!globalObj(obj)&&!isPool(obj))push(Hot::reg,0,0,obj,tCtx,0);
+    if(gCapture.load(std::memory_order_relaxed)){
+        if(isPool(obj))++nPoolIgnored;
+        else if(!globalObj(obj))push(Hot::reg,0,0,obj,tCtx,0);}
     return r;}
 int hookUnreg(uint64_t obj){
     wrapguard::Scope scope;
-    if(gCapture.load(std::memory_order_relaxed)&&!globalObj(obj)&&!isPool(obj))push(Hot::unreg,0,0,obj,0,0);   // before the original: the ring keeps the order of a reused id
+    if(gCapture.load(std::memory_order_relaxed)){
+        if(isPool(obj))++nPoolIgnored;
+        else if(!globalObj(obj))push(Hot::unreg,0,0,obj,0,0);}   // before the original: the ring keeps the order of a reused id
     return oUnreg(obj);}
 int hookRtpc(uint32_t id,float v,uint64_t obj,int32_t ms,int curve,bool bypass){
     wrapguard::Scope scope;
     const int r=oRtpc(id,v,obj,ms,curve,bypass);
-    if(gCapture.load(std::memory_order_relaxed)&&!globalObj(obj)&&!isPool(obj)){uint32_t bits;std::memcpy(&bits,&v,4);push(Hot::rtpc,id,bits,obj,0,0);}
+    if(gCapture.load(std::memory_order_relaxed)){
+        if(isPool(obj))++nPoolIgnored;
+        else if(!globalObj(obj)){uint32_t bits;std::memcpy(&bits,&v,4);push(Hot::rtpc,id,bits,obj,0,0);}}
     return r;}
 uint64_t hookPlay1(void* c,uint64_t a2,uint64_t a3,uint64_t a4,uint64_t a5,uint64_t a6){wrapguard::Scope s;const uint64_t prev=tCtx;tCtx=reinterpret_cast<uint64_t>(c);const uint64_t r=oPlay1(c,a2,a3,a4,a5,a6);tCtx=prev;return r;}
 uint64_t hookPlay2(void* c,uint64_t a2,uint64_t a3,uint64_t a4,uint64_t a5,uint64_t a6){wrapguard::Scope s;const uint64_t prev=tCtx;tCtx=reinterpret_cast<uint64_t>(c);const uint64_t r=oPlay2(c,a2,a3,a4,a5,a6);tCtx=prev;return r;}
@@ -417,6 +446,7 @@ bool uninstall(std::string& why){
 void setCapture(bool on){gCapture.store(on&&gIn,std::memory_order_relaxed);}
 void setLocal(uint64_t e){gLocal.store(e,std::memory_order_relaxed);}
 bool popHot(HotRec& r){return gRing.pop(r);}
+uint64_t ringDropped(){return gRing.dropped();}
 double qpcPerMs(){return qpf;}
 bool popTalk(TalkRec& r){std::lock_guard<std::mutex> l(talkLock);if(gTalks.empty())return false;r=gTalks.front();gTalks.erase(gTalks.begin());return true;}
 bool post(const PostPlan& p,uint32_t& pid,std::string& why){
@@ -424,7 +454,8 @@ bool post(const PostPlan& p,uint32_t& pid,std::string& why){
     if(!gIn||!gSound||p.pool>=PoolSize){why="sound replay is not installed";return false;}
     const uint64_t id=poolId(p.pool);
     if(!gRegistered[p.pool]){
-        if(reinterpret_cast<FnReg>(gBase+RvaRegister)(id)!=1){why="RegisterGameObj refused the object";++nFailed;return false;}
+        FnReg regFn=oReg?oReg:reinterpret_cast<FnReg>(gBase+RvaRegister);
+        if(regFn(id)!=1){why="RegisterGameObj refused the object";++nFailed;return false;}
         gRegistered[p.pool]=true;}
     // AkTransform in this build: front, top, position as floats; Decima is Z up and Wwise Y up, so (x, z, y)
     const float t[9]={0,0,1,0,1,0,float(p.at[0]),float(p.at[2]),float(p.at[1])};
@@ -445,7 +476,7 @@ bool playSentence(uint64_t comp,uint64_t sentence,std::string& why){
     const int r=reinterpret_cast<FnSay>(gBase+RvaPlaySentence)(reinterpret_cast<void*>(comp),reinterpret_cast<void*>(sentence),0,nullptr);
     if(!r){why="PlaySentence did not take the line";++nVoiceRefused;return false;}
     ++nVoice;return true;}
-Stats stats(){Stats s;s.posted=nPosted;s.postFailed=nFailed;s.positioned=nPositioned;s.stopped=nStopped;s.voicesPlayed=nVoice;s.voiceRefused=nVoiceRefused;s.faults=nFaults;return s;}
+Stats stats(){Stats s;s.posted=nPosted;s.postFailed=nFailed;s.positioned=nPositioned;s.stopped=nStopped;s.voicesPlayed=nVoice;s.voiceRefused=nVoiceRefused;s.faults=nFaults;s.poolIgnored=nPoolIgnored;s.extIgnored=nExtIgnored;s.globalIgnored=nGlobalIgnored;return s;}
 #else
 bool readSafe(uint64_t,void*,size_t){return false;}
 Reader liveReader(){return {};}
@@ -456,6 +487,7 @@ bool uninstall(std::string&){return true;}
 void setCapture(bool){}
 void setLocal(uint64_t){}
 bool popHot(HotRec&){return false;}
+uint64_t ringDropped(){return 0;}
 double qpcPerMs(){return 1e6;}
 bool popTalk(TalkRec&){return false;}
 bool post(const PostPlan&,uint32_t& pid,std::string& why){pid=0;why="sound sync needs the game";return false;}

@@ -479,3 +479,10 @@ smoke handprompt     covers: handover ledger
 smoke ledgerplaces   covers: ledger carts
 smoke titleflow      covers: mod-core story groups
 smoke ordertimers    covers: orders story
+area sound-sync             : other players' footsteps, foley and voice sync (soundsync)
+mod/mod_runtime_sound.cpp                sound-sync
+mod/runtime_sound.*                      sound-sync
+mod/soundrules.*                         sound-sync
+mod/soundsync.*                          sound-sync
+mod/config.cpp ~\bothers_(sound|voice)(_apply)?\b     sound-sync
+smoke soundsync      covers: sound-sync
