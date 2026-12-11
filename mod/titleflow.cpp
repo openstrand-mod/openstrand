@@ -847,11 +847,8 @@ NewGameTitleState readNewGameTitleState(const discovery::Sampler& s,uint64_t ins
 }
 
 std::string unresolvedNewGamePrerequisites(){
-    return "unresolved runtime proof: a live one-shot direct OnPressAcceptFontSize (0x3279dd0) call through the guarded "
-           "lab path has not been run; the pre-accept fields are observed live on the text-size panel (start type -1 "
-           "from the pinned constructor, difficulty byte 0x131 Normal/coordinated, nonzero cue [0x110] and fade "
-           "callback [[0x50]+0xd0], input lock known clear) and the native pad accept is proven. Automatic and release "
-           "dispatch stay disabled until that direct-call run reaches the world.";
+    return "live proof covers the authenticated host's one-shot direct call through the guarded lab path. "
+           "Paired same-nonce acceptance and independent world readback are still required before automatic or release dispatch.";
 }
 
 const char* newGameAbortCode(NewGameAbort a){

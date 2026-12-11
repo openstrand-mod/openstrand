@@ -88,7 +88,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
             // state 0 (the observed first receipt was state 1) and, when auto_load finished the splash in the same tick,
             // could miss every splash update. Only the pinned static vtable slot is written (one atomic 8-byte store,
             // no loader API); the splash page does not exist yet, so no game thread reads the slot.
-            if(config.skipLogos){
+            if(config.skipLogos&&config.gameThread){
                 const auto why=mod::titleflow::installSkipLogos(*sampler);
                 if(why.empty()){ssSplashTried=true;note("TITLE boot-logo skip installed\n");}
                 else note(("TITLE boot-logo skip startup install deferred: "+why+"\n").c_str());
