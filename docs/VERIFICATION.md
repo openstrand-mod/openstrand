@@ -1285,6 +1285,12 @@ latched start type 1, the fade object and input lock on the same title instance.
 1,618 ms after accept, and the guest stayed on the title screen. Both observers were disarmed.
 Both copies passed fault and isolation checks, and the original save hashes matched.
 
+**2026-12-11, live, two copies on one PC.** At the native New Game font-size panel, the read-only
+adapter saw start type −1, Normal difficulty (2), populated cue and fade-callback pointers, and the
+current input lock clear. An earlier input-lock latch was still recorded. The host's scripted Enter
+set start type 1 on the same title instance and started the world. The guest stayed on the title
+screen. Both copies passed fault and isolation checks, and the original save hashes matched.
+
 <a id="the-real-launchers-configuration"></a>
 ### The real launcher's configuration (2026-11-10)
 
