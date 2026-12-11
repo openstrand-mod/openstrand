@@ -561,8 +561,13 @@ read 4 m high with a 0.4 m radius. The guest aimed toward the host within 2.9 de
 0.84 m of the capsule during a walk-and-climb attempt, and rose less than 0.05 m. After the host moved
 out of range, the guest's copy logged the capsule leaving the physics world. The guest then passed
 within 0.51 m of the former capsule position. Both isolation checks passed, no fault records appeared,
-and the original save hashes matched. Behavior beside a ladder, on vehicle entry, and on disconnect
-remains unverified.
+and the original save hashes matched.
+
+**2026-12-11, live, two copies on one PC, guest disconnect.** The host's native capsule disable counter
+rose while the guest's body became hidden. The collision readback showed zero capsules in the world,
+then the body count reached zero. The host walked within 0.34 m of the old body position. Both copies
+passed isolation checks and the original save hashes matched. Vehicle entry and ladder use remain
+unverified.
 
 ### Driven vehicles of other players
 
