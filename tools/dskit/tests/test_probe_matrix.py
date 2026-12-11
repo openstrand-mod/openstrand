@@ -248,7 +248,9 @@ class TestMatrix(unittest.TestCase):
 
     def test_registered(self):
         text = (KIT / 'dskit').read_text()
-        self.assertIn('labcmd showcase census matrix"', text)
+        probes = re.search(r'^PROBES="([^"]*)"$', text, re.M)
+        self.assertIsNotNone(probes)
+        self.assertIn('matrix', probes.group(1).split())
         self.assertIn('matrix-$tag.txt', text)
         out = subprocess.run([sys.executable, '-B', str(KIT / 'probe_matrix.py'), '--list'], capture_output=True, text=True, cwd=KIT, timeout=60)
         self.assertEqual(out.returncode, 0, out.stderr); self.assertIn('matrix', out.stdout)
