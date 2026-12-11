@@ -951,7 +951,9 @@ paired acceptance: both copies walk to their own text-size panel at the same dif
 `titleflow newgame DIFF`, the unready guest's first `titleflow direct N` is refused `local_not_ready` without
 spending its one-shot proof, the guest readies explicitly for that nonce, and each copy then spends one bounded
 `titleflow direct N` (a second same-nonce call is refused). Each copy's own status must report its accept instance,
-start type, input lock and world; neither copy sends the fifth Enter; automatic and release dispatch stay off.
+start type, input lock and world. On first launch, the smoke confirms the observed brightness screen and the
+disposable copies' default January 1 birthday after both calls. Both copies must reach gameplay.
+The final title-panel input is the lab call. Automatic and release dispatch stay off.
 The pure reader/classifier is
 `tools/dskit/kit/titleflow_ui.py`. Tests: `tests/test_titleflow_smoke.py` checks the `--dry` plan (default and
 `TITLEFLOW_NEWGAME=1`, with the stage list, and the paired plan), the reader, and runs the scenarios in

@@ -11,7 +11,7 @@ difficulty accept (0x3279da0) opens confirm kind 2; that confirm's OK shows the 
 accept (0x3279dd0) is the New Game start. The DOWN therefore needs five ENTERs in all: the row, the start dialog's OK,
 the difficulty accept, the difficulty confirm's OK and the text-size accept. The earlier four-press run did not see the native accept.
 
-This module only parses the mod's ``UI state:`` line and classifies it. It sends no input and imports no kit runtime,
+This module parses the mod's ``UI state:`` line, including the first-run setup pages after native accept. It sends no input and imports no kit runtime,
 so the game-free tests can exercise it directly.
 """
 from __future__ import annotations
@@ -83,6 +83,43 @@ class Ui:
 def focus_id(ui: Optional[Ui]) -> Optional[tuple]:
     """The change-detection identity of a parsed line (None for an unparsed line)."""
     return ui.focus_id if ui is not None else None
+
+
+def sdr_calibration_stage(state: str) -> str:
+    """The observed SDR setup page after native New Game has already built the world."""
+    ui = parse_ui(state)
+    if not ui or not ui.world or ui.kind != 'paused' or ui.page_id != 14 or ui.page_name != 'ui_sdr_config_menu_view':
+        return ''
+    if ui.dialog_name != 'none':
+        return ''
+    label = ui.focus_text.split('|', 1)[0].strip().casefold()
+    if (ui.focus_name, ui.focus_index, label) == ('lst_item_sdr_config_sdr', 0, 'screen brightness'):
+        return 'brightness'
+    if (ui.focus_name, ui.focus_index, label) == ('pnl_config_menu_decide_panel', 1, 'confirm'):
+        return 'confirm'
+    return ''
+
+
+def newgame_setup_stage(state: str) -> str:
+    """Classify a known post-accept setup focus on a disposable copy's new world."""
+    calibration = sdr_calibration_stage(state)
+    if calibration:
+        return calibration
+    ui = parse_ui(state)
+    if not ui or not ui.world or ui.kind != 'paused' or ui.page_id != 11 or ui.page_name != 'ui_birthday_menu_view':
+        return ''
+    if ui.dialog_name != 'none':
+        return ''
+    focus = ui.focus_name, ui.focus_index
+    if focus == ('itm_birthday_list_month', 3) and ui.focus_text == '1|1':
+        return 'birthday_month'
+    if focus == ('itm_birthday_list_date', 3) and ui.focus_text == '1|1':
+        return 'birthday_day'
+    if focus == ('pnl_birthday_menu_confirmation', 2) and ui.focus_text == 'Is this your birthday?':
+        return 'birthday_confirm'
+    if focus == ('pnl_birthday_menu_decided', 3) and ui.focus_text.startswith('Higher levels of DOOMS abilities '):
+        return 'birthday_continue'
+    return ''
 
 
 def parse_ui(state: str) -> Optional[Ui]:

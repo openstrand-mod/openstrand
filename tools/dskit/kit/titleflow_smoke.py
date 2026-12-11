@@ -53,7 +53,8 @@ unready, and its first `titleflow direct NONCE` is refused (`local_not_ready`) w
 The guest then readies explicitly for that nonce, and each copy spends exactly one bounded direct call on the same
 nonce (a second same-nonce call on either is refused). The direct call replaces the fifth Enter on both copies, so
 neither sends it. Each copy's own status must report start type 1 on the instance observed before the walk, the input
-lock it took and its own world with a nonzero flow time; release builds and ordinary/automatic dispatch stay off.
+lock it took and its own world with a nonzero flow time. After both calls, the smoke handles the native brightness
+and birthday setup if shown, using the default January 1 on the disposable copies. Release and automatic dispatch stay off.
 
 Tuning: `TITLEFLOW_NEWGAME_ROW` (default 1), `TITLEFLOW_NEWGAME_STEP_SECONDS` (default 25 per stage),
 `TITLEFLOW_NEWGAME_DIALOG_TRIES` (default 2 focus moves) and `TITLEFLOW_NEWGAME_DIALOG_KEY` (default LEFT; the game's
@@ -71,7 +72,7 @@ import sys
 import traceback
 from functools import partial
 
-from titleflow_ui import (button_kind, focus_id, parse_ui, stage_of, stage_plan, title_continue,
+from titleflow_ui import (button_kind, focus_id, newgame_setup_stage, parse_ui, stage_of, stage_plan, title_continue,
                           title_row)
 
 
@@ -181,6 +182,26 @@ def title_screen(state):
 def in_world(state):
     """The porter is in the world: gameplay with world=1 (the same title state reader, no guessing)."""
     return bool(state) and state.startswith('UI state: gameplay') and 'world=1' in state
+
+
+def wait_for_paired_gameplay(slot):
+    """After both native accepts, finish first-run setup using known controls and the default settings."""
+    state = live.wait_ui(slot, lambda ui: in_world(ui) or bool(newgame_setup_stage(ui)), WORLD_TIMEOUT)
+    if in_world(state) or not state:
+        return state
+
+    steps = []
+    report[f'newgame_paired_setup_s{slot}'] = steps
+    for stage, key in (('brightness', 'DOWN'), ('confirm', 'ENTER'), ('birthday_month', 'ENTER'),
+                       ('birthday_day', 'ENTER'), ('birthday_confirm', 'ENTER'), ('birthday_continue', 'ENTER')):
+        if newgame_setup_stage(state) != stage:
+            continue
+        pad = live.pad_done(slot, [f'tap {key}', 'wait 800'], timeout=15)
+        steps.append(dict(stage=stage, key=key, before=state, pad=pad))
+        if not pad or not pad.startswith('PAD script finished'):
+            return None
+        state = live.wait_ui(slot, lambda ui: in_world(ui) or newgame_setup_stage(ui) not in ('', stage), 12)
+    return state if in_world(state) else live.wait_ui(slot, in_world, WORLD_TIMEOUT)
 
 
 def title_state(slot):
@@ -649,7 +670,7 @@ def run_newgame_paired():
             check(f'newgame_paired_flow_ms_s{slot}', bool(re.search(r'\bng_flow_ms=[1-9]\d*\b', world or '')))
             check(f'newgame_paired_lock_final_s{slot}', flow.seen_lock or 'ng_lock_seen=1' in (world or ''))
             # The status world and the game's own UI line are read independently; a long load is not a failure.
-            check(f'newgame_paired_in_world_s{slot}', live.wait_ui(slot, in_world, WORLD_TIMEOUT))
+            check(f'newgame_paired_in_world_s{slot}', wait_for_paired_gameplay(slot))
 
         # No fifth Enter on either copy: the direct call replaced the text-size accept.
         for slot in (0, 1):

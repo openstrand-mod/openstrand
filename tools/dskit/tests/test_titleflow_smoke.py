@@ -28,6 +28,17 @@ MOD_CONFIG = modref.mod_checkout() / 'mod/config.cpp'
 TITLE = 'UI state: frontend flags=- next=- page=8:TitleMenu phase=0 layers=0/0 world=0 item=unknown'
 LOADING = 'UI state: frontend flags=- next=Loading+SystemPause page=7:ui_loading_screen_menu_view phase=2 layers=4/4 world=0 item=unknown'
 WORLD = 'UI state: gameplay flags=- next=- page=none phase=0 layers=0/0 world=1 item=unknown'
+SDR = ('UI state: paused flags=Setup+SystemPause page=14:ui_sdr_config_menu_view phase=2 layers=6/0 '
+       'world=1 item=unknown menu=- focus=lst_item_sdr_config_sdr#0 text="Screen Brightness|Screen Brightness|5" dialog=none')
+SDR_CONFIRM = SDR.replace('lst_item_sdr_config_sdr#0 text="Screen Brightness|Screen Brightness|5"',
+                          'pnl_config_menu_decide_panel#1 text="Confirm"')
+BIRTHDAY_MONTH = SDR.replace('14:ui_sdr_config_menu_view', '11:ui_birthday_menu_view').replace(
+    'lst_item_sdr_config_sdr#0 text="Screen Brightness|Screen Brightness|5"', 'itm_birthday_list_month#3 text="1|1"')
+BIRTHDAY_DAY = BIRTHDAY_MONTH.replace('list_month', 'list_date')
+BIRTHDAY_CONFIRM = BIRTHDAY_MONTH.replace('itm_birthday_list_month#3 text="1|1"',
+                                          'pnl_birthday_menu_confirmation#2 text="Is this your birthday?"')
+BIRTHDAY_CONTINUE = BIRTHDAY_MONTH.replace('itm_birthday_list_month#3 text="1|1"',
+                                           'pnl_birthday_menu_decided#3 text="Higher levels of DOOMS abilities have been observed"')
 GATE = 'TITLEFLOW Continue/Load gate detour installed'
 REFUSE = 'TITLEFLOW refused title load slot 15 255: waiting for the host to release Continue/Load'
 RELEASE = 'TITLEFLOW synchronized load nonce 2 slot 15 255: asked the game to load'
@@ -72,7 +83,7 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
                     start_dialog=True, difficulty_confirm=True, dialog_default='cancel', unknown_dialog_focus=False,
                     break_after=None, row_name=True, direct=False, guest_directive=True, paired=False,
                     paired_guest_ready=True, paired_guest_diff=None, paired_unready_dispatches=False,
-                    paired_world=(True, True)):
+                    paired_world=(True, True), paired_sdr=(None, None)):
     """A fake title screen and server. Mutants switch one keyword argument off.
 
     The New Game panels follow titleflow_ui.stage_plan: the plain title, the start dialog, the difficulty list, the
@@ -118,9 +129,10 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
             # The latch survives the title-to-world transition. The second read after the accept is the flow end's
             # world module (the same count the single-copy mode used); PAIRED_WORLD can hold one slot's world back.
             ng['reads'] += 1
-            if ng_world and ng['reads'] >= 2 and paired_world[slot if paired else 0]:
+            if ng_world and ng['reads'] >= 2 and paired_world[slot if paired else 0] and not ng['world']:
                 ng['world'] = True
-                w.ui_states[slot] = WORLD
+                w.ui_states[slot] = {'unknown': SDR.replace('world=1', 'world=0'), 'confirm': SDR_CONFIRM,
+                                     'slider': SDR, 'first_run': SDR}.get(paired_sdr[slot], WORLD)
             this = '0x10000' if ng_same else '0xdead00'
             tokens = (f'ng_accept=1 ng_accept_this={this} ng_start_type=1 ng_fade=0x1a2b ng_fade_owner=0x3c4d '
                       f'ng_accept_age_ms=5 ng_same_instance={1 if ng_same else 0} '
@@ -204,6 +216,16 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
         ng = ngs.get(slot)
         if newgame and ng:
             stage = ng['stage']
+            if ng['world'] and paired_sdr[slot]:
+                if 'tap ENTER' in text:
+                    ui = w.ui_states[slot]
+                    first_run = paired_sdr[slot] == 'first_run'
+                    following = {SDR_CONFIRM: BIRTHDAY_MONTH if first_run else WORLD, BIRTHDAY_MONTH: BIRTHDAY_DAY,
+                                 BIRTHDAY_DAY: BIRTHDAY_CONFIRM, BIRTHDAY_CONFIRM: BIRTHDAY_CONTINUE, BIRTHDAY_CONTINUE: WORLD}
+                    w.ui_states[slot] = following.get(ui, ui)
+                elif 'tap DOWN' in text and w.ui_states[slot] == SDR:
+                    w.ui_states[slot] = SDR_CONFIRM
+                return ''
             if 'tap DOWN' in text:
                 if stage == 'continue':
                     ng['stage'] = 'newgame'
@@ -741,6 +763,26 @@ class Scenario(unittest.TestCase):
     def test_paired_one_copy_without_its_world_fails(self):
         self.verdict(titleflow_world(newgame=True, direct=True, paired=True, paired_world=(True, False)),
                      PAIRED_CHECKS, env=self.paired_env(), failing='newgame_paired_world_s1')
+
+    def test_paired_first_run_calibration_follows_the_exact_screen_after_accept(self):
+        world = titleflow_world(newgame=True, direct=True, paired=True, paired_sdr=('confirm', 'slider'))
+        result = self.verdict(world, PAIRED_CHECKS, env=self.paired_env())
+        self.assertEqual([step['key'] for step in result['newgame_paired_setup_s0']], ['ENTER'])
+        self.assertEqual([step['key'] for step in result['newgame_paired_setup_s1']], ['DOWN', 'ENTER'])
+        self.assertEqual(result['newgame_paired_pad_enters_s1'], 4)
+
+    def test_paired_unknown_calibration_state_never_sends_input(self):
+        world = titleflow_world(newgame=True, direct=True, paired=True, paired_sdr=(None, 'unknown'))
+        result = self.verdict(world, PAIRED_CHECKS, env=self.paired_env(), failing='newgame_paired_in_world_s1')
+        self.assertNotIn('newgame_paired_setup_s1', result)
+
+    def test_paired_first_run_uses_the_default_birthday_after_native_accept(self):
+        world = titleflow_world(newgame=True, direct=True, paired=True, paired_sdr=('first_run', 'first_run'))
+        result = self.verdict(world, PAIRED_CHECKS, env=self.paired_env())
+        steps = ['brightness', 'confirm', 'birthday_month', 'birthday_day', 'birthday_confirm', 'birthday_continue']
+        for slot in (0, 1):
+            self.assertEqual([step['stage'] for step in result[f'newgame_paired_setup_s{slot}']], steps)
+            self.assertEqual(result[f'newgame_paired_pad_enters_s{slot}'], 4)
 
 
 if __name__ == '__main__':
