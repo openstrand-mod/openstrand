@@ -1236,7 +1236,7 @@ test: throwrules-test
 # War shells (warshell.h): the fire's authoritative chain, the authority gate, the flight tracker, and the observation detour's
 # pin and trampoline over a fake code space, with mutants.
 WARSHELL_SRC = warshell_test.cpp warshell.cpp throwrules.cpp detour.cpp codepatch.cpp hotload.cpp discovery.cpp
-WARSHELL_MUTANTS = WARSHELL_ACTOR_VTABLE WARSHELL_UNIT_VTABLE WARSHELL_SHELL_VTABLE WARSHELL_FIELDS WARSHELL_AREA WARSHELL_AUTHORITY WARSHELL_RANGE WARSHELL_LIFECYCLE WARSHELL_CAP WARSHELL_QUEUE_CAP WARSHELL_TRAMPOLINE
+WARSHELL_MUTANTS = WARSHELL_OFF WARSHELL_ACTOR_VTABLE WARSHELL_UNIT_VTABLE WARSHELL_SHELL_VTABLE WARSHELL_FIELDS WARSHELL_AREA WARSHELL_AUTHORITY WARSHELL_RANGE WARSHELL_LIFECYCLE WARSHELL_CAP WARSHELL_QUEUE_CAP WARSHELL_TRAMPOLINE
 build/warshell-test: $(WARSHELL_SRC) warshell.h codepatch.h codepatch_fake.h codepins.h detour.h discovery.h throwrules.h | build
 	$(CXX) $(FLAGS) $(WARSHELL_SRC) -o $@
 warshell-test: build/warshell-test
