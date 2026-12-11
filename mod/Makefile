@@ -271,8 +271,8 @@ cutfollow-test: build/cutfollow-test
 	python3 -B mutants.py --sources "$(CUTFOLLOW_SRC)" --prefix build/mutant-cutfollow- $(CUTFOLLOW_MUTANTS)
 test: cutfollow-test
 STORYFACTS_SRC = storyfacts_test.cpp storyfacts.cpp cutfollow.cpp discovery.cpp groupevents.cpp
-STORYFACTS_MUTANTS = FACTS_RISING_ONLY FACTS_SUCCESS FACTS_FOLLOWED FACTS_SCENE_READER FACTS_FALLING FACTS_ECHO FACTS_SAY_FOLLOWED FACTS_FAR FACTS_SETTLED FACTS_WIRE FACTS_DIAG FACTS_MAPS
-build/storyfacts-test: $(STORYFACTS_SRC) storyfacts.h cutfollow.h cutstate.h codepins.h discovery.h groupevents.h ../world/storyfacts.h ../world/storyfacts_list.inc ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc | build
+STORYFACTS_MUTANTS = FACTS_RISING_ONLY FACTS_SUCCESS FACTS_FOLLOWED FACTS_SCENE_READER FACTS_FALLING FACTS_ECHO FACTS_SAY_FOLLOWED FACTS_FAR FACTS_SETTLED FACTS_WIRE FACTS_DIAG FACTS_MAPS FACTS_SUCSSES FACTS_MISSION_MULTI FACTS_MISSION_UNVERIFIED FACTS_MISSION_UNAVAILABLE FACTS_MISSION_DUPLICATE FACTS_MISSION_DETAIL FACTS_MISSION_CONFLICT FACTS_MISSION_UNKNOWN_STATE FACTS_EVIDENCE
+build/storyfacts-test: $(STORYFACTS_SRC) storyfacts.h orders.h gamelayout.h cutfollow.h cutstate.h codepins.h discovery.h groupevents.h ../world/storyfacts.h ../world/storyfacts_list.inc ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc | build
 	$(CXX) $(FLAGS) $(STORYFACTS_SRC) -o $@
 .PHONY: storyfacts-test
 storyfacts-test: build/storyfacts-test

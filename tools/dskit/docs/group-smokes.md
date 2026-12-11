@@ -397,8 +397,7 @@ Test: `tests/test_vehfollow_smoke.py`.
 It is a cold two-copy run: both games on one loopback `openstrand-server` (friends rules, `cargo` on), both with
 `group_orders`, `share_story_cases` (the case ledger) and `story_timers`, and both entering the same timed order. The
 only order it starts is native mission `0x10e` (270), display no. 38, `[URGENT] Emergency Provisions Delivery: South KC`,
-a 20-minute main story order. The display-number/native-id pair comes from the private research order book (2026-12-05);
-the smoke never guesses an order id and never falls back to another order. A story order is shared through the case
+a 20-minute main story order. The smoke checks the native ID and display number before it accepts the order. A story order is shared through the case
 ledger, not the group-order party (that party is only for standard orders), so both copies start it themselves with the
 lab entry point `puppet.cargo order 270`.
 

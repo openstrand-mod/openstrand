@@ -29,7 +29,7 @@ integer set `0x1afce50`); a set needs a network BooleanFact object, so a map-onl
 
 ## Rules in each game (`mod/storyfacts.cpp` `decide`)
 
-Refuse a falling rising fact; refuse a success fact (`_success`, `_cleared`, `mission_success`, `porter_rescued`) unless its mission is known not to be in progress here (the order table is not read yet, so these are never set for now); wait while the fact's row cutscene is followed here (and 5 s after); set a scene condition only for a followed cutscene that reads it; wait a falling edge while a scene that reads it is busy; set nothing when more than 24 facts differ (a game far behind gets the group's save instead); at most 8 sets per tick; a value the game puts back is set at most 3 times. A game's own changes are said unless they were its own set read back (no echo).
+Refuse a falling rising fact; refuse a success fact (`_success`, `_cleared`, `mission_success`, `porter_rescued`) unless its verified order record shows it is inactive; wait while the fact's row cutscene is followed here (and 5 s after); set a scene condition only for a followed cutscene that reads it; wait a falling edge while a scene that reads it is busy; set nothing when more than 24 facts differ (a game far behind gets the group's save instead); at most 8 sets per tick; a value the game puts back is set at most 3 times. A game's own changes are said unless they were its own set read back (no echo).
 
 ## Relation to the checkpoint
 
@@ -40,12 +40,20 @@ digest) next to the checkpoint fields (`docs/design/group-story-state.md`).
 ## Not yet
 
 A fact absent from both sources is "not resolved here": the lookup does not guess a resource default. The partner's
-scene-condition walk is not ported. The order table is not read, so success facts stay unset. Writing a fact needs a
+scene-condition walk is not ported. Writing a fact needs a
 BooleanFact object from a loaded network; the FactDatabase maps are read-only here. `puppet.storyview facts 1` (with
 `puppet_probe`) logs a read-only diagnosis of a resolution pass: whether the network registry (the manager) and each resource's
 node list were readable, whether the FactDatabase's context table and the Global context's two value maps were readable, how
 many allow-list facts each source matched and their type (the first network match is named), and whether the mission context is
 available. It never sets a fact.
+
+## Mission context
+
+The success gate maps `ldfp_00020_success` to native order record 20 (displayed order 2).
+The static order table must contain one matching story record, with matching resource
+metadata and a consistent state, result and active instance. Multi-mission facts and facts
+whose exact record identity is unknown stay gated. The read-only `puppet.storyview facts 1`
+probe lists candidate matches for the remaining success facts.
 
 ## Live checks
 

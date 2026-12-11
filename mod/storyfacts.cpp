@@ -5,7 +5,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <iomanip>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 namespace mod::storyfacts {
 namespace sc=st::storycat;
@@ -18,15 +20,64 @@ constexpr uint32_t FactMapMax=4096;
 constexpr uint64_t DbContexts=0x20,DbContextCapacity=0x2c,DbContextStride=0x20,DbContextGuid=8,DbContextRecord=0x18;
 constexpr uint64_t CtxBoolMap=0xb0,CtxBoolCapacity=0xbc,CtxIntMap=0x50,CtxIntCapacity=0x5c;
 constexpr uint64_t FactMapStride=0x18,FactMapGuid=4,FactMapValue=0x14;
+// Static order table record (DSMissionInfo, 0xa0 bytes) and resource offsets (mod/game_offsets.md "Orders: the mission system",
+// mod/orders.cpp, mod/ordernames.cpp, tools/dskit/kit/objectives.py). Named constants keep layout_audit raw offsets at zero.
+constexpr uint64_t OrderRecResource=0x0,OrderRecInstance=0x8,OrderRecResult=0x2a,OrderRecState=0x2c,OrderRecId=0x38;
+constexpr uint64_t OrderResId=0x38,OrderResDisplayNo=0x40,OrderResDetail=0x46,OrderResProgressFact=0x130;
+constexpr size_t EvidenceCandidatesMax=4,EvidenceStoryMax=128;
 bool mapPointer(uint64_t p){return p>=0x10000&&p<0x0000800000000000ull;}
+uint16_t load16(const uint8_t* p){uint16_t v;std::memcpy(&v,p,sizeof v);return v;}
 uint32_t load32(const uint8_t* p){uint32_t v;std::memcpy(&v,p,sizeof v);return v;}
 uint64_t load64(const uint8_t* p){uint64_t v;std::memcpy(&v,p,sizeof v);return v;}
+// Exact native DSMissionInfo order-record IDs verified from checked-in evidence in this repository.
+// A mission folder number (missionOfName) is NOT assumed to equal record+0x38 without evidence (e.g. titan 00610 uses
+// 20610, whale 00640 uses 25640), and DisplayNo alone is NOT unique (C1 live: DisplayNo 14 matched firing-range detail-9
+// record 4010201 beside main order 120). All other success facts stay refused until live evidence capture proves them.
+struct VerifiedOrder { const char* name; uint64_t orderId; };
+constexpr VerifiedOrder VerifiedOrders[]={
+    // Verified live in tools/dskit/kit/cutvote_smoke.py (ORDER=10, NEXT=20) and storyledger_smoke.py:
+    // mission folder 00020 -> native order-record id 20 (0x14), main order (detail 0), DisplayNo 2 (catalogue order 2).
+    {"ldfp_00020_success", 20},
+};
+uint64_t verifiedOrderIdOf(const char* name,int mission,bool success,bool multiMission){
+    if(!name||!success)return 0;
+#ifndef MUTANT_FACTS_MISSION_MULTI
+    if(multiMission)return 0;
+#else
+    (void)multiMission;
+#endif
+    for(const auto& v:VerifiedOrders)if(std::strcmp(v.name,name)==0)return v.orderId;
+#ifdef MUTANT_FACTS_MISSION_UNVERIFIED
+    if(mission>0)return uint64_t(mission);   // mutant: assumes mission folder number == native order-record id
+#else
+    (void)mission;
+#endif
+    return 0;
+}
+std::string hex64(uint64_t v){std::ostringstream o;o<<"0x"<<std::hex<<v;return o.str();}
+const char* missionRefusalWhy(MissionVerdict v){
+    switch(v){
+    case MissionVerdict::MultiMission: return "a success fact covering multiple missions";
+    case MissionVerdict::Unverified:   return "a success fact without a verified native order id";
+    case MissionVerdict::Unavailable:  return "a success fact while the order table is unavailable";
+    case MissionVerdict::Missing:      return "a success fact whose verified order record is absent";
+    case MissionVerdict::Duplicate:    return "a success fact with duplicate order records";
+    case MissionVerdict::Ambiguous:    return "a success fact with an ambiguous order record";
+    case MissionVerdict::UnknownState: return "a success fact with an unknown order state";
+    case MissionVerdict::InProgress:   return "a success fact while its mission is in progress here";
+    case MissionVerdict::NotInProgress:return "";
+    }
+    return "a success fact while its mission may be in progress here";
+}
 std::vector<Info> build(){
     std::vector<Info> out;
     for(int i=0;i<sc::kMFactCount;++i){
         const sc::MFactRow& r=sc::kMirrorFacts[i];Info x;x.idx=i;x.name=r.name;x.isInt=r.kind==sc::kMFactInt;x.cls=r.cls;x.rising=r.rising!=0;
         std::memcpy(x.guid.data(),r.guid,16);x.id=world::storyfacts::keyOfGuid(r.guid);
         x.success=r.cls!=C&&successName(r.name);x.mission=missionOfName(r.name);
+        x.multiMission=multiMissionName(r.name);
+        x.catalogueOrder=(x.mission>0&&!x.multiMission)?catalogueOrderForMission(x.mission):0;
+        x.orderId=verifiedOrderIdOf(r.name,x.mission,x.success,x.multiMission);
         out.push_back(x);}
     return out;
 }
@@ -44,7 +95,11 @@ int indexOfGuid(const uint8_t* g){
 }
 bool successName(const char* name){
     if(!name)return false;
+#ifdef MUTANT_FACTS_SUCSSES
     for(const char* s:{"_success","_cleared","mission_success","porter_rescued"})if(std::strstr(name,s))return true;
+#else
+    for(const char* s:{"_success","_sucsses","_cleared","mission_success","porter_rescued"})if(std::strstr(name,s))return true;
+#endif
     return false;
 }
 int missionOfName(const char* name){
@@ -53,6 +108,334 @@ int missionOfName(const char* name){
     int v=0,k=0;
     for(++p;k<5&&*p>='0'&&*p<='9';++p,++k)v=v*10+(*p-'0');
     return k==5&&*p=='_'?v:-1;
+}
+bool multiMissionName(const char* name){
+#ifdef MUTANT_FACTS_MISSION_MULTI
+    (void)name;return false;
+#else
+    if(!name)return false;
+    const char* p=std::strchr(name,'_');if(!p)return false;
+    int k=0;for(++p;k<5&&*p>='0'&&*p<='9';++p,++k){}
+    if(k!=5||*p!='_')return false;
+    // Extra underscore-delimited numeric mission token(s) immediately following the 5-digit folder number
+    // (e.g. ldfp_00590_530_540_560_cleared).
+    ++p;
+    int digits=0;while(*p>='0'&&*p<='9'){++digits;++p;}
+    return digits>=2&&(*p=='_'||*p=='\0');
+#endif
+}
+int catalogueOrderForMission(int mission){
+    if(mission<=0)return 0;
+    std::set<int> demoOrders,cutOrders;
+    for(int i=0;i<sc::kDemoCount;++i){
+        const sc::DemoRow& d=sc::kDemos[i];
+        if(d.mission!=mission)continue;
+        if(d.order>0)demoOrders.insert(d.order);
+        for(int c=0;c<sc::kCutCount;++c){
+            if(std::strcmp(sc::kCuts[c].name,d.name)!=0)continue;
+            const char* s=sc::kCuts[c].orders;if(!s||!*s)continue;
+            const char* p=s;
+            while(*p){
+                while(*p==','||*p==' ')++p;
+                int v=0,digits=0;while(*p>='0'&&*p<='9'){v=v*10+(*p-'0');++digits;++p;}
+                if(digits>0&&v>0&&(*p==','||*p=='\0'||*p==' '))cutOrders.insert(v);
+                else while(*p&&*p!=',')++p;
+            }
+        }
+    }
+    if(demoOrders.size()>1)return 0;
+    if(demoOrders.size()==1){
+        const int ord=*demoOrders.begin();
+        if(!cutOrders.empty()&&(cutOrders.size()>1||*cutOrders.begin()!=ord))return 0;
+        return ord;
+    }
+    return cutOrders.size()==1?*cutOrders.begin():0;
+}
+
+// ---- read-only mission context
+const char* missionVerdictName(MissionVerdict v){
+    switch(v){
+    case MissionVerdict::Unavailable:   return "unavailable";
+    case MissionVerdict::MultiMission:  return "multi-mission";
+    case MissionVerdict::Unverified:    return "unverified";
+    case MissionVerdict::Missing:       return "missing";
+    case MissionVerdict::Duplicate:     return "duplicate";
+    case MissionVerdict::Ambiguous:     return "ambiguous";
+    case MissionVerdict::UnknownState:  return "unknown-state";
+    case MissionVerdict::InProgress:    return "in-progress";
+    case MissionVerdict::NotInProgress: return "not-in-progress";
+    }
+    return "unknown";
+}
+MissionCheck MissionContext::check(int factIdx) const{
+    auto f=byFact.find(factIdx);
+    if(f!=byFact.end())return f->second;
+    MissionCheck out;out.verdict=MissionVerdict::Unavailable;out.detail="not classified";
+    return out;
+}
+std::string MissionContext::summary() const{
+    const int totalSuccess=int(byFact.size());
+    std::ostringstream o;
+    o<<(available()?"available":"unavailable")<<" ("<<verifiedFacts<<"/"<<totalSuccess<<" success facts verified, "
+     <<classifiedFacts<<" classified, "<<refusedFacts<<" refused; table "
+     <<(tableReadable?("readable, "+std::to_string(totalRecords)+" records"):"unreadable");
+    if(tableReadable&&duplicateIds>0)o<<", "<<duplicateIds<<" duplicate id(s)";
+    o<<")";
+    return o.str();
+}
+MissionCheck classifyFact(int factIdx,bool tableReadable,const std::vector<OrderMeta>& records){
+    MissionCheck out;
+    const Info& f=info(factIdx);
+    if(f.idx<0||!f.success){out.verdict=MissionVerdict::Unavailable;out.detail="not a success fact";return out;}
+#ifndef MUTANT_FACTS_MISSION_MULTI
+    if(f.multiMission){out.verdict=MissionVerdict::MultiMission;out.detail="fact covers multiple missions";return out;}
+#endif
+    out.orderId=f.orderId;
+#ifndef MUTANT_FACTS_MISSION_UNVERIFIED
+    if(out.orderId==0){out.verdict=MissionVerdict::Unverified;out.detail="exact native order-record id is not verified";return out;}
+#else
+    if(out.orderId==0){out.verdict=MissionVerdict::Unverified;out.detail="no mission folder id";return out;}
+#endif
+    if(!tableReadable){
+#ifdef MUTANT_FACTS_MISSION_UNAVAILABLE
+        out.verdict=MissionVerdict::NotInProgress;out.detail="mutant: unavailable treated as not in progress";return out;
+#else
+        out.verdict=MissionVerdict::Unavailable;out.detail="static order table unavailable";return out;
+#endif
+    }
+    const OrderMeta* first=nullptr;
+    for(const auto& r:records){
+        if(r.id==out.orderId){if(!first)first=&r;++out.matches;}
+    }
+    if(out.matches==0){
+#ifdef MUTANT_FACTS_MISSION_UNAVAILABLE
+        out.verdict=MissionVerdict::NotInProgress;out.detail="mutant: missing record treated as not in progress";return out;
+#else
+        out.verdict=MissionVerdict::Missing;out.detail="verified order-record id absent from static order table";return out;
+#endif
+    }
+#ifndef MUTANT_FACTS_MISSION_DUPLICATE
+    if(out.matches>1){out.verdict=MissionVerdict::Duplicate;out.detail="duplicate static order records share id "+hex64(out.orderId);return out;}
+#endif
+    out.record=*first;
+    const OrderMeta& r=out.record;
+#ifndef MUTANT_FACTS_MISSION_DETAIL
+    if(((r.id>>61)&3)!=0){out.verdict=MissionVerdict::Ambiguous;out.detail="dynamic order key bits set";return out;}
+    if(!r.resourceKnown){out.verdict=MissionVerdict::Ambiguous;out.detail="order resource metadata unreadable";return out;}
+    if(r.detail!=0&&r.detail!=1){out.verdict=MissionVerdict::Ambiguous;out.detail="non-story order category detail "+std::to_string(r.detail);return out;}
+    if(r.resourceId!=r.id){out.verdict=MissionVerdict::Ambiguous;out.detail="resource mission id "+hex64(r.resourceId)+" differs from record id "+hex64(r.id);return out;}
+    if(f.catalogueOrder>0&&r.displayNo!=uint32_t(f.catalogueOrder)){
+        out.verdict=MissionVerdict::Ambiguous;
+        out.detail="DisplayNo "+std::to_string(r.displayNo)+" differs from catalogue order "+std::to_string(f.catalogueOrder);
+        return out;}
+#endif
+    const bool knownState=r.state==OrderStateAvailable||r.state==OrderStateProgress||r.state==OrderStateFailed||r.state==OrderStateSuccess||r.state==OrderStateNotAvailable;
+    const bool knownResult=r.result==OrderResultNotStarted||r.result==OrderResultRunningOrFailed||r.result==OrderResultCompleted;
+    if(!knownState||!knownResult){
+#ifdef MUTANT_FACTS_MISSION_UNKNOWN_STATE
+        if(r.state!=OrderStateProgress){out.verdict=MissionVerdict::NotInProgress;out.detail="mutant: unknown state treated as not in progress";return out;}
+#endif
+        out.verdict=MissionVerdict::UnknownState;
+        out.detail="unknown order state "+std::to_string(r.state)+" or result "+std::to_string(r.result);
+        return out;
+    }
+    if(r.state==OrderStateProgress){
+        if(r.result==OrderResultRunningOrFailed&&r.hasInstance){
+            out.verdict=MissionVerdict::InProgress;out.detail="verified story order is in progress";return out;}
+        out.verdict=MissionVerdict::Ambiguous;
+        out.detail="in-progress state conflicts with result "+std::to_string(r.result)+" or instance "+(r.hasInstance?"present":"absent");
+        return out;
+    }
+    if(r.state==OrderStateAvailable||r.state==OrderStateNotAvailable){
+#ifndef MUTANT_FACTS_MISSION_CONFLICT
+        if(r.result!=OrderResultNotStarted||r.hasInstance){
+            out.verdict=MissionVerdict::Ambiguous;
+            out.detail="not-started state "+std::to_string(r.state)+" conflicts with result "+std::to_string(r.result)+" or live instance";
+            return out;}
+#endif
+        out.verdict=MissionVerdict::NotInProgress;out.detail="verified story order is not started";return out;
+    }
+    if(r.state==OrderStateSuccess){
+#ifndef MUTANT_FACTS_MISSION_CONFLICT
+        if(r.result!=OrderResultCompleted||r.hasInstance){
+            out.verdict=MissionVerdict::Ambiguous;
+            out.detail="success state conflicts with result "+std::to_string(r.result)+" or live instance";
+            return out;}
+#endif
+        out.verdict=MissionVerdict::NotInProgress;out.detail="verified story order is already completed";return out;
+    }
+    if(r.state==OrderStateFailed){
+#ifndef MUTANT_FACTS_MISSION_CONFLICT
+        if(r.result!=OrderResultRunningOrFailed||r.hasInstance){
+            out.verdict=MissionVerdict::Ambiguous;
+            out.detail="failed state conflicts with result "+std::to_string(r.result)+" or live instance";
+            return out;}
+#endif
+        out.verdict=MissionVerdict::NotInProgress;out.detail="verified story order failed (not in progress)";return out;
+    }
+    out.verdict=MissionVerdict::UnknownState;out.detail="unhandled order state";return out;
+}
+MissionContext buildMissionContext(bool tableReadable,const std::vector<OrderMeta>& records){
+    MissionContext ctx;
+    ctx.tableReadable=tableReadable;
+    if(tableReadable){
+        std::map<uint64_t,int> idCounts;
+        for(const auto& r:records){
+            if(!r.id)continue;
+            ++ctx.totalRecords;
+            ++idCounts[r.id];
+            if(r.resourceKnown&&(r.detail==0||r.detail==1))++ctx.storyRecords;
+        }
+        for(const auto& kv:idCounts)if(kv.second>1)++ctx.duplicateIds;
+    }
+    for(int i=0;i<count();++i){
+        const Info& f=info(i);
+        if(!f.success)continue;
+        if(!f.multiMission&&f.orderId>0)++ctx.verifiedFacts;
+        MissionCheck c=classifyFact(i,tableReadable,records);
+        if(c.verdict==MissionVerdict::InProgress||c.verdict==MissionVerdict::NotInProgress)++ctx.classifiedFacts;
+        else ++ctx.refusedFacts;
+        ctx.byFact[i]=std::move(c);
+    }
+    return ctx;
+}
+namespace {
+bool tableValid(const orders::Table& table,bool inWorld){
+    return inWorld&&table.ok&&table.count>0&&table.count<=orders::TableMax
+        &&table.blob.size()>=size_t(table.count)*orders::RecordBytes;
+}
+void readResourceMeta(const discovery::Sampler& s,uint64_t resource,bool readProgressFact,OrderMeta& m){
+    if(!mapPointer(resource))return;
+    uint64_t resId=0;uint32_t displayNo=0;uint8_t detail=0xff;
+    if(!s.read(resource+OrderResId,&resId,sizeof resId)||
+       !s.read(resource+OrderResDisplayNo,&displayNo,sizeof displayNo)||
+       !s.read(resource+OrderResDetail,&detail,sizeof detail))return;
+    m.resourceKnown=true;m.resourceId=resId;m.displayNo=displayNo;m.detail=detail;
+    if(readProgressFact&&(detail==0||detail==1)){
+        uint64_t factPtr=0;
+        if(s.read(resource+OrderResProgressFact,&factPtr,sizeof factPtr)&&mapPointer(factPtr)){
+            uint64_t vt=0;std::array<uint8_t,16> guid{};
+            if(s.read(factPtr,&vt,sizeof vt)&&vt==s.base+cutfollow::BoolFactVtable&&
+               s.read(factPtr+cutfollow::FactGuid,guid.data(),guid.size())){
+                m.progressFactIdx=indexOfGuid(guid.data());
+            }
+        }
+    }
+}
+std::vector<OrderMeta> scanTableRecords(const discovery::Sampler& s,const orders::Table& table,const std::set<uint64_t>* onlyMetaIds,bool readProgressFact){
+    std::vector<OrderMeta> out;
+    out.reserve(size_t(table.count));
+    for(int32_t i=0;i<table.count;++i){
+        const uint8_t* rec=table.record(i);
+        const uint64_t id=load64(rec+OrderRecId);
+        if(!id)continue;
+        OrderMeta m;
+        m.id=id;
+        m.hasInstance=load64(rec+OrderRecInstance)!=0;
+        m.result=rec[OrderRecResult];
+        m.state=load16(rec+OrderRecState);
+        if(!onlyMetaIds||onlyMetaIds->count(id)>0){
+            readResourceMeta(s,load64(rec+OrderRecResource),readProgressFact,m);
+        }
+        out.push_back(m);
+    }
+    return out;
+}
+std::string formatOrderMeta(const OrderMeta& r,const char* why){
+    std::ostringstream o;
+    o<<"[";
+    if(why&&*why)o<<"by="<<why<<" ";
+    o<<"id="<<hex64(r.id)<<"("<<r.id<<")";
+    if(r.resourceKnown)o<<" resId="<<hex64(r.resourceId)<<" no="<<r.displayNo<<" detail="<<int(r.detail);
+    else o<<" res=unreadable";
+    o<<" state="<<r.state<<" result="<<int(r.result)<<" inst="<<(r.hasInstance?1:0);
+    if(r.progressFactIdx>=0)o<<" pfact="<<info(r.progressFactIdx).name;
+    else o<<" pfact=none";
+    o<<"]";
+    return o.str();
+}
+}
+MissionContext readMissionContext(const discovery::Sampler& s,const orders::Table& table,bool inWorld){
+    if(!tableValid(table,inWorld))return buildMissionContext(false,{});
+    std::set<uint64_t> targetIds;
+    for(int i=0;i<count();++i){
+        const Info& f=info(i);
+        if(f.success&&!f.multiMission&&f.orderId>0)targetIds.insert(f.orderId);
+    }
+    const auto records=scanTableRecords(s,table,&targetIds,false);
+    return buildMissionContext(true,records);
+}
+std::vector<std::string> captureMissionEvidence(const discovery::Sampler& s,const orders::Table& table,bool inWorld){
+    std::vector<std::string> lines;
+    const bool ok=tableValid(table,inWorld);
+    std::vector<OrderMeta> records;
+    if(ok)records=scanTableRecords(s,table,nullptr,true);
+    const MissionContext ctx=buildMissionContext(ok,records);
+    {
+        std::ostringstream o;
+        o<<"mission-evidence: table="<<(ok?"readable":"unreadable")
+         <<" records="<<ctx.totalRecords<<" story="<<ctx.storyRecords<<" duplicates="<<ctx.duplicateIds
+         <<" verified="<<ctx.verifiedFacts<<"/"<<ctx.byFact.size()
+         <<" classified="<<ctx.classifiedFacts<<" refused="<<ctx.refusedFacts;
+        lines.push_back(o.str());
+    }
+#ifdef MUTANT_FACTS_EVIDENCE
+    return lines;
+#endif
+    std::map<uint64_t,int> idCounts;
+    for(const auto& r:records)++idCounts[r.id];
+    for(const auto& [idx,chk]:ctx.byFact){
+        const Info& f=info(idx);
+        std::ostringstream o;
+        o<<"mission-fact: fact="<<idx<<" "<<f.name
+         <<" folder="<<f.mission<<" multi="<<(f.multiMission?1:0)
+         <<" catOrder="<<(f.catalogueOrder>0?std::to_string(f.catalogueOrder):"none")
+         <<" verifiedId="<<(f.orderId>0?(hex64(f.orderId)+"("+std::to_string(f.orderId)+")"):"none")
+         <<" verdict="<<missionVerdictName(chk.verdict)
+         <<" gate="<<missionHereValue(chk.verdict);
+        std::vector<std::string> cands;
+        int totalCands=0;
+        if(ok&&!f.multiMission){
+            for(const auto& r:records){
+                const bool byId=f.mission>0&&r.id==uint64_t(f.mission);
+                const bool byDisp=f.catalogueOrder>0&&r.resourceKnown&&r.displayNo==uint32_t(f.catalogueOrder);
+                const bool byPF=r.progressFactIdx>=0&&f.mission>0&&info(r.progressFactIdx).mission==f.mission;
+                if(!byId&&!byDisp&&!byPF)continue;
+                ++totalCands;
+                if(cands.size()<EvidenceCandidatesMax){
+                    std::string why;
+                    if(byId)why+="id";
+                    if(byDisp){if(!why.empty())why+="+";why+="display";}
+                    if(byPF){if(!why.empty())why+="+";why+="pfact";}
+                    cands.push_back(formatOrderMeta(r,why.c_str()));
+                }
+            }
+        }
+        o<<" candidates="<<totalCands;
+        for(const auto& c:cands)o<<" "<<c;
+        if(totalCands>int(cands.size()))o<<" (+"<<totalCands-int(cands.size())<<" more)";
+        lines.push_back(o.str());
+    }
+    if(ok){
+        size_t shown=0,totalStory=0;
+        for(const auto& r:records){
+            if(!r.resourceKnown||(r.detail!=0&&r.detail!=1))continue;
+            ++totalStory;
+            if(shown>=EvidenceStoryMax)continue;
+            ++shown;
+            std::ostringstream o;
+            o<<"mission-story: id="<<hex64(r.id)<<"("<<r.id<<") resId="<<hex64(r.resourceId)
+             <<" no="<<r.displayNo<<" detail="<<int(r.detail)
+             <<" state="<<r.state<<" result="<<int(r.result)<<" inst="<<(r.hasInstance?1:0)
+             <<" dup="<<(idCounts[r.id]>1?1:0)
+             <<" pfact="<<(r.progressFactIdx>=0?info(r.progressFactIdx).name:"none");
+            lines.push_back(o.str());
+        }
+        if(totalStory>shown){
+            lines.push_back("mission-story: truncated "+std::to_string(totalStory-shown)+" additional story record(s)");
+        }
+    }
+    return lines;
 }
 
 // ---- wire
@@ -161,12 +544,28 @@ Step Mirror::step(const Env& env,double now){
         if(s.dirty||!s.srvKnown)continue;
         DecideIn in;in.cls=f.cls;in.rising=f.rising;in.isInt=f.isInt;in.srv=s.srv;in.loc=s.loc;in.success=f.success;
         if(s.srv==s.loc)continue;
-        if(f.success&&f.mission>0&&env.missionHere)in.missionHere=env.missionHere(f.mission);
+        MissionVerdict mv=MissionVerdict::Unavailable;
+        if(f.success){
+#ifndef MUTANT_FACTS_MISSION_MULTI
+            if(f.multiMission){mv=MissionVerdict::MultiMission;in.missionHere=-1;}
+            else
+#endif
+#ifndef MUTANT_FACTS_MISSION_UNVERIFIED
+            if(f.orderId==0){mv=MissionVerdict::Unverified;in.missionHere=-1;}
+            else
+#endif
+            if(env.missionCheck){mv=env.missionCheck(i);in.missionHere=missionHereValue(mv);}
+            else if(f.mission>0&&env.missionHere){
+                in.missionHere=env.missionHere(f.mission);
+                mv=in.missionHere==0?MissionVerdict::NotInProgress:(in.missionHere==1?MissionVerdict::InProgress:MissionVerdict::Unavailable);
+            }
+        }
         in.ownerFollowed=env.ownerFollowed&&env.ownerFollowed(i);
         in.readerFollowed=env.readerFollowed&&env.readerFollowed(i);
         in.ownerRunning=f.cls==F&&s.srv>s.loc&&env.ownerRunning&&env.ownerRunning(i);
         in.readerBusy=s.srv<s.loc&&env.readerBusy&&env.readerBusy(i);
         DecideOut d=decide(in);
+        if(f.success&&s.srv>s.loc&&d.act==Act::Refuse&&mv!=MissionVerdict::NotInProgress)d.why=missionRefusalWhy(mv);
         if(d.act==Act::Set){
             // Set already: it did not read back yet, or the game keeps putting it back.
             if(s.appliedTo==s.srv&&s.appliedAt>=0){
@@ -202,8 +601,13 @@ Step Mirror::step(const Env& env,double now){
 }
 Status Mirror::status() const{
     Status st;st.said=said_;st.applied=applied_;st.deferred=deferred_;st.refused=refused_;st.farBehind=far_;
-    for(int i=0;i<count()&&i<int(s_.size());++i){const Slot& s=s_[size_t(i)];
-        if(s.srvKnown)++st.known;if(s.locKnown)++st.resolved;if(s.dirty)++st.dirty;if(s.act==Act::Defer||s.act==Act::Set)++st.pending;}
+    for(int i=0;i<count()&&i<int(s_.size());++i){
+        const Slot& s=s_[size_t(i)];
+        if(s.srvKnown)++st.known;
+        if(s.locKnown)++st.resolved;
+        if(s.dirty)++st.dirty;
+        if(s.act==Act::Defer||s.act==Act::Set)++st.pending;
+    }
     return st;
 }
 std::vector<std::string> Mirror::describe() const{
@@ -321,6 +725,15 @@ bool Resolver::set(int idx,int value){
     auto f=fact_.find(idx);
     if(f==fact_.end()||!valid(idx,f->second)||!api_.setBool||(value!=0&&value!=1))return false;
     return api_.setBool(f->second,value==1);
+}
+Resolver::Diagnosis Resolver::diagnose(const MissionContext& mission) const{
+    Diagnosis d=diagnose(mission.available());
+    d.missionSummary=mission.summary();
+    const std::string marker="; mission context ";
+    const auto pos=d.detail.rfind(marker);
+    if(pos!=std::string::npos)d.detail.erase(pos);
+    d.detail+=marker+d.missionSummary;
+    return d;
 }
 Resolver::Diagnosis Resolver::diagnose(bool missionContext) const{
     Diagnosis d;d.missionContext=missionContext;

@@ -22,15 +22,17 @@ namespace mod_runtime {
             if(!sfOn)health.unsupported("story_facts","story facts are not kept in step here (the game's fact code differs)",mod::nowMs());}
         if(!sfOn||!sfResolver)return;
         if(now-sfResolveAt>=1000){sfResolveAt=now;sfResolver->refresh();}
+        const bool inWorld=inWorldNow();
+        const mod::orders::Table emptyOrderTable;
+        const auto& orderTable=inWorld?orderSnap.table(*sampler,sampler->base,now):emptyOrderTable;
+        const auto missionCtx=sf::readMissionContext(*sampler,orderTable,inWorld);
         // Live check aid: how many of the allow-list's facts this game resolves in memory, and the read-only diagnosis of why
-        // (missing manager/list, a wrong-typed first match, the FactDatabase maps, unavailable mission context), said when the
+        // (missing manager/list, a wrong-typed first match, the FactDatabase maps, read-only mission context), said when the
         // number changes (at most every 10 s).
         if(sfResolver->resolved()!=sfResolvedTold&&now>=sfResolvedLogAt){sfResolvedTold=sfResolver->resolved();sfResolvedLogAt=now+10000;
-            const bool missionContext=false;   // env.missionHere below is a stub (-1): the order table is not read here yet
-            const auto d=sfResolver->diagnose(missionContext);
+            const auto d=sfResolver->diagnose(missionCtx);
             note(("STORYFACTS resolved "+std::to_string(sfResolvedTold)+" of "+std::to_string(sf::count())+" here, heard "+std::to_string(sfHeard)
                   +" from others; "+d.category+": "+d.detail+"\n").c_str());}
-        const bool inWorld=inWorldNow();
         if(sfWasIn&&!inWorld)sfMirror.newWorld();
         sfWasIn=inWorld;
         sf::Env env;env.enabled=config.storyFacts;env.inWorld=inWorld;env.apply=config.storyFactsApply;
@@ -47,7 +49,10 @@ namespace mod_runtime {
         env.readerFollowed=[&](int i){return active(i,false);};
         env.ownerRunning=[&](int i){return active(i,true);};
         env.readerBusy=[&](int i){return active(i,false);};
-        env.missionHere=[&](int){return -1;};          // the order table is not read here yet: success facts are never set (unknown)
+        // Read-only mission context over the existing orderSnap table: classifies only verified exact order-record IDs
+        // with clean state/result/instance metadata, and refuses unavailable, multi-mission, unverified, duplicate,
+        // ambiguous and unknown-state cases.
+        env.missionCheck=[&](int i){return missionCtx.check(i).verdict;};
         auto out=sfMirror.step(env,t);
         for(auto& l:out.log)note(("STORYFACTS "+l+"\n").c_str());
         std::vector<mod::groupevents::Event> say;

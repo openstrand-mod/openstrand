@@ -21,6 +21,7 @@
 #include "cutfollow.h"
 #include "discovery.h"
 #include "groupevents.h"
+#include "orders.h"
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -33,15 +34,82 @@ namespace mod::storyfacts {
 enum Cls:int {C=0,P=1,F=2,G=3};
 struct Info {
     int idx=-1;const char* name="";bool isInt=false;int cls=C;bool rising=false;int64_t id=0;
-    bool success=false;int mission=-1;     // an order's "success" fact (_success, _cleared, mission_success, porter_rescued) and the mission its name carries
+    bool success=false;int mission=-1;     // an order's "success" fact (_success, _sucsses, _cleared, mission_success, porter_rescued) and the mission folder number its name carries (NOT an order display number)
+    bool multiMission=false;               // true when the name lists more than one mission (e.g. ldfp_00590_530_540_560_cleared): refused for single-order classification
+    uint64_t orderId=0;                    // verified exact native DSMissionInfo order-record id (+0x38), or 0 when unverified
+    int catalogueOrder=0;                  // unique non-zero display order number from st::storycat for `mission`, or 0 when absent/conflicting
     std::array<uint8_t,16> guid{};
 };
 int count();
 const Info& info(int idx);                 // idx 0..count()-1
 int indexOfId(int64_t id);                 // the wire id (world/storyfacts.h): -1 not on the list
 int indexOfGuid(const uint8_t* guid16);    // -1 not on the list
-bool successName(const char* name);        // C15 of the partner: a mission's success-class fact
-int missionOfName(const char* name);       // ldfp_00130_success -> 130; ldf_ / ldfn_ / ldfp_ then five digits and `_`; -1 none
+bool successName(const char* name);        // C15 of the partner: a mission's success-class fact (including the game's _sucsses spelling)
+int missionOfName(const char* name);       // ldfp_00130_success -> 130 (mission folder number, NOT display order number); ldf_ / ldfn_ / ldfp_ then five digits and `_`; -1 none
+bool multiMissionName(const char* name);   // true when extra numeric mission tokens follow the 5-digit folder number (e.g. ldfp_00590_530_540_560_cleared)
+int catalogueOrderForMission(int mission); // unique non-zero DisplayNo from st::storycat::kDemos (or exact-name kCuts), 0 when none or conflicting
+
+// ---- Read-only mission context for success-fact classification --------------------------------------------------------
+// Known static-order states (+0x2c) and results (+0x2a) from live evidence (mod/game_offsets.md "Orders: the mission system").
+constexpr uint16_t OrderStateAvailable=1,OrderStateProgress=4,OrderStateFailed=8,OrderStateSuccess=16,OrderStateNotAvailable=64;
+constexpr uint8_t OrderResultNotStarted=1,OrderResultRunningOrFailed=2,OrderResultCompleted=4;
+enum class MissionVerdict:uint8_t {
+    Unavailable,    // not in world, or the static order table was unreadable/empty
+    MultiMission,   // fact covers multiple missions: cannot be classified from one order record
+    Unverified,     // exact native order-record id is not verified from checked-in evidence
+    Missing,        // verified order-record id is absent from the static order table
+    Duplicate,      // more than one record in the static order table carries the order-record id
+    Ambiguous,      // non-story detail, dynamic key, resource/display mismatch, or contradictory state/result/instance
+    UnknownState,   // state (+0x2c) or result (+0x2a) is outside the known live values
+    InProgress,     // verified story order is in progress (state 4, result 2, instance present)
+    NotInProgress,  // verified story order is cleanly not in progress (available/not-available/success/failed, matching result, no instance)
+};
+const char* missionVerdictName(MissionVerdict);
+// Only a verified NotInProgress returns 0 for the write gate; InProgress returns 1; every refusal returns -1.
+inline int missionHereValue(MissionVerdict v){
+    return v==MissionVerdict::NotInProgress?0:(v==MissionVerdict::InProgress?1:-1);
+}
+// One static order record's read-only metadata (pure data: testable without a game and populated from orders::Table).
+struct OrderMeta {
+    uint64_t id=0;                 // record +0x38 (native order-record id)
+    uint64_t resourceId=0;         // resource +0x38 (must equal id when resourceKnown)
+    uint32_t displayNo=0;          // resource +0x40 (DisplayNo shown to the player)
+    uint16_t state=0;              // record +0x2c
+    uint8_t result=0;              // record +0x2a
+    uint8_t detail=0xff;           // resource +0x46 (0 main, 1 sub, 2/3 standard, 8 race, 9 firing range, 0xff unreadable)
+    bool hasInstance=false;        // record +0x08 != 0
+    bool resourceKnown=false;      // canonical resource pointer with +0x38, +0x40 and +0x46 readable
+    int progressFactIdx=-1;        // evidence-only: allow-list index if resource+0x130 is a valid allow-list BooleanFact, else -1
+};
+struct MissionCheck {
+    MissionVerdict verdict=MissionVerdict::Unavailable;
+    int matches=0;                 // records in the table with record+0x38 == target orderId
+    uint64_t orderId=0;            // verified native order-record id checked (0 when unverified/multi-mission)
+    OrderMeta record{};            // set when matches == 1
+    std::string detail;
+};
+struct MissionContext {
+    bool tableReadable=false;      // inWorld && orders::Table::ok && count > 0
+    int totalRecords=0;            // non-zero-id records in the static order table
+    int storyRecords=0;            // story records (detail 0/1) counted when scanned
+    int duplicateIds=0;            // distinct non-zero ids appearing more than once in the static order table
+    int verifiedFacts=0;           // success facts with a verified exact native order-record id
+    int classifiedFacts=0;         // verified success facts classified as InProgress or NotInProgress
+    int refusedFacts=0;            // success facts refused (unavailable/multi-mission/unverified/missing/duplicate/ambiguous/unknown-state)
+    std::map<int,MissionCheck> byFact;   // allow-list fact idx -> MissionCheck for every success fact
+    MissionCheck check(int factIdx) const;
+    int missionHere(int factIdx) const {return missionHereValue(check(factIdx).verdict);}
+    bool available() const {return tableReadable&&verifiedFacts>0;}
+    std::string summary() const;
+};
+MissionCheck classifyFact(int factIdx,bool tableReadable,const std::vector<OrderMeta>& records);
+MissionContext buildMissionContext(bool tableReadable,const std::vector<OrderMeta>& records);
+// Fast, bounded, read-only mission context over an existing orders::Table snapshot (reads resource metadata only for verified order IDs).
+MissionContext readMissionContext(const discovery::Sampler&,const orders::Table&,bool inWorld);
+// Documented read-only evidence capture for puppet.storyview facts 1: scans the bounded static order table and reports
+// per-success-fact verdicts, candidate records (by id, catalogue DisplayNo, or validated ProgressFact), and story orders.
+// Never writes to memory or the FactDatabase.
+std::vector<std::string> captureMissionEvidence(const discovery::Sampler&,const orders::Table&,bool inWorld);
 
 // ---- The wire ---------------------------------------------------------------------------------------------------------
 // Event kind `fact`: key the wire id, value 0/1 (an integer fact: 0..1000000). The server keeps one entry per fact for the group.
@@ -77,6 +145,8 @@ struct Env {
     std::function<Look(int idx)> read;
     std::function<bool(int idx)> ownerFollowed,readerFollowed,ownerRunning,readerBusy;
     std::function<int(int mission)> missionHere;
+    // Preferred read-only mission context callback keyed by allow-list fact index; carries the exact verdict and refusal class.
+    std::function<MissionVerdict(int idx)> missionCheck;
 };
 struct Say {int idx=-1;int value=0;};
 struct Set {int idx=-1;int value=0;int from=0;std::string why;};
@@ -156,9 +226,11 @@ public:
         int boolEntries=0,intEntries=0;      // value-map entries seen
         int mapResolved=0;                   // allow-list facts the two maps hold
         const char* category="";
+        std::string missionSummary;
         std::string detail;
     };
     Diagnosis diagnose(bool missionContext) const;
+    Diagnosis diagnose(const MissionContext& mission) const;
 private:
     struct MapSource {
         bool database=false,context=false,readable=false;

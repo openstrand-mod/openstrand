@@ -33,12 +33,25 @@ void list(){
         CHECK(f.rising==(f.cls!=C));
     }
     CHECK(indexOfId(0)==-1&&indexOfId(99)==-1);
-    // Names: the success class and the mission in a name.
-    CHECK(successName("ldfp_00270_success")&&successName("ldfp_00085_cleared")&&successName("ldfp_00820_mission_success")&&successName("ldfp_01010_nxt_porter_rescued"));
+    // Names: the success class (including the game's _sucsses spelling), multi-mission names, folder numbers and catalogue DisplayNos.
+    CHECK(successName("ldfp_00270_success")&&successName("ldfp_00370_sucsses")&&successName("ldfp_00085_cleared")&&successName("ldfp_00820_mission_success")&&successName("ldfp_01010_nxt_porter_rescued"));
     CHECK(!successName("ldfp_00020_progress")&&!successName(nullptr));
     CHECK(missionOfName("ldfp_00130_success")==130&&missionOfName("ldf_00010_Cs00S00100_AlreadyPlaying")==10&&missionOfName("ldf_story_progression_int")==-1&&missionOfName("ldfp_after_ending")==-1&&missionOfName(nullptr)==-1);
-    int successes=0;for(int i=0;i<count();++i){const Info& f=info(i);if(f.success){++successes;CHECK(f.cls!=C&&f.mission>0);}}
-    CHECK(successes>=8);
+    CHECK(multiMissionName("ldfp_00590_530_540_560_cleared")&&multiMissionName("ldfp_00100_00200_success"));
+    CHECK(!multiMissionName("ldfp_00020_success")&&!multiMissionName("ldfp_00060_tmn_event_02_end")&&!multiMissionName("ldfp_00500_finished_radio_020")&&!multiMissionName(nullptr));
+    CHECK(catalogueOrderForMission(20)==2&&catalogueOrderForMission(85)==10&&catalogueOrderForMission(270)==38&&catalogueOrderForMission(615)==65&&catalogueOrderForMission(660)==70&&catalogueOrderForMission(820)==79);
+    CHECK(catalogueOrderForMission(370)==0&&catalogueOrderForMission(1010)==0&&catalogueOrderForMission(-1)==0);
+    int successes=0,verified=0,multi=0;
+    for(int i=0;i<count();++i){
+        const Info& f=info(i);
+        if(f.success){
+            ++successes;
+            CHECK(f.cls!=C&&f.mission>0);
+            if(f.multiMission){++multi;CHECK(f.orderId==0);}
+            else if(f.orderId>0){++verified;CHECK(std::strcmp(f.name,"ldfp_00020_success")==0&&f.orderId==20&&f.catalogueOrder==2);}
+        }
+    }
+    CHECK(successes==13&&verified==1&&multi==1);
     // No play fact is on the list (play facts are never mirrored): none of a demo row's play fact GUIDs is.
     for(int i=0;i<st::storycat::kDemoCount;++i){const auto* d=st::storycat::Demo(i);if(!st::storycat::GuidZero(d->play))CHECK(indexOfGuid(d->play)==-1);}
 }
@@ -347,9 +360,223 @@ void diagnosis(){
     d=r6.diagnose(false);CHECK(d.category==std::string("type-mismatch")&&d.firstMatch==p&&!d.firstMatchBoolean&&d.typeMismatches==1&&d.resolved==0);
     CHECK(d.detail.find("wrong type")!=std::string::npos);
 }
+int factByName(const char* name){
+    for(int i=0;i<count();++i)if(std::strcmp(info(i).name,name)==0)return i;
+    CHECK(false);return -1;
+}
+OrderMeta storyOrder(uint64_t id,uint32_t displayNo,uint16_t state,uint8_t result,bool hasInstance,uint8_t detail=0){
+    OrderMeta m;m.id=id;m.resourceId=id;m.displayNo=displayNo;m.state=state;m.result=result;m.detail=detail;m.hasInstance=hasInstance;m.resourceKnown=true;return m;
+}
+// Read-only mission context classification: exact verified IDs, refusals (unavailable, missing, multi-mission, unverified,
+// duplicate, ambiguous detail/DisplayNo/resource/state-result-instance conflict, unknown state) and write-gate safety.
+void missionContext(){
+    const int f20=factByName("ldfp_00020_success");
+    const int f85=factByName("ldfp_00085_cleared");
+    const int f270=factByName("ldfp_00270_success");
+    const int f370=factByName("ldfp_00370_sucsses");
+    const int f590=factByName("ldfp_00590_530_540_560_cleared");
+    CHECK(info(f20).success&&info(f20).orderId==20&&info(f20).catalogueOrder==2&&!info(f20).multiMission);
+    CHECK(info(f370).success&&info(f370).orderId==0);
+    CHECK(info(f590).success&&info(f590).multiMission&&info(f590).orderId==0);
+    // Unavailable table and missing record must refuse (never NotInProgress).
+    {
+        auto c=classifyFact(f20,false,{storyOrder(20,2,OrderStateAvailable,OrderResultNotStarted,false)});
+        CHECK(c.verdict==MissionVerdict::Unavailable&&missionHereValue(c.verdict)==-1);
+        auto ctx=buildMissionContext(false,{});
+        CHECK(!ctx.available()&&ctx.missionHere(f20)==-1&&ctx.refusedFacts==13&&ctx.classifiedFacts==0);
+    }
+    {
+        // C1 live regression: firing-range detail-9 record 4010201 (display 14) and main order 120 (display 14) do not match order 20.
+        std::vector<OrderMeta> recs={
+            storyOrder(4010201,14,OrderStateAvailable,OrderResultNotStarted,false,9),
+            storyOrder(120,14,OrderStateProgress,OrderResultRunningOrFailed,true,0),
+        };
+        auto c=classifyFact(f20,true,recs);
+        CHECK(c.verdict==MissionVerdict::Missing&&missionHereValue(c.verdict)==-1);
+    }
+    // Multi-mission and unverified facts must always refuse even when a matching folder-number/display record exists.
+    {
+        std::vector<OrderMeta> recs={
+            storyOrder(20,2,OrderStateAvailable,OrderResultNotStarted,false,0),
+            storyOrder(85,10,OrderStateAvailable,OrderResultNotStarted,false,0),
+            storyOrder(270,38,OrderStateAvailable,OrderResultNotStarted,false,0),
+            storyOrder(370,0,OrderStateAvailable,OrderResultNotStarted,false,0),
+            storyOrder(590,0,OrderStateAvailable,OrderResultNotStarted,false,0),
+        };
+        CHECK(classifyFact(f20,true,recs).verdict==MissionVerdict::NotInProgress);
+        CHECK(classifyFact(f85,true,recs).verdict==MissionVerdict::Unverified&&missionHereValue(classifyFact(f85,true,recs).verdict)==-1);
+        CHECK(classifyFact(f270,true,recs).verdict==MissionVerdict::Unverified&&missionHereValue(classifyFact(f270,true,recs).verdict)==-1);
+        CHECK(classifyFact(f370,true,recs).verdict==MissionVerdict::Unverified&&missionHereValue(classifyFact(f370,true,recs).verdict)==-1);
+        CHECK(classifyFact(f590,true,recs).verdict==MissionVerdict::MultiMission&&missionHereValue(classifyFact(f590,true,recs).verdict)==-1);
+    }
+    // Clean verified classifications for f20 (main detail 0 and sub detail 1).
+    CHECK(classifyFact(f20,true,{storyOrder(20,2,OrderStateProgress,OrderResultRunningOrFailed,true,0)}).verdict==MissionVerdict::InProgress);
+    CHECK(missionHereValue(MissionVerdict::InProgress)==1);
+    CHECK(classifyFact(f20,true,{storyOrder(20,2,OrderStateAvailable,OrderResultNotStarted,false,0)}).verdict==MissionVerdict::NotInProgress);
+    CHECK(classifyFact(f20,true,{storyOrder(20,2,OrderStateNotAvailable,OrderResultNotStarted,false,0)}).verdict==MissionVerdict::NotInProgress);
+    CHECK(classifyFact(f20,true,{storyOrder(20,2,OrderStateSuccess,OrderResultCompleted,false,0)}).verdict==MissionVerdict::NotInProgress);
+    CHECK(classifyFact(f20,true,{storyOrder(20,2,OrderStateFailed,OrderResultRunningOrFailed,false,1)}).verdict==MissionVerdict::NotInProgress);
+    CHECK(missionHereValue(MissionVerdict::NotInProgress)==0);
+    // Duplicate order-record IDs must refuse (even when both rows look Available).
+    {
+        std::vector<OrderMeta> dup={
+            storyOrder(20,2,OrderStateAvailable,OrderResultNotStarted,false,0),
+            storyOrder(20,2,OrderStateAvailable,OrderResultNotStarted,false,0),
+        };
+        auto c=classifyFact(f20,true,dup);
+        CHECK(c.verdict==MissionVerdict::Duplicate&&c.matches==2&&missionHereValue(c.verdict)==-1);
+        auto ctx=buildMissionContext(true,dup);
+        CHECK(ctx.duplicateIds==1&&ctx.missionHere(f20)==-1);
+    }
+    // Ambiguous category/resource/display/dynamic-key cases must refuse.
+    {
+        CHECK(classifyFact(f20,true,{storyOrder(20,2,OrderStateAvailable,OrderResultNotStarted,false,9)}).verdict==MissionVerdict::Ambiguous);  // firing range
+        CHECK(classifyFact(f20,true,{storyOrder(20,2,OrderStateAvailable,OrderResultNotStarted,false,2)}).verdict==MissionVerdict::Ambiguous);  // standard delivery
+        auto noRes=storyOrder(20,2,OrderStateAvailable,OrderResultNotStarted,false,0);noRes.resourceKnown=false;
+        CHECK(classifyFact(f20,true,{noRes}).verdict==MissionVerdict::Ambiguous);
+        auto badResId=storyOrder(20,2,OrderStateAvailable,OrderResultNotStarted,false,0);badResId.resourceId=99;
+        CHECK(classifyFact(f20,true,{badResId}).verdict==MissionVerdict::Ambiguous);
+        auto badDisp=storyOrder(20,14,OrderStateAvailable,OrderResultNotStarted,false,0);
+        CHECK(classifyFact(f20,true,{badDisp}).verdict==MissionVerdict::Ambiguous);
+    }
+    // Contradictory state/result/instance combinations must refuse as Ambiguous (never NotInProgress).
+    {
+        CHECK(classifyFact(f20,true,{storyOrder(20,2,OrderStateAvailable,OrderResultRunningOrFailed,false,0)}).verdict==MissionVerdict::Ambiguous);
+        CHECK(classifyFact(f20,true,{storyOrder(20,2,OrderStateAvailable,OrderResultNotStarted,true,0)}).verdict==MissionVerdict::Ambiguous);
+        CHECK(classifyFact(f20,true,{storyOrder(20,2,OrderStateNotAvailable,OrderResultCompleted,false,0)}).verdict==MissionVerdict::Ambiguous);
+        CHECK(classifyFact(f20,true,{storyOrder(20,2,OrderStateSuccess,OrderResultRunningOrFailed,false,0)}).verdict==MissionVerdict::Ambiguous);
+        CHECK(classifyFact(f20,true,{storyOrder(20,2,OrderStateSuccess,OrderResultCompleted,true,0)}).verdict==MissionVerdict::Ambiguous);
+        CHECK(classifyFact(f20,true,{storyOrder(20,2,OrderStateFailed,OrderResultNotStarted,false,0)}).verdict==MissionVerdict::Ambiguous);
+        CHECK(classifyFact(f20,true,{storyOrder(20,2,OrderStateFailed,OrderResultRunningOrFailed,true,0)}).verdict==MissionVerdict::Ambiguous);
+        CHECK(classifyFact(f20,true,{storyOrder(20,2,OrderStateProgress,OrderResultCompleted,true,0)}).verdict==MissionVerdict::Ambiguous);
+        CHECK(classifyFact(f20,true,{storyOrder(20,2,OrderStateProgress,OrderResultRunningOrFailed,false,0)}).verdict==MissionVerdict::Ambiguous);
+    }
+    // Unknown states and unknown results must refuse as UnknownState (never NotInProgress).
+    {
+        for(uint16_t st:{uint16_t(0),uint16_t(2),uint16_t(32),uint16_t(128),uint16_t(999)}){
+            auto c=classifyFact(f20,true,{storyOrder(20,2,st,OrderResultNotStarted,false,0)});
+            CHECK(c.verdict==MissionVerdict::UnknownState&&missionHereValue(c.verdict)==-1);
+        }
+        for(uint8_t res:{uint8_t(0),uint8_t(3),uint8_t(9)}){
+            auto c=classifyFact(f20,true,{storyOrder(20,2,OrderStateAvailable,res,false,0)});
+            CHECK(c.verdict==MissionVerdict::UnknownState&&missionHereValue(c.verdict)==-1);
+        }
+    }
+    // Write-gate safety inside Mirror::step: an unverified, typo or multi-mission success fact NEVER gets set even if
+    // a caller passes a buggy callback claiming NotInProgress; a verified fact sets ONLY on verified NotInProgress.
+    {
+        auto runGate=[&](int idx,MissionVerdict v,bool& setMade,std::string& logLine){
+            Mirror m;
+            Heard h;h.ok=true;h.idx=idx;h.value=1;m.hear(h,100);
+            Env env;env.inWorld=true;env.apply=true;
+            env.read=[&](int i){return i==idx?Look{true,0}:Look{};};
+            env.missionCheck=[&](int){return v;};
+            auto step=m.step(env,200);
+            setMade=!step.set.empty();
+            logLine=step.log.empty()?"":step.log.front();
+        };
+        bool set=false;std::string log;
+        runGate(f20,MissionVerdict::InProgress,set,log);CHECK(!set&&log.find("in progress")!=std::string::npos);
+        runGate(f20,MissionVerdict::Unavailable,set,log);CHECK(!set&&log.find("unavailable")!=std::string::npos);
+        runGate(f20,MissionVerdict::Missing,set,log);CHECK(!set&&log.find("absent")!=std::string::npos);
+        runGate(f20,MissionVerdict::Duplicate,set,log);CHECK(!set&&log.find("duplicate")!=std::string::npos);
+        runGate(f20,MissionVerdict::Ambiguous,set,log);CHECK(!set&&log.find("ambiguous")!=std::string::npos);
+        runGate(f20,MissionVerdict::UnknownState,set,log);CHECK(!set&&log.find("unknown")!=std::string::npos);
+        runGate(f20,MissionVerdict::NotInProgress,set,log);CHECK(set);
+        // Unverified, typo (_sucsses) and multi-mission facts refuse even if callback lies with NotInProgress!
+        runGate(f270,MissionVerdict::NotInProgress,set,log);CHECK(!set&&log.find("verified")!=std::string::npos);
+        runGate(f370,MissionVerdict::NotInProgress,set,log);CHECK(!set&&log.find("verified")!=std::string::npos);
+        runGate(f590,MissionVerdict::NotInProgress,set,log);CHECK(!set&&log.find("multiple missions")!=std::string::npos);
+    }
+}
+// Read-only memory reader + evidence capture over a fake DSMissionSystem static order table (never writes memory).
+void missionMemoryAndEvidence(){
+    namespace cf=mod::cutfollow;using cf::Reader;
+    const int f20=factByName("ldfp_00020_success");
+    const int f20Prog=factByName("ldfp_00020_progress");
+    const int f270=factByName("ldfp_00270_success");
+    const int f270Prog=factByName("ldfp_00270_progress");
+    const int f590=factByName("ldfp_00590_530_540_560_cleared");
+    Fake f;
+    f.setup(f20Prog);
+    const uint64_t sys=0x200000,arr=0x201000,recs=0x202000;
+    const uint64_t resBase=0x210000,pfBase=0x220000,instBase=0x230000;
+    f.q(f.base+mod::game::DSMissionSystem::Slot,sys);
+    f.q(sys+0x108,arr);
+    f.put(arr,int32_t(4));
+    f.q(arr+8,recs);
+    auto putOrder=[&](int i,uint64_t id,uint32_t no,uint8_t detail,uint16_t state,uint8_t result,bool inst,int pfactIdx){
+        const uint64_t rec=recs+uint64_t(i)*mod::orders::RecordBytes;
+        const uint64_t res=resBase+uint64_t(i)*0x200;
+        f.zero(rec,mod::orders::RecordBytes);
+        f.zero(res,0x200);
+        f.q(rec+0x0,res);
+        f.q(rec+0x8,inst?(instBase+uint64_t(i)*0x80):0);
+        f.put(rec+0x2a,result);
+        f.put(rec+0x2c,state);
+        f.q(rec+0x38,id);
+        f.q(res+0x38,id);
+        f.put(res+0x40,no);
+        f.put(res+0x46,detail);
+        if(pfactIdx>=0){
+            const uint64_t pf=pfBase+uint64_t(i)*0x40;
+            f.zero(pf,0x40);
+            f.q(pf,f.base+cf::BoolFactVtable);
+            f.put_bytes(pf+cf::FactGuid,info(pfactIdx).guid.data(),16);
+            f.q(res+0x130,pf);
+        }
+    };
+    putOrder(0,20,2,0,OrderStateProgress,OrderResultRunningOrFailed,true,f20Prog);
+    putOrder(1,4010201,14,9,OrderStateAvailable,OrderResultNotStarted,false,-1);     // C1 firing-range collision (detail 9)
+    putOrder(2,120,14,0,OrderStateProgress,OrderResultRunningOrFailed,true,-1);       // real main order 14 (native id 120)
+    putOrder(3,270,38,0,OrderStateAvailable,OrderResultNotStarted,false,f270Prog);    // unverified success fact with live ProgressFact
+
+    const auto table=mod::orders::readTable(f.sampler,f.base);
+    CHECK(table.ok&&table.count==4);
+    const auto ctx=readMissionContext(f.sampler,table,true);
+    CHECK(ctx.available()&&ctx.tableReadable&&ctx.totalRecords==4&&ctx.verifiedFacts==1&&ctx.classifiedFacts==1&&ctx.refusedFacts==12);
+    CHECK(ctx.check(f20).verdict==MissionVerdict::InProgress&&ctx.missionHere(f20)==1);
+    CHECK(ctx.check(f270).verdict==MissionVerdict::Unverified&&ctx.missionHere(f270)==-1);
+    CHECK(ctx.check(f590).verdict==MissionVerdict::MultiMission&&ctx.missionHere(f590)==-1);
+    // Diagnose overload includes structured mission context summary.
+    {
+        Api api;Reader rd(f.sampler);Resolver r(rd,api,f.sampler);r.refresh();
+        const auto d=r.diagnose(ctx);
+        CHECK(d.missionContext&&d.detail.find("mission context available (1/13 success facts verified")!=std::string::npos);
+        const auto dOff=r.diagnose(readMissionContext(f.sampler,table,false));
+        CHECK(!dOff.missionContext&&dOff.detail.find("mission context unavailable (")!=std::string::npos);
+    }
+    // Transition order 20 to completed (state 16, result 4, no instance): now verified NotInProgress (0).
+    putOrder(0,20,2,0,OrderStateSuccess,OrderResultCompleted,false,f20Prog);
+    const auto table2=mod::orders::readTable(f.sampler,f.base);
+    const auto ctx2=readMissionContext(f.sampler,table2,true);
+    CHECK(ctx2.check(f20).verdict==MissionVerdict::NotInProgress&&ctx2.missionHere(f20)==0);
+    CHECK(ctx2.check(f270).verdict==MissionVerdict::Unverified&&ctx2.missionHere(f270)==-1);
+    // Out-of-world always refuses as Unavailable.
+    const auto ctxOut=readMissionContext(f.sampler,table2,false);
+    CHECK(!ctxOut.available()&&ctxOut.check(f20).verdict==MissionVerdict::Unavailable&&ctxOut.missionHere(f20)==-1);
+    // Read-only evidence capture (puppet.storyview facts 1): reports summary, all 13 success facts with candidates
+    // (including ProgressFact proof links), and story orders (excluding detail-9 record 4010201 from story-order list).
+    const auto ev=captureMissionEvidence(f.sampler,table2,true);
+    auto hasLine=[&](const std::string& sub){
+        for(const auto& l:ev)if(l.find(sub)!=std::string::npos)return true;
+        return false;
+    };
+    CHECK(hasLine("mission-evidence: table=readable records=4 story=3 duplicates=0 verified=1/13 classified=1 refused=12"));
+    CHECK(hasLine("ldfp_00020_success")&&hasLine("verifiedId=0x14(20)")&&hasLine("pfact=ldfp_00020_progress"));
+    CHECK(hasLine("ldfp_00270_success")&&hasLine("verdict=unverified gate=-1")&&hasLine("by=id+display+pfact id=0x10e(270)")&&hasLine("pfact=ldfp_00270_progress"));
+    CHECK(hasLine("ldfp_00590_530_540_560_cleared")&&hasLine("multi=1")&&hasLine("verdict=multi-mission gate=-1"));
+    CHECK(hasLine("mission-story: id=0x14(20)")&&hasLine("mission-story: id=0x78(120)")&&hasLine("mission-story: id=0x10e(270)"));
+    CHECK(!hasLine("mission-story: id=0x3d30d9(4010201)"));
+    // Unreadable table evidence capture still reports unreadable summary and refused per-fact lines.
+    const auto evOff=captureMissionEvidence(f.sampler,mod::orders::Table{},false);
+    CHECK(!evOff.empty()&&evOff[0].find("mission-evidence: table=unreadable")!=std::string::npos);
+    bool hasRefused20=false;for(const auto& l:evOff)if(l.find("ldfp_00020_success")!=std::string::npos&&l.find("verdict=unavailable gate=-1")!=std::string::npos)hasRefused20=true;
+    CHECK(hasRefused20);
+}
 }
 int main(){
-    list();wire();rules();convergence();sceneConditions();successFacts();followed();farBehind();echoAndPutBack();settled();lostSay();resolver();diagnosis();
+    list();wire();rules();convergence();sceneConditions();successFacts();followed();farBehind();echoAndPutBack();settled();lostSay();resolver();diagnosis();missionContext();missionMemoryAndEvidence();
     if(failures)std::printf("%d failures\n",failures);else std::printf("storyfacts ok\n");
     return failures?1:0;
 }

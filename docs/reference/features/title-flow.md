@@ -112,5 +112,4 @@ See [the verification log](../../VERIFICATION.md#shared-title-screen-continue-an
   copies on the title screen, a friends server with `story_save=on` and `cargo=on`, both with `title_flow` and
   `title_flow_apply` on; the guest's Continue through `pad.script` refused while the host holds `titleflow gate`, then
   the world after `titleflow allow continue` (`TITLEFLOW_RELEASE=any` instead releases the guest's own second
-  `pad.script` Continue). Its `--dry` plan and fake-game tests are game-free; the live detour, refusal and released
-  load have not been run from the kit yet, so the [Live checks](#live-checks) above still stand.
+  `pad.script` Continue). Its `--dry` plan and fake-game tests are game-free. See the [live checks](#live-checks) for the two-copy result.

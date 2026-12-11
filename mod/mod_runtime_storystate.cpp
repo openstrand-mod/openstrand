@@ -92,12 +92,17 @@ void Runtime::tickStoryView(){
     const auto text=takeCommand(storyViewCommand,"storyview");const auto stamp=mod::runStamp();
     if(mod::commands::arguments(text,"print",stamp)){note(("STORYSTATE "+storyStateDocument().dump()+"\n").c_str());return;}
     // The resolution diagnosis: the network failure classes (missing manager/list, a wrong-typed first match), the
-    // FactDatabase global-context maps, the mission context, and the mirror's decisions of the known facts. Read-only: it
-    // scans memory and never sets a fact.
+    // FactDatabase global-context maps, the read-only mission context and order-record evidence capture, and the
+    // mirror's decisions of the known facts. Read-only: it scans memory and never sets a fact.
     if(mod::commands::arguments(text,"facts",stamp)){
         if(!sfResolver){note("STORYFACTS no resolver here (the story fact mirror is off: see the STORYFACTS lines)\n");return;}
-        const auto d=sfResolver->diagnose(false);
+        const bool inWorld=inWorldNow();
+        const mod::orders::Table emptyOrderTable;
+        const auto& orderTable=(inWorld&&sampler)?orderSnap.table(*sampler,sampler->base,mod::nowMs()):emptyOrderTable;
+        const auto missionCtx=sampler?mod::storyfacts::readMissionContext(*sampler,orderTable,inWorld):mod::storyfacts::MissionContext{};
+        const auto d=sfResolver->diagnose(missionCtx);
         note(("STORYFACTS diagnose "+std::string(d.category)+": "+d.detail+"\n").c_str());
+        if(sampler)for(auto& l:mod::storyfacts::captureMissionEvidence(*sampler,orderTable,inWorld))note(("STORYFACTS "+l+"\n").c_str());
         for(auto& l:sfMirror.describe())note(("STORYFACTS "+l+"\n").c_str());
         return;}
     // "orders": the one live run that fixes NAME_OFF. Every order under way with its number, category and state, then
