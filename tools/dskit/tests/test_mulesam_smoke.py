@@ -489,6 +489,8 @@ class FakeWorld:
         out = []
         for m in self.camp:
             who, e = m['view'][slot]
+            if self.mutant == 'camp_rejects_unchanged_epoch' and slot == 1 and self.porter[1][0] == 1325.0:
+                who, e = None, 0
             asleep = who is not None and who != slot and math.hypot(self.porter[slot][0] - m['pos'][0], self.porter[slot][1] - m['pos'][1]) <= 80   # far: native
             if self.mutant == 'camp_both_asleep': asleep = who is not None
             if self.mutant == 'camp_stays_asleep' and slot == 1:
@@ -1056,6 +1058,25 @@ class Scenario(unittest.TestCase):
         self.assertEqual((code, failed(live)), (0, set()))
         self.assertIn('does not answer worldmules', r['skipped_stages']['camp'])
         self.assertEqual({r['optional'][n]['result'] for n, _ in H.CHECKS['camp']}, {'skipped'})
+
+    def test_camp_return_proves_same_host_epoch_after_a_real_range_exit(self):
+        env = {'MULESAM_CAMP': '1', 'MULESAM_CAMP_RETURN': '1'}
+        _, live, code = play(env=env)
+        self.assertEqual((code, failed(live)), (0, set()))
+        result = live.report['values']['camp']['return']
+        self.assertEqual(result['away_position'][0], 1770)
+        self.assertEqual(result['position'][0], 1325)
+        self.assertTrue(result['retained'] and result['followed'])
+        self.assertTrue(set(result['followed']) <= set(result['retained']))
+        _, live, code = play('camp_rejects_unchanged_epoch', env)
+        self.assertEqual((code, failed(live)), (1, {'camp_reentered_unchanged_epoch'}))
+        self.assertEqual(live.report['values']['camp']['return']['followed'], [])
+
+    def test_camp_return_is_an_opt_in_camp_route(self):
+        self.assertIn('settings_error', H.plan({'MULESAM_CAMP_RETURN': '1'})['mulesam'])
+        plan = H.plan({'MULESAM_CAMP': '1', 'MULESAM_CAMP_RETURN': '1'})['mulesam']['stages']['camp']
+        self.assertIn('s1: puppet.ride goto 1325 216 150', plan['commands'])
+        self.assertTrue(any(line.startswith('camp_reentered_unchanged_epoch:') for line in plan['checks']))
 
     def test_world_camp_mods_that_misbehave_fail_their_checks(self):
         for mutant, want in (('camp_slow', {'camp_same_player_in_10s', 'camp_leave_in_8s'}), ('camp_split_player', {'camp_same_player_in_10s'}),

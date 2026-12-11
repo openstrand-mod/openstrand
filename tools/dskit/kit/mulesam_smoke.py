@@ -85,7 +85,8 @@ camp          WORLD camp MULEs (only with MULESAM_CAMP=1: that run is camp only,
               (30 m apart); every key listed in both has the same player in both within 10 s; each key's copies within 2 m for 15 s
               (pairs read at once); members clearly nearer (8 m) one Sam are that Sam's (mine there, not in the other game); none
               asleep in both games; then s1 goes 400 m east: within 8 s every member is s0's or native in s0's game and none is
-              asleep in s1's.
+              asleep in s1's. MULESAM_CAMP_RETURN=1 then brings s1 back on s0's side and checks that it follows a host-owned
+              actor at the same epoch the host held during the absence.
 LAB RULE EXCEPTION: the far-Sam rule (25 m) is about targeting. punch and swing are about damage delivery (a Sam who hits or stands
 beside a puppet), so s1 is put at the member on purpose and no `far_ge_25m` check is made; s1 is 40 m away only until the MULE
 fights s0. camp has no fight.
@@ -119,6 +120,7 @@ PUNCH_M, PUNCH_REPLACE_M = 1.4, 2.0     # where s1 is put from the member, and h
 BESIDE_M, STAND_S, SWING_FIGHT_M = 1.5, 20.0, 2.0
 CAMP_SIDE_M, CAMP_AWAY_M, CAMP_NEAR_MARGIN_M = 15.0, 400.0, 8.0
 CAMP_SAME_S, CAMP_COPY_M, CAMP_WINDOW_S, CAMP_LEAVE_S, CAMP_MIN_PAIRS = 10.0, 2.0, 15.0, 8.0, 6
+CAMP_RETURN_M, CAMP_RETURN_S, CAMP_RETURN_POSITION_M = 45.0, 30.0, 8.0
 WORLD_VERB = 'worldmules'
 NICKS = CT.NICKS
 HIT_VERB = 'enemyhit'            # enemyhit tag K member M LIFE STAMINA KIND (not in the mod yet)
@@ -153,6 +155,9 @@ DISCONNECT_RX = re.compile(r'(puppet\.(?:cargo|ride|job)) (\S+(?: \S+)*)')
 
 def settings(env=os.environ):
     camp = env.get('MULESAM_CAMP', '') == '1'
+    camp_return = env.get('MULESAM_CAMP_RETURN', '') == '1'
+    if camp_return and not camp:
+        raise ValueError('MULESAM_CAMP_RETURN=1 needs MULESAM_CAMP=1')
     stages = [s.strip() for s in env.get('MULESAM_STAGES', 'camp' if camp else ','.join(STAGES)).split(',') if s.strip()]
     if not stages or any(s not in STAGES for s in stages):
         raise ValueError('MULESAM_STAGES: some of ' + ','.join(STAGES))
@@ -174,7 +179,8 @@ def settings(env=os.environ):
     disconnect = env.get('MULESAM_DISCONNECT', '')
     if disconnect and not DISCONNECT_RX.fullmatch(disconnect):
         raise ValueError('MULESAM_DISCONNECT: FILE LINE, e.g. puppet.cargo VERB')
-    S = dict(stages=stages, at=CT.point(env.get('MULESAM_AT', '1145,295,165')), godmode=god, kind=kind, camp=camp, punch_button=button,
+    S = dict(stages=stages, at=CT.point(env.get('MULESAM_AT', '1145,295,165')), godmode=god, kind=kind, camp=camp,
+             camp_return=camp_return, punch_button=button,
              camp_at=CT.point(env.get('MULESAM_CAMP_AT', '1370,216,150')),
              agree_s=float(env.get('MULESAM_AGREE_S', '20')), settle_s=float(env.get('MULESAM_SETTLE', '15')),
              spread_m=float(env.get('MULESAM_SPREAD_M', '20')), hit_threat=threat, hit_ko=ko,
@@ -194,7 +200,7 @@ def places(S):
     cx, cy, cz = S['camp_at']
     camp = lambda dx: [cx + dx, cy, cz]
     return dict(start0=at(0, 0), start1=at(-6, 0), area=at(40, 0), mules=at(55, 0),
-                camp0=camp(-CAMP_SIDE_M), camp1=camp(CAMP_SIDE_M), camp_away=camp(CAMP_AWAY_M))
+                camp0=camp(-CAMP_SIDE_M), camp1=camp(CAMP_SIDE_M), camp_away=camp(CAMP_AWAY_M), camp_return=camp(-CAMP_RETURN_M))
 
 
 def job_doc(stage, S):
@@ -223,7 +229,9 @@ def script(stage, S):
     if stage == 'camp':
         return dict(prelude=[('both', 'puppet.job', 'unload'), ('both', 'puppet.ride', 'on')],
                     place=[('s0', 'puppet.ride', 'goto ' + CT.words(P['camp0'])), ('s1', 'puppet.ride', 'goto ' + CT.words(P['camp1']))],
-                    act=[('s1', 'puppet.ride', 'goto ' + CT.words(P['camp_away']))], end=[('both', 'puppet.job', 'unload')],
+                    act=[('s1', 'puppet.ride', 'goto ' + CT.words(P['camp_away']))],
+                    reenter=[('s1', 'puppet.ride', 'goto ' + CT.words(P['camp_return']))] if S['camp_return'] else [],
+                    end=[('both', 'puppet.job', 'unload')],
                     reads=[('read', 'puppet.cargo', WORLD_VERB), ('read', 'puppet.cargo', 'porterstate')])
     near, far = R['near'], R['far']
     if stage == 'spread':
@@ -263,7 +271,7 @@ def script(stage, S):
 
 
 def flat(parts):
-    return [c for k in ('quiet', 'prelude', 'fire', 'place', 'act', 'restore', 'end', 'reads') for c in parts.get(k, [])]
+    return [c for k in ('quiet', 'prelude', 'fire', 'place', 'act', 'reenter', 'restore', 'end', 'reads') for c in parts.get(k, [])]
 
 
 COMMON = [('STAGE_reset_clean', 'mreset answered clean in both (soft)'), ('STAGE_ready_both', 'the job loaded and ready in both'),
@@ -324,6 +332,8 @@ CHECKS.update({
              ('camp_none_asleep_in_both', 'no key asleep in both games in any pair'),
              ('camp_leave_in_8s', 'after s1 goes 400 m away: within 8 s every member is s0\'s or native in s0\'s game and none is asleep in s1\'s')],
 })
+CAMP_RETURN_CHECK = ('camp_reentered_unchanged_epoch',
+                     's1 returns and follows a host-held camp member at its unchanged epoch in two consecutive reads')
 for _slot in (0, 1):
     CHECKS[f'engage_s{_slot}'] = [(n.replace('engage_', f'engage_s{_slot}_', 1), w) for n, w in ENGAGE_CHECKS]
 
@@ -341,6 +351,8 @@ def plan(env=os.environ):
                                     document=job_doc(stage, S) if stage in JOBS else None,
                                     commands=[f'{who}: {file} {line}' for who, file, line in flat(script(stage, S))],
                                     checks=[f'{n}: {what}' for n, what in CHECKS[stage]])
+    if S['camp_return']:
+        out['stages']['camp']['checks'].append('%s: %s' % CAMP_RETURN_CHECK)
     return dict(mulesam=out)
 
 
@@ -746,6 +758,20 @@ def world_after_leave(rows0, rows1):
     not_s0 = sorted(k for k, r in rows0.items() if not (r['mine'] is True or r['native'] is True))
     asleep = sorted(k for k, r in rows1.items() if r['asleep'])
     return dict(ok=not not_s0 and not asleep, not_s0=not_s0, asleep_s1=asleep)
+
+
+def retained_camp_epochs(rows):
+    """Read positive ownership and its exact epoch from the host while the guest is out of range."""
+    return {key: (row['player'], row['epoch']) for key, row in rows.items()
+            if row['mine'] is True and row['asleep'] is False and row['player'] is not None and row['epoch'] is not None}
+
+
+def camp_return_followed(retained, host, guest):
+    """Return actors the host still owns and the guest has adopted at the pre-return epoch."""
+    current = retained_camp_epochs(host)
+    return {key for key, (player, epoch) in retained.items() if current.get(key) == (player, epoch)
+            and key in guest and (guest[key]['player'], guest[key]['epoch']) == (player, epoch)
+            and guest[key]['mine'] is False and guest[key]['asleep'] is True and guest[key]['native'] is False}
 
 
 from feature_smoke import entry, parallel
@@ -1401,6 +1427,8 @@ def world_read(slot):
 
 def camp(ctx):
     stage = 'camp'; names = [n for n, _ in CHECKS[stage]]
+    if S['camp_return']:
+        names.append(CAMP_RETURN_CHECK[0])
     if not S['camp']:
         skip_stage(ctx, 'the camp stage needs MULESAM_CAMP=1: its configs (group_enemies, group_enemy_authority) differ and a mod without '
                         'that key refuses them', *names)
@@ -1461,6 +1489,37 @@ def camp(ctx):
     ok = until(gone, CAMP_LEAVE_S + 4, step=POLL_S)
     v['leave'] = dict(seconds=round(left['at'] - sent, 2) if ok and left.get('at') is not None else None, **left.get('res', {}))
     check('camp_leave_in_8s', bool(ok) and left.get('at') is not None and left['at'] - sent <= CAMP_LEAVE_S)
+    if not S['camp_return']:
+        return
+
+    # A missing native row is inconclusive. Require positive departure and a host owner before starting the return.
+    name = CAMP_RETURN_CHECK[0]
+    away, _, _ = porter_read(1)
+    away_position = away and away['position']
+    retained = retained_camp_epochs(left.get('rows', [{}, {}])[0]) if ok else {}
+    v['return'] = dict(away_position=away_position, retained=retained, followed=[])
+    if not away_position or CT.flat_m(away_position, P['camp_away']) > CAMP_RETURN_POSITION_M or not retained:
+        check(name, False)
+        return
+    send(parts['reenter'])
+    def returned_position():
+        porter, _, _ = porter_read(1)
+        at = porter and porter['position']
+        return at if at and CT.flat_m(at, P['camp_return']) <= CAMP_RETURN_POSITION_M else None
+
+    at = until(returned_position, CAMP_RETURN_S, step=POLL_S)
+    v['return']['position'] = at
+    last = set()
+    def followed_twice():
+        nonlocal last
+        host, guest = rows_of(both(world_read))
+        followed = camp_return_followed(retained, host, guest)
+        confirmed = followed & last
+        v['return']['followed'] = sorted(confirmed)
+        last = followed
+        return bool(confirmed)
+
+    check(name, bool(at) and bool(until(followed_twice, CAMP_RETURN_S, step=POLL_S)))
 
 
 try:

@@ -821,7 +821,7 @@ mutants). The pure helpers of `convoytraps_smoke.py` are reused through `smokehe
 | `unable` | The `authority able` rule |
 | `punch` | s1's porter is put 1.4 m from the member's current place, facing it, and 12 presses of `MULESAM_PUNCH_BUTTON` (V, the game's Melee key) 500 ms apart follow; s1 is stood up first when he rests; each press is read back from his action flags. `mulehit stats` captured grows in s1 and replayed in s0, `ENEMYHIT replayed` from s1's id, the member is hurt, threat in both. Skipped unless `MULEHIT installed yes` in both |
 | `swing` | s1 1.5 m beside a MULE fighting s0, 20 s, authority pinned on s0, `godmode off` in s1: blood kept, swings cut |
-| `camp` | `MULESAM_CAMP=1` only, with `group_enemies` and `group_enemy_authority`: the world's camp MULEs via `worldmules` and `WORLDMULE` lines (the line format is a guess until the verb exists) |
+| `camp` | `MULESAM_CAMP=1` checks both copies' camp actors through `worldmules`. Add `MULESAM_CAMP_RETURN=1` to read a host-owned actor while the guest is out of range, return the guest on the host's side of the camp, and require two consecutive readings of that actor on the guest at the host's unchanged epoch |
 | `lost` | Last: s1 leaves. Skips unless `MULESAM_DISCONNECT='FILE LINE'` names a lab verb that drops s1's relay link (the kit has none that stops no game) |
 
 The far-Sam rule is not applied to `punch` and `swing`, which are about damage delivery.
