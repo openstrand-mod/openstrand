@@ -338,26 +338,35 @@ class Live:
             raise RuntimeError(f'signed call {name} of {who}: {done.stderr[-300:] or done.stdout[-300:]}')
         return json.loads(done.stdout)
 
-    def start_keys_server(self, server_args=(), rankings=False, standins=()):
+    def start_keys_server(self, server_args=(), rankings=False, standins=(), *, owned=False):
         """start_server for identity keys (the smoke passes `--policy-set identity=keys` itself): no /k/ sign-in. The launcher's
         part is made here: a key per player (`openstrand-server keygen`), its ticket, and for the two games the relay token and
         the notice token. STANDINS names further keys (a ticket each, no relay) that the smoke signs in itself. Used as
         `live.start_server = live.start_keys_server`; `live.passes[slot]` holds them, `live.keys_configure` writes them."""
         self.run.mkdir(parents=True, exist_ok=False)
-        shutil.copy(self.mod / 'world/build/openstrand-server.exe', self.run / 'openstrand-server.exe')
+        exe = self.run / 'openstrand-server.exe'
+        shutil.copy(self.mod / 'world/build/openstrand-server.exe', exe)
+
+        def keygen(who):
+            public = subprocess.run([str(exe), 'keygen', '--out', self.win(self.run / f'{who}.key')],
+                                    check=True, capture_output=True, text=True, timeout=60, cwd=self.run).stdout.strip()
+            if not re.fullmatch(r'[0-9a-f]{64}', public):
+                raise RuntimeError('keygen did not return a public key')
+            return public
+
+        owner = keygen('host') if owned else ''
+        owner_args = ['--owner', owner] if owner else []
         if getattr(self, 'world_seed', None):   # trio up: the test save's server world (trio.world_seed)
             shutil.copy(self.world_seed, self.run / 'world.json')
         with open(self.run / 'server.out', 'w') as output:
             self.runtime.spawn(['./openstrand-server.exe', '--port', str(self.port), '--data', 'world.json', '--log', 'events.log',
                 '--trace', 'calls.log', '--prefix', self.key, '--relay-port', str(self.relay), '--relay-key', self.key,
-                '--name', 'Smoke', *server_policy(rankings), *server_args], cwd=self.run, stdin=subprocess.DEVNULL,
+                '--name', 'Smoke', *server_policy(rankings), *server_args, *owner_args], cwd=self.run, stdin=subprocess.DEVNULL,
                 stdout=output, stderr=subprocess.STDOUT, start_new_session=True, seeded=bool(getattr(self, 'world_seed', None)))
         self.require('server_listening', until(lambda: 'listening' in (self.run / 'server.out').read_text(), 15, .4))
-        exe = self.run / 'openstrand-server.exe'
         self.passes = {}
         for slot, who in enumerate(('host', 'visit') + tuple(standins)):
-            public = subprocess.run([str(exe), 'keygen', '--out', self.win(self.run / f'{who}.key')], capture_output=True, text=True,
-                                    timeout=60, cwd=self.run).stdout.strip()
+            public = owner if who == 'host' and owner else keygen(who)
             account = 'ed25519-' + public
             name = NAMES[slot] if slot < 2 else who.capitalize()
             entry_ = dict(account=account, ticket=self.call(who, 'POST', 'ticket', {'player': account, 'name': name})['ticket'], who=who, name=name)

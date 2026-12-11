@@ -125,8 +125,10 @@ def configure(c, slot):
     # No automatic load: both copies must stop at the title. The server rules are set in setup() and checked from it.
     c.update(auto_continue=False, auto_load='', skip_logos=True,
              title_flow=True, title_flow_apply=True, title_flow_session='titleflow-smoke')
-    if NG_DIRECT and slot == 0:
-        c.update(title_flow_newgame_lab=True)
+    if NG_DIRECT:
+        live.keys_configure(c, slot)
+        if slot == 0:
+            c.update(title_flow_newgame_lab=True)
 
 
 def title_menu(state):
@@ -457,7 +459,11 @@ def run_newgame():
 
 
 try:
-    live.setup(configure, ('--policy-set', 'story_save=on', '--policy-set', 'cargo=on'), launch=False)
+    server_args = ('--policy-set', 'story_save=on', '--policy-set', 'cargo=on')
+    if NG_DIRECT:
+        live.start_server = partial(live.start_keys_server, owned=True)
+        server_args += ('--policy-set', 'identity=keys')
+    live.setup(configure, server_args, launch=False)
     # The server is the friends preset, with the two rules titleflow is gated by explicitly on.
     policy = live.http('GET', '/coop/policy')
     rules = {row.get('key'): row.get('value') for row in policy.get('settings', [])}
