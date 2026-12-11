@@ -107,17 +107,25 @@ See [the verification log](../../VERIFICATION.md#shared-title-screen-continue-an
   `TITLEFLOW_OBSERVE=1 dskit smoke titleflow TAG` checks both title instances, guest invalidation after
   Continue and disarming on both copies.
 - **Two-copy native New Game accept/flow recipe (opt-in, read-only; no automatic entry):** `TITLEFLOW_NEWGAME=1 dskit
-  smoke titleflow TAG` (the smoke arms `titleflow observe on` on both copies on the title, then presses New Game on s0
-  through `pad.script` and polls `titleflow status` while the script plays). The default press is title row 1 (the rows
-  are `Title_Continue`, `Title_NewGame`, `Title_LoadGame`; `TITLEFLOW_NEWGAME_ROW` overrides it) and the three ENTERs
-  after the row accept the confirm dialog, the difficulty and the font size (`TITLEFLOW_NEWGAME_PAD` overrides the whole
-  token list, `;` separated). Expect on s0 `ng_accept=1 ng_accept_this=<the title instance seen before the press>
-  ng_start_type=1 ng_fade=0x... ng_fade_owner=0x... ng_same_instance=1`, `ng_lock_seen=1` while the title is still up,
-  then `ng_world=1 ng_flow_ms=...`; s1, which presses nothing, reports `ng_accept=0` and stays on the title; both
-  `titleflow observe off`. The manual variant is the same: arm the observation on both, press New Game on one copy with
-  `pad.script`, run `titleflow status` after each transition, and disarm. The row and the four-press sequence come from
-  static RE only (they have not been run live); if the accept does not appear, tune `TITLEFLOW_NEWGAME_ROW/PAD` and
-  report the first status line. The default Continue gate is unchanged.
+  smoke titleflow TAG`: the smoke arms `titleflow observe on` on both copies on the title, then walks the game's own
+  New Game panels on s0 through `pad.script` one input at a time. After every input it reads the actual UI state (page,
+  focused row and text, open dialog), records it in `newgame_stages`, and sends the next input only when the screen is
+  the next stage of the static panel path: title row -> "start a new game?" dialog -> its OK -> difficulty list ->
+  difficulty accept -> the difficulty's confirm OK -> text-size list -> text-size accept. That order is the partner's
+  `NgtTitleStep` (`none`, `dialog`, `difficulty`, `confirm`, `text_size`, `starting`) and OpenStrand's pinned
+  `0x327B4A0` / `0x327A370` / `0x327B0D0` / `0x3279DA0` / `0x3279DD0` path: the difficulty accept opens a second
+  (difficulty) confirm dialog, so there are five ENTERs after the DOWN (the row and four more). The earlier four-ENTER script did not observe native accept. It did not capture the final UI panel. The default row is 1 (rows `Title_Continue`, `Title_NewGame`, `Title_LoadGame`;
+  `TITLEFLOW_NEWGAME_ROW` overrides it). A dialog that opens focused on Cancel/No is moved with
+  `TITLEFLOW_NEWGAME_DIALOG_KEY` (default LEFT; `TITLEFLOW_NEWGAME_DIALOG_TRIES` bounds it). An unrecognized focus,
+  stage or screen fails closed before the next input, and `newgame_last_observation` plus `newgame_last_status` keep
+  the last screen/status on any timeout (`TITLEFLOW_NEWGAME_STEP_SECONDS`, default 25). Expect on s0 `ng_accept=1
+  ng_accept_this=<the title instance seen before the press> ng_start_type=1 ng_fade=0x... ng_fade_owner=0x...
+  ng_same_instance=1`, `ng_lock_seen=1` while the title is still up, then `ng_world=1 ng_flow_ms=...`; s1, which
+  presses nothing, reports `ng_accept=0` and stays on the title; both `titleflow observe off`. The manual variant is
+  the same: arm the observation on both, walk one input at a time with `pad.script`, read `puppet.ui state` and
+  `titleflow status` after each transition, and disarm. The panel order and the row are static RE only (not yet run
+  live); if a stage fails closed, the saved `newgame_last_observation` names the screen to tune. The default Continue
+  gate is unchanged.
 
 ## Tests
 
@@ -135,8 +143,9 @@ See [the verification log](../../VERIFICATION.md#shared-title-screen-continue-an
   copies on the title screen, a friends server with `story_save=on` and `cargo=on`, both with `title_flow` and
   `title_flow_apply` on; the guest's Continue through `pad.script` refused while the host holds `titleflow gate`, then
   the world after `titleflow allow continue` (`TITLEFLOW_RELEASE=any` instead releases the guest's own second
-  `pad.script` Continue). `TITLEFLOW_NEWGAME=1` is the opt-in normal-New-Game observation mode (see the live checks;
-  `TITLEFLOW_NEWGAME_ROW/PAD` tune the press and its dry plan lists the tokens). Its `--dry` plan and fake-game tests
-  are game-free; the fake-game New Game scenario and its four mutants (no accept, another instance, no input lock, no
-  world) live in `tools/dskit/tests/test_titleflow_smoke.py`. See the [live checks](#live-checks) for the two-copy
-  results.
+  `pad.script` Continue). `TITLEFLOW_NEWGAME=1` is the opt-in staged normal-New-Game observation mode (see the live
+  checks; `TITLEFLOW_NEWGAME_ROW` selects the row and the smoke reads the screen after each input). The pure reader and
+  stage classifier is `tools/dskit/kit/titleflow_ui.py`; its `--dry` plan and fake-game tests are game-free. The
+  fake-game staged scenario and its mutants (an unknown stage stops before the next input, an unknown dialog focus, a
+  missing accept with the last observation saved, another instance, no input lock, no world) live in
+  `tools/dskit/tests/test_titleflow_smoke.py`. See the [live checks](#live-checks) for the two-copy results.

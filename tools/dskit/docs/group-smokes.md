@@ -821,18 +821,25 @@ the host to release Continue/Load`) and the copy stays on the title. The host th
 second time through `pad.script`, so the game's own call is what the gate lets through and no synchronized load is
 triggered. The default mode starts no New Game.
 
-`TITLEFLOW_NEWGAME=1` is the opt-in native New Game observation mode: both copies arm `titleflow observe on`, s0 starts
-a normal New Game through `pad.script` (title row 1 `Title_NewGame`, then the confirm dialog's OK, the difficulty accept
-and the font-size accept; `TITLEFLOW_NEWGAME_ROW` and `TITLEFLOW_NEWGAME_PAD` tune them), and the smoke polls
-`titleflow status` while the script plays. It requires `ng_accept=1 ng_start_type=1` on s0 with `ng_accept_this` equal
-to the title instance read before the press and `ng_same_instance=1`, the input lock the accept takes
+`TITLEFLOW_NEWGAME=1` is the opt-in native New Game observation mode: both copies arm `titleflow observe on`, then s0
+walks the game's own New Game panels through `pad.script` **one input at a time**, reading the actual UI state (page,
+focused row and text, open dialog) after every input and sending the next only when the screen is the next stage of the
+static panel path: title row -> "start a new game?" dialog -> its OK -> difficulty list -> difficulty accept -> the
+difficulty's confirm OK -> text-size list -> text-size accept. That is five ENTERs after the DOWN (the row and four
+more); the four-press run did not observe native accept. The order is the partner's `NgtTitleStep` and OpenStrand's pinned
+`0x327B4A0/0x327A370/0x327B0D0/0x3279DA0/0x3279DD0` path. `TITLEFLOW_NEWGAME_ROW` selects the row; a dialog focused on
+Cancel/No is moved with `TITLEFLOW_NEWGAME_DIALOG_KEY` (default LEFT, bounded by `TITLEFLOW_NEWGAME_DIALOG_TRIES`). An
+unknown stage or dialog focus fails closed before the next input, and `newgame_last_observation`/`newgame_last_status`
+keep the last screen and status on a timeout. It requires `ng_accept=1 ng_start_type=1` on s0 with `ng_accept_this`
+equal to the title instance read before the press and `ng_same_instance=1`, the input lock the accept takes
 (`ng_lock_seen=1`), then `ng_world=1 ng_flow_ms=...` when the flow end starts the world; the guest presses nothing,
-must report `ng_accept=0` and stays on the title; both disarm. The row and the four-press sequence are static RE only
-(not run live); the lab `titleflow newgame`/`ready` verbs are never used. Tests: `tests/test_titleflow_smoke.py` checks
-the `--dry` plan (default and `TITLEFLOW_NEWGAME=1`, with the pad tokens) and runs both scenarios in
-`tests/bsmoke_fake.py`, with mutants for the title state, the detour install, the refusal (its reason and slot), the
-release, the world entry, the server rules, a failed standard ending, and the New Game accept, instance, input lock and
-world evidence.
+must report `ng_accept=0` and stays on the title; both disarm. The row and panel order are static RE only (not run
+live); the lab `titleflow newgame`/`ready` verbs are never used. The pure reader/classifier is
+`tools/dskit/kit/titleflow_ui.py`. Tests: `tests/test_titleflow_smoke.py` checks the `--dry` plan (default and
+`TITLEFLOW_NEWGAME=1`, with the stage list), the reader, and runs both scenarios in `tests/bsmoke_fake.py`, with
+mutants for the title state, the detour install, the refusal (its reason and slot), the release, the world entry, the
+server rules, a failed standard ending, an unknown New Game stage (no further input), an unknown dialog focus, and the
+New Game accept, instance, input lock and world evidence.
 
 ## Order gate: ordergate
 

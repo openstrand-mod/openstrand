@@ -38,9 +38,13 @@ class World:
         self.calls = []
         self.ds_rules, self.http_rules, self.readers = [], [], {}
         self.ui_state = 'UI state: gameplay flags=0'
+        self.ui_states = {}          # slot -> its own UI line; missing slots use ui_state (the old behaviour)
         self.ending_ok = True        # False: the shared ending reports a failed check (crash record, save change ...)
         self.alive = True
         self.ids = ['id-host', 'id-visit']
+
+    def ui(self, slot=0):
+        return self.ui_states.get(slot, self.ui_state)
 
     def log(self, slot, *lines):
         self.logs[slot] += ''.join(l.rstrip('\n') + '\n' for l in lines)
@@ -146,10 +150,10 @@ class FakeLive(Live):
         return self.runtime.reader(slot, 'group_features_read.py', kind, *args)
 
     def ui(self, slot, timeout=8):
-        return self.world.ui_state
+        return self.world.ui(slot)
 
     def wait_ui(self, slot, predicate, timeout, step=.25):
-        state = self.world.ui_state
+        state = self.world.ui(slot)
         return state if predicate(state) else None
 
     def pad_done(self, slot, lines, timeout=60):

@@ -20,6 +20,7 @@ from bsmoke_fake import World, run_smoke
 KIT = Path(__file__).resolve().parents[1] / 'kit'
 sys.path.insert(0, str(KIT))
 import feature_smoke
+import titleflow_ui
 
 import modref
 MOD_CONFIG = modref.mod_checkout() / 'mod/config.cpp'
@@ -31,6 +32,34 @@ GATE = 'TITLEFLOW Continue/Load gate detour installed'
 REFUSE = 'TITLEFLOW refused title load slot 15 255: waiting for the host to release Continue/Load'
 RELEASE = 'TITLEFLOW synchronized load nonce 2 slot 15 255: asked the game to load'
 
+# The title menu's panels as the mod's UI reader shows them (live focus=itm_continue#0 text="Continue|Continue").
+TITLE_CONTINUE = ('UI state: unknown flags=unknown page=8:ui_title_menu_view phase=2 layers=5/0 world=0 '
+                  'item=unknown menu=- focus=itm_continue#0 text="Continue|Continue" dialog=none')
+TITLE_NEWGAME = ('UI state: unknown flags=unknown page=8:ui_title_menu_view phase=2 layers=5/0 world=0 '
+                 'item=unknown menu=- focus=itm_new_game#1 text="New Game|New Game" dialog=none')
+TITLE_LOAD = ('UI state: unknown flags=unknown page=8:ui_title_menu_view phase=2 layers=5/0 world=0 '
+              'item=unknown menu=- focus=itm_load_game#2 text="Load Game|Load Game" dialog=none')
+DIALOG_START_CANCEL = ('UI state: unknown flags=unknown page=8:ui_title_menu_view phase=2 layers=5/0 world=0 '
+                       'item=unknown menu=- focus=itm_title_dialog_cancel#1 text="Cancel" '
+                       'dialog=dlg_start_new_game dialogtext="Start a new game?|OK|Cancel"')
+DIALOG_START_OK = ('UI state: unknown flags=unknown page=8:ui_title_menu_view phase=2 layers=5/0 world=0 '
+                   'item=unknown menu=- focus=itm_title_dialog_ok#0 text="OK" '
+                   'dialog=dlg_start_new_game dialogtext="Start a new game?|OK|Cancel"')
+DIALOG_START_MESSAGE = ('UI state: unknown flags=unknown page=8:ui_title_menu_view phase=2 layers=5/0 world=0 '
+                        'item=unknown menu=- focus=itm_title_dialog_message#0 text="Start a new game?" '
+                        'dialog=dlg_start_new_game dialogtext="Start a new game?|OK|Cancel"')
+DIFFICULTY = ('UI state: unknown flags=unknown page=8:ui_title_menu_view phase=2 layers=5/0 world=0 '
+              'item=unknown menu=- focus=itm_difficulty_normal#2 text="Normal" dialog=none')
+DIALOG_CONFIRM_CANCEL = ('UI state: unknown flags=unknown page=8:ui_title_menu_view phase=2 layers=5/0 world=0 '
+                         'item=unknown menu=- focus=itm_difficulty_dialog_cancel#1 text="Cancel" '
+                         'dialog=dlg_difficulty_confirm dialogtext="Start on Normal?|OK|Cancel"')
+DIALOG_CONFIRM_OK = ('UI state: unknown flags=unknown page=8:ui_title_menu_view phase=2 layers=5/0 world=0 '
+                     'item=unknown menu=- focus=itm_difficulty_dialog_ok#0 text="OK" '
+                     'dialog=dlg_difficulty_confirm dialogtext="Start on Normal?|OK|Cancel"')
+TEXT_SIZE = ('UI state: unknown flags=unknown page=8:ui_title_menu_view phase=2 layers=5/0 world=0 '
+             'item=unknown menu=- focus=itm_font_size_normal#0 text="Normal" dialog=none')
+UI_UNKNOWN = 'UI state: unknown flags=unknown page=unknown world=0 item=unknown'
+
 
 def status_line(directive=None):
     line = 'TITLEFLOW status: phase=waiting session=1 nonce=0 leader=0 owner_seen=0 on_title=1 in_world=0 peers=1 ready=0'
@@ -39,12 +68,22 @@ def status_line(directive=None):
 
 def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, refuse=True, refusal=REFUSE,
                     release_load=True, world_entry=True, preset='friends', story_save='on', cargo='on', stale_observation=False,
-                    newgame=False, ng_accept=True, ng_same=True, ng_lock=True, ng_world=True):
-    """A fake title screen and server. Mutants switch one keyword argument off."""
+                    newgame=False, ng_accept=True, ng_same=True, ng_lock=True, ng_world=True,
+                    start_dialog=True, difficulty_confirm=True, dialog_default='cancel', unknown_dialog_focus=False,
+                    break_after=None, row_name=True):
+    """A fake title screen and server. Mutants switch one keyword argument off.
+
+    The New Game panels follow titleflow_ui.stage_plan: the plain title, the start dialog, the difficulty list, the
+    difficulty confirm, the text-size list, then the accept. `dialog_default` is the focused button on both dialogs
+    ('cancel' is the game's last-button default); `break_after` replaces the screen after that new stage with an
+    unreadable one, so the smoke must stop before the next input.
+    """
     w = World()
     w.ui_state = start_state
+    if newgame and start_state == TITLE:
+        w.ui_states[0] = TITLE_CONTINUE
     state = {'gated': False, 'allowed': False}
-    ng = {'accepted': False, 'reads': 0}
+    ng = {'accepted': False, 'reads': 0, 'stage': 'continue'}
 
     def launch(w, slot, args):
         if gate_installed:
@@ -64,7 +103,7 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
         directive = 'allow_load#2(Host Sam)' if state['allowed'] else 'gate_load#1(Host Sam)' if state['gated'] else None
         if slot not in observers:
             observation = 'ng_observe=0 ng_instance=0 ng_accept=0 ng_world=0'
-        elif slot == 1 and w.ui_state == WORLD and not stale_observation:
+        elif slot == 1 and w.ui(slot) == WORLD and not stale_observation:
             observation = 'ng_observe=1 ng_instance=0 ng_instance_why=world loaded ng_accept=0 ng_world=0'
         else:
             observation = 'ng_observe=1 ng_instance=1 ng_this=0x10000 ng_ticks=3 ng_age_ms=1'
@@ -76,6 +115,7 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
                 ng['reads'] += 1
                 if ng_world and ng['reads'] >= 2:
                     observation += ' ng_world=1 ng_flow_ms=800'
+                    w.ui_states[0] = WORLD
             else:
                 observation += ' ng_accept=0 ng_world=0'
         w.log(slot, status_line(directive) + ' ' + observation)
@@ -95,11 +135,61 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
                 w.ui_state = WORLD
         return ''
 
+    def focused_ok(state):
+        return 'focus=itm_title_dialog_ok' in state or 'focus=itm_difficulty_dialog_ok' in state
+
     def pad(w, slot, args):
         text = ' '.join(args)
         if newgame and slot == 0:
-            if 'tap DOWN' in text:      # the title's New Game row: the native accept and its fade follow
-                ng['accepted'] = True
+            stage = ng['stage']
+            if 'tap DOWN' in text:
+                if stage == 'continue':
+                    ng['stage'] = 'newgame'
+                    w.ui_states[0] = TITLE_NEWGAME if row_name else TITLE_NEWGAME.replace(
+                        'focus=itm_new_game#1 text="New Game|New Game"', 'focus=lst_item#1 text="Item 2"')
+                elif stage == 'newgame':
+                    ng['stage'] = 'load'
+                    w.ui_states[0] = TITLE_LOAD
+            elif 'tap LEFT' in text:
+                if stage == 'start_dialog':
+                    w.ui_states[0] = DIALOG_START_OK
+                elif stage == 'confirm':
+                    w.ui_states[0] = DIALOG_CONFIRM_OK
+            elif 'tap ENTER' in text:
+                if stage == 'newgame':
+                    if start_dialog:
+                        ng['stage'] = 'start_dialog'
+                        w.ui_states[0] = (DIALOG_START_MESSAGE if unknown_dialog_focus else
+                                          DIALOG_START_OK if dialog_default == 'ok' else DIALOG_START_CANCEL)
+                    else:
+                        ng['stage'] = 'difficulty'
+                        w.ui_states[0] = DIFFICULTY
+                elif stage == 'start_dialog':
+                    if unknown_dialog_focus:
+                        pass                        # ENTER on a message-only focus is not an OK
+                    elif focused_ok(w.ui_states[0]):
+                        ng['stage'] = 'difficulty'
+                        w.ui_states[0] = DIFFICULTY
+                    else:
+                        ng['stage'] = 'newgame'     # ENTER on a focused Cancel cancels the dialog
+                        w.ui_states[0] = TITLE_NEWGAME
+                elif stage == 'difficulty':
+                    if difficulty_confirm:
+                        ng['stage'] = 'confirm'
+                        w.ui_states[0] = DIALOG_CONFIRM_OK if dialog_default == 'ok' else DIALOG_CONFIRM_CANCEL
+                    else:
+                        ng['stage'] = 'text_size'
+                        w.ui_states[0] = TEXT_SIZE
+                elif stage == 'confirm':
+                    if focused_ok(w.ui_states[0]):
+                        ng['stage'] = 'text_size'
+                        w.ui_states[0] = TEXT_SIZE
+                elif stage == 'text_size':
+                    ng['accepted'] = ng_accept
+                    ng['stage'] = 'starting'
+                    w.ui_states[0] = LOADING
+            if break_after and ng['stage'] == break_after:
+                w.ui_states[0] = UI_UNKNOWN
             return ''
         if slot != 1 or 'tap ENTER' not in text:
             return ''
@@ -140,7 +230,10 @@ NEWGAME_CHECKS = ['server_friends', 'story_save_on', 'cargo_on', 'on_title_s0', 
                   'gate_installed_s1', 'host_coord_on_title', 'guest_coord_on_title', 'title_menu_instance_s0',
                   'title_menu_instance_s1', 'title_observe_before_s0', 'title_no_accept_before_s0', 'title_instance_before_s0',
                   'title_observe_before_s1', 'title_no_accept_before_s1', 'title_instance_before_s1',
-                  'newgame_accept', 'newgame_start_type',
+                  'newgame_title_continue', 'newgame_stage_title_continue', 'newgame_stage_title_row_1',
+                  'newgame_row_selected', 'newgame_stage_dialog', 'newgame_start_dialog', 'newgame_stage_dialog_ok',
+                  'newgame_difficulty_seen', 'newgame_stage_difficulty_accept', 'newgame_stage_confirm_ok',
+                  'newgame_text_size_seen', 'newgame_accept', 'newgame_start_type',
                   'newgame_same_instance', 'newgame_lock_seen', 'newgame_world', 'newgame_flow_ms',
                   'newgame_lock_seen_final', 'guest_no_newgame_accept', 'guest_still_on_title',
                   'title_observation_disarmed_s0', 'title_observation_disarmed_s1', 'alive', 'crash_records_clean',
@@ -169,7 +262,52 @@ def titleflow_commands(world):
 
 
 def pads(world):
-    return [call for call in world.calls if call[0] == 'pad']
+    """Every pad.script sent. Both pad_done and the staged flow's press reach the game through a ds('pad', ...) call,
+    so that call is the one record per script (the fake's own ('pad', ...) marker would double it)."""
+    return [('pad', call[1], call[2][1:]) for call in world.calls
+            if call[0] == 'ds' and call[2] and call[2][0] == 'pad']
+
+
+def pad_text(call):
+    return ' '.join(call[2])
+
+
+class TitleflowUi(unittest.TestCase):
+    """The pure reader the staged flow judges with (tools/dskit/kit/titleflow_ui.py)."""
+
+    def test_live_title_line_parses_focus_and_dialog(self):
+        ui = titleflow_ui.parse_ui(TITLE_CONTINUE)
+        self.assertEqual((ui.page_id, ui.page_name), (8, 'ui_title_menu_view'))
+        self.assertEqual((ui.focus_name, ui.focus_index, ui.focus_text), ('itm_continue', 0, 'Continue|Continue'))
+        self.assertEqual(ui.dialog_name, 'none')
+        self.assertTrue(titleflow_ui.title_continue(ui))
+        self.assertFalse(titleflow_ui.title_row(ui, 1))
+        self.assertEqual(titleflow_ui.stage_of(TITLE_CONTINUE), 'title')
+
+    def test_rows_dialogs_and_panels_are_classified(self):
+        self.assertTrue(titleflow_ui.title_row(titleflow_ui.parse_ui(TITLE_NEWGAME), 1))
+        # A generic element name is still the New Game row by its list index (the static row order).
+        generic = TITLE_NEWGAME.replace('focus=itm_new_game#1 text="New Game|New Game"',
+                                        'focus=lst_item#1 text="Item 2"')
+        self.assertTrue(titleflow_ui.title_row(titleflow_ui.parse_ui(generic), 1))
+        self.assertEqual(titleflow_ui.stage_of(DIALOG_START_CANCEL), 'dialog')
+        self.assertEqual(titleflow_ui.stage_of(DIFFICULTY), 'difficulty')
+        self.assertEqual(titleflow_ui.stage_of(TEXT_SIZE), 'fontsize')
+        self.assertEqual(titleflow_ui.stage_of(WORLD), 'world')
+        self.assertEqual(titleflow_ui.stage_of(UI_UNKNOWN), 'unknown')
+
+    def test_dialog_button_focus_is_read_from_the_focused_tag_only(self):
+        self.assertEqual(titleflow_ui.button_kind(titleflow_ui.parse_ui(DIALOG_START_CANCEL)), 'cancel')
+        self.assertEqual(titleflow_ui.button_kind(titleflow_ui.parse_ui(DIALOG_START_OK)), 'ok')
+        # The message says "Start a new game?" but the other button's OK/Start words must not make it an OK focus.
+        self.assertEqual(titleflow_ui.button_kind(titleflow_ui.parse_ui(DIALOG_START_MESSAGE)), 'unknown')
+
+    def test_stage_plan_has_the_static_panel_order(self):
+        stages = titleflow_ui.stage_plan(1)
+        self.assertEqual([s['stage'] for s in stages],
+                         ['title_continue', 'title_row', 'dialog', 'dialog_ok', 'difficulty', 'confirm_ok', 'text_size'])
+        self.assertIn('confirm', ' '.join(s['expect'] for s in stages).lower())
+        self.assertEqual(sum('tap ENTER' in s['input'] for s in stages), 5)
 
 
 class Plan(unittest.TestCase):
@@ -195,12 +333,20 @@ class Plan(unittest.TestCase):
         self.assertIn("'guest_in_world_after_allow'", plan['assertions'])
         self.assertNotIn('newgame', plan)   # the New Game mode is opt-in and its evidence plan is absent by default
 
-    def test_newgame_plan_lists_the_normal_pad_press(self):
-        code, plan = dry({'TITLEFLOW_NEWGAME': '1', 'TITLEFLOW_NEWGAME_ROW': '2'})
+    def test_newgame_plan_lists_the_staged_press(self):
+        code, plan = dry({'TITLEFLOW_NEWGAME': '1', 'TITLEFLOW_NEWGAME_ROW': '1'})
         self.assertEqual(code, 0, plan)
-        self.assertEqual(plan['newgame']['row'], 2)
-        self.assertIn('tap DOWN', plan['newgame']['pad'])
-        self.assertEqual(plan['newgame']['pad'].count('tap ENTER'), 4)   # the row, the dialog, difficulty, font size
+        self.assertEqual(plan['newgame']['row'], 1)
+        stages = plan['newgame']['stages']
+        self.assertEqual([s['stage'] for s in stages],
+                         ['title_continue', 'title_row', 'dialog', 'dialog_ok', 'difficulty', 'confirm_ok', 'text_size'])
+        inputs = ' | '.join(s['input'] for s in stages)
+        self.assertIn('tap DOWN x1', inputs)
+        # Five ENTERs in all after the DOWN: the row, the start dialog OK, the difficulty accept, the difficulty confirm
+        # OK and the text-size accept.
+        self.assertEqual(sum('tap ENTER' in s['input'] for s in stages), 5)
+        self.assertTrue(all(s['expect'] for s in stages))
+        self.assertNotIn('pad', plan['newgame'])          # no blind token list any more
         self.assertIn("'newgame_accept'", plan['assertions'])
         self.assertIn("'newgame_world'", plan['assertions'])
         self.assertNotIn("'titleflow', 'newgame'", ' | '.join(plan['commands']))
@@ -291,23 +437,69 @@ class Scenario(unittest.TestCase):
         self.assertIs(report.get('saves_unchanged'), False)
 
     # TITLEFLOW_NEWGAME=1: a normal pad New Game observed on s0. The guest presses nothing.
-    def test_newgame_observation_proves_accept_lock_and_world(self):
+    def test_newgame_staged_walk_proves_accept_lock_and_world(self):
         w = titleflow_world(newgame=True)
         report = self.verdict(w, NEWGAME_CHECKS, env={'TITLEFLOW_NEWGAME': '1'})
         # The fake's UI line is the guest's (still on the title); s0's world is the status's ng_world.
-        self.assertTrue(report['newgame_world_status'].find('ng_world=1') >= 0)
-        pressed = [' '.join(c[2]) for c in w.calls if c[0] == 'ds' and c[2][:1] == ('pad',)]
-        self.assertEqual(len(pressed), 1, pressed)                     # one pad script, on s0 only
-        self.assertIn('tap DOWN', pressed[0])
+        self.assertIn('ng_world=1', report['newgame_world_status'])
+        scripts = [pad_text(c) for c in pads(w)]
+        self.assertEqual(sum('tap DOWN' in s for s in scripts), 1)       # one row move
+        self.assertEqual(sum('tap ENTER' in s for s in scripts), 5)      # row, dialog OK, difficulty, confirm OK, accept
+        self.assertEqual(sum('tap LEFT' in s for s in scripts), 2)       # both dialogs open on Cancel here
+        stages = [r['stage'] for r in report['newgame_stages']]
+        for name in ('title_continue', 'title_row_1', 'dialog', 'dialog_ok', 'difficulty_accept', 'confirm_ok',
+                     'text_size_accept_pad'):
+            self.assertIn(name, stages)
         # The lab verbs (titleflow newgame/ready) and the native start are never used.
         self.assertNotIn('titleflow newgame', ' '.join(titleflow_commands(w)))
         self.assertNotIn('titleflow ready', ' '.join(titleflow_commands(w)))
         self.assertTrue(report['newgame_accept_this'] == report['newgame_instances_before']['0'],
                         (report['newgame_accept_this'], report['newgame_instances_before']))
 
-    def test_newgame_without_an_accept_fails(self):
-        self.verdict(titleflow_world(newgame=True, ng_accept=False), NEWGAME_CHECKS,
-                     env={'TITLEFLOW_NEWGAME': '1'}, failing='newgame_accept')
+    def test_newgame_unknown_stage_stops_before_the_next_input(self):
+        w = titleflow_world(newgame=True, break_after='newgame')
+        report, code = run_smoke('titleflow', w, env={'TITLEFLOW_NEWGAME': '1'})
+        self.assertEqual(code, 1)
+        self.assertEqual(report['newgame_failed_stage'], 'title_row_1')
+        self.assertIn('UI state: unknown', report['newgame_last_observation'])
+        scripts = [pad_text(c) for c in pads(w)]
+        self.assertEqual(len(scripts), 1, scripts)                       # only the DOWN; the unknown screen got no ENTER
+        self.assertIn('tap DOWN', scripts[0])
+
+    def test_newgame_accept_timeout_saves_the_last_observation(self):
+        w = titleflow_world(newgame=True, ng_accept=False)
+        report, code = run_smoke('titleflow', w, env={'TITLEFLOW_NEWGAME': '1'})
+        self.assertEqual(code, 1)
+        self.assertEqual(report['newgame_failed_stage'], 'accept')
+        self.assertIs(report.get('newgame_accept'), False)
+        self.assertIn('ng_accept=0', report['newgame_last_status'])
+        self.assertTrue(report['newgame_last_observation'].startswith('UI state:'),
+                        report['newgame_last_observation'])
+        # The text-size panel itself is in the stage log, so a timed-out accept still says which screen it saw.
+        self.assertTrue(any('itm_font_size' in r.get('ui', '') for r in report['newgame_stages']))
+
+    def test_newgame_ok_focused_dialogs_need_no_left_move(self):
+        w = titleflow_world(newgame=True, dialog_default='ok')
+        self.verdict(w, NEWGAME_CHECKS, env={'TITLEFLOW_NEWGAME': '1'})
+        self.assertEqual([s for s in (pad_text(c) for c in pads(w)) if 'tap LEFT' in s], [])
+
+    def test_newgame_unknown_dialog_focus_fails_closed(self):
+        w = titleflow_world(newgame=True, unknown_dialog_focus=True)
+        report, code = run_smoke('titleflow', w, env={'TITLEFLOW_NEWGAME': '1'})
+        self.assertEqual(code, 1)
+        self.assertEqual(report['newgame_failed_stage'], 'dialog_ok')
+        self.assertIn('Start a new game?', report['newgame_last_observation'])
+        scripts = [pad_text(c) for c in pads(w)]
+        self.assertEqual(sum('tap ENTER' in s for s in scripts), 1, scripts)  # no blind ENTER on an unknown focus
+
+    def test_newgame_without_a_start_dialog_still_walks_the_rest(self):
+        checks = [c for c in NEWGAME_CHECKS if c not in ('newgame_stage_dialog_ok', 'newgame_start_dialog')]
+        report = self.verdict(titleflow_world(newgame=True, start_dialog=False), checks,
+                              env={'TITLEFLOW_NEWGAME': '1'})
+        self.assertIs(report.get('newgame_start_dialog'), False)
+
+    def test_newgame_row_with_a_generic_name_is_found_by_index(self):
+        self.verdict(titleflow_world(newgame=True, row_name=False), NEWGAME_CHECKS, env={'TITLEFLOW_NEWGAME': '1'})
 
     def test_newgame_on_another_instance_fails(self):
         self.verdict(titleflow_world(newgame=True, ng_same=False), NEWGAME_CHECKS,

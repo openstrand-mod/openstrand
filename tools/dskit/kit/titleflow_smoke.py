@@ -25,19 +25,30 @@ and passes the detour through the thread-local Bypass:
    `pad.script`, so the game's own Continue call is what the gate lets through (and no synchronized load is triggered).
 
 The default mode starts no New Game (`titleflow ready/newgame` are not used). `TITLEFLOW_NEWGAME=1` is the opt-in native
-New Game observation mode (title-flow.md "Not yet"): both copies arm `titleflow observe on` on the title; s0 selects New
-Game with `pad.script` (row `TITLEFLOW_NEWGAME_ROW`, default 1; `TITLEFLOW_NEWGAME_PAD` overrides the tokens) and the
-smoke polls `titleflow status` while the script runs. It requires `ng_accept=1 ng_start_type=1` on s0 with
-`ng_accept_this` equal to the title instance observed before the press, `ng_lock_seen=1` (the input lock the accept
-takes), then `ng_world=1` (the flow end starts the world). The guest, which presses nothing, must report `ng_accept=0`
-and stay on the title. Both copies disarm at the end. The standard ending stops the games, restores their configs,
-checks fault records, compares the real saves (`saves_unchanged`, the original-save isolation), verifies both copies
-and restores ep1.
+New Game observation mode (title-flow.md "Not yet"): both copies arm `titleflow observe on` on the title, then s0 walks
+the game's own New Game panels **one input at a time**. After every `pad.script` it reads the actual UI state (page,
+focused row and its text, open dialog) and only sends the next input when the observation is a stage the static panel
+path expects. The path (build 13300582; partner notes and OpenStrand's pinned `mod/titleflow.h`):
+title row -> the "start a new game?" dialog -> its OK -> difficulty list -> difficulty accept -> the difficulty's
+confirm OK -> text-size list -> text-size accept (`OnPressAcceptFontSize` 0x3279dd0, the native New Game start). That
+is five ENTERs after the DOWN (the row itself, then four more). The four-press run did not observe the native accept. Each
+observation is kept in `newgame_stages`; the last UI line and `titleflow status` are saved even when a stage or the
+accept times out. An unknown stage fails closed: no further input is sent.
 
-Not proven here: the live detour install, the refusal and the released load have not been run from this kit (game-free
-plan and fake-game tests only); the default row/pad of the New Game mode (static RE only; tune live); synchronized New
-Game; the host's release reaching a guest that does not run the coordinator's own authorized load. Port: 48023; the
-server's own loopback port pair.
+It requires `ng_accept=1 ng_start_type=1` on s0 with `ng_accept_this` equal to the title instance observed before the
+press, `ng_lock_seen=1` (the input lock the accept takes), then `ng_world=1` (the flow end starts the world). The guest,
+which presses nothing, must report `ng_accept=0` and stay on the title. Both copies disarm at the end. The standard
+ending stops the games, restores their configs, checks fault records, compares the real saves (`saves_unchanged`, the
+original-save isolation), verifies both copies and restores ep1.
+
+Tuning: `TITLEFLOW_NEWGAME_ROW` (default 1), `TITLEFLOW_NEWGAME_STEP_SECONDS` (default 25 per stage),
+`TITLEFLOW_NEWGAME_DIALOG_TRIES` (default 2 focus moves) and `TITLEFLOW_NEWGAME_DIALOG_KEY` (default LEFT; the game's
+dialogs focus the last button, so an OK is reached from a Cancel focus by moving left).
+
+Not proven here: the live staged walk, the live detour install, the refusal and the released load have not been run from
+this kit (game-free plan and fake-game tests only); the exact dialog button names are read live and reported; the row and
+panel order are static RE only; synchronized New Game; the host's release reaching a guest that does not run the
+coordinator's own authorized load. Port: 48023; the server's own loopback port pair.
 """
 from feature_smoke import entry
 import os
@@ -45,24 +56,19 @@ import re
 import sys
 import traceback
 
-
-def newgame_pad(row, raw=''):
-    """The tokens of a normal New Game on the title menu (row 0 Continue, row 1 New Game, row 2 Load Game: the
-    Title_Continue/Title_NewGame/Title_LoadGame data table). The confirm dialog's OK, the difficulty accept and the
-    font-size accept are the three ENTERs after the row; TITLEFLOW_NEWGAME_PAD overrides them (';' separated)."""
-    raw = raw.strip()
-    if raw:
-        return [t.strip() for t in raw.split(';') if t.strip()]
-    return ['wait 800'] + ['tap DOWN', 'wait 700'] * row + ['tap ENTER', 'wait 1500', 'tap ENTER', 'wait 1500',
-                                                             'tap ENTER', 'wait 1500', 'tap ENTER', 'wait 2000']
+from titleflow_ui import (button_kind, focus_id, parse_ui, stage_of, stage_plan, title_continue,
+                          title_row)
 
 
 def newgame_plan():
-    """The optional mode's dry plan (game-free): read before the rest of this module runs on --dry."""
+    """The optional mode's dry plan (game-free): read before the rest of this module runs on --dry.
+
+    The plan is the staged walk in titleflow_ui.stage_plan: one input per stage, the actual UI observation reported
+    after each, and no input after an observation that is not an expected stage."""
     if os.environ.get('TITLEFLOW_NEWGAME') != '1':
         return {}
     row = int(os.environ.get('TITLEFLOW_NEWGAME_ROW', '1') or 1)
-    return {'newgame': {'row': row, 'pad': newgame_pad(row, os.environ.get('TITLEFLOW_NEWGAME_PAD', '')),
+    return {'newgame': {'row': row, 'stages': stage_plan(row),
                         'proves': 'the native New Game accept (start type 1 on the observed title instance), the input '
                                   'lock it takes, and the world the flow end starts'}}
 
@@ -78,7 +84,9 @@ TITLE_ROW = int(os.environ.get('TITLEFLOW_TITLE_ROW', '0') or 0)
 OBSERVE = os.environ.get('TITLEFLOW_OBSERVE') == '1'
 NEWGAME = os.environ.get('TITLEFLOW_NEWGAME') == '1'   # a normal pad New Game on s0 instead of the Continue gate
 NEWGAME_ROW = int(os.environ.get('TITLEFLOW_NEWGAME_ROW', '1') or 1)
-NG_PAD = newgame_pad(NEWGAME_ROW, os.environ.get('TITLEFLOW_NEWGAME_PAD', ''))
+NG_STEP_TIMEOUT = float(os.environ.get('TITLEFLOW_NEWGAME_STEP_SECONDS', '25'))
+NG_DIALOG_TRIES = int(os.environ.get('TITLEFLOW_NEWGAME_DIALOG_TRIES', '2') or 2)
+NG_DIALOG_KEY = (os.environ.get('TITLEFLOW_NEWGAME_DIALOG_KEY', 'LEFT') or 'LEFT').strip().upper()
 RELEASE = os.environ.get('TITLEFLOW_RELEASE', 'continue')   # continue (the supported release) or any (pad-allowed)
 TITLE_TIMEOUT = float(os.environ.get('TITLEFLOW_TITLE_SECONDS', '300'))
 WORLD_TIMEOUT = float(os.environ.get('TITLEFLOW_WORLD_SECONDS', '300'))
@@ -156,58 +164,230 @@ def wait_log(slot, pattern, timeout, mark=0):
     return until(lambda: pattern.search(log(slot)[mark:]), timeout)
 
 
+class StagedNewGame:
+    """One input per stage, with the actual UI observation and the last one saved on every timeout.
+
+    The flow never sends the next input from a blind plan: each `press` first waits for its pad script to finish and
+    then for the expected screen. A timeout or an unrecognized screen records the last UI/status and raises before the
+    next input.
+    """
+
+    def __init__(self):
+        self.stages = []
+        self.last_ui = ''
+        self.last_status = ''
+        self.seen_lock = False
+        report['newgame_stages'] = self.stages
+
+    def note(self, stage, state='', **extra):
+        record = {'stage': stage}
+        if state:
+            record['ui'] = state[:700]
+        record.update(extra)
+        self.stages.append(record)
+        report['newgame_stages'] = self.stages
+        if state:
+            self.last_ui = state
+            report['newgame_last_observation'] = state[:900]
+        return record
+
+    def status(self, timeout=8):
+        line = read_status(0, timeout=timeout)
+        if line:
+            self.last_status = line
+            report['newgame_last_status'] = line[:900]
+            if 'ng_lock_seen=1' in line:
+                self.seen_lock = True
+        return line
+
+    def fresh_ui(self):
+        try:
+            return live.ui(0, timeout=3)
+        except Exception:
+            return ''
+
+    def fail(self, stage, why, state=''):
+        # Save the freshest observation before anything raises: a timed-out flow must still leave the screen it saw.
+        state = state or self.fresh_ui() or self.last_ui
+        self.note('failed_' + stage, state, why=why)
+        report['newgame_failed_stage'] = stage
+        report['newgame_failure'] = why
+        check('newgame_stage_' + stage, False)
+        raise RuntimeError('newgame_' + stage)
+
+    def wait(self, stage, predicate, timeout):
+        state = live.wait_ui(0, predicate, timeout)
+        if not state:
+            self.fail(stage, f'{stage}: no expected UI within {timeout} s')
+        self.note(stage, state)
+        check('newgame_stage_' + stage, True)
+        return state
+
+    def run_pad(self, stage, script):
+        """Run one pad script and fail closed when the mod did not finish (or refused) it."""
+        result = live.pad_done(0, script, timeout=15)
+        self.note(stage + '_pad', pad=' '.join(script), result=result or '')
+        if not result or result.startswith('no PAD') or 'FAILED' in result or 'refused' in result:
+            self.fail(stage, f'the pad script did not run: {result}', self.fresh_ui())
+        return result
+
+    def press(self, tokens, stage, predicate, timeout):
+        self.run_pad(stage, ['wait 120'] + list(tokens))
+        return self.wait(stage, predicate, timeout)
+
+    def dialog_ok(self, stage, after):
+        """Press the dialog's OK, moving off a focused Cancel/No first (the game's dialogs start on the last button).
+
+        Unknown button text fails closed: the last observation is the evidence needed to tune the next run.
+        """
+        state = self.last_ui
+        tries = 0
+        while True:
+            ui = parse_ui(state)
+            kind = button_kind(ui)
+            self.note(stage + '_focus', state or self.last_ui, button=kind)
+            if kind == 'ok':
+                return self.press(['tap ENTER', 'wait 400'], stage, after, NG_STEP_TIMEOUT)
+            if kind == 'unknown':
+                shown = f'focus={ui.focus_name or "?"} text="{ui.focus_text}"' if ui else 'no readable UI line'
+                self.fail(stage, f'the dialog focus is not an OK/Cancel button ({shown})', state or self.last_ui)
+            if tries >= NG_DIALOG_TRIES:
+                self.fail(stage, f'the dialog focus stayed {kind} after {tries} {NG_DIALOG_KEY} press(es)',
+                          state or self.last_ui)
+            previous = focus_id(ui)
+            state = self.press([f'tap {NG_DIALOG_KEY}', 'wait 300'], f'{stage}_move_{tries + 1}',
+                               lambda s, previous=previous: (stage_of(s) == 'dialog' and parse_ui(s) is not None
+                                                             and focus_id(parse_ui(s)) != previous),
+                               NG_STEP_TIMEOUT)
+            tries += 1
+
+    def finish(self):
+        report['newgame_last_observation'] = self.last_ui[:900] if self.last_ui else '(no UI line)'
+        report['newgame_last_status'] = self.last_status[:900] if self.last_status else '(no status line)'
+        report['newgame_stages'] = self.stages
+
+
+def _changed(previous, state):
+    ui, old = parse_ui(state), parse_ui(previous)
+    return ui is not None and (old is None or ui.focus_id != old.focus_id)
+
+
+def _after_title_move(previous):
+    """The plain title after a UP/DOWN: a different focused row, still the title, no dialog."""
+    def predicate(state):
+        if not _changed(previous, state):
+            return False
+        ui = parse_ui(state)
+        return bool(ui and ui.title_page and not ui.dialog_open and ui.focus_known and ui.focus_text
+                    and stage_of(state) == 'title')
+    return predicate
+
+
+def _after_stage(previous, *expected):
+    def predicate(state):
+        return _changed(previous, state) and stage_of(state) in expected
+    return predicate
+
+
 def run_newgame():
     """TITLEFLOW_NEWGAME=1: a normal pad New Game on s0 while both title instances are observed (no lab verb).
 
-    `pad.script` runs over the game's own ticks, so the status polls below happen while it plays; the accept's input
-    lock is short, hence the latch (`ng_lock_seen`) is read on every poll. The guest pressed nothing and must not
-    report an accept. Nothing here calls or replays the native start.
+    The game's own panels are walked one input at a time (titleflow_ui.stage_plan); the UI line is read after each
+    input and an unknown screen fails closed. `pad.script` runs over the game's own ticks, so the status polls below
+    happen between inputs; the accept's input lock is short, hence the latch (`ng_lock_seen`) is read on every poll.
+    The guest presses nothing and must not report an accept. Nothing here calls or replays the native start.
     """
-    seen_lock = [False]
-    pre = {}
-    for slot in (0, 1):
-        line = wait_status(slot, 'ng_observe=1 ng_instance=1', 20)
-        live.require(f'title_observe_before_s{slot}', line)
-        live.require(f'title_no_accept_before_s{slot}', 'ng_accept=0' in (line or ''))
-        m = re.search(r'ng_this=(0x[0-9a-f]+)', line or '')
-        live.require(f'title_instance_before_s{slot}', m)
-        pre[slot] = m.group(1) if m else ''
-    report['newgame_instances_before'] = {str(k): v for k, v in pre.items()}
-    ds(0, 'pad', *NG_PAD)                     # ds.py writes pad.script and returns; the mod plays it over its ticks
-    report['newgame_pad'] = ' '.join(NG_PAD)
-    def accepted():
-        line = read_status(0)
-        if 'ng_lock_seen=1' in line:
-            seen_lock[0] = True
-        return line if 'ng_accept=1' in line else None
-    accept = until(accepted, NEWGAME_TIMEOUT, .2)
-    report['newgame_accept_status'] = (accept or '')[:400]
-    live.require('newgame_accept', accept)
-    if accept:
+    flow = StagedNewGame()
+    try:
+        pre = {}
+        for slot in (0, 1):
+            line = wait_status(slot, 'ng_observe=1 ng_instance=1', 20)
+            live.require(f'title_observe_before_s{slot}', line)
+            live.require(f'title_no_accept_before_s{slot}', 'ng_accept=0' in (line or ''))
+            m = re.search(r'ng_this=(0x[0-9a-f]+)', line or '')
+            live.require(f'title_instance_before_s{slot}', m)
+            pre[slot] = m.group(1) if m else ''
+        report['newgame_instances_before'] = {str(k): v for k, v in pre.items()}
+
+        # 0. The plain title with Continue focused (live: focus=itm_continue#0 text="Continue|Continue").
+        state = flow.wait('title_continue', lambda s: title_continue(parse_ui(s)), NG_STEP_TIMEOUT)
+        check('newgame_title_continue', True)
+
+        # 1. Move the title list focus to the New Game row, reading the focus after every DOWN.
+        for i in range(1, max(1, NEWGAME_ROW) + 1):
+            previous = state
+            state = flow.press(['tap DOWN', 'wait 350'], f'title_row_{i}', _after_title_move(previous), NG_STEP_TIMEOUT)
+        ui = parse_ui(state)
+        if not title_row(ui, NEWGAME_ROW):
+            flow.fail('title_row', f'the title focus did not reach row {NEWGAME_ROW} (focus={ui.focus_name if ui else "?"} '
+                                   f'text="{ui.focus_text if ui else ""}")', state)
+        check('newgame_row_selected', True)
+        report['newgame_row'] = {'index': ui.focus_index, 'name': ui.focus_name, 'text': ui.focus_text}
+
+        # 2. ENTER on New Game: the "start a new game?" dialog (or, on a build that skips it, the difficulty list).
+        previous = state
+        state = flow.press(['tap ENTER', 'wait 400'], 'dialog', _after_stage(previous, 'dialog', 'difficulty'), NG_STEP_TIMEOUT)
+        report['newgame_start_dialog'] = stage_of(state) == 'dialog'
+        if stage_of(state) == 'dialog':
+            state = flow.dialog_ok('dialog_ok', _after_stage(state, 'difficulty'))
+        else:
+            flow.note('dialog_ok_skipped', state, why='the row ENTER went straight to a list')
+        ui = parse_ui(state)
+        flow.note('difficulty', state, kind=stage_of(state), focus=ui.focus_text)
+        check('newgame_difficulty_seen', True)
+
+        # 3. ENTER accepts the focused difficulty: the difficulty's confirm dialog (kind 2), or the text-size list.
+        previous = state
+        state = flow.press(['tap ENTER', 'wait 400'], 'difficulty_accept', _after_stage(previous, 'dialog', 'fontsize'), NG_STEP_TIMEOUT)
+        if stage_of(state) == 'dialog':
+            state = flow.dialog_ok('confirm_ok', _after_stage(state, 'fontsize'))
+        else:
+            flow.note('confirm_ok_skipped', state, why='the difficulty ENTER went straight to the text-size list')
+        ui = parse_ui(state)
+        flow.note('text_size', state, kind=stage_of(state), focus=ui.focus_text)
+        check('newgame_text_size_seen', True)
+
+        # 4. ENTER accepts the focused text size: the native OnPressAcceptFontSize start (0x3279dd0).
+        flow.run_pad('text_size_accept', ['wait 120', 'tap ENTER', 'wait 400'])
+        flow.note('text_size_accept_ui', flow.fresh_ui() or flow.last_ui)
+
+        def accepted():
+            line = flow.status()
+            return line if 'ng_accept=1' in line else None
+        accept = until(accepted, NEWGAME_TIMEOUT, .2)
+        report['newgame_accept_status'] = (accept or '')[:500]
+        if not accept:
+            check('newgame_accept', False)
+            flow.fail('accept', f'ng_accept=1 did not appear within {NEWGAME_TIMEOUT} s')
+        check('newgame_accept', True)
         m = re.search(r'ng_accept_this=(0x[0-9a-f]+)', accept)
         check('newgame_start_type', 'ng_start_type=1' in accept)
         check('newgame_same_instance', bool(m) and m.group(1) == pre[0] and 'ng_same_instance=1' in accept)
-        check('newgame_lock_seen', seen_lock[0] or 'ng_lock_seen=1' in accept)
+        check('newgame_lock_seen', flow.seen_lock or 'ng_lock_seen=1' in accept)
         report['newgame_accept_this'] = m.group(1) if m else ''
-    def worlded():
-        line = read_status(0)
-        if 'ng_lock_seen=1' in line:
-            seen_lock[0] = True
-        return line if 'ng_world=1' in line else None
-    world = until(worlded, WORLD_TIMEOUT, .5)
-    report['newgame_world_status'] = (world or '')[:400]
-    live.require('newgame_world', world)
-    if world:
+
+        def worlded():
+            line = flow.status()
+            return line if 'ng_world=1' in line else None
+        world = until(worlded, WORLD_TIMEOUT, .5)
+        report['newgame_world_status'] = (world or '')[:500]
+        if not world:
+            check('newgame_world', False)
+            flow.fail('world', f'ng_world=1 did not appear within {WORLD_TIMEOUT} s')
+        check('newgame_world', True)
         check('newgame_flow_ms', bool(re.search(r'ng_flow_ms=\d+', world)))
-        check('newgame_lock_seen_final', seen_lock[0] or 'ng_lock_seen=1' in world)
-    guest = read_status(1)
-    report['newgame_guest_status'] = (guest or '')[:300]
-    check('guest_no_newgame_accept', 'ng_accept=0' in guest)
-    check('guest_still_on_title', title_screen(title_state(1)))
-    for slot in (0, 1):
-        ds(slot, 'cmd', 'puppet.cargo', 'titleflow', 'observe', 'off')
-        check(f'title_observation_disarmed_s{slot}', wait_status(slot, 'ng_observe=0 ng_instance=0', 20))
-    check('alive', live.alive())
+        check('newgame_lock_seen_final', flow.seen_lock or 'ng_lock_seen=1' in world)
+
+        guest = read_status(1)
+        report['newgame_guest_status'] = (guest or '')[:300]
+        check('guest_no_newgame_accept', 'ng_accept=0' in guest)
+        check('guest_still_on_title', title_screen(title_state(1)))
+        for slot in (0, 1):
+            ds(slot, 'cmd', 'puppet.cargo', 'titleflow', 'observe', 'off')
+            check(f'title_observation_disarmed_s{slot}', wait_status(slot, 'ng_observe=0 ng_instance=0', 20))
+        check('alive', live.alive())
+    finally:
+        flow.finish()
 
 
 try:
