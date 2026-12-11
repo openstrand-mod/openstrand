@@ -75,6 +75,17 @@ class Pads(unittest.TestCase):
             self.assertFalse(H.resin_item(*focus))
             self.assertFalse(H.locker_action(*focus))
 
+    def test_classify_cargo_actions_separates_carried_back_from_locker_and_other(self):
+        # A locker-section Resins (40) action loop lacks Place in Private Locker -> classified locker / non-storable.
+        self.assertEqual(H.classify_cargo_actions(['Attach to Suit', 'Carry by Hand', 'Load onto Truck', 'Offload']), 'locker')
+        self.assertEqual(H.classify_cargo_actions(['Carry on Back', 'Attach to Suit', 'Carry by Hand', 'Load onto Truck']), 'locker')
+        # Carried on back: offers Place in Private Locker and omits Carry on Back (with or without truck in range).
+        self.assertEqual(H.classify_cargo_actions(['Attach to Suit', 'Carry by Hand', 'Place in Private Locker', 'Offload']), 'carried_back')
+        self.assertEqual(H.classify_cargo_actions(['Attach to Suit', 'Carry by Hand', 'Load onto Truck', 'Place in Private Locker', 'Offload']), 'carried_back')
+        # Truck / suit / hand cargo: offers both Carry on Back and Place in Private Locker.
+        self.assertEqual(H.classify_cargo_actions(['Carry on Back', 'Attach to Suit', 'Carry by Hand', 'Place in Private Locker', 'Offload']), 'other_storable')
+        self.assertEqual(H.classify_cargo_actions([]), 'unknown')
+
     def test_the_environment_overrides_and_empty_disables_a_pad(self):
         self.assertEqual(H.pad_script('SHELFMOVES_LOCKER_PAD', {'SHELFMOVES_LOCKER_PAD': 'tap ESC;wait 100'}),
                          ['tap ESC', 'wait 100'])
@@ -118,6 +129,266 @@ class Readers(unittest.TestCase):
         key = lambda r: (r['construction'], r['slot'], r['family'], r['hash'], r['at'])
         self.assertEqual([key(r) for r in H.parse_posts(a)[0]], [key(r) for r in H.parse_posts(b)[0]])
         self.assertNotEqual(H.parse_posts(a)[1]['named'], 2)
+
+
+class FakeLockerMenu:
+    """In-memory fake of the native terminal first page + Private Locker (`menu=Baggage`) UI and pad runner."""
+    FIRST_MENU = (
+        ('Take on Orders', 1),
+        ('Make Delivery', 2),
+        ('Claim Materials', 3),
+        ('Recycle', 4),
+        ('Entrust Cargo for Delivery', 5),
+        ('Share Locker', 6),
+        ('Place items into, or remove them from, a private locker.|Privat', 7),
+        ('Garage', 8),
+    )
+
+    def __init__(self, items, *, list_end='confirm', popup_wrap=True, after_select='list',
+                 has_locker_menu=True, recycle_index_cap=None, dialog='none', first_menu_dialog='none'):
+        # items: list of dicts {label, index, actions, row (default itm_baggage_menu_list_item)}
+        self.items = [dict(row='itm_baggage_menu_list_item', **it) for it in items]
+        self.list_end = list_end          # 'confirm' | 'wrap' | 'stuck'
+        self.popup_wrap = popup_wrap
+        self.after_select = after_select  # 'list' | 'confirm' | 'dialog'
+        self.first_menu = list(self.FIRST_MENU if has_locker_menu else self.FIRST_MENU[:6])
+        self.recycle_index_cap = recycle_index_cap
+        self.dialog = dialog
+        self.first_menu_dialog = first_menu_dialog
+        self.screen = 'first'             # 'first' | 'baggage' | 'popup' | 'confirm'
+        self.pos = 0
+        self.popup_pos = 0
+        self.pad_calls = []
+        self.executed = []                # (item_pos, item_index, item_label, action_label)
+        self.confirmed = False
+
+    def _item_index(self, pos):
+        idx = self.items[pos].get('index', pos)
+        if self.recycle_index_cap is not None and idx > self.recycle_index_cap:
+            return self.recycle_index_cap
+        return idx
+
+    def read_ui(self):
+        base = 'UI state: menu flags=TerminalOperation page=0:ui_device_menu_view phase=0 layers=3/0 world=1 item=unknown '
+        if self.screen == 'first':
+            text, idx = self.first_menu[self.pos]
+            return base + f'menu=Delivery focus=itm_delivery_first_menu#{idx} text="{text}" dialog={self.first_menu_dialog}'
+        if self.screen == 'confirm':
+            return base + f'menu=Baggage focus=item_baggage_menu_list_selector_ok#0 text="Confirm" dialog={self.dialog}'
+        if self.screen == 'popup':
+            actions = self.items[self.pos]['actions']
+            act = actions[self.popup_pos]
+            return base + f'menu=Baggage focus=itm_baggage_menu_action_list_item#{self.popup_pos} text="{act}|61.7" dialog={self.dialog}'
+        it = self.items[self.pos]
+        idx = self._item_index(self.pos)
+        label = it['label']
+        return base + f'menu=Baggage focus={it["row"]}#{idx} text="{label}|{label}" dialog={self.dialog}'
+
+    def send_pad(self, lines, timeout=10):
+        self.pad_calls.append(list(lines))
+        for line in lines:
+            if line.startswith('wait '):
+                continue
+            if line == H.CONFIRM:
+                if self.screen == 'baggage':
+                    self.confirmed = True
+                continue
+            if line == 'tap DOWN':
+                if self.screen == 'first':
+                    self.pos = (self.pos + 1) % len(self.first_menu)
+                elif self.screen == 'baggage':
+                    if self.pos + 1 < len(self.items):
+                        self.pos += 1
+                    elif self.list_end == 'confirm':
+                        self.screen = 'confirm'
+                    elif self.list_end == 'wrap':
+                        self.pos = 0
+                elif self.screen == 'popup':
+                    actions = self.items[self.pos]['actions']
+                    if self.popup_pos + 1 < len(actions):
+                        self.popup_pos += 1
+                    elif self.popup_wrap:
+                        self.popup_pos = 0
+            elif line == 'tap UP':
+                if self.screen == 'confirm':
+                    self.screen = 'baggage'
+                    self.pos = len(self.items) - 1
+                elif self.screen == 'baggage':
+                    if self.pos > 0:
+                        self.pos -= 1
+                    elif self.list_end == 'wrap':
+                        self.pos = len(self.items) - 1
+                elif self.screen == 'popup':
+                    if self.popup_pos > 0:
+                        self.popup_pos -= 1
+            elif line == 'tap ENTER':
+                if self.screen == 'first':
+                    if 'private locker' in self.first_menu[self.pos][0].lower():
+                        self.screen = 'baggage'
+                        self.pos = 0
+                elif self.screen == 'baggage':
+                    self.screen = 'popup'
+                    self.popup_pos = 0
+                elif self.screen == 'popup':
+                    it = self.items[self.pos]
+                    act = it['actions'][self.popup_pos]
+                    self.executed.append((self.pos, self._item_index(self.pos), it['label'], act))
+                    if self.after_select == 'confirm':
+                        self.screen = 'confirm'
+                    elif self.after_select == 'dialog':
+                        self.screen = 'baggage'
+                        self.dialog = 'dlg_error'
+                    else:
+                        self.screen = 'baggage'
+                elif self.screen == 'confirm':
+                    self.confirmed = True
+            elif line == 'tap ESC':
+                if self.screen == 'popup':
+                    self.screen = 'baggage'
+        return 'PAD script finished (ok)'
+
+
+TRACKED_ON_BACK = dict(item=H.RESINS, loc=2, carrier=1)
+LOCKER_ACTIONS_NO_PLACE = ['Attach to Suit', 'Carry by Hand', 'Load onto Truck', 'Offload']
+CARRIED_BACK_ACTIONS = ['Attach to Suit', 'Carry by Hand', 'Load onto Truck', 'Place in Private Locker', 'Offload']
+TRUCK_ACTIONS = ['Carry on Back', 'Attach to Suit', 'Carry by Hand', 'Place in Private Locker', 'Offload']
+
+
+class Staging(unittest.TestCase):
+    def test_skips_locker_resins_row_14_and_stores_carried_resins_confirm_end(self):
+        # Row #14 is Resins (40) with only Attach to Suit / Carry by Hand / Load onto Truck / Offload,
+        # while the carried-on-back Resins (40) crate sits later in the carried section with Place in Private Locker.
+        items = [dict(label=f'Locker Item {i}', index=i, actions=LOCKER_ACTIONS_NO_PLACE) for i in range(14)]
+        items.append(dict(label='Resins (40)', index=14, actions=LOCKER_ACTIONS_NO_PLACE))
+        items.extend(dict(label=f'Carried Item {i}', index=15 + i, actions=CARRIED_BACK_ACTIONS) for i in range(5))
+        items.append(dict(label='Resins (40)', index=20, actions=CARRIED_BACK_ACTIONS))
+        fake = FakeLockerMenu(items, list_end='confirm', popup_wrap=True, after_select='list')
+        candidates, trace = [], []
+        res = H.stage_private_locker_store(fake.read_ui, fake.send_pad, TRACKED_ON_BACK, 1, trace=trace, candidates=candidates)
+        self.assertTrue(res.startswith('PAD script finished'), res)
+        self.assertEqual([(c['index'], c['kind']) for c in candidates], [(14, 'locker'), (20, 'carried_back')])
+        self.assertEqual(fake.executed, [(20, 20, 'Resins (40)', 'Place in Private Locker')])
+        self.assertTrue(fake.confirmed)
+
+    def test_wrapping_list_and_non_wrapping_popup_selects_carried_resins(self):
+        items = [
+            dict(label='Resins (40)', index=2, actions=LOCKER_ACTIONS_NO_PLACE),
+            dict(label='Ladder', index=3, actions=CARRIED_BACK_ACTIONS),
+            dict(label='Resins (40)', index=4, actions=['Attach to Suit', 'Carry by Hand', 'Place in Private Locker', 'Offload']),
+        ]
+        fake = FakeLockerMenu(items, list_end='wrap', popup_wrap=False, after_select='confirm')
+        candidates = []
+        res = H.stage_private_locker_store(fake.read_ui, fake.send_pad, TRACKED_ON_BACK, 1, candidates=candidates)
+        self.assertTrue(res.startswith('PAD script finished'), res)
+        self.assertEqual([c['kind'] for c in candidates], ['locker', 'carried_back'])
+        self.assertEqual(fake.executed, [(2, 4, 'Resins (40)', 'Place in Private Locker')])
+        self.assertTrue(fake.confirmed)
+
+    def test_stuck_bottom_recycled_index_14_does_not_double_count_last_row(self):
+        items = [dict(label=f'Item {i}', index=i, actions=LOCKER_ACTIONS_NO_PLACE) for i in range(18)]
+        items.append(dict(label='Resins (40)', index=18, actions=CARRIED_BACK_ACTIONS))
+        fake = FakeLockerMenu(items, list_end='stuck', recycle_index_cap=14)
+        candidates = []
+        res = H.stage_private_locker_store(fake.read_ui, fake.send_pad, TRACKED_ON_BACK, 1, candidates=candidates)
+        self.assertTrue(res.startswith('PAD script finished'), res)
+        self.assertEqual(len(candidates), 1)
+        self.assertEqual(candidates[0]['kind'], 'carried_back')
+        self.assertEqual(fake.executed, [(18, 14, 'Resins (40)', 'Place in Private Locker')])
+        self.assertTrue(fake.confirmed)
+
+    def test_ignores_truck_or_suit_resins_and_fails_closed_when_only_other_storable_exists(self):
+        # Truck/suit Resins (40) offers Carry on Back + Place in Private Locker -> classified other_storable, not carried_back.
+        items_both = [
+            dict(label='Resins (40)', index=5, actions=TRUCK_ACTIONS),
+            dict(label='Resins (40)', index=12, actions=CARRIED_BACK_ACTIONS),
+        ]
+        fake_both = FakeLockerMenu(items_both, list_end='confirm')
+        candidates = []
+        res = H.stage_private_locker_store(fake_both.read_ui, fake_both.send_pad, TRACKED_ON_BACK, 1, candidates=candidates)
+        self.assertTrue(res.startswith('PAD script finished'), res)
+        self.assertEqual([c['kind'] for c in candidates], ['other_storable', 'carried_back'])
+        self.assertEqual(fake_both.executed, [(1, 12, 'Resins (40)', 'Place in Private Locker')])
+        self.assertTrue(fake_both.confirmed)
+
+        # Without any carried_back row, other_storable alone fails closed with zero actions and zero confirm.
+        fake_only = FakeLockerMenu([dict(label='Resins (40)', index=5, actions=TRUCK_ACTIONS)], list_end='confirm')
+        res = H.stage_private_locker_store(fake_only.read_ui, fake_only.send_pad, TRACKED_ON_BACK, 1)
+        self.assertFalse(res.startswith('PAD script finished'))
+        self.assertIn('other_storable', res)
+        self.assertEqual(fake_only.executed, [])
+        self.assertFalse(fake_only.confirmed)
+
+    def test_fails_closed_when_only_locker_resins_exists_no_move_or_confirm(self):
+        items = [
+            dict(label='Metals (50)', index=0, actions=LOCKER_ACTIONS_NO_PLACE),
+            dict(label='Resins (40)', index=14, actions=LOCKER_ACTIONS_NO_PLACE),
+        ]
+        fake = FakeLockerMenu(items, list_end='confirm')
+        res = H.stage_private_locker_store(fake.read_ui, fake.send_pad, TRACKED_ON_BACK, 1)
+        self.assertFalse(res.startswith('PAD script finished'))
+        self.assertIn('no carried Resins (40)', res)
+        self.assertIn('#14:locker', res)
+        self.assertEqual(fake.executed, [])
+        self.assertFalse(fake.confirmed)
+
+    def test_fails_closed_when_multiple_carried_resins_rows_are_ambiguous(self):
+        items = [
+            dict(label='Resins (40)', index=14, actions=CARRIED_BACK_ACTIONS),
+            dict(label='Resins (40)', index=20, actions=CARRIED_BACK_ACTIONS),
+        ]
+        fake = FakeLockerMenu(items, list_end='confirm')
+        res = H.stage_private_locker_store(fake.read_ui, fake.send_pad, TRACKED_ON_BACK, 1)
+        self.assertFalse(res.startswith('PAD script finished'))
+        self.assertIn('ambiguous', res)
+        self.assertEqual(fake.executed, [])
+        self.assertFalse(fake.confirmed)
+
+    def test_fails_closed_with_zero_pad_input_when_carried_count_or_record_ambiguous(self):
+        cases = (
+            (TRACKED_ON_BACK, 2, 'ambiguous carried Resins (40) count'),
+            (TRACKED_ON_BACK, 0, 'ambiguous carried Resins (40) count'),
+            (dict(item=H.RESINS, loc=2, carrier=7), 1, 'not on s0\'s back'),
+            (dict(item=0x1234, loc=2, carrier=1), 1, 'missing or unreadable'),
+            ({}, 1, 'missing or unreadable'),
+        )
+        for rec, count, expected in cases:
+            with self.subTest(rec=rec, count=count):
+                fake = FakeLockerMenu([dict(label='Resins (40)', index=20, actions=CARRIED_BACK_ACTIONS)])
+                res = H.stage_private_locker_store(fake.read_ui, fake.send_pad, rec, count)
+                self.assertIn(expected, res)
+                self.assertEqual(fake.pad_calls, [])
+                self.assertEqual(fake.executed, [])
+                self.assertFalse(fake.confirmed)
+
+    def test_fails_closed_on_dialog_bound_overflow_missing_menu_or_bad_post_select(self):
+        # Missing Private Locker row on terminal first page: no ENTER into baggage, no move/confirm.
+        no_menu = FakeLockerMenu([dict(label='Resins (40)', index=20, actions=CARRIED_BACK_ACTIONS)], has_locker_menu=False)
+        res = H.stage_private_locker_store(no_menu.read_ui, no_menu.send_pad, TRACKED_ON_BACK, 1)
+        self.assertIn('private locker option was not observed', res)
+        self.assertEqual(no_menu.executed, [])
+        self.assertFalse(no_menu.confirmed)
+
+        # Open dialog blocks scanning immediately.
+        dlg = FakeLockerMenu([dict(label='Resins (40)', index=20, actions=CARRIED_BACK_ACTIONS)], dialog='dlg_notice')
+        res = H.stage_private_locker_store(dlg.read_ui, dlg.send_pad, TRACKED_ON_BACK, 1)
+        self.assertIn('did not open', res)
+        self.assertEqual(dlg.executed, [])
+        self.assertFalse(dlg.confirmed)
+
+        # Cargo list exceeding max_cargo bound fails closed without storing.
+        many = [dict(label=f'Item {i}', index=i, actions=LOCKER_ACTIONS_NO_PLACE) for i in range(10)]
+        many.append(dict(label='Resins (40)', index=10, actions=CARRIED_BACK_ACTIONS))
+        bounded = FakeLockerMenu(many, list_end='confirm')
+        res = H.stage_private_locker_store(bounded.read_ui, bounded.send_pad, TRACKED_ON_BACK, 1, max_cargo=5)
+        self.assertIn('exceeded 5-row scan bound', res)
+        self.assertEqual(bounded.executed, [])
+        self.assertFalse(bounded.confirmed)
+
+        # Dialog opening after selecting Place in Private Locker refuses to click Confirm.
+        bad_after = FakeLockerMenu([dict(label='Resins (40)', index=20, actions=CARRIED_BACK_ACTIONS)], after_select='dialog')
+        res = H.stage_private_locker_store(bad_after.read_ui, bad_after.send_pad, TRACKED_ON_BACK, 1)
+        self.assertIn('did not return', res)
+        self.assertFalse(bad_after.confirmed)
 
 
 class Plan(unittest.TestCase):

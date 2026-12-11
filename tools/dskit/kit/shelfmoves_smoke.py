@@ -15,15 +15,18 @@ Two group-play copies (`group_live.Live`, baseline ep3-28h, `case_ledger` on in 
          new ledger case, `porter`, s0's account; s1's game shows no copy within 40 s.
  verify  `shelfmove verify` (read-only, installs nothing): the three pins of the move and the MULE post's add match this
          image. A mismatch records the reason and skips the hook stages; it never falls back to another address.
- refuse  s0 at the Lake Knot terminal, crate on his back. `shelfmove veto locker` then the private locker store pad
-         (LEDGERSTORAGE_LOCKER_PAD's live sequence: terminal first page DOWN x6, Private Locker; DOWN x20 to the crate in
-         the back's list; ENTER; Down x2 to Place in Private Locker; ENTER; Confirm clicked at 0.234 0.80). Hard: the
-         `SHELFMOVE` counters show a move that touched the private locker and was vetoed; the record still reads loc 2,
-         carrier 1 (on the porter); the ledger's case is still `porter` with s0's account and the same id; the terminal is
-         left and the game is in gameplay again; no `CASES put|take` line names the case.
- store   `shelfmove off`; the same terminal and pad again, with no policy. Hard: the record reads loc 2 with carrier 14
-         (TerminalShelf) or 7 (the online terminal's own carrier), the server says the same case id is `shelf`, s1's game
-         still shows no copy, and there is still at most one new live case.
+ refuse  s0 at the Lake Knot terminal, crate on his back. `shelfmove veto locker` then bounded fail-closed focus staging
+         of Private Locker (`itm_delivery_first_menu` -> Private Locker; read-only scan of the `menu=Baggage` list that
+         inspects every `Resins (40)` row's command popup to separate locker cargo from carried-on-back cargo, fails closed
+         with no store/confirm input if carried identity or carried-section matching is missing or ambiguous, then selects
+         `Place in Private Locker` on the unique carried row and confirms). `SHELFMOVES_LOCKER_PAD` overrides with a raw pad
+         script when explicitly set in the environment. Hard: the `SHELFMOVE` counters show a move that touched the private
+         locker and was vetoed; the record still reads loc 2, carrier 1 (on the porter); the ledger's case is still `porter`
+         with s0's account and the same id; the terminal is left and the game is in gameplay again; no `CASES put|take` line
+         names the case.
+ store   `shelfmove off`; the same terminal and bounded fail-closed staging again, with no policy. Hard: the record reads loc 2
+         with carrier 14 (TerminalShelf) or 7 (the online terminal's own carrier), the server says the same case id is
+         `shelf`, s1's game still shows no copy, and there is still at most one new live case.
  posts   read-only: `wcargo posts near R` on both games names the same MULE-post records (construction id and slot kind,
          item family and hash, place). Then `shelfmove veto mule` installs the MULE box policy (`SHELFMOVE veto on`) and
          `off` removes it; nothing is moved. Driving a MULE post's own menu is marked a skip unless SHELFMOVES_POST_PAD and
@@ -67,14 +70,41 @@ def pad_script(name, env=os.environ):
     return lines
 
 
+RESINS = 0x0782598d   # 125983117
+MAX_MENU_STEPS = 12
+MAX_CARGO_STEPS = 60
+MAX_ACTION_STEPS = 12
+MAX_TRANSITION_READS = 4
+STUCK_LIMIT = 2
+
+
+def parse_locker_ui(line):
+    """Parse one `UI state:` line inside the native terminal/baggage menu. Returns valid=False when unreadable."""
+    out = dict(valid=False, menu='', row='', index=None, label='', raw_text='', dialog='')
+    if not line or not line.startswith('UI state: menu ') or 'TerminalOperation' not in line:
+        return out
+    m_menu = re.search(r' menu=([^ ]+)', line)
+    m_dialog = re.search(r' dialog=([^ ]+)', line)
+    m_focus = re.search(r' focus=([^# ]+)(?:#(\d+))? text="([^"]*)"', line)
+    if not m_focus:
+        return out
+    raw_text = m_focus[3]
+    out.update(
+        valid=True,
+        menu=m_menu[1] if m_menu else '',
+        row=m_focus[1],
+        index=int(m_focus[2]) if m_focus[2] is not None else None,
+        label=raw_text.split('|', 1)[0].strip().casefold(),
+        raw_text=raw_text,
+        dialog=m_dialog[1] if m_dialog else '',
+    )
+    return out
+
+
 def locker_focus(line):
     """Native terminal focus text, with the menu and action layer kept distinct."""
-    if not line.startswith('UI state: menu ') or 'TerminalOperation' not in line:
-        return '', ''
-    focus = re.search(r' focus=([^# ]+)(?:#\d+)? text="([^"]*)"', line)
-    if not focus:
-        return '', ''
-    return focus[1], focus[2].split('|', 1)[0].strip().casefold()
+    info = parse_locker_ui(line)
+    return (info['row'], info['label']) if info['valid'] else ('', '')
 
 
 def locker_menu(row, label):
@@ -89,13 +119,332 @@ def locker_action(row, label):
     return row == 'itm_baggage_menu_action_list_item' and label == 'place in private locker'
 
 
+def confirm_item(row, label):
+    return row == 'item_baggage_menu_list_selector_ok' and label == 'confirm'
+
+
+def baggage_list_row(row):
+    """Rows the baggage list scan may stand on (items or baggage list headers, never action popups or Confirm)."""
+    return bool(row) and 'baggage_menu' in row and row not in ('itm_baggage_menu_action_list_item', 'item_baggage_menu_list_selector_ok')
+
+
+def classify_cargo_actions(actions):
+    """Classify a cargo row from the complete set of labels in its command popup.
+
+    - 'carried_back': offers 'place in private locker' and omits 'carry on back' (cargo currently on Sam's back).
+    - 'locker': omits 'place in private locker' (already in Private Locker, or non-storable; any move action on a
+      locker item is a Take from Box::Locker and would trip `shelfmove veto locker` on the wrong item).
+    - 'other_storable': offers both 'place in private locker' and 'carry on back' (truck, suit, or hand cargo).
+    - 'unknown': empty or unreadable action list.
+    """
+    labels = {a.strip().casefold() for a in actions if a and a.strip()}
+    if not labels:
+        return 'unknown'
+    if 'place in private locker' not in labels:
+        return 'locker'
+    if 'carry on back' in labels:
+        return 'other_storable'
+    return 'carried_back'
+
+
+def carried_resins_identity_error(tracked_record, carried_resins, expected_item=RESINS):
+    """Fail-closed pre-check before touching the terminal UI: the tracked Resins crate must be the sole carried one on s0."""
+    if not tracked_record or tracked_record.get('item') != expected_item:
+        return 'tracked Resins (40) cargo record is missing or unreadable'
+    if not (tracked_record.get('loc') == 2 and tracked_record.get('carrier') == 1):
+        return 'tracked Resins (40) cargo record is not on s0\'s back (loc=%s carrier=%s)' % (
+            tracked_record.get('loc'), tracked_record.get('carrier'))
+    if carried_resins != 1:
+        return 'ambiguous carried Resins (40) count: expected 1 on s0, read %r' % (carried_resins,)
+    return ''
+
+
+def _pad_ok(result):
+    return isinstance(result, str) and result.startswith('PAD script finished')
+
+
+def stage_private_locker_store(read_ui, send_pad, tracked_record, carried_resins, trace=None, candidates=None,
+                               max_menu=MAX_MENU_STEPS, max_cargo=MAX_CARGO_STEPS, max_actions=MAX_ACTION_STEPS):
+    """Bounded fail-closed staging of `Place in Private Locker` on the unique carried-on-back Resins (40) crate.
+
+    Uses only the existing UI reader (`read_ui`) and pad runner (`send_pad`). Performs a read-only pass across the full
+    `menu=Baggage` list first (inspecting every `Resins (40)` row's action popup with ENTER/ESC, never executing a move),
+    separating locker cargo from carried-on-back cargo. Sends no store or confirm input when identity or section matching
+    is missing, contradictory, incomplete, or ambiguous.
+    """
+    err = carried_resins_identity_error(tracked_record, carried_resins)
+    if err:
+        return err
+
+    def sample():
+        line = read_ui() or ''
+        if trace is not None:
+            trace.append(line[:350])
+        return line, parse_locker_ui(line)
+
+    def send(lines, timeout=10):
+        res = send_pad(lines, timeout)
+        return res, _pad_ok(res)
+
+    def inspect_popup():
+        res, ok = send(['tap ENTER', 'wait 550'], timeout=10)
+        if not ok:
+            return None, '', None, 'pad failed opening cargo action popup: %s' % res
+        info = None
+        for attempt in range(MAX_TRANSITION_READS):
+            _, info = sample()
+            if info['valid'] and info['menu'] == 'Baggage' and info['dialog'] == 'none' and info['row'] == 'itm_baggage_menu_action_list_item':
+                break
+            if attempt + 1 < MAX_TRANSITION_READS and info['valid'] and info['menu'] == 'Baggage' and info['dialog'] == 'none' and info['row'] == 'itm_baggage_menu_list_item':
+                res, ok = send(['wait 350'], timeout=10)
+                if not ok:
+                    return None, '', info, 'pad failed waiting for action popup: %s' % res
+                continue
+            return None, '', info, 'action list did not open for Resins (40)'
+        first_sig = (info['row'], info['index'], info['raw_text'])
+        prev_sig = first_sig
+        actions = [info['label']]
+        unchanged = 0
+        ended = ''
+        for _ in range(max_actions):
+            res, ok = send(['tap DOWN', 'wait 180'], timeout=10)
+            if not ok:
+                return None, '', info, 'pad failed stepping action popup: %s' % res
+            _, info = sample()
+            if not (info['valid'] and info['menu'] == 'Baggage' and info['dialog'] == 'none' and info['row'] == 'itm_baggage_menu_action_list_item'):
+                return None, '', info, 'action list lost focus while inspecting Resins (40)'
+            sig = (info['row'], info['index'], info['raw_text'])
+            if sig == prev_sig:
+                unchanged += 1
+                if unchanged >= STUCK_LIMIT:
+                    ended = 'stuck'
+                    break
+                continue
+            unchanged = 0
+            if sig == first_sig:
+                ended = 'wrap'
+                break
+            actions.append(info['label'])
+            prev_sig = sig
+        if not ended:
+            return None, '', info, 'action list exceeded %d-step bound without completing' % max_actions
+        return actions, ended, info, ''
+
+    def close_popup():
+        res, ok = send(['tap ESC', 'wait 450'], timeout=10)
+        if not ok:
+            return None, 'pad failed closing action popup: %s' % res
+        info = None
+        for attempt in range(MAX_TRANSITION_READS):
+            _, info = sample()
+            if info['valid'] and info['menu'] == 'Baggage' and info['dialog'] == 'none' and info['row'] == 'itm_baggage_menu_list_item':
+                return info, ''
+            if attempt + 1 < MAX_TRANSITION_READS and info['valid'] and info['menu'] == 'Baggage' and info['dialog'] == 'none' and info['row'] == 'itm_baggage_menu_action_list_item':
+                res, ok = send(['wait 350'], timeout=10)
+                if not ok:
+                    return info, 'pad failed waiting for action popup to close: %s' % res
+                continue
+            break
+        return info, 'cargo list did not return after closing action popup'
+
+    def select_and_confirm(popup_ended, info):
+        direction = 'UP' if popup_ended == 'stuck' else 'DOWN'
+        if not locker_action(info['row'], info['label']):
+            first_sig = (info['row'], info['index'], info['raw_text'])
+            prev_sig = first_sig
+            unchanged = 0
+            found = False
+            for _ in range(max_actions):
+                res, ok = send([f'tap {direction}', 'wait 180'], timeout=10)
+                if not ok:
+                    return 'pad failed selecting locker action: %s' % res
+                _, info = sample()
+                if not (info['valid'] and info['menu'] == 'Baggage' and info['dialog'] == 'none' and info['row'] == 'itm_baggage_menu_action_list_item'):
+                    return 'action list lost focus before Place in Private Locker'
+                if locker_action(info['row'], info['label']):
+                    found = True
+                    break
+                sig = (info['row'], info['index'], info['raw_text'])
+                if sig == prev_sig:
+                    unchanged += 1
+                    if unchanged >= STUCK_LIMIT:
+                        break
+                    continue
+                unchanged = 0
+                if sig == first_sig:
+                    break
+                prev_sig = sig
+            if not found:
+                close_popup()
+                return 'Place in Private Locker was not focusable on the carried Resins (40) row'
+        res, ok = send(['tap ENTER', 'wait 850'], timeout=10)
+        if not ok:
+            return 'pad failed pressing Place in Private Locker: %s' % res
+        _, selected = sample()
+        if confirm_item(selected['row'], selected['label']) and selected['dialog'] == 'none':
+            res, _ = send(['tap ENTER', 'wait 1200'], timeout=15)
+            return res
+        if (selected['valid'] and selected['menu'] == 'Baggage' and selected['dialog'] == 'none'
+                and selected['row'] == 'itm_baggage_menu_list_item'):
+            res, _ = send([CONFIRM, 'wait 1200'], timeout=15)
+            return res
+        return 'the cargo list did not return after selecting the locker action'
+
+    # 1. Terminal first menu -> Private Locker (exact focus label, dialog=none).
+    first_menu_sig = None
+    prev_menu_sig = None
+    menu_unchanged = 0
+    menu_found = False
+    for step in range(max_menu + 1):
+        _, info = sample()
+        if not (info['valid'] and info['dialog'] == 'none' and info['row'] == 'itm_delivery_first_menu'):
+            return 'private locker option was not observed'
+        if locker_menu(info['row'], info['label']):
+            menu_found = True
+            break
+        sig = (info['row'], info['index'], info['raw_text'])
+        if step == 0:
+            first_menu_sig = sig
+        else:
+            if sig == prev_menu_sig:
+                menu_unchanged += 1
+                if menu_unchanged >= STUCK_LIMIT:
+                    break
+            else:
+                menu_unchanged = 0
+                if sig == first_menu_sig:
+                    break
+        prev_menu_sig = sig
+        if step == max_menu:
+            break
+        res, ok = send(['tap DOWN', 'wait 180'], timeout=10)
+        if not ok:
+            return 'pad failed stepping terminal menu: %s' % res
+    if not menu_found:
+        return 'private locker option was not observed'
+
+    res, ok = send(['tap ENTER', 'wait 1200'], timeout=10)
+    if not ok:
+        return 'pad failed opening Private Locker: %s' % res
+
+    info = None
+    for attempt in range(MAX_TRANSITION_READS):
+        _, info = sample()
+        if info['valid'] and info['menu'] == 'Baggage' and info['dialog'] == 'none':
+            break
+        if attempt + 1 < MAX_TRANSITION_READS and info['valid'] and info['row'] == 'itm_delivery_first_menu' and info['dialog'] == 'none':
+            res, ok = send(['wait 400'], timeout=10)
+            if not ok:
+                return 'pad failed waiting for Private Locker cargo list: %s' % res
+            continue
+        return 'private locker cargo list did not open'
+
+    # 2. Read-only bounded pass over the full cargo list to classify every Resins (40) row.
+    first_sig = None
+    prev_sig = None
+    unchanged = 0
+    section_hint = ''
+    ended = ''
+    steps_taken = 0
+    inspected = []
+    for step in range(max_cargo + 1):
+        if step > 0:
+            _, info = sample()
+        if not (info['valid'] and info['menu'] == 'Baggage' and info['dialog'] == 'none'):
+            return 'unexpected UI state while scanning private locker cargo'
+        if confirm_item(info['row'], info['label']):
+            ended = 'confirm'
+            break
+        if not baggage_list_row(info['row']):
+            return 'unexpected focus while scanning private locker cargo: %s' % info['row']
+        sig = (info['row'], info['index'], info['raw_text'])
+        if step == 0:
+            first_sig = sig
+        else:
+            if sig == prev_sig:
+                unchanged += 1
+                if unchanged >= STUCK_LIMIT:
+                    ended = 'stuck'
+                    break
+            else:
+                unchanged = 0
+                if sig == first_sig:
+                    ended = 'wrap'
+                    break
+        if unchanged == 0:
+            if info['row'] != 'itm_baggage_menu_list_item':
+                section_hint = info['label']
+            elif resin_item(info['row'], info['label']):
+                actions, _, _, why = inspect_popup()
+                if why:
+                    return why
+                back_info, close_why = close_popup()
+                if close_why:
+                    return close_why
+                if not resin_item(back_info['row'], back_info['label']):
+                    return 'focus moved off Resins (40) after closing action popup'
+                kind = classify_cargo_actions(actions)
+                row_record = dict(step=step, index=info['index'], text=info['raw_text'],
+                                  section=section_hint, actions=actions, kind=kind)
+                inspected.append(row_record)
+                if candidates is not None:
+                    candidates.append(row_record)
+                info = back_info
+                sig = (info['row'], info['index'], info['raw_text'])
+        prev_sig = sig
+        if step == max_cargo:
+            break
+        res, ok = send(['tap DOWN', 'wait 220'], timeout=10)
+        if not ok:
+            return 'pad failed stepping cargo list: %s' % res
+        steps_taken += 1
+
+    # 3. Fail-closed decision gate: require complete scan and exactly one carried-on-back Resins (40) match.
+    if not ended:
+        return 'private locker cargo list exceeded %d-row scan bound without completing' % max_cargo
+    carried_matches = [c for c in inspected if c['kind'] == 'carried_back']
+    if not carried_matches:
+        if not inspected:
+            return 'the Resins (40) cargo row was not observed'
+        summary = ', '.join('#%s:%s(%s)' % (c['index'], c['kind'], '/'.join(c['actions'])) for c in inspected[:4])
+        return 'no carried Resins (40) row offered Place in Private Locker (observed: %s)' % summary
+    if len(carried_matches) > 1:
+        return 'ambiguous: %d carried Resins (40) rows offered Place in Private Locker' % len(carried_matches)
+
+    # 4. Return to the unique carried-on-back Resins (40) row, re-verify its popup, and select Place in Private Locker.
+    return_dir = 'DOWN' if ended == 'wrap' else 'UP'
+    for step in range(steps_taken + 4):
+        if step > 0:
+            res, ok = send([f'tap {return_dir}', 'wait 220'], timeout=10)
+            if not ok:
+                return 'pad failed returning to carried Resins (40) row: %s' % res
+            _, info = sample()
+        if not (info['valid'] and info['menu'] == 'Baggage' and info['dialog'] == 'none'):
+            return 'unexpected UI state while returning to carried Resins (40) row'
+        if step > 0 and confirm_item(info['row'], info['label']):
+            return 'could not re-acquire the carried Resins (40) row before Confirm'
+        if step > 0 and not baggage_list_row(info['row']):
+            return 'unexpected focus while returning to carried Resins (40) row: %s' % info['row']
+        if resin_item(info['row'], info['label']):
+            actions, popup_ended, popup_info, why = inspect_popup()
+            if why:
+                return why
+            if classify_cargo_actions(actions) == 'carried_back':
+                return select_and_confirm(popup_ended, popup_info)
+            back_info, close_why = close_popup()
+            if close_why:
+                return close_why
+            info = back_info
+    return 'could not re-acquire the carried Resins (40) row within step bound'
+
+
 def plan_extra(env=os.environ):
     """The game-free part of --dry: the exact native/lab paths this scenario depends on, and its no-save promise."""
     return dict(prerequisites=dict(
         native='cargo menu move 0x2d1a590; MULE post add thunk 0x2cd1350 -> body 0x2cd6270',
         lab='shelfmove verify | veto locker|shared|post|mule|recycle|donation | off (puppet_probe, game thread)',
         verify='read-only pin check first: shelfmove verify installs nothing',
-        locker_default='read the private locker, Resins (40), and Place in Private Locker focus before confirming',
+        locker_default='bounded fail-closed focus scan: exact carried-on-back Resins (40) vs locker cargo, no store input when missing or ambiguous',
         pads={n: bool(pad_script(n, env)) for n in PAD_NAMES},
         saves='read-only: no puppet.story save is requested; the standard ending compares the real saves'))
 
@@ -148,7 +497,6 @@ if live.warm:
     raise SystemExit('shelfmoves: run it cold: the crate ends in a locker, so a warm session is not left as it was found')
 runtime, mods, originals = live.runtime, live.mods, live.originals
 check, report, ds, log = live.check, live.report, live.ds, live.log
-RESINS = 0x0782598d   # 125983117
 SPOT = (1060.0, 410.0)   # where the crate lands from a porter at 1058,410 facing west
 Z = '143.63'
 PICKUP = ['tap C', 'wait 1500', 'tap C', 'wait 2500', 'tap E 200', 'wait 3000']
@@ -309,40 +657,21 @@ def open_terminal(slot):
     return False
 
 
-def store_locker(slot, phase):
+def store_locker(slot, phase, tracked_record=None, carried_resins=None):
     if 'SHELFMOVES_LOCKER_PAD' in os.environ:
         return live.pad_done(slot, LOCKER_PAD, timeout=120)
-
-    def find_focus(expected, layer, maximum):
-        for step in range(maximum + 1):
-            line = live.ui(slot)
-            report.setdefault('locker_focus', {}).setdefault(phase, []).append(line[:350])
-            row, label = locker_focus(line)
-            if expected(row, label):
-                return True
-            if step == maximum or not layer(row, line):
-                return False
-            live.pad_done(slot, ['tap DOWN', 'wait 180'], timeout=10)
-        return False
-
-    if not find_focus(locker_menu, lambda row, _: row == 'itm_delivery_first_menu', 9):
-        return 'private locker option was not observed'
-    live.pad_done(slot, ['tap ENTER', 'wait 1200'], timeout=10)
-    if not find_focus(resin_item, lambda row, line: bool(row) and 'menu=Baggage' in line
-                      and row != 'itm_baggage_menu_action_list_item' and 'dialog=none' in line, 35):
-        return 'the Resins (40) cargo row was not observed'
-    live.pad_done(slot, ['tap ENTER', 'wait 550'], timeout=10)
-    if not find_focus(locker_action, lambda row, _: row == 'itm_baggage_menu_action_list_item', 12):
-        return 'Place in Private Locker was not observed for the selected cargo'
-    live.pad_done(slot, ['tap ENTER', 'wait 850'], timeout=10)
-    selected = live.ui(slot)
-    report.setdefault('locker_focus', {}).setdefault(phase, []).append(selected[:350])
-    if locker_focus(selected) == ('item_baggage_menu_list_selector_ok', 'confirm') and 'dialog=none' in selected:
-        return live.pad_done(slot, ['tap ENTER', 'wait 1200'], timeout=15)
-    if not ('menu=Baggage' in selected and 'TerminalOperation' in selected and 'dialog=none' in selected
-            and locker_focus(selected)[0] == 'itm_baggage_menu_list_item'):
-        return 'the cargo list did not return after selecting the locker action'
-    return live.pad_done(slot, [CONFIRM, 'wait 1200'], timeout=15)
+    if tracked_record is None:
+        tracked_record = crate_record(slot)
+    if carried_resins is None:
+        carried_resins = carried(slot).get(RESINS, 0)
+    return stage_private_locker_store(
+        read_ui=lambda: live.ui(slot),
+        send_pad=lambda pad_lines, timeout=15: live.pad_done(slot, pad_lines, timeout=timeout),
+        tracked_record=tracked_record,
+        carried_resins=carried_resins,
+        trace=report.setdefault('locker_focus', {}).setdefault(phase, []),
+        candidates=report.setdefault('locker_candidates', {}).setdefault(phase, []),
+    )
 
 
 def leave_terminal(slot, tries=5):
@@ -420,6 +749,14 @@ def stage_refuse():
     if not LOCKER_PAD:
         live.skip('locker_refuse', 'SHELFMOVES_LOCKER_PAD is set empty')
         return
+    carried_now = carried(0).get(RESINS, 0)
+    observe('carried_resins_before_refuse', carried_now)
+    if 'SHELFMOVES_LOCKER_PAD' not in os.environ:
+        id_err = carried_resins_identity_error(r, carried_now)
+        if id_err:
+            report['refuse_pad_result'] = id_err
+            live.require('refuse_exact_menu_action', False)
+            return
     live.require('terminal_open_s0', open_terminal(0), essential=False)
     if not report.get('terminal_open_s0'):
         live.skip('locker_refuse', 'the terminal did not open')
@@ -429,7 +766,7 @@ def stage_refuse():
     report['veto_line'] = veto
     live.require('veto_installed', veto.startswith('SHELFMOVE veto on'))
     mark = len(log(0))
-    report['refuse_pad_result'] = store_locker(0, 'refuse')
+    report['refuse_pad_result'] = store_locker(0, 'refuse', r, carried_now)
     live.require('refuse_exact_menu_action', (report['refuse_pad_result'] or '').startswith('PAD script finished'))
     after = shelf_counts(shelfmove(0, 'status'))
     report['shelfmove_before_refuse'], report['shelfmove_after_refuse'] = before, after
@@ -465,12 +802,20 @@ def stage_store():
     if not (r.get('loc') == 2 and r.get('carrier') == 1):
         live.skip('locker_store', 'the crate is not on s0\'s back after the refusal: %s' % {k: r.get(k) for k in ('loc', 'carrier')})
         return
+    carried_now = carried(0).get(RESINS, 0)
+    observe('carried_resins_before_store', carried_now)
+    if 'SHELFMOVES_LOCKER_PAD' not in os.environ:
+        id_err = carried_resins_identity_error(r, carried_now)
+        if id_err:
+            report['store_pad_result'] = id_err
+            live.require('store_exact_menu_action', False)
+            return
     live.require('terminal_open_again', open_terminal(0), essential=False)
     if not report.get('terminal_open_again'):
         live.skip('locker_store', 'the terminal did not open again')
         return
     mark = len(log(0))
-    report['store_pad_result'] = store_locker(0, 'store')
+    report['store_pad_result'] = store_locker(0, 'store', r, carried_now)
     live.require('store_exact_menu_action', (report['store_pad_result'] or '').startswith('PAD script finished'))
     stored = until(lambda: (lambda x: x if x.get('loc') == 2 and x.get('carrier') in (7, 14) else None)(crate_record(0)), 30, 3)
     observe('record_after_store', stored or crate_record(0))
