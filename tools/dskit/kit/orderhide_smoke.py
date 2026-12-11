@@ -224,7 +224,7 @@ def event_for(view, mission):
     return max(rows, key=lambda event: event.get('stamp', 0))
 
 
-def admission(view, mission, hidden, max_age_ms=5000):
+def admission(view, mission, hidden, max_age_s=5):
     """The server admitted the other game's change: the newest event, its party, a fresh age and the expected value."""
     event = event_for(view, mission)
     if event is None:
@@ -238,8 +238,8 @@ def admission(view, mission, hidden, max_age_ms=5000):
     if isinstance(party, int) and party == view.get('you'):
         why.append('the party is this token\'s own')
     age = event.get('age')
-    if not isinstance(age, (int, float)) or age < 0 or age > max_age_ms:
-        why.append(f'age {age} ms exceeds {max_age_ms} ms')
+    if not isinstance(age, (int, float)) or age < 0 or age > max_age_s:
+        why.append(f'age {age} s exceeds {max_age_s} s')
     if event.get('own'):
         why.append('the event is marked own')
     if not event.get('name'):
@@ -247,23 +247,47 @@ def admission(view, mission, hidden, max_age_ms=5000):
     return dict(ok=not why, why='; '.join(why), event=event)
 
 
-def http_status(live, method, path, body=None, token=''):
-    """One direct request returning (status, body) instead of raising on an HTTP error (the refusal checks)."""
+def post_refusal_checks(live, mission):
+    """Send test requests from one Windows process, inside the server's ten-second rate window."""
     import subprocess
     from group_live import PY
-    code = ("import json,sys,urllib.request as u,urllib.error as e\n"
-            "b=sys.argv[3].encode() if sys.argv[3] else None\n"
-            "r=u.Request(sys.argv[2],data=b,method=sys.argv[1])\n"
-            "sys.argv[4] and r.add_header('X-Coop-Token',sys.argv[4])\n"
-            "try:\n x=u.urlopen(r,timeout=8);print(json.dumps({'status':x.status,'body':x.read().decode()}))\n"
-            "except e.HTTPError as h:print(json.dumps({'status':h.code,'body':h.read().decode()}))\n")
-    url = f'http://127.0.0.1:{live.port}/{live.key}' + path
-    result = subprocess.run(PY + ['-c', code, method, url, json.dumps(body) if body is not None else '', token or ''],
+
+    code = """
+import json
+import sys
+import time
+import urllib.error
+import urllib.request
+
+def post(key, value):
+    body = json.dumps(dict(kind='orderhide', key=key, value=value)).encode()
+    request = urllib.request.Request(sys.argv[1], data=body, method='POST',
+                                     headers={'X-Coop-Token': sys.argv[2]})
+    try:
+        with urllib.request.urlopen(request, timeout=3) as answer:
+            return [answer.status, answer.read().decode()]
+    except urllib.error.HTTPError as error:
+        return [error.code, error.read().decode()]
+
+mission = int(sys.argv[3])
+bad_key, bad_value = post(0, 1), post(mission, 2)
+start = time.monotonic()
+flood = []
+for key in range(1, 36):
+    if time.monotonic() - start >= 8:
+        break
+    flood.append(post(key, 1))
+    if flood[-1][0] == 429:
+        break
+print(json.dumps(dict(bad_key=bad_key[0], bad_value=bad_value[0], flood=flood,
+                      flood_seconds=time.monotonic() - start)))
+"""
+    url = f'http://127.0.0.1:{live.port}/{live.key}/coop/events'
+    result = subprocess.run(PY + ['-c', code, url, live.tokens[0], str(mission)],
                             capture_output=True, text=True, timeout=25)
     if result.returncode:
-        raise RuntimeError(f'HTTP {path}: {result.stderr[-400:]}')
-    answer = json.loads(result.stdout)
-    return int(answer.get('status', 0)), answer.get('body', '')
+        raise RuntimeError(f'order hide refusal checks failed: {result.stderr[-400:]}')
+    return json.loads(result.stdout)
 
 
 def run():
@@ -515,20 +539,15 @@ def run():
 
         # Refusal paths: a bad key/value is 400; the flood window is 429. The cargo-off 403 and the 64-entry limit need a
         # second server or 64 keys over the 10 s windows; world/story_events_test.cpp `claimLimits()`/`hides()` cover them.
-        bad_key, _ = http_status(live, 'POST', '/coop/events', dict(kind='orderhide', key=0, value=1), live.tokens[0])
-        bad_value, _ = http_status(live, 'POST', '/coop/events', dict(kind='orderhide', key=mission, value=2), live.tokens[0])
-        report['refusal_bad_key'] = bad_key
-        report['refusal_bad_value'] = bad_value
-        live.check('refusal_bad_key_400', bad_key == 400)
-        live.check('refusal_bad_value_400', bad_value == 400)
-        flood = []
-        for key in range(1, 36):
-            status, _ = http_status(live, 'POST', '/coop/events', dict(kind='orderhide', key=key, value=1), live.tokens[0])
-            flood.append(status)
-            if status == 429:
-                break
-        report['refusal_flood_statuses'] = flood
-        live.check('refusal_flood_429', 429 in flood)
+        refusals = post_refusal_checks(live, mission)
+        report['refusal_bad_key'] = refusals['bad_key']
+        report['refusal_bad_value'] = refusals['bad_value']
+        report['refusal_flood_statuses'] = [status for status, _ in refusals['flood']]
+        report['refusal_flood_seconds'] = refusals['flood_seconds']
+        live.check('refusal_bad_key_400', refusals['bad_key'] == 400)
+        live.check('refusal_bad_value_400', refusals['bad_value'] == 400)
+        live.check('refusal_flood_429', any(status == 429 and 'orderflag-flood' in body
+                                          for status, body in refusals['flood']))
         live.skip('refusal_cargo_off_403', 'the run has one server with cargo on; world/story_events_test.cpp `claimLimits()` covers the 403')
         live.skip('refusal_limit_429', 'the 64-entry per-player limit needs more than 20 s of spaced keys; `claimLimits()` covers it')
         live.skip('expiry_boundary', 'the server keeps an orderhide entry for EventKeepSeconds=3600 s (world/world.h); the '
@@ -536,7 +555,7 @@ def run():
                                      'checks 3500 s kept and 3700 s gone')
         live.skip('cuff_menu_recipe', 'the cuff hide/show input binding is not established statically; the lab verb calls the '
                                       'same native setter 0x143344CE0')
-        report['expiry'] = dict(keep_seconds=3600, observed_age_ms=(visitor_event or {}).get('age'),
+        report['expiry'] = dict(keep_seconds=3600, observed_age_s=(visitor_event or {}).get('age'),
                                 observed_value=(visitor_event or {}).get('value'))
         live.check('alive', live.alive())
 

@@ -193,17 +193,17 @@ class Decisions(unittest.TestCase):
         self.assertFalse(missing)
 
     def test_event_for_and_admission(self):
-        event = dict(kind='orderhide', key=0x372d7, value=1, party=7, age=500, own=False,
+        event = dict(kind='orderhide', key=0x372d7, value=1, party=7, age=5, own=False,
                      name='Host Sam', stamp=9)
         view = dict(you=5, on=True, orders=True, events=[dict(event, stamp=3), event])
         self.assertEqual(smoke.event_for(view, 0x372d7)['stamp'], 9)
         got = smoke.admission(view, 0x372d7, True)
         self.assertTrue(got['ok'], got)
-        self.assertEqual((got['event']['party'], got['event']['age']), (7, 500))
+        self.assertEqual((got['event']['party'], got['event']['age']), (7, 5))
         self.assertFalse(smoke.admission(dict(view, events=[dict(event, value=0)]), 0x372d7, True)['ok'])
         self.assertFalse(smoke.admission(dict(view, events=[dict(event, own=True)]), 0x372d7, True)['ok'])
         self.assertFalse(smoke.admission(dict(view, you=7), 0x372d7, True)['ok'])
-        self.assertFalse(smoke.admission(dict(view, events=[dict(event, age=9000)]), 0x372d7, True)['ok'])
+        self.assertFalse(smoke.admission(dict(view, events=[dict(event, age=6)]), 0x372d7, True)['ok'])
         self.assertIsNone(smoke.event_for(dict(view, events=[]), 0x372d7))
 
     def test_target_hidden(self):
