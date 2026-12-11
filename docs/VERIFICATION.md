@@ -839,6 +839,15 @@ at zero elapsed. The server returned no timer event to either game, and the nati
 called. Both copies passed isolation checks with matching original save hashes. The normal countdown
 trigger and shared-order admission remain unverified.
 
+### Difficulty relay and subtitle observation
+
+**2026-12-11, live, two copies on one PC, Episode 3 save.** Both native profiles read Normal (2)
+before and after the check. Each game received the other player's authenticated difficulty event;
+the two event ages were 0 and 1 s. Neither game issued a difference warning. One native subtitle
+was relayed to the visitor, whose log recorded the line while subtitle apply was off. Both copies
+passed fault and isolation checks, and the original saves matched. A different-difficulty pair
+and native subtitle playback remain open.
+
 ### Story fact mirror reads
 
 **2026-12-11, live, two copies on a group server.** With `story_facts_apply` off, the warm group probe

@@ -70,6 +70,7 @@ def newgame_plan():
         return {}
     row = int(os.environ.get('TITLEFLOW_NEWGAME_ROW', '1') or 1)
     return {'newgame': {'row': row, 'stages': stage_plan(row),
+                        'preflight': os.environ.get('TITLEFLOW_NEWGAME_PREFLIGHT') == '1',
                         'proves': 'the native New Game accept (start type 1 on the observed title instance), the input '
                                   'lock it takes, and the world the flow end starts'}}
 
@@ -85,6 +86,7 @@ TITLE_ROW = int(os.environ.get('TITLEFLOW_TITLE_ROW', '0') or 0)
 OBSERVE = os.environ.get('TITLEFLOW_OBSERVE') == '1'
 NEWGAME = os.environ.get('TITLEFLOW_NEWGAME') == '1'   # a normal pad New Game on s0 instead of the Continue gate
 NEWGAME_ROW = int(os.environ.get('TITLEFLOW_NEWGAME_ROW', '1') or 1)
+NG_PREFLIGHT = os.environ.get('TITLEFLOW_NEWGAME_PREFLIGHT') == '1'
 NG_STEP_TIMEOUT = float(os.environ.get('TITLEFLOW_NEWGAME_STEP_SECONDS', '25'))
 NG_DIALOG_TRIES = int(os.environ.get('TITLEFLOW_NEWGAME_DIALOG_TRIES', '2') or 2)
 NG_DIALOG_KEY = (os.environ.get('TITLEFLOW_NEWGAME_DIALOG_KEY', 'LEFT') or 'LEFT').strip().upper()
@@ -97,6 +99,7 @@ GATE_INSTALLED = 'TITLEFLOW Continue/Load gate detour installed'
 REFUSED = re.compile(r'TITLEFLOW refused title load slot (\d+) (\d+): (.*)')
 RELEASED = re.compile(r'TITLEFLOW synchronized load nonce (\d+) slot (\d+) (\d+): asked the game to load')
 STATUS = re.compile(r'TITLEFLOW status: (.*)')
+ADAPTER = re.compile(r'^TITLEFLOW adapter: ([^\n]+)', re.M)
 
 
 def pad_continue():
@@ -348,6 +351,17 @@ def run_newgame():
         ui = parse_ui(state)
         flow.note('text_size', state, kind=stage_of(state), focus=ui.focus_text)
         check('newgame_text_size_seen', True)
+
+        if NG_PREFLIGHT:
+            mark = len(log(0))
+            ds(0, 'cmd', 'puppet.cargo', 'titleflow', 'adapter')
+            observed = until(lambda: ADAPTER.search(log(0)[mark:]), 15, .5)
+            fields = dict(re.findall(r'\b(ng_[a-z_]+)=([^ ]+)', observed[1])) if observed else {}
+            report['newgame_preaccept'] = fields
+            required = {'ng_start_type_now', 'ng_diff_byte', 'ng_cue', 'ng_fade_cb', 'ng_lock_now'}
+            if fields.get('ng_panel_fontsize') != '1' or not required <= fields.keys():
+                flow.fail('preaccept_read', 'the native text-size panel fields were unreadable', state)
+            check('newgame_preaccept_read', True)
 
         # 4. ENTER accepts the focused text size: the native OnPressAcceptFontSize start (0x3279dd0).
         flow.run_pad('text_size_accept', ['wait 120', 'tap ENTER', 'wait 400'])

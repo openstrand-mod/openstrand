@@ -456,6 +456,25 @@ class Scenario(unittest.TestCase):
         self.assertTrue(report['newgame_accept_this'] == report['newgame_instances_before']['0'],
                         (report['newgame_accept_this'], report['newgame_instances_before']))
 
+    def test_newgame_preflight_records_native_fields_before_accept(self):
+        w = titleflow_world(newgame=True)
+        def adapter(world, slot, args):
+            world.log(slot, 'TITLEFLOW adapter: ng_adapter=off ng_launch_ready=0 ng_panel_fontsize=1 '
+                             'ng_start_type_now=0 ng_diff_byte=2 ng_cue=0x0 ng_fade_cb=0x20 ng_lock_now=0')
+            return ''
+        w.on_ds(r'titleflow adapter', adapter)
+        report = self.verdict(w, [*NEWGAME_CHECKS, 'newgame_preaccept_read'],
+                              env={'TITLEFLOW_NEWGAME': '1', 'TITLEFLOW_NEWGAME_PREFLIGHT': '1'})
+        self.assertEqual(report['newgame_preaccept']['ng_diff_byte'], '2')
+        self.assertEqual(report['newgame_preaccept']['ng_lock_now'], '0')
+
+    def test_newgame_preflight_stops_before_accept_when_fields_are_missing(self):
+        w = titleflow_world(newgame=True)
+        report, code = run_smoke('titleflow', w, env={'TITLEFLOW_NEWGAME': '1', 'TITLEFLOW_NEWGAME_PREFLIGHT': '1'})
+        self.assertEqual(code, 1)
+        self.assertEqual(report['newgame_failed_stage'], 'preaccept_read')
+        self.assertFalse(any(r['stage'] == 'text_size_accept_pad' for r in report['newgame_stages']))
+
     def test_newgame_unknown_stage_stops_before_the_next_input(self):
         w = titleflow_world(newgame=True, break_after='newgame')
         report, code = run_smoke('titleflow', w, env={'TITLEFLOW_NEWGAME': '1'})

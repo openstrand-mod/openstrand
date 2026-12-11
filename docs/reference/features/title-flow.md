@@ -133,6 +133,10 @@ See [the verification log](../../VERIFICATION.md#shared-title-screen-continue-an
   live); if a stage fails closed, the saved `newgame_last_observation` names the screen to tune. The default Continue
   gate is unchanged.
 
+`TITLEFLOW_NEWGAME_PREFLIGHT=1` adds a read-only check to the staged manual New Game. Once the text-size
+panel is open, the smoke records the native start state, difficulty byte, cue, fade callback and input
+lock before pressing Enter. The synchronized launch adapter stays disabled pending native call evidence.
+
 ## Tests
 
 - `mod/storysmall_test.cpp` (`make -C mod storysmall-test` with 24 mutants: spec parse, splash decision, title UI

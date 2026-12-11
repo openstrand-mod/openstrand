@@ -249,9 +249,9 @@ variant = ["shared"]
 area = "story"
 keys = ["subtitle_relay", "subtitle_relay_apply"]
 status = "In development"
-record = "docs/reference/features/subtitle-relay.md#live-checks"
+record = "docs/VERIFICATION.md#difficulty-relay-and-subtitle-observation"
 next = "live-test"
-task = "Play a followed cutscene or talk in one game and check the lines reach the other games' subtitles with subtitle_relay_apply on (the owner's vtable slots 0x3F15240 and 0x3F15248 are patched to capture, the request is called with a fake text resource); the codec and the book are tested without a game, nothing here has run in one."
+task = "Verify native playback and removal on the visitor. Two copies verified one native subtitle reached the visitor while apply was off."
 test = "Setup: two players on one group server, subtitle_relay_apply on in the second. Do: the first starts a talk with subtitles. Expect: `SUBRELAY on`, the lines in the second game's subtitles once each and removed when the first removes them."
 needs = "two-pcs"
 
@@ -263,9 +263,9 @@ variant = ["shared"]
 area = "story"
 keys = ["setting_match"]
 status = "In development"
-record = "docs/reference/features/setting-match.md#live-checks"
+record = "docs/VERIFICATION.md#difficulty-relay-and-subtitle-observation"
 next = "live-test"
-task = "Say the difficulty from three games and check the warning names who differs and nobody is refused; the compare is tested without a game, the difficulty read (profile byte 6) has not been read in one."
+task = "Verify a pair with different native difficulties and both warnings. The same-difficulty control verified authenticated events and no warnings."
 test = "Setup: two players on one group server with different difficulty. Do: wait 10 s. Expect: a `SETTINGS setting 1 differs` line in each, no refusal; same difficulty again clears it."
 needs = "two-pcs"
 
