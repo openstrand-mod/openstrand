@@ -962,12 +962,13 @@ namespace mod_runtime {
                 }
                     break;}
                 case Lab::ShelfMove:{
-                {const std::string stamp=mod::runStamp();const std::string head="shelfmove ";
-                 // Lab, game thread: "shelfmove status | veto BOX... | off" hooks the cargo menu's move (shelfmove.h) and vetoes the moves that touch
-                 // the named boxes (locker, shared, post, mule, recycle, donation), or reports what the hook saw. Off by default.
-                 if(config.puppetProbe&&!cargoCommand.empty()&&gameContext&&sampler&&text.rfind(head,0)==0&&text.find(stamp)!=std::string::npos){
-                    std::string args=text.substr(head.size());if(auto at=args.find(stamp);at!=std::string::npos)args.erase(at,stamp.size());
-                    note((mod::shelfmove::lab(*sampler,args)+"\n").c_str());}}
+                    // The stamped cargo command may end in a newline. Route it through the common lab parser.
+                    if(config.puppetProbe&&!cargoCommand.empty()&&gameContext&&sampler){
+                        const auto stamp=mod::runStamp();
+                        const auto args=mod::commands::arguments(text,"shelfmove",stamp);
+                        if(args||mod::labreads::parseWord(text,stamp,"shelfmove"))
+                            note((mod::shelfmove::lab(*sampler,args.value_or(""))+"\n").c_str());
+                    }
                     break;}
                 case Lab::Mule:{
                 if(auto kind=mod::puppet::parseCargoCommand(text,mod::runStamp(),"mule");kind&&anchor.pose.available) {

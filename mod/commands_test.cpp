@@ -6,6 +6,8 @@
 using namespace mod::commands;
 using Memory=testsup::Memory;
 int main(){
+    CHECK(arguments("shelfmove veto locker s\r\n","shelfmove","s")=="veto locker");
+    CHECK(!arguments("shelfmove veto locker stale\n","shelfmove","s"));
     auto parse=[](const char* line){return parseDebug(line,"s");};
     CHECK(parse("porter.heal s\n"));CHECK(parse("porter.stamina s"));CHECK(parse("porter.battery s"));
     CHECK(parse("porter.health 500.5 s")->value==500.5);
