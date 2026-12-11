@@ -70,12 +70,20 @@ Lab verbs: `titleload TYPE INDEX`, `roomwake ID`, `titleflow status|observe [on|
   the slot). `titleflow status` reports `ng_instance=1` (address, tick count and age) only while the pinned build (the
   Update prologue and the New Game candidate pins), the title menu context (`GameModule` null and the title page up) and
   a current Update (the recorded pointer still carries the title vtable and updated within 2 s) all hold; otherwise it
-  reports `ng_instance=0` and a short reason. `startNewGameNative` still fails closed with the exact missing evidence:
-  there is no live call evidence yet (start New Game on the title screen with the observation armed), so automatic
-  entry stays off. The partner's MSVC `__try/__except` fault guard has no MinGW equivalent; the observation does not
-  rely on it (the existing fault-safe sampler and the vtable dispatcher's own dereference are the only reads), and a
-  half-run New Game sequence would still need another guard. Players start New Game on the title screen once
-  coordinated. Addresses and reasoning: [game_offsets.md](../../../mod/game_offsets.md).
+  reports `ng_instance=0` and a short reason.
+  The same opt-in callback observes a normal native New Game accept and flow completion without calling or replaying
+  the start: on every Update it reads four fixed fields of the live title instance (`[this]`, `[this+0x130]`, `[this+0xa0]`,
+  `[this+0x50]`) and latches the first start type 1 on the pinned title vtable (`titleflow::latchNewGameAccept`). The
+  next `titleflow status` then reports `ng_accept=1 ng_accept_this=0x... ng_start_type=1 ng_fade=0x... ng_fade_owner=0x...
+  ng_same_instance=1`, the input-lock flag the accept took (`ng_lock=0|1|?` and the latch `ng_lock_seen=0|1`, a bounded
+  read of the UI hub's `+0x158` flags bit 8, `game::UIHub::InputLock*`), and, once the flow end has started the world
+  module, `ng_world=1 ng_flow_ms=...`. A start type 3 (another flow) and a normal Continue never latch. `startNewGameNative`
+  still fails closed and automatic entry stays off until this observation is confirmed on a live callback run. The
+  partner's MSVC `__try/__except` fault guard has no MinGW equivalent; the observation does not rely on it (the Update
+  dispatcher's own dereference of `this`, fixed reads of that live object, and the fault-safe sampler for the UI hub's
+  lock flag are the only reads), and a half-run New Game sequence would still need another guard. Players start New Game
+  on the title screen once coordinated. Addresses and reasoning:
+  [game_offsets.md](../../../mod/game_offsets.md).
 - The flashback-movie skip is not written.
 
 ## Live checks
@@ -98,14 +106,28 @@ See [the verification log](../../VERIFICATION.md#shared-title-screen-continue-an
   by `observe off`), and the stub records the instance and forwards the original Update so the game continues normally.
   `TITLEFLOW_OBSERVE=1 dskit smoke titleflow TAG` checks both title instances, guest invalidation after
   Continue and disarming on both copies.
+- **Two-copy native New Game accept/flow recipe (opt-in, read-only; no automatic entry):** `TITLEFLOW_NEWGAME=1 dskit
+  smoke titleflow TAG` (the smoke arms `titleflow observe on` on both copies on the title, then presses New Game on s0
+  through `pad.script` and polls `titleflow status` while the script plays). The default press is title row 1 (the rows
+  are `Title_Continue`, `Title_NewGame`, `Title_LoadGame`; `TITLEFLOW_NEWGAME_ROW` overrides it) and the three ENTERs
+  after the row accept the confirm dialog, the difficulty and the font size (`TITLEFLOW_NEWGAME_PAD` overrides the whole
+  token list, `;` separated). Expect on s0 `ng_accept=1 ng_accept_this=<the title instance seen before the press>
+  ng_start_type=1 ng_fade=0x... ng_fade_owner=0x... ng_same_instance=1`, `ng_lock_seen=1` while the title is still up,
+  then `ng_world=1 ng_flow_ms=...`; s1, which presses nothing, reports `ng_accept=0` and stays on the title; both
+  `titleflow observe off`. The manual variant is the same: arm the observation on both, press New Game on one copy with
+  `pad.script`, run `titleflow status` after each transition, and disarm. The row and the four-press sequence come from
+  static RE only (they have not been run live); if the accept does not appear, tune `TITLEFLOW_NEWGAME_ROW/PAD` and
+  report the first status line. The default Continue gate is unchanged.
 
 ## Tests
 
-- `mod/storysmall_test.cpp` (`make -C mod storysmall-test` with 21 mutants: spec parse, splash decision, title UI
+- `mod/storysmall_test.cpp` (`make -C mod storysmall-test` with 23 mutants: spec parse, splash decision, title UI
   classification, Continue/Load gate decisions, `0x142624A70` detour trampoline/restore on fake memory, N-player
   coordinator idempotency, stale/foreign/non-leader/in-world guards, server-epoch reset, native New Game candidate
-  pin/readiness and fail-closed, and the title menu Update vtable/prologue pin plus the observation's pinned-build,
-  title-context and current-lifetime checks).
+  pin/readiness and fail-closed, the title menu Update vtable/prologue pin plus the observation's pinned-build,
+  title-context and current-lifetime checks, and the native New Game accept/flow observation: the start type 1 latch
+  on the pinned instance, first-wins, the instance/vtable guard, the flow's world and elapsed-time verdict, and the
+  appended status tokens).
 - `world/story_events_test.cpp` (`make -C world build/story-events-test` and `world/test_mutants.py story_events_test.cpp`
   with 12 `TITLEFLOW_*` server mutants).
 - `mod/groupevents_test.cpp`, `mod/labverbs_test.cpp`, `mod/unit.cpp` (`CONFIG_TITLE_FLOW*` mutants).
@@ -113,4 +135,8 @@ See [the verification log](../../VERIFICATION.md#shared-title-screen-continue-an
   copies on the title screen, a friends server with `story_save=on` and `cargo=on`, both with `title_flow` and
   `title_flow_apply` on; the guest's Continue through `pad.script` refused while the host holds `titleflow gate`, then
   the world after `titleflow allow continue` (`TITLEFLOW_RELEASE=any` instead releases the guest's own second
-  `pad.script` Continue). Its `--dry` plan and fake-game tests are game-free. See the [live checks](#live-checks) for the two-copy result.
+  `pad.script` Continue). `TITLEFLOW_NEWGAME=1` is the opt-in normal-New-Game observation mode (see the live checks;
+  `TITLEFLOW_NEWGAME_ROW/PAD` tune the press and its dry plan lists the tokens). Its `--dry` plan and fake-game tests
+  are game-free; the fake-game New Game scenario and its four mutants (no accept, another instance, no input lock, no
+  world) live in `tools/dskit/tests/test_titleflow_smoke.py`. See the [live checks](#live-checks) for the two-copy
+  results.

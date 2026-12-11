@@ -38,11 +38,13 @@ def status_line(directive=None):
 
 
 def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, refuse=True, refusal=REFUSE,
-                    release_load=True, world_entry=True, preset='friends', story_save='on', cargo='on', stale_observation=False):
+                    release_load=True, world_entry=True, preset='friends', story_save='on', cargo='on', stale_observation=False,
+                    newgame=False, ng_accept=True, ng_same=True, ng_lock=True, ng_world=True):
     """A fake title screen and server. Mutants switch one keyword argument off."""
     w = World()
     w.ui_state = start_state
     state = {'gated': False, 'allowed': False}
+    ng = {'accepted': False, 'reads': 0}
 
     def launch(w, slot, args):
         if gate_installed:
@@ -61,11 +63,21 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
     def status(w, slot, args):
         directive = 'allow_load#2(Host Sam)' if state['allowed'] else 'gate_load#1(Host Sam)' if state['gated'] else None
         if slot not in observers:
-            observation = 'ng_observe=0 ng_instance=0'
+            observation = 'ng_observe=0 ng_instance=0 ng_accept=0 ng_world=0'
         elif slot == 1 and w.ui_state == WORLD and not stale_observation:
-            observation = 'ng_observe=1 ng_instance=0 ng_instance_why=world loaded'
+            observation = 'ng_observe=1 ng_instance=0 ng_instance_why=world loaded ng_accept=0 ng_world=0'
         else:
-            observation = 'ng_observe=1 ng_instance=1 ng_this=0x10000 ng_ticks=3'
+            observation = 'ng_observe=1 ng_instance=1 ng_this=0x10000 ng_ticks=3 ng_age_ms=1'
+            if newgame and slot == 0 and ng['accepted'] and ng_accept:
+                this = '0x10000' if ng_same else '0xdead00'
+                observation += (f' ng_accept=1 ng_accept_this={this} ng_start_type=1 ng_fade=0x1a2b ng_fade_owner=0x3c4d '
+                                f'ng_accept_age_ms=5 ng_same_instance={1 if ng_same else 0} '
+                                f'ng_lock={1 if ng_lock else 0} ng_lock_seen={1 if ng_lock else 0}')
+                ng['reads'] += 1
+                if ng_world and ng['reads'] >= 2:
+                    observation += ' ng_world=1 ng_flow_ms=800'
+            else:
+                observation += ' ng_accept=0 ng_world=0'
         w.log(slot, status_line(directive) + ' ' + observation)
         return ''
 
@@ -85,6 +97,10 @@ def titleflow_world(mode='continue', *, gate_installed=True, start_state=TITLE, 
 
     def pad(w, slot, args):
         text = ' '.join(args)
+        if newgame and slot == 0:
+            if 'tap DOWN' in text:      # the title's New Game row: the native accept and its fade follow
+                ng['accepted'] = True
+            return ''
         if slot != 1 or 'tap ENTER' not in text:
             return ''
         if state['allowed']:            # mode any: the game's own Continue passes the gate
@@ -119,15 +135,27 @@ ANY_CHECKS = ['server_friends', 'story_save_on', 'cargo_on', 'on_title_s0', 'on_
               'guest_not_in_world_after_refusal', 'guest_still_on_title_after_refusal', 'host_allow_sent',
               'guest_hears_allow', 'guest_in_world_after_allow', 'alive', 'crash_records_clean', 'saves_unchanged',
               'slots_verified', 'servers_stopped']
+# TITLEFLOW_NEWGAME=1 (the opt-in native New Game observation): the shared title/setup checks and the new evidence.
+NEWGAME_CHECKS = ['server_friends', 'story_save_on', 'cargo_on', 'on_title_s0', 'on_title_s1', 'gate_installed_s0',
+                  'gate_installed_s1', 'host_coord_on_title', 'guest_coord_on_title', 'title_menu_instance_s0',
+                  'title_menu_instance_s1', 'title_observe_before_s0', 'title_no_accept_before_s0', 'title_instance_before_s0',
+                  'title_observe_before_s1', 'title_no_accept_before_s1', 'title_instance_before_s1',
+                  'newgame_accept', 'newgame_start_type',
+                  'newgame_same_instance', 'newgame_lock_seen', 'newgame_world', 'newgame_flow_ms',
+                  'newgame_lock_seen_final', 'guest_no_newgame_accept', 'guest_still_on_title',
+                  'title_observation_disarmed_s0', 'title_observation_disarmed_s1', 'alive', 'crash_records_clean',
+                  'saves_unchanged', 'slots_verified', 'servers_stopped']
 
 
 def offline_env():
     return {k: v for k, v in os.environ.items() if not k.startswith(('COOP_', 'DS_')) and k not in ('W', 'T', 'EV')}
 
 
-def dry():
+def dry(extra_env=None):
+    env = offline_env()
+    env.update(extra_env or {})
     out = subprocess.run([sys.executable, '-B', str(KIT / 'titleflow_smoke.py'), 'example', '--dry'],
-                         env=offline_env(), cwd=str(KIT.parent), capture_output=True, text=True, timeout=60)
+                         env=env, cwd=str(KIT.parent), capture_output=True, text=True, timeout=60)
     return out.returncode, (json.loads(out.stdout) if out.returncode == 0 else out.stderr)
 
 
@@ -158,12 +186,24 @@ class Plan(unittest.TestCase):
         self.assertIn("'titleflow', 'gate'", commands)
         self.assertIn("'titleflow', 'allow', 'continue'", commands)
         self.assertIn("'titleflow', 'allow', 'any'", commands)     # the pad-allowed mode
-        # The lab titleload bypasses the detour, and automatic New Game is not pinned yet.
+        # The lab titleload bypasses the detour, and the lab New Game verbs are never called (the opt-in mode presses
+        # New Game through pad.script only).
         self.assertNotIn('titleload', commands)
-        self.assertNotIn('newgame', commands)
+        self.assertNotIn("'titleflow', 'newgame'", commands)
         self.assertNotIn("'ready'", commands)
         self.assertIn("'guest_continue_refused'", plan['assertions'])
         self.assertIn("'guest_in_world_after_allow'", plan['assertions'])
+        self.assertNotIn('newgame', plan)   # the New Game mode is opt-in and its evidence plan is absent by default
+
+    def test_newgame_plan_lists_the_normal_pad_press(self):
+        code, plan = dry({'TITLEFLOW_NEWGAME': '1', 'TITLEFLOW_NEWGAME_ROW': '2'})
+        self.assertEqual(code, 0, plan)
+        self.assertEqual(plan['newgame']['row'], 2)
+        self.assertIn('tap DOWN', plan['newgame']['pad'])
+        self.assertEqual(plan['newgame']['pad'].count('tap ENTER'), 4)   # the row, the dialog, difficulty, font size
+        self.assertIn("'newgame_accept'", plan['assertions'])
+        self.assertIn("'newgame_world'", plan['assertions'])
+        self.assertNotIn("'titleflow', 'newgame'", ' | '.join(plan['commands']))
 
     def test_config_keys_are_in_the_mods_guard(self):
         code, plan = dry()
@@ -249,6 +289,37 @@ class Scenario(unittest.TestCase):
         report, code = run_smoke('titleflow', w, env={'TITLEFLOW_RELEASE': 'continue'})
         self.assertEqual(code, 1)
         self.assertIs(report.get('saves_unchanged'), False)
+
+    # TITLEFLOW_NEWGAME=1: a normal pad New Game observed on s0. The guest presses nothing.
+    def test_newgame_observation_proves_accept_lock_and_world(self):
+        w = titleflow_world(newgame=True)
+        report = self.verdict(w, NEWGAME_CHECKS, env={'TITLEFLOW_NEWGAME': '1'})
+        # The fake's UI line is the guest's (still on the title); s0's world is the status's ng_world.
+        self.assertTrue(report['newgame_world_status'].find('ng_world=1') >= 0)
+        pressed = [' '.join(c[2]) for c in w.calls if c[0] == 'ds' and c[2][:1] == ('pad',)]
+        self.assertEqual(len(pressed), 1, pressed)                     # one pad script, on s0 only
+        self.assertIn('tap DOWN', pressed[0])
+        # The lab verbs (titleflow newgame/ready) and the native start are never used.
+        self.assertNotIn('titleflow newgame', ' '.join(titleflow_commands(w)))
+        self.assertNotIn('titleflow ready', ' '.join(titleflow_commands(w)))
+        self.assertTrue(report['newgame_accept_this'] == report['newgame_instances_before']['0'],
+                        (report['newgame_accept_this'], report['newgame_instances_before']))
+
+    def test_newgame_without_an_accept_fails(self):
+        self.verdict(titleflow_world(newgame=True, ng_accept=False), NEWGAME_CHECKS,
+                     env={'TITLEFLOW_NEWGAME': '1'}, failing='newgame_accept')
+
+    def test_newgame_on_another_instance_fails(self):
+        self.verdict(titleflow_world(newgame=True, ng_same=False), NEWGAME_CHECKS,
+                     env={'TITLEFLOW_NEWGAME': '1'}, failing='newgame_same_instance')
+
+    def test_newgame_without_the_input_lock_fails(self):
+        self.verdict(titleflow_world(newgame=True, ng_lock=False), NEWGAME_CHECKS,
+                     env={'TITLEFLOW_NEWGAME': '1'}, failing='newgame_lock_seen')
+
+    def test_newgame_without_a_world_fails(self):
+        self.verdict(titleflow_world(newgame=True, ng_world=False), NEWGAME_CHECKS,
+                     env={'TITLEFLOW_NEWGAME': '1'}, failing='newgame_world')
 
 
 if __name__ == '__main__':

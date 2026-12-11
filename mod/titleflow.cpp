@@ -563,7 +563,55 @@ std::string observeStatusText(const ObserveStatus& o){
         char at[32];std::snprintf(at,sizeof at,"0x%llx",static_cast<unsigned long long>(o.instance));
         s<<" ng_this="<<at<<" ng_ticks="<<o.ticks<<" ng_age_ms="<<static_cast<long long>(o.ageMs);
     }else if(o.armed)s<<" ng_instance_why="<<o.why;
+    s<<" ng_accept="<<(o.accept?1:0);
+    if(o.accept){
+        char at[32],fade[32],owner[32];
+        std::snprintf(at,sizeof at,"0x%llx",static_cast<unsigned long long>(o.acceptInstance));
+        std::snprintf(fade,sizeof fade,"0x%llx",static_cast<unsigned long long>(o.acceptFadeTarget));
+        std::snprintf(owner,sizeof owner,"0x%llx",static_cast<unsigned long long>(o.acceptFadeOwner));
+        s<<" ng_accept_this="<<at<<" ng_start_type="<<o.acceptStartType<<" ng_fade="<<fade<<" ng_fade_owner="<<owner
+         <<" ng_accept_age_ms="<<static_cast<long long>(o.acceptAgeMs)<<" ng_same_instance="<<(o.acceptSameInstance?1:0)
+         <<" ng_lock="<<(o.lockKnown?(o.lockHeld?"1":"0"):"?")<<" ng_lock_seen="<<(o.lockSeen?1:0);
+    }
+    s<<" ng_world="<<(o.world?1:0);
+    if(o.world)s<<" ng_flow_ms="<<static_cast<long long>(o.flowMs);
     return s.str();
+}
+
+// ---- Native New Game accept/flow observation (pure side) -------------------------------------------------------------
+bool latchNewGameAccept(NewGameAccept& out,const NewGameStepInput& in){
+#ifdef MUTANT_TITLEFLOW_NEWGAME_OBSERVE
+    // The mutant: any observed start type is an accept, whatever instance or vtable it came from.
+    if(!in.armed||in.instance==0)return false;
+    out.accepted=true;out.instance=in.instance;out.vtable=in.vtable;out.titleVtable=in.titleVtable;
+    out.startType=in.startType;out.fadeTarget=in.fadeTarget;out.fadeOwner=in.fadeOwner;out.atMs=in.nowMs;
+    return true;
+#else
+    if(out.accepted)return false;                          // the first accept wins
+    if(!in.armed||in.instance==0)return false;             // no live instance
+    if(!in.titleVtable||in.vtable!=in.titleVtable)return false;   // the pinned DSUITitleMenuFunction instance
+    if(in.startType!=1)return false;                       // OnPressAcceptFontSize's New Game start type
+    out.accepted=true;out.instance=in.instance;out.vtable=in.vtable;out.titleVtable=in.titleVtable;
+    out.startType=in.startType;out.fadeTarget=in.fadeTarget;out.fadeOwner=in.fadeOwner;out.atMs=in.nowMs;
+    return true;
+#endif
+}
+NewGameFlowView validateNewGameFlow(const NewGameFlowInput& in){
+    NewGameFlowView v;
+#ifdef MUTANT_TITLEFLOW_NEWGAME_FLOW
+    // The mutant: an accept proves itself and the world without any instance or flow check.
+    if(in.accept&&in.accept->accepted){v.accepted=true;v.sameInstance=true;v.inputLocked=in.lockKnown&&in.lockHeld;
+        v.world=true;v.flowMs=in.nowMs-in.accept->atMs;}
+    return v;
+#else
+    if(!in.accept||!in.accept->accepted)return v;
+    v.accepted=true;
+    v.sameInstance=in.accept->vtable==in.accept->titleVtable&&in.accept->instance!=0;
+    v.inputLocked=in.lockKnown&&in.lockHeld;
+    v.world=in.moduleKnown&&!in.gameModuleNull;            // the world module exists: the flow end started it
+    v.flowMs=v.world?in.nowMs-in.accept->atMs:-1;
+    return v;
+#endif
 }
 
 bool buildLoadDetour(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,uint64_t base,uint64_t hook,uint64_t& entry,std::string& why){
@@ -619,22 +667,48 @@ uint8_t runTitleLoad(uint64_t app,uint32_t type,uint32_t index){
     return reinterpret_cast<LoadFn>(loadBackEntry)(app,type,index);
 }
 // Opt-in title menu Update observation: the one vtable slot is replaced by this stub, which records `this` and then calls
-// the untouched original. The dispatcher has already dereferenced `this`, so the stub adds no new fault assumption.
+// the untouched original. The dispatcher has already dereferenced `this`, so the stub adds no new fault assumption; the
+// New Game accept latch below reads only fixed fields of that live object (no game call, no other dereference).
 std::atomic<bool> observeInstalled{false};
 std::atomic<uint64_t> observeInstance{0},observeTicks{0},observeLastMs{0};
 uint64_t observeBase=0;
 codepatch::Group observeGroup("title menu observation");
+NewGameAccept observeAccept;
+bool observeLockSeen=false;
 void stubTitleMenuUpdate(uint64_t self,float dt){
+    const uint64_t now=mod::nowMs();
     observeInstance.store(self,std::memory_order_relaxed);
     observeTicks.fetch_add(1,std::memory_order_relaxed);
-    observeLastMs.store(mod::nowMs(),std::memory_order_relaxed);
+    observeLastMs.store(now,std::memory_order_relaxed);
+    NewGameStepInput in;
+    in.armed=true;in.instance=self;in.nowMs=double(now);
+    in.vtable=*reinterpret_cast<volatile uint64_t*>(self);
+    in.titleVtable=observeBase+TitleMenuVtableRva;
+    in.startType=int(*reinterpret_cast<volatile int8_t*>(self+TitleStartType));
+    in.fadeTarget=*reinterpret_cast<volatile uint64_t*>(self+TitleFadeTarget);
+    in.fadeOwner=*reinterpret_cast<volatile uint64_t*>(self+TitleFadeOwner);
+    latchNewGameAccept(observeAccept,in);
     reinterpret_cast<void(*)(uint64_t,float)>(observeBase+TitleUpdateRva)(self,dt);
 }
 uint64_t observeStubAddress(){return reinterpret_cast<uint64_t>(&stubTitleMenuUpdate);}
+// The input-lock flag the New Game start takes (0x300e240 -> 0x300e320) and the flow end releases (0x300e270): bit 3
+// of [*(U+InputLock)+InputLockFlags]. Bounded and read-only; known=false when the hub chain is not readable.
+bool readTitleInputLock(const discovery::Sampler& s,bool& known){
+    known=false;
+    uint64_t hub=0,vtable=0,locks=0,flags=0;
+    if(!s.read(s.base+game::UIHub::Slot,&hub,8)||!hub)return false;
+    if(!s.read(hub,&vtable,8)||vtable!=s.base+game::UIHub::Vtable)return false;
+    if(!s.read(hub+game::UIHub::InputLock,&locks,8)||!locks)return false;
+    if(!s.read(locks+game::UIHub::InputLockFlags,&flags,8))return false;
+    known=true;
+    return (flags&game::UIHub::InputLockHeld)!=0;
+}
 void forgetTitleObservation(){
     observeInstance.store(0,std::memory_order_relaxed);
     observeTicks.store(0,std::memory_order_relaxed);
     observeLastMs.store(0,std::memory_order_relaxed);
+    observeAccept=NewGameAccept{};
+    observeLockSeen=false;
 }
 }
 bool titleLoad(const discovery::Sampler& s,const Spec& sp){
@@ -695,7 +769,8 @@ ObserveStatus titleObservation(const discovery::Sampler& s,uint64_t nowMs){
     in.pinnedBuild=titleMenuPinsDiffer(s,observeStubAddress()).empty()&&newGamePinsDiffer(s).empty();
     // Title menu context: no game module (the title is a frontend screen) and the open page is the title flow's.
     uint64_t module=1;
-    in.gameModuleNull=s.read(s.base+game::GameModule::Slot,&module,8)&&module==0;
+    const bool moduleRead=s.read(s.base+game::GameModule::Slot,&module,8);
+    in.gameModuleNull=moduleRead&&module==0;
     if(in.gameModuleNull){
         const auto u=ui::read(s,s.base,false,false);
         in.titlePage=isTitleUi(u,false,true);
@@ -706,6 +781,26 @@ ObserveStatus titleObservation(const discovery::Sampler& s,uint64_t nowMs){
     in.vtableMatches=in.gameModuleNull&&in.titlePage&&in.instance!=0&&s.read(in.instance,&vtable,8)&&vtable==s.base+TitleMenuVtableRva;
     const auto v=validateTitleObservation(in);
     out.valid=v.valid;out.why=v.why;out.ageMs=v.ageMs;
+    // The native New Game accept/flow the same opt-in callback latched: the first start type 1 on the pinned title
+    // instance, the input lock it took (read only while the title is up), and the world module its flow end starts.
+    out.accept=observeAccept.accepted;
+    if(out.accept){
+        out.acceptInstance=observeAccept.instance;
+        out.acceptVtable=observeAccept.vtable;
+        out.acceptStartType=observeAccept.startType;
+        out.acceptFadeTarget=observeAccept.fadeTarget;
+        out.acceptFadeOwner=observeAccept.fadeOwner;
+        out.acceptAgeMs=double(nowMs)-observeAccept.atMs;
+    }
+    NewGameFlowInput fi;
+    fi.accept=&observeAccept;fi.moduleKnown=moduleRead;fi.gameModuleNull=in.gameModuleNull;fi.nowMs=double(nowMs);
+    if(out.accept&&in.gameModuleNull){   // the fade's input lock is held while the title is still the frontend
+        fi.lockHeld=readTitleInputLock(s,fi.lockKnown);
+        if(fi.lockHeld)observeLockSeen=true;
+    }
+    out.lockKnown=fi.lockKnown;out.lockHeld=fi.lockHeld;out.lockSeen=observeLockSeen;
+    const auto fv=validateNewGameFlow(fi);
+    out.acceptSameInstance=fv.sameInstance;out.world=fv.world;out.flowMs=fv.flowMs;
     return out;
 }
 bool roomWake(const discovery::Sampler& s,uint32_t id){if(!verifyRoom(s).empty())return false;reinterpret_cast<void(*)(uint32_t)>(s.base+RoomWakeRva)(id);return true;}

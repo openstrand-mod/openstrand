@@ -169,6 +169,10 @@ namespace Menu { constexpr uint64_t Slot=0x57965f8; }
 namespace UIHub {
 constexpr uint64_t Slot=0x7c00128,Vtable=0x3e37280,Getter=0x30125a0;
 constexpr uint64_t ActionSource=0x58,Device=0x150,MenuData=0x318,MenuStack=0x390,MenuStackItems=0x398;
+// The input-lock state the title screen's New Game start and flow end take/release (0x300e240/0x300e270): the held
+// lock sets bit 3 of the 64-bit flags at [*(U+InputLock) + InputLockFlags]; MenuActionDisableNavigation uses the same
+// flag. Read-only.
+constexpr uint64_t InputLock=0x158,InputLockFlags=0x20,InputLockHeld=0x8;
 }
 // DSMissionSystem (0x81718, RTTI, no reflected members): the order records; +0xa8 the allocator's counter.
 namespace DSMissionSystem {

@@ -286,9 +286,48 @@ static void titleObserve(){
      in.nowMs=5000+TitleObserveCurrentMs+1;v=validateTitleObservation(in);CHECK(!v.valid&&std::string(v.why)=="stale");
      in.nowMs=4999;v=validateTitleObservation(in);CHECK(!v.valid&&std::string(v.why)=="stale");}
     // Status text reports an address only when the instance passed all checks.
-    {ObserveStatus o;CHECK(observeStatusText(o)=="ng_observe=0 ng_instance=0");
-     o.armed=true;o.why="build_differs";CHECK(observeStatusText(o)=="ng_observe=1 ng_instance=0 ng_instance_why=build_differs");
+    {ObserveStatus o;CHECK(observeStatusText(o)=="ng_observe=0 ng_instance=0 ng_accept=0 ng_world=0");
+     o.armed=true;o.why="build_differs";
+     CHECK(observeStatusText(o)=="ng_observe=1 ng_instance=0 ng_instance_why=build_differs ng_accept=0 ng_world=0");
      o.valid=true;o.instance=0xdeadbeef;o.ticks=7;o.ageMs=3;
      CHECK(observeStatusText(o).find("ng_instance=1 ng_this=0xdeadbeef ng_ticks=7 ng_age_ms=3")!=std::string::npos);}
 }
-int main(){title();titleObserve();titleGate();titleDetour();titleCoordinator();titleEpoch();match();subs();std::puts(failures?"storysmall FAILED":"storysmall ok");return failures?1:0;}
+static void titleNewGameObserve(){
+    using namespace mod::titleflow;
+    const uint64_t title=0x140000000ull+TitleMenuVtableRva,other=0x1234;
+    auto step=[&](bool armed,uint64_t inst,uint64_t vt,int st){
+        NewGameStepInput in;in.armed=armed;in.instance=inst;in.vtable=vt;in.titleVtable=title;in.startType=st;
+        in.fadeTarget=0x1a2b;in.fadeOwner=0x3c4d;in.nowMs=1000;return in;};
+    // Only the pinned DSUITitleMenuFunction instance (its vtable) with the New Game start type 1 is an accept.
+    {NewGameAccept a;CHECK(!latchNewGameAccept(a,step(false,0x9000,title,1))&&!a.accepted);}
+    {NewGameAccept a;CHECK(!latchNewGameAccept(a,step(true,0,title,1))&&!a.accepted);}
+    {NewGameAccept a;CHECK(!latchNewGameAccept(a,step(true,0x9000,other,1))&&!a.accepted);}
+    {NewGameAccept a;CHECK(!latchNewGameAccept(a,step(true,0x9000,title,0))&&!a.accepted);
+     CHECK(!latchNewGameAccept(a,step(true,0x9000,title,3))&&!a.accepted);}
+    {NewGameAccept a;auto in=step(true,0x9000,title,1);
+     CHECK(latchNewGameAccept(a,in)&&a.accepted&&a.instance==0x9000&&a.vtable==title&&a.titleVtable==title&&
+           a.startType==1&&a.fadeTarget==in.fadeTarget&&a.fadeOwner==in.fadeOwner&&a.atMs==1000);
+     // Idempotent and first-wins: a later accept on another instance does not replace this one.
+     CHECK(!latchNewGameAccept(a,step(true,0x9100,title,1))&&a.instance==0x9000);}
+    // Flow: the accepted instance must still carry the pinned title vtable; the world is the flow completion.
+    {NewGameFlowInput f;auto v=validateNewGameFlow(f);CHECK(!v.accepted&&!v.sameInstance&&!v.world&&v.flowMs==-1);}
+    {NewGameAccept a;a.accepted=true;a.instance=0x9000;a.vtable=title;a.titleVtable=title;a.atMs=1000;
+     NewGameFlowInput f;f.accept=&a;f.moduleKnown=true;f.gameModuleNull=true;f.lockKnown=true;f.lockHeld=true;f.nowMs=1500;
+     auto v=validateNewGameFlow(f);CHECK(v.accepted&&v.sameInstance&&v.inputLocked&&!v.world&&v.flowMs==-1);
+     f.gameModuleNull=false;f.lockKnown=false;f.lockHeld=false;f.nowMs=2500;
+     v=validateNewGameFlow(f);CHECK(v.accepted&&v.world&&v.flowMs==1500&&!v.inputLocked);
+     f.moduleKnown=false;CHECK(!validateNewGameFlow(f).world);   // an unread GameModule slot is never the world
+     a.vtable=other;f.moduleKnown=true;f.gameModuleNull=true;CHECK(!validateNewGameFlow(f).sameInstance);}
+    // Status text: the existing tokens stay first; the accept/flow tokens appear only with evidence.
+    {ObserveStatus o;CHECK(observeStatusText(o)=="ng_observe=0 ng_instance=0 ng_accept=0 ng_world=0");}
+    {ObserveStatus o;o.armed=true;o.valid=true;o.instance=0x9000;o.ticks=3;o.ageMs=4;o.accept=true;
+     o.acceptSameInstance=true;o.acceptInstance=0x9000;o.acceptVtable=title;o.acceptStartType=1;
+     o.acceptFadeTarget=0x1a2b;o.acceptFadeOwner=0x3c4d;o.acceptAgeMs=7;o.lockKnown=true;o.lockHeld=true;o.lockSeen=true;
+     o.world=true;o.flowMs=123;
+     const auto t=observeStatusText(o);
+     CHECK(t.find("ng_observe=1 ng_instance=1")==0);
+     CHECK(t.find("ng_accept=1 ng_accept_this=0x9000 ng_start_type=1")!=std::string::npos);
+     CHECK(t.find("ng_same_instance=1 ng_lock=1 ng_lock_seen=1 ng_world=1 ng_flow_ms=123")!=std::string::npos);
+     o.lockKnown=false;CHECK(observeStatusText(o).find("ng_lock=?")!=std::string::npos);}
+}
+int main(){title();titleObserve();titleNewGameObserve();titleGate();titleDetour();titleCoordinator();titleEpoch();match();subs();std::puts(failures?"storysmall FAILED":"storysmall ok");return failures?1:0;}

@@ -58,6 +58,10 @@ constexpr uint64_t NewGameCueSite=0x3279de4,NewGameCueRva=0x3284870,NewGameFadeS
 constexpr uint64_t TitleMenuVtableRva=0x3e94be8,TitleUpdateRva=0x3278ab0;
 constexpr uint64_t TitleUpdateSlot=14;
 constexpr uint64_t TitleObserveCurrentMs=2000;   // an Update this recent means the recorded instance is live now
+// DSUITitleMenuFunction fields the New Game start reads/writes (build 13300582, size 0x148): OnPressAcceptFontSize
+// writes the start type 1 at +0x130 (FUN_14327b140 writes 3 for another flow), after starting the root fade with
+// [this+0xa0] and [[this+0x50]+0xd0]; OnStartGameFlowImpl reads +0x130 and its 1 branch starts the "ds_world" asset.
+constexpr uint64_t TitleStartType=0x130,TitleFadeTarget=0xa0,TitleFadeOwner=0x50;
 
 struct Spec {
     uint32_t type=0,index=0;
@@ -245,10 +249,55 @@ std::string titleMenuPinsDiffer(const discovery::Sampler&,uint64_t stub=0);
 std::string installTitleObservation(discovery::Sampler&);
 void uninstallTitleObservation();
 bool titleObservationArmed();
-struct ObserveStatus {bool armed=false,valid=false;uint64_t instance=0,ticks=0;double ageMs=-1;std::string why;};
+struct ObserveStatus {bool armed=false,valid=false;uint64_t instance=0,ticks=0;double ageMs=-1;std::string why;
+    // Native New Game accept/flow evidence from the same opt-in callback (read only): the first start type 1 seen
+    // on the pinned title instance, the input lock the accept took (bounded UI-hub read while the title is up), and
+    // the world module the flow end starts. Accept fields are set only after the accept was latched.
+    bool accept=false,acceptSameInstance=false,lockKnown=false,lockHeld=false,lockSeen=false,world=false;
+    uint64_t acceptInstance=0,acceptVtable=0,acceptFadeTarget=0,acceptFadeOwner=0;
+    int acceptStartType=0;
+    double acceptAgeMs=-1,flowMs=-1;};
 ObserveStatus titleObservation(const discovery::Sampler&,uint64_t nowMs);
-// "ng_observe=... ng_instance=..." for `titleflow status` (an address is printed only when valid).
+// "ng_observe=... ng_instance=..." for `titleflow status` (an address is printed only when valid); the accept/flow
+// tokens are appended only when they have something to report.
 std::string observeStatusText(const ObserveStatus&);
+
+// ---- Native New Game accept/flow observation (pure side; the verified Update callback reads only) ---------------------
+// The opt-in Update callback reads [this], [this+0x130], [this+0xa0] and [this+0x50] of the live title instance on
+// every call. Nothing is called, no other byte is read and no hook is added. The first start type 1 on the pinned
+// DSUITitleMenuFunction vtable is the native New Game accept (OnPressAcceptFontSize 0x3279dd0); the world module
+// appearing afterwards is its flow end (OnStartGameFlowImpl 0x327b1a0 -> the "ds_world" start).
+struct NewGameStepInput {
+    bool armed=false;
+    uint64_t instance=0,vtable=0,titleVtable=0;   // this, [this] and the pinned DSUITitleMenuFunction vtable
+    int startType=-1;                             // [this+0x130], -1 when unread
+    uint64_t fadeTarget=0,fadeOwner=0;            // [this+0xa0] and [this+0x50]
+    double nowMs=0;
+};
+struct NewGameAccept {
+    bool accepted=false;
+    uint64_t instance=0,vtable=0,titleVtable=0,fadeTarget=0,fadeOwner=0;
+    int startType=0;
+    double atMs=0;
+};
+// Latch the first native New Game accept (start type 1, the pinned title vtable, a live instance). Idempotent: the
+// first wins; a later start type 3 (another flow) or a different instance never replaces it. False: not an accept.
+bool latchNewGameAccept(NewGameAccept&,const NewGameStepInput&);
+
+struct NewGameFlowInput {
+    const NewGameAccept* accept=nullptr;
+    bool moduleKnown=false;        // the GameModule slot was read
+    bool gameModuleNull=true;      // the title's guard; false means the world module exists (the flow completed)
+    bool lockKnown=false,lockHeld=false;   // the bounded input-lock read while the title is up
+    double nowMs=0;
+};
+struct NewGameFlowView {
+    bool accepted=false,sameInstance=false,inputLocked=false,world=false;
+    double flowMs=-1;
+};
+// Judge a new-game observation: the accepted instance must carry the pinned title vtable, the lock is reported only
+// when it was read, and the world is the flow completion only after an accept.
+NewGameFlowView validateNewGameFlow(const NewGameFlowInput&);
 
 // WakeupPrivateRoomStateById(id): sets the room record's wake bit and starts its flow. From the open world it does not load the room.
 std::string verifyRoom(const discovery::Sampler&);

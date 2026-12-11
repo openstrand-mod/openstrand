@@ -769,9 +769,20 @@ the host to release Continue/Load`) and the copy stays on the title. The host th
 (`TITLEFLOW synchronized load nonce ... slot 15 255: asked the game to load`) and the copy reaches
 `UI state: gameplay ... world=1`. `TITLEFLOW_RELEASE=any` instead sends `titleflow allow any` and presses Continue a
 second time through `pad.script`, so the game's own call is what the gate lets through and no synchronized load is
-triggered. No New Game is started (the native starter is not pinned). Tests: `tests/test_titleflow_smoke.py` checks the
-`--dry` plan and runs the scenario in `tests/bsmoke_fake.py`, with mutants for the title state, the detour install, the
-refusal (its reason and slot), the release, the world entry, the server rules and a failed standard ending.
+triggered. The default mode starts no New Game.
+
+`TITLEFLOW_NEWGAME=1` is the opt-in native New Game observation mode: both copies arm `titleflow observe on`, s0 starts
+a normal New Game through `pad.script` (title row 1 `Title_NewGame`, then the confirm dialog's OK, the difficulty accept
+and the font-size accept; `TITLEFLOW_NEWGAME_ROW` and `TITLEFLOW_NEWGAME_PAD` tune them), and the smoke polls
+`titleflow status` while the script plays. It requires `ng_accept=1 ng_start_type=1` on s0 with `ng_accept_this` equal
+to the title instance read before the press and `ng_same_instance=1`, the input lock the accept takes
+(`ng_lock_seen=1`), then `ng_world=1 ng_flow_ms=...` when the flow end starts the world; the guest presses nothing,
+must report `ng_accept=0` and stays on the title; both disarm. The row and the four-press sequence are static RE only
+(not run live); the lab `titleflow newgame`/`ready` verbs are never used. Tests: `tests/test_titleflow_smoke.py` checks
+the `--dry` plan (default and `TITLEFLOW_NEWGAME=1`, with the pad tokens) and runs both scenarios in
+`tests/bsmoke_fake.py`, with mutants for the title state, the detour install, the refusal (its reason and slot), the
+release, the world entry, the server rules, a failed standard ending, and the New Game accept, instance, input lock and
+world evidence.
 
 ## Backlog smokes and the live-proof backlog
 
